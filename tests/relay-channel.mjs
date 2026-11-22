@@ -64,7 +64,7 @@ const nodeRequire = createRequire(import.meta.url);
 /* Machine policy is none. */
 const regOpts = { policy: null };
 const regStand = nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), regOpts);
-const EXPECTED = 475; /* 584 less the legs that proved the invitation link, retired or rebuilt on the door; 412 checks and 63 skipped with plants off, three of them the link-gone legs (gone1 to gone3) */
+const EXPECTED = 482; /* 475 and the seven rmd legs of the unlisted mirror; 584 less the legs that proved the invitation link, retired or rebuilt on the door; 412 checks and 63 skipped with plants off, three of them the link-gone legs (gone1 to gone3) */
 
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 let asserted = 0, failed = 0, skipped = 0;
@@ -8808,6 +8808,85 @@ if (partOn("p958b")) {
   }
 }
 
+
+/* ---- a mirror that cannot be listed whole (review eta of 2026-11-22, finding B on the relay mirror). A listing that fails, or
+   stops at depth 16, is unknown and never absent: no deletion is owed for a sent path under a directory that did not read, and
+   none at all where the mirror root itself did not; a file the listing saw gone from a directory it read whole is still owed as a
+   deletion. Over real folders, the root's sent records made by sentOut; one readdir refused EACCES by a stand-in for fs.readdirSync
+   on that one directory. ---- */
+function mirrorScene(mod, files, change) {
+  const dir = path.join(LAB, "rmd-" + hex(4));
+  for (const [rel, text] of files) { fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true }); fs.writeFileSync(path.join(dir, rel), text); }
+  const prog = mod.createProgram({ io: mod.diskIO(dir, mod.writeWhole), pin: PIN, clock: () => 1700000000000, save() {} });
+  let n = 0;
+  for (const [rel, text] of files) {
+    prog.sentOut({ rel, kind: "file", sha: sha(Buffer.from(text)) }, { id: hex(16), epoch: 1, counter: ++n, ciphertext: Buffer.alloc(4) });
+  }
+  const before = prog.owed(LEAD_ME, null).length;
+  const undo = change(dir) || (() => {});
+  let deletes;
+  try { deletes = prog.owed(LEAD_ME, null).filter(op => op.kind === "delete").map(op => op.rel).sort(); }
+  finally { undo(); }
+  return { before, deletes };
+}
+const DEEP = Array.from({ length: 17 }, () => "d").join("/") + "/deep.ec";
+const refuseDir = (dir, rel) => {
+  const locked = path.resolve(dir, rel), real = fs.readdirSync;
+  fs.readdirSync = function (p, o) {
+    if (path.resolve(String(p)) === locked) { const e = new Error("EACCES: permission denied, scandir"); e.code = "EACCES"; throw e; }
+    return real.call(this, p, o);
+  };
+  return () => { fs.readdirSync = real; };
+};
+const MIRROR_SCENES = {
+  root: mod => mirrorScene(mod, [["notes.ec", "one"], ["sub/two.ec", "two"]], dir => { fs.renameSync(dir, dir + "-moved"); }),
+  locked: mod => mirrorScene(mod, [["ok.ec", "one"], ["gone.ec", "two"], ["locked/hid.ec", "three"]],
+    dir => { fs.unlinkSync(path.join(dir, "gone.ec")); return refuseDir(dir, "locked"); }),
+  deep: mod => mirrorScene(mod, [["top.ec", "one"], [DEEP, "deep"]], () => null),
+  gone: mod => mirrorScene(mod, [["keep.ec", "one"], ["sub/drop.ec", "two"]], dir => { fs.unlinkSync(path.join(dir, "sub", "drop.ec")); }),
+};
+const MIRROR_WANT = { root: [], locked: ["gone.ec"], deep: [], gone: ["sub/drop.ec"] };
+const mirrorHolds = (id, r) => r.before === 0 && JSON.stringify(r.deletes) === JSON.stringify(MIRROR_WANT[id]);
+if (partOn("prmd")) {
+  try {
+    markPart("prmd");
+    const r = {};
+    for (const id of Object.keys(MIRROR_SCENES)) r[id] = MIRROR_SCENES[id](C);
+    const said = id => "owed first " + r[id].before + ", deletions " + JSON.stringify(r[id].deletes);
+    check(mirrorHolds("root", r.root), "rmd1 the mirror root moved away owes no deletion of any file this program sent: " + said("root"));
+    check(mirrorHolds("locked", r.locked), "rmd2 one subdirectory refused EACCES owes no deletion of the file under it, and a file gone from the root it read whole is still owed: " + said("locked"));
+    check(mirrorHolds("deep", r.deep), "rmd3 a file nested past depth 16, which the listing does not reach, owes no deletion: " + said("deep"));
+    check(mirrorHolds("gone", r.gone), "rmd4 a file removed from a directory read whole is owed as a deletion: " + said("gone"));
+    /* Each plant line lifted from a copy of the channel, the file valid script, brings back the deletion it stops. */
+    const PLANTS_RMD = [
+      ["rmd5", "plant:list-unread", ["root", "locked"], "a refused readdir read as an empty directory, so the moved root and the locked folder owe deletions"],
+      ["rmd6", "plant:list-deep", ["deep"], "a directory past depth 16 read as empty, so the deep file owes a deletion"],
+      ["rmd7", "plant:owed-unseen", ["root", "locked", "deep"], "owed() ignores what the listing could not read, so all three owe deletions"],
+    ];
+    for (const [id, tag, scenes, what] of PLANTS_RMD) {
+      const line = id + " lifting " + tag + " turns " + scenes.join(", ") + " red (" + what + "), and the product file is never written";
+      if (PLANTS_OFF) { skip(line); continue; }
+      const src = path.join(ROOT, "shell", "relay", "channel.cjs");
+      const before = fs.readFileSync(src), digest = sha(before);
+      let turned = false, detail = "plant line absent";
+      try {
+        const lines = before.toString("utf8").split(/\n/);
+        const at = lines.findIndex(l => l.indexOf("/* " + tag + " */") >= 0);
+        if (at >= 0) {
+          lines.splice(at, 1);
+          const lifted = loadPlantedChannel(lines.join("\n"));
+          const got = scenes.map(s => [s, MIRROR_SCENES[s](lifted)]);
+          turned = got.every(([s, x]) => !mirrorHolds(s, x));
+          detail = got.map(([s, x]) => s + " " + JSON.stringify(x.deletes)).join("; ");
+        }
+      } catch (e) { detail = e && e.message ? e.message : String(e); }
+      const back = sha(fs.readFileSync(src)) === digest;
+      check(turned && back && Object.keys(r).every(s => mirrorHolds(s, r[s])), line + ": " + detail + ", sha " + (back ? "restored" : "differs"));
+    }
+  } catch (e) {
+    check(false, "harness (the leg rmd1): " + (e && e.stack ? e.stack : e));
+  }
+}
 
 /* ---- four pairs NTFS holds as two files (board 915), and one pair it holds as one file (board 916).
    Sharp s against ss, dotless i against i, the fi ligature against fi, and the Kelvin sign against k:
