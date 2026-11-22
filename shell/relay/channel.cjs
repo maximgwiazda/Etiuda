@@ -422,12 +422,21 @@ function diskIO(root, writeFile) {
       if (!a) return;
       try { fs.unlinkSync(a); } catch (e) { if (e.code !== "ENOENT") throw e; }
     },
+    /* Every file under the root, and as `unread` (not enumerable, so the list reads as before) each directory, by its relative path
+       ("" the root itself), that could not be read whole: one readdir refused, or one nested past depth 16. A file under such a
+       directory is not known to be gone, only not seen, so owed() takes no deletion from its absence. */
     list() {
-      const out = [];
+      const out = [], unread = [];
       const walk = (dir, rel, depth) => {
-        if (depth > 16) return;
+        if (depth > 16) {
+          unread.push(rel); /* plant:list-deep */
+          return;
+        }
         let names = [];
-        try { names = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+        try { names = fs.readdirSync(dir, { withFileTypes: true }); } catch {
+          unread.push(rel); /* plant:list-unread */
+          return;
+        }
         for (const d of names) {
           const r = rel ? rel + "/" + d.name : d.name;
           if (d.isDirectory()) walk(path.join(dir, d.name), r, depth + 1);
@@ -435,6 +444,7 @@ function diskIO(root, writeFile) {
         }
       };
       walk(base, "", 0);
+      Object.defineProperty(out, "unread", { value: unread });
       return out;
     },
   };
@@ -1888,7 +1898,13 @@ function createProgram(opts) {
     const ops = [];
     if (!pin || !me) return ops;
     const here = new Map();
-    for (const rel of io.list()) {
+    const listed = io.list();
+    /* A directory the listing could not read whole (diskIO's `unread`; "" the mirror root, moved or refused) hides its files, so a sent
+       path under it is unknown, never gone: no deletion is owed for it, and none at all where the root itself did not read. A
+       deletion is a file the listing saw gone from a directory it read whole. A listing with no `unread` answers as before. */
+    const unread = Array.isArray(listed.unread) ? listed.unread.map(u => pathKey(String(u))) : [];
+    const unseen = rel => unread.some(u => u === "" || pathKey(rel).startsWith(u + "/"));
+    for (const rel of listed) {
       if (TMP_RE.test(rel) || !inPlace(me.place, rel)) continue;
       const p = B.checkPath(rel);
       if (!p.ok) continue;
@@ -1913,7 +1929,9 @@ function createProgram(opts) {
     }
     for (const rel of Object.keys(st.sent)) {
       const was = st.sent[rel];
-      if (!was.del && !here.has(pathKey(rel)) && inPlace(me.place, rel)) ops.push({ rel, kind: "delete", body: "", sha: null }); /* plant:out-delete */
+      if (was.del || here.has(pathKey(rel)) || !inPlace(me.place, rel)) continue;
+      if (unseen(rel)) continue; /* plant:owed-unseen */
+      ops.push({ rel, kind: "delete", body: "", sha: null }); /* plant:out-delete */
     }
     const agrees = !!ctx && typeof ctx.agree === "function";
     if (me.place === "root" && ctx && (Array.isArray(ctx.inviteKeys) || agrees)) {
