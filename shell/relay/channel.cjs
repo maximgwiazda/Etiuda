@@ -1927,10 +1927,15 @@ function createProgram(opts) {
       catch { say(p.path + " is not text, so it stays on this computer"); st.refused[relKey] = { sha, why: "not-text" }; continue; }
       ops.push({ rel: p.path, kind: "file", body: text, sha });
     }
+    /* A root that reads whole yet holds none of two or more sent files is a root moved or made again, not a person's wish: no deletion is
+       owed, and the files return. Deleting every file in the mirror brings them back rather than losing them everywhere. */
+    const sentHere = Object.keys(st.sent).filter(rel => !st.sent[rel].del && inPlace(me.place, rel));
+    const wiped = sentHere.length >= 2 && sentHere.every(rel => !here.has(pathKey(rel)));
     for (const rel of Object.keys(st.sent)) {
       const was = st.sent[rel];
       if (was.del || here.has(pathKey(rel)) || !inPlace(me.place, rel)) continue;
       if (unseen(rel)) continue; /* plant:owed-unseen */
+      if (wiped) continue; /* plant:owed-wiped */
       ops.push({ rel, kind: "delete", body: "", sha: null }); /* plant:out-delete */
     }
     const agrees = !!ctx && typeof ctx.agree === "function";
