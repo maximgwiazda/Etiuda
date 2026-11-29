@@ -1,6 +1,6 @@
 // A LOAD-SENSITIVE LEG DECIDES ON A QUIET MACHINE OR NOT AT ALL (the test architect, 2026-11-03 01:23). A leg that
 // measures time (theme-presses, theme-roll) reads another run's load as its own failure, so a busy night would hold
-// a release on noise. Before it presses anything it reads machine-lock's slots beside the lock in use (the office's
+// a release on noise. Before it presses anything it reads machine-lock's slots beside the lock in use (the shared
 // four, or a lab's four beside ETIUDA_LOCK_PATH): if a live holder that is not this leg's own run holds a lane,
 // it refuses with 78 and `#refused machine-busy`, which gate-run records as refused, not failed. Its own run is
 // any holder among this process's ancestors, so the leg under gate-run's own lane still runs.

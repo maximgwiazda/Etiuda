@@ -317,8 +317,7 @@ export function beforeBuild({ version, customer, licenceDir, win }) {
   return { customer: asCustomer, problems };
 }
 
-/* WHETHER A CUSTOMER BUILD HAS A GREEN RELEASE PROFILE FOR THIS SAME TREE
-   (state/briefs/reform-2026-10-27/test-regimen.md rule 4, amended for decisions 2026-11-05 11:43).
+/* WHETHER A CUSTOMER BUILD HAS A GREEN RELEASE PROFILE FOR THIS SAME TREE.
    Whatever reaches a customer (a customer's or a pilot's installer, a tag, a live deploy)
    ships only from a tree whose release profile is green on that same tree, with no red of
    class hold. A test build for Maxim alone needs no release profile, and no tool refuses it. */

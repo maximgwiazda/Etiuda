@@ -2599,7 +2599,7 @@ const t0 = Date.now();
       cards: [{ id: "c-open-english-only", shelf: "t-open", bodyShape: "plain",
                 title: { en: "English only" }, body: { en: "Hello there." } }] };
     let imported = null;
-    try { imported = (parseCatalogFile("window.E_CATALOG=" + JSON.stringify(c) + ";").cards || []).length; }
+    try { imported = (parseCatalogFile(JSON.stringify(c)).cards || []).length; }
     catch (e) { imported = "threw: " + (e.message || e); }
     return { en, pl, imported };
   });

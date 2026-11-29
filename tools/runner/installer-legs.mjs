@@ -1102,8 +1102,7 @@ async function shippedDetect(rec) {
 
 /* ---- nonpersistent: a profile reset between sessions, measured ----------------------------------------------------- */
 
-/* Claude α's corporate-readiness list, row 6d (2026-11-13): "a non-persistent profile measured", against the folder list of
-   state/briefs/lead-engineer-gamma-4prime-2026-11-13-data-flow-facts.md table 3 (6b). The program installed for all users, as
+/* A non-persistent profile measured, against the data-flow facts' folder list (6b). The program installed for all users, as
    that table advises; Documents kept as a redirected folder keeps it; the profile's data folder lost between sessions:
      (A) the whole user-data folder gone, as a non-persistent desktop discards it at logoff;
      (B) Local State alone gone, desk.json kept, as where the profile roams but the sealing key's wrap does not.
@@ -1183,7 +1182,7 @@ async function nonPersistent(rec) {
 
 /* ---- net-hosts: every host a desk session reaches, measured -------------------------------------------------------- */
 
-/* The data-flow facts' table 1 (state/briefs/lead-engineer-gamma-4prime-2026-11-13-data-flow-facts.md, row 10b) lists the hosts
+/* The data-flow facts' table 1 (row 10b) lists the hosts
    the desk contacts as read from the code; this measures them. One installed session, idle 120 s, witnessed twice: Chromium's own
    net-log (--log-net-log, written out only at a clean close) for what goes through Chromium's stack, the relay's Node socket excepted, and the system's DNS cache,
    emptied before and read after, for both stacks; a window of the same length with no desk running is read first, so the runner's

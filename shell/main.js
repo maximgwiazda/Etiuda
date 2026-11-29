@@ -638,18 +638,11 @@ function isCatalogName(name) {
     || n === PAUSE_NAME || n === "etiuda-head.json" || conflictSiblingName(TEAM_NAME, n);
 }
 
-/* A catalog is read as data and never run, and the order of the two attempts is the trap: the
-   engine's parseCatalogFile parses the text as it stands and strips the wrapper only once that
-   has failed, because searching for the name first cuts a file at a card that happens to
-   mention it. Same order here, so a file the engine accepts is a file this accepts. */
+/* A catalog is read as data and never run: the text is a document and nothing else, the same one the engine's
+   parseCatalogFile accepts. */
 function catalogPayload(text) {
-  let raw = String(text || "").replace(/^\uFEFF/, "").trim();
+  const raw = String(text || "").replace(/^\uFEFF/, "").trim();
   if (!raw) throw new Error("file is empty");
-  try { return { json: raw, data: JSON.parse(raw) }; } catch { /* not a document; try the script */ }
-  const at = raw.indexOf("E_CATALOG");
-  const eq = at > -1 ? raw.indexOf("=", at) : -1;
-  if (eq < 0) throw new Error("neither a catalog document nor a window.E_CATALOG script");
-  raw = raw.slice(eq + 1).trim().replace(/;\s*$/, "");
   return { json: raw, data: JSON.parse(raw) };
 }
 
@@ -9244,7 +9237,7 @@ ipcMain.handle("etiuda:pick-catalog-file", async (e, title, label) => {
   const opts = {
     title: String(title || "Etiuda").slice(0, 120),
     defaultPath: catalogFolder(),
-    filters: [{ name: String(label || "Etiuda catalog").slice(0, 60), extensions: ["ec", "js", "json"] }],
+    filters: [{ name: String(label || "Etiuda catalog").slice(0, 60), extensions: ["ec", "json"] }],
     properties: ["openFile"],
   };
   const r = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);

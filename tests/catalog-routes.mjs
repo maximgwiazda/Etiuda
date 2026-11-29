@@ -83,7 +83,7 @@ async function bootRoute(data) {
 }
 async function fileRoute(data) {
   const m = await import(CATALOG_JS + "?probe=" + (++probes));
-  const out = m.parseCatalogFile("window.E_CATALOG = " + JSON.stringify(data) + ";");
+  const out = m.parseCatalogFile(JSON.stringify(data));
   return { cat: out, sig: m.eCatalogSignature(out) };
 }
 

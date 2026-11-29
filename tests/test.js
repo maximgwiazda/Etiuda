@@ -3056,7 +3056,7 @@ function shellBridgeTests() {
                            catch (e) { return "refused-container"; } };
 
   eq("shell takes a .ec document", took(doc), 1);
-  eq("shell takes the window.E_CATALOG script", took("window.E_CATALOG = " + doc + ";\n"), 1);
+  eq("shell refuses the window.E_CATALOG script, which no route reads now (moved from: shell takes the window.E_CATALOG script)", took("window.E_CATALOG = " + doc + ";\n"), "refused-container");
   eq("shell takes a BOM'd document", took("﻿" + doc), 1);
   eq("shell refuses format 1 JSON by format", took(JSON.stringify(V1)), "refused-format");
   const safe = isSafeDeskIdFn();
@@ -3490,8 +3490,7 @@ function markClockTests() {
     eq("952i lifting plant:shown-has-a-bound holds the opening past the first frame's bound", got, true);
   }
 
-  /* The empty desk R 10 drawing half is retired naming decision 86 (state/decisions.md line 86:
-     "the empty desk shows no mark"). The tail is rewritten as a leg of the new launch:
+  /* The empty desk R 10 drawing half is retired: the empty desk shows no mark. The tail is rewritten as a leg of the new launch:
      the work's ready frame is asked only once the window is on screen. */
   const readyRun = o => {
     const h = unseen(), w = markLab(Object.assign({ host: h }, o || {})), order = [];
@@ -6659,8 +6658,8 @@ function checkFrozenContracts() {
         "the desk's preload sets window.E_CATALOG and this is where the engine reads it");
   holds("function exportCatalog(", "JSON.stringify(catalogToV2(",
         "an export is the .ec document itself, which every reader of a format 2 catalog parses as it stands");
-  holds("function parseCatalogFile(", '"E_CATALOG"',
-        "the importer finds the payload by that wrapper");
+  holds("function parseCatalogFile(", "JSON.parse(raw)",
+        "the importer reads the document as it stands and nothing else (moved from: the importer finds the payload by the window.E_CATALOG wrapper)");
 
   /* The prefix is evaluated rather than matched, because what must agree is what the two
      sides COMPUTE: nsKey carries an identity ternary that a text search reads straight past. */

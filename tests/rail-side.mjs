@@ -20,7 +20,6 @@ const E = require("./engine.js");
 const { seatPage } = require("./seat-page.js");
 const puppeteer = require("puppeteer-core");
 
-if (!process.env.ETIUDA_FIXTURES) process.env.ETIUDA_FIXTURES = "C:/Users/maxim/Workspace/etiuda-fixtures";
 const PRIO = E.belowNormal();
 console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " + PRIO.priority) + " priority");
 

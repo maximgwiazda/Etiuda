@@ -27,7 +27,6 @@ const E = require("./engine.js");
 const { seatPage } = require("./seat-page.js");
 const puppeteer = require("puppeteer-core");
 
-if (!process.env.ETIUDA_FIXTURES) process.env.ETIUDA_FIXTURES = "C:/Users/maxim/Workspace/etiuda-fixtures";
 const argv = process.argv.slice(2);
 const arg = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
 const TOGGLES = Number(arg("--toggles", 60));

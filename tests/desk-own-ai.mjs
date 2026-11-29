@@ -749,7 +749,7 @@ try {
       + "moved on the open page, and the picker's note follows the suggestion switch: " + (problems.join("; ") || "three ledes, two notes"));
   }
 
-  /* db6r: the statement of what leaves, in the copywriter's words of 2026-11-16 (state/briefs/words-what-leaves-the-computer-2026-11-16.md, section 3),
+  /* db6r: the statement of what leaves, in the copywriter's words,
      by the two switches and by the person's own Rewording switch, each form on and off, in both languages: the lede, the mark's title and the
      model row's line. The Rewording sentence follows only where the shell says the switch is on (rewordOn === true) and names the address a
      reword goes to (rewordAt), the one reading the sending code makes (fail closed): where the shell's state says nothing of it, or says it is

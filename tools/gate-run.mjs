@@ -19,7 +19,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
-import { acquire as takeLock, release as freeLock, holderAlive } from "./machine-lock.mjs";
+import { acquire as takeLock, release as freeLock, holderAlive, LOCK_PATH } from "./machine-lock.mjs";
 
 async function loadGatesFor() {
   try {
@@ -32,8 +32,8 @@ async function loadGatesFor() {
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const NO_VERDICT = 78;
 
-const DEFAULT_LOCK_PATH = "C:/Users/maxim/Workspace/etiuda-runs/machine.lock";
-export const LOCK_PATH = path.resolve(process.env.ETIUDA_LOCK_PATH || DEFAULT_LOCK_PATH);
+/* The lock is machine-lock.mjs's, so the runner and the tool name one file. */
+export { LOCK_PATH };
 
 export function getRealProfileSnapshotFolders() {
   if (process.env.ETIUDA_REAL_PROFILE_OVERRIDE) {
@@ -1555,7 +1555,7 @@ function countsOf(out, exit) {
    with TEMP, TMP and TMPDIR set to a folder this runner makes for it (a step or a caller that names its own TEMP keeps it),
    and that folder is removed when the step ends, pass or fail, by the literal path made here, a link inside it removed and
    never followed. ETIUDA_KEEP_TMP=1 keeps it for a red being read, and the run names where. This is a wrapper's clean-up
-   of its own temporary files, which the office charter's "nothing is deleted" leaves outside its rule (section 6). */
+   of its own temporary files: only what this runner made is removed, never a file it did not create, so the clean-up is not a delete of anyone's work. */
 const STEP_SCRATCH_PREFIX = "egr-";
 const STEP_SCRATCH_BASE = os.tmpdir();
 function stepScratch() {
@@ -2346,7 +2346,7 @@ async function main() {
     quiet: gateLabel === "area" ? gatesList.filter(g => g.reads === "none").map(g => g.gate).concat(carriedQuiet) : undefined,
   }, CHAINS_PATH);
 
-  /* Whole-run summary for a release or nightly profile run (state/briefs/reform-2026-10-27/test-regimen.md rule 4, decisions 2026-11-05 11:43). */
+  /* Whole-run summary for a release or nightly profile run: tools/sellable.mjs reads it to say whether this same tree has a green release profile. */
   if (inProfile) {
     const profileGateNames = initialProfileSteps.map(s => s.gate || gateName(s.file || s.cmd));
     const ranGateNames = gatesList.map(g => g.gate);
@@ -2412,9 +2412,8 @@ async function main() {
 }
 
 const RUNS = path.resolve(process.env.ETIUDA_RUNS || path.join(mainTree(), "..", "etiuda-runs"));
-/* chains.jsonl sits beside the per-gate records it summarises: Workspace/etiuda-runs for the trees, a lab's own folder for a
-   lab. A lab that wrote into the office's file left trees there that the area run's equal-tree rule then reused (the test
-   architect's E1, 2026-10-28). */
+/* chains.jsonl sits beside the per-gate records it summarises: the runs folder for the trees, a lab's own folder for a
+   lab. A lab that wrote into the shared file left trees there that the area run's equal-tree rule then reused. */
 export const CHAINS_PATH = path.resolve(process.env.ETIUDA_CHAINS_PATH || path.join(RUNS, "chains.jsonl"));
 /* The yield ledger's marks sit beside the chains they mark, so a lab's marks stay in its lab. */
 export const MARKS_PATH = path.resolve(process.env.ETIUDA_MARKS_PATH || path.join(path.dirname(CHAINS_PATH), "marks.jsonl"));

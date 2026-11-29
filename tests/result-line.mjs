@@ -315,7 +315,7 @@ function run(l, names, cwd, extraEnv) {
   const r = spawnSync(process.execPath, [path.join(at, "tools", "gate-run.mjs")].concat(names), {
     cwd: at,
     encoding: "utf8",
-    /* Every lab run writes its chains line into the lab, never into the office's Workspace/etiuda-runs/chains.jsonl: a lab
+    /* Every lab run writes its chains line into the lab, never into the shared chains.jsonl in the runs folder: a lab
        tree is the same at every run, so a line left there would let the area run's equal-tree rule skip the next run's work. */
     env: Object.assign({}, process.env, { ETIUDA_RUNS: l.runs, ETIUDA_CHAINS_PATH: path.join(path.dirname(l.runs), "chains.jsonl") }, extraEnv),
     timeout: 60000,

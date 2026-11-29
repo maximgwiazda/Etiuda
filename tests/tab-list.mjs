@@ -25,7 +25,7 @@ const puppeteer = require("puppeteer-core");
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1")), "..");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const SAVE_SHOTS = process.argv.includes("--shots");
-const SHOT_DIR = "C:/Users/maxim/Workspace/etiuda-runs/tab-list-shots-2026-11-15";
+const SHOT_DIR = process.env.ETIUDA_SHOTS || path.join(os.tmpdir(), "etiuda-tab-list-shots");
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let pass = 0, fail = 0, skipped = 0;
