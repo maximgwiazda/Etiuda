@@ -243,12 +243,12 @@ try {
     return out;
   };
   const settingsOk = o => o.first.row && o.first.first && o.first.values === "75,80,90,100,110,125,150" && o.first.labels === "75%,80%,90%,100%,110%,125%,150%"
-    && o.first.on === "110" && o.first.dot === "100" && !o.first.resetButton && o.first.sz === ""
+    && o.first.on === "110" && o.first.dot === "100" && !o.first.resetButton && o.first.sz === "1.1"
     && o.pressed.size === 150 && o.pressed.on === "150" && o.pressed.sz === "1.5" && o.pressed.note === null && say(o.sets) === "[150]"
     && o.reset.size === 100 && o.reset.on === "100" && o.reset.sz === "1"
     && o.keyed.on === "90" && o.keyed.sz === "0.9" && o.keyed.note && o.keyed.note.text.startsWith("90%") && o.keyed.note.reset;
   const s = await settingsRun(undefined, true, 110);
-  check(settingsOk(s), "ds10 Appearance's first row is Size, a segment of 75, 80, 90, 100, 110, 125 and 150 per cent at the shell's size with the dot on 100 and no reset button; a press is the size at once and shows no note; a key's change moves the segment, the picture of the desk and shows the note with Reset", s);
+  check(settingsOk(s), "ds10 Appearance's first row is Size, a segment of 75, 80, 90, 100, 110, 125 and 150 per cent at the shell's size with the dot on 100 and no reset button; a press is the size at once and shows no note; the picture of the desk is drawn at the size; a key's change moves the segment and the picture and shows the note with Reset", s);
   const sb = await settingsRun(undefined, false, 100);
   check(!sb.first.row, "ds11 with no host there is no Size row in Appearance", sb.first);
   domPlants.push(["ds12 lifting plant:size-seg turns ds10 red", async lab => {
