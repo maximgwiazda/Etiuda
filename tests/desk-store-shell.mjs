@@ -3416,7 +3416,7 @@ const PLANTS = [
   ["pic", swap("const PICTURE_GOOGLE = /^https:\\/\\/lh3\\.googleusercontent\\.com\\/", "const PICTURE_GOOGLE = /^https:\\/\\/[a-z0-9.-]+\\/"), "Google's picture fetched from any host its token names"],
   ["pic", swap("      if (!url || (k && k.who === who && k.source === url)) return false; /* plant:picture-new-only */", "      if (!url) return false; /* plant:picture-new-only */"), "Google's picture fetched again at every renewal"],
   ["pic", swap("  if (typeof signinPictureKeep === \"function\") signinPictureKeep(null); /* plant:picture-forget-leave */\n", ""), "the picture kept after a sign out"],
-  ["pic", swap("    const type = bytes.length <= PICTURE_MAX ? signinPictureType(bytes) : \"\"; /* plant:picture-type */", "    const type = \"png\"; /* plant:picture-type */"), "bytes that are no image kept as a picture"],
+  ["pic", swap("    const type = bytes ? signinPictureType(bytes) : \"\"; /* plant:picture-type */", "    const type = bytes ? \"png\" : \"\"; /* plant:picture-type */"), "bytes that are no image kept as a picture"],
   ["pic", swap("registered: st.registered === true }), picture ? { picture: picture } : {});", "registered: st.registered === true }), {});"), "the view carries no picture, so the desk shows the initial"],
   ["n3", swap(" storeTurn(); } /* plant:store-renew */\n", " } /* plant:store-renew */\n"), "the look taken out of the renewal, so Drive switched off is never asked again"],
   ["n2", swap("  io.folderFirst = p.id === \"google\" && storeOn() && signinStoreHeard(st); /* plant:folder-first */", "  io.folderFirst = false; /* plant:folder-first */"), "Google's folder asked apart whatever the desk has heard, two consents"],

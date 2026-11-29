@@ -9672,9 +9672,9 @@ function signinSame(a, b) {
    service's resource, since one token answers one resource; Google's comes in the ID token under "profile", asked already. */
 /* One sign-in's request for the browser, {url, state, nonce, seed, verifier, redirect}: `port` the loopback's, `deskKey` this
    desk's signing public half, `rand(n)` n random bytes, `access` and `folder` the scopes asked beside today's, each "" for none. */
-function signinAuthorize(p, port, deskKey, rand, access, folder) {
+function signinAuthorize(p, port, deskKey, rand, access, folder, noPicture) {
   const r = typeof rand === "function" ? rand : crypto.randomBytes, known = signinKnown(p.id);
-  const picture = !access && p.id === "microsoft" ? " User.Read" : ""; /* plant:picture-scope */
+  const picture = !access && !noPicture && p.id === "microsoft" ? " User.Read" : ""; /* plant:picture-scope */
   const verifier = signinB64url(r(32)), state = signinB64url(r(32)), seed = Buffer.from(r(32)).toString("hex");
   const nonce = signinNonce(deskKey, seed); /* plant:nonce-bound */
   const redirect = "http://127.0.0.1:" + Math.floor(Number(port));
@@ -10097,7 +10097,7 @@ async function signinRun(io, p, deskKey, now, access) {
   try {
     /* folderWith: the switch's own consent sign-in (storeConsentSignin); folderFirst: a Google press on a desk that has heard the offer. */
     const folder = io.folderFirst === true || (io.store === true && (io.folderWith === true || !signinFolderApart(p.id))) ? signinFolderScope(p.id, access) : ""; /* plant:folder-first-run */
-    pending = signinAuthorize(p, loop.port, deskKey, io.rand, access, folder);
+    pending = signinAuthorize(p, loop.port, deskKey, io.rand, access, folder, io.pictureOff === true);
     if (io.hint) pending.url = signinHinted(pending.url, io.hint);
     let opened = false;
     try { opened = signinPageOk(pending.url) && !!(await io.openPage(pending.url)); } catch { opened = false; }
@@ -10105,7 +10105,21 @@ async function signinRun(io, p, deskKey, now, access) {
     let query = "";
     try { query = await loop.caught; }
     catch (e) { const why = e && e.closed ? "signin-cancelled" : "signin-timeout"; signinTrace(io, p.id, "browser", why); return { ok: false, reason: why }; }
-    const back = signinBack(query, pending);
+    let back = signinBack(query, pending), dropped = false;
+    /* The picture's scope refused by the organisation: asked once more without it in the same window, and the sign-in goes on with the
+       initial. The second request asks no User.Read, so it is never asked a third time. */
+    if (!back.ok && typeof signinPictureRefused === "function" && signinPictureRefused(p, pending, query) && typeof loop.onward === "function") {
+      const again = signinAuthorize(p, loop.port, deskKey, io.rand, access, folder, true);
+      const next = signinPageOk(again.url) ? loop.onward(again.url, q => signinOurs(q, again), SIGNIN_WAIT_MS) : null;
+      if (next) {
+        pending = again;
+        dropped = true;
+        signinTrace(io, p.id, "authorize", "picture-dropped");
+        try { query = await next; }
+        catch (e) { const why = e && e.closed ? "signin-cancelled" : "signin-timeout"; signinTrace(io, p.id, "browser", why); return { ok: false, reason: why }; }
+        back = signinBack(query, pending);
+      }
+    } /* plant:picture-retry */
     if (!back.ok) {
       const q = new URLSearchParams(String(query || ""));
       signinTrace(io, p.id, "authorize", back.reason, back.reason === "signin-state" ? {} : { error: q.get("error") || "", error_description: q.get("error_description") || "" },
@@ -10127,10 +10141,18 @@ async function signinRun(io, p, deskKey, now, access) {
     if (folder) signinFolderTake(io, res, p.id, now()); /* plant:folder-take-signin */
     const pictureToken = p.id === "microsoft" && !access && typeof signinPictureToken === "function" ? signinPictureToken(res) : "";
     return Object.assign({ ok: true, provider: p.id, idToken: got.idToken, refreshToken: got.refreshToken, sub: got.sub, seed: pending.seed },
-      access ? { accessToken: got.accessToken } : {}, pictureToken ? { pictureToken: pictureToken } : {});
+      access ? { accessToken: got.accessToken } : {}, pictureToken ? { pictureToken: pictureToken } : {}, dropped ? { pictureDropped: true } : {});
   } finally {
     loop.close();
   }
+}
+/* Whether Microsoft refused a sign-in request `pending` that asked User.Read for its consent (the organisation's, an administrator's
+   approval, or the scope itself), which the sign-in asks again without it; the person's own decline (AADSTS65004) is not. */
+function signinPictureRefused(p, pending, query) {
+  if (p.id !== "microsoft" || (new URL(pending.url).searchParams.get("scope") || "").split(" ").indexOf("User.Read") < 0) return false; /* plant:picture-retry-once */
+  const q = new URLSearchParams(String(query || "")), error = q.get("error") || "", said = q.get("error_description") || "";
+  if (/\bAADSTS65004\b/.test(said)) return false;
+  return error === "consent_required" || (error === "invalid_scope" && /User\.Read/.test(said)) || /\bAADSTS(65001|90094|90095)\b/.test(said);
 }
 /* Microsoft's access token in the sign-in's answer `res` where it names User.Read among its scopes, for the picture alone; else "". */
 function signinPictureToken(res) {
@@ -10921,6 +10943,8 @@ function signinFileRead(text, packed) {
   /* A sign-in the service refused for a managed tenant keeps no seat, but the desk remembers it offers nothing to buy (signinTake). */
   if (d.licenceManaged === true) out.licenceManaged = true;
   if (d.storeHeard === true) out.storeHeard = true; /* plant:heard-file */
+  /* Microsoft refused this desk's sign-in for the picture's scope: asked without it from then on. */
+  if (d.pictureOff === true) out.pictureOff = true; /* plant:picture-off-file */
   return out;
 }
 /* THE FILE'S MARK: as signin.json is written this desk's key signs the certificate's signature, the code and the revocation list the
@@ -10959,7 +10983,7 @@ function signinFileHeld(store, text, deskKey) {
 function signinFileText(s) {
   const revoked = signinRevokedNext(s.revoked || null, s.held ? s.held.revoked : null);
   return JSON.stringify(Object.assign({ format: 2, held: s.held ? Object.assign({}, s.held, { revoked: undefined }) : null }, s.out ? { out: s.out } : {},
-    revoked ? { revoked } : {}, s.licenceManaged ? { licenceManaged: true } : {}, (s.held ? s.held.storeOffer === true : s.storeHeard === true) ? { storeHeard: true } : {}), null, 1) + "\n";
+    revoked ? { revoked } : {}, s.licenceManaged ? { licenceManaged: true } : {}, (s.held ? s.held.storeOffer === true : s.storeHeard === true) ? { storeHeard: true } : {}, s.pictureOff === true ? { pictureOff: true } : {}), null, 1) + "\n";
 }
 
 /* The sign-in's wiring: the person's click, the browser, the service, seat.json, the quiet renewal and what the page is told.
@@ -11539,6 +11563,7 @@ ipcMain.handle("etiuda:signin", async (e, provider) => {
   /* Google's folder asked with the sign-in, one consent, where sync may be on and this desk has heard the service offer it. */
   io.folderFirst = p.id === "google" && storeOn() && signinStoreHeard(st); /* plant:folder-first */
   if (storeOn() && signinFolderApart(p.id) && !io.folderFirst) run.landMs = SIGNIN_FOLDER_LAND_MS; /* plant:folder-land-ms */
+  io.pictureOff = st.pictureOff === true; /* plant:picture-off-read */
   signinBusy = run;
   signinSaid = "";
   tellSignin();
@@ -11563,6 +11588,7 @@ ipcMain.handle("etiuda:signin", async (e, provider) => {
       if (!access && !ans.ok && ans.reason === "access-token") { const m = await signinSeatAccess(io, p, me.key, got, got.seed, Date.now); ans = m.ans; got = m.got; took = m.access; }
       if (other && out === null && (ans.ok || ans.reason !== "unreached")) { signinLeave(st, me, true); signinSave(); } /* plant:switch-leaves-after */
       if (signinTake(p.id, got, ans, Date.now(), took) && folderGot) storeTokenTake(folderGot); /* plant:folder-take-after */
+      if (got.pictureDropped && signinState().pictureOff !== true) { signinState().pictureOff = true; signinSave(); } /* plant:picture-off-keep */
       signinFlush();
       if ((ans.ok || ans.reason === "full") && typeof signinNameTake === "function") signinNameTake(got.idToken);
       if ((ans.ok || ans.reason === "full") && typeof signinPictureTake === "function") signinPictureTake(p.id, got).catch(() => false); /* plant:picture-signin */
@@ -11761,6 +11787,20 @@ function signinPictureNow(held) {
   const k = signinPictureRead(), who = held ? storeWho(held) : "";
   return k && who && k.who === who && k.provider === held.provider ? k.url : ""; /* plant:picture-who */
 }
+/* The answer's bytes read as they come, null once they pass PICTURE_MAX: the rest is never read. */
+async function signinPictureBytes(res) {
+  if (!res.body || typeof res.body.getReader !== "function") { const b = Buffer.from(await res.arrayBuffer()); return b.length <= PICTURE_MAX ? b : null; }
+  const reader = res.body.getReader(), parts = [];
+  let n = 0;
+  for (;;) {
+    const r = await reader.read();
+    if (r.done) break;
+    n += r.value.length;
+    if (n > PICTURE_MAX) { try { await reader.cancel(); } catch { /* gone */ } return null; } /* plant:picture-cap */
+    parts.push(Buffer.from(r.value));
+  }
+  return Buffer.concat(parts);
+}
 /* An image's type by its own first bytes, "" for anything else. */
 function signinPictureType(b) {
   if (b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "jpeg";
@@ -11785,13 +11825,13 @@ async function signinPictureTake(provider, got) {
       url = PICTURE_GRAPH;
       headers = { authorization: "Bearer " + got.pictureToken };
     } else return false;
-    const init = { method: "GET", headers: headers, redirect: "error", cache: "no-store", credentials: "omit" };
+    const init = { method: "GET", headers: headers, redirect: "error", cache: "no-store", credentials: "omit" }; /* plant:picture-redirect */
     if (typeof AbortSignal === "function" && typeof AbortSignal.timeout === "function") init.signal = AbortSignal.timeout(SIGNIN_TIMEOUT_MS);
     const res = await deskFetch(url, init);
-    const bytes = res.status === 200 ? Buffer.from(await res.arrayBuffer()) : Buffer.alloc(0);
+    const bytes = res.status === 200 ? await signinPictureBytes(res) : null;
     if (storeWho(signinState().held) !== who) return false;
     if (res.status === 404 && provider === "microsoft") { const had = !!signinPictureNow(held); signinPictureKeep(null); if (had) tellSignin(); return had; } /* plant:picture-none */
-    const type = bytes.length <= PICTURE_MAX ? signinPictureType(bytes) : ""; /* plant:picture-type */
+    const type = bytes ? signinPictureType(bytes) : ""; /* plant:picture-type */
     if (!type) return false;
     signinPictureKeep({ who: who, provider: provider, source: provider === "google" ? url : "graph", url: "data:image/" + type + ";base64," + bytes.toString("base64") });
     tellSignin();
