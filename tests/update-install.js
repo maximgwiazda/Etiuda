@@ -388,7 +388,7 @@ async function updateLeg(newer) {
   fs.mkdirSync(UD, { recursive: true });
   E.realProfileGuard(deskFile());
   fs.writeFileSync(deskFile(), JSON.stringify({ kind: "etiuda-desk", schema: 1, app: "harness", saved: new Date().toISOString(),
-    keys: { eCatalog: JSON.stringify(catalogFromV2(doc)), eTourDone_v3: "1", eTourInvite_v3: "1" } }), "utf8");
+    keys: { eCatalog: JSON.stringify(catalogFromV2(doc)), eTourDone_v3: "1", eTourInvite_v3: "1", eFirstSigninSeen: "1" } }), "utf8");
   let s = await launch(PROG);
   await s.p.evaluate(SKIP_TOUR);
   await sleep(6000);
