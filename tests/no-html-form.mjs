@@ -11,12 +11,32 @@
  */
 import fs from "node:fs";
 import path from "node:path";
+import os from "node:os";
 import { fileURLToPath } from "node:url";
 
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const rd = (...p) => fs.readFileSync(path.join(ROOT, ...p), "utf8");
 const modules = fs.readdirSync(path.join(ROOT, "src", "modules")).filter((f) => f.endsWith(".js")).sort();
+
+/* Every text file of the published tree that is code, a test or a note: the places a path of one desk could have been left. */
+const WALK = ["src", "shell", "tests", "tools", "relay", ".github"];
+const WALK_FILES = ["README.md", "package.json", "electron-builder.js"];
+const TEXT = /\.(m?js|cjs|json|md|txt|html|css|yml|yaml|nsh|list|sh)$/i;
+function walkTree() {
+  const out = [];
+  const walk = (dir) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (e.name === "node_modules" || e.name === ".git") continue;
+      const full = path.join(dir, e.name);
+      if (e.isDirectory()) walk(full);
+      else if (TEXT.test(e.name)) out.push([path.relative(ROOT, full).split(path.sep).join("/"), fs.readFileSync(full, "utf8")]);
+    }
+  };
+  for (const d of WALK) if (fs.existsSync(path.join(ROOT, d))) walk(path.join(ROOT, d));
+  for (const f of WALK_FILES) if (fs.existsSync(path.join(ROOT, f))) out.push([f, rd(f)]);
+  return out;
+}
 
 const read = () => ({
   template: rd("src", "template.html"),
@@ -29,10 +49,27 @@ const read = () => ({
   convert: rd("tools", "catalog-v2", "convert.mjs"),
   convertReadme: rd("tools", "catalog-v2", "README.md"),
   gatesFor: rd("tools", "gates-for.mjs"),
+  tree: walkTree(),
 });
 
 const SIBLING_FILE = "etiuda-catalog.js";
 const SCRIPT_BY_ADDRESS = /<script[^>]*\ssrc\s*=/i;
+/* The wrapper is found by its reading: the name searched for in a file's text, or a sentence about the script form. */
+const WRAPPER = /indexOf\(\s*["']E_CATALOG["']\s*\)|behind window\.E_CATALOG|window\.E_CATALOG (?:script|wrapper)/;
+const SCRIPT_NAME = /\((?:ec\|json\|js)\)|text\/javascript|\.ec,\.js,\.json|extensions: \["ec", "js", "json"\]/;
+/* What names one desk or a private record of its work. Each pattern is spelt in two pieces so that this file does not trip its own scan. */
+const DESK_PATH = [
+  /* the folder of the person running this leg, read from the machine, so no name is written here; fixtures' made-up folders do not trip it */
+  new RegExp("[A-Za-z]:[\\\\/]+Us" + "ers[\\\\/]+" + String(os.userInfo().username || "\u0000").replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "[\\\\/]", "i"),
+  new RegExp("Work" + "space[\\\\/]"),
+  new RegExp("sta" + "te/(?:reports|briefs|decisions|memory|queue|board)\\b"),
+  new RegExp("star" + "dust-(?:core|labs|office)", "i"),
+  new RegExp("etiuda-" + "fixtures", "i"),
+  new RegExp("\\bthe off" + "ice\\b", "i"),
+];
+/* One text for each pattern above, so that each is shown to find what it is for. */
+const DESK_SAMPLES = ["C:/Us" + "ers/" + os.userInfo().username + "/x", "Work" + "space/x", "sta" + "te/reports/x", "star" + "dust-core", "etiuda-" + "fixtures", "the off" + "ice"];
+const deskPathHits = (tree) => tree.filter(([, text]) => DESK_PATH.some((re) => re.test(text))).map(([file]) => file);
 
 /* The checks, each answering whether the retired thing is gone. */
 const CHECKS = [
@@ -52,6 +89,12 @@ const CHECKS = [
     (f) => !/--js|args\.js\b/.test(f.convert) && !f.convert.includes(SIBLING_FILE) && !/--js|file:\/\//.test(f.convertReadme)],
   ["nh8", "the gate map counts no root etiuda-catalog.js as a product file",
     (f) => !f.gatesFor.includes('f === "' + SIBLING_FILE + '"')],
+  ["nh10", "no module and not the shell strips a window.E_CATALOG wrapper: a catalog is a document and nothing else is read",
+    (f) => !WRAPPER.test(f.modules) && !WRAPPER.test(f.shell) && !WRAPPER.test(f.built)],
+  ["nh11", "no route takes a catalog file by the name .js: the picker, the drop, the file input, the shell's dialog and the name taken from a file read .ec and .json",
+    (f) => !SCRIPT_NAME.test(f.modules) && !SCRIPT_NAME.test(f.shell) && !SCRIPT_NAME.test(f.built)],
+  ["nh12", "nothing in the tree names a path or a folder of one desk or of a private record kept beside it: a leg that needs a place takes it from an environment variable or from a place relative to the tree",
+    (f) => deskPathHits(f.tree).length === 0],
 ];
 
 let checks = 0, failed = 0;
@@ -75,6 +118,9 @@ const PLANTS = [
   ["nh6", (f) => ({ ...f, readme: f.readme + "\nThe single-file build that runs in a browser is unchanged.\n" })],
   ["nh7", (f) => ({ ...f, convert: f.convert + "\n// [--js <name.js>]\n" })],
   ["nh8", (f) => ({ ...f, gatesFor: f.gatesFor + '\nconst x = f === "' + SIBLING_FILE + '";\n' })],
+  ["nh10", (f) => ({ ...f, modules: f.modules + '\nconst at=raw.indexOf("E_CATALOG");\n' })],
+  ["nh11", (f) => ({ ...f, shell: f.shell + '\nconst filters = [{ extensions: ["ec", "js", "json"] }];\n' })],
+  ["nh12", (f) => ({ ...f, tree: f.tree.concat(DESK_SAMPLES.map((text, i) => ["tests/planted" + i + ".mjs", text])) })],
 ];
 if (PLANTS_OFF) console.log("  NOT RUN nh9, the plant proofs (ETIUDA_PLANTS=off)");
 else {
@@ -82,6 +128,11 @@ else {
   const wrong = alone.filter(([id, red]) => red !== id);
   check(wrong.length === 0, "nh9 control: putting each retired thing back turns its own check red and no other: "
     + alone.map(([id, red]) => id + "=>" + (red || "green")).join(" "));
+}
+
+{
+  const alone = DESK_SAMPLES.map((text, i) => DESK_PATH.filter((re) => re.test(text)).length === 1 && DESK_PATH[i].test(text));
+  check(alone.every(Boolean), "nh13 control: each pattern of nh12 finds its own sample and no other pattern does: " + alone.map((ok, i) => i + "=>" + (ok ? "own" : "NOT")).join(" "));
 }
 
 console.log("\n#counts checks=" + checks + " failures=" + failed);

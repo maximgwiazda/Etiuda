@@ -2156,7 +2156,8 @@ function formatPassTests() {
 }
 
 /* One export, through the modules the desk uses, of a small catalog invented here. The text
-   the save would have written is parsed and handed to catalogFromV2, which is the reader. */
+   the save would have written is parsed and handed to catalogFromV2, which is the reader. MOVED: the save is the
+   host's dialog, stood in for around the export (tests/catalog-host.js). Was: the browser's showSaveFilePicker, stubbed. */
 function deskMarkExported() {
   const cp = require("child_process");
   const script = [
@@ -2164,16 +2165,16 @@ function deskMarkExported() {
     'process.on("warning", () => {});',
     'import { pathToFileURL } from "node:url";',
     'import { join } from "node:path";',
+    'import { createRequire } from "node:module";',
     'const root = process.env.DESK_MARK_ROOT;',
+    'const CH = createRequire(join(root, "tests", "x.js"))("./catalog-host.js");',
     'const mod = (n) => pathToFileURL(join(root, "src", "modules", n)).href;',
     'const fake = () => new Proxy(function () {}, {',
     '  get: (t, k) => k === Symbol.toPrimitive ? () => "" : (k === "length" ? 0',
     '    : (["contains", "matches", "hasAttribute"].includes(k) ? () => false : fake())),',
     '  apply: () => fake(), set: () => true, has: () => true });',
     'let written = null;',
-    'globalThis.window = { innerWidth: 1280, innerHeight: 800,',
-    '  showSaveFilePicker: async () => ({ name: "out.ec", createWritable: async () => ({',
-    '    write: async (t) => { written = t; }, close: async () => {} }) }) };',
+    'globalThis.window = { innerWidth: 1280, innerHeight: 800 };',
     'globalThis.innerHeight = 800;',
     'globalThis.getComputedStyle = () => fake();',
     'globalThis.requestAnimationFrame = (fn) => setTimeout(fn, 0);',
@@ -2207,7 +2208,9 @@ function deskMarkExported() {
     '  PK.pack.baseCards = JSON.parse(JSON.stringify(cat.cards));',
     '  AP.setCards(cat.cards.slice());',
     '  written = null;',
-    '  await CF.exportCatalog();',
+    '  CH.installCatalogHost({ saveAs: "out.ec" });',
+    '  try { await CF.exportCatalog(); written = globalThis.window.__catalogHost.saved.pop() || null; }',
+    '  finally { CH.removeCatalogHost(); }',
     '  if (written == null) return "unwritten";',
     '  const file = JSON.parse(written);',
     '  const back = V2.catalogFromV2(file);',
@@ -3056,7 +3059,7 @@ function shellBridgeTests() {
                            catch (e) { return "refused-container"; } };
 
   eq("shell takes a .ec document", took(doc), 1);
-  eq("shell takes the window.E_CATALOG script", took("window.E_CATALOG = " + doc + ";\n"), 1);
+  eq("shell refuses the window.E_CATALOG script, which no route reads now (moved from: shell takes the window.E_CATALOG script)", took("window.E_CATALOG = " + doc + ";\n"), "refused-container");
   eq("shell takes a BOM'd document", took("﻿" + doc), 1);
   eq("shell refuses format 1 JSON by format", took(JSON.stringify(V1)), "refused-format");
   const safe = isSafeDeskIdFn();
@@ -3490,8 +3493,7 @@ function markClockTests() {
     eq("952i lifting plant:shown-has-a-bound holds the opening past the first frame's bound", got, true);
   }
 
-  /* The empty desk R 10 drawing half is retired naming decision 86 (state/decisions.md line 86:
-     "the empty desk shows no mark"). The tail is rewritten as a leg of the new launch:
+  /* The empty desk R 10 drawing half is retired: the empty desk shows no mark. The tail is rewritten as a leg of the new launch:
      the work's ready frame is asked only once the window is on screen. */
   const readyRun = o => {
     const h = unseen(), w = markLab(Object.assign({ host: h }, o || {})), order = [];
@@ -6659,8 +6661,8 @@ function checkFrozenContracts() {
         "the desk's preload sets window.E_CATALOG and this is where the engine reads it");
   holds("function exportCatalog(", "JSON.stringify(catalogToV2(",
         "an export is the .ec document itself, which every reader of a format 2 catalog parses as it stands");
-  holds("function parseCatalogFile(", '"E_CATALOG"',
-        "the importer finds the payload by that wrapper");
+  holds("function parseCatalogFile(", "JSON.parse(raw)",
+        "the importer reads the document as it stands and nothing else (moved from: the importer finds the payload by the window.E_CATALOG wrapper)");
 
   /* The prefix is evaluated rather than matched, because what must agree is what the two
      sides COMPUTE: nsKey carries an identity ternary that a text search reads straight past. */
@@ -7591,16 +7593,10 @@ function loadCatalog(file) {
   // The byte order mark by its code point: this file stays typeable, and an invisible
   // character in a regex is a character nobody can see is missing.
   const raw = (text.charCodeAt(0) === 0xFEFF ? text.slice(1) : text).trim();
-  /* The container, taken the way parseCatalogFile takes it: a .ec document parses as it
-     stands, and the wrapper is stripped only once that has failed. The order is the trap -
-     searching for the name first cuts a file at a card that happens to mention it. */
+  /* A .ec document, read as it stands, which is the one container a catalog has. */
   let data = null;
   try { data = JSON.parse(raw); }
-  catch (e) {
-    const at = raw.indexOf("E_CATALOG"), eq = at > -1 ? raw.indexOf("=", at) : -1;
-    if (eq < 0) throw new Error("not a catalog document and no window.E_CATALOG in " + file);
-    data = JSON.parse(raw.slice(eq + 1).trim().replace(/;\s*$/, ""));
-  }
+  catch (e) { throw new Error("not a catalog document: " + file + " (" + e.message + ")"); }
   if (!v2Reader().isV2(data)) throw new Error("not an Etiuda catalog (format 2): " + file);
   const r = asRuntimeCatalog(data);
   if (r.problems.length)

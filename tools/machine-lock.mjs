@@ -22,16 +22,38 @@
  * A TAKEOVER renames the stale file aside under a name of its own and checks that what it moved is what it judged, so
  * of two takers exactly one wins; the other finds the winner's lock and waits.
  *
- * ETIUDA_LOCK_PATH names another file, so a test lab never touches Workspace/etiuda-runs/machine.lock. */
+ * ETIUDA_LOCK_PATH names another file, so a test lab never touches the shared machine.lock in the runs folder. */
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
-const DEFAULT_LOCK_PATH = "C:/Users/maxim/Workspace/etiuda-runs/machine.lock";
+/* THE RUNS FOLDER, where the one lock lives, is the etiuda-runs folder beside the MAIN checkout of this repository, found as gate-run's
+   mainTree() finds it: git's common directory, its parent when it ends in .git. A worktree anywhere (under the runs folder, in a temp
+   folder, on another drive) therefore names the same lock files as the checkout it was made from. A tree git cannot place (an export, a lab
+   with no repository) is its own checkout. ETIUDA_LOCK_PATH names another file for a lab. */
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+function mainCheckout(root) {
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^GIT_(DIR|WORK_TREE|INDEX_FILE)$/.test(k)));
+  const ask = (flag) => {
+    const r = spawnSync("git", ["-C", root, "rev-parse", "--path-format=absolute", flag], { encoding: "utf8", env, timeout: 15000 });
+    return r.status === 0 ? String(r.stdout || "").trim() : "";
+  };
+  const real = (p) => { try { return fs.realpathSync.native(p); } catch (e) { return path.resolve(p); } };
+  const fold = (p) => (process.platform === "win32" ? p.toLowerCase() : p);
+  const same = (a, b) => fold(real(a)) === fold(real(b));
+  const top = ask("--show-toplevel"), common = ask("--git-common-dir");
+  if (!top || !common || !same(top, root)) return root;
+  return path.basename(common) === ".git" ? path.dirname(path.resolve(common)) : root;
+}
+function runsFolder(root) {
+  const main = mainCheckout(root); /* plant:main-checkout */
+  return path.join(path.dirname(main), "etiuda-runs");
+}
+const DEFAULT_LOCK_PATH = path.join(runsFolder(ROOT), "machine.lock");
 export const LOCK_PATH = path.resolve(process.env.ETIUDA_LOCK_PATH || DEFAULT_LOCK_PATH);
-/* The slots, in the order they are taken: with ETIUDA_LOCK_PATH set the one file it names, otherwise the office's six (machine.lock,
+/* The slots, in the order they are taken: with ETIUDA_LOCK_PATH set the one file it names, otherwise the six (machine.lock,
    machine-2.lock to machine-6.lock). Five and six are taken only when the lane file says so (Claude alpha, 2026-11-12, on Max's word of
    23:23: four while Max is at the laptop, and when he is away as many as the laptop is measured to take, set from the heartbeat). */
 export const LANES_MAX = 6;

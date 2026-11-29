@@ -121,6 +121,18 @@ function relayIo(R, sent, me) {
         seat: cert, by: { pub: me.pub, sig: signWith(me.privateKey, C.storeDevicesBytes(keys.rt, keys.rev, t, list)) } });
       return r.status === 200 ? { ok: true } : { ok: false, why: r.json && r.json.error };
     },
+    /* The relay's own list: this computer enrols itself, signed by S and by its own key, and leaves by itself (shell/main.js storeRelayEnrol, storeRelayLeave). */
+    async enrol(keys, cert, on) {
+      const t = R.clock.now, key = { id: me.id, pub: me.pub, desk: me.desk }, bytes = C.enrolBytes(keys.rt, t, key, on === true);
+      const r = await relayCall(R, sent, "POST", "/t/" + keys.rt + "/enrol", Object.assign({ key, t, sig: signWith(sKey(keys.s), bytes), mine: signWith(me.privateKey, bytes), seat: cert },
+        on === true ? { on: true } : {}));
+      return r.status === 200 ? { ok: true, rev: r.json.rev, keys: r.json.keys } : { ok: false, why: r.json && r.json.error };
+    },
+    async leave(keys) {
+      const t = R.clock.now;
+      const r = await relayCall(R, sent, "POST", "/t/" + keys.rt + "/leave", { key: me.id, pub: me.pub, t, sig: signWith(me.privateKey, C.leaveBytes(keys.rt, t, me.id)) });
+      return r.status === 200 ? { ok: true } : { ok: false, why: r.json && r.json.error };
+    },
   };
 }
 /* The channel's transport over the relay in memory; every upload's bytes are kept, to be read. */
@@ -685,14 +697,14 @@ async function main() {
     await settle(a, b);
     const onB = b.desk.files["Work.ec"] === X && !!b.sync().state().ledger["f:Work.ec"] && b.sync().state().ledger["f:Work.ec"].by === a.me.id;
     const la = await a.look();
-    const left = await ST.storeLeave({ folder: ST.folderFor("microsoft", { ask: w.f.askFor(w.f), token: () => "access-token" }), keys: a.sealed.keys, me: { pub: a.me.pub },
-      relay: relayIo(w.R, w.relaySent, a.me), cert: async () => la.store });
+    const left = await ST.storeLeave({ keys: a.sealed.keys, relay: relayIo(w.R, w.relaySent, a.me) });
     a.stopAll();
     const c = computer(w, "c");
     const lc = await c.look();
     await b.look();
     await settle(b, c);
-    const listed = (ST.keyRead(w.f.text) || { devices: [] }).devices.map(d => d.id);
+    /* The relay's list, which is the store's (before it was, the folder's file's). */
+    const listed = la.keys && w.R.stores.get(la.keys.rt) ? w.R.stores.get(la.keys.rt).list("dev:").map(([k]) => k.slice(4)) : [];
     const ok = onB && left.ok === true && lc.state === "on" && listed.indexOf(a.me.id) < 0 && c.desk.files["Work.ec"] === X && c.kept.length === 0;
     return { ok, detail: brief({ onB, left: left.ok, c: lc.state, aListed: listed.indexOf(a.me.id) >= 0, onC: c.desk.files["Work.ec"] === X, keptC: c.kept.length }) };
   }

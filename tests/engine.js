@@ -28,11 +28,9 @@ const ENGINE_PATH = path.join(ROOT, "engine", "etiuda.html");
 
 /* What each key is called IN THE FIXTURES FOLDER. Changing a key here changes what a caller
    asks for; changing a value changes which file on disk answers it. */
-const FIXTURE_FILE = { catalog: "etiuda-catalog.js",
-                       catalogV2: "etiuda-catalog-v2.js",
-                       /* The same format 2 catalog as a DOCUMENT rather than a script. The shell
-                          reads this shape out of the user-data folder, and a browser cannot load
-                          it at all, so it is the shell's fixture and no browser leg asks for it. */
+const FIXTURE_FILE = { /* The catalog a page boots with, which seedCatalog hands over: a document, the one
+                          shape every reader takes. catalogEc is the same file under the shell's key. */
+                       catalogV2: "etiuda-catalog.ec",
                        catalogEc: "etiuda-catalog.ec",
                        searchEval: "search-eval.js" };
 /* THE SAMPLE IS READ FROM THE TREE, NOT FROM THE FIXTURES FOLDER (2026-09-25). The fixtures
@@ -41,18 +39,14 @@ const FIXTURE_FILE = { catalog: "etiuda-catalog.js",
    first time a branch changes the sample. It did: on 2026-09-25 the engine shipped Mirabelka
    while every gate still read the letters set out of the fixtures folder, green. So each key
    below names the file that SHIPS, relative to ROOT, and a branch's harness reads that branch's
-   sample. `sampleV2` is the one the browser loads: the same document behind window.E_SAMPLE,
-   wrapped as the run folder is made (runFolder), because no script form of the 2.x sample
-   ships. Case 32 of tests/engine-selftest.js holds all three to the shipped bytes. */
+   sample. `sampleV2` is the document a run folder carries beside the page, as it ships; the page
+   reads nothing beside it, so a leg that wants the sample loaded hands it over itself. Case 32
+   of tests/engine-selftest.js holds them to the shipped bytes. */
 const TREE_FILE = { sample: "v1/sample-catalog.js",
                     sampleEc: "shell/sample-catalog.ec",
                     sampleV2: "shell/sample-catalog.ec" };
-const WRAP_AS = { sampleV2: "E_SAMPLE" };
-/* And what it must be called BESIDE THE ENGINE, which the engine decides and will not
-   tolerate being changed. The two differ because the fixtures folder holds the format 1 file
-   and the format 2 file it was converted into, and only one of them is the one this engine
-   reads. */
-const SIBLING_AS = { sampleV2: "sample-catalog.js", sample: "sample-catalog.js" };
+/* And what it is called in a run folder. */
+const SIBLING_AS = { sampleV2: "sample-catalog.ec" };
 
 /* A refusal is printed in the shape the smoke log already uses, so the same grep that counts
    failures counts this one, and the last line says in words that no verdict was reached. */
@@ -1301,16 +1295,14 @@ function fixtures(...keys) {
 /* THE ONE WAY A BROWSER LEG HANDS THE PAGE A CATALOG, the desk's: shell/preload.js parses its JSON
    into window.E_CATALOG before the engine's first script, which is evaluateOnNewDocument here. No
    leg writes a catalog beside the page. The seed holds for every later load of that page; seeding
-   again replaces it, null removes it. An object, a document's text, or it behind E_CATALOG =. */
+   again replaces it, null removes it. An object or a document's text, and nothing else: JSON
+   inside a script is refused here, as the desk refuses it. */
 const SEEDED = new WeakMap();
 function catalogJson(catalog) {
   if (catalog && typeof catalog === "object") return JSON.stringify(catalog);
-  const text = String(catalog).trim();
-  try { JSON.parse(text); return text; } catch (e) { /* a wrapper, below */ }
-  const at = text.indexOf("E_CATALOG"), eq = at > -1 ? text.indexOf("=", at) : -1;
-  const body = eq > -1 ? text.slice(eq + 1).trim().replace(/;\s*$/, "") : "";
-  try { JSON.parse(body); return body; } catch (e) {
-    throw new Error("seedCatalog: not a catalog document nor one behind window.E_CATALOG =");
+  const text = String(catalog).replace(/^﻿/, "").trim();
+  try { JSON.parse(text); return text; } catch (e) {
+    throw new Error("seedCatalog: not a catalog document (" + e.message + ")");
   }
 }
 async function seedCatalog(page, catalog) {
@@ -1321,8 +1313,8 @@ async function seedCatalog(page, catalog) {
   const { identifier } = await page.evaluateOnNewDocument(t => { window.E_CATALOG = JSON.parse(t); }, json);
   SEEDED.set(page, identifier);
 }
-/* The fixture keys that are a catalog for the page: runFolder hands them to seedCatalog. */
-const SEED_KEYS = ["catalog", "catalogV2"];
+/* The fixture key that is a catalog for the page: runFolder hands it to seedCatalog. */
+const SEED_KEYS = ["catalogV2"];
 
 /* A run folder is a temp directory holding the engine under a plain name, with any fixture that
    is not a catalog beside it. A catalog key is not written there: the folder's seed(page) hands
@@ -1337,12 +1329,7 @@ function runFolder(...keys) {
   const catalog = seedKey ? fs.readFileSync(got[seedKey], "utf8") : null;
   for (const k of keys) {
     if (SEED_KEYS.indexOf(k) > -1) continue;
-    const to = path.join(dir, SIBLING_AS[k] || FIXTURE_FILE[k]);
-    /* The shipped document behind the global the engine reads a sibling script by. Its text is
-       kept whole, so the evaluated object is the parsed document and nothing else. */
-    if (WRAP_AS[k]) fs.writeFileSync(to, "window." + WRAP_AS[k] + " = "
-                                     + fs.readFileSync(got[k], "utf8").replace(/\s+$/, "") + ";\n");
-    else fs.copyFileSync(got[k], to);
+    fs.copyFileSync(got[k], path.join(dir, SIBLING_AS[k] || FIXTURE_FILE[k] || path.basename(got[k])));
   }
   return { dir, page, url: "file:///" + page.replace(/\\/g, "/"), catalog,
            seed: pg => seedCatalog(pg, catalog),

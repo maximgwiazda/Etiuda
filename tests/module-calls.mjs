@@ -7727,8 +7727,8 @@ const CARD_B = {
 }
 
 /* ------------------------------------------------------------------ maintenance.js (run D5)
-   The health strip's six sources are each guarded: a planted throw on one tile reads
-   "unavailable" and the other five still draw. The report and the strip stay content-free:
+   The health strip's sources are each guarded: a planted throw on one tile reads
+   "unavailable" and every other tile still draws. The report and the strip stay content-free:
    a planted file name and a planted card token may show on the panel's file row, and neither
    may show in the report or the strip. */
 {
@@ -7738,19 +7738,25 @@ const CARD_B = {
   const CAT = await import(MOD("catalog.js"));
   const UL = await import(MOD("ui-lang.js"));
   const STAB = await import(MOD("screen-tabs.js"));
-  const IDS = ["catalog", "saving", "watch", "team", "start", "crash"];
+  /* MOVED: the tiles are the ones the strip draws, the five that stay and the browser's file watch only while it is
+     drawn. Was: six pinned, "catalog", "saving", "watch", "team", "start", "crash", and "the other five still draw". */
+  const KEEP = ["catalog", "saving", "team", "start", "crash"], PASSING = ["watch"];
+  const drawnIds = () => { try { return MN.mtHealthTiles().map(tile => tile.id); } catch (e) { return []; } };
   const TOKEN = "qxcatalogtexttoken";
   const FILE = "qx-secret-file.ec";
 
-  check("maintenance.js", "D5-1 each health tile reads unavailable when its source throws, and the other five still draw", () => {
+  check("maintenance.js", "D5-1 each health tile reads unavailable when its source throws, and every other tile still draws", () => {
     if (typeof MN.mtHealthTiles !== "function" || typeof MN.mtHealthHtml !== "function")
       return "mtHealthTiles is not there";
+    const IDS = drawnIds();
+    if (KEEP.some(id => IDS.indexOf(id) < 0) || IDS.some(id => KEEP.indexOf(id) < 0 && PASSING.indexOf(id) < 0))
+      return "the strip draws " + IDS.join(",");
     for (const id of IDS) {
       let html = "";
       try { html = MN.mtHealthHtml({ [id]: () => { throw new Error("plant"); } }); }
       catch (e) { return id + " html threw"; }
       const tiles = MN.mtHealthTiles({ [id]: () => { throw new Error("plant"); } });
-      if (!Array.isArray(tiles) || tiles.length !== 6) return id + " count";
+      if (!Array.isArray(tiles) || tiles.length !== IDS.length) return id + " count";
       const hit = tiles.filter(tile => tile.id === id)[0];
       if (!hit || hit.v !== "unavailable") return id + " not unavailable";
       if (tiles.some(tile => tile.id !== id && tile.v === "unavailable")) return id + " blanked another";
@@ -7758,7 +7764,7 @@ const CARD_B = {
       if (IDS.some(x => html.indexOf('data-mt-h="' + x + '"') < 0)) return id + " missing a tile";
     }
     const quiet = MN.mtHealthTiles();
-    if (!Array.isArray(quiet) || quiet.length !== 6) return "empty desk count";
+    if (!Array.isArray(quiet) || quiet.length !== IDS.length) return "empty desk count";
     if (quiet.some(tile => tile.v === "unavailable")) return "empty desk threw";
     return true;
   });
@@ -7793,12 +7799,16 @@ const CARD_B = {
     }
   });
 
-  check("maintenance.js", "D5-3 the Maintenance screen carries the six tiles, the subtitle and Readings, and no log folder", () => {
+  /* MOVED: the tiles the strip draws, as in D5-1, and the file watch's Polish label only while it is drawn. Was: "the
+     Maintenance screen carries the six tiles", "Obserwacja pliku" among the Polish words always. */
+  check("maintenance.js", "D5-3 the Maintenance screen carries every tile the strip draws, the subtitle and Readings, and no log folder", () => {
     const def = STAB.getScreenDef("maintenance");
     if (!def || typeof def.render !== "function") return "no maintenance screen";
     const host = { innerHTML: "", querySelector() { return null; } };
     def.render(host, () => {});
     const html = host.innerHTML;
+    const IDS = drawnIds();
+    if (KEEP.some(id => IDS.indexOf(id) < 0)) return "the strip draws " + IDS.join(",");
     if (IDS.some(id => html.indexOf('data-mt-h="' + id + '"') < 0)) return "tiles missing";
     if (html.indexOf("What this computer reports, and ways to set things right.") < 0) return "subtitle";
     if (html.indexOf("Readings") < 0) return "readings heading";
@@ -7809,8 +7819,8 @@ const CARD_B = {
       const plHost = { innerHTML: "", querySelector() { return null; } };
       def.render(plHost, () => {});
       const pl = plHost.innerHTML;
-      const want = ["Odczyty", "Zapisywanie", "Obserwacja pliku", "Ostatnie uruchomienie", "Ostatnia awaria",
-        "Katalog", "Zespół", "Co raportuje ten komputer i jak przywrócić porządek."];
+      const want = ["Odczyty", "Zapisywanie", "Ostatnie uruchomienie", "Ostatnia awaria",
+        "Katalog", "Zespół", "Co raportuje ten komputer i jak przywrócić porządek."].concat(IDS.indexOf("watch") > -1 ? ["Obserwacja pliku"] : []);
       const miss = want.filter(w => pl.indexOf(w) < 0);
       return miss.length ? "polish missing " + miss.length : true;
     } finally {

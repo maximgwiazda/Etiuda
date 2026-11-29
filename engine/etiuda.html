@@ -6319,6 +6319,8 @@ What is typed here stays in this browser.`;
     GREET_WORDS: () => GREET_WORDS,
     dayPart: () => dayPart,
     greetLine: () => greetLine,
+    greetTable: () => greetTable,
+    greetTableOf: () => greetTableOf,
     greeting: () => greeting,
     noActionText: () => noActionText,
     setCatalogGreet: () => setCatalogGreet
@@ -6863,7 +6865,8 @@ What is typed here stays in this browser.`;
   }
 
   // src/modules/greeting.js
-  function dayPart() {
+  function dayPart(X) {
+    if (X) return varDayPart(X.clock.minutes, X.vars);
     const d = /* @__PURE__ */ new Date();
     return varDayPart(d.getHours() * 60 + d.getMinutes());
   }
@@ -6875,6 +6878,9 @@ What is typed here stays in this browser.`;
   function greetTable() {
     return CATALOG_GREETINGS || GREETINGS;
   }
+  function greetTableOf(map) {
+    return map ? Object.assign({}, GREETINGS, map) : GREETINGS;
+  }
   function greetWordList(tab) {
     return Object.keys(tab).reduce((all, k) => all.concat(tab[k]), []).filter((w, i, all) => w && all.indexOf(w) === i).join(" ");
   }
@@ -6883,10 +6889,10 @@ What is typed here stays in this browser.`;
     CATALOG_GREETINGS = map ? Object.assign({}, GREETINGS, map) : null;
     GREET_WORDS = greetWordList(greetTable());
   }
-  function greeting(l) {
-    const tab = greetTable();
-    const L = CONTENT_LANGS.indexOf(l) > -1 ? l : lang;
-    return (tab[L] || tab[CONTENT_LANGS[0]] || GREETINGS.en)[dayPart()];
+  function greeting(l, X) {
+    const tab = X ? X.greet : greetTable(), langs = X ? X.langs : CONTENT_LANGS;
+    const L = langs.indexOf(l) > -1 ? l : X ? X.lang : lang;
+    return (tab[L] || tab[langs[0]] || GREETINGS.en)[dayPart(X)];
   }
   function greetLine(name, l) {
     const L = CONTENT_LANGS.indexOf(l) > -1 ? l : lang;
@@ -9817,6 +9823,8 @@ What is typed here stays in this browser.`;
     "Paused since {DATE}. It resumes when this computer reaches our service.": "Wstrzymana od {DATE}. Zostanie wznowiona, gdy komputer połączy się z naszą usługą.",
     "Sync is full, so new changes stay on this computer until something is removed.": "Miejsce na synchronizację jest pełne, więc nowe zmiany zostają na tym komputerze, dopóki czegoś się nie usunie.",
     "Waiting for a seat. Sync resumes when this account holds one again, and nothing on this computer is lost.": "Oczekiwanie na miejsce w licencji. Synchronizacja zostanie wznowiona, gdy to konto znów je otrzyma; na tym komputerze nic nie ginie.",
+    "This computer no longer syncs: this account syncs at most 64 computers, and this one had gone longest without use. What it already holds stays readable here. Turning sync on here again brings it back, though another computer may then stop syncing the same way.": "Ten komputer już się nie synchronizuje: konto synchronizuje najwyżej 64 komputery, a ten był najdłużej nieużywany. To, co już na nim jest, pozostaje tu czytelne. Ponowne włączenie synchronizacji tutaj przywraca go, choć inny komputer może wtedy w ten sam sposób przestać się synchronizować.",
+    "This computer no longer syncs: sync was turned off for it on another of this account's computers. What it already holds stays readable here. Turning sync on here again brings it back.": "Ten komputer już się nie synchronizuje: synchronizację dla niego wyłączono na innym komputerze tego konta. To, co już na nim jest, pozostaje tu czytelne. Ponowne włączenie synchronizacji tutaj przywraca go.",
     "this computer cannot reach the {PROVIDER} account": "ten komputer nie może połączyć się z kontem {PROVIDER}",
     "this computer cannot reach our service": "ten komputer nie może połączyć się z naszą usługą",
     "our service is busy": "nasza usługa jest teraz zajęta",
@@ -12555,10 +12563,10 @@ What is typed here stays in this browser.`;
   function noteFor(m) {
     return cardTextUi(m, "note");
   }
-  function cardLang(m) {
-    const p = m && m.lockLang;
-    const want = CONTENT_LANGS.indexOf(p) > -1 ? p : lang;
-    return cardText(m, "body", want) ? want : CONTENT_LANGS[0];
+  function cardLang(m, langs, tab) {
+    const ls = langs || CONTENT_LANGS, p = m && m.lockLang;
+    const want = ls.indexOf(p) > -1 ? p : tab === void 0 ? lang : tab;
+    return cardText(m, "body", want) ? want : ls[0];
   }
   var REWORDED = /* @__PURE__ */ new Map();
   var rewordN = 0;
@@ -13173,6 +13181,7 @@ What is typed here stays in this browser.`;
     FILL_M_A: () => FILL_M_A,
     FILL_M_B: () => FILL_M_B,
     commentTokensInUse: () => commentTokensInUse,
+    deskContext: () => deskContext,
     dropIntentKeywords: () => dropIntentKeywords,
     escFilled: () => escFilled,
     expandSearchPlaceholders: () => expandSearchPlaceholders,
@@ -16253,16 +16262,18 @@ What is typed here stays in this browser.`;
     const names = intentIdxs.map(intentNavName).filter(Boolean).join(", ");
     return (intentIdxs.length > 1 ? t("Intents: {NAMES}") : t("Intent: {NAME}")).replace(/\{NAMES?\}/, () => names);
   }
-  function intentFor(lg) {
-    const L = lg || lang;
-    if (intentIdxs.length) {
-      return joinIntents(intentIdxs.map((i) => intentClause(i, L)).filter(Boolean), L);
+  function intentFor(lg, X) {
+    X = X || deskContext();
+    const L = lg || X.lang;
+    if (X.intents.length) {
+      return joinIntents(X.intents.map((i) => i.clause[L] || "").filter(Boolean), L);
     }
-    return intentText.trim();
+    return String(X.intentText || "").trim();
   }
-  function commentPartTopic(l) {
-    if (!intentIdxs.length) return intentText.trim();
-    const list2 = intentIdxs.map((i) => topicAt(i, l)).filter(Boolean);
+  function commentPartTopic(l, X) {
+    X = X || deskContext();
+    if (!X.intents.length) return String(X.intentText || "").trim();
+    const list2 = X.intents.map((i) => i.topic[l]).filter(Boolean);
     return list2.length ? joinTopics(list2, l) : "";
   }
   function commentTokensInUse() {
@@ -16273,20 +16284,19 @@ What is typed here stays in this browser.`;
     const head = list2.slice(0, -1).join(", "), tail = list2[list2.length - 1];
     return l === "pl" ? head + " oraz " + tail : head + " and " + tail;
   }
-  function cmtAt(i, l) {
-    return intentFieldAt(i, "cmt", l);
-  }
-  function commentPartCmt(l, fallback2) {
-    if (!intentIdxs.length) return fallback2;
-    const list2 = intentIdxs.map((i) => cmtAt(i, l)).filter(Boolean);
+  function commentPartCmt(l, fallback2, X) {
+    X = X || deskContext();
+    if (!X.intents.length) return fallback2;
+    const list2 = X.intents.map((i) => i.cmt[l]).filter(Boolean);
     return list2.length ? list2.join(", ") : fallback2;
   }
-  function intentFirst(lg) {
-    const L = lg || lang;
-    if (intentIdxs.length) {
-      return intentClause(intentIdxs[0], L) || "";
+  function intentFirst(lg, X) {
+    X = X || deskContext();
+    const L = lg || X.lang;
+    if (X.intents.length) {
+      return X.intents[0].clause[L] || "";
     }
-    return intentText.trim();
+    return String(X.intentText || "").trim();
   }
   function formatPaxName(raw) {
     return String(raw || "").trim().replace(/\s+/g, " ").split(" ").filter(Boolean).map(
@@ -16308,28 +16318,63 @@ What is typed here stays in this browser.`;
     const firstVoc = L === "pl" && first ? plVocative(first) : first;
     return { name: full, first, surname, surnameOr: surname || firstVoc, firstVoc };
   }
-  function varFacts(m, L) {
-    const d = /* @__PURE__ */ new Date(), mo = d.getMonth() + 1, da = d.getDate();
-    const a = agentParts(agentName());
-    return Object.assign(paxNameFacts(formatPaxName(pax.value), L), {
-      minutes: d.getHours() * 60 + d.getMinutes(),
-      weekday: String(d.getDay() || 7),
-      date: (mo < 10 ? "0" : "") + mo + "-" + (da < 10 ? "0" : "") + da,
-      daypart: VAR_DAYPARTS[dayPart()],
+  function varFacts(m, L, X) {
+    const a = agentParts(X.agent), c = X.clock;
+    return Object.assign(paxNameFacts(formatPaxName(X.pax), L), {
+      minutes: c.minutes,
+      weekday: c.weekday,
+      /* plant:fc-weekday */
+      date: c.date,
+      daypart: VAR_DAYPARTS[dayPart(X)],
       lang: L,
-      gender: custGender().v,
-      intentIds: intentIdxs.map((i) => String(intentIdAt(i)).replace(/^t:/, "")),
-      intentSet: intentIdxs.length > 0 || !!intentText.trim(),
-      intents: intentIdxs.length,
-      intentWords: intentFirst(L),
-      intentsWords: intentFor(L),
-      topic: commentPartTopic(L),
-      action: commentPartCmt(L, noActionText(L)),
-      agent: agentName(),
+      gender: X.gender,
+      /* plant:fc-gender */
+      intentIds: X.intents.map((i) => i.id),
+      intentSet: X.intents.length > 0 || !!String(X.intentText || "").trim(),
+      intents: X.intents.length,
+      intentWords: intentFirst(L, X),
+      intentsWords: intentFor(L, X),
+      topic: commentPartTopic(L, X),
+      action: commentPartCmt(L, noActionText(L), X),
+      agent: X.agent,
       agentDisplay: a.display,
       init: a.init,
-      role: roleSel.value.trim()
+      role: String(X.role || "").trim()
     });
+  }
+  function deskContext() {
+    let picked = null;
+    const byLang = (i, f) => {
+      const o = {};
+      CONTENT_LANGS.forEach((l) => {
+        o[l] = intentFieldAt(i, f, l);
+      });
+      return o;
+    };
+    const live = {
+      langs: () => CONTENT_LANGS,
+      lang: () => lang,
+      vars: () => catalogVariables(),
+      greet: () => greetTable(),
+      pax: () => pax.value,
+      role: () => roleSel.value,
+      agent: () => agentName(),
+      gender: () => custGender().v,
+      intentText: () => intentText,
+      clock: () => {
+        const d = /* @__PURE__ */ new Date(), mo = d.getMonth() + 1, da = d.getDate();
+        return { minutes: d.getHours() * 60 + d.getMinutes(), weekday: String(d.getDay() || 7), date: (mo < 10 ? "0" : "") + mo + "-" + (da < 10 ? "0" : "") + da };
+      },
+      intents: () => picked || (picked = intentIdxs.map((i) => ({
+        id: String(intentIdAt(i)).replace(/^t:/, ""),
+        clause: byLang(i, "clause"),
+        topic: byLang(i, "topic"),
+        cmt: byLang(i, "cmt")
+      })))
+    };
+    const ctx = {};
+    Object.keys(live).forEach((k) => Object.defineProperty(ctx, k, { get: live[k], enumerable: true }));
+    return ctx;
   }
   function paxOwnWords(n, m, L, F) {
     const form = paxAddressOf(m, L);
@@ -16369,34 +16414,35 @@ What is typed here stays in this browser.`;
   }
   var VAR_DEPTH = 0;
   var VAR_INLINE_BUILTIN = /^(GENDER|GREET|PAX|NAME|INTENT|TOPIC|AGENT|ROLE)$/;
-  function varWritten(def, m, L, F) {
-    const r = varResolve(def, F, L, CONTENT_LANGS[0]);
+  function varWritten(def, m, L, F, X) {
+    const r = varResolve(def, F, L, X.langs[0]);
     if (!r.text) return "";
     if (VAR_DEPTH > 3) return r.text.replace(VAR_TOKEN_RE, "");
     VAR_DEPTH++;
     try {
-      return fill(r.text, m, false, L);
+      return fill(r.text, m, false, L, X);
     } finally {
       VAR_DEPTH--;
     }
   }
-  function fillVariables(s, m, L, M2, facts) {
-    const vars = catalogVariables();
+  function fillVariables(s, m, L, M2, facts, X) {
+    const vars = X.vars || null;
     return s.replace(VAR_TOKEN_RE, (raw, name, arg) => {
       if (arg != null) {
         if (name === "DAYPART") return raw;
-        const def2 = catalogVariable(name) || (VAR_INLINE_BUILTIN.test(name) ? varBuiltin(name) : null);
+        const def2 = catalogVariable(name, vars) || (VAR_INLINE_BUILTIN.test(name) ? varBuiltin(name) : null);
         if (!def2) return raw;
         return M2(varInlinePick(name, def2, arg.split("|"), facts()), varMark(name));
       }
       if (!vars || name === "PAX") return raw;
-      const def = catalogVariable(name);
-      return def ? M2(varWritten(def, m, L, facts()), varMark(name)) : raw;
+      const def = catalogVariable(name, vars);
+      return def ? M2(varWritten(def, m, L, facts(), X), varMark(name)) : raw;
     });
   }
-  function fill(s, m, mark, inL) {
+  function fill(s, m, mark, inL, X) {
     if (!s) return s;
-    const L = CONTENT_LANGS.indexOf(inL) > -1 ? inL : cardLang(m);
+    X = X || deskContext();
+    const L = X.langs.indexOf(inL) > -1 ? inL : cardLang(m, X.langs, X.lang);
     if (mark) s = s.replace(FILL_STRIP, "");
     const MISS = mark ? ((name) => FILL_M_A + name + FILL_M_B) : (() => "");
     const M2 = mark ? ((v, name) => {
@@ -16404,27 +16450,27 @@ What is typed here stays in this browser.`;
       return t2 ? FILL_A + t2.replace(FILL_STRIP, "") + FILL_B : MISS(name || "?");
     }) : ((v) => String(v == null ? "" : v));
     let VF = null;
-    const facts = () => VF || (VF = varFacts(m, L));
-    s = fillVariables(s, m, L, M2, facts);
-    s = s.replace(/\{NAME\}/g, () => M2(formatPaxName(pax.value), t("NAME")));
-    s = s.replace(/\{GREET\}/g, () => M2(greeting(L), t("GREET")));
+    const facts = () => VF || (VF = varFacts(m, L, X));
+    s = fillVariables(s, m, L, M2, facts, X);
+    s = s.replace(/\{NAME\}/g, () => M2(formatPaxName(X.pax), t("NAME")));
+    s = s.replace(/\{GREET\}/g, () => M2(greeting(L, X), t("GREET")));
     s = s.replace(/\{DAYPART:([^}]*)\}/g, (_, body) => {
       const parts2 = String(body).split("|");
-      const p = dayPart();
+      const p = dayPart(X);
       let pick;
       if (parts2.length >= 3) pick = parts2[p];
       else if (parts2.length === 2) pick = parts2[p === 2 ? 1 : 0];
       else pick = parts2[0];
       return M2(pick == null ? "" : pick, t("DAYPART"));
     });
-    let n = formatPaxName(pax.value);
+    let n = formatPaxName(X.pax);
     if (n && m) {
-      const own = paxOwnOn(m), def = !own && catalogVariable("PAX");
-      n = def ? varWritten(def, m, L, facts()) : paxOwnWords(n, own ? m : PAX_ETIUDA, L, facts);
+      const own = paxOwnOn(m), def = !own && catalogVariable("PAX", X.vars || null);
+      n = def ? varWritten(def, m, L, facts(), X) : paxOwnWords(n, own ? m : PAX_ETIUDA, L, facts);
     }
     if (n) s = s.replace(/\{PAX\}/g, () => M2(n, t("PAX")));
     else s = s.replace(/,?[ \t]*\{PAX\}/g, mark ? " " + MISS(t("PAX")) : "");
-    const a = agentParts(agentName());
+    const a = agentParts(X.agent);
     if (a.display) {
       s = s.replace(/\{AGENT\}\./g, () => M2(a.display.replace(/\.+$/, ""), t("AGENT")) + ".");
       s = s.replace(/\{AGENT\}/g, () => M2(a.display, t("AGENT")));
@@ -16432,17 +16478,17 @@ What is typed here stays in this browser.`;
       s = s.replace(/\{AGENT\}/g, mark ? MISS(t("AGENT")) : "");
     }
     s = s.replace(/\{INIT\}/g, () => M2(a.init, t("INIT")));
-    const w = roleSel.value.trim();
+    const w = String(X.role || "").trim();
     if (w) s = s.replace(/\{ROLE\}/g, () => M2(w, t("ROLE")));
     else {
       s = s.replace(/([ \t]*)\{ROLE\}[ \t]*(?=[,.;:!?])/g, (_, sp) => mark ? (sp ? " " : "") + MISS(t("ROLE")) : "");
       s = s.replace(/\{ROLE\}\s*/g, mark ? MISS(t("ROLE")) + " " : "");
     }
-    s = s.replace(/\{ACTION\}/g, () => M2(commentPartCmt(L, noActionText(L)), t("ACTION")));
-    s = s.replace(/\{TOPIC\}/g, () => M2(commentPartTopic(L), t("TOPIC")));
-    const it = intentFor(L);
+    s = s.replace(/\{ACTION\}/g, () => M2(commentPartCmt(L, noActionText(L), X), t("ACTION")));
+    s = s.replace(/\{TOPIC\}/g, () => M2(commentPartTopic(L, X), t("TOPIC")));
+    const it = intentFor(L, X);
     if (it) {
-      s = s.replace(Z_TOKEN, (_, sp) => L === "pl" ? zForm(intentFirst(L)) + sp : "");
+      s = s.replace(Z_TOKEN, (_, sp) => L === "pl" ? zForm(intentFirst(L, X)) + sp : "");
       s = s.replace(/\{INTENT\}/g, () => M2(it, t("INTENT")));
     } else {
       s = s.replace(Z_TOKEN, (_, sp) => L === "pl" ? "z" + sp : "");
@@ -16975,26 +17021,13 @@ What is typed here stays in this browser.`;
     return nsGet("WatchName") || "";
   }
   function parseCatalogFile(text) {
-    let raw = String(text || "").replace(/^﻿/, "").trim();
+    const raw = String(text || "").replace(/^﻿/, "").trim();
     if (!raw) throw new Error("file is empty");
-    let data, got = false;
+    let data;
     try {
       data = JSON.parse(raw);
-      got = true;
     } catch (e) {
-      got = false;
-    }
-    if (!got) {
-      const at = raw.indexOf("E_CATALOG");
-      if (at > -1) {
-        const eq = raw.indexOf("=", at);
-        if (eq > -1) raw = raw.slice(eq + 1).trim().replace(/;\s*$/, "");
-      }
-      try {
-        data = JSON.parse(raw);
-      } catch (e) {
-        throw new Error("not a catalog - " + (e && e.message ? e.message : "could not parse"));
-      }
+      throw new Error("not a catalog - " + (e && e.message ? e.message : "could not parse"));
     }
     const wants = v2NeedsEngine(data, E_VERSION);
     if (wants) {
@@ -32115,7 +32148,7 @@ What is typed here stays in this browser.`;
       if (b.dataset.signinAct) signinAct(b.dataset.signinAct, b);
     });
   }
-  var SYNC_LINES = ["on", "off", "ending", "marking", "ungiven", "ungiven-held", "org-off", "unavailable", "anew", "first", "checking", "unconnected", "resuming", "signin-refused", "again", "spent", "refused", "lapsed", "paused", "conflict", "full", "noseat", "ask"];
+  var SYNC_LINES = ["on", "off", "ending", "marking", "ungiven", "ungiven-held", "org-off", "unavailable", "anew", "first", "checking", "unconnected", "resuming", "signin-refused", "again", "spent", "refused", "lapsed", "paused", "conflict", "full", "noseat", "ask", "removed"];
   function syncRead(v) {
     const o = v && typeof v === "object" ? v : {};
     if (o.shown !== true || SYNC_LINES.indexOf(o.line) < 0) return { shown: false, line: "", on: false, held: false, why: "", since: 0, say: "", askNow: false, at: 0 };
@@ -32157,6 +32190,9 @@ What is typed here stays in this browser.`;
     if (why === "app") return named(alone ? t("Sync across computers is not available yet: {REASON}. Everything works on this computer as before, and Etiuda tries again each time it opens, and about once a day while it stays open.") : t("Not available yet: {REASON}. Everything works on this computer as before, and Etiuda tries again each time it opens, and about once a day while it stays open."), "{REASON}", syncWhyWords(why, provider));
     return named(alone ? t("Sync across computers is not available on this account: {REASON}. Everything works on this computer as before.") : t("Not available on this account: {REASON}. Everything works on this computer as before."), "{REASON}", syncWhyWords(why, provider));
   }
+  function syncRemovedWords(why) {
+    return why === "cap" ? t("This computer no longer syncs: this account syncs at most 64 computers, and this one had gone longest without use. What it already holds stays readable here. Turning sync on here again brings it back, though another computer may then stop syncing the same way.") : t("This computer no longer syncs: sync was turned off for it on another of this account's computers. What it already holds stays readable here. Turning sync on here again brings it back.");
+  }
   function syncDate(at) {
     return new Date(at).toLocaleDateString(uiLang() === "pl" ? "pl-PL" : "en-GB", { day: "numeric", month: "long" });
   }
@@ -32195,6 +32231,7 @@ What is typed here stays in this browser.`;
     if (s.line === "full") return t("Sync is full, so new changes stay on this computer until something is removed.");
     if (s.line === "noseat") return t("Waiting for a seat. Sync resumes when this account holds one again, and nothing on this computer is lost.");
     if (s.line === "ask") return t("Waiting for your answer about what is on this desk. Nothing syncs until then.");
+    if (s.line === "removed") return syncRemovedWords(s.why);
     return t("Your catalogs, edits and settings on every computer you sign in on.");
   }
   var syncWaiting = null;
@@ -32367,7 +32404,7 @@ What is typed here stays in this browser.`;
     const note = s.say !== "on" ? document.getElementById("eSyncChoiceNote") : null;
     if (note && note.dataset.choice === "mine") note.remove();
     else if (note && note.dataset.choice === "start") syncChoiceNotice("start", s);
-    const words = s.say === "on" ? t("Your catalogs, edits and settings now follow you to every computer you sign in on. You can turn this off in Account.") : syncUnavailable(s.say, signinV.signedIn, true);
+    const words = s.say === "on" ? t("Your catalogs, edits and settings now follow you to every computer you sign in on. You can turn this off in Account.") : s.say === "capped" || s.say === "taken-off" ? syncRemovedWords(s.say === "capped" ? "cap" : "other") : syncUnavailable(s.say, signinV.signedIn, true);
     const i = words.indexOf(". ");
     const tail = i < 0 || s.say === "on" && s.held === true ? "" : " " + words.slice(i + 2);
     syncNoticeBubble("eSyncSaid", i < 0 ? words : words.slice(0, i + 1), tail, () => document.getElementById("eSyncChoiceNote") || $2("#signinBtn"), false);
@@ -34852,7 +34889,7 @@ What is typed here stays in this browser.`;
     return s || "Etiuda catalog";
   }
   function catalogNameOfFile(file) {
-    return String(file || "").replace(/\.(ec|json|js)$/i, "").trim();
+    return String(file || "").replace(/\.(ec|json)$/i, "").trim();
   }
   function catalogFileName() {
     if (!catalogLoaded() && !storedCatalog()) return "";
@@ -35640,7 +35677,7 @@ What is typed here stays in this browser.`;
   function importCatalogFile() {
     const inp = document.createElement("input");
     inp.type = "file";
-    inp.accept = ".ec,.js,.json,text/javascript,application/json,text/plain";
+    inp.accept = ".ec,.json,application/json,text/plain";
     inp.onchange = () => {
       const f = inp.files && inp.files[0];
       if (!f) return;
@@ -35683,7 +35720,7 @@ What is typed here stays in this browser.`;
     });
   }
   function handleDroppedFile(f) {
-    if (!/[.](ec|json|js)$/i.test(f.name)) {
+    if (!/[.](ec|json)$/i.test(f.name)) {
       toastRefusal(t("{FILE} is not a catalog file Etiuda can read.").split("{FILE}").join(f.name));
       return;
     }
@@ -35717,7 +35754,7 @@ What is typed here stays in this browser.`;
     let handle = null, picked = "";
     window.showOpenFilePicker({
       multiple: false,
-      types: [{ description: t("Etiuda catalog file"), accept: { "application/json": [".ec", ".json"], "text/javascript": [".js"] } }]
+      types: [{ description: t("Etiuda catalog file"), accept: { "application/json": [".ec", ".json"] } }]
     }).then((picked2) => {
       handle = picked2 && picked2[0];
       return handle ? handle.getFile() : null;

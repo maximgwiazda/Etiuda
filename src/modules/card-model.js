@@ -41,10 +41,10 @@ function noteFor(m){ return cardTextUi(m,"note"); }
    the copied text all follow this one answer. A card that does not carry the language on screen
    speaks the primary instead - which is what makes a second language additive rather than a tax
    on every card. The pin is checked against the declared list, not against two literals. */
-function cardLang(m){
-  const p=m&&m.lockLang;
-  const want=(CONTENT_LANGS.indexOf(p)>-1) ? p : lang;
-  return cardText(m,"body",want) ? want : CONTENT_LANGS[0];
+function cardLang(m,langs,tab){
+  const ls=langs||CONTENT_LANGS, p=m&&m.lockLang;
+  const want=(ls.indexOf(p)>-1) ? p : (tab===undefined ? lang : tab); /* plant:fc-tab */
+  return cardText(m,"body",want) ? want : ls[0];
 }
 /* A REWORDED CARD (card-reword.js), kept in this page's memory alone until Approve or Revert, {L, from, text, act} by id:
    parts() reads it while the card's own text is still `from`, so every reader shows and copies what is on screen. */

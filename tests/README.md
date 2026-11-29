@@ -40,6 +40,7 @@ Everything here runs against `engine/etiuda.html` and `src/`. Nothing here runs 
     node tests/hpke.mjs                               no fixtures, the shell's HPKE held to RFC 9180 appendix A.1.1 byte for byte, its refusals, and a one-byte label mutation that must miss; then the sealed envelope, AES-256-GCM under the team key, and what must not open it; then the team key wrapped for one desk, bound to its team, epoch and desk id
     node tests/relay-blob.mjs                         no fixtures, the relay's blob rules in shell/relay/blob.cjs held to relay/test/target-contract.md: the associated data, the frame and a round trip at each size step's edge, a blob moved to another id, team, epoch, counter or supersedes that does not open, the upload signature apart from the desk file's BRANCH_PREFIX, the counter and rev floors, every bad path refused before anything is written, the writer's place, the limits, the reasons word for word, and no throw on hostile input
     node tests/relay-unit.mjs                         no fixtures, the relay of relay/ driven in memory over relay/test/stand-ins.cjs with no Workers runtime: each endpoint's success and each of its refusals in the contract's words, nothing served without a live session, sessions ending at 30 minutes, a withdrawn key losing its session and its socket at once, an invitation's one small upload, a superseded blob dropped, a deletion record kept 30 days and then refused, every limit, an upload judged again after the bucket's write, and no path, body or team name kept; the attacks of relay/test/attacks.mjs reach the same relay through relay/test/targets/relay-product.cjs
+    node tests/relay-route-walk.mjs                   no fixtures, every relay route a person's store uses, walked with the shell's own relayRequest, relayConnect and store relay calls sliced from shell/main.js over store.cjs, sync.cjs and channel.cjs and the relay in memory, every request, answer and socket frame recorded: a look, a second computer, edits, On, the cap, This computer off, Turn off everywhere and On again, a sign-out and four untrusted key files; no canary (a catalog's text and name, a setting, the account's email, sub and name, the folder token, each store's K and S, a machine path, the host) in any byte in any of nine encodings, each body and answer to its route's fields, every blob sealed (size step, no plaintext mark, entropy and chi-square), every stored row to its kind's fields, paths of ids and no identifying header, nothing sent where signinDoorAddressOk refuses; six plants (K in the enrol body, the folder token in a header, an unsealed blob, an extra enrol field, the email in the certificate, an untrusted address) each turn their check red. Not walked: wrap (a team invitation's channel), and devices and states, which no desk code asks
     node tests/team-desk.mjs                          no fixtures, the desk opens a sealed catalog: the lead's key pinned from the ring or at the first admission, a team file under another key trusted for nothing unless a chain of handovers the pinned key began names it, which then moves the pin, a missing, self-signed, foreign, misdirected or altered handover moving nothing, every epoch's key kept, and an opened catalog judged as its unsealed twin, another catalog's envelope and an older edition's included; the desk's own file of such a catalog sealed under the newest key it keeps for the one team whose envelope held the edition it grew from, where that team's file in the folder written to lists the catalog; a second team's catalog of the same id, a planted or fresh team file, an edition held while the folder moves to another team's share, or one edition sealed for two teams moving nothing, and the file held where no such team or key can be had, or where that team file leaves the desk off its roster at an epoch newer than any key it keeps; an export made from such a catalog written sealed for the folder's own team when that team held the pin, or as the page sent it where that team's file says exportsSealed false, refused where it cannot be sealed, and any other export as the page sent it
     node tests/team-join.mjs                          no fixtures, a desk joining the team of a sealed catalog by a relay invitation, the link or an invitation to the person's address (the shared folder's join, its codes and the paste box are gone): the request genuine under its own prefix, its proof and commitment, and no secret written; refused where the desk pins the team under another key or forgot its lead, and under a machine policy naming another lead; the lead a desk pinned named by the key Studio's Settings show, made from its public half and never its keyId, until the agent has seen it; a forgotten lead's pin and keys gone and its team taking no first admission until a request is answered; the page's confirm (the link's, with no check code and no paste box), its wait and its refusals in English and Polish, the lead's pause, the withdrawal after Leave or It does not match, the relay's refusals, the desk's team rows and the Library, and each plant lifted from a copy
     node tests/folder-join-gone.mjs                   no fixtures, the join by folder, its six-digit join code, its five-digit check code, its paste box and its check field gone: no state of the join the desk draws holds a code, places for one, a paste or a check field; the waiting line and the sealed line say what is true in English and Polish; the shell declares no code function and no folder-invitation machinery, reads an invitation that names a folder as unread (alone or beside a relay) and a relay one as before, and a yes takes the text and a name; a sealed catalog with no key is told so and Ask makes no request; the built page and its stylesheet hold none of it; plant:invite-relay-only lifted
@@ -64,6 +65,7 @@ Everything here runs against `engine/etiuda.html` and `src/`. Nothing here runs 
     node tests/catalog-trust-desk.mjs, legs 80a and 81a no fixtures, the boot's offer made again where the held signature is lowered on the first launch after a pin, and the Library drawn when the host never answers
     node tests/token-canary.mjs                       no fixtures, TOKEN_CANARY held to fill()
     node tests/variables.mjs                          no fixtures, a catalog's variables, the gender glyph, the override of {PAX}, {NAME}; git for leg 9
+    node tests/fill-context.mjs                       no fixtures, fill() given its context in bare node with no document, and the desk's text held against 9a5fba55 out of git
     node tests/linux-package.mjs                      no fixtures, the Ubuntu desk's .deb as tools/package-linux.mjs judges it, on planted trees
     node tests/test.js                               sections 1 to 3 without fixtures
     ETIUDA_FIXTURES=<folder> node tests/test.js      all five sections
@@ -165,6 +167,7 @@ third column is how to check this one.
 | `folder-removed-sweep.mjs` | the shipped sources, the built page, the README and the chain, READ | the claim is an absence of a concept, so it is read by the words the concept went under, not by one name: the rules are proved to find their own planted lines, every hit outside a named allowance (a relay team's mirror, a team held at a folder, the Drive place rules Studio still slices, a note of what was retired) fails, an allowance that matches nothing fails, and every leg the chain and the command list name is a file |
 | `token-canary.mjs` | `src/` modules, RUN, and `sourceDoc()` | it calls `fill()` and compares what it takes with the canary as its two readers read it; the source is read only as a list of candidate names |
 | `variables.mjs` | `src/` modules, RUN, and the same modules at e3fe06b out of git | a rule and a card are read through the evaluator and `fill()` themselves; whether a catalog without variables copies what it copied before is a comparison with the code before, which only that code can answer |
+| `fill-context.mjs` | `src/` modules, RUN, and the same modules at 9a5fba55 out of git | fill() is called with a context record and no document, no storage and the real clock, and its words are written out by hand; that the desk's own text did not move is a comparison with the code before, which only that code can answer |
 | `smoke.js` | artefact | a browser opens the file that ships |
 | `text-scan-selftest.js` | a toy tree | it proves the five rows above that say `src/` |
 
@@ -220,12 +223,10 @@ gates, so its legs build nothing. `build-fresh.mjs` proves both with the outputs
 `[3g/5]` of `test.js` holds the contracts a mechanical pass over names must not break, each
 invisible to every other instrument here:
 
-- **The two globals that arrive from outside.** A catalog file declares `window.E_CATALOG` and
-  the sample declares `window.E_SAMPLE`; both are written by files this engine does not own.
-  Rename either end and a catalog silently stops loading. The check asserts each contract
-  inside the declaration that carries it, with comments blanked and strings kept. They were
-  `PB_` until 2026-09-14, when the clean break on the catalog format took the old names with
-  it: nothing here reads format 1 at all.
+- **The global that arrives from outside.** The desk's preload sets `window.E_CATALOG` to the
+  catalog's parsed document before the engine's first script runs, from a file this engine does
+  not own. Rename either end and a catalog silently stops loading. The check asserts the
+  contract inside the declaration that carries it, with comments blanked and strings kept.
 - **The storage prefix, and the shape it makes.** `E_NS` is evaluated with nothing in
   scope and must answer `"e"`; a catalog's layer prefix is `"e<hash>~"`. The sweep
   is then checked as a shape rather than a letter, in the two copies that cannot be one:
@@ -998,30 +999,33 @@ ever will be. `ETIUDA_FIXTURES` names a folder outside this tree:
 
 | File | What it is |
 |------|------------|
-| `etiuda-catalog-v2.js` | the catalog the smoke run boots against, format 2 |
-| `etiuda-catalog.js` | the same catalog in format 1, which section 4's linter still reads |
+| `etiuda-catalog.ec` | the catalog, a format 2 document: the browser legs boot against it (`catalogV2`), section 4's linter reads it, and the shell reads it out of the user-data folder (`catalogEc`) |
 | `search-eval.js` | the search evaluation cases for `test.js` section 5 |
-| `etiuda-catalog.ec` | the same format 2 catalog as a DOCUMENT, which is the shape the shell reads out of the user-data folder |
 
 **The sample is not in that folder; it is read from this tree** (since 2026-09-25, `TREE_FILE` in
 `engine.js`). It ships from here, so it is not content this repository must not hold, and a copy of
 it in one folder shared by every branch goes stale the first time a branch changes it, which is how
 every gate came to read the letters set on the night the engine shipped Mirabelka. `sampleEc` is
 `shell/sample-catalog.ec`, the second catalog `shell-smoke.js` and `catalog-watch.js` need; `sampleV2`
-is the same document wrapped as `window.E_SAMPLE`, which a run folder holds as `sample-catalog.js`;
-`sample` is `v1/sample-catalog.js`. Case 32 of `engine-selftest.js` holds all three to the shipped
-bytes. The `sample-*` files still in the fixtures folder serve branches older than that change.
+is the same document, which a run folder holds beside the page as `sample-catalog.ec` for a leg to
+read and hand over; `sample` is `v1/sample-catalog.js`. Case 32 of `engine-selftest.js` holds all
+three to the shipped bytes. The `sample-*` files still in the fixtures folder serve branches older
+than that change.
 
 **A catalog reaches a browser leg's page one way: `E.seedCatalog(page, catalog)`.** It is the
 desk's own way, the preload's: the catalog's JSON is parsed into `window.E_CATALOG` before the
 engine's first script runs (puppeteer's `evaluateOnNewDocument`). No leg writes a catalog beside
 the page, because the page loads none from there. A run folder holds the
 catalog key's text as `catalog` and hands it over with `seed(page)`; a non-catalog key, such as
-`sampleV2`, is still written beside the engine under its `SIBLING_AS` name.
+`sampleV2`, is written beside the engine under its `SIBLING_AS` name. A document or an object is
+taken, and JSON inside a script is refused, as the desk refuses it (case 32d).
 
-**Section 4 of `test.js` is still a format 1 linter** and still reads the format 1 file, which
-is why both are kept. The engine stopped reading that format on 2026-09-14; the linter follows
-at the validation step, and until it does it lints a format nothing loads.
+**A file dialog reaches a browser leg's page one way: `tests/catalog-host.js`.** Load and Export
+on a page with no shell go through the host's three catalog members, `pickCatalogFile`,
+`chooseCatalogSave` and `writeCatalogSave`, stood in for around the act and taken away after; the
+browser's own pickers and IndexedDB are never the route. `tools/browser-fallback-stub.cjs`,
+loaded through `NODE_OPTIONS=--require`, makes the three browser routes throw on every object and
+every puppeteer page of a run, so a run with it on shows which legs still lean on one.
 
 The harness never copies any of them into this tree. `engine.js` builds a run folder in the
 system temp directory, puts the engine and the fixtures in it together, and removes it

@@ -9,7 +9,8 @@ import { VAR_GREETINGS, varDayPart } from "./variables.js";
    adjustment. 0 morning 04:00-11:59 · 1 afternoon 12:00-17:59 · 2 evening 18:00-03:59
    (the long slot: 4am is still last night to a night shift). A catalog may move the three hours
    (variables.js), and {DAYPART} reads the same ones. */
-function dayPart(){
+function dayPart(X){
+  if(X) return varDayPart(X.clock.minutes,X.vars); /* plant:fc-clock */
   const d=new Date();
   return varDayPart(d.getHours()*60+d.getMinutes());
 }
@@ -30,6 +31,7 @@ const GREETINGS=VAR_GREETINGS;
    nothing. */
 let CATALOG_GREETINGS=null;
 function greetTable(){ return CATALOG_GREETINGS||GREETINGS; }
+function greetTableOf(map){ return map ? Object.assign({},GREETINGS,map) : GREETINGS; }
 /* Every phrase the token can become, once each and built once: the expander runs over the
    whole catalog on every keystroke. Rebuilt by the setter, never derived at the call. */
 function greetWordList(tab){
@@ -42,11 +44,11 @@ function setCatalogGreet(map){
   CATALOG_GREETINGS=map ? Object.assign({},GREETINGS,map) : null;
   GREET_WORDS=greetWordList(greetTable());
 }
-function greeting(l){
-  const tab=greetTable();
+function greeting(l,X){
+  const tab=X?X.greet:greetTable(), langs=X?X.langs:CONTENT_LANGS; /* plant:fc-greet */
   // The languages are the catalog's now, so the pair is asked for rather than spelled out.
-  const L=(CONTENT_LANGS.indexOf(l)>-1)?l:lang;
-  return (tab[L]||tab[CONTENT_LANGS[0]]||GREETINGS.en)[dayPart()];
+  const L=(langs.indexOf(l)>-1)?l:(X?X.lang:lang);
+  return (tab[L]||tab[langs[0]]||GREETINGS.en)[dayPart(X)];
 }
 
 /* A CARD'S OWN SENTENCE, for the one screen that has to SHOW what the name will do rather than
@@ -64,6 +66,8 @@ export {
   greetLine,
   noActionText,
   greeting,
+  greetTable,
+  greetTableOf,
   setCatalogGreet,
   GREET_WORDS
 };

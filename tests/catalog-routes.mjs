@@ -25,6 +25,8 @@ process.on("warning", () => {});
 import { pathToFileURL } from "node:url";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
+const CHOST = createRequire(import.meta.url)("./catalog-host.js");
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const MOD = n => pathToFileURL(resolve(join(HERE, "..", "src", "modules", n))).href;
@@ -83,7 +85,7 @@ async function bootRoute(data) {
 }
 async function fileRoute(data) {
   const m = await import(CATALOG_JS + "?probe=" + (++probes));
-  const out = m.parseCatalogFile("window.E_CATALOG = " + JSON.stringify(data) + ";");
+  const out = m.parseCatalogFile(JSON.stringify(data));
   return { cat: out, sig: m.eCatalogSignature(out) };
 }
 
@@ -264,18 +266,25 @@ check("982d4 control: a catalog with no date gives the runtime none, on a card o
 
 /* THE ROUTE OUT, driven for real. exportCatalog() runs end to end in bare node: the document is a
    stand-in that answers every question with another stand-in, the hooks are empty, and the save
-   dialog is a function handing back a writer that keeps the text. What is asserted is the file
-   that would have been written, from a catalog loaded by the real reader and stored as the desk
-   stores it. This is where currentCatalog() is CALLED; its fields are otherwise read as text. */
+   dialog is the host's, stood in for around each export alone (tests/catalog-host.js) and keeping
+   the text. What is asserted is the file that would have been written, from a catalog loaded by
+   the real reader and stored as the desk stores it. This is where currentCatalog() is CALLED; its
+   fields are otherwise read as text. MOVED: Was: the browser's showSaveFilePicker, stubbed. */
 {
   const fake = () => new Proxy(function () {}, {
     get: (t, k) => k === Symbol.toPrimitive ? () => "" : (k === "length" ? 0
       : (["contains", "matches", "hasAttribute"].includes(k) ? () => false : fake())),
     apply: () => fake(), set: () => true, has: () => true });
   let written = null;
-  globalThis.window = { innerWidth: 1280, innerHeight: 800,
-    showSaveFilePicker: async () => ({ name: "out.ec", createWritable: async () => ({
-      write: async t => { written = t; }, close: async () => {} }) }) };
+  globalThis.window = { innerWidth: 1280, innerHeight: 800 };
+  const exportScoped = async () => {
+    CHOST.installCatalogHost({ saveAs: "out.ec" });
+    try {
+      await CF.exportCatalog();
+      const saved = globalThis.window.__catalogHost.saved;
+      if (saved.length) written = saved[saved.length - 1];
+    } finally { CHOST.removeCatalogHost(); }
+  };
   globalThis.innerHeight = 800;
   globalThis.getComputedStyle = () => fake();
   globalThis.requestAnimationFrame = fn => setTimeout(fn, 0);
@@ -301,7 +310,7 @@ check("982d4 control: a catalog with no date gives the runtime none, on a card o
     if (removed) PK.pack.removed = removed.slice();
     AP.setCards(cat.cards.slice());
     written = null;
-    await CF.exportCatalog();
+    await exportScoped();
     return written === null ? null : JSON.parse(written);
   }
   const doc = () => ({
@@ -362,7 +371,7 @@ check("982d4 control: a catalog with no date gives the runtime none, on a card o
     PK.pack.overrides = { "c-b": { en: "B mine.", changedAt: OWN_DAY } };
     AP.setCards(cat.cards.slice());
     written = null;
-    await CF.exportCatalog();
+    await exportScoped();
     const out = written === null ? null : JSON.parse(written);
     const got = out ? JSON.stringify([out.cards.map(c => c.changedAt || ""), (out.tags.find(t => t.id === "t-op") || {}).changedAt,
       (out.tags.find(t => t.kind === "request") || {}).changedAt, V2R.v2Problems(out).length]) : "nothing";
@@ -388,7 +397,7 @@ check("982d4 control: a catalog with no date gives the runtime none, on a card o
     PK.pack["catLabels:uk"] = { "t-op": "Вступ" };
     AP.setCards(cat.cards.slice());
     written = null;
-    await CF.exportCatalog();
+    await exportScoped();
     return written === null ? null : JSON.parse(written);
   })();
   const labels = renamed ? renamed.tags.map(t => t.id + "=" + [t.label.de, t.label.uk, t.label.nl].join("/")).join(" ") : "nothing";
@@ -438,18 +447,18 @@ check("982d4 control: a catalog with no date gives the runtime none, on a card o
     listed() === "c-a,c-b,c-c" && bodyOf("c-b") === "my edit" && layer() === LAYER && PK.pack.useCounts["c-b"] === 5,
     listed() + " | " + bodyOf("c-b") + " | " + layer());
   fresh(); land(edition(["c-b"]));
-  const asleep = await (async () => { written = null; await CF.exportCatalog(); return written === null ? null : JSON.parse(written); })();
+  const asleep = await (async () => { written = null; await exportScoped(); return written === null ? null : JSON.parse(written); })();
   check("28 a desk's export carries the retired card, flagged, with the desk's edit, where the edition had it",
     !!asleep && asleep.cards.map(c => c.id).join(",") === "c-a,c-b,c-c" && asleep.cards[1].retired === true
     && asleep.cards[1].body.en === "my edit" && !("retired" in asleep.cards[0]) && V2R.v2Problems(asleep).length === 0,
     asleep ? asleep.cards.map(c => c.id + (c.retired ? "*" : "")).join(",") : "nothing");
   fresh(); land(edition(["c-a", "c-c"]));
-  const ends = await (async () => { written = null; await CF.exportCatalog(); return written === null ? null : JSON.parse(written); })();
+  const ends = await (async () => { written = null; await exportScoped(); return written === null ? null : JSON.parse(written); })();
   check("29 and a card retired at the head or the foot of the edition is written at the head or the foot",
     !!ends && ends.cards.map(c => c.id + (c.retired ? "*" : "")).join(",") === "c-a*,c-b,c-c*",
     ends ? ends.cards.map(c => c.id + (c.retired ? "*" : "")).join(",") : "nothing");
   fresh(); PK.pack.removed = ["c-b"]; land(edition(["c-b"]));
-  const gone = await (async () => { written = null; await CF.exportCatalog(); return written === null ? null : JSON.parse(written); })();
+  const gone = await (async () => { written = null; await exportScoped(); return written === null ? null : JSON.parse(written); })();
   check("30 a card this desk had removed, which the edition then retires, stays removed: out of the export as it was",
     !!gone && gone.cards.map(c => c.id).join(",") === "c-a,c-c",
     gone ? gone.cards.map(c => c.id).join(",") : "nothing");
@@ -458,7 +467,7 @@ check("982d4 control: a catalog with no date gives the runtime none, on a card o
     listed() === "c-a,c-b" && PK.pack.favourites.join(",") === "c-b" && !("c-c" in PK.pack.useCounts),
     listed() + " | " + PK.pack.favourites.join(",") + " | " + JSON.stringify(PK.pack.useCounts));
   fresh();
-  const plain = await (async () => { written = null; await CF.exportCatalog(); return written === null ? null : JSON.parse(written); })();
+  const plain = await (async () => { written = null; await exportScoped(); return written === null ? null : JSON.parse(written); })();
   check("32 control: with nothing retired the export is the cards the list holds, in its order, none flagged",
     !!plain && plain.cards.map(c => c.id).join(",") === "c-a,c-b,c-c" && plain.cards.every(c => !("retired" in c)),
     plain ? plain.cards.map(c => c.id).join(",") : "nothing");
@@ -474,7 +483,7 @@ check("982d4 control: a catalog with no date gives the runtime none, on a card o
   check("33 an agent's order c, b, a keeps the retired card's place, and the edition that restores it finds it between c and a",
     asleepOrder === "c-c,c-b,c-a" && backOrder === "c-c,c-b,c-a", "while asleep " + asleepOrder + ", restored " + backOrder);
   arrange(); land(edition(["c-b"]));
-  const arranged = await (async () => { written = null; await CF.exportCatalog(); return written === null ? null : JSON.parse(written); })();
+  const arranged = await (async () => { written = null; await exportScoped(); return written === null ? null : JSON.parse(written); })();
   check("34 and an export of the arranged catalog writes it there, flagged, between c and a",
     !!arranged && arranged.cards.map(c => c.id + (c.retired ? "*" : "")).join(",") === "c-c,c-b*,c-a",
     arranged ? arranged.cards.map(c => c.id + (c.retired ? "*" : "")).join(",") : "nothing");
@@ -489,7 +498,7 @@ check("982d4 control: a catalog with no date gives the runtime none, on a card o
   check("36 control: an agent who did arrange does not, so 35 is not an answer that is always true",
     arrangedBase === false, String(arrangedBase));
   fresh(); PK.pack.hidden = ["c-b"]; land(edition(["c-b"]));
-  const hidden = await (async () => { written = null; await CF.exportCatalog(); return written === null ? null : JSON.parse(written); })();
+  const hidden = await (async () => { written = null; await exportScoped(); return written === null ? null : JSON.parse(written); })();
   check("37 a retired card the agent had hidden is still carried, flagged, and its hide is still held",
     !!hidden && hidden.cards.map(c => c.id + (c.retired ? "*" : "")).join(",") === "c-a,c-b*,c-c" && PK.pack.hidden.join(",") === "c-b",
     hidden ? hidden.cards.map(c => c.id + (c.retired ? "*" : "")).join(",") + " | " + PK.pack.hidden.join(",") : "nothing");
@@ -782,8 +791,8 @@ check("982d4 control: a catalog with no date gives the runtime none, on a card o
   own("Mine body, later."); land(adopting);
   check("51 and the agent's words written since the proposal stay, as the agent's edit of that card",
     ownIds() === 1 && bodyOf("u:own1") === "Mine body, later." && !PK.pack.custom.length, bodyOf("u:own1"));
-  /* THE DESK'S EXPORT, THROUGH A HOST (board 834, step 12, a file leaving the team). Every export above takes the
-     browser's dialog, where `from` goes nowhere; on the desk it is what the shell seals the file for, and team-desk 14aq
+  /* THE DESK'S EXPORT, THROUGH A HOST (board 834, step 12, a file leaving the team). Every export above reads only the
+     text its stand-in kept, never `from`; on the desk it is what the shell seals the file for, and team-desk 14aq
      drives host.js with a `from` the test supplies. Here the real exportCatalog() reaches a host, from a catalog stored
      under a LITERAL pin, so a page that hands over anything but the stored id and pin, or nothing, goes red. */
   const PIN = "sha256:" + "5e".repeat(32), handed = [];

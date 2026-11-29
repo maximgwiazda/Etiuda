@@ -41,6 +41,8 @@ const SESSIONS_MAX = 1024;
 /* Live sessions one holder keeps, a key or an invitation. A new one past this lets that holder's oldest go, and nobody else's. */
 const SESSION_SHARE = 16;
 const KEYS_MAX = 1000;
+/* A person's store holds at most this many computers; past it the relay drops the one least recently seen. */
+const STORE_DEVICES_MAX = 64;
 const SINCE_MAX = 1000;
 /* The most sequence rows one since reads: above every row a team can hold (each row is a live blob's, BLOBS_MAX at most) and a
    page more, so it ends a page early only where the store breaks that bound. */
@@ -144,6 +146,11 @@ const invitesBytes = (rt, t, add, drop, wraps) => Buffer.from("etiuda-relay-invi
    `from` under a line of its own, `from` left out as devicesBytes leaves it, since S alone, which the folder holds, signs the rest. */
 const storeDevicesBytes = (rt, rev, t, keys, from) => Buffer.from("etiuda-relay-store-devices\n" + rt + "\n" + rev + "\n" + t + "\n" + canon(keys)
   + (from === undefined ? "" : "\n" + canon({ from })), "utf8");
+/* A computer's enrolment in a person's store, signed by S and by the computer's own key over these same bytes; `on` where the person
+   turned sync on there, which alone brings back a computer the cap or another computer took off. */
+const enrolBytes = (rt, t, key, on) => Buffer.from("etiuda-relay-store-enrol\n" + rt + "\n" + t + "\n" + canon(key) + (on === true ? "\non" : ""), "utf8");
+/* A computer leaving a person's store by itself, signed by its own key alone. */
+const leaveBytes = (rt, t, keyId) => Buffer.from("etiuda-relay-store-leave\n" + rt + "\n" + t + "\n" + keyId, "utf8");
 const helloBytes = (rt, nonce, keyId) => Buffer.from("etiuda-relay-hello\n" + rt + "\n" + nonce + "\n" + keyId + "\n", "utf8");
 const LEAD_PREFIX = "etiuda-relay-lead\n";
 const leadBytes = (rt, toKeyId, toPub, t) => Buffer.from(LEAD_PREFIX + rt + "\n" + toKeyId + "\n" + toPub + "\n" + t, "utf8");
@@ -1148,6 +1155,7 @@ function createCore(deps) {
     /* On a store S alone is not enough, since the person's folder holds it: the list also carries a store certificate for the store's
        person and the signature of the computer it names. */
     if (team.store && !storeListed(team, b)) return no("seat-lapsed"); /* plant:store-devices */
+    if (team.store) return storeOwnEntry(b, next); /* plant:store-own-entry */
     if (b.rev <= (store.get("devrev") || 0)) return no("replay-rev"); /* plant:devices-rev */
     /* A list read from an older team file than the last list taken, or naming none once one was named, changes nothing, whatever
        its rev. */
@@ -1194,6 +1202,137 @@ function createCore(deps) {
         if (bound && withdrawn.indexOf(bound) > -1) store.put(k, Object.assign({}, s, { removed: true })); /* plant:withdraw-invite-sessions */
       }
     });
+    return { ok: true, rev: b.rev, withdrawn };
+  }
+
+  /* ---- A PERSON'S STORE: ITS LIST OF COMPUTERS IS THE RELAY'S. Each computer enrols itself (enrol) and leaves by itself (leave); no
+     computer adds or takes off another. The relay alone takes one off past STORE_DEVICES_MAX: the least recently seen by its day: row
+     (seen: is an invitation's replay), written at its hello at most once a day; a tie on the day goes to the older enrolment, and a
+     computer with no row counts as seen on the first day the relay wrote any (day0). ---- */
+  const dayOf = at => new Date(at).toISOString().slice(0, 10);
+  function seenDay(id) {
+    const d = store.get("day:" + id), first = store.get("day0");
+    return typeof d === "string" ? d : typeof first === "string" ? first : dayOf(clock());
+  }
+  /* The write that marks a computer seen today, or null where its row already says today. */
+  function seenToday(id) {
+    const today = dayOf(clock());
+    if (store.get("day:" + id) === today) return null;
+    return () => { store.put("day:" + id, today); if (store.get("day0") === undefined) store.put("day0", today); };
+  }
+  /* The list's revision, past every list the relay took before its list was its own (devrev), so a computer's roster never steps back. */
+  function storeListMoved() {
+    store.put("listrev", Math.max(store.get("listrev") || 0, store.get("devrev") || 0) + 1);
+  }
+  /* Computers taken off a store: each gone row keeps its entry and `mark` ({by, t} where it left by itself, {cap: true} at the cap), its
+     blobs are held as any removal's, and its sessions marked removed. Inside the caller's atomic step. */
+  function storeWithdraw(ids, mark) {
+    if (!ids.length) return;
+    const ord = (store.get("ord") || 0) + 1, heldUntil = clock() + REMOVED_KEEP_MS;
+    store.put("ord", ord);
+    for (const id of ids) {
+      store.put("gone:" + id, Object.assign({}, store.get("dev:" + id) || {}, { at: clock(), ord }, mark));
+      store.del("dev:" + id);
+      store.del("day:" + id);
+    }
+    for (const [, m] of store.list("blob:")) if (m && ids.indexOf(m.writer) > -1) hold(m, heldUntil);
+    for (const [k, s] of store.list("ses:")) if (s.key && ids.indexOf(s.key) > -1) store.put(k, Object.assign({}, s, { removed: true }));
+    storeListMoved();
+  }
+  /* A computer put on a store's list, the least recently seen taken off first while the list is full. Answers the ids taken off. */
+  function storeAdd(id, entry) {
+    let out = [];
+    store.atomic(() => {
+      const listed = store.list("dev:").map(([k, v]) => ({ id: k.slice(4), day: seenDay(k.slice(4)), at: v && Number.isSafeInteger(v.at) ? v.at : 0 }));
+      listed.sort((p, q) => (p.day < q.day ? -1 : p.day > q.day ? 1 : p.at - q.at || (p.id < q.id ? -1 : 1)));
+      let over = 0;
+      over = listed.length - STORE_DEVICES_MAX + 1; /* plant:store-cap */
+      out = listed.slice(0, Math.max(0, over)).map(x => x.id);
+      storeWithdraw(out, { cap: true });
+      store.put("dev:" + id, Object.assign({}, entry, { at: clock() }));
+      store.del("gone:" + id);
+      for (const [k, s] of store.list("ses:")) if (s.key === id && s.removed) store.del(k);
+      storeListMoved();
+      const seen = seenToday(id);
+      if (seen) seen();
+    });
+    return out;
+  }
+  /* The store's list as enrol answers it: each entry with S's signature over its enrolment, where it was enrolled so. */
+  function storeList() {
+    return store.list("dev:").map(([k, v]) => Object.assign({ id: k.slice(4), pub: v.pub, desk: v.desk },
+      Number.isSafeInteger(v.t) && is(HEX128, v.sig) ? { t: v.t, sig: v.sig } : {}, v.on === true ? { on: true } : {}));
+  }
+  /* A computer enrols itself: S's signature (the person's folder holds S) and its own over enrolBytes, its store certificate for the
+     store's person, a fresh time. One the cap or another computer took off comes back only where the person turned sync on there (on),
+     and an enrolment older than its leave changes nothing. Answers the list and its revision. */
+  function enrol(rt, body) {
+    const team = teamOf(rt);
+    if (!team || !team.store) return no("not-enrolled");
+    const blocked = grantRefused();
+    if (blocked) return blocked;
+    const b = bodyOf(body), k = plain(b.key) ? b.key : {};
+    const shaped = only(k, ["id", "pub", "desk"]) && isId(k.id) && deskKeyMatches(k.id, k.pub) && B.isDeskId(k.desk) && k.pub !== team.lead.pub
+      && Number.isSafeInteger(b.t) && (b.on === undefined || b.on === true);
+    if (!shaped) return no("bad-signature");
+    if (!fresh(b.t)) return no("nonce-stale");
+    const bytes = enrolBytes(rt, b.t, { id: k.id, pub: k.pub, desk: k.desk }, b.on === true);
+    if (!verified(team.lead.pub, bytes, b.sig)) return no("bad-signature"); /* plant:enrol-lead-sig */
+    if (!verified(k.pub, bytes, b.mine)) return no("bad-signature"); /* plant:enrol-own-sig */
+    const seat = storeGate(team, b.seat, k.pub);
+    if (!seat.ok) return seat; /* plant:enrol-seat */
+    const dev = store.get("dev:" + k.id), gone = store.get("gone:" + k.id);
+    let withdrawn = [];
+    if (dev) {
+      if (dev.pub !== k.pub) return no("bad-signature");
+      /* Enrolled already: its newest enrolment's signatures are kept, so a row an older desk's list made (no entry signature of S's) gains one
+         and the list moves for the computers that left it off their rosters. */
+      const newer = !(Number.isSafeInteger(dev.t) && b.t <= dev.t), signed = is(HEX128, dev.sig), seen = seenToday(k.id);
+      store.atomic(() => {
+        if (newer) store.put("dev:" + k.id, Object.assign({}, dev, { t: b.t, sig: b.sig, on: b.on === true ? true : undefined })); /* plant:enrol-refresh */
+        if (newer && !signed) storeListMoved();
+        if (seen) seen();
+      });
+    } else {
+      const lapsed = lapseGate(true);
+      if (lapsed) return lapsed;
+      if (gone && Number.isSafeInteger(gone.t) && b.t < gone.t) return no("nonce-stale"); /* plant:enrol-after-leave */
+      if (gone && gone.cap === true && b.on !== true) return no("capped"); /* plant:enrol-capped */
+      if (gone && gone.cap !== true && gone.by !== k.pub && b.on !== true) return no("taken-off"); /* plant:enrol-taken-off */
+      withdrawn = storeAdd(k.id, Object.assign({ pub: k.pub, desk: k.desk, t: b.t, sig: b.sig }, b.on === true ? { on: true } : {}));
+    }
+    return { ok: true, rev: store.get("listrev") || 0, keys: storeList(), withdrawn };
+  }
+  /* A computer leaves a store by itself, signed by its own key; a leave signed before its enrolment changes nothing. Done where it is on
+     no list. */
+  function leave(rt, body) {
+    const team = teamOf(rt);
+    if (!team || !team.store) return no("not-enrolled");
+    const b = bodyOf(body);
+    if (!isId(b.key) || !deskKeyMatches(b.key, b.pub) || !Number.isSafeInteger(b.t)) return no("bad-signature");
+    if (!fresh(b.t)) return no("nonce-stale");
+    if (!verified(b.pub, leaveBytes(rt, b.t, b.key), b.sig)) return no("bad-signature"); /* plant:leave-sig */
+    const dev = store.get("dev:" + b.key);
+    if (!dev) return { ok: true, withdrawn: [] };
+    if (dev.pub !== b.pub) return no("bad-signature");
+    if (Number.isSafeInteger(dev.t) && b.t < dev.t) return no("nonce-stale"); /* plant:leave-after-enrol */
+    store.atomic(() => storeWithdraw([b.key], { by: b.pub, t: b.t }));
+    return { ok: true, withdrawn: [b.key] };
+  }
+  /* An older desk's whole list, signed as storeListed asks, read for its poster's own entry alone: named, the poster is enrolled as
+     enrol would enrol it (with no entry signature of S's of its own); left out, it leaves. No other computer is added or taken off, and
+     it is answered ok, so the older desk keeps its copy. */
+  function storeOwnEntry(b, next) {
+    const id = deskIdOf(b.by.pub), mine = next.get(id), dev = store.get("dev:" + id);
+    let withdrawn = [];
+    if (mine && mine.pub === b.by.pub && !dev) {
+      const lapsed = lapseGate(true);
+      if (lapsed) return lapsed;
+      withdrawn = storeAdd(id, { pub: mine.pub, desk: mine.desk, t: b.t });
+    } else if (!mine && dev && !(Number.isSafeInteger(dev.t) && b.t < dev.t)) {
+      store.atomic(() => storeWithdraw([id], { by: b.by.pub, t: b.t })); /* plant:store-own-leave */
+      withdrawn = [id];
+    }
     return { ok: true, rev: b.rev, withdrawn };
   }
 
@@ -1561,7 +1700,11 @@ function createCore(deps) {
     let seat = { ok: true };
     seat = storeOnly ? storeGate(team, b.seat, b.pub) : seatGate(b.seat, b.pub); /* plant:seat-session */
     if (!seat.ok) return seat;
-    return issue(b.challenge, seated({ key: b.key, inv: null }, seat), seat.note);
+    /* A store's computer is marked seen at its hello, once a day (seenToday). */
+    let seen = null;
+    seen = storeOnly ? seenToday(b.key) : null; /* plant:store-seen */
+    const note = seen && seat.note ? () => { seat.note(); seen(); } : seen || seat.note;
+    return issue(b.challenge, seated({ key: b.key, inv: null }, seat), note);
   }
 
   /* On a team without seats, the lapse is told before the seat is asked, so a lapsed team's desk is not sent to renew a seat that cannot
@@ -2510,7 +2653,7 @@ function createCore(deps) {
   /* Whether this object holds the team of that id: the question the object asks before it awaits a body. */
   const hasTeam = rt => teamOf(rt) !== null;
 
-  return { create, renew, lead, notice, devices, invites, door, challenge, session, sessionOf, sessionByHash, since, blobFor, admit, judge, reserve, unreserve, commit,
+  return { create, renew, lead, notice, devices, enrol, leave, invites, door, challenge, session, sessionOf, sessionByHash, since, blobFor, admit, judge, reserve, unreserve, commit,
     prune, orphan, record, forget, sweepDue, heldObjects, wipe, alarmAt, forgetGone, nextLapse, lapseState, lapseGate, parseMeta, wrapFor, statesFor, readGate, hasTeam };
 }
 
@@ -2519,7 +2662,7 @@ module.exports = {
   SESSIONS_MAX, SESSION_SHARE, KEYS_MAX, SINCE_MAX, SINCE_ROWS_MAX, ROOT_PUB, GRANT_MAX_MS, WORK_AFTER_MS, READ_AFTER_MS, TRIAL_KEEP_MS, STORE_KEEP_PAID_MS, STORE_KEEP_TRIAL_MS, lapseOf, keptGrant, canon, createBytes, create2Bytes, devicesBytes, invitesBytes, helloBytes,
   LEAD_PREFIX, leadBytes, judgeLead,
   DOOR_REFS_MAX, DOOR_CERT_MAX, DOOR_LIVE_MAX, DOOR_PER_PERSON, DOOR_RATE_MAX, DOOR_RATE_MS, DOOR_TRY_SHARE, CERT_SPAN_MS, SEAT_MARGIN_MS, POOLED_GRACE_MS, SEAT_QUIET_MS, FREED_MAX,
-  doorBytes, doorHelloBytes, certBytes, certWhy, storeDevicesBytes,
+  doorBytes, doorHelloBytes, certBytes, certWhy, storeDevicesBytes, enrolBytes, leaveBytes, STORE_DEVICES_MAX,
   STORE_GRANT_KIND, STORE_CERT_KIND, STORE_CERT_SPAN_MS, NOTICE_KIND, storeCertBytes, storeCertWhy, noticeBytes, noticeWhy,
   grantBytes, delegationBytes, revocationBytes, revokedKeysOf, acceptRevocations, grantWhy, grantOk, judgeCreate, isFresh, keyMatches, deskKeyMatches, deskIdOf, migrateDeskIds, MIGRATED, leadKeyMatches, parseMeta,
   createCore,
