@@ -55,7 +55,10 @@ function readInPage(hand) {
     + ((el.childElementCount === 0 && el.textContent.trim()) ? " \"" + el.textContent.trim().slice(0, 24) + "\"" : "");
   const slot = document.getElementById("pillsSlot"), bar = document.getElementById("pills");
   if (!slot || !bar || getComputedStyle(slot).display === "none") return [{ what: "the bar is not shown" }];
-  const barR = popover ? bar.getBoundingClientRect() : slot.getBoundingClientRect();   // closed, the slot is what the bar's clip leaves visible; hovered, the bar hangs open over the cards by design
+  const barBox = bar.getBoundingClientRect(), slotBox = slot.getBoundingClientRect();
+  /* A slot shorter than a bar that is not clipped reserves no room for it: the pills hang over what is below. */
+  const noRoom = !slot.classList.contains("pills-overflow") && slotBox.height < barBox.height - 1;
+  const barR = popover || noRoom ? barBox : slotBox;   // closed, the slot is what the bar's clip leaves visible; hovered, the bar hangs open over the cards by design
   const shown = el => { const r = el.getBoundingClientRect(), cs = getComputedStyle(el);
     return r.width > 1 && r.height > 1 && cs.visibility !== "hidden" && cs.display !== "none" && Number(cs.opacity) > 0.05; };
   const clipTo = (r, c) => ({ left: Math.max(r.left, c.left), top: Math.max(r.top, c.top), right: Math.min(r.right, c.right), bottom: Math.min(r.bottom, c.bottom) });
@@ -109,6 +112,7 @@ function readInPage(hand) {
   const ghosts = [...document.body.children].filter(c => c !== slot && c.classList && c.classList.contains("pills-slot"));
   if (ghosts.length) faults.push({ what: "a clone of the bar is left in the body", n: ghosts.length });
   for (const k of ["transform", "opacity", "clipPath", "height"]) if (slot.style[k]) faults.push({ what: "inline " + k + " left on the slot", value: slot.style[k] });
+  if (noRoom) faults.push({ what: "the bar reserves no room", slotHeight: Math.round(slotBox.height), barHeight: Math.round(barBox.height), inlineHeight: slot.style.height });
   if (document.body.classList.contains("e-pills-retreat")) faults.push({ what: "the retreat class is left on the body" });
   faults.rows = rows;
   return { faults, rows, pills: pills.length };
@@ -220,6 +224,58 @@ try {
     }
   }
   check(hand.length === 0, "pt4 after " + handPresses + " presses with the real pointer, the bar hanging open under the resting pointer, nothing is drawn over it and no glide is left", hand.slice(0, 3));
+
+
+  /* A SCREEN TAB IN FRONT: the menu's press while Settings or the Library covers the chat, then back on the chat tab.
+     The slot is not drawn under a screen, and a press taken there must still leave the bar its room on return. */
+  await page.setViewport({ width: 2000, height: 1000, deviceScaleFactor: 1 });
+  await sleep(900);
+  const screens = [];
+  let screenPresses = 0;
+  const chatTab = async () => { await page.click("#tabsBar .tab:not(.screen) .tab-label"); await sleep(500); };
+  const pressAny = async (via) => {
+    screenPresses++;
+    if (via === "shortcut") { await page.evaluate(() => window.runShortcut("togglePills")); return "shortcut"; }
+    const ok = await page.evaluate(() => { const b = document.getElementById("settingsBtn"); return !!b && b.getBoundingClientRect().width > 0; });
+    if (!ok) { await page.evaluate(() => document.getElementById("menuPills").click()); return "dom"; }
+    if (await page.evaluate(() => document.getElementById("settingsMenu").hidden)) await page.click("#settingsBtn");
+    await page.waitForFunction(() => !document.getElementById("settingsMenu").hidden, { timeout: 5000 });
+    await page.click("#menuPills");
+    await page.keyboard.press("Escape");
+    if (await page.evaluate(() => !document.getElementById("settingsMenu").hidden)) await page.click("#settingsBtn");
+    return "menu";
+  };
+  const mend = async () => {
+    for (let k = 0; k < 4; k++) {
+      const st = await page.evaluate(() => ({ on: localStorage.getItem("ePills") !== "0", h: document.getElementById("pillsSlot").style.height }));
+      if (st.on && !st.h && k > 0) break;
+      await pressAny(); await sleep(400);
+    }
+    await sleep(500);
+  };
+  for (const via of ["menu", "shortcut"]) for (const screen of ["settings", "library"]) {
+    for (const seq of ["hide", "hide then show"]) {
+      await chatTab(); await mend();
+      await page.evaluate(s => { window.openScreenTab(s === "settings" ? "settings" : "library"); if (s === "library") window.openManage(); }, screen);
+      await sleep(900);
+      const how = await pressAny(via);
+      if (seq !== "hide") { await sleep(350); await pressAny(via); }
+      await sleep(500);
+      await chatTab(); await sleep(SETTLE);
+      const got = await page.evaluate(SRC => eval("(" + SRC + ")")(), SRC);
+      const f = (got.faults || got);
+      const pref = await page.evaluate(() => localStorage.getItem("ePills"));
+      const hidden = pref === "0";
+      /* a hidden bar is nothing to read; a shown one must be faultless */
+      if (!hidden && f.length) {
+        const by = {};
+        for (const x of f) { const k = x.what; by[k] = by[k] || { n: 0, first: x }; by[k].n++; }
+        screens.push({ screen, seq, how, faults: Object.entries(by).map(([k, v]) => k + " x" + v.n + (v.first.inlineHeight !== undefined ? " (slot " + v.first.slotHeight + "px of " + v.first.barHeight + ", inline height " + JSON.stringify(v.first.inlineHeight) + ")" : v.first.value !== undefined ? " (" + v.first.value + ")" : "") + (v.first.el ? " e.g. " + v.first.el + " " + JSON.stringify(v.first.box) : "")) });
+      }
+      if (hidden && !(seq === "hide")) screens.push({ screen, seq, how, what: "hide then show left the bar hidden" });
+    }
+  }
+  check(screens.length === 0, "pt5 with Settings or the Library in front, a press from the menu or the shortcut (hide; hide then show) and back on the chat tab leave the bar its room and nothing over it, after " + screenPresses + " presses", screens.slice(0, 8));
 
   /* THE CONTROL: the rail pushed up under the bar must be named by the same read. */
   await page.setViewport({ width: 1150, height: 1000, deviceScaleFactor: 1 });
