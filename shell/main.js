@@ -6438,10 +6438,11 @@ async function takeInvite(text, name, leave) {
   const stays = inviteStays(parsed.team);
   if (stays) return Object.assign({}, joinView(), { refused: stays });
   if (held.length && leave !== true) return Object.assign({}, joinView(), { refused: "on-team" }); /* plant:one-team-refuse */
-  /* A request to a team held that the relay has accepted is withdrawn by the leave, and the join record carries that withdrawal, which this join would replace: refused first, the desk still on its team. */
-  const owed = held.length > 0 && !!teamJoin && held.indexOf(teamJoin.team) >= 0 && !!(teamJoin.invite && teamJoin.invite.relay) && teamJoin.invite.relay.withdrawn !== true
-    && (teamJoin.invite.relay.withdrawing === true || inviteAccepted(teamJoin));
-  if (owed) return Object.assign({}, joinView(), { refused: "leaving" }); /* plant:one-team-wait */
+  /* A request to a team held that the relay has accepted is withdrawn by the leave, and the join record carries that withdrawal, which this join would replace: refused first, the desk still on its team.
+     "leaving" where the withdrawal is under way (the relay takes it back by itself), "asking" where the request still waits on its lead (only Cancel, Leave or the lead's admission ends it). */
+  const owing = held.length > 0 && !!teamJoin && held.indexOf(teamJoin.team) >= 0 && !!(teamJoin.invite && teamJoin.invite.relay) && teamJoin.invite.relay.withdrawn !== true ? teamJoin.invite.relay : null;
+  if (owing && owing.withdrawing === true) return Object.assign({}, joinView(), { refused: "leaving" }); /* plant:one-team-wait */
+  if (owing && inviteAccepted(teamJoin)) return Object.assign({}, joinView(), { refused: "asking" }); /* plant:one-team-asking */
   const me = branchIdentity();
   if (!me) return Object.assign({}, joinView(), { refused: "unread" });
   let ask = null;

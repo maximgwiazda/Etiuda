@@ -34,7 +34,7 @@ if (process.env.ETIUDA_PLANTS_COPY !== "1") {
 const nodeRequire = createRequire(import.meta.url);
 const regStand = nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 
-const EXPECTED = 40; /* 34 less 3hc, retired with the folder invitation (P2), and seven for one team at a time (ot1 to ot7) */
+const EXPECTED = 41; /* 34 less 3hc, retired with the folder invitation (P2), and eight for one team at a time (ot1 to ot5, ot6a, ot6b, ot7) */
 const LINK_FORM = "Etiuda cannot read this link, so nothing was opened or sent. The invitation can be pasted in Etiuda instead.";
 const LINK_FORM_PL = "Etiuda nie potrafi odczytać tego odnośnika, więc niczego nie otwarto ani nie wysłano. Zaproszenie można zamiast tego wkleić w Etiudzie.";
 const LINK_NO_TEAM = "This invitation names no team this desk can join, so nothing was sent. Ask your lead for a new one.";
@@ -1238,19 +1238,21 @@ try {
     const asked = joinFilesIn(path.join(L.ud, "relay", docNew.relay.rt));
     const withdrawing = !!(e.teamJoin && e.teamJoin.invite && e.teamJoin.invite.relay && e.teamJoin.invite.relay.withdrawing === true);
     const same = fs.readFileSync(path.join(L.ud, "desk.json"), "utf8") === deskBefore;
-    return { ok: refusedWas({ ans }) === "leaving" && h.teams === "old" && h.left === "" && asked === 0 && kept === "old" && withdrawing === (how === "withdrawing") && same,
+    const said = how === "withdrawing" ? "leaving" : "asking";
+    return { ok: refusedWas({ ans }) === said && h.teams === "old" && h.left === "" && asked === 0 && kept === "old" && withdrawing === (how === "withdrawing") && same,
       note: how + ": " + (refusedWas({ ans }) || "taken") + ", holds [" + h.teams + "] left " + (h.left || "none") + ", request kept for " + (kept || "none") + (withdrawing ? " withdrawing" : "")
         + (asked ? ", a request written for the new team" : "") + (same ? ", desk untouched" : ", desk written") };
   }
+  /* Told apart by case, since only one of them ends by itself: a request being withdrawn is refused "leaving" and the relay takes it back; a request accepted and waiting on its
+     lead is refused "asking", which only the person's Cancel or Leave, or the lead's admission, ends. Each has its plant: one-team-wait and one-team-asking. */
   const waited = { accepted: await waitRun(undefined, "accepted"), withdrawing: await waitRun(undefined, "withdrawing") };
-  const waitPlant = await liftAsync("plant:one-team-wait", async src => {
-    const x = await waitRun(src, "accepted"), y = await waitRun(src, "withdrawing");
-    waited.lifted = x.note + "; " + y.note;
-    return !x.ok && !y.ok;
-  }, MAIN);
-  check(waited.accepted.ok && waited.withdrawing.ok && waitPlant.turned && waitPlant.back,
-    "ot6 a desk whose request to the old team is accepted at the relay, or being withdrawn, is refused before the leave and stays on that team, nothing written: "
-    + waited.accepted.note + "; " + waited.withdrawing.note + "; lifting plant:one-team-wait " + waitPlant.detail + " (" + waited.lifted + "), sha " + (waitPlant.back ? "restored" : "differs"));
+  for (const [id, how, tag, line] of [["ot6a", "accepted", "plant:one-team-asking", "an accepted request waiting on its lead is refused asking"],
+    ["ot6b", "withdrawing", "plant:one-team-wait", "a request being withdrawn is refused leaving"]]) {
+    let lifted = "";
+    const p = await liftAsync(tag, async src => { const r = await waitRun(src, how); lifted = r.note; return !r.ok; }, MAIN);
+    check(waited[how].ok && p.turned && p.back,
+      id + " " + line + " before the leave, the desk staying on its old team with nothing written (MOVED from ot6, which held both under one word): " + waited[how].note + "; lifting " + tag + " " + p.detail + " (" + lifted + "), sha " + (p.back ? "restored" : "differs"));
+  }
   /* Nothing after the leave waits, for a desk with no stranded lead: from the checks that decide the yes to the join there is no await, so no policy answer or other press can
      turn the decision between the leave and the join, and the desk is never left on no team by a refusal. The await belongs to the stranded join alone. */
   const awaitFree = text => {

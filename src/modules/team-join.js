@@ -25,6 +25,7 @@ let joinOffer=null;               // {lead, team, relay, left} for a relay invit
 let joinRead="";                  // "link" while the shell holds the link the confirm on screen is for: yes names it
 let joinDoubt="";                 // the team whose "It does not match" is being asked about once before its keys go
 let joinWhy="";                   // the refusal's word, as the shell said it
+let joinWhyLead="";               // the lead of the team a refusal names, where it names one
 let joinLinkSaid=null;            // {en, pl} when a link was refused: the shell's two sentences, the secret never among them
 let lapseUp="";                   // "team|step|until" of the lapse notice on screen
 const lapseDismissed=new Set();   // the same keys, dismissed here while the shell's answer is on its way
@@ -137,7 +138,7 @@ function joinAsk(op,file,name,before){
 }
 /* Lets go of every copy of an invitation the page holds. */
 function dropInvite(){
-  joinMode=""; joinOffer=null; joinRead=""; joinWhy=""; joinLinkSaid=null; joinDoubt="";
+  joinMode=""; joinOffer=null; joinRead=""; joinWhy=""; joinWhyLead=""; joinLinkSaid=null; joinDoubt="";
 }
 /* What the page still holds of an invitation, for the legs that check it lets go. */
 function inviteHeld(){
@@ -212,6 +213,7 @@ function refuseInvite(v){
   const why=v&&typeof v==="object"&&typeof v.refused==="string"&&v.refused?v.refused:"unread";
   dropInvite();
   joinWhy=why; joinMode="refused";
+  joinWhyLead=String(v&&v.join&&v.join.invite&&v.join.invite.lead||""); /* plant:one-team-lead */
 }
 /* The request as the page shows it. An invitation names its lead. */
 function joinShown(j){
@@ -617,7 +619,8 @@ function joinInviteParts(){
       :joinWhy==="policy"?t("The organisation's IT sets this desk's team, so invitations are turned off.")
       :joinWhy==="team-policy"?t("The organisation's IT sets this desk's team, so this desk stays on it. The invitation was not used, and nothing changed.")
       :joinWhy==="on-team"?t("This desk is on another team, and keeps to one team at a time. The invitation was not used, and nothing changed.")
-      :joinWhy==="leaving"?t("This desk's request to its current team has not been taken back at the relay yet. Once it has, open this invitation again.")
+      :joinWhy==="leaving"?t("This desk's request to its current team is still being taken back at the relay. Once it is, open this invitation again.")
+      :joinWhy==="asking"?t("This desk is still asking to join {LEAD}'s team. Cancel that request in Settings, then open this invitation again.").split("{LEAD}").join(joinWhyLead||t("the lead"))
       :joinWhy==="waiting"?t("This invitation waits until Etiuda can read what the organisation's IT set for this computer. Nothing is lost: it can be used again then.")
       :t("This invitation cannot be read, so nothing was changed."),
     body:"", acts:[["back",t("Cancel")]]};

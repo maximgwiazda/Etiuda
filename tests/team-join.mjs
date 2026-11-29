@@ -1457,13 +1457,15 @@ try {
       unline: "This desk is on another team, and keeps to one team at a time. It leaves that team first, then joins Nia Pell's team.",
       "on-team": "This desk is on another team, and keeps to one team at a time. The invitation was not used, and nothing changed.",
       "team-policy": "The organisation's IT sets this desk's team, so this desk stays on it. The invitation was not used, and nothing changed.",
-      leaving: "This desk's request to its current team has not been taken back at the relay yet. Once it has, open this invitation again." },
+      leaving: "This desk's request to its current team is still being taken back at the relay. Once it is, open this invitation again.",
+      asking: "This desk is still asking to join Ada Quay's team. Cancel that request in Settings, then open this invitation again." },
     pl: { title: "Opuścić zespół osoby Ada Quay i dołączyć do tego zespołu?", line: "To stanowisko jest w zespole osoby Ada Quay i należy do jednego zespołu naraz. Najpierw opuści tamten zespół, potem dołączy do zespołu osoby Nia Pell.",
       act: "Opuść i dołącz", untitled: "Opuścić obecny zespół i dołączyć do tego?",
       unline: "To stanowisko jest w innym zespole i należy do jednego zespołu naraz. Najpierw opuści tamten zespół, potem dołączy do zespołu osoby Nia Pell.",
       "on-team": "To stanowisko jest w innym zespole i należy do jednego zespołu naraz. Zaproszenia nie użyto i nic się nie zmieniło.",
       "team-policy": "Zespół tego stanowiska ustawia dział IT organizacji, więc stanowisko w nim zostaje. Zaproszenia nie użyto i nic się nie zmieniło.",
-      leaving: "Prośba tego stanowiska do obecnego zespołu nie została jeszcze cofnięta w przekaźniku. Gdy to się stanie, proszę otworzyć to zaproszenie ponownie." },
+      leaving: "Prośba tego stanowiska do obecnego zespołu jest jeszcze cofana w przekaźniku. Gdy to się skończy, proszę otworzyć to zaproszenie ponownie.",
+      asking: "To stanowisko wciąż prosi o przyjęcie do zespołu osoby Ada Quay. Proszę cofnąć tę prośbę w Ustawieniach, a potem otworzyć to zaproszenie ponownie." },
   };
   async function oneTeamPage(M) {
     const out = { note: [], ok: true };
@@ -1477,7 +1479,7 @@ try {
     const pressOne = async act => { const b = elOf({ "data-join": act }); M.wireTeamJoinEmpty({ querySelectorAll: () => [b] }); await Promise.resolve(b.onclick && b.onclick()); await new Promise(r => setTimeout(r, 20)); };
     const said = h => (/<p>([^<]*)<\/p>/.exec(h) || ["", ""])[1];
     const titled = h => (/<div class="e-join-t">(?:<svg[\s\S]*?<\/svg>)?([^<]*)<\/div>/.exec(h) || ["", ""])[1];
-    window.E_HOST = { onTeamJoin: noop, teamJoin: op => { asked.push(op); return Promise.resolve(answer && answer.op === op ? Object.assign({}, held, { refused: answer.refused }) : held); } };
+    window.E_HOST = { onTeamJoin: noop, teamJoin: op => { asked.push(op); return Promise.resolve(answer && answer.op === op ? Object.assign({}, held, { refused: answer.refused }, answer.refused === "asking" ? { join: { team: "t-old", invite: { lead: "Ada Quay" } } } : {}) : held); } };
     M.wireTeamJoin();
     await new Promise(r => setTimeout(r, 30));
     try {
@@ -1508,7 +1510,7 @@ try {
         await pressOne("invite");
         const plainSent = asked.filter(o => o === "link-leave" || o === "link");
         out.ok = out.ok && plainSent.length === 1 && plainSent[0] === "link";
-        for (const why of ["on-team", "team-policy", "leaving"]) {
+        for (const why of ["on-team", "team-policy", "leaving", "asking"]) {
           M.joinTook({ offer: offerOf(why === "on-team" ? undefined : { lead: "Ada Quay" }) });
           answer = { op: why === "on-team" ? "link" : "link-leave", refused: why };
           await pressOne(why === "on-team" ? "invite" : "invite-leave");
@@ -1528,12 +1530,12 @@ try {
   const oneTeamNow = await oneTeamPage(TJ);
   check(oneTeamNow.ok, "otp1 an offer marked onTeam is confirmed with the team named and one act that leaves it first, which sends link-leave and never link, and an unmarked offer keeps its Join this team; the shell's three refusals are each said in their own sentence, EN and PL: "
     + oneTeamNow.note.join("; "));
-  if (PLANTS_OFF) skip("otp2 lifting plant:one-team-confirm or plant:one-team-act, each alone, turns otp1 red");
+  if (PLANTS_OFF) skip("otp2 lifting plant:one-team-confirm, plant:one-team-act or plant:one-team-lead, each alone, turns otp1 red");
   else {
     const at = path.join(ROOT, "src", "modules", "team-join.js"), before = fs.readFileSync(at);
     const notes = [];
     let turned = true;
-    for (const tagName of ["plant:one-team-confirm", "plant:one-team-act"]) {
+    for (const tagName of ["plant:one-team-confirm", "plant:one-team-act", "plant:one-team-lead"]) {
       const lines = before.toString("utf8").split(/\n/), i = lines.findIndex(l => l.indexOf(tagName) >= 0);
       let r = null;
       if (i >= 0) {
@@ -1547,7 +1549,7 @@ try {
       notes.push(tagName + " " + (r ? (r.ok ? "still green" : "red (" + r.note.filter(n => / off| sent | changed/.test(n)).slice(0, 2).join("; ") + ")") : "plant line absent"));
     }
     const same = fs.readFileSync(at).equals(before);
-    check(turned && same, "otp2 lifting plant:one-team-confirm or plant:one-team-act, each alone, turns otp1 red: " + notes.join("; ") + ", tree " + (same ? "untouched" : "changed"));
+    check(turned && same, "otp2 lifting plant:one-team-confirm, plant:one-team-act or plant:one-team-lead, each alone, turns otp1 red: " + notes.join("; ") + ", tree " + (same ? "untouched" : "changed"));
   }
 
   /* RETIRED, P4 (the folder join): 15bi, "a desk that took an invitation, opened afterwards, reveals with that invitation and its kind intact, and its view names the lead and shows its code, while a request with no invitation reveals with only the opening added and shows its code", on the request file in the shared folder. */
