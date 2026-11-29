@@ -637,7 +637,7 @@ try {
         const cells = [...pn.querySelectorAll(".ec-row")].map(r => [".ec-name", ".ec-edn", ".ec-cnt"].map(s => { const c = r.querySelector(s); return c && c.getBoundingClientRect().width ? c.getBoundingClientRect().left : null; }));
         return { heads, cells };
       });
-      const names = [...sec.querySelectorAll(".ec-row .ec-name")].map(n => Math.round(n.getBoundingClientRect().width)).filter(w => w > 0);
+      const names = [...sec.querySelectorAll(".ec-row .ec-name")].filter(n => n.getClientRects().length).map(n => Math.round(n.getBoundingClientRect().width));
       return { panels: sec.querySelectorAll(".ec-pn").length, rows: sec.querySelectorAll(".ec-row").length, out, name: names.length ? Math.min(...names) : null,
         doc: [root.scrollWidth, root.clientWidth], pane: [pane.scrollWidth, pane.clientWidth], cols };
     });
