@@ -292,6 +292,10 @@ if (!PICKER) contextBridge.exposeInMainWorld("E_HOST", {
   trayNotesState: () => ipcRenderer.sendSync("etiuda:tray-notes-state"),
   setTrayBubble: (on) => ipcRenderer.send("etiuda:tray-bubble-set", !!on),
   trayBubbleState: () => ipcRenderer.sendSync("etiuda:tray-bubble-state"),
+  /* The size of everything: {steps, percent}, asked, set to a step's percent (the shell snaps anything else), and heard when a key moves it. */
+  sizeState: () => ipcRenderer.sendSync("etiuda:size-state"),
+  sizeSet: (pct) => ipcRenderer.sendSync("etiuda:size-set", Number(pct)),
+  onSize: (fn) => ipcRenderer.on("etiuda:size", (_e, v) => { try { fn(Number(v)); } catch { /* the page has gone */ } }),
   notify: (opts) => ipcRenderer.send("etiuda:notify", opts),
   onTrayGo: (fn) => ipcRenderer.on("etiuda:tray-go", (_e, kind) => { try { fn(String(kind || "")); } catch { /* the page has gone */ } }),
   /* The version note: {offer, look} now and after each look, and the release page opened by the shell from the note it kept. */
