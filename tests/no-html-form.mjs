@@ -61,6 +61,9 @@ const SCRIPT_NAME = /\((?:ec\|json\|js)\)|text\/javascript|\.ec,\.js,\.json|exte
 /* What only a browser can do with a file: the pickers, the store that held a picked file's handle, the link that downloads a
    blob, and the watch that re-read the picked file. Where a catalog meets the page, the host's dialogs are the only way. */
 const BROWSER_FILE = /\bshowOpenFilePicker\b|\bshowSaveFilePicker\b|\bindexedDB\b|\.download\s*=|\bcreateObjectURL\b|\beWatch[A-Za-z]*|\beCheckWatchedFile\b|\bWatch(?:Name|Seen|No)\b/;
+/* What the boot guard kept for a browser: the address-bar hatch, and the banner for storage the page cannot use, which a desk
+   (whose settings are its own file) never reaches. */
+const BROWSER_GUARD = /location\.hash|#reset|\bstoreUsable\b|\bE_STORE_ERR\b|cannot save its settings|nie może tu zapisywać/;
 /* What names one desk or a private record of its work. Each pattern is spelt in two pieces so that this file does not trip its own scan. */
 const DESK_PATH = [
   /* the folder of the person running this leg, read from the machine, so no name is written here; fixtures' made-up folders do not trip it */
@@ -104,6 +107,9 @@ const CHECKS = [
 CHECKS.push(["nh14", "no browser-only file path is left in the page: no picker, no IndexedDB, no download link and no file-watch call, in the source or in the built page",
   (f) => !BROWSER_FILE.test(f.modules) && !BROWSER_FILE.test(f.main) && !BROWSER_FILE.test(f.template) && !BROWSER_FILE.test(f.built)]);
 
+CHECKS.push(["nh15", "the boot guard has no address-bar hatch and no banner for unusable storage, in the template or in the built page",
+  (f) => !BROWSER_GUARD.test(f.template) && !BROWSER_GUARD.test(f.built)]);
+
 let checks = 0, failed = 0;
 function check(ok, what) {
   checks++;
@@ -134,6 +140,10 @@ const PLANTS = [
   ["nh14", (f) => ({ ...f, main: f.main + "\ncatalogOffer.eCheckWatchedFile(false);\n" })],
   ["nh14", (f) => ({ ...f, template: f.template + "\n<script>eWatchGet();</script>\n" })],
   ["nh14", (f) => ({ ...f, built: f.built + "\nconst k=nsGet(\"WatchSeen\");\n" })],
+  ["nh15", (f) => ({ ...f, template: f.template + "\n<script>if(/reset/i.test(location.hash)){}</script>\n" })],
+  ["nh15", (f) => ({ ...f, template: f.template + "\n<script>function storeUsable(){}</script>\n" })],
+  ["nh15", (f) => ({ ...f, built: f.built + "\nunsaved:\"Etiuda cannot save its settings here.\"\n" })],
+  ["nh15", (f) => ({ ...f, built: f.built + "\nunsaved:\"Etiuda nie może tu zapisywać ustawień.\"\n" })],
   ["nh12", (f) => ({ ...f, tree: f.tree.concat(DESK_SAMPLES.map((text, i) => ["tests/planted" + i + ".mjs", text])) })],
 ];
 if (PLANTS_OFF) console.log("  NOT RUN nh9, the plant proofs (ETIUDA_PLANTS=off)");

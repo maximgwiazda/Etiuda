@@ -7770,14 +7770,47 @@ const CARD_B = {
     return true;
   });
 
-  check("maintenance.js", "D5-5 the strip is five tiles in five columns and the report has no file watch row", () => {
+  /* MOVED: the default strip is on six tracks (D5-6) and the compact strip alone is five columns. Was: D5-5 read "no six
+     columns anywhere" and "five among the columns", so a third and a fifth were both fine. */
+  check("maintenance.js", "D5-5 the strip is five tiles, the compact strip five columns, and the report has no file watch row", () => {
     if (typeof MN.mtHealthTiles !== "function" || typeof MN.mtReportText !== "function") return "mtHealthTiles is not there";
     const IDS = drawnIds();
     if (IDS.join() !== KEEP.join()) return "the strip draws " + IDS.join(",");
     if (/file watch/i.test(MN.mtReportText())) return "the report names a file watch";
     const sheet = createRequire(import.meta.url)("node:fs").readFileSync(join(MODDIR, "..", "template.html"), "utf8");
     const cols = (sheet.match(/\.mt-health\{[^}]*grid-template-columns:repeat\((\d+),/g) || []).map(m => /repeat\((\d+),/.exec(m)[1]);
-    if (cols.indexOf("6") >= 0 || cols.indexOf("5") < 0) return "the compact strip has columns " + cols.join(",");
+    if (cols.join() !== "6,5") return "the default and the compact strip have columns " + cols.join(",") + ", not 6 then 5";
+    return true;
+  });
+
+  /* THE STRIP'S ROWS (the designer's rule, 22:47): rows as even as possible, the longer row first, every row filling the
+     width, so no tile stands out and no cell is left empty. Six tracks serve one, two or three tiles to a row: a row of three
+     spans 2 each, a row of two 3 each, a row of one 6. Five tiles are 2,2,2 then 3,3. */
+  check("maintenance.js", "D5-6 the strip's rows are as even as possible, the longer first, each filling six tracks: five tiles span 2,2,2,3,3", () => {
+    if (typeof MN.mtHealthSpans !== "function") return "mtHealthSpans is not there";
+    const rowsOk = (spans) => {
+      const rows = []; let row = [], sum = 0;
+      for (const sp of spans) { row.push(sp); sum += sp; if (sum === 6) { rows.push(row); row = []; sum = 0; } else if (sum > 6) return false; }
+      if (row.length || !rows.length) return false;
+      const sizes = rows.map(r => r.length);
+      return rows.length === Math.ceil(spans.length / 3) && sizes.every((n, i) => n <= 3 && (i === 0 || sizes[i - 1] >= n)) && sizes[0] - sizes[sizes.length - 1] <= 1
+        && rows.every(r => r.every(sp => sp === r[0]));
+    };
+    /* The check has teeth: a shorter row first, a ragged row, a row that does not fill, an uneven split. */
+    const planted = [[3, 3, 2, 2, 2], [2, 2, 2, 3, 2], [2, 2, 2, 2, 2], [6, 2, 2, 2], [3, 3, 3, 3, 6]];
+    if (planted.some(rowsOk)) return "the check passes a planted bad row set: " + planted.filter(rowsOk).map(p => p.join("")).join(" ");
+    if (!rowsOk([2, 2, 2, 3, 3])) return "the check refuses the designer's five";
+    for (let n = 1; n <= 9; n++) {
+      const got = MN.mtHealthSpans(n);
+      if (!Array.isArray(got) || got.length !== n || !rowsOk(got)) return "n=" + n + " gives " + JSON.stringify(got);
+    }
+    if (MN.mtHealthSpans(5).join() !== "2,2,2,3,3") return "five tiles give " + MN.mtHealthSpans(5).join();
+    const html = MN.mtHealthHtml();
+    const marked = (html.match(/data-span="(\d)"/g) || []).map(m => m.slice(11, 12)).join();
+    if (marked !== "2,2,2,3,3") return "the tiles carry spans " + marked;
+    const sheet = createRequire(import.meta.url)("node:fs").readFileSync(join(MODDIR, "..", "template.html"), "utf8");
+    for (const sp of [2, 3, 6]) if (sheet.indexOf('.mt-h[data-span="' + sp + '"]{grid-column:span ' + sp + '}') < 0) return "the sheet has no span " + sp + " rule";
+    if (!/@media \(max-height:700px\)[\s\S]*\.mt-health \.mt-h\[data-span\]\{grid-column:auto\}/.test(sheet)) return "the compact strip does not let the spans go";
     return true;
   });
 
