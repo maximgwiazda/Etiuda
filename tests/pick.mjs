@@ -39,7 +39,7 @@ const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
 const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 /* The floor: every check below runs, or the file says it did not complete. */
-const EXPECTED = 175 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 15);
+const EXPECTED = 180 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 16);
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -2544,6 +2544,57 @@ try {
     && afterStep2 === "c-seq/2 c-b/0 c-f0/0" && afterStep3.startsWith("c-b/0"),
     "6n at rest the picker surfaces the active conversation's next step and follow-up chain ahead of most-used replies, leaving hidden and out-of-category cards out: "
     + afterStep1 + " | " + afterStep2 + " | " + afterStep3 + " | " + hideSeq + " | " + catFollow);
+
+  /* 6o to 6s: at rest with nothing chosen on the desk, the list is the favourited cards, each block a row, the first nine
+     reached by Ctrl and a digit; what is typed, an intent chosen, and a desk with no favourite are as before. */
+  const favs = list => { PK.pack.favourites = list.slice(); };
+  const TWO = Object.assign({}, B, { id: "c-two", t: "Twofold", alt: 1, en: "Twofold one.\n\nTwofold two." });
+  deskOf([A, B, TWO, GONE]); favs(["c-b", "c-gone", "c-a"]);
+  const favRest = rest();
+  check(favRest === "c-a/0 c-b/0",
+    "6o with nothing chosen and nothing typed the picker at rest lists the favourited cards, in the desk's order, a put-away one left out: " + favRest);
+  const favOpen = pickAnswer("open");
+  const favTyped = pickAnswer("who", { name: "Anna Nowak", q: "alpha" });
+  check(ids(favOpen.rows) === "c-a/0 c-b/0" && favOpen.count === "2 replies" && ids(favTyped.rest) === "c-a/0 c-b/0",
+    "6p the opening's rows, its count and the rows a cleared box returns to are the favourites alone: " + ids(favOpen.rows) + " | " + favOpen.count + " | " + ids(favTyped.rest));
+  deskOf([A, B, TWO, GONE]); favs(["c-two", "c-a"]);
+  check(rest() === "c-a/0 c-two/0 c-two/1",
+    "6q a favourited card with two blocks gives both, and every row is a pick the page numbers: " + rest());
+  deskOf([A, B, TWO, GONE]); favs([]);
+  const noFav = rest();
+  deskOf([A, B, TWO, GONE]); favs(["c-a"]); AS.setIntentIdxs([0]); const intentFav = ids(PICK.pickRows("").slice(0, 9));
+  deskOf([A, B, TWO, GONE]); AS.setIntentIdxs([0]); const intentNone = ids(PICK.pickRows("").slice(0, 9));
+  AS.setIntentIdxs([]);
+  check(noFav === first9 && intentFav.split(" ").length === 9 && intentFav.split(" ").length === intentNone.split(" ").length,
+    "6r with no favourite the list is as it was, and with an intent chosen it is the intent's list and not the favourites alone: " + noFav + " | " + intentFav);
+  deskOf([A, B, TWO, GONE]); B.c = "care"; favs(["c-a", "c-b"]); AS.setCats(["orders"]);
+  const favCat = rest();
+  AS.setCats([]); B.c = "orders";
+  check(favCat === "c-a/0",
+    "6s a favourite outside the categories chosen is left out, as the desk's own list leaves it: " + favCat);
+  /* 6t: each deciding line of the favourites list, changed in a copy of the module, turns its own check red. */
+  if (process.env.ETIUDA_PLANTS === "off") console.log("  SKIP  6t the favourites list's two plants (ETIUDA_PLANTS=off)");
+  else {
+    const pickPath6 = path.join(ROOT, "src", "modules", "pick.js");
+    const pickBytes6 = fs.readFileSync(pickPath6);
+    const dirUrl6 = pathToFileURL(path.join(ROOT, "src", "modules")).href + "/";
+    const planted6 = async (tag, from, to) => {
+      const lines = pickBytes6.toString("utf8").split("\n");
+      const hit = lines.filter(l => l.indexOf("plant:" + tag) >= 0 && l.indexOf(from) >= 0).length;
+      const src = lines.map(l => (l.indexOf("plant:" + tag) >= 0 ? l.replace(from, to) : l)).join("\n");
+      const mod = await import("data:text/javascript;base64," + Buffer.from(src.replace(/from "\.\//g, 'from "' + dirUrl6)).toString("base64"));
+      deskOf([A, B, TWO, GONE]); favs(["c-a"]); AS.setIntentIdxs([0]);
+      const withIntent = ids(mod.pickRows("").slice(0, 9));
+      AS.setIntentIdxs([]);
+      deskOf([A, B, TWO, GONE]); favs(["c-a"]);
+      return { hit, withIntent, atRest: ids(mod.pickRows("").slice(0, 9)) };
+    };
+    const noStar = await planted6("pick-fav-rest", "isFavourite(m.id)", "false");
+    const anyIntent = await planted6("pick-fav-intent", "!intentIdxs.length", "true");
+    deskOf([A, B, TWO, GONE]);
+    check(noStar.hit === 1 && noStar.atRest === first9 && anyIntent.hit === 1 && anyIntent.withIntent === "c-a/0" && fs.readFileSync(pickPath6).equals(pickBytes6),
+      "6t rewriting plant:pick-fav-rest (no card a favourite) brings back the whole list at rest, and rewriting plant:pick-fav-intent (the intent check) gives the favourites alone with an intent chosen: " + JSON.stringify({ noStar, anyIntent }));
+  }
 
   /* ---- 7. the after-batch (board 901) ------------------------------------------------------- */
   console.log("\n[7/7] the list grouped and counted, the keys as they work, the conversation named, the hotkey made known");
