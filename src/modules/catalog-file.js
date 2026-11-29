@@ -217,7 +217,7 @@ function catalogFileStem(name){
 }
 /* The catalog's name from the file it was saved as: the name without its catalog extension. */
 function catalogNameOfFile(file){
-  return String(file||"").replace(/\.(ec|json|js)$/i,"").trim();
+  return String(file||"").replace(/\.(ec|json)$/i,"").trim();
 }
 /* THE LOADED CATALOG'S NAME IS ITS FILE'S, extension and all: the file a route recorded wherever it lay,
    else the folder's file this load read. "" where nothing is loaded or no route named a file. */
@@ -934,7 +934,7 @@ function importCatalogHere(){
 function importCatalogFile(){
   const inp=document.createElement("input");
   inp.type="file";
-  inp.accept=".ec,.js,.json,text/javascript,application/json,text/plain";
+  inp.accept=".ec,.json,application/json,text/plain";
   inp.onchange=()=>{
     const f=inp.files&&inp.files[0];
     if(!f) return;
@@ -974,7 +974,7 @@ function wireCatalogDrop(){
   });
 }
 function handleDroppedFile(f){
-  if(!/[.](ec|json|js)$/i.test(f.name)){
+  if(!/[.](ec|json)$/i.test(f.name)){
     toastRefusal(t("{FILE} is not a catalog file Etiuda can read.").split("{FILE}").join(f.name));
     return;
   }
@@ -1008,7 +1008,7 @@ function importCatalogPicked(){
   let handle=null, picked="";
   window.showOpenFilePicker({
     multiple:false,
-    types:[{description:t("Etiuda catalog file"),accept:{"application/json":[".ec",".json"],"text/javascript":[".js"]}}]
+    types:[{description:t("Etiuda catalog file"),accept:{"application/json":[".ec",".json"]}}]
   }).then(picked=>{
     handle=picked&&picked[0];
     return handle?handle.getFile():null;

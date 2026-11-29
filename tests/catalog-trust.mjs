@@ -134,8 +134,9 @@ try {
   const foreign = await stateOf(JSON.stringify(sign(fixture, stranger.privateKey, "someone-else")));
   check(foreign === V2.V2_SIG_UNKNOWN, "1d the same file signed by a key the ring does not list reads unknown: " + foreign);
 
-  const wrapped = await stateOf("window.E_CATALOG = " + JSON.stringify(signed) + ";");
-  check(wrapped === V2.V2_SIG_VALID, "1e the script container carries the same signature: " + wrapped);
+  let wrapped = "";
+  try { wrapped = await stateOf("window.E_CATALOG = " + JSON.stringify(signed) + ";"); } catch (e) { wrapped = String(e && e.message); }
+  check(/^not a catalog/.test(wrapped), "1e the script container is read by no route, so a signed catalog behind it is refused as not a catalog (moved from: the script container carries the same signature): " + wrapped.slice(0, 40));
 
   fs.unlinkSync(RING);
   const ringless = await stateOf(JSON.stringify(signed));

@@ -155,25 +155,13 @@ function eWatchClear(){
     .catch(()=>null);
 }
 function eWatchName(){ return nsGet("WatchName")||""; }
-/** Accepts a format 2 catalog: a .ec document, or that same JSON behind window.E_CATALOG.
- *  Parses, never runs. */
+/** Accepts a format 2 catalog: a .ec document. Parses, never runs. */
 function parseCatalogFile(text){
-  let raw=String(text||"").replace(/^﻿/,"").trim();
+  const raw=String(text||"").replace(/^﻿/,"").trim();
   if(!raw) throw new Error("file is empty");
-  /* A .ec document parses as it stands. Anything else is the same JSON behind a
-     `window.E_CATALOG =` wrapper, so the wrapper is stripped only once parsing has failed:
-     searching for the name first would cut a file at a card that happened to mention it. */
-  let data, got=false;
-  try{ data=JSON.parse(raw); got=true; }catch(e){ got=false; }
-  if(!got){
-    const at=raw.indexOf("E_CATALOG");
-    if(at>-1){
-      const eq=raw.indexOf("=",at);
-      if(eq>-1) raw=raw.slice(eq+1).trim().replace(/;\s*$/,"");
-    }
-    try{ data=JSON.parse(raw); }
-    catch(e){ throw new Error("not a catalog - "+(e&&e.message?e.message:"could not parse")); }
-  }
+  let data;
+  try{ data=JSON.parse(raw); }
+  catch(e){ throw new Error("not a catalog - "+(e&&e.message?e.message:"could not parse")); }
   const wants=v2NeedsEngine(data,E_VERSION);
   if(wants){ const e=new Error("needs Etiuda "+wants+" or newer"); e.needsEngine=wants; throw e; } /* plant:catalog-min-engine */
   const c=normaliseCatalog(catalogFromV2(data));

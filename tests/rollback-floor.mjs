@@ -1200,7 +1200,6 @@ try {
     const bare = catalog(7, "2026-03-07");
     delete bare.sig;
     put(SHARE, "own.ec", textOf(bare));
-    put(SHARE, "wrapped.ec", "window.E_CATALOG = " + POISON.trim() + ";");
     const deskIn = (name, pins) => {
       const ud = path.join(LAB, name);
       fs.mkdirSync(ud, { recursive: true });
@@ -1212,22 +1211,22 @@ try {
     const booted = facts(P.sync("etiuda:catalog") || "");
     const slots = (P.envelope().catalogRevs || {})["quay-board"] || {};
     const quiet = {}, shown = {};
-    for (const n of ["planted.ec", "own.ec", "wrapped.ec"]) {
+    for (const n of ["planted.ec", "own.ec"]) {
       quiet[n] = ((await P.ask("etiuda:catalog-read", n, null, false, true)) || {}).text || "";
       shown[n] = ((await P.ask("etiuda:catalog-read", n)) || {}).text || "";
     }
-    const askedText = ((await P.ask("etiuda:catalog-read", "wrapped.ec", null, true)) || {}).text || "";
-    const asked = facts(askedText.slice(askedText.indexOf("{"), askedText.lastIndexOf("}") + 1)).rev;
+    const askedPlanted = ((await P.ask("etiuda:catalog-read", "planted.ec", null, true)) || {}).text || "";
+    const asked = facts(askedPlanted.slice(askedPlanted.indexOf("{"), askedPlanted.lastIndexOf("}") + 1)).rev;
     const U = deskIn("unpinned-boot-desk", null);
     const free = facts(U.sync("etiuda:catalog") || "");
     check(booted.rev === 2 && slots[LEAD.public] === 2 && slots[INTR.public] === undefined
-      && !quiet["planted.ec"] && !quiet["own.ec"] && !quiet["wrapped.ec"] && Object.keys(shown).every(n => !!shown[n])
+      && !quiet["planted.ec"] && !quiet["own.ec"] && Object.keys(shown).every(n => !!shown[n])
       && asked === 1e15 && free.rev === 1e15,
-      "888aq a desk with its lead pinned boots the lead's edition, not another key's higher rev or an unsigned one, and a read meant to offer them unasked hands neither: "
+      "888aq a desk with its lead pinned boots the lead's edition, not another key's higher rev or an unsigned one, and a read meant to offer them unasked hands neither (the script form left this case when it stopped being a catalog; it was: a read of it asked on purpose hands it at 1e15): "
       + "boot " + booted.rev + ", lead slot " + slots[LEAD.public] + ", other slot " + (slots[INTR.public] === undefined ? "none" : slots[INTR.public])
       + ", to offer " + Object.keys(quiet).map(n => n + " " + (quiet[n] ? "handed" : "nothing")).join(", ")
-      + ", to show " + Object.keys(shown).filter(n => shown[n]).length + " of 3 handed"
-      + ", asked wrapped " + asked + "; the same folder unpinned boots " + free.rev);
+      + ", to show " + Object.keys(shown).filter(n => shown[n]).length + " of 2 handed"
+      + ", asked planted " + asked + "; the same folder unpinned boots " + free.rev);
   }
 
   /* ---- a colleague's desk file below the mark, opened on purpose ---------------------------------- */
@@ -1286,11 +1285,9 @@ try {
     put(SHARE, "board.ec", CAT2);
     const booted = facts(D.sync("etiuda:catalog") || "");
     put(SHARE, "wrapped-low.ec", "window.E_CATALOG = " + CAT1.trim() + ";");
-    const quiet = ((await D.ask("etiuda:catalog-read", "wrapped-low.ec")) || {}).text || "";
-    const askedText = ((await D.ask("etiuda:catalog-read", "wrapped-low.ec", null, true)) || {}).text || "";
-    check(booted.rev === 2 && !quiet && askedText.indexOf("E_CATALOG") >= 0 && markOf(D) === 2,
-      "888at a lower rev written as a script is below the mark as its document form is: boot " + booted.rev
-      + ", unasked " + (quiet ? "handed" : "nothing") + ", asked " + (askedText ? "handed" : "nothing") + ", mark " + markOf(D));
+    check(booted.rev === 2 && markOf(D) === 2,
+      "888at a lower rev written as a script is no catalog the page can read, so it moves nothing and the mark stays (moved from: a lower rev written as a script is below the mark as its document form is): boot " + booted.rev
+      + ", mark " + markOf(D));
   }
   {
     /* The ring in the share rewritten to list another key and not the lead's: the pin, not the ring, says whose edition it is. */

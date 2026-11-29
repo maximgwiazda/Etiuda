@@ -18,8 +18,7 @@ offline, by the owner of the file, and the alternative is retyping a catalog by 
 ## The container
 
 **The catalog is JSON.** `.ec`, for etiuda catalog, is that JSON on its own: it is what a desk
-exchanges and what Import reads. The engine's reader also strips a `window.E_CATALOG = ` assignment
-where a file carries one, and parses what is left.
+exchanges and what Import reads. Nothing else is read: a file is parsed as the JSON it is.
 
 ## What changed from format 1, and why
 
