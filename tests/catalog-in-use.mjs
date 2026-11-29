@@ -1214,7 +1214,9 @@ try {
     const droppedCat = Cat.parseCatalogFile(dropped);
     const dropTold = File.tellTaken(droppedCat);
     const dropNamed = openSealedDoc(drop.D, dropUse, drop.key);
-    const dropFn = fileSrc.slice(fileSrc.indexOf("function wireCatalogDrop("), fileSrc.indexOf("function importCatalogPicked("));
+    /* MOVED: the drop's handler alone, to the next declaration. Was: wireCatalogDrop to importCatalogPicked, the browser's picker. */
+    const dropAt = fileSrc.indexOf("function handleDroppedFile(");
+    const dropFn = dropAt < 0 ? "" : fileSrc.slice(dropAt, fileSrc.indexOf("\nfunction ", dropAt + 1));
     const importFn = fileSrc.slice(fileSrc.indexOf("function importCatalogText("), fileSrc.indexOf("function importCatalogHosted("));
     check(dropBefore && dropBefore.catalog.rev === 2 && afterBare && afterBare.catalog.rev === 2
         && dropTold === true && takenCalls === beforeDrop + 1

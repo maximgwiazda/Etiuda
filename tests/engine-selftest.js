@@ -39,7 +39,7 @@ function run(code, env) {
   } catch (e) { res.code = e.status === undefined ? -1 : e.status; res.out = (e.stdout || "") + (e.stderr || ""); }
   return res;
 }
-const ASK = 'require("./engine.js").fixtures("catalog","sample");console.log("RESOLVED");';
+const ASK = 'require("./engine.js").fixtures("catalogV2","sample");console.log("RESOLVED");';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-selftest-"));
 const good = path.join(tmp, "good"), bare = path.join(tmp, "bare"), afile = path.join(tmp, "afile");
@@ -49,7 +49,7 @@ const insideRepo = path.join(E.ROOT, "tests", "selftest-tmp-fixtures");
 try {
   fs.mkdirSync(good); fs.mkdirSync(bare); fs.rmSync(insideRepo, { recursive: true, force: true }); fs.mkdirSync(insideRepo);
   fs.writeFileSync(afile, "not a folder");
-  for (const k of ["catalog", "searchEval"])
+  for (const k of ["catalogV2", "searchEval"])
     fs.writeFileSync(path.join(good, E.FIXTURE_FILE[k]), "/* invented, empty, and never read by this file */\n");
 
   /* 1 to 5: every way the fixtures folder can be wrong. */
@@ -66,7 +66,7 @@ try {
   ok(r.code === E.NO_VERDICT && /inside this repository/.test(r.out), "a folder inside the tree refuses, exit " + r.code);
 
   r = run(ASK, { ETIUDA_FIXTURES: bare });
-  ok(r.code === E.NO_VERDICT && /has no etiuda-catalog\.js/.test(r.out), "an empty folder refuses by name, exit " + r.code);
+  ok(r.code === E.NO_VERDICT && /has no etiuda-catalog\.ec/.test(r.out), "an empty folder refuses by name, exit " + r.code);
 
   /* 6: and the sound case is run too, because a gate that refuses everything is not a gate. */
   r = run(ASK, { ETIUDA_FIXTURES: good });
@@ -77,16 +77,17 @@ try {
   ok(/^ {2}FAIL /m.test(r.out) && /^ {2}SUITE DID NOT COMPLETE/m.test(r.out),
      "a refusal prints a FAIL line and says the suite did not complete");
 
-  /* 8: the run folder, which is what keeps a catalog out of the tree. */
-  r = run('const f=require("./engine.js").runFolder("catalog","sample");'
+  /* 8: the run folder, which is what keeps a catalog out of the tree. MOVED: the folder carries the
+     sample document beside the page. Was: "etiuda.html,sample-catalog.js", the 1.x sample as a script. */
+  r = run('const f=require("./engine.js").runFolder("catalogV2","sampleV2");'
         + 'console.log(JSON.stringify({dir:f.dir,page:f.page,same:f.engineSha===f.copySha,'
         + 'has:require("fs").readdirSync(f.dir).sort(),catalog:f.catalog,seed:typeof f.seed}));f.drop();'
         + 'console.log("GONE " + !require("fs").existsSync(f.dir));', { ETIUDA_FIXTURES: good });
   let j = null; try { j = JSON.parse((r.out.match(/^\{.*\}$/m) || [])[0]); } catch (e) { /* reported by the check */ }
   ok(!!j && j.same, "the run folder's engine copy has the same sha256 as engine/etiuda.html");
-  ok(!!j && j.has.join(",") === "etiuda.html,sample-catalog.js",
+  ok(!!j && j.has.join(",") === "etiuda.html,sample-catalog.ec",
      "the run folder holds the engine and only the fixtures asked for, no catalog beside it (" + (j ? j.has.join(", ") : r.out.trim()) + ")");
-  ok(!!j && j.catalog === fs.readFileSync(path.join(good, E.FIXTURE_FILE.catalog), "utf8") && j.seed === "function",
+  ok(!!j && j.catalog === fs.readFileSync(path.join(good, E.FIXTURE_FILE.catalogV2), "utf8") && j.seed === "function",
      "the catalog asked for is handed to seed(page), the fixture's text whole");
   ok(!!j && !E.inside(E.ROOT, path.dirname(j.dir)), "the run folder is outside the repository");
   ok(/GONE true/.test(r.out), "drop() removes it");
@@ -1772,6 +1773,7 @@ Module.prototype._compile = function (content, filename) {
     "lab-owner.mjs": "the shared owner file and sweep the lab-using legs (relay-channel, desk-roster) import, not a gate; its use is held by tests/relay-channel-clean.mjs",
     "seat-lab.mjs": "the shared sign-in lab helper required by relay-channel, pick and desk-ipc, not a gate",
     "seat-page.js": "the shared browser-boot seating helper required by page-booting browser legs, not a gate",
+    "catalog-host.js": "the shared stand-in for the host's catalog dialogs required by the legs that drive Load and Export on a page with no shell, not a gate",
     "seat-shell.mjs": "the shared real-shell seating helper (a loopback sign-in lab service) required by tests/links.js, not a gate",
   };
   const CHAIN_SCRIPTS = ["test", "split-guard", "nightly"];
@@ -1853,31 +1855,35 @@ Module.prototype._compile = function (content, filename) {
    engine shipped Mirabelka while every gate read the letters set out of the fixtures folder, and
    nothing noticed, because nothing compared the two. Each of the three sample keys is asked for
    the way a gate asks, in a child with a fixtures folder that holds no sample at all, and what
-   comes back is compared with the shipped file: the document byte for byte, the 1.x file byte
-   for byte, and the script the browser loads by evaluating it and comparing the object with the
-   parsed document. The expected side is read from shell/ and v1/ directly, never through
+   comes back is compared with the shipped file: the document, the 1.x file and the copy a run
+   folder carries, each byte for byte. The expected side is read from shell/ and v1/ directly, never through
    engine.js. Red on the harness of 1bd1162 (it read the folder), measured. */
 {
   const shippedEc = fs.readFileSync(path.join(E.ROOT, "shell", "sample-catalog.ec"));
   const shippedV1 = fs.readFileSync(path.join(E.ROOT, "v1", "sample-catalog.js"));
-  const r = run('const E=require("./engine.js"),fs=require("fs"),p=require("path"),vm=require("vm");'
-    + 'const f=E.fixtures("sampleEc","sample");const R=E.runFolder("catalog","sampleV2");'
-    + 'const w={};try{vm.runInNewContext(fs.readFileSync(p.join(R.dir,"sample-catalog.js"),"utf8"),{window:w});}catch(e){}'
+  const r = run('const E=require("./engine.js"),fs=require("fs"),p=require("path");'
+    + 'const f=E.fixtures("sampleEc","sample");const R=E.runFolder("catalogV2","sampleV2");'
+    + 'let side=null;try{side=fs.readFileSync(p.join(R.dir,E.SIBLING_AS.sampleV2)).toString("base64");}catch(e){}'
+    + 'const doc=JSON.stringify({kind:"etiuda-catalog",format:2,cards:[]});let wrapped="taken";'
+    + 'try{E.catalogJson("window.E_CATALOG = "+doc+";");}catch(e){wrapped="refused";}'
     + 'console.log("J"+JSON.stringify({ec:fs.readFileSync(f.sampleEc).toString("base64"),'
-    + 'v1:fs.readFileSync(f.sample).toString("base64"),v2:w.E_SAMPLE===undefined?null:JSON.stringify(w.E_SAMPLE)}));'
+    + 'v1:fs.readFileSync(f.sample).toString("base64"),v2:side,doc:E.catalogJson(doc)===doc,wrapped:wrapped}));'
     + 'R.drop();', { ETIUDA_FIXTURES: good });
   let got = null;
   try { got = JSON.parse((r.out.match(/^J(\{.*\})$/m) || [])[1]); } catch (e) { /* reported below */ }
-  const want = JSON.stringify(JSON.parse(shippedEc.toString("utf8")));
   ok(!!got && Buffer.from(got.ec, "base64").equals(shippedEc),
      "32a the sample document a gate is handed is shell/sample-catalog.ec byte for byte"
      + (got ? "" : " (the child said: " + r.out.trim().split("\n").slice(-2).join(" | ") + ")"));
   ok(!!got && Buffer.from(got.v1, "base64").equals(shippedV1),
      "32b the 1.x sample a gate is handed is v1/sample-catalog.js byte for byte");
-  ok(!!got && got.v2 === want,
-     "32c the E_SAMPLE a browser run loads beside the engine is the shipped document ("
-     + (got && got.v2 ? JSON.parse(got.v2).cards.length + " cards against "
-        + JSON.parse(want).cards.length : "no E_SAMPLE") + ")");
+  /* MOVED: the run folder carries the document itself. Was: "32c the E_SAMPLE a browser run loads beside
+     the engine is the shipped document", the same document behind window.E_SAMPLE, which no page reads. */
+  ok(!!got && !!got.v2 && Buffer.from(got.v2, "base64").equals(shippedEc),
+     "32c the sample a run folder carries beside the engine is shell/sample-catalog.ec byte for byte ("
+     + (got && got.v2 ? Buffer.from(got.v2, "base64").length + " bytes against " + shippedEc.length : "none beside it") + ")");
+  ok(!!got && got.doc === true && got.wrapped === "refused",
+     "32d seedCatalog hands a page a catalog document as it stands and refuses the same JSON inside a script ("
+     + (got ? "document " + got.doc + ", script " + got.wrapped : "no answer") + ")");
 }
 
 /* 33. THE RELEASE HANDS EVERY GATE A SCRATCH HOME (2026-09-25). tools/release.mjs builds one and

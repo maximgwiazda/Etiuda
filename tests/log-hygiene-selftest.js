@@ -89,10 +89,9 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-loghygiene-"));
 try {
   /* Outside the repository on purpose: engine.js refuses a fixtures folder inside the tree, and
      a catalog inside the tree is the thing .gitignore exists to stop. */
-  /* E_CATALOG and format 2, which section 4 of test.js has read since 2026-09-14: the linter
-     takes the file through the engine's own reader now, so this case drives the same container
-     a desk would hand it. */
-  const body = "window.E_CATALOG = " + JSON.stringify(CATALOG, null, 2) + ";" + "\n";
+  /* A format 2 document, the one container section 4 of test.js reads, so this case drives the
+     same file a desk would hand it. */
+  const body = JSON.stringify(CATALOG, null, 2) + "\n";
   fs.writeFileSync(path.join(tmp, E.FIXTURE_FILE.catalogV2), body, "utf8");
   fs.writeFileSync(path.join(tmp, E.FIXTURE_FILE.searchEval), "module.exports = [];" + "\n", "utf8");
   ok(!E.inside(E.ROOT, tmp), "the synthetic catalog is written outside the repository");
