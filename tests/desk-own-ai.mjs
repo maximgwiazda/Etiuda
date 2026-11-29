@@ -45,6 +45,7 @@ const E = require("./engine.js");
 const { seatPage } = require("./seat-page.js");
 
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
+const FACTS = require("../shell/embed/core.cjs").MODEL_FACTS;
 let failed = 0, asserted = 0, notRun = 0;
 function check(ok, line, detail) {
   asserted++;
@@ -344,13 +345,13 @@ let browser = null;
 async function boot(lang) {
   const page = await browser.newPage();
   await page.setViewport({ width: 1280, height: 900, deviceScaleFactor: 1 });
-  await page.evaluateOnNewDocument((first, lang) => {
+  await page.evaluateOnNewDocument((first, lang, facts) => {
     try { for (const [k, v] of [["eTourDone_v3", "1"], ["eTourInvite_v3", "1"], ["eFirstSigninSeen", "1"], ["eAgent", "Bench Agent"], ["eNameAsked", "1"], ["eUiLang", lang]]) localStorage.setItem(k, v); } catch (e) {}
-    window.__ai = { settings: first, saves: [], listeners: [] };
+    window.__ai = { settings: first, saves: [], listeners: [], facts };
     window.E_HOST = {
       platform: "win32", catalogFolder: "", catalogFile: "", catalogIn: "", catalogBuiltIn: false,
       catalogFiles: () => Promise.resolve([]), onCatalogFile: () => {}, onCatalogListing: () => {},
-      aiState: () => ({ model: window.__ai.model !== false }), setAi: () => {}, setSearchAi: () => {},
+      aiState: () => ({ model: window.__ai.model !== false, facts: window.__ai.facts }), setAi: () => {}, setSearchAi: () => {},
       hotkeyState: () => ({ accel: "Control+Shift+Space", taken: false, def: "Control+Shift+Space" }), setHotkey: () => Promise.resolve({ ok: true }),
       searchPrepare: () => Promise.resolve({ ready: false, skipped: true }), searchRank: () => Promise.resolve(null),
       deskAiSettings: () => JSON.parse(JSON.stringify(window.__ai.settings)),
@@ -367,7 +368,7 @@ async function boot(lang) {
       deskAiTest: () => Promise.resolve({ ok: true, why: "", host: "api.openai.com", model: "m-own" }),
       onAiRanking: fn => window.__ai.listeners.push(fn),
     };
-  }, BUILTIN, lang || "en");
+  }, BUILTIN, lang || "en", FACTS);
   await seatPage(page);
   await page.goto(url, { waitUntil: "load", timeout: 60000 });
   await page.waitForFunction(() => typeof openSettings === "function" && !!document.getElementById("orgMark")
@@ -395,7 +396,7 @@ try {
   /* db1 */
   {
     const problems = [];
-    await closeTab(); await page.evaluate(() => openSettings("data")); await sleep(150);
+    await closeTab(); await page.evaluate(() => openSettings("ai")); await sleep(150);
     const off = await page.evaluate(() => {
       const row = document.querySelector('[data-row="orgmodel"]');
       const on = row && row.querySelector(".set-seg button.on");
@@ -419,7 +420,7 @@ try {
     if (on.saves !== JSON.stringify([{ choice: "organisation" }]) || on.on !== "organisation" || on.ids.join() !== "omService,omModel,omKey,omTest" || on.key !== "password")
       problems.push("organisation " + JSON.stringify(on));
     await setHost(page, Object.assign({}, ORG_ON, { provider: "azure", at: "", host: "", ready: false }));
-    await closeTab(); await page.evaluate(() => openSettings("data")); await sleep(150);
+    await closeTab(); await page.evaluate(() => openSettings("ai")); await sleep(150);
     const azure = await page.evaluate(() => !!document.getElementById("omAddress"));
     if (!azure) problems.push("azure shows no address");
     const dropped = await page.evaluate(async () => {
@@ -442,7 +443,7 @@ try {
       host: "gateway.example", managed: { choice: true, provider: true, endpoint: true, model: true, key: true } });
     await setHost(page, managed);
     await page.evaluate(() => { window.__ai.saves = []; });
-    await closeTab(); await page.evaluate(() => openSettings("data")); await sleep(150);
+    await closeTab(); await page.evaluate(() => openSettings("ai")); await sleep(150);
     const got = await page.evaluate(() => {
       const row = document.querySelector('[data-row="orgmodel"]');
       const segs = row ? [...row.querySelectorAll(".set-seg button")] : [];
@@ -577,6 +578,75 @@ try {
       + "included, and not where neither can: " + (problems.join("; ") || "three states"));
   }
 
+  /* ai10b: the rail lists AI beside Notifications and Reset defaults above About, and Data and defaults is gone; the AI page opens on a card
+     naming the embedded model as the shell's facts give it, with the model choice inside the card and the two switches under Uses, titled without
+     "built-in"; Reset defaults is a page of its own holding its one row; the old name "data" still opens it. */
+  {
+    const problems = [];
+    await setHost(page, BUILTIN);
+    await closeTab(); await page.evaluate(() => openSettings("ai")); await sleep(200);
+    const got = await page.evaluate(() => {
+      const rail = [...document.querySelectorAll(".sx-nav .sx-sec")].map(b => b.textContent.trim());
+      const body = document.getElementById("setBody");
+      const card = body.querySelector(".ai-card"), model = body.querySelector(".ai-model");
+      const uses = [...body.querySelectorAll(".sx-group")].find(g => /uses/i.test((g.querySelector("h3") || {}).textContent || ""));
+      return { rail, h2: (body.querySelector("h2") || {}).textContent, text: model ? model.textContent : "", facts: card ? (card.querySelector(".ai-facts") || {}).textContent || "" : "",
+        inCard: !!(card && card.querySelector('[data-row="orgmodel"]')),
+        uses: uses ? [...uses.querySelectorAll(".set-row")].map(r => r.getAttribute("data-row") + ":" + r.querySelector(".set-label").firstChild.textContent) : [],
+        reset: !!body.querySelector("#setReset") };
+    });
+    if (got.rail.join("|").indexOf("Notifications|AI|Teams and keys|Reset defaults|About") < 0 || got.rail.indexOf("Data and defaults") >= 0) problems.push("rail " + got.rail.join("|"));
+    if (got.h2 !== "AI") problems.push("page " + got.h2);
+    for (const w of [FACTS.name, FACTS.maker, "4-bit", "270 million parameters", "Ready, on this computer", "9 November 2026"])
+      if (got.text.indexOf(w) < 0) problems.push("the card lacks " + w);
+    for (const w of [Math.round(FACTS.bytes / 1e6) + " MB", "100+ languages", FACTS.licence]) if (got.facts.indexOf(w) < 0) problems.push("the facts lack " + w);
+    if (!got.inCard) problems.push("the model choice is not in the card");
+    if (got.uses.join("|") !== "aisuggest:Suggest intents|aisearch:Search by meaning") problems.push("uses " + got.uses.join("|"));
+    if (got.reset) problems.push("Reset defaults is still on the AI page");
+    await closeTab(); await page.evaluate(() => openSettings("data")); await sleep(200);
+    const rs = await page.evaluate(() => {
+      const body = document.getElementById("setBody");
+      return { on: (document.querySelector(".sx-nav .sx-sec.on") || {}).textContent, h2: (body.querySelector("h2") || {}).textContent,
+        rows: [...body.querySelectorAll(".set-row")].map(r => r.getAttribute("data-row")), btn: !!body.querySelector("#setReset") };
+    });
+    if (rs.on !== "Reset defaults" || rs.h2 !== "Reset defaults" || rs.rows.join() !== "reset" || !rs.btn) problems.push("reset page " + JSON.stringify(rs));
+    check(!problems.length, "ai10b Settings lists AI beside Notifications and Reset defaults above About, with Data and defaults gone; the AI page opens on the model's card "
+      + "(name, maker, licence, width, parameters, size, date, state) with the model choice inside it and Suggest intents and Search by meaning under Uses; Reset defaults is a page "
+      + "of its own and \"data\" still opens it: " + (problems.join("; ") || "rail, card, uses, reset page"));
+  }
+
+  /* ai10c: the card follows the shell's facts rather than a typed name, says "Switched off" with both switches off, and while the organisation's model
+     ranks names that service and model with where it is reached, never the embedded one; in Polish every word of it is Polish. */
+  {
+    const problems = [];
+    await setHost(page, BUILTIN);
+    await page.evaluate(() => { window.__ai.facts = Object.assign({}, window.__ai.facts, { name: "Probe Model 9", bytes: 100000000 }); });
+    await closeTab(); await page.evaluate(() => openSettings("ai")); await sleep(150);
+    const probe = await page.evaluate(() => (document.querySelector(".ai-card .ai-model") || {}).textContent || "");
+    const probeFacts = await page.evaluate(() => (document.querySelector(".ai-card .ai-facts") || {}).textContent || "");
+    if (probe.indexOf("Probe Model 9") < 0 || probeFacts.indexOf("100 MB") < 0) problems.push("a changed fact was not followed " + JSON.stringify([probe.slice(0, 60), probeFacts.slice(0, 80)]));
+    await page.evaluate(f => { window.__ai.facts = f; localStorage.setItem("eAiOff", "1"); localStorage.setItem("eSearchAiOff", "1"); }, FACTS);
+    await closeTab(); await page.evaluate(() => openSettings("ai")); await sleep(150);
+    const off = await page.evaluate(() => (document.querySelector(".ai-card .ai-state") || {}).textContent || "");
+    if (off !== "Switched off") problems.push("both off: " + JSON.stringify(off));
+    await page.evaluate(() => { localStorage.removeItem("eAiOff"); localStorage.removeItem("eSearchAiOff"); });
+    await setHost(page, ORG_ON);
+    await closeTab(); await page.evaluate(() => openSettings("ai")); await sleep(150);
+    const org = await page.evaluate(() => { const c = document.querySelector(".ai-card"); return c ? c.textContent : ""; });
+    for (const w of ["m-own", "OpenAI", "api.openai.com", "Ready, at api.openai.com"]) if (org.indexOf(w) < 0) problems.push("the organisation's card lacks " + w);
+    if (org.indexOf(FACTS.name) >= 0 || org.indexOf("Apache") >= 0) problems.push("the organisation's card names the embedded model");
+    await setHost(page, BUILTIN);
+    await page.evaluate(() => { localStorage.setItem("eUiLang", "pl"); try { setUiLang("pl"); } catch (e) {} });
+    await closeTab(); await page.evaluate(() => openSettings("ai")); await sleep(150);
+    const pl = await page.evaluate(() => { const c = document.querySelector(".ai-card"); const r = [...document.querySelectorAll(".sx-nav .sx-sec")].map(b => b.textContent.trim()); return { card: c ? c.textContent : "", rail: r.join("|") }; });
+    for (const w of ["Gotowy, na tym komputerze", "9 listopada 2026", "Ponad 100 języków", "270 mln parametrów", "Apache 2.0"]) if (pl.card.indexOf(w) < 0) problems.push("Polish card lacks " + w);
+    if (/Ready|Runs|Size|Licence|Converted|parameters|languages/.test(pl.card)) problems.push("English left in the Polish card " + JSON.stringify(pl.card.slice(0, 120)));
+    if (pl.rail.indexOf("Powiadomienia|AI|") < 0 || pl.rail.indexOf("Przywróć domyślne|") < 0) problems.push("Polish rail " + pl.rail);
+    await page.evaluate(() => { localStorage.setItem("eUiLang", "en"); try { setUiLang("en"); } catch (e) {} });
+    check(!problems.length, "ai10c the model card follows the shell's facts, reads Switched off with both switches off, names the organisation's service and model with its host "
+      + "while that one ranks, and is Polish throughout in Polish: " + (problems.join("; ") || "four states"));
+  }
+
   /* db6: while the organisation's model ranks, the AI section's lede says what is sent by the two switches, and follows a
      switch moved on the open page, as does the picker's note on the whole page. */
   {
@@ -642,7 +712,7 @@ try {
     for (const lang of ["en", "pl"]) {
       await page.evaluate(l => { localStorage.setItem("eUiLang", l); try { setUiLang(l); } catch (e) {} }, lang);
       for (const [name, st, rewords] of STATES) {
-        await page.evaluate(s => { window.E_HOST.aiState = () => Object.assign({ model: true }, s); }, st);
+        await page.evaluate(s => { window.E_HOST.aiState = () => Object.assign({ model: true, facts: window.__ai.facts }, s); }, st);
         for (const [suggest, search] of [[1, 1], [0, 1], [1, 0], [0, 0]]) {
           await page.evaluate((a, b) => { if (a) localStorage.removeItem("eAiOff"); else localStorage.setItem("eAiOff", "1"); if (b) localStorage.removeItem("eSearchAiOff"); else localStorage.setItem("eSearchAiOff", "1"); }, suggest, search);
           const w = T[lang], base = suggest && search ? w.both : search ? w.search : suggest ? w.suggest : "";
@@ -656,7 +726,7 @@ try {
           if (base) { if (!mark.there || mark.title !== wantLede) problems.push(where + " mark " + JSON.stringify([mark.there, mark.title])); }
           else if (mark.there) problems.push(where + " mark drawn with both switches off");
           if (suggest && search) {
-            await closeTab(); await page.evaluate(() => openSettings("data")); await sleep(120);
+            await closeTab(); await page.evaluate(() => openSettings("ai")); await sleep(120);
             const row = await page.evaluate(() => (document.querySelector('[data-row="orgmodel"]') || {}).textContent || "");
             if (row.indexOf(rewords ? w.rowOn : w.rowOff) < 0 || (!rewords && row.indexOf(w.rowOn) >= 0)) problems.push(where + " model row " + JSON.stringify(row.slice(0, 260)));
           }
@@ -665,7 +735,7 @@ try {
     }
     await page.evaluate(() => {
       localStorage.removeItem("eAiOff"); localStorage.removeItem("eSearchAiOff"); localStorage.setItem("eUiLang", "en"); try { setUiLang("en"); } catch (e) {}
-      window.E_HOST.aiState = () => ({ model: window.__ai.model !== false });
+      window.E_HOST.aiState = () => ({ model: window.__ai.model !== false, facts: window.__ai.facts });
     });
     check(!problems.length, "db6r the lede, the mark's title and the model row's line carry the shortlist and the Rewording sentence only while the shell says that switch is on "
       + "and names an address, and say the off forms where it says off, nothing or no address, in English and Polish: " + (problems.slice(0, 3).join("; ") || "five states, four switch cases, two languages"));
@@ -693,7 +763,7 @@ try {
     });
     for (const lang of ["en", "pl"]) {
       await page.evaluate(l => { localStorage.setItem("eUiLang", l); try { setUiLang(l); } catch (e) {} }, lang);
-      await closeTab(); await page.evaluate(() => openSettings("data")); await sleep(150);
+      await closeTab(); await page.evaluate(() => openSettings("ai")); await sleep(150);
       const got = await page.evaluate(async () => {
         const row = document.querySelector('[data-row="orgmodel"]');
         const btn = document.getElementById("omTest");
@@ -966,7 +1036,7 @@ try {
   check(!bad.length, "db10 the AI section's seven sentences stand in the code and the Polish table as the copywriter wrote them", bad);
 }
 
-const EXPECTED = 23;
+const EXPECTED = 25;
 const done = asserted + notRun === EXPECTED;
 if (!done) { failed++; console.log("  FAIL ran " + (asserted + notRun) + " checks (" + asserted + " ran, " + notRun + " not run), expected " + EXPECTED); }
 console.log((failed || !done ? "desk-own-ai: " + failed + " of " + asserted + " failed" : "desk-own-ai: all " + asserted + " passed" + (notRun ? ", " + notRun + " NOT RUN" : "")));
