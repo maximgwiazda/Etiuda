@@ -1,0 +1,274 @@
+/* THE TEXT A CARD WRITES, FROM A CONTEXT GIVEN TO fill() AND NOT FROM THE DESK'S OWN SOURCES.
+ *
+ *   node tests/fill-context.mjs     exit code is the number of failed checks, capped at 63; 78 where no verdict was reached
+ *
+ * fill(text, card, mark, language, context) reads the clock, the customer, the role, the agent, the picked intents, the catalog's languages
+ * and variables, the greeting table and the gender glyph from `context`, a plain record (intent-text.js deskContext says which fields). A
+ * caller with no desk behind it, a program that shows what a card will say for a test customer, gives the record whole and gets the text a
+ * desk gives. This leg drives fill() so, in bare node, with no document, no storage written and no clock replaced, and holds:
+ *
+ *   fc01 to fc16   the words, written out here by hand for one customer at fixed times: the greeting by the hour, a two-part and a
+ *                  three-part {DAYPART}, {Z} in Polish and in English, the card's own address settings, an empty and a given {ROLE},
+ *                  the picked intents joined, {TOPIC} and {ACTION}, a catalog's variables and its address for {PAX}, its greeting table,
+ *                  the gender glyph, the catalog's own order of languages and the toggle's, a rule on the weekday
+ *   fcg1 to fcg3   the DESK is unchanged: a grid of fills (the hours, flags, names, languages, picked intents, a catalog's variables and
+ *                  greeting) is run against this tree's modules and against the modules of BASE read out of git, every text the same;
+ *                  a control grid shows the comparison can see a change; and the desk's own context, read into a plain record and given
+ *                  back, writes every one of the grid's texts again
+ *
+ * PROVED BY MAKING IT FAIL: each plant below is a line of src/modules marked plant:<name>, replaced in a scratch copy of the tree, one at a
+ * time, and the copy's own run must name the check it reddens. ETIUDA_PLANTS=off skips them. FILL_CONTEXT_MODULES=<a modules folder> reads
+ * that folder instead of src/modules, which is how the leg was shown red on the tree before the context.
+ *
+ * NO CONTENT. Every card, name, intent and rule here is invented.
+ */
+process.removeAllListeners("warning");
+process.on("warning", () => {});
+
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { spawnSync } from "node:child_process";
+import { pathToFileURL, fileURLToPath } from "node:url";
+import { plantsTree, dropPlantsTree } from "./plants-tree.mjs";
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(HERE, "..");
+const SELF = fileURLToPath(import.meta.url);
+const BASE = "9a5fba55";
+const NO_VERDICT = 78;
+const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
+const ONLY = process.env.FILL_CONTEXT_ONLY || "";
+const MODDIR = process.env.FILL_CONTEXT_MODULES ? path.resolve(process.env.FILL_CONTEXT_MODULES) : path.join(ROOT, "src", "modules");
+const MODG = (dir, n) => pathToFileURL(path.join(dir, n)).href;
+
+/* ---- the grid, run as a child against a modules folder: prints the fills as JSON ---------------------------------------------------- */
+if (process.argv[2] === "--grid") {
+  const dir = process.argv[3], mode = process.argv[4] || "";
+  const boxes = new Map();
+  globalThis.window = globalThis.window || { innerWidth: 1280, innerHeight: 800 };
+  globalThis.document = {
+    querySelector: sel => { if (!boxes.has(sel)) boxes.set(sel, { value: "" }); return boxes.get(sel); },
+    querySelectorAll: () => [],
+    createElement: () => ({ getContext: () => ({}) }), createRange: () => ({})
+  };
+  const RealDate = Date;
+  let clock = [8, 0];
+  globalThis.Date = class extends RealDate {
+    constructor(...a) { if (a.length) super(...a); else { super(2026, 9, 6, clock[0], clock[1]); } }
+    static now() { return new RealDate(2026, 9, 6, clock[0], clock[1]).getTime(); }
+  };
+  const D = await import(MODG(dir, "dom.js")), S = await import(MODG(dir, "storage.js")), A = await import(MODG(dir, "app-state.js"));
+  const I = await import(MODG(dir, "intent-text.js")), V = await import(MODG(dir, "variables.js")), G = await import(MODG(dir, "greeting.js"));
+  const CM = await import(MODG(dir, "content-model.js"));
+  D.grabDom();
+  CM.setContentLangs(["en", "pl"]);
+  const fill = (arr, o) => { arr.length = 0; o.forEach(x => arr.push(x)); };
+  fill(CM.SW_EN, ["emailing us", "calling us"]); fill(CM.SW_PL, ["mailem", "zmianą rezerwacji"]);
+  fill(CM.SW_TOPIC, ["mail", "call"]); fill(CM.SW_TOPIC_PL, ["poczta", "rozmowa"]);
+  fill(CM.SW_CMT, ["mail answered", ""]); fill(CM.SW_CMT_PL, ["odpowiedziano na maila", ""]);
+  CM.setIntentIds(["t:mail", "t:call"]);
+  const CATALOG = { list: [{ name: "PAX", rules: [{ when: [{ fact: "gender", op: "is", value: "f" }], write: { en: "dear {@first}", pl: "droga {@first-voc}" } },
+    { when: [], write: { en: "{@first}", pl: "{@first-voc}" } }] },
+  { name: "REPLYBY", rules: [{ when: [{ fact: "daypart", op: "is", value: "evening" }], write: { en: "tomorrow", pl: "jutro" } },
+    { when: [], write: { en: "within the hour {@first}", pl: "w ciągu godziny {@first}" } }] }] };
+  const GREET = { en: ["Hello", "Hi", "Evening"], pl: ["Hej", "Cześć", "Wieczór"] };
+  const TEXTS = ["{GREET}, {PAX}. {Z} {INTENT}: {TOPIC}; {ACTION}. {AGENT} ({INIT}), {ROLE} {DAYPART:dnia|wieczoru} {DAYPART:a|b|c}",
+    "Thanks, {PAX}, {NAME}. {GENDER:him|her|them} {REPLYBY}", "{PAX}, {ROLE} will answer, {AGENT}. {Z}{INTENT}", "odpowie {ROLE}, bo {DAYPART:x|y}"];
+  const FLAGS = [{}, { firstOnly: 1 }, { firstOnly: 1, paxVoc: 0, paxOwn: 1 }, { paxVoc: 1 }];
+  const NAMES = ["", "anna kowalska", "KUBA NOWAK"];
+  const WORLDS = [
+    { picked: [], typed: "", vars: null, greet: null },
+    { picked: [0], typed: "", vars: null, greet: null },
+    { picked: [0, 1], typed: "", vars: CATALOG, greet: GREET },
+    { picked: [], typed: "zmianą rezerwacji", vars: CATALOG, greet: null }];
+  const out = [], twin = [];
+  const snapshot = (dc) => ({ clock: dc.clock, langs: dc.langs.slice(), lang: dc.lang, vars: dc.vars, greet: dc.greet, pax: dc.pax, role: dc.role,
+    agent: dc.agent, gender: dc.gender, intentText: dc.intentText, intents: JSON.parse(JSON.stringify(dc.intents)) });
+  for (const time of [[8, 0], [14, 30], [20, 15], [3, 59]]) for (const text of TEXTS) for (const f of FLAGS) for (const name of NAMES)
+    for (const L of ["en", "pl"]) for (const mark of [false, true]) for (let w = 0; w < WORLDS.length; w++) {
+      const W = WORLDS[w], full = w % 2 === 1;
+      clock = time;
+      D.pax.value = name; D.roleSel.value = full ? "Ops" : "";
+      S.lsSet("eAgent", full ? "Jan Kowalski" : "");
+      A.setIntentIdxs(W.picked); A.setIntentText(W.typed);
+      V.setCatalogVariables(mode === "control" ? null : W.vars); G.setCatalogGreet(mode === "control" ? null : W.greet);
+      const m = Object.assign({ en: text, pl: text }, f);
+      out.push(I.fill(text, m, mark, L));
+      if (I.deskContext) {
+        const rec = snapshot(I.deskContext());
+        D.pax.value = "ZZZ"; D.roleSel.value = "ZZZ"; S.lsSet("eAgent", "ZZZ"); A.setIntentIdxs([1]); A.setIntentText("zzz");
+        clock = [12, 0]; V.setCatalogVariables(null); G.setCatalogGreet(null);
+        twin.push(I.fill(text, m, mark, L, rec));
+      }
+    }
+  await new Promise(done => process.stdout.write(JSON.stringify({ out, twin }), done));
+  process.exit(0);
+}
+
+const EXPECTED = 33;
+let asserted = 0, failed = 0;
+const J = JSON.stringify;
+function check(ok, line) {
+  const id = String(line).split(" ")[0];
+  if (ONLY && id !== ONLY) return;
+  asserted++;
+  if (ok) console.log("  ok   " + line);
+  else { failed++; console.log("  FAIL " + line); }
+}
+const noVerdict = why => {
+  console.log("  FAIL no verdict: " + why);
+  console.log("#counts checks=" + asserted + " failed=" + (failed + 1) + " expected=" + EXPECTED);
+  console.log("RESULT: FAIL no verdict");
+  process.exit(NO_VERDICT);
+};
+
+/* ---- the engine's own modules in bare node: no document, no grabDom, the real clock ------------------------------------------------- */
+const noDom = typeof document === "undefined" && typeof window === "undefined";
+let I, G, V;
+try {
+  I = await import(MODG(MODDIR, "intent-text.js")); G = await import(MODG(MODDIR, "greeting.js")); V = await import(MODG(MODDIR, "variables.js"));
+} catch (e) { noVerdict("the engine's modules did not load in bare node: " + String(e && e.message).split("\n")[0]); }
+
+/* The customer is Anna Kowalska, a woman, the fixed clock a Tuesday; each case names its own time. */
+const at = (h, m) => ({ minutes: h * 60 + m, weekday: "2", date: "11-29" });
+const tableOf = (map) => (G && G.greetTableOf ? G.greetTableOf(map) : null);
+const intent = (id, en, pl, topic, cmt) => ({ id, clause: { en, pl }, topic: topic || { en: "", pl: "" }, cmt: cmt || { en: "", pl: "" } });
+const ctx = (over) => Object.assign({ clock: at(17, 20), langs: ["en", "pl"], lang: "en", vars: null, greet: tableOf(null),
+  pax: "Anna Kowalska", role: "", agent: "Ola", gender: "f", intents: [], intentText: "" }, over || {});
+const ADDR = { firstOnly: 1, paxVoc: 1 };
+const card = (text, flags) => Object.assign({ en: text, pl: text }, flags || {});
+const say = (text, L, over, flags) => {
+  try { return I.fill(text, card(text, flags), false, L, ctx(over)); } catch (e) { return "THREW: " + String(e && e.message).split("\n")[0]; }
+};
+const tryFill = (...a) => { try { return I.fill(...a); } catch (e) { return "THREW: " + String(e && e.message).split("\n")[0]; } };
+const eq = (id, got, want, line) => check(J(got) === J(want), id + " " + line + ": " + J(got) + (J(got) === J(want) ? "" : " wanted " + J(want)));
+
+check(noDom, "fc00 the leg runs with no document and no window: " + J({ document: typeof document, window: typeof window }));
+
+eq("fc01", [say("{GREET}, {PAX}.", "en", {}, ADDR), say("{GREET}, {PAX}.", "pl", {}, ADDR)], ["Good afternoon, Anna.", "Dzień dobry, Anno."],
+  "the greeting and the address are the customer's at 17:20, in each language");
+eq("fc02", [say("{GREET}", "en", { clock: at(9, 5) }), say("{GREET}", "en", { clock: at(21, 40) }), say("{GREET}", "pl", { clock: at(21, 40) })],
+  ["Good morning", "Good evening", "Dobry wieczór"], "the hour is the context's: morning at 09:05, evening at 21:40");
+eq("fc03", [at(9, 5), at(17, 20), at(21, 40), at(3, 59)].map(c => say("{DAYPART:a|b}", "en", { clock: c })), ["a", "a", "b", "b"],
+  "a two-part {DAYPART} gives the evening its second part and every other hour the first");
+eq("fc04", [at(9, 5), at(17, 20), at(21, 40)].map(c => say("{DAYPART:x|y|z}", "en", { clock: c })), ["x", "y", "z"],
+  "a three-part {DAYPART} gives morning, afternoon and evening their parts");
+const mail = intent("t:mail", "emailing us", "mailem", { en: "Mail", pl: "Poczta" }, { en: "mail answered", pl: "odpowiedziano na maila" });
+const change = intent("t:change", "changing a booking", "zmianą rezerwacji", { en: "Change", pl: "Zmiana" });
+eq("fc05", [say("Re: {Z} {INTENT}.", "en", { intents: [mail] }), say("Dot. {Z} {INTENT}.", "pl", { intents: [change] }), say("Dot. {Z} {INTENT}.", "pl", { intents: [mail] }),
+  say("{Z} x", "pl"), say("{Z} x", "en")], ["Re: emailing us.", "Dot. ze zmianą rezerwacji.", "Dot. z mailem.", "z x", "x"],
+  "{Z} is Polish agreement with the first clause (z or ze), a plain z with none, and nothing, with its space, in English");
+eq("fc06", [say("{PAX}", "pl", {}, {}), say("{PAX}", "pl", {}, { firstOnly: 1, paxVoc: 1 }), say("{PAX}", "en", {}, { firstOnly: 1 }),
+  say("{PAX}", "pl", {}, { firstOnly: 1, paxVoc: 0, paxOwn: 1 }), say("{PAX}", "pl", {}, { paxVoc: 1 }), say("{PAX}", "pl", {}, { paxOwn: 1 })],
+  ["Anna Kowalska", "Anno", "Anna", "Anna", "Anno Kowalska", "Anna Kowalska"],
+  "a card's own address settings shape {PAX}: its two boxes (first name only, vocative, the manual override), each as the desk reads them");
+eq("fc07", [say("odpowie {ROLE}, bo", "pl"), say("{ROLE} chatted", "en"), say("{ROLE} chatted", "en", { role: "Ops" }), say("a {ROLE} b", "en")],
+  ["odpowie, bo", "chatted", "Ops chatted", "a b"], "an empty {ROLE} takes its space with it, before punctuation the one in front, and a given one is written");
+eq("fc08", [say("{INTENT}", "en", { intents: [mail, change] }), say("{INTENT}", "pl", { intents: [mail, change] }), say("{INTENT}", "en", { intentText: " a refund " }),
+  say("{INTENT}", "en", { intents: [mail, change, intent("t:c", "a third", "trzecim")] })],
+  ["emailing us and changing a booking", "mailem oraz ze zmianą rezerwacji", "a refund", "emailing us, changing a booking and a third"],
+  "the picked intents are joined as the desk joins them, and a typed one is written as it is");
+eq("fc09", [say("{TOPIC}", "en", { intents: [mail] }), say("{TOPIC}", "pl", { intents: [mail, change] }), say("{ACTION}", "en", { intents: [mail] }), say("{ACTION}", "en"),
+  say("{ACTION}", "pl", { intents: [change] })], ["Mail", "Poczta oraz Zmiana", "mail answered", "no action taken", "nie podjęto działań"],
+  "{TOPIC} and {ACTION} are the picked intents' own, and {ACTION} says no action where none is given");
+const vars = { list: [
+  { name: "REPLYBY", rules: [{ when: [{ fact: "daypart", op: "is", value: "evening" }], write: { en: "tomorrow", pl: "jutro" } }, { when: [], write: { en: "within the hour, {@first}", pl: "w ciągu godziny" } }] },
+  { name: "PAX", rules: [{ when: [], write: { en: "dear {@first}", pl: "droga {@first-voc}" } }] }] };
+eq("fc10", [say("{REPLYBY}", "en", { vars }), say("{REPLYBY}", "en", { vars, clock: at(21, 40) }), say("{REPLYBY}", "pl", { vars }), say("{REPLYBY}", "en")],
+  ["within the hour, Anna", "tomorrow", "w ciągu godziny", "{REPLYBY}"], "a catalog's variable is written by its rules for the customer and the hour, and left as typed where there is none");
+eq("fc11", [say("{PAX}", "en", { vars }, { firstOnly: 1, paxVoc: 1 }), say("{PAX}", "pl", { vars }, { firstOnly: 1, paxVoc: 1 }), say("{PAX}", "en", { vars }, { paxOwn: 1 }),
+  say("{PAX}", "en", { vars }, { firstOnly: 1, paxVoc: 1 }) === say("{PAX}", "en", { vars: null }, { firstOnly: 1, paxVoc: 1 })],
+  ["dear Anna", "droga Anno", "Anna Kowalska", false], "the catalog's address writes {PAX} unless the card overrides it");
+eq("fc12", [say("{GREET}", "en", { greet: tableOf({ en: ["Hello", "Hi", "Evening"] }) }), say("{GREET}", "pl", { greet: tableOf({ en: ["Hello", "Hi", "Evening"] }) })],
+  ["Hi", "Dzień dobry"], "a catalog's greeting table writes its own language's phrase and leaves the other as built in");
+eq("fc13", [say("{GENDER:him|her|them}", "en", { gender: "f" }), say("{GENDER:him|her|them}", "en", { gender: "m" }), say("{GENDER:him|her|them}", "en", { gender: "n" })],
+  ["her", "him", "them"], "an inline {GENDER} form takes the glyph's gender");
+eq("fc14", [tryFill("{GREET}, {PAX}.", { pl: "{GREET}, {PAX}.", firstOnly: 1, paxVoc: 1 }, false, undefined, ctx({ langs: ["pl", "en"], lang: "en" })),
+  tryFill("{GREET}", { en: "{GREET}", pl: "{GREET}" }, false, undefined, ctx({ lang: "pl" })), tryFill("{GREET}", { en: "{GREET}", pl: "{GREET}", lockLang: "en" }, false, undefined, ctx({ lang: "pl" }))],
+  ["Dzień dobry, Anno.", "Dzień dobry", "Good afternoon"], "the card speaks the toggle's language, else the catalog's first, and a pinned card its own");
+const wk = { list: [{ name: "WHEN", rules: [{ when: [{ fact: "weekday", op: "is", value: "2" }], write: { en: "on a Tuesday", pl: "we wtorek" } },
+  { when: [{ fact: "date", op: "is", value: "11-29" }], write: { en: "on the day", pl: "w dniu" } }, { when: [], write: { en: "later", pl: "później" } }] }] };
+eq("fc15", [say("{WHEN}", "en", { vars: wk }), say("{WHEN}", "en", { vars: wk, clock: { minutes: 600, weekday: "3", date: "11-29" } }),
+  say("{WHEN}", "en", { vars: wk, clock: { minutes: 600, weekday: "3", date: "11-30" } })], ["on a Tuesday", "on the day", "later"],
+  "the weekday and the date a rule asks about are the context's");
+eq("fc16", [tryFill("{GREET}, {PAX}.", card("{GREET}, {PAX}."), false, "en", ctx({ pax: "" })), tryFill("{AGENT} {INIT}", card("{AGENT} {INIT}"), false, "en", ctx({ agent: "Jan Kowalski" })),
+  tryFill("{AGENT}.", card("{AGENT}."), false, "en", ctx({ agent: "" }))], ["Good afternoon.", "Jan Kowalski jk", "."],
+  "no name drops {PAX} and its comma, the agent's name and initials are the context's, and none leaves the sentence's stop");
+
+/* ---- the DESK is unchanged -------------------------------------------------------------------------------------------------------------- */
+{
+  const git = args => spawnSync("git", ["-C", ROOT, ...args], { maxBuffer: 1 << 28 });
+  const ls = git(["ls-tree", "--name-only", BASE, "src/modules/"]);
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "fill-context-"));
+  if (ls.status !== 0) {
+    console.log("  NOT RUN fcg: no git history here to read " + BASE + " from, so the desk's old text was not compared");
+    asserted += 3;
+  } else {
+    for (const f of ls.stdout.toString("utf8").split("\n").filter(Boolean)) fs.writeFileSync(path.join(tmp, path.basename(f)), git(["show", BASE + ":" + f]).stdout);
+    const run = (dir, mode) => spawnSync(process.execPath, [SELF, "--grid", dir, mode || ""], { encoding: "utf8", maxBuffer: 1 << 28 });
+    const was = run(tmp), now = run(MODDIR), ctl = run(MODDIR, "control");
+    let a = {}, b = {}, c = {};
+    try { a = JSON.parse(was.stdout); b = JSON.parse(now.stdout); c = JSON.parse(ctl.stdout); } catch (e) { /* counted below */ }
+    const diff = (a.out || []).findIndex((x, i) => x !== (b.out || [])[i]);
+    check((a.out || []).length > 3000 && (a.out || []).length === (b.out || []).length && diff < 0,
+      "fcg1 " + (a.out || []).length + " desk fills of " + BASE + " and " + (b.out || []).length + " of this tree, every one the same text"
+      + (diff < 0 ? "" : ": the first to differ, " + J([a.out[diff], b.out[diff]])) + ((was.stderr || now.stderr) ? " " + String(was.stderr || now.stderr).slice(0, 200) : ""));
+    const moved = (a.out || []).filter((x, i) => x !== (c.out || [])[i]).length;
+    check(moved > 0 && (c.out || []).length === (a.out || []).length,
+      "fcg2 CONTROL: the same grid with no catalog variables and no greeting table differs in " + moved + " fills, so fcg1 can see a change");
+    const tw = (b.out || []).findIndex((x, i) => x !== (b.twin || [])[i]);
+    check((b.twin || []).length === (b.out || []).length && (b.twin || []).length > 3000 && tw < 0,
+      "fcg3 the desk's own context, read into a plain record and given back, writes every one of the grid's " + (b.twin || []).length + " texts again"
+      + (tw < 0 ? "" : ": the first to differ, " + J([b.out[tw], b.twin[tw]])));
+  }
+  fs.rmSync(tmp, { recursive: true, force: true });
+}
+
+/* ---- plants ------------------------------------------------------------------------------------------------------------------------------ */
+const PLANTS = [
+  ["fc-clock", "fc02", "src/modules/greeting.js", "  if(X) return varDayPart(0,X.vars);"],
+  ["fc-greet", "fc12", "src/modules/greeting.js", "  const tab=greetTable(), langs=X?X.langs:CONTENT_LANGS;"],
+  ["fc-pax", "fc01", "src/modules/intent-text.js", "  let n=formatPaxName(\"\");"],
+  ["fc-role", "fc07", "src/modules/intent-text.js", "  const w=\"\";"],
+  ["fc-agent", "fc16", "src/modules/intent-text.js", "  const a=agentParts(\"\");"],
+  ["fc-gender", "fc13", "src/modules/intent-text.js", "    gender:\"m\","],
+  ["fc-intents", "fc08", "src/modules/intent-text.js", "    return joinIntents(X.intents.slice(0,1).map(i=>i.clause[L]||\"\").filter(Boolean), L);"],
+  ["fc-z", "fc05", "src/modules/intent-text.js", "    s=s.replace(Z_TOKEN, (_,sp)=>L===\"pl\" ? zForm(\"\")+sp : \"\");"],
+  ["fc-vars", "fc10", "src/modules/intent-text.js", "  const vars=null;"],
+  ["fc-langs", "fc14", "src/modules/intent-text.js", "  const L=(X.langs.indexOf(inL)>-1)?inL:cardLang(m);"],
+  ["fc-tab", "fc14", "src/modules/card-model.js", "  const want=(ls.indexOf(p)>-1) ? p : lang;"],
+  ["fc-weekday", "fc15", "src/modules/intent-text.js", "  return Object.assign(paxNameFacts(formatPaxName(X.pax),L), { minutes:c.minutes, weekday:\"1\","],
+  ["fc-topic", "fc09", "src/modules/intent-text.js", "  const list=X.intents.map(i=>i.topic.en).filter(Boolean);"],
+];
+if (PLANTS_OFF) {
+  PLANTS.forEach(([name, leg]) => { console.log("  NOT RUN plant:" + name + " turns " + leg + " red (ETIUDA_PLANTS=off)"); asserted++; });
+} else if (!ONLY) {
+  let copy = null;
+  try {
+    copy = plantsTree(ROOT, "fill-context");
+    const child = path.join(copy, "tests", "fill-context.mjs");
+    for (const [name, leg, rel, line] of PLANTS) {
+      const file = path.join(copy, rel), buf = fs.readFileSync(file), text = buf.toString("utf8");
+      const nl = text.indexOf("\r\n") >= 0 ? "\r\n" : "\n", lines = text.split(nl), tag = "/* plant:" + name + " */";
+      const hits = lines.map((l, i) => (l.indexOf(tag) >= 0 ? i : -1)).filter(i => i >= 0);
+      if (hits.length !== 1) { check(false, "fcp plant " + name + " is on " + hits.length + " lines of " + rel + ", not one"); continue; }
+      lines[hits[0]] = line;
+      let out = "", status = null;
+      try {
+        fs.writeFileSync(file, lines.join(nl));
+        const r = spawnSync(process.execPath, [child], { cwd: copy, encoding: "utf8", timeout: 240000, maxBuffer: 1 << 26,
+          env: Object.assign({}, process.env, { ETIUDA_PLANTS: "off", FILL_CONTEXT_ONLY: leg, FILL_CONTEXT_MODULES: "" }) });
+        out = String(r.stdout || "") + String(r.stderr || ""); status = r.status;
+      } finally { fs.writeFileSync(file, buf); }
+      const red = status !== 0 && status !== null && out.indexOf("FAIL " + leg + " ") >= 0;
+      check(red, "fcp plant " + name + " turns " + leg + " red in a scratch copy: red=" + red + (red ? "" : " status=" + status + " tail=" + out.slice(-240).replace(/\s+/g, " ")));
+    }
+  } finally { if (copy) dropPlantsTree(copy, ROOT); }
+}
+
+const complete = ONLY ? true : asserted >= EXPECTED;
+console.log("\n#counts checks=" + asserted + " failed=" + failed + " expected=" + (ONLY ? asserted : EXPECTED));
+console.log(complete && !failed ? "RESULT: ok " + asserted + " check(s)"
+  : "RESULT: FAIL " + failed + " failed" + (complete ? "" : ", and only " + asserted + " of " + EXPECTED + " ran"));
+process.exit(Math.min(63, failed + (complete ? 0 : 1)));
