@@ -11565,7 +11565,7 @@ ipcMain.handle("etiuda:signin", async (e, provider) => {
       if (signinTake(p.id, got, ans, Date.now(), took) && folderGot) storeTokenTake(folderGot); /* plant:folder-take-after */
       signinFlush();
       if ((ans.ok || ans.reason === "full") && typeof signinNameTake === "function") signinNameTake(got.idToken);
-      if (ans.ok || ans.reason === "full") signinPictureTake(p.id, got).catch(() => false); /* plant:picture-signin */
+      if ((ans.ok || ans.reason === "full") && typeof signinPictureTake === "function") signinPictureTake(p.id, got).catch(() => false); /* plant:picture-signin */
       if (ans.ok && ans.cert) {
         storeEndAgain().catch(() => false); storeLeaveNow(null);
         if (io.store === true && signinFolderApart(p.id) && !io.folderFirst) signinFolderAfter(run, io, p, me.key, got); else storeTurn();

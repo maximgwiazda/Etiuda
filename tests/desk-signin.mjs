@@ -1273,7 +1273,7 @@ CASES.pageTwoRefusals = () => {
 CASES.pageNothingFromProvider = () => {
   if (!P) return false;
   const p = P.signinParts(view({ signedIn: "google", code: CODE, seat: "held" }));
-  return Object.keys(p).sort().join() === "initial,name,off,sub,team,teamName" && p.sub === "Signed in with Google" && !("signinCodeText" in P);
+  return Object.keys(p).sort().join() === "initial,name,off,picture,sub,team,teamName" && p.picture === "" && p.sub === "Signed in with Google" && !("signinCodeText" in P);
 };
 
 /* ---- the sign-in preview (ds12) ----------------------------------------------------------------------------------------- */
@@ -5670,7 +5670,8 @@ const LEGS = [
   ["ds8a", "pageNone", "the page draws no door where nothing is offered and nobody is signed in"],
   ["ds8b", "pageMoments", "the door's content follows the view: before, waiting, refused, no licence, no team, no seat, sign in again"],
   ["ds8c", "pageTwoRefusals", "the organisation's refusal at its provider and no licence at our service are two moments, each in its own words"],
-  ["ds8d", "pageNothingFromProvider", "the identity is the person's own name and the provider's name, no code (board 1017), nothing from the provider"],
+  /* ds8d, before the account's picture: "the identity is the person's own name and the provider's name, no code (board 1017), nothing from the provider" */
+  ["ds8d", "pageNothingFromProvider", "the identity is the person's own name, the provider's name and the account's picture where the shell keeps one (none here), no code (board 1017), nothing else from the provider"],
   ["ds9a", "signoutBody", "signout/desk's body has the interface's three names alone, signed by this desk's key over the service's bytes"],
   ["ds9b", "signoutPost", "Sign out posts exactly one signout/desk, the three names, a fresh t and a signature that verifies, before the sign-in is cleared, and nothing stays owed once it is taken"],
   ["ds9c", "signoutAway", "with the service unreached, throwing or answering 503 or a refusal, Sign out still clears the sign-in, says no refusal, and keeps the place owed, the page told once more"],
@@ -6528,7 +6529,7 @@ if (!PLANTS_OFF) {
   await plant("dswp7", ["    until: cert && Number.isSafeInteger(cert.until) ? cert.until : 0, /* plant:view-until */", "    until: 0,"], "viewFields");
   await plant("dswp8", ["stoppedAt: !works && !!held && held.seated === true ?", "stoppedAt: !works && !!held ?"], "viewFields");
   await plant("dswp9", ["    online: o.online !== false, /* plant:view-online */", "    online: true,"], "viewFields");
-  await plantWire("dswp10", ["deskKey: at.key, deskNow: at.desk, last: at.last, online: at.online, registered: st.registered === true }); /* plant:view-clock */","deskKey: at.key, deskNow: Date.now(), last: 0, online: true, registered: st.registered === true });"], "viewClockWire");
+  await plantWire("dswp10", ["deskKey: at.key, deskNow: at.desk, last: at.last, online: at.online, registered: st.registered === true })","deskKey: at.key, deskNow: Date.now(), last: 0, online: true, registered: st.registered === true })"], "viewClockWire");
   await plantWire("dswp11", ["shown: preview ? Object.keys(SIGNIN_PROVIDERS) : real,", "shown: real,"], "viewSame");
   await plantWire("dswp12", ["outOwed: !!st.out && !signinOutFlight,", "outOwed: !!st.out,"], "viewSame");
   await plant("dswp13", ["licenceManaged: signedIn ? held.managed === true : o.licenceManaged === true,", "licenceManaged: signedIn ? held.managed === true : false,"], "viewSame");
