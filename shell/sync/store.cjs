@@ -10,8 +10,6 @@ const KEY_KIND = "etiuda-store-key";
 const FILE_MAX = 64 * 1024;
 const HEX32 = /^[0-9a-f]{32}$/, HEX64 = /^[0-9a-f]{64}$/;
 const SPKI = Buffer.from("302a300506032b6570032100", "hex"), PKCS8 = Buffer.from("302e020100300506032b657004220420", "hex");
-/* The computers a store holds: the relay's own cap on a team's keys is far above this, and a person has few. */
-const DEVICES_MAX = 64;
 
 const GRAPH = "https://graph.microsoft.com/v1.0/me/drive/special/approot";
 const DRIVE = "https://www.googleapis.com/drive/v3/files";
@@ -146,20 +144,17 @@ function folderFor(provider, o) {
 const pubOf = seedHex => crypto.createPublicKey(crypto.createPrivateKey({ key: Buffer.concat([PKCS8, Buffer.from(seedHex, "hex")]), format: "der", type: "pkcs8" }))
   .export({ type: "spki", format: "der" }).subarray(SPKI.length).toString("hex");
 /* The store's keys as the folder and the local sealing keep them: K the content key, S the lead key's seed, the relay team id and
-   address, and the computers enrolled (each {id, pub, desk}) with the list's revision, which S signs at the relay. */
+   address. The list of the person's computers is the relay's alone (storeRoster), never kept here; a list an older desk wrote is read
+   past. */
 function keyText(k) {
-  return JSON.stringify({ kind: KEY_KIND, format: 1, k: k.k, s: k.s, rt: k.rt, url: k.url, devices: k.devices, rev: k.rev });
+  return JSON.stringify({ kind: KEY_KIND, format: 1, k: k.k, s: k.s, rt: k.rt, url: k.url });
 }
 function keyRead(text) {
   let j = null;
   try { j = typeof text === "string" && text.length <= FILE_MAX ? JSON.parse(text) : null; } catch { j = null; }
   if (!j || typeof j !== "object" || j.kind !== KEY_KIND || j.format !== 1 || !HEX64.test(String(j.k)) || !HEX64.test(String(j.s))
-    || !HEX32.test(String(j.rt)) || typeof j.url !== "string" || !/^https:\/\/[a-z0-9.-]+\/[a-z0-9/-]*$/.test(j.url)
-    || !Array.isArray(j.devices) || j.devices.length > DEVICES_MAX || !Number.isSafeInteger(j.rev) || j.rev < 0) return null;
-  const devices = j.devices.filter(d => d && typeof d === "object" && typeof d.id === "string" && HEX64.test(String(d.pub)) && typeof d.desk === "string")
-    .map(d => ({ id: d.id, pub: d.pub, desk: d.desk }));
-  if (devices.length !== j.devices.length) return null;
-  return { k: j.k, s: j.s, rt: j.rt, url: j.url, devices, rev: j.rev };
+    || !HEX32.test(String(j.rt)) || typeof j.url !== "string" || !/^https:\/\/[a-z0-9.-]+\/[a-z0-9/-]*$/.test(j.url)) return null;
+  return { k: j.k, s: j.s, rt: j.rt, url: j.url };
 }
 /* THE ENDED MARK: what "Turn off everywhere" leaves in the folder in the key's place, so a computer still holding the keys reads that
    the person ended the store rather than writing the key back. It names the store it ended and holds no key. */
@@ -171,8 +166,36 @@ function endedRead(text) {
   return !!j && typeof j === "object" && j.kind === ENDED_KIND && j.format === 1 && HEX32.test(String(j.rt));
 }
 function freshKeys(rand, url) {
-  return { k: rand(32).toString("hex"), s: rand(32).toString("hex"), rt: rand(16).toString("hex"), url, devices: [], rev: 0 };
+  return { k: rand(32).toString("hex"), s: rand(32).toString("hex"), rt: rand(16).toString("hex"), url };
 }
+
+/* ---- the relay's list of the person's computers ------------------------------------------------------------------------
+   Each computer enrols only itself, S (the folder's) and its own key signing these bytes, the relay's own (relay/core.cjs enrolBytes),
+   with on where the person turned sync on here; and leaves only by itself, its own key signing leaveBytes. */
+const canonKey = key => JSON.stringify({ desk: key.desk, id: key.id, pub: key.pub });
+const enrolBytes = (rt, t, key, on) => Buffer.from("etiuda-relay-store-enrol\n" + rt + "\n" + t + "\n" + canonKey(key) + (on === true ? "\non" : ""), "utf8");
+const leaveBytes = (rt, t, keyId) => Buffer.from("etiuda-relay-store-leave\n" + rt + "\n" + t + "\n" + keyId, "utf8");
+const HEX128 = /^[0-9a-f]{128}$/;
+/* The roster this computer judges blobs by: the entries of the relay's list whose enrolment S signed, so the relay alone adds no writer
+   (and none it could add reads anything, the blobs being sealed under K, which only the folder holds). Each {id, pub, desk}. */
+function storeRoster(keys, list) {
+  const sPub = crypto.createPublicKey({ key: Buffer.concat([SPKI, Buffer.from(pubOf(keys.s), "hex")]), format: "der", type: "spki" });
+  const out = [], seen = new Set();
+  for (const e of Array.isArray(list) ? list : []) {
+    if (!e || typeof e !== "object" || typeof e.id !== "string" || !HEX64.test(String(e.pub)) || typeof e.desk !== "string" || seen.has(e.id)) continue;
+    if (!Number.isSafeInteger(e.t) || !HEX128.test(String(e.sig))) continue;
+    let signed = true;
+    try { signed = crypto.verify(null, enrolBytes(keys.rt, e.t, e, e.on === true), sPub, Buffer.from(e.sig, "hex")); /* plant:roster-signed */ } catch { signed = false; }
+    if (!signed) continue;
+    seen.add(e.id);
+    out.push({ id: e.id, pub: e.pub, desk: e.desk });
+  }
+  return out;
+}
+/* Why the relay took this computer off: "capped" (the cap of 64, it the least recently seen) or "taken-off" (by another computer). */
+const REMOVED = ["capped", "taken-off"];
+/* A store as this computer's own state names it (removed, listed), never by its relay team id in the clear. */
+const storeTag = rt => crypto.createHash("sha256").update("etiuda-store-tag\n" + String(rt), "utf8").digest("hex").slice(0, 32);
 
 /* ---- whether sync is on (decision 52) ----------------------------------------------------------------------------------
    On a computer the company manages, sync is off unless its PersonalStore policy turns it on ("on", the person's own store; or
@@ -230,15 +253,20 @@ async function storeLook(io) {
     if (!keys) return { state: "unavailable", why: again.ok ? "refused" : again.why };
     made = keys.rt === fresh.rt; /* plant:made */
   }
+  /* Taken off by the relay (io.removed, "<storeTag>:<why>" kept from that look): this computer asks nothing of that store until the person turns
+     sync on here (io.fresh), so a computer the cap dropped does not drop another at its next look. A policy holding sync on (io.heldOn)
+     stands for the person's On, the switch being the policy's. */
+  let own = io.fresh === true;
+  own = own || io.heldOn === true; /* plant:held-on */
+  const tag = storeTag(keys.rt);
+  const off = typeof io.removed === "string" && io.removed.indexOf(tag + ":") === 0 ? io.removed.slice(tag.length + 1) : "";
+  if (off && !own) return { state: "paused", why: off, keys, removed: io.removed }; /* plant:store-removed */
   const sPub = pubOf(keys.s);
   /* Only a computer that made the store its folder shows says it replaces the person's others (the service ends them); two may, above. */
   const got = await io.grant(keys.rt, sPub, { replace: made });
   if (!got || got.why || !got.grant) return { state: "paused", why: got && got.why ? got.why : "unreached", keys, made };
-  /* Sealed here only once the service grants the store to the person signed in, so a key file it refuses never replaces this computer's own;
-     and a list naming this computer only once the relay holds it (below), so a list the relay may lack is posted again at the next look. */
-  const mine = k => k.devices.some(d => d.pub === io.me.pub);
-  const taken = k => !!local && local.rt === k.rt && local.rev === k.rev && mine(local); /* plant:enrol-taken */
-  if (!mine(keys) && (!local || local.rt !== keys.rt || local.k !== keys.k || local.s !== keys.s || local.rev !== keys.rev)) io.keep(keys); /* plant:keep-granted */
+  /* Sealed here only once the service grants the store to the person signed in, so a key file it refuses never replaces this computer's own. */
+  if (!local || local.rt !== keys.rt || local.k !== keys.k || local.s !== keys.s || local.url !== keys.url) io.keep(keys); /* plant:keep-granted */
   if (made) {
     const c = await io.relay.create(keys, got.grant);
     if (!c.ok) return { state: "paused", why: c.why || "relay", keys, made };
@@ -251,73 +279,37 @@ async function storeLook(io) {
     /* Swept while every computer was away, or a seat regained after the sweep: a fresh store, once, which this computer's sync fills. */
     if (r && r.ok === false && r.why === "not-enrolled" && !io.gone) return storeLook(Object.assign({}, io, { gone: keys.rt })); /* plant:store-remake */
   }
-  let wrote = false;
-  if (!mine(keys)) {
-    /* This computer enrols itself with S, the list kept in the folder's file so the next computer signs the whole of it. Written to the
-       folder before the relay, as storeLeave does: the relay refuses any revision at or below its own, so it must never hold one the
-       folder lacks. */
-    const next = Object.assign({}, keys, { devices: keys.devices.concat([{ id: io.me.id, pub: io.me.pub, desk: io.me.desk }]).slice(-DEVICES_MAX), rev: keys.rev + 1 });
-    const w = await io.folder.write(keyText(next)); /* plant:enrol-folder-first */
-    if (!w.ok) return { state: "unavailable", why: w.why, keys, made };
-    keys = next;
-    wrote = true;
+  /* This computer enrols itself at every look ("I am here"), and the relay answers its list, which is the roster. Nothing is written to
+     the folder and no other computer is named. */
+  let on = false;
+  on = own; /* plant:enrol-on */
+  const e = await io.relay.enrol(keys, got.store, on);
+  if (!e || !e.ok) {
+    const why = e && e.why ? String(e.why) : "relay";
+    return REMOVED.indexOf(why) >= 0 ? { state: "paused", why, keys, made, removed: tag + ":" + why } : { state: "paused", why, keys, made };
   }
-  if (!taken(keys)) {
-    /* A revision the relay already holds (replay-rev) is done where another computer wrote that list to the folder before posting it. Where
-       the folder now holds another list, this computer enrols over it at a revision past both (twice at most). Where it still holds a list
-       this computer wrote (in this look, or one an earlier look's answer named `lost`, io.lost), the list the relay took is one the folder
-       lost, which only its own computer can put back (the relay takes no computer off but by its own word or the list's): the look pauses,
-       never kept as enrolled, until that computer's next look writes the folder over this one. */
-    for (let tries = 0; ; tries++) {
-      const d = await io.relay.devices(keys, got.store);
-      if (d.ok) break;
-      if (d.why !== "replay-rev" || tries >= 2) return { state: "paused", why: d.why || "relay", keys, made }; /* plant:enrol-replay */
-      const again = await io.folder.read();
-      const k = again.ok && again.text !== null ? keyRead(again.text) : null;
-      if (!k || k.rt !== keys.rt) return { state: "paused", why: again.ok ? "relay" : again.why, keys, made };
-      if (keyText(k) === keyText(keys)) {
-        if (wrote || io.lost === keys.rt + ":" + keys.rev) return { state: "paused", why: "relay", keys, made, lost: keys.rt + ":" + keys.rev }; /* plant:enrol-lost */
-        break;
-      }
-      keys = Object.assign({}, k, { devices: k.devices.filter(x => x.pub !== io.me.pub).concat([{ id: io.me.id, pub: io.me.pub, desk: io.me.desk }]).slice(-DEVICES_MAX),
-        rev: Math.max(k.rev, keys.rev) + 1 });
-      const w = await io.folder.write(keyText(keys));
-      if (!w.ok) return { state: "unavailable", why: w.why, keys, made };
-      wrote = true;
-    }
-    io.keep(keys);
-  }
-  return { state: "on", keys, store: got.store, made };
+  /* A list behind the last this computer took of that store (io.listed, "<storeTag>:<rev>"), or one not naming this computer as S signed it,
+     is not taken: the look is tried again as one the relay did not answer. */
+  const last = typeof io.listed === "string" && io.listed.indexOf(tag + ":") === 0 ? Number(io.listed.slice(tag.length + 1)) : 0;
+  if (!Number.isSafeInteger(e.rev) || e.rev < 0 || e.rev < last) return { state: "paused", why: "relay", keys, made }; /* plant:roster-behind */
+  const devices = storeRoster(keys, e.keys);
+  if (!devices.some(d => d.pub === io.me.pub)) return { state: "paused", why: "relay", keys, made }; /* plant:roster-mine */
+  return { state: "on", keys: Object.assign({}, keys, { devices, rev: Math.max(1, e.rev) }), store: got.store, made, listed: tag + ":" + e.rev };
 }
 
-/* ---- this computer leaves the store (This computer): the list without it written to the folder first, so a computer enrolling
-   later signs it without this one even where the relay is not reached now; then signed at the relay by S and by this computer under its
-   store certificate. `io`: folder, keys (this computer's last copy), cert() (a current store certificate, asked only once the folder
-   holds this store), relay.devices(next, cert), me {pub}. {ok: true} where the store names it no more, or the store is gone or
-   replaced; else {ok: false, why}. */
+/* ---- this computer leaves the store (This computer): its own call to the relay, signed by its own key alone; the folder is neither read
+   nor written. `io`: keys (this computer's last copy), relay.leave(keys). {ok: true} where the relay lists it no more or has no such
+   store; else {ok: false, why}. */
 async function storeLeave(io) {
-  if (!io.folder) return { ok: false, why: "no-drive" };
-  const read = await io.folder.read();
-  if (!read.ok) return { ok: false, why: read.why };
-  const held = read.text === null ? null : keyRead(read.text);
-  if ((read.text !== null && endedRead(read.text)) || (held && held.rt !== io.keys.rt)) return { ok: true };
-  const base = held || io.keys, listed = base.devices.some(d => d.pub === io.me.pub);
-  const next = listed ? Object.assign({}, base, { devices: base.devices.filter(d => d.pub !== io.me.pub), rev: base.rev + 1 }) : base;
-  if (listed) {
-    const w = read.text === null ? await io.folder.create(keyText(next)) : await io.folder.write(keyText(next)); /* plant:leave-folder */
-    if (!w.ok) return { ok: false, why: w.why };
-  }
-  const cert = await io.cert();
-  if (!cert) return { ok: false, why: "unreached" };
-  /* Posted even where the folder already left this computer out, since the relay may not have taken that list yet; a list it holds
-     already (replay-rev) or a store it no longer has is done. */
-  const d = await io.relay.devices(next, cert); /* plant:leave-relay */
-  return d.ok || d.why === "replay-rev" || d.why === "not-enrolled" ? { ok: true } : { ok: false, why: d.why || "relay" };
+  let d = null;
+  d = await io.relay.leave(io.keys); /* plant:leave-self */
+  return d && (d.ok || d.why === "not-enrolled") ? { ok: true } : { ok: false, why: (d && d.why) || "relay" };
 }
 
 /* ---- what the desk says, once: a reason it says the first time it meets it and not again until another, or sync, comes ---- */
 function sayOnce(kept, look) {
-  const why = look && look.state === "unavailable" ? look.why : "";
+  let why = look && look.state === "unavailable" ? look.why : "";
+  why = why || (look && look.state === "paused" && REMOVED.indexOf(look.why) >= 0 ? look.why : ""); /* plant:say-removed */
   /* Offline is not a reason to speak: the desk syncs when it is back, and the row stays as it was. */
   if (!why || why === "offline") return { say: null, kept: why === "offline" ? kept : "" };
   if (why === kept) return { say: null, kept }; /* plant:say-once */
@@ -373,6 +365,8 @@ function storeRow(o) {
   if (o.looking === true) return Object.assign(base, { line: o.anew === true ? "anew" : o.ever === true ? "checking" : "first" }); /* plant:row-looking */
   /* Signing in refused at the service: nothing syncs once no look holds a current certificate, and nothing renews one until it works. */
   if (o.signinRefused === true && !(look && look.state === "on" && Number(o.now) < Number(o.until))) return Object.assign(base, { line: "signin-refused" }); /* plant:row-signin-refused */
+  /* Taken off by the relay: "removed", why "cap" or "other", the switch shown off, as the person's own On is the way back. */
+  if (look && look.state === "paused" && REMOVED.indexOf(look.why) >= 0) return Object.assign(base, { line: "removed", on: false, why: look.why === "capped" ? "cap" : "other" }); /* plant:row-removed */
   /* A look failed for a passing reason: "again" while a try is set (`at` its time), "spent" once none is, the daily renewal's look left. */
   const passing = !!look && (look.state === "unavailable" || look.state === "paused") && PASSING.indexOf(String(look.why)) >= 0;
   if (passing) return Object.assign(base, Number(o.again) > 0 ? { line: "again", why: String(look.why), at: Number(o.again) } : { line: "spent", why: String(look.why) }); /* plant:row-passing */
@@ -405,5 +399,5 @@ function firstSay(told, look) {
   return { say: look.made === true ? "on" : "", told: true }; /* plant:first-say */
 }
 
-module.exports = { KEY_FILE, KEY_KIND, FILE_MAX, DEVICES_MAX, GRAPH, DRIVE, DRIVE_UPLOAD, PAUSE_SAY_MS, LOOK_AGAIN_MS, lookAgainIn, graphFolder, driveFolder, folderFor, keyText, keyRead,
-  freshKeys, pubOf, storePolicy, storeLook, storeLeave, sayOnce, pausedLine, storeRow, roomNext, firstSay, endedText, endedRead };
+module.exports = { KEY_FILE, KEY_KIND, FILE_MAX, GRAPH, DRIVE, DRIVE_UPLOAD, PAUSE_SAY_MS, LOOK_AGAIN_MS, lookAgainIn, graphFolder, driveFolder, folderFor, keyText, keyRead,
+  freshKeys, pubOf, enrolBytes, leaveBytes, storeRoster, storeTag, storePolicy, storeLook, storeLeave, sayOnce, pausedLine, storeRow, roomNext, firstSay, endedText, endedRead };

@@ -9690,6 +9690,8 @@ What is typed here stays in this browser.`;
     "Paused since {DATE}. It resumes when this computer reaches our service.": "Wstrzymana od {DATE}. Zostanie wznowiona, gdy komputer połączy się z naszą usługą.",
     "Sync is full, so new changes stay on this computer until something is removed.": "Miejsce na synchronizację jest pełne, więc nowe zmiany zostają na tym komputerze, dopóki czegoś się nie usunie.",
     "Waiting for a seat. Sync resumes when this account holds one again, and nothing on this computer is lost.": "Oczekiwanie na miejsce w licencji. Synchronizacja zostanie wznowiona, gdy to konto znów je otrzyma; na tym komputerze nic nie ginie.",
+    "This computer no longer syncs: this account syncs at most 64 computers, and this one had gone longest without use. What it already holds stays readable here. Turning sync on here again brings it back, though another computer may then stop syncing the same way.": "Ten komputer już się nie synchronizuje: konto synchronizuje najwyżej 64 komputery, a ten był najdłużej nieużywany. To, co już na nim jest, pozostaje tu czytelne. Ponowne włączenie synchronizacji tutaj przywraca go, choć inny komputer może wtedy w ten sam sposób przestać się synchronizować.",
+    "This computer no longer syncs: sync was turned off for it on another of this account's computers. What it already holds stays readable here. Turning sync on here again brings it back.": "Ten komputer już się nie synchronizuje: synchronizację dla niego wyłączono na innym komputerze tego konta. To, co już na nim jest, pozostaje tu czytelne. Ponowne włączenie synchronizacji tutaj przywraca go.",
     "this computer cannot reach the {PROVIDER} account": "ten komputer nie może połączyć się z kontem {PROVIDER}",
     "this computer cannot reach our service": "ten komputer nie może połączyć się z naszą usługą",
     "our service is busy": "nasza usługa jest teraz zajęta",
@@ -31915,7 +31917,7 @@ What is typed here stays in this browser.`;
       if (b.dataset.signinAct) signinAct(b.dataset.signinAct, b);
     });
   }
-  var SYNC_LINES = ["on", "off", "ending", "marking", "ungiven", "ungiven-held", "org-off", "unavailable", "anew", "first", "checking", "unconnected", "resuming", "signin-refused", "again", "spent", "refused", "lapsed", "paused", "conflict", "full", "noseat", "ask"];
+  var SYNC_LINES = ["on", "off", "ending", "marking", "ungiven", "ungiven-held", "org-off", "unavailable", "anew", "first", "checking", "unconnected", "resuming", "signin-refused", "again", "spent", "refused", "lapsed", "paused", "conflict", "full", "noseat", "ask", "removed"];
   function syncRead(v) {
     const o = v && typeof v === "object" ? v : {};
     if (o.shown !== true || SYNC_LINES.indexOf(o.line) < 0) return { shown: false, line: "", on: false, held: false, why: "", since: 0, say: "", askNow: false, at: 0 };
@@ -31957,6 +31959,9 @@ What is typed here stays in this browser.`;
     if (why === "app") return named(alone ? t("Sync across computers is not available yet: {REASON}. Everything works on this computer as before, and Etiuda tries again each time it opens, and about once a day while it stays open.") : t("Not available yet: {REASON}. Everything works on this computer as before, and Etiuda tries again each time it opens, and about once a day while it stays open."), "{REASON}", syncWhyWords(why, provider));
     return named(alone ? t("Sync across computers is not available on this account: {REASON}. Everything works on this computer as before.") : t("Not available on this account: {REASON}. Everything works on this computer as before."), "{REASON}", syncWhyWords(why, provider));
   }
+  function syncRemovedWords(why) {
+    return why === "cap" ? t("This computer no longer syncs: this account syncs at most 64 computers, and this one had gone longest without use. What it already holds stays readable here. Turning sync on here again brings it back, though another computer may then stop syncing the same way.") : t("This computer no longer syncs: sync was turned off for it on another of this account's computers. What it already holds stays readable here. Turning sync on here again brings it back.");
+  }
   function syncDate(at) {
     return new Date(at).toLocaleDateString(uiLang() === "pl" ? "pl-PL" : "en-GB", { day: "numeric", month: "long" });
   }
@@ -31995,6 +32000,7 @@ What is typed here stays in this browser.`;
     if (s.line === "full") return t("Sync is full, so new changes stay on this computer until something is removed.");
     if (s.line === "noseat") return t("Waiting for a seat. Sync resumes when this account holds one again, and nothing on this computer is lost.");
     if (s.line === "ask") return t("Waiting for your answer about what is on this desk. Nothing syncs until then.");
+    if (s.line === "removed") return syncRemovedWords(s.why);
     return t("Your catalogs, edits and settings on every computer you sign in on.");
   }
   var syncWaiting = null;
@@ -32167,7 +32173,7 @@ What is typed here stays in this browser.`;
     const note = s.say !== "on" ? document.getElementById("eSyncChoiceNote") : null;
     if (note && note.dataset.choice === "mine") note.remove();
     else if (note && note.dataset.choice === "start") syncChoiceNotice("start", s);
-    const words = s.say === "on" ? t("Your catalogs, edits and settings now follow you to every computer you sign in on. You can turn this off in Account.") : syncUnavailable(s.say, signinV.signedIn, true);
+    const words = s.say === "on" ? t("Your catalogs, edits and settings now follow you to every computer you sign in on. You can turn this off in Account.") : s.say === "capped" || s.say === "taken-off" ? syncRemovedWords(s.say === "capped" ? "cap" : "other") : syncUnavailable(s.say, signinV.signedIn, true);
     const i = words.indexOf(". ");
     const tail = i < 0 || s.say === "on" && s.held === true ? "" : " " + words.slice(i + 2);
     syncNoticeBubble("eSyncSaid", i < 0 ? words : words.slice(0, i + 1), tail, () => document.getElementById("eSyncChoiceNote") || $2("#signinBtn"), false);
