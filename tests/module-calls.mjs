@@ -7775,7 +7775,7 @@ const CARD_B = {
     const IDS = drawnIds();
     if (IDS.join() !== KEEP.join()) return "the strip draws " + IDS.join(",");
     if (/file watch/i.test(MN.mtReportText())) return "the report names a file watch";
-    const sheet = fs.readFileSync(join(MODDIR, "..", "template.html"), "utf8");
+    const sheet = createRequire(import.meta.url)("node:fs").readFileSync(join(MODDIR, "..", "template.html"), "utf8");
     const cols = (sheet.match(/\.mt-health\{[^}]*grid-template-columns:repeat\((\d+),/g) || []).map(m => /repeat\((\d+),/.exec(m)[1]);
     if (cols.indexOf("6") >= 0 || cols.indexOf("5") < 0) return "the compact strip has columns " + cols.join(",");
     return true;
