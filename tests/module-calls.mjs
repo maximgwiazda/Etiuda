@@ -7738,9 +7738,10 @@ const CARD_B = {
   const CAT = await import(MOD("catalog.js"));
   const UL = await import(MOD("ui-lang.js"));
   const STAB = await import(MOD("screen-tabs.js"));
-  /* MOVED: the tiles are the ones the strip draws, the five that stay and the browser's file watch only while it is
-     drawn. Was: six pinned, "catalog", "saving", "watch", "team", "start", "crash", and "the other five still draw". */
-  const KEEP = ["catalog", "saving", "team", "start", "crash"], PASSING = ["watch"];
+  /* MOVED: five tiles, exactly. Was (the harness move of 2026-11-29): the five that stay and the browser's file watch only
+     while it is drawn. Was before it: six pinned, "catalog", "saving", "watch", "team", "start", "crash", and "the other five
+     still draw". The file watch went with the browser form, so a sixth tile of any name reddens D5-4. */
+  const KEEP = ["catalog", "saving", "team", "start", "crash"], PASSING = [];
   const drawnIds = () => { try { return MN.mtHealthTiles().map(tile => tile.id); } catch (e) { return []; } };
   const TOKEN = "qxcatalogtexttoken";
   const FILE = "qx-secret-file.ec";
@@ -7766,6 +7767,17 @@ const CARD_B = {
     const quiet = MN.mtHealthTiles();
     if (!Array.isArray(quiet) || quiet.length !== IDS.length) return "empty desk count";
     if (quiet.some(tile => tile.v === "unavailable")) return "empty desk threw";
+    return true;
+  });
+
+  check("maintenance.js", "D5-5 the strip is five tiles in five columns and the report has no file watch row", () => {
+    if (typeof MN.mtHealthTiles !== "function" || typeof MN.mtReportText !== "function") return "mtHealthTiles is not there";
+    const IDS = drawnIds();
+    if (IDS.join() !== KEEP.join()) return "the strip draws " + IDS.join(",");
+    if (/file watch/i.test(MN.mtReportText())) return "the report names a file watch";
+    const sheet = fs.readFileSync(join(MODDIR, "..", "template.html"), "utf8");
+    const cols = (sheet.match(/\.mt-health\{[^}]*grid-template-columns:repeat\((\d+),/g) || []).map(m => /repeat\((\d+),/.exec(m)[1]);
+    if (cols.indexOf("6") >= 0 || cols.indexOf("5") < 0) return "the compact strip has columns " + cols.join(",");
     return true;
   });
 

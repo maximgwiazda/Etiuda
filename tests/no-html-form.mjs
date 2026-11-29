@@ -44,6 +44,7 @@ const read = () => ({
   shell: rd("shell", "main.js"),
   reset: rd("shell", "desk-reset.cjs"),
   modules: modules.map((f) => rd("src", "modules", f)).join("\n"),
+  main: rd("src", "main.js"),
   readme: rd("README.md"),
   pkg: rd("package.json"),
   convert: rd("tools", "catalog-v2", "convert.mjs"),
@@ -57,6 +58,9 @@ const SCRIPT_BY_ADDRESS = /<script[^>]*\ssrc\s*=/i;
 /* The wrapper is found by its reading: the name searched for in a file's text, or a sentence about the script form. */
 const WRAPPER = /indexOf\(\s*["']E_CATALOG["']\s*\)|behind window\.E_CATALOG|window\.E_CATALOG (?:script|wrapper)/;
 const SCRIPT_NAME = /\((?:ec\|json\|js)\)|text\/javascript|\.ec,\.js,\.json|extensions: \["ec", "js", "json"\]/;
+/* What only a browser can do with a file: the pickers, the store that held a picked file's handle, the link that downloads a
+   blob, and the watch that re-read the picked file. Where a catalog meets the page, the host's dialogs are the only way. */
+const BROWSER_FILE = /\bshowOpenFilePicker\b|\bshowSaveFilePicker\b|\bindexedDB\b|\.download\s*=|\bcreateObjectURL\b|\beWatch[A-Za-z]*|\beCheckWatchedFile\b|\bWatch(?:Name|Seen|No)\b/;
 /* What names one desk or a private record of its work. Each pattern is spelt in two pieces so that this file does not trip its own scan. */
 const DESK_PATH = [
   /* the folder of the person running this leg, read from the machine, so no name is written here; fixtures' made-up folders do not trip it */
@@ -97,6 +101,9 @@ const CHECKS = [
     (f) => deskPathHits(f.tree).length === 0],
 ];
 
+CHECKS.push(["nh14", "no browser-only file path is left in the page: no picker, no IndexedDB, no download link and no file-watch call, in the source or in the built page",
+  (f) => !BROWSER_FILE.test(f.modules) && !BROWSER_FILE.test(f.main) && !BROWSER_FILE.test(f.template) && !BROWSER_FILE.test(f.built)]);
+
 let checks = 0, failed = 0;
 function check(ok, what) {
   checks++;
@@ -120,6 +127,13 @@ const PLANTS = [
   ["nh8", (f) => ({ ...f, gatesFor: f.gatesFor + '\nconst x = f === "' + SIBLING_FILE + '";\n' })],
   ["nh10", (f) => ({ ...f, modules: f.modules + '\nconst at=raw.indexOf("E_CATALOG");\n' })],
   ["nh11", (f) => ({ ...f, shell: f.shell + '\nconst filters = [{ extensions: ["ec", "js", "json"] }];\n' })],
+  ["nh14", (f) => ({ ...f, modules: f.modules + "\nwindow.showOpenFilePicker({});\n" })],
+  ["nh14", (f) => ({ ...f, modules: f.modules + "\nwindow.showSaveFilePicker({});\n" })],
+  ["nh14", (f) => ({ ...f, modules: f.modules + "\nconst r=indexedDB.open(\"x\",1);\n" })],
+  ["nh14", (f) => ({ ...f, modules: f.modules + "\na.download=name; a.href=URL.createObjectURL(blob);\n" })],
+  ["nh14", (f) => ({ ...f, main: f.main + "\ncatalogOffer.eCheckWatchedFile(false);\n" })],
+  ["nh14", (f) => ({ ...f, template: f.template + "\n<script>eWatchGet();</script>\n" })],
+  ["nh14", (f) => ({ ...f, built: f.built + "\nconst k=nsGet(\"WatchSeen\");\n" })],
   ["nh12", (f) => ({ ...f, tree: f.tree.concat(DESK_SAMPLES.map((text, i) => ["tests/planted" + i + ".mjs", text])) })],
 ];
 if (PLANTS_OFF) console.log("  NOT RUN nh9, the plant proofs (ETIUDA_PLANTS=off)");
