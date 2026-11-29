@@ -507,8 +507,9 @@ try {
     const LOCAL = /this computer|your computer|leaves|never kept|never sent|not sent|nothing is sent|sends nothing|sending nothing|stays|kept here|local/i;
     const LOCAL_PL = /tym komputerze|tego komputera|twoim komputerze|nie opuszcza|nie jest wysyłan|niewysyłan|nie wysyła|nie trafia|zostaje|pozostaje|przechowywan|lokaln/i;
     const SUBJECT = /model|message|search|selected words|words selected/i, SUBJECT_PL = /model|wiadomoś|wyszuk|zaznaczony tekst na tym|tekście zaznaczonym/i;
+    /* The AI page's lede was "The model built into Etiuda, which works on this computer alone."; it is now the first of the two new claims below, the card's Runs line the second. */
     const CLAIMS = ["Reads the selected message on this computer", "The model ranks the suggestions; nothing leaves this computer",
-      "The model built into Etiuda, which works on this computer alone.", "From the third letter typed, the main search adds the cards and intents closest in meaning after those that match the words, ranked by the model on this computer.",
+      "The model that suggests intents and searches by meaning, and what it does on this computer.", "The model runs on this computer's processor.", "From the third letter typed, the main search adds the cards and intents closest in meaning after those that match the words, ranked by the model on this computer.",
       "The model ranks the search beside word matches; nothing leaves this computer", "When Quick replies opens with a customer's message selected in another program"];
     /* True whenever they are drawn, and not drawn while the organisation's model ranks with both switches on: the built-in
        choice's hint, the pause's line, the too-slow line ("the built-in model's order stands"), the incomplete setting's line,
@@ -581,7 +582,7 @@ try {
   /* ai10b: the rail lists AI beside Notifications and Reset defaults above About, and Data and defaults is gone; the AI page opens on a card
      naming the embedded model as the shell's facts give it, with the model choice inside the card and the two switches under Uses, titled without
      "built-in"; Reset defaults is a page of its own holding its one row; the old name "data" still opens it. */
-  {
+  const runAi10b = async () => {
     const problems = [];
     await setHost(page, BUILTIN);
     await closeTab(); await page.evaluate(() => openSettings("ai")); await sleep(200);
@@ -610,6 +611,10 @@ try {
         rows: [...body.querySelectorAll(".set-row")].map(r => r.getAttribute("data-row")), btn: !!body.querySelector("#setReset") };
     });
     if (rs.on !== "Reset defaults" || rs.h2 !== "Reset defaults" || rs.rows.join() !== "reset" || !rs.btn) problems.push("reset page " + JSON.stringify(rs));
+    return problems;
+  };
+  {
+    const problems = await runAi10b();
     check(!problems.length, "ai10b Settings lists AI beside Notifications and Reset defaults above About, with Data and defaults gone; the AI page opens on the model's card "
       + "(name, maker, licence, width, parameters, size, date, state) with the model choice inside it and Suggest intents and Search by meaning under Uses; Reset defaults is a page "
       + "of its own and \"data\" still opens it: " + (problems.join("; ") || "rail, card, uses, reset page"));
@@ -617,7 +622,7 @@ try {
 
   /* ai10c: the card follows the shell's facts rather than a typed name, says "Switched off" with both switches off, and while the organisation's model
      ranks names that service and model with where it is reached, never the embedded one; in Polish every word of it is Polish. */
-  {
+  const runAi10c = async () => {
     const problems = [];
     await setHost(page, BUILTIN);
     await page.evaluate(() => { window.__ai.facts = Object.assign({}, window.__ai.facts, { name: "Probe Model 9", bytes: 100000000 }); });
@@ -643,6 +648,10 @@ try {
     if (/Ready|Runs|Size|Licence|Converted|parameters|languages/.test(pl.card)) problems.push("English left in the Polish card " + JSON.stringify(pl.card.slice(0, 120)));
     if (pl.rail.indexOf("Powiadomienia|AI|") < 0 || pl.rail.indexOf("Przywróć domyślne|") < 0) problems.push("Polish rail " + pl.rail);
     await page.evaluate(() => { localStorage.setItem("eUiLang", "en"); try { setUiLang("en"); } catch (e) {} });
+    return problems;
+  };
+  {
+    const problems = await runAi10c();
     check(!problems.length, "ai10c the model card follows the shell's facts, reads Switched off with both switches off, names the organisation's service and model with its host "
       + "while that one ranks, and is Polish throughout in Polish: " + (problems.join("; ") || "four states"));
   }
@@ -1007,6 +1016,22 @@ try {
       check(!!planted, "db9p with the row drawn whether or not the organisation's model is in force, a row stands where none is set and db9 fails");
     }
   }
+  /* ai10bp, ai10cp, ai10dp the plants: each deciding line of the AI page changed in a copy of the built page, and the check it belongs to must then fail. */
+  for (const [id, needle, instead, run, what] of [
+    ["ai10bp", 'data: "reset" }', 'data: "reset-gone" }', runAi10b, "the old name \"data\" no longer opens Reset defaults"],
+    ["ai10cp", 'name = String(f.name || "");', 'name = "EmbeddingGemma 2";', runAi10c, "the model's name typed beside the shell's facts"],
+    ["ai10dp", 'return aiSwitchedOff(st) ? t("Switched off") : t("Ready, on this computer");', 'return t("Ready, on this computer");', runAi10c, "the card reading Ready with both switches off"],
+  ]) {
+    if (PLANTS_OFF) { skipPlant(id + " " + what + " (ETIUDA_PLANTS=off)"); continue; }
+    const built = fs.readFileSync(path.join(lab, "etiuda.html"), "utf8");
+    if (built.split(needle).length !== 2) { check(false, id + " the anchor found once in engine/etiuda.html", { found: built.split(needle).length - 1 }); continue; }
+    const at = path.join(lab, "etiuda-" + id + ".html");
+    fs.writeFileSync(at, built.replace(needle, instead), "utf8");
+    await page.goto("file:///" + at.split(String.fromCharCode(92)).join("/"), { waitUntil: "load", timeout: 60000 });
+    await page.waitForFunction(() => typeof openSettings === "function" && !document.querySelector(".e-launch-veil"), { timeout: 30000 });
+    const planted = await run();
+    check(planted.length > 0, id + " with " + what + ", the check it belongs to fails: " + JSON.stringify(planted.slice(0, 1)).slice(0, 120));
+  }
   await page.close();
 } catch (e) {
   check(false, "the page's part ran", (e && e.message) || String(e));
@@ -1036,7 +1061,7 @@ try {
   check(!bad.length, "db10 the AI section's seven sentences stand in the code and the Polish table as the copywriter wrote them", bad);
 }
 
-const EXPECTED = 25;
+const EXPECTED = 28;
 const done = asserted + notRun === EXPECTED;
 if (!done) { failed++; console.log("  FAIL ran " + (asserted + notRun) + " checks (" + asserted + " ran, " + notRun + " not run), expected " + EXPECTED); }
 console.log((failed || !done ? "desk-own-ai: " + failed + " of " + asserted + " failed" : "desk-own-ai: all " + asserted + " passed" + (notRun ? ", " + notRun + " NOT RUN" : "")));

@@ -6317,13 +6317,13 @@ const CARD_B = {
 
     /* MOVED (what only works on a team stands greyed on a desk with none, tests/team-off.mjs): the sentence was "no AI in the section list, and no
        section listed without a row"; it is now "no AI in the section list, and no section listed without a row but Teams and keys, which stands
-       greyed and opens nothing (no data-sx) while the desk has no team". */
+       greyed and opens nothing (no data-sx) while the desk has no team". The list ends "notifications,reset,about": the section called "data" is "reset" now. */
     check("settings.js", "D3-4 no AI in the section list, and no section listed without a row but Teams and keys, greyed and opening nothing", () => {
       const n = SET.settingsNavHtml("general");
       const ids = [...n.matchAll(/data-sx="([^"]+)"/g)].map(m => m[1]);
       const empty = SET.settingsSections().filter(s => !/class="sx-card"><div class="(set-row|sc-list|about-in)/.test(SET.settingsPageHtml(s.id, ""))).map(s => s.id);
       return (ids.indexOf("ai") < 0 && !/>AI</.test(n) && empty.join(",") === "teams" && /class="sx-sec team-off"/.test(n)
-        && ids.join(",") === "all,account,general,appearance,layout,keys,notifications,data,about") || ids.join(",") + " empty " + empty.join(",");
+        && ids.join(",") === "all,account,general,appearance,layout,keys,notifications,reset,about") || ids.join(",") + " empty " + empty.join(",");
     });
 
     check("settings.js", "D3-5 searching \"blur\" finds Blur effects, and \"zzz\" shows the empty line in both languages", () => {
@@ -6441,7 +6441,7 @@ const CARD_B = {
       shutAll();
       MN.openMaintenance();
       const tab = screenHost.innerHTML;
-      const said = "Reset defaults is in Settings, under Data and defaults, and Clear local changes is in the Library, under Catalog &amp; data.";
+      const said = "Reset defaults is its own page in Settings, and Clear local changes is in the Library, under Catalog &amp; data." /* was "Reset defaults is in Settings, under Data and defaults, and ..." */;
       const gone = h => h.indexOf("mtClear") < 0 && h.indexOf("mtShortcuts") < 0 && h.indexOf(">Clear local") < 0 && h.indexOf(">Reset shortcuts<") < 0;
       const all = SET.settingsBodyHtml();
       return (typeof MN.openMaintenanceModal !== "function"

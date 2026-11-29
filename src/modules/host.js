@@ -492,6 +492,12 @@ function eAiModel(){
   if(!h || typeof h.aiState!=="function") return false;
   try{ const st=h.aiState(); return !!(st && st.model); }catch(e){ return false; }
 }
+/* What the shell says of the model it carries (name, maker, licence, width, size, parameters, languages, date), or null where it says nothing. */
+function eAiFacts(){
+  const h=eHost();
+  if(!h || typeof h.aiState!=="function") return null;
+  try{ const st=h.aiState(); return st && st.facts && typeof st.facts==="object" ? st.facts : null; }catch(e){ return null; }
+}
 function eTellAi(){
   const h=eHost();
   try{ if(h && typeof h.setAi==="function") h.setAi(eAiOn()); }catch(e){}
@@ -630,6 +636,7 @@ export {
   E_AI_OFF_KEY,
   eAiOn,
   eAiModel,
+  eAiFacts,
   eTellAi,
   E_SEARCH_AI_OFF_KEY,
   eSearchOn,
