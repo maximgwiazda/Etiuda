@@ -23,7 +23,7 @@ const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 const MAIN = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 240;
+const EXPECTED = 242;
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-store-shell-"));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -201,6 +201,8 @@ function worldOf(o) {
     if (u.startsWith(DRIVE_FILES) || u.startsWith(DRIVE_UPLOAD)) {
       w.drive.calls.push(method + " " + u.replace("https://www.googleapis.com", "").replace(/\?.*$/, "") + " " + (headers.authorization === "Bearer " + w.access ? "folder" : "other"));
       if (headers.authorization !== "Bearer " + w.access) return json(401, { error: { code: 401, errors: [{ reason: "authError" }] } });
+      /* Drive switched off for the client's project, as Google answers it (w.driveRefuse names the reason). */
+      if (w.driveRefuse) return json(403, { error: { code: 403, errors: [{ reason: w.driveRefuse }] } });
       const byId = id => w.drive.files.find(f => f.id === id);
       if (method === "GET" && u.startsWith(DRIVE_FILES + "?spaces=appDataFolder")) {
         const name = /name = '([^']+)'/.exec(decodeURIComponent(u.split("&q=")[1] || ""));
@@ -1845,6 +1847,27 @@ async function googleOnceScene(src) {
   return { ok, detail: brief({ first, out: { held: out.held, storeHeard: out.storeHeard }, back: back.storeHeard, second, now: now && now.state, folderCalls, ended: ended.storeHeard }) };
 }
 
+/* (n3) DRIVE SWITCHED OFF FOR ETIUDA IS ASKED AGAIN AT EVERY RENEWAL: the words for "app" promise a try at each start and about once a
+   day; the renewal runs at each start and daily (desk-signin's renewDaily, dsp25), and this holds that every renewal looks at Drive again:
+   two renewals with Drive refusing (accessNotConfigured) each ask Drive and say "app", and the renewal after Drive is switched on opens. */
+async function driveAppAgainScene(src) {
+  const r = await signinFlow(src, { provider: "google", quiet: true });
+  const T = r.shell.T, w = r.world;
+  w.googleFolder = true;
+  w.driveRefuse = "accessNotConfigured";
+  const looks = [];
+  for (let i = 0; i < 3; i++) {
+    if (i === 2) w.driveRefuse = "";
+    const before = w.drive.calls.length;
+    await T.signinRenewNow();
+    if (T.get().storeFlight) await T.get().storeFlight;
+    const now = T.get().storeNow;
+    looks.push({ drive: w.drive.calls.length - before, look: now ? now.state + "/" + (now.why || "") : "none" });
+  }
+  const ok = looks[0].drive > 0 && looks[0].look === "unavailable/app" && looks[1].drive > 0 && looks[1].look === "unavailable/app" && looks[2].drive > 0 && looks[2].look === "on/";
+  return { ok, detail: brief(looks) };
+}
+
 /* (n1) WITHOUT THE OFFER THE SHELL'S OWN HANDLERS REFUSE: the account question's answer and the switch are refused by the shell itself,
    whatever the page can reach: Start from my account sets nothing aside (the catalog where it was, no Set aside folder, desk.json as it
    was), and This computer turns nothing off (store.json unchanged). */
@@ -3082,6 +3105,7 @@ const LEGS = [
   ["z14", rowToldScene, "a merge keeping a version tells the page; a renewal that lost its refresh token reads as a refused sign-in; the first of two overlapping looks ending leaves the row saying a look runs"],
   ["n0b", closedScene, "with no store offered, each provider's first sign-in and renewal send what abc58e9f sent, request for request and field for field (tests/fixtures/closed-desk-requests.json), only the random and timed fields normalised, nothing sent anywhere else"],
   ["n2", googleOnceScene, "Google asks the account once: the folder asked apart names the account just signed in (its email, no prompt), so no second account choice; a sign out keeps the offer heard, read back at a restart; the next Google sign-in asks the folder with the sign-in, one request, its token opening the store; an answer without the offer forgets it"],
+  ["n3", driveAppAgainScene, "Drive switched off for Etiuda (app) is asked again at every renewal, each start and daily: two renewals with Drive refusing each ask Drive and say app, and the renewal after it is switched on opens"],
   ["n1", noOfferHandlersScene, "without the offer the shell refuses the account question's answer and the switch itself: nothing set aside, the catalog and desk.json as they were, store.json unchanged"],
   ["n0", noOfferScene, "no store offered by the service: each provider's sign-in asks what it asked before sync, one request, nothing after the seat, no folder scope, no app-folder call, no key file, no grant, no look, no row; with the offer both ask the folder apart; a renewal without the offer ends it"],
   ["z7", signoutToldScene, "a sign out tells the page the store's state, so an account question left open closes, the row it reads not shown"],
@@ -3231,6 +3255,7 @@ const PLANTS = [
   ["n1", swap("  if (!storeOffered()) return { ok: false, choice: \"\", folder: \"\", view: storeView() }; /* plant:answer-offer */\n", ""), "the answer taken without the offer, so Start sets the desk aside"],
   ["n1", swap("  if (!storeOffered()) return storeView(); /* plant:set-offer */\n", ""), "the switch moved without the offer"],
   ["x6m", swap(" await Promise.race([look, new Promise(", " void Promise.race([look, new Promise("), "It is mine answered before the look, so the page says Syncing now whatever the look finds"],
+  ["n3", swap(" storeTurn(); } /* plant:store-renew */\n", " } /* plant:store-renew */\n"), "the look taken out of the renewal, so Drive switched off is never asked again"],
   ["n2", swap("  io.folderFirst = p.id === \"google\" && storeOn() && signinStoreHeard(st); /* plant:folder-first */", "  io.folderFirst = false; /* plant:folder-first */"), "Google's folder asked apart whatever the desk has heard, two consents"],
   ["n2", swap(" : typeof c.email === \"string\" ? c.email : \"\"; /* plant:folder-hint-email */", " : \"\"; /* plant:folder-hint-email */"), "Google's folder request naming no account, so Google asks for the account again"],
   ["n2", swap("  if (s.held) s.storeHeard = s.held.storeOffer === true; /* plant:heard-leave */\n", ""), "a sign out forgets the offer heard"],

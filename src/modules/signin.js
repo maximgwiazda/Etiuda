@@ -1067,7 +1067,7 @@ function syncNow(){
    consent never given is the row's "ungiven"; a reason not named here is read as the provider's refusal, retried at each renewal. */
 function syncWhyWords(why, provider){
   if(why==="no-drive") return provider==="google" ? t("your organisation has switched off Google Drive for it") : t("the account has no OneDrive");
-  if(why==="app") return provider==="google" ? t("Google Drive is not yet switched on for Etiuda") : t("OneDrive is not yet switched on for Etiuda");
+  if(why==="app") return t("Google Drive is not yet switched on for Etiuda"); /* Google's alone: store.cjs driveWhy */
   if(why==="full") return t("the account's storage is full");
   if(why==="consent") return t("your organisation has not allowed it; its IT department decides");
   if(why==="") return t("this computer cannot keep it locked for this Windows account");
