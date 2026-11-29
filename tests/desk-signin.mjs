@@ -540,7 +540,7 @@ CASES.scopes = s => {
   const ms = s.SIGNIN_PROVIDERS.microsoft, g = s.SIGNIN_PROVIDERS.google, want = "openid profile email offline_access", wantIn = want, gWant = "openid email profile";
   const scopeOf = p => new URL(s.signinAuthorize(p, 50000, DESK_KEY).url).searchParams.get("scope");
   const refresh = new URLSearchParams(s.signinRefreshForm(MS, "rt").toString()).get("scope");
-  return ms.scope === wantIn && ms.refreshScope === want && scopeOf(MS) === wantIn && refresh === want
+  return ms.scope === wantIn && ms.refreshScope === want && scopeOf(MS) === wantIn + " User.Read" && refresh === want
     && g.scope === gWant && scopeOf(G) === gWant && g.refreshScope === "";
 };
 
@@ -5659,7 +5659,8 @@ const LEGS = [
   ["ds4d", "loopOnce", "the loopback answers 404 to anything but GET /, answers the GET / it takes once (303 to its landing), and closes once the landing is served"],
   ["ds6a", "loopStray", "a GET / with no state or another state is answered 400 and ignored, and the reply with the state ends it"],
   ["ds6b", "loopFlow", "through signinRun on a real loopback, two strays leave the sign-in waiting and the browser's reply completes it"],
-  ["ds6c", "scopes", "the first sign-in asks Microsoft for openid profile email offline_access and Google for openid email profile; a refresh asks Microsoft what it asked before and Google nothing"],
+  /* ds6c, before the account's picture: "the first sign-in asks Microsoft for openid profile email offline_access and Google for openid email profile; a refresh asks Microsoft what it asked before and Google nothing" */
+  ["ds6c", "scopes", "the first sign-in asks Microsoft for openid profile email offline_access and User.Read (the picture) and Google for openid email profile; a refresh asks Microsoft what it asked before and Google nothing"],
   ["ds7a", "renewWrite", "a refreshed token with the seat's sub goes to signin/desk with no seed, signed by this desk's key, and the new certificate is kept"],
   ["ds7b", "renewRefuse", "another sub or another desk's nonce posts nothing, forgets the refresh token and asks the person"],
   ["ds7c", "renewFail", "the provider or the service away, or the service refusing, keeps the certificate and the code; a freed seat asks the person, its certificate set aside"],

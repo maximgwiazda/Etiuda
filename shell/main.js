@@ -9668,15 +9668,18 @@ function signinSame(a, b) {
   const x = Buffer.from(String(a)), y = Buffer.from(String(b));
   return x.length === y.length && crypto.timingSafeEqual(x, y);
 }
+/* The account's picture is asked in the sign-in's own request: Microsoft's Graph User.Read, which reads /me/photos, never beside the
+   service's resource, since one token answers one resource; Google's comes in the ID token under "profile", asked already. */
 /* One sign-in's request for the browser, {url, state, nonce, seed, verifier, redirect}: `port` the loopback's, `deskKey` this
    desk's signing public half, `rand(n)` n random bytes, `access` and `folder` the scopes asked beside today's, each "" for none. */
 function signinAuthorize(p, port, deskKey, rand, access, folder) {
   const r = typeof rand === "function" ? rand : crypto.randomBytes, known = signinKnown(p.id);
+  const picture = !access && p.id === "microsoft" ? " User.Read" : ""; /* plant:picture-scope */
   const verifier = signinB64url(r(32)), state = signinB64url(r(32)), seed = Buffer.from(r(32)).toString("hex");
   const nonce = signinNonce(deskKey, seed); /* plant:nonce-bound */
   const redirect = "http://127.0.0.1:" + Math.floor(Number(port));
   const challenge = signinB64url(crypto.createHash("sha256").update(verifier).digest()); /* plant:pkce */
-  const q = new URLSearchParams(Object.assign({ client_id: p.clientId, response_type: "code", redirect_uri: redirect, scope: known.scope + (access ? " " + access : "") + (folder ? " " + folder : ""),
+  const q = new URLSearchParams(Object.assign({ client_id: p.clientId, response_type: "code", redirect_uri: redirect, scope: known.scope + picture + (access ? " " + access : "") + (folder ? " " + folder : ""),
     state: state, nonce: nonce, code_challenge: challenge, code_challenge_method: "S256" }, known.extra));
   return { url: known.authorize + "?" + q.toString(), state: state, nonce: nonce, seed: seed, verifier: verifier, redirect: redirect };
 }
@@ -10122,11 +10125,20 @@ async function signinRun(io, p, deskKey, now, access) {
     }
     signinTrace(io, p.id, "token", "ok", { status: said.status, detail: "refresh token " + (got.refreshToken ? "given" : "none") }, hide);
     if (folder) signinFolderTake(io, res, p.id, now()); /* plant:folder-take-signin */
+    const pictureToken = p.id === "microsoft" && !access && typeof signinPictureToken === "function" ? signinPictureToken(res) : "";
     return Object.assign({ ok: true, provider: p.id, idToken: got.idToken, refreshToken: got.refreshToken, sub: got.sub, seed: pending.seed },
-      access ? { accessToken: got.accessToken } : {});
+      access ? { accessToken: got.accessToken } : {}, pictureToken ? { pictureToken: pictureToken } : {});
   } finally {
     loop.close();
   }
+}
+/* Microsoft's access token in the sign-in's answer `res` where it names User.Read among its scopes, for the picture alone; else "". */
+function signinPictureToken(res) {
+  let j = null;
+  try { j = JSON.parse(Buffer.from(res && res.bytes ? res.bytes : []).toString("utf8")); } catch { j = null; }
+  const scopes = j && typeof j.scope === "string" ? j.scope.split(" ") : [];
+  const named = scopes.some(x => x === "User.Read" || x.endsWith("/User.Read")); /* plant:picture-token-scope */
+  return named && typeof j.access_token === "string" && j.access_token.length <= SIGNIN_FOLDER_TOKEN_MAX ? j.access_token : "";
 }
 /* The quiet refresh at the provider: the refresh token exchanged for a fresh ID token, nothing shown. {ok, idToken, refreshToken,
    sub} where the new token is the seat's (signinTokens with `sub`, the last token's; "" holds it to this desk's nonce alone); else
@@ -11310,12 +11322,13 @@ ipcMain.handle("etiuda:signin-join", (e, n) => {
 function signinView() {
   const st = signinState(), held = st.held, real = signinOffered().map(p => p.id), now = Date.now(), preview = signinPreviewing(), m = st.managed;
   const at = signinClockNow(), signed = !!held && real.indexOf(held.provider) >= 0;
-  return signinViewOf(held, { offered: real, preview: preview, shown: preview ? Object.keys(SIGNIN_PROVIDERS) : real, wall: now,
+  const picture = signed && typeof signinPictureNow === "function" ? signinPictureNow(held) : "";
+  return Object.assign(signinViewOf(held, { offered: real, preview: preview, shown: preview ? Object.keys(SIGNIN_PROVIDERS) : real, wall: now,
     busy: signinBusy, said: signinSaid, doors: signed ? signinDoorsShown(held, now) : [], relaySeat: signed ? signinRelaySeat(held) : "",
     outOwed: !!st.out && !signinOutFlight,
     licenceManaged: st.licenceManaged === true, keeps: sealsForReal(safeStorage, process.platform), managed: m,
     stranded: m && m.any ? deskKeyStranded(m) : false, accountKept: m && m.any ? signinAccountKept(st) : false,
-    deskKey: at.key, deskNow: at.desk, last: at.last, online: at.online, registered: st.registered === true }); /* plant:view-clock */
+    deskKey: at.key, deskNow: at.desk, last: at.last, online: at.online, registered: st.registered === true }), picture ? { picture: picture } : {}); /* plant:view-clock */ /* plant:view-picture */
 }
 /* The held seat's own account of what it pays (board 1020), the portal's address included, which the view hands the page as a yes or no. */
 function signinPaysNow() {
@@ -11552,6 +11565,7 @@ ipcMain.handle("etiuda:signin", async (e, provider) => {
       if (signinTake(p.id, got, ans, Date.now(), took) && folderGot) storeTokenTake(folderGot); /* plant:folder-take-after */
       signinFlush();
       if ((ans.ok || ans.reason === "full") && typeof signinNameTake === "function") signinNameTake(got.idToken);
+      if (ans.ok || ans.reason === "full") signinPictureTake(p.id, got).catch(() => false); /* plant:picture-signin */
       if (ans.ok && ans.cert) {
         storeEndAgain().catch(() => false); storeLeaveNow(null);
         if (io.store === true && signinFolderApart(p.id) && !io.folderFirst) signinFolderAfter(run, io, p, me.key, got); else storeTurn();
@@ -11613,6 +11627,7 @@ function signinLeave(s, me, sent) {
   if (s.held) s.storeHeard = s.held.storeOffer === true; /* plant:heard-leave */
   s.held = null;
   if (typeof signinNameForget === "function") signinNameForget(); /* plant:name-forget-leave */
+  if (typeof signinPictureKeep === "function") signinPictureKeep(null); /* plant:picture-forget-leave */
   if (typeof signinRelaySeatClear === "function") signinRelaySeatClear("out"); /* plant:relay-seat-leave */
   storeForget();
   /* Signed out, the account's organisation no longer stands in for this desk: Buy, which needs no sign-in, is offered again. */
@@ -11698,6 +11713,7 @@ async function signinRenewNow(o) {
   signinSave();
   signinFlush();
   if (r.idToken && typeof signinNameTake === "function") signinNameTake(r.idToken);
+  if (r.idToken && s.held && typeof signinPictureTake === "function") signinPictureTake(s.held.provider, { idToken: r.idToken }).catch(() => false); /* plant:picture-renew */
   if (typeof signinJoinKnockNow === "function") signinJoinKnockNow(); /* plant:knock-renew */
   tellSignin();
   if (o && o.look === false) return r.said; /* a look's own renewal (storeSigninFresh) starts no look */
@@ -11716,6 +11732,71 @@ function armSigninRenew() {
   };
   signinTimer = setTimeout(next, SIGNIN_FIRST_MS); /* plant:renew-start */
   if (signinTimer.unref) signinTimer.unref();
+}
+/* THE ACCOUNT'S PICTURE: fetched by this process alone, Google's from the address its ID token names on lh3.googleusercontent.com and
+   nowhere else, Microsoft's from Graph's /me/photos/96x96 with the sign-in's User.Read token; the request carries nothing but itself.
+   The bytes are kept beside signin.json for the account they came with and shown from there as a data: address. No picture, or an
+   answer that is not one, leaves the initial, and nothing is said. */
+const PICTURE_FILE = "account-picture.json", PICTURE_MAX = 256 * 1024;
+const PICTURE_GOOGLE = /^https:\/\/lh3\.googleusercontent\.com\/[A-Za-z0-9._~\/=-]{1,1024}$/; /* plant:picture-host */
+const PICTURE_GRAPH = "https://graph.microsoft.com/v1.0/me/photos/96x96/$value";
+let signinPictureMemo;
+function signinPictureRead() {
+  if (signinPictureMemo !== undefined) return signinPictureMemo;
+  let d = null;
+  try { d = JSON.parse(fs.readFileSync(path.join(app.getPath("userData"), PICTURE_FILE), "utf8")); } catch { d = null; }
+  const ok = !!d && d.format === 1 && typeof d.who === "string" && /^[0-9a-f]{32}$/.test(d.who) && typeof d.source === "string" && typeof d.url === "string"
+    && /^data:image\/(?:jpeg|png|gif|webp);base64,[A-Za-z0-9+\/]+=*$/.test(d.url) && d.url.length <= PICTURE_MAX * 2;
+  signinPictureMemo = ok ? { who: d.who, provider: String(d.provider), source: d.source, url: d.url } : null;
+  return signinPictureMemo;
+}
+function signinPictureKeep(kept) {
+  if (!kept && !signinPictureRead()) return;
+  signinPictureMemo = kept || null;
+  try { writeReplacing(path.join(app.getPath("userData"), PICTURE_FILE), JSON.stringify(Object.assign({ format: 1 }, kept || {})) + "\n"); }
+  catch (e) { console.error("etiuda: the account's picture could not be kept - " + e.message); }
+}
+/* The held account's picture as a data: address, "" where none is kept for it. */
+function signinPictureNow(held) {
+  const k = signinPictureRead(), who = held ? storeWho(held) : "";
+  return k && who && k.who === who && k.provider === held.provider ? k.url : ""; /* plant:picture-who */
+}
+/* An image's type by its own first bytes, "" for anything else. */
+function signinPictureType(b) {
+  if (b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "jpeg";
+  if (b.length > 8 && b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return "png";
+  if (b.length > 6 && /^GIF8[79]a$/.test(b.subarray(0, 6).toString("latin1"))) return "gif";
+  if (b.length > 12 && b.subarray(0, 4).toString("latin1") === "RIFF" && b.subarray(8, 12).toString("latin1") === "WEBP") return "webp";
+  return "";
+}
+/* The picture of `provider`'s account just seated or renewed, `got` the sign-in's {idToken, pictureToken}: asked only where there is one to
+   ask (Google's only where its address is new); true where what is kept changed. Never rejects. */
+async function signinPictureTake(provider, got) {
+  try {
+    const held = signinState().held, who = held && held.provider === provider ? storeWho(held) : "";
+    if (!who) return false;
+    let url = "", headers = {};
+    if (provider === "google") {
+      const c = signinClaims(String(got && got.idToken || "")) || {};
+      url = typeof c.picture === "string" && PICTURE_GOOGLE.test(c.picture) ? c.picture : "";
+      const k = signinPictureRead();
+      if (!url || (k && k.who === who && k.source === url)) return false; /* plant:picture-new-only */
+    } else if (provider === "microsoft" && got && typeof got.pictureToken === "string" && got.pictureToken) {
+      url = PICTURE_GRAPH;
+      headers = { authorization: "Bearer " + got.pictureToken };
+    } else return false;
+    const init = { method: "GET", headers: headers, redirect: "error", cache: "no-store", credentials: "omit" };
+    if (typeof AbortSignal === "function" && typeof AbortSignal.timeout === "function") init.signal = AbortSignal.timeout(SIGNIN_TIMEOUT_MS);
+    const res = await deskFetch(url, init);
+    const bytes = res.status === 200 ? Buffer.from(await res.arrayBuffer()) : Buffer.alloc(0);
+    if (storeWho(signinState().held) !== who) return false;
+    if (res.status === 404 && provider === "microsoft") { const had = !!signinPictureNow(held); signinPictureKeep(null); if (had) tellSignin(); return had; } /* plant:picture-none */
+    const type = bytes.length <= PICTURE_MAX ? signinPictureType(bytes) : ""; /* plant:picture-type */
+    if (!type) return false;
+    signinPictureKeep({ who: who, provider: provider, source: provider === "google" ? url : "graph", url: "data:image/" + type + ";base64," + bytes.toString("base64") });
+    tellSignin();
+    return true;
+  } catch { return false; }
 }
 /* Fills desk.json's eAgent from a signed-in ID token when the agent has neither typed nor cleared a name,
    marking eAgentAuto so later renewals or account switches know it came from the desk. The account's full name is kept beside it

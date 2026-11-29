@@ -58,6 +58,8 @@ function signinRead(v){
     /* The provider's page of the sign-in that waits, only while one does. */
     link: known(o.busy) && typeof o.link==="string" && (/^https:\/\/\S+$/.test(o.link) || (o.busy==="lab" && /^http:\/\/127\.0\.0\.1:[0-9]+\/\S*$/.test(o.link))) ? o.link : "",
     keeps: o.keeps!==false,
+    /* The account's picture as the shell keeps it, a data: address alone; "" where none, and the initial shows. */
+    picture: signedIn && typeof o.picture==="string" && o.picture.length<=600000 && /^data:image\/(?:jpeg|png|gif|webp);base64,[A-Za-z0-9+\/]+=*$/.test(o.picture) ? o.picture : "", /* plant:read-picture */
     /* The team's relay refused this desk's seat (a licence that follows Entra): "removed" or "renew". */
     relaySeat: signedIn && (o.relaySeat==="removed" || o.relaySeat==="renew") ? o.relaySeat : "",
     /* Signed out, with the service not yet told: the desk's place among the account's three is freed at the next contact. */
@@ -331,6 +333,7 @@ function signinParts(v){
   const team=signinTeam();
   return {
     initial: name ? name[0].toUpperCase() : "",
+    picture: v.picture || "",
     name: name,
     sub: prov ? named(t("Signed in with {PROVIDER}"),"{PROVIDER}",prov)+(v.reached ? "" : " · "+t("service not reached just now")) : "",
     off: !v.reached,
@@ -649,7 +652,7 @@ function doorLaterHtml(v, ds){
   const out=ds.state!=="waiting";
   const wayOut=out ? '<div class="door-out"><button type="button" class="btn" data-door-save>'+esc(t("Save your own work as files…"))+'</button><p class="sgn-cap">'+esc(t("What this account made here can still be saved as files, in a folder of your choice: its own cards, its edits to a catalog's cards, and the flags it raised. Catalogs themselves are not saved."))+'</p></div>' : "";
   const p=signinParts(v);
-  const right=signinIdentHtml({initial:p.initial, name:p.name, sub:p.sub, off:p.off})
+  const right=signinIdentHtml({initial:p.initial, picture:p.picture, name:p.name, sub:p.sub, off:p.off})
     +(v.invited && v.invited.length ? signinInvitedHtml(v.invited, signinJoinRefused) : signinJoinRefused ? signinJoinRefusedHtml() : "")
     +'<div class="sgn-acts door-acts">'+acts+'</div>'+(freed ? "" : note)+'<div class="door-quiet">'+quiet.join("")+'</div>'+wayOut;
   const left='<h1 id="fsHeading">'+esc(pair[0])+'</h1><p class="fs-lede">'+esc(pair[1])+'</p>';
@@ -688,7 +691,7 @@ function signinDoor(v){
 function signinDoorOf(v){
   if(!signinShown(v)) return null;
   const p=signinParts(v), acct={act:"account", label:t("Account settings")};
-  const ident={initial:p.initial, name:p.name, sub:p.sub, off:p.off};
+  const ident={initial:p.initial, picture:p.picture, name:p.name, sub:p.sub, off:p.off};
   if(signinWaiting(v)) return {moment:"policy-waiting", say:signinWaitingWords()}; /* plant:door-waiting */
   if(signinStranded(v)) return {moment:"stranded", say:signinStrandedWords(v)};
   if(v.busy) return {moment:"waiting", heading:t("Finish signing in in the browser"),
@@ -775,13 +778,14 @@ function signinProvidersHtml(ids, row){
   return '<div class="sgn-provs'+(row?' sgn-row':'')+'">'+ids.map(id=>'<button type="button" class="sgn-p '+esc(id)+'" data-e-open="signin" data-e-provider="'+esc(id)+'">'
     +(LOGO[id]||"")+'<span>'+esc(id==="microsoft" ? t("Sign in with Microsoft") : id==="google" ? t("Sign in with Google") : SIGNIN_NAMES[id])+'</span></button>').join("")+'</div>';
 }
-function signinAvatarHtml(initial, off, big){
+function signinAvatarHtml(initial, off, big, picture){
+  if(picture) return '<span class="sgn-av pic'+(big?' l':'')+(off?' off':'')+'" aria-hidden="true"><img src="'+esc(picture)+'" alt=""></span>'; /* plant:avatar-picture */
   return '<span class="sgn-av'+(big?' l':'')+(off?' off':'')+'" aria-hidden="true">'+(initial ? esc(initial) : ICON_PERSON)+'</span>';
 }
 /* With no name written, the line under it ("Signed in with ...") is the bold one, alone. */
 function signinIdentHtml(ident){
   const bold=ident.name || ident.sub, under=ident.name ? ident.sub : "";
-  return '<div class="sgn-id">'+signinAvatarHtml(ident.initial, ident.off, true)+'<div><b>'+esc(bold)+'</b>'
+  return '<div class="sgn-id">'+signinAvatarHtml(ident.initial, ident.off, true, ident.picture)+'<div><b>'+esc(bold)+'</b>'
     +(under?'<small>'+esc(under)+'</small>':'')+'</div></div>';
 }
 /* The sign-in's Copy, the code's and the link's alike: both labels stacked in one cell, so the button keeps the wider of the two
@@ -888,7 +892,7 @@ function paintSigninButton(){
   const p=signinParts(v), word=t("Sign in");
   btn.classList.toggle("on", signinOpen || !!v.busy);
   if(v.signedIn){
-    btn.innerHTML=signinAvatarHtml(p.initial, p.off, false);
+    btn.innerHTML=signinAvatarHtml(p.initial, p.off, false, p.picture);
     btn.setAttribute("aria-label", t("Account"));
     btn.title=t("Account");
   } else {
