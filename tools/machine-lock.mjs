@@ -40,7 +40,9 @@ function mainCheckout(root) {
     const r = spawnSync("git", ["-C", root, "rev-parse", "--path-format=absolute", flag], { encoding: "utf8", env, timeout: 15000 });
     return r.status === 0 ? String(r.stdout || "").trim() : "";
   };
-  const same = (a, b) => path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase();
+  const real = (p) => { try { return fs.realpathSync.native(p); } catch (e) { return path.resolve(p); } };
+  const fold = (p) => (process.platform === "win32" ? p.toLowerCase() : p);
+  const same = (a, b) => fold(real(a)) === fold(real(b));
   const top = ask("--show-toplevel"), common = ask("--git-common-dir");
   if (!top || !common || !same(top, root)) return root;
   return path.basename(common) === ".git" ? path.dirname(path.resolve(common)) : root;
