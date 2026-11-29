@@ -8045,8 +8045,9 @@ async function main() {
        notice and store computer list byte forms. A seat certificate's signed marks moved it: the "desk-only" and "member" lines, signed
        from CERT_MARKS, whose rows the digest reads beside the byte forms. The addressed place (board 1013, piece 2) added one refusal, recipient-full (403): its reason word and its STATUS row.
        A token hello naming a lead key not the team's added one more, lead-other (403): its reason word and its STATUS row. Its words then
-       became the copywriter's, true after a lead handover too. */
-    const WIRE_SHA = "99d43e7143d006ff6a09579b025898804c5c66121bc1cb1128a59f8188296d79";
+       became the copywriter's, true after a lead handover too. A person's store listing its computers itself moved it: the enrol and leave routes, their byte
+       forms, and two refusals, taken-off and capped (403), each with its reason word and its STATUS row. */
+    const WIRE_SHA = "5121ec74929eb6b821da2c6a4608767af8fcf352fc7fbe09037adf75f7a4ab59";
     check(sha(wire) === WIRE_SHA && forms.length > 200,
       "1013w the relay's wire is as it was: its routes, methods, refusals and their words, socket closes and signed byte forms digest to "
       + WIRE_SHA.slice(0, 12) + ": " + sha(wire).slice(0, 12));
