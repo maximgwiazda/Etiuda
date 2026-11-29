@@ -131,6 +131,13 @@ const PS = {
     "  $o = Invoke-CimMethod -InputObject $_ -MethodName GetOwner",
     "  $rows += [pscustomobject]@{ pid = [int]$_.ProcessId; parent = [int]$_.ParentProcessId; user = [string]$o.User } }",
     "ConvertTo-Json -InputObject @($rows) -Compress"],
+  /* The uninstaller's temporary copy (NSIS copies the uninstaller into the temp folder and runs it from there, so the stub the leg
+     started has ended and taskkill /T no longer reaches it): only a copy by that name whose parent is the stub or whose pid owns the
+     window the driver drove, never every process of that name. */
+  tempun: ["param([int]$Parent, [int]$Win)", "$rows = @()",
+    "Get-CimInstance Win32_Process | Where-Object { $_.Name -match '^(Un|Un_[A-Z]|Au_)\\.exe$' -and (($Parent -gt 0 -and $_.ParentProcessId -eq $Parent) -or ($Win -gt 0 -and $_.ProcessId -eq $Win)) } | ForEach-Object {",
+    "  $rows += [pscustomobject]@{ pid = [int]$_.ProcessId; parent = [int]$_.ParentProcessId; path = [string]$_.ExecutablePath } }",
+    "ConvertTo-Json -InputObject @($rows) -Compress"],
   mkuser: ["param([string]$Name)",
     "try { $s = ConvertTo-SecureString $env:LEG_PW -AsPlainText -Force",
     "  New-LocalUser -Name $Name -Password $s -PasswordNeverExpires -AccountNeverExpires -ErrorAction Stop | Out-Null",
@@ -1690,6 +1697,16 @@ async function perUserAtSignIn(rec) {
     + "; a real sign-in (Explorer reading RunOnce) is not reached on a hosted runner");
 }
 
+/* The uninstaller's temporary copy, stopped by pid (the tempun query says which), so a window left standing cannot hold the next arm or the clean-up. */
+function stopTempUninstaller(stub, win) {
+  let left = [];
+  try { const v = JSON.parse(ps("tempun", ["-Parent", String(stub || 0), "-Win", String(win || 0)]) || "[]"); left = Array.isArray(v) ? v : [v]; } catch (e) { return "unread"; }
+  return left.length ? left.map((p) => p.pid + " " + (E.killTree(p.pid).killed ? "stopped" : "had ended")).join(",") : "none";
+}
+/* The driver's pages as one line: each step, the page's title and the id-1 button's text. */
+const pageTrail = (pages) => (Array.isArray(pages) && pages.length ? pages.map((p) => p.step + ": " + String(p.title || "untitled").slice(0, 40)
+  + " [" + String(p.next || "").replace(/&/g, "") + (p.nextOn ? "" : ", off") + "]" + (p.box ? " box" : "")).join(" > ") : "none recorded");
+
 /* pf-dotdot (the Program Files D): interactive only. The writable-folder box belongs to the folder page, which a hosted runner cannot
    drive; tests/allusers-folder.mjs and the GetFullPathNameW check read it from the script. */
 /* uninstall-data, the desk's: the uninstaller's own Remove my data page, opened as a person opens it, with no /S, and driven by tools/runner/uninstaller-drive.ps1 -AfterNext
@@ -1729,17 +1746,22 @@ async function uninstallData(rec) {
     const drove = spawnSync("powershell.exe", PS_HEAD.concat([path.join(ROOT, "tools", "runner", "uninstaller-drive.ps1"),
       "-Product", PRODUCT, "-Final", final, "-Out", jsonOut, "-AfterNext"]), { encoding: "utf8", windowsHide: true, timeout: 330000 });
     const gone = await goneWithin(inst.dir, 90);
+    let d = null;
+    try { d = JSON.parse(fs.readFileSync(jsonOut, "utf8").replace(/^﻿/, "")); } catch (e) { d = null; }
     for (const p of procsOf(un)) E.killTree(p.pid);
     E.killTree(child.pid);
-    let d = {};
-    try { d = JSON.parse(fs.readFileSync(jsonOut, "utf8").replace(/^﻿/, "")); } catch (e) { throw new NoVerdict(tag + ": the driver wrote no readable record (" + oneLine(drove.stderr || drove.stdout) + ")"); }
+    rec.f(tag + "-temp-uninstaller", stopTempUninstaller(child.pid, d && d.pid));
+    if (!d) throw new NoVerdict(tag + ": the driver wrote no readable record (" + oneLine(drove.stderr || drove.stdout) + ")");
     fs.copyFileSync(jsonOut, path.join(OUT, "uninstall-page-" + tag + ".json"));
     if (d.error) rec.f(tag + "-driver", d.error);
+    if (d.nextError) rec.f(tag + "-next", d.nextError);
+    rec.f(tag + "-pages", pageTrail(d.pages));
     rec.f(tag + "-dpi", d.dpi); rec.f(tag + "-ended", d.ended);
     const bad = [];
     const px = (c) => c ? [c.left, c.top, c.right, c.bottom].join(",") : "none";
     rec.f(tag + "-box", px(d.box)); rec.f(tag + "-note", px(d.note));
-    if (!d.box) bad.push("no Remove my data checkbox on the page after Next");
+    if (!d.box) bad.push(d.where === "passed unseen" ? "the uninstaller passed the data page unseen (" + pageTrail(d.pages) + ")"
+      : d.where === "no window" ? "no uninstaller window" : "no Remove my data checkbox on the page after Next");
     else {
       if (!d.note) bad.push("no note under the box");
       else if (d.note.right - d.note.left < 200 || d.note.right > d.main.right) bad.push("the note is cut: " + px(d.note) + " in a window ending at " + d.main.right);
