@@ -12,7 +12,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-store-plants-"));
-const EXPECTED = 47;
+const EXPECTED = 60;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -31,7 +31,7 @@ const sha = s => crypto.createHash("sha256").update(s).digest("hex");
 const brief = o => JSON.stringify(o);
 const safe = async fn => { try { return await fn(); } catch (e) { return { ok: false, detail: "threw " + (e && e.message ? e.message : e) }; } };
 
-let ST = null, C = null, S = null, K = null, W = null;
+let ST = null, C = null, S = null, K = null, W = null, B = null;
 function keyPair() {
   const p = crypto.generateKeyPairSync("ed25519");
   const pub = p.publicKey.export({ type: "spki", format: "der" }).subarray(SPKI.length).toString("hex");
@@ -152,6 +152,18 @@ function relayIo(R, sent, me) {
         seat: cert, by: { pub: me.pub, sig: signWith(me.privateKey, C.storeDevicesBytes(keys.rt, keys.rev, t, list)) } });
       return r.status === 200 ? { ok: true } : { ok: false, why: r.json && r.json.error };
     },
+    /* The relay's own list: this computer enrols itself, signed by S and by its own key, `on` where the person turned sync on here. */
+    async enrol(keys, cert, on) {
+      const t = R.clock.now, key = { id: me.id, pub: me.pub, desk: me.desk }, bytes = C.enrolBytes(keys.rt, t, key, on === true);
+      const r = await relayCall(R, sent, "POST", "/t/" + keys.rt + "/enrol", Object.assign({ key, t, sig: signWith(sKey(keys.s), bytes), mine: signWith(me.privateKey, bytes), seat: cert },
+        on === true ? { on: true } : {}));
+      return r.status === 200 ? { ok: true, rev: r.json.rev, keys: r.json.keys } : { ok: false, why: r.json && r.json.error };
+    },
+    async leave(keys) {
+      const t = R.clock.now;
+      const r = await relayCall(R, sent, "POST", "/t/" + keys.rt + "/leave", { key: me.id, pub: me.pub, t, sig: signWith(me.privateKey, C.leaveBytes(keys.rt, t, me.id)) });
+      return r.status === 200 ? { ok: true } : { ok: false, why: r.json && r.json.error };
+    },
   };
 }
 async function opens(R, rt, me, cert) {
@@ -162,20 +174,25 @@ async function opens(R, rt, me, cert) {
   return s.status === 200 ? "open" : "session " + (s.json && s.json.error);
 }
 /* A computer of the person: its own key at the relay and its own sealed copy, over one folder, service and relay. */
-function computer(world, label) {
-  const me = keyPair(), sealed = { keys: null }, said = [];
-  const io = () => ({ folder: world.folder(), local: () => sealed.keys, keep: k => { sealed.keys = JSON.parse(JSON.stringify(k)); }, grant: async (rt, sPub, ...rest) => {
+function computer(world, label, o) {
+  const me = keyPair(), sealed = { keys: null }, said = [], none = !!o && o.sealsNothing === true;
+  const io = () => ({ folder: world.folder(), local: () => (none ? null : sealed.keys), keep: k => { if (!none) sealed.keys = JSON.parse(JSON.stringify(k)); }, grant: async (rt, sPub, ...rest) => {
     const g = await world.service(rt, sPub, ...rest);
     return g.why ? g : { grant: g.grant, store: g.cert(me.pub) };
   }, relay: relayIo(world.R, world.relaySent, me), me, url: "https://relay.test/relay/v1", rand: n => crypto.randomBytes(n), ask: () => said.push("asked"), say: () => said.push("said") });
-  /* `lost` kept from a paused answer until a look is on, as the shell keeps it. */
-  const self = { label, me, sealed, said, lost: "", look: async more => {
-    const l = await ST.storeLook(Object.assign(io(), { lost: self.lost }, more));
+  /* `lost` kept from a paused answer until a look is on, as the shell keeps it; `removed` (the store and why this computer was taken
+     off) kept until a look is on, which only the person's own on brings. */
+  const self = { label, me, sealed, said, lost: "", removed: "", look: async more => {
+    const l = await ST.storeLook(Object.assign(io(), { lost: self.lost, removed: self.removed }, more));
     self.lost = l.state === "paused" && typeof l.lost === "string" ? l.lost : l.state === "on" ? "" : self.lost;
+    self.removed = l.state === "paused" && typeof l.removed === "string" ? l.removed : l.state === "on" ? "" : self.removed;
     return l;
   } };
   return self;
 }
+/* The relay's list of a store, as its rows hold it: the ids enrolled. */
+const listedAt = (w, rt) => (w.R.stores.get(rt) ? w.R.stores.get(rt).list("dev:").map(([k]) => k.slice(4)) : []);
+const dayMs = (w, d) => { w.R.clock.now = T0 + d * DAY; };
 function worldOf(kind) {
   const R = S.relayEnv({ roots: K.ROOTS });
   R.clock.now = T0;
@@ -189,6 +206,7 @@ function worldOf(kind) {
 async function main() {
   try {
     ST = require(path.join(ROOT, "shell", "sync", "store.cjs"));
+    B = require(path.join(ROOT, "shell", "relay", "blob.cjs"));
     C = require(path.join(ROOT, "relay", "core.cjs"));
     S = require(path.join(ROOT, "relay", "test", "stand-ins.cjs"));
     K = require(path.join(ROOT, "relay", "test", "grant-kit.cjs"));
@@ -207,8 +225,8 @@ async function main() {
     const openB = lb.state === "on" ? await opens(w.R, lb.keys.rt, b.me, lb.store) : "off";
     const file = ST.keyRead(w.f.text);
     const ok = la.state === "on" && la.made === true && !!fileAfterA && openA === "open" && lb.state === "on" && lb.made === false && lb.keys.rt === la.keys.rt
-      && openB === "open" && !!file && file.devices.length === 2 && a.said.length === 0 && b.said.length === 0;
-    return { ok, detail: brief({ a: la.state, made: la.made, openA, b: lb.state, sameStore: lb.keys && la.keys && lb.keys.rt === la.keys.rt, openB, enrolled: file && file.devices.length, said: a.said.concat(b.said) }) };
+      && openB === "open" && !!file && listedAt(w, la.keys.rt).length === 2 && a.said.length === 0 && b.said.length === 0;
+    return { ok, detail: brief({ a: la.state, made: la.made, openA, b: lb.state, sameStore: lb.keys && la.keys && lb.keys.rt === la.keys.rt, openB, enrolled: la.keys ? listedAt(w, la.keys.rt).length : 0, said: a.said.concat(b.said) }) };
   }
   /* C1r: two of the person's computers, neither holding keys, look at the same instant: both end on one store (the file the folder
      kept, the one made first on Drive, which keeps both), the relay holds one store, one grant says it replaces, and nothing is ended;
@@ -391,34 +409,27 @@ async function main() {
     return { ok, detail: brief({ b: lb2.state, markKept: kept === mark, fresh: la2.state, made: la2.made, newStore: !!fresh && !!la.keys && fresh.rt !== la.keys.rt }) };
   }
 
-  /* L1: This computer leaves (storeLeave): the folder's list without it written first, so the relay refusing leaves the folder right
-     and not done; tried again, the list is posted though the folder already leaves it out; a list the relay holds already is done; the
-     folder holding another store or the ended mark asks nothing; the folder unreached is not done. */
+  /* L1, before the relay's list: This computer leaves (storeLeave): the folder's list without it written first, so the relay refusing
+     leaves the folder right and not done; tried again, the list is posted though the folder already leaves it out; a list the relay
+     holds already is done; the folder holding another store or the ended mark asks nothing; the folder unreached is not done.
+     Now: it leaves by its own signed call to the relay alone, and the folder is neither read nor written; the relay refusing is not
+     done, taking it is, and a store the relay no longer has (not-enrolled) is done. */
   async function leaveScene() {
-    const me = { pub: "a".repeat(64) }, other = { id: "k-other", pub: "b".repeat(64), desk: "k-bbbbbbbbbbbbbbbb" };
-    const keys = { k: "1".repeat(64), s: "2".repeat(64), rt: "3".repeat(32), url: "https://etiuda.dev/relay/v1", devices: [{ id: "k-me", pub: me.pub, desk: "k-aaaaaaaaaaaaaaaa" }, other], rev: 4 };
-    const mem = { text: ST.keyText(keys), offline: false };
-    const folder = { read: async () => (mem.offline ? { ok: false, why: "offline" } : { ok: true, text: mem.text }),
-      write: async t => { mem.text = t; return { ok: true }; }, create: async t => { mem.text = t; return { ok: true }; } };
-    const posts = [];
+    const me = { id: "k-me", pub: "a".repeat(64) };
+    const keys = { k: "1".repeat(64), s: "2".repeat(64), rt: "3".repeat(32), url: "https://etiuda.dev/relay/v1" };
+    const touched = [];
+    const folder = { read: async () => { touched.push("read"); return { ok: true, text: ST.keyText(keys) }; }, write: async () => { touched.push("write"); return { ok: true }; },
+      create: async () => { touched.push("create"); return { ok: true }; } };
+    const asked = [];
     let answer = { ok: false, why: "relay" };
-    const io = () => ({ folder, keys, me, cert: async () => ({ kind: "etiuda-store-certificate" }), relay: { devices: async next => { posts.push(next); return answer; } } });
-    const down = await ST.storeLeave(io()), fileDown = ST.keyRead(mem.text);
+    const io = () => ({ folder, keys, me, relay: { leave: async k => { asked.push(k.rt); return answer; } } });
+    const refusedLeave = await ST.storeLeave(io());
     answer = { ok: true };
     const up = await ST.storeLeave(io());
-    answer = { ok: false, why: "replay-rev" };
-    const held = await ST.storeLeave(io());
-    const n = posts.length;
-    mem.text = ST.keyText(Object.assign({}, keys, { rt: "4".repeat(32) }));
-    const replaced = await ST.storeLeave(io());
-    mem.text = ST.endedText(keys.rt);
-    const ended = await ST.storeLeave(io());
-    mem.offline = true;
-    const offline = await ST.storeLeave(io());
-    const only = l => !!l && l.devices.length === 1 && l.devices[0].pub === other.pub && l.rev === 5;
-    const ok = down.ok === false && only(fileDown) && up.ok === true && only(posts[1]) && held.ok === true && replaced.ok === true && ended.ok === true
-      && posts.length === n && offline.ok === false && offline.why === "offline";
-    return { ok, detail: brief({ down, folderLeftItOut: only(fileDown), up, retriedList: only(posts[1]), held, replaced, ended, postsAfter: posts.length - n, offline }) };
+    answer = { ok: false, why: "not-enrolled" };
+    const gone = await ST.storeLeave(io());
+    const ok = refusedLeave.ok === false && refusedLeave.why === "relay" && up.ok === true && gone.ok === true && asked.length === 3 && asked.every(rt => rt === keys.rt) && touched.length === 0;
+    return { ok, detail: brief({ refusedLeave, up, gone, asked: asked.length, folderTouched: touched }) };
   }
 
   /* G1: the folder's key file replaced by another store's, well formed, and the service refusing that store as another person's: this
@@ -440,13 +451,15 @@ async function main() {
     return { ok, detail: brief({ first: la.state, refused: refused.state + "/" + refused.why, keptOwn: !!kept && !!mine && kept.rt === mine.rt && kept.k === mine.k, granted: granted.state, keptFolders: !!after && !!folder && after.rt === folder.rt }) };
   }
 
-  /* W6: a second computer's enrolment failing at one step, the folder's write or the relay's list, by a refusal, by the process ending
-     at that step, or (the relay) by an answer lost after it took the list: the next look enrols it and it opens a session, and a third
-     computer enrols after it; the failed look never says on. */
-  /* E6: two computers enrol from one read of the folder: the second's list, written over the first's in the folder, is refused at the relay
-     as a revision it holds (replay-rev). The second is never kept as enrolled nor says on where the relay does not hold it, and takes
-     nobody off: it pauses, the first enrols again over the folder at its next look and opens, and the second's next look enrols over that
-     list, says on and opens. */
+  /* W6, before the relay's list: a second computer's enrolment failing at one step, the folder's write or the relay's list, by a refusal,
+     by the process ending at that step, or (the relay) by an answer lost after it took the list: the next look enrols it and it opens a
+     session, and a third computer enrols after it; the failed look never says on. Now its enrolment is the relay's alone, the folder
+     written nothing: failing there by a refusal, the process ending, or the answer lost after the relay took it. */
+  /* E6, before the relay's list: two computers enrol from one read of the folder: the second's list, written over the first's in the
+     folder, is refused at the relay as a revision it holds (replay-rev). The second is never kept as enrolled nor says on where the relay
+     does not hold it, and takes nobody off: it pauses, the first enrols again over the folder at its next look and opens, and the second's
+     next look enrols over that list, says on and opens. Now each enrols itself at the relay, so a read of the folder from before the
+     other's look changes nothing: both say on at once and open, and the relay lists all three. */
   async function enrolRaceScene() {
     const w = worldOf("microsoft"), a = computer(w, "a"), b = computer(w, "b"), c = computer(w, "c");
     const la = await a.look();
@@ -456,16 +469,12 @@ async function main() {
     w.R.clock.now += 1000;
     const lb = await b.look();
     w.R.clock.now += 1000;
-    const lc = await c.look(once), keptC = !!c.sealed.keys && c.sealed.keys.devices.some(d => d.pub === c.me.pub);
-    w.R.clock.now += 1000;
-    const lb2 = await b.look();
-    const openB = lb2.state === "on" ? await opens(w.R, lb2.keys.rt, b.me, lb2.store) : "off";
-    w.R.clock.now += 1000;
-    const lc2 = await c.look();
-    const openC = lc2.state === "on" ? await opens(w.R, lc2.keys.rt, c.me, lc2.store) : "off";
-    const file = ST.keyRead(w.f.text);
-    const ok = la.state === "on" && lb.state === "on" && !first && lc.state === "paused" && !keptC && openB === "open" && lc2.state === "on" && openC === "open" && !!file && file.devices.length === 3;
-    return { ok, detail: brief({ c: lc.state + "/" + (lc.why || ""), keptC, b: lb2.state + "/" + (lb2.why || ""), openB, c2: lc2.state + "/" + (lc2.why || ""), openC, listed: file ? file.devices.length : 0 }) };
+    const lc = await c.look(once);
+    const openB = lb.state === "on" ? await opens(w.R, lb.keys.rt, b.me, lb.store) : "off";
+    const openC = lc.state === "on" ? await opens(w.R, lc.keys.rt, c.me, lc.store) : "off";
+    const listed = la.keys ? listedAt(w, la.keys.rt) : [];
+    const ok = la.state === "on" && lb.state === "on" && !first && lc.state === "on" && openB === "open" && openC === "open" && listed.length === 3;
+    return { ok, detail: brief({ b: lb.state + "/" + (lb.why || ""), c: lc.state + "/" + (lc.why || ""), openB, openC, listed: listed.length }) };
   }
   /* E8: sync turned on over the ended mark: this computer's new key file written, and the folder's read back not answered. The answer still
      names the store it wrote as made, with its keys, so the next look, handed that name as the shell hands it, asks the service to grant
@@ -494,21 +503,19 @@ async function main() {
   async function enrolFaultScene() {
     const out = {};
     let all = true;
-    for (const [name, at, how] of [["folder refused", "folder", "refuse"], ["folder ended", "folder", "die"], ["relay refused", "relay", "refuse"],
-      ["relay ended", "relay", "die"], ["relay answer lost", "relay", "lost"]]) {
+    for (const [name, how] of [["relay refused", "refuse"], ["relay ended", "die"], ["relay answer lost", "lost"]]) {
       const w = worldOf("microsoft"), a = computer(w, "a"), b = computer(w, "b"), c = computer(w, "c");
       const la = await a.look();
       let armed = true;
-      const folder = w.folder(), relay = relayIo(w.R, w.relaySent, b.me);
-      const fault = async (here, real) => {
-        if (!armed || at !== here) return real();
+      const relay = relayIo(w.R, w.relaySent, b.me);
+      const fault = async real => {
+        if (!armed) return real();
         armed = false;
         if (how === "die") throw new Error("the process ended here");
         if (how === "lost") await real();
-        return { ok: false, why: here === "folder" ? "offline" : "relay" };
+        return { ok: false, why: "relay" };
       };
-      const faulty = { folder: Object.assign({}, folder, { write: t => fault("folder", () => folder.write(t)) }),
-        relay: Object.assign({}, relay, { devices: (k, cert) => fault("relay", () => relay.devices(k, cert)) }) };
+      const faulty = { relay: Object.assign({}, relay, { enrol: (k, cert, on) => fault(() => relay.enrol(k, cert, on)) }) };
       let first = "";
       w.R.clock.now += 1000;
       try { const l = await b.look(faulty); first = l.state + "/" + (l.why || ""); } catch { first = "ended"; }
@@ -516,10 +523,10 @@ async function main() {
       const lb = await b.look();
       w.R.clock.now += 1000;
       const lc = await c.look();
-      const file = ST.keyRead(w.f.text);
+      const listed = la.keys ? listedAt(w, la.keys.rt) : [];
       const openB = lb.state === "on" ? await opens(w.R, lb.keys.rt, b.me, lb.store) : "off", openC = lc.state === "on" ? await opens(w.R, lc.keys.rt, c.me, lc.store) : "off";
-      all = all && la.state === "on" && !armed && first !== "on/" && lb.state === "on" && openB === "open" && lc.state === "on" && openC === "open" && !!file && file.devices.length === 3;
-      out[name] = first + " > b " + lb.state + "/" + (lb.why || "") + " " + openB + ", c " + lc.state + "/" + (lc.why || "") + " " + openC + ", listed " + (file ? file.devices.length : 0);
+      all = all && la.state === "on" && !armed && first !== "on/" && lb.state === "on" && openB === "open" && lc.state === "on" && openC === "open" && listed.length === 3;
+      out[name] = first + " > b " + lb.state + "/" + (lb.why || "") + " " + openB + ", c " + lc.state + "/" + (lc.why || "") + " " + openC + ", listed " + listed.length;
     }
     return { ok: all, detail: brief(out) };
   }
@@ -545,14 +552,230 @@ async function main() {
     return { ok, detail: brief({ gaps, total, passingNotTried: passing, triedAnyway: never, looks: Object.keys(looks).map(k => k + " " + looks[k].state + "/" + (looks[k].why || "")) }) };
   }
 
+  /* ---- THE RELAY'S LIST: each computer enrols only itself at the relay, which alone applies the cap; the folder holds no list ---- */
+  /* A store of `n` computers, each enrolled by its first look on day 0, a second apart; `o` as computer() takes it. */
+  async function fleetOf(n, o) {
+    const w = worldOf("microsoft"), all = [];
+    for (let i = 0; i < n; i++) {
+      const c = computer(w, "c" + i, o), l = await c.look();
+      if (l.state !== "on") throw new Error("c" + i + " " + l.state + "/" + (l.why || ""));
+      all.push(c);
+      w.R.clock.now += 1000;
+    }
+    return { w, all };
+  }
+  /* Each of `cs` seen on day `d`: a look, and a session opened on its certificate. */
+  async function seenOn(w, cs, d) {
+    dayMs(w, d);
+    for (const c of cs) { const l = await c.look(); if (l.state === "on") await opens(w.R, l.keys.rt, c.me, l.store); w.R.clock.now += 1000; }
+  }
+  const openOf = async (w, c, l) => (l && l.state === "on" ? opens(w.R, l.keys.rt, c.me, l.store) : "off");
+  const ids = l => (l && l.keys && Array.isArray(l.keys.devices) ? l.keys.devices.map(d => d.id) : []);
+  /* RL1: the first and second computers: the folder's file holds the keys and no list; each look's roster is the relay's list, signed
+     entry by entry by S, the second's naming both and the first's at its next look too; both open. */
+  async function relayListScene() {
+    const w = worldOf("microsoft"), a = computer(w, "a"), b = computer(w, "b");
+    const la = await a.look();
+    w.R.clock.now += 1000;
+    const lb = await b.look();
+    w.R.clock.now += 1000;
+    const la2 = await a.look();
+    const raw = JSON.parse(w.f.text), rt = lb.keys ? lb.keys.rt : "";
+    const listed = listedAt(w, rt).sort().join(), both = [a.me.id, b.me.id].sort().join();
+    const openA = await openOf(w, a, la2), openB = await openOf(w, b, lb);
+    const ok = la.state === "on" && lb.state === "on" && la2.state === "on" && !("devices" in raw) && !("rev" in raw) && ids(la).join() === a.me.id
+      && ids(lb).sort().join() === both && ids(la2).sort().join() === both && listed === both && openA === "open" && openB === "open";
+    return { ok, detail: brief({ a: la.state, b: lb.state, fileFields: Object.keys(raw), aFirst: ids(la).length, bRoster: ids(lb).length, aNext: ids(la2).length, listed: listedAt(w, rt).length, openA, openB }) };
+  }
+  /* RL2 and RL3, the test architect's V1 and V2 on the relay's list: 64 computers, a seen last on day 0 and the rest on day 1; z, the
+     65th, joins on day 2. V1: z's enrolment taken by the relay and its answer lost, then a looks, then z again. V2: a looks inside z's
+     look, between its grant and its enrolment. Either way a, the least recently seen, is the one the cap drops and is told capped, asking
+     nothing at its next look; b, a live computer, stays on and opens; z is on and opens; the relay lists 64. `o.sealsNothing` for a
+     computer whose system seals nothing (Linux with no keyring), every computer so here. */
+  async function capWindowScene(v2, o) {
+    const { w, all } = await fleetOf(64, o);
+    const a = all[0], b = all[1];
+    await seenOn(w, all.slice(1), 1);
+    dayMs(w, 2);
+    const z = computer(w, "z", o), relay = relayIo(w.R, w.relaySent, z.me);
+    let aIn = null;
+    const fault = v2 ? { relay: Object.assign({}, relay, { enrol: async (k, c, on) => { aIn = await a.look(); w.R.clock.now += 1000; return relay.enrol(k, c, on); } }) }
+      : { relay: Object.assign({}, relay, { enrol: async (k, c, on) => { await relay.enrol(k, c, on); return { ok: false, why: "relay" }; } }) };
+    const z1 = await z.look(fault);
+    w.R.clock.now += 1000;
+    const a1 = await a.look();
+    w.R.clock.now += 1000;
+    const z2 = await z.look();
+    dayMs(w, 3);
+    const sent = w.relaySent.length;
+    const a2 = await a.look();
+    const asked = w.relaySent.length - sent;
+    const b2 = await b.look(), z3 = await z.look();
+    const rt = b2.keys ? b2.keys.rt : "", listed = listedAt(w, rt);
+    const openB = await openOf(w, b, b2), openZ = await openOf(w, z, z3);
+    const ok = (v2 ? aIn && aIn.state === "on" && z1.state === "on" : z1.state !== "on") && a1.state === "paused" && a1.why === "capped" && a2.state === "paused" && a2.why === "capped"
+      && asked === 0 && b2.state === "on" && openB === "open" && z2.state === "on" && z3.state === "on" && openZ === "open" && listed.length === 64
+      && listed.indexOf(b.me.id) > -1 && listed.indexOf(z.me.id) > -1 && listed.indexOf(a.me.id) < 0;
+    return { ok, detail: brief({ aInside: aIn ? aIn.state : null, z1: z1.state + "/" + (z1.why || ""), a1: a1.state + "/" + (a1.why || ""), z2: z2.state, a2: a2.state + "/" + (a2.why || ""),
+      askedAtA2: asked, b: b2.state + "/" + (b2.why || ""), openB, z: z3.state, openZ, listed: listed.length, aListed: listed.indexOf(a.me.id) > -1 }) };
+  }
+  /* RL4 to RL6, the test architect's four-computer case on the relay's list: a and b on; c joins; d's look reads the folder from before
+     c's look; then (j) e joins, (l) b leaves by itself, or (u) e's enrolment is refused and e never looks again, d looking once more. c
+     stays on and opens a day and two days later, and the relay lists it. */
+  async function fourScene(variant) {
+    const w = worldOf("microsoft"), [a, b, c, d, e] = ["a", "b", "c", "d", "e"].map(n => computer(w, n));
+    await a.look(); w.R.clock.now += 1000;
+    await b.look(); w.R.clock.now += 1000;
+    const before = w.f.text;
+    const lc = await c.look(); w.R.clock.now += 1000;
+    const folder = w.folder();
+    let first = true;
+    const stale = { folder: Object.assign({}, folder, { read: async () => { if (first) { first = false; return { ok: true, text: before }; } return folder.read(); } }) };
+    const ld = await d.look(stale); w.R.clock.now += 1000;
+    let third = "";
+    if (variant === "j") third = (await e.look()).state;
+    if (variant === "l") third = JSON.stringify(await ST.storeLeave({ keys: b.sealed.keys, me: b.me, relay: relayIo(w.R, w.relaySent, b.me) }));
+    if (variant === "u") {
+      const relay = relayIo(w.R, w.relaySent, e.me);
+      third = (await e.look({ relay: Object.assign({}, relay, { enrol: async () => ({ ok: false, why: "relay" }) }) })).state;
+      w.R.clock.now += 1000;
+      await d.look();
+    }
+    dayMs(w, 1);
+    const c1 = await c.look(), open1 = await openOf(w, c, c1);
+    dayMs(w, 2);
+    const c2 = await c.look(), open2 = await openOf(w, c, c2);
+    const rt = c2.keys ? c2.keys.rt : "", listed = listedAt(w, rt);
+    const has = x => listed.indexOf(x.me.id) > -1;
+    const tail = variant === "j" ? has(e) : variant === "l" ? !has(b) : !has(e);
+    const ok = lc.state === "on" && ld.state === "on" && c1.state === "on" && open1 === "open" && c2.state === "on" && open2 === "open" && has(c) && has(a) && has(d) && tail;
+    return { ok, detail: brief({ c: lc.state, d: ld.state, third, cDay1: c1.state + "/" + (c1.why || ""), open1, cDay2: c2.state + "/" + (c2.why || ""), open2, cListed: has(c), tail }) };
+  }
+  /* RL8, B2: a and b live and oldest, 62 computers enrolled after them and never seen again, then z and y join: each takes the place of
+     the oldest never seen, a and b stay on and open, and so do z and y. */
+  async function deadKeysScene() {
+    const { w, all } = await fleetOf(64);
+    const a = all[0], b = all[1];
+    for (let d = 1; d <= 3; d++) await seenOn(w, [a, b], d);
+    const z = computer(w, "z"), y = computer(w, "y");
+    const lz = await z.look(); w.R.clock.now += 1000;
+    const ly = await y.look(); w.R.clock.now += 1000;
+    const la = await a.look(), lb = await b.look();
+    const rt = la.keys ? la.keys.rt : "", listed = listedAt(w, rt);
+    const gone = all.filter(c => listed.indexOf(c.me.id) < 0).map(c => c.label);
+    const opened = [await openOf(w, a, la), await openOf(w, b, lb), await openOf(w, z, lz), await openOf(w, y, ly)];
+    const ok = lz.state === "on" && ly.state === "on" && la.state === "on" && lb.state === "on" && listed.length === 64 && gone.join() === "c2,c3" && opened.every(x => x === "open");
+    return { ok, detail: brief({ z: lz.state, y: ly.state, a: la.state, b: lb.state, listed: listed.length, gone, opened }) };
+  }
+  /* RL9: This computer leaves by itself: one call to the relay signed by its own key, nothing written to the folder; refused, it is not
+     done; done, the relay lists it no more and its hello is removed, while the other computer stays; leaving again, or a store the relay
+     no longer has, is done. */
+  async function leaveSelfScene() {
+    const w = worldOf("microsoft"), a = computer(w, "a"), b = computer(w, "b");
+    await a.look(); w.R.clock.now += 1000;
+    const lb = await b.look(); w.R.clock.now += 1000;
+    const file = w.f.text, relay = relayIo(w.R, w.relaySent, b.me);
+    const refusedLeave = await ST.storeLeave({ keys: b.sealed.keys, me: b.me, relay: Object.assign({}, relay, { leave: async () => ({ ok: false, why: "relay" }) }) });
+    const done = await ST.storeLeave({ keys: b.sealed.keys, me: b.me, relay });
+    const listed = listedAt(w, lb.keys.rt);
+    const helloB = await opens(w.R, lb.keys.rt, b.me, lb.store);
+    const again = await ST.storeLeave({ keys: b.sealed.keys, me: b.me, relay });
+    const elsewhere = await ST.storeLeave({ keys: Object.assign({}, b.sealed.keys, { rt: "9".repeat(32) }), me: b.me, relay });
+    const la = await a.look(), openA = await openOf(w, a, la);
+    const ok = refusedLeave.ok === false && done.ok === true && listed.indexOf(b.me.id) < 0 && listed.indexOf(a.me.id) > -1 && helloB === "session removed" && again.ok === true
+      && elsewhere.ok === true && w.f.text === file && la.state === "on" && openA === "open";
+    return { ok, detail: brief({ refusedLeave, done, bListed: listed.indexOf(b.me.id) > -1, helloB, again, elsewhere, folderUntouched: w.f.text === file, a: la.state, openA }) };
+  }
+  /* RLa: a computer told it was taken off (here by another computer, as an older relay recorded it): its look pauses with that reason,
+     its sealed copy kept, and its next look asks neither the service nor the relay; turned on here (fresh), it enrols again and opens. */
+  async function removedScene() {
+    const w = worldOf("microsoft"), a = computer(w, "a"), b = computer(w, "b");
+    const la = await a.look(); w.R.clock.now += 1000;
+    await b.look(); w.R.clock.now += 1000;
+    const rows = w.R.stores.get(la.keys.rt);
+    rows.put("gone:" + a.me.id, { pub: a.me.pub, desk: a.me.desk, at: w.R.clock.now, ord: 1, by: b.me.pub });
+    rows.del("dev:" + a.me.id);
+    const l1 = await a.look();
+    const kept = !!a.sealed.keys && a.sealed.keys.rt === la.keys.rt;
+    const sent = w.relaySent.length, asked = w.serviceSent.length;
+    const l2 = await a.look();
+    const quiet = w.relaySent.length === sent && w.serviceSent.length === asked;
+    w.R.clock.now += 1000;
+    const l3 = await a.look({ fresh: true });
+    const openA = await openOf(w, a, l3);
+    const ok = l1.state === "paused" && l1.why === "taken-off" && l1.removed === la.keys.rt + ":taken-off" && kept && l2.state === "paused" && l2.why === "taken-off" && quiet
+      && l3.state === "on" && openA === "open" && listedAt(w, la.keys.rt).indexOf(a.me.id) > -1;
+    return { ok, detail: brief({ l1: l1.state + "/" + (l1.why || ""), removed: l1.removed === la.keys.rt + ":taken-off", kept, l2: l2.state + "/" + (l2.why || ""), quiet, l3: l3.state + "/" + (l3.why || ""), openA }) };
+  }
+  /* RLb: a key the relay adds by itself (no enrolment S signed, or one signed by another key) is on no computer's roster; and were it on
+     one, a blob it sealed without K does not open, while the same blob from a listed computer sealed under K does. */
+  async function relayAddedScene() {
+    const w = worldOf("microsoft"), a = computer(w, "a"), b = computer(w, "b"), x = keyPair(), y = keyPair();
+    const la = await a.look(); w.R.clock.now += 1000;
+    await b.look(); w.R.clock.now += 1000;
+    const rows = w.R.stores.get(la.keys.rt), rt = la.keys.rt;
+    rows.put("dev:" + x.id, { pub: x.pub, desk: x.desk, at: w.R.clock.now });
+    const forged = C.enrolBytes(rt, w.R.clock.now, { id: y.id, pub: y.pub, desk: y.desk }, false);
+    rows.put("dev:" + y.id, { pub: y.pub, desk: y.desk, t: w.R.clock.now, sig: signWith(y.privateKey, forged), at: w.R.clock.now });
+    const la2 = await a.look();
+    const roster = ids(la2);
+    const K2 = Buffer.from(la2.keys.k, "hex");
+    const trust = { lead: { keyId: ST.pubOf(la2.keys.s), public: ST.pubOf(la2.keys.s) }, desks: [x, b.me].map(k => ({ keyId: k.id, deskId: k.desk, public: k.pub })) };
+    const sealBy = (k, key) => B.seal({ relayTeamId: rt, epoch: 1, teamKey: key, writer: { keyId: k.id, privateKey: k.privateKey }, path: "desks/" + k.desk + "/sync.json", body: "{}", counter: 1, place: "desk:" + k.desk });
+    const fromX = B.openBlob({ blob: sealBy(x, crypto.randomBytes(32)), relayTeamId: rt, trust, epoch: 1, teamKey: K2, counters: {} });
+    const fromB = B.openBlob({ blob: sealBy(b.me, K2), relayTeamId: rt, trust, epoch: 1, teamKey: K2, counters: {} });
+    const ok = la2.state === "on" && roster.indexOf(x.id) < 0 && roster.indexOf(y.id) < 0 && roster.indexOf(a.me.id) > -1 && roster.indexOf(b.me.id) > -1
+      && fromX.ok === false && fromX.reason === "bad-signature" && fromB.ok === true;
+    return { ok, detail: brief({ a: la2.state, roster: roster.length, unsignedIn: roster.indexOf(x.id) > -1, otherSignedIn: roster.indexOf(y.id) > -1, fromX: fromX.ok ? "opened" : fromX.reason, fromB: fromB.ok ? "opened" : fromB.reason }) };
+  }
+  /* RLc: an older desk's whole list (b's, naming only itself) takes nobody off: a and c stay listed, on and open, and b stays listed. */
+  async function oldDeskScene() {
+    const w = worldOf("microsoft"), a = computer(w, "a"), b = computer(w, "b"), c = computer(w, "c");
+    await a.look(); w.R.clock.now += 1000;
+    const lb = await b.look(); w.R.clock.now += 1000;
+    await c.look(); w.R.clock.now += 1000;
+    const k = Object.assign({}, b.sealed.keys, { devices: [{ id: b.me.id, pub: b.me.pub, desk: b.me.desk }], rev: 99 });
+    const posted = await relayIo(w.R, w.relaySent, b.me).devices(k, lb.store);
+    const la = await a.look(), lc = await c.look();
+    const listed = listedAt(w, lb.keys.rt);
+    const openA = await openOf(w, a, la), openC = await openOf(w, c, lc);
+    const ok = posted.ok === true && la.state === "on" && lc.state === "on" && openA === "open" && openC === "open" && [a, b, c].every(x => listed.indexOf(x.me.id) > -1);
+    return { ok, detail: brief({ posted, a: la.state, c: lc.state, openA, openC, listed: listed.length }) };
+  }
+  /* RLd: the byte forms this computer signs are the relay's own (relay/core.cjs enrolBytes and leaveBytes). */
+  async function bytesScene() {
+    const key = { id: "k-0123456789abcdef", pub: "a".repeat(64), desk: "k-fedcba9876543210" }, rt = "3".repeat(32), t = T0;
+    const same = (p, q) => Buffer.isBuffer(p) && Buffer.isBuffer(q) && p.equals(q);
+    const ok = same(ST.enrolBytes(rt, t, key, false), C.enrolBytes(rt, t, key, false)) && same(ST.enrolBytes(rt, t, key, true), C.enrolBytes(rt, t, key, true))
+      && same(ST.leaveBytes(rt, t, key.id), C.leaveBytes(rt, t, key.id)) && !same(ST.enrolBytes(rt, t, key, true), ST.enrolBytes(rt, t, key, false));
+    return { ok, detail: brief({ enrol: typeof ST.enrolBytes, leave: typeof ST.leaveBytes }) };
+  }
+
   const results = {};
   const LEGS = [
+    ["RL1", relayListScene, "the folder's file holds the keys and no list; each look's roster is the relay's list, S-signed entry by entry, naming both computers once both have looked; both open"],
+    ["RL2", () => capWindowScene(false), "V1: 64 computers, a least recently seen; z the 65th, its enrolment's answer lost, then a looks, then z: a is told capped and asks nothing at its next look, b and z stay on and open, the relay lists 64"],
+    ["RL3", () => capWindowScene(true), "V2: a looks inside z's look, between its grant and its enrolment: a on then, capped after, asking nothing at its next look; b and z on and open, the relay lists 64"],
+    ["RL4", () => fourScene("j"), "Z1j: a and b on, c joins, d's look reads the folder from before c's, e joins: c on and open a day and two days later, listed"],
+    ["RL5", () => fourScene("l"), "Z1l: the same with b leaving by itself in e's place: c on and open, b listed no more"],
+    ["RL6", () => fourScene("u"), "Z1u: the same with e's enrolment refused and e never looking again, d looking once more: c on and open, listed"],
+    ["RL7", async () => { const v1 = await capWindowScene(false, { sealsNothing: true }), v2 = await capWindowScene(true, { sealsNothing: true }); return { ok: v1.ok && v2.ok, detail: "V1 " + v1.detail + " V2 " + v2.detail }; },
+      "V1 and V2 where no computer seals anything (Linux with no keyring): the same ends, b on and open, a capped"],
+    ["RL8", deadKeysScene, "B2: a and b live and oldest, 62 never seen again, then z and y: each takes the oldest never-seen one's place; a, b, z and y on and open"],
+    ["RL9", leaveSelfScene, "This computer leaves by itself: one call signed by its own key and nothing written to the folder; refused, not done; done, it is listed no more and its hello removed, the other staying; again, or another store, done"],
+    ["RLa", removedScene, "a computer taken off pauses with its reason, keeps its sealed copy, and asks nothing at its next look; turned on here, it enrols again and opens"],
+    ["RLb", relayAddedScene, "a key the relay adds by itself, unsigned or signed by another key, is on no roster; were it on one, its blob sealed without K does not open, while a listed computer's under K does"],
+    ["RLc", oldDeskScene, "an older desk's whole list naming only itself takes nobody off: the others stay listed, on and open"],
+    ["RLd", bytesScene, "the enrolment and leave byte forms this computer signs are the relay's own"],
     ["R7", againScene, "a look that failed for a passing reason is tried again at growing gaps, seven times in a little over two hours, then not; on, ended or a refusal never"],
     ["E8", madeUnreadScene, "sync turned on over the ended mark, the new key file written and its read back unanswered: the answer names the store written as made, and the next look grants it as a replacement and makes it, on that store"],
-    ["E6", enrolRaceScene, "two computers enrolling from one read of the folder: the second, refused as replay-rev, neither says on nor is kept enrolled nor takes the first off; the first enrols again over the folder at its next look and opens, and the second's next look enrols over it and opens"],
-    ["W6", enrolFaultScene, "a second computer's enrolment failing at the folder's write or the relay's list (refused, the process ended there, or the relay's answer lost): the next look enrols it and it opens a session, and a third computer enrols after it"],
+    /* E6, before the relay's list: "two computers enrolling from one read of the folder: the second, refused as replay-rev, neither says on nor is kept enrolled nor takes the first off; the first enrols again over the folder at its next look and opens, and the second's next look enrols over it and opens" */
+    ["E6", enrolRaceScene, "two computers enrolling after one read of the folder: each enrols itself at the relay, both say on and open, and the relay lists all three"],
+    /* W6, before the relay's list: "a second computer's enrolment failing at the folder's write or the relay's list (refused, the process ended there, or the relay's answer lost): the next look enrols it and it opens a session, and a third computer enrols after it" */
+    ["W6", enrolFaultScene, "a second computer's enrolment at the relay failing (refused, the process ended there, or the relay's answer lost): the next look enrols it and it opens a session, and a third computer enrols after it"],
     ["G1", grantRefusedScene, "a key file of another store in the folder, refused by the service as another person's, leaves this computer's sealed copy its own; granted, the folder's store is kept"],
-    ["L1", leaveScene, "This computer leaves: the folder's list without it written before the relay is asked, posted again when tried again though the folder already leaves it out; a list the relay holds, another store or the ended mark is done, the folder unreached is not"],
+    /* L1, before the relay's list: "This computer leaves: the folder's list without it written before the relay is asked, posted again when tried again though the folder already leaves it out; a list the relay holds, another store or the ended mark is done, the folder unreached is not" */
+    ["L1", leaveScene, "This computer leaves by its own call to the relay alone, the folder neither read nor written: refused, not done; taken, or a store the relay no longer has, done"],
     ["C1", () => firstAndSecondScene("microsoft"), "on OneDrive's App Folder the first computer finds no key and makes the store, and a second computer of the person reads it and opens a session at its first look; neither shows nor asks anything"],
     ["C1g", () => firstAndSecondScene("google"), "the same on Google Drive's appDataFolder"],
     ["C1r", () => raceScene("microsoft"), "two computers with no keys setting up at once on OneDrive end on one store, one replace asked, nothing ended"],
