@@ -13173,6 +13173,49 @@ function saveWindowPlace(win, maximized, normal) {
   } catch (e) { console.error("etiuda: the window's place could not be written - " + e.message); }
 }
 
+/* THE SIZE OF EVERYTHING, in fixed steps as a browser's zoom is: Ctrl with the wheel (the page asks), plus, minus or nought
+   (before-input-event) and Settings' Appearance all end in sizeSet. Kept in the place file, so it is this program's on this computer. */
+const SIZE_STEPS = [80, 90, 100, 110, 125, 150];
+function sizeSnap(pct) {
+  if (typeof pct !== "number" || !Number.isFinite(pct)) return 100;
+  return SIZE_STEPS.reduce((best, s) => (Math.abs(s - pct) < Math.abs(best - pct) ? s : best), 100);
+}
+/* One step up (dir > 0), one down (dir < 0), or back to 100 (dir 0), never past either end. */
+function sizeMove(from, dir) {
+  if (!dir) return 100;
+  const i = SIZE_STEPS.indexOf(sizeSnap(from)) + (dir > 0 ? 1 : -1);
+  return SIZE_STEPS[Math.max(0, Math.min(SIZE_STEPS.length - 1, i))];
+}
+/* The zoom keys, which left with the application menu: +1, -1, 0, or null for any other key. The keypad's too. */
+function sizeKeyDir(input) {
+  if (!input || input.type !== "keyDown" || !input.control || input.alt || input.meta) return null;
+  const c = input.code;
+  if (c === "Equal" || c === "NumpadAdd") return 1; /* plant:size-key */
+  if (c === "Minus" || c === "NumpadSubtract") return -1;
+  if (c === "Digit0" || c === "Numpad0") return 0;
+  return null;
+}
+function sizeNow() { return sizeSnap(readWindowMeta().size); }
+function sizeApply(win) {
+  try {
+    if (win && !win.isDestroyed() && win.webContents && typeof win.webContents.setZoomFactor === "function")
+      win.webContents.setZoomFactor(sizeNow() / 100);
+  } catch { /* the window has gone */ }
+}
+function sizeSet(pct) {
+  const to = sizeSnap(pct), win = deskWindow();
+  if (to !== sizeNow()) patchWindowMeta({ size: to }); /* plant:size-keep */
+  sizeApply(win);
+  try { if (win && win.webContents && typeof win.webContents.send === "function") win.webContents.send("etiuda:size", to); } catch { /* the page has gone */ }
+  return to;
+}
+ipcMain.on("etiuda:size-state", (e) => {
+  e.returnValue = fromEngine(e) ? { steps: SIZE_STEPS, percent: sizeNow() } : null;
+});
+ipcMain.on("etiuda:size-set", (e, pct) => {
+  e.returnValue = fromEngine(e) ? { steps: SIZE_STEPS, percent: sizeSet(Number(pct)) } : null;
+});
+
 // The work area a window reopened maximised fills: the display its saved rectangle lies on.
 function maximizedArea(r) {
   try {
@@ -15266,16 +15309,11 @@ function createWindow() {
         win.webContents.send("etiuda:tab-chord", tab);
       return;
     }
-    /* THE ZOOM KEYS, which left with the application menu: Ctrl with plus, minus or nought, the
-       keypad's as well, in the menu roles' half steps, before the page ever sees the key. */
-    if (input.type !== "keyDown" || !input.control || input.alt || input.meta) return;
-    const wc = win.webContents, c = input.code;
-    const to = (c === "Equal" || c === "NumpadAdd") ? wc.getZoomLevel() + 0.5
-      : (c === "Minus" || c === "NumpadSubtract") ? wc.getZoomLevel() - 0.5
-      : (c === "Digit0" || c === "Numpad0") ? 0 : null;
-    if (to === null) return;
+    /* The zoom keys are taken before the page ever sees the key (sizeKeyDir). */
+    const dir = sizeKeyDir(input);
+    if (dir === null) return;
     e.preventDefault();
-    wc.setZoomLevel(Math.max(-3, Math.min(5, to)));
+    sizeSet(sizeMove(sizeNow(), dir));
   });
 
   theWindow = win;
@@ -15291,6 +15329,9 @@ function createWindow() {
   watchCatalog(win);
   /* A page loaded again after it was lost asks before closing again (Clément's read, note a): the loss is kept for the
      host answer that reports it, and marked as over, so closeHeld holds again from here. */
+  /* The remembered size, put on before the first paint where it can be and again once loaded. */
+  win.webContents.on("dom-ready", () => { sizeApply(win); });
+  win.webContents.on("did-finish-load", () => { sizeApply(win); });
   win.webContents.on("did-finish-load", () => { const lost = win.webContents.etiudaLost; if (lost) lost.back = true; });
   win.webContents.on("did-finish-load", () => { setTimeout(() => { tryLiveStats(win); tryHeldBranches(); sendListing(win, true); handOpenedOffRoster(win); }, 0); });
   win.webContents.on("did-finish-load", () => { handHeldLink(win); }); /* plant:link-load */
