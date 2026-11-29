@@ -1217,7 +1217,11 @@ async function plants2(green) {
   const swap = (from, to) => text => (text.split(from).length === 2 ? text.split(from).join(to) : null);
   const PLANTS = [
     /* (g), before the relay's list: "a relay that refuses this computer's list for any reason taken as enrolled" */
-    ["g", "a look that says on without enrolling at the relay", swap("  const e = await io.relay.enrol(keys, got.store, on);", "  const e = { ok: true, keys: [] };")],
+    /* (g) as built with the relay's list: "a look that says on without enrolling at the relay"; since a roster must name this computer, the
+       plant also lifts that check (plant:roster-mine), or the look pauses and says nothing. */
+    ["g", "a look that says on without enrolling at the relay, taking a roster that does not name it", text => {
+      const x = swap("  const e = await io.relay.enrol(keys, got.store, on);", "  const e = { ok: true, keys: [], rev: 1 };")(text);
+      return x && x.split("\n").filter(l => l.indexOf("/* plant:roster-mine */") < 0).join("\n"); }],
     ["h", "the look's steps asked whatever the switch did (main.js store-look-steps, in the walk's stand-in)", "model:lookOurs"],
     ["i", "a fresh store never named made", swap("made = keys.rt === fresh.rt; /* plant:made */", "made = false; /* plant:made */")],
   ];
