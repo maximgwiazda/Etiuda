@@ -13175,7 +13175,7 @@ function saveWindowPlace(win, maximized, normal) {
 
 /* THE SIZE OF EVERYTHING, in fixed steps as a browser's zoom is: Ctrl with the wheel (the page asks), plus, minus or nought
    (before-input-event) and Settings' Appearance all end in sizeSet. Kept in the place file, so it is this program's on this computer. */
-const SIZE_STEPS = [80, 90, 100, 110, 125, 150];
+const SIZE_STEPS = [75, 80, 90, 100, 110, 125, 150];
 function sizeSnap(pct) {
   if (typeof pct !== "number" || !Number.isFinite(pct)) return 100;
   return SIZE_STEPS.reduce((best, s) => (Math.abs(s - pct) < Math.abs(best - pct) ? s : best), 100);
@@ -13202,11 +13202,12 @@ function sizeApply(win) {
       win.webContents.setZoomFactor(sizeNow() / 100);
   } catch { /* the window has gone */ }
 }
-function sizeSet(pct) {
+/* A key's move is told to the page (tell), which shows its note; the page's own asks are answered and not echoed. */
+function sizeSet(pct, tell) {
   const to = sizeSnap(pct), win = deskWindow();
   if (to !== sizeNow()) patchWindowMeta({ size: to }); /* plant:size-keep */
   sizeApply(win);
-  try { if (win && win.webContents && typeof win.webContents.send === "function") win.webContents.send("etiuda:size", to); } catch { /* the page has gone */ }
+  try { if (tell && win && win.webContents && typeof win.webContents.send === "function") win.webContents.send("etiuda:size", to); } catch { /* the page has gone */ }
   return to;
 }
 ipcMain.on("etiuda:size-state", (e) => {
@@ -15313,7 +15314,7 @@ function createWindow() {
     const dir = sizeKeyDir(input);
     if (dir === null) return;
     e.preventDefault();
-    sizeSet(sizeMove(sizeNow(), dir));
+    sizeSet(sizeMove(sizeNow(), dir), true);
   });
 
   theWindow = win;

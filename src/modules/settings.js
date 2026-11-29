@@ -17,7 +17,7 @@ import { pillsLocked, togglePillsLock, syncLayoutPrefs } from "./pills-box.js";
 import { rereadCollapsed } from "./collapse.js";
 import { applyStoredFactsSize } from "./facts.js";
 import { agentName, typeAgentName, agentNameNote, markAgentNameNoteSeen } from "./agent.js";
-import { eHost, E_AI_OFF_KEY, eAiOn, eAiModel, eTellAi, E_SEARCH_AI_OFF_KEY, eSearchOn, eTellSearch } from "./host.js";
+import { eHost, eSizeState, eSizeSet, eSizeShow, E_AI_OFF_KEY, eAiOn, eAiModel, eTellAi, E_SEARCH_AI_OFF_KEY, eSearchOn, eTellSearch } from "./host.js";
 import { armSearch, clearSearchMeaning } from "./search-meaning.js";
 import { hooks } from "./hooks.js";
 import { lapseNote, keptApartNotes, relayElsewhereNote, folderHeldNote, teamLeads, teamPolicySaid, relayDesk, keySignHtml, forgetTeamLead, onJoinPainted } from "./team-join.js";
@@ -238,7 +238,7 @@ function wireTeamRows(box){
 function seg(name,opts,cur,fixed){
   return '<div class="seg set-seg" data-seg="'+name+'" data-n="'+opts.length+'">'+
     opts.map(o=>'<button type="button" data-val="'+esc(o.v)+'"'+(fixed?' disabled':'')+
-      (o.tip?' title="'+esc(o.tip)+'"':'')+(o.v===cur?' class="on"':'')+'>'+esc(o.t)+'</button>').join("")+
+      (o.tip?' title="'+esc(o.tip)+'"':'')+(o.v===cur||o.cls?' class="'+[o.v===cur?'on':'',o.cls||''].filter(Boolean).join(' ')+'"':'')+'>'+esc(o.t)+'</button>').join("")+
     '</div>';
 }
 function onoff(name,on,tipOn,tipOff,fixed){
@@ -525,8 +525,17 @@ function generalGroups(){
   }
   return groups;
 }
+/* The size of everything in the shell's own steps, named in percent as a browser names them; 100 is the way back and carries the dot.
+   Drawn only where a shell holds the size. */
+function sizeRow(){
+  const st=eSizeState();
+  if(!st) return null;
+  return row("size","expand",t("Size"),t("The size of everything in Etiuda. Ctrl with the mouse wheel, or Ctrl with + and -, changes it anywhere; Ctrl with 0 puts it back."),
+    seg("size",st.steps.map(p=>({v:String(p),t:p+"%",cls:p===100?"sz-def":"",tip:p===100?t("As Etiuda ships; Ctrl+0"):""})),String(st.percent)));
+}
 function appearanceGroups(){
   return [{rows:[
+    sizeRow(),
     row("theme","appearance",t("Theme"),t("System follows your computer's own setting."),
       seg("theme",[{v:"light",t:t("Light"),tip:t("Always the light palette, whatever the computer asks for")},
                    {v:"dark",t:t("Dark"),tip:t("Always the dark palette, whatever the computer asks for")},
@@ -543,7 +552,7 @@ function appearanceGroups(){
       onoff("motion", lsGet("eMotionOff")!=="1",
         t("Everything moves as it was drawn to"),
         t("Nothing moves; every change lands at once")))
-  ]}];
+  ].filter(Boolean)}];
 }
 function layoutGroups(){
   return [
@@ -889,9 +898,9 @@ function miniCols(n){
   return html;
 }
 function deskLookHtml(){
-  const n=lookCols();
+  const n=lookCols(), sz=eSizeState();
   return '<div class="sx-lookside"><h3>'+esc(t("As the desk will look"))+'</h3>'
-    +'<div class="sx-mini" aria-hidden="true" inert>'
+    +'<div class="sx-mini" aria-hidden="true" inert'+(sz?' style="--sz:'+sz.percent/100+'"':'')+'>'
     +'<div class="bar"><i></i><i></i></div>'
     +'<div class="hdr"><i></i><i class="w"></i><i></i></div>'
     +'<div class="pills">'+'<i></i>'.repeat(11)+'</div>'
@@ -1150,6 +1159,7 @@ function wirePage(box){
           applyTheme();
           if(v==="system") toast(t("Theme follows the system"));
         }
+        else if(seg==="size"){ const z=eSizeSet(+v); if(z) eSizeShow(z.percent); } /* plant:size-seg */
         else if(seg==="cols"){
           nsSet("Cols",v);
           rebuildRailMQ(); syncRailLayout();   // single column asks the panel for less room
