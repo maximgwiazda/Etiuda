@@ -24,7 +24,7 @@ E.ensureOutputs();
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ENGINE_URL = "file:///" + path.join(ROOT, "engine", "etiuda.html").replace(/\\/g, "/");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 14;
+const EXPECTED = 18;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -77,12 +77,13 @@ const STEPS = (/const SIZE_STEPS = (\[[^\]]*\]);/.exec(mainText) || [0, "[]"])[1
 
 /* A shell made from the text: its place file is `meta`, its window records what it was told. */
 const shellOf = (src, meta) => {
-  const log = { patches: [], zoom: [], sent: [] };
+  const log = { patches: [], zoom: [], sent: [], others: [] };
+  const other = { isDestroyed: () => false, webContents: { setZoomFactor: f => log.others.push(f) } };
   const win = { isDestroyed: () => false, webContents: { setZoomFactor: f => log.zoom.push(f), send: (ch, v) => log.sent.push([ch, v]) } };
-  const body = ["const SIZE_STEPS = " + STEPS + ";", ...["sizeSnap", "sizeMove", "sizeKeyDir", "sizeNow", "sizeApply", "sizeSet"].map(n => fnOf(src, n)),
-    "return { snap: sizeSnap, move: sizeMove, key: sizeKeyDir, now: sizeNow, apply: sizeApply, set: sizeSet };"].join("\n");
-  const made = new Function("readWindowMeta", "patchWindowMeta", "deskWindow", body)(
-    () => meta, x => { log.patches.push(JSON.stringify(x)); Object.assign(meta, x); }, () => win);
+  const body = ["const SIZE_STEPS = " + STEPS + ";", ...["sizeSnap", "sizeMove", "sizeKeyDir", "sizeNow", "sizeApply", "sizeWindows", "sizeScaled", "sizeSet"].map(n => fnOf(src, n)),
+    "return { snap: sizeSnap, move: sizeMove, key: sizeKeyDir, now: sizeNow, apply: sizeApply, set: sizeSet, scaled: sizeScaled };"].join("\n");
+  const made = new Function("readWindowMeta", "patchWindowMeta", "deskWindow", "pickWin", "pickNoteWin", body)(
+    () => meta, x => { log.patches.push(JSON.stringify(x)); Object.assign(meta, x); }, () => win, other, other);
   return { made, log, win };
 };
 const shellReads = src => {
@@ -92,7 +93,7 @@ const shellReads = src => {
     .map(k => made.key({ type: "keyDown", control: true, ...k }));
   const keyGuards = [made.key({ type: "keyDown", code: "Equal" }), made.key({ type: "keyDown", control: true, alt: true, code: "Equal" }),
     made.key({ type: "keyUp", control: true, code: "Equal" })];
-  const to125 = made.set(125, true), after125 = { log: JSON.parse(JSON.stringify(log)) };
+  const to125 = made.set(125, true), after125 = { log: JSON.parse(JSON.stringify(log)) }, scaled125 = made.scaled({ width: 600, height: 424 });
   const again = made.set(126);
   const junk = made.set(NaN);
   const sentAll = log.sent.length;
@@ -102,7 +103,7 @@ const shellReads = src => {
   bare.win.webContents = {};
   let threw = false;
   try { bare.made.apply(bare.win); } catch { threw = true; }
-  return { sentAll, snap: [made.snap(null), made.snap("150"), made.snap(112)], moves, keys, keyGuards, to125, after125, again, junk, patches: log.patches,
+  return { scaled125, others: log.others, sentAll, snap: [made.snap(null), made.snap("150"), made.snap(112)], moves, keys, keyGuards, to125, after125, again, junk, patches: log.patches,
     stored: l2.zoom, threw };
 };
 
@@ -165,6 +166,20 @@ try {
     && /sizeState:[^\n]*etiuda:size-state/.test(preloadText) && /sizeSet:[^\n]*etiuda:size-set/.test(preloadText) && /onSize:[^\n]*etiuda:size/.test(preloadText)
     && /"dom-ready", \(\) => \{ sizeApply\(win\)/.test(mainText),
     "ds4 a stored size is put on the window at its load, a window with no zoom to set is left alone, the keys route through sizeSet and the page's three verbs have their channels", { stored: r.stored, threw: r.threw });
+
+  /* ds15 and ds16: the Quick replies window and its note take the size too, and a window made later takes the kept one */
+  const windowsOk = x => say(x.after125.log.others) === "[1.25,1.25]" && say(x.scaled125) === '{"width":750,"height":530}';
+  const pickerOk = t => {
+    const at = t.indexOf("function ensurePicker()"), body = at < 0 ? "" : t.slice(at, at + 1800);
+    return body.includes('win.webContents.on("dom-ready", () => { sizeApply(win); })') && body.includes('win.webContents.on("did-finish-load", () => { sizeApply(win); })')
+      && t.includes('pickNoteWin.webContents.on("dom-ready", () => { sizeApply(pickNoteWin); })')
+      && t.includes("sizeScaled(open.reword && open.selected && open.editable === true ? REWORD_SIZE : PICK_SIZE)") && t.includes("sizeScaled(PICK_NOTE)")
+      && t.includes("sizeScaled({ width: 0, height: REWORD_TALL })") && t.includes("pickerGrow(at, Math.round(pickTourAdd * sizeNow() / 100), area)");
+  };
+  check(windowsOk(r), "ds15 a change of size reaches the Quick replies window and its note as it does the desk, and their dimensions follow the factor (600 by 424 is 750 by 530 at 125)", { others: r.after125.log.others, scaled: r.scaled125 });
+  check(pickerOk(mainText), "ds16 the Quick replies window and its note take the kept size when they load, and the picker's place, growth for a tour step and tall reword all use the scaled dimensions");
+  domPlants.push(["ds17 lifting plant:size-windows turns ds15 red", async () => !windowsOk(shellReads(cutOf("size-windows")))]);
+  domPlants.push(["ds18 lifting plant:size-picker turns ds16 red", async () => !pickerOk(cutOf("size-picker"))]);
 
   /* ds5 to ds8: the page's wheel */
   const wheelRun = async url => {

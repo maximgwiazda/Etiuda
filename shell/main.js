@@ -13202,11 +13202,18 @@ function sizeApply(win) {
       win.webContents.setZoomFactor(sizeNow() / 100);
   } catch { /* the window has gone */ }
 }
+/* Every window that draws the page's own look takes the size: the desk, the Quick replies window and its note. They are fixed-size
+   windows in shell pixels, so their dimensions follow the factor too (sizeScaled). */
+function sizeWindows() { return [deskWindow(), pickWin, pickNoteWin]; }
+function sizeScaled(o) {
+  const f = sizeNow() / 100;
+  return { width: Math.round(o.width * f), height: Math.round(o.height * f) };
+}
 /* A key's move is told to the page (tell), which shows its note; the page's own asks are answered and not echoed. */
 function sizeSet(pct, tell) {
   const to = sizeSnap(pct), win = deskWindow();
   if (to !== sizeNow()) patchWindowMeta({ size: to }); /* plant:size-keep */
-  sizeApply(win);
+  for (const w of sizeWindows()) sizeApply(w); /* plant:size-windows */
   try { if (tell && win && win.webContents && typeof win.webContents.send === "function") win.webContents.send("etiuda:size", to); } catch { /* the page has gone */ }
   return to;
 }
@@ -14471,12 +14478,14 @@ function showPickNote(pasted) {
         webSecurity: true, spellcheck: false },
     });
     pickNoteWin.setIgnoreMouseEvents(true);
+    pickNoteWin.webContents.on("dom-ready", () => { sizeApply(pickNoteWin); });
     pickNoteWin.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
     pickNoteWin.webContents.on("will-navigate", e => e.preventDefault());
   }
   const win = pickNoteWin;
   clearTimeout(pickNoteTimer);
-  win.setBounds({ x: at.x, y: at.y, width: Math.min(PICK_NOTE.width, at.width), height: PICK_NOTE.height });
+  const pn = sizeScaled(PICK_NOTE);
+  win.setBounds({ x: at.x, y: at.y, width: Math.min(pn.width, at.width), height: pn.height });
   win.webContents.once("did-finish-load", () => {
     if (win.isDestroyed()) return;
     win.showInactive();
@@ -14622,6 +14631,8 @@ function ensurePicker() {
       spellcheck: false },
   }, backdrop === "acrylic" ? { backgroundMaterial: "acrylic" } : {}));
   const win = pickWin;
+  win.webContents.on("dom-ready", () => { sizeApply(win); }); /* plant:size-picker */
+  win.webContents.on("did-finish-load", () => { sizeApply(win); });
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   win.webContents.on("will-navigate", e => e.preventDefault());
   countTouches(win.webContents, () => { pickTouches++; });
@@ -14830,12 +14841,12 @@ ipcMain.handle("etiuda:pick-put", (e) => {
 /* The reworder alone grows once its result stands, its top kept and its foot inside the work area. */
 ipcMain.on("etiuda:pick-grow", (e) => {
   if (!fromPicker(e) || !pickWin.isVisible() || !pickerWorks()) return;
-  const b = pickWin.getBounds();
-  if (b.height >= REWORD_TALL) return;
+  const b = pickWin.getBounds(), tall = sizeScaled({ width: 0, height: REWORD_TALL }).height;
+  if (b.height >= tall) return;
   let area = null;
   try { area = screen.getDisplayMatching(b).workArea; } catch { area = null; }
-  const y = area ? Math.max(area.y, Math.min(b.y, area.y + area.height - REWORD_TALL)) : b.y;
-  pickWin.setBounds({ x: b.x, y: y, width: b.width, height: REWORD_TALL });
+  const y = area ? Math.max(area.y, Math.min(b.y, area.y + area.height - tall)) : b.y;
+  pickWin.setBounds({ x: b.x, y: y, width: b.width, height: tall });
 });
 /* A card's Reword in the desk's own window: the same door, the same asks. */
 ipcMain.handle("etiuda:desk-reword", (e, a) => (fromEngine(e) && rewordWanted() ? deskReword.ask(rewordArg(a)).then(rewordShown) : { ok: false, why: fromEngine(e) ? rewordSwitchWhy() : "refused" })); /* plant:reword-switch-door-desk */
@@ -15007,7 +15018,7 @@ function pickWithClip(press, which, text, selected, editable) {
         try {
           const pt = screen.getCursorScreenPoint();
           area = screen.getDisplayNearestPoint(pt).workArea;
-          at = pickerPlace(pt, area, open.reword && open.selected && open.editable === true ? REWORD_SIZE : PICK_SIZE);
+          at = pickerPlace(pt, area, sizeScaled(open.reword && open.selected && open.editable === true ? REWORD_SIZE : PICK_SIZE));
         } catch (e) { console.error("etiuda: the pointer could not be read, so the picker is centred - " + e.message); }
         if (at) pickWin.setBounds(at);
         else pickWin.center();
@@ -15018,7 +15029,7 @@ function pickWithClip(press, which, text, selected, editable) {
         const asked = Promise.race([which, new Promise(done => setTimeout(done, CARET_WAIT_MS))]);
         return Promise.all([drawn, asked]).then(() => {
           pickShown = null;
-          if (pickTourAdd && at && area && !win.isDestroyed()) win.setBounds(pickerGrow(at, pickTourAdd, area));
+          if (pickTourAdd && at && area && !win.isDestroyed()) win.setBounds(pickerGrow(at, Math.round(pickTourAdd * sizeNow() / 100), area));
           if (!win.isDestroyed()) { win.show(); win.focus(); }
           /* Not waited for: the opening ends here, and the order, if it comes and is still wanted, paints the strip again. */
           if (orgOrder) orgOrder.then(order => {
