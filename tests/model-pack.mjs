@@ -3,7 +3,8 @@
  *   node tests/model-pack.mjs
  *
  * The export tool refuses a file whose sha256 is wrong and writes no ONNX under the model's name (m2).
- * A missing model packs the desk without the AI row (m4). A wrong model file fails the pack (m5).
+ * A missing model packs the desk without the AI row (m4), unless the pack is an installer, which refuses it unless
+ * ETIUDA_PACK_WITHOUT_MODEL=1 (m11). A wrong model file fails the pack (m5).
  * Both installer licence files carry the model attribution, the modification statement and the
  * Apache Licence 2.0, and still close on the trademark (m6). Nothing here downloads a weight or opens a window.
  */
@@ -12,8 +13,9 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { prepareEmbed } from "../tools/model.mjs";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import * as MODEL from "../tools/model.mjs";
+const { prepareEmbed, packsInstaller } = MODEL;
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const EXPORT = path.join(ROOT, "tools", "model-export", "export.py");
@@ -46,7 +48,7 @@ function notRun(what, why) {
   skipped++;
   console.log("  NOT RUN " + what + " (" + why + ")");
 }
-const EXPECTED = 20;
+const EXPECTED = 28;
 /* Where the pinned runtime is read from: the engine's own install, or MODEL_PACK_MODULES for the leg's own proof. */
 const MODULES = process.env.MODEL_PACK_MODULES || path.join(ROOT, "node_modules");
 
@@ -203,6 +205,66 @@ const packedAnyway = fs.existsSync(path.join(LAB, "dest-no-notice", "model", "mo
 check(/third-party notice is absent/.test(missingNotice) && !packedAnyway,
   "m5d a model with no third-party notice is refused and not copied: " + JSON.stringify(missingNotice.slice(0, 120))
   + " copied=" + packedAnyway);
+
+/* AN INSTALLER IS NOT PACKED WITHOUT THE MODEL UNLESS THE PACK SAYS SO (m11): a pack that is an installer refuses a missing
+   model naming the cure; the variable ships it without, saying so; a model present is packed whatever the variable says; a
+   pack that is not an installer is as it was. The tool's own file is driven, never the real packager. */
+const VAR = "ETIUDA_PACK_WITHOUT_MODEL";
+const readyPinDoc = JSON.parse(fs.readFileSync(readyPin, "utf8"));
+const runtimeDoc = JSON.parse(fs.readFileSync(runtimePin, "utf8")).files;
+async function packAs(mod, dest, extra) {
+  const said = [];
+  try {
+    const r = await mod.prepareEmbed(Object.assign({ dest, pin: readyPinDoc, log: line => said.push(line) }, extra));
+    return { r, said, err: "" };
+  } catch (error) { return { r: null, said, err: String((error && error.message) || error) }; }
+}
+const NONE = path.join(LAB, "no-such-model-11");
+/* The refusal as a whole: it throws, names each cure, and leaves the folder as it was. */
+async function refusalHolds(mod, tag) {
+  const dest = path.join(LAB, "dest-11-" + tag);
+  const got = await packAs(mod, dest, { modelDir: NONE, installer: true, env: {} });
+  return /ETIUDA_PACK_MODEL/.test(got.err) && /embed-pack/.test(got.err) && got.err.includes(VAR + "=1")
+    && !fs.existsSync(path.join(dest, "model")) && got.said.length === 0;
+}
+check(await refusalHolds({ prepareEmbed }, "a"),
+  "m11a an installer pack with no model and no variable is refused, naming ETIUDA_PACK_MODEL, embed-pack and " + VAR + "=1, and writes nothing");
+const optOut = await packAs({ prepareEmbed }, path.join(LAB, "dest-11-b"), { modelDir: NONE, installer: true, env: { [VAR]: "1" } });
+check(optOut.r && optOut.r.included === false && optOut.said.length === 1 && optOut.said[0].includes(WITHOUT) && optOut.said[0].includes(VAR)
+    && !fs.existsSync(path.join(LAB, "dest-11-b", "model")),
+  "m11b an installer pack with " + VAR + "=1 packs without the model and says so, naming the variable: " + JSON.stringify(optOut.said[0] || optOut.err));
+const withModel = await packAs({ prepareEmbed }, path.join(LAB, "dest-11-c"), { modelDir: readyModel, runtimeDir, runtimeFiles: runtimeDoc, installer: true, env: {} });
+const withBoth = await packAs({ prepareEmbed }, path.join(LAB, "dest-11-c2"), { modelDir: readyModel, runtimeDir, runtimeFiles: runtimeDoc, installer: true, env: { [VAR]: "1" } });
+const PACKED = /^the built-in model is packed, 1 model file\(s\) and 1 runtime file\(s\)$/;
+check(withModel.r && withModel.r.included === true && PACKED.test(withModel.said[0] || "") && fs.existsSync(path.join(LAB, "dest-11-c", "model", "model_q4.onnx"))
+    && withBoth.r && withBoth.r.included === true && PACKED.test(withBoth.said[0] || ""),
+  "m11c an installer pack with the model present packs it and says the model is packed, with the variable set or not: " + JSON.stringify(withModel.said[0] || withModel.err));
+const plain = await packAs({ prepareEmbed }, path.join(LAB, "dest-11-d"), { modelDir: NONE, env: {} });
+check(plain.r && plain.r.included === false && plain.said.length === 1 && plain.said[0] === WITHOUT,
+  "m11d a pack that is not an installer is as it was: a missing model is a success, said as before: " + JSON.stringify(plain.said[0] || plain.err));
+const badInstaller = await packAs({ prepareEmbed }, path.join(LAB, "dest-11-e"), { modelDir, pin: JSON.parse(fs.readFileSync(pinFile, "utf8")), installer: true, env: { [VAR]: "1" } });
+check(/checksum/.test(badInstaller.err) && !fs.existsSync(path.join(LAB, "dest-11-e", "model", "model_q4.onnx")),
+  "m11e the variable ships a pack without the model, never a model that is wrong: " + JSON.stringify(badInstaller.err.slice(0, 120)));
+const loose = [];
+for (const value of ["0", "", "true", "yes"]) loose.push((await packAs({ prepareEmbed }, path.join(LAB, "dest-11-f"), { modelDir: NONE, installer: true, env: { [VAR]: value } })).err !== "");
+check(loose.every(Boolean), "m11f only " + VAR + "=1 opts out: 0, empty, true and yes are each refused");
+const targetsOf = (...names) => names.map(name => ({ name }));
+const kinds = typeof packsInstaller === "function" ? [packsInstaller(targetsOf("nsis")), packsInstaller(targetsOf("deb", "AppImage")), packsInstaller(targetsOf("dir")),
+  packsInstaller(targetsOf("dir", "nsis")), packsInstaller(undefined), packsInstaller([])] : [];
+check(JSON.stringify(kinds) === "[true,true,false,true,true,true]",
+  "m11g electron-builder's targets: nsis, deb and AppImage are installers, dir alone is not, and a build that names none is read as one: " + JSON.stringify(kinds));
+/* THE PLANT: tools/model.mjs copied with its guard line lifted, and m11a's whole question put to it. */
+const modelText = fs.readFileSync(PACK, "utf8");
+const lifted = modelText.split("\n").map(l => l.includes("plant:model-guard") ? "/* plant:model-guard */" : l).join("\n");
+if (lifted === modelText) check(false, "m11p tools/model.mjs carries plant:model-guard");
+else if (process.env.ETIUDA_PLANTS === "off") notRun("m11p plant:model-guard lifted (ETIUDA_PLANTS=off)", "plants are switched off");
+else {
+  const planted = path.join(LAB, "plant", "tools");
+  fs.mkdirSync(planted, { recursive: true });
+  fs.writeFileSync(path.join(planted, "model.mjs"), lifted);
+  const mod = await import(pathToFileURL(path.join(planted, "model.mjs")).href);
+  check(!(await refusalHolds(mod, "p")), "m11p with plant:model-guard lifted an installer pack with no model and no variable goes through, so m11a turns red");
+}
 
 function licenceClosing(name) {
   const text = fs.readFileSync(path.join(ROOT, "shell", name), "utf8").replace(/^\uFEFF/, "");

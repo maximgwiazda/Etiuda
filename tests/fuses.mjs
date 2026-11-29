@@ -31,7 +31,7 @@ import { SIGNING_VARS } from '../tools/sellable.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 16;
+const EXPECTED = 19;
 
 let asserted = 0, failed = 0;
 const notRun = [];
@@ -189,10 +189,13 @@ try {
     fs.mkdirSync(path.join(ASAR_SRC, 'shell'), { recursive: true });
     fs.writeFileSync(path.join(ASAR_SRC, 'shell', 'etiuda.ico'), 'a stub picture');
     await require('@electron/asar').createPackage(ASAR_SRC, ASAR);
-    const pack = (name, file, noCaret) => {
-      const env = { ...process.env, ETIUDA_DIST: path.join(TMP, 'out-' + name) };
+    /* The lab has no model and an installer is refused without one unless the pack says so (tools/model.mjs), so each pack carries
+       the variable but the one that holds the refusal; ETIUDA_PACK_MODEL points at nothing so a model on this machine is never read. */
+    const pack = (name, file, noCaret, noVar) => {
+      const env = { ...process.env, ETIUDA_DIST: path.join(TMP, 'out-' + name), ETIUDA_PACK_MODEL: path.join(TMP, 'no-model') };
       delete env.FUSES_LAB_PROGRAM;
       delete env.FUSES_LAB_NO_CARET;
+      if (noVar) delete env.ETIUDA_PACK_WITHOUT_MODEL; else env.ETIUDA_PACK_WITHOUT_MODEL = '1';
       if (file) env.FUSES_LAB_PROGRAM = file;
       if (noCaret) env.FUSES_LAB_NO_CARET = '1';
       env.FUSES_LAB_ASAR = ASAR;
@@ -210,6 +213,22 @@ try {
     /* The caret helper is skipped where the C# compiler is missing (electron-builder.js), so the installer is refused. */
     check(e.status === 1 && /caret\.exe is missing, so the picker would only copy/.test(e.out),
       '5d the step refuses a build whose fuses are as asked but which carries no caret helper, exit ' + e.status);
+    /* The built-in model: an installer pack without it and without the variable is refused before electron-builder runs. */
+    const refused = r => r.status === 1 && /ETIUDA_PACK_MODEL/.test(r.out) && /embed-pack/.test(r.out) && /ETIUDA_PACK_WITHOUT_MODEL=1/.test(r.out)
+      && !fs.existsSync(path.join(TMP, 'out-no-model', 'etiuda-lab-setup.exe'));
+    const f = pack('no-model', good, false, true);
+    check(refused(f), '5e the step refuses an installer pack with no model and no variable, naming the cure, and builds nothing, exit ' + f.status);
+    check(a.status === 0 && /model: the desk ships without the built-in model/.test(a.out) && /ETIUDA_PACK_WITHOUT_MODEL/.test(a.out),
+      '5f with the variable the step packs and says the desk ships without the model: ' + JSON.stringify((a.out.match(/model: [^\r\n]*/) || [''])[0]));
+    if (process.env.ETIUDA_PLANTS === 'off') skip('5g, plant:model-guard-pack lifted (ETIUDA_PLANTS=off)', 1);
+    else {
+      const stepFile = path.join(LAB, 'tools', 'package.mjs'), stepText = fs.readFileSync(stepFile, 'utf8');
+      const lifted = stepText.split('\n').map(l => l.includes('plant:model-guard-pack') ? "await prepareEmbed({ dest: join(DIST, '.embed') }); /* plant:model-guard-pack */" : l).join('\n');
+      fs.writeFileSync(stepFile, lifted);
+      const g = lifted === stepText ? { status: -1, out: '' } : pack('no-model-planted', good, false, true);
+      fs.writeFileSync(stepFile, stepText);
+      check(lifted !== stepText && !refused(g), '5g with plant:model-guard-pack lifted the step no longer refuses a pack with no model, so 5e turns red, exit ' + g.status);
+    }
   }
 } catch (e) {
   failed++;

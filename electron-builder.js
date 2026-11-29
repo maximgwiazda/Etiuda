@@ -29,8 +29,8 @@ const LINUX_ICONS = path.resolve(output, ".linux-icons");
 // packing (tools/dictionaries.mjs says why they are not in this tree), and copied whole into
 // resources/dictionaries, outside the asar, where the shell finds them by process.resourcesPath.
 const LINUX_DICTIONARIES = path.resolve(output, ".dictionaries");
-// The built-in model and its runtime, outside the archive. tools/model.mjs fills this folder, or
-// leaves it without a model when the files are not on the machine. Both desks copy it to resources/embed.
+// The built-in model and its runtime, outside the archive. tools/model.mjs fills this folder. Without the model an installer
+// is refused unless ETIUDA_PACK_WITHOUT_MODEL=1; a --dir pack leaves it empty. Both desks copy it to resources/embed.
 const EMBED = path.resolve(output, ".embed");
 function linuxIcons() {
   const ico = fs.readFileSync(path.join(__dirname, "shell", "etiuda.ico"));
@@ -227,8 +227,8 @@ module.exports = sellerAddress.sellerConfig(testService.testServiceConfig({
       console.log(signinSecret.signinSecretStep(process.env, output));
       console.log(testService.testServiceStep(process.env, __dirname, plat));
       console.log(sellerAddress.sellerStep(process.env, module.exports.directories.buildResources));
-      const { prepareEmbed } = await import("./tools/model.mjs");
-      await prepareEmbed({ dest: EMBED, platform: plat === "linux" ? "linux" : "win32" });
+      const { prepareEmbed, packsInstaller } = await import("./tools/model.mjs");
+      await prepareEmbed({ dest: EMBED, platform: plat === "linux" ? "linux" : "win32", installer: packsInstaller(context.targets) }); /* plant:model-guard-hook */
     }
   },
   // THE NSIS THAT COMPILES THE INSTALLER. Without this key electron-builder 26 uses its legacy NSIS 3.04, whose stub,

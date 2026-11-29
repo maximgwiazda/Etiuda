@@ -297,7 +297,8 @@ function shellLaunch(who, exe, args, options) {
 /* The environment for a build a gate makes: process.env less the signing routes and key passwords
    (listed once, in tools/sellable.mjs), so a gate never signs or signs in; `extra` is laid over it. */
 function unsignedEnv(extra) {
-  return Object.assign(require("../tools/sellable.mjs").withoutSigning(process.env), extra || {});
+  /* A build a gate makes ships nothing, so it may pack without the built-in model (tools/model.mjs refuses an installer without it otherwise). */
+  return Object.assign(require("../tools/sellable.mjs").withoutSigning(process.env), { ETIUDA_PACK_WITHOUT_MODEL: "1" }, extra || {});
 }
 
 /* ---- THE DESK LOCK, the second half of board item 467 --------------------------------------

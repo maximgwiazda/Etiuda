@@ -107,6 +107,7 @@ jobs:
         shell: bash
         env:
           OLD_SHA: ${{ inputs.old_sha }}
+          ETIUDA_PACK_WITHOUT_MODEL: "1"
         run: |
           git worktree add "$RUNNER_TEMP/old" "$OLD_SHA"
           cd "$RUNNER_TEMP/old"
