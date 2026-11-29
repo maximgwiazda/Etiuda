@@ -24,7 +24,7 @@ E.ensureOutputs();
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ENGINE_URL = "file:///" + path.join(ROOT, "engine", "etiuda.html").replace(/\\/g, "/");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 40;
+const EXPECTED = 43;   /* before the Catalog & data panels: 40 */
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -583,6 +583,81 @@ try {
     const htmlPath = path.join(lab, "ec-whose-wrap.html");
     if (await buildLiftedHtml("src/template.html", "ec-whose-wrap", htmlPath) < 0) return false;
     return !sf12narrowOk(await sf12narrow("file:///" + htmlPath.replace(/\\\\/g, "/")));
+  }]);
+
+  /* sf30, sf31: the Library's Catalog & data page drawn as panels, the catalogs' columns the panel's own. At the desk's narrowest
+     window (546 px) nothing leaves its panel and the page never scrolls sideways, on a team, alone and with nothing loaded, in both
+     themes; at 1280 each column heading starts where that column's cells start in every row. The host is a stub listing invented files. */
+  const catDataRun = async (url, kase, theme, width) => {
+    const ctx = await browser.createBrowserContext();
+    const page = await ctx.newPage();
+    await page.setViewport({ width, height: 860, deviceScaleFactor: 1 });
+    await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
+    await page.evaluateOnNewDocument((kase, theme) => {
+      let desk = { eTourDone_v3: "1", eTourInvite_v3: "1", eFirstSigninSeen: "1", eAgent: "Bench Agent", eNameAsked: "1", eTheme: theme, eUiLang: "en", eStill: "1" };
+      const now = Date.now(), d = 86400000, P = "sha256:" + "a".repeat(64);
+      const files = kase === "empty" ? [] : [
+        { name: "Returns and refunds with a long name.ec", mtime: now - 2 * d, cards: 96, macros: 140, intents: 31, cats: 7, rev: 14, edition: "2026-11-27", id: "c-returns", sha: P, leadSigned: kase === "team" },
+        { name: "Weekend notes.ec", mtime: now - 5 * d, cards: 11, macros: 14, intents: 4, cats: 2, rev: 3, id: "c-weekend", sha: "sha256:" + "b".repeat(64) }];
+      const content = kase === "team" ? { team: "North quay", told: true, private: ["c-weekend"], listed: ["c-returns"], teamCatalogPins: [P] } : null;
+      window.E_HOST = {
+        deskRead: () => JSON.stringify(desk), deskSave: t => { desk = JSON.parse(t); return true; }, deskWrite: t => { desk = JSON.parse(t); return Promise.resolve(true); },
+        deskPatch: (t, n) => { const p = JSON.parse(t); Object.keys(p).forEach(k => { if (p[k] === null) delete desk[k]; else desk[k] = p[k]; }); return n ? true : Promise.resolve(true); },
+        onDeskSynced: () => {}, catalogFolder: "D:\\Shared catalogs\\Etiuda\\a folder with a long name for the narrow window",
+        catalogFiles: () => Promise.resolve(files), branchIdentity: () => Promise.resolve(null), openCatalogFolder: () => Promise.resolve(true),
+        teamJoin: op => Promise.resolve(op === "content" ? content : { sealed: null, join: null, leads: [] })
+      };
+    }, kase, theme);
+    await seatPage(page);
+    if (kase !== "empty") await E.seedCatalog(page, SAMPLE);
+    await page.goto(url || ENGINE_URL, { waitUntil: "load", timeout: 60000 });
+    await page.waitForFunction(() => !!document.getElementById("settingsBtn"), { timeout: 30000 });
+    if (await page.$("#ecYes")) { await page.click("#ecYes"); await page.waitForNavigation({ waitUntil: "load", timeout: 15000 }).catch(() => null); }
+    await sleep(1500);
+    await page.evaluate(() => { document.querySelectorAll("body > .bub").forEach(x => x.remove()); openManage(); });
+    await sleep(600);
+    await page.evaluate(() => { const b = document.querySelector('.sx-sec[data-lm="data"]'); if (b) b.click(); });
+    await sleep(1500);
+    const r = await page.evaluate(() => {
+      const sec = document.querySelector('details.manage-sec[data-mg="data"]'), pane = document.getElementById("libPage");
+      if (!sec || !pane) return { missing: true };
+      const panelOf = el => el.closest(".ec-pn") || el.closest(".sx-card");
+      const out = [];
+      sec.querySelectorAll("button, input, code.open-folder, .ec-key, .ec-who").forEach(el => {
+        const b = el.getBoundingClientRect();
+        if (!b.width || !b.height) return;
+        const p = panelOf(el).getBoundingClientRect();
+        if (b.right > p.right + 0.5 || b.left < p.left - 0.5) out.push((el.textContent || el.className).trim().slice(0, 30) + " " + Math.round(b.left) + ".." + Math.round(b.right) + " in " + Math.round(p.left) + ".." + Math.round(p.right));
+      });
+      const root = document.documentElement;
+      const cols = [...sec.querySelectorAll(".ec-pn")].map(pn => {
+        const heads = [...pn.querySelectorAll(".ec-cols > span")].map(s => s.getBoundingClientRect().left);
+        const cells = [...pn.querySelectorAll(".ec-row")].map(r => [".ec-name", ".ec-edn", ".ec-cnt"].map(s => { const c = r.querySelector(s); return c && c.getBoundingClientRect().width ? c.getBoundingClientRect().left : null; }));
+        return { heads, cells };
+      });
+      const names = [...sec.querySelectorAll(".ec-row .ec-name")].map(n => Math.round(n.getBoundingClientRect().width)).filter(w => w > 0);
+      return { panels: sec.querySelectorAll(".ec-pn").length, rows: sec.querySelectorAll(".ec-row").length, out, name: names.length ? Math.min(...names) : null,
+        doc: [root.scrollWidth, root.clientWidth], pane: [pane.scrollWidth, pane.clientWidth], cols };
+    });
+    await ctx.close();
+    return r;
+  };
+  const catDataNarrowOk = r => !r.missing && r.panels >= 2 && r.out.length === 0 && r.doc[0] <= r.doc[1] && r.pane[0] <= r.pane[1] && (r.name == null || r.name >= 120);
+  const catDataColsOk = r => !r.missing && r.cols.length >= 2 && r.cols.filter(c => c.heads.length).every(c => c.heads.length >= 3
+    && c.cells.filter(x => x.every(v => v != null)).length >= 1 && c.cells.every(x => x.every((v, i) => v == null || Math.abs(v - c.heads[i]) <= 1)));
+  {
+    const narrow = [];
+    for (const kase of ["team", "alone", "empty"]) for (const theme of ["dark", "light"]) narrow.push([kase + " " + theme, await catDataRun("", kase, theme, 546)]);
+    check(narrow.every(([, r]) => catDataNarrowOk(r)),
+      "sf30a at 546 px Catalog & data is drawn as panels, every control stays inside its panel, every catalog's name keeps 120 px or more, and neither the document nor the page pane scrolls sideways, on a team, alone and with nothing loaded, dark and light",
+      narrow.filter(([, r]) => !catDataNarrowOk(r)));
+    const wide = await catDataRun("", "team", "dark", 1280);
+    check(catDataColsOk(wide), "sf31a at 1280 px each catalog panel's column headings start where that column's cells start in every row, on a team", wide.cols);
+  }
+  domPlants.push(["sf30b lifting plant:ec-panel-fold turns sf30a red", async lab => {
+    const htmlPath = path.join(lab, "ec-panel-fold.html");
+    if (await buildLiftedHtml("src/template.html", "ec-panel-fold", htmlPath) < 0) return false;
+    return !catDataNarrowOk(await catDataRun("file:///" + htmlPath.replace(/\\/g, "/"), "team", "dark", 546));
   }]);
 
   for (const [label, fn] of domPlants) {
