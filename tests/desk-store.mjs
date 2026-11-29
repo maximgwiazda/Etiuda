@@ -12,7 +12,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-store-plants-"));
-const EXPECTED = 62;
+const EXPECTED = 69;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -182,10 +182,11 @@ function computer(world, label, o) {
   }, relay: relayIo(world.R, world.relaySent, me), me, url: "https://relay.test/relay/v1", rand: n => crypto.randomBytes(n), ask: () => said.push("asked"), say: () => said.push("said") });
   /* `lost` kept from a paused answer until a look is on, as the shell keeps it; `removed` (the store and why this computer was taken
      off) kept until a look is on, which only the person's own on brings. */
-  const self = { label, me, sealed, said, lost: "", removed: "", look: async more => {
-    const l = await ST.storeLook(Object.assign(io(), { lost: self.lost, removed: self.removed }, more));
+  const self = { label, me, sealed, said, lost: "", removed: "", listed: "", look: async more => {
+    const l = await ST.storeLook(Object.assign(io(), { lost: self.lost, removed: self.removed, listed: self.listed }, more));
     self.lost = l.state === "paused" && typeof l.lost === "string" ? l.lost : l.state === "on" ? "" : self.lost;
     self.removed = l.state === "paused" && typeof l.removed === "string" ? l.removed : l.state === "on" ? "" : self.removed;
+    if (l.state === "on" && typeof l.listed === "string") self.listed = l.listed;
     return l;
   } };
   return self;
@@ -473,8 +474,12 @@ async function main() {
     const openB = lb.state === "on" ? await opens(w.R, lb.keys.rt, b.me, lb.store) : "off";
     const openC = lc.state === "on" ? await opens(w.R, lc.keys.rt, c.me, lc.store) : "off";
     const listed = la.keys ? listedAt(w, la.keys.rt) : [];
-    const ok = la.state === "on" && lb.state === "on" && !first && lc.state === "on" && openB === "open" && openC === "open" && listed.length === 3;
-    return { ok, detail: brief({ b: lb.state + "/" + (lb.why || ""), c: lc.state + "/" + (lc.why || ""), openB, openC, listed: listed.length }) };
+    /* The first computer's roster names the others only at its next look: until then their blobs are not its to take. */
+    const before = (la.keys && la.keys.devices || []).length;
+    w.R.clock.now += 1000;
+    const la2 = await a.look(), after = (la2.keys && la2.keys.devices || []).length;
+    const ok = la.state === "on" && lb.state === "on" && !first && lc.state === "on" && openB === "open" && openC === "open" && listed.length === 3 && before === 1 && la2.state === "on" && after === 3;
+    return { ok, detail: brief({ b: lb.state + "/" + (lb.why || ""), c: lc.state + "/" + (lc.why || ""), openB, openC, listed: listed.length, aRosterFirst: before, aRosterNext: after }) };
   }
   /* E8: sync turned on over the ended mark: this computer's new key file written, and the folder's read back not answered. The answer still
      names the store it wrote as made, with its keys, so the next look, handed that name as the shell hands it, asks the service to grant
@@ -711,9 +716,9 @@ async function main() {
     w.R.clock.now += 1000;
     const l3 = await a.look({ fresh: true });
     const openA = await openOf(w, a, l3);
-    const ok = l1.state === "paused" && l1.why === "taken-off" && l1.removed === la.keys.rt + ":taken-off" && kept && l2.state === "paused" && l2.why === "taken-off" && quiet
+    const ok = l1.state === "paused" && l1.why === "taken-off" && l1.removed === ST.storeTag(la.keys.rt) + ":taken-off" && kept && l2.state === "paused" && l2.why === "taken-off" && quiet
       && l3.state === "on" && openA === "open" && listedAt(w, la.keys.rt).indexOf(a.me.id) > -1;
-    return { ok, detail: brief({ l1: l1.state + "/" + (l1.why || ""), removed: l1.removed === la.keys.rt + ":taken-off", kept, l2: l2.state + "/" + (l2.why || ""), quiet, l3: l3.state + "/" + (l3.why || ""), openA }) };
+    return { ok, detail: brief({ l1: l1.state + "/" + (l1.why || ""), removed: l1.removed === ST.storeTag(la.keys.rt) + ":taken-off", kept, l2: l2.state + "/" + (l2.why || ""), quiet, l3: l3.state + "/" + (l3.why || ""), openA }) };
   }
   /* RLb: a key the relay adds by itself (no enrolment S signed, or one signed by another key) is on no computer's roster; and were it on
      one, a blob it sealed without K does not open, while the same blob from a listed computer sealed under K does. */
@@ -763,6 +768,52 @@ async function main() {
       && said.join() === "capped,taken-off" && again === 0;
     return { ok, detail: brief({ cap: cap.line + "/" + cap.why + "/" + cap.on, other: other.line + "/" + other.why + "/" + other.on, said, again }) };
   }
+  /* RLf: a computer taken off whose sync a policy holds on: the policy stands for the person's On, so its next look enrols it again (with
+     on) and it opens, though nobody pressed On; a computer whose policy holds nothing stays off. */
+  async function heldOnScene() {
+    const w = worldOf("microsoft"), a = computer(w, "a"), b = computer(w, "b");
+    const la = await a.look(); w.R.clock.now += 1000;
+    await b.look(); w.R.clock.now += 1000;
+    const rows = w.R.stores.get(la.keys.rt);
+    rows.put("gone:" + a.me.id, { pub: a.me.pub, desk: a.me.desk, at: w.R.clock.now, ord: 1, cap: true });
+    rows.del("dev:" + a.me.id);
+    const l1 = await a.look();
+    w.R.clock.now += 1000;
+    const l2 = await a.look({ heldOn: true });
+    const openA = await openOf(w, a, l2);
+    const ok = l1.state === "paused" && l1.why === "capped" && l2.state === "on" && openA === "open" && listedAt(w, la.keys.rt).indexOf(a.me.id) > -1 && a.removed === "";
+    return { ok, detail: brief({ l1: l1.state + "/" + (l1.why || ""), held: l2.state + "/" + (l2.why || ""), openA, removedKept: a.removed }) };
+  }
+  /* RLg: a list behind the last this computer took of the store (a relay answering an older revision) is not taken: paused as the relay
+     not answering; the same revision or a later one is. */
+  async function behindScene() {
+    const w = worldOf("microsoft"), a = computer(w, "a"), b = computer(w, "b");
+    await a.look(); w.R.clock.now += 1000;
+    await b.look(); w.R.clock.now += 1000;
+    const la = await a.look(), last = Number(String(a.listed).split(":")[1]);
+    const relay = relayIo(w.R, w.relaySent, a.me), back = by => ({ relay: Object.assign({}, relay, { enrol: async (k, c, on) => { const r = await relay.enrol(k, c, on); return r.ok ? Object.assign({}, r, { rev: r.rev - by }) : r; } }) });
+    w.R.clock.now += 1000;
+    const older = await a.look(back(1));
+    w.R.clock.now += 1000;
+    const same = await a.look();
+    const ok = la.state === "on" && last > 0 && older.state === "paused" && older.why === "relay" && same.state === "on" && Number(String(a.listed).split(":")[1]) >= last;
+    return { ok, detail: brief({ last, older: older.state + "/" + (older.why || ""), same: same.state }) };
+  }
+  /* RLh: a list that does not name this computer as S signed its enrolment (the relay leaving it out, or its entry's signature not S's) is
+     not taken: paused as the relay not answering. */
+  async function notListedScene() {
+    const w = worldOf("microsoft"), a = computer(w, "a"), b = computer(w, "b");
+    await a.look(); w.R.clock.now += 1000;
+    await b.look(); w.R.clock.now += 1000;
+    const relay = relayIo(w.R, w.relaySent, a.me);
+    const drop = { relay: Object.assign({}, relay, { enrol: async (k, c, on) => { const r = await relay.enrol(k, c, on); return r.ok ? Object.assign({}, r, { keys: r.keys.filter(e => e.id !== a.me.id) }) : r; } }) };
+    const forge = { relay: Object.assign({}, relay, { enrol: async (k, c, on) => { const r = await relay.enrol(k, c, on); return r.ok ? Object.assign({}, r, { keys: r.keys.map(e => (e.id === a.me.id ? Object.assign({}, e, { sig: "0".repeat(128) }) : e)) }) : r; } }) };
+    const left = await a.look(drop); w.R.clock.now += 1000;
+    const forged = await a.look(forge); w.R.clock.now += 1000;
+    const plainLook = await a.look();
+    const ok = left.state === "paused" && left.why === "relay" && forged.state === "paused" && forged.why === "relay" && plainLook.state === "on";
+    return { ok, detail: brief({ leftOut: left.state + "/" + (left.why || ""), forged: forged.state + "/" + (forged.why || ""), then: plainLook.state }) };
+  }
   /* RLd: the byte forms this computer signs are the relay's own (relay/core.cjs enrolBytes and leaveBytes). */
   async function bytesScene() {
     const key = { id: "k-0123456789abcdef", pub: "a".repeat(64), desk: "k-fedcba9876543210" }, rt = "3".repeat(32), t = T0;
@@ -789,10 +840,13 @@ async function main() {
     ["RLc", oldDeskScene, "an older desk's whole list naming only itself takes nobody off: the others stay listed, on and open"],
     ["RLd", bytesScene, "the enrolment and leave byte forms this computer signs are the relay's own"],
     ["RLe", removedRowScene, "a removal shows as the row's removed line, its cause cap or other, the switch off; said once; never tried again by itself"],
+    ["RLf", heldOnScene, "a computer taken off whose sync a policy holds on enrols again at its next look and opens, the policy standing for the person's On"],
+    ["RLg", behindScene, "a relay list behind the last this computer took is not taken (paused, as the relay not answering); the same or a later one is"],
+    ["RLh", notListedScene, "a relay list not naming this computer as S signed it, left out or with a forged entry, is not taken (paused, as the relay not answering)"],
     ["R7", againScene, "a look that failed for a passing reason is tried again at growing gaps, seven times in a little over two hours, then not; on, ended or a refusal never"],
     ["E8", madeUnreadScene, "sync turned on over the ended mark, the new key file written and its read back unanswered: the answer names the store written as made, and the next look grants it as a replacement and makes it, on that store"],
     /* E6, before the relay's list: "two computers enrolling from one read of the folder: the second, refused as replay-rev, neither says on nor is kept enrolled nor takes the first off; the first enrols again over the folder at its next look and opens, and the second's next look enrols over it and opens" */
-    ["E6", enrolRaceScene, "two computers enrolling after one read of the folder: each enrols itself at the relay, both say on and open, and the relay lists all three"],
+    ["E6", enrolRaceScene, "two computers enrolling after one read of the folder: each enrols itself at the relay, both say on and open, and the relay lists all three; the first computer's roster names them at its next look, silent for one look interval"],
     /* W6, before the relay's list: "a second computer's enrolment failing at the folder's write or the relay's list (refused, the process ended there, or the relay's answer lost): the next look enrols it and it opens a session, and a third computer enrols after it" */
     ["W6", enrolFaultScene, "a second computer's enrolment at the relay failing (refused, the process ended there, or the relay's answer lost): the next look enrols it and it opens a session, and a third computer enrols after it"],
     ["G1", grantRefusedScene, "a key file of another store in the folder, refused by the service as another person's, leaves this computer's sealed copy its own; granted, the folder's store is kept"],
@@ -874,6 +928,10 @@ async function main() {
     ["keep-granted", "G1", lift("keep-granted"), "the folder's keys are never sealed here once granted"],
     ["say-removed", "RLe", lift("say-removed"), "a removal is never said"],
     ["row-removed", "RLe", lift("row-removed"), "a removal shows as a refusal tried again, the switch on"],
+    ["held-on", "RLf", lift("held-on"), "a policy holding sync on never stands for the person's On, so the computer stays off for good"],
+    ["roster-behind", "RLg", lift("roster-behind"), "a list behind the last taken is taken"],
+    ["roster-mine", "RLh", lift("roster-mine"), "a list not naming this computer is taken as on"],
+    ["refused taken as on", "RLa", swap("  if (!e || !e.ok) {", "  if (false) {"), "a refused enrolment counted as on, so the reason a computer was taken off is never said"],
   ];
   for (const [name, id, change, what] of PLANTS) {
     const line = "p " + id + " " + name + " in a copy of shell/sync/store.cjs turns " + id + " red (" + what + "), and the product file is never written";

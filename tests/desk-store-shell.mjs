@@ -23,7 +23,7 @@ const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 const MAIN = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 277;
+const EXPECTED = 281;
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-store-shell-"));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -3157,6 +3157,8 @@ async function offFirstLookScene(src) {
   return { ok, detail: brief({ everywhere, here }) };
 }
 
+/* A store as the desk's own state names it (store.cjs storeTag): never its relay team id in the clear. */
+const tagOf = rt => crypto.createHash("sha256").update("etiuda-store-tag\n" + rt, "utf8").digest("hex").slice(0, 32);
 /* (rm1) THE RELAY TOOK THIS COMPUTER OFF (here at the cap): the store's channel is told removed at its hello. It stops, the sync state and
    the mirror kept; one look says why (the row's removed line, its cause, said once, store.json keeping it); the next renewal's look asks
    the relay nothing; On here enrols it again, and it syncs. */
@@ -3184,9 +3186,37 @@ async function removedChannelScene(src) {
   if (f3) await f3;
   const back = T.get().storeNow, after = storeJson(UD) || {};
   const ok = !!n && n.state === "paused" && n.why === "capped" && view.line === "removed" && view.why === "cap" && view.on === false && view.say === "capped"
-    && kept.removed === rt + ":capped" && stopped && mirror && quiet && !!back && back.state === "on" && !!rows.get("dev:" + me.id) && !after.removed && T.storeView().line === "on";
-  return { ok, detail: brief({ look: n && n.state + "/" + n.why, line: view.line + "/" + view.why + "/" + view.on, say: view.say, kept: kept.removed === rt + ":capped", stopped, mirror, quiet,
+    && kept.removed === tagOf(rt) + ":capped" && kept.removed.indexOf(rt) < 0 && stopped && mirror && quiet && !!back && back.state === "on" && !!rows.get("dev:" + me.id) && !after.removed && T.storeView().line === "on";
+  return { ok, detail: brief({ look: n && n.state + "/" + n.why, line: view.line + "/" + view.why + "/" + view.on, say: view.say, kept: kept.removed === tagOf(rt) + ":capped", stopped, mirror, quiet,
     back: back && back.state, enrolled: !!rows.get("dev:" + me.id), clearedAfter: !after.removed, lineAfter: T.storeView().line }) };
+}
+
+/* (rm2) A POLICY HOLDING SYNC ON STANDS FOR THE PERSON'S ON: a managed computer (PersonalStore on), taken off at the cap, whose switch the
+   person cannot move, enrols again at its next renewal's look and syncs; nothing is left kept as removed. */
+async function removedHeldScene(src) {
+  const r = await renewScene(src, { boot: { policyText: regText({ PersonalStore: "on" }) } }), T = r.shell.T, w = r.world, UD = r.shell.UD, me = r.me;
+  const rt = w.file ? JSON.parse(w.file).rt : "", rows = w.R.stores.get(rt);
+  const held = T.storeView().held === true;
+  rows.put("gone:" + me.id, Object.assign({}, rows.get("dev:" + me.id), { at: w.R.clock.now, ord: 1, cap: true }));
+  rows.del("dev:" + me.id);
+  T.storeState().removed = tagOf(rt) + ":capped";
+  await T.signinRenewNow();
+  const f = T.get().storeFlight;
+  if (f) await f;
+  const n = T.get().storeNow, kept = storeJson(UD) || {};
+  const ok = !!rt && held && !!n && n.state === "on" && !!rows.get("dev:" + me.id) && !kept.removed && T.storeView().line === "on";
+  return { ok, detail: brief({ held, look: n && n.state + "/" + n.why, enrolled: !!rows.get("dev:" + me.id), removedKept: kept.removed || "", line: T.storeView().line }) };
+}
+/* (rm3) A SIGN OUT LETS GO OF A REMOVAL: store.json keeps no removed once the person signs out, so the next sign-in's look asks again. */
+async function removedSignoutScene(src) {
+  const r = await renewScene(src), T = r.shell.T, w = r.world, UD = r.shell.UD;
+  const rt = w.file ? JSON.parse(w.file).rt : "";
+  T.storeState().removed = tagOf(rt) + ":capped";
+  const before = T.storeState().removed === tagOf(rt) + ":capped";
+  T.signinOutNow();
+  const after = storeJson(UD) || {};
+  const ok = !!rt && before && !after.removed;
+  return { ok, detail: brief({ keptBefore: before, keptAfter: after.removed || "" }) };
 }
 
 /* (z6) A LOOK MORE THAN AN HOUR AFTER THE LAST SIGN-IN RENEWS IT FIRST: the service grants a store only to a desk it saw sign in within
@@ -3336,6 +3366,8 @@ const LEGS = [
   ["d4h", leaveScene, "This computer leaves the store's list: the relay withdraws its key by this computer's own signed leave, the folder's file left as it was, no grant asked, nothing left owed"],
   /* d4i, before the relay's list: "the relay not reached at This computer: the folder's file leaves it out at once, the keys kept sealed as owed, and the next seated renewal has the relay withdraw it" */
   ["d4i", leaveOwedScene, "the relay not reached at This computer: the keys kept sealed as owed, the folder's file left as it was, and the next seated renewal has the relay withdraw it, no grant asked"],
+  ["rm2", removedHeldScene, "a managed computer whose policy holds sync on, taken off at the cap, enrols again at its next renewal's look and syncs, nothing kept as removed"],
+  ["rm3", removedSignoutScene, "a sign out lets go of a removal kept in store.json"],
   ["rm1", removedChannelScene, "the relay takes this computer off: its channel, told removed, stops with the sync state and mirror kept; one look says why, once, and keeps it; the next renewal asks the relay nothing; On here enrols it again"],
   ["d4j", roomSeatScene, "the row says full once a write is refused as team-size and on once one is taken, and no seat where the renewal is refused for want of one; a freed seat is the sign-in's"],
   ["d4k", endNeverScene, "a store/end refused as malformed (400) ends the retry: Only on this computer., nothing owed, one line in the trace, no renewal posts it again"],
@@ -3475,6 +3507,8 @@ const PLANTS = [
   ["d4h", swap("  if (leaving) await storeLeaveNow(cert); /* plant:store-leave */\n", ""), "This computer leaves nothing"],
   ["d4h", swap("relay: { leave: k => storeRelayLeave(k, me) } });", "relay: { leave: async () => ({ ok: true }) } });"), "the leave never reaches the relay, and is taken as done"],
   ["rm1", swap("      onRemoved: () => { storeSyncStop(); storeTurn(); }, /* plant:store-on-removed */\n", ""), "a removal neither stops the channel nor says why"],
+  ["rm2", swap("    heldOn: pol.held === true && pol.on === true }; /* plant:store-held-on */", "    heldOn: false }; /* plant:store-held-on */"), "a held policy never stands for the person's On, so the computer stays off for good"],
+  ["rm3", swap("  if (storeState().removed) { storeState().removed = \"\"; storeSave(); } /* plant:signout-removed */\n", ""), "a removal kept across a sign out"],
   ["rm1", swap("  if (removed !== (storeState().removed || \"\")) { storeState().removed = removed; storeSave(); } /* plant:store-removed-kept */\n", ""), "a removal forgotten, so the next look enrols again"],
   ["d4i", swap("  if (r.said === \"renewed\") { storeLeaveNow(null); storeTurn(); } /* plant:store-renew */", "  if (r.said === \"renewed\") { storeTurn(); } /* plant:store-renew */"), "the owed leave is never tried again"],
   ["m1", swap("  if (mark) storeMarkOwe(keys.rt, mark); /* plant:store-mark-owe */\n", ""), "a failed mark write is not kept owed, so the row says off"],
