@@ -1459,7 +1459,8 @@ UI_STRINGS.pl={
   "Leave and join":"Opuść i dołącz",
   "This desk is on another team, and keeps to one team at a time. The invitation was not used, and nothing changed.":"To stanowisko jest w innym zespole i należy do jednego zespołu naraz. Zaproszenia nie użyto i nic się nie zmieniło.",
   "The organisation's IT sets this desk's team, so this desk stays on it. The invitation was not used, and nothing changed.":"Zespół tego stanowiska ustawia dział IT organizacji, więc stanowisko w nim zostaje. Zaproszenia nie użyto i nic się nie zmieniło.",
-  "This desk's request to its current team has not been taken back at the relay yet. Once it has, open this invitation again.":"Prośba tego stanowiska do obecnego zespołu nie została jeszcze cofnięta w przekaźniku. Gdy to się stanie, proszę otworzyć to zaproszenie ponownie.",
+  "This desk's request to its current team is still being taken back at the relay. Once it is, open this invitation again.":"Prośba tego stanowiska do obecnego zespołu jest jeszcze cofana w przekaźniku. Gdy to się skończy, proszę otworzyć to zaproszenie ponownie.",
+  "This desk is still asking to join {LEAD}'s team. Cancel that request in Settings, then open this invitation again.":"To stanowisko wciąż prosi o przyjęcie do zespołu osoby {LEAD}. Proszę cofnąć tę prośbę w Ustawieniach, a potem otworzyć to zaproszenie ponownie.",
   // The sign-in (board 980): the copywriter's words.
   "Account":"Konto",
   "Who is signed in on this computer, and your name.":"Kto jest zalogowany na tym komputerze, oraz imię agenta.",

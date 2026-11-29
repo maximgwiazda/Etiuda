@@ -1530,12 +1530,12 @@ try {
   const oneTeamNow = await oneTeamPage(TJ);
   check(oneTeamNow.ok, "otp1 an offer marked onTeam is confirmed with the team named and one act that leaves it first, which sends link-leave and never link, and an unmarked offer keeps its Join this team; the shell's three refusals are each said in their own sentence, EN and PL: "
     + oneTeamNow.note.join("; "));
-  if (PLANTS_OFF) skip("otp2 lifting plant:one-team-confirm or plant:one-team-act, each alone, turns otp1 red");
+  if (PLANTS_OFF) skip("otp2 lifting plant:one-team-confirm, plant:one-team-act or plant:one-team-lead, each alone, turns otp1 red");
   else {
     const at = path.join(ROOT, "src", "modules", "team-join.js"), before = fs.readFileSync(at);
     const notes = [];
     let turned = true;
-    for (const tagName of ["plant:one-team-confirm", "plant:one-team-act"]) {
+    for (const tagName of ["plant:one-team-confirm", "plant:one-team-act", "plant:one-team-lead"]) {
       const lines = before.toString("utf8").split(/\n/), i = lines.findIndex(l => l.indexOf(tagName) >= 0);
       let r = null;
       if (i >= 0) {
@@ -1549,7 +1549,7 @@ try {
       notes.push(tagName + " " + (r ? (r.ok ? "still green" : "red (" + r.note.filter(n => / off| sent | changed/.test(n)).slice(0, 2).join("; ") + ")") : "plant line absent"));
     }
     const same = fs.readFileSync(at).equals(before);
-    check(turned && same, "otp2 lifting plant:one-team-confirm or plant:one-team-act, each alone, turns otp1 red: " + notes.join("; ") + ", tree " + (same ? "untouched" : "changed"));
+    check(turned && same, "otp2 lifting plant:one-team-confirm, plant:one-team-act or plant:one-team-lead, each alone, turns otp1 red: " + notes.join("; ") + ", tree " + (same ? "untouched" : "changed"));
   }
 
   /* RETIRED, P4 (the folder join): 15bi, "a desk that took an invitation, opened afterwards, reveals with that invitation and its kind intact, and its view names the lead and shows its code, while a request with no invitation reveals with only the opening added and shows its code", on the request file in the shared folder. */
