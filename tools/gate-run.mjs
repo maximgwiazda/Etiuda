@@ -1555,7 +1555,7 @@ function countsOf(out, exit) {
    with TEMP, TMP and TMPDIR set to a folder this runner makes for it (a step or a caller that names its own TEMP keeps it),
    and that folder is removed when the step ends, pass or fail, by the literal path made here, a link inside it removed and
    never followed. ETIUDA_KEEP_TMP=1 keeps it for a red being read, and the run names where. This is a wrapper's clean-up
-   of its own temporary files, which a rule against deleting leaves outside its reach. */
+   of its own temporary files: only what this runner made is removed, never a file it did not create, so the clean-up is not a delete of anyone's work. */
 const STEP_SCRATCH_PREFIX = "egr-";
 const STEP_SCRATCH_BASE = os.tmpdir();
 function stepScratch() {
@@ -2346,7 +2346,7 @@ async function main() {
     quiet: gateLabel === "area" ? gatesList.filter(g => g.reads === "none").map(g => g.gate).concat(carriedQuiet) : undefined,
   }, CHAINS_PATH);
 
-  /* Whole-run summary for a release or nightly profile run. */
+  /* Whole-run summary for a release or nightly profile run: tools/sellable.mjs reads it to say whether this same tree has a green release profile. */
   if (inProfile) {
     const profileGateNames = initialProfileSteps.map(s => s.gate || gateName(s.file || s.cmd));
     const ranGateNames = gatesList.map(g => g.gate);

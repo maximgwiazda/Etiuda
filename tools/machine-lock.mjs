@@ -29,17 +29,25 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
-/* THE RUNS FOLDER, where the one lock lives, is found from this tree and never from a drive path: the folder named etiuda-runs that
-   is an ancestor of the tree (a worktree built under it), else one beside the tree or beside an ancestor of it (the main checkout), else
-   ../etiuda-runs. So every tree and every worktree on one machine names the same lock files. ETIUDA_LOCK_PATH names another file for a lab. */
+/* THE RUNS FOLDER, where the one lock lives, is the etiuda-runs folder beside the MAIN checkout of this repository, found as gate-run's
+   mainTree() finds it: git's common directory, its parent when it ends in .git. A worktree anywhere (under the runs folder, in a temp
+   folder, on another drive) therefore names the same lock files as the checkout it was made from. A tree git cannot place (an export, a lab
+   with no repository) is its own checkout. ETIUDA_LOCK_PATH names another file for a lab. */
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+function mainCheckout(root) {
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^GIT_(DIR|WORK_TREE|INDEX_FILE)$/.test(k)));
+  const ask = (flag) => {
+    const r = spawnSync("git", ["-C", root, "rev-parse", "--path-format=absolute", flag], { encoding: "utf8", env, timeout: 15000 });
+    return r.status === 0 ? String(r.stdout || "").trim() : "";
+  };
+  const same = (a, b) => path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase();
+  const top = ask("--show-toplevel"), common = ask("--git-common-dir");
+  if (!top || !common || !same(top, root)) return root;
+  return path.basename(common) === ".git" ? path.dirname(path.resolve(common)) : root;
+}
 function runsFolder(root) {
-  for (let dir = root; path.dirname(dir) !== dir; dir = path.dirname(dir)) if (path.basename(dir).toLowerCase() === "etiuda-runs") return dir;
-  for (let dir = root; path.dirname(dir) !== dir; dir = path.dirname(dir)) {
-    const sibling = path.join(path.dirname(dir), "etiuda-runs");
-    if (fs.existsSync(sibling)) return sibling;
-  }
-  return path.resolve(root, "..", "etiuda-runs");
+  const main = mainCheckout(root); /* plant:main-checkout */
+  return path.join(path.dirname(main), "etiuda-runs");
 }
 const DEFAULT_LOCK_PATH = path.join(runsFolder(ROOT), "machine.lock");
 export const LOCK_PATH = path.resolve(process.env.ETIUDA_LOCK_PATH || DEFAULT_LOCK_PATH);
