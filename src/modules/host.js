@@ -7,6 +7,7 @@ import { statsDoc } from "./desk-stats.js";
 import { E_VERSION } from "./env.js";
 import { addTab, askClose } from "./tabs.js";
 import { hooks } from "./hooks.js";
+import { esc } from "./esc.js";
 import { clearScreenOn } from "./screen-tabs.js";
 
 /* The desktop host, and the engine's whole knowledge of it: window.E_HOST is put there by the
@@ -554,6 +555,10 @@ function wireHost(){
   if(typeof h.onMaximized==="function") h.onMaximized(eSetMaximized);
   if(typeof h.onTabChord==="function") h.onTabChord(dispatchTabChord);
   eSetAccent(h.accent);
+  if(typeof h.sizeSet==="function" && typeof h.sizeState==="function"){
+    wireSizeWheel();
+    if(typeof h.onSize==="function") h.onSize(v=>{ eSizeShow(v); eSizeNote(v); });
+  }
   if(typeof h.onAccent==="function") h.onAccent(eSetAccent);
   /* The shell asks before the window closes; the conversations answer (tabs.js). */
   if(typeof h.onAskClose==="function" && typeof h.closeAnswer==="function")
@@ -579,6 +584,71 @@ function wireHost(){
       const row=$(".row"); if(row) eBandRO.observe(row);
     }catch(e){ addEventListener("resize",syncBandHeight,{passive:true}); }
   }
+}
+
+/* THE SIZE OF EVERYTHING lives in the shell, which knows the steps; the page asks and sets. Ctrl with the wheel moves one step per
+   notch as a browser's zoom does (a pinch arrives as the same wheel, in small deltas, so they add up to a notch), up for a wheel
+   turned away. Null where no host answers: a browser has its own zoom. */
+function eSizeState(){
+  const h=eHost();
+  try{
+    const s=h && typeof h.sizeState==="function" ? h.sizeState() : null;
+    return s && Array.isArray(s.steps) && s.steps.length ? s : null;
+  }catch(e){ return null; }
+}
+function eSizeSet(pct){
+  const h=eHost();
+  try{
+    const s=h && typeof h.sizeSet==="function" ? h.sizeSet(pct) : null;
+    return s && Array.isArray(s.steps) ? s : null;
+  }catch(e){ return null; }
+}
+function eSizeStep(dir){
+  const s=eSizeState(); if(!s) return null;
+  const i=Math.max(0,Math.min(s.steps.length-1,s.steps.indexOf(s.percent)+(dir>0?1:-1)));
+  return eSizeSet(s.steps[i]);
+}
+/* Where Settings is on screen, its Size row and the picture of the desk beside it follow the size however it moved. */
+function eSizeShow(pct){
+  const p=Math.round(+pct);
+  document.querySelectorAll('.set-row[data-row="size"] .set-seg button').forEach(b=>b.classList.toggle("on",+b.getAttribute("data-val")===p));
+  document.querySelectorAll(".sx-mini").forEach(m=>m.style.setProperty("--sz",String(p/100)));
+}
+/* THE NOTE after a key or the wheel moves the size: the size, and while it is not 100, the way back. About two seconds, kept
+   while the pointer is on it so Reset can be reached. */
+const SIZE_NOTE_MS=2000;
+let sizeNoteTimer=0;
+function eSizeNote(pct){
+  const p=Math.round(+pct);
+  let n=document.getElementById("szNote");
+  if(!n){
+    n=document.createElement("div"); n.id="szNote"; n.className="sz-note"; n.setAttribute("role","status");
+    n.addEventListener("mouseenter",()=>clearTimeout(sizeNoteTimer));
+    n.addEventListener("mouseleave",()=>{ sizeNoteTimer=setTimeout(()=>n.remove(),SIZE_NOTE_MS); });
+    document.body.appendChild(n);
+  }
+  n.innerHTML='<span>'+p+'%</span>'+(p===100?'':'<small>'+esc(t("Ctrl+0 puts it back"))+'</small><button type="button" class="btn" id="szNoteReset">'+esc(t("Reset"))+'</button>');
+  const b=n.querySelector("#szNoteReset");
+  if(b) b.onclick=()=>{ const s=eSizeSet(100); if(s){ eSizeShow(s.percent); eSizeNote(s.percent); } };
+  clearTimeout(sizeNoteTimer);
+  sizeNoteTimer=setTimeout(()=>n.remove(),SIZE_NOTE_MS);
+}
+const SIZE_NOTCH=60, SIZE_IDLE_MS=300;
+let sizeAcc=0, sizeAt=0;
+function wireSizeWheel(){
+  addEventListener("wheel",e=>{
+    if(!e.ctrlKey || !eSizeState()) return;
+    e.preventDefault(); e.stopPropagation();
+    const now=Date.now();
+    if(now-sizeAt>SIZE_IDLE_MS) sizeAcc=0;
+    sizeAt=now;
+    sizeAcc+=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?400:1);
+    if(Math.abs(sizeAcc)<SIZE_NOTCH) return;
+    const dir=sizeAcc<0?1:-1;
+    sizeAcc=0;
+    const s=eSizeStep(dir); /* plant:size-wheel */
+    if(s){ eSizeShow(s.percent); eSizeNote(s.percent); }
+  },{passive:false,capture:true});
 }
 
 function eNotify(opts){
@@ -652,5 +722,8 @@ export {
   eSetAccent,
   eSetMaximized,
   eNotify,
+  eSizeState,
+  eSizeSet,
+  eSizeShow,
   syncBandHeight
 };
