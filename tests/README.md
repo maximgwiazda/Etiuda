@@ -820,7 +820,7 @@ wrong on the four fuses it ships the other way; its wire lifted into a small fil
 electron-builder flips it, with each fuse turned back alone; a program holding two fuse blocks,
 which is refused rather than read at the first; the packaging step's question of planted dist
 folders; and, on Windows, `tools/package.mjs` itself in a lab whose `electron-builder` plants the
-program. 14 checks, about 3 s; off Windows the three lab checks say NOT RUN.
+program. Since the model guard the lab also holds that an installer pack with no model and no `ETIUDA_PACK_WITHOUT_MODEL=1` is refused before electron-builder runs (5e), says it ships without the model with the variable (5f), and `plant:model-guard-pack` lifted turns 5e red (5g). 19 checks, about 10 s; off Windows the lab checks say NOT RUN.
 
 ## The Ubuntu desk: a .deb and an AppImage
 
@@ -835,7 +835,7 @@ carries its fuses, and the unpacked `.deb` holds the AppArmor profile allowing `
 `chrome-sandbox` beside it (made SUID by the after-install only where no user namespace works), a `.desktop` entry that names `application/x-etiuda-catalog` and
 hands the program its file, the MIME file giving that type to `*.ec`, and no updater's file.
 `linux-package.mjs` holds that judge with each of those taken out alone, 24 checks, under 1 s; it
-runs in `npm test` on both platforms. The Linux block also copies the output folder's `.embed` into
+runs in `npm test` on both platforms. Since the model guard it is 31 checks: the builder's hook refuses an installer pack (a .deb, an AppImage or the Windows installer) with no model and no `ETIUDA_PACK_WITHOUT_MODEL=1`, packs it with the variable and says so, and leaves a `--dir` pack alone, and `plant:model-guard-hook` and `plant:model-guard-linux` each turn their check red. The Linux block also copies the output folder's `.embed` into
 `resources/embed`, the same place the Windows block copies and the place the shell reads once installed.
 
 `linux-desk.js` is a window gate and runs by hand on a Linux machine, never as root: `<program>` is

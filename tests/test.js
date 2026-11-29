@@ -1481,7 +1481,7 @@ function adoptedTests() {
       "function adoptedArrived(", "function adoptedDue(", "function adoptedLead(", "function adoptedEdition(", "function adoptedDate(", "function adoptedFill(",
       "function adoptedBubbleHtml(", "function adoptedSwitch(", "function adoptedBubble(", "function asideTitle(", "function ecAdoptLineHtml(",
       "function adoptedNoteHtml(", "function adoptedMadeHtml(", "function ecActHtml(", "function ecMetaHtml(", "function ecAsideRowHtml(", "function adoptedListParts(",
-      "const EC_GROUP_SENTENCE=", "function ecGroupHtml(", "function ecTeamSentence(", "function ecGroupedRows(", "function putBackInUse("];
+      "const EC_GROUP_SENTENCE=", "function ecGroupHtml(", "function ecTeamSentence(", "function ecPanelHtml(", "function ecGroupedRows(", "function putBackInUse("];
     return new Function("scope", "with(scope){\n" + fromFile.map(d => extractDecl(fSrc, d)).join("\n") + "\n" + fromOffer.map(d => extractDecl(oSrc, d)).join("\n")
       + "\nreturn {adoptedMatches, adoptedDue, adoptedSeen, adoptedBubble, adoptedListParts, ecGroupedRows, putBackInUse, listPersonalAside, storedCatalog, setAsidePersonal};\n}")(scope);
   };
@@ -1574,13 +1574,23 @@ function adoptedTests() {
     const lz = listing(api, w, ME, listFor(ME, sha(fileIdOf(ME, "k-loose-1"))), [ROW]);
     chk("a loose desk is matched by its own file's id, and told with the nameless line", [lz.due, /Gift orders<\/b> is now a team catalog, edition 1, so everyone on the team works from it\./.test((bubble(w) || {}).html || "")], [true, true]);
     /* the Library's groups */
-    const top = (html, team) => ({ html, team });
-    chk("the Library groups Team catalogs and Personal catalogs, set-aside rows under Personal, desks alone at the foot", api.ecGroupedRows(
-      [top("T1", true), top("P1", false), top("T2", true)], [["d1"], [], []], ["alone"], ["A1"], true),
-      ["<div class=\"ec-group\"><span>Team catalogs</span><small>Published by the team's lead; everyone on the team works from the same edition.</small></div>", "T1", "d1", "T2",
-       "<div class=\"ec-group\"><span>Personal catalogs</span><small>Your own; one marked Private is never sent to the team.</small></div>", "P1", "A1", "alone"]);
-    chk("with nothing set aside and nothing adopted the list is as it always was", api.ecGroupedRows([top("T1", true), top("P1", false)], [["d1"], []], ["alone"], [], false),
-      ["T1", "d1", "P1", "alone"]);
+    const top = (html, team, on) => ({ html, team, on: !!on });
+    /* MOVED with the page's panels (the Library's Catalog & data, design A): each group is a panel, its heading, its column headings once and
+       its rows, and the catalog in use stands first in its panel. The sentences were "the Library groups Team catalogs and Personal catalogs,
+       set-aside rows under Personal, desks alone at the foot" (a heading, then the rows, in one flat list) and "with nothing set aside and
+       nothing adopted the list is as it always was" (the rows alone, with no heading). */
+    const pn = (word, said, share, rows) => "<section class=\"sx-card ec-pn\" data-ec-panel=\"" + word + "\"><div class=\"ec-group\"><span>" + word + "</span><small>" + said
+      + "</small></div><div class=\"ec-body\"><div class=\"ec-cols\"><span>Catalog</span><span>Edition</span><span>Contents</span>" + (share ? "<span>Sharing</span>" : "") + "</div>"
+      + rows.join("") + "</div></section>";
+    const TEAM_SAID = "Published by the team's lead; everyone on the team works from the same edition.", OWN_SAID = "Your own; one marked Private is never sent to the team.";
+    chk("the Library's panels: Team catalogs and Personal catalogs, set-aside rows under Personal after the files, desks alone at the foot, the catalog in use first in its panel", api.ecGroupedRows(
+      [top("T1", true), top("P1", false), top("T2", true, true)], [["d1"], [], []], ["alone"], ["A1"], true),
+      [pn("Team catalogs", TEAM_SAID, true, ["T2", "T1", "d1"]), pn("Personal catalogs", OWN_SAID, true, ["P1", "A1", "alone"])]);
+    chk("with nothing set aside, nothing adopted and no team the list is one Catalogs panel, its Sharing heading there only where a row is the team's", [
+      api.ecGroupedRows([top("T1", true), top("P1", false)], [["d1"], []], ["alone"], [], false),
+      api.ecGroupedRows([top("P1", false), top("P2", false, true)], [[], []], [], [], false), api.ecGroupedRows([], [], [], [], false)],
+      [[pn("Catalogs", "The catalog in use, and the others this desk holds.", true, ["T1", "d1", "P1", "alone"])],
+       [pn("Catalogs", "The catalog in use, and the others this desk holds.", false, ["P2", "P1"])], []]);
     /* class B: Put back in use over edits not yet exported */
     const switched = () => {
       const x = author(); const a = build(oSrc, fileSrc, x);
@@ -5390,7 +5400,7 @@ function shippedFlagTests() {
     try {
       return new Function("t", "esc", "trustKeyHtml", "V2_SIG_VALID", "V2_SIG_NONE", "ICON_SUCCESS",
         "catalogEdited", "ICON_LOAD", "ICON_EJECT",
-        ["function ecMetaHtml(", "function ecInUseHtml(", "function ecSigHtml(", "function ecRowHtml(", "function ecActHtml("].map(m => extractDecl(offer, m)).join("\n")
+        ["function ecMetaHtml(", "function ecInUseHtml(", "function ecSigHtml(", "function ecFileNameHtml(", "function ecRowHtml(", "function ecActHtml("].map(m => extractDecl(offer, m)).join("\n")
         + "\nreturn ecRowHtml;")(
         tr, s => s, (s, id) => "<key " + s + "|" + id + ">", "valid", "none", "<svg class=\"ic\">tick</svg>", () => false, "<svg>load</svg>", "<svg>eject</svg>")(o);
     } catch (e) { return "ecRowHtml did not run: " + e.message; }

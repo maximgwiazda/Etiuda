@@ -3015,7 +3015,7 @@ body:has(.modal.ed-rest:not([hidden])) header:has(.menu:not([hidden]):not(.e-war
 }
 /* THE RIM ON GROUP BORDERS: the dark rim above (--rim, light falling from above), laid over the hairline of each group
    surface the Settings-built pages draw: Settings' groups and the account panel, Maintenance's groups and Health tiles,
-   Library's ROLE suggestions. Dark only. Each surface is its own selector line, so one is taken out by deleting its line
+   Library's ROLE suggestions and Catalog & data's panels. Dark only. Each surface is its own selector line, so one is taken out by deleting its line
    (the Health tiles, .mt-h, are the closest call: a tile holds one fact, not a group). The rim goes only where an edge is
    drawn today, so a card that is an invisible wrapper (the Settings pages of rows as tiles, Library's lists) gets none, and
    a card's hairline keeps its own colour under the rim.
@@ -3033,7 +3033,8 @@ body:has(.modal.ed-rest:not([hidden])) header:has(.menu:not([hidden]):not(.e-war
   :root:not([data-theme=light]) .lw-ct,
   :root:not([data-theme=light]) .sx:not(.lm) .sx-lookrows .sx-card,
   :root:not([data-theme=light]) .sx:not(.lm) .sx-tiles .sx-card:has(>.sc-list:not(.sc-groups)),
-  :root:not([data-theme=light]) .sx:not(.lm) .sx-tiles .sx-card.sc-card{
+  :root:not([data-theme=light]) .sx:not(.lm) .sx-tiles .sx-card.sc-card,
+  :root:not([data-theme=light]) .sx.lm-lib .ec-pn{
     border-color:transparent;
     background-image:var(--rim),linear-gradient(var(--line),var(--line)),linear-gradient(transparent,transparent);
     background-origin:border-box,border-box,padding-box;
@@ -3063,7 +3064,8 @@ body:has(.modal.ed-rest:not([hidden])) header:has(.menu:not([hidden]):not(.e-war
 :root[data-theme=light] .lw-wheel,
 :root[data-theme=light] .sx:not(.lm) .sx-lookrows .sx-card,
 :root[data-theme=light] .sx:not(.lm) .sx-tiles .sx-card:has(>.sc-list:not(.sc-groups)),
-:root[data-theme=light] .sx:not(.lm) .sx-tiles .sx-card.sc-card{box-shadow:var(--card-shadow)}
+:root[data-theme=light] .sx:not(.lm) .sx-tiles .sx-card.sc-card,
+:root[data-theme=light] .sx.lm-lib .ec-pn{box-shadow:var(--card-shadow)}
 /* The only thing that scrolls, so the scrollbar sits beside the content and stops short of both
    pinned bars. min-height:0 is load-bearing: a flex item will not shrink below its content
    without it, and the middle would push the actions row off the bottom instead of scrolling. */
@@ -3219,7 +3221,7 @@ details.mf-fold.mf-missing[open]>summary .mf-lab{color:#c44}
 /* PRIMARY IS A BAR'S DRESSING rather than a modifier a button may carry anywhere: only an
    actions bar decides which of its buttons leads, so outside one the class paints nothing and
    is not written. Measured, it had been on four buttons that read as plain. */
-.modal-actions .btn.primary,.screen-actions .btn.primary{background:var(--accent-fill);border-color:var(--accent-fill);color:#fff;font-weight:600}
+.modal-actions .btn.primary,.screen-actions .btn.primary,.ec-void .btn.primary{background:var(--accent-fill);border-color:var(--accent-fill);color:#fff;font-weight:600}
 /* A SCREEN TAB'S HEADING AND BAR keep the dialog's: the file's name beside the title, and the bar's left group with
    its hairline, as the Library's bar had them. */
 .screen-head{display:flex;align-items:baseline;gap:.7ch;min-width:0}
@@ -3233,13 +3235,16 @@ details.mf-fold.mf-missing[open]>summary .mf-lab{color:#c44}
    it. Named at both primary buttons and at the two hint pills; nowhere else in the sheet does
    a variant meet a state at equal weight. */
 .modal-actions .btn.primary:hover,.modal-actions .btn.primary:focus-visible,
-.screen-actions .btn.primary:hover,.screen-actions .btn.primary:focus-visible{filter:brightness(.92);color:#fff;
+.screen-actions .btn.primary:hover,.screen-actions .btn.primary:focus-visible,
+.ec-void .btn.primary:hover,.ec-void .btn.primary:focus-visible{filter:brightness(.92);color:#fff;
   background:var(--accent-fill);border-color:var(--accent-fill)}
 /* Hover deepens the fill under white in dark, where lightening it would thin the words; light keeps its lift. */
 :root[data-theme=light] .modal-actions .btn.primary:hover,
 :root[data-theme=light] .modal-actions .btn.primary:focus-visible,
 :root[data-theme=light] .screen-actions .btn.primary:hover,
-:root[data-theme=light] .screen-actions .btn.primary:focus-visible{filter:brightness(1.08)}
+:root[data-theme=light] .screen-actions .btn.primary:focus-visible,
+:root[data-theme=light] .ec-void .btn.primary:hover,
+:root[data-theme=light] .ec-void .btn.primary:focus-visible{filter:brightness(1.08)}
 /* THE RING IS MIXED INTO THE GROUND, not stated flat. A fixed pale pink is soft on a white
    page and a bright band on a near-black one - the same declaration reading as a warning in
    one theme and an alarm in the other. Mixing keeps the light look it already had and gives
@@ -3742,9 +3747,6 @@ details.acc[open]>summary .acc-tw{transform:rotate(90deg)}
 .set-row.team-off .set-ctl{pointer-events:none}
 .set-row.team-off .seg::before{background:var(--dim)}
 .set-row.team-off .seg button:disabled{cursor:default}
-/* The Library row's Private switch, switch and word together, off, in the same box. */
-.ec-priv.team-off{opacity:var(--off)}
-.ec-priv.team-off .ec-priv-sw{cursor:default}
 /* The language pin, under the Advanced flags. Dimmed rather than hidden while off, for the
    same reason the narrowest-column slider is. */
 .mf-pin{display:flex;align-items:center;gap:10px;margin-top:8px}
@@ -4260,11 +4262,6 @@ body.e-first-signin .stage>.dotfield{content-visibility:hidden}
 .sx.lm-lib details.manage-sec{margin:0;padding:0;border:0}
 .sx.lm-lib details.manage-sec>summary{display:none}
 .sx.lm-lib.is-find details.manage-sec>summary{display:flex}
-.mg-data-bar{display:flex;align-items:center;justify-content:flex-end;padding:10px 16px;border-bottom:1px solid var(--line)}
-/* The summary is hidden here, so this bar is the path the desk shows. The same trim as the title
-   line: the path shrinks, and direction on the path keeps the cut at the front. */
-.mg-data-bar .ec-where{margin-left:auto;flex:0 1 auto;min-width:0;display:flex;align-items:center;gap:4px}
-.sx.lm-lib.is-find .mg-data-bar{display:none}
 .sx.lm-lib .mg-data-acts>.set-row:first-child{border-top:1px solid var(--line)}
 .sx.lm-lib .manage-secbody{padding-top:0}
 .sx.lm-lib .sx-page details.manage-sec .manage-secbody{display:block}
@@ -4442,59 +4439,86 @@ body.e-first-signin .stage>.dotfield{content-visibility:hidden}
   .sx.lm-lib .mg-intents .manage-row.mg-int .cacts{flex:0 0 100%!important;justify-content:flex-end!important;margin-top:2px;margin-left:0!important}
 }
 .sx.lm-lib .sx-card .ec-list{margin:0}
-.sx.lm-lib .sx-card .ec-row{border:0;border-radius:0;margin:0;padding:14px 16px}
-/* THE CATALOG ROWS, drawn for the room the Library has now (board 1019 (7)). The list is one panel: its first line says where catalog
-   files are read from, then the groups, then rows that read across in columns - name, edition and date, contents, whose, the act.
-   Under about 760px of list the edition and the contents fold under the name, and whose and the act stay at the right. */
-.mg-data-bar.ec-folder-bar{justify-content:flex-start;gap:10px;flex-wrap:wrap;padding:12px 16px}
-.ec-folder-bar .ec-folder-ic{flex:0 0 auto;width:18px;height:18px;color:var(--dim)}
-.ec-folder-bar .ec-folder-line{flex:1 1 16em;min-width:0;font-size:13px;color:var(--dim)}
-.ec-folder-bar code.open-folder{font:600 12.5px var(--mono);color:var(--ink);overflow-wrap:anywhere;cursor:pointer;margin-left:4px}
-.ec-folder-bar code.open-folder:hover,.ec-folder-bar code.open-folder:focus-visible{text-decoration:underline}
-.ec-folder-bar .ec-folder-btns{flex:0 0 auto;display:flex;gap:8px}
-.ec-folder-bar .ec-folder-btns .btn{padding:4px 10px;font-size:12.5px}
-#mgCatList{container-type:inline-size}
-#mgCatList .ec-group{display:flex;align-items:baseline;flex-wrap:wrap;column-gap:12px;margin:0;padding:12px 16px 6px;border-top:1px solid var(--line)}
-#mgCatList .ec-group:first-child{border-top:0}
-#mgCatList .ec-group small{font:400 12px var(--sans);letter-spacing:0;text-transform:none;color:var(--dim)}
-#mgCatList .ec-row{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(7.5em,.55fr) minmax(12.5em,1fr) minmax(9em,.75fr) auto;
-  grid-template-areas:"name edn cnt who act";column-gap:16px;align-items:center;padding:12px 16px;border-top:1px solid var(--line)}
-#mgCatList .ec-group + .ec-row{border-top:0}
-#mgCatList .ec-row.ec-empty{display:block;margin:12px 16px;border-top:1px dashed var(--line-strong)}
-#mgCatList .ec-row.is-loaded{box-shadow:inset 3px 0 0 var(--go);background:color-mix(in srgb,var(--go) 7%,var(--panel))}
-#mgCatList .ec-row .ec-name{grid-area:name}
+/* CATALOG & DATA IS PANELS, each a Settings group 14px apart: the catalogs' (catalog-offer.js ecPanelHtml), or the one in their place
+   when there are none (.ec-void), and On this computer (.ec-here). The Library's card around them is only a frame (the ROLE rule
+   below). The list is one grid of five tracks, and each panel, its body and each row a subgrid of it, so the columns line up in any
+   language and from one panel to the next. The rule for width is the panels' own width: under 720px a row stacks its parts. */
+#mgCatList{display:grid;grid-template-columns:minmax(0,1.25fr) fit-content(12em) minmax(0,1.2fr) max-content max-content;column-gap:16px;row-gap:14px;
+  container-type:inline-size;--ec-glyph:16px}
+#mgCatList>*{grid-column:1/-1;min-width:0}
+#mgCatList>.ec-pn:not(.ec-void),#mgCatList .ec-body{display:grid;grid-template-columns:subgrid}
+.sx.lm-lib .ec-here{margin-top:14px;container-type:inline-size}
+.sx.lm-lib.is-find details[data-mg="data"] .manage-secbody{padding:0 12px 12px}
+.ec-pn{position:relative}
+.ec-pn>.ec-group{grid-column:1/-1;display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;margin:0;padding:12px 16px 10px}
+.ec-pn>.ec-group small{font:400 12px/1.4 var(--sans);letter-spacing:0;text-transform:none;color:var(--dim)}
+.ec-body{grid-column:1/-1}
+.ec-cols{grid-column:1/-1;display:grid;grid-template-columns:subgrid;padding:0 16px 8px;font:11.5px var(--sans);color:var(--dim);user-select:none}
+#mgCatList .ec-row{grid-column:1/-1;display:grid;grid-template-columns:subgrid;column-gap:16px;align-items:center;margin:0;padding:13px 16px;
+  border:0;border-top:1px solid var(--line);border-radius:0;background:transparent;font-size:13px}
+#mgCatList .ec-row.is-loaded,#mgCatList .ec-row.ec-tint{background:color-mix(in srgb,var(--go) 7%,transparent)}
+#mgCatList .ec-row .ec-name{grid-column:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+#mgCatList .ec-row .ec-title{flex-wrap:wrap;gap:4px 8px}
+#mgCatList .ec-row .ec-name b{display:inline;font:600 13.5px var(--sans);white-space:normal;overflow:visible;overflow-wrap:anywhere}
+#mgCatList .ec-row .ec-ext{font-weight:400;color:var(--dim)}
+#mgCatList .ec-row .ec-name>small{display:flex;align-items:flex-start;margin:0;color:var(--dim);font-size:12px;line-height:1.4}
+#mgCatList .ec-row .ec-name>small>.ic{margin-top:1px}
 #mgCatList .ec-row .ec-meta{display:contents}
-#mgCatList .ec-row .ec-edn{grid-area:edn}
-#mgCatList .ec-row .ec-cnt{grid-area:cnt}
-#mgCatList .ec-row .ec-sep{display:none}
-#mgCatList .ec-row .ec-edn,#mgCatList .ec-row .ec-cnt{color:var(--dim);font-size:12px;line-height:1.4}
-#mgCatList .ec-row .ec-whose{grid-area:who;display:flex;flex-direction:row;align-items:center;gap:14px;min-width:0} /* plant:ec-whose-row */
-@media (max-width:1100px){#mgCatList .ec-row .ec-whose{flex-direction:column;align-items:flex-start;gap:3px}} /* plant:ec-whose-wrap */
-#mgCatList .ec-row .ec-acts{grid-area:act;display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
-#mgCatList .ec-row .ec-title{flex-wrap:wrap}
-#mgCatList .ec-row .ec-name b{white-space:normal;overflow-wrap:anywhere}
-#mgCatList .ec-row .ec-sfx,#mgCatList .ec-row .ec-set{color:var(--dim);font-size:12px}
-#mgCatList .ec-row .ec-sig{display:inline-flex;align-items:center;gap:5px;color:var(--dim);font-size:12px}
+#mgCatList .ec-row .ec-sep,#mgCatList .ec-row .ec-par{display:none}
+#mgCatList .ec-row .ec-edn{grid-column:2;min-width:0;font:12.5px/1.4 var(--mono);color:var(--ink)}
+#mgCatList .ec-row .ec-date{display:block;font:11.5px/1.4 var(--sans);color:var(--dim)}
+#mgCatList .ec-row .ec-cnt{grid-column:3;min-width:0;color:var(--dim);font-size:12.5px;line-height:1.4;text-wrap:balance}
+#mgCatList .ec-row .ec-whose{grid-column:4;display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px 14px;min-width:0;color:var(--dim);font-size:12.5px} /* plant:ec-whose-row */
+#mgCatList .ec-row:has(.ec-team) .ec-whose{flex-direction:column;align-items:flex-start}
+#mgCatList .ec-row .ec-acts{grid-column:-2/-1;display:flex;align-items:center;justify-content:flex-end;gap:8px}
+/* The acts line up at both edges down the column: each row's buttons share out its width, the column being as wide as the widest row's. */
+#mgCatList .ec-row .ec-acts>.btn{flex:1 1 auto;justify-content:center} /* plant:ec-acts-span */
+#mgCatList .ec-row .ec-sfx{color:var(--dim);font-size:12.5px;font-weight:400}
+#mgCatList .ec-row .ec-set{color:var(--dim);font-size:12.5px}
+#mgCatList .ec-row .ec-team{font-size:12.5px}
+#mgCatList .ec-row .ec-sig{display:inline-flex;align-items:center;gap:5px;color:var(--dim);font-size:12.5px}
 #mgCatList .ec-row .ec-sig.none{display:none}
-#mgCatList .ec-row .ec-copyline{display:block;color:var(--dim);font-size:11.5px}
-#mgCatList .ec-row .btn.ec-act{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;font-size:12.5px}
-#mgCatList .ec-row .ec-act .ic{width:16px;height:16px}
-#mgCatList .ec-inuse{flex:0 0 auto;display:inline-flex;align-items:center;gap:3px;padding:1px 8px 1px 5px;border-radius:999px;
-  font:600 11px/1.5 var(--sans);color:var(--go);background:color-mix(in srgb,var(--go) 12%,transparent);
-  border:1px solid color-mix(in srgb,var(--go) 35%,transparent)}
-#mgCatList .ec-inuse .ec-tick{width:12px;height:12px}
-#mgCatList .ec-row.ec-desk{margin-left:0;padding-left:44px;border-style:solid;background:transparent}
-#mgCatList .ec-row.ec-desk.is-loaded{background:color-mix(in srgb,var(--go) 7%,var(--panel))}
-#mgCatList .ec-row.ec-desk::before{left:24px;top:0;bottom:50%;width:12px}
-#mgCatList .ec-row.ec-desk.ec-alone{padding-left:16px}
-@container (max-width:760px){
-  #mgCatList .ec-row{grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"name who act" "meta who act";row-gap:2px}
-  #mgCatList .ec-row .ec-meta{display:block;grid-area:meta}
-  #mgCatList .ec-row .ec-sep{display:inline}
-  #mgCatList .ec-row .ec-edn,#mgCatList .ec-row .ec-cnt{grid-area:auto}
+#mgCatList .ec-row .ec-copyline{display:block;color:var(--dim);font-size:12px}
+#mgCatList .ec-row .btn.ec-act{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;font-size:12.5px;white-space:nowrap}
+#mgCatList .ec-inuse{flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;font:600 11.5px/1.3 var(--sans);color:var(--go);white-space:nowrap}
+#mgCatList .ec-row.ec-aside .ec-name b{font-weight:500}
+/* A teammate's file hangs under the catalog it grew from as one block with it: no rule above, the name indented, the desk glyph and its
+   bubble beside the name. One with no catalog of its own here stands at the foot of its panel. */
+#mgCatList .ec-row.ec-desk{margin:0;padding:8px 16px;border-top:0;border-style:solid}
+#mgCatList .ec-row.ec-desk::before{display:none}
+#mgCatList .ec-row.ec-desk .ec-name{padding-left:22px}
+#mgCatList .ec-row.ec-desk .ec-title b{font-weight:500;font-size:13px;color:var(--dim)}
+#mgCatList .ec-row.ec-desk .ec-who{color:var(--dim)}
+#mgCatList .ec-row.ec-desk.ec-alone{padding:11px 16px;border-top:1px solid var(--line)}
+#mgCatList .ec-row.ec-desk.ec-alone .ec-name{padding-left:0}
+/* NOTHING HERE YET: the panel stands in the catalogs' place, and the Load catalog file row below gives way to its button. */
+.ec-void{display:flex;align-items:center;gap:16px;padding:22px 20px}
+.ec-void-ic{flex:0 0 auto;width:28px;height:28px;color:var(--dim)}
+.ec-void-words{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:4px}
+.ec-void-words b{font:600 15px var(--sans);color:var(--ink)}
+.ec-void-words small{font-size:12.5px;color:var(--dim);overflow-wrap:anywhere}
+.ec-void .ec-acts{flex:0 0 auto;display:flex;flex-wrap:wrap;gap:8px}
+.sx.lm-lib .manage-secbody:has(>#mgCatList>.ec-void) .mg-data-acts>.set-row[data-row="load"]{display:none}
+.ec-pn code.open-folder{font:12px var(--mono);color:var(--ink);overflow-wrap:anywhere;cursor:pointer}
+.ec-pn code.open-folder:hover,.ec-pn code.open-folder:focus-visible{text-decoration:underline}
+.ec-here .set-label{min-width:0}
+.ec-here .ec-place code{font:12.5px var(--mono);color:var(--ink)}
+@container (max-width:719px){
+  .ec-pn .ec-cols{display:none}
+  #mgCatList{display:flex;flex-direction:column} #mgCatList>.ec-pn:not(.ec-void),#mgCatList .ec-body{display:block} #mgCatList .ec-row{display:flex;flex-direction:column;align-items:stretch;gap:6px} /* plant:ec-panel-fold */
+  #mgCatList .ec-row .ec-edn:empty,#mgCatList .ec-row .ec-cnt:empty,#mgCatList .ec-row .ec-whose:empty{display:none}
+  #mgCatList .ec-row .ec-date{display:inline}
+  #mgCatList .ec-row .ec-par{display:inline}
+  #mgCatList .ec-row .ec-acts{justify-content:flex-start;flex-wrap:wrap}
+  .ec-void{flex-wrap:wrap}
+  .ec-void-words{flex-basis:calc(100% - 44px)}
+  .ec-void .ec-acts{flex-basis:100%;padding-left:44px}
+  .ec-here .set-row{grid-template-columns:28px minmax(0,1fr)}
+  .ec-here .set-row>.set-ctl{grid-column:2;justify-content:flex-start}
 }
 /* Finding 3: ROLE suggestions width and layout (3B) */
 .sx.lm-lib:not(.is-find) .sx-card:has(details[data-mg="who"]:not([hidden])),
+.sx.lm-lib:not(.is-find) .sx-card:has(details[data-mg="data"]:not([hidden])),
 .sx.lm-lib:not(.is-find) .sx-card:has(.lw-role){background:none;border:0;border-radius:0;overflow:visible;box-shadow:none}
 .sx.lm-lib .sx-page{container-type:inline-size}
 .lw-role{display:grid;grid-template-columns:minmax(280px,380px) minmax(0,1fr);gap:40px;align-items:start;width:100%;min-width:0}
@@ -4580,9 +4604,6 @@ body.e-first-signin .stage>.dotfield{content-visibility:hidden}
 .sx.lm-mt .mt-tab{padding:10px 16px;border-top:1px solid var(--line)}
 @media (max-width:720px){
   .sx.lm-mt .mt-grid{grid-template-columns:minmax(0,1fr)}
-  /* The Library's acts carry long buttons (Saved copies, Clear local changes): narrow, the button goes under its words. */
-  .sx.lm-lib .mg-data-acts>.set-row{grid-template-columns:28px minmax(0,1fr)}
-  .sx.lm-lib .mg-data-acts>.set-row>.set-ctl{grid-column:2;justify-content:flex-start}
 }
 @media (max-height:700px){
   .sx.lm-mt .mt-h{padding:6px 8px}
@@ -5596,8 +5617,10 @@ body.e-host .row .win-btn:focus-visible{outline-offset:-2px}
     ICON_CHEVRON_R: () => ICON_CHEVRON_R,
     ICON_CLEAR_TEXT: () => ICON_CLEAR_TEXT,
     ICON_DESK: () => ICON_DESK,
+    ICON_DOC: () => ICON_DOC,
     ICON_EDIT: () => ICON_EDIT,
     ICON_EJECT: () => ICON_EJECT,
+    ICON_EXPORT: () => ICON_EXPORT,
     ICON_EYE_OPEN: () => ICON_EYE_OPEN,
     ICON_EYE_SHUT: () => ICON_EYE_SHUT,
     ICON_FLAG: () => ICON_FLAG,
@@ -5823,16 +5846,18 @@ body.e-host .row .win-btn:focus-visible{outline-offset:-2px}
   var ICON_TAB_X = _svg("ic", '<path d="M5.5 5.5l9 9M14.5 5.5l-9 9"/>');
   var ICON_TAB_ADD = _svg("ic", '<path d="M10 4.8v10.4M4.8 10h10.4"/>');
   var ICON_CLEAR_TEXT = '<svg class="ic-x" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M5.8 17.5l-3.6-3.6c-.8-.8-.8-2 0-2.8l8-8c.8-.8 2-.8 2.8 0l4.7 4.7c.8.8.8 2 0 2.8l-6.9 6.9"/><path d="M18.3 17.5H5.8"/><path d="M4.2 9.2l7.5 7.5"/></svg>';
-  var ICON_AWAITING = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12.5" cy="12.5" r="8"/></svg>';
+  var ICON_AWAITING = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12.5" cy="12.5" r="8"/><path d="M12.5 7.5v5l3.3 2.4"/></svg>';
   var ICON_LINT_WARNING = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12.5 3.5l8.5 17h-17z"/><circle cx="12.5" cy="15.25" r="1.5" fill="currentColor" stroke="none"/></svg>';
   var ICON_SUCCESS = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4.5 13.5l5 5 11-11"/></svg>';
   var ICON_LOAD = _svg("ic", '<path d="M10 3.6v8.6"/><path d="M6.5 8.9l3.5 3.5 3.5-3.5"/><path d="M3.6 12.6v2.1a1.7 1.7 0 0 0 1.7 1.7h9.4a1.7 1.7 0 0 0 1.7-1.7v-2.1"/>');
+  var ICON_EXPORT = _svg("ic", '<path d="M10 12.2V3.6"/><path d="M6.5 6.9L10 3.4l3.5 3.5"/><path d="M3.6 12.6v2.1a1.7 1.7 0 0 0 1.7 1.7h9.4a1.7 1.7 0 0 0 1.7-1.7v-2.1"/>');
   var ICON_FOLDER = _svg("ic", '<path d="M3.4 6.3a1.6 1.6 0 0 1 1.6-1.6h3l1.6 1.8H15a1.6 1.6 0 0 1 1.6 1.6v6.1a1.6 1.6 0 0 1-1.6 1.6H5a1.6 1.6 0 0 1-1.6-1.6z"/>');
   var ICON_EJECT = _svg("ic", '<path d="M10 4.2l5.6 6.6H4.4z"/><path d="M4.6 15.4h10.8"/>');
   var ICON_DESK = _svg("ic", '<rect x="3.2" y="7.4" width="10" height="6.6" rx="1.6"/><path d="M8.2 14v3.2M5.8 17.2h4.8M7.2 7.4V5.6a1.6 1.6 0 0 1 1.6-1.6h6.6a1.6 1.6 0 0 1 1.6 1.6v5a1.6 1.6 0 0 1-1.6 1.6h-2.2"/>');
   var ICON_LOOK = _svg("ic", '<path d="M1.9 10S5 5.1 10 5.1 18.1 10 18.1 10 15 14.9 10 14.9 1.9 10 1.9 10Z"/><circle cx="10" cy="10" r="2.5"/>');
   var ICON_KEY = _svg("ic", catIconInner("key"));
   var ICON_TEAM = _svg("ic", catIconInner("people"));
+  var ICON_DOC = _svg("ic", catIconInner("doc"));
   var ICON_STAMP = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.2 12.5l.6-4.2a2.6 2.6 0 1 1 3.4 0l.6 4.2"/><path d="M5 17v-2.5a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2V17z" fill="currentColor"/><path d="M6 20.5h13"/></svg>';
   var ICON_SHARE = _svg("ic", '<path d="M12.2 4.5l5.3 5-5.3 5"/><path d="M17.5 9.5H8.8a4.6 4.6 0 0 0-4.6 4.6v1.7"/>');
 
@@ -8359,6 +8384,15 @@ What is typed here stays in this browser.`;
     "Nothing is hidden": "Nic nie jest ukryte",
     "Engine": "Silnik",
     "Catalog": "Katalog",
+    "Catalogs": "Katalogi",
+    "Edition": "Wydanie",
+    "Contents": "Zawartość",
+    "Sharing": "Udostępnianie",
+    "The catalog in use, and the others this desk holds.": "Katalog w użyciu i pozostałe, które ma to stanowisko.",
+    "On this computer": "Na tym komputerze",
+    "Catalog folder": "Folder katalogów",
+    "Relay": "Przekaźnik",
+    "No catalog here yet": "Nie ma tu jeszcze żadnego katalogu",
     "Storage": "Pamięć",
     "Display": "Wyświetlanie",
     "Personal state": "Dane własne",
@@ -38464,6 +38498,7 @@ What is typed here stays in this browser.`;
     eOfferCatalogAtBoot: () => eOfferCatalogAtBoot,
     eOfferCatalogDialog: () => eOfferCatalogDialog,
     eOfferPickedCatalog: () => eOfferPickedCatalog,
+    ecPanelHtml: () => ecPanelHtml,
     ecRowHtml: () => ecRowHtml,
     ecTeamSentence: () => ecTeamSentence,
     listingNoticeFiles: () => listingNoticeFiles,
@@ -39149,16 +39184,20 @@ What is typed here stays in this browser.`;
     const word = !team ? "" : state === V2_SIG_VALID ? "Signed by the lead" : state === V2_SIG_NONE ? "Not signed" : "";
     return '<span class="ec-sig' + (state || word ? "" : " none") + '">' + trustKeyHtml(state || "", print || "") + (word ? '<span class="ec-sigw">' + esc(t(word)) + "</span>" : "") + "</span>";
   }
+  function ecFileNameHtml(name, isFile) {
+    const m = isFile ? /^(.+)(\.ec)$/i.exec(String(name || "")) : null;
+    return m ? esc(m[1]) + '<span class="ec-ext">' + esc(m[2]) + "</span>" : esc(name);
+  }
   function ecRowHtml(o) {
-    return '<div class="ec-row' + (o.loaded ? " is-loaded" : "") + '"' + (o.file ? ' data-ec-file="' + esc(o.file) + '"' : "") + '><span class="ec-name"><span class="ec-title"><b>' + esc(o.name) + "</b>" + (o.lockHtml || "") + (o.loaded ? ecInUseHtml() : "") + (o.newer && !o.sample ? '<span class="ec-tag" title="' + esc(t("Written after the catalog you have")) + '">' + esc(t("Newer")) + "</span>" : "") + "</span>" + (o.copy || "") + (o.extra || "") + "</span>" + ecMetaHtml(o) + '<span class="ec-whose">' + (o.teamHtml || "") + ecSigHtml(o.trust, o.print, !!o.team) + '</span><span class="ec-acts">' + (o.loaded && catalogEdited() ? '<button type="button" class="btn" id="mgExportCatalog" data-ec-export="1" title="' + esc(t("Save everything loaded now as a catalog file, your edits merged in")) + '">' + esc(t("Export…")) + "</button>" : "") + (o.loaded ? ecActHtml("Eject", ICON_EJECT, ' data-ec-eject="1"') : ecActHtml("Load", ICON_LOAD, ' data-ec-load="' + esc(o.name) + '" data-ec-at="' + (+o.mtime || 0) + '"')) + "</span></div>";
+    return '<div class="ec-row' + (o.loaded ? " is-loaded" : "") + '"' + (o.file ? ' data-ec-file="' + esc(o.file) + '"' : "") + '><span class="ec-name"><span class="ec-title"><b>' + ecFileNameHtml(o.name, !!o.file) + "</b>" + (o.lockHtml || "") + (o.loaded ? ecInUseHtml() : "") + (o.newer && !o.sample ? '<span class="ec-tag" title="' + esc(t("Written after the catalog you have")) + '">' + esc(t("Newer")) + "</span>" : "") + "</span>" + (o.copy || "") + (o.extra || "") + "</span>" + ecMetaHtml(o) + '<span class="ec-whose">' + (o.teamHtml || "") + ecSigHtml(o.trust, o.print, !!o.team) + '</span><span class="ec-acts">' + (o.loaded && catalogEdited() ? ecActHtml("Export…", ICON_EXPORT, ' id="mgExportCatalog" data-ec-export="1" title="' + esc(t("Save everything loaded now as a catalog file, your edits merged in")) + '"') : "") + (o.loaded ? ecActHtml("Eject", ICON_EJECT, ' data-ec-eject="1"') : ecActHtml("Load", ICON_LOAD, ' data-ec-load="' + esc(o.name) + '" data-ec-at="' + (+o.mtime || 0) + '"')) + "</span></div>";
   }
   function ecExportHtml() {
-    return catalogEdited() ? '<button type="button" class="btn" id="mgExportCatalog" data-ec-export="1" title="' + esc(t("Save everything loaded now as a catalog file, your edits merged in")) + '">' + esc(t("Export…")) + "</button>" : "";
+    return catalogEdited() ? ecActHtml("Export…", ICON_EXPORT, ' id="mgExportCatalog" data-ec-export="1" title="' + esc(t("Save everything loaded now as a catalog file, your edits merged in")) + '"') : "";
   }
   function ecDeskRowHtml(f, o) {
     const who = deskName(f);
     const tip = t("Signed by {DESK}, key {KEY}. Only that teammate can change this file; anyone with the folder can read it.").split("{DESK}").join(who).split("{KEY}").join(deskKey(f));
-    return '<div class="ec-row ec-desk' + (o.nested ? "" : " ec-alone") + (o.loaded ? " is-loaded" : "") + '" data-ec-desk="' + o.at + '"><span class="ec-name"><span class="ec-title"><b>' + esc(who) + (o.twin ? '<span class="ec-fp">' + esc(o.twin) + "</span>" : "") + "</b>" + (o.loaded ? ecInUseHtml() : "") + "</span>" + (o.extra || "") + "</span>" + ecMetaHtml(o) + '<span class="ec-whose"><span class="ec-who" role="img" tabindex="0" aria-label="' + esc(who) + '" data-tip="' + esc(tip) + '" data-tip-key="' + esc(String(f.desk.id).slice(2)) + '" data-tip-kind="desk">' + ICON_DESK + '</span></span><span class="ec-acts">' + (o.loaded ? ecExportHtml() : "") + ecActHtml("See what changed", ICON_LOOK, ' data-ec-look="' + o.at + '"') + (o.loaded ? ecActHtml("Eject", ICON_EJECT, ' data-ec-eject="1"') : "") + "</span></div>";
+    return '<div class="ec-row ec-desk' + (o.nested ? "" : " ec-alone") + (o.loaded ? " is-loaded" : "") + (o.tint ? " ec-tint" : "") + '" data-ec-desk="' + o.at + '"><span class="ec-name"><span class="ec-title"><span class="ec-who" role="img" tabindex="0" aria-label="' + esc(who) + '" data-tip="' + esc(tip) + '" data-tip-key="' + esc(String(f.desk.id).slice(2)) + '" data-tip-kind="desk">' + ICON_DESK + "</span><b>" + esc(who) + (o.twin ? '<span class="ec-fp">' + esc(o.twin) + "</span>" : "") + "</b>" + (o.loaded ? ecInUseHtml() : "") + "</span>" + (o.extra || "") + "</span>" + ecMetaHtml(o) + '<span class="ec-whose"></span><span class="ec-acts">' + (o.loaded ? ecExportHtml() : "") + ecActHtml("See what changed", ICON_LOOK, ' data-ec-look="' + o.at + '"') + (o.loaded ? ecActHtml("Eject", ICON_EJECT, ' data-ec-eject="1"') : "") + "</span></div>";
   }
   function ecMineHtml(line, glyph) {
     return '<small class="ec-mine">' + (glyph ? ICON_DESK : "") + "<span>" + esc(line) + "</span></small>";
@@ -39207,8 +39246,8 @@ What is typed here stays in this browser.`;
   }
   function ecEmptyHtml() {
     const dir = eCatalogFolder();
-    if (!dir) return "";
-    return '<div class="ec-row ec-empty">' + t("Catalog files in {FOLDER} appear here: load one from anywhere else, or put it in the folder.").split("{FOLDER}").join('<code class="open-folder" data-ec-open="1" role="button" tabindex="0" title="' + esc(dir) + '">' + esc(eCatalogFolderShort()) + "</code>") + "</div>";
+    const where = dir ? '<code class="open-folder" data-ec-open="1" role="button" tabindex="0" title="' + esc(dir) + '">' + esc(eCatalogFolderShort()) + "</code>" : "";
+    return '<section class="sx-card ec-pn ec-void">' + ICON_DOC.replace('class="ic"', 'class="ic ec-void-ic"') + '<div class="ec-void-words"><b>' + esc(t("No catalog here yet")) + "</b>" + (dir ? "<small>" + esc(t("Catalog files in {FOLDER} appear here: load one from anywhere else, or put it in the folder.")).split("{FOLDER}").join(where) + "</small>" : "") + '</div><span class="ec-acts"><button type="button" class="btn primary" data-ec-import="1">' + esc(t("Load catalog file…")) + "</button>" + (dir ? '<button type="button" class="btn" data-ec-folder="1">' + esc(t("Open folder")) + "</button>" : "") + "</span></section>";
   }
   function ecMeta(stamp, f, split) {
     const parts2 = [stamp, f.cards >= 0 ? catalogCountsLine(
@@ -39220,6 +39259,14 @@ What is typed here stays in this browser.`;
     ) : ""].filter(Boolean).map(esc);
     const all = parts2.concat(f.cards >= 0 ? ecAwaitingHtml(f.awaiting) : []);
     return split ? [stamp ? esc(stamp) : "", all.slice(stamp ? 1 : 0).join(" · ")] : all.join(" · ");
+  }
+  function ecEdnHtml(n, mtime) {
+    if (n.r == null) return esc(n.e || fileStamp(mtime));
+    return esc(t("rev {R}")).split("{R}").join(esc(String(n.r)) + (n.e ? '<small class="ec-date"><span class="ec-par"> (</span>' + esc(n.e) + '<span class="ec-par">)</span></small>' : ""));
+  }
+  function loadedEdnHtml(fileHtml) {
+    const held = editionNameOf({ version: E_CATALOG_VERSION, rev: E_CATALOG_REV });
+    return held.r != null || held.e ? ecEdnHtml(held, 0) : fileHtml || "";
   }
   function liveAwaiting() {
     return CONTENT_LANGS.slice(1).map((code) => {
@@ -39258,12 +39305,9 @@ What is typed here stays in this browser.`;
     team = !!pin && !!content && Array.isArray(content.teamCatalogPins) && content.teamCatalogPins.indexOf(String(pin)) >= 0;
     return team;
   }
-  function greyedPrivateHtml(id) {
-    return '<label class="ec-priv team-off" title="' + esc(t("Needs a team")) + '"><input type="checkbox" class="ec-priv-sw" role="switch" data-ec-private="' + esc(id) + '" disabled><span data-i18n-text="Private">' + esc(t("Private")) + "</span></label>";
-  }
   function rowShareParts(id, pin, content) {
     if (!id) return { lockHtml: "", teamHtml: "" };
-    if (!content || !content.team) return { lockHtml: "", teamHtml: greyedPrivateHtml(id) };
+    if (!content || !content.team) return { lockHtml: "", teamHtml: "" };
     if (isTeamCatalogPin(pin, content)) {
       return {
         team: true,
@@ -39327,7 +39371,7 @@ What is typed here stays in this browser.`;
       const tops = files.map((f, i) => {
         const on = i === onAt;
         const stamp = catalogStamp(f.edition, f.mtime, f.rev);
-        const copy2 = ecCopyHtml(f), meta = on ? loadedMeta(stamp, true) : ecMeta(stamp, f, true);
+        const copy2 = ecCopyHtml(f), meta = on ? loadedMeta(stamp, true) : ecMeta(stamp, f, true), edn = ecEdnHtml(editionNameOf({ version: f.edition, rev: f.rev }), f.mtime);
         const share = rowShareParts(String(f.id || ""), f.sha, content);
         return { id: f.id, sha: f.sha, on, team: f.leadSigned === true, html: ecRowHtml({
           name: f.name,
@@ -39336,7 +39380,7 @@ What is typed here stays in this browser.`;
           loaded: on,
           newer: at > 0 && f.mtime > at,
           sample: !!f.sample,
-          ed: meta[0],
+          ed: on ? loadedEdnHtml(edn) : edn,
           cnt: meta[1],
           copy: copy2 ? '<small class="ec-copyline">' + copy2 + "</small>" : "",
           team: f.leadSigned === true,
@@ -39353,7 +39397,7 @@ What is typed here stays in this browser.`;
           name: shownCatalogName(catalogFileName()),
           loaded: true,
           newer: false,
-          ed: loadedMeta("", true)[0],
+          ed: loadedEdnHtml(""),
           cnt: loadedMeta("", true)[1],
           team: !!(share && share.team),
           trust: heldCatalogTrust(),
@@ -39378,6 +39422,7 @@ What is typed here stays in this browser.`;
           at: i,
           nested: p != null,
           loaded: on,
+          tint: p != null && !!tops[p].on,
           ed: meta[0],
           cnt: meta[1],
           extra: extraFor(f.id, on),
@@ -39387,8 +39432,11 @@ What is typed here stays in this browser.`;
       });
       ecKeyBubClose();
       closeTeamBubble("ePrivateBubble");
-      const rows = ecGroupedRows(tops, under, alone, parts2.asideRows, parts2.grouped || !!(content && content.team));
+      const rows = ecGroupedRows(tops, under, alone, parts2.asideRows, parts2.grouped || !!(content && content.team), !!(content && content.team));
       box.innerHTML = rows.length ? rows.join("") : ecEmptyHtml();
+      const take = box.querySelector("button[data-ec-import]"), dirBtn = box.querySelector("button[data-ec-folder]");
+      if (take) take.onclick = importCatalogHere;
+      if (dirBtn) dirBtn.onclick = () => eOpenCatalogFolder();
       markCutText(box);
       wireEcKeys(box);
       box.querySelectorAll("input[data-ec-private]").forEach((sw) => {
@@ -40079,9 +40127,8 @@ What is typed here stays in this browser.`;
     return ecAdoptLineHtml(adoptedFill(t(lead ? "Made from your own {TITLE} by {LEAD}" : "Made from your own {TITLE}"), { TITLE: esc(title), LEAD: lead }));
   }
   function ecAsideRowHtml(r, i, note) {
-    const stamp = catalogStamp(r.edition, r.at, r.rev);
     const counts2 = r.macros >= 0 ? catalogCountsLine("{CARDS} · {MACROS} · {INTENTS} · {CATEGORIES}", r.cards, r.macros, r.intents, Math.max(0, r.cats)) : "";
-    return '<div class="ec-row ec-aside" data-ec-aside="' + i + '"><span class="ec-name"><span class="ec-title"><b data-i18n-skip>' + esc(asideTitle(r)) + '</b><span class="ec-sfx">' + esc(t("(your own)")) + "</span></span>" + (note || "") + "</span>" + ecMetaHtml({ ed: esc(stamp), cnt: esc(counts2) }) + '<span class="ec-whose"><span class="ec-set">' + esc(t("Set aside")) + '</span></span><span class="ec-acts">' + ecActHtml("Put back in use", ICON_LOAD, ' data-ec-restore="' + i + '"') + "</span></div>";
+    return '<div class="ec-row ec-aside" data-ec-aside="' + i + '"><span class="ec-name"><span class="ec-title"><b data-i18n-skip>' + esc(asideTitle(r)) + '</b><span class="ec-sfx">' + esc(t("(your own)")) + "</span></span>" + (note || "") + "</span>" + ecMetaHtml({ ed: ecEdnHtml(editionNameOf({ version: r.edition, rev: r.rev }), r.at), cnt: esc(counts2) }) + '<span class="ec-whose"><span class="ec-set">' + esc(t("Set aside")) + '</span></span><span class="ec-acts">' + ecActHtml("Put back in use", ICON_LOAD, ' data-ec-restore="' + i + '"') + "</span></div>";
   }
   function adoptedListParts(adopted, me, held, looseId, aside, all, current) {
     const asideShown = aside.filter((r) => held ? String(held.id || "") !== r.id : r.id !== looseId);
@@ -40099,7 +40146,8 @@ What is typed here stays in this browser.`;
   }
   var EC_GROUP_SENTENCE = /* @__PURE__ */ new Map([
     ["Team catalogs", "Published by the team's lead; everyone on the team works from the same edition."],
-    ["Personal catalogs", "Your own; one marked Private is never sent to the team."]
+    ["Personal catalogs", "Your own; one marked Private is never sent to the team."],
+    ["Catalogs", "The catalog in use, and the others this desk holds."]
   ]);
   function ecGroupHtml(word) {
     return '<div class="ec-group"><span>' + esc(t(word)) + "</span><small>" + esc(word === "Team catalogs" ? ecTeamSentence() : t(EC_GROUP_SENTENCE.get(word))) + "</small></div>";
@@ -40112,11 +40160,17 @@ What is typed here stays in this browser.`;
     const lead = String(on[0].lead || "");
     return (lead ? t("{TEAM}, led by {LEAD}: everyone on the team works from the same edition.") : t("{TEAM}: everyone on the team works from the same edition.")).replace(/\{TEAM\}|\{LEAD\}/g, (m) => m === "{TEAM}" ? name : lead);
   }
-  function ecGroupedRows(tops, under, alone, asideRows, grouped) {
+  function ecPanelHtml(word, rows, share) {
+    const col = (w) => "<span>" + esc(t(w)) + "</span>";
+    return '<section class="sx-card ec-pn" data-ec-panel="' + esc(word) + '">' + ecGroupHtml(word) + '<div class="ec-body"><div class="ec-cols">' + col("Catalog") + col("Edition") + col("Contents") + (share ? col("Sharing") : "") + "</div>" + rows.join("") + "</div></section>";
+  }
+  function ecGroupedRows(tops, under, alone, asideRows, grouped, onTeam) {
     const withUnder = (k) => [tops[k].html].concat(under[k]);
-    if (!grouped) return tops.reduce((out, x, k) => out.concat(withUnder(k)), []).concat(alone);
-    const team = tops.map((x, k) => k).filter((k) => tops[k].team), own = tops.map((x, k) => k).filter((k) => !tops[k].team);
-    return (team.length ? [ecGroupHtml("Team catalogs")] : []).concat(...team.map(withUnder)).concat(own.length || asideRows.length ? [ecGroupHtml("Personal catalogs")] : []).concat(...own.map(withUnder)).concat(asideRows).concat(alone);
+    const all = tops.map((x, k) => k), firstOn = (ks) => ks.filter((k) => tops[k].on).concat(ks.filter((k) => !tops[k].on));
+    const rowsOf = (ks) => [].concat(...firstOn(ks).map(withUnder));
+    if (!grouped) return all.length || alone.length ? [ecPanelHtml("Catalogs", rowsOf(all).concat(alone), !!onTeam || all.some((k) => tops[k].team))] : [];
+    const team = all.filter((k) => tops[k].team), own = all.filter((k) => !tops[k].team);
+    return (team.length ? [ecPanelHtml("Team catalogs", rowsOf(team), true)] : []).concat(own.length || asideRows.length || alone.length ? [ecPanelHtml("Personal catalogs", rowsOf(own).concat(asideRows).concat(alone), !!onTeam || asideRows.length > 0)] : []);
   }
   function putBackInUse(r, title) {
     const back = (aside) => {
@@ -40491,10 +40545,13 @@ What is typed here stays in this browser.`;
     const editId = withId ? ' id="mgCatFolder"' : "";
     return '<span class="ec-where"><code class="open-folder"' + pathId + ' role="button" tabindex="0" title="' + esc(eCatalogFolder()) + '" aria-label="' + esc(t("Open this folder")) + ": " + esc(eCatalogFolder()) + '">' + esc(eCatalogFolderShort()) + "</code>" + (eCatalogFolderPinned() ? "" : '<button type="button" class="btn icbtn ec-where-edit"' + editId + ' title="' + esc(t("Change folder…")) + '" aria-label="' + esc(t("Change folder…")) + '">' + ICON_EDIT + "</button>") + "</span>";
   }
-  function catalogFolderBar() {
+  function catalogFolderRow() {
     const dir = eCatalogFolder();
     const path = '<code class="open-folder" id="mgCatFolderPath" role="button" tabindex="0" title="' + esc(dir) + '" aria-label="' + esc(t("Open this folder")) + ": " + esc(dir) + '">' + esc(dir) + "</code>";
-    return ICON_FOLDER.replace('class="ic"', 'class="ic ec-folder-ic"') + '<span class="ec-folder-line">' + esc(t("Catalog files are read from {PATH}")).split("{PATH}").join(path) + '</span><span class="ec-folder-btns"><button type="button" class="btn" id="mgCatOpen">' + esc(t("Open folder")) + "</button>" + (eCatalogFolderPinned() ? "" : '<button type="button" class="btn ec-where-edit" id="mgCatFolder">' + esc(t("Change folder…")) + "</button>") + "</span>";
+    return '<div class="set-row ec-place" data-row="folder">' + ICON_FOLDER.replace('class="ic"', 'class="ic sx-ic"') + '<div class="set-label">' + esc(t("Catalog folder")) + "<small>" + path + '</small></div><div class="set-ctl"><button type="button" class="btn" id="mgCatOpen">' + esc(t("Open folder")) + "</button>" + (eCatalogFolderPinned() ? "" : '<button type="button" class="btn ec-where-edit" id="mgCatFolder">' + esc(t("Change folder…")) + "</button>") + "</div></div>";
+  }
+  function catalogRelayRow(host) {
+    return '<div class="set-row ec-place" data-row="relay">' + sxIcon("people") + '<div class="set-label">' + esc(t("Relay")) + "<small><code>" + esc(host) + "</code></small></div></div>";
   }
   function mgSec(key, title, body, count, tail) {
     return '<details class="manage-sec" data-mg="' + esc(key) + '"' + (mgOpen.has(key) ? " open" : "") + '><summary><span class="acc-tw" aria-hidden="true">' + ICON_CHEVRON_R + "</span><h3>" + esc(title) + "</h3>" + (count != null ? '<span class="mg-count">' + esc(String(count)) + "</span>" : "") + (tail || "") + '</summary><div class="manage-secbody">' + body + "</div></details>";
@@ -41704,7 +41761,7 @@ What is typed here stays in this browser.`;
     let relayLead = null;
     relayLead = libraryRelayLead();
     const relayTail = relayLead ? '<span class="ec-where"><small>' + esc(t("Relay: {HOST}").split("{HOST}").join(relayLead.relay)) + "</small></span>" : "";
-    const dataTail = relayTail || (eCatalogFolder() ? catalogFolderBar() : "");
+    const placeRow = relayLead ? catalogRelayRow(relayLead.relay) : eCatalogFolder() ? catalogFolderRow() : "";
     const summaryTail = relayLead || !eCatalogFolder() ? relayTail : catalogFolderTail(false);
     const mgBody = "" + mgSec(
       "catmac",
@@ -41734,14 +41791,12 @@ What is typed here stays in this browser.`;
        taking a copy out, bringing one in - which is exactly the line that separates it from
        the two sections above. Not called "administrative" or "compliance": nothing is gated
        and nobody is being administered. */
-    /* NOTHING IN THIS SECTION FLOATS. Every act belongs to the thing it acts on: the folder is
-       the list's header and sits on Catalog and data's bar (.mg-data-bar), a catalog's own acts ride in its row, and
-       bringing one in is the Library's, so it stands in the Library's bar. What is left here is
-       the list, which is the answer to "what is on this desk". */
+    /* NOTHING IN THIS SECTION FLOATS. A catalog's own acts ride in its row, in the panels the list paints; what is about this
+       computer (the folder, loading a file, the saved copies, clearing) is On this computer's, a panel of its own. */
     mgSec(
       "data",
       "Catalog & data",
-      (dataTail ? '<div class="mg-data-bar' + (relayTail ? "" : " ec-folder-bar") + '">' + dataTail + "</div>" : "") + '<div class="ec-list" id="mgCatList"></div>' + libraryActionsHtml(),
+      '<div class="ec-list" id="mgCatList"></div><section class="sx-card ec-pn ec-here"><div class="ec-group"><span>' + esc(t("On this computer")) + "</span></div>" + placeRow + libraryActionsHtml() + "</section>",
       null,
       summaryTail
     );

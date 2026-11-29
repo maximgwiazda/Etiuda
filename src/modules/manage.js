@@ -41,6 +41,7 @@ import { lmIcon } from "./lm-icon.js";
 import { hooks } from "./hooks.js";
 import { formatActionChord } from "./shortcuts.js";
 import { foldAccents } from "./words.js";
+import { sxIcon } from "./sx-icons.js";
 
 
 /* Search shows the summary and hides the bar; otherwise the bar shows. The path's id stays
@@ -58,17 +59,22 @@ function catalogFolderTail(withId){
     +ICON_EDIT+'</button>')
     +'</span>';
 }
-/* THE LIST'S FIRST LINE (board 1019 (7)): where catalog files are read from, the whole path, and the two ways to act on it. The path
-   still opens the folder when it is pressed, as it always did. Change folder is absent where policy sets the folder. */
-function catalogFolderBar(){
+/* THE CATALOG FOLDER, the first row of On this computer: the whole path, which still opens the folder when it is pressed, and the two
+   ways to act on it. Change folder is absent where policy sets the folder. */
+function catalogFolderRow(){
   const dir=eCatalogFolder();
   const path='<code class="open-folder" id="mgCatFolderPath" role="button" tabindex="0" title="'+esc(dir)+'" aria-label="'
     +esc(t("Open this folder"))+': '+esc(dir)+'">'+esc(dir)+'</code>';
-  return ICON_FOLDER.replace('class="ic"','class="ic ec-folder-ic"')
-    +'<span class="ec-folder-line">'+esc(t("Catalog files are read from {PATH}")).split("{PATH}").join(path)+'</span>'
-    +'<span class="ec-folder-btns"><button type="button" class="btn" id="mgCatOpen">'+esc(t("Open folder"))+'</button>'
+  return '<div class="set-row ec-place" data-row="folder">'+ICON_FOLDER.replace('class="ic"','class="ic sx-ic"')
+    +'<div class="set-label">'+esc(t("Catalog folder"))+'<small>'+path+'</small></div>'
+    +'<div class="set-ctl"><button type="button" class="btn" id="mgCatOpen">'+esc(t("Open folder"))+'</button>'
     +(eCatalogFolderPinned()?'':'<button type="button" class="btn ec-where-edit" id="mgCatFolder">'+esc(t("Change folder…"))+'</button>')
-    +'</span>';
+    +'</div></div>';
+}
+/* On a team with a relay the catalogs come through it, so its host stands in the folder's row. */
+function catalogRelayRow(host){
+  return '<div class="set-row ec-place" data-row="relay">'+sxIcon("people")
+    +'<div class="set-label">'+esc(t("Relay"))+'<small><code>'+esc(host)+'</code></small></div></div>';
 }
 /** One collapsible Manage section. `body` is trusted markup; `title` is not. */
 /* `tail` is TRUSTED markup riding at the right of the title line, where a count would sit:
@@ -1562,7 +1568,7 @@ function openManage(justHtml){
   const relayTail=relayLead
     ? '<span class="ec-where"><small>'+esc(t("Relay: {HOST}").split("{HOST}").join(relayLead.relay))+'</small></span>'
     : '';
-  const dataTail=relayTail || (eCatalogFolder() ? catalogFolderBar() : '');
+  const placeRow=relayLead ? catalogRelayRow(relayLead.relay) : eCatalogFolder() ? catalogFolderRow() : '';
   const summaryTail=relayLead||!eCatalogFolder()?relayTail:catalogFolderTail(false);
 
   const mgBody=''+
@@ -1589,14 +1595,12 @@ function openManage(justHtml){
        taking a copy out, bringing one in - which is exactly the line that separates it from
        the two sections above. Not called "administrative" or "compliance": nothing is gated
        and nobody is being administered. */
-    /* NOTHING IN THIS SECTION FLOATS. Every act belongs to the thing it acts on: the folder is
-       the list's header and sits on Catalog and data's bar (.mg-data-bar), a catalog's own acts ride in its row, and
-       bringing one in is the Library's, so it stands in the Library's bar. What is left here is
-       the list, which is the answer to "what is on this desk". */
+    /* NOTHING IN THIS SECTION FLOATS. A catalog's own acts ride in its row, in the panels the list paints; what is about this
+       computer (the folder, loading a file, the saved copies, clearing) is On this computer's, a panel of its own. */
     mgSec("data","Catalog & data",
-      (dataTail ? '<div class="mg-data-bar'+(relayTail?'':' ec-folder-bar')+'">'+dataTail+'</div>' : '')+
       '<div class="ec-list" id="mgCatList"></div>'+
-      libraryActionsHtml(),
+      '<section class="sx-card ec-pn ec-here"><div class="ec-group"><span>'+esc(t("On this computer"))+'</span></div>'+placeRow+
+      libraryActionsHtml()+'</section>',
       null,
       summaryTail
     );

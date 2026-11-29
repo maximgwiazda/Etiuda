@@ -56,10 +56,11 @@ function installers(dir) {
   });
 }
 
-/* The built-in model, copied and checked before the installer is built. A missing model
-   leaves the folder empty and the desk on words. A mismatched file stops the pack. */
+/* The built-in model, copied and checked before the installer is built. A missing model stops the pack unless
+   ETIUDA_PACK_WITHOUT_MODEL=1 says this build ships without it, which leaves the folder empty and the desk on words.
+   A mismatched file stops the pack. */
 try {
-  await prepareEmbed({ dest: join(DIST, '.embed') });
+  await prepareEmbed({ dest: join(DIST, '.embed'), installer: true }); /* plant:model-guard-pack */
 } catch (e) {
   console.error('npm run package: the built-in model: ' + ((e && e.message) || e));
   process.exit(1);

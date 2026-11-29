@@ -1133,7 +1133,8 @@ const placeEc = (dir, from, as, minutesOld) => {
        section's data bar, the list's header inside the fold, and the Library tab hides the title
        line except while searching, when the bar hides and the title line shows the same folder
        without ids. So the bar is a home, not a stray, and the title line's copy is read as present
-       (the test architect, 2026-11-10). */
+       (the test architect, 2026-11-10). With the Library's Catalog & data, design A, the bar went: the path and its buttons stand in
+       the Catalog folder row of On this computer, a panel after the list's, and the body holds the list and that panel alone. */
     const q = sel => document.querySelector(sel);
     const pathEl = q("#mgCatFolderPath"), change = q("#mgCatFolder");
     const exp = q("#mgExportCatalog"), imp = q("#mgImportCatalog"), close = q("#mgClose");
@@ -1142,8 +1143,8 @@ const placeEc = (dir, from, as, minutesOld) => {
                   whole: pathEl ? pathEl.textContent : null,
                   button: !!change && !!r && r.width > 0 && r.height > 0,
                   worded: !!change && change.textContent.trim() === "Change folder…",
-                  onBar: !!pathEl && !!change && !!pathEl.closest('details.manage-sec[data-mg="data"] .mg-data-bar')
-                    && !!change.closest('details.manage-sec[data-mg="data"] .mg-data-bar'),
+                  onBar: !!pathEl && !!change && !!pathEl.closest('details.manage-sec[data-mg="data"] .ec-here .set-row[data-row="folder"]')
+                    && !!change.closest('details.manage-sec[data-mg="data"] .ec-here .set-row[data-row="folder"]'),
                   titleNames: [...document.querySelectorAll('details.manage-sec[data-mg="data"] > summary .ec-where .open-folder')]
                     .some(n => !!pathEl && n.title === pathEl.title),
                   loadedRow: !!document.querySelector("#mgCatList .ec-row.is-loaded"),
@@ -1163,8 +1164,9 @@ const placeEc = (dir, from, as, minutesOld) => {
   check(row.step === "open" && row.setFolds.indexOf("catalog") < 0 && row.path === catFolder("change")
         && row.button && row.worded && row.whole === row.path && row.openWord && row.onBar && row.titleNames && row.exportInRow === row.loadedRow
         && row.importInRow
-        && row.noClose && row.strays.join(",") === "mg-data-bar ec-folder-bar,ec-list,mg-data-acts",
-    "2h the folder is named and changed in the Library alone, on Catalog and data's bar (the title line naming it for search), with each act in"
+        && row.noClose && row.strays.join(",") === "ec-list,sx-card ec-pn ec-here",
+    /* MOVED with design A: the sentence said "on Catalog and data's bar", and the body held the bar, the list and the acts' rows. */
+    "2h the folder is named and changed in the Library alone, in On this computer's Catalog folder row (the title line naming it for search), with each act in"
     + " the home it belongs to and nothing floating in the body; Settings offers no catalog"
     + " section at all (452): " + JSON.stringify(row));
   const setBar = await s.p.evaluate(() => {
@@ -1844,7 +1846,7 @@ const placeEc = (dir, from, as, minutesOld) => {
     if (!fold) return { step: "no catalog fold" };
     if (!fold.open) fold.querySelector("summary").click();
     await wait(1200);
-    const ph = document.querySelector("#mgCatList .ec-row.ec-empty");
+    const ph = document.querySelector("#mgCatList .ec-void");
     return { step: "open",
              rows: document.querySelectorAll("#mgCatList .ec-row:not(.ec-empty)").length,
              empty: ph ? ph.textContent : "",
@@ -1871,13 +1873,13 @@ const placeEc = (dir, from, as, minutesOld) => {
     + "), while the Library still names the folder and Settings carries nothing about it ("
     + JSON.stringify(setPath) + "). So 2p and 2q read the folder and not a fixed list, and the"
     + " dialog at 2p is that folder\'s rather than a fixture of the empty screen");
-  /* A FOLDER WITH NOTHING IN IT SAYS SO IN THE LIST'S OWN SHAPE, board 452, and carries no
-     button: Load catalog is on the bar below, and the same act twice on one screen is the thing this
-     design took out. The folder inside the sentence stays clickable, because putting a file
-     there is the usual answer. */
-  check(noRows.phButtons === 0 && noRows.phFolder === catFolder("emptylist")
+  /* A FOLDER WITH NOTHING IN IT SAYS SO IN ONE PANEL, board 452 and the Library's Catalog & data, design A: Load catalog file and
+     Open folder stand on it, and the Load catalog file row below gives way, so the act is on the screen once. The folder inside the
+     sentence stays clickable, because putting a file there is the usual answer. MOVED: the sentence was "2P2 an empty folder is one
+     row-shaped placeholder with no button in it, naming the folder it means". */
+  check(noRows.phButtons === 2 && noRows.phFolder === catFolder("emptylist")
         && noRows.empty.indexOf("load one") > 0,
-    "2P2 an empty folder is one row-shaped placeholder with no button in it, naming the folder it"
+    "2P2 an empty folder is one panel carrying Load catalog file and Open folder, naming the folder it"
     + " means: " + JSON.stringify(noRows));
   await s.stop();
 
