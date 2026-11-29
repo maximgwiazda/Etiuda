@@ -4201,7 +4201,7 @@ function heededChannelOf(doc) {
    names a known one again; the address is not said or handed on. */
 function relayElsewhereSay(team) {
   const w = shellWords(), shown = teamShown[team] || {}, lead = shown.lead;
-  const name = shown.name ? shown.name : typeof lead === "string" && lead ? w.teamOfLead.split("{LEAD}").join(lead) : w.teamUnnamed;
+  const name = shown.name ? shown.name : typeof lead === "string" && lead ? w.teamOfLead.split("{LEAD}").join(lead) : w.teamUnnamed; /* plant:elsewhere-team-name */
   teamSay(w.relayElsewhere.split("{TEAM}").join(name));
   if (teamElsewhere.has(team)) return;
   teamElsewhere.add(team); /* plant:elsewhere-fact */
@@ -6849,11 +6849,13 @@ function shownName(name) {
 }
 /* A team's name as the engine's v2TeamNameWhy takes one (src/modules/catalog-v2.js holds the rule; tests/team-name.mjs holds the two
    alike): the name, or "" where the file carries none this desk shows. */
-const TEAM_NAME_MAX = 60, TEAM_NAME_HIDDEN_RE = /[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff\ufff9-\ufffb]|[\ud800-\udbff](?![\udc00-\udfff])|(?:^|[^\ud800-\udbff])[\udc00-\udfff]/;
+const TEAM_NAME_MAX = 60, TEAM_NAME_HIDDEN_RE = /[\u0000-\u001f\u007f-\u009f\u00ad\u034f\u061c\u115f\u1160\u180b-\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff9-\ufffb]|\udb40[\udc00-\udc7f\udd00-\uddef]|[\ud800-\udbff](?![\udc00-\udfff])|(?:^|[^\ud800-\udbff])[\udc00-\udfff]/, TEAM_NAME_MARKS_RE = /^\p{M}|\p{M}{3,}/u, TEAM_NAME_SEEN_RE = /[\p{L}\p{N}]/u;
 function teamNameOf(name) {
   if (typeof name !== "string" || TEAM_NAME_HIDDEN_RE.test(name)) return ""; /* plant:shell-team-name-hidden */
   if (name !== name.replace(/\s+/g, " ").trim() || !name) return ""; /* plant:shell-team-name-space */
-  return Array.from(name).length <= TEAM_NAME_MAX ? name : ""; /* plant:shell-team-name-long */
+  if (Array.from(name).length > TEAM_NAME_MAX) return ""; /* plant:shell-team-name-long */
+  if (TEAM_NAME_MARKS_RE.test(name)) return ""; /* plant:shell-team-name-marks */
+  return TEAM_NAME_SEEN_RE.test(name) ? name : ""; /* plant:shell-team-name-blank */
 }
 function leadSeen(team) {
   team = String(team || "");
