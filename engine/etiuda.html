@@ -35294,6 +35294,10 @@ What is typed here stays in this browser.`;
     const same = catalogLoaded() && layerNsOf(c) === eLayer();
     const loose = !catalogLoaded();
     flushLayer();
+    if (!same && catalogLoaded()) {
+      const out = storedCatalog(), rid = out ? String(out.id || "").trim() || "unnamed" : "", all = asideStore();
+      if (rid && all && all[rid] && setAsidePersonal() === false) return false;
+    }
     const kept = pinned(c);
     if (!storeCatalog(kept)) return false;
     try {
