@@ -1917,8 +1917,8 @@ try {
     const wEn = wordsOf(false), wPl = wordsOf(true);
     check(wEn.label === "Suggested intents" && wEn.keys === "Alt+1 to Alt+5 show an intent's replies"
       && wPl.label === "Proponowane intencje" && wPl.keys === "Alt+1 do Alt+5 pokazują odpowiedzi danej intencji"
-      && wEn.nums === "{KEY} shows numbers" && wPl.nums === "{KEY} pokazuje numery"
-      && wEn.copy === "{KEY} copies or pastes" && wPl.copy === "{KEY} kopiuje lub wkleja",
+      && wEn.nums === "{KEY}: numbers" && wPl.nums === "{KEY}: numery" /* was: {KEY} shows numbers / {KEY} pokazuje numery */
+      && wEn.copy === "{KEY} takes it" && wPl.copy === "{KEY} wybiera", /* was: {KEY} copies or pastes / {KEY} kopiuje lub wkleja */
       "4col4 the column's heading says what it shows, \"Suggested intents\" (was \"Suggested\"), its one line of keys, and the foot's hints for the numbers and for Enter (was: copies, and pastes where it can), in both languages (placeholders for the copywriter): " + J4c({ wEn, wPl }));
     const legendRun = async scriptText => {
       const keysEl = { innerHTML: "", textContent: "" };
@@ -2593,7 +2593,7 @@ try {
   CM.setContentLangs(["en"]);
   const wOne = pickAnswer("open").words.keyOther;
   CM.setContentLangs(langsWere);
-  check(w7.keyCopy === "{KEY} copies or pastes" && w7.keyOther === "{KEY} in PL" && wPl === "{KEY} in EN" && wOne === "" && w7.keyClose === "{KEY} closes"
+  check(w7.keyCopy === "{KEY} takes it" && w7.keyOther === "{KEY}: PL" && wPl === "{KEY}: EN" /* was: {KEY} copies or pastes, {KEY} in PL, {KEY} in EN */ && wOne === "" && w7.keyClose === "{KEY} closes"
     && w7.pasted === "Pasted" && w7.copied === "Copied, press Ctrl+V" && w7.who === "Etiuda fills the reply in for this conversation",
     "7c the page is given the words for its keys and its note, the other language named by its code, and none where there is one: "
     + JSON.stringify([w7.keyCopy, w7.keyOther, wPl, wOne, w7.keyClose, w7.pasted, w7.copied]));

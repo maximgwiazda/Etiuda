@@ -547,7 +547,7 @@ function doorBandState(v){
 let signinCheckState="", signinCheckTimer=0;
 const SIGNIN_CHECK_SHOWN_MS=700, SIGNIN_CHECKED_MS=4000;
 function signinCheckWords(act, label){
-  return act==="check" ? (signinCheckState==="busy" ? t("Checking") : signinCheckState==="done" ? t("Checked") : label) : label;
+  return act==="check" ? (signinCheckState==="busy" ? t("Checking…") : signinCheckState==="done" ? t("Checked") : label) : label;
 }
 function signinCheckSet(state){
   signinCheckState=state;
