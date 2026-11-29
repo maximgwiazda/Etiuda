@@ -1296,7 +1296,7 @@ function createCore(deps) {
     } else {
       const lapsed = lapseGate(true);
       if (lapsed) return lapsed;
-      if (gone && Number.isSafeInteger(gone.t) && b.t <= gone.t) return no("nonce-stale"); /* plant:enrol-after-leave */
+      if (gone && Number.isSafeInteger(gone.t) && b.t < gone.t) return no("nonce-stale"); /* plant:enrol-after-leave */
       if (gone && gone.cap === true && b.on !== true) return no("capped"); /* plant:enrol-capped */
       if (gone && gone.cap !== true && gone.by !== k.pub && b.on !== true) return no("taken-off"); /* plant:enrol-taken-off */
       withdrawn = storeAdd(k.id, Object.assign({ pub: k.pub, desk: k.desk, t: b.t, sig: b.sig }, b.on === true ? { on: true } : {}));
@@ -1315,7 +1315,7 @@ function createCore(deps) {
     const dev = store.get("dev:" + b.key);
     if (!dev) return { ok: true, withdrawn: [] };
     if (dev.pub !== b.pub) return no("bad-signature");
-    if (Number.isSafeInteger(dev.t) && b.t <= dev.t) return no("nonce-stale"); /* plant:leave-after-enrol */
+    if (Number.isSafeInteger(dev.t) && b.t < dev.t) return no("nonce-stale"); /* plant:leave-after-enrol */
     store.atomic(() => storeWithdraw([b.key], { by: b.pub, t: b.t }));
     return { ok: true, withdrawn: [b.key] };
   }
@@ -1329,7 +1329,7 @@ function createCore(deps) {
       const lapsed = lapseGate(true);
       if (lapsed) return lapsed;
       withdrawn = storeAdd(id, { pub: mine.pub, desk: mine.desk, t: b.t });
-    } else if (!mine && dev && !(Number.isSafeInteger(dev.t) && b.t <= dev.t)) {
+    } else if (!mine && dev && !(Number.isSafeInteger(dev.t) && b.t < dev.t)) {
       store.atomic(() => storeWithdraw([id], { by: b.by.pub, t: b.t })); /* plant:store-own-leave */
       withdrawn = [id];
     }

@@ -431,8 +431,8 @@ function createDeskBridge() {
 
 /* ---- the store at its relay, through the relay channel -------------------------------------------------------------------
    A store has no team file at the relay: S opens no session there (relay/core.cjs byKey). Each computer holds S, so it signs for
-   itself the roster the channel judges blobs against: the computers the folder's file lists, at the list's revision, epoch 1, K
-   its key. A blob from a key the person's own list does not hold is dropped as any team's is. */
+   itself the roster the channel judges blobs against: the computers of the relay's list whose enrolment S signed (store.cjs
+   storeRoster), at the list's revision, epoch 1, K its key. A blob from a key that roster does not hold is dropped as any team's is. */
 const STORE_TEAM = rt => "store-" + rt;
 const PKCS8 = Buffer.from("302e020100300506032b657004220420", "hex");
 function storeTeamDoc(keys, pubOf, canonBytes) {

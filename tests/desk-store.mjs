@@ -12,7 +12,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-store-plants-"));
-const EXPECTED = 60;
+const EXPECTED = 62;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -588,36 +588,44 @@ async function main() {
     return { ok, detail: brief({ a: la.state, b: lb.state, fileFields: Object.keys(raw), aFirst: ids(la).length, bRoster: ids(lb).length, aNext: ids(la2).length, listed: listedAt(w, rt).length, openA, openB }) };
   }
   /* RL2 and RL3, the test architect's V1 and V2 on the relay's list: 64 computers, a seen last on day 0 and the rest on day 1; z, the
-     65th, joins on day 2. V1: z's enrolment taken by the relay and its answer lost, then a looks, then z again. V2: a looks inside z's
-     look, between its grant and its enrolment. Either way a, the least recently seen, is the one the cap drops and is told capped, asking
-     nothing at its next look; b, a live computer, stays on and opens; z is on and opens; the relay lists 64. `o.sealsNothing` for a
-     computer whose system seals nothing (Linux with no keyring), every computer so here. */
+     65th, joins on day 2. V1: z's enrolment taken by the relay and its answer lost, then a looks, then z again: a, the least recently
+     seen, is the one the cap drops. V2: b seen again on day 2, then a looks inside z's look, between its grant and its enrolment, and so
+     is seen then too: the one dropped is the least recently seen of the rest (the oldest enrolled of day 1). Either way the computer
+     dropped is told capped and asks nothing at its next look; a live computer is never the one dropped: b (and in V2 a) stays on and
+     opens; z is on and opens; the relay lists 64. `o.sealsNothing` for a computer whose system seals nothing (Linux with no keyring),
+     every computer so here. */
   async function capWindowScene(v2, o) {
     const { w, all } = await fleetOf(64, o);
     const a = all[0], b = all[1];
     await seenOn(w, all.slice(1), 1);
+    if (v2) await seenOn(w, [b], 2);
     dayMs(w, 2);
+    w.R.clock.now += HOUR;
     const z = computer(w, "z", o), relay = relayIo(w.R, w.relaySent, z.me);
+    /* The computer the cap is to drop: a in V1; in V2 the oldest enrolled of those last seen on day 1. */
+    const victim = v2 ? all[2] : a;
     let aIn = null;
     const fault = v2 ? { relay: Object.assign({}, relay, { enrol: async (k, c, on) => { aIn = await a.look(); w.R.clock.now += 1000; return relay.enrol(k, c, on); } }) }
       : { relay: Object.assign({}, relay, { enrol: async (k, c, on) => { await relay.enrol(k, c, on); return { ok: false, why: "relay" }; } }) };
     const z1 = await z.look(fault);
     w.R.clock.now += 1000;
-    const a1 = await a.look();
+    const v1 = await victim.look();
     w.R.clock.now += 1000;
     const z2 = await z.look();
     dayMs(w, 3);
     const sent = w.relaySent.length;
-    const a2 = await a.look();
+    const v2look = await victim.look();
     const asked = w.relaySent.length - sent;
-    const b2 = await b.look(), z3 = await z.look();
+    const b2 = await b.look(), z3 = await z.look(), a3 = v2 ? await a.look() : null;
     const rt = b2.keys ? b2.keys.rt : "", listed = listedAt(w, rt);
-    const openB = await openOf(w, b, b2), openZ = await openOf(w, z, z3);
-    const ok = (v2 ? aIn && aIn.state === "on" && z1.state === "on" : z1.state !== "on") && a1.state === "paused" && a1.why === "capped" && a2.state === "paused" && a2.why === "capped"
+    const openB = await openOf(w, b, b2), openZ = await openOf(w, z, z3), openA = v2 ? await openOf(w, a, a3) : "";
+    const ok = (v2 ? aIn && aIn.state === "on" && z1.state === "on" && a3.state === "on" && openA === "open" && listed.indexOf(a.me.id) > -1 : z1.state !== "on")
+      && v1.state === "paused" && v1.why === "capped" && v2look.state === "paused" && v2look.why === "capped"
       && asked === 0 && b2.state === "on" && openB === "open" && z2.state === "on" && z3.state === "on" && openZ === "open" && listed.length === 64
-      && listed.indexOf(b.me.id) > -1 && listed.indexOf(z.me.id) > -1 && listed.indexOf(a.me.id) < 0;
-    return { ok, detail: brief({ aInside: aIn ? aIn.state : null, z1: z1.state + "/" + (z1.why || ""), a1: a1.state + "/" + (a1.why || ""), z2: z2.state, a2: a2.state + "/" + (a2.why || ""),
-      askedAtA2: asked, b: b2.state + "/" + (b2.why || ""), openB, z: z3.state, openZ, listed: listed.length, aListed: listed.indexOf(a.me.id) > -1 }) };
+      && listed.indexOf(b.me.id) > -1 && listed.indexOf(z.me.id) > -1 && listed.indexOf(victim.me.id) < 0;
+    return { ok, detail: brief({ aInside: aIn ? aIn.state : null, z1: z1.state + "/" + (z1.why || ""), dropped: victim.label, look1: v1.state + "/" + (v1.why || ""), z2: z2.state,
+      look2: v2look.state + "/" + (v2look.why || ""), askedAtLook2: asked, b: b2.state + "/" + (b2.why || ""), openB, z: z3.state, openZ, a: a3 ? a3.state : "", openA,
+      listed: listed.length, droppedListed: listed.indexOf(victim.me.id) > -1 }) };
   }
   /* RL4 to RL6, the test architect's four-computer case on the relay's list: a and b on; c joins; d's look reads the folder from before
      c's look; then (j) e joins, (l) b leaves by itself, or (u) e's enrolment is refused and e never looks again, d looking once more. c
@@ -742,6 +750,19 @@ async function main() {
     const ok = posted.ok === true && la.state === "on" && lc.state === "on" && openA === "open" && openC === "open" && [a, b, c].every(x => listed.indexOf(x.me.id) > -1);
     return { ok, detail: brief({ posted, a: la.state, c: lc.state, openA, openC, listed: listed.length }) };
   }
+  /* RLe: what the page is told of a removal: the row's line "removed", why "cap" or "other", the switch shown off (the person's own On is
+     the way back); said once, as an unavailable reason is; never tried again by itself. */
+  async function removedRowScene() {
+    const pol = ST.storePolicy(false, undefined, false), row = why => ST.storeRow({ provider: "microsoft", pol, look: { state: "paused", why }, until: T0 + DAY, now: T0 });
+    const cap = row("capped"), other = row("taken-off");
+    let kept = "";
+    const said = [];
+    for (const why of ["capped", "capped", "taken-off"]) { const r = ST.sayOnce(kept, { state: "paused", why }); kept = r.kept; if (r.say) said.push(r.say); }
+    const again = ST.lookAgainIn({ state: "paused", why: "capped" }, 0);
+    const ok = cap.line === "removed" && cap.why === "cap" && cap.on === false && other.line === "removed" && other.why === "other" && other.on === false
+      && said.join() === "capped,taken-off" && again === 0;
+    return { ok, detail: brief({ cap: cap.line + "/" + cap.why + "/" + cap.on, other: other.line + "/" + other.why + "/" + other.on, said, again }) };
+  }
   /* RLd: the byte forms this computer signs are the relay's own (relay/core.cjs enrolBytes and leaveBytes). */
   async function bytesScene() {
     const key = { id: "k-0123456789abcdef", pub: "a".repeat(64), desk: "k-fedcba9876543210" }, rt = "3".repeat(32), t = T0;
@@ -755,18 +776,19 @@ async function main() {
   const LEGS = [
     ["RL1", relayListScene, "the folder's file holds the keys and no list; each look's roster is the relay's list, S-signed entry by entry, naming both computers once both have looked; both open"],
     ["RL2", () => capWindowScene(false), "V1: 64 computers, a least recently seen; z the 65th, its enrolment's answer lost, then a looks, then z: a is told capped and asks nothing at its next look, b and z stay on and open, the relay lists 64"],
-    ["RL3", () => capWindowScene(true), "V2: a looks inside z's look, between its grant and its enrolment: a on then, capped after, asking nothing at its next look; b and z on and open, the relay lists 64"],
+    ["RL3", () => capWindowScene(true), "V2: b seen again, then a looks inside z's look, between its grant and its enrolment, and is seen then: the least recently seen of the rest is dropped, told capped, asking nothing at its next look; a, b and z on and open, the relay lists 64"],
     ["RL4", () => fourScene("j"), "Z1j: a and b on, c joins, d's look reads the folder from before c's, e joins: c on and open a day and two days later, listed"],
     ["RL5", () => fourScene("l"), "Z1l: the same with b leaving by itself in e's place: c on and open, b listed no more"],
     ["RL6", () => fourScene("u"), "Z1u: the same with e's enrolment refused and e never looking again, d looking once more: c on and open, listed"],
     ["RL7", async () => { const v1 = await capWindowScene(false, { sealsNothing: true }), v2 = await capWindowScene(true, { sealsNothing: true }); return { ok: v1.ok && v2.ok, detail: "V1 " + v1.detail + " V2 " + v2.detail }; },
-      "V1 and V2 where no computer seals anything (Linux with no keyring): the same ends, b on and open, a capped"],
+      "V1 and V2 where no computer seals anything (Linux with no keyring): the same ends, the least recently seen capped, every live computer on and open"],
     ["RL8", deadKeysScene, "B2: a and b live and oldest, 62 never seen again, then z and y: each takes the oldest never-seen one's place; a, b, z and y on and open"],
     ["RL9", leaveSelfScene, "This computer leaves by itself: one call signed by its own key and nothing written to the folder; refused, not done; done, it is listed no more and its hello removed, the other staying; again, or another store, done"],
     ["RLa", removedScene, "a computer taken off pauses with its reason, keeps its sealed copy, and asks nothing at its next look; turned on here, it enrols again and opens"],
     ["RLb", relayAddedScene, "a key the relay adds by itself, unsigned or signed by another key, is on no roster; were it on one, its blob sealed without K does not open, while a listed computer's under K does"],
     ["RLc", oldDeskScene, "an older desk's whole list naming only itself takes nobody off: the others stay listed, on and open"],
     ["RLd", bytesScene, "the enrolment and leave byte forms this computer signs are the relay's own"],
+    ["RLe", removedRowScene, "a removal shows as the row's removed line, its cause cap or other, the switch off; said once; never tried again by itself"],
     ["R7", againScene, "a look that failed for a passing reason is tried again at growing gaps, seven times in a little over two hours, then not; on, ended or a refusal never"],
     ["E8", madeUnreadScene, "sync turned on over the ended mark, the new key file written and its read back unanswered: the answer names the store written as made, and the next look grants it as a replacement and makes it, on that store"],
     /* E6, before the relay's list: "two computers enrolling from one read of the folder: the second, refused as replay-rev, neither says on nor is kept enrolled nor takes the first off; the first enrols again over the folder at its next look and opens, and the second's next look enrols over it and opens" */
@@ -827,15 +849,7 @@ async function main() {
   const PLANTS = [
     ["every answer again", "R7", swap("  if (!look || (look.state !== \"unavailable\" && look.state !== \"paused\") || PASSING.indexOf(String(look.why)) < 0) return 0; /* plant:again-passing */", "  if (!look) return 0; /* plant:again-passing */"), "a look that is on, or refused, tried again"],
     ["no bound", "R7", swap("tries < LOOK_AGAIN_MS.length ? LOOK_AGAIN_MS[tries] : 0; /* plant:again-bound */", "true ? LOOK_AGAIN_MS[Math.min(tries, LOOK_AGAIN_MS.length - 1)] : 0; /* plant:again-bound */"), "tried again for ever, every hour"],
-    ["relay first", "W6", swap("    const w = await io.folder.write(keyText(next)); /* plant:enrol-folder-first */",
-      "    const p = await io.relay.devices(next, got.store);\n    if (!p.ok) return { state: \"paused\", why: p.why || \"relay\", keys };\n    const w = await io.folder.write(keyText(next)); /* plant:enrol-folder-first */"),
-      "the relay asked before the folder, so a folder write that fails leaves the relay a revision ahead"],
-    ["owed list taken", "W6", swap("const taken = k => !!local && local.rt === k.rt && local.rev === k.rev && mine(local); /* plant:enrol-taken */", "const taken = k => mine(k); /* plant:enrol-taken */"),
-      "a list the folder holds is taken as the relay's, so one the relay never took is not posted again"],
-    ["held list refused", "W6", swap("if (d.why !== \"replay-rev\" || tries >= 2) return", "if (true) return"), "a list the relay holds already read as a refusal"],
-    ["replay taken as enrolled", "E6", swap("      if (d.ok) break;\n", "      break;\n"), "a list the relay refused as a revision it holds taken as enrolled, so the computer says on and opens nothing"],
     ["made unread", "E8", lift("made-unread"), "a fresh key file written and its read back failing answered without made, so the next look grants it as no replacement and makes nothing"],
-    ["lost list taken", "E6", swap("if (wrote || io.lost === keys.rt + \":\" + keys.rev) return", "if (false) return"), "the folder still holding the list this computer wrote, the relay's refusal taken as enrolled, so it says on and opens nothing"],
     ["seal after grant", "G1", swap("  const sPub = pubOf(keys.s);\n", "  io.keep(keys);\n  const sPub = pubOf(keys.s);\n"), "the folder's keys sealed before the service has granted their store"],
     ["made", "C1", lift("made"), "the first computer makes the file but not the store at the relay"],
     ["made", "C1g", lift("made"), "the same on Drive"],
@@ -852,8 +866,14 @@ async function main() {
     ["policy-managed", "C6", lift("policy-managed"), "a managed computer with the policy unset syncs"],
     ["pause-days", "C10", lift("pause-days"), "the paused line shows at the first lapse"],
     ["ended-off", "E1", lift("ended-off"), "the ended mark is read as no key, so the computer does not turn off"],
-    ["leave-folder", "L1", swap("  if (listed) {\n    const w", "  if (false) {\n    const w"), "the folder keeps naming the computer, so the next to enrol puts it back"],
-    ["leave-relay", "L1", swap("await io.relay.devices(next, cert); /* plant:leave-relay */", "({ ok: true }); /* plant:leave-relay */"), "the relay is never asked"],
+    ["leave-self", "RL9", swap("d = await io.relay.leave(io.keys); /* plant:leave-self */", "d = { ok: true }; /* plant:leave-self */"), "the relay is never asked, so the computer stays listed"],
+    ["store-removed", "RLa", lift("store-removed"), "a computer taken off asks the relay again at its next look"],
+    ["store-removed", "RL2", lift("store-removed"), "a computer the cap dropped asks the relay again at its next look"],
+    ["enrol-on", "RLa", lift("enrol-on"), "the person's own on is not carried, so a computer taken off never comes back"],
+    ["roster-signed", "RLb", lift("roster-signed"), "an entry the relay made up, or one S never signed, joins the roster"],
+    ["keep-granted", "G1", lift("keep-granted"), "the folder's keys are never sealed here once granted"],
+    ["say-removed", "RLe", lift("say-removed"), "a removal is never said"],
+    ["row-removed", "RLe", lift("row-removed"), "a removal shows as a refusal tried again, the switch on"],
   ];
   for (const [name, id, change, what] of PLANTS) {
     const line = "p " + id + " " + name + " in a copy of shell/sync/store.cjs turns " + id + " red (" + what + "), and the product file is never written";

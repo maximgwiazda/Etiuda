@@ -1052,7 +1052,7 @@ function signinClicks(root){
 /* ---- sync across computers: what the shell's storeRow answers (shell/sync/store.cjs), the row's words and the one bubble ---------
    The page is told a line (SYNC_LINES), the switch, whether policy holds it, the
    reason, the pause's start and what to say once; never a key, a store or a token. */
-const SYNC_LINES=["on","off","ending","marking","ungiven","ungiven-held","org-off","unavailable","anew","first","checking","unconnected","resuming","signin-refused","again","spent","refused","lapsed","paused","conflict","full","noseat","ask"];
+const SYNC_LINES=["on","off","ending","marking","ungiven","ungiven-held","org-off","unavailable","anew","first","checking","unconnected","resuming","signin-refused","again","spent","refused","lapsed","paused","conflict","full","noseat","ask","removed"];
 function syncRead(v){
   const o=v && typeof v==="object" ? v : {};
   if(o.shown!==true || SYNC_LINES.indexOf(o.line)<0) return {shown:false, line:"", on:false, held:false, why:"", since:0, say:"", askNow:false, at:0};
@@ -1089,6 +1089,11 @@ function syncUnavailable(why, provider, alone){
     : t("Not available yet: {REASON}. Everything works on this computer as before, and Etiuda tries again each time it opens, and about once a day while it stays open."),"{REASON}",syncWhyWords(why, provider));
   return named(alone ? t("Sync across computers is not available on this account: {REASON}. Everything works on this computer as before.")
     : t("Not available on this account: {REASON}. Everything works on this computer as before."),"{REASON}",syncWhyWords(why, provider));
+}
+/* Taken off the account's list by the relay: "cap" (64 at most, this one longest without use) or "other" (another computer of the account). */
+function syncRemovedWords(why){
+  return why==="cap" ? t("This computer no longer syncs: this account syncs at most 64 computers, and this one had gone longest without use. What it already holds stays readable here. Turning sync on here again brings it back, though another computer may then stop syncing the same way.")
+    : t("This computer no longer syncs: sync was turned off for it on another of this account's computers. What it already holds stays readable here. Turning sync on here again brings it back.");
 }
 function syncDate(at){
   return new Date(at).toLocaleDateString(uiLang()==="pl" ? "pl-PL" : "en-GB",{day:"numeric", month:"long"});
@@ -1130,6 +1135,7 @@ function syncLine(s, provider){
   if(s.line==="full") return t("Sync is full, so new changes stay on this computer until something is removed.");
   if(s.line==="noseat") return t("Waiting for a seat. Sync resumes when this account holds one again, and nothing on this computer is lost.");
   if(s.line==="ask") return t("Waiting for your answer about what is on this desk. Nothing syncs until then.");
+  if(s.line==="removed") return syncRemovedWords(s.why);
   return t("Your catalogs, edits and settings on every computer you sign in on.");
 }
 let syncWaiting=null, syncWhoseShut=null;
@@ -1263,6 +1269,7 @@ function syncSay(s){
   if(note && note.dataset.choice==="mine") note.remove();
   else if(note && note.dataset.choice==="start") syncChoiceNotice("start", s);
   const words=s.say==="on" ? t("Your catalogs, edits and settings now follow you to every computer you sign in on. You can turn this off in Account.")
+    : s.say==="capped" || s.say==="taken-off" ? syncRemovedWords(s.say==="capped" ? "cap" : "other")
     : syncUnavailable(s.say, signinV.signedIn, true);
   const i=words.indexOf(". ");
   /* Where policy holds the switch, the line's last sentence, which says it can be turned off, is not said. */
