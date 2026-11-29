@@ -3117,11 +3117,14 @@ body:has(.modal.ed-rest:not([hidden])) header:has(.menu:not([hidden]):not(.e-war
    (the Health tiles, .mt-h, are the closest call: a tile holds one fact, not a group). The rim goes only where an edge is
    drawn today, so a card that is an invisible wrapper (the Settings pages of rows as tiles, Library's lists) gets none, and
    a card's hairline keeps its own colour under the rim.
-   The construction is the dialogs' own: the border goes transparent and the ground, the rim and the hairline are three
-   layers, the last two clipped to the 1px border (border-area). The one exception is the Settings group on "All settings",
+   The construction is the dialogs' own with one change: the border goes transparent and the rim and the hairline are two
+   layers clipped to the 1px border (border-area), but the ground stays the surface's own flat background-color, held to the
+   padding box by a third, empty layer (a colour is clipped by the last layer's clip). A gradient for the ground would have
+   dithered the interior by a level and changed the text's anti-aliasing; this leaves everything inside byte for byte as it was.
+   The one exception is the Settings group on "All settings",
    which draws its hairline as an inset ring, not a border: there the rim is a ring pseudo laid over that ring, as on a reply. */
 @supports (background-clip:border-area){
-  /* the ground, the rim over the hairline, both clipped to the 1px border: each line below is one surface */
+  /* the rim over the hairline, both clipped to the 1px border, the ground left as it is: each line below is one surface */
   :root:not([data-theme=light]) .sgn-top,
   :root:not([data-theme=light]) .sx.lm-mt .mt-sec,
   :root:not([data-theme=light]) .mt-h,
@@ -3130,16 +3133,16 @@ body:has(.modal.ed-rest:not([hidden])) header:has(.menu:not([hidden]):not(.e-war
   :root:not([data-theme=light]) .sx:not(.lm) .sx-tiles .sx-card:has(>.sc-list:not(.sc-groups)),
   :root:not([data-theme=light]) .sx:not(.lm) .sx-tiles .sx-card.sc-card{
     border-color:transparent;
-    background-image:linear-gradient(var(--panel),var(--panel)),var(--rim),linear-gradient(var(--line),var(--line));
-    background-origin:padding-box,border-box,border-box;
-    background-clip:padding-box,border-area,border-area}
+    background-image:var(--rim),linear-gradient(var(--line),var(--line)),linear-gradient(transparent,transparent);
+    background-origin:border-box,border-box,padding-box;
+    background-clip:border-area,border-area,padding-box}
   /* the wheel's own hairline is the stronger one, and a ROLE card's strengthens on hover: they keep it under the rim */
   :root:not([data-theme=light]) .lw-wheel,
   :root:not([data-theme=light]) .lw-ct:hover{
     border-color:transparent;
-    background-image:linear-gradient(var(--panel),var(--panel)),var(--rim),linear-gradient(var(--line-strong),var(--line-strong));
-    background-origin:padding-box,border-box,border-box;
-    background-clip:padding-box,border-area,border-area}
+    background-image:var(--rim),linear-gradient(var(--line-strong),var(--line-strong)),linear-gradient(transparent,transparent);
+    background-origin:border-box,border-box,padding-box;
+    background-clip:border-area,border-area,padding-box}
   /* the Settings group that draws its hairline as an inset ring: the ring pseudo, laid over it */
   :root:not([data-theme=light]) .sx:not(.lm) .sx-block .sx-card{position:relative}
   :root:not([data-theme=light]) .sx:not(.lm) .sx-block .sx-card::after{content:"";position:absolute;inset:0;
