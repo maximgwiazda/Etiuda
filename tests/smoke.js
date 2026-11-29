@@ -24,6 +24,7 @@ const os = require("os");
 const zlib = require("zlib");
 const E = require("./engine.js");
 const { seatPage } = require("./seat-page.js");
+const CH = require("./catalog-host.js");
 const MOTION = require("./motion.js");
 const TW = require("./tour-walk.js");
 const BADGE = require("./badge-room.js");
@@ -1727,14 +1728,9 @@ const t0 = Date.now();
 
   /* THE AWAITING MARK ON THE LIBRARY ROW, board 571. A whole catalog never draws it. The
      catalog is the invented sample with every key named pl taken off, langs still declaring
-     that language, written beside the engine in a temp folder the way a run folder is made,
-     never into the tree. The control is the same sample left whole. */
-  const sampleFile = path.join(RUN.dir, E.SIBLING_AS.sampleV2);
-  const sampleText = fs.readFileSync(sampleFile, "utf8");
-  const sampleAt = sampleText.indexOf("E_SAMPLE");
-  const sampleEq = sampleAt > -1 ? sampleText.indexOf("=", sampleAt) : -1;
-  if (sampleEq < 0) throw new Error("no E_SAMPLE in the invented sample");
-  const sampleData = JSON.parse(sampleText.slice(sampleEq + 1).trim().replace(/;\s*$/, ""));
+     that language, handed to the page as the desk hands one, never written into the tree. The
+     control is the same sample left whole. */
+  const sampleData = JSON.parse(fs.readFileSync(path.join(RUN.dir, E.SIBLING_AS.sampleV2), "utf8"));
   const stripNamed = (v, name) => {
     if (Array.isArray(v)) return v.map(x => stripNamed(x, name));
     if (v && typeof v === "object") {
@@ -1746,7 +1742,7 @@ const t0 = Date.now();
   };
   const oneLangData = stripNamed(sampleData, "pl");
   delete oneLangData.hash;
-  const asSibling = c => "window.E_CATALOG = " + JSON.stringify(c) + ";" + "\n";
+  const asDoc = c => JSON.stringify(c);
   /* A CONDITION WITH A DEADLINE, NEVER A SLEEP, board item 573. This leg arrived waiting by the
      clock - 2.4 s after load, 1.9 s and 0.5 s guessing at buttons, 0.8 s between interactions -
      which is a guess at how fast this desk is and a flake on a slower one. waitForFunction polls
@@ -1830,9 +1826,9 @@ const t0 = Date.now();
       fs.rmSync(dir, { recursive: true, force: true });
     }
   };
-  const missingSecond = await readLibraryAwaiting(asSibling(oneLangData),
+  const missingSecond = await readLibraryAwaiting(asDoc(oneLangData),
     "571 a catalog missing its second language");
-  const wholeSample = await readLibraryAwaiting(asSibling(sampleData),
+  const wholeSample = await readLibraryAwaiting(asDoc(sampleData),
     "571 the whole sample");
   const awaitPhrase = /\d+ cards? awaiting PL/i;
   check(missingSecond.step === "open" && missingSecond.marks === 1 && missingSecond.inAwait
@@ -1999,9 +1995,9 @@ const t0 = Date.now();
       fs.rmSync(dir, { recursive: true, force: true });
     }
   };
-  const one = await readLangControl(asSibling(enOnlyData),
+  const one = await readLangControl(asDoc(enOnlyData),
     "649 a catalog declaring one language", "pl");
-  const two = await readLangControl(asSibling(sampleData), "649 the whole sample", "pl", sampleData);
+  const two = await readLangControl(asDoc(sampleData), "649 the whole sample", "pl", sampleData);
   const same = (a, x) => JSON.stringify(a) === JSON.stringify(x);
   check(same(one.before.declared, ["en"]) && same(one.before.codes, ["en"])
         && same(one.before.on, ["en"]) && one.before.cards > 0,
@@ -2063,7 +2059,7 @@ const t0 = Date.now();
   delete plOnlyData.hash;
   const foreignData = renameLangs(sampleData, { en: "de", pl: "uk" });
 
-  const solo = await readLangControl(asSibling(plOnlyData),
+  const solo = await readLangControl(asDoc(plOnlyData),
     "646 a catalog declaring Polish alone", "en");
   check(same(solo.before.declared, ["pl"]) && same(solo.before.codes, ["pl"])
         && solo.before.lang === "pl" && solo.before.cards > 0,
@@ -2076,7 +2072,7 @@ const t0 = Date.now();
      and pressing took it to en. The renamed copy arrives showing de - the column en was renamed
      to - and pressing takes it to uk, which was pl. So the two runs are the same two views under
      different names, and the counts must match ACROSS the swap. */
-  const foreign = await readLangControl(asSibling(foreignData),
+  const foreign = await readLangControl(asDoc(foreignData),
     "646 a catalog declaring neither founding code", "en", foreignData);
   check(same(foreign.before.declared, ["de", "uk"]) && same(foreign.before.codes, ["de", "uk"])
         && same(foreign.before.on, ["de"]) && foreign.before.cards === two.before.cards
@@ -2631,14 +2627,10 @@ const t0 = Date.now();
      the way it walks the one path nothing else in the suite touches: Manage, the export button,
      the save route.
 
-     The two save routes are stubbed at the PLATFORM boundary and neither of them is the
-     engine's. Chrome on file:// does have showSaveFilePicker and saveCatalogFile takes that
-     branch; measured without the stub, the picker never settles, no blob is ever made and the
-     export simply hangs, which is what a save dialog nobody can click looks like. Firefox has
-     no picker and falls to the anchor-and-blob path. Both are captured, so whichever route the
-     browser under test takes, the bytes are read; and both are put back afterwards. The picker
-     answers with a name of its own, "Smoke.ec", as a person renaming the file in the dialog
-     would, and records what it was offered.
+     The save dialog is the host's, stood in for at the E_HOST boundary (tests/catalog-host.js)
+     for these two exports and taken away after: it answers with a name of its own, "Smoke.ec",
+     as a person renaming the file in the dialog would, records the name it was offered and keeps
+     the text the page hands it to write.
 
      NO QUESTION BEFORE THE SAVE DIALOG (Maxim, 2026-09-26): the file's name names the catalog and
      the edition is automatic, so the button goes straight to the dialog, which offers .ec.
@@ -2646,21 +2638,9 @@ const t0 = Date.now();
      COUNTS AND VERDICTS ONLY. What comes back is the catalog, so what is printed is a byte
      count, a card count, the type and length of one field, and whether it equals the built-in. */
   e = since();
-  await p.evaluate(() => {
-    window.__pbSaved = [];
-    window.__pbOffered = [];
-    window.__pbRealBlobUrl = URL.createObjectURL.bind(URL);
-    window.__pbRealPicker = window.showSaveFilePicker;
-    URL.createObjectURL = b => { window.__pbSaved.push(b); return window.__pbRealBlobUrl(b); };
-    window.showSaveFilePicker = o => { window.__pbOffered.push({ name: o && o.suggestedName,
-        types: JSON.stringify((o && o.types) || []) });
-      return Promise.resolve({ name: "Smoke.ec",
-      createWritable: () => Promise.resolve({
-        write: t => { window.__pbSaved.push(new Blob([t])); return Promise.resolve(); },
-        close: () => Promise.resolve() }) }); };
-  });
+  await CH.onPage(p, { saveAs: "Smoke.ec" });
   const saveCatalog = async () => {
-    const before = await p.evaluate(() => window.__pbSaved.length);
+    const before = await p.evaluate(() => window.__catalogHost.saved.length);
     await p.evaluate(() => document.querySelector('[data-act="manage"]').click()); await sleep(800);
     const btn = await p.evaluate(() => { const x = document.getElementById("mgExportCatalog");
       if (!x) return false; x.click(); return true; }); await sleep(1600);
@@ -2668,19 +2648,20 @@ const t0 = Date.now();
     const out = await p.evaluate(async n => {
       /* Named zeroes rather than an absent field: this is the branch a dead export button
          lands on, and a FAIL line reading "undefined bytes" says less than "0 bytes". */
-      if (window.__pbSaved.length <= n)
+      const host = window.__catalogHost;
+      if (host.saved.length <= n)
         return { saved: 0, bytes: 0, cards: -1, factsType: "none", factsLen: -1, builtIn: false };
-      const text = await window.__pbSaved[window.__pbSaved.length - 1].text();
+      const text = host.saved[host.saved.length - 1];
       let facts = null, cards = -1, date = null, rev = null, name = null, kind = null, format = null, id = null;
       /* The whole text parses as JSON: an .ec is the document itself, with no wrapper round it. */
       try { const o = JSON.parse(text);
             facts = o.facts; cards = (o.cards || []).length; name = o.name; kind = o.kind; format = o.format; id = o.id;
             date = o.date == null ? null : String(o.date); rev = o.rev == null ? null : +o.rev;
       } catch (err) { facts = null; cards = -2; }
-      return { saved: window.__pbSaved.length - n, bytes: text.length, cards, date, rev, name, kind, format, id,
+      return { saved: host.saved.length - n, bytes: text.length, cards, date, rev, name, kind, format, id,
                factsType: typeof facts, factsLen: typeof facts === "string" ? facts.length : -1,
                builtIn: typeof FACTS === "string" && facts === FACTS,
-               offered: window.__pbOffered[window.__pbOffered.length - 1] || null,
+               offered: host.offered[host.offered.length - 1] || null,
                loadedFile: nsGet("CatalogFrom") || null };
     }, before);
     await p.keyboard.press("Escape"); await sleep(400);
@@ -2693,15 +2674,16 @@ const t0 = Date.now();
   const blankFile = await saveCatalog();
   await p.evaluate(() => { pack.facts = null; });
   const unsetFile = await saveCatalog();
-  await p.evaluate(() => { pack.facts = window.__pbFactsKeep;
-    URL.createObjectURL = window.__pbRealBlobUrl; window.showSaveFilePicker = window.__pbRealPicker; });
+  await p.evaluate(() => { pack.facts = window.__pbFactsKeep; });
+  await CH.offPage(p);
   const offered = blankFile.offered || {};
+  /* MOVED: the dialog is the host's, which is handed the name and the label and draws its own filter. Was: the
+     browser's picker, "which offers the loaded catalog's own file as an .ec", read off its types (.ec in, .js out). */
   check(blankFile.btn && !blankFile.asked && blankFile.saved === 1 && blankFile.cards > 0
         && blankFile.kind === "etiuda-catalog" && blankFile.format === 2 && blankFile.name == null
-        && offered.name === (blankFile.loadedFile ? blankFile.loadedFile.replace(/\.(ec|json|js)$/i, "") + ".ec" : "Etiuda catalog.ec")
-        && offered.types.indexOf('".ec"') > -1 && offered.types.indexOf('".js"') < 0,
-    "Manage > Export catalog goes straight to the save dialog, which offers the loaded catalog's own file"
-    + " as an .ec, or \"Etiuda catalog.ec\" where a seated desk holds the catalog with no file of its own (" + JSON.stringify(offered.name) + " for " + JSON.stringify(blankFile.loadedFile) + ", accepting " + offered.types
+        && offered.name === (blankFile.loadedFile ? blankFile.loadedFile.replace(/\.(ec|json)$/i, "") + ".ec" : "Etiuda catalog.ec"),
+    "Manage > Export catalog goes straight to the save dialog, which is offered the loaded catalog's own file"
+    + " as an .ec, or \"Etiuda catalog.ec\" where a seated desk holds the catalog with no file of its own (" + JSON.stringify(offered.name) + " for " + JSON.stringify(blankFile.loadedFile) + ", labelled " + JSON.stringify(offered.label)
     + "), and writes the .ec document with no name inside it: "
     + blankFile.bytes + " bytes, " + blankFile.cards + " cards, name " + JSON.stringify(blankFile.name)
     + ", a name dialog " + (blankFile.asked ? "shown" : "never shown"));
@@ -3597,20 +3579,21 @@ const t0 = Date.now();
   clean(e, "the escape ladder's last rung");
 
   /* THE SAMPLE COMES IN THROUGH LOAD, as any file does: the empty desk draws no button of its own for
-     it. The page's plain file input is the route, the picker undefined for the one press so that
-     Chrome takes it, and the shipped document is the file chosen; an empty desk loads it at once. */
+     it. The host's dialog is the route, stood in for the one press (tests/catalog-host.js), and the
+     shipped document is the file chosen; an empty desk loads it at once. MOVED: Was: the page's
+     plain file input, the browser's picker taken away so that Chrome fell to it. */
   const SAMPLE_EC = path.join(E.ROOT, E.TREE_FILE.sampleEc);
   const loadSample = async q => {
-    await q.evaluate(() => { window.showOpenFilePicker = undefined; });
+    await CH.onPage(q, { picks: [{ name: path.basename(SAMPLE_EC), text: fs.readFileSync(SAMPLE_EC, "utf8") }] });
     const nav = q.waitForNavigation({ waitUntil: "load", timeout: 4000 }).then(() => true, () => false);
-    const [chooser] = await Promise.all([q.waitForFileChooser({ timeout: 10000 }), q.click("#emptyLoad")]);
-    await chooser.accept([SAMPLE_EC]);
+    await q.click("#emptyLoad");
     const moved = await nav;
     await q.waitForFunction(() => document.querySelectorAll("#list .card[data-id]").length > 0, { timeout: 20000 }).catch(() => {});
+    if (!moved) await CH.offPage(q);
     return !moved;
   };
 
-  /* The public first run: a folder holding only the engine and the sample, as the README has a
+  /* The public first run: a folder holding only the engine, with nothing handed over, as the README has a
      stranger start. The boot above never takes that path while the real catalog is beside this
      file, and a fresh context is what keeps the adopted catalog's storage out of it. */
   e = since();
@@ -3624,7 +3607,6 @@ const t0 = Date.now();
   const step = s => { at = s; };
   try {
     fs.copyFileSync(RUN.page, path.join(pub, "etiuda.html"));
-    fs.copyFileSync(path.join(RUN.dir, E.SIBLING_AS.sampleV2), path.join(pub, E.SIBLING_AS.sampleV2));
     step("making the public context");
     ctx = b.createBrowserContext ? await b.createBrowserContext() : await b.createIncognitoBrowserContext();
     const q = await ctx.newPage();
@@ -3641,31 +3623,26 @@ const t0 = Date.now();
     await require("./launch-wait.js").waitLaunchGone(q, { who: "tests/smoke.js public first run" });
     await sleep(2400);
     const offer = await q.evaluate(() => ({ cards: document.querySelectorAll(".card").length, real: typeof E_CATALOG !== "undefined",
-      sampleRead: typeof window.E_SAMPLE !== "undefined", load: !!document.getElementById("emptyLoad"),
+      load: !!document.getElementById("emptyLoad"),
       btn: ((document.querySelector("#emptySample") || {}).textContent || "").trim() }));
     /* BOARD 344: the Import button beside the sample one, render.js:128, the only route in src/
        to hooks.importCatalogHere - and it is pressed HERE, on the empty screen, because that is
-       the only screen that draws it. Chrome on file:// has showOpenFilePicker, so that is the
-       branch taken and a picker no driver can answer never settles. Stubbed at the PLATFORM
-       boundary, as the two save routes already are, and stubbed to the cancel the engine
-       documents: the picker rejects with an AbortError, which importCatalogPicked's catch reads
-       as "changed their mind" and acts on by doing nothing. The whole route runs, the desk is
-       left as it was, and that is what is read back. Put straight back afterwards. */
-    step("the empty screen's Import, with the picker stubbed");
+       the only screen that draws it. The host's dialog is stood in for and closed unanswered, the
+       cancel the engine documents, which it acts on by doing nothing: the whole route runs, the
+       desk is left as it was, and that is what is read back. MOVED: Was: the browser's picker,
+       stubbed to reject with an AbortError that importCatalogPicked's catch read the same way. */
+    step("the empty screen's Import, with the host's dialog closed");
+    await CH.onPage(q, { picks: [] });
     const imp = await q.evaluate(async () => {
       const wait = ms => new Promise(r => setTimeout(r, ms));
-      const real = window.showOpenFilePicker;
-      const native = typeof real === "function";
-      let asked = 0;
-      if (native) window.showOpenFilePicker = () => { asked++; const x = new Error("cancelled"); x.name = "AbortError"; return Promise.reject(x); };
       const btn = document.getElementById("emptyLoad");
       if (btn) btn.click();
       await wait(800);
-      if (native) window.showOpenFilePicker = real;
-      return { btn: !!btn, native, asked, cards: document.querySelectorAll(".card").length };
+      return { btn: !!btn, asked: window.__catalogHost.picks, cards: document.querySelectorAll(".card").length };
     });
-    check(imp.btn && imp.cards === 0 && (!imp.native || imp.asked === 1),
-      "the empty screen's Import runs its own route and a cancelled picker leaves the desk empty (" + JSON.stringify(imp) + ")");
+    await CH.offPage(q);
+    check(imp.btn && imp.cards === 0 && imp.asked === 1,
+      "the empty screen's Import runs its own route and a dialog closed unanswered leaves the desk empty (" + JSON.stringify(imp) + ")");
     /* quiet-3: the empty rail says one line rather than standing bare beside the drawn empty
        desk. Lines are counted as the distinct tops of the text's own rects, not guessed from a
        height, at the rail's width now and at the narrowest the rail allows. */
@@ -3767,8 +3744,11 @@ const t0 = Date.now();
     step("reading the loaded sample back");
     const got = await q.evaluate(() => ({ cards: document.querySelectorAll(".card").length, rows: document.querySelectorAll("#intentRailList .rail-item").length, pills: document.querySelectorAll("#pills .pill").length,
       bar: ((document.querySelector("#catNow .cn-name:not([hidden])") || {}).textContent || "") }));
-    check(!offer.real && offer.cards === 0 && !offer.sampleRead && offer.load && offer.btn === "",
-      "with no deployment catalog and the old sample script beside the engine, the page reads no sample and the empty screen offers Load and no sample button (" + JSON.stringify(offer) + ")");
+    /* MOVED: no sample script is laid beside the page any more, so that half is gone. Was: "with no deployment catalog
+       and the old sample script beside the engine, the page reads no sample and the empty screen offers Load and no
+       sample button". */
+    check(!offer.real && offer.cards === 0 && offer.load && offer.btn === "",
+      "with no catalog handed over, the page holds no cards and the empty screen offers Load and no sample button (" + JSON.stringify(offer) + ")");
     check(got.cards > 0 && got.rows > 0 && got.pills > 0 && got.bar === path.basename(SAMPLE_EC),
       "the sample loads: " + got.cards + " cards, " + got.rows + " intents, " + got.pills + " pills, and the top bar names its file "
       + JSON.stringify(got.bar));
@@ -3822,14 +3802,13 @@ const t0 = Date.now();
   clean(e, "the public first run");
 
   /* ---- THE FIRST AFTERNOON'S BUG HUNT, the drives that want a desk of their own --------------
-     Each drive in a fresh context of its own over a folder holding the engine and the sample, the
-     public first run's shape; a context given `done` starts with the tour already seen. */
+     Each drive in a fresh context of its own over a folder holding the engine, the public first
+     run's shape; a context given `done` starts with the tour already seen. */
   e = since();
   const hunt = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-hunt-"));
   const huntCtx = [];
   let huntAt = "the start";
   fs.copyFileSync(RUN.page, path.join(hunt, "etiuda.html"));
-  fs.copyFileSync(path.join(RUN.dir, E.SIBLING_AS.sampleV2), path.join(hunt, E.SIBLING_AS.sampleV2));
   const huntUrl = dir => "file:///" + path.join(dir, "etiuda.html").replace(/\\/g, "/");
   const huntPage = async (dir, done, pre) => {
     const c = b.createBrowserContext ? await b.createBrowserContext() : await b.createIncognitoBrowserContext();
@@ -4003,18 +3982,18 @@ const t0 = Date.now();
     fs.copyFileSync(RUN.page, path.join(f3, "etiuda.html"));
     const chosen = Object.assign(JSON.parse(JSON.stringify(sampleData)), { id: "hunt-chosen", name: "Invented Chosen" });
     delete chosen.sample; delete chosen.hash;
-    const q3 = await huntPage(f3, true, q => E.seedCatalog(q, asSibling(chosen)));
+    const q3 = await huntPage(f3, true, q => E.seedCatalog(q, asDoc(chosen)));
     await upFor(q3, () => !!document.getElementById("ecYes"));
     await q3.click("#ecYes");
     await upFor(q3, () => document.querySelectorAll("#list .card[data-id]").length > 3);
     const sampleSib = Object.assign(JSON.parse(JSON.stringify(sampleData)), { sample: true });
-    await E.seedCatalog(q3, asSibling(sampleSib));
+    await E.seedCatalog(q3, asDoc(sampleSib));
     await q3.reload({ waitUntil: "load" });
     await upFor(q3, () => document.querySelectorAll("#list .card[data-id]").length > 3);
     const sampleOffered = await upFor(q3, () => !!document.getElementById("eCatalogOffer"), 4000);
     const other = Object.assign(JSON.parse(JSON.stringify(sampleData)), { id: "hunt-other", name: "Invented Other" });
     delete other.sample; delete other.hash;
-    await E.seedCatalog(q3, asSibling(other));
+    await E.seedCatalog(q3, asDoc(other));
     await q3.reload({ waitUntil: "load" });
     await upFor(q3, () => document.querySelectorAll("#list .card[data-id]").length > 3);
     const otherOffered = await upFor(q3, () => !!document.getElementById("eCatalogOffer"), 30000);

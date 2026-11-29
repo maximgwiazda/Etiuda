@@ -48,7 +48,7 @@ const SETTINGS = fs.readFileSync(path.join(ROOT, "src", "modules", "settings.js"
 const PRELOAD = fs.readFileSync(path.join(ROOT, "shell", "preload.js"), "utf8");
 const PAGE = (() => { try { return fs.readFileSync(path.join(ROOT, "src", "modules", "signin.js"), "utf8"); } catch { return ""; } })();
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const PLANTS = 342; /* 343 less dsp31, retired with the folder request (P2) */
+const PLANTS = 341; /* 343 less dsp31, retired with the folder request (P2), and dsgp14, with the browser's watched file */
 /* The floor: every check below runs, or the file says it did not complete. */
 /* The trace and the declined consent (dt): their legs and plants, counted apart. */
 const TRACE_CHECKS = 6, TRACE_PLANTS = 6;
@@ -4812,7 +4812,10 @@ async function freshPageMod(file, swap) {
 }
 
 /* B-3a2a step 1: while the door stands, every catalog intake channel waits (boot offer with asked:true, listing, host watch file,
-   browser watched file, window drop, importCatalogText) or is ignored (importCatalogHere); when deskWorks() turns true, what waited plays. */
+   window drop, importCatalogText) or is ignored (importCatalogHere); when deskWorks() turns true, what waited plays.
+   RETIRED with the browser form: step 4, "eCheckWatchedFile ... waits while door holds, runs eWatchGet once seated", which held
+   the browser's watched file (a handle in IndexedDB) behind the door; no desk has that channel. MOVED: the picker is the host's alone.
+   Was: the browser's showOpenFilePicker stubbed beside the host's. */
 CASES.offersWait = async (s, swapSpec) => {
   const SGN = await import(pathToFileURL(path.join(ROOT, "src", "modules", "signin.js")).href);
   const CO = swapSpec && swapSpec.file === "catalog-offer.js"
@@ -4843,7 +4846,6 @@ CASES.offersWait = async (s, swapSpec) => {
   const hadRem = "removeEventListener" in globalThis, prevRem = globalThis.removeEventListener;
   const hadInner = "innerWidth" in globalThis, prevInner = globalThis.innerWidth;
   const hadInnerH = "innerHeight" in globalThis, prevInnerH = globalThis.innerHeight;
-  const hadIdb = "indexedDB" in globalThis, prevIdb = globalThis.indexedDB;
   const hadOfferHook = "offerPickedCatalog" in HK.hooks, prevOfferHook = HK.hooks.offerPickedCatalog;
   const hadRenderHook = "render" in HK.hooks, prevRenderHook = HK.hooks.render;
   const mkNode = tag => {
@@ -4873,7 +4875,7 @@ CASES.offersWait = async (s, swapSpec) => {
     const unseated = { offered: ["microsoft"], signedIn: "", works: false, online: true, registered: true };
     const seated = { offered: ["microsoft"], signedIn: "microsoft", code: CODE, works: true, online: true, registered: true,
       now: NOW, until: NOW + DAY_MS, holding: { on: "trial", ends: NOW + DAY_MS } };
-    let cur = unseated, onFileCb = null, onListCb = null, pickerOpens = 0, droppedCalls = 0, watchGets = 0, notifies = [], pickedOffers = [];
+    let cur = unseated, onFileCb = null, onListCb = null, pickerOpens = 0, droppedCalls = 0, notifies = [], pickedOffers = [];
     const listeners = {};
     const added = [];
     const fsEl = mkNode("section"); fsEl.id = "firstSignin";
@@ -4890,7 +4892,6 @@ CASES.offersWait = async (s, swapSpec) => {
       querySelectorAll: () => [], createElement: mkNode,
     };
     globalThis.innerWidth = 1280; globalThis.innerHeight = 800;
-    globalThis.indexedDB = { open: () => { watchGets++; const r = {}; setTimeout(() => { if (r.onerror) r.onerror(); }, 0); return r; } };
     globalThis.addEventListener = (k, fn) => { (listeners[k] = listeners[k] || []).push(fn); };
     globalThis.removeEventListener = (k, fn) => { if (listeners[k]) listeners[k] = listeners[k].filter(x => x !== fn); };
     const bootDoc = v2Doc("k-boot", 1, "Boot Given");
@@ -4900,7 +4901,6 @@ CASES.offersWait = async (s, swapSpec) => {
     const importTextB = JSON.stringify(v2Doc("k-imp-b", 1, "Import B"));
     globalThis.window = {
       E_CATALOG: bootDoc,
-      showOpenFilePicker: () => { pickerOpens++; return Promise.reject(Object.assign(new Error("abort"), { name: "AbortError" })); },
       E_HOST: {
         signinState: () => cur,
         catalogFile: "boot-given.ec", catalogFolder: "C:\\Lab\\Cats", catalogIn: "C:\\Lab\\Cats", openedWith: true,
@@ -4913,7 +4913,7 @@ CASES.offersWait = async (s, swapSpec) => {
         deskSave: () => true,
       },
     };
-    ST.nsDel("Catalog"); ST.nsDel("CatalogOk"); ST.nsDel("CatalogNo"); ST.nsDel("CatalogNoAt"); ST.nsDel("WatchName"); ST.nsDel("WatchSeen"); ST.lsDel("eNotifyCatalogOff");
+    ST.nsDel("Catalog"); ST.nsDel("CatalogOk"); ST.nsDel("CatalogNo"); ST.nsDel("CatalogNoAt"); ST.lsDel("eNotifyCatalogOff");
     ST.lsSet("eTourDone_v3", "1"); ST.lsSet("eTourInvite_v3", "1");
     HK.hooks.offerPickedCatalog = (c, name) => { pickedOffers.push({ id: c.id, name }); };
     HK.hooks.render = () => {};
@@ -4966,18 +4966,6 @@ CASES.offersWait = async (s, swapSpec) => {
     const dropPlayed = droppedCalls === 1;
     const impPlayed = pickedOffers.length === 1 && pickedOffers[0].id === "k-imp-b" && pickedOffers[0].name === "imp-b.ec";
 
-    /* 4. eCheckWatchedFile tested with no #eCatalogOffer on screen: waits while door holds, runs eWatchGet once seated. */
-    clearOffers();
-    cur = unseated;
-    SGN.signinChanged(unseated, false);
-    ST.nsSet("WatchName", "watched.ec");
-    CO.eCheckWatchedFile(false);
-    const watchHeld = watchGets === 0;
-    cur = seated;
-    SGN.signinChanged(seated, false);
-    await tick(20);
-    const watchPlayed = watchGets >= 1;
-
     /* Working desk control: importCatalogHere opens picker immediately, and a fresh host file offers immediately. */
     clearOffers();
     CF.importCatalogHere();
@@ -4985,11 +4973,10 @@ CASES.offersWait = async (s, swapSpec) => {
     if (onFileCb) onFileCb(hostFileText, "watch-cat.ec", "C:\\Lab\\Cats", true, "", false, "", "");
     const worksHostFile = !!byId("eCatalogOffer");
 
-    return standing && bootHeld && listHeld && hostFileHeld && watchHeld && dropHeld && impTextHeld && pickerHeld
-      && bootPlayed && listPlayed && dropPlayed && impPlayed && watchPlayed && worksPicker && worksHostFile;
+    return standing && bootHeld && listHeld && hostFileHeld && dropHeld && impTextHeld && pickerHeld
+      && bootPlayed && listPlayed && dropPlayed && impPlayed && worksPicker && worksHostFile;
   } finally {
-    ST.nsDel("WatchName"); ST.nsDel("WatchSeen"); ST.lsDel("eTourDone_v3"); ST.lsDel("eTourInvite_v3");
-    if (!hadIdb) delete globalThis.indexedDB; else globalThis.indexedDB = prevIdb;
+    ST.lsDel("eTourDone_v3"); ST.lsDel("eTourInvite_v3");
     if (!hadOfferHook) delete HK.hooks.offerPickedCatalog; else HK.hooks.offerPickedCatalog = prevOfferHook;
     if (!hadRenderHook) delete HK.hooks.render; else HK.hooks.render = prevRenderHook;
     if (!hadWin) delete globalThis.window; else globalThis.window = prevWin;
@@ -5836,7 +5823,7 @@ const LEGS = [
   ["dsg2", "stateKeyLate", "B-3a1, finding 2: a first ask before the desk key exists does not cache a stripped state; once the key arrives the view carries the certificate and works, without clockWire's stub"],
   ["dsg3", "deskWorksGate", "B-3a1: deskWorks() is the one gate predicate, answers false with no host, follows works on host views, and gate functions call no write"],
   ["dsg4", "doorRule", "B-3a1: firstSigninDue ignores seen and policy pin and fires when view is read and deskWorks() is false (with no host it holds, the browser door, and with a host before a view is read it does not); Not now, Escape, Continue and seen memory are gone; door lowers only when deskWorks() turns true"],
-  ["dsg5", "offersWait", "B-3a2a: while the door stands, every catalog intake channel (boot offer with asked:true, listing, host watch, browser watch, window drop, importCatalogText) waits and plays when deskWorks() turns true, and importCatalogHere is ignored"],
+  ["dsg5", "offersWait", "B-3a2a: while the door stands, every catalog intake channel (boot offer with asked:true, listing, host watch, window drop, importCatalogText) waits and plays when deskWorks() turns true, and importCatalogHere is ignored"],
   ["dsg6", "doorKeyboard", "B-3a2a: over the standing door, keyboard answers only the door (Tab/Shift+Tab reach data-door-save, Enter/Space press it natively; Escape, Ctrl+Z standing undo, shortcuts, chords and typing are held back; save handlers stay unguarded)"],
   ["dsg7", "pickAskDoor", "B-3a2a: answerPick refuses every op when deskWorks() is false without reading catalog or layer, returning a nothing-to-show refusal shape, and answers as before when deskWorks() is true"],
   ["dsg8", "stopInstant", "B-3a2b: at the stop's instant pending writes flush once before the door rises (failed/throwing flush still raises door with retry intact), fields stay untouched, way-out is reachable by keyboard, return lowers door and plays waits once, a Sign out from a working seat (works false, signed out, door state first) raises it the same way and the next seated view lowers it, working push and second stop do not flush again"],
@@ -6613,7 +6600,8 @@ if (!PLANTS_OFF) {
   await plantMod("dsgp11", "catalog-offer.js", ["  if(doorHolds()){ whenDoorLowers(eOfferCatalogAtBoot); return false; } /* plant:offer-boot-door */\n", ""], "offersWait");
   await plantMod("dsgp12", "catalog-offer.js", ["  if(doorHolds()){ pendingListing=all; whenDoorLowers(replayPendingListing); return; } /* plant:offer-listing-door */\n", ""], "offersWait");
   await plantMod("dsgp13", "catalog-offer.js", ["  if(doorHolds()){ pendingHostFile=args; whenDoorLowers(replayPendingHostFile); return; } /* plant:offer-host-file-door */\n", ""], "offersWait");
-  await plantMod("dsgp14", "catalog-offer.js", ["  if(doorHolds()){ pendingWatch=pendingWatch===null?!!interactive:(pendingWatch||!!interactive); whenDoorLowers(replayPendingWatch); return; } /* plant:offer-watch-door */\n", ""], "offersWait");
+  /* RETIRED with the browser form: dsgp14, "plant ... plant:offer-watch-door turns offersWait red"; the case no longer drives the
+     browser's watched file, and the channel goes with the product's browser residue. */
   await plantMod("dsgp15", "catalog-file.js", ["    if(doorHolds()){ pendingDrop=f; whenDoorLowers(replayPendingDrop); return; } /* plant:drop-catalog-door */\n", ""], "offersWait");
   await plantMod("dsgp16", "catalog-file.js", ["  if(doorHolds()){ pendingImport={text:String(text||\"\"), fileName:fileName, offTeam:!!offTeam}; whenDoorLowers(replayPendingImport); return false; } /* plant:import-text-door */\n", ""], "offersWait");
   await plantMod("dsgp17", "catalog-file.js", ["  if(doorHolds()) return; /* plant:import-picker-door */\n", ""], "offersWait");
