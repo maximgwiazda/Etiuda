@@ -10204,12 +10204,14 @@ async function signinRun(io, p, deskKey, now, access) {
     loop.close();
   }
 }
-/* Whether a sign-in request `pending` that asked User.Read was answered with a refusal of any kind (the organisation's, an
-   administrator's pending approval, the person's own decline, an error with no name), which the sign-in asks again without it:
-   asking for the picture never costs the sign-in. */
+/* Whether a sign-in request `pending` that asked User.Read was answered with a refusal that is not the person's own cancel (the
+   organisation's, an administrator's pending approval, the consent page declined, an error with no name), which the sign-in asks again
+   without it: asking for the picture never costs the sign-in. A plain access_denied, no consent or approval code beside it, is the
+   person turning the whole sign-in down, and the browser is not opened at them again. */
 function signinPictureRefused(p, pending, query) {
   if (p.id !== "microsoft" || (new URL(pending.url).searchParams.get("scope") || "").split(" ").indexOf("User.Read") < 0) return false; /* plant:picture-retry-once */
-  return !!new URLSearchParams(String(query || "")).get("error") && signinOurs(query, pending); /* plant:picture-retry-any */
+  const q = new URLSearchParams(String(query || "")), said = q.get("error_description") || "";
+  return !!q.get("error") && signinOurs(query, pending) && !(q.get("error") === "access_denied" && !/\bAADSTS(65001|65004|90094|90095)\b/.test(said)); /* plant:picture-retry-any */
 }
 /* Microsoft's access token in the sign-in's answer `res` where it names User.Read among its scopes, for the picture alone; else "". */
 function signinPictureToken(res) {
