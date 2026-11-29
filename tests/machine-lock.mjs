@@ -36,7 +36,9 @@
  *   ml31 the lane file may say up to six (LANES_MAX), the sixth taker then taking machine-6.lock
  *   ml30 a planted change of the idle count back to 3 turns leg 1 red, honours ETIUDA_PLANTS=off
  *   ml32 run with ETIUDA_LOCK_TIMEOUT_MS refuses with 78 past the ceiling while a live holder holds the lane, names the holder and
- *        runs nothing; a value that is not milliseconds is refused with 78 too */
+ *        runs nothing; a value that is not milliseconds is refused with 78 too
+ *   ml33 a worktree made in a temp folder names the same LOCK_PATH as its main checkout (the runs folder beside it); ETIUDA_LOCK_PATH still wins
+ *   ml34 lifting plant:main-checkout makes that worktree name another lock and turns ml33 red */
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -48,7 +50,7 @@ const TOOL = path.join(ROOT, "tools", "machine-lock.mjs");
 const GATE_RUN = path.join(ROOT, "tools", "gate-run.mjs");
 const L = await import(pathToFileURL(TOOL).href);
 const G = await import(pathToFileURL(GATE_RUN).href);
-const EXPECTED = 32;
+const EXPECTED = 34;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const LAB = fs.mkdtempSync(path.join(os.tmpdir(), "machine-lock-legs-"));
 let asserted = 0, failed = 0, skipped = 0;
@@ -816,6 +818,42 @@ async function runLeg1(lockModule) {
     "ml32 run past ETIUDA_LOCK_TIMEOUT_MS refuses with 78, names the holder and runs nothing; junk refused: holder " + held.ok + ", exit " + r.status
     + " in " + took + " ms, names holder " + out.includes("lock held by pid " + live.pid) + ", ran " + fs.existsSync(ran) + ", junk exit " + junk.status);
   live.kill();
+}
+
+/* ml33 and ml34: THE LOCK IS ONE FILE WHEREVER THE TREE LIVES. A main checkout in a made-up workspace folder, and a worktree of it
+   in a temp folder that has no etiuda-runs above or beside it, must name the same LOCK_PATH, the runs folder beside the main
+   checkout, or two heavy runs could each hold "the" lock. ETIUDA_LOCK_PATH still wins. */
+{
+  const work = path.join(LAB, "ml33", "workspace");
+  const main = path.join(work, "etiuda"), away = path.join(LAB, "ml33", "elsewhere", "wt");
+  fs.mkdirSync(path.join(main, "tools"), { recursive: true });
+  fs.copyFileSync(TOOL, path.join(main, "tools", "machine-lock.mjs"));
+  const git = (...a) => spawnSync("git", ["-c", "user.name=lab", "-c", "user.email=lab@example.invalid", "-c", "commit.gpgsign=false", "-C", main, ...a],
+    { encoding: "utf8", env: Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^GIT_(DIR|WORK_TREE|INDEX_FILE)$/.test(k))) });
+  const made = [git("init", "-q"), git("add", "tools/machine-lock.mjs"), git("commit", "-q", "-m", "lab"), git("worktree", "add", "-q", away)].every((r) => r.status === 0);
+  const pathFrom = (tree, env) => {
+    const e = Object.assign({}, process.env, env || {});
+    if (!env || !env.ETIUDA_LOCK_PATH) delete e.ETIUDA_LOCK_PATH;
+    const r = spawnSync(process.execPath, ["--input-type=module", "-e",
+      "import(" + JSON.stringify(pathToFileURL(path.join(tree, "tools", "machine-lock.mjs")).href) + ").then(m => console.log(m.LOCK_PATH))"],
+      { encoding: "utf8", env: e });
+    return String(r.stdout || "").trim();
+  };
+  const want = path.resolve(work, "etiuda-runs", "machine.lock");
+  const fromMain = made ? pathFrom(main) : "", fromAway = made ? pathFrom(away) : "";
+  const named = pathFrom(away, { ETIUDA_LOCK_PATH: path.join(LAB, "ml33", "named.lock") });
+  check(made && fromMain === want && fromAway === want && named === path.resolve(LAB, "ml33", "named.lock"),
+    "ml33 a worktree made in a temp folder names the same LOCK_PATH as its main checkout, the runs folder beside that checkout, and ETIUDA_LOCK_PATH still wins: made " + made
+    + ", main " + (fromMain === want) + ", worktree " + (fromAway === want) + ", named " + (named === path.resolve(LAB, "ml33", "named.lock")));
+  if (PLANTS_OFF) {
+    skip("ml34 lifting plant:main-checkout makes the temp worktree name another lock and turns ml33 red (ETIUDA_PLANTS=off)");
+  } else {
+    const planted = fs.readFileSync(TOOL, "utf8").replace(/mainCheckout\(root\);( \/\* plant:main-checkout \*\/)/, "root;$1");
+    fs.writeFileSync(path.join(away, "tools", "machine-lock.mjs"), planted);
+    const gone = made && planted !== fs.readFileSync(TOOL, "utf8") ? pathFrom(away) : "";
+    check(!!gone && gone !== want,
+      "ml34 lifting plant:main-checkout makes the temp worktree name another lock and turns ml33 red: planted worktree names " + (gone ? (gone === want ? "the same file" : "another file") : "nothing (plant not applied)"));
+  }
 }
 
 try { fs.rmSync(LAB, { recursive: true, force: true, maxRetries: 3 }); } catch (e) { /* the system's to clear */ }
