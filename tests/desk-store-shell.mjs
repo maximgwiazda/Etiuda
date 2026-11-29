@@ -641,6 +641,9 @@ async function againViewScene(src) {
   const r = await renewScene(src, { grantDown: true, boot: { timers } }), T = r.shell.T, w = r.world;
   const due = () => { const h = T.get().storeAgainTimer, e = h && live.get(h); return e ? e.at : 0; };
   const fire = async () => { const h = T.get().storeAgainTimer, e = h && live.get(h); if (!e) return false; timers.clear(h); e.fn(); const f = T.get().storeFlight; if (f) await f; return true; };
+  /* The shell reads the clock when it sets the try and the timer shim above reads it again a moment later, so the two times can differ by a
+     millisecond or two under load; the same try is told when they agree within a second, and a time told as now is a minute off. */
+  const sameTry = (a, b) => a > 0 && b > 0 && Math.abs(a - b) < 1000;
   const v1 = T.storeView(), at1 = due();
   for (let i = 0; i < 9 && T.get().storeAgainTimer; i++) await fire();
   const spent = T.storeView();
@@ -652,9 +655,9 @@ async function againViewScene(src) {
   for (const h of [...live.keys()]) timers.clear(h);
   const rt = w.file ? JSON.parse(w.file).rt : "", text = JSON.stringify([v1, spent, off]);
   const leaks = [w.access, rt, "etiuda.dev", "graph.microsoft"].filter(x => x && text.indexOf(x) >= 0).length;
-  const ok = v1.line === "again" && v1.why === "unreached" && at1 > 0 && v1.at === at1 && spent.line === "spent" && spent.why === "unreached" && !spent.at
-    && off.line === "again" && off.why === "offline" && off.at === atOff && atOff > 0 && leaks === 0;
-  return { ok, detail: brief({ first: v1.line + "/" + v1.why, atIsTheTry: at1 > 0 && v1.at === at1, spent: spent.line + "/" + spent.why + (spent.at ? "/at" : ""), offline: off.line + "/" + off.why, offAt: off.at === atOff, leaks }) };
+  const ok = v1.line === "again" && v1.why === "unreached" && sameTry(v1.at, at1) && spent.line === "spent" && spent.why === "unreached" && !spent.at
+    && off.line === "again" && off.why === "offline" && sameTry(off.at, atOff) && leaks === 0;
+  return { ok, detail: brief({ first: v1.line + "/" + v1.why, atIsTheTry: sameTry(v1.at, at1), spent: spent.line + "/" + spent.why + (spent.at ? "/at" : ""), offline: off.line + "/" + off.why, offAt: sameTry(off.at, atOff), leaks }) };
 }
 
 /* (rf) A REFUSAL IS TOLD AS ONE: the licence service refusing the store's grant for another person's store or for want of a fresh sign-in,
