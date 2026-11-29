@@ -14,6 +14,8 @@ if (!process.versions.electron) {
     if (LOG) { try { fs.appendFileSync(LOG, line + "\n", "utf8"); } catch { /* the line is lost, the throw is not */ } }
     else { try { process.stderr.write(line + "\n"); } catch { /* nowhere to say it */ } }
   };
+  /* One line per process, so a run with nothing touched can still show the stub was there. */
+  if (LOG) { try { fs.appendFileSync(LOG, "browser-fallback armed " + require("path").basename(process.argv[1] || "node") + " (pid " + process.pid + ")\n", "utf8"); } catch { /* unrecorded */ } }
   const planted = name => Object.assign(new Error("planted: " + name + " is a browser fallback"), { name: "NotAllowedError" });
   const picker = name => function () { note(name, "node"); throw planted(name); };
   const store = { open() { note("indexedDB.open", "node"); throw planted("indexedDB"); } };
