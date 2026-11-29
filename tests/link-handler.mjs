@@ -34,7 +34,7 @@ if (process.env.ETIUDA_PLANTS_COPY !== "1") {
 const nodeRequire = createRequire(import.meta.url);
 const regStand = nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 
-const EXPECTED = 39; /* 34 less 3hc, retired with the folder invitation (P2), and six for one team at a time (ot1 to ot6) */
+const EXPECTED = 40; /* 34 less 3hc, retired with the folder invitation (P2), and seven for one team at a time (ot1 to ot7) */
 const LINK_FORM = "Etiuda cannot read this link, so nothing was opened or sent. The invitation can be pasted in Etiuda instead.";
 const LINK_FORM_PL = "Etiuda nie potrafi odczytać tego odnośnika, więc niczego nie otwarto ani nie wysłano. Zaproszenie można zamiast tego wkleić w Etiudzie.";
 const LINK_NO_TEAM = "This invitation names no team this desk can join, so nothing was sent. Ask your lead for a new one.";
@@ -1219,28 +1219,53 @@ try {
     onePlants.push(tag + " " + p.detail + (note ? " (" + note + ")" : "") + ", sha " + (p.back ? "restored" : "differs"));
   }
   check(onePlantsTurned, "ot5 lifting each of plant:one-team-offer, plant:one-team-refuse and plant:one-team-leave, alone, turns its scene red: " + onePlants.join("; "));
-  /* The leave is the shell's own and stands before the join begins: a desk whose old team's request is still being taken back at the relay
-     (accepted there, so Leave withdraws it) keeps that withdrawal, so a join that would overwrite it waits and is refused in a sentence. */
-  async function waitRun(src) {
+  /* A request to the old team that the relay has accepted is withdrawn by the leave, and the join record carries that withdrawal, which a new join would
+     replace. So a desk in that state is refused before anything is touched, still on its old team: the request accepted and not yet withdrawn ("accepted"),
+     or already being withdrawn ("withdrawing"). The leave is not made and the person is told in a sentence. */
+  async function waitRun(src, how) {
     const L = loadShell({ lock: false, src: src });
     L.api.bindWindow(L.win);
     L.api.acceptLink(argOld);
     await L.join("link", "", "Ola");
-    fs.writeFileSync(path.join(L.ud, "relay", docOld.relay.rt) + ".json", JSON.stringify({ tokenUsedIds: { [docOld.relay.inv]: true } }), "utf8");
+    const state = { tokenUsedIds: { [docOld.relay.inv]: true }, invitedIds: { [docOld.relay.inv]: true } };
+    fs.writeFileSync(path.join(L.ud, "relay", docOld.relay.rt) + ".json", JSON.stringify(state), "utf8");
+    if (how === "withdrawing") await L.join("cancel");
+    const deskBefore = fs.readFileSync(path.join(L.ud, "desk.json"), "utf8");
     L.api.acceptLink(argNew);
     const ans = await L.join("link-leave", "", "Ola");
     await settle();
     const h = holdsOf(L), e = envOf(L), kept = e.teamJoin && teamName(e.teamJoin.team);
     const asked = joinFilesIn(path.join(L.ud, "relay", docNew.relay.rt));
     const withdrawing = !!(e.teamJoin && e.teamJoin.invite && e.teamJoin.invite.relay && e.teamJoin.invite.relay.withdrawing === true);
-    return { ok: refusedWas({ ans }) === "leaving" && h.teams === "" && asked === 0 && kept === "old" && withdrawing,
-      note: (refusedWas({ ans }) || "taken") + ", holds [" + h.teams + "], request kept for " + (kept || "none") + (withdrawing ? " withdrawing" : "") + (asked ? ", a request written for the new team" : "") };
+    const same = fs.readFileSync(path.join(L.ud, "desk.json"), "utf8") === deskBefore;
+    return { ok: refusedWas({ ans }) === "leaving" && h.teams === "old" && h.left === "" && asked === 0 && kept === "old" && withdrawing === (how === "withdrawing") && same,
+      note: how + ": " + (refusedWas({ ans }) || "taken") + ", holds [" + h.teams + "] left " + (h.left || "none") + ", request kept for " + (kept || "none") + (withdrawing ? " withdrawing" : "")
+        + (asked ? ", a request written for the new team" : "") + (same ? ", desk untouched" : ", desk written") };
   }
-  const waited = await waitRun(undefined);
-  const waitPlant = await liftAsync("plant:one-team-wait", async src => { const r = await waitRun(src); waited.lifted = r.note; return !r.ok; }, MAIN);
-  check(waited.ok && waitPlant.turned && waitPlant.back,
-    "ot6 a desk still taking back its request to the old team is not joined to the new one over it: " + waited.note + "; lifting plant:one-team-wait "
-    + waitPlant.detail + " (" + waited.lifted + "), sha " + (waitPlant.back ? "restored" : "differs"));
+  const waited = { accepted: await waitRun(undefined, "accepted"), withdrawing: await waitRun(undefined, "withdrawing") };
+  const waitPlant = await liftAsync("plant:one-team-wait", async src => {
+    const x = await waitRun(src, "accepted"), y = await waitRun(src, "withdrawing");
+    waited.lifted = x.note + "; " + y.note;
+    return !x.ok && !y.ok;
+  }, MAIN);
+  check(waited.accepted.ok && waited.withdrawing.ok && waitPlant.turned && waitPlant.back,
+    "ot6 a desk whose request to the old team is accepted at the relay, or being withdrawn, is refused before the leave and stays on that team, nothing written: "
+    + waited.accepted.note + "; " + waited.withdrawing.note + "; lifting plant:one-team-wait " + waitPlant.detail + " (" + waited.lifted + "), sha " + (waitPlant.back ? "restored" : "differs"));
+  /* Nothing after the leave waits, for a desk with no stranded lead: from the checks that decide the yes to the join there is no await, so no policy answer or other press can
+     turn the decision between the leave and the join, and the desk is never left on no team by a refusal. The await belongs to the stranded join alone. */
+  const awaitFree = text => {
+    const from = text.indexOf("held.forEach(t => forgetLead(t, true));"), to = text.indexOf("return takeRelayInvite(parsed, name, me, ask);");
+    if (from < 0 || to < from) return false;
+    const tail = text.slice(from, to), strandedAt = tail.indexOf("if (stranded) {");
+    const awaits = [];
+    for (let i = tail.indexOf("await "); i >= 0; i = tail.indexOf("await ", i + 1)) awaits.push(i);
+    return strandedAt >= 0 && awaits.length > 0 && awaits.every(i => i > strandedAt) && text.slice(text.indexOf("async function takeInvite"), from).indexOf("await ") < 0;
+  };
+  const srcNow = fs.readFileSync(MAIN, "utf8");
+  const mutated = srcNow.replace("held.forEach(t => forgetLead(t, true));", "held.forEach(t => forgetLead(t, true)); await 0;");
+  check(awaitFree(srcNow) && !awaitFree(mutated) && mutated !== srcNow,
+    "ot7 a yes that leaves another team has no await between its decisions and the join, the await after the leave belonging to the stranded join alone, and the check sees one put between: "
+    + awaitFree(srcNow) + ", with one added " + awaitFree(mutated));
 
   check(regStand.held(), "3h0 every reg call was answered by the stand-in (" + regStand.said() + ")");
 } finally {
