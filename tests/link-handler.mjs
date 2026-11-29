@@ -1161,6 +1161,7 @@ try {
       join: e.teamJoin ? teamName(e.teamJoin.team) : "", left: Object.keys(e.teamLeft || {}).map(teamName).sort().join(","),
       keys: Object.keys(e.teamKeys || {}).length, mirror: fs.existsSync(path.join(L.ud, "relay", docNew.relay.rt)) };
   };
+  const joinFilesIn = dir => { let n = 0; const walk = d => { let es = []; try { es = fs.readdirSync(d, { withFileTypes: true }); } catch (e) { es = []; } es.forEach(x => { if (x.isDirectory()) walk(path.join(d, x.name)); else if (x.name === "join.json") n++; }); }; walk(dir); return n; };
   const unchanged = L => fs.readFileSync(path.join(L.ud, "desk.json"), "utf8") === L.desk;
   async function oneRun(src, answer) {
     const L = deskOnOld(src);
@@ -1230,9 +1231,10 @@ try {
     const ans = await L.join("link-leave", "", "Ola");
     await settle();
     const h = holdsOf(L), e = envOf(L), kept = e.teamJoin && teamName(e.teamJoin.team);
+    const asked = joinFilesIn(path.join(L.ud, "relay", docNew.relay.rt));
     const withdrawing = !!(e.teamJoin && e.teamJoin.invite && e.teamJoin.invite.relay && e.teamJoin.invite.relay.withdrawing === true);
-    return { ok: refusedWas({ ans }) === "leaving" && h.teams === "" && !h.mirror && kept === "old" && withdrawing,
-      note: (refusedWas({ ans }) || "taken") + ", holds [" + h.teams + "], request kept for " + (kept || "none") + (withdrawing ? " withdrawing" : "") + (h.mirror ? ", new team's files made" : "") };
+    return { ok: refusedWas({ ans }) === "leaving" && h.teams === "" && asked === 0 && kept === "old" && withdrawing,
+      note: (refusedWas({ ans }) || "taken") + ", holds [" + h.teams + "], request kept for " + (kept || "none") + (withdrawing ? " withdrawing" : "") + (asked ? ", a request written for the new team" : "") };
   }
   const waited = await waitRun(undefined);
   const waitPlant = await liftAsync("plant:one-team-wait", async src => { const r = await waitRun(src); waited.lifted = r.note; return !r.ok; }, MAIN);

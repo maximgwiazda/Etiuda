@@ -452,6 +452,7 @@ function linkOfferView(view, parsed) {
     link: true,
   };
   if (view && view.offer && view.offer.left) base.offer.left = view.offer.left;
+  if (view && view.offer && view.offer.onTeam) base.offer.onTeam = { lead: String(view.offer.onTeam.lead || "") };
   return base;
 }
 function handLinkView(view) {
@@ -500,12 +501,12 @@ function declineHeldLink() {
   offerNextLink(); /* plant:link-next-no */
   return joinView();
 }
-async function takeHeldLink(name) {
+async function takeHeldLink(name, leave) {
   const text = heldLinkText;
   if (!text) return Object.assign({}, joinView(), { refused: "unread" });
   const parsed = inviteParse(text);
   if (!parsed || !parsed.relay) return Object.assign({}, joinView(), { refused: "unread" });
-  const ans = await takeInvite(text, name, "");
+  const ans = await takeInvite(text, name, leave === true);
   if (!ans || !ans.refused) {
     heldLinkText = "";
     heldLinkView = null;
@@ -6371,6 +6372,18 @@ function inviteSettled(team, lead) {
 function inviteStranded(parsed) {
   return !!parsed.relay && inviteSettled(parsed.team, parsed.lead) === "pinned" && !!strandedShown(parsed.team); /* plant:stranded-invite */
 }
+/* The teams this desk holds that an invitation for `team` would sit beside: a desk keeps to one team at a time, so each is left
+   first, on the person's yes. A pinned lead is a team held, a join waiting on its lead's answer included. */
+function otherTeamsHeld(team) {
+  return Object.keys(teamPins).filter(t => t !== team && SEALED_TEAM_RE.test(t) && !!teamPins[t]).sort();
+}
+/* "team-policy" where machine policy holds one of those teams, so the leave could not be made and the desk stays on it; else "". */
+function inviteStays(team) {
+  const held = otherTeamsHeld(team);
+  if (!held.length) return "";
+  const named = readJoinPolicy("en");
+  return held.some(t => policyHoldsTeam(t, named)) ? "team-policy" : ""; /* plant:one-team-policy */
+}
 /* What an invitation says, and nothing written: the folder it names is not opened, stated or watched. */
 function readInvite(text, io) {
   const parsed = inviteParse(text);
@@ -6384,6 +6397,10 @@ function readInvite(text, io) {
   /* An invitation is judged by what it is and not by how it arrived: the lead, the team and the relay's host, as the link's confirm offers it. */
   const offer = { lead: parsed.lead.name, team: parsed.team, relay: new URL(parsed.relay.url).host };
   if (teamBarred.has(parsed.team) && teamLeft[parsed.team]) offer.left = teamLeft[parsed.team];
+  const held = otherTeamsHeld(parsed.team);
+  const stays = inviteStays(parsed.team);
+  if (stays) return Object.assign({}, view, { refused: stays }); /* plant:one-team-policy-read */
+  if (held.length) offer.onTeam = { lead: String(teamShown[held[0]] && teamShown[held[0]].lead || "") }; /* plant:one-team-offer */
   return Object.assign({}, view, { offer: offer }); /* plant:relay-offer */
 }
 /* The link's own entry to the same read, with no Drive look: a pasted invitation is no longer read from a box, so this serves the harness alone. */
@@ -6392,7 +6409,7 @@ async function readInviteLooked(text) {
 }
 /* The person's yes to a relay invitation, which asks for no code: the link, or the invitation to the person's address, is the lead's
    word. A pin the invitation sets is a key not yet shown; the request carries the proof, never the secret. */
-async function takeInvite(text, name) {
+async function takeInvite(text, name, leave) {
   if (deskKeys === undefined) deskKeys = readDesk();
   const parsed = inviteParse(text);
   const shut = inviteDoor(parsed);
@@ -6402,20 +6419,27 @@ async function takeInvite(text, name) {
   const settled = inviteSettled(parsed.team, parsed.lead);
   const stranded = !!settled && inviteStranded(parsed);
   if (settled && !stranded) return Object.assign({}, joinView(), { refused: settled });
+  /* A desk on another team is asked to leave it first: only a yes that says so does, and where policy holds that team nothing is written. */
+  const held = otherTeamsHeld(parsed.team);
+  const stays = inviteStays(parsed.team);
+  if (stays) return Object.assign({}, joinView(), { refused: stays });
+  if (held.length && leave !== true) return Object.assign({}, joinView(), { refused: "on-team" }); /* plant:one-team-refuse */
   const me = branchIdentity();
   if (!me) return Object.assign({}, joinView(), { refused: "unread" });
   let ask = null;
   if (!knownRelayAddress(parsed.relay.url))
     return Object.assign({}, joinView(), { refused: "unread" });
-  if (stranded) {
+  if (stranded || held.length) {
     if (!branchSealable()) return Object.assign({}, joinView(), { refused: "unread" });
     /* The request is written before the old lead is let go, so a write that fails leaves this desk as it was: left behind, with
        its notice, and the page told nothing was written (the test architect, 2026-11-01 11:51). */
     ask = relayAsk(parsed, name, me);
     if (ask.refused) return Object.assign({}, joinView(), { refused: ask.refused });
     if (!askWritten(ask)) return Object.assign({}, joinView(), { refused: "silent" }); /* plant:stranded-ask-first */
+    ask.stranded = stranded;
     const old = relayChannel;
-    forgetLead(parsed.team, true);
+    held.forEach(t => forgetLead(t, true)); /* plant:one-team-leave */
+    if (stranded) forgetLead(parsed.team, true);
     /* The leave stops its channel on the shell's next turn (relaySoon); the request waits for that, and for the old channel's last cycle. */
     await new Promise(r => setTimeout(r, 0));
     if (old && old !== relayChannel) await old.stop().catch(() => {});
@@ -6424,6 +6448,10 @@ async function takeInvite(text, name) {
       if (askKept(ask)) { try { unlinkOwn(ask.file); } catch { /* gone */ } }
       return Object.assign({}, joinView(), { refused: now });
     }
+    /* A request to the old team still being taken back at its relay is kept by the join record, which this join would replace. */
+    const owed = held.length && teamJoin && teamJoin.team !== parsed.team && teamJoin.invite && teamJoin.invite.relay && teamJoin.invite.relay.withdrawing === true;
+    if (owed && askKept(ask)) { try { unlinkOwn(ask.file); } catch { /* gone */ } }
+    if (owed) return Object.assign({}, joinView(), { refused: "leaving" }); /* plant:one-team-wait */
   }
   return takeRelayInvite(parsed, name, me, ask);
 }
@@ -6504,7 +6532,7 @@ function takeRelayInvite(parsed, name, me, ahead) {
   delete teamRelayGone[parsed.team];
   relayCatalogNamed.delete(parsed.team);
   /* A left-behind desk's own files wait for "It matches", and go nowhere on "It does not match" (the test architect, 2026-11-01 11:51). */
-  if (ahead) teamHeldOut.add(parsed.team);
+  if (ahead && ahead.stranded === true) teamHeldOut.add(parsed.team);
   teamStamp = "";
   joinTold = false;
   persistDeskEnvelope();
@@ -9014,7 +9042,7 @@ ipcMain.handle("etiuda:history-read", (e, sha, file) => (fromEngine(e) ? history
 ipcMain.handle("etiuda:history-put", (e, sha, file) => (fromEngine(e) ? historyPutBack(sha, file) : { ok: false }));
 // "seen", "forget", "leave", "lapse-seen", "fork-seen" and "stranded-seen" name a team, "lapse-seen" with the step its notice showed, "read" and "invite" carry an invitation's text, and the others name a file; "invite"
 // "leads" answers the pinned leads alone. "held" is a link waiting here,
-// "link" is the yes to that link and "link-no" lets it go. The link's text stays in this process.
+// "link" is the yes to that link, "link-leave" the yes that leaves the team this desk is on first, and "link-no" lets it go. The link's text stays in this process.
 function shareActiveContext() {
   const here = relayHere();
   if (!here || here.joining || !teamPinStands(here.team) || !relayChannel) return null;
@@ -9154,7 +9182,7 @@ ipcMain.handle("etiuda:team-join", (e, op, file, name, note) => (!fromEngine(e) 
   : op === "ask" ? askJoin(file, name) : op === "cancel" ? cancelJoin() : op === "seen" ? leadSeen(file)
   : op === "lapse-seen" ? lapseSeen(file, name) : op === "fork-seen" ? forkDismissed(file) : op === "stranded-seen" ? strandedDismissed(file)
   : op === "forget" ? forgetLead(file) : op === "leave" ? forgetLead(file, true) : op === "read" ? readInviteLooked(file) : op === "invite" ? takeInvite(file, name)
-  : op === "held" ? heldLinkAnswer() : op === "link" ? takeHeldLink(name) : op === "link-no" ? declineHeldLink() : joinView())); /* plant:link-no */
+  : op === "held" ? heldLinkAnswer() : op === "link" ? takeHeldLink(name) : op === "link-leave" ? takeHeldLink(name, true) : op === "link-no" ? declineHeldLink() : joinView())); /* plant:link-no */
 
 /* The engine calls no OS API, so the folder picker is the shell's. The CAPTION comes from the
    page: the shell has no t(), and a dialog captioned in two languages at once is captioned in
