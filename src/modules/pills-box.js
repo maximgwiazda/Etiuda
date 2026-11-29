@@ -126,7 +126,10 @@ function animatePillsBox(mutate,ms){
     to=slotBox(slot);
   }
   hooks.syncRailGeometry();
-  if(Math.abs(to.h-from.h)<1 && Math.abs(to.m-from.m)<1) return;
+  /* Nothing moves, so nothing is left running: the pin above has to go here too, or it outlives this call. A screen tab hides the slot
+     with display:none, so a toggle taken on one lands here with the slot pinned at 0px, and the show that follows the screen's closing
+     finds that height on it, reserving nothing, the pills drawn over the intents (N10). */
+  if(Math.abs(to.h-from.h)<1 && Math.abs(to.m-from.m)<1){ clearPillsMotion(); /* plant:pills-pin-clear */ return; }
   const travel=Math.round(Math.abs((from.h+from.m)-(to.h+to.m)));
   const dy=Math.round((from.h+from.m)-(to.h+to.m));
   const ease=ms+"ms "+E_EASE;

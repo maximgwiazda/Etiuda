@@ -13954,7 +13954,7 @@ function pickPage() {
       return;
     }
     keys.innerHTML = [["Enter", words.keyCopy], ["Shift+Enter", words.keyOther], ["Ctrl", words.keyNumbers]] /* plant:pick-keys-ctrl */
-      .filter(k => k[1]).map(k => '<span>' + esc(k[1]).split("{KEY}").join('<kbd>' + k[0] + '</kbd>') + '</span>').join("");
+      .filter(k => k[1]).map(k => '<span>' + esc(k[1]).split("{KEY}:").join('<kbd class="c">' + k[0] + '</kbd>:').split("{KEY}").join('<kbd>' + k[0] + '</kbd>') + '</span>').join(""); /* plant:pick-foot-colon */
   };
   const matchChord = (e, c) => {
     if (!c || (!c.code && !c.key)) return false;
@@ -14360,7 +14360,7 @@ function pickerDoc() {
     + '#rows li.none{height:auto;padding:14px 12px;color:var(--dim);white-space:normal}\n'
     + 'footer{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:6px 10px 0;border-top:1px solid var(--line);'
     + 'color:var(--dim);font-size:12px;white-space:nowrap;overflow:hidden}\n'
-    + '#count{margin-right:auto;flex:0 1 auto;min-width:0;overflow:hidden}\n#keys{display:flex;flex:0 0 auto;gap:9px}\n#keys kbd{margin-right:4px}\n'
+    + '#count{margin-right:auto;flex:0 1 auto;min-width:0;overflow:hidden}\n#keys{display:flex;flex:0 0 auto;gap:9px}\n#keys kbd{margin-right:4px}\n#keys kbd.c{margin-right:0}\n'
     + ':root{--bub:#2563eb;--bub-ink:#fff;--bub-dim:rgba(255,255,255,.92);--bub-shadow:rgba(37,99,235,.32);--sans-display:var(--sans)}\n'
     + '.bub{position:fixed;box-sizing:border-box;overflow:visible;padding:12px 14px;background:var(--bub);color:var(--bub-ink);'
     + 'border-radius:14px;filter:drop-shadow(0 10px 22px var(--bub-shadow))}\n'

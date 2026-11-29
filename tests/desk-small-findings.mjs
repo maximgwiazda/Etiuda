@@ -148,7 +148,7 @@ try {
     await ctx.close();
     return { rest, during, after, later };
   };
-  const sf9ok = r => r.rest.label === "Check now" && r.during.label === "Checking" && r.during.n === 1 && r.after.label === "Checked" && r.later.label === "Check now";
+  const sf9ok = r => r.rest.label === "Check now" && r.during.label === "Checking…" /* was: Checking */ && r.during.n === 1 && r.after.label === "Checked" && r.later.label === "Check now";
   {
     const r = await sf9run();
     check(sf9ok(r), "sf9a Check now in Account reads Checking while it asks, Checked once it has answered, and Check now again after", r);
