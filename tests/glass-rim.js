@@ -1,6 +1,11 @@
-/* The glass rim: a 1px line of light along the top edge of a macro, the intent panel and a dialog, and a quieter
- * one along the foot (the top at --rim-foot, a fifth), in the dark themes only, brightest at the top's left and
- * the bottom's right, the sides nearly dark, static.
+/* The glass rim: a 1px line of light round a macro, the intent panel and a dialog, in the dark themes only, falling from
+ * above: one vertical gradient (.22 at the top, .09 at 16px, .07 from 16px above the foot, .04 at the foot), the same on
+ * the left and the right, static.
+ *
+ * (Before 29 November the rim was a radial catch at the top's left and one at the bottom's right with a line along the
+ * top and a quieter one along the foot, the top at --rim-foot, a fifth, the sides nearly dark. Only the dark rims
+ * changed, light mode and field borders stay. The thresholds below moved to the new value and each says so with
+ * the old one beside it; the light checks (9gr6, 9gr7, 9gr18) are as they were.)
  *
  *   ETIUDA_FIXTURES=<folder> node tests/glass-rim.js
  *
@@ -9,8 +14,10 @@
  * WHAT IS MEASURED. Computed style says the ring is painted and the old bevel is off, per theme, on every
  * macro and on the panel and a dialog. The eye's part is pixels: three lone slabs are photographed whole at 1:1
  * and the brightness of each edge row at 30 px from the top-left corner along the top is read against the same
- * distance down the left edge, and the bottom-right corner likewise, each less the edge's resting level.
- * A lit top and bottom and a dark side is the claim, and so is a peak below the first pass's (bdf6120).
+ * distance down the left edge, and the bottom-right corner likewise, each less the edge's resting level (the left
+ * edge's middle, which the new gradient lights at .07).
+ * A top above that level, a side at it and a foot below it, the same at both ends, is the claim, and so is a peak
+ * below the first pass's (bdf6120). (Before: a lit top and bottom and a dark side.)
  * A 1px line reads thicker the brighter it is, so thickness is read as brightness at both ends of the top and of
  * the bottom (30 px in from each corner): an edge's dimmer end must hold at least 60 per cent of its brighter
  * end, and the foot must read as the top at a fifth, end for end (the bottom-right against the top-left, the
@@ -79,8 +86,23 @@ const MASKED = ":root:not([data-theme=light]) .txt::after{inset:-1px!important;p
   + "background-origin:padding-box!important;background-clip:border-box!important;"
   + "-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0)!important;-webkit-mask-composite:xor!important;"
   + "mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0)!important;mask-composite:exclude!important}";
-/* The row reads' foot at the top's strength: see THE FRACTIONAL RATIOS above. */
-const FOOT_FULL = ":root:not([data-theme=light]){--rim-foot:1!important}";
+/* The row reads' foot at the top's strength: see THE FRACTIONAL RATIOS above. The new rim has no --rim-foot (its foot is
+   .04 of light, under what 8-bit rows can read as a line), so the same read is made with the whole ring at the top's
+   .22: the border's geometry is the same at any strength. (Before: ":root:not([data-theme=light]){--rim-foot:1!important}".) */
+const FOOT_FULL = ":root:not([data-theme=light]){--rim:linear-gradient(rgba(255,255,255,.22),rgba(255,255,255,.22))!important}";
+/* The rim as written in src/template.html, and as the browser serialises it (set from the first page): a surface paints
+   the rim when its computed background holds that text. (Before: a count of two radial catches in the background.) */
+const RIM_NOW = "linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,.09) 16px,rgba(255,255,255,.07) calc(100% - 16px),rgba(255,255,255,.04))";
+let RIM_SER = "";
+const serialise = pg => pg.evaluate(css => {
+  const d = document.createElement("div");
+  d.style.backgroundImage = css;
+  document.body.appendChild(d);
+  const v = getComputedStyle(d).backgroundImage;
+  d.remove();
+  return v;
+}, RIM_NOW);
+const hasRim = bg => !!RIM_SER && RIM_SER !== "none" && String(bg).includes(RIM_SER);
 let b; let fails = 0; let checks = 0; let reachedEnd = false;
 const check = (ok, what) => { checks++; console.log((ok ? "  ok   " : "  FAIL ") + what); if (!ok) fails++; };
 const errs = [];
@@ -499,11 +521,11 @@ async function surfaces() {
     const out = { dark: {}, old: {}, light: {}, small: [] };
     await setTheme(q, "dark");
     for (const [n, sel, host, pseudo] of RAISED) out.dark[n] = await openAndRead(q, n, sel, true, host, pseudo);
-    out.small = await q.evaluate(() => [".pill", ".btn", "#addCardFab", "#toast", ".seg button"].map(s => {
+    out.small = (await q.evaluate(() => [".pill", ".btn", "#addCardFab", "#toast", ".seg button"].map(s => {
       const el = [...document.querySelectorAll(s)].find(e => e.offsetWidth > 0) || document.querySelector(s);
       const a = el && getComputedStyle(el, "::after");
-      return { s, rim: !!a && a.content !== "none" && a.content !== "normal" && (a.backgroundImage.match(/radial-gradient/g) || []).length === 2 };
-    }));
+      return { s, rim: !!a && a.content !== "none" && a.content !== "normal", bg: a ? a.backgroundImage : "" };
+    }))).map(x => ({ s: x.s, rim: x.rim && hasRim(x.bg) }));
     await q.addStyleTag({ content: OLD_LOOK });
     await setTheme(q, "dark");
     for (const [n, sel, host, pseudo] of RAISED) out.old[n] = await openAndRead(q, n, sel, true, host, pseudo);
@@ -517,16 +539,19 @@ async function surfaces() {
 }
 const liftLine = o => RAISED.map(([n]) => n + " " + (o[n] ? o[n].lift + " [" + Math.round(o[n].x) + "," + Math.round(o[n].y) + " " + Math.round(o[n].w) + "x" + Math.round(o[n].h) + "]" : "none")).join(", ");
 
-/* The thickness reads: each edge's dimmer end against its brighter. The foot read: the bottom against the top end for
-   end (the bottom-right against the top-left, the bottom-left against the top-right), which --rim-foot sets at a fifth. */
-const FOOT_LOW = 0.15, FOOT_HIGH = 0.25;
+/* The thickness reads: each edge's dimmer end against its brighter. The foot over the top end for end is printed only,
+   since the falling gradient's foot is judged by footHeld below. (Before: --rim-foot set it at a fifth of the top, the
+   bottom-right against the top-left and the bottom-left against the top-right, and the leg held it between 15 and 25 per cent.) */
+/* Moved to the falling gradient: the foot is read below the side's level, not as a fraction of the top (before: between
+   15 and 25 per cent of the top, end for end). */
+const FOOT_LOW = 4, FOOT_HIGH = 20, TOP_LOW = 20;
 const ends = m => ({
   topRatio: Math.min(m.top, m.tr) / Math.max(m.top, m.tr, 1),
   botRatio: Math.min(m.bot, m.bl) / Math.max(m.bot, m.bl, 1),
   footNear: m.bot / Math.max(m.top, 1), footFar: m.bl / Math.max(m.tr, 1) });
-const footHeld = e => e.footNear >= FOOT_LOW && e.footNear <= FOOT_HIGH && e.footFar >= FOOT_LOW && e.footFar <= FOOT_HIGH;
+const footHeld = (e, m) => m.top >= TOP_LOW && m.tr >= TOP_LOW && -m.bot >= FOOT_LOW && -m.bot <= FOOT_HIGH && -m.bl >= FOOT_LOW && -m.bl <= FOOT_HIGH;
 const endsLine = (m, e) => "top " + m.top + " and " + m.tr + " (ratio " + e.topRatio.toFixed(2) + "), bottom " + m.bot + " and " + m.bl
-  + " (ratio " + e.botRatio.toFixed(2) + "), the foot against the top end for end " + e.footNear.toFixed(2) + " and " + e.footFar.toFixed(2);
+  + " (ratio " + e.botRatio.toFixed(2) + "), the foot over the top, end for end (negative where the foot is under the side's level) " + e.footNear.toFixed(2) + " and " + e.footFar.toFixed(2);
 const liftLog = (label, m) => console.log("       " + label + ", " + D + " px from the corner, less the edge at rest (" + m.rest + "): top " + m.top + ", side " + m.side
   + ", peak (best of 10, 20, 30 px) " + m.peak + ", top at 120 px " + m.far + ", top at the middle " + m.mid
   + ", bottom " + m.bot + ", right side " + m.bside + ", macro " + Math.round(m.h) + " px high, top edge " + m.y.toFixed(3) + ", grid " + m.whole);
@@ -561,9 +586,10 @@ async function readMarked(pg, three, label) {
     console.log("  engine/etiuda.html sha256 " + RUN.engineSha.slice(0, 12) + ", " + await p.evaluate(() => document.querySelectorAll(".txt").length) + " macros");
 
     await setTheme(p, "dark");
+    RIM_SER = await serialise(p);
     const dk = await styles(p, ".txt");
-    check(dk.length >= 10 && dk.every(s => s.rim && s.pos === "absolute" && (s.bg.match(/radial-gradient/g) || []).length === 2),
-      "9gr1 dark: every macro (" + dk.length + ") paints the rim, two radial catches on a ring");
+    check(dk.length >= 10 && dk.every(s => s.rim && s.pos === "absolute" && hasRim(s.bg)),
+      "9gr1 dark: every macro (" + dk.length + ") paints the rim, the falling gradient on a ring (before: two radial catches on a ring)");
     check(dk.length >= 10 && dk.every(s => s.shadow === OFF),
       "9gr2 dark: the macro's bevel is off wherever the rim is on");
 
@@ -581,15 +607,15 @@ async function readMarked(pg, three, label) {
       const card = document.querySelector(".modal:not([hidden]) .modal-card");
       if (!card) return null;
       const a = getComputedStyle(card);
-      return { rim: /border-area/.test(a.backgroundClip) && (a.backgroundImage.match(/radial-gradient/g) || []).length === 2,
+      return { rim: /border-area/.test(a.backgroundClip), bg: a.backgroundImage,
                w: card.offsetWidth, h: card.offsetHeight };
     });
     const hitDialog = await hitThrough(p, ".modal:not([hidden]) .modal-card");
     await p.keyboard.press("Escape");
     await p.waitForFunction(() => !document.querySelector(".modal:not([hidden])"), { timeout: 10000 }).catch(() => {});
     await sleep(600);
-    check(!!dlg && dlg.rim && dlg.w > 200 && dlg.h > 100,
-      "9gr4 dark: a dialog, open (" + (dlg && dlg.w) + " x " + (dlg && dlg.h) + "), paints the rim on its own border");
+    check(!!dlg && dlg.rim && hasRim(dlg.bg) && dlg.w > 200 && dlg.h > 100,
+      "9gr4 dark: a dialog, open (" + (dlg && dlg.w) + " x " + (dlg && dlg.h) + "), paints the rim on its own border (the falling gradient; before: two radial catches)");
 
     const packed = await loneSlabs(p);
     const three = threeSlabs(packed);
@@ -600,18 +626,24 @@ async function readMarked(pg, three, label) {
     if (three) darks = await readMarked(p, three, "dark");
     for (const m of darks) console.log("       the line's ends, slab " + Math.round(m.h) + " px, brightness above rest: " + endsLine(m, ends(m)));
     const mine = darks[1] || { top: 0, side: 1, peak: 0 };
-    const pred5 = m => m.whole && m.h >= 70 && m.top >= 50 && m.top >= 4 * Math.max(m.side, 1);
-    const pred10 = m => m.bot >= 8 && m.bot >= 4 * Math.max(m.bside, 1) && m.far >= 10 && m.mid >= 4;
-    const pred12 = m => { const e = ends(m); return m.whole && e.topRatio >= 0.6 && e.botRatio >= 0.6; };
-    const pred13 = m => m.whole && footHeld(ends(m));
+    /* Moved to the falling gradient: the reads are less the left edge's middle, which it lights at .07, so the top (.22)
+       reads +30, the side at 30 px down the same level (0 to 2), and the foot (.04) under it (-9). */
+    const pred5 = m => m.whole && m.h >= 70 && m.top >= 20 && m.top >= 4 * Math.max(m.side, 1);   /* before: top >= 50, and four times the side */
+    const pred10 = m => m.bot <= -4 && Math.abs(m.bside) <= 4 && m.far >= 20 && m.mid >= 20;   /* before: bottom >= 8 and four times its side, 120 px >= 10, middle >= 4 */
+    const pred12 = m => { const e = ends(m); return m.whole && e.topRatio >= 0.6 && Math.abs(m.bot - m.bl) <= 3; };   /* before: the bottom's ends held 60 per cent of each other too */
+    const pred13 = m => m.whole && footHeld(ends(m), m);
     check(darks.length === 3 && darks.every(pred5),
-      "9gr5 dark: along the top the rim is at least 50 and at least four times its brightness down the side, at " + D + " px, on " + slabVerdict(darks, pred5));
+      "9gr5 dark: along the top the rim is at least 20 above the side's level and at least four times its brightness down the side, at " + D + " px, on " + slabVerdict(darks, pred5)
+      + " (before: at least 50 and four times the side)");
     check(darks.length === 3 && darks.every(pred10),
-      "9gr10 dark: the bottom's right is lit (at least 8, the quieter foot) and its side dark likewise, and the line holds along the top (120 px, middle), on " + slabVerdict(darks, pred10));
+      "9gr10 dark: the foot is under the side's level (at least 4 below it), the side at the foot holds that level, and the line holds along the top (120 px, middle, at least 20 above it), on " + slabVerdict(darks, pred10)
+      + " (before: the bottom's right lit, at least 8, and its side dark, 120 px at least 10 and the middle at least 4)");
     check(darks.length === 3 && darks.every(pred12),
-      "9gr12 dark: along the top and along the bottom the dimmer end holds at least 60 per cent of the brighter, so the line reads as one thickness, on " + slabVerdict(darks, pred12));
+      "9gr12 dark: along the top the dimmer end holds at least 60 per cent of the brighter, and the foot's two ends read within 3 of each other, so the line is the same left and right, on " + slabVerdict(darks, pred12)
+      + " (before: the dimmer end held 60 per cent of the brighter along the bottom too)");
     check(darks.length === 3 && darks.every(pred13),
-      "9gr13 dark: the foot line is the top line at a fifth, end for end (between 15 and 25 per cent of it), on " + slabVerdict(darks, pred13));
+      "9gr13 dark: the light falls, the top at least 20 above the side's level and the foot 4 to 20 below it, at both ends, on " + slabVerdict(darks, pred13)
+      + " (before: the foot line was the top line at a fifth, end for end, between 15 and 25 per cent of it)");
 
     await p.addStyleTag({ content: ":root:not([data-theme=light]){--rim:" + PASS1 + "!important}" });
     await setTheme(p, "dark");
@@ -621,8 +653,8 @@ async function readMarked(pg, three, label) {
       pass1 = await lift(p);
       console.log("       dark with the first pass's gradient (bdf6120), slab " + Math.round(pass1.h) + " px: top " + pass1.top + ", side " + pass1.side + ", peak " + pass1.peak);
     }
-    check(!!pass1 && pass1.peak > 100 && mine.peak <= 0.75 * pass1.peak && mine.peak >= 0.25 * pass1.peak,
-      "9gr11 dark: the peak (" + mine.peak + ") is quieter than the first pass's (" + (pass1 ? pass1.peak : "none") + "), at most three quarters of it, and still a line");
+    check(!!pass1 && pass1.peak > 100 && mine.peak <= 0.75 * pass1.peak && mine.peak >= 20,
+      "9gr11 dark: the peak (" + mine.peak + ") is quieter than the first pass's (" + (pass1 ? pass1.peak : "none") + "), at most three quarters of it, and still a line (at least 20; before: at least a quarter of the first pass's)");
     await p.addStyleTag({ content: ":root:not([data-theme=light]){--rim:" + ROUND + "!important}" });
     await setTheme(p, "dark");
     const rounds = three ? await readMarked(p, three, "dark with the first draft's 240 x 96 catch") : [];
@@ -636,10 +668,10 @@ async function readMarked(pg, three, label) {
     for (const m of pass2s) console.log("       previous pass, slab " + Math.round(m.h) + " px: " + endsLine(m, ends(m)));
     const predGR12 = (mine, pass2) => {
       const e2 = ends(pass2);
-      return e2.topRatio < 0.5 && e2.botRatio < 0.5 && !footHeld(e2) && footHeld(ends(mine));
+      return e2.topRatio < 0.5 && e2.botRatio < 0.5 && !footHeld(e2, pass2) && footHeld(ends(mine), mine);
     };
     check(darks.length === 3 && pass2s.length === 3 && darks.every((m, i) => predGR12(m, pass2s[i])),
-      "9GR12 control: the previous pass's gradient fails both reads (ends under half, a foot outside the fifth's band), so they can tell it from this one, on " + pairVerdict(darks, pass2s, predGR12));
+      "9GR12 control: the previous pass's gradient fails both reads (ends under half, a foot not under the side's level), so they can tell it from this one, on " + pairVerdict(darks, pass2s, predGR12));
 
     const f125 = await atRatio(1.25, "masked");
     const f1 = await atRatio(1, "real");
@@ -668,13 +700,14 @@ async function readMarked(pg, three, label) {
     const names = RAISED.map(([n]) => n);
     console.log("       dark, the bottom edge's right end less the row 9 px inside: " + liftLine(sf.dark));
     console.log("       dark with the old look injected (ring hidden, bevel back): " + liftLine(sf.old));
-    check(names.every(n => sf.dark[n] && sf.dark[n].rim && (sf.dark[n].bg.match(/radial-gradient/g) || []).length === 2
+    check(names.every(n => sf.dark[n] && sf.dark[n].rim && hasRim(sf.dark[n].bg)
         && !/255, 255, 255, 0\.16\) 0px 1px 0px 0px inset/.test(sf.dark[n].shadow)),
-      "9gr16 dark: the menu, Quick facts, the opened pill bar and the peeking intent panel each paint the ring, and the bevel's bright top line is off");
-    check(names.every(n => sf.dark[n] && sf.dark[n].lift >= 20),
-      "9gr17 dark: at the right end of the bottom edge of each of those four the rim's quieter foot lifts the row at least 20 above the row 9 px inside it");
-    check(names.every(n => sf.old[n] && sf.old[n].lift < 20) && names.every(n => sf.dark[n] && sf.old[n] && sf.dark[n].lift - sf.old[n].lift >= 12),
-      "9GR17 control: with the ring hidden and the old bevel back the same read is under 20 on each, at least 12 below this one's, so it can tell the old look from the new");
+      "9gr16 dark: the menu, Quick facts, the opened pill bar and the peeking intent panel each paint the ring (the falling gradient; before: two radial catches), and the bevel's bright top line is off");
+    /* Moved to the falling gradient, whose foot is .04 (the old foot was a fifth of a .2 catch): the four read 18 to 21. */
+    check(names.every(n => sf.dark[n] && sf.dark[n].lift >= 15),
+      "9gr17 dark: at the right end of the bottom edge of each of those four the rim's quieter foot lifts the row at least 15 above the row 9 px inside it (before: at least 20)");
+    check(names.every(n => sf.old[n] && sf.old[n].lift < 15) && names.every(n => sf.dark[n] && sf.old[n] && sf.dark[n].lift - sf.old[n].lift >= 6),
+      "9GR17 control: with the ring hidden and the old bevel back the same read is under 15 on each, at least 6 below this one's, so it can tell the old look from the new (before: under 20 and 12 below)");
     check(names.every(n => sf.light[n] && !sf.light[n].rim) && sf.light.facts && /255, 255, 255\)/.test(sf.light.facts.shadow),
       "9gr18 light: none of the four paints the ring, and Quick facts keeps its bevel");
     check(sf.small.length === 5 && sf.small.every(x => !x.rim),

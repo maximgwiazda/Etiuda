@@ -2257,18 +2257,14 @@ body:not(.deck-off) #list .card,body:not(.deck-off) #list .list-sep{transition:o
 #list .deck-under{opacity:.22;filter:blur(1.6px)}
 :root[data-theme=light] #list .deck-under{opacity:.3}
 #list .deck-fresh{transition:none!important}
-/* THE GLASS RIM: light catching an edge, drawn as a 1px ring cut from this gradient. A
-   line along the top and a quieter line along the foot, brightest at the top's left and
-   fading along the edge, wide and shallow so the sides are all but dark. The foot catch at
-   the bottom's right and the lower edge stop are scaled by --rim-foot so the foot sits well
-   below the top without altering the top's brightness or adding thickness. Static.
-   Dark themes only. */
+/* THE GLASS RIM: light falling from above, drawn as a 1px ring cut from this one vertical gradient. The
+   light runs top to foot, the same on the left and the right: brightest at the top (.22), .09 at
+   16px, .07 from 16px above the foot, and .04 at the foot. Static. Dark themes
+   only. (Before: a radial catch at the top's left and one at the bottom's right with a line along the
+   top and a quieter one along the foot, scaled by --rim-foot, so the line thinned out round each corner
+   and differed corner to corner.) */
 :root:not([data-theme=light]){
-  --rim-foot:.2;
-  --rim:radial-gradient(520px 36px at 0 0,rgba(255,255,255,.2),rgba(255,255,255,.08) 40%,transparent 85%),
-        radial-gradient(520px 36px at 100% 100%,rgba(255,255,255,calc(.2 * var(--rim-foot))),rgba(255,255,255,calc(.08 * var(--rim-foot))) 40%,transparent 85%),
-        linear-gradient(rgba(255,255,255,.18),transparent 12px calc(100% - 12px),rgba(255,255,255,calc(.18 * var(--rim-foot)))),
-        linear-gradient(rgba(255,255,255,.02),rgba(255,255,255,.02))}
+  --rim:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,.09) 16px,rgba(255,255,255,.07) calc(100% - 16px),rgba(255,255,255,.04))}
 /* The macro's bevel gives way to the rim; the ring sits over its border. */
 :root:not([data-theme=light]) .txt{--card-shadow:0 0 #0000}
 :root:not([data-theme=light]) .txt::after{content:"";position:absolute;inset:-1px;
