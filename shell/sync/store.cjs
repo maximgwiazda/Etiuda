@@ -20,8 +20,8 @@ const DRIVE_UPLOAD = "https://www.googleapis.com/upload/drive/v3/files";
 /* ---- the folder: one interface over OneDrive's App Folder and Google Drive's appDataFolder -------------------------------
    read() answers {ok: true, text} or {ok: true, text: null} where there is no key file, or {ok: false, why}; write(text) answers
    {ok: true} or {ok: false, why}, and create(text) writes only where no file is there yet, answering {ok: false, why: "taken"}
-   where one is. `why` is one of: offline, no-drive (no OneDrive, or Drive switched off by the organisation), consent (the folder
-   not allowed at sign-in), full, refused. `ask(method, url, headers, body)` answers {status, bytes} and throws when unreached. */
+   where one is. `why` is one of: offline, no-drive (no OneDrive, or Drive switched off by the organisation), app (Drive not switched
+   on for Etiuda's own registration), consent (the folder not allowed at sign-in), full, refused. `ask(method, url, headers, body)` answers {status, bytes} and throws when unreached. */
 const textOf = r => Buffer.from(r && r.bytes ? r.bytes : []).toString("utf8");
 function jsonOf(r) { try { return JSON.parse(textOf(r)); } catch { return null; } }
 async function asked(ask, method, url, headers, body) {
@@ -77,7 +77,10 @@ function driveWhy(res) {
   if (reasons.some(r => r === "storageQuotaExceeded" || r === "quotaExceeded")) return "full";
   if (res.status === 429 || res.status >= 500 || reasons.some(r => r === "rateLimitExceeded" || r === "userRateLimitExceeded" || r === "backendError")) return "offline"; /* plant:drive-transient */
   if (reasons.some(r => r === "insufficientPermissions" || r === "insufficientScopes") || res.status === 401) return "consent";
-  if (reasons.some(r => r === "domainPolicy" || r === "accessNotConfigured" || r === "dailyLimitExceededUnreg" || r === "notAccessibleForUser")) return "no-drive";
+  /* Drive not switched on for Etiuda's own registration with Google: Etiuda's to mend, never the person's organisation. */
+  const details = j && j.error && Array.isArray(j.error.details) ? j.error.details.map(d => String(d && d.reason || "")) : [];
+  if (reasons.some(r => r === "accessNotConfigured" || r === "dailyLimitExceededUnreg") || details.indexOf("SERVICE_DISABLED") >= 0) return "app"; /* plant:drive-app */
+  if (reasons.some(r => r === "domainPolicy" || r === "notAccessibleForUser")) return "no-drive";
   return "refused"; /* plant:drive-other-403 */
 }
 function driveFolder(o) {
