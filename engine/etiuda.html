@@ -3744,6 +3744,7 @@ details.acc>summary{list-style:none;display:flex;align-items:center;gap:8px;padd
   border-radius:7px;cursor:default;user-select:none}
 details.acc>summary::-webkit-details-marker{display:none}
 details.acc>summary:hover,details.acc>summary:focus-visible{background:var(--accent-soft)}
+.about-in details.acc>summary:hover,.about-in details.acc>summary:focus-visible{background:none} /* plant:about-no-hover-mark */
 .acc-tw{flex:0 0 auto;color:var(--dim);transition:transform var(--m-move) var(--m-ease)}
 details.acc[open]>summary .acc-tw{transform:rotate(90deg)}
 .acc-title{font-family:var(--sans)}
@@ -5123,6 +5124,7 @@ body.e-lanes #pillsSlot{display:none}
   color:var(--dim);opacity:.13}
 /* Light ink on a light canvas needs less alpha still to sit at the same perceived depth. */
 :root[data-theme=light] #sampleMark b{opacity:.11}
+body.screen-on #sampleMark{display:none} /* plant:sample-mark-chat-only */
 /* ---------- Motion & numerals ---------- */
 /* Colour-only, at the tone tier - these fire on hover with the pointer already moving. Transform
    and layout are deliberately NOT transitioned: drag, the FLIP reorders and the pill bar
@@ -8549,10 +8551,6 @@ What is typed here stays in this browser.`;
     "After each reply sent, up to four that can follow wait one key each: the catalog's own first, then those this desk has learnt.": "Po każdej wysłanej odpowiedzi czekają do czterech następnych, każda pod własnym klawiszem: najpierw te z katalogu, potem te z praktyki tego stanowiska.",
     "Etiuda End-User Licence Agreement": "Umowa licencyjna Etiudy",
     "Read the licence": "Przeczytaj umowę",
-    "Earlier versions of Etiuda": "Poprzednie wersje Etiudy",
-    "{VERSION}, built on {DATE}": "{VERSION}, z {DATE}",
-    "Up to 1.16.7.": "Do wersji 1.16.7.",
-    "Etiuda as a single file, opened in a web browser, under the MIT licence. The last of them, 1.16.7, still opens at etiuda.dev/v1.": "Etiuda w jednym pliku, otwierana w przeglądarce, na licencji MIT. Ostatnia z nich, 1.16.7, wciąż otwiera się pod adresem etiuda.dev/v1.",
     "about␟Back": "Wróć",
     "Toggle language": "Przełącz język",
     "Next tab": "Następna rozmowa",
@@ -8564,8 +8562,8 @@ What is typed here stays in this browser.`;
     "Use the automatic name": "Przywróć nazwę automatyczną",
     "Names the tab after the customer's first name, or New chat while there is none.": "Nadaje rozmowie imię klienta, a dopóki go nie ma, nazwę Nowa rozmowa.",
     "Open the Menu": "Otwórz Menu",
-    "Name customers see": "Nazwa widoczna dla klientów",
-    "Checking": "Sprawdzanie",
+    "Name customers see": "Imię widoczne dla klientów",
+    "Checking…": "Sprawdzanie…",
     "Checked": "Sprawdzono",
     "Personal": "Osobiste",
     "Later": "Później",
@@ -9341,7 +9339,7 @@ What is typed here stays in this browser.`;
     "What the app tells you, also while its window is closed.": "O czym program powiadamia, także gdy jego okno jest zamknięte.",
     "The team this desk is on, and how its changes reach the team.": "Zespół tego stanowiska i sposób, w jaki jego zmiany trafiają do zespołu.",
     "Putting settings back, and what the app keeps on this computer.": "Przywracanie ustawień i to, co program przechowuje na tym komputerze.",
-    "The version, what is new in it, and the licence.": "Wersja, co w niej nowego i licencja.",
+    "The version, what is new in it, and the licence.": "Wersja, jej nowości i licencja.",
     "A shortcut can be changed to an F key or a combination with Ctrl or Alt, since keys needed for typing stay with typing; the keys Etiuda itself needs are shown as fixed.": "Skrót można zmienić na klawisz F albo połączenie z Ctrl lub Alt, bo klawisze potrzebne do pisania zostają do pisania; klawisze, których Etiuda potrzebuje sama, są oznaczone jako stałe.",
     "Puts every setting back as it ships. Cards and your edits are not touched.": "Przywraca wszystkie ustawienia do stanu wyjściowego. Karty i własne zmiany zostają bez zmian.",
     "What this computer reports, and ways to set things right.": "Co raportuje ten komputer i jak przywrócić porządek.",
@@ -9386,8 +9384,8 @@ What is typed here stays in this browser.`;
     "{SHOWN} of {COUNT}": "{SHOWN} z {COUNT}",
     "Etiuda fills the reply in for this conversation": "Etiuda dopasuje odpowiedź do tej rozmowy",
     "Click to switch replies to the next language": "Kliknięcie przełącza odpowiedzi na następny język",
-    "{KEY} copies or pastes": "{KEY} kopiuje lub wkleja",
-    "{KEY} in {LANG}": "{KEY} w języku {LANG}",
+    "{KEY} takes it": "{KEY} wybiera",
+    "{KEY}: {LANG}": "{KEY}: {LANG}",
     "{KEY} closes": "{KEY} zamyka",
     "Pasted": "Wklejono",
     "Copied, press Ctrl+V": "Skopiowano: Ctrl+V wklei odpowiedź",
@@ -9402,7 +9400,7 @@ What is typed here stays in this browser.`;
     "A word finds the reply. <kbd>Enter</kbd> copies it, and pastes it into the window you were in wherever Windows allows. <kbd>Esc</kbd> closes Quick replies.": "Wystarczy wpisać słowo. <kbd>Enter</kbd> kopiuje odpowiedź i wkleja ją do poprzedniego okna, jeśli Windows na to pozwala. <kbd>Esc</kbd> zamyka Szybkie odpowiedzi.",
     "{KEY} opens Quick replies over any program, beside the pointer. To try it, press {KEY} or click <b>Quick replies</b> here.": "{KEY} otwiera Szybkie odpowiedzi nad każdym programem, obok wskaźnika. Aby spróbować, proszę nacisnąć {KEY} albo kliknąć tu <b>Szybkie odpowiedzi</b>.",
     "Suggested intents": "Proponowane intencje",
-    "{KEY} shows numbers": "{KEY} pokazuje numery",
+    "{KEY}: numbers": "{KEY}: numery",
     "Alt+1 to Alt+5 show an intent's replies": "Alt+1 do Alt+5 pokazują odpowiedzi danej intencji",
     "Intents suggested from the text selected before Quick replies opened. None is chosen until one is clicked.": "Intencje zaproponowane na podstawie tekstu zaznaczonego przed otwarciem Szybkich odpowiedzi. Żadna nie jest wybrana, dopóki się jej nie kliknie.",
     "Suggestions taken: {N}": "Wybrane propozycje: {N}",
@@ -9654,6 +9652,8 @@ What is typed here stays in this browser.`;
     "service not reached just now": "usługa chwilowo nieosiągalna",
     "The sign-in service cannot be reached just now. Etiuda keeps working with the catalog it has.": "Usługa logowania jest teraz nieosiągalna. Etiuda działa dalej na katalogu, który już ma.",
     "Use another account": "Użyj innego konta",
+    "Switch account": "Zmień konto",
+    /* words: placeholder for the copywriter; the account card only, the door keeps Use another account */
     "Not signed in": "Bez logowania",
     /* words: copywriter and product designer, a managed computer (decision 49) */
     "Your organisation has not given this account access to Etiuda.": "Organizacja nie przyznała temu kontu dostępu do Etiudy.",
@@ -9832,7 +9832,7 @@ What is typed here stays in this browser.`;
     "The team's lead sees nothing of this catalog: not its name or edition, its content, this desk's changes to it, nor that it is used here. Marking it withdraws what this desk had shared of it; what the lead's Studio already received of it stays there.": "Lider zespołu nie widzi nic z tego katalogu: ani nazwy i wydania, ani treści, ani zmian wprowadzonych w nim na tym stanowisku, ani tego, że jest tu używany. Oznaczenie wycofuje to, co stanowisko z niego udostępniło; to, co Studio lidera już z niego otrzymało, tam zostaje.",
     "This catalog is no longer private: the team's lead can now see it, its content and this desk's changes to it.": "Ten katalog nie jest już prywatny: lider zespołu może teraz widzieć ten katalog, jego treść i zmiany wprowadzone w nim na tym stanowisku.",
     "Newest edition {E}, published {WHEN}. The team's news: {AGE}.": "Najnowsze wydanie {E}, opublikowane {WHEN}. Wiadomość zespołu: {AGE}.",
-    "This desk waits for the team's lead to publish a first edition.": "To stanowisko czeka na pierwsze wydanie od lidera zespołu.",
+    "Nothing is published for this team yet. The lead's first edition arrives here by itself.": "Ten zespół nie ma jeszcze żadnego wydania. Pierwsze wydanie od lidera przyjdzie tu samo.",
     /* Claudette's words, 2026-11-11, board 989: a network that refuses the relay's push socket, on the team's row and its hover. */
     "On this network the team's updates arrive about once a minute, not live.": "W tej sieci aktualizacje zespołu docierają mniej więcej co minutę, a nie na bieżąco.",
     "This network does not let the live connection to the relay through, so Etiuda asks the relay about once a minute instead. Nothing is lost, and nothing needs doing.": "Ta sieć nie przepuszcza połączenia na żywo z przekaźnikiem, więc Etiuda pyta przekaźnik mniej więcej co minutę. Nic nie ginie i nic nie trzeba robić.",
@@ -9962,7 +9962,7 @@ What is typed here stays in this browser.`;
     "Catalogs open here again once {LEAD}, the team's lead, accepts it. Etiuda's own fourteen days ended on {DESK_END}.": "Katalogi znów otworzą się tutaj, gdy {LEAD}, lider zespołu, ją przyjmie. Własne czternaście dni Etiudy skończyły się {DESK_END}.",
     "The requests to join are waiting.": "Prośby o dołączenie czekają.",
     "Catalogs open here again once one of these leads accepts a request: {LEADS}. Etiuda's own fourteen days ended on {DESK_END}.": "Katalogi znów otworzą się tutaj, gdy któryś z tych liderów przyjmie prośbę: {LEADS}. Własne czternaście dni Etiudy skończyły się {DESK_END}.",
-    "Day {N} of 14, until {DESK_END}. Etiuda works meanwhile; the requests to join wait for one of these leads: {LEADS}.": "Dzień {N} z 14, do {DESK_END}. Etiuda w tym czasie działa; prośby o dołączenie czekają na odpowiedź jednego z liderów: {LEADS}.",
+    "Day {N} of 14. Etiuda works meanwhile; the requests to join wait for one of these leads: {LEADS}.": "Dzień {N} z 14. Etiuda w tym czasie działa; prośby o dołączenie czekają na odpowiedź jednego z liderów: {LEADS}.",
     "Catalogs open here again once the team's lead accepts it. Etiuda's own fourteen days ended on {DESK_END}.": "Katalogi znów otworzą się tutaj, gdy lider zespołu ją przyjmie. Własne czternaście dni Etiudy skończyły się {DESK_END}.",
     "Etiuda's trial has ended.": "Okres próbny Etiudy się skończył.",
     "It ended on {DESK_END}. This account's organisation holds an Etiuda licence, so a team's lead can admit this account; buying a licence opens the catalogs again too.": "Skończył się {DESK_END}. Organizacja tego konta ma licencję Etiudy, więc lider zespołu może przyjąć to konto; katalogi otworzy też zakup licencji.",
@@ -9984,17 +9984,17 @@ What is typed here stays in this browser.`;
     "the seat on the team ended": "wygasło miejsce w zespole",
     "the organisation's licence no longer gives this account a seat": "licencja organizacji nie daje już temu kontu miejsca",
     "Trial · until {DATE}": "Okres próbny · do {DATE}",
-    "Etiuda's own trial, day {N} of 14, until {DATE}, on up to three computers.": "Własny okres próbny Etiudy, dzień {N} z 14, do {DATE}, najwyżej na trzech komputerach.",
+    "Etiuda's own trial, day {N} of 14, on up to three computers.": "Własny okres próbny Etiudy, dzień {N} z 14, najwyżej na trzech komputerach.",
     "Etiuda Studio's trial · until {STUDIO_END}": "Okres próbny Etiudy Studio · do {STUDIO_END}",
-    "The Etiuda Studio trial on this account covers Etiuda too, until {STUDIO_END}.": "Okres próbny Etiudy Studio na tym koncie obejmuje także Etiudę, do {STUDIO_END}.",
+    "The Etiuda Studio trial on this account covers Etiuda too.": "Okres próbny Etiudy Studio na tym koncie obejmuje także Etiudę.",
     "Own licence · paid until {ENDS}": "Własna licencja · opłacona do {ENDS}",
-    "This account's own licence, paid until {ENDS}, on up to three computers.": "Własna licencja tego konta, opłacona do {ENDS}, najwyżej na trzech komputerach.",
+    "This account's own licence, on up to three computers.": "Własna licencja tego konta, najwyżej na trzech komputerach.",
     "Team's licence · until {ENDS}": "Licencja zespołu · do {ENDS}",
-    "A seat on the team {TEAM}; it renews by itself, and the team's licence runs until {ENDS}.": "Miejsce w zespole: {TEAM}; odnawia się samo, a licencja zespołu obowiązuje do {ENDS}.",
-    "A seat on a team; it renews by itself, and the team's licence runs until {ENDS}.": "Miejsce w zespole; odnawia się samo, a licencja zespołu obowiązuje do {ENDS}.",
-    "Day {N} of 14, until {DESK_END}. The request to join waits for {LEAD}, and Etiuda works meanwhile.": "Dzień {N} z 14, do {DESK_END}. Prośba o dołączenie czeka na odpowiedź, której udzieli {LEAD}, a Etiuda w tym czasie działa.",
-    "Day {N} of 14, until {DESK_END}. The request to join waits for the team's lead, and Etiuda works meanwhile.": "Dzień {N} z 14, do {DESK_END}. Prośba o dołączenie czeka na odpowiedź lidera zespołu, a Etiuda w tym czasie działa.",
-    "Etiuda's own fourteen days ended on {DESK_END}. The Etiuda Studio trial on this account began later and covers Etiuda too, until {STUDIO_END}.": "Własne czternaście dni Etiudy skończyły się {DESK_END}. Okres próbny Etiudy Studio na tym koncie zaczął się później i obejmuje także Etiudę, do {STUDIO_END}.",
+    "A seat on the team {TEAM}; it renews by itself.": "Miejsce w zespole: {TEAM}; odnawia się samo.",
+    "A seat on a team; it renews by itself.": "Miejsce w zespole; odnawia się samo.",
+    "Day {N} of 14. The request to join waits for {LEAD}, and Etiuda works meanwhile.": "Dzień {N} z 14. Prośba o dołączenie czeka na odpowiedź, której udzieli {LEAD}, a Etiuda w tym czasie działa.",
+    "Day {N} of 14. The request to join waits for the team's lead, and Etiuda works meanwhile.": "Dzień {N} z 14. Prośba o dołączenie czeka na odpowiedź lidera zespołu, a Etiuda w tym czasie działa.",
+    "Etiuda's own fourteen days ended on {DESK_END}. The Etiuda Studio trial on this account began later and covers Etiuda too.": "Własne czternaście dni Etiudy skończyły się {DESK_END}. Okres próbny Etiudy Studio na tym koncie zaczął się później i obejmuje także Etiudę.",
     "This account has a seat on its organisation's licence.": "To konto ma miejsce w licencji swojej organizacji.",
     "It renews by itself; the licence runs until {ENDS}.": "Odnawia się samo; licencja obowiązuje do {ENDS}.",
     "Save your own work as files…": "Zapisz własną pracę jako pliki…",
@@ -13382,6 +13382,7 @@ What is typed here stays in this browser.`;
     cancelTabRename: () => cancelTabRename,
     clearTabRename: () => clearTabRename,
     closeActiveTab: () => closeActiveTab,
+    closeAllScreenTabs: () => closeAllScreenTabs,
     closeAllTabs: () => closeAllTabs,
     closeOtherTabs: () => closeOtherTabs,
     closeTabById: () => closeTabById,
@@ -13392,6 +13393,8 @@ What is typed here stays in this browser.`;
     drawTabs: () => drawTabs,
     escCloseAllTabsStep: () => escCloseAllTabsStep,
     escapeHeld: () => escapeHeld,
+    escapeHoldBegins: () => escapeHoldBegins,
+    escapeHoldYielded: () => escapeHoldYielded,
     escapeLadderStep: () => escapeLadderStep,
     finishTabRename: () => finishTabRename,
     fitTabLabels: () => fitTabLabels,
@@ -13446,7 +13449,7 @@ What is typed here stays in this browser.`;
     "expand": '<path d="M14.5 4.5h6v6M20.5 4.5l-6 6M10.5 20.5h-6v-6M4.5 20.5l6-6"/>',
     "refresh": '<path d="M20.5 12.5a8 8 0 1 1-2.3-5.7L20.5 9M20.5 4.5v4.5h-4.5"/>',
     "intents": '<path d="M4.5 10.5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-5l-3 3v-3a2 2 0 0 1-2-2zM9.5 8.5v-2a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>',
-    "categories": '<path d="M4.5 18.5h16M6.5 18.5v-7a2 2 0 0 1 2-2h1a2 2 0 0 1 2 2v7M13.5 18.5v-11a2 2 0 0 1 2-2h1a2 2 0 0 1 2 2v11"/>',
+    "tag": '<path d="M4.5 11.2V6.5a2 2 0 0 1 2-2h4.7a2 2 0 0 1 1.4.6l7.2 7.2a2 2 0 0 1 0 2.8l-4.7 4.7a2 2 0 0 1-2.8 0L5.1 12.6a2 2 0 0 1-.6-1.4zM8.5 8.5h.01"/>',
     "note": '<path d="M4.5 6.5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8l-6 6h-8a2 2 0 0 1-2-2zM20.5 14.5h-4a2 2 0 0 0-2 2v4"/>',
     "cards": '<rect x="4.5" y="9.5" width="14" height="11" rx="2"/><path d="M7.5 6.5h11a2 2 0 0 1 2 2v9"/>',
     "desks": '<rect x="4.5" y="8.5" width="12" height="8" rx="2"/><path d="M10.5 16.5v4M7.5 20.5h6M8.5 8.5v-2a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-2"/>',
@@ -15040,8 +15043,26 @@ What is typed here stays in this browser.`;
     }
   }
   var escHeldNow = false;
+  var holdYielded = false;
   function escapeHeld(on) {
     escHeldNow = !!on;
+  }
+  function escapeHoldBegins(editorsOpen) {
+    holdYielded = !!editorsOpen;
+  }
+  function escapeHoldYielded() {
+    return holdYielded;
+  }
+  function closeAllScreenTabs() {
+    if (!screens.length) return false;
+    screens.filter((id) => id !== screenOn).forEach(closeScreenTab);
+    if (screenOn) closeScreenTab(screenOn);
+    return true;
+  }
+  function wipeAllTabsNow() {
+    tabWipeArmedAt = 0;
+    closeAllTabs();
+    scrollPageTop();
   }
   function escCloseAllTabsStep() {
     snapshotActiveTab();
@@ -15049,7 +15070,10 @@ What is typed here stays in this browser.`;
       tabWipeArmedAt = 0;
       return false;
     }
-    if (escHeldNow) return false;
+    if (escHeldNow) {
+      wipeAllTabsNow();
+      return true;
+    }
     const now = Date.now();
     if (now - tabWipeArmedAt > TOAST_MS || toastSerial !== tabWipeToast) {
       toast("Press Esc again to close all tabs");
@@ -15057,12 +15081,11 @@ What is typed here stays in this browser.`;
       tabWipeToast = toastSerial;
       return true;
     }
-    tabWipeArmedAt = 0;
-    closeAllTabs();
-    scrollPageTop();
+    wipeAllTabsNow();
     return true;
   }
   function escapeLadderStep() {
+    if (escHeldNow && holdYielded) return true;
     if (intentEscapeStep()) return true;
     if (dismissStandingUndo()) return true;
     if (escCloseAllTabsStep()) return true;
@@ -22053,6 +22076,7 @@ What is typed here stays in this browser.`;
     edMarkClean: () => edMarkClean,
     edMinimise: () => edMinimise,
     edNavHtml: () => edNavHtml,
+    edOpenNow: () => edOpenNow,
     edResting: () => edResting,
     edShowing: () => edShowing,
     edStepLang: () => edStepLang,
@@ -22960,6 +22984,9 @@ What is typed here stays in this browser.`;
   }
   function edShowing() {
     return edShow;
+  }
+  function edOpenNow() {
+    return !!(modalEl && !modalEl.hidden && edWins.length);
   }
   function edKeys(e) {
     if (!e || !modalEl || modalEl.hidden || !edWins.length) return false;
@@ -24751,7 +24778,10 @@ What is typed here stays in this browser.`;
       to = slotBox(slot);
     }
     hooks.syncRailGeometry();
-    if (Math.abs(to.h - from.h) < 1 && Math.abs(to.m - from.m) < 1) return;
+    if (Math.abs(to.h - from.h) < 1 && Math.abs(to.m - from.m) < 1) {
+      clearPillsMotion();
+      return;
+    }
     const travel = Math.round(Math.abs(from.h + from.m - (to.h + to.m)));
     const dy = Math.round(from.h + from.m - (to.h + to.m));
     const ease2 = ms + "ms " + E_EASE;
@@ -30208,7 +30238,6 @@ What is typed here stays in this browser.`;
   // src/modules/about.js
   var about_exports = {};
   __export(about_exports, {
-    aboutEarlierHtml: () => aboutEarlierHtml,
     aboutPageHtml: () => aboutPageHtml,
     openAbout: () => openAbout
   });
@@ -30225,9 +30254,6 @@ What is typed here stays in this browser.`;
     { title: "The timeline.", body: "Space turns from the cards to the timeline of the conversation in front: what has been sent, the last reply whole, and what can follow it. Space again brings the cards back." },
     { title: "Next replies on {KEY1} to {KEY4}.", body: "After each reply sent, up to four that can follow wait one key each: the catalog's own first, then those this desk has learnt." }
   ];
-  var ABOUT_EARLIER = [
-    { items: [{ title: "Up to 1.16.7.", body: "Etiuda as a single file, opened in a web browser, under the MIT licence. The last of them, 1.16.7, still opens at etiuda.dev/v1." }] }
-  ];
   function aboutDay(iso) {
     const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(String(iso || ""));
     if (!m) return "";
@@ -30241,9 +30267,6 @@ What is typed here stays in this browser.`;
   function aboutItemHtml(it) {
     const keyed = t(it.title).split("{KEY1}").join(formatActionChord("nextCopy1")).split("{KEY4}").join(formatActionChord("nextCopy4"));
     return "<li><b>" + esc(keyed) + "</b> " + esc(t(it.body)) + "</li>";
-  }
-  function aboutEarlierHtml(list2) {
-    return list2.map((r) => (r.v ? '<p class="about-h" role="heading" aria-level="3">' + esc(t("{VERSION}, built on {DATE}").split("{VERSION}").join(r.v).split("{DATE}").join(aboutDay(r.built))) + "</p>" : "") + '<ul class="about-new" data-i18n-skip>' + r.items.map(aboutItemHtml).join("") + "</ul>").join("");
   }
   function aboutCredit(lang2) {
     const maker = esc(MAKER[lang2] || MAKER.en).split("{STARDUST}").join('<a href="' + STARDUST_URL + '" target="_blank" rel="noopener">Stardust</a>');
@@ -30261,7 +30284,7 @@ What is typed here stays in this browser.`;
     const lang2 = uiLang(), day = aboutDay(E_BUILT);
     const cap = esc(t("the version on this computer")) + (day ? "<br>" + esc(t("Built on {DATE}").split("{DATE}").join(day)) : "") + (up && up.lines && up.lines[1] ? "<br>" + esc(up.lines[1]) : "");
     const see = up && up.offer ? '<button type="button" class="btn about-see" id="setUpdateSee" data-e-open="update" title="' + esc(t("Opens the page of this release")) + '">' + esc(t("See what's new")) + "</button>" : "";
-    return '<div class="about-in" data-i18n-skip><div class="about-top"><span class="brand-tile about-tile" aria-hidden="true">' + TILE_MARK + '</span><span class="about-name">Etiuda</span></div><div class="about-ver"><span class="about-num">' + esc(E_VERSION) + '</span><span class="about-cap">' + cap + "</span>" + see + '</div><p class="about-h" role="heading" aria-level="3">' + esc(t("New in this version")) + '</p><ul class="about-new">' + ABOUT_NEW.map(aboutItemHtml).join("") + "</ul>" + accHtml("about-earlier", t("Earlier versions of Etiuda"), aboutEarlierHtml(ABOUT_EARLIER)) + accHtml("about-licence", t("Etiuda End-User Licence Agreement"), aboutLegalHtml(), TERMS[lang2] || TERMS.en) + '<p class="about-credit">' + aboutCredit(lang2) + "</p></div>";
+    return '<div class="about-in" data-i18n-skip><div class="about-top"><span class="brand-tile about-tile" aria-hidden="true">' + TILE_MARK + '</span><span class="about-name">Etiuda</span></div><div class="about-ver"><span class="about-num">' + esc(E_VERSION) + '</span><span class="about-cap">' + cap + "</span>" + see + '</div><p class="about-h" role="heading" aria-level="3">' + esc(t("New in this version")) + '</p><ul class="about-new">' + ABOUT_NEW.map(aboutItemHtml).join("") + "</ul>" + accHtml("about-licence", t("Etiuda End-User Licence Agreement"), aboutLegalHtml(), TERMS[lang2] || TERMS.en) + '<p class="about-credit">' + aboutCredit(lang2) + "</p></div>";
   }
   function openAbout() {
     hooks.openSettings("about");
@@ -31005,7 +31028,7 @@ What is typed here stays in this browser.`;
       const d = doorDay(ds.deskEnd, ds.now), s = doorDay(ds.studioEnd, ds.now);
       return [
         named(t("Etiuda Studio's trial · until {STUDIO_END}"), "{STUDIO_END}", s),
-        named(named(t("Etiuda's own fourteen days ended on {DESK_END}. The Etiuda Studio trial on this account began later and covers Etiuda too, until {STUDIO_END}."), "{DESK_END}", d), "{STUDIO_END}", s)
+        named(t("Etiuda's own fourteen days ended on {DESK_END}. The Etiuda Studio trial on this account began later and covers Etiuda too."), "{DESK_END}", d)
       ];
     }
     return [
@@ -31265,13 +31288,12 @@ What is typed here stays in this browser.`;
       )
     ];
     if (ds.state === "working" && ds.seatOn === "studio-trial") {
-      const studioAt = dayAt(ds.studioEnd || ds.ends);
-      return ["", desk ? fill2(t("Etiuda's own fourteen days ended on {DESK_END}. The Etiuda Studio trial on this account began later and covers Etiuda too, until {STUDIO_END}."), { "{DESK_END}": desk, "{STUDIO_END}": studioAt }) : fill2(t("The Etiuda Studio trial on this account covers Etiuda too, until {STUDIO_END}."), { "{STUDIO_END}": studioAt })];
+      return ["", desk ? fill2(t("Etiuda's own fourteen days ended on {DESK_END}. The Etiuda Studio trial on this account began later and covers Etiuda too."), { "{DESK_END}": desk }) : t("The Etiuda Studio trial on this account covers Etiuda too.")];
     }
-    if (ds.state === "working" && ds.seatOn === "own") return ["", fill2(t("This account's own licence, paid until {ENDS}, on up to three computers."), { "{ENDS}": ends })];
+    if (ds.state === "working" && ds.seatOn === "own") return ["", t("This account's own licence, on up to three computers.")];
     if (ds.state === "working" && ds.seatOn === "team") {
       const team = signinTeam(), teamName = team ? team.team : "";
-      return ["", teamName ? fill2(t("A seat on the team {TEAM}; it renews by itself, and the team's licence runs until {ENDS}."), { "{TEAM}": teamName, "{ENDS}": ends }) : fill2(t("A seat on a team; it renews by itself, and the team's licence runs until {ENDS}."), { "{ENDS}": ends })];
+      return ["", teamName ? fill2(t("A seat on the team {TEAM}; it renews by itself."), { "{TEAM}": teamName }) : t("A seat on a team; it renews by itself.")];
     }
     if (ds.state === "working" && ds.seatOn === "org") return [
       t("This account has a seat on its organisation's licence."),
@@ -31279,15 +31301,15 @@ What is typed here stays in this browser.`;
     ];
     if (ds.state === "working" && ds.waitingOnLead && ds.askedMany) return [
       "",
-      fill2(t("Day {N} of 14, until {DESK_END}. Etiuda works meanwhile; the requests to join wait for one of these leads: {LEADS}."), { "{N}": n, "{DESK_END}": desk, "{LEADS}": ds.askedMany })
+      fill2(t("Day {N} of 14. Etiuda works meanwhile; the requests to join wait for one of these leads: {LEADS}."), { "{N}": n, "{LEADS}": ds.askedMany })
     ];
     if (ds.state === "working" && ds.waitingOnLead) return [
       "",
-      lead ? fill2(t("Day {N} of 14, until {DESK_END}. The request to join waits for {LEAD}, and Etiuda works meanwhile."), { "{N}": n, "{DESK_END}": desk, "{LEAD}": lead }) : fill2(t("Day {N} of 14, until {DESK_END}. The request to join waits for the team's lead, and Etiuda works meanwhile."), { "{N}": n, "{DESK_END}": desk })
+      lead ? fill2(t("Day {N} of 14. The request to join waits for {LEAD}, and Etiuda works meanwhile."), { "{N}": n, "{LEAD}": lead }) : fill2(t("Day {N} of 14. The request to join waits for the team's lead, and Etiuda works meanwhile."), { "{N}": n })
     ];
     if (ds.state === "working") return [
       "",
-      fill2(t("Etiuda's own trial, day {N} of 14, until {DATE}, on up to three computers."), { "{N}": n, "{DATE}": desk })
+      fill2(t("Etiuda's own trial, day {N} of 14, on up to three computers."), { "{N}": n })
     ];
     return ["", ""];
   }
@@ -31307,7 +31329,7 @@ What is typed here stays in this browser.`;
   var SIGNIN_CHECK_SHOWN_MS = 700;
   var SIGNIN_CHECKED_MS = 4e3;
   function signinCheckWords(act, label2) {
-    return act === "check" ? signinCheckState === "busy" ? t("Checking") : signinCheckState === "done" ? t("Checked") : label2 : label2;
+    return act === "check" ? signinCheckState === "busy" ? t("Checking…") : signinCheckState === "done" ? t("Checked") : label2 : label2;
   }
   function signinCheckSet(state) {
     signinCheckState = state;
@@ -32276,7 +32298,7 @@ What is typed here stays in this browser.`;
     join: "desks",
     picker: "expand",
     rail: "intents",
-    pills: "categories",
+    pills: "tag",
     tour: "forward",
     about: "about"
   };
@@ -42502,7 +42524,7 @@ What is typed here stays in this browser.`;
       l.otherLead ? teamOtherLeadNote() : l.policy ? t("The organisation's IT sets this desk's team.") : bar ? t("After leaving a team, this desk can join it again with a new invitation from its lead.") : ""
     ];
     if (l.head) notes.push(teamHeadNote(l.head));
-    if (l.awaitsEdition) notes.push(t("This desk waits for the team's lead to publish a first edition."));
+    if (l.awaitsEdition) notes.push(t("Nothing is published for this team yet. The lead's first edition arrives here by itself."));
     if (l.lapse) notes.push(lapseNote(l.lapse));
     notes.push(...keptApartNotes(l));
     if (l.asking) notes.push({
@@ -42590,7 +42612,7 @@ What is typed here stays in this browser.`;
     const p = signinParts(v), choosing = signinChoosingNow();
     if (v.signedIn && !choosing) {
       const keeps = signinKeepsAccount(v);
-      let h2 = '<div class="sgn-top"><div class="sgn-top-row">' + signinIdentHtml({ initial: p.initial, name: p.name, sub: p.sub, off: p.off }) + (keeps ? "" : '<span class="sgn-acts"><button type="button" class="btn" data-signin-act="another">' + esc(t("Use another account")) + '</button><button type="button" class="btn" data-signin-act="out">' + esc(t("Sign out")) + "</button></span>") + "</div>" + accountManagedHtml(v);
+      let h2 = '<div class="sgn-top"><div class="sgn-top-row">' + signinIdentHtml({ initial: p.initial, name: p.name, sub: p.sub, off: p.off }) + (keeps ? "" : '<span class="sgn-acts"><button type="button" class="btn" data-signin-act="another">' + esc(t("Switch account")) + '</button><button type="button" class="btn" data-signin-act="out">' + esc(t("Sign out")) + "</button></span>") + "</div>" + accountManagedHtml(v);
       const told = signinTold(v), say = (s) => '<p class="sgn-say"><b>' + esc(s[0]) + "</b><span>" + esc(s[1]) + "</span></p>";
       if (told && told.kind === "pressed") h2 += say(told.say) + signinActsHtml(told.acts);
       if (v.ask) h2 += say(signinSay("ask", v)) + signinProvidersHtml(v.offered, true);
@@ -45618,6 +45640,12 @@ What is typed here stays in this browser.`;
       if (e.isTrusted) noteUndoTyping();
     }, true);
     addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !e.repeat) escapeHoldBegins(edOpenNow());
+    }, true);
+    addEventListener("keyup", (e) => {
+      if (e.key === "Escape") escapeHoldBegins(false);
+    }, true);
+    addEventListener("keydown", (e) => {
       if (scCaptureId) return;
       let doorLock = false;
       if (firstSigninOpenNow() && !openCover()) doorLock = true;
@@ -46259,6 +46287,7 @@ What is typed here stays in this browser.`;
         return true;
       }
       if (id === "escape" || id === "escapeHeld") {
+        if (id === "escapeHeld" && !escapeHoldYielded() && closeAllScreenTabs()) return true;
         if (notePaneOpen && notePaneOpen()) {
           closeNotePane();
           return true;
@@ -47042,14 +47071,14 @@ What is typed here stays in this browser.`;
       empty: wholeThingEmpty() ? t("Etiuda is ready for its first replies.") : t("Nothing here yet."),
       who: t("Etiuda fills the reply in for this conversation"),
       langTitle: t("Click to switch replies to the next language"),
-      keyCopy: t("{KEY} copies or pastes"),
-      keyOther: other ? t("{KEY} in {LANG}").split("{LANG}").join(other) : "",
+      keyCopy: t("{KEY} takes it"),
+      keyOther: other ? t("{KEY}: {LANG}").split("{LANG}").join(other) : "",
       keyClose: t("{KEY} closes"),
       pasted: t("Pasted"),
       copied: t("Copied, press Ctrl+V"),
       selected: t("The words you selected. Type to change them."),
       suggestKeys: t("Alt+1 to Alt+5 show an intent's replies"),
-      keyNumbers: t("{KEY} shows numbers"),
+      keyNumbers: t("{KEY}: numbers"),
       /* Your own words, shown only where the shell offers a reword; {ADDRESS} is the host it names. */
       rwHead: t("Your own words?"),
       rwSpelling: t("Fix spelling"),

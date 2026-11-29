@@ -196,7 +196,7 @@ function teamRowHtml(l,status,bar){
     l.otherLead?teamOtherLeadNote() /* plant:other-lead-words */
     :l.policy?t("The organisation's IT sets this desk's team."):bar?t("After leaving a team, this desk can join it again with a new invitation from its lead."):""];
   if(l.head) notes.push(teamHeadNote(l.head)); /* plant:head-show */
-  if(l.awaitsEdition) notes.push(t("This desk waits for the team's lead to publish a first edition."));
+  if(l.awaitsEdition) notes.push(t("Nothing is published for this team yet. The lead's first edition arrives here by itself."));
   if(l.lapse) notes.push(lapseNote(l.lapse)); /* plant:lapse-row */
   notes.push(...keptApartNotes(l)); /* plant:kept-apart-shown */
   /* The shell's push socket is down on this network while its asks are answered. */
@@ -302,7 +302,7 @@ function accountCardHtml(v, you){
   if(v.signedIn && !choosing){
     const keeps=signinKeepsAccount(v);
     let h='<div class="sgn-top"><div class="sgn-top-row">'+signinIdentHtml({initial:p.initial, name:p.name, sub:p.sub, off:p.off})
-      +(keeps ? '' : '<span class="sgn-acts"><button type="button" class="btn" data-signin-act="another">'+esc(t("Use another account"))+'</button>' /* plant:card-keeps */
+      +(keeps ? '' : '<span class="sgn-acts"><button type="button" class="btn" data-signin-act="another">'+esc(t("Switch account"))+'</button>' /* plant:card-keeps */
       +'<button type="button" class="btn" data-signin-act="out">'+esc(t("Sign out"))+'</button></span>')+'</div>'+accountManagedHtml(v);
     /* A press that failed is said first, as the door says it; a renewal's refusal where no fresh sign-in is asked. */
     const told=signinTold(v), say=s=>'<p class="sgn-say"><b>'+esc(s[0])+'</b><span>'+esc(s[1])+'</span></p>';
@@ -824,7 +824,7 @@ function settingsSections(){
     {id:"notifications", icon:"notifications", name:t("Notifications"), lede:t("What the app tells you, also while its window is closed."), groups:notificationsGroups()},
     {id:"teams", icon:"teams", name:t("Teams and keys"), lede:t("The team this desk is on, and how its changes reach the team."), groups:teamsG, off:!teamsG.some(g=>g.rows.length) /* plant:team-off-section */},
     {id:"data", icon:"data", name:t("Data and defaults"), lede:t("Putting settings back, and what the app keeps on this computer."), groups:dataGroups()},
-    {id:"about", icon:"about", name:t("About"), lede:t("The version, what is new in it, and the licence.") /* words: placeholder */, groups:aboutGroups()},
+    {id:"about", icon:"about", name:t("About"), lede:t("The version, what is new in it, and the licence."), groups:aboutGroups()},
     {id:"ai", icon:"ai", name:t("AI"), lede:aiLede(), groups:aiGroups()}
   ].filter(s=>s.off || s.groups.some(g=>g.rows.length));
 }

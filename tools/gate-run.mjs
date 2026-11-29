@@ -235,6 +235,7 @@ export const VISUAL_LEGS = [
   "tests/theme-flip-hold.mjs",
   "tests/theme-continuity.mjs",
   "tests/rail-ground.mjs",
+  "tests/pills-toggle.mjs",
 ];
 const VISUAL_SET = new Set(VISUAL_LEGS);
 

@@ -164,7 +164,7 @@ if (ready) {
     /* ---- 1. the page: what stands in it, in each language ---------------------------------- */
     const pageIn = (lang, open) => {
       inLang(lang);
-      for (const id of ["about-earlier", "about-licence"]) { if (open) ctx.accOpen.add(id); else ctx.accOpen.delete(id); }
+      for (const id of ["about-licence"]) { if (open) ctx.accOpen.add(id); else ctx.accOpen.delete(id); }
       return String(ctx.aboutPageHtml(null));
     };
     const foldOf = (html, id) => { const m = new RegExp('<details class="acc" data-acc="' + id + '"[\\s\\S]*?</details>').exec(html); return m ? m[0] : ""; };
@@ -191,27 +191,22 @@ if (ready) {
       "1c the credit is three lines in each language, the licensor second, NIP and its number joined by a no-break space: "
       + JSON.stringify([cen, cpl]));
 
-    /* ---- 2. Earlier versions of Etiuda, a fold of the page ---------------------------------- */
+    /* ---- 2. no Earlier versions: the licence is the page's one fold (N5; was: Earlier versions of Etiuda stood as a fold, 2a to 2d) ------ */
     const earlierIn = lang => {
-      const f = foldOf(pageIn(lang, true), "about-earlier"), r = ROWS[lang];
-      const want = [r.earlier, r.e4[0], r.e4[1]].join(" ");
-      return { ok: words(f) === want, got: words(f), want };
+      const h = pageIn(lang, true), r = ROWS[lang];
+      const folds = (h.match(/<details class="acc" data-acc="[^"]+"/g) || []).map(x => /data-acc="([^"]+)"/.exec(x)[1]);
+      const gone = h.indexOf(r.earlier) < 0 && h.indexOf(r.e4[0]) < 0 && h.indexOf(r.e4[1]) < 0 && h.indexOf("about-earlier") < 0;
+      return { ok: gone && folds.join() === "about-licence", folds, gone };
     };
     const een = earlierIn("en"), epl = earlierIn("pl");
     for (const [e, lang, id] of [[een, "en", "2a"], [epl, "pl", "2b"]])
-      check(e.ok, id + " its fold holds Earlier versions of Etiuda in " + lang + ": rows E1, E4 and E5"
-        + (e.ok ? "" : ": got " + JSON.stringify(e.got.slice(0, 300)) + " against " + JSON.stringify(e.want)));
-    check(["en", "pl"].every(l => { const h = pageIn(l); return /<details class="acc" data-acc="about-earlier"(?![^>]*\sopen)/.test(h)
-      && /<details class="acc" data-acc="about-licence"(?![^>]*\sopen)/.test(h); })
-      && /<details class="acc" data-acc="about-earlier" open/.test(pageIn("en", true)),
-      "2c both folds stand shut until opened, and stand open as they were left");
-    {
-      const dated = [{ v: "2.0.0", built: "2026-10-05", items: [{ title: "Signed by the team's lead.", body: "x" }] }];
-      const got = l => { inLang(l); return typeof ctx.aboutEarlierHtml === "function" ? words(ctx.aboutEarlierHtml(dated)) : ""; };
-      const want = l => ROWS[l].e2.split("{VERSION}").join("2.0.0").split("{DATE}").join(dayOf("2026-10-05", l));
-      check(got("en").indexOf(want("en")) === 0 && got("pl").indexOf(want("pl")) === 0,
-        "2d a version that moves there is headed as row E2: " + JSON.stringify([got("en").slice(0, 60), got("pl").slice(0, 60)]));
-    }
+      check(e.ok, id + " the page holds no Earlier versions of Etiuda in " + lang + " (was: its fold held rows E1, E4 and E5); the licence is its one fold"
+        + (e.ok ? "" : ": got " + JSON.stringify(e)));
+    check(["en", "pl"].every(l => /<details class="acc" data-acc="about-licence"(?![^>]*\sopen)/.test(pageIn(l)))
+      && /<details class="acc" data-acc="about-licence" open/.test(pageIn("en", true)),
+      "2c the licence fold stands shut until opened, and stands open as it was left (was: both folds)");
+    check(typeof ctx.aboutEarlierHtml === "undefined" && typeof ctx.ABOUT_EARLIER === "undefined",
+      "2d the Earlier versions page's writer is gone (was: a version that moved there was headed as row E2)");
 
     /* ---- 4. the build's own day ------------------------------------------------------------ */
     const iso = String(builtIso || ""), m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(iso);
