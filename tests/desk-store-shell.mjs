@@ -190,7 +190,25 @@ function worldOf(o) {
     if (u === "https://graph.microsoft.com/v1.0/me/photos/96x96/$value") {
       w.pictures.push(method + " " + u + " " + String(headers.authorization || ""));
       if (headers.authorization !== "Bearer " + PICTURE_TOKEN) return json(401, { error: { code: "InvalidAuthenticationToken" } });
+      if (w.msSizedStatus) return json(w.msSizedStatus, { error: { code: "refused" } });
       return w.msPhoto ? new Response(w.msPhoto, { status: 200, headers: { "content-type": "image/jpeg" } }) : json(404, { error: { code: "ImageNotFound" } });
+    }
+    /* The unsized photo: w.msPlain its bytes (404 where none), w.msPlainStatus another answer, w.msPlainStream that many bytes in 64 KiB pieces. */
+    if (u === "https://graph.microsoft.com/v1.0/me/photo/$value") {
+      w.pictures.push(method + " " + u + " " + String(headers.authorization || ""));
+      if (headers.authorization !== "Bearer " + PICTURE_TOKEN) return json(401, { error: { code: "InvalidAuthenticationToken" } });
+      if (w.msPlainStatus) return json(w.msPlainStatus, { error: { code: "refused" } });
+      if (w.msPlainStream) {
+        let n = 0;
+        w.pulled = 0;
+        return new Response(new ReadableStream({ pull(c) {
+          if (n >= w.msPlainStream) { c.close(); return; }
+          const piece = new Uint8Array(65536);
+          if (n === 0) piece.set(JPEG_1.subarray(0, 16));
+          n += piece.length; w.pulled = n; c.enqueue(piece);
+        } }), { status: 200, headers: { "content-type": "image/jpeg" } });
+      }
+      return w.msPlain ? new Response(w.msPlain, { status: 200, headers: { "content-type": "image/jpeg" } }) : json(404, { error: { code: "ImageNotFound" } });
     }
     if (u.startsWith("https://lh3.googleusercontent.com/")) {
       w.pictures.push(method + " " + u + " " + String(headers.authorization || ""));
@@ -1973,12 +1991,71 @@ async function pictureScene(src) {
   out.gCap = { pulled: g4.world.pulled, picture: g4.shell.T.signinView().picture || "" };
   const ok = out.ms.scope === TODAY_MS && out.ms.calls.length === 1 && out.ms.calls[0] === "GET https://graph.microsoft.com/v1.0/me/photos/96x96/$value Bearer " + PICTURE_TOKEN
     && out.ms.picture && out.ms.file && out.ms.afterOut === "" && out.ms.fileAfterOut === "" && out.ms.renewCalls === 1
-    && out.msNone.calls === 2 && out.msNone.gone === true && out.msNone.picture === ""
+    && out.msNone.calls === 3 /* was 2 before the unsized address: one at the seat and one asking again; now the seat, then the sized and the unsized 404 */ && out.msNone.gone === true && out.msNone.picture === ""
     && out.g.otherAccount === "" && out.gStart.before === 0 && out.gStart.after === 1 && out.gStart.picture
     && out.gRedirect.calls.length === 1 && out.gRedirect.picture === "" && out.gCap.picture === "" && out.gCap.pulled > 0 && out.gCap.pulled <= 256 * 1024 + 2 * 65536
     && out.g.calls.length === 1 && out.g.calls[0] === "GET " + PIC + " " && out.g.picture && out.g.sameAgain === 1 && out.g.otherHost === 1
     && out.g.notImage.calls === 2 && out.g.notImage.stillOld && out.g.newOne.calls === 3 && out.g.newOne.picture
     && m.world.other.length === 0 && gw.other.length === 0;
+  return { ok, detail: brief(out) };
+}
+
+/* (picf) THE SIZED ADDRESS NOT ANSWERING FOR A PERSONAL ACCOUNT: a 404 or a refusal (400, 403, 501) from /me/photos/96x96 asks /me/photo
+   once, with the same token and the same cap; only a 404 from that one is "no photo" (a held picture goes); a sized 200 asks nothing more,
+   and a 429 or a 5xx, from either, is transient, so it falls back to nothing and keeps what is held. Never a third request. */
+async function pictureFallbackScene(src) {
+  const waitFor = async (T, fn) => { for (let i = 0; i < 100 && !fn(); i++) await new Promise(a => setTimeout(a, 20)); return fn(); };
+  const data = b => "data:image/jpeg;base64," + b.toString("base64");
+  const JPEG_2 = Buffer.concat([JPEG_1, Buffer.alloc(8, 1)]);
+  const SIZED = "GET https://graph.microsoft.com/v1.0/me/photos/96x96/$value Bearer " + PICTURE_TOKEN;
+  const PLAIN = "GET https://graph.microsoft.com/v1.0/me/photo/$value Bearer " + PICTURE_TOKEN;
+  const out = {};
+  const a = await signinFlow(src, { provider: "microsoft", quiet: true, world: { msSizedStatus: 404, msPlain: JPEG_2 } });
+  await waitFor(a.shell.T, () => !!a.shell.T.signinView().picture);
+  out.after404 = { calls: a.world.pictures.slice(), picture: a.shell.T.signinView().picture === data(JPEG_2) };
+  for (const code of [400, 403, 501]) {
+    const r = await signinFlow(src, { provider: "microsoft", quiet: true, world: { msSizedStatus: code, msPlain: JPEG_2 } });
+    await waitFor(r.shell.T, () => !!r.shell.T.signinView().picture);
+    out["after" + code] = { calls: r.world.pictures.slice(), picture: r.shell.T.signinView().picture === data(JPEG_2) };
+  }
+  const s = await signinFlow(src, { provider: "microsoft", quiet: true, world: { msPhoto: JPEG_1, msPlain: JPEG_2 } });
+  await waitFor(s.shell.T, () => !!s.shell.T.signinView().picture);
+  out.sized200 = { calls: s.world.pictures.slice(), picture: s.shell.T.signinView().picture === data(JPEG_1) };
+  /* A picture is held: a sized 404 and an unsized 404 drop it, in two requests and no third. */
+  const n = await signinFlow(src, { provider: "microsoft", quiet: true, world: { msPhoto: JPEG_1 } });
+  await waitFor(n.shell.T, () => !!n.shell.T.signinView().picture);
+  const before = n.world.pictures.length;
+  n.world.msPhoto = null;
+  const gone = await n.shell.T.signinPictureTake("microsoft", { pictureToken: PICTURE_TOKEN });
+  out.bothNone = { calls: n.world.pictures.slice(before), gone, picture: n.shell.T.signinView().picture || "" };
+  /* A refusal from the unsized address is not "none": the held picture stays. */
+  const k = await signinFlow(src, { provider: "microsoft", quiet: true, world: { msPhoto: JPEG_1 } });
+  await waitFor(k.shell.T, () => !!k.shell.T.signinView().picture);
+  const take = async (w, after) => {
+    const b4 = k.world.pictures.length;
+    Object.assign(k.world, { msSizedStatus: 0, msPhoto: null, msPlain: null, msPlainStatus: 0 }, w);
+    const r = await k.shell.T.signinPictureTake("microsoft", { pictureToken: PICTURE_TOKEN });
+    return { calls: k.world.pictures.slice(b4), took: r, kept: k.shell.T.signinView().picture === data(JPEG_1) };
+  };
+  out.t429 = await take({ msSizedStatus: 429, msPlain: JPEG_2 });
+  out.t500 = await take({ msSizedStatus: 503, msPlain: JPEG_2 });
+  out.p429 = await take({ msPlainStatus: 429 });
+  out.p500 = await take({ msPlainStatus: 500 });
+  out.p403 = await take({ msSizedStatus: 403, msPlainStatus: 403 });
+  /* The cap holds on the second request, read no further than the cap, nothing kept. */
+  const c = await signinFlow(src, { provider: "microsoft", quiet: true, world: { msSizedStatus: 404, msPlainStream: 1024 * 1024 } });
+  await new Promise(x => setTimeout(x, 250));
+  out.cap = { calls: c.world.pictures.length, pulled: c.world.pulled, picture: c.shell.T.signinView().picture || "" };
+  const twice = o => o.calls.length === 2 && o.calls[0] === SIZED && o.calls[1] === PLAIN;
+  const once = o => o.calls.length === 1 && o.calls[0] === SIZED;
+  const ok = twice(out.after404) && out.after404.picture && [400, 403, 501].every(c => twice(out["after" + c]) && out["after" + c].picture)
+    && once(out.sized200) && out.sized200.picture
+    && twice(out.bothNone) && out.bothNone.gone === true && out.bothNone.picture === ""
+    && once(out.t429) && out.t429.took === false && out.t429.kept && once(out.t500) && out.t500.took === false && out.t500.kept
+    && twice(out.p429) && out.p429.took === false && out.p429.kept && twice(out.p500) && out.p500.took === false && out.p500.kept
+    && twice(out.p403) && out.p403.took === false && out.p403.kept
+    && out.cap.calls === 2 && out.cap.pulled > 0 && out.cap.pulled <= 256 * 1024 + 2 * 65536 && out.cap.picture === ""
+    && a.world.other.length === 0 && c.world.other.length === 0;
   return { ok, detail: brief(out) };
 }
 
@@ -3264,6 +3341,7 @@ const LEGS = [
   ["n2", googleOnceScene, "Google asks the account once: the folder asked apart names the account just signed in (its email, no prompt), so no second account choice; a sign out keeps the offer heard, read back at a restart; the next Google sign-in asks the folder with the sign-in, one request, its token opening the store; an answer without the offer forgets it"],
   ["n3", driveAppAgainScene, "Drive switched off for Etiuda (app) is asked again at every renewal, each start and daily: two renewals with Drive refusing each ask Drive and say app, and the renewal after it is switched on opens"],
   ["pic", pictureScene, "the account's picture: Microsoft's first request asks User.Read and the seat fetches Graph's /me/photos/96x96 with that token alone, shown as data and kept; no photo leaves the initial; Google's fetched from its token's lh3.googleusercontent.com address, again only for a new one, never another host, never bytes that are no image; a sign out forgets it"],
+  ["picf", pictureFallbackScene, "the sized photo address not answering for a personal account: a 404 or a refusal (400, 403, 501) from /me/photos/96x96 asks /me/photo once with the same token and cap, a 200 from either is kept; a sized 200 asks nothing more; a 429 or a 5xx makes no fallback and keeps what is held; only a 404 from the unsized address is no photo, and never a third request; the cap holds on the second request"],
   /* picr, before the thirty days: "Microsoft refusing the picture's scope for its consent: asked once more without User.Read in the same window, seated with the initial, no Graph call, remembered in signin.json signed out and after a restart so the next sign-in asks none; every request refused gives two requests and the refusal, never a third; the person's own decline is not asked again" */
   ["picr", pictureRefusedScene, "Microsoft refusing the picture's scope for its consent: asked once more without User.Read in the same window, seated with the initial, no Graph call, remembered in signin.json with its date, signed out and after a restart, so a sign-in within thirty days asks none and one after asks User.Read once more, falls back silently and renews the date; every request refused gives two requests and the refusal, never a third; the person's own decline is not asked again"],
   ["n1", noOfferHandlersScene, "without the offer the shell refuses the account question's answer and the switch itself: nothing set aside, the catalog and desk.json as they were, store.json unchanged"],
