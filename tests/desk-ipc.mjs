@@ -31,6 +31,7 @@ import { createSeatLab, createSigninGuard } from "./seat-lab.mjs";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const MOD = (n, q) => pathToFileURL(path.join(ROOT, "src", "modules", n)).href + "?" + q;
 const nodeRequire = createRequire(import.meta.url);
+const CHOST = nodeRequire("./catalog-host.js");
 /* Every reg call answers from a stand-in, never from this machine's registry (tests/reg-stand.cjs): a desk key that will not
    open now asks machine policy whether to keep the desk (section 12), and 77z drives exactly that. Before the shell loads. */
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
@@ -747,12 +748,22 @@ try {
   window.E_HOST = undefined;
   edit("No host");
   const rNone = await writeBranch();
+  /* An export with no desk behind it: a host holding the save dialog and nothing else (tests/catalog-host.js), put
+     back to none after each. MOVED: Was: no host at all and the browser's showSaveFilePicker, stubbed. */
   let exported = null;
-  window.showSaveFilePicker = async () => ({ name: "out.ec", createWritable: async () => ({ write: async t => { exported = t; }, close: async () => {} }) });
-  await CF.exportCatalog();
+  const plainExport = async () => {
+    const was = window.E_HOST;
+    CHOST.installCatalogHost({ saveAs: "out.ec" });
+    try {
+      await CF.exportCatalog();
+      const saved = window.__catalogHost.saved;
+      exported = saved.length ? saved[saved.length - 1] : null;
+    } finally { CHOST.removeCatalogHost(); window.E_HOST = was; }
+  };
+  await plainExport();
   const x = exported ? JSON.parse(exported) : {};
   exported = null;
-  await CF.exportCatalog();
+  await plainExport();
   const x2 = exported ? JSON.parse(exported) : {};
   const sameShape = j => JSON.stringify(Object.keys(j)) + JSON.stringify((j.cards || []).map(c => Object.keys(c)));
   check(rNone === false && shareNow() === shareBefore,
@@ -926,7 +937,7 @@ try {
   const readNew = () => { try { return JSON.parse(fs.readFileSync(ownNow, "utf8")); } catch { return {}; } };
   const exportNow = async () => {
     window.E_HOST = undefined; exported = null;
-    try { await CF.exportCatalog(); } finally { window.E_HOST = REAL_HOST; }
+    try { await plainExport(); } finally { window.E_HOST = REAL_HOST; }
     return exported ? JSON.parse(exported) : {};
   };
   const exportBody = j => { const c = JSON.parse(JSON.stringify(j)); delete c.id; delete c.hash; return JSON.stringify(c); };
