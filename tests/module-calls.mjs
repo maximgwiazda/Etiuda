@@ -5154,20 +5154,55 @@ const CARD_B = {
     start([["dp-a", "Anna"], ["dp-b", "Bartek"]], "dp-b");
     const toasts = () => String(toastEl.textContent || toastEl.innerHTML);
     toastEl.textContent = ""; toastEl.innerHTML = ""; toastEl.classList.remove("show");
-    RS.runShortcut("escapeHeld"); RS.runShortcut("escapeHeld"); RS.runShortcut("escapeHeld");
+    RS.runShortcut("escapeHeld");
     const held = [toasts(), strip()].join("/");
+    RS.runShortcut("escapeHeld"); RS.runShortcut("escapeHeld");
+    const heldAgain = strip();
+    pax.value = "Celina";
+    RS.runShortcut("tabReopen");
+    const heldBack = strip().split(","), heldBegun = heldBack[2] || "";
+    check("tabs.js", "1129n6b a held Escape closes every conversation at once with nothing asked, down to one cleared tab, and Ctrl+Shift+T brings back every one with the one in front, and keeps the conversation begun since after them (1012t4 was: a held Escape neither asks nor closes every conversation, armed or not)",
+      () => eq([held, heldAgain, heldBack.slice(0, 2).join(","), heldBack.length, /:Celina$/.test(heldBegun) && !/^dp-a:/.test(heldBegun), pax.value].join("|"),
+        "All tabs closed/dp-a:|dp-a:|dp-a:Anna,dp-b:Bartek|3|true|Bartek"));
+
+    start([["dp-a", "Anna"], ["dp-b", "Bartek"]], "dp-b");
+    toastEl.textContent = ""; toastEl.innerHTML = ""; toastEl.classList.remove("show");
     RS.runShortcut("escape");
     const asked = toasts();
-    RS.runShortcut("escapeHeld");
-    const heldArmed = strip();
+    const armed = strip();
     RS.runShortcut("escape");
     const wiped = [strip(), bubble() ? "bubble" : "none"].join("/");
     pax.value = "Celina";
     RS.runShortcut("tabReopen");
     const restored = strip().split(","), begun = restored[2] || "";
-    check("tabs.js", "1012t4 a held Escape neither asks nor closes every conversation, armed or not; a press asks, a second closes them with no Undo bubble (was: and offers Undo), and Ctrl+Shift+T brings back every one with the one in front, and keeps the conversation begun since after them",
-      () => eq([held, asked, heldArmed, wiped, restored.slice(0, 2).join(","), restored.length, /:Celina$/.test(begun) && !/^dp-a:/.test(begun), pax.value].join("|"),
-        "/dp-a:Anna,dp-b:Bartek|Press Esc again to close all tabs|dp-a:Anna,dp-b:Bartek|dp-a:/none|dp-a:Anna,dp-b:Bartek|3|true|Bartek"));
+    check("tabs.js", "1012t4 a press asks and a second press closes every conversation with no Undo bubble (was: and offers Undo), and Ctrl+Shift+T brings back every one with the one in front, and keeps the conversation begun since after them (the held half of this check is 1129n6b)",
+      () => eq([asked, armed, wiped, restored.slice(0, 2).join(","), restored.length, /:Celina$/.test(begun) && !/^dp-a:/.test(begun), pax.value].join("|"),
+        "Press Esc again to close all tabs|dp-a:Anna,dp-b:Bartek|dp-a:/none|dp-a:Anna,dp-b:Bartek|3|true|Bartek"));
+
+    /* A held Escape in a screen tab closes every screen tab, the one in front and those behind it, and goes on
+       down to the one cleared conversation tab. */
+    const STH = await import(MOD("screen-tabs.js"));
+    start([["dp-a", "Anna"], ["dp-b", "Bartek"]], "dp-b");
+    STH.openScreenTab("settings"); STH.openScreenTab("library"); STH.openScreenTab("maintenance");
+    const screensUp = [STH.screens.join(","), STH.screenOn, body.classList.contains("screen-on")].join("/");
+    for (let i = 0; i < 4; i++) RS.runShortcut("escapeHeld");
+    check("run-shortcut.js", "1129n6a a held Escape in Settings, Library or Maintenance closes every screen tab and the conversations too, leaving one cleared New chat tab",
+      () => eq([screensUp, STH.screens.length, STH.screenOn || "none", body.classList.contains("screen-on"), strip()].join("|"),
+        "settings,library,maintenance/maintenance/true|0|none|false|dp-a:"));
+    check("run-shortcut.js", "1129n6c a short Escape in a screen tab closes none of them",
+      () => { start([["dp-a", "Anna"]], "dp-a"); STH.openScreenTab("settings"); RS.runShortcut("escape");
+        const r = [STH.screens.join(","), STH.screenOn].join("/"); STH.closeScreenTab("settings"); return eq(r, "settings/settings"); });
+    check("run-shortcut.js", "1129n6e a hold that began with an editor open closes no screen tab and no conversation, however long it goes on; once the key is up the next hold climbs again",
+      () => {
+        start([["dp-a", "Anna"], ["dp-b", "Bartek"]], "dp-b");
+        STH.openScreenTab("settings");
+        T.escapeHoldBegins(true);
+        for (let i = 0; i < 4; i++) RS.runShortcut("escapeHeld");
+        const held = [STH.screens.join(","), strip()].join("|");
+        T.escapeHoldBegins(false);
+        for (let i = 0; i < 4; i++) RS.runShortcut("escapeHeld");
+        return eq([held, STH.screens.length, strip()].join("|"), "settings|dp-a:Anna,dp-b:Bartek|0|dp-a:");
+      });
 
     /* 1022u3 to u5: every Undo bubble that stays can be put away, by its close control and by Escape, and putting it
        away never takes the Undo. The Undo is offered here as any act's is, through offerUndo itself. */
@@ -5244,14 +5279,14 @@ const CARD_B = {
     check("search-box.js", "1012k3 Ctrl+C in the search box copies the marked reply where nothing in the box is selected, as Enter does; a selection, or no reply marked, keeps the key's own meaning",
       () => eq([sel, caret, blurred, unmarked].join("|"), "0|!s1|true|1"));
 
-    /* 1012k4: the search box's own door to the ladder tells a held Escape apart too (Clément's read, hole 4) */
+    /* 1012k4: the search box's own door to the ladder tells a held Escape apart too (Clément's read, hole 4); it closes every conversation, as the shortcut does */
     box.value = "";
     start([["dp-a", "Anna"], ["dp-b", "Bartek"]], "dp-b");
     toastEl.textContent = ""; toastEl.innerHTML = ""; toastEl.classList.remove("show");
     for (let i = 0; i < 4; i++) inBox({ key: "Escape", code: "Escape", repeat: true });
     const boxHeld = [strip(), String(toastEl.textContent || toastEl.innerHTML)].join("/");
-    check("search-box.js", "1012k4 four held Escapes in the search box neither ask nor close a conversation",
-      () => eq(boxHeld, "dp-a:Anna,dp-b:Bartek/"));
+    check("search-box.js", "1129n6d four held Escapes in the search box close every conversation at once and ask nothing, leaving one cleared tab (1012k4 was: four held Escapes in the search box neither ask nor close a conversation)",
+      () => eq(boxHeld, "dp-a:/All tabs closed"));
 
     /* 1012k5: Shift+Enter in the search box with text sets a free-text intent, clears the box and blurs it */
     copied.length = 0;

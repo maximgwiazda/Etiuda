@@ -732,8 +732,8 @@ if (!PLANTS_OFF && S) {
     "(c ? named(t(\"To ask for access: {CONTACT}.\"),\"{CONTACT}\",c) : \"\")"], "m1", "signin");
   await plantPage("mmp26", ["  return reason===\"signin-tenant\" || (signinManaged(v) && (reason===\"signin-notassigned\" || reason===\"signin-notallowed\")); /* plant:refused-here */",
     "  return reason===\"signin-tenant\";"], "m1", "signin");
-  await plantPage("mmp27", ["      +(keeps ? '' : '<span class=\"sgn-acts\"><button type=\"button\" class=\"btn\" data-signin-act=\"another\">'+esc(t(\"Use another account\"))+'</button>' /* plant:card-keeps */",
-    "      +(false ? '' : '<span class=\"sgn-acts\"><button type=\"button\" class=\"btn\" data-signin-act=\"another\">'+esc(t(\"Use another account\"))+'</button>'"], "managedSeat", "settings");
+  await plantPage("mmp27", ["      +(keeps ? '' : '<span class=\"sgn-acts\"><button type=\"button\" class=\"btn\" data-signin-act=\"another\">'+esc(t(\"Switch account\"))+'</button>' /* plant:card-keeps */",
+    "      +(false ? '' : '<span class=\"sgn-acts\"><button type=\"button\" class=\"btn\" data-signin-act=\"another\">'+esc(t(\"Switch account\"))+'</button>'"], "managedSeat", "settings");
   await plantPage("mmp29", ["  if(reason===\"nolicence\" && signinManaged(v)) /* plant:no-role-managed */", "  if(false)"], "noRole", "signin");
   {
     const swap = ["      + (catalogLoaded() ? \" \"+t(\"Etiuda keeps working with the catalog it has.\") : \"\")]; /* plant:refused-catalog */",

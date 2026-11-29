@@ -4782,7 +4782,7 @@ CASES.doorRule = async (s, page, kdSwap) => {
     const off = () => false;
     const kdOwn = { document: { activeElement: null, body: { classList: { contains: off } } },
       addEventListener: (k, fn) => { if (k === "keydown") kdListener = fn; }, $: () => null, scCaptureId: "", SC_DEFS: [{ id: "escape", fixed: false, inField: true }], intentEl: null,
-      tourActive: off, tourHasFocus: off, openCover: () => null, modalFront: off, factsPanelOpen: off,
+      tourActive: off, tourHasFocus: off, openCover: () => null, modalFront: off, edOpenNow: off, escapeHoldBegins: () => {}, factsPanelOpen: off,
       eventMatchesAction: (e, id) => id === "escape" && e.key === "Escape", eHost: off, hooks: { runShortcut: () => { escRan++; } },
       noteUndoTyping: off, takeStandingUndo: off, typingInField: off, firstSigninOpenNow: () => true, tabTargetIn: () => null };
     new Function("scope", "with(scope){\n" + kdSlice + "\nwireGlobalKeydown();\n}")(new Proxy(kdOwn, { has: () => true,
@@ -5044,7 +5044,7 @@ CASES.doorKeyboard = async (s, kdSwap) => {
       $: sel => (sel === "#firstSignin" ? fsEl : null),
       scCaptureId: "", SC_DEFS: [{ id: "escape", fixed: false, inField: true }, { id: "tabNext", fixed: false, inField: true }, { id: "find", fixed: false, inField: true }],
       intentEl: outsideEl,
-      tourActive: off, tourHasFocus: off, openCover: () => null, modalFront: off, edKeys: off, factsPanelOpen: off,
+      tourActive: off, tourHasFocus: off, openCover: () => null, modalFront: off, edKeys: off, edOpenNow: off, escapeHoldBegins: () => {}, factsPanelOpen: off,
       eventMatchesAction: (e, id) => (id === "escape" && e.key === "Escape") || (id === "undo" && e.ctrlKey && e.key === "z")
         || (id === "tabNext" && e.ctrlKey && e.key === "Tab") || (id === "find" && e.ctrlKey && e.key === "k"),
       eHost: () => ({}),
@@ -5327,7 +5327,7 @@ CASES.stopInstant = async (s, swap) => {
         addEventListener: (k, fn, cap) => { if (k === "keydown") (cap ? capLs : globLs).push(fn); },
         $: sel => (sel === "#firstSignin" ? doorEl : null),
         scCaptureId: "", SC_DEFS: [{ id: "escape", fixed: false, inField: true }], intentEl: replyField,
-        tourActive: off, tourHasFocus: off, openCover: () => null, modalFront: off, factsPanelOpen: off,
+        tourActive: off, tourHasFocus: off, openCover: () => null, modalFront: off, edOpenNow: off, escapeHoldBegins: () => {}, factsPanelOpen: off,
         eventMatchesAction: (e, id) => id === "escape" && e.key === "Escape", eHost: () => ({}),
         hooks: { runShortcut: () => true }, noteUndoTyping: off, takeStandingUndo: off, typingInField: off,
         firstSigninOpenNow: () => pg.firstSigninOpenNow(), tabTargetIn: tabT,
@@ -5525,7 +5525,7 @@ CASES.browserDoor = async (s, swap) => {
         document: { activeElement: null, body: { classList: { contains: off } } },
         addEventListener: (k, fn) => { if (k === "keydown") kdListener = fn; },
         $: sel => (sel === "#firstSignin" ? fsEl : null), scCaptureId: "", SC_DEFS: [{ id: "escape", fixed: false, inField: true }],
-        intentEl: null, tourActive: off, tourHasFocus: off, openCover: () => null, modalFront: off, factsPanelOpen: off,
+        intentEl: null, tourActive: off, tourHasFocus: off, openCover: () => null, modalFront: off, edOpenNow: off, escapeHoldBegins: () => {}, factsPanelOpen: off,
         eventMatchesAction: (e, id) => id === "escape" && e.key === "Escape", eHost: off, hooks: { runShortcut: () => { escRan++; } },
         noteUndoTyping: off, takeStandingUndo: off, typingInField: off, firstSigninOpenNow: () => pg.firstSigninOpenNow(), tabTargetIn: () => null,
       };
