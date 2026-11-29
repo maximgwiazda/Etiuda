@@ -301,7 +301,7 @@ function accountCardHtml(v, you){
   const p=signinParts(v), choosing=signinChoosingNow();
   if(v.signedIn && !choosing){
     const keeps=signinKeepsAccount(v);
-    let h='<div class="sgn-top"><div class="sgn-top-row">'+signinIdentHtml({initial:p.initial, name:p.name, sub:p.sub, off:p.off})
+    let h='<div class="sgn-top"><div class="sgn-top-row">'+signinIdentHtml({initial:p.initial, picture:p.picture, name:p.name, sub:p.sub, off:p.off})
       +(keeps ? '' : '<span class="sgn-acts"><button type="button" class="btn" data-signin-act="another">'+esc(t("Switch account"))+'</button>' /* plant:card-keeps */
       +'<button type="button" class="btn" data-signin-act="out">'+esc(t("Sign out"))+'</button></span>')+'</div>'+accountManagedHtml(v);
     /* A press that failed is said first, as the door says it; a renewal's refusal where no fresh sign-in is asked. */

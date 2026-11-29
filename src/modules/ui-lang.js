@@ -1583,7 +1583,6 @@ UI_STRINGS.pl={
   "the account has no OneDrive":"konto nie ma usługi OneDrive",
   "your organisation has switched off Google Drive for it":"organizacja wyłączyła dla niego Dysk Google",
   "Google Drive is not yet switched on for Etiuda":"Dysk Google nie został jeszcze włączony dla Etiudy",
-  "OneDrive is not yet switched on for Etiuda":"OneDrive nie został jeszcze włączony dla Etiudy",
   "Sync across computers is not available yet: {REASON}. Everything works on this computer as before, and Etiuda tries again each time it opens, and about once a day while it stays open.":"Synchronizacja między komputerami nie jest jeszcze dostępna: {REASON}. Na tym komputerze wszystko działa jak dotąd, a Etiuda spróbuje ponownie przy każdym uruchomieniu i mniej więcej raz na dobę, gdy pozostaje otwarta.",
   "Not available yet: {REASON}. Everything works on this computer as before, and Etiuda tries again each time it opens, and about once a day while it stays open.":"Jeszcze niedostępna: {REASON}. Na tym komputerze wszystko działa jak dotąd, a Etiuda spróbuje ponownie przy każdym uruchomieniu i mniej więcej raz na dobę, gdy pozostaje otwarta.",
   "Turn off sync?":"Wyłączyć synchronizację?",

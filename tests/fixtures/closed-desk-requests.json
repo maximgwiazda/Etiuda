@@ -1,7 +1,7 @@
 {
  "kind": "etiuda-closed-desk-requests",
  "format": 1,
- "how": "node tests/desk-store-shell.mjs --capture-closed tests/fixtures/closed-desk-requests.json, run 2026-11-16 15:45 (office time) by the lead engineer with the engine's tests/desk-store-shell.mjs at the gate's tip (its stand-in token address answering a Google refresh as Google's does) copied into a git archive export of abc58e9f (Fold 102: the built page with Space's ring rule on fold 101), its shell/main.js the one captured",
+ "how": "node tests/desk-store-shell.mjs --capture-closed tests/fixtures/closed-desk-requests.json, run 2026-11-16 15:45 (office time) by the lead engineer with the engine's tests/desk-store-shell.mjs at the gate's tip (its stand-in token address answering a Google refresh as Google's does) copied into a git archive export of abc58e9f (Fold 102: the built page with Space's ring rule on fold 101), its shell/main.js the one captured; amended by hand 2026-11-29 for the account's picture (Claude alpha's call of 02:35): Microsoft's first request asks User.Read, and the seat is followed by Graph's GET /me/photos/96x96/$value",
  "normalised": [
   "state",
   "nonce",
@@ -34,7 +34,7 @@
       "redirect_uri": "http://127.0.0.1:<port>",
       "response_mode": "query",
       "response_type": "code",
-      "scope": "openid profile email offline_access",
+      "scope": "openid profile email offline_access User.Read",
       "state": "<state>"
      }
     },
@@ -62,6 +62,12 @@
       "sig": "<sig>",
       "t": "<t>"
      }
+    },
+    {
+     "method": "GET",
+     "at": "https://graph.microsoft.com/v1.0/me/photos/96x96/$value",
+     "from": "shell",
+     "fields": {}
     }
    ]
   },
