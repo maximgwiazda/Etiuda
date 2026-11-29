@@ -194,6 +194,8 @@ function storeRoster(keys, list) {
 }
 /* Why the relay took this computer off: "capped" (the cap of 64, it the least recently seen) or "taken-off" (by another computer). */
 const REMOVED = ["capped", "taken-off"];
+/* A store as this computer's own state names it (removed, listed), never by its relay team id in the clear. */
+const storeTag = rt => crypto.createHash("sha256").update("etiuda-store-tag\n" + String(rt), "utf8").digest("hex").slice(0, 32);
 
 /* ---- whether sync is on (decision 52) ----------------------------------------------------------------------------------
    On a computer the company manages, sync is off unless its PersonalStore policy turns it on ("on", the person's own store; or
@@ -251,10 +253,14 @@ async function storeLook(io) {
     if (!keys) return { state: "unavailable", why: again.ok ? "refused" : again.why };
     made = keys.rt === fresh.rt; /* plant:made */
   }
-  /* Taken off by the relay (io.removed, "<rt>:<why>" kept from that look): this computer asks nothing of that store until the person turns
-     sync on here (io.fresh), so a computer the cap dropped does not drop another at its next look. */
-  const off = typeof io.removed === "string" && io.removed.indexOf(keys.rt + ":") === 0 ? io.removed.slice(keys.rt.length + 1) : "";
-  if (off && io.fresh !== true) return { state: "paused", why: off, keys, removed: io.removed }; /* plant:store-removed */
+  /* Taken off by the relay (io.removed, "<storeTag>:<why>" kept from that look): this computer asks nothing of that store until the person turns
+     sync on here (io.fresh), so a computer the cap dropped does not drop another at its next look. A policy holding sync on (io.heldOn)
+     stands for the person's On, the switch being the policy's. */
+  let own = io.fresh === true;
+  own = own || io.heldOn === true; /* plant:held-on */
+  const tag = storeTag(keys.rt);
+  const off = typeof io.removed === "string" && io.removed.indexOf(tag + ":") === 0 ? io.removed.slice(tag.length + 1) : "";
+  if (off && !own) return { state: "paused", why: off, keys, removed: io.removed }; /* plant:store-removed */
   const sPub = pubOf(keys.s);
   /* Only a computer that made the store its folder shows says it replaces the person's others (the service ends them); two may, above. */
   const got = await io.grant(keys.rt, sPub, { replace: made });
@@ -276,14 +282,19 @@ async function storeLook(io) {
   /* This computer enrols itself at every look ("I am here"), and the relay answers its list, which is the roster. Nothing is written to
      the folder and no other computer is named. */
   let on = false;
-  on = io.fresh === true; /* plant:enrol-on */
+  on = own; /* plant:enrol-on */
   const e = await io.relay.enrol(keys, got.store, on);
   if (!e || !e.ok) {
     const why = e && e.why ? String(e.why) : "relay";
-    return REMOVED.indexOf(why) >= 0 ? { state: "paused", why, keys, made, removed: keys.rt + ":" + why } : { state: "paused", why, keys, made };
+    return REMOVED.indexOf(why) >= 0 ? { state: "paused", why, keys, made, removed: tag + ":" + why } : { state: "paused", why, keys, made };
   }
+  /* A list behind the last this computer took of that store (io.listed, "<storeTag>:<rev>"), or one not naming this computer as S signed it,
+     is not taken: the look is tried again as one the relay did not answer. */
+  const last = typeof io.listed === "string" && io.listed.indexOf(tag + ":") === 0 ? Number(io.listed.slice(tag.length + 1)) : 0;
+  if (!Number.isSafeInteger(e.rev) || e.rev < 0 || e.rev < last) return { state: "paused", why: "relay", keys, made }; /* plant:roster-behind */
   const devices = storeRoster(keys, e.keys);
-  return { state: "on", keys: Object.assign({}, keys, { devices, rev: Number.isSafeInteger(e.rev) && e.rev > 0 ? e.rev : 1 }), store: got.store, made };
+  if (!devices.some(d => d.pub === io.me.pub)) return { state: "paused", why: "relay", keys, made }; /* plant:roster-mine */
+  return { state: "on", keys: Object.assign({}, keys, { devices, rev: Math.max(1, e.rev) }), store: got.store, made, listed: tag + ":" + e.rev };
 }
 
 /* ---- this computer leaves the store (This computer): its own call to the relay, signed by its own key alone; the folder is neither read
@@ -389,4 +400,4 @@ function firstSay(told, look) {
 }
 
 module.exports = { KEY_FILE, KEY_KIND, FILE_MAX, GRAPH, DRIVE, DRIVE_UPLOAD, PAUSE_SAY_MS, LOOK_AGAIN_MS, lookAgainIn, graphFolder, driveFolder, folderFor, keyText, keyRead,
-  freshKeys, pubOf, enrolBytes, leaveBytes, storeRoster, storePolicy, storeLook, storeLeave, sayOnce, pausedLine, storeRow, roomNext, firstSay, endedText, endedRead };
+  freshKeys, pubOf, enrolBytes, leaveBytes, storeRoster, storeTag, storePolicy, storeLook, storeLeave, sayOnce, pausedLine, storeRow, roomNext, firstSay, endedText, endedRead };
