@@ -21,7 +21,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { createRequire } from 'node:module';
+import Module, { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { debTreeProblems, linuxAsk } from '../tools/package-linux.mjs';
@@ -30,7 +30,7 @@ import { FILES, NOTICE_FILE, SOURCE, fetchDictionaries, sourcesOf } from '../too
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 24;
+const EXPECTED = 31;
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -63,12 +63,12 @@ try {
   const caretOut = path.join(LAB, 'dist', '.caret'), compiler = path.join(process.env.WINDIR || 'C:/Windows', 'Microsoft.NET',
     'Framework64', 'v4.0.30319', 'csc.exe');
   const canCompile = process.platform === 'win32' && fs.existsSync(compiler);
-  fresh.beforePack({ electronPlatformName: 'win32' });
+  fresh.beforePack({ electronPlatformName: 'win32', targets: [{ name: 'dir' }] });
   const caretWritten = fs.existsSync(caretOut) ? fs.readdirSync(caretOut) : [];
   check(!fs.existsSync(iconDir) && J(caretWritten) === J(canCompile ? ['caret.exe'] : []),
     '2a before packing for Windows the icons are not written, and the caret helper is ' + (canCompile ? 'compiled into the lab\'s output'
       : 'not built, there being no C# compiler') + ': ' + J({ icons: fs.existsSync(iconDir), caret: caretWritten }));
-  fresh.beforePack({ electronPlatformName: 'linux' });
+  fresh.beforePack({ electronPlatformName: 'linux', targets: [{ name: 'dir' }] });
   const ico = fs.readFileSync(path.join(ROOT, 'shell', 'etiuda.ico'));
   const entries = [];
   for (let i = 0; i < ico.readUInt16LE(4); i++) {
@@ -179,6 +179,64 @@ try {
   check(/no pinned copy of xx-XX-1-0\.bdic/.test(said) && /README_xx\.txt/.test(said) && fs.readdirSync(wrong).length === 0,
     '5f bytes of another hash from every source are refused, naming each file, and nothing is written, not even the notice: '
     + J(said.slice(0, 160)) + ', ' + fs.readdirSync(wrong).length + ' file(s) left');
+  /* ---- 6. an installer is not packed without the model unless the pack says so (tools/model.mjs) ---- */
+  const VAR = 'ETIUDA_PACK_WITHOUT_MODEL';
+  const wasEnv = { dist: process.env.ETIUDA_DIST, model: process.env.ETIUDA_PACK_MODEL, without: process.env[VAR] };
+  const restoreEnv = () => {
+    for (const [k, v] of [['ETIUDA_DIST', wasEnv.dist], ['ETIUDA_PACK_MODEL', wasEnv.model], [VAR, wasEnv.without]]) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+  };
+  /* No model on this machine is ever read: the folder named is not there. */
+  const noModel = (without) => {
+    process.env.ETIUDA_DIST = path.join(LAB, 'dist6');
+    process.env.ETIUDA_PACK_MODEL = path.join(LAB, 'no-such-model');
+    if (without) process.env[VAR] = '1'; else delete process.env[VAR];
+  };
+  /* beforePack of a config, awaited, with what it prints held back; resolves to what it said or what it refused with. */
+  const runHook = async (config, context) => {
+    const said = [], log = console.log;
+    console.log = (...a) => said.push(a.join(' '));
+    try { await config.beforePack(context); return { ok: true, said, err: '' }; }
+    catch (e) { return { ok: false, said, err: String((e && e.message) || e) }; }
+    finally { console.log = log; }
+  };
+  const loadFresh = () => { delete require.cache[require.resolve('../electron-builder.js')]; return require('../electron-builder.js'); };
+  /* electron-builder.js compiled from other text at its own path, so its relative requires and __dirname are the tree's. */
+  const loadFrom = text => {
+    const file = path.join(ROOT, 'electron-builder.js'), m = new Module(file, null);
+    m.filename = file; m.paths = Module._nodeModulePaths(ROOT); m._compile(text, file);
+    return m.exports;
+  };
+  const CURE = r => /ETIUDA_PACK_MODEL/.test(r.err) && /embed-pack/.test(r.err) && r.err.includes(VAR + '=1');
+  try {
+    noModel(false);
+    const hookLinux = await runHook(loadFresh(), { electronPlatformName: 'linux', targets: [{ name: 'deb' }, { name: 'AppImage' }] });
+    check(!hookLinux.ok && CURE(hookLinux), '6a the builder\'s hook refuses a Linux installer pack with no model and no variable, naming the cure: ' + J(hookLinux.err.slice(0, 140)));
+    const hookWin = await runHook(loadFresh(), { electronPlatformName: 'win32', targets: [{ name: 'nsis' }] });
+    check(!hookWin.ok && CURE(hookWin), '6b the builder\'s hook refuses a Windows installer pack with no model and no variable, naming the cure: ' + J(hookWin.err.slice(0, 140)));
+    const hookDir = await runHook(loadFresh(), { electronPlatformName: 'linux', targets: [{ name: 'dir' }] });
+    check(hookDir.ok && hookDir.said.some(l => l.includes('the desk ships without the built-in model')),
+      '6c a --dir pack is not an installer: the hook packs it without the model as it always did: ' + J(hookDir.err || hookDir.said.filter(l => /model/.test(l))));
+    noModel(true);
+    const hookVar = await runHook(loadFresh(), { electronPlatformName: 'linux', targets: [{ name: 'deb' }] });
+    check(hookVar.ok && hookVar.said.some(l => l.includes('the desk ships without the built-in model') && l.includes(VAR)),
+      '6d with ' + VAR + '=1 the hook packs an installer without the model and says so, naming the variable: ' + J(hookVar.err || hookVar.said.filter(l => /model/.test(l))));
+    const linuxText = fs.readFileSync(path.join(ROOT, 'tools', 'package-linux.mjs'), 'utf8');
+    const linuxCall = text => /await prepareEmbed\(\{[^}]*platform: 'linux'[^}]*installer: true[^}]*\}\)/.test(text);
+    check(linuxCall(linuxText), '6e tools/package-linux.mjs asks for its model as an installer pack does, so the .deb and the AppImage are refused without one');
+    const planted = fn => fn.split('\n').map(l => l.includes('plant:model-guard-linux') ? l.replace(', installer: true', '') : l).join('\n');
+    const builderText = fs.readFileSync(path.join(ROOT, 'electron-builder.js'), 'utf8');
+    const liftedBuilder = builderText.split('\n').map(l => l.includes('plant:model-guard-hook') ? l.replace(/, installer: [^}]*\}/, ' }') : l).join('\n');
+    if (process.env.ETIUDA_PLANTS === 'off') {
+      console.log('  NOT RUN 6f and 6g, plant:model-guard-hook and plant:model-guard-linux lifted (ETIUDA_PLANTS=off)');
+      asserted += 2;
+    } else {
+      noModel(false);
+      const lifted = liftedBuilder === builderText ? null : await runHook(loadFrom(liftedBuilder), { electronPlatformName: 'linux', targets: [{ name: 'deb' }] });
+      check(!!lifted && lifted.ok && !CURE(lifted), '6f with plant:model-guard-hook lifted the hook lets an installer pack through with no model, so 6a turns red');
+      check(planted(linuxText) !== linuxText && !linuxCall(planted(linuxText)),
+        '6g with plant:model-guard-linux lifted the call in tools/package-linux.mjs no longer asks as an installer, so 6e turns red');
+    }
+  } finally { restoreEnv(); }
 } catch (e) {
   failed++;
   console.log('  FAIL ' + String(e && e.stack || e).split('\n').slice(0, 3).join(' | '));

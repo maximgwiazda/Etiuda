@@ -4,8 +4,10 @@
  *   node tools/model.mjs --dest <dir> [--model <dir>] [--pin <file>] [--runtime <dir>]
  *       [--runtime-pin <file>] [--export-pin <file>]
  *
- * A missing model is a success: the desk ships with word suggestions and no AI row.
- * A file that is present and does not match the pin fails the build. The pin the desk
+ * A missing model is a success for a pack that is not an installer: the desk ships with word
+ * suggestions and no AI row. An installer pack (opts.installer) refuses it unless ETIUDA_PACK_WITHOUT_MODEL=1
+ * says in so many words that this build ships without. A file that is present and does not match the pin
+ * fails the build. The pin the desk
  * checks at load wins over the export's pin. A model that matches also copies the
  * third-party notice beside it.
  */
@@ -20,6 +22,14 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const NOTICE_FILE = join(ROOT, "shell", "embed", "third-party.txt");
 export const WITHOUT = "the desk ships without the built-in model, so suggestions stay on words and the AI row is absent";
+export const WITHOUT_VAR = "ETIUDA_PACK_WITHOUT_MODEL";
+export const INSTALLER_REFUSED = "an installer is not packed without the built-in model: set ETIUDA_PACK_MODEL to the folder holding it or place it in embed-pack, "
+  + "or set " + WITHOUT_VAR + "=1 to ship without it on purpose";
+
+/* An installer is any target but electron-builder's plain folder; a build that names no target is read as one. */
+export function packsInstaller(targets) {
+  return !Array.isArray(targets) || targets.length === 0 || targets.some(target => !target || target.name !== "dir");
+}
 
 export function shellPin() {
   return require(join(ROOT, "shell", "embed", "core.cjs")).MODEL_PIN;
@@ -94,11 +104,15 @@ export async function prepareEmbed(opts) {
   const platform = opts.platform === "linux" ? "linux"
     : opts.platform === "win32" ? "win32"
     : (process.platform === "linux" ? "linux" : "win32");
+  const env = opts.env || process.env;
+  const optedOut = env[WITHOUT_VAR] === "1";
   const state = await classify(modelDir, pin);
   if (state.state === "missing") {
+    if (opts.installer && !optedOut) throw new Error(INSTALLER_REFUSED); /* plant:model-guard */
     emptyPack(opts.dest);
-    say(WITHOUT);
-    return { included: false, line: WITHOUT };
+    const line = opts.installer ? WITHOUT + " (" + WITHOUT_VAR + " is set)" : WITHOUT;
+    say(line);
+    return { included: false, line };
   }
   if (state.state === "wrong") {
     const exportPin = opts.exportPin || null;
