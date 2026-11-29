@@ -2106,9 +2106,10 @@ async function pictureRefusedScene(src) {
 
 /* (picg) ANY REFUSAL OF A REQUEST THAT ASKED User.Read, WHOEVER REFUSED IT, IS ASKED ONCE MORE WITHOUT IT: the organisation's, an
    administrator's pending approval (AADSTS90094 or 90095, a tenant with user consent off that approved the base scopes alone), the
-   person's own Cancel on the consent page (AADSTS65004), the scope itself, interaction required, an error with a code no rule names
-   and an error with no description: each leaves the person seated with the initial after two requests, the refusal remembered as
-   picr's is. Where the second request is refused too (it asks no User.Read) the sign-in ends there with its own reason, never a third. */
+   person's own Cancel on the consent page (AADSTS65004), the scope itself, interaction required and an error with a code no rule names:
+   each leaves the person seated with the initial after two requests, the refusal remembered as
+   picr's is. The person turning the whole sign-in down (access_denied with no consent or approval code, with or without words) is asked
+   nothing more and remembers nothing. Where the second request is refused too (it asks no User.Read) the sign-in ends there with its own reason, never a third. */
 async function pictureRefusedKindsScene(src) {
   const BEFORE = "openid profile email offline_access";
   const kind = (error, said) => "error=" + error + (said === undefined ? "" : "&error_description=" + encodeURIComponent(said));
@@ -2120,8 +2121,9 @@ async function pictureRefusedKindsScene(src) {
     interaction: kind("interaction_required", "AADSTS16000: The user must choose an account."),
     scope: kind("invalid_scope", "AADSTS70011: The provided value for the input parameter scope is not valid. User.Read"),
     unnamed: kind("something_new", "AADSTS999999: A refusal no rule here names."),
-    bare: kind("access_denied"),
   };
+  /* The person turning the whole sign-in down: access_denied with no consent or approval code. No second request, no remembered refusal. */
+  const OWN = { bare: kind("access_denied"), words: kind("access_denied", "The user cancelled the sign-in.") };
   const out = {};
   for (const name of Object.keys(KINDS)) {
     const r = await signinFlow(src, { provider: "microsoft", quiet: true, refusePicture: KINDS[name], world: { msPhoto: JPEG_1 } });
@@ -2130,6 +2132,13 @@ async function pictureRefusedKindsScene(src) {
     const held = r.shell.T.signinState().held;
     out[name] = { scopes: r.qs.map(q => q.get("scope")), said: r.view.said, seat: !!(held && held.cert), photo: r.world.pictures.length, kept: file.pictureOff > Date.now() - 60000 };
   }
+  const own = {};
+  for (const name of Object.keys(OWN)) {
+    const r = await signinFlow(src, { provider: "microsoft", quiet: true, refusePicture: OWN[name], world: { msPhoto: JPEG_1 } });
+    await new Promise(a => setTimeout(a, 100));
+    const file = (() => { try { return JSON.parse(fs.readFileSync(path.join(r.shell.UD, "signin.json"), "utf8")); } catch { return {}; } })();
+    own[name] = { scopes: r.qs.map(q => q.get("scope")), said: r.view.said, seat: !!(r.held && r.held.cert), kept: file.pictureOff > 0 };
+  }
   const both = {};
   for (const name of ["cancel", "unnamed"]) {
     const r = await signinFlow(src, { provider: "microsoft", quiet: true, refuseAll: KINDS[name] });
@@ -2137,10 +2146,11 @@ async function pictureRefusedKindsScene(src) {
     both[name] = { scopes: r.qs.map(q => q.get("scope")), said: r.view.said, seat: !!(r.held && r.held.cert), kept: file.pictureOff > 0 };
   }
   const seated = x => x.scopes.join("|") === TODAY_MS + "|" + BEFORE && x.said === "signin-done" && x.seat && x.photo === 0 && x.kept;
-  const ok = Object.keys(KINDS).every(n => seated(out[n]))
+  const noSecond = x => x.scopes.length === 1 && x.scopes[0] === TODAY_MS && x.said === "signin-cancelled" && !x.seat && !x.kept;
+  const ok = Object.keys(KINDS).every(n => seated(out[n])) && Object.keys(OWN).every(n => noSecond(own[n]))
     && both.cancel.scopes.join("|") === TODAY_MS + "|" + BEFORE && both.cancel.said === "signin-cancelled" && !both.cancel.seat && !both.cancel.kept
     && both.unnamed.scopes.join("|") === TODAY_MS + "|" + BEFORE && both.unnamed.said === "signin-refused" && !both.unnamed.seat && !both.unnamed.kept;
-  return { ok, detail: brief({ out, both }) };
+  return { ok, detail: brief({ out, own, both }) };
 }
 
 /* (n1) WITHOUT THE OFFER THE SHELL'S OWN HANDLERS REFUSE: the account question's answer and the switch are refused by the shell itself,
@@ -3384,7 +3394,7 @@ const LEGS = [
   ["pic", pictureScene, "the account's picture: Microsoft's first request asks User.Read and the seat fetches Graph's /me/photos/96x96 with that token alone, shown as data and kept; no photo leaves the initial; Google's fetched from its token's lh3.googleusercontent.com address, again only for a new one, never another host, never bytes that are no image; a sign out forgets it"],
   ["picf", pictureFallbackScene, "the sized photo address not answering for a personal account: a 404 or a refusal (400, 403, 501) from /me/photos/96x96 asks /me/photo once with the same token and cap, a 200 from either is kept; a sized 200 asks nothing more; a 429 or a 5xx makes no fallback and keeps what is held; only a 404 from the unsized address is no photo, and never a third request; the cap holds on the second request"],
   /* picr, before the thirty days: "Microsoft refusing the picture's scope for its consent: asked once more without User.Read in the same window, seated with the initial, no Graph call, remembered in signin.json signed out and after a restart so the next sign-in asks none; every request refused gives two requests and the refusal, never a third; the person's own decline is not asked again" */
-  ["picg", pictureRefusedKindsScene, "any refusal of a request that asked User.Read, the organisation's, an administrator's pending approval (AADSTS90094, 90095), the person's own Cancel (AADSTS65004), the scope itself, interaction required, an unnamed code and an error with no description, is asked once more without it and seats the person with the initial, remembered; a second request refused too ends the sign-in with its own reason, never a third"],
+  ["picg", pictureRefusedKindsScene, "any refusal of a request that asked User.Read, the organisation's, an administrator's pending approval (AADSTS90094, 90095), the person's own Cancel (AADSTS65004), the scope itself, interaction required and an unnamed code, is asked once more without it and seats the person with the initial, remembered; the person's own cancel (access_denied with no consent code) shows no second prompt and is remembered nowhere; a second request refused too ends the sign-in with its own reason, never a third"],
   ["picr", pictureRefusedScene, "Microsoft refusing the picture's scope for its consent: asked once more without User.Read in the same window, seated with the initial, no Graph call, remembered in signin.json with its date, signed out and after a restart, so a sign-in within thirty days asks none and one after asks User.Read once more, falls back silently and renews the date; every request refused gives two requests and the refusal, never a third; the person's own decline is not asked again"],
   ["n1", noOfferHandlersScene, "without the offer the shell refuses the account question's answer and the switch itself: nothing set aside, the catalog and desk.json as they were, store.json unchanged"],
   ["n0", noOfferScene, "no store offered by the service: each provider's sign-in asks what it asked before sync, one request, nothing after the seat, no folder scope, no app-folder call, no key file, no grant, no look, no row; with the offer both ask the folder apart; a renewal without the offer ends it"],
@@ -3541,10 +3551,11 @@ const PLANTS = [
   ["pic", swap("redirect: \"error\", cache: \"no-store\", credentials: \"omit\" }; /* plant:picture-redirect */", "redirect: \"follow\", cache: \"no-store\", credentials: \"omit\" }; /* plant:picture-redirect */"), "a redirect from the picture's address followed elsewhere"],
   ["pic", swap("    if (n > PICTURE_MAX) {", "    if (false) {"), "an answer over the cap read whole and kept"],
   ["pic", swap("  if (r.idToken && s.held && typeof signinPictureTake === \"function\") signinPictureTake(s.held.provider, { idToken: r.idToken }).catch(() => false); /* plant:picture-renew */\n", ""), "an account signed in before its picture never fetched at a later start"],
-  ["picg", swap("  return !!new URLSearchParams(String(query || \"\")).get(\"error\") && signinOurs(query, pending); /* plant:picture-retry-any */", "  const q = new URLSearchParams(String(query || \"\")), error = q.get(\"error\") || \"\", said = q.get(\"error_description\") || \"\";\n  return error === \"consent_required\" || (error === \"invalid_scope\" && /User\\.Read/.test(said)) || /\\bAADSTS(65001|90094|90095)\\b/.test(said); /* plant:picture-retry-any */"), "only the named consent codes asked again, as before: a 65004, a pending approval, interaction required and an unnamed code cost the sign-in"],
-  ["picg", swap("  return !!new URLSearchParams(String(query || \"\")).get(\"error\") && signinOurs(query, pending); /* plant:picture-retry-any */", "  const q = new URLSearchParams(String(query || \"\")), said = q.get(\"error_description\") || \"\";\n  return !!q.get(\"error\") && !/\\bAADSTS65004\\b/.test(said); /* plant:picture-retry-any */"), "the person's own decline not asked again, so a tenant that approved only the base scopes cannot sign in"],
-  ["picg", swap("  return !!new URLSearchParams(String(query || \"\")).get(\"error\") && signinOurs(query, pending); /* plant:picture-retry-any */", "  const q = new URLSearchParams(String(query || \"\")), said = q.get(\"error_description\") || \"\";\n  return !!q.get(\"error\") && !/\\bAADSTS(90094|90095)\\b/.test(said); /* plant:picture-retry-any */"), "an administrator's pending approval not asked again"],
-  ["picg", swap("  return !!new URLSearchParams(String(query || \"\")).get(\"error\") && signinOurs(query, pending); /* plant:picture-retry-any */", "  return false; /* plant:picture-retry-any */"), "no refusal asked again"],
+  ["picg", swap("  return !!q.get(\"error\") && signinOurs(query, pending) && !(q.get(\"error\") === \"access_denied\" && !/\\bAADSTS(65001|65004|90094|90095)\\b/.test(said)); /* plant:picture-retry-any */", "  return q.get(\"error\") === \"consent_required\" || (q.get(\"error\") === \"invalid_scope\" && /User\\.Read/.test(said)) || /\\bAADSTS(65001|90094|90095)\\b/.test(said); /* plant:picture-retry-any */"), "only the named consent codes asked again, as before: a 65004, interaction required and an unnamed code cost the sign-in"],
+  ["picg", swap("  return !!q.get(\"error\") && signinOurs(query, pending) && !(q.get(\"error\") === \"access_denied\" && !/\\bAADSTS(65001|65004|90094|90095)\\b/.test(said)); /* plant:picture-retry-any */", "  return !!q.get(\"error\") && signinOurs(query, pending); /* plant:picture-retry-any */"), "the person's own plain cancel asked again, so the browser opens at them a second time"],
+  ["picg", swap("  return !!q.get(\"error\") && signinOurs(query, pending) && !(q.get(\"error\") === \"access_denied\" && !/\\bAADSTS(65001|65004|90094|90095)\\b/.test(said)); /* plant:picture-retry-any */", "  return !!q.get(\"error\") && signinOurs(query, pending) && !/\\bAADSTS65004\\b/.test(said); /* plant:picture-retry-any */"), "the consent page declined not asked again, so a tenant that approved only the base scopes cannot sign in"],
+  ["picg", swap("  return !!q.get(\"error\") && signinOurs(query, pending) && !(q.get(\"error\") === \"access_denied\" && !/\\bAADSTS(65001|65004|90094|90095)\\b/.test(said)); /* plant:picture-retry-any */", "  return !!q.get(\"error\") && signinOurs(query, pending) && !(q.get(\"error\") === \"access_denied\" && !/\\bAADSTS(65001|65004)\\b/.test(said)); /* plant:picture-retry-any */"), "an administrator's pending approval read as the person's cancel and not asked again"],
+  ["picg", swap("  return !!q.get(\"error\") && signinOurs(query, pending) && !(q.get(\"error\") === \"access_denied\" && !/\\bAADSTS(65001|65004|90094|90095)\\b/.test(said)); /* plant:picture-retry-any */", "  return false; /* plant:picture-retry-any */"), "no refusal asked again"],
   ["picr", swap("    if (!back.ok && typeof signinPictureRefused === \"function\" && signinPictureRefused(p, pending, query) && typeof loop.onward === \"function\") {", "    if (false) {"), "a sign-in refused for the picture's scope left refused"],
   ["picr", swap("      const again = signinAuthorize(p, loop.port, deskKey, io.rand, access, folder, true);", "      const again = signinAuthorize(p, loop.port, deskKey, io.rand, access, folder, false);"), "the second request asks User.Read again and is refused again"],
   ["picr", swap("      if (got.pictureDropped) { signinState().pictureOff = Date.now(); signinSave(); } /* plant:picture-off-keep */\n", ""), "the refusal not remembered, so the next sign-in asks User.Read again"],
