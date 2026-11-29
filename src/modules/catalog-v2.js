@@ -352,6 +352,20 @@ function v2TeamSigState(team){
   const lead=(team&&team.lead)||{};
   return v2SigState(team, {[v2Str(team&&team.id)]:{[v2Str(lead.keyId)]:v2Str(lead.public)}});
 }
+/* A TEAM'S NAME, the team file's `name` as the lead's Studio writes it: 1 to V2_TEAM_NAME_MAX characters counted as code points,
+   one space between words and none at either end, and no control, line-breaking, bidirectional or invisible character. v2TeamRead
+   keeps the field as it keeps any it does not name (its signature covers it); a reader shows a name only where v2TeamNameWhy says ""
+   and otherwise names the team as it would with none. v2TeamNameClean is what a typed name becomes before it is judged. */
+const V2_TEAM_NAME_MAX=60, V2_TEAM_NAME_HIDDEN_RE=/[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff\ufff9-\ufffb]|[\ud800-\udbff](?![\udc00-\udfff])|(?:^|[^\ud800-\udbff])[\udc00-\udfff]/;
+function v2TeamNameClean(s){ return v2Str(s).replace(/\s+/g," ").trim(); }
+function v2TeamNameWhy(s){
+  if(typeof s!=="string") return "text";
+  if(V2_TEAM_NAME_HIDDEN_RE.test(s)) return "hidden"; /* plant:team-name-hidden */
+  if(s!==v2TeamNameClean(s)) return "space"; /* plant:team-name-space */
+  if(!s) return "empty";
+  if(Array.from(s).length>V2_TEAM_NAME_MAX) return "long"; /* plant:team-name-long */
+  return "";
+}
 const V2_ID_RE=/^[a-z0-9][a-z0-9-]{2,63}$/;
 const V2_SHAPES={plain:1,steps:1,alts:1};
 /* THE ONE MARKER SHAPE, and both readers use it: what a marker line looks like is written
@@ -858,4 +872,4 @@ function catalogToV2(c,opts){
   return out;
 }
 
-export { isV2, v2ChangedAt, v2NeedsEngine, catalogFromV2, catalogToV2, v2Canonical, v2Mark, v2Unmark, v2AltLabel, v2PartText, v2Problems, v2CatKey, V2_GRAMMAR_LANGS, v2ContentHash, v2SignedBytes, v2SigState, v2RingRead, v2TeamRead, v2TeamSigState, V2_FORMAT, V2_KIND, V2_KNOWN_KEYS, V2_RING_FORMAT, V2_RING_KIND, V2_RING_FILE, V2_TEAM_FORMAT, V2_TEAM_KIND, V2_TEAM_FILE, V2_HARNESS_TEST_KEYID, V2_HARNESS_TEST_PUB, V2_SIG_NONE, V2_SIG_VALID, V2_SIG_INVALID, V2_SIG_UNKNOWN, V2_SIG_ALG };
+export { isV2, v2ChangedAt, v2NeedsEngine, catalogFromV2, catalogToV2, v2Canonical, v2Mark, v2Unmark, v2AltLabel, v2PartText, v2Problems, v2CatKey, V2_GRAMMAR_LANGS, v2ContentHash, v2SignedBytes, v2SigState, v2RingRead, v2TeamRead, v2TeamSigState, v2TeamNameClean, v2TeamNameWhy, V2_TEAM_NAME_MAX, V2_FORMAT, V2_KIND, V2_KNOWN_KEYS, V2_RING_FORMAT, V2_RING_KIND, V2_RING_FILE, V2_TEAM_FORMAT, V2_TEAM_KIND, V2_TEAM_FILE, V2_HARNESS_TEST_KEYID, V2_HARNESS_TEST_PUB, V2_SIG_NONE, V2_SIG_VALID, V2_SIG_INVALID, V2_SIG_UNKNOWN, V2_SIG_ALG };

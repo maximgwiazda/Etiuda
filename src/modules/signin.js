@@ -9,7 +9,7 @@ import { eHost, eOpenSetAside } from "./host.js";
 import { esc } from "./esc.js";
 import { t, uiLang, hugDottedGround } from "./ui-lang.js";
 import { agentName, accountName } from "./agent.js";
-import { teamLeads } from "./team-join.js";
+import { teamLeads, teamNameOf } from "./team-join.js";
 import { hooks } from "./hooks.js";
 import { catalogLoaded } from "./catalog-boot.js";
 import { hangBubble } from "./bubble.js";
@@ -320,7 +320,7 @@ function signinWhen(at){
 }
 function signinTeam(){
   const l=teamLeads().find(x=>!x.removed);
-  return l ? {lead:String(l.lead||""), team:String(l.team||"")} : null;
+  return l ? {lead:String(l.lead||""), team:String(l.team||""), name:teamNameOf(l)} : null;
 }
 const named=(s,k,v)=>String(s).split(k).join(v);
 /* The parts every form draws from: who (the initial, the account's own name in full where the sign-in brought one, else the name replies
@@ -335,7 +335,7 @@ function signinParts(v){
     sub: prov ? named(t("Signed in with {PROVIDER}"),"{PROVIDER}",prov)+(v.reached ? "" : " · "+t("service not reached just now")) : "",
     off: !v.reached,
     team: team,
-    teamName: team ? (team.lead ? named(t("{LEAD}'s team"),"{LEAD}",team.lead) : t("Team")) : ""
+    teamName: team ? (team.name || (team.lead ? named(t("{LEAD}'s team"),"{LEAD}",team.lead) : t("Team"))) : "" /* plant:signin-team-name */
   };
 }
 /* The two sentences a refusal or a quiet state is told in, [heading, line], by the shell's reason. */

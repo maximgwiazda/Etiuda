@@ -4196,8 +4196,8 @@ function heededChannelOf(doc) {
 /* Said once for team `team` whose file names a relay this build does not use, and kept as the fact its row shows until a file
    names a known one again; the address is not said or handed on. */
 function relayElsewhereSay(team) {
-  const w = shellWords(), lead = (teamShown[team] || {}).lead;
-  const name = typeof lead === "string" && lead ? w.teamOfLead.split("{LEAD}").join(lead) : w.teamUnnamed;
+  const w = shellWords(), shown = teamShown[team] || {}, lead = shown.lead;
+  const name = shown.name ? shown.name : typeof lead === "string" && lead ? w.teamOfLead.split("{LEAD}").join(lead) : w.teamUnnamed;
   teamSay(w.relayElsewhere.split("{TEAM}").join(name));
   if (teamElsewhere.has(team)) return;
   teamElsewhere.add(team); /* plant:elsewhere-fact */
@@ -5113,6 +5113,17 @@ function heedTeam() {
     if (!had || had.epoch !== r.epoch || had.desks.join(",") !== ids.join(",") || !rosterEntriesSame(had.entries, ents) || (had.sharing === "off") !== sharingOff) {
       teamRoster[r.team] = Object.assign({ epoch: r.epoch, desks: ids, entries: ents }, sharingOff ? { sharing: "off" } : {});
       changed = true;
+    }
+    /* The team's name rides the file the lead re-signs at every roster change; a file without one, or with one teamNameOf does not
+       take, leaves the team named as it was before names. */
+    if (teamPins[r.team]) {
+      const name = teamNameOf(doc.name), had = teamShown[r.team] || {};
+      if ((had.name || "") !== name) {
+        teamShown[r.team] = Object.assign({}, had);
+        if (name) teamShown[r.team].name = name; /* plant:team-name-heed */
+        else delete teamShown[r.team].name;
+        changed = true;
+      }
     }
     const was = JSON.stringify(teamChannel[r.team] || null);
     if (channel.kind === "relay") teamChannel[r.team] = channel;
@@ -6773,6 +6784,7 @@ function leadsView() {
       lead: shown.lead || "", folder: shown.folder || "",
       removed: (admitted && !!me && !!roster && roster.desks.indexOf(me) < 0) || relayRemoved,
       policy: policyHoldsTeam(t, named) };
+    if (shown.name) row.name = shown.name; /* plant:team-name-row */
     /* No Leave is offered while machine policy has not answered, since it could hold this team. */
     if (named && named.unread === true && named.held !== true) row.waiting = true;
     /* Machine policy names another lead: nothing this team's lead signed is used here, and the row says so. */
@@ -6800,6 +6812,14 @@ function leadsView() {
 /* A lead's name as an invitation carries it, as inviteRead takes one: text, at most 120 characters, nothing hidden. */
 function shownName(name) {
   return typeof name === "string" && name.length > 0 && name.length <= 120 && !/[\u0000-\u001f\u007f]/.test(name) && !INVITE_HIDDEN_RE.test(name);
+}
+/* A team's name as the engine's v2TeamNameWhy takes one (src/modules/catalog-v2.js holds the rule; tests/team-name.mjs holds the two
+   alike): the name, or "" where the file carries none this desk shows. */
+const TEAM_NAME_MAX = 60, TEAM_NAME_HIDDEN_RE = /[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff\ufff9-\ufffb]|[\ud800-\udbff](?![\udc00-\udfff])|(?:^|[^\ud800-\udbff])[\udc00-\udfff]/;
+function teamNameOf(name) {
+  if (typeof name !== "string" || TEAM_NAME_HIDDEN_RE.test(name)) return ""; /* plant:shell-team-name-hidden */
+  if (name !== name.replace(/\s+/g, " ").trim() || !name) return ""; /* plant:shell-team-name-space */
+  return Array.from(name).length <= TEAM_NAME_MAX ? name : ""; /* plant:shell-team-name-long */
 }
 function leadSeen(team) {
   team = String(team || "");
@@ -7664,6 +7684,7 @@ function readDesk() {
       if (!SEALED_TEAM_RE.test(t) || !table(v)) return;
       const o = {};
       if (shownName(v.lead)) o.lead = v.lead;
+      if (teamNameOf(v.name)) o.name = v.name; /* plant:team-name-kept */
       if (typeof v.folder === "string" && v.folder && v.folder.length <= 1024 && !/[\u0000-\u001f\u007f]/.test(v.folder)) o.folder = v.folder;
       if (typeof v.relay === "string" && v.relay && v.relay.length <= 256 && !/[\u0000-\u001f\u007f]/.test(v.relay)) o.relay = v.relay;
       teamShown[t] = o;
