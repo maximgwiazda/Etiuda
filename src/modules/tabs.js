@@ -848,8 +848,11 @@ function askClose(answer){
 }
 /* A HELD ESCAPE CLOSES EVERY TAB AT ONCE and asks nothing, down to one cleared tab; Ctrl+Shift+T brings them back. The two
    doors to the ladder say whether the press is a repeat (escapeHeld) before they climb. */
-let escHeldNow=false;
+let escHeldNow=false, holdYielded=false;
 function escapeHeld(on){ escHeldNow=!!on; }
+/* One hold does one thing: a hold that began with an editor open has closed the editors, and its repeats go no further. */
+function escapeHoldBegins(editorsOpen){ holdYielded=!!editorsOpen; }
+function escapeHoldYielded(){ return holdYielded; }
 /* Every screen tab goes, those behind the one in front first so that only the front one returns to a conversation. */
 function closeAllScreenTabs(){
   if(!screens.length) return false;
@@ -884,6 +887,7 @@ function escCloseAllTabsStep(){
    handler - and they must climb the same rungs or a press means different things
    depending on where the caret happens to be. */
 function escapeLadderStep(){
+  if(escHeldNow && holdYielded) return true;
   if(intentEscapeStep()) return true;
   /* A standing Undo bubble is dismissed before Escape arms the wipe: nothing above wanted this press. */
   if(dismissStandingUndo()) return true;
@@ -1885,7 +1889,7 @@ export {
   tabSaveTimer,
   tabInsertAnimating,
   turnScreenTabToCards,
-  TAB_FLOOR_W, reopenClosedTab, closeAllTabs, closeAllScreenTabs, escapeHeld, askClose, closeTabById, closeOtherTabs, closedTabCount, activeTabName,
+  TAB_FLOOR_W, reopenClosedTab, closeAllTabs, closeAllScreenTabs, escapeHeld, escapeHoldBegins, escapeHoldYielded, askClose, closeTabById, closeOtherTabs, closedTabCount, activeTabName,
   beginTabRename, finishTabRename, cancelTabRename, clearTabRename, moveTab, getTabOrder, tabOrder,
   drawTabList, syncTabList, openTabList, closeTabList, wireTabListBeforeOpen
 };

@@ -1,5 +1,5 @@
 import { setLang } from "./lang-seg.js";
-import { stepTab, addTab, closeActiveTab, closeAllScreenTabs, drawPills, escapeLadderStep, activeHeard, reopenClosedTab, escapeHeld } from "./tabs.js";
+import { stepTab, addTab, closeActiveTab, closeAllScreenTabs, escapeHoldYielded, drawPills, escapeLadderStep, activeHeard, reopenClosedTab, escapeHeld } from "./tabs.js";
 import { closeLooseOverlays } from "./keydown.js";
 import { openMaintenance } from "./maintenance.js";
 import { toggleFactsPanel, factsPanelOpen, closeFactsPanel } from "./facts.js";
@@ -81,7 +81,7 @@ function runShortcut(id){
       return true;
     }
     if(id==="escape" || id==="escapeHeld"){
-      if(id==="escapeHeld" && closeAllScreenTabs()) return true; /* plant:held-closes-screens */
+      if(id==="escapeHeld" && !escapeHoldYielded() && closeAllScreenTabs()) return true; /* plant:held-closes-screens */
       if(notePaneOpen && notePaneOpen()){ closeNotePane(); return true; }
       if(factsPanelOpen && factsPanelOpen()){ closeFactsPanel(); return true; }
       if($("#settingsMenu")&&!$("#settingsMenu").hidden){ closeSettingsMenu(); return true; }
