@@ -1901,6 +1901,8 @@ async function pictureScene(src) {
   out.ms = { scope: m.qs[0] && m.qs[0].get("scope"), calls: m.world.pictures.slice(), picture: mT.signinView().picture === "data:image/jpeg;base64," + JPEG_1.toString("base64"), file: kept.url === "data:image/jpeg;base64," + JPEG_1.toString("base64") };
   mT.signinOutNow();
   out.ms.afterOut = mT.signinView().picture || "";
+  /* The bytes themselves leave the computer's keeping, not only the view. */
+  out.ms.fileAfterOut = (() => { try { return JSON.parse(fs.readFileSync(path.join(m.shell.UD, "account-picture.json"), "utf8")).url || ""; } catch { return ""; } })();
   const none = await signinFlow(src, { provider: "microsoft", quiet: true });
   await new Promise(a => setTimeout(a, 120));
   out.msNone = { calls: none.world.pictures.length, picture: none.shell.T.signinView().picture || "" };
@@ -1924,7 +1926,7 @@ async function pictureScene(src) {
   await renew();
   out.g.newOne = { calls: gw.pictures.length, picture: gT.signinView().picture === "data:image/png;base64," + Buffer.concat([PNG_1, Buffer.from([0])]).toString("base64") };
   const ok = out.ms.scope === TODAY_MS && out.ms.calls.length === 1 && out.ms.calls[0] === "GET https://graph.microsoft.com/v1.0/me/photos/96x96/$value Bearer " + PICTURE_TOKEN
-    && out.ms.picture && out.ms.file && out.ms.afterOut === ""
+    && out.ms.picture && out.ms.file && out.ms.afterOut === "" && out.ms.fileAfterOut === ""
     && out.msNone.calls === 1 && out.msNone.picture === ""
     && out.g.calls.length === 1 && out.g.calls[0] === "GET " + PIC + " " && out.g.picture && out.g.sameAgain === 1 && out.g.otherHost === 1
     && out.g.notImage.calls === 2 && out.g.notImage.stillOld && out.g.newOne.calls === 3 && out.g.newOne.picture
