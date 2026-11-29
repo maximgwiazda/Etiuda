@@ -23,7 +23,7 @@
 // It prints identifiers and counts. No cell, no reading and no catalog string is read or
 // printed, and the page it writes goes to a temp folder that is removed in a finally, along
 // with the browser - an orphan browser wedges this desk until it reboots.
-import { readFileSync, writeFileSync, mkdtempSync, copyFileSync, rmSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdtempSync, rmSync, existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
@@ -46,7 +46,7 @@ const FIX = process.env.ETIUDA_FIXTURES || '';
 if (!existsSync(join(SRC, 'main.js'))) refuse('no entry at ' + join(SRC, 'main.js'));
 if (!FIX || !existsSync(FIX)) refuse('ETIUDA_FIXTURES names no folder; this probe boots against a catalog');
 
-const { browserPath } = require_(join(ROOT, 'tests', 'engine.js'));
+const { browserPath, seedCatalog } = require_(join(ROOT, 'tests', 'engine.js'));
 const puppeteer = require_('puppeteer-core');
 
 // The probe entry is generated from the real entry's own import list, so it cannot go stale
@@ -67,9 +67,8 @@ const html = template.split('/*@APP*/\n').join(built.outputFiles[0].text);
 const dir = mkdtempSync(join(tmpdir(), 'bridge-live-'));
 const page = join(dir, 'etiuda.html');
 writeFileSync(page, html, 'utf8');
-// No catalog beside the page: the fixtures' etiuda-catalog.js is format 1, which this engine never
-// reads, and a catalog reaches a page only through tests/engine.js seedCatalog.
-for (const f of ['sample-catalog.js']) copyFileSync(join(FIX, f), join(dir, f));
+// No catalog beside the page: the fixtures' document reaches it as the desk hands one, through
+// tests/engine.js seedCatalog. Was: the format 1 sample script copied beside it, which no page reads.
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let browser;
@@ -78,6 +77,7 @@ try {
     args: ['--hide-scrollbars'], protocolTimeout: 300000 });
   const p = await browser.newPage();
   await p.setViewport({ width: 1500, height: 950 });
+  await seedCatalog(p, readFileSync(join(FIX, 'etiuda-catalog.ec'), 'utf8'));
   const errs = [];
   p.on('dialog', d => d.accept());
   p.on('pageerror', e => errs.push(String(e.message || e).slice(0, 140)));

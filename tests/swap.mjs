@@ -35,6 +35,7 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const E = require("./engine.js");
 const { seatPage } = require("./seat-page.js");
+const CH = require("./catalog-host.js");
 const puppeteer = require("puppeteer-core");
 
 let fails = 0, checks = 0;
@@ -390,16 +391,16 @@ try {
     await q.evaluate(() => {
       pack.custom.push({ id: "u:loose2", c: "gen", t: "Qown second", en: "Qown second body", pl: "" });
       savePack(); rebuildCards();
-      window.__saved = [];
-      window.showSaveFilePicker = o => Promise.resolve({ name: "Mine.ec",
-        createWritable: () => Promise.resolve({ write: t => { window.__saved.push(String(t)); return Promise.resolve(); },
-          close: () => Promise.resolve() }) });
     });
     await q.evaluate(load, fileArg(A)); await sleep(600);
+    /* MOVED: the save dialog is the host's, stood in for the one press (tests/catalog-host.js). Was: the browser's
+       showSaveFilePicker, stubbed to answer "Mine.ec". */
+    await CH.onPage(q, { saveAs: "Mine.ec" });
     const exported = await inPlace(q, () => document.getElementById("eLooseExport").click());
     const out = await q.evaluate(() => {
-      const t = window.__saved[0]; let d = null; try { d = JSON.parse(t); } catch (e) {}
-      return { saved: window.__saved.length, id: d && d.id, rev: d && d.rev, own: !!d && d.cards.some(c => /Qown second/.test(JSON.stringify(c.title))),
+      const saved = window.__catalogHost.saved;
+      const t = saved[0]; let d = null; try { d = JSON.parse(t); } catch (e) {}
+      return { saved: saved.length, id: d && d.id, rev: d && d.rev, own: !!d && d.cards.some(c => /Qown second/.test(JSON.stringify(c.title))),
         loaded: (storedCatalog() || {}).id || null };
     });
     check(exported && out.saved === 1 && /^[a-z0-9][a-z0-9-]{2,63}$/.test(out.id || "") && out.id !== "swap-alpha" && out.rev === 1

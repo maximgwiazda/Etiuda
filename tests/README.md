@@ -220,12 +220,10 @@ gates, so its legs build nothing. `build-fresh.mjs` proves both with the outputs
 `[3g/5]` of `test.js` holds the contracts a mechanical pass over names must not break, each
 invisible to every other instrument here:
 
-- **The two globals that arrive from outside.** A catalog file declares `window.E_CATALOG` and
-  the sample declares `window.E_SAMPLE`; both are written by files this engine does not own.
-  Rename either end and a catalog silently stops loading. The check asserts each contract
-  inside the declaration that carries it, with comments blanked and strings kept. They were
-  `PB_` until 2026-09-14, when the clean break on the catalog format took the old names with
-  it: nothing here reads format 1 at all.
+- **The global that arrives from outside.** The desk's preload sets `window.E_CATALOG` to the
+  catalog's parsed document before the engine's first script runs, from a file this engine does
+  not own. Rename either end and a catalog silently stops loading. The check asserts the
+  contract inside the declaration that carries it, with comments blanked and strings kept.
 - **The storage prefix, and the shape it makes.** `E_NS` is evaluated with nothing in
   scope and must answer `"e"`; a catalog's layer prefix is `"e<hash>~"`. The sweep
   is then checked as a shape rather than a letter, in the two copies that cannot be one:
@@ -998,30 +996,33 @@ ever will be. `ETIUDA_FIXTURES` names a folder outside this tree:
 
 | File | What it is |
 |------|------------|
-| `etiuda-catalog-v2.js` | the catalog the smoke run boots against, format 2 |
-| `etiuda-catalog.js` | the same catalog in format 1, which section 4's linter still reads |
+| `etiuda-catalog.ec` | the catalog, a format 2 document: the browser legs boot against it (`catalogV2`), section 4's linter reads it, and the shell reads it out of the user-data folder (`catalogEc`) |
 | `search-eval.js` | the search evaluation cases for `test.js` section 5 |
-| `etiuda-catalog.ec` | the same format 2 catalog as a DOCUMENT, which is the shape the shell reads out of the user-data folder |
 
 **The sample is not in that folder; it is read from this tree** (since 2026-09-25, `TREE_FILE` in
 `engine.js`). It ships from here, so it is not content this repository must not hold, and a copy of
 it in one folder shared by every branch goes stale the first time a branch changes it, which is how
 every gate came to read the letters set on the night the engine shipped Mirabelka. `sampleEc` is
 `shell/sample-catalog.ec`, the second catalog `shell-smoke.js` and `catalog-watch.js` need; `sampleV2`
-is the same document wrapped as `window.E_SAMPLE`, which a run folder holds as `sample-catalog.js`;
-`sample` is `v1/sample-catalog.js`. Case 32 of `engine-selftest.js` holds all three to the shipped
-bytes. The `sample-*` files still in the fixtures folder serve branches older than that change.
+is the same document, which a run folder holds beside the page as `sample-catalog.ec` for a leg to
+read and hand over; `sample` is `v1/sample-catalog.js`. Case 32 of `engine-selftest.js` holds all
+three to the shipped bytes. The `sample-*` files still in the fixtures folder serve branches older
+than that change.
 
 **A catalog reaches a browser leg's page one way: `E.seedCatalog(page, catalog)`.** It is the
 desk's own way, the preload's: the catalog's JSON is parsed into `window.E_CATALOG` before the
 engine's first script runs (puppeteer's `evaluateOnNewDocument`). No leg writes a catalog beside
 the page, because the page loads none from there. A run folder holds the
 catalog key's text as `catalog` and hands it over with `seed(page)`; a non-catalog key, such as
-`sampleV2`, is still written beside the engine under its `SIBLING_AS` name.
+`sampleV2`, is written beside the engine under its `SIBLING_AS` name. A document or an object is
+taken, and JSON inside a script is refused, as the desk refuses it (case 32d).
 
-**Section 4 of `test.js` is still a format 1 linter** and still reads the format 1 file, which
-is why both are kept. The engine stopped reading that format on 2026-09-14; the linter follows
-at the validation step, and until it does it lints a format nothing loads.
+**A file dialog reaches a browser leg's page one way: `tests/catalog-host.js`.** Load and Export
+on a page with no shell go through the host's three catalog members, `pickCatalogFile`,
+`chooseCatalogSave` and `writeCatalogSave`, stood in for around the act and taken away after; the
+browser's own pickers and IndexedDB are never the route. `tools/browser-fallback-stub.cjs`,
+loaded through `NODE_OPTIONS=--require`, makes the three browser routes throw on every object and
+every puppeteer page of a run, so a run with it on shows which legs still lean on one.
 
 The harness never copies any of them into this tree. `engine.js` builds a run folder in the
 system temp directory, puts the engine and the fixtures in it together, and removes it
