@@ -13002,7 +13002,7 @@ What is typed here stays in this browser.`;
     E_VERSION: () => E_VERSION
   });
   var E_VERSION = "2.0.0-dev";
-  var E_BUILT = "2026-11-26";
+  var E_BUILT = "2026-11-29";
 
   // src/modules/affinity.js
   var affinity_exports = {};
@@ -46741,6 +46741,15 @@ What is typed here stays in this browser.`;
     const hits = rankedCards(terms, keep).hits;
     if (terms.length) {
       for (const m of hits) {
+        const l = cardLang(m), ps = parts(m, l);
+        total += ps.length;
+        for (let vi = 0; vi < ps.length && rows.length < PICK_ROWS; vi++) rows.push(pickRow(m, l, ps, vi));
+      }
+      return { rows, total };
+    }
+    const stars = hits.filter((m) => isFavourite(m.id));
+    if (stars.length && !intentIdxs.length) {
+      for (const m of stars) {
         const l = cardLang(m), ps = parts(m, l);
         total += ps.length;
         for (let vi = 0; vi < ps.length && rows.length < PICK_ROWS; vi++) rows.push(pickRow(m, l, ps, vi));
