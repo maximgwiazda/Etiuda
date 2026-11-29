@@ -13,7 +13,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "relay-store-plants-"));
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 68;
+const EXPECTED = 80;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -202,14 +202,17 @@ async function main() {
     const ok = opened(s) && up.r.status === 200 && list.status === 200 && got.status === 200;
     return { ok, detail: brief({ session: said(s), upload: up.r.status, since: list.status, blob: got.status }) };
   }
-  /* C11: a key X enrolled with S (as anyone reading the folder's file could) opens no session: with no certificate, with a current one
-     for another person's code, or with desk a's; and with no session it reads no blob. Desk a still opens. */
+  /* C11: a key X named on a list signed with S (as anyone reading the folder's file could sign one) is not enrolled by it. Enrolled by its
+     own certificate, it opens no session with no certificate, with a current one for another person's code, or with desk a's; and with
+     no session it reads no blob. Desk a still opens. */
   async function enrolledByFileScene() {
     const w = await storeTeam();
     const sa = await hello(w, w.desks.a, w.desks.a.cert);
     const up = opened(sa) ? await upload(w, "a", sa.json.session) : { id: hex(16), r: { status: 0 } };
     w.desks.x = Object.assign(keyPair(true), { place: "k-" + hex(8) });
-    const enrol = await devicesOf(w, listOf(w, ["a", "b", "x"]));
+    const listed = await devicesOf(w, listOf(w, ["a", "b", "x"]));
+    const byList = enrolledIds(w).indexOf(w.desks.x.keyId) > -1;
+    const enrol = await enrolOf(w, "x");
     const x = w.desks.x, now = w.R.clock.now;
     const none = await hello(w, x);
     const otherCode = await hello(w, x, storeCert(x.pub, OTHER, now, DAY));
@@ -217,11 +220,9 @@ async function main() {
     const blob = await call(w.R, "GET", "/relay/v1/t/" + w.rt + "/b/" + up.id, {});
     const list = await call(w.R, "GET", "/relay/v1/t/" + w.rt + "/since/0", {});
     const again = await hello(w, w.desks.a, w.desks.a.cert);
-    /* A list naming x enrols only its poster, so x is on no list: refused not-enrolled, or seat-lapsed where a relay had taken the whole list. */
-    const no = r => refused(r, "seat-lapsed") || refused(r, "not-enrolled");
-    const ok = up.r.status === 200 && enrol.status === 200 && no(none) && no(otherCode) && no(aCert)
+    const ok = up.r.status === 200 && listed.status === 200 && !byList && enrol.status === 200 && refused(none, "seat-lapsed") && refused(otherCode, "seat-lapsed") && refused(aCert, "seat-lapsed")
       && blob.status !== 200 && list.status !== 200 && opened(again);
-    return { ok, detail: brief({ enrolled: enrol.status, noCertificate: said(none), otherPerson: said(otherCode), anotherDesks: said(aCert),
+    return { ok, detail: brief({ listed: listed.status, enrolledByList: byList, enrolled: enrol.status, noCertificate: said(none), otherPerson: said(otherCode), anotherDesks: said(aCert),
       blobWithoutSession: blob.status, listWithoutSession: list.status, deskA: said(again) }) };
   }
   /* The store's lead key S opens no session, with or without a certificate for its own key. */
@@ -297,14 +298,18 @@ async function main() {
     const evict = await devicesOf(w, listOf(w, ["b"]), { by: b });
     const rejoin = await devicesOf(w, listOf(w, ["a", "b"]), { by: b });
     const held = !!rows().get("gone:" + b.keyId) && !!rows().get("dev:" + a.keyId) && !rows().get("dev:" + b.keyId);
+    const plainEnrol = await enrolOf(w, "b");
+    w.R.clock.now += 1000;
+    const onEnrol = await enrolOf(w, "b", { on: true });
     const v = await storeTeam(), vb = v.desks.b;
+    v.R.clock.now += 1000;
     const left = await devicesOf(v, listOf(v, ["a"]), { by: vb });
     const gone = !v.R.stores.get(v.rt).get("dev:" + vb.keyId);
     v.R.clock.now += MIN;
     const back = await devicesOf(v, listOf(v, ["a", "b"]), { by: vb });
-    const ok = off.status === 200 && stays && refused(evict, "seat-lapsed") && refused(rejoin, "seat-lapsed") && held && left.status === 200 && gone && back.status === 200
+    const ok = off.status === 200 && stays && refused(evict, "seat-lapsed") && refused(rejoin, "seat-lapsed") && held && refused(plainEnrol, "taken-off") && onEnrol.status === 200 && left.status === 200 && gone && back.status === 200
       && !!v.R.stores.get(v.rt).get("dev:" + vb.keyId);
-    return { ok, detail: brief({ listWithoutB: said(off), bStays: stays, evicts: said(evict), putsItselfBack: said(rejoin), held, leftItself: said(left), wentOff: gone, cameBack: said(back) }) };
+    return { ok, detail: brief({ listWithoutB: said(off), bStays: stays, evicts: said(evict), putsItselfBack: said(rejoin), held, enrolsItself: said(plainEnrol), turnedOn: said(onEnrol), leftItself: said(left), wentOff: gone, cameBack: said(back) }) };
   }
   /* The enrol route: a computer enrols itself, signed by S (the folder's) and by its own key under its store certificate, and is
      answered with the store's list, each entry carrying S's signature over its own enrolment, which verifies. Refused: S's signature
@@ -397,23 +402,21 @@ async function main() {
      removed, and enrols itself again with no act of the person's (it left by its own word). */
   async function leaveScene() {
     const w = await storeTeam(), a = w.desks.a, b = w.desks.b, rows = () => w.R.stores.get(w.rt);
+    w.R.clock.now += MIN;
     const forged = await leaveOf(w, "b", { signer: a });
     const forgedHeld = !!rows().get("dev:" + b.keyId);
-    w.R.clock.now += MIN;
-    const old = w.R.clock.now - 30 * 1000;
-    const enrol = await enrolOf(w, "b");
-    const stale = await leaveOf(w, "b", { t: old });
-    const staleHeld = !!rows().get("dev:" + b.keyId);
-    w.R.clock.now += 1000;
     const left = await leaveOf(w, "b");
     const gone = rows().get("gone:" + b.keyId) || {}, offNow = !rows().get("dev:" + b.keyId);
     const s = await hello(w, b, storeCert(b.pub, w.code, w.R.clock.now, DAY));
     const twice = await leaveOf(w, "b");
-    w.R.clock.now += 1000;
+    const before = await enrolOf(w, "b", { t: w.R.clock.now - 1000 });
+    w.R.clock.now += MIN;
     const back = await enrolOf(w, "b");
-    const ok = refused(forged, "bad-signature") && forgedHeld && enrol.status === 200 && staleHeld && left.status === 200 && offNow
-      && gone.by === b.pub && refused(s, "removed") && twice.status === 200 && back.status === 200 && !!rows().get("dev:" + b.keyId) && !!rows().get("dev:" + a.keyId);
-    return { ok, detail: brief({ forged: said(forged), forgedHeld, enrol: said(enrol), stale: said(stale), staleHeld, left: said(left), goneBySelf: gone.by === b.pub, hello: said(s), twice: said(twice), back: said(back) }) };
+    const stale = await leaveOf(w, "b", { t: w.R.clock.now - 30 * 1000 });
+    const staleHeld = !!rows().get("dev:" + b.keyId);
+    const ok = refused(forged, "bad-signature") && forgedHeld && left.status === 200 && offNow && gone.by === b.pub && refused(s, "removed") && twice.status === 200 && !!before.json && before.json.error === "nonce-stale"
+      && back.status === 200 && !!stale.json && stale.json.error === "nonce-stale" && staleHeld && !!rows().get("dev:" + a.keyId);
+    return { ok, detail: brief({ forged: said(forged), forgedHeld, left: said(left), goneBySelf: gone.by === b.pub, hello: said(s), twice: said(twice), enrolBeforeLeave: said(before), back: said(back), stale: said(stale), staleHeld }) };
   }
   /* An older desk's whole list adds nobody but its poster: a list naming x, posted by a, does not enrol x; and leaving itself out takes the
      poster off alone. Each is answered ok, so the older desk keeps its copy. */
@@ -603,18 +606,18 @@ async function main() {
   const LEGS = [
     ["st1a", opensScene, "a store made by a store grant: a desk with a current store certificate for the person's code opens a session, uploads, lists and reads"],
     /* C11, before a list enrolled only its poster: "a key enrolled with the folder's S, holding no current store certificate for the person's code (none, another person's, another desk's), opens no session and reads no blob; the person's desk still opens" */
-    ["C11", enrolledByFileScene, "a key named on a list signed with the folder's S, holding no current store certificate for the person's code (none, another person's, another desk's), opens no session and reads no blob; the person's desk still opens"],
+    ["C11", enrolledByFileScene, "a key named on a list signed with the folder's S is not enrolled by it; enrolled by its own certificate, then holding no current store certificate for the person's code (none, another person's, another desk's), opens no session and reads no blob; the person's desk still opens"],
     ["st2b", leadScene, "the store's lead key S opens no session, with or without a certificate"],
     ["st2c", certScene, "a store certificate lapsed, of another kind, over a day, forged, under a delegation that may not sign licences, or from a revoked service key, is refused seat-lapsed; a fresh one opens"],
     ["st2d", noDoorScene, "a store takes no invitation and opens no door"],
     ["st2e", listScene, "a store's computer list signed by S alone, or by a computer without a current store certificate for the person, or not signed by that computer, is refused; the person's own takes"],
     /* st2f, before the relay took only a list's poster: "a computer another took off the store signs no list in its certificate's day, neither putting itself back nor taking the rest off; one that left by itself puts itself back" */
-    ["st2f", removedSignerScene, "an older desk's list leaving b out takes b off nothing; a computer another took off under an older relay signs no list, neither putting itself back nor taking the rest off; one that left by itself puts itself back"],
+    ["st2f", removedSignerScene, "an older desk's list leaving b out takes b off nothing; a computer another took off under an older relay signs no list, neither putting itself back nor taking the rest off, and enrols itself again only on the person's on; one that left by itself puts itself back"],
     ["st2g", listFromScene, "a list's from is covered by the computer's signature: S lifting that signature onto a list naming the newest file possible is refused and the next list is taken"],
     ["st6a", enrolScene, "a computer enrols itself, signed by S and by its own key under its store certificate, and is answered with the list, each entry carrying S's signature over its enrolment; S's or its own signature missing, no certificate, another person's or another computer's, or a stale time, is refused and enrols nobody"],
     ["st6b", capScene, "B2, the cap of 64: a and b live and oldest, 62 never seen again, then z: a never-seen one goes (no seen row first, then the older enrolment), a and b stay; a computer dropped is told capped, refused at its hello and its enrol until the person turns sync on there, and the one that drops then is told capped in turn"],
     ["st6c", seenScene, "a computer's seen day is kept under day:, never seen:, written at its hello only when the day changes"],
-    ["st6d", leaveScene, "a computer leaves by itself, signed by its own key; another key's leave is refused, a leave older than its enrolment changes nothing, one not enrolled is done; left, it is removed at its hello and enrols itself again"],
+    ["st6d", leaveScene, "a computer leaves by itself, signed by its own key; another key's leave is refused, a leave older than its enrolment changes nothing, one not enrolled is done; left, it is removed at its hello, an enrolment signed before its leave changes nothing, and it enrols itself again"],
     ["st6e", oldListScene, "an older desk's whole list adds nobody but its poster, and leaving itself out takes the poster alone off; each answered ok"],
     ["st2h", storeEndScene, "a store session ends at its store certificate's end, and its bearer a minute later is no-hello"],
     ["st3a", stickyScene, "a store stays a store and a team a team, and a store's person never changes"],
@@ -684,6 +687,18 @@ async function main() {
     ["core", "store-devices", "st2e", "S alone writes a store's computer list"],
     ["core", "store-devices-sig", "st2e", "the certificate's computer need not sign the list"],
     ["core", "store-devices-removed", "st2f", "a computer another took off signs the list"],
+    ["core", "store-own-entry", "st6e", "an older desk's whole list replaces the store's list"],
+    ["core", "store-own-leave", "st6e", "an older desk's list leaving itself out takes it off nothing"],
+    ["core", "enrol-lead-sig", "st6a", "a computer enrols without S's signature"],
+    ["core", "enrol-own-sig", "st6a", "a computer enrols without its own signature"],
+    ["core", "enrol-seat", "st6a", "a computer enrols without its store certificate"],
+    ["core", "store-cap", "st6b", "a 65th computer drops nobody"],
+    ["core", "enrol-capped", "st6b", "a computer the cap dropped enrols again at its next look"],
+    ["core", "enrol-taken-off", "st2f", "a computer another took off enrols again at its next look"],
+    ["core", "store-seen", "st6c", "a hello marks no day"],
+    ["core", "leave-sig", "st6d", "another key's leave takes a computer off"],
+    ["core", "leave-after-enrol", "st6d", "a leave signed before the enrolment takes the computer off"],
+    ["core", "enrol-after-leave", "st6d", "an enrolment signed before the leave puts the computer back"],
     ["core", "store-devices-from", "st2g", "a list's from rides outside the computer's signature"],
     ["core", "session-store-end", "st2h", "a store session runs its 30 minutes past its certificate"],
     ["core", "store-kind-fits", "st3a", "a grant of the other kind fits"],
