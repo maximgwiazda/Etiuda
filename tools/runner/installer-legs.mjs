@@ -29,6 +29,8 @@
  *   ts-uninstall  the ordinary build, the Test Service build over it, then the uninstall from the entry: no shortcut of either
  *                 name is left for this account, with the registration's ShortcutName as installed and with it deleted (the
  *                 test architect, 2026-11-17, with the mend of shell/installer.nsh's customUnInstall).
+ *   reinstall-no-reboot, reinstall-no-reboot-ask: uninstall, then install again without a reboot, as a person does it, through the
+ *                 pages; red on a hang, on a second Setup process or window, or on anything the uninstall left (its block, below).
  *   short-stage, old-copy-kept, pre-own-survives, foreign-folder-refused, per-user-at-sign-in, pf-dotdot: the installer mends'
  *                 legs (B1, B4, B5 and the Program Files ".."), each criterion above its function. Run only where named.
  *
@@ -64,9 +66,9 @@ const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const NO_VERDICT = 78;
 const LEG_NAMES = ["all-upgrade", "running-1618", "system-bare", "locked-1618", "all-move", "all-space-d", "system-push", "ext-claimed", "ts-cycle", "ts-uninstall", "shipped-detect", "nonpersistent", "net-hosts",
-  "short-stage", "old-copy-kept", "pre-own-survives", "foreign-folder-refused", "per-user-at-sign-in", "pf-dotdot", "uninstall-data"];
+  "short-stage", "old-copy-kept", "pre-own-survives", "foreign-folder-refused", "per-user-at-sign-in", "pf-dotdot", "uninstall-data", "reinstall-no-reboot", "reinstall-no-reboot-ask"];
 /* Run only where named: the installer mends' legs (below), kept out of a run that names no leg. */
-const NAMED_ONLY = ["short-stage", "old-copy-kept", "pre-own-survives", "foreign-folder-refused", "per-user-at-sign-in", "pf-dotdot", "uninstall-data"];
+const NAMED_ONLY = ["short-stage", "old-copy-kept", "pre-own-survives", "foreign-folder-refused", "per-user-at-sign-in", "pf-dotdot", "uninstall-data", "reinstall-no-reboot", "reinstall-no-reboot-ask"];
 let OUT = "";
 const say = (l) => { process.stdout.write(l + "\n"); if (OUT) fs.appendFileSync(path.join(OUT, "legs.txt"), l + "\n"); };
 const refuse = (why) => { say("#legs refused: " + why); process.exit(NO_VERDICT); };
@@ -751,7 +753,7 @@ async function extClaimed(rec) {
 const TS_SUFFIX = " Test Service";
 const TS_LAB = { service: "https://etiuda.dev/licence-staging/v1/",
   clientIds: { microsoft: "11111111-2222-3333-4444-555555555555", google: "1234567890-abcdefghij.apps.googleusercontent.com" },
-  order: "https://etiuda.dev/buy-staging/" };
+  order: "https://staging.etiuda.dev" };
 const userDir = () => valueOf(regKey(KU.install), "InstallLocation");
 const userLinks = (name) => [path.join(PLACES.desktop, name), path.join(PLACES.programs, name)];
 /* Every per-user uninstall entry whose display name names the test build, by key: the Apps list's rows for it. */
@@ -1780,6 +1782,363 @@ async function pfDotdot() {
   throw new NoVerdict("the box for \"C:\\Program Files\\..\\Users\\Public\\Etiuda\" appears only on the folder page, which this runner cannot drive; unreached here");
 }
 
+/* ---- reinstall-no-reboot: uninstall, then install again in the same session, as a person does it ----------------------
+   The person's sequence of two findings (the desk's Setup hanging on Installing after an uninstall, twice, until a reboot; Studio's
+   Setup opening an endless cascade of "already installed" boxes over an install already running), done the person's way: the
+   Test Service build (the build the findings were made with) installed through its pages, no /S, pressed by the watcher below;
+   the program started as a person starts it (the Finish page's Run box, left as it stands; the leg starts it only where that box
+   started nothing) and left to settle in its tray; then the uninstaller from the Apps entry (the UninstallString, as Settings runs
+   it, no /S), its pages pressed the same way, Remove my data left as it stands; then the same Setup again, no reboot.
+     reinstall-no-reboot      the person quits the program before the uninstall (its own close request, --update-close, stands in
+                              for the tray's Quit, which this runner cannot reach).
+     reinstall-no-reboot-ask  the program is still running in its tray when the uninstall starts; any box the uninstaller shows about
+                              it is answered as a person would (the program quit, then Retry; an OK box, OK).
+   The uninstall and the second install are repeated RNR_CYCLES times (ETIUDA_RNR_CYCLES, 5 unless set), every install interactive with the
+   turning animation running, never /S, since the fault is a race; the first cycle with a fault is the last.
+   IT FAILS ON: a Setup not finished within RNR_BOUND_S (a hang); a Setup or Uninstall window that stops responding (IsHungAppWindow,
+   or a wizard that does not answer WM_NULL within 5 s, SMTO_ABORTIFHUNG); a Setup that ends with an exception (an exit code of
+   0xC0000000 or above, such as c000041d) or that Windows Error Reporting logs as crashed or hung (Application log, 1000 and 1002);
+   more than one visible Setup window in one process; more than one Setup process (by the setup file's path or name) or
+   more than one visible top-level window with "Setup" in its title at any sample, one sample a second; and, before the second
+   install, anything the uninstall left: a running process of the program, the install folder, the uninstall entry (either scope),
+   a PendingFileRenameOperations entry naming the folder or the product. The first install and the uninstall are held to the same
+   bounds. Each phase's samples print in the #leg line as setup/windows counts run-length coded ("1/1x40" is forty samples of one
+   Setup process and one window); every sample, with each process's parent and command line and each new window's text, is kept
+   as rnr-<leg>-<phase>.jsonl beside legs.txt, which is where the program that started an extra Setup is read. A storm is cut short
+   at RNR_STORM_CAP of either count, so the runner survives it; the leg stops by pid what the setup file and the uninstaller ran. */
+const RNR_BOUND_S = 300, RNR_STORM_CAP = 6;
+const RNR_CYCLES = Math.max(1, Math.min(20, parseInt(process.env.ETIUDA_RNR_CYCLES || "5", 10) || 5));
+const RNR_PS = String.raw`param([string]$Exe, [string]$Title, [string]$Product, [string]$Out, [string]$Stop, [string]$Drive, [string]$App, [int]$Seconds = 400)
+$ErrorActionPreference = "Continue"
+Add-Type -TypeDefinition @"
+using System; using System.Text; using System.Collections.Generic; using System.Runtime.InteropServices;
+public static class RW {
+  public delegate bool EnumProc(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc p, IntPtr l);
+  [DllImport("user32.dll")] public static extern bool EnumChildWindows(IntPtr h, EnumProc p, IntPtr l);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool IsWindowEnabled(IntPtr h);
+  [DllImport("user32.dll")] public static extern int GetDlgCtrlID(IntPtr h);
+  [DllImport("user32.dll")] public static extern IntPtr GetParent(IntPtr h);
+  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, int m, IntPtr w, IntPtr l);
+  [DllImport("user32.dll")] public static extern bool IsHungAppWindow(IntPtr h);
+  [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr h, int m, IntPtr w, IntPtr l);
+  [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr h, int i);
+  [DllImport("user32.dll")] public static extern IntPtr SendMessageTimeout(IntPtr h, int m, IntPtr w, IntPtr l, int flags, int ms, out IntPtr r);
+  public static bool Answers(IntPtr h, int ms) { IntPtr r; return SendMessageTimeout(h, 0, IntPtr.Zero, IntPtr.Zero, 0x0002, ms, out r) != IntPtr.Zero; }
+  public static List<IntPtr> Tops() { var l = new List<IntPtr>(); EnumWindows((h, p) => { l.Add(h); return true; }, IntPtr.Zero); return l; }
+  public static List<IntPtr> Kids(IntPtr top) { var l = new List<IntPtr>(); EnumChildWindows(top, (h, p) => { l.Add(h); return true; }, IntPtr.Zero); return l; }
+  public static string Text(IntPtr h) { var s = new StringBuilder(2048); GetWindowText(h, s, s.Capacity); return s.ToString(); }
+  public static string Class(IntPtr h) { var s = new StringBuilder(256); GetClassName(h, s, s.Capacity); return s.ToString(); }
+}
+"@
+function Click($b) { [void][RW]::PostMessage($b, 0x00F5, [IntPtr]::Zero, [IntPtr]::Zero) }
+# THE PAGE, named in the sample: the header's title and subtitle (1037, 1038) and the inner page's controls, so a stall says where it is.
+function PageOf($h) {
+  $hdr = @(); $ctl = @(); $radios = @()
+  foreach ($k in [RW]::Kids($h)) {
+    $id = [RW]::GetDlgCtrlID($k); $c = [RW]::Class($k)
+    if (($id -eq 1037 -or $id -eq 1038) -and [RW]::GetParent($k) -eq $h) { $hdr += [RW]::Text($k) }
+    if ([RW]::GetParent($k) -ne $h -and [RW]::IsWindowVisible($k) -and ($c -eq "Button" -or $c -eq "Edit" -or $c -eq "Static")) {
+      $st = [int][RW]::SendMessage($k, 0x00F0, [IntPtr]::Zero, [IntPtr]::Zero)
+      $tx = [RW]::Text($k); if ($tx.Length -gt 40) { $tx = $tx.Substring(0, 40) }
+      if ($c -eq "Button" -and $tx) { $ctl += ($tx + "=" + $st) ; $bs = [RW]::GetWindowLong($k, -16) -band 0xF; if ($bs -eq 4 -or $bs -eq 9) { $radios += [pscustomobject]@{ h = $k; text = $tx; state = $st } } }
+      elseif ($c -eq "Edit") { $ctl += ("edit:" + $tx) }
+    }
+  }
+  [pscustomobject]@{ sig = ($hdr -join " / "); controls = ($ctl -join "; "); buttons = $radios }
+}
+$leaf = ""; if ($Exe) { $leaf = [IO.Path]::GetFileName($Exe) }
+$pageSeen = @{}; $pagePress = @{}; $answeredSame = 0; $retries = 0; $lastPress = @{}; $seen = @{}; $lastPids = "-"; $t0 = Get-Date
+while (-not (Test-Path -LiteralPath $Stop) -and ((Get-Date) - $t0).TotalSeconds -lt $Seconds) {
+  $rows = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
+    ($_.ExecutablePath -and $Exe -and $_.ExecutablePath -ieq $Exe) -or ($leaf -and $_.Name -ieq $leaf) -or ($_.Name -match '^(old-uninstaller|Au_|Un_[A-Z])') })
+  $setup = @($rows | Where-Object { ($_.ExecutablePath -and $Exe -and $_.ExecutablePath -ieq $Exe) -or ($leaf -and $_.Name -ieq $leaf) })
+  $wins = @(); $press = @(); $new = @(); $hungNow = @(); $o2page = @()
+  foreach ($h in [RW]::Tops()) {
+    if (-not [RW]::IsWindowVisible($h)) { continue }
+    $t = [RW]::Text($h)
+    if (-not $t.Contains($Title)) { continue }
+    [uint32]$wp = 0; [void][RW]::GetWindowThreadProcessId($h, [ref]$wp)
+    $isWizard = $false; $msg = ""; $btn = @{}
+    foreach ($k in [RW]::Kids($h)) {
+      $c = [RW]::Class($k)
+      if ($c -eq "#32770") { $isWizard = $true }
+      if ($c -eq "Static" -and [RW]::GetDlgCtrlID($k) -eq 65535) { $s = [RW]::Text($k); if ($s.Length -gt $msg.Length) { $msg = $s } }
+      if ($c -eq "Button" -and [RW]::GetParent($k) -eq $h) { $btn[[RW]::GetDlgCtrlID($k)] = $k }
+    }
+    $key = [string][int64]$h
+    $short = $msg; if ($short.Length -gt 160) { $short = $short.Substring(0, 160) }
+    $hung = [RW]::IsHungAppWindow($h)
+    if (-not $hung -and $isWizard) { $hung = -not [RW]::Answers($h, 5000) }
+    $w = [ordered]@{ hwnd = [int64]$h; pid = [int]$wp; title = $t; kind = $(if ($isWizard) { "wizard" } else { "box" }); text = $short; hung = [bool]$hung }
+    $wins += $w
+    if ($hung) { $hungNow += $key }
+    if (-not $seen.ContainsKey($key)) { $seen[$key] = 1; $new += $w }
+    if ($Drive -eq "none" -or -not $t.Contains($Product)) { continue }
+    $now = Get-Date
+    if ($lastPress.ContainsKey($key) -and ($now - $lastPress[$key]).TotalSeconds -lt 2.5) { continue }
+    if ($isWizard) {
+      $b = $btn[1]
+      $pg = PageOf $h
+      if ($pageSeen[$key] -ne $pg.sig) { $pageSeen[$key] = $pg.sig; $pagePress[$key] = 0; $o2page += ($pg.sig + " [" + $pg.controls + "]") }
+      if ($b -and [RW]::IsWindowVisible($b) -and [RW]::IsWindowEnabled($b)) {
+        # The wizard's own forward control, id 1, whatever its label (Next, I Agree, Install, Finish). A page it does not leave after two
+        # presses gets what a person would give it, in turn: an option chosen where none is (this account's, where offered), the dialog's
+        # own IDOK command, then Enter.
+        $n = [int]$pagePress[$key]; $pagePress[$key] = $n + 1; $how = "id1"
+        if ($n -ge 2) {
+          $step = ($n - 2) % 3
+          if ($step -eq 0) {
+            $opts = @($pg.buttons)
+            if ($opts.Count -and -not @($opts | Where-Object { $_.state -eq 1 }).Count) {
+              $pick = @($opts | Where-Object { $_.text -match "only for me|tylko dla mnie|current user" } | Select-Object -First 1)
+              if (-not $pick.Count) { $pick = @($opts | Select-Object -First 1) }
+              Click $pick[0].h; Start-Sleep -Milliseconds 400; $how = "chose " + $pick[0].text
+            }
+            Click $b
+          } elseif ($step -eq 1) { [void][RW]::PostMessage($h, 0x0111, [IntPtr]1, $b); $how = "WM_COMMAND IDOK" }
+          else { [void][RW]::PostMessage($b, 0x0100, [IntPtr]0x0D, [IntPtr]1); [void][RW]::PostMessage($b, 0x0101, [IntPtr]0x0D, [IntPtr]0xC0000001); $how = "Enter" }
+        } else { Click $b }
+        $lastPress[$key] = $now; $press += ("wizard " + [RW]::Text($b) + " (" + $how + ") on " + $pg.sig)
+      }
+    } elseif ($msg -match "already installed|zainstalowan") {
+      if ($answeredSame -lt 1 -and $btn[1]) { Click $btn[1]; $answeredSame++; $lastPress[$key] = $now; $press += "box OK, the first already-installed box" }
+    } elseif ($msg -match "is running|uruchomiony|cannot be closed|nie mo") {
+      if ($retries -lt 3 -and $btn[4]) {
+        if ($App -and (Test-Path -LiteralPath $App)) { Start-Process -FilePath $App -ArgumentList "--update-close" -WindowStyle Hidden; Start-Sleep -Seconds 4 }
+        Click $btn[4]; $retries++; $lastPress[$key] = $now; $press += "box Retry, the program quit first"
+      }
+    } elseif (-not $lastPress.ContainsKey($key) -and $btn[1]) {
+      Click $btn[1]; $lastPress[$key] = $now; $press += ("box OK: " + $short.Substring(0, [Math]::Min(60, $short.Length)))
+    }
+  }
+  $pids = (@($rows | ForEach-Object { [string]$_.ProcessId }) | Sort-Object) -join ","
+  $wpp = 0; foreach ($g in @($wins | Group-Object -Property { $_.pid })) { if ($g.Count -gt $wpp) { $wpp = $g.Count } }
+  $o = [ordered]@{ t = [math]::Round(((Get-Date) - $t0).TotalSeconds, 1); setup = $setup.Count; others = $rows.Count - $setup.Count; wins = $wins.Count; wpp = $wpp; hung = $hungNow.Count }
+  if ($hungNow.Count) { $o.hungTitles = @($wins | Where-Object { $_.hung } | ForEach-Object { $_.title + " (" + $_.pid + ")" }) }
+  if ($pids -ne $lastPids) {
+    $o.procs = @($rows | ForEach-Object { $cl = [string]$_.CommandLine; if ($cl.Length -gt 220) { $cl = $cl.Substring(0, 220) }
+      [ordered]@{ pid = [int]$_.ProcessId; ppid = [int]$_.ParentProcessId; name = [string]$_.Name; cmd = $cl } })
+    $lastPids = $pids
+  }
+  if ($new.Count) { $o.new = $new }
+  if ($press.Count) { $o.pressed = $press }
+  if ($o2page.Count) { $o.page = $o2page }
+  Add-Content -LiteralPath $Out -Value (ConvertTo-Json -InputObject $o -Compress -Depth 6) -Encoding UTF8
+  Start-Sleep -Milliseconds 700
+}
+`;
+const RNR_WER_PS = String.raw`param([string]$Since, [string]$Names)
+$names = $Names.Split(",") | Where-Object { $_ }
+$rows = @()
+try { $ev = Get-WinEvent -FilterHashtable @{ LogName = "Application"; StartTime = [datetime]::Parse($Since).ToLocalTime(); Id = 1000, 1001, 1002 } -ErrorAction Stop } catch { $ev = @() }
+foreach ($e in $ev) { $m = [string]$e.Message; foreach ($n in $names) { if ($m.IndexOf($n, [StringComparison]::OrdinalIgnoreCase) -ge 0) {
+  $code = ""; $x = [regex]::Match($m, "0x[cC][0-9a-fA-F]{7}"); if ($x.Success) { $code = $x.Value }
+  $rows += [pscustomobject]@{ id = $e.Id; name = $n; code = $code; msg = $m.Substring(0, [Math]::Min(160, $m.Length)) }; break } } }
+ConvertTo-Json -InputObject @($rows) -Compress
+`;
+function rnrWer(since, names) {
+  const f = path.join(LAB, "q-rnr-wer.ps1");
+  if (!fs.existsSync(f)) fs.writeFileSync(f, RNR_WER_PS.replace(/\r?\n/g, "\r\n"), "utf8");
+  const r = spawnSync("powershell.exe", PS_HEAD.concat([f, "-Since", since, "-Names", names.join(",")]), { encoding: "utf8", windowsHide: true, timeout: 120000 });
+  try { const v = JSON.parse(String(r.stdout || "").trim() || "[]"); return Array.isArray(v) ? v : [v]; } catch (e) { return [{ id: 0, name: "-", code: "", msg: "the Application log could not be read: " + oneLine(r.stderr) }]; }
+}
+const rnrCrashCode = (code) => (typeof code === "number" && (code >>> 0) >= 0xC0000000 ? "0x" + (code >>> 0).toString(16) : "");
+const RNR_FILE = () => { const f = path.join(LAB, "q-rnr-watch.ps1"); if (!fs.existsSync(f)) fs.writeFileSync(f, RNR_PS.replace(/\r?\n/g, "\r\n"), "utf8"); return f; };
+
+/* The pure parts: the samples of one phase off their file, and what they say. */
+function rnrRead(file) {
+  let text = "";
+  try { text = fs.readFileSync(file, "utf8").replace(/^﻿/, ""); } catch (e) { return []; }
+  const out = [];
+  for (const line of text.split(/\r?\n/)) { if (!line.trim()) continue; try { out.push(JSON.parse(line.replace(/^﻿/, ""))); } catch (e) { /* a line cut by the stop */ } }
+  return out;
+}
+function rnrJudge(samples, opts) {
+  const o = opts || {};
+  let maxSetup = 0, maxWins = 0, maxWpp = 0, hungSamples = 0;
+  const series = [], boxes = [], pressed = [], hungTitles = [], pages = [];
+  for (const s of samples) {
+    const sp = s.setup | 0, w = s.wins | 0;
+    if (sp > maxSetup) maxSetup = sp;
+    if (w > maxWins) maxWins = w;
+    if ((s.wpp | 0) > maxWpp) maxWpp = s.wpp | 0;
+    if ((s.hung | 0) > 0) { hungSamples++; for (const t of s.hungTitles || []) if (hungTitles.indexOf(t) < 0) hungTitles.push(t); }
+    const k = sp + "/" + w, last = series[series.length - 1];
+    if (last && last[0] === k) last[1]++; else series.push([k, 1]);
+    for (const nw of s.new || []) if (nw && nw.kind === "box" && nw.text && boxes.indexOf(nw.text.slice(0, 70)) < 0) boxes.push(nw.text.slice(0, 70));
+    for (const p of s.pressed || []) pressed.push(p);
+    for (const p of s.page || []) pages.push(p);
+  }
+  const faults = [];
+  if (o.setupRules) {
+    if (maxSetup > 1) faults.push(maxSetup + " Setup processes at once");
+    if (maxWins > 1) faults.push(maxWins + " Setup windows at once");
+    if (maxWpp > 1) faults.push(maxWpp + " Setup windows in one process");
+  }
+  if (hungSamples && (o.setupRules || o.hungRule)) faults.push("a window stopped responding in " + hungSamples + " sample(s): " + hungTitles.slice(0, 3).join(", "));
+  return { n: samples.length, pages, maxSetup, maxWins, maxWpp, hungSamples, series: series.map(([k, n]) => k + "x" + n).join(",") || "none", boxes, pressed, faults };
+}
+/* The extra processes a phase saw, as "name<-parent name" for each pid that was not the first Setup: who started the second one. */
+function rnrSpawners(samples, firstPid) {
+  const names = {}, seen = [];
+  for (const s of samples) for (const p of s.procs || []) names[p.pid] = p.name;
+  for (const s of samples) for (const p of s.procs || []) {
+    if (p.pid === firstPid) continue;
+    const row = p.name + "(" + p.pid + ")<-" + (names[p.ppid] || "pid") + "(" + p.ppid + ")";
+    if (seen.indexOf(row) < 0) seen.push(row);
+  }
+  return seen;
+}
+
+/** One phase: `exe` started with `args` beside the watcher; ends where `finished` holds, at the bound, or at a storm. */
+async function rnrRun(rec, leg, tag, exe, args, o) {
+  const out = path.join(LAB, "rnr-" + leg + "-" + tag + ".jsonl"), stop = out + ".stop";
+  const watcher = spawn("powershell.exe", PS_HEAD.concat([RNR_FILE(), "-Exe", o.procExe || "", "-Title", o.title, "-Product", o.product, "-Out", out,
+    "-Stop", stop, "-Drive", o.drive, "-App", o.app || "", "-Seconds", String(RNR_BOUND_S + 90)]), { windowsHide: true, stdio: "ignore" });
+  let watcherGone = false;
+  watcher.on("exit", () => { watcherGone = true; });
+  for (let i = 0; i < 20 && !fs.existsSync(out); i++) await sleep(500);
+  const t0 = Date.now(), since = new Date(t0 - 2000).toISOString();
+  const child = spawn(exe, args, { windowsHide: false, stdio: "ignore" });
+  let code = null, exited = false;
+  child.on("exit", (c) => { code = c; exited = true; });
+  child.on("error", () => { exited = true; });
+  let storm = false, finished = false;
+  while (Date.now() - t0 < RNR_BOUND_S * 1000) {
+    await sleep(1000);
+    const s = rnrRead(out), j = rnrJudge(s);
+    if (o.setupRules && (j.maxSetup >= RNR_STORM_CAP || j.maxWins >= RNR_STORM_CAP)) { storm = true; break; }
+    if (o.finished(s, exited)) { finished = true; break; }
+  }
+  const seconds = Math.round((Date.now() - t0) / 1000);
+  fs.writeFileSync(stop, "stop");
+  for (let i = 0; i < 20 && !watcherGone; i++) await sleep(500);
+  if (!watcherGone) E.killTree(watcher.pid);
+  const samples = rnrRead(out);
+  /* What is left of this phase goes by pid: the start, every process of the setup file, and the uninstaller's copies the samples saw. */
+  E.killTree(child.pid);
+  if (o.procExe) for (const p of procsOf(o.procExe)) E.killTree(p.pid);
+  const ran = {};
+  for (const s of samples) for (const p of s.procs || []) if (/^(old-uninstaller|Au_|Un_[A-Z])/i.test(p.name)) ran[p.pid] = true;
+  for (const pid of Object.keys(ran)) E.killTree(Number(pid));
+  try { fs.copyFileSync(out, path.join(OUT, path.basename(out))); } catch (e) { /* no samples written */ }
+  const j = rnrJudge(samples, { setupRules: o.setupRules, hungRule: o.hungRule });
+  rec.f(tag + "-s", seconds); rec.f(tag + "-exit", exited ? code : "running"); rec.f(tag + "-samples", j.n);
+  rec.f(tag + "-max", j.maxSetup + "/" + j.maxWins); rec.f(tag + "-series", j.series);
+  if (j.boxes.length) rec.f(tag + "-boxes", j.boxes.join(" | "));
+  if (j.pressed.length) rec.f(tag + "-pressed", j.pressed.length + ":" + j.pressed.slice(-2).join(";"));
+  if (j.pages.length) rec.f(tag + "-pages", j.pages.length + ":" + j.pages.slice(-2).join(" >> ").slice(0, 400));
+  const extra = rnrSpawners(samples, child.pid);
+  if (extra.length) rec.f(tag + "-procs", few(extra));
+  const faults = j.faults.slice();
+  const crash = exited ? rnrCrashCode(code) : "";
+  if (crash) faults.push(o.what + " ended with exception " + crash);
+  const names = [path.basename(exe), "Un_A.exe", "Au_.exe", "old-uninstaller.exe"].concat(o.procExe ? [path.basename(o.procExe)] : []);
+  const wer = rnrWer(since, names).filter((w) => w.id === 1000 || w.id === 1002 || /^0x[cC]/.test(w.code || ""));
+  if (wer.length) { rec.f(tag + "-wer", wer.map((w) => w.id + ":" + w.name + (w.code ? ":" + w.code : "")).join(",")); faults.push("Windows Error Reporting logged " + wer.map((w) => (w.id === 1002 ? "a hang of " : "a crash of ") + w.name + (w.code ? " (" + w.code + ")" : "")).join(", ")); }
+  if (j.maxWpp > 1) rec.f(tag + "-per-process", j.maxWpp);
+  if (j.hungSamples) rec.f(tag + "-hung", j.hungSamples);
+  if (storm) faults.push("a storm, cut short at " + RNR_STORM_CAP + " after " + seconds + " s");
+  else if (!finished) faults.push(o.what + " had not finished after " + RNR_BOUND_S + " s");
+  return { faults, finished, storm, code, exited, samples };
+}
+
+const RNR_PENDING = "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager";
+/** What the uninstall left, read the moment it ended, before the second install. */
+function rnrLeft(dir, prog, product) {
+  const left = [];
+  const running = prog ? procsOf(prog) : [];
+  if (running.length) left.push("the program still running (" + running.map((p) => p.pid).join(",") + ")");
+  if (dir && fs.existsSync(dir)) left.push("the install folder " + dir + " (" + (() => { try { return fs.readdirSync(dir).length; } catch (e) { return "?"; } })() + " entries)");
+  for (const k of [KU.uninstall, KM.uninstall].map(regKey)) if (present(k)) left.push("the uninstall entry " + k);
+  const installKeys = [KU.install, KM.install].map(regKey).filter(present);
+  /* Read here, not through the guard: the guard is the tested tree's own tests/install-guard.cjs, which reads only Software keys,
+     and this one read-only query is the leg's. */
+  const pendRun = spawnSync("reg", ["query", RNR_PENDING, "/v", "PendingFileRenameOperations"], { encoding: "utf8", windowsHide: true, timeout: 30000 });
+  const pend = pendRun.status === 0 ? (G.regValues(String(pendRun.stdout).split(String.fromCharCode(10)).map((l) => l.trimEnd()).filter(Boolean).join(String.fromCharCode(10))).PendingFileRenameOperations || "") : "";
+  const entries = pend ? pend.split(/\\0/).filter(Boolean) : [];
+  const naming = entries.filter((e) => (dir && e.toLowerCase().indexOf(dir.toLowerCase()) > -1) || e.toLowerCase().indexOf(String(product).toLowerCase()) > -1);
+  if (naming.length) left.push("PendingFileRenameOperations names " + naming.length + ": " + few(naming));
+  return { left, pending: entries.length, installKeys };
+}
+
+/** The program as a person leaves it after the Finish page: started by the page's Run box, or by the leg where that box started nothing. */
+async function rnrSettle(prog) {
+  for (let i = 0; i < 30 && !procsOf(prog).length; i++) await sleep(1000);
+  if (!procsOf(prog).length) {
+    const ud = path.join(process.env.APPDATA, T.packageName), docs = path.join(LAB, "app-documents");
+    fs.mkdirSync(docs, { recursive: true });
+    const args = ["--user-data-dir=" + ud], opts = { stdio: "ignore", windowsHide: false, env: Object.assign({}, process.env, { ETIUDA_TEST_DOCUMENTS: docs }) };
+    const no = E.shellLaunchRefusal(WHO, args, opts);
+    if (no) return 0; /* the program in its tray is optional: the sequence is measured without it */
+    E.shellLaunch(WHO, prog, args, opts);
+  }
+  await sleep(20000);
+  return procsOf(prog).length;
+}
+
+async function reinstallNoReboot(rec, ask) {
+  const leg = ask ? "reinstall-no-reboot-ask" : "reinstall-no-reboot";
+  const wall = E.windowWallRefusal(WHO);
+  if (wall) throw new NoVerdict("the leg opens the installer's, the uninstaller's and the program's windows and the window wall refuses: " + wall[0]);
+  let exe;
+  try { exe = tsSetup(rec); rec.f("build", "test-service"); } catch (e) { if (!(e instanceof NoVerdict)) throw e; exe = NEWER; rec.f("build", "ordinary"); rec.f("ts-why", oneLine(e.message)); }
+  const product = G.setupIdentity(exe).productName || PRODUCT;
+  let prog = "";
+  rec.after("uninstall", async () => oneLine(await uninstallUser()) + (machineDir() ? "; " + oneLine(await uninstallMachine()) : ""));
+  rec.after("program", async () => { const ps2 = prog ? procsOf(prog) : []; for (const p of ps2) E.killTree(p.pid); return "stopped " + ps2.length; });
+  const faults = [];
+  const setupDone = (s, exited) => { const last = s.slice(-2); return exited && last.length === 2 && last.every((x) => (x.setup | 0) === 0 && (x.wins | 0) === 0); };
+  const setupOpts = { title: "Setup", product, drive: "setup", procExe: exe, setupRules: true, what: "the Setup", finished: setupDone };
+
+  /* 1. the first install, through its pages */
+  const i1 = await rnrRun(rec, leg, "install1", exe, [], setupOpts);
+  faults.push(...i1.faults.map((f) => "first install: " + f));
+  const dir = userDir() || machineDir();
+  rec.f("scope", userDir() ? "user" : machineDir() ? "machine" : "-");
+  prog = dir ? path.join(dir, PRODUCT + ".exe") : "";
+  if (!prog || !fs.existsSync(prog)) {
+    if (faults.length) { rec.end(false, faults.join("; ")); return; }
+    throw new NoVerdict("the first install, driven through its pages, left no program (exit " + i1.code + "); the pages pressed are in rnr-" + leg + "-install1.jsonl");
+  }
+  /* 2. then, RNR_CYCLES times (a race wants repeats): the program as the Finish page left it, quit (main) or left running (ask), the
+     uninstall from the Apps entry through its pages, what it left, and the same Setup again through its pages. The first cycle with a
+     fault is the last, so its records are the clean evidence. */
+  let cycles = 0;
+  for (let c = 1; c <= RNR_CYCLES && !faults.length; c++) {
+    cycles = c;
+    const p = "c" + c + "-";
+    rec.f(p + "app-procs", await rnrSettle(prog));
+    if (!ask) {
+      spawnSync(prog, ["--update-close"], { stdio: "ignore", windowsHide: true, timeout: 20000 });
+      for (let i = 0; i < 20 && procsOf(prog).length; i++) await sleep(1000);
+      rec.f(p + "app-quit", procsOf(prog).length ? "still-running" : "quit");
+    }
+    const entry = valueOf(regKey(KU.uninstall), "UninstallString") || valueOf(regKey(KM.uninstall), "UninstallString");
+    const un = exeOf(entry);
+    if (!un || !fs.existsSync(un)) { faults.push("cycle " + c + ": no uninstaller named by the Apps entry (" + oneLine(entry) + ")"); break; }
+    const unArgs = entry.slice(entry.indexOf(un) + un.length + 1).trim().split(/\s+/).filter(Boolean);
+    const unDone = (smp) => { const last = smp.slice(-3); return last.length === 3 && (last[0].t | 0) >= 5 && last.every((x) => (x.wins | 0) === 0 && (x.others | 0) === 0 && (x.setup | 0) === 0); };
+    const u = await rnrRun(rec, leg, p + "uninstall", un, unArgs, { title: "Uninstall", product, drive: "uninstall", procExe: un, app: prog, setupRules: false, hungRule: true, what: "the uninstall", finished: unDone });
+    faults.push(...u.faults.map((f) => "cycle " + c + " uninstall: " + f));
+    await sleep(3000);
+    const left = rnrLeft(dir, prog, product);
+    rec.f(p + "left", left.left.length); rec.f(p + "pending-renames", left.pending); rec.f(p + "install-keys-left", left.installKeys.length);
+    faults.push(...left.left.map((f) => "cycle " + c + " left by the uninstall: " + f));
+    const i2 = await rnrRun(rec, leg, p + "install", exe, [], setupOpts);
+    faults.push(...i2.faults.map((f) => "cycle " + c + " reinstall: " + f));
+    if (!fs.existsSync(prog) && !faults.length) faults.push("cycle " + c + " reinstall: no program at " + prog);
+  }
+  rec.f("cycles", cycles + "/" + RNR_CYCLES);
+  rec.end(!faults.length, faults.length ? faults.join("; ")
+    : "installed through its pages, then " + RNR_CYCLES + " times " + (ask ? "uninstalled with the program running in its tray" : "quit and uninstalled") + " from the Apps entry and installed again through its pages without a reboot: one Setup process and one Setup window at every sample, no window stopped responding, no exception, each phase within " + RNR_BOUND_S + " s, nothing left between");
+}
+
 /* ---- the run ------------------------------------------------------------------------------------------------------- */
 
 function record(name) {
@@ -1792,7 +2151,8 @@ function record(name) {
 const LEGS = { "all-upgrade": allUpgrade, "running-1618": running1618, "system-bare": systemBare, "locked-1618": locked1618, "all-move": allMove, "all-space-d": allSpaceD,
   "system-push": systemPush, "ext-claimed": extClaimed, "ts-cycle": tsCycle, "ts-uninstall": tsUninstall, "shipped-detect": shippedDetect, "nonpersistent": nonPersistent, "net-hosts": netHosts,
   "short-stage": shortStage, "old-copy-kept": oldCopyKept, "pre-own-survives": preOwnSurvives, "foreign-folder-refused": foreignFolderRefused,
-  "per-user-at-sign-in": perUserAtSignIn, "pf-dotdot": pfDotdot, "uninstall-data": uninstallData };
+  "per-user-at-sign-in": perUserAtSignIn, "pf-dotdot": pfDotdot, "uninstall-data": uninstallData,
+  "reinstall-no-reboot": (rec) => reinstallNoReboot(rec, false), "reinstall-no-reboot-ask": (rec) => reinstallNoReboot(rec, true) };
 
 /* The newer setup, built once from this tree under the test identity, as the marker builds it. */
 const early = legPreflight();
