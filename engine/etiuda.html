@@ -3744,6 +3744,7 @@ details.acc>summary{list-style:none;display:flex;align-items:center;gap:8px;padd
   border-radius:7px;cursor:default;user-select:none}
 details.acc>summary::-webkit-details-marker{display:none}
 details.acc>summary:hover,details.acc>summary:focus-visible{background:var(--accent-soft)}
+.about-in details.acc>summary:hover,.about-in details.acc>summary:focus-visible{background:none} /* plant:about-no-hover-mark */
 .acc-tw{flex:0 0 auto;color:var(--dim);transition:transform var(--m-move) var(--m-ease)}
 details.acc[open]>summary .acc-tw{transform:rotate(90deg)}
 .acc-title{font-family:var(--sans)}
@@ -5116,6 +5117,7 @@ body.e-lanes #pillsSlot{display:none}
   color:var(--dim);opacity:.13}
 /* Light ink on a light canvas needs less alpha still to sit at the same perceived depth. */
 :root[data-theme=light] #sampleMark b{opacity:.11}
+body.screen-on #sampleMark{display:none} /* plant:sample-mark-chat-only */
 /* ---------- Motion & numerals ---------- */
 /* Colour-only, at the tone tier - these fire on hover with the pointer already moving. Transform
    and layout are deliberately NOT transitioned: drag, the FLIP reorders and the pill bar
@@ -8542,10 +8544,6 @@ What is typed here stays in this browser.`;
     "After each reply sent, up to four that can follow wait one key each: the catalog's own first, then those this desk has learnt.": "Po każdej wysłanej odpowiedzi czekają do czterech następnych, każda pod własnym klawiszem: najpierw te z katalogu, potem te z praktyki tego stanowiska.",
     "Etiuda End-User Licence Agreement": "Umowa licencyjna Etiudy",
     "Read the licence": "Przeczytaj umowę",
-    "Earlier versions of Etiuda": "Poprzednie wersje Etiudy",
-    "{VERSION}, built on {DATE}": "{VERSION}, z {DATE}",
-    "Up to 1.16.7.": "Do wersji 1.16.7.",
-    "Etiuda as a single file, opened in a web browser, under the MIT licence. The last of them, 1.16.7, still opens at etiuda.dev/v1.": "Etiuda w jednym pliku, otwierana w przeglądarce, na licencji MIT. Ostatnia z nich, 1.16.7, wciąż otwiera się pod adresem etiuda.dev/v1.",
     "about␟Back": "Wróć",
     "Toggle language": "Przełącz język",
     "Next tab": "Następna rozmowa",
@@ -9964,7 +9962,7 @@ What is typed here stays in this browser.`;
     "Etiuda Studio's trial · until {STUDIO_END}": "Okres próbny Etiudy Studio · do {STUDIO_END}",
     "The Etiuda Studio trial on this account covers Etiuda too, until {STUDIO_END}.": "Okres próbny Etiudy Studio na tym koncie obejmuje także Etiudę, do {STUDIO_END}.",
     "Own licence · paid until {ENDS}": "Własna licencja · opłacona do {ENDS}",
-    "This account's own licence, paid until {ENDS}, on up to three computers.": "Własna licencja tego konta, opłacona do {ENDS}, najwyżej na trzech komputerach.",
+    "This account's own licence, on up to three computers.": "Własna licencja tego konta, najwyżej na trzech komputerach.",
     "Team's licence · until {ENDS}": "Licencja zespołu · do {ENDS}",
     "A seat on the team {TEAM}; it renews by itself, and the team's licence runs until {ENDS}.": "Miejsce w zespole: {TEAM}; odnawia się samo, a licencja zespołu obowiązuje do {ENDS}.",
     "A seat on a team; it renews by itself, and the team's licence runs until {ENDS}.": "Miejsce w zespole; odnawia się samo, a licencja zespołu obowiązuje do {ENDS}.",
@@ -13002,7 +13000,7 @@ What is typed here stays in this browser.`;
     E_VERSION: () => E_VERSION
   });
   var E_VERSION = "2.0.0-dev";
-  var E_BUILT = "2026-11-26";
+  var E_BUILT = "2026-11-29";
 
   // src/modules/affinity.js
   var affinity_exports = {};
@@ -13355,6 +13353,7 @@ What is typed here stays in this browser.`;
     cancelTabRename: () => cancelTabRename,
     clearTabRename: () => clearTabRename,
     closeActiveTab: () => closeActiveTab,
+    closeAllScreenTabs: () => closeAllScreenTabs,
     closeAllTabs: () => closeAllTabs,
     closeOtherTabs: () => closeOtherTabs,
     closeTabById: () => closeTabById,
@@ -13419,7 +13418,7 @@ What is typed here stays in this browser.`;
     "expand": '<path d="M14.5 4.5h6v6M20.5 4.5l-6 6M10.5 20.5h-6v-6M4.5 20.5l6-6"/>',
     "refresh": '<path d="M20.5 12.5a8 8 0 1 1-2.3-5.7L20.5 9M20.5 4.5v4.5h-4.5"/>',
     "intents": '<path d="M4.5 10.5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-5l-3 3v-3a2 2 0 0 1-2-2zM9.5 8.5v-2a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>',
-    "categories": '<path d="M4.5 18.5h16M6.5 18.5v-7a2 2 0 0 1 2-2h1a2 2 0 0 1 2 2v7M13.5 18.5v-11a2 2 0 0 1 2-2h1a2 2 0 0 1 2 2v11"/>',
+    "tag": '<path d="M4.5 11.2V6.5a2 2 0 0 1 2-2h4.7a2 2 0 0 1 1.4.6l7.2 7.2a2 2 0 0 1 0 2.8l-4.7 4.7a2 2 0 0 1-2.8 0L5.1 12.6a2 2 0 0 1-.6-1.4zM8.5 8.5h.01"/>',
     "note": '<path d="M4.5 6.5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8l-6 6h-8a2 2 0 0 1-2-2zM20.5 14.5h-4a2 2 0 0 0-2 2v4"/>',
     "cards": '<rect x="4.5" y="9.5" width="14" height="11" rx="2"/><path d="M7.5 6.5h11a2 2 0 0 1 2 2v9"/>',
     "desks": '<rect x="4.5" y="8.5" width="12" height="8" rx="2"/><path d="M10.5 16.5v4M7.5 20.5h6M8.5 8.5v-2a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-2"/>',
@@ -15016,15 +15015,20 @@ What is typed here stays in this browser.`;
   function escapeHeld(on) {
     escHeldNow = !!on;
   }
+  function closeAllScreenTabs() {
+    if (!screens.length) return false;
+    screens.filter((id) => id !== screenOn).forEach(closeScreenTab);
+    if (screenOn) closeScreenTab(screenOn);
+    return true;
+  }
   function escCloseAllTabsStep() {
     snapshotActiveTab();
     if (tabs.length <= 1 && !tabHasWork(tabs[0])) {
       tabWipeArmedAt = 0;
       return false;
     }
-    if (escHeldNow) return false;
     const now = Date.now();
-    if (now - tabWipeArmedAt > TOAST_MS || toastSerial !== tabWipeToast) {
+    if (!escHeldNow && (now - tabWipeArmedAt > TOAST_MS || toastSerial !== tabWipeToast)) {
       toast("Press Esc again to close all tabs");
       tabWipeArmedAt = now;
       tabWipeToast = toastSerial;
@@ -30087,7 +30091,6 @@ What is typed here stays in this browser.`;
   // src/modules/about.js
   var about_exports = {};
   __export(about_exports, {
-    aboutEarlierHtml: () => aboutEarlierHtml,
     aboutPageHtml: () => aboutPageHtml,
     openAbout: () => openAbout
   });
@@ -30104,9 +30107,6 @@ What is typed here stays in this browser.`;
     { title: "The timeline.", body: "Space turns from the cards to the timeline of the conversation in front: what has been sent, the last reply whole, and what can follow it. Space again brings the cards back." },
     { title: "Next replies on {KEY1} to {KEY4}.", body: "After each reply sent, up to four that can follow wait one key each: the catalog's own first, then those this desk has learnt." }
   ];
-  var ABOUT_EARLIER = [
-    { items: [{ title: "Up to 1.16.7.", body: "Etiuda as a single file, opened in a web browser, under the MIT licence. The last of them, 1.16.7, still opens at etiuda.dev/v1." }] }
-  ];
   function aboutDay(iso) {
     const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(String(iso || ""));
     if (!m) return "";
@@ -30120,9 +30120,6 @@ What is typed here stays in this browser.`;
   function aboutItemHtml(it) {
     const keyed = t(it.title).split("{KEY1}").join(formatActionChord("nextCopy1")).split("{KEY4}").join(formatActionChord("nextCopy4"));
     return "<li><b>" + esc(keyed) + "</b> " + esc(t(it.body)) + "</li>";
-  }
-  function aboutEarlierHtml(list2) {
-    return list2.map((r) => (r.v ? '<p class="about-h" role="heading" aria-level="3">' + esc(t("{VERSION}, built on {DATE}").split("{VERSION}").join(r.v).split("{DATE}").join(aboutDay(r.built))) + "</p>" : "") + '<ul class="about-new" data-i18n-skip>' + r.items.map(aboutItemHtml).join("") + "</ul>").join("");
   }
   function aboutCredit(lang2) {
     const maker = esc(MAKER[lang2] || MAKER.en).split("{STARDUST}").join('<a href="' + STARDUST_URL + '" target="_blank" rel="noopener">Stardust</a>');
@@ -30140,7 +30137,7 @@ What is typed here stays in this browser.`;
     const lang2 = uiLang(), day = aboutDay(E_BUILT);
     const cap = esc(t("the version on this computer")) + (day ? "<br>" + esc(t("Built on {DATE}").split("{DATE}").join(day)) : "") + (up && up.lines && up.lines[1] ? "<br>" + esc(up.lines[1]) : "");
     const see = up && up.offer ? '<button type="button" class="btn about-see" id="setUpdateSee" data-e-open="update" title="' + esc(t("Opens the page of this release")) + '">' + esc(t("See what's new")) + "</button>" : "";
-    return '<div class="about-in" data-i18n-skip><div class="about-top"><span class="brand-tile about-tile" aria-hidden="true">' + TILE_MARK + '</span><span class="about-name">Etiuda</span></div><div class="about-ver"><span class="about-num">' + esc(E_VERSION) + '</span><span class="about-cap">' + cap + "</span>" + see + '</div><p class="about-h" role="heading" aria-level="3">' + esc(t("New in this version")) + '</p><ul class="about-new">' + ABOUT_NEW.map(aboutItemHtml).join("") + "</ul>" + accHtml("about-earlier", t("Earlier versions of Etiuda"), aboutEarlierHtml(ABOUT_EARLIER)) + accHtml("about-licence", t("Etiuda End-User Licence Agreement"), aboutLegalHtml(), TERMS[lang2] || TERMS.en) + '<p class="about-credit">' + aboutCredit(lang2) + "</p></div>";
+    return '<div class="about-in" data-i18n-skip><div class="about-top"><span class="brand-tile about-tile" aria-hidden="true">' + TILE_MARK + '</span><span class="about-name">Etiuda</span></div><div class="about-ver"><span class="about-num">' + esc(E_VERSION) + '</span><span class="about-cap">' + cap + "</span>" + see + '</div><p class="about-h" role="heading" aria-level="3">' + esc(t("New in this version")) + '</p><ul class="about-new">' + ABOUT_NEW.map(aboutItemHtml).join("") + "</ul>" + accHtml("about-licence", t("Etiuda End-User Licence Agreement"), aboutLegalHtml(), TERMS[lang2] || TERMS.en) + '<p class="about-credit">' + aboutCredit(lang2) + "</p></div>";
   }
   function openAbout() {
     hooks.openSettings("about");
@@ -31147,7 +31144,7 @@ What is typed here stays in this browser.`;
       const studioAt = dayAt(ds.studioEnd || ds.ends);
       return ["", desk ? fill2(t("Etiuda's own fourteen days ended on {DESK_END}. The Etiuda Studio trial on this account began later and covers Etiuda too, until {STUDIO_END}."), { "{DESK_END}": desk, "{STUDIO_END}": studioAt }) : fill2(t("The Etiuda Studio trial on this account covers Etiuda too, until {STUDIO_END}."), { "{STUDIO_END}": studioAt })];
     }
-    if (ds.state === "working" && ds.seatOn === "own") return ["", fill2(t("This account's own licence, paid until {ENDS}, on up to three computers."), { "{ENDS}": ends })];
+    if (ds.state === "working" && ds.seatOn === "own") return ["", t("This account's own licence, on up to three computers.")];
     if (ds.state === "working" && ds.seatOn === "team") {
       const team = signinTeam(), teamName = team ? team.team : "";
       return ["", teamName ? fill2(t("A seat on the team {TEAM}; it renews by itself, and the team's licence runs until {ENDS}."), { "{TEAM}": teamName, "{ENDS}": ends }) : fill2(t("A seat on a team; it renews by itself, and the team's licence runs until {ENDS}."), { "{ENDS}": ends })];
@@ -32149,7 +32146,7 @@ What is typed here stays in this browser.`;
     join: "desks",
     picker: "expand",
     rail: "intents",
-    pills: "categories",
+    pills: "tag",
     tour: "forward",
     about: "about"
   };
@@ -46111,6 +46108,7 @@ What is typed here stays in this browser.`;
         return true;
       }
       if (id === "escape" || id === "escapeHeld") {
+        if (id === "escapeHeld" && closeAllScreenTabs()) return true;
         if (notePaneOpen && notePaneOpen()) {
           closeNotePane();
           return true;

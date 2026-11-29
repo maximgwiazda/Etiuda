@@ -517,7 +517,7 @@ function deskDoorLines(ds){
     return ["", desk ? fill(t("Etiuda's own fourteen days ended on {DESK_END}. The Etiuda Studio trial on this account began later and covers Etiuda too, until {STUDIO_END}."), {"{DESK_END}":desk, "{STUDIO_END}":studioAt})
       : fill(t("The Etiuda Studio trial on this account covers Etiuda too, until {STUDIO_END}."), {"{STUDIO_END}":studioAt})];
   }
-  if(ds.state==="working" && ds.seatOn==="own") return ["", fill(t("This account's own licence, paid until {ENDS}, on up to three computers."), {"{ENDS}":ends})];
+  if(ds.state==="working" && ds.seatOn==="own") return ["", t("This account's own licence, on up to three computers.")];
   if(ds.state==="working" && ds.seatOn==="team"){
     const team=signinTeam(), teamName=team ? team.team : "";
     return ["", teamName ? fill(t("A seat on the team {TEAM}; it renews by itself, and the team's licence runs until {ENDS}."), {"{TEAM}":teamName, "{ENDS}":ends})

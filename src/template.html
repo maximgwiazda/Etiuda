@@ -3744,6 +3744,7 @@ details.acc>summary{list-style:none;display:flex;align-items:center;gap:8px;padd
   border-radius:7px;cursor:default;user-select:none}
 details.acc>summary::-webkit-details-marker{display:none}
 details.acc>summary:hover,details.acc>summary:focus-visible{background:var(--accent-soft)}
+.about-in details.acc>summary:hover,.about-in details.acc>summary:focus-visible{background:none} /* plant:about-no-hover-mark */
 .acc-tw{flex:0 0 auto;color:var(--dim);transition:transform var(--m-move) var(--m-ease)}
 details.acc[open]>summary .acc-tw{transform:rotate(90deg)}
 .acc-title{font-family:var(--sans)}
@@ -5116,6 +5117,7 @@ body.e-lanes #pillsSlot{display:none}
   color:var(--dim);opacity:.13}
 /* Light ink on a light canvas needs less alpha still to sit at the same perceived depth. */
 :root[data-theme=light] #sampleMark b{opacity:.11}
+body.screen-on #sampleMark{display:none} /* plant:sample-mark-chat-only */
 /* ---------- Motion & numerals ---------- */
 /* Colour-only, at the tone tier - these fire on hover with the pointer already moving. Transform
    and layout are deliberately NOT transitioned: drag, the FLIP reorders and the pill bar

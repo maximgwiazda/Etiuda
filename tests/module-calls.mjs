@@ -5268,14 +5268,14 @@ const CARD_B = {
     check("search-box.js", "1012k3 Ctrl+C in the search box copies the marked reply where nothing in the box is selected, as Enter does; a selection, or no reply marked, keeps the key's own meaning",
       () => eq([sel, caret, blurred, unmarked].join("|"), "0|!s1|true|1"));
 
-    /* 1012k4: the search box's own door to the ladder tells a held Escape apart too (Clément's read, hole 4) */
+    /* 1012k4: the search box's own door to the ladder tells a held Escape apart too (Clément's read, hole 4); it closes every conversation, as the shortcut does */
     box.value = "";
     start([["dp-a", "Anna"], ["dp-b", "Bartek"]], "dp-b");
     toastEl.textContent = ""; toastEl.innerHTML = ""; toastEl.classList.remove("show");
     for (let i = 0; i < 4; i++) inBox({ key: "Escape", code: "Escape", repeat: true });
     const boxHeld = [strip(), String(toastEl.textContent || toastEl.innerHTML)].join("/");
-    check("search-box.js", "1012k4 four held Escapes in the search box neither ask nor close a conversation",
-      () => eq(boxHeld, "dp-a:Anna,dp-b:Bartek/"));
+    check("search-box.js", "1129n6d four held Escapes in the search box close every conversation at once and ask nothing, leaving one cleared tab (1012k4 was: four held Escapes in the search box neither ask nor close a conversation)",
+      () => eq(boxHeld, "dp-a:/All tabs closed"));
 
     /* 1012k5: Shift+Enter in the search box with text sets a free-text intent, clears the box and blurs it */
     copied.length = 0;

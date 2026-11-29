@@ -25,17 +25,13 @@ const TERMS={en:"Free for your own affairs; at work, each person has a subscript
 /* The end-user agreement, the installer's own text: tools/build.mjs writes each file over its
    placeholder. A language without a key reads English. */
 const EULA={en:"@EULA_EN@", pl:"@EULA_PL@"};
-/* WHAT THIS VERSION BROUGHT, then what each earlier one did, newest first. A version's list is
-   written for it before it ships and moves to ABOUT_EARLIER with the next, taking its number as `v`
-   and its build's day as `built`. {KEY1} and {KEY4} are the live bindings, so a rebound key reads true. */
+/* WHAT THIS VERSION BROUGHT. A version's list is written for it before it ships. {KEY1} and {KEY4} are the
+   live bindings, so a rebound key reads true. */
 const ABOUT_NEW=[
   {title:"The team's catalog in editions.", body:"When the catalog changes, the desk offers the new edition and shows, card by card, what changed, before anything is loaded."},
   {title:"Signed by the team's lead.", body:"A desk that joins a team keeps its lead's key and checks every later edition against it, and a file changed after signing never goes unnoticed."},
   {title:"The timeline.", body:"Space turns from the cards to the timeline of the conversation in front: what has been sent, the last reply whole, and what can follow it. Space again brings the cards back."},
   {title:"Next replies on {KEY1} to {KEY4}.", body:"After each reply sent, up to four that can follow wait one key each: the catalog's own first, then those this desk has learnt."}
-];
-const ABOUT_EARLIER=[
-  {items:[{title:"Up to 1.16.7.", body:"Etiuda as a single file, opened in a web browser, under the MIT licence. The last of them, 1.16.7, still opens at etiuda.dev/v1."}]}
 ];
 /* A day as the interface's language writes it, empty for anything that is not a date, which is the
    source before a build has stamped it. */
@@ -51,12 +47,6 @@ function aboutDay(iso){
 function aboutItemHtml(it){
   const keyed=t(it.title).split("{KEY1}").join(formatActionChord("nextCopy1")).split("{KEY4}").join(formatActionChord("nextCopy4"));
   return '<li><b>'+esc(keyed)+'</b> '+esc(t(it.body))+'</li>';
-}
-/** The Earlier versions page: a version headed by its number and its day, the 1.x line on its own. */
-function aboutEarlierHtml(list){
-  return list.map(r=>(r.v ? '<p class="about-h" role="heading" aria-level="3">'+esc(t("{VERSION}, built on {DATE}").split("{VERSION}").join(r.v)
-      .split("{DATE}").join(aboutDay(r.built)))+'</p>' : "")
-    +'<ul class="about-new" data-i18n-skip>'+r.items.map(aboutItemHtml).join("")+'</ul>').join("");
 }
 /* The credit: copyright and the trademark notice, the licensor, then the maker line, whose {STARDUST} becomes the link. */
 function aboutCredit(lang){
@@ -75,7 +65,7 @@ function aboutLegalHtml(){
   }).join("")+'</div>';
 }
 /* ABOUT IS A PAGE OF SETTINGS' ABOUT CATEGORY, not a window: the mark and name, the version with its build day (and, where an update is
-   offered, See what's new at the end of that row), what is new, Earlier versions and the licence folded open in place, and the credit.
+   offered, See what's new at the end of that row), what is new and the licence folded open in place, and the credit.
    `up` is update-offer.js updateAbout's answer, null in a browser. */
 function aboutPageHtml(up){
   const lang=uiLang(), day=aboutDay(E_BUILT);
@@ -88,7 +78,6 @@ function aboutPageHtml(up){
     +'<div class="about-ver"><span class="about-num">'+esc(E_VERSION)+'</span><span class="about-cap">'+cap+'</span>'+see+'</div>'
     +'<p class="about-h" role="heading" aria-level="3">'+esc(t("New in this version"))+'</p>'
     +'<ul class="about-new">'+ABOUT_NEW.map(aboutItemHtml).join("")+'</ul>'
-    +accHtml("about-earlier", t("Earlier versions of Etiuda"), aboutEarlierHtml(ABOUT_EARLIER))
     +accHtml("about-licence", t("Etiuda End-User Licence Agreement"), aboutLegalHtml(), TERMS[lang]||TERMS.en)
     +'<p class="about-credit">'+aboutCredit(lang)+'</p></div>';
 }
@@ -96,7 +85,6 @@ function aboutPageHtml(up){
 function openAbout(){ hooks.openSettings("about"); }
 
 export {
-  aboutEarlierHtml,
   aboutPageHtml,
   openAbout
 };

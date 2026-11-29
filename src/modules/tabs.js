@@ -846,18 +846,24 @@ function askClose(answer){
   });
   try{ el.querySelector("#eCloseStay").focus({preventScroll:true}); }catch(_){}
 }
-/* A HELD ESCAPE NEITHER ASKS NOR WIPES: key repeat climbed from the first rung to every conversation gone in under a
-   second. The two doors to the ladder say whether the press is a repeat (escapeHeld) before they climb. */
+/* A HELD ESCAPE CLOSES EVERY TAB AT ONCE and asks nothing, down to one cleared tab; Ctrl+Shift+T brings them back. The two
+   doors to the ladder say whether the press is a repeat (escapeHeld) before they climb. */
 let escHeldNow=false;
 function escapeHeld(on){ escHeldNow=!!on; }
+/* Every screen tab goes, those behind the one in front first so that only the front one returns to a conversation. */
+function closeAllScreenTabs(){
+  if(!screens.length) return false;
+  screens.filter(id=>id!==screenOn).forEach(closeScreenTab);
+  if(screenOn) closeScreenTab(screenOn);
+  return true;
+}
 function escCloseAllTabsStep(){
   snapshotActiveTab();
   if(tabs.length<=1 && !tabHasWork(tabs[0])){ tabWipeArmedAt=0; return false; }
-  if(escHeldNow) return false;
   const now=Date.now();
   /* THE ASKING TOAST IS THE WINDOW. Time alone let a second Escape land on a message that
      had already been replaced by another, wiping every tab with nothing on screen asking. */
-  if(now-tabWipeArmedAt>TOAST_MS || toastSerial!==tabWipeToast){
+  if(!escHeldNow && (now-tabWipeArmedAt>TOAST_MS || toastSerial!==tabWipeToast)){
     toast("Press Esc again to close all tabs");
     tabWipeArmedAt=now; tabWipeToast=toastSerial;
     return true;
@@ -1875,7 +1881,7 @@ export {
   tabSaveTimer,
   tabInsertAnimating,
   turnScreenTabToCards,
-  TAB_FLOOR_W, reopenClosedTab, closeAllTabs, escapeHeld, askClose, closeTabById, closeOtherTabs, closedTabCount, activeTabName,
+  TAB_FLOOR_W, reopenClosedTab, closeAllTabs, closeAllScreenTabs, escapeHeld, askClose, closeTabById, closeOtherTabs, closedTabCount, activeTabName,
   beginTabRename, finishTabRename, cancelTabRename, clearTabRename, moveTab, getTabOrder, tabOrder,
   drawTabList, syncTabList, openTabList, closeTabList, wireTabListBeforeOpen
 };
