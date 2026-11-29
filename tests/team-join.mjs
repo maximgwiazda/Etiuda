@@ -1457,13 +1457,13 @@ try {
       unline: "This desk is on another team, and keeps to one team at a time. It leaves that team first, then joins Nia Pell's team.",
       "on-team": "This desk is on another team, and keeps to one team at a time. The invitation was not used, and nothing changed.",
       "team-policy": "The organisation's IT sets this desk's team, so this desk stays on it. The invitation was not used, and nothing changed.",
-      leaving: "This desk has left its old team and is still taking back its request to it. Once that is done, open this invitation again." },
+      leaving: "This desk's request to its current team has not been taken back at the relay yet. Once it has, open this invitation again." },
     pl: { title: "Opuścić zespół osoby Ada Quay i dołączyć do tego zespołu?", line: "To stanowisko jest w zespole osoby Ada Quay i należy do jednego zespołu naraz. Najpierw opuści tamten zespół, potem dołączy do zespołu osoby Nia Pell.",
       act: "Opuść i dołącz", untitled: "Opuścić obecny zespół i dołączyć do tego?",
       unline: "To stanowisko jest w innym zespole i należy do jednego zespołu naraz. Najpierw opuści tamten zespół, potem dołączy do zespołu osoby Nia Pell.",
       "on-team": "To stanowisko jest w innym zespole i należy do jednego zespołu naraz. Zaproszenia nie użyto i nic się nie zmieniło.",
       "team-policy": "Zespół tego stanowiska ustawia dział IT organizacji, więc stanowisko w nim zostaje. Zaproszenia nie użyto i nic się nie zmieniło.",
-      leaving: "To stanowisko opuściło poprzedni zespół i jeszcze cofa swoją prośbę do niego. Gdy to się skończy, proszę otworzyć to zaproszenie ponownie." },
+      leaving: "Prośba tego stanowiska do obecnego zespołu nie została jeszcze cofnięta w przekaźniku. Gdy to się stanie, proszę otworzyć to zaproszenie ponownie." },
   };
   async function oneTeamPage(M) {
     const out = { note: [], ok: true };
