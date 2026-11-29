@@ -1063,10 +1063,11 @@ function syncNow(){
   try{ return syncRead(h.storeState()); }catch(e){ return syncRead(null); }
 }
 /* The reason a folder could not be reached that the person cannot mend, in the copywriter's words. "no-drive" is OneDrive missing on
-   Microsoft and Drive switched off on Google; "consent" the organisation's refusal; "" a system that seals nothing for real. A folder
+   Microsoft and Drive switched off on Google; "app" Drive not yet switched on for Etiuda itself; "consent" the organisation's refusal; "" a system that seals nothing for real. A folder
    consent never given is the row's "ungiven"; a reason not named here is read as the provider's refusal, retried at each renewal. */
 function syncWhyWords(why, provider){
   if(why==="no-drive") return provider==="google" ? t("your organisation has switched off Google Drive for it") : t("the account has no OneDrive");
+  if(why==="app") return provider==="google" ? t("Google Drive is not yet switched on for Etiuda") : t("OneDrive is not yet switched on for Etiuda");
   if(why==="full") return t("the account's storage is full");
   if(why==="consent") return t("your organisation has not allowed it; its IT department decides");
   if(why==="") return t("this computer cannot keep it locked for this Windows account");
@@ -1080,6 +1081,9 @@ function syncMarkWords(why, provider){
 }
 /* The row's line, beside the feature's name; "alone", the bubble's, which names it. */
 function syncUnavailable(why, provider, alone){
+  /* Etiuda's own side, not the account's: said without "on this account". */
+  if(why==="app") return named(alone ? t("Sync across computers is not available yet: {REASON}. Everything works on this computer as before, and Etiuda tries again each time it opens, and about once a day while it stays open.")
+    : t("Not available yet: {REASON}. Everything works on this computer as before, and Etiuda tries again each time it opens, and about once a day while it stays open."),"{REASON}",syncWhyWords(why, provider));
   return named(alone ? t("Sync across computers is not available on this account: {REASON}. Everything works on this computer as before.")
     : t("Not available on this account: {REASON}. Everything works on this computer as before."),"{REASON}",syncWhyWords(why, provider));
 }
@@ -1155,7 +1159,7 @@ function syncChoiceNotice(choice, view){
   if(choice!=="mine" && choice!=="start" && choice!=="kept") return;
   /* Sync not on after the answer (turned off here, or the folder not yet allowed): nothing says it syncs or that the account's content
      is here; Start's notice keeps what was set aside and its button. */
-  const off=!!view && view.shown===true && view.on===false;
+  const off=!!view && view.shown===true && (view.on===false || view.line==="unavailable");
   if(off && choice==="mine") return; /* plant:choice-off */
   const btn=$("#signinBtn");
   if(!btn || !btn.getClientRects().length) return;
@@ -1169,6 +1173,7 @@ function syncChoiceNotice(choice, view){
   const d=syncNoticeBubble("eSyncChoiceNote", head, tail, ()=>$("#signinBtn"), true, ()=>{
     const said=document.getElementById("eSyncSaid"); if(said) hangBubble(said, ()=>$("#signinBtn"));
   }, extra);
+  d.dataset.choice=off ? "off" : choice;
   const said=document.getElementById("eSyncSaid"); if(said) hangBubble(said, d);
 }
 function syncAnswer(choice){
@@ -1250,6 +1255,10 @@ function syncSay(s){
   }
   if(wantAsk) askSyncWhose();
   if(!wantSay) return;
+  /* Not available after all: a standing notice that says it syncs is taken back before the reason is said. */
+  const note=s.say!=="on" ? document.getElementById("eSyncChoiceNote") : null;
+  if(note && note.dataset.choice==="mine") note.remove();
+  else if(note && note.dataset.choice==="start") syncChoiceNotice("start", s);
   const words=s.say==="on" ? t("Your catalogs, edits and settings now follow you to every computer you sign in on. You can turn this off in Account.")
     : syncUnavailable(s.say, signinV.signedIn, true);
   const i=words.indexOf(". ");

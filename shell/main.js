@@ -10092,7 +10092,8 @@ async function signinRun(io, p, deskKey, now, access) {
   let pending = null;
   const loop = await io.listen(kind => io.page(kind), query => signinOurs(query, pending)); /* plant:loop-takes */
   try {
-    const folder = io.store === true && (io.folderWith === true || !signinFolderApart(p.id)) ? signinFolderScope(p.id, access) : ""; /* folderWith: the switch's own consent sign-in (storeConsentSignin) */
+    /* folderWith: the switch's own consent sign-in (storeConsentSignin); folderFirst: a Google press on a desk that has heard the offer. */
+    const folder = io.folderFirst === true || (io.store === true && (io.folderWith === true || !signinFolderApart(p.id))) ? signinFolderScope(p.id, access) : ""; /* plant:folder-first-run */
     pending = signinAuthorize(p, loop.port, deskKey, io.rand, access, folder);
     if (io.hint) pending.url = signinHinted(pending.url, io.hint);
     let opened = false;
@@ -10171,7 +10172,8 @@ async function signinFolderAsk(io, p, loop, deskKey, got, now) {
     try { res = await io.tokenAsk(at, signinRefreshForm(p, got.refreshToken, "", scope)); } catch { res = null; }
     if (res && res.status === 200) { signinFolderTake(io, res, p.id, now()); return ""; } /* plant:folder-quiet */
   }
-  const c = signinClaims(got.idToken) || {}, hint = typeof c.preferred_username === "string" && c.preferred_username.length <= 256 ? c.preferred_username : "";
+  const c = signinClaims(got.idToken) || {}, named = typeof c.preferred_username === "string" ? c.preferred_username : typeof c.email === "string" ? c.email : ""; /* plant:folder-hint-email */
+  const hint = named.length <= 256 ? named : "";
   const pending = signinFolderAuthorize(p, loop.port, deskKey, io.rand, scope, hint);
   const again = signinPageOk(pending.url) && typeof loop.onward === "function" ? loop.onward(pending.url, query => signinOurs(query, pending), SIGNIN_WAIT_MS) : null; /* plant:folder-onward */
   if (!again) return "";
@@ -10906,6 +10908,7 @@ function signinFileRead(text, packed) {
   if (/^[0-9a-f]{64}$/.test(String(d.out))) out.out = String(d.out); /* plant:out-kept */
   /* A sign-in the service refused for a managed tenant keeps no seat, but the desk remembers it offers nothing to buy (signinTake). */
   if (d.licenceManaged === true) out.licenceManaged = true;
+  if (d.storeHeard === true) out.storeHeard = true; /* plant:heard-file */
   return out;
 }
 /* THE FILE'S MARK: as signin.json is written this desk's key signs the certificate's signature, the code and the revocation list the
@@ -10944,7 +10947,7 @@ function signinFileHeld(store, text, deskKey) {
 function signinFileText(s) {
   const revoked = signinRevokedNext(s.revoked || null, s.held ? s.held.revoked : null);
   return JSON.stringify(Object.assign({ format: 2, held: s.held ? Object.assign({}, s.held, { revoked: undefined }) : null }, s.out ? { out: s.out } : {},
-    revoked ? { revoked } : {}, s.licenceManaged ? { licenceManaged: true } : {}), null, 1) + "\n";
+    revoked ? { revoked } : {}, s.licenceManaged ? { licenceManaged: true } : {}, (s.held ? s.held.storeOffer === true : s.storeHeard === true) ? { storeHeard: true } : {}), null, 1) + "\n";
 }
 
 /* The sign-in's wiring: the person's click, the browser, the service, seat.json, the quiet renewal and what the page is told.
@@ -11520,7 +11523,9 @@ ipcMain.handle("etiuda:signin", async (e, provider) => {
   /* The folder's token the run hands is kept only once this sign-in is taken, so a refused account's never stands for the seated one. */
   let folderGot = null;
   const run = { loop: null, provider: p.id, url: "" }, io = Object.assign(signinIo(run), { folderToken: t => { folderGot = t; } });
-  if (storeOn() && signinFolderApart(p.id)) run.landMs = SIGNIN_FOLDER_LAND_MS; /* plant:folder-land-ms */
+  /* Google's folder asked with the sign-in, one consent, where sync may be on and this desk has heard the service offer it. */
+  io.folderFirst = p.id === "google" && storeOn() && signinStoreHeard(st); /* plant:folder-first */
+  if (storeOn() && signinFolderApart(p.id) && !io.folderFirst) run.landMs = SIGNIN_FOLDER_LAND_MS; /* plant:folder-land-ms */
   signinBusy = run;
   signinSaid = "";
   tellSignin();
@@ -11549,7 +11554,7 @@ ipcMain.handle("etiuda:signin", async (e, provider) => {
       if ((ans.ok || ans.reason === "full") && typeof signinNameTake === "function") signinNameTake(got.idToken);
       if (ans.ok && ans.cert) {
         storeEndAgain().catch(() => false); storeLeaveNow(null);
-        if (io.store === true && signinFolderApart(p.id)) signinFolderAfter(run, io, p, me.key, got); else storeTurn();
+        if (io.store === true && signinFolderApart(p.id) && !io.folderFirst) signinFolderAfter(run, io, p, me.key, got); else storeTurn();
       } /* plant:store-signin */
       signinSaid = ans.ok ? "signin-done" : ans.reason;
       /* Signed out of the account it had, the service then unreached for this one: said as its own moment, not as nothing changed. */
@@ -11605,6 +11610,7 @@ function signinLeave(s, me, sent) {
   if (s.held && me && signinTeamHere()) {
     try { unlinkOwn(path.join(catalogFolder(), "desks", me.id, SEAT_NAME)); } catch { /* not written, or the folder is away */ } /* plant:signout-unlink-own */
   }
+  if (s.held) s.storeHeard = s.held.storeOffer === true; /* plant:heard-leave */
   s.held = null;
   if (typeof signinNameForget === "function") signinNameForget(); /* plant:name-forget-leave */
   if (typeof signinRelaySeatClear === "function") signinRelaySeatClear("out"); /* plant:relay-seat-leave */
@@ -11871,6 +11877,9 @@ function storeOn() { return storePolicyNow().on === true; }
 /* Whether the licence service offers this account a store (signinAnswerBody's storeOffer, kept with the seat): without it sync asks the
    provider nothing, looks at nothing and says nothing, whatever policy allows. */
 function storeOffered() { const h = signinState().held; return !!h && h.storeOffer === true; }
+/* Whether this desk last heard the service offer a store: the held account's answer, else the last one before a sign out. The offer is
+   the service's own, the same for every account, so a sign-in may ask Google's folder with it (io.folderFirst). */
+function signinStoreHeard(s) { return s && s.held ? s.held.storeOffer === true : !!s && s.storeHeard === true; }
 /* The folder's access token from the provider's last answer, {provider, token, until, who}, token "" where the folder's scope was refused,
    `who` the account seated when it was taken (storeWho), and only that account's look asks with it;
    and the last look's result, {state, why, store, made, say}. Both in memory alone. */
@@ -12421,6 +12430,7 @@ function storeSetAside() {
     return { folder: aside, kept: true };
   }
 }
+const STORE_ANSWER_WAIT_MS = 8000;
 async function storeAnswerNow(choice) {
   storeMine();
   const s = storeState(), held = signinState().held, who = storeWho(held);
@@ -12460,7 +12470,9 @@ async function storeAnswerNow(choice) {
   storeSyncStop();
   storeSave();
   storeFlight = null;
-  storeTurn();
+  /* It is mine waits a little for the look, so the page's "Syncing now" says what the look found rather than what it hopes. */
+  const look = storeTurn();
+  if (choice === "mine") await Promise.race([look, new Promise(a => { const t = setTimeout(a, STORE_ANSWER_WAIT_MS); if (t.unref) t.unref(); })]); /* plant:answer-waits-look */
   tellStore();
   return { ok: true, choice, folder, view: storeView() };
 }
