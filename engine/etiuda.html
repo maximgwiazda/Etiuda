@@ -16924,26 +16924,13 @@ What is typed here stays in this browser.`;
     return nsGet("WatchName") || "";
   }
   function parseCatalogFile(text) {
-    let raw = String(text || "").replace(/^﻿/, "").trim();
+    const raw = String(text || "").replace(/^﻿/, "").trim();
     if (!raw) throw new Error("file is empty");
-    let data, got = false;
+    let data;
     try {
       data = JSON.parse(raw);
-      got = true;
     } catch (e) {
-      got = false;
-    }
-    if (!got) {
-      const at = raw.indexOf("E_CATALOG");
-      if (at > -1) {
-        const eq = raw.indexOf("=", at);
-        if (eq > -1) raw = raw.slice(eq + 1).trim().replace(/;\s*$/, "");
-      }
-      try {
-        data = JSON.parse(raw);
-      } catch (e) {
-        throw new Error("not a catalog - " + (e && e.message ? e.message : "could not parse"));
-      }
+      throw new Error("not a catalog - " + (e && e.message ? e.message : "could not parse"));
     }
     const wants = v2NeedsEngine(data, E_VERSION);
     if (wants) {
@@ -34801,7 +34788,7 @@ What is typed here stays in this browser.`;
     return s || "Etiuda catalog";
   }
   function catalogNameOfFile(file) {
-    return String(file || "").replace(/\.(ec|json|js)$/i, "").trim();
+    return String(file || "").replace(/\.(ec|json)$/i, "").trim();
   }
   function catalogFileName() {
     if (!catalogLoaded() && !storedCatalog()) return "";
@@ -35589,7 +35576,7 @@ What is typed here stays in this browser.`;
   function importCatalogFile() {
     const inp = document.createElement("input");
     inp.type = "file";
-    inp.accept = ".ec,.js,.json,text/javascript,application/json,text/plain";
+    inp.accept = ".ec,.json,application/json,text/plain";
     inp.onchange = () => {
       const f = inp.files && inp.files[0];
       if (!f) return;
@@ -35632,7 +35619,7 @@ What is typed here stays in this browser.`;
     });
   }
   function handleDroppedFile(f) {
-    if (!/[.](ec|json|js)$/i.test(f.name)) {
+    if (!/[.](ec|json)$/i.test(f.name)) {
       toastRefusal(t("{FILE} is not a catalog file Etiuda can read.").split("{FILE}").join(f.name));
       return;
     }
@@ -35666,7 +35653,7 @@ What is typed here stays in this browser.`;
     let handle = null, picked = "";
     window.showOpenFilePicker({
       multiple: false,
-      types: [{ description: t("Etiuda catalog file"), accept: { "application/json": [".ec", ".json"], "text/javascript": [".js"] } }]
+      types: [{ description: t("Etiuda catalog file"), accept: { "application/json": [".ec", ".json"] } }]
     }).then((picked2) => {
       handle = picked2 && picked2[0];
       return handle ? handle.getFile() : null;

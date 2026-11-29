@@ -25,10 +25,6 @@ const E = require("./engine.js");
 const { seatPage } = require("./seat-page.js");
 const puppeteer = require("puppeteer-core");
 
-if (!process.env.ETIUDA_FIXTURES) {
-  process.env.ETIUDA_FIXTURES = "C:/Users/maxim/Workspace/etiuda-fixtures";
-}
-
 /* A timing leg decides on a quiet machine only: another run holding a lane is a refusal (78), never a red. */
 quietOrRefuse("tests/theme-roll.mjs");
 const PRIO = E.belowNormal();

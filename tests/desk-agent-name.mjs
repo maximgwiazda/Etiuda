@@ -44,7 +44,7 @@ function notRun(line) {
   console.log("  NOT RUN " + line);
 }
 
-/* Copywriter's Section A words (state/briefs/words-desk-name-and-managed-2026-11-16.md). */
+/* The copywriter's words for the desk's name and the managed notes. */
 const COPY_EN = {
   "title": "The name on this desk",
   "initial": "{NAME} comes from your account: the first name and the first letter of the surname. Replies that sign with your name use it, and the team's lead sees this desk by it. It can be changed here at any time.",

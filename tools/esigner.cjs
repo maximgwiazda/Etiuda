@@ -92,7 +92,7 @@ function fromKeyring(service = KEYRING_SERVICE) {
     if (value) out[k] = value; else missing.push(k);
   });
   if (missing.length) throw new Error("signing: the keyring's " + service + " holds no " + missing.join(", ")
-    + "; store them with the office's esigner-keep command");
+    + "; store them with the keyring's esigner-keep command");
   return out;
 }
 
