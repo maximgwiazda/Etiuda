@@ -17,12 +17,12 @@ process.removeAllListeners("warning");
 process.on("warning", () => {});
 
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
 import { createRequire } from "node:module";
 import { pathToFileURL, fileURLToPath } from "node:url";
-import { writeRelayDesk, relayMirrorOf, relayChannelOf } from "./relay-mirror-desk.mjs";
+import { writeRelayDesk, relayChannelOf } from "./relay-mirror-desk.mjs";
+import { createLab } from "./lab-owner.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const MODS = path.join(ROOT, "src", "modules");
@@ -44,7 +44,8 @@ function skip(line) { skipped++; console.log("  SKIP  " + line); }
 
 const SRC = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
 const TEXT = n => fs.readFileSync(path.join(MODS, n), "utf8");
-const LAB = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-team-name-"));
+/* Taken back when the run ends, as every lab of tests/lab-owner.mjs is. */
+const LAB = createLab("etiuda-team-name-");
 const EXPOSE = ["heedTeam", "leadsView", "wrapTeamKey", "teamWhole", "teamNameOf", "catalogFolder"];
 const noop = () => {};
 const inert = new Proxy(function () {}, { get: () => inert, set: () => true, apply: () => undefined });
