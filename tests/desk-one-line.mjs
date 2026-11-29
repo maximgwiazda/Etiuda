@@ -1,4 +1,4 @@
-/* Dark theme one-line glass rim (`--rim`) and quieter foot (`--rim-foot`) across all six surfaces,
+/* Dark theme one-line glass rim (`--rim`, the gradient falling from above; before: with a foot scaled by `--rim-foot`) across all six surfaces,
  * preserving each surface's own overflow, scrolling and resize behaviour from engine main.
  *
  *   node tests/desk-one-line.mjs
@@ -466,6 +466,11 @@ async function captureAllSurfaces(browser, url, dpr) {
   return results;
 }
 
+/* The rim as the browser serialises --rim's value (src/template.html: the falling gradient, .22 at the top to .04 at the foot):
+   a surface paints the ring when its computed background holds this text. Before the rim fell from above, the test was that
+   the background held a radial-gradient. */
+const RIM_SER = "linear-gradient(rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.09) 16px, rgba(255, 255, 255, 0.07) calc(100% - 16px), rgba(255, 255, 255, 0.04))";
+
 function checkRingGeometry(r) {
   const css = r.css;
   const targetInset = -css.bw;
@@ -482,7 +487,7 @@ function checkRingGeometry(r) {
   if (hasHostAfter) {
     const h = css.hostAfter;
     return h.opacity > 0.5
-      && String(h.bgImage).includes("radial-gradient")
+      && String(h.bgImage).includes(RIM_SER)   /* before the falling rim: includes("radial-gradient") */
       && (String(h.bgClip).includes("border-area") || eq(h.bw, 1))
       && eq(h.top, 0) && eq(h.left, 0)
       && eq(h.width, r.box.w) && eq(h.height, r.box.h)
@@ -491,7 +496,7 @@ function checkRingGeometry(r) {
   return eq(css.bw, 1)
     && css.borderColor === "rgba(0, 0, 0, 0)"
     && String(css.bgClip).includes("border-area")
-    && String(css.bgImage).includes("radial-gradient");
+    && String(css.bgImage).includes(RIM_SER);   /* before the falling rim: includes("radial-gradient") */
 }
 
 function assertScale(dpr, results, mode) {
