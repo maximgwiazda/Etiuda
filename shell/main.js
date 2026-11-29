@@ -10943,8 +10943,8 @@ function signinFileRead(text, packed) {
   /* A sign-in the service refused for a managed tenant keeps no seat, but the desk remembers it offers nothing to buy (signinTake). */
   if (d.licenceManaged === true) out.licenceManaged = true;
   if (d.storeHeard === true) out.storeHeard = true; /* plant:heard-file */
-  /* Microsoft refused this desk's sign-in for the picture's scope: asked without it from then on. */
-  if (d.pictureOff === true) out.pictureOff = true; /* plant:picture-off-file */
+  /* When Microsoft last refused this desk's sign-in for the picture's scope: asked without it until PICTURE_OFF_MS has passed. */
+  if (Number.isSafeInteger(d.pictureOff) && d.pictureOff > 0) out.pictureOff = d.pictureOff; /* plant:picture-off-file */
   return out;
 }
 /* THE FILE'S MARK: as signin.json is written this desk's key signs the certificate's signature, the code and the revocation list the
@@ -10983,7 +10983,7 @@ function signinFileHeld(store, text, deskKey) {
 function signinFileText(s) {
   const revoked = signinRevokedNext(s.revoked || null, s.held ? s.held.revoked : null);
   return JSON.stringify(Object.assign({ format: 2, held: s.held ? Object.assign({}, s.held, { revoked: undefined }) : null }, s.out ? { out: s.out } : {},
-    revoked ? { revoked } : {}, s.licenceManaged ? { licenceManaged: true } : {}, (s.held ? s.held.storeOffer === true : s.storeHeard === true) ? { storeHeard: true } : {}, s.pictureOff === true ? { pictureOff: true } : {}), null, 1) + "\n";
+    revoked ? { revoked } : {}, s.licenceManaged ? { licenceManaged: true } : {}, (s.held ? s.held.storeOffer === true : s.storeHeard === true) ? { storeHeard: true } : {}, s.pictureOff > 0 ? { pictureOff: s.pictureOff } : {}), null, 1) + "\n";
 }
 
 /* The sign-in's wiring: the person's click, the browser, the service, seat.json, the quiet renewal and what the page is told.
@@ -11563,7 +11563,7 @@ ipcMain.handle("etiuda:signin", async (e, provider) => {
   /* Google's folder asked with the sign-in, one consent, where sync may be on and this desk has heard the service offer it. */
   io.folderFirst = p.id === "google" && storeOn() && signinStoreHeard(st); /* plant:folder-first */
   if (storeOn() && signinFolderApart(p.id) && !io.folderFirst) run.landMs = SIGNIN_FOLDER_LAND_MS; /* plant:folder-land-ms */
-  io.pictureOff = st.pictureOff === true; /* plant:picture-off-read */
+  io.pictureOff = st.pictureOff > 0 && Date.now() - st.pictureOff < PICTURE_OFF_MS; /* plant:picture-off-read */
   signinBusy = run;
   signinSaid = "";
   tellSignin();
@@ -11588,7 +11588,7 @@ ipcMain.handle("etiuda:signin", async (e, provider) => {
       if (!access && !ans.ok && ans.reason === "access-token") { const m = await signinSeatAccess(io, p, me.key, got, got.seed, Date.now); ans = m.ans; got = m.got; took = m.access; }
       if (other && out === null && (ans.ok || ans.reason !== "unreached")) { signinLeave(st, me, true); signinSave(); } /* plant:switch-leaves-after */
       if (signinTake(p.id, got, ans, Date.now(), took) && folderGot) storeTokenTake(folderGot); /* plant:folder-take-after */
-      if (got.pictureDropped && signinState().pictureOff !== true) { signinState().pictureOff = true; signinSave(); } /* plant:picture-off-keep */
+      if (got.pictureDropped) { signinState().pictureOff = Date.now(); signinSave(); } /* plant:picture-off-keep */
       signinFlush();
       if ((ans.ok || ans.reason === "full") && typeof signinNameTake === "function") signinNameTake(got.idToken);
       if ((ans.ok || ans.reason === "full") && typeof signinPictureTake === "function") signinPictureTake(p.id, got).catch(() => false); /* plant:picture-signin */
@@ -11764,6 +11764,8 @@ function armSigninRenew() {
    The bytes are kept beside signin.json for the account they came with and shown from there as a data: address. No picture, or an
    answer that is not one, leaves the initial, and nothing is said. */
 const PICTURE_FILE = "account-picture.json", PICTURE_MAX = 256 * 1024;
+/* How long a desk whose Microsoft sign-in was refused the picture's scope asks without it; after it, once more, and refused, silently again. */
+const PICTURE_OFF_MS = 30 * 24 * 60 * 60 * 1000;
 const PICTURE_GOOGLE = /^https:\/\/lh3\.googleusercontent\.com\/[A-Za-z0-9._~\/=-]{1,1024}$/; /* plant:picture-host */
 const PICTURE_GRAPH = "https://graph.microsoft.com/v1.0/me/photos/96x96/$value";
 let signinPictureMemo;

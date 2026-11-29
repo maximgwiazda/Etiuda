@@ -23,7 +23,7 @@ const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 const MAIN = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 259;
+const EXPECTED = 260;
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-store-shell-"));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -262,7 +262,7 @@ function worldOf(o) {
 /* ---- the shell, evaluated whole: `src` is shell/main.js's text or a planted copy of it ---- */
 /* What the leg reads from main.js, appended to its text; a name main.js lacks comes back undefined, so its leg fails alone. */
 const TAIL_NAMES = ["storeView", "storeRoom", "storeSetNow", "storeAnswerNow", "storeSetAsideDir", "storeSyncFolder", "storeState", "storeTokenTake", "signinRun", "signinRenew", "signinIo", "signinRenewNow", "signinServiceAsk", "storeServiceAt", "storeOnFor", "storeTurn", "branchIdentity", "signinState", "patchDesk", "storeForget", "signinLandingHtml", "signinListen",
-  "signinOutNow", "storeLeaveNow", "storeSyncApply", "storeSyncSoon", "storeSyncLocal", "deskSyncedTell", "storeTokenFor", "catalogRevSlot", "persistDeskEnvelope", "signinView", "signinPictureTake"];
+  "signinOutNow", "storeLeaveNow", "storeSyncApply", "storeSyncSoon", "storeSyncLocal", "deskSyncedTell", "storeTokenFor", "catalogRevSlot", "persistDeskEnvelope", "signinView", "signinPictureTake", "signinSave"];
 const TAIL_STATE = ["storeNow", "storeAccess", "storeFlight", "storeLeaveFlight", "SIGNIN_SERVICE", "SIGNOUT_SERVICE", "STORE_RELAY", "SIGNIN_PROVIDERS", "storeSyncing", "storeConsentFlight", "storeSyncTimer", "storeSyncPristine", "storeAgainTimer", "catalogRevs", "teamPins", "storeOffAfter"];
 const TAIL = "\n__test.T = {" + TAIL_NAMES.map(n => n + ": typeof " + n + " === \"undefined\" ? undefined : " + n).join(", ")
   + ", setJoin: v => { teamJoin = v; }, setShown: (t, v) => { teamShown[t] = v; }, setPolicyText: v => { joinPolicyRead = joinPolicyFacts(String(v)); if (typeof joinPolicyReadAt !== \"undefined\") { joinPolicyReadAt = Date.now(); joinPolicyAskedAt = Date.now(); joinPolicyAsking = true; } }, setWindow: v => { theWindow = v; }, get: () => ({" + TAIL_STATE.map(n => n + ": typeof " + n + " === \"undefined\" ? undefined : " + n).join(", ") + "}) };";
@@ -1994,21 +1994,32 @@ async function pictureRefusedScene(src) {
   const T = r.shell.T, file = () => { try { return JSON.parse(fs.readFileSync(path.join(r.shell.UD, "signin.json"), "utf8")); } catch { return {}; } };
   await new Promise(a => setTimeout(a, 150));
   const held = T.signinState().held;
-  out.first = { scopes: r.qs.map(q => q.get("scope")), seat: !!(held && held.cert), said: r.view.said, page: seatPage(r.page), photo: r.world.pictures.length, picture: T.signinView().picture || "", kept: file().pictureOff === true };
+  out.first = { scopes: r.qs.map(q => q.get("scope")), seat: !!(held && held.cert), said: r.view.said, page: seatPage(r.page), photo: r.world.pictures.length, picture: T.signinView().picture || "", kept: file().pictureOff > Date.now() - 60000 };
   T.signinOutNow();
-  out.keptOut = file().pictureOff === true;
+  out.keptOut = file().pictureOff > 0;
   const n = r.b.urls.length, pages = r.b.pages.length;
   r.shell.ipc.on["etiuda:signin-click"](r.e, "microsoft");
   await r.shell.ipc.handle["etiuda:signin"](r.e, "microsoft");
   for (let i = 0; i < 400 && r.b.pages.length === pages; i++) await new Promise(a => setTimeout(a, 25));
   out.again = r.b.urls.slice(n).map(u => new URL(u).searchParams.get("scope"));
-  out.restart = boot(src, { ud: r.shell.UD, world: worldOf({}), lab: labOf() }).T.signinState().pictureOff === true;
+  out.restart = boot(src, { ud: r.shell.UD, world: worldOf({}), lab: labOf() }).T.signinState().pictureOff > 0;
+  /* After thirty days the desk asks User.Read once more: refused again, it falls back silently and the date is renewed. */
+  T.signinState().pictureOff = Date.now() - 31 * 24 * 60 * 60 * 1000;
+  T.signinSave();
+  T.signinOutNow();
+  const n2 = r.b.urls.length, pages2 = r.b.pages.length;
+  r.shell.ipc.on["etiuda:signin-click"](r.e, "microsoft");
+  const viewExpired = await r.shell.ipc.handle["etiuda:signin"](r.e, "microsoft");
+  for (let i = 0; i < 400 && r.b.pages.length === pages2; i++) await new Promise(a => setTimeout(a, 25));
+  const heldExpired = T.signinState().held;
+  out.expired = { scopes: r.b.urls.slice(n2).map(u => new URL(u).searchParams.get("scope")), said: viewExpired.said, seat: !!(heldExpired && heldExpired.cert), renewed: file().pictureOff > Date.now() - 60000 };
   const all = await signinFlow(src, { provider: "microsoft", quiet: true, refuseAll: REFUSE });
   out.all = { scopes: all.qs.map(q => q.get("scope")), said: all.view.said, seat: !!(all.held && all.held.cert) };
   const cancel = await signinFlow(src, { provider: "microsoft", quiet: true, refusePicture: "error=access_denied&error_description=" + encodeURIComponent("AADSTS65004: User declined to consent to access the app.") });
   out.cancel = { scopes: cancel.qs.map(q => q.get("scope")), said: cancel.view.said };
   const ok = out.first.scopes.join("|") === TODAY_MS + "|" + BEFORE && out.first.seat && out.first.said === "signin-done" && out.first.page && out.first.photo === 0
     && out.first.picture === "" && out.first.kept && out.keptOut && out.again.join("|") === BEFORE && out.restart
+    && out.expired.scopes.join("|") === TODAY_MS + "|" + BEFORE && out.expired.said === "signin-done" && out.expired.seat && out.expired.renewed
     && out.all.scopes.join("|") === TODAY_MS + "|" + BEFORE && out.all.said === "signin-notallowed" && !out.all.seat
     && out.cancel.scopes.length === 1 && out.cancel.said === "signin-cancelled";
   return { ok, detail: brief(out) };
@@ -3253,7 +3264,8 @@ const LEGS = [
   ["n2", googleOnceScene, "Google asks the account once: the folder asked apart names the account just signed in (its email, no prompt), so no second account choice; a sign out keeps the offer heard, read back at a restart; the next Google sign-in asks the folder with the sign-in, one request, its token opening the store; an answer without the offer forgets it"],
   ["n3", driveAppAgainScene, "Drive switched off for Etiuda (app) is asked again at every renewal, each start and daily: two renewals with Drive refusing each ask Drive and say app, and the renewal after it is switched on opens"],
   ["pic", pictureScene, "the account's picture: Microsoft's first request asks User.Read and the seat fetches Graph's /me/photos/96x96 with that token alone, shown as data and kept; no photo leaves the initial; Google's fetched from its token's lh3.googleusercontent.com address, again only for a new one, never another host, never bytes that are no image; a sign out forgets it"],
-  ["picr", pictureRefusedScene, "Microsoft refusing the picture's scope for its consent: asked once more without User.Read in the same window, seated with the initial, no Graph call, remembered in signin.json signed out and after a restart so the next sign-in asks none; every request refused gives two requests and the refusal, never a third; the person's own decline is not asked again"],
+  /* picr, before the thirty days: "Microsoft refusing the picture's scope for its consent: asked once more without User.Read in the same window, seated with the initial, no Graph call, remembered in signin.json signed out and after a restart so the next sign-in asks none; every request refused gives two requests and the refusal, never a third; the person's own decline is not asked again" */
+  ["picr", pictureRefusedScene, "Microsoft refusing the picture's scope for its consent: asked once more without User.Read in the same window, seated with the initial, no Graph call, remembered in signin.json with its date, signed out and after a restart, so a sign-in within thirty days asks none and one after asks User.Read once more, falls back silently and renews the date; every request refused gives two requests and the refusal, never a third; the person's own decline is not asked again"],
   ["n1", noOfferHandlersScene, "without the offer the shell refuses the account question's answer and the switch itself: nothing set aside, the catalog and desk.json as they were, store.json unchanged"],
   ["n0", noOfferScene, "no store offered by the service: each provider's sign-in asks what it asked before sync, one request, nothing after the seat, no folder scope, no app-folder call, no key file, no grant, no look, no row; with the offer both ask the folder apart; a renewal without the offer ends it"],
   ["z7", signoutToldScene, "a sign out tells the page the store's state, so an account question left open closes, the row it reads not shown"],
@@ -3411,8 +3423,9 @@ const PLANTS = [
   ["pic", swap("  if (r.idToken && s.held && typeof signinPictureTake === \"function\") signinPictureTake(s.held.provider, { idToken: r.idToken }).catch(() => false); /* plant:picture-renew */\n", ""), "an account signed in before its picture never fetched at a later start"],
   ["picr", swap("    if (!back.ok && typeof signinPictureRefused === \"function\" && signinPictureRefused(p, pending, query) && typeof loop.onward === \"function\") {", "    if (false) {"), "a sign-in refused for the picture's scope left refused"],
   ["picr", swap("      const again = signinAuthorize(p, loop.port, deskKey, io.rand, access, folder, true);", "      const again = signinAuthorize(p, loop.port, deskKey, io.rand, access, folder, false);"), "the second request asks User.Read again and is refused again"],
-  ["picr", swap("      if (got.pictureDropped && signinState().pictureOff !== true) { signinState().pictureOff = true; signinSave(); } /* plant:picture-off-keep */\n", ""), "the refusal not remembered, so the next sign-in asks User.Read again"],
-  ["picr", swap("  if (d.pictureOff === true) out.pictureOff = true; /* plant:picture-off-file */\n", ""), "the refusal not read back at a start"],
+  ["picr", swap("      if (got.pictureDropped) { signinState().pictureOff = Date.now(); signinSave(); } /* plant:picture-off-keep */\n", ""), "the refusal not remembered, so the next sign-in asks User.Read again"],
+  ["picr", swap("  if (Number.isSafeInteger(d.pictureOff) && d.pictureOff > 0) out.pictureOff = d.pictureOff; /* plant:picture-off-file */\n", ""), "the refusal not read back at a start"],
+  ["picr", swap("  io.pictureOff = st.pictureOff > 0 && Date.now() - st.pictureOff < PICTURE_OFF_MS; /* plant:picture-off-read */", "  io.pictureOff = st.pictureOff > 0; /* plant:picture-off-read */"), "the refusal kept for ever, so an organisation that approves User.Read later never shows the picture"],
   ["pic", swap("const PICTURE_GOOGLE = /^https:\\/\\/lh3\\.googleusercontent\\.com\\/", "const PICTURE_GOOGLE = /^https:\\/\\/[a-z0-9.-]+\\/"), "Google's picture fetched from any host its token names"],
   ["pic", swap("      if (!url || (k && k.who === who && k.source === url)) return false; /* plant:picture-new-only */", "      if (!url) return false; /* plant:picture-new-only */"), "Google's picture fetched again at every renewal"],
   ["pic", swap("  if (typeof signinPictureKeep === \"function\") signinPictureKeep(null); /* plant:picture-forget-leave */\n", ""), "the picture kept after a sign out"],
