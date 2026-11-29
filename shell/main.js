@@ -393,6 +393,8 @@ const LINK_FORM = "Etiuda cannot read this link, so nothing was opened or sent. 
 const LINK_FORM_PL = "Etiuda nie potrafi odczytać tego odnośnika, więc niczego nie otwarto ani nie wysłano. Zaproszenie można zamiast tego wkleić w Etiudzie.";
 const LINK_NO_TEAM = "This invitation names no team this desk can join, so nothing was sent. Ask your lead for a new one.";
 const LINK_NO_TEAM_PL = "To zaproszenie nie wskazuje zespołu, do którego to stanowisko mogłoby dołączyć, więc niczego nie wysłano. Nowe wystawi lider zespołu.";
+const LINK_STAYS = "The organisation's IT sets this desk's team, so this desk stays on it. The invitation was not used, and nothing changed.";
+const LINK_STAYS_PL = "Zespół tego stanowiska ustawia dział IT organizacji, więc stanowisko w nim zostaje. Zaproszenia nie użyto i nic się nie zmieniło.";
 const LINK_LONG = "This invitation is longer than Etiuda opens, so it was not opened. Ask your lead for a new one.";
 const LINK_LONG_PL = "To zaproszenie jest dłuższe, niż Etiuda może otworzyć, więc go nie otwarto. Nowe wystawi lider zespołu.";
 /* The copywriter's words; the relay's lead-other refusal is said in them too (joinLeadOther). */
@@ -483,6 +485,7 @@ function acceptLink(arg) {
   if (!got) return null;
   if (got.refused) return sayLinkRefusal(got);
   const view = readInvite(got.text);
+  if (view && view.refused === "team-policy") return sayLinkRefusal(linkRefusal(LINK_STAYS, LINK_STAYS_PL)); /* plant:link-stays */
   if (!view || !view.offer) return sayLinkRefusal(linkRefusal(LINK_NO_TEAM, LINK_NO_TEAM_PL)); /* plant:link-offer */
   const clean = linkOfferView(view, got.parsed);
   heldLinkText = got.text;
@@ -6399,7 +6402,7 @@ function readInvite(text, io) {
   if (teamBarred.has(parsed.team) && teamLeft[parsed.team]) offer.left = teamLeft[parsed.team];
   const held = otherTeamsHeld(parsed.team);
   const stays = inviteStays(parsed.team);
-  if (stays) return Object.assign({}, view, { refused: stays }); /* plant:one-team-policy-read */
+  if (stays) return Object.assign({}, view, { refused: stays }); /* plant:one-team-read-stays */
   if (held.length) offer.onTeam = { lead: String(teamShown[held[0]] && teamShown[held[0]].lead || "") }; /* plant:one-team-offer */
   return Object.assign({}, view, { offer: offer }); /* plant:relay-offer */
 }
