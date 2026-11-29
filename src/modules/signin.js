@@ -297,7 +297,7 @@ function signinOwnTrialWords(v, ds){
   if(pastOwn){
     const d=doorDay(ds.deskEnd, ds.now), s=doorDay(ds.studioEnd, ds.now);
     return [named(t("Etiuda Studio's trial · until {STUDIO_END}"),"{STUDIO_END}",s),
-      named(named(t("Etiuda's own fourteen days ended on {DESK_END}. The Etiuda Studio trial on this account began later and covers Etiuda too, until {STUDIO_END}."),"{DESK_END}",d),"{STUDIO_END}",s)];
+      named(t("Etiuda's own fourteen days ended on {DESK_END}. The Etiuda Studio trial on this account began later and covers Etiuda too."),"{DESK_END}",d)];
   }
   return [t("This account's own trial is running."),
     named(t("Fourteen days, until {DATE}, on up to three computers. A lead can add this account at any time, without waiting for the trial to end."),"{DATE}",signinDay(v.trialUntil))];
@@ -516,25 +516,24 @@ function deskDoorLines(ds){
       {"{DATE}":stopped, "{WHY}":deskWhySentence(ds.why, lead)})];
   /* The family seats carry no heading: the Seat row's label and the panel's foot say it in the short form (deskSeatShort). */
   if(ds.state==="working" && ds.seatOn==="studio-trial"){
-    const studioAt=dayAt(ds.studioEnd||ds.ends);
-    return ["", desk ? fill(t("Etiuda's own fourteen days ended on {DESK_END}. The Etiuda Studio trial on this account began later and covers Etiuda too, until {STUDIO_END}."), {"{DESK_END}":desk, "{STUDIO_END}":studioAt})
-      : fill(t("The Etiuda Studio trial on this account covers Etiuda too, until {STUDIO_END}."), {"{STUDIO_END}":studioAt})];
+    return ["", desk ? fill(t("Etiuda's own fourteen days ended on {DESK_END}. The Etiuda Studio trial on this account began later and covers Etiuda too."), {"{DESK_END}":desk})
+      : t("The Etiuda Studio trial on this account covers Etiuda too.")];
   }
-  if(ds.state==="working" && ds.seatOn==="own") return ["", fill(t("This account's own licence, paid until {ENDS}, on up to three computers."), {"{ENDS}":ends})];
+  if(ds.state==="working" && ds.seatOn==="own") return ["", t("This account's own licence, on up to three computers.")];
   if(ds.state==="working" && ds.seatOn==="team"){
     const team=signinTeam(), teamName=team ? team.team : "";
-    return ["", teamName ? fill(t("A seat on the team {TEAM}; it renews by itself, and the team's licence runs until {ENDS}."), {"{TEAM}":teamName, "{ENDS}":ends})
-      : fill(t("A seat on a team; it renews by itself, and the team's licence runs until {ENDS}."), {"{ENDS}":ends})];
+    return ["", teamName ? fill(t("A seat on the team {TEAM}; it renews by itself."), {"{TEAM}":teamName})
+      : t("A seat on a team; it renews by itself.")];
   }
   if(ds.state==="working" && ds.seatOn==="org") return [t("This account has a seat on its organisation's licence."),
     fill(t("It renews by itself; the licence runs until {ENDS}."), {"{ENDS}":ends})];
   if(ds.state==="working" && ds.waitingOnLead && ds.askedMany) return ["",
-    fill(t("Day {N} of 14, until {DESK_END}. Etiuda works meanwhile; the requests to join wait for one of these leads: {LEADS}."), {"{N}":n, "{DESK_END}":desk, "{LEADS}":ds.askedMany})];
+    fill(t("Day {N} of 14. Etiuda works meanwhile; the requests to join wait for one of these leads: {LEADS}."), {"{N}":n, "{LEADS}":ds.askedMany})];
   if(ds.state==="working" && ds.waitingOnLead) return ["",
-    lead ? fill(t("Day {N} of 14, until {DESK_END}. The request to join waits for {LEAD}, and Etiuda works meanwhile."), {"{N}":n, "{DESK_END}":desk, "{LEAD}":lead})
-      : fill(t("Day {N} of 14, until {DESK_END}. The request to join waits for the team's lead, and Etiuda works meanwhile."), {"{N}":n, "{DESK_END}":desk})];
+    lead ? fill(t("Day {N} of 14. The request to join waits for {LEAD}, and Etiuda works meanwhile."), {"{N}":n, "{LEAD}":lead})
+      : fill(t("Day {N} of 14. The request to join waits for the team's lead, and Etiuda works meanwhile."), {"{N}":n})];
   if(ds.state==="working") return ["",
-    fill(t("Etiuda's own trial, day {N} of 14, until {DATE}, on up to three computers."), {"{N}":n, "{DATE}":desk})];
+    fill(t("Etiuda's own trial, day {N} of 14, on up to three computers."), {"{N}":n})];
   return ["", ""];
 }
 function doorBandState(v){
@@ -550,7 +549,7 @@ function doorBandState(v){
 let signinCheckState="", signinCheckTimer=0;
 const SIGNIN_CHECK_SHOWN_MS=700, SIGNIN_CHECKED_MS=4000;
 function signinCheckWords(act, label){
-  return act==="check" ? (signinCheckState==="busy" ? t("Checking") : signinCheckState==="done" ? t("Checked") : label) : label;
+  return act==="check" ? (signinCheckState==="busy" ? t("Checking…") : signinCheckState==="done" ? t("Checked") : label) : label;
 }
 function signinCheckSet(state){
   signinCheckState=state;

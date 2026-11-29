@@ -39,7 +39,7 @@ const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
 const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 /* The floor: every check below runs, or the file says it did not complete. */
-const EXPECTED = 180 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 16);
+const EXPECTED = 181 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 17);
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -1917,10 +1917,10 @@ try {
     const wEn = wordsOf(false), wPl = wordsOf(true);
     check(wEn.label === "Suggested intents" && wEn.keys === "Alt+1 to Alt+5 show an intent's replies"
       && wPl.label === "Proponowane intencje" && wPl.keys === "Alt+1 do Alt+5 pokazują odpowiedzi danej intencji"
-      && wEn.nums === "{KEY} shows numbers" && wPl.nums === "{KEY} pokazuje numery"
-      && wEn.copy === "{KEY} copies or pastes" && wPl.copy === "{KEY} kopiuje lub wkleja",
+      && wEn.nums === "{KEY}: numbers" && wPl.nums === "{KEY}: numery" /* was: {KEY} shows numbers / {KEY} pokazuje numery */
+      && wEn.copy === "{KEY} takes it" && wPl.copy === "{KEY} wybiera", /* was: {KEY} copies or pastes / {KEY} kopiuje lub wkleja */
       "4col4 the column's heading says what it shows, \"Suggested intents\" (was \"Suggested\"), its one line of keys, and the foot's hints for the numbers and for Enter (was: copies, and pastes where it can), in both languages (placeholders for the copywriter): " + J4c({ wEn, wPl }));
-    const legendRun = async scriptText => {
+    const legendRun = async (scriptText, wordsIn) => {
       const keysEl = { innerHTML: "", textContent: "" };
       let onOpen = null;
       const q3 = { value: "", placeholder: "", focus() {}, setAttribute() {}, addEventListener() {} };
@@ -1929,13 +1929,20 @@ try {
       const D = { getElementById: id => (id === "q" ? q3 : id === "rows" ? box3 : id === "keys" ? keysEl : null),
         documentElement: { style: { setProperty() {} }, dataset: {}, classList: { toggle() {} }, lang: "" } };
       new Function("window", "document", scriptText)(W, D);
-      onOpen(JSON.stringify({ rows: pRows, words: { keyCopy: "{KEY} copies", keyOther: "{KEY} in PL", keyClose: "{KEY} closes", keyNumbers: "{KEY} shows numbers" } }));
+      onOpen(JSON.stringify({ rows: pRows, words: wordsIn || { keyCopy: "{KEY} copies", keyOther: "{KEY} in PL", keyClose: "{KEY} closes", keyNumbers: "{KEY} shows numbers" } }));
       return keysEl.innerHTML;
     };
     const wantLegend = "<span><kbd>Enter</kbd> copies</span><span><kbd>Shift+Enter</kbd> in PL</span><span><kbd>Ctrl</kbd> shows numbers</span>";
     const legendOn = await legendRun(script);
     check(legendOn === wantLegend,
       "4hold4 the foot's one line of keys gains a Ctrl key cap and the hint for the numbers (the desk's words) on the same line, and has no Esc hint although its word is given (was: Esc closes last): " + J4c(legendOn));
+    /* fcolon1: a hint written "{KEY}: words" keeps its colon against the key cap (the copywriter's foot bar, 2026-11-29; was: the cap's 4 px right margin stood
+       between the key and the colon, "Ctrl : numbers"); a hint with no colon keeps the margin. The plant: the colon's own cap lifted back to the plain one. */
+    const colonWords = { keyCopy: "{KEY} takes it", keyOther: "{KEY}: PL", keyNumbers: "{KEY}: numbers" };
+    const wantColon = '<span><kbd>Enter</kbd> takes it</span><span><kbd class="c">Shift+Enter</kbd>: PL</span><span><kbd class="c">Ctrl</kbd>: numbers</span>';
+    const colonOn = await legendRun(script, colonWords);
+    check(colonOn === wantColon && prop(sheetOf(doc, "#keys kbd.c"), "margin-right") === "0",
+      "fcolon1 a foot hint written {KEY}: words draws its colon against the key cap, the cap's right margin 0 (was: 4 px between them, Ctrl : numbers): " + J4c({ colonOn, margin: sheetOf(doc, "#keys kbd.c") }));
     const countRun = async (scriptText, clientW) => {
       const cEl = { textContent: "", classList: { toggle() {} }, style: {}, scrollWidth: 109, clientWidth: clientW };
       let onOpen = null;
@@ -1994,6 +2001,10 @@ try {
         && hideLines.length === 1 && hideLines[0].indexOf("display:none") >= 0 && shown !== doc && !nOk(shown) && nOk(doc),
         "4hold3 rewriting plant:pick-ctrl-hold (the key read) leaves the hints where Ctrl never shows them, and rewriting plant:pick-ctrl-hide (the number column hidden at rest)"
         + " is what 4hold2 reads red: " + J4c({ holdHits: holdLines.length, hideHits: hideLines.length, toggles: heldPlant.toggles }));
+      const colonLines = sLines.filter(l => l.indexOf("plant:pick-foot-colon") >= 0);
+      const noColon = sLines.map(l => (l.indexOf("plant:pick-foot-colon") >= 0 ? l.replace('.split("{KEY}:").join(' + "'" + '<kbd class="c">' + "'" + ' + k[0] + ' + "'" + '</kbd>:' + "'" + ')', "") : l)).join("\n");
+      check(colonLines.length === 1 && noColon !== script && (await legendRun(noColon, colonWords)) !== wantColon && colonOn === wantColon,
+        "fcolon2 lifting plant:pick-foot-colon (the colon's own cap) draws the plain cap and a gap before the colon again, and fcolon1 reads it red: " + J4c({ hits: colonLines.length }));
     }
   }
 
@@ -2644,7 +2655,7 @@ try {
   CM.setContentLangs(["en"]);
   const wOne = pickAnswer("open").words.keyOther;
   CM.setContentLangs(langsWere);
-  check(w7.keyCopy === "{KEY} copies or pastes" && w7.keyOther === "{KEY} in PL" && wPl === "{KEY} in EN" && wOne === "" && w7.keyClose === "{KEY} closes"
+  check(w7.keyCopy === "{KEY} takes it" && w7.keyOther === "{KEY}: PL" && wPl === "{KEY}: EN" /* was: {KEY} copies or pastes, {KEY} in PL, {KEY} in EN */ && wOne === "" && w7.keyClose === "{KEY} closes"
     && w7.pasted === "Pasted" && w7.copied === "Copied, press Ctrl+V" && w7.who === "Etiuda fills the reply in for this conversation",
     "7c the page is given the words for its keys and its note, the other language named by its code, and none where there is one: "
     + JSON.stringify([w7.keyCopy, w7.keyOther, wPl, wOne, w7.keyClose, w7.pasted, w7.copied]));

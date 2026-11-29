@@ -846,14 +846,32 @@ function askClose(answer){
   });
   try{ el.querySelector("#eCloseStay").focus({preventScroll:true}); }catch(_){}
 }
-/* A HELD ESCAPE NEITHER ASKS NOR WIPES: key repeat climbed from the first rung to every conversation gone in under a
-   second. The two doors to the ladder say whether the press is a repeat (escapeHeld) before they climb. */
-let escHeldNow=false;
+/* A HELD ESCAPE CLOSES EVERY TAB AT ONCE and asks nothing, down to one cleared tab; Ctrl+Shift+T brings them back. The two
+   doors to the ladder say whether the press is a repeat (escapeHeld) before they climb. */
+let escHeldNow=false, holdYielded=false;
 function escapeHeld(on){ escHeldNow=!!on; }
+/* One hold does one thing: a hold that began with an editor open has closed the editors, and its repeats go no further. */
+function escapeHoldBegins(editorsOpen){ holdYielded=!!editorsOpen; }
+function escapeHoldYielded(){ return holdYielded; }
+/* Every screen tab goes, those behind the one in front first so that only the front one returns to a conversation. */
+function closeAllScreenTabs(){
+  if(!screens.length) return false;
+  screens.filter(id=>id!==screenOn).forEach(closeScreenTab);
+  if(screenOn) closeScreenTab(screenOn);
+  return true;
+}
+function wipeAllTabsNow(){
+  tabWipeArmedAt=0;
+  closeAllTabs();
+  /* The desk this was showing is gone, so the cards begin at the top and that is where the view
+     belongs: left where it was, the press that cleared everything ends staring at the middle of
+     a list nothing is selecting from any more. */
+  scrollPageTop();
+}
 function escCloseAllTabsStep(){
   snapshotActiveTab();
   if(tabs.length<=1 && !tabHasWork(tabs[0])){ tabWipeArmedAt=0; return false; }
-  if(escHeldNow) return false;
+  if(escHeldNow){ wipeAllTabsNow(); return true; } /* plant:held-wipes-tabs */
   const now=Date.now();
   /* THE ASKING TOAST IS THE WINDOW. Time alone let a second Escape land on a message that
      had already been replaced by another, wiping every tab with nothing on screen asking. */
@@ -862,18 +880,14 @@ function escCloseAllTabsStep(){
     tabWipeArmedAt=now; tabWipeToast=toastSerial;
     return true;
   }
-  tabWipeArmedAt=0;
-  closeAllTabs();
-  /* The desk this was showing is gone, so the cards begin at the top and that is where the view
-     belongs: left where it was, the press that cleared everything ends staring at the middle of
-     a list nothing is selecting from any more. */
-  scrollPageTop();
+  wipeAllTabsNow();
   return true;
 }
 /* THE LADDER ITSELF. Two doors reach it - the shortcut and the intent box's own key
    handler - and they must climb the same rungs or a press means different things
    depending on where the caret happens to be. */
 function escapeLadderStep(){
+  if(escHeldNow && holdYielded) return true;
   if(intentEscapeStep()) return true;
   /* A standing Undo bubble is dismissed before Escape arms the wipe: nothing above wanted this press. */
   if(dismissStandingUndo()) return true;
@@ -1875,7 +1889,7 @@ export {
   tabSaveTimer,
   tabInsertAnimating,
   turnScreenTabToCards,
-  TAB_FLOOR_W, reopenClosedTab, closeAllTabs, escapeHeld, askClose, closeTabById, closeOtherTabs, closedTabCount, activeTabName,
+  TAB_FLOOR_W, reopenClosedTab, closeAllTabs, closeAllScreenTabs, escapeHeld, escapeHoldBegins, escapeHoldYielded, askClose, closeTabById, closeOtherTabs, closedTabCount, activeTabName,
   beginTabRename, finishTabRename, cancelTabRename, clearTabRename, moveTab, getTabOrder, tabOrder,
   drawTabList, syncTabList, openTabList, closeTabList, wireTabListBeforeOpen
 };

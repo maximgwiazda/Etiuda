@@ -24,7 +24,7 @@ E.ensureOutputs();
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ENGINE_URL = "file:///" + path.join(ROOT, "engine", "etiuda.html").replace(/\\/g, "/");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 31;
+const EXPECTED = 40;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -148,7 +148,7 @@ try {
     await ctx.close();
     return { rest, during, after, later };
   };
-  const sf9ok = r => r.rest.label === "Check now" && r.during.label === "Checking" && r.during.n === 1 && r.after.label === "Checked" && r.later.label === "Check now";
+  const sf9ok = r => r.rest.label === "Check now" && r.during.label === "Checking…" /* was: Checking */ && r.during.n === 1 && r.after.label === "Checked" && r.later.label === "Check now";
   {
     const r = await sf9run();
     check(sf9ok(r), "sf9a Check now in Account reads Checking while it asks, Checked once it has answered, and Check now again after", r);
@@ -410,7 +410,7 @@ try {
   const sf15ok = r => {
     const f = r.first;
     return f.here && f.mark && f.name === "Etiuda" && f.version.length > 0 && /the version on this computer/.test(f.cap) && f.newHead === "New in this version" && f.news >= 4
-      && f.folds.length === 2 && f.folds[0].label === "Earlier versions of Etiuda" && /End-User Licence Agreement/.test(f.folds[1].label) && !f.folds[0].open && !f.folds[1].open
+      && f.folds.length === 1 && /End-User Licence Agreement/.test(f.folds[0].label) && !f.folds[0].open
       && r.opened.every(o => o.open) && r.legal && /Max Gwiazda/.test(f.credit) && f.stardust
       && !f.tour && !f.maint && !f.windowBtn && !f.modalShown;
   };
@@ -432,7 +432,7 @@ try {
   const sf15seeOk = r => r.see && r.right && !r.none;
   {
     const r = await sf15run();
-    check(sf15ok(r), "sf15a About stands in Settings' About category with the mark and name, the version and its day, what is new, Earlier versions and the licence folded and opening in place, and the credit; no Show tour, no Maintenance, no window", r);
+    check(sf15ok(r), "sf15a About stands in Settings' About category with the mark and name, the version and its day, what is new, and the licence folded and opening in place, and the credit; no Earlier versions, no Show tour, no Maintenance, no window (was: Earlier versions and the licence folded)", r);
     const via = await sf15via();
     check(sf15viaOk(via), "sf15b the Menu's About opens Settings at its About category, and no window", via);
     const see = await sf15see();
@@ -446,6 +446,111 @@ try {
       if (await buildLiftedHtml(file, tag, htmlPath) < 0) return false;
       return !(await judge("file:///" + htmlPath.replace(/\\\\/g, "/")));
     }]);
+
+  /* sf15g: a fold's title in About stays readable under the pointer, which paints no mark behind it (N5). The accent title on the
+     accent-soft wash was the mark that swallowed it. */
+  const sf15hover = async url => {
+    const { ctx, page } = await launchDeskPage(browser, { url, width: 1280, height: 900 });
+    await page.evaluate(() => { openSettings("about"); });
+    await sleep(500);
+    await page.hover(".about-in details.acc > summary");
+    await sleep(300);
+    const r = await page.evaluate(() => {
+      const sm = document.querySelector(".about-in details.acc > summary");
+      const bg = getComputedStyle(sm).backgroundColor;
+      return { bg, clear: bg === "rgba(0, 0, 0, 0)" || bg === "transparent" };
+    });
+    await ctx.close();
+    return r;
+  };
+  {
+    const r = await sf15hover();
+    check(r.clear, "sf15g a fold's title in About has no mark behind it under the pointer", r);
+  }
+  domPlants.push(["sf15h lifting plant:about-no-hover-mark turns sf15g red", async lab => {
+    const htmlPath = path.join(lab, "about-no-hover-mark.html");
+    if (await buildLiftedHtml("src/template.html", "about-no-hover-mark", htmlPath) < 0) return false;
+    return !(await sf15hover("file:///" + htmlPath.replace(/\\/g, "/"))).clear;
+  }]);
+
+  /* sf16: the sample catalog's watermark belongs to the chat tab alone; Settings, Library, Maintenance and every other tab are
+     clear of it (N15). The mark is shown by hand here so the check holds the layout rule and not the catalog's state. */
+  const sf16run = async url => {
+    const { ctx, page } = await launchDeskPage(browser, { url, width: 1280, height: 900 });
+    const seen = () => page.evaluate(() => { const m = document.getElementById("sampleMark"); m.hidden = false; return getComputedStyle(m).display !== "none"; });
+    const chat = await seen();
+    await page.evaluate(() => { openSettings("about"); });
+    await sleep(500);
+    const settings = await seen();
+    await ctx.close();
+    return { chat, settings };
+  };
+  const sf16ok = r => r.chat === true && r.settings === false;
+  {
+    const r = await sf16run();
+    check(sf16ok(r), "sf16a the sample catalog's watermark shows in the chat tab and not in Settings", r);
+  }
+  domPlants.push(["sf16b lifting plant:sample-mark-chat-only turns sf16a red", async lab => {
+    const htmlPath = path.join(lab, "sample-mark-chat-only.html");
+    if (await buildLiftedHtml("src/template.html", "sample-mark-chat-only", htmlPath) < 0) return false;
+    return !sf16ok(await sf16run("file:///" + htmlPath.replace(/\\/g, "/")));
+  }]);
+
+  /* sf17: a held Escape (key repeat) in Settings closes the screen tabs and then every conversation, asking nothing, and leaves
+     one cleared tab (N6). The key is held as a person holds it: a real key down, repeated, to whatever has the focus. */
+  const sf17run = async url => {
+    const { ctx, page } = await launchDeskPage(browser, { url, width: 1280, height: 900 });
+    await page.evaluate(() => { const p = document.getElementById("pax"); p.value = "Anna"; p.dispatchEvent(new Event("input", { bubbles: true })); addTab(); openSettings("about"); });
+    await sleep(500);
+    const read = () => page.evaluate(() => ({ screen: document.body.classList.contains("screen-on"), tabs: document.querySelectorAll("#tabsBar .tab[data-tid]").length,
+      asked: /Press Esc again/.test(document.getElementById("toast").textContent) }));
+    const start = await read();
+    let asked = false;
+    for (let i = 0; i < 12; i++) { await page.keyboard.down("Escape"); await sleep(70); if ((await read()).asked) asked = true; }
+    await page.keyboard.up("Escape");
+    const end = await read();
+    await ctx.close();
+    return { start, end, asked };
+  };
+  const sf17ok = r => r.start.screen && r.start.tabs === 2 && !r.end.screen && r.end.tabs === 1 && !r.asked;
+  {
+    const r = await sf17run();
+    check(sf17ok(r), "sf17a a held Escape in Settings closes it and then every conversation, asking nothing, leaving one tab", r);
+  }
+  for (const [file, tag, id] of [["src/modules/run-shortcut.js", "held-closes-screens", "sf17b"], ["src/modules/tabs.js", "held-wipes-tabs", "sf17c"]])
+    domPlants.push([id + " lifting plant:" + tag + " turns sf17a red", async lab => {
+      const htmlPath = path.join(lab, tag + ".html");
+      if (await buildLiftedHtml(file, tag, htmlPath) < 0) return false;
+      return !sf17ok(await sf17run("file:///" + htmlPath.replace(/\\/g, "/")));
+    }]);
+
+  /* sf18: one Esc hold does one thing. A hold that begins with an editor open closes the editors and stops there: the conversations
+     stay as they were (N6). The key is held as in sf17, to whatever has the focus. */
+  const sf18run = async url => {
+    const { ctx, page } = await sampleDeskPage(browser, { url });
+    const first = await page.evaluate(() => [...document.querySelectorAll("#list .card[data-id]")].slice(0, 1).map(c => c.dataset.id)[0]);
+    await page.evaluate(() => { const p = document.getElementById("pax"); p.value = "Anna"; p.dispatchEvent(new Event("input", { bubbles: true })); addTab(); });
+    await sleep(300);
+    await page.evaluate(id => openCardEditor(id), first);
+    await page.waitForFunction(() => !!document.getElementById("meSave"), { timeout: 10000 });
+    await sleep(250);
+    const start = await page.evaluate(() => ({ editor: !!document.getElementById("meSave"), tabs: document.querySelectorAll("#tabsBar .tab[data-tid]").length }));
+    for (let i = 0; i < 12; i++) { await page.keyboard.down("Escape"); await sleep(70); }
+    await page.keyboard.up("Escape");
+    const end = await page.evaluate(() => ({ editor: !!document.getElementById("meSave") && !document.getElementById("modal").hidden, tabs: document.querySelectorAll("#tabsBar .tab[data-tid]").length }));
+    await ctx.close();
+    return { start, end };
+  };
+  const sf18ok = r => r.start.editor && r.start.tabs === 2 && !r.end.editor && r.end.tabs === 2;
+  {
+    const r = await sf18run();
+    check(sf18ok(r), "sf18a a hold of Esc that begins with an editor open closes the editors and leaves the conversations as they were", r);
+  }
+  domPlants.push(["sf18b lifting plant:hold-yields-to-editors turns sf18a red", async lab => {
+    const htmlPath = path.join(lab, "hold-yields-to-editors.html");
+    if (await buildLiftedHtml("src/modules/keydown.js", "hold-yields-to-editors", htmlPath) < 0) return false;
+    return !sf18ok(await sf18run("file:///" + htmlPath.replace(/\\/g, "/")));
+  }]);
 
   /* sf12c: on a narrow window the row's cells give way as they did: the name keeps its room (the key beside the switch must wrap under it
      where the cell is short, not squeeze the name to nothing). */

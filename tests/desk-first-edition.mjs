@@ -21,9 +21,10 @@ const nodeRequire = createRequire(import.meta.url);
    for machine policy (tests/reg-stand.cjs; review 09, finding 4). */
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"));
 const EXPECTED = 3;
-const EN = "This desk waits for the team's lead to publish a first edition.";
-const EN_HTML = "This desk waits for the team&#39;s lead to publish a first edition.";
-const PL = "To stanowisko czeka na pierwsze wydanie od lidera zespołu.";
+/* was: "This desk waits for the team's lead to publish a first edition." / "To stanowisko czeka na pierwsze wydanie od lidera zespołu." (placeholders); the copywriter's words, 2026-11-29 */
+const EN = "Nothing is published for this team yet. The lead's first edition arrives here by itself.";
+const EN_HTML = "Nothing is published for this team yet. The lead&#39;s first edition arrives here by itself.";
+const PL = "Ten zespół nie ma jeszcze żadnego wydania. Pierwsze wydanie od lidera przyjdzie tu samo.";
 
 let asserted = 0, failed = 0;
 function check(ok, line) {

@@ -811,6 +811,7 @@ function edShowPick(rec){
 function edShowing(){ return edShow; }
 /* Esc held closes every editor, the minimised among them; the showcase holds the keyboard while it is up. A short Esc anywhere
    else is the keyboard's X, which closes the editor in hand (keydown.js). True where the key was taken. */
+function edOpenNow(){ return !!(modalEl && !modalEl.hidden && edWins.length); }
 function edKeys(e){
   if(!e || !modalEl || modalEl.hidden || !edWins.length) return false;
   if(e.key==="Escape" && e.repeat){ e.preventDefault(); closeAllDialogs(); return true; }
@@ -1287,7 +1288,7 @@ function openCover(){
 
 export {
   modalOpen, modalTabTarget, tabTargetIn, openCover, mountModalBody, modalResize, dismissModal, closeModal,
-  wireModalX, wireModalBody, wireFocusModality, wireEditorPlace, wireEditorRest, modalFront, edResting, edToDesk, edToFront, edF6, edAlreadyOpen, closeAllDialogs, edSubjectSoon, edSubjectCheck, edCatalogTaken, edCanSave,
+  edOpenNow, wireModalX, wireModalBody, wireFocusModality, wireEditorPlace, wireEditorRest, modalFront, edResting, edToDesk, edToFront, edF6, edAlreadyOpen, closeAllDialogs, edSubjectSoon, edSubjectCheck, edCatalogTaken, edCanSave,
   edMinimise, edFabPress, edShowing, edKeys,
   accOpen, accHtml, mfSec, catToggle, wireFolds, wireAcc,
   openDialog, refreshDialogName, refreshDialogChrome,

@@ -1,7 +1,7 @@
 /* The document's own keydown, in two listeners: the capture pass that belongs to the
    shortcuts screen while a chord is being rebound, and the pass every other key goes
    through. */
-import { dismissModal, edF6, edKeys, modalFront, modalTabTarget, openCover, tabTargetIn } from "./dialog.js";
+import { dismissModal, edF6, edKeys, edOpenNow, modalFront, modalTabTarget, openCover, tabTargetIn } from "./dialog.js";
 import { ctxEditorAct } from "./context-menu.js";
 import { closeFactsPanel, factsPanelOpen } from "./facts.js";
 import { openMaintenance } from "./maintenance.js";
@@ -17,7 +17,7 @@ import { $, focusRingOn, intentEl } from "./dom.js";
 import { closeNotePane } from "./note-pane.js";
 import { eHost } from "./host.js";
 import { closeMoreMenu, closeSettingsMenu } from "./header-menus.js";
-import { closeTabList } from "./tabs.js";
+import { closeTabList, escapeHoldBegins } from "./tabs.js";
 import { firstSigninOpenNow } from "./signin.js";
 import { hooks } from "./hooks.js";
 
@@ -122,6 +122,8 @@ function wireCaptureKeydown(){
 function wireGlobalKeydown(){
   // Typing a person did, for the Undo key's rule.
   addEventListener("input",e=>{ if(e.isTrusted) noteUndoTyping(); },true);
+  addEventListener("keydown",e=>{ if(e.key==="Escape" && !e.repeat) escapeHoldBegins(edOpenNow()); },true); /* plant:hold-yields-to-editors */
+  addEventListener("keyup",e=>{ if(e.key==="Escape") escapeHoldBegins(false); },true);
   addEventListener("keydown",e=>{
     if(scCaptureId) return;
 
