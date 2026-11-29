@@ -11818,7 +11818,7 @@ function armSigninRenew() {
   if (signinTimer.unref) signinTimer.unref();
 }
 /* THE ACCOUNT'S PICTURE: fetched by this process alone, Google's from the address its ID token names on lh3.googleusercontent.com and
-   nowhere else, Microsoft's from Graph's /me/photos/96x96 with the sign-in's User.Read token; the request carries nothing but itself.
+   nowhere else, Microsoft's from Graph's /me/photos/96x96, or /me/photo where that answers 404 or a refusal, with the sign-in's User.Read token; the request carries nothing but itself.
    The bytes are kept beside signin.json for the account they came with and shown from there as a data: address. No picture, or an
    answer that is not one, leaves the initial, and nothing is said. */
 const PICTURE_FILE = "account-picture.json", PICTURE_MAX = 256 * 1024;
@@ -11826,6 +11826,7 @@ const PICTURE_FILE = "account-picture.json", PICTURE_MAX = 256 * 1024;
 const PICTURE_OFF_MS = 30 * 24 * 60 * 60 * 1000;
 const PICTURE_GOOGLE = /^https:\/\/lh3\.googleusercontent\.com\/[A-Za-z0-9._~\/=-]{1,1024}$/; /* plant:picture-host */
 const PICTURE_GRAPH = "https://graph.microsoft.com/v1.0/me/photos/96x96/$value";
+const PICTURE_GRAPH_PLAIN = "https://graph.microsoft.com/v1.0/me/photo/$value";
 let signinPictureMemo;
 function signinPictureRead() {
   if (signinPictureMemo !== undefined) return signinPictureMemo;
@@ -11885,9 +11886,14 @@ async function signinPictureTake(provider, got) {
       url = PICTURE_GRAPH;
       headers = { authorization: "Bearer " + got.pictureToken };
     } else return false;
-    const init = { method: "GET", headers: headers, redirect: "error", cache: "no-store", credentials: "omit" }; /* plant:picture-redirect */
-    if (typeof AbortSignal === "function" && typeof AbortSignal.timeout === "function") init.signal = AbortSignal.timeout(SIGNIN_TIMEOUT_MS);
-    const res = await deskFetch(url, init);
+    const ask = at => {
+      const init = { method: "GET", headers: headers, redirect: "error", cache: "no-store", credentials: "omit" }; /* plant:picture-redirect */
+      if (typeof AbortSignal === "function" && typeof AbortSignal.timeout === "function") init.signal = AbortSignal.timeout(SIGNIN_TIMEOUT_MS);
+      return deskFetch(at, init);
+    };
+    let res = await ask(url);
+    /* The sized address is not confirmed for a personal account: a 404 or a refusal there (a 501 included) asks the unsized one, once; a 429 or another 5xx is transient and asks nothing. */
+    if (provider === "microsoft" && res.status !== 200 && res.status !== 429 && (res.status < 500 || res.status === 501)) res = await ask(PICTURE_GRAPH_PLAIN); /* plant:picture-fallback */
     const bytes = res.status === 200 ? await signinPictureBytes(res) : null;
     if (storeWho(signinState().held) !== who) return false;
     if (res.status === 404 && provider === "microsoft") { const had = !!signinPictureNow(held); signinPictureKeep(null); if (had) tellSignin(); return had; } /* plant:picture-none */
