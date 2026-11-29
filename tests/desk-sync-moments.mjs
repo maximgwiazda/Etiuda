@@ -9,6 +9,8 @@
  *   c9b the same while the account panel is open: nothing until the panel closes, then the one bubble
  *   c9c a second computer, and a desk that has said it already: no bubble
  *   c9o an answer after which sync is not on: no notice of syncing, Start's notice the set-aside alone
+ *   c9u an answer after which the folder is unavailable: no notice of syncing beside the not-available bubble, and a syncing notice
+ *       already standing goes when the look comes back unavailable; never the two at once
  *   c9h the first sign-in under a policy holding the switch: the first sentence alone
  *   c9d firstSay: "on" only at the first look with sync on that made the store
  *   m1  the Account row's line for each state, the switch only where it acts, held by policy fixed with its lock
@@ -42,7 +44,7 @@ const check = (ok, what, detail) => {
 };
 const skip = what => { skipped++; console.log("  SKIP " + what); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const EXPECTED = 56;
+const EXPECTED = 59;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const STORE = path.join(E.ROOT, "shell", "sync", "store.cjs");
 const sha = f => crypto.createHash("sha256").update(fs.readFileSync(f)).digest("hex");
@@ -281,6 +283,37 @@ async function choiceOff(pageName) {
     return "";
   } finally { await page.close(); }
 }
+/* c9u: It is mine answered, the look then unavailable (Drive switched off for Etiuda, or by the organisation): the page never shows
+   "Syncing now" beside the not-available bubble, whether the answer's view already says it or the look says it after the notice. */
+async function choiceUnavailable(pageName) {
+  const ASK = { shown: true, line: "ask", on: false, held: false, why: "", since: 0, say: "", askNow: true };
+  const UNAV = { shown: true, line: "unavailable", on: true, held: false, why: "app", since: 0, say: "app" };
+  const LOOKING = { shown: true, line: "first", on: true, held: false, why: "", since: 0, say: "" };
+  const shown = page => page.evaluate(() => window.__shown());
+  const out = {};
+  for (const [label, after, later] of [["answered-unavailable", UNAV, null], ["unavailable-after", LOOKING, Object.assign({}, UNAV, { why: "no-drive", say: "no-drive" })]]) {
+    const page = await boot({ page: pageName, view: ASK });
+    try {
+      await page.evaluate(v => { window.__st.afterView = v; }, after);
+      await sleep(350);
+      /* Whether a Syncing now notice was ever drawn, however briefly. */
+      await page.evaluate(() => { window.__noteSeen = false; new MutationObserver(() => { if (document.getElementById("eSyncChoiceNote")) window.__noteSeen = true; }).observe(document.body, { childList: true }); });
+      await page.evaluate(() => { const bs = [...document.querySelectorAll("#eSyncWhose button")]; if (bs[0]) bs[0].click(); });
+      await sleep(450);
+      out[label + ":noteSeen"] = await page.evaluate(() => window.__noteSeen);
+      if (later) {
+        out[label + ":before"] = (await shown(page)).join(",");
+        await page.evaluate(v => { window.__st.view = v; window.__st.tell(); }, later);
+        await sleep(450);
+      }
+      out[label] = (await shown(page)).join(",");
+      out[label + ":said"] = await page.evaluate(() => { const b = document.getElementById("eSyncSaid"); return b ? b.querySelector("p").textContent : ""; });
+    } finally { await page.close(); }
+  }
+  const bad = out["answered-unavailable"] !== "eSyncSaid" || out["answered-unavailable:noteSeen"] !== false || out["unavailable-after:before"] !== "eSyncChoiceNote" || out["unavailable-after"] !== "eSyncSaid"
+    || !/^Sync across computers is not available yet: /.test(out["answered-unavailable:said"]) || !/^Sync across computers is not available on this account: /.test(out["unavailable-after:said"]);
+  return bad ? JSON.stringify(out) : "";
+}
 /* c9h: the same first sign-in where policy holds the switch: the line's first sentence alone, nothing said of turning it off. */
 async function firstSigninHeld(pageName) {
   const page = await boot({ page: pageName, view: Object.assign({}, ON, { held: true }) });
@@ -316,6 +349,8 @@ async function main() {
 
   const c9o = await choiceOff("etiuda.html");
   check(!c9o, "c9o an answer after which sync is not on: It is mine says nothing of syncing; Start keeps only what was set aside and its button", c9o || undefined);
+  const c9u = await choiceUnavailable("etiuda.html");
+  check(!c9u, "c9u It is mine answered and the look unavailable: no Syncing now beside the not-available bubble, whether the answer says it or the look after the notice; Etiuda's own Drive switched off said as not available yet", c9u || undefined);
   const c9h = await firstSigninHeld("etiuda.html");
   check(!c9h, "c9h the first sign-in where policy holds the switch: the copywriter's first sentence alone, nothing of turning it off", c9h || undefined);
   const c9a = await firstSignin("etiuda.html");
@@ -978,6 +1013,23 @@ async function main() {
       detail = r ? "red: " + r : "still held";
       check(!c9o && !!r, "p c9o the answer's view not read by the notice turns c9o red", detail);
     } else check(false, "p c9o the answer's view not read by the notice turns c9o red", detail);
+  }
+  /* c9u's two guards, each taken out alone in a copy of the built page; with both out the page is the one Max saw. */
+  for (const [label, from, to] of [
+    ["the unavailable answer read as syncing", 'const off = !!view && view.shown === true && (view.on === false || view.line === "unavailable");', "const off = !!view && view.shown === true && view.on === false;"],
+    ["a standing Syncing now kept beside the reason", 'if (note && note.dataset.choice === "mine") note.remove();', 'if (note && note.dataset.choice === "mine") void 0;'],
+  ]) {
+    const line = "p c9u " + label + " turns c9u red";
+    if (PLANTS_OFF) { skip(line); continue; }
+    const n = PAGE.split(from).length - 1;
+    let detail = "the plant's anchor is there " + n + " times";
+    if (n === 1) {
+      const name = "planted-c9u-" + label.length + ".html";
+      fs.writeFileSync(path.join(lab, name), PAGE.split(from).join(to));
+      const r = await choiceUnavailable(name);
+      detail = r ? "red: " + r : "still held";
+      check(!c9u && !!r, line, detail);
+    } else check(false, line, detail);
   }
   if (PLANTS_OFF) skip("p c9h the policy's case taken out of the said line turns c9h red");
   else {
