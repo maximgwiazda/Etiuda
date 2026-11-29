@@ -400,7 +400,7 @@ async function eyeStripCheck(p, decoder, theme) {
   await p.evaluate(() => window.openScreenTab("settings"));
   await p.waitForSelector("#screenHost .sx-nav .sx-sec.on", { timeout: 10000 });
   await p.evaluate(() => {
-    const a = document.querySelector('#screenHost .sx-nav .sx-sec[data-sx="reset"]');
+    const a = document.querySelector('#screenHost .sx-nav .sx-sec[data-sx="notifications"]');
     if (a) a.click();
   });
   await sleep(300);
