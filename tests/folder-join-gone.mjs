@@ -40,9 +40,11 @@ const has = (text, re) => (typeof re === "string" ? text.indexOf(re) >= 0 : re.t
   const gone = ["joinCode", "inviteCode", "inviteFolder", "chooseInviteFolder", "askInviteFolder", "inviteFolderTeam", "inviteFolderBelongs",
     "invitePlacePlan", "checkInviteRefusal", "pageRemotePath"];
   const still = gone.filter(n => has(SRC, new RegExp("function " + n + "\\(")));
-  const sig = /async function takeInvite\(text, name\)/.test(SRC) && !/takeInvite\(file, name, check\)/.test(SRC);
+  /* MOVED, one team at a time. Was: takeInvite(text, name), "a yes to an invitation takes its text and a name and no code". It now takes a third, `leave`, the yes that
+     says it leaves the team the desk is on first (link-handler ot1 to ot6). Still no code: that stays on takeInvite(file, name, check) and the code's machinery above. */
+  const sig = /async function takeInvite\(text, name(?:, leave)?\)/.test(SRC) && !/takeInvite\(file, name, check\)/.test(SRC);
   check(still.length === 0 && sig,
-    "fjg1 the shell declares no join code, no check code and no folder invitation's machinery, and a yes to an invitation takes its text and a name and no code: still declared "
+    "fjg1 the shell declares no join code, no check code and no folder invitation's machinery, and a yes to an invitation takes its text and a name and no code (and a flag that it leaves the team the desk is on): still declared "
     + JSON.stringify(still) + (sig ? "" : ", takeInvite still takes a code"));
 }
 
