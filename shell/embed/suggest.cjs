@@ -236,4 +236,4 @@ function createEmbedSuggest(o) {
   };
 }
 
-module.exports = { createEmbedSuggest, WORKER, EMBED_RESTARTS, passagesKey: core.passagesKey, cacheKeep: core.cacheKeep };
+module.exports = { createEmbedSuggest, WORKER, EMBED_RESTARTS, passagesKey: core.passagesKey, modelFacts: core.MODEL_FACTS, cacheKeep: core.cacheKeep };

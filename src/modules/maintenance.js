@@ -514,7 +514,7 @@ function wireMaintenanceActions(root){
   const cp = $q("#mtCopy"); if(cp) cp.onclick=()=>copy(mtReportText(),"Report copied");  /* plant:mt-copy-wired */
 }
 
-const MT_MOVED="Reset defaults is in Settings, under Data and defaults, and Clear local changes is in the Library, under Catalog & data.";
+const MT_MOVED="Reset defaults is its own page in Settings, and Clear local changes is in the Library, under Catalog & data.";
 let mtOn="health";
 /* Built when asked, so each name and lede is a literal t() call the strings legs count and the
    desk's language reaches. */
@@ -658,7 +658,7 @@ function mtShellHtml(){
     +mtMaintBody()
     +mtResetRow()
     +'<p class="mt-moved sx-note" id="mtMoved">'+esc(t(MT_MOVED))
-    +' <button type="button" class="btn" id="mtOpenData">'+esc(t("Open Data and defaults"))+'</button></p>'
+    +' <button type="button" class="btn" id="mtOpenData">'+esc(t("Open Reset defaults"))+'</button></p>'
     +'</div></div></div>';
 }
 function wireMtShell(root){
@@ -682,7 +682,7 @@ function wireMtShell(root){
   };
   buttons.forEach(b=>{ b.onclick=()=>show(b.getAttribute("data-mt")); });
   const data=root.querySelector("#mtOpenData");
-  if(data) data.onclick=()=>{ if(typeof hooks.openSettings==="function") hooks.openSettings("data"); };
+  if(data) data.onclick=()=>{ if(typeof hooks.openSettings==="function") hooks.openSettings("reset"); };
   const reset=root.querySelector("#mtReset");
   if(reset) reset.onclick=()=>openResetConfirm();
 }

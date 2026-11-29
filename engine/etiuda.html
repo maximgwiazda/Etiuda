@@ -4157,13 +4157,39 @@ body.e-first-signin .stage>.dotfield{content-visibility:hidden}
 .sx-keys{display:inline-flex;gap:4px}
 .sx-keys kbd{font:600 12px var(--sans);padding:3px 8px;border-bottom-width:2px;border-radius:5px;background:var(--panel);color:var(--ink)}
 .sx-none{margin:12px 0;color:var(--dim)}
-/* The organisation's model's fields, inside its row in Data and defaults while it is chosen, on a line of their own under
+/* The organisation's model's fields, inside its row on the AI page while it is chosen, on a line of their own under
    the words (settings.js); the values out-specify the settings row's one-field width. */
 .om-fields{flex:1 1 100%;margin-left:42px;display:grid;grid-template-columns:max-content minmax(0,440px);gap:8px 12px;align-items:center;padding:2px 0}
 .om-fields label{font:12.5px var(--sans);color:var(--dim)}
 .set-row .om-fields input[type=text],.set-row .om-fields input[type=password],.set-row .om-fields select{width:100%;max-width:none;min-width:0}
 .om-fields input{cursor:text}
 .om-test{grid-column:2;display:flex;flex-wrap:wrap;align-items:center;gap:10px;font:12.5px var(--sans);color:var(--dim)}
+/* THE AI PAGE'S MODEL CARD: the model's name, maker and state over its facts, the choice of which model ranks beneath, in one card of ruled
+   parts. The page is plain groups, not tiles, so the card keeps its one border. */
+.sx:not(.lm) .sx-card.ai-card,.sx:not(.lm) .sx-block .sx-card.ai-card{display:block;background:var(--panel);border-radius:var(--radius-sm);overflow:hidden;container:aicard/inline-size}
+.ai-model{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 18px;align-items:center;padding:20px 22px 16px}
+.ai-mark{grid-column:1;grid-row:1 / 3;width:46px;height:46px;border-radius:12px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent)}
+.ai-mark .sx-ic{width:24px;height:24px}
+.ai-name{grid-column:2;grid-row:1;font:600 18px/1.25 var(--sans);color:var(--ink)}
+.ai-name small{font-weight:400;color:var(--dim);font-size:14px;margin-left:8px}
+.ai-by{grid-column:2;grid-row:2;font-size:13px;color:var(--dim)}
+.ai-state{grid-column:3;grid-row:1 / 3;justify-self:end;display:inline-flex;align-items:center;gap:7px;padding:5px 12px;border-radius:999px;
+  font:600 12.5px var(--sans);color:var(--ok);background:color-mix(in srgb,var(--ok) 12%,transparent)}
+.ai-state::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.ai-state.off{color:var(--dim);background:color-mix(in srgb,var(--dim) 12%,transparent)}
+.ai-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin:0 -1px -1px 0;border-top:1px solid var(--line)}
+.ai-facts>div{padding:12px 22px;min-width:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+.ai-facts dt{font:600 11px/1.2 var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--dim);margin:0 0 5px}
+.ai-facts dd{margin:0;font-size:13.5px;color:var(--ink);line-height:1.4}
+.ai-gone{padding-top:16px;padding-bottom:16px}
+.ai-card>.set-row{padding-left:22px;padding-right:22px}
+.ai-card>.set-row>.sx-ic{display:none}
+.ai-card .om-fields{margin-left:0}
+@container aicard (max-width:600px){
+  .ai-model{grid-template-columns:auto minmax(0,1fr)}
+  .ai-state{grid-column:1 / -1;grid-row:auto;justify-self:start}
+  .ai-name small{display:block;margin:2px 0 0}
+}
 /* The one page. The rail is a fixed width, so the count follows the window: one column below about
    1000px of the page, two from there, three when the window is wide. A container query on the page
    cannot choose this, because the columns' own width is what the query would measure. At two columns
@@ -8529,7 +8555,7 @@ What is typed here stays in this browser.`;
     "Layout and intent panel": "Układ i panel intencji",
     "How the window is laid out, and the intent panel.": "Układ okna i panel intencji.",
     "What you have made your own on this desk.": "Własne zmiany na tym stanowisku.",
-    "Open Data and defaults": "Otwórz Dane i ustawienia domyślne",
+    "Open Reset defaults": "Otwórz Przywróć domyślne",
     "Content": "Treść",
     "Category": "Kategoria",
     "Linked intents": "Powiązane intencje",
@@ -9219,24 +9245,40 @@ What is typed here stays in this browser.`;
     "Show categories": "Pokaż kategorie",
     "Settings": "Ustawienia",
     "AI": "AI",
-    "Suggest intents with the built-in model": "Propozycje intencji przy użyciu wbudowanego modelu",
+    "The built-in model is not available on this computer.": "Wbudowany model nie jest dostępny na tym komputerze.",
+    "Suggest intents": "Propozycje intencji",
+    "Search by meaning": "Wyszukiwanie według znaczenia",
+    "The model that suggests intents and searches by meaning, and what it does on this computer.": "Model, który proponuje intencje i szuka według znaczenia, oraz to, co robi na tym komputerze.",
+    "Uses": "Zastosowania",
+    "Runs": "Działa",
+    "Size": "Rozmiar",
+    "Does": "Robi",
+    "Switched off": "Wyłączony",
+    "Ready, on this computer": "Gotowy, na tym komputerze",
+    "Ready, at {HOST}": "Gotowy, pod adresem {HOST}",
+    "{N} million": "{N} mln",
+    "{BITS}-bit, {PARAMS} parameters, built into Etiuda": "{BITS}-bitowy, {PARAMS} parametrów, wbudowany w Etiudę",
+    "{MAKER}. Converted for Etiuda on {DATE}.": "{MAKER}. Przekonwertowany dla Etiudy: {DATE}.",
+    "The model runs on this computer's processor.": "Model działa na procesorze tego komputera.",
+    "{SIZE}, inside the installer": "{SIZE}, w instalatorze",
+    "{N}+ languages, English and Polish among them": "Ponad {N} języków, w tym angielski i polski",
+    "Ranks by meaning; writes no text.": "Układa według znaczenia; nie pisze tekstu.",
+    "{SERVICE}, the organisation's own service": "{SERVICE}, usługa własna organizacji",
+    "At {HOST}, not on this computer.": "Pod adresem {HOST}, nie na tym komputerze.",
+    "Every setting back as it ships.": "Każde ustawienie z powrotem takie, jak w nowej instalacji.",
     "Reads the selected message on this computer and suggests the intents it is closest to. Off, suggestions come from matching words.": "Odczytuje zaznaczoną wiadomość na tym komputerze i proponuje najbliższe jej intencje. Wyłączone: propozycje wynikają z dopasowania słów.",
     "The model ranks the suggestions; nothing leaves this computer": "Model ustala kolejność propozycji; nic nie opuszcza tego komputera",
     "Suggestions come from matching words, and the model stays unloaded": "Propozycje wynikają z dopasowania słów, a model nie jest wczytywany",
     "Suggestions from the built-in model": "Propozycje z wbudowanego modelu",
     "Suggestions from matching words": "Propozycje z dopasowania słów",
-    "The model built into Etiuda, which works on this computer alone.": "Model wbudowany w Etiudę, działający wyłącznie na tym komputerze.",
-    "Search by meaning with the built-in model": "Wyszukiwanie według znaczenia przy użyciu wbudowanego modelu",
     "From the third letter typed, the main search adds the cards and intents closest in meaning after those that match the words, ranked by the model on this computer. Off, it matches words only.": "Od trzeciej wpisanej litery główne wyszukiwanie pokazuje, po wynikach pasujących do słów, karty i intencje najbliższe znaczeniem, uporządkowane przez model na tym komputerze. Wyłączone dopasowuje tylko słowa.",
     "Preparing the catalog for search by meaning; word search works meanwhile.": "Trwa przygotowanie katalogu do wyszukiwania według znaczenia; w tym czasie działa wyszukiwanie po słowach.",
     "The model ranks the search beside word matches; nothing leaves this computer": "Model porządkuje wyniki obok dopasowań słów; nic nie opuszcza tego komputera",
     "Off, it matches words only.": "Wyłączone dopasowuje tylko słowa.",
     /* The organisation's model (board 992): the copywriter's words, 2026-11-11, but for the lines marked as placeholders. */
-    "Suggest intents with the organisation's model": "Propozycje intencji przy użyciu modelu organizacji",
     "Sends the selected message, with up to 12 short pieces of the cards being ranked, to the organisation's model at {HOST} and suggests the intents it is closest to. Off, suggestions come from matching words.": "Wysyła zaznaczoną wiadomość, razem z najwyżej 12 krótkimi fragmentami porządkowanych kart, do modelu organizacji pod adresem {HOST} i proponuje najbliższe jej intencje. Wyłączone: propozycje wynikają z dopasowania słów.",
     "The organisation's model ranks the suggestions; the selected message and up to 12 short pieces of the cards are sent to {HOST}.": "Model organizacji ustala kolejność propozycji; zaznaczona wiadomość i najwyżej 12 krótkich fragmentów kart trafiają do {HOST}.",
     "Suggestions from the organisation's model": "Propozycje z modelu organizacji",
-    "Search by meaning with the organisation's model": "Wyszukiwanie według znaczenia przy użyciu modelu organizacji",
     "From the third letter typed, the main search adds the cards and intents closest in meaning after those that match the words, ranked by the organisation's model at {HOST}, to which the search text is sent with up to 12 short pieces of the cards being ranked. Off, it matches words only.": "Od trzeciej wpisanej litery główne wyszukiwanie pokazuje, po wynikach pasujących do słów, karty i intencje najbliższe znaczeniem, uporządkowane przez model organizacji pod adresem {HOST}, do którego trafia tekst wyszukiwania razem z najwyżej 12 krótkimi fragmentami porządkowanych kart. Wyłączone dopasowuje tylko słowa.",
     "The organisation's model ranks the search beside word matches; the search text and up to 12 short pieces of the cards are sent to {HOST}.": "Model organizacji porządkuje wyniki obok dopasowań słów; tekst wyszukiwania i najwyżej 12 krótkich fragmentów kart trafiają do {HOST}.",
     "The model that ranks search and suggestions": "Model, który ustala kolejność wyszukiwania i propozycji",
@@ -9270,8 +9312,8 @@ What is typed here stays in this browser.`;
     "The AI service named in the settings is not one Etiuda knows, so nothing was sent: {NAME}": "Etiuda nie zna usługi AI wskazanej w ustawieniach, więc nic nie zostało wysłane: {NAME}",
     "The AI service's address must be a full https address with no user name, query or fragment, so nothing was sent: {URL}": "Adres usługi AI musi być pełnym adresem https, bez nazwy użytkownika, zapytania i fragmentu, więc nic nie zostało wysłane: {URL}",
     "This computer cannot keep the AI service's key for this account: no keyring is open to seal it, so the key was not kept.": "Na tym komputerze nie da się przechować klucza usługi AI dla tego konta: żaden magazyn kluczy nie jest otwarty, by go zapieczętować, więc klucz nie został zachowany.",
-    "No AI service is set up yet. One is chosen from the Menu, under Settings, then Data and defaults.": "Usługa AI nie jest jeszcze ustawiona. Wybiera się ją z menu, w Ustawieniach, w części Dane i ustawienia domyślne.",
-    "No model is named for the AI service, so nothing was sent. The model is named from the Menu, under Settings, then Data and defaults.": "Dla usługi AI nie wskazano modelu, więc nic nie zostało wysłane. Model wskazuje się z menu, w Ustawieniach, w części Dane i ustawienia domyślne.",
+    "No AI service is set up yet. One is chosen from the Menu, under Settings, then AI.": "Usługa AI nie jest jeszcze ustawiona. Wybiera się ją z menu, w Ustawieniach, w części AI.",
+    "No model is named for the AI service, so nothing was sent. The model is named from the Menu, under Settings, then AI.": "Dla usługi AI nie wskazano modelu, więc nic nie zostało wysłane. Model wskazuje się z menu, w Ustawieniach, w części AI.",
     "The organisation's Group Policy sets the AI service's key, and that key goes only to the address the policy sets or to the service's own, never to an address typed here, so nothing was sent.": "Klucz usługi AI ustawiono w zasadach grupy organizacji, a ten klucz trafia tylko pod adres z tych zasad albo pod własny adres usługi, nigdy pod adres wpisany tutaj, więc nic nie zostało wysłane.",
     "Your organisation has set a key for an AI service without naming the service, so nothing is sent. Its IT department can name it.": "Organizacja ustawiła klucz do usługi AI, ale nie wskazała tej usługi, więc nic nie jest wysyłane. Może ją wskazać dział IT organizacji.",
     "Not sent: the organisation set a key without naming its service.": "Nie wysłano: organizacja ustawiła klucz bez wskazania usługi.",
@@ -9312,7 +9354,6 @@ What is typed here stays in this browser.`;
     "A new catalog from the team's lead": "Nowy katalog od lidera zespołu",
     "{CATALOG} is in the Library, ready to open.": "{CATALOG} jest w Bibliotece i można go otworzyć.",
     "Teams and keys": "Zespoły i klucze",
-    "Data and defaults": "Dane i ustawienia domyślne",
     "About": "O programie",
     "Search settings": "Szukaj w ustawieniach",
     "All settings": "Wszystkie ustawienia",
@@ -9343,7 +9384,7 @@ What is typed here stays in this browser.`;
     "A shortcut can be changed to an F key or a combination with Ctrl or Alt, since keys needed for typing stay with typing; the keys Etiuda itself needs are shown as fixed.": "Skrót można zmienić na klawisz F albo połączenie z Ctrl lub Alt, bo klawisze potrzebne do pisania zostają do pisania; klawisze, których Etiuda potrzebuje sama, są oznaczone jako stałe.",
     "Puts every setting back as it ships. Cards and your edits are not touched.": "Przywraca wszystkie ustawienia do stanu wyjściowego. Karty i własne zmiany zostają bez zmian.",
     "What this computer reports, and ways to set things right.": "Co raportuje ten komputer i jak przywrócić porządek.",
-    "Reset defaults is in Settings, under Data and defaults, and Clear local changes is in the Library, under Catalog & data.": "Przywróć domyślne jest w Ustawieniach, w części Dane i ustawienia domyślne, a Wyczyść zmiany lokalne w Bibliotece, w części Katalog i dane.",
+    "Reset defaults is its own page in Settings, and Clear local changes is in the Library, under Catalog & data.": "Przywróć domyślne to osobna strona w Ustawieniach, a Wyczyść zmiany lokalne jest w Bibliotece, w części Katalog i dane.",
     "Readings": "Odczyty",
     "Last start": "Ostatnie uruchomienie",
     "Last crash": "Ostatnia awaria",
@@ -12570,6 +12611,8 @@ What is typed here stays in this browser.`;
     E_SEARCH_AI_OFF_KEY: () => E_SEARCH_AI_OFF_KEY,
     TEST_BAND_EN: () => TEST_BAND_EN,
     dispatchTabChord: () => dispatchTabChord,
+    eAiBroken: () => eAiBroken,
+    eAiFacts: () => eAiFacts,
     eAiModel: () => eAiModel,
     eAiOn: () => eAiOn,
     eBranchIdentity: () => eBranchIdentity,
@@ -17641,6 +17684,26 @@ What is typed here stays in this browser.`;
     try {
       const st = h.aiState();
       return !!(st && st.model);
+    } catch (e) {
+      return false;
+    }
+  }
+  function eAiFacts() {
+    const h = eHost();
+    if (!h || typeof h.aiState !== "function") return null;
+    try {
+      const st = h.aiState();
+      return st && st.facts && typeof st.facts === "object" ? st.facts : null;
+    } catch (e) {
+      return null;
+    }
+  }
+  function eAiBroken() {
+    const h = eHost();
+    if (!h || typeof h.aiState !== "function") return false;
+    try {
+      const st = h.aiState();
+      return !!(st && st.broken === true);
     } catch (e) {
       return false;
     }
@@ -36454,7 +36517,7 @@ What is typed here stays in this browser.`;
     const cp = $q("#mtCopy");
     if (cp) cp.onclick = () => copy(mtReportText(), "Report copied");
   }
-  var MT_MOVED = "Reset defaults is in Settings, under Data and defaults, and Clear local changes is in the Library, under Catalog & data.";
+  var MT_MOVED = "Reset defaults is its own page in Settings, and Clear local changes is in the Library, under Catalog & data.";
   var mtOn = "health";
   var mtPages = () => [
     { key: "health", icon: "health", name: t("Health") },
@@ -36605,7 +36668,7 @@ What is typed here stays in this browser.`;
   }
   function mtShellHtml() {
     const pages = mtPages(), page = pages.filter((p) => p.key === mtOn)[0] || pages[0];
-    return '<div class="sx lm lm-mt mt-screen" data-page="' + esc(page.key) + '"><div class="lm-split"><nav class="sx-nav" aria-label="' + esc(t("Maintenance")) + '"><h1>' + esc(t("Maintenance")) + '</h1><div class="sx-secs" id="mtSecs">' + mtNavHtml() + '</div><div class="sx-foot"><button type="button" class="sx-maint" id="mtCopy" title="' + esc(t("Copy the report: counts and environment only, never your content")) + '">' + lmIcon("statistics") + esc(t("Copy report")) + '</button></div></nav><div class="sx-page" id="mtPage"><div class="sx-crumb">' + esc(t("Maintenance")) + '</div><h2 id="mtTitle" data-i18n-skip>' + esc(page.name) + '</h2><p class="lede" id="mtLede" data-i18n-skip>' + esc(page.key === "health" ? "" : mtLede()[page.key] || "") + "</p>" + mtMaintBody() + mtResetRow() + '<p class="mt-moved sx-note" id="mtMoved">' + esc(t(MT_MOVED)) + ' <button type="button" class="btn" id="mtOpenData">' + esc(t("Open Data and defaults")) + "</button></p></div></div></div>";
+    return '<div class="sx lm lm-mt mt-screen" data-page="' + esc(page.key) + '"><div class="lm-split"><nav class="sx-nav" aria-label="' + esc(t("Maintenance")) + '"><h1>' + esc(t("Maintenance")) + '</h1><div class="sx-secs" id="mtSecs">' + mtNavHtml() + '</div><div class="sx-foot"><button type="button" class="sx-maint" id="mtCopy" title="' + esc(t("Copy the report: counts and environment only, never your content")) + '">' + lmIcon("statistics") + esc(t("Copy report")) + '</button></div></nav><div class="sx-page" id="mtPage"><div class="sx-crumb">' + esc(t("Maintenance")) + '</div><h2 id="mtTitle" data-i18n-skip>' + esc(page.name) + '</h2><p class="lede" id="mtLede" data-i18n-skip>' + esc(page.key === "health" ? "" : mtLede()[page.key] || "") + "</p>" + mtMaintBody() + mtResetRow() + '<p class="mt-moved sx-note" id="mtMoved">' + esc(t(MT_MOVED)) + ' <button type="button" class="btn" id="mtOpenData">' + esc(t("Open Reset defaults")) + "</button></p></div></div></div>";
   }
   function wireMtShell(root) {
     if (!root || typeof root.querySelectorAll !== "function") return;
@@ -36632,7 +36695,7 @@ What is typed here stays in this browser.`;
     });
     const data = root.querySelector("#mtOpenData");
     if (data) data.onclick = () => {
-      if (typeof hooks.openSettings === "function") hooks.openSettings("data");
+      if (typeof hooks.openSettings === "function") hooks.openSettings("reset");
     };
     const reset = root.querySelector("#mtReset");
     if (reset) reset.onclick = () => openResetConfirm();
@@ -43033,8 +43096,8 @@ What is typed here stays in this browser.`;
   }
   function aiLede() {
     const st = orgModel();
-    if (!orgRanks(st)) return t("The model built into Etiuda, which works on this computer alone.");
-    return orgSaid(eSearchOn(), eAiOn()).split("{HOST}").join(String(st.host || ""));
+    if (orgRanks(st)) return orgSaid(eSearchOn(), eAiOn()).split("{HOST}").join(String(st.host || ""));
+    return eAiModel() ? t("The model that suggests intents and searches by meaning, and what it does on this computer.") : t("The model that ranks search and suggestions");
   }
   function syncAiWords() {
     const box = settingsHost();
@@ -43044,32 +43107,79 @@ What is typed here stays in this browser.`;
     if (note) note.textContent = suggestNoteText();
     const st = orgModel(), rowLine = orgRanks(st) ? box.querySelector('[data-row="orgmodel"] .set-label small') : null;
     if (rowLine) rowLine.textContent = orgModelSentLine(st);
+    const pill = box.querySelector(".ai-state");
+    if (pill) {
+      pill.textContent = aiStateText(st);
+      pill.classList.toggle("off", aiSwitchedOff(st));
+    }
     hugDottedGround(box);
   }
+  function orgServiceName(id) {
+    const name = { openai: "OpenAI", anthropic: "Anthropic", google: "Google Gemini", azure: "Azure OpenAI", compatible: t("Another OpenAI-compatible service") };
+    return name[id] || String(id || "");
+  }
+  function aiSwitchedOff(st) {
+    return !orgRanks(st) && !eAiOn() && !eSearchOn();
+  }
+  function aiStateText(st) {
+    if (orgRanks(st)) return t("Ready, at {HOST}").split("{HOST}").join(String(st.host || ""));
+    return aiSwitchedOff(st) ? t("Switched off") : t("Ready, on this computer");
+  }
+  function aiBuiltinWorks() {
+    return eAiModel() && !eAiBroken();
+  }
+  function aiCardHtml(st) {
+    const org = orgRanks(st), f = org || !aiBuiltinWorks() ? null : eAiFacts();
+    if (!org && !aiBuiltinWorks()) return st ? '<div class="ai-model ai-gone" data-row="aimodel"><span class="ai-mark">' + sxIcon("ai") + '</span><div class="ai-name">' + esc(t("The built-in model is not available on this computer.")) + "</div></div>" : "";
+    if (!org && !f) return "";
+    const pl = uiLang() === "pl", host = String(st && st.host || "");
+    const lang2 = pl ? "pl-PL" : "en-GB", part = (k, v) => "<div><dt>" + esc(k) + "</dt><dd>" + esc(v) + "</dd></div>";
+    let name, small, by = "", state, facts;
+    if (org) {
+      name = String(st.model || "");
+      small = t("{SERVICE}, the organisation's own service").split("{SERVICE}").join(orgServiceName(st.provider));
+      state = aiStateText(st);
+      facts = part(t("Runs"), t("At {HOST}, not on this computer.").split("{HOST}").join(host));
+    } else {
+      const n = parseInt(f.parameters, 10), at = String(f.converted || "").split("-").map(Number);
+      const params = t("{N} million").split("{N}").join(String(n || ""));
+      const when = at.length === 3 ? new Date(Date.UTC(at[0], at[1] - 1, at[2])).toLocaleDateString(lang2, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) : "";
+      name = String(f.name || "");
+      small = t("{BITS}-bit, {PARAMS} parameters, built into Etiuda").split("{BITS}").join(String(f.bits)).split("{PARAMS}").join(params);
+      by = t("{MAKER}. Converted for Etiuda on {DATE}.").split("{MAKER}").join(String(f.maker || "")).split("{DATE}").join(when);
+      state = aiStateText(st);
+      facts = part(t("Runs"), t("The model runs on this computer's processor.")) + part(t("Size"), t("{SIZE}, inside the installer").split("{SIZE}").join(Math.round(f.bytes / 1e6) + " MB")) + part(t("Languages"), t("{N}+ languages, English and Polish among them").split("{N}").join(parseInt(f.languages, 10) || "")) + part(t("Licence"), String(f.licence || "")) + part(t("Does"), t("Ranks by meaning; writes no text."));
+    }
+    return '<div class="ai-model" data-row="aimodel"><span class="ai-mark">' + sxIcon("ai") + '</span><div class="ai-name">' + esc(name) + "<small>" + esc(small) + '</small></div><span class="ai-state' + (aiSwitchedOff(st) ? " off" : "") + '">' + esc(state) + "</span>" + (by ? '<div class="ai-by">' + esc(by) + "</div>" : "") + '</div><dl class="ai-facts">' + facts + "</dl>";
+  }
   function aiGroups() {
-    const st = orgModel(), w = (a, b) => aiWords(st, a, b), rw = rewordState();
-    if (!eAiModel() && !orgRanks(st)) return [];
-    return [{ rows: [
+    const st = orgModel(), rw = rewordState(), groups = [];
+    const card = aiCardHtml(st), choice = orgModelRows();
+    if (card || choice.length) groups.push({ head: t("Model"), cls: "ai-card", rows: (card ? [{ key: "aimodel", html: card }] : []).concat(choice) });
+    if (!eAiModel() && !orgRanks(st)) return groups;
+    return groups.concat([{ head: t("Uses"), rows: [
       row(
         "aisuggest",
         "ai",
-        w(t("Suggest intents with the built-in model"), t("Suggest intents with the organisation's model")),
-        w(
+        t("Suggest intents"),
+        aiWords(
+          st,
           t("Reads the selected message on this computer and suggests the intents it is closest to. Off, suggestions come from matching words."),
           t("Sends the selected message, with up to 12 short pieces of the cards being ranked, to the organisation's model at {HOST} and suggests the intents it is closest to. Off, suggestions come from matching words.")
         ),
         onoff(
           "aisuggest",
           eAiOn(),
-          w(t("The model ranks the suggestions; nothing leaves this computer"), t("The organisation's model ranks the suggestions; the selected message and up to 12 short pieces of the cards are sent to {HOST}.")),
+          aiWords(st, t("The model ranks the suggestions; nothing leaves this computer"), t("The organisation's model ranks the suggestions; the selected message and up to 12 short pieces of the cards are sent to {HOST}.")),
           t("Suggestions come from matching words, and the model stays unloaded")
         )
       ),
       row(
         "aisearch",
         "ai",
-        w(t("Search by meaning with the built-in model"), t("Search by meaning with the organisation's model")),
-        w(
+        t("Search by meaning"),
+        aiWords(
+          st,
           t("From the third letter typed, the main search adds the cards and intents closest in meaning after those that match the words, ranked by the model on this computer. Off, it matches words only."),
           t("From the third letter typed, the main search adds the cards and intents closest in meaning after those that match the words, ranked by the organisation's model at {HOST}, to which the search text is sent with up to 12 short pieces of the cards being ranked. Off, it matches words only.")
         ),
@@ -43090,7 +43200,7 @@ What is typed here stays in this browser.`;
         t("Reword on cards and Your own words? in Quick replies send the card's words or the selected words to the organisation's model at {ADDRESS}, only when pressed. Turned off, both are gone and nothing is sent; the choice is yours, on this computer.").split("{ADDRESS}").join(rw.at),
         onoff("aireword", rw.on)
       )
-    ] : []) }];
+    ] : []) }]);
   }
   function aiSearchOnLine(st) {
     return aiWords(
@@ -43120,9 +43230,8 @@ What is typed here stays in this browser.`;
   function orgModelFieldsHtml(st, set) {
     const m = st.managed || {};
     const services = Array.isArray(st.services) ? st.services : [];
-    const name = { openai: "OpenAI", anthropic: "Anthropic", google: "Google Gemini", azure: "Azure OpenAI", compatible: t("Another OpenAI-compatible service") };
     const own = (services.filter((s) => s.id === st.provider)[0] || {}).endpoint || "";
-    const opts = (st.provider ? "" : '<option value="" selected></option>') + services.map((s) => '<option value="' + esc(s.id) + '"' + (s.id === st.provider ? " selected" : "") + ">" + esc(name[s.id] || s.id) + "</option>").join("");
+    const opts = (st.provider ? "" : '<option value="" selected></option>') + services.map((s) => '<option value="' + esc(s.id) + '"' + (s.id === st.provider ? " selected" : "") + ">" + esc(orgServiceName(s.id)) + "</option>").join("");
     const tip = (fixed, words) => ' title="' + esc(fixed ? set : words) + '"' + (fixed ? " disabled" : "");
     const field = (id, label2, ctl) => '<label for="' + id + '">' + esc(label2) + "</label>" + ctl;
     let h = '<div class="om-fields" data-row="orgmodel-fields">' + field("omService", t("Service"), '<select id="omService"' + (m.provider ? tip(true, "") : "") + ">" + opts + "</select>");
@@ -43141,7 +43250,7 @@ What is typed here stays in this browser.`;
     const at = (s) => s.split("{HOST}").join(host).split("{MODEL}").join(model);
     if (r && r.ok && Number.isFinite(r.ms)) return at(t("Connected: {HOST} answered in {SECONDS} s, model {MODEL}.")).split("{SECONDS}").join((r.ms / 1e3).toFixed(1).replace(".", uiLang() === "pl" ? "," : "."));
     if (r && r.ok) return at(t("Connected: {HOST} answered, model {MODEL}."));
-    return why === "provider" ? t("No AI service is set up yet. One is chosen from the Menu, under Settings, then Data and defaults.") : why === "endpoint" ? t("Needed for this service: the full https address the organisation gives for it.") : why === "model" ? t("No model is named for the AI service, so nothing was sent. The model is named from the Menu, under Settings, then Data and defaults.") : why === "key" ? t("No key is kept for this address, so nothing was sent.") : why === "keyNoService" ? t("Not sent: the organisation set a key without naming its service.") : why === "waiting" ? t("Not sent: Etiuda could not yet read what the organisation's IT set for this computer.") : why === "keyAway" ? t("The organisation's Group Policy sets the AI service's key, and that key goes only to the address the policy sets or to the service's own, never to an address typed here, so nothing was sent.") : why === "late" ? t("The AI service did not answer in time, so the request was given up.") : why === "busy" ? t("The AI service is busy and asked Etiuda to wait; a later try may go through.") : why === "unreached" ? at(t("{HOST} could not be reached, so the connection is not confirmed.")) : at(t("{HOST} answered with an error, so the connection is not confirmed."));
+    return why === "provider" ? t("No AI service is set up yet. One is chosen from the Menu, under Settings, then AI.") : why === "endpoint" ? t("Needed for this service: the full https address the organisation gives for it.") : why === "model" ? t("No model is named for the AI service, so nothing was sent. The model is named from the Menu, under Settings, then AI.") : why === "key" ? t("No key is kept for this address, so nothing was sent.") : why === "keyNoService" ? t("Not sent: the organisation set a key without naming its service.") : why === "waiting" ? t("Not sent: Etiuda could not yet read what the organisation's IT set for this computer.") : why === "keyAway" ? t("The organisation's Group Policy sets the AI service's key, and that key goes only to the address the policy sets or to the service's own, never to an address typed here, so nothing was sent.") : why === "late" ? t("The AI service did not answer in time, so the request was given up.") : why === "busy" ? t("The AI service is busy and asked Etiuda to wait; a later try may go through.") : why === "unreached" ? at(t("{HOST} could not be reached, so the connection is not confirmed.")) : at(t("{HOST} answered with an error, so the connection is not confirmed."));
   }
   function orgModelHostCall() {
     const h = eHost();
@@ -43190,8 +43299,8 @@ What is typed here stays in this browser.`;
       });
     };
   }
-  function dataGroups() {
-    return [{ rows: orgModelRows().concat([
+  function resetGroups() {
+    return [{ rows: [
       row(
         "reset",
         "refresh",
@@ -43199,7 +43308,7 @@ What is typed here stays in this browser.`;
         t("Puts every setting back as it ships. Cards and your edits are not touched."),
         '<button type="button" class="btn" id="setReset">' + esc(t("Reset defaults")) + "</button>"
       )
-    ]) }];
+    ] }];
   }
   function aboutGroups() {
     return [{ rows: [{ key: "about", html: aboutPageHtml(updateAbout(E_VERSION)) }] }];
@@ -43254,6 +43363,7 @@ What is typed here stays in this browser.`;
       { id: "layout", icon: "layout", name: t("Layout"), lede: t("How the screen is laid out."), groups: layoutGroups() },
       { id: "keys", icon: "keys", name: t("Keyboard shortcuts"), lede: t("Every shortcut, and how to change it."), groups: keysGroups() },
       { id: "notifications", icon: "notifications", name: t("Notifications"), lede: t("What the app tells you, also while its window is closed."), groups: notificationsGroups() },
+      { id: "ai", icon: "ai", name: t("AI"), lede: aiLede(), groups: aiGroups() },
       {
         id: "teams",
         icon: "teams",
@@ -43263,9 +43373,8 @@ What is typed here stays in this browser.`;
         off: !teamsG.some((g) => g.rows.length)
         /* plant:team-off-section */
       },
-      { id: "data", icon: "data", name: t("Data and defaults"), lede: t("Putting settings back, and what the app keeps on this computer."), groups: dataGroups() },
-      { id: "about", icon: "about", name: t("About"), lede: t("The version, what is new in it, and the licence."), groups: aboutGroups() },
-      { id: "ai", icon: "ai", name: t("AI"), lede: aiLede(), groups: aiGroups() }
+      { id: "reset", icon: "data", name: t("Reset defaults"), lede: t("Every setting back as it ships."), groups: resetGroups() },
+      { id: "about", icon: "about", name: t("About"), lede: t("The version, what is new in it, and the licence."), groups: aboutGroups() }
     ].filter((s) => s.off || s.groups.some((g) => g.rows.length));
   }
   function groupHtml(g) {
@@ -43277,7 +43386,7 @@ What is typed here stays in this browser.`;
   }
   var sxOn = "";
   var sxQuery = "";
-  var SX_ALIAS = { personal: "account" };
+  var SX_ALIAS = { personal: "account", data: "reset" };
   function settingsFound(query) {
     const q = scFold(query).trim();
     if (!q) return [];
@@ -43341,7 +43450,7 @@ What is typed here stays in this browser.`;
     const secs = settingsSections(), s = secs.find((x) => x.id === on) || secs[0];
     if (s.off) return '<a class="sx-crumb sx-back" href="#settings">' + esc(t("All settings")) + '</a><h2 class="team-off"' + teamOffTitle() + ">" + esc(s.name) + '</h2><p class="lede team-off"' + teamOffTitle() + ">" + esc(s.lede) + "</p>";
     const rows = s.groups.map(groupHtml).join("");
-    const body = s.id === "appearance" || s.id === "layout" ? '<div class="sx-look"><div class="sx-lookrows">' + rows + "</div>" + deskLookHtml() + "</div>" : '<div class="sx-tiles">' + rows + "</div>";
+    const body = s.id === "appearance" || s.id === "layout" ? '<div class="sx-look"><div class="sx-lookrows">' + rows + "</div>" + deskLookHtml() + "</div>" : s.id === "ai" ? rows : '<div class="sx-tiles">' + rows + "</div>";
     return '<a class="sx-crumb sx-back" href="#settings">' + esc(t("All settings")) + "</a><h2>" + esc(s.name) + '</h2><p class="lede">' + esc(s.lede) + "</p>" + body;
   }
   function settingsHost() {
@@ -43859,6 +43968,18 @@ What is typed here stays in this browser.`;
       } catch (e) {
       }
     }
+    const rewordWas = rewordState().on, ai = orgModel();
+    const choiceWas = ai && ai.choice === "organisation" && !(ai.managed && ai.managed.choice) ? "organisation" : "";
+    if (!rewordWas) rewordSwitchSet(true);
+    const setChoice = (c) => {
+      if (!host || typeof host.deskAiSave !== "function") return;
+      Promise.resolve().then(() => host.deskAiSave({ choice: c })).then(() => {
+        repaintScreen();
+        syncOrgMark();
+      }, () => {
+      });
+    };
+    if (choiceWas) setChoice("builtin");
     const sizeWas = eSizeState();
     eSizeShow((eSizeSet(100) || { percent: 100 }).percent);
     applyPrefs();
@@ -43891,6 +44012,8 @@ What is typed here stays in this browser.`;
         const z = eSizeSet(sizeWas.percent);
         if (z) eSizeShow(z.percent);
       }
+      if (!rewordWas) rewordSwitchSet(false);
+      if (choiceWas) setChoice(choiceWas);
       applyPrefs();
       repaintScreen();
     }, null, from);

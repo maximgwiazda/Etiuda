@@ -162,6 +162,21 @@ try {
   check(core.MODEL_PIN.files.length === 4 && core.MODEL_PIN.files.every(f => /^[0-9a-f]{64}$/.test(f.sha256) && f.size > 0
       && /^https:\/\/huggingface\.co\/(google\/embeddinggemma-2|onnx-community\/embeddinggemma-2-ONNX)\/resolve\/[0-9a-f]{40}\//.test(f.source)),
     "e1b the shipped pin names four files, each by size, sha256 and a source at a fixed commit");
+  /* ai10a what Settings tells a person about the model is the pin's and the notice's, never typed beside them */
+  const notice = fs.readFileSync(path.join(EMBED, "third-party.txt"), "utf8");
+  const factsRight = (f, pin) => !!f && f.bytes === pin.files.reduce((n, x) => n + x.size, 0) && f.bits === 4
+    && pin.name.endsWith("-q" + f.bits) && notice.startsWith(f.name + ", " + f.maker + ", " + f.licence)
+    && notice.includes("on " + Number(f.converted.slice(8)) + " November " + f.converted.slice(0, 4))
+    && f.parameters === "270M" && f.languages === "100+" && f.maker === "Google DeepMind" && f.licence === "Apache 2.0" && f.name === "EmbeddingGemma 2"
+    && nodeRequire(path.join(EMBED, "suggest.cjs")).modelFacts === core.MODEL_FACTS
+    && /embedLib \? embedLib\.modelFacts : null/.test(fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8"));
+  check(factsRight(core.MODEL_FACTS, core.MODEL_PIN), "ai10a the model's facts for Settings: " + JSON.stringify(core.MODEL_FACTS) + ", the size the pinned files' sum, the name, maker, licence and date those of the notice, and the shell's answer carries them");
+  const typedBytes = loadFrom("core.cjs", s => s.replace("bytes: MODEL_PIN.files.reduce((n, f) => n + f.size, 0),", "bytes: 207850497,").replace('size: 1827764', 'size: 1827765'));
+  check(!factsRight(typedBytes.MODEL_FACTS, typedBytes.MODEL_PIN), "ai10p with the size typed beside a pin that moved, the leg above fails");
+  /* ai10q the parameter and language counts are the model card's, exactly: the text model's 270M (130M transformer and 140M embedder) and "100+ languages" at the pinned commit */
+  const movedCount = loadFrom("core.cjs", s => s.replace('parameters: "270M"', 'parameters: "740M"'));
+  check(core.MODEL_FACTS.parameters === "270M" && core.MODEL_FACTS.languages === "100+" && !factsRight(movedCount.MODEL_FACTS, movedCount.MODEL_PIN),
+    "ai10q the parameter count (270M, the text model alone) and the language count (100+) are held exactly, and a changed count fails the leg above");
 
   /* ---- e2 the switch off ------------------------------------------------------------------------------------ */
   const e2run = async lib => {
