@@ -24,7 +24,7 @@ E.ensureOutputs();
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ENGINE_URL = "file:///" + path.join(ROOT, "engine", "etiuda.html").replace(/\\/g, "/");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 31;
+const EXPECTED = 35;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -410,7 +410,7 @@ try {
   const sf15ok = r => {
     const f = r.first;
     return f.here && f.mark && f.name === "Etiuda" && f.version.length > 0 && /the version on this computer/.test(f.cap) && f.newHead === "New in this version" && f.news >= 4
-      && f.folds.length === 2 && f.folds[0].label === "Earlier versions of Etiuda" && /End-User Licence Agreement/.test(f.folds[1].label) && !f.folds[0].open && !f.folds[1].open
+      && f.folds.length === 1 && /End-User Licence Agreement/.test(f.folds[0].label) && !f.folds[0].open
       && r.opened.every(o => o.open) && r.legal && /Max Gwiazda/.test(f.credit) && f.stardust
       && !f.tour && !f.maint && !f.windowBtn && !f.modalShown;
   };
@@ -432,7 +432,7 @@ try {
   const sf15seeOk = r => r.see && r.right && !r.none;
   {
     const r = await sf15run();
-    check(sf15ok(r), "sf15a About stands in Settings' About category with the mark and name, the version and its day, what is new, Earlier versions and the licence folded and opening in place, and the credit; no Show tour, no Maintenance, no window", r);
+    check(sf15ok(r), "sf15a About stands in Settings' About category with the mark and name, the version and its day, what is new, and the licence folded and opening in place, and the credit; no Earlier versions, no Show tour, no Maintenance, no window (was: Earlier versions and the licence folded)", r);
     const via = await sf15via();
     check(sf15viaOk(via), "sf15b the Menu's About opens Settings at its About category, and no window", via);
     const see = await sf15see();
@@ -446,6 +446,55 @@ try {
       if (await buildLiftedHtml(file, tag, htmlPath) < 0) return false;
       return !(await judge("file:///" + htmlPath.replace(/\\\\/g, "/")));
     }]);
+
+  /* sf15g: a fold's title in About stays readable under the pointer, which paints no mark behind it (N5). The accent title on the
+     accent-soft wash was the mark that swallowed it. */
+  const sf15hover = async url => {
+    const { ctx, page } = await launchDeskPage(browser, { url, width: 1280, height: 900 });
+    await page.evaluate(() => { openSettings("about"); });
+    await sleep(500);
+    await page.hover(".about-in details.acc > summary");
+    await sleep(300);
+    const r = await page.evaluate(() => {
+      const sm = document.querySelector(".about-in details.acc > summary");
+      const bg = getComputedStyle(sm).backgroundColor;
+      return { bg, clear: bg === "rgba(0, 0, 0, 0)" || bg === "transparent" };
+    });
+    await ctx.close();
+    return r;
+  };
+  {
+    const r = await sf15hover();
+    check(r.clear, "sf15g a fold's title in About has no mark behind it under the pointer", r);
+  }
+  domPlants.push(["sf15h lifting plant:about-no-hover-mark turns sf15g red", async lab => {
+    const htmlPath = path.join(lab, "about-no-hover-mark.html");
+    if (await buildLiftedHtml("src/template.html", "about-no-hover-mark", htmlPath) < 0) return false;
+    return !(await sf15hover("file:///" + htmlPath.replace(/\\/g, "/"))).clear;
+  }]);
+
+  /* sf16: the sample catalog's watermark belongs to the chat tab alone; Settings, Library, Maintenance and every other tab are
+     clear of it (N15). The mark is shown by hand here so the check holds the layout rule and not the catalog's state. */
+  const sf16run = async url => {
+    const { ctx, page } = await launchDeskPage(browser, { url, width: 1280, height: 900 });
+    const seen = () => page.evaluate(() => { const m = document.getElementById("sampleMark"); m.hidden = false; return getComputedStyle(m).display !== "none"; });
+    const chat = await seen();
+    await page.evaluate(() => { openSettings("about"); });
+    await sleep(500);
+    const settings = await seen();
+    await ctx.close();
+    return { chat, settings };
+  };
+  const sf16ok = r => r.chat === true && r.settings === false;
+  {
+    const r = await sf16run();
+    check(sf16ok(r), "sf16a the sample catalog's watermark shows in the chat tab and not in Settings", r);
+  }
+  domPlants.push(["sf16b lifting plant:sample-mark-chat-only turns sf16a red", async lab => {
+    const htmlPath = path.join(lab, "sample-mark-chat-only.html");
+    if (await buildLiftedHtml("src/template.html", "sample-mark-chat-only", htmlPath) < 0) return false;
+    return !sf16ok(await sf16run("file:///" + htmlPath.replace(/\\/g, "/")));
+  }]);
 
   /* sf12c: on a narrow window the row's cells give way as they did: the name keeps its room (the key beside the switch must wrap under it
      where the cell is short, not squeeze the name to nothing). */
