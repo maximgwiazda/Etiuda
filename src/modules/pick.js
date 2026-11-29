@@ -90,6 +90,16 @@ function pickList(q){
     }
     return {rows:rows, total:total};
   }
+  /* AT REST WITH NOTHING CHOSEN, THE LIST IS THE FAVOURITED CARDS alone, in the desk's order; with none, as below. */
+  const stars=hits.filter(m=>isFavourite(m.id)); /* plant:pick-fav-rest */
+  if(stars.length && !intentIdxs.length){ /* plant:pick-fav-intent */
+    for(const m of stars){
+      const l=cardLang(m), ps=parts(m,l);
+      total+=ps.length;
+      for(let vi=0;vi<ps.length && rows.length<PICK_ROWS;vi++) rows.push(pickRow(m,l,ps,vi));
+    }
+    return {rows:rows, total:total};
+  }
   const now=dockNow();
   const seen=new Set();
   const lastLog=now.log&&now.log.length?now.log[now.log.length-1]:null;
