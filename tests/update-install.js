@@ -279,6 +279,7 @@ const deskFile = () => path.join(UD, "desk.json");
 const deskKeys = () => { try { return JSON.parse(fs.readFileSync(deskFile(), "utf8")).keys || {}; } catch (e) { return {}; } };
 const cardsInDesk = () => { try { return JSON.parse(deskKeys().eCatalog).cards.length; } catch (e) { return -1; } };
 const catalogs = () => { const o = {}; for (const n of listing(DOCS_ETIUDA)) o[n] = shaFile(path.join(DOCS_ETIUDA, n)); return o; };
+const DOOR = () => !!document.querySelector("#firstSignin:not([hidden])") || document.body.classList.contains("e-first-signin");
 
 /* ---- the preflight: every refusal before anything is installed -------------------------------- */
 
@@ -375,27 +376,34 @@ async function updateLeg(newer) {
     + " and the test build " + JSON.stringify(T.packageName) + ", and neither main.js renames the app or moves userData ("
     + oldMainRenames + ", " + treeMainRenames + ")");
 
-  phase("[2/5] the person's catalog and setting, made through the older copy");
+  phase("[2/5] the person's catalog and setting, held by the older copy");
   const doc = JSON.parse(fs.readFileSync(path.join(E.ROOT, "shell", "sample-catalog.ec"), "utf8"));
   doc.id = "desk-notes"; doc.name = "Desk notes"; delete doc.sample; doc.cards = doc.cards.slice(0, 12);
   fs.mkdirSync(DOCS_ETIUDA, { recursive: true });
   E.realProfileGuard(path.join(DOCS_ETIUDA, "desk-notes.ec"));
   fs.writeFileSync(path.join(DOCS_ETIUDA, "desk-notes.ec"), JSON.stringify(doc), "utf8");
+  /* A desk with no seat holds every intake behind the sign-in door, and a packaged desk cannot be seated here
+     (tests/seat-shell.mjs), so the catalog the person had is the one their desk stored, in the shape storedCatalog applies. */
+  const { catalogFromV2 } = await import(require("node:url").pathToFileURL(path.join(E.ROOT, "src", "modules", "catalog-v2.js")).href);
+  fs.mkdirSync(UD, { recursive: true });
+  E.realProfileGuard(deskFile());
+  fs.writeFileSync(deskFile(), JSON.stringify({ kind: "etiuda-desk", schema: 1, app: "harness", saved: new Date().toISOString(),
+    keys: { eCatalog: JSON.stringify(catalogFromV2(doc)), eTourDone_v3: "1", eTourInvite_v3: "1" } }), "utf8");
   let s = await launch(PROG);
   await s.p.evaluate(SKIP_TOUR);
-  const accepted = await s.p.evaluate(() => { const y = document.querySelector("#ecYes"); if (!y) return false; y.click(); return true; });
   await sleep(6000);
   const land = await (await s.page()).evaluate(SEEN);
+  const door = await (await s.page()).evaluate(DOOR);
   const drove = await (await s.page()).evaluate(DRIVE_BLUR_OFF);
   await sleep(900);
   await s.stop();
   const keysBefore = deskKeys();
-  check(accepted && land.cards === 12 && drove.glass === true && cardsInDesk() === 12 && keysBefore.eGlassOff === "1",
-    "U0e the older copy took the catalog from Documents\\Etiuda and a setting through its menu: " + land.cards
-    + " cards on screen, " + cardsInDesk() + " in the desk, eGlassOff " + JSON.stringify(keysBefore.eGlassOff) + " (" + JSON.stringify(drove) + ")"
-    + "; the offer pressed " + accepted + ", the page then " + JSON.stringify(land));
-  /* A red U0e leaves the desk without the catalog, so U10's 12 is a count the person never had: say so, and name where it stopped. */
-  if (!(accepted && land.cards === 12 && cardsInDesk() === 12)) note("U10 below follows from U0e: the desk the update keeps holds no catalog of 12 cards");
+  check(land.cards === 12 && drove.glass === true && cardsInDesk() === 12 && keysBefore.eGlassOff === "1",
+    "U0e the older copy shows the catalog its desk holds and took a setting through its menu: " + land.cards
+    + " cards on screen, " + cardsInDesk() + " in the desk, eGlassOff " + JSON.stringify(keysBefore.eGlassOff) + " (" + JSON.stringify(drove)
+    + "; sign-in door " + (door ? "standing" : "down") + ")");
+  /* A red U0e leaves the desk without the catalog, so U10's 12 is a count the person never had: say so. */
+  if (!(land.cards === 12 && cardsInDesk() === 12)) note("U10 below follows from U0e: the desk the update keeps holds no catalog of 12 cards");
   const deskBefore = shaFile(deskFile());
   const catalogsBefore = catalogs();
 
