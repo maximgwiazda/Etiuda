@@ -34,7 +34,7 @@ if (process.env.ETIUDA_PLANTS_COPY !== "1") {
 const nodeRequire = createRequire(import.meta.url);
 const regStand = nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 
-const EXPECTED = 33; /* 34 less 3hc, retired with the folder invitation (P2) */
+const EXPECTED = 39; /* 34 less 3hc, retired with the folder invitation (P2), and six for one team at a time (ot1 to ot6) */
 const LINK_FORM = "Etiuda cannot read this link, so nothing was opened or sent. The invitation can be pasted in Etiuda instead.";
 const LINK_FORM_PL = "Etiuda nie potrafi odczytać tego odnośnika, więc niczego nie otwarto ani nie wysłano. Zaproszenie można zamiast tego wkleić w Etiudzie.";
 const LINK_NO_TEAM = "This invitation names no team this desk can join, so nothing was sent. Ask your lead for a new one.";
@@ -86,6 +86,8 @@ function loadShell(opts) {
   fs.mkdirSync(cat, { recursive: true });
   const deskObj = { kind: "etiuda-desk", schema: 1, keys: { eCatalogFolder: cat, eUiLang: "en" } };
   if (o.pins) deskObj.teamPins = o.pins;
+  if (o.deskExtra) Object.assign(deskObj, o.deskExtra);
+  if (o.deskExtra) Object.assign(deskObj, o.deskExtra);
   const desk = JSON.stringify(deskObj);
   fs.writeFileSync(path.join(ud, "desk.json"), desk, "utf8");
   const said = [], ons = {}, registered = [], sent = [], invoke = {};
@@ -1134,6 +1136,109 @@ try {
   check(queueNo.ok && queueYes.ok && queueTurned,
     "3ht a second link handed over before the first window loaded waits behind the start's link and is offered once, when that one is "
     + "answered by Cancel or by a yes: " + queueNo.note + "; " + queueYes.note + "; lifting " + queueNotes.join("; "));
+
+  /* ONE TEAM AT A TIME. A desk holds one team, and an invitation opened on a desk that is on another team asks to leave that team
+     first, naming it. The yes that does not say so (op link) is refused, the yes that does (op link-leave) leaves the old team as
+     Leave this team does and then takes the new one, and Cancel changes nothing. Each scene is a desk of its own over the real
+     shell, read back through the desk's file and the shell's answers. Red on the base: the plain yes joined the new team beside
+     the old (ot2), the offer named nothing (ot1) and no op link-leave existed (ot3). */
+  const OLD_LEAD = "Ada Quay";
+  const docOld = relayDoc(), docNew = relayDoc();
+  const argOld = "etiuda:join#" + pack(docOld), argNew = "etiuda:join#" + pack(docNew);
+  const oldPin = { keyId: docOld.lead.keyId, public: docOld.lead.public };
+  const teamName = t => (t === docOld.team ? "old" : t === docNew.team ? "new" : "?");
+  function deskOnOld(src) {
+    const L = loadShell({ lock: false, src: src, pins: { [docOld.team]: oldPin }, deskExtra: {
+      teamPinFrom: { [docOld.team]: "invite" }, teamShown: { [docOld.team]: { lead: OLD_LEAD, relay: HOST } },
+      teamKeys: { [docOld.team]: { "1": "c2VhbGVk" } } } });
+    L.api.bindWindow(L.win);
+    return L;
+  }
+  const envOf = L => { try { return JSON.parse(fs.readFileSync(path.join(L.ud, "desk.json"), "utf8")); } catch (e) { return {}; } };
+  const holdsOf = L => {
+    const e = envOf(L);
+    return { teams: Object.keys(e.teamPins || {}).map(teamName).sort().join(","),
+      join: e.teamJoin ? teamName(e.teamJoin.team) : "", left: Object.keys(e.teamLeft || {}).map(teamName).sort().join(","),
+      keys: Object.keys(e.teamKeys || {}).length, mirror: fs.existsSync(path.join(L.ud, "relay", docNew.relay.rt)) };
+  };
+  const unchanged = L => fs.readFileSync(path.join(L.ud, "desk.json"), "utf8") === L.desk;
+  async function oneRun(src, answer) {
+    const L = deskOnOld(src);
+    const got = L.api.acceptLink(argNew);
+    const offer = got && got.offer ? got.offer : null;
+    const quietRead = unchanged(L) && !holdsOf(L).mirror;
+    const ans = answer === "no" ? await L.join("link-no") : await L.join(answer === "leave" ? "link-leave" : "link", "", "Ola");
+    await settle();
+    return { offer, ans, quietRead, holds: holdsOf(L), same: unchanged(L), held: L.api.heldText() !== "" };
+  }
+  const refusedWas = r => (r.ans && r.ans.refused) || "";
+  const offerOk = r => !!(r.offer && r.offer.onTeam && r.offer.onTeam.lead === OLD_LEAD && r.offer.lead === LEAD && r.offer.team === docNew.team && r.quietRead);
+  const plainOk = r => refusedWas(r) === "on-team" && r.same && r.holds.teams === "old" && r.holds.join === "" && !r.holds.mirror && r.held;
+  const leaveOk = r => refusedWas(r) === "" && r.holds.teams === "new" && r.holds.join === "new" && r.holds.left === "old" && r.holds.keys === 0
+    && r.holds.mirror && !r.held;
+  const noOk = r => r.same && r.holds.teams === "old" && r.holds.join === "" && !r.holds.mirror && !r.held;
+  const sayOne = r => "offer " + (r.offer ? (r.offer.onTeam ? "names " + JSON.stringify(r.offer.onTeam.lead) : "names no team") : "none") + ", answer "
+    + (refusedWas(r) || "taken") + ", holds [" + r.holds.teams + "] join " + (r.holds.join || "none") + " left " + (r.holds.left || "none")
+    + (r.same ? ", desk untouched" : "") + (r.held ? ", link held" : "");
+  /* The controls: a desk with no team joins as it did, leaving nothing; a desk on the very team the link names is not asked to leave it. */
+  async function controlRun(src) {
+    const A = loadShell({ lock: false, src: src });
+    A.api.bindWindow(A.win);
+    const gotA = A.api.acceptLink(argNew);
+    const ansA = await A.join("link", "", "Ola");
+    const B = loadShell({ lock: false, src: src, pins: { [docNew.team]: { keyId: docNew.lead.keyId, public: docNew.lead.public } } });
+    B.api.bindWindow(B.win);
+    const gotB = B.api.acceptLink(argNew);
+    const ansB = await B.join("link", "", "Ola");
+    await settle();
+    const hA = holdsOf(A);
+    return { ok: !!(gotA && gotA.offer && !gotA.offer.onTeam) && !(ansA && ansA.refused) && hA.teams === "new" && hA.join === "new" && hA.left === ""
+      && !!(gotB && gotB.offer && !gotB.offer.onTeam) && refusedWas({ ans: ansB }) !== "on-team",
+      note: "no team: " + (gotA && gotA.offer ? (gotA.offer.onTeam ? "asked to leave" : "no ask") : "no offer") + ", " + ((ansA && ansA.refused) || "joined") + " [" + hA.teams + "] left "
+        + (hA.left || "none") + "; same team: " + (gotB && gotB.offer ? (gotB.offer.onTeam ? "asked to leave" : "no ask") : "no offer") + ", " + (refusedWas({ ans: ansB }) || "taken") };
+  }
+  const one = { offer: await oneRun(undefined, "plain"), plain: await oneRun(undefined, "plain"), leave: await oneRun(undefined, "leave"), no: await oneRun(undefined, "no") };
+  const ctl = await controlRun(undefined);
+  check(offerOk(one.offer) && ctl.ok,
+    "ot1 an invitation opened on a desk that is on another team offers to leave that team, naming it, and writes nothing at the read; a desk with no team and one on the very team the link names are not asked: "
+    + sayOne(one.offer) + "; " + ctl.note);
+  check(plainOk(one.plain),
+    "ot2 a yes that does not say it leaves the old team is refused, and the desk stays on that team alone with nothing written (red on the base: it joined the new team beside the old): " + sayOne(one.plain));
+  check(leaveOk(one.leave),
+    "ot3 the yes that says so leaves the old team as Leave this team does (pin, keys and shown lead gone, the leave remembered) and then takes the new one, the link let go: " + sayOne(one.leave));
+  check(noOk(one.no),
+    "ot4 Cancel on that offer changes nothing: the desk stays on the old team alone and the link is let go: " + sayOne(one.no));
+  const onePlants = [];
+  let onePlantsTurned = true;
+  for (const [tag, scene, bad] of [["plant:one-team-offer", "offer", r => !offerOk(r)], ["plant:one-team-refuse", "plain", r => !plainOk(r)],
+    ["plant:one-team-leave", "leave", r => !leaveOk(r)]]) {
+    let note = "";
+    const p = await liftAsync(tag, async src => { const r = await oneRun(src, scene === "offer" ? "plain" : scene); note = sayOne(r); return bad(r); }, MAIN);
+    onePlantsTurned = onePlantsTurned && p.turned && p.back;
+    onePlants.push(tag + " " + p.detail + (note ? " (" + note + ")" : "") + ", sha " + (p.back ? "restored" : "differs"));
+  }
+  check(onePlantsTurned, "ot5 lifting each of plant:one-team-offer, plant:one-team-refuse and plant:one-team-leave, alone, turns its scene red: " + onePlants.join("; "));
+  /* The leave is the shell's own and stands before the join begins: a desk whose old team's request is still being taken back at the relay
+     (accepted there, so Leave withdraws it) keeps that withdrawal, so a join that would overwrite it waits and is refused in a sentence. */
+  async function waitRun(src) {
+    const L = loadShell({ lock: false, src: src });
+    L.api.bindWindow(L.win);
+    L.api.acceptLink(argOld);
+    await L.join("link", "", "Ola");
+    fs.writeFileSync(path.join(L.ud, "relay", docOld.relay.rt) + ".json", JSON.stringify({ tokenUsedIds: { [docOld.relay.inv]: true } }), "utf8");
+    L.api.acceptLink(argNew);
+    const ans = await L.join("link-leave", "", "Ola");
+    await settle();
+    const h = holdsOf(L), e = envOf(L), kept = e.teamJoin && teamName(e.teamJoin.team);
+    const withdrawing = !!(e.teamJoin && e.teamJoin.invite && e.teamJoin.invite.relay && e.teamJoin.invite.relay.withdrawing === true);
+    return { ok: refusedWas({ ans }) === "leaving" && h.teams === "" && !h.mirror && kept === "old" && withdrawing,
+      note: (refusedWas({ ans }) || "taken") + ", holds [" + h.teams + "], request kept for " + (kept || "none") + (withdrawing ? " withdrawing" : "") + (h.mirror ? ", new team's files made" : "") };
+  }
+  const waited = await waitRun(undefined);
+  const waitPlant = await liftAsync("plant:one-team-wait", async src => { const r = await waitRun(src); waited.lifted = r.note; return !r.ok; }, MAIN);
+  check(waited.ok && waitPlant.turned && waitPlant.back,
+    "ot6 a desk still taking back its request to the old team is not joined to the new one over it: " + waited.note + "; lifting plant:one-team-wait "
+    + waitPlant.detail + " (" + waited.lifted + "), sha " + (waitPlant.back ? "restored" : "differs"));
 
   check(regStand.held(), "3h0 every reg call was answered by the stand-in (" + regStand.said() + ")");
 } finally {
