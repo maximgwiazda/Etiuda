@@ -15066,7 +15066,7 @@ ipcMain.handle("etiuda:pick-copy", (e, what) => {
    in force (org), and the person turning it off or on. A sync request from the page; the outcomes go back on etiuda:ai-ranking. */
 ipcMain.on("etiuda:ai-state", (e) => {
   const c = fromEngine(e) ? deskAiConfig() : null;
-  e.returnValue = fromEngine(e) ? { model: !!(embedSuggest && embedSuggest.installed()), org: !!c, reword: rewordWanted() ? rewordHost(c) : "", rewordAt: rewordHost(c), rewordOn: rewordWanted() } : null; /* plant:reword-switch-state */
+  e.returnValue = fromEngine(e) ? { model: !!(embedSuggest && embedSuggest.installed()), facts: embedLib ? embedLib.modelFacts : null, org: !!c, reword: rewordWanted() ? rewordHost(c) : "", rewordAt: rewordHost(c), rewordOn: rewordWanted() } : null; /* plant:reword-switch-state */
 });
 ipcMain.on("etiuda:ai-set", (e, on) => {
   if (!fromEngine(e) || !embedSuggest) return;
