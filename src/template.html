@@ -3111,6 +3111,57 @@ body:has(.modal.ed-rest:not([hidden])) header:has(.menu:not([hidden]):not(.e-war
     --pills-show:var(--pills-full,var(--pills-2line,4.2em));opacity:1}
   :root:not([data-theme=light]) .pills-slot.pills-measuring::after{transition:none!important}
 }
+/* THE RIM ON GROUP BORDERS: the dark rim above (--rim, light falling from above), laid over the hairline of each group
+   surface the Settings-built pages draw: Settings' groups and the account panel, Maintenance's groups and Health tiles,
+   Library's ROLE suggestions. Dark only. Each surface is its own selector line, so one is taken out by deleting its line
+   (the Health tiles, .mt-h, are the closest call: a tile holds one fact, not a group). The rim goes only where an edge is
+   drawn today, so a card that is an invisible wrapper (the Settings pages of rows as tiles, Library's lists) gets none, and
+   a card's hairline keeps its own colour under the rim.
+   The construction is the dialogs' own with one change: the border goes transparent and the rim and the hairline are two
+   layers clipped to the 1px border (border-area), but the ground stays the surface's own flat background-color, held to the
+   padding box by a third, empty layer (a colour is clipped by the last layer's clip). A gradient for the ground would have
+   dithered the interior by a level and changed the text's anti-aliasing; this leaves everything inside byte for byte as it was.
+   The one exception is the Settings group on "All settings",
+   which draws its hairline as an inset ring, not a border: there the rim is a ring pseudo laid over that ring, as on a reply. */
+@supports (background-clip:border-area){
+  /* the rim over the hairline, both clipped to the 1px border, the ground left as it is: each line below is one surface */
+  :root:not([data-theme=light]) .sgn-top,
+  :root:not([data-theme=light]) .sx.lm-mt .mt-sec,
+  :root:not([data-theme=light]) .mt-h,
+  :root:not([data-theme=light]) .lw-ct,
+  :root:not([data-theme=light]) .sx:not(.lm) .sx-lookrows .sx-card,
+  :root:not([data-theme=light]) .sx:not(.lm) .sx-tiles .sx-card:has(>.sc-list:not(.sc-groups)),
+  :root:not([data-theme=light]) .sx:not(.lm) .sx-tiles .sx-card.sc-card{
+    border-color:transparent;
+    background-image:var(--rim),linear-gradient(var(--line),var(--line)),linear-gradient(transparent,transparent);
+    background-origin:border-box,border-box,padding-box;
+    background-clip:border-area,border-area,padding-box}
+  /* the wheel's own hairline is the stronger one, and a ROLE card's strengthens on hover: they keep it under the rim */
+  :root:not([data-theme=light]) .lw-wheel,
+  :root:not([data-theme=light]) .lw-ct:hover{
+    border-color:transparent;
+    background-image:var(--rim),linear-gradient(var(--line-strong),var(--line-strong)),linear-gradient(transparent,transparent);
+    background-origin:border-box,border-box,padding-box;
+    background-clip:border-area,border-area,padding-box}
+  /* the Settings group that draws its hairline as an inset ring: the ring pseudo, laid over it */
+  :root:not([data-theme=light]) .sx:not(.lm) .sx-block .sx-card{position:relative}
+  :root:not([data-theme=light]) .sx:not(.lm) .sx-block .sx-card::after{content:"";position:absolute;inset:0;
+    border:1px solid transparent;border-radius:inherit;background:var(--rim) border-box;background-clip:border-area;pointer-events:none}
+}
+/* THE SAME SURFACES IN LIGHT carry the reply's own soft shadow (--card-shadow, 0 1px 2px at .05), so a group's edge reads as a
+   reply's does: the line and the ground were already the same, the softness is the shadow. Each surface is its own selector
+   line again, and the shadow goes only where an edge is drawn today (an invisible wrapper gets none). The corners stay as they
+   are. The Settings group that draws its hairline as an inset ring keeps that ring, the shadow beside it as a second layer;
+   its rule matches the ring's own selector, so it beats it. */
+:root[data-theme=light] .sx:not(.lm) .sx-block .sx-card{box-shadow:inset 0 0 0 1px var(--line),var(--card-shadow)}
+:root[data-theme=light] .sgn-top,
+:root[data-theme=light] .sx.lm-mt .mt-sec,
+:root[data-theme=light] .mt-h,
+:root[data-theme=light] .lw-ct,
+:root[data-theme=light] .lw-wheel,
+:root[data-theme=light] .sx:not(.lm) .sx-lookrows .sx-card,
+:root[data-theme=light] .sx:not(.lm) .sx-tiles .sx-card:has(>.sc-list:not(.sc-groups)),
+:root[data-theme=light] .sx:not(.lm) .sx-tiles .sx-card.sc-card{box-shadow:var(--card-shadow)}
 /* The only thing that scrolls, so the scrollbar sits beside the content and stops short of both
    pinned bars. min-height:0 is load-bearing: a flex item will not shrink below its content
    without it, and the middle would push the actions row off the bottom instead of scrolling. */
