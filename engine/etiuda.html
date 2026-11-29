@@ -4180,6 +4180,7 @@ body.e-first-signin .stage>.dotfield{content-visibility:hidden}
 .ai-facts>div{padding:12px 22px;min-width:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
 .ai-facts dt{font:600 11px/1.2 var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--dim);margin:0 0 5px}
 .ai-facts dd{margin:0;font-size:13.5px;color:var(--ink);line-height:1.4}
+.ai-gone{padding-top:16px;padding-bottom:16px}
 .ai-card>.set-row{padding-left:22px;padding-right:22px}
 .ai-card>.set-row>.sx-ic{display:none}
 .ai-card .om-fields{margin-left:0}
@@ -4225,6 +4226,13 @@ body.e-first-signin .stage>.dotfield{content-visibility:hidden}
 .sx-mini{border:1px solid var(--line-strong);border-radius:12px;overflow:hidden;background:var(--bg);aspect-ratio:16/9;
   display:flex;flex-direction:column}
 .sx-mini,.sx-mini *{pointer-events:none}
+.sx-mini>*{zoom:var(--sz,1)}
+.set-row[data-row=size] .seg button{width:auto;padding:4px 10px;font-variant-numeric:tabular-nums}
+.set-row[data-row=size] .seg button.sz-def{position:relative}
+.set-row[data-row=size] .seg button.sz-def::after{content:"";position:absolute;left:50%;bottom:2px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:currentColor;opacity:.6}
+.sz-note{position:fixed;left:50%;top:104px;translate:-50% 0;z-index:90;display:flex;align-items:center;gap:12px;padding:8px 10px 8px 16px;border-radius:999px;
+  background:var(--panel-raised,var(--panel));border:1px solid var(--line-strong,var(--line));box-shadow:0 8px 24px rgba(0,0,0,.18);font:600 14px var(--sans);color:var(--ink);font-variant-numeric:tabular-nums}
+.sz-note small{font-weight:400;color:var(--dim);font-size:12.5px}
 .sx-mini i,.sx-mini s,.sx-mini u,.sx-mini b{display:block;text-decoration:none;font-style:normal;font-weight:400}
 .sx-mini .bar{height:5%;background:var(--band);display:flex;gap:1%;padding:0 2%;align-items:flex-end}
 .sx-mini .bar i{width:12%;height:70%;background:var(--bg);border-radius:4px 4px 0 0}
@@ -9239,6 +9247,7 @@ What is typed here stays in this browser.`;
     "Show categories": "Pokaż kategorie",
     "Settings": "Ustawienia",
     "AI": "AI",
+    "The built-in model is not available on this computer.": "Wbudowany model nie jest dostępny na tym komputerze.",
     "Suggest intents": "Propozycje intencji",
     "Search by meaning": "Wyszukiwanie według znaczenia",
     "The model that suggests intents and searches by meaning, and what it does on this computer.": "Model, który proponuje intencje i szuka według znaczenia, oraz to, co robi na tym komputerze.",
@@ -9398,6 +9407,10 @@ What is typed here stays in this browser.`;
     "Blur effects": "Efekty rozmycia",
     "Blurred panel backgrounds and the blur behind dialogs. Turn off if text reads less clearly, or the machine struggles.": "Rozmyte tło paneli i rozmycie za oknami dialogowymi. Warto je wyłączyć, jeśli tekst traci czytelność albo komputer zwalnia.",
     "Animations": "Animacje",
+    "Size": "Rozmiar",
+    "The size of everything in Etiuda. Ctrl with the mouse wheel, or Ctrl with + and -, changes it anywhere; Ctrl with 0 puts it back.": "Rozmiar wszystkiego w Etiudzie. Ctrl z kółkiem myszy albo Ctrl z + i - zmienia go w każdym miejscu; Ctrl z 0 przywraca.",
+    "As Etiuda ships; Ctrl+0": "Tak, jak dostarcza Etiuda; Ctrl+0",
+    "Ctrl+0 puts it back": "Ctrl+0 przywraca",
     "Transitions, slides, and the cards re-sorting themselves. Switches itself off when your system asks for reduced motion.": "Przejścia, przesunięcia i przestawianie się kart. Ustawienie wyłącza się samo, gdy system prosi o ograniczenie ruchu.",
     "Keyboard shortcuts": "Skróty klawiszowe",
     "An alternative: click, then press the key combo": "Skrót alternatywny: kliknij, a następnie naciśnij kombinację klawiszy",
@@ -12598,6 +12611,7 @@ What is typed here stays in this browser.`;
     E_SEARCH_AI_OFF_KEY: () => E_SEARCH_AI_OFF_KEY,
     TEST_BAND_EN: () => TEST_BAND_EN,
     dispatchTabChord: () => dispatchTabChord,
+    eAiBroken: () => eAiBroken,
     eAiFacts: () => eAiFacts,
     eAiModel: () => eAiModel,
     eAiOn: () => eAiOn,
@@ -12644,6 +12658,9 @@ What is typed here stays in this browser.`;
     eSearchOn: () => eSearchOn,
     eSetAccent: () => eSetAccent,
     eSetMaximized: () => eSetMaximized,
+    eSizeSet: () => eSizeSet,
+    eSizeShow: () => eSizeShow,
+    eSizeState: () => eSizeState,
     eTellAi: () => eTellAi,
     eTellSearch: () => eTellSearch,
     eWriteBranch: () => eWriteBranch,
@@ -17658,6 +17675,16 @@ What is typed here stays in this browser.`;
       return null;
     }
   }
+  function eAiBroken() {
+    const h = eHost();
+    if (!h || typeof h.aiState !== "function") return false;
+    try {
+      const st = h.aiState();
+      return !!(st && st.broken === true);
+    } catch (e) {
+      return false;
+    }
+  }
   function eTellAi() {
     const h = eHost();
     try {
@@ -17732,6 +17759,13 @@ What is typed here stays in this browser.`;
     if (typeof h.onMaximized === "function") h.onMaximized(eSetMaximized);
     if (typeof h.onTabChord === "function") h.onTabChord(dispatchTabChord);
     eSetAccent(h.accent);
+    if (typeof h.sizeSet === "function" && typeof h.sizeState === "function") {
+      wireSizeWheel();
+      if (typeof h.onSize === "function") h.onSize((v) => {
+        eSizeShow(v);
+        eSizeNote(v);
+      });
+    }
     if (typeof h.onAccent === "function") h.onAccent(eSetAccent);
     if (typeof h.onAskClose === "function" && typeof h.closeAnswer === "function")
       h.onAskClose(() => askClose((a) => {
@@ -17793,6 +17827,86 @@ What is typed here stays in this browser.`;
         addEventListener("resize", syncBandHeight, { passive: true });
       }
     }
+  }
+  function eSizeState() {
+    const h = eHost();
+    try {
+      const s = h && typeof h.sizeState === "function" ? h.sizeState() : null;
+      return s && Array.isArray(s.steps) && s.steps.length ? s : null;
+    } catch (e) {
+      return null;
+    }
+  }
+  function eSizeSet(pct) {
+    const h = eHost();
+    try {
+      const s = h && typeof h.sizeSet === "function" ? h.sizeSet(pct) : null;
+      return s && Array.isArray(s.steps) ? s : null;
+    } catch (e) {
+      return null;
+    }
+  }
+  function eSizeStep(dir) {
+    const s = eSizeState();
+    if (!s) return null;
+    const i = Math.max(0, Math.min(s.steps.length - 1, s.steps.indexOf(s.percent) + (dir > 0 ? 1 : -1)));
+    return eSizeSet(s.steps[i]);
+  }
+  function eSizeShow(pct) {
+    const p = Math.round(+pct);
+    document.querySelectorAll('.set-row[data-row="size"] .set-seg button').forEach((b) => b.classList.toggle("on", +b.getAttribute("data-val") === p));
+    document.querySelectorAll(".sx-mini").forEach((m) => m.style.setProperty("--sz", String(p / 100)));
+  }
+  var SIZE_NOTE_MS = 2e3;
+  var sizeNoteTimer = 0;
+  function eSizeNote(pct) {
+    const p = Math.round(+pct);
+    let n = document.getElementById("szNote");
+    if (!n) {
+      n = document.createElement("div");
+      n.id = "szNote";
+      n.className = "sz-note";
+      n.setAttribute("role", "status");
+      n.addEventListener("mouseenter", () => clearTimeout(sizeNoteTimer));
+      n.addEventListener("mouseleave", () => {
+        sizeNoteTimer = setTimeout(() => n.remove(), SIZE_NOTE_MS);
+      });
+      document.body.appendChild(n);
+    }
+    n.innerHTML = "<span>" + p + "%</span>" + (p === 100 ? "" : "<small>" + esc(t("Ctrl+0 puts it back")) + '</small><button type="button" class="btn" id="szNoteReset">' + esc(t("Reset")) + "</button>");
+    const b = n.querySelector("#szNoteReset");
+    if (b) b.onclick = () => {
+      const s = eSizeSet(100);
+      if (s) {
+        eSizeShow(s.percent);
+        eSizeNote(s.percent);
+      }
+    };
+    clearTimeout(sizeNoteTimer);
+    sizeNoteTimer = setTimeout(() => n.remove(), SIZE_NOTE_MS);
+  }
+  var SIZE_NOTCH = 60;
+  var SIZE_IDLE_MS = 300;
+  var sizeAcc = 0;
+  var sizeAt = 0;
+  function wireSizeWheel() {
+    addEventListener("wheel", (e) => {
+      if (!e.ctrlKey || !eSizeState()) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const now = Date.now();
+      if (now - sizeAt > SIZE_IDLE_MS) sizeAcc = 0;
+      sizeAt = now;
+      sizeAcc += e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1);
+      if (Math.abs(sizeAcc) < SIZE_NOTCH) return;
+      const dir = sizeAcc < 0 ? 1 : -1;
+      sizeAcc = 0;
+      const s = eSizeStep(dir);
+      if (s) {
+        eSizeShow(s.percent);
+        eSizeNote(s.percent);
+      }
+    }, { passive: false, capture: true });
   }
   function eNotify(opts) {
     const h = eHost();
@@ -42472,7 +42586,7 @@ What is typed here stays in this browser.`;
     });
   }
   function seg2(name, opts, cur, fixed) {
-    return '<div class="seg set-seg" data-seg="' + name + '" data-n="' + opts.length + '">' + opts.map((o) => '<button type="button" data-val="' + esc(o.v) + '"' + (fixed ? " disabled" : "") + (o.tip ? ' title="' + esc(o.tip) + '"' : "") + (o.v === cur ? ' class="on"' : "") + ">" + esc(o.t) + "</button>").join("") + "</div>";
+    return '<div class="seg set-seg" data-seg="' + name + '" data-n="' + opts.length + '">' + opts.map((o) => '<button type="button" data-val="' + esc(o.v) + '"' + (fixed ? " disabled" : "") + (o.tip ? ' title="' + esc(o.tip) + '"' : "") + (o.v === cur || o.cls ? ' class="' + [o.v === cur ? "on" : "", o.cls || ""].filter(Boolean).join(" ") + '"' : "") + ">" + esc(o.t) + "</button>").join("") + "</div>";
   }
   function onoff(name, on, tipOn, tipOff, fixed) {
     return seg2(name, [{ v: "off", t: t("Off"), tip: tipOff }, { v: "on", t: t("On"), tip: tipOn }], on ? "on" : "off", fixed);
@@ -42803,8 +42917,20 @@ What is typed here stays in this browser.`;
     }
     return groups;
   }
+  function sizeRow() {
+    const st = eSizeState();
+    if (!st) return null;
+    return row(
+      "size",
+      "expand",
+      t("Size"),
+      t("The size of everything in Etiuda. Ctrl with the mouse wheel, or Ctrl with + and -, changes it anywhere; Ctrl with 0 puts it back."),
+      seg2("size", st.steps.map((p) => ({ v: String(p), t: p + "%", cls: p === 100 ? "sz-def" : "", tip: p === 100 ? t("As Etiuda ships; Ctrl+0") : "" })), String(st.percent))
+    );
+  }
   function appearanceGroups() {
     return [{ rows: [
+      sizeRow(),
       row(
         "theme",
         "appearance",
@@ -42845,7 +42971,7 @@ What is typed here stays in this browser.`;
           t("Nothing moves; every change lands at once")
         )
       )
-    ] }];
+    ].filter(Boolean) }];
   }
   function layoutGroups() {
     return [
@@ -42977,8 +43103,12 @@ What is typed here stays in this browser.`;
     if (orgRanks(st)) return t("Ready, at {HOST}").split("{HOST}").join(String(st.host || ""));
     return aiSwitchedOff(st) ? t("Switched off") : t("Ready, on this computer");
   }
+  function aiBuiltinWorks() {
+    return eAiModel() && !eAiBroken();
+  }
   function aiCardHtml(st) {
-    const org = orgRanks(st), f = org ? null : eAiFacts();
+    const org = orgRanks(st), f = org || !aiBuiltinWorks() ? null : eAiFacts();
+    if (!org && !aiBuiltinWorks()) return st ? '<div class="ai-model ai-gone" data-row="aimodel"><span class="ai-mark">' + sxIcon("ai") + '</span><div class="ai-name">' + esc(t("The built-in model is not available on this computer.")) + "</div></div>" : "";
     if (!org && !f) return "";
     const pl = uiLang() === "pl", host = String(st && st.host || "");
     const lang2 = pl ? "pl-PL" : "en-GB", part = (k, v) => "<div><dt>" + esc(k) + "</dt><dd>" + esc(v) + "</dd></div>";
@@ -43283,8 +43413,8 @@ What is typed here stays in this browser.`;
     return html;
   }
   function deskLookHtml() {
-    const n = lookCols();
-    return '<div class="sx-lookside"><h3>' + esc(t("As the desk will look")) + '</h3><div class="sx-mini" aria-hidden="true" inert><div class="bar"><i></i><i></i></div><div class="hdr"><i></i><i class="w"></i><i></i></div><div class="pills">' + "<i></i>".repeat(11) + '</div><div class="body"><div class="rail">' + "<s></s>".repeat(9) + '</div><div class="cols" data-n="' + n + '">' + miniCols(n) + "</div></div></div><p>" + esc(t("A drawing that follows these settings as they change. It is only for looking at.")) + "</p></div>";
+    const n = lookCols(), sz = eSizeState();
+    return '<div class="sx-lookside"><h3>' + esc(t("As the desk will look")) + '</h3><div class="sx-mini" aria-hidden="true" inert' + (sz ? ' style="--sz:' + sz.percent / 100 + '"' : "") + '><div class="bar"><i></i><i></i></div><div class="hdr"><i></i><i class="w"></i><i></i></div><div class="pills">' + "<i></i>".repeat(11) + '</div><div class="body"><div class="rail">' + "<s></s>".repeat(9) + '</div><div class="cols" data-n="' + n + '">' + miniCols(n) + "</div></div></div><p>" + esc(t("A drawing that follows these settings as they change. It is only for looking at.")) + "</p></div>";
   }
   function settingsPageHtml(on, query) {
     const q = String(query || "").trim();
@@ -43574,6 +43704,9 @@ What is typed here stays in this browser.`;
             else lsSet("eTheme", v);
             applyTheme();
             if (v === "system") toast(t("Theme follows the system"));
+          } else if (seg3 === "size") {
+            const z = eSizeSet(+v);
+            if (z) eSizeShow(z.percent);
           } else if (seg3 === "cols") {
             nsSet("Cols", v);
             rebuildRailMQ();
@@ -43813,6 +43946,20 @@ What is typed here stays in this browser.`;
       } catch (e) {
       }
     }
+    const rewordWas = rewordState().on, ai = orgModel();
+    const choiceWas = ai && ai.choice === "organisation" && !(ai.managed && ai.managed.choice) ? "organisation" : "";
+    if (!rewordWas) rewordSwitchSet(true);
+    const setChoice = (c) => {
+      if (!host || typeof host.deskAiSave !== "function") return;
+      Promise.resolve().then(() => host.deskAiSave({ choice: c })).then(() => {
+        repaintScreen();
+        syncOrgMark();
+      }, () => {
+      });
+    };
+    if (choiceWas) setChoice("builtin");
+    const sizeWas = eSizeState();
+    eSizeShow((eSizeSet(100) || { percent: 100 }).percent);
     applyPrefs();
     repaintScreen();
     offerUndo("Settings reset", () => {
@@ -43839,6 +43986,12 @@ What is typed here stays in this browser.`;
         } catch (e) {
         }
       }
+      if (sizeWas) {
+        const z = eSizeSet(sizeWas.percent);
+        if (z) eSizeShow(z.percent);
+      }
+      if (!rewordWas) rewordSwitchSet(false);
+      if (choiceWas) setChoice(choiceWas);
       applyPrefs();
       repaintScreen();
     }, null, from);

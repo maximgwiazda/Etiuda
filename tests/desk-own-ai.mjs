@@ -351,7 +351,7 @@ async function boot(lang) {
     window.E_HOST = {
       platform: "win32", catalogFolder: "", catalogFile: "", catalogIn: "", catalogBuiltIn: false,
       catalogFiles: () => Promise.resolve([]), onCatalogFile: () => {}, onCatalogListing: () => {},
-      aiState: () => ({ model: window.__ai.model !== false, facts: window.__ai.facts }), setAi: () => {}, setSearchAi: () => {},
+      aiState: () => ({ model: window.__ai.model !== false, facts: window.__ai.facts, broken: window.__ai.broken === true }), setAi: () => {}, setSearchAi: () => {},
       hotkeyState: () => ({ accel: "Control+Shift+Space", taken: false, def: "Control+Shift+Space" }), setHotkey: () => Promise.resolve({ ok: true }),
       searchPrepare: () => Promise.resolve({ ready: false, skipped: true }), searchRank: () => Promise.resolve(null),
       deskAiSettings: () => JSON.parse(JSON.stringify(window.__ai.settings)),
@@ -514,7 +514,7 @@ try {
     /* True whenever they are drawn, and not drawn while the organisation's model ranks with both switches on: the built-in
        choice's hint, the pause's line, the too-slow line ("the built-in model's order stands"), the incomplete setting's line,
        both switches off. */
-    const TRUE_WHEN_DRAWN = ["The built-in model sends nothing anywhere.", "{HOST} has not answered three times in a row, so the built-in model ranks on this computer",
+    const TRUE_WHEN_DRAWN = ["The built-in model sends nothing anywhere.", "The built-in model is not available on this computer.", "{HOST} has not answered three times in a row, so the built-in model ranks on this computer",
       "{HOST} usually takes more than 4 seconds to answer", "Until the service, its address, the model and the key are all filled in",
       "The organisation's model at {HOST} is set, and with both switches and Rewording off"];
     /* True while the organisation's model ranks too, so they may be drawn then: the suggestion switch's off line (off, nothing
@@ -654,6 +654,71 @@ try {
     const problems = await runAi10c();
     check(!problems.length, "ai10c the model card follows the shell's facts, reads Switched off with both switches off, names the organisation's service and model with its host "
       + "while that one ranks, and is Polish throughout in Polish: " + (problems.join("; ") || "four states"));
+  }
+
+  /* ai10g: a built-in model the shell does not have, or has and could not start, is not drawn as Ready with a size: the card says plainly that it is not
+     available on this computer, with no pill, no facts and no size, and the choice row stays; and a shell that sends no facts gets no card at all (ai10h). */
+  const aiCard = () => page.evaluate(() => {
+    const card = document.querySelector("#setBody .ai-card");
+    return { model: !!(card && card.querySelector(".ai-model:not(.ai-gone)")), gone: !!(card && card.querySelector(".ai-gone")), pill: !!(card && card.querySelector(".ai-state")),
+      facts: !!(card && card.querySelector(".ai-facts")), text: card ? card.textContent : "", choice: !!(card && card.querySelector('[data-row="orgmodel"]')) };
+  });
+  const runAi10g = async () => {
+    const problems = [];
+    await setHost(page, BUILTIN);
+    for (const [why, set] of [["no model", () => { window.__ai.model = false; }], ["a model that failed", () => { window.__ai.model = true; window.__ai.broken = true; }]]) {
+      await page.evaluate(set);
+      await closeTab(); await page.evaluate(() => openSettings("ai")); await sleep(150);
+      const c = await aiCard();
+      if (c.model || !c.gone || c.pill || c.facts || /Ready|MB|Apache|EmbeddingGemma/.test(c.text) || c.text.indexOf("not available on this computer") < 0 || !c.choice)
+        problems.push(why + ": " + JSON.stringify([c.model, c.gone, c.pill, c.facts, c.text.slice(0, 80)]));
+    }
+    await page.evaluate(() => { window.__ai.model = true; window.__ai.broken = false; });
+    return problems;
+  };
+  const runAi10h = async () => {
+    const problems = [];
+    await setHost(page, BUILTIN);
+    await page.evaluate(() => { window.__ai.facts = undefined; });
+    await closeTab(); await page.evaluate(() => openSettings("ai")); await sleep(150);
+    const c = await aiCard();
+    if (c.model || c.gone || c.pill || c.facts || !c.choice) problems.push("no facts: " + JSON.stringify([c.model, c.gone, c.pill, c.facts, c.choice]));
+    await page.evaluate(f => { window.__ai.facts = f; }, FACTS);
+    return problems;
+  };
+  {
+    const problems = await runAi10g();
+    check(!problems.length, "ai10g the built-in card is drawn only where the shell has the model and it has not failed; otherwise it says the model is not available on this computer, with no Ready, "
+      + "no facts and no size, in a desk with no model and in one whose model failed: " + (problems.join("; ") || "two states"));
+    const noFacts = await runAi10h();
+    check(!noFacts.length, "ai10h a shell that sends no facts gets no card, the model choice standing alone: " + (noFacts.join("; ") || "one state"));
+  }
+
+  /* ai10i: Reset defaults gives back what the AI page holds: rewording on, and the built-in model ranking; a choice the organisation's policy holds stays. */
+  const runAi10i = async () => {
+    const problems = [];
+    const press = async (st, rewordOn) => {
+      await setHost(page, st);
+      await page.evaluate(on => {
+        window.__ai.saves = []; window.__ai.rewords = [];
+        window.E_HOST.setReword = v => { window.__ai.rewords.push(v); };
+        window.E_HOST.aiState = () => ({ model: true, facts: window.__ai.facts, rewordAt: "api.openai.com", rewordOn: on });
+      }, rewordOn);
+      await closeTab(); await page.evaluate(() => openSettings("reset")); await sleep(150);
+      await page.evaluate(() => document.getElementById("setReset").click()); await sleep(200);
+      return page.evaluate(() => ({ saves: JSON.stringify(window.__ai.saves), rewords: JSON.stringify(window.__ai.rewords) }));
+    };
+    let r = await press(ORG_ON, false);
+    if (r.rewords !== "[true]" || r.saves !== JSON.stringify([{ choice: "builtin" }])) problems.push("open: " + JSON.stringify(r));
+    r = await press(Object.assign({}, ORG_ON, { managed: Object.assign({}, FREE, { choice: true }) }), true);
+    if (r.saves.indexOf("builtin") >= 0 || r.rewords !== "[]") problems.push("held by policy, or rewording already on: " + JSON.stringify(r));
+    await page.evaluate(() => { window.E_HOST.aiState = () => ({ model: window.__ai.model !== false, facts: window.__ai.facts }); });
+    return problems;
+  };
+  {
+    const problems = await runAi10i();
+    check(!problems.length, "ai10i Reset defaults turns rewording back on and the model choice back to the built-in one, leaves a choice the organisation's policy holds, and leaves rewording alone "
+      + "when it is already on: " + (problems.join("; ") || "two states"));
   }
 
   /* db6: while the organisation's model ranks, the AI section's lede says what is sent by the two switches, and follows a
@@ -1020,6 +1085,10 @@ try {
   for (const [id, needle, instead, run, what] of [
     ["ai10bp", 'data: "reset" }', 'data: "reset-gone" }', runAi10b, "the old name \"data\" no longer opens Reset defaults"],
     ["ai10cp", 'name = String(f.name || "");', 'name = "EmbeddingGemma 2";', runAi10c, "the model's name typed beside the shell's facts"],
+    ["ai10gp", "return eAiModel() && !eAiBroken();", "return true;", runAi10g, "the built-in card drawn whether or not the model is there"],
+    ["ai10hp", "f = org || !aiBuiltinWorks() ? null : eAiFacts();", 'f = org || !aiBuiltinWorks() ? null : eAiFacts() || { name: "Typed", maker: "", bits: 4, converted: "", parameters: "1M", languages: "1+", licence: "", bytes: 1e6 };', runAi10h, "a card drawn from no facts"],
+    ["ai10ip1", "if (!rewordWas) rewordSwitchSet(true);", ";", runAi10i, "Reset defaults leaving the rewording switch"],
+    ["ai10ip2", 'if (choiceWas) setChoice("builtin");', ";", runAi10i, "Reset defaults leaving the model choice"],
     ["ai10dp", 'return aiSwitchedOff(st) ? t("Switched off") : t("Ready, on this computer");', 'return t("Ready, on this computer");', runAi10c, "the card reading Ready with both switches off"],
   ]) {
     if (PLANTS_OFF) { skipPlant(id + " " + what + " (ETIUDA_PLANTS=off)"); continue; }
@@ -1061,7 +1130,7 @@ try {
   check(!bad.length, "db10 the AI section's seven sentences stand in the code and the Polish table as the copywriter wrote them", bad);
 }
 
-const EXPECTED = 28;
+const EXPECTED = 35;
 const done = asserted + notRun === EXPECTED;
 if (!done) { failed++; console.log("  FAIL ran " + (asserted + notRun) + " checks (" + asserted + " ran, " + notRun + " not run), expected " + EXPECTED); }
 console.log((failed || !done ? "desk-own-ai: " + failed + " of " + asserted + " failed" : "desk-own-ai: all " + asserted + " passed" + (notRun ? ", " + notRun + " NOT RUN" : "")));
