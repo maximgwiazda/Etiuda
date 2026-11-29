@@ -24,7 +24,7 @@ E.ensureOutputs();
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ENGINE_URL = "file:///" + path.join(ROOT, "engine", "etiuda.html").replace(/\\/g, "/");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 35;
+const EXPECTED = 38;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -495,6 +495,34 @@ try {
     if (await buildLiftedHtml("src/template.html", "sample-mark-chat-only", htmlPath) < 0) return false;
     return !sf16ok(await sf16run("file:///" + htmlPath.replace(/\\/g, "/")));
   }]);
+
+  /* sf17: a held Escape (key repeat) in Settings closes the screen tabs and then every conversation, asking nothing, and leaves
+     one cleared tab (N6). The key is held as a person holds it: a real key down, repeated, to whatever has the focus. */
+  const sf17run = async url => {
+    const { ctx, page } = await launchDeskPage(browser, { url, width: 1280, height: 900 });
+    await page.evaluate(() => { const p = document.getElementById("pax"); p.value = "Anna"; p.dispatchEvent(new Event("input", { bubbles: true })); addTab(); openSettings("about"); });
+    await sleep(500);
+    const read = () => page.evaluate(() => ({ screen: document.body.classList.contains("screen-on"), tabs: document.querySelectorAll("#tabsBar .tab[data-tid]").length,
+      asked: /Press Esc again/.test(document.getElementById("toast").textContent) }));
+    const start = await read();
+    let asked = false;
+    for (let i = 0; i < 12; i++) { await page.keyboard.down("Escape"); await sleep(70); if ((await read()).asked) asked = true; }
+    await page.keyboard.up("Escape");
+    const end = await read();
+    await ctx.close();
+    return { start, end, asked };
+  };
+  const sf17ok = r => r.start.screen && r.start.tabs === 2 && !r.end.screen && r.end.tabs === 1 && !r.asked;
+  {
+    const r = await sf17run();
+    check(sf17ok(r), "sf17a a held Escape in Settings closes it and then every conversation, asking nothing, leaving one tab", r);
+  }
+  for (const [file, tag, id] of [["src/modules/run-shortcut.js", "held-closes-screens", "sf17b"], ["src/modules/tabs.js", "held-wipes-tabs", "sf17c"]])
+    domPlants.push([id + " lifting plant:" + tag + " turns sf17a red", async lab => {
+      const htmlPath = path.join(lab, tag + ".html");
+      if (await buildLiftedHtml(file, tag, htmlPath) < 0) return false;
+      return !sf17ok(await sf17run("file:///" + htmlPath.replace(/\\/g, "/")));
+    }]);
 
   /* sf12c: on a narrow window the row's cells give way as they did: the name keeps its room (the key beside the switch must wrap under it
      where the cell is short, not squeeze the name to nothing). */

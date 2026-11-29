@@ -15021,22 +15021,29 @@ What is typed here stays in this browser.`;
     if (screenOn) closeScreenTab(screenOn);
     return true;
   }
+  function wipeAllTabsNow() {
+    tabWipeArmedAt = 0;
+    closeAllTabs();
+    scrollPageTop();
+  }
   function escCloseAllTabsStep() {
     snapshotActiveTab();
     if (tabs.length <= 1 && !tabHasWork(tabs[0])) {
       tabWipeArmedAt = 0;
       return false;
     }
+    if (escHeldNow) {
+      wipeAllTabsNow();
+      return true;
+    }
     const now = Date.now();
-    if (!escHeldNow && (now - tabWipeArmedAt > TOAST_MS || toastSerial !== tabWipeToast)) {
+    if (now - tabWipeArmedAt > TOAST_MS || toastSerial !== tabWipeToast) {
       toast("Press Esc again to close all tabs");
       tabWipeArmedAt = now;
       tabWipeToast = toastSerial;
       return true;
     }
-    tabWipeArmedAt = 0;
-    closeAllTabs();
-    scrollPageTop();
+    wipeAllTabsNow();
     return true;
   }
   function escapeLadderStep() {

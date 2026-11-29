@@ -857,23 +857,27 @@ function closeAllScreenTabs(){
   if(screenOn) closeScreenTab(screenOn);
   return true;
 }
-function escCloseAllTabsStep(){
-  snapshotActiveTab();
-  if(tabs.length<=1 && !tabHasWork(tabs[0])){ tabWipeArmedAt=0; return false; }
-  const now=Date.now();
-  /* THE ASKING TOAST IS THE WINDOW. Time alone let a second Escape land on a message that
-     had already been replaced by another, wiping every tab with nothing on screen asking. */
-  if(!escHeldNow && (now-tabWipeArmedAt>TOAST_MS || toastSerial!==tabWipeToast)){
-    toast("Press Esc again to close all tabs");
-    tabWipeArmedAt=now; tabWipeToast=toastSerial;
-    return true;
-  }
+function wipeAllTabsNow(){
   tabWipeArmedAt=0;
   closeAllTabs();
   /* The desk this was showing is gone, so the cards begin at the top and that is where the view
      belongs: left where it was, the press that cleared everything ends staring at the middle of
      a list nothing is selecting from any more. */
   scrollPageTop();
+}
+function escCloseAllTabsStep(){
+  snapshotActiveTab();
+  if(tabs.length<=1 && !tabHasWork(tabs[0])){ tabWipeArmedAt=0; return false; }
+  if(escHeldNow){ wipeAllTabsNow(); return true; } /* plant:held-wipes-tabs */
+  const now=Date.now();
+  /* THE ASKING TOAST IS THE WINDOW. Time alone let a second Escape land on a message that
+     had already been replaced by another, wiping every tab with nothing on screen asking. */
+  if(now-tabWipeArmedAt>TOAST_MS || toastSerial!==tabWipeToast){
+    toast("Press Esc again to close all tabs");
+    tabWipeArmedAt=now; tabWipeToast=toastSerial;
+    return true;
+  }
+  wipeAllTabsNow();
   return true;
 }
 /* THE LADDER ITSELF. Two doors reach it - the shortcut and the intent box's own key

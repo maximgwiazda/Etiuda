@@ -81,7 +81,7 @@ function runShortcut(id){
       return true;
     }
     if(id==="escape" || id==="escapeHeld"){
-      if(id==="escapeHeld" && closeAllScreenTabs()) return true;
+      if(id==="escapeHeld" && closeAllScreenTabs()) return true; /* plant:held-closes-screens */
       if(notePaneOpen && notePaneOpen()){ closeNotePane(); return true; }
       if(factsPanelOpen && factsPanelOpen()){ closeFactsPanel(); return true; }
       if($("#settingsMenu")&&!$("#settingsMenu").hidden){ closeSettingsMenu(); return true; }
