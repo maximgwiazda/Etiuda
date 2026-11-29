@@ -29,7 +29,7 @@
  *   im8 THE CLOSE STEP SEES THE PROGRAM: customCheckAppRunning's command lines, run through cmd.exe as nsExec passes them
  *       (Windows alone, else not run)
  *       a  each tasklist line finds a program that runs (this node, for this account) and finds nothing for an image that does not
- *          (the line for another account's copy finds a service account's svchost.exe and never this node)
+ *          (the line for another account's copy finds a service account's services.exe and never this node)
  *       b  the close line reaches taskkill itself
  *   im10 THE ACCOUNT TEST OF tools/patch-nsis.cjs FIX 5 RUNS: its whoami | findstr line, through cmd.exe as nsExec passes it,
  *       hands whoami's output to findstr (Windows alone, else not run)
@@ -510,10 +510,10 @@ const sees = text => {
   const me = path.basename(process.execPath), none = "etiuda-im8-no-such-image.exe";
   /* WAS: two tasklist lines, each finding this node and no missing image. NOW: three; the new one, another account's copy (looked
      for first, install-plan-selftest 13i), is the line the others are not: with the account's own name in the other's place it
-     finds this node, and it finds a service account's svchost.exe, which always runs, and never this node itself. */
+     finds this node, and it finds the service control manager's services.exe, one process that always runs (svchost.exe, a hundred of them, took 30 seconds to answer and hit the 30 second cap), and never this node itself. */
   const ne = finds.filter(l => l.indexOf("USERNAME ne %USERNAME%") > -1), rest = finds.filter(l => l.indexOf("USERNAME ne %USERNAME%") < 0);
   const found = rest.map(l => [runLine(l, me, true).exit, runLine(l, me, false).exit, runLine(l, none, true).exit]);
-  const others = ne.map(l => [runLine(l, "svchost.exe", true).exit, runLine(l, me, true).exit, runLine(l.replace("USERNAME ne ", "USERNAME eq "), me, true).exit,
+  const others = ne.map(l => [runLine(l, "services.exe", true).exit, runLine(l, me, true).exit, runLine(l.replace("USERNAME ne ", "USERNAME eq "), me, true).exit,
     runLine(l, none, true).exit]);
   /* taskkill answers a name nothing runs under with its own message (128, or 0 with "No tasks" under a filter); cmd's "cannot find
      the path" or "directory name is invalid" means taskkill never ran. */
