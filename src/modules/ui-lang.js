@@ -1102,7 +1102,6 @@ UI_STRINGS.pl={
   "The model that suggests intents and searches by meaning, and what it does on this computer.":"Model, który proponuje intencje i szuka według znaczenia, oraz to, co robi na tym komputerze.",
   "Uses":"Zastosowania",
   "Runs":"Działa",
-  "Size":"Rozmiar",
   "Does":"Robi",
   "Switched off":"Wyłączony",
   "Ready, on this computer":"Gotowy, na tym komputerze",
