@@ -10204,13 +10204,12 @@ async function signinRun(io, p, deskKey, now, access) {
     loop.close();
   }
 }
-/* Whether Microsoft refused a sign-in request `pending` that asked User.Read for its consent (the organisation's, an administrator's
-   approval, or the scope itself), which the sign-in asks again without it; the person's own decline (AADSTS65004) is not. */
+/* Whether a sign-in request `pending` that asked User.Read was answered with a refusal of any kind (the organisation's, an
+   administrator's pending approval, the person's own decline, an error with no name), which the sign-in asks again without it:
+   asking for the picture never costs the sign-in. */
 function signinPictureRefused(p, pending, query) {
   if (p.id !== "microsoft" || (new URL(pending.url).searchParams.get("scope") || "").split(" ").indexOf("User.Read") < 0) return false; /* plant:picture-retry-once */
-  const q = new URLSearchParams(String(query || "")), error = q.get("error") || "", said = q.get("error_description") || "";
-  if (/\bAADSTS65004\b/.test(said)) return false;
-  return error === "consent_required" || (error === "invalid_scope" && /User\.Read/.test(said)) || /\bAADSTS(65001|90094|90095)\b/.test(said);
+  return !!new URLSearchParams(String(query || "")).get("error") && signinOurs(query, pending); /* plant:picture-retry-any */
 }
 /* Microsoft's access token in the sign-in's answer `res` where it names User.Read among its scopes, for the picture alone; else "". */
 function signinPictureToken(res) {
