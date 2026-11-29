@@ -9,7 +9,11 @@
  * HOW IT IS HELD, so a second tool can redo it. Each screen is shot twice at one device pixel to a CSS pixel with the dot field off in both: as it
  * is, and with the clearing taken out (.e-dot-hug and .e-dot-ic without ground or spread, .e-dot-ctrl without its ground). With no dots to clear,
  * the clearing is the page's own colour on the page's own colour, so the two shots are the same picture: a pixel inside the ground whose channel
- * differs by 8 or more (24 in the one band named at MIN_GAP) is a pixel the clearing painted over something that is not the dots. Counted as clusters of such pixels (within 3 px of each
+ * differs by 8 or more (24 in the one band named at MIN_GAP) is a pixel the clearing painted over something that is not the dots. MOVED, the
+ * pixels on an edge both shots share: such a pixel counts only when its channel differs by 48 or more (EDGE_GAP). Was: 8 for every pixel. The
+ * curve of a rounded border is anti-aliased and its coverage drifts by a few levels between two shots of one page (a browser update moved it by
+ * 11 at the four corners of the selected Library row, with no clearing anywhere near), while a covered border differs by 100 and more. Flat
+ * ground is still held at 8. Counted as clusters of such pixels (within 3 px of each
  * other), per screen, theme and width. The screens: the empty desk, the loaded desk, every section of Settings, the Library and Maintenance, and
  * the first sign-in. Exit code is the number of failed checks; 78 when the run could not complete.
  */
@@ -129,16 +133,34 @@ const BAND = () => {
   return x1 > x0 && y1 > y0 ? [x0, y0, x1, y1] : null;
 };
 const OFF = ".dotfield>div,.sx-page,.fs-left{background-image:none !important}";
-const CLEAR = ".e-dot-hug{background:none !important;box-shadow:none !important}.e-dot-ic{background:none !important;box-shadow:none !important}"
+/* plant only (DOTS_GROUND_COVER): the selected Library row's accent border painted over in the cleared shot, a covered border in the page itself */
+const COVER = process.env.DOTS_GROUND_COVER ? ".lw-name.on{border-color:transparent !important}" : "";
+const CLEAR = COVER + ".e-dot-hug{background:none !important;box-shadow:none !important}.e-dot-ic{background:none !important;box-shadow:none !important}"
   + ".e-dot-ctrl:not(:hover):not(:focus-visible):not(:active){background-color:transparent !important}";
-const PIXELS = async (MIN, a64, b64, R) => {
+const EDGE_STRONG = 40, EDGE_GAP = 48;
+const PIXELS = async (MIN, a64, b64, R, EDGE_STRONG, EDGE_GAP) => {
   const load = (x) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = "data:image/png;base64," + x; });
   const [ia, ib] = await Promise.all([load(a64), load(b64)]);
   const px = (img) => { const c = document.createElement("canvas"); c.width = img.width; c.height = img.height; const q = c.getContext("2d"); q.drawImage(img, 0, 0); return q.getImageData(0, 0, img.width, img.height); };
   const A = px(ia), B = px(ib), W = A.width, H = A.height, seen = new Uint8Array(W * H), out = [];
   const inR = (k) => { const x = k % W, y = (k - x) / W; return x >= R[0] && x < R[2] && y >= R[1] && y < R[3]; };
   const gap = (k) => Math.max(Math.abs(A.data[k * 4] - B.data[k * 4]), Math.abs(A.data[k * 4 + 1] - B.data[k * 4 + 1]), Math.abs(A.data[k * 4 + 2] - B.data[k * 4 + 2]));
-  const differs = (k) => inR(k) && gap(k) >= MIN;
+  /* an edge: the strongest channel step to any of the eight neighbours, in one shot */
+  const step = (D, k) => {
+    const x = k % W, y = (k - x) / W; let m = 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const nx = x + dx, ny = y + dy; if ((!dx && !dy) || nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+      const n = ny * W + nx;
+      m = Math.max(m, Math.abs(D.data[k * 4] - D.data[n * 4]), Math.abs(D.data[k * 4 + 1] - D.data[n * 4 + 1]), Math.abs(D.data[k * 4 + 2] - D.data[n * 4 + 2]));
+    }
+    return m;
+  };
+  const differs = (k) => {
+    if (!inR(k)) return false;
+    const g = gap(k);
+    if (g < MIN) return false;
+    return g >= EDGE_GAP || !(step(A, k) >= EDGE_STRONG && step(B, k) >= EDGE_STRONG);
+  };
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const i = y * W + x;
     if (seen[i] || !differs(i)) continue;
@@ -178,7 +200,7 @@ async function diffOf(decoder, p) {
   await p.evaluate((x) => x.remove(), clear);
   await p.evaluate((x) => x.remove(), off);
   const band = await p.evaluate(BAND);
-  const boxes = (await decoder.evaluate(PIXELS, MIN_GAP, a, b, R)).filter((q) => !(band && q.max < BAND_GAP
+  const boxes = (await decoder.evaluate(PIXELS, MIN_GAP, a, b, R, EDGE_STRONG, EDGE_GAP)).filter((q) => !(band && q.max < BAND_GAP
     && q.x0 >= Math.floor(band[0]) && q.x1 <= Math.ceil(band[2]) && q.y0 >= Math.floor(band[1]) && q.y1 <= Math.ceil(band[3])));
   const named = await p.evaluate((boxes) => boxes.slice(0, 12).map((q) => {
     const e = document.elementFromPoint((q.x0 + q.x1) / 2, (q.y0 + q.y1) / 2);
@@ -256,6 +278,31 @@ try {
       await closePage(p);
     }
   }
+  /* THE METHOD'S OWN CONTROLS, on drawn pictures (no page): what the edge rule excuses and what it never does. */
+  if (!process.env.DOTS_GROUND_ONLY) {
+    const drawn = (fn) => decoder.evaluate((src) => {
+      const c = document.createElement("canvas"); c.width = 40; c.height = 40; const q = c.getContext("2d");
+      q.fillStyle = "rgb(240,240,240)"; q.fillRect(0, 0, 40, 40);
+      new Function("q", src)(q);
+      return c.toDataURL("image/png").split(",")[1];
+    }, fn);
+    const grey = (v) => "q.fillStyle='rgb(" + v + "," + v + "," + v + ")';";
+    const LINE = grey(60) + "q.fillRect(20,0,2,40);";
+    const patch = (v, x) => grey(v) + "q.fillRect(" + x + ",10,1,20);";
+    const runC = async (a, b) => (await decoder.evaluate(PIXELS, MIN_GAP, a, b, [0, 0, 40, 40], EDGE_STRONG, EDGE_GAP)).length;
+    const CONTROLS = [
+      ["flat ground off by 8 is a difference", grey(240) + "q.fillRect(10,10,6,6);", grey(232) + "q.fillRect(10,10,6,6);", 1],
+      ["flat ground off by 7 is not", grey(240) + "q.fillRect(10,10,6,6);", grey(233) + "q.fillRect(10,10,6,6);", 0],
+      ["an edge both shots hold, its curve off by 11, is not", LINE + patch(200, 19), LINE + patch(189, 19), 0],
+      ["an edge both shots hold, its curve off by 60, is a difference", LINE + patch(200, 19), LINE + patch(140, 19), 1],
+      ["a border one shot has and the other covered is a difference", LINE, "", 1],
+    ];
+    for (const [what, a, b, want] of CONTROLS) {
+      const n = await runC(await drawn(a), await drawn(b));
+      EXPECTED += 1;
+      check(n === want, "control: " + what + " (" + n + " clusters, wanted " + want + ")");
+    }
+  }
   done = true;
 } catch (e) {
   console.log("  FAIL the run stopped: " + String((e && e.message) || e));
@@ -286,6 +333,14 @@ if (done && !process.env.DOTS_GROUND_ONLY && process.env.ETIUDA_PLANTS !== "off"
     const red = run.status !== 0 && /FAIL /.test(String(run.stdout));
     EXPECTED += 1;
     check(red, "plant " + name + " turns " + leg + " red in a scratch copy of the page");
+  }
+  /* a covered border in the page itself: the selected Library row's accent border painted over in the cleared shot, which no edge rule may excuse */
+  {
+    const leg = "library [light,1280w]/who";
+    const run = spawnSync(process.execPath, [fileURLToPath(import.meta.url), "--engine", ENGINE], { encoding: "utf8", timeout: 300000, env: Object.assign({}, process.env, { DOTS_GROUND_ONLY: leg, ETIUDA_PLANTS: "off", DOTS_GROUND_COVER: "1" }) });
+    const red = run.status !== 0 && /FAIL /.test(String(run.stdout));
+    EXPECTED += 1;
+    check(red, "plant a covered selected-row border turns " + leg + " red");
   }
   E.removeLab(plantLab);
 }
