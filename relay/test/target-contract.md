@@ -147,6 +147,18 @@ Limits, and the reason when they trip:
 
 The relay and the program each apply the blob, team and rate limits. An incoming blob over the cap is refused before it is opened. After the rate window slides, the next upload is accepted.
 
+## A person's store
+
+A store's list of the person's computers is the relay's own. Each computer enrols and leaves only itself; no call adds or takes off another computer.
+
+| Call or row | Carries | Answer |
+|---|---|---|
+| `POST t/<rt>/enrol` | `key` `{ id, pub, desk }`, `t`, `on` (only where the person turned sync on there), `sig` S's and `mine` the computer's own, both over `etiuda-relay-store-enrol\n<rt>\n<t>\n<canonical key>` with `\non` where on, and `seat` the computer's store certificate | `{ ok, rev, keys }`, each entry `{ id, pub, desk }` with `t`, `sig` (and `on`) where S signed its enrolment; `capped` or `taken-off` for a computer taken off, until it enrols with on; `nonce-stale` for an enrolment older than its leave |
+| `POST t/<rt>/leave` | `key` (the computer's id), `pub`, `t`, `sig` the computer's own over `etiuda-relay-store-leave\n<rt>\n<t>\n<id>` | `{ ok }`, also where the computer is on no list; `nonce-stale` for a leave older than its enrolment |
+| `POST t/<rt>/devices` on a store | an older desk's whole list, signed as before | `{ ok }`; only the poster's own entry is read: named, it enrols; left out, it leaves |
+| `day:<id>` | the UTC date a computer was last seen, written at its hello and its enrolment, at most once a day; `day0` the first day any was written | none |
+| the cap | 64 computers; past it the least recently seen goes (a tie on the day to the older enrolment, no row counting as `day0`), its gone row marked `cap` | `capped` at its hello and its enrolment |
+
 ## Reasons
 
 | Reason | Sentence |
@@ -183,6 +195,8 @@ The relay and the program each apply the blob, team and rate limits. An incoming
 | `swept-other-lead` | This team id is kept for its own lead, so a create under another key is not taken. |
 | `revoked` | That grant was signed by a revoked key, so the relay did not take it. |
 | `withdrawn` | That desk has withdrawn its request, so it was not let in. |
+| `taken-off` | That computer was taken off this account's list by another of its computers. |
+| `capped` | That computer was taken off this account's list, which holds 64 at most, as the one longest without use. |
 | `seat-lapsed` | This desk's seat needs a current certificate, so the relay did not open a session. |
 | `lead-other` | This invitation link does not match its team's lead: it may be damaged or altered, or the team may have a new lead since it was sent. Nothing was used or sent. A new link from the team's lead, or an invitation to this account's email address, works. |
 
