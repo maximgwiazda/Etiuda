@@ -24,6 +24,7 @@ export const HELPERS = {
   "tests/css-dead.js": "a report, as deadcode.js; its scanner is held by tests/text-scan-selftest.js",
   "tests/deadcode.js": "a report: a hit is a candidate to read, not a verdict",
   "tests/engine.js": "the library every gate requires, not a gate",
+  "tests/catalog-host.js": "the shared stand-in for the shell's three catalog host functions on a bare page, required by legs, not a gate",
   "tests/ghosts.js": "a report, as deadcode.js; its scanner is held by tests/text-scan-selftest.js",
   "tests/install-plan.js": "the library tests/update-install.js judges with",
   "tests/install-guard.cjs": "the read-only guard the installer legs require, not a gate (its leg is tests/install-guard-selftest.js)",
