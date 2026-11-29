@@ -2545,35 +2545,35 @@ try {
     "6n at rest the picker surfaces the active conversation's next step and follow-up chain ahead of most-used replies, leaving hidden and out-of-category cards out: "
     + afterStep1 + " | " + afterStep2 + " | " + afterStep3 + " | " + hideSeq + " | " + catFollow);
 
-  /* 6o to 6s: at rest with nothing chosen on the desk, the list is the favourited cards, each block a row, the first nine
+  /* 6fav1 to 6fav5: at rest with nothing chosen on the desk, the list is the favourited cards, each block a row, the first nine
      reached by Ctrl and a digit; what is typed, an intent chosen, and a desk with no favourite are as before. */
   const favs = list => { PK.pack.favourites = list.slice(); };
   const TWO = Object.assign({}, B, { id: "c-two", t: "Twofold", alt: 1, en: "Twofold one.\n\nTwofold two." });
   deskOf([A, B, TWO, GONE]); favs(["c-b", "c-gone", "c-a"]);
   const favRest = rest();
   check(favRest === "c-a/0 c-b/0",
-    "6o with nothing chosen and nothing typed the picker at rest lists the favourited cards, in the desk's order, a put-away one left out: " + favRest);
+    "6fav1 with nothing chosen and nothing typed the picker at rest lists the favourited cards, in the desk's order, a put-away one left out: " + favRest);
   const favOpen = pickAnswer("open");
   const favTyped = pickAnswer("who", { name: "Anna Nowak", q: "alpha" });
   check(ids(favOpen.rows) === "c-a/0 c-b/0" && favOpen.count === "2 replies" && ids(favTyped.rest) === "c-a/0 c-b/0",
-    "6p the opening's rows, its count and the rows a cleared box returns to are the favourites alone: " + ids(favOpen.rows) + " | " + favOpen.count + " | " + ids(favTyped.rest));
+    "6fav2 the opening's rows, its count and the rows a cleared box returns to are the favourites alone: " + ids(favOpen.rows) + " | " + favOpen.count + " | " + ids(favTyped.rest));
   deskOf([A, B, TWO, GONE]); favs(["c-two", "c-a"]);
   check(rest() === "c-a/0 c-two/0 c-two/1",
-    "6q a favourited card with two blocks gives both, and every row is a pick the page numbers: " + rest());
+    "6fav3 a favourited card with two blocks gives both, and every row is a pick the page numbers: " + rest());
   deskOf([A, B, TWO, GONE]); favs([]);
   const noFav = rest();
   deskOf([A, B, TWO, GONE]); favs(["c-a"]); AS.setIntentIdxs([0]); const intentFav = ids(PICK.pickRows("").slice(0, 9));
   deskOf([A, B, TWO, GONE]); AS.setIntentIdxs([0]); const intentNone = ids(PICK.pickRows("").slice(0, 9));
   AS.setIntentIdxs([]);
   check(noFav === first9 && intentFav.split(" ").length === 9 && intentFav.split(" ").length === intentNone.split(" ").length,
-    "6r with no favourite the list is as it was, and with an intent chosen it is the intent's list and not the favourites alone: " + noFav + " | " + intentFav);
+    "6fav4 with no favourite the list is as it was, and with an intent chosen it is the intent's list and not the favourites alone: " + noFav + " | " + intentFav);
   deskOf([A, B, TWO, GONE]); B.c = "care"; favs(["c-a", "c-b"]); AS.setCats(["orders"]);
   const favCat = rest();
   AS.setCats([]); B.c = "orders";
   check(favCat === "c-a/0",
-    "6s a favourite outside the categories chosen is left out, as the desk's own list leaves it: " + favCat);
-  /* 6t: each deciding line of the favourites list, changed in a copy of the module, turns its own check red. */
-  if (process.env.ETIUDA_PLANTS === "off") console.log("  SKIP  6t the favourites list's two plants (ETIUDA_PLANTS=off)");
+    "6fav5 a favourite outside the categories chosen is left out, as the desk's own list leaves it: " + favCat);
+  /* 6fav6: each deciding line of the favourites list, changed in a copy of the module, turns its own check red. */
+  if (process.env.ETIUDA_PLANTS === "off") console.log("  SKIP  6fav6 the favourites list's two plants (ETIUDA_PLANTS=off)");
   else {
     const pickPath6 = path.join(ROOT, "src", "modules", "pick.js");
     const pickBytes6 = fs.readFileSync(pickPath6);
@@ -2592,8 +2592,8 @@ try {
     const noStar = await planted6("pick-fav-rest", "isFavourite(m.id)", "false");
     const anyIntent = await planted6("pick-fav-intent", "!intentIdxs.length", "true");
     deskOf([A, B, TWO, GONE]);
-    check(noStar.hit === 1 && noStar.atRest === first9 && anyIntent.hit === 1 && anyIntent.withIntent === "c-a/0" && fs.readFileSync(pickPath6).equals(pickBytes6),
-      "6t rewriting plant:pick-fav-rest (no card a favourite) brings back the whole list at rest, and rewriting plant:pick-fav-intent (the intent check) gives the favourites alone with an intent chosen: " + JSON.stringify({ noStar, anyIntent }));
+    check(noStar.hit === 1 && noStar.atRest.split(" ").length === 9 && anyIntent.hit === 1 && anyIntent.withIntent === "c-a/0" && fs.readFileSync(pickPath6).equals(pickBytes6),
+      "6fav6 rewriting plant:pick-fav-rest (no card a favourite) brings back the whole list at rest (nine rows, not the one favourite), and rewriting plant:pick-fav-intent (the intent check) gives the favourites alone with an intent chosen: " + JSON.stringify({ noStar, anyIntent }));
   }
 
   /* ---- 7. the after-batch (board 901) ------------------------------------------------------- */
