@@ -3013,6 +3013,57 @@ body:has(.modal.ed-rest:not([hidden])) header:has(.menu:not([hidden]):not(.e-war
     --pills-show:var(--pills-full,var(--pills-2line,4.2em));opacity:1}
   :root:not([data-theme=light]) .pills-slot.pills-measuring::after{transition:none!important}
 }
+/* THE RIM ON GROUP BORDERS: the dark rim above (--rim, light falling from above), laid over the hairline of each group
+   surface the Settings-built pages draw: Settings' groups and the account panel, Maintenance's groups and Health tiles,
+   Library's ROLE suggestions. Dark only. Each surface is its own selector line, so one is taken out by deleting its line
+   (the Health tiles, .mt-h, are the closest call: a tile holds one fact, not a group). The rim goes only where an edge is
+   drawn today, so a card that is an invisible wrapper (the Settings pages of rows as tiles, Library's lists) gets none, and
+   a card's hairline keeps its own colour under the rim.
+   The construction is the dialogs' own with one change: the border goes transparent and the rim and the hairline are two
+   layers clipped to the 1px border (border-area), but the ground stays the surface's own flat background-color, held to the
+   padding box by a third, empty layer (a colour is clipped by the last layer's clip). A gradient for the ground would have
+   dithered the interior by a level and changed the text's anti-aliasing; this leaves everything inside byte for byte as it was.
+   The one exception is the Settings group on "All settings",
+   which draws its hairline as an inset ring, not a border: there the rim is a ring pseudo laid over that ring, as on a reply. */
+@supports (background-clip:border-area){
+  /* the rim over the hairline, both clipped to the 1px border, the ground left as it is: each line below is one surface */
+  :root:not([data-theme=light]) .sgn-top,
+  :root:not([data-theme=light]) .sx.lm-mt .mt-sec,
+  :root:not([data-theme=light]) .mt-h,
+  :root:not([data-theme=light]) .lw-ct,
+  :root:not([data-theme=light]) .sx:not(.lm) .sx-lookrows .sx-card,
+  :root:not([data-theme=light]) .sx:not(.lm) .sx-tiles .sx-card:has(>.sc-list:not(.sc-groups)),
+  :root:not([data-theme=light]) .sx:not(.lm) .sx-tiles .sx-card.sc-card{
+    border-color:transparent;
+    background-image:var(--rim),linear-gradient(var(--line),var(--line)),linear-gradient(transparent,transparent);
+    background-origin:border-box,border-box,padding-box;
+    background-clip:border-area,border-area,padding-box}
+  /* the wheel's own hairline is the stronger one, and a ROLE card's strengthens on hover: they keep it under the rim */
+  :root:not([data-theme=light]) .lw-wheel,
+  :root:not([data-theme=light]) .lw-ct:hover{
+    border-color:transparent;
+    background-image:var(--rim),linear-gradient(var(--line-strong),var(--line-strong)),linear-gradient(transparent,transparent);
+    background-origin:border-box,border-box,padding-box;
+    background-clip:border-area,border-area,padding-box}
+  /* the Settings group that draws its hairline as an inset ring: the ring pseudo, laid over it */
+  :root:not([data-theme=light]) .sx:not(.lm) .sx-block .sx-card{position:relative}
+  :root:not([data-theme=light]) .sx:not(.lm) .sx-block .sx-card::after{content:"";position:absolute;inset:0;
+    border:1px solid transparent;border-radius:inherit;background:var(--rim) border-box;background-clip:border-area;pointer-events:none}
+}
+/* THE SAME SURFACES IN LIGHT carry the reply's own soft shadow (--card-shadow, 0 1px 2px at .05), so a group's edge reads as a
+   reply's does: the line and the ground were already the same, the softness is the shadow. Each surface is its own selector
+   line again, and the shadow goes only where an edge is drawn today (an invisible wrapper gets none). The corners stay as they
+   are. The Settings group that draws its hairline as an inset ring keeps that ring, the shadow beside it as a second layer;
+   its rule matches the ring's own selector, so it beats it. */
+:root[data-theme=light] .sx:not(.lm) .sx-block .sx-card{box-shadow:inset 0 0 0 1px var(--line),var(--card-shadow)}
+:root[data-theme=light] .sgn-top,
+:root[data-theme=light] .sx.lm-mt .mt-sec,
+:root[data-theme=light] .mt-h,
+:root[data-theme=light] .lw-ct,
+:root[data-theme=light] .lw-wheel,
+:root[data-theme=light] .sx:not(.lm) .sx-lookrows .sx-card,
+:root[data-theme=light] .sx:not(.lm) .sx-tiles .sx-card:has(>.sc-list:not(.sc-groups)),
+:root[data-theme=light] .sx:not(.lm) .sx-tiles .sx-card.sc-card{box-shadow:var(--card-shadow)}
 /* The only thing that scrolls, so the scrollbar sits beside the content and stops short of both
    pinned bars. min-height:0 is load-bearing: a flex item will not shrink below its content
    without it, and the middle would push the actions row off the bottom instead of scrolling. */
@@ -6173,6 +6224,8 @@ What is typed here stays in this browser.`;
     GREET_WORDS: () => GREET_WORDS,
     dayPart: () => dayPart,
     greetLine: () => greetLine,
+    greetTable: () => greetTable,
+    greetTableOf: () => greetTableOf,
     greeting: () => greeting,
     noActionText: () => noActionText,
     setCatalogGreet: () => setCatalogGreet
@@ -6717,7 +6770,8 @@ What is typed here stays in this browser.`;
   }
 
   // src/modules/greeting.js
-  function dayPart() {
+  function dayPart(X) {
+    if (X) return varDayPart(X.clock.minutes, X.vars);
     const d = /* @__PURE__ */ new Date();
     return varDayPart(d.getHours() * 60 + d.getMinutes());
   }
@@ -6729,6 +6783,9 @@ What is typed here stays in this browser.`;
   function greetTable() {
     return CATALOG_GREETINGS || GREETINGS;
   }
+  function greetTableOf(map) {
+    return map ? Object.assign({}, GREETINGS, map) : GREETINGS;
+  }
   function greetWordList(tab) {
     return Object.keys(tab).reduce((all, k) => all.concat(tab[k]), []).filter((w, i, all) => w && all.indexOf(w) === i).join(" ");
   }
@@ -6737,10 +6794,10 @@ What is typed here stays in this browser.`;
     CATALOG_GREETINGS = map ? Object.assign({}, GREETINGS, map) : null;
     GREET_WORDS = greetWordList(greetTable());
   }
-  function greeting(l) {
-    const tab = greetTable();
-    const L = CONTENT_LANGS.indexOf(l) > -1 ? l : lang;
-    return (tab[L] || tab[CONTENT_LANGS[0]] || GREETINGS.en)[dayPart()];
+  function greeting(l, X) {
+    const tab = X ? X.greet : greetTable(), langs = X ? X.langs : CONTENT_LANGS;
+    const L = langs.indexOf(l) > -1 ? l : X ? X.lang : lang;
+    return (tab[L] || tab[langs[0]] || GREETINGS.en)[dayPart(X)];
   }
   function greetLine(name, l) {
     const L = CONTENT_LANGS.indexOf(l) > -1 ? l : lang;
@@ -12398,10 +12455,10 @@ What is typed here stays in this browser.`;
   function noteFor(m) {
     return cardTextUi(m, "note");
   }
-  function cardLang(m) {
-    const p = m && m.lockLang;
-    const want = CONTENT_LANGS.indexOf(p) > -1 ? p : lang;
-    return cardText(m, "body", want) ? want : CONTENT_LANGS[0];
+  function cardLang(m, langs, tab) {
+    const ls = langs || CONTENT_LANGS, p = m && m.lockLang;
+    const want = ls.indexOf(p) > -1 ? p : tab === void 0 ? lang : tab;
+    return cardText(m, "body", want) ? want : ls[0];
   }
   var REWORDED = /* @__PURE__ */ new Map();
   var rewordN = 0;
@@ -13011,6 +13068,7 @@ What is typed here stays in this browser.`;
     FILL_M_A: () => FILL_M_A,
     FILL_M_B: () => FILL_M_B,
     commentTokensInUse: () => commentTokensInUse,
+    deskContext: () => deskContext,
     dropIntentKeywords: () => dropIntentKeywords,
     escFilled: () => escFilled,
     expandSearchPlaceholders: () => expandSearchPlaceholders,
@@ -16091,16 +16149,18 @@ What is typed here stays in this browser.`;
     const names = intentIdxs.map(intentNavName).filter(Boolean).join(", ");
     return (intentIdxs.length > 1 ? t("Intents: {NAMES}") : t("Intent: {NAME}")).replace(/\{NAMES?\}/, () => names);
   }
-  function intentFor(lg) {
-    const L = lg || lang;
-    if (intentIdxs.length) {
-      return joinIntents(intentIdxs.map((i) => intentClause(i, L)).filter(Boolean), L);
+  function intentFor(lg, X) {
+    X = X || deskContext();
+    const L = lg || X.lang;
+    if (X.intents.length) {
+      return joinIntents(X.intents.map((i) => i.clause[L] || "").filter(Boolean), L);
     }
-    return intentText.trim();
+    return String(X.intentText || "").trim();
   }
-  function commentPartTopic(l) {
-    if (!intentIdxs.length) return intentText.trim();
-    const list2 = intentIdxs.map((i) => topicAt(i, l)).filter(Boolean);
+  function commentPartTopic(l, X) {
+    X = X || deskContext();
+    if (!X.intents.length) return String(X.intentText || "").trim();
+    const list2 = X.intents.map((i) => i.topic[l]).filter(Boolean);
     return list2.length ? joinTopics(list2, l) : "";
   }
   function commentTokensInUse() {
@@ -16111,20 +16171,19 @@ What is typed here stays in this browser.`;
     const head = list2.slice(0, -1).join(", "), tail = list2[list2.length - 1];
     return l === "pl" ? head + " oraz " + tail : head + " and " + tail;
   }
-  function cmtAt(i, l) {
-    return intentFieldAt(i, "cmt", l);
-  }
-  function commentPartCmt(l, fallback2) {
-    if (!intentIdxs.length) return fallback2;
-    const list2 = intentIdxs.map((i) => cmtAt(i, l)).filter(Boolean);
+  function commentPartCmt(l, fallback2, X) {
+    X = X || deskContext();
+    if (!X.intents.length) return fallback2;
+    const list2 = X.intents.map((i) => i.cmt[l]).filter(Boolean);
     return list2.length ? list2.join(", ") : fallback2;
   }
-  function intentFirst(lg) {
-    const L = lg || lang;
-    if (intentIdxs.length) {
-      return intentClause(intentIdxs[0], L) || "";
+  function intentFirst(lg, X) {
+    X = X || deskContext();
+    const L = lg || X.lang;
+    if (X.intents.length) {
+      return X.intents[0].clause[L] || "";
     }
-    return intentText.trim();
+    return String(X.intentText || "").trim();
   }
   function formatPaxName(raw) {
     return String(raw || "").trim().replace(/\s+/g, " ").split(" ").filter(Boolean).map(
@@ -16146,28 +16205,63 @@ What is typed here stays in this browser.`;
     const firstVoc = L === "pl" && first ? plVocative(first) : first;
     return { name: full, first, surname, surnameOr: surname || firstVoc, firstVoc };
   }
-  function varFacts(m, L) {
-    const d = /* @__PURE__ */ new Date(), mo = d.getMonth() + 1, da = d.getDate();
-    const a = agentParts(agentName());
-    return Object.assign(paxNameFacts(formatPaxName(pax.value), L), {
-      minutes: d.getHours() * 60 + d.getMinutes(),
-      weekday: String(d.getDay() || 7),
-      date: (mo < 10 ? "0" : "") + mo + "-" + (da < 10 ? "0" : "") + da,
-      daypart: VAR_DAYPARTS[dayPart()],
+  function varFacts(m, L, X) {
+    const a = agentParts(X.agent), c = X.clock;
+    return Object.assign(paxNameFacts(formatPaxName(X.pax), L), {
+      minutes: c.minutes,
+      weekday: c.weekday,
+      /* plant:fc-weekday */
+      date: c.date,
+      daypart: VAR_DAYPARTS[dayPart(X)],
       lang: L,
-      gender: custGender().v,
-      intentIds: intentIdxs.map((i) => String(intentIdAt(i)).replace(/^t:/, "")),
-      intentSet: intentIdxs.length > 0 || !!intentText.trim(),
-      intents: intentIdxs.length,
-      intentWords: intentFirst(L),
-      intentsWords: intentFor(L),
-      topic: commentPartTopic(L),
-      action: commentPartCmt(L, noActionText(L)),
-      agent: agentName(),
+      gender: X.gender,
+      /* plant:fc-gender */
+      intentIds: X.intents.map((i) => i.id),
+      intentSet: X.intents.length > 0 || !!String(X.intentText || "").trim(),
+      intents: X.intents.length,
+      intentWords: intentFirst(L, X),
+      intentsWords: intentFor(L, X),
+      topic: commentPartTopic(L, X),
+      action: commentPartCmt(L, noActionText(L), X),
+      agent: X.agent,
       agentDisplay: a.display,
       init: a.init,
-      role: roleSel.value.trim()
+      role: String(X.role || "").trim()
     });
+  }
+  function deskContext() {
+    let picked = null;
+    const byLang = (i, f) => {
+      const o = {};
+      CONTENT_LANGS.forEach((l) => {
+        o[l] = intentFieldAt(i, f, l);
+      });
+      return o;
+    };
+    const live = {
+      langs: () => CONTENT_LANGS,
+      lang: () => lang,
+      vars: () => catalogVariables(),
+      greet: () => greetTable(),
+      pax: () => pax.value,
+      role: () => roleSel.value,
+      agent: () => agentName(),
+      gender: () => custGender().v,
+      intentText: () => intentText,
+      clock: () => {
+        const d = /* @__PURE__ */ new Date(), mo = d.getMonth() + 1, da = d.getDate();
+        return { minutes: d.getHours() * 60 + d.getMinutes(), weekday: String(d.getDay() || 7), date: (mo < 10 ? "0" : "") + mo + "-" + (da < 10 ? "0" : "") + da };
+      },
+      intents: () => picked || (picked = intentIdxs.map((i) => ({
+        id: String(intentIdAt(i)).replace(/^t:/, ""),
+        clause: byLang(i, "clause"),
+        topic: byLang(i, "topic"),
+        cmt: byLang(i, "cmt")
+      })))
+    };
+    const ctx = {};
+    Object.keys(live).forEach((k) => Object.defineProperty(ctx, k, { get: live[k], enumerable: true }));
+    return ctx;
   }
   function paxOwnWords(n, m, L, F) {
     const form = paxAddressOf(m, L);
@@ -16207,34 +16301,35 @@ What is typed here stays in this browser.`;
   }
   var VAR_DEPTH = 0;
   var VAR_INLINE_BUILTIN = /^(GENDER|GREET|PAX|NAME|INTENT|TOPIC|AGENT|ROLE)$/;
-  function varWritten(def, m, L, F) {
-    const r = varResolve(def, F, L, CONTENT_LANGS[0]);
+  function varWritten(def, m, L, F, X) {
+    const r = varResolve(def, F, L, X.langs[0]);
     if (!r.text) return "";
     if (VAR_DEPTH > 3) return r.text.replace(VAR_TOKEN_RE, "");
     VAR_DEPTH++;
     try {
-      return fill(r.text, m, false, L);
+      return fill(r.text, m, false, L, X);
     } finally {
       VAR_DEPTH--;
     }
   }
-  function fillVariables(s, m, L, M2, facts) {
-    const vars = catalogVariables();
+  function fillVariables(s, m, L, M2, facts, X) {
+    const vars = X.vars || null;
     return s.replace(VAR_TOKEN_RE, (raw, name, arg) => {
       if (arg != null) {
         if (name === "DAYPART") return raw;
-        const def2 = catalogVariable(name) || (VAR_INLINE_BUILTIN.test(name) ? varBuiltin(name) : null);
+        const def2 = catalogVariable(name, vars) || (VAR_INLINE_BUILTIN.test(name) ? varBuiltin(name) : null);
         if (!def2) return raw;
         return M2(varInlinePick(name, def2, arg.split("|"), facts()), varMark(name));
       }
       if (!vars || name === "PAX") return raw;
-      const def = catalogVariable(name);
-      return def ? M2(varWritten(def, m, L, facts()), varMark(name)) : raw;
+      const def = catalogVariable(name, vars);
+      return def ? M2(varWritten(def, m, L, facts(), X), varMark(name)) : raw;
     });
   }
-  function fill(s, m, mark, inL) {
+  function fill(s, m, mark, inL, X) {
     if (!s) return s;
-    const L = CONTENT_LANGS.indexOf(inL) > -1 ? inL : cardLang(m);
+    X = X || deskContext();
+    const L = X.langs.indexOf(inL) > -1 ? inL : cardLang(m, X.langs, X.lang);
     if (mark) s = s.replace(FILL_STRIP, "");
     const MISS = mark ? ((name) => FILL_M_A + name + FILL_M_B) : (() => "");
     const M2 = mark ? ((v, name) => {
@@ -16242,27 +16337,27 @@ What is typed here stays in this browser.`;
       return t2 ? FILL_A + t2.replace(FILL_STRIP, "") + FILL_B : MISS(name || "?");
     }) : ((v) => String(v == null ? "" : v));
     let VF = null;
-    const facts = () => VF || (VF = varFacts(m, L));
-    s = fillVariables(s, m, L, M2, facts);
-    s = s.replace(/\{NAME\}/g, () => M2(formatPaxName(pax.value), t("NAME")));
-    s = s.replace(/\{GREET\}/g, () => M2(greeting(L), t("GREET")));
+    const facts = () => VF || (VF = varFacts(m, L, X));
+    s = fillVariables(s, m, L, M2, facts, X);
+    s = s.replace(/\{NAME\}/g, () => M2(formatPaxName(X.pax), t("NAME")));
+    s = s.replace(/\{GREET\}/g, () => M2(greeting(L, X), t("GREET")));
     s = s.replace(/\{DAYPART:([^}]*)\}/g, (_, body) => {
       const parts2 = String(body).split("|");
-      const p = dayPart();
+      const p = dayPart(X);
       let pick;
       if (parts2.length >= 3) pick = parts2[p];
       else if (parts2.length === 2) pick = parts2[p === 2 ? 1 : 0];
       else pick = parts2[0];
       return M2(pick == null ? "" : pick, t("DAYPART"));
     });
-    let n = formatPaxName(pax.value);
+    let n = formatPaxName(X.pax);
     if (n && m) {
-      const own = paxOwnOn(m), def = !own && catalogVariable("PAX");
-      n = def ? varWritten(def, m, L, facts()) : paxOwnWords(n, own ? m : PAX_ETIUDA, L, facts);
+      const own = paxOwnOn(m), def = !own && catalogVariable("PAX", X.vars || null);
+      n = def ? varWritten(def, m, L, facts(), X) : paxOwnWords(n, own ? m : PAX_ETIUDA, L, facts);
     }
     if (n) s = s.replace(/\{PAX\}/g, () => M2(n, t("PAX")));
     else s = s.replace(/,?[ \t]*\{PAX\}/g, mark ? " " + MISS(t("PAX")) : "");
-    const a = agentParts(agentName());
+    const a = agentParts(X.agent);
     if (a.display) {
       s = s.replace(/\{AGENT\}\./g, () => M2(a.display.replace(/\.+$/, ""), t("AGENT")) + ".");
       s = s.replace(/\{AGENT\}/g, () => M2(a.display, t("AGENT")));
@@ -16270,17 +16365,17 @@ What is typed here stays in this browser.`;
       s = s.replace(/\{AGENT\}/g, mark ? MISS(t("AGENT")) : "");
     }
     s = s.replace(/\{INIT\}/g, () => M2(a.init, t("INIT")));
-    const w = roleSel.value.trim();
+    const w = String(X.role || "").trim();
     if (w) s = s.replace(/\{ROLE\}/g, () => M2(w, t("ROLE")));
     else {
       s = s.replace(/([ \t]*)\{ROLE\}[ \t]*(?=[,.;:!?])/g, (_, sp) => mark ? (sp ? " " : "") + MISS(t("ROLE")) : "");
       s = s.replace(/\{ROLE\}\s*/g, mark ? MISS(t("ROLE")) + " " : "");
     }
-    s = s.replace(/\{ACTION\}/g, () => M2(commentPartCmt(L, noActionText(L)), t("ACTION")));
-    s = s.replace(/\{TOPIC\}/g, () => M2(commentPartTopic(L), t("TOPIC")));
-    const it = intentFor(L);
+    s = s.replace(/\{ACTION\}/g, () => M2(commentPartCmt(L, noActionText(L), X), t("ACTION")));
+    s = s.replace(/\{TOPIC\}/g, () => M2(commentPartTopic(L, X), t("TOPIC")));
+    const it = intentFor(L, X);
     if (it) {
-      s = s.replace(Z_TOKEN, (_, sp) => L === "pl" ? zForm(intentFirst(L)) + sp : "");
+      s = s.replace(Z_TOKEN, (_, sp) => L === "pl" ? zForm(intentFirst(L, X)) + sp : "");
       s = s.replace(/\{INTENT\}/g, () => M2(it, t("INTENT")));
     } else {
       s = s.replace(Z_TOKEN, (_, sp) => L === "pl" ? "z" + sp : "");

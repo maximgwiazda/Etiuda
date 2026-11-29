@@ -65,6 +65,7 @@ Everything here runs against `engine/etiuda.html` and `src/`. Nothing here runs 
     node tests/catalog-trust-desk.mjs, legs 80a and 81a no fixtures, the boot's offer made again where the held signature is lowered on the first launch after a pin, and the Library drawn when the host never answers
     node tests/token-canary.mjs                       no fixtures, TOKEN_CANARY held to fill()
     node tests/variables.mjs                          no fixtures, a catalog's variables, the gender glyph, the override of {PAX}, {NAME}; git for leg 9
+    node tests/fill-context.mjs                       no fixtures, fill() given its context in bare node with no document, and the desk's text held against 9a5fba55 out of git
     node tests/linux-package.mjs                      no fixtures, the Ubuntu desk's .deb as tools/package-linux.mjs judges it, on planted trees
     node tests/test.js                               sections 1 to 3 without fixtures
     ETIUDA_FIXTURES=<folder> node tests/test.js      all five sections
@@ -166,6 +167,7 @@ third column is how to check this one.
 | `folder-removed-sweep.mjs` | the shipped sources, the built page, the README and the chain, READ | the claim is an absence of a concept, so it is read by the words the concept went under, not by one name: the rules are proved to find their own planted lines, every hit outside a named allowance (a relay team's mirror, a team held at a folder, the Drive place rules Studio still slices, a note of what was retired) fails, an allowance that matches nothing fails, and every leg the chain and the command list name is a file |
 | `token-canary.mjs` | `src/` modules, RUN, and `sourceDoc()` | it calls `fill()` and compares what it takes with the canary as its two readers read it; the source is read only as a list of candidate names |
 | `variables.mjs` | `src/` modules, RUN, and the same modules at e3fe06b out of git | a rule and a card are read through the evaluator and `fill()` themselves; whether a catalog without variables copies what it copied before is a comparison with the code before, which only that code can answer |
+| `fill-context.mjs` | `src/` modules, RUN, and the same modules at 9a5fba55 out of git | fill() is called with a context record and no document, no storage and the real clock, and its words are written out by hand; that the desk's own text did not move is a comparison with the code before, which only that code can answer |
 | `smoke.js` | artefact | a browser opens the file that ships |
 | `text-scan-selftest.js` | a toy tree | it proves the five rows above that say `src/` |
 

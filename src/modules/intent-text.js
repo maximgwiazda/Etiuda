@@ -2,7 +2,7 @@ import { cardLang, parts } from "./card-model.js";
 import { paxVocOn, paxOwnOn, paxAddressOf } from "./card-fields.js";
 import { intentArr, CONTENT_LANGS, commentLang } from "./content-model.js";
 import { esc } from "./esc.js";
-import { dayPart, noActionText, greeting, GREET_WORDS } from "./greeting.js";
+import { dayPart, noActionText, greeting, greetTable, GREET_WORDS } from "./greeting.js";
 import { zForm, plVocative } from "./polish.js";
 import { uiLang, t } from "./ui-lang.js";
 import { isIntentFavourite, pack } from "./pack.js";
@@ -79,19 +79,21 @@ function intentPickedLine(){
   const names=intentIdxs.map(intentNavName).filter(Boolean).join(", ");
   return (intentIdxs.length>1 ? t("Intents: {NAMES}") : t("Intent: {NAME}")).replace(/\{NAMES?\}/, ()=>names);
 }
-function intentFor(lg){
-  const L=lg||lang;
-  if(intentIdxs.length){
-    return joinIntents(intentIdxs.map(i=>intentClause(i,L)).filter(Boolean), L);
+function intentFor(lg,X){
+  X=X||deskContext();
+  const L=lg||X.lang;
+  if(X.intents.length){
+    return joinIntents(X.intents.map(i=>i.clause[L]||"").filter(Boolean), L); /* plant:fc-intents */
   }
-  return intentText.trim();
+  return String(X.intentText||"").trim();
 }
 /* TOPIC in a given language, with the same typed-intent preference; the conjunction follows
    that language too - see joinTopics. Separate from commentPartCmt because the value comes
    from a pair of arrays rather than one. */
-function commentPartTopic(l){
-  if(!intentIdxs.length) return intentText.trim();
-  const list=intentIdxs.map(i=>topicAt(i,l)).filter(Boolean);
+function commentPartTopic(l,X){
+  X=X||deskContext();
+  if(!X.intents.length) return String(X.intentText||"").trim();
+  const list=X.intents.map(i=>i.topic[l]).filter(Boolean); /* plant:fc-topic */
   return list.length ? joinTopics(list,l) : "";
 }
 // The comment action implied by whatever intents are selected. Several intents give
@@ -122,16 +124,18 @@ function cmtAt(i,l){ return intentFieldAt(i,"cmt",l); }
 /* {ACTION} in the CARD's language, the shape commentPartTopic already uses. A comma list
    reads as a log, which is right here - "refund requested, name changed" is a record of
    what was done, where {TOPIC} reaches a customer and takes a conjunction. */
-function commentPartCmt(l,fallback){
-  if(!intentIdxs.length) return fallback;
-  const list=intentIdxs.map(i=>cmtAt(i,l)).filter(Boolean);
+function commentPartCmt(l,fallback,X){
+  X=X||deskContext();
+  if(!X.intents.length) return fallback;
+  const list=X.intents.map(i=>i.cmt[l]).filter(Boolean);
   return list.length ? list.join(", ") : fallback;
 }
 // z/ze is decided by the FIRST clause only - it governs what follows it
-function intentFirst(lg){
-  const L=lg||lang;
-  if(intentIdxs.length){ return intentClause(intentIdxs[0],L)||""; }
-  return intentText.trim();
+function intentFirst(lg,X){
+  X=X||deskContext();
+  const L=lg||X.lang;
+  if(X.intents.length){ return X.intents[0].clause[L]||""; }
+  return String(X.intentText||"").trim();
 }
 
 
@@ -171,17 +175,34 @@ function paxNameFacts(full,L){
   const firstVoc=(L==="pl"&&first)?plVocative(first):first;
   return { name:full, first:first, surname:surname, surnameOr:surname||firstVoc, firstVoc:firstVoc };
 }
-function varFacts(m,L){
-  const d=new Date(), mo=d.getMonth()+1, da=d.getDate();
-  const a=agentParts(agentName());
-  return Object.assign(paxNameFacts(formatPaxName(pax.value),L), { minutes:d.getHours()*60+d.getMinutes(), weekday:String(d.getDay()||7),
-    date:(mo<10?"0":"")+mo+"-"+(da<10?"0":"")+da, daypart:VAR_DAYPARTS[dayPart()], lang:L,
-    gender:custGender().v,
-    intentIds:intentIdxs.map(i=>String(intentIdAt(i)).replace(/^t:/,"")),
-    intentSet:intentIdxs.length>0||!!intentText.trim(), intents:intentIdxs.length,
-    intentWords:intentFirst(L), intentsWords:intentFor(L), topic:commentPartTopic(L),
-    action:commentPartCmt(L,noActionText(L)), agent:agentName(), agentDisplay:a.display, init:a.init,
-    role:roleSel.value.trim() });
+function varFacts(m,L,X){
+  const a=agentParts(X.agent), c=X.clock;
+  return Object.assign(paxNameFacts(formatPaxName(X.pax),L), { minutes:c.minutes, weekday:c.weekday, /* plant:fc-weekday */
+    date:c.date, daypart:VAR_DAYPARTS[dayPart(X)], lang:L,
+    gender:X.gender, /* plant:fc-gender */
+    intentIds:X.intents.map(i=>i.id),
+    intentSet:X.intents.length>0||!!String(X.intentText||"").trim(), intents:X.intents.length,
+    intentWords:intentFirst(L,X), intentsWords:intentFor(L,X), topic:commentPartTopic(L,X),
+    action:commentPartCmt(L,noActionText(L),X), agent:X.agent, agentDisplay:a.display, init:a.init,
+    role:String(X.role||"").trim() });
+}
+/* THE CONTEXT fill() READS, a plain record a caller with no desk supplies whole: clock {minutes, weekday, date}, langs, lang (the toggle),
+   vars (the catalog's variables or null), greet (greetTableOf), pax, role, agent, gender, intents [{id, clause, topic, cmt}, each
+   by language, as intentFieldAt resolves them] and intentText. The desk's is read live from the sources it always read. */
+function deskContext(){
+  let picked=null;
+  const byLang=(i,f)=>{ const o={}; CONTENT_LANGS.forEach(l=>{ o[l]=intentFieldAt(i,f,l); }); return o; };
+  const live={ langs:()=>CONTENT_LANGS, lang:()=>lang, vars:()=>catalogVariables(), greet:()=>greetTable(), pax:()=>pax.value,
+    role:()=>roleSel.value, agent:()=>agentName(), gender:()=>custGender().v, intentText:()=>intentText,
+    clock:()=>{
+      const d=new Date(), mo=d.getMonth()+1, da=d.getDate();
+      return { minutes:d.getHours()*60+d.getMinutes(), weekday:String(d.getDay()||7), date:(mo<10?"0":"")+mo+"-"+(da<10?"0":"")+da };
+    },
+    intents:()=>picked||(picked=intentIdxs.map(i=>({ id:String(intentIdAt(i)).replace(/^t:/,""),
+      clause:byLang(i,"clause"), topic:byLang(i,"topic"), cmt:byLang(i,"cmt") }))) };
+  const ctx={};
+  Object.keys(live).forEach(k=>Object.defineProperty(ctx,k,{ get:live[k], enumerable:true }));
+  return ctx;
 }
 /* WHAT A CARD'S OWN ADDRESS WRITES FOR {PAX}: its form, as the rules Studio writes for that choice, else
    the name shaped by its two boxes. F gives the facts and is asked only by a form. */
@@ -221,35 +242,36 @@ function varMark(name){
 let VAR_DEPTH=0;
 /* The built-ins a card may give its own words to, {GENDER:a|b|c}; {DAYPART} keeps its own branch. */
 const VAR_INLINE_BUILTIN=/^(GENDER|GREET|PAX|NAME|INTENT|TOPIC|AGENT|ROLE)$/;
-function varWritten(def,m,L,F){
-  const r=varResolve(def,F,L,CONTENT_LANGS[0]);
+function varWritten(def,m,L,F,X){
+  const r=varResolve(def,F,L,X.langs[0]);
   if(!r.text) return "";
   if(VAR_DEPTH>3) return r.text.replace(VAR_TOKEN_RE,"");
   VAR_DEPTH++;
-  try{ return fill(r.text,m,false,L); } finally{ VAR_DEPTH--; }
+  try{ return fill(r.text,m,false,L,X); } finally{ VAR_DEPTH--; }
 }
 /* THE CATALOG'S VARIABLES AND EVERY INLINE FORM BUT {DAYPART}'s, before Etiuda's own code below,
    which finds no token this has filled. {PAX} is left to its own branch, which knows the override. */
-function fillVariables(s,m,L,M,facts){
-  const vars=catalogVariables();
+function fillVariables(s,m,L,M,facts,X){
+  const vars=X.vars||null; /* plant:fc-vars */
   return s.replace(VAR_TOKEN_RE,(raw,name,arg)=>{
     if(arg!=null){
       if(name==="DAYPART") return raw;
-      const def=catalogVariable(name) || (VAR_INLINE_BUILTIN.test(name) ? varBuiltin(name) : null);
+      const def=catalogVariable(name,vars) || (VAR_INLINE_BUILTIN.test(name) ? varBuiltin(name) : null);
       if(!def) return raw;
       return M(varInlinePick(name,def,arg.split("|"),facts()),varMark(name));
     }
     if(!vars || name==="PAX") return raw;
-    const def=catalogVariable(name);
-    return def ? M(varWritten(def,m,L,facts()),varMark(name)) : raw;
+    const def=catalogVariable(name,vars);
+    return def ? M(varWritten(def,m,L,facts(),X),varMark(name)) : raw;
   });
 }
-function fill(s,m,mark,inL){
+function fill(s,m,mark,inL,X){
   if(!s) return s;
+  X=X||deskContext();
   /* Every token below resolves in the language of the TEXT it is being put into: this card's,
      which is the toggle's unless the card pinned itself to one - or the other one, when the
      other-language copy asks for it and hands the language in. */
-  const L=(CONTENT_LANGS.indexOf(inL)>-1)?inL:cardLang(m);
+  const L=(X.langs.indexOf(inL)>-1)?inL:cardLang(m,X.langs,X.lang); /* plant:fc-langs */
   if(mark) s=s.replace(FILL_STRIP,"");
   /* Every substitution passes a FUNCTION, not a bare string: String.replace treats $&
      and friends in a string replacement as patterns, so a typed name containing "$&"
@@ -268,11 +290,11 @@ function fill(s,m,mark,inL){
                    return t?FILL_A+t.replace(FILL_STRIP,"")+FILL_B:MISS(name||"?"); })
     : (v=>String(v==null?"":v));
   let VF=null;
-  const facts=()=>VF||(VF=varFacts(m,L));
-  s=fillVariables(s,m,L,M,facts);
+  const facts=()=>VF||(VF=varFacts(m,L,X));
+  s=fillVariables(s,m,L,M,facts,X);
   /* {NAME} names the customer in full, for a card that mentions them rather than addressing them. */
-  s=s.replace(/\{NAME\}/g, ()=>M(formatPaxName(pax.value),t("NAME")));
-  s=s.replace(/\{GREET\}/g, ()=>M(greeting(L),t("GREET")));
+  s=s.replace(/\{NAME\}/g, ()=>M(formatPaxName(X.pax),t("NAME")));
+  s=s.replace(/\{GREET\}/g, ()=>M(greeting(L,X),t("GREET")));
   /* {DAYPART:day|evening} - or three parts for morning|afternoon|evening. The engine
      supplies the DECISION and the catalog every word: phrasing belongs to the desk, and
      Polish needs case agreement with the preceding verb, so both fragments are written in
@@ -281,7 +303,7 @@ function fill(s,m,mark,inL){
      are ignored - slightly wrong beats a raw token reaching a customer. */
   s=s.replace(/\{DAYPART:([^}]*)\}/g, (_,body)=>{
     const parts=String(body).split("|");
-    const p=dayPart();
+    const p=dayPart(X);
     let pick;
     if(parts.length>=3) pick=parts[p];
     else if(parts.length===2) pick=parts[p===2?1:0];
@@ -298,17 +320,17 @@ function fill(s,m,mark,inL){
      them, and Etiuda's own otherwise, which is the first name in the vocative. A form is the rules
      Studio writes for that choice, so the glyph's gender reaches it. A rule writing nothing is the
      no-name branch below. */
-  let n=formatPaxName(pax.value);
+  let n=formatPaxName(X.pax); /* plant:fc-pax */
   if(n && m){
-    const own=paxOwnOn(m), def=!own && catalogVariable("PAX");
-    n = def ? varWritten(def,m,L,facts()) : paxOwnWords(n, own?m:PAX_ETIUDA, L, facts);
+    const own=paxOwnOn(m), def=!own && catalogVariable("PAX",X.vars||null);
+    n = def ? varWritten(def,m,L,facts(),X) : paxOwnWords(n, own?m:PAX_ETIUDA, L, facts);
   }
   if(n) s=s.replace(/\{PAX\}/g, ()=>M(n,t("PAX")));
   /* No name: drop the token AND the separator that introduced it - "Good morning," not
      "Good morning ,", and no stranded comma at a sentence end. The macro stays
      paste-ready instead of needing a manual cleanup of orphaned punctuation. */
   else s=s.replace(/,?[ \t]*\{PAX\}/g, mark?" "+MISS(t("PAX")):"");
-  const a=agentParts(agentName());
+  const a=agentParts(X.agent); /* plant:fc-agent */
   if(a.display){
     // display already ends in a full stop ("John S.") - don't make "John S.." at "{AGENT}."
     // The sentence's full stop is punctuation, not part of the name, so it stays OUTSIDE the fence.
@@ -318,7 +340,7 @@ function fill(s,m,mark,inL){
     s=s.replace(/\{AGENT\}/g, mark?MISS(t("AGENT")):"");
   }
   s=s.replace(/\{INIT\}/g, ()=>M(a.init,t("INIT")));
-  const w=roleSel.value.trim();
+  const w=String(X.role||"").trim(); /* plant:fc-role */
   /* Empty ROLE strips the token and any following space, so "{ROLE} chatted" reads
      "chatted"; before punctuation it takes the space in front instead, so "odpowie {ROLE}, bo"
      reads "odpowie, bo" and not "odpowie , bo". */
@@ -327,19 +349,19 @@ function fill(s,m,mark,inL){
     s=s.replace(/([ \t]*)\{ROLE\}[ \t]*(?=[,.;:!?])/g, (_,sp)=>mark?(sp?" ":"")+MISS(t("ROLE")):"");
     s=s.replace(/\{ROLE\}\s*/g, mark?MISS(t("ROLE"))+" ":"");
   }
-  s=s.replace(/\{ACTION\}/g, ()=>M(commentPartCmt(L,noActionText(L)),t("ACTION")));
+  s=s.replace(/\{ACTION\}/g, ()=>M(commentPartCmt(L,noActionText(L),X),t("ACTION")));
   /* NO generic fallback for {TOPIC}: it reaches customer-facing English, where a vague
      stand-in reads finished and says something nobody chose. Empty behaves like {INTENT}:
      named hole on screen, nothing to the clipboard. {ACTION} keeps its fallback - "no
      action taken" is a true statement about the chat, not a placeholder. */
-  s=s.replace(/\{TOPIC\}/g,  ()=>M(commentPartTopic(L),t("TOPIC")));
-  const it=intentFor(L);
+  s=s.replace(/\{TOPIC\}/g,  ()=>M(commentPartTopic(L,X),t("TOPIC")));
+  const it=intentFor(L,X);
   if(it){
     /* {Z} is NOT marked, on purpose: it resolves to one letter of grammatical agreement,
        always immediately before {INTENT} - marking it separately would put a short rule
        and a gap in front of the real one. "z" reads as an ordinary preposition; the
        clause after it carries the mark. */
-    s=s.replace(Z_TOKEN, (_,sp)=>L==="pl" ? zForm(intentFirst(L))+sp : "");
+    s=s.replace(Z_TOKEN, (_,sp)=>L==="pl" ? zForm(intentFirst(L,X))+sp : ""); /* plant:fc-z */
     s=s.replace(/\{INTENT\}/g, ()=>M(it,t("INTENT")));
   } else {
     /* Plain "z", not "z(e)": with no intent the preposition cannot resolve, and the honest
@@ -471,6 +493,7 @@ export {
   intentPickedLine,
   commentTokensInUse,
   fill,
+  deskContext,
   paxOwnExample,
   escFilled,
   expandSearchPlaceholders,
