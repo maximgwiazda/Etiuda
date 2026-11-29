@@ -18,10 +18,6 @@ const E = require("./engine.js");
 const { seatPage } = require("./seat-page.js");
 const puppeteer = require("puppeteer-core");
 
-if (!process.env.ETIUDA_FIXTURES) {
-  process.env.ETIUDA_FIXTURES = "C:/Users/maxim/Workspace/etiuda-fixtures";
-}
-
 const STEP = 10;
 const RATE = 1;
 const BOUNDARY = 4;

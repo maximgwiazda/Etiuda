@@ -1,5 +1,5 @@
 /* The machine lock's own legs (tools/machine-lock.mjs), the same file in the engine's tree and in Studio's. Every lock here
- * lives in a scratch folder; the office's Workspace/etiuda-runs/machine.lock is never read or written.
+ * lives in a scratch folder; the shared machine.lock in the runs folder is never read or written.
  *
  *   ml1  a dead holder is taken over at once, whatever the age of its lock
  *   ml2  a live holder is never taken
@@ -9,7 +9,7 @@
  *   ml6  a record written before this rule (no creation time) is held while any process has its PID
  *
  * The four slots (machine.lock, machine-2.lock, machine-3.lock and machine-4.lock; a lab names its own pair through `slots`, with `lockPath` always set too
- * so that a tool without slots can never reach the office's lock):
+ * so that a tool without slots can never reach the shared lock):
  *   ml7  two takers hold the two slots, one each
  *   ml8  a third taker waits until one frees; release frees its own slot only, and the third takes the freed one
  *   ml9  an exclusive taker waits while one slot is held, whichever slot, holds nothing while it waits, and then holds both

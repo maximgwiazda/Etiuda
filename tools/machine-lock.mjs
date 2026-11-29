@@ -22,16 +22,28 @@
  * A TAKEOVER renames the stale file aside under a name of its own and checks that what it moved is what it judged, so
  * of two takers exactly one wins; the other finds the winner's lock and waits.
  *
- * ETIUDA_LOCK_PATH names another file, so a test lab never touches Workspace/etiuda-runs/machine.lock. */
+ * ETIUDA_LOCK_PATH names another file, so a test lab never touches the shared machine.lock in the runs folder. */
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
-const DEFAULT_LOCK_PATH = "C:/Users/maxim/Workspace/etiuda-runs/machine.lock";
+/* THE RUNS FOLDER, where the one lock lives, is found from this tree and never from a drive path: the folder named etiuda-runs that
+   is an ancestor of the tree (a worktree built under it), else one beside the tree or beside an ancestor of it (the main checkout), else
+   ../etiuda-runs. So every tree and every worktree on one machine names the same lock files. ETIUDA_LOCK_PATH names another file for a lab. */
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+function runsFolder(root) {
+  for (let dir = root; path.dirname(dir) !== dir; dir = path.dirname(dir)) if (path.basename(dir).toLowerCase() === "etiuda-runs") return dir;
+  for (let dir = root; path.dirname(dir) !== dir; dir = path.dirname(dir)) {
+    const sibling = path.join(path.dirname(dir), "etiuda-runs");
+    if (fs.existsSync(sibling)) return sibling;
+  }
+  return path.resolve(root, "..", "etiuda-runs");
+}
+const DEFAULT_LOCK_PATH = path.join(runsFolder(ROOT), "machine.lock");
 export const LOCK_PATH = path.resolve(process.env.ETIUDA_LOCK_PATH || DEFAULT_LOCK_PATH);
-/* The slots, in the order they are taken: with ETIUDA_LOCK_PATH set the one file it names, otherwise the office's six (machine.lock,
+/* The slots, in the order they are taken: with ETIUDA_LOCK_PATH set the one file it names, otherwise the six (machine.lock,
    machine-2.lock to machine-6.lock). Five and six are taken only when the lane file says so (Claude alpha, 2026-11-12, on Max's word of
    23:23: four while Max is at the laptop, and when he is away as many as the laptop is measured to take, set from the heartbeat). */
 export const LANES_MAX = 6;

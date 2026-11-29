@@ -56,7 +56,7 @@ const SCRIPT_BY_ADDRESS = /<script[^>]*\ssrc\s*=/i;
 /* The wrapper is found by its reading: the name searched for in a file's text, or a sentence about the script form. */
 const WRAPPER = /indexOf\(\s*["']E_CATALOG["']\s*\)|behind window\.E_CATALOG|window\.E_CATALOG (?:script|wrapper)/;
 const SCRIPT_NAME = /\((?:ec\|json\|js)\)|text\/javascript|\.ec,\.js,\.json|extensions: \["ec", "js", "json"\]/;
-/* What names a desk or the office. Each pattern is spelt in two pieces so that this file does not trip its own scan. */
+/* What names one desk or a private record of its work. Each pattern is spelt in two pieces so that this file does not trip its own scan. */
 const DESK_PATH = [
   new RegExp("[A-Za-z]:[\\\\/]+Users[\\\\/]+" + "maxim", "i"),
   new RegExp("Work" + "space[\\\\/]"),
@@ -65,6 +65,8 @@ const DESK_PATH = [
   new RegExp("etiuda-" + "fixtures", "i"),
   new RegExp("\\bthe off" + "ice\\b", "i"),
 ];
+/* One text for each pattern above, so that each is shown to find what it is for. */
+const DESK_SAMPLES = ["C:/Users/" + "maxim/x", "Work" + "space/x", "sta" + "te/reports/x", "star" + "dust-core", "etiuda-" + "fixtures", "the off" + "ice"];
 const deskPathHits = (tree) => tree.filter(([, text]) => DESK_PATH.some((re) => re.test(text))).map(([file]) => file);
 
 /* The checks, each answering whether the retired thing is gone. */
@@ -89,7 +91,7 @@ const CHECKS = [
     (f) => !WRAPPER.test(f.modules) && !WRAPPER.test(f.shell) && !WRAPPER.test(f.built)],
   ["nh11", "no route takes a catalog file by the name .js: the picker, the drop, the file input, the shell's dialog and the name taken from a file read .ec and .json",
     (f) => !SCRIPT_NAME.test(f.modules) && !SCRIPT_NAME.test(f.shell) && !SCRIPT_NAME.test(f.built)],
-  ["nh12", "nothing in the tree names a path or a folder of one desk or of the office: a leg that needs a place takes it from an environment variable or from a place relative to the tree",
+  ["nh12", "nothing in the tree names a path or a folder of one desk or of a private record kept beside it: a leg that needs a place takes it from an environment variable or from a place relative to the tree",
     (f) => deskPathHits(f.tree).length === 0],
 ];
 
@@ -116,7 +118,7 @@ const PLANTS = [
   ["nh8", (f) => ({ ...f, gatesFor: f.gatesFor + '\nconst x = f === "' + SIBLING_FILE + '";\n' })],
   ["nh10", (f) => ({ ...f, modules: f.modules + '\nconst at=raw.indexOf("E_CATALOG");\n' })],
   ["nh11", (f) => ({ ...f, shell: f.shell + '\nconst filters = [{ extensions: ["ec", "js", "json"] }];\n' })],
-  ["nh12", (f) => ({ ...f, tree: f.tree.concat([["tests/planted.mjs", 'const FIX = "C:/Users/' + "maxim/Work" + 'space/x";']]) })],
+  ["nh12", (f) => ({ ...f, tree: f.tree.concat(DESK_SAMPLES.map((text, i) => ["tests/planted" + i + ".mjs", text])) })],
 ];
 if (PLANTS_OFF) console.log("  NOT RUN nh9, the plant proofs (ETIUDA_PLANTS=off)");
 else {
@@ -124,6 +126,11 @@ else {
   const wrong = alone.filter(([id, red]) => red !== id);
   check(wrong.length === 0, "nh9 control: putting each retired thing back turns its own check red and no other: "
     + alone.map(([id, red]) => id + "=>" + (red || "green")).join(" "));
+}
+
+{
+  const alone = DESK_SAMPLES.map((text, i) => DESK_PATH.filter((re) => re.test(text)).length === 1 && DESK_PATH[i].test(text));
+  check(alone.every(Boolean), "nh13 control: each pattern of nh12 finds its own sample and no other pattern does: " + alone.map((ok, i) => i + "=>" + (ok ? "own" : "NOT")).join(" "));
 }
 
 console.log("\n#counts checks=" + checks + " failures=" + failed);

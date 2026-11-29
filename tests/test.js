@@ -3490,8 +3490,7 @@ function markClockTests() {
     eq("952i lifting plant:shown-has-a-bound holds the opening past the first frame's bound", got, true);
   }
 
-  /* The empty desk R 10 drawing half is retired naming decision 86 (state/decisions.md line 86:
-     "the empty desk shows no mark"). The tail is rewritten as a leg of the new launch:
+  /* The empty desk R 10 drawing half is retired: the empty desk shows no mark. The tail is rewritten as a leg of the new launch:
      the work's ready frame is asked only once the window is on screen. */
   const readyRun = o => {
     const h = unseen(), w = markLab(Object.assign({ host: h }, o || {})), order = [];
