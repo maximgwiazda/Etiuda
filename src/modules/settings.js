@@ -20,7 +20,7 @@ import { agentName, typeAgentName, agentNameNote, markAgentNameNoteSeen } from "
 import { eHost, eSizeState, eSizeSet, eSizeShow, E_AI_OFF_KEY, eAiOn, eAiModel, eAiFacts, eAiBroken, eTellAi, E_SEARCH_AI_OFF_KEY, eSearchOn, eTellSearch } from "./host.js";
 import { armSearch, clearSearchMeaning } from "./search-meaning.js";
 import { hooks } from "./hooks.js";
-import { lapseNote, keptApartNotes, relayElsewhereNote, folderHeldNote, teamLeads, teamPolicySaid, relayDesk, keySignHtml, forgetTeamLead, onJoinPainted } from "./team-join.js";
+import { lapseNote, keptApartNotes, relayElsewhereNote, folderHeldNote, teamLeads, teamNameOf, teamTitle, teamPolicySaid, relayDesk, keySignHtml, forgetTeamLead, onJoinPainted } from "./team-join.js";
 import { pack } from "./pack.js";
 import { openScreenTab, registerScreen, screenOn } from "./screen-tabs.js";
 import { aboutPageHtml } from "./about.js";
@@ -204,7 +204,10 @@ function teamRowHtml(l,status,bar){
     tip:t("This network does not let the live connection to the relay through, so Etiuda asks the relay about once a minute instead. Nothing is lost, and nothing needs doing.")});
   if(l.relayElsewhere) notes.push(relayElsewhereNote(l)); /* plant:elsewhere-row */
   if(l.folderHeld) notes.push(folderHeldNote(l)); /* plant:folder-held-note */
-  return '<div class="set-row"><div class="set-label">'+esc(l.lead?t("{LEAD}'s team").split("{LEAD}").join(l.lead):t("Team"))
+  /* A team with its own name carries its lead beside it, where "{LEAD}'s team" said the lead before. */
+  const named=teamNameOf(l);
+  if(named && l.lead) notes.unshift(t("Led by {LEAD}").split("{LEAD}").join(l.lead)); /* plant:team-name-lead */
+  return '<div class="set-row"><div class="set-label">'+(named?'<span data-i18n-skip>'+esc(named)+'</span>':esc(teamTitle(l)))
     +notes.filter(Boolean).map(n=>typeof n==="object"?'<small title="'+esc(n.tip)+'">'+esc(n.text)+'</small>':'<small>'+esc(n)+'</small>').join("")+'</div><div class="set-ctl">'
     +'<span class="e-lead-key">'+keySignHtml("studio",l.print)+'</span>'
     +(l.policy||l.waiting?'':'<button type="button" class="btn danger" data-leave-team="'+esc(l.team)+'">'+esc(t("Leave this team"))+'</button>')
@@ -387,8 +390,7 @@ function accountGroups(){
     const p=signinParts(v), val=x=>'<span class="sgn-val">'+esc(x)+'</span>', join=pair=>pair[0]+" "+pair[1];
     /* A press at a door the shell refused is said on the team's row, where it was pressed. */
     const doorSaid=signinDoorRefusedNow() ? signinSay("door", v)[0] : "";
-    const teamNamed=(teamLeads().find(x=>x && !x.removed && x.team)||{});
-    status.push(p.team ? row("team","people",t("Team"),doorSaid||(p.team.lead?t("Led by {LEAD}").split("{LEAD}").join(p.team.lead):""),val(teamNamed.team||p.teamName))
+    status.push(p.team ? row("team","people",t("Team"),doorSaid||(p.team.lead?t("Led by {LEAD}").split("{LEAD}").join(p.team.lead):""),val(p.teamName))
       : v.doors.length && v.seat==="held" ? row("team","people",t("A team on this licence"),doorSaid||t("This licence has a team on the relay. If the team's lead has admitted this account before, asking to join lets this computer in once the lead's Studio sees the request; otherwise the lead can send an invitation."),signinDoorsHtml(v.doors))
       : v.deskOnly && v.seat==="held" ? row("team","people",t("Working without a team"),doorSaid||t("This computer has its seat, and Etiuda works with its own catalog. Nothing else is needed."),"") /* plant:account-desk-only */
       : row("team","people",t("No team yet"),doorSaid||(signinManaged(v)?t("No team has admitted this account yet. Once a lead admits it, the catalog arrives by itself."):t("No team has admitted this account yet. A lead can invite it by its email address or send a link; the invitation then appears here with one Join.")),"")); /* plant:no-team-managed */

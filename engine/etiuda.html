@@ -8325,6 +8325,8 @@ What is typed here stays in this browser.`;
     "Open folder": "Otwórz folder",
     "In use": "W użyciu",
     "Published by the team's lead; everyone on the team works from the same edition.": "Publikuje je lider zespołu; cały zespół pracuje na tym samym wydaniu.",
+    "{TEAM}, led by {LEAD}: everyone on the team works from the same edition.": "{TEAM}, prowadzi {LEAD}: cały zespół pracuje na tym samym wydaniu.",
+    "{TEAM}: everyone on the team works from the same edition.": "{TEAM}: cały zespół pracuje na tym samym wydaniu.",
     "Your own; one marked Private is never sent to the team.": "Własne; katalog oznaczony jako Prywatny nigdy nie trafia do zespołu.",
     "Signed by the lead": "Podpis lidera",
     "Not signed": "Bez podpisu",
@@ -9839,6 +9841,7 @@ What is typed here stays in this browser.`;
     "The organisation's IT sets this desk's team.": "Zespół tego stanowiska ustawia dział IT organizacji.",
     "{LEAD}'s team no longer includes this desk": "To stanowisko nie należy już do zespołu osoby {LEAD}",
     "The team no longer includes this desk": "To stanowisko nie należy już do zespołu",
+    "{TEAM} no longer includes this desk": "To stanowisko nie należy już do zespołu {TEAM}",
     "Once the team's lead lets this desk in again, the catalog opens here by itself.": "Gdy lider zespołu ponownie wpuści to stanowisko, katalog otworzy się tutaj sam.",
     /* Claudette's words, 2026-10-27. */
     "The relay says this desk is no longer on the team, so nothing new reaches it. The catalogs on it stay as they are. Once the team's lead lets this desk in again, the catalog opens here by itself.": "Według przekaźnika to stanowisko nie należy już do zespołu, więc nic nowego do niego nie dociera. Katalogi na nim zostają bez zmian. Gdy lider zespołu ponownie wpuści to stanowisko, katalog otworzy się tutaj sam.",
@@ -11512,6 +11515,7 @@ What is typed here stays in this browser.`;
     V2_TEAM_FILE: () => V2_TEAM_FILE,
     V2_TEAM_FORMAT: () => V2_TEAM_FORMAT,
     V2_TEAM_KIND: () => V2_TEAM_KIND,
+    V2_TEAM_NAME_MAX: () => V2_TEAM_NAME_MAX,
     catalogFromV2: () => catalogFromV2,
     catalogToV2: () => catalogToV2,
     isV2: () => isV2,
@@ -11527,6 +11531,8 @@ What is typed here stays in this browser.`;
     v2RingRead: () => v2RingRead,
     v2SigState: () => v2SigState,
     v2SignedBytes: () => v2SignedBytes,
+    v2TeamNameClean: () => v2TeamNameClean,
+    v2TeamNameWhy: () => v2TeamNameWhy,
     v2TeamRead: () => v2TeamRead,
     v2TeamSigState: () => v2TeamSigState,
     v2Unmark: () => v2Unmark
@@ -11889,6 +11895,19 @@ What is typed here stays in this browser.`;
   function v2TeamSigState(team) {
     const lead = team && team.lead || {};
     return v2SigState(team, { [v2Str(team && team.id)]: { [v2Str(lead.keyId)]: v2Str(lead.public) } });
+  }
+  var V2_TEAM_NAME_MAX = 60;
+  var V2_TEAM_NAME_HIDDEN_RE = /[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff\ufff9-\ufffb]|[\ud800-\udbff](?![\udc00-\udfff])|(?:^|[^\ud800-\udbff])[\udc00-\udfff]/;
+  function v2TeamNameClean(s) {
+    return v2Str(s).replace(/\s+/g, " ").trim();
+  }
+  function v2TeamNameWhy(s) {
+    if (typeof s !== "string") return "text";
+    if (V2_TEAM_NAME_HIDDEN_RE.test(s)) return "hidden";
+    if (s !== v2TeamNameClean(s)) return "space";
+    if (!s) return "empty";
+    if (Array.from(s).length > V2_TEAM_NAME_MAX) return "long";
+    return "";
   }
   var V2_ID_RE = /^[a-z0-9][a-z0-9-]{2,63}$/;
   var V2_SHAPES = { plain: 1, steps: 1, alts: 1 };
@@ -18559,8 +18578,10 @@ What is typed here stays in this browser.`;
     teamJoinEmptyHtml: () => teamJoinEmptyHtml,
     teamJoinShown: () => teamJoinShown,
     teamLeads: () => teamLeads,
+    teamNameOf: () => teamNameOf,
     teamPolicySaid: () => teamPolicySaid,
     teamShareState: () => teamShareState,
+    teamTitle: () => teamTitle,
     wireTeamJoin: () => wireTeamJoin,
     wireTeamJoinEmpty: () => wireTeamJoinEmpty
   });
@@ -18751,6 +18772,15 @@ What is typed here stays in this browser.`;
   }
   function teamLeads() {
     return (joinNow && joinNow.leads || []).slice();
+  }
+  function teamNameOf(l) {
+    let ok = false;
+    ok = !!l && v2TeamNameWhy(l.name) === "";
+    return ok ? l.name : "";
+  }
+  function teamTitle(l) {
+    const name = teamNameOf(l);
+    return name || (l && l.lead ? t("{LEAD}'s team").split("{LEAD}").join(l.lead) : t("Team"));
   }
   function relayDesk() {
     return !!(joinNow && joinNow.onRelay === true);
@@ -18996,7 +19026,7 @@ What is typed here stays in this browser.`;
     );
   }
   function relayElsewhereWords(l) {
-    const team = l && l.lead ? t("{LEAD}'s team").split("{LEAD}").join(l.lead) : t("Team");
+    const team = teamTitle(l);
     return { lead: t("The team file of {TEAM} names a relay this Etiuda does not use, so this desk does not follow it: it keeps its team, its catalog and its connection as they were, and sends nothing there.").split("{TEAM}").join(team), body: t("If the team moves back, nothing is needed; otherwise a new invitation from the team's lead is.") };
   }
   function relayElsewhereNote(l) {
@@ -19004,7 +19034,7 @@ What is typed here stays in this browser.`;
     return w.lead + " " + w.body;
   }
   function folderHeldNote(l) {
-    const team = l && l.lead ? t("{LEAD}'s team").split("{LEAD}").join(l.lead) : t("Team");
+    const team = teamTitle(l);
     return t("{TEAM} worked through a shared folder, which Etiuda no longer follows: its catalog stays on this computer as it is, and a new invitation from the team's lead brings the team back.").split("{TEAM}").join(team);
   }
   var folderHeldUp = "";
@@ -19058,6 +19088,7 @@ What is typed here stays in this browser.`;
           policy: l.policy === true
         };
         if (l.waiting === true) row2.waiting = true;
+        if (v2TeamNameWhy(l.name) === "") row2.name = l.name;
         if (l.otherLead === true) row2.otherLead = true;
         if (typeof l.relay === "string" && l.relay) row2.relay = String(l.relay);
         if (l.relayRemoved === true) row2.relayRemoved = true;
@@ -19359,7 +19390,8 @@ What is typed here stays in this browser.`;
     const acts = [["load", t("Load another catalog file")]];
     const gone = s ? (joinNow && joinNow.leads || []).filter((x) => x.team === s.team && x.removed)[0] : null;
     if (gone) {
-      const title = gone.lead ? t("{LEAD}'s team no longer includes this desk").split("{LEAD}").join(gone.lead) : t("The team no longer includes this desk");
+      const goneName = teamNameOf(gone);
+      const title = goneName ? t("{TEAM} no longer includes this desk").split("{TEAM}").join(goneName) : gone.lead ? t("{LEAD}'s team no longer includes this desk").split("{LEAD}").join(gone.lead) : t("The team no longer includes this desk");
       let hushLine = false;
       hushLine = gone.relayRemoved === true;
       if (hushLine) return {
@@ -31120,7 +31152,7 @@ What is typed here stays in this browser.`;
   }
   function signinTeam() {
     const l = teamLeads().find((x) => !x.removed);
-    return l ? { lead: String(l.lead || ""), team: String(l.team || "") } : null;
+    return l ? { lead: String(l.lead || ""), team: String(l.team || ""), name: teamNameOf(l) } : null;
   }
   var named = (s, k, v) => String(s).split(k).join(v);
   function signinParts(v) {
@@ -31134,7 +31166,8 @@ What is typed here stays in this browser.`;
       sub: prov ? named(t("Signed in with {PROVIDER}"), "{PROVIDER}", prov) + (v.reached ? "" : " · " + t("service not reached just now")) : "",
       off: !v.reached,
       team,
-      teamName: team ? team.lead ? named(t("{LEAD}'s team"), "{LEAD}", team.lead) : t("Team") : ""
+      teamName: team ? team.name || (team.lead ? named(t("{LEAD}'s team"), "{LEAD}", team.lead) : t("Team")) : ""
+      /* plant:signin-team-name */
     };
   }
   function signinSay(reason, v, p) {
@@ -31359,7 +31392,7 @@ What is typed here stays in this browser.`;
     }
     if (ds.state === "working" && ds.seatOn === "own") return ["", t("This account's own licence, on up to three computers.")];
     if (ds.state === "working" && ds.seatOn === "team") {
-      const team = signinTeam(), teamName = team ? team.team : "";
+      const team = signinTeam(), teamName = team ? team.name : "";
       return ["", teamName ? fill2(t("A seat on the team {TEAM}; it renews by itself."), { "{TEAM}": teamName }) : t("A seat on a team; it renews by itself.")];
     }
     if (ds.state === "working" && ds.seatOn === "org") return [
@@ -38585,6 +38618,7 @@ What is typed here stays in this browser.`;
     eOfferCatalogDialog: () => eOfferCatalogDialog,
     eOfferPickedCatalog: () => eOfferPickedCatalog,
     ecRowHtml: () => ecRowHtml,
+    ecTeamSentence: () => ecTeamSentence,
     listingNoticeFiles: () => listingNoticeFiles,
     loadCatalogFromFolder: () => loadCatalogFromFolder,
     onCatalogListing: () => onCatalogListing,
@@ -40281,7 +40315,15 @@ What is typed here stays in this browser.`;
     ["Personal catalogs", "Your own; one marked Private is never sent to the team."]
   ]);
   function ecGroupHtml(word) {
-    return '<div class="ec-group"><span>' + esc(t(word)) + "</span><small>" + esc(t(EC_GROUP_SENTENCE.get(word))) + "</small></div>";
+    return '<div class="ec-group"><span>' + esc(t(word)) + "</span><small>" + esc(word === "Team catalogs" ? ecTeamSentence() : t(EC_GROUP_SENTENCE.get(word))) + "</small></div>";
+  }
+  function ecTeamSentence() {
+    const on = teamLeads().filter((l) => l && !l.removed);
+    let name = "";
+    name = on.length === 1 ? teamNameOf(on[0]) : "";
+    if (!name) return t(EC_GROUP_SENTENCE.get("Team catalogs"));
+    const lead = String(on[0].lead || "");
+    return (lead ? t("{TEAM}, led by {LEAD}: everyone on the team works from the same edition.") : t("{TEAM}: everyone on the team works from the same edition.")).replace(/\{TEAM\}|\{LEAD\}/g, (m) => m === "{TEAM}" ? name : lead);
   }
   function ecGroupedRows(tops, under, alone, asideRows, grouped) {
     const withUnder = (k) => [tops[k].html].concat(under[k]);
@@ -42601,7 +42643,9 @@ What is typed here stays in this browser.`;
     });
     if (l.relayElsewhere) notes.push(relayElsewhereNote(l));
     if (l.folderHeld) notes.push(folderHeldNote(l));
-    return '<div class="set-row"><div class="set-label">' + esc(l.lead ? t("{LEAD}'s team").split("{LEAD}").join(l.lead) : t("Team")) + notes.filter(Boolean).map((n) => typeof n === "object" ? '<small title="' + esc(n.tip) + '">' + esc(n.text) + "</small>" : "<small>" + esc(n) + "</small>").join("") + '</div><div class="set-ctl"><span class="e-lead-key">' + keySignHtml("studio", l.print) + "</span>" + (l.policy || l.waiting ? "" : '<button type="button" class="btn danger" data-leave-team="' + esc(l.team) + '">' + esc(t("Leave this team")) + "</button>") + "</div></div>";
+    const named2 = teamNameOf(l);
+    if (named2 && l.lead) notes.unshift(t("Led by {LEAD}").split("{LEAD}").join(l.lead));
+    return '<div class="set-row"><div class="set-label">' + (named2 ? "<span data-i18n-skip>" + esc(named2) + "</span>" : esc(teamTitle(l))) + notes.filter(Boolean).map((n) => typeof n === "object" ? '<small title="' + esc(n.tip) + '">' + esc(n.text) + "</small>" : "<small>" + esc(n) + "</small>").join("") + '</div><div class="set-ctl"><span class="e-lead-key">' + keySignHtml("studio", l.print) + "</span>" + (l.policy || l.waiting ? "" : '<button type="button" class="btn danger" data-leave-team="' + esc(l.team) + '">' + esc(t("Leave this team")) + "</button>") + "</div></div>";
   }
   var leaveHold = "";
   function leaveThisTeam(team, from) {
@@ -42766,8 +42810,7 @@ What is typed here stays in this browser.`;
     if (!stranded && v.signedIn && !signinChoosingNow()) {
       const p = signinParts(v), val = (x) => '<span class="sgn-val">' + esc(x) + "</span>", join = (pair) => pair[0] + " " + pair[1];
       const doorSaid = signinDoorRefusedNow() ? signinSay("door", v)[0] : "";
-      const teamNamed = teamLeads().find((x) => x && !x.removed && x.team) || {};
-      status.push(p.team ? row("team", "people", t("Team"), doorSaid || (p.team.lead ? t("Led by {LEAD}").split("{LEAD}").join(p.team.lead) : ""), val(teamNamed.team || p.teamName)) : v.doors.length && v.seat === "held" ? row("team", "people", t("A team on this licence"), doorSaid || t("This licence has a team on the relay. If the team's lead has admitted this account before, asking to join lets this computer in once the lead's Studio sees the request; otherwise the lead can send an invitation."), signinDoorsHtml(v.doors)) : v.deskOnly && v.seat === "held" ? row("team", "people", t("Working without a team"), doorSaid || t("This computer has its seat, and Etiuda works with its own catalog. Nothing else is needed."), "") : row("team", "people", t("No team yet"), doorSaid || (signinManaged(v) ? t("No team has admitted this account yet. Once a lead admits it, the catalog arrives by itself.") : t("No team has admitted this account yet. A lead can invite it by its email address or send a link; the invitation then appears here with one Join.")), ""));
+      status.push(p.team ? row("team", "people", t("Team"), doorSaid || (p.team.lead ? t("Led by {LEAD}").split("{LEAD}").join(p.team.lead) : ""), val(p.teamName)) : v.doors.length && v.seat === "held" ? row("team", "people", t("A team on this licence"), doorSaid || t("This licence has a team on the relay. If the team's lead has admitted this account before, asking to join lets this computer in once the lead's Studio sees the request; otherwise the lead can send an invitation."), signinDoorsHtml(v.doors)) : v.deskOnly && v.seat === "held" ? row("team", "people", t("Working without a team"), doorSaid || t("This computer has its seat, and Etiuda works with its own catalog. Nothing else is needed."), "") : row("team", "people", t("No team yet"), doorSaid || (signinManaged(v) ? t("No team has admitted this account yet. Once a lead admits it, the catalog arrives by itself.") : t("No team has admitted this account yet. A lead can invite it by its email address or send a link; the invitation then appears here with one Join.")), ""));
       if (v.managed && v.managed.provider) status.push(row("signin", "user", t("Sign-in"), "", lockedHtml(signinHeldTo(v.managed))));
       v.invited.forEach((x) => status.push(row(
         "invited",

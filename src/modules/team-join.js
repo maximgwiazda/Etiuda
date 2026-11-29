@@ -16,8 +16,9 @@ import { ICON_LOCK, ICON_KEY, ICON_DESK } from "./icons.js";
 import { nsGet } from "./storage.js";
 import { eNotice, dropNotice } from "./pack.js";
 import { setStatsWithheld } from "./desk-stats.js";
+import { v2TeamNameWhy } from "./catalog-v2.js";
 
-let joinNow=null;                 // the shell's last answer: {sealed:{file,team}|null, join:{...}|null, leads:[{team,print,admitted,seen,lead,folder,removed,policy}]}
+let joinNow=null;                 // the shell's last answer: {sealed:{file,team}|null, join:{...}|null, leads:[{team,print,admitted,seen,lead,name?,folder,removed,policy}]}
 let joinShut="";                  // the answer the agent last hid the bubble on
 let joinMode="";                  // "" | "confirm" | "refused": the invitation, held on the page until it is answered
 let joinOffer=null;               // {lead, team, relay, left} for a relay invitation, with link:true where the shell holds the link
@@ -165,6 +166,17 @@ function leadToShow(){
 }
 /* The leads this desk trusts, as the shell last said them. */
 function teamLeads(){ return ((joinNow&&joinNow.leads)||[]).slice(); }
+/* The name the lead signed into a team's file, where v2TeamNameWhy takes it, else "". */
+function teamNameOf(l){
+  let ok=false;
+  ok=!!l && v2TeamNameWhy(l.name)===""; /* plant:page-team-name */
+  return ok ? l.name : "";
+}
+/* How the desk names a team: its own name, else "{LEAD}'s team" from the lead's name an invitation gave, else Team. */
+function teamTitle(l){
+  const name=teamNameOf(l);
+  return name || (l&&l.lead?t("{LEAD}'s team").split("{LEAD}").join(l.lead):t("Team"));
+}
 function relayDesk(){ return !!(joinNow&&joinNow.onRelay===true); }
 function teamPolicySaid(){ return ((joinNow&&joinNow.policySaid)||[]).slice(); }
 /* The same, asked of the shell now: a page that never showed the join has no answer to read. [] where there is none. */
@@ -388,7 +400,7 @@ function syncRelayRemoved(){
 }
 /* The team's file names a relay this build does not use: the copywriter's two sentences, {TEAM} as the row names the team. */
 function relayElsewhereWords(l){
-  const team=l&&l.lead?t("{LEAD}'s team").split("{LEAD}").join(l.lead):t("Team");
+  const team=teamTitle(l);
   return {lead:t("The team file of {TEAM} names a relay this Etiuda does not use, so this desk does not follow it: it keeps its team, its catalog and its connection as they were, and sends nothing there.").split("{TEAM}").join(team), body:t("If the team moves back, nothing is needed; otherwise a new invitation from the team's lead is.")};
 }
 /* The team's row in Settings says both, for as long as the file names that relay. */
@@ -396,7 +408,7 @@ function relayElsewhereNote(l){ const w=relayElsewhereWords(l); return w.lead+" 
 /* A team this desk holds through a shared folder, which Etiuda no longer follows: the copywriter's sentence, {TEAM} as the row names
    the team. */
 function folderHeldNote(l){
-  const team=l&&l.lead?t("{LEAD}'s team").split("{LEAD}").join(l.lead):t("Team");
+  const team=teamTitle(l);
   return t("{TEAM} worked through a shared folder, which Etiuda no longer follows: its catalog stays on this computer as it is, and a new invitation from the team's lead brings the team back.").split("{TEAM}").join(team);
 }
 /* And a notice once a run, as the relay's below: Dismiss takes it down for that run; the row still says it. */
@@ -444,6 +456,7 @@ function joinTook(v,changed){
                admitted:l.admitted===true,seen:l.seen===true,lead:String(l.lead||""),folder:String(l.folder||""),
                removed:l.removed===true,policy:l.policy===true};
              if(l.waiting===true) row.waiting=true;
+             if(v2TeamNameWhy(l.name)==="") row.name=l.name; /* plant:team-name-took */
              if(l.otherLead===true) row.otherLead=true;
              if(typeof l.relay==="string" && l.relay) row.relay=String(l.relay);
              if(l.relayRemoved===true) row.relayRemoved=true;
@@ -716,7 +729,9 @@ function joinParts(){
   /* A team whose roster no longer lists this desk says so in place of the ask a desk never on it gets. */
   const gone=s?((joinNow&&joinNow.leads)||[]).filter(x=>x.team===s.team && x.removed)[0]:null;
   if(gone){
-    const title=gone.lead?t("{LEAD}'s team no longer includes this desk").split("{LEAD}").join(gone.lead):t("The team no longer includes this desk");
+    const goneName=teamNameOf(gone);
+    const title=goneName?t("{TEAM} no longer includes this desk").split("{TEAM}").join(goneName)
+      :gone.lead?t("{LEAD}'s team no longer includes this desk").split("{LEAD}").join(gone.lead):t("The team no longer includes this desk");
     let hushLine=false;
     hushLine=gone.relayRemoved===true; /* plant:h35-hush-card */
     /* Claudette's words, 2026-10-27. */
@@ -954,4 +969,4 @@ function shareDropItem(blobId){
   catch(e){ return Promise.resolve({ok:false}); }
 }
 
-export { lapseNote, keptApartNotes, relayElsewhereNote, folderHeldNote, wireTeamJoin, teamJoinShown, joinStands, onJoinPainted, teamJoinEmptyHtml, wireTeamJoinEmpty, closeJoinBubble, teamLeads, teamPolicySaid, relayDesk, leadsNow, leadKeyText, keySignHtml, keyTipHtml, forgetTeamLead, paintJoin, teamCanJoin, inviteHeld, noteCatalogCopy, joinTook, teamContent, teamContentNow, markCatalogPrivate, onContentChanged, openTeamBubble, closeTeamBubble, teamShareState, shareToTeammate, shareInboxList, shareKeepCard, shareKeptNote, shareDropItem };
+export { lapseNote, keptApartNotes, relayElsewhereNote, folderHeldNote, wireTeamJoin, teamJoinShown, joinStands, onJoinPainted, teamJoinEmptyHtml, wireTeamJoinEmpty, closeJoinBubble, teamLeads, teamNameOf, teamTitle, teamPolicySaid, relayDesk, leadsNow, leadKeyText, keySignHtml, keyTipHtml, forgetTeamLead, paintJoin, teamCanJoin, inviteHeld, noteCatalogCopy, joinTook, teamContent, teamContentNow, markCatalogPrivate, onContentChanged, openTeamBubble, closeTeamBubble, teamShareState, shareToTeammate, shareInboxList, shareKeepCard, shareKeptNote, shareDropItem };

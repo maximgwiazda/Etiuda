@@ -180,6 +180,8 @@ UI_STRINGS.pl={
   "Open folder":"Otwórz folder",
   "In use":"W użyciu",
   "Published by the team's lead; everyone on the team works from the same edition.":"Publikuje je lider zespołu; cały zespół pracuje na tym samym wydaniu.",
+  "{TEAM}, led by {LEAD}: everyone on the team works from the same edition.":"{TEAM}, prowadzi {LEAD}: cały zespół pracuje na tym samym wydaniu.",
+  "{TEAM}: everyone on the team works from the same edition.":"{TEAM}: cały zespół pracuje na tym samym wydaniu.",
   "Your own; one marked Private is never sent to the team.":"Własne; katalog oznaczony jako Prywatny nigdy nie trafia do zespołu.",
   "Signed by the lead":"Podpis lidera",
   "Not signed":"Bez podpisu",
@@ -1686,6 +1688,7 @@ UI_STRINGS.pl={
   "The organisation's IT sets this desk's team.":"Zespół tego stanowiska ustawia dział IT organizacji.",
   "{LEAD}'s team no longer includes this desk":"To stanowisko nie należy już do zespołu osoby {LEAD}",
   "The team no longer includes this desk":"To stanowisko nie należy już do zespołu",
+  "{TEAM} no longer includes this desk":"To stanowisko nie należy już do zespołu {TEAM}",
   "Once the team's lead lets this desk in again, the catalog opens here by itself.":"Gdy lider zespołu ponownie wpuści to stanowisko, katalog otworzy się tutaj sam.",
   /* Claudette's words, 2026-10-27. */
   "The relay says this desk is no longer on the team, so nothing new reaches it. The catalogs on it stay as they are. Once the team's lead lets this desk in again, the catalog opens here by itself.":"Według przekaźnika to stanowisko nie należy już do zespołu, więc nic nowego do niego nie dociera. Katalogi na nim zostają bez zmian. Gdy lider zespołu ponownie wpuści to stanowisko, katalog otworzy się tutaj sam.",

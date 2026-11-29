@@ -29,7 +29,7 @@ import { intentIdAt, intentOrder } from "./intent-id.js";
 import { pack } from "./pack.js";
 import { ICON_AWAITING, ICON_SUCCESS, ICON_LOAD, ICON_EJECT, ICON_DESK, ICON_LOOK, ICON_LOCK, ICON_TEAM } from "./icons.js";
 import { sxIcon } from "./sx-icons.js";
-import { keyTipHtml, leadKeyText, leadsNow, teamLeads, teamContent, teamContentNow, markCatalogPrivate, onContentChanged, openTeamBubble, closeTeamBubble } from "./team-join.js";
+import { keyTipHtml, leadKeyText, leadsNow, teamLeads, teamNameOf, teamContent, teamContentNow, markCatalogPrivate, onContentChanged, openTeamBubble, closeTeamBubble } from "./team-join.js";
 import { V2_SIG_VALID, V2_SIG_NONE, v2RingRead, v2SigState, v2SignedBytes } from "./catalog-v2.js";
 import { editionChanges } from "./edition-changes.js";
 import { editionOfferHtml, openEditionPanel, repaintEditionRows, editionCountWords } from "./edition-panel.js";
@@ -1277,7 +1277,17 @@ const EC_GROUP_SENTENCE=new Map([
   ["Personal catalogs", "Your own; one marked Private is never sent to the team."]
 ]);
 function ecGroupHtml(word){
-  return '<div class="ec-group"><span>'+esc(t(word))+'</span><small>'+esc(t(EC_GROUP_SENTENCE.get(word)))+'</small></div>';
+  return '<div class="ec-group"><span>'+esc(t(word))+'</span><small>'+esc(word==="Team catalogs"?ecTeamSentence():t(EC_GROUP_SENTENCE.get(word)))+'</small></div>';
+}
+/* The team group's sentence names the team where the desk is on one team whose lead signed it a name, with the lead beside it. */
+function ecTeamSentence(){
+  const on=teamLeads().filter(l=>l&&!l.removed);
+  let name="";
+  name=on.length===1?teamNameOf(on[0]):""; /* plant:library-team-name */
+  if(!name) return t(EC_GROUP_SENTENCE.get("Team catalogs"));
+  const lead=String(on[0].lead||"");
+  return (lead?t("{TEAM}, led by {LEAD}: everyone on the team works from the same edition."):t("{TEAM}: everyone on the team works from the same edition."))
+    .replace(/\{TEAM\}|\{LEAD\}/g,m=>m==="{TEAM}"?name:lead);
 }
 /* The rows in two groups where the desk holds a catalog set aside or one the team took up, and as they always were otherwise. A row is
    the team's where the lead signed its file. */
@@ -1464,6 +1474,7 @@ export {
   paintCatPrivate,
   paintCatWaiting,
   rowShareParts,
+  ecTeamSentence,
   ecRowHtml,
   loadCatalogFromFolder,
   onCatalogListing,
