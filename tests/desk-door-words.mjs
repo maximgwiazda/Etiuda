@@ -113,7 +113,7 @@ const W = {
       "trial": (n, d) => [`Trial · until ${d}`, `Etiuda's own trial, day ${n} of 14, until ${d}, on up to three computers.`, true],
       "trial-wait": (n, d) => [`Trial · until ${d}`, `Day ${n} of 14, until ${d}. The request to join waits for ${LEAD}, and Etiuda works meanwhile.`, true],
       "studio-trial": (d, s) => [`Etiuda Studio's trial · until ${s}`, `Etiuda's own fourteen days ended on ${d}. The Etiuda Studio trial on this account began later and covers Etiuda too, until ${s}.`, true],
-      "own": (e) => [`Own licence · paid until ${e}`, `This account's own licence, paid until ${e}, on up to three computers.`, true],
+      "own": (e) => [`Own licence · paid until ${e}`, `This account's own licence, on up to three computers.`, true], /* was: `This account's own licence, paid until ${e}, on up to three computers.`: the end is said once, in the value beside Seat */
       "team": (e) => [`Team's licence · until ${e}`, `A seat on the team ${TEAM_NAME}; it renews by itself, and the team's licence runs until ${e}.`, true],
       "org": (e) => ["This account has a seat on its organisation's licence.", `It renews by itself; the licence runs until ${e}.`, false]
     },
@@ -163,7 +163,7 @@ const W = {
       "trial": (n, d) => [`Okres próbny · do ${d}`, `Własny okres próbny Etiudy, dzień ${n} z 14, do ${d}, najwyżej na trzech komputerach.`, true],
       "trial-wait": (n, d) => [`Okres próbny · do ${d}`, `Dzień ${n} z 14, do ${d}. Prośba o dołączenie czeka na odpowiedź, której udzieli ${LEAD}, a Etiuda w tym czasie działa.`, true],
       "studio-trial": (d, s) => [`Okres próbny Etiudy Studio · do ${s}`, `Własne czternaście dni Etiudy skończyły się ${d}. Okres próbny Etiudy Studio na tym koncie zaczął się później i obejmuje także Etiudę, do ${s}.`, true],
-      "own": (e) => [`Własna licencja · opłacona do ${e}`, `Własna licencja tego konta, opłacona do ${e}, najwyżej na trzech komputerach.`, true],
+      "own": (e) => [`Własna licencja · opłacona do ${e}`, `Własna licencja tego konta, najwyżej na trzech komputerach.`, true], /* was: `Własna licencja tego konta, opłacona do ${e}, najwyżej na trzech komputerach.` */
       "team": (e) => [`Licencja zespołu · do ${e}`, `Miejsce w zespole: ${TEAM_NAME}; odnawia się samo, a licencja zespołu obowiązuje do ${e}.`, true],
       "org": (e) => ["To konto ma miejsce w licencji swojej organizacji.", `Odnawia się samo; licencja obowiązuje do ${e}.`, false]
     },
