@@ -824,8 +824,15 @@ async function runLeg1(lockModule) {
    in a temp folder that has no etiuda-runs above or beside it, must name the same LOCK_PATH, the runs folder beside the main
    checkout, or two heavy runs could each hold "the" lock. ETIUDA_LOCK_PATH still wins. */
 {
-  const work = path.join(LAB, "ml33", "workspace");
-  const main = path.join(work, "etiuda"), away = path.join(LAB, "ml33", "elsewhere", "wt");
+  /* Both trees are reached through a link (a junction on Windows, a symlink elsewhere), as a runner whose temp folder is a link reaches them:
+     git names the real place, so the guard has to compare real places. */
+  const real = path.join(LAB, "ml33", "real"), linked = path.join(LAB, "ml33", "link");
+  fs.mkdirSync(path.join(real, "workspace", "etiuda-runs"), { recursive: true });
+  let linkMade = false;
+  try { fs.symlinkSync(real, linked, process.platform === "win32" ? "junction" : "dir"); linkMade = true; } catch (e) { linkMade = false; }
+  const base = linkMade ? linked : real;
+  const work = path.join(base, "workspace");
+  const main = path.join(work, "etiuda"), away = path.join(base, "elsewhere", "wt");
   fs.mkdirSync(path.join(main, "tools"), { recursive: true });
   fs.copyFileSync(TOOL, path.join(main, "tools", "machine-lock.mjs"));
   const git = (...a) => spawnSync("git", ["-c", "user.name=lab", "-c", "user.email=lab@example.invalid", "-c", "commit.gpgsign=false", "-C", main, ...a],
@@ -839,20 +846,23 @@ async function runLeg1(lockModule) {
       { encoding: "utf8", env: e });
     return String(r.stdout || "").trim();
   };
-  const want = path.resolve(work, "etiuda-runs", "machine.lock");
+  const realOf = (p) => { try { return fs.realpathSync.native(p); } catch (e) { return path.resolve(p); } };
+  const fold = (p) => (process.platform === "win32" ? p.toLowerCase() : p);
+  const want = path.join(realOf(path.join(real, "workspace", "etiuda-runs")), "machine.lock");
+  const isWant = (p) => !!p && fold(path.join(realOf(path.dirname(p)), path.basename(p))) === fold(want);
   const fromMain = made ? pathFrom(main) : "", fromAway = made ? pathFrom(away) : "";
   const named = pathFrom(away, { ETIUDA_LOCK_PATH: path.join(LAB, "ml33", "named.lock") });
-  check(made && fromMain === want && fromAway === want && named === path.resolve(LAB, "ml33", "named.lock"),
-    "ml33 a worktree made in a temp folder names the same LOCK_PATH as its main checkout, the runs folder beside that checkout, and ETIUDA_LOCK_PATH still wins: made " + made
-    + ", main " + (fromMain === want) + ", worktree " + (fromAway === want) + ", named " + (named === path.resolve(LAB, "ml33", "named.lock")));
+  check(made && isWant(fromMain) && isWant(fromAway) && named === path.resolve(LAB, "ml33", "named.lock"),
+    "ml33 (link made: " + linkMade + ") a worktree made in a temp folder names the same LOCK_PATH as its main checkout, the runs folder beside that checkout, and ETIUDA_LOCK_PATH still wins: made " + made
+    + ", main " + isWant(fromMain) + ", worktree " + isWant(fromAway) + ", named " + (named === path.resolve(LAB, "ml33", "named.lock")));
   if (PLANTS_OFF) {
     skip("ml34 lifting plant:main-checkout makes the temp worktree name another lock and turns ml33 red (ETIUDA_PLANTS=off)");
   } else {
     const planted = fs.readFileSync(TOOL, "utf8").replace(/mainCheckout\(root\);( \/\* plant:main-checkout \*\/)/, "root;$1");
     fs.writeFileSync(path.join(away, "tools", "machine-lock.mjs"), planted);
     const gone = made && planted !== fs.readFileSync(TOOL, "utf8") ? pathFrom(away) : "";
-    check(!!gone && gone !== want,
-      "ml34 lifting plant:main-checkout makes the temp worktree name another lock and turns ml33 red: planted worktree names " + (gone ? (gone === want ? "the same file" : "another file") : "nothing (plant not applied)"));
+    check(!!gone && !isWant(gone),
+      "ml34 lifting plant:main-checkout makes the temp worktree name another lock and turns ml33 red: planted worktree names " + (gone ? (isWant(gone) ? "the same file" : "another file") : "nothing (plant not applied)"));
   }
 }
 
