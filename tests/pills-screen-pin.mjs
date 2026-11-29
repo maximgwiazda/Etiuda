@@ -91,12 +91,13 @@ try {
   check(v.pp3, "pp3 the page was the case: the screen hid the slot, Hide categories took effect, Show categories put it back and the bar is displayed after the screen: " + JSON.stringify({ screen: r.onScreen.display, hid: r.hid.off, off: r.after.off, display: r.after.display }));
   if (PLANTS_OFF) { skipped++; console.log("  NOT RUN pp4 plant:pills-pin-clear (ETIUDA_PLANTS=off)"); }
   else {
-    const lines = html.split("\n");
-    const at = lines.findIndex(l => l.includes(PLANT));
-    let red = false, why = "the plant's line was not found in the built page";
-    if (at >= 0) {
-      lines[at] = lines[at].replace(/^(\s*)[^]*$/, "$1/* lifted */");
-      const pr = await scenario(browser, pageFor("plant", lines.join("\n")));
+    /* The marker stands in the source line; the built page has no comments of that kind, so the same site is found by the shape the bundle gives it,
+       asserted to match once, and the call (not the return) is lifted. */
+    const src = fs.readFileSync(path.join(E.ROOT, "src", "modules", "pills-box.js"), "utf8");
+    const anchor = "      clearPillsMotion();\n      return;\n    }\n    const travel";
+    let red = false, why = "the plant's site is not in the source or not once in the built page";
+    if (src.includes(PLANT) && html.split(anchor).length === 2) {
+      const pr = await scenario(browser, pageFor("plant", html.replace(anchor, () => anchor.replace("clearPillsMotion();", ""))));
       red = !verdict(pr).pp1; why = "inline \"" + pr.after.inline + "\"";
     }
     check(red, "pp4 THE PLANT: lifting the clearing line (" + PLANT + ") in a scratch copy turns pp1 red: " + why);
