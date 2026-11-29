@@ -1,5 +1,5 @@
 import { setLang } from "./lang-seg.js";
-import { stepTab, addTab, closeActiveTab, drawPills, escapeLadderStep, activeHeard, reopenClosedTab, escapeHeld } from "./tabs.js";
+import { stepTab, addTab, closeActiveTab, closeAllScreenTabs, escapeHoldYielded, drawPills, escapeLadderStep, activeHeard, reopenClosedTab, escapeHeld } from "./tabs.js";
 import { closeLooseOverlays } from "./keydown.js";
 import { openMaintenance } from "./maintenance.js";
 import { toggleFactsPanel, factsPanelOpen, closeFactsPanel } from "./facts.js";
@@ -81,6 +81,7 @@ function runShortcut(id){
       return true;
     }
     if(id==="escape" || id==="escapeHeld"){
+      if(id==="escapeHeld" && !escapeHoldYielded() && closeAllScreenTabs()) return true; /* plant:held-closes-screens */
       if(notePaneOpen && notePaneOpen()){ closeNotePane(); return true; }
       if(factsPanelOpen && factsPanelOpen()){ closeFactsPanel(); return true; }
       if($("#settingsMenu")&&!$("#settingsMenu").hidden){ closeSettingsMenu(); return true; }
@@ -112,7 +113,7 @@ function runShortcut(id){
      dispatched here all the same, so every bound key still leaves the app through one door. */
   if(id==="tabClose"){ closeActiveTab(); return true; }
   if(id==="tabReopen"){ reopenClosedTab(); return true; }
-  /* A held Escape climbs as a press does, but neither asks to close every conversation nor closes them (tabs.js). */
+  /* A held Escape climbs as a press does, but closes every conversation at the last rung without asking (tabs.js). */
   if(id==="escapeHeld"){ escapeHeld(true); try { return runShortcut("escape"); } finally { escapeHeld(false); } }
   if(id==="maintenance"){ closeLooseOverlays(); openMaintenance(); return true; }
   if(id==="quickFacts"){ toggleFactsPanel(); return true; }

@@ -29,7 +29,7 @@ const MENU_ICON={
   join:"desks",
   picker:"expand",
   rail:"intents",
-  pills:"categories",
+  pills:"tag",
   tour:"forward",
   about:"about"
 };
