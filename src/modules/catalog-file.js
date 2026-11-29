@@ -536,6 +536,14 @@ function takeCatalog(c,opts){
   const same=catalogLoaded() && layerNsOf(c)===eLayer();
   const loose=!catalogLoaded();
   flushLayer();
+  /* A SET-ASIDE RECORD IS KEPT TRUE WHEN ITS CATALOG LEAVES USE. Putting a catalog back leaves its record where it was, so a
+     catalog loaded from the Library afterwards would leave the snapshot of the switch behind, and putting it back again would write
+     that older layer and edition over everything done since. A record already there is made again from the catalog going out;
+     one that cannot be written stops the load, as it stops a switch. A catalog with no record is not given one here. */
+  if(!same && catalogLoaded()){
+    const out=storedCatalog(), rid=out ? (String(out.id||"").trim()||"unnamed") : "", all=asideStore();
+    if(rid && all && all[rid] && setAsidePersonal()===false) return false; /* plant:aside-refresh */
+  }
   /* THE CATALOG LANDS BEFORE ANYTHING IS PRUNED FOR IT: a catalog that could not be written must
      leave the one loaded standing over its own stars, hides and order. */
   const kept=pinned(c);

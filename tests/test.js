@@ -1415,6 +1415,7 @@ function personalAsideTests() {
   if (process.env.ETIUDA_PLANTS === "off") { console.log("  SKIP  lifting plant:aside-snapshot and plant:aside-stops, the set-aside legs must go red"); return; }
   [["plant:aside-snapshot", /const aside=setAsidePersonal\(\);\s*\/\* plant:aside-snapshot \*\//, "const aside=\"\";"],
    ["plant:aside-stops", /if\(aside===false\) return false;\s*\/\* plant:aside-stops \*\//, ""],
+   ["plant:aside-refresh", /if\(rid && all && all\[rid\] && setAsidePersonal\(\)===false\) return false; \/\* plant:aside-refresh \*\//, ""],
    ["plant:aside-survives-reset", /&& k!==E_ASIDE_KEY; \} \/\* plant:aside-survives-reset \*\//, "; }", true]].forEach(([name, re, to, inStorage]) => {
     const base = inStorage ? stFile : fileSrc;
     if (!re.test(base)) { eq("the " + name + " marker is in its source", false, true); return; }
