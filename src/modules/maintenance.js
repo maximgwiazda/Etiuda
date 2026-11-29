@@ -1,5 +1,5 @@
 import { cardText } from "./card-model.js";
-import { eWatchSupported, eWatchName, editionNameOf, E_CATALOG_VERSION, E_CATALOG_REV, storedCatalog, eCatalog,
+import { editionNameOf, E_CATALOG_VERSION, E_CATALOG_REV, storedCatalog, eCatalog,
   eCatalogAccepted, catalogDocOf, eCatalogSignature } from "./catalog.js";
 import { heldCatalogTrust } from "./catalog-trust.js";
 import { tourActive, tourDueAtBoot } from "./tour.js";
@@ -46,9 +46,8 @@ function mtSafe(f){
   try{ const v=f(); return (v==null||v==="")?"-":String(v); }
   catch(e){ return "unavailable"; }
 }
-/* A READING, NEVER A SWITCH. Nothing in this file behaves differently per browser - what a
-   browser can do is asked of the browser, as eWatchSupported does - and this exists so a
-   report can name what was running. Ordered: Edge, Opera and Samsung all say Chrome too. */
+/* A READING, NEVER A SWITCH. Nothing in this file behaves differently per browser, and this
+   exists so a report can name what was running. Ordered: Edge, Opera and Samsung all say Chrome too. */
 function mtBrowser(){
   const ua=navigator.userAgent||"";
   const first=(tab,ver)=>{
@@ -136,10 +135,6 @@ function mtReadings(){
   }
   row("id",S(()=>{ const c=storedCatalog(); return (c&&c.id)?c.id:"none"; }));
   row("signature",S(()=>mtSignature()));
-  /* The silent update channel: when a desk stops being offered new editions, this says whether
-     it was ever watching a file and whether this browser can watch one at all. The NAME is not
-     a reading - the Library shows it on screen, and the report must stay content-free. */
-  row("file watch",S(()=>!eWatchSupported()?"not supported here":(eWatchName()?"on":"off")));
   sec("Layout");
   row("window",S(()=>innerWidth+" x "+innerHeight));
   row("layout rungs",S(()=>{
@@ -299,14 +294,13 @@ function mtReportText(){
   lines.push("","[Browser]","user agent: "+navigator.userAgent);
   return lines.join("\n");
 }
-/* Six tiles above the readings. Each source sits in its own try, so one throw prints
-   unavailable and the other five still draw. The strip is not part of the report, and it
+/* Five tiles above the readings. Each source sits in its own try, so one throw prints
+   unavailable and the other four still draw. The strip is not part of the report, and it
    never prints a catalog file name or card text. */
-const MT_HEALTH_IDS=["catalog","saving","watch","team","start","crash"];
+const MT_HEALTH_IDS=["catalog","saving","team","start","crash"];
 function mtHealthLabel(id){
   if(id==="catalog") return t("Catalog");
   if(id==="saving") return t("Saving");
-  if(id==="watch") return t("File watch");
   if(id==="team") return t("Team");
   if(id==="start") return t("Last start");
   if(id==="crash") return t("Last crash");
@@ -352,10 +346,6 @@ function mtHealthSaving(){
   if(E_LS_OK===false) return {v:"IN-MEMORY ONLY", warn:true};
   return {v:"-"};
 }
-function mtHealthWatch(){
-  const v=!eWatchSupported() ? "not supported here" : (eWatchName() ? "on" : "off");
-  return {v:v};
-}
 /* Leads the page already holds. A team held at a folder is not called a relay. No lead is a dash. */
 function mtTeamLine(leads){
   const list=(Array.isArray(leads)?leads:[]).filter(l=>l && !l.removed);
@@ -395,7 +385,6 @@ function mtHealthCrash(){
 function mtHealthRead(id){
   if(id==="catalog") return mtHealthCatalog();
   if(id==="saving") return mtHealthSaving();
-  if(id==="watch") return mtHealthWatch();
   if(id==="team") return mtHealthTeam();
   if(id==="start") return mtHealthStart();
   if(id==="crash") return mtHealthCrash();

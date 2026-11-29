@@ -2,7 +2,7 @@ import { splitPartsRaw } from "./card-model.js";
 import { cardFieldKey } from "./card-fields.js";
 import { cardOrderTouched, cardOrderIsBase, cardOrderIdx } from "./card-order.js";
 import { ALWAYS_CATS } from "./cat-roles.js";
-import { storedCatalog, storeCatalog, eWatchSupported, eWatchPut, eWatchClear, parseCatalogFile, eUnreadableLine, fileReadCode, fileReadLine, catalogDocOf, eCatalogSignature, eCatalog } from "./catalog.js";
+import { storedCatalog, storeCatalog, parseCatalogFile, eUnreadableLine, fileReadCode, fileReadLine, catalogDocOf, eCatalogSignature, eCatalog } from "./catalog.js";
 import { catalogLoaded } from "./catalog-boot.js";
 import { agentName } from "./agent.js";
 import { catalogToV2, v2SignedBytes, v2CatKey } from "./catalog-v2.js";
@@ -225,42 +225,16 @@ function catalogFileName(){
   if(!catalogLoaded() && !storedCatalog()) return "";
   return String(nsGet("CatalogFrom")||eLoadedCatalogFile()||"");
 }
-/** Write the file. Where it lands is the person's call in a save dialog: the host's, else the
- *  browser's showSaveFilePicker (Chromium), else an ordinary download (Firefox). `build` makes the
- *  text, and runs only once the choice is made; `from` is the catalog it was made from, which the host seals it for
- *  where that came sealed. Resolves to {name, sealed}, or null where nothing was saved. */
+/** Write the file. Where it lands is the person's call in the host's save dialog, and where there is no host nothing
+ *  is written. `build` makes the text, and runs only once the choice is made; `from` is the catalog it was made from,
+ *  which the host seals it for where that came sealed. Resolves to {name, sealed}, or null where nothing was saved. */
 function saveCatalogFile(name, build, from){
-  if(eHasCatalogSaver()) return eSaveCatalogFile(t("Export"),name,t("Catalog files"),build,from).then(r=>{
+  if(!eHasCatalogSaver()) return Promise.resolve(null);
+  return eSaveCatalogFile(t("Export"),name,t("Catalog files"),build,from).then(r=>{
     if(r && !r.ok) toastRefusal((r.sealed ? t("{FILE} was not saved: the team's catalog leaves this desk only sealed, and this desk cannot seal for the team now.")
       : t("{FILE} could not be saved.")).split("{FILE}").join(r.name));
     return (r && r.ok) ? {name:r.name, sealed:r.sealed} : null;
   });
-  if(typeof window.showSaveFilePicker==="function"){
-    return window.showSaveFilePicker({
-        suggestedName:name,
-        types:[{description:t("Etiuda catalog file"), accept:{"application/json":[".ec"]}}]
-      })
-      .then(h=>{
-        const as=h.name||name, text=build();
-        return h.createWritable().then(w=>w.write(text).then(()=>w.close())).then(()=>({name:as, sealed:false}));
-      })
-      .catch(e=>{
-        /* AbortError is the person closing the dialog, and only that is silent. NotAllowedError is
-           the browser refusing to open it, so it falls back to the download like any failure. */
-        if(e && e.name==="AbortError") return null;
-        return {name:downloadCatalogFile(name, build()), sealed:false};
-      });
-  }
-  return Promise.resolve({name:downloadCatalogFile(name, build()), sealed:false});
-}
-function downloadCatalogFile(name, text){
-  const blob=new Blob([text],{type:"application/json;charset=utf-8"});
-  const a=document.createElement("a");
-  a.href=URL.createObjectURL(blob);
-  a.download=name;
-  a.click();
-  setTimeout(()=>URL.revokeObjectURL(a.href),2000);
-  return name;
 }
 /* NOTHING STANDS BETWEEN THE BUTTON AND THE SAVE DIALOG. What is written is the .ec document itself,
    the shape every reader parses as it stands. Resolves to the saved file's name, or null where
@@ -896,9 +870,8 @@ function catalogFromFileText(text,fileName){
         return null;
       }
 }
-/* THE READING HALF OF IMPORT, wherever the bytes came from - a browser's file input, the
-   shell's dialog - so that a file the folder scan accepts is a file this accepts. The picker
-   route below keeps its own tail, because it has a handle to store before the reload. */
+/* THE READING HALF OF IMPORT, wherever the bytes came from - the shell's dialog, a dropped file -
+   so that a file the folder scan accepts is a file this accepts. */
 let pendingImport=null;
 function replayPendingImport(){
   const p=pendingImport; pendingImport=null;
@@ -908,12 +881,10 @@ function importCatalogText(text,fileName,offTeam){
   if(doorHolds()){ pendingImport={text:String(text||""), fileName:fileName, offTeam:!!offTeam}; whenDoorLowers(replayPendingImport); return false; } /* plant:import-text-door */
   const c=catalogFromFileText(String(text||""),fileName);
   if(!c) return false;
-  hooks.offerPickedCatalog(c,fileName,()=>eWatchClear().then(()=>activateCatalog(c,{from:fileName})),!!offTeam);
+  hooks.offerPickedCatalog(c,fileName,()=>activateCatalog(c,{from:fileName}),!!offTeam);
   return true;
 }
-/* The host's dialog, and the file comes back already read: the engine calls no OS API. No watch
-   is put down, unlike the picker - this build's shell watches the catalog folder, and a second
-   channel saying the same thing is one more thing to keep in step. */
+/* The host's dialog, and the file comes back already read: the engine calls no OS API. */
 function importCatalogHosted(){
   ePickCatalogFile(t("Load catalog file"),t("Catalog files")).then(got=>{
     if(!got) return;
@@ -921,34 +892,15 @@ function importCatalogHosted(){
     importCatalogText(got.text,got.name,!!got.notOnTeam);
   });
 }
-/* The plain input, which is all Firefox has. It also puts down any watch: the file being
-   watched is no longer the file this catalog came from. */
-/* THE import route, wherever it is offered from. The picker where there is one: it is the only
-   route that yields a handle, so choosing it here is what makes the watch available at all. */
+/* THE import route, wherever it is offered from: the host's dialog, and nothing where there is no host. */
 function importCatalogHere(){
   if(doorHolds()) return; /* plant:import-picker-door */
   if(eHasCatalogPicker()) importCatalogHosted();
-  else if(eWatchSupported()) importCatalogPicked();
-  else importCatalogFile();
-}
-function importCatalogFile(){
-  const inp=document.createElement("input");
-  inp.type="file";
-  inp.accept=".ec,.json,application/json,text/plain";
-  inp.onchange=()=>{
-    const f=inp.files&&inp.files[0];
-    if(!f) return;
-    const reader=new FileReader();
-    reader.onload=()=>{ importCatalogText(String(reader.result||""),f.name); };
-    reader.onerror=()=>toastRefusal(fileReadLine(f.name, ""));
-    reader.readAsText(f);
-  };
-  inp.click();
 }
 /* A FILE DROPPED ON THE WINDOW is a catalog somebody pointed at. Every file drag is taken, since
    one the page leaves becomes a navigation the shell refuses without a word, and which file it is
    can only be read on the drop. A host is handed the file's path, so a drop is answered as a
-   double-click is; a browser reads the bytes, as the file input does. */
+   double-click is; one with no path is read as bytes. */
 function isFileDrag(e){
   const dt=e.dataTransfer;
   return !!dt && Array.prototype.indexOf.call(dt.types||[],"Files")>-1;
@@ -983,48 +935,6 @@ function handleDroppedFile(f){
   f.text().then(text=>importCatalogText(text,f.name),
     ()=>toastRefusal(fileReadLine(f.name, "")));
 }
-/* The picker returns a HANDLE - the same dialog to the user, but what comes back can be
-   kept and re-read later, which is the whole update channel. Cancelling rejects with
-   AbortError rather than resolving empty, so the catch is also the cancel path. */
-let pendingPicked=null;
-function replayPendingPicked(){
-  const p=pendingPicked; pendingPicked=null;
-  if(p) takePickedFile(p.handle, p.file);
-}
-function takePickedFile(handle, f){
-  return f.text().then(text=>{
-    const c=catalogFromFileText(text,f.name);
-    if(!c) return null;
-    hooks.offerPickedCatalog(c,f.name,()=>{
-      nsSet("WatchName",f.name);
-      nsSet("WatchSeen",String(f.lastModified||0));
-      nsDel("WatchNo");
-      return eWatchPut(handle).then(()=>activateCatalog(c,{from:f.name}));
-    });
-    return null;
-  });
-}
-function importCatalogPicked(){
-  let handle=null, picked="";
-  window.showOpenFilePicker({
-    multiple:false,
-    types:[{description:t("Etiuda catalog file"),accept:{"application/json":[".ec",".json"]}}]
-  }).then(picked=>{
-    handle=picked&&picked[0];
-    return handle?handle.getFile():null;
-  }).then(f=>{
-    if(!f) return null;
-    picked=f.name;
-    if(doorHolds()){ pendingPicked={handle:handle, file:f}; whenDoorLowers(replayPendingPicked); return null; }
-    return takePickedFile(handle, f);
-  }).catch(e=>{
-    if(e && e.name==="AbortError") return;
-    /* The browser's own sentence is English whatever the interface speaks, so the line names the
-       file instead, or where none was picked the error's own name. */
-    toastRefusal(t("The catalog file could not be loaded:")+" "+(picked || (e&&e.name) || ""));
-  });
-}
-
 /* ---- way out: collect only the person's own work from this desk, side-effect-free ------------- */
 const OWN_LANG_RE=/^[a-z]{2,8}(?:-[a-z0-9]{1,8}){0,8}$/;
 function readLayerJson(ns, suffix){

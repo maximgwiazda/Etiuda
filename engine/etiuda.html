@@ -168,51 +168,23 @@
       E_STORE_ERR=null; return true;
     }catch(e){ E_STORE_ERR=e; return false; }
   }
-  /* WHERE the page runs rules whole answers out - a hosted copy must not be told to enable
-     cookies. A sandbox without allow-same-origin throws on localStorage while
-     navigator.cookieEnabled still reads true, so the sandbox branch cannot lean on cookies. */
-  function storeContext(){
-    var c={ local:false, hosted:false, framed:false, opaque:false, cookies:true };
-    try{ c.local = location.protocol==="file:"; }catch(e){}
-    try{ c.hosted = /^https?:$/.test(location.protocol); }catch(e){}
-    try{ c.framed = window.top!==window.self; }catch(e){ c.framed=true; }  // cross-origin top throws
-    try{ c.opaque = String(window.origin)==="null" || String(location.origin)==="null"; }catch(e){ c.opaque=true; }
-    try{ c.cookies = navigator.cookieEnabled!==false; }catch(e){}
-    return c;
-  }
   /* THE WORDS, in the two languages the interface speaks, chosen as the app chooses: the stored
-     choice, else the system's first language. This script cannot reach t(), so it carries its own.
-     Browser advice is said only in a browser: an installed Etiuda has no address bar, no private
-     window and no site data. */
+     choice, else the system's first language. This script cannot reach t(), so it carries its own. */
   var WORDS={
     en:{ failed:"Etiuda could not start.",
       damaged:"The cause may be its saved settings on this computer. Resetting clears them and starts Etiuda again; catalog files are not touched.",
       fault:"Its settings were already cleared once and it still did not start, so the fault is in this version of Etiuda, not in this computer's settings. Catalog files are untouched; only open tabs and preferences were cleared. The line below names the error, so it can be reported.",
-      reset:"Reset Etiuda", orHash:"or add <b>#reset</b> to the address and press Enter", dismiss:"Dismiss",
+      reset:"Reset Etiuda", dismiss:"Dismiss",
       stuck:"Startup did not finish.",
       unsaved:"Etiuda cannot save its settings here.",
-      forgets:"It is running without remembering anything: everything works, but it forgets when it is closed. The catalog's cards are safe; they live in the file, not in the browser.",
-      framed:"Etiuda is being shown inside another page. SharePoint, Teams and Outlook all preview attachments this way, and a previewed document is given no storage of its own, whatever the browser's settings. <b>Download the file and open it from your own computer</b>, and it will remember everything as usual.",
-      full:"The storage set aside for Etiuda here is full. Clearing this page's site data will free it.",
-      hosted:"This copy is being served from a website, and the site is not letting it store anything. <b>Download the file and open it from your own computer</b>: run that way, Etiuda keeps its settings locally and needs nothing from the network.",
-      clash:"Most often this is a name clash rather than real damage: this browser tells <b>Etiuda.html</b> and <b>etiuda.html</b> apart, but Windows does not. If you have opened this file under a different capitalisation before, rename it back and it will work. Otherwise, open it from a different folder for a clean slate.",
-      cookiesOff:"The browser is blocking site data here. In Firefox: <b>Settings → Privacy &amp; Security → Cookies and Site Data</b>, and make sure cookies are not set to blocked (<b>Custom → All cookies</b> also blocks local files). Private windows block it too.",
-      policy:"The browser is refusing storage to this file even though cookies are switched on, which usually means a private window or a policy applied to local files. Try a normal window, or open the file from a different folder.",
-      refused:"The browser refused to store anything for this file. Opening it from a different folder, or in a normal (non-private) window, is usually enough." },
+      forgets:"It is running without remembering anything: everything works, but it forgets when it is closed. The catalog's cards are safe; they live in the file." },
     pl:{ failed:"Nie udało się uruchomić Etiudy.",
       damaged:"Przyczyną mogą być ustawienia zapisane na tym komputerze. Reset je wyczyści i uruchomi Etiudę od nowa, a pliki katalogów zostaną nietknięte.",
       fault:"Jej ustawienia zostały już raz wyczyszczone, a mimo to nadal nie udało się jej uruchomić, więc błąd tkwi w tej wersji Etiudy, a nie w ustawieniach tego komputera. Pliki katalogów są nietknięte; wyczyszczono tylko otwarte rozmowy i preferencje. Wiersz poniżej podaje treść błędu, którą można zgłosić.",
-      reset:"Zresetuj Etiudę", orHash:"można też dopisać <b>#reset</b> do adresu i nacisnąć Enter", dismiss:"Zamknij",
+      reset:"Zresetuj Etiudę", dismiss:"Zamknij",
       stuck:"Uruchamianie nie dobiegło końca.",
       unsaved:"Etiuda nie może tu zapisywać ustawień.",
-      forgets:"Wszystko działa, tylko nic nie zostanie zapamiętane po zamknięciu. Karty katalogu są bezpieczne: trzyma je plik, nie przeglądarka.",
-      framed:"Etiuda jest pokazywana wewnątrz innej strony: tak SharePoint, Teams i Outlook wyświetlają podgląd załączników, a dokument w podglądzie nie dostaje własnego miejsca na dane, bez względu na ustawienia przeglądarki. <b>Wystarczy pobrać plik i otworzyć go z własnego komputera</b>, a Etiuda zapamięta wszystko jak należy.",
-      full:"Miejsce na dane, które przeglądarka przeznaczyła tu dla Etiudy, jest już pełne. Zwolni je wyczyszczenie danych tej strony.",
-      hosted:"Ta kopia jest otwierana ze strony internetowej, która nie pozwala jej niczego zapisywać. <b>Wystarczy pobrać plik i otworzyć go z własnego komputera</b>: uruchomiona w ten sposób Etiuda trzyma ustawienia na tym komputerze i niczego nie potrzebuje z sieci.",
-      clash:"Najczęściej to nie uszkodzenie, tylko zbieżność nazw: ta przeglądarka odróżnia <b>Etiuda.html</b> od <b>etiuda.html</b>, a Windows nie. Jeśli ten plik był już otwierany pod nazwą pisaną inną wielkością liter, wystarczy przywrócić tamtą nazwę. Można też otworzyć go z innego folderu, co daje czysty start.",
-      cookiesOff:"Przeglądarka blokuje tu dane stron. W Firefoksie wystarczy otworzyć <b>Ustawienia → Prywatność i bezpieczeństwo → Ciasteczka i dane stron</b> i sprawdzić, czy ciasteczka nie są blokowane (ustawienie <b>Własne → Wszystkie ciasteczka</b> blokuje też pliki lokalne). Okna prywatne blokują je tak samo.",
-      policy:"Przeglądarka nie daje temu plikowi miejsca na dane, choć ciasteczka są włączone. Najczęściej stoi za tym okno prywatne albo zasada nałożona na pliki lokalne. Pomaga zwykłe okno albo otwarcie pliku z innego folderu.",
-      refused:"Przeglądarka nie pozwoliła temu plikowi niczego zapisać. Najczęściej wystarczy otworzyć go z innego folderu albo w zwykłym, nieprywatnym oknie." }
+      forgets:"Wszystko działa, tylko nic nie zostanie zapamiętane po zamknięciu. Karty katalogu są bezpieczne: trzyma je plik." }
   };
   function words(){
     var l="";
@@ -224,33 +196,6 @@
       for(var i=0;i<list.length && !WORDS[l];i++) l=String(list[i]||"").toLowerCase().split("-")[0];
     }
     return WORDS[l]||WORDS.en;
-  }
-  // The advice has to follow the cause, not the other way round.
-  function storeAdvice(e, W){
-    var n=String((e&&(e.name||e.code))||""), m=String((e&&e.message)||"");
-    var c=storeContext();
-
-    /* A sandboxed viewer grants no storage and no setting can - the only answer is taking the
-       file out of the viewer. !c.local guards it: Firefox reports origin "null" for every
-       file:// page. An explicit sandbox message is trusted alone - nothing else produces it. */
-    if(/sandbox/i.test(m) || (!c.local && (c.opaque || c.framed))) return W.framed;
-
-    if(/quota|full|exceeded/i.test(n+m)) return W.full;
-
-    /* Served from a site that will not let it store anything. Everything below this point is
-       about local files and would be nonsense here. */
-    if(c.hosted) return W.hosted;
-
-    /* Usually not damage on Windows: Firefox keys storage by exact URL case, the filesystem
-       does not, so etiuda.html against a stored Etiuda.html reads as corruption. Renaming
-       back fixes it outright - lead with that, it costs nothing to try. */
-    if(/corrupt/i.test(n+m)) return W.clash;
-
-    /* Never blame cookies when the browser itself reports them enabled - that reads as nonsense
-       to anyone who checks, and it sends them to a setting that is already correct. */
-    if(/security|denied|access/i.test(n+m)) return c.cookies ? W.policy : W.cookiesOff;
-
-    return W.refused;
   }
   /* WHAT THE BANNER IS ABOUT. Storage that cannot be written is "broken": no Reset, which is the failing operation.
      A first crash is "damaged" and offers Reset. The boot guard's silent repair (layer 2) clears the page's keys and the
@@ -284,27 +229,20 @@
     var err=E_STORE_ERR
       ? String(E_STORE_ERR.name||"Error")+": "+String(E_STORE_ERR.message||"")
       : "";
-    /* Two different problems needing two different answers. If storage itself is broken, a
-       Reset button is a lie - clearing is the very operation that fails - so say what actually
-       fixes it instead of offering a button that cannot work. */
+    /* If storage itself is broken, a Reset button is a lie - clearing is the very operation that
+       fails - so none is offered. */
     var say=document.createElement("p");
     var lead=document.createElement("b");
     lead.textContent=broken ? W.unsaved : W.failed;
     say.appendChild(lead);
     say.appendChild(document.createTextNode(" "+(broken ? W.forgets : kind==="fault" ? W.fault : W.damaged)));
     d.appendChild(say);
-    /* The advice carries its own emphasis, so it is the one piece set as markup; every string in
-       it is this script's own. */
-    if(broken){ var adv=document.createElement("p"); adv.innerHTML=storeAdvice(E_STORE_ERR, W); d.appendChild(adv); }
     [err, msg===STUCK ? W.stuck : msg].forEach(function(line){
       if(!line) return;
       var x=document.createElement("p"); x.className="e-notice-err"; x.textContent=String(line); d.appendChild(x);
     });
     var acts=document.createElement("div");
     acts.className="tour-actions";
-    if(kind==="damaged" && !inHost){
-      var hint=document.createElement("span"); hint.className="e-notice-hint"; hint.innerHTML=W.orHash; acts.appendChild(hint);
-    }
     var hide=document.createElement("button");
     hide.type="button"; hide.className="btn"; hide.id="eRescueHide"; hide.textContent=W.dismiss;
     hide.onclick=function(){ d.remove(); };
@@ -3888,7 +3826,7 @@ details.acc[open]>summary .acc-tw{transform:rotate(90deg)}
 /* COLUMNS THAT PACK, not a grid that aligns: a grid row costs the height of its taller cell
    on both sides, so a short section beside a long one bought empty space and the panel
    outgrew its window. Whole sections only: half of one at a column foot reads as two. */
-/* Six status tiles above the readings. Flat panel, never glass: this strip is read when blur is the fault. */
+/* Five status tiles above the readings. Flat panel, never glass: this strip is read when blur is the fault. */
 .mt-health{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 14px}
 .mt-h{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--panel);
   border:1px solid var(--line);border-radius:var(--radius-sm);font-size:13px;min-width:0}
@@ -3925,7 +3863,7 @@ details.acc[open]>summary .acc-tw{transform:rotate(90deg)}
   .mt-screen.screen-page{padding:6px 16px;gap:4px}
   .mt-screen .screen-head h2{font-size:17px}
   .mt-screen .mt-sub{margin-top:1px;font-size:12px}
-  .mt-health{grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-bottom:4px}
+  .mt-health{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-bottom:4px}
   .mt-h{padding:3px 8px;font-size:11px;gap:6px}
   .mt-h small{font-size:10px}
   .mt-readings{margin:0 0 2px}
@@ -4854,7 +4792,6 @@ body.e-take-drag .modal-card.ed-modal{translate:0 28px;scale:.985}
 .e-notice{left:0;right:0;margin:0 auto;width:min(560px,calc(100vw - 24px));z-index:2147483646}
 .e-notice p{color:var(--bub-ink)}
 .e-notice p.e-notice-err{font:12px var(--mono);color:var(--bub-dim);overflow-wrap:anywhere}
-.e-notice .e-notice-hint{margin-right:auto;font-size:12.5px;color:var(--bub-dim)}
 /* A field on the fill: paper, so what is typed reads as the reader's own. */
 .bub .e-name-inp,.bub .e-proxy-inp,.bub .e-reset-inp,.bub .rw-how{display:block;width:100%;box-sizing:border-box;margin:4px 0 0;padding:7px 9px;
   border:1px solid transparent;border-radius:8px;background:#fff;color:#0f172a;font:13.5px var(--sans)}
@@ -8404,8 +8341,6 @@ What is typed here stays in this browser.`;
     "running from": "uruchomiona z",
     "running in": "uruchomiona w",
     "showing": "pokazywane",
-    "file watch": "obserwacja pliku",
-    "not supported here": "nieobsługiwane w tej przeglądarce",
     "unknown": "nieznana",
     "local memory used": "użyta pamięć lokalna",
     "theme": "motyw",
@@ -8712,16 +8647,7 @@ What is typed here stays in this browser.`;
     "This file is signed with the key {KEY}, which is not the team lead's.": "Ten plik jest podpisany kluczem {KEY}, który nie jest kluczem lidera zespołu.",
     "This file comes from outside the team.": "Ten plik pochodzi spoza zespołu.",
     "Updated catalog file found": "Jest nowszy plik katalogu",
-    "Watching": "Obserwowany:",
-    "Check for updates": "Sprawdź aktualizacje",
-    "Read that file again and offer it if it has changed": "Czyta ten plik ponownie i proponuje go, jeśli się zmienił",
-    "Stop watching": "Przestań obserwować",
-    "No longer watching that file.": "Ten plik nie jest już obserwowany.",
-    "No catalog file is being watched.": "Żaden plik katalogu nie jest obserwowany.",
-    "Etiuda needs permission to read that file again.": "Etiuda potrzebuje ponownej zgody na odczyt tego pliku.",
-    "That is not a catalog file Etiuda can read.": "To nie jest plik katalogu, który Etiuda potrafi odczytać.",
     "That file matches the catalog you already have.": "Ten plik jest taki sam jak wczytany katalog.",
-    "Could not read the watched file.": "Nie udało się odczytać obserwowanego pliku.",
     "Your own cards and edits are kept.": "Własne karty i zmiany zostają.",
     "Load the new edition": "Wczytaj nowe wydanie",
     "You have {E}.": "Wczytane: {E}.",
@@ -9390,7 +9316,6 @@ What is typed here stays in this browser.`;
     "none recorded": "brak zapisów",
     "Saving": "Zapisywanie",
     "saved {TIME}": "zapisano {TIME}",
-    "File watch": "Obserwacja pliku",
     "relay reachable": "przekaźnik osiągalny",
     "relay out of reach": "przekaźnik nieosiągalny",
     "synced {TIME}": "zsynchronizowano {TIME}",
@@ -9555,7 +9480,6 @@ What is typed here stays in this browser.`;
     "Version put back": "Przywrócono wersję",
     /* words: placeholder */
     "{FILE} could not be put back on this desk. The version stays here, ready to try again.": "Nie udało się przywrócić pliku {FILE} na tym stanowisku. Ta wersja zostaje tutaj i można spróbować ponownie.",
-    "The catalog file could not be loaded:": "Nie udało się wczytać pliku katalogu:",
     "{FILE} is sealed for its team": "{FILE} jest zapieczętowany dla swojego zespołu",
     "this desk": "to stanowisko",
     "Waiting for the team's lead to let this desk in. Nothing more is needed here.": "Stanowisko czeka, aż lider zespołu je wpuści. Nic więcej nie trzeba tu robić.",
@@ -12721,11 +12645,6 @@ What is typed here stays in this browser.`;
     eRefuseCatalogFile: () => eRefuseCatalogFile,
     eResetCatalog: () => eResetCatalog,
     eUnreadableLine: () => eUnreadableLine,
-    eWatchClear: () => eWatchClear,
-    eWatchGet: () => eWatchGet,
-    eWatchName: () => eWatchName,
-    eWatchPut: () => eWatchPut,
-    eWatchSupported: () => eWatchSupported,
     editionLabel: () => editionLabel,
     editionNameOf: () => editionNameOf,
     editionSaid: () => editionSaid,
@@ -16867,61 +16786,6 @@ What is typed here stays in this browser.`;
       return false;
     }
     return true;
-  }
-  var E_IDB = "EtiudaFiles";
-  var E_IDB_STORE = "handles";
-  var E_WATCH_KEY_SHARED = "catalog";
-  function eWatchKey() {
-    return nsKey("catalog");
-  }
-  function eWatchSupported() {
-    return typeof window !== "undefined" && typeof window.showOpenFilePicker === "function";
-  }
-  function idbRun(mode, fn) {
-    return new Promise((res, rej) => {
-      try {
-        const r = indexedDB.open(E_IDB, 1);
-        r.onupgradeneeded = () => {
-          try {
-            r.result.createObjectStore(E_IDB_STORE);
-          } catch (e) {
-          }
-        };
-        r.onerror = () => rej(r.error);
-        r.onsuccess = () => {
-          try {
-            const tx = r.result.transaction(E_IDB_STORE, mode);
-            const rq = fn(tx.objectStore(E_IDB_STORE));
-            tx.oncomplete = () => res(rq ? rq.result : void 0);
-            tx.onerror = () => rej(tx.error);
-          } catch (e) {
-            rej(e);
-          }
-        };
-      } catch (e) {
-        rej(e);
-      }
-    });
-  }
-  function eWatchGet() {
-    return idbRun("readonly", (st) => st.get(eWatchKey())).then((h) => h || (eWatchName() ? idbRun("readonly", (st) => st.get(E_WATCH_KEY_SHARED)) : null)).catch(() => null);
-  }
-  function eWatchPut(h) {
-    return idbRun("readwrite", (st) => st.put(h, eWatchKey())).catch(() => null);
-  }
-  function eWatchClear() {
-    const had = !!eWatchName();
-    nsDel("WatchName");
-    nsDel("WatchSeen");
-    nsDel("WatchNo");
-    const mine = eWatchKey();
-    return idbRun("readonly", (st) => st.get(mine)).then((h) => {
-      if (h) return idbRun("readwrite", (st) => st.delete(mine));
-      return had ? idbRun("readwrite", (st) => st.delete(E_WATCH_KEY_SHARED)) : null;
-    }).catch(() => null);
-  }
-  function eWatchName() {
-    return nsGet("WatchName") || "";
   }
   function parseCatalogFile(text) {
     const raw = String(text || "").replace(/^﻿/, "").trim();
@@ -34795,32 +34659,11 @@ What is typed here stays in this browser.`;
     return String(nsGet("CatalogFrom") || eLoadedCatalogFile() || "");
   }
   function saveCatalogFile(name, build, from) {
-    if (eHasCatalogSaver()) return eSaveCatalogFile(t("Export"), name, t("Catalog files"), build, from).then((r) => {
+    if (!eHasCatalogSaver()) return Promise.resolve(null);
+    return eSaveCatalogFile(t("Export"), name, t("Catalog files"), build, from).then((r) => {
       if (r && !r.ok) toastRefusal((r.sealed ? t("{FILE} was not saved: the team's catalog leaves this desk only sealed, and this desk cannot seal for the team now.") : t("{FILE} could not be saved.")).split("{FILE}").join(r.name));
       return r && r.ok ? { name: r.name, sealed: r.sealed } : null;
     });
-    if (typeof window.showSaveFilePicker === "function") {
-      return window.showSaveFilePicker({
-        suggestedName: name,
-        types: [{ description: t("Etiuda catalog file"), accept: { "application/json": [".ec"] } }]
-      }).then((h) => {
-        const as = h.name || name, text = build();
-        return h.createWritable().then((w) => w.write(text).then(() => w.close())).then(() => ({ name: as, sealed: false }));
-      }).catch((e) => {
-        if (e && e.name === "AbortError") return null;
-        return { name: downloadCatalogFile(name, build()), sealed: false };
-      });
-    }
-    return Promise.resolve({ name: downloadCatalogFile(name, build()), sealed: false });
-  }
-  function downloadCatalogFile(name, text) {
-    const blob = new Blob([text], { type: "application/json;charset=utf-8" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = name;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 2e3);
-    return name;
   }
   function exportCatalog() {
     if (!(cards || []).length) {
@@ -35554,7 +35397,7 @@ What is typed here stays in this browser.`;
     }
     const c = catalogFromFileText(String(text || ""), fileName);
     if (!c) return false;
-    hooks.offerPickedCatalog(c, fileName, () => eWatchClear().then(() => activateCatalog(c, { from: fileName })), !!offTeam);
+    hooks.offerPickedCatalog(c, fileName, () => activateCatalog(c, { from: fileName }), !!offTeam);
     return true;
   }
   function importCatalogHosted() {
@@ -35570,24 +35413,6 @@ What is typed here stays in this browser.`;
   function importCatalogHere() {
     if (doorHolds()) return;
     if (eHasCatalogPicker()) importCatalogHosted();
-    else if (eWatchSupported()) importCatalogPicked();
-    else importCatalogFile();
-  }
-  function importCatalogFile() {
-    const inp = document.createElement("input");
-    inp.type = "file";
-    inp.accept = ".ec,.json,application/json,text/plain";
-    inp.onchange = () => {
-      const f = inp.files && inp.files[0];
-      if (!f) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        importCatalogText(String(reader.result || ""), f.name);
-      };
-      reader.onerror = () => toastRefusal(fileReadLine(f.name, ""));
-      reader.readAsText(f);
-    };
-    inp.click();
   }
   function isFileDrag(e) {
     const dt = e.dataTransfer;
@@ -35629,47 +35454,6 @@ What is typed here stays in this browser.`;
       (text) => importCatalogText(text, f.name),
       () => toastRefusal(fileReadLine(f.name, ""))
     );
-  }
-  var pendingPicked = null;
-  function replayPendingPicked() {
-    const p = pendingPicked;
-    pendingPicked = null;
-    if (p) takePickedFile(p.handle, p.file);
-  }
-  function takePickedFile(handle, f) {
-    return f.text().then((text) => {
-      const c = catalogFromFileText(text, f.name);
-      if (!c) return null;
-      hooks.offerPickedCatalog(c, f.name, () => {
-        nsSet("WatchName", f.name);
-        nsSet("WatchSeen", String(f.lastModified || 0));
-        nsDel("WatchNo");
-        return eWatchPut(handle).then(() => activateCatalog(c, { from: f.name }));
-      });
-      return null;
-    });
-  }
-  function importCatalogPicked() {
-    let handle = null, picked = "";
-    window.showOpenFilePicker({
-      multiple: false,
-      types: [{ description: t("Etiuda catalog file"), accept: { "application/json": [".ec", ".json"] } }]
-    }).then((picked2) => {
-      handle = picked2 && picked2[0];
-      return handle ? handle.getFile() : null;
-    }).then((f) => {
-      if (!f) return null;
-      picked = f.name;
-      if (doorHolds()) {
-        pendingPicked = { handle, file: f };
-        whenDoorLowers(replayPendingPicked);
-        return null;
-      }
-      return takePickedFile(handle, f);
-    }).catch((e) => {
-      if (e && e.name === "AbortError") return;
-      toastRefusal(t("The catalog file could not be loaded:") + " " + (picked || e && e.name || ""));
-    });
   }
   var OWN_LANG_RE = /^[a-z]{2,8}(?:-[a-z0-9]{1,8}){0,8}$/;
   function readLayerJson(ns, suffix) {
@@ -36220,7 +36004,6 @@ What is typed here stays in this browser.`;
       return c && c.id ? c.id : "none";
     }));
     row2("signature", S(() => mtSignature()));
-    row2("file watch", S(() => !eWatchSupported() ? "not supported here" : eWatchName() ? "on" : "off"));
     sec("Layout");
     row2("window", S(() => innerWidth + " x " + innerHeight));
     row2("layout rungs", S(() => {
@@ -36368,11 +36151,10 @@ What is typed here stays in this browser.`;
     lines.push("", "[Browser]", "user agent: " + navigator.userAgent);
     return lines.join("\n");
   }
-  var MT_HEALTH_IDS = ["catalog", "saving", "watch", "team", "start", "crash"];
+  var MT_HEALTH_IDS = ["catalog", "saving", "team", "start", "crash"];
   function mtHealthLabel(id) {
     if (id === "catalog") return t("Catalog");
     if (id === "saving") return t("Saving");
-    if (id === "watch") return t("File watch");
     if (id === "team") return t("Team");
     if (id === "start") return t("Last start");
     if (id === "crash") return t("Last crash");
@@ -36417,10 +36199,6 @@ What is typed here stays in this browser.`;
     if (E_LS_OK === false) return { v: "IN-MEMORY ONLY", warn: true };
     return { v: "-" };
   }
-  function mtHealthWatch() {
-    const v = !eWatchSupported() ? "not supported here" : eWatchName() ? "on" : "off";
-    return { v };
-  }
   function mtTeamLine(leads) {
     const list2 = (Array.isArray(leads) ? leads : []).filter((l) => l && !l.removed);
     if (!list2.length) return { v: "-", warn: false, parts: null };
@@ -36461,7 +36239,6 @@ What is typed here stays in this browser.`;
   function mtHealthRead(id) {
     if (id === "catalog") return mtHealthCatalog();
     if (id === "saving") return mtHealthSaving();
-    if (id === "watch") return mtHealthWatch();
     if (id === "team") return mtHealthTeam();
     if (id === "start") return mtHealthStart();
     if (id === "crash") return mtHealthCrash();
@@ -38603,7 +38380,6 @@ What is typed here stays in this browser.`;
   var catalog_offer_exports = {};
   __export(catalog_offer_exports, {
     checkAdopted: () => checkAdopted,
-    eCheckWatchedFile: () => eCheckWatchedFile,
     eOfferCatalog: () => eOfferCatalog,
     eOfferCatalogAtBoot: () => eOfferCatalogAtBoot,
     eOfferCatalogDialog: () => eOfferCatalogDialog,
@@ -40018,66 +39794,6 @@ What is typed here stays in this browser.`;
     paintCatPrivate();
     if (!listFetchingContent && typeof document !== "undefined" && document.getElementById("mgCatList")) paintCatalogList();
   });
-  var pendingWatch = null;
-  function replayPendingWatch() {
-    const iv = pendingWatch;
-    pendingWatch = null;
-    if (iv !== null) eCheckWatchedFile(iv);
-  }
-  function eCheckWatchedFile(interactive) {
-    if (doorHolds()) {
-      pendingWatch = pendingWatch === null ? !!interactive : pendingWatch || !!interactive;
-      whenDoorLowers(replayPendingWatch);
-      return;
-    }
-    if (!eWatchSupported()) return;
-    if (document.getElementById("eCatalogOffer")) return;
-    eWatchGet().then((h) => {
-      if (!h) {
-        if (interactive) toast(t("No catalog file is being watched."));
-        return null;
-      }
-      const q = h.queryPermission ? h.queryPermission({ mode: "read" }) : "granted";
-      return Promise.resolve(q).then((state) => {
-        if (state === "granted") return h;
-        if (!interactive) return null;
-        return h.requestPermission({ mode: "read" }).then((v) => v === "granted" ? h : null);
-      }).then((ok) => {
-        if (!ok) {
-          if (interactive) toast(t("Etiuda needs permission to read that file again."));
-          return null;
-        }
-        return ok.getFile().then((f) => {
-          const seen = nsGet("WatchSeen");
-          if (!interactive && seen && String(f.lastModified || 0) === seen) return null;
-          nsSet("WatchSeen", String(f.lastModified || 0));
-          return f.text().then((text) => {
-            let c = null;
-            try {
-              c = parseCatalogFile(text);
-            } catch (e) {
-              if (interactive) toastRefusal(e && e.needsEngine ? eNeedsNewerLine(e.needsEngine) : t("That is not a catalog file Etiuda can read."));
-              return null;
-            }
-            const shown2 = eOfferCatalogDialog(c, {
-              /* No folder: this file was PICKED, so it may sit anywhere, and naming the catalog
-                 folder beside it would say it came from there. */
-              file: eWatchName() || f.name,
-              foundHtml: eFoundHtml(eWatchName() || f.name, ""),
-              refusedKey: "WatchNo",
-              force: !!interactive,
-              asked: !!interactive,
-              accept: () => activateCatalog(c, { from: eWatchName() || f.name })
-            });
-            if (!shown2 && interactive) toastIfSameCatalog(c);
-            return null;
-          });
-        });
-      });
-    }).catch(() => {
-      if (interactive) toastRefusal(t("Could not read the watched file."));
-    });
-  }
   function offerPin(c) {
     const doc = catalogDocOf(c);
     if (!doc) return c && typeof c.pin === "string" ? c.pin : "";
@@ -47879,12 +47595,6 @@ What is typed here stays in this browser.`;
     wirePick();
     wireProxyAsk();
     wireCatalogDrop();
-    setTimeout(() => {
-      try {
-        eCheckWatchedFile(false);
-      } catch (e) {
-      }
-    }, 900);
     wirePops();
     let resizeRaf = 0;
     function runResize() {

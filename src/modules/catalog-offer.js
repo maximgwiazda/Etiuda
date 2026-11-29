@@ -1,13 +1,12 @@
-/* The catalog the host found, offered rather than loaded, the watched file that
-   offers the same way, and the dialog all three channels end in. */
+/* The catalog the host found, offered rather than loaded, and the dialog every channel ends in. */
 import { activateCatalog, catalogEdited, catalogEditionOlder, catalogMacroCount,
   catalogIntentCount, exportCatalog, isCatalogUpdate, catalogFileName, catalogNameOfFile, pinStoredFrom,
   followRenamedFile, branchFileId, looseOrigin, nameHeldCatalog, deskBranchHolds, sha256Hex,
   switchToAdopted, setAsidePersonal, listPersonalAside, restorePersonal, editsUnexported, askPutBack } from "./catalog-file.js";
 import { catalogLoaded } from "./catalog-boot.js";
 import { E_CATALOG_KEY, E_CATALOG_VERSION, E_CATALOG_REV, catalogStamp, editionNameOf, editionLabel, editionSaid,
-  eCatalog, eCatalogAccepted, eCatalogSignature, storedCatalog, eWatchSupported, eWatchGet,
-  eWatchClear, parseCatalogFile, catalogDocOf, eWatchName, eCatalogRefusedNames, eRefuseCatalogFile, eNeedsNewerLine,
+  eCatalog, eCatalogAccepted, eCatalogSignature, storedCatalog,
+  parseCatalogFile, catalogDocOf, eCatalogRefusedNames, eRefuseCatalogFile, eNeedsNewerLine,
   eUnreadableLine, fileReadCode, fileReadLine } from "./catalog.js";
 import { eCatalogFile, eCatalogFiles, eCatalogFolder, eCatalogFolderShort,
   eCatalogIn, eCatalogBuiltIn, eCatalogMtime, eCatalogRing, eCatalogLeads, eHost, eLoadedCatalogFile, wireFolderLink, eOpenedWith,
@@ -989,52 +988,7 @@ onContentChanged(()=>{
   if(!listFetchingContent && typeof document!=="undefined" && document.getElementById("mgCatList")) paintCatalogList();
 });
 
-/* The watched file. Silent at boot and only while the browser still holds permission:
-   re-granting needs a user gesture, which is what `interactive` supplies. The stored edit
-   time is a skip, not the answer - the signature decides whether anything really changed. */
-let pendingWatch=null;
-function replayPendingWatch(){
-  const iv=pendingWatch; pendingWatch=null;
-  if(iv!==null) eCheckWatchedFile(iv);
-}
-function eCheckWatchedFile(interactive){
-  if(doorHolds()){ pendingWatch=pendingWatch===null?!!interactive:(pendingWatch||!!interactive); whenDoorLowers(replayPendingWatch); return; } /* plant:offer-watch-door */
-  if(!eWatchSupported()) return;
-  if(document.getElementById("eCatalogOffer")) return;
-  eWatchGet().then(h=>{
-    if(!h){ if(interactive) toast(t("No catalog file is being watched.")); return null; }
-    const q=h.queryPermission?h.queryPermission({mode:"read"}):"granted";
-    return Promise.resolve(q).then(state=>{
-      if(state==="granted") return h;
-      if(!interactive) return null;
-      return h.requestPermission({mode:"read"}).then(v=>v==="granted"?h:null);
-    }).then(ok=>{
-      if(!ok){ if(interactive) toast(t("Etiuda needs permission to read that file again.")); return null; }
-      return ok.getFile().then(f=>{
-        const seen=nsGet("WatchSeen");
-        if(!interactive && seen && String(f.lastModified||0)===seen) return null;
-        nsSet("WatchSeen",String(f.lastModified||0));
-        return f.text().then(text=>{
-          let c=null;
-          try{ c=parseCatalogFile(text); }
-          catch(e){ if(interactive) toastRefusal(e&&e.needsEngine ? eNeedsNewerLine(e.needsEngine) : t("That is not a catalog file Etiuda can read.")); return null; }
-          const shown=eOfferCatalogDialog(c,{
-            /* No folder: this file was PICKED, so it may sit anywhere, and naming the catalog
-               folder beside it would say it came from there. */
-            file:eWatchName()||f.name, foundHtml:eFoundHtml(eWatchName()||f.name,""),
-            refusedKey:"WatchNo", force:!!interactive, asked:!!interactive,
-            accept:()=>activateCatalog(c,{from:eWatchName()||f.name})
-          });
-          if(!shown && interactive) toastIfSameCatalog(c);
-          return null;
-        });
-      });
-    });
-  }).catch(()=>{ if(interactive) toastRefusal(t("Could not read the watched file.")); });
-}
-/* The third channel into the dialog above, spec 11.5: the desktop host watches the file beside
-   Etiuda and hands over its text when it changes. The picker channel cannot serve here - there
-   is no handle and no permission to re-grant - but the promise is the same one, so an edit
+/* The desktop host watches the file beside Etiuda and hands over its text when it changes, spec 11.5: an edit
    surfaces as an offer rather than replacing what somebody is working in. */
 /* THE FOLDER'S LISTING, sent by the shell at boot and whenever a file in it changes place, id, edition or hash, and what
    it means is decided here, from the catalog in use: it was RENAMED (the same id and the same signed bytes, its pin,
@@ -1463,7 +1417,6 @@ function wireHostCatalogWatch(){
   });
 }
 export {
-  eCheckWatchedFile,
   paintCatalogList,
   eOfferCatalog,
   eOfferCatalogAtBoot,

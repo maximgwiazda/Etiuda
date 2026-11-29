@@ -483,9 +483,6 @@ function boot(){
   // A network proxy's question for a user name and password, asked by the shell
   proxyAsk.wireProxyAsk();
   catalogFile.wireCatalogDrop();
-  /* The sibling channel is synchronous and free, so it goes first and this only speaks if it
-     left the screen clear. */
-  setTimeout(()=>{ try{ catalogOffer.eCheckWatchedFile(false); }catch(e){} }, 900);
 
   /* ---- Macro search is a drill-down, not a resting state: entered for one lookup, it
      stays until something leaves it - and the first act after stepping away is almost

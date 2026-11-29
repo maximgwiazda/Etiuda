@@ -7740,7 +7740,7 @@ const CARD_B = {
   const STAB = await import(MOD("screen-tabs.js"));
   /* MOVED: five tiles, exactly. Was (the harness move of 2026-11-29): the five that stay and the browser's file watch only
      while it is drawn. Was before it: six pinned, "catalog", "saving", "watch", "team", "start", "crash", and "the other five
-     still draw". The file watch went with the browser form, so a sixth tile of any name reddens D5-4. */
+     still draw". The file watch went with the browser form, so a sixth tile of any name reddens D5-5. */
   const KEEP = ["catalog", "saving", "team", "start", "crash"], PASSING = [];
   const drawnIds = () => { try { return MN.mtHealthTiles().map(tile => tile.id); } catch (e) { return []; } };
   const TOKEN = "qxcatalogtexttoken";
@@ -7811,8 +7811,9 @@ const CARD_B = {
     }
   });
 
-  /* MOVED: the tiles the strip draws, as in D5-1, and the file watch's Polish label only while it is drawn. Was: "the
-     Maintenance screen carries the six tiles", "Obserwacja pliku" among the Polish words always. */
+  /* MOVED: the five tiles the strip draws, as in D5-1, and no Polish label for a file watch. Was (the harness move of 2026-11-29): the
+     file watch's Polish label only while it was drawn. Was before it: "the Maintenance screen carries the six tiles", "Obserwacja pliku"
+     among the Polish words always. */
   check("maintenance.js", "D5-3 the Maintenance screen carries every tile the strip draws, the subtitle and Readings, and no log folder", () => {
     const def = STAB.getScreenDef("maintenance");
     if (!def || typeof def.render !== "function") return "no maintenance screen";
@@ -7832,8 +7833,9 @@ const CARD_B = {
       def.render(plHost, () => {});
       const pl = plHost.innerHTML;
       const want = ["Odczyty", "Zapisywanie", "Ostatnie uruchomienie", "Ostatnia awaria",
-        "Katalog", "Zespół", "Co raportuje ten komputer i jak przywrócić porządek."].concat(IDS.indexOf("watch") > -1 ? ["Obserwacja pliku"] : []);
+        "Katalog", "Zespół", "Co raportuje ten komputer i jak przywrócić porządek."];
       const miss = want.filter(w => pl.indexOf(w) < 0);
+      if (pl.indexOf("Obserwacja pliku") >= 0) return "the file watch tile is still drawn";
       return miss.length ? "polish missing " + miss.length : true;
     } finally {
       ST.lsDel("eUiLang");

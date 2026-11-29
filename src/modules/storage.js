@@ -347,8 +347,7 @@ function noteLayer(ns){
    is COPIED, never moved: a colleague may still open the 1.x engine on the same file://
    storage area. A key this build has already written is never overwritten, so a second pass
    cannot undo a later change, and the marker sits OUTSIDE E_KEY_RE deliberately - a Reset
-   that cleared it would hand the old values back at the next boot. The IndexedDB watch
-   handle does not travel: it is namespaced too, and points at a file 2.x does not read. */
+   that cleared it would hand the old values back at the next boot. */
 const E_CARRIED="e~carried";
 const E_OLD_KEY_RE=/^pb(?:[A-Z]|[0-9a-z]+~)/;
 function eCarryOldKeys(){

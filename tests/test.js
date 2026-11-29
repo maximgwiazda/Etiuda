@@ -646,7 +646,7 @@ function ejectUndoTests() {
     try {
       w.F = new Function("E_CATALOG_STORE", "E_CATALOG_KEY", "E_NS", "nsKey", "hooks", "flushStats", "clearTimeout", "tabSaveTimer",
         "saveTabSession", "ssGet", "ssSet", "ssDel", "TAB_KEY", "lsGet", "lsSet", "lsDel", "lsKeys", "eLayers",
-        "eWatchGet", "eWatchClear", "eWatchPut", "offerUndo", "toastRefusal", "catalogStoreRefusal", "eDeskFileShown", "location", "eHasBranch", "LAYER_KEYS", "edCatalogTaken",
+        "offerUndo", "toastRefusal", "catalogStoreRefusal", "eDeskFileShown", "location", "eHasBranch", "LAYER_KEYS", "edCatalogTaken",
         "originOf", "document",
         loose +"\n" + markers.map(m => extractDecl(src, m)).join("\n")
         + "\nreturn {ejectCatalog, clearLocalMemory, bringBackCleared: typeof bringBackCleared==='function' ? bringBackCleared : null};")(
@@ -654,7 +654,6 @@ function ejectUndoTests() {
         ssGet, (k, v) => { if (ssOk) w.ss[k] = String(v); }, k => { delete w.ss[k]; }, "eSessionTabs",
         k => (k in w.ls ? w.ls[k] : null), (k, v) => { w.ls[k] = String(v); return true; }, k => { delete w.ls[k]; },
         () => Object.keys(w.ls), () => ["eab12~"],
-        () => Promise.resolve(null), () => Promise.resolve(), () => {},
         (said, fn) => { w.said = said; w.undo = fn; }, () => {}, () => "", () => "",
         { reload: () => { w.reloads++; } }, () => desk, JSON.parse(LAYER), same => { w.taken = (w.taken || []).concat(same); },
         /* where the Undo hangs is the page's (tests/desk-bubbles-origin.mjs); here, a page with no controls */
@@ -1243,10 +1242,10 @@ function catNowTests() {
   try {
     paint = new Function("document", "storedCatalog", "nsGet", "eLoadedCatalogFile", "markCut", "t", "catalogLoaded",
       extractDecl(fileSrc, "function catalogFileName(") + "\n" + extractDecl(src, "function paintCatNow(") + "\nreturn paintCatNow;");
-    importText = new Function("catalogFromFileText", "hooks", "eWatchClear", "activateCatalog", "doorHolds", "whenDoorLowers",
+    importText = new Function("catalogFromFileText", "hooks", "activateCatalog", "doorHolds", "whenDoorLowers",
       extractDecl(fileSrc, "function importCatalogText(") + "\nreturn importCatalogText;")(
       () => ({ name: "Invented shop" }), { offerPickedCatalog: (c, name, accept) => accept() },
-      () => ({ then: fn => fn() }), (c, opts) => { world.opts = opts; return true; }, () => false, fn => fn());
+      (c, opts) => { world.opts = opts; return true; }, () => false, fn => fn());
   } catch (e) { eq("catalog-offer.js carries the top bar's painter", e.message, "sliced"); return; }
   const bar = (ns, held, applied, file) => {
     const own = el("cn-name"), none = el("cn-none");

@@ -3,7 +3,7 @@ import { intentStoreKeys, intentFieldKey, intentCount, catalogLangs, setContentL
 import { CAT_ICONS, setCatalogCatLooks, setCatalogCatLabels } from "./icons.js";
 import { parseMacrosData } from "./macros-json.js";
 import { M, normWhoList, setCatalogFacts, setCatalogWho, resetStock } from "./stock.js";
-import { lsGet, lsSet, nsKey, nsGet, nsDel, E_LS_OK, eDeskFileShown } from "./storage.js";
+import { lsGet, lsSet, nsKey, E_LS_OK, eDeskFileShown } from "./storage.js";
 import { BASE_CATS } from "./pack.js";
 import { hueIsOffered } from "./cat-identity.js";
 import { catalogFromV2, isV2, v2CatKey, v2NeedsEngine, v2ChangedAt } from "./catalog-v2.js";
@@ -101,60 +101,6 @@ function storeCatalog(c){
   return true;
 }
 
-/* ---- watching a catalog file. A handle is a live object the browser clones, so it cannot
-   sit in localStorage with everything else - IndexedDB is the only store that takes one.
-   Chrome and Edge only: Firefox ships no picker to obtain a handle from, hosted or not, so
-   every entry point is behind eWatchSupported(). */
-const E_IDB="EtiudaFiles", E_IDB_STORE="handles";
-/* THE HANDLE IS NAMESPACED, like the name and the time that describe it. One fixed key was one
-   slot for every build sharing a file:// origin, so a second copy was handed the first one's
-   file and offered its catalog. The old shared slot is still READ where this build has a watch
-   recorded and nothing under its own key, or upgrading would silently stop watching. */
-const E_WATCH_KEY_SHARED="catalog";
-function eWatchKey(){ return nsKey("catalog"); }
-function eWatchSupported(){
-  return typeof window!=="undefined" && typeof window.showOpenFilePicker==="function";
-}
-function idbRun(mode,fn){
-  return new Promise((res,rej)=>{
-    try{
-      const r=indexedDB.open(E_IDB,1);
-      r.onupgradeneeded=()=>{ try{ r.result.createObjectStore(E_IDB_STORE); }catch(e){} };
-      r.onerror=()=>rej(r.error);
-      r.onsuccess=()=>{
-        try{
-          const tx=r.result.transaction(E_IDB_STORE,mode);
-          const rq=fn(tx.objectStore(E_IDB_STORE));
-          tx.oncomplete=()=>res(rq?rq.result:undefined);
-          tx.onerror=()=>rej(tx.error);
-        }catch(e){ rej(e); }
-      };
-    }catch(e){ rej(e); }
-  });
-}
-function eWatchGet(){
-  return idbRun("readonly",st=>st.get(eWatchKey()))
-    .then(h=>h || (eWatchName() ? idbRun("readonly",st=>st.get(E_WATCH_KEY_SHARED)) : null))
-    .catch(()=>null);
-}
-function eWatchPut(h){ return idbRun("readwrite",st=>st.put(h,eWatchKey())).catch(()=>null); }
-/* Name and last-edit time live in ordinary storage: the Library has to say WHICH file is
-   watched without waiting on IndexedDB, and the time is the cheap skip at boot. */
-function eWatchClear(){
-  /* Read before the name goes: nothing under this build's own key means it was reading the
-     shared slot, and that is then the one to drop. A build that was watching nothing drops
-     neither, so stopping here cannot reach into a neighbouring copy. */
-  const had=!!eWatchName();
-  nsDel("WatchName"); nsDel("WatchSeen"); nsDel("WatchNo");
-  const mine=eWatchKey();
-  return idbRun("readonly",st=>st.get(mine))
-    .then(h=>{
-      if(h) return idbRun("readwrite",st=>st.delete(mine));
-      return had ? idbRun("readwrite",st=>st.delete(E_WATCH_KEY_SHARED)) : null;
-    })
-    .catch(()=>null);
-}
-function eWatchName(){ return nsGet("WatchName")||""; }
 /** Accepts a format 2 catalog: a .ec document. Parses, never runs. */
 function parseCatalogFile(text){
   const raw=String(text||"").replace(/^﻿/,"").trim();
@@ -511,11 +457,6 @@ export {
   storedCatalog,
   storeCatalog,
   catalogStoreRefusal,
-  eWatchSupported,
-  eWatchGet,
-  eWatchPut,
-  eWatchClear,
-  eWatchName,
   parseCatalogFile,
   eNeedsNewerLine,
   eUnreadableLine,

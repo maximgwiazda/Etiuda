@@ -168,51 +168,23 @@
       E_STORE_ERR=null; return true;
     }catch(e){ E_STORE_ERR=e; return false; }
   }
-  /* WHERE the page runs rules whole answers out - a hosted copy must not be told to enable
-     cookies. A sandbox without allow-same-origin throws on localStorage while
-     navigator.cookieEnabled still reads true, so the sandbox branch cannot lean on cookies. */
-  function storeContext(){
-    var c={ local:false, hosted:false, framed:false, opaque:false, cookies:true };
-    try{ c.local = location.protocol==="file:"; }catch(e){}
-    try{ c.hosted = /^https?:$/.test(location.protocol); }catch(e){}
-    try{ c.framed = window.top!==window.self; }catch(e){ c.framed=true; }  // cross-origin top throws
-    try{ c.opaque = String(window.origin)==="null" || String(location.origin)==="null"; }catch(e){ c.opaque=true; }
-    try{ c.cookies = navigator.cookieEnabled!==false; }catch(e){}
-    return c;
-  }
   /* THE WORDS, in the two languages the interface speaks, chosen as the app chooses: the stored
-     choice, else the system's first language. This script cannot reach t(), so it carries its own.
-     Browser advice is said only in a browser: an installed Etiuda has no address bar, no private
-     window and no site data. */
+     choice, else the system's first language. This script cannot reach t(), so it carries its own. */
   var WORDS={
     en:{ failed:"Etiuda could not start.",
       damaged:"The cause may be its saved settings on this computer. Resetting clears them and starts Etiuda again; catalog files are not touched.",
       fault:"Its settings were already cleared once and it still did not start, so the fault is in this version of Etiuda, not in this computer's settings. Catalog files are untouched; only open tabs and preferences were cleared. The line below names the error, so it can be reported.",
-      reset:"Reset Etiuda", orHash:"or add <b>#reset</b> to the address and press Enter", dismiss:"Dismiss",
+      reset:"Reset Etiuda", dismiss:"Dismiss",
       stuck:"Startup did not finish.",
       unsaved:"Etiuda cannot save its settings here.",
-      forgets:"It is running without remembering anything: everything works, but it forgets when it is closed. The catalog's cards are safe; they live in the file, not in the browser.",
-      framed:"Etiuda is being shown inside another page. SharePoint, Teams and Outlook all preview attachments this way, and a previewed document is given no storage of its own, whatever the browser's settings. <b>Download the file and open it from your own computer</b>, and it will remember everything as usual.",
-      full:"The storage set aside for Etiuda here is full. Clearing this page's site data will free it.",
-      hosted:"This copy is being served from a website, and the site is not letting it store anything. <b>Download the file and open it from your own computer</b>: run that way, Etiuda keeps its settings locally and needs nothing from the network.",
-      clash:"Most often this is a name clash rather than real damage: this browser tells <b>Etiuda.html</b> and <b>etiuda.html</b> apart, but Windows does not. If you have opened this file under a different capitalisation before, rename it back and it will work. Otherwise, open it from a different folder for a clean slate.",
-      cookiesOff:"The browser is blocking site data here. In Firefox: <b>Settings → Privacy &amp; Security → Cookies and Site Data</b>, and make sure cookies are not set to blocked (<b>Custom → All cookies</b> also blocks local files). Private windows block it too.",
-      policy:"The browser is refusing storage to this file even though cookies are switched on, which usually means a private window or a policy applied to local files. Try a normal window, or open the file from a different folder.",
-      refused:"The browser refused to store anything for this file. Opening it from a different folder, or in a normal (non-private) window, is usually enough." },
+      forgets:"It is running without remembering anything: everything works, but it forgets when it is closed. The catalog's cards are safe; they live in the file." },
     pl:{ failed:"Nie udało się uruchomić Etiudy.",
       damaged:"Przyczyną mogą być ustawienia zapisane na tym komputerze. Reset je wyczyści i uruchomi Etiudę od nowa, a pliki katalogów zostaną nietknięte.",
       fault:"Jej ustawienia zostały już raz wyczyszczone, a mimo to nadal nie udało się jej uruchomić, więc błąd tkwi w tej wersji Etiudy, a nie w ustawieniach tego komputera. Pliki katalogów są nietknięte; wyczyszczono tylko otwarte rozmowy i preferencje. Wiersz poniżej podaje treść błędu, którą można zgłosić.",
-      reset:"Zresetuj Etiudę", orHash:"można też dopisać <b>#reset</b> do adresu i nacisnąć Enter", dismiss:"Zamknij",
+      reset:"Zresetuj Etiudę", dismiss:"Zamknij",
       stuck:"Uruchamianie nie dobiegło końca.",
       unsaved:"Etiuda nie może tu zapisywać ustawień.",
-      forgets:"Wszystko działa, tylko nic nie zostanie zapamiętane po zamknięciu. Karty katalogu są bezpieczne: trzyma je plik, nie przeglądarka.",
-      framed:"Etiuda jest pokazywana wewnątrz innej strony: tak SharePoint, Teams i Outlook wyświetlają podgląd załączników, a dokument w podglądzie nie dostaje własnego miejsca na dane, bez względu na ustawienia przeglądarki. <b>Wystarczy pobrać plik i otworzyć go z własnego komputera</b>, a Etiuda zapamięta wszystko jak należy.",
-      full:"Miejsce na dane, które przeglądarka przeznaczyła tu dla Etiudy, jest już pełne. Zwolni je wyczyszczenie danych tej strony.",
-      hosted:"Ta kopia jest otwierana ze strony internetowej, która nie pozwala jej niczego zapisywać. <b>Wystarczy pobrać plik i otworzyć go z własnego komputera</b>: uruchomiona w ten sposób Etiuda trzyma ustawienia na tym komputerze i niczego nie potrzebuje z sieci.",
-      clash:"Najczęściej to nie uszkodzenie, tylko zbieżność nazw: ta przeglądarka odróżnia <b>Etiuda.html</b> od <b>etiuda.html</b>, a Windows nie. Jeśli ten plik był już otwierany pod nazwą pisaną inną wielkością liter, wystarczy przywrócić tamtą nazwę. Można też otworzyć go z innego folderu, co daje czysty start.",
-      cookiesOff:"Przeglądarka blokuje tu dane stron. W Firefoksie wystarczy otworzyć <b>Ustawienia → Prywatność i bezpieczeństwo → Ciasteczka i dane stron</b> i sprawdzić, czy ciasteczka nie są blokowane (ustawienie <b>Własne → Wszystkie ciasteczka</b> blokuje też pliki lokalne). Okna prywatne blokują je tak samo.",
-      policy:"Przeglądarka nie daje temu plikowi miejsca na dane, choć ciasteczka są włączone. Najczęściej stoi za tym okno prywatne albo zasada nałożona na pliki lokalne. Pomaga zwykłe okno albo otwarcie pliku z innego folderu.",
-      refused:"Przeglądarka nie pozwoliła temu plikowi niczego zapisać. Najczęściej wystarczy otworzyć go z innego folderu albo w zwykłym, nieprywatnym oknie." }
+      forgets:"Wszystko działa, tylko nic nie zostanie zapamiętane po zamknięciu. Karty katalogu są bezpieczne: trzyma je plik." }
   };
   function words(){
     var l="";
@@ -224,33 +196,6 @@
       for(var i=0;i<list.length && !WORDS[l];i++) l=String(list[i]||"").toLowerCase().split("-")[0];
     }
     return WORDS[l]||WORDS.en;
-  }
-  // The advice has to follow the cause, not the other way round.
-  function storeAdvice(e, W){
-    var n=String((e&&(e.name||e.code))||""), m=String((e&&e.message)||"");
-    var c=storeContext();
-
-    /* A sandboxed viewer grants no storage and no setting can - the only answer is taking the
-       file out of the viewer. !c.local guards it: Firefox reports origin "null" for every
-       file:// page. An explicit sandbox message is trusted alone - nothing else produces it. */
-    if(/sandbox/i.test(m) || (!c.local && (c.opaque || c.framed))) return W.framed;
-
-    if(/quota|full|exceeded/i.test(n+m)) return W.full;
-
-    /* Served from a site that will not let it store anything. Everything below this point is
-       about local files and would be nonsense here. */
-    if(c.hosted) return W.hosted;
-
-    /* Usually not damage on Windows: Firefox keys storage by exact URL case, the filesystem
-       does not, so etiuda.html against a stored Etiuda.html reads as corruption. Renaming
-       back fixes it outright - lead with that, it costs nothing to try. */
-    if(/corrupt/i.test(n+m)) return W.clash;
-
-    /* Never blame cookies when the browser itself reports them enabled - that reads as nonsense
-       to anyone who checks, and it sends them to a setting that is already correct. */
-    if(/security|denied|access/i.test(n+m)) return c.cookies ? W.policy : W.cookiesOff;
-
-    return W.refused;
   }
   /* WHAT THE BANNER IS ABOUT. Storage that cannot be written is "broken": no Reset, which is the failing operation.
      A first crash is "damaged" and offers Reset. The boot guard's silent repair (layer 2) clears the page's keys and the
@@ -284,27 +229,20 @@
     var err=E_STORE_ERR
       ? String(E_STORE_ERR.name||"Error")+": "+String(E_STORE_ERR.message||"")
       : "";
-    /* Two different problems needing two different answers. If storage itself is broken, a
-       Reset button is a lie - clearing is the very operation that fails - so say what actually
-       fixes it instead of offering a button that cannot work. */
+    /* If storage itself is broken, a Reset button is a lie - clearing is the very operation that
+       fails - so none is offered. */
     var say=document.createElement("p");
     var lead=document.createElement("b");
     lead.textContent=broken ? W.unsaved : W.failed;
     say.appendChild(lead);
     say.appendChild(document.createTextNode(" "+(broken ? W.forgets : kind==="fault" ? W.fault : W.damaged)));
     d.appendChild(say);
-    /* The advice carries its own emphasis, so it is the one piece set as markup; every string in
-       it is this script's own. */
-    if(broken){ var adv=document.createElement("p"); adv.innerHTML=storeAdvice(E_STORE_ERR, W); d.appendChild(adv); }
     [err, msg===STUCK ? W.stuck : msg].forEach(function(line){
       if(!line) return;
       var x=document.createElement("p"); x.className="e-notice-err"; x.textContent=String(line); d.appendChild(x);
     });
     var acts=document.createElement("div");
     acts.className="tour-actions";
-    if(kind==="damaged" && !inHost){
-      var hint=document.createElement("span"); hint.className="e-notice-hint"; hint.innerHTML=W.orHash; acts.appendChild(hint);
-    }
     var hide=document.createElement("button");
     hide.type="button"; hide.className="btn"; hide.id="eRescueHide"; hide.textContent=W.dismiss;
     hide.onclick=function(){ d.remove(); };
@@ -3888,7 +3826,7 @@ details.acc[open]>summary .acc-tw{transform:rotate(90deg)}
 /* COLUMNS THAT PACK, not a grid that aligns: a grid row costs the height of its taller cell
    on both sides, so a short section beside a long one bought empty space and the panel
    outgrew its window. Whole sections only: half of one at a column foot reads as two. */
-/* Six status tiles above the readings. Flat panel, never glass: this strip is read when blur is the fault. */
+/* Five status tiles above the readings. Flat panel, never glass: this strip is read when blur is the fault. */
 .mt-health{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 14px}
 .mt-h{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--panel);
   border:1px solid var(--line);border-radius:var(--radius-sm);font-size:13px;min-width:0}
@@ -3925,7 +3863,7 @@ details.acc[open]>summary .acc-tw{transform:rotate(90deg)}
   .mt-screen.screen-page{padding:6px 16px;gap:4px}
   .mt-screen .screen-head h2{font-size:17px}
   .mt-screen .mt-sub{margin-top:1px;font-size:12px}
-  .mt-health{grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-bottom:4px}
+  .mt-health{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-bottom:4px}
   .mt-h{padding:3px 8px;font-size:11px;gap:6px}
   .mt-h small{font-size:10px}
   .mt-readings{margin:0 0 2px}
@@ -4854,7 +4792,6 @@ body.e-take-drag .modal-card.ed-modal{translate:0 28px;scale:.985}
 .e-notice{left:0;right:0;margin:0 auto;width:min(560px,calc(100vw - 24px));z-index:2147483646}
 .e-notice p{color:var(--bub-ink)}
 .e-notice p.e-notice-err{font:12px var(--mono);color:var(--bub-dim);overflow-wrap:anywhere}
-.e-notice .e-notice-hint{margin-right:auto;font-size:12.5px;color:var(--bub-dim)}
 /* A field on the fill: paper, so what is typed reads as the reader's own. */
 .bub .e-name-inp,.bub .e-proxy-inp,.bub .e-reset-inp,.bub .rw-how{display:block;width:100%;box-sizing:border-box;margin:4px 0 0;padding:7px 9px;
   border:1px solid transparent;border-radius:8px;background:#fff;color:#0f172a;font:13.5px var(--sans)}
