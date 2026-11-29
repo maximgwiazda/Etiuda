@@ -31309,7 +31309,7 @@ What is typed here stays in this browser.`;
     }
     if (ds.state === "working" && ds.seatOn === "own") return ["", t("This account's own licence, on up to three computers.")];
     if (ds.state === "working" && ds.seatOn === "team") {
-      const team = signinTeam(), teamName = team ? team.team : "";
+      const team = signinTeam(), teamName = team ? team.name : "";
       return ["", teamName ? fill2(t("A seat on the team {TEAM}; it renews by itself."), { "{TEAM}": teamName }) : t("A seat on a team; it renews by itself.")];
     }
     if (ds.state === "working" && ds.seatOn === "org") return [

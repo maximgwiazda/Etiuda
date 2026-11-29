@@ -64,7 +64,9 @@ const footOf = html => { const m = String(html || "").match(/<p class="sgn-ft">(
 
 function hostOn(signinObj, opts) {
   const o = opts || {};
-  const leads = o.noTeam ? [] : [{ team: TEAM_NAME, lead: LEAD, removed: false }];
+  /* Moved with the team's name (tests/team-name.mjs): the row's `team` is the team's id and its name is `name`, signed into the team file.
+     It said: [{ team: TEAM_NAME, lead: LEAD, removed: false }], which read the id as the name. */
+  const leads = o.noTeam ? [] : [{ team: "t-0123456789abcdef", name: TEAM_NAME, lead: LEAD, removed: false }];
   storage.lsSet("eAgent", o.name === undefined ? "Ada Lis" : o.name);
   globalThis.window = {
     E_HOST: o.plainBrowser ? undefined : {

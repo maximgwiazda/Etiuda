@@ -31,7 +31,7 @@ const DIR = pathToFileURL(MODS).href + "/";
 const nodeRequire = createRequire(import.meta.url);
 const regStand = nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"));
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const CHECKS = 14, PLANTS = 14;
+const CHECKS = 14, PLANTS = 15;
 const EXPECTED = CHECKS + PLANTS;
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -182,7 +182,8 @@ async function pageScene(lead, lang, mods) {
     return { teams: SET.settingsPageHtml("teams", ""), account: SET.settingsPageHtml("account", ""),
       parts: SG.signinParts(PROFILE).teamName, library: typeof CO.ecTeamSentence === "function" ? CO.ecTeamSentence() : null,
       title: typeof TJ.teamTitle === "function" ? TJ.teamTitle(Object.assign({}, lead)) : null,
-      took: (TJ.teamLeads()[0] || {}).name };
+      took: (TJ.teamLeads()[0] || {}).name,
+      seat: typeof SG.deskDoorLines === "function" ? SG.deskDoorLines({ state: "working", seatOn: "team", now: Date.now() })[1] : "" };
   } finally {
     if (send) send({ leads: [] });
     hooksMod.hooks.render = wasRender;
@@ -192,9 +193,11 @@ async function pageScene(lead, lang, mods) {
 }
 const W = {
   en: { of: "Ada's team", led: "Led by Ada", lib: "Sales desk, led by Ada: everyone on the team works from the same edition.",
-    libNone: "Published by the team's lead; everyone on the team works from the same edition." },
+    libNone: "Published by the team's lead; everyone on the team works from the same edition.",
+    seat: "A seat on the team Sales desk; it renews by itself.", seatNone: "A seat on a team; it renews by itself." },
   pl: { of: "Zespół osoby Ada", led: "Prowadzi Ada", lib: "Sales desk, prowadzi Ada: cały zespół pracuje na tym samym wydaniu.",
-    libNone: "Publikuje je lider zespołu; cały zespół pracuje na tym samym wydaniu." },
+    libNone: "Publikuje je lider zespołu; cały zespół pracuje na tym samym wydaniu.",
+    seat: "Miejsce w zespole: Sales desk; odnawia się samo.", seatNone: "Miejsce w zespole; odnawia się samo." },
 };
 /* The team's own row of the Teams page (the one whose Leave names TEAM), and the label it opens with. */
 const rowOf = h => String(h).split('<div class="set-row">').find(p => p.indexOf('data-leave-team="' + TEAM + '"') >= 0) || "";
@@ -219,6 +222,7 @@ async function pageVerdicts(mods) {
       library: named.library === w.lib && none.library === w.libNone && long.library === w.libNone && ctl.library === w.libNone,
       title: named.title === "Sales desk" && long.title === w.of && ctl.title === w.of,
       took: named.took === "Sales desk" && long.took === undefined && ctl.took === undefined && none.took === undefined,
+      seat: named.seat === w.seat && none.seat === w.seatNone && long.seat === w.seatNone && named.seat.indexOf(TEAM) < 0 && none.seat.indexOf(TEAM) < 0,
     };
   }
   return out;
@@ -291,8 +295,8 @@ try {
     "tn11 Settings' team row names a named team by its name with \"Led by\" its lead beside it, and an unnamed one \"{LEAD}'s team\" as before, English and Polish: " + JSON.stringify({ en: [PV.en.rowNamed, PV.en.rowNone], pl: [PV.pl.rowNamed, PV.pl.rowNone] }));
   check(allOf(PV, "rowBad") && allOf(PV, "escaped") && allOf(PV, "title") && allOf(PV, "took"),
     "tn12 a name past the rule reaching the page is not taken into the page's team rows and shows the team as with none, never the raw string, and a name holding markup is shown escaped: " + JSON.stringify({ en: [PV.en.rowBad, PV.en.escaped, PV.en.title, PV.en.took], pl: [PV.pl.rowBad, PV.pl.escaped, PV.pl.title, PV.pl.took] }));
-  check(allOf(PV, "account"),
-    "tn13 Account's Team row shows the team's name (never its id), \"{LEAD}'s team\" where it has none, the lead beside it: " + JSON.stringify({ en: PV.en.account, pl: PV.pl.account }));
+  check(allOf(PV, "account") && allOf(PV, "seat"),
+    "tn13 Account's Team row shows the team's name (never its id), \"{LEAD}'s team\" where it has none, the lead beside it; the Seat line names the team by its name and never its id: " + JSON.stringify({ en: [PV.en.account, PV.en.seat], pl: [PV.pl.account, PV.pl.seat] }));
   check(allOf(PV, "library"),
     "tn14 the Library's team catalogs say the team's name with its lead, and the sentence as before where the team has none or one past the rule: " + JSON.stringify({ en: PV.en.library, pl: PV.pl.library }));
 
@@ -305,6 +309,7 @@ try {
     ["tnp5", "settings.js", "team-name-lead", l => l.replace("if(named && l.lead)", "if(false)"), async M => { const v = await pageVerdicts({ set: M }); return !allOf(v, "rowNamed"); }],
     ["tnp6", "signin.js", "signin-team-name", l => l.replace("team.name || ", ""), async M => { const v = await pageScene({ lead: "Ada", name: "Sales desk" }, "en", { sg: M }); return v.parts !== "Sales desk"; }],
     ["tnp14", "team-join.js", "team-name-took", l => l.replace("v2TeamNameWhy(l.name)===\"\"", "typeof l.name===\"string\""), async M => { const v = await pageScene({ lead: "Ada", name: "x".repeat(61) }, "en", { tj: M }); return v.took !== undefined; }],
+    ["tnp15", "signin.js", "seat-team-name", l => l.replace("team.name", "team.team"), async M => { const v = await pageScene({ lead: "Ada", name: "Sales desk" }, "en", { sg: M }); return v.seat !== W.en.seat; }],
     ["tnp7", "catalog-offer.js", "library-team-name", l => l.replace("teamNameOf(on[0])", "\"\""), async M => { const v = await pageScene({ lead: "Ada", name: "Sales desk" }, "en", { co: M }); return v.library !== W.en.lib; }],
   ];
   const SHELL_PLANTS = [
