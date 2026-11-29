@@ -24,7 +24,7 @@ E.ensureOutputs();
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ENGINE_URL = "file:///" + path.join(ROOT, "engine", "etiuda.html").replace(/\\/g, "/");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 38;
+const EXPECTED = 40;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -523,6 +523,34 @@ try {
       if (await buildLiftedHtml(file, tag, htmlPath) < 0) return false;
       return !sf17ok(await sf17run("file:///" + htmlPath.replace(/\\/g, "/")));
     }]);
+
+  /* sf18: one Esc hold does one thing. A hold that begins with an editor open closes the editors and stops there: the conversations
+     stay as they were (N6). The key is held as in sf17, to whatever has the focus. */
+  const sf18run = async url => {
+    const { ctx, page } = await sampleDeskPage(browser, { url });
+    const first = await page.evaluate(() => [...document.querySelectorAll("#list .card[data-id]")].slice(0, 1).map(c => c.dataset.id)[0]);
+    await page.evaluate(() => { const p = document.getElementById("pax"); p.value = "Anna"; p.dispatchEvent(new Event("input", { bubbles: true })); addTab(); });
+    await sleep(300);
+    await page.evaluate(id => openCardEditor(id), first);
+    await page.waitForFunction(() => !!document.getElementById("meSave"), { timeout: 10000 });
+    await sleep(250);
+    const start = await page.evaluate(() => ({ editor: !!document.getElementById("meSave"), tabs: document.querySelectorAll("#tabsBar .tab[data-tid]").length }));
+    for (let i = 0; i < 12; i++) { await page.keyboard.down("Escape"); await sleep(70); }
+    await page.keyboard.up("Escape");
+    const end = await page.evaluate(() => ({ editor: !!document.getElementById("meSave") && !document.getElementById("modal").hidden, tabs: document.querySelectorAll("#tabsBar .tab[data-tid]").length }));
+    await ctx.close();
+    return { start, end };
+  };
+  const sf18ok = r => r.start.editor && r.start.tabs === 2 && !r.end.editor && r.end.tabs === 2;
+  {
+    const r = await sf18run();
+    check(sf18ok(r), "sf18a a hold of Esc that begins with an editor open closes the editors and leaves the conversations as they were", r);
+  }
+  domPlants.push(["sf18b lifting plant:hold-yields-to-editors turns sf18a red", async lab => {
+    const htmlPath = path.join(lab, "hold-yields-to-editors.html");
+    if (await buildLiftedHtml("src/modules/keydown.js", "hold-yields-to-editors", htmlPath) < 0) return false;
+    return !sf18ok(await sf18run("file:///" + htmlPath.replace(/\\/g, "/")));
+  }]);
 
   /* sf12c: on a narrow window the row's cells give way as they did: the name keeps its room (the key beside the switch must wrap under it
      where the cell is short, not squeeze the name to nothing). */

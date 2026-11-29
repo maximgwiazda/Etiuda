@@ -5192,6 +5192,17 @@ const CARD_B = {
     check("run-shortcut.js", "1129n6c a short Escape in a screen tab closes none of them",
       () => { start([["dp-a", "Anna"]], "dp-a"); STH.openScreenTab("settings"); RS.runShortcut("escape");
         const r = [STH.screens.join(","), STH.screenOn].join("/"); STH.closeScreenTab("settings"); return eq(r, "settings/settings"); });
+    check("run-shortcut.js", "1129n6e a hold that began with an editor open closes no screen tab and no conversation, however long it goes on; once the key is up the next hold climbs again",
+      () => {
+        start([["dp-a", "Anna"], ["dp-b", "Bartek"]], "dp-b");
+        STH.openScreenTab("settings");
+        T.escapeHoldBegins(true);
+        for (let i = 0; i < 4; i++) RS.runShortcut("escapeHeld");
+        const held = [STH.screens.join(","), strip()].join("|");
+        T.escapeHoldBegins(false);
+        for (let i = 0; i < 4; i++) RS.runShortcut("escapeHeld");
+        return eq([held, STH.screens.length, strip()].join("|"), "settings|dp-a:Anna,dp-b:Bartek|0|dp-a:");
+      });
 
     /* 1022u3 to u5: every Undo bubble that stays can be put away, by its close control and by Escape, and putting it
        away never takes the Undo. The Undo is offered here as any act's is, through offerUndo itself. */
