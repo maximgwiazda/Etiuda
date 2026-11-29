@@ -646,6 +646,12 @@ One headless Chrome on the engine and the fixtures' catalog, twenty-four checks,
 
 The other raised surfaces wear the same ring inside their border, and the old bevel is off: the menus, Quick facts, the opened pill bar and the intent panel peeking over a narrow window; small controls (a pill, a button, the add button, the toast) do not. Each is opened in a launch of its own and read twice: computed style says the ring is painted and the bevel's bright top line is gone (9gr16), and pixels say the right end of the bottom edge, 30 px in, is at least 40 levels brighter than the row 9 px inside it (9gr17; a box off the pixel grid ends between two rows, so the ring is the brightest of the last three). The old look (the ring hidden, the bevel back) is injected in the same launch as the control (9GR17) and must read under 20 and at least 40 below. In light none of them paints the ring and Quick facts keeps its bevel (9gr18), and the small controls paint no ring in dark (9gr19). A click passes through the rings: the centre of a leaf inside a macro, a dialog and those four is hit-tested and must resolve inside the surface and not to it (9gr20); with pointer events given back to all six rings every one reads the surface itself.
 
+## The category bar, hidden and shown
+
+    ETIUDA_FIXTURES=<folder> node tests/pills-toggle.mjs [--toggles n] [--seed n]    npm run pills-toggle, in the node chain, a visual leg
+
+One headless Chrome on the engine and the fixtures' sample catalog, docked, two intents chosen. The menu's Hide categories / Show categories control is pressed in chains of 2, 4 or 6 presses at eight window widths (the bar in two rows, and past two, clipped to two), with gaps from none to past a transition's length, and the settled page is read: no pill's box meets an intent, a card or a header element, the bar is topmost at its pills, the rail's top is the header's foot plus 8, and the glide leaves no translate, no clone, no inline style on the slot. A second part presses the real menu with the real pointer and rests the pointer on a pill. A planted rail under the bar is the control. Written for a desk seen once with the intents drawn over the pills; the default is about 60 presses, and 1000 presses found nothing. `--toggles 1000` is the hunt.
+
 ## The intent rail on the ground
 
     ETIUDA_FIXTURES=<folder> node tests/rail-ground.mjs    npm run rail-ground, in the node chain
