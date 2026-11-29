@@ -6427,6 +6427,10 @@ async function takeInvite(text, name, leave) {
   const stays = inviteStays(parsed.team);
   if (stays) return Object.assign({}, joinView(), { refused: stays });
   if (held.length && leave !== true) return Object.assign({}, joinView(), { refused: "on-team" }); /* plant:one-team-refuse */
+  /* A request to a team held that the relay has accepted is withdrawn by the leave, and the join record carries that withdrawal, which this join would replace: refused first, the desk still on its team. */
+  const owed = held.length > 0 && !!teamJoin && held.indexOf(teamJoin.team) >= 0 && !!(teamJoin.invite && teamJoin.invite.relay) && teamJoin.invite.relay.withdrawn !== true
+    && (teamJoin.invite.relay.withdrawing === true || inviteAccepted(teamJoin));
+  if (owed) return Object.assign({}, joinView(), { refused: "leaving" }); /* plant:one-team-wait */
   const me = branchIdentity();
   if (!me) return Object.assign({}, joinView(), { refused: "unread" });
   let ask = null;
@@ -6442,19 +6446,18 @@ async function takeInvite(text, name, leave) {
     ask.stranded = stranded;
     const old = relayChannel;
     held.forEach(t => forgetLead(t, true)); /* plant:one-team-leave */
-    if (stranded) forgetLead(parsed.team, true);
-    /* The leave stops its channel on the shell's next turn (relaySoon); the request waits for that, and for the old channel's last cycle. */
-    await new Promise(r => setTimeout(r, 0));
-    if (old && old !== relayChannel) await old.stop().catch(() => {});
-    const now = inviteDoor(parsed) || inviteSettled(parsed.team, parsed.lead);
-    if (now) {
-      if (askKept(ask)) { try { unlinkOwn(ask.file); } catch { /* gone */ } }
-      return Object.assign({}, joinView(), { refused: now });
+    /* Only the left-behind lead of this very team shares its mirror with the old channel, so only its leave waits; another team's leave awaits nothing, and nothing can turn between the leave and the join. */
+    if (stranded) {
+      forgetLead(parsed.team, true);
+      /* The leave stops its channel on the shell's next turn (relaySoon); the request waits for that, and for the old channel's last cycle. */
+      await new Promise(r => setTimeout(r, 0));
+      if (old && old !== relayChannel) await old.stop().catch(() => {});
+      const now = inviteDoor(parsed) || inviteSettled(parsed.team, parsed.lead);
+      if (now) {
+        if (askKept(ask)) { try { unlinkOwn(ask.file); } catch { /* gone */ } }
+        return Object.assign({}, joinView(), { refused: now });
+      }
     }
-    /* A request to the old team still being taken back at its relay is kept by the join record, which this join would replace. */
-    const owed = held.length && teamJoin && teamJoin.team !== parsed.team && teamJoin.invite && teamJoin.invite.relay && teamJoin.invite.relay.withdrawing === true;
-    if (owed && askKept(ask)) { try { unlinkOwn(ask.file); } catch { /* gone */ } }
-    if (owed) return Object.assign({}, joinView(), { refused: "leaving" }); /* plant:one-team-wait */
   }
   return takeRelayInvite(parsed, name, me, ask);
 }

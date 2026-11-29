@@ -604,7 +604,7 @@ function joinInviteParts(){
       :joinWhy==="policy"?t("The organisation's IT sets this desk's team, so invitations are turned off.")
       :joinWhy==="team-policy"?t("The organisation's IT sets this desk's team, so this desk stays on it. The invitation was not used, and nothing changed.")
       :joinWhy==="on-team"?t("This desk is on another team, and keeps to one team at a time. The invitation was not used, and nothing changed.")
-      :joinWhy==="leaving"?t("This desk has left its old team and is still taking back its request to it. Once that is done, open this invitation again.")
+      :joinWhy==="leaving"?t("This desk's request to its current team has not been taken back at the relay yet. Once it has, open this invitation again.")
       :joinWhy==="waiting"?t("This invitation waits until Etiuda can read what the organisation's IT set for this computer. Nothing is lost: it can be used again then.")
       :t("This invitation cannot be read, so nothing was changed."),
     body:"", acts:[["back",t("Cancel")]]};
