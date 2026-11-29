@@ -33,7 +33,7 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const nodeRequire = createRequire(import.meta.url);
-const EXPECTED = 35;
+const EXPECTED = 37; /* 35 and 19x with its plants (one team at a time) */
 
 let asserted = 0, failed = 0, skipped = 0;
 function check(ok, line) {
@@ -1667,6 +1667,7 @@ const PIN_KEEPERS = {
   leadForPause: "reads a pause, which only stops",
   relayRingAt: "any kept pin on the relay believes no ring", forkChain: "says a fork, trusting nothing",
   storeSetAside: "keeps the floors under kept pins",
+  otherTeamsHeld: "lists every kept pin but an invitation's own, which the yes leaves first",
 };
 /* Each lists the kept pins to choose among them, so it must take each through pinTrusted: deskRoster the rosters whose desks'
    files are handed on (any kept pin narrows that). */
@@ -1865,6 +1866,66 @@ function leadsAfterLetGo(shell) {
     let p = [];
     try { p = src ? leadsAfterLetGo(src) : ["the plant is not on exactly one line"]; } catch (e) { p = ["harness: " + e.message]; }
     check(!!src && p.length > 0, "19w lifting plant:leads-pin-gone turns 19w red: " + (p.join("; ") || "still green"));
+  }
+}
+
+/* 19x: A DESK WHOSE TEAM MACHINE POLICY HOLDS STAYS ON IT. An invitation from the policy's own lead to another team would have the
+   desk leave the first, and a leave policy holds cannot be made (19p's Leave), so the read, the link and the yes refuse in the policy's
+   word before anything is written, and the pin and the desk's file stand. The control, no policy, offers the leave: the invitation names
+   the team the desk is on. Lifting each of the three deciding lines turns it red. */
+const STAYS = "The organisation's IT sets this desk's team, so this desk stays on it. The invitation was not used, and nothing changed.";
+const STAYS_PL = "Zespół tego stanowiska ustawia dział IT organizacji, więc stanowisko w nim zostaje. Zaproszenia nie użyto i nic się nie zmieniło.";
+async function staysOnPolicyTeam(shell) {
+  const problems = [];
+  const T1 = "t-" + hex(8), T2 = "t-" + hex(8), F = path.join(LAB, "w19x-folder");
+  fs.mkdirSync(F, { recursive: true });
+  const doc = { team: T2, secret: hex(16), lead: { keyId: HEX, public: HEX, name: "Lamp lead" },
+    relay: { rt: hex(16), url: "https://etiuda.dev/relay/v1", token: hex(32), inv: hex(16) } };
+  const packed = Buffer.from(JSON.stringify(doc)).toString("base64url"), text = "etiuda-join:" + packed, link = "etiuda:join#" + packed;
+  const run = async (what, registry, held) => {
+    const name = "w19x-" + (trustDesks++);
+    const desk = { keys: { eCatalogFolder: F, eUiLang: "en" }, teamPins: { [T1]: { keyId: "quay", public: HEX } },
+      teamPinFrom: { [T1]: "invite" }, teamShown: { [T1]: { lead: "Old lead" } } };
+    const L = asWindows(() => loadDesk(name, desk, standInReg(registry, 65001), shell)), D = Object.assign({}, L, L.api);
+    try {
+      const read = asWindows(() => D.peek("readInvite(" + JSON.stringify(text) + ")"));
+      const linked = asWindows(() => D.peek("acceptLink(" + JSON.stringify(link) + ")"));
+      const took = await asWindows(() => D.peek("takeInvite(" + JSON.stringify(text) + ", 'Ola', false)"));
+      const env = D.envelope();
+      const kept = Object.keys(env.teamPins || {}).join(",") === T1 && !fs.existsSync(path.join(D.ud, "relay", doc.relay.rt));
+      const said = D.said.some(l => l.indexOf(STAYS) >= 0 && l.indexOf(STAYS_PL) >= 0);
+      const got = held
+        ? { read: read.refused || (read.offer ? "offered" : "nothing"), link: linked && linked.refused === STAYS ? "its sentence" : JSON.stringify(linked && (linked.refused || linked.confirm)).slice(0, 40),
+            took: took.refused || "taken", said: said, kept: kept }
+        : { read: read.offer && read.offer.onTeam ? "offered, naming the team" : (read.refused || "nothing"), link: linked && linked.confirm === true ? "its confirm" : "none",
+            took: took.refused || "taken", said: said, kept: kept };
+      const want = held ? { read: "team-policy", link: "its sentence", took: "team-policy", said: true, kept: true }
+        : { read: "offered, naming the team", link: "its confirm", took: "on-team", said: false, kept: true };
+      const off = Object.keys(want).filter(k => got[k] !== want[k]);
+      if (off.length) problems.push(what + ": " + off.map(k => k + " " + JSON.stringify(got[k])).join(", "));
+    } catch (e) { problems.push(what + ": " + (e && e.message)); }
+    finally { D.peek("typeof joinPolicyAgain !== 'undefined' && joinPolicyAgain && clearTimeout(joinPolicyAgain)"); }
+  };
+  await run("a policy naming the lead of the team the desk is on", { rows: [["LeadKey", "REG_SZ", HEX]] }, true);
+  await run("the control, no policy", null, false);
+  return problems;
+}
+{
+  let problems = [];
+  try { problems = await staysOnPolicyTeam(null); } catch (e) { problems.push("harness: " + ((e && e.stack) || e)); }
+  check(problems.length === 0, "19x an invitation from the policy's own lead to another team is refused in the policy's word, at the read, at the link and at the yes,"
+    + " the pin and the desk's file standing, and with no policy it offers the leave, naming the team: " + (problems.join("; ") || "refused three ways, the control offers"));
+  if (PLANTS_OFF) skip("19x lifting each of one-team-policy, one-team-read-stays and link-stays turns 19x red (ETIUDA_PLANTS=off)");
+  else {
+    const lifts = [];
+    for (const [name, line] of [["one-team-policy", "  return \"\";"], ["one-team-read-stays", "  void 0;"], ["link-stays", "  void 0;"]]) {
+      const src = liftPlant(SHELL, name, line);
+      if (!src) { lifts.push(name + " not on exactly one line"); continue; }
+      let p = [];
+      try { p = await staysOnPolicyTeam(src); } catch (e) { p = ["harness: " + e.message]; }
+      if (!p.length) lifts.push(name + " lifted and 19x still green");
+    }
+    check(lifts.length === 0, "19x lifting each of one-team-policy, one-team-read-stays and link-stays, alone, turns 19x red: " + (lifts.join("; ") || "each red"));
   }
 }
 

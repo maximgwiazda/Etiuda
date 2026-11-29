@@ -23,7 +23,7 @@ const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 const MAIN = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 240;
+const EXPECTED = 260;
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-store-shell-"));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -48,6 +48,11 @@ const MS_CLIENT = "00001111-aaaa-2222-bbbb-333344445555", G_CLIENT = "0000111122
 const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.appdata";
 /* Google's ID token names the account by its address (email), never preferred_username. */
 const G_EMAIL = "person@example.test";
+/* Graph's token for the picture, answered for a code whose request asked User.Read. */
+const PICTURE_TOKEN = "stand-in-graph-picture-token";
+/* A one-pixel PNG and the smallest JPEG head, as the providers' picture bytes. */
+const PNG_1 = Buffer.from("89504e470d0a1a0a0000000d4948445200000001000000010806000000" + "1f15c4890000000d49444154789c6360000002000154a24f5f0000000049454e44ae426082", "hex");
+const JPEG_1 = Buffer.concat([Buffer.from("ffd8ffe000104a46494600010100000100010000", "hex"), Buffer.alloc(32, 0), Buffer.from("ffd9", "hex")]);
 const DRIVE_FILES = "https://www.googleapis.com/drive/v3/files", DRIVE_UPLOAD = "https://www.googleapis.com/upload/drive/v3/files";
 const STAGING = "https://etiuda.dev/licence-staging/v1/";
 const SPKI = Buffer.from("302a300506032b6570032100", "hex");
@@ -88,7 +93,7 @@ function worldOf(o) {
   const opt = o || {};
   const R = S.relayEnv({ roots: K.ROOTS, limits: opt.limits });
   R.clock.now = Date.now();
-  const w = { R, grantDown: !!opt.grantDown, access: "stand-in-folder-token-" + crypto.randomBytes(12).toString("hex"), forms: [], service: [], relay: [], graph: [], other: [], relayAt: [], file: null, codes: {}, drive: { files: [], calls: [] } };
+  const w = { R, grantDown: !!opt.grantDown, access: "stand-in-folder-token-" + crypto.randomBytes(12).toString("hex"), forms: [], service: [], relay: [], graph: [], pictures: [], other: [], relayAt: [], file: null, codes: {}, drive: { files: [], calls: [] } };
   const json = (status, o) => new Response(Buffer.from(JSON.stringify(o)), { status, headers: { "content-type": "application/json" } });
   const GRAPH = "https://graph.microsoft.com/v1.0/me/drive/special/approot", FILE = GRAPH + ":/etiuda-store.json:/content";
   w.fetch = async (url, init) => {
@@ -102,7 +107,8 @@ function worldOf(o) {
         const c = w.codes[form.get("code")], now = Date.now();
         if (!c) return json(400, { error: "invalid_grant" });
         return json(200, Object.assign({ token_type: "Bearer", id_token: jwt({ iss: "https://login.microsoftonline.com/" + TID + "/v2.0", tid: TID, aud: MS_CLIENT, sub: c.sub || SUB, nonce: c.nonce,
-          preferred_username: "person@example.test", exp: Math.floor(now / 1000) + 3600 }), access_token: c.folder ? w.access : "stand-in-graph-token-not-the-folder", expires_in: 3600 }, c.folder ? {} : { refresh_token: "rt-first" }));
+          preferred_username: "person@example.test", exp: Math.floor(now / 1000) + 3600 }), access_token: c.folder ? w.access : c.picture ? PICTURE_TOKEN : "stand-in-graph-token-not-the-folder", expires_in: 3600 },
+          c.picture && !c.folder ? { scope: "openid profile email User.Read" } : {}, c.folder ? {} : { refresh_token: "rt-first" }));
       }
       /* An outage at the token address: every refresh (w.tokenDown), or only one asking the folder's scope (w.folderDown). */
       const folderAsked = /Files\.ReadWrite\.AppFolder/.test(new URLSearchParams(body).get("scope") || "");
@@ -126,11 +132,11 @@ function worldOf(o) {
         if (w.tokenDown) return json(w.tokenDown, { error: "temporarily_unavailable" });
         if (form.get("refresh_token") !== "rt-google") return json(400, { error: "invalid_grant" });
         return json(200, { access_token: w.googleFolder ? w.access : "stand-in-google-token-not-the-folder", expires_in: 3599, scope: w.googleFolder ? "openid " + DRIVE_SCOPE : "openid",
-          token_type: "Bearer", id_token: jwt({ iss: "https://accounts.google.com", aud: G_CLIENT, sub: SUB, exp: Math.floor(now / 1000) + 3600 }) });
+          token_type: "Bearer", id_token: jwt(Object.assign({ iss: "https://accounts.google.com", aud: G_CLIENT, sub: SUB, exp: Math.floor(now / 1000) + 3600 }, w.googlePicture ? { picture: w.googlePicture } : {})) });
       }
       const c = w.codes[form.get("code")];
       if (!c) return json(400, { error: "invalid_grant" });
-      return json(200, Object.assign({ token_type: "Bearer", id_token: jwt({ iss: "https://accounts.google.com", aud: G_CLIENT, sub: c.sub || SUB, email: G_EMAIL, nonce: c.nonce, exp: Math.floor(now / 1000) + 3600 }),
+      return json(200, Object.assign({ token_type: "Bearer", id_token: jwt(Object.assign({ iss: "https://accounts.google.com", aud: G_CLIENT, sub: c.sub || SUB, email: G_EMAIL, nonce: c.nonce, exp: Math.floor(now / 1000) + 3600 }, w.googlePicture ? { picture: w.googlePicture } : {})),
         scope: c.folder ? "openid " + DRIVE_SCOPE : "openid", access_token: c.folder ? c.access || w.access : "stand-in-google-token-not-the-folder", expires_in: 3600 }, c.noRefresh ? {} : { refresh_token: "rt-google" }));
     }
     if (u === STAGING + "signin/desk") {
@@ -180,6 +186,33 @@ function worldOf(o) {
       const res = await W.fetch(new Request("https://relay.test/relay/v1/" + u.slice("https://etiuda.dev/relay/v1/".length), { method, headers, body: raw && raw.length ? raw : undefined, duplex: "half" }), R.env);
       return new Response(Buffer.from(await res.arrayBuffer()), { status: res.status, headers: res.headers });
     }
+    /* Graph's photo (404 where the account has none, w.msPhoto its bytes) and Google's picture host (w.googleBytes), each call kept. */
+    if (u === "https://graph.microsoft.com/v1.0/me/photos/96x96/$value") {
+      w.pictures.push(method + " " + u + " " + String(headers.authorization || ""));
+      if (headers.authorization !== "Bearer " + PICTURE_TOKEN) return json(401, { error: { code: "InvalidAuthenticationToken" } });
+      return w.msPhoto ? new Response(w.msPhoto, { status: 200, headers: { "content-type": "image/jpeg" } }) : json(404, { error: { code: "ImageNotFound" } });
+    }
+    if (u.startsWith("https://lh3.googleusercontent.com/")) {
+      w.pictures.push(method + " " + u + " " + String(headers.authorization || ""));
+      /* A redirect elsewhere: followed only where the request lets it (w.googleRedirect names where). */
+      if (w.googleRedirect) {
+        if (init && init.redirect === "error") throw new TypeError("redirect mode is set to error");
+        w.pictures.push("GET " + w.googleRedirect + " ");
+        return new Response(w.googleBytes, { status: 200, headers: { "content-type": "image/png" } });
+      }
+      /* w.googleStream bytes in 64 KiB pieces, a PNG's head first; w.pulled counts what was read. */
+      if (w.googleStream) {
+        let n = 0;
+        w.pulled = 0;
+        return new Response(new ReadableStream({ pull(c) {
+          if (n >= w.googleStream) { c.close(); return; }
+          const piece = new Uint8Array(65536);
+          if (n === 0) piece.set(PNG_1.subarray(0, 16));
+          n += piece.length; w.pulled = n; c.enqueue(piece);
+        } }), { status: 200, headers: { "content-type": "image/png" } });
+      }
+      return w.googleBytes ? new Response(w.googleBytes, { status: 200, headers: { "content-type": "image/png" } }) : json(404, {});
+    }
     if (u.startsWith(GRAPH)) {
       w.graph.push(method + " " + u.slice(GRAPH.length) + " " + String(headers.authorization || ""));
       if (headers.authorization !== "Bearer " + w.access) return json(401, { error: { code: "InvalidAuthenticationToken" } });
@@ -201,6 +234,8 @@ function worldOf(o) {
     if (u.startsWith(DRIVE_FILES) || u.startsWith(DRIVE_UPLOAD)) {
       w.drive.calls.push(method + " " + u.replace("https://www.googleapis.com", "").replace(/\?.*$/, "") + " " + (headers.authorization === "Bearer " + w.access ? "folder" : "other"));
       if (headers.authorization !== "Bearer " + w.access) return json(401, { error: { code: 401, errors: [{ reason: "authError" }] } });
+      /* Drive switched off for the client's project, as Google answers it (w.driveRefuse names the reason). */
+      if (w.driveRefuse) return json(403, { error: { code: 403, errors: [{ reason: w.driveRefuse }] } });
       const byId = id => w.drive.files.find(f => f.id === id);
       if (method === "GET" && u.startsWith(DRIVE_FILES + "?spaces=appDataFolder")) {
         const name = /name = '([^']+)'/.exec(decodeURIComponent(u.split("&q=")[1] || ""));
@@ -227,7 +262,7 @@ function worldOf(o) {
 /* ---- the shell, evaluated whole: `src` is shell/main.js's text or a planted copy of it ---- */
 /* What the leg reads from main.js, appended to its text; a name main.js lacks comes back undefined, so its leg fails alone. */
 const TAIL_NAMES = ["storeView", "storeRoom", "storeSetNow", "storeAnswerNow", "storeSetAsideDir", "storeSyncFolder", "storeState", "storeTokenTake", "signinRun", "signinRenew", "signinIo", "signinRenewNow", "signinServiceAsk", "storeServiceAt", "storeOnFor", "storeTurn", "branchIdentity", "signinState", "patchDesk", "storeForget", "signinLandingHtml", "signinListen",
-  "signinOutNow", "storeLeaveNow", "storeSyncApply", "storeSyncSoon", "storeSyncLocal", "deskSyncedTell", "storeTokenFor", "catalogRevSlot", "persistDeskEnvelope"];
+  "signinOutNow", "storeLeaveNow", "storeSyncApply", "storeSyncSoon", "storeSyncLocal", "deskSyncedTell", "storeTokenFor", "catalogRevSlot", "persistDeskEnvelope", "signinView", "signinPictureTake", "signinSave"];
 const TAIL_STATE = ["storeNow", "storeAccess", "storeFlight", "storeLeaveFlight", "SIGNIN_SERVICE", "SIGNOUT_SERVICE", "STORE_RELAY", "SIGNIN_PROVIDERS", "storeSyncing", "storeConsentFlight", "storeSyncTimer", "storeSyncPristine", "storeAgainTimer", "catalogRevs", "teamPins", "storeOffAfter"];
 const TAIL = "\n__test.T = {" + TAIL_NAMES.map(n => n + ": typeof " + n + " === \"undefined\" ? undefined : " + n).join(", ")
   + ", setJoin: v => { teamJoin = v; }, setShown: (t, v) => { teamShown[t] = v; }, setPolicyText: v => { joinPolicyRead = joinPolicyFacts(String(v)); if (typeof joinPolicyReadAt !== \"undefined\") { joinPolicyReadAt = Date.now(); joinPolicyAskedAt = Date.now(); joinPolicyAsking = true; } }, setWindow: v => { theWindow = v; }, get: () => ({" + TAIL_STATE.map(n => n + ": typeof " + n + " === \"undefined\" ? undefined : " + n).join(", ") + "}) };";
@@ -299,7 +334,7 @@ async function requests(T, p, on) {
 }
 function todayUrl(T, p, url) {
   const known = T.get().SIGNIN_PROVIDERS[p.id], q = new URL(url).searchParams;
-  const fields = { client_id: p.clientId, response_type: "code", redirect_uri: "http://127.0.0.1:49152", scope: known.scope, state: q.get("state"), nonce: q.get("nonce"),
+  const fields = { client_id: p.clientId, response_type: "code", redirect_uri: "http://127.0.0.1:49152", scope: known.scope + (p.id === "microsoft" ? " User.Read" : ""), state: q.get("state"), nonce: q.get("nonce"),
     code_challenge: q.get("code_challenge"), code_challenge_method: "S256" };
   return known.authorize + "?" + new URLSearchParams(Object.assign(fields, known.extra)).toString();
 }
@@ -315,7 +350,7 @@ async function scopesOnScene(src) {
   const scopeOf = u => new URL(u).searchParams.get("scope"), formScope = f => new URLSearchParams(f).get("scope");
   const policy = { plain: T.storeOnFor(null, false).on, managedUnset: T.storeOnFor({ managed: { type: "dword", value: "1" } }, false).on,
     managedOn: T.storeOnFor({ managed: { type: "dword", value: "1" }, personalstore: { type: "REG_SZ", value: "on" } }, false).on, personOff: T.storeOnFor(null, true).on };
-  const ok = scopeOf(m.url) === "openid profile email offline_access" && formScope(m.form) === "openid profile email offline_access Files.ReadWrite.AppFolder"
+  const ok = scopeOf(m.url) === "openid profile email offline_access User.Read" && formScope(m.form) === "openid profile email offline_access Files.ReadWrite.AppFolder"
     && scopeOf(gg.url) === "openid email profile" && formScope(gg.form) === null && gg.form === todayForm(T, g)
     && T.signinIo({ loop: null }).store === false && policy.plain === true && policy.managedUnset === false && policy.managedOn === true && policy.personOff === false;
   return { ok, detail: brief({ ms: scopeOf(m.url), msRefresh: formScope(m.form), google: scopeOf(gg.url), googleRefresh: formScope(gg.form), ioStore: T.signinIo({ loop: null }).store, policy }) };
@@ -1698,7 +1733,8 @@ async function switchMidLookScene(src) {
    the loopback's landing to ask the folder alone; a refusal, or an administrator's approval needed, leaves the desk signed in and says
    "consent" once; a renewal asks the folder quietly and never opens a browser. The browser is a stand-in over real HTTP to the loopback. */
 const MS_AUTH = "https://login.microsoftonline.com/common/oauth2/v2.0/authorize";
-const TODAY_MS = "openid profile email offline_access", TODAY_REFRESH = "openid profile email offline_access", FOLDER_ALONE = "openid Files.ReadWrite.AppFolder";
+/* Before the account's picture TODAY_MS was "openid profile email offline_access". */
+const TODAY_MS = "openid profile email offline_access User.Read", TODAY_REFRESH = "openid profile email offline_access", FOLDER_ALONE = "openid Files.ReadWrite.AppFolder";
 const labOf = () => ({ service: STAGING, clientIds: { microsoft: MS_CLIENT, google: G_CLIENT }, root: rawPub(LAB_ROOT.publicKey) });
 function loopGet(port, at) {
   return new Promise(resolve => {
@@ -1724,8 +1760,11 @@ function browserOf(world, mode) {
   const answer = (q, folder) => {
     const asks = /Files\.ReadWrite\.AppFolder|drive\.appdata/.test(q.get("scope") || "");
     if (asks && mode.refuse) return mode.refuse;
+    if (mode.refuseAll) return mode.refuseAll;
+    if (mode.refusePicture && (q.get("scope") || "").split(" ").indexOf("User.Read") >= 0) return mode.refusePicture;
     const code = "code-" + (++codeN) + "-" + crypto.randomBytes(6).toString("hex");
-    world.codes[code] = { nonce: q.get("nonce"), folder: (folder || asks) && !mode.untick, sub: mode.sub, access: mode.access, noRefresh: mode.noRefresh };
+    world.codes[code] = { nonce: q.get("nonce"), folder: (folder || asks) && !mode.untick, sub: mode.sub, access: mode.access, noRefresh: mode.noRefresh,
+      picture: (q.get("scope") || "").split(" ").indexOf("User.Read") >= 0 };
     return "code=" + code;
   };
   b.go = async url => {
@@ -1738,7 +1777,7 @@ function browserOf(world, mode) {
       b.urls.push(r.location);
       const q2 = new URL(r.location).searchParams;
       if (mode.holdFolder) { b.atFolder = true; await mode.holdFolder; }
-      r = await loopGet(port, "/?" + answer(q2, true) + "&state=" + encodeURIComponent(q2.get("state")));
+      r = await loopGet(port, "/?" + answer(q2, false) + "&state=" + encodeURIComponent(q2.get("state")));
       if (r.status === 303) r = await loopGet(port, r.location);
       b.again.push(await loopGet(port, "/?code=again&state=" + encodeURIComponent(q2.get("state"))));
     }
@@ -1752,6 +1791,7 @@ async function signinFlow(src, mode) {
   const world = worldOf({ refuseFolder: mode.quiet !== true });
   world.folderDelay = mode.folderDelay || 0;
   world.noOffer = mode.noOffer === true;
+  if (mode.world) Object.assign(world, mode.world);
   if (Array.isArray(mode.log)) { const real = world.fetch; world.fetch = (u, init) => { mode.log.push({ method: String(init && init.method || "GET"), url: String(u), body: init && init.body != null ? Buffer.from(init.body).toString("utf8") : "" }); return real(u, init); }; }
   const b = browserOf(world, mode);
   const shell = boot(src, { world, lab: labOf(), store: mode.store, policyText: mode.policyText, browser: u => { setTimeout(() => { b.last = b.go(u).catch(() => {}); }, 5); } });
@@ -1808,8 +1848,8 @@ async function noOfferScene(src) {
   const turned = await T.storeTurn();
   const ended = { wasOn, offerKept: T.signinState().held.storeOffer === true, turned: turned === null || turned === undefined, row: T.storeView().shown === true, graphAfter: w.graph.length - graphBefore };
   const none = x => x.folderForms === 0 && x.graph === 0 && x.drive === 0 && !x.file && x.grants === 0 && !x.look && !x.row && x.scopes.length === 1;
-  const ok = none(out.microsoft) && out.microsoft.scopes[0] === "openid profile email offline_access" && none(out.google) && out.google.scopes[0] === "openid email profile"
-    && out["microsoft+offer"].scopes[0] === "openid profile email offline_access" && out["google+offer"].scopes[0] === "openid email profile"
+  const ok = none(out.microsoft) && out.microsoft.scopes[0] === TODAY_MS && none(out.google) && out.google.scopes[0] === "openid email profile"
+    && out["microsoft+offer"].scopes[0] === TODAY_MS && out["google+offer"].scopes[0] === "openid email profile"
     && (out["microsoft+offer"].folderForms > 0 || out["microsoft+offer"].scopes.length === 2) && out["google+offer"].scopes[1] === "openid " + DRIVE_SCOPE
     && ended.wasOn && !ended.offerKept && !ended.row && ended.graphAfter === 0;
   return { ok, detail: brief({ out, ended }) };
@@ -1843,6 +1883,146 @@ async function googleOnceScene(src) {
     && second.length === 1 && second[0] === "openid email profile " + DRIVE_SCOPE && !!now && now.state === "on" && folderCalls > 0
     && !!ended.held && ended.storeHeard === undefined;
   return { ok, detail: brief({ first, out: { held: out.held, storeHeard: out.storeHeard }, back: back.storeHeard, second, now: now && now.state, folderCalls, ended: ended.storeHeard }) };
+}
+
+/* (n3) DRIVE SWITCHED OFF FOR ETIUDA IS ASKED AGAIN AT EVERY RENEWAL: the words for "app" promise a try at each start and about once a
+   day; the renewal runs at each start and daily (desk-signin's renewDaily, dsp25), and this holds that every renewal looks at Drive again:
+   two renewals with Drive refusing (accessNotConfigured) each ask Drive and say "app", and the renewal after Drive is switched on opens. */
+async function driveAppAgainScene(src) {
+  const r = await signinFlow(src, { provider: "google", quiet: true });
+  const T = r.shell.T, w = r.world;
+  w.googleFolder = true;
+  w.driveRefuse = "accessNotConfigured";
+  const looks = [];
+  for (let i = 0; i < 3; i++) {
+    if (i === 2) w.driveRefuse = "";
+    const before = w.drive.calls.length;
+    await T.signinRenewNow();
+    if (T.get().storeFlight) await T.get().storeFlight;
+    const now = T.get().storeNow;
+    looks.push({ drive: w.drive.calls.length - before, look: now ? now.state + "/" + (now.why || "") : "none" });
+  }
+  const ok = looks[0].drive > 0 && looks[0].look === "unavailable/app" && looks[1].drive > 0 && looks[1].look === "unavailable/app" && looks[2].drive > 0 && looks[2].look === "on/";
+  return { ok, detail: brief(looks) };
+}
+
+/* (pic) THE ACCOUNT'S PICTURE: Microsoft's first request asks User.Read, and once seated the shell asks Graph's /me/photos/96x96 with that
+   token alone and shows the bytes as a data: address, kept on the computer; no photo (404) leaves the initial, nothing said. Google's is
+   fetched from the address its ID token names on lh3.googleusercontent.com, again only when a renewal names a new one, never from another
+   host, and bytes that are no image are not kept. A sign out forgets it. Nothing but the request leaves for either. */
+async function pictureScene(src) {
+  const waitFor = async (T, fn) => { for (let i = 0; i < 100 && !fn(); i++) await new Promise(a => setTimeout(a, 20)); return fn(); };
+  const out = {};
+  const m = await signinFlow(src, { provider: "microsoft", quiet: true, world: { msPhoto: JPEG_1 } });
+  const mT = m.shell.T;
+  await waitFor(mT, () => !!mT.signinView().picture);
+  const kept = (() => { try { return JSON.parse(fs.readFileSync(path.join(m.shell.UD, "account-picture.json"), "utf8")); } catch { return {}; } })();
+  out.ms = { scope: m.qs[0] && m.qs[0].get("scope"), calls: m.world.pictures.slice(), picture: mT.signinView().picture === "data:image/jpeg;base64," + JPEG_1.toString("base64"), file: kept.url === "data:image/jpeg;base64," + JPEG_1.toString("base64") };
+  /* Microsoft waits for the next sign-in: a renewal asks Graph nothing. */
+  await mT.signinRenewNow();
+  await new Promise(a => setTimeout(a, 120));
+  out.ms.renewCalls = m.world.pictures.length;
+  mT.signinOutNow();
+  out.ms.afterOut = mT.signinView().picture || "";
+  /* The bytes themselves leave the computer's keeping, not only the view. */
+  out.ms.fileAfterOut = (() => { try { return JSON.parse(fs.readFileSync(path.join(m.shell.UD, "account-picture.json"), "utf8")).url || ""; } catch { return ""; } })();
+  /* A photo removed at Microsoft: the next fetch answers 404, and the kept picture goes, so the initial shows. */
+  const none = await signinFlow(src, { provider: "microsoft", quiet: true, world: { msPhoto: JPEG_1 } });
+  await waitFor(none.shell.T, () => !!none.shell.T.signinView().picture);
+  none.world.msPhoto = null;
+  const gone = await none.shell.T.signinPictureTake("microsoft", { pictureToken: PICTURE_TOKEN });
+  out.msNone = { calls: none.world.pictures.length, gone, picture: none.shell.T.signinView().picture || "" };
+  const PIC = "https://lh3.googleusercontent.com/a/stand-in-picture=s96-c";
+  const g = await signinFlow(src, { provider: "google", quiet: true, world: { googlePicture: PIC, googleBytes: PNG_1 } });
+  const gT = g.shell.T, gw = g.world;
+  await waitFor(gT, () => !!gT.signinView().picture);
+  out.g = { calls: gw.pictures.slice(), picture: gT.signinView().picture === "data:image/png;base64," + PNG_1.toString("base64") };
+  const renew = async () => { await gT.signinRenewNow(); await new Promise(a => setTimeout(a, 120)); };
+  await renew();
+  out.g.sameAgain = gw.pictures.length;
+  gw.googlePicture = "https://elsewhere.example/a/picture.png";
+  await renew();
+  out.g.otherHost = gw.pictures.length;
+  gw.googlePicture = PIC + "-new";
+  gw.googleBytes = Buffer.from("<html>not a picture</html>");
+  await renew();
+  out.g.notImage = { calls: gw.pictures.length, stillOld: gT.signinView().picture === "data:image/png;base64," + PNG_1.toString("base64") };
+  gw.googlePicture = PIC + "-newer";
+  gw.googleBytes = Buffer.concat([PNG_1, Buffer.from([0])]);
+  await renew();
+  out.g.newOne = { calls: gw.pictures.length, picture: gT.signinView().picture === "data:image/png;base64," + Buffer.concat([PNG_1, Buffer.from([0])]).toString("base64") };
+  /* Another account seated on this desk is shown none of the last one's. */
+  seatAnother(gT, gw, gT.signinState().held, "sub-of-another-person");
+  out.g.otherAccount = gT.signinView().picture || "";
+  /* An account signed in before its token named a picture: the next start's renewal, whose token names one, fetches it once. */
+  const g2 = await signinFlow(src, { provider: "google", quiet: true, world: { googleBytes: PNG_1 } });
+  const g2T = g2.shell.T;
+  await new Promise(a => setTimeout(a, 120));
+  const beforeStart = g2.world.pictures.length;
+  g2.world.googlePicture = PIC;
+  await g2T.signinRenewNow();
+  await waitFor(g2T, () => !!g2T.signinView().picture);
+  out.gStart = { before: beforeStart, after: g2.world.pictures.length, picture: g2T.signinView().picture === "data:image/png;base64," + PNG_1.toString("base64") };
+  /* A redirect from the picture's address is never followed. */
+  const g3 = await signinFlow(src, { provider: "google", quiet: true, world: { googlePicture: PIC, googleBytes: PNG_1, googleRedirect: "https://elsewhere.example/p.png" } });
+  await new Promise(a => setTimeout(a, 150));
+  out.gRedirect = { calls: g3.world.pictures.slice(), picture: g3.shell.T.signinView().picture || "" };
+  /* An answer far over the cap is read no further than the cap, and nothing is kept. */
+  const g4 = await signinFlow(src, { provider: "google", quiet: true, world: { googlePicture: PIC, googleStream: 1024 * 1024 } });
+  await new Promise(a => setTimeout(a, 250));
+  out.gCap = { pulled: g4.world.pulled, picture: g4.shell.T.signinView().picture || "" };
+  const ok = out.ms.scope === TODAY_MS && out.ms.calls.length === 1 && out.ms.calls[0] === "GET https://graph.microsoft.com/v1.0/me/photos/96x96/$value Bearer " + PICTURE_TOKEN
+    && out.ms.picture && out.ms.file && out.ms.afterOut === "" && out.ms.fileAfterOut === "" && out.ms.renewCalls === 1
+    && out.msNone.calls === 2 && out.msNone.gone === true && out.msNone.picture === ""
+    && out.g.otherAccount === "" && out.gStart.before === 0 && out.gStart.after === 1 && out.gStart.picture
+    && out.gRedirect.calls.length === 1 && out.gRedirect.picture === "" && out.gCap.picture === "" && out.gCap.pulled > 0 && out.gCap.pulled <= 256 * 1024 + 2 * 65536
+    && out.g.calls.length === 1 && out.g.calls[0] === "GET " + PIC + " " && out.g.picture && out.g.sameAgain === 1 && out.g.otherHost === 1
+    && out.g.notImage.calls === 2 && out.g.notImage.stillOld && out.g.newOne.calls === 3 && out.g.newOne.picture
+    && m.world.other.length === 0 && gw.other.length === 0;
+  return { ok, detail: brief(out) };
+}
+
+/* (picr) MICROSOFT REFUSING THE PICTURE'S SCOPE: a first sign-in refused for its consent (AADSTS65001, consent_required) is asked once
+   more without User.Read in the same window, seats the person with the initial and no Graph call, and the desk remembers it in signin.json,
+   signed out and after a restart, so the next sign-in asks no User.Read. Every request refused: two requests and the refusal, never a
+   third. The person's own decline (AADSTS65004) is not asked again. */
+async function pictureRefusedScene(src) {
+  const BEFORE = "openid profile email offline_access";
+  const REFUSE = "error=consent_required&error_description=" + encodeURIComponent("AADSTS65001: The user or administrator has not consented to use the application.");
+  const out = {};
+  const r = await signinFlow(src, { provider: "microsoft", quiet: true, refusePicture: REFUSE, world: { msPhoto: JPEG_1 } });
+  const T = r.shell.T, file = () => { try { return JSON.parse(fs.readFileSync(path.join(r.shell.UD, "signin.json"), "utf8")); } catch { return {}; } };
+  await new Promise(a => setTimeout(a, 150));
+  const held = T.signinState().held;
+  out.first = { scopes: r.qs.map(q => q.get("scope")), seat: !!(held && held.cert), said: r.view.said, page: seatPage(r.page), photo: r.world.pictures.length, picture: T.signinView().picture || "", kept: file().pictureOff > Date.now() - 60000 };
+  T.signinOutNow();
+  out.keptOut = file().pictureOff > 0;
+  const n = r.b.urls.length, pages = r.b.pages.length;
+  r.shell.ipc.on["etiuda:signin-click"](r.e, "microsoft");
+  await r.shell.ipc.handle["etiuda:signin"](r.e, "microsoft");
+  for (let i = 0; i < 400 && r.b.pages.length === pages; i++) await new Promise(a => setTimeout(a, 25));
+  out.again = r.b.urls.slice(n).map(u => new URL(u).searchParams.get("scope"));
+  out.restart = boot(src, { ud: r.shell.UD, world: worldOf({}), lab: labOf() }).T.signinState().pictureOff > 0;
+  /* After thirty days the desk asks User.Read once more: refused again, it falls back silently and the date is renewed. */
+  T.signinState().pictureOff = Date.now() - 31 * 24 * 60 * 60 * 1000;
+  T.signinSave();
+  T.signinOutNow();
+  const n2 = r.b.urls.length, pages2 = r.b.pages.length;
+  r.shell.ipc.on["etiuda:signin-click"](r.e, "microsoft");
+  const viewExpired = await r.shell.ipc.handle["etiuda:signin"](r.e, "microsoft");
+  for (let i = 0; i < 400 && r.b.pages.length === pages2; i++) await new Promise(a => setTimeout(a, 25));
+  const heldExpired = T.signinState().held;
+  out.expired = { scopes: r.b.urls.slice(n2).map(u => new URL(u).searchParams.get("scope")), said: viewExpired.said, seat: !!(heldExpired && heldExpired.cert), renewed: file().pictureOff > Date.now() - 60000 };
+  const all = await signinFlow(src, { provider: "microsoft", quiet: true, refuseAll: REFUSE });
+  out.all = { scopes: all.qs.map(q => q.get("scope")), said: all.view.said, seat: !!(all.held && all.held.cert) };
+  const cancel = await signinFlow(src, { provider: "microsoft", quiet: true, refusePicture: "error=access_denied&error_description=" + encodeURIComponent("AADSTS65004: User declined to consent to access the app.") });
+  out.cancel = { scopes: cancel.qs.map(q => q.get("scope")), said: cancel.view.said };
+  const ok = out.first.scopes.join("|") === TODAY_MS + "|" + BEFORE && out.first.seat && out.first.said === "signin-done" && out.first.page && out.first.photo === 0
+    && out.first.picture === "" && out.first.kept && out.keptOut && out.again.join("|") === BEFORE && out.restart
+    && out.expired.scopes.join("|") === TODAY_MS + "|" + BEFORE && out.expired.said === "signin-done" && out.expired.seat && out.expired.renewed
+    && out.all.scopes.join("|") === TODAY_MS + "|" + BEFORE && out.all.said === "signin-notallowed" && !out.all.seat
+    && out.cancel.scopes.length === 1 && out.cancel.said === "signin-cancelled";
+  return { ok, detail: brief(out) };
 }
 
 /* (n1) WITHOUT THE OFFER THE SHELL'S OWN HANDLERS REFUSE: the account question's answer and the switch are refused by the shell itself,
@@ -3082,6 +3262,10 @@ const LEGS = [
   ["z14", rowToldScene, "a merge keeping a version tells the page; a renewal that lost its refresh token reads as a refused sign-in; the first of two overlapping looks ending leaves the row saying a look runs"],
   ["n0b", closedScene, "with no store offered, each provider's first sign-in and renewal send what abc58e9f sent, request for request and field for field (tests/fixtures/closed-desk-requests.json), only the random and timed fields normalised, nothing sent anywhere else"],
   ["n2", googleOnceScene, "Google asks the account once: the folder asked apart names the account just signed in (its email, no prompt), so no second account choice; a sign out keeps the offer heard, read back at a restart; the next Google sign-in asks the folder with the sign-in, one request, its token opening the store; an answer without the offer forgets it"],
+  ["n3", driveAppAgainScene, "Drive switched off for Etiuda (app) is asked again at every renewal, each start and daily: two renewals with Drive refusing each ask Drive and say app, and the renewal after it is switched on opens"],
+  ["pic", pictureScene, "the account's picture: Microsoft's first request asks User.Read and the seat fetches Graph's /me/photos/96x96 with that token alone, shown as data and kept; no photo leaves the initial; Google's fetched from its token's lh3.googleusercontent.com address, again only for a new one, never another host, never bytes that are no image; a sign out forgets it"],
+  /* picr, before the thirty days: "Microsoft refusing the picture's scope for its consent: asked once more without User.Read in the same window, seated with the initial, no Graph call, remembered in signin.json signed out and after a restart so the next sign-in asks none; every request refused gives two requests and the refusal, never a third; the person's own decline is not asked again" */
+  ["picr", pictureRefusedScene, "Microsoft refusing the picture's scope for its consent: asked once more without User.Read in the same window, seated with the initial, no Graph call, remembered in signin.json with its date, signed out and after a restart, so a sign-in within thirty days asks none and one after asks User.Read once more, falls back silently and renews the date; every request refused gives two requests and the refusal, never a third; the person's own decline is not asked again"],
   ["n1", noOfferHandlersScene, "without the offer the shell refuses the account question's answer and the switch itself: nothing set aside, the catalog and desk.json as they were, store.json unchanged"],
   ["n0", noOfferScene, "no store offered by the service: each provider's sign-in asks what it asked before sync, one request, nothing after the seat, no folder scope, no app-folder call, no key file, no grant, no look, no row; with the offer both ask the folder apart; a renewal without the offer ends it"],
   ["z7", signoutToldScene, "a sign out tells the page the store's state, so an account question left open closes, the row it reads not shown"],
@@ -3231,6 +3415,23 @@ const PLANTS = [
   ["n1", swap("  if (!storeOffered()) return { ok: false, choice: \"\", folder: \"\", view: storeView() }; /* plant:answer-offer */\n", ""), "the answer taken without the offer, so Start sets the desk aside"],
   ["n1", swap("  if (!storeOffered()) return storeView(); /* plant:set-offer */\n", ""), "the switch moved without the offer"],
   ["x6m", swap(" await Promise.race([look, new Promise(", " void Promise.race([look, new Promise("), "It is mine answered before the look, so the page says Syncing now whatever the look finds"],
+  ["pic", swap("  const picture = !access && !noPicture && p.id === \"microsoft\" ? \" User.Read\" : \"\"; /* plant:picture-scope */", "  const picture = \"\"; /* plant:picture-scope */"), "Microsoft's first request asks no User.Read, so Graph's photo is never asked"],
+  ["pic", swap("  return k && who && k.who === who && k.provider === held.provider ? k.url : \"\"; /* plant:picture-who */", "  return k ? k.url : \"\"; /* plant:picture-who */"), "another account seated shown the last one's picture"],
+  ["pic", swap("    if (res.status === 404 && provider === \"microsoft\") {", "    if (false) {"), "a photo removed at Microsoft kept on the desk"],
+  ["pic", swap("redirect: \"error\", cache: \"no-store\", credentials: \"omit\" }; /* plant:picture-redirect */", "redirect: \"follow\", cache: \"no-store\", credentials: \"omit\" }; /* plant:picture-redirect */"), "a redirect from the picture's address followed elsewhere"],
+  ["pic", swap("    if (n > PICTURE_MAX) {", "    if (false) {"), "an answer over the cap read whole and kept"],
+  ["pic", swap("  if (r.idToken && s.held && typeof signinPictureTake === \"function\") signinPictureTake(s.held.provider, { idToken: r.idToken }).catch(() => false); /* plant:picture-renew */\n", ""), "an account signed in before its picture never fetched at a later start"],
+  ["picr", swap("    if (!back.ok && typeof signinPictureRefused === \"function\" && signinPictureRefused(p, pending, query) && typeof loop.onward === \"function\") {", "    if (false) {"), "a sign-in refused for the picture's scope left refused"],
+  ["picr", swap("      const again = signinAuthorize(p, loop.port, deskKey, io.rand, access, folder, true);", "      const again = signinAuthorize(p, loop.port, deskKey, io.rand, access, folder, false);"), "the second request asks User.Read again and is refused again"],
+  ["picr", swap("      if (got.pictureDropped) { signinState().pictureOff = Date.now(); signinSave(); } /* plant:picture-off-keep */\n", ""), "the refusal not remembered, so the next sign-in asks User.Read again"],
+  ["picr", swap("  if (Number.isSafeInteger(d.pictureOff) && d.pictureOff > 0) out.pictureOff = d.pictureOff; /* plant:picture-off-file */\n", ""), "the refusal not read back at a start"],
+  ["picr", swap("  io.pictureOff = st.pictureOff > 0 && Date.now() - st.pictureOff < PICTURE_OFF_MS; /* plant:picture-off-read */", "  io.pictureOff = st.pictureOff > 0; /* plant:picture-off-read */"), "the refusal kept for ever, so an organisation that approves User.Read later never shows the picture"],
+  ["pic", swap("const PICTURE_GOOGLE = /^https:\\/\\/lh3\\.googleusercontent\\.com\\/", "const PICTURE_GOOGLE = /^https:\\/\\/[a-z0-9.-]+\\/"), "Google's picture fetched from any host its token names"],
+  ["pic", swap("      if (!url || (k && k.who === who && k.source === url)) return false; /* plant:picture-new-only */", "      if (!url) return false; /* plant:picture-new-only */"), "Google's picture fetched again at every renewal"],
+  ["pic", swap("  if (typeof signinPictureKeep === \"function\") signinPictureKeep(null); /* plant:picture-forget-leave */\n", ""), "the picture kept after a sign out"],
+  ["pic", swap("    const type = bytes ? signinPictureType(bytes) : \"\"; /* plant:picture-type */", "    const type = bytes ? \"png\" : \"\"; /* plant:picture-type */"), "bytes that are no image kept as a picture"],
+  ["pic", swap("registered: st.registered === true }), picture ? { picture: picture } : {});", "registered: st.registered === true }), {});"), "the view carries no picture, so the desk shows the initial"],
+  ["n3", swap(" storeTurn(); } /* plant:store-renew */\n", " } /* plant:store-renew */\n"), "the look taken out of the renewal, so Drive switched off is never asked again"],
   ["n2", swap("  io.folderFirst = p.id === \"google\" && storeOn() && signinStoreHeard(st); /* plant:folder-first */", "  io.folderFirst = false; /* plant:folder-first */"), "Google's folder asked apart whatever the desk has heard, two consents"],
   ["n2", swap(" : typeof c.email === \"string\" ? c.email : \"\"; /* plant:folder-hint-email */", " : \"\"; /* plant:folder-hint-email */"), "Google's folder request naming no account, so Google asks for the account again"],
   ["n2", swap("  if (s.held) s.storeHeard = s.held.storeOffer === true; /* plant:heard-leave */\n", ""), "a sign out forgets the offer heard"],

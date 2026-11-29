@@ -50,6 +50,13 @@ const MODEL_PIN = Object.freeze({
   name: "embeddinggemma-2-" + SHIPPED,
   files: Object.freeze(WIDTHS[SHIPPED].concat(TOKENIZER)),
 });
+/* What Settings tells a person about the model, from the model's own card at the pinned commit and third-party.txt. The text
+   part alone is shipped, so `parameters` is the card's text model. `bytes` is the pinned files' sum, never typed. */
+const MODEL_FACTS = Object.freeze({
+  name: "EmbeddingGemma 2", maker: "Google DeepMind", licence: "Apache 2.0", bits: 4, converted: "2026-11-09",
+  parameters: "270M", languages: "100+",
+  bytes: MODEL_PIN.files.reduce((n, f) => n + f.size, 0),
+});
 
 /* Every file of `pin` in `dir`, read once and hashed as read: {problem: null, bytes: {name: Buffer}} when all are whole,
    else {problem: {why, name}}, why being "absent", "size" or "checksum". The size is read before anything else, so a
@@ -272,7 +279,7 @@ function cacheKeep(entries, keep) {
 }
 
 module.exports = {
-  EMBED_PROMPT, EMBED_MAX_TOKENS, EMBED_LIMIT, MODEL_PIN, pinRead, pinProblem, pinPresent, passageRows, passagesKey, unit, nearest,
+  EMBED_PROMPT, EMBED_MAX_TOKENS, EMBED_LIMIT, MODEL_PIN, MODEL_FACTS, pinRead, pinProblem, pinPresent, passageRows, passagesKey, unit, nearest,
   SEARCH_QUERY_PROMPT, SEARCH_STYLE, SEARCH_MIN_ALNUM, SEARCH_CACHE_KEEP, searchAlnumLen, catalogHashOf, searchCacheKey,
   orderSurfaces, packSearchCache, unpackSearchCache, searchCacheFits, SEARCH_DIM, cacheKeep
 };

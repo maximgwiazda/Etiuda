@@ -27,7 +27,7 @@ const UI_LANG = fs.readFileSync(path.join(ROOT, "src", "modules", "ui-lang.js"),
 const SETTINGS_SRC = fs.readFileSync(path.join(ROOT, "src", "modules", "settings.js"), "utf8");
 const ENGINE_URL = "file:///" + path.join(ROOT, "engine", "etiuda.html").replace(/\\/g, "/");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 45;
+const EXPECTED = 48;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -553,6 +553,29 @@ try {
     await ctx.close();
   }
 
+  /* an5p: the account's picture, where the shell's view carries one, stands where the initial stood, on the account button and on the
+     account card; a picture that is not a data: image is never drawn, and the initial stays. */
+  const PIC = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+  const pictureOn = async (url, picture) => {
+    const { ctx, page } = await launchDeskPage(browser, Object.assign(url ? { url } : {}, {
+      desk: { eUiLang: "en", eAgent: "Marek Z.", eAgentAuto: "typed", eAccountName: "Marek Zieliński", eAgentNoteSeen: "1" }, signin: { picture } }));
+    await sleep(250);
+    const btn = await page.evaluate(() => { const i = document.querySelector("#signinBtn .sgn-av img"), av = document.querySelector("#signinBtn .sgn-av");
+      return { src: i ? i.getAttribute("src") : "", text: av ? av.textContent : "", w: i ? Math.round(i.getBoundingClientRect().width) : 0 }; });
+    await page.evaluate(() => { hooks.openSettings("account"); });
+    await sleep(350);
+    const card = await page.evaluate(() => { const i = document.querySelector(".sgn-top .sgn-av img"), av = document.querySelector(".sgn-top .sgn-av");
+      return { src: i ? i.getAttribute("src") : "", text: av ? av.textContent : "", w: i ? Math.round(i.getBoundingClientRect().width) : 0 }; });
+    await ctx.close();
+    return { btn, card };
+  };
+  {
+    const on = await pictureOn("", PIC), off = await pictureOn("", "https://lh3.googleusercontent.com/a/not-a-data-address");
+    check(on.btn.src === PIC && on.btn.text === "" && on.btn.w === 22 && on.card.src === PIC && on.card.w === 44
+      && off.btn.src === "" && off.btn.text === "M" && off.card.src === "" && off.card.text === "M",
+      "an5p the account's picture stands where the initial stood, on the account button (22 px) and the account card (44 px); a picture that is not a data: image is never drawn, the initial stays", { on, off });
+  }
+
   /* Part 4: Plants for 1, 2, 5, and 6 */
   const shellPlants = [
     ["an4a plant agent-name-fill turns sign-in fill red", () => {
@@ -682,6 +705,15 @@ try {
     }],
   ];
 
+  for (const [tag, mod, what] of [["avatar-picture", "src/modules/signin.js", "the initial drawn whatever picture the view carries"],
+    ["read-picture", "src/modules/signin.js", "the page keeps no picture from the shell's view"]]) {
+    domPlants.push(["an5p lifting plant:" + tag + " turns an5p red (" + what + ")", async lab => {
+      const htmlPath = path.join(lab, "picture-" + tag + ".html");
+      if (await buildLiftedHtml(mod, tag, htmlPath) < 0) return false;
+      const r = await pictureOn("file:///" + htmlPath.replace(/\\/g, "/"), PIC);
+      return r.btn.src !== PIC || r.card.src !== PIC;
+    }]);
+  }
   domPlants.push(["an5l lifting plant:account-name-heading puts the reply name back in the heading", async lab => {
     const htmlPath = path.join(lab, "account-heading.html");
     if (await buildLiftedHtml("src/modules/signin.js", "account-name-heading", htmlPath) < 0) return false;

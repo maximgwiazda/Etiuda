@@ -1390,6 +1390,8 @@ body.pills-off.pills-peek .pills-slot{display:block}
   background:color-mix(in srgb,var(--accent) 24%,var(--panel));color:var(--ink);font:700 10px/1 var(--sans)}
 .sgn-av.l{width:44px;height:44px;font-size:15px}
 .sgn-av .ic{width:58%;height:58%}
+.sgn-av.pic{background:none}
+.sgn-av.pic img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
 .sgn-av.off::after{content:"";position:absolute;right:-2px;bottom:-2px;width:8px;height:8px;border-radius:50%;border:2px solid var(--dim);background:var(--panel)}
 .sgn-panel{position:absolute;right:0;top:calc(100% + 8px);z-index:86;width:min(372px,calc(100vw - 28px));padding:14px;
   border:1px solid var(--line);border-radius:12px;background:var(--panel-raised,var(--panel));box-shadow:var(--bevel),var(--shadow-pop);
@@ -4157,13 +4159,39 @@ body.e-first-signin .stage>.dotfield{content-visibility:hidden}
 .sx-keys{display:inline-flex;gap:4px}
 .sx-keys kbd{font:600 12px var(--sans);padding:3px 8px;border-bottom-width:2px;border-radius:5px;background:var(--panel);color:var(--ink)}
 .sx-none{margin:12px 0;color:var(--dim)}
-/* The organisation's model's fields, inside its row in Data and defaults while it is chosen, on a line of their own under
+/* The organisation's model's fields, inside its row on the AI page while it is chosen, on a line of their own under
    the words (settings.js); the values out-specify the settings row's one-field width. */
 .om-fields{flex:1 1 100%;margin-left:42px;display:grid;grid-template-columns:max-content minmax(0,440px);gap:8px 12px;align-items:center;padding:2px 0}
 .om-fields label{font:12.5px var(--sans);color:var(--dim)}
 .set-row .om-fields input[type=text],.set-row .om-fields input[type=password],.set-row .om-fields select{width:100%;max-width:none;min-width:0}
 .om-fields input{cursor:text}
 .om-test{grid-column:2;display:flex;flex-wrap:wrap;align-items:center;gap:10px;font:12.5px var(--sans);color:var(--dim)}
+/* THE AI PAGE'S MODEL CARD: the model's name, maker and state over its facts, the choice of which model ranks beneath, in one card of ruled
+   parts. The page is plain groups, not tiles, so the card keeps its one border. */
+.sx:not(.lm) .sx-card.ai-card,.sx:not(.lm) .sx-block .sx-card.ai-card{display:block;background:var(--panel);border-radius:var(--radius-sm);overflow:hidden;container:aicard/inline-size}
+.ai-model{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 18px;align-items:center;padding:20px 22px 16px}
+.ai-mark{grid-column:1;grid-row:1 / 3;width:46px;height:46px;border-radius:12px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent)}
+.ai-mark .sx-ic{width:24px;height:24px}
+.ai-name{grid-column:2;grid-row:1;font:600 18px/1.25 var(--sans);color:var(--ink)}
+.ai-name small{font-weight:400;color:var(--dim);font-size:14px;margin-left:8px}
+.ai-by{grid-column:2;grid-row:2;font-size:13px;color:var(--dim)}
+.ai-state{grid-column:3;grid-row:1 / 3;justify-self:end;display:inline-flex;align-items:center;gap:7px;padding:5px 12px;border-radius:999px;
+  font:600 12.5px var(--sans);color:var(--ok);background:color-mix(in srgb,var(--ok) 12%,transparent)}
+.ai-state::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.ai-state.off{color:var(--dim);background:color-mix(in srgb,var(--dim) 12%,transparent)}
+.ai-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin:0 -1px -1px 0;border-top:1px solid var(--line)}
+.ai-facts>div{padding:12px 22px;min-width:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+.ai-facts dt{font:600 11px/1.2 var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--dim);margin:0 0 5px}
+.ai-facts dd{margin:0;font-size:13.5px;color:var(--ink);line-height:1.4}
+.ai-gone{padding-top:16px;padding-bottom:16px}
+.ai-card>.set-row{padding-left:22px;padding-right:22px}
+.ai-card>.set-row>.sx-ic{display:none}
+.ai-card .om-fields{margin-left:0}
+@container aicard (max-width:600px){
+  .ai-model{grid-template-columns:auto minmax(0,1fr)}
+  .ai-state{grid-column:1 / -1;grid-row:auto;justify-self:start}
+  .ai-name small{display:block;margin:2px 0 0}
+}
 /* The one page. The rail is a fixed width, so the count follows the window: one column below about
    1000px of the page, two from there, three when the window is wide. A container query on the page
    cannot choose this, because the columns' own width is what the query would measure. At two columns
@@ -8531,7 +8559,7 @@ What is typed here stays in this browser.`;
     "Layout and intent panel": "Układ i panel intencji",
     "How the window is laid out, and the intent panel.": "Układ okna i panel intencji.",
     "What you have made your own on this desk.": "Własne zmiany na tym stanowisku.",
-    "Open Data and defaults": "Otwórz Dane i ustawienia domyślne",
+    "Open Reset defaults": "Otwórz Przywróć domyślne",
     "Content": "Treść",
     "Category": "Kategoria",
     "Linked intents": "Powiązane intencje",
@@ -9221,24 +9249,39 @@ What is typed here stays in this browser.`;
     "Show categories": "Pokaż kategorie",
     "Settings": "Ustawienia",
     "AI": "AI",
-    "Suggest intents with the built-in model": "Propozycje intencji przy użyciu wbudowanego modelu",
+    "The built-in model is not available on this computer.": "Wbudowany model nie jest dostępny na tym komputerze.",
+    "Suggest intents": "Propozycje intencji",
+    "Search by meaning": "Wyszukiwanie według znaczenia",
+    "The model that suggests intents and searches by meaning, and what it does on this computer.": "Model, który proponuje intencje i szuka według znaczenia, oraz to, co robi na tym komputerze.",
+    "Uses": "Zastosowania",
+    "Runs": "Działa",
+    "Does": "Robi",
+    "Switched off": "Wyłączony",
+    "Ready, on this computer": "Gotowy, na tym komputerze",
+    "Ready, at {HOST}": "Gotowy, pod adresem {HOST}",
+    "{N} million": "{N} mln",
+    "{BITS}-bit, {PARAMS} parameters, built into Etiuda": "{BITS}-bitowy, {PARAMS} parametrów, wbudowany w Etiudę",
+    "{MAKER}. Converted for Etiuda on {DATE}.": "{MAKER}. Przekonwertowany dla Etiudy: {DATE}.",
+    "The model runs on this computer's processor.": "Model działa na procesorze tego komputera.",
+    "{SIZE}, inside the installer": "{SIZE}, w instalatorze",
+    "{N}+ languages, English and Polish among them": "Ponad {N} języków, w tym angielski i polski",
+    "Ranks by meaning; writes no text.": "Układa według znaczenia; nie pisze tekstu.",
+    "{SERVICE}, the organisation's own service": "{SERVICE}, usługa własna organizacji",
+    "At {HOST}, not on this computer.": "Pod adresem {HOST}, nie na tym komputerze.",
+    "Every setting back as it ships.": "Każde ustawienie z powrotem takie, jak w nowej instalacji.",
     "Reads the selected message on this computer and suggests the intents it is closest to. Off, suggestions come from matching words.": "Odczytuje zaznaczoną wiadomość na tym komputerze i proponuje najbliższe jej intencje. Wyłączone: propozycje wynikają z dopasowania słów.",
     "The model ranks the suggestions; nothing leaves this computer": "Model ustala kolejność propozycji; nic nie opuszcza tego komputera",
     "Suggestions come from matching words, and the model stays unloaded": "Propozycje wynikają z dopasowania słów, a model nie jest wczytywany",
     "Suggestions from the built-in model": "Propozycje z wbudowanego modelu",
     "Suggestions from matching words": "Propozycje z dopasowania słów",
-    "The model built into Etiuda, which works on this computer alone.": "Model wbudowany w Etiudę, działający wyłącznie na tym komputerze.",
-    "Search by meaning with the built-in model": "Wyszukiwanie według znaczenia przy użyciu wbudowanego modelu",
     "From the third letter typed, the main search adds the cards and intents closest in meaning after those that match the words, ranked by the model on this computer. Off, it matches words only.": "Od trzeciej wpisanej litery główne wyszukiwanie pokazuje, po wynikach pasujących do słów, karty i intencje najbliższe znaczeniem, uporządkowane przez model na tym komputerze. Wyłączone dopasowuje tylko słowa.",
     "Preparing the catalog for search by meaning; word search works meanwhile.": "Trwa przygotowanie katalogu do wyszukiwania według znaczenia; w tym czasie działa wyszukiwanie po słowach.",
     "The model ranks the search beside word matches; nothing leaves this computer": "Model porządkuje wyniki obok dopasowań słów; nic nie opuszcza tego komputera",
     "Off, it matches words only.": "Wyłączone dopasowuje tylko słowa.",
     /* The organisation's model (board 992): the copywriter's words, 2026-11-11, but for the lines marked as placeholders. */
-    "Suggest intents with the organisation's model": "Propozycje intencji przy użyciu modelu organizacji",
     "Sends the selected message, with up to 12 short pieces of the cards being ranked, to the organisation's model at {HOST} and suggests the intents it is closest to. Off, suggestions come from matching words.": "Wysyła zaznaczoną wiadomość, razem z najwyżej 12 krótkimi fragmentami porządkowanych kart, do modelu organizacji pod adresem {HOST} i proponuje najbliższe jej intencje. Wyłączone: propozycje wynikają z dopasowania słów.",
     "The organisation's model ranks the suggestions; the selected message and up to 12 short pieces of the cards are sent to {HOST}.": "Model organizacji ustala kolejność propozycji; zaznaczona wiadomość i najwyżej 12 krótkich fragmentów kart trafiają do {HOST}.",
     "Suggestions from the organisation's model": "Propozycje z modelu organizacji",
-    "Search by meaning with the organisation's model": "Wyszukiwanie według znaczenia przy użyciu modelu organizacji",
     "From the third letter typed, the main search adds the cards and intents closest in meaning after those that match the words, ranked by the organisation's model at {HOST}, to which the search text is sent with up to 12 short pieces of the cards being ranked. Off, it matches words only.": "Od trzeciej wpisanej litery główne wyszukiwanie pokazuje, po wynikach pasujących do słów, karty i intencje najbliższe znaczeniem, uporządkowane przez model organizacji pod adresem {HOST}, do którego trafia tekst wyszukiwania razem z najwyżej 12 krótkimi fragmentami porządkowanych kart. Wyłączone dopasowuje tylko słowa.",
     "The organisation's model ranks the search beside word matches; the search text and up to 12 short pieces of the cards are sent to {HOST}.": "Model organizacji porządkuje wyniki obok dopasowań słów; tekst wyszukiwania i najwyżej 12 krótkich fragmentów kart trafiają do {HOST}.",
     "The model that ranks search and suggestions": "Model, który ustala kolejność wyszukiwania i propozycji",
@@ -9272,8 +9315,8 @@ What is typed here stays in this browser.`;
     "The AI service named in the settings is not one Etiuda knows, so nothing was sent: {NAME}": "Etiuda nie zna usługi AI wskazanej w ustawieniach, więc nic nie zostało wysłane: {NAME}",
     "The AI service's address must be a full https address with no user name, query or fragment, so nothing was sent: {URL}": "Adres usługi AI musi być pełnym adresem https, bez nazwy użytkownika, zapytania i fragmentu, więc nic nie zostało wysłane: {URL}",
     "This computer cannot keep the AI service's key for this account: no keyring is open to seal it, so the key was not kept.": "Na tym komputerze nie da się przechować klucza usługi AI dla tego konta: żaden magazyn kluczy nie jest otwarty, by go zapieczętować, więc klucz nie został zachowany.",
-    "No AI service is set up yet. One is chosen from the Menu, under Settings, then Data and defaults.": "Usługa AI nie jest jeszcze ustawiona. Wybiera się ją z menu, w Ustawieniach, w części Dane i ustawienia domyślne.",
-    "No model is named for the AI service, so nothing was sent. The model is named from the Menu, under Settings, then Data and defaults.": "Dla usługi AI nie wskazano modelu, więc nic nie zostało wysłane. Model wskazuje się z menu, w Ustawieniach, w części Dane i ustawienia domyślne.",
+    "No AI service is set up yet. One is chosen from the Menu, under Settings, then AI.": "Usługa AI nie jest jeszcze ustawiona. Wybiera się ją z menu, w Ustawieniach, w części AI.",
+    "No model is named for the AI service, so nothing was sent. The model is named from the Menu, under Settings, then AI.": "Dla usługi AI nie wskazano modelu, więc nic nie zostało wysłane. Model wskazuje się z menu, w Ustawieniach, w części AI.",
     "The organisation's Group Policy sets the AI service's key, and that key goes only to the address the policy sets or to the service's own, never to an address typed here, so nothing was sent.": "Klucz usługi AI ustawiono w zasadach grupy organizacji, a ten klucz trafia tylko pod adres z tych zasad albo pod własny adres usługi, nigdy pod adres wpisany tutaj, więc nic nie zostało wysłane.",
     "Your organisation has set a key for an AI service without naming the service, so nothing is sent. Its IT department can name it.": "Organizacja ustawiła klucz do usługi AI, ale nie wskazała tej usługi, więc nic nie jest wysyłane. Może ją wskazać dział IT organizacji.",
     "Not sent: the organisation set a key without naming its service.": "Nie wysłano: organizacja ustawiła klucz bez wskazania usługi.",
@@ -9314,7 +9357,6 @@ What is typed here stays in this browser.`;
     "A new catalog from the team's lead": "Nowy katalog od lidera zespołu",
     "{CATALOG} is in the Library, ready to open.": "{CATALOG} jest w Bibliotece i można go otworzyć.",
     "Teams and keys": "Zespoły i klucze",
-    "Data and defaults": "Dane i ustawienia domyślne",
     "About": "O programie",
     "Search settings": "Szukaj w ustawieniach",
     "All settings": "Wszystkie ustawienia",
@@ -9345,7 +9387,7 @@ What is typed here stays in this browser.`;
     "A shortcut can be changed to an F key or a combination with Ctrl or Alt, since keys needed for typing stay with typing; the keys Etiuda itself needs are shown as fixed.": "Skrót można zmienić na klawisz F albo połączenie z Ctrl lub Alt, bo klawisze potrzebne do pisania zostają do pisania; klawisze, których Etiuda potrzebuje sama, są oznaczone jako stałe.",
     "Puts every setting back as it ships. Cards and your edits are not touched.": "Przywraca wszystkie ustawienia do stanu wyjściowego. Karty i własne zmiany zostają bez zmian.",
     "What this computer reports, and ways to set things right.": "Co raportuje ten komputer i jak przywrócić porządek.",
-    "Reset defaults is in Settings, under Data and defaults, and Clear local changes is in the Library, under Catalog & data.": "Przywróć domyślne jest w Ustawieniach, w części Dane i ustawienia domyślne, a Wyczyść zmiany lokalne w Bibliotece, w części Katalog i dane.",
+    "Reset defaults is its own page in Settings, and Clear local changes is in the Library, under Catalog & data.": "Przywróć domyślne to osobna strona w Ustawieniach, a Wyczyść zmiany lokalne jest w Bibliotece, w części Katalog i dane.",
     "Readings": "Odczyty",
     "Last start": "Ostatnie uruchomienie",
     "Last crash": "Ostatnia awaria",
@@ -9563,6 +9605,15 @@ What is typed here stays in this browser.`;
     "If the key the team's lead sees does not match this one, this desk forgets the team's lead and every key kept under it, so nothing new from this team reaches it. The catalog in use stays. Joining again takes a new invitation, which shows the lead's key to compare once more.": "Jeśli klucz widoczny u lidera zespołu nie zgadza się z tym, stanowisko zapomni lidera zespołu i wszystkie klucze przechowywane pod nim, więc nic nowego od tego zespołu już tu nie dotrze. Używany katalog zostaje. Ponowne dołączenie wymaga nowego zaproszenia, które znów pokaże klucz lidera do porównania.",
     "{LEAD}'s team": "Zespół osoby {LEAD}",
     "Leave this team": "Opuść ten zespół",
+    // One team at a time: an invitation opened on a desk already on a team asks to leave it first. Placeholders for the copywriter.
+    "Leave {NAME}'s team and join this team?": "Opuścić zespół osoby {NAME} i dołączyć do tego zespołu?",
+    "Leave this desk's team and join this one?": "Opuścić obecny zespół i dołączyć do tego?",
+    "This desk is on {NAME}'s team, and keeps to one team at a time. It leaves that team first, then joins {LEAD}'s team.": "To stanowisko jest w zespole osoby {NAME} i należy do jednego zespołu naraz. Najpierw opuści tamten zespół, potem dołączy do zespołu osoby {LEAD}.",
+    "This desk is on another team, and keeps to one team at a time. It leaves that team first, then joins {LEAD}'s team.": "To stanowisko jest w innym zespole i należy do jednego zespołu naraz. Najpierw opuści tamten zespół, potem dołączy do zespołu osoby {LEAD}.",
+    "Leave and join": "Opuść i dołącz",
+    "This desk is on another team, and keeps to one team at a time. The invitation was not used, and nothing changed.": "To stanowisko jest w innym zespole i należy do jednego zespołu naraz. Zaproszenia nie użyto i nic się nie zmieniło.",
+    "The organisation's IT sets this desk's team, so this desk stays on it. The invitation was not used, and nothing changed.": "Zespół tego stanowiska ustawia dział IT organizacji, więc stanowisko w nim zostaje. Zaproszenia nie użyto i nic się nie zmieniło.",
+    "This desk has left its old team and is still taking back its request to it. Once that is done, open this invitation again.": "To stanowisko opuściło poprzedni zespół i jeszcze cofa swoją prośbę do niego. Gdy to się skończy, proszę otworzyć to zaproszenie ponownie.",
     // The sign-in (board 980): the copywriter's words.
     "Account": "Konto",
     "Who is signed in on this computer, and your name.": "Kto jest zalogowany na tym komputerze, oraz imię agenta.",
@@ -9695,7 +9746,6 @@ What is typed here stays in this browser.`;
     "the account has no OneDrive": "konto nie ma usługi OneDrive",
     "your organisation has switched off Google Drive for it": "organizacja wyłączyła dla niego Dysk Google",
     "Google Drive is not yet switched on for Etiuda": "Dysk Google nie został jeszcze włączony dla Etiudy",
-    "OneDrive is not yet switched on for Etiuda": "OneDrive nie został jeszcze włączony dla Etiudy",
     "Sync across computers is not available yet: {REASON}. Everything works on this computer as before, and Etiuda tries again each time it opens, and about once a day while it stays open.": "Synchronizacja między komputerami nie jest jeszcze dostępna: {REASON}. Na tym komputerze wszystko działa jak dotąd, a Etiuda spróbuje ponownie przy każdym uruchomieniu i mniej więcej raz na dobę, gdy pozostaje otwarta.",
     "Not available yet: {REASON}. Everything works on this computer as before, and Etiuda tries again each time it opens, and about once a day while it stays open.": "Jeszcze niedostępna: {REASON}. Na tym komputerze wszystko działa jak dotąd, a Etiuda spróbuje ponownie przy każdym uruchomieniu i mniej więcej raz na dobę, gdy pozostaje otwarta.",
     "Turn off sync?": "Wyłączyć synchronizację?",
@@ -12589,6 +12639,8 @@ What is typed here stays in this browser.`;
     E_SEARCH_AI_OFF_KEY: () => E_SEARCH_AI_OFF_KEY,
     TEST_BAND_EN: () => TEST_BAND_EN,
     dispatchTabChord: () => dispatchTabChord,
+    eAiBroken: () => eAiBroken,
+    eAiFacts: () => eAiFacts,
     eAiModel: () => eAiModel,
     eAiOn: () => eAiOn,
     eBranchIdentity: () => eBranchIdentity,
@@ -17664,6 +17716,26 @@ What is typed here stays in this browser.`;
       return false;
     }
   }
+  function eAiFacts() {
+    const h = eHost();
+    if (!h || typeof h.aiState !== "function") return null;
+    try {
+      const st = h.aiState();
+      return st && st.facts && typeof st.facts === "object" ? st.facts : null;
+    } catch (e) {
+      return null;
+    }
+  }
+  function eAiBroken() {
+    const h = eHost();
+    if (!h || typeof h.aiState !== "function") return false;
+    try {
+      const st = h.aiState();
+      return !!(st && st.broken === true);
+    } catch (e) {
+      return false;
+    }
+  }
   function eTellAi() {
     const h = eHost();
     try {
@@ -19100,6 +19172,7 @@ What is typed here stays in this browser.`;
     const offer = s.offer;
     if (offer && offer.link === true && typeof offer.relay === "string" && offer.relay) {
       const heldOffer = { lead: String(offer.lead || ""), team: String(offer.team || ""), relay: String(offer.relay), link: true, left: String(offer.left || "") };
+      if (offer.onTeam && typeof offer.onTeam === "object") heldOffer.onTeam = { lead: String(offer.onTeam.lead || "") };
       if (joinDoorHolds()) {
         pendingInvite = { kind: "link", offer: heldOffer };
         whenJoinDoorOpens(replayPendingInvite);
@@ -19168,6 +19241,15 @@ What is typed here stays in this browser.`;
   function joinDisclosure() {
     return '<div class="e-join-meta">' + esc(t("Once this desk joins, the team's lead can see the catalogs it uses, their content included, and this desk's changes to them. The lead's Studio can take a copy of any of them at any time, without asking here: of a team catalog, one the lead publishes to the team, sealed for the team; of a personal catalog, any other on this desk, sealed for the lead alone. A personal catalog can be marked Private in the Library, under Catalog & data; the lead then sees nothing of it, not even that it is used. The lead's Studio lists this desk by name, unless the organisation turns names off, with the catalog and edition it uses unless that catalog is Private, and the period counted, and goes on listing it if it falls quiet. The desk's own counts go to the lead sealed, none of them from a Private catalog, and Studio shows them in the team's totals.")) + "</div>";
   }
+  function leaveFirstParts(o, body) {
+    const old = o.onTeam.lead;
+    return {
+      title: old ? t("Leave {NAME}'s team and join this team?").split("{NAME}").join(old) : t("Leave this desk's team and join this one?"),
+      line: old ? t("This desk is on {NAME}'s team, and keeps to one team at a time. It leaves that team first, then joins {LEAD}'s team.").split("{NAME}").join(old).split("{LEAD}").join(o.lead) : t("This desk is on another team, and keeps to one team at a time. It leaves that team first, then joins {LEAD}'s team.").split("{LEAD}").join(o.lead),
+      body,
+      acts: [["invite-leave", t("Leave and join"), false], ["back", t("Cancel")]]
+    };
+  }
   function joinInviteParts() {
     if (joinMode === "confirm" && joinOffer) {
       const o = joinOffer;
@@ -19176,12 +19258,9 @@ What is typed here stays in this browser.`;
         const line = t("{LEAD} invites this desk to join the team through {HOST}.").split("{LEAD}").join(o.lead).split("{HOST}").join(o.relay);
         let disc = "";
         disc = joinDisclosure();
-        return {
-          title,
-          line,
-          body: '<div class="e-join-meta">' + esc(t("Lead: {NAME}").split("{NAME}").join(o.lead)) + '</div><div class="e-join-meta">' + esc(t("Team: {TEAM}").split("{TEAM}").join(o.team)) + '</div><div class="e-join-meta">' + esc(t("Relay: {HOST}").split("{HOST}").join(o.relay)) + "</div>" + disc,
-          acts: [["invite", t("Join this team"), false], ["back", t("Cancel")]]
-        };
+        const body = '<div class="e-join-meta">' + esc(t("Lead: {NAME}").split("{NAME}").join(o.lead)) + '</div><div class="e-join-meta">' + esc(t("Team: {TEAM}").split("{TEAM}").join(o.team)) + '</div><div class="e-join-meta">' + esc(t("Relay: {HOST}").split("{HOST}").join(o.relay)) + "</div>" + disc;
+        if (o.onTeam) return leaveFirstParts(o, body);
+        return { title, line, body, acts: [["invite", t("Join this team"), false], ["back", t("Cancel")]] };
       }
     }
     if (joinMode === "refused" && joinWhy === "link" && joinLinkSaid) {
@@ -19190,7 +19269,7 @@ What is typed here stays in this browser.`;
     }
     if (joinMode === "refused") return {
       title: t("Join a team"),
-      line: joinWhy === "relay-mirror" ? t("Etiuda could not make its own copy of the team's files on this computer, so nothing was written. Once the disk has room and Etiuda may write in its folder, Join again; the invitation still works.") : joinWhy === "silent" ? t("This folder could not be reached, so nothing was written.") : joinWhy === "pinned" ? t("This invitation names a team this desk already knows, but with a different lead's key. It was not used, and nothing changed. Tell the team's lead about it.") : joinWhy === "barred" ? t("This invitation names a team whose lead was forgotten on this desk. It was not used, and nothing changed. To join, the team's lead sends a new invitation.") : joinWhy === "policy" ? t("The organisation's IT sets this desk's team, so invitations are turned off.") : joinWhy === "waiting" ? t("This invitation waits until Etiuda can read what the organisation's IT set for this computer. Nothing is lost: it can be used again then.") : t("This invitation cannot be read, so nothing was changed."),
+      line: joinWhy === "relay-mirror" ? t("Etiuda could not make its own copy of the team's files on this computer, so nothing was written. Once the disk has room and Etiuda may write in its folder, Join again; the invitation still works.") : joinWhy === "silent" ? t("This folder could not be reached, so nothing was written.") : joinWhy === "pinned" ? t("This invitation names a team this desk already knows, but with a different lead's key. It was not used, and nothing changed. Tell the team's lead about it.") : joinWhy === "barred" ? t("This invitation names a team whose lead was forgotten on this desk. It was not used, and nothing changed. To join, the team's lead sends a new invitation.") : joinWhy === "policy" ? t("The organisation's IT sets this desk's team, so invitations are turned off.") : joinWhy === "team-policy" ? t("The organisation's IT sets this desk's team, so this desk stays on it. The invitation was not used, and nothing changed.") : joinWhy === "on-team" ? t("This desk is on another team, and keeps to one team at a time. The invitation was not used, and nothing changed.") : joinWhy === "leaving" ? t("This desk has left its old team and is still taking back its request to it. Once that is done, open this invitation again.") : joinWhy === "waiting" ? t("This invitation waits until Etiuda can read what the organisation's IT set for this computer. Nothing is lost: it can be used again then.") : t("This invitation cannot be read, so nothing was changed."),
       body: "",
       acts: [["back", t("Cancel")]]
     };
@@ -19333,7 +19412,7 @@ What is typed here stays in this browser.`;
   }
   function joinAct(act) {
     const j = joinNow && joinNow.join, s = joinNow && joinNow.sealed;
-    if (joinDoorHolds() && (act === "invite" || act === "ask")) return Promise.resolve(null);
+    if (joinDoorHolds() && (act === "invite" || act === "invite-leave" || act === "ask")) return Promise.resolve(null);
     if (act === "back") {
       if (joinOffer && joinOffer.link || joinMode === "refused" && joinWhy === "link")
         return joinAsk("link-no", "", "", () => {
@@ -19342,7 +19421,7 @@ What is typed here stays in this browser.`;
         });
       return Promise.resolve(clearJoinAsk());
     }
-    if (act === "invite") {
+    if (act === "invite" || act === "invite-leave") {
       if (joinMode !== "confirm" || !joinOffer) return Promise.resolve(null);
       const offerTeam = String(joinOffer.team || "");
       const prevTeams = new Set((joinNow && joinNow.leads || []).map((l2) => l2 && l2.team).filter(Boolean));
@@ -19354,7 +19433,7 @@ What is typed here stays in this browser.`;
         else teamContent();
         return v;
       };
-      if (joinOffer.link) return joinAsk("link", "", agentName(), (v) => yesTook(v, "link")).then(afterJoin);
+      if (joinOffer.link) return joinAsk(act === "invite-leave" ? "link-leave" : "link", "", agentName(), (v) => yesTook(v, "link")).then(afterJoin);
       return Promise.resolve(null);
     }
     if (act === "ask") {
@@ -30755,6 +30834,9 @@ What is typed here stays in this browser.`;
       /* The provider's page of the sign-in that waits, only while one does. */
       link: known(o.busy) && typeof o.link === "string" && (/^https:\/\/\S+$/.test(o.link) || o.busy === "lab" && /^http:\/\/127\.0\.0\.1:[0-9]+\/\S*$/.test(o.link)) ? o.link : "",
       keeps: o.keeps !== false,
+      /* The account's picture as the shell keeps it, a data: address alone; "" where none, and the initial shows. */
+      picture: signedIn && typeof o.picture === "string" && o.picture.length <= 6e5 && /^data:image\/(?:jpeg|png|gif|webp);base64,[A-Za-z0-9+\/]+=*$/.test(o.picture) ? o.picture : "",
+      /* plant:read-picture */
       /* The team's relay refused this desk's seat (a licence that follows Entra): "removed" or "renew". */
       relaySeat: signedIn && (o.relaySeat === "removed" || o.relaySeat === "renew") ? o.relaySeat : "",
       /* Signed out, with the service not yet told: the desk's place among the account's three is freed at the next contact. */
@@ -31079,6 +31161,7 @@ What is typed here stays in this browser.`;
     const team = signinTeam();
     return {
       initial: name ? name[0].toUpperCase() : "",
+      picture: v.picture || "",
       name,
       sub: prov ? named(t("Signed in with {PROVIDER}"), "{PROVIDER}", prov) + (v.reached ? "" : " · " + t("service not reached just now")) : "",
       off: !v.reached,
@@ -31446,7 +31529,7 @@ What is typed here stays in this browser.`;
     const out = ds.state !== "waiting";
     const wayOut = out ? '<div class="door-out"><button type="button" class="btn" data-door-save>' + esc(t("Save your own work as files…")) + '</button><p class="sgn-cap">' + esc(t("What this account made here can still be saved as files, in a folder of your choice: its own cards, its edits to a catalog's cards, and the flags it raised. Catalogs themselves are not saved.")) + "</p></div>" : "";
     const p = signinParts(v);
-    const right = signinIdentHtml({ initial: p.initial, name: p.name, sub: p.sub, off: p.off }) + (v.invited && v.invited.length ? signinInvitedHtml(v.invited, signinJoinRefused) : signinJoinRefused ? signinJoinRefusedHtml() : "") + '<div class="sgn-acts door-acts">' + acts + "</div>" + (freed ? "" : note) + '<div class="door-quiet">' + quiet.join("") + "</div>" + wayOut;
+    const right = signinIdentHtml({ initial: p.initial, picture: p.picture, name: p.name, sub: p.sub, off: p.off }) + (v.invited && v.invited.length ? signinInvitedHtml(v.invited, signinJoinRefused) : signinJoinRefused ? signinJoinRefusedHtml() : "") + '<div class="sgn-acts door-acts">' + acts + "</div>" + (freed ? "" : note) + '<div class="door-quiet">' + quiet.join("") + "</div>" + wayOut;
     const left = '<h1 id="fsHeading">' + esc(pair[0]) + '</h1><p class="fs-lede">' + esc(pair[1]) + "</p>";
     return doorScreen(left, right, "");
   }
@@ -31482,7 +31565,7 @@ What is typed here stays in this browser.`;
   function signinDoorOf(v) {
     if (!signinShown(v)) return null;
     const p = signinParts(v), acct = { act: "account", label: t("Account settings") };
-    const ident = { initial: p.initial, name: p.name, sub: p.sub, off: p.off };
+    const ident = { initial: p.initial, picture: p.picture, name: p.name, sub: p.sub, off: p.off };
     if (signinWaiting(v)) return { moment: "policy-waiting", say: signinWaitingWords() };
     if (signinStranded(v)) return { moment: "stranded", say: signinStrandedWords(v) };
     if (v.busy) return {
@@ -31611,12 +31694,13 @@ What is typed here stays in this browser.`;
   function signinProvidersHtml(ids, row2) {
     return '<div class="sgn-provs' + (row2 ? " sgn-row" : "") + '">' + ids.map((id) => '<button type="button" class="sgn-p ' + esc(id) + '" data-e-open="signin" data-e-provider="' + esc(id) + '">' + (LOGO[id] || "") + "<span>" + esc(id === "microsoft" ? t("Sign in with Microsoft") : id === "google" ? t("Sign in with Google") : SIGNIN_NAMES[id]) + "</span></button>").join("") + "</div>";
   }
-  function signinAvatarHtml(initial, off, big) {
+  function signinAvatarHtml(initial, off, big, picture) {
+    if (picture) return '<span class="sgn-av pic' + (big ? " l" : "") + (off ? " off" : "") + '" aria-hidden="true"><img src="' + esc(picture) + '" alt=""></span>';
     return '<span class="sgn-av' + (big ? " l" : "") + (off ? " off" : "") + '" aria-hidden="true">' + (initial ? esc(initial) : ICON_PERSON) + "</span>";
   }
   function signinIdentHtml(ident) {
     const bold = ident.name || ident.sub, under = ident.name ? ident.sub : "";
-    return '<div class="sgn-id">' + signinAvatarHtml(ident.initial, ident.off, true) + "<div><b>" + esc(bold) + "</b>" + (under ? "<small>" + esc(under) + "</small>" : "") + "</div></div>";
+    return '<div class="sgn-id">' + signinAvatarHtml(ident.initial, ident.off, true, ident.picture) + "<div><b>" + esc(bold) + "</b>" + (under ? "<small>" + esc(under) + "</small>" : "") + "</div></div>";
   }
   function signinCopyHtml(act) {
     return '<button type="button" class="btn sgn-copy" data-signin-act="' + esc(act) + '"><span>' + esc(t("Copy")) + "</span><span>" + esc(t("Copied")) + "</span></button>";
@@ -31713,7 +31797,7 @@ What is typed here stays in this browser.`;
     const p = signinParts(v), word = t("Sign in");
     btn.classList.toggle("on", signinOpen || !!v.busy);
     if (v.signedIn) {
-      btn.innerHTML = signinAvatarHtml(p.initial, p.off, false);
+      btn.innerHTML = signinAvatarHtml(p.initial, p.off, false, p.picture);
       btn.setAttribute("aria-label", t("Account"));
       btn.title = t("Account");
     } else {
@@ -32003,7 +32087,7 @@ What is typed here stays in this browser.`;
   }
   function syncWhyWords(why, provider) {
     if (why === "no-drive") return provider === "google" ? t("your organisation has switched off Google Drive for it") : t("the account has no OneDrive");
-    if (why === "app") return provider === "google" ? t("Google Drive is not yet switched on for Etiuda") : t("OneDrive is not yet switched on for Etiuda");
+    if (why === "app") return t("Google Drive is not yet switched on for Etiuda");
     if (why === "full") return t("the account's storage is full");
     if (why === "consent") return t("your organisation has not allowed it; its IT department decides");
     if (why === "") return t("this computer cannot keep it locked for this Windows account");
@@ -36487,7 +36571,7 @@ What is typed here stays in this browser.`;
     const cp = $q("#mtCopy");
     if (cp) cp.onclick = () => copy(mtReportText(), "Report copied");
   }
-  var MT_MOVED = "Reset defaults is in Settings, under Data and defaults, and Clear local changes is in the Library, under Catalog & data.";
+  var MT_MOVED = "Reset defaults is its own page in Settings, and Clear local changes is in the Library, under Catalog & data.";
   var mtOn = "health";
   var mtPages = () => [
     { key: "health", icon: "health", name: t("Health") },
@@ -36638,7 +36722,7 @@ What is typed here stays in this browser.`;
   }
   function mtShellHtml() {
     const pages = mtPages(), page = pages.filter((p) => p.key === mtOn)[0] || pages[0];
-    return '<div class="sx lm lm-mt mt-screen" data-page="' + esc(page.key) + '"><div class="lm-split"><nav class="sx-nav" aria-label="' + esc(t("Maintenance")) + '"><h1>' + esc(t("Maintenance")) + '</h1><div class="sx-secs" id="mtSecs">' + mtNavHtml() + '</div><div class="sx-foot"><button type="button" class="sx-maint" id="mtCopy" title="' + esc(t("Copy the report: counts and environment only, never your content")) + '">' + lmIcon("statistics") + esc(t("Copy report")) + '</button></div></nav><div class="sx-page" id="mtPage"><div class="sx-crumb">' + esc(t("Maintenance")) + '</div><h2 id="mtTitle" data-i18n-skip>' + esc(page.name) + '</h2><p class="lede" id="mtLede" data-i18n-skip>' + esc(page.key === "health" ? "" : mtLede()[page.key] || "") + "</p>" + mtMaintBody() + mtResetRow() + '<p class="mt-moved sx-note" id="mtMoved">' + esc(t(MT_MOVED)) + ' <button type="button" class="btn" id="mtOpenData">' + esc(t("Open Data and defaults")) + "</button></p></div></div></div>";
+    return '<div class="sx lm lm-mt mt-screen" data-page="' + esc(page.key) + '"><div class="lm-split"><nav class="sx-nav" aria-label="' + esc(t("Maintenance")) + '"><h1>' + esc(t("Maintenance")) + '</h1><div class="sx-secs" id="mtSecs">' + mtNavHtml() + '</div><div class="sx-foot"><button type="button" class="sx-maint" id="mtCopy" title="' + esc(t("Copy the report: counts and environment only, never your content")) + '">' + lmIcon("statistics") + esc(t("Copy report")) + '</button></div></nav><div class="sx-page" id="mtPage"><div class="sx-crumb">' + esc(t("Maintenance")) + '</div><h2 id="mtTitle" data-i18n-skip>' + esc(page.name) + '</h2><p class="lede" id="mtLede" data-i18n-skip>' + esc(page.key === "health" ? "" : mtLede()[page.key] || "") + "</p>" + mtMaintBody() + mtResetRow() + '<p class="mt-moved sx-note" id="mtMoved">' + esc(t(MT_MOVED)) + ' <button type="button" class="btn" id="mtOpenData">' + esc(t("Open Reset defaults")) + "</button></p></div></div></div>";
   }
   function wireMtShell(root) {
     if (!root || typeof root.querySelectorAll !== "function") return;
@@ -36665,7 +36749,7 @@ What is typed here stays in this browser.`;
     });
     const data = root.querySelector("#mtOpenData");
     if (data) data.onclick = () => {
-      if (typeof hooks.openSettings === "function") hooks.openSettings("data");
+      if (typeof hooks.openSettings === "function") hooks.openSettings("reset");
     };
     const reset = root.querySelector("#mtReset");
     if (reset) reset.onclick = () => openResetConfirm();
@@ -42640,7 +42724,7 @@ What is typed here stays in this browser.`;
     const p = signinParts(v), choosing = signinChoosingNow();
     if (v.signedIn && !choosing) {
       const keeps = signinKeepsAccount(v);
-      let h2 = '<div class="sgn-top"><div class="sgn-top-row">' + signinIdentHtml({ initial: p.initial, name: p.name, sub: p.sub, off: p.off }) + (keeps ? "" : '<span class="sgn-acts"><button type="button" class="btn" data-signin-act="another">' + esc(t("Switch account")) + '</button><button type="button" class="btn" data-signin-act="out">' + esc(t("Sign out")) + "</button></span>") + "</div>" + accountManagedHtml(v);
+      let h2 = '<div class="sgn-top"><div class="sgn-top-row">' + signinIdentHtml({ initial: p.initial, picture: p.picture, name: p.name, sub: p.sub, off: p.off }) + (keeps ? "" : '<span class="sgn-acts"><button type="button" class="btn" data-signin-act="another">' + esc(t("Switch account")) + '</button><button type="button" class="btn" data-signin-act="out">' + esc(t("Sign out")) + "</button></span>") + "</div>" + accountManagedHtml(v);
       const told = signinTold(v), say = (s) => '<p class="sgn-say"><b>' + esc(s[0]) + "</b><span>" + esc(s[1]) + "</span></p>";
       if (told && told.kind === "pressed") h2 += say(told.say) + signinActsHtml(told.acts);
       if (v.ask) h2 += say(signinSay("ask", v)) + signinProvidersHtml(v.offered, true);
@@ -43076,8 +43160,8 @@ What is typed here stays in this browser.`;
   }
   function aiLede() {
     const st = orgModel();
-    if (!orgRanks(st)) return t("The model built into Etiuda, which works on this computer alone.");
-    return orgSaid(eSearchOn(), eAiOn()).split("{HOST}").join(String(st.host || ""));
+    if (orgRanks(st)) return orgSaid(eSearchOn(), eAiOn()).split("{HOST}").join(String(st.host || ""));
+    return eAiModel() ? t("The model that suggests intents and searches by meaning, and what it does on this computer.") : t("The model that ranks search and suggestions");
   }
   function syncAiWords() {
     const box = settingsHost();
@@ -43087,32 +43171,79 @@ What is typed here stays in this browser.`;
     if (note) note.textContent = suggestNoteText();
     const st = orgModel(), rowLine = orgRanks(st) ? box.querySelector('[data-row="orgmodel"] .set-label small') : null;
     if (rowLine) rowLine.textContent = orgModelSentLine(st);
+    const pill = box.querySelector(".ai-state");
+    if (pill) {
+      pill.textContent = aiStateText(st);
+      pill.classList.toggle("off", aiSwitchedOff(st));
+    }
     hugDottedGround(box);
   }
+  function orgServiceName(id) {
+    const name = { openai: "OpenAI", anthropic: "Anthropic", google: "Google Gemini", azure: "Azure OpenAI", compatible: t("Another OpenAI-compatible service") };
+    return name[id] || String(id || "");
+  }
+  function aiSwitchedOff(st) {
+    return !orgRanks(st) && !eAiOn() && !eSearchOn();
+  }
+  function aiStateText(st) {
+    if (orgRanks(st)) return t("Ready, at {HOST}").split("{HOST}").join(String(st.host || ""));
+    return aiSwitchedOff(st) ? t("Switched off") : t("Ready, on this computer");
+  }
+  function aiBuiltinWorks() {
+    return eAiModel() && !eAiBroken();
+  }
+  function aiCardHtml(st) {
+    const org = orgRanks(st), f = org || !aiBuiltinWorks() ? null : eAiFacts();
+    if (!org && !aiBuiltinWorks()) return st ? '<div class="ai-model ai-gone" data-row="aimodel"><span class="ai-mark">' + sxIcon("ai") + '</span><div class="ai-name">' + esc(t("The built-in model is not available on this computer.")) + "</div></div>" : "";
+    if (!org && !f) return "";
+    const pl = uiLang() === "pl", host = String(st && st.host || "");
+    const lang2 = pl ? "pl-PL" : "en-GB", part = (k, v) => "<div><dt>" + esc(k) + "</dt><dd>" + esc(v) + "</dd></div>";
+    let name, small, by = "", state, facts;
+    if (org) {
+      name = String(st.model || "");
+      small = t("{SERVICE}, the organisation's own service").split("{SERVICE}").join(orgServiceName(st.provider));
+      state = aiStateText(st);
+      facts = part(t("Runs"), t("At {HOST}, not on this computer.").split("{HOST}").join(host));
+    } else {
+      const n = parseInt(f.parameters, 10), at = String(f.converted || "").split("-").map(Number);
+      const params = t("{N} million").split("{N}").join(String(n || ""));
+      const when = at.length === 3 ? new Date(Date.UTC(at[0], at[1] - 1, at[2])).toLocaleDateString(lang2, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) : "";
+      name = String(f.name || "");
+      small = t("{BITS}-bit, {PARAMS} parameters, built into Etiuda").split("{BITS}").join(String(f.bits)).split("{PARAMS}").join(params);
+      by = t("{MAKER}. Converted for Etiuda on {DATE}.").split("{MAKER}").join(String(f.maker || "")).split("{DATE}").join(when);
+      state = aiStateText(st);
+      facts = part(t("Runs"), t("The model runs on this computer's processor.")) + part(t("Size"), t("{SIZE}, inside the installer").split("{SIZE}").join(Math.round(f.bytes / 1e6) + " MB")) + part(t("Languages"), t("{N}+ languages, English and Polish among them").split("{N}").join(parseInt(f.languages, 10) || "")) + part(t("Licence"), String(f.licence || "")) + part(t("Does"), t("Ranks by meaning; writes no text."));
+    }
+    return '<div class="ai-model" data-row="aimodel"><span class="ai-mark">' + sxIcon("ai") + '</span><div class="ai-name">' + esc(name) + "<small>" + esc(small) + '</small></div><span class="ai-state' + (aiSwitchedOff(st) ? " off" : "") + '">' + esc(state) + "</span>" + (by ? '<div class="ai-by">' + esc(by) + "</div>" : "") + '</div><dl class="ai-facts">' + facts + "</dl>";
+  }
   function aiGroups() {
-    const st = orgModel(), w = (a, b) => aiWords(st, a, b), rw = rewordState();
-    if (!eAiModel() && !orgRanks(st)) return [];
-    return [{ rows: [
+    const st = orgModel(), rw = rewordState(), groups = [];
+    const card = aiCardHtml(st), choice = orgModelRows();
+    if (card || choice.length) groups.push({ head: t("Model"), cls: "ai-card", rows: (card ? [{ key: "aimodel", html: card }] : []).concat(choice) });
+    if (!eAiModel() && !orgRanks(st)) return groups;
+    return groups.concat([{ head: t("Uses"), rows: [
       row(
         "aisuggest",
         "ai",
-        w(t("Suggest intents with the built-in model"), t("Suggest intents with the organisation's model")),
-        w(
+        t("Suggest intents"),
+        aiWords(
+          st,
           t("Reads the selected message on this computer and suggests the intents it is closest to. Off, suggestions come from matching words."),
           t("Sends the selected message, with up to 12 short pieces of the cards being ranked, to the organisation's model at {HOST} and suggests the intents it is closest to. Off, suggestions come from matching words.")
         ),
         onoff(
           "aisuggest",
           eAiOn(),
-          w(t("The model ranks the suggestions; nothing leaves this computer"), t("The organisation's model ranks the suggestions; the selected message and up to 12 short pieces of the cards are sent to {HOST}.")),
+          aiWords(st, t("The model ranks the suggestions; nothing leaves this computer"), t("The organisation's model ranks the suggestions; the selected message and up to 12 short pieces of the cards are sent to {HOST}.")),
           t("Suggestions come from matching words, and the model stays unloaded")
         )
       ),
       row(
         "aisearch",
         "ai",
-        w(t("Search by meaning with the built-in model"), t("Search by meaning with the organisation's model")),
-        w(
+        t("Search by meaning"),
+        aiWords(
+          st,
           t("From the third letter typed, the main search adds the cards and intents closest in meaning after those that match the words, ranked by the model on this computer. Off, it matches words only."),
           t("From the third letter typed, the main search adds the cards and intents closest in meaning after those that match the words, ranked by the organisation's model at {HOST}, to which the search text is sent with up to 12 short pieces of the cards being ranked. Off, it matches words only.")
         ),
@@ -43133,7 +43264,7 @@ What is typed here stays in this browser.`;
         t("Reword on cards and Your own words? in Quick replies send the card's words or the selected words to the organisation's model at {ADDRESS}, only when pressed. Turned off, both are gone and nothing is sent; the choice is yours, on this computer.").split("{ADDRESS}").join(rw.at),
         onoff("aireword", rw.on)
       )
-    ] : []) }];
+    ] : []) }]);
   }
   function aiSearchOnLine(st) {
     return aiWords(
@@ -43163,9 +43294,8 @@ What is typed here stays in this browser.`;
   function orgModelFieldsHtml(st, set) {
     const m = st.managed || {};
     const services = Array.isArray(st.services) ? st.services : [];
-    const name = { openai: "OpenAI", anthropic: "Anthropic", google: "Google Gemini", azure: "Azure OpenAI", compatible: t("Another OpenAI-compatible service") };
     const own = (services.filter((s) => s.id === st.provider)[0] || {}).endpoint || "";
-    const opts = (st.provider ? "" : '<option value="" selected></option>') + services.map((s) => '<option value="' + esc(s.id) + '"' + (s.id === st.provider ? " selected" : "") + ">" + esc(name[s.id] || s.id) + "</option>").join("");
+    const opts = (st.provider ? "" : '<option value="" selected></option>') + services.map((s) => '<option value="' + esc(s.id) + '"' + (s.id === st.provider ? " selected" : "") + ">" + esc(orgServiceName(s.id)) + "</option>").join("");
     const tip = (fixed, words) => ' title="' + esc(fixed ? set : words) + '"' + (fixed ? " disabled" : "");
     const field = (id, label2, ctl) => '<label for="' + id + '">' + esc(label2) + "</label>" + ctl;
     let h = '<div class="om-fields" data-row="orgmodel-fields">' + field("omService", t("Service"), '<select id="omService"' + (m.provider ? tip(true, "") : "") + ">" + opts + "</select>");
@@ -43184,7 +43314,7 @@ What is typed here stays in this browser.`;
     const at = (s) => s.split("{HOST}").join(host).split("{MODEL}").join(model);
     if (r && r.ok && Number.isFinite(r.ms)) return at(t("Connected: {HOST} answered in {SECONDS} s, model {MODEL}.")).split("{SECONDS}").join((r.ms / 1e3).toFixed(1).replace(".", uiLang() === "pl" ? "," : "."));
     if (r && r.ok) return at(t("Connected: {HOST} answered, model {MODEL}."));
-    return why === "provider" ? t("No AI service is set up yet. One is chosen from the Menu, under Settings, then Data and defaults.") : why === "endpoint" ? t("Needed for this service: the full https address the organisation gives for it.") : why === "model" ? t("No model is named for the AI service, so nothing was sent. The model is named from the Menu, under Settings, then Data and defaults.") : why === "key" ? t("No key is kept for this address, so nothing was sent.") : why === "keyNoService" ? t("Not sent: the organisation set a key without naming its service.") : why === "waiting" ? t("Not sent: Etiuda could not yet read what the organisation's IT set for this computer.") : why === "keyAway" ? t("The organisation's Group Policy sets the AI service's key, and that key goes only to the address the policy sets or to the service's own, never to an address typed here, so nothing was sent.") : why === "late" ? t("The AI service did not answer in time, so the request was given up.") : why === "busy" ? t("The AI service is busy and asked Etiuda to wait; a later try may go through.") : why === "unreached" ? at(t("{HOST} could not be reached, so the connection is not confirmed.")) : at(t("{HOST} answered with an error, so the connection is not confirmed."));
+    return why === "provider" ? t("No AI service is set up yet. One is chosen from the Menu, under Settings, then AI.") : why === "endpoint" ? t("Needed for this service: the full https address the organisation gives for it.") : why === "model" ? t("No model is named for the AI service, so nothing was sent. The model is named from the Menu, under Settings, then AI.") : why === "key" ? t("No key is kept for this address, so nothing was sent.") : why === "keyNoService" ? t("Not sent: the organisation set a key without naming its service.") : why === "waiting" ? t("Not sent: Etiuda could not yet read what the organisation's IT set for this computer.") : why === "keyAway" ? t("The organisation's Group Policy sets the AI service's key, and that key goes only to the address the policy sets or to the service's own, never to an address typed here, so nothing was sent.") : why === "late" ? t("The AI service did not answer in time, so the request was given up.") : why === "busy" ? t("The AI service is busy and asked Etiuda to wait; a later try may go through.") : why === "unreached" ? at(t("{HOST} could not be reached, so the connection is not confirmed.")) : at(t("{HOST} answered with an error, so the connection is not confirmed."));
   }
   function orgModelHostCall() {
     const h = eHost();
@@ -43233,8 +43363,8 @@ What is typed here stays in this browser.`;
       });
     };
   }
-  function dataGroups() {
-    return [{ rows: orgModelRows().concat([
+  function resetGroups() {
+    return [{ rows: [
       row(
         "reset",
         "refresh",
@@ -43242,7 +43372,7 @@ What is typed here stays in this browser.`;
         t("Puts every setting back as it ships. Cards and your edits are not touched."),
         '<button type="button" class="btn" id="setReset">' + esc(t("Reset defaults")) + "</button>"
       )
-    ]) }];
+    ] }];
   }
   function aboutGroups() {
     return [{ rows: [{ key: "about", html: aboutPageHtml(updateAbout(E_VERSION)) }] }];
@@ -43297,6 +43427,7 @@ What is typed here stays in this browser.`;
       { id: "layout", icon: "layout", name: t("Layout"), lede: t("How the screen is laid out."), groups: layoutGroups() },
       { id: "keys", icon: "keys", name: t("Keyboard shortcuts"), lede: t("Every shortcut, and how to change it."), groups: keysGroups() },
       { id: "notifications", icon: "notifications", name: t("Notifications"), lede: t("What the app tells you, also while its window is closed."), groups: notificationsGroups() },
+      { id: "ai", icon: "ai", name: t("AI"), lede: aiLede(), groups: aiGroups() },
       {
         id: "teams",
         icon: "teams",
@@ -43306,9 +43437,8 @@ What is typed here stays in this browser.`;
         off: !teamsG.some((g) => g.rows.length)
         /* plant:team-off-section */
       },
-      { id: "data", icon: "data", name: t("Data and defaults"), lede: t("Putting settings back, and what the app keeps on this computer."), groups: dataGroups() },
-      { id: "about", icon: "about", name: t("About"), lede: t("The version, what is new in it, and the licence."), groups: aboutGroups() },
-      { id: "ai", icon: "ai", name: t("AI"), lede: aiLede(), groups: aiGroups() }
+      { id: "reset", icon: "data", name: t("Reset defaults"), lede: t("Every setting back as it ships."), groups: resetGroups() },
+      { id: "about", icon: "about", name: t("About"), lede: t("The version, what is new in it, and the licence."), groups: aboutGroups() }
     ].filter((s) => s.off || s.groups.some((g) => g.rows.length));
   }
   function groupHtml(g) {
@@ -43320,7 +43450,7 @@ What is typed here stays in this browser.`;
   }
   var sxOn = "";
   var sxQuery = "";
-  var SX_ALIAS = { personal: "account" };
+  var SX_ALIAS = { personal: "account", data: "reset" };
   function settingsFound(query) {
     const q = scFold(query).trim();
     if (!q) return [];
@@ -43384,7 +43514,7 @@ What is typed here stays in this browser.`;
     const secs = settingsSections(), s = secs.find((x) => x.id === on) || secs[0];
     if (s.off) return '<a class="sx-crumb sx-back" href="#settings">' + esc(t("All settings")) + '</a><h2 class="team-off"' + teamOffTitle() + ">" + esc(s.name) + '</h2><p class="lede team-off"' + teamOffTitle() + ">" + esc(s.lede) + "</p>";
     const rows = s.groups.map(groupHtml).join("");
-    const body = s.id === "appearance" || s.id === "layout" ? '<div class="sx-look"><div class="sx-lookrows">' + rows + "</div>" + deskLookHtml() + "</div>" : '<div class="sx-tiles">' + rows + "</div>";
+    const body = s.id === "appearance" || s.id === "layout" ? '<div class="sx-look"><div class="sx-lookrows">' + rows + "</div>" + deskLookHtml() + "</div>" : s.id === "ai" ? rows : '<div class="sx-tiles">' + rows + "</div>";
     return '<a class="sx-crumb sx-back" href="#settings">' + esc(t("All settings")) + "</a><h2>" + esc(s.name) + '</h2><p class="lede">' + esc(s.lede) + "</p>" + body;
   }
   function settingsHost() {
@@ -43902,6 +44032,18 @@ What is typed here stays in this browser.`;
       } catch (e) {
       }
     }
+    const rewordWas = rewordState().on, ai = orgModel();
+    const choiceWas = ai && ai.choice === "organisation" && !(ai.managed && ai.managed.choice) ? "organisation" : "";
+    if (!rewordWas) rewordSwitchSet(true);
+    const setChoice = (c) => {
+      if (!host || typeof host.deskAiSave !== "function") return;
+      Promise.resolve().then(() => host.deskAiSave({ choice: c })).then(() => {
+        repaintScreen();
+        syncOrgMark();
+      }, () => {
+      });
+    };
+    if (choiceWas) setChoice("builtin");
     const sizeWas = eSizeState();
     eSizeShow((eSizeSet(100) || { percent: 100 }).percent);
     applyPrefs();
@@ -43934,6 +44076,8 @@ What is typed here stays in this browser.`;
         const z = eSizeSet(sizeWas.percent);
         if (z) eSizeShow(z.percent);
       }
+      if (!rewordWas) rewordSwitchSet(false);
+      if (choiceWas) setChoice(choiceWas);
       applyPrefs();
       repaintScreen();
     }, null, from);

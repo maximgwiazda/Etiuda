@@ -1607,9 +1607,9 @@ const t0 = Date.now();
              title: h2 ? h2.textContent : "",
              rows: rows.map(r => (r.querySelector("input,select") || {}).id || "").filter(Boolean) };
   });
-  check(setSecs.ids.join(",") === "all,account,general,appearance,layout,keys,notifications,data,about" && setSecs.title === "General"
+  check(setSecs.ids.join(",") === "all,account,general,appearance,layout,keys,notifications,reset,about" /* was ...,notifications,data,about: Data and defaults became Reset defaults */ && setSecs.title === "General"
         && setSecs.rows.join(",") === "setUiLang" && setSecs.ids.indexOf("catalog") < 0,
-    "Settings holds All settings, then Account, General, Appearance, Layout, Keyboard shortcuts, Notifications, Data and defaults and About,"
+    "Settings holds All settings, then Account, General, Appearance, Layout, Keyboard shortcuts, Notifications, Reset defaults and About (was Data and defaults),"
     + " General holding the language (the name moved to Account) and nothing about catalogs: " + JSON.stringify(setSecs));
   await p.evaluate(() => closeScreenTab("settings")); await sleep(400);
   /* THE LIBRARY'S PAGES. Each section is a page, its fold's summary hidden, so a page whose fold is shut shows its

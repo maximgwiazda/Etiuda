@@ -42,7 +42,7 @@ const ASIDE = {
   "15ep": offWindows("15ep", "15em stands aside off Windows, so lifting plant:w2-folder-not-writable has no green leg there to turn"),
 };
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 225 - 76 - 2 - 14; /* fold 129: 223 at the merge base + 2 (fold 128: the join link's hide scene, jlk5 and jlk6) - 76 retired with the folder join (FOLDER_JOIN_RETIRED, P4) - 2 (P2: 15a, 15b, the six-digit code) - 14 (P2: the paste box and the check code: 15ac, 15ah, 15ap, 15aq, 15at, 15al, 15an, 15av, 15aw, 15ax, 15bb, 15bc, b3a2-2 and its plant b3a2-p2) */
+const EXPECTED = 225 - 76 - 2 - 14 + 2; /* one team at a time: + 2 (otp1 and its plants otp2); fold 129: 223 at the merge base + 2 (fold 128: the join link's hide scene, jlk5 and jlk6) - 76 retired with the folder join (FOLDER_JOIN_RETIRED, P4) - 2 (P2: 15a, 15b, the six-digit code) - 14 (P2: the paste box and the check code: 15ac, 15ah, 15ap, 15aq, 15at, 15al, 15an, 15av, 15aw, 15ax, 15bb, 15bc, b3a2-2 and its plant b3a2-p2) */
 
 let asserted = 0, failed = 0, skipped = 0;
 function check(ok, line) {
@@ -1443,6 +1443,111 @@ try {
     const same = fs.readFileSync(at).equals(before);
     check(turned && same, "jlk6 lifting plant:hide-link-no or plant:link-unshut, each alone, turns jlk5 red: " + notes.join("; ")
       + ", tree " + (same ? "untouched" : "changed"));
+  }
+
+  /* ONE TEAM AT A TIME, the page. An offer the shell marks onTeam (the desk is on another team) is confirmed with the team named and
+     the one act that leaves it first, which sends link-leave and never link; an offer that is not marked keeps its Join this team and
+     link. The shell's refusals (on-team, team-policy, leaving) are each said in their own sentence, in both languages. The shell's side
+     is link-handler ot1 to ot6 and join-policy 19x; here the shell is a stand-in that records what the page asks. */
+  const oneTeamLang = await import(MOD("storage.js"));
+  const oneTeamEsc = s => s.replace(/&/g, "&amp;").replace(/'/g, "&#39;");
+  const ONE_TEAM = {
+    en: { title: "Leave Ada Quay's team and join this team?", line: "This desk is on Ada Quay's team, and keeps to one team at a time. It leaves that team first, then joins Nia Pell's team.",
+      act: "Leave and join", untitled: "Leave this desk's team and join this one?",
+      unline: "This desk is on another team, and keeps to one team at a time. It leaves that team first, then joins Nia Pell's team.",
+      "on-team": "This desk is on another team, and keeps to one team at a time. The invitation was not used, and nothing changed.",
+      "team-policy": "The organisation's IT sets this desk's team, so this desk stays on it. The invitation was not used, and nothing changed.",
+      leaving: "This desk has left its old team and is still taking back its request to it. Once that is done, open this invitation again." },
+    pl: { title: "Opuścić zespół osoby Ada Quay i dołączyć do tego zespołu?", line: "To stanowisko jest w zespole osoby Ada Quay i należy do jednego zespołu naraz. Najpierw opuści tamten zespół, potem dołączy do zespołu osoby Nia Pell.",
+      act: "Opuść i dołącz", untitled: "Opuścić obecny zespół i dołączyć do tego?",
+      unline: "To stanowisko jest w innym zespole i należy do jednego zespołu naraz. Najpierw opuści tamten zespół, potem dołączy do zespołu osoby Nia Pell.",
+      "on-team": "To stanowisko jest w innym zespole i należy do jednego zespołu naraz. Zaproszenia nie użyto i nic się nie zmieniło.",
+      "team-policy": "Zespół tego stanowiska ustawia dział IT organizacji, więc stanowisko w nim zostaje. Zaproszenia nie użyto i nic się nie zmieniło.",
+      leaving: "To stanowisko opuściło poprzedni zespół i jeszcze cofa swoją prośbę do niego. Gdy to się skończy, proszę otworzyć to zaproszenie ponownie." },
+  };
+  async function oneTeamPage(M) {
+    const out = { note: [], ok: true };
+    const asked = [];
+    let answer = null;
+    const held = { sealed: null, join: null, leads: [] };
+    const langWas2 = oneTeamLang.lsGet("eUiLang");
+    const offerOf = onTeam => Object.assign({ lead: "Nia Pell", team: "t-" + crypto.randomBytes(8).toString("hex"), relay: "relay.test", link: true }, onTeam === undefined ? {} : { onTeam: onTeam });
+    const html = () => M.teamJoinEmptyHtml();
+    const tag = (h, act) => new RegExp('<button[^>]*data-join="' + act + '"[^>]*>').test(h);
+    const pressOne = async act => { const b = elOf({ "data-join": act }); M.wireTeamJoinEmpty({ querySelectorAll: () => [b] }); await Promise.resolve(b.onclick && b.onclick()); await new Promise(r => setTimeout(r, 20)); };
+    const said = h => (/<p>([^<]*)<\/p>/.exec(h) || ["", ""])[1];
+    const titled = h => (/<div class="e-join-t">(?:<svg[\s\S]*?<\/svg>)?([^<]*)<\/div>/.exec(h) || ["", ""])[1];
+    window.E_HOST = { onTeamJoin: noop, teamJoin: op => { asked.push(op); return Promise.resolve(answer && answer.op === op ? Object.assign({}, held, { refused: answer.refused }) : held); } };
+    M.wireTeamJoin();
+    await new Promise(r => setTimeout(r, 30));
+    try {
+      for (const lang of ["en", "pl"]) {
+        oneTeamLang.lsSet("eUiLang", lang);
+        const W = ONE_TEAM[lang];
+        M.joinTook({ offer: offerOf({ lead: "Ada Quay" }) });
+        let h = html();
+        const named = titled(h) === oneTeamEsc(W.title) && said(h) === oneTeamEsc(W.line) && tag(h, "invite-leave") && !tag(h, "invite") && tag(h, "back") && h.indexOf(">" + oneTeamEsc(W.act) + "<") >= 0;
+        out.note.push(lang + " named " + (named ? "ok" : "off [" + titled(h) + " | " + said(h) + " | " + (tag(h, "invite-leave") ? "leave act" : "no leave act") + (tag(h, "invite") ? ", plain act" : "") + "]"));
+        out.ok = out.ok && named;
+        asked.length = 0;
+        await pressOne("invite-leave");
+        const sent = asked.filter(o => o === "link-leave" || o === "link");
+        out.ok = out.ok && sent.length === 1 && sent[0] === "link-leave";
+        out.note.push(lang + " yes sent " + (sent.join(",") || "nothing"));
+        M.joinTook({ offer: offerOf({ lead: "" }) });
+        h = html();
+        const unnamed = titled(h) === oneTeamEsc(W.untitled) && said(h) === oneTeamEsc(W.unline) && tag(h, "invite-leave") && !tag(h, "invite");
+        out.ok = out.ok && unnamed;
+        out.note.push(lang + " unnamed " + (unnamed ? "ok" : "off"));
+        M.joinTook({ offer: offerOf() });
+        h = html();
+        const plain = tag(h, "invite") && !tag(h, "invite-leave") && h.indexOf("Leave") < 0 && h.indexOf("Opuść") < 0 && h.indexOf("Opuścić") < 0;
+        out.ok = out.ok && plain;
+        out.note.push(lang + " not on a team " + (plain ? "unchanged" : "changed"));
+        asked.length = 0;
+        await pressOne("invite");
+        const plainSent = asked.filter(o => o === "link-leave" || o === "link");
+        out.ok = out.ok && plainSent.length === 1 && plainSent[0] === "link";
+        for (const why of ["on-team", "team-policy", "leaving"]) {
+          M.joinTook({ offer: offerOf(why === "on-team" ? undefined : { lead: "Ada Quay" }) });
+          answer = { op: why === "on-team" ? "link" : "link-leave", refused: why };
+          await pressOne(why === "on-team" ? "invite" : "invite-leave");
+          h = html();
+          const sentence = said(h) === oneTeamEsc(W[why]);
+          out.ok = out.ok && sentence;
+          out.note.push(lang + " " + why + " " + (sentence ? "said" : "off [" + said(h) + "]"));
+          answer = null;
+          await pressOne("back");
+        }
+      }
+    } finally {
+      if (langWas2 == null) oneTeamLang.lsDel("eUiLang"); else oneTeamLang.lsSet("eUiLang", langWas2);
+    }
+    return out;
+  }
+  const oneTeamNow = await oneTeamPage(TJ);
+  check(oneTeamNow.ok, "otp1 an offer marked onTeam is confirmed with the team named and one act that leaves it first, which sends link-leave and never link, and an unmarked offer keeps its Join this team; the shell's three refusals are each said in their own sentence, EN and PL: "
+    + oneTeamNow.note.join("; "));
+  if (PLANTS_OFF) skip("otp2 lifting plant:one-team-confirm or plant:one-team-act, each alone, turns otp1 red");
+  else {
+    const at = path.join(ROOT, "src", "modules", "team-join.js"), before = fs.readFileSync(at);
+    const notes = [];
+    let turned = true;
+    for (const tagName of ["plant:one-team-confirm", "plant:one-team-act"]) {
+      const lines = before.toString("utf8").split(/\n/), i = lines.findIndex(l => l.indexOf(tagName) >= 0);
+      let r = null;
+      if (i >= 0) {
+        lines.splice(i, 1);
+        const dir = fs.mkdtempSync(path.join(LAB, "one-team-plant-"));
+        const modulesUrl = pathToFileURL(path.join(ROOT, "src", "modules")).href;
+        fs.writeFileSync(path.join(dir, "team-join.js"), lines.join("\n").replace(/from "\.\//g, 'from "' + modulesUrl + "/"), "utf8");
+        try { r = await oneTeamPage(await import(pathToFileURL(path.join(dir, "team-join.js")).href)); } catch (e) { r = { ok: false, note: ["threw " + (e && e.message)] }; }
+      }
+      turned = turned && !!r && !r.ok;
+      notes.push(tagName + " " + (r ? (r.ok ? "still green" : "red (" + r.note.filter(n => / off| sent | changed/.test(n)).slice(0, 2).join("; ") + ")") : "plant line absent"));
+    }
+    const same = fs.readFileSync(at).equals(before);
+    check(turned && same, "otp2 lifting plant:one-team-confirm or plant:one-team-act, each alone, turns otp1 red: " + notes.join("; ") + ", tree " + (same ? "untouched" : "changed"));
   }
 
   /* RETIRED, P4 (the folder join): 15bi, "a desk that took an invitation, opened afterwards, reveals with that invitation and its kind intact, and its view names the lead and shows its code, while a request with no invitation reveals with only the opening added and shows its code", on the request file in the shared folder. */
