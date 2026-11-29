@@ -1444,7 +1444,7 @@ function adoptedTests() {
     const own = { LAYER_KEYS: NAMES, E_NS: "e", E_ASIDE_KEY: "eAsidePersonal", E_ADOPTED_KEY: "eAdoptedSeen", E_CATALOG_KEY: "eCatalogAccepted",
       pack: {}, hooks: { restartDesk() {}, flushPillState() {} }, adoptedOpen: false, offerStanding: null,
       carryCardLayer: () => new Set(), pinned: c => c, looseUnexported: () => false, newCatalogId: () => "loose-new",
-      t: x => x, esc: htmlEsc, uiLang: () => "en", teamLeads: () => world.leads || [], ICON_TEAM: "<i-team>", ICON_LOAD: "<i-load>",
+      t: x => x, esc: htmlEsc, uiLang: () => "en", teamLeads: () => world.leads || [], teamNameOf: l => (l && typeof l.name === "string" ? l.name : ""), ICON_TEAM: "<i-team>", ICON_LOAD: "<i-load>",
       catalogStamp: (e, m, r) => (r != null ? "rev " + r : ""), catalogCountsLine: (k, c) => c + " cards",
       catalogMacroCount: () => 0, catalogIntentCount: () => 0, catalogEdited: () => !!world.edited,
       lsGet: k => (kv.has(k) ? kv.get(k) : null),
@@ -1482,7 +1482,7 @@ function adoptedTests() {
       "function adoptedArrived(", "function adoptedDue(", "function adoptedLead(", "function adoptedEdition(", "function adoptedDate(", "function adoptedFill(",
       "function adoptedBubbleHtml(", "function adoptedSwitch(", "function adoptedBubble(", "function asideTitle(", "function ecAdoptLineHtml(",
       "function adoptedNoteHtml(", "function adoptedMadeHtml(", "function ecActHtml(", "function ecMetaHtml(", "function ecAsideRowHtml(", "function adoptedListParts(",
-      "const EC_GROUP_SENTENCE=", "function ecGroupHtml(", "function ecGroupedRows(", "function putBackInUse("];
+      "const EC_GROUP_SENTENCE=", "function ecGroupHtml(", "function ecTeamSentence(", "function ecGroupedRows(", "function putBackInUse("];
     return new Function("scope", "with(scope){\n" + fromFile.map(d => extractDecl(fSrc, d)).join("\n") + "\n" + fromOffer.map(d => extractDecl(oSrc, d)).join("\n")
       + "\nreturn {adoptedMatches, adoptedDue, adoptedSeen, adoptedBubble, adoptedListParts, ecGroupedRows, putBackInUse, listPersonalAside, storedCatalog, setAsidePersonal};\n}")(scope);
   };
