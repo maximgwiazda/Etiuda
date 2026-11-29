@@ -13,7 +13,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "relay-store-plants-"));
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 80;
+const EXPECTED = 81;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -426,8 +426,12 @@ async function main() {
     const xIn = !!rows().get("dev:" + x.keyId);
     w.R.clock.now += MIN;
     const withoutA = await devicesOf(w, listOf(w, ["b"]));
-    const ok = withX.status === 200 && !xIn && withoutA.status === 200 && !rows().get("dev:" + w.desks.a.keyId) && !!rows().get("dev:" + w.desks.b.keyId);
-    return { ok, detail: brief({ withX: said(withX), xEnrolled: xIn, withoutA: said(withoutA), aOff: !rows().get("dev:" + w.desks.a.keyId), bOn: !!rows().get("dev:" + w.desks.b.keyId) }) };
+    const revBefore = rows().get("listrev") || 0, unsigned = !rows().get("dev:" + w.desks.b.keyId).sig;
+    w.R.clock.now += 1000;
+    const bEnrol = await enrolOf(w, "b");
+    const bEntry = (bEnrol.json && bEnrol.json.keys || []).find(k => k.id === w.desks.b.keyId) || {};
+    const ok = withX.status === 200 && !xIn && withoutA.status === 200 && unsigned && bEnrol.status === 200 && /^[0-9a-f]{128}$/.test(String(bEntry.sig)) && bEnrol.json.rev > revBefore && !rows().get("dev:" + w.desks.a.keyId) && !!rows().get("dev:" + w.desks.b.keyId);
+    return { ok, detail: brief({ withX: said(withX), xEnrolled: xIn, withoutA: said(withoutA), aOff: !rows().get("dev:" + w.desks.a.keyId), bOn: !!rows().get("dev:" + w.desks.b.keyId), bSignedAfterEnrol: !!bEntry.sig, revMoved: !!bEnrol.json && bEnrol.json.rev > revBefore }) };
   }
   /* The same finding: a list's `from` is covered by the computer's signature, so S alone, lifting a computer's signature onto a list that
      names the newest team file possible, is refused, and the person's next list is taken; a `from` the computer signed is taken. */
@@ -618,7 +622,7 @@ async function main() {
     ["st6b", capScene, "B2, the cap of 64: a and b live and oldest, 62 never seen again, then z: a never-seen one goes (no seen row first, then the older enrolment), a and b stay; a computer dropped is told capped, refused at its hello and its enrol until the person turns sync on there, and the one that drops then is told capped in turn"],
     ["st6c", seenScene, "a computer's seen day is kept under day:, never seen:, written at its hello only when the day changes"],
     ["st6d", leaveScene, "a computer leaves by itself, signed by its own key; another key's leave is refused, a leave older than its enrolment changes nothing, one not enrolled is done; left, it is removed at its hello, an enrolment signed before its leave changes nothing, and it enrols itself again"],
-    ["st6e", oldListScene, "an older desk's whole list adds nobody but its poster, and leaving itself out takes the poster alone off; each answered ok"],
+    ["st6e", oldListScene, "an older desk's whole list adds nobody but its poster, and leaving itself out takes the poster alone off; each answered ok; the poster enrolling itself afterwards gains S's entry signature and moves the list"],
     ["st2h", storeEndScene, "a store session ends at its store certificate's end, and its bearer a minute later is no-hello"],
     ["st3a", stickyScene, "a store stays a store and a team a team, and a store's person never changes"],
     ["st3b", grantShapeScene, "a store grant without its code, with a code out of shape, with seats, or signed over the relay grant's label is refused at the create"],
@@ -692,6 +696,7 @@ async function main() {
     ["core", "enrol-lead-sig", "st6a", "a computer enrols without S's signature"],
     ["core", "enrol-own-sig", "st6a", "a computer enrols without its own signature"],
     ["core", "enrol-seat", "st6a", "a computer enrols without its store certificate"],
+    ["core", "enrol-refresh", "st6e", "an enrolled computer enrolling again keeps a row with no entry signature"],
     ["core", "store-cap", "st6b", "a 65th computer drops nobody"],
     ["core", "enrol-capped", "st6b", "a computer the cap dropped enrols again at its next look"],
     ["core", "enrol-taken-off", "st2f", "a computer another took off enrols again at its next look"],

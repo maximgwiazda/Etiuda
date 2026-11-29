@@ -1285,8 +1285,14 @@ function createCore(deps) {
     let withdrawn = [];
     if (dev) {
       if (dev.pub !== k.pub) return no("bad-signature");
-      const seen = seenToday(k.id);
-      if (seen) store.atomic(seen);
+      /* Enrolled already: its newest enrolment's signatures are kept, so a row an older desk's list made (no entry signature of S's) gains one
+         and the list moves for the computers that left it off their rosters. */
+      const newer = !(Number.isSafeInteger(dev.t) && b.t <= dev.t), signed = is(HEX128, dev.sig), seen = seenToday(k.id);
+      store.atomic(() => {
+        if (newer) store.put("dev:" + k.id, Object.assign({}, dev, { t: b.t, sig: b.sig, on: b.on === true ? true : undefined })); /* plant:enrol-refresh */
+        if (newer && !signed) storeListMoved();
+        if (seen) seen();
+      });
     } else {
       const lapsed = lapseGate(true);
       if (lapsed) return lapsed;
