@@ -1316,7 +1316,7 @@ function personalAsideTests() {
     });
     const decls = ["const ASIDE_KEY=", "function looseOrigin(", "function deskMarkOf(", "function flushLayer(", "function activateCatalog(", "function takeCatalog(",
       "function asideStore(", "function setAsidePersonal(", "function listPersonalAside(", "function restorePersonal(", "function switchToAdopted("];
-    return new Function("scope", "with(scope){\n" + decls.map(d => extractDecl(src, d)).join("\n") + "\nreturn {setAsidePersonal, listPersonalAside, restorePersonal, switchToAdopted};\n}")(scope);
+    return new Function("scope", "with(scope){\n" + decls.map(d => extractDecl(src, d)).join("\n") + "\nreturn {setAsidePersonal, listPersonalAside, restorePersonal, switchToAdopted, activateCatalog};\n}")(scope);
   };
   const stFile = fs.readFileSync(path.join(E.ROOT, "src", "modules", "storage.js"), "utf8");
   /* the desk's Reset itself (eResetClear) over a desk map, sliced out of storage.js */
@@ -1360,6 +1360,26 @@ function personalAsideTests() {
     api.restorePersonal("mine-1");
     chk("team desk: restored, the catalog is byte for byte whole, Private mark and all", w.kv.get("eCatalog"), w.mine);
     chk("team desk: restored, its file and its layer as they were", [w.kv.get("eCatalogFile"), w.kv.get("eCatalogFrom"), w.kv.get("emine~Pack"), w.kv.get("emine~Days")], ["mine.ec", "mine.ec", "{\"favourites\":[\"a\"]}", "{\"d\":1}"]);
+    /* THE RECORD STAYS TRUE WHEN THE CATALOG LEAVES USE BY AN ORDINARY LOAD: switched, put back, edited again, then the team's catalog is
+       loaded from the Library; putting the own catalog back must bring the edits made after the put-back, and the edition it then was. */
+    w = onTeam(); api = build(src, w);
+    api.switchToAdopted(TEAM, { from: "team.ec" });
+    w.ns = "ezteam-1~"; api.restorePersonal("mine-1"); w.ns = "emine~";
+    const PACK2 = "{\"favourites\":[\"a\",\"b\"]}", mine2 = JSON.stringify({ id: "mine-1", rev: 2, cards: [{ id: "a" }, { id: "b" }, { id: "c" }], private: true });
+    w.kv.set("emine~Pack", PACK2); w.kv.set("eCatalog", mine2);
+    chk("ordinary load: the team's catalog is taken", api.activateCatalog(TEAM, { file: "team.ec" }), true);
+    w.ns = "ezteam-1~"; api.restorePersonal("mine-1");
+    chk("ordinary load, then put back: the edits made after the last put-back stand", w.kv.get("emine~Pack"), PACK2);
+    chk("ordinary load, then put back: the edition it then was stands", w.kv.get("eCatalog"), mine2);
+    /* a record that cannot be refreshed stops the load, as it stops a switch */
+    w = onTeam(); api = build(src, w);
+    api.switchToAdopted(TEAM, { from: "team.ec" });
+    w.ns = "ezteam-1~"; api.restorePersonal("mine-1"); w.ns = "emine~";
+    w.kv.set("emine~Pack", PACK2); w.failKey = "eAsidePersonal"; const f3 = snap(w.kv);
+    chk("ordinary load, record not refreshable: refused, nothing changed", [api.activateCatalog(TEAM, { file: "team.ec" }), snap(w.kv)], [false, f3]);
+    /* a catalog with no record is not given one by being replaced: only a record already there is kept true */
+    w = onTeam(); api = build(src, w);
+    chk("ordinary load, no record: taken, and none is made", [api.activateCatalog(TEAM, { file: "team.ec" }), api.listPersonalAside()], [true, []]);
     /* Keep both: nothing runs; listing is a read */
     w = onTeam(); const kept = snap(w.kv); api = build(src, w);
     chk("keep both: nothing has changed at all", [api.listPersonalAside(), snap(w.kv)], [[], kept]);
