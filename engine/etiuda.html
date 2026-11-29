@@ -43827,6 +43827,8 @@ What is typed here stays in this browser.`;
       } catch (e) {
       }
     }
+    const sizeWas = eSizeState();
+    eSizeShow((eSizeSet(100) || { percent: 100 }).percent);
     applyPrefs();
     repaintScreen();
     offerUndo("Settings reset", () => {
@@ -43852,6 +43854,10 @@ What is typed here stays in this browser.`;
           host.setTrayBubble(bubbleWas);
         } catch (e) {
         }
+      }
+      if (sizeWas) {
+        const z = eSizeSet(sizeWas.percent);
+        if (z) eSizeShow(z.percent);
       }
       applyPrefs();
       repaintScreen();

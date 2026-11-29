@@ -1316,6 +1316,9 @@ function resetAllSettings(){
   if(host && typeof host.setLoginItem==="function"){ try{ host.setLoginItem(false); }catch(e){} }
   if(host && typeof host.setTrayBubble==="function"){ try{ host.setTrayBubble(true); }catch(e){} }
   if(host && typeof host.setTrayNotes==="function"){ try{ host.setTrayNotes(true); }catch(e){} }
+  /* The size of everything goes back to 100 in every open window at once, and Undo gives it back. */
+  const sizeWas=eSizeState();
+  eSizeShow((eSizeSet(100) || { percent:100 }).percent); /* plant:size-reset */
   applyPrefs();
   repaintScreen();
   offerUndo("Settings reset", ()=>{
@@ -1323,6 +1326,7 @@ function resetAllSettings(){
     if(host && typeof host.setLoginItem==="function"){ try{ host.setLoginItem(loginWas); }catch(e){} }
     if(host && typeof host.setTrayNotes==="function"){ try{ host.setTrayNotes(notesWere); }catch(e){} }
     if(host && typeof host.setTrayBubble==="function"){ try{ host.setTrayBubble(bubbleWas); }catch(e){} }
+    if(sizeWas){ const z=eSizeSet(sizeWas.percent); if(z) eSizeShow(z.percent); }
     applyPrefs();
     repaintScreen();
   }, null, from);

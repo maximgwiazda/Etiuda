@@ -13186,13 +13186,14 @@ function sizeMove(from, dir) {
   const i = SIZE_STEPS.indexOf(sizeSnap(from)) + (dir > 0 ? 1 : -1);
   return SIZE_STEPS[Math.max(0, Math.min(SIZE_STEPS.length - 1, i))];
 }
-/* The zoom keys, which left with the application menu: +1, -1, 0, or null for any other key. The keypad's too. */
+/* The zoom keys, which left with the application menu: +1, -1, 0, or null for any other key. By the character the key types, as
+   Studio's do, so the keypad's are the same and a layout whose minus is elsewhere keeps Ctrl+- (and its other key shrinks nothing). */
 function sizeKeyDir(input) {
   if (!input || input.type !== "keyDown" || !input.control || input.alt || input.meta) return null;
-  const c = input.code;
-  if (c === "Equal" || c === "NumpadAdd") return 1; /* plant:size-key */
-  if (c === "Minus" || c === "NumpadSubtract") return -1;
-  if (c === "Digit0" || c === "Numpad0") return 0;
+  const k = input.key;
+  if (k === "=" || k === "+") return 1; /* plant:size-key */
+  if (k === "-") return -1;
+  if (k === "0") return 0;
   return null;
 }
 function sizeNow() { return sizeSnap(readWindowMeta().size); }
@@ -13202,9 +13203,10 @@ function sizeApply(win) {
       win.webContents.setZoomFactor(sizeNow() / 100);
   } catch { /* the window has gone */ }
 }
-/* Every window that draws the page's own look takes the size: the desk, the Quick replies window and its note. They are fixed-size
+/* Every window that draws the page's own look takes the size: the desk, the Quick replies window and its note, the tray bubble. They are fixed-size
    windows in shell pixels, so their dimensions follow the factor too (sizeScaled). */
-function sizeWindows() { return [deskWindow(), pickWin, pickNoteWin]; }
+function sizeWindows() { return [deskWindow(), pickWin, pickNoteWin, bubbleWin]; }
+function sizePx(n) { return Math.round(n * sizeNow() / 100); }
 function sizeScaled(o) {
   const f = sizeNow() / 100;
   return { width: Math.round(o.width * f), height: Math.round(o.height * f) };
@@ -15342,7 +15344,7 @@ function createWindow() {
   /* A page loaded again after it was lost asks before closing again (Clément's read, note a): the loss is kept for the
      host answer that reports it, and marked as over, so closeHeld holds again from here. */
   /* The remembered size, put on before the first paint where it can be and again once loaded. */
-  win.webContents.on("dom-ready", () => { sizeApply(win); });
+  win.webContents.on("dom-ready", () => { sizeApply(win); }); /* plant:size-desk */
   win.webContents.on("did-finish-load", () => { sizeApply(win); });
   win.webContents.on("did-finish-load", () => { const lost = win.webContents.etiudaLost; if (lost) lost.back = true; });
   win.webContents.on("did-finish-load", () => { setTimeout(() => { tryLiveStats(win); tryHeldBranches(); sendListing(win, true); handOpenedOffRoster(win); }, 0); });
@@ -15637,10 +15639,11 @@ function showTrayBubble(win) {
   let d;
   try { d = real ? screen.getDisplayNearestPoint({ x: Math.round(bounds.x + bounds.width / 2), y: Math.round(bounds.y + bounds.height / 2) }) : screen.getPrimaryDisplay(); }
   catch { d = screen.getPrimaryDisplay(); }
-  const place = (h) => bubblePlace({ bounds: bounds, display: { bounds: d.bounds, workArea: d.workArea }, size: { width: BUBBLE_W, height: h } });
+  const bwid = sizePx(BUBBLE_W), pad = sizePx(BUBBLE_PAD);
+  const place = (h) => bubblePlace({ bounds: bounds, display: { bounds: d.bounds, workArea: d.workArea }, size: { width: bwid, height: sizePx(h) } });
   const first = place(160);
   const bw = new BrowserWindow({
-    width: BUBBLE_W + 2 * BUBBLE_PAD, height: 160 + 2 * BUBBLE_PAD, show: false, frame: false, resizable: false, focusable: false,
+    width: bwid + 2 * pad, height: sizePx(160) + 2 * pad, show: false, frame: false, resizable: false, focusable: false,
     transparent: true, alwaysOnTop: true, skipTaskbar: true, minimizable: false, maximizable: false, fullscreenable: false, hasShadow: false,
     title: "Etiuda", webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, webviewTag: false, webSecurity: true, spellcheck: false },
   });
@@ -15653,7 +15656,7 @@ function showTrayBubble(win) {
     if (bw.isDestroyed() || bubbleWin !== bw) return;
     const hh = Math.max(60, Math.min(400, Math.round(Number(h) || 160)));
     const at = place(hh);
-    bw.setBounds({ x: at.x - BUBBLE_PAD, y: at.y - BUBBLE_PAD, width: BUBBLE_W + 2 * BUBBLE_PAD, height: hh + 2 * BUBBLE_PAD });
+    bw.setBounds({ x: at.x - pad, y: at.y - pad, width: bwid + 2 * pad, height: sizePx(hh) + 2 * pad });
     bw.setAlwaysOnTop(true, "pop-up-menu");
     bw.showInactive();
     const desk = liveWin(win) ? win : null;
@@ -15661,11 +15664,13 @@ function showTrayBubble(win) {
     bubbleTimer = setTimeout(hideTrayBubble, BUBBLE_MS);
   };
   setTimeout(() => { if (bubbleSized && bubbleWin === bw) bubbleSized(160); }, 800);
+  bw.webContents.on("dom-ready", () => { sizeApply(bw); }); /* plant:size-bubble */
   bw.webContents.once("did-finish-load", () => {
+    sizeApply(bw);
     bw.webContents.executeJavaScript("(function(){var e=document.querySelector('.bub');return e?Math.ceil(e.getBoundingClientRect().height):0})()")
       .then((h) => { if (bubbleSized && bubbleWin === bw) bubbleSized(h); }, () => {});
   });
-  bw.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(bubbleDoc(w, first.side, first.tip)));
+  bw.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(bubbleDoc(w, first.side, first.tip == null ? first.tip : Math.round(first.tip * 100 / sizeNow()))));
   return true;
 }
 /* The close's note: the bubble where it can be made and the person has not turned it off, else the Windows notification as before. */

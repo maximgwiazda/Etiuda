@@ -24,7 +24,7 @@ E.ensureOutputs();
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ENGINE_URL = "file:///" + path.join(ROOT, "engine", "etiuda.html").replace(/\\/g, "/");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 18;
+const EXPECTED = 23;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -77,23 +77,25 @@ const STEPS = (/const SIZE_STEPS = (\[[^\]]*\]);/.exec(mainText) || [0, "[]"])[1
 
 /* A shell made from the text: its place file is `meta`, its window records what it was told. */
 const shellOf = (src, meta) => {
-  const log = { patches: [], zoom: [], sent: [], others: [] };
+  const log = { patches: [], zoom: [], sent: [], others: [], bubble: [] };
   const other = { isDestroyed: () => false, webContents: { setZoomFactor: f => log.others.push(f) } };
+  const bubble = { isDestroyed: () => false, webContents: { setZoomFactor: f => log.bubble.push(f) } };
   const win = { isDestroyed: () => false, webContents: { setZoomFactor: f => log.zoom.push(f), send: (ch, v) => log.sent.push([ch, v]) } };
-  const body = ["const SIZE_STEPS = " + STEPS + ";", ...["sizeSnap", "sizeMove", "sizeKeyDir", "sizeNow", "sizeApply", "sizeWindows", "sizeScaled", "sizeSet"].map(n => fnOf(src, n)),
-    "return { snap: sizeSnap, move: sizeMove, key: sizeKeyDir, now: sizeNow, apply: sizeApply, set: sizeSet, scaled: sizeScaled };"].join("\n");
-  const made = new Function("readWindowMeta", "patchWindowMeta", "deskWindow", "pickWin", "pickNoteWin", body)(
-    () => meta, x => { log.patches.push(JSON.stringify(x)); Object.assign(meta, x); }, () => win, other, other);
+  const body = ["const SIZE_STEPS = " + STEPS + ";", ...["sizeSnap", "sizeMove", "sizeKeyDir", "sizeNow", "sizeApply", "sizeWindows", "sizePx", "sizeScaled", "sizeSet"].map(n => fnOf(src, n)),
+    "return { snap: sizeSnap, move: sizeMove, key: sizeKeyDir, now: sizeNow, apply: sizeApply, set: sizeSet, scaled: sizeScaled, px: sizePx };"].join("\n");
+  const made = new Function("readWindowMeta", "patchWindowMeta", "deskWindow", "pickWin", "pickNoteWin", "bubbleWin", body)(
+    () => meta, x => { log.patches.push(JSON.stringify(x)); Object.assign(meta, x); }, () => win, other, other, bubble);
   return { made, log, win };
 };
 const shellReads = src => {
   const { made, log, win } = shellOf(src, {});
   const moves = [[100, 1], [100, -1], [150, 1], [75, -1], [80, -1], [125, 0], [105, 1], [null, 1]].map(([f, d]) => made.move(f, d));
-  const keys = [{ code: "Equal" }, { code: "NumpadAdd" }, { code: "Minus" }, { code: "Numpad0" }, { code: "Digit0" }, { code: "KeyA" }]
+  const keys = [{ key: "=", code: "Equal" }, { key: "+", code: "NumpadAdd" }, { key: "-", code: "Minus" }, { key: "0", code: "Numpad0" }, { key: "0", code: "Digit0" },
+    { key: "\u00df", code: "Minus" }, { key: "-", code: "Slash" }, { key: "a", code: "KeyA" }]
     .map(k => made.key({ type: "keyDown", control: true, ...k }));
-  const keyGuards = [made.key({ type: "keyDown", code: "Equal" }), made.key({ type: "keyDown", control: true, alt: true, code: "Equal" }),
-    made.key({ type: "keyUp", control: true, code: "Equal" })];
-  const to125 = made.set(125, true), after125 = { log: JSON.parse(JSON.stringify(log)) }, scaled125 = made.scaled({ width: 600, height: 424 });
+  const keyGuards = [made.key({ type: "keyDown", key: "=" }), made.key({ type: "keyDown", control: true, alt: true, key: "=" }),
+    made.key({ type: "keyUp", control: true, key: "=" })];
+  const to125 = made.set(125, true), after125 = { log: JSON.parse(JSON.stringify(log)) }, scaled125 = made.scaled({ width: 600, height: 424 }), px125 = made.px(360);
   const again = made.set(126);
   const junk = made.set(NaN);
   const sentAll = log.sent.length;
@@ -103,7 +105,7 @@ const shellReads = src => {
   bare.win.webContents = {};
   let threw = false;
   try { bare.made.apply(bare.win); } catch { threw = true; }
-  return { scaled125, others: log.others, sentAll, snap: [made.snap(null), made.snap("150"), made.snap(112)], moves, keys, keyGuards, to125, after125, again, junk, patches: log.patches,
+  return { px125, scaled125, others: log.others, sentAll, snap: [made.snap(null), made.snap("150"), made.snap(112)], moves, keys, keyGuards, to125, after125, again, junk, patches: log.patches,
     stored: l2.zoom, threw };
 };
 
@@ -152,23 +154,25 @@ const say = x => JSON.stringify(x);
 
 try {
   /* ds1 to ds4: the shell */
+  /* The desk window's own two lines, read inside createWindow: the picker's and the bubble's load lines are other lines. */
+  const deskLoad = t => { const cw = fnOf(t, "createWindow"); return cw.includes('win.webContents.on("dom-ready", () => { sizeApply(win); })') && cw.includes('win.webContents.on("did-finish-load", () => { sizeApply(win); })'); };
   const r = shellReads(mainText);
   const movesOk = x => say(x.moves) === say([110, 90, 150, 75, 75, 100, 110, 110]) && say(x.snap) === say([100, 100, 110]);
-  const keysOk = x => say(x.keys) === say([1, 1, -1, 0, 0, null]) && say(x.keyGuards) === say([null, null, null]);
+  const keysOk = x => say(x.keys) === say([1, 1, -1, 0, 0, null, -1, null]) && say(x.keyGuards) === say([null, null, null]);
   const keepOk = x => x.to125 === 125 && x.patches.join() === '{"size":125},{"size":100}' && x.again === 125 && x.junk === 100
     && say(x.after125.log.zoom) === "[1.25]" && say(x.after125.log.sent) === '[["etiuda:size",125]]' && x.sentAll === 1;
   check(movesOk(r), "ds1 a step moves one place along 75, 80, 90, 100, 110, 125, 150 and stops at either end; nought is 100; anything else snaps to the nearest step and a non-number to 100", r.moves);
-  check(keysOk(r), "ds2 Ctrl with plus (the keypad's too) is up, minus down, nought back, and no other key, no Ctrl, Alt held or key release is one", { keys: r.keys, guards: r.keyGuards });
+  check(keysOk(r), "ds2 by the character typed, Ctrl with plus (the keypad's too) is up, minus down, nought back; where the minus sits elsewhere Ctrl+- still shrinks and the key at the old place (Ctrl+\u00df) does not; no other key, no Ctrl, Alt held or key release is one", { keys: r.keys, guards: r.keyGuards });
   check(keepOk(r), "ds3 a size asked for is snapped, kept in the place file only when it changed, put on the window as a zoom factor, and told to the page only where a key moved it", r);
   check(say(r.stored) === "[0.9]" && !r.threw
     && /before-input-event[\s\S]{0,900}sizeKeyDir\(input\)[\s\S]{0,200}sizeSet\(sizeMove\(sizeNow\(\), dir\), true\)/.test(mainText)
     && /ipcMain\.on\("etiuda:size-state"/.test(mainText) && /ipcMain\.on\("etiuda:size-set"/.test(mainText)
     && /sizeState:[^\n]*etiuda:size-state/.test(preloadText) && /sizeSet:[^\n]*etiuda:size-set/.test(preloadText) && /onSize:[^\n]*etiuda:size/.test(preloadText)
-    && /"dom-ready", \(\) => \{ sizeApply\(win\)/.test(mainText),
+    && deskLoad(mainText),
     "ds4 a stored size is put on the window at its load, a window with no zoom to set is left alone, the keys route through sizeSet and the page's three verbs have their channels", { stored: r.stored, threw: r.threw });
 
   /* ds15 and ds16: the Quick replies window and its note take the size too, and a window made later takes the kept one */
-  const windowsOk = x => say(x.after125.log.others) === "[1.25,1.25]" && say(x.scaled125) === '{"width":750,"height":530}';
+  const windowsOk = x => say(x.after125.log.others) === "[1.25,1.25]" && say(x.after125.log.bubble) === "[1.25]" && x.px125 === 450 && say(x.scaled125) === '{"width":750,"height":530}';
   const pickerOk = t => {
     const at = t.indexOf("function ensurePicker()"), body = at < 0 ? "" : t.slice(at, at + 1800);
     return body.includes('win.webContents.on("dom-ready", () => { sizeApply(win); })') && body.includes('win.webContents.on("did-finish-load", () => { sizeApply(win); })')
@@ -178,6 +182,14 @@ try {
   };
   check(windowsOk(r), "ds15 a change of size reaches the Quick replies window and its note as it does the desk, and their dimensions follow the factor (600 by 424 is 750 by 530 at 125)", { others: r.after125.log.others, scaled: r.scaled125 });
   check(pickerOk(mainText), "ds16 the Quick replies window and its note take the kept size when they load, and the picker's place, growth for a tour step and tall reword all use the scaled dimensions");
+  const bubbleOk = t => {
+    const at = t.indexOf("function showTrayBubble("), body = at < 0 ? "" : t.slice(at, at + 4200);
+    return body.includes('bw.webContents.on("dom-ready", () => { sizeApply(bw); })') && body.includes("sizePx(BUBBLE_W)") && body.includes("sizePx(BUBBLE_PAD)")
+      && body.includes("size: { width: bwid, height: sizePx(h) }") && body.includes("height: sizePx(hh) + 2 * pad") && body.includes("first.tip * 100 / sizeNow()");
+  };
+  check(bubbleOk(mainText), "ds19 the tray bubble takes the kept size at its load, and its width, padding, height and the tip's place are the scaled ones");
+  domPlants.push(["ds20 lifting plant:size-bubble turns ds19 red", async () => !bubbleOk(cutOf("size-bubble"))]);
+  domPlants.push(["ds21 lifting plant:size-desk turns ds4 red", async () => !deskLoad(cutOf("size-desk"))]);
   domPlants.push(["ds17 lifting plant:size-windows turns ds15 red", async () => !windowsOk(shellReads(cutOf("size-windows")))]);
   domPlants.push(["ds18 lifting plant:size-picker turns ds16 red", async () => !pickerOk(cutOf("size-picker"))]);
 
@@ -229,6 +241,29 @@ try {
     const htmlPath = path.join(lab, "size-wheel.html");
     if (await buildLiftedHtml("src/modules/host.js", "size-wheel", htmlPath) < 0) return false;
     return !wheelOk(await wheelRun("file:///" + htmlPath.replace(/\\/g, "/")));
+  }]);
+
+  /* ds22 and ds23: Reset defaults returns the size to 100 at once, and its Undo gives it back */
+  const resetRun = async url => {
+    const { ctx, page } = await launchSizePage(browser, { host: true, at: 150, url });
+    await page.evaluate(() => { hooks.openSettings("data"); });
+    await sleep(450);
+    await page.click("#setReset");
+    await sleep(300);
+    const reset = await page.evaluate(() => ({ size: window.__size, sets: window.__sets.slice() }));
+    await page.click("#eUndoBtn");
+    await sleep(300);
+    const undone = await page.evaluate(() => ({ size: window.__size, sets: window.__sets.slice() }));
+    await ctx.close();
+    return { reset, undone };
+  };
+  const resetOk = o => o.reset.size === 100 && say(o.reset.sets) === "[100]" && o.undone.size === 150 && say(o.undone.sets) === "[100,150]";
+  const rs = await resetRun();
+  check(resetOk(rs), "ds22 Reset defaults sets the size back to 100 in the shell at once and its Undo sets it to what it was", rs);
+  domPlants.push(["ds23 lifting plant:size-reset turns ds22 red", async lab => {
+    const htmlPath = path.join(lab, "size-reset.html");
+    if (await buildLiftedHtml("src/modules/settings.js", "size-reset", htmlPath) < 0) return false;
+    return !resetOk(await resetRun("file:///" + htmlPath.replace(/\\/g, "/")));
   }]);
 
   /* ds10 to ds12: Settings' Appearance */
