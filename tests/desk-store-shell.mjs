@@ -23,7 +23,7 @@ const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 const MAIN = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 275;
+const EXPECTED = 281;
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-store-shell-"));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -179,6 +179,7 @@ function worldOf(o) {
     }
     if (u.startsWith("https://etiuda.dev/relay/v1/")) {
       if (w.blobGate && /\/blobs\b/.test(u)) await w.blobGate;
+      if (w.enrolGate && /\/enrol$/.test(u)) { const g = w.enrolGate; w.enrolGate = null; if (w.onEnrol) w.onEnrol(); await g; }
       w.relay.push(body);
       w.relayAt.push(method + " " + u);
       if (w.relayDown) return json(503, { error: "unavailable" });
@@ -397,9 +398,11 @@ async function renewScene(src, o) {
 async function lookScene(src) {
   const r = await renewScene(src);
   const n = r.now, file = r.world.file ? JSON.parse(r.world.file) : null;
+  /* Enrolled at the relay, which lists the store's computers; the file holds the keys and no list (before: the file's list named this desk). */
+  const st = file ? r.world.R.stores.get(file.rt) : null, devs = st ? st.list("dev:") : [];
   const ok = r.said === "renewed" && !!r.held && !!r.held.cert && !!n && n.state === "on" && !!n.store && n.store.kind === "etiuda-store-certificate"
-    && n.store.desk === r.me.key && !!file && file.devices.length === 1 && file.devices[0].pub === r.me.key && r.world.R.stores.size > 0;
-  return { ok, detail: brief({ said: r.said, seat: !!(r.held && r.held.cert), state: n && n.state, why: n && n.why, store: !!(n && n.store), enrolled: file && file.devices.length,
+    && n.store.desk === r.me.key && !!file && !("devices" in file) && devs.length === 1 && devs[0][1].pub === r.me.key && r.world.R.stores.size > 0;
+  return { ok, detail: brief({ said: r.said, seat: !!(r.held && r.held.cert), state: n && n.state, why: n && n.why, store: !!(n && n.store), enrolled: devs.length, fileList: !!file && "devices" in file,
     other: r.world.other }) };
 }
 /* (b2) The folder's scope refused at a renewal, as for a person who signed in before it was asked: the seat renews as today, and the
@@ -835,38 +838,38 @@ const sameStore = (a, b) => { try { const x = JSON.parse(a), y = JSON.parse(b); 
 /* The keys the relay's store holds enrolled, by the store's own object in memory. */
 const enrolled = (w, rt) => { const st = w.R.stores.get(rt); return st ? st.list("dev:").length : -1; };
 
-/* (d4h) This computer, turned off here, leaves the store's list: the relay withdraws its key, the folder's file no longer names it, under
-   the last look's store certificate (no new grant asked), and nothing is left owed. */
+/* (d4h) This computer, turned off here, leaves the store's list: the relay withdraws its key by this computer's own signed leave, the
+   folder's file left as it was (before: written without it), no grant asked, and nothing is left owed. */
 async function leaveScene(src) {
   const r = await renewScene(src), T = r.shell.T, w = r.world;
-  const was = w.file ? JSON.parse(w.file) : null, rt = was ? was.rt : "";
+  const was = w.file, rt = was ? JSON.parse(was).rt : "";
   const before = enrolled(w, rt), asked = w.service.length;
   const off = await T.storeSetNow("here");
-  const file = w.file ? JSON.parse(w.file) : null, left = JSON.parse(fs.readFileSync(path.join(r.shell.UD, "store.json"), "utf8"));
-  const ok = !!rt && before === 1 && off.line === "off" && enrolled(w, rt) === 0 && !!file && file.rt === rt && file.devices.length === 0 && file.rev === was.rev + 1
-    && w.service.length === asked && !left.leave && !left.keys;
-  return { ok, detail: brief({ before, after: enrolled(w, rt), line: off.line, fileDevices: file && file.devices.length, rev: file && was ? file.rev - was.rev : null,
-    serviceAsked: w.service.length - asked, leaveKept: !!left.leave }) };
+  const left = JSON.parse(fs.readFileSync(path.join(r.shell.UD, "store.json"), "utf8"));
+  const leaves = w.relayAt.filter(x => /\/leave$/.test(x)).length;
+  const ok = !!rt && before === 1 && off.line === "off" && enrolled(w, rt) === 0 && w.file === was && leaves === 1 && w.service.length === asked && !left.leave && !left.keys;
+  return { ok, detail: brief({ before, after: enrolled(w, rt), line: off.line, folderUntouched: w.file === was, leaves, serviceAsked: w.service.length - asked, leaveKept: !!left.leave }) };
 }
-/* (d4i) The relay not reached at This computer: the folder's file already leaves it out, the keys are kept sealed as owed (no relay team id
-   in the file's text), and the next seated renewal, under a fresh store certificate, has the relay withdraw it; then nothing is owed. */
+/* (d4i) The relay not reached at This computer: the keys are kept sealed as owed (no relay team id in the file's text), the folder's file
+   left as it was (before: written without it at once), and the next seated renewal has the relay withdraw it, no grant asked (before: under a
+   fresh store certificate); then nothing is owed. */
 async function leaveOwedScene(src) {
   const r = await renewScene(src), T = r.shell.T, w = r.world;
   const rt = w.file ? JSON.parse(w.file).rt : "";
   w.relayDown = true;
   const off = await T.storeSetNow("here");
   const text = fs.readFileSync(path.join(r.shell.UD, "store.json"), "utf8"), kept = JSON.parse(text);
-  const still = enrolled(w, rt), fileDown = w.file ? JSON.parse(w.file) : null;
+  const still = enrolled(w, rt), fileDown = w.file;
   w.relayDown = false;
   const grants = w.service.filter(b => /"lead"/.test(b)).length;
   await T.signinRenewNow();
   const flight = T.get().storeLeaveFlight;
   if (flight) await flight;
   const left = JSON.parse(fs.readFileSync(path.join(r.shell.UD, "store.json"), "utf8"));
-  const ok = !!rt && off.line === "off" && !!kept.leave && text.indexOf(rt) < 0 && still === 1 && !!fileDown && fileDown.devices.length === 0
-    && enrolled(w, rt) === 0 && !left.leave && w.service.filter(b => /"lead"/.test(b)).length === grants + 1 && T.storeView().line === "off";
-  return { ok, detail: brief({ line: off.line, keptSealed: !!kept.leave && text.indexOf(rt) < 0, whileDown: still, folderLeft: fileDown && fileDown.devices.length === 0,
-    after: enrolled(w, rt), owedAfter: !!left.leave }) };
+  const ok = !!rt && off.line === "off" && !!kept.leave && text.indexOf(rt) < 0 && still === 1 && fileDown === w.file && !!fileDown
+    && enrolled(w, rt) === 0 && !left.leave && w.service.filter(b => /"lead"/.test(b)).length === grants && T.storeView().line === "off";
+  return { ok, detail: brief({ line: off.line, keptSealed: !!kept.leave && text.indexOf(rt) < 0, whileDown: still, folderUntouched: fileDown === w.file,
+    after: enrolled(w, rt), owedAfter: !!left.leave, grantsAsked: w.service.filter(b => /"lead"/.test(b)).length - grants }) };
 }
 
 /* (d4j) The store's room and the account's seat, as the row reads them: a write refused as team-size says full, any other refusal leaves
@@ -3118,8 +3121,8 @@ async function signoutToldScene(src) {
 
 /* (z10) OFF WHILE THE FIRST LOOK IS OUT ACTS ON WHAT THAT LOOK FOUND: a computer holding no store keys at its start starts a look; the
    person turns sync off before it answers. Everywhere ends the store that look read (store/end posted, the ended mark in the folder); This computer, its
-   enrolment written to the folder while the switch moved, takes this computer off the folder's list once that write lands. The look itself
-   keeps nothing (s5). */
+   enrolment at the relay landing after the switch moved (before: its enrolment written to the folder), takes this computer off the relay's
+   list once that enrolment lands. The look itself keeps nothing (s5). */
 async function offFirstLookScene(src) {
   const hold = w => { let open = null; w.grantGate = new Promise(a => { open = a; }); const at = new Promise(a => { w.onGrant = a; }); return { at, open: () => open() }; };
   const settleOff = async T => { const a = T.get().storeOffAfter; if (a) await a; };
@@ -3137,22 +3140,83 @@ async function offFirstLookScene(src) {
   const everywhere = { ended: endsPosted(w) > ends0, mark, keys: !!T.storeState().keys, line: T.storeView().line };
   const r2 = await renewScene(src), T2 = r2.shell.T, w2 = r2.world, me = r2.me;
   T2.storeState().keys = "";
-  const k = JSON.parse(w2.file);
-  k.devices = k.devices.filter(d => d.pub !== me.key);
-  w2.file = JSON.stringify(k);
+  const rt2 = JSON.parse(w2.file).rt, rows2 = w2.R.stores.get(rt2);
+  rows2.del("dev:" + me.id);
   let open2 = null;
-  w2.putGate = new Promise(a => { open2 = a; });
-  const at2 = new Promise(a => { w2.onPut = a; });
+  w2.enrolGate = new Promise(a => { open2 = a; });
+  const at2 = new Promise(a => { w2.onEnrol = a; });
   const flight2 = T2.storeTurn();
   await at2;
   await T2.storeSetNow("here");
   open2();
   await flight2;
   await settleOff(T2);
-  const listed = w2.file ? (JSON.parse(w2.file).devices || []).some(d => d.pub === me.key) : null;
+  const listed = !!rows2.get("dev:" + me.id);
   const here = { listed, keys: !!T2.storeState().keys, line: T2.storeView().line };
   const ok = everywhere.ended && everywhere.mark && !everywhere.keys && everywhere.line === "off" && here.listed === false && !here.keys && here.line === "off";
   return { ok, detail: brief({ everywhere, here }) };
+}
+
+/* A store as the desk's own state names it (store.cjs storeTag): never its relay team id in the clear. */
+const tagOf = rt => crypto.createHash("sha256").update("etiuda-store-tag\n" + rt, "utf8").digest("hex").slice(0, 32);
+/* (rm1) THE RELAY TOOK THIS COMPUTER OFF (here at the cap): the store's channel is told removed at its hello. It stops, the sync state and
+   the mirror kept; one look says why (the row's removed line, its cause, said once, store.json keeping it); the next renewal's look asks
+   the relay nothing; On here enrols it again, and it syncs. */
+async function removedChannelScene(src) {
+  const r = await renewScene(src), T = r.shell.T, w = r.world, UD = r.shell.UD, sync = T.get().storeSyncing;
+  const ch = sync && sync.channel();
+  if (ch) await ch.idle();
+  const rt = w.file ? JSON.parse(w.file).rt : "", rows = w.R.stores.get(rt), me = r.me;
+  rows.put("gone:" + me.id, Object.assign({}, rows.get("dev:" + me.id), { at: w.R.clock.now, ord: 1, cap: true }));
+  rows.del("dev:" + me.id);
+  for (const [k, s] of rows.list("ses:")) if (s && s.key === me.id) rows.put(k, Object.assign({}, s, { removed: true }));
+  const c = sync && sync.channel();
+  if (c) { c.kick(); await c.idle(); }
+  const flight = T.get().storeFlight;
+  if (flight) await flight;
+  const n = T.get().storeNow, view = T.storeView(), kept = storeJson(UD) || {};
+  const stopped = !!sync && !sync.running(), mirror = fs.existsSync(path.join(UD, "store", "mirror", rt)) && fs.existsSync(path.join(UD, "store", "sync.json"));
+  const enrols = () => w.relayAt.filter(x => /\/enrol$/.test(x)).length, before = enrols();
+  await T.signinRenewNow();
+  const f2 = T.get().storeFlight;
+  if (f2) await f2;
+  const quiet = enrols() === before && T.storeView().line === "removed";
+  await T.storeSetNow("on");
+  const f3 = T.get().storeFlight;
+  if (f3) await f3;
+  const back = T.get().storeNow, after = storeJson(UD) || {};
+  const ok = !!n && n.state === "paused" && n.why === "capped" && view.line === "removed" && view.why === "cap" && view.on === false && view.say === "capped"
+    && kept.removed === tagOf(rt) + ":capped" && kept.removed.indexOf(rt) < 0 && stopped && mirror && quiet && !!back && back.state === "on" && !!rows.get("dev:" + me.id) && !after.removed && T.storeView().line === "on";
+  return { ok, detail: brief({ look: n && n.state + "/" + n.why, line: view.line + "/" + view.why + "/" + view.on, say: view.say, kept: kept.removed === tagOf(rt) + ":capped", stopped, mirror, quiet,
+    back: back && back.state, enrolled: !!rows.get("dev:" + me.id), clearedAfter: !after.removed, lineAfter: T.storeView().line }) };
+}
+
+/* (rm2) A POLICY HOLDING SYNC ON STANDS FOR THE PERSON'S ON: a managed computer (PersonalStore on), taken off at the cap, whose switch the
+   person cannot move, enrols again at its next renewal's look and syncs; nothing is left kept as removed. */
+async function removedHeldScene(src) {
+  const r = await renewScene(src, { boot: { policyText: regText({ PersonalStore: "on" }) } }), T = r.shell.T, w = r.world, UD = r.shell.UD, me = r.me;
+  const rt = w.file ? JSON.parse(w.file).rt : "", rows = w.R.stores.get(rt);
+  const held = T.storeView().held === true;
+  rows.put("gone:" + me.id, Object.assign({}, rows.get("dev:" + me.id), { at: w.R.clock.now, ord: 1, cap: true }));
+  rows.del("dev:" + me.id);
+  T.storeState().removed = tagOf(rt) + ":capped";
+  await T.signinRenewNow();
+  const f = T.get().storeFlight;
+  if (f) await f;
+  const n = T.get().storeNow, kept = storeJson(UD) || {};
+  const ok = !!rt && held && !!n && n.state === "on" && !!rows.get("dev:" + me.id) && !kept.removed && T.storeView().line === "on";
+  return { ok, detail: brief({ held, look: n && n.state + "/" + n.why, enrolled: !!rows.get("dev:" + me.id), removedKept: kept.removed || "", line: T.storeView().line }) };
+}
+/* (rm3) A SIGN OUT LETS GO OF A REMOVAL: store.json keeps no removed once the person signs out, so the next sign-in's look asks again. */
+async function removedSignoutScene(src) {
+  const r = await renewScene(src), T = r.shell.T, w = r.world, UD = r.shell.UD;
+  const rt = w.file ? JSON.parse(w.file).rt : "";
+  T.storeState().removed = tagOf(rt) + ":capped";
+  const before = T.storeState().removed === tagOf(rt) + ":capped";
+  T.signinOutNow();
+  const after = storeJson(UD) || {};
+  const ok = !!rt && before && !after.removed;
+  return { ok, detail: brief({ keptBefore: before, keptAfter: after.removed || "" }) };
 }
 
 /* (z6) A LOOK MORE THAN AN HOUR AFTER THE LAST SIGN-IN RENEWS IT FIRST: the service grants a store only to a desk it saw sign in within
@@ -3298,8 +3362,13 @@ async function takenFieldScene(src) {
 }
 
 const LEGS = [
-  ["d4h", leaveScene, "This computer leaves the store's list: the relay withdraws its key and the folder's file names it no more, under the last look's store certificate, nothing left owed"],
-  ["d4i", leaveOwedScene, "the relay not reached at This computer: the folder's file leaves it out at once, the keys kept sealed as owed, and the next seated renewal has the relay withdraw it"],
+  /* d4h, before the relay's list: "This computer leaves the store's list: the relay withdraws its key and the folder's file names it no more, under the last look's store certificate, nothing left owed" */
+  ["d4h", leaveScene, "This computer leaves the store's list: the relay withdraws its key by this computer's own signed leave, the folder's file left as it was, no grant asked, nothing left owed"],
+  /* d4i, before the relay's list: "the relay not reached at This computer: the folder's file leaves it out at once, the keys kept sealed as owed, and the next seated renewal has the relay withdraw it" */
+  ["d4i", leaveOwedScene, "the relay not reached at This computer: the keys kept sealed as owed, the folder's file left as it was, and the next seated renewal has the relay withdraw it, no grant asked"],
+  ["rm2", removedHeldScene, "a managed computer whose policy holds sync on, taken off at the cap, enrols again at its next renewal's look and syncs, nothing kept as removed"],
+  ["rm3", removedSignoutScene, "a sign out lets go of a removal kept in store.json"],
+  ["rm1", removedChannelScene, "the relay takes this computer off: its channel, told removed, stops with the sync state and mirror kept; one look says why, once, and keeps it; the next renewal asks the relay nothing; On here enrols it again"],
   ["d4j", roomSeatScene, "the row says full once a write is refused as team-size and on once one is taken, and no seat where the renewal is refused for want of one; a freed seat is the sign-in's"],
   ["d4k", endNeverScene, "a store/end refused as malformed (400) ends the retry: Only on this computer., nothing owed, one line in the trace, no renewal posts it again"],
   ["d4l", endSigninScene, "a store/end refused for want of a sign-in (403) stays owed and Off everywhere: posted at each renewal while signed in, never signed out, ended by the 200 that follows"],
@@ -3399,7 +3468,8 @@ const LEGS = [
   ["n1", noOfferHandlersScene, "without the offer the shell refuses the account question's answer and the switch itself: nothing set aside, the catalog and desk.json as they were, store.json unchanged"],
   ["n0", noOfferScene, "no store offered by the service: each provider's sign-in asks what it asked before sync, one request, nothing after the seat, no folder scope, no app-folder call, no key file, no grant, no look, no row; with the offer both ask the folder apart; a renewal without the offer ends it"],
   ["z7", signoutToldScene, "a sign out tells the page the store's state, so an account question left open closes, the row it reads not shown"],
-  ["z10", offFirstLookScene, "Off while the first look is out, this computer holding no keys at its start: Everywhere ends the store that look read, store/end posted and the ended mark in the folder; This computer takes off the folder's list the computer that look enrolled"],
+  /* z10, before the relay's list: "Off while the first look is out, this computer holding no keys at its start: Everywhere ends the store that look read, store/end posted and the ended mark in the folder; This computer takes off the folder's list the computer that look enrolled" */
+  ["z10", offFirstLookScene, "Off while the first look is out, this computer holding no keys at its start: Everywhere ends the store that look read, store/end posted and the ended mark in the folder; This computer takes off the relay's list the computer that look enrolled"],
   ["z6", signinHourScene, "a look more than an hour after the last sign-in renews it first and is granted, on; with the renewal unreached the refusal is tried again within minutes, the row not saying refused"],
   ["z11", signedOutScene, "a change on the desk arms the merge, a sign out clears it, and a change made signed out arms none and changes nothing of the sync state"],
   ["z4", tokenAccountScene, "a folder token asked for one account and answered with another seated is not kept for it, and a look whose token is answered after a sign out says nothing and arms no retry"],
@@ -3435,7 +3505,11 @@ const PLANTS = [
   ["d4l", swap("  signinFlush();\n  const s = signinState(), held = s.held;\n", "  signinFlush();\n  storeEndAgain().catch(() => false);\n  const s = signinState(), held = s.held;\n"), "posted while signed out, where the service ends nothing"],
   ["d4g", swap("  storeEndAgain().catch(() => false); /* plant:store-end-again */\n", ""), "the owed store/end is never posted again"],
   ["d4h", swap("  if (leaving) await storeLeaveNow(cert); /* plant:store-leave */\n", ""), "This computer leaves nothing"],
-  ["d4h", swap("  const current = cert && Number.isSafeInteger(cert.until) && cert.until > Date.now() ? cert : null;", "  const current = null;"), "the leave asks the service for a new grant rather than using the look's certificate"],
+  ["d4h", swap("relay: { leave: k => storeRelayLeave(k, me) } });", "relay: { leave: async () => ({ ok: true }) } });"), "the leave never reaches the relay, and is taken as done"],
+  ["rm1", swap("      onRemoved: () => { storeSyncStop(); storeTurn(); }, /* plant:store-on-removed */\n", ""), "a removal neither stops the channel nor says why"],
+  ["rm2", swap("    heldOn: pol.held === true && pol.on === true }; /* plant:store-held-on */", "    heldOn: false }; /* plant:store-held-on */"), "a held policy never stands for the person's On, so the computer stays off for good"],
+  ["rm3", swap("  if (storeState().removed) { storeState().removed = \"\"; storeSave(); } /* plant:signout-removed */\n", ""), "a removal kept across a sign out"],
+  ["rm1", swap("  if (removed !== (storeState().removed || \"\")) { storeState().removed = removed; storeSave(); } /* plant:store-removed-kept */\n", ""), "a removal forgotten, so the next look enrols again"],
   ["d4i", swap("  if (r.said === \"renewed\") { storeLeaveNow(null); storeTurn(); } /* plant:store-renew */", "  if (r.said === \"renewed\") { storeTurn(); } /* plant:store-renew */"), "the owed leave is never tried again"],
   ["m1", swap("  if (mark) storeMarkOwe(keys.rt, mark); /* plant:store-mark-owe */\n", ""), "a failed mark write is not kept owed, so the row says off"],
   ["m2", swap("  const marking = storeMarkAgain().catch(() => false); /* plant:store-mark-again */\n", "  const marking = Promise.resolve(false);\n"), "the owed mark is never written again"],
@@ -3500,8 +3574,9 @@ const PLANTS = [
   ["w1", swap("  if (s.keys || s.leave || storeLeaveHere) {", "  if (false) {"), "a sign-out leaves the store's keys in store.json"],
   ["w1d", text => { const x = swap("  if (s.who === who) return true; /* plant:store-mine */", "  if (true) { s.who = who; return true; } /* plant:store-mine */")(text);
     return x && swap("  held = !!last && (last !== who || s.ask === who); /* plant:store-held */", "  held = false; /* plant:store-held */")(x); }, "the keys kept for A are B's, the hold lifted"],
-  ["w2", text => { const x = swap("  if (s.who === who) return true; /* plant:store-mine */", "  if (true) { s.who = who; return true; } /* plant:store-mine */")(text);
-    return x && swap("  held = !!last && (last !== who || s.ask === who); /* plant:store-held */", "  held = false; /* plant:store-held */")(x); }, "the leave kept for A is B's, the hold lifted"],
+  /* w2's plant, retired with the relay's list: "the leave kept for A is B's, the hold lifted". A leave now writes no folder (store.cjs
+     storeLeave is one call to the relay, signed by this desk), so A's keys have no way into B's folder for the hold to guard; w2 stands
+     as the check that none reaches it, and store-mine and store-held stay lifted by w3. */
   ["w3", text => { const x = swap("  if (s.who === who) return true; /* plant:store-mine */", "  if (true) { s.who = who; return true; } /* plant:store-mine */")(text);
     return x && swap("  held = !!last && (last !== who || s.ask === who); /* plant:store-held */", "  held = false; /* plant:store-held */")(x); }, "the store/end owed for A is B's, the hold lifted"],
   ["s5", swap(" && storeSwitchNo === switchAt && storeOn(); /* plant:store-look-ours */", "; /* plant:store-look-ours */"), "a look ends as though the switch had not moved: it keeps the keys and starts the sync under a row that says Off"],

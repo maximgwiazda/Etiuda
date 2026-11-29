@@ -983,7 +983,8 @@ function plants(green) {
    (ours), and `made` kept by its rule. Seeded faults: a folder request unreached, the switch moved during a look. After the racing
    looks, each computer still on looks once more alone, as its next renewal would; then three invariants:
    (g) believed enrolled: a look that says on finds its computer enrolled at the relay as it answers, and after the calm looks every
-       computer on is enrolled at the relay and listed in the folder's key file;
+       computer on is enrolled at the relay and named on its own look's roster (before the relay's list was the store's: "and listed in
+       the folder's key file");
    (h) the switch: no look writes keys, keeps keys or asks the service or relay after the switch moved under it;
    (i) made kept: a computer whose fresh key file stands in the folder keeps it as made until a look of its own finds it on. ---- */
 let RC = null, RS = null, RK = null, RW = null;
@@ -1014,9 +1015,11 @@ async function relayOp(e, c, what, keys, arg) {
     return relayAnswer(await relayCall(R, "POST", "/teams", { rt: keys.rt, lead: { keyId: sPub, pub: sPub }, t, grant: arg, sig: signWith(sKey(keys.s), RC.create2Bytes(keys.rt, sPub, t, arg)) }));
   }
   if (what === "renew") return relayAnswer(await relayCall(R, "POST", "/t/" + keys.rt + "/grant", { grant: arg }));
-  const list = keys.devices.map(d => ({ id: d.id, pub: d.pub, desk: d.desk }));
-  return relayAnswer(await relayCall(R, "POST", "/t/" + keys.rt + "/devices", { keys: list, rev: keys.rev, t, sig: signWith(sKey(keys.s), RC.devicesBytes(keys.rt, keys.rev, t, list)),
-    seat: arg, by: { pub: c.me.pub, sig: signWith(c.me.privateKey, RC.storeDevicesBytes(keys.rt, keys.rev, t, list)) } }));
+  /* The enrolment, as storeRelayEnrol makes it: signed by S and by this computer, its answer the relay's list. */
+  const key = { id: c.me.id, pub: c.me.pub, desk: c.me.desk }, on = arg.on === true, bytes = RC.enrolBytes(keys.rt, t, key, on);
+  const r = await relayCall(R, "POST", "/t/" + keys.rt + "/enrol", Object.assign({ key, t, sig: signWith(sKey(keys.s), bytes), mine: signWith(c.me.privateKey, bytes), seat: arg.cert },
+    on ? { on: true } : {}));
+  return r.status === 200 ? { ok: true, rev: r.json.rev, keys: r.json.keys } : relayAnswer(r);
 }
 /* The licence service, as tests/desk-sync.mjs stands it in: a grant that says it replaces ends the person's other stores. */
 async function grantOp(e, c, rt, sPub, extra) {
@@ -1059,10 +1062,9 @@ function folderSays(text) {
   if (text === null) return "none";
   if (ST.endedRead(text)) return "ended";
   const k = ST.keyRead(text);
-  return k ? k.rt.slice(0, 6) + " rev " + k.rev + " [" + k.devices.map(d => d.id.slice(2, 6)).join(",") + "]" : "unreadable";
+  return k ? k.rt.slice(0, 6) : "unreadable";
 }
 const gated = (e, c, label, fn) => new Promise((res, rej) => e.pending.push({ c, label, fn, res, rej }));
-const deviceIds = keys => "[" + keys.devices.map(d => d.id.slice(2, 6)).join(",") + "] rev " + keys.rev;
 /* One look as storeLookRun runs it; null where the switch moved under it, as it answers. */
 async function lookRun(e, c) {
   const at = c.switchNo, ours = () => c.switchNo === at && c.on, moved = () => c.switchNo !== at;
@@ -1082,15 +1084,15 @@ async function lookRun(e, c) {
     relay: {
       create: step("relay create", async (k, g) => { const r = await relayOp(e, c, "create", k, g); e.trace.push("c" + c.i + " relay create " + k.rt.slice(0, 6) + " " + (r.ok ? "ok" : r.why)); return r; }, { ok: false, why: "relay" }),
       renew: step("relay renew", async (k, g) => { const r = await relayOp(e, c, "renew", k, g); e.trace.push("c" + c.i + " relay renew " + k.rt.slice(0, 6) + " " + (r.ok ? "ok" : r.why)); return r; }, { ok: false, why: "relay" }),
-      devices: step("relay devices", async (k, cert) => { const r = await relayOp(e, c, "devices", k, cert); e.trace.push("c" + c.i + " relay devices " + deviceIds(k) + " " + (r.ok ? "ok" : r.why)); return r; }, { ok: false, why: "relay" }),
+      enrol: step("relay enrol", async (k, cert, on) => { const r = await relayOp(e, c, "enrol", k, { cert, on }); e.trace.push("c" + c.i + " relay enrol " + k.rt.slice(0, 6) + " " + (r.ok ? "ok, " + r.keys.length + " listed" : r.why)); return r; }, { ok: false, why: "relay" }),
     },
     me: { id: c.me.id, pub: c.me.pub, desk: c.me.desk }, url: "https://relay.test/relay/v1",
-    rand: n => Buffer.from(Array.from({ length: n }, () => e.r.int(256))), fresh: c.fresh, made: c.made, lost: c.lost,
+    rand: n => Buffer.from(Array.from({ length: n }, () => e.r.int(256))), fresh: c.fresh, made: c.made, removed: c.removed || "",
   };
   const look = await ST.storeLook(io);
   if (!ours()) return null;
   c.made = (look.state === "paused" || look.state === "unavailable") && look.made === true && look.keys ? look.keys.rt : look.state === "on" ? "" : c.made;
-  c.lost = look.state === "paused" && typeof look.lost === "string" ? look.lost : look.state === "on" ? "" : c.lost || ""; /* the shell's own rule, store.cjs lost */
+  c.removed = look.state === "paused" && typeof look.removed === "string" ? look.removed : look.state === "on" ? "" : c.removed || ""; /* the shell's own rule, store.cjs removed */
   if (look.state === "ended") { c.on = false; c.sealed = null; }
   if (look.state === "on") { c.fresh = false; c.onFor.add(look.keys.rt); }
   c.last = look;
@@ -1145,8 +1147,6 @@ async function enrolWalk(seed) {
   }
   if (e.scenario === "gone") {
     const k = ST.freshKeys(nb => Buffer.from(Array.from({ length: nb }, () => r.int(256))), "https://relay.test/relay/v1");
-    k.devices = e.comps.slice(0, 2).map(c => ({ id: c.me.id, pub: c.me.pub, desk: c.me.desk }));
-    k.rev = 2;
     e.folder.text = ST.keyText(k);
     e.seenRts.add(k.rt);
     for (const c of e.comps.slice(0, 2)) c.sealed = clone(k);
@@ -1160,12 +1160,11 @@ async function enrolWalk(seed) {
   if (e.effects.length) e.fails.push({ inv: "h", detail: e.effects[0] });
   e.faulty = false;
   for (const c of e.comps) if (c.on) await race(e, [c]);
-  const k = e.folder.text ? ST.keyRead(e.folder.text) : null;
   for (const c of e.comps) {
     if (!c.on || !c.last || c.last.state !== "on") continue;
     const rt = c.last.keys.rt, row = R.stores.get(rt);
     if (!row || !row.get("dev:" + c.me.id)) e.fails.push({ inv: "g", detail: "after the calm looks c" + c.i + " says on for " + rt.slice(0, 6) + " and the relay does not hold it enrolled" });
-    if (!k || k.rt !== rt || !k.devices.some(d => d.pub === c.me.pub)) e.fails.push({ inv: "g", detail: "after the calm looks c" + c.i + " says on for " + rt.slice(0, 6) + " and the folder's key file does not list it (" + folderSays(e.folder.text) + ")" });
+    if (!(c.last.keys.devices || []).some(d => d.pub === c.me.pub)) e.fails.push({ inv: "g", detail: "after the calm looks c" + c.i + " says on for " + rt.slice(0, 6) + " and its roster does not name it (" + folderSays(e.folder.text) + ")" });
   }
   return e;
 }
@@ -1217,7 +1216,12 @@ async function plants2(green) {
   const product = fs.readFileSync(STORE_PATH, "utf8"), digest = sha(product);
   const swap = (from, to) => text => (text.split(from).length === 2 ? text.split(from).join(to) : null);
   const PLANTS = [
-    ["g", "a relay that refuses this computer's list for any reason taken as enrolled", swap("      if (d.ok) break;\n", "      break;\n")],
+    /* (g), before the relay's list: "a relay that refuses this computer's list for any reason taken as enrolled" */
+    /* (g) as built with the relay's list: "a look that says on without enrolling at the relay"; since a roster must name this computer, the
+       plant also lifts that check (plant:roster-mine), or the look pauses and says nothing. */
+    ["g", "a look that says on without enrolling at the relay, taking a roster that does not name it", text => {
+      const x = swap("  const e = await io.relay.enrol(keys, got.store, on);", "  const e = { ok: true, keys: [], rev: 1 };")(text);
+      return x && x.split("\n").filter(l => l.indexOf("/* plant:roster-mine */") < 0).join("\n"); }],
     ["h", "the look's steps asked whatever the switch did (main.js store-look-steps, in the walk's stand-in)", "model:lookOurs"],
     ["i", "a fresh store never named made", swap("made = keys.rt === fresh.rt; /* plant:made */", "made = false; /* plant:made */")],
   ];

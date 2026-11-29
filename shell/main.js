@@ -11961,12 +11961,14 @@ function signinNameForget() {
    folder itself. */
 let storeLayer = null;
 function StoreLib() { return storeLayer || (storeLayer = require(path.join(__dirname, "sync", "store.cjs"))); }
-/* store.json beside desk.json, read whole or not at all: {format: 1, keys, said, off?, told?, until?, owed?, leave?, org?, full?, who?, made?, last?, ask?, aside?}. `keys` the store's keys sealed by
+/* store.json beside desk.json, read whole or not at all: {format: 1, keys, said, off?, told?, until?, owed?, leave?, org?, full?, who?, made?, removed?, listed?, last?, ask?, aside?}. `keys` the store's keys sealed by
    safeStorage as base64, "" where none are kept; `said` the reason the desk last said (sayOnce); `off` the person's own switch, absent where on;
    `told` once this computer has had its first look with sync on (firstSay); `until` the last store certificate's end, for the pause;
    `owed` the relay team id of a store Turn off everywhere ended that the licence service has not yet answered, sealed as `keys`; `leave`
    the keys of the store This computer has not yet left (storeLeaveNow), sealed as `keys`; `org` where the organisation refused the folder
-   (storeUngiven); `full` where the store's room last refused a write as "team-size" (storeRoom); `aside` the name of the folder the latest Start from my account made under Set aside (storeAsideFolder). */
+   (storeUngiven); `full` where the store's room last refused a write as "team-size" (storeRoom); `removed` "<store tag>:<why>" (store.cjs storeTag) where
+   the relay took this computer off that store (capped or taken-off), until the person's own On or a sign out; `listed` "<store tag>:<rev>"
+   the relay's list revision last taken; `aside` the name of the folder the latest Start from my account made under Set aside (storeAsideFolder). */
 const STORE_FILE = "store.json";
 const STORE_ASIDE_RE = /^\d{4}-\d{2}-\d{2} \d{2}\.\d{2}(?: \(\d{1,6}\))?$/;
 function storeFileRead(text) {
@@ -11977,14 +11979,14 @@ function storeFileRead(text) {
     org: ok && d.org === true, told: ok && d.told === true, until: ok && Number.isSafeInteger(d.until) && d.until > 0 ? d.until : 0, owed: ok && typeof d.owed === "string" ? d.owed.slice(0, 400) : "",
     marked: ok && typeof d.marked === "string" ? d.marked.slice(0, 400) : "", markWhy: ok && (d.markWhy === "signin" || d.markWhy === "refused" || d.markWhy === "failed") ? d.markWhy : "",
     leave: ok && typeof d.leave === "string" ? d.leave.slice(0, 200000) : "", who: ok && typeof d.who === "string" && /^[0-9a-f]{32}$/.test(d.who) ? d.who : "",
-    made: ok && typeof d.made === "string" && /^[0-9a-f]{32}$/.test(d.made) ? d.made : "", lost: ok && typeof d.lost === "string" && /^[0-9a-f]{32}:[0-9]{1,9}$/.test(d.lost) ? d.lost : "", last: ok && typeof d.last === "string" && /^[0-9a-f]{32}$/.test(d.last) ? d.last : "",
+    made: ok && typeof d.made === "string" && /^[0-9a-f]{32}$/.test(d.made) ? d.made : "", removed: ok && typeof d.removed === "string" && /^[0-9a-f]{32}:(capped|taken-off)$/.test(d.removed) ? d.removed : "", listed: ok && typeof d.listed === "string" && /^[0-9a-f]{32}:[0-9]{1,16}$/.test(d.listed) ? d.listed : "", last: ok && typeof d.last === "string" && /^[0-9a-f]{32}$/.test(d.last) ? d.last : "",
     ask: ok && typeof d.ask === "string" && /^[0-9a-f]{32}$/.test(d.ask) ? d.ask : "",
     full: ok && d.full === true,
     aside: ok && typeof d.aside === "string" && STORE_ASIDE_RE.test(d.aside) ? d.aside : "" }; /* plant:store-aside-name */
 }
 function storeFileText(s) {
   return JSON.stringify(Object.assign({ format: 1, keys: s.keys || "", said: s.said || "" }, s.off === true ? { off: true } : {}, s.told === true ? { told: true } : {},
-    s.until > 0 ? { until: s.until } : {}, s.owed ? { owed: s.owed } : {}, s.marked ? { marked: s.marked, markWhy: s.markWhy || "failed" } : {}, s.leave ? { leave: s.leave } : {}, s.org === true ? { org: true } : {}, s.full === true ? { full: true } : {}, s.who ? { who: s.who } : {}, s.made ? { made: s.made } : {}, s.lost ? { lost: s.lost } : {}, s.last ? { last: s.last } : {}, s.ask ? { ask: s.ask } : {},
+    s.until > 0 ? { until: s.until } : {}, s.owed ? { owed: s.owed } : {}, s.marked ? { marked: s.marked, markWhy: s.markWhy || "failed" } : {}, s.leave ? { leave: s.leave } : {}, s.org === true ? { org: true } : {}, s.full === true ? { full: true } : {}, s.who ? { who: s.who } : {}, s.made ? { made: s.made } : {}, s.removed ? { removed: s.removed } : {}, s.listed ? { listed: s.listed } : {}, s.last ? { last: s.last } : {}, s.ask ? { ask: s.ask } : {},
     s.aside ? { aside: s.aside } : {}), null, 1) + "\n"; /* plant:store-aside-kept */
 }
 /* WHOSE THE STORE'S STATE IS: store.json belongs to the account named by `who`, a hash of its provider and sub; the first account seated
@@ -12021,7 +12023,7 @@ function storeMine() {
   }
   if (s.last !== who) { s.last = who; storeSave(); }
   if (s.who === who) return true; /* plant:store-mine */
-  s.keys = ""; s.leave = ""; s.owed = ""; s.marked = ""; s.markWhy = ""; s.made = ""; s.lost = ""; s.full = false;
+  s.keys = ""; s.leave = ""; s.owed = ""; s.marked = ""; s.markWhy = ""; s.made = ""; s.removed = ""; s.listed = ""; s.full = false;
   s.who = who;
   storeLeaveHere = null; storeOwedHere = ""; storeMarkHere = null; storeNow = null; storeSay = ""; storeFresh = false; storeAnew = false;
   if (storeAccess && storeAccess.who !== who) storeAccess = null;
@@ -12093,6 +12095,7 @@ function storeForget() {
   if (s.keys || s.leave || storeLeaveHere) { s.keys = ""; s.leave = ""; storeLeaveHere = null; storeSave(); } /* plant:signout-store-keys */
   if (storeState().org === true) { storeState().org = false; storeSave(); }
   if (storeState().full === true) { storeState().full = false; storeSave(); }
+  if (storeState().removed) { storeState().removed = ""; storeSave(); } /* plant:signout-removed */
   tellStore(); /* the page's sync bubbles close: no row stands signed out */ /* plant:signout-tell-store */
 }
 /* The folder's requests, at OneDrive's App Folder and Drive's appDataFolder alone, through the shell's own network as the sign-in's:
@@ -12186,9 +12189,9 @@ async function storeGrant(deskKey, rt, lead, extra) {
   try { res = await signinServiceAsk((u, init) => deskFetch(u, init), storeServiceAt("store/grant"), body); } catch { return { why: "unreached" }; }
   return storeGrantAnswer(res, deskKey);
 }
-/* THE STORE AT ITS RELAY, by the relay's own routes and bytes (relay/core.cjs create2Bytes, devicesBytes and storeDevicesBytes): a
-   store made by S over its grant's hash, and the computers' list signed by S and by this desk under its store certificate. A relay
-   this build does not trust (signinDoorAddressOk) is never asked. */
+/* THE STORE AT ITS RELAY, by the relay's own routes and bytes (relay/core.cjs create2Bytes; store.cjs enrolBytes and leaveBytes): a
+   store made by S over its grant's hash; this desk enrolling itself, signed by S and by this desk under its store certificate, and
+   leaving by itself, signed by this desk alone. A relay this build does not trust (signinDoorAddressOk) is never asked. */
 const STORE_PKCS8 = Buffer.from("302e020100300506032b657004220420", "hex");
 function storeLeadSign(seed, bytes) {
   const key = crypto.createPrivateKey({ key: Buffer.concat([STORE_PKCS8, Buffer.from(String(seed), "hex")]), format: "der", type: "pkcs8" });
@@ -12199,14 +12202,13 @@ function storeCreateBytes(rt, keyId, t, grant) {
   const hash = crypto.createHash("sha256").update(Buffer.from("etiuda-store-grant\n" + canonJson(unsigned), "utf8")).digest("hex");
   return Buffer.from("etiuda-relay-create-2\n" + rt + "\n" + keyId + "\n" + t + "\n" + hash, "utf8");
 }
-function storeListBytes(line, rt, rev, t, keys) { return Buffer.from(line + "\n" + rt + "\n" + rev + "\n" + t + "\n" + canonJson(keys), "utf8"); }
 function storeRelayAt(keys) { return signinDoorAddressOk({ rt: keys.rt, url: keys.url }, SIGNIN_DESK_PACKED) ? String(keys.url).replace(/\/$/, "") : ""; }
 async function storeRelayPost(url, body) {
   try {
     const res = await relayRequest("POST", url, { "content-type": "application/json" }, Buffer.from(JSON.stringify(body), "utf8"));
-    if (res.status === 200) return { ok: true };
     let j = null;
     try { j = JSON.parse(res.bytes.toString("utf8")); } catch { j = null; }
+    if (res.status === 200) return { ok: true, json: j };
     return { ok: false, why: j && typeof j.error === "string" ? j.error.slice(0, 40) : "relay" };
   } catch { return { ok: false, why: "relay" }; }
 }
@@ -12220,14 +12222,26 @@ async function storeRelayRenew(keys, grant) {
   const at = storeRelayAt(keys);
   return at ? storeRelayPost(at + "/t/" + keys.rt + "/grant", { grant: grant }) : { ok: false, why: "relay" };
 }
-async function storeRelayDevices(keys, cert, me) {
+/* This desk enrols itself: {ok, rev, keys} the relay's list as it answers it, or {ok: false, why}; `on` where the person turned sync on here. */
+async function storeRelayEnrol(keys, cert, me, on) {
   const at = storeRelayAt(keys);
   if (!at) return { ok: false, why: "relay" };
-  const t = Date.now(), list = keys.devices.map(d => ({ id: d.id, pub: d.pub, desk: d.desk }));
-  const by = String(signinSign(storeListBytes("etiuda-relay-store-devices", keys.rt, keys.rev, t, list)) || "");
-  if (!/^[0-9a-f]{128}$/.test(by)) return { ok: false, why: "relay" };
-  return storeRelayPost(at + "/t/" + keys.rt + "/devices", { keys: list, rev: keys.rev, t: t, sig: storeLeadSign(keys.s, storeListBytes("etiuda-relay-devices", keys.rt, keys.rev, t, list)),
-    seat: cert, by: { pub: me.key, sig: by } });
+  const t = Date.now(), key = { id: me.id, pub: me.key, desk: me.id }, bytes = StoreLib().enrolBytes(keys.rt, t, key, on === true);
+  const mine = String(signinSign(bytes) || "");
+  if (!/^[0-9a-f]{128}$/.test(mine)) return { ok: false, why: "relay" };
+  const r = await storeRelayPost(at + "/t/" + keys.rt + "/enrol", Object.assign({ key, t, sig: storeLeadSign(keys.s, bytes), mine, seat: cert }, on === true ? { on: true } : {}));
+  if (!r.ok) return r;
+  const j = r.json && typeof r.json === "object" ? r.json : {};
+  return Array.isArray(j.keys) ? { ok: true, rev: j.rev, keys: j.keys } : { ok: false, why: "relay" };
+}
+/* This desk leaves by itself, signed by its own key alone. */
+async function storeRelayLeave(keys, me) {
+  const at = storeRelayAt(keys);
+  if (!at) return { ok: false, why: "relay" };
+  const t = Date.now(), sig = String(signinSign(StoreLib().leaveBytes(keys.rt, t, me.id)) || "");
+  if (!/^[0-9a-f]{128}$/.test(sig)) return { ok: false, why: "relay" };
+  const r = await storeRelayPost(at + "/t/" + keys.rt + "/leave", { key: me.id, pub: me.key, t, sig });
+  return r.ok ? { ok: true } : r;
 }
 /* A look's answer kept: the state, the store certificate where it is on, the reason; the reason sayOnce would say kept in store.json. */
 function storeSettle(look) {
@@ -12373,9 +12387,9 @@ async function storeEndEverywhere(keys) {
   if (mark) storeMarkOwe(keys.rt, mark); /* plant:store-mark-owe */
   return ended;
 }
-/* THIS COMPUTER LEAVES THE STORE when turned off here (store.cjs storeLeave), its keys kept sealed as `leave` until the relay and the
-   folder have the list without it: tried at once with the last look's store certificate, and again after each seated sign-in or
-   renewal with a fresh one; On here drops it, this computer being on the list again. Where nothing seals for real, in memory alone. */
+/* THIS COMPUTER LEAVES THE STORE when turned off here (store.cjs storeLeave), its keys kept sealed as `leave` until the relay lists it no
+   more: tried at once, and again after each seated sign-in or renewal; On here drops it, this computer enrolling again. Where nothing
+   seals for real, in memory alone. */
 let storeLeaveHere = null, storeLeaveFlight = null;
 function storeLeaveKeys() {
   if (!storeMine()) return null;
@@ -12401,15 +12415,9 @@ async function storeLeaveTry(cert) {
   const keys = storeLeaveKeys();
   if (!keys) return true;
   if (harnessLaunch() && !signinLabHeld()) return false;
-  const held = signinState().held, me = branchIdentity(false);
-  const p = held ? signinOffered().find(x => x.id === held.provider) : null;
-  if (!p || !me) return false;
-  const L = StoreLib(), folder = L.folderFor(p.id, { ask: storeAsk, token: () => (storeAccess && storeAccess.who === storeWho(held) ? storeAccess.token : "") });
-  const tok = folder ? await storeTokenFor(p, held) : { why: "no-drive" };
-  if (tok.why) return false;
-  const current = cert && Number.isSafeInteger(cert.until) && cert.until > Date.now() ? cert : null;
-  const r = await L.storeLeave({ folder, keys, me: { pub: me.key }, relay: { devices: (k, c) => storeRelayDevices(k, c, me) },
-    cert: async () => current || (await storeGrant(me.key, keys.rt, L.pubOf(keys.s), {})).store || null });
+  const me = branchIdentity(false);
+  if (!me) return false;
+  const r = await StoreLib().storeLeave({ keys, relay: { leave: k => storeRelayLeave(k, me) } });
   if (!r.ok) return false;
   const now = storeLeaveKeys();
   if (now && now.rt === keys.rt) storeLeaveOwe(null);
@@ -12648,7 +12656,7 @@ async function storeAnswerNow(choice) {
   const ownMark = own ? { marked: s.marked, markWhy: s.markWhy, here: storeMarkHere } : null;
   s.who = who; s.last = who; s.ask = ""; /* plant:answer-mine-who */
   s.keys = ""; s.leave = ""; s.owed = ""; s.made = ""; /* plant:answer-mine-keys */
-  s.lost = "";
+  s.removed = ""; s.listed = "";
   s.until = 0; delete s.off; s.said = ""; delete s.told; s.full = false;
   storeLeaveHere = null; storeOwedHere = ""; storeNow = null; storeSay = ""; storeFresh = false; storeAnew = false;
   storeNotNow.delete(who);
@@ -12825,8 +12833,9 @@ async function storeLookRun(p, held, me, pol) {
       return got && got.why === "signin" && !fresh ? { why: "unreached" } : got; /* plant:grant-signin-again */
     },
     relay: { create: async (k, g) => (ours() ? storeRelayCreate(k, g) : { ok: false, why: "relay" }), renew: async (k, g) => (ours() ? storeRelayRenew(k, g) : { ok: false, why: "relay" }),
-      devices: async (keys, cert) => (ours() ? storeRelayDevices(keys, cert, me) : { ok: false, why: "relay" }) }, /* plant:store-look-steps */
-    me: { id: me.id, pub: me.key, desk: me.id }, url: STORE_RELAY, rand: n => crypto.randomBytes(n), fresh: storeFresh, made: storeState().made, lost: storeState().lost };
+      enrol: async (keys, cert, on) => (ours() ? storeRelayEnrol(keys, cert, me, on) : { ok: false, why: "relay" }) }, /* plant:store-look-steps */
+    me: { id: me.id, pub: me.key, desk: me.id }, url: STORE_RELAY, rand: n => crypto.randomBytes(n), fresh: storeFresh, made: storeState().made, removed: storeState().removed || "", listed: storeState().listed || "",
+    heldOn: pol.held === true && pol.on === true }; /* plant:store-held-on */
   let look = await L.storeLook(io);
   /* Turned off everywhere from another computer while policy holds sync on here: a new store is made over the mark from what is on this
      computer, as On does for the person, and the row says so (storeAnew); the ended store is asked nothing. */
@@ -12839,9 +12848,11 @@ async function storeLookRun(p, held, me, pol) {
   /* A store made here whose grant or making did not finish is named, so the next look still makes it as the one that replaces. */
   const made = (look.state === "paused" || look.state === "unavailable") && look.made === true && look.keys ? look.keys.rt : look.state === "on" ? "" : storeState().made; /* plant:store-made-kept */
   if (made !== storeState().made) { storeState().made = made; storeSave(); }
-  /* A list this computer wrote that the relay refused as a revision it holds, named until a look is on (store.cjs storeLook). */
-  const lost = look.state === "paused" && typeof look.lost === "string" ? look.lost : look.state === "on" ? "" : storeState().lost || "";
-  if (lost !== (storeState().lost || "")) { storeState().lost = lost; storeSave(); }
+  /* Taken off by the relay ("<store tag>:<why>"), kept until a look is on, which only the person's own On brings (store.cjs storeLook). */
+  const removed = look.state === "paused" && typeof look.removed === "string" ? look.removed : look.state === "on" ? "" : storeState().removed || "";
+  if (removed !== (storeState().removed || "")) { storeState().removed = removed; storeSave(); } /* plant:store-removed-kept */
+  /* The relay's list revision last taken, so a list behind it is not taken (store.cjs storeLook). */
+  if (look.state === "on" && typeof look.listed === "string" && look.listed !== storeState().listed) { storeState().listed = look.listed; storeSave(); }
   return storeSettle(look);
 }
 
@@ -12864,6 +12875,8 @@ function storeSyncOf() {
     me: { id: me.id, pub: me.key, privateKey: priv }, mirrorRoot: storeSyncDir("mirror"),
     channel: opts => C.createChannel(Object.assign(opts, { write: writeReplacing, request: relayRequest, connect: relayConnect,
       room: storeRoom, /* plant:store-room */
+      /* The relay took this computer off: the channel stops (what it holds stays), and one look says why; it enrols again only at On. */
+      onRemoved: () => { storeSyncStop(); storeTurn(); }, /* plant:store-on-removed */
       seatRenew: () => storeTurn(), say: line => console.log("etiuda: the store's sync: " + line) })),
     io: mirror => C.diskIO(mirror, writeReplacing),
     load: () => { try { return JSON.parse(fs.readFileSync(storeSyncDir(STORE_SYNC_FILE), "utf8")); } catch { return null; } },
