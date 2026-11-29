@@ -194,9 +194,18 @@ function halfEdge(row, ratio) {
   }
   return best;
 }
+/* The nearest to the half pixel, among slabs whose height is not a whole number of device pixels. The masked ring is one CSS
+   pixel thick at both edges, so where the height in device pixels is whole the top's ring and the bottom's land on the same
+   fractions and raster alike, whatever the edge's own fraction: the control then reads the real ring and the masked one the
+   same (a coin toss, as at 1.5 on 86 px). A slab whose height leaves a fifth to four fifths of a device pixel keeps the two
+   apart. With no such slab, the nearest as before. */
+const WHOLE_CLEAR = 0.2;
+const heightSplits = (row, ratio) => { const f = fracPart(row.h, ratio); return f >= WHOLE_CLEAR && f <= 1 - WHOLE_CLEAR; };
 function splitSlab(rows, ratio) {
   let best = null;
+  const apart = rows.some(row => heightSplits(row, ratio));
   for (const row of rows) {
+    if (apart && !heightSplits(row, ratio)) continue;
     const edge = halfEdge(row, ratio);
     const cand = { ord: row.ord, h: row.h, which: edge.which, frac: edge.frac, dist: edge.dist };
     if (!best || cand.dist < best.dist - 1e-9 || (Math.abs(cand.dist - best.dist) <= 1e-9 && cand.ord < best.ord)) best = cand;
@@ -563,9 +572,9 @@ async function readMarked(pg, three, label) {
     check(!!rail && !rail.rim && rail.shadow === "none",
       "9gr3 dark: the docked intent rail stands on the ground, a column with no rim, bevel or lift (the peek's ring is 9gr16)");
 
-    await p.click("#settingsBtn");
-    /* Settings is a screen tab since D3; About is the Menu's dialog, so the rim is read on it. */
-    await p.evaluate(() => document.querySelector('#settingsMenu [data-act="about"]').click());
+    /* Settings and About are screens now, so the rim is read on a dialog that still opens as a modal: the new card's editor,
+       opened by the add button. */
+    await p.evaluate(() => document.getElementById("addCardFab").click());
     await p.waitForSelector(".modal:not([hidden]) .modal-card", { visible: true, timeout: 10000 }).catch(() => {});
     await sleep(600);
     const dlg = await p.evaluate(() => {
