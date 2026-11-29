@@ -10947,7 +10947,7 @@ function signinFileHeld(store, text, deskKey) {
 function signinFileText(s) {
   const revoked = signinRevokedNext(s.revoked || null, s.held ? s.held.revoked : null);
   return JSON.stringify(Object.assign({ format: 2, held: s.held ? Object.assign({}, s.held, { revoked: undefined }) : null }, s.out ? { out: s.out } : {},
-    revoked ? { revoked } : {}, s.licenceManaged ? { licenceManaged: true } : {}, signinStoreHeard(s) ? { storeHeard: true } : {}), null, 1) + "\n";
+    revoked ? { revoked } : {}, s.licenceManaged ? { licenceManaged: true } : {}, (s.held ? s.held.storeOffer === true : s.storeHeard === true) ? { storeHeard: true } : {}), null, 1) + "\n";
 }
 
 /* The sign-in's wiring: the person's click, the browser, the service, seat.json, the quiet renewal and what the page is told.

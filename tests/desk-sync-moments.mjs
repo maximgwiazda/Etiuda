@@ -296,8 +296,11 @@ async function choiceUnavailable(pageName) {
     try {
       await page.evaluate(v => { window.__st.afterView = v; }, after);
       await sleep(350);
+      /* Whether a Syncing now notice was ever drawn, however briefly. */
+      await page.evaluate(() => { window.__noteSeen = false; new MutationObserver(() => { if (document.getElementById("eSyncChoiceNote")) window.__noteSeen = true; }).observe(document.body, { childList: true }); });
       await page.evaluate(() => { const bs = [...document.querySelectorAll("#eSyncWhose button")]; if (bs[0]) bs[0].click(); });
       await sleep(450);
+      out[label + ":noteSeen"] = await page.evaluate(() => window.__noteSeen);
       if (later) {
         out[label + ":before"] = (await shown(page)).join(",");
         await page.evaluate(v => { window.__st.view = v; window.__st.tell(); }, later);
@@ -307,7 +310,7 @@ async function choiceUnavailable(pageName) {
       out[label + ":said"] = await page.evaluate(() => { const b = document.getElementById("eSyncSaid"); return b ? b.querySelector("p").textContent : ""; });
     } finally { await page.close(); }
   }
-  const bad = out["answered-unavailable"] !== "eSyncSaid" || out["unavailable-after:before"] !== "eSyncChoiceNote" || out["unavailable-after"] !== "eSyncSaid"
+  const bad = out["answered-unavailable"] !== "eSyncSaid" || out["answered-unavailable:noteSeen"] !== false || out["unavailable-after:before"] !== "eSyncChoiceNote" || out["unavailable-after"] !== "eSyncSaid"
     || !/^Sync across computers is not available yet: /.test(out["answered-unavailable:said"]) || !/^Sync across computers is not available on this account: /.test(out["unavailable-after:said"]);
   return bad ? JSON.stringify(out) : "";
 }
