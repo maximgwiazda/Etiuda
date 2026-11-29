@@ -414,25 +414,25 @@ try {
   /* ---- what the start-failure banner offers. The boot guard clears the app's state once by itself and reloads; a
      crash that comes back after that is the code's, not the settings', and a Reset that clears them again and reloads
      into the same fault does nothing (Max's install of 2026-11-10, "ePackEpoch is not a function"). So the template
-     decides: storage unusable is "broken", a first crash is "damaged" (Reset offered), a crash after the silent
-     repair is "fault" (no Reset, nothing said about settings). */
+     decides: a first crash is "damaged" (Reset offered), a crash after the silent repair is "fault" (no Reset, nothing
+     said about settings). MOVED: the boot guard no longer has a "broken" kind (unusable storage), which no desk reaches
+     since its settings are its own file. Was: seven cases, the first two "broken". */
   {
     let kindOf = null, err = "";
     try { kindOf = new Function(slice("rescueKind") + "\nreturn rescueKind;")(); } catch (e) { err = String(e && e.message || e); }
-    /* [broken, tries, inHost, resetTried]: storage broken; a first crash; the app after the silent repair with no Reset
-       pressed yet (the repair never reached the desk's saved settings); the app after Reset too; a browser after the repair. */
-    const cases = [[true, 0, true, false], [true, 1, false, false], [false, 0, true, false], [false, 1, true, false],
-                   [false, 1, true, true], [false, 1, false, false], [false, 2, false, false]];
+    /* [tries, inHost, resetTried]: a first crash; the app after the silent repair with no Reset
+       pressed yet (the repair never reached the desk's saved settings); the app after Reset too; a start with no host after the repair. */
+    const cases = [[0, true, false], [1, true, false], [1, true, true], [1, false, false], [2, false, false]];
     const got = kindOf ? cases.map(c => kindOf.apply(null, c)) : [];
     const banner = (() => { try { return slice("banner"); } catch (e) { return ""; } })();
     const layer2 = tpl.slice(tpl.indexOf('window.addEventListener("error"'), tpl.indexOf('window.addEventListener("error"') + 600);
-    check(JSON.stringify(got) === JSON.stringify(["broken", "broken", "damaged", "damaged", "fault", "fault", "fault"])
-      && /rescueKind\(\s*broken\s*,\s*tries\s*,\s*inHost\s*,\s*rescueTried\(\)\s*\)/.test(banner) && /kind\s*===\s*"damaged"/.test(banner)
+    check(JSON.stringify(got) === JSON.stringify(["damaged", "damaged", "fault", "fault", "fault"])
+      && /rescueKind\(\s*tries\s*,\s*inHost\s*,\s*rescueTried\(\)\s*\)/.test(banner) && /kind\s*===\s*"damaged"/.test(banner)
       && /clearState\(true\);\s*try\{\s*sessionStorage\.setItem\("eRescueTried","1"\)/.test(banner)
       && /var tried=rescueTried\(\);[\s\S]*clearState\(false\);[\s\S]*if\(tried\) sessionStorage\.setItem\("eRescueTried","1"\)/.test(layer2),
       "5f the banner's kind: a first crash offers Reset; in the app, the first banner after the silent repair still offers"
       + " the Reset that reaches the desk's settings and marks it after clearing; only a crash after that Reset, or after the"
-      + " repair in a browser, is the code's, with no Reset; unusable storage still says so: " + (err || JSON.stringify(got)));
+      + " repair with no host, is the code's, with no Reset: " + (err || JSON.stringify(got)));
   }
 
   /* ---- a click on a link, at the preload's two listeners: only a middle click, besides the primary

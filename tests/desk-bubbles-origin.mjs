@@ -415,12 +415,13 @@ async function runNotices(page, label) {
   await page.evaluate(() => ["eTeamLapse", "eTeamFork"].forEach(id => dropNotice(document.getElementById(id))));
   check(!bad.length, label, bad);
 }
-/* The rescue at a start whose storage refuses: drawn by the boot guard before any module, from Etiuda's name. */
+/* The rescue at a start that never finishes: drawn by the boot guard before any module, from Etiuda's name. MOVED: the start is held
+   unfinished (the guard's E_BOOT_OK is never let take), where it was a start whose storage refused, a banner the guard no longer draws. */
 async function runRescue(label) {
   const page = await browser.newPage();
   await page.setViewport({ width: 1280, height: 860, deviceScaleFactor: 1 });
   await page.evaluateOnNewDocument(() => {
-    Object.defineProperty(window, "localStorage", { get() { throw new DOMException("refused", "SecurityError"); } });
+    Object.defineProperty(window, "E_BOOT_OK", { configurable: true, get() { return function () {}; }, set() {} });
   });
   await seatPage(page);
   await E.seedCatalog(page, SEED_CATALOG);
@@ -652,7 +653,7 @@ try {
   const p3 = await boot();
   await runNotices(p3, "b3 the notices hang from the control of what they concern (" + NOTICES.length + ", and a second from one control)");
   await p3.close();
-  await runRescue("b4 the rescue at a start whose storage refuses hangs from Etiuda's name");
+  await runRescue("b4 the rescue at a start that never finishes hangs from Etiuda's name");
   for (const [lang, theme] of [["pl", "light"], ["en", "dark"], ["pl", "dark"]]) {
     const p = await boot({ lang, theme });
     await runQuestions(p, "b5 " + lang + " " + theme + ": the questions hang from their controls (" + QUESTIONS.length + ")");

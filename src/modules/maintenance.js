@@ -411,9 +411,20 @@ function mtHealthTiles(plant){
     return {id:id, v:v, warn:warn, parts:parts};
   });
 }
+/* Rows as even as possible, the longer first, each filling six tracks: a row of three spans 2 each, a row of two 3, a row of one 6. */
+function mtHealthSpans(n){
+  if(!(n>0)) return [];
+  const rows=Math.ceil(n/3), base=Math.floor(n/rows), extra=n%rows, out=[];
+  for(let r=0;r<rows;r++){
+    const size=base+(r<extra?1:0);
+    for(let i=0;i<size;i++) out.push(6/size);
+  }
+  return out;
+}
 function mtHealthHtml(plant){
-  return '<div class="mt-health">'+mtHealthTiles(plant).map(tile=>
-    '<div class="mt-h'+(tile.warn?" mt-bad":"")+'" data-mt-h="'+tile.id+'"><i></i><div><b>'
+  const tiles=mtHealthTiles(plant), spans=mtHealthSpans(tiles.length);
+  return '<div class="mt-health">'+tiles.map((tile,i)=>
+    '<div class="mt-h'+(tile.warn?" mt-bad":"")+'" data-mt-h="'+tile.id+'" data-span="'+spans[i]+'"><i></i><div><b>'
     +esc(mtHealthLabel(tile.id))+'</b><small>'+esc(mtHealthSay(tile))+'</small></div></div>'
   ).join("")+'</div>';
 }
@@ -703,6 +714,7 @@ export {
   openUnfinishedReset,
   wireMaintenanceWatch,
   mtRefreshLive,
+  mtHealthSpans,
   openMaintenance,
   mtGridHtml,
   wireMaintenanceActions,

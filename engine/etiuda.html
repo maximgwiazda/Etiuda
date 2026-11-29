@@ -27,8 +27,7 @@
      it cannot start from - and when the app fails to boot, every in-app recovery goes with it:
      no settings menu, no Manage, no Reset. The way out has to live outside the app.
 
-     Three layers, cheapest first:
-       #reset in the address bar - unconditional, works even if no app code ever runs
+     Two layers, cheapest first:
        one automatic retry     - on a boot crash, clear this file's state once and reload
        a plain HTML banner     - if that did not help, or if boot silently never finished
      The banner is built with bare DOM and inline styles so it cannot itself depend on the
@@ -66,12 +65,6 @@
       for(var key in map) if(!/^e(?:[A-Z]|[0-9a-z]+~)/.test(key) || ownLayer(key)) kept[key]=map[key];
       h.deskSave(JSON.stringify(kept));
     }catch(e){}
-  }
-  // Layer 1: an escape hatch that needs no working app at all
-  if(/reset/i.test(location.hash)){
-    clearState(false);
-    location.replace(location.href.split("#")[0]);
-    return;
   }
   /* Layer 0: the header's shape before the app script runs. The tab row is CSS; the category
      bar's height is only known once drawn, so the last measurement is kept per window width and
@@ -156,18 +149,6 @@
     document.documentElement.classList.remove("e-veiled");   // a launch held where blocking is not understood
     try{ sessionStorage.removeItem("eBootTry"); sessionStorage.removeItem("eRescueTried"); }catch(e){}
   };
-  /* Probed with a real write - the store only reports unusable when touched. The exception
-     is KEPT: the causes (damaged DB, blocked cookies, quota, private window) are
-     indistinguishable from outside, and naming one as certain sends people to a wrong fix. */
-  var E_STORE_ERR=null;
-  function storeUsable(){
-    // An installed Etiuda stores in its desk file, which the app reports on for itself (pack.js).
-    if(hostDesk()) return true;
-    try{
-      localStorage.setItem("__eprobe","1"); localStorage.removeItem("__eprobe");
-      E_STORE_ERR=null; return true;
-    }catch(e){ E_STORE_ERR=e; return false; }
-  }
   /* THE WORDS, in the two languages the interface speaks, chosen as the app chooses: the stored
      choice, else the system's first language. This script cannot reach t(), so it carries its own. */
   var WORDS={
@@ -175,16 +156,12 @@
       damaged:"The cause may be its saved settings on this computer. Resetting clears them and starts Etiuda again; catalog files are not touched.",
       fault:"Its settings were already cleared once and it still did not start, so the fault is in this version of Etiuda, not in this computer's settings. Catalog files are untouched; only open tabs and preferences were cleared. The line below names the error, so it can be reported.",
       reset:"Reset Etiuda", dismiss:"Dismiss",
-      stuck:"Startup did not finish.",
-      unsaved:"Etiuda cannot save its settings here.",
-      forgets:"It is running without remembering anything: everything works, but it forgets when it is closed. The catalog's cards are safe; they live in the file." },
+      stuck:"Startup did not finish." },
     pl:{ failed:"Nie udało się uruchomić Etiudy.",
       damaged:"Przyczyną mogą być ustawienia zapisane na tym komputerze. Reset je wyczyści i uruchomi Etiudę od nowa, a pliki katalogów zostaną nietknięte.",
       fault:"Jej ustawienia zostały już raz wyczyszczone, a mimo to nadal nie udało się jej uruchomić, więc błąd tkwi w tej wersji Etiudy, a nie w ustawieniach tego komputera. Pliki katalogów są nietknięte; wyczyszczono tylko otwarte rozmowy i preferencje. Wiersz poniżej podaje treść błędu, którą można zgłosić.",
       reset:"Zresetuj Etiudę", dismiss:"Zamknij",
-      stuck:"Uruchamianie nie dobiegło końca.",
-      unsaved:"Etiuda nie może tu zapisywać ustawień.",
-      forgets:"Wszystko działa, tylko nic nie zostanie zapamiętane po zamknięciu. Karty katalogu są bezpieczne: trzyma je plik." }
+      stuck:"Uruchamianie nie dobiegło końca." }
   };
   function words(){
     var l="";
@@ -197,14 +174,12 @@
     }
     return WORDS[l]||WORDS.en;
   }
-  /* WHAT THE BANNER IS ABOUT. Storage that cannot be written is "broken": no Reset, which is the failing operation.
-     A first crash is "damaged" and offers Reset. The boot guard's silent repair (layer 2) clears the page's keys and the
+  /* WHAT THE BANNER IS ABOUT. A first crash is "damaged" and offers Reset. The boot guard's silent repair (layer 2) clears the page's keys and the
      session but, in the desktop app, not the desk's saved settings, which only Reset's clearState(true) reaches; so in the
      app the first banner after the silent repair still offers that Reset, and the press marks it (eRescueTried). A crash
      that survives Reset too, or the silent repair in a browser where that repair reaches everything, is the code's,
      "fault": no Reset, and nothing said against the settings (2026-11-10, the test architect's read). */
-  function rescueKind(broken, tries, inHost, resetTried){
-    if(broken) return "broken";
+  function rescueKind(tries, inHost, resetTried){
     if(tries<1) return "damaged";
     return inHost && !resetTried ? "damaged" : "fault";
   }
@@ -214,10 +189,10 @@
   /* THE RESCUE WEARS THE FAMILY'S BUBBLE (.bub-ask, its type and its entrance) under the band, which
      holds the window's controls; the fill and the ink are written here as well, so it still
      reads if the sheet does not. Its text and every error line are text nodes, never markup. */
-  function banner(msg, broken){
+  function banner(msg){
     document.documentElement.classList.remove("e-arriving","e-veiled");
     if(document.getElementById("eRescue")) return;
-    var W=words(), inHost=!!hostDesk(), kind=rescueKind(broken, tries, inHost, rescueTried());
+    var W=words(), inHost=!!hostDesk(), kind=rescueKind(tries, inHost, rescueTried());
     var band=document.querySelector(".row"), top=band ? Math.max(0,Math.round(band.getBoundingClientRect().bottom)) : 0;
     var d=document.createElement("div");
     d.id="eRescue";
@@ -226,18 +201,13 @@
     d.setAttribute("data-side","none");
     d.style.cssText="position:fixed;z-index:2147483647;top:"+(top+8)+"px;"
       +"background:var(--bub,#2563eb);color:var(--bub-ink,#fff)";
-    var err=E_STORE_ERR
-      ? String(E_STORE_ERR.name||"Error")+": "+String(E_STORE_ERR.message||"")
-      : "";
-    /* If storage itself is broken, a Reset button is a lie - clearing is the very operation that
-       fails - so none is offered. */
     var say=document.createElement("p");
     var lead=document.createElement("b");
-    lead.textContent=broken ? W.unsaved : W.failed;
+    lead.textContent=W.failed;
     say.appendChild(lead);
-    say.appendChild(document.createTextNode(" "+(broken ? W.forgets : kind==="fault" ? W.fault : W.damaged)));
+    say.appendChild(document.createTextNode(" "+(kind==="fault" ? W.fault : W.damaged)));
     d.appendChild(say);
-    [err, msg===STUCK ? W.stuck : msg].forEach(function(line){
+    [msg===STUCK ? W.stuck : msg].forEach(function(line){
       if(!line) return;
       var x=document.createElement("p"); x.className="e-notice-err"; x.textContent=String(line); d.appendChild(x);
     });
@@ -270,28 +240,22 @@
     hang();
     window.addEventListener("resize", hang);
   }
-  /* Layer 2: one silent repair per boot crash, then stop. Safe only while storage works -
-     the "already tried" flag is itself stored, so a corrupt DB reads tries=0 forever and
-     the repair becomes an endless reload loop. Check first, report instead. */
+  /* Layer 2: one silent repair per boot crash, then stop. The "already tried" flag is read back before the page
+     reloads: a flag that did not stick would make the repair an endless reload loop, so the banner answers instead. */
   window.addEventListener("error", function(ev){
     if(booted) return;                       // errors after a good boot are the app's business
-    var ok=storeUsable();
-    if(ok && tries<1){
+    if(tries<1){
       var tried=rescueTried();               // a Reset already pressed survives the silent repair's own clearing
       clearState(false);
-      try{ sessionStorage.setItem("eBootTry","1"); if(tried) sessionStorage.setItem("eRescueTried","1"); }catch(e){}
-      location.reload();
-      return;
+      var marked=false;
+      try{ sessionStorage.setItem("eBootTry","1"); if(tried) sessionStorage.setItem("eRescueTried","1"); marked=sessionStorage.getItem("eBootTry")==="1"; }catch(e){}
+      if(marked){ location.reload(); return; }
     }
-    banner(ev&&ev.message, !ok);
+    banner(ev&&ev.message);
   });
   // Layer 3: boot that never finishes and never throws - the filter-stuck case looked like this
   var STUCK="Startup did not finish.";
-  setTimeout(function(){ if(!booted) banner(STUCK, !storeUsable()); }, 8000);
-  /* Layer 4: storage is unusable but the app started anyway, because every read and write now
-     falls back to memory. Nothing is broken - but the user is about to lose their settings on
-     close without being told why, so say it once, quietly, and let them dismiss it. */
-  setTimeout(function(){ if(booted && !storeUsable()) banner("", true); }, 1200);
+  setTimeout(function(){ if(!booted) banner(STUCK); }, 8000);
 })();
 </script>
 <!-- The tab icon is the family's favicon drawing, the bare mark with no tile, URL-encoded
@@ -3827,9 +3791,12 @@ details.acc[open]>summary .acc-tw{transform:rotate(90deg)}
    on both sides, so a short section beside a long one bought empty space and the panel
    outgrew its window. Whole sections only: half of one at a column foot reads as two. */
 /* Five status tiles above the readings. Flat panel, never glass: this strip is read when blur is the fault. */
-.mt-health{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 14px}
+.mt-health{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin:0 0 14px}
 .mt-h{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--panel);
   border:1px solid var(--line);border-radius:var(--radius-sm);font-size:13px;min-width:0}
+.mt-h[data-span="2"]{grid-column:span 2}
+.mt-h[data-span="3"]{grid-column:span 3}
+.mt-h[data-span="6"]{grid-column:span 6}
 .mt-h i{width:10px;height:10px;border-radius:50%;background:var(--ok);flex:0 0 auto}
 .mt-h.mt-bad i{background:var(--warn)}
 .mt-h b{font-weight:600;display:block}
@@ -3864,6 +3831,7 @@ details.acc[open]>summary .acc-tw{transform:rotate(90deg)}
   .mt-screen .screen-head h2{font-size:17px}
   .mt-screen .mt-sub{margin-top:1px;font-size:12px}
   .mt-health{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-bottom:4px}
+  .mt-health .mt-h[data-span]{grid-column:auto}
   .mt-h{padding:3px 8px;font-size:11px;gap:6px}
   .mt-h small{font-size:10px}
   .mt-readings{margin:0 0 2px}
@@ -21788,6 +21756,7 @@ What is typed here stays in this browser.`;
     armResetNotice: () => armResetNotice,
     mtGridHtml: () => mtGridHtml,
     mtHealthHtml: () => mtHealthHtml,
+    mtHealthSpans: () => mtHealthSpans,
     mtHealthTiles: () => mtHealthTiles,
     mtMaintBody: () => mtMaintBody,
     mtRefreshLive: () => mtRefreshLive,
@@ -36273,9 +36242,19 @@ What is typed here stays in this browser.`;
       return { id, v, warn, parts: parts2 };
     });
   }
+  function mtHealthSpans(n) {
+    if (!(n > 0)) return [];
+    const rows = Math.ceil(n / 3), base = Math.floor(n / rows), extra = n % rows, out = [];
+    for (let r = 0; r < rows; r++) {
+      const size = base + (r < extra ? 1 : 0);
+      for (let i = 0; i < size; i++) out.push(6 / size);
+    }
+    return out;
+  }
   function mtHealthHtml(plant) {
-    return '<div class="mt-health">' + mtHealthTiles(plant).map(
-      (tile) => '<div class="mt-h' + (tile.warn ? " mt-bad" : "") + '" data-mt-h="' + tile.id + '"><i></i><div><b>' + esc(mtHealthLabel(tile.id)) + "</b><small>" + esc(mtHealthSay(tile)) + "</small></div></div>"
+    const tiles = mtHealthTiles(plant), spans = mtHealthSpans(tiles.length);
+    return '<div class="mt-health">' + tiles.map(
+      (tile, i) => '<div class="mt-h' + (tile.warn ? " mt-bad" : "") + '" data-mt-h="' + tile.id + '" data-span="' + spans[i] + '"><i></i><div><b>' + esc(mtHealthLabel(tile.id)) + "</b><small>" + esc(mtHealthSay(tile)) + "</small></div></div>"
     ).join("") + "</div>";
   }
   function mtMaintBody() {
