@@ -1441,6 +1441,15 @@ UI_STRINGS.pl={
   "If the key the team's lead sees does not match this one, this desk forgets the team's lead and every key kept under it, so nothing new from this team reaches it. The catalog in use stays. Joining again takes a new invitation, which shows the lead's key to compare once more.":"Jeśli klucz widoczny u lidera zespołu nie zgadza się z tym, stanowisko zapomni lidera zespołu i wszystkie klucze przechowywane pod nim, więc nic nowego od tego zespołu już tu nie dotrze. Używany katalog zostaje. Ponowne dołączenie wymaga nowego zaproszenia, które znów pokaże klucz lidera do porównania.",
   "{LEAD}'s team":"Zespół osoby {LEAD}",
   "Leave this team":"Opuść ten zespół",
+  // One team at a time: an invitation opened on a desk already on a team asks to leave it first. Placeholders for the copywriter.
+  "Leave {NAME}'s team and join this team?":"Opuścić zespół osoby {NAME} i dołączyć do tego zespołu?",
+  "Leave this desk's team and join this one?":"Opuścić obecny zespół i dołączyć do tego?",
+  "This desk is on {NAME}'s team, and keeps to one team at a time. It leaves that team first, then joins {LEAD}'s team.":"To stanowisko jest w zespole osoby {NAME} i należy do jednego zespołu naraz. Najpierw opuści tamten zespół, potem dołączy do zespołu osoby {LEAD}.",
+  "This desk is on another team, and keeps to one team at a time. It leaves that team first, then joins {LEAD}'s team.":"To stanowisko jest w innym zespole i należy do jednego zespołu naraz. Najpierw opuści tamten zespół, potem dołączy do zespołu osoby {LEAD}.",
+  "Leave and join":"Opuść i dołącz",
+  "This desk is on another team, and keeps to one team at a time. The invitation was not used, and nothing changed.":"To stanowisko jest w innym zespole i należy do jednego zespołu naraz. Zaproszenia nie użyto i nic się nie zmieniło.",
+  "The organisation's IT sets this desk's team, so this desk stays on it. The invitation was not used, and nothing changed.":"Zespół tego stanowiska ustawia dział IT organizacji, więc stanowisko w nim zostaje. Zaproszenia nie użyto i nic się nie zmieniło.",
+  "This desk has left its old team and is still taking back its request to it. Once that is done, open this invitation again.":"To stanowisko opuściło poprzedni zespół i jeszcze cofa swoją prośbę do niego. Gdy to się skończy, proszę otworzyć to zaproszenie ponownie.",
   // The sign-in (board 980): the copywriter's words.
   "Account":"Konto",
   "Who is signed in on this computer, and your name.":"Kto jest zalogowany na tym komputerze, oraz imię agenta.",

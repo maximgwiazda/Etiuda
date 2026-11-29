@@ -518,6 +518,7 @@ function joinTook(v,changed){
   const offer=s.offer;
   if(offer && offer.link===true && typeof offer.relay==="string" && offer.relay){
     const heldOffer={lead:String(offer.lead||""), team:String(offer.team||""), relay:String(offer.relay), link:true, left:String(offer.left||"")};
+    if(offer.onTeam && typeof offer.onTeam==="object") heldOffer.onTeam={lead:String(offer.onTeam.lead||"")};
     if(joinDoorHolds()){ pendingInvite={kind:"link", offer:heldOffer}; whenJoinDoorOpens(replayPendingInvite); return joinNow; } /* plant:join-link-door */
     joinOffer=heldOffer;
     joinShut=""; /* plant:link-unshut */ // a link's offer is not in the state a hidden bubble was shut at, so each new link is drawn
@@ -565,6 +566,14 @@ function clearJoinAsk(){
 function joinDisclosure(){
   return '<div class="e-join-meta">'+esc(t("Once this desk joins, the team's lead can see the catalogs it uses, their content included, and this desk's changes to them. The lead's Studio can take a copy of any of them at any time, without asking here: of a team catalog, one the lead publishes to the team, sealed for the team; of a personal catalog, any other on this desk, sealed for the lead alone. A personal catalog can be marked Private in the Library, under Catalog & data; the lead then sees nothing of it, not even that it is used. The lead's Studio lists this desk by name, unless the organisation turns names off, with the catalog and edition it uses unless that catalog is Private, and the period counted, and goes on listing it if it falls quiet. The desk's own counts go to the lead sealed, none of them from a Private catalog, and Studio shows them in the team's totals."))+'</div>';
 }
+/* A desk keeps to one team at a time: on another team, the yes leaves it first, so the confirm names it and asks that once. The copywriter's words. */
+function leaveFirstParts(o,body){
+  const old=o.onTeam.lead;
+  return {title:old?t("Leave {NAME}'s team and join this team?").split("{NAME}").join(old):t("Leave this desk's team and join this one?"),
+    line:old?t("This desk is on {NAME}'s team, and keeps to one team at a time. It leaves that team first, then joins {LEAD}'s team.").split("{NAME}").join(old).split("{LEAD}").join(o.lead)
+      :t("This desk is on another team, and keeps to one team at a time. It leaves that team first, then joins {LEAD}'s team.").split("{LEAD}").join(o.lead),
+    body:body, acts:[["invite-leave",t("Leave and join"),false],["back",t("Cancel")]]};
+}
 function joinInviteParts(){
   /* The link's confirm, which names the lead, the team and the relay's host and asks for no code. */
   if(joinMode==="confirm" && joinOffer){
@@ -575,12 +584,12 @@ function joinInviteParts(){
       const line=t("{LEAD} invites this desk to join the team through {HOST}.").split("{LEAD}").join(o.lead).split("{HOST}").join(o.relay);
       let disc="";
       disc=joinDisclosure(); /* plant:relay-confirm-disclosure */
-      return {title:title, line:line,
-        body:'<div class="e-join-meta">'+esc(t("Lead: {NAME}").split("{NAME}").join(o.lead))+'</div>'
-          +'<div class="e-join-meta">'+esc(t("Team: {TEAM}").split("{TEAM}").join(o.team))+'</div>'
-          +'<div class="e-join-meta">'+esc(t("Relay: {HOST}").split("{HOST}").join(o.relay))+'</div>'
-          +disc,
-        acts:[["invite",t("Join this team"),false],["back",t("Cancel")]]};
+      const body='<div class="e-join-meta">'+esc(t("Lead: {NAME}").split("{NAME}").join(o.lead))+'</div>'
+        +'<div class="e-join-meta">'+esc(t("Team: {TEAM}").split("{TEAM}").join(o.team))+'</div>'
+        +'<div class="e-join-meta">'+esc(t("Relay: {HOST}").split("{HOST}").join(o.relay))+'</div>'
+        +disc;
+      if(o.onTeam) return leaveFirstParts(o,body); /* plant:one-team-confirm */
+      return {title:title, line:line, body:body, acts:[["invite",t("Join this team"),false],["back",t("Cancel")]]};
     }
   }
   if(joinMode==="refused" && joinWhy==="link" && joinLinkSaid){
@@ -593,6 +602,9 @@ function joinInviteParts(){
       :joinWhy==="pinned"?t("This invitation names a team this desk already knows, but with a different lead's key. It was not used, and nothing changed. Tell the team's lead about it.")
       :joinWhy==="barred"?t("This invitation names a team whose lead was forgotten on this desk. It was not used, and nothing changed. To join, the team's lead sends a new invitation.")
       :joinWhy==="policy"?t("The organisation's IT sets this desk's team, so invitations are turned off.")
+      :joinWhy==="team-policy"?t("The organisation's IT sets this desk's team, so this desk stays on it. The invitation was not used, and nothing changed.")
+      :joinWhy==="on-team"?t("This desk is on another team, and keeps to one team at a time. The invitation was not used, and nothing changed.")
+      :joinWhy==="leaving"?t("This desk has left its old team and is still taking back its request to it. Once that is done, open this invitation again.")
       :joinWhy==="waiting"?t("This invitation waits until Etiuda can read what the organisation's IT set for this computer. Nothing is lost: it can be used again then.")
       :t("This invitation cannot be read, so nothing was changed."),
     body:"", acts:[["back",t("Cancel")]]};
@@ -720,13 +732,13 @@ function joinParts(){
 }
 function joinAct(act){
   const j=joinNow&&joinNow.join, s=joinNow&&joinNow.sealed;
-  if(joinDoorHolds() && (act==="invite" || act==="ask")) return Promise.resolve(null); /* plant:join-act-door */
+  if(joinDoorHolds() && (act==="invite" || act==="invite-leave" || act==="ask")) return Promise.resolve(null); /* plant:join-act-door */
   if(act==="back"){
     if((joinOffer&&joinOffer.link) || (joinMode==="refused"&&joinWhy==="link"))
       return joinAsk("link-no","","",()=>{ dropInvite(); return true; });
     return Promise.resolve(clearJoinAsk());
   }
-  if(act==="invite"){
+  if(act==="invite" || act==="invite-leave"){
     if(joinMode!=="confirm" || !joinOffer) return Promise.resolve(null);
     const offerTeam=String(joinOffer.team||"");
     const prevTeams=new Set(((joinNow&&joinNow.leads)||[]).map(l=>l&&l.team).filter(Boolean));
@@ -738,7 +750,7 @@ function joinAct(act){
       else teamContent();
       return v;
     };
-    if(joinOffer.link) return joinAsk("link","",agentName(),v=>yesTook(v,"link")).then(afterJoin);
+    if(joinOffer.link) return joinAsk(act==="invite-leave"?"link-leave":"link","",agentName(),v=>yesTook(v,"link")).then(afterJoin); /* plant:one-team-act */
     return Promise.resolve(null);
   }
   if(act==="ask"){
