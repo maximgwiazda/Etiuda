@@ -400,7 +400,7 @@ function syncRelayRemoved(){
 }
 /* The team's file names a relay this build does not use: the copywriter's two sentences, {TEAM} as the row names the team. */
 function relayElsewhereWords(l){
-  const team=teamTitle(l);
+  const team=teamTitle(l); /* plant:elsewhere-words-name */
   return {lead:t("The team file of {TEAM} names a relay this Etiuda does not use, so this desk does not follow it: it keeps its team, its catalog and its connection as they were, and sends nothing there.").split("{TEAM}").join(team), body:t("If the team moves back, nothing is needed; otherwise a new invitation from the team's lead is.")};
 }
 /* The team's row in Settings says both, for as long as the file names that relay. */
@@ -408,7 +408,7 @@ function relayElsewhereNote(l){ const w=relayElsewhereWords(l); return w.lead+" 
 /* A team this desk holds through a shared folder, which Etiuda no longer follows: the copywriter's sentence, {TEAM} as the row names
    the team. */
 function folderHeldNote(l){
-  const team=teamTitle(l);
+  const team=teamTitle(l); /* plant:folder-held-name */
   return t("{TEAM} worked through a shared folder, which Etiuda no longer follows: its catalog stays on this computer as it is, and a new invitation from the team's lead brings the team back.").split("{TEAM}").join(team);
 }
 /* And a notice once a run, as the relay's below: Dismiss takes it down for that run; the row still says it. */
@@ -729,7 +729,7 @@ function joinParts(){
   /* A team whose roster no longer lists this desk says so in place of the ask a desk never on it gets. */
   const gone=s?((joinNow&&joinNow.leads)||[]).filter(x=>x.team===s.team && x.removed)[0]:null;
   if(gone){
-    const goneName=teamNameOf(gone);
+    const goneName=teamNameOf(gone); /* plant:gone-team-name */
     const title=goneName?t("{TEAM} no longer includes this desk").split("{TEAM}").join(goneName)
       :gone.lead?t("{LEAD}'s team no longer includes this desk").split("{LEAD}").join(gone.lead):t("The team no longer includes this desk");
     let hushLine=false;

@@ -353,10 +353,11 @@ function v2TeamSigState(team){
   return v2SigState(team, {[v2Str(team&&team.id)]:{[v2Str(lead.keyId)]:v2Str(lead.public)}});
 }
 /* A TEAM'S NAME, the team file's `name` as the lead's Studio writes it: 1 to V2_TEAM_NAME_MAX characters counted as code points,
-   one space between words and none at either end, and no control, line-breaking, bidirectional or invisible character. v2TeamRead
+   one space between words and none at either end, no control, line-breaking, bidirectional, invisible or filler character, no more
+   than two combining marks on one character nor one with none before it, and at least one letter or digit. v2TeamRead
    keeps the field as it keeps any it does not name (its signature covers it); a reader shows a name only where v2TeamNameWhy says ""
    and otherwise names the team as it would with none. v2TeamNameClean is what a typed name becomes before it is judged. */
-const V2_TEAM_NAME_MAX=60, V2_TEAM_NAME_HIDDEN_RE=/[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff\ufff9-\ufffb]|[\ud800-\udbff](?![\udc00-\udfff])|(?:^|[^\ud800-\udbff])[\udc00-\udfff]/;
+const V2_TEAM_NAME_MAX=60, V2_TEAM_NAME_HIDDEN_RE=/[\u0000-\u001f\u007f-\u009f\u00ad\u034f\u061c\u115f\u1160\u180b-\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff9-\ufffb]|\udb40[\udc00-\udc7f\udd00-\uddef]|[\ud800-\udbff](?![\udc00-\udfff])|(?:^|[^\ud800-\udbff])[\udc00-\udfff]/, V2_TEAM_NAME_MARKS_RE=/^\p{M}|\p{M}{3,}/u, V2_TEAM_NAME_SEEN_RE=/[\p{L}\p{N}]/u;
 function v2TeamNameClean(s){ return v2Str(s).replace(/\s+/g," ").trim(); }
 function v2TeamNameWhy(s){
   if(typeof s!=="string") return "text";
@@ -364,6 +365,8 @@ function v2TeamNameWhy(s){
   if(s!==v2TeamNameClean(s)) return "space"; /* plant:team-name-space */
   if(!s) return "empty";
   if(Array.from(s).length>V2_TEAM_NAME_MAX) return "long"; /* plant:team-name-long */
+  if(V2_TEAM_NAME_MARKS_RE.test(s)) return "marks"; /* plant:team-name-marks */
+  if(!V2_TEAM_NAME_SEEN_RE.test(s)) return "blank"; /* plant:team-name-blank */
   return "";
 }
 const V2_ID_RE=/^[a-z0-9][a-z0-9-]{2,63}$/;

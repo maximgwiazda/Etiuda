@@ -31,7 +31,7 @@ const DIR = pathToFileURL(MODS).href + "/";
 const nodeRequire = createRequire(import.meta.url);
 const regStand = nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"));
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const CHECKS = 14, PLANTS = 15;
+const CHECKS = 18, PLANTS = 24;
 const EXPECTED = CHECKS + PLANTS;
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -106,20 +106,29 @@ const sign = doc => {
 const SIXTY = "Zespół Łódź ".repeat(5).trim() + "x";
 const CASES = [
   ["Sales desk", ""], ["Zespół Łódź", ""], ["Ünïcödé Ñame", ""], ["A", ""], [SIXTY, ""],
-  ["\u{1F600}".repeat(60), ""], ["<img src=x onerror=1>", ""],
+  /* Moved with the rule's "at least one letter or digit": sixty emoji alone were a name; with a letter they still are, alone they are not. */
+  ["A" + "\u{1F600}".repeat(59), ""], ["\u{1F600}".repeat(60), "blank"], ["<img src=x onerror=1>", ""],
   ["\u{1F600}".repeat(61), "long"], ["x".repeat(61), "long"], ["x".repeat(4000), "long"],
   ["", "empty"], [" Sales", "space"], ["Sales ", "space"], ["Sales  desk", "space"], ["Sales\u00a0desk", "space"], ["   ", "space"],
   ["Sales\ndesk", "hidden"], ["Sales\tdesk", "hidden"], ["Sales\rdesk", "hidden"], ["Sales\u0007", "hidden"], ["Sales\u0085desk", "hidden"],
   ["Sales\u2028desk", "hidden"], ["x\u202ey", "hidden"], ["x\u200by", "hidden"], ["x\ufeffy", "hidden"], ["x\u2066y", "hidden"],
   ["x\ud800y", "hidden"], ["x\udc00", "hidden"], ["\u0000", "hidden"],
   [5, "text"], [null, "text"], [undefined, "text"], [{ toString: () => "Sales" }, "text"], [["Sales"], "text"],
+  /* Invisible and filler characters: a tag character, a variation selector and its supplement, the grapheme joiner, the Hangul fillers,
+     the Mongolian free variation selectors. A name of a filler alone would show blank. */
+  ["x\u{E0041}y", "hidden"], ["x\u{E007F}", "hidden"], ["x\uFE0Fy", "hidden"], ["x\uFE00", "hidden"], ["x\u{E0100}y", "hidden"], ["x\u034Fy", "hidden"],
+  ["\u3164", "hidden"], ["Sales\u3164", "hidden"], ["\u115F", "hidden"], ["x\u1160", "hidden"], ["\uFFA0x", "hidden"], ["x\u180By", "hidden"], ["x\u180Dy", "hidden"],
+  /* Combining marks: two on one character are a name, a third, or one with no character before it, is not. */
+  ["e\u0301", ""], ["Ce\u0301sar", ""], ["a\u0301\u0302", ""], ["a\u0301\u0302\u0303", "marks"], ["a" + "\u0301".repeat(59), "marks"], ["\u0301a", "marks"],
+  /* No letter or digit is no name. */
+  ["!!!", "blank"], ["- -", "blank"], ["\u{1F600}", "blank"], ["7", ""], ["R2", ""],
 ];
 const show = v => typeof v === "string" ? JSON.stringify(v.length > 24 ? v.slice(0, 24) + "..." : v) : String(Array.isArray(v) ? "[list]" : v);
 
 const TEAM = "t-" + crypto.randomBytes(8).toString("hex");
-const teamFile = (rev, roster, name) => sign(Object.assign({ format: 1, kind: "etiuda-team", id: TEAM, catalogs: ["wick-board"],
+const teamFile = (rev, roster, name, extra) => sign(Object.assign({ format: 1, kind: "etiuda-team", id: TEAM, catalogs: ["wick-board"],
   lead: { keyId: LEAD.keyId, public: LEAD.public }, sealed: true, exportsSealed: false, epoch: 1, rev: rev, roster: roster,
-  channel: relayChannelOf(TEAM) }, name === undefined ? {} : { name: name }));
+  channel: relayChannelOf(TEAM) }, name === undefined ? {} : { name: name }, extra || {}));
 
 /* THE DESK: one that follows TEAM over the relay, admitted at epoch 1 (its wrap in the roster), its lead "Ada" as the invitation named
    her. `steps` is a list of [rev, name] files put in the mirror one after another, each heeded; the row after each is returned, and the
@@ -134,8 +143,8 @@ async function deskScene(src, steps, planted) {
   const key = crypto.randomBytes(32);
   const roster = [{ desk: { id: me.id, key: me.key, box: me.box }, wrap: D.api.wrapTeamKey(key, me.box, TEAM, 1, me.id) }];
   const rows = [];
-  for (const [rev, name, alter] of steps) {
-    let doc = teamFile(rev, roster, name);
+  for (const [rev, name, alter, extra] of steps) {
+    let doc = teamFile(rev, roster, name, extra);
     if (alter) doc = alter(doc);
     fs.writeFileSync(path.join(mirror, "etiuda-team.json"), JSON.stringify(doc, null, 1) + "\n", "utf8");
     D.api.heedTeam();
@@ -170,7 +179,10 @@ async function pageScene(lead, lang, mods) {
   globalThis.window = { innerWidth: 1280, innerHeight: 800, addEventListener() {}, removeEventListener() {},
     E_HOST: { signinState: () => PROFILE, buyState: () => ({ offer: false }), teamJoin: () => Promise.resolve(null), onTeamJoin: fn => { send = fn; } } };
   globalThis.document = { querySelector: () => null, getElementById: () => null, querySelectorAll: () => [], documentElement: { dataset: {}, classList: quiet, style: {} },
-    body: { classList: quiet, children: [], appendChild: c => c }, createElement: () => ({ style: {}, classList: quiet, appendChild: c => c, setAttribute() {} }),
+    /* A notice the page raises (a relay elsewhere, a shared folder) is built of elements and text nodes; it is drawn nowhere here. */
+    body: { classList: quiet, children: [], appendChild: c => c },
+    createElement: () => ({ style: {}, classList: quiet, children: [], attrs: {}, appendChild(c) { this.children.push(c); return c; }, setAttribute() {}, addEventListener() {}, remove() {} }),
+    createTextNode: t => ({ textContent: String(t) }),
     addEventListener() {}, removeEventListener() {} };
   globalThis.getComputedStyle = () => ({ getPropertyValue: () => "", fontSize: "16px" });
   const wasRender = hooksMod.hooks.render;
@@ -179,11 +191,13 @@ async function pageScene(lead, lang, mods) {
   try {
     TJ.wireTeamJoin();
     if (!send) throw new Error("the page took no team listener");
-    send({ leads: [Object.assign({ team: TEAM, print: "0123456789abcdef", admitted: true, seen: true }, lead)] });
+    send(Object.assign({ leads: [Object.assign({ team: TEAM, print: "0123456789abcdef", admitted: true, seen: true }, lead)] },
+      lead.removed ? { sealed: { file: "lamps.ec", team: TEAM } } : {}));
     return { teams: SET.settingsPageHtml("teams", ""), account: SET.settingsPageHtml("account", ""),
       parts: SG.signinParts(PROFILE).teamName, library: typeof CO.ecTeamSentence === "function" ? CO.ecTeamSentence() : null,
       title: typeof TJ.teamTitle === "function" ? TJ.teamTitle(Object.assign({}, lead)) : null,
       took: (TJ.teamLeads()[0] || {}).name,
+      join: lead.removed && typeof TJ.teamJoinEmptyHtml === "function" ? TJ.teamJoinEmptyHtml() : "",
       seat: typeof SG.deskDoorLines === "function" ? SG.deskDoorLines({ state: "working", seatOn: "team", now: Date.now() })[1] : "" };
   } finally {
     if (send) send({ leads: [] });
@@ -224,6 +238,8 @@ async function pageVerdicts(mods) {
       title: named.title === "Sales desk" && long.title === w.of && ctl.title === w.of,
       took: named.took === "Sales desk" && long.took === undefined && ctl.took === undefined && none.took === undefined,
       seat: named.seat === w.seat && none.seat === w.seatNone && long.seat === w.seatNone && named.seat.indexOf(TEAM) < 0 && none.seat.indexOf(TEAM) < 0,
+      /* The team's own name is kept from the words table's translation, as the lead typed it. */
+      skip: /<span class="sgn-val" data-i18n-skip>Sales desk<\/span>/.test(named.account) && !/data-i18n-skip>Ada/.test(none.account),
     };
   }
   return out;
@@ -235,7 +251,7 @@ try {
   const why = n => typeof V2.v2TeamNameWhy === "function" ? V2.v2TeamNameWhy(n) : "absent";
   const wrong = CASES.filter(([n, w]) => why(n) !== w).map(([n, w]) => show(n) + " said " + JSON.stringify(why(n)) + " not " + JSON.stringify(w));
   check(typeof V2.v2TeamNameWhy === "function" && V2.V2_TEAM_NAME_MAX === 60 && !wrong.length,
-    "tn1 v2TeamNameWhy takes 1 to 60 code points, single spaces, Polish and astral letters, and refuses empty, spaced, long, control, line-breaking and invisible names and anything not text, " + CASES.length + " cases: " + (wrong.join("; ") || "all as written"));
+    "tn1 v2TeamNameWhy takes 1 to 60 code points, single spaces, Polish and astral letters, at most two combining marks on a character, and refuses empty, spaced, long, control, line-breaking, invisible and filler characters, stacked or leading marks, no letter or digit, and anything not text, " + CASES.length + " cases: " + (wrong.join("; ") || "all as written"));
   /* tn2: what a typed name becomes, and a cleaned name the rule then takes. */
   const cleaned = typeof V2.v2TeamNameClean === "function" ? [V2.v2TeamNameClean("  Sales \u00a0 desk\n"), V2.v2TeamNameClean(" Zespół\tŁódź "), V2.v2TeamNameClean(null)] : [];
   check(cleaned.join("|") === "Sales desk|Zespół Łódź|" && why(cleaned[0]) === "" && why(V2.v2TeamNameClean("a\u0007b")) === "hidden",
@@ -296,10 +312,49 @@ try {
     "tn11 Settings' team row names a named team by its name with \"Led by\" its lead beside it, and an unnamed one \"{LEAD}'s team\" as before, English and Polish: " + JSON.stringify({ en: [PV.en.rowNamed, PV.en.rowNone], pl: [PV.pl.rowNamed, PV.pl.rowNone] }));
   check(allOf(PV, "rowBad") && allOf(PV, "escaped") && allOf(PV, "title") && allOf(PV, "took"),
     "tn12 a name past the rule reaching the page is not taken into the page's team rows and shows the team as with none, never the raw string, and a name holding markup is shown escaped: " + JSON.stringify({ en: [PV.en.rowBad, PV.en.escaped, PV.en.title, PV.en.took], pl: [PV.pl.rowBad, PV.pl.escaped, PV.pl.title, PV.pl.took] }));
-  check(allOf(PV, "account") && allOf(PV, "seat"),
-    "tn13 Account's Team row shows the team's name (never its id), \"{LEAD}'s team\" where it has none, the lead beside it; the Seat line names the team by its name and never its id: " + JSON.stringify({ en: [PV.en.account, PV.en.seat], pl: [PV.pl.account, PV.pl.seat] }));
+  check(allOf(PV, "account") && allOf(PV, "seat") && allOf(PV, "skip"),
+    "tn13 Account's Team row shows the team's name (never its id), \"{LEAD}'s team\" where it has none, the lead beside it, its own name marked to be left untranslated; the Seat line names the team by its name and never its id: " + JSON.stringify({ en: [PV.en.account, PV.en.seat, PV.en.skip], pl: [PV.pl.account, PV.pl.seat, PV.pl.skip] }));
   check(allOf(PV, "library"),
     "tn14 the Library's team catalogs say the team's name with its lead, and the sentence as before where the team has none or one past the rule: " + JSON.stringify({ en: PV.en.library, pl: PV.pl.library }));
+
+  /* tn15: the shell's own line for a team whose file names a relay this desk does not use names the team by its name. */
+  const RELAY_ELSEWHERE = { channel: { kind: "relay", rt: relayChannelOf(TEAM).rt, url: "https://relay.example.org/relay/v1" } };
+  const away = await deskScene(null, [[1, "Sales desk"], [2, "Sales desk", null, RELAY_ELSEWHERE]]);
+  const awayNone = await deskScene(null, [[1, undefined], [2, undefined, null, RELAY_ELSEWHERE]]);
+  const awaySaid = s => s.said.filter(l => /names a relay this Etiuda does not use/.test(l));
+  check(awaySaid(away).some(l => l.indexOf("The team file of Sales desk names") >= 0) && awaySaid(awayNone).some(l => l.indexOf("The team file of Ada's team names") >= 0),
+    "tn15 the shell says a relay this desk does not use under the team's name, and under \"{LEAD}'s team\" where it has none: " + JSON.stringify([awaySaid(away)[0], awaySaid(awayNone)[0]]));
+
+  /* tn16 and tn17: the row's notes for a relay elsewhere and for a shared folder, and the join card once the roster leaves the desk off. */
+  const NOTES = {
+    en: { away: "The team file of Sales desk names a relay", held: "Sales desk worked through a shared folder", gone: "Sales desk no longer includes this desk",
+      awayNone: "The team file of Ada's team names a relay", goneNone: "Ada's team no longer includes this desk" },
+    pl: { away: "Sales desk wskazuje w swoim pliku przekaźnik", held: "Sales desk korzysta ze wspólnego folderu", gone: "To stanowisko nie należy już do zespołu Sales desk",
+      awayNone: "Zespół osoby Ada wskazuje w swoim pliku przekaźnik", goneNone: "To stanowisko nie należy już do zespołu osoby Ada" },
+  };
+  async function noteVerdicts(mods) {
+    const out = {};
+    for (const lang of ["en", "pl"]) {
+      const w = NOTES[lang];
+      const row = words(rowOf((await pageScene({ lead: "Ada", name: "Sales desk", relayElsewhere: true, folderHeld: true }, lang, mods)).teams));
+      const rowNone = words(rowOf((await pageScene({ lead: "Ada", relayElsewhere: true }, lang, mods)).teams));
+      const card = words((await pageScene({ lead: "Ada", name: "Sales desk", removed: true }, lang, mods)).join);
+      const cardNone = words((await pageScene({ lead: "Ada", removed: true }, lang, mods)).join);
+      out[lang] = { away: row.indexOf(w.away) >= 0 && rowNone.indexOf(w.awayNone) >= 0, held: row.indexOf(w.held) >= 0,
+        gone: card.indexOf(w.gone) >= 0 && cardNone.indexOf(w.goneNone) >= 0 };
+    }
+    return out;
+  }
+  const NV = await noteVerdicts();
+  check(allOf(NV, "away") && allOf(NV, "held"),
+    "tn16 the team row's note for a relay this desk does not use and for a shared folder names the team by its name, and by \"{LEAD}'s team\" where it has none, English and Polish: " + JSON.stringify(NV));
+  check(allOf(NV, "gone"),
+    "tn17 the join card of a desk the roster left off says the team's name no longer includes this desk, and \"{LEAD}'s team\" where it has none, English and Polish: " + JSON.stringify({ en: NV.en.gone, pl: NV.pl.gone }));
+
+  /* tn18: a label holding a long unbroken name wraps inside its row rather than running past it. */
+  const built = fs.readFileSync(path.join(ROOT, "engine", "etiuda.html"), "utf8");
+  check(/\.set-label\{[^}]*overflow-wrap:anywhere/.test(built) && /\.sgn-val\{[^}]*overflow-wrap:anywhere[^}]*min-width:0/.test(built),
+    "tn18 the built page's .set-label and Account's value (.sgn-val, a flex item that may also shrink) break a long unbroken name anywhere, so a 60-character name stays inside its row (measured in a headless shot: 500 px past Account's row before, 17 px inside it after)");
 
   /* tnp: each guard lifted in memory turns its check red. */
   const PLANT_LIST = [
@@ -311,12 +366,21 @@ try {
     ["tnp6", "signin.js", "signin-team-name", l => l.replace("team.name || ", ""), async M => { const v = await pageScene({ lead: "Ada", name: "Sales desk" }, "en", { sg: M }); return v.parts !== "Sales desk"; }],
     ["tnp14", "team-join.js", "team-name-took", l => l.replace("v2TeamNameWhy(l.name)===\"\"", "typeof l.name===\"string\""), async M => { const v = await pageScene({ lead: "Ada", name: "x".repeat(61) }, "en", { tj: M }); return v.took !== undefined; }],
     ["tnp15", "signin.js", "seat-team-name", l => l.replace("team.name", "team.team"), async M => { const v = await pageScene({ lead: "Ada", name: "Sales desk" }, "en", { sg: M }); return v.seat !== W.en.seat; }],
+    ["tnp16", "catalog-v2.js", "team-name-marks", l => l.replace("V2_TEAM_NAME_MARKS_RE.test(s)", "false"), async M => M.v2TeamNameWhy("a\u0301\u0302\u0303") !== "marks"],
+    ["tnp17", "catalog-v2.js", "team-name-blank", l => l.replace("!V2_TEAM_NAME_SEEN_RE.test(s)", "false"), async M => M.v2TeamNameWhy("!!!") !== "blank"],
+    ["tnp18", "settings.js", "account-name-skip", l => l.replace(" data-i18n-skip", ""), async M => { const v = await pageVerdicts({ set: M }); return !allOf(v, "skip"); }],
+    ["tnp19", "team-join.js", "elsewhere-words-name", l => l.replace("teamTitle(l)", "(l&&l.lead?t(\"{LEAD}'s team\").split(\"{LEAD}\").join(l.lead):t(\"Team\"))"), async M => { const v = await noteVerdicts({ tj: M }); return !allOf(v, "away"); }],
+    ["tnp20", "team-join.js", "folder-held-name", l => l.replace("teamTitle(l)", "(l&&l.lead?t(\"{LEAD}'s team\").split(\"{LEAD}\").join(l.lead):t(\"Team\"))"), async M => { const v = await noteVerdicts({ tj: M }); return !allOf(v, "held"); }],
+    ["tnp21", "team-join.js", "gone-team-name", l => l.replace("teamNameOf(gone)", "\"\""), async M => { const v = await noteVerdicts({ tj: M }); return !allOf(v, "gone"); }],
     ["tnp7", "catalog-offer.js", "library-team-name", l => l.replace("teamNameOf(on[0])", "\"\""), async M => { const v = await pageScene({ lead: "Ada", name: "Sales desk" }, "en", { co: M }); return v.library !== W.en.lib; }],
   ];
   const SHELL_PLANTS = [
     ["tnp8", "shell-team-name-hidden", l => l.replace(" || TEAM_NAME_HIDDEN_RE.test(name)", ""), async api => api.teamNameOf("Sales\ndesk".replace("\n", "\u2028")) === "" && api.teamNameOf("x\u202ey") === ""],
     ["tnp9", "shell-team-name-space", l => l.replace("name !== name.replace(/\\s+/g, \" \").trim() || ", ""), async api => api.teamNameOf("Sales  desk") === ""],
-    ["tnp10", "shell-team-name-long", l => l.replace("<= TEAM_NAME_MAX", "<= TEAM_NAME_MAX * 2"), async api => api.teamNameOf("x".repeat(61)) === ""],
+    ["tnp10", "shell-team-name-long", l => l.replace("> TEAM_NAME_MAX", "> TEAM_NAME_MAX * 2"), async api => api.teamNameOf("x".repeat(61)) === ""],
+    ["tnp22", "shell-team-name-marks", l => l.replace("TEAM_NAME_MARKS_RE.test(name)", "false"), async api => api.teamNameOf("a\u0301\u0302\u0303") === ""],
+    ["tnp23", "shell-team-name-blank", l => l.replace("TEAM_NAME_SEEN_RE.test(name) ? name", "true ? name"), async api => api.teamNameOf("!!!") === ""],
+    ["tnp24", "elsewhere-team-name", l => l.replace("shown.name ? shown.name : ", ""), "elsewhere"],
     ["tnp11", "team-name-kept", l => l.replace("if (teamNameOf(v.name)) o.name = v.name;", "if (v.name) o.name = v.name;"), null],
     ["tnp12", "team-name-heed", l => l.replace("if (name) teamShown[r.team].name = name;", "if (name) {}"), null],
     ["tnp13", "team-name-row", l => l.replace("if (shown.name) row.name = shown.name;", "if (false) {}"), null],
@@ -334,7 +398,8 @@ try {
       try {
         const src = lifted(SRC, tag, swap);
         let turned = false;
-        if (red) turned = await red(loadDesk(path.join(LAB, "plant-" + id), src).api) === false;
+        if (red === "elsewhere") { const s = await deskScene(src, [[1, "Sales desk"], [2, "Sales desk", null, RELAY_ELSEWHERE]]); turned = !awaySaid(s).some(l => l.indexOf("Sales desk") >= 0); }
+        else if (red) turned = await red(loadDesk(path.join(LAB, "plant-" + id), src).api) === false;
         else if (tag === "team-name-kept") { const s = await deskScene(src, [[1, "Sales desk"], [2, "Sales desk", FORGE]], "Sales\ndesk"); turned = nameOf(s.after) !== null; }
         else { const s = await deskScene(src, [[1, "Sales desk"]]); turned = nameOf(s.rows[0]) !== "Sales desk"; }
         detail = turned ? "the check turned red" : "the check stayed green";

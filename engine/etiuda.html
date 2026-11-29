@@ -1463,7 +1463,7 @@ html.e-still .sgn-run::after{animation:none;transform:translateX(80%)}
 .sgn-code code{flex:1 1 auto;font-size:13px;letter-spacing:.02em}
 .sgn-invite span{flex:1 1 12em;font-size:13.5px;line-height:1.45;color:var(--ink)}
 .sgn-join-no{margin-top:8px}
-.sgn-val{font-size:13.5px;color:var(--ink)}
+.sgn-val{font-size:13.5px;color:var(--ink);overflow-wrap:anywhere;min-width:0}
 .sgn-lock{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--dim)}
 .sgn-lock .ic{width:13px;height:13px}
 .sgn-top{padding:16px 18px;border:1px solid var(--line);border-radius:10px;background:var(--panel);margin:0 0 12px}
@@ -3757,7 +3757,7 @@ details.acc[open]>summary .acc-tw{transform:rotate(90deg)}
 .set-row{display:flex;gap:16px;align-items:center;justify-content:space-between;
   padding:9px 0;border-bottom:1px solid var(--line)}
 .set-row:last-child{border-bottom:0}
-.set-label{min-width:0;font:14px var(--sans);color:var(--ink)}
+.set-label{min-width:0;font:14px var(--sans);color:var(--ink);overflow-wrap:anywhere}
 /* text-wrap:balance across the short descriptions: a last line holding two words reads as
    unfinished, and evening the halves fixes every translation at once - hand-tuning sentence
    length would have to be redone in each language and again at every rewording. */
@@ -11897,7 +11897,9 @@ What is typed here stays in this browser.`;
     return v2SigState(team, { [v2Str(team && team.id)]: { [v2Str(lead.keyId)]: v2Str(lead.public) } });
   }
   var V2_TEAM_NAME_MAX = 60;
-  var V2_TEAM_NAME_HIDDEN_RE = /[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff\ufff9-\ufffb]|[\ud800-\udbff](?![\udc00-\udfff])|(?:^|[^\ud800-\udbff])[\udc00-\udfff]/;
+  var V2_TEAM_NAME_HIDDEN_RE = /[\u0000-\u001f\u007f-\u009f\u00ad\u034f\u061c\u115f\u1160\u180b-\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff9-\ufffb]|\udb40[\udc00-\udc7f\udd00-\uddef]|[\ud800-\udbff](?![\udc00-\udfff])|(?:^|[^\ud800-\udbff])[\udc00-\udfff]/;
+  var V2_TEAM_NAME_MARKS_RE = /^\p{M}|\p{M}{3,}/u;
+  var V2_TEAM_NAME_SEEN_RE = /[\p{L}\p{N}]/u;
   function v2TeamNameClean(s) {
     return v2Str(s).replace(/\s+/g, " ").trim();
   }
@@ -11907,6 +11909,8 @@ What is typed here stays in this browser.`;
     if (s !== v2TeamNameClean(s)) return "space";
     if (!s) return "empty";
     if (Array.from(s).length > V2_TEAM_NAME_MAX) return "long";
+    if (V2_TEAM_NAME_MARKS_RE.test(s)) return "marks";
+    if (!V2_TEAM_NAME_SEEN_RE.test(s)) return "blank";
     return "";
   }
   var V2_ID_RE = /^[a-z0-9][a-z0-9-]{2,63}$/;
@@ -42810,7 +42814,14 @@ What is typed here stays in this browser.`;
     if (!stranded && v.signedIn && !signinChoosingNow()) {
       const p = signinParts(v), val = (x) => '<span class="sgn-val">' + esc(x) + "</span>", join = (pair) => pair[0] + " " + pair[1];
       const doorSaid = signinDoorRefusedNow() ? signinSay("door", v)[0] : "";
-      status.push(p.team ? row("team", "people", t("Team"), doorSaid || (p.team.lead ? t("Led by {LEAD}").split("{LEAD}").join(p.team.lead) : ""), val(p.teamName)) : v.doors.length && v.seat === "held" ? row("team", "people", t("A team on this licence"), doorSaid || t("This licence has a team on the relay. If the team's lead has admitted this account before, asking to join lets this computer in once the lead's Studio sees the request; otherwise the lead can send an invitation."), signinDoorsHtml(v.doors)) : v.deskOnly && v.seat === "held" ? row("team", "people", t("Working without a team"), doorSaid || t("This computer has its seat, and Etiuda works with its own catalog. Nothing else is needed."), "") : row("team", "people", t("No team yet"), doorSaid || (signinManaged(v) ? t("No team has admitted this account yet. Once a lead admits it, the catalog arrives by itself.") : t("No team has admitted this account yet. A lead can invite it by its email address or send a link; the invitation then appears here with one Join.")), ""));
+      status.push(p.team ? row(
+        "team",
+        "people",
+        t("Team"),
+        doorSaid || (p.team.lead ? t("Led by {LEAD}").split("{LEAD}").join(p.team.lead) : ""),
+        /* A team's own name is the lead's text, never a key of the words table, so a language switch leaves it as typed. */
+        p.team.name ? '<span class="sgn-val" data-i18n-skip>' + esc(p.teamName) + "</span>" : val(p.teamName)
+      ) : v.doors.length && v.seat === "held" ? row("team", "people", t("A team on this licence"), doorSaid || t("This licence has a team on the relay. If the team's lead has admitted this account before, asking to join lets this computer in once the lead's Studio sees the request; otherwise the lead can send an invitation."), signinDoorsHtml(v.doors)) : v.deskOnly && v.seat === "held" ? row("team", "people", t("Working without a team"), doorSaid || t("This computer has its seat, and Etiuda works with its own catalog. Nothing else is needed."), "") : row("team", "people", t("No team yet"), doorSaid || (signinManaged(v) ? t("No team has admitted this account yet. Once a lead admits it, the catalog arrives by itself.") : t("No team has admitted this account yet. A lead can invite it by its email address or send a link; the invitation then appears here with one Join.")), ""));
       if (v.managed && v.managed.provider) status.push(row("signin", "user", t("Sign-in"), "", lockedHtml(signinHeldTo(v.managed))));
       v.invited.forEach((x) => status.push(row(
         "invited",
