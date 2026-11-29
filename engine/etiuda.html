@@ -4565,6 +4565,8 @@ body.e-first-signin .stage>.dotfield{content-visibility:hidden}
 #mgCatList .ec-row .ec-whose{grid-column:4;display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px 14px;min-width:0;color:var(--dim);font-size:12.5px} /* plant:ec-whose-row */
 #mgCatList .ec-row:has(.ec-team) .ec-whose{flex-direction:column;align-items:flex-start}
 #mgCatList .ec-row .ec-acts{grid-column:-2/-1;display:flex;align-items:center;justify-content:flex-end;gap:8px}
+/* The acts line up at both edges down the column: each row's buttons share out its width, the column being as wide as the widest row's. */
+#mgCatList .ec-row .ec-acts>.btn{flex:1 1 auto;justify-content:center} /* plant:ec-acts-span */
 #mgCatList .ec-row .ec-sfx{color:var(--dim);font-size:12.5px;font-weight:400}
 #mgCatList .ec-row .ec-set{color:var(--dim);font-size:12.5px}
 #mgCatList .ec-row .ec-team{font-size:12.5px}
@@ -5939,7 +5941,7 @@ body.e-host .row .win-btn:focus-visible{outline-offset:-2px}
   var ICON_TAB_X = _svg("ic", '<path d="M5.5 5.5l9 9M14.5 5.5l-9 9"/>');
   var ICON_TAB_ADD = _svg("ic", '<path d="M10 4.8v10.4M4.8 10h10.4"/>');
   var ICON_CLEAR_TEXT = '<svg class="ic-x" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M5.8 17.5l-3.6-3.6c-.8-.8-.8-2 0-2.8l8-8c.8-.8 2-.8 2.8 0l4.7 4.7c.8.8.8 2 0 2.8l-6.9 6.9"/><path d="M18.3 17.5H5.8"/><path d="M4.2 9.2l7.5 7.5"/></svg>';
-  var ICON_AWAITING = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12.5" cy="12.5" r="8"/></svg>';
+  var ICON_AWAITING = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12.5" cy="12.5" r="8"/><path d="M12.5 7.5v5l3.3 2.4"/></svg>';
   var ICON_LINT_WARNING = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12.5 3.5l8.5 17h-17z"/><circle cx="12.5" cy="15.25" r="1.5" fill="currentColor" stroke="none"/></svg>';
   var ICON_SUCCESS = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4.5 13.5l5 5 11-11"/></svg>';
   var ICON_LOAD = _svg("ic", '<path d="M10 3.6v8.6"/><path d="M6.5 8.9l3.5 3.5 3.5-3.5"/><path d="M3.6 12.6v2.1a1.7 1.7 0 0 0 1.7 1.7h9.4a1.7 1.7 0 0 0 1.7-1.7v-2.1"/>');
