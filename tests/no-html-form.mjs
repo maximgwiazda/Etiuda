@@ -11,6 +11,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
+import os from "node:os";
 import { fileURLToPath } from "node:url";
 
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
@@ -58,7 +59,8 @@ const WRAPPER = /indexOf\(\s*["']E_CATALOG["']\s*\)|behind window\.E_CATALOG|win
 const SCRIPT_NAME = /\((?:ec\|json\|js)\)|text\/javascript|\.ec,\.js,\.json|extensions: \["ec", "js", "json"\]/;
 /* What names one desk or a private record of its work. Each pattern is spelt in two pieces so that this file does not trip its own scan. */
 const DESK_PATH = [
-  new RegExp("[A-Za-z]:[\\\\/]+Users[\\\\/]+" + "maxim", "i"),
+  /* the folder of the person running this leg, read from the machine, so no name is written here; fixtures' made-up folders do not trip it */
+  new RegExp("[A-Za-z]:[\\\\/]+Us" + "ers[\\\\/]+" + String(os.userInfo().username || "\u0000").replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "[\\\\/]", "i"),
   new RegExp("Work" + "space[\\\\/]"),
   new RegExp("sta" + "te/(?:reports|briefs|decisions|memory|queue|board)\\b"),
   new RegExp("star" + "dust-(?:core|labs|office)", "i"),
@@ -66,7 +68,7 @@ const DESK_PATH = [
   new RegExp("\\bthe off" + "ice\\b", "i"),
 ];
 /* One text for each pattern above, so that each is shown to find what it is for. */
-const DESK_SAMPLES = ["C:/Users/" + "maxim/x", "Work" + "space/x", "sta" + "te/reports/x", "star" + "dust-core", "etiuda-" + "fixtures", "the off" + "ice"];
+const DESK_SAMPLES = ["C:/Us" + "ers/" + os.userInfo().username + "/x", "Work" + "space/x", "sta" + "te/reports/x", "star" + "dust-core", "etiuda-" + "fixtures", "the off" + "ice"];
 const deskPathHits = (tree) => tree.filter(([, text]) => DESK_PATH.some((re) => re.test(text))).map(([file]) => file);
 
 /* The checks, each answering whether the retired thing is gone. */
