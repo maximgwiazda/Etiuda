@@ -68,7 +68,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const PRIO = E.belowNormal();
 console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " + PRIO.priority) + " priority");
 
-const EXPECTED = 24;
+const EXPECTED = 31;   /* before the group borders: 24 */
 const D = 30;
 const OFF = "rgba(0, 0, 0, 0) 0px 0px 0px 0px";
 const ROUND = "radial-gradient(240px 96px at 0 0,rgba(255,255,255,.92),rgba(255,255,255,.26) 38%,transparent 72%),"
@@ -572,6 +572,81 @@ async function readMarked(pg, three, label) {
   return out;
 }
 
+/* THE GROUP BORDERS. The rim also lies over the hairline of each group surface the Settings-built pages draw (dark only):
+   Settings' groups (.sx-card, the .sx-tri and .sc-card forms with it) and the account panel (.sgn-top), Maintenance's groups
+   (.mt-sec) and Health tiles (.mt-h), and Library's ROLE suggestions (.lw-ct, .lw-wheel). A card that draws no edge today (an
+   invisible wrapper, as on the Settings pages of rows as tiles) gets none, so the read is "the rim is painted exactly where an
+   edge is drawn": a border, or the inset ring of the "All settings" group. The rim is the computed background holding the
+   falling gradient (RIM_SER), on the surface itself or on its ::after. One launch walks the pages in dark, then again with the
+   rim hidden (the control), then in light. */
+const GROUP_SEL = ".sx-card,.sgn-top,.mt-sec,.mt-h,.lw-ct,.lw-wheel";
+/* [screen the menu opens, the section button's attribute, the section]: Settings by data-sx, Library by data-lm, Maintenance by data-mt. */
+const GROUP_PAGES = [["settings", "data-sx", "all"], ["settings", "data-sx", "appearance"], ["settings", "data-sx", "keys"],
+  ["settings", "data-sx", "account"], ["manage", "data-lm", "who"], ["maint", "data-mt", "health"], ["maint", "data-mt", "engine"]];
+const groupRead = (pg, rimSer) => pg.evaluate(ser => {
+  const out = [];
+  for (const e of document.querySelectorAll(".sx-card,.sgn-top,.mt-sec,.mt-h,.lw-ct,.lw-wheel")) {
+    const q = e.getBoundingClientRect();
+    if (q.width < 4 || q.height < 4) continue;
+    let hidden = false;
+    for (let p = e; p; p = p.parentElement) { const c = getComputedStyle(p); if (c.display === "none" || c.visibility === "hidden") { hidden = true; break; } }
+    if (hidden) continue;
+    const cs = getComputedStyle(e), af = getComputedStyle(e, "::after");
+    out.push({ kind: e.classList.contains("sx-card") ? "sx-card" : [...e.classList].find(c => /^(sgn-top|mt-sec|mt-h|lw-ct|lw-wheel)$/.test(c)),
+      edge: parseFloat(cs.borderTopWidth) > 0 || /inset/.test(cs.boxShadow) && cs.boxShadow !== "none",
+      rim: cs.backgroundImage.includes(ser) || af.backgroundImage.includes(ser), bg: cs.backgroundImage, shadow: cs.boxShadow, ring: /inset/.test(cs.boxShadow) });
+  }
+  return out;
+}, rimSer);
+async function groupPages(pg, theme, extra) {
+  const res = {};
+  await setTheme(pg, theme);
+  if (extra) await pg.addStyleTag({ content: extra });
+  for (const [screen, attr, sec] of GROUP_PAGES) {
+    if (screen === "maint") {
+      await pg.keyboard.down("Control"); await pg.keyboard.down("Shift"); await pg.keyboard.press("KeyM"); await pg.keyboard.up("Shift"); await pg.keyboard.up("Control");
+    } else {
+      await pg.evaluate(() => document.getElementById("settingsBtn").click()); await sleep(500);
+      await pg.evaluate(a => document.querySelector('#settingsMenu [data-act="' + a + '"]').click(), screen);
+    }
+    await sleep(1600);
+    await pg.evaluate((a, s) => { const e = document.querySelector('.sx-sec[' + a + '="' + s + '"]'); if (e) e.click(); }, attr, sec);
+    await sleep(1200);
+    res[screen + "/" + sec] = await groupRead(pg, RIM_SER);
+    if (screen === "manage" && theme === "dark" && !extra) {
+      const hov = await pg.evaluate(async () => {
+        const e = document.querySelector(".lw-ct"); if (!e) return null;
+        const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      });
+      if (hov) { await pg.mouse.move(hov.x, hov.y); await sleep(500); res.hover = await pg.evaluate(() => getComputedStyle(document.querySelector(".lw-ct:hover") || document.body).backgroundImage); await pg.mouse.move(2, 2); }
+    }
+  }
+  return res;
+}
+async function groups() {
+  const RUN4 = E.runFolder("catalogV2", "sampleV2");
+  let b4;
+  try {
+    b4 = await puppeteer.launch({ executablePath: E.browserPath("chrome"), headless: true, args: ["--hide-scrollbars"], protocolTimeout: 120000 });
+    const q = await b4.newPage();
+    await q.setViewport({ width: 1280, height: 820, deviceScaleFactor: 1 });
+    q.on("dialog", d => d.accept());
+    await RUN4.seed(q);
+    await bootAndDismiss(q, RUN4.url);
+    const dark = await groupPages(q, "dark", "");
+    const hidden = await groupPages(q, "dark", ":root:not([data-theme=light]){--rim:linear-gradient(transparent,transparent)!important}");
+    const light = await groupPages(q, "light", "");
+    return { dark, hidden, light };
+  } finally {
+    try { if (b4) await b4.close(); } catch (x) {}
+    RUN4.drop();
+  }
+}
+const groupAll = r => Object.entries(r).filter(([k]) => k !== "hover").flatMap(([, v]) => v);
+/* The rim is painted exactly where an edge is drawn: every card with an edge carries it, every one without carries none. */
+const groupExact = rows => rows.length > 0 && rows.every(x => x.rim === x.edge);
+const groupKind = (rows, k) => rows.filter(x => x.kind === k);
+
 (async () => {
   const RUN = E.runFolder("catalogV2", "sampleV2");
   try {
@@ -717,6 +792,34 @@ async function readMarked(pg, three, label) {
       "9gr20 dark: the centre of a leaf inside each rimmed surface resolves inside it, so a click passes through the ring ("
       + hits.map(([n, h]) => n + ": " + (h ? h.child + " to " + h.hit : "not found")).join(", ") + ")");
 
+    const gr = await groups();
+    const gd = groupAll(gr.dark), gh = groupAll(gr.hidden), gl = groupAll(gr.light);
+    const gset = rows => ["sx-card", "sgn-top", "mt-sec", "mt-h", "lw-ct", "lw-wheel"].map(k => k + " " + groupKind(rows, k).filter(x => x.rim).length + "/" + groupKind(rows, k).length).join(", ");
+    console.log("       dark, group surfaces carrying the rim / seen (all seven pages): " + gset(gd));
+    console.log("       dark, per page (cards seen): " + Object.entries(gr.dark).filter(([k]) => k !== "hover").map(([k, v]) => k + " " + v.length).join(", "));
+    for (const x of groupKind(gd, "sx-card").filter(x => x.rim !== x.edge)) console.log("       sx-card edge " + x.edge + " rim " + x.rim + " bg " + String(x.bg).slice(0, 90));
+    console.log("       dark with the rim hidden: " + gset(gh) + "; light: " + gset(gl));
+    check(groupKind(gd, "sx-card").length >= 20 && groupKind(gd, "sx-card").some(x => !x.edge) && groupExact(groupKind(gd, "sx-card")),
+      "9gr21 dark: Settings' groups paint the rim exactly where they draw an edge, a border or the inset ring, and an invisible wrapper none, on All settings, Appearance, Keys and Account ("
+      + groupKind(gd, "sx-card").filter(x => x.rim).length + " of " + groupKind(gd, "sx-card").length + " cards)");
+    check(groupKind(gd, "sgn-top").length >= 1 && groupKind(gd, "sgn-top").every(x => x.rim),
+      "9gr22 dark: the account panel (.sgn-top) paints the rim (" + groupKind(gd, "sgn-top").length + ")");
+    check(groupKind(gd, "mt-sec").length >= 2 && groupKind(gd, "mt-sec").every(x => x.rim) && groupKind(gd, "mt-h").length >= 6 && groupKind(gd, "mt-h").every(x => x.rim),
+      "9gr23 dark: Maintenance's groups (.mt-sec, " + groupKind(gd, "mt-sec").length + ") and the Health tiles (.mt-h, " + groupKind(gd, "mt-h").length + ") paint the rim");
+    check(groupKind(gd, "lw-ct").length >= 1 && groupKind(gd, "lw-ct").every(x => x.rim) && groupKind(gd, "lw-wheel").length >= 1 && groupKind(gd, "lw-wheel").every(x => x.rim)
+        && /rgb\(58, 64, 72\)/.test(gr.dark.hover || ""),
+      "9gr24 dark: ROLE suggestions' cards (.lw-ct, " + groupKind(gd, "lw-ct").length + ") and wheel (.lw-wheel, " + groupKind(gd, "lw-wheel").length + ") paint the rim, and a hovered card keeps the stronger hairline under it");
+    check(gl.length >= 40 && gl.every(x => !x.rim),
+      "9gr25 light: none of the " + gl.length + " group surfaces paints the rim");
+    /* In light the same surfaces carry the reply's own soft shadow (0 1px 2px at .05, --card-shadow), so a group's edge reads as a reply's:
+       exactly where an edge is drawn (an invisible wrapper none), and the "All settings" group keeps its inset ring beside it. */
+    const SOFT = /rgba\(15, 23, 42, 0\.05\) 0px 1px 2px 0px/;
+    const gsoft = x => x.edge === SOFT.test(x.shadow) && (!x.ring || /inset/.test(x.shadow) && SOFT.test(x.shadow));
+    check(gl.length >= 40 && gl.every(gsoft) && gl.filter(x => x.edge).length >= 30,
+      "9gr26 light: every group surface that draws an edge carries the reply's soft shadow, the inset ring kept beside it on the Settings group, and an invisible wrapper none ("
+      + gl.filter(x => x.edge && SOFT.test(x.shadow)).length + " of " + gl.filter(x => x.edge).length + " edges)");
+    check(gh.length >= 40 && gh.every(x => !x.rim) && gd.length === gh.length,
+      "9GR21 control: with the rim hidden the same reads find it on none of the " + gh.length + " surfaces, so 9gr21 to 9gr24 can tell a rim from none");
     await setTheme(p, "light");
     const lt = await styles(p, ".txt");
     const lrail = (await styles(p, "#intentRail"))[0];
