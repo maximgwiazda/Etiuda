@@ -4548,7 +4548,7 @@ body.e-first-signin .stage>.dotfield{content-visibility:hidden}
 .ec-pn>.ec-group small{font:400 12px/1.4 var(--sans);letter-spacing:0;text-transform:none;color:var(--dim)}
 .ec-body{grid-column:1/-1}
 .ec-cols{grid-column:1/-1;display:grid;grid-template-columns:subgrid;padding:0 16px 8px;font:11.5px var(--sans);color:var(--dim);user-select:none}
-#mgCatList .ec-row{grid-column:1/-1;display:grid;grid-template-columns:subgrid;align-items:center;margin:0;padding:13px 16px;
+#mgCatList .ec-row{grid-column:1/-1;display:grid;grid-template-columns:subgrid;column-gap:16px;align-items:center;margin:0;padding:13px 16px;
   border:0;border-top:1px solid var(--line);border-radius:0;background:transparent;font-size:13px}
 #mgCatList .ec-row.is-loaded,#mgCatList .ec-row.ec-tint{background:color-mix(in srgb,var(--go) 7%,transparent)}
 #mgCatList .ec-row .ec-name{grid-column:1;min-width:0;display:flex;flex-direction:column;gap:4px}
@@ -4603,6 +4603,7 @@ body.e-first-signin .stage>.dotfield{content-visibility:hidden}
   #mgCatList .ec-row .ec-par{display:inline}
   #mgCatList .ec-row .ec-acts{justify-content:flex-start;flex-wrap:wrap}
   .ec-void{flex-wrap:wrap}
+  .ec-void-words{flex-basis:calc(100% - 44px)}
   .ec-void .ec-acts{flex-basis:100%;padding-left:44px}
   .ec-here .set-row{grid-template-columns:28px minmax(0,1fr)}
   .ec-here .set-row>.set-ctl{grid-column:2;justify-content:flex-start}
