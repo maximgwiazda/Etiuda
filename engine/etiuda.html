@@ -46752,6 +46752,15 @@ What is typed here stays in this browser.`;
       }
       return { rows, total };
     }
+    const stars = hits.filter((m) => isFavourite(m.id));
+    if (stars.length && !intentIdxs.length) {
+      for (const m of stars) {
+        const l = cardLang(m), ps = parts(m, l);
+        total += ps.length;
+        for (let vi = 0; vi < ps.length && rows.length < PICK_ROWS; vi++) rows.push(pickRow(m, l, ps, vi));
+      }
+      return { rows, total };
+    }
     const now = dockNow();
     const seen = /* @__PURE__ */ new Set();
     const lastLog = now.log && now.log.length ? now.log[now.log.length - 1] : null;
