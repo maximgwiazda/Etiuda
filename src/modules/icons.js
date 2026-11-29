@@ -274,10 +274,12 @@ const ICON_LINT_WARNING='<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" 
   +'<path d="M12.5 3.5l8.5 17h-17z"/><circle cx="12.5" cy="15.25" r="1.5" fill="currentColor" stroke="none"/></svg>';
 const ICON_SUCCESS='<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false">'
   +'<path d="M4.5 13.5l5 5 11-11"/></svg>';
-/* A catalog's two acts in the Library: an arrow into a tray, and the eject mark. */
+/* A catalog's acts in the Library: an arrow into a tray, the same arrow out of it for Export, and the eject mark. */
 const ICON_LOAD=_svg("ic",'<path d="M10 3.6v8.6"/><path d="M6.5 8.9l3.5 3.5 3.5-3.5"/>'
   +'<path d="M3.6 12.6v2.1a1.7 1.7 0 0 0 1.7 1.7h9.4a1.7 1.7 0 0 0 1.7-1.7v-2.1"/>');
-/* The folder the catalogs are read from, on the Library's first line. */
+const ICON_EXPORT=_svg("ic",'<path d="M10 12.2V3.6"/><path d="M6.5 6.9L10 3.4l3.5 3.5"/>'
+  +'<path d="M3.6 12.6v2.1a1.7 1.7 0 0 0 1.7 1.7h9.4a1.7 1.7 0 0 0 1.7-1.7v-2.1"/>');
+/* The folder the catalogs are read from, in the Library's Catalog folder row. */
 const ICON_FOLDER=_svg("ic",'<path d="M3.4 6.3a1.6 1.6 0 0 1 1.6-1.6h3l1.6 1.8H15a1.6 1.6 0 0 1 1.6 1.6v6.1a1.6 1.6 0 0 1-1.6 1.6H5a1.6 1.6 0 0 1-1.6-1.6z"/>');
 const ICON_EJECT=_svg("ic",'<path d="M10 4.2l5.6 6.6H4.4z"/><path d="M4.6 15.4h10.8"/>');
 /* A colleague's desk file in the Library: the desk that wrote it, Studio's desks drawing on this grid, and the eye that
@@ -288,6 +290,8 @@ const ICON_LOOK=_svg("ic",'<path d="M1.9 10S5 5.1 10 5.1 18.1 10 18.1 10 15 14.9
 const ICON_KEY=_svg("ic",catIconInner("key"));
 // The team's news and the team's hand in a catalog: the category family's people.
 const ICON_TEAM=_svg("ic",catIconInner("people"));
+// A catalog file where the Library holds none yet: the category family's document.
+const ICON_DOC=_svg("ic",catIconInner("doc"));
 /* A card that commits the firm wears the firm's rubber stamp, 24-grid; its pad is filled. */
 const ICON_STAMP='<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false">'
   +'<path d="M10.2 12.5l.6-4.2a2.6 2.6 0 1 1 3.4 0l.6 4.2"/><path d="M5 17v-2.5a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2V17z" fill="currentColor"/>'
@@ -302,6 +306,6 @@ export {
   CAT_LABELS_PL, CAT_LABELS_BY_LANG, setCatalogCatLabels, E_HUE_CYCLE, E_HUE_NAMES, CAT_ICON_MUSIC, CAT_ICON_KEYS,
   CAT_ICON_HINTS, ICON_STAR_ON, ICON_STAR_OFF, ICON_FLAG, ICON_INTENT_LINK, ICON_PLUS, fillProseIcons,
   ICON_CHEVRON_R, ICON_X, ICON_MIN, ICON_FOLDER, ICON_LOCK, ICON_LOCK_OPEN, ICON_TAB_X, ICON_TAB_ADD,
-  ICON_AWAITING, ICON_LINT_WARNING, ICON_SUCCESS, ICON_LOAD, ICON_EJECT, ICON_KEY,
+  ICON_AWAITING, ICON_LINT_WARNING, ICON_SUCCESS, ICON_LOAD, ICON_EXPORT, ICON_EJECT, ICON_KEY, ICON_DOC,
   ICON_TEAM, ICON_STAMP, ICON_DESK, ICON_LOOK, ICON_SHARE,
 };

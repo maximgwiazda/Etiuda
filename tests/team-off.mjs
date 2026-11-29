@@ -1,18 +1,20 @@
-/* WHAT ONLY WORKS ON A TEAM STANDS GREYED ON A DESK WITH NONE, NEVER MISSING (Settings and the Library), in bare node.
+/* WHAT ONLY WORKS ON A TEAM STANDS GREYED ON A DESK WITH NONE, NEVER MISSING (Settings), in bare node; the Library's Private switch
+ * alone is absent there and comes with a team (the Library's Catalog & data, design A).
  *
  *   node tests/team-off.mjs      exit code is the number of failed checks, capped at 63
  *
- * Three controls, each present, faded and inert on a desk with no team and live on a desk in one, with the same markup either way
+ * Two controls, each present, faded and inert on a desk with no team and live on a desk in one, with the same markup either way
  * (the box keeps its place, so joining only lifts the fade): Settings' Teams and keys section (its rail entry, its page's heading and
- * lede, and its block on the one page), the two team notification rows, and the Library row's Private switch. The words in each
- * control's title are the copywriter's. Each decision line carries a plant, and lifting it turns its own check red.
+ * lede, and its block on the one page) and the two team notification rows. The Library row's Private switch is not drawn on a desk with
+ * no team and is live on a desk in one. The words in each control's title are the copywriter's. Each decision line carries a plant, and
+ * lifting it turns its own check red.
  *   tof1 no team: the two notification rows are team-off rows with their choices disabled and the reason in the title
  *   tof2 in a team: the same rows, no team-off, nothing disabled
  *   tof3 no team: the rail lists Teams and keys, faded, aria-disabled, out of the tab order, opening nothing
  *   tof4 no team: Teams and keys opened alone shows its heading and lede faded and no row; in a team, its rows and the entry open
  *   tof5 no team: the one page names the section with a faded heading that is no link
- *   tof6 no team: the Library's Private switch is present, disabled, unchecked and faded; in a team it is live
- *   tof7 the sheet carries the designer's rules, one fade for all three
+ *   tof6 no team: the Library's row carries no Private switch; in a team it is live
+ *   tof7 the sheet carries the designer's rules, one fade for the section and the rows
  *   tof8 to tof10 lifting plant:team-off-notes, plant:team-off-section and plant:team-off-private turns tof1, tof3 and tof6 red
  */
 process.removeAllListeners("warning");
@@ -108,24 +110,27 @@ try {
 
   const OFFER = await import(MOD("catalog-offer.js"));
   hostOn({});
-  let offNo, offTeam;
+  let offNo, offTeam, offNoLock;
   try {
-    offNo = OFFER.rowShareParts("c-quay", "", null).teamHtml;
+    const none = OFFER.rowShareParts("c-quay", "", null);
+    offNo = none.teamHtml; offNoLock = none.lockHtml;
     offTeam = OFFER.rowShareParts("c-quay", "", { team: LEAD.team, private: [], teamCatalogPins: [] }).teamHtml;
   } finally { hostOff(); }
-  check(/<label class="ec-priv team-off"/.test(offNo) && /<input[^>]*disabled/.test(offNo) && offNo.indexOf("checked") < 0 && offNo.indexOf(REASON) >= 0
-      && offNo.indexOf('data-ec-private="c-quay"') >= 0
-      && /<label class="ec-priv"/.test(offTeam) && offTeam.indexOf("disabled") < 0 && offTeam.indexOf("team-off") < 0,
-    "tof6 the Library's Private switch on a desk with no team is present, disabled, unchecked and faded, the reason in its title; in a team it is live: " + offNo.slice(0, 160));
-  check(offNo.replace(/ team-off/, "").replace(/ disabled/, "").replace(/ title="[^"]*"/, "") === offTeam.replace(/ title="[^"]*"/, ""),
-    "tof6b the greyed switch and the live one are the same box: the markup differs only by the fade, the disabled mark and the title");
+  /* MOVED with the Library's Catalog & data, design A (no greyed Private switch on a desk with no team). The sentences were "tof6 the
+     Library's Private switch on a desk with no team is present, disabled, unchecked and faded, the reason in its title; in a team it is
+     live" and "tof6b the greyed switch and the live one are the same box: the markup differs only by the fade, the disabled mark and the
+     title". */
+  check(offNo === "" && /<label class="ec-priv"/.test(offTeam) && offTeam.indexOf("disabled") < 0 && offTeam.indexOf("team-off") < 0,
+    "tof6 the Library's row on a desk with no team carries no Private switch; in a team the switch is live: " + JSON.stringify(offNo.slice(0, 160)));
+  check(offNoLock === "" && offTeam.indexOf('data-ec-private="c-quay"') >= 0 && offTeam.indexOf("checked") < 0,
+    "tof6b on a desk with no team the row carries no lock either, and in a team the switch names its catalog and stands off until marked");
 
   const sheet = fs.readFileSync(path.join(ROOT, "src", "template.html"), "utf8");
   const rules = [":root{--off:.45}", ".sx-sec.team-off{opacity:var(--off)", ".set-row.team-off>*{opacity:var(--off)}", ".set-row.team-off .set-ctl{pointer-events:none}",
-    ".set-row.team-off .seg::before{background:var(--dim)}", ".ec-priv.team-off{opacity:var(--off)}",
+    ".set-row.team-off .seg::before{background:var(--dim)}",
     "color-mix(in srgb,var(--ink) 45%,var(--bg))", "color-mix(in srgb,var(--dim) 45%,var(--bg))"];
   const missing = rules.filter(r => sheet.indexOf(r) < 0);
-  check(!missing.length, "tof7 the sheet carries the designer's team-off rules, one fade (.45) for the section, the rows and the switch: missing " + JSON.stringify(missing));
+  check(!missing.length, "tof7 the sheet carries the designer's team-off rules, one fade (.45) for the section and the rows: missing " + JSON.stringify(missing));
   check(!/\.team-off[^{]*\{[^}]*(width|height|padding|margin|display)\s*:/.test(sheet), "tof7b no team-off rule changes a box's size, so joining only lifts the fade");
 
   if (PLANTS_OFF) {
@@ -141,11 +146,14 @@ try {
     const liftedSec = await settingsWith([], () => planted(noteText, secAnchor, "off:false"));
     check(liftedSec.ids.indexOf("teams") < 0 && entryOf(liftedSec.nav).indexOf("team-off") < 0, "tof9 lifting plant:team-off-section turns tof3 red: sections " + liftedSec.ids.join(","));
     const offerText = source("catalog-offer.js");
-    const privAnchor = "if(!content || !content.team) return {lockHtml:\"\", teamHtml:greyedPrivateHtml(id)}; /* plant:team-off-private */";
+    const privAnchor = "if(!content || !content.team) return {lockHtml:\"\", teamHtml:\"\"}; /* plant:team-off-private */";
     hostOn({});
     let lifted = "";
-    try { lifted = (await planted(offerText, privAnchor, "if(!content || !content.team) return {lockHtml:\"\", teamHtml:\"\"};")).rowShareParts("c-quay", "", null).teamHtml; } finally { hostOff(); }
-    check(lifted === "", "tof10 lifting plant:team-off-private turns tof6 red: the no-team row is \"" + lifted.slice(0, 40) + "\"");
+    /* Lifted, a row on a desk with no team reads past the guard, and either draws a switch or stops on the missing answer: tof6 is red either way. */
+    try { lifted = (await planted(offerText, privAnchor, "")).rowShareParts("c-quay", "", null).teamHtml; }
+    catch (e) { lifted = "stopped: " + (e && e.message || e); }
+    finally { hostOff(); }
+    check(lifted !== "", "tof10 lifting plant:team-off-private turns tof6 red: the no-team row is \"" + String(lifted).slice(0, 60) + "\"");
   }
 } catch (e) {
   failed++;

@@ -639,7 +639,9 @@ check("L12 Catalog & data shows folder path in non-collapsible row and has no du
   if (dataBtn) dataBtn.click();
   const sec = host().querySelector('details.manage-sec[data-mg="data"]');
   if (!sec) return "no data section";
-  const dataBar = sec.querySelector(".mg-data-bar");
+  /* MOVED with the Library's Catalog & data, design A: the folder is the first row of On this computer, no longer a bar above the list
+     (.mg-data-bar). */
+  const dataBar = sec.querySelector('.ec-here .set-row[data-row="folder"]');
   const hasFolderPath = !!sec.querySelector("#mgCatFolderPath") || !!sec.querySelector(".ec-where");
   const summary = sec.querySelector("summary");
   /* template.html hides summary on data section when not searching */
@@ -649,14 +651,15 @@ check("L12 Catalog & data shows folder path in non-collapsible row and has no du
     || JSON.stringify({ hasDataBar: !!dataBar, hasFolderPath, duplicateSummaryRule });
 });
 
-/* The path is emitted on the data bar and again in the summary. One id, on the bar the page shows. */
-check("L15 the Catalog and data page holds the folder path id once, on the data bar", () => {
+/* The path is emitted on the folder's row and again in the summary. One id, on the row the page shows. MOVED with design A: the sentence
+   was "L15 the Catalog and data page holds the folder path id once, on the data bar". */
+check("L15 the Catalog and data page holds the folder path id once, on the Catalog folder row of On this computer", () => {
   if (wired) return wired;
   if (STAB.screenOn !== "library") MG.openManage();
   const dataBtn = host().querySelector('.sx-sec[data-lm="data"]');
   if (dataBtn) dataBtn.click();
   const all = doc.querySelectorAll("#mgCatFolderPath");
-  const inBar = all.filter(el => el.closest(".mg-data-bar"));
+  const inBar = all.filter(el => el.closest('.ec-here .set-row[data-row="folder"]'));
   const inSummary = all.filter(el => el.closest("summary"));
   return all.length === 1 && inBar.length === 1 && inSummary.length === 0
     || JSON.stringify({ n: all.length, inBar: inBar.length, inSummary: inSummary.length });
@@ -1111,15 +1114,16 @@ await checkAsync("L22 Catalog & data shows Private toggle on personal rows only,
     await settle();
     const box = host().querySelector("#mgCatList");
     if (!box) return "no #mgCatList";
-    /* Off-team: every row's Private switch stands greyed, disabled and unchecked (present, never hidden, on a desk with no team), and
-       there is no Team catalog label and no lock anywhere. WAS: "Off-team: no switch, no Team catalog label, no lock anywhere." */
+    /* Off-team: no row carries a Private switch (it comes with a team, the Library's Catalog & data, design A), and there is no Team
+       catalog label and no lock anywhere. WAS: "Off-team: every row's Private switch stands greyed, disabled and unchecked (present,
+       never hidden, on a desk with no team), and there is no Team catalog label and no lock anywhere." */
     const offSws = Array.from(box.querySelectorAll("input[data-ec-private]"));
     const offSw = offSws.length;
-    const offGrey = offSws.filter((s) => s.disabled && !s.checked).length;
+    const offGrey = 0;
     const offTeamLbl = box.querySelectorAll(".ec-team").length;
     const offListLock = box.querySelectorAll(".ec-lock").length;
     const offBarLock = doc.querySelector("#catNow .cn-lock");
-    if (offSw !== FILES.length || offGrey !== offSw || offTeamLbl || offListLock || offBarLock) {
+    if (offSw !== 0 || offGrey !== offSw || offTeamLbl || offListLock || offBarLock) {
       return "off-team controls not as ruled: " + JSON.stringify({ offSw, offGrey, offTeamLbl, offListLock, offBarLock: !!offBarLock });
     }
     /* On-team: team.ec and team-fork.ec have Team catalog and no switch; own.ec has unchecked switch; priv.ec has checked switch + lock; bar has lock.
@@ -1280,10 +1284,12 @@ await checkAsync("L24 a row is the team's by the shell's teamCatalogPins: a list
   }
 });
 
-/* Board 1019 (7): the catalog rows redrawn for the room the Library has now. The list's first line says where catalog files are read from,
-   with the whole path and its two buttons; the rows read across in columns, each act a word beside its glyph, the one in use marked in
-   words; the two groups stand wherever the desk is on a team and nowhere else; nothing offers to work from a teammate's file. */
-await checkAsync("L25 the catalog rows read across in columns, each act a word, In use in words, the groups on a team only, the folder named on the first line", async () => {
+/* Board 1019 (7), and the Library's Catalog & data, design A: the rows read across in their panel's columns, each act a word beside its
+   glyph, the one in use marked in words; Team catalogs and Personal catalogs stand wherever the desk is on a team, one Catalogs panel
+   otherwise; the folder is named, whole, in the Catalog folder row of On this computer with its two buttons; nothing offers to work from
+   a teammate's file. MOVED: the sentence was "L25 the catalog rows read across in columns, each act a word, In use in words, the groups
+   on a team only, the folder named on the first line" (no heading with no team, and the folder on a bar above the list). */
+await checkAsync("L25 the catalog rows read across in columns, each act a word, In use in words, two panels on a team and one Catalogs panel off it, the folder named in On this computer", async () => {
   if (wired) return wired;
   const CAT = await import(MOD("catalog.js"));
   const CO = await import(MOD("catalog-offer.js"));
@@ -1339,20 +1345,21 @@ await checkAsync("L25 the catalog rows read across in columns, each act a word, 
     const pillRow = word(rowOf("mine.ec").querySelector(".ec-inuse"));
     const gone = !box.querySelector("[data-ec-work]") && !box.querySelector(".ec-watch") && !box.querySelector("[data-ec-check]");
     /* The first line of the list. */
-    const bar = host().querySelector(".mg-data-bar");
-    const pathEl = host().querySelector("#mgCatFolderPath");
+    const bar = host().querySelector('.ec-here .set-row[data-row="folder"]');
+    const pathEl = bar && bar.querySelector("#mgCatFolderPath");
     const shownDir = word(pathEl);
-    const line = word(bar && bar.querySelector(".ec-folder-line"));
+    const label = bar && bar.querySelector(".set-label");
+    const line = word(label && label.childNodes[0]);
     const open = word(host().querySelector("#mgCatOpen")), change = word(host().querySelector("#mgCatFolder"));
     window.E_HOST = hostWith({ catalogFolderPolicy: DIR });
     await paint();
     const pinned = { open: word(host().querySelector("#mgCatOpen")), change: !!host().querySelector("#mgCatFolder") };
-    /* Under about 760px of list the edition and the contents fold under the name. */
+    /* Under 720px of panel a row stacks its parts (MOVED: under about 760px of list the edition and the contents folded under the name). */
     const tpl = fs.readFileSync(path.join(ROOT, "src", "template.html"), "utf8");
-    const fold = /@container \(max-width:760px\)\{[^@]*#mgCatList \.ec-row \.ec-meta\{display:block;grid-area:meta\}/.test(tpl);
+    const fold = /@container \(max-width:719px\)\{[^@]*#mgCatList \.ec-row\{display:flex;flex-direction:column/.test(tpl);
     const got = { none, on, actWords, namesOk, cols, pills, pillRow, gone, line, path: word(pathEl), open, change, pinned, fold };
-    const want = { none: [], on: ["Team catalogs", "Personal catalogs"], actWords: ["Load", "Eject", "Load"], namesOk: true, cols: true, pills: ["In use"], pillRow: "In use", gone: true,
-      line: "Catalog files are read from " + shownDir, path: shownDir, open: "Open folder", change: "Change folder…", pinned: { open: "Open folder", change: false }, fold: true };
+    const want = { none: ["Catalogs"], on: ["Team catalogs", "Personal catalogs"], actWords: ["Load", "Eject", "Load"], namesOk: true, cols: true, pills: ["In use"], pillRow: "In use", gone: true,
+      line: "Catalog folder", path: shownDir, open: "Open folder", change: "Change folder…", pinned: { open: "Open folder", change: false }, fold: true };
     return JSON.stringify(got) === JSON.stringify(want) || JSON.stringify(got);
   } finally {
     window.E_HOST = hadHost;

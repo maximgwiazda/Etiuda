@@ -601,7 +601,9 @@ async function launch(plan) {
     const box = doc.getElementById("mgCatList");
     return box ? box.querySelectorAll(".ec-row").map(r => {
       const b = r.querySelector(".ec-name b"), who = r.querySelector(".ec-who");
-      return { name: b && b.childNodes[0] ? b.childNodes[0].textContent : "", desk: r.classList.contains("ec-desk"), alone: r.classList.contains("ec-alone"),
+      /* The name is the bold's words less a twin's four of the key (.ec-fp); a file's dim .ec is part of its name. */
+      const named = b ? b.childNodes.filter(n => !(n.classList && n.classList.contains("ec-fp"))).map(n => n.textContent).join("") : "";
+      return { name: named, desk: r.classList.contains("ec-desk"), alone: r.classList.contains("ec-alone"),
                loaded: r.classList.contains("is-loaded"), file: r.getAttribute("data-ec-file"), at: r.getAttribute("data-ec-desk"),
                fp: texts(r, ".ec-fp")[0] || "", tip: who ? (who.getAttribute("data-tip") || "").replace(/&(?:amp|lt|gt|quot|#39|nbsp);/g, m => ENT[m]) : "", mine: texts(r, ".ec-mine"),
                meta: texts(r, ".ec-meta")[0] || "", acts: r.querySelectorAll("button").map(x => x.getAttribute("aria-label") || x.id),

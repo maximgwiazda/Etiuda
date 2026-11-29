@@ -284,7 +284,7 @@ try {
       const rows = [{ name: "Signed.ec", teamHtml: sw, trust: "valid", print: "0123456789abcdef", meta: "5 cards" }, { name: "Plain.ec", teamHtml: sw, trust: "", meta: "5 cards" }];
       const box = document.createElement("div");
       box.id = "mgCatList"; box.className = "ec-list"; box.style.cssText = "position:fixed;left:20px;top:80px;width:1100px;z-index:9999";
-      box.innerHTML = rows.map(o => ecRowHtml(o)).join("");
+      box.innerHTML = ecPanelHtml("Personal catalogs", rows.map(o => ecRowHtml(o)), true);
       document.body.appendChild(box);
       const m = el => { const b = el.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom, w: b.width, h: b.height }; };
       const out = [];
@@ -553,7 +553,7 @@ try {
   }]);
 
   /* sf12c: on a narrow window the row's cells give way as they did: the name keeps its room (the key beside the switch must wrap under it
-     where the cell is short, not squeeze the name to nothing). */
+     where the cell is short, not squeeze the name to nothing). The rows stand in their panel (ecPanelHtml), which stacks them under 720px. */
   const sf12narrow = async url => {
     const { ctx, page } = await launchDeskPage(browser, { url, width: 600 });
     await page.evaluate(() => { openManage(); });
@@ -565,7 +565,7 @@ try {
         { name: "Gift orders.ec", teamHtml: sw, trust: "valid", print: "0123456789abcdef", ed: "rev 1", cnt: "248 cards 75 intents" }];
       const box = document.createElement("div");
       box.id = "mgCatList"; box.className = "ec-list"; box.style.cssText = "position:fixed;left:260px;top:80px;width:330px;z-index:9999";
-      box.innerHTML = rows.map(o => ecRowHtml(o)).join("");
+      box.innerHTML = ecPanelHtml("Personal catalogs", rows.map(o => ecRowHtml(o)), true);
       document.body.appendChild(box);
       const out = [...box.querySelectorAll(".ec-row")].map(row => ({ name: Math.round(row.querySelector(".ec-name").getBoundingClientRect().width), h: Math.round(row.getBoundingClientRect().height) }));
       box.remove();
@@ -579,9 +579,11 @@ try {
     const r = await sf12narrow();
     check(sf12narrowOk(r), "sf12c at 600 px a row's name keeps 60 px or more and the row stays under 200 px tall, the key wrapping under the switch", r);
   }
-  domPlants.push(["sf12d lifting plant:ec-whose-wrap turns sf12c red", async lab => {
-    const htmlPath = path.join(lab, "ec-whose-wrap.html");
-    if (await buildLiftedHtml("src/template.html", "ec-whose-wrap", htmlPath) < 0) return false;
+  /* MOVED with the panels: the sentence was "sf12d lifting plant:ec-whose-wrap turns sf12c red" (the whose cell stacking under 1100px of
+     window); the panel's stacking rule now gives the name its room. */
+  domPlants.push(["sf12d lifting plant:ec-panel-fold turns sf12c red", async lab => {
+    const htmlPath = path.join(lab, "ec-panel-fold-12.html");
+    if (await buildLiftedHtml("src/template.html", "ec-panel-fold", htmlPath) < 0) return false;
     return !sf12narrowOk(await sf12narrow("file:///" + htmlPath.replace(/\\\\/g, "/")));
   }]);
 

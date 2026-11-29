@@ -3,7 +3,7 @@
 import { activateCatalog, catalogEdited, catalogEditionOlder, catalogMacroCount,
   catalogIntentCount, exportCatalog, isCatalogUpdate, catalogFileName, catalogNameOfFile, pinStoredFrom,
   followRenamedFile, branchFileId, looseOrigin, nameHeldCatalog, deskBranchHolds, sha256Hex,
-  switchToAdopted, setAsidePersonal, listPersonalAside, restorePersonal, editsUnexported, askPutBack } from "./catalog-file.js";
+  switchToAdopted, setAsidePersonal, listPersonalAside, restorePersonal, editsUnexported, askPutBack, importCatalogHere } from "./catalog-file.js";
 import { catalogLoaded } from "./catalog-boot.js";
 import { E_CATALOG_KEY, E_CATALOG_VERSION, E_CATALOG_REV, catalogStamp, editionNameOf, editionLabel, editionSaid,
   eCatalog, eCatalogAccepted, eCatalogSignature, storedCatalog, eWatchSupported, eWatchGet,
@@ -11,7 +11,7 @@ import { E_CATALOG_KEY, E_CATALOG_VERSION, E_CATALOG_REV, catalogStamp, editionN
   eUnreadableLine, fileReadCode, fileReadLine } from "./catalog.js";
 import { eCatalogFile, eCatalogFiles, eCatalogFolder, eCatalogFolderShort,
   eCatalogIn, eCatalogBuiltIn, eCatalogMtime, eCatalogRing, eCatalogLeads, eHost, eLoadedCatalogFile, wireFolderLink, eOpenedWith,
-  eOpenedRefused, eReadCatalogFile, eOnCatalogListing, eBranchIdentity, eNotify, noteCatalogFolderHold, eCatalogAdopted } from "./host.js";
+  eOpenedRefused, eReadCatalogFile, eOnCatalogListing, eBranchIdentity, eNotify, noteCatalogFolderHold, eCatalogAdopted, eOpenCatalogFolder } from "./host.js";
 import { ejectCatalog } from "./local-memory.js";
 import { lsGet, lsSet, lsDel, nsGet, nsSet, E_ADOPTED_KEY } from "./storage.js";
 import { tourDueAtBoot, afterTour } from "./tour.js";
@@ -19,7 +19,7 @@ import { doorHolds, whenDoorLowers } from "./signin.js";
 import { placeBubble } from "./bubble.js";
 import { markCut, markCutText } from "./cut-text.js";
 import { cutLeaves, dismissNode, mgReduceMotion, M_MS, E_EASE, E_SPRING } from "./motion.js";
-import { catalogAwaitingLine, catalogCountsLine, t, toast, toastRefusal, uiLang } from "./ui-lang.js";
+import { catalogAwaitingLine, catalogCountsLine, fileStamp, t, toast, toastRefusal, uiLang } from "./ui-lang.js";
 import { esc } from "./esc.js";
 import { cards, wholeThingEmpty } from "./app-state.js";
 import { totalMacroCount } from "./card-counts.js";
@@ -27,7 +27,7 @@ import { cardFieldKey } from "./card-fields.js";
 import { CATS, CONTENT_LANGS } from "./content-model.js";
 import { intentIdAt, intentOrder } from "./intent-id.js";
 import { pack } from "./pack.js";
-import { ICON_AWAITING, ICON_SUCCESS, ICON_LOAD, ICON_EJECT, ICON_DESK, ICON_LOOK, ICON_LOCK, ICON_TEAM } from "./icons.js";
+import { ICON_AWAITING, ICON_SUCCESS, ICON_LOAD, ICON_EXPORT, ICON_EJECT, ICON_DESK, ICON_LOOK, ICON_LOCK, ICON_TEAM, ICON_DOC } from "./icons.js";
 import { sxIcon } from "./sx-icons.js";
 import { keyTipHtml, leadKeyText, leadsNow, teamLeads, teamNameOf, teamContent, teamContentNow, markCatalogPrivate, onContentChanged, openTeamBubble, closeTeamBubble } from "./team-join.js";
 import { V2_SIG_VALID, V2_SIG_NONE, v2RingRead, v2SigState, v2SignedBytes } from "./catalog-v2.js";
@@ -159,9 +159,9 @@ function loadCatalogFromFolder(name,mtime){
    in the folder, newest first as the host sorts them, the loaded one marked; what is loaded but
    is not one of those files takes a row of its own at the head, and that row is the only one a
    browser has. Repainting is free from anywhere: with no list on screen this does nothing. */
-/* THE ROW READS ACROSS IN COLUMNS (board 1019 (7)): the name, with a green "In use" for the catalog in use; the edition and its
-   date; the contents; whose it is; and the acts, each a word beside its glyph. `ed` and `cnt` are the two halves of what the row
-   says about the file, and under about 760px the list folds them under the name. */
+/* THE ROW READS ACROSS IN ITS PANEL'S COLUMNS (board 1019 (7)): the name, with a green "In use" for the catalog in use; the edition
+   and its date; the contents; whose it is; and the acts, each a word beside its glyph. `ed` and `cnt` are the two halves of what the
+   row says about the file; the row is a subgrid of the panel (ecPanelHtml), and a panel under 720px stacks them. */
 function ecMetaHtml(o){
   const ed=o.ed||"", cnt=o.cnt!=null && o.cnt!=="" ? o.cnt : (ed ? "" : (o.meta||""));
   if(!ed && !cnt) return "";
@@ -178,9 +178,14 @@ function ecSigHtml(state,print,team){
   const word=!team ? "" : state===V2_SIG_VALID ? "Signed by the lead" : state===V2_SIG_NONE ? "Not signed" : "";
   return '<span class="ec-sig'+(state||word?'':' none')+'">'+trustKeyHtml(state||"",print||"")+(word?'<span class="ec-sigw">'+esc(t(word))+'</span>':'')+'</span>';
 }
+/* A file's name with its .ec in the dim ink: the name is what is read, the suffix only says it is a file. */
+function ecFileNameHtml(name,isFile){
+  const m=isFile ? /^(.+)(\.ec)$/i.exec(String(name||"")) : null;
+  return m ? esc(m[1])+'<span class="ec-ext">'+esc(m[2])+'</span>' : esc(name);
+}
 function ecRowHtml(o){
   return '<div class="ec-row'+(o.loaded?" is-loaded":"")+'"'+(o.file?' data-ec-file="'+esc(o.file)+'"':'')+'>'
-    +'<span class="ec-name"><span class="ec-title"><b>'+esc(o.name)+'</b>'+(o.lockHtml||'')+(o.loaded?ecInUseHtml():'')
+    +'<span class="ec-name"><span class="ec-title"><b>'+ecFileNameHtml(o.name,!!o.file)+'</b>'+(o.lockHtml||'')+(o.loaded?ecInUseHtml():'')
     +(o.newer&&!o.sample?'<span class="ec-tag" title="'+esc(t("Written after the catalog you have"))+'">'
         +esc(t("Newer"))+'</span>':'')+'</span>'
     +(o.copy||'')+(o.extra||'')+'</span>'
@@ -191,9 +196,8 @@ function ecRowHtml(o){
        top of it, the file this catalog came out of already holds every word the export would
        write, and the button is a third act competing for the row's width. */
     +(o.loaded&&catalogEdited()
-      ?'<button type="button" class="btn" id="mgExportCatalog" data-ec-export="1" title="'
-        +esc(t("Save everything loaded now as a catalog file, your edits merged in"))+'">'
-        +esc(t("Export…"))+'</button>':'')
+      ?ecActHtml("Export…",ICON_EXPORT,' id="mgExportCatalog" data-ec-export="1" title="'
+        +esc(t("Save everything loaded now as a catalog file, your edits merged in"))+'"'):'')
     +(o.loaded
       ?ecActHtml("Eject",ICON_EJECT,' data-ec-eject="1"')
       :ecActHtml("Load",ICON_LOAD,' data-ec-load="'+esc(o.name)+'" data-ec-at="'+(+o.mtime||0)+'"'))
@@ -202,9 +206,8 @@ function ecRowHtml(o){
 // The loaded row's Export as ecRowHtml writes it inline, which tests/test.js slices with no helper beside it.
 function ecExportHtml(){
   return catalogEdited()
-    ?'<button type="button" class="btn" id="mgExportCatalog" data-ec-export="1" title="'
-      +esc(t("Save everything loaded now as a catalog file, your edits merged in"))+'">'
-      +esc(t("Export…"))+'</button>':'';
+    ?ecActHtml("Export…",ICON_EXPORT,' id="mgExportCatalog" data-ec-export="1" title="'
+      +esc(t("Save everything loaded now as a catalog file, your edits merged in"))+'"'):'';
 }
 /* A COLLEAGUE'S ROW: the desk's name, with the first four of its key where two desks share one, the desk's glyph for whose it is,
    and See what changed. A file of a colleague's is looked at, never worked from: no row and no panel offers that (board 1016). `at` is the
@@ -213,12 +216,13 @@ function ecDeskRowHtml(f,o){
   const who=deskName(f);
   const tip=t("Signed by {DESK}, key {KEY}. Only that teammate can change this file; anyone with the folder can read it.")
     .split("{DESK}").join(who).split("{KEY}").join(deskKey(f));
-  return '<div class="ec-row ec-desk'+(o.nested?'':' ec-alone')+(o.loaded?' is-loaded':'')+'" data-ec-desk="'+o.at+'">'
-    +'<span class="ec-name"><span class="ec-title"><b>'+esc(who)+(o.twin?'<span class="ec-fp">'+esc(o.twin)+'</span>':'')+'</b>'
+  return '<div class="ec-row ec-desk'+(o.nested?'':' ec-alone')+(o.loaded?' is-loaded':'')+(o.tint?' ec-tint':'')+'" data-ec-desk="'+o.at+'">'
+    +'<span class="ec-name"><span class="ec-title"><span class="ec-who" role="img" tabindex="0" aria-label="'+esc(who)+'" data-tip="'+esc(tip)+'" data-tip-key="'
+      +esc(String(f.desk.id).slice(2))+'" data-tip-kind="desk">'+ICON_DESK+'</span>'
+    +'<b>'+esc(who)+(o.twin?'<span class="ec-fp">'+esc(o.twin)+'</span>':'')+'</b>'
     +(o.loaded?ecInUseHtml():'')+'</span>'+(o.extra||'')+'</span>'
     +ecMetaHtml(o)
-    +'<span class="ec-whose"><span class="ec-who" role="img" tabindex="0" aria-label="'+esc(who)+'" data-tip="'+esc(tip)+'" data-tip-key="'
-      +esc(String(f.desk.id).slice(2))+'" data-tip-kind="desk">'+ICON_DESK+'</span></span>'
+    +'<span class="ec-whose"></span>'
     +'<span class="ec-acts">'+(o.loaded?ecExportHtml():'')
     +ecActHtml("See what changed",ICON_LOOK,' data-ec-look="'+o.at+'"')
     +(o.loaded?ecActHtml("Eject",ICON_EJECT,' data-ec-eject="1"'):'')
@@ -268,18 +272,17 @@ function ecActHtml(word,icon,attrs){
   const w=esc(t(word));
   return '<button type="button" class="btn ec-act"'+attrs+' aria-label="'+w+'">'+icon+'<span>'+w+'</span></button>';
 }
-/* AN EMPTY FOLDER IS A ROW-SHAPED PLACEHOLDER and carries no button: what to do about it is
-   already on the bar below, and a second Import here would be the same act twice on one
-   screen. The folder itself stays clickable, because the answer is usually to put a file in
-   it. Only where a host answers - a browser has no folder to be empty. */
+/* NOTHING LOADED AND NOTHING IN THE FOLDER: one panel in place of the catalogs', its two acts at its right. The Load catalog file row
+   below is left out while it stands (the page's sheet, .ec-void), so the act is on the page once. The folder in the sentence stays
+   pressable, because the answer is usually to put a file in it; with no folder the title and Load stand alone. */
 function ecEmptyHtml(){
   const dir=eCatalogFolder();
-  if(!dir) return "";
-  return '<div class="ec-row ec-empty">'
-    +t("Catalog files in {FOLDER} appear here: load one from anywhere else, or put it in the folder.")
-      .split("{FOLDER}").join('<code class="open-folder" data-ec-open="1" role="button"'
-        +' tabindex="0" title="'+esc(dir)+'">'+esc(eCatalogFolderShort())+'</code>')
-    +'</div>';
+  const where=dir ? '<code class="open-folder" data-ec-open="1" role="button" tabindex="0" title="'+esc(dir)+'">'+esc(eCatalogFolderShort())+'</code>' : "";
+  return '<section class="sx-card ec-pn ec-void">'+ICON_DOC.replace('class="ic"','class="ic ec-void-ic"')
+    +'<div class="ec-void-words"><b>'+esc(t("No catalog here yet"))+'</b>'
+    +(dir?'<small>'+esc(t("Catalog files in {FOLDER} appear here: load one from anywhere else, or put it in the folder.")).split("{FOLDER}").join(where)+'</small>':'')+'</div>'
+    +'<span class="ec-acts"><button type="button" class="btn primary" data-ec-import="1">'+esc(t("Load catalog file…"))+'</button>'
+    +(dir?'<button type="button" class="btn" data-ec-folder="1">'+esc(t("Open folder"))+'</button>':'')+'</span></section>';
 }
 function loadedTickHtml(){
   const name=esc(t("Loaded"));
@@ -301,6 +304,18 @@ function ecMeta(stamp,f,split){
   const all=parts.concat(f.cards>=0?ecAwaitingHtml(f.awaiting):[]);
   /* The row draws the edition and the contents in their own columns, so `split` hands back the two. */
   return split ? [stamp ? esc(stamp) : "", all.slice(stamp?1:0).join(" · ")] : all.join(" · ");
+}
+/* THE EDITION CELL: the rev, and under it the dated edition; a catalog with no rev shows its dated edition, one with neither the file's
+   own time. Its words are catalogStamp's one line, the parentheses drawn only where the row stacks, so the row reads the same edition. */
+function ecEdnHtml(n,mtime){
+  if(n.r==null) return esc(n.e || fileStamp(mtime));
+  return esc(t("rev {R}")).split("{R}").join(esc(String(n.r))
+    +(n.e?'<small class="ec-date"><span class="ec-par"> (</span>'+esc(n.e)+'<span class="ec-par">)</span></small>':''));
+}
+/* The catalog in use names its own edition where it has one; else the file's cell stands. */
+function loadedEdnHtml(fileHtml){
+  const held=editionNameOf({version:E_CATALOG_VERSION, rev:E_CATALOG_REV});
+  return (held.r!=null || held.e) ? ecEdnHtml(held,0) : (fileHtml||"");
 }
 /* THE AWAITING COUNT OF THE CATALOG IN USE, board 505's rule read off the desk rather than off a
    file: one entry per language declared past the primary, holding the cards carrying no text in
@@ -354,14 +369,10 @@ function isTeamCatalogPin(pin, content){
   team=!!pin && !!content && Array.isArray(content.teamCatalogPins) && content.teamCatalogPins.indexOf(String(pin))>=0; /* plant:page-team-by-shell */
   return team;
 }
-/* The Private switch as a desk with no team sees it: in its place, faded, off and inert, the reason in its title. */
-function greyedPrivateHtml(id){
-  return '<label class="ec-priv team-off" title="'+esc(t("Needs a team"))+'"><input type="checkbox" class="ec-priv-sw" role="switch" data-ec-private="'+esc(id)+'" disabled>'
-    +'<span data-i18n-text="Private">'+esc(t("Private"))+'</span></label>';
-}
 function rowShareParts(id, pin, content){
   if(!id) return {lockHtml:"", teamHtml:""};
-  if(!content || !content.team) return {lockHtml:"", teamHtml:greyedPrivateHtml(id)}; /* plant:team-off-private */
+  /* A desk with no team has nobody to keep a catalog private from, so its rows carry no switch: it comes with a team. */
+  if(!content || !content.team) return {lockHtml:"", teamHtml:""}; /* plant:team-off-private */
   if(isTeamCatalogPin(pin, content)){
     return {
       team:true,
@@ -446,10 +457,10 @@ function paintCatalogList(){
     const tops=files.map((f,i)=>{
       const on=i===onAt;
       const stamp=catalogStamp(f.edition,f.mtime,f.rev);
-      const copy=ecCopyHtml(f), meta=on?loadedMeta(stamp,true):ecMeta(stamp,f,true);
+      const copy=ecCopyHtml(f), meta=on?loadedMeta(stamp,true):ecMeta(stamp,f,true), edn=ecEdnHtml(editionNameOf({version:f.edition, rev:f.rev}),f.mtime);
       const share=rowShareParts(String(f.id||""),f.sha,content);
       return {id:f.id, sha:f.sha, on:on, team:f.leadSigned===true, html:ecRowHtml({ name:f.name, file:f.name, mtime:f.mtime, loaded:on, newer:at>0 && f.mtime>at,
-        sample:!!f.sample, ed:meta[0], cnt:meta[1], copy:copy?'<small class="ec-copyline">'+copy+'</small>':"", team:f.leadSigned===true, trust:on?heldCatalogTrust():"", print:on?heldCatalogPrint():"", extra:extraFor(f.id,on)+adoptFor(f.id,on,f.leadSigned===true),
+        sample:!!f.sample, ed:on?loadedEdnHtml(edn):edn, cnt:meta[1], copy:copy?'<small class="ec-copyline">'+copy+'</small>':"", team:f.leadSigned===true, trust:on?heldCatalogTrust():"", print:on?heldCatalogPrint():"", extra:extraFor(f.id,on)+adoptFor(f.id,on,f.leadSigned===true),
         lockHtml:share.lockHtml, teamHtml:share.teamHtml })};
     });
     /* THE CATALOG IN USE ALWAYS HAS A ROW, even where no file in the folder is it: a browser's
@@ -459,7 +470,7 @@ function paintCatalogList(){
     if((held||catalogLoaded()||(cards||[]).length) && onAt<0 && deskOn<0){
       const share=rowShareParts(heldId,held&&held.pin,content);
       tops.unshift({id:heldId, sha:String(held&&held.pin||""), on:true, html:ecRowHtml({ name:shownCatalogName(catalogFileName()),
-        loaded:true, newer:false, ed:loadedMeta("",true)[0], cnt:loadedMeta("",true)[1], team:!!(share && share.team), trust:heldCatalogTrust(), print:heldCatalogPrint(), extra:mineLine+adoptFor(heldId,true,false),
+        loaded:true, newer:false, ed:loadedEdnHtml(""), cnt:loadedMeta("",true)[1], team:!!(share && share.team), trust:heldCatalogTrust(), print:heldCatalogPrint(), extra:mineLine+adoptFor(heldId,true,false),
         lockHtml:share.lockHtml, teamHtml:share.teamHtml })});
     }
     /* Under the catalog each grew from: the row in use, else the edition it grew from, else the newest of that catalog.
@@ -472,14 +483,17 @@ function paintCatalogList(){
       const p=[of.find(k=>tops[k].on), of.find(k=>tops[k].sha===g.sha), of[0]].find(k=>k!=null);
       const split=on ? loadedMeta(stamp,true) : p!=null ? [esc(stamp),""] : ecMeta(stamp,f,true);
       const meta=(!on && p==null && !g) ? [split[0], esc(t("A catalog of its own"))+(split[1]?" · "+split[1]:"")] : split;
-      (p!=null?under[p]:alone).push(ecDeskRowHtml(f,{at:i, nested:p!=null, loaded:on, ed:meta[0], cnt:meta[1], extra:extraFor(f.id,on),
+      (p!=null?under[p]:alone).push(ecDeskRowHtml(f,{at:i, nested:p!=null, loaded:on, tint:p!=null && !!tops[p].on, ed:meta[0], cnt:meta[1], extra:extraFor(f.id,on),
         twin:named.get(deskName(f))>1 ? deskKey(f).slice(0,4) : ""}));
       if(p!=null && !on) nested.push(i);
     });
     ecKeyBubClose();
     closeTeamBubble("ePrivateBubble");
-    const rows=ecGroupedRows(tops,under,alone,parts.asideRows,parts.grouped || !!(content && content.team)); /* the headings stand wherever the desk is on a team */
+    const rows=ecGroupedRows(tops,under,alone,parts.asideRows,parts.grouped || !!(content && content.team), !!(content && content.team)); /* the headings stand wherever the desk is on a team */
     box.innerHTML=rows.length?rows.join(""):ecEmptyHtml();
+    const take=box.querySelector("button[data-ec-import]"), dirBtn=box.querySelector("button[data-ec-folder]");
+    if(take) take.onclick=importCatalogHere;
+    if(dirBtn) dirBtn.onclick=()=>eOpenCatalogFolder();
     markCutText(box);
     wireEcKeys(box);
     box.querySelectorAll("input[data-ec-private]").forEach(sw=>{
@@ -1248,11 +1262,10 @@ function adoptedMadeHtml(title,lead){
   return ecAdoptLineHtml(adoptedFill(t(lead ? "Made from your own {TITLE} by {LEAD}" : "Made from your own {TITLE}"), {TITLE:esc(title), LEAD:lead}));
 }
 function ecAsideRowHtml(r,i,note){
-  const stamp=catalogStamp(r.edition,r.at,r.rev);
   const counts=r.macros>=0 ? catalogCountsLine("{CARDS} · {MACROS} · {INTENTS} · {CATEGORIES}",r.cards,r.macros,r.intents,Math.max(0,r.cats)) : "";
   return '<div class="ec-row ec-aside" data-ec-aside="'+i+'"><span class="ec-name"><span class="ec-title"><b data-i18n-skip>'+esc(asideTitle(r))+'</b>'
     +'<span class="ec-sfx">'+esc(t("(your own)"))+'</span></span>'+(note||'')+'</span>'
-    +ecMetaHtml({ed:esc(stamp), cnt:esc(counts)})
+    +ecMetaHtml({ed:ecEdnHtml(editionNameOf({version:r.edition, rev:r.rev}),r.at), cnt:esc(counts)})
     +'<span class="ec-whose"><span class="ec-set">'+esc(t("Set aside"))+'</span></span>'
     +'<span class="ec-acts">'+ecActHtml("Put back in use",ICON_LOAD,' data-ec-restore="'+i+'"')+'</span></div>';
 }
@@ -1274,7 +1287,8 @@ function adoptedListParts(adopted,me,held,looseId,aside,all,current){
 /* A group's heading, and its one plain sentence beside it. */
 const EC_GROUP_SENTENCE=new Map([
   ["Team catalogs", "Published by the team's lead; everyone on the team works from the same edition."],
-  ["Personal catalogs", "Your own; one marked Private is never sent to the team."]
+  ["Personal catalogs", "Your own; one marked Private is never sent to the team."],
+  ["Catalogs", "The catalog in use, and the others this desk holds."]
 ]);
 function ecGroupHtml(word){
   return '<div class="ec-group"><span>'+esc(t(word))+'</span><small>'+esc(word==="Team catalogs"?ecTeamSentence():t(EC_GROUP_SENTENCE.get(word)))+'</small></div>';
@@ -1289,15 +1303,25 @@ function ecTeamSentence(){
   return (lead?t("{TEAM}, led by {LEAD}: everyone on the team works from the same edition."):t("{TEAM}: everyone on the team works from the same edition."))
     .replace(/\{TEAM\}|\{LEAD\}/g,m=>m==="{TEAM}"?name:lead);
 }
-/* The rows in two groups where the desk holds a catalog set aside or one the team took up, and as they always were otherwise. A row is
-   the team's where the lead signed its file. */
-function ecGroupedRows(tops,under,alone,asideRows,grouped){
+/* A PANEL OF CATALOGS is a Settings group: its title and sentence, the column headings once, and the rows, each a subgrid of the
+   panel's one grid, so the columns line up in any language. `share` false leaves out the Sharing heading, whose column then takes no
+   room while its cells are empty (a desk with no team). */
+function ecPanelHtml(word,rows,share){
+  const col=w=>'<span>'+esc(t(w))+'</span>';
+  return '<section class="sx-card ec-pn" data-ec-panel="'+esc(word)+'">'+ecGroupHtml(word)+'<div class="ec-body">'
+    +'<div class="ec-cols">'+col("Catalog")+col("Edition")+col("Contents")+(share?col("Sharing"):'')+'</div>'+rows.join("")+'</div></section>';
+}
+/* The panels: Team catalogs and Personal catalogs where the desk is on a team or holds a catalog set aside or one the team took up, and
+   one Catalogs panel otherwise. A row is the team's where the lead signed its file; the catalog in use stands first in its panel, the
+   rest in the host's order; set-aside rows follow the files, and desks with nothing here to hang from stand at the foot. */
+function ecGroupedRows(tops,under,alone,asideRows,grouped,onTeam){
   const withUnder=k=>[tops[k].html].concat(under[k]);
-  if(!grouped) return tops.reduce((out,x,k)=>out.concat(withUnder(k)),[]).concat(alone);
-  const team=tops.map((x,k)=>k).filter(k=>tops[k].team), own=tops.map((x,k)=>k).filter(k=>!tops[k].team);
-  return (team.length ? [ecGroupHtml("Team catalogs")] : []).concat(...team.map(withUnder))
-    .concat(own.length || asideRows.length ? [ecGroupHtml("Personal catalogs")] : []).concat(...own.map(withUnder))
-    .concat(asideRows).concat(alone);
+  const all=tops.map((x,k)=>k), firstOn=ks=>ks.filter(k=>tops[k].on).concat(ks.filter(k=>!tops[k].on));
+  const rowsOf=ks=>[].concat(...firstOn(ks).map(withUnder));
+  if(!grouped) return all.length || alone.length ? [ecPanelHtml("Catalogs",rowsOf(all).concat(alone),!!onTeam || all.some(k=>tops[k].team))] : [];
+  const team=all.filter(k=>tops[k].team), own=all.filter(k=>!tops[k].team);
+  return (team.length ? [ecPanelHtml("Team catalogs",rowsOf(team),true)] : [])
+    .concat(own.length || asideRows.length || alone.length ? [ecPanelHtml("Personal catalogs",rowsOf(own).concat(asideRows).concat(alone),!!onTeam || asideRows.length>0)] : []);
 }
 /* PUT BACK IN USE. Edits not yet exported in the catalog in use are asked about first, and on yes set aside BEFORE the restore, so they
    stand as their own row under Personal catalogs; Cancel changes nothing. A loose catalog's layer comes back, and the catalog in use is
@@ -1476,6 +1500,7 @@ export {
   rowShareParts,
   ecTeamSentence,
   ecRowHtml,
+  ecPanelHtml,
   loadCatalogFromFolder,
   onCatalogListing,
   listingNoticeFiles,
