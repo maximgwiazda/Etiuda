@@ -24,7 +24,7 @@ E.ensureOutputs();
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ENGINE_URL = "file:///" + path.join(ROOT, "engine", "etiuda.html").replace(/\\/g, "/");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 43;   /* before the Catalog & data panels: 40 */
+const EXPECTED = 45;   /* before the Catalog & data panels: 40; before their acts lined up: 43 */
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -590,18 +590,27 @@ try {
   /* sf30, sf31: the Library's Catalog & data page drawn as panels, the catalogs' columns the panel's own. At the desk's narrowest
      window (546 px) nothing leaves its panel and the page never scrolls sideways, on a team, alone and with nothing loaded, in both
      themes; at 1280 each column heading starts where that column's cells start in every row. The host is a stub listing invented files. */
-  const catDataRun = async (url, kase, theme, width) => {
+  const catDataRun = async (url, kase, theme, width, lang) => {
     const ctx = await browser.createBrowserContext();
     const page = await ctx.newPage();
     await page.setViewport({ width, height: 860, deviceScaleFactor: 1 });
     await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
-    await page.evaluateOnNewDocument((kase, theme) => {
-      let desk = { eTourDone_v3: "1", eTourInvite_v3: "1", eFirstSigninSeen: "1", eAgent: "Bench Agent", eNameAsked: "1", eTheme: theme, eUiLang: "en", eStill: "1" };
+    await page.evaluateOnNewDocument((kase, theme, lang) => {
+      let desk = { eTourDone_v3: "1", eTourInvite_v3: "1", eFirstSigninSeen: "1", eAgent: "Bench Agent", eNameAsked: "1", eTheme: theme, eUiLang: lang || "en", eStill: "1" };
       const now = Date.now(), d = 86400000, P = "sha256:" + "a".repeat(64);
       const files = kase === "empty" ? [] : [
-        { name: "Returns and refunds with a long name.ec", mtime: now - 2 * d, cards: 96, macros: 140, intents: 31, cats: 7, rev: 14, edition: "2026-11-27", id: "c-returns", sha: P, leadSigned: kase === "team" },
+        { name: "Returns and refunds with a long name.ec", mtime: now - 2 * d, cards: 96, macros: 140, intents: 31, cats: 7, rev: 14, edition: "2026-11-27", id: "c-returns", sha: P, leadSigned: kase !== "alone" },
         { name: "Weekend notes.ec", mtime: now - 5 * d, cards: 11, macros: 14, intents: 4, cats: 2, rev: 3, id: "c-weekend", sha: "sha256:" + "b".repeat(64) }];
-      const content = kase === "team" ? { team: "North quay", told: true, private: ["c-weekend"], listed: ["c-returns"], teamCatalogPins: [P] } : null;
+      /* "full": the catalog in use carries this desk's edits (so Export stands beside Eject), two teammates' files hang under it, one
+         stands alone, and a catalog of the person's own is set aside, so every kind of act the page draws is in one of its panels. */
+      if (kase === "full") {
+        const desk1 = (id, name, grew) => ({ name: name + ".ec", mtime: now - d, cards: 9, macros: 12, intents: 3, cats: 2, rev: 1, id: id + "-0badf00d", desk: { id, name }, grew });
+        files.push(desk1("d1aaaabbbbccccdddd", "Jan", { id: "mirabelka", sha: "" }), desk1("d1eeeeffff00001111", "Marta", { id: "mirabelka", sha: "" }),
+          desk1("d1222233334444aaaa", "Piotr", null));
+        desk.eAsidePersonal = JSON.stringify({ "c-notes": { at: now - 9 * d, file: "Trade notes.ec", from: "Trade notes.ec",
+          catalog: { id: "c-notes", rev: 1, version: "2026-11-19", cards: [{ id: "n1" }, { id: "n2" }], categories: { a: {} } } } });
+      }
+      const content = kase === "team" || kase === "full" ? { team: "North quay", told: true, private: ["c-weekend"], listed: ["c-returns"], teamCatalogPins: [P] } : null;
       window.E_HOST = {
         deskRead: () => JSON.stringify(desk), deskSave: t => { desk = JSON.parse(t); return true; }, deskWrite: t => { desk = JSON.parse(t); return Promise.resolve(true); },
         deskPatch: (t, n) => { const p = JSON.parse(t); Object.keys(p).forEach(k => { if (p[k] === null) delete desk[k]; else desk[k] = p[k]; }); return n ? true : Promise.resolve(true); },
@@ -609,13 +618,14 @@ try {
         catalogFiles: () => Promise.resolve(files), branchIdentity: () => Promise.resolve(null), openCatalogFolder: () => Promise.resolve(true),
         teamJoin: op => Promise.resolve(op === "content" ? content : { sealed: null, join: null, leads: [] })
       };
-    }, kase, theme);
+    }, kase, theme, lang || "en");
     await seatPage(page);
     if (kase !== "empty") await E.seedCatalog(page, SAMPLE);
     await page.goto(url || ENGINE_URL, { waitUntil: "load", timeout: 60000 });
     await page.waitForFunction(() => !!document.getElementById("settingsBtn"), { timeout: 30000 });
     if (await page.$("#ecYes")) { await page.click("#ecYes"); await page.waitForNavigation({ waitUntil: "load", timeout: 15000 }).catch(() => null); }
     await sleep(1500);
+    if (kase === "full") await page.evaluate(() => { window.pack.who = "Bench Agent"; window.savePack(); });
     await page.evaluate(() => { document.querySelectorAll("body > .bub").forEach(x => x.remove()); openManage(); });
     await sleep(600);
     await page.evaluate(() => { const b = document.querySelector('.sx-sec[data-lm="data"]'); if (b) b.click(); });
@@ -638,7 +648,12 @@ try {
         return { heads, cells };
       });
       const names = [...sec.querySelectorAll(".ec-row .ec-name")].filter(n => n.getClientRects().length).map(n => Math.round(n.getBoundingClientRect().width));
-      return { panels: sec.querySelectorAll(".ec-pn").length, rows: sec.querySelectorAll(".ec-row").length, out, name: names.length ? Math.min(...names) : null,
+      /* Each catalog panel's acts: per row, the left edge of its first shown button and the right edge of its last, and how many it holds. */
+      const acts = [...sec.querySelectorAll("#mgCatList .ec-pn")].map(pn => [...pn.querySelectorAll(".ec-row .ec-acts")].map(a => {
+        const bs = [...a.querySelectorAll("button")].map(x => x.getBoundingClientRect()).filter(q => q.width > 0);
+        return bs.length ? [Math.min(...bs.map(q => q.left)), Math.max(...bs.map(q => q.right)), bs.length] : null;
+      }).filter(Boolean));
+      return { panels: sec.querySelectorAll(".ec-pn").length, rows: sec.querySelectorAll(".ec-row").length, out, name: names.length ? Math.min(...names) : null, acts,
         doc: [root.scrollWidth, root.clientWidth], pane: [pane.scrollWidth, pane.clientWidth], cols };
     });
     await ctx.close();
@@ -656,6 +671,23 @@ try {
     const wide = await catDataRun("", "team", "dark", 1280);
     check(catDataColsOk(wide), "sf31a at 1280 px each catalog panel's column headings start where that column's cells start in every row, on a team", wide.cols);
   }
+  /* sf32: the acts of a panel line up at both edges, as on the designer's sheet: Export and Eject together span what See what changed
+     spans below them, and every single act takes that width too. Read on the fullest page (Export and Eject, teammates' See what changed,
+     Load, Put back in use), English and Polish, dark and light, at 1280 and at 546. */
+  const actsLine = r => !r.missing && r.acts.length >= 2 && r.acts.some(p => p.some(a => a[2] >= 2)) && r.acts.every(p => p.length < 2
+    || p.every(a => Math.abs(a[0] - p[0][0]) <= 0.5 && Math.abs(a[1] - p[0][1]) <= 0.5));
+  {
+    const seen = [];
+    for (const lang of ["en", "pl"]) for (const theme of ["dark", "light"]) for (const w of [1280, 546]) seen.push([lang + " " + theme + " " + w, await catDataRun("", "full", theme, w, lang)]);
+    check(seen.every(([, r]) => actsLine(r)),
+      "sf32a within each catalog panel every row's acts start and end at the same pixel, Export and Eject together as wide as each single act, in English and Polish, dark and light, at 1280 and 546",
+      seen.filter(([, r]) => !actsLine(r)).map(([k, r]) => [k, r.acts]));
+  }
+  domPlants.push(["sf32b lifting plant:ec-acts-span turns sf32a red", async lab => {
+    const htmlPath = path.join(lab, "ec-acts-span.html");
+    if (await buildLiftedHtml("src/template.html", "ec-acts-span", htmlPath) < 0) return false;
+    return !actsLine(await catDataRun("file:///" + htmlPath.replace(/\\/g, "/"), "full", "dark", 1280, "en"));
+  }]);
   domPlants.push(["sf30b lifting plant:ec-panel-fold turns sf30a red", async lab => {
     const htmlPath = path.join(lab, "ec-panel-fold.html");
     if (await buildLiftedHtml("src/template.html", "ec-panel-fold", htmlPath) < 0) return false;
