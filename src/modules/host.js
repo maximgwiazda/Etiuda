@@ -493,6 +493,18 @@ function eAiModel(){
   if(!h || typeof h.aiState!=="function") return false;
   try{ const st=h.aiState(); return !!(st && st.model); }catch(e){ return false; }
 }
+/* What the shell says of the model it carries (name, maker, licence, width, size, parameters, languages, date), or null where it says nothing. */
+function eAiFacts(){
+  const h=eHost();
+  if(!h || typeof h.aiState!=="function") return null;
+  try{ const st=h.aiState(); return st && st.facts && typeof st.facts==="object" ? st.facts : null; }catch(e){ return null; }
+}
+/* The shell says the model is installed but would not start or was refused (a file off its pin): it is there and does not work. */
+function eAiBroken(){
+  const h=eHost();
+  if(!h || typeof h.aiState!=="function") return false;
+  try{ const st=h.aiState(); return !!(st && st.broken===true); }catch(e){ return false; }
+}
 function eTellAi(){
   const h=eHost();
   try{ if(h && typeof h.setAi==="function") h.setAi(eAiOn()); }catch(e){}
@@ -700,6 +712,8 @@ export {
   E_AI_OFF_KEY,
   eAiOn,
   eAiModel,
+  eAiFacts,
+  eAiBroken,
   eTellAi,
   E_SEARCH_AI_OFF_KEY,
   eSearchOn,

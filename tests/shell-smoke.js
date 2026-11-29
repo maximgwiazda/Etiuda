@@ -1168,7 +1168,7 @@ const placeEc = (dir, from, as, minutesOld) => {
     + " the home it belongs to and nothing floating in the body; Settings offers no catalog"
     + " section at all (452): " + JSON.stringify(row));
   const setBar = await s.p.evaluate(() => {
-    const data = document.querySelector('#screenHost [data-sx="data"]');
+    const data = document.querySelector('#screenHost [data-sx="reset"]'); /* was data-sx="data", Data and defaults */
     if (data) data.click();
     const reset = document.getElementById("setReset");
     const body = document.getElementById("setBody");
@@ -1181,7 +1181,7 @@ const placeEc = (dir, from, as, minutesOld) => {
     };
   });
   check(setBar.step === "read" && setBar.inBody && setBar.close === false && setBar.cross,
-    "2h2 Settings' Reset defaults is a row inside Data and defaults, the screen has no Close, and the tab has its cross: "
+    "2h2 Settings' Reset defaults is a row inside its own Reset defaults page (was Data and defaults), the screen has no Close, and the tab has its cross: "
     + JSON.stringify(setBar));
   moved = await s.p.evaluate(dir => window.lsSet("eCatalogFolder", dir), other);
   await sleep(4000);
