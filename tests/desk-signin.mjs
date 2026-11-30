@@ -48,11 +48,11 @@ const SETTINGS = fs.readFileSync(path.join(ROOT, "src", "modules", "settings.js"
 const PRELOAD = fs.readFileSync(path.join(ROOT, "shell", "preload.js"), "utf8");
 const PAGE = (() => { try { return fs.readFileSync(path.join(ROOT, "src", "modules", "signin.js"), "utf8"); } catch { return ""; } })();
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const PLANTS = 341; /* 343 less dsp31, retired with the folder request (P2), and dsgp14, with the browser's watched file */
+const PLANTS = 342; /* 343 less dsp31, retired with the folder request (P2), and dsgp14, with the browser's watched file; dsp6g added */
 /* The floor: every check below runs, or the file says it did not complete. */
 /* The trace and the declined consent (dt): their legs and plants, counted apart. */
 const TRACE_CHECKS = 6, TRACE_PLANTS = 6;
-const EXPECTED = 219 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control */
+const EXPECTED = 220 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control */
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -592,6 +592,19 @@ CASES.renewFail = async s => {
   return offline.said === "signin-unreached" && kept(offline) && offline.held.reached === false && offline.held.refresh === "sealed:rt-1"
     && away.said === "unreached" && kept(away) && away.held.reached === false && busy.said === "unreached" && kept(busy)
     && freed.said === "signin" && freed.held.cert === null && freed.held.code === CODE && freed.held.provider === "microsoft" && freed.held.refresh === "" && freed.held.ask === true;
+};
+/* The provider's token address refusing the refresh: any 4xx but 429 (interaction_required, consent_required, invalid_client,
+   unauthorized_client, and invalid_grant, the control) forgets the refresh token and asks the person, nothing posted; a 5xx, a 429 and an
+   unreadable answer keep it, the provider not reached. */
+CASES.renewProviderLost = async s => {
+  const renew = reply => s.signinRenewHeld(renewIo(reply, answer({})), MS, DESK_KEY, heldOf(), () => NOW);
+  const lost = [];
+  for (const [error, status] of [["interaction_required", 400], ["consent_required", 400], ["invalid_client", 401], ["unauthorized_client", 400], ["invalid_grant", 400], ["access_denied", 403]])
+    lost.push(await renew(answer({ error }, status)));
+  const kept = [await renew(answer({ error: "temporarily_unavailable" }, 503)), await renew(answer({ error: "server_error" }, 500)), await renew(answer({ error: "slow_down" }, 429)),
+    await renew({ status: 502, bytes: Buffer.from("<html>bad gateway</html>") })];
+  return lost.every(r => r.held.refresh === "" && r.held.ask === true && r.held.reached === true && !!r.held.cert && r.said === "signin-expired")
+    && kept.every(r => r.held.refresh === "sealed:rt-1" && r.held.ask === false && r.held.reached === false && !!r.held.cert);
 };
 
 /* ---- the renewal's wiring, evaluated with stand-ins for the shell around it --------------------------------------------- */
@@ -5651,6 +5664,7 @@ const LEGS = [
   ["ds7a", "renewWrite", "a refreshed token with the seat's sub goes to signin/desk with no seed, signed by this desk's key, and the new certificate is kept"],
   ["ds7b", "renewRefuse", "another sub or another desk's nonce posts nothing, forgets the refresh token and asks the person"],
   ["ds7c", "renewFail", "the provider or the service away, or the service refusing, keeps the certificate and the code; a freed seat asks the person, its certificate set aside"],
+  ["ds7g", "renewProviderLost", "a refresh the provider refuses with any 4xx but 429 forgets the refresh token and asks the person; a 5xx, a 429 and an unreadable answer keep it, not reached"],
   ["ds7d", "renewHarness", "signinRenewNow returns at once on a harness start, reading and asking nothing"],
   ["ds7e", "renewDaily", "the renewal runs once at each start, soon after the window, then daily by a named constant, and never from a harness start"],
   ["ds7f", "renewWire", "the wiring keeps and writes a renewed certificate and tells the page; a provider no longer offered is never asked"],
@@ -6251,6 +6265,7 @@ if (!PLANTS_OFF) {
   await plant("dsp300", ["scope: \"openid email profile\", refreshScope: \"\" /* plant:scope-google-email */", "scope: \"openid\", refreshScope: \"\""], "scopes");
   await plant("dsp22", ["const ans = await signinSeat(io, p.id, deskKey, got.idToken, \"\", now); /* plant:renew-seedless */",
     "const ans = await signinSeat(io, p.id, deskKey, got.idToken, held.seed, now);"], "renewWrite");
+  await plant("dsp6g", ["if (!got.ok && got.reason === \"signin-refused\" && res.status >= 400 && res.status < 500 && res.status !== 429) got = { ok: false, reason: \"signin-expired\" }; /* plant:refresh-4xx-lost */", ""], "renewProviderLost");
   await plant("dsp23", ["reached: lost ? held.reached : false }), said: got.reason }; /* plant:renew-ask */", "reached: held.reached }), said: got.reason };"], "renewFail");
   const plantWire = async (id, swap, name) => {
     const r = await plantRed(async () => CASES[name](S, swap));

@@ -10231,7 +10231,10 @@ async function signinRenew(io, p, deskKey, refreshToken, seed, sub, now, access)
     catch (e) { signinTrace(io, p.id, "refresh", "signin-unreached", { detail: e && e.message }, hide); return { ok: false, reason: "signin-unreached" }; }
   } else folderRes = res;
   const nonce = signinNonce(deskKey, seed);
-  const got = signinTokens(res, p, nonce, now(), sub ? String(sub) : undefined, access);
+  let got = signinTokens(res, p, nonce, now(), sub ? String(sub) : undefined, access);
+  /* Any other refusal of the refresh itself (a 4xx but 429) is the provider no longer taking it, as invalid_grant is: the token is lost and
+     the person asked. A 5xx, a 429 and an unreadable answer stay the provider not reached. */
+  if (!got.ok && got.reason === "signin-refused" && res.status >= 400 && res.status < 500 && res.status !== 429) got = { ok: false, reason: "signin-expired" }; /* plant:refresh-4xx-lost */
   /* The organisation has not assigned this account to the service: its own refusal, said as at sign-in. */
   if (!got.ok && access && /\bAADSTS50105\b/.test(signinTraceSaid(res, hide).error_description || "")) return { ok: false, reason: "signin-notassigned" }; /* plant:access-50105 */
   const said = signinTraceSaid(res, hide);
