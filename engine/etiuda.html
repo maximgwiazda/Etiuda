@@ -32014,6 +32014,8 @@ What is typed here stays in this browser.`;
     const want = v.signedIn && (v.invited.length && inviteKey(v) !== inviteShut || signinJoinRefused && !!inviteClose) && !signinOpen && !firstSigninOpen && !!btn && btn.getClientRects().length > 0 && !document.getElementById("eSyncWhose");
     if (inviteClose) inviteClose();
     if (!want) return;
+    const offer = document.getElementById("eCatalogOffer");
+    if (offer) dismissNode(offer);
     const el = document.createElement("div");
     el.className = "bub bub-ask e-invite-bub";
     el.id = "eInviteAsk";

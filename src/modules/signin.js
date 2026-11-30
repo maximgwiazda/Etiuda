@@ -13,6 +13,7 @@ import { teamLeads, teamNameOf, openTeamBubble } from "./team-join.js";
 import { hooks } from "./hooks.js";
 import { catalogLoaded } from "./catalog-boot.js";
 import { hangBubble } from "./bubble.js";
+import { dismissNode } from "./motion.js";
 import { eDeskFlush } from "./storage.js";
 
 /* "lab" is offered only by the sign-in lab (shell/main.js signinLabRead), never by a desk installed or packaged. */
@@ -1042,6 +1043,9 @@ function syncInviteAsk(){
     && !firstSigninOpen && !!btn && btn.getClientRects().length>0 && !document.getElementById("eSyncWhose");
   if(inviteClose) inviteClose();
   if(!want) return;
+  /* The sample's offer gives way, as it does to the join bubble and the told notice (team-join.js). */
+  const offer=document.getElementById("eCatalogOffer");
+  if(offer) dismissNode(offer);
   const el=document.createElement("div");
   el.className="bub bub-ask e-invite-bub";
   el.id="eInviteAsk";
