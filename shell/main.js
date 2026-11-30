@@ -12591,6 +12591,7 @@ function storeSetAside() {
     for (const k of Object.keys(deskKeys || {})) if (L.follows("k:" + k)) clear[k] = null;
     /* The catalog loaded on the desk goes aside with the rest (in the copy of desk.json above), so the next account does not see it. */
     if (Object.prototype.hasOwnProperty.call(deskKeys || {}, "eCatalog")) clear.eCatalog = null; /* plant:aside-catalog */
+    if (Object.prototype.hasOwnProperty.call(deskKeys || {}, "eKeptCatalogs")) clear.eKeptCatalogs = null; /* plant:aside-kept-catalogs */
     if (Object.keys(clear).length && !patchDesk(JSON.stringify(clear))) throw new Error("desk.json could not be updated"); /* plant:answer-aside-clear */
     /* The floors that refuse an older edition go aside too (in the copy of desk.json above), so what the last account was handed never
        refuses the next one's own catalogs; a floor under a team lead's pinned key is the team's and stays. */

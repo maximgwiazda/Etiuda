@@ -562,6 +562,7 @@ function runUnitTests() {
   deskMarkTests();
   libraryHeadTests();
   adoptedTests();
+  keptTests();
   lanePageKeyTests();
 }
 
@@ -1268,7 +1269,7 @@ function catNowTests() {
   /* AND activateCatalog, which every route ends in, writes what the route named: run whole in a scope whose every
      other free name is a no-op, over a store that takes the catalog. */
   const ns = {};
-  const own = { storeCatalog: () => true, pack: {}, carryCardLayer: () => new Set(), catalogCardId: m => m.id, LAYER_KEYS: [],
+  const own = { storeCatalog: () => true, keepOutgoing: () => true, pack: {}, carryCardLayer: () => new Set(), catalogCardId: m => m.id, LAYER_KEYS: [],
     hooks: { restartDesk() {}, flushPillState() {} },
     nsSet: (k, v) => { ns[k] = v; }, nsDel: k => { delete ns[k]; }, nsGet: k => (k in ns ? ns[k] : null) };
   const scope = new Proxy({}, {
@@ -1286,11 +1287,144 @@ function catNowTests() {
     ["Spring team.ec", "team.ec", ""]);
 }
 
+/* A CATALOG NO FOLDER FILE HOLDS KEEPS A ROW WHEN ANOTHER IS LOADED (board 1015's removal): its body is kept in the desk's own store at
+   the take, edited or not, and its row loads it back with the edits its layer kept; a folder file makes no second row; a write that fails
+   or lies refuses the Load with nothing changed; Eject takes the row off with an Undo and leaves the edits; a Reset leaves it. The store's
+   functions, activateCatalog and takeCatalog are sliced out of catalog-file.js, and the row's own out of catalog-offer.js, and run over an
+   in-memory store in a scope whose every other name is a no-op. Each plant is lifted in a scratch copy and the same legs must go red. */
+function keptTests() {
+  const fileSrc = fs.readFileSync(path.join(E.ROOT, "src", "modules", "catalog-file.js"), "utf8");
+  const offerSrc = fs.readFileSync(path.join(E.ROOT, "src", "modules", "catalog-offer.js"), "utf8");
+  const stFile = fs.readFileSync(path.join(E.ROOT, "src", "modules", "storage.js"), "utf8");
+  const tplSrc = fs.readFileSync(path.join(E.ROOT, "src", "template.html"), "utf8");
+  const NAMES = ["Pack", "Stats", "Days", "CatOrder", "IntentOrder", "IntentsAside", "LinksAside", "RequestsAside", "Exported", "LooseId", "Shared", "SharedOwn", "SharedFile", "EditionMarks", "Flags", "FlagEnds"];
+  const build = (fSrc, oSrc, world) => {
+    const kv = world.kv;
+    world.refused = []; world.undo = null; world.said = ""; world.painted = 0;
+    const own = { LAYER_KEYS: NAMES, E_NS: "e", E_KEPT_KEY: "eKeptCatalogs", pack: {}, hooks: { restartDesk() {}, flushPillState() {} },
+      carryCardLayer: () => new Set(), pinned: c => c, looseUnexported: () => false, newCatalogId: () => "loose-new", t: x => x,
+      catalogStoreRefusal: () => "could not save", eDeskFileShown: () => "", toastRefusal: s => { world.refused.push(s); },
+      offerUndo: (said, fn) => { world.said = said; world.undo = fn; }, paintCatalogList: () => { world.painted++; },
+      lsGet: k => (kv.has(k) ? kv.get(k) : null),
+      lsSet: (k, v) => { if (world.failKey && k === world.failKey) return !!world.lie; kv.set(k, String(v)); return true; },
+      lsDel: k => { kv.delete(k); },
+      nsGet: n => (kv.has("e" + n) ? kv.get("e" + n) : null), nsSet: (n, v) => { kv.set("e" + n, String(v)); return true; }, nsDel: n => { kv.delete("e" + n); },
+      eLayer: () => world.ns, layerNsOf: c => (c && c.id ? "ez" + c.id + "~" : "e"),
+      lyGet: n => (kv.has(world.ns + n) ? kv.get(world.ns + n) : null), lySet: (n, v) => { kv.set(world.ns + n, String(v)); return true; }, lyDel: n => { kv.delete(world.ns + n); },
+      storedCatalog: () => { const v = kv.get("eCatalog"); return v ? JSON.parse(v) : null; },
+      catalogLoaded: () => kv.has("eCatalog"),
+      storeCatalog: c => { if (world.failStore) return false; kv.set("eCatalog", JSON.stringify(c)); return true; } };
+    const scope = new Proxy({}, {
+      has: (o, k) => typeof k === "string",
+      get: (o, k) => k === Symbol.unscopables ? undefined : k in own ? own[k] : k in globalThis ? globalThis[k] : () => undefined,
+      set: (o, k, v) => { own[k] = v; return true; }
+    });
+    const fromFile = ["const KEPT_KEY=", "function keptStore(", "function keptWrite(", "function keepOutgoing(", "function listKept(", "function keptCatalog(",
+      "function dropKept(", "function putKept(", "function looseOrigin(", "function deskMarkOf(", "function flushLayer(", "function activateCatalog(", "function takeCatalog("];
+    const fromOffer = ["function keptShown(", "function ejectKept("];
+    return new Function("scope", "with(scope){\n" + fromFile.map(d => extractDecl(fSrc, d)).join("\n") + "\n" + fromOffer.map(d => extractDecl(oSrc, d)).join("\n")
+      + "\nreturn {takeCatalog, listKept, keptCatalog, keptShown, ejectKept};\n}")(scope);
+  };
+  const resetIn = (stSrc, desk) => {
+    const own = { E_DESK: desk, deskSave: () => true, eDeskOwed: new Set() };
+    const scope = new Proxy({}, {
+      has: (o, k) => typeof k === "string",
+      get: (o, k) => k === Symbol.unscopables ? undefined : k in own ? own[k] : k in globalThis ? globalThis[k] : () => undefined,
+      set: (o, k, v) => { own[k] = v; return true; }
+    });
+    return new Function("scope", "with(scope){\n" + ["const E_KEY_RE=", "const E_KEPT_KEY=", "function eResetKey(", "function eResetClear("].map(d => extractDecl(stSrc, d)).join("\n") + "\nreturn eResetClear;\n}")(scope)();
+  };
+  const snap = kv => JSON.stringify(Array.from(kv.entries()).sort());
+  const TEAM = { id: "team-1", cards: [{ id: "t1" }] };
+  const MINE = JSON.stringify({ id: "mine-1", rev: 2, version: "2026-11-19", cards: [{ id: "a" }, { id: "b" }], categories: { x: {} } });
+  const EDITS = "{\"overrides\":{\"a\":{\"en\":\"mine\"}}}";
+  /* the person's own catalog in use, opened from outside the folder, with edits of this desk's own */
+  const outside = edited => ({ ns: "ezmine-1~", kv: new Map([["eCatalog", MINE], ["eCatalogFile", ""], ["eCatalogFileAt", "0"], ["eCatalogFrom", "Trade notes.ec"]]
+    .concat(edited ? [["ezmine-1~Pack", EDITS], ["ezmine-1~Days", "{\"d\":1}"]] : [])) });
+  const run = (fSrc, oSrc, stSrc) => {
+    stSrc = stSrc || stFile;
+    const out = [];
+    const chk = (l, g, w) => out.push([l, JSON.stringify(g), JSON.stringify(w)]);
+    let api, w;
+    try { w = outside(true); api = build(fSrc, oSrc, w); } catch (e) { return [["the kept-row functions are in catalog-file.js and catalog-offer.js", e.message, "sliced"]]; }
+    /* A leg that throws is a leg that failed, named by what it threw. */
+    try { legs(); } catch (e) { out.push(["the kept legs ran through", JSON.stringify(e.message), JSON.stringify("ran")]); }
+    return out;
+    function legs() {
+    /* edited, from outside the folder: kept at the take, and loaded back whole */
+    chk("a catalog from outside the folder leaves use edited: the Load goes ahead and its body is kept under its id, named by its file",
+      [api.takeCatalog(TEAM, { file: "team.ec" }), JSON.parse(w.kv.get("eCatalog")).id, api.listKept().map(r => [r.id, r.from])], [true, "team-1", [["mine-1", "Trade notes.ec"]]]);
+    chk("its edits stand under its own layer while another is in use", [w.kv.get("ezmine-1~Pack"), w.kv.get("ezmine-1~Days")], [EDITS, "{\"d\":1}"]);
+    w.ns = "ezteam-1~";
+    const back = api.keptCatalog("mine-1");
+    chk("its row loads it back: the catalog byte for byte, named by its file, its edits there",
+      [api.takeCatalog(back.catalog, { from: back.from }), w.kv.get("eCatalog"), w.kv.get("eCatalogFrom"), w.kv.get("ezmine-1~Pack")], [true, MINE, "Trade notes.ec", EDITS]);
+    chk("while it is the catalog in use its row is hidden: the head row is its row", api.keptShown(api.listKept(), "mine-1", []).length, 0);
+    w.ns = "ezmine-1~";
+    api.takeCatalog(TEAM, { file: "team.ec" });
+    chk("loaded back and left again, it is kept once", api.listKept().map(r => r.id), ["mine-1"]);
+    /* unedited */
+    w = outside(false); api = build(fSrc, oSrc, w);
+    chk("a catalog from outside the folder leaves use unedited and is kept too", [api.takeCatalog(TEAM, { file: "team.ec" }), api.listKept().map(r => r.id)], [true, ["mine-1"]]);
+    /* a folder file */
+    w = outside(true); w.kv.set("eCatalogFile", "Trade notes.ec"); api = build(fSrc, oSrc, w);
+    chk("a folder file that leaves use makes no second row", [api.takeCatalog(TEAM, { file: "team.ec" }), w.kv.has("eKeptCatalogs")], [true, false]);
+    chk("and a kept row is hidden while a folder file of its id has a row", api.keptShown([{ id: "mine-1" }, { id: "other" }], "team-1", [{ name: "x.ec", id: "mine-1" }]).map(r => r.id), ["other"]);
+    /* the same catalog's new edition, and the empty desk */
+    w = outside(true); w.ns = "ezmine-1~"; api = build(fSrc, oSrc, w);
+    let sameTook;
+    try { sameTook = api.takeCatalog(JSON.parse(MINE), { from: "Trade notes.ec" }); } catch (e) { sameTook = e.message; }
+    chk("a new edition of the same catalog keeps nothing", [sameTook, w.kv.has("eKeptCatalogs")], [true, false]);
+    w = { ns: "e", kv: new Map([["ePack", EDITS]]) }; api = build(fSrc, oSrc, w);
+    chk("the empty desk keeps nothing: what it made is the loose layer's", [api.takeCatalog(TEAM, {}), w.kv.has("eKeptCatalogs")], [true, false]);
+    /* a write that fails, lies, or meets a store it cannot read refuses the Load with nothing changed */
+    for (const [label, set] of [["fails", x => { x.failKey = "eKeptCatalogs"; }], ["lies", x => { x.failKey = "eKeptCatalogs"; x.lie = true; }],
+      ["meets an unreadable store", x => { x.kv.set("eKeptCatalogs", "{not json"); }]]) {
+      w = outside(true); set(w); const before = snap(w.kv); api = build(fSrc, oSrc, w);
+      chk("a keep that " + label + " refuses the Load, says so, and nothing has changed", [api.takeCatalog(TEAM, { file: "team.ec" }), snap(w.kv) === before, w.refused], [false, true, ["could not save"]]);
+    }
+    /* Eject on a kept row, and its Undo */
+    w = outside(true); api = build(fSrc, oSrc, w);
+    api.takeCatalog(TEAM, { file: "team.ec" });
+    chk("Eject on a kept row takes it off the list with an Undo, and its edits stay",
+      [api.ejectKept("mine-1"), api.listKept().length, w.said, typeof w.undo, w.kv.get("ezmine-1~Pack"), JSON.parse(w.kv.get("eCatalog")).id], [true, 0, "Catalog ejected", "function", EDITS, "team-1"]);
+    chk("its Undo puts the row back, the catalog whole", [w.undo(), api.listKept().map(r => r.id), JSON.stringify(api.keptCatalog("mine-1").catalog)], [true, ["mine-1"], MINE]);
+    w.failKey = "eKeptCatalogs"; w.refused = [];
+    chk("an Eject that cannot be written says so and leaves the row", [api.ejectKept("mine-1"), w.refused, api.listKept().map(r => r.id)], [false, ["could not save"], ["mine-1"]]);
+    /* a Reset leaves the row, and clears the old records */
+    w = outside(true); api = build(fSrc, oSrc, w);
+    api.takeCatalog(TEAM, { file: "team.ec" });
+    w.kv.set("eAsidePersonal", "{}"); w.kv.set("eAdoptedSeen", "{}");
+    const desk = { map: Object.fromEntries(w.kv) };
+    try { resetIn(stSrc, desk); } catch (e) { chk("reset runs", e.message, "ran"); }
+    w.kv = new Map(Object.entries(desk.map)); w.ns = "e"; api = build(fSrc, oSrc, w);
+    chk("after a Reset the kept row is still there and loads whole; the old set-aside and seen records are gone",
+      [api.listKept().map(r => r.id), JSON.stringify(api.keptCatalog("mine-1").catalog), w.kv.has("eAsidePersonal"), w.kv.has("eAdoptedSeen")], [["mine-1"], MINE, false, false]);
+    }
+  };
+  const real = run(fileSrc, offerSrc);
+  real.forEach(([l, g, w]) => { if (g === w) PASS++; else { FAIL++; console.error("  FAIL kept row " + l + "\n       got  " + g + "\n       want " + w); } });
+  let ownLayer = null;
+  try { ownLayer = new Function(extractDecl(tplSrc, "function ownLayer(") + "\nreturn ownLayer;")(); } catch (e) { ownLayer = null; }
+  eq("the boot guard's Reset keeps the kept catalogs too, and not the old records", !!ownLayer && ["eKeptCatalogs", "eAsidePersonal", "eAdoptedSeen"].map(ownLayer), [true, false, false]);
+  if (process.env.ETIUDA_PLANTS === "off") { console.log("  SKIP  lifting plant:kept-decide, plant:kept-refuse and plant:kept-survives-reset, the kept legs must go red"); return; }
+  [["plant:kept-decide", /if\(!id \|\| nsGet\("CatalogFile"\)\) return true; \/\* plant:kept-decide \*\//, "return true;", "file"],
+   ["plant:kept-decide (the folder's clause)", /if\(!id \|\| nsGet\("CatalogFile"\)\) return true; \/\* plant:kept-decide \*\//, "if(!id) return true;", "file"],
+   ["plant:kept-refuse", /if\(!same && !keepOutgoing\(\)\)\{ toastRefusal\(catalogStoreRefusal\(eDeskFileShown\(\)\)\); return false; \} \/\* plant:kept-refuse \*\//, "if(!same) keepOutgoing();", "file"],
+   ["plant:kept-survives-reset", /&& k!==E_KEPT_KEY; \} \/\* plant:kept-survives-reset \*\//, "; }", "storage"]].forEach(([name, re, to, where]) => {
+    const base = where === "storage" ? stFile : fileSrc;
+    if (!re.test(base)) { eq("the " + name + " marker is in its source", false, true); return; }
+    const reds = (where === "storage" ? run(fileSrc, offerSrc, stFile.replace(re, to)) : run(fileSrc.replace(re, to), offerSrc)).filter(([, g, w]) => g !== w).map(([l]) => l);
+    console.log("  " + name + " lifted, red: " + reds.join("; "));
+    eq("lifting " + name + " turns the kept legs red", reds.length > 0, true);
+  });
+}
+
 /* A TEAM CATALOG MADE FROM THIS DESK'S OWN IS ANY TEAM CATALOG, WITH ONE LINE ON ITS ROW (board 1015). The page's half is sliced out of
    catalog-offer.js, over the identity functions sliced out of catalog-file.js, in one scope over an in-memory store whose every other
    name is a no-op; promises there answer at once. `original` is computed here with node's own SHA-256, as Studio writes it: the hash of
-   the id of the desk file this desk writes for a catalog. The line is matched through the catalog in use, the empty desk's own, and a
-   catalog file in the folder; nothing is put on the page and no "Replace catalog?" follows. Each plant is lifted in a scratch copy of
+   the id of the desk file this desk writes for a catalog. The line is matched through the catalog in use, the empty desk's own, a
+   catalog file in the folder and a catalog kept on this desk; nothing is put on the page and no "Replace catalog?" follows. Each plant is lifted in a scratch copy of
    the source and the same legs must go red there. */
 function adoptedTests() {
   const crypto = require("crypto");
@@ -1310,7 +1444,7 @@ function adoptedTests() {
       lyGet: n => (kv.has("e" + n) ? kv.get("e" + n) : null), lySet: () => true, newCatalogId: () => "loose-new",
       storedCatalog: () => { const v = kv.get("eCatalog"); return v ? JSON.parse(v) : null; },
       catalogLoaded: () => kv.has("eCatalog"), eLoadedCatalogFile: () => "",
-      eCatalogAdopted: () => sync(world.list || []), eBranchIdentity: () => sync(world.me || null),
+      eCatalogAdopted: () => sync(world.list || []), eBranchIdentity: () => sync(world.me || null), listKept: () => world.kept || [],
       offerListed: f => { world.offered.push(f.name); return sync(true); },
       document: { createElement: () => ({ setAttribute() {}, querySelector: () => null, addEventListener() {} }), body: { appendChild: () => { world.shown++; } },
         getElementById: () => null },
@@ -1338,7 +1472,7 @@ function adoptedTests() {
   const author = () => ({ kv: new Map([["eCatalog", MINE], ["eCatalogFile", ""], ["eCatalogFrom", "Gift orders.ec"]]), leads: [{ lead: "Jan Kowalski" }] });
   /* the team's catalog in use, the author's own a file in the folder */
   const switched = () => ({ kv: new Map([["eCatalog", TEAM], ["eCatalogFile", "Gift orders.ec"], ["eCatalogFrom", "Gift orders.ec"]]), leads: [{ lead: "Jan Kowalski" }] });
-  const line = (api, w, me, list, files) => api.adoptedListParts(list, me, api.ownCatalogs(api.storedCatalog(), files)).adoptFor("team-1", true);
+  const line = (api, w, me, list, files) => api.adoptedListParts(list, me, api.ownCatalogs(api.storedCatalog(), files, w.kept || [])).adoptFor("team-1", true);
   const run = oSrc => {
     const out = [];
     const chk = (l, g, want) => out.push([l, JSON.stringify(g), JSON.stringify(want)]);
@@ -1358,6 +1492,14 @@ function adoptedTests() {
     chk("with the team's catalog in use, the line is matched through the person's own file in the folder, and named by that file",
       line(api, w, ME, listFor(ME), [ROW, OWN_ROW]), "<small class=\"ec-adopt\"><i-people><span>Made from your own My gifts by Jan Kowalski</span></small>");
     chk("CONTROL: with that file gone from the folder, nothing matches and the row carries no line", line(api, w, ME, listFor(ME), [ROW]), "");
+    /* matched through a kept row: the person's own came from outside the folder and is kept on this desk */
+    w.kept = [{ id: "mine-1", at: 1, from: "Trade notes.ec", catalog: JSON.parse(MINE) }];
+    chk("with the team's catalog in use and the person's own kept on this desk, the line is matched through the kept row, and named by its file",
+      line(api, w, ME, listFor(ME), [ROW]), "<small class=\"ec-adopt\"><i-people><span>Made from your own Trade notes by Jan Kowalski</span></small>");
+    w.list = listFor(ME); w.me = ME;
+    let keptIds = null;
+    api.checkAdopted([ROW]).then(x => { keptIds = Array.from(x); });
+    chk("and the listing's check names it through the kept row too, so the lineage offer skips it", keptIds, ["team-1"]);
     /* a teammate, and the author's id with an original that is not one of its own */
     w = author(); api = build(oSrc, w);
     chk("a teammate's desk draws no line", line(api, w, MATE, listFor(ME), [ROW, OWN_ROW]), "");
@@ -1414,7 +1556,7 @@ function adoptedTests() {
     get: (o, k) => k === Symbol.unscopables ? undefined : k in resetOwn ? resetOwn[k] : k in globalThis ? globalThis[k] : () => undefined, set: (o, k, v) => { resetOwn[k] = v; return true; } });
   let ownLayer = null;
   try {
-    new Function("scope", "with(scope){\n" + ["const E_KEY_RE=", "function eResetKey(", "function eResetClear("].map(d => extractDecl(stSrc, d)).join("\n") + "\nreturn eResetClear;\n}")(resetScope)();
+    new Function("scope", "with(scope){\n" + ["const E_KEY_RE=", "const E_KEPT_KEY=", "function eResetKey(", "function eResetClear("].map(d => extractDecl(stSrc, d)).join("\n") + "\nreturn eResetClear;\n}")(resetScope)();
     ownLayer = new Function(extractDecl(tplSrc, "function ownLayer(") + "\nreturn ownLayer;")();
   } catch (e) { eq("the Reset's two halves slice", e.message, "sliced"); }
   eq("a Reset clears the old set-aside and seen records and keeps the person's own layer, in the app's Reset and the boot guard's",
@@ -2163,6 +2305,7 @@ function deskMarkTests() {
     scheduleDeskBranch: () => {},
     catalogLoaded: () => false,
     storeCatalog: () => true,
+    keepOutgoing: () => true,
     pinned: (c) => c,
     tellTaken: () => {},
     flushLayer: () => {},

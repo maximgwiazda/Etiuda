@@ -2,9 +2,9 @@
 import { activateCatalog, catalogEdited, catalogEditionOlder, catalogMacroCount,
   catalogIntentCount, exportCatalog, isCatalogUpdate, catalogFileName, catalogNameOfFile, pinStoredFrom,
   followRenamedFile, branchFileId, looseOrigin, nameHeldCatalog, deskBranchHolds, sha256Hex,
-  importCatalogHere } from "./catalog-file.js";
+  listKept, keptCatalog, dropKept, putKept, importCatalogHere } from "./catalog-file.js";
 import { catalogLoaded } from "./catalog-boot.js";
-import { E_CATALOG_KEY, E_CATALOG_VERSION, E_CATALOG_REV, catalogStamp, editionNameOf, editionLabel, editionSaid,
+import { E_CATALOG_KEY, catalogStoreRefusal, E_CATALOG_VERSION, E_CATALOG_REV, catalogStamp, editionNameOf, editionLabel, editionSaid,
   eCatalog, eCatalogAccepted, eCatalogSignature, storedCatalog,
   parseCatalogFile, catalogDocOf, eCatalogRefusedNames, eRefuseCatalogFile, eNeedsNewerLine,
   eUnreadableLine, fileReadCode, fileReadLine } from "./catalog.js";
@@ -12,13 +12,13 @@ import { eCatalogFile, eCatalogFiles, eCatalogFolder, eCatalogFolderShort,
   eCatalogIn, eCatalogBuiltIn, eCatalogMtime, eCatalogRing, eCatalogLeads, eHost, eLoadedCatalogFile, wireFolderLink, eOpenedWith,
   eOpenedRefused, eReadCatalogFile, eOnCatalogListing, eBranchIdentity, eNotify, noteCatalogFolderHold, eCatalogAdopted, eOpenCatalogFolder } from "./host.js";
 import { ejectCatalog } from "./local-memory.js";
-import { lsGet, lsSet, nsGet, nsSet } from "./storage.js";
+import { lsGet, lsSet, nsGet, nsSet, eDeskFileShown } from "./storage.js";
 import { tourDueAtBoot, afterTour } from "./tour.js";
 import { doorHolds, whenDoorLowers } from "./signin.js";
 import { placeBubble } from "./bubble.js";
 import { markCut, markCutText } from "./cut-text.js";
 import { cutLeaves, dismissNode, mgReduceMotion, M_MS, E_EASE, E_SPRING } from "./motion.js";
-import { catalogAwaitingLine, catalogCountsLine, fileStamp, t, toast, toastRefusal, uiLang } from "./ui-lang.js";
+import { catalogAwaitingLine, catalogCountsLine, fileStamp, t, toast, toastRefusal, offerUndo, uiLang } from "./ui-lang.js";
 import { esc } from "./esc.js";
 import { cards, wholeThingEmpty } from "./app-state.js";
 import { totalMacroCount } from "./card-counts.js";
@@ -34,7 +34,7 @@ import { editionChanges } from "./edition-changes.js";
 import { editionOfferHtml, openEditionPanel, repaintEditionRows, editionCountWords } from "./edition-panel.js";
 import { editionMarksFrom, keepEditionMarks, putEditionMarksBack, editionSay } from "./edition-marks.js";
 import { closeModal } from "./dialog.js";
-import { focusRingOn } from "./dom.js";
+import { focusRingOn, originOf } from "./dom.js";
 import { deskName, deskKey, deskBase, deskChangeWords, openDeskLook } from "./desk-look.js";
 import { hooks } from "./hooks.js";
 import { catalogTrust, whenTrusted, heldCatalogTrust, heldCatalogSigner, recheckHeldTrust, trustKeyHtml, trustOfferLine,
@@ -183,8 +183,8 @@ function ecFileNameHtml(name,isFile){
   return m ? esc(m[1])+'<span class="ec-ext">'+esc(m[2])+'</span>' : esc(name);
 }
 function ecRowHtml(o){
-  return '<div class="ec-row'+(o.loaded?" is-loaded":"")+'"'+(o.file?' data-ec-file="'+esc(o.file)+'"':'')+'>'
-    +'<span class="ec-name"><span class="ec-title"><b>'+ecFileNameHtml(o.name,!!o.file)+'</b>'+(o.lockHtml||'')+(o.loaded?ecInUseHtml():'')
+  return '<div class="ec-row'+(o.loaded?" is-loaded":"")+'"'+(o.file?' data-ec-file="'+esc(o.file)+'"':'')+(o.kept?' data-ec-kept="'+esc(o.kept)+'"':'')+'>'
+    +'<span class="ec-name"><span class="ec-title"><b>'+ecFileNameHtml(o.name,!!(o.file||o.kept))+'</b>'+(o.lockHtml||'')+(o.loaded?ecInUseHtml():'')
     +(o.newer&&!o.sample?'<span class="ec-tag" title="'+esc(t("Written after the catalog you have"))+'">'
         +esc(t("Newer"))+'</span>':'')+'</span>'
     +(o.copy||'')+(o.extra||'')+'</span>'
@@ -199,6 +199,8 @@ function ecRowHtml(o){
         +esc(t("Save everything loaded now as a catalog file, your edits merged in"))+'"'):'')
     +(o.loaded
       ?ecActHtml("Eject",ICON_EJECT,' data-ec-eject="1"')
+      :o.kept
+      ?ecActHtml("Load",ICON_LOAD,' data-ec-kept-load="'+esc(o.kept)+'"')+ecActHtml("Eject",ICON_EJECT,' data-ec-kept-eject="'+esc(o.kept)+'"')
       :ecActHtml("Load",ICON_LOAD,' data-ec-load="'+esc(o.name)+'" data-ec-at="'+(+o.mtime||0)+'"'))
     +'</span></div>';
 }
@@ -450,7 +452,8 @@ function paintCatalogList(){
           : keptLine, true)
       : "";
     const extraFor=(id,on)=>on ? mineLine : (id && id!==heldId && ownOf(id)) ? ecMineHtml(t("Your edits to it come back when it is loaded again"),false) : "";
-    const parts=adoptedListParts(adopted,me,ownCatalogs(held,files));
+    const kept=listKept();
+    const parts=adoptedListParts(adopted,me,ownCatalogs(held,files,kept));
     const adoptFor=parts.adoptFor;
     const tops=files.map((f,i)=>{
       const on=i===onAt;
@@ -471,6 +474,13 @@ function paintCatalogList(){
         loaded:true, newer:false, ed:loadedEdnHtml(""), cnt:loadedMeta("",true)[1], team:!!(share && share.team), trust:heldCatalogTrust(), print:heldCatalogPrint(), extra:mineLine,
         lockHtml:share.lockHtml, teamHtml:share.teamHtml })});
     }
+    /* A CATALOG KEPT ON THIS DESK, which no folder file holds, is a row like a file's, after the files. */
+    keptShown(kept,heldId,files).forEach(r=>{
+      const c=r.catalog, share=rowShareParts(r.id,String(c.pin||""),content);
+      tops.push({id:r.id, sha:String(c.pin||""), on:false, team:!!share.team, html:ecRowHtml({ name:shownCatalogName(r.from), kept:r.id,
+        ed:ecEdnHtml(editionNameOf({version:c.version, rev:c.rev}),r.at), cnt:esc(keptCounts(c)), extra:extraFor(r.id,false),
+        lockHtml:share.lockHtml, teamHtml:share.teamHtml })});
+    });
     /* Under the catalog each grew from: the row in use, else the edition it grew from, else the newest of that catalog.
        The rest stand at the foot. */
     const under=tops.map(()=>[]), alone=[], named=new Map(), nested=[];
@@ -537,6 +547,10 @@ function paintCatalogList(){
     });
     const out=box.querySelector("button[data-ec-eject]");
     if(out) out.onclick=ejectCatalog;
+    box.querySelectorAll("button[data-ec-kept-load]").forEach(b=>{ b.onclick=()=>loadKept(b.getAttribute("data-ec-kept-load")); });
+    box.querySelectorAll("button[data-ec-kept-eject]").forEach(b=>{
+      b.onclick=()=>ejectKept(b.getAttribute("data-ec-kept-eject"),originOf(b,()=>document.getElementById("catNow")));
+    });
     /* Wired here rather than in the Library, because the row is painted after that dialog has
        finished wiring itself: the host answers the folder asynchronously. */
     const exp=box.querySelector("button[data-ec-export]");
@@ -1052,12 +1066,14 @@ function adoptedMatches(list,me,catalogs){
   });
   return out;
 }
-/* This desk's own catalogs as the matcher reads them: the one in use (or the empty desk's own), then each catalog file in the folder. */
-function ownCatalogs(held,files){
+/* This desk's own catalogs as the matcher reads them: the one in use (or the empty desk's own), each catalog file in the folder, and
+   each catalog kept on this desk. */
+function ownCatalogs(held,files,kept){
   const lo=held ? null : looseOrigin(false);
   const inUse=held ? String(held.id||"") : lo ? lo.id : "";
   const out=inUse ? [{id:inUse, title:shownCatalogName(catalogNameOfFile(catalogFileName()))}] : [];
   (files||[]).forEach(f=>{ if(f && f.id && !f.desk) out.push({id:String(f.id), title:catalogNameOfFile(f.name)}); });
+  (kept||[]).forEach(r=>out.push({id:r.id, title:shownCatalogName(catalogNameOfFile(r.from))}));
   return out;
 }
 function adoptedLead(){
@@ -1073,7 +1089,7 @@ function adoptedFill(line,vals){
 function checkAdopted(all){
   return Promise.all([eCatalogAdopted(),eBranchIdentity(false)]).then(([list,me])=>{
     if(!list.length) return new Set();
-    return new Set(adoptedMatches(list,me,ownCatalogs(storedCatalog(),all)).map(m=>m.catalog));
+    return new Set(adoptedMatches(list,me,ownCatalogs(storedCatalog(),all,listKept())).map(m=>m.catalog));
   }).catch(()=>new Set());
 }
 function ecAdoptLineHtml(html){
@@ -1088,6 +1104,37 @@ function adoptedListParts(adopted,me,own){
   const matches=adoptedMatches(adopted,me,own), lead=adoptedLead();
   const adoptFor=(id,teamRow)=>teamRow ? matches.filter(m=>m.catalog===id).map(m=>adoptedMadeHtml(m.title,lead)).join("") : "";
   return {matches, adoptFor, grouped:matches.length>0};
+}
+/* ---- THE KEPT ROWS: a catalog kept on this desk (catalog-file.js keepOutgoing) has a row under its panel, as a folder file has, with
+   Load and Eject. ---- */
+/* Hidden while it is the catalog in use, whose row the head row is, and while a folder file of its id has a row. */
+function keptShown(kept,heldId,files){
+  return (kept||[]).filter(r=>r.id!==heldId && !(files||[]).some(f=>f && !f.desk && String(f.id||"")===r.id));
+}
+function keptCounts(c){
+  return catalogCountsLine("{CARDS} · {MACROS} · {INTENTS} · {CATEGORIES}",
+    (c.cards||[]).length, catalogMacroCount(c), catalogIntentCount(c), Object.keys(c.categories||{}).length);
+}
+/* LOAD on a kept row is the Load of a file somebody picked: the same bubble, the same take. */
+function loadKept(id){
+  const r=keptCatalog(id);
+  if(!r) return;
+  const c=r.catalog, name=String(r.from||"");
+  const shown=eOfferCatalogDialog(c,{file:name, foundHtml:name ? eFoundHtml(name,"") : "", force:true, asked:true, direct:true,
+    accept:sig=>{ lsSet(E_CATALOG_KEY,sig); return activateCatalog(c,{from:name}); }});
+  if(!shown) toastIfSameCatalog(c);
+}
+/* EJECT on a kept row is Eject's for the catalog in use: the catalog goes from the list, its edits stay, and Undo puts it back. */
+function ejectKept(id,from){
+  const r=dropKept(id);
+  if(!r){ toastRefusal(catalogStoreRefusal(eDeskFileShown())); return false; }
+  paintCatalogList();
+  offerUndo("Catalog ejected",()=>{
+    if(!putKept(r)){ toastRefusal(catalogStoreRefusal(eDeskFileShown())); return false; }
+    paintCatalogList();
+    return true;
+  },null,from);
+  return true;
 }
 /* A group's heading, and its one plain sentence beside it. */
 const EC_GROUP_SENTENCE=new Map([

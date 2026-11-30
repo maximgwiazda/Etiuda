@@ -23,7 +23,7 @@ const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 const MAIN = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 281;
+const EXPECTED = 282;
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-store-shell-"));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -1530,14 +1530,15 @@ async function answerStartNewAccountScene(src) {
   return { ok, detail: brief({ okAns: ans && ans.ok, newStore: !!bStore, ledgerKeys: Object.keys(ledger), deskKeys: Object.keys(deskAfter) }) };
 }
 
-/* (z2c) START TAKES THE LOADED CATALOG ASIDE TOO: the catalog loaded on A's desk is in the set-aside folder's desk.json, gone from the
-   desk's own, and the page is told it went; nothing of it reaches B's store. */
+/* (z2c) START TAKES THE LOADED CATALOG ASIDE TOO: the catalog loaded on A's desk, and the catalogs kept on it that no folder file holds,
+   are in the set-aside folder's desk.json, gone from the desk's own, and the page is told they went; nothing of them reaches B's store. */
 async function answerStartCatalogScene(src) {
   const r = await renewScene(src), T = r.shell.T, w = r.world, UD = r.shell.UD;
   const told = [];
   T.setWindow({ isDestroyed: () => false, webContents: { send: (ch, text) => { if (ch === "etiuda:desk-synced") told.push(JSON.parse(text)); } } });
   const cat = JSON.stringify({ kind: "etiuda-catalog", format: 2, id: "a-loaded", cards: [], note: "A_LOADED_ONLY" });
-  T.patchDesk(JSON.stringify({ eCatalog: cat, eTheme: "dark" }));
+  const keptCats = JSON.stringify({ "a-own": { id: "a-own", at: 1, from: "Own.ec", catalog: { id: "a-own", cards: [], note: "A_KEPT_ONLY" } } });
+  T.patchDesk(JSON.stringify({ eCatalog: cat, eKeptCatalogs: keptCats, eTheme: "dark" }));
   const heldA = T.signinState().held;
   T.signinOutNow();
   seatAnother(T, w, heldA);
@@ -1550,9 +1551,12 @@ async function answerStartCatalogScene(src) {
   let aside = {};
   try { aside = JSON.parse(fs.readFileSync(path.join(ans.folder, "desk.json"), "utf8")).keys || {}; } catch { aside = {}; }
   const toldGone = told.some(k => Object.prototype.hasOwnProperty.call(k, "eCatalog") && k.eCatalog === null);
-  const leaked = w.relay.filter(b => b.indexOf("A_LOADED_ONLY") >= 0).length;
-  const ok = !!ans && ans.ok === true && !("eCatalog" in deskAfter) && aside.eCatalog === cat && toldGone && leaked === 0;
-  return { ok, detail: brief({ okAns: ans && ans.ok, onDesk: "eCatalog" in deskAfter, aside: aside.eCatalog === cat, toldGone, leaked }) };
+  const keptGone = told.some(k => Object.prototype.hasOwnProperty.call(k, "eKeptCatalogs") && k.eKeptCatalogs === null);
+  const leaked = w.relay.filter(b => b.indexOf("A_LOADED_ONLY") >= 0 || b.indexOf("A_KEPT_ONLY") >= 0).length;
+  const ok = !!ans && ans.ok === true && !("eCatalog" in deskAfter) && aside.eCatalog === cat && toldGone && leaked === 0
+    && !("eKeptCatalogs" in deskAfter) && aside.eKeptCatalogs === keptCats && keptGone;
+  return { ok, detail: brief({ okAns: ans && ans.ok, onDesk: "eCatalog" in deskAfter, aside: aside.eCatalog === cat, toldGone, leaked,
+    keptOnDesk: "eKeptCatalogs" in deskAfter, keptAside: aside.eKeptCatalogs === keptCats, keptGone }) };
 }
 
 /* (z2r) START FROM MY ACCOUNT TAKES THE FLOORS ASIDE: the revisions this desk was handed under a signing key, which refuse an older edition
@@ -3456,7 +3460,9 @@ const LEGS = [
   ["x6k", answerStartKeptScene, "a set-aside whose later step fails and whose move back of the catalog, or of the store folder, fails keeps that whole in the set-aside folder, which stays, the log names it, the answer carries it and the button opens it; where every move back succeeds the folder goes"],
   ["x6r", openAfterRestartScene, "after a restart the button's channel opens the desk's single dated folder, or Set aside itself when a second or hand-made dated folder is beside it; all removed it answers gone, and a name of another shape in store.json is ignored"],
   ["x6l", asideLinkScene, "a link under Set aside bearing the name store.json keeps is never opened as the set-aside folder: Open this folder answers gone; a real folder of that name is opened"],
-  ["z2c", answerStartCatalogScene, "Start from my account takes the loaded catalog aside with the rest: in the set-aside desk.json, gone from the desk's, the page told, nothing of it in B's store"],
+  /* MOVED with the kept catalogs: the sentence was "Start from my account takes the loaded catalog aside with the rest: in the set-aside
+     desk.json, gone from the desk's, the page told, nothing of it in B's store". */
+  ["z2c", answerStartCatalogScene, "Start from my account takes the loaded catalog and the kept catalogs aside with the rest: in the set-aside desk.json, gone from the desk's, the page told, nothing of them in B's store"],
   ["z2r", answerStartFloorsScene, "Start from my account takes the floors that refuse an older edition aside with the desk, kept in the set-aside desk.json, so the next account's own edition is not refused; a team lead's floor stays; It is mine keeps them all"],
   ["z5", refreshLostScene, "a look after the refresh token was lost says signing in is refused, not the organisation's refusal, and arms no retry; a revoked certificate, once the store certificate has ended, says the same, not a lapse"],
   ["z14", rowToldScene, "a merge keeping a version tells the page; a renewal that lost its refresh token reads as a refused sign-in; the first of two overlapping looks ending leaves the row saying a look runs"],
@@ -3611,6 +3617,7 @@ const PLANTS = [
   ["x6r", swap(".test(d.aside) ? d.aside : \"\" }; /* plant:store-aside-name */", ".test(d.aside) || ok && typeof d.aside === \"string\" ? d.aside : \"\" }; /* plant:store-aside-name */"), "any name in store.json read as the set-aside folder's"],
   ["x6l", swap("    try { return fs.lstatSync(path.join(root, n)).isDirectory(); } catch { return false; } /* plant:aside-lstat */", "    try { return fs.statSync(path.join(root, n)).isDirectory(); } catch { return false; } /* plant:aside-lstat */"), "the dated folder judged by a stat that follows a link, so a link named like it is opened as it"],
   ["z2c", swap("    if (Object.prototype.hasOwnProperty.call(deskKeys || {}, \"eCatalog\")) clear.eCatalog = null; /* plant:aside-catalog */\n", ""), "the loaded catalog left on the desk for the next account"],
+  ["z2c", swap("    if (Object.prototype.hasOwnProperty.call(deskKeys || {}, \"eKeptCatalogs\")) clear.eKeptCatalogs = null; /* plant:aside-kept-catalogs */\n", ""), "the kept catalogs left on the desk for the next account"],
   ["z14", swap("      if (kept !== storeKeptTold) { storeKeptTold = kept; tellStore(); } /* plant:kept-told */", "      /* plant:kept-told */"), "a merge that keeps a version tells the page nothing"],
   ["z14", swap("(!!held.said || held.ask === true || signinRevokedHas(", "(!!held.said || signinRevokedHas("), "a lost refresh token read as nothing wrong"],
   ["z2r", swap("if (!leads.has(pub)) { delete catalogRevs[id][pub]; floors = true; } /* plant:aside-floors */", "if (false) { delete catalogRevs[id][pub]; floors = true; } /* plant:aside-floors */"), "the floors kept on the desk, so the next account's own edition is refused"],

@@ -7,8 +7,10 @@ import { hooks } from "./hooks.js";
    take a neighbouring page's keys with it. The boot script in the template carries the same
    shape as a literal, because it shares nothing with this file. */
 const E_KEY_RE=/^e(?:[A-Z]|[0-9a-z]+~)/;
+/* The catalogs kept on this desk that no folder file holds (catalog-file.js keepOutgoing): a Reset leaves them, as it leaves a folder's files. */
+const E_KEPT_KEY="eKeptCatalogs";
 /* Whether a Reset clears this key. */
-function eResetKey(k){ return E_KEY_RE.test(k); }
+function eResetKey(k){ return E_KEY_RE.test(k) && k!==E_KEPT_KEY; } /* plant:kept-survives-reset */
 /* THE CATALOG'S ID, NEVER ITS SHAPE. Seeding this on the
    card/intent/category counts meant every edition that added a single card moved every agent
    to a fresh namespace, and their own cards, stars and ordering went with it - invisibly,
@@ -398,6 +400,7 @@ export {
   eNsFor,
   E_NS,
   E_KEY_RE,
+  E_KEPT_KEY,
   eResetKey,
   E_LS_OK,
   E_SS_OK

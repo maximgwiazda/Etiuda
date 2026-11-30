@@ -2,7 +2,7 @@ import { splitPartsRaw } from "./card-model.js";
 import { cardFieldKey } from "./card-fields.js";
 import { cardOrderTouched, cardOrderIsBase, cardOrderIdx } from "./card-order.js";
 import { ALWAYS_CATS } from "./cat-roles.js";
-import { storedCatalog, storeCatalog, parseCatalogFile, eUnreadableLine, fileReadCode, fileReadLine, catalogDocOf, eCatalogSignature, eCatalog } from "./catalog.js";
+import { storedCatalog, storeCatalog, catalogStoreRefusal, parseCatalogFile, eUnreadableLine, fileReadCode, fileReadLine, catalogDocOf, eCatalogSignature, eCatalog } from "./catalog.js";
 import { catalogLoaded } from "./catalog-boot.js";
 import { agentName } from "./agent.js";
 import { catalogToV2, v2SignedBytes, v2CatKey } from "./catalog-v2.js";
@@ -12,7 +12,7 @@ import { CAT_LABELS_PL, CAT_LABELS_BY_LANG } from "./icons.js";
 import { fill } from "./intent-text.js";
 import { cardToExportPlain } from "./macros-json.js";
 import { FACTS, normWhoList } from "./stock.js";
-import { E_NS, lsGet, lsSet, ssGet, ssSet, ssDel, nsGet, nsSet, nsDel, LAYER_KEYS, layerNsOf, eLayer, eLayers, lyGet, lySet, lyDel, eDeskHome, eHomeless } from "./storage.js";
+import { E_NS, E_KEPT_KEY, eDeskFileShown, lsGet, lsSet, ssGet, ssSet, ssDel, nsGet, nsSet, nsDel, LAYER_KEYS, layerNsOf, eLayer, eLayers, lyGet, lySet, lyDel, eDeskHome, eHomeless } from "./storage.js";
 import { cutLeaves, dismissNode } from "./motion.js";
 import { esc } from "./esc.js";
 import { newCatalogId } from "./ids.js";
@@ -510,6 +510,8 @@ function takeCatalog(c,opts){
   const same=catalogLoaded() && layerNsOf(c)===eLayer();
   const loose=!catalogLoaded();
   flushLayer();
+  /* A CATALOG NO FOLDER FILE HOLDS stays loadable once another takes its place; one that cannot be kept stops the take, nothing changed. */
+  if(!same && !keepOutgoing()){ toastRefusal(catalogStoreRefusal(eDeskFileShown())); return false; } /* plant:kept-refuse */
   /* THE CATALOG LANDS BEFORE ANYTHING IS PRUNED FOR IT: a catalog that could not be written must
      leave the one loaded standing over its own stars, hides and order. */
   const kept=pinned(c);
@@ -596,6 +598,53 @@ function takeCatalog(c,opts){
     else dropDeskMark();
   }catch(e){}
   return true;
+}
+/* ---- A CATALOG NO FOLDER FILE HOLDS keeps its body when another catalog takes its place, edited or not, so a row loads it again
+   with the edits its layer kept: one record per catalog id, in the desk's own store, which no teammate, relay or sync reads. ---- */
+const KEPT_KEY=E_KEPT_KEY;
+/* The whole store as an object, or null where what is held cannot be read: a store that cannot be read is never written over. */
+function keptStore(){
+  try{
+    const v=JSON.parse(lsGet(KEPT_KEY)||"{}");
+    return (v && typeof v==="object" && !Array.isArray(v)) ? v : null;
+  }catch(e){ return null; }
+}
+/* CHECKED, NOT ATTEMPTED: the value is read back, because a write that reports success and is not there is the failure that lies cheapest. */
+function keptWrite(all){
+  const s=JSON.stringify(all);
+  return lsSet(KEPT_KEY,s,true) && lsGet(KEPT_KEY)===s;
+}
+/* The catalog in use, kept before another takes its place: true where nothing needs keeping or it is kept, false where it could not be. */
+function keepOutgoing(){
+  const held=storedCatalog(), id=held ? String(held.id||"") : "";
+  if(!id || nsGet("CatalogFile")) return true; /* plant:kept-decide */
+  const all=keptStore();
+  if(!all) return false;
+  all[id]={id:id, at:Date.now(), catalog:held, from:String(nsGet("CatalogFrom")||"")};
+  return keptWrite(all);
+}
+/** The kept catalogs, oldest first. */
+function listKept(){
+  const all=keptStore()||{};
+  return Object.keys(all).map(k=>all[k]).filter(r=>r && r.catalog && typeof r.catalog==="object" && Array.isArray(r.catalog.cards))
+    .map(r=>({id:String(r.id||""), at:+r.at||0, from:String(r.from||""), catalog:r.catalog})).filter(r=>r.id).sort((a,b)=>a.at-b.at);
+}
+function keptCatalog(id){
+  const all=keptStore(), r=all && all[id];
+  return r && r.catalog && typeof r.catalog==="object" ? r : null;
+}
+/** Takes a kept catalog off the list, its edits left where they are: the record, for an Undo, or null where it could not be taken. */
+function dropKept(id){
+  const all=keptStore(), r=all && all[id];
+  if(!r) return null;
+  delete all[id];
+  return keptWrite(all) ? r : null;
+}
+function putKept(r){
+  const all=keptStore();
+  if(!all || !r || !r.id) return false;
+  all[r.id]=r;
+  return keptWrite(all);
 }
 /** True while the sample is still, word for word, the one that shipped. The test is
  *  "would an export differ from the sample?" - edits, additions, deletions, renames,
@@ -1122,6 +1171,10 @@ export {
   catalogEditionOlder,
   todayEdition,
   activateCatalog,
+  listKept,
+  keptCatalog,
+  dropKept,
+  putKept,
   askLoose,
   catalogEdited,
   sampleUntouched,
