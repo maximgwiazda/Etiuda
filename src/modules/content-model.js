@@ -3,6 +3,12 @@
    ordinary catalog content. A catalog replaces this wholesale; do not add content here. */
 const STARTER_CATS=Object.freeze({gen:"General"});
 const CATS=Object.assign({},STARTER_CATS);
+/* TRUE FROM THE EMPTY DESK UNTIL A CATALOG BRINGS CATEGORIES OF ITS OWN. While it holds, the one category is the engine's
+   own word and is drawn in the interface's language; after, every category is somebody's own wording and is drawn as
+   written. A function, because an imported binding cannot be assigned. */
+let STARTER_DESK=true;
+function starterDesk(){ return STARTER_DESK; }
+function setStarterDesk(v){ STARTER_DESK=!!v; }
 
 // The one canonical intent list. Index-aligned: picking a clause also points at its
 // category, and both "Intent confirmed" cards share these exact arrays.
@@ -131,6 +137,7 @@ function commentLang(){
 function resetContent(){
   Object.keys(CATS).forEach(k=>{ delete CATS[k]; });
   Object.assign(CATS,STARTER_CATS);
+  STARTER_DESK=true;
   setContentLangs([]);
   Object.keys(SW_STORE).forEach(k=>{ if(BUILT_IN_KEYS.indexOf(k)<0) delete SW_STORE[k]; else SW_STORE[k].length=0; });
   SW_IDS.length=0;
@@ -160,7 +167,7 @@ export {
   commentLang,
   setIntentIds,
   resetContent,
-  STARTER_CATS,
+  STARTER_CATS, starterDesk, setStarterDesk,
   CATS,
   SW_IDS,
   setTagDates,

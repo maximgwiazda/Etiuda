@@ -1,10 +1,10 @@
 import { refreshCatRoles } from "./cat-roles.js";
-import { CATS, CONTENT_LANGS } from "./content-model.js";
+import { CATS, CONTENT_LANGS, STARTER_CATS, starterDesk } from "./content-model.js";
 import { CAT_LABELS_BY_LANG } from "./icons.js";
 import { v2CatKey } from "./catalog-v2.js";
 import { BASE_CATS, pack, savePack, packSnapshot, packUndoFor } from "./pack.js";
 import { lyGet, lySet } from "./storage.js";
-import { uiLang, toast, offerUndo } from "./ui-lang.js";
+import { uiLang, t, toast, offerUndo } from "./ui-lang.js";
 import { cardCounts, setCatOrder, catOrder, setCats, cats } from "./app-state.js";
 import { hooks } from "./hooks.js";
 import { originAmong } from "./dom.js";
@@ -38,10 +38,14 @@ function applyCatsToGlobal(){
      it, the catalog's, the user's primary rename, the canonical. The primary: rename, then
      canonical. A primary name stands in only because nothing in that language was offered. */
   const primary=CONTENT_LANGS[0]||"en", u=uiLang(), bag=u!==primary?catPackKey(u,primary):"";
+  /* THE EMPTY DESK'S STARTER is the engine's own word, so it is drawn in the interface's language; the key stays
+     "gen" and BASE_CATS keeps the canonical name. Once a catalog brings categories, its "General" is its own
+     and is never translated here. */
+  const starter=starterDesk();
   Object.keys(BASE_CATS).forEach(k=>{
     if(gone.has(k)) return;
     CATS[k]=(bag && ((pack[bag]&&pack[bag][k]) || catCatalogLabel(u,k)))
-            || pack.catLabels[k] || BASE_CATS[k];
+            || pack.catLabels[k] || (starter && BASE_CATS[k]===STARTER_CATS[k] ? t(BASE_CATS[k]) : BASE_CATS[k]); /* plant:starter-label */
   });
   Object.keys(pack.customCats||{}).forEach(k=>{
     if(gone.has(k)) return;

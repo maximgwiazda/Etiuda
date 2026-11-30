@@ -6010,11 +6010,20 @@ What is typed here stays in this browser.`;
     setCommentLang: () => setCommentLang,
     setContentLangs: () => setContentLangs,
     setIntentIds: () => setIntentIds,
+    setStarterDesk: () => setStarterDesk,
     setTagDates: () => setTagDates,
+    starterDesk: () => starterDesk,
     tagChangedAt: () => tagChangedAt
   });
   var STARTER_CATS = Object.freeze({ gen: "General" });
   var CATS = Object.assign({}, STARTER_CATS);
+  var STARTER_DESK = true;
+  function starterDesk() {
+    return STARTER_DESK;
+  }
+  function setStarterDesk(v) {
+    STARTER_DESK = !!v;
+  }
   var SW_EN = [];
   var SW_IDS = [];
   function setIntentIds(ids) {
@@ -6098,6 +6107,7 @@ What is typed here stays in this browser.`;
       delete CATS[k];
     });
     Object.assign(CATS, STARTER_CATS);
+    STARTER_DESK = true;
     setContentLangs([]);
     Object.keys(SW_STORE).forEach((k) => {
       if (BUILT_IN_KEYS.indexOf(k) < 0) delete SW_STORE[k];
@@ -12936,9 +12946,10 @@ What is typed here stays in this browser.`;
       if (gone.has(k) || !BASE_CATS[k] && !(pack.customCats && pack.customCats[k])) delete CATS[k];
     });
     const primary = CONTENT_LANGS[0] || "en", u = uiLang(), bag = u !== primary ? catPackKey(u, primary) : "";
+    const starter = starterDesk();
     Object.keys(BASE_CATS).forEach((k) => {
       if (gone.has(k)) return;
-      CATS[k] = bag && (pack[bag] && pack[bag][k] || catCatalogLabel(u, k)) || pack.catLabels[k] || BASE_CATS[k];
+      CATS[k] = bag && (pack[bag] && pack[bag][k] || catCatalogLabel(u, k)) || pack.catLabels[k] || (starter && BASE_CATS[k] === STARTER_CATS[k] ? t(BASE_CATS[k]) : BASE_CATS[k]);
     });
     Object.keys(pack.customCats || {}).forEach((k) => {
       if (gone.has(k)) return;
@@ -17108,6 +17119,7 @@ What is typed here stays in this browser.`;
         CATS[k] = c.categories[k];
         BASE_CATS[k] = c.categories[k];
       });
+      setStarterDesk(false);
     }
     const byLang = {};
     const cLangs = catalogLangs(c);

@@ -9,17 +9,24 @@
  *       a tour that promises "refund" and lands on "refund for a broken piece" teaches a pick the reader did not
  *       ask for. Chrome, headless, no window; the engine is built from the tree and the sample is the one that ships.
  *
+ * fh36 The empty desk has one starter category, key "gen", and its label is drawn in the interface's language: the
+ *       Polish desk shows the word the desk already has for it, never "General". Once a catalog speaks, the
+ *       catalog's own label is its own and is not translated by the engine.
+ *
  * Every check has a control that shows it can see the fault, and a plant (the tour's own line put back as it was,
  * in a scratch copy of the tree, rebuilt) that turns it red. Exit code is the number of failed checks.
  *
  * NO CONTENT. The only catalog is the sample the tree ships.
  */
+process.removeAllListeners("warning");
+process.on("warning", () => {});
+
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { plantsTree, dropPlantsTree } from "./plants-tree.mjs";
 
 const require = createRequire(import.meta.url);
@@ -155,14 +162,67 @@ async function fh31() {
 
 if (want("fh31")) { EXPECTED += 4; await fh31(); }
 
+/* ---- fh36 ---------------------------------------------------------------------------------------------------------------------------- */
+/* The real modules through node's own loader, no bundle and no DOM, the smallest set of globals that lets them load. */
+const MODDIR = path.join(ROOT, "src", "modules");
+const MOD = (n) => pathToFileURL(path.join(MODDIR, n)).href;
+let modulesReady = false;
+async function modules() {
+  if (!modulesReady) {
+    globalThis.window = globalThis.window || { innerWidth: 1280, innerHeight: 800 };
+    globalThis.requestAnimationFrame = globalThis.requestAnimationFrame || ((fn) => setTimeout(fn, 0));
+    globalThis.cancelAnimationFrame = globalThis.cancelAnimationFrame || ((id) => clearTimeout(id));
+    /* THE SYSTEM'S LANGUAGE IS PINNED, because the interface follows it where nothing is stored and node answers with this machine's own. */
+    Object.defineProperty(globalThis, "navigator", { configurable: true, value: { language: "en-US", languages: ["en-US"] } });
+    modulesReady = true;
+  }
+  const [ST, CM, PK, CS, HK, CAT] = await Promise.all(["storage.js", "content-model.js", "pack.js", "cat-set.js", "hooks.js", "catalog.js"].map((n) => import(MOD(n))));
+  return { ST, CM, PK, CS, HK, CAT };
+}
+
+async function fh36() {
+  const { ST, CM, PK, CS, HK, CAT } = await modules();
+  const hadHooks = Object.assign({}, HK.hooks), hadCats = Object.assign({}, CM.CATS), hadBase = Object.assign({}, PK.BASE_CATS), hadLangs = CM.CONTENT_LANGS.slice();
+  HK.hooks.syncSampleMark = HK.hooks.syncSampleMark || (() => {});
+  const labelIn = (ui, { catalog }) => {
+    ST.lsSet("eUiLang", ui);
+    CM.resetContent();                                     /* the empty desk, as every restart applies it before its catalog */
+    Object.keys(PK.BASE_CATS).forEach((k) => { delete PK.BASE_CATS[k]; });
+    Object.assign(PK.BASE_CATS, CM.CATS);
+    if (catalog) CAT.eApplyCatalog({ categories: { gen: "General" }, langs: [{ code: "en" }, { code: "pl" }] });   /* a catalog speaks: the real path, and its categories are its own words */
+    CS.applyCatsToGlobal();
+    return { gen: CM.CATS.gen, keys: Object.keys(CM.CATS).join(","), base: PK.BASE_CATS.gen };
+  };
+  try {
+    const pl = labelIn("pl", { catalog: false }), en = labelIn("en", { catalog: false });
+    check(pl.gen === "Ogólne" && pl.keys === "gen" && pl.base === "General",
+      "fh36 (pl) the empty desk's starter category reads \"Ogólne\", its key is still \"gen\" and its canonical name is still \"General\"", pl);
+    check(en.gen === "General" && en.keys === "gen", "fh36 (en) the same desk in English reads \"General\"", en);
+    /* CONTROL: a catalog's own category named "General" is the catalog's word, and the engine translates nothing a person wrote. */
+    const own = labelIn("pl", { catalog: true });
+    check(own.gen === "General", "fh36c CONTROL: with a catalog speaking, its own \"General\" stays as written in the Polish desk", own);
+  } finally {
+    ST.lsDel("eUiLang"); CM.setStarterDesk(true);
+    Object.keys(CM.CATS).forEach((k) => { delete CM.CATS[k]; }); Object.assign(CM.CATS, hadCats);
+    Object.keys(PK.BASE_CATS).forEach((k) => { delete PK.BASE_CATS[k]; }); Object.assign(PK.BASE_CATS, hadBase);
+    CM.setContentLangs(hadLangs);
+    Object.keys(HK.hooks).forEach((k) => { if (!(k in hadHooks)) delete HK.hooks[k]; });
+  }
+}
+
+if (want("fh36")) { EXPECTED += 3; await fh36(); }
+
 /* ---- plants: the deciding line put back as it was, in a scratch copy, and the check named red -------------------------------------------- */
 const PLANTS = [
   { name: "tour-search-word", leg: "fh31", rel: "src/modules/tour.js", build: true,
     line: "    body:\"A word near what the customer means, such as 'refund', is enough: the intents on the left rank themselves and the cards narrow to match, in both languages. <kbd>Enter</kbd> picks the marked intent, and <kbd>Esc</kbd> clears the box.\"," },
+  { name: "starter-label", leg: "fh36", rel: "src/modules/cat-set.js", build: false,
+    line: "            || pack.catLabels[k] || BASE_CATS[k];" },
 ];
-if (PLANTS_OFF) {
+if (ONLY) { /* one check, run by a plant's scratch copy */ }
+else if (PLANTS_OFF) {
   PLANTS.forEach((p) => { console.log("  NOT RUN plant:" + p.name + " turns " + p.leg + " red (ETIUDA_PLANTS=off)"); asserted++; });
-} else if (!ONLY) {
+} else {
   let copy = null;
   try {
     copy = plantsTree(ROOT, "first-hour");
