@@ -48,7 +48,7 @@ const SETTINGS = fs.readFileSync(path.join(ROOT, "src", "modules", "settings.js"
 const PRELOAD = fs.readFileSync(path.join(ROOT, "shell", "preload.js"), "utf8");
 const PAGE = (() => { try { return fs.readFileSync(path.join(ROOT, "src", "modules", "signin.js"), "utf8"); } catch { return ""; } })();
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const PLANTS = 347; /* 343 less dsp31, retired with the folder request (P2), and dsgp14, with the browser's watched file; dsp6g and dsp5k1-5 added */
+const PLANTS = 353; /* 343 less dsp31, retired with the folder request (P2), and dsgp14, with the browser's watched file; dsp6g and dsp5k1-11 added */
 /* The floor: every check below runs, or the file says it did not complete. */
 /* The trace and the declined consent (dt): their legs and plants, counted apart. */
 const TRACE_CHECKS = 6, TRACE_PLANTS = 6;
@@ -2857,6 +2857,18 @@ CASES.outOwedView = (s, swap) => {
    here; a token whose expiry is not after its issue is still refused. */
 const STALE_EN = ["This computer's clock is more than five minutes out, so the sign-in service did not take the request.", "Nothing changed. Once the clock is right, try again."];
 const STALE_PL = ["Zegar tego komputera różni się o ponad pięć minut, więc usługa logowania nie przyjęła prośby.", "Nic nie zmieniono. Gdy zegar będzie ustawiony dobrze, można spróbować ponownie."];
+/* store/grant's reader sits outside the section, read alone; `swap` [from, to] for a plant. */
+function grantReader(swap) {
+  let text = decl(MAIN, "function storeGrantAnswer(");
+  if (swap) { if (text.split(swap[0]).length !== 2) throw new Error("plant anchor not in the slice once: " + swap[0]); text = text.replace(swap[0], swap[1]); }
+  return new Function("Buffer", text + "\nreturn storeGrantAnswer;")(Buffer);
+}
+/* Settings evaluated with `swap` in place, for a plant on Account's own lines. */
+async function settingsWith(swap) {
+  const src = fs.readFileSync(path.join(ROOT, "src", "modules", "settings.js"), "utf8"), dir = pathToFileURL(path.join(ROOT, "src", "modules")).href + "/";
+  if (src.split(swap[0]).length !== 2) throw new Error("plant anchor not in settings.js once: " + swap[0]);
+  return import("data:text/javascript;base64," + Buffer.from(src.replace(swap[0], swap[1]).replace(/from "\.\//g, 'from "' + dir)).toString("base64"));
+}
 const STALE_RENEW_EN = "It renews by itself once this computer's clock is right; the clock is more than five minutes out.";
 CASES.clockStale = async (s, page) => {
   const pg = page || P;
@@ -2865,8 +2877,7 @@ CASES.clockStale = async (s, page) => {
   const seat = s.signinAnswer(stale, DESK_KEY), held = s.signinSettle(heldOf(), seat, NOW);
   const inv = { lead: { name: "Lead" }, team: "t-1" }, before = { invited: [inv] };
   const join = s.signinJoinOf(stale), kept = s.signinJoinSettle(before, 0, join), refusedJoin = s.signinJoinSettle(before, 0, s.signinJoinOf(other));
-  /* store/grant's reader sits outside the section, read alone. */
-  const grant = new Function("Buffer", decl(MAIN, "function storeGrantAnswer(") + "\nreturn storeGrantAnswer;")(Buffer)(stale, DESK_KEY);
+  const grant = grantReader()(stale, DESK_KEY);
   const outIo = res => ({ sign: signWith(signKey), serviceAsk: async () => res });
   const out = await s.signoutAsk(outIo(stale), DESK_KEY, () => NOW), outOk = await s.signoutAsk(outIo(answer({ ok: true })), DESK_KEY, () => NOW), outNo = await s.signoutAsk(outIo(other), DESK_KEY, () => NOW);
   const mine = serviceNonce(DESK_KEY, "1".repeat(64));
@@ -2883,8 +2894,9 @@ CASES.clockStale = async (s, page) => {
   try { pl = pg.signinSay("stale", pg.signinRead({ offered: ["microsoft"] })); } finally { storage.lsSet("eUiLang", "en"); }
   const first = pg.signinSay("stale", pg.signinRead({ offered: ["microsoft"] })), told = pg.signinTold(pg.signinRead(Object.assign({}, base, { refused: "stale" })));
   const pressed = door({ said: "stale" });
+  const joinSaid = String(pg.signinJoinRefusedHtml("stale")).replace(/&#39;/g, "'"), syncSaid = pg.syncLine({ line: "refused", why: "stale" }, "microsoft");
   const page1 = sayIs(first, STALE_EN) && sayIs(pl, STALE_PL) && !!told && told.say[0] === STALE_RENEW_EN && told.acts.some(a => a.act === "check")
-    && sayIs(pressed.say, SAY_PRESSED(STALE_EN[0])) && pg.signinRead({ offered: ["microsoft"], outOwed: true, outStale: true }).outStale === true
+    && sayIs(pressed.say, SAY_PRESSED(STALE_EN[0])) && joinSaid.indexOf(STALE_EN[0] + " " + STALE_EN[1]) >= 0 && syncSaid.indexOf("this computer's clock is more than five minutes out") >= 0 && pg.signinRead({ offered: ["microsoft"], outOwed: true, outStale: true }).outStale === true
     && pg.signinRead({ offered: ["microsoft"], signedIn: "microsoft", outOwed: true, outStale: true }).outStale === false;
   if (page) return readers && page1;
   const owed = textOf(await acctOf({ offered: ["microsoft"], outOwed: true, outStale: true }));
@@ -6468,6 +6480,22 @@ if (!PLANTS_OFF) {
     const r = await plantRed(async () => CASES[name](S, await pageWith(swap)));
     check(r.red, id + " plant " + swap[0].replace(/\s+/g, " ").trim().slice(0, 50) + " turns " + name + " red" + said(r));
   };
+  await plant("dsp5k11", ["  if (res.status === 403 && j && j.reason === \"stale\") return \"stale\"; /* plant:join-stale */", ""], "clockStale");
+  await plantPage("dsp5k6", ["    case \"stale\": /* plant:stale-say */", "    case \"stale-no\":"], "clockStale");
+  await plantPage("dsp5k7", ["  if(k===\"stale\") return '<p class=\"sgn-cap sgn-join-no\" role=\"status\">'", "  if(false) return '<p class=\"sgn-cap sgn-join-no\" role=\"status\">'"], "clockStale");
+  await plantPage("dsp5k8", ["  if(why===\"stale\") return t(", "  if(false) return t("], "clockStale");
+  {
+    const stale = { status: 403, bytes: Buffer.from(JSON.stringify({ ok: false, reason: "stale" })) };
+    let red = false;
+    try { red = grantReader(["|| j.reason === \"stale\")) return { why: j.reason }; /* plant:grant-stale */", ")) return { why: j.reason };"])(stale, DESK_KEY).why !== "stale"; } catch { red = false; }
+    check(red, "dsp5k9 plant store/grant's stale read as unreached turns clockStale's grant reader red");
+    let red2 = false;
+    try {
+      const SET = await settingsWith(["esc(v.outStale ? t(", "esc(false ? t("]);
+      red2 = textOf(await acctOf({ offered: ["microsoft"], outOwed: true, outStale: true }, null, SET)).indexOf("freed by itself once this computer's clock is right") < 0;
+    } catch { red2 = false; }
+    check(red2, "dsp5k10 plant the owed sign-out's clock line dropped turns clockStale's Account red");
+  }
   await plantPage("dsp5k5", ["  if(r===\"stale\") return {kind:\"renewal\"", "  if(false) return {kind:\"renewal\""], "clockStale");
   await plantPage("dsp81", ["function signinNoSeat(v){ return v.refused===\"waiting\" || v.refused===\"full\"; } /* plant:no-seat */",
     "function signinNoSeat(v){ return v.refused===\"full\"; }"], "waitPage");
