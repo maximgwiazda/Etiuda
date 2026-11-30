@@ -916,7 +916,9 @@ function paintSigninPanel(){
   if(!signinOpen) return;
   const d=signinChoosing && !signinV.busy ? signinDoor(Object.assign({}, signinV, {signedIn:"", said:""})) : signinDoor(signinV);
   if(!d){ closeSigninPanel(); return; }
-  const html=signinPanelHtml(d);
+  /* Its one act, where it has only one, is the bubble's primary, as the Join bubble's is. */
+  const lone=d.acts && d.acts.length===1 && d.acts[0].act==="account" && !d.acts[0].solid;
+  const html=signinPanelHtml(lone ? Object.assign({}, d, {acts:[Object.assign({}, d.acts[0], {solid:true})]}) : d);
   if(signinBub && signinBub.wrap.isConnected){
     signinBub.wrap.dataset.moment=d.moment;
     signinBub.wrap.innerHTML=html;

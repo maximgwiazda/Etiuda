@@ -14,6 +14,8 @@
  *   dc3 the way on, focused from the keyboard, is still filled, and the page's own 2px outline is drawn round it
  *   dc4 the way out stands 22px under the quiet presses, over a 1px rule with 18px of padding
  *   dc5 the offline box is a row: an 18px crossed-signal glyph at 70% opacity beside its words
+ *   dc8 the account bubble opened by the account button, its one act Account settings is the bubble's primary: white, its words the
+ *       bubble's own fill (was: nothing read it; it drew as the darker secondary)
  *   dc6 state 4's panel is two rows: Check now and Buy side by side 8px apart, inside the panel, Account settings
  *       under them; in English and in Polish
  *
@@ -37,7 +39,7 @@ const puppeteer = require("puppeteer-core");
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const MOD_DIR = pathToFileURL(path.join(ROOT, "src", "modules")).href + "/";
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const CHECKS = 7, PLANTS = 8;
+const CHECKS = 8, PLANTS = 9;
 const EXPECTED = CHECKS + (PLANTS_OFF ? 0 : PLANTS);
 
 const PRIO = E.belowNormal();
@@ -107,16 +109,26 @@ function lab(enginePath) {
 }
 const SEED_CATALOG = fs.readFileSync(path.join(E.ROOT, "shell", "sample-catalog.ec"), "utf8");
 let browser = null;
-async function boot(dir) {
+let bootedDir = null;
+async function boot(dir, team) {
+  bootedDir = dir;
   const page = await browser.newPage();
   await page.setViewport({ width: 1280, height: 900, deviceScaleFactor: 1 });
+  /* A team whose lead is named, answered as the shell answers it, so the signed-in panel has Account settings alone. */
+  if (team) await page.evaluateOnNewDocument(() => {
+    const lead = { team: "North quay", print: "e5c80a17b2e4d856", admitted: true, seen: true, lead: "Ewa", folder: "S:\\teams\\north-quay" };
+    const state = { sealed: null, join: null, leads: [lead], share: { team: "North quay", inbox: 0, teammates: [{ id: "d2", name: "Jan" }] } };
+    window.E_HOST = { teamJoin: async (op) => op === "content" ? { team: "North quay", told: true, private: [], listed: [] }
+      : op === "leads" ? { leads: state.leads } : op === "share-inbox" ? { ok: true, items: [] } : state,
+      branchIdentity: async () => ({ id: "b1", key: "k", box: "x" }), writeBranch: async () => ({ ok: true }), branchReach: () => true };
+  });
   await page.evaluateOnNewDocument(() => {
     try {
       for (const [k, v] of [["eTourDone_v3", "1"], ["eTourInvite_v3", "1"], ["eFirstSigninSeen", "1"], ["eAgent", "Bench Agent"],
         ["eNameAsked", "1"], ["eTheme", "light"], ["eRail", "1"]]) localStorage.setItem(k, v);
     } catch (e) {}
   });
-  await seatPage(page);
+  await seatPage(page, team ? { overrides: { holding: null } } : undefined);
   await E.seedCatalog(page, SEED_CATALOG);
   await page.goto("file:///" + path.join(dir, "etiuda.html").replace(/\\/g, "/"), { waitUntil: "load", timeout: 60000 });
   await page.waitForFunction(() => !!document.getElementById("ecYes") || document.querySelectorAll("#list .card").length > 0, { timeout: 30000 });
@@ -199,6 +211,18 @@ async function measure(page) {
   });
   await page.evaluate(() => { const f = document.getElementById("firstSignin"); f.innerHTML = ""; f.hidden = true; document.body.classList.remove("e-first-signin"); });
 
+  /* The account bubble as the account button opens it: its one act, Account settings. */
+  const teamPage = await boot(bootedDir, true);
+  await teamPage.evaluate(() => { document.getElementById("signinBtn").click(); });
+  await sleep(500);
+  out.lone = await teamPage.evaluate(() => {
+    const b = document.querySelector("#signinPanel .sgn-acts .btn");
+    if (!b) return null;
+    const c = getComputedStyle(b);
+    return { n: document.querySelectorAll("#signinPanel .sgn-acts .btn").length, bg: c.backgroundColor, color: c.color, primary: b.classList.contains("primary") };
+  });
+  await teamPage.close();
+
   /* The panel, state 4, in each language. */
   out.panel = [];
   for (const lang of ["en", "pl"]) {
@@ -246,6 +270,7 @@ function readChecks(m) {
       && m.off.before && m.off.sameRow,
     dc6: panels.length === 2 && panels.every(p => p.rows && p.rows.n === 2 && p.rows.sameTop && near(p.rows.gap, 8, 0.5) && p.rows.inside
       && p.rows.below && p.rows.restN === 1),
+    dc8: !!m.lone && m.lone.n === 1 && m.lone.primary && onBubble(m.lone, m.bub),
   };
 }
 
@@ -255,9 +280,10 @@ const DESCR = {
   dc3: "the way on, focused from the keyboard, is still filled and wears the page's own 2px outline",
   dc4: "the way out stands 22px under the quiet presses, over a 1px rule with 18px of padding",
   dc5: "the offline box is a flex row: an 18px glyph at 70% opacity beside its words",
+  dc8: "the account bubble's one act, Account settings, is the bubble's white primary with the bubble's words",
   dc6: "state 4's panel is two rows: Check now and Buy 8px apart inside the panel, Account settings under them, in both languages",
 };
-const ORDER = ["dc1", "dc2", "dc3", "dc4", "dc5", "dc6"];
+const ORDER = ["dc1", "dc2", "dc3", "dc4", "dc5", "dc6", "dc8"];
 
 const scratch = [];
 try {
@@ -280,6 +306,7 @@ try {
       ["dcp5", "dc5", ".door-off-glyph{flex:none;margin-top:1px;opacity:.7}", ".door-off-glyph{flex:none;margin-top:1px}"],
       ["dcp6", "dc5", ".door-off{display:flex;gap:10px;", ".door-off{display:block;gap:10px;"],
       ["dcp7", "dc6", ".door-on-row{display:flex;gap:8px;flex-wrap:nowrap;margin-top:14px}", ".door-on-row{display:block;margin-top:14px}"],
+      ["dcp9", "dc8", "const lone = d.acts && d.acts.length === 1", "const lone = false && d.acts.length === 1"],
       ["dcp8", "dc2", ".sgn-bub .btn.primary,.sgn-bub .btn.primary:not([disabled]):hover,.sgn-bub .btn.primary:not([disabled]):focus-visible{background:#fff;", ".sgn-bub .btn.primary,.sgn-bub .btn.primary:not([disabled]):hover,.sgn-bub .btn.primary:not([disabled]):focus-visible{background:var(--accent);"],
     ];
     const html = fs.readFileSync(E.ENGINE_PATH, "utf8");
