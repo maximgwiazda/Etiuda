@@ -28,6 +28,7 @@ import { systemTheme, themeChoice, themeTrace, traceNote } from "./theme.js";
 import { copy } from "./mark.js";
 import { pillsLocked } from "./pills-box.js";
 import { cards, lang } from "./app-state.js";
+import { signinNow } from "./signin.js";
 import { teamLeads } from "./team-join.js";
 import { hooks } from "./hooks.js";
 import { lmIcon } from "./lm-icon.js";
@@ -542,7 +543,7 @@ function mtNavHtml(){
 }
 function mtResetRow(){
   return '<div class="set-row mt-reset" id="mtResetRow"><div class="set-label">'+esc(t("Reset Etiuda"))
-    +'<small>'+esc(t("Returns this desk to a fresh install, keeping only the licence."))+'</small></div>'
+    +'<small>'+esc(t("Returns this desk to a fresh install. It signs this computer out first, so it will need to sign in again."))+'</small></div>'
     +'<div class="set-ctl"><button type="button" class="btn danger" id="mtReset">'+esc(t("Reset Etiuda"))+'</button></div></div>';
 }
 /* THE RESET'S QUESTIONS HANG FROM ITS RED BUTTON, one at a time; Escape answers as the first button does. Above it where
@@ -571,7 +572,8 @@ function resetAsk(cls, html, first){
 function openResetConfirm(){
   const el=resetAsk("mt-reset-confirm",
     '<h3 id="eResetAskT">'+esc(t("Reset Etiuda?"))+'</h3>'
-    +'<p>'+esc(t("Reset removes every catalog file in Etiuda's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in any other folder stay, and so does the licence."))+'</p>'
+    +'<p>'+esc(signinNow().signedIn ? t("Reset removes every catalog file in Etiuda's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in any other folder stay. Before the reset, this computer is signed out and its place on the licence is freed, so it needs to sign in again afterwards.")
+      : t("Reset removes every catalog file in Etiuda's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in any other folder stay."))+'</p>'
     +'<p class="mt-reset-warn">'+esc(t("There is no Undo. Joining the team again takes a new invitation from its lead."))+'</p>'
     +'<label>'+esc(t("Type RESET to confirm."))
     +'<input type="text" class="e-reset-inp" id="mtResetWord" autocomplete="off" spellcheck="false"></label>'

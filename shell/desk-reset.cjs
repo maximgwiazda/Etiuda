@@ -10,6 +10,9 @@ const crypto = require("node:crypto");
 
 /* Reset keeps these two. A ticked uninstall removes them; the lists differ on purpose. */
 const LICENCE_FILES = ["etiuda-license.js", "etiuda-revoked.json"];
+/* What a reset still owes the licence service and the store's relay for the key it removes (shell/main.js resetLeaveAgain): kept
+   through the reset, sent after it, removed once taken. */
+const LEAVE_NAME = "reset-leave.json";
 const MARKER_NAME = "reset-pending.json";
 /* The single-instance lock's own names in this folder. Windows writes the first.
    Linux writes the other three, each a link. None of them is the desk's. */
@@ -21,6 +24,7 @@ const PAUSE = new Int32Array(new SharedArrayBuffer(4));
 function isLicenceName(name) {
   const n = String(name || "").toLowerCase();
   if (LICENCE_FILES.indexOf(n) >= 0) return true; /* plant:reset-keep-licence */
+  if (n === LEAVE_NAME) return true; /* plant:reset-keep-leave */
   return false;
 }
 
@@ -540,5 +544,6 @@ module.exports = {
   wouldStartNew: wouldStartNew,
   MARKER_NAME: MARKER_NAME,
   LICENCE_FILES: LICENCE_FILES,
+  LEAVE_NAME: LEAVE_NAME,
   LOCK_FILES: LOCK_FILES
 };

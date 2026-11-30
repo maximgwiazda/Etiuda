@@ -398,11 +398,12 @@ async function renewScene(src, o) {
 async function lookScene(src) {
   const r = await renewScene(src);
   const n = r.now, file = r.world.file ? JSON.parse(r.world.file) : null;
-  /* Enrolled at the relay, which lists the store's computers; the file holds the keys and no list (before: the file's list named this desk). */
+  /* Enrolled at the relay, which lists the store's computers; the file holds the keys and an empty list, for an older desk (before: no list
+     field; and before that, the file's list named this desk). */
   const st = file ? r.world.R.stores.get(file.rt) : null, devs = st ? st.list("dev:") : [];
   const ok = r.said === "renewed" && !!r.held && !!r.held.cert && !!n && n.state === "on" && !!n.store && n.store.kind === "etiuda-store-certificate"
-    && n.store.desk === r.me.key && !!file && !("devices" in file) && devs.length === 1 && devs[0][1].pub === r.me.key && r.world.R.stores.size > 0;
-  return { ok, detail: brief({ said: r.said, seat: !!(r.held && r.held.cert), state: n && n.state, why: n && n.why, store: !!(n && n.store), enrolled: devs.length, fileList: !!file && "devices" in file,
+    && n.store.desk === r.me.key && !!file && Array.isArray(file.devices) && file.devices.length === 0 && devs.length === 1 && devs[0][1].pub === r.me.key && r.world.R.stores.size > 0;
+  return { ok, detail: brief({ said: r.said, seat: !!(r.held && r.held.cert), state: n && n.state, why: n && n.why, store: !!(n && n.store), enrolled: devs.length, fileList: !!file && Array.isArray(file.devices) ? file.devices.length : null,
     other: r.world.other }) };
 }
 /* (b2) The folder's scope refused at a renewal, as for a person who signed in before it was asked: the seat renews as today, and the
@@ -671,6 +672,10 @@ async function refusedViewScene(src) {
   w.grantRefuse = "signin";
   await T.storeTurn();
   const signin = T.storeView(), signinTry = !!T.get().storeAgainTimer;
+  /* The service's stale, this computer's clock out: its own reason on the row, as the other two. */
+  w.grantRefuse = "stale";
+  await T.storeTurn();
+  const stale = T.storeView(), staleTry = !!T.get().storeAgainTimer;
   w.grantRefuse = "";
   /* A store made afresh here, so the relay is asked to make it. */
   T.storeState().keys = "";
@@ -680,8 +685,9 @@ async function refusedViewScene(src) {
   const relay = T.storeView(), relayTry = !!T.get().storeAgainTimer, look = T.get().storeNow;
   w.relayDown = false;
   const ok = store.line === "refused" && store.why === "store" && signin.line === "refused" && signin.why === "signin" && relay.line === "refused" && relay.why === "relay"
+    && stale.line === "refused" && stale.why === "stale" && !staleTry
     && !!look && look.state === "paused" && look.why !== "relay" && !storeTry && !signinTry && !relayTry;
-  return { ok, detail: brief({ store: store.line + "/" + store.why, signin: signin.line + "/" + signin.why, relay: relay.line + "/" + relay.why, relaySaid: look && look.why, tries: [storeTry, signinTry, relayTry] }) };
+  return { ok, detail: brief({ store: store.line + "/" + store.why, signin: signin.line + "/" + signin.why, stale: stale.line + "/" + stale.why, relay: relay.line + "/" + relay.why, relaySaid: look && look.why, tries: [storeTry, signinTry, relayTry] }) };
 }
 
 /* (lk) A LOOK RUNNING IS TOLD: the page is told when a look begins and when it ends; while one runs the row says "first" on a computer
@@ -3416,7 +3422,8 @@ const LEGS = [
   ["k7", keepFirstScene, "a merge's copy is kept before what it copies is replaced: a copy that cannot be kept leaves the catalog and the layer as they were, answered not applied, a key with no copy put in place; a catalog write failing after its copy is kept leaves the file as it was; both succeeding, the later is in place and the earlier kept"],
   ["t7", againScene, "a look the licence service did not answer is tried again by itself at 1, 2, 4, 8, 16, 32 and 64 minutes, then no more, until a look from outside; back, it is on and nothing waits; a refusal is not tried again, and the switch turned off, a sign out and a quit leave no timer"],
   ["t7v", againViewScene, "the row is told a passing failure as again, with the reason and the try's own time, while a try is set, and as spent once the tries are spent; nothing of a key, a token, a store or an address"],
-  ["rf", refusedViewScene, "a refusal by the licence service (another's store, a fresh sign-in wanted) or by the relay is told as refused with its reason, the relay's only as relay, and no short try is set"],
+  /* rf was: "a refusal by the licence service (another's store, a fresh sign-in wanted) or by the relay is told as refused ..."; the clock's stale joins the service's. */
+  ["rf", refusedViewScene, "a refusal by the licence service (another's store, a fresh sign-in wanted, this computer's clock out) or by the relay is told as refused with its reason, the relay's only as relay, and no short try is set"],
   ["lk", lookingScene, "the page is told when a look begins and ends; while it runs the row says first where no look has had sync on here, checking after; a start before its renewal, nothing looked at, says unconnected, with no date where no look ever found sync on"],
   ["ps", pausesScene, "a renewal refused at the service leaves sync on its current certificate, the row on; that certificate ended, signing in refused; no refusal, a lapse under three days lapsed and one of three or more the dated pause"],
   ["g6h", heldUngivenScene, "policy holding sync on and the folder never allowed, the row says so and its button asks the provider only for the person's trusted click, once, then the look turns sync on, still held"],
@@ -3571,7 +3578,7 @@ const PLANTS = [
   ["t7", swap("  storeAgainStop(); /* plant:store-again-quit */\n", ""), "a quit leaves the timer running"],
   ["t7v", swap("again: storeAgainTimer ? storeAgainAt : 0, /* plant:store-view-again */", "again: 0, /* plant:store-view-again */"), "the row is told no try is set, so it says spent while one is"],
   ["t7v", swap("  storeAgainAt = Date.now() + ms; /* plant:store-again-at */", "  storeAgainAt = Date.now(); /* plant:store-again-at */"), "the try's time told as now, not when it comes"],
-  ["rf", swap("if (res && res.status === 403 && plainObj(j) && (j.reason === \"signin\" || j.reason === \"store\")) return { why: j.reason };", "if (false) return { why: j.reason };"), "the service's refusal read as not reached, so the row says it tries again"],
+  ["rf", swap("if (res && res.status === 403 && plainObj(j) && (j.reason === \"signin\" || j.reason === \"store\" || j.reason === \"stale\")) return { why: j.reason }; /* plant:grant-stale */", "if (false) return { why: j.reason };"), "the service's refusal read as not reached, so the row says it tries again"],
   ["lk", swap("  storeLooking++; tellStore(); /* plant:store-look-told */", "  /* plant:store-look-told */"), "the look's start neither kept nor told, so the row says what it said before"],
   ["lk", swap("looking: storeLooking > 0, ever: s.told === true, /* plant:store-view-looking */", "looking: false, ever: false, /* plant:store-view-looking */"), "the row told neither that a look runs nor that one had sync on before"],
   ["ps", swap("signinRefused: refused, conflicts:", "signinRefused: false, conflicts:"), "the row not told the sign-in is refused, so an ended certificate reads as a lapse"],

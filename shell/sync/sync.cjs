@@ -455,6 +455,8 @@ function storeChannelOptions(keys, me, cert, mirrorRoot, pubOf) {
     me: () => ({ keyId: me.id, public: me.pub, privateKey: me.privateKey, place: "desk:" + me.id }),
     keyFor: e => (e === 1 ? k : null), sealEpoch: () => 1,
     seat: () => cert(),
+    /* A computer that enrolled after this one last looked has its files listed again once the roster names it (channel.cjs RELIST). */
+    relist: true, /* plant:store-relist */
   };
 }
 

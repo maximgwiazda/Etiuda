@@ -64,6 +64,7 @@ function signinRead(v){
     relaySeat: signedIn && (o.relaySeat==="removed" || o.relaySeat==="renew") ? o.relaySeat : "",
     /* Signed out, with the service not yet told: the desk's place among the account's three is freed at the next contact. */
     outOwed: !signedIn && o.outOwed===true,
+    outStale: !signedIn && o.outOwed===true && o.outStale===true,
     /* The doors the sign-in handed, offered while the desk keeps no team (the door-finding): each by its place, the relay's host
        and the lead's print, so two leads' doors of one team are told apart. */
     doors: signedIn && Array.isArray(o.doors) ? o.doors.filter(d=>d && Number.isInteger(d.n) && typeof d.host==="string" && d.host.length<=256
@@ -348,6 +349,9 @@ function signinSay(reason, v, p){
   if(reason==="nolicence" && signinManaged(v)) /* plant:no-role-managed */
     return signinNoRoleWords(v);
   switch(reason){
+    /* The service refused the request's time: this computer's clock, not the network. */
+    case "stale": /* plant:stale-say */
+      return [t("This computer's clock is more than five minutes out, so the sign-in service did not take the request."), t("Nothing changed. Once the clock is right, try again.")];
     case "unreached": case "signin-unreached": case "signin-timeout": case "signin-browser":
       return [t("The sign-in service could not be reached."), t("Nothing changed: this computer is not signed in, and Etiuda works as before.")];
     /* Where Managed is not set, decision 20 (b)'s words serve an account not assigned as they serve the organisation's refusal. */
@@ -407,7 +411,7 @@ function signinSay(reason, v, p){
 /* No free seat: the service's wait, "waiting", or its refusal, "full"; either way the shell renews quietly until a seat frees. */
 function signinNoSeat(v){ return v.refused==="waiting" || v.refused==="full"; } /* plant:no-seat */
 /* Refusals whose own heading names the reason a sign-in pressed while signed in failed for. */
-const SIGNIN_REASON_SAID=["desks","no-role","signin-notallowed","unreached","signin-unreached","signin-timeout","signin-browser","signin-notassigned","signin-tenant","signin-switch-unmade"];
+const SIGNIN_REASON_SAID=["stale","desks","no-role","signin-notallowed","unreached","signin-unreached","signin-timeout","signin-browser","signin-notassigned","signin-tenant","signin-switch-unmade"];
 /* What a signed-in desk is told over its moment, or null: {kind, say, acts, providers}. "pressed", a sign-in the person pressed while
    signed in that failed, which leaves the desk signed in as it was; else a refusal the shell kept from a renewal or Check now. */
 function signinTold(v){
@@ -419,6 +423,7 @@ function signinTold(v){
   const r=v.refused;
   if(!r || r==="signin" || signinNoSeat(v)) return null; /* plant:told-renewal */
   if(r==="no-role") return {kind:"renewal", say:signinSay("no-role", v), acts:[]}; /* plant:told-no-role */
+  if(r==="stale") return {kind:"renewal", say:[t("It renews by itself once this computer's clock is right; the clock is more than five minutes out."), ""], acts:[{act:"check", label:t("Check now")}]}; /* plant:told-stale */
   if(r==="signin-notassigned") return {kind:"renewal", say:signinSay("signin-notassigned", v), acts:[]}; /* plant:told-notassigned */
   if(r==="desks") return {kind:"desks", say:[t("This account is signed in on three computers already."),
     t("A seat holds three computers. Signing out on one of the others frees its place, and this computer checks again by itself.")],
@@ -426,7 +431,7 @@ function signinTold(v){
   return {kind:"renewal", say:[t("The sign-in service did not accept this account's sign-in."),
     t("Signing in again settles it; until then, Etiuda keeps working with the catalog it has.")], acts:[], providers:true};
 }
-const FAIL_FIRST=["unreached","signin-unreached","signin-timeout","signin-browser","signin-notallowed","desks","no-role","token","signin","signin-refused","signin-token","signin-unbound","signin-state","signin-none","signin-preview","signin-keyring"];
+const FAIL_FIRST=["stale","unreached","signin-unreached","signin-timeout","signin-browser","signin-notallowed","desks","no-role","token","signin","signin-refused","signin-token","signin-unbound","signin-state","signin-none","signin-preview","signin-keyring"];
 /* Decision 49's own: an account not assigned, a sign-in outside the pinned tenant, and another account on a managed computer. */
 FAIL_FIRST.push("signin-notassigned","signin-tenant","signin-other");
 /* A switch whose held account was signed out at the service, the service then unreached for the new one, or whose switch signout was not confirmed (shell/main.js, the press). */
@@ -804,7 +809,10 @@ function signinInvitedLine(x){
   const line=named(x.lead ? named(t("{LEAD} invites this account to join {TEAM}."),"{LEAD}",x.lead) : t("This account is invited to join {TEAM} by its lead."),"{TEAM}",x.team||t("Team")); /* plant:invite-nameless */
   return x.until ? line+" "+named(t("Open until {DATE}."),"{DATE}",doorDay(x.until, Date.now())) : line;
 }
-function signinJoinRefusedHtml(){
+/* `kind` the shell's refusal, "stale" where the service refused the request's time; the invitation then stays for another Join. */
+function signinJoinRefusedHtml(kind){
+  const k=typeof kind==="string" ? kind : signinJoinRefused;
+  if(k==="stale") return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("This computer's clock is more than five minutes out, so the sign-in service did not take the request.")+" "+t("Nothing changed. Once the clock is right, try again."))+'</p>'; /* plant:join-stale-said */
   return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("The invitation could not be taken, so nothing has changed. The team's lead can send a new one."))+'</p>';
 }
 /* The request a Join left waiting for the lead's confirm: the drawn head, and the line naming the provider and the lead. */
@@ -983,7 +991,7 @@ function signinAct(act, btn){
   if(act==="join"){
     const n=Number(btn && btn.getAttribute ? btn.getAttribute("data-signin-invite") : NaN);
     if(!Number.isInteger(n)) return Promise.resolve(null);
-    return signinCall("signinJoin", n).then(r=>{ signinJoinRefused=!!(r && r.refused); signinChanged(signinNow(), false); return r; }); /* plant:join-act */
+    return signinCall("signinJoin", n).then(r=>{ signinJoinRefused=r && r.refused ? String(r.refused) : false; signinChanged(signinNow(), false); return r; }); /* plant:join-act */
   }
   if(act==="choose"){ signinChoosing=true; signinV=Object.assign({}, signinV, {said:""}); paintSigninPanel(); if(firstSigninOpen) paintFirstSignin(); signinTell(); return; }
   if(act==="stop"){ signinCall("signinStop"); return; }
@@ -1100,6 +1108,7 @@ function syncDate(at){
 }
 /* A passing failure's reason, which side was not reached, in words the person can check (the copywriter's section 15). */
 function syncPassingWords(why, provider, refused){
+  if(why==="stale") return t("this computer's clock is more than five minutes out"); /* plant:sync-stale */
   if(refused) return t("our service turned down this computer's last request");
   if(why==="offline") return named(t("this computer cannot reach the {PROVIDER} account"),"{PROVIDER}",SIGNIN_NAMES[provider]||"Microsoft");
   if(why==="rate") return t("our service is busy");
