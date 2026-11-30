@@ -127,6 +127,12 @@ const check = (mod, name, fn) => {
 };
 const eq = (got, want) => got === want ? true : "got " + JSON.stringify(got) + " want " + JSON.stringify(want);
 
+/* The tab's name is the customer's name as the engine writes it (pax-name.js, a leaf), lifted beside tabLabel, which calls it
+   through tabCustomerName (was: tabLabel alone, when it read the raw name). */
+function paxDecls() {
+  const pax = readFileSync(join(ROOT, "src", "modules", "pax-name.js"), "utf8");
+  return extractDecl(pax, "function formatPaxName(") + "\n" + extractDecl(pax, "function paxFirstName(") + "\n";
+}
 function extractDecl(src, marker) {
   const at = src.indexOf(marker);
   if (at < 0) throw new Error("missing " + marker);
@@ -450,7 +456,7 @@ check("shortcuts-list.js", "810tf5 the shortcuts list shows Ctrl+Tab, Ctrl+Shift
 check("tabs.js", "810tf6 each conversation's name is a tab stop, named as it reads, and Enter and Space switch to it",
   () => {
     const tabsSrc = read("src/modules/tabs.js");
-    const labelOf = new Function("t", "tabs", extractDecl(tabsSrc, "function tabLabel(") + "\nreturn tabLabel;");
+    const labelOf = new Function("t", "tabs", paxDecls() + extractDecl(tabsSrc, "function tabCustomerName(") + "\n" + extractDecl(tabsSrc, "function tabLabel(") + "\nreturn tabLabel;");
     class El {
       constructor() { this.attrs = {}; this.kids = []; this.cls = new Set(); this.dataset = {}; this.style = {}; this._ring = true; }
       set className(v) { this.cls = new Set(String(v || "").split(/\s+/).filter(Boolean)); }
@@ -511,7 +517,7 @@ check("tabs.js", "901t1 a middle click on a conversation's tab closes that conve
   + " starting a scroll; a right or left press closes nothing",
   () => {
     const tabsSrc = read("src/modules/tabs.js");
-    const labelOf = new Function("t", "tabs", extractDecl(tabsSrc, "function tabLabel(") + "\nreturn tabLabel;");
+    const labelOf = new Function("t", "tabs", paxDecls() + extractDecl(tabsSrc, "function tabCustomerName(") + "\n" + extractDecl(tabsSrc, "function tabLabel(") + "\nreturn tabLabel;");
     class El {
       constructor() { this.attrs = {}; this.kids = []; this.dataset = {}; this.style = {}; this.className = ""; }
       setAttribute(k, v) { this.attrs[k] = String(v); }
