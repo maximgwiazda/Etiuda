@@ -1130,7 +1130,9 @@ function removeKept(id,from){
   const r=dropKept(id);
   if(!r){ toastRefusal(catalogStoreRefusal(eDeskFileShown())); return false; }
   paintCatalogList();
-  offerUndo("Removed from the list",()=>{
+  const name=catalogNameOfFile(r.from);
+  const said=name ? t("{TITLE} is off the list; its file is untouched.").split("{TITLE}").join(name) : t("Removed from the list; the file is untouched.");
+  offerUndo(said,()=>{
     if(!putKept(r)){ toastRefusal(catalogStoreRefusal(eDeskFileShown())); return false; }
     paintCatalogList();
     return true;

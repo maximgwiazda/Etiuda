@@ -1322,7 +1322,7 @@ function keptTests() {
       set: (o, k, v) => { own[k] = v; return true; }
     });
     const fromFile = ["const KEPT_KEY=", "function keptStore(", "function keptWrite(", "function keepOutgoing(", "function listKept(", "function keptCatalog(",
-      "function dropKept(", "function putKept(", "function looseOrigin(", "function deskMarkOf(", "function flushLayer(", "function activateCatalog(", "function takeCatalog("];
+      "function dropKept(", "function putKept(", "function catalogNameOfFile(", "function looseOrigin(", "function deskMarkOf(", "function flushLayer(", "function activateCatalog(", "function takeCatalog("];
     const fromOffer = ["function keptShown(", "function removeKept(", "function ecFileNameHtml(", "function ecInUseHtml(", "function ecSigHtml(", "function ecMetaHtml(",
       "function ecActHtml(", "function ecRowHtml("];
     return new Function("scope", "with(scope){\n" + fromFile.map(d => extractDecl(fSrc, d)).join("\n") + "\n" + fromOffer.map(d => extractDecl(oSrc, d)).join("\n")
@@ -1392,13 +1392,18 @@ function keptTests() {
       actsOf(api.ecRowHtml({ name: "Trade notes.ec", kept: "mine-1" })), [["data-ec-kept-load", "<i-load>", "Load", false], ["data-ec-kept-remove", "<i-x>", "Remove from list", true]]);
     chk("the catalog in use keeps Eject, its word and its glyph", actsOf(api.ecRowHtml({ name: "Trade notes.ec", loaded: true })), [["data-ec-eject", "<i-eject>", "Eject", false]]);
     /* MOVED with the act's new word: the two sentences were "Eject on a kept row takes it off the list with an Undo, and its edits stay"
-       and "an Eject that cannot be written says so and leaves the row". */
+       and "an Eject that cannot be written says so and leaves the row". MOVED again with the copywriter's Undo line: the first was then
+       "Remove from list on a kept row takes it off the list with an Undo, and its edits stay", its line "Removed from the list". */
     /* Remove from list on a kept row, and its Undo */
     w = outside(true); api = build(fSrc, oSrc, w);
     api.takeCatalog(TEAM, { file: "team.ec" });
-    chk("Remove from list on a kept row takes it off the list with an Undo, and its edits stay",
-      [api.removeKept("mine-1"), api.listKept().length, w.said, typeof w.undo, w.kv.get("ezmine-1~Pack"), JSON.parse(w.kv.get("eCatalog")).id], [true, 0, "Removed from the list", "function", EDITS, "team-1"]);
+    chk("Remove from list on a kept row takes it off the list with an Undo that names it and says its file is untouched, and its edits stay",
+      [api.removeKept("mine-1"), api.listKept().length, w.said, typeof w.undo, w.kv.get("ezmine-1~Pack"), JSON.parse(w.kv.get("eCatalog")).id], [true, 0, "Trade notes is off the list; its file is untouched.", "function", EDITS, "team-1"]);
     chk("its Undo puts the row back, the catalog whole", [w.undo(), api.listKept().map(r => r.id), JSON.stringify(api.keptCatalog("mine-1").catalog)], [true, ["mine-1"], MINE]);
+    const noName = Object.assign({}, api.keptCatalog("mine-1"), { id: "nameless", from: "" });
+    w.kv.set("eKeptCatalogs", JSON.stringify(Object.assign(JSON.parse(w.kv.get("eKeptCatalogs")), { nameless: noName })));
+    api.removeKept("nameless");
+    chk("a kept row with no file name to hand is said without one", w.said, "Removed from the list; the file is untouched.");
     w.failKey = "eKeptCatalogs"; w.refused = [];
     chk("a Remove from list that cannot be written says so and leaves the row", [api.removeKept("mine-1"), w.refused, api.listKept().map(r => r.id)], [false, ["could not save"], ["mine-1"]]);
     /* a Reset leaves the row, and clears the old records */

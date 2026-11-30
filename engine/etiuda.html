@@ -8853,7 +8853,8 @@ What is typed here stays in this browser.`;
     "Loads a catalog file from this computer.": "Wczytuje plik katalogu z tego komputera.",
     "Eject catalog": "Odłącz katalog",
     "Catalog ejected": "Odłączono katalog",
-    "Removed from the list": "Usunięto z listy",
+    "{TITLE} is off the list; its file is untouched.": "Katalog {TITLE} usunięto z listy; jego plik pozostaje bez zmian.",
+    "Removed from the list; the file is untouched.": "Usunięto z listy; plik pozostaje bez zmian.",
     "Local changes cleared": "Wyczyszczono zmiany lokalne",
     "Loading a catalog file erases the cards you made with no catalog loaded. Export them as a catalog file of their own first?": "Wczytanie pliku katalogu usunie karty utworzone bez wczytanego katalogu. Najpierw wyeksportować je jako osobny plik katalogu?",
     "Load anyway": "Wczytaj mimo to",
@@ -39960,7 +39961,9 @@ What is typed here stays in this browser.`;
       return false;
     }
     paintCatalogList();
-    offerUndo("Removed from the list", () => {
+    const name = catalogNameOfFile(r.from);
+    const said = name ? t("{TITLE} is off the list; its file is untouched.").split("{TITLE}").join(name) : t("Removed from the list; the file is untouched.");
+    offerUndo(said, () => {
       if (!putKept(r)) {
         toastRefusal(catalogStoreRefusal(eDeskFileShown()));
         return false;
