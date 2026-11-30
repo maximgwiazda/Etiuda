@@ -1991,7 +1991,7 @@ CASES.labServiceId = (s, swap) => {
     .map(ids => stagingText({ serviceIds: ids })).filter(x => w.signinLabRead(x) !== null);
   return !!named && named.lab.serviceIds.microsoft === LAB_SERVICE_ID && Object.isFrozen(named.lab.serviceIds) && named.service === LAB_SERVICE_ID
     && named.authorize.split(" ").indexOf(scope) >= 0 && named.refresh.split(" ").indexOf(scope) >= 0
-    && !!none && Object.keys(none.lab.serviceIds).length === 0 && none.service === "" && !/Licence.Use/.test(none.authorize + none.refresh)
+    && !!none && Object.keys(none.lab.serviceIds).length === 0 && none.service === "" && !/Licence\.Use/.test(none.authorize + none.refresh)
     && refused.length === 0 && w.SIGNIN_PROVIDERS.microsoft.service === "";
 };
 const loadIn = swap => load(swap && SECTION.split(swap[0]).length === 2 ? swap : null);
@@ -6433,8 +6433,7 @@ if (!PLANTS_OFF) {
     ") return null;"], "labRead");
   await plantWire("dsp57", ["t[id] = lab.clientIds[id] ? Object.freeze(", "t[id] = false ? Object.freeze("], "labPackaged");
   await plantWire("dsp58", ["  else if (process.env.ETIUDA_GOOGLE_CLIENT_SECRET) signinPacked", "  else if (false) signinPacked"], "labPackaged");
-  await plantWire("dsp218", ["  if (lab.serviceIds.microsoft && t.microsoft) t.microsoft = Object.freeze(Object.assign({}, t.microsoft, { service: lab.serviceIds.microsoft })); /* plant:lab-service-id */
-", ""], "labServiceId");
+  await plantWire("dsp218", ["  if (lab.serviceIds.microsoft && t.microsoft) t.microsoft = Object.freeze(Object.assign({}, t.microsoft, { service: lab.serviceIds.microsoft })); /* plant:lab-service-id */\n", ""], "labServiceId");
   await plantWire("dsp219", ["|| Object.keys(sids).some(id => id !== \"microsoft\" || typeof sids[id] !== \"string\" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(sids[id]))) return null; /* plant:lab-service-ids */", ") return null;"], "labServiceId");
   await plant("dsp53", ["/^http:\\/\\/127\\.0\\.0\\.1:([0-9]{1,5})", "/^http:\\/\\/[a-z0-9.]+:([0-9]{1,5})"], "labRead");
   await plant("dsp54", ["|| !(d.root === undefined || /^[0-9a-f]{64}$/.test(String(d.root)))) return null; /* plant:lab-shape */", ") return null;"], "labRead");
