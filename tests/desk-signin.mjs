@@ -48,11 +48,11 @@ const SETTINGS = fs.readFileSync(path.join(ROOT, "src", "modules", "settings.js"
 const PRELOAD = fs.readFileSync(path.join(ROOT, "shell", "preload.js"), "utf8");
 const PAGE = (() => { try { return fs.readFileSync(path.join(ROOT, "src", "modules", "signin.js"), "utf8"); } catch { return ""; } })();
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const PLANTS = 353; /* 343 less dsp31, retired with the folder request (P2), and dsgp14, with the browser's watched file; dsp6g and dsp5k1-11 added */
+const PLANTS = 354; /* 343 less dsp31, retired with the folder request (P2), and dsgp14, with the browser's watched file; dsp6g, dsp5k1-11 and dsp14o added */
 /* The floor: every check below runs, or the file says it did not complete. */
 /* The trace and the declined consent (dt): their legs and plants, counted apart. */
 const TRACE_CHECKS = 6, TRACE_PLANTS = 6;
-const EXPECTED = 221 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control */
+const EXPECTED = 222 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control */
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -2682,6 +2682,18 @@ CASES.outThenSignin = async (s, swap) => {
   const o = st.order, out = o.indexOf("signout/desk none answered"), seat = o.indexOf("signin/desk s-1");
   return out >= 0 && seat > out && o.filter(x => x === "signout/desk none").length === 1 && !!st.store.held && st.store.held.sub === "sealed:s-1"
     && st.store.out === undefined;
+};
+/* A sign out still owed, not in flight, when another account signs in on this computer: sent before that sign-in's signin/desk, never
+   after it and never dropped, so the place it held is freed and the new account's is not. */
+CASES.owedOutFirst = async (s, swap) => {
+  const st = switchStand(s), w = loadSwitch(st, swap);
+  st.store.held = null;
+  st.store.out = DESK_KEY;
+  st.answer = B_ANSWERS().cert;
+  await w.press();
+  await tick(10);
+  const o = st.order, out = o.indexOf("signout/desk none answered"), seat = o.indexOf("signin/desk " + SUB_B);
+  return out >= 0 && seat > out && o.filter(x => x === "signout/desk none").length === 1 && st.store.out === undefined && !!st.store.held && st.store.held.sub === "sealed:" + SUB_B;
 };
 /* (8) A sign out queued behind a renewal is sent, when its turn comes, only while it is still owed: one a sign-in took the place from
    meanwhile is not sent. */
@@ -5848,6 +5860,7 @@ const LEGS = [
   ["ds50a", "pooledCert", "a pooled desk's certificate (pooled: true, signed as the line \"pooled\") is a seat on the desk, kept by signin.json, and the relay's certWhy takes it alike; the mark outside the signature, or of another value, is no certificate, nor is one running past a day"],
   ["ds22g", "doorsShownSigned", "doors held without the signature are offered nowhere and a press on one joins nothing; signed ones are offered"],
   ["ds51a", "switchLeaves", "review 11: a sign-in as another account does for the account left all Sign out does, by the same count (its signout/desk, before the new signin/desk; its seat.json; its door's join; the store forgotten; its organisation's licence forgotten), whatever the new account's answer: a certificate, none, full, a refusal, the service unreached; a sign-in as the same account leaves nothing"],
+  ["ds14o", "owedOutFirst", "a sign out still owed when another account signs in here goes before that sign-in's signin/desk and is taken, never dropped and never sent after"],
   ["ds51c", "outThenSignin", "review 8: Sign out during a renewal and a sign-in at once: the sign out is answered before the new signin/desk is sent, nothing stays owed, the desk signed in"],
   ["ds51d", "outStillOwed", "review 8: a sign out queued behind a renewal is sent only while still owed; one whose place a sign-in took meanwhile is not sent"],
   ["ds51e", "accessNotHeld", "review 1: on an unmanaged desk held by an account on the service's access path, a new sign-in asks the provider today's scopes and hands the new account no access flag; a managed computer asks the service's scope"],
@@ -6338,6 +6351,7 @@ if (!PLANTS_OFF) {
   await plantWire("dsp26", ["if (!p || !me) return \"\"; /* plant:renew-offered */", "if (!me) return \"\";"], "renewWire");
   await plantWire("dsp29", ["const send = () => (signinState().out === key ? signoutAsk(signinIo({ loop: null }), key, Date.now) : Promise.resolve(false)); /* plant:signout-post */", "const send = () => Promise.resolve(false);"], "signoutPost");
   await plantWire("dsp202", ["const send = () => (signinState().out === key ? signoutAsk(", "const send = () => (true ? signoutAsk("], "outStillOwed");
+  await plantWire("dsp14o", ["    if (got.ok && !signinOutFlight && !st.held && !!me && st.out === me.key) await signinOutSend(st.out); /* plant:owed-before-signin */", ""], "owedOutFirst");
   await plantWire("dsp203", ["    if (got.ok && signinOutFlight) await signinOutFlight; /* plant:out-before-signin */", "    /* plant:out-before-signin */"], "outThenSignin");
   await plantWire("dsp156", ["  delete s.licenceManaged; /* plant:signout-managed */\n", ""], "signoutManaged");
   await plantWire("dsp30", ["    && signinOffered().length > 0; /* plant:signout-offered */", "    ; /* plant:signout-offered */"], "signoutNone");

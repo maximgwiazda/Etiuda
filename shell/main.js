@@ -11650,6 +11650,8 @@ ipcMain.handle("etiuda:signin", async (e, provider) => {
     if (out === true) { signinLeave(st, me, true); signinSave(); tellSignin(); } /* plant:switch-leaves */
     /* signout/desk frees this desk key's place whoever held it, so one still out is taken before this sign-in's signin/desk. */
     if (got.ok && signinOutFlight) await signinOutFlight; /* plant:out-before-signin */
+    /* One still owed and not in flight goes first too: after this sign-in's signin/desk it would free this account's place instead. */
+    if (got.ok && !signinOutFlight && !st.held && !!me && st.out === me.key) await signinOutSend(st.out); /* plant:owed-before-signin */
     if (got.ok) {
       let ans = await signinSeat(io, p.id, me.key, got.idToken, got.seed, Date.now, got.accessToken);
       let took = !!access;
