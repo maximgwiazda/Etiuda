@@ -712,8 +712,10 @@ try {
     ST.lsSet("eUiLang", "pl");
     const refusedPl = TJ.teamJoinEmptyHtml();
     ST.lsSet("eUiLang", "en");
-    const saidOk = refusedEn.indexOf(LINK_FORM) >= 0 && refusedPl.indexOf(LINK_FORM_PL) >= 0 && refusedPl.indexOf(LINK_FORM) < 0;
-    const saidNote = saidOk ? "" : " (en " + (refusedEn.indexOf(LINK_FORM) >= 0) + ", pl " + (refusedPl.indexOf(LINK_FORM_PL) >= 0)
+    /* The card is html, so the sentence is found as the page escapes it (an apostrophe as &#39;). */
+    const asHtml = x => x.replace(/'/g, "&#39;");
+    const saidOk = refusedEn.indexOf(asHtml(LINK_FORM)) >= 0 && refusedPl.indexOf(LINK_FORM_PL) >= 0 && refusedPl.indexOf(asHtml(LINK_FORM)) < 0;
+    const saidNote = saidOk ? "" : " (en " + (refusedEn.indexOf(asHtml(LINK_FORM)) >= 0) + ", pl " + (refusedPl.indexOf(LINK_FORM_PL) >= 0)
       + ", lang " + ST.lsGet("eUiLang") + ")";
     if (pageTook && noTeamNow.refusal) {
       pageTook(noTeamNow.refusal);

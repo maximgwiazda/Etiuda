@@ -389,8 +389,8 @@ function ecFromArgv(argv) {
    base64url, handed to inviteRead as etiuda-join: and the same text. A page
    address, a link wrapped twice and anything longer than 8192 characters are said and dropped,
    and a refusal reads nothing from disk. Nothing joins: the confirm is still the person's yes. */
-const LINK_FORM = "Etiuda cannot read this link, so nothing was opened or sent. The invitation can be pasted in Etiuda instead.";
-const LINK_FORM_PL = "Etiuda nie potrafi odczytać tego odnośnika, więc niczego nie otwarto ani nie wysłano. Zaproszenie można zamiast tego wkleić w Etiudzie.";
+const LINK_FORM = "Etiuda cannot read this link, so nothing was opened or sent. The team's lead can send a new link, or an invitation to this account's email address.";
+const LINK_FORM_PL = "Etiuda nie potrafi odczytać tego odnośnika, więc niczego nie otwarto ani nie wysłano. Lider zespołu może wysłać nowy odnośnik albo zaproszenie na adres e-mail tego konta.";
 const LINK_NO_TEAM = "This invitation names no team this desk can join, so nothing was sent. Ask your lead for a new one.";
 const LINK_NO_TEAM_PL = "To zaproszenie nie wskazuje zespołu, do którego to stanowisko mogłoby dołączyć, więc niczego nie wysłano. Nowe wystawi lider zespołu.";
 const LINK_STAYS = "The organisation's IT sets this desk's team, so this desk stays on it. The invitation was not used, and nothing changed.";
