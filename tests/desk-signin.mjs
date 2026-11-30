@@ -2911,8 +2911,9 @@ CASES.clockStale = async (s, page) => {
     && sayIs(pressed.say, SAY_PRESSED(STALE_EN[0])) && joinSaid.indexOf(STALE_EN[0] + " " + STALE_EN[1]) >= 0 && syncSaid.indexOf("this computer's clock is more than five minutes out") >= 0 && pg.signinRead({ offered: ["microsoft"], outOwed: true, outStale: true }).outStale === true
     && pg.signinRead({ offered: ["microsoft"], signedIn: "microsoft", outOwed: true, outStale: true }).outStale === false;
   if (page) return readers && page1;
+  /* The owed line for the clock; was "...is freed by itself once this computer's clock is right; the clock is more than five minutes out." */
   const owed = textOf(await acctOf({ offered: ["microsoft"], outOwed: true, outStale: true }));
-  return readers && page1 && owed.indexOf("freed by itself once this computer's clock is right") >= 0 && owed.indexOf(OUT_OWED_EN) < 0;
+  return readers && page1 && owed.indexOf("is not freed yet, because this computer's clock is more than five minutes out; it is freed by itself once the clock is right") >= 0 && owed.indexOf(OUT_OWED_EN) < 0;
 };
 CASES.outOwedPage = async (s, page) => {
   const pg = page || P;
@@ -6526,7 +6527,7 @@ if (!PLANTS_OFF) {
     let red2 = false;
     try {
       const SET = await settingsWith(["esc(v.outStale ? t(", "esc(false ? t("]);
-      red2 = textOf(await acctOf({ offered: ["microsoft"], outOwed: true, outStale: true }, null, SET)).indexOf("freed by itself once this computer's clock is right") < 0;
+      red2 = textOf(await acctOf({ offered: ["microsoft"], outOwed: true, outStale: true }, null, SET)).indexOf("is not freed yet, because this computer's clock is more than five minutes out; it is freed by itself once the clock is right") < 0;
     } catch { red2 = false; }
     check(red2, "dsp5k10 plant the owed sign-out's clock line dropped turns clockStale's Account red");
   }

@@ -543,7 +543,7 @@ function mtNavHtml(){
 }
 function mtResetRow(){
   return '<div class="set-row mt-reset" id="mtResetRow"><div class="set-label">'+esc(t("Reset Etiuda"))
-    +'<small>'+esc(t("Returns this desk to a fresh install, keeping only the licence."))+'</small></div>'
+    +'<small>'+esc(t("Returns this desk to a fresh install. It signs this computer out first, so it will need to sign in again."))+'</small></div>'
     +'<div class="set-ctl"><button type="button" class="btn danger" id="mtReset">'+esc(t("Reset Etiuda"))+'</button></div></div>';
 }
 /* THE RESET'S QUESTIONS HANG FROM ITS RED BUTTON, one at a time; Escape answers as the first button does. Above it where

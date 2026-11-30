@@ -43,7 +43,8 @@ const GOES = "Reset removes every catalog file in Etiuda's own folder, the team,
 const GOES_SIGNED = "Reset removes every catalog file in Etiuda's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in any other folder stay. Before the reset, this computer is signed out and its place on the licence is freed, so it needs to sign in again afterwards.";
 const WARN = "There is no Undo. Joining the team again takes a new invitation from its lead.";
 const ASK = "Type RESET to confirm.";
-const ROW = "Returns this desk to a fresh install, keeping only the licence.";
+/* Reset's row; was "Returns this desk to a fresh install, keeping only the licence." */
+const ROW = "Returns this desk to a fresh install. It signs this computer out first, so it will need to sign in again.";
 const AGAIN = "Etiuda is starting again as freshly installed.";
 const BOX_EN = "Remove my data";
 const LINE_EN = "Also removes Etiuda's data on this computer: settings, conversations, the licence, own cards and stars, and this desk's place on its team, so a sealed catalog opens again only after a new invitation from the team's lead. The catalog files stay.";
@@ -60,7 +61,7 @@ const UNFINISHED_PL = {
   [STOP_RESET]: "Przerwij reset"
 };
 const PL = {
-  "Returns this desk to a fresh install, keeping only the licence.": "Przywraca stanowisko do stanu po świeżej instalacji; zostaje tylko licencja.",
+  [ROW]: "Przywraca stanowisko do stanu po świeżej instalacji. Najpierw wylogowuje ten komputer, więc potem trzeba będzie zalogować się ponownie.",
   "Reset Etiuda?": "Zresetować Etiudę?",
   [GOES]: "Reset usuwa każdy plik katalogu z własnego folderu Etiudy, zespół, imię agenta, ustawienia, otwarte rozmowy i wszystkie zmiany lokalne. Pliki katalogów w każdym innym folderze zostają.",
   [GOES_SIGNED]: "Reset usuwa każdy plik katalogu z własnego folderu Etiudy, zespół, imię agenta, ustawienia, otwarte rozmowy i wszystkie zmiany lokalne. Pliki katalogów w każdym innym folderze zostają. Przed resetem komputer zostanie wylogowany, a jego miejsce w licencji zwolnione, więc potem trzeba będzie zalogować się ponownie.",
