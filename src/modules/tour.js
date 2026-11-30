@@ -308,7 +308,7 @@ const TOUR_STEPS=[
     sel:"#intentComboWrap",
     tab:"chat",
     title:"Search",
-    body:"A word near what the customer means, such as 'return', is enough: the intents on the left rank themselves and the cards narrow to match, in both languages. <kbd>Enter</kbd> picks the marked intent, and <kbd>Esc</kbd> clears the box.", /* plant:tour-search-word */
+    body:"A word near what the customer means, such as 'refund', is enough: the intents on the left rank themselves and the cards narrow to match, in both languages. <kbd>Enter</kbd> picks the marked intent, and <kbd>Esc</kbd> clears the box.",
     pad:6
   },
   {
