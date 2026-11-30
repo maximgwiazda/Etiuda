@@ -37,7 +37,10 @@ function skip(line) {
   console.log("  SKIP " + line);
 }
 
-const GOES = "Reset removes every catalog file in Etiuda's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in any other folder stay, and so does the licence.";
+/* What goes, the copywriter's: with no account held; and with one, which the reset signs out first (4e). Was, for both: "...Catalog files
+   in any other folder stay, and so does the licence." */
+const GOES = "Reset removes every catalog file in Etiuda's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in any other folder stay.";
+const GOES_SIGNED = "Reset removes every catalog file in Etiuda's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in any other folder stay. Before the reset, this computer is signed out and its place on the licence is freed, so it needs to sign in again afterwards.";
 const WARN = "There is no Undo. Joining the team again takes a new invitation from its lead.";
 const ASK = "Type RESET to confirm.";
 const ROW = "Returns this desk to a fresh install, keeping only the licence.";
@@ -59,7 +62,8 @@ const UNFINISHED_PL = {
 const PL = {
   "Returns this desk to a fresh install, keeping only the licence.": "Przywraca stanowisko do stanu po świeżej instalacji; zostaje tylko licencja.",
   "Reset Etiuda?": "Zresetować Etiudę?",
-  [GOES]: "Reset usuwa każdy plik katalogu z własnego folderu Etiudy, zespół, imię agenta, ustawienia, otwarte rozmowy i wszystkie zmiany lokalne. Pliki katalogów w każdym innym folderze zostają, podobnie jak licencja.",
+  [GOES]: "Reset usuwa każdy plik katalogu z własnego folderu Etiudy, zespół, imię agenta, ustawienia, otwarte rozmowy i wszystkie zmiany lokalne. Pliki katalogów w każdym innym folderze zostają.",
+  [GOES_SIGNED]: "Reset usuwa każdy plik katalogu z własnego folderu Etiudy, zespół, imię agenta, ustawienia, otwarte rozmowy i wszystkie zmiany lokalne. Pliki katalogów w każdym innym folderze zostają. Przed resetem komputer zostanie wylogowany, a jego miejsce w licencji zwolnione, więc potem trzeba będzie zalogować się ponownie.",
   [WARN]: "Tego nie da się cofnąć. Ponowne dołączenie do zespołu wymaga nowego zaproszenia od lidera.",
   [ASK]: "Do potwierdzenia trzeba wpisać RESET.",
   [AGAIN]: "Etiuda uruchamia się ponownie jak po świeżej instalacji."
@@ -291,11 +295,24 @@ async function uiLeg() {
     if (row) row.click();
     const card = doc.getElementById("eResetAsk");
     const said = card ? card.textContent : "";
-    const go = doc.getElementById("mtResetGo");
-    const word = doc.getElementById("mtResetWord");
+    let go = doc.getElementById("mtResetGo");
+    let word = doc.getElementById("mtResetWord");
     check(said.indexOf("Reset Etiuda?") >= 0 && said.indexOf(GOES) >= 0 && said.indexOf(WARN) >= 0 && said.indexOf(ASK) >= 0
       && !(card && card.querySelector("#eUndoBtn")),
       "4d2 the confirm names what goes and what stays, says there is no Undo, and offers no way back");
+    /* An account held: the confirm says the computer is signed out first and signs in again afterwards. */
+    const cancel = doc.getElementById("mtResetCancel");
+    if (cancel) cancel.click();
+    globalThis.E_HOST.signinState = () => ({ offered: ["microsoft"], signedIn: "microsoft", code: "ABCDEFGHJKMNPQRS", seat: "held" });
+    if (row) row.click();
+    const signedCard = doc.getElementById("eResetAsk"), signedSaid = signedCard ? signedCard.textContent : "";
+    delete globalThis.E_HOST.signinState;
+    check(signedSaid.indexOf(GOES_SIGNED) >= 0 && said.indexOf(GOES_SIGNED) < 0, "4d2 with an account held, the confirm says the computer is signed out first and its place freed, and without one it does not");
+    const again = doc.getElementById("mtResetCancel");
+    if (again) again.click();
+    if (row) row.click();
+    go = doc.getElementById("mtResetGo");
+    word = doc.getElementById("mtResetWord");
     const lang = fs.readFileSync(path.join(ROOT, "src", "modules", "ui-lang.js"), "utf8");
     const plOk = Object.keys(PL).every(en => lang.indexOf(JSON.stringify(en) + ":" + JSON.stringify(PL[en])) >= 0);
     check(plOk, "4d2 the Polish is the copywriter's, both languages");
@@ -1050,12 +1067,113 @@ function unlistedLegs(mod) {
   }
 }
 
+/* RESET SIGNS OUT FIRST (shell/main.js resetLeaveOwed, resetLeaveAgain): the reset removes this desk's key, so where an account or a
+   store's keys are held, the key's signout/desk and the store's leave at its relay go first. Offline, they are kept in the file the reset
+   keeps, with the old key still sealed, and sent after the reset under that key; the file goes once both are taken. The shell's functions
+   are read from main.js and run over stand-ins: a sealing that is visible, the service's door and the relay's, the real reset. */
+function mainDecl(src, start) {
+  const at = src.indexOf("\n" + start);
+  if (at < 0 || src.indexOf("\n" + start, at + 1) >= 0) throw new Error("not in shell/main.js once: " + start);
+  if (/^(const|let) /.test(start)) return src.slice(at + 1, src.indexOf("\n", at + 1));
+  return src.slice(at + 1, src.indexOf("\n}", at + 1) + 2);
+}
+const LEAVE_DECLS = ["const RESET_LEAVE_KIND", "function resetLeaveFile(", "function resetLeaveRead(", "function resetLeaveWrite(", "function resetLeaveAdd(",
+  "function resetLeaveOwed(", "let resetLeaveFlight", "function resetLeaveAgain(", "async function resetLeaveSend(", "let SIGNOUT_SERVICE", "const SIGNOUT_DESK_LINE",
+  "function signoutDeskBytes(", "function signoutDeskBody(", "async function signoutAsk(", "async function storeRelayLeave(", "function openPrivate(", "function branchIdOf("];
+async function leaveScene(main, M, swap) {
+  const crypto = await import("node:crypto");
+  const ST = require(path.join(ROOT, "shell", "sync", "store.cjs"));
+  let text = LEAVE_DECLS.map(d => mainDecl(main, d)).join("\n");
+  if (swap) { if (text.split(swap[0]).length !== 2) throw new Error("plant anchor not in the slice once: " + swap[0]); text = text.replace(swap[0], swap[1]); }
+  const lab = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-reset-leave-"));
+  try {
+    const user = path.join(lab, "user"), docs = path.join(lab, "Documents", "Etiuda");
+    fs.mkdirSync(user, { recursive: true });
+    const safeStorage = { encryptString: s => Buffer.from("sealed:" + s), decryptString: b => { const x = Buffer.from(b).toString(); if (!x.startsWith("sealed:")) throw new Error("not sealed"); return x.slice(7); } };
+    const pair = () => {
+      const k = crypto.generateKeyPairSync("ed25519"), pub = k.publicKey.export({ type: "spki", format: "der" }).subarray(-32).toString("hex");
+      return { pub, pk: k.publicKey, priv: safeStorage.encryptString(k.privateKey.export({ type: "pkcs8", format: "der" }).toString("base64")).toString("base64") };
+    };
+    const old = pair();
+    const keys = { k: "1".repeat(64), s: "2".repeat(64), rt: "3".repeat(32), url: "https://relay.test/relay/v1" };
+    const w = { online: false, held: true, out: "", branch: { sign: { pub: old.pub, priv: old.priv } }, posted: [], relay: [] };
+    const stand = {
+      app: { getPath: () => user }, fs, path, crypto, Buffer, safeStorage, RESET_LEAVE_NAME: M.LEAVE_NAME, writeReplacing: (p, s) => fs.writeFileSync(p, s),
+      signinState: () => ({ held: w.held ? { provider: "microsoft" } : null, out: w.out }), branchIdentity: () => ({ id: "k-" + crypto.createHash("sha256").update(Buffer.from(w.branch.sign.pub, "hex")).digest("hex").slice(0, 16), key: w.branch.sign.pub }),
+      signinOutWanted: s => !!s.held, storeLocal: () => (w.held ? keys : null), storeLeaveKeys: () => null, StoreLib: () => ST,
+      harnessLaunch: () => false, signinLabHeld: () => false, net: { fetch() {} },
+      signinIo: () => ({ serviceAsk: async (url, body) => { if (!w.online) throw new Error("offline"); w.posted.push({ url, body }); return { status: 200, bytes: Buffer.from("{\"ok\":true}") }; } }),
+      storeRelayAt: () => keys.url, storeRelayPost: async (url, body) => { if (!w.online) return { ok: false, why: "relay" }; w.relay.push({ url, body }); return { ok: true }; },
+      signinSign: () => "",
+    };
+    const names = Object.keys(stand);
+    const run = new Function(...names, "let deskBranch = null;\n" + text + "\nreturn { set: b => { deskBranch = b; }, owed: () => resetLeaveOwed(), add: x => resetLeaveAdd(x), again: () => resetLeaveAgain(), read: () => resetLeaveRead() };")(...Object.values(stand));
+    run.set(w.branch);
+    /* At the reset, offline: what the key owes is kept, sent nowhere. */
+    const owed = run.owed();
+    if (owed) run.add(owed);
+    const first = await run.again();
+    const file = path.join(user, M.LEAVE_NAME), keptBytes = fs.existsSync(file) ? fs.readFileSync(file) : null;
+    write(path.join(user, "desk.json"), "{\"keys\":{}}");
+    write(path.join(user, "signin.json"), "{\"format\":2}");
+    write(path.join(user, "store.json"), "{}");
+    const done = M.commitReset({ userData: user, catalogSetting: "", defaultCatalog: docs });
+    const kept = !!keptBytes && fs.existsSync(file) && bytes(file).equals(keptBytes) && gone(path.join(user, "desk.json")) && gone(path.join(user, "signin.json")) && gone(path.join(user, "store.json"));
+    /* After the reset, a new key, online: sent under the old key, and the file goes. */
+    const fresh = pair();
+    w.branch = { sign: { pub: fresh.pub, priv: fresh.priv } };
+    run.set(w.branch);
+    w.held = false;
+    w.online = true;
+    const after = await run.again();
+    const out = w.posted.find(x => /signout\/desk$/.test(x.url)), leave = w.relay.find(x => /\/leave$/.test(x.url));
+    const oldId = "k-" + crypto.createHash("sha256").update(Buffer.from(old.pub, "hex")).digest("hex").slice(0, 16);
+    const outSigned = !!out && out.body.desk === old.pub && crypto.verify(null, Buffer.from("etiuda-licence-signout-desk\n" + old.pub + "\n" + out.body.t, "utf8"), old.pk, Buffer.from(out.body.sig, "hex"));
+    const leaveSigned = !!leave && leave.body.key === oldId && leave.body.pub === old.pub && leave.url.indexOf("/t/" + keys.rt + "/") > 0
+      && crypto.verify(null, ST.leaveBytes(keys.rt, leave.body.t, oldId), old.pk, Buffer.from(leave.body.sig, "hex"));
+    /* The control: online at the reset, both go at once and nothing is kept; a desk holding nothing owes nothing. */
+    w.branch = { sign: { pub: old.pub, priv: old.priv } }; run.set(w.branch); w.held = true; w.posted = []; w.relay = [];
+    run.add(run.owed());
+    const atOnce = await run.again();
+    const none = (() => { w.held = false; return run.owed(); })();
+    const ok = !!owed && owed.out === true && !!owed.store && first === false && done && done.ok === true && kept && after === true && !fs.existsSync(file) && outSigned && leaveSigned
+      && atOnce === true && w.posted.length === 1 && w.relay.length === 1 && !fs.existsSync(file) && none === null;
+    return { ok, detail: JSON.stringify({ owed: !!owed, first, reset: done && done.ok, kept, after, outSigned, leaveSigned, atOnce, none: none === null }) };
+  } finally {
+    fs.rmSync(lab, { recursive: true, force: true });
+  }
+}
+async function leaveLeg(mod) {
+  if (!mod || typeof mod.commitReset !== "function" || !mod.LEAVE_NAME) { check(false, "4e1 shell/desk-reset.cjs keeps no file of what a reset owes"); return; }
+  const main = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
+  let r = null;
+  try { r = await leaveScene(main, mod); } catch (e) { r = { ok: false, detail: "threw " + (e && e.message) }; }
+  check(r.ok, "4e1 reset signs out first: offline, the key's signout/desk and the store's leave are kept through the reset and sent after it under the old key, the file then gone; online, both go at once; a desk holding nothing owes nothing: " + r.detail);
+  const at = main.indexOf("ipcMain.handle(\"etiuda:desk-reset\""), stage = main.indexOf("stageReset({", at), body = at >= 0 && stage > at ? main.slice(at, stage) : "";
+  check(/resetLeaveOwed\(\)/.test(body) && /resetLeaveAdd\(/.test(body) && /await Promise\.race\(\[resetLeaveAgain\(\)/.test(body) && /async function signinRenewNow\([^)]*\) \{[\s\S]{0,200}resetLeaveAgain\(\)/.test(main),
+    "4e2 the reset handler settles what the key owes before it stages the reset, and each renewal turn sends what a reset left owed");
+  if (!PLANTS) { skip("4e3 plants on the reset's leave"); return; }
+  const red = async (swap) => { try { return !(await leaveScene(main, mod, swap)).ok; } catch (e) { return !/plant anchor not in/.test(String(e && e.message)); } };
+  check(await red(["if (x.out) d.out = (await signoutAsk(", "if (false) d.out = (await signoutAsk("]), "4e3 plant: the owed signout/desk never sent after the reset turns 4e1 red");
+  check(await red(["d.store = !keys || (await StoreLib().storeLeave(", "d.store = true || (await StoreLib().storeLeave("]), "4e3 plant: the store's leave taken as sent without sending turns 4e1 red");
+  const reset = fs.readFileSync(path.join(ROOT, "shell", "desk-reset.cjs"), "utf8"), lifted = reset.split("\n").filter(l => l.indexOf("/* plant:reset-keep-leave */") < 0).join("\n");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-reset-plant-"));
+  try {
+    fs.writeFileSync(path.join(dir, "desk-reset.cjs"), lifted);
+    const M2 = require(path.join(dir, "desk-reset.cjs"));
+    let r2 = null;
+    try { r2 = await leaveScene(main, M2); } catch (e) { r2 = { ok: false }; }
+    check(lifted !== reset && !r2.ok, "4e3 plant: the reset removing the file of what it owes turns 4e1 red");
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+}
+
 let mod = null, decision = null;
 try { mod = require(path.join(ROOT, "shell", "desk-reset.cjs")); } catch (e) { mod = null; }
 try { decision = require(path.join(ROOT, "tests", "install-plan.js")).uninstallDataDecision; } catch (e) { decision = null; }
 
 await uiLeg();
 shellLeg(mod);
+await leaveLeg(mod);
 await unfinishedLeg(mod);
 review23Leg(mod);
 await lockLegs();

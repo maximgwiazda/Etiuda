@@ -90,7 +90,7 @@ function notifyFirstClose(opts) {
   return notifyFirstCloseOf(opts);
 }
 const { scoreSuggestions, MESSAGE_MAX_CHARS, SUGGEST_LIMIT } = require(path.join(__dirname, "clip-suggest.cjs"));
-const { honourPendingReset, stageReset, deliverResetNotice, retryPendingReset, stopPendingReset } = require(path.join(__dirname, "desk-reset.cjs"));
+const { honourPendingReset, stageReset, deliverResetNotice, retryPendingReset, stopPendingReset, LEAVE_NAME: RESET_LEAVE_NAME } = require(path.join(__dirname, "desk-reset.cjs"));
 const deskAi = require(path.join(__dirname, "desk-ai.cjs"));
 /* THE EMBEDDED MODEL, where the package carries it beside the asar; a copy of the shell without these files suggests by words. */
 let embedLib = null;
@@ -8855,8 +8855,13 @@ function relaunchAfterReset() {
     } catch (err) { /* the marker still waits for the next start */ }
   });
 }
-ipcMain.handle("etiuda:desk-reset", (e) => {
+ipcMain.handle("etiuda:desk-reset", async (e) => {
   if (!fromEngine(e)) return { ok: false, reason: "refused" };
+  const owed = resetLeaveOwed();
+  if (owed) {
+    try { resetLeaveAdd(owed); } catch { /* not kept: the reset goes on, as it did before it signed out first */ }
+    await Promise.race([resetLeaveAgain(), new Promise(r => { const tm = setTimeout(r, RESET_LEAVE_WAIT_MS); if (tm.unref) tm.unref(); })]);
+  }
   const userData = app.getPath("userData");
   let catalogSetting = "";
   try {
@@ -11763,6 +11768,67 @@ function signinOutAgain() {
   if (!me || me.key !== s.out) { delete s.out; signinSave(); return Promise.resolve(false); }
   return signinOutSend(s.out); /* plant:out-again */
 }
+/* RESET SIGNS OUT FIRST. The reset removes this desk's key, so what the key owes is settled before: where an account is held or a sign
+   out is owed, its signout/desk, and where a store's keys are held, the store's leave at its relay. What does not reach is kept in
+   RESET_LEAVE_NAME, which the reset keeps, with the old key still sealed, and sent after the reset (resetLeaveAgain). */
+const RESET_LEAVE_KIND = "etiuda-reset-leave", RESET_LEAVE_WAIT_MS = 15 * 1000, RESET_LEAVE_MAX = 8;
+function resetLeaveFile() { return path.join(app.getPath("userData"), RESET_LEAVE_NAME); }
+/* The keys owed for, {desk, priv, out, store} each, a later reset's beside an earlier's still owed. */
+function resetLeaveRead() {
+  try {
+    const j = JSON.parse(fs.readFileSync(resetLeaveFile(), "utf8"));
+    if (!j || j.kind !== RESET_LEAVE_KIND || j.format !== 1 || !Array.isArray(j.owed)) return [];
+    return j.owed.filter(x => x && /^[0-9a-f]{64}$/.test(String(x.desk)) && typeof x.priv === "string").slice(-RESET_LEAVE_MAX)
+      .map(x => ({ desk: x.desk, priv: x.priv, out: x.out === true, store: typeof x.store === "string" ? x.store : "" }));
+  } catch { return []; }
+}
+function resetLeaveWrite(list) {
+  const owed = list.filter(x => x.out || x.store);
+  if (!owed.length) { try { fs.unlinkSync(resetLeaveFile()); } catch { /* gone already */ } return; }
+  writeReplacing(resetLeaveFile(), JSON.stringify({ kind: RESET_LEAVE_KIND, format: 1, owed: owed }));
+}
+function resetLeaveAdd(x) { resetLeaveWrite(resetLeaveRead().filter(y => y.desk !== x.desk).concat([x]).slice(-RESET_LEAVE_MAX)); }
+/* What the reset owes for this desk's key, written before the reset is staged; null where it owes nothing. */
+function resetLeaveOwed() {
+  const s = signinState(), me = branchIdentity(false);
+  if (!me || !deskBranch || !deskBranch.sign || typeof deskBranch.sign.priv !== "string") return null;
+  const out = signinOutWanted(s, me) || (!s.held && s.out === me.key);
+  const keys = storeLocal() || storeLeaveKeys();
+  let store = "";
+  if (keys) { try { store = safeStorage.encryptString(StoreLib().keyText(keys)).toString("base64"); } catch { store = ""; } }
+  return out || store ? { desk: me.key, priv: deskBranch.sign.priv, out: out, store: store } : null;
+}
+/* What a reset owes, sent under the key it was owed for, each part taken off once it is taken. Resolves whether nothing is owed now. */
+let resetLeaveFlight = null;
+function resetLeaveAgain() {
+  if (resetLeaveFlight) return resetLeaveFlight.then(() => resetLeaveAgain());
+  const flight = resetLeaveSend().catch(() => false).then(r => { if (resetLeaveFlight === flight) resetLeaveFlight = null; return r; });
+  resetLeaveFlight = flight;
+  return flight;
+}
+async function resetLeaveSend() {
+  const list = resetLeaveRead();
+  if (!list.length) return true;
+  if ((harnessLaunch() && !signinLabHeld()) || !net || typeof net.fetch !== "function") return false;
+  const done = {};
+  for (const x of list) {
+    const key = openPrivate(x.priv);
+    /* Sealed where this profile cannot open it: nothing can ever sign for that key. */
+    if (!key) { done[x.desk] = { out: true, store: true }; continue; }
+    const sign = bytes => crypto.sign(null, bytes, key).toString("hex");
+    const d = done[x.desk] = { out: !x.out, store: !x.store };
+    if (x.out) d.out = (await signoutAsk({ sign: sign, serviceAsk: signinIo({ loop: null }).serviceAsk }, x.desk, Date.now)) === true;
+    if (x.store) {
+      let keys = null;
+      try { keys = StoreLib().keyRead(String(safeStorage.decryptString(Buffer.from(x.store, "base64")))); } catch { keys = null; }
+      d.store = !keys || (await StoreLib().storeLeave({ keys, relay: { leave: k => storeRelayLeave(k, { id: branchIdOf(x.desk), key: x.desk }, sign) } })).ok === true;
+    }
+  }
+  /* Read again before writing: a reset may have added its own meanwhile. */
+  const now = resetLeaveRead().map(x => (done[x.desk] ? Object.assign({}, x, { out: x.out && !done[x.desk].out, store: done[x.desk].store ? "" : x.store }) : x));
+  resetLeaveWrite(now);
+  return !now.some(x => x.out || x.store);
+}
 ipcMain.handle("etiuda:signin-out", (e) => {
   if (!fromEngine(e)) return null;
   return signinOutNow();
@@ -11782,6 +11848,7 @@ ipcMain.handle("etiuda:signin-check", async (e) => {
    or any harness start, so no leg reaches a provider, save while the sign-in lab is taken (signinLabHeld). */
 async function signinRenewNow(o) {
   if (harnessLaunch() && !signinLabHeld()) return ""; /* plant:renew-now-harness */
+  if (typeof resetLeaveAgain === "function") resetLeaveAgain();
   signinFlush();
   const s = signinState(), held = s.held;
   if (!held && s.out) { await signinOutAgain(); return ""; } /* plant:renew-out */
@@ -12239,10 +12306,10 @@ async function storeRelayEnrol(keys, cert, me, on) {
   return Array.isArray(j.keys) ? { ok: true, rev: j.rev, keys: j.keys } : { ok: false, why: "relay" };
 }
 /* This desk leaves by itself, signed by its own key alone. */
-async function storeRelayLeave(keys, me) {
+async function storeRelayLeave(keys, me, sign) {
   const at = storeRelayAt(keys);
   if (!at) return { ok: false, why: "relay" };
-  const t = Date.now(), sig = String(signinSign(StoreLib().leaveBytes(keys.rt, t, me.id)) || "");
+  const t = Date.now(), sig = String((sign || signinSign)(StoreLib().leaveBytes(keys.rt, t, me.id)) || "");
   if (!/^[0-9a-f]{128}$/.test(sig)) return { ok: false, why: "relay" };
   const r = await storeRelayPost(at + "/t/" + keys.rt + "/leave", { key: me.id, pub: me.key, t, sig });
   return r.ok ? { ok: true } : r;
