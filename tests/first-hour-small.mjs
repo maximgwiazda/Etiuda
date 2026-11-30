@@ -13,6 +13,9 @@
  *       Polish desk shows the word the desk already has for it, never "General". Once a catalog speaks, the
  *       catalog's own label is its own and is not translated by the engine.
  *
+ * fh37 A conversation's tab is named with the customer's name as the reply's {PAX} writes it, "Jan" and not the "JAN"
+ *       or "anna" the chat gave, and it is the same name the timeline's title carries. The real tabs module in bare node.
+ *
  * Every check has a control that shows it can see the fault, and a plant (the tour's own line put back as it was,
  * in a scratch copy of the tree, rebuilt) that turns it red. Exit code is the number of failed checks.
  *
@@ -212,12 +215,33 @@ async function fh36() {
 
 if (want("fh36")) { EXPECTED += 3; await fh36(); }
 
+/* ---- fh37 ---------------------------------------------------------------------------------------------------------------------------- */
+async function fh37() {
+  await modules();
+  const ST = await import(MOD("storage.js")), T = await import(MOD("tabs.js"));
+  ST.lsSet("eUiLang", "en");
+  try {
+    const cases = [["JAN KOWALSKI", "Jan"], ["anna", "Anna"], ["  mary-jane   doe ", "Mary-Jane"], ["Jan", "Jan"]];
+    const got = cases.map(([pasted]) => T.tabLabel({ pax: pasted }));
+    check(got.every((g, i) => g === cases[i][1]),
+      "fh37 a tab is named as the customer's name is written in a reply: " + cases.map((c, i) => JSON.stringify(c[0]) + " reads " + JSON.stringify(got[i])).join(", "),
+      cases.map((c, i) => [c[0], got[i], c[1]]).filter((r, i) => got[i] !== cases[i][1]));
+    check(T.tabLabel({ pax: "   " }) === "New chat" && T.tabLabel({ pax: "JAN", customName: "Mine" }) === "Mine" && T.tabLabel(null) === "New chat",
+      "fh37c CONTROL: a blank name is still New chat and a name the person typed on the tab is still theirs, as written",
+      [T.tabLabel({ pax: "   " }), T.tabLabel({ pax: "JAN", customName: "Mine" }), T.tabLabel(null)]);
+  } finally { ST.lsDel("eUiLang"); }
+}
+
+if (want("fh37")) { EXPECTED += 2; await fh37(); }
+
 /* ---- plants: the deciding line put back as it was, in a scratch copy, and the check named red -------------------------------------------- */
 const PLANTS = [
   { name: "tour-search-word", leg: "fh31", rel: "src/modules/tour.js", build: true,
     line: "    body:\"A word near what the customer means, such as 'refund', is enough: the intents on the left rank themselves and the cards narrow to match, in both languages. <kbd>Enter</kbd> picks the marked intent, and <kbd>Esc</kbd> clears the box.\"," },
   { name: "starter-label", leg: "fh36", rel: "src/modules/cat-set.js", build: false,
     line: "            || pack.catLabels[k] || BASE_CATS[k];" },
+  { name: "tab-pax-form", leg: "fh37", rel: "src/modules/tabs.js", build: false,
+    line: "function tabCustomerName(tb){ return tb ? String(tb.pax||\"\").trim().split(/\s+/)[0] : \"\"; }" },
 ];
 if (ONLY) { /* one check, run by a plant's scratch copy */ }
 else if (PLANTS_OFF) {

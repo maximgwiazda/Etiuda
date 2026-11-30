@@ -13128,6 +13128,19 @@ What is typed here stays in this browser.`;
     topicAt: () => topicAt
   });
 
+  // src/modules/pax-name.js
+  function formatPaxName(raw) {
+    return String(raw || "").trim().replace(/\s+/g, " ").split(" ").filter(Boolean).map(
+      (w) => w.split("-").map((p) => {
+        if (!p) return p;
+        return p.charAt(0).toUpperCase() + p.slice(1).toLowerCase();
+      }).join("-")
+    ).join(" ");
+  }
+  function paxFirstName(raw) {
+    return formatPaxName(raw).split(" ")[0] || "";
+  }
+
   // src/modules/card-intent.js
   var card_intent_exports = {};
   __export(card_intent_exports, {
@@ -13471,6 +13484,7 @@ What is typed here stays in this browser.`;
     syncTabList: () => syncTabList,
     tabBeadsHtml: () => tabBeadsHtml,
     tabInsertAnimating: () => tabInsertAnimating,
+    tabLabel: () => tabLabel,
     tabOrder: () => tabOrder,
     tabPathNow: () => tabPathNow,
     tabPathStep: () => tabPathStep,
@@ -14432,16 +14446,18 @@ What is typed here stays in this browser.`;
       tab: tb ? tb.id : "",
       path: tb && Array.isArray(tb.path) ? tb.path.slice() : [],
       log: tb && Array.isArray(tb.log) ? tb.log.slice() : [],
-      name: tb ? String(tb.pax || "").trim().split(/\s+/)[0] : ""
+      name: tabCustomerName(tb)
     };
+  }
+  function tabCustomerName(tb) {
+    return tb ? paxFirstName(tb.pax) : "";
   }
   function tabLabel(tb) {
     if (tb) {
       const manual = typeof tb.customName === "string" && tb.customName.trim() ? tb.customName.trim() : "";
       if (manual) return manual;
-      if (tb.pax && String(tb.pax).trim()) {
-        return String(tb.pax).trim().split(/\s+/)[0];
-      }
+      const who = tabCustomerName(tb);
+      if (who) return who;
     }
     return t("New chat");
   }
@@ -16229,14 +16245,6 @@ What is typed here stays in this browser.`;
       return X.intents[0].clause[L] || "";
     }
     return String(X.intentText || "").trim();
-  }
-  function formatPaxName(raw) {
-    return String(raw || "").trim().replace(/\s+/g, " ").split(" ").filter(Boolean).map(
-      (w) => w.split("-").map((p) => {
-        if (!p) return p;
-        return p.charAt(0).toUpperCase() + p.slice(1).toLowerCase();
-      }).join("-")
-    ).join(" ");
   }
   var FILL_A = "";
   var FILL_B = "";
