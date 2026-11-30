@@ -398,11 +398,12 @@ async function renewScene(src, o) {
 async function lookScene(src) {
   const r = await renewScene(src);
   const n = r.now, file = r.world.file ? JSON.parse(r.world.file) : null;
-  /* Enrolled at the relay, which lists the store's computers; the file holds the keys and no list (before: the file's list named this desk). */
+  /* Enrolled at the relay, which lists the store's computers; the file holds the keys and an empty list, for an older desk (before: no list
+     field; and before that, the file's list named this desk). */
   const st = file ? r.world.R.stores.get(file.rt) : null, devs = st ? st.list("dev:") : [];
   const ok = r.said === "renewed" && !!r.held && !!r.held.cert && !!n && n.state === "on" && !!n.store && n.store.kind === "etiuda-store-certificate"
-    && n.store.desk === r.me.key && !!file && !("devices" in file) && devs.length === 1 && devs[0][1].pub === r.me.key && r.world.R.stores.size > 0;
-  return { ok, detail: brief({ said: r.said, seat: !!(r.held && r.held.cert), state: n && n.state, why: n && n.why, store: !!(n && n.store), enrolled: devs.length, fileList: !!file && "devices" in file,
+    && n.store.desk === r.me.key && !!file && Array.isArray(file.devices) && file.devices.length === 0 && devs.length === 1 && devs[0][1].pub === r.me.key && r.world.R.stores.size > 0;
+  return { ok, detail: brief({ said: r.said, seat: !!(r.held && r.held.cert), state: n && n.state, why: n && n.why, store: !!(n && n.store), enrolled: devs.length, fileList: !!file && Array.isArray(file.devices) ? file.devices.length : null,
     other: r.world.other }) };
 }
 /* (b2) The folder's scope refused at a renewal, as for a person who signed in before it was asked: the seat renews as today, and the

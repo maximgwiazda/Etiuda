@@ -145,9 +145,9 @@ const pubOf = seedHex => crypto.createPublicKey(crypto.createPrivateKey({ key: B
   .export({ type: "spki", format: "der" }).subarray(SPKI.length).toString("hex");
 /* The store's keys as the folder and the local sealing keep them: K the content key, S the lead key's seed, the relay team id and
    address. The list of the person's computers is the relay's alone (storeRoster), never kept here; a list an older desk wrote is read
-   past. */
+   past. An empty list and rev 0 are still written, since an older desk reads a file without them as no store and writes its own over it. */
 function keyText(k) {
-  return JSON.stringify({ kind: KEY_KIND, format: 1, k: k.k, s: k.s, rt: k.rt, url: k.url });
+  return JSON.stringify({ kind: KEY_KIND, format: 1, k: k.k, s: k.s, rt: k.rt, url: k.url, devices: [], rev: 0 }); /* plant:key-older */
 }
 function keyRead(text) {
   let j = null;
