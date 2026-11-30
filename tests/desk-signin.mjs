@@ -48,11 +48,11 @@ const SETTINGS = fs.readFileSync(path.join(ROOT, "src", "modules", "settings.js"
 const PRELOAD = fs.readFileSync(path.join(ROOT, "shell", "preload.js"), "utf8");
 const PAGE = (() => { try { return fs.readFileSync(path.join(ROOT, "src", "modules", "signin.js"), "utf8"); } catch { return ""; } })();
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const PLANTS = 355; /* 343 less dsp31, retired with the folder request (P2), and dsgp14, with the browser's watched file; dsp6g, dsp5k1-11, dsp14o and dsp17k added */
+const PLANTS = 357; /* 343 less dsp31, retired with the folder request (P2), and dsgp14, with the browser's watched file; dsp6g, dsp5k1-11, dsp14o and dsp17k added */
 /* The floor: every check below runs, or the file says it did not complete. */
 /* The trace and the declined consent (dt): their legs and plants, counted apart. */
 const TRACE_CHECKS = 6, TRACE_PLANTS = 6;
-const EXPECTED = 223 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control */
+const EXPECTED = 224 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control */
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -1968,6 +1968,31 @@ CASES.labRead = s => {
     stagingText({ clientIds: [MS_CLIENT] }), stagingText({ clientIds: null }), stagingText({ provider: null }),
   ].filter(t => s.signinLabRead(t) !== null);
   return good && also && taken.length === 0;
+};
+/* The licence service's own registration id beside a client id (serviceIds, Microsoft's alone, lower-case): a lab file or test service
+   build that names one makes the managed path's request ask api://<id>/Licence.Use, in the sign-in's address and in the renewal's form;
+   one that names none asks no such scope, and the shipped table keeps its empty service. */
+const LAB_SERVICE_ID = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
+CASES.labServiceId = (s, swap) => {
+  const w = load(swap || null);
+  const asks = text => {
+    const lab = w.signinLabRead(text);
+    if (!lab) return null;
+    const x = load(swap || null);
+    x.signinLabUse(lab);
+    const p = x.signinOffered(x.live().providers).find(o => o.id === "microsoft");
+    const access = x.signinAccessFor(p, true, null);
+    return { lab, authorize: new URL(x.signinAuthorize(p, 50000, DESK_KEY, undefined, access).url).searchParams.get("scope"),
+      refresh: new URLSearchParams(x.signinRefreshForm(p, "rt", access).toString()).get("scope"), service: x.live().providers.microsoft.service };
+  };
+  const named = asks(stagingText({ serviceIds: { microsoft: LAB_SERVICE_ID } })), none = asks(stagingText());
+  const scope = "api://" + LAB_SERVICE_ID + "/Licence.Use";
+  const refused = [{ microsoft: LAB_SERVICE_ID.toUpperCase() }, { microsoft: "short" }, { microsoft: 7 }, { google: LAB_SERVICE_ID }, [LAB_SERVICE_ID], null]
+    .map(ids => stagingText({ serviceIds: ids })).filter(x => w.signinLabRead(x) !== null);
+  return !!named && named.lab.serviceIds.microsoft === LAB_SERVICE_ID && Object.isFrozen(named.lab.serviceIds) && named.service === LAB_SERVICE_ID
+    && named.authorize.split(" ").indexOf(scope) >= 0 && named.refresh.split(" ").indexOf(scope) >= 0
+    && !!none && Object.keys(none.lab.serviceIds).length === 0 && none.service === "" && !/Licence.Use/.test(none.authorize + none.refresh)
+    && refused.length === 0 && w.SIGNIN_PROVIDERS.microsoft.service === "";
 };
 const loadIn = swap => load(swap && SECTION.split(swap[0]).length === 2 ? swap : null);
 /* The wiring's read of the lab file, evaluated with the shell's facts stood in (`facts`: installed, packaged, the variable's file,
@@ -5812,6 +5837,7 @@ const LEGS = [
   ["ds16d", "labHarness", "a harness start renews and signs out only while the lab is taken, and reads nothing for it while no lab is taken"],
   ["ds16e", "labPage", "the page draws the lab's provider as it draws the shipped two and keeps its 127.0.0.1 link while it waits, no other provider's http link"],
   ["ds16f", "labOnly", "nothing else points the sign-in: the variable read in the lab's read alone, the table and both doors assigned in signinLabUse alone, called by the lab's read and the test service build's; no IPC, preload or page module names the file"],
+  ["ds16h", "labServiceId", "the licence service registration's id beside a client id: a lab file or test service build naming serviceIds.microsoft (lower-case GUID, Microsoft alone) makes the managed path ask api://<id>/Licence.Use in the sign-in address and in the renewal form; none named asks no such scope; a malformed one refuses the file whole; the shipped table keeps its empty service"],
   ["ds16g", "stagingCmd", "tools/signin-staging.cmd is outside the packaged files and starts this tree's own Electron with a profile of its own, never the installed desk, with ETIUDA_SIGNIN_LAB for that start alone"],
   ["ds18a", "waitRead", "no free seat is a wait: the service's 200 with no certificate and the reason \"waiting\" is kept as the said reason with the refresh token, asking nobody; none without it stays no licence; the certificate after it ends the wait; a 409 \"full\" reads as before"],
   ["ds18b", "waitRenew", "the quiet renewal while waiting waits again with its token renewed and nobody asked, and seats the desk once a seat frees; an older service's \"full\" keeps its token as before"],
@@ -6407,6 +6433,9 @@ if (!PLANTS_OFF) {
     ") return null;"], "labRead");
   await plantWire("dsp57", ["t[id] = lab.clientIds[id] ? Object.freeze(", "t[id] = false ? Object.freeze("], "labPackaged");
   await plantWire("dsp58", ["  else if (process.env.ETIUDA_GOOGLE_CLIENT_SECRET) signinPacked", "  else if (false) signinPacked"], "labPackaged");
+  await plantWire("dsp218", ["  if (lab.serviceIds.microsoft && t.microsoft) t.microsoft = Object.freeze(Object.assign({}, t.microsoft, { service: lab.serviceIds.microsoft })); /* plant:lab-service-id */
+", ""], "labServiceId");
+  await plantWire("dsp219", ["|| Object.keys(sids).some(id => id !== \"microsoft\" || typeof sids[id] !== \"string\" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(sids[id]))) return null; /* plant:lab-service-ids */", ") return null;"], "labServiceId");
   await plant("dsp53", ["/^http:\\/\\/127\\.0\\.0\\.1:([0-9]{1,5})", "/^http:\\/\\/[a-z0-9.]+:([0-9]{1,5})"], "labRead");
   await plant("dsp54", ["|| !(d.root === undefined || /^[0-9a-f]{64}$/.test(String(d.root)))) return null; /* plant:lab-shape */", ") return null;"], "labRead");
   await plant("dsp59", ["if (d.keyId !== \"studio-\" + crypto.createHash(\"sha256\").update(Buffer.from(d.lead, \"hex\")).digest(\"hex\").slice(0, 16)) return []; /* plant:door-key-id */", ""], "doorsRead");
