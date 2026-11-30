@@ -13,7 +13,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-sync-"));
-const EXPECTED = 84;
+const EXPECTED = 91;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -140,6 +140,9 @@ function transport(R, sent, down) {
   return async (method, url, headers, body) => {
     if (down.on) throw new Error("the relay does not answer");
     if (body) sent.push(Buffer.from(body).toString("latin1"));
+    /* Each blob this computer sends or fetches, by id, for a leg to read (C13). */
+    const bid = /\/b\/([0-9a-f]{32})$/.exec(url);
+    if (bid && Array.isArray(down.log)) down.log.push(method + " " + bid[1]);
     const res = await W.fetch(new Request(url, { method, headers, body: body || undefined, duplex: "half" }), R.env);
     const bytes = Buffer.from(await res.arrayBuffer());
     return { status: res.status, header: n => res.headers.get(n), bytes };
@@ -191,6 +194,8 @@ function computer(world, label, view) {
     /* The desk's sync begun again empty, as the shell's answers leave it: Start from my account moves the store folder aside, mirror
        and all (aside), It is mine writes an empty state over the same mirror. */
     fresh: aside => { sync.stop(); syncState = null; if (aside) fs.renameSync(dir, dir + "-aside-" + Date.now()); make(); },
+    /* Etiuda quit and opened again: the same sync state and mirror, a new channel. */
+    restart: () => { sync.stop(); make(); },
   };
   return self;
 }
@@ -437,6 +442,39 @@ async function main() {
     const ok = paused.state === "paused" && stopped && quiet && bl.state === "on" && back.state === "on" && a.sync().running()
       && b.desk.keys["e3f9a1~Pack"] === JSON.stringify({ edits: { c9: "at the lapse" } }) && b.desk.files["Paused.ec"] === "{\"made\":\"offline\"}" && a.desk.keys.eTheme === "dark";
     return { ok, detail: brief({ paused: paused.state, stopped, quiet, back: back.state, atLapse: b.desk.keys["e3f9a1~Pack"] === JSON.stringify({ edits: { c9: "at the lapse" } }), sent: b.desk.files["Paused.ec"] === "{\"made\":\"offline\"}", took: a.desk.keys.eTheme || null }) };
+  }
+  /* A computer that joins while another is open and syncing (c, already on beside a): a fetches the joiner's files at once and drops them,
+     its roster not naming the joiner yet. At a's next look the roster names it, and those files are listed again and taken, a catalog and a
+     setting alike, with nothing fetched again that a already took (c's, one of them sent after the joiner's). Open: a keeps its channel; reopened: Etiuda quit and opened before
+     that look, a new channel over the same mirror. */
+  async function lateJoinScene(reopened) {
+    const { w, a, b: c } = await twoOn("c13" + (reopened ? "r" : "o"));
+    c.desk.keys.eTheme = "dark";
+    c.desk.files["Theirs.ec"] = "{\"made\":\"on c\"}";
+    await settle(a, c);
+    const tookC = a.desk.keys.eTheme === "dark" && a.desk.files["Theirs.ec"] === "{\"made\":\"on c\"}";
+    w.R.clock.now += HOUR;
+    const b = computer(w, "late");
+    b.desk.files["Mine.ec"] = "{\"made\":\"on b\"}";
+    b.desk.keys.eMotionOff = "1";
+    b.down.log = [];
+    const lb = await b.look();
+    await settle(b);
+    c.desk.keys.eTheme = "light";
+    c.edit(); await c.cycle();
+    await settle(a);
+    const tookLater = a.desk.keys.eTheme === "light";
+    const dropped = !has(a.desk.files, "Mine.ec") && !has(a.desk.keys, "eMotionOff");
+    if (reopened) a.restart();
+    a.down.log = [];
+    await a.look();
+    await settle(a);
+    const sentByB = new Set(b.down.log.filter(x => x.startsWith("PUT ")).map(x => x.slice(4)));
+    const fetched = a.down.log.filter(x => x.startsWith("GET ")).map(x => x.slice(4));
+    const onlyB = fetched.length > 0 && fetched.every(id => sentByB.has(id));
+    const took = a.desk.files["Mine.ec"] === "{\"made\":\"on b\"}" && a.desk.keys.eMotionOff === "1";
+    const ok = tookC && tookLater && lb.state === "on" && dropped && took && onlyB;
+    return { ok, detail: brief({ tookC, tookLater, b: lb.state, dropped, took, fetched: fetched.length, onlyB }) };
   }
   /* The replace race on real replicas: two computers set up within the folder's sync lag, each reading back its own write, so both say they
      replace and the later ends the earlier's store. Once a's replica shows the folder's store, a adopts it at its next look, and every edit a
@@ -1070,6 +1108,8 @@ async function main() {
     ["C11f", seatLeg("C11f"), "a paid seat freed with the licence running: sync stops, and the store is swept 90 days after the last look that held a seat, 89 days on"],
     ["C12a", () => remakeScene("c12a", "away"), "a store the relay swept while both computers were away, the seat held: the first back makes a fresh store, the second adopts it, and what each made while away reaches the other"],
     ["C12r", () => remakeScene("c12r", "regained"), "a seat bought again after the store was swept: a fresh store is made and adopted, and what each computer made meanwhile reaches the other"],
+    ["C13o", () => lateJoinScene(false), "a computer that joins while another is open and syncing: the open one drops the joiner's files at first, its roster not naming it, and at its next look takes them, a catalog and a setting, fetching again nothing it already took"],
+    ["C13r", () => lateJoinScene(true), "the same with Etiuda quit and opened again on the open computer before its next look: the joiner's files are taken at that look"],
     ["C1a", raceScene, "two computers that each read back their own store both replace and the earlier store ends; the earlier computer adopts the folder's store at its next look and every edit it made reaches the new store"],
   ];
   for (const [id, scene, line] of LEGS) {
@@ -1142,6 +1182,7 @@ async function main() {
     ["member by later write", "C8x", swap("if (isSetting(item)) top = [", "if (isSetting(item) || item.indexOf(\"[]\") > 0) top = ["), "the same card hidden and shown again settled by the later write with nothing kept, the earlier version lost"],
     ["outbox emptied", "C10o", swap("if (old) old.stop().catch(() => {}); /* plant:outbox-kept */", "if (old) { old.stop().catch(() => {}); const l = o.local() || {}; for (const i of Object.keys(state.ledger)) if (has(l, i)) state.ledger[i] = Object.assign({}, state.ledger[i], { h: sha(l[i]) }); } /* plant:outbox-kept */"), "the outbox emptied at the lapse: what waited is taken as sent"],
     ["resume", "C10o", lift("resume"), "sync does not start again at the next look that is on"],
+    ["store relist off", "C13o", lift("store-relist"), "the store's channel never lists again, so the joiner's files dropped before the roster named it never arrive"],
     ["adopt", "C1a", lift("adopt"), "the store adopted is not where this computer's place is written, so its edits stay in the ended store"],
     ["unapplied", "G5a", swap("r = unapplied(state, r, o.apply(r.patch, r.copies), local, o.me.id); /* plant:unapplied */", "o.apply(r.patch, r.copies); /* plant:unapplied */"), "what the desk could not put in place is taken as taken, and the next merge removes it on the other computer"],
     ["held-kept", "G5b", lift("held-kept"), "an item left out for its size is recorded as removed"],
@@ -1177,6 +1218,35 @@ async function main() {
     } catch (e) { detail = e && e.message ? e.message : String(e); }
     finally { ST = was; }
     check(results[id] && results[id].ok === true && turned && sha(fs.readFileSync(STORE)) === digest, line + ": " + detail);
+  }
+  /* The relay channel's relist (shell/relay/channel.cjs RELIST), each guard lifted in a copy beside a stand-in for its blob module. */
+  const CHANNEL = path.join(ROOT, "shell", "relay", "channel.cjs");
+  const CHANNEL_PLANTS = [
+    ["stranger unmarked", "C13o", lift("relist-stranger"), "a file dropped for a writer no roster names leaves no mark, so nothing is listed again"],
+    ["roster unread", "C13r", swap("if (relistOn && Number.isSafeInteger(st.stranger) && desks.some(", "if (false && Number.isSafeInteger(st.stranger) && desks.some("), "a roster naming a new computer owes no relist, so its dropped files never arrive"],
+    ["no rewind", "C13o", lift("relist-rewind"), "the relist owed never moves the place in the list back"],
+    ["known fetched again", "C13o", lift("relist-known"), "the relist fetches again what this computer already took"],
+  ];
+  for (const [name, id, change, what] of CHANNEL_PLANTS) {
+    const line = "p " + id + " " + name + " in a copy of shell/relay/channel.cjs turns " + id + " red (" + what + "), and the product file is never written";
+    if (PLANTS_OFF) { skip(line); continue; }
+    const digest = sha(fs.readFileSync(CHANNEL)), was = CH;
+    let turned = false, detail = "plant line absent";
+    try {
+      const next = change(fs.readFileSync(CHANNEL, "utf8"));
+      if (next !== null) {
+        const dir = path.join(WORK, "pc" + (++copies));
+        fs.mkdirSync(dir, { recursive: true });
+        fs.writeFileSync(path.join(dir, "channel.cjs"), next);
+        fs.writeFileSync(path.join(dir, "blob.cjs"), "module.exports = require(" + JSON.stringify(path.join(ROOT, "shell", "relay", "blob.cjs")) + ");\n");
+        CH = require(path.join(dir, "channel.cjs"));
+        const r = await safe(scenes[id]);
+        turned = r.ok !== true;
+        detail = turned ? "the leg turned red: " + r.detail : "the leg still held";
+      }
+    } catch (e) { detail = e && e.message ? e.message : String(e); }
+    finally { CH = was; }
+    check(results[id] && results[id].ok === true && turned && sha(fs.readFileSync(CHANNEL)) === digest, line + ": " + detail);
   }
   for (const [name, id, change, what] of PLANTS) {
     const line = "p " + id + " " + name + " in a copy of shell/sync/sync.cjs turns " + id + " red (" + what + "), and the product file is never written";
