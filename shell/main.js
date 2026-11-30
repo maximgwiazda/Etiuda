@@ -11447,7 +11447,12 @@ function signinClockNow() {
     signinClock = signinClockStart(signinClockRead(text, key), held, key, wall); /* plant:clock-kept-read */
     signinClockKey = key;
   }
+  const seen = signinClock && Number.isFinite(signinClock.seen) ? signinClock.seen : null;
   signinClock = signinClockObserve(signinClock, wall, mono, held, key);
+  signinClock.seen = wall;
+  /* The system clock put back by more than the service's five minutes (one that ran ahead, set right): the end already asked for is
+     asked once more, since a renewal refused under the wrong clock is taken now, and its certificate anchors the desk's time again. */
+  if (seen !== null && wall < seen - 5 * 60 * 1000 && typeof signinEndAsked === "string") signinEndAsked = ""; /* plant:clock-back-ask */
   if (signinOnline === null) signinOnline = signinOnlineNow();
   if (!signinTicker) { signinTicker = setInterval(signinTick, SIGNIN_TICK_MS); if (signinTicker && signinTicker.unref) signinTicker.unref(); }
   /* The stop follows the certificate held: armed again, after this turn, whenever another one is held. */

@@ -48,11 +48,11 @@ const SETTINGS = fs.readFileSync(path.join(ROOT, "src", "modules", "settings.js"
 const PRELOAD = fs.readFileSync(path.join(ROOT, "shell", "preload.js"), "utf8");
 const PAGE = (() => { try { return fs.readFileSync(path.join(ROOT, "src", "modules", "signin.js"), "utf8"); } catch { return ""; } })();
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const PLANTS = 354; /* 343 less dsp31, retired with the folder request (P2), and dsgp14, with the browser's watched file; dsp6g, dsp5k1-11 and dsp14o added */
+const PLANTS = 355; /* 343 less dsp31, retired with the folder request (P2), and dsgp14, with the browser's watched file; dsp6g, dsp5k1-11, dsp14o and dsp17k added */
 /* The floor: every check below runs, or the file says it did not complete. */
 /* The trace and the declined consent (dt): their legs and plants, counted apart. */
 const TRACE_CHECKS = 6, TRACE_PLANTS = 6;
-const EXPECTED = 222 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control */
+const EXPECTED = 223 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control */
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -4395,6 +4395,25 @@ CASES.clockStopRenewed = (s, swap) => {
   w.signinStopArm();
   return works && stopped && w.signinClockNow().desk === NOW + DAY_MS + 2000 && w.signinWorksNow() === true && st.renews === 1;
 };
+/* A system clock that jumps days ahead and is set right (the sign-in bug hunt's finding 17): the jump stops the desk and asks one renewal,
+   which the service refuses for the clock; setting the clock right asks one more, which brings a certificate that starts the desk again
+   on the service's time. Without the step back, no second renewal is asked for the same certificate. */
+CASES.clockBackAsks = (s, swap) => {
+  let at = NOW + DAY_MS, mono = 1;
+  const st = stopStand({ held: heldOf({ seated: true }), clock: { now: () => at }, mono: { now: () => mono }, setTimeout: () => ({ unref() {} }), clearTimeout: () => {} });
+  const w = stopWire(s, st, swap);
+  w.signinClockNow(); w.signinStopArm();
+  const works = w.signinWorksNow() === true && st.renews === 0;
+  at += 60 * DAY_MS; mono += 1000;
+  w.signinStopArm(); w.signinStopArm();
+  const jumped = w.signinWorksNow() === false && st.renews === 1;
+  at -= 60 * DAY_MS; mono += 1000;
+  w.signinStopArm(); w.signinStopArm();
+  const askedAgain = st.renews === 2;
+  st.held = heldOf({ seated: true, cert: cert({ issued: at, until: at + 30 * DAY_MS }) });
+  w.signinStopArm();
+  return works && jumped && askedAgain && w.signinWorksNow() === true && w.signinClockNow().desk === at;
+};
 /* THE QUICK REPLIES ON A DESK THAT DOES NOT WORK: neither the key nor the tray opens them, and the desk's window comes forward instead;
    on a desk that works they open as before, and a second press still closes one that stands. */
 CASES.pickRefused = (s, swap) => {
@@ -5860,6 +5879,7 @@ const LEGS = [
   ["ds50a", "pooledCert", "a pooled desk's certificate (pooled: true, signed as the line \"pooled\") is a seat on the desk, kept by signin.json, and the relay's certWhy takes it alike; the mark outside the signature, or of another value, is no certificate, nor is one running past a day"],
   ["ds22g", "doorsShownSigned", "doors held without the signature are offered nowhere and a press on one joins nothing; signed ones are offered"],
   ["ds51a", "switchLeaves", "review 11: a sign-in as another account does for the account left all Sign out does, by the same count (its signout/desk, before the new signin/desk; its seat.json; its door's join; the store forgotten; its organisation's licence forgotten), whatever the new account's answer: a certificate, none, full, a refusal, the service unreached; a sign-in as the same account leaves nothing"],
+  ["ds17k", "clockBackAsks", "a system clock jumped days ahead stops the desk and asks one renewal; set right, it asks one more at once, whose certificate starts the desk again on the service's time"],
   ["ds14o", "owedOutFirst", "a sign out still owed when another account signs in here goes before that sign-in's signin/desk and is taken, never dropped and never sent after"],
   ["ds51c", "outThenSignin", "review 8: Sign out during a renewal and a sign-in at once: the sign out is answered before the new signin/desk is sent, nothing stays owed, the desk signed in"],
   ["ds51d", "outStillOwed", "review 8: a sign out queued behind a renewal is sent only while still owed; one whose place a sign-in took meanwhile is not sent"],
@@ -6634,6 +6654,7 @@ if (!PLANTS_OFF) {
   await plant("dscp1", ["  const at = Number.isFinite(c.wall) ? Math.max(wall, c.wall + byMono) : wall; /* plant:clock-wall-behind */", "  const at = wall;"], "clockKeptBack");
   await plant("dscp2", ["  const at = Number.isFinite(c.wall) ? Math.max(wall, c.wall + byMono) : wall; /* plant:clock-wall-behind */", "  const at = wall;"], "clockStepBack");
   await plant("dscp3", ["    if (cert.issued > issued) { desk = cert.issued; issued = cert.issued; } /* plant:clock-anchor */\n", ""], "clockStopRenewed");
+  await plantWire("dsp17k", ["  if (seen !== null && wall < seen - 5 * 60 * 1000 && typeof signinEndAsked === \"string\") signinEndAsked = \"\"; /* plant:clock-back-ask */", ""], "clockBackAsks");
   await plantWire("dscp4", ["    signinEndAsked = String(cert.sig.value); /* plant:end-asked-once */", "    signinEndAsked = \"\";"], "clockStopRenewed");
   await plant("dswp16", ["    if (cert.issued > issued) { desk = cert.issued; issued = cert.issued; } /* plant:clock-anchor */\n",""], "clockSlow");
   await plant("dswp17", ["    if (cert.issued > issued) { desk = cert.issued; issued = cert.issued; } /* plant:clock-anchor */","    { desk = cert.issued; issued = cert.issued; }"], "clockReplay");
