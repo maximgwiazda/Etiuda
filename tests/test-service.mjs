@@ -22,7 +22,7 @@ const TEMPLATE = fs.readFileSync(path.join(ROOT, "src", "template.html"), "utf8"
 const HOST = fs.readFileSync(path.join(ROOT, "src", "modules", "host.js"), "utf8");
 const UILANG = fs.readFileSync(path.join(ROOT, "src", "modules", "ui-lang.js"), "utf8");
 const PACKAGE = fs.readFileSync(path.join(ROOT, "tools", "package.mjs"), "utf8");
-const EXPECTED = 21;
+const EXPECTED = 23;
 
 let asserted = 0, failed = 0, skipped = 0;
 function check(ok, line) {
@@ -87,6 +87,21 @@ try {
     try { P.testServiceFields(holdsGoogle, read, SECRET.replace(/[^A-Za-z0-9._~-]/g, "")); plantedTook = true; } catch { plantedTook = false; }
     return tsPlanted !== tsSrc && plantedTook;
   }, "ts1d with plant:ts-secret put in another form, a file holding Google's secret is packed, so ts1c has teeth");
+
+  /* The licence service's registration id travels beside the client ids, as the desk reads it, and nothing of it is packed where the file names none. */
+  const SID = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
+  const sidText = JSON.stringify(Object.assign({}, LAB, { serviceIds: { microsoft: SID } }));
+  const sidFields = TS.testServiceFields(sidText, read, SECRET);
+  const sidBad = JSON.stringify(Object.assign({}, LAB, { serviceIds: { microsoft: SID.toUpperCase() } }));
+  check(Object.keys(sidFields).sort().join() === "clientIds,order,service,serviceIds" && sidFields.serviceIds.microsoft === SID
+    && JSON.stringify(read(JSON.stringify(sidFields))) === JSON.stringify(read(sidText)) && read(sidText).serviceIds.microsoft === SID
+    && (() => { try { TS.testServiceFields(sidBad, read, SECRET); return false; } catch (e) { return /refuses/.test(e.message); } })(),
+    "ts1f a lab file's serviceIds is packed with the fields and read by the desk as the file reads, a malformed one stops the pack, and a file naming none packs none (ts1a)");
+  plantCheck(() => {
+    const dropped = tsSrc.replace('"clientIds", "serviceIds", ', '"clientIds", ');
+    const D = require(write("test-service-fields.cjs", dropped));
+    return dropped !== tsSrc && D.testServiceFields(sidText, read, SECRET).serviceIds === undefined;
+  }, "ts1g with serviceIds left out of the packed fields it is not packed, so ts1f has teeth");
 
   /* ---- ts2, the config: unset, the same object; set, the names and the fields in extraMetadata, the version and app id unchanged */
   const cfgOf = env => {

@@ -14,7 +14,7 @@ const TEST_SERVICE_KEY = "etiudaTestService";
 const TEST_SERVICE_FILE = "test-service.json";
 const SUFFIX = " Test Service";
 const FILE_NAME = "Etiuda-Test-Service-${version}-Setup.${ext}";
-const FIELDS = ["service", "root", "order", "clientIds", "provider"];
+const FIELDS = ["service", "root", "order", "clientIds", "serviceIds", "provider"];
 
 function given(env) { const v = env && env[TEST_SERVICE_VAR]; return typeof v === "string" ? v : ""; }
 function line(present, service) { return "Test service: " + (present ? "present, " + service : "absent"); }

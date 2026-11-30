@@ -9652,7 +9652,7 @@ const ORDER_PAGE_SHAPE = /^https:\/\/(?:[a-z0-9-]+\.)*etiuda\.dev(?:\/[A-Za-z0-9
 /* THE SIGN-IN LAB, this whole path run from a development tree against a service other than production: the file ETIUDA_SIGNIN_LAB
    names, read once at start by the wiring and only on a desk neither installed nor packaged. It names the service, http on 127.0.0.1
    or https on etiuda.dev; it may name the order page and the relay a person's store is made at (one of DOOR_RELAYS), fill the
-   shipped providers' client ids, their addresses unchanged, and add a third provider, "lab", whose addresses the desk fetches or
+   shipped providers' client ids and Microsoft's service id (serviceIds, a lower-case GUID), their addresses unchanged, and add a third provider, "lab", whose addresses the desk fetches or
    hands out are http on 127.0.0.1 (its issuer, only compared, and key set, never read, may also be https on a .localhost name).
    `root`, where given, is a root Studio and the desk judge a certificate under beside the shipped one (signinLabRoot, signinCertOk);
    a desk installed or packaged never reads the file, so it trusts the shipped root alone. */
@@ -9664,7 +9664,7 @@ function signinLabAt(u, named) {
 function signinLabService(u) {
   return typeof u === "string" && /\/$/.test(u) && (signinLabAt(u) || /^https:\/\/(?:[a-z0-9-]+\.)*etiuda\.dev(?:\/[A-Za-z0-9._~-]+)*\/$/.test(u)); /* plant:lab-service */
 }
-/* The lab file whole, {provider (null where it names none), clientIds, signin, signout, order, root and relay (each "" where it
+/* The lab file whole, {provider (null where it names none), clientIds, serviceIds, signin, signout, order, root and relay (each "" where it
    names none)}, or null where any part is not its shape. */
 function signinLabRead(text) {
   let d = null;
@@ -9676,17 +9676,20 @@ function signinLabRead(text) {
   const ids = d.clientIds === undefined ? {} : d.clientIds, p = d.provider;
   if (!ids || typeof ids !== "object" || Array.isArray(ids)
     || Object.keys(ids).some(id => (id !== "microsoft" && id !== "google") || typeof ids[id] !== "string" || !SIGNIN_CLIENT.test(ids[id]))) return null; /* plant:lab-ids */
+  const sids = d.serviceIds === undefined ? {} : d.serviceIds;
+  if (!sids || typeof sids !== "object" || Array.isArray(sids)
+    || Object.keys(sids).some(id => id !== "microsoft" || typeof sids[id] !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(sids[id]))) return null; /* plant:lab-service-ids */
   if (p !== undefined && (!p || typeof p !== "object" || p.id !== "lab" || typeof p.clientId !== "string" || !SIGNIN_CLIENT.test(p.clientId)
     || !(p.clientSecret === undefined || p.clientSecret === "" || (typeof p.clientSecret === "string" && SIGNIN_SECRET_SHAPE.test(p.clientSecret)))
     || typeof p.scope !== "string" || p.scope.length > 200 || !/^[\x21-\x7e]+( [\x21-\x7e]+)*$/.test(p.scope) || p.scope.split(" ").indexOf("openid") < 0
     || !signinLabAt(p.authorize) || !signinLabAt(p.token) || !signinLabAt(p.issuer, true) || !(p.jwks === undefined || signinLabAt(p.jwks, true)))) return null;
   return Object.freeze({ provider: p === undefined ? null : Object.freeze({ clientId: p.clientId, clientSecret: p.clientSecret || "", issuer: p.issuer,
-    authorize: p.authorize, token: p.token, scope: p.scope, refreshScope: "", extra: Object.freeze({}) }), clientIds: Object.freeze(Object.assign({}, ids)),
+    authorize: p.authorize, token: p.token, scope: p.scope, refreshScope: "", extra: Object.freeze({}) }), clientIds: Object.freeze(Object.assign({}, ids)), serviceIds: Object.freeze(Object.assign({}, sids)),
     signin: d.service + "signin/desk", signout: d.service + "signout/desk", order: d.order === undefined ? "" : d.order,
     relay: d.relay === undefined ? "" : String(d.relay),
     root: d.root === undefined ? "" : String(d.root) });
 }
-/* The lab taken, once: the shipped providers with the lab's client ids, the provider "lab" where it names one, and the service's door. */
+/* The lab taken, once: the shipped providers with the lab's client ids and Microsoft's service id, the provider "lab" where it names one, and the service's door. */
 let signinLabOn = false;
 /* The lab's own root, "" where no lab is taken or it names none: signinCertOk honours it beside NOTE_ROOT. */
 let signinLabRoot = "";
@@ -9695,6 +9698,7 @@ function signinLabUse(lab) {
   const t = {};
   for (const id of Object.keys(SIGNIN_PROVIDERS))
     t[id] = lab.clientIds[id] ? Object.freeze(Object.assign({}, SIGNIN_PROVIDERS[id], { clientId: lab.clientIds[id] })) : SIGNIN_PROVIDERS[id]; /* plant:lab-fill */
+  if (lab.serviceIds.microsoft && t.microsoft) t.microsoft = Object.freeze(Object.assign({}, t.microsoft, { service: lab.serviceIds.microsoft })); /* plant:lab-service-id */
   if (lab.provider) t.lab = lab.provider;
   SIGNIN_PROVIDERS = Object.freeze(t);
   SIGNIN_SERVICE = lab.signin;
