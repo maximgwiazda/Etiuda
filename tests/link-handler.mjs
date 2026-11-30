@@ -35,8 +35,10 @@ const nodeRequire = createRequire(import.meta.url);
 const regStand = nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 
 const EXPECTED = 41; /* 34 less 3hc, retired with the folder invitation (P2), and eight for one team at a time (ot1 to ot5, ot6a, ot6b, ot7) */
-const LINK_FORM = "Etiuda cannot read this link, so nothing was opened or sent. The invitation can be pasted in Etiuda instead.";
-const LINK_FORM_PL = "Etiuda nie potrafi odczytać tego odnośnika, więc niczego nie otwarto ani nie wysłano. Zaproszenie można zamiast tego wkleić w Etiudzie.";
+/* The refusal points to what works, a new link or an invitation to the account's address; it said before "The invitation can be
+   pasted in Etiuda instead." / "Zaproszenie można zamiast tego wkleić w Etiudzie.", and nothing on the desk reads a pasted one. */
+const LINK_FORM = "Etiuda cannot read this link, so nothing was opened or sent. The team's lead can send a new link, or an invitation to this account's email address.";
+const LINK_FORM_PL = "Etiuda nie potrafi odczytać tego odnośnika, więc niczego nie otwarto ani nie wysłano. Lider zespołu może wysłać nowy odnośnik albo zaproszenie na adres e-mail tego konta.";
 const LINK_NO_TEAM = "This invitation names no team this desk can join, so nothing was sent. Ask your lead for a new one.";
 const LINK_NO_TEAM_PL = "To zaproszenie nie wskazuje zespołu, do którego to stanowisko mogłoby dołączyć, więc niczego nie wysłano. Nowe wystawi lider zespołu.";
 const LINK_LONG = "This invitation is longer than Etiuda opens, so it was not opened. Ask your lead for a new one.";
