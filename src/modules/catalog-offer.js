@@ -26,7 +26,7 @@ import { cardFieldKey } from "./card-fields.js";
 import { CATS, CONTENT_LANGS } from "./content-model.js";
 import { intentIdAt, intentOrder } from "./intent-id.js";
 import { pack } from "./pack.js";
-import { ICON_AWAITING, ICON_SUCCESS, ICON_LOAD, ICON_EXPORT, ICON_EJECT, ICON_DESK, ICON_LOOK, ICON_LOCK, ICON_DOC } from "./icons.js";
+import { ICON_AWAITING, ICON_SUCCESS, ICON_LOAD, ICON_EXPORT, ICON_EJECT, ICON_X, ICON_DESK, ICON_LOOK, ICON_LOCK, ICON_DOC } from "./icons.js";
 import { sxIcon } from "./sx-icons.js";
 import { keyTipHtml, leadKeyText, leadsNow, teamLeads, teamNameOf, teamContent, teamContentNow, markCatalogPrivate, onContentChanged, openTeamBubble, closeTeamBubble } from "./team-join.js";
 import { V2_SIG_VALID, V2_SIG_NONE, v2RingRead, v2SigState, v2SignedBytes } from "./catalog-v2.js";
@@ -200,7 +200,8 @@ function ecRowHtml(o){
     +(o.loaded
       ?ecActHtml("Eject",ICON_EJECT,' data-ec-eject="1"')
       :o.kept
-      ?ecActHtml("Load",ICON_LOAD,' data-ec-kept-load="'+esc(o.kept)+'"')+ecActHtml("Eject",ICON_EJECT,' data-ec-kept-eject="'+esc(o.kept)+'"')
+      ?ecActHtml("Load",ICON_LOAD,' data-ec-kept-load="'+esc(o.kept)+'"')
+        +ecActHtml("Remove from list",ICON_X,' data-ec-kept-remove="'+esc(o.kept)+'" title="'+esc(t("Takes this catalog off this desk's list. The file it came from stays where it is, and the edits made here are kept."))+'"') /* plant:kept-remove-word */
       :ecActHtml("Load",ICON_LOAD,' data-ec-load="'+esc(o.name)+'" data-ec-at="'+(+o.mtime||0)+'"'))
     +'</span></div>';
 }
@@ -548,8 +549,8 @@ function paintCatalogList(){
     const out=box.querySelector("button[data-ec-eject]");
     if(out) out.onclick=ejectCatalog;
     box.querySelectorAll("button[data-ec-kept-load]").forEach(b=>{ b.onclick=()=>loadKept(b.getAttribute("data-ec-kept-load")); });
-    box.querySelectorAll("button[data-ec-kept-eject]").forEach(b=>{
-      b.onclick=()=>ejectKept(b.getAttribute("data-ec-kept-eject"),originOf(b,()=>document.getElementById("catNow")));
+    box.querySelectorAll("button[data-ec-kept-remove]").forEach(b=>{
+      b.onclick=()=>removeKept(b.getAttribute("data-ec-kept-remove"),originOf(b,()=>document.getElementById("catNow")));
     });
     /* Wired here rather than in the Library, because the row is painted after that dialog has
        finished wiring itself: the host answers the folder asynchronously. */
@@ -1106,7 +1107,7 @@ function adoptedListParts(adopted,me,own){
   return {matches, adoptFor, grouped:matches.length>0};
 }
 /* ---- THE KEPT ROWS: a catalog kept on this desk (catalog-file.js keepOutgoing) has a row under its panel, as a folder file has, with
-   Load and Eject. ---- */
+   Load and Remove from list. ---- */
 /* Hidden while it is the catalog in use, whose row the head row is, and while a folder file of its id has a row. */
 function keptShown(kept,heldId,files){
   return (kept||[]).filter(r=>r.id!==heldId && !(files||[]).some(f=>f && !f.desk && String(f.id||"")===r.id));
@@ -1124,12 +1125,12 @@ function loadKept(id){
     accept:sig=>{ lsSet(E_CATALOG_KEY,sig); return activateCatalog(c,{from:name}); }});
   if(!shown) toastIfSameCatalog(c);
 }
-/* EJECT on a kept row is Eject's for the catalog in use: the catalog goes from the list, its edits stay, and Undo puts it back. */
-function ejectKept(id,from){
+/* REMOVE FROM LIST on a kept row, which is not in use: the catalog goes from the list, its edits stay, and Undo puts it back. */
+function removeKept(id,from){
   const r=dropKept(id);
   if(!r){ toastRefusal(catalogStoreRefusal(eDeskFileShown())); return false; }
   paintCatalogList();
-  offerUndo("Catalog ejected",()=>{
+  offerUndo("Removed from the list",()=>{
     if(!putKept(r)){ toastRefusal(catalogStoreRefusal(eDeskFileShown())); return false; }
     paintCatalogList();
     return true;

@@ -633,7 +633,7 @@ function keptCatalog(id){
   const all=keptStore(), r=all && all[id];
   return r && r.catalog && typeof r.catalog==="object" ? r : null;
 }
-/** Takes a kept catalog off the list, its edits left where they are: the record, for an Undo, or null where it could not be taken. */
+/** Takes a kept catalog off the list (Remove from list), its edits left where they are: the record, for an Undo, or null where it could not be taken. */
 function dropKept(id){
   const all=keptStore(), r=all && all[id];
   if(!r) return null;

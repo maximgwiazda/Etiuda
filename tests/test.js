@@ -1302,6 +1302,8 @@ function keptTests() {
     const kv = world.kv;
     world.refused = []; world.undo = null; world.said = ""; world.painted = 0;
     const own = { LAYER_KEYS: NAMES, E_NS: "e", E_KEPT_KEY: "eKeptCatalogs", pack: {}, hooks: { restartDesk() {}, flushPillState() {} },
+      esc: s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"),
+      ICON_LOAD: "<i-load>", ICON_EJECT: "<i-eject>", ICON_X: "<i-x>", ICON_EXPORT: "<i-export>", ICON_SUCCESS: "<i-ok class=\"ic\">", catalogEdited: () => false, trustKeyHtml: () => "",
       carryCardLayer: () => new Set(), pinned: c => c, looseUnexported: () => false, newCatalogId: () => "loose-new", t: x => x,
       catalogStoreRefusal: () => "could not save", eDeskFileShown: () => "", toastRefusal: s => { world.refused.push(s); },
       offerUndo: (said, fn) => { world.said = said; world.undo = fn; }, paintCatalogList: () => { world.painted++; },
@@ -1321,9 +1323,10 @@ function keptTests() {
     });
     const fromFile = ["const KEPT_KEY=", "function keptStore(", "function keptWrite(", "function keepOutgoing(", "function listKept(", "function keptCatalog(",
       "function dropKept(", "function putKept(", "function looseOrigin(", "function deskMarkOf(", "function flushLayer(", "function activateCatalog(", "function takeCatalog("];
-    const fromOffer = ["function keptShown(", "function ejectKept("];
+    const fromOffer = ["function keptShown(", "function removeKept(", "function ecFileNameHtml(", "function ecInUseHtml(", "function ecSigHtml(", "function ecMetaHtml(",
+      "function ecActHtml(", "function ecRowHtml("];
     return new Function("scope", "with(scope){\n" + fromFile.map(d => extractDecl(fSrc, d)).join("\n") + "\n" + fromOffer.map(d => extractDecl(oSrc, d)).join("\n")
-      + "\nreturn {takeCatalog, listKept, keptCatalog, keptShown, ejectKept};\n}")(scope);
+      + "\nreturn {takeCatalog, listKept, keptCatalog, keptShown, removeKept, ecRowHtml};\n}")(scope);
   };
   const resetIn = (stSrc, desk) => {
     const own = { E_DESK: desk, deskSave: () => true, eDeskOwed: new Set() };
@@ -1383,14 +1386,21 @@ function keptTests() {
       w = outside(true); set(w); const before = snap(w.kv); api = build(fSrc, oSrc, w);
       chk("a keep that " + label + " refuses the Load, says so, and nothing has changed", [api.takeCatalog(TEAM, { file: "team.ec" }), snap(w.kv) === before, w.refused], [false, true, ["could not save"]]);
     }
-    /* Eject on a kept row, and its Undo */
+    /* the kept row's acts: Load, and Remove from list with its glyph and tooltip; the catalog in use keeps Eject */
+    const actsOf = html => Array.from(html.matchAll(/<button[^>]*?(data-ec-[a-z-]+)="[^"]*"([^>]*)>(<i-[a-z]+>)<span>([^<]*)<\/span>/g)).map(m => [m[1], m[3], m[4], /title="Takes this catalog off this desk&#39;s list\.|title="Takes this catalog off this desk's list\./.test(m[2])]);
+    chk("a kept row not in use offers Load and Remove from list, with the removal glyph and the tooltip, and no Eject",
+      actsOf(api.ecRowHtml({ name: "Trade notes.ec", kept: "mine-1" })), [["data-ec-kept-load", "<i-load>", "Load", false], ["data-ec-kept-remove", "<i-x>", "Remove from list", true]]);
+    chk("the catalog in use keeps Eject, its word and its glyph", actsOf(api.ecRowHtml({ name: "Trade notes.ec", loaded: true })), [["data-ec-eject", "<i-eject>", "Eject", false]]);
+    /* MOVED with the act's new word: the two sentences were "Eject on a kept row takes it off the list with an Undo, and its edits stay"
+       and "an Eject that cannot be written says so and leaves the row". */
+    /* Remove from list on a kept row, and its Undo */
     w = outside(true); api = build(fSrc, oSrc, w);
     api.takeCatalog(TEAM, { file: "team.ec" });
-    chk("Eject on a kept row takes it off the list with an Undo, and its edits stay",
-      [api.ejectKept("mine-1"), api.listKept().length, w.said, typeof w.undo, w.kv.get("ezmine-1~Pack"), JSON.parse(w.kv.get("eCatalog")).id], [true, 0, "Catalog ejected", "function", EDITS, "team-1"]);
+    chk("Remove from list on a kept row takes it off the list with an Undo, and its edits stay",
+      [api.removeKept("mine-1"), api.listKept().length, w.said, typeof w.undo, w.kv.get("ezmine-1~Pack"), JSON.parse(w.kv.get("eCatalog")).id], [true, 0, "Removed from the list", "function", EDITS, "team-1"]);
     chk("its Undo puts the row back, the catalog whole", [w.undo(), api.listKept().map(r => r.id), JSON.stringify(api.keptCatalog("mine-1").catalog)], [true, ["mine-1"], MINE]);
     w.failKey = "eKeptCatalogs"; w.refused = [];
-    chk("an Eject that cannot be written says so and leaves the row", [api.ejectKept("mine-1"), w.refused, api.listKept().map(r => r.id)], [false, ["could not save"], ["mine-1"]]);
+    chk("a Remove from list that cannot be written says so and leaves the row", [api.removeKept("mine-1"), w.refused, api.listKept().map(r => r.id)], [false, ["could not save"], ["mine-1"]]);
     /* a Reset leaves the row, and clears the old records */
     w = outside(true); api = build(fSrc, oSrc, w);
     api.takeCatalog(TEAM, { file: "team.ec" });
@@ -1407,14 +1417,15 @@ function keptTests() {
   let ownLayer = null;
   try { ownLayer = new Function(extractDecl(tplSrc, "function ownLayer(") + "\nreturn ownLayer;")(); } catch (e) { ownLayer = null; }
   eq("the boot guard's Reset keeps the kept catalogs too, and not the old records", !!ownLayer && ["eKeptCatalogs", "eAsidePersonal", "eAdoptedSeen"].map(ownLayer), [true, false, false]);
-  if (process.env.ETIUDA_PLANTS === "off") { console.log("  SKIP  lifting plant:kept-decide, plant:kept-refuse and plant:kept-survives-reset, the kept legs must go red"); return; }
+  if (process.env.ETIUDA_PLANTS === "off") { console.log("  SKIP  lifting plant:kept-decide, plant:kept-refuse, plant:kept-survives-reset and plant:kept-remove-word, the kept legs must go red"); return; }
   [["plant:kept-decide", /if\(!id \|\| nsGet\("CatalogFile"\)\) return true; \/\* plant:kept-decide \*\//, "return true;", "file"],
    ["plant:kept-decide (the folder's clause)", /if\(!id \|\| nsGet\("CatalogFile"\)\) return true; \/\* plant:kept-decide \*\//, "if(!id) return true;", "file"],
    ["plant:kept-refuse", /if\(!same && !keepOutgoing\(\)\)\{ toastRefusal\(catalogStoreRefusal\(eDeskFileShown\(\)\)\); return false; \} \/\* plant:kept-refuse \*\//, "if(!same) keepOutgoing();", "file"],
-   ["plant:kept-survives-reset", /&& k!==E_KEPT_KEY; \} \/\* plant:kept-survives-reset \*\//, "; }", "storage"]].forEach(([name, re, to, where]) => {
-    const base = where === "storage" ? stFile : fileSrc;
+   ["plant:kept-survives-reset", /&& k!==E_KEPT_KEY; \} \/\* plant:kept-survives-reset \*\//, "; }", "storage"],
+   ["plant:kept-remove-word", /ecActHtml\("Remove from list",ICON_X,/, "ecActHtml(\"Eject\",ICON_EJECT,", "offer"]].forEach(([name, re, to, where]) => {
+    const base = where === "storage" ? stFile : where === "offer" ? offerSrc : fileSrc;
     if (!re.test(base)) { eq("the " + name + " marker is in its source", false, true); return; }
-    const reds = (where === "storage" ? run(fileSrc, offerSrc, stFile.replace(re, to)) : run(fileSrc.replace(re, to), offerSrc)).filter(([, g, w]) => g !== w).map(([l]) => l);
+    const reds = (where === "storage" ? run(fileSrc, offerSrc, stFile.replace(re, to)) : where === "offer" ? run(fileSrc, offerSrc.replace(re, to)) : run(fileSrc.replace(re, to), offerSrc)).filter(([, g, w]) => g !== w).map(([l]) => l);
     console.log("  " + name + " lifted, red: " + reds.join("; "));
     eq("lifting " + name + " turns the kept legs red", reds.length > 0, true);
   });
