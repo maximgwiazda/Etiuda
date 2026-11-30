@@ -8921,9 +8921,10 @@ What is typed here stays in this browser.`;
     "The saved card arrangement could not be read.": "Nie udało się odczytać zapisanego układu kart.",
     "This version stores the arrangement in a new way, and the copy kept here could not be converted. The catalog is untouched and Etiuda runs as usual; only the card order, hidden cards and favourites kept here are affected. Reset personal data clears them and starts afresh.": "Ta wersja przechowuje układ w nowy sposób, a zapisanej tutaj kopii nie dało się przekształcić. Katalog jest nienaruszony, a Etiuda działa normalnie; zmiana dotyczy tylko zapisanych tutaj: kolejności kart, ukrytych kart i ulubionych. Wyczyść dane własne usuwa je i pozwala zacząć od nowa.",
     "Reset Etiuda": "Zresetuj Etiudę",
-    "Returns this desk to a fresh install, keeping only the licence.": "Przywraca stanowisko do stanu po świeżej instalacji; zostaje tylko licencja.",
+    "Returns this desk to a fresh install. It signs this computer out first, so it will need to sign in again.": "Przywraca stanowisko do stanu po świeżej instalacji. Najpierw wylogowuje ten komputer, więc potem trzeba będzie zalogować się ponownie.",
     "Reset Etiuda?": "Zresetować Etiudę?",
-    "Reset removes every catalog file in Etiuda's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in any other folder stay, and so does the licence.": "Reset usuwa każdy plik katalogu z własnego folderu Etiudy, zespół, imię agenta, ustawienia, otwarte rozmowy i wszystkie zmiany lokalne. Pliki katalogów w każdym innym folderze zostają, podobnie jak licencja.",
+    "Reset removes every catalog file in Etiuda's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in any other folder stay. Before the reset, this computer is signed out and its place on the licence is freed, so it needs to sign in again afterwards.": "Reset usuwa każdy plik katalogu z własnego folderu Etiudy, zespół, imię agenta, ustawienia, otwarte rozmowy i wszystkie zmiany lokalne. Pliki katalogów w każdym innym folderze zostają. Przed resetem komputer zostanie wylogowany, a jego miejsce w licencji zwolnione, więc potem trzeba będzie zalogować się ponownie.",
+    "Reset removes every catalog file in Etiuda's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in any other folder stay.": "Reset usuwa każdy plik katalogu z własnego folderu Etiudy, zespół, imię agenta, ustawienia, otwarte rozmowy i wszystkie zmiany lokalne. Pliki katalogów w każdym innym folderze zostają.",
     "There is no Undo. Joining the team again takes a new invitation from its lead.": "Tego nie da się cofnąć. Ponowne dołączenie do zespołu wymaga nowego zaproszenia od lidera.",
     "Type RESET to confirm.": "Do potwierdzenia trzeba wpisać RESET.",
     "Etiuda is starting again as freshly installed.": "Etiuda uruchamia się ponownie jak po świeżej instalacji.",
@@ -9652,6 +9653,11 @@ What is typed here stays in this browser.`;
     "{PROVIDER} has not yet confirmed this account's payment of {DATE}. The licence comes by itself once it does.": "{PROVIDER} nie potwierdził jeszcze płatności tego konta z {DATE}. Licencja przyjdzie sama, gdy to nastąpi.",
     "Payment": "Płatność",
     "The sign-in service could not be reached.": "Nie udało się połączyć z usługą logowania.",
+    "This computer's clock is more than five minutes out, so the sign-in service did not take the request.": "Zegar tego komputera różni się o ponad pięć minut, więc usługa logowania nie przyjęła prośby.",
+    "Nothing changed. Once the clock is right, try again.": "Nic nie zmieniono. Gdy zegar będzie ustawiony dobrze, można spróbować ponownie.",
+    "It renews by itself once this computer's clock is right; the clock is more than five minutes out.": "Odnowi się samo, gdy zegar tego komputera będzie ustawiony dobrze; teraz różni się o ponad pięć minut.",
+    "This computer is signed out. Its place among the account's three computers is not freed yet, because this computer's clock is more than five minutes out; it is freed by itself once the clock is right.": "Ten komputer jest wylogowany. Jego miejsce wśród trzech komputerów konta nie zostało jeszcze zwolnione, bo zegar tego komputera różni się o ponad pięć minut; zwolni się samo, gdy zegar będzie ustawiony dobrze.",
+    "this computer's clock is more than five minutes out": "zegar tego komputera różni się o ponad pięć minut",
     "Nothing changed: this computer is not signed in, and Etiuda works as before.": "Nic się nie zmieniło: ten komputer nie jest zalogowany, a Etiuda działa jak dotąd.",
     "{TEAM} has no free seat just now.": "{TEAM} nie ma teraz wolnego miejsca.",
     "The sign-in worked. This computer takes a seat by itself as soon as one is free; nothing is needed here. The team's lead: {LEAD}.": "Logowanie się powiodło. Ten komputer sam zajmie miejsce, gdy tylko któreś się zwolni; tutaj nie trzeba nic robić. Lider zespołu: {LEAD}.",
@@ -30816,6 +30822,7 @@ What is typed here stays in this browser.`;
       relaySeat: signedIn && (o.relaySeat === "removed" || o.relaySeat === "renew") ? o.relaySeat : "",
       /* Signed out, with the service not yet told: the desk's place among the account's three is freed at the next contact. */
       outOwed: !signedIn && o.outOwed === true,
+      outStale: !signedIn && o.outOwed === true && o.outStale === true,
       /* The doors the sign-in handed, offered while the desk keeps no team (the door-finding): each by its place, the relay's host
          and the lead's print, so two leads' doors of one team are told apart. */
       doors: signedIn && Array.isArray(o.doors) ? o.doors.filter((d) => d && Number.isInteger(d.n) && typeof d.host === "string" && d.host.length <= 256 && /^[0-9a-f]{16}$/.test(String(d.print))).slice(0, 16).map((d) => ({ n: d.n, host: d.host, print: String(d.print) })) : [],
@@ -31151,6 +31158,9 @@ What is typed here stays in this browser.`;
     if (reason === "nolicence" && signinManaged(v))
       return signinNoRoleWords(v);
     switch (reason) {
+      /* The service refused the request's time: this computer's clock, not the network. */
+      case "stale":
+        return [t("This computer's clock is more than five minutes out, so the sign-in service did not take the request."), t("Nothing changed. Once the clock is right, try again.")];
       case "unreached":
       case "signin-unreached":
       case "signin-timeout":
@@ -31219,7 +31229,7 @@ What is typed here stays in this browser.`;
   function signinNoSeat(v) {
     return v.refused === "waiting" || v.refused === "full";
   }
-  var SIGNIN_REASON_SAID = ["desks", "no-role", "signin-notallowed", "unreached", "signin-unreached", "signin-timeout", "signin-browser", "signin-notassigned", "signin-tenant", "signin-switch-unmade"];
+  var SIGNIN_REASON_SAID = ["stale", "desks", "no-role", "signin-notallowed", "unreached", "signin-unreached", "signin-timeout", "signin-browser", "signin-notassigned", "signin-tenant", "signin-switch-unmade"];
   function signinTold(v) {
     if (!v || !v.signedIn) return null;
     if (v.said === "signin-other") return { kind: "pressed", say: signinSay("signin-other", v), acts: [{ act: "choose", label: t("Try again"), solid: true }] };
@@ -31235,6 +31245,7 @@ What is typed here stays in this browser.`;
     const r = v.refused;
     if (!r || r === "signin" || signinNoSeat(v)) return null;
     if (r === "no-role") return { kind: "renewal", say: signinSay("no-role", v), acts: [] };
+    if (r === "stale") return { kind: "renewal", say: [t("It renews by itself once this computer's clock is right; the clock is more than five minutes out."), ""], acts: [{ act: "check", label: t("Check now") }] };
     if (r === "signin-notassigned") return { kind: "renewal", say: signinSay("signin-notassigned", v), acts: [] };
     if (r === "desks") return {
       kind: "desks",
@@ -31249,7 +31260,7 @@ What is typed here stays in this browser.`;
       t("Signing in again settles it; until then, Etiuda keeps working with the catalog it has.")
     ], acts: [], providers: true };
   }
-  var FAIL_FIRST = ["unreached", "signin-unreached", "signin-timeout", "signin-browser", "signin-notallowed", "desks", "no-role", "token", "signin", "signin-refused", "signin-token", "signin-unbound", "signin-state", "signin-none", "signin-preview", "signin-keyring"];
+  var FAIL_FIRST = ["stale", "unreached", "signin-unreached", "signin-timeout", "signin-browser", "signin-notallowed", "desks", "no-role", "token", "signin", "signin-refused", "signin-token", "signin-unbound", "signin-state", "signin-none", "signin-preview", "signin-keyring"];
   FAIL_FIRST.push("signin-notassigned", "signin-tenant", "signin-other");
   FAIL_FIRST.push("signin-switch-out", "signin-switch-unmade");
   var ANOTHER_FOR = ["signin-notallowed", "signin-notassigned"];
@@ -31687,7 +31698,9 @@ What is typed here stays in this browser.`;
     const line = named(x.lead ? named(t("{LEAD} invites this account to join {TEAM}."), "{LEAD}", x.lead) : t("This account is invited to join {TEAM} by its lead."), "{TEAM}", x.team || t("Team"));
     return x.until ? line + " " + named(t("Open until {DATE}."), "{DATE}", doorDay(x.until, Date.now())) : line;
   }
-  function signinJoinRefusedHtml() {
+  function signinJoinRefusedHtml(kind) {
+    const k = typeof kind === "string" ? kind : signinJoinRefused;
+    if (k === "stale") return '<p class="sgn-cap sgn-join-no" role="status">' + esc(t("This computer's clock is more than five minutes out, so the sign-in service did not take the request.") + " " + t("Nothing changed. Once the clock is right, try again.")) + "</p>";
     return '<p class="sgn-cap sgn-join-no" role="status">' + esc(t("The invitation could not be taken, so nothing has changed. The team's lead can send a new one.")) + "</p>";
   }
   function signinJoinWaitWords(v) {
@@ -31902,7 +31915,7 @@ What is typed here stays in this browser.`;
       const n = Number(btn && btn.getAttribute ? btn.getAttribute("data-signin-invite") : NaN);
       if (!Number.isInteger(n)) return Promise.resolve(null);
       return signinCall("signinJoin", n).then((r) => {
-        signinJoinRefused = !!(r && r.refused);
+        signinJoinRefused = r && r.refused ? String(r.refused) : false;
         signinChanged(signinNow(), false);
         return r;
       });
@@ -32084,6 +32097,7 @@ What is typed here stays in this browser.`;
     return new Date(at).toLocaleDateString(uiLang() === "pl" ? "pl-PL" : "en-GB", { day: "numeric", month: "long" });
   }
   function syncPassingWords(why, provider, refused) {
+    if (why === "stale") return t("this computer's clock is more than five minutes out");
     if (refused) return t("our service turned down this computer's last request");
     if (why === "offline") return named(t("this computer cannot reach the {PROVIDER} account"), "{PROVIDER}", SIGNIN_NAMES[provider] || "Microsoft");
     if (why === "rate") return t("our service is busy");
@@ -36497,7 +36511,7 @@ What is typed here stays in this browser.`;
     }).join("");
   }
   function mtResetRow() {
-    return '<div class="set-row mt-reset" id="mtResetRow"><div class="set-label">' + esc(t("Reset Etiuda")) + "<small>" + esc(t("Returns this desk to a fresh install, keeping only the licence.")) + '</small></div><div class="set-ctl"><button type="button" class="btn danger" id="mtReset">' + esc(t("Reset Etiuda")) + "</button></div></div>";
+    return '<div class="set-row mt-reset" id="mtResetRow"><div class="set-label">' + esc(t("Reset Etiuda")) + "<small>" + esc(t("Returns this desk to a fresh install. It signs this computer out first, so it will need to sign in again.")) + '</small></div><div class="set-ctl"><button type="button" class="btn danger" id="mtReset">' + esc(t("Reset Etiuda")) + "</button></div></div>";
   }
   function resetAsk(cls, html, first) {
     const was = document.getElementById("eResetAsk");
@@ -36523,7 +36537,7 @@ What is typed here stays in this browser.`;
   function openResetConfirm() {
     const el = resetAsk(
       "mt-reset-confirm",
-      '<h3 id="eResetAskT">' + esc(t("Reset Etiuda?")) + "</h3><p>" + esc(t("Reset removes every catalog file in Etiuda's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in any other folder stay, and so does the licence.")) + '</p><p class="mt-reset-warn">' + esc(t("There is no Undo. Joining the team again takes a new invitation from its lead.")) + "</p><label>" + esc(t("Type RESET to confirm.")) + '<input type="text" class="e-reset-inp" id="mtResetWord" autocomplete="off" spellcheck="false"></label><div class="tour-actions"><button type="button" class="btn" id="mtResetCancel">' + esc(t("Cancel")) + '</button><button type="button" class="btn danger" id="mtResetGo" disabled>' + esc(t("Reset Etiuda")) + "</button></div>",
+      '<h3 id="eResetAskT">' + esc(t("Reset Etiuda?")) + "</h3><p>" + esc(signinNow().signedIn ? t("Reset removes every catalog file in Etiuda's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in any other folder stay. Before the reset, this computer is signed out and its place on the licence is freed, so it needs to sign in again afterwards.") : t("Reset removes every catalog file in Etiuda's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in any other folder stay.")) + '</p><p class="mt-reset-warn">' + esc(t("There is no Undo. Joining the team again takes a new invitation from its lead.")) + "</p><label>" + esc(t("Type RESET to confirm.")) + '<input type="text" class="e-reset-inp" id="mtResetWord" autocomplete="off" spellcheck="false"></label><div class="tour-actions"><button type="button" class="btn" id="mtResetCancel">' + esc(t("Cancel")) + '</button><button type="button" class="btn danger" id="mtResetGo" disabled>' + esc(t("Reset Etiuda")) + "</button></div>",
       "mtResetCancel"
     );
     const word = el.querySelector("#mtResetWord"), go = el.querySelector("#mtResetGo");
@@ -42611,7 +42625,7 @@ What is typed here stays in this browser.`;
       h += signinIdentHtml({ initial: "", name: s[0], sub: s[1] });
     } else h += signinIdentHtml({ initial: "", name: t("Not signed in"), sub: "" });
     h += accountManagedHtml(v);
-    if (v.outOwed) h += '<p class="sgn-cap" data-signin-out-owed>' + esc(t("This computer is signed out. Its place among the account's three computers is freed by itself as soon as the sign-in service can be reached.")) + "</p>";
+    if (v.outOwed) h += '<p class="sgn-cap" data-signin-out-owed>' + esc(v.outStale ? t("This computer is signed out. Its place among the account's three computers is not freed yet, because this computer's clock is more than five minutes out; it is freed by itself once the clock is right.") : t("This computer is signed out. Its place among the account's three computers is freed by itself as soon as the sign-in service can be reached.")) + "</p>";
     if (v.offered.length) h += "<div>" + (v.said === "signin-preview" ? "" : signinPreviewHtml(v)) + signinProvidersHtml(v.offered, true) + (signinCapHolds(v) ? '<p class="sgn-cap">' + esc(t("Microsoft: a work, school or personal account. Google: a Workspace or personal account.")) + "</p>" : "") + '<p class="sgn-cap">' + esc(t("This desk signs in with a Microsoft or Google account to hold its seat, and has the sign-in checked at etiuda.dev. The licence service keeps the account's name and address, and shows them only to the leads and administrator of the licence it asks to join.")) + "</p></div>";
     if (choosing && v.signedIn) h += '<span class="sgn-acts"><button type="button" class="btn" data-signin-act="keep">' + esc(t("Cancel")) + "</button></span>";
     return h + "</div>";

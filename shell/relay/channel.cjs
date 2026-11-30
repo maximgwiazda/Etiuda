@@ -495,6 +495,7 @@ function stateOf(x, now) {
   s.heldItem = heldItemOf(x.heldItem);
   if (Number.isSafeInteger(x.listed)) s.listed = x.listed;
   if (Number.isSafeInteger(x.listedAsked)) s.listedAsked = x.listedAsked;
+  for (const k of ["stranger", "relistFrom", "relistTo"]) if (count(x[k])) s[k] = x[k];
   s.lapse = lapseKept(x.lapse);
   if (Number.isSafeInteger(x.skew)) s.skew = x.skew;
   if (typeof x.made === "string" && MADE_RE.test(x.made)) s.made = x.made;
@@ -664,6 +665,9 @@ function createProgram(opts) {
   const save = typeof o.save === "function" ? o.save : () => {};
   const onFork = typeof o.onFork === "function" ? o.onFork : null;
   const teamMax = Number.isSafeInteger(o.teamMax) ? o.teamMax : B.TEAM_MAX;
+  /* RELIST (a store's channel): a blob dropped for a writer no roster held names its place in the list (st.stranger); a roster
+     that then names a key the one before did not lists again from there, passing over what this program already knows. */
+  const relistOn = o.relist === true;
   let st = stateOf(typeof o.load === "function" ? o.load() : null, clock());
   let pin = pinOf((st && st.pin) || o.pin);
   if (st.stranded && (!pin || pin.lead.keyId !== st.stranded.lead)) { st.stranded = null; st.behind = {}; } /* plant:stranded-out-invite */
@@ -851,6 +855,10 @@ function createProgram(opts) {
     const desks = rosterOf(t.doc);
     const prior = had && Array.isArray(had.prior) ? had.prior.slice() : [];
     if (had && t.rev > had.rev) for (const d of had.desks || []) if (!prior.some(p => p.keyId === d.keyId)) prior.push(d);
+    if (relistOn && Number.isSafeInteger(st.stranger) && desks.some(d => !(had ? had.desks || [] : []).some(x => x.keyId === d.keyId))) { /* plant:relist-roster */
+      st.relistFrom = Number.isSafeInteger(st.relistFrom) ? Math.min(st.relistFrom, st.stranger) : st.stranger;
+      delete st.stranger;
+    }
     st.trust[t.epoch] = { rev: t.rev, desks, prior };
     noteGone();
   }
@@ -1586,6 +1594,7 @@ function createProgram(opts) {
       pend(it, floors0); return null; /* plant:pending-sig */
     }
     unpend(m.id);
+    if (relistOn && last && last.reason === "not-roster" && Number.isSafeInteger(it.seq) && !(st.stranger <= it.seq)) st.stranger = it.seq; /* plant:relist-stranger */
     dropSaid("a file from " + m.writer, last || R("bad-signature"));
     return null;
   }
@@ -2160,7 +2169,21 @@ function createProgram(opts) {
     /* The root files both computers of this key changed: which stood ("here" or "team"), both orders, and when; until seen. */
     rootClash: () => Object.keys(st.clash).map(k => Object.assign({ path: k }, st.clash[k])),
     rootClashSeen(rel) { if (has(st.clash, rel)) { delete st.clash[rel]; persist(); } },
-    setSeq(n) { if (Number.isSafeInteger(n) && n > st.seq) { st.seq = n; persist(); } },
+    setSeq(n) {
+      if (!Number.isSafeInteger(n) || n <= st.seq) return;
+      st.seq = n;
+      if (Number.isSafeInteger(st.relistTo) && n >= st.relistTo) delete st.relistTo;
+      persist();
+    },
+    /* A relist owed (RELIST) begins: the place in the list goes back to the first stranger's, and up to where it stood a blob this
+       program knows is not fetched again. Called by the catch-up alone, so a cycle in flight never moves the place on past it. */
+    relist() {
+      if (!Number.isSafeInteger(st.relistFrom)) return;
+      if (st.relistFrom - 1 < st.seq) { st.relistTo = Math.max(st.seq, Number.isSafeInteger(st.relistTo) ? st.relistTo : 0); st.seq = st.relistFrom - 1; } /* plant:relist-rewind */
+      delete st.relistFrom;
+      persist();
+    },
+    relisted(seq, id) { return Number.isSafeInteger(st.relistTo) && seq <= st.relistTo && api.knows(id); },
     markTokenUsed(id) {
       st.tokenUsed = true;
       if (HEX32.test(String(id || ""))) st.tokenUsedIds[String(id)] = true;
@@ -2381,7 +2404,7 @@ function createChannel(opts) {
     const text = JSON.stringify(s);
     if (typeof o.write === "function") o.write(stateFile, text); else writeWhole(stateFile, text);
   };
-  const prog = createProgram({ io, clock, say, onFork: () => { if (typeof o.onFork === "function") o.onFork(); }, load: () => readState(stateFile), save: stateFile ? saveState : null, pin: o.pin && o.pin() });
+  const prog = createProgram({ io, clock, say, onFork: () => { if (typeof o.onFork === "function") o.onFork(); }, load: () => readState(stateFile), save: stateFile ? saveState : null, pin: o.pin && o.pin(), relist: o.relist === true });
   const base = String(o.url || "").replace(/\/+$/, "") + "/t/" + o.rt + "/";
   const pollMs = Number.isFinite(o.pollMs) ? o.pollMs : POLL_MS;
   const seatRenewMs = Number.isSafeInteger(o.seatRenewMs) && o.seatRenewMs > 0 ? o.seatRenewMs : SEAT_RENEW_MS;
@@ -2814,6 +2837,7 @@ function createChannel(opts) {
     /* What it holds for the last page: bytes and description where the bytes fit, the description as listed for every held row. */
     const kept = new Map(), listed = new Map();
     let keptBytes = 0;
+    prog.relist();
     for (let round = 0; round < 1000; round++) {
       const st = prog.state();
       const wrote = prog.wroteIds();
@@ -2842,6 +2866,7 @@ function createChannel(opts) {
         own = wrote.has(m.id); /* plant:own-record */
         if (own) prog.stillHeld(m.id);
         if (own) continue; /* plant:own-skip */
+        if (prog.relisted(e.seq, m.id)) continue; /* plant:relist-known */
         if (!Number.isSafeInteger(m.size) || m.size < 0 || !HEX32.test(String(m.id))) { sayOnce("a file the relay listed was left out: " + B.REASONS["bad-signature"]); continue; }
         if (m.size > B.BLOB_MAX) { say("a file from " + m.writer + " was left out: " + B.REASONS["blob-size"]); continue; } /* plant:in-size-listed */
         if (!whole && prog.holdListed(e.seq, m)) { listed.set(m.id, m); continue; } /* plant:later-listed */
