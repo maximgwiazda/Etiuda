@@ -46,7 +46,7 @@
      desk as it is. */
   /* THE PERSON'S OWN LAYER OF A CATALOG (e<ns>~Pack: the cards they wrote and changed, their stars) is
      theirs, not a setting: a Reset clears settings and the session and keeps it (board D7b, 2026-11-10). */
-  function ownLayer(k){ return /^e[0-9a-z]+~Pack$/.test(k) || k==="eAsidePersonal"; } /* and the personal catalogs set aside (board 1015) */
+  function ownLayer(k){ return /^e[0-9a-z]+~Pack$/.test(k); }
   function clearState(withDesk){
     /* A Reset hands the desk to the app's storage where it loaded (eResetClear), before anything is
        cleared; a page leaving would otherwise send the app's copy back over this. */
@@ -3406,7 +3406,7 @@ details.manage-sec>summary .ec-where{margin-left:auto;flex:0 1 auto;min-width:0;
 .ec-group{margin:10px 2px 4px;font:600 11px/1.2 var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--dim);user-select:none}
 .ec-group:first-child{margin-top:0}
 .ec-adopt{display:flex;align-items:center;gap:5px;margin-top:3px;color:var(--dim);font-size:11.5px}
-.ec-adopt .ic{flex:0 0 auto;width:14px;height:14px}
+.ec-adopt .sx-ic{flex:0 0 auto;width:14px;height:14px}
 /* Three lines change what the row centres on: the name is the subject, so the badge and the
    buttons align to the NAME's line rather than to the middle of a column that grew. */
 .ec-row:has(.ec-watch){align-items:flex-start}
@@ -4473,15 +4473,12 @@ body.e-first-signin .stage>.dotfield{content-visibility:hidden}
 #mgCatList .ec-row .ec-acts{grid-column:-2/-1;display:flex;align-items:center;justify-content:flex-end;gap:8px}
 /* The acts line up at both edges down the column: each row's buttons share out its width, the column being as wide as the widest row's. */
 #mgCatList .ec-row .ec-acts>.btn{flex:1 1 auto;justify-content:center} /* plant:ec-acts-span */
-#mgCatList .ec-row .ec-sfx{color:var(--dim);font-size:12.5px;font-weight:400}
-#mgCatList .ec-row .ec-set{color:var(--dim);font-size:12.5px}
 #mgCatList .ec-row .ec-team{font-size:12.5px}
 #mgCatList .ec-row .ec-sig{display:inline-flex;align-items:center;gap:5px;color:var(--dim);font-size:12.5px}
 #mgCatList .ec-row .ec-sig.none{display:none}
 #mgCatList .ec-row .ec-copyline{display:block;color:var(--dim);font-size:12px}
 #mgCatList .ec-row .btn.ec-act{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;font-size:12.5px;white-space:nowrap}
 #mgCatList .ec-inuse{flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;font:600 11.5px/1.3 var(--sans);color:var(--go);white-space:nowrap}
-#mgCatList .ec-row.ec-aside .ec-name b{font-weight:500}
 /* A teammate's file hangs under the catalog it grew from as one block with it: no rule above, the name indented, the desk glyph and its
    bubble beside the name. One with no catalog of its own here stands at the foot of its panel. */
 #mgCatList .ec-row.ec-desk{margin:0;padding:8px 16px;border-top:0;border-style:solid}
@@ -4706,10 +4703,6 @@ body.e-first-signin .stage>.dotfield{content-visibility:hidden}
 .e-offer .ec-what{margin:0 0 8px;font-size:13.5px;color:var(--bub-ink)}
 .e-offer .ec-counts{font:12px var(--mono);color:var(--bub-dim);margin-top:2px}
 .e-offer .ec-ed{font-size:12px;color:var(--bub-dim)}
-/* The team's news: a team glyph in a soft disc before the heading, no warning colour. */
-.e-adopted h3{display:flex;align-items:center;gap:8px}
-.e-adopt-disc{flex:0 0 auto;display:flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,.18)}
-.e-adopt-disc .ic{width:14px;height:14px;color:var(--bub-ink)}
 /* WHAT AN EDITION CHANGES, in the offer (edition-panel.js): the lead's note, the counts, the titles by kind.
    The block scrolls on its own where the window is short, so the answers stay where they are. */
 .e-offer .ec-change{overflow:auto;overscroll-behavior:contain;margin:0 0 8px}
@@ -6945,8 +6938,6 @@ What is typed here stays in this browser.`;
   // src/modules/storage.js
   var storage_exports = {};
   __export(storage_exports, {
-    E_ADOPTED_KEY: () => E_ADOPTED_KEY,
-    E_ASIDE_KEY: () => E_ASIDE_KEY,
     E_KEY_RE: () => E_KEY_RE,
     E_LS_OK: () => E_LS_OK,
     E_NS: () => E_NS,
@@ -7073,10 +7064,8 @@ What is typed here stays in this browser.`;
 
   // src/modules/storage.js
   var E_KEY_RE = /^e(?:[A-Z]|[0-9a-z]+~)/;
-  var E_ASIDE_KEY = "eAsidePersonal";
-  var E_ADOPTED_KEY = "eAdoptedSeen";
   function eResetKey(k) {
-    return E_KEY_RE.test(k) && k !== E_ASIDE_KEY;
+    return E_KEY_RE.test(k);
   }
   function eNsFor(seed) {
     const s = String(seed);
@@ -8313,8 +8302,6 @@ What is typed here stays in this browser.`;
     "Your own; one marked Private is never sent to the team.": "Własne; katalog oznaczony jako Prywatny nigdy nie trafia do zespołu.",
     "Signed by the lead": "Podpis lidera",
     "Not signed": "Bez podpisu",
-    "Set aside": "Odłożony",
-    "(your own)": "(własny)",
     "Eject": "Odłącz",
     "Load": "Wczytaj",
     "Choose the folder Etiuda reads catalog files from": "Wybierz folder, z którego Etiuda czyta pliki katalogów",
@@ -8358,23 +8345,10 @@ What is typed here stays in this browser.`;
     "{L} only": "tylko {L}",
     "nothing set": "nic nie ustawiono",
     "Unnamed catalog": "Katalog bez nazwy",
-    "The team has taken up this catalog": "Zespół przyjął ten katalog",
-    "{LEAD} made {TITLE} a team catalog, edition {N}, so everyone on the team now works from it.": "{LEAD} publikuje teraz {TITLE} jako katalog zespołowy, wydanie {N}, więc cały zespół z niego korzysta.",
-    "{TITLE} is now a team catalog, edition {N}, so everyone on the team works from it.": "{TITLE} jest teraz katalogiem zespołowym, wydanie {N}, więc cały zespół z niego korzysta.",
-    "Switch, and the team's edition is the one in use here. Your own {TITLE} stays on this desk, under personal catalogs, whichever you choose.": "Po przełączeniu w użyciu jest tu wydanie zespołu. Własny katalog {TITLE} zostaje na tym stanowisku, w katalogach osobistych, niezależnie od wyboru.",
-    "Keep both": "Zachowaj oba",
-    "Switch to the team's": "Przełącz na zespołowy",
     "Team catalogs": "Katalogi zespołowe",
     "Personal catalogs": "Katalogi osobiste",
-    "The team now publishes this catalog as {TITLE}, edition {N}, since {DATE}.": "Zespół publikuje teraz ten katalog jako {TITLE}, wydanie {N}, od {DATE}.",
     "Made from your own {TITLE} by {LEAD}": "Powstał z własnego katalogu {TITLE}; publikuje {LEAD}",
     "Made from your own {TITLE}": "Powstał z własnego katalogu {TITLE}",
-    "Put back in use": "Przywróć do użycia",
-    "Your own {TITLE} is in use again.": "Własny katalog {TITLE} znów jest w użyciu.",
-    "The catalog in use has changes not yet exported. Put your own {TITLE} back in use? The changes are set aside under Personal catalogs, not lost.": "Katalog w użyciu ma zmiany, których jeszcze nie wyeksportowano. Przywrócić do użycia własny katalog {TITLE}? Zmiany zostaną odłożone w katalogach osobistych i nie przepadną.",
-    "The catalog in use could not be set aside safely, so nothing has changed. It can be tried again.": "Nie dało się bezpiecznie odłożyć katalogu w użyciu, więc nic się nie zmieniło. Można spróbować ponownie.",
-    "Your own {TITLE} could not be put back in use, so the catalog in use stays in use. It can be tried again.": "Nie dało się przywrócić do użycia własnego katalogu {TITLE}, więc katalog w użyciu nadal jest w użyciu. Można spróbować ponownie.",
-    "The changes set aside are under Personal catalogs.": "Odłożone zmiany są w katalogach osobistych.",
     "Collapse": "Zwiń",
     "Expand": "Rozwiń",
     "Supporting category, relevant regardless of the intent": "Kategoria wspierająca, przydatna niezależnie od intencji",
@@ -13072,7 +13046,7 @@ What is typed here stays in this browser.`;
     E_VERSION: () => E_VERSION
   });
   var E_VERSION = "2.0.0-dev";
-  var E_BUILT = "2026-11-29";
+  var E_BUILT = "2026-11-30";
 
   // src/modules/affinity.js
   var affinity_exports = {};
@@ -34164,7 +34138,6 @@ What is typed here stays in this browser.`;
     LOOSE_FIELDS: () => LOOSE_FIELDS,
     activateCatalog: () => activateCatalog,
     askLoose: () => askLoose,
-    askPutBack: () => askPutBack,
     branchFileId: () => branchFileId,
     catalogEdited: () => catalogEdited,
     catalogEditionOlder: () => catalogEditionOlder,
@@ -34174,24 +34147,19 @@ What is typed here stays in this browser.`;
     catalogNameOfFile: () => catalogNameOfFile,
     currentCatalog: () => currentCatalog,
     deskBranchHolds: () => deskBranchHolds,
-    editsUnexported: () => editsUnexported,
     exportCatalog: () => exportCatalog,
     followRenamedFile: () => followRenamedFile,
     importCatalogHere: () => importCatalogHere,
     importCatalogText: () => importCatalogText,
     isCatalogUpdate: () => isCatalogUpdate,
-    listPersonalAside: () => listPersonalAside,
     looseOrigin: () => looseOrigin,
     nameHeldCatalog: () => nameHeldCatalog,
     ownWorkFiles: () => ownWorkFiles,
     pinStoredFrom: () => pinStoredFrom,
-    restorePersonal: () => restorePersonal,
     sampleUntouched: () => sampleUntouched,
     saveOwnWork: () => saveOwnWork,
     scheduleDeskBranch: () => scheduleDeskBranch,
-    setAsidePersonal: () => setAsidePersonal,
     sha256Hex: () => sha256Hex,
-    switchToAdopted: () => switchToAdopted,
     syncSampleMark: () => syncSampleMark,
     tellTaken: () => tellTaken,
     todayEdition: () => todayEdition,
@@ -35215,115 +35183,6 @@ What is typed here stays in this browser.`;
     } catch (e) {
     }
     return true;
-  }
-  var ASIDE_KEY = E_ASIDE_KEY;
-  function asideStore() {
-    try {
-      const v = JSON.parse(lsGet(ASIDE_KEY) || "{}");
-      return v && typeof v === "object" && !Array.isArray(v) ? v : null;
-    } catch (e) {
-      return null;
-    }
-  }
-  function setAsidePersonal() {
-    const all = asideStore();
-    if (!all) return false;
-    flushLayer();
-    const held = storedCatalog(), ns = eLayer();
-    const layer = {};
-    LAYER_KEYS.forEach((n) => {
-      const v = lsGet(ns + n);
-      if (v != null) layer[n] = v;
-    });
-    if (!held && !Object.keys(layer).length) return "";
-    let id = "";
-    if (held) id = String(held.id || "").trim() || "unnamed";
-    else {
-      const o = looseOrigin(true);
-      if (!o) return false;
-      id = o.id;
-      layer.LooseId = o.id;
-    }
-    all[id] = {
-      id,
-      loose: !held,
-      at: Date.now(),
-      ns,
-      catalog: held || null,
-      layer,
-      file: nsGet("CatalogFile") || "",
-      fileAt: nsGet("CatalogFileAt") || "",
-      from: nsGet("CatalogFrom") || ""
-    };
-    const s = JSON.stringify(all);
-    if (!lsSet(ASIDE_KEY, s, true) || lsGet(ASIDE_KEY) !== s) return false;
-    return id;
-  }
-  function listPersonalAside() {
-    const all = asideStore() || {};
-    return Object.keys(all).map((k) => {
-      const r = all[k] || {};
-      const c = r.catalog && typeof r.catalog === "object" ? r.catalog : null;
-      return {
-        id: k,
-        loose: !!r.loose,
-        at: +r.at || 0,
-        file: String(r.file || ""),
-        cards: c && Array.isArray(c.cards) ? c.cards.length : 0,
-        from: String(r.from || ""),
-        rev: c && c.rev != null ? c.rev : null,
-        edition: c ? String(c.version || "") : "",
-        macros: c ? catalogMacroCount(c) : -1,
-        intents: c ? catalogIntentCount(c) : -1,
-        cats: c && c.categories ? Object.keys(c.categories).length : -1
-      };
-    }).sort((a, b) => a.at - b.at);
-  }
-  function restorePersonal(id) {
-    const all = asideStore(), r = all && all[id];
-    if (!r) return false;
-    const ns = String(r.ns || "e");
-    for (const n of LAYER_KEYS) {
-      if (r.layer && r.layer[n] != null && !lsSet(ns + n, r.layer[n], true)) return false;
-    }
-    if (!r.catalog) return true;
-    return takeCatalog(r.catalog, { file: r.file, fileAt: +r.fileAt || 0, from: r.from });
-  }
-  function switchToAdopted(c, opts) {
-    const aside = setAsidePersonal();
-    if (aside === false) return false;
-    return takeCatalog(c, opts);
-  }
-  function editsUnexported() {
-    return catalogEdited() && lyGet("Exported") !== looseMark();
-  }
-  function askPutBack(title, go) {
-    const a = document.activeElement;
-    const from = originOf(a && a.tagName === "BUTTON" ? a : null, () => document.getElementById("catNow"));
-    const was = document.getElementById("ePutBack");
-    if (was) was.remove();
-    const el = document.createElement("div");
-    el.className = "bub bub-ask e-undo";
-    el.id = "ePutBack";
-    el.setAttribute("role", "alertdialog");
-    el.setAttribute("data-side", "none");
-    el.innerHTML = "<p>" + esc(t("The catalog in use has changes not yet exported. Put your own {TITLE} back in use? The changes are set aside under Personal catalogs, not lost.").split("{TITLE}").join(String(title || ""))) + '</p><div class="tour-actions"><button type="button" class="btn" id="ePutBackNo">' + esc(t("Cancel")) + '</button><button type="button" class="btn primary" id="ePutBackYes">' + esc(t("Put back in use")) + "</button></div>";
-    cutLeaves();
-    document.body.appendChild(el);
-    hangBubble(el, from);
-    const close = () => dismissNode(el);
-    el.querySelector("#ePutBackNo").onclick = close;
-    el.querySelector("#ePutBackYes").onclick = () => {
-      close();
-      go();
-    };
-    el.addEventListener("keydown", (e) => {
-      if (e.key !== "Escape") return;
-      e.preventDefault();
-      e.stopPropagation();
-      close();
-    });
-    el.querySelector("#ePutBackYes").focus();
   }
   function sampleUntouched() {
     const p = pack || {};
@@ -39365,9 +39224,8 @@ What is typed here stays in this browser.`;
       const keptLine = t("Your edits are kept on this computer and go to the team as soon as it can take them. To hand them over now, Export saves them in a catalog file for the team's lead.");
       const mineLine = ownEntry || holdsEdits ? ecMineHtml(ownReached ? t("Your edits are with the team") : keptLine, true) : "";
       const extraFor = (id, on) => on ? mineLine : id && id !== heldId && ownOf(id) ? ecMineHtml(t("Your edits to it come back when it is loaded again"), false) : "";
-      const lo = looseOrigin(false);
-      const parts2 = adoptedListParts(adopted, me, held, lo ? lo.id : "", listPersonalAside(), all, shownCatalogName(catalogNameOfFile(catalogFileName())));
-      const adoptFor = parts2.adoptFor, asideShown = parts2.asideShown;
+      const parts2 = adoptedListParts(adopted, me, ownCatalogs(held, files));
+      const adoptFor = parts2.adoptFor;
       const tops = files.map((f, i) => {
         const on = i === onAt;
         const stamp = catalogStamp(f.edition, f.mtime, f.rev);
@@ -39386,7 +39244,7 @@ What is typed here stays in this browser.`;
           team: f.leadSigned === true,
           trust: on ? heldCatalogTrust() : "",
           print: on ? heldCatalogPrint() : "",
-          extra: extraFor(f.id, on) + adoptFor(f.id, on, f.leadSigned === true),
+          extra: extraFor(f.id, on) + adoptFor(f.id, f.leadSigned === true),
           lockHtml: share.lockHtml,
           teamHtml: share.teamHtml
         }) };
@@ -39402,7 +39260,7 @@ What is typed here stays in this browser.`;
           team: !!(share && share.team),
           trust: heldCatalogTrust(),
           print: heldCatalogPrint(),
-          extra: mineLine + adoptFor(heldId, true, false),
+          extra: mineLine,
           lockHtml: share.lockHtml,
           teamHtml: share.teamHtml
         }) });
@@ -39432,7 +39290,7 @@ What is typed here stays in this browser.`;
       });
       ecKeyBubClose();
       closeTeamBubble("ePrivateBubble");
-      const rows = ecGroupedRows(tops, under, alone, parts2.asideRows, parts2.grouped || !!(content && content.team), !!(content && content.team));
+      const rows = ecGroupedRows(tops, under, alone, parts2.grouped || !!(content && content.team), !!(content && content.team));
       box.innerHTML = rows.length ? rows.join("") : ecEmptyHtml();
       const take = box.querySelector("button[data-ec-import]"), dirBtn = box.querySelector("button[data-ec-folder]");
       if (take) take.onclick = importCatalogHere;
@@ -39485,10 +39343,6 @@ What is typed here stays in this browser.`;
       });
       const out = box.querySelector("button[data-ec-eject]");
       if (out) out.onclick = ejectCatalog;
-      box.querySelectorAll("button[data-ec-restore]").forEach((b) => {
-        const r = asideShown[+b.getAttribute("data-ec-restore")];
-        b.onclick = () => putBackInUse(r, asideTitle(r));
-      });
       const exp = box.querySelector("button[data-ec-export]");
       if (exp) exp.onclick = () => exportCatalog();
       const dir = box.querySelector("[data-ec-open]");
@@ -39951,198 +39805,50 @@ What is typed here stays in this browser.`;
       paintCatWaiting();
     }
   }
-  var ADOPT_REFUSED = "The catalog in use could not be set aside safely, so nothing has changed. It can be tried again.";
-  function adoptedMatches(list2, me, held, looseId, aside) {
+  function adoptedMatches(list2, me, catalogs) {
     if (!me || !me.id) return [];
-    const own = [];
-    if (held && held.id) own.push({ fileId: branchFileId(me, held), current: true, aside: "" });
-    else if (looseId) own.push({ fileId: branchFileId(me, { id: looseId }), current: true, aside: "" });
-    (aside || []).forEach((r) => own.push({ fileId: branchFileId(me, { id: r.id }), current: false, aside: String(r.id) }));
+    const own = (catalogs || []).filter((x) => x && x.id).map((x) => ({ fileId: branchFileId(me, { id: x.id }), title: String(x.title || "") }));
     const hashOf = (id) => sha256Hex(new TextEncoder().encode(String(id)));
     const out = [];
     (list2 || []).forEach((a) => {
       if (!a || a.desk !== me.id || out.some((m) => m.catalog === a.catalog)) return;
       const o = own.find((x) => hashOf(x.fileId) === a.original);
-      if (o) out.push({ catalog: String(a.catalog), fileId: o.fileId, current: o.current, aside: o.aside });
+      if (o) out.push({ catalog: String(a.catalog), fileId: o.fileId, title: o.title });
     });
     return out;
   }
-  function adoptedRow(m, files) {
-    return (files || []).find((f) => !!f && f.id === m.catalog && !f.desk && !f.builtIn && f.leadSigned === true) || null;
-  }
-  function adoptedSeen() {
-    try {
-      const v = JSON.parse(lsGet(E_ADOPTED_KEY) || "{}");
-      return v && typeof v === "object" && !Array.isArray(v) ? v : {};
-    } catch (e) {
-      return {};
-    }
-  }
-  function adoptedMark(id, done) {
-    const all = adoptedSeen(), was = all[id] || {};
-    all[id] = { at: +was.at || Date.now(), done: !!(was.done || done) };
-    return lsSet(E_ADOPTED_KEY, JSON.stringify(all));
-  }
-  function adoptedArrived(matches, files) {
-    const seen = adoptedSeen();
-    matches.forEach((m) => {
-      if (!seen[m.catalog] && adoptedRow(m, files)) adoptedMark(m.catalog, false);
+  function ownCatalogs(held, files) {
+    const lo = held ? null : looseOrigin(false);
+    const inUse = held ? String(held.id || "") : lo ? lo.id : "";
+    const out = inUse ? [{ id: inUse, title: shownCatalogName(catalogNameOfFile(catalogFileName())) }] : [];
+    (files || []).forEach((f) => {
+      if (f && f.id && !f.desk) out.push({ id: String(f.id), title: catalogNameOfFile(f.name) });
     });
-  }
-  function adoptedDue(matches, files, seen) {
-    return (matches || []).find((m) => {
-      if (!adoptedRow(m, files)) return false;
-      const s = seen[m.catalog];
-      return !(s && s.done);
-    }) || null;
+    return out;
   }
   function adoptedLead() {
     const tl = teamLeads().filter((l) => l && !l.removed);
     return tl[0] && tl[0].lead || "";
   }
-  function adoptedEdition(row2) {
-    return +row2.rev > 0 ? String(row2.rev) : String(row2.edition || "");
-  }
-  function adoptedDate(at) {
-    return new Date(+at || Date.now()).toLocaleDateString(uiLang() === "pl" ? "pl-PL" : "en-GB", { day: "numeric", month: "long" });
-  }
   function adoptedFill(line, vals) {
-    return esc(line).replace(/\{(TITLE|N|LEAD|DATE)\}/g, (x, k) => k === "TITLE" ? vals.TITLE : esc(String(vals[k] == null ? "" : vals[k])));
-  }
-  function adoptedBubbleHtml(row2, lead) {
-    const vals = { TITLE: "<b data-i18n-skip>" + esc(catalogNameOfFile(row2.name) || t("Catalog")) + "</b>", N: adoptedEdition(row2), LEAD: lead };
-    return '<h3 id="ecTitle"><span class="e-adopt-disc">' + ICON_TEAM + "</span>" + esc(t("The team has taken up this catalog")) + '</h3><p class="ec-sub">' + adoptedFill(t(lead ? "{LEAD} made {TITLE} a team catalog, edition {N}, so everyone on the team now works from it." : "{TITLE} is now a team catalog, edition {N}, so everyone on the team works from it."), vals) + '</p><p class="ec-sub">' + adoptedFill(t("Switch, and the team's edition is the one in use here. Your own {TITLE} stays on this desk, under personal catalogs, whichever you choose."), vals) + '</p><div class="tour-actions"><button type="button" class="btn" id="ecNo">' + esc(t("Keep both")) + '</button><button type="button" class="btn primary" id="ecYes">' + esc(t("Switch to the team's")) + "</button></div>";
-  }
-  function adoptedSwitch(m, row2) {
-    return Promise.resolve(eReadCatalogFile(row2.name, "", false, true)).then((got) => {
-      let c = null;
-      try {
-        c = got && got.text ? parseCatalogFile(got.text) : null;
-      } catch (e) {
-        c = null;
-      }
-      if (!c || String(c.id || "") !== m.catalog) return false;
-      return whenTrusted(c).then((state) => {
-        if (state !== V2_SIG_VALID) return false;
-        const sig = eCatalogSignature(c), was = lsGet(E_CATALOG_KEY);
-        lsSet(E_CATALOG_KEY, sig);
-        if (!switchToAdopted(c, { file: row2.name, fileAt: +row2.mtime || 0 })) {
-          if (was == null) lsDel(E_CATALOG_KEY);
-          else lsSet(E_CATALOG_KEY, was);
-          return false;
-        }
-        adoptedMark(m.catalog, true);
-        return true;
-      });
-    }).catch(() => false);
-  }
-  var adoptedOpen = false;
-  function adoptedBubble(m, row2) {
-    if (adoptedOpen || document.getElementById("eCatalogOffer")) return false;
-    const wrap = document.createElement("div");
-    wrap.className = "bub bub-ask e-offer e-adopted";
-    wrap.id = "eCatalogOffer";
-    wrap.setAttribute("role", "dialog");
-    wrap.setAttribute("aria-labelledby", "ecTitle");
-    wrap.innerHTML = adoptedBubbleHtml(row2, adoptedLead());
-    cutLeaves();
-    document.body.appendChild(wrap);
-    adoptedOpen = true;
-    const place = () => {
-      const at = document.getElementById("catNow"), r = at && at.getBoundingClientRect();
-      placeBubble(wrap, r && r.width ? { top: r.top, left: r.left, width: r.width, height: r.height } : { top: 0, left: innerWidth - 24, width: 0, height: 40 }, { width: 340 });
-    };
-    let away = null;
-    const close = () => {
-      removeEventListener("resize", place);
-      if (away) removeEventListener("pointerdown", away, true);
-      dismissNode(wrap);
-      adoptedOpen = false;
-      if (offerStanding === close) offerStanding = null;
-    };
-    const keep = () => {
-      adoptedMark(m.catalog, true);
-      close();
-      paintCatalogList();
-    };
-    away = (e) => {
-      if (!wrap.contains(e.target)) keep();
-    };
-    place();
-    addEventListener("resize", place);
-    addEventListener("pointerdown", away, true);
-    offerStanding = close;
-    wrap.addEventListener("keydown", (e) => {
-      if (e.key !== "Escape") return;
-      e.preventDefault();
-      e.stopPropagation();
-      keep();
-    });
-    wrap.querySelector("#ecNo").onclick = keep;
-    let taking = false;
-    wrap.querySelector("#ecYes").onclick = () => {
-      if (taking) return;
-      taking = true;
-      adoptedSwitch(m, row2).then((ok) => {
-        taking = false;
-        if (ok) {
-          close();
-          paintCatalogList();
-          return;
-        }
-        if (!wrap.querySelector(".ec-warn")) wrap.querySelector(".tour-actions").insertAdjacentHTML("beforebegin", '<p class="ec-warn">' + esc(t(ADOPT_REFUSED)) + "</p>");
-        place();
-      });
-    };
-    return true;
+    return esc(line).replace(/\{(TITLE|LEAD)\}/g, (x, k) => k === "TITLE" ? vals.TITLE : esc(String(vals[k] == null ? "" : vals[k])));
   }
   function checkAdopted(all) {
     return Promise.all([eCatalogAdopted(), eBranchIdentity(false)]).then(([list2, me]) => {
       if (!list2.length) return /* @__PURE__ */ new Set();
-      const lo = looseOrigin(false);
-      const ms = adoptedMatches(list2, me, storedCatalog(), lo ? lo.id : "", listPersonalAside());
-      adoptedArrived(ms, all);
-      const due = adoptedDue(ms, all, adoptedSeen());
-      if (due) {
-        const go = () => adoptedBubble(due, adoptedRow(due, all));
-        if (tourDueAtBoot()) afterTour(go);
-        else go();
-      }
-      return new Set(ms.map((m) => m.catalog));
+      return new Set(adoptedMatches(list2, me, ownCatalogs(storedCatalog(), all)).map((m) => m.catalog));
     }).catch(() => /* @__PURE__ */ new Set());
   }
-  function asideTitle(r) {
-    return r.loose ? t("Unnamed catalog") : catalogNameOfFile(r.from || r.file) || t("Unnamed catalog");
-  }
   function ecAdoptLineHtml(html) {
-    return '<small class="ec-adopt">' + ICON_TEAM + "<span>" + html + "</span></small>";
-  }
-  function adoptedNoteHtml(row2, at) {
-    return ecAdoptLineHtml(adoptedFill(
-      t("The team now publishes this catalog as {TITLE}, edition {N}, since {DATE}."),
-      { TITLE: esc('"' + (catalogNameOfFile(row2.name) || t("Catalog")) + '"'), N: adoptedEdition(row2), DATE: adoptedDate(at) }
-    ));
+    return '<small class="ec-adopt">' + sxIcon("people") + "<span>" + html + "</span></small>";
   }
   function adoptedMadeHtml(title, lead) {
     return ecAdoptLineHtml(adoptedFill(t(lead ? "Made from your own {TITLE} by {LEAD}" : "Made from your own {TITLE}"), { TITLE: esc(title), LEAD: lead }));
   }
-  function ecAsideRowHtml(r, i, note) {
-    const counts2 = r.macros >= 0 ? catalogCountsLine("{CARDS} · {MACROS} · {INTENTS} · {CATEGORIES}", r.cards, r.macros, r.intents, Math.max(0, r.cats)) : "";
-    return '<div class="ec-row ec-aside" data-ec-aside="' + i + '"><span class="ec-name"><span class="ec-title"><b data-i18n-skip>' + esc(asideTitle(r)) + '</b><span class="ec-sfx">' + esc(t("(your own)")) + "</span></span>" + (note || "") + "</span>" + ecMetaHtml({ ed: ecEdnHtml(editionNameOf({ version: r.edition, rev: r.rev }), r.at), cnt: esc(counts2) }) + '<span class="ec-whose"><span class="ec-set">' + esc(t("Set aside")) + '</span></span><span class="ec-acts">' + ecActHtml("Put back in use", ICON_LOAD, ' data-ec-restore="' + i + '"') + "</span></div>";
-  }
-  function adoptedListParts(adopted, me, held, looseId, aside, all, current) {
-    const asideShown = aside.filter((r) => held ? String(held.id || "") !== r.id : r.id !== looseId);
-    const matches = adoptedMatches(adopted, me, held, looseId, aside);
-    adoptedArrived(matches, all);
-    const seenAt = adoptedSeen(), lead = adoptedLead();
-    const origTitle = (m) => m.current ? current : asideTitle(aside.find((r) => r.id === m.aside) || {});
-    const noteFor2 = (m) => {
-      const row2 = adoptedRow(m, all);
-      return row2 ? adoptedNoteHtml(row2, (seenAt[m.catalog] || {}).at) : "";
-    };
-    const adoptFor = (id, on, teamRow) => (teamRow ? matches.filter((m) => m.catalog === id).map((m) => adoptedMadeHtml(origTitle(m), lead)).join("") : "") + (on ? matches.filter((m) => m.current).map(noteFor2).join("") : "");
-    const asideRows = asideShown.map((r, i) => ecAsideRowHtml(r, i, matches.filter((m) => m.aside === r.id && !m.current).map(noteFor2).join("")));
-    return { matches, asideShown, asideRows, adoptFor, grouped: asideShown.length > 0 || matches.length > 0 };
+  function adoptedListParts(adopted, me, own) {
+    const matches = adoptedMatches(adopted, me, own), lead = adoptedLead();
+    const adoptFor = (id, teamRow) => teamRow ? matches.filter((m) => m.catalog === id).map((m) => adoptedMadeHtml(m.title, lead)).join("") : "";
+    return { matches, adoptFor, grouped: matches.length > 0 };
   }
   var EC_GROUP_SENTENCE = /* @__PURE__ */ new Map([
     ["Team catalogs", "Published by the team's lead; everyone on the team works from the same edition."],
@@ -40164,34 +39870,13 @@ What is typed here stays in this browser.`;
     const col = (w) => "<span>" + esc(t(w)) + "</span>";
     return '<section class="sx-card ec-pn" data-ec-panel="' + esc(word) + '">' + ecGroupHtml(word) + '<div class="ec-body"><div class="ec-cols">' + col("Catalog") + col("Edition") + col("Contents") + (share ? col("Sharing") : "") + "</div>" + rows.join("") + "</div></section>";
   }
-  function ecGroupedRows(tops, under, alone, asideRows, grouped, onTeam) {
+  function ecGroupedRows(tops, under, alone, grouped, onTeam) {
     const withUnder = (k) => [tops[k].html].concat(under[k]);
     const all = tops.map((x, k) => k), firstOn = (ks) => ks.filter((k) => tops[k].on).concat(ks.filter((k) => !tops[k].on));
     const rowsOf = (ks) => [].concat(...firstOn(ks).map(withUnder));
     if (!grouped) return all.length || alone.length ? [ecPanelHtml("Catalogs", rowsOf(all).concat(alone), !!onTeam || all.some((k) => tops[k].team))] : [];
     const team = all.filter((k) => tops[k].team), own = all.filter((k) => !tops[k].team);
-    return (team.length ? [ecPanelHtml("Team catalogs", rowsOf(team), true)] : []).concat(own.length || asideRows.length || alone.length ? [ecPanelHtml("Personal catalogs", rowsOf(own).concat(asideRows).concat(alone), !!onTeam || asideRows.length > 0)] : []);
-  }
-  function putBackInUse(r, title) {
-    const back = (aside) => {
-      if (!restorePersonal(r.id)) {
-        toastRefusal(t("Your own {TITLE} could not be put back in use, so the catalog in use stays in use. It can be tried again.").split("{TITLE}").join(title) + (aside ? " " + t("The changes set aside are under Personal catalogs.") : ""));
-        return false;
-      }
-      if (r.loose && catalogLoaded()) ejectCatalog();
-      toast(t("Your own {TITLE} is in use again.").split("{TITLE}").join(title));
-      paintCatalogList();
-      return true;
-    };
-    if (!editsUnexported()) return back();
-    askPutBack(title, () => {
-      if (setAsidePersonal() === false) {
-        toastRefusal(t(ADOPT_REFUSED));
-        return;
-      }
-      back(true);
-    });
-    return false;
+    return (team.length ? [ecPanelHtml("Team catalogs", rowsOf(team), true)] : []).concat(own.length || alone.length ? [ecPanelHtml("Personal catalogs", rowsOf(own).concat(alone), !!onTeam)] : []);
   }
   function listingNoticeFiles(all, held) {
     return (all || []).filter((f) => !f.desk && !f.builtIn && !f.sample && f.id && !(held && held.id === f.id)).filter((f) => f.leadSigned === true);

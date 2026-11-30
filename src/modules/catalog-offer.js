@@ -2,7 +2,7 @@
 import { activateCatalog, catalogEdited, catalogEditionOlder, catalogMacroCount,
   catalogIntentCount, exportCatalog, isCatalogUpdate, catalogFileName, catalogNameOfFile, pinStoredFrom,
   followRenamedFile, branchFileId, looseOrigin, nameHeldCatalog, deskBranchHolds, sha256Hex,
-  switchToAdopted, setAsidePersonal, listPersonalAside, restorePersonal, editsUnexported, askPutBack, importCatalogHere } from "./catalog-file.js";
+  importCatalogHere } from "./catalog-file.js";
 import { catalogLoaded } from "./catalog-boot.js";
 import { E_CATALOG_KEY, E_CATALOG_VERSION, E_CATALOG_REV, catalogStamp, editionNameOf, editionLabel, editionSaid,
   eCatalog, eCatalogAccepted, eCatalogSignature, storedCatalog,
@@ -12,7 +12,7 @@ import { eCatalogFile, eCatalogFiles, eCatalogFolder, eCatalogFolderShort,
   eCatalogIn, eCatalogBuiltIn, eCatalogMtime, eCatalogRing, eCatalogLeads, eHost, eLoadedCatalogFile, wireFolderLink, eOpenedWith,
   eOpenedRefused, eReadCatalogFile, eOnCatalogListing, eBranchIdentity, eNotify, noteCatalogFolderHold, eCatalogAdopted, eOpenCatalogFolder } from "./host.js";
 import { ejectCatalog } from "./local-memory.js";
-import { lsGet, lsSet, lsDel, nsGet, nsSet, E_ADOPTED_KEY } from "./storage.js";
+import { lsGet, lsSet, nsGet, nsSet } from "./storage.js";
 import { tourDueAtBoot, afterTour } from "./tour.js";
 import { doorHolds, whenDoorLowers } from "./signin.js";
 import { placeBubble } from "./bubble.js";
@@ -26,7 +26,7 @@ import { cardFieldKey } from "./card-fields.js";
 import { CATS, CONTENT_LANGS } from "./content-model.js";
 import { intentIdAt, intentOrder } from "./intent-id.js";
 import { pack } from "./pack.js";
-import { ICON_AWAITING, ICON_SUCCESS, ICON_LOAD, ICON_EXPORT, ICON_EJECT, ICON_DESK, ICON_LOOK, ICON_LOCK, ICON_TEAM, ICON_DOC } from "./icons.js";
+import { ICON_AWAITING, ICON_SUCCESS, ICON_LOAD, ICON_EXPORT, ICON_EJECT, ICON_DESK, ICON_LOOK, ICON_LOCK, ICON_DOC } from "./icons.js";
 import { sxIcon } from "./sx-icons.js";
 import { keyTipHtml, leadKeyText, leadsNow, teamLeads, teamNameOf, teamContent, teamContentNow, markCatalogPrivate, onContentChanged, openTeamBubble, closeTeamBubble } from "./team-join.js";
 import { V2_SIG_VALID, V2_SIG_NONE, v2RingRead, v2SigState, v2SignedBytes } from "./catalog-v2.js";
@@ -450,16 +450,15 @@ function paintCatalogList(){
           : keptLine, true)
       : "";
     const extraFor=(id,on)=>on ? mineLine : (id && id!==heldId && ownOf(id)) ? ecMineHtml(t("Your edits to it come back when it is loaded again"),false) : "";
-    const lo=looseOrigin(false);
-    const parts=adoptedListParts(adopted,me,held,lo?lo.id:"",listPersonalAside(),all,shownCatalogName(catalogNameOfFile(catalogFileName())));
-    const adoptFor=parts.adoptFor, asideShown=parts.asideShown;
+    const parts=adoptedListParts(adopted,me,ownCatalogs(held,files));
+    const adoptFor=parts.adoptFor;
     const tops=files.map((f,i)=>{
       const on=i===onAt;
       const stamp=catalogStamp(f.edition,f.mtime,f.rev);
       const copy=ecCopyHtml(f), meta=on?loadedMeta(stamp,true):ecMeta(stamp,f,true), edn=ecEdnHtml(editionNameOf({version:f.edition, rev:f.rev}),f.mtime);
       const share=rowShareParts(String(f.id||""),f.sha,content);
       return {id:f.id, sha:f.sha, on:on, team:f.leadSigned===true, html:ecRowHtml({ name:f.name, file:f.name, mtime:f.mtime, loaded:on, newer:at>0 && f.mtime>at,
-        sample:!!f.sample, ed:on?loadedEdnHtml(edn):edn, cnt:meta[1], copy:copy?'<small class="ec-copyline">'+copy+'</small>':"", team:f.leadSigned===true, trust:on?heldCatalogTrust():"", print:on?heldCatalogPrint():"", extra:extraFor(f.id,on)+adoptFor(f.id,on,f.leadSigned===true),
+        sample:!!f.sample, ed:on?loadedEdnHtml(edn):edn, cnt:meta[1], copy:copy?'<small class="ec-copyline">'+copy+'</small>':"", team:f.leadSigned===true, trust:on?heldCatalogTrust():"", print:on?heldCatalogPrint():"", extra:extraFor(f.id,on)+adoptFor(f.id,f.leadSigned===true),
         lockHtml:share.lockHtml, teamHtml:share.teamHtml })};
     });
     /* THE CATALOG IN USE ALWAYS HAS A ROW, even where no file in the folder is it: a browser's
@@ -469,7 +468,7 @@ function paintCatalogList(){
     if((held||catalogLoaded()||(cards||[]).length) && onAt<0 && deskOn<0){
       const share=rowShareParts(heldId,held&&held.pin,content);
       tops.unshift({id:heldId, sha:String(held&&held.pin||""), on:true, html:ecRowHtml({ name:shownCatalogName(catalogFileName()),
-        loaded:true, newer:false, ed:loadedEdnHtml(""), cnt:loadedMeta("",true)[1], team:!!(share && share.team), trust:heldCatalogTrust(), print:heldCatalogPrint(), extra:mineLine+adoptFor(heldId,true,false),
+        loaded:true, newer:false, ed:loadedEdnHtml(""), cnt:loadedMeta("",true)[1], team:!!(share && share.team), trust:heldCatalogTrust(), print:heldCatalogPrint(), extra:mineLine,
         lockHtml:share.lockHtml, teamHtml:share.teamHtml })});
     }
     /* Under the catalog each grew from: the row in use, else the edition it grew from, else the newest of that catalog.
@@ -488,7 +487,7 @@ function paintCatalogList(){
     });
     ecKeyBubClose();
     closeTeamBubble("ePrivateBubble");
-    const rows=ecGroupedRows(tops,under,alone,parts.asideRows,parts.grouped || !!(content && content.team), !!(content && content.team)); /* the headings stand wherever the desk is on a team */
+    const rows=ecGroupedRows(tops,under,alone,parts.grouped || !!(content && content.team), !!(content && content.team)); /* the headings stand wherever the desk is on a team */
     box.innerHTML=rows.length?rows.join(""):ecEmptyHtml();
     const take=box.querySelector("button[data-ec-import]"), dirBtn=box.querySelector("button[data-ec-folder]");
     if(take) take.onclick=importCatalogHere;
@@ -538,10 +537,6 @@ function paintCatalogList(){
     });
     const out=box.querySelector("button[data-ec-eject]");
     if(out) out.onclick=ejectCatalog;
-    box.querySelectorAll("button[data-ec-restore]").forEach(b=>{
-      const r=asideShown[+b.getAttribute("data-ec-restore")];
-      b.onclick=()=>putBackInUse(r,asideTitle(r));
-    });
     /* Wired here rather than in the Library, because the row is painted after that dialog has
        finished wiring itself: the host answers the folder asynchronously. */
     const exp=box.querySelector("button[data-ec-export]");
@@ -1041,202 +1036,58 @@ function dropOffersLeft(all){
     paintCatWaiting();
   }
 }
-/* ---- THE TEAM TOOK UP THIS DESK'S OWN CATALOG (board 1015). The shell hands the trusted team file's entries naming this desk; the
-   page matches each `original`, the SHA-256 of a desk file's own id, against the files this desk wrote: the one of the catalog in
-   use and those of the catalogs set aside. Told once, in a bubble at the catalog's name; the choice stays open in the Library. ---- */
-const ADOPT_REFUSED="The catalog in use could not be set aside safely, so nothing has changed. It can be tried again.";
-function adoptedMatches(list,me,held,looseId,aside){
+/* ---- A TEAM CATALOG MADE FROM THIS DESK'S OWN (board 1015). The shell hands the trusted team file's entries naming this desk; the
+   page matches each `original`, the SHA-256 of a desk file's own id, against the desk files this desk would write for its own
+   catalogs. A match draws one line on the team catalog's row and asks nothing. ---- */
+/* `catalogs` is [{id, title}], this desk's own as ownCatalogs lists them; a match carries the title of the one it was made from. */
+function adoptedMatches(list,me,catalogs){
   if(!me || !me.id) return [];
-  const own=[];
-  if(held && held.id) own.push({fileId:branchFileId(me,held), current:true, aside:""});
-  else if(looseId) own.push({fileId:branchFileId(me,{id:looseId}), current:true, aside:""});
-  (aside||[]).forEach(r=>own.push({fileId:branchFileId(me,{id:r.id}), current:false, aside:String(r.id)}));
+  const own=(catalogs||[]).filter(x=>x && x.id).map(x=>({fileId:branchFileId(me,{id:x.id}), title:String(x.title||"")}));
   const hashOf=id=>sha256Hex(new TextEncoder().encode(String(id)));
   const out=[];
   (list||[]).forEach(a=>{
     if(!a || a.desk!==me.id || out.some(m=>m.catalog===a.catalog)) return;
     const o=own.find(x=>hashOf(x.fileId)===a.original); /* plant:adopted-original */
-    if(o) out.push({catalog:String(a.catalog), fileId:o.fileId, current:o.current, aside:o.aside});
+    if(o) out.push({catalog:String(a.catalog), fileId:o.fileId, title:o.title});
   });
   return out;
 }
-/* The team catalog's own row in the listing: the lead's signature found by the shell, never a file that merely carries the id. */
-function adoptedRow(m,files){
-  return (files||[]).find(f=>!!f && f.id===m.catalog && !f.desk && !f.builtIn && f.leadSigned===true) || null;
-}
-function adoptedSeen(){
-  try{
-    const v=JSON.parse(lsGet(E_ADOPTED_KEY)||"{}");
-    return (v && typeof v==="object" && !Array.isArray(v)) ? v : {};
-  }catch(e){ return {}; }
-}
-/* `at` is when the team catalog first arrived here, kept from the first mark; `done` that the bubble was answered. */
-function adoptedMark(id,done){
-  const all=adoptedSeen(), was=all[id]||{};
-  all[id]={at:+was.at||Date.now(), done:!!(was.done||done)};
-  return lsSet(E_ADOPTED_KEY,JSON.stringify(all));
-}
-function adoptedArrived(matches,files){
-  const seen=adoptedSeen();
-  matches.forEach(m=>{ if(!seen[m.catalog] && adoptedRow(m,files)) adoptedMark(m.catalog,false); });
-}
-/* The one to tell: arrived, and never answered. */
-function adoptedDue(matches,files,seen){
-  return (matches||[]).find(m=>{
-    if(!adoptedRow(m,files)) return false;
-    const s=seen[m.catalog];
-    return !(s && s.done); /* plant:adopted-seen */
-  }) || null;
+/* This desk's own catalogs as the matcher reads them: the one in use (or the empty desk's own), then each catalog file in the folder. */
+function ownCatalogs(held,files){
+  const lo=held ? null : looseOrigin(false);
+  const inUse=held ? String(held.id||"") : lo ? lo.id : "";
+  const out=inUse ? [{id:inUse, title:shownCatalogName(catalogNameOfFile(catalogFileName()))}] : [];
+  (files||[]).forEach(f=>{ if(f && f.id && !f.desk) out.push({id:String(f.id), title:catalogNameOfFile(f.name)}); });
+  return out;
 }
 function adoptedLead(){
   const tl=teamLeads().filter(l=>l&&!l.removed);
   return (tl[0]&&tl[0].lead)||"";
 }
-function adoptedEdition(row){ return +row.rev>0 ? String(row.rev) : String(row.edition||""); }
-function adoptedDate(at){
-  return new Date(+at||Date.now()).toLocaleDateString(uiLang()==="pl" ? "pl-PL" : "en-GB",{day:"numeric", month:"long"});
-}
-/* Each placeholder filled once: TITLE arrives as markup, every other value is escaped here. */
+/* Each placeholder filled once: TITLE arrives as markup, LEAD is escaped here. */
 function adoptedFill(line,vals){
-  return esc(line).replace(/\{(TITLE|N|LEAD|DATE)\}/g,(x,k)=>k==="TITLE" ? vals.TITLE : esc(String(vals[k]==null?"":vals[k])));
+  return esc(line).replace(/\{(TITLE|LEAD)\}/g,(x,k)=>k==="TITLE" ? vals.TITLE : esc(String(vals[k]==null?"":vals[k])));
 }
-function adoptedBubbleHtml(row,lead){
-  const vals={TITLE:'<b data-i18n-skip>'+esc(catalogNameOfFile(row.name)||t("Catalog"))+'</b>', N:adoptedEdition(row), LEAD:lead};
-  return '<h3 id="ecTitle"><span class="e-adopt-disc">'+ICON_TEAM+'</span>'+esc(t("The team has taken up this catalog"))+'</h3>'
-    +'<p class="ec-sub">'+adoptedFill(t(lead
-      ? "{LEAD} made {TITLE} a team catalog, edition {N}, so everyone on the team now works from it."
-      : "{TITLE} is now a team catalog, edition {N}, so everyone on the team works from it."),vals)+'</p>'
-    +'<p class="ec-sub">'+adoptedFill(t("Switch, and the team's edition is the one in use here. Your own {TITLE} stays on this desk, under personal catalogs, whichever you choose."),vals)+'</p>'
-    +'<div class="tour-actions">'
-    +'<button type="button" class="btn" id="ecNo">'+esc(t("Keep both"))+'</button>'
-    +'<button type="button" class="btn primary" id="ecYes">'+esc(t("Switch to the team's"))+'</button></div>';
-}
-/* SWITCH: the team's file read as the lead signed it, then switchToAdopted, which sets the personal catalog aside first. Anything short
-   of that is false, with nothing changed. */
-function adoptedSwitch(m,row){
-  return Promise.resolve(eReadCatalogFile(row.name,"",false,true)).then(got=>{
-    let c=null;
-    try{ c=got && got.text ? parseCatalogFile(got.text) : null; }catch(e){ c=null; }
-    if(!c || String(c.id||"")!==m.catalog) return false;
-    return whenTrusted(c).then(state=>{
-      if(state!==V2_SIG_VALID) return false;
-      const sig=eCatalogSignature(c), was=lsGet(E_CATALOG_KEY);
-      lsSet(E_CATALOG_KEY,sig);
-      if(!switchToAdopted(c,{file:row.name, fileAt:+row.mtime||0})){
-        if(was==null) lsDel(E_CATALOG_KEY); else lsSet(E_CATALOG_KEY,was);
-        return false;
-      }
-      adoptedMark(m.catalog,true);
-      return true;
-    });
-  }).catch(()=>false);
-}
-/* THE BUBBLE AT THE CATALOG'S NAME, the offer's shape under its one-at-a-time rule. Keep both, Escape and a press elsewhere are one
-   answer; a refused Switch keeps it up with a line. An offer somebody asked for takes its place unanswered. */
-let adoptedOpen=false;
-function adoptedBubble(m,row){
-  if(adoptedOpen || document.getElementById("eCatalogOffer")) return false;
-  const wrap=document.createElement("div");
-  wrap.className="bub bub-ask e-offer e-adopted";
-  wrap.id="eCatalogOffer";
-  wrap.setAttribute("role","dialog");
-  wrap.setAttribute("aria-labelledby","ecTitle");
-  wrap.innerHTML=adoptedBubbleHtml(row,adoptedLead());
-  cutLeaves();
-  document.body.appendChild(wrap);
-  adoptedOpen=true;
-  const place=()=>{
-    const at=document.getElementById("catNow"), r=at && at.getBoundingClientRect();
-    placeBubble(wrap, (r && r.width) ? {top:r.top, left:r.left, width:r.width, height:r.height}
-      : {top:0, left:innerWidth-24, width:0, height:40}, {width:340});
-  };
-  let away=null;
-  const close=()=>{
-    removeEventListener("resize",place);
-    if(away) removeEventListener("pointerdown",away,true);
-    dismissNode(wrap);
-    adoptedOpen=false;
-    if(offerStanding===close) offerStanding=null;
-  };
-  const keep=()=>{ adoptedMark(m.catalog,true); close(); paintCatalogList(); };
-  away=e=>{ if(!wrap.contains(e.target)) keep(); };
-  place();
-  addEventListener("resize",place);
-  addEventListener("pointerdown",away,true);
-  offerStanding=close;
-  wrap.addEventListener("keydown",e=>{
-    if(e.key!=="Escape") return;
-    e.preventDefault(); e.stopPropagation();
-    keep();
-  });
-  wrap.querySelector("#ecNo").onclick=keep;
-  let taking=false;
-  wrap.querySelector("#ecYes").onclick=()=>{
-    if(taking) return;
-    taking=true;
-    adoptedSwitch(m,row).then(ok=>{
-      taking=false;
-      if(ok){ close(); paintCatalogList(); return; }
-      if(!wrap.querySelector(".ec-warn")) wrap.querySelector(".tour-actions").insertAdjacentHTML("beforebegin",'<p class="ec-warn">'+esc(t(ADOPT_REFUSED))+'</p>');
-      place();
-    });
-  };
-  return true;
-}
-/* What a listing tells: the matches, their arrival marked, and the bubble for the one due, after the tour as the offers wait. Resolves
-   to the team catalog ids matched, which the lineage offers leave to this. */
+/* The team catalog ids a listing matches to this desk's own, which the lineage offers leave alone: the line on the team's row is
+   what tells the author, and no "Replace catalog?" follows it. */
 function checkAdopted(all){
   return Promise.all([eCatalogAdopted(),eBranchIdentity(false)]).then(([list,me])=>{
     if(!list.length) return new Set();
-    const lo=looseOrigin(false);
-    const ms=adoptedMatches(list,me,storedCatalog(),lo?lo.id:"",listPersonalAside());
-    adoptedArrived(ms,all);
-    const due=adoptedDue(ms,all,adoptedSeen());
-    if(due){
-      const go=()=>adoptedBubble(due,adoptedRow(due,all));
-      if(tourDueAtBoot()) afterTour(go); else go();
-    }
-    return new Set(ms.map(m=>m.catalog));
+    return new Set(adoptedMatches(list,me,ownCatalogs(storedCatalog(),all)).map(m=>m.catalog));
   }).catch(()=>new Set());
 }
-/* ---- In the Library: the two groups, the set-aside rows, and the lines that tie the team's catalog to the person's own. ---- */
-function asideTitle(r){
-  return r.loose ? t("Unnamed catalog") : (catalogNameOfFile(r.from||r.file)||t("Unnamed catalog"));
-}
 function ecAdoptLineHtml(html){
-  return '<small class="ec-adopt">'+ICON_TEAM+'<span>'+html+'</span></small>';
-}
-/* The original's quiet note, under Personal catalogs. */
-function adoptedNoteHtml(row,at){
-  return ecAdoptLineHtml(adoptedFill(t("The team now publishes this catalog as {TITLE}, edition {N}, since {DATE}."),
-    {TITLE:esc('"'+(catalogNameOfFile(row.name)||t("Catalog"))+'"'), N:adoptedEdition(row), DATE:adoptedDate(at)}));
+  return '<small class="ec-adopt">'+sxIcon("people")+'<span>'+html+'</span></small>';
 }
 /* The team catalog's line; only a match draws it, so only the author's desk has it. */
 function adoptedMadeHtml(title,lead){
   return ecAdoptLineHtml(adoptedFill(t(lead ? "Made from your own {TITLE} by {LEAD}" : "Made from your own {TITLE}"), {TITLE:esc(title), LEAD:lead}));
 }
-function ecAsideRowHtml(r,i,note){
-  const counts=r.macros>=0 ? catalogCountsLine("{CARDS} · {MACROS} · {INTENTS} · {CATEGORIES}",r.cards,r.macros,r.intents,Math.max(0,r.cats)) : "";
-  return '<div class="ec-row ec-aside" data-ec-aside="'+i+'"><span class="ec-name"><span class="ec-title"><b data-i18n-skip>'+esc(asideTitle(r))+'</b>'
-    +'<span class="ec-sfx">'+esc(t("(your own)"))+'</span></span>'+(note||'')+'</span>'
-    +ecMetaHtml({ed:ecEdnHtml(editionNameOf({version:r.edition, rev:r.rev}),r.at), cnt:esc(counts)})
-    +'<span class="ec-whose"><span class="ec-set">'+esc(t("Set aside"))+'</span></span>'
-    +'<span class="ec-acts">'+ecActHtml("Put back in use",ICON_LOAD,' data-ec-restore="'+i+'"')+'</span></div>';
-}
-/* What the Library's list adds for board 1015: the set-aside rows less the one in use, each with its note where the team took it up,
-   and adoptFor(id, on, teamRow), the lines a top row carries: "Made from" on the team's row, the note on the row in use where that is
-   the original. `held` and `looseId` are the catalog in use; `current` is its shown name. */
-function adoptedListParts(adopted,me,held,looseId,aside,all,current){
-  const asideShown=aside.filter(r=>held ? String(held.id||"")!==r.id : r.id!==looseId);
-  const matches=adoptedMatches(adopted,me,held,looseId,aside);
-  adoptedArrived(matches,all);
-  const seenAt=adoptedSeen(), lead=adoptedLead();
-  const origTitle=m=>m.current ? current : asideTitle(aside.find(r=>r.id===m.aside)||{});
-  const noteFor=m=>{ const row=adoptedRow(m,all); return row ? adoptedNoteHtml(row,(seenAt[m.catalog]||{}).at) : ""; };
-  const adoptFor=(id,on,teamRow)=>(teamRow ? matches.filter(m=>m.catalog===id).map(m=>adoptedMadeHtml(origTitle(m),lead)).join("") : "")
-    +(on ? matches.filter(m=>m.current).map(noteFor).join("") : "");
-  const asideRows=asideShown.map((r,i)=>ecAsideRowHtml(r,i,matches.filter(m=>m.aside===r.id && !m.current).map(noteFor).join("")));
-  return {matches, asideShown, asideRows, adoptFor, grouped:asideShown.length>0 || matches.length>0};
+/* What the list adds for board 1015: adoptFor(id, teamRow), the "Made from" line a team catalog's row carries. */
+function adoptedListParts(adopted,me,own){
+  const matches=adoptedMatches(adopted,me,own), lead=adoptedLead();
+  const adoptFor=(id,teamRow)=>teamRow ? matches.filter(m=>m.catalog===id).map(m=>adoptedMadeHtml(m.title,lead)).join("") : "";
+  return {matches, adoptFor, grouped:matches.length>0};
 }
 /* A group's heading, and its one plain sentence beside it. */
 const EC_GROUP_SENTENCE=new Map([
@@ -1265,40 +1116,17 @@ function ecPanelHtml(word,rows,share){
   return '<section class="sx-card ec-pn" data-ec-panel="'+esc(word)+'">'+ecGroupHtml(word)+'<div class="ec-body">'
     +'<div class="ec-cols">'+col("Catalog")+col("Edition")+col("Contents")+(share?col("Sharing"):'')+'</div>'+rows.join("")+'</div></section>';
 }
-/* The panels: Team catalogs and Personal catalogs where the desk is on a team or holds a catalog set aside or one the team took up, and
-   one Catalogs panel otherwise. A row is the team's where the lead signed its file; the catalog in use stands first in its panel, the
-   rest in the host's order; set-aside rows follow the files, and desks with nothing here to hang from stand at the foot. */
-function ecGroupedRows(tops,under,alone,asideRows,grouped,onTeam){
+/* The panels: Team catalogs and Personal catalogs where the desk is on a team or one of its own was taken up by the team, and one
+   Catalogs panel otherwise. A row is the team's where the lead signed its file; the catalog in use stands first in its panel, the rest
+   in the host's order, and desks with nothing here to hang from stand at the foot. */
+function ecGroupedRows(tops,under,alone,grouped,onTeam){
   const withUnder=k=>[tops[k].html].concat(under[k]);
   const all=tops.map((x,k)=>k), firstOn=ks=>ks.filter(k=>tops[k].on).concat(ks.filter(k=>!tops[k].on));
   const rowsOf=ks=>[].concat(...firstOn(ks).map(withUnder));
   if(!grouped) return all.length || alone.length ? [ecPanelHtml("Catalogs",rowsOf(all).concat(alone),!!onTeam || all.some(k=>tops[k].team))] : [];
   const team=all.filter(k=>tops[k].team), own=all.filter(k=>!tops[k].team);
   return (team.length ? [ecPanelHtml("Team catalogs",rowsOf(team),true)] : [])
-    .concat(own.length || asideRows.length || alone.length ? [ecPanelHtml("Personal catalogs",rowsOf(own).concat(asideRows).concat(alone),!!onTeam || asideRows.length>0)] : []);
-}
-/* PUT BACK IN USE. Edits not yet exported in the catalog in use are asked about first, and on yes set aside BEFORE the restore, so they
-   stand as their own row under Personal catalogs; Cancel changes nothing. A loose catalog's layer comes back, and the catalog in use is
-   put down by the Library's own Eject. */
-function putBackInUse(r,title){
-  /* A restore that fails leaves the catalog in use standing, and says where the edits went where they were set aside first. */
-  const back=aside=>{
-    if(!restorePersonal(r.id)){
-      toastRefusal(t("Your own {TITLE} could not be put back in use, so the catalog in use stays in use. It can be tried again.").split("{TITLE}").join(title)
-        +(aside ? " "+t("The changes set aside are under Personal catalogs.") : ""));
-      return false;
-    }
-    if(r.loose && catalogLoaded()) ejectCatalog();
-    toast(t("Your own {TITLE} is in use again.").split("{TITLE}").join(title));
-    paintCatalogList();
-    return true;
-  };
-  if(!editsUnexported()) return back();
-  askPutBack(title,()=>{
-    if(setAsidePersonal()===false){ toastRefusal(t(ADOPT_REFUSED)); return; } /* plant:putback-aside */
-    back(true);
-  });
-  return false;
+    .concat(own.length || alone.length ? [ecPanelHtml("Personal catalogs",rowsOf(own).concat(alone),!!onTeam)] : []);
 }
 /* The team's new catalogs a listing may announce as the lead's: a file the shell found signed by the pinned lead (leadSigned),
    never merely one that parsed, and not the catalog held. */

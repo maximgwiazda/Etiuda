@@ -1987,9 +1987,9 @@ try {
       }
     }
     {
-      /* Board 1015: the private mark is the shell's, keyed by the catalog's id, and the page's set-aside never touches it. A personal
+      /* Board 1015: the private mark is the shell's, keyed by the catalog's id, and loading another catalog never touches it. A personal
          catalog marked private is still private by the shell's own answer (catalogMarkedPrivate, reached through the branch write, the
-         way r2e reaches it) while it is set aside, after the switch to a team catalog is told to the shell, and after it is restored. */
+         way r2e reaches it) before another is loaded, after an ordinary Load of a team catalog is told to the shell, and when it is loaded again. */
       const kept = async (name) => {
         const box = await arm(name);
         join(box, 1, [entry(box.D, box.me, box.key, box.team, 1)], ["harbour-board"]);
@@ -1999,23 +1999,25 @@ try {
           return w.ok === true && w.withheld === true && !fs.existsSync(branchAt(box, tail))
             && (box.D.envelope().catalogPrivate || []).indexOf("quay-held") >= 0;
         };
-        const whileAside = await stage("55555551");
+        const beforeLoad = await stage("55555551");
         const dir = folder(name + "-out");
         put(dir, "team.ec", textOf(catalog(4, { id: "harbour-board", name: "Harbour board", card: "x" })));
         box.D.api.offerFile(box.D.win, path.join(dir, "team.ec"));
         const offT = box.D.sent.filter(a => a[0] === "etiuda:catalog-file").pop();
         take(box.D, pinOf(box.D, offT ? offT[1] : ""));
-        const afterSwitch = await stage("55555552");
+        const afterLoad = await stage("55555552");
         put(dir, "held.ec", b0Body());
         box.D.api.offerFile(box.D.win, path.join(dir, "held.ec"));
         const offH = box.D.sent.filter(a => a[0] === "etiuda:catalog-file").pop();
         take(box.D, pinOf(box.D, offH ? offH[1] : ""));
-        const afterRestore = await stage("55555553");
-        return { whileAside, afterSwitch, afterRestore };
+        const loadedAgain = await stage("55555553");
+        return { beforeLoad, afterLoad, loadedAgain };
       };
-      const k = await kept("r2-aside-private");
-      check(k.whileAside && k.afterSwitch && k.afterRestore,
-        "r2z a catalog marked private stays private by the shell's own answer while it is set aside, after the switch to a team catalog, and after it is restored (" + JSON.stringify(k) + ")");
+      const k = await kept("r2-load-private");
+      check(k.beforeLoad && k.afterLoad && k.loadedAgain,
+        /* MOVED with the removal of the set-aside: the sentence was "r2z a catalog marked private stays private by the shell's own answer
+           while it is set aside, after the switch to a team catalog, and after it is restored". */
+        "r2z a catalog marked private stays private by the shell's own answer before another is loaded, after an ordinary Load of a team catalog, and when it is loaded again (" + JSON.stringify(k) + ")");
     }
     {
       /* Board 1015: the team file's `adopted` reaches the page only for this desk. The author's desk is handed its own entry; a

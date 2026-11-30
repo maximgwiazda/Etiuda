@@ -601,14 +601,12 @@ try {
       const files = kase === "empty" ? [] : [
         { name: "Returns and refunds with a long name.ec", mtime: now - 2 * d, cards: 96, macros: 140, intents: 31, cats: 7, rev: 14, edition: "2026-11-27", id: "c-returns", sha: P, leadSigned: kase !== "alone" },
         { name: "Weekend notes.ec", mtime: now - 5 * d, cards: 11, macros: 14, intents: 4, cats: 2, rev: 3, id: "c-weekend", sha: "sha256:" + "b".repeat(64) }];
-      /* "full": the catalog in use carries this desk's edits (so Export stands beside Eject), two teammates' files hang under it, one
-         stands alone, and a catalog of the person's own is set aside, so every kind of act the page draws is in one of its panels. */
+      /* "full": the catalog in use carries this desk's edits (so Export stands beside Eject), two teammates' files hang under it and one
+         stands alone, so every kind of act the page draws is in one of its panels. */
       if (kase === "full") {
         const desk1 = (id, name, grew) => ({ name: name + ".ec", mtime: now - d, cards: 9, macros: 12, intents: 3, cats: 2, rev: 1, id: id + "-0badf00d", desk: { id, name }, grew });
         files.push(desk1("d1aaaabbbbccccdddd", "Jan", { id: "mirabelka", sha: "" }), desk1("d1eeeeffff00001111", "Marta", { id: "mirabelka", sha: "" }),
           desk1("d1222233334444aaaa", "Piotr", null));
-        desk.eAsidePersonal = JSON.stringify({ "c-notes": { at: now - 9 * d, file: "Trade notes.ec", from: "Trade notes.ec",
-          catalog: { id: "c-notes", rev: 1, version: "2026-11-19", cards: [{ id: "n1" }, { id: "n2" }], categories: { a: {} } } } });
       }
       const content = kase === "team" || kase === "full" ? { team: "North quay", told: true, private: ["c-weekend"], listed: ["c-returns"], teamCatalogPins: [P] } : null;
       window.E_HOST = {
@@ -673,7 +671,7 @@ try {
   }
   /* sf32: the acts of a panel line up at both edges, as on the designer's sheet: Export and Eject together span what See what changed
      spans below them, and every single act takes that width too. Read on the fullest page (Export and Eject, teammates' See what changed,
-     Load, Put back in use), English and Polish, dark and light, at 1280 and at 546. */
+     Load), English and Polish, dark and light, at 1280 and at 546. */
   const actsLine = r => !r.missing && r.acts.length >= 2 && r.acts.some(p => p.some(a => a[2] >= 2)) && r.acts.every(p => p.length < 2
     || p.every(a => Math.abs(a[0] - p[0][0]) <= 0.5 && Math.abs(a[1] - p[0][1]) <= 0.5));
   {
