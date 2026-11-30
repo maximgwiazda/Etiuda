@@ -265,16 +265,39 @@ try {
     const got = await fingerprint(q);
     const inB = await q.evaluate(() => ({ id: (storedCatalog() || {}).id || null, cards: cards.length,
       words: /Qbeta/.test(document.getElementById("list").innerHTML) }));
-    const leak = await q.evaluate(seed => {
+    /* A WAS LOADED FROM NO FOLDER FILE, so its body is kept for its row (the kept row, board: no special mechanism for a team
+       catalog made from a person's own): the kept store may hold A, and only as exactly one record, keyed by A's id, whose catalog
+       is A's body, carrying none of A's layer (the edited title). Was: no key outside A's layer might hold A's words at all. */
+    const leak = await q.evaluate((seed, aId, aCards) => {
       const alphaNs = eNsFor(seed);
       const bad = [];
       Object.keys(localStorage).forEach(k => {
         if (k.indexOf(alphaNs) === 0) return;
-        if (/Qalpha/.test(localStorage.getItem(k))) bad.push("storage " + k);
+        const v = localStorage.getItem(k);
+        if (!/Qalpha/.test(v)) return;
+        if (k === "eKeptCatalogs") {
+          let all = null;
+          try { all = JSON.parse(v); } catch (e) { all = null; }
+          const keys = all && typeof all === "object" ? Object.keys(all) : [];
+          const r = keys.length === 1 && keys[0] === aId ? all[aId] : null;
+          const body = r && r.catalog && Array.isArray(r.catalog.cards) ? r.catalog : null;
+          const same = !!body && body.id === aId && JSON.stringify(body.cards.map(c => c.id)) === JSON.stringify(aCards);
+          if (same && !/Qalpha edited title/.test(v)) return;
+          bad.push("storage " + k + " (not A's body alone: " + JSON.stringify(keys) + ")");
+          return;
+        }
+        bad.push("storage " + k);
       });
       if (/Qalpha/.test(document.body.innerHTML)) bad.push("dom");
       return bad;
-    }, ALPHA_NS_SEED);
+    }, ALPHA_NS_SEED, A.id, A.cards.map(c => c.id));
+    /* and the kept row offers A after the swap: A is a kept catalog, and not the one in use, which is the row's whole showing rule
+       on a desk with no folder file of A (keptShown, in the Library's module, is not reachable from the page; its legs are test.js's) */
+    const keptA = await q.evaluate(aId => {
+      const k = (typeof listKept === "function" ? listKept() : []).map(r => r.id);
+      const held = (storedCatalog() || {}).id || "";
+      return { kept: k, held: held, ok: k.indexOf(aId) >= 0 && held !== aId };
+    }, A.id);
     const stateLeak = Object.keys(got.state).filter(k => /Qalpha/.test(got.state[k]));
     await fresh(q, false);
     const ref = await fingerprint(q);
@@ -284,6 +307,7 @@ try {
       + (d.length ? ": " + d.length + " difference(s): " + d.slice(0, 8).join(" ; ") : ""));
     check(leak.length === 0 && stateLeak.length === 0, "1c nothing of A is left in view after the swap, and A's words stay only in A's own layer"
       + (leak.length || stateLeak.length ? ": " + leak.concat(stateLeak.map(k => "state " + k)).slice(0, 8).join(", ") : ""));
+    check(keptA.ok, "1c2 and A, loaded from no folder file, is offered by its kept row after the swap: " + JSON.stringify(keptA));
     check(inB.id === "swap-beta" && inB.cards === B.cards.length && inB.words,
       "1d B is the catalog stored and its words are in view (" + JSON.stringify(inB) + ")");
     await q.close();
