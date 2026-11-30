@@ -114,6 +114,8 @@ async function measure(page, act, arg) {
 }
 const tidy = page => page.evaluate(() => {
   ["eCloseAsk", "eLoose", "eClearAsk", "eResetAsk", "eProxyAsk", "eUndo"].forEach(id => { const e = document.getElementById(id); if (e) e.remove(); });
+  if (document.getElementById("signinPanel")) document.getElementById("signinBtn").click();
+  if (document.getElementById("signinPanel")) document.getElementById("signinBtn").click();
   document.querySelectorAll(".bub-ask").forEach(e => { if (e.closest("body") && !e.id) e.remove(); });
   try { closeModal(); } catch (e) {}
 });
@@ -158,6 +160,14 @@ const QUESTIONS = [
     proxyAskTake({ id: 7, host: "proxy.example", port: 8080 });
     const s = document.getElementById("signinBtn");
     return { name: "proxy", bub: "#eProxyAsk", ctl: s && s.getClientRects().length ? "#signinBtn" : "#settingsBtn" };
+  }],
+  ["the account's bubble, from the account button", () => {
+    document.getElementById("signinBtn").click();
+    return { name: "account", bub: "#signinPanel", ctl: "#signinBtn" };
+  }],
+  ["the account's bubble, from the account button", () => {
+    document.getElementById("signinBtn").click();
+    return { name: "account", bub: "#signinPanel", ctl: "#signinBtn" };
   }],
   ["the agent's name, with no reply to hang from", () => {
     askAgentName("{AGENT}", () => {}, null);
