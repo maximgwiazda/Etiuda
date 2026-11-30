@@ -691,7 +691,8 @@ CASES.wayOn = (src) => {
   const i = tpl.indexOf(".door-acts .btn.primary:focus-visible,");
   if (i < 0) return false;
   const block = tpl.slice(i, i + 460);
-  return block.includes('.sgn-panel[data-moment="ended"] .btn.primary:focus-visible{background:var(--accent);color:#fff;border-color:var(--accent)}')
+  /* was: the block ended in '.sgn-panel[data-moment="ended"] .btn.primary:focus-visible{...}'; the ended moment's panel is the account bubble now, whose way on is the bubble's white button, so the block ends at the door's own hover */
+  return block.includes(".door-acts .btn.primary:hover{background:var(--accent);color:#fff;border-color:var(--accent)}")
     && block.includes(".door-acts .btn.primary:hover")
     && block.indexOf("outline") < 0;
 };

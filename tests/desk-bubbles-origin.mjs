@@ -22,6 +22,8 @@
  *       the rows below it uncovered, the room it reports what it takes; the desk's bubble stands aside meanwhile, and
  *       the window's Next moves the desk's tour on; and at 600 px the foot's three key hints stand whole, the opening's
  *       count giving way; English light and Polish dark
+ *   b1 and b5 include the account button's panel, a bubble hung from the button (was: a box under it, with no pointer)
+ *   bp1 the account's check has teeth: the bubble hung from another control in a scratch copy of the built page turns it red
  *   b8  the tour's steps that hang from a tab: the Library's tab, its section rail and the first row of its list,
  *       Settings' tab and its rail, each walked by the tour's own Next from the Menu's Library step, and the step back
  *       to a conversation from the conversation's tab with Settings in front; the pointer within the control's span and
@@ -47,12 +49,13 @@ const check = (ok, what, detail) => {
   if (!ok) fails++;
 };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const EXPECTED = 18;
+const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
+const EXPECTED = 18 + (PLANTS_OFF ? 0 : 1);
 
 const lab = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-bubbles-"));
 fs.copyFileSync(E.ENGINE_PATH, path.join(lab, "etiuda.html"));
 const SEED_CATALOG = fs.readFileSync(path.join(E.ROOT, "shell", "sample-catalog.ec"), "utf8");
-const url = "file:///" + path.join(lab, "etiuda.html").replace(/\\/g, "/");
+let url = "file:///" + path.join(lab, "etiuda.html").replace(/\\/g, "/");
 let browser = null;
 
 async function boot({ lang = "en", theme = "light", viewport = { width: 1280, height: 860 } } = {}) {
@@ -630,6 +633,27 @@ async function runTourTabs(lang, theme) {
   check(!bad.length && seen.length === 6, label + " (" + seen.join(", ") + ")", bad);
 }
 
+/* PLANT bp1: the account bubble's origin is another control, in a scratch copy of the built page; the account's question must read red. */
+async function runAccountPlant(label) {
+  const html = fs.readFileSync(E.ENGINE_PATH, "utf8");
+  const re = /origin: \(\) => (\$\d*)\("#signinBtn"\),/g;
+  const hits = html.match(re) || [];
+  let red = false, why = "";
+  if (hits.length !== 1) why = "plant anchor matched " + hits.length + " times";
+  else {
+    const d = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-bubbles-p-"));
+    const was = url;
+    try {
+      fs.writeFileSync(path.join(d, "etiuda.html"), html.replace(re, (m, fn) => "origin: () => " + fn + '("#theme"),'));
+      url = "file:///" + path.join(d, "etiuda.html").replace(/\\/g, "/");
+      const page = await boot();
+      try { const q = QUESTIONS.find(x => x[0].indexOf("the account's bubble") === 0); red = !(await measure(page, q[1])).ok; } finally { await page.close(); }
+    } catch (e) { why = String(e && e.message || e).split(String.fromCharCode(10))[0]; }
+    finally { url = was; try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) {} }
+  }
+  check(red, label + (why ? " (" + why + ")" : ""));
+}
+
 async function runQuestions(page, label) {
   const bad = [];
   for (const [what, act] of QUESTIONS) {
@@ -682,6 +706,7 @@ try {
   await runQuickReplies("pl", "dark");
   await runTourTabs("en", "light");
   await runTourTabs("pl", "dark");
+  if (!PLANTS_OFF) await runAccountPlant("bp1 the account's panel hung from the Theme button instead of the account button reads red");
   check(!shapeBad.length, "b6 the confirmations' way out is filled and last, the acting choice first on the fill's dark (" + SHAPES.length + ", light and dark)", shapeBad);
 } catch (e) {
   check(false, "run crashed: " + (e && e.stack ? e.stack.split("\n").slice(0, 3).join(" | ") : e));

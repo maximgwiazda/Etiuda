@@ -9,7 +9,7 @@ import { eHost, eOpenSetAside } from "./host.js";
 import { esc } from "./esc.js";
 import { t, uiLang, hugDottedGround } from "./ui-lang.js";
 import { agentName, accountName } from "./agent.js";
-import { teamLeads, teamNameOf } from "./team-join.js";
+import { teamLeads, teamNameOf, openTeamBubble } from "./team-join.js";
 import { hooks } from "./hooks.js";
 import { catalogLoaded } from "./catalog-boot.js";
 import { hangBubble } from "./bubble.js";
@@ -909,15 +909,29 @@ function paintSigninButton(){
   }
   paintDoorBand();
 }
+/* THE PANEL IS THE DESK'S ASK BUBBLE, hung from the account button for as long as it is open, its pointer under the button's middle;
+   a repaint while it stands writes into the same bubble and places it again, since the new content takes the pointer with it. */
+let signinBub=null;
 function paintSigninPanel(){
-  const panel=$("#signinPanel");
-  if(!panel) return;
+  if(!signinOpen) return;
   const d=signinChoosing && !signinV.busy ? signinDoor(Object.assign({}, signinV, {signedIn:"", said:""})) : signinDoor(signinV);
   if(!d){ closeSigninPanel(); return; }
-  panel.dataset.moment=d.moment;
-  panel.innerHTML=signinPanelHtml(d);
-  panel.hidden=!signinOpen;
+  const html=signinPanelHtml(d);
+  if(signinBub && signinBub.wrap.isConnected){
+    signinBub.wrap.dataset.moment=d.moment;
+    signinBub.wrap.innerHTML=html;
+    signinBub.place();
+    return;
+  }
+  const b=openTeamBubble({id:"signinPanel", cls:"sgn-bub", html:html, origin:()=>$("#signinBtn"), width:300, hang:true,
+    onClose:()=>{ if(signinBub && signinBub.close===b.close) signinBub=null; }, onEscape:()=>closeSigninPanel(true)});
+  if(!b) return;
+  signinBub=b;
+  b.wrap.dataset.moment=d.moment;
+  b.wrap.setAttribute("aria-label", t("Account"));
+  signinClicks(b.wrap);
 }
+function signinOpenNow(){ return signinOpen; }
 function openSigninPanel(){
   signinOpen=true;
   if(signinV.invited.length){ inviteShut=inviteKey(signinV); if(inviteClose) inviteClose(); }
@@ -927,14 +941,15 @@ function openSigninPanel(){
   if(btn) btn.setAttribute("aria-expanded","true");
 }
 function closeSigninPanel(back){
-  const panel=$("#signinPanel"), btn=$("#signinBtn");
+  const btn=$("#signinBtn");
   const was=signinOpen;
   signinOpen=false;
   signinChoosing=false;
   signinDoorRefused=false;
-  if(panel) panel.hidden=true;
+  if(signinBub){ const close=signinBub.close; signinBub=null; close(); }
   if(btn){ btn.setAttribute("aria-expanded","false"); btn.classList.toggle("on", !!signinV.busy); }
   if(was && back && btn) try{ btn.focus({preventScroll:true}); }catch(e){}
+  if(was && syncWaiting){ const again=syncWaiting; syncWaiting=null; again(); }
 }
 /* The view changed: the button, the open panel, and Settings where it is open. The panel opens by itself only when a sign-in's
    answer comes back, never at start. */
@@ -1020,8 +1035,8 @@ let inviteShut="", inviteClose=null;
 function inviteKey(v){ return JSON.stringify((v.invited||[]).map(x=>[x.n, x.lead, x.team])); }
 function syncInviteAsk(){
   if(typeof document==="undefined" || typeof document.createElement!=="function") return;
-  const v=signinV, btn=$("#signinBtn"), panel=$("#signinPanel");
-  const want=v.signedIn && ((v.invited.length && inviteKey(v)!==inviteShut) || (signinJoinRefused && !!inviteClose)) && !signinOpen && !(panel && !panel.hidden)
+  const v=signinV, btn=$("#signinBtn");
+  const want=v.signedIn && ((v.invited.length && inviteKey(v)!==inviteShut) || (signinJoinRefused && !!inviteClose)) && !signinOpen
     && !firstSigninOpen && !!btn && btn.getClientRects().length>0 && !document.getElementById("eSyncWhose");
   if(inviteClose) inviteClose();
   if(!want) return;
@@ -1263,12 +1278,10 @@ function syncSay(s){
   const wantAsk=s.line==="ask" && s.askNow && !document.getElementById("eSyncWhose");
   const wantSay=!!s.say && !document.getElementById("eSyncSaid");
   if(!wantAsk && !wantSay) return;
-  const btn=$("#signinBtn"), panel=$("#signinPanel");
+  const btn=$("#signinBtn");
   if(!btn || !btn.getClientRects().length) return;
-  if(panel && !panel.hidden){
-    if(syncWaiting) return;
-    syncWaiting=new MutationObserver(()=>{ if(panel.hidden){ syncWaiting.disconnect(); syncWaiting=null; syncSay(syncNow()); } });
-    syncWaiting.observe(panel, {attributes:true, attributeFilter:["hidden"]});
+  if(signinOpen){
+    if(!syncWaiting) syncWaiting=()=>syncSay(syncNow());
     return;
   }
   if(wantAsk) askSyncWhose();
@@ -1319,15 +1332,15 @@ function wireSignin(){
   firstSigninPending=firstSigninDue();
   if(typeof h.onSignin==="function") h.onSignin(v=>signinChanged(v, false));
   if(typeof h.onStore==="function") h.onStore(()=>syncChanged());
-  const btn=$("#signinBtn"), panel=$("#signinPanel"), wrap=$("#signinWrap"), fs=$("#firstSignin");
+  const btn=$("#signinBtn"), wrap=$("#signinWrap"), fs=$("#firstSignin");
+  const inPanel=n=>!!(wrap && wrap.contains(n)) || !!(signinBub && signinBub.wrap.contains(n));
   if(btn) btn.onclick=e=>{ e.stopPropagation(); if(signinOpen) closeSigninPanel(true); else openSigninPanel(); };
-  signinClicks(panel);
   if(fs){
     signinClicks(fs);
   }
-  addEventListener("pointerdown", e=>{ if(signinOpen && wrap && !wrap.contains(e.target)) closeSigninPanel(false); });
+  addEventListener("pointerdown", e=>{ if(signinOpen && wrap && !inPanel(e.target)) closeSigninPanel(false); });
   addEventListener("keydown", e=>{
-    if(e.key==="Escape" && signinOpen && wrap && wrap.contains(document.activeElement)){ e.stopPropagation(); closeSigninPanel(true); }
+    if(e.key==="Escape" && signinOpen && wrap && inPanel(document.activeElement)){ e.stopPropagation(); closeSigninPanel(true); }
   }, true);
   paintSigninButton();
   syncSay(syncNow());
@@ -1352,6 +1365,7 @@ export {
   signinActsHtml,
   signinChanged,
   signinChoosingNow,
+  signinOpenNow,
   signinClicks,
   signinInvitedHtml,
   signinInvitedLine,

@@ -9,8 +9,8 @@
  * the built engine page and reads computed style and boxes in the page's own layout.
  *
  *   dc1 the band is 30px high, in English and in Polish, its words on one line
- *   dc2 the way on is filled accent with white words at rest and under the pointer, on the full-screen door and in the
- *       panel's state 4
+ *   dc2 the way on is filled accent with white words at rest and under the pointer on the full-screen door, and in state 4's
+ *       panel, now the account bubble, the bubble's own white button with its blue words (was: filled accent with white words in the panel too)
  *   dc3 the way on, focused from the keyboard, is still filled, and the page's own 2px outline is drawn round it
  *   dc4 the way out stands 22px under the quiet presses, over a 1px rule with 18px of padding
  *   dc5 the offline box is a row: an 18px crossed-signal glyph at 70% opacity beside its words
@@ -37,7 +37,7 @@ const puppeteer = require("puppeteer-core");
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const MOD_DIR = pathToFileURL(path.join(ROOT, "src", "modules")).href + "/";
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const CHECKS = 7, PLANTS = 7;
+const CHECKS = 7, PLANTS = 8;
 const EXPECTED = CHECKS + (PLANTS_OFF ? 0 : PLANTS);
 
 const PRIO = E.belowNormal();
@@ -136,6 +136,10 @@ async function measure(page) {
     const c = getComputedStyle(p).backgroundColor; p.remove(); return c;
   });
   out.accent = accent;
+  out.bub = await page.evaluate(() => {
+    const p = document.createElement("i"); p.style.background = "var(--bub)"; document.body.appendChild(p);
+    const c = getComputedStyle(p).backgroundColor; p.remove(); return c;
+  });
 
   /* The band, in each language. */
   out.band = [];
@@ -201,8 +205,13 @@ async function measure(page) {
     const p = FIX.panel[lang];
     await page.evaluate((m, h) => {
       document.getElementById("signinWrap").hidden = false;
-      const el = document.getElementById("signinPanel");
-      el.dataset.moment = m; el.innerHTML = h; el.hidden = false;
+      /* The panel is the account bubble, made while it is open; the page's own classes and a place on screen stand in for its hang. */
+      let el = document.getElementById("signinPanel");
+      if (!el) {
+        el = document.createElement("div"); el.id = "signinPanel"; el.className = "bub bub-ask e-offer e-join-bub sgn-bub";
+        el.style.cssText = "top:90px;left:900px;width:300px;animation:none"; document.body.appendChild(el);
+      }
+      el.dataset.moment = m; el.innerHTML = h;
     }, p.moment, p.html);
     const rows = await page.evaluate(() => {
       const panel = document.getElementById("signinPanel"), on = panel.querySelector(".door-on-row"), rest = panel.querySelector(".sgn-acts");
@@ -215,12 +224,14 @@ async function measure(page) {
     });
     const w = await way("#signinPanel .door-on-row .btn.primary", "state 4 panel " + lang);
     out.panel.push({ lang, rows, w });
-    await page.evaluate(() => { const el = document.getElementById("signinPanel"); el.hidden = true; el.innerHTML = ""; });
+    await page.evaluate(() => { const el = document.getElementById("signinPanel"); if (el) el.remove(); });
   }
   return out;
 }
 
 const filled = (c, accent) => c.bg === accent && /^rgb\(255, 255, 255\)$/.test(c.color);
+/* The bubble's own button: white, its words the bubble's own fill, which the light theme deepens. */
+const onBubble = (c, bub) => c.bg === "rgb(255, 255, 255)" && c.color === bub;
 const ringed = (f) => f.visible && f.oStyle === "solid" && f.oWidth === "2px";
 
 function readChecks(m) {
@@ -228,8 +239,8 @@ function readChecks(m) {
   return {
     dc1: m.band.length === 2 && m.band.every(b => near(b.h, 30, 0.5) && b.oneLine && b.scrollOk),
     dc2: doors.length === 2 && panels.length === 2 && doors.every(d => filled(d.rest, m.accent) && filled(d.hover, m.accent))
-      && panels.every(p => filled(p.w.rest, m.accent) && filled(p.w.hover, m.accent)),
-    dc3: doors.every(d => d.focus.bg === m.accent && ringed(d.focus)) && panels.every(p => p.w.focus.bg === m.accent && ringed(p.w.focus)),
+      && panels.every(p => onBubble(p.w.rest, m.bub) && onBubble(p.w.hover, m.bub)),
+    dc3: doors.every(d => d.focus.bg === m.accent && ringed(d.focus)) && panels.every(p => p.w.focus.bg === "rgb(255, 255, 255)" && ringed(p.w.focus)),
     dc4: !!m.out && m.out.marginTop === "22px" && m.out.paddingTop === "18px" && m.out.borderTop === "1px solid" && near(m.out.gap, 22, 0.5),
     dc5: !!m.off && m.off.display === "flex" && near(m.off.w, 18, 0.5) && near(m.off.h, 18, 0.5) && near(parseFloat(m.off.opacity), 0.7, 0.01)
       && m.off.before && m.off.sameRow,
@@ -240,7 +251,7 @@ function readChecks(m) {
 
 const DESCR = {
   dc1: "the band is 30px high, in English and Polish, its words on one line",
-  dc2: "the way on is filled accent with white words at rest and under the pointer, on the door and in state 4's panel",
+  dc2: "the way on is filled accent with white words at rest and under the pointer on the door, and the bubble's white button with the bubble's words in state 4's panel",
   dc3: "the way on, focused from the keyboard, is still filled and wears the page's own 2px outline",
   dc4: "the way out stands 22px under the quiet presses, over a 1px rule with 18px of padding",
   dc5: "the offline box is a flex row: an 18px glyph at 70% opacity beside its words",
@@ -269,6 +280,7 @@ try {
       ["dcp5", "dc5", ".door-off-glyph{flex:none;margin-top:1px;opacity:.7}", ".door-off-glyph{flex:none;margin-top:1px}"],
       ["dcp6", "dc5", ".door-off{display:flex;gap:10px;", ".door-off{display:block;gap:10px;"],
       ["dcp7", "dc6", ".door-on-row{display:flex;gap:8px;flex-wrap:nowrap;margin-top:14px}", ".door-on-row{display:block;margin-top:14px}"],
+      ["dcp8", "dc2", ".sgn-bub .btn.primary,.sgn-bub .btn.primary:not([disabled]):hover,.sgn-bub .btn.primary:not([disabled]):focus-visible{background:#fff;", ".sgn-bub .btn.primary,.sgn-bub .btn.primary:not([disabled]):hover,.sgn-bub .btn.primary:not([disabled]):focus-visible{background:var(--accent);"],
     ];
     const html = fs.readFileSync(E.ENGINE_PATH, "utf8");
     for (const [id, which, from, to] of ANCH) {

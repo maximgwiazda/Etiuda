@@ -1418,7 +1418,7 @@ CASES.previewLook = async () => {
     && pressed.indexOf("<h4>" + PREVIEW_PRESSED + "</h4>") === 0 && pressed.indexOf("data-signin-preview") < 0
     && acct.indexOf("<div>" + LINE + '<div class="sgn-provs sgn-row">') > 0
     && css.indexOf(".sgn-cap.sgn-preview b{color:var(--ink);font-weight:600}") >= 0 && !/\.sgn-cap\.sgn-preview\{[^}]*font-weight:600/.test(css)
-    && css.indexOf(".sgn-lede:has(+ .sgn-preview){margin-bottom:12px}") >= 0 && css.indexOf(".sgn-panel .sgn-preview{margin:12px 0 10px}") >= 0
+    && css.indexOf(".sgn-lede:has(+ .sgn-preview){margin-bottom:12px}") >= 0 && css.indexOf(".sgn-bub .sgn-preview{margin:12px 0 10px}") >= 0 /* was: ".sgn-panel .sgn-preview{margin:12px 0 10px}", the panel's, now the bubble's */
     && css.indexOf(".sgn-top .sgn-preview{max-width:none;margin:0 0 10px}") >= 0;
 };
 /* After a press: the heading is the line, so no preview line under it, and its one act is Back, an ordinary button back to the door's
@@ -1781,7 +1781,7 @@ CASES.linkLook = async () => {
     && /flex:1 1 auto;width:auto;min-width:0/.test(rule(F)) && /white-space:nowrap/.test(rule(F))
     /* Mono, 400, the dim ink, under a selector (0,2,1) the header's ".fill input" (0,1,1, which sets the sans face) cannot outrank. */
     && /font:400 12\.5px var\(--mono\)/.test(rule(F)) && /color:var\(--dim\)/.test(rule(F)) && css.indexOf("\n.sgn-link-f{") < 0 && css.indexOf("\n.fill input{") >= 0
-    && rule(".sgn-panel .sgn-link") === "margin-top:12px;padding-top:12px;border-top:1px solid var(--line)"
+    && rule(".sgn-bub .sgn-link") === "margin-top:12px;padding-top:12px;border-top:1px solid var(--line)" /* was: rule(".sgn-panel .sgn-link"), the panel's, now the bubble's */
     && rule(".sgn-top .sgn-link") === "margin-top:-2px" && /gap:14px/.test(rule(".sgn-top.col")) && rule(".sgn-top .sgn-link-f") === "max-width:560px"
     && !/color|background|border|box-shadow/.test(own)
     && /closest\("\.sgn-link-f"\)[\s\S]{0,40}signinLinkSelect\(f\)/.test(PAGE) && /querySelectorAll\("\.sgn-link-f"\)\.forEach\(f=>\{ f\.onclick=\(\)=>signinLinkSelect\(f\); \}\)/.test(SETTINGS);
@@ -1832,10 +1832,10 @@ CASES.accountPress = async (s, page) => {
     pg.signinChanged({ offered: ["microsoft", "google"], preview: true }, false);
     pg.signinStart("microsoft", "account");
     await tick(5);
-    fromAccount = dom["#signinPanel"].hidden;
+    fromAccount = !pg.signinOpenNow(); /* was: dom["#signinPanel"].hidden; the panel is a bubble made while open, so what is read is whether it stands open */
     pg.signinStart("google");
     await tick(5);
-    fromPanel = dom["#signinPanel"].hidden;
+    fromPanel = !pg.signinOpenNow(); /* was: dom["#signinPanel"].hidden */
   } finally { delete globalThis.window; delete globalThis.document; }
   return fromAccount === true && fromPanel === false && /signinStart\(b\.getAttribute\("data-e-provider"\), "account"\)/.test(SETTINGS);
 };
