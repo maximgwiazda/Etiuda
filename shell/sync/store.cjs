@@ -372,7 +372,7 @@ function storeRow(o) {
   if (passing) return Object.assign(base, Number(o.again) > 0 ? { line: "again", why: String(look.why), at: Number(o.again) } : { line: "spent", why: String(look.why) }); /* plant:row-passing */
   /* Refused by the licence service ("signin", "store") or the relay (its own reason, told only as "relay"): looked at again by the daily
      renewal, Check now, a sign-in or the switch, never by the short tries. */
-  if (look && look.state === "paused") return Object.assign(base, { line: "refused", why: look.why === "signin" || look.why === "store" ? look.why : "relay" }); /* plant:row-refused */
+  if (look && look.state === "paused") return Object.assign(base, { line: "refused", why: look.why === "signin" || look.why === "store" || look.why === "stale" ? look.why : "relay" }); /* plant:row-refused */
   /* A pause and the room full say changes are not reaching the store, so each is said over a conflict, which says nothing is lost. */
   /* An end of 0 is no certificate, never a date. */
   const p = Number(o.until) > 0 ? pausedLine({ until: o.until }, o.now, o.signinRefused) : null; /* plant:row-no-date */

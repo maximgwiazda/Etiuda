@@ -48,11 +48,11 @@ const SETTINGS = fs.readFileSync(path.join(ROOT, "src", "modules", "settings.js"
 const PRELOAD = fs.readFileSync(path.join(ROOT, "shell", "preload.js"), "utf8");
 const PAGE = (() => { try { return fs.readFileSync(path.join(ROOT, "src", "modules", "signin.js"), "utf8"); } catch { return ""; } })();
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const PLANTS = 342; /* 343 less dsp31, retired with the folder request (P2), and dsgp14, with the browser's watched file; dsp6g added */
+const PLANTS = 347; /* 343 less dsp31, retired with the folder request (P2), and dsgp14, with the browser's watched file; dsp6g and dsp5k1-5 added */
 /* The floor: every check below runs, or the file says it did not complete. */
 /* The trace and the declined consent (dt): their legs and plants, counted apart. */
 const TRACE_CHECKS = 6, TRACE_PLANTS = 6;
-const EXPECTED = 220 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control */
+const EXPECTED = 221 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control */
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -97,6 +97,7 @@ const NAMES = ["SIGNIN_PROVIDERS", "signinOffered", "signinNonce", "signinAuthor
 NAMES.push("SIGNIN_TRACE_ASKED", "signinTraceLine", "signinTraceSaid");
 NAMES.push("signinLanding", "signinLandingHtml", "signinLandingCsp", "SIGNIN_LAND_MS");
 NAMES.push("signinAccessFor", "signinClaims", "signinPinOk");
+NAMES.push("signinJoinOf", "signinJoinSettle");
 NAMES.push("signinWorks", "signinViewOf", "signinClockObserve", "signinClockRead", "signinClockText", "signinClockBytes", "signinVerified");
 NAMES.push("signinBuyOf", "signinBuyKept");
 NAMES.push("signinClockStart", "signinWorksOf", "signinSaidOf", "signinHoldingOf", "signinTrialsOf", "signinWordsOf", "SIGNIN_LEAD_MAX");
@@ -2848,6 +2849,46 @@ CASES.outOwedView = (s, swap) => {
   const owed = ws.view().outOwed === true;
   ws.state = { held: null };
   return owed && ws.view().outOwed === false;
+};
+/* THIS COMPUTER'S CLOCK OUT (the sign-in bug hunt's finding 5): the service's 403 "stale" is its own reason wherever the desk reads the
+   service, reached and said, nothing forgotten: signin/desk (a seat kept, its refresh token kept), the ask (the invitation kept for another
+   Join), store/grant, and signout/desk (still owed, said as the clock); the page says the clock in both languages, first sign-in, renewal,
+   Join, sync and the owed sign-out. The desk takes the provider's token on its own window, so a clock an hour or more ahead refuses nothing
+   here; a token whose expiry is not after its issue is still refused. */
+const STALE_EN = ["This computer's clock is more than five minutes out, so the sign-in service did not take the request.", "Nothing changed. Once the clock is right, try again."];
+const STALE_PL = ["Zegar tego komputera różni się o ponad pięć minut, więc usługa logowania nie przyjęła prośby.", "Nic nie zmieniono. Gdy zegar będzie ustawiony dobrze, można spróbować ponownie."];
+const STALE_RENEW_EN = "It renews by itself once this computer's clock is right; the clock is more than five minutes out.";
+CASES.clockStale = async (s, page) => {
+  const pg = page || P;
+  if (!pg) return false;
+  const stale = { status: 403, bytes: Buffer.from(JSON.stringify({ ok: false, reason: "stale" })) }, other = { status: 403, bytes: Buffer.from(JSON.stringify({ ok: false, reason: "signature" })) };
+  const seat = s.signinAnswer(stale, DESK_KEY), held = s.signinSettle(heldOf(), seat, NOW);
+  const inv = { lead: { name: "Lead" }, team: "t-1" }, before = { invited: [inv] };
+  const join = s.signinJoinOf(stale), kept = s.signinJoinSettle(before, 0, join), refusedJoin = s.signinJoinSettle(before, 0, s.signinJoinOf(other));
+  /* store/grant's reader sits outside the section, read alone. */
+  const grant = new Function("Buffer", decl(MAIN, "function storeGrantAnswer(") + "\nreturn storeGrantAnswer;")(Buffer)(stale, DESK_KEY);
+  const outIo = res => ({ sign: signWith(signKey), serviceAsk: async () => res });
+  const out = await s.signoutAsk(outIo(stale), DESK_KEY, () => NOW), outOk = await s.signoutAsk(outIo(answer({ ok: true })), DESK_KEY, () => NOW), outNo = await s.signoutAsk(outIo(other), DESK_KEY, () => NOW);
+  const mine = serviceNonce(DESK_KEY, "1".repeat(64));
+  const ahead = s.signinTokens(answer({ id_token: jwt(msClaims(mine, NOW - 2 * 3600000)) }), MS, mine, NOW);
+  const shut = s.signinTokens(answer({ id_token: jwt(Object.assign(msClaims(mine), { exp: NOW / 1000 - 1 })) }), MS, mine, NOW);
+  const readers = seat.ok === false && seat.reason === "stale" && held.reached === true && held.said === "stale" && !!held.cert && held.refresh === "sealed:rt-1"
+    && join === "stale" && kept.invited.length === 1 && !refusedJoin.invited && grant.why === "stale" && out === "stale" && outOk === true && outNo === false
+    && ahead.ok === true && shut.ok === false && shut.reason === "signin-token";
+  const storage = await import(pathToFileURL(path.join(ROOT, "src", "modules", "storage.js")).href);
+  const base = { offered: ["microsoft", "google"], signedIn: "microsoft", code: CODE, seat: "held" };
+  const door = o => pg.signinDoor(pg.signinRead(Object.assign({}, base, o)));
+  let pl = null;
+  storage.lsSet("eUiLang", "pl");
+  try { pl = pg.signinSay("stale", pg.signinRead({ offered: ["microsoft"] })); } finally { storage.lsSet("eUiLang", "en"); }
+  const first = pg.signinSay("stale", pg.signinRead({ offered: ["microsoft"] })), told = pg.signinTold(pg.signinRead(Object.assign({}, base, { refused: "stale" })));
+  const pressed = door({ said: "stale" });
+  const page1 = sayIs(first, STALE_EN) && sayIs(pl, STALE_PL) && !!told && told.say[0] === STALE_RENEW_EN && told.acts.some(a => a.act === "check")
+    && sayIs(pressed.say, SAY_PRESSED(STALE_EN[0])) && pg.signinRead({ offered: ["microsoft"], outOwed: true, outStale: true }).outStale === true
+    && pg.signinRead({ offered: ["microsoft"], signedIn: "microsoft", outOwed: true, outStale: true }).outStale === false;
+  if (page) return readers && page1;
+  const owed = textOf(await acctOf({ offered: ["microsoft"], outOwed: true, outStale: true }));
+  return readers && page1 && owed.indexOf("freed by itself once this computer's clock is right") >= 0 && owed.indexOf(OUT_OWED_EN) < 0;
 };
 CASES.outOwedPage = async (s, page) => {
   const pg = page || P;
@@ -5665,6 +5706,7 @@ const LEGS = [
   ["ds7b", "renewRefuse", "another sub or another desk's nonce posts nothing, forgets the refresh token and asks the person"],
   ["ds7c", "renewFail", "the provider or the service away, or the service refusing, keeps the certificate and the code; a freed seat asks the person, its certificate set aside"],
   ["ds7g", "renewProviderLost", "a refresh the provider refuses with any 4xx but 429 forgets the refresh token and asks the person; a 5xx, a 429 and an unreadable answer keep it, not reached"],
+  ["ds5k", "clockStale", "the service's stale, this computer's clock out, is its own reason at signin/desk, the ask, store/grant and signout/desk, reached and said with nothing forgotten, and the page says the clock in both languages; a provider's token is taken on its own window, not this clock"],
   ["ds7d", "renewHarness", "signinRenewNow returns at once on a harness start, reading and asking nothing"],
   ["ds7e", "renewDaily", "the renewal runs once at each start, soon after the window, then daily by a named constant, and never from a harness start"],
   ["ds7f", "renewWire", "the wiring keeps and writes a renewed certificate and tells the page; a provider no longer offered is never asked"],
@@ -5972,11 +6014,13 @@ CASES.traceRenew = async s => {
 CASES.traceService = async s => {
   const lines = [], idTok = jwt(gClaims("n")), seed = "3".repeat(64);
   const io = serve => ({ serviceAsk: serve, sign: signWith(signKey), trace: line => { lines.push(line); } });
-  const stale = await s.signinSeat(io(async () => answer({ ok: false, reason: "stale", echo: idTok }, 403)), "google", DESK_KEY, idTok, seed, () => NOW);
+  /* Hand-written on purpose (stray): the service's stale with the ID token echoed, which the trace must hide. */
+  const stale = await s.signinSeat(io(async () => Object.assign(answer({ ok: false, reason: "stale", echo: idTok }, 403), { stray: true })), "google", DESK_KEY, idTok, seed, () => NOW);
   const gone = await s.signinSeat(io(async () => { throw new Error("no answer in time"); }), "google", DESK_KEY, idTok, seed, () => NOW);
   const ok = await s.signinSeat(io(async () => answer({ ok: true, code: CODE, certificate: null })), "google", DESK_KEY, idTok, seed, () => NOW);
   const [ls, lg, lk] = lines;
-  return lines.length === 3 && stale.reason === "unreached" && /service: unreached \| status=403 \| reason=stale$/.test(ls) && ls.indexOf("eyJ") < 0
+  /* stale was read as "unreached" and traced "service: unreached | status=403 | reason=stale"; it is its own reason since the clock finding. */
+  return lines.length === 3 && stale.reason === "stale" && /service: stale \| status=403 \| reason=stale$/.test(ls) && ls.indexOf("eyJ") < 0
     && gone.reason === "unreached" && /service: unreached \| detail=no answer in time$/.test(lg)
     && ok.ok === true && /service: ok \| status=200 \| detail=certificate none$/.test(lk);
 };
@@ -6145,7 +6189,9 @@ const DESK_READS = {
   "managed-own-waiting": (r, c, s) => { const h = s.signinSettle(HELD_BEFORE(), r, NOW); return r.ok === true && r.cert === null && r.waiting === true && r.managed === true && r.cause === "own-licence" && h.said === "waiting" && h.cause === "own-licence"; },
   "managed-own": (r, c, s) => { const h = s.signinSettle(HELD_BEFORE(), r, NOW); return r.ok === true && !!r.cert && r.managed === true && r.cause === "own-licence" && h.cause === "own-licence"; },
   "managed-assigned": (r, c, s) => { const h = s.signinSettle(HELD_BEFORE(), r, NOW); return r.ok === true && !!r.cert && r.managed === true && r.cause === "assigned" && h.cause === "assigned"; },
-  "malformed": unreached, "stale": unreached, "signature": unreached, "replayed": unreached, "slow-down": unreached, "unavailable": unreached,
+  /* "stale" was: unreached, as the others on this line. */
+  "stale": (r, c, s) => { const h = s.signinSettle(HELD_BEFORE(), r, NOW); return r.ok === false && r.reason === "stale" && h.reached === true && h.said === "stale" && !!h.cert && h.refresh === "sealed:rt" && h.ask !== true; },
+  "malformed": unreached, "signature": unreached, "replayed": unreached, "slow-down": unreached, "unavailable": unreached,
   "signed-out": (r, c) => r === true,
   /* A team is its lead's own (decision 47): the ask beside the person's own trial's certificate, and beside none once it is had. */
   "ask-lead-trial": (r, c, s) => { const h = s.signinSettle(HELD_BEFORE(), r, NOW); return r.ok === true && !!r.cert && r.cert.deskOnly === true && r.askLead === true
@@ -6266,6 +6312,10 @@ if (!PLANTS_OFF) {
   await plant("dsp22", ["const ans = await signinSeat(io, p.id, deskKey, got.idToken, \"\", now); /* plant:renew-seedless */",
     "const ans = await signinSeat(io, p.id, deskKey, got.idToken, held.seed, now);"], "renewWrite");
   await plant("dsp6g", ["if (!got.ok && got.reason === \"signin-refused\" && res.status >= 400 && res.status < 500 && res.status !== 429) got = { ok: false, reason: \"signin-expired\" }; /* plant:refresh-4xx-lost */", ""], "renewProviderLost");
+  await plant("dsp5k1", ["  const said = { 403: [\"token\", \"signin\", \"no-role\", \"stale\"], 409:", "  const said = { 403: [\"token\", \"signin\", \"no-role\"], 409:"], "clockStale");
+  await plant("dsp5k2", ["  if (!inv || said === \"unreached\" || said === \"stale\") return held; /* plant:join-stale-kept */", "  if (!inv || said === \"unreached\") return held;"], "clockStale");
+  await plant("dsp5k3", ["!signinIssuerOk(p, c) || !(Number(c.exp) > Number(c.iat)) /* plant:token-window */", "!signinIssuerOk(p, c) || !(Number(c.exp) * 1000 > now - SIGNIN_SKEW_MS)"], "clockStale");
+  await plant("dsp5k4", ["if (j && j.reason === \"stale\") return \"stale\"; } /* plant:signout-stale */", "}"], "clockStale");
   await plant("dsp23", ["reached: lost ? held.reached : false }), said: got.reason }; /* plant:renew-ask */", "reached: held.reached }), said: got.reason };"], "renewFail");
   const plantWire = async (id, swap, name) => {
     const r = await plantRed(async () => CASES[name](S, swap));
@@ -6418,6 +6468,7 @@ if (!PLANTS_OFF) {
     const r = await plantRed(async () => CASES[name](S, await pageWith(swap)));
     check(r.red, id + " plant " + swap[0].replace(/\s+/g, " ").trim().slice(0, 50) + " turns " + name + " red" + said(r));
   };
+  await plantPage("dsp5k5", ["  if(r===\"stale\") return {kind:\"renewal\"", "  if(false) return {kind:\"renewal\""], "clockStale");
   await plantPage("dsp81", ["function signinNoSeat(v){ return v.refused===\"waiting\" || v.refused===\"full\"; } /* plant:no-seat */",
     "function signinNoSeat(v){ return v.refused===\"full\"; }"], "waitPage");
   await plantPage("dsp99i", ["outOwed: !signedIn && o.outOwed===true,", "outOwed: o.outOwed===true,"], "outOwedPage");
@@ -6485,16 +6536,16 @@ if (!PLANTS_OFF) {
   await plantWire("dsp150", ["  if (held && signinRevokedHas(held.revoked, held.cert)) return false; /* plant:revoked-request */\n", ""], "revokedLapse");
   await plantWire("dsp152", ["  base.revoked = s.revoked || null; /* plant:revoked-survives */\n", ""], "revokedSurvives");
   await plant("dsp155", ["  return { managed: true, cause: j.cause === \"own-licence\" || j.cause === \"assigned\" ? j.cause : \"\" }; /* plant:managed-read */", "  return {};"], "managedRead");
-  await plant("dsp153", ["const said = { 403: [\"token\", \"signin\", \"no-role\"], 409: [\"full\", \"desks\", \"access-token\"] }[res.status];",
-    "const said = { 403: [\"token\", \"signin\"], 409: [\"full\", \"desks\", \"access-token\"] }[res.status];"], "answers");
-  await plant("dsp154", ["const said = { 403: [\"token\", \"signin\", \"no-role\"], 409: [\"full\", \"desks\", \"access-token\"] }[res.status];",
-    "const said = { 403: [\"token\", \"signin\", \"no-role\"], 409: [\"full\", \"desks\"] }[res.status];"], "answers");
+  await plant("dsp153", ["const said = { 403: [\"token\", \"signin\", \"no-role\", \"stale\"], 409: [\"full\", \"desks\", \"access-token\"] }[res.status];",
+    "const said = { 403: [\"token\", \"signin\", \"stale\"], 409: [\"full\", \"desks\", \"access-token\"] }[res.status];"], "answers");
+  await plant("dsp154", ["const said = { 403: [\"token\", \"signin\", \"no-role\", \"stale\"], 409: [\"full\", \"desks\", \"access-token\"] }[res.status];",
+    "const said = { 403: [\"token\", \"signin\", \"no-role\", \"stale\"], 409: [\"full\", \"desks\"] }[res.status];"], "answers");
   await plant("dsp151", ["return !!list && Array.isArray(list.keys) && !!cert && !!cert.via && !!cert.via.key && list.keys.indexOf(String(cert.via.key.pub)) >= 0; /* plant:revoked-has */", "return false;"], "revokedLapse");
   await plant("dsp159", ["    .concat(c.pooled === true ? [\"pooled\"] : []) /* plant:cert-pooled-line */\n", ""], "pooledCert");
   await plant("dsp160", ["      .concat(c.pooled === true ? [\"pooled\"] : []) /* plant:cert-pooled-field */\n", ""], "pooledCert");
   await plant("dsp166", ["    && (c.pooled !== true || c.until - c.issued <= SIGNIN_POOLED_SPAN_MS) /* plant:cert-pooled-span */\n", ""], "pooledCert");
-  await plant("dsp161", ["const said = { 403: [\"token\", \"signin\", \"no-role\"], 409: [\"full\", \"desks\", \"access-token\"] }[res.status]; /* plant:no-role-read */",
-    "const said = { 403: [\"token\", \"signin\"], 409: [\"full\", \"desks\", \"access-token\"] }[res.status];"], "relaySeatAnswer");
+  await plant("dsp161", ["const said = { 403: [\"token\", \"signin\", \"no-role\", \"stale\"], 409: [\"full\", \"desks\", \"access-token\"] }[res.status]; /* plant:no-role-read */",
+    "const said = { 403: [\"token\", \"signin\", \"stale\"], 409: [\"full\", \"desks\", \"access-token\"] }[res.status];"], "relaySeatAnswer");
   await plantWire("dsp162", ["  if (was !== signinRelaySeatTeam) tellSignin(); /* plant:relay-seat-told */\n", ""], "relaySeatWire");
   await plantWire("dsp163", ["return held.said === \"no-role\" ? \"removed\" : \"renew\"; /* plant:relay-seat-removed */", "return \"renew\";"], "relaySeatWire");
   await plantWire("dsp164", ["if (signinSeatRenewAt && now >= signinSeatRenewAt && now - signinSeatRenewAt < SIGNIN_SEAT_RENEW_MS) return Promise.resolve(); /* plant:seat-renew-gap */", ""], "seatRenewGap");

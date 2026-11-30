@@ -9902,7 +9902,8 @@ function signinIssuerOk(p, c) {
   return iss === known.issuer || iss === known.issuer.replace(/^https:\/\//, "");
 }
 /* The token answer `res` ({status, bytes}) read: {ok, idToken, refreshToken, sub} where it holds an ID token for this client from
-   this provider, unexpired, with a sub, carrying `nonce`; else {ok: false, reason}. For a renewal `sub` is the seat's: the token
+   this provider, its expiry after its issue (the service judges the expiry by its own clock, so a clock out here refuses nothing), with a
+   sub, carrying `nonce`; else {ok: false, reason}. For a renewal `sub` is the seat's: the token
    must carry it ("signin-other"), and one with no nonce at all is taken as the renewal; a nonce present must still be `nonce`. */
 function signinTokens(res, p, nonce, now, sub, access) {
   let json = null;
@@ -9911,7 +9912,7 @@ function signinTokens(res, p, nonce, now, sub, access) {
   if (res.status !== 200 || typeof json.id_token !== "string") return { ok: false, reason: json.error === "invalid_grant" ? "signin-expired" : "signin-refused" };
   const c = signinClaims(json.id_token);
   const aud = c ? [].concat(c.aud) : [];
-  if (!c || aud.indexOf(p.clientId) < 0 || !signinIssuerOk(p, c) || !(Number(c.exp) * 1000 > now - SIGNIN_SKEW_MS)
+  if (!c || aud.indexOf(p.clientId) < 0 || !signinIssuerOk(p, c) || !(Number(c.exp) > Number(c.iat)) /* plant:token-window */
     || typeof c.sub !== "string" || !c.sub) return { ok: false, reason: "signin-token" };
   if (!signinPinOk(signinKnown(p.id).pin, c)) return { ok: false, reason: "signin-tenant" }; /* plant:token-pin */
   if (sub !== undefined && !signinSame(c.sub, sub)) return { ok: false, reason: "signin-other" }; /* plant:renew-sub */
@@ -10390,12 +10391,14 @@ function signoutDeskBody(desk, t, sign) {
   return { desk: String(desk), t: t, sig: sig };
 }
 /* One post to signout/desk, signed by `deskKey`'s private half through `io.sign`; `io.serviceAsk(url, body)` is the door. Resolves
-   true where the service answered 200, false for anything else, and never rejects: the caller never waits on it to clear. */
+   true where the service answered 200, "stale" where it refused the request's time (this computer's clock out), false for anything
+   else, and never rejects: the caller never waits on it to clear. */
 async function signoutAsk(io, deskKey, now) {
   try {
     const body = signoutDeskBody(deskKey, now(), io.sign);
     if (!body) return false;
     const res = await io.serviceAsk(SIGNOUT_SERVICE, body);
+    if (!!res && res.status === 403) { let j = null; try { j = JSON.parse(Buffer.from(res.bytes || []).toString("utf8")); } catch { j = null; } if (j && j.reason === "stale") return "stale"; } /* plant:signout-stale */
     return !!res && res.status === 200;
   } catch { return false; }
 }
@@ -10599,13 +10602,14 @@ function signinJoinOf(res) {
   let j = null;
   try { j = JSON.parse(Buffer.from(res.bytes || []).toString("utf8")); } catch { j = null; }
   if (res.status === 200 && j && j.ok === true && (j.state === "accepted" || j.state === "waiting")) return j.state; /* plant:join-answer */
+  if (res.status === 403 && j && j.reason === "stale") return "stale"; /* plant:join-stale */
   return "refused";
 }
 /* `held` after the Join of invitation `n` was answered `said`: the invitation leaves the list unless nothing came back, and a "waiting"
    keeps whom it waits on, beside the leads the last answer named. */
 function signinJoinSettle(held, n, said) {
   const list = Array.isArray(held.invited) ? held.invited : [], inv = list[n];
-  if (!inv || said === "unreached") return held;
+  if (!inv || said === "unreached" || said === "stale") return held; /* plant:join-stale-kept */
   const out = Object.assign({}, held, { invited: list.filter((x, i) => i !== n) }), lead = inv.lead.name || "-", asked = Array.isArray(held.asked) ? held.asked : [];
   delete out.joinWait;
   if (said === "accepted") delete out.joinKnock; /* plant:knock-accepted */
@@ -10692,7 +10696,8 @@ function signinAnswerBody(res, deskKey, packed) {
   }
   /* A licence whose seats follow the organisation's roles (a managed installation): "no-role", the token carrying none for a desk;
      "access-token", the service asking for its own access token beside the ID token, which it left unspent. */
-  const said = { 403: ["token", "signin", "no-role"], 409: ["full", "desks", "access-token"] }[res.status]; /* plant:no-role-read */
+  /* "stale": the request's time more than five minutes from the service's clock, this computer's clock being out; reached, and said. */
+  const said = { 403: ["token", "signin", "no-role", "stale"], 409: ["full", "desks", "access-token"] }[res.status]; /* plant:no-role-read */
   const reason = said && said.indexOf(j.reason) >= 0 ? j.reason : "unreached";
   return Object.assign({ ok: false, reason }, reason === "no-role" || reason === "access-token" ? signinManagedOf(j) : {});
 }
@@ -10854,6 +10859,8 @@ function signinViewOf(kept, o) {
   if (signedIn && held && held.buy) view.buy = Object.assign({}, held.buy.pays ? { pays: { provider: held.buy.pays.provider, portal: !!held.buy.pays.portal } } : {}, held.buy.held ? { held: Object.assign({}, held.buy.held) } : {}); /* plant:view-buy */
   /* When a lead took back this computer's seat: only where one did, as `asked`. */
   if (signedIn && held && held.freed > 0) view.freed = held.freed; /* plant:view-freed */
+  /* The sign out owed was refused for this computer's clock: only where it was, as `asked`. */
+  if (!signedIn && o.outOwed === true && o.outStale === true) view.outStale = true;
   /* Only where machine policy sets any of its six values, so an unmanaged desk's view is the same object as before. */
   const m = o.managed;
   if (m && m.any) view.managed = { on: m.managed, shared: m.shared, personal: m.personal, provider: m.provider, tenant: !!m.tenant, closed: m.closed, contact: m.contact, /* plant:view-managed */
@@ -11380,7 +11387,7 @@ async function signinJoinNow(n) {
     if (d) { signinDoorJoin(d.n); sendJoin(theWindow); }
   }
   tellSignin();
-  return said === "accepted" || said === "waiting" ? { joined: said } : { refused: "join" };
+  return said === "accepted" || said === "waiting" ? { joined: said } : { refused: said === "stale" ? "stale" : "join" };
 }
 /* After a renewal: the knock a waiting Join owes, at the door of its team the renewal handed, as an accepted Join knocks; the debt is
    written gone before the knock, so no later renewal knocks again. True where it knocked. */
@@ -11404,7 +11411,7 @@ function signinView() {
   const picture = signed && typeof signinPictureNow === "function" ? signinPictureNow(held) : "";
   return Object.assign(signinViewOf(held, { offered: real, preview: preview, shown: preview ? Object.keys(SIGNIN_PROVIDERS) : real, wall: now,
     busy: signinBusy, said: signinSaid, doors: signed ? signinDoorsShown(held, now) : [], relaySeat: signed ? signinRelaySeat(held) : "",
-    outOwed: !!st.out && !signinOutFlight,
+    outOwed: !!st.out && !signinOutFlight, outStale: !!st.out && st.outWhy === "stale",
     licenceManaged: st.licenceManaged === true, keeps: sealsForReal(safeStorage, process.platform), managed: m,
     stranded: m && m.any ? deskKeyStranded(m) : false, accountKept: m && m.any ? signinAccountKept(st) : false,
     deskKey: at.key, deskNow: at.desk, last: at.last, online: at.online, registered: st.registered === true }), picture ? { picture: picture } : {}); /* plant:view-clock */ /* plant:view-picture */
@@ -11634,6 +11641,7 @@ ipcMain.handle("etiuda:signin", async (e, provider) => {
     const other = got.ok && !!st.held && !signinHeldIs(st.held, p.id, got.sub);
     const out = other ? await signinSwitchOut(st, me) : null;
     if (out === false) got = { ok: false, reason: "signin-switch-unmade" }; /* plant:switch-unanswered */
+    if (out === "stale") got = { ok: false, reason: "stale" };
     if (out === true) { signinLeave(st, me, true); signinSave(); tellSignin(); } /* plant:switch-leaves */
     /* signout/desk frees this desk key's place whoever held it, so one still out is taken before this sign-in's signin/desk. */
     if (got.ok && signinOutFlight) await signinOutFlight; /* plant:out-before-signin */
@@ -11731,7 +11739,7 @@ async function signinSwitchOut(s, me) {
   });
   signinOutFlight = flight; /* plant:switch-out-in-flight */
   const ok = await flight; /* plant:switch-out-await */
-  return ok;
+  return ok === "stale" ? "stale" : ok === true;
 }
 /* One signout/desk for `key`, at once or after the renewal still out, and the owed mark taken off once the service has it. Resolves
    whether it did; never rejects. */
@@ -11741,9 +11749,9 @@ function signinOutSend(key) {
   const flight = (signinRenewing ? signinRenewing.then(send, send) : send()).then(ok => { /* plant:signout-after-renew */
     if (signinOutFlight === flight) signinOutFlight = null;
     const st = signinState();
-    if (ok && st.out === key) { delete st.out; signinSave(); }
-    else if (!ok) tellSignin(); /* the owed line is the page's to show now */
-    return ok;
+    if (ok === true && st.out === key) { delete st.out; delete st.outWhy; signinSave(); }
+    else if (ok !== true) { if (ok === "stale") st.outWhy = "stale"; else delete st.outWhy; tellSignin(); } /* the owed line is the page's to show now */
+    return ok === true;
   });
   signinOutFlight = flight;
   return flight;
@@ -12165,7 +12173,7 @@ function storeGrantAnswer(res, deskKey) {
   const plainObj = v => !!v && typeof v === "object" && !Array.isArray(v);
   if (res && res.status === 200 && plainObj(j) && j.ok === true && plainObj(j.grant) && j.grant.kind === "etiuda-store-grant"
     && plainObj(j.store) && j.store.kind === "etiuda-store-certificate" && j.store.desk === String(deskKey)) return { grant: j.grant, store: j.store };
-  if (res && res.status === 403 && plainObj(j) && (j.reason === "signin" || j.reason === "store")) return { why: j.reason };
+  if (res && res.status === 403 && plainObj(j) && (j.reason === "signin" || j.reason === "store" || j.reason === "stale")) return { why: j.reason }; /* plant:grant-stale */
   return { why: "unreached" };
 }
 /* The licence service grants a store only to a desk it saw sign in within the hour (store/grant, reason "signin"): a look whose last
