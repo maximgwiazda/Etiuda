@@ -42,7 +42,7 @@ const MENUS = fs.readFileSync(path.join(ROOT, "src", "modules", "header-menus.js
 const TEMPLATE = fs.readFileSync(path.join(ROOT, "src", "template.html"), "utf8");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const SHELL_PLANTS = 16, PAGE_PLANTS = 9;
-const EXPECTED = 13 + (PLANTS_OFF ? 0 : SHELL_PLANTS + PAGE_PLANTS);
+const EXPECTED = 14 + (PLANTS_OFF ? 0 : SHELL_PLANTS + PAGE_PLANTS);
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -419,8 +419,16 @@ async function builtPage() {
         const el = document.getElementById("eInviteAsk");
         const join = el ? el.querySelector('[data-signin-act="join"][data-signin-invite="1"]') : null;
         return { there: !!el && el.classList.contains("bub-ask") && !el.hidden, joins: el ? el.querySelectorAll('[data-signin-act="join"]').length : 0, text: el ? el.textContent : "",
-          pressed: join ? (join.click(), true) : false };
+          pressed: false, join: !!join };
       });
+      /* The sample's offer gives way to the Invitation bubble: an offer standing when the bubble is drawn again goes. */
+      const offerGone = await page.evaluate(() => new Promise(r => {
+        const o = document.createElement("div"); o.id = "eCatalogOffer"; o.className = "bub bub-ask e-offer"; document.body.appendChild(o);
+        window.__signinCbs.forEach(fn => fn(window.__signinState));
+        setTimeout(() => { const x = document.getElementById("eCatalogOffer"); r({ gone: !x || x.classList.contains("e-gone"), bubble: !!document.getElementById("eInviteAsk") }); }, 600);
+      }));
+      await page.evaluate(() => { const el = document.getElementById("eInviteAsk"); const j = el ? el.querySelector('[data-signin-act="join"][data-signin-invite="1"]') : null; if (j) j.click(); });
+      b.pressed = b.join;
       await sleep(400);
       const after = await page.evaluate(() => {
         window.__signinCbs.forEach(fn => fn(window.__signinState));
@@ -428,6 +436,7 @@ async function builtPage() {
         return new Promise(r => setTimeout(() => r({ joins: window.__joins.slice(), bubble: !!document.getElementById("eInviteAsk"),
           panel: (document.getElementById("signinPanel") || {}).textContent || "" }), 300));
       });
+      out.offerGone = offerGone.gone === true && offerGone.bubble === true;
       out.bubble = b.there && b.joins === 2 && /Ada invites this account to join Front desk\./.test(b.text) && b.pressed
         && after.joins.join() === "1" && !after.bubble && /The request to join is waiting\./.test(after.panel) && /Bruno, the team's lead, confirms it next/.test(after.panel);
       await ctx.close();
@@ -446,6 +455,7 @@ check(!!built && built.free.length === 4 && built.free.every(Boolean) && await r
   "dji1 no desk screen holds the sign-in code (the built page's panel, Account and full door over a view carrying one; the same in bare node, Polish too), and the preload hands the page none");
 check(await run("shellInvited") && await run("pageInvited"),
   "dji2 `invited` is read whole and handed by place without pseudonym or licence; each waiting invitation is drawn, who and which team, with one Join, in the panel, Account and the full door, Polish too");
+check(!!built && built.offerGone === true, "dji2c the sample's offer gives way to the Invitation bubble: an offer standing when the bubble is drawn goes");
 check(!!built && built.bubble === true, "dji2b the built page hangs the invitations from the account button in a blue bubble; its Join reaches the shell, and the waiting line follows");
 check(await run("join") && await run("pagePress"), "dji3 Join sends the existing ask, kind desk, the lead's person and the team, signed by the desk key over the service's bytes, through the service's door; the page hands only the place");
 check(await run("settle") && await run("pageWait"), "dji4 a Join answered waiting leaves the desk in the drawn waiting state, with the line naming the provider and the lead, in the panel and Account");
