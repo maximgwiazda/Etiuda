@@ -695,7 +695,8 @@ try {
     await new Promise(r => setTimeout(r, 40));
     const html = TJ.teamJoinEmptyHtml();
     const yesBtn = (/<button[^>]*data-join="invite"[^>]*>/.exec(html) || [""])[0];
-    const shown = html.indexOf(LEAD) >= 0 && html.indexOf(doc.team) >= 0 && html.indexOf(HOST) >= 0
+    /* Moved: it asked the confirm to show the team's id (doc.team); the confirm names a team by its name and never by its id. */
+    const shown = html.indexOf(LEAD) >= 0 && html.indexOf(doc.team) < 0 && html.indexOf(HOST) >= 0
       && !/data-join-check/.test(html) && yesBtn !== "" && !/ disabled/.test(yesBtn)
       && html.indexOf(token) < 0 && html.indexOf("etiuda-join:") < 0 && html.indexOf(b64) < 0;
     const askedHeld = pageOps.some(c => c[0] === "held");
@@ -889,8 +890,10 @@ try {
     L.api.bindWindow(L.win);
     const r = await pageRoad(L, how, text);
     const html = r.html;
-    const shown = html.indexOf(LEAD + " invites this desk to join the team through " + HOST + ".") >= 0
-      && html.indexOf("Team: " + doc.team) >= 0 && html.indexOf("Relay: " + HOST) >= 0
+    /* Moved: it read "{LEAD} invites this desk to join the team through {HOST}.", "Team: <id>" and "Relay: {HOST}". The confirm now
+       says who invites this account and through which host, and never the team's id. */
+    const shown = html.indexOf(LEAD + " invites this account.") >= 0 && html.indexOf("through " + HOST) >= 0
+      && html.indexOf(doc.team) < 0 && html.indexOf("Team: ") < 0 && html.indexOf("Relay: ") < 0
       && !/data-join-check/.test(html) && html.indexOf("Folder:") < 0 && html.indexOf("check code") < 0
       && r.yesTag !== "" && !/ disabled/.test(r.yesTag)
       && html.indexOf(token) < 0 && html.indexOf("etiuda-join:") < 0 && html.indexOf(b64) < 0;

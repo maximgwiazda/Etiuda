@@ -2432,6 +2432,38 @@ code.open-folder:hover,code.open-folder:focus-visible{color:var(--accent);text-d
 .e-join-bub .e-join-key{color:var(--bub-ink);font-size:19px;margin:8px 0 10px}
 .e-join-bub p.ec-sub{color:var(--bub-ink)}
 .e-join-bub.e-priv-bub p.ec-sub{margin:0;color:var(--bub-ink)}
+/* THE JOIN CONFIRM (team-join.js joinConfirmHtml): body type throughout, in the bubble and in the empty desk's column. The display
+   face kerns "y?" apart, so the title sets kerning off. */
+.jx h3.jx-t{margin:0 0 10px;font-kerning:none}
+.jx h3.jx-t:focus,.e-join-bub h3[tabindex="-1"]:focus{outline:none}
+.jx-who{display:flex;align-items:center;gap:10px;margin:0 0 12px}
+.jx-disc{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font:700 13px var(--sans);background:rgba(255,255,255,.18);color:var(--bub-ink)}
+.jx-disc .ic{width:16px;height:16px}
+.jx-who p{margin:0;font-size:13.5px;line-height:1.35;color:var(--bub-ink)}
+.jx-who small{display:block;font-size:12px;color:var(--bub-dim);opacity:.85}
+.jx-line{margin:0 0 12px;font-size:13px;line-height:1.4;color:var(--bub-dim)}
+.jx-sep{height:1px;background:rgba(255,255,255,.22);margin:0 0 10px}
+.jx-head{margin:0 0 6px;font:600 12.5px var(--sans);color:var(--bub-ink)}
+.jx-see{list-style:none;margin:0 0 8px;padding:0;display:flex;flex-direction:column;gap:6px}
+.jx-see li{display:flex;gap:9px;align-items:flex-start;font-size:13px;line-height:1.4;color:var(--bub-dim)}
+.jx-see .ic{flex:none;width:16px;height:16px;margin-top:1px;color:var(--bub-ink);opacity:.9}
+.jx-more{display:inline-flex;align-items:center;gap:4px;margin:2px 0;padding:0;border:0;background:none;color:var(--bub-ink);
+  font:600 12.5px var(--sans);text-decoration:underline;text-underline-offset:3px;text-decoration-color:rgba(255,255,255,.5)}
+.jx-more .ic{width:14px;height:14px;transform:rotate(90deg)}
+.jx-more[aria-expanded="true"] .ic{transform:rotate(-90deg)}
+.jx-full{margin:8px 0 2px;max-height:240px;overflow:auto;padding-right:4px}
+.jx-full p{margin:0 0 8px;font-size:12.5px;line-height:1.5;color:var(--bub-dim)}
+.jx-full p:last-child{margin-bottom:0}
+.jx .tour-actions{margin-top:12px}
+.empty-desk .jx-panel{box-sizing:border-box;width:100%;max-width:440px;margin:0 auto;text-align:left;--bub-ink:var(--ink);--bub-dim:var(--dim)}
+.jx-panel h3.jx-t{font:700 18px var(--sans-display);font-kerning:none;letter-spacing:-.2px;color:var(--ink)}
+.jx-acts{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;align-items:center;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.jx-acts .btn.primary{background:var(--accent-fill);border-color:var(--accent-fill);color:#fff;font-weight:600}
+.jx-acts .btn.primary:not([disabled]):hover,.jx-acts .btn.primary:not([disabled]):focus-visible{filter:brightness(.92);color:#fff}
+.jx-panel .jx-disc{background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--accent)}
+.jx-panel .jx-sep{background:var(--line)}
+.jx-panel .jx-more{color:var(--accent);text-decoration-color:var(--line-strong)}
+.jx-panel .jx-see .ic{color:var(--dim)}
 .e-lead-key{font:600 13px var(--mono);margin-right:10px;white-space:nowrap}
 /* THE KEY'S SIGN (team-join.js keySignHtml): a disc before the groups, Studio's violet with a key, a desk's cobalt with the
    desk glyph. On a cobalt bubble the desk's disc turns white so it does not vanish, and each wears a white hairline. */
@@ -9554,10 +9586,32 @@ What is typed here stays in this browser.`;
     "Ask to join": "Poproś o dołączenie",
     "Join a team": "Dołącz do zespołu",
     "Join this team?": "Dołączyć do tego zespołu?",
-    "Join this team": "Dołącz do tego zespołu",
+    "Join this team": "Dołącz do zespołu",
+    "Join {TEAM}?": "Dołączyć do zespołu {TEAM}?",
+    "{LEAD} invites this account.": "{LEAD} zaprasza to konto.",
+    "The team's lead invites this account.": "Lider zespołu zaprasza to konto.",
+    "through {HOST}": "przez {HOST}",
+    "What {LEAD} will see": "Co zobaczy lider zespołu",
+    "What the team's lead will see": "Co zobaczy lider zespołu",
+    "Every catalog this desk uses, its content and changes; the lead may copy them": "Każdy katalog używany na tym stanowisku, z treścią i zmianami; lider może go skopiować",
+    "This desk by name, with its counts, in the team's totals": "To stanowisko z imieniem agenta i liczbami, w sumach zespołu",
+    "Nothing of a catalog marked Private, not even that it is used": "Nic z katalogu oznaczonego jako Prywatny, nawet tego, że jest używany",
+    "Everything the lead can see": "Wszystko, co widzi lider",
+    "Show less": "Zwiń",
+    "The team's lead": "Lider zespołu",
+    "{LEAD} sees every catalog this desk uses, its content included, and this desk's changes to it: personal catalogs as well as team catalogs.": "Lider zespołu widzi każdy katalog używany na tym stanowisku, razem z treścią, i zmiany wprowadzone w nim tutaj: zarówno katalogi osobiste, jak i zespołowe.",
+    "The lead's Studio can take a copy of any of them at any time, without asking here. A copy of a team catalog is sealed for the team; a copy of a personal one is sealed for the lead alone.": "Studio lidera może w każdej chwili, bez pytania tutaj, zrobić kopię każdego z nich. Kopia katalogu zespołowego jest zapieczętowana dla zespołu, a kopia osobistego tylko dla lidera.",
+    "A personal catalog marked Private shows the lead nothing, not even that it is used. A catalog is marked Private in the Library, under Catalog & data.": "Z katalogu osobistego oznaczonego jako Prywatny lider nie widzi nic, nawet tego, że jest używany. Katalog oznacza się jako Prywatny w Bibliotece, w części Katalog i dane.",
+    "The lead's Studio lists this desk by name, unless the organisation turns names off, with the catalog and edition in use (unless it is Private) and the period counted, and goes on listing it if it falls quiet. This desk's counts go to the lead sealed, none from a Private catalog, and Studio adds them to the team's totals.": "Studio lidera pokazuje to stanowisko z imieniem agenta, chyba że organizacja wyłączy imiona, z używanym katalogiem i jego wydaniem (jeśli nie jest Prywatny) oraz z okresem liczenia, także wtedy, gdy stanowisko przestanie być aktywne. Liczby z tego stanowiska trafiają do lidera zapieczętowane, żadna z katalogu Prywatnego, a Studio dolicza je do sum zespołu.",
+    "Nothing of this desk's personal catalogs has been sent yet.": "Z katalogów osobistych tego stanowiska nic jeszcze nie zostało wysłane.",
+    "Leave {OLD} and join {TEAM}?": "Opuścić zespół {OLD} i dołączyć do zespołu {TEAM}?",
+    "This desk is on {OLD}, and is on one team at a time, so it leaves {OLD} first.": "To stanowisko należy do zespołu {OLD}, a naraz może należeć tylko do jednego, więc najpierw go opuści.",
+    "This desk left {TEAM} on {DATE}. Join it again?": "To stanowisko opuściło zespół {TEAM} dnia {DATE}. Dołączyć ponownie?",
+    "You are on {TEAM}": "To stanowisko jest w zespole {TEAM}",
+    "Ask {LEAD} to read you the signing key from their Studio, under Settings. If it matches this one, every edition from now on is known to come from {LEAD}.": "Wystarczy poprosić lidera zespołu ({LEAD}) o odczytanie klucza podpisu z ustawień jego Studia. Jeśli zgadza się z tym kluczem, wiadomo, że każde kolejne wydanie pochodzi od lidera.",
+    "Ask the team's lead to read you the signing key from their Studio, under Settings. If it matches this one, every edition from now on is known to come from the lead.": "Wystarczy poprosić lidera zespołu o odczytanie klucza podpisu z ustawień jego Studia. Jeśli zgadza się z tym kluczem, wiadomo, że każde kolejne wydanie pochodzi od lidera.",
     "Folder: {FOLDER}": "Folder: {FOLDER}",
     "Lead: {NAME}": "Lider zespołu: {NAME}",
-    "{LEAD} invites this desk to join the team through {HOST}.": "{LEAD} zaprasza to stanowisko do zespołu przez przekaźnik {HOST}.",
     "Team: {TEAM}": "Zespół: {TEAM}",
     "Relay: {HOST}": "Przekaźnik: {HOST}",
     "This invitation cannot be read, so nothing was changed.": "Tego zaproszenia nie da się odczytać, więc nic nie zostało zmienione.",
@@ -9584,7 +9638,6 @@ What is typed here stays in this browser.`;
     "{FILE} was not saved: the team's catalog leaves this desk only sealed, and this desk cannot seal for the team now.": "Nie zapisano pliku {FILE}: katalog zespołu opuszcza to stanowisko tylko zapieczętowany, a to stanowisko nie może teraz pieczętować dla zespołu.",
     "Exported {FILE}, sealed for its team, with {MACROS} in {CARDS}": "Wyeksportowano {FILE}, zapieczętowany dla zespołu: {MACROS}, {CARDS}",
     "You are on the team": "To stanowisko należy do zespołu",
-    "Compare this key with the Signing key in the lead's Studio Settings. Every later edition is checked against it.": "Ten klucz powinien być taki sam jak Klucz podpisu w Ustawieniach Studia lidera. Według niego sprawdzane jest każde kolejne wydanie.",
     "It matches": "Zgadza się",
     "It does not match": "Nie zgadza się",
     "Leave this team on this desk?": "Opuścić ten zespół na tym stanowisku?",
@@ -9631,7 +9684,7 @@ What is typed here stays in this browser.`;
     "Invitation": "Zaproszenie",
     "Join": "Dołącz",
     "{LEAD} invites this account to join {TEAM}.": "{LEAD} zaprasza to konto do zespołu. Zespół: {TEAM}.",
-    "Open until {DATE}.": "Ważne do {DATE}.",
+    "Open until {DATE}.": "Zaproszenie ważne do {DATE}.",
     "The invitation could not be taken, so nothing has changed. The team's lead can send a new one.": "Nie udało się przyjąć zaproszenia, więc nic się nie zmieniło. Lider zespołu może wysłać nowe.",
     "Check now": "Sprawdź teraz",
     "Licence for one person": "Licencja dla jednej osoby",
@@ -9860,7 +9913,6 @@ What is typed here stays in this browser.`;
     /* Claudette's words, 2026-10-27 01:23. */
     "The catalogs on this desk stay as they are. A new invitation from the team's lead lets it in again.": "Katalogi na tym stanowisku zostają bez zmian. Nowe zaproszenie od lidera zespołu wpuści je ponownie.",
     /* Claudette's words, 2026-11-19 (board 1014): joining, already on a team, one-time told notice, Team catalog, and Private mark. */
-    "Once this desk joins, the team's lead can see the catalogs it uses, their content included, and this desk's changes to them. The lead's Studio can take a copy of any of them at any time, without asking here: of a team catalog, one the lead publishes to the team, sealed for the team; of a personal catalog, any other on this desk, sealed for the lead alone. A personal catalog can be marked Private in the Library, under Catalog & data; the lead then sees nothing of it, not even that it is used. The lead's Studio lists this desk by name, unless the organisation turns names off, with the catalog and edition it uses unless that catalog is Private, and the period counted, and goes on listing it if it falls quiet. The desk's own counts go to the lead sealed, none of them from a Private catalog, and Studio shows them in the team's totals.": "Po dołączeniu lider zespołu widzi katalogi, których używa to stanowisko, razem z ich treścią, oraz zmiany wprowadzone w nich na tym stanowisku. Studio lidera może w każdej chwili, bez pytania tutaj, pobrać kopię każdego z nich: katalogu zespołowego, czyli publikowanego przez lidera dla zespołu, zapieczętowaną dla zespołu, a katalogu osobistego, czyli każdego innego na tym stanowisku, zapieczętowaną wyłącznie dla lidera. Katalog osobisty można oznaczyć jako Prywatny w Bibliotece, w części Katalog i dane; lider nie widzi wtedy nic z niego, nawet tego, że jest używany. Studio lidera wymienia to stanowisko z nazwy, chyba że organizacja wyłączy nazwy, razem z używanym katalogiem i jego wydaniem, o ile nie jest to katalog prywatny, oraz z okresem zliczania, i wymienia je dalej, gdy przestanie się odzywać. Własne dane stanowiska trafiają do lidera zapieczętowane, bez żadnych danych z katalogu prywatnego, a Studio pokazuje je w sumach zespołu.",
     "The team's lead can see the catalogs this desk uses, their content included, and this desk's changes to them. The lead's Studio can take a copy of any of them at any time, without asking here: of a team catalog, one the lead publishes to the team, sealed for the team; of a personal catalog, any other on this desk, sealed for the lead alone. A personal catalog can be marked Private in the Library, under Catalog & data; the lead then sees nothing of it, not even that it is used. The lead's Studio lists this desk by name, unless the organisation turns names off, with the catalog and edition it uses unless that catalog is Private, and the period counted, and goes on listing it if it falls quiet. The desk's own counts go to the lead sealed, none of them from a Private catalog, and Studio shows them in the team's totals.": "Lider zespołu widzi katalogi, których używa to stanowisko, razem z ich treścią, oraz zmiany wprowadzone w nich na tym stanowisku. Studio lidera może w każdej chwili, bez pytania tutaj, pobrać kopię każdego z nich: katalogu zespołowego, czyli publikowanego przez lidera dla zespołu, zapieczętowaną dla zespołu, a katalogu osobistego, czyli każdego innego na tym stanowisku, zapieczętowaną wyłącznie dla lidera. Katalog osobisty można oznaczyć jako Prywatny w Bibliotece, w części Katalog i dane; lider nie widzi wtedy nic z niego, nawet tego, że jest używany. Studio lidera wymienia to stanowisko z nazwy, chyba że organizacja wyłączy nazwy, razem z używanym katalogiem i jego wydaniem, o ile nie jest to katalog prywatny, oraz z okresem zliczania, i wymienia je dalej, gdy przestanie się odzywać. Własne dane stanowiska trafiają do lidera zapieczętowane, bez żadnych danych z katalogu prywatnego, a Studio pokazuje je w sumach zespołu.",
     "What the team's lead can see has changed.": "Zmieniło się to, co widzi lider zespołu.",
     "From now on, the team's lead can see every catalog this desk uses, their content included, and this desk's changes to them: personal catalogs as well as team catalogs. A personal catalog can be marked Private in the Library, under Catalog & data; the lead then sees nothing of it, not even that it is used. Nothing of this desk's personal catalogs has been sent yet.": "Od teraz lider zespołu widzi każdy katalog, którego używa to stanowisko, razem z jego treścią, oraz zmiany wprowadzone w nim na tym stanowisku: nie tylko katalogi zespołowe, lecz także osobiste. Katalog osobisty można oznaczyć jako Prywatny w Bibliotece, w części Katalog i dane; lider nie widzi wtedy nic z niego, nawet tego, że jest używany. Z katalogów osobistych tego stanowiska nic jeszcze nie zostało wysłane.",
@@ -18536,6 +18588,7 @@ What is typed here stays in this browser.`;
     noteCatalogCopy: () => noteCatalogCopy,
     onContentChanged: () => onContentChanged,
     onJoinPainted: () => onJoinPainted,
+    openInviteConfirm: () => openInviteConfirm,
     openTeamBubble: () => openTeamBubble,
     paintJoin: () => paintJoin,
     relayDesk: () => relayDesk,
@@ -19180,12 +19233,17 @@ What is typed here stays in this browser.`;
     teamContent();
   }
   function paintJoin() {
-    if (joinDoorHolds()) {
+    const email = joinMode === "confirm" && !!(joinOffer && joinOffer.email);
+    if (joinDoorHolds() && !email) {
       closeJoinBubble();
       whenJoinDoorOpens(paintJoin);
       return;
     }
-    if (wholeThingEmpty()) {
+    if (joinMode === "confirm" && typeof document !== "undefined" && typeof document.getElementById === "function") {
+      const offer = document.getElementById("eCatalogOffer");
+      if (offer) dismissNode(offer);
+    }
+    if (wholeThingEmpty() && !(email && joinDoorHolds())) {
       closeJoinBubble();
       hooks.render();
       syncToldNotice();
@@ -19214,31 +19272,79 @@ What is typed here stays in this browser.`;
     dropInvite();
     repaintJoin();
   }
-  function joinDisclosure() {
-    return '<div class="e-join-meta">' + esc(t("Once this desk joins, the team's lead can see the catalogs it uses, their content included, and this desk's changes to them. The lead's Studio can take a copy of any of them at any time, without asking here: of a team catalog, one the lead publishes to the team, sealed for the team; of a personal catalog, any other on this desk, sealed for the lead alone. A personal catalog can be marked Private in the Library, under Catalog & data; the lead then sees nothing of it, not even that it is used. The lead's Studio lists this desk by name, unless the organisation turns names off, with the catalog and edition it uses unless that catalog is Private, and the period counted, and goes on listing it if it falls quiet. The desk's own counts go to the lead sealed, none of them from a Private catalog, and Studio shows them in the team's totals.")) + "</div>";
+  function joinSeeLines() {
+    return [
+      t("Every catalog this desk uses, its content and changes; the lead may copy them"),
+      t("This desk by name, with its counts, in the team's totals"),
+      t("Nothing of a catalog marked Private, not even that it is used")
+    ];
   }
-  function leaveFirstParts(o, body) {
-    const old = o.onTeam.lead;
+  function joinFullStatement(lead, email) {
+    const out = [
+      t("{LEAD} sees every catalog this desk uses, its content included, and this desk's changes to it: personal catalogs as well as team catalogs.").split("{LEAD}").join(lead || t("The team's lead")),
+      t("The lead's Studio can take a copy of any of them at any time, without asking here. A copy of a team catalog is sealed for the team; a copy of a personal one is sealed for the lead alone."),
+      t("A personal catalog marked Private shows the lead nothing, not even that it is used. A catalog is marked Private in the Library, under Catalog & data."),
+      t("The lead's Studio lists this desk by name, unless the organisation turns names off, with the catalog and edition in use (unless it is Private) and the period counted, and goes on listing it if it falls quiet. This desk's counts go to the lead sealed, none from a Private catalog, and Studio adds them to the team's totals.")
+    ];
+    if (email) out.push(t("Nothing of this desk's personal catalogs has been sent yet."));
+    return out;
+  }
+  var SEALED_ID_RE = /^t-[0-9a-f]{16}$/;
+  function confirmTeamName(o) {
+    const said = typeof o.name === "string" && !SEALED_ID_RE.test(o.name) && v2TeamNameWhy(o.name) === "" ? o.name : "";
+    if (said) return said;
+    const known = teamLeads().filter((l) => l.team === o.team)[0];
+    return known ? teamNameOf(known) : "";
+  }
+  function leaveFirstWords(o, team) {
+    const old = o.onTeam.lead, row2 = teamLeads().filter((l) => l.team !== o.team && l.admitted && !l.removed && (!old || l.lead === old))[0];
+    const oldName = row2 ? teamNameOf(row2) : "";
+    const title = oldName && team ? t("Leave {OLD} and join {TEAM}?").split("{OLD}").join(oldName).split("{TEAM}").join(team) : old ? t("Leave {NAME}'s team and join this team?").split("{NAME}").join(old) : t("Leave this desk's team and join this one?");
+    const line = oldName ? t("This desk is on {OLD}, and is on one team at a time, so it leaves {OLD} first.").split("{OLD}").join(oldName) : old ? t("This desk is on {NAME}'s team, and keeps to one team at a time. It leaves that team first, then joins {LEAD}'s team.").split("{NAME}").join(old).split("{LEAD}").join(o.lead || t("the lead")) : t("This desk is on another team, and keeps to one team at a time. It leaves that team first, then joins {LEAD}'s team.").split("{LEAD}").join(o.lead || t("the lead"));
+    return { title, line };
+  }
+  function joinConfirmParts(o) {
+    const lead = String(o.lead || "").trim(), team = confirmTeamName(o), email = o.email === true;
+    let title = team ? t("Join {TEAM}?").split("{TEAM}").join(team) : t("Join this team?");
+    if (o.left) title = (team ? t("This desk left {TEAM} on {DATE}. Join it again?").split("{TEAM}").join(team) : t("This desk left this team on {DATE}. Join it again?")).split("{DATE}").join(leftDay(o.left));
+    let line = "", acts = [["back", t("Cancel")], ["invite", t("Join this team"), false, "primary"]];
+    if (o.onTeam) {
+      const lf = leaveFirstWords(o, team);
+      title = lf.title;
+      line = lf.line;
+      acts = [["back", t("Cancel")], ["invite-leave", t("Leave and join"), false, "primary"]];
+    }
     return {
-      title: old ? t("Leave {NAME}'s team and join this team?").split("{NAME}").join(old) : t("Leave this desk's team and join this one?"),
-      line: old ? t("This desk is on {NAME}'s team, and keeps to one team at a time. It leaves that team first, then joins {LEAD}'s team.").split("{NAME}").join(old).split("{LEAD}").join(o.lead) : t("This desk is on another team, and keeps to one team at a time. It leaves that team first, then joins {LEAD}'s team.").split("{LEAD}").join(o.lead),
-      body,
-      acts: [["invite-leave", t("Leave and join"), false], ["back", t("Cancel")]]
+      confirm: true,
+      title,
+      line,
+      initial: lead ? Array.from(lead)[0].toUpperCase() : "",
+      who: lead ? t("{LEAD} invites this account.").split("{LEAD}").join(lead) : t("The team's lead invites this account."),
+      sub: email ? o.until ? t("Open until {DATE}.").split("{DATE}").join(o.until) : "" : o.relay ? t("through {HOST}").split("{HOST}").join(o.relay) : "",
+      head: lead ? t("What {LEAD} will see").split("{LEAD}").join(lead) : t("What the team's lead will see"),
+      see: joinSeeLines(),
+      full: joinFullStatement(lead, email),
+      acts
+    };
+  }
+  var joinFullSeq = 0;
+  function joinConfirmHtml(p, titleId, panel) {
+    const fullId = "ejFull" + ++joinFullSeq, more = t("Everything the lead can see");
+    return "<h3" + (titleId ? ' id="' + titleId + '"' : "") + ' class="jx-t" tabindex="-1">' + esc(p.title) + '</h3><div class="jx-who"><span class="jx-disc" aria-hidden="true">' + (p.initial ? esc(p.initial) : ICON_TEAM) + "</span><p>" + esc(p.who) + (p.sub ? "<small>" + esc(p.sub) + "</small>" : "") + "</p></div>" + (p.line ? '<p class="jx-line">' + esc(p.line) + "</p>" : "") + '<div class="jx-sep"></div><p class="jx-head">' + esc(p.head) + '</p><ul class="jx-see">' + p.see.map((s, i) => "<li>" + [ICON_LOOK, ICON_DESK, ICON_LOCK][i] + "<span>" + esc(s) + "</span></li>").join("") + '</ul><button type="button" class="jx-more" aria-expanded="false" aria-controls="' + fullId + '"><span>' + esc(more) + "</span>" + ICON_CHEVRON_R + '</button><div class="jx-full" id="' + fullId + '" role="region" aria-label="' + esc(more) + '" hidden>' + p.full.map((s) => "<p>" + esc(s) + "</p>").join("") + '</div><div class="' + (panel ? "jx-acts" : "tour-actions") + '">' + p.acts.map((a) => '<button type="button" class="btn' + (a[3] ? " " + a[3] : "") + '" data-join="' + a[0] + '">' + esc(a[1]) + "</button>").join("") + "</div>";
+  }
+  function wireJoinMore(root, moved) {
+    const b = root && typeof root.querySelector === "function" ? root.querySelector(".jx-more") : null;
+    if (!b) return;
+    b.onclick = () => {
+      const open = b.getAttribute("aria-expanded") !== "true", full = root.querySelector(".jx-full"), w = b.querySelector("span");
+      b.setAttribute("aria-expanded", open ? "true" : "false");
+      if (full) full.hidden = !open;
+      if (w) w.textContent = t(open ? "Show less" : "Everything the lead can see");
+      if (typeof moved === "function") moved();
     };
   }
   function joinInviteParts() {
-    if (joinMode === "confirm" && joinOffer) {
-      const o = joinOffer;
-      const title = o.left ? t("This desk left this team on {DATE}. Join it again?").split("{DATE}").join(leftDay(o.left)) : t("Join this team?");
-      if (o.relay) {
-        const line = t("{LEAD} invites this desk to join the team through {HOST}.").split("{LEAD}").join(o.lead).split("{HOST}").join(o.relay);
-        let disc = "";
-        disc = joinDisclosure();
-        const body = '<div class="e-join-meta">' + esc(t("Lead: {NAME}").split("{NAME}").join(o.lead)) + '</div><div class="e-join-meta">' + esc(t("Team: {TEAM}").split("{TEAM}").join(o.team)) + '</div><div class="e-join-meta">' + esc(t("Relay: {HOST}").split("{HOST}").join(o.relay)) + "</div>" + disc;
-        if (o.onTeam) return leaveFirstParts(o, body);
-        return { title, line, body, acts: [["invite", t("Join this team"), false], ["back", t("Cancel")]] };
-      }
-    }
+    if (joinMode === "confirm" && joinOffer && (joinOffer.relay || joinOffer.email)) return joinConfirmParts(joinOffer);
     if (joinMode === "refused" && joinWhy === "link" && joinLinkSaid) {
       const said = uiLang() === "pl" && joinLinkSaid.pl ? joinLinkSaid.pl : joinLinkSaid.en;
       return { title: t("Join a team"), line: said, body: "", acts: [["back", t("Cancel")]] };
@@ -19261,6 +19367,7 @@ What is typed here stays in this browser.`;
     }
   }
   function joinParts() {
+    if (joinMode === "confirm" && joinOffer && joinOffer.email) return joinConfirmParts(joinOffer);
     const j = joinNow && joinNow.join, s = joinNow && joinNow.sealed, who = agentName() || t("this desk"), l = leadToShow();
     if (l && joinDoubt === l.team) return {
       title: t("Leave this team on this desk?"),
@@ -19268,9 +19375,12 @@ What is typed here stays in this browser.`;
       body: '<div class="e-join-key">' + keySignHtml("studio", l.print) + "</div>",
       acts: [["forget", t("Leave this team"), false, "danger"], ["keep", t("Cancel")]]
     };
+    let keyLine = t("Ask the team's lead to read you the signing key from their Studio, under Settings. If it matches this one, every edition from now on is known to come from the lead.");
+    if (l && String(l.lead || "").trim()) keyLine = t("Ask {LEAD} to read you the signing key from their Studio, under Settings. If it matches this one, every edition from now on is known to come from {LEAD}.").split("{LEAD}").join(String(l.lead).trim());
     if (l) return {
-      title: t("You are on the team"),
-      line: t("Compare this key with the Signing key in the lead's Studio Settings. Every later edition is checked against it."),
+      title: teamNameOf(l) ? t("You are on {TEAM}").split("{TEAM}").join(teamNameOf(l)) : t("You are on the team"),
+      line: keyLine,
+      keyStep: true,
       body: '<div class="e-join-key">' + keySignHtml("studio", l.print) + "</div>",
       acts: [["seen", t("It matches")], ["forget", t("It does not match")]],
       lead: l.team
@@ -19388,7 +19498,21 @@ What is typed here stays in this browser.`;
   }
   function joinAct(act) {
     const j = joinNow && joinNow.join, s = joinNow && joinNow.sealed;
-    if (joinDoorHolds() && (act === "invite" || act === "invite-leave" || act === "ask")) return Promise.resolve(null);
+    const email = joinMode === "confirm" && !!(joinOffer && joinOffer.email);
+    if (joinDoorHolds() && !email && (act === "invite" || act === "invite-leave" || act === "ask")) return Promise.resolve(null);
+    if (email && (act === "back" || act === "invite")) {
+      const o = joinOffer;
+      dropInvite();
+      repaintJoin();
+      if (act === "back") {
+        if (typeof o.onCancel === "function") o.onCancel();
+        return Promise.resolve(null);
+      }
+      return Promise.resolve(typeof o.onJoin === "function" ? o.onJoin(o.n) : null).then((r) => {
+        if (r && r.joined && o.team) owesTold(o.team);
+        return r;
+      });
+    }
     if (act === "back") {
       if (joinOffer && joinOffer.link || joinMode === "refused" && joinWhy === "link")
         return joinAsk("link-no", "", "", () => {
@@ -19443,12 +19567,21 @@ What is typed here stays in this browser.`;
   function teamJoinEmptyHtml() {
     if (!teamJoinShown()) return "";
     const p = joinParts();
+    if (p.confirm) return '<div class="empty empty-desk e-join"><div class="jx jx-panel" role="group" aria-labelledby="ejPanelTitle">' + joinConfirmHtml(p, "ejPanelTitle", true) + "</div></div>";
     return '<div class="empty e-join"><div class="e-join-t">' + ICON_LOCK + esc(p.title) + "</div><p>" + esc(p.line) + "</p>" + p.body + '<div class="e-join-acts">' + p.acts.map((a) => '<button type="button" class="btn' + (a[3] ? " " + a[3] : "") + '" data-join="' + a[0] + '"' + (a[2] ? " disabled" : "") + ">" + esc(a[1]) + "</button>").join("") + "</div></div>";
   }
   function wireTeamJoinEmpty(root) {
     if (!root) return;
     root.querySelectorAll("[data-join]").forEach((el) => {
       if (el.getAttribute && el.getAttribute("data-join")) el.onclick = () => joinAct(el.getAttribute("data-join"));
+    });
+    wireJoinMore(root);
+    const panel = typeof root.querySelector === "function" ? root.querySelector(".jx-panel") : null;
+    if (panel && typeof panel.addEventListener === "function") panel.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      e.stopPropagation();
+      joinAct("back");
     });
   }
   var bubbleClosers = /* @__PURE__ */ new Map();
@@ -19520,32 +19653,104 @@ What is typed here stays in this browser.`;
   function closeJoinBubble() {
     if (joinBubbleClose) joinBubbleClose();
   }
+  function inviteConfirmFrom() {
+    const o = joinMode === "confirm" && joinOffer && joinOffer.email ? joinOffer : null;
+    if (!o || typeof document === "undefined") return null;
+    const seen = (el) => !!el && el.isConnected && typeof el.getClientRects === "function" && el.getClientRects().length > 0;
+    return () => {
+      if (seen(o.origin)) return o.origin;
+      const again = o.fromSel && typeof document.querySelectorAll === "function" ? Array.from(document.querySelectorAll(o.fromSel)).filter(seen)[0] : null;
+      return again || document.getElementById("signinBtn");
+    };
+  }
+  function openInviteConfirm(x) {
+    if (!x || !Number.isInteger(x.n) || typeof x.onJoin !== "function") return false;
+    joinOffer = {
+      email: true,
+      n: x.n,
+      lead: String(x.lead || ""),
+      name: String(x.name || ""),
+      team: SEALED_ID_RE.test(String(x.team || "")) ? String(x.team) : "",
+      until: String(x.until || ""),
+      origin: x.origin || null,
+      fromSel: String(x.fromSel || ""),
+      onJoin: x.onJoin,
+      onCancel: x.onCancel
+    };
+    joinRead = "";
+    joinWhy = "";
+    joinLinkSaid = null;
+    joinShut = "";
+    joinMode = "confirm";
+    paintJoin();
+    return true;
+  }
+  var TOLD_OWED_KEY = "eJoinToldOwed";
+  var toldAskedAt = "";
+  function toldOwed() {
+    try {
+      const v = JSON.parse(lsGet(TOLD_OWED_KEY) || "[]");
+      return Array.isArray(v) ? v.map(String).filter((s) => SEALED_ID_RE.test(s)).slice(-8) : [];
+    } catch (e) {
+      return [];
+    }
+  }
+  function owesTold(team) {
+    team = String(team || "");
+    if (!SEALED_ID_RE.test(team)) return;
+    lsSet(TOLD_OWED_KEY, JSON.stringify(toldOwed().filter((x) => x !== team).concat([team]).slice(-8)));
+    if (contentNow) syncToldNotice();
+  }
+  function toldPaid(team) {
+    const was = toldOwed();
+    if (was.indexOf(team) >= 0) lsSet(TOLD_OWED_KEY, JSON.stringify(was.filter((x) => x !== team)));
+  }
   function openJoinBubble() {
     closeJoinBubble();
     closeToldBubble();
     const offer = document.getElementById("eCatalogOffer");
     if (offer) dismissNode(offer);
     const p = joinParts();
+    let noHide = false;
+    noHide = !!(p.confirm || p.keyStep || p.acts.some((a) => a[0] === "back"));
+    const from = inviteConfirmFrom();
     const b = openTeamBubble({
       id: "eTeamJoin",
       labelId: "ejTitle",
-      html: '<h3 id="ejTitle">' + esc(p.title) + '</h3><p class="ec-sub">' + esc(p.line) + "</p>" + p.body + '<div class="tour-actions"><button type="button" class="btn" data-join="hide">' + esc(t("Hide")) + "</button>" + p.acts.map((a, i) => '<button type="button" class="btn' + (a[3] ? " " + a[3] : i ? "" : " primary") + '" data-join="' + a[0] + '"' + (a[2] ? " disabled" : "") + ">" + esc(a[1]) + "</button>").join("") + "</div>",
+      cls: p.confirm ? "jx" : "",
+      origin: from || void 0,
+      hang: !!from,
+      html: p.confirm ? joinConfirmHtml(p, "ejTitle") : '<h3 id="ejTitle"' + (p.keyStep ? ' tabindex="-1"' : "") + ">" + esc(p.title) + '</h3><p class="ec-sub">' + esc(p.line) + "</p>" + p.body + '<div class="tour-actions">' + (noHide ? "" : '<button type="button" class="btn" data-join="hide">' + esc(t("Hide")) + "</button>") + p.acts.map((a, i) => '<button type="button" class="btn' + (a[3] ? " " + a[3] : i ? "" : " primary") + '" data-join="' + a[0] + '"' + (a[2] ? " disabled" : "") + ">" + esc(a[1]) + "</button>").join("") + "</div>",
       onClose: () => {
         if (joinBubbleClose === close) joinBubbleClose = null;
       },
-      onEscape: () => hide()
+      onEscape: () => escape()
     });
+    const escape = () => {
+      if (!p.acts.some((a) => a[0] === "back")) return hide();
+      joinShut = JSON.stringify(joinNow);
+      close();
+      joinAct("back");
+      if (joinMode !== "") {
+        dropInvite();
+        joinPainted();
+      }
+    };
     if (!b) return;
     const wrap = b.wrap, close = b.close;
     joinBubbleClose = close;
+    wireJoinMore(wrap, b.place);
+    const head = (p.confirm || p.keyStep) && typeof wrap.querySelector === "function" ? wrap.querySelector("#ejTitle") : null;
+    if (head && typeof head.focus === "function") try {
+      head.focus({ preventScroll: true });
+    } catch (e) {
+    }
     const hide = () => {
-      const link = !!(joinOffer && joinOffer.link) || joinMode === "refused" && joinWhy === "link";
       joinShut = JSON.stringify(joinNow);
       dropInvite();
       close();
       joinPainted();
       if (p.lead) joinAsk("seen", p.lead);
-      if (link) joinAsk("link-no");
     };
     wrap.querySelectorAll("[data-join]").forEach((el) => {
       const act = el.getAttribute("data-join");
@@ -19564,6 +19769,19 @@ What is typed here stays in this browser.`;
     closeTeamBubble("eTeamTold");
   }
   function syncToldNotice() {
+    if (contentNow && contentNow.team) {
+      const team = contentNow.team;
+      if (contentNow.told) toldPaid(team);
+      else if (toldOwed().indexOf(team) >= 0) {
+        const at = JSON.stringify(contentNow);
+        if (at !== toldAskedAt) {
+          toldAskedAt = at;
+          sendContentSaid(team);
+        }
+        closeToldBubble();
+        return;
+      }
+    }
     if (typeof document === "undefined" || typeof document.createElement !== "function" || !document.body) return;
     const want = contentNow && contentNow.team && !contentNow.told && !toldDismissed.has(contentNow.team) && !teamJoinShown() ? contentNow.team : "";
     const up = document.getElementById("eTeamTold");
@@ -30850,7 +31068,7 @@ What is typed here stays in this browser.`;
   function signinInvitedRead(v) {
     if (!Array.isArray(v)) return [];
     const name = (s) => typeof s === "string" && s.length <= 120 ? s : "";
-    return v.filter((x) => x && Number.isInteger(x.n) && x.n >= 0 && x.n < 8).slice(0, 8).map((x) => ({ n: x.n, lead: name(x.lead), team: name(x.team), until: signinTimeRead(x.until), confirm: x.confirm === true }));
+    return v.filter((x) => x && Number.isInteger(x.n) && x.n >= 0 && x.n < 8).slice(0, 8).map((x) => ({ n: x.n, lead: name(x.lead), team: name(x.team), id: /^t-[0-9a-f]{16}$/.test(String(x.id)) ? String(x.id) : "", until: signinTimeRead(x.until), confirm: x.confirm === true }));
   }
   function signinTimeRead(v) {
     return Number.isSafeInteger(v) && v > 0 && v <= 864e13 ? v : 0;
@@ -31940,12 +32158,29 @@ What is typed here stays in this browser.`;
     }
     if (act === "join") {
       const n = Number(btn && btn.getAttribute ? btn.getAttribute("data-signin-invite") : NaN);
-      if (!Number.isInteger(n)) return Promise.resolve(null);
-      return signinCall("signinJoin", n).then((r) => {
-        signinJoinRefused = r && r.refused ? String(r.refused) : false;
-        signinChanged(signinNow(), false);
-        return r;
+      const x = Number.isInteger(n) ? signinV.invited.filter((i) => i.n === n)[0] : null;
+      if (!x) return Promise.resolve(null);
+      const inBub = !!(btn && typeof btn.closest === "function" && btn.closest("#eInviteAsk, #signinPanel"));
+      if (inviteClose) {
+        inviteShut = inviteKey(signinV);
+        inviteClose();
+      }
+      if (inBub && signinOpen) closeSigninPanel();
+      const onDoor = !!(btn && typeof btn.closest === "function" && btn.closest("#firstSignin"));
+      openInviteConfirm({
+        n,
+        lead: x.lead,
+        name: x.team,
+        team: x.id,
+        until: x.until ? doorDay(x.until, Date.now()) : "",
+        origin: inBub ? null : btn,
+        fromSel: onDoor ? '#firstSignin [data-signin-act="join"][data-signin-invite="' + n + '"]' : "",
+        onJoin: (k) => signinJoinYes(k).then((r) => {
+          if (inBub && r && r.refused) openSigninPanel();
+          return r;
+        })
       });
+      return Promise.resolve(null);
     }
     if (act === "choose") {
       signinChoosing = true;
@@ -31990,6 +32225,14 @@ What is typed here stays in this browser.`;
       signinChoosing = false;
       signinTell();
     }
+  }
+  function signinJoinYes(n) {
+    signinJoinRefused = false;
+    return signinCall("signinJoin", n).then((r) => {
+      signinJoinRefused = r && r.refused ? String(r.refused) : false;
+      signinChanged(signinNow(), false);
+      return r;
+    });
   }
   function signinStart(id, here) {
     signinChoosing = false;

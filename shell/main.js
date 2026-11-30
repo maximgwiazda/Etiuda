@@ -10561,7 +10561,8 @@ function signinAskedOf(v) {
 const signinAskedWords = names => names.length ? { asked: names } : {};
 /* THE INVITATIONS WAITING FOR THIS PERSON (board 1017), as the signin/desk answer names them: each kept whole or not at all, the licence
    by its reference, the inviting lead by pseudonym and name, the team by id and name, its end, and `confirm` where the provider does not
-   vouch the address. Kept for the Join; the page is handed only the names, by place (signinInvitedView). */
+   vouch the address. Kept for the Join; the page is handed the names and the team id, by place (signinInvitedView), the id so a Join it
+   confirmed is told for its team. */
 const SIGNIN_INVITED_MAX = 8;
 function signinInvitedOf(v) {
   const out = [];
@@ -10580,7 +10581,7 @@ function signinInvitedOf(v) {
 }
 const signinInvitedWords = list => Array.isArray(list) && list.length ? { invited: list } : {};
 function signinInvitedView(list) {
-  return list.map((x, n) => Object.assign({ n: n, lead: x.lead.name, team: x.label || x.team || "", until: x.until }, x.confirm ? { confirm: true } : {})); /* plant:invited-view */
+  return list.map((x, n) => Object.assign({ n: n, lead: x.lead.name, team: x.label || x.team || "", id: x.team || "", until: x.until }, x.confirm ? { confirm: true } : {})); /* plant:invited-view */
 }
 /* The lead a Join answered "waiting" waits on ("-" for a lead with no name), kept across an answer only while that answer still names an
    open request to them; the nameless one while the answer seats the person on no team, organisation or licence of their own. */

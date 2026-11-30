@@ -2432,6 +2432,38 @@ code.open-folder:hover,code.open-folder:focus-visible{color:var(--accent);text-d
 .e-join-bub .e-join-key{color:var(--bub-ink);font-size:19px;margin:8px 0 10px}
 .e-join-bub p.ec-sub{color:var(--bub-ink)}
 .e-join-bub.e-priv-bub p.ec-sub{margin:0;color:var(--bub-ink)}
+/* THE JOIN CONFIRM (team-join.js joinConfirmHtml): body type throughout, in the bubble and in the empty desk's column. The display
+   face kerns "y?" apart, so the title sets kerning off. */
+.jx h3.jx-t{margin:0 0 10px;font-kerning:none}
+.jx h3.jx-t:focus,.e-join-bub h3[tabindex="-1"]:focus{outline:none}
+.jx-who{display:flex;align-items:center;gap:10px;margin:0 0 12px}
+.jx-disc{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font:700 13px var(--sans);background:rgba(255,255,255,.18);color:var(--bub-ink)}
+.jx-disc .ic{width:16px;height:16px}
+.jx-who p{margin:0;font-size:13.5px;line-height:1.35;color:var(--bub-ink)}
+.jx-who small{display:block;font-size:12px;color:var(--bub-dim);opacity:.85}
+.jx-line{margin:0 0 12px;font-size:13px;line-height:1.4;color:var(--bub-dim)}
+.jx-sep{height:1px;background:rgba(255,255,255,.22);margin:0 0 10px}
+.jx-head{margin:0 0 6px;font:600 12.5px var(--sans);color:var(--bub-ink)}
+.jx-see{list-style:none;margin:0 0 8px;padding:0;display:flex;flex-direction:column;gap:6px}
+.jx-see li{display:flex;gap:9px;align-items:flex-start;font-size:13px;line-height:1.4;color:var(--bub-dim)}
+.jx-see .ic{flex:none;width:16px;height:16px;margin-top:1px;color:var(--bub-ink);opacity:.9}
+.jx-more{display:inline-flex;align-items:center;gap:4px;margin:2px 0;padding:0;border:0;background:none;color:var(--bub-ink);
+  font:600 12.5px var(--sans);text-decoration:underline;text-underline-offset:3px;text-decoration-color:rgba(255,255,255,.5)}
+.jx-more .ic{width:14px;height:14px;transform:rotate(90deg)}
+.jx-more[aria-expanded="true"] .ic{transform:rotate(-90deg)}
+.jx-full{margin:8px 0 2px;max-height:240px;overflow:auto;padding-right:4px}
+.jx-full p{margin:0 0 8px;font-size:12.5px;line-height:1.5;color:var(--bub-dim)}
+.jx-full p:last-child{margin-bottom:0}
+.jx .tour-actions{margin-top:12px}
+.empty-desk .jx-panel{box-sizing:border-box;width:100%;max-width:440px;margin:0 auto;text-align:left;--bub-ink:var(--ink);--bub-dim:var(--dim)}
+.jx-panel h3.jx-t{font:700 18px var(--sans-display);font-kerning:none;letter-spacing:-.2px;color:var(--ink)}
+.jx-acts{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;align-items:center;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.jx-acts .btn.primary{background:var(--accent-fill);border-color:var(--accent-fill);color:#fff;font-weight:600}
+.jx-acts .btn.primary:not([disabled]):hover,.jx-acts .btn.primary:not([disabled]):focus-visible{filter:brightness(.92);color:#fff}
+.jx-panel .jx-disc{background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--accent)}
+.jx-panel .jx-sep{background:var(--line)}
+.jx-panel .jx-more{color:var(--accent);text-decoration-color:var(--line-strong)}
+.jx-panel .jx-see .ic{color:var(--dim)}
 .e-lead-key{font:600 13px var(--mono);margin-right:10px;white-space:nowrap}
 /* THE KEY'S SIGN (team-join.js keySignHtml): a disc before the groups, Studio's violet with a key, a desk's cobalt with the
    desk glyph. On a cobalt bubble the desk's disc turns white so it does not vanish, and each wears a white hairline. */
