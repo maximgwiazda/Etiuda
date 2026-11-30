@@ -1295,15 +1295,30 @@ body.pills-off.pills-peek .pills-slot{display:block}
 .sgn-av.pic{background:none}
 .sgn-av.pic img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
 .sgn-av.off::after{content:"";position:absolute;right:-2px;bottom:-2px;width:8px;height:8px;border-radius:50%;border:2px solid var(--dim);background:var(--panel)}
-.sgn-panel{position:absolute;right:0;top:calc(100% + 8px);z-index:86;width:min(372px,calc(100vw - 28px));padding:14px;
-  border:1px solid var(--line);border-radius:12px;background:var(--panel-raised,var(--panel));box-shadow:var(--bevel),var(--shadow-pop);
-  font-size:13.5px;color:var(--ink);text-align:left;white-space:normal}
-.sgn-panel h4{font:600 16px/1.3 var(--sans);margin:0 0 4px}
+/* THE ACCOUNT BUBBLE (signin.js paintSigninPanel) is the panel's content on the ask bubble's fill: the sheet's three inks are rebound to the
+   bubble's, so every line of every moment reads in them, and its buttons are the bubble's own, cut into the fill, the one that acts white. */
+.sgn-bub{--ink:var(--bub-ink);--dim:var(--bub-dim);--line:rgba(255,255,255,.24);font-size:13.5px;text-align:left;white-space:normal}
+.sgn-bub h4{font:700 15.5px var(--sans-display);letter-spacing:-.2px;margin:0 0 6px}
+.sgn-bub .btn{background:rgba(0,0,0,.14);color:#fff;border-color:transparent;font-weight:600}
+.sgn-bub .btn:not([disabled]):hover,.sgn-bub .btn:not([disabled]):focus-visible{background:rgba(0,0,0,.26);color:#fff;border-color:transparent}
+.sgn-bub .btn.primary,.sgn-bub .btn.primary:not([disabled]):hover,.sgn-bub .btn.primary:not([disabled]):focus-visible{background:#fff;border-color:#fff;color:var(--bub)}
+.sgn-bub .btn.primary:not([disabled]):hover,.sgn-bub .btn.primary:not([disabled]):focus-visible{filter:brightness(.94)}
+.sgn-bub .btn:focus,.sgn-bub .btn:focus-visible{box-shadow:none}
+.sgn-bub .sgn-av:not(.pic){background:rgba(255,255,255,.2);color:#fff}
+.sgn-bub .sgn-av.off::after{border-color:var(--bub-dim);background:var(--bub)}
+.sgn-bub .sgn-code{background:rgba(0,0,0,.14);border-color:transparent}
+.sgn-bub .sgn-run::after{background:#fff}
+.sgn-bub .sgn-lede{margin:0 0 10px}
+.sgn-bub .sgn-ln{margin:0 0 8px}
+.sgn-bub .sgn-say{margin:10px 0 0}
+.sgn-bub .sgn-say:first-child{margin-top:0;padding-top:0;border-top:0}
+.sgn-bub .sgn-cap{margin:8px 0 0;max-width:none}
+.sgn-bub .sgn-ft{margin:10px 0 0}
 .sgn-lede{font-size:13px;line-height:1.45;color:var(--dim);margin:0 0 14px}
 .sgn-id{display:flex;gap:13px;align-items:center;min-width:0}
 .sgn-id b{display:block;font-size:16px;line-height:1.3}
 .sgn-id small{display:block;font-size:13px;line-height:1.45;color:var(--dim)}
-.sgn-panel .sgn-id{margin-bottom:12px}
+.sgn-bub .sgn-id{margin-bottom:8px}
 .sgn-ln{display:flex;gap:8px;color:var(--dim);line-height:1.4;margin:6px 0 0}
 .sgn-say{margin:12px 0 0;padding-top:12px;border-top:1px solid var(--line);font-size:13.5px;line-height:1.45}
 .sgn-say b{display:block;font-size:14.5px;color:var(--ink)}
@@ -1317,7 +1332,7 @@ body.pills-off.pills-peek .pills-slot{display:block}
 @keyframes sgnRun{from{transform:translateX(-100%)}to{transform:translateX(300%)}}
 html.e-still .sgn-run::after{animation:none;transform:translateX(80%)}
 .sgn-acts{display:flex;gap:8px;flex-wrap:wrap}
-.sgn-panel .sgn-acts{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.sgn-bub .sgn-acts{margin-top:2px;padding-top:10px;border-top:1px solid var(--line);justify-content:flex-end}
 .sgn-provs{display:flex;flex-direction:column;gap:10px;width:100%}
 /* Not .row, which is the header's band (margin -10px, nowrap) and reached Account's buttons. */
 .sgn-provs.sgn-row{flex-direction:row;flex-wrap:wrap;width:fit-content;max-width:100%}
@@ -1336,7 +1351,7 @@ html.e-still .sgn-run::after{animation:none;transform:translateX(80%)}
    its first sentence in the ink at 600, the rest the caption's own. */
 .sgn-cap.sgn-preview b{color:var(--ink);font-weight:600}
 .sgn-lede:has(+ .sgn-preview){margin-bottom:12px}
-.sgn-panel .sgn-preview{margin:12px 0 10px}
+.sgn-bub .sgn-preview{margin:12px 0 10px}
 .sgn-top .sgn-preview{max-width:none;margin:0 0 10px}
 /* The sign-in link while the browser is awaited (signinLinkHtml, the handoff's section 8): the line in the preview line's form, 6 px,
    then the field, which takes the width left, never wraps and cuts the link's end. The panel's sits after a hairline, 12 px above
@@ -1356,7 +1371,9 @@ html.e-still .sgn-run::after{animation:none;transform:translateX(80%)}
 .sgn-copy>span{grid-area:1/1}
 .sgn-copy>span+span,.sgn-copy.sgn-done>span:first-child{visibility:hidden}
 .sgn-copy.sgn-done>span+span{visibility:visible}
-.sgn-panel .sgn-link{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.sgn-bub .sgn-link{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.sgn-bub .sgn-link input.sgn-link-f{background:rgba(0,0,0,.18);border-color:transparent;color:var(--bub-ink);box-shadow:none}
+.sgn-bub .sgn-link input.sgn-link-f:focus,.sgn-bub .sgn-link input.sgn-link-f:focus-visible{box-shadow:inset 0 -2px 0 0 #fff}
 .sgn-top .sgn-link{margin-top:-2px}
 .sgn-top .sgn-link-f{max-width:560px}
 .sgn-ft{font-size:12px;line-height:1.4;color:var(--dim);margin:12px 0 0;padding-top:10px;border-top:1px solid var(--line)}
@@ -2942,7 +2959,7 @@ body.e-host .modal.ed-win:not(.ed-rest) .modal-bg{app-region:no-drag;-webkit-app
 .modal.ed-show .modal-card.ed-min:hover{outline:6px solid var(--accent-soft);outline-offset:12px}
 .modal.ed-show .modal-card.ed-pick:hover{outline-color:var(--accent)}
 :root:not([data-theme=light]) .modal.ed-multi:not(.ed-rest) #modalCard::after{display:none}
-body:has(.modal.ed-rest:not([hidden])) header:has(.menu:not([hidden]):not(.e-warm),.facts-panel:not([hidden]),.sgn-panel:not([hidden])){z-index:57}
+body:has(.modal.ed-rest:not([hidden])) header:has(.menu:not([hidden]):not(.e-warm),.facts-panel:not([hidden])){z-index:57}
 /* The intent panel, the dialogs, the menus, Quick facts and the opened pill bar wear the rim over their
    border without touching overflow or resize; their bevel gives way to it. The first four paint their
    ground on the padding box and --rim over --line on their own transparent border via border-area, so
@@ -3968,7 +3985,7 @@ body.e-first-signin .stage>.dotfield{content-visibility:hidden}
 .door-acts{margin-top:18px}
 .door-on-row{display:flex;gap:8px;flex-wrap:nowrap;margin-top:14px}
 /* The way on stays filled. Hover and focus restate the fill; the page's focus ring stays outside the press. */
-.door-acts .btn.primary,.sgn-panel[data-moment="ended"] .btn.primary,.door-acts .btn.primary:focus-visible,.door-acts .btn.primary:hover,.sgn-panel[data-moment="ended"] .btn.primary:hover,.sgn-panel[data-moment="ended"] .btn.primary:focus-visible{background:var(--accent);color:#fff;border-color:var(--accent)} /* plant:door-on-fill */
+.door-acts .btn.primary,.door-acts .btn.primary:focus-visible,.door-acts .btn.primary:hover{background:var(--accent);color:#fff;border-color:var(--accent)} /* plant:door-on-fill */
 .door-quiet{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:12px}
 .door-text{background:none;border:0;padding:0;cursor:pointer;font:13px/1.4 var(--sans);color:var(--accent)}
 .door-out{margin-top:22px;padding-top:18px;border-top:1px solid var(--line)} /* plant:door-out-gap */
@@ -5335,7 +5352,6 @@ body.e-host .row .win-btn:focus-visible{outline-offset:-2px}
       <!-- THE SIGN-IN'S DOOR, there only while a provider is offered or somebody is signed in: its words and states are signin.js's. -->
       <div class="signin-wrap" id="signinWrap" data-i18n-skip hidden>
         <button class="btn sgn-btn" id="signinBtn" type="button" aria-haspopup="true" aria-expanded="false"></button>
-        <div class="sgn-panel" id="signinPanel" hidden role="dialog"></div>
       </div>
       <button class="btn icbtn" id="theme" type="button" title="Switch between the light and dark themes" aria-label="Switch between the light and dark themes"><svg class="ic ic-lg" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><g><circle cx="10" cy="10" r="6.6"/><path d="M10 3.4a6.6 6.6 0 0 1 0 13.2z" fill="currentColor" stroke="none"/></g></svg></button>
       <!-- THE CHEVRON - displaced controls get their own door: it exists exactly when the ladder
