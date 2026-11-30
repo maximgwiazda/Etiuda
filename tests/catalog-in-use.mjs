@@ -27,8 +27,21 @@ let LEAD_PIN = null;
 const regStand = nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"));
 const EXPECTED = 148 + 4 + 2; /* fold 129: 148 at the merge base + 4 (P4's harness: 890v counted again, r16n, 890aq to 890as) + 2 (the in-use mend: 890v2, 890v3) */
 
-const JOIN_EN = "Once this desk joins, the team's lead can see the catalogs it uses, their content included, and this desk's changes to them. The lead's Studio can take a copy of any of them at any time, without asking here: of a team catalog, one the lead publishes to the team, sealed for the team; of a personal catalog, any other on this desk, sealed for the lead alone. A personal catalog can be marked Private in the Library, under Catalog & data; the lead then sees nothing of it, not even that it is used. The lead's Studio lists this desk by name, unless the organisation turns names off, with the catalog and edition it uses unless that catalog is Private, and the period counted, and goes on listing it if it falls quiet. The desk's own counts go to the lead sealed, none of them from a Private catalog, and Studio shows them in the team's totals.";
-const JOIN_PL = "Po dołączeniu lider zespołu widzi katalogi, których używa to stanowisko, razem z ich treścią, oraz zmiany wprowadzone w nich na tym stanowisku. Studio lidera może w każdej chwili, bez pytania tutaj, pobrać kopię każdego z nich: katalogu zespołowego, czyli publikowanego przez lidera dla zespołu, zapieczętowaną dla zespołu, a katalogu osobistego, czyli każdego innego na tym stanowisku, zapieczętowaną wyłącznie dla lidera. Katalog osobisty można oznaczyć jako Prywatny w Bibliotece, w części Katalog i dane; lider nie widzi wtedy nic z niego, nawet tego, że jest używany. Studio lidera wymienia to stanowisko z nazwy, chyba że organizacja wyłączy nazwy, razem z używanym katalogiem i jego wydaniem, o ile nie jest to katalog prywatny, oraz z okresem zliczania, i wymienia je dalej, gdy przestanie się odzywać. Własne dane stanowiska trafiają do lidera zapieczętowane, bez żadnych danych z katalogu prywatnego, a Studio pokazuje je w sumach zespołu.";
+/* Moved: the joining words were one paragraph (JOIN_EN_WAS, JOIN_PL_WAS). The confirm now says them as three lines and the whole
+   statement one press away (the copywriter's words), {LEAD} filled with the lead's name, and the old paragraph has left the table. */
+const JOIN_TABLE = [
+  ["Every catalog this desk uses, its content and changes; the lead may copy them", "Każdy katalog używany na tym stanowisku, z treścią i zmianami; lider może go skopiować"],
+  ["This desk by name, with its counts, in the team's totals", "To stanowisko z imieniem agenta i liczbami, w sumach zespołu"],
+  ["Nothing of a catalog marked Private, not even that it is used", "Nic z katalogu oznaczonego jako Prywatny, nawet tego, że jest używany"],
+  ["{LEAD} sees every catalog this desk uses, its content included, and this desk's changes to it: personal catalogs as well as team catalogs.", "Lider zespołu widzi każdy katalog używany na tym stanowisku, razem z treścią, i zmiany wprowadzone w nim tutaj: zarówno katalogi osobiste, jak i zespołowe."],
+  ["The lead's Studio can take a copy of any of them at any time, without asking here. A copy of a team catalog is sealed for the team; a copy of a personal one is sealed for the lead alone.", "Studio lidera może w każdej chwili, bez pytania tutaj, zrobić kopię każdego z nich. Kopia katalogu zespołowego jest zapieczętowana dla zespołu, a kopia osobistego tylko dla lidera."],
+  ["A personal catalog marked Private shows the lead nothing, not even that it is used. A catalog is marked Private in the Library, under Catalog & data.", "Z katalogu osobistego oznaczonego jako Prywatny lider nie widzi nic, nawet tego, że jest używany. Katalog oznacza się jako Prywatny w Bibliotece, w części Katalog i dane."],
+  ["The lead's Studio lists this desk by name, unless the organisation turns names off, with the catalog and edition in use (unless it is Private) and the period counted, and goes on listing it if it falls quiet. This desk's counts go to the lead sealed, none from a Private catalog, and Studio adds them to the team's totals.", "Studio lidera pokazuje to stanowisko z imieniem agenta, chyba że organizacja wyłączy imiona, z używanym katalogiem i jego wydaniem (jeśli nie jest Prywatny) oraz z okresem liczenia, także wtedy, gdy stanowisko przestanie być aktywne. Liczby z tego stanowiska trafiają do lidera zapieczętowane, żadna z katalogu Prywatnego, a Studio dolicza je do sum zespołu."],
+];
+const JOIN_EN = JOIN_TABLE.map(p => p[0].split("{LEAD}").join("North lead")), JOIN_PL = JOIN_TABLE.map(p => p[1]);
+const holdsAll = (h, list) => list.every(x => h.indexOf(x) >= 0), holdsNone = (h, list) => list.every(x => h.indexOf(x) < 0);
+const JOIN_EN_WAS = "Once this desk joins, the team's lead can see the catalogs it uses, their content included, and this desk's changes to them. The lead's Studio can take a copy of any of them at any time, without asking here: of a team catalog, one the lead publishes to the team, sealed for the team; of a personal catalog, any other on this desk, sealed for the lead alone. A personal catalog can be marked Private in the Library, under Catalog & data; the lead then sees nothing of it, not even that it is used. The lead's Studio lists this desk by name, unless the organisation turns names off, with the catalog and edition it uses unless that catalog is Private, and the period counted, and goes on listing it if it falls quiet. The desk's own counts go to the lead sealed, none of them from a Private catalog, and Studio shows them in the team's totals.";
+const JOIN_PL_WAS = "Po dołączeniu lider zespołu widzi katalogi, których używa to stanowisko, razem z ich treścią, oraz zmiany wprowadzone w nich na tym stanowisku. Studio lidera może w każdej chwili, bez pytania tutaj, pobrać kopię każdego z nich: katalogu zespołowego, czyli publikowanego przez lidera dla zespołu, zapieczętowaną dla zespołu, a katalogu osobistego, czyli każdego innego na tym stanowisku, zapieczętowaną wyłącznie dla lidera. Katalog osobisty można oznaczyć jako Prywatny w Bibliotece, w części Katalog i dane; lider nie widzi wtedy nic z niego, nawet tego, że jest używany. Studio lidera wymienia to stanowisko z nazwy, chyba że organizacja wyłączy nazwy, razem z używanym katalogiem i jego wydaniem, o ile nie jest to katalog prywatny, oraz z okresem zliczania, i wymienia je dalej, gdy przestanie się odzywać. Własne dane stanowiska trafiają do lidera zapieczętowane, bez żadnych danych z katalogu prywatnego, a Studio pokazuje je w sumach zespołu.";
 const STATUS_EN = "The team's lead can see the catalogs this desk uses, their content included, and this desk's changes to them. The lead's Studio can take a copy of any of them at any time, without asking here: of a team catalog, one the lead publishes to the team, sealed for the team; of a personal catalog, any other on this desk, sealed for the lead alone. A personal catalog can be marked Private in the Library, under Catalog & data; the lead then sees nothing of it, not even that it is used. The lead's Studio lists this desk by name, unless the organisation turns names off, with the catalog and edition it uses unless that catalog is Private, and the period counted, and goes on listing it if it falls quiet. The desk's own counts go to the lead sealed, none of them from a Private catalog, and Studio shows them in the team's totals.";
 const STATUS_PL = "Lider zespołu widzi katalogi, których używa to stanowisko, razem z ich treścią, oraz zmiany wprowadzone w nich na tym stanowisku. Studio lidera może w każdej chwili, bez pytania tutaj, pobrać kopię każdego z nich: katalogu zespołowego, czyli publikowanego przez lidera dla zespołu, zapieczętowaną dla zespołu, a katalogu osobistego, czyli każdego innego na tym stanowisku, zapieczętowaną wyłącznie dla lidera. Katalog osobisty można oznaczyć jako Prywatny w Bibliotece, w części Katalog i dane; lider nie widzi wtedy nic z niego, nawet tego, że jest używany. Studio lidera wymienia to stanowisko z nazwy, chyba że organizacja wyłączy nazwy, razem z używanym katalogiem i jego wydaniem, o ile nie jest to katalog prywatny, oraz z okresem zliczania, i wymienia je dalej, gdy przestanie się odzywać. Własne dane stanowiska trafiają do lidera zapieczętowane, bez żadnych danych z katalogu prywatnego, a Studio pokazuje je w sumach zespołu.";
 const SENT_EN = "At the request of the team lead's Studio, a copy of the catalog in use here was sent to the team.";
@@ -1242,14 +1255,14 @@ try {
     /* The page escapes an apostrophe as &#39; before it paints. The words are the sentence. */
     const shown = s => String(s).replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
     /* P2: 890x held "the joining sentence is on the paste, the confirm and the sealed ask, and the ask's own sentence stays"; the paste and the ask are gone, so it holds the link's confirm, and the sealed screen says the lead invites. */
-    check(shown(confirm).indexOf(JOIN_EN) >= 0 && shown(sealed).indexOf(JOIN_EN) < 0
+    check(holdsAll(shown(confirm), JOIN_EN) && holdsNone(shown(sealed), JOIN_EN)
         && shown(sealed).indexOf("Once the team's lead has invited this desk and it has joined") >= 0,
       "890x the joining sentence is on the link's confirm, and the sealed screen names the lead's invitation and asks nothing");
 
     mem.eUiLang = "pl";
     globalThis.window.__took(linkOffer);
     const pastePl = TJ.teamJoinEmptyHtml();
-    check(pastePl.indexOf(JOIN_PL) >= 0 && pastePl.indexOf(JOIN_EN) < 0,
+    check(holdsAll(shown(pastePl), JOIN_PL) && holdsNone(shown(pastePl), JOIN_EN),
       "890y the joining sentence is the Polish one when the desk's language is Polish");
 
     const settings = fs.readFileSync(path.join(ROOT, "src", "modules", "settings.js"), "utf8");
@@ -1257,7 +1270,7 @@ try {
     const statusLine = settings.split(/\r?\n/).filter(l => l.indexOf("teamRowHtml(l,") >= 0).join("\n");
     check(statusLine.indexOf("i===all.findIndex(x=>!x.removed)?t(\"" + STATUS_EN + "\")") >= 0
         && lang.indexOf("\"" + STATUS_EN + "\":\"" + STATUS_PL + "\"") >= 0
-        && lang.indexOf("\"" + JOIN_EN + "\":\"" + JOIN_PL + "\"") >= 0
+        && JOIN_TABLE.every(p => lang.indexOf(JSON.stringify(p[0]) + ":" + JSON.stringify(p[1])) >= 0) && lang.indexOf(JOIN_EN_WAS) < 0
         && lang.indexOf("\"" + SENT_EN + "\":\"" + SENT_PL + "\"") >= 0,
       "890z the team's status sentence is the hint of the first team row whose roster still lists this desk, and both languages are in the string table");
 
@@ -1299,7 +1312,7 @@ try {
     await Promise.resolve(invBtn1014.onclick && invBtn1014.onclick());
     await new Promise(r => setTimeout(r, 20));
     const saidAtJoin = calls1014.some(x => x[0] === "content-said" && x[1] === "t-join1014");
-    check(shown(confirm1014).indexOf(JOIN_EN) >= 0 && saidAtJoin,
+    check(holdsAll(shown(confirm1014), JOIN_EN) && saidAtJoin,
       "1014b joining confirmation carries the joining words and sends content-said when the desk joins");
 
     /* One-time told notice as a blue bubble when already on a team, reading told only. */

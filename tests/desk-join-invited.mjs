@@ -41,8 +41,8 @@ const MANAGE = fs.readFileSync(path.join(ROOT, "src", "modules", "manage.js"), "
 const MENUS = fs.readFileSync(path.join(ROOT, "src", "modules", "header-menus.js"), "utf8");
 const TEMPLATE = fs.readFileSync(path.join(ROOT, "src", "template.html"), "utf8");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const SHELL_PLANTS = 16, PAGE_PLANTS = 9;
-const EXPECTED = 13 + (PLANTS_OFF ? 0 : SHELL_PLANTS + PAGE_PLANTS);
+const SHELL_PLANTS = 16, PAGE_PLANTS = 11;
+const EXPECTED = 15 + (PLANTS_OFF ? 0 : SHELL_PLANTS + PAGE_PLANTS);
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -60,7 +60,8 @@ const ANSWER_INVITED = [
   { licence: "f".repeat(32), lead: { person: "cd".repeat(32), name: "Bruno", admin: true }, team: null, label: null, until: UNTIL, confirm: true },
 ];
 /* The page's view of the same two, as the shell hands it. */
-const PAGE_INVITED = [{ n: 0, lead: "Ada", team: "Front desk", until: UNTIL }, { n: 1, lead: "Bruno", team: "", until: UNTIL, confirm: true }];
+/* The team's id rides beside its name, so a Join made from the confirm is told for its team (an invitation naming none hands ""). */
+const PAGE_INVITED = [{ n: 0, lead: "Ada", team: "Front desk", id: TEAM, until: UNTIL }, { n: 1, lead: "Bruno", team: "", id: "", until: UNTIL, confirm: true }];
 const has = (h, s) => String(h).indexOf(s) >= 0;
 const codeFree = h => !has(h, CODE) && !has(h, CODE_FOURS);
 const words = h => String(h).replace(/<[^>]*>/g, " ").replace(/&#39;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ");
@@ -249,8 +250,12 @@ function planted(text, swap, what) {
   return import("data:text/javascript;base64," + Buffer.from(text.replace(swap[0], swap[1]).replace(/from "\.\//g, 'from "' + DIR)).toString("base64"));
 }
 let storage = null, PG = null, SET = null;
+let TJM = null;
 try {
   storage = await import(MOD("storage.js"));
+  const HKS = await import(MOD("hooks.js"));
+  if (typeof HKS.hooks.render !== "function") HKS.hooks.render = () => {};
+  TJM = await import(MOD("team-join.js"));
   PG = await import(MOD("signin.js"));
   SET = await import(MOD("settings.js"));
 } catch (e) { sliced = sliced || "the page did not load: " + e.message; }
@@ -303,14 +308,37 @@ CASES.pagePress = async (pg) => {
   storage.lsSet("eUiLang", "en");
   try {
     P.signinChanged(v, false);
-    await P.signinAct("join", { getAttribute: k => k === "data-signin-invite" ? "1" : null });
+    /* Moved: the row's Join (signinAct "join") was pressed here and asked the shell at once. It now opens the confirm first (dji12), and
+       the confirm's Join is signinJoinYes, which asks as the press did. */
+    await P.signinJoinYes(1);
     const refused = P.signinPanelHtml(P.signinDoor(P.signinNow()));
     answer = { joined: "accepted" };
-    await P.signinAct("join", { getAttribute: k => k === "data-signin-invite" ? "0" : null });
+    await P.signinJoinYes(0);
     const after = P.signinPanelHtml(P.signinDoor(P.signinNow()));
     await P.signinAct("join", { getAttribute: () => "nope" });
     return asked.join() === "1,0" && has(words(refused), line) && words(refused).split(line).length === 2 && !has(words(after), line);
   } finally { hostOff(); }
+};
+/* dji12, the page: the row's Join opens the confirm (team-join.js) and asks the shell nothing; the confirm names the team by the name the
+   invitation carries and holds its id; only the confirm's Join asks, once, with the invitation's place; Cancel asks nothing. */
+const joinPress = async act => { const b = { getAttribute: a => (a === "data-join" ? act : null) }; TJM.wireTeamJoinEmpty({ querySelectorAll: () => [b] }); await Promise.resolve(b.onclick && b.onclick()); await new Promise(r => setTimeout(r, 10)); };
+CASES.confirmFirst = async (pg) => {
+  const P = pg || PG, asked = [];
+  const v = Object.assign({}, VIEWS.noteam, { invited: PAGE_INVITED });
+  hostOn(v, { signinJoin: n => { asked.push(n); return Promise.resolve({ joined: "accepted" }); } });
+  storage.lsSet("eUiLang", "en");
+  try {
+    P.signinChanged(v, false);
+    await P.signinAct("join", { getAttribute: k => (k === "data-signin-invite" ? "0" : null) });
+    const h = TJM.inviteHeld(), html = TJM.teamJoinEmptyHtml();
+    const first = asked.length === 0 && h.mode === "confirm" && !!h.offer && h.offer.email === true && h.offer.n === 0 && h.offer.team === TEAM
+      && /<h3[^>]*>Join Front desk\?<\/h3>/.test(html) && html.indexOf("Ada invites this account.") >= 0 && html.indexOf(TEAM) < 0;
+    await joinPress("back");
+    const cancelled = asked.length === 0 && TJM.inviteHeld().mode === "";
+    await P.signinAct("join", { getAttribute: k => (k === "data-signin-invite" ? "1" : null) });
+    await joinPress("invite");
+    return first && cancelled && asked.join() === "1" && TJM.inviteHeld().mode === "";
+  } finally { hostOff(); storage.lsDel("eJoinToldOwed"); }
 };
 /* dji4, the page: a Join waiting for the lead's confirm draws the waiting head and the copywriter's line naming the provider and the lead,
    in the panel and Account; English and Polish. */
@@ -419,8 +447,20 @@ async function builtPage() {
         const el = document.getElementById("eInviteAsk");
         const join = el ? el.querySelector('[data-signin-act="join"][data-signin-invite="1"]') : null;
         return { there: !!el && el.classList.contains("bub-ask") && !el.hidden, joins: el ? el.querySelectorAll('[data-signin-act="join"]').length : 0, text: el ? el.textContent : "",
-          pressed: join ? (join.click(), true) : false };
+          pressed: false, join: !!join };
       });
+      /* The sample's offer gives way to the Invitation bubble: an offer standing when the bubble is drawn again goes. */
+      const offerGone = await page.evaluate(() => new Promise(r => {
+        const o = document.createElement("div"); o.id = "eCatalogOffer"; o.className = "bub bub-ask e-offer"; document.body.appendChild(o);
+        window.__signinCbs.forEach(fn => fn(window.__signinState));
+        setTimeout(() => { const x = document.getElementById("eCatalogOffer"); r({ gone: !x || x.classList.contains("e-gone"), bubble: !!document.getElementById("eInviteAsk") }); }, 600);
+      }));
+      await page.evaluate(() => { const el = document.getElementById("eInviteAsk"); const j = el ? el.querySelector('[data-signin-act="join"][data-signin-invite="1"]') : null; if (j) j.click(); });
+      await sleep(400);
+      /* The Join in the bubble opens the confirm first and joins nothing; the confirm's own Join joins. */
+      const asked = await page.evaluate(() => ({ joins: window.__joins.slice(), confirm: !!document.querySelector('.jx [data-join="invite"]'), bubble: !!document.getElementById("eInviteAsk") }));
+      await page.evaluate(() => { const y = document.querySelector('.jx [data-join="invite"]'); if (y) y.click(); });
+      b.pressed = b.join && asked.joins.length === 0 && asked.confirm && !asked.bubble;
       await sleep(400);
       const after = await page.evaluate(() => {
         window.__signinCbs.forEach(fn => fn(window.__signinState));
@@ -428,6 +468,7 @@ async function builtPage() {
         return new Promise(r => setTimeout(() => r({ joins: window.__joins.slice(), bubble: !!document.getElementById("eInviteAsk"),
           panel: (document.getElementById("signinPanel") || {}).textContent || "" }), 300));
       });
+      out.offerGone = offerGone.gone === true && offerGone.bubble === true;
       out.bubble = b.there && b.joins === 2 && /Ada invites this account to join Front desk\./.test(b.text) && b.pressed
         && after.joins.join() === "1" && !after.bubble && /The request to join is waiting\./.test(after.panel) && /Bruno, the team's lead, confirms it next/.test(after.panel);
       await ctx.close();
@@ -446,10 +487,13 @@ check(!!built && built.free.length === 4 && built.free.every(Boolean) && await r
   "dji1 no desk screen holds the sign-in code (the built page's panel, Account and full door over a view carrying one; the same in bare node, Polish too), and the preload hands the page none");
 check(await run("shellInvited") && await run("pageInvited"),
   "dji2 `invited` is read whole and handed by place without pseudonym or licence; each waiting invitation is drawn, who and which team, with one Join, in the panel, Account and the full door, Polish too");
-check(!!built && built.bubble === true, "dji2b the built page hangs the invitations from the account button in a blue bubble; its Join reaches the shell, and the waiting line follows");
+check(!!built && built.offerGone === true, "dji2c the sample's offer gives way to the Invitation bubble: an offer standing when the bubble is drawn goes");
+/* Moved: it said "its Join reaches the shell"; the Join in the bubble now opens the confirm, whose Join reaches the shell. */
+check(!!built && built.bubble === true, "dji2b the built page hangs the invitations from the account button in a blue bubble; its Join opens the confirm and joins nothing, the confirm's Join reaches the shell, and the waiting line follows");
 check(await run("join") && await run("pagePress"), "dji3 Join sends the existing ask, kind desk, the lead's person and the team, signed by the desk key over the service's bytes, through the service's door; the page hands only the place");
 check(await run("settle") && await run("pageWait"), "dji4 a Join answered waiting leaves the desk in the drawn waiting state, with the line naming the provider and the lead, in the panel and Account");
 check(await run("pagePress"), "dji5 a refused Join says so in one line, where it was pressed, until the next act");
+check(await run("confirmFirst"), "dji12 the row's Join opens the confirm first and asks the shell nothing: the confirm names the team by the invitation's name and holds its id, Cancel asks nothing, and only the confirm's Join asks, once, with the invitation's place");
 check(await run("handoff"), "dji6 Buy's handoff to the order page is unchanged in shape: the fragment the shell builds from its own view");
 check(await run("pageWords"), "dji6b the door's and Account's words say how a seat comes now: a lead's invitation to the address, a link, or a purchase where Buy is shown; signed out, Buy says signing in comes first");
 check(await run("nameless"), "dji8 a lead with no name: the wait, the invitation and the confirm take their nameless forms, nothing stands in for the name, no sentence repeats the team's lead, English and Polish");
@@ -480,8 +524,8 @@ if (!PLANTS_OFF && !sliced) {
   await plantShell("djp5", ["if (said === \"waiting\") Object.assign(out, { joinWait: lead }, lead === \"-\" || asked.indexOf(lead) >= 0 ? {} : { asked: asked.concat([lead]).slice(0, 8) }); /* plant:join-wait */", ""],
     "settle", "join-wait cut: a confirm waiting would leave the desk saying nothing waits");
   await plantShell("djp6", ["storeServiceAt(\"ask\")].indexOf(String(url)) < 0", "].indexOf(String(url)) < 0"], "join", "the service's door without ask: the Join would never leave");
-  await plantShell("djp7", ["return list.map((x, n) => Object.assign({ n: n, lead: x.lead.name, team: x.label || x.team || \"\", until: x.until }, x.confirm ? { confirm: true } : {})); /* plant:invited-view */",
-    "return list.map((x, n) => Object.assign({ n: n, lead: x.lead.name, team: x.label || x.team || \"\", until: x.until, person: x.lead.person }, x.confirm ? { confirm: true } : {}));"],
+  await plantShell("djp7", ["return list.map((x, n) => Object.assign({ n: n, lead: x.lead.name, team: x.label || x.team || \"\", id: x.team || \"\", until: x.until }, x.confirm ? { confirm: true } : {})); /* plant:invited-view */",
+    "return list.map((x, n) => Object.assign({ n: n, lead: x.lead.name, team: x.label || x.team || \"\", id: x.team || \"\", until: x.until, person: x.lead.person }, x.confirm ? { confirm: true } : {}));"],
     "shellInvited", "invited-view handing the pseudonym: the page would hold the lead's key");
   await plantShell("djp16", ["if (w === \"-\") return ans && !(ans.holding && [\"team\", \"org\", \"own\"].indexOf(ans.holding.on) >= 0) ? w : \"\"; /* plant:join-wait-nameless */", ""],
     "nameless", "join-wait-nameless cut: a nameless wait would be dropped at the next answer");
@@ -521,6 +565,10 @@ if (!PLANTS_OFF && !sliced) {
     "pageWords", "the purchase named where Buy is not shown, or not where it is: the words would not follow Buy");
   await plantPage("djp18", ["const line=named(x.lead ? named(t(\"{LEAD} invites this account to join {TEAM}.\"),\"{LEAD}\",x.lead) : t(\"This account is invited to join {TEAM} by its lead.\"),\"{TEAM}\",x.team||t(\"Team\")); /* plant:invite-nameless */",
     "const line=named(named(t(\"{LEAD} invites this account to join {TEAM}.\"),\"{LEAD}\",x.lead||t(\"The team's lead\")),\"{TEAM}\",x.team||t(\"Team\"));"], "nameless", "invite-nameless: a stand-in in the name's place");
+  await plantPage("djp26", ["    openInviteConfirm({n:n, lead:x.lead, name:x.team, team:x.id, until:x.until ? doorDay(x.until, Date.now()) : \"\", origin:inBub ? null : btn,",
+    "    signinJoinYes(n); if(0) openInviteConfirm({n:n, lead:x.lead, name:x.team, team:x.id, until:x.until ? doorDay(x.until, Date.now()) : \"\", origin:inBub ? null : btn,"],
+    "confirmFirst", "join-confirm-first: the row's Join would join at once, before any confirm");
+  await plantPage("djp27", ["id:/^t-[0-9a-f]{16}$/.test(String(x.id)) ? String(x.id) : \"\",", "id:\"\","], "confirmFirst", "read-invited without the id: a Join from the confirm would owe its team nothing");
   await plantPage("djp19", ["const hasName=!!v.joinWait && v.joinWait!==\"-\"; /* plant:wait-nameless */", "const hasName=!!v.joinWait;"], "nameless", "wait-nameless: the named confirm line with nothing to name");
 }
 

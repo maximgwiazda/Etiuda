@@ -35,8 +35,10 @@ const nodeRequire = createRequire(import.meta.url);
 const regStand = nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 
 const EXPECTED = 41; /* 34 less 3hc, retired with the folder invitation (P2), and eight for one team at a time (ot1 to ot5, ot6a, ot6b, ot7) */
-const LINK_FORM = "Etiuda cannot read this link, so nothing was opened or sent. The invitation can be pasted in Etiuda instead.";
-const LINK_FORM_PL = "Etiuda nie potrafi odczytać tego odnośnika, więc niczego nie otwarto ani nie wysłano. Zaproszenie można zamiast tego wkleić w Etiudzie.";
+/* The refusal points to what works, a new link or an invitation to the account's address; it said before "The invitation can be
+   pasted in Etiuda instead." / "Zaproszenie można zamiast tego wkleić w Etiudzie.", and nothing on the desk reads a pasted one. */
+const LINK_FORM = "Etiuda cannot read this link, so nothing was opened or sent. The team's lead can send a new link, or an invitation to this account's email address.";
+const LINK_FORM_PL = "Etiuda nie potrafi odczytać tego odnośnika, więc niczego nie otwarto ani nie wysłano. Lider zespołu może wysłać nowy odnośnik albo zaproszenie na adres e-mail tego konta.";
 const LINK_NO_TEAM = "This invitation names no team this desk can join, so nothing was sent. Ask your lead for a new one.";
 const LINK_NO_TEAM_PL = "To zaproszenie nie wskazuje zespołu, do którego to stanowisko mogłoby dołączyć, więc niczego nie wysłano. Nowe wystawi lider zespołu.";
 const LINK_LONG = "This invitation is longer than Etiuda opens, so it was not opened. Ask your lead for a new one.";
@@ -693,7 +695,8 @@ try {
     await new Promise(r => setTimeout(r, 40));
     const html = TJ.teamJoinEmptyHtml();
     const yesBtn = (/<button[^>]*data-join="invite"[^>]*>/.exec(html) || [""])[0];
-    const shown = html.indexOf(LEAD) >= 0 && html.indexOf(doc.team) >= 0 && html.indexOf(HOST) >= 0
+    /* Moved: it asked the confirm to show the team's id (doc.team); the confirm names a team by its name and never by its id. */
+    const shown = html.indexOf(LEAD) >= 0 && html.indexOf(doc.team) < 0 && html.indexOf(HOST) >= 0
       && !/data-join-check/.test(html) && yesBtn !== "" && !/ disabled/.test(yesBtn)
       && html.indexOf(token) < 0 && html.indexOf("etiuda-join:") < 0 && html.indexOf(b64) < 0;
     const askedHeld = pageOps.some(c => c[0] === "held");
@@ -710,8 +713,10 @@ try {
     ST.lsSet("eUiLang", "pl");
     const refusedPl = TJ.teamJoinEmptyHtml();
     ST.lsSet("eUiLang", "en");
-    const saidOk = refusedEn.indexOf(LINK_FORM) >= 0 && refusedPl.indexOf(LINK_FORM_PL) >= 0 && refusedPl.indexOf(LINK_FORM) < 0;
-    const saidNote = saidOk ? "" : " (en " + (refusedEn.indexOf(LINK_FORM) >= 0) + ", pl " + (refusedPl.indexOf(LINK_FORM_PL) >= 0)
+    /* The card is html, so the sentence is found as the page escapes it (an apostrophe as &#39;). */
+    const asHtml = x => x.replace(/'/g, "&#39;");
+    const saidOk = refusedEn.indexOf(asHtml(LINK_FORM)) >= 0 && refusedPl.indexOf(LINK_FORM_PL) >= 0 && refusedPl.indexOf(asHtml(LINK_FORM)) < 0;
+    const saidNote = saidOk ? "" : " (en " + (refusedEn.indexOf(asHtml(LINK_FORM)) >= 0) + ", pl " + (refusedPl.indexOf(LINK_FORM_PL) >= 0)
       + ", lang " + ST.lsGet("eUiLang") + ")";
     if (pageTook && noTeamNow.refusal) {
       pageTook(noTeamNow.refusal);
@@ -885,8 +890,10 @@ try {
     L.api.bindWindow(L.win);
     const r = await pageRoad(L, how, text);
     const html = r.html;
-    const shown = html.indexOf(LEAD + " invites this desk to join the team through " + HOST + ".") >= 0
-      && html.indexOf("Team: " + doc.team) >= 0 && html.indexOf("Relay: " + HOST) >= 0
+    /* Moved: it read "{LEAD} invites this desk to join the team through {HOST}.", "Team: <id>" and "Relay: {HOST}". The confirm now
+       says who invites this account and through which host, and never the team's id. */
+    const shown = html.indexOf(LEAD + " invites this account.") >= 0 && html.indexOf("through " + HOST) >= 0
+      && html.indexOf(doc.team) < 0 && html.indexOf("Team: ") < 0 && html.indexOf("Relay: ") < 0
       && !/data-join-check/.test(html) && html.indexOf("Folder:") < 0 && html.indexOf("check code") < 0
       && r.yesTag !== "" && !/ disabled/.test(r.yesTag)
       && html.indexOf(token) < 0 && html.indexOf("etiuda-join:") < 0 && html.indexOf(b64) < 0;

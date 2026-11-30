@@ -12,8 +12,8 @@ import { agentName } from "./agent.js";
 import { placeBubble, hangBubble } from "./bubble.js";
 import { cutLeaves, dismissNode } from "./motion.js";
 import { hooks } from "./hooks.js";
-import { ICON_LOCK, ICON_KEY, ICON_DESK } from "./icons.js";
-import { nsGet } from "./storage.js";
+import { ICON_LOCK, ICON_KEY, ICON_DESK, ICON_LOOK, ICON_TEAM, ICON_CHEVRON_R } from "./icons.js";
+import { nsGet, lsGet, lsSet } from "./storage.js";
 import { eNotice, dropNotice } from "./pack.js";
 import { setStatsWithheld } from "./desk-stats.js";
 import { v2TeamNameWhy } from "./catalog-v2.js";
@@ -559,8 +559,11 @@ function wireTeamJoin(gate){
   teamContent();
 }
 function paintJoin(){
-  if(joinDoorHolds()){ closeJoinBubble(); whenJoinDoorOpens(paintJoin); return; }
-  if(wholeThingEmpty()){ closeJoinBubble(); hooks.render(); syncToldNotice(); joinPainted(); return; }
+  const email=joinMode==="confirm" && !!(joinOffer&&joinOffer.email);
+  if(joinDoorHolds() && !email){ closeJoinBubble(); whenJoinDoorOpens(paintJoin); return; }
+  /* The sample's offer gives way to a confirm, as to the bubble. */
+  if(joinMode==="confirm" && typeof document!=="undefined" && typeof document.getElementById==="function"){ const offer=document.getElementById("eCatalogOffer"); if(offer) dismissNode(offer); }
+  if(wholeThingEmpty() && !(email && joinDoorHolds())){ closeJoinBubble(); hooks.render(); syncToldNotice(); joinPainted(); return; }
   if(teamJoinShown() && JSON.stringify(joinNow)!==joinShut) openJoinBubble();
   else if(!teamJoinShown()) closeJoinBubble();
   syncToldNotice();
@@ -578,35 +581,81 @@ function clearJoinAsk(){
   dropInvite();
   repaintJoin();
 }
-function joinDisclosure(){
-  return '<div class="e-join-meta">'+esc(t("Once this desk joins, the team's lead can see the catalogs it uses, their content included, and this desk's changes to them. The lead's Studio can take a copy of any of them at any time, without asking here: of a team catalog, one the lead publishes to the team, sealed for the team; of a personal catalog, any other on this desk, sealed for the lead alone. A personal catalog can be marked Private in the Library, under Catalog & data; the lead then sees nothing of it, not even that it is used. The lead's Studio lists this desk by name, unless the organisation turns names off, with the catalog and edition it uses unless that catalog is Private, and the period counted, and goes on listing it if it falls quiet. The desk's own counts go to the lead sealed, none of them from a Private catalog, and Studio shows them in the team's totals."))+'</div>';
+/* THE CONFIRM, the copywriter's words: three lines of what the lead will see, and the whole statement one press away, every
+   clause a member was told before joining. An invitation to the account's address adds the told notice's last sentence. */
+function joinSeeLines(){
+  return [t("Every catalog this desk uses, its content and changes; the lead may copy them"),
+    t("This desk by name, with its counts, in the team's totals"), t("Nothing of a catalog marked Private, not even that it is used")];
 }
-/* A desk keeps to one team at a time: on another team, the yes leaves it first, so the confirm names it and asks that once. The copywriter's words. */
-function leaveFirstParts(o,body){
-  const old=o.onTeam.lead;
-  return {title:old?t("Leave {NAME}'s team and join this team?").split("{NAME}").join(old):t("Leave this desk's team and join this one?"),
-    line:old?t("This desk is on {NAME}'s team, and keeps to one team at a time. It leaves that team first, then joins {LEAD}'s team.").split("{NAME}").join(old).split("{LEAD}").join(o.lead)
-      :t("This desk is on another team, and keeps to one team at a time. It leaves that team first, then joins {LEAD}'s team.").split("{LEAD}").join(o.lead),
-    body:body, acts:[["invite-leave",t("Leave and join"),false],["back",t("Cancel")]]};
+function joinFullStatement(lead,email){
+  const out=[t("{LEAD} sees every catalog this desk uses, its content included, and this desk's changes to it: personal catalogs as well as team catalogs.").split("{LEAD}").join(lead||t("The team's lead")),
+    t("The lead's Studio can take a copy of any of them at any time, without asking here. A copy of a team catalog is sealed for the team; a copy of a personal one is sealed for the lead alone."),
+    t("A personal catalog marked Private shows the lead nothing, not even that it is used. A catalog is marked Private in the Library, under Catalog & data."),
+    t("The lead's Studio lists this desk by name, unless the organisation turns names off, with the catalog and edition in use (unless it is Private) and the period counted, and goes on listing it if it falls quiet. This desk's counts go to the lead sealed, none from a Private catalog, and Studio adds them to the team's totals.")];
+  if(email) out.push(t("Nothing of this desk's personal catalogs has been sent yet.")); /* plant:confirm-email-sent */
+  return out;
+}
+const SEALED_ID_RE=/^t-[0-9a-f]{16}$/;
+/* A team's name for the confirm: the one the invitation carries, else that of a team this desk already knows; never the id. */
+function confirmTeamName(o){
+  const said=typeof o.name==="string" && !SEALED_ID_RE.test(o.name) && v2TeamNameWhy(o.name)==="" ? o.name : "";
+  if(said) return said;
+  const known=teamLeads().filter(l=>l.team===o.team)[0];
+  return known ? teamNameOf(known) : "";
+}
+/* A desk keeps to one team at a time: on another team, the yes leaves it first, so the confirm names it and asks that once. The
+   copywriter's words, by the teams' names where both are known, else by the old team's lead. */
+function leaveFirstWords(o,team){
+  const old=o.onTeam.lead, row=teamLeads().filter(l=>l.team!==o.team && l.admitted && !l.removed && (!old || l.lead===old))[0];
+  const oldName=row ? teamNameOf(row) : "";
+  const title=oldName && team ? t("Leave {OLD} and join {TEAM}?").split("{OLD}").join(oldName).split("{TEAM}").join(team)
+    : old ? t("Leave {NAME}'s team and join this team?").split("{NAME}").join(old) : t("Leave this desk's team and join this one?");
+  const line=oldName ? t("This desk is on {OLD}, and is on one team at a time, so it leaves {OLD} first.").split("{OLD}").join(oldName)
+    : old ? t("This desk is on {NAME}'s team, and keeps to one team at a time. It leaves that team first, then joins {LEAD}'s team.").split("{NAME}").join(old).split("{LEAD}").join(o.lead||t("the lead"))
+    : t("This desk is on another team, and keeps to one team at a time. It leaves that team first, then joins {LEAD}'s team.").split("{LEAD}").join(o.lead||t("the lead"));
+  return {title:title, line:line};
+}
+/* The confirm's parts for a link (`relay`, the host) or an invitation to the account's address (`email`, `until` as the row says it). */
+function joinConfirmParts(o){
+  const lead=String(o.lead||"").trim(), team=confirmTeamName(o), email=o.email===true;
+  let title=team ? t("Join {TEAM}?").split("{TEAM}").join(team) : t("Join this team?");
+  if(o.left) title=(team ? t("This desk left {TEAM} on {DATE}. Join it again?").split("{TEAM}").join(team) : t("This desk left this team on {DATE}. Join it again?")).split("{DATE}").join(leftDay(o.left));
+  let line="", acts=[["back",t("Cancel")],["invite",t("Join this team"),false,"primary"]];
+  if(o.onTeam){ const lf=leaveFirstWords(o,team); title=lf.title; line=lf.line; acts=[["back",t("Cancel")],["invite-leave",t("Leave and join"),false,"primary"]]; } /* plant:one-team-confirm */
+  return {confirm:true, title:title, line:line, initial:lead ? Array.from(lead)[0].toUpperCase() : "",
+    who:lead ? t("{LEAD} invites this account.").split("{LEAD}").join(lead) : t("The team's lead invites this account."),
+    sub:email ? (o.until ? t("Open until {DATE}.").split("{DATE}").join(o.until) : "") : (o.relay ? t("through {HOST}").split("{HOST}").join(o.relay) : ""),
+    head:lead ? t("What {LEAD} will see").split("{LEAD}").join(lead) : t("What the team's lead will see"),
+    see:joinSeeLines(), full:joinFullStatement(lead,email), acts:acts};
+}
+let joinFullSeq=0;
+/* The confirm drawn, the same in the bubble and the empty desk's panel; the statement starts closed every time. */
+function joinConfirmHtml(p,titleId,panel){
+  const fullId="ejFull"+(++joinFullSeq), more=t("Everything the lead can see");
+  return '<h3'+(titleId?' id="'+titleId+'"':'')+' class="jx-t" tabindex="-1">'+esc(p.title)+'</h3>'
+    +'<div class="jx-who"><span class="jx-disc" aria-hidden="true">'+(p.initial?esc(p.initial):ICON_TEAM)+'</span><p>'+esc(p.who)+(p.sub?'<small>'+esc(p.sub)+'</small>':'')+'</p></div>'
+    +(p.line?'<p class="jx-line">'+esc(p.line)+'</p>':'')
+    +'<div class="jx-sep"></div><p class="jx-head">'+esc(p.head)+'</p>'
+    +'<ul class="jx-see">'+p.see.map((s,i)=>'<li>'+[ICON_LOOK,ICON_DESK,ICON_LOCK][i]+'<span>'+esc(s)+'</span></li>').join("")+'</ul>' /* plant:relay-confirm-disclosure */
+    +'<button type="button" class="jx-more" aria-expanded="false" aria-controls="'+fullId+'"><span>'+esc(more)+'</span>'+ICON_CHEVRON_R+'</button>'
+    +'<div class="jx-full" id="'+fullId+'" role="region" aria-label="'+esc(more)+'" hidden>'+p.full.map(s=>'<p>'+esc(s)+'</p>').join("")+'</div>'
+    +'<div class="'+(panel?'jx-acts':'tour-actions')+'">'+p.acts.map(a=>'<button type="button" class="btn'+(a[3]?' '+a[3]:'')+'" data-join="'+a[0]+'">'+esc(a[1])+'</button>').join("")+'</div>';
+}
+/* "Everything the lead can see" opens the statement in place and reads "Show less"; `moved` places the bubble again. */
+function wireJoinMore(root,moved){
+  const b=root && typeof root.querySelector==="function" ? root.querySelector(".jx-more") : null;
+  if(!b) return;
+  b.onclick=()=>{
+    const open=b.getAttribute("aria-expanded")!=="true", full=root.querySelector(".jx-full"), w=b.querySelector("span");
+    b.setAttribute("aria-expanded",open?"true":"false");
+    if(full) full.hidden=!open;
+    if(w) w.textContent=t(open?"Show less":"Everything the lead can see");
+    if(typeof moved==="function") moved();
+  };
 }
 function joinInviteParts(){
-  /* The link's confirm, which names the lead, the team and the relay's host and asks for no code. */
-  if(joinMode==="confirm" && joinOffer){
-    const o=joinOffer;
-    const title=o.left?t("This desk left this team on {DATE}. Join it again?").split("{DATE}").join(leftDay(o.left)):t("Join this team?");
-    /* The relay link names the lead, the team and the host, and it asks for no code. */
-    if(o.relay){
-      const line=t("{LEAD} invites this desk to join the team through {HOST}.").split("{LEAD}").join(o.lead).split("{HOST}").join(o.relay);
-      let disc="";
-      disc=joinDisclosure(); /* plant:relay-confirm-disclosure */
-      const body='<div class="e-join-meta">'+esc(t("Lead: {NAME}").split("{NAME}").join(o.lead))+'</div>'
-        +'<div class="e-join-meta">'+esc(t("Team: {TEAM}").split("{TEAM}").join(o.team))+'</div>'
-        +'<div class="e-join-meta">'+esc(t("Relay: {HOST}").split("{HOST}").join(o.relay))+'</div>'
-        +disc;
-      if(o.onTeam) return leaveFirstParts(o,body); /* plant:one-team-confirm */
-      return {title:title, line:line, body:body, acts:[["invite",t("Join this team"),false],["back",t("Cancel")]]};
-    }
-  }
+  /* A link names the lead, the team and the relay's host; an invitation to the account's address the lead, the team and its end. */
+  if(joinMode==="confirm" && joinOffer && (joinOffer.relay || joinOffer.email)) return joinConfirmParts(joinOffer);
   if(joinMode==="refused" && joinWhy==="link" && joinLinkSaid){
     const said=uiLang()==="pl" && joinLinkSaid.pl ? joinLinkSaid.pl : joinLinkSaid.en;
     return {title:t("Join a team"), line:said, body:"", acts:[["back",t("Cancel")]]};
@@ -635,14 +684,17 @@ function leftDay(iso){
 }
 /* The title, the line under it, and the acts, for whichever state the request is in. */
 function joinParts(){
+  if(joinMode==="confirm" && joinOffer && joinOffer.email) return joinConfirmParts(joinOffer);
   const j=joinNow&&joinNow.join, s=joinNow&&joinNow.sealed, who=agentName()||t("this desk"), l=leadToShow();
   /* "It does not match" leaves the team as Settings' Leave this team does, so it asks once, saying so; the copywriter's words. */
   if(l && joinDoubt===l.team) return {title:t("Leave this team on this desk?"),
     line:t("If the key the team's lead sees does not match this one, this desk forgets the team's lead and every key kept under it, so nothing new from this team reaches it. The catalog in use stays. Joining again takes a new invitation, which shows the lead's key to compare once more."),
     body:'<div class="e-join-key">'+keySignHtml("studio",l.print)+'</div>', acts:[["forget",t("Leave this team"),false,"danger"],["keep",t("Cancel")]]};
-  if(l) return {title:t("You are on the team"),
-    line:t("Compare this key with the Signing key in the lead's Studio Settings. Every later edition is checked against it."),
-    body:'<div class="e-join-key">'+keySignHtml("studio",l.print)+'</div>', acts:[["seen",t("It matches")],["forget",t("It does not match")]], lead:l.team};
+  /* The key is read out by the lead, whom the member can ask; the copywriter's words, by name where the team has one. */
+  let keyLine=t("Ask the team's lead to read you the signing key from their Studio, under Settings. If it matches this one, every edition from now on is known to come from the lead.");
+  if(l && String(l.lead||"").trim()) keyLine=t("Ask {LEAD} to read you the signing key from their Studio, under Settings. If it matches this one, every edition from now on is known to come from {LEAD}.").split("{LEAD}").join(String(l.lead).trim()); /* plant:key-ask-lead */
+  if(l) return {title:teamNameOf(l) ? t("You are on {TEAM}").split("{TEAM}").join(teamNameOf(l)) : t("You are on the team"),
+    line:keyLine, keyStep:true, body:'<div class="e-join-key">'+keySignHtml("studio",l.print)+'</div>', acts:[["seen",t("It matches")],["forget",t("It does not match")]], lead:l.team};
   const invited=joinInviteParts();
   if(invited) return invited;
   const meta=j?'<div class="e-join-meta">'+esc(t("{NAME}, asked at {TIME}").split("{NAME}").join(j.name||who)
@@ -750,7 +802,18 @@ function joinParts(){
 }
 function joinAct(act){
   const j=joinNow&&joinNow.join, s=joinNow&&joinNow.sealed;
-  if(joinDoorHolds() && (act==="invite" || act==="invite-leave" || act==="ask")) return Promise.resolve(null); /* plant:join-act-door */
+  const email=joinMode==="confirm" && !!(joinOffer&&joinOffer.email);
+  if(joinDoorHolds() && !email && (act==="invite" || act==="invite-leave" || act==="ask")) return Promise.resolve(null); /* plant:join-act-door */
+  /* An invitation to the account's address: Join makes the sign-in's own Join, and a Join it took owes the team its told stamp. */
+  if(email && (act==="back" || act==="invite")){
+    const o=joinOffer;
+    dropInvite(); repaintJoin();
+    if(act==="back"){ if(typeof o.onCancel==="function") o.onCancel(); return Promise.resolve(null); }
+    return Promise.resolve(typeof o.onJoin==="function" ? o.onJoin(o.n) : null).then(r=>{
+      if(r && r.joined && o.team) owesTold(o.team); /* plant:email-join-owes */
+      return r;
+    });
+  }
   if(act==="back"){
     if((joinOffer&&joinOffer.link) || (joinMode==="refused"&&joinWhy==="link"))
       return joinAsk("link-no","","",()=>{ dropInvite(); return true; });
@@ -794,6 +857,7 @@ function joinAct(act){
 function teamJoinEmptyHtml(){
   if(!teamJoinShown()) return "";
   const p=joinParts();
+  if(p.confirm) return '<div class="empty empty-desk e-join"><div class="jx jx-panel" role="group" aria-labelledby="ejPanelTitle">'+joinConfirmHtml(p,"ejPanelTitle",true)+'</div></div>';
   return '<div class="empty e-join"><div class="e-join-t">'+ICON_LOCK+esc(p.title)+'</div>'
     +'<p>'+esc(p.line)+'</p>'+p.body
     +'<div class="e-join-acts">'+p.acts.map(a=>'<button type="button" class="btn'+(a[3]?' '+a[3]:'')+'" data-join="'+a[0]+'"'+(a[2]?' disabled':'')+'>'
@@ -804,6 +868,12 @@ function wireTeamJoinEmpty(root){
   if(!root) return;
   root.querySelectorAll("[data-join]").forEach(el=>{
     if(el.getAttribute && el.getAttribute("data-join")) el.onclick=()=>joinAct(el.getAttribute("data-join"));
+  });
+  wireJoinMore(root);
+  const panel=typeof root.querySelector==="function" ? root.querySelector(".jx-panel") : null;
+  if(panel && typeof panel.addEventListener==="function") panel.addEventListener("keydown",e=>{
+    if(e.key!=="Escape") return;
+    e.preventDefault(); e.stopPropagation(); joinAct("back");
   });
 }
 /* THE BUBBLE, where a catalog is already open: hung from the catalog's name as the offer is, one at a time, and back
@@ -870,32 +940,85 @@ function openTeamBubble(opts){
 }
 let joinBubbleClose=null;
 function closeJoinBubble(){ if(joinBubbleClose) joinBubbleClose(); }
+/* Where an invitation's confirm hangs: the Join that was pressed, or the same Join drawn again since, else the account button. Null
+   for a link's, which hangs from the catalog's name. */
+function inviteConfirmFrom(){
+  const o=joinMode==="confirm" && joinOffer && joinOffer.email ? joinOffer : null;
+  if(!o || typeof document==="undefined") return null;
+  const seen=el=>!!el && el.isConnected && typeof el.getClientRects==="function" && el.getClientRects().length>0;
+  return ()=>{
+    if(seen(o.origin)) return o.origin;
+    const again=o.fromSel && typeof document.querySelectorAll==="function" ? Array.from(document.querySelectorAll(o.fromSel)).filter(seen)[0] : null;
+    return again || document.getElementById("signinBtn");
+  };
+}
+/* THE CONFIRM FOR AN INVITATION TO THE ACCOUNT'S ADDRESS: its row's Join opens it, and its own Join calls `x.onJoin(x.n)`.
+   x: {n, lead, name, team (the id, or ""), until (as the row says it), origin, fromSel, onJoin, onCancel}. */
+function openInviteConfirm(x){
+  if(!x || !Number.isInteger(x.n) || typeof x.onJoin!=="function") return false;
+  joinOffer={email:true, n:x.n, lead:String(x.lead||""), name:String(x.name||""), team:SEALED_ID_RE.test(String(x.team||"")) ? String(x.team) : "",
+    until:String(x.until||""), origin:x.origin||null, fromSel:String(x.fromSel||""), onJoin:x.onJoin, onCancel:x.onCancel};
+  joinRead=""; joinWhy=""; joinLinkSaid=null; joinShut="";
+  joinMode="confirm"; /* plant:email-confirm-first */
+  paintJoin();
+  return true;
+}
+/* The teams an invitation's Join took, whose told stamp is sent once the shell knows the team (the confirm said it all first), so the
+   told notice does not follow a Join; kept across a restart. */
+const TOLD_OWED_KEY="eJoinToldOwed";
+let toldAskedAt="";
+function toldOwed(){
+  try{ const v=JSON.parse(lsGet(TOLD_OWED_KEY)||"[]"); return Array.isArray(v) ? v.map(String).filter(s=>SEALED_ID_RE.test(s)).slice(-8) : []; }catch(e){ return []; }
+}
+function owesTold(team){
+  team=String(team||"");
+  if(!SEALED_ID_RE.test(team)) return;
+  lsSet(TOLD_OWED_KEY, JSON.stringify(toldOwed().filter(x=>x!==team).concat([team]).slice(-8)));
+  if(contentNow) syncToldNotice();
+}
+function toldPaid(team){
+  const was=toldOwed();
+  if(was.indexOf(team)>=0) lsSet(TOLD_OWED_KEY, JSON.stringify(was.filter(x=>x!==team)));
+}
 function openJoinBubble(){
   closeJoinBubble();
   closeToldBubble();
   const offer=document.getElementById("eCatalogOffer");
   if(offer) dismissNode(offer);
   const p=joinParts();
+  /* No Hide where Cancel is the way out (a confirm, a refusal) or on the key, whose Escape counts it as seen. */
+  let noHide=false;
+  noHide=!!(p.confirm || p.keyStep || p.acts.some(a=>a[0]==="back")); /* plant:confirm-no-hide */
+  const from=inviteConfirmFrom();
   const b=openTeamBubble({
     id:"eTeamJoin",
     labelId:"ejTitle",
-    html:'<h3 id="ejTitle">'+esc(p.title)+'</h3><p class="ec-sub">'+esc(p.line)+'</p>'+p.body
-      +'<div class="tour-actions"><button type="button" class="btn" data-join="hide">'+esc(t("Hide"))+'</button>'
+    cls:p.confirm?"jx":"",
+    origin:from||undefined, hang:!!from,
+    html:p.confirm ? joinConfirmHtml(p,"ejTitle") : '<h3 id="ejTitle"'+(p.keyStep?' tabindex="-1"':'')+'>'+esc(p.title)+'</h3><p class="ec-sub">'+esc(p.line)+'</p>'+p.body
+      +'<div class="tour-actions">'+(noHide?'':'<button type="button" class="btn" data-join="hide">'+esc(t("Hide"))+'</button>')
       +p.acts.map((a,i)=>'<button type="button" class="btn'+(a[3]?' '+a[3]:i?'':' primary')+'" data-join="'+a[0]+'"'+(a[2]?' disabled':'')+'>'
         +esc(a[1])+'</button>').join("")
       +'</div>',
     onClose:()=>{ if(joinBubbleClose===close) joinBubbleClose=null; },
-    onEscape:()=>hide()
+    onEscape:()=>escape()
   });
+  /* Escape is Cancel where Cancel is the way out: a link's is let go in the shell too, so a link waiting behind it is offered. */
+  const escape=()=>{
+    if(!p.acts.some(a=>a[0]==="back")) return hide();
+    joinShut=JSON.stringify(joinNow);
+    close(); joinAct("back"); /* plant:escape-cancels */
+    if(joinMode!==""){ dropInvite(); joinPainted(); }
+  };
   if(!b) return;
   const wrap=b.wrap, close=b.close;
   joinBubbleClose=close;
-  // Hiding the lead's key counts as having been shown it; the key stays in Settings. Hiding an invitation lets it go, a link's in the shell too,
-  // as Cancel does, so a link waiting behind it is offered.
+  wireJoinMore(wrap,b.place);
+  const head=(p.confirm||p.keyStep) && typeof wrap.querySelector==="function" ? wrap.querySelector("#ejTitle") : null;
+  if(head && typeof head.focus==="function") try{ head.focus({preventScroll:true}); }catch(e){}
+  // Hiding, or Escape on the lead's key, counts as having been shown it; the key stays in Settings.
   const hide=()=>{
-    const link=!!(joinOffer&&joinOffer.link) || (joinMode==="refused"&&joinWhy==="link");
     joinShut=JSON.stringify(joinNow); dropInvite(); close(); joinPainted(); if(p.lead) joinAsk("seen",p.lead);
-    if(link) joinAsk("link-no"); /* plant:hide-link-no */
   };
   wrap.querySelectorAll("[data-join]").forEach(el=>{
     const act=el.getAttribute("data-join");
@@ -905,6 +1028,16 @@ function openJoinBubble(){
 let toldTeamOpen="", toldLangOpen="";
 function closeToldBubble(){ toldTeamOpen=""; toldLangOpen=""; closeTeamBubble("eTeamTold"); }
 function syncToldNotice(){
+  if(contentNow && contentNow.team){
+    const team=contentNow.team;
+    if(contentNow.told) toldPaid(team);
+    else if(toldOwed().indexOf(team)>=0){
+      const at=JSON.stringify(contentNow);
+      if(at!==toldAskedAt){ toldAskedAt=at; sendContentSaid(team); } /* plant:owed-told-said */
+      closeToldBubble();
+      return;
+    }
+  }
   if(typeof document==="undefined" || typeof document.createElement!=="function" || !document.body) return;
   const want=(contentNow && contentNow.team && !contentNow.told && !toldDismissed.has(contentNow.team) && !teamJoinShown()) ? contentNow.team : "";
   const up=document.getElementById("eTeamTold");
@@ -972,4 +1105,4 @@ function shareDropItem(blobId){
   catch(e){ return Promise.resolve({ok:false}); }
 }
 
-export { lapseNote, keptApartNotes, relayElsewhereNote, folderHeldNote, wireTeamJoin, teamJoinShown, joinStands, onJoinPainted, teamJoinEmptyHtml, wireTeamJoinEmpty, closeJoinBubble, teamLeads, teamNameOf, teamTitle, teamPolicySaid, relayDesk, leadsNow, leadKeyText, keySignHtml, keyTipHtml, forgetTeamLead, paintJoin, teamCanJoin, inviteHeld, noteCatalogCopy, joinTook, teamContent, teamContentNow, markCatalogPrivate, onContentChanged, openTeamBubble, closeTeamBubble, teamShareState, shareToTeammate, shareInboxList, shareKeepCard, shareKeptNote, shareDropItem };
+export { openInviteConfirm, lapseNote, keptApartNotes, relayElsewhereNote, folderHeldNote, wireTeamJoin, teamJoinShown, joinStands, onJoinPainted, teamJoinEmptyHtml, wireTeamJoinEmpty, closeJoinBubble, teamLeads, teamNameOf, teamTitle, teamPolicySaid, relayDesk, leadsNow, leadKeyText, keySignHtml, keyTipHtml, forgetTeamLead, paintJoin, teamCanJoin, inviteHeld, noteCatalogCopy, joinTook, teamContent, teamContentNow, markCatalogPrivate, onContentChanged, openTeamBubble, closeTeamBubble, teamShareState, shareToTeammate, shareInboxList, shareKeepCard, shareKeptNote, shareDropItem };

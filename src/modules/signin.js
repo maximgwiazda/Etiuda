@@ -9,10 +9,11 @@ import { eHost, eOpenSetAside } from "./host.js";
 import { esc } from "./esc.js";
 import { t, uiLang, hugDottedGround } from "./ui-lang.js";
 import { agentName, accountName } from "./agent.js";
-import { teamLeads, teamNameOf, openTeamBubble } from "./team-join.js";
+import { teamLeads, teamNameOf, openTeamBubble, openInviteConfirm } from "./team-join.js";
 import { hooks } from "./hooks.js";
 import { catalogLoaded } from "./catalog-boot.js";
 import { hangBubble } from "./bubble.js";
+import { dismissNode } from "./motion.js";
 import { eDeskFlush } from "./storage.js";
 
 /* "lab" is offered only by the sign-in lab (shell/main.js signinLabRead), never by a desk installed or packaged. */
@@ -92,7 +93,7 @@ function signinInvitedRead(v){
   if(!Array.isArray(v)) return [];
   const name=s=>typeof s==="string" && s.length<=120 ? s : "";
   return v.filter(x=>x && Number.isInteger(x.n) && x.n>=0 && x.n<8).slice(0,8)
-    .map(x=>({n:x.n, lead:name(x.lead), team:name(x.team), until:signinTimeRead(x.until), confirm:x.confirm===true}));
+    .map(x=>({n:x.n, lead:name(x.lead), team:name(x.team), id:/^t-[0-9a-f]{16}$/.test(String(x.id)) ? String(x.id) : "", until:signinTimeRead(x.until), confirm:x.confirm===true}));
 }
 function signinTimeRead(v){ return Number.isSafeInteger(v) && v>0 && v<=8.64e15 ? v : 0; } /* plant:read-time */
 const SIGNIN_HOLDING_ON=["trial", "studio-trial", "own", "team", "org"];
@@ -1007,8 +1008,18 @@ function signinAct(act, btn){
   }
   if(act==="join"){
     const n=Number(btn && btn.getAttribute ? btn.getAttribute("data-signin-invite") : NaN);
-    if(!Number.isInteger(n)) return Promise.resolve(null);
-    return signinCall("signinJoin", n).then(r=>{ signinJoinRefused=r && r.refused ? String(r.refused) : false; signinChanged(signinNow(), false); return r; }); /* plant:join-act */
+    const x=Number.isInteger(n) ? signinV.invited.filter(i=>i.n===n)[0] : null;
+    if(!x) return Promise.resolve(null);
+    /* The row's Join asks first, in the confirm (team-join.js openInviteConfirm), and the Invitation bubble gives way to it. Pressed in a
+       bubble, the confirm hangs from the account button; pressed on the door or in Account, from the Join itself. */
+    const inBub=!!(btn && typeof btn.closest==="function" && btn.closest("#eInviteAsk, #signinPanel"));
+    if(inviteClose){ inviteShut=inviteKey(signinV); inviteClose(); }
+    if(inBub && signinOpen) closeSigninPanel();
+    const onDoor=!!(btn && typeof btn.closest==="function" && btn.closest("#firstSignin"));
+    openInviteConfirm({n:n, lead:x.lead, name:x.team, team:x.id, until:x.until ? doorDay(x.until, Date.now()) : "", origin:inBub ? null : btn,
+      fromSel:onDoor ? '#firstSignin [data-signin-act="join"][data-signin-invite="'+n+'"]' : "",
+      onJoin:k=>signinJoinYes(k).then(r=>{ if(inBub && r && r.refused) openSigninPanel(); return r; })}); /* plant:join-confirm-first */
+    return Promise.resolve(null);
   }
   if(act==="choose"){ signinChoosing=true; signinV=Object.assign({}, signinV, {said:""}); paintSigninPanel(); if(firstSigninOpen) paintFirstSignin(); signinTell(); return; }
   if(act==="stop"){ signinCall("signinStop"); return; }
@@ -1022,6 +1033,11 @@ function signinAct(act, btn){
   }
   if(act==="another"){ signinChoosing=true; signinTell(); return; }
   if(act==="keep"){ signinChoosing=false; signinTell(); }
+}
+/* The confirm's Join on invitation `n`: the shell's Join, its refusal said under the rows until the next act. */
+function signinJoinYes(n){
+  signinJoinRefused=false;
+  return signinCall("signinJoin", n).then(r=>{ signinJoinRefused=r && r.refused ? String(r.refused) : false; signinChanged(signinNow(), false); return r; }); /* plant:join-act */
 }
 /* A provider's button, anywhere: the preload has already named the trusted click; the shell runs the rest. The answer opens the
    header's panel only for a press made there: one made in Account (`here` "account") is answered in Account alone. */
@@ -1042,6 +1058,9 @@ function syncInviteAsk(){
     && !firstSigninOpen && !!btn && btn.getClientRects().length>0 && !document.getElementById("eSyncWhose");
   if(inviteClose) inviteClose();
   if(!want) return;
+  /* The sample's offer gives way, as it does to the join bubble and the told notice (team-join.js). */
+  const offer=document.getElementById("eCatalogOffer");
+  if(offer) dismissNode(offer);
   const el=document.createElement("div");
   el.className="bub bub-ask e-invite-bub";
   el.id="eInviteAsk";
@@ -1363,6 +1382,7 @@ export {
   whenDoorLowers,
   paintFirstSignin,
   signinAct,
+  signinJoinYes,
   signinCheckWords,
   signinActsHtml,
   signinChanged,
