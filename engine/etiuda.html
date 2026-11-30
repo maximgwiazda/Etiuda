@@ -6003,11 +6003,20 @@ What is typed here stays in this browser.`;
     setCommentLang: () => setCommentLang,
     setContentLangs: () => setContentLangs,
     setIntentIds: () => setIntentIds,
+    setStarterDesk: () => setStarterDesk,
     setTagDates: () => setTagDates,
+    starterDesk: () => starterDesk,
     tagChangedAt: () => tagChangedAt
   });
   var STARTER_CATS = Object.freeze({ gen: "General" });
   var CATS = Object.assign({}, STARTER_CATS);
+  var STARTER_DESK = true;
+  function starterDesk() {
+    return STARTER_DESK;
+  }
+  function setStarterDesk(v) {
+    STARTER_DESK = !!v;
+  }
   var SW_EN = [];
   var SW_IDS = [];
   function setIntentIds(ids) {
@@ -6091,6 +6100,7 @@ What is typed here stays in this browser.`;
       delete CATS[k];
     });
     Object.assign(CATS, STARTER_CATS);
+    STARTER_DESK = true;
     setContentLangs([]);
     Object.keys(SW_STORE).forEach((k) => {
       if (BUILT_IN_KEYS.indexOf(k) < 0) delete SW_STORE[k];
@@ -12922,9 +12932,10 @@ What is typed here stays in this browser.`;
       if (gone.has(k) || !BASE_CATS[k] && !(pack.customCats && pack.customCats[k])) delete CATS[k];
     });
     const primary = CONTENT_LANGS[0] || "en", u = uiLang(), bag = u !== primary ? catPackKey(u, primary) : "";
+    const starter = starterDesk();
     Object.keys(BASE_CATS).forEach((k) => {
       if (gone.has(k)) return;
-      CATS[k] = bag && (pack[bag] && pack[bag][k] || catCatalogLabel(u, k)) || pack.catLabels[k] || BASE_CATS[k];
+      CATS[k] = bag && (pack[bag] && pack[bag][k] || catCatalogLabel(u, k)) || pack.catLabels[k] || (starter && BASE_CATS[k] === STARTER_CATS[k] ? t(BASE_CATS[k]) : BASE_CATS[k]);
     });
     Object.keys(pack.customCats || {}).forEach((k) => {
       if (gone.has(k)) return;
@@ -13102,6 +13113,19 @@ What is typed here stays in this browser.`;
     paxOwnExample: () => paxOwnExample,
     topicAt: () => topicAt
   });
+
+  // src/modules/pax-name.js
+  function formatPaxName(raw) {
+    return String(raw || "").trim().replace(/\s+/g, " ").split(" ").filter(Boolean).map(
+      (w) => w.split("-").map((p) => {
+        if (!p) return p;
+        return p.charAt(0).toUpperCase() + p.slice(1).toLowerCase();
+      }).join("-")
+    ).join(" ");
+  }
+  function paxFirstName(raw) {
+    return formatPaxName(raw).split(" ")[0] || "";
+  }
 
   // src/modules/card-intent.js
   var card_intent_exports = {};
@@ -13446,6 +13470,7 @@ What is typed here stays in this browser.`;
     syncTabList: () => syncTabList,
     tabBeadsHtml: () => tabBeadsHtml,
     tabInsertAnimating: () => tabInsertAnimating,
+    tabLabel: () => tabLabel,
     tabOrder: () => tabOrder,
     tabPathNow: () => tabPathNow,
     tabPathStep: () => tabPathStep,
@@ -14407,16 +14432,18 @@ What is typed here stays in this browser.`;
       tab: tb ? tb.id : "",
       path: tb && Array.isArray(tb.path) ? tb.path.slice() : [],
       log: tb && Array.isArray(tb.log) ? tb.log.slice() : [],
-      name: tb ? String(tb.pax || "").trim().split(/\s+/)[0] : ""
+      name: tabCustomerName(tb)
     };
+  }
+  function tabCustomerName(tb) {
+    return tb ? paxFirstName(tb.pax) : "";
   }
   function tabLabel(tb) {
     if (tb) {
       const manual = typeof tb.customName === "string" && tb.customName.trim() ? tb.customName.trim() : "";
       if (manual) return manual;
-      if (tb.pax && String(tb.pax).trim()) {
-        return String(tb.pax).trim().split(/\s+/)[0];
-      }
+      const who = tabCustomerName(tb);
+      if (who) return who;
     }
     return t("New chat");
   }
@@ -16205,14 +16232,6 @@ What is typed here stays in this browser.`;
     }
     return String(X.intentText || "").trim();
   }
-  function formatPaxName(raw) {
-    return String(raw || "").trim().replace(/\s+/g, " ").split(" ").filter(Boolean).map(
-      (w) => w.split("-").map((p) => {
-        if (!p) return p;
-        return p.charAt(0).toUpperCase() + p.slice(1).toLowerCase();
-      }).join("-")
-    ).join(" ");
-  }
   var FILL_A = "";
   var FILL_B = "";
   var FILL_M_A = "";
@@ -17094,6 +17113,7 @@ What is typed here stays in this browser.`;
         CATS[k] = c.categories[k];
         BASE_CATS[k] = c.categories[k];
       });
+      setStarterDesk(false);
     }
     const byLang = {};
     const cLangs = catalogLangs(c);

@@ -1,5 +1,5 @@
 import { eApplyRoles } from "./cat-roles.js";
-import { intentStoreKeys, intentFieldKey, intentCount, catalogLangs, setContentLangs, setCommentLang, setIntentIds, setTagDates, resetContent, CATS, SW_STORE } from "./content-model.js";
+import { intentStoreKeys, intentFieldKey, intentCount, catalogLangs, setContentLangs, setCommentLang, setIntentIds, setTagDates, resetContent, setStarterDesk, CATS, SW_STORE } from "./content-model.js";
 import { CAT_ICONS, setCatalogCatLooks, setCatalogCatLabels } from "./icons.js";
 import { parseMacrosData } from "./macros-json.js";
 import { M, normWhoList, setCatalogFacts, setCatalogWho, resetStock } from "./stock.js";
@@ -356,6 +356,7 @@ function eApplyCatalog(c){
     Object.keys(CATS).forEach(k=>{ delete CATS[k]; });
     Object.keys(BASE_CATS).forEach(k=>{ delete BASE_CATS[k]; });
     Object.keys(c.categories).forEach(k=>{ CATS[k]=c.categories[k]; BASE_CATS[k]=c.categories[k]; });
+    setStarterDesk(false);
   }
   /* Kept apart from BASE_CATS: that is the canonical name, the one an export writes. This
      is a translation OF it and must stay separable, or the export would bake the screen's

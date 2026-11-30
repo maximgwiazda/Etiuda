@@ -11,6 +11,7 @@ import { t, toast, TOAST_MS, toastSerial, dismissStandingUndo } from "./ui-lang.
 import { catSlot } from "./cat-identity.js";
 import { pageScrollY, pageScroller, scrollPageTop } from "./page-scroll.js";
 import { cssEsc } from "./css-esc.js";
+import { paxFirstName } from "./pax-name.js";
 import { syncIntentClearBtns } from "./intent-clear.js";
 import { intentEscapeStep } from "./escape-ladder.js";
 import { syncRoleDrum } from "./role-drum.js";
@@ -154,8 +155,11 @@ function syncTabBeads(){
 function tabPathNow(){
   const tb=tabs.find(x=>x.id===activeTabId);
   return {tab:tb ? tb.id : "", path:tb&&Array.isArray(tb.path) ? tb.path.slice() : [], log:tb&&Array.isArray(tb.log) ? tb.log.slice() : [],
-    name:tb ? String(tb.pax||"").trim().split(/\s+/)[0] : ""};
+    name:tabCustomerName(tb)};
 }
+/* The customer's first name as a reply's {PAX} writes it (Jan, not the JAN or anna the chat gave), the name the tab and
+   the timeline's title go by; "" for none. */
+function tabCustomerName(tb){ return tb ? paxFirstName(tb.pax) : ""; } /* plant:tab-pax-form */
 function tabLabel(tb){
   if(tb){
     /* Only a rename made since names returned counts as manual. A session saved while renaming was retired
@@ -163,9 +167,8 @@ function tabLabel(tb){
        architect's edit of 965, 2026-11-10). */
     const manual = typeof tb.customName === "string" && tb.customName.trim() ? tb.customName.trim() : "";
     if(manual) return manual;
-    if(tb.pax && String(tb.pax).trim()){
-      return String(tb.pax).trim().split(/\s+/)[0];
-    }
+    const who=tabCustomerName(tb);
+    if(who) return who;
   }
   return t("New chat");
 }
@@ -1889,7 +1892,7 @@ export {
   tabSaveTimer,
   tabInsertAnimating,
   turnScreenTabToCards,
-  TAB_FLOOR_W, reopenClosedTab, closeAllTabs, closeAllScreenTabs, escapeHeld, escapeHoldBegins, escapeHoldYielded, askClose, closeTabById, closeOtherTabs, closedTabCount, activeTabName,
+  tabLabel, TAB_FLOOR_W, reopenClosedTab, closeAllTabs, closeAllScreenTabs, escapeHeld, escapeHoldBegins, escapeHoldYielded, askClose, closeTabById, closeOtherTabs, closedTabCount, activeTabName,
   beginTabRename, finishTabRename, cancelTabRename, clearTabRename, moveTab, getTabOrder, tabOrder,
   drawTabList, syncTabList, openTabList, closeTabList, wireTabListBeforeOpen
 };

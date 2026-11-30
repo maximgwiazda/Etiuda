@@ -4,6 +4,7 @@ import { intentArr, CONTENT_LANGS, commentLang } from "./content-model.js";
 import { esc } from "./esc.js";
 import { dayPart, noActionText, greeting, greetTable, GREET_WORDS } from "./greeting.js";
 import { zForm, plVocative } from "./polish.js";
+import { formatPaxName } from "./pax-name.js";
 import { uiLang, t } from "./ui-lang.js";
 import { isIntentFavourite, pack } from "./pack.js";
 import { foldDiacritics, splitWords } from "./words.js";
@@ -140,16 +141,7 @@ function intentFirst(lg,X){
 
 
 
-// Proper-case a passenger name so ALL CAPS / all-lowercase inputs still read as "John".
-// Hyphenated parts are handled separately (MARY-JANE → Mary-Jane).
-function formatPaxName(raw){
-  return String(raw||"").trim().replace(/\s+/g," ").split(" ").filter(Boolean).map(w=>
-    w.split("-").map(p=>{
-      if(!p) return p;
-      return p.charAt(0).toUpperCase()+p.slice(1).toLowerCase();
-    }).join("-")
-  ).join(" ");
-}
+// formatPaxName lives in pax-name.js, since the tab that names a conversation writes the same name.
 /* Two control characters fence the filled {INTENT} so the renderer can find it again
    AFTER escaping - escape first, mark second is what stops a clause containing < or &
    from opening a tag. Control characters because esc() leaves them alone and no macro
