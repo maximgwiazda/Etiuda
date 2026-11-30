@@ -9917,7 +9917,7 @@ function signinTokens(res, p, nonce, now, sub, access) {
   if (res.status !== 200 || typeof json.id_token !== "string") return { ok: false, reason: json.error === "invalid_grant" ? "signin-expired" : "signin-refused" };
   const c = signinClaims(json.id_token);
   const aud = c ? [].concat(c.aud) : [];
-  if (!c || aud.indexOf(p.clientId) < 0 || !signinIssuerOk(p, c) || !(Number(c.exp) > Number(c.iat)) /* plant:token-window */
+  if (!c || aud.indexOf(p.clientId) < 0 || !signinIssuerOk(p, c) || !(Number(c.exp) > (Number.isFinite(Number(c.iat)) ? Number(c.iat) : 0)) /* plant:token-window */
     || typeof c.sub !== "string" || !c.sub) return { ok: false, reason: "signin-token" };
   if (!signinPinOk(signinKnown(p.id).pin, c)) return { ok: false, reason: "signin-tenant" }; /* plant:token-pin */
   if (sub !== undefined && !signinSame(c.sub, sub)) return { ok: false, reason: "signin-other" }; /* plant:renew-sub */

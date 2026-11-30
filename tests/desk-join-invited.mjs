@@ -146,7 +146,8 @@ CASES.join = async () => {
     && verify(bytes, b.sig) && !!b2 && Object.keys(b2).join() === "kind,key,licence,lead,t,sig" && verify(bytes2, b2.sig)
     && S.signinJoinBody(inv[0], "nothex", NOW, sign) === null && S.signinJoinBody(inv[0], DESK, NOW, () => "") === null
     && sent && !other && S.posted.length === 1 && S.posted[0].url === "https://etiuda.dev/licence/v1/ask" && JSON.stringify(S.posted[0].body) === JSON.stringify(b)
-    && said.join() === "accepted,waiting,refused,refused,unreached,refused";
+    /* The last, the service's stale (this computer's clock out), was read "refused"; it is its own reason, the invitation kept (dji4). */
+    && said.join() === "accepted,waiting,refused,refused,unreached,stale";
 };
 /* dji4, the shell's half: a Join answered "waiting" takes the invitation off the list and keeps whom it waits on, beside the leads the
    answer named; one answered "accepted" or refused takes it off and waits on nobody; one unreached keeps the list as it was. The wait is
@@ -154,9 +155,10 @@ CASES.join = async () => {
 CASES.settle = () => {
   const S = shellOf(), inv = S.signinInvitedOf(ANSWER_INVITED), held = { invited: inv, asked: [] };
   const w = S.signinJoinSettle(held, 1, "waiting"), a = S.signinJoinSettle(held, 0, "accepted"), r = S.signinJoinSettle(held, 0, "refused"), u = S.signinJoinSettle(held, 0, "unreached");
+  const c = S.signinJoinSettle(held, 0, "stale");
   return w.invited.length === 1 && w.invited[0].licence === LICENCE && w.joinWait === "Bruno" && w.asked.join() === "Bruno"
     && a.invited.length === 1 && a.invited[0].lead.name === "Bruno" && !a.joinWait && r.invited.length === 1 && !r.joinWait
-    && u.invited.length === 2 && held.invited.length === 2
+    && u.invited.length === 2 && c.invited.length === 2 && held.invited.length === 2
     && S.signinJoinWaitKept({ joinWait: "Bruno" }, { asked: ["Bruno"] }) === "Bruno" && S.signinJoinWaitKept({ joinWait: "Bruno" }, { asked: [] }) === ""
     && S.signinJoinWaitKept({}, { asked: ["Bruno"] }) === "";
 };
@@ -506,9 +508,10 @@ if (!PLANTS_OFF && !sliced) {
   }
   await plantPage("djp9", ["invited: signedIn ? signinInvitedRead(o.invited) : [], /* plant:read-invited */", "invited: [],"], "pageInvited", "read-invited cut: no invitation would be drawn");
   await plantPage("djp10", ["if(d.invited && d.invited.length) h+=signinInvitedHtml(d.invited, d.joinSaid); /* plant:panel-invited */", ""], "pageInvited", "panel-invited cut: the panel would draw no Join");
-  await plantPage("djp11", ["return signinCall(\"signinJoin\", n).then(r=>{ signinJoinRefused=!!(r && r.refused); signinChanged(signinNow(), false); return r; }); /* plant:join-act */",
+  /* djp11 and djp12 anchors were "signinJoinRefused=!!(r && r.refused)"; the refusal now keeps its kind, the clock's "stale" among them. */
+  await plantPage("djp11", ["return signinCall(\"signinJoin\", n).then(r=>{ signinJoinRefused=r && r.refused ? String(r.refused) : false; signinChanged(signinNow(), false); return r; }); /* plant:join-act */",
     "return Promise.resolve(null);"], "pagePress", "join-act cut: a press would ask the shell nothing");
-  await plantPage("djp12", ["signinJoinRefused=!!(r && r.refused);", "signinJoinRefused=false;"], "pagePress", "the refusal unsaid: a refused Join would look like nothing happened");
+  await plantPage("djp12", ["signinJoinRefused=r && r.refused ? String(r.refused) : false;", "signinJoinRefused=false;"], "pagePress", "the refusal unsaid: a refused Join would look like nothing happened");
   await plantPage("djp13", ["const waitingOnLead=!!(v.askLead || signinNoSeat(v) || v.joinWait); /* B-3a feeds this */ /* plant:door-waiting-noseat */",
     "const waitingOnLead=!!(v.askLead || signinNoSeat(v)); /* B-3a feeds this */ /* plant:door-waiting-noseat */"], "pageWait", "door-waiting without the Join's wait: the door would not wait on the lead");
   await plantPage("djp14", ["if(v.joinWait && !signinSeatTaken(ds)) return {moment:\"joinwait\", ident, say:signinJoinWaitWords(v), acts:[{act:\"check\", label:t(\"Check now\")}, acct]}; /* plant:joinwait-moment */", ""],

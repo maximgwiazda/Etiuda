@@ -6359,7 +6359,7 @@ if (!PLANTS_OFF) {
   await plant("dsp6g", ["if (!got.ok && got.reason === \"signin-refused\" && res.status >= 400 && res.status < 500 && res.status !== 429) got = { ok: false, reason: \"signin-expired\" }; /* plant:refresh-4xx-lost */", ""], "renewProviderLost");
   await plant("dsp5k1", ["  const said = { 403: [\"token\", \"signin\", \"no-role\", \"stale\"], 409:", "  const said = { 403: [\"token\", \"signin\", \"no-role\"], 409:"], "clockStale");
   await plant("dsp5k2", ["  if (!inv || said === \"unreached\" || said === \"stale\") return held; /* plant:join-stale-kept */", "  if (!inv || said === \"unreached\") return held;"], "clockStale");
-  await plant("dsp5k3", ["!signinIssuerOk(p, c) || !(Number(c.exp) > Number(c.iat)) /* plant:token-window */", "!signinIssuerOk(p, c) || !(Number(c.exp) * 1000 > now - SIGNIN_SKEW_MS)"], "clockStale");
+  await plant("dsp5k3", ["!signinIssuerOk(p, c) || !(Number(c.exp) > (Number.isFinite(Number(c.iat)) ? Number(c.iat) : 0)) /* plant:token-window */", "!signinIssuerOk(p, c) || !(Number(c.exp) * 1000 > now - SIGNIN_SKEW_MS)"], "clockStale");
   await plant("dsp5k4", ["if (j && j.reason === \"stale\") return \"stale\"; } /* plant:signout-stale */", "}"], "clockStale");
   await plant("dsp23", ["reached: lost ? held.reached : false }), said: got.reason }; /* plant:renew-ask */", "reached: held.reached }), said: got.reason };"], "renewFail");
   const plantWire = async (id, swap, name) => {
