@@ -26,7 +26,7 @@ E.ensureOutputs();
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ENGINE_URL = "file:///" + path.join(ROOT, "engine", "etiuda.html").replace(/\\/g, "/");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 54;   /* before the Catalog & data panels: 40; before their acts lined up: 43; before the first hour's small findings: 45 */
+const EXPECTED = 59;   /* before the Catalog & data panels: 40; before their acts lined up: 43; before the first hour's small findings: 45 */
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -817,6 +817,45 @@ try {
     check(fhClearOk(k), "fh34a Clear local changes is not drawn with no catalog or with nothing changed, and is drawn once a card is starred or edited", k);
   }
   fhPlant("fh34b lifting the Clear row's gate turns fh34a red", "src/modules/manage.js", "if(!localChangesHeld()) clearRow=\"\";", "", fhClearOk, fhClearRun);
+
+  /* fh42: one catalog reads under one name wherever it is named in a load, and a key says in words what it stands for. */
+  const fhNames = async (url, lang) => {
+    const { ctx, page } = await sampleDeskPage(browser, { url, width: 1280, height: 800 });
+    const r = await page.evaluate(async () => {
+      const wait = ms => new Promise(x => setTimeout(x, ms));
+      const c = JSON.parse(JSON.stringify(storedCatalog())); c.id = "fh-other"; c.rev = 3;
+      eOfferCatalog(c, "my-shop.ec", "", true, true);
+      await wait(400);
+      const offer = document.querySelector("#eCatalogOffer .ec-what b");
+      const offerName = offer ? offer.textContent : null;
+      const no = document.getElementById("ecNo"); if (no) no.click();
+      await wait(300);
+      nsSet("CatalogTrust", "none"); nsSet("CatalogFrom", "my-shop.ec"); paintCatNow();
+      openManage();
+      await wait(600);
+      const row = document.querySelector("#mgCatList .ec-row.is-loaded");
+      const bar = ((document.getElementById("catNow") || {}).innerText || "").trim();
+      return {
+        offerName, bar, rowName: row ? (row.querySelector(".ec-title b") || {}).textContent : null,
+        sig: row ? (row.querySelector(".ec-sig") || {}).textContent : null
+      };
+    });
+    await ctx.close();
+    return r;
+  };
+  const fhNameOk = r => r.offerName === "my-shop.ec";
+  const fhSigOk = r => r.sig === "Unsigned";
+  const fhSame = r => r.rowName === r.bar;
+  {
+    const r = await fhNames("", "en");
+    check(fhNameOk(r), "fh42a the offer to load my-shop.ec names it as the file is named, my-shop.ec, as the top bar and the Library name a loaded file", r);
+    check(fhSame(r), "fh42b the top bar and the Library's row name the catalog in use the same way", r);
+    check(fhSigOk(r), "fh42c the Library's row says Unsigned in words beside the key for a catalog with no signature", r);
+  }
+  fhPlant("fh42d putting the stripped name back turns fh42a red", "src/modules/catalog-offer.js", "'<div class=\"ec-what\"><b>'+esc(catalogShownName(String(src.file||\"\"))||t(\"Unnamed catalog\"))+'</b>'",
+    "'<div class=\"ec-what\"><b>'+esc(catalogNameOfFile(String(src.file||\"\"))||t(\"Catalog\"))+'</b>'", fhNameOk, url => fhNames(url, "en"));
+  fhPlant("fh42e putting the lone key back turns fh42c red", "src/modules/catalog-offer.js", "const word=!team ? (state===V2_SIG_NONE ? \"Unsigned\" : \"\")", "const word=!team ? \"\"",
+    fhSigOk, url => fhNames(url, "en"));
 
 
   for (const [label, fn] of domPlants) {

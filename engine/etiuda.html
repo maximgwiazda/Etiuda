@@ -34469,6 +34469,7 @@ What is typed here stays in this browser.`;
     catalogIntentCount: () => catalogIntentCount,
     catalogMacroCount: () => catalogMacroCount,
     catalogNameOfFile: () => catalogNameOfFile,
+    catalogShownName: () => catalogShownName,
     currentCatalog: () => currentCatalog,
     deskBranchHolds: () => deskBranchHolds,
     dropKept: () => dropKept,
@@ -35053,6 +35054,9 @@ What is typed here stays in this browser.`;
   }
   function catalogNameOfFile(file) {
     return String(file || "").replace(/\.(ec|json)$/i, "").trim();
+  }
+  function catalogShownName(file) {
+    return String(file || "").trim();
   }
   function catalogFileName() {
     if (!catalogLoaded() && !storedCatalog()) return "";
@@ -39429,7 +39433,7 @@ What is typed here stays in this browser.`;
     return '<span class="ec-inuse">' + ICON_SUCCESS.replace('class="ic"', 'class="ic ec-tick"') + esc(t("In use")) + "</span>";
   }
   function ecSigHtml(state, print, team) {
-    const word = !team ? "" : state === V2_SIG_VALID ? "Signed by the lead" : state === V2_SIG_NONE ? "Not signed" : "";
+    const word = !team ? state === V2_SIG_NONE ? "Unsigned" : "" : state === V2_SIG_VALID ? "Signed by the lead" : state === V2_SIG_NONE ? "Not signed" : "";
     return '<span class="ec-sig' + (state || word ? "" : " none") + '">' + trustKeyHtml(state || "", print || "") + (word ? '<span class="ec-sigw">' + esc(t(word)) + "</span>" : "") + "</span>";
   }
   function ecFileNameHtml(name, isFile) {
@@ -39761,7 +39765,7 @@ What is typed here stays in this browser.`;
   }
   function lookAtDesk(f, files, held) {
     const base = deskBase(f, files, held);
-    const name = shownCatalogName(catalogNameOfFile(!base ? f.name : base.held ? catalogFileName() : base.file.name));
+    const name = shownCatalogName(catalogShownName(!base ? f.name : base.held ? catalogFileName() : base.file.name));
     openDeskLook(f, base, name, () => {
       closeModal();
       hooks.openManage();
@@ -39861,7 +39865,7 @@ What is typed here stays in this browser.`;
        another taken up, which the question asks and no sentence beneath it can improve on. The
        two editions of ONE catalog keep their sentence: what is at stake there is what happens to
        this desk's own work, which the screen cannot show. */
-    '<h3 id="ecTitle">' + esc(t(olderSure || older ? "Older catalog file found" : updating && !plain ? "Updated catalog file found" : replacing ? "Replace catalog?" : "Load catalog file?")) + "</h3>" + (olderSure ? '<p class="ec-warn">' + esc(t("This edition is older than the one in use on this desk, so some of its replies may be out of date.")) + "</p>" : olderSaid ? '<p class="ec-warn">' + esc(t("By its own edition number, this file is older than the catalog in use on this desk.")) + "</p>" : "") + (updating && !olderSure && !plain ? '<p class="ec-sub">' + esc(t(older ? "This file is an earlier edition than the one loaded now." : "This catalog has changed since it was loaded.")) + "</p>" : "") + '<div class="ec-what"><b>' + esc(catalogNameOfFile(String(src.file || "")) || t("Catalog")) + "</b>" + offerEditionHtml(editionNameOf(c)) + (updating && editionLabel(editionNameOf(active)) && editionLabel(editionNameOf(active)) !== editionLabel(editionNameOf(c)) ? '<div class="ec-counts">' + esc(editionSaid(editionNameOf(active), t("You have rev {R}."), t("You have {E}."))) + "</div>" : "") + (changeHtml ? "" : '<div class="ec-counts">' + catalogCountsLine(
+    '<h3 id="ecTitle">' + esc(t(olderSure || older ? "Older catalog file found" : updating && !plain ? "Updated catalog file found" : replacing ? "Replace catalog?" : "Load catalog file?")) + "</h3>" + (olderSure ? '<p class="ec-warn">' + esc(t("This edition is older than the one in use on this desk, so some of its replies may be out of date.")) + "</p>" : olderSaid ? '<p class="ec-warn">' + esc(t("By its own edition number, this file is older than the catalog in use on this desk.")) + "</p>" : "") + (updating && !olderSure && !plain ? '<p class="ec-sub">' + esc(t(older ? "This file is an earlier edition than the one loaded now." : "This catalog has changed since it was loaded.")) + "</p>" : "") + '<div class="ec-what"><b>' + esc(catalogShownName(String(src.file || "")) || t("Unnamed catalog")) + "</b>" + offerEditionHtml(editionNameOf(c)) + (updating && editionLabel(editionNameOf(active)) && editionLabel(editionNameOf(active)) !== editionLabel(editionNameOf(c)) ? '<div class="ec-counts">' + esc(editionSaid(editionNameOf(active), t("You have rev {R}."), t("You have {E}."))) + "</div>" : "") + (changeHtml ? "" : '<div class="ec-counts">' + catalogCountsLine(
       "{CARDS} · {MACROS} · {INTENTS} · {CATEGORIES}",
       n,
       catalogMacroCount(c),
@@ -39888,7 +39892,7 @@ What is typed here stays in this browser.`;
             const print = trustPrint(c);
             const matchLead = tLeads.find((l) => l && l.print === print);
             const leadName = matchLead && matchLead.lead || tLeads[0] && tLeads[0].lead || "";
-            const catName = catalogNameOfFile(String(src && src.file || "")) || t("Catalog");
+            const catName = catalogShownName(src && src.file || "") || t("Unnamed catalog");
             const ed2 = editionNameOf(c);
             const edStr = c.edition != null && c.edition !== "" ? String(c.edition) : String(ed2.e || "");
             const title = leadName ? t("{LEAD} published a new edition").split("{LEAD}").join(leadName) : t("The team's lead published a new edition");
@@ -39985,7 +39989,7 @@ What is typed here stays in this browser.`;
         held: active,
         changes,
         ed: editionNameOf(c),
-        name: catalogNameOfFile(String(src.file || "")) || t("Catalog"),
+        name: catalogShownName(src.file || "") || t("Unnamed catalog"),
         keep: answer("#ecNo"),
         load: answer("#ecYes"),
         taken: () => repaintEditionRows(wrap, c, active, changes),
@@ -40295,7 +40299,7 @@ What is typed here stays in this browser.`;
       return false;
     }
     paintCatalogList();
-    const name = catalogNameOfFile(r.from);
+    const name = catalogShownName(r.from);
     const said = name ? t("{TITLE} is off the list; its file is untouched.").split("{TITLE}").join(name) : t("Removed from the list; the file is untouched.");
     offerUndo(said, () => {
       if (!putKept(r)) {
@@ -40370,7 +40374,7 @@ What is typed here stays in this browser.`;
           const key = f.id || f.name;
           if (key && !listingNotified.has(key)) {
             listingNotified.add(key);
-            const catName = catalogNameOfFile(f.name);
+            const catName = catalogShownName(f.name);
             const title = leadName ? t("A new catalog from {LEAD}").split("{LEAD}").join(leadName) : t("A new catalog from the team's lead");
             const body = t("{CATALOG} is in the Library, ready to open.").split("{CATALOG}").join(catName);
             eNotify({ title, body, target: "library" });
