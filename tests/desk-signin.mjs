@@ -6467,8 +6467,9 @@ if (!PLANTS_OFF) {
   await plant("dsp53", ["/^http:\\/\\/127\\.0\\.0\\.1:([0-9]{1,5})", "/^http:\\/\\/[a-z0-9.]+:([0-9]{1,5})"], "labRead");
   await plant("dsp54", ["|| !(d.root === undefined || /^[0-9a-f]{64}$/.test(String(d.root)))) return null; /* plant:lab-shape */", ") return null;"], "labRead");
   await plant("dsp59", ["if (d.keyId !== \"studio-\" + crypto.createHash(\"sha256\").update(Buffer.from(d.lead, \"hex\")).digest(\"hex\").slice(0, 16)) return []; /* plant:door-key-id */", ""], "doorsRead");
-  await plant("dsp60", ["return Object.assign({ ok: true, code: String(j.code), cert: j.certificate, doors: signed ? doors : [], doorsSig: signed ? String(j.doorsSig) : \"\", askLead, storeOffer }, signinManagedOf(j), words); /* plant:door-read */",
-    "return Object.assign({ ok: true, code: String(j.code), cert: j.certificate, doors: [], doorsSig: \"\", askLead, storeOffer }, signinManagedOf(j), words);"], "doorsRead");
+  /* was: the line ended at words); the computers count rides after them */
+  await plant("dsp60", ["return Object.assign({ ok: true, code: String(j.code), cert: j.certificate, doors: signed ? doors : [], doorsSig: signed ? String(j.doorsSig) : \"\", askLead, storeOffer }, signinManagedOf(j), words, computers ? { computers } : {}); /* plant:door-read */",
+    "return Object.assign({ ok: true, code: String(j.code), cert: j.certificate, doors: [], doorsSig: \"\", askLead, storeOffer }, signinManagedOf(j), words, computers ? { computers } : {});"], "doorsRead");
   await plant("dsp61", ["doors: ans.cert ? (ans.doors || []) : [],", "doors: ans.doors || [],"], "doorsKept");
   await plantWire("dsp62", ["|| !(held.cert.until > now) || pinnedLead() || teamJoin) return []; /* plant:door-shown */", ") return [];"], "doorJoin");
   await plantWire("dsp63", ["if (!d || !me) return Object.assign({}, joinView(), { refused: \"door\" }); /* plant:door-join-offered */", "if (!me) return joinView();"], "doorJoin");
@@ -6837,8 +6838,9 @@ if (!PLANTS_OFF) {
   await plantPage("dsfep8", ["  else if(!works && v.signedIn && v.freed>0) state=\"freed\"; /* plant:door-state-freed */", ""], "freedDoor");
   await plantPage("dsfep9", ["  if(ds.state===\"freed\") return [t(\"This account's seat on the team has been taken back.\"), /* plant:door-lines-freed */", "  if(false) return [t(\"This account's seat on the team has been taken back.\"),"], "freedDoor");
   await plantPage("dsfep10", ["|| ds.state===\"freed\") return doorLaterHtml(v, ds); /* plant:door-later-freed */", ") return doorLaterHtml(v, ds);"], "freedDoor");
-  await plantPage("dsfep13", ["  if(!checkFilled && !freed) quiet.push(doorTextPress(t(\"Check now\"), \"check\")); /* plant:door-freed-nocheck */", "  if(!checkFilled) quiet.push(doorTextPress(t(\"Check now\"), \"check\"));"], "freedDoor");
-  await plantPage("dsfep11", ["  quiet.push(doorTextPress(freed ? t(\"Sign in again\") : t(\"Use another account\"), \"another\")); /* plant:door-freed-again */", "  quiet.push(doorTextPress(t(\"Use another account\"), \"another\"));"], "freedDoor");
+  /* was: Check now among the quiet presses, and the quiet list pushed a press at a time; the designed door puts Check now beside Buy a licence. */
+  await plantPage("dsfep13", ["    if(!checkFilled && !freed) acts+=doorPress(t(\"Check now\"), !buyOffered(), \"check\"); /* plant:door-freed-nocheck */", "    if(!checkFilled) acts+=doorPress(t(\"Check now\"), !buyOffered(), \"check\");"], "freedDoor");
+  await plantPage("dsfep11", ["[doorTextPress(freed ? t(\"Sign in again\") : t(\"Use another account\"), \"another\"),", "[doorTextPress(t(\"Use another account\"), \"another\"),"], "freedDoor");
   await plantPage("dsfep12", ["  if(v.freed>0 && deskDoorState(v).state===\"freed\"){", "  if(false){"], "freedDoor");
   const gated = MAIN.replace("function writeBranch(stem, text) {\n", "function writeBranch(stem, text) {\n  if (!signinView().signedIn) return { ok: false };\n");
   check(gated !== MAIN && outsideNames(gated).slice().sort().join() !== expectOutside.slice().sort().join(),
