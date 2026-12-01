@@ -145,6 +145,7 @@ const QUESTIONS = [
     return { name: "loose-drop", bub: "#eLoose", ctl: "#catNow" };
   }],
   ["Clear local changes?", () => {
+    { const id = document.querySelector("#list .card[data-id]").dataset.id; if (!isFavourite(id)) toggleFavourite(id); } /* a star is a change, which is what puts Clear local changes in the Library */
     openManage();
     document.getElementById("mgWipe").click();
     return { name: "clear", bub: "#eClearAsk", ctl: "#mgWipe" };
@@ -327,6 +328,7 @@ const UNDOS = [
     return { name: "shortcuts-reset", bub: "#eUndo", ctl: "#setResetKeys" };
   }],
   ["Local changes cleared", async () => {
+    { const id = document.querySelector("#list .card[data-id]").dataset.id; if (!isFavourite(id)) toggleFavourite(id); } /* a star is a change, which is what puts Clear local changes in the Library */
     openManage();
     const sec = document.querySelector('button[data-lm="data"]'); if (sec) sec.click();
     await new Promise(r => setTimeout(r, 300));
@@ -455,7 +457,7 @@ const SHAPES = [
   ["Close Etiuda?", () => { document.body.classList.add("e-host"); document.getElementById("pax").value = "A traveller";
     document.getElementById("pax").dispatchEvent(new Event("input", { bubbles: true })); askClose(() => {}); return { bub: "#eCloseAsk", out: "eCloseStay" }; }],
   ["loading over one's own cards", () => { askLoose(() => {}); return { bub: "#eLoose", out: "eLooseExport" }; }],
-  ["Clear local changes?", () => { openManage(); document.getElementById("mgWipe").click(); return { bub: "#eClearAsk", out: "eClearStay" }; }],
+  ["Clear local changes?", () => { { const id = document.querySelector("#list .card[data-id]").dataset.id; if (!isFavourite(id)) toggleFavourite(id); } openManage(); document.getElementById("mgWipe").click(); return { bub: "#eClearAsk", out: "eClearStay" }; }],
   ["the reset left unfinished", () => { openUnfinishedReset({ paths: ["a folder"] }); return { bub: "#eResetAsk", out: "mtResetStop" }; }],
 ];
 async function runShapes(page, theme, bad) {

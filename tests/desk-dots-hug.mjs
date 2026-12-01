@@ -699,7 +699,8 @@ try {
   };
   const wantSettingsPl = plKey("Settings");
   const wantCreatedByPl = plKey("Created by");
-  const wantPersonalPl = plKey("· free for personal use");
+  /* MOVED: the footer ends at the licence name, so the Polish table is read for that and for the credit. Was: the credit and "· free for personal use". */
+  const wantLicencePl = plKey("Etiuda Source-Available Licence 1.0");
   const pLang = await boot(browser, urlFull, "light", "en", true, { width: 560, height: 850 });
   await pLang.evaluate(() => window.openScreenTab("settings"));
   await pLang.waitForSelector("#setUiLang", { timeout: 10000 });
@@ -709,17 +710,17 @@ try {
     sel.dispatchEvent(new Event("change", { bubbles: true }));
   });
   await sleep(300);
-  const plCheck = await pLang.evaluate((want, createdPl, persPl) => {
+  const plCheck = await pLang.evaluate((want, createdPl, licencePl) => {
     const h2 = document.querySelector("#screenHost .sx-page h2");
     const got = h2 ? h2.textContent.trim() : "";
     const ft = document.querySelector("footer");
     const ftTxt = ft ? ft.textContent : "";
     return {
       h2MatchesTable: !!want && got === want,
-      footerMatchesTable: !!(createdPl && persPl && ftTxt.includes(createdPl) && ftTxt.includes(persPl)),
+      footerMatchesTable: !!(createdPl && licencePl && ftTxt.includes(createdPl) && ftTxt.includes(licencePl)),
       got, want
     };
-  }, wantSettingsPl, wantCreatedByPl, wantPersonalPl);
+  }, wantSettingsPl, wantCreatedByPl, wantLicencePl);
   const resPlAfterSwitch = await auditGround(pLang, "settings-after-en-to-pl");
   await pLang.evaluate(() => {
     const sel = document.getElementById("setUiLang");

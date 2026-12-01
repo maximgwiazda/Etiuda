@@ -2138,7 +2138,7 @@ const t0 = Date.now();
   });
   check(offer2.shown && offer2.h2 === HEAD_REPLACE[offer2.lang] && offer2.subs.length === 1
         && offer2.subs[0].indexOf("second.ec") > -1 && offer2.acts === 2
-        && offer2.name === "second" && offer2.focus && offer2.gone,
+        && offer2.name === "second.ec" /* was "second": the offer names a catalog by its file, extension and all, as the top bar and the Library do */ && offer2.focus && offer2.gone,
     "a different catalog offered over the loaded one asks " + JSON.stringify(offer2.h2)
     + " in " + offer2.lang + " and says nothing else: " + offer2.subs.length
     + " paragraph(s) under it, " + JSON.stringify(offer2.subs) + ", the catalog named "
@@ -2940,7 +2940,7 @@ const t0 = Date.now();
     await wait(300);
     return { held: true, first, n: offers.length, names, said, accepted, left: document.querySelectorAll("#eCatalogOffer").length };
   });
-  check(picked.held && picked.first === 1 && picked.n === 1 && picked.names[0] === "picked" && !picked.said
+  check(picked.held && picked.first === 1 && picked.n === 1 && picked.names[0] === "picked.ec" /* was "picked": the file named whole */ && !picked.said
         && picked.accepted === 0 && picked.left === 0,
     "shell-2 a catalog picked while a found one's bubble stands is asked about in its place, with no word that it"
     + " matches the loaded one: " + JSON.stringify(picked));

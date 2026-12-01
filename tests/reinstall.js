@@ -972,7 +972,7 @@ let newKey = "", lnkSm = "", lnkDt = "";
   const takenRows = await LIB_ROWS(s2.p);
   await s2.stop();
   check(listing(DOCS_ETIUDA).join(",") === "desk-notes.ec," + SAMPLE
-        && samePath(takenRead, deskEc) && takenOffer === "desk-notes",
+        && samePath(takenRead, deskEc) && takenOffer === "desk-notes.ec" /* was "desk-notes": the file named whole */,
     "1h a first run whose Documents\\Etiuda ALREADY holds a catalog gives the sample beside it and does"
     + " not open it: the folder holds " + JSON.stringify(listing(DOCS_ETIUDA))
     + ", the file the shell read is " + JSON.stringify(takenRead) + " and the catalog offered is "

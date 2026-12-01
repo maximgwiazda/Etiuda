@@ -284,7 +284,7 @@ function pickAsk(id,vi,other){
     copy(fill(ps[vi],m,0,l), copiedToastMsg(m,l,vi,ps.length), cardCommits(m));
     bumpUseCount(m.id,l,vi);
     eNoteRecent(m.id,vi);
-  },null);
+  },null,m);
   return {asked:true};
 }
 function pickDeskPax(val){
