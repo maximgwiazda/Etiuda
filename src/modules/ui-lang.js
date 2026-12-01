@@ -1502,7 +1502,7 @@ UI_STRINGS.pl={
   "This computer's clock is more than five minutes out. Set it right, then try again.":"Zegar tego komputera różni się o ponad pięć minut. Należy go ustawić i spróbować ponownie.",
   "Your organisation has not assigned this account an Etiuda role, so it cannot sign in here.":"Organizacja nie przypisała temu kontu roli Etiudy, więc nie może się ono tu zalogować.",
   "Your IT department can assign one.":"Rolę może przypisać dział IT organizacji.",
-  "Signed in, but your organisation's licence has no free place right now. This account comes in by itself as soon as one is free; nothing is needed here.":"Logowanie się powiodło, ale licencja organizacji nie ma teraz wolnego miejsca. To konto samo dołączy, gdy tylko któreś się zwolni; tutaj nie trzeba nic robić.",
+  "Signed in, but your organisation's licence has no free place right now. This account comes in by itself as soon as one is free.":"Zalogowano, ale licencja organizacji nie ma teraz wolnego miejsca. To konto dołączy samo, gdy tylko któreś się zwolni.",
   "Etiuda stopped on {DATE}: {WHY}. A licence, a purchase or a team leader's invitation starts it again.":"Etiuda zatrzymała się dnia {DATE}: {WHY}. Uruchomi ją ponownie licencja, zakup albo zaproszenie od lidera zespołu.",
   "The licence for this account ended on {DATE}. A purchase or a team leader's invitation brings Etiuda back.":"Licencja tego konta wygasła dnia {DATE}. Etiudę przywróci zakup albo zaproszenie od lidera zespołu.",
   "Buy a licence":"Kup licencję",

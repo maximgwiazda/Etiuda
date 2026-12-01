@@ -381,7 +381,7 @@ function accountGivesTile(v, ds){
   const label=t("Etiuda on this computer");
   const managed=signinManaged(v) || v.licenceManaged;
   if(signinNoSeat(v)) return row("seat","app",label,managed
-    ? t("Signed in, but your organisation's licence has no free place right now. This account comes in by itself as soon as one is free; nothing is needed here.")
+    ? t("Signed in, but your organisation's licence has no free place right now. This account comes in by itself as soon as one is free.")
     : t("Signed in. This account comes in by itself as soon as a place on the licence is free."),"");
   if(ds.state==="ended"){ const r=row("seat","app",label,join(deskDoorLines(ds)),""); r.dot=true; return r; } /* plant:account-seat-dot */
   if(ds.state==="working"){ /* plant:account-seat-state */

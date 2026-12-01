@@ -603,7 +603,7 @@ async function run() {
       && /ipcMain\.on\("etiuda:tray-bubble-set"/.test(mainText) && /ipcMain\.on\("etiuda:tray-bubble-state"/.test(mainText),
       "tb11 Settings, General has the row Say so at the first close (On or Off) in both languages, wired through the preload to the place file");
     const wordsEn = ["Its shortcut still works and the team's updates still arrive. To quit, right-click its icon here and choose Quit Etiuda.", "Don't show again"];
-    const wordsPl = ["Skrót nadal działa, a aktualizacje od zespołu wciąż docierają. Aby zamknąć program, wystarczy kliknąć tę ikonę prawym przyciskiem i wybrać Zakończ Etiudę.", "Nie pokazuj więcej"];
+    const wordsPl = ["Skrót nadal działa, a aktualizacje od zespołu wciąż docierają. Aby zamknąć program, należy kliknąć tę ikonę prawym przyciskiem i wybrać Zakończ Etiudę.", "Nie pokazuj więcej"];
     check(wordsEn.every(w => mainText.includes('"' + w + '"')) && wordsPl.every(w => mainText.includes('"' + w + '"')),
       "tb12 the bubble's body and its quiet button are the copywriter's words, English and Polish");
 
