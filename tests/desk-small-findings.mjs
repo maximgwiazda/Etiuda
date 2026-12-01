@@ -26,7 +26,7 @@ E.ensureOutputs();
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ENGINE_URL = "file:///" + path.join(ROOT, "engine", "etiuda.html").replace(/\\/g, "/");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 52;   /* before the Catalog & data panels: 40; before their acts lined up: 43; before the first hour's small findings: 45 */
+const EXPECTED = 54;   /* before the Catalog & data panels: 40; before their acts lined up: 43; before the first hour's small findings: 45 */
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -798,6 +798,25 @@ try {
     r => fhBodyOk(r), url => fhEmptyLib(url, "en", "light"));
   fhPlant("fh23g lifting the open-section's empty-desk return turns fh23c red", "src/modules/manage.js", "if(!libHasCatalog()) return \"data\";", "",
     r => fhOpenOk(r), url => fhEjected(url));
+
+  /* fh34: Clear local changes stands in the Library only while the desk holds something it would clear. */
+  const fhClear = async (url, how) => {
+    const { ctx, page } = how === "none" ? await launchDeskPage(browser, { url, width: 1280, height: 800 }) : await sampleDeskPage(browser, { url, width: 1280, height: 800 });
+    if (how === "star") await page.evaluate(() => { toggleFavourite(document.querySelector("#list .card[data-id]").dataset.id); });
+    if (how === "edit") await page.evaluate(() => { const id = document.querySelector("#list .card[data-id]").dataset.id; putOverride(id, { t: "A title of my own" }); savePack(); });
+    await page.evaluate(() => { openManage(); });
+    await sleep(500);
+    const r = await page.evaluate(() => ({ wipe: !!document.querySelector("#screenHost #mgWipe"), held: typeof localChangesHeld === "function" ? localChangesHeld() : null }));
+    await ctx.close();
+    return r;
+  };
+  const fhClearOk = k => (k.none.wipe === false && k.fresh.wipe === false && k.star.wipe === true && k.edit.wipe === true);
+  const fhClearRun = async url => ({ none: await fhClear(url, "none"), fresh: await fhClear(url, "fresh"), star: await fhClear(url, "star"), edit: await fhClear(url, "edit") });
+  {
+    const k = await fhClearRun("");
+    check(fhClearOk(k), "fh34a Clear local changes is not drawn with no catalog or with nothing changed, and is drawn once a card is starred or edited", k);
+  }
+  fhPlant("fh34b lifting the Clear row's gate turns fh34a red", "src/modules/manage.js", "if(!localChangesHeld()) clearRow=\"\";", "", fhClearOk, fhClearRun);
 
 
   for (const [label, fn] of domPlants) {

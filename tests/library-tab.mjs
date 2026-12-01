@@ -812,6 +812,8 @@ await checkAsync("L17 the Library has no footer, and Catalog and data holds Load
   const picked = [];
   window.E_HOST.pickCatalogFile = () => { picked.push(1); return Promise.resolve(null); };
   window.E_HOST.teamJoin = () => ({});
+  /* A star is a change: Clear local changes is drawn only while the desk holds one (the first hour, finding 34). Put back below. */
+  PK.pack.favourites.push("c-warm"); PK.savePack();
   try {
     MG.openManage();
     host().querySelector('.sx-sec[data-lm="data"]').click();
@@ -839,6 +841,7 @@ await checkAsync("L17 the Library has no footer, and Catalog and data holds Load
     return !footer && rows.join() === "load,history,clear" && homes && loads && joins && asks && history
       || JSON.stringify({ footer, rows, homes, loads, joins, asks, history });
   } finally {
+    PK.pack.favourites = PK.pack.favourites.filter(x => x !== "c-warm"); PK.savePack();
     delete window.E_HOST.pickCatalogFile;
     delete window.E_HOST.teamJoin;
     doc.querySelectorAll('[data-join="hide"]').forEach(b => b.click());

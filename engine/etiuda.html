@@ -38585,7 +38585,8 @@ What is typed here stays in this browser.`;
     bringBackCleared: () => bringBackCleared,
     clearLocalMemory: () => clearLocalMemory,
     clearedHeld: () => clearedHeld,
-    ejectCatalog: () => ejectCatalog
+    ejectCatalog: () => ejectCatalog,
+    localChangesHeld: () => localChangesHeld
   });
   function catalogKeep() {
     return [E_CATALOG_STORE, E_CATALOG_KEY, nsKey("Sample"), nsKey("DeskMark"), nsKey("CatalogTrust"), nsKey("CatalogSigner"), nsKey("CatalogSignerPub"), nsKey("CatalogFrom")];
@@ -38605,6 +38606,21 @@ What is typed here stays in this browser.`;
       if (k in p) o[k] = p[k];
     });
     return JSON.stringify(o);
+  }
+  function localChangesHeld() {
+    const filled = (v) => v != null && v !== "" && !(Array.isArray(v) && !v.length) && !(typeof v === "object" && !Array.isArray(v) && !Object.keys(v).length);
+    const holds = (raw, keep) => {
+      if (raw == null) return false;
+      let v = null;
+      try {
+        v = JSON.parse(raw);
+      } catch (e) {
+        return true;
+      }
+      if (keep && v && typeof v === "object" && !Array.isArray(v)) return Object.keys(v).some((k) => keep.indexOf(k) < 0 && filled(v[k]));
+      return filled(v);
+    };
+    return [E_NS].concat(eLayers()).some((ns) => LAYER_KEYS.some((n) => CLEAR_KEEP_LAYER.indexOf(n) < 0 && n !== "CatOrder" && n !== "IntentOrder" && holds(lsGet(ns + n), n === "Pack" ? CLEAR_KEEP_PACK : null)));
   }
   function keepKeys(keys) {
     try {
@@ -42429,6 +42445,21 @@ What is typed here stays in this browser.`;
     return '<div class="set-row" data-row="' + esc(key) + '">' + lmIcon(icon) + '<div class="set-label">' + esc(title) + "<small>" + esc(hint) + '</small></div><div class="set-ctl">' + ctl + "</div></div>";
   }
   function libraryActionsHtml() {
+    let clearRow = libraryActRow(
+      "clear",
+      "delete",
+      t("Clear local changes"),
+      t("Removes every change made to the content on this computer, so the catalog reads as delivered."),
+      '<button type="button" class="btn danger" id="mgWipe">' + esc(t("Clear local changes")) + "</button>"
+    );
+    if (!localChangesHeld()) clearRow = "";
+    if (clearedHeld()) clearRow = libraryActRow(
+      "clear",
+      "delete",
+      t("Bring back local changes"),
+      t("These changes stay on this desk until Etiuda closes; when it opens again, the catalog is as delivered."),
+      '<button type="button" class="btn" id="mgBring">' + esc(t("Bring back local changes")) + "</button>"
+    );
     return '<div class="mg-data-acts">' + libraryActRow(
       "load",
       "data",
@@ -42441,19 +42472,7 @@ What is typed here stays in this browser.`;
       t("Saved copies"),
       t("Each catalog file this desk opens or saves leaves a copy here, kept for 30 days."),
       '<button type="button" class="btn" id="mgHistory">' + esc(t("Saved copies…")) + "</button>"
-    ) : "") + (clearedHeld() ? libraryActRow(
-      "clear",
-      "delete",
-      t("Bring back local changes"),
-      t("These changes stay on this desk until Etiuda closes; when it opens again, the catalog is as delivered."),
-      '<button type="button" class="btn" id="mgBring">' + esc(t("Bring back local changes")) + "</button>"
-    ) : libraryActRow(
-      "clear",
-      "delete",
-      t("Clear local changes"),
-      t("Removes every change made to the content on this computer, so the catalog reads as delivered."),
-      '<button type="button" class="btn danger" id="mgWipe">' + esc(t("Clear local changes")) + "</button>"
-    )) + "</div>";
+    ) : "") + clearRow + "</div>";
   }
 
   // src/modules/settings.js

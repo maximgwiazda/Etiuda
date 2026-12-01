@@ -13,7 +13,7 @@ import { markCutText } from "./cut-text.js";
 import { openIntentEditor, openCategoryEditor } from "./editors.js";
 import { ICON_FOLDER, ICON_CHEVRON_R, ICON_EYE_SHUT, ICON_EYE_OPEN, ICON_EDIT, ICON_TRASH, ICON_STAR_ON, ICON_STAR_OFF, ICON_PLUS, ICON_ROLE_ALWAYS } from "./icons.js";
 import { intentNavName } from "./intent-text.js";
-import { askClearLocal, bringBackCleared, clearedHeld } from "./local-memory.js";
+import { askClearLocal, bringBackCleared, clearedHeld, localChangesHeld } from "./local-memory.js";
 import { mgReduceMotion, mgPinCard, E_EASE } from "./motion.js";
 import { statsRecentUse } from "./desk-stats.js";
 import { drawIntentRail } from "./rail-list.js";
@@ -2093,17 +2093,18 @@ function libraryActRow(key,icon,title,hint,ctl){
     +'<small>'+esc(hint)+'</small></div><div class="set-ctl">'+ctl+'</div></div>';
 }
 function libraryActionsHtml(){
+  let clearRow=libraryActRow("clear","delete",t("Clear local changes"),t("Removes every change made to the content on this computer, so the catalog reads as delivered."),
+    '<button type="button" class="btn danger" id="mgWipe">'+esc(t("Clear local changes"))+'</button>');
+  if(!localChangesHeld()) clearRow="";
+  if(clearedHeld()) clearRow=libraryActRow("clear","delete",t("Bring back local changes"),
+    t("These changes stay on this desk until Etiuda closes; when it opens again, the catalog is as delivered."),
+    '<button type="button" class="btn" id="mgBring">'+esc(t("Bring back local changes"))+'</button>');
   return '<div class="mg-data-acts">'
     +libraryActRow("load","data",t("Load catalog file"),t("Loads a catalog file from this computer."),
       '<button type="button" class="btn" id="mgImportCatalog" title="Load a catalog file from disk: it is read as data, never executed. It replaces what is loaded now, and nothing on disk changes.">Load catalog file…</button>')
     +(eHasHistory()?libraryActRow("history","refresh",t("Saved copies"),t("Each catalog file this desk opens or saves leaves a copy here, kept for 30 days."),
       '<button type="button" class="btn" id="mgHistory">'+esc(t("Saved copies…"))+'</button>'):'')
-    +(clearedHeld()
-      ? libraryActRow("clear","delete",t("Bring back local changes"),
-        t("These changes stay on this desk until Etiuda closes; when it opens again, the catalog is as delivered."),
-        '<button type="button" class="btn" id="mgBring">'+esc(t("Bring back local changes"))+'</button>')
-      : libraryActRow("clear","delete",t("Clear local changes"),t("Removes every change made to the content on this computer, so the catalog reads as delivered."),
-        '<button type="button" class="btn danger" id="mgWipe">'+esc(t("Clear local changes"))+'</button>'))
+    +clearRow
     +'</div>';
 }
 

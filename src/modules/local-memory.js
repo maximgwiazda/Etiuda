@@ -33,6 +33,20 @@ function packKept(raw,keep){
   keep.forEach(k=>{ if(k in p) o[k]=p[k]; });
   return JSON.stringify(o);
 }
+/* WHETHER A CLEAR WOULD TAKE ANYTHING, read from the same keys it takes: a value that is empty, or a pack holding only what a clear
+   keeps, is no change. Stars and hidden entries are changes, though an export would not carry them. The two order lists are written
+   whole at every start, so they say nothing of a change. */
+function localChangesHeld(){
+  const filled=v=>v!=null && v!=="" && !(Array.isArray(v) && !v.length) && !(typeof v==="object" && !Array.isArray(v) && !Object.keys(v).length);
+  const holds=(raw,keep)=>{
+    if(raw==null) return false;
+    let v=null;
+    try{ v=JSON.parse(raw); }catch(e){ return true; }
+    if(keep && v && typeof v==="object" && !Array.isArray(v)) return Object.keys(v).some(k=>keep.indexOf(k)<0 && filled(v[k]));
+    return filled(v);
+  };
+  return [E_NS].concat(eLayers()).some(ns=>LAYER_KEYS.some(n=>CLEAR_KEEP_LAYER.indexOf(n)<0 && n!=="CatOrder" && n!=="IntentOrder" && holds(lsGet(ns+n), n==="Pack" ? CLEAR_KEEP_PACK : null)));
+}
 /* WHAT AN ACT PUTS DOWN IS KEPT UNTIL ITS UNDO GOES: every key it touches as it stood, and the
    tabs. In memory, since the desk starts again in place and nothing has to cross a reload. What
    the layer in view still owes its keys is written first, so the copy is the whole of it. */
@@ -140,5 +154,6 @@ export {
   bringBackCleared,
   clearLocalMemory,
   clearedHeld,
+  localChangesHeld,
   ejectCatalog
 };
