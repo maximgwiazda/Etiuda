@@ -270,7 +270,7 @@ try {
 
   /* ---- the pure half: the code, the commitment, the request's signature, the opening ------------------------- */
   const h = () => nonce(), base = [TEAM, h(), h(), h(), h(), h()];
-  /* RETIRED, P2 (the six-digit code is gone with the folder join): 15a, "the code is six digits, the same from the same parts, and another for each of the six parts changed alone (team, key, box, lead, the desk's nonce, the lead's)", and 15b, "a malformed team, key or nonce gives no code at all". The shell makes no code now; tests/folder-join-gone.mjs fjg1 holds that no function of the sort is declared. */
+  /* RETIRED, P2 (the six-digit code is gone with the folder join): 15a, "the code is six digits, the same from the same parts, and another for each of the six parts changed alone (team, key, box, lead, the desk's nonce, the lead's)", and 15b, "a malformed team, key or nonce gives no code at all". The shell makes no code now; tests/folder-removed-sweep.mjs holds that the shell names none. */
   const [n1, n2] = [h(), h()];
   check(P.joinCommit(TEAM, base[1], base[2], n1) === P.joinCommit(TEAM, base[1], base[2], n1)
     && P.joinCommit(TEAM, base[1], base[2], n1) !== P.joinCommit(TEAM, base[1], base[2], n2)
@@ -1014,7 +1014,7 @@ try {
     "15aa the page shows the shell's key in four groups of four after Studio's sign, with the two answers, and the agent's \"it matches\" reaches"
     + " the shell as seen: " + grouped);
 
-  /* RETIRED, P2 (no check code is made, typed or kept): 15aw, "a forged invitation, its own code right for its own secret and key and its print opening like the real lead's, fails against the real lead's code at the confirm and at yes, and so does the print's first group; THE CONTROL, the real invitation with that code, is taken", and 15ax, "the check code is written nowhere: not in the share, not in the desk's file or its envelope, not in the log, not in the yes reply, across a read, a yes and a restart". The shell makes no code (tests/folder-join-gone.mjs fjg1 holds that no function of the sort is declared, fjg2 that no refusal is named for one), so there is none to forge or to leave written. */
+  /* RETIRED, P2 (no check code is made, typed or kept): 15aw, "a forged invitation, its own code right for its own secret and key and its print opening like the real lead's, fails against the real lead's code at the confirm and at yes, and so does the print's first group; THE CONTROL, the real invitation with that code, is taken", and 15ax, "the check code is written nowhere: not in the share, not in the desk's file or its envelope, not in the log, not in the yes reply, across a read, a yes and a restart". The shell makes no code (tests/folder-removed-sweep.mjs holds that the shell and the page name none), so there is none to forge or to leave written. */
 
   /* ---- machine policy names the team's folder or its lead: the invitation door is closed --------------------- */
   /* The policy key as reg export writes it, each value a string with its two escapes. Off Windows the shell reads no

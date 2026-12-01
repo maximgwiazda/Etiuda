@@ -1,4 +1,4 @@
-/* BOARD 945 STAGE 3 (a): A SHARED-FOLDER DESK FOLLOWS ITS TEAM TO THE RELAY
+/* BOARD 945 STAGE 3 (a): A DESK ON A RELAY TEAM, ITS TEAM FILE READ FROM THE MIRROR, A RELAY ADDRESS HEEDED ONLY WHERE IT IS KNOWN
  *
  *   node tests/relay-desk-follow.mjs
  *
@@ -19,8 +19,6 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const SELF = fileURLToPath(import.meta.url);
 const ROOT = path.resolve(path.dirname(SELF), "..");
 const nodeRequire = createRequire(import.meta.url);
-const ASIDE_945S3 = nodeRequire("./off-windows.cjs").offWindows("945s3",
-  "the desk reads no Group Policy off Windows, so the policy's folder this leg stubs is never asked for");
 const REAL_CHANNEL = nodeRequire(path.join(ROOT, "shell", "relay", "channel.cjs"));
 
 const BUILTIN_RELAY = "https://etiuda.dev/relay/v1";
@@ -72,19 +70,6 @@ function signAskDoc(doc, lead) {
 }
 
 const noop = () => {};
-function makePolicyExport(folder, leadHex) {
-  const normFolder = folder.replace(/\//g, "\\");
-  const lines = [
-    "Windows Registry Editor Version 5.00",
-    "",
-    "[HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Etiuda]",
-    `"TeamFolder"="${normFolder.replace(/\\/g, "\\\\")}"`,
-    `"LeadKey"="${leadHex}"`,
-    "",
-  ];
-  const utf16 = Buffer.from(lines.join("\r\n"), "utf16le");
-  return Buffer.concat([Buffer.from([0xff, 0xfe]), utf16]);
-}
 
 const inert = new Proxy(function () {}, { get: () => inert, set: () => true, apply: () => undefined });
 
@@ -226,16 +211,12 @@ async function launch(plan) {
   process.env.XDG_CURRENT_DESKTOP = "GNOME";
   const mainSrc = plan.scratchMainSource || fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
 
-  /* reg.exe stood in whole: the policy export this leg plans, and every other reg call answered as a key that is not there, so
+  /* reg.exe stood in whole: every reg call answered as a key that is not there, so
      no read reaches this machine's registry (it passed them through until the test architect's measurement of 2026-11-15).
      Marked as a stand-in, so the shell's guard lets these calls through (tests/reg-stand.cjs). Any other program runs. */
   const realCp = nodeRequire("node:child_process");
   const isReg = (file) => /^reg(\.exe)?$/i.test(path.win32.basename(String(file || "")));
   const regAnswer = (args) => {
-    if (args && args[0] === "export" && args[1] === "HKLM\\SOFTWARE\\Policies\\Etiuda" && plan.policyFolder) {
-      fs.writeFileSync(args[2], makePolicyExport(plan.policyFolder, plan.policyLead || "00".repeat(32)));
-      return null;
-    }
     const e = new Error("ERROR: The system was unable to find the specified registry key or value.");
     e.status = 1; e.code = 1;
     return e;
@@ -341,7 +322,6 @@ async function launch(plan) {
     await new Promise(r => setTimeout(r, 1500));
     rowLater = await rowsNow();
   }
-  const normShared = path.resolve(SHARED);
   const normMirror = path.resolve(MIRROR);
   const mirrorDeskDir = path.join(MIRROR, "desks", ownId);
 
@@ -351,7 +331,6 @@ async function launch(plan) {
   const res = {
     openedDir: openedDirs[openedDirs.length - 1] || "",
     activeWatches: Array.from(activeWatches),
-    sharedWatched: activeWatches.has(normShared),
     mirrorWatched: activeWatches.has(normMirror),
     channelCreated: !!createdChannel,
     channelStarted: !!(createdChannel && createdChannel.started),
@@ -362,17 +341,6 @@ async function launch(plan) {
     rowFirst,
     rowLater,
     mirrorFiles,
-    mirrorMarks: mirrorFiles.reduce((o, f) => {
-      try { const d = JSON.parse(fs.readFileSync(path.join(mirrorDeskDir, f), "utf8")); o[f] = { rev: d.rev, from: d.from }; } catch {}
-      return o;
-    }, {}),
-    mirrorWritable: mirrorFiles.reduce((o, f) => {
-      try { o[f] = (fs.statSync(path.join(mirrorDeskDir, f)).mode & 0o200) !== 0; } catch {}
-      return o;
-    }, {}),
-    branchReachable: mirrorFiles.includes("branch-lamp.ec"),
-    inUseReachable: mirrorFiles.includes("in-use.ec"),
-    answerSurvived: mirrorFiles.includes("catalog-answer.ec"),
     heldBranchReached: plan.holdBranch ? mirrorFiles.includes(plan.holdBranch.stem + ".ec") : false,
     preHeld: !!preWrite && preWrite.held === true,
     said,
@@ -402,7 +370,6 @@ function makeScenario(kind, extra = {}) {
   const lead = keyPair();
   const ownDesk = keyPair();
   const ownBox = boxPair();
-  const stranger = keyPair();
   const teamId = "t-" + crypto.randomBytes(8).toString("hex");
   const rt = crypto.randomBytes(16).toString("hex");
   const teamKey = crypto.randomBytes(32);
@@ -450,10 +417,6 @@ function makeScenario(kind, extra = {}) {
   const relayUrl = extra.url !== undefined ? extra.url : BUILTIN_RELAY;
   movedTeamDoc.channel = { kind: "relay", rt, url: relayUrl };
 
-  if (extra.notOnRoster) {
-    movedTeamDoc.roster = [{ desk: { id: stranger.keyId, key: stranger.public, box: boxPair().public } }];
-  }
-
   const teamDocToWrite = extra.movedAtStart ? movedTeamDoc : initialTeamDoc;
   fs.writeFileSync(path.join(catalogs, "etiuda-team.json"), JSON.stringify(signTeamDoc(teamDocToWrite, lead), null, 2));
 
@@ -488,28 +451,9 @@ function makeScenario(kind, extra = {}) {
     },
   };
 
-  if (extra.policyFolder) {
-    fs.mkdirSync(extra.policyFolder, { recursive: true });
-  }
-
   fs.writeFileSync(path.join(ud, "desk.json"), JSON.stringify(env, null, 2));
 
   const mirror = path.join(ud, "relay", rt);
-
-  /* Files a desk that was on the relay before already holds in the mirror, and the folder's copies beside them. */
-  if (extra.mirrorHolds) {
-    const held = path.join(mirror, "desks", ownDesk.keyId);
-    fs.mkdirSync(held, { recursive: true });
-    for (const [name, doc] of Object.entries(extra.mirrorHolds)) fs.writeFileSync(path.join(held, name), JSON.stringify(doc));
-  }
-  if (extra.folderHolds) {
-    for (const [name, doc] of Object.entries(extra.folderHolds)) fs.writeFileSync(path.join(ownDesksFolder, name), JSON.stringify(doc));
-  }
-  for (const name of extra.readOnly || []) {
-    for (const dir of [ownDesksFolder, path.join(mirror, "desks", ownDesk.keyId)]) {
-      if (fs.existsSync(path.join(dir, name))) fs.chmodSync(path.join(dir, name), 0o444);
-    }
-  }
 
   const heldStem = "branch-lamp-12345678";
   const heldDoc = {
@@ -547,8 +491,6 @@ function makeScenario(kind, extra = {}) {
     triggerTeamMove: true,
     holdBranch: extra.holdBranch !== undefined ? extra.holdBranch : { stem: heldStem, text: JSON.stringify(heldDoc) },
     mirrorTeamAfterHold: extra.memberMirror ? JSON.stringify(signTeamDoc(movedTeamDoc, lead), null, 2) : undefined,
-    policyFolder: extra.policyFolder,
-    policyLead: lead.public,
     shellDir: shell,
   };
 }
@@ -581,12 +523,7 @@ function check(cond, line) {
   if (cond) process.stdout.write("  ok   " + line + "\n");
   else { failed++; process.stdout.write("  FAIL " + line + "\n"); }
 }
-/* A check that held a folder desk following its team to the relay, retired with it: said and not asked, and not counted among the asserted. */
-let retired = 0;
-function retire(cond, line) {
-  retired++;
-  process.stdout.write("  RETIRED " + line + "\n");
-}
+/* RETIRED checks of the folder channel removed (ids 945s1 to 945s15, 945s19 to 945s24 and 998g), the folder channel being gone. */
 function skip(line) {
   skipped++;
   process.stdout.write("  SKIP " + line + "\n");
@@ -606,94 +543,7 @@ async function main() {
     }
   }
 
-  /* Scenario 1: Rostered desk follows folder move to relay (945s1, 945s4, 945s5, 945s6) */
-  const s1 = makeScenario("rostered-follow");
-  // Write the moved team doc into the shared folder before heed
-  fs.writeFileSync(
-    path.join(s1.sharedFolder, "etiuda-team.json"),
-    JSON.stringify(signTeamDoc(s1.movedTeamDoc, s1.lead), null, 2)
-  );
-  const r1 = runScenario(s1);
-
-  /* RETIRED, P4 (a desk holding a folder team no longer follows it to the relay: no folder is read as a team, and a held team says it no longer syncs and a new invitation brings it back): the check holds a folder desk following its team to the relay or declining to, or a plant on that following, and there is no following to hold. It said what its sentence below says. */
-  retire(
-    r1.channelCreated && r1.channelStarted && r1.openedDir === s1.mirrorFolder,
-    "945s1 a rostered desk that pinned the lead from the folder follows: "
-    + JSON.stringify({ created: r1.channelCreated, started: r1.channelStarted, opened: r1.openedDir })
-  );
-
-  /* RETIRED, P4 (a desk holding a folder team no longer follows it to the relay: no folder is read as a team, and a held team says it no longer syncs and a new invitation brings it back): the check holds a folder desk following its team to the relay or declining to, or a plant on that following, and there is no following to hold. It said what its sentence below says. */
-  retire(
-    !r1.sharedWatched && r1.mirrorWatched && r1.openedDir === s1.mirrorFolder,
-    "945s4 on following the folder is no longer watched and catalogFolder() is the mirror: "
-    + JSON.stringify({ sharedWatched: r1.sharedWatched, mirrorWatched: r1.mirrorWatched, opened: r1.openedDir })
-  );
-
-  /* RETIRED, P4 (a desk holding a folder team no longer follows it to the relay: no folder is read as a team, and a held team says it no longer syncs and a new invitation brings it back): the check holds a folder desk following its team to the relay or declining to, or a plant on that following, and there is no following to hold. It said what its sentence below says. */
-  retire(
-    r1.branchReachable && r1.inUseReachable && !r1.heldBranchReached,
-    "945s5 the own branch and in-use reach the mirror, and a held working copy of a catalog the team does not list stays held, since the desk is no sealed member at the relay's mirror (board 974, C5): "
-    + JSON.stringify(r1.mirrorFiles)
-  );
-
-  /* RETIRED, P4 (a desk holding a folder team no longer follows it to the relay: no folder is read as a team, and a held team says it no longer syncs and a new invitation brings it back): the check holds a folder desk following its team to the relay or declining to, or a plant on that following, and there is no following to hold. It said what its sentence below says. */
-  retire(
-    r1.answerSurvived,
-    "945s6 an ask's answer survives the change: answerSurvived=" + r1.answerSurvived
-  );
-
-  /* Scenario 2: A desk not on the roster does not follow (945s2) */
-  const s2 = makeScenario("not-on-roster", { notOnRoster: true });
-  fs.writeFileSync(
-    path.join(s2.sharedFolder, "etiuda-team.json"),
-    JSON.stringify(signTeamDoc(s2.movedTeamDoc, s2.lead), null, 2)
-  );
-  const r2 = runScenario(s2);
-
-  /* RETIRED, P4 (a desk holding a folder team no longer follows it to the relay: no folder is read as a team, and a held team says it no longer syncs and a new invitation brings it back): the check holds a folder desk following its team to the relay or declining to, or a plant on that following, and there is no following to hold. It said what its sentence below says. */
-  retire(
-    !r2.channelCreated && r2.openedDir === s2.sharedFolder,
-    "945s2 a desk not on the roster does not follow: "
-    + JSON.stringify({ created: r2.channelCreated, opened: r2.openedDir })
-  );
-
-  /* Scenario 3: A policy naming a folder does not follow (945s3) */
-  let s3 = null;
-  if (ASIDE_945S3) skip(ASIDE_945S3);
-  else {
-    const policyFolder = path.join(os.tmpdir(), "follow-policy-" + crypto.randomBytes(4).toString("hex"));
-    s3 = makeScenario("policy-folder", { policyFolder });
-    fs.writeFileSync(
-      path.join(s3.sharedFolder, "etiuda-team.json"),
-      JSON.stringify(signTeamDoc(s3.movedTeamDoc, s3.lead), null, 2)
-    );
-    const r3 = runScenario(s3);
-    try { fs.rmSync(policyFolder, { recursive: true, force: true }); } catch {}
-
-    /* RETIRED, P4 (a desk holding a folder team no longer follows it to the relay: no folder is read as a team, and a held team says it no longer syncs and a new invitation brings it back): the check holds a folder desk following its team to the relay or declining to, or a plant on that following, and there is no following to hold. It said what its sentence below says. */
-    retire(
-      !r3.channelCreated && r3.openedDir === policyFolder,
-      "945s3 a policy naming a folder does not follow: "
-      + JSON.stringify({ created: r3.channelCreated, opened: r3.openedDir })
-    );
-  }
-
-  /* Scenario 4: A url other than the built-in relay is not followed (945s7) */
-  const s4 = makeScenario("other-url", { url: "https://other.test/relay/v1" });
-  fs.writeFileSync(
-    path.join(s4.sharedFolder, "etiuda-team.json"),
-    JSON.stringify(signTeamDoc(s4.movedTeamDoc, s4.lead), null, 2)
-  );
-  const r4 = runScenario(s4);
-
-  /* RETIRED, P4 (a desk holding a folder team no longer follows it to the relay: no folder is read as a team, and a held team says it no longer syncs and a new invitation brings it back): the check holds a folder desk following its team to the relay or declining to, or a plant on that following, and there is no following to hold. It said what its sentence below says. */
-  retire(
-    !r4.channelCreated && r4.openedDir === s4.sharedFolder,
-    "945s7 a url other than the built-in relay is not followed: "
-    + JSON.stringify({ created: r4.channelCreated, opened: r4.openedDir })
-  );
-
-  /* Scenario 5: Plants verification in scratch copy (945s8 - 945s12) */
+  /* The plants are lifted in a scratch copy of shell/main.js, never in the file itself. */
   const mainPath = path.join(ROOT, "shell", "main.js");
   const origMain = fs.readFileSync(mainPath, "utf8");
 
@@ -703,134 +553,12 @@ async function main() {
     if (at < 0) return { found: false, turned: false, shaSame: true };
     mutator(lines, at);
     const scratchSrc = lines.join("\n");
-    const sc = customScenario || (() => {
-      const p = makeScenario("rostered-plant");
-      fs.writeFileSync(path.join(p.sharedFolder, "etiuda-team.json"), JSON.stringify(signTeamDoc(p.movedTeamDoc, p.lead), null, 2));
-      return p;
-    })();
+    const sc = customScenario;
     const plan = Object.assign({}, sc, { scratchMainSource: scratchSrc });
     const res = runScenario(plan);
     try { fs.rmSync(sc.lab, { recursive: true, force: true }); } catch {}
     const shaSame = fs.readFileSync(mainPath, "utf8") === origMain;
     return { found: true, res, shaSame, plan };
-  }
-
-  // 945s8: lifting plant:follow-roster turns 945s1 red
-  {
-    const p = testPlant("plant:follow-roster", (lines, at) => {
-      lines[at] = "  /* plant:follow-roster */";
-    });
-    const turned = p.found && (!p.res.channelCreated || p.res.openedDir !== p.plan.mirrorFolder);
-    /* RETIRED, P4 (a desk holding a folder team no longer follows it to the relay: no folder is read as a team, and a held team says it no longer syncs and a new invitation brings it back): the check holds a folder desk following its team to the relay or declining to, or a plant on that following, and there is no following to hold. It said what its sentence below says. */
-    retire(
-      turned && p.shaSame,
-      "945s8 lifting plant:follow-roster turns 945s1 red: turned=" + turned + ", shaSame=" + p.shaSame
-    );
-  }
-
-  // 945s9: lifting plant:follow-copy turns 945s5 red
-  {
-    const p = testPlant("plant:follow-copy", (lines, at) => {
-      lines[at] = "  /* plant:follow-copy */";
-    });
-    const turned = p.found && (!p.res.branchReachable || !p.res.inUseReachable);
-    /* RETIRED, P4 (a desk holding a folder team no longer follows it to the relay: no folder is read as a team, and a held team says it no longer syncs and a new invitation brings it back): the check holds a folder desk following its team to the relay or declining to, or a plant on that following, and there is no following to hold. It said what its sentence below says. */
-    retire(
-      turned && p.shaSame,
-      "945s9 lifting plant:follow-copy turns 945s5 red: turned=" + turned + ", shaSame=" + p.shaSame
-    );
-  }
-
-  // 945s10: lifting plant:follow-folder-changed turns 945s4 red
-  {
-    const p = testPlant("plant:follow-folder-changed", (lines, at) => {
-      lines[at] = "  /* plant:follow-folder-changed */";
-    });
-    const turned = p.found && (p.res.sharedWatched || !p.res.mirrorWatched || p.res.openedDir !== p.plan.mirrorFolder);
-    /* RETIRED, P4 (a desk holding a folder team no longer follows it to the relay: no folder is read as a team, and a held team says it no longer syncs and a new invitation brings it back): the check holds a folder desk following its team to the relay or declining to, or a plant on that following, and there is no following to hold. It said what its sentence below says. */
-    retire(
-      turned && p.shaSame,
-      "945s10 lifting plant:follow-folder-changed turns 945s4 red: turned=" + turned + ", shaSame=" + p.shaSame
-    );
-  }
-
-  // 945s11: lifting plant:follow-ask-keep turns 945s6 red
-  {
-    const p = testPlant("plant:follow-ask-keep", (lines, at) => {
-      lines[at] = "    removeAnswer(); /* plant:follow-ask-keep */";
-    });
-    const turned = p.found && !p.res.answerSurvived;
-    /* RETIRED, P4 (a desk holding a folder team no longer follows it to the relay: no folder is read as a team, and a held team says it no longer syncs and a new invitation brings it back): the check holds a folder desk following its team to the relay or declining to, or a plant on that following, and there is no following to hold. It said what its sentence below says. */
-    retire(
-      turned && p.shaSame,
-      "945s11 lifting plant:follow-ask-keep turns 945s6 red: turned=" + turned + ", shaSame=" + p.shaSame
-    );
-  }
-
-  // 945s12: lifting plant:follow-builtin-url turns 945s7 red
-  {
-    const p = testPlant("plant:follow-builtin-url", (lines, at) => {
-      lines[at] = "  return true; /* plant:follow-builtin-url */";
-    }, (() => {
-      const p = makeScenario("other-url-plant", { url: "https://other.test/relay/v1" });
-      fs.writeFileSync(path.join(p.sharedFolder, "etiuda-team.json"), JSON.stringify(signTeamDoc(p.movedTeamDoc, p.lead), null, 2));
-      return p;
-    })());
-    const turned = p.found && (p.res.channelCreated || p.res.openedDir !== p.plan.sharedFolder);
-    /* RETIRED, P4 (a desk holding a folder team no longer follows it to the relay: no folder is read as a team, and a held team says it no longer syncs and a new invitation brings it back): the check holds a folder desk following its team to the relay or declining to, or a plant on that following, and there is no following to hold. It said what its sentence below says. */
-    retire(
-      turned && p.shaSame,
-      "945s12 lifting plant:follow-builtin-url turns 945s7 red: turned=" + turned + ", shaSame=" + p.shaSame
-    );
-  }
-
-  /* Scenario 6: a desk that was on the relay before keeps the higher rev it holds there (945s13 to 945s15) */
-  const heldPlan = () => {
-    const p = makeScenario("mirror-holds", {
-      mirrorHolds: {
-        "branch-lamp.ec": { format: 2, kind: "etiuda-catalog", id: "lamp", rev: 5, from: "mirror" },
-        "fresh.ec": { format: 2, kind: "etiuda-catalog", id: "fresh", rev: 2, from: "mirror" },
-        "norev.ec": { from: "mirror" },
-      },
-      folderHolds: {
-        "fresh.ec": { format: 2, kind: "etiuda-catalog", id: "fresh", rev: 3, from: "folder" },
-        "norev.ec": { from: "folder" },
-      },
-    });
-    fs.writeFileSync(path.join(p.sharedFolder, "etiuda-team.json"), JSON.stringify(signTeamDoc(p.movedTeamDoc, p.lead), null, 2));
-    return p;
-  };
-  const s6 = heldPlan();
-  const r6 = runScenario(s6);
-
-  /* RETIRED, P4 (a desk holding a folder team no longer follows it to the relay: no folder is read as a team, and a held team says it no longer syncs and a new invitation brings it back): the check holds a folder desk following its team to the relay or declining to, or a plant on that following, and there is no following to hold. It said what its sentence below says. */
-  retire(
-    r6.channelCreated && r6.mirrorMarks["branch-lamp.ec"] && r6.mirrorMarks["branch-lamp.ec"].rev === 5
-      && r6.mirrorMarks["branch-lamp.ec"].from === "mirror" && r6.mirrorMarks["norev.ec"] && r6.mirrorMarks["norev.ec"].from === "mirror",
-    "945s13 a file the mirror already holds at a higher rev, or at none to compare, is not overwritten by the folder's: "
-    + JSON.stringify(r6.mirrorMarks)
-  );
-
-  /* RETIRED, P4 (a desk holding a folder team no longer follows it to the relay: no folder is read as a team, and a held team says it no longer syncs and a new invitation brings it back): the check holds a folder desk following its team to the relay or declining to, or a plant on that following, and there is no following to hold. It said what its sentence below says. */
-  retire(
-    r6.mirrorMarks["fresh.ec"] && r6.mirrorMarks["fresh.ec"].rev === 3 && r6.mirrorMarks["fresh.ec"].from === "folder"
-      && r6.branchReachable && r6.inUseReachable,
-    "945s14 a folder file at a higher rev than the mirror's replaces it, and a name the mirror lacks is still copied: "
-    + JSON.stringify(r6.mirrorMarks)
-  );
-
-  // 945s15: lifting plant:follow-keep-rev turns 945s13 red
-  {
-    const p = testPlant("plant:follow-keep-rev", (lines, at) => {
-      lines[at] = "  /* plant:follow-keep-rev */";
-    }, heldPlan());
-    const turned = p.found && !(p.res.mirrorMarks["branch-lamp.ec"] && p.res.mirrorMarks["branch-lamp.ec"].rev === 5
-      && p.res.mirrorMarks["norev.ec"] && p.res.mirrorMarks["norev.ec"].from === "mirror");
-    /* RETIRED, P4 (a desk holding a folder team no longer follows it to the relay: no folder is read as a team, and a held team says it no longer syncs and a new invitation brings it back): the check holds a folder desk following its team to the relay or declining to, or a plant on that following, and there is no following to hold. It said what its sentence below says. */
-    retire(
-      turned && p.shaSame,
-      "945s15 lifting plant:follow-keep-rev turns 945s13 red: turned=" + turned + ", shaSame=" + p.shaSame
-    );
   }
 
   /* Scenario 7: the desk is told and it applies on a relay team (board 1014) */
@@ -864,25 +592,7 @@ async function main() {
     check(turned && p.shaSame, "945s18 lifting plant:changed-held turns 945s17 red: turned=" + turned + ", shaSame=" + p.shaSame);
   }
 
-  /* Scenario 9 (board 998): the folder's files are marked read-only, and so is the mirror's older copy of one of them. */
-  const s9 = makeScenario("read-only", {
-    mirrorHolds: { "fresh.ec": { format: 2, kind: "etiuda-catalog", id: "fresh", rev: 2, from: "mirror" } },
-    folderHolds: { "fresh.ec": { format: 2, kind: "etiuda-catalog", id: "fresh", rev: 3, from: "folder" } },
-    readOnly: ["fresh.ec", "branch-lamp.ec"],
-  });
-  fs.writeFileSync(path.join(s9.sharedFolder, "etiuda-team.json"), JSON.stringify(signTeamDoc(s9.movedTeamDoc, s9.lead), null, 2));
-  const r9 = runScenario(s9);
-  const s9Desk = path.join(s9.sharedFolder, "desks", s9.ownDeskId);
-  const shareKept = ["fresh.ec", "branch-lamp.ec"].every(n => { try { return (fs.statSync(path.join(s9Desk, n)).mode & 0o200) === 0; } catch { return false; } });
-  /* RETIRED, P4 (a folder desk no longer follows its team to the relay): the check holds the folder's read-only files copied writable into the relay's mirror on that following, which does not happen now. It said what its sentence below says. */
-  retire(r9.channelCreated && r9.mirrorMarks["fresh.ec"] && r9.mirrorMarks["fresh.ec"].rev === 3 && r9.mirrorMarks["fresh.ec"].from === "folder"
-      && r9.mirrorWritable["fresh.ec"] === true && r9.branchReachable && r9.mirrorWritable["branch-lamp.ec"] === true && shareKept,
-    "998g a desk following its team to the relay copies the folder's files marked read-only into the mirror writable, over a copy"
-    + " the mirror held marked, and the folder's files keep their marks: " + JSON.stringify({ marks: r9.mirrorMarks, writable: r9.mirrorWritable, shareKept }));
-  for (const n of ["fresh.ec", "branch-lamp.ec"]) { try { fs.chmodSync(path.join(s9Desk, n), 0o666); } catch {} }
-
-  /* Scenario 10: a test service desk follows its folder team to staging's relay as an ordinary desk follows one to the live relay;
-     an ordinary desk does not, and the test service desk follows no other address (945s19 to 945s24). */
+  /* A scenario whose team file names the relay, written where the desk reads it: the relay's mirror for a desk that starts on the relay. */
   const movedPlan = (kind, extra) => {
     const p = makeScenario(kind, extra);
     const where = p.relayStart ? p.mirrorFolder : p.sharedFolder;
@@ -890,47 +600,6 @@ async function main() {
     fs.writeFileSync(path.join(where, "etiuda-team.json"), JSON.stringify(signTeamDoc(p.movedTeamDoc, p.lead), null, 2));
     return p;
   };
-  const s10 = movedPlan("ts-staging", { testService: true, url: STAGING_RELAY });
-  const r10 = runScenario(s10);
-  /* RETIRED, P4 (a folder desk no longer follows its team to the relay): the check holds a rostered folder desk following to staging's relay, declining another host, or following the live relay, or a plant on that following; the same rules are held for a desk on the relay by ks1 to ks7 and 945s32 to 945s36, which start there. It said what its sentence below says. */
-  retire(r10.testService === true && r10.channelCreated && r10.channelStarted && r10.openedDir === s10.mirrorFolder && r10.mirrorWatched && !r10.sharedWatched,
-    "945s19 a test service desk, rostered, that pinned the lead from the folder follows its team to staging's relay: "
-    + JSON.stringify({ testService: r10.testService, created: r10.channelCreated, started: r10.channelStarted, opened: r10.openedDir === s10.mirrorFolder }));
-  const s11 = movedPlan("plain-staging", { url: STAGING_RELAY });
-  const r11 = runScenario(s11);
-  /* RETIRED, P4 (a folder desk no longer follows its team to the relay): the check holds a rostered folder desk following to staging's relay, declining another host, or following the live relay, or a plant on that following; the same rules are held for a desk on the relay by ks1 to ks7 and 945s32 to 945s36, which start there. It said what its sentence below says. */
-  retire(r11.testService === false && !r11.channelCreated && r11.openedDir === s11.sharedFolder,
-    "945s20 the same desk in the ordinary build does not follow its team to staging's relay: "
-    + JSON.stringify({ testService: r11.testService, created: r11.channelCreated, opened: r11.openedDir === s11.sharedFolder }));
-  const s12 = movedPlan("ts-other", { testService: true, url: "https://other.test/relay-staging/v1" });
-  const r12 = runScenario(s12);
-  /* RETIRED, P4 (a folder desk no longer follows its team to the relay): the check holds a rostered folder desk following to staging's relay, declining another host, or following the live relay, or a plant on that following; the same rules are held for a desk on the relay by ks1 to ks7 and 945s32 to 945s36, which start there. It said what its sentence below says. */
-  retire(r12.testService === true && !r12.channelCreated && r12.openedDir === s12.sharedFolder,
-    "945s21 a test service desk follows no address but the two relays: "
-    + JSON.stringify({ testService: r12.testService, created: r12.channelCreated, opened: r12.openedDir === s12.sharedFolder }));
-  const s13 = movedPlan("ts-live", { testService: true });
-  const r13 = runScenario(s13);
-  /* RETIRED, P4 (a folder desk no longer follows its team to the relay): the check holds a rostered folder desk following to staging's relay, declining another host, or following the live relay, or a plant on that following; the same rules are held for a desk on the relay by ks1 to ks7 and 945s32 to 945s36, which start there. It said what its sentence below says. */
-  retire(r13.testService === true && r13.channelCreated && r13.openedDir === s13.mirrorFolder,
-    "945s22 a test service desk still follows its team to the live relay: "
-    + JSON.stringify({ testService: r13.testService, created: r13.channelCreated, opened: r13.openedDir === s13.mirrorFolder }));
-  {
-    const p = testPlant("plant:follow-staging", (lines, at) => {
-      lines[at] = "  /* plant:follow-staging */";
-    }, movedPlan("ts-staging-plant", { testService: true, url: STAGING_RELAY }));
-    const turned = p.found && p.res.testService === true && !p.res.channelCreated && p.res.openedDir === p.plan.sharedFolder;
-    /* RETIRED, P4 (a folder desk no longer follows its team to the relay): the check holds a rostered folder desk following to staging's relay, declining another host, or following the live relay, or a plant on that following; the same rules are held for a desk on the relay by ks1 to ks7 and 945s32 to 945s36, which start there. It said what its sentence below says. */
-    retire(turned && p.shaSame, "945s23 lifting plant:follow-staging turns 945s19 red: turned=" + turned + ", shaSame=" + p.shaSame);
-  }
-  {
-    const p = testPlant("plant:follow-staging", (lines, at) => {
-      lines[at] = lines[at].replace("testServiceOn && ", "");
-    }, movedPlan("plain-staging-plant", { url: STAGING_RELAY }));
-    const turned = p.found && p.res.testService === false && p.res.channelCreated && p.res.openedDir === p.plan.mirrorFolder;
-    /* RETIRED, P4 (a folder desk no longer follows its team to the relay): the check holds a rostered folder desk following to staging's relay, declining another host, or following the live relay, or a plant on that following; the same rules are held for a desk on the relay by ks1 to ks7 and 945s32 to 945s36, which start there. It said what its sentence below says. */
-    retire(turned && p.shaSame, "945s24 staging's relay followed without the switch turns 945s20 red: turned=" + turned + ", shaSame=" + p.shaSame);
-  }
-
   /* Scenario 11: a team file's relay address is heeded only where it is a known relay address, the rule an invitation keeps
      (knownRelayAddress): a desk whose lead was pinned by an invitation, machine policy or an answered request follows its signed
      team file to the built-in relay and never to another host on a customer's start; a harness start still follows a leg's
@@ -1270,11 +939,11 @@ async function main() {
   }
 
   // Clean up scenario temp dirs
-  [s1, s2, s3, s4, s6, s7, s8, s9, s10, s11, s12, s13].filter(Boolean).forEach(s => {
+  [s7, s8].forEach(s => {
     try { fs.rmSync(s.lab, { recursive: true, force: true }); } catch {}
   });
 
-  process.stdout.write("#counts checks=" + asserted + " skipped=" + skipped + " retired=" + retired + " failed=" + failed + "\n");
+  process.stdout.write("#counts checks=" + asserted + " skipped=" + skipped + " failed=" + failed + "\n");
   if (failed > 0) process.exit(Math.min(failed, 63));
 }
 

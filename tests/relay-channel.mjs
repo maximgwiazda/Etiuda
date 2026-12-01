@@ -18,7 +18,7 @@
  * relay team the desk also reads the
  * head the lead's Studio writes (etiuda-head.json): a genuine one is shown with its newest edition, when that edition
  * was published and how old the head itself is, an old one is shown as old and blocks nothing, and a forged, older or
- * other team's head is dropped and said. A folder team shows nothing new. A catch-up passes over a blob as the program's
+ * other team's head is dropped and said. A catch-up passes over a blob as the program's
  * own only where its own record shows it sent that id: a lead restored to a fresh profile catches up its team file and the
  * rest (970a), two programs holding one key apply each other's uploads (970b), a recorded upload is not fetched in the
  * cycle that lists it (970c), and an own blob that is fetched does not overwrite an edit waiting to go up (970d, 970e)
@@ -60,7 +60,7 @@ import { createSeatLab, createSigninGuard } from "./seat-lab.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const nodeRequire = createRequire(import.meta.url);
-/* Machine policy is none, but for 942h, which names a folder for the one desk it loads. */
+/* Machine policy is none. */
 const regOpts = { policy: null };
 const regStand = nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), regOpts);
 const EXPECTED = 578 - 18 + 3 - 2 + 1 + 23; /* the removals piece: + 23; fold 129: 533 at the merge base + 45 (fold 128's join link key, and the channel's no older replace, same and cross epoch) - 18 retired with the folder team + 3 asserted again on a relay team (P4's own count, its line in d8d8a5ae) - 2 retired with the check code and the folder invitation (P2: 964b, 923e) + 1 asserted again on a relay team (P1: 939f, the lead's folder-channel team file refused; 939g keeps its place) */
@@ -76,13 +76,8 @@ function skip(line) {
   skipped++;
   console.log("  SKIP  " + line);
 }
-/* A check that held what a folder team did, retired with it: its fixtures still run, its answer is not asked, and EXPECTED is without it.
-   Each is named in the comment above it, with why. */
-let retired = 0;
-function retire(ok, line) {
-  retired++;
-  console.log("  RETIRED " + line);
-}
+/* RETIRED checks of the folder channel removed (ids 921g, 921i to 921l, 921q, 923c to 923f, 942e, 942h, 948f, 962s5r2f, 962s5r4, 962s5t4,
+   962s5t5 and 964b), the folder channel being gone. */
 function markPart(id) {
   if (globalThis.__rcPart) console.log("#part " + globalThis.__rcPart.id + " " + (Date.now() - globalThis.__rcPart.t));
   globalThis.__rcPart = id ? { id: id, t: Date.now() } : null;
@@ -210,14 +205,13 @@ try {
 
 /* ---- the relay in memory, and each program's way to it -------------------------------------------------------- */
 const R = S && K ? S.relayEnv({ roots: K.ROOTS }) : null;
-const foreign = [];
 function findSocket(id) {
   for (const hub of R.hubs.values()) { const s = hub.byId(id); if (s) return s; }
   return null;
 }
 async function relayFetch(url, init) {
   const u = new URL(url);
-  if (u.host !== "relay.test") { foreign.push(url); throw new Error("no such host in the lab"); }
+  if (u.host !== "relay.test") throw new Error("no such host in the lab");
   const i = Object.assign({}, init);
   if (i.body && i.method !== "GET") i.duplex = "half"; else delete i.body;
   return W.fetch(new Request(url, i), R.env);
@@ -1985,8 +1979,6 @@ if (deskOn()) try {
       + ", wrap " + (keptY && keptY.wrap ? "kept" : "absent") + ", secret " + (secretKept ? "kept" : "absent"));
 
   
-  /* RETIRED, P2 (no check code is asked of a yes): 964b, "lifting plant:relay-code refuses a relay yes that carries no check code, and the product file is never written". The shell has no check code and names no refusal for one (tests/folder-join-gone.mjs fjg2), and the plant left with the line it lifted. 964a above holds that yes asks for none. */
-  retire(true, "964b lifting plant:relay-code refuses a relay yes that carries no check code, and the product file is never written");
 
 
   /* Slice 3, item 5: the wrap's team key reads a catalog before the lead admits this desk, on its own relay team so the
@@ -2814,7 +2806,6 @@ if (deskOn()) try {
 
   /* The head the lead's Studio writes. An older t cannot replace a newer one, so the old head is put first. */
   
-  let relayHeadShown = false;
 
   
   try {
@@ -2913,7 +2904,6 @@ if (deskOn()) try {
         && (freshPage.en.indexOf("The team's news: just now") >= 0 || freshPage.en.indexOf("The team's news: 1 min ago") >= 0);
       const plFresh = freshPage.pl.indexOf("Najnowsze wydanie Quay three, opublikowane 2 March 2026. Wiadomość zespołu: ") >= 0
         && (freshPage.pl.indexOf("Wiadomość zespołu: przed chwilą") >= 0 || freshPage.pl.indexOf("Wiadomość zespołu: 1 min temu") >= 0);
-      relayHeadShown = enFresh && plFresh;
       check(freshLanded && freshNews && freshNews.shown === true && freshNews.blocked === false
         && freshNews.edition === "Quay three" && freshNews.published === "2 March 2026"
         && freshNews.ageMs >= 0 && freshNews.ageMs < 120000
@@ -3221,27 +3211,7 @@ if (deskOn()) try {
       }
       const shareH = path.join(LAB, "head-folder");
       fs.mkdirSync(shareH, { recursive: true });
-      const H = await newDesk("head-folder-desk", shareH);
-      const hme = await H.ask("etiuda:branch-identity", true);
-      const KH = crypto.randomBytes(32), TEAMH = "t-" + hex(8);
-      const folderTeam = JSON.stringify(signDoc({ format: 1, kind: "etiuda-team", id: TEAMH, catalogs: ["quay-board"],
-        lead: { keyId: INTR.keyId, public: INTR.pub }, sealed: true, exportsSealed: false, epoch: 1, rev: 1,
-        channel: { kind: "relay", rt: hex(16), url: "https://evil.test/relay/v1" },
-        ring: { format: 1, kind: "etiuda-ring", keys: [{ catalog: "quay-board", keyId: INTR.keyId, alg: "Ed25519", public: INTR.pub }] },
-        roster: [{ desk: { id: hme.id, key: hme.key, box: hme.box }, wrap: H.api.wrapTeamKey(KH, hme.box, TEAMH, 1, hme.id) }] }, INTR), null, 1) + "\n";
-      fs.writeFileSync(path.join(shareH, C.TEAM_NAME), folderTeam);
-      H.api.heedTeam();
-      fs.writeFileSync(path.join(shareH, HEAD_FILE), headBody(TEAMH, Date.now(), "Quay three", "2 March 2026"));
-      H.api.heedTeam();
-      const hv = await H.ask("etiuda:team-join", "leads");
-      const hleads = hv && Array.isArray(hv.leads) ? hv.leads : [];
-      const hpage = await pageHtml(hleads);
-      const noKey = hleads.length > 0 && hleads.every(l => !Object.prototype.hasOwnProperty.call(l, "head"));
-      /* RETIRED, P4 (no folder is read as a team): a folder team's head, ring and epoch were read off its team file in the share; a held folder team shows its row and nothing newer, and the relay desk's head checks hold what a team shows. It said what its sentence below says. */
-      retire(relayHeadShown && noKey && hpage.en.indexOf("Newest edition") < 0 && H.api.catalogFolder() === shareH,
-        "948f a folder team shows nothing new, while the relay desk showed the head: leads " + hleads.length
-        + ", head " + (noKey ? "absent" : "present") + ", sentence " + (hpage.en.indexOf("Newest edition") < 0 ? "absent" : "shown")
-        + ", relay sentence " + relayHeadShown + ", folder " + (H.api.catalogFolder() === shareH ? "the share" : H.api.catalogFolder()));
+      const TEAMH = "t-" + hex(8);
       /* One desk that follows the relay team and also holds a folder team, as its record keeps them: the relay team's row carries
          the head in its mirror, and the folder team's row none. */
       {
@@ -3362,14 +3332,6 @@ if (deskOn()) try {
       const p = await pScene();
       check(!!p && !!entryOf(p, "pebble-board") && entryOf(p, "pebble-board").newer === false && !!entryOf(p, "quay-board") && entryOf(p, "quay-board").newer === true,
         "962s5p on a relay team, an entry the desk has loaded is not newer, one above it is, and a file unread in the mirror does not count as loaded: " + shownS5(p));
-      /* RETIRED, P4 (no folder is read as a team): 962s5r2f, "on a folder team, a head dated beyond now plus ten minutes is not shown and leaves the floor, so
-         the genuine head after it shows", and 962s5t4, "on a folder team, a head below the epoch of the team file the mirror holds is left out, and one at it
-         shows", with their plants folder-head-ahead (962s5r4) and folder-head-epoch (962s5t5), whose lines left shell/main.js. The relay's own time and epoch
-         floors are held by 962s5r and 962s5t in the channel's part. */
-      retire(true, "962s5r2f on a folder team, a head dated beyond now plus ten minutes is not shown and leaves the floor, so the genuine head after it shows");
-      retire(true, "962s5t4 on a folder team, a head below the epoch of the team file the mirror holds is left out, and one at it shows");
-      retire(true, "962s5r4 lifting plant:folder-head-ahead shows the head from ahead and refuses the genuine one (FAIL 962s5r2f)");
-      retire(true, "962s5t5 lifting plant:folder-head-epoch shows the head below the team file's epoch (FAIL 962s5t4)");
       if (PLANTS_OFF) {
         skip("962s5f2 lifting plant:head-listed keeps the unlisted catalog's entry");
         skip("962s5g2 lifting plant:folder-head-older keeps the entry below the desk's rev");
@@ -3778,67 +3740,6 @@ if (deskOn()) try {
     }
 
 
-  /* Board 907: a lead pinned by its own file's vouching is never followed to a relay address. */
-  
-  const EVIL = "https://evil.test/relay/v1";
-
-  
-  const share = path.join(LAB, "self-share");
-
-  
-  fs.mkdirSync(share, { recursive: true });
-
-  
-  const E = await newDesk("self-desk", share);
-
-  
-  const eme = await E.ask("etiuda:branch-identity", true);
-
-  
-  const KE = crypto.randomBytes(32), TEAM3 = "t-" + hex(8), RT3 = hex(16);
-
-  
-  const selfTeam = (roster, ring) => JSON.stringify(signDoc({ format: 1, kind: "etiuda-team", id: TEAM3, catalogs: ["quay-board"],
-      lead: { keyId: INTR.keyId, public: INTR.pub }, sealed: true, exportsSealed: false, epoch: 1, rev: 1,
-      channel: { kind: "relay", rt: RT3, url: EVIL }, ring, roster }, INTR), null, 1) + "\n";
-
-  
-  const intrRing = { format: 1, kind: "etiuda-ring", keys: [{ catalog: "quay-board", keyId: INTR.keyId, alg: "Ed25519", public: INTR.pub }] };
-
-  
-  fs.writeFileSync(path.join(share, C.TEAM_NAME), selfTeam([], intrRing));
-
-  
-  E.api.heedTeam();
-
-  
-  const ringPinned = !!(E.envelope().teamPins || {})[TEAM3];
-
-  
-  fs.writeFileSync(path.join(share, C.TEAM_NAME), selfTeam([{ desk: { id: eme.id, key: eme.key, box: eme.box }, wrap: E.api.wrapTeamKey(KE, eme.box, TEAM3, 1, eme.id) }], intrRing));
-
-  
-  fs.utimesSync(path.join(share, C.TEAM_NAME), Date.now() / 1000 + 5, Date.now() / 1000 + 5);
-
-  
-  E.api.heedTeam();
-
-  
-  const wrapPinned = !!(E.envelope().teamPins || {})[TEAM3];
-
-  
-  const runE = E.api.relayRun();
-
-  
-  await wait(300);
-
-  
-  /* RETIRED, P4 (no folder is read as a team): a folder team's head, ring and epoch were read off its team file in the share; a held folder team shows its row and nothing newer, and the relay desk's head checks hold what a team shows. It said what its sentence below says. */
-  retire(!ringPinned && wrapPinned && E.api.catalogFolder() === share && !runE && foreign.length === 0
-      && E.said.some(l => l.indexOf("does not follow that address") >= 0),
-      "942e board 907: a relay file's own ring pins nobody (900i inverted), and a lead pinned by a key it wrapped for this desk, as on a"
-      + " folder, is never followed to the relay address it names: ring " + (ringPinned ? "pinned" : "no pin") + ", wrap " + (wrapPinned ? "pinned" : "no pin")
-      + ", folder " + (E.api.catalogFolder() === share ? "the share" : E.api.catalogFolder()) + ", calls to the named address " + foreign.length);
 
 
   /* The lead forgotten while a relay invitation waits, before the lead has taken it: the relay holds nothing of this desk to
@@ -3884,36 +3785,6 @@ if (deskOn()) try {
       + (leftFor === shareF ? "its folder" : leftFor) + ", channel " + (runF ? "running" : "none") + ", request " + (keptF ? "kept" : "gone"));
 
 
-  /* Machine policy names a folder while a followed relay exists: the folder wins and no channel starts. */
-  
-  if (process.platform !== "win32") {
-      check(true, "942h not on this system: the desk reads machine policy from the Windows registry alone");
-    } else {
-      const shareP = path.join(LAB, "policy-share");
-      fs.mkdirSync(shareP, { recursive: true });
-      const udP = path.join(LAB, "policy-desk");
-      fs.mkdirSync(udP, { recursive: true });
-      fs.writeFileSync(path.join(udP, "desk.json"), JSON.stringify({ kind: "etiuda-desk", schema: 1,
-        keys: { eCatalogFolder: path.join(LAB, "policy-own"), eUiLang: "en" },
-        teamPins: { [TEAM2]: { keyId: LEAD.keyId, public: LEAD.pub } }, teamPinFrom: { [TEAM2]: "invite" },
-        teamChannel: { [TEAM2]: { kind: "relay", rt: RT2, url: URL2 } } }), "utf8");
-      const BS = String.fromCharCode(92);
-      regOpts.policy = ["Windows Registry Editor Version 5.00", "", "[HKEY_LOCAL_MACHINE" + BS + "SOFTWARE" + BS + "Policies" + BS + "Etiuda]",
-        "\"TeamFolder\"=\"" + shareP.split(BS).join(BS + BS) + "\"", "", ""].join("\n");
-      const P = await loadDesk(udP);
-      const folderP = P.api.catalogFolder();
-      regOpts.policy = null;
-      await P.ask("etiuda:branch-identity", true);
-      const runP = P.api.relayRun();
-      await wait(200);
-      if (runP) await runP.stop();
-      const relayLines = P.said.filter(l => l.indexOf("relay of team") >= 0).length;
-      /* RETIRED, P4 (no folder is read as a team): machine policy's TeamFolder is not read, so no policy names a folder that could win over a
-         followed relay. It said what its sentence below says. */
-      retire(folderP === shareP && !runP && relayLines === 0 && P.said.some(l => l.indexOf("machine policy names the team folder") >= 0),
-        "942h machine policy names a folder while a followed relay exists: the folder wins, no channel starts, and the desk says so:"
-        + " folder " + (folderP === shareP ? "the policy's" : folderP) + ", channel " + (runP ? "running" : "none") + ", the channel's lines " + relayLines);
-    }
 
 
   /* The epoch route: a program that has loaded an epoch move which leaves a desk off the roster. A new file that desk
@@ -4242,44 +4113,11 @@ if (deskOn()) try {
       const sealedKey = k => Buffer.from(Buffer.from(k.toString("base64"), "utf8").map(b => b ^ 0x5a)).toString("base64");
       const slot = (g, name) => (g.after[name] || {})[g.team];
       const barredHere = g => Array.isArray(g.after.teamBarred) && g.after.teamBarred.indexOf(g.team) >= 0;
-      /* A folder invitation (E1): the desk works in its own folder `own`, takes an invitation naming `yard`, and cancels. The
-         request it writes lands on the yard and the desk's own folder setting moves there; Cancel puts both back. While the
-         invitation is held, the catalog the desk reads is the mirror of that team, not the yard. */
-      async function folderScene(src, tag, opt) {
-        opt = opt || {};
-        const team = "t-" + hex(8), secret = hex(16);
-        const own = path.join(LAB, "c8-own-" + tag), yard = path.join(LAB, "c8-yard-" + tag);
-        fs.mkdirSync(yard, { recursive: true });
-        const D = await deskFrom("c8-desk-" + tag, own, src, opt.held ? opt.held(team) : null);
-        const text = "etiuda-join:" + Buffer.from(JSON.stringify({ team, folder: yard,
-          lead: { keyId: LEAD.keyId, public: LEAD.pub, name: "Ada Quay" }, secret }), "utf8").toString("base64url");
-        const requests = () => {
-          try { return fs.readdirSync(path.join(yard, "desks")).filter(d => fs.existsSync(path.join(yard, "desks", d, "join.json"))).length; }
-          catch { return 0; }
-        };
-        const taken = await D.ask("etiuda:team-join", "invite", text, "Desk North", codeOf(secret));
-        if (opt.twice) await D.ask("etiuda:team-join", "invite", text, "Desk North", codeOf(secret));
-        let env = {};
-        try { env = D.envelope(); } catch { env = {}; }
-        const mirror = path.join(D.ud, "folder-mirror", team);
-        const pre = !taken.refused && requests() === 1 && !!env.teamJoin && env.keys.eCatalogFolder === yard && D.api.catalogFolder() === mirror
-          && JSON.stringify((env.teamPins || {})[team]) === JSON.stringify(leadPin)
-          && !!(env.teamShown && env.teamShown[team] && env.teamShown[team].folder === yard)
-          && !(env.teamLeft && env.teamLeft[team]) && !(Array.isArray(env.teamBarred) && env.teamBarred.indexOf(team) >= 0);
-        await D.ask("etiuda:team-join", "cancel");
-        let after = {};
-        try { after = D.envelope(); } catch { after = {}; }
-        return { pre, team, own, yard, after, refused: taken && taken.refused, folder: D.api.catalogFolder(),
-          set: after.keys && after.keys.eCatalogFolder, asks: requests() };
-      }
       const asked = {
         pin: { held: team => ({ teamPins: { [team]: leadPin } }), unpinned: true },
         left: { held: team => ({ teamLeft: { [team]: LEFT_AT }, teamBarred: [team] }) },
         key: { held: (team, key) => ({ teamPins: { [team]: leadPin }, teamKeys: { [team]: { 1: sealedKey(key) } } }), keep: true, unpinned: true },
         twice: { twice: true },
-        fresh: { folder: true },
-        ftwice: { folder: true, twice: true },
-        fleft: { folder: true, held: team => ({ teamLeft: { [team]: LEFT_AT }, teamBarred: [team] }) },
         /* E2: the desk is stopped and loaded again from desk.json between the invitation and the Cancel. Its envelope held a pin
            that came by an answered request and the team it showed, so the snapshot read back carries every table beforeKept checks. */
         restart: { restart: true, unpinned: true, held: (team, key, share) => ({ teamPins: { [team]: leadPin }, teamPinFrom: { [team]: "answer" },
@@ -4302,10 +4140,8 @@ if (deskOn()) try {
         /* The list of epochs the wrap gave a key for is not a list of counts. */
         wrapbad: { restart: true, view: true, edit: doc => { doc.teamJoin.invite.relay.wrapped = "1"; } },
       };
-      const runScene = (src, tag, name) => (asked[name].folder ? folderScene : cancelScene)(src, tag, asked[name]);
+      const runScene = (src, tag, name) => cancelScene(src, tag, asked[name]);
       const gone = g => g.here === null && g.folder === g.share && g.stopped;
-      const folderBack = g => g.folder === g.own && g.set === g.own && g.asks === 0 && g.after.teamJoin === undefined
-        && slot(g, "teamShown") === undefined && slot(g, "teamChannel") === undefined && slot(g, "teamPinFrom") === undefined;
       /* A relay cancel after the relay has accepted: the request is withdrawn, the mirror stays, the channel stays. */
       const relayStays = g => {
         const r = g.after && g.after.teamJoin && g.after.teamJoin.invite && g.after.teamJoin.invite.relay;
@@ -4322,9 +4158,6 @@ if (deskOn()) try {
           && slot(g, "teamPinFrom") === "invite" && !!slot(g, "teamChannel"),
         twice: g => keptOn(g) && JSON.stringify(slot(g, "teamPins")) === JSON.stringify(leadPin)
           && slot(g, "teamPinFrom") === "invite" && !!slot(g, "teamChannel"),
-        fresh: g => folderBack(g) && slot(g, "teamPins") === undefined,
-        ftwice: g => folderBack(g) && slot(g, "teamPins") === undefined,
-        fleft: g => folderBack(g) && slot(g, "teamPins") === undefined && slot(g, "teamLeft") === LEFT_AT && barredHere(g),
         restart: g => keptOn(g) && JSON.stringify(slot(g, "teamPins")) === JSON.stringify(leadPin) && slot(g, "teamPinFrom") === "invite"
           && !!slot(g, "teamShown") && slot(g, "teamShown").lead === "Ada Quay" && slot(g, "teamShown").folder !== g.share
           && !!slot(g, "teamChannel"),
@@ -4355,15 +4188,6 @@ if (deskOn()) try {
         + ", barred " + (barredHere(g) ? "yes" : "no")
         + ", join " + (g.after.teamJoin === undefined ? "gone" : "standing")
         + ", withdrawn " + (relayStays(g) ? "yes" : "no");
-      const toldFolder = g => (g.pre ? "the invitation had been taken" : "the invitation had not (" + (g.refused ? "refused " + g.refused : "its state was not as taken") + ")")
-        + ", folder " + (g.folder === g.own ? "the one from before" : g.folder === g.yard ? "the invited one" : "another")
-        + ", setting " + (g.set === g.own ? "back" : g.set === g.yard ? "the invited one" : "other")
-        + ", request " + (g.asks ? "still on the share" : "off the share")
-        + ", pin " + (slot(g, "teamPins") ? "kept" : "gone")
-        + ", shown " + (slot(g, "teamShown") ? "kept" : "gone")
-        + ", left " + (slot(g, "teamLeft") ? "kept" : "gone")
-        + ", barred " + (barredHere(g) ? "yes" : "no")
-        + ", join " + (g.after.teamJoin === undefined ? "gone" : "standing");
       const scenes = {};
       for (const name of Object.keys(asked)) scenes[name] = await runScene(fs.readFileSync(mainFile, "utf8"), name, name);
       check(scenes.pin.pre && verdict.pin(scenes.pin),
@@ -4378,16 +4202,6 @@ if (deskOn()) try {
       check(scenes.twice.pre && verdict.twice(scenes.twice),
         "921f a desk that takes the same relay invitation twice, and cancels after the relay has accepted, withdraws the request and stays on the relay: "
         + told(scenes.twice));
-      /* RETIRED, P2 (join by a shared folder is removed, the sizing's piece): the check holds a folder invitation taken, cancelled or finished through the share; no folder is read as a team, so it is retired with P4 and not left red. It said what its sentence below says. */
-      retire(scenes.fresh.pre && verdict.fresh(scenes.fresh),
-        "921j a desk that takes a folder invitation and cancels it before the lead admits it is back as before: the pin, the shown team and the request on the"
-        + " share gone, and its own folder setting again: " + toldFolder(scenes.fresh));
-      /* RETIRED, P2 (join by a shared folder is removed, the sizing's piece): the check holds a folder invitation taken, cancelled or finished through the share; no folder is read as a team, so it is retired with P4 and not left red. It said what its sentence below says. */
-      retire(scenes.ftwice.pre && verdict.ftwice(scenes.ftwice),
-        "921k a desk that takes the same folder invitation twice and cancels is back as it was before the first: " + toldFolder(scenes.ftwice));
-      /* RETIRED, P2 (join by a shared folder is removed, the sizing's piece): the check holds a folder invitation taken, cancelled or finished through the share; no folder is read as a team, so it is retired with P4 and not left red. It said what its sentence below says. */
-      retire(scenes.fleft.pre && verdict.fleft(scenes.fleft),
-        "921l a desk that had left the team, and cancels a folder invitation before it is admitted, has its leave record and its bar again: " + toldFolder(scenes.fleft));
       check(scenes.restart.pre && verdict.restart(scenes.restart),
         "921m a desk stopped and loaded again from desk.json between a relay invitation and its Cancel, after the relay has accepted, withdraws the request and stays on the relay: "
         + told(scenes.restart));
@@ -4432,31 +4246,14 @@ if (deskOn()) try {
       const redTold = (r, names) => r.said || names.map(n => n + " " + (r.got[n] ? (r.got[n].pre ? (verdict[n](r.got[n]) ? "green" : "red") : "not reached") : "not run")).join(", ");
       const dropLine = mark => text => { const lines = text.split(/\n/), at = lines.findIndex(l => l.indexOf(mark) >= 0); if (at < 0) return null; lines.splice(at, 1); return lines.join("\n"); };
       const swapText = (mark, part, to) => text => { const lines = text.split(/\n/), at = lines.findIndex(l => l.indexOf(mark) >= 0); if (at < 0 || lines[at].indexOf(part) < 0) return null; lines[at] = lines[at].replace(part, to); return lines.join("\n"); };
-      const dropText = (mark, part) => swapText(mark, part, "");
-      const liftedKeep = await planted(dropLine("plant:h35-keep"), ["pin", "left", "twice", "key"]);
-      const liftedCancel = await planted(dropLine("plant:c7-cancel"), ["fresh"]);
-      /* RETIRED, P2 (join by a shared folder is removed, the sizing's piece): the check holds a folder invitation taken, cancelled or finished through the share; no folder is read as a team, so it is retired with P4 and not left red. It said what its sentence below says. */
-      retire(red(liftedKeep, ["pin", "left", "twice", "key"]) && red(liftedCancel, ["fresh"]) && liftedKeep.back && liftedCancel.back,
-        "921g lifting plant:h35-keep reddens 921c, 921d, 921e and 921f, and lifting plant:c7-cancel reddens 921j, and the product file is never written: "
-        + redTold(liftedKeep, ["pin", "left", "twice", "key"]) + "; " + redTold(liftedCancel, ["fresh"])
-        + ", sha " + (liftedKeep.back && liftedCancel.back ? "restored" : "differs"));
       const clause = await planted(dropLine("plant:h35-keep"), ["admit"]);
       check(red(clause, ["admit"]) && clause.back,
         "921h lifting plant:h35-keep reddens 921n, because a relay cancel after acceptance no longer reaches the epoch clause, and the product file is never written: "
         + redTold(clause, ["admit"]) + ", sha " + (clause.back ? "restored" : "differs"));
-      const chain = await planted(dropText("plant:c7-chain", "kept || "), ["ftwice"]);
-      /* RETIRED, P2 (join by a shared folder is removed, the sizing's piece): the check holds a folder invitation taken, cancelled or finished through the share; no folder is read as a team, so it is retired with P4 and not left red. It said what its sentence below says. */
-      retire(red(chain, ["ftwice"]) && chain.back,
-        "921i lifting plant:c7-chain, the snapshot the first folder invitation took, reddens 921k; a relay cancel after acceptance does not consult it, and the product file is never written: "
-        + redTold(chain, ["ftwice"]) + ", sha " + (chain.back ? "restored" : "differs"));
       const mark = await planted(dropLine("plant:h35-keep"), ["key"]);
       check(red(mark, ["key"]) && mark.back,
         "921p lifting plant:h35-keep reddens 921e: the key held at the invitation is no longer what holds a relay cancel after acceptance, and the product file is never written: "
         + redTold(mark, ["key"]) + ", sha " + (mark.back ? "restored" : "differs"));
-      const folderSnap = await planted(swapText("plant:c8-before", "inviteBeforeFor(parsed.team, keptJoin)", "undefined"), ["fresh", "ftwice", "fleft"]);
-      /* RETIRED, P2 (join by a shared folder is removed, the sizing's piece): the check holds a folder invitation taken, cancelled or finished through the share; no folder is read as a team, so it is retired with P4 and not left red. It said what its sentence below says. */
-      retire(red(folderSnap, ["fresh", "ftwice", "fleft"]) && folderSnap.back,
-        "921q lifting plant:c8-before, the snapshot a folder invitation takes, reddens 921j, 921k and 921l, and the product file is never written: " + redTold(folderSnap, ["fresh", "ftwice", "fleft"]) + ", sha " + (folderSnap.back ? "restored" : "differs"));
       const kept = await planted(swapText("plant:c7-kept", "beforeKept(inv.before)", "false"), ["restart"]);
       check(red(kept, ["restart"]) && kept.back,
         "921s lifting plant:c7-kept, so the envelope refuses every snapshot, reddens 921m, and the product file is never written: " + redTold(kept, ["restart"]) + ", sha " + (kept.back ? "restored" : "differs"));
@@ -4486,68 +4283,6 @@ if (deskOn()) try {
       check(red(gaveLift, ["wrapretake"]) && gaveLift.back,
         "921ae lifting plant:h35-keep reddens 921y: the epochs the first wrap gave are no longer what holds a second invitation's cancel after the relay has accepted, and the product file is never written: "
         + redTold(gaveLift, ["wrapretake"]) + ", sha " + (gaveLift.back ? "restored" : "differs"));
-
-      /* C6, board 923: a desk that already keeps the key of the team's epoch takes an invitation, and the lead admits it at that
-         epoch with the next rev. Admission does not rotate the key, so the join finishes on the roster that names this desk with
-         a wrap it opened. The lead's file is written only on the share. The desk's window is open, so the folder syncer copies
-         each rev into the mirror and the heed that follows is the one the page is offered. Nothing is planted in the mirror.
-         `named` is a yard whose rev 1 already names this desk, and the floor kept from before the invitation is that rev: a
-         roster read before the request is never its answer, and the join waits for the lead's rev 2. */
-      async function heldJoin(src, tag, named) {
-        const team = "t-" + hex(8), secret = hex(16), key = crypto.randomBytes(32);
-        const own = path.join(LAB, "c6-own-" + tag), yard = path.join(LAB, "c6-yard-" + tag);
-        fs.mkdirSync(yard, { recursive: true });
-        const doc = (rev, roster) => JSON.stringify(signDoc({ format: 1, kind: "etiuda-team", id: team, catalogs: ["quay-board"],
-          lead: { keyId: LEAD.keyId, public: LEAD.pub }, sealed: true, exportsSealed: false, epoch: 1, rev, roster }, LEAD), null, 1) + "\n";
-        const D = await deskFrom("c6-desk-" + tag, own, src, Object.assign({ teamPins: { [team]: leadPin }, teamKeys: { [team]: { 1: sealedKey(key) } } },
-          named ? { teamRevSeen: { [team]: { [LEAD.pub]: { epoch: 1, rev: 1 } } } } : {}));
-        D.api.createWindow();
-        const pre = await D.ask("etiuda:branch-identity", true);
-        const entryOf = () => ({ desk: { id: pre.id, key: pre.key, box: pre.box }, wrap: D.api.wrapTeamKey(key, pre.box, team, 1, pre.id) });
-        put(yard, C.TEAM_NAME, doc(1, named ? [entryOf()] : []));
-        const text = "etiuda-join:" + Buffer.from(JSON.stringify({ team, folder: yard,
-          lead: { keyId: LEAD.keyId, public: LEAD.pub, name: "Ada Quay" }, secret }), "utf8").toString("base64url");
-        const taken = await D.ask("etiuda:team-join", "invite", text, "Desk North", codeOf(secret));
-        const joinAt = path.join(yard, "desks", pre.id, "join.json");
-        const mirrorTeam = path.join(D.ud, "folder-mirror", team, C.TEAM_NAME);
-        const mirrorRev = () => { try { return JSON.parse(fs.readFileSync(mirrorTeam, "utf8")).rev; } catch { return 0; } };
-        const asked = !taken.refused && fs.existsSync(joinAt) && !!D.envelope().teamJoin && D.envelope().teamJoin.held === 1;
-        const sawFirst = await until(() => mirrorRev() >= 1, 8000);
-        const waited = fs.existsSync(joinAt) && !!D.envelope().teamJoin;
-        put(yard, C.TEAM_NAME, doc(2, [entryOf()]));
-        const sawNext = await until(() => mirrorRev() >= 2, 8000);
-        const view = await D.ask("etiuda:team-join", "view");
-        const toldJoin = (D.sent || []).some(s => s.ch === "etiuda:team-join" && s.payload && s.payload.joined && s.payload.joined.team === team);
-        const joined = !!(view && view.joined && view.joined.team === team) || toldJoin;
-        return { asked, waited, refused: taken.refused, gone: !fs.existsSync(joinAt), join: D.envelope().teamJoin, joined: joined, brought: sawFirst && sawNext };
-      }
-      const heldTold = g => (g.asked ? "asked" : "not asked" + (g.refused ? " (refused " + g.refused + ")" : "")) + ", before rev 2 the request "
-        + (g.waited ? "waited" : "was let go") + ", after it join.json " + (g.gone ? "deleted" : "still there") + ", the join " + (g.join ? "standing" : "gone")
-        + ", the mirror " + (g.brought ? "took both revs" : "missed a rev")
-        + ", said " + (g.joined ? "joined" : "nothing");
-      const heldOk = g => g.asked && g.gone && !g.join && g.joined && g.brought;
-      try {
-        const mainNow = fs.readFileSync(mainFile, "utf8");
-        const h = await heldJoin(mainNow, "held", false);
-        /* RETIRED, P2 (join by a shared folder is removed, the sizing's piece): the check holds a folder invitation taken, cancelled or finished through the share; no folder is read as a team, so it is retired with P4 and not left red. It said what its sentence below says. */
-        retire(heldOk(h), "923c a desk holding the key of the team's epoch takes an invitation, and the lead's next rev, written on the share and brought into the mirror by the folder syncer, names it with a wrap it opens: the join finishes: " + heldTold(h));
-        const n = await heldJoin(mainNow, "named", true);
-        /* RETIRED, P2 (join by a shared folder is removed, the sizing's piece): the check holds a folder invitation taken, cancelled or finished through the share; no folder is read as a team, so it is retired with P4 and not left red. It said what its sentence below says. */
-        retire(heldOk(n) && n.waited, "923d a roster heeded before the invitation that already names this desk does not finish the join, and the lead's rev 2, brought into the mirror by the folder syncer, does: " + heldTold(n));
-        const nameBytes = sha(fs.readFileSync(mainFile));
-        const liftedNamed = dropLine("plant:c6-named")(mainNow);
-        const ln = liftedNamed === null ? null : await heldJoin(liftedNamed, "plant-held", false);
-        /* RETIRED, P2: 923e lifted the plant of 923c and 923d, which hold a folder invitation taken through the share (retired above); no such invitation is taken, so the lift has nothing to redden. */
-        retire(!!ln && ln.asked && !heldOk(ln) && sha(fs.readFileSync(mainFile)) === nameBytes,
-          "923e lifting plant:c6-named reddens 923c, and the product file is never written: " + (ln ? heldTold(ln) : "plant line absent"));
-        const liftedFresh = swapText("plant:c6-fresh", "raised && ", "")(mainNow);
-        const lf = liftedFresh === null ? null : await heldJoin(liftedFresh, "plant-named", true);
-        /* RETIRED, P2 (join by a shared folder is removed, the sizing's piece): the check holds a folder invitation taken, cancelled or finished through the share; no folder is read as a team, so it is retired with P4 and not left red. It said what its sentence below says. */
-        retire(!!lf && !lf.refused && !lf.waited && sha(fs.readFileSync(mainFile)) === nameBytes,
-          "923f lifting plant:c6-fresh finishes the join on the roster heeded before the invitation, reddening 923d, and the product file is never written: " + (lf ? heldTold(lf) : "plant line absent"));
-      } catch (e) {
-        check(false, "harness (the legs 923c): " + (e && e.stack ? e.stack : e));
-      }
 
       /* Holds 3 and 4. A desk the lead has taken off the relay is told and stops asking. An invitation registered before that
          removal is refused without being spent, and the card says a new one is needed. Cancelling after the relay has accepted

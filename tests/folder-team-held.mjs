@@ -8,7 +8,7 @@
  * once, on the team's row in Settings and in a notice, the copywriter's sentence for such a team. Nothing under the share or the
  * mirror an older build left is removed or changed: a listing of both, path, size and digest, is the same before and after.
  *
- * NO LOCAL COPY AND NO OUTBOX (the folder syncer is gone, tests/folder-syncer-gone.mjs). The desk never reads
+ * NO LOCAL COPY AND NO OUTBOX (the folder syncer is gone, tests/folder-removed-sweep.mjs). The desk never reads
  * `<userData>/folder-mirror/<team>/` nor an outbox in it: the catalog folder is the person's setting whatever that folder holds, the
  * row says nothing of what is owed, and a sealed catalog of the held team opens from the share under the key kept, with the desk's
  * own file for it held and never written in the clear.
@@ -305,7 +305,7 @@ try {
      plant:shared-team-folder to show it. No desk writes a catalog into a share now, so no folder is written for it. */
 
   /* fth18, moved: it said this desk's own removal leaves a file in the held team's folder and in its local copy where it is. The copy is no
-     place of the desk's now (tests/folder-syncer-gone.mjs fsg10 holds that a removal under it is a plain removal), so it says the folder alone. */
+     place of the desk's now (only an older build left one), so it says the folder alone. */
   const ownNote = path.join(A.share, "desks", OTHER_DESK, "note.txt");
   try { api.unlinkOwn(ownNote); } catch { /* a refusal that throws is not a removal */ }
   check(fs.existsSync(ownNote), "fth18 this desk's own removal takes nothing out of the held team's folder: " + (fs.existsSync(ownNote) ? "share kept" : "share removed"));

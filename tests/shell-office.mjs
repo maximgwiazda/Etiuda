@@ -2088,7 +2088,7 @@ try {
     }
   }
   /* RETIRED, P1 (a team's move from the relay to a shared folder is removed): section 20, which held that the page may name only the path this shell's picker returned for a moved team's folder.
-     20a "a moved-folder path the page names, with no picker behind it, is not read", 20b "the folder the picker returned is read when the page names that same path" and 20c "lifting plant:moved-folder-offered reads the page's path" guarded only pick-moved-folder, which is no operation now (tests/folder-move-gone.mjs fmg3 holds that it answers as an unknown one). The picker's own path rule, offeredFolder, is held by 19. */
+     20a "a moved-folder path the page names, with no picker behind it, is not read", 20b "the folder the picker returned is read when the page names that same path" and 20c "lifting plant:moved-folder-offered reads the page's path" guarded only pick-moved-folder, which is no operation now (tests/folder-removed-sweep.mjs holds that the shell names no move to a folder). The picker's own path rule, offeredFolder, is held by 19. */
 } catch (e) {
   failed++;
   console.log("  FAIL " + String(e && e.stack || e).split("\n").slice(0, 3).join(" | "));
