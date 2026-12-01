@@ -1241,7 +1241,7 @@ function catNowTests() {
   const world = { ns: {}, held: null, applied: false, opts: null };
   try {
     paint = new Function("document", "storedCatalog", "nsGet", "eLoadedCatalogFile", "markCut", "t", "catalogLoaded",
-      extractDecl(fileSrc, "function catalogFileName(") + "\n" + extractDecl(src, "function paintCatNow(") + "\nreturn paintCatNow;");
+      "const libraryTell = () => null;" + "\n" + extractDecl(fileSrc, "function catalogFileName(") + "\n" + extractDecl(src, "function paintCatNow(") + "\nreturn paintCatNow;");
     importText = new Function("catalogFromFileText", "hooks", "activateCatalog", "doorHolds", "whenDoorLowers",
       extractDecl(fileSrc, "function importCatalogText(") + "\nreturn importCatalogText;")(
       () => ({ name: "Invented shop" }), { offerPickedCatalog: (c, name, accept) => accept() },
@@ -1545,8 +1545,12 @@ function adoptedTests() {
     const top = (html, team, on) => ({ html, team, on: !!on });
     /* MOVED with the removal of the set-aside rows: the sentence was "the Library's panels: Team catalogs and Personal catalogs, set-aside
        rows under Personal after the files, desks alone at the foot, the catalog in use first in its panel". */
-    const pn = (word, said, share, rows) => "<section class=\"sx-card ec-pn\" data-ec-panel=\"" + word + "\"><div class=\"ec-group\"><span>" + word + "</span><small>" + said
-      + "</small></div><div class=\"ec-body\"><div class=\"ec-cols\"><span>Catalog</span><span>Edition</span><span>Contents</span>" + (share ? "<span>Sharing</span>" : "") + "</div>"
+    /* MOVED with the Private hints (no telling beforehand): beside the Private marks, a panel with a Sharing column says what Private does; the
+       Personal panel's own sentence gives way to them. */
+    const HINTS = "<small class=\"ec-privhint\">Private hides this catalog from the team leader.</small><small class=\"ec-privhint\">Otherwise the team leader sees its name and whether it is in use, and can take a copy without asking.</small>";
+    const pn = (word, said, share, rows) => "<section class=\"sx-card ec-pn\" data-ec-panel=\"" + word + "\"><div class=\"ec-group\"><span>" + word + "</span>"
+      + (share && word === "Personal catalogs" ? "" : "<small>" + said + "</small>") + (share && word !== "Team catalogs" ? HINTS : "")
+      + "</div><div class=\"ec-body\"><div class=\"ec-cols\"><span>Catalog</span><span>Edition</span><span>Contents</span>" + (share ? "<span>Sharing</span>" : "") + "</div>"
       + rows.join("") + "</div></section>";
     const TEAM_SAID = "Published by the team leader; everyone on the team works from the same edition.", OWN_SAID = "Your own; one marked Private is never sent to the team.";
     chk("the Library's panels: Team catalogs and Personal catalogs, desks alone at the foot, the catalog in use first in its panel", api.ecGroupedRows(
