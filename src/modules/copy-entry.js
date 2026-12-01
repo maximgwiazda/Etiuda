@@ -26,7 +26,7 @@ function copyEntrySel(otherLang){
     copy(fill(ps[vi],m,0,l), manualToastMsg(m, l, vi, ps.length), cardCommits(m));
     bumpUseCount(id, l, vi);
     eCopyFeedback(id,vi);   // wash the selected block + recency trace, same as a click
-  },document.querySelector("#list .txt.sel"));
+  },document.querySelector("#list .txt.sel"),m);
   return true;
 }
 /** Copy a card's block `vi` in the language it shows, or with `other` the next one, from outside the
@@ -43,7 +43,7 @@ function copyCardPart(id, vi, anchor, other){
     copy(fill(ps[k],m,0,l), manualToastMsg(m, l, k, ps.length), cardCommits(m));
     bumpUseCount(m.id, l, k);
     eNoteRecent(m.id,k);
-  },anchor);
+  },anchor,m);
   return true;
 }
 

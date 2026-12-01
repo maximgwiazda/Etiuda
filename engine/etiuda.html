@@ -9508,6 +9508,7 @@ What is typed here stays in this browser.`;
     "User name": "Nazwa użytkownika",
     "Password": "Hasło",
     "Beside the customer's name there is now a wheel: it chooses who in the team this reply names.": "Obok imienia klienta jest teraz kółko: wybiera się nim osobę z zespołu, którą wymienia ta odpowiedź.",
+    "Not ready: {TITLE} needs a role, and none is chosen yet. Choose one beside the customer's name, then copy again.": "Jeszcze nie gotowe: karta {TITLE} potrzebuje roli, a żadna nie jest wybrana. Wystarczy wybrać ją obok imienia klienta i skopiować ponownie.",
     "No catalog loaded": "Nie wczytano katalogu",
     "Test service": "Usługa testowa",
     "This catalog has changed since it was loaded.": "Ten katalog zmienił się od czasu wczytania.",
@@ -16102,12 +16103,25 @@ What is typed here stays in this browser.`;
   function wantsAgentName(raw) {
     return E_SIGN_RE.test(String(raw || "")) && !agentName() && lsGet(E_NAME_ASKED) !== "1";
   }
-  function withAgentName(raw, go, anchor) {
-    if (/\x7bROLE\x7d/.test(String(raw || "")) && document.body.classList.contains("role-waits")) {
-      document.body.classList.remove("role-waits");
-      lsSet("eRoleSeen", "1");
-      toast(t("Beside the customer's name there is now a wheel: it chooses who in the team this reply names."), TOAST_HAND_MS);
+  function roleHeld() {
+    return !!(roleSel && String(roleSel.value || "").trim());
+  }
+  function bringOutRoleWheel() {
+    if (!document.body.classList.contains("role-waits")) return false;
+    document.body.classList.remove("role-waits");
+    lsSet("eRoleSeen", "1");
+    toast(t("Beside the customer's name there is now a wheel: it chooses who in the team this reply names."), TOAST_HAND_MS);
+    return true;
+  }
+  function withAgentName(raw, go, anchor, card) {
+    const names = /\x7bROLE\x7d/.test(String(raw || ""));
+    if (card && names) {
+      if (!roleHeld()) {
+        if (!bringOutRoleWheel()) toast(t("Not ready: {TITLE} needs a role, and none is chosen yet. Choose one beside the customer's name, then copy again.").split("{TITLE}").join(cardTitle(card)), TOAST_HAND_MS);
+        return;
+      }
     }
+    if (names) bringOutRoleWheel();
     if (!wantsAgentName(raw) || document.querySelector(".e-name-inp")) {
       go();
       return;
@@ -28503,7 +28517,7 @@ What is typed here stays in this browser.`;
       withAgentName(ps[vi], () => {
         copy(fill(ps[vi], m), manualToastMsg(m, cl2, vi, ps.length), cardCommits(m));
         bumpUseCount(mid, cl2, vi);
-      }, txtEl);
+      }, txtEl, m);
     });
   }
   function copiedToastMsg(m, lang2, vi, total) {
@@ -44317,7 +44331,7 @@ What is typed here stays in this browser.`;
       copy(fill(ps[vi], m, 0, l), manualToastMsg(m, l, vi, ps.length), cardCommits(m));
       bumpUseCount(id, l, vi);
       eCopyFeedback(id, vi);
-    }, document.querySelector("#list .txt.sel"));
+    }, document.querySelector("#list .txt.sel"), m);
     return true;
   }
   function copyCardPart(id, vi, anchor, other) {
@@ -44333,7 +44347,7 @@ What is typed here stays in this browser.`;
       copy(fill(ps[k], m, 0, l), manualToastMsg(m, l, k, ps.length), cardCommits(m));
       bumpUseCount(m.id, l, k);
       eNoteRecent(m.id, k);
-    }, anchor);
+    }, anchor, m);
     return true;
   }
 
@@ -47315,7 +47329,7 @@ What is typed here stays in this browser.`;
       copy(fill(ps[vi], m, 0, l), copiedToastMsg(m, l, vi, ps.length), cardCommits(m));
       bumpUseCount(m.id, l, vi);
       eNoteRecent(m.id, vi);
-    }, null);
+    }, null, m);
     return { asked: true };
   }
   function pickDeskPax(val) {

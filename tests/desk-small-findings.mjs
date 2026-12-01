@@ -26,7 +26,7 @@ E.ensureOutputs();
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ENGINE_URL = "file:///" + path.join(ROOT, "engine", "etiuda.html").replace(/\\/g, "/");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 59;   /* before the Catalog & data panels: 40; before their acts lined up: 43; before the first hour's small findings: 45 */
+const EXPECTED = 61;   /* before the Catalog & data panels: 40; before their acts lined up: 43; before the first hour's small findings: 45 */
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -856,6 +856,45 @@ try {
     "'<div class=\"ec-what\"><b>'+esc(catalogNameOfFile(String(src.file||\"\"))||t(\"Catalog\"))+'</b>'", fhNameOk, url => fhNames(url, "en"));
   fhPlant("fh42e putting the lone key back turns fh42c red", "src/modules/catalog-offer.js", "const word=!team ? (state===V2_SIG_NONE ? \"Unsigned\" : \"\")", "const word=!team ? \"\"",
     fhSigOk, url => fhNames(url, "en"));
+
+  /* fh5: a reply that names a role while none is chosen is held where it is: the clipboard keeps what it held, and the toast says what to do. */
+  const fhRole = async (url, how) => {
+    const { ctx, page } = await sampleDeskPage(browser, { url, width: 1280, height: 800 });
+    const r = await page.evaluate(async how => {
+      const wait = ms => new Promise(x => setTimeout(x, ms));
+      window.__wrote = []; window.__ran = 0;
+      try { Object.defineProperty(navigator, "clipboard", { value: { writeText: x => { window.__wrote.push(String(x)); return Promise.resolve(); } }, configurable: true }); } catch (e) {}
+      const m = findCard(document.querySelector("#list .card[data-id]").dataset.id);
+      const raw = "I am taking your question to {ROLE} in the studio.";
+      const toastText = () => (document.getElementById("toast") || {}).textContent || "";
+      const wheel = () => { const d = document.getElementById("roleDrum"); return !!d && d.offsetWidth > 0; };
+      nsSet("Sample", "1"); lsDel("eRoleSeen"); syncRoleWheel();
+      const first = { wheelBefore: wheel() };
+      if (how === "chosen") { document.body.classList.remove("role-waits"); document.getElementById("roleSel").value = "Marta"; }
+      withAgentName(raw, () => { window.__ran++; copy("COPIED " + raw, "Ready to paste: x", false); }, null, m);
+      await wait(300);
+      first.wheelAfter = wheel(); first.toast = toastText(); first.ran = window.__ran; first.wrote = window.__wrote.length; first.seen = lsGet("eRoleSeen");
+      let again = null;
+      if (how === "empty") {
+        withAgentName(raw, () => { window.__ran++; copy("COPIED " + raw, "Ready to paste: x", false); }, null, m);
+        await wait(300);
+        again = { toast: toastText(), ran: window.__ran, wrote: window.__wrote.length, title: cardTitle(m) };
+      }
+      return { first, again };
+    }, how);
+    await ctx.close();
+    return r;
+  };
+  const fhRoleOk = r => r.empty.first.ran === 0 && r.empty.first.wrote === 0 && r.empty.first.wheelAfter && r.empty.first.seen === "1"
+    && /wheel/.test(r.empty.first.toast) && !/Ready to paste/.test(r.empty.first.toast)
+    && r.empty.again.ran === 0 && r.empty.again.wrote === 0 && r.empty.again.toast.indexOf("Not ready: " + r.empty.again.title) === 0
+    && /none is chosen yet/.test(r.empty.again.toast) && r.chosen.first.ran === 1 && r.chosen.first.wrote === 1;
+  const fhRoleRun = async url => ({ empty: await fhRole(url, "empty"), chosen: await fhRole(url, "chosen") });
+  {
+    const r = await fhRoleRun("");
+    check(fhRoleOk(r), "fh5a a reply naming a role copies nothing while none is chosen: the first time the wheel comes out with its line, after that the toast says Not ready; with a role chosen it copies", r);
+  }
+  fhPlant("fh5b putting the copy back where no role is chosen turns fh5a red", "src/modules/agent.js", "if(!roleHeld()){", "if(false){", fhRoleOk, fhRoleRun);
 
 
   for (const [label, fn] of domPlants) {

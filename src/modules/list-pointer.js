@@ -488,7 +488,7 @@ function wireListPointer(){
     withAgentName(ps[vi],()=>{
       copy(fill(ps[vi],m), manualToastMsg(m, cl, vi, ps.length), cardCommits(m));
       bumpUseCount(mid, cl, vi);
-    },txtEl);
+    },txtEl,m);
   });
 }
 

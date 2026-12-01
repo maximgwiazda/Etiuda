@@ -1325,6 +1325,7 @@ UI_STRINGS.pl={
   "User name":"Nazwa użytkownika",
   "Password":"Hasło",
   "Beside the customer's name there is now a wheel: it chooses who in the team this reply names.":"Obok imienia klienta jest teraz kółko: wybiera się nim osobę z zespołu, którą wymienia ta odpowiedź.",
+  "Not ready: {TITLE} needs a role, and none is chosen yet. Choose one beside the customer's name, then copy again.":"Jeszcze nie gotowe: karta {TITLE} potrzebuje roli, a żadna nie jest wybrana. Wystarczy wybrać ją obok imienia klienta i skopiować ponownie.",
   "No catalog loaded":"Nie wczytano katalogu",
   "Test service":"Usługa testowa",
   "This catalog has changed since it was loaded.":"Ten katalog zmienił się od czasu wczytania.",
