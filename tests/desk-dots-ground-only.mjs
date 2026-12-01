@@ -318,7 +318,8 @@ if (done && !process.env.DOTS_GROUND_ONLY && process.env.ETIUDA_PLANTS !== "off"
   const raw = fs.readFileSync(ENGINE, "utf8");
   const plantLab = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-dots-ground-plant-"));
   const PLANTS = [
-    ["words in the patch's own layer", ".e-dot-t{position:relative}", ".e-dot-t{position:static}", "settings [light,560w]/account"],
+    /* was: on "settings [light,560w]/account", red by one dot under the old Account lede; the designed lede misses that dot, and About's points sit over ten */
+    ["words in the patch's own layer", ".e-dot-t{position:relative}", ".e-dot-t{position:static}", "settings [light,560w]/about"],
     ["patches in the page's flow", "if (hug.style.zIndex !== z) hug.style.zIndex = z;", "hug.style.zIndex=\"auto\";", "settings [light,1280w]/account"],
     ["patches in tree order", "if (hug.style.zIndex !== z) hug.style.zIndex = z;", "hug.style.zIndex=\"-1\";", "maintenance [light,1280w]/storage"],
     ["patches numbered by a page-wide count", "if (hug.style.zIndex !== z) hug.style.zIndex = z;",
