@@ -1130,7 +1130,8 @@ await checkAsync("L22 Catalog & data shows Private toggle on personal rows only,
     const offTeamLbl = box.querySelectorAll(".ec-team").length;
     const offListLock = box.querySelectorAll(".ec-lock").length;
     const offBarLock = doc.querySelector("#catNow .cn-lock");
-    if (offSw !== 0 || offGrey !== offSw || offTeamLbl || offListLock || offBarLock) {
+    const offHints = box.querySelectorAll(".ec-privhint").length;
+    if (offSw !== 0 || offGrey !== offSw || offTeamLbl || offListLock || offBarLock || offHints) {
       return "off-team controls not as ruled: " + JSON.stringify({ offSw, offGrey, offTeamLbl, offListLock, offBarLock: !!offBarLock });
     }
     /* On-team: team.ec and team-fork.ec have Team catalog and no switch; own.ec has unchecked switch; priv.ec has checked switch + lock; bar has lock.
@@ -1152,8 +1153,12 @@ await checkAsync("L22 Catalog & data shows Private toggle on personal rows only,
     const privOk = !!privSw && privSw.checked && !!rPriv.querySelector(".ec-lock");
     const barLock1 = doc.querySelector("#catNow .cn-lock");
     const barOk1 = !!barLock1 && barLock1.getAttribute("title") === "Private";
-    if (!teamOk || !forkOk || !ownOk || !privOk || !barOk1) {
-      return "on-team mismatch: " + JSON.stringify({ teamOk, forkOk, ownOk, privOk, barOk1, barTitle: barLock1 && barLock1.getAttribute("title") });
+    /* The Private mark's two sentences, one per line beside the marks of the personal panel (nobody is told beforehand; the mark is the whole control). */
+    const hintTexts = Array.from(box.querySelectorAll(".ec-privhint")).map(h => h.textContent);
+    const hintsOk = hintTexts.length === 2 && hintTexts[0] === "Private hides this catalog from the team leader."
+      && hintTexts[1] === "Otherwise the team leader sees its name and whether it is in use, and can take a copy without asking.";
+    if (!teamOk || !forkOk || !ownOk || !privOk || !barOk1 || !hintsOk) {
+      return "on-team mismatch: " + JSON.stringify({ teamOk, forkOk, ownOk, privOk, barOk1, hintTexts, barTitle: barLock1 && barLock1.getAttribute("title") });
     }
     /* Toggle own.ec ON -> calls private("cat-own", "on"), shows marking bubble & list lock. */
     ownSw.checked = true;
@@ -1246,40 +1251,7 @@ await checkAsync("L26 the Library's rows go to the shell by id, with the name ea
   }
 });
 
-/* One-time told notice on a desk already on a team, anchored to #catNow, sending content-said once dismissed. */
-await checkAsync("L23 one-time told notice opens from #catNow once and sends content-said when dismissed", async () => {
-  if (wired) return wired;
-  const TJ = await import(MOD("team-join.js"));
-  const hadHost = window.E_HOST;
-  let told = false;
-  const saidCalls = [];
-  window.E_HOST = Object.assign({}, hadHost, {
-    teamJoin: (op, a) => {
-      if (op === "content") return Promise.resolve({ team: "t-l23", told, private: [], listed: [] });
-      if (op === "content-said") { saidCalls.push(a); told = true; return Promise.resolve({ team: "t-l23", told: true, private: [], listed: [] }); }
-      return Promise.resolve({ sealed: null, join: null, leads: [] });
-    },
-    onTeamJoin: () => {},
-    onCatalogCopy: () => {},
-  });
-  try {
-    await TJ.teamContent();
-    await settle();
-    const bub = doc.querySelector("#eTeamTold");
-    const okBtn = bub && bub.querySelector('[data-join="told-ok"]');
-    if (!bub || !okBtn) return "missing #eTeamTold or button";
-    okBtn.click();
-    await settle();
-    const gone = !doc.querySelector("#eTeamTold");
-    await TJ.teamContent();
-    await settle();
-    const stayedGone = !doc.querySelector("#eTeamTold");
-    return (gone && stayedGone && saidCalls.length === 1 && saidCalls[0] === "t-l23")
-      || JSON.stringify({ gone, stayedGone, saidCalls });
-  } finally {
-    window.E_HOST = hadHost;
-  }
-});
+/* L23, MOVED: it held "one-time told notice opens from #catNow once and sends content-said when dismissed". The notice is gone with the telling, so is the leg; the check that nothing opens is catalog-in-use's 1014c. */
 
 /* The test architect's HOLD 1 on board 1014 (2026-11-22): a row is the team's only where the shell says so, by its own teamListedDoc
    answer sent in contentView as teamCatalogPins (the signed pins of the team's catalogs this desk holds). A stranger-signed file under a
@@ -1448,7 +1420,7 @@ const PLANTS = [
   { tag: "l-stroke-fold", file: "words.js", leg: "L21" },
   { tag: "list-private-personal-only", file: "catalog-offer.js", leg: "L22" },
   { tag: "bar-private-lock", file: "catalog-offer.js", leg: "L22" },
-  { tag: "told-bubble-said", file: "team-join.js", leg: "L23" },
+  { tag: "private-hints", file: "catalog-offer.js", leg: "L22" },
   { tag: "page-team-by-shell", file: "catalog-offer.js", leg: "L24" },
   { tag: "library-rows-kept", file: "catalog-offer.js", leg: "L26" },
   { tag: "library-tell-once", file: "team-join.js", leg: "L26" },

@@ -298,13 +298,12 @@ async function launch(plan) {
     const hostEv = { sender: pageWin.webContents, senderFrame: FRAME, returnValue: undefined };
     try { onHandlers["etiuda:host"](hostEv); testService = !!(hostEv.returnValue && hostEv.returnValue.testService === true); } catch { testService = null; }
   }
-  /* Board 1014: the told gate on a relay team, in the relay's mirror where the desk reads its team file. */
+  /* Board 1014: the content view of a relay team, in the relay's mirror where the desk reads its team file. */
   let contentViews = null;
   if (plan.contentSwitch && invokeHandlers["etiuda:team-join"]) {
     fs.writeFileSync(path.join(MIRROR, "etiuda-team.json"), plan.contentSwitch.text);
     const before = await invokeHandlers["etiuda:team-join"](ev, "content");
-    const shown = await invokeHandlers["etiuda:team-join"](ev, "content-said", plan.contentSwitch.team, "");
-    contentViews = { before, shown };
+    contentViews = { before };
   }
 
   /* The team's row as the page is handed it (leadsView): whether it carries the fact of a relay this build does not use, and
@@ -569,10 +568,10 @@ async function main() {
   const switched = Object.assign(JSON.parse(JSON.stringify(s7.movedTeamDoc)), { rev: (s7.movedTeamDoc.rev || 0) + 1 });
   const r7 = runScenario(Object.assign({}, s7, { contentSwitch: { text: JSON.stringify(signTeamDoc(switched, s7.lead), null, 2), team: s7.movedTeamDoc.id } }));
   const cv = r7.contentViews || {};
-  check(r7.openedDir === s7.mirrorFolder && !!cv.before && cv.before.team === s7.movedTeamDoc.id && cv.before.told === false
-      && cv.before.on === undefined && cv.before.by === undefined && cv.before.at === undefined && cv.before.said === undefined
-      && !!cv.shown && cv.shown.told === true,
-    "945s16 on a relay team the team file is read from the relay's mirror, and once told it applies: " + JSON.stringify({ opened: r7.openedDir === s7.mirrorFolder, before: cv.before, shown: cv.shown && cv.shown.told }));
+  /* MOVED: it held "...and once told it applies" (before.told false, shown.told true after content-said). Nobody is told: the view names the team from the mirror's file and carries no told key. */
+  check(r7.openedDir === s7.mirrorFolder && !!cv.before && cv.before.team === s7.movedTeamDoc.id && cv.before.told === undefined
+      && cv.before.on === undefined && cv.before.by === undefined && cv.before.at === undefined && cv.before.said === undefined,
+    "945s16 on a relay team the team file is read from the relay's mirror, and the content view names that team with no told key: " + JSON.stringify({ opened: r7.openedDir === s7.mirrorFolder, before: cv.before }));
 
   /* Scenario 8 (board 974, C5): the desk follows at boot, as in scenario 1, and its copy grown from a listed edition is held at the
      relay's mirror until the team file arrives there; then it is written. */

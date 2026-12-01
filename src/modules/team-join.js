@@ -13,7 +13,7 @@ import { placeBubble, hangBubble } from "./bubble.js";
 import { cutLeaves, dismissNode } from "./motion.js";
 import { hooks } from "./hooks.js";
 import { ICON_LOCK, ICON_KEY, ICON_DESK, ICON_LOOK, ICON_TEAM, ICON_CHEVRON_R } from "./icons.js";
-import { nsGet, lsGet, lsSet } from "./storage.js";
+import { nsGet } from "./storage.js";
 import { eNotice, dropNotice } from "./pack.js";
 import { setStatsWithheld } from "./desk-stats.js";
 import { v2TeamNameWhy } from "./catalog-v2.js";
@@ -60,19 +60,15 @@ function replayPendingInvite(){
     paintJoin();
   }
 }
-let contentNow=null;              // {team, told, private:[ids], listed:[ids]} from teamJoin("content")
-const toldDismissed=new Set();    // teams whose one-time told notice was dismissed while content-said is in flight
+let contentNow=null;              // {team, private:[ids], listed:[ids], teamCatalogPins:[pins]} from teamJoin("content")
 const contentHeard=[];
 function onContentChanged(fn){ if(contentHeard.indexOf(fn)<0) contentHeard.push(fn); }
 function contentChanged(){ contentHeard.slice().forEach(fn=>{ try{ fn(contentNow); }catch(e){} }); }
-/* The shell's answer carries `told`; nothing else is read for it. */
 function normalizeContent(v){
   if(!v || typeof v!=="object") return null;
   const team=typeof v.team==="string"?v.team:"";
-  const told=v.told===true;
   return {
     team:team,
-    told:told,
     private:Array.isArray(v.private)?v.private.map(String):[],
     listed:Array.isArray(v.listed)?v.listed.map(String):[],
     teamCatalogPins:Array.isArray(v.teamCatalogPins)?v.teamCatalogPins.map(String):[]
@@ -83,7 +79,6 @@ function setContentNow(v){
   if(!next) return null;
   const same=JSON.stringify(contentNow)===JSON.stringify(next);
   contentNow=next;
-  syncToldNotice();
   if(!same) contentChanged();
   return contentNow;
 }
@@ -99,14 +94,6 @@ function teamContent(){
   if(!eHasJoin()) return Promise.resolve(null);
   let asked;
   try{ asked=Promise.resolve(eHost().teamJoin("content","","")); }
-  catch(e){ asked=Promise.reject(e); }
-  return asked.then(v=>setContentNow(v),()=>null);
-}
-function sendContentSaid(team){
-  team=String(team||"");
-  if(!eHasJoin() || !team) return Promise.resolve(null);
-  let asked;
-  try{ asked=Promise.resolve(eHost().teamJoin("content-said",team,"")); }
   catch(e){ asked=Promise.reject(e); }
   return asked.then(v=>setContentNow(v),()=>null);
 }
@@ -575,10 +562,9 @@ function paintJoin(){
   if(joinDoorHolds() && !email){ closeJoinBubble(); whenJoinDoorOpens(paintJoin); return; }
   /* The sample's offer gives way to a confirm, as to the bubble. */
   if(joinMode==="confirm" && typeof document!=="undefined" && typeof document.getElementById==="function"){ const offer=document.getElementById("eCatalogOffer"); if(offer) dismissNode(offer); }
-  if(wholeThingEmpty() && !(email && joinDoorHolds())){ closeJoinBubble(); hooks.render(); syncToldNotice(); joinPainted(); return; }
+  if(wholeThingEmpty() && !(email && joinDoorHolds())){ closeJoinBubble(); hooks.render(); joinPainted(); return; }
   if(teamJoinShown() && JSON.stringify(joinNow)!==joinShut) openJoinBubble();
   else if(!teamJoinShown()) closeJoinBubble();
-  syncToldNotice();
   joinPainted();
 }
 function joinTime(ms){
@@ -593,18 +579,15 @@ function clearJoinAsk(){
   dropInvite();
   repaintJoin();
 }
-/* THE CONFIRM, the copywriter's words: three lines of what the lead will see, and the whole statement one press away, every
-   clause a member was told before joining. An invitation to the account's address adds the told notice's last sentence. */
+/* THE CONFIRM, the copywriter's words: three lines of what the lead will see, and the whole statement one press away. */
 function joinSeeLines(){
   return [t("Every catalog this desk uses, its content and changes; the team leader may copy them"),
     t("This desk by name, with its counts, in the team's totals"), t("Nothing of a catalog marked Private, not even that it is used")];
 }
-function joinFullStatement(lead,email){
+function joinFullStatement(lead){
   const out=[t("{LEAD} sees every catalog this desk uses, its content included, and this desk's changes to it: personal catalogs as well as team catalogs.").split("{LEAD}").join(lead||t("The team leader")),
     t("The team leader's Studio can take a copy of any of them at any time, without asking here. A copy of a team catalog is sealed for the team; a copy of a personal one is sealed for the team leader alone."),
-    t("A personal catalog marked Private shows the team leader nothing, not even that it is used. A catalog is marked Private in the Library, under Catalog & data."),
     t("The team leader's Studio lists this desk by name, unless the organisation turns names off, with the catalog and edition in use (unless it is Private) and the period counted, and goes on listing it if it stops reporting. This desk's counts go to the team leader sealed, none from a Private catalog, and Studio adds them to the team's totals.")];
-  if(email) out.push(t("Nothing of this desk's personal catalogs has been sent yet.")); /* plant:confirm-email-sent */
   return out;
 }
 const SEALED_ID_RE=/^t-[0-9a-f]{16}$/;
@@ -638,7 +621,7 @@ function joinConfirmParts(o){
     who:lead ? t("{LEAD} invites this account.").split("{LEAD}").join(lead) : t("The team leader invites this account."),
     sub:email ? (o.until ? t("Open until {DATE}.").split("{DATE}").join(o.until) : "") : (o.relay ? t("through {HOST}").split("{HOST}").join(o.relay) : ""),
     head:lead ? t("What {LEAD} will see").split("{LEAD}").join(lead) : t("What the team leader will see"),
-    see:joinSeeLines(), full:joinFullStatement(lead,email), acts:acts};
+    see:joinSeeLines(), full:joinFullStatement(lead), acts:acts};
 }
 let joinFullSeq=0;
 /* The confirm drawn, the same in the bubble and the empty desk's panel; the statement starts closed every time. */
@@ -816,15 +799,12 @@ function joinAct(act){
   const j=joinNow&&joinNow.join, s=joinNow&&joinNow.sealed;
   const email=joinMode==="confirm" && !!(joinOffer&&joinOffer.email);
   if(joinDoorHolds() && !email && (act==="invite" || act==="invite-leave" || act==="ask")) return Promise.resolve(null); /* plant:join-act-door */
-  /* An invitation to the account's address: Join makes the sign-in's own Join, and a Join it took owes the team its told stamp. */
+  /* An invitation to the account's address: Join makes the sign-in's own Join. */
   if(email && (act==="back" || act==="invite")){
     const o=joinOffer;
     dropInvite(); repaintJoin();
     if(act==="back"){ if(typeof o.onCancel==="function") o.onCancel(); return Promise.resolve(null); }
-    return Promise.resolve(typeof o.onJoin==="function" ? o.onJoin(o.n) : null).then(r=>{
-      if(r && r.joined && o.team) owesTold(o.team); /* plant:email-join-owes */
-      return r;
-    });
+    return Promise.resolve(typeof o.onJoin==="function" ? o.onJoin(o.n) : null);
   }
   if(act==="back"){
     if((joinOffer&&joinOffer.link) || (joinMode==="refused"&&joinWhy==="link"))
@@ -833,26 +813,17 @@ function joinAct(act){
   }
   if(act==="invite" || act==="invite-leave"){
     if(joinMode!=="confirm" || !joinOffer) return Promise.resolve(null);
-    const offerTeam=String(joinOffer.team||"");
-    const prevTeams=new Set(((joinNow&&joinNow.leads)||[]).map(l=>l&&l.team).filter(Boolean));
     const afterJoin=v=>{
       if(!v || typeof v!=="object" || v.canceled || v.refused) return v;
-      const added=Array.isArray(v.leads) ? v.leads.find(l=>l&&l.team&&!prevTeams.has(l.team)) : null;
-      const team=String((v.join&&v.join.team)||(v.joined&&v.joined.team)||offerTeam||(added&&added.team)||"");
-      if(team) sendContentSaid(team); /* plant:join-confirm-said */
-      else teamContent();
+      teamContent();
       return v;
     };
     if(joinOffer.link) return joinAsk(act==="invite-leave"?"link-leave":"link","",agentName(),v=>yesTook(v,"link")).then(afterJoin); /* plant:one-team-act */
     return Promise.resolve(null);
   }
   if(act==="ask"){
-    const askTeam=String((j&&j.team)||(s&&s.team)||"");
     return joinAsk("ask",(j&&j.file)||(s&&s.file)||"",agentName()).then(v=>{
-      if(v && typeof v==="object" && !v.refused){
-        const team=String((v.join&&v.join.team)||askTeam||"");
-        if(team) sendContentSaid(team);
-      }
+      if(v && typeof v==="object" && !v.refused) teamContent();
       return v;
     });
   }
@@ -889,7 +860,7 @@ function wireTeamJoinEmpty(root){
   });
 }
 /* THE BUBBLE, where a catalog is already open: hung from the catalog's name as the offer is, one at a time, and back
-   only when the answer it was hidden on changes. Shared with the one-time told notice and the Library's Private switch. */
+   only when the answer it was hidden on changes. Shared with the Library's Private switch. */
 const bubbleClosers=new Map();
 function closeTeamBubble(id){ const fn=bubbleClosers.get(id); if(fn) fn(); }
 function openTeamBubble(opts){
@@ -975,26 +946,8 @@ function openInviteConfirm(x){
   paintJoin();
   return true;
 }
-/* The teams an invitation's Join took, whose told stamp is sent once the shell knows the team (the confirm said it all first), so the
-   told notice does not follow a Join; kept across a restart. */
-const TOLD_OWED_KEY="eJoinToldOwed";
-let toldAskedAt="";
-function toldOwed(){
-  try{ const v=JSON.parse(lsGet(TOLD_OWED_KEY)||"[]"); return Array.isArray(v) ? v.map(String).filter(s=>SEALED_ID_RE.test(s)).slice(-8) : []; }catch(e){ return []; }
-}
-function owesTold(team){
-  team=String(team||"");
-  if(!SEALED_ID_RE.test(team)) return;
-  lsSet(TOLD_OWED_KEY, JSON.stringify(toldOwed().filter(x=>x!==team).concat([team]).slice(-8)));
-  if(contentNow) syncToldNotice();
-}
-function toldPaid(team){
-  const was=toldOwed();
-  if(was.indexOf(team)>=0) lsSet(TOLD_OWED_KEY, JSON.stringify(was.filter(x=>x!==team)));
-}
 function openJoinBubble(){
   closeJoinBubble();
-  closeToldBubble();
   const offer=document.getElementById("eCatalogOffer");
   if(offer) dismissNode(offer);
   const p=joinParts();
@@ -1037,51 +990,6 @@ function openJoinBubble(){
     el.onclick=()=>{ if(act==="hide") return hide(); close(); joinAct(act); };
   });
 }
-let toldTeamOpen="", toldLangOpen="";
-function closeToldBubble(){ toldTeamOpen=""; toldLangOpen=""; closeTeamBubble("eTeamTold"); }
-function syncToldNotice(){
-  if(contentNow && contentNow.team){
-    const team=contentNow.team;
-    if(contentNow.told) toldPaid(team);
-    else if(toldOwed().indexOf(team)>=0){
-      const at=JSON.stringify(contentNow);
-      if(at!==toldAskedAt){ toldAskedAt=at; sendContentSaid(team); } /* plant:owed-told-said */
-      closeToldBubble();
-      return;
-    }
-  }
-  if(typeof document==="undefined" || typeof document.createElement!=="function" || !document.body) return;
-  const want=(contentNow && contentNow.team && !contentNow.told && !toldDismissed.has(contentNow.team) && !teamJoinShown()) ? contentNow.team : "";
-  const up=document.getElementById("eTeamTold");
-  if(!want){ closeToldBubble(); return; }
-  const lang=uiLang();
-  if(up && toldTeamOpen===want && toldLangOpen===lang){
-    const b=bubbleClosers.get("eTeamTold");
-    if(b) return;
-  }
-  closeToldBubble();
-  const offer=document.getElementById("eCatalogOffer");
-  if(offer) dismissNode(offer);
-  toldTeamOpen=want; toldLangOpen=lang;
-  const dismiss=()=>{
-    toldDismissed.add(want);
-    closeToldBubble();
-    sendContentSaid(want); /* plant:told-bubble-said */
-  };
-  const b=openTeamBubble({
-    id:"eTeamTold",
-    labelId:"etTitle",
-    html:'<h3 id="etTitle">'+esc(t("What the team leader can see has changed."))+'</h3>'
-      +'<p class="ec-sub">'+esc(t("From now on, the team leader can see every catalog this desk uses, their content included, and this desk's changes to them: personal catalogs as well as team catalogs. A personal catalog can be marked Private in the Library, under Catalog & data; the team leader then sees nothing of it, not even that it is used. Nothing of this desk's personal catalogs has been sent yet."))+'</p>'
-      +'<div class="tour-actions"><button type="button" class="btn primary" data-join="told-ok">'+esc(t("Understood"))+'</button></div>',
-    onEscape:()=>dismiss(),
-    onClose:()=>{ if(toldTeamOpen===want){ toldTeamOpen=""; toldLangOpen=""; } }
-  });
-  if(!b){ toldTeamOpen=""; toldLangOpen=""; return; }
-  const ok=b.wrap.querySelector('[data-join="told-ok"]');
-  if(ok) ok.onclick=dismiss;
-}
-
 /* Leaves a team, from Settings and from "It does not match": the shell forgets its lead and every key kept under it, and
    remembers when it left, so a later invitation asks rather than refuses; the catalog in use stays. `then()` runs once the
    shell has answered. */

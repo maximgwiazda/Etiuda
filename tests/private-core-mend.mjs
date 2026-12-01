@@ -187,9 +187,9 @@ try {
     boxMap.set(share, box);
     return box;
   };
+  /* MOVED: join told the desk (content-said) unless `untold`. Nobody is told beforehand now, so the op is gone and `untold` stands unused. */
   const join = (box, catalogs, untold) => {
     put(box.share, "etiuda-team.json", teamFile(box.D, box.team, 1, [entry(box.D, box.me, box.key, box.team, 1)], catalogs));
-    if (!untold) box.D.ask("etiuda:team-join", "content-said", box.team, "");
   };
 
   const MARK = "marker-pcm-1014-private-3c9a";
@@ -259,7 +259,6 @@ try {
   const pcm1 = async src => {
     const u = await setup("pcm1-" + (src ? "p" : "g"), { private: "quay-held", body: strangerBody("quay-held"), src });
     relead(u.box, { rev: 1, catalogs: ["quay-held"] });
-    await u.box.D.ask("etiuda:team-join", "content-said", u.box.team, "");
     ask(u, "AskPcm1");
     const v = await view(u);
     return { answer: answered(u), leaks: leaks(u.box), shownPrivate: v.private.indexOf("quay-held") >= 0 };
@@ -274,7 +273,6 @@ try {
   const pcm2 = async () => {
     const u = await setup("pcm2", { private: "quay-held", body: strangerBody("quay-held") });
     relead(u.box, { rev: 1, catalogs: ["quay-held"] });
-    await u.box.D.ask("etiuda:team-join", "content-said", u.box.team, "");
     const doc = { format: 2, kind: "etiuda-catalog", id: u.box.me.id + "-d4d4d4d4", rev: 1, name: "Quay held, at this desk", date: "2026-04-03",
       langs: [{ code: "en", label: "EN" }], tags: [{ id: "t-op", kind: "shelf", label: { en: "Openers" } }],
       cards: [{ id: "c-desk", shelf: "t-op", bodyShape: "plain", title: { en: "Desk" }, body: { en: MARK } }],
@@ -340,7 +338,6 @@ try {
     const u = await setup("pcm5", { private: FORK, body: textOf(g) });
     ask(u, "AskPcm5a"); const before = answered(u);
     relead(u.box, { rev: 1, catalogs: ["quay-held"] });
-    await u.box.D.ask("etiuda:team-join", "content-said", u.box.team, "");
     putAsk(u.box, "AskPcm5b", u.pin); u.box.D.api.tryCatalogAsk(u.box.D.win);
     const v = await view(u);
     return { before, after: answered(u), leaks: leaks(u.box), shownPrivate: v.private.indexOf(FORK) >= 0 };
@@ -354,7 +351,6 @@ try {
   const pcm6 = async src => {
     const u = await setup("pcm6-" + (src ? "p" : "g"), { private: "quay-held", src });
     relead(u.box, { rev: 1, catalogs: ["quay-held"] });
-    await u.box.D.ask("etiuda:team-join", "content-said", u.box.team, "");
     ask(u, "AskPcm6");
     const v = await view(u);
     return { answer: answered(u), shownPrivate: v.private.indexOf("quay-held") >= 0 };
@@ -365,34 +361,32 @@ try {
   await planted("pcm6p", "plant:pcm-view-sent", "    private: Array.from(catalogPrivate).sort(), listed: team && Array.isArray(doc.catalogs) ? doc.catalogs.map(String) : [],",
     pcm6, r => r.answer.team && r.shownPrivate, "the page is told Private for a catalog being sent");
 
-  /* pcm7 (finding 4, S10): an untold desk names no personal catalog; told, it names it; a team catalog is named either way. */
+  /* pcm7 (finding 4, S10), MOVED: it held "an untold desk names no personal catalog; told, it names it; a team catalog is named either way". Nobody is told beforehand: a personal catalog is named at once, a team catalog too, and a Private one never. */
   const pcm7 = async src => {
-    const u = await setup("pcm7-" + (src ? "p" : "g"), { untold: true, src });
-    const untold = inUseSeen(u);
-    await u.box.D.ask("etiuda:team-join", "content-said", u.box.team, "");
-    const told = inUseSeen(u);
-    return { untold, told };
+    const u = await setup("pcm7-" + (src ? "p" : "g"), { src });
+    return inUseSeen(u);
   };
   const r7 = await pcm7();
-  check(!r7.untold.mirror && !r7.untold.share && r7.untold.cleared && r7.told.mirror && r7.told.share,
-    "pcm7 in-use.ec names a personal catalog only once the desk is told, and until then says cleared, naming none (" + JSON.stringify(r7) + ")");
-  await planted("pcm7p", "plant:pcm-in-use-gate", "    /* plant lifted */", pcm7,
-    r => r.untold.mirror || r.untold.share, "the personal catalog is named before the desk is told");
+  check(r7.mirror && r7.share && !r7.cleared,
+    "pcm7 in-use.ec names a personal catalog at once, with no telling (" + JSON.stringify(r7) + ")");
+  const pcm7u = async src => {
+    const u = await setup("pcm7u-" + (src ? "p" : "g"), { private: "quay-held", src });
+    return inUseSeen(u);
+  };
+  await planted("pcm7p", "plant:pcm-in-use-gate", "    /* plant lifted */", pcm7u,
+    r => r.mirror || r.share, "a Private catalog is named");
   {
     const box = await arm("pcm7t");
     const E = catalog(4, { id: "quay-held", card: "the lead's own card" });
-    join(box, ["quay-held"], true);
+    join(box, ["quay-held"]);
     const dir = folder("pcm7t-out"); put(dir, "held.ec", textOf(E)); box.D.api.offerFile(box.D.win, path.join(dir, "held.ec"));
     const off = box.D.sent.filter(a => a[0] === "etiuda:catalog-file").pop(); take(box.D, pinOf(box.D, off ? off[1] : ""));
     const t = inUseSeen({ box });
-    check(t.mirror && t.share, "pcm7t a team catalog the lead signed is named on an untold desk, as before (" + JSON.stringify(t) + ")");
+    check(t.mirror && t.share, "pcm7t a team catalog the lead signed is named, as before (" + JSON.stringify(t) + ")");
   }
   {
-    const u = await setup("pcm7u", { untold: true, private: "quay-held" });
-    const a = inUseSeen(u);
-    await u.box.D.ask("etiuda:team-join", "content-said", u.box.team, "");
-    const b = inUseSeen(u);
-    check(!a.mirror && !a.share && !b.mirror && !b.share, "pcm7u a Private catalog is named neither before nor after the desk is told (" + JSON.stringify({ a, b }) + ")");
+    const a = await pcm7u();
+    check(!a.mirror && !a.share, "pcm7u a Private catalog is never named (" + JSON.stringify(a) + ")");
   }
 
   /* pcm8 (the naming check): a catalog marked Private is never named. Marked before it is taken, nothing names it; marked after,

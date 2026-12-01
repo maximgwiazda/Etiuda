@@ -1455,8 +1455,8 @@ try {
 
   /* THE CONFIRM, as designed (the first-hour review, findings 4, 14, 15 and 32): the team by its name and never its id, who invites this
      account, three lines and the whole statement before the Join, Cancel and the primary Join with no Hide; an invitation to the
-     account's address opens the same confirm first, adds the told notice's last sentence, and owes its team the told stamp so the notice
-     does not follow the Join, while a team not owed one still waits for Understood; the key step names the team and whom to ask. */
+     account's address opens the same confirm first; no notice of what the team leader sees follows a Join, since nobody is told beforehand
+     (the Private sentence and "Nothing of this desk's personal catalogs has been sent yet." left the statement with it); the key step names the team and whom to ask. */
   const SJ = await import(MOD("storage.js"));
   const escJ = (await import(MOD("esc.js"))).esc;
   const newTeam = () => "t-" + crypto.randomBytes(8).toString("hex");
@@ -1464,7 +1464,6 @@ try {
     "Nothing of a catalog marked Private, not even that it is used",
     "Lena Lead sees every catalog this desk uses, its content included, and this desk's changes to it: personal catalogs as well as team catalogs.",
     "The team leader's Studio can take a copy of any of them at any time, without asking here. A copy of a team catalog is sealed for the team; a copy of a personal one is sealed for the team leader alone.",
-    "A personal catalog marked Private shows the team leader nothing, not even that it is used. A catalog is marked Private in the Library, under Catalog & data.",
     "The team leader's Studio lists this desk by name, unless the organisation turns names off, with the catalog and edition in use (unless it is Private) and the period counted, and goes on listing it if it stops reporting. This desk's counts go to the team leader sealed, none from a Private catalog, and Studio adds them to the team's totals."];
   const SENT_EN = "Nothing of this desk's personal catalogs has been sent yet.";
   async function confirmScene(M) {
@@ -1484,7 +1483,6 @@ try {
     for (const k of ["innerWidth", "innerHeight", "addEventListener", "removeEventListener"]) gWas[k] = globalThis[k];
     window.E_HOST = { onTeamJoin: noop, teamJoin: (op, a) => { asked.push(op + ":" + String(a || ""));
       if (op === "content") return Promise.resolve(content);
-      if (op === "content-said") { if (content && content.team === a) content = Object.assign({}, content, { told: true }); return Promise.resolve(content); }
       return Promise.resolve({ sealed: null, join: null, leads: [] }); } };
     try {
       document.createElement = () => stubNode();
@@ -1514,22 +1512,17 @@ try {
       const eh = M.teamJoinEmptyHtml(); lang("pl"); const ep = M.teamJoinEmptyHtml(); lang("en");
       r.email = opened === true && !!held1 && held1.mode === "confirm" && !!held1.offer && held1.offer.email === true && joins.length === 0
         && h3(eh) === "Join North quay?" && before(eh, "Lena Lead invites this account.") && before(eh, "Open until 14 December.")
-        && SEE_EN.every(s => before(eh, s)) && before(eh, SENT_EN) && eh.indexOf("relay.test") < 0
-        && ep.indexOf("Zaproszenie ważne do 14 December.") >= 0 && ep.indexOf("Z katalogów osobistych tego stanowiska nic jeszcze nie zostało wysłane.") >= 0
+        && SEE_EN.every(s => before(eh, s)) && eh.indexOf(escJ(SENT_EN)) < 0 && eh.indexOf("relay.test") < 0
+        && ep.indexOf("Zaproszenie ważne do 14 December.") >= 0 && ep.indexOf("Z katalogów osobistych tego stanowiska nic jeszcze nie zostało wysłane.") < 0
         && actsOf(eh) === "back,invite*";
       asked.length = 0;
       await pressIn("invite");
       const owed = SJ.lsGet("eJoinToldOwed") || "";
-      content = { team: team2, told: false, private: [], listed: [] };
+      content = { team: team2, private: [], listed: [] };
       await M.teamContent(); await tick();
-      const saidOwed = asked.filter(x => x === "content-said:" + team2).length;
-      const team3 = newTeam();
-      content = { team: team3, told: false, private: [], listed: [] };
-      await M.teamContent(); await tick();
-      const saidOther = asked.filter(x => x === "content-said:" + team3).length;
-      r.told = joins.join() === "2" && letGo(M.inviteHeld()) && owed.indexOf(team2) >= 0 && saidOwed === 1 && saidOther === 0
-        && (SJ.lsGet("eJoinToldOwed") || "").indexOf(team2) < 0;
-      r.toldNote = "joined " + joins.join() + ", owed " + (owed.indexOf(team2) >= 0) + ", said for it " + saidOwed + ", for a team not owed " + saidOther;
+      const said = asked.filter(x => x.indexOf("content-said") === 0).length;
+      r.told = joins.join() === "2" && letGo(M.inviteHeld()) && owed === "" && said === 0;
+      r.toldNote = "joined " + joins.join() + ", owed " + JSON.stringify(owed) + ", content-said sent " + said;
       content = null;
       /* Cancel lets it go and joins nothing; an invitation naming its team by id is "this team". */
       asked.length = 0;
@@ -1563,17 +1556,16 @@ try {
     + "and holds the three lines and the whole statement before the Join, the statement closed under its button, with Cancel and the primary Join and no Hide; "
     + "a lead with no name takes the nameless forms; EN and PL: link " + jxNow.link + ", nameless " + jxNow.blank);
   check(jxNow.email === true && jxNow.cancel === true, "jxc2 an invitation to the account's address opens the same confirm first and joins nothing until its own Join, "
-    + "with the invitation's end, the told notice's last sentence in the statement, Cancel letting it go with nothing joined, and a team named by its id read as this team; EN and PL: confirm "
+    + "with the invitation's end, Cancel letting it go with nothing joined, and a team named by its id read as this team; EN and PL: confirm "
     + jxNow.email + ", cancel " + jxNow.cancel);
-  check(jxNow.told === true, "jxc3 a Join made from that confirm owes its team the told stamp, sent once the shell names the team, so the told notice does not follow it; "
-    + "a team owed none is not stamped unasked: " + jxNow.toldNote);
+  /* MOVED: jxc3 held "a Join made from that confirm owes its team the told stamp, sent once the shell names the team, so the told notice does not follow it; a team owed none is not stamped unasked". Nobody is told: a Join owes nothing and sends no content-said. */
+  check(jxNow.told === true, "jxc3 a Join made from that confirm owes its team nothing and sends no content-said, however the shell then names the team: " + jxNow.toldNote);
   check(jxNow.key === true, "jxc4 the key step names the team, asks the member to have the lead, by name, read the key from their Studio's Settings, "
     + "and has It matches as its primary and no Hide; EN and PL: " + jxNow.key);
   if (PLANTS_OFF) skip("jxc5 lifting each deciding line of the confirm alone turns jxc1 to jxc4 red");
   else {
     const at = path.join(ROOT, "src", "modules", "team-join.js"), before = fs.readFileSync(at);
-    const LIFT = { "plant:email-confirm-first": "email", "plant:confirm-email-sent": "email", "plant:email-join-owes": "told", "plant:owed-told-said": "told",
-      "plant:confirm-no-hide": "key", "plant:key-ask-lead": "key" };
+    const LIFT = { "plant:email-confirm-first": "email", "plant:confirm-no-hide": "key", "plant:key-ask-lead": "key" };
     const notes = [];
     let turned = true;
     for (const tag of Object.keys(LIFT)) {
@@ -2476,13 +2468,11 @@ try {
       "Nothing of a catalog marked Private, not even that it is used",
       "Lamp lead sees every catalog this desk uses, its content included, and this desk's changes to it: personal catalogs as well as team catalogs.",
       "The team leader's Studio can take a copy of any of them at any time, without asking here. A copy of a team catalog is sealed for the team; a copy of a personal one is sealed for the team leader alone.",
-      "A personal catalog marked Private shows the team leader nothing, not even that it is used. A catalog is marked Private in the Library, under Catalog & data.",
       "The team leader's Studio lists this desk by name, unless the organisation turns names off, with the catalog and edition in use (unless it is Private) and the period counted, and goes on listing it if it stops reporting. This desk's counts go to the team leader sealed, none from a Private catalog, and Studio adds them to the team's totals."],
     pl: ["Każdy katalog używany na tym stanowisku, z treścią i zmianami; lider zespołu może go skopiować", "To stanowisko z imieniem agenta i liczbami, w sumach zespołu",
       "Nic z katalogu oznaczonego jako Prywatny, nawet tego, że jest używany",
       "Lider zespołu widzi każdy katalog używany na tym stanowisku, razem z treścią, i zmiany wprowadzone w nim tutaj: zarówno katalogi osobiste, jak i zespołowe.",
       "Studio lidera zespołu może w każdej chwili, bez pytania tutaj, zrobić kopię każdego z nich. Kopia katalogu zespołowego jest zapieczętowana dla zespołu, a kopia osobistego tylko dla lidera zespołu.",
-      "Z katalogu osobistego oznaczonego jako Prywatny lider zespołu nie widzi nic, nawet tego, że jest używany. Katalog oznacza się jako Prywatny w Bibliotece, w części Katalog i dane.",
       "Studio lidera zespołu pokazuje to stanowisko z imieniem agenta, chyba że organizacja wyłączy imiona, z używanym katalogiem i jego wydaniem (jeśli nie jest Prywatny) oraz z okresem liczenia, także wtedy, gdy stanowisko przestanie się zgłaszać. Liczby z tego stanowiska trafiają do lidera zespołu zapieczętowane, żadna z katalogu Prywatnego, a Studio dolicza je do sum zespołu."],
   };
   const discWhole = (html, lang) => { const yes = html.indexOf('data-join="invite"'); return DISC[lang].every(x => { const at = html.indexOf(escPage(x)); return at >= 0 && at < yes; }); };

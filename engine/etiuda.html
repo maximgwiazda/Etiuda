@@ -4529,6 +4529,7 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 .ec-pn{position:relative}
 .ec-pn>.ec-group{grid-column:1/-1;display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;margin:0;padding:12px 16px 10px}
 .ec-pn>.ec-group small{font:400 12px/1.4 var(--sans);letter-spacing:0;text-transform:none;color:var(--dim)}
+.ec-pn>.ec-group small.ec-privhint{flex-basis:100%}
 .ec-body{grid-column:1/-1}
 .ec-cols{grid-column:1/-1;display:grid;grid-template-columns:subgrid;padding:0 16px 8px;font:11.5px var(--sans);color:var(--dim);user-select:none}
 #mgCatList .ec-row{grid-column:1/-1;display:grid;grid-template-columns:subgrid;column-gap:16px;align-items:center;margin:0;padding:13px 16px;
@@ -9629,9 +9630,9 @@ What is typed here stays in this browser.`;
     "The team leader": "Lider zespołu",
     "{LEAD} sees every catalog this desk uses, its content included, and this desk's changes to it: personal catalogs as well as team catalogs.": "Lider zespołu widzi każdy katalog używany na tym stanowisku, razem z treścią, i zmiany wprowadzone w nim tutaj: zarówno katalogi osobiste, jak i zespołowe.",
     "The team leader's Studio can take a copy of any of them at any time, without asking here. A copy of a team catalog is sealed for the team; a copy of a personal one is sealed for the team leader alone.": "Studio lidera zespołu może w każdej chwili, bez pytania tutaj, zrobić kopię każdego z nich. Kopia katalogu zespołowego jest zapieczętowana dla zespołu, a kopia osobistego tylko dla lidera zespołu.",
-    "A personal catalog marked Private shows the team leader nothing, not even that it is used. A catalog is marked Private in the Library, under Catalog & data.": "Z katalogu osobistego oznaczonego jako Prywatny lider zespołu nie widzi nic, nawet tego, że jest używany. Katalog oznacza się jako Prywatny w Bibliotece, w części Katalog i dane.",
     "The team leader's Studio lists this desk by name, unless the organisation turns names off, with the catalog and edition in use (unless it is Private) and the period counted, and goes on listing it if it stops reporting. This desk's counts go to the team leader sealed, none from a Private catalog, and Studio adds them to the team's totals.": "Studio lidera zespołu pokazuje to stanowisko z imieniem agenta, chyba że organizacja wyłączy imiona, z używanym katalogiem i jego wydaniem (jeśli nie jest Prywatny) oraz z okresem liczenia, także wtedy, gdy stanowisko przestanie się zgłaszać. Liczby z tego stanowiska trafiają do lidera zespołu zapieczętowane, żadna z katalogu Prywatnego, a Studio dolicza je do sum zespołu.",
-    "Nothing of this desk's personal catalogs has been sent yet.": "Z katalogów osobistych tego stanowiska nic jeszcze nie zostało wysłane.",
+    "Private hides this catalog from the team leader.": "Oznaczenie Prywatny ukrywa ten katalog przed liderem zespołu.",
+    "Otherwise the team leader sees its name and whether it is in use, and can take a copy without asking.": "Bez niego lider zespołu widzi nazwę katalogu i to, czy jest używany, a także może bez pytania pobrać jego kopię.",
     "Leave {OLD} and join {TEAM}?": "Opuścić zespół {OLD} i dołączyć do zespołu {TEAM}?",
     "This desk is on {OLD}, and is on one team at a time, so it leaves {OLD} first.": "To stanowisko należy do zespołu {OLD}, a naraz może należeć tylko do jednego, więc najpierw go opuści.",
     "This desk left {TEAM} on {DATE}. Join it again?": "To stanowisko opuściło zespół {TEAM} dnia {DATE}. Dołączyć ponownie?",
@@ -9979,11 +9980,7 @@ What is typed here stays in this browser.`;
     "To join, a new invitation from the team leader is needed.": "Aby dołączyć, potrzebne jest nowe zaproszenie od lidera zespołu.",
     /* Claudette's words, 2026-10-27 01:23. */
     "The catalogs on this desk stay as they are. A new invitation from the team leader admits it again.": "Katalogi na tym stanowisku zostają bez zmian. Nowe zaproszenie od lidera zespołu przyjmie je ponownie.",
-    /* Claudette's words, 2026-11-19 (board 1014): joining, already on a team, one-time told notice, Team catalog, and Private mark. */
-    "The team leader can see the catalogs this desk uses, their content included, and this desk's changes to them. The team leader's Studio can take a copy of any of them at any time, without asking here: of a team catalog, one the team leader publishes to the team, sealed for the team; of a personal catalog, any other on this desk, sealed for the team leader alone. A personal catalog can be marked Private in the Library, under Catalog & data; the team leader then sees nothing of it, not even that it is used. The team leader's Studio lists this desk by name, unless the organisation turns names off, with the catalog and edition it uses unless that catalog is Private, and the period counted, and goes on listing it if it stops reporting. The desk's own counts go to the team leader sealed, none of them from a Private catalog, and Studio shows them in the team's totals.": "Lider zespołu widzi katalogi, których używa to stanowisko, razem z ich treścią, oraz zmiany wprowadzone w nich na tym stanowisku. Studio lidera zespołu może w każdej chwili, bez pytania tutaj, pobrać kopię każdego z nich: katalogu zespołowego, czyli publikowanego przez lidera zespołu dla zespołu, zapieczętowaną dla zespołu, a katalogu osobistego, czyli każdego innego na tym stanowisku, zapieczętowaną wyłącznie dla lidera zespołu. Katalog osobisty można oznaczyć jako Prywatny w Bibliotece, w części Katalog i dane; lider zespołu nie widzi wtedy nic z niego, nawet tego, że jest używany. Studio lidera zespołu wymienia to stanowisko z nazwy, chyba że organizacja wyłączy nazwy, razem z używanym katalogiem i jego wydaniem, o ile nie jest to katalog prywatny, oraz z okresem zliczania, i wymienia je dalej, gdy przestanie się zgłaszać. Własne dane stanowiska trafiają do lidera zespołu zapieczętowane, bez żadnych danych z katalogu prywatnego, a Studio pokazuje je w sumach zespołu.",
-    "What the team leader can see has changed.": "Zmieniło się to, co widzi lider zespołu.",
-    "From now on, the team leader can see every catalog this desk uses, their content included, and this desk's changes to them: personal catalogs as well as team catalogs. A personal catalog can be marked Private in the Library, under Catalog & data; the team leader then sees nothing of it, not even that it is used. Nothing of this desk's personal catalogs has been sent yet.": "Od teraz lider zespołu widzi każdy katalog, którego używa to stanowisko, razem z jego treścią, oraz zmiany wprowadzone w nim na tym stanowisku: nie tylko katalogi zespołowe, lecz także osobiste. Katalog osobisty można oznaczyć jako Prywatny w Bibliotece, w części Katalog i dane; lider zespołu nie widzi wtedy nic z niego, nawet tego, że jest używany. Z katalogów osobistych tego stanowiska nic jeszcze nie zostało wysłane.",
-    "Understood": "Rozumiem",
+    /* Claudette's words, 2026-11-19 (board 1014): joining, already on a team, Team catalog, and Private mark. */
     "Team catalog": "Katalog zespołowy",
     "Private": "Prywatny",
     "The team leader sees nothing of this catalog: not its name or edition, its content, this desk's changes to it, nor that it is used here. Marking it withdraws what this desk had shared of it; what the team leader's Studio already received of it stays there.": "Lider zespołu nie widzi nic z tego katalogu: ani nazwy i wydania, ani treści, ani zmian wprowadzonych w nim na tym stanowisku, ani tego, że jest tu używany. Oznaczenie wycofuje to, co stanowisko z niego udostępniło; to, co Studio lidera zespołu już z niego otrzymało, tam zostaje.",
@@ -18750,7 +18747,6 @@ What is typed here stays in this browser.`;
     }
   }
   var contentNow = null;
-  var toldDismissed = /* @__PURE__ */ new Set();
   var contentHeard = [];
   function onContentChanged(fn) {
     if (contentHeard.indexOf(fn) < 0) contentHeard.push(fn);
@@ -18766,10 +18762,8 @@ What is typed here stays in this browser.`;
   function normalizeContent(v) {
     if (!v || typeof v !== "object") return null;
     const team = typeof v.team === "string" ? v.team : "";
-    const told = v.told === true;
     return {
       team,
-      told,
       private: Array.isArray(v.private) ? v.private.map(String) : [],
       listed: Array.isArray(v.listed) ? v.listed.map(String) : [],
       teamCatalogPins: Array.isArray(v.teamCatalogPins) ? v.teamCatalogPins.map(String) : []
@@ -18780,7 +18774,6 @@ What is typed here stays in this browser.`;
     if (!next) return null;
     const same = JSON.stringify(contentNow) === JSON.stringify(next);
     contentNow = next;
-    syncToldNotice();
     if (!same) contentChanged();
     return contentNow;
   }
@@ -18797,17 +18790,6 @@ What is typed here stays in this browser.`;
     let asked;
     try {
       asked = Promise.resolve(eHost().teamJoin("content", "", ""));
-    } catch (e) {
-      asked = Promise.reject(e);
-    }
-    return asked.then((v) => setContentNow(v), () => null);
-  }
-  function sendContentSaid(team) {
-    team = String(team || "");
-    if (!eHasJoin() || !team) return Promise.resolve(null);
-    let asked;
-    try {
-      asked = Promise.resolve(eHost().teamJoin("content-said", team, ""));
     } catch (e) {
       asked = Promise.reject(e);
     }
@@ -19351,13 +19333,11 @@ What is typed here stays in this browser.`;
     if (wholeThingEmpty() && !(email && joinDoorHolds())) {
       closeJoinBubble();
       hooks.render();
-      syncToldNotice();
       joinPainted();
       return;
     }
     if (teamJoinShown() && JSON.stringify(joinNow) !== joinShut) openJoinBubble();
     else if (!teamJoinShown()) closeJoinBubble();
-    syncToldNotice();
     joinPainted();
   }
   function joinTime(ms) {
@@ -19384,14 +19364,12 @@ What is typed here stays in this browser.`;
       t("Nothing of a catalog marked Private, not even that it is used")
     ];
   }
-  function joinFullStatement(lead, email) {
+  function joinFullStatement(lead) {
     const out = [
       t("{LEAD} sees every catalog this desk uses, its content included, and this desk's changes to it: personal catalogs as well as team catalogs.").split("{LEAD}").join(lead || t("The team leader")),
       t("The team leader's Studio can take a copy of any of them at any time, without asking here. A copy of a team catalog is sealed for the team; a copy of a personal one is sealed for the team leader alone."),
-      t("A personal catalog marked Private shows the team leader nothing, not even that it is used. A catalog is marked Private in the Library, under Catalog & data."),
       t("The team leader's Studio lists this desk by name, unless the organisation turns names off, with the catalog and edition in use (unless it is Private) and the period counted, and goes on listing it if it stops reporting. This desk's counts go to the team leader sealed, none from a Private catalog, and Studio adds them to the team's totals.")
     ];
-    if (email) out.push(t("Nothing of this desk's personal catalogs has been sent yet."));
     return out;
   }
   var SEALED_ID_RE = /^t-[0-9a-f]{16}$/;
@@ -19428,7 +19406,7 @@ What is typed here stays in this browser.`;
       sub: email ? o.until ? t("Open until {DATE}.").split("{DATE}").join(o.until) : "" : o.relay ? t("through {HOST}").split("{HOST}").join(o.relay) : "",
       head: lead ? t("What {LEAD} will see").split("{LEAD}").join(lead) : t("What the team leader will see"),
       see: joinSeeLines(),
-      full: joinFullStatement(lead, email),
+      full: joinFullStatement(lead),
       acts
     };
   }
@@ -19613,10 +19591,7 @@ What is typed here stays in this browser.`;
         if (typeof o.onCancel === "function") o.onCancel();
         return Promise.resolve(null);
       }
-      return Promise.resolve(typeof o.onJoin === "function" ? o.onJoin(o.n) : null).then((r) => {
-        if (r && r.joined && o.team) owesTold(o.team);
-        return r;
-      });
+      return Promise.resolve(typeof o.onJoin === "function" ? o.onJoin(o.n) : null);
     }
     if (act === "back") {
       if (joinOffer && joinOffer.link || joinMode === "refused" && joinWhy === "link")
@@ -19628,26 +19603,17 @@ What is typed here stays in this browser.`;
     }
     if (act === "invite" || act === "invite-leave") {
       if (joinMode !== "confirm" || !joinOffer) return Promise.resolve(null);
-      const offerTeam = String(joinOffer.team || "");
-      const prevTeams = new Set((joinNow && joinNow.leads || []).map((l2) => l2 && l2.team).filter(Boolean));
       const afterJoin = (v) => {
         if (!v || typeof v !== "object" || v.canceled || v.refused) return v;
-        const added = Array.isArray(v.leads) ? v.leads.find((l2) => l2 && l2.team && !prevTeams.has(l2.team)) : null;
-        const team = String(v.join && v.join.team || v.joined && v.joined.team || offerTeam || added && added.team || "");
-        if (team) sendContentSaid(team);
-        else teamContent();
+        teamContent();
         return v;
       };
       if (joinOffer.link) return joinAsk(act === "invite-leave" ? "link-leave" : "link", "", agentName(), (v) => yesTook(v, "link")).then(afterJoin);
       return Promise.resolve(null);
     }
     if (act === "ask") {
-      const askTeam = String(j && j.team || s && s.team || "");
       return joinAsk("ask", j && j.file || s && s.file || "", agentName()).then((v) => {
-        if (v && typeof v === "object" && !v.refused) {
-          const team = String(v.join && v.join.team || askTeam || "");
-          if (team) sendContentSaid(team);
-        }
+        if (v && typeof v === "object" && !v.refused) teamContent();
         return v;
       });
     }
@@ -19790,29 +19756,8 @@ What is typed here stays in this browser.`;
     paintJoin();
     return true;
   }
-  var TOLD_OWED_KEY = "eJoinToldOwed";
-  var toldAskedAt = "";
-  function toldOwed() {
-    try {
-      const v = JSON.parse(lsGet(TOLD_OWED_KEY) || "[]");
-      return Array.isArray(v) ? v.map(String).filter((s) => SEALED_ID_RE.test(s)).slice(-8) : [];
-    } catch (e) {
-      return [];
-    }
-  }
-  function owesTold(team) {
-    team = String(team || "");
-    if (!SEALED_ID_RE.test(team)) return;
-    lsSet(TOLD_OWED_KEY, JSON.stringify(toldOwed().filter((x) => x !== team).concat([team]).slice(-8)));
-    if (contentNow) syncToldNotice();
-  }
-  function toldPaid(team) {
-    const was = toldOwed();
-    if (was.indexOf(team) >= 0) lsSet(TOLD_OWED_KEY, JSON.stringify(was.filter((x) => x !== team)));
-  }
   function openJoinBubble() {
     closeJoinBubble();
-    closeToldBubble();
     const offer = document.getElementById("eCatalogOffer");
     if (offer) dismissNode(offer);
     const p = joinParts();
@@ -19865,69 +19810,6 @@ What is typed here stays in this browser.`;
         joinAct(act);
       };
     });
-  }
-  var toldTeamOpen = "";
-  var toldLangOpen = "";
-  function closeToldBubble() {
-    toldTeamOpen = "";
-    toldLangOpen = "";
-    closeTeamBubble("eTeamTold");
-  }
-  function syncToldNotice() {
-    if (contentNow && contentNow.team) {
-      const team = contentNow.team;
-      if (contentNow.told) toldPaid(team);
-      else if (toldOwed().indexOf(team) >= 0) {
-        const at = JSON.stringify(contentNow);
-        if (at !== toldAskedAt) {
-          toldAskedAt = at;
-          sendContentSaid(team);
-        }
-        closeToldBubble();
-        return;
-      }
-    }
-    if (typeof document === "undefined" || typeof document.createElement !== "function" || !document.body) return;
-    const want = contentNow && contentNow.team && !contentNow.told && !toldDismissed.has(contentNow.team) && !teamJoinShown() ? contentNow.team : "";
-    const up = document.getElementById("eTeamTold");
-    if (!want) {
-      closeToldBubble();
-      return;
-    }
-    const lang2 = uiLang();
-    if (up && toldTeamOpen === want && toldLangOpen === lang2) {
-      const b2 = bubbleClosers.get("eTeamTold");
-      if (b2) return;
-    }
-    closeToldBubble();
-    const offer = document.getElementById("eCatalogOffer");
-    if (offer) dismissNode(offer);
-    toldTeamOpen = want;
-    toldLangOpen = lang2;
-    const dismiss = () => {
-      toldDismissed.add(want);
-      closeToldBubble();
-      sendContentSaid(want);
-    };
-    const b = openTeamBubble({
-      id: "eTeamTold",
-      labelId: "etTitle",
-      html: '<h3 id="etTitle">' + esc(t("What the team leader can see has changed.")) + '</h3><p class="ec-sub">' + esc(t("From now on, the team leader can see every catalog this desk uses, their content included, and this desk's changes to them: personal catalogs as well as team catalogs. A personal catalog can be marked Private in the Library, under Catalog & data; the team leader then sees nothing of it, not even that it is used. Nothing of this desk's personal catalogs has been sent yet.")) + '</p><div class="tour-actions"><button type="button" class="btn primary" data-join="told-ok">' + esc(t("Understood")) + "</button></div>",
-      onEscape: () => dismiss(),
-      onClose: () => {
-        if (toldTeamOpen === want) {
-          toldTeamOpen = "";
-          toldLangOpen = "";
-        }
-      }
-    });
-    if (!b) {
-      toldTeamOpen = "";
-      toldLangOpen = "";
-      return;
-    }
-    const ok = b.wrap.querySelector('[data-join="told-ok"]');
-    if (ok) ok.onclick = dismiss;
   }
   function forgetTeamLead(team, then) {
     return joinAsk("leave", team).then((v) => {
@@ -40514,8 +40396,11 @@ What is typed here stays in this browser.`;
     ["Personal catalogs", "Your own; one marked Private is never sent to the team."],
     ["Catalogs", "The catalog in use, and the others this desk holds."]
   ]);
-  function ecGroupHtml(word) {
-    return '<div class="ec-group"><span>' + esc(t(word)) + "</span><small>" + esc(word === "Team catalogs" ? ecTeamSentence() : t(EC_GROUP_SENTENCE.get(word))) + "</small></div>";
+  function ecGroupHtml(word, marks) {
+    let hints = [];
+    hints = marks && word !== "Team catalogs" ? [t("Private hides this catalog from the team leader."), t("Otherwise the team leader sees its name and whether it is in use, and can take a copy without asking.")] : [];
+    const lead = hints.length && word === "Personal catalogs" ? [] : [word === "Team catalogs" ? ecTeamSentence() : t(EC_GROUP_SENTENCE.get(word))];
+    return '<div class="ec-group"><span>' + esc(t(word)) + "</span>" + lead.map((s) => "<small>" + esc(s) + "</small>").join("") + hints.map((s) => '<small class="ec-privhint">' + esc(s) + "</small>").join("") + "</div>";
   }
   function ecTeamSentence() {
     const on = teamLeads().filter((l) => l && !l.removed);
@@ -40527,7 +40412,7 @@ What is typed here stays in this browser.`;
   }
   function ecPanelHtml(word, rows, share) {
     const col = (w) => "<span>" + esc(t(w)) + "</span>";
-    return '<section class="sx-card ec-pn" data-ec-panel="' + esc(word) + '">' + ecGroupHtml(word) + '<div class="ec-body"><div class="ec-cols">' + col("Catalog") + col("Edition") + col("Contents") + (share ? col("Sharing") : "") + "</div>" + rows.join("") + "</div></section>";
+    return '<section class="sx-card ec-pn" data-ec-panel="' + esc(word) + '">' + ecGroupHtml(word, share) + '<div class="ec-body"><div class="ec-cols">' + col("Catalog") + col("Edition") + col("Contents") + (share ? col("Sharing") : "") + "</div>" + rows.join("") + "</div></section>";
   }
   function ecGroupedRows(tops, under, alone, grouped, onTeam) {
     const withUnder = (k) => [tops[k].html].concat(under[k]);
@@ -43374,7 +43259,7 @@ What is typed here stays in this browser.`;
     return ' title="' + esc(t("Needs a team")) + '"';
   }
   function teamsGroups() {
-    const rows = teamLeads().map((l, i, all) => ({ key: "team", html: teamRowHtml(l, i === all.findIndex((x) => !x.removed) ? t("The team leader can see the catalogs this desk uses, their content included, and this desk's changes to them. The team leader's Studio can take a copy of any of them at any time, without asking here: of a team catalog, one the team leader publishes to the team, sealed for the team; of a personal catalog, any other on this desk, sealed for the team leader alone. A personal catalog can be marked Private in the Library, under Catalog & data; the team leader then sees nothing of it, not even that it is used. The team leader's Studio lists this desk by name, unless the organisation turns names off, with the catalog and edition it uses unless that catalog is Private, and the period counted, and goes on listing it if it stops reporting. The desk's own counts go to the team leader sealed, none of them from a Private catalog, and Studio shows them in the team's totals.") : "", i === all.findIndex((x) => !x.policy)) }));
+    const rows = teamLeads().map((l, i, all) => ({ key: "team", html: teamRowHtml(l, "", i === all.findIndex((x) => !x.policy)) }));
     const policySaid = teamPolicySaid();
     if (policySaid.length) rows.unshift({ key: "teampolicy", html: '<div class="set-row" data-row="teampolicy">' + sxIcon("desks") + '<div class="set-label">' + esc(t("Team")) + policySaid.map((l) => "<small>" + esc(l) + "</small>").join("") + "</div></div>" });
     return rows.length ? [{ rows }] : [];

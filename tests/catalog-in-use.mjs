@@ -25,7 +25,7 @@ const nodeRequire = createRequire(import.meta.url);
 import { relayizeDesk, relayMirrorOf, relayMirrorProgram, relayChannelOf } from "./relay-mirror-desk.mjs";
 let LEAD_PIN = null;
 const regStand = nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"));
-const EXPECTED = 148 + 4 + 2 + 7; /* fold 129: 148 at the merge base + 4 (P4's harness: 890v counted again, r16n, 890aq to 890as) + 2 (the in-use mend: 890v2, 890v3) */
+const EXPECTED = 148 + 4 + 2 + 7 - 1 - 9; /* fold 129: 148 at the merge base + 4 (P4's harness: 890v counted again, r16n, 890aq to 890as) + 2 (the in-use mend: 890v2, 890v3) */
 
 /* Moved: the joining words were one paragraph (JOIN_EN_WAS, JOIN_PL_WAS). The confirm now says them as three lines and the whole
    statement one press away (the copywriter's words), {LEAD} filled with the lead's name, and the old paragraph has left the table. */
@@ -35,7 +35,6 @@ const JOIN_TABLE = [
   ["Nothing of a catalog marked Private, not even that it is used", "Nic z katalogu oznaczonego jako Prywatny, nawet tego, że jest używany"],
   ["{LEAD} sees every catalog this desk uses, its content included, and this desk's changes to it: personal catalogs as well as team catalogs.", "Lider zespołu widzi każdy katalog używany na tym stanowisku, razem z treścią, i zmiany wprowadzone w nim tutaj: zarówno katalogi osobiste, jak i zespołowe."],
   ["The team leader's Studio can take a copy of any of them at any time, without asking here. A copy of a team catalog is sealed for the team; a copy of a personal one is sealed for the team leader alone.", "Studio lidera zespołu może w każdej chwili, bez pytania tutaj, zrobić kopię każdego z nich. Kopia katalogu zespołowego jest zapieczętowana dla zespołu, a kopia osobistego tylko dla lidera zespołu."],
-  ["A personal catalog marked Private shows the team leader nothing, not even that it is used. A catalog is marked Private in the Library, under Catalog & data.", "Z katalogu osobistego oznaczonego jako Prywatny lider zespołu nie widzi nic, nawet tego, że jest używany. Katalog oznacza się jako Prywatny w Bibliotece, w części Katalog i dane."],
   ["The team leader's Studio lists this desk by name, unless the organisation turns names off, with the catalog and edition in use (unless it is Private) and the period counted, and goes on listing it if it stops reporting. This desk's counts go to the team leader sealed, none from a Private catalog, and Studio adds them to the team's totals.", "Studio lidera zespołu pokazuje to stanowisko z imieniem agenta, chyba że organizacja wyłączy imiona, z używanym katalogiem i jego wydaniem (jeśli nie jest Prywatny) oraz z okresem liczenia, także wtedy, gdy stanowisko przestanie się zgłaszać. Liczby z tego stanowiska trafiają do lidera zespołu zapieczętowane, żadna z katalogu Prywatnego, a Studio dolicza je do sum zespołu."],
 ];
 const JOIN_EN = JOIN_TABLE.map(p => p[0].split("{LEAD}").join("North lead")), JOIN_PL = JOIN_TABLE.map(p => p[1]);
@@ -224,9 +223,9 @@ try {
     boxMap.set(share, box);
     return box;
   };
+  /* MOVED: join told the desk (content-said) unless `untold`. Nobody is told beforehand now: the op is gone and the argument stands unused, so the scenes that passed it keep their shape. */
   const join = (box, epoch, roster, catalogs, untold, ring) => {
     put(box.share, "etiuda-team.json", teamFile(box.D, box.team, epoch, roster, catalogs, ring));
-    if (!untold) box.D.ask("etiuda:team-join", "content-said", box.team, "");
   };
   const declOf = (src, marker) => {
     const at = src.indexOf(marker);
@@ -1268,11 +1267,12 @@ try {
     const settings = fs.readFileSync(path.join(ROOT, "src", "modules", "settings.js"), "utf8");
     const lang = fs.readFileSync(path.join(ROOT, "src", "modules", "ui-lang.js"), "utf8");
     const statusLine = settings.split(/\r?\n/).filter(l => l.indexOf("teamRowHtml(l,") >= 0).join("\n");
-    check(statusLine.indexOf("i===all.findIndex(x=>!x.removed)?t(\"" + STATUS_EN + "\")") >= 0
-        && lang.indexOf("\"" + STATUS_EN + "\":\"" + STATUS_PL + "\"") >= 0
+    /* MOVED: it held "the team's status sentence is the hint of the first team row whose roster still lists this desk, and both languages are in the string table". The sentence went with the told notice (nobody is told beforehand), so the row carries no status and the string is gone. */
+    check(statusLine.indexOf(STATUS_EN) < 0 && statusLine.indexOf("teamRowHtml(l, \"\",") >= 0
+        && lang.indexOf("\"" + STATUS_EN.slice(0, 80)) < 0
         && JOIN_TABLE.every(p => lang.indexOf(JSON.stringify(p[0]) + ":" + JSON.stringify(p[1])) >= 0) && lang.indexOf(JOIN_EN_WAS) < 0
         && lang.indexOf("\"" + SENT_EN + "\":\"" + SENT_PL + "\"") >= 0,
-      "890z the team's status sentence is the hint of the first team row whose roster still lists this desk, and both languages are in the string table");
+      "890z the team row carries no status sentence, the joining statement is in both languages, and the string of the old status is gone");
 
     /* Board 1014: copywriter words present and old switch notices absent; join sends content-said. */
     const TOLD_HEAD_EN = "What the team leader can see has changed.";
@@ -1284,13 +1284,15 @@ try {
     const tjSrc = fs.readFileSync(path.join(ROOT, "src", "modules", "team-join.js"), "utf8");
     const removedGone = ["turned on copies of unlisted catalogs", "turned off copies of unlisted catalogs", "team's rules apply to it again", "copies of unlisted catalogs are off"]
       .every(s => lang.indexOf(s) < 0 && tjSrc.indexOf(s) < 0 && settings.indexOf(s) < 0);
-    const wordsPresent = lang.indexOf("\"" + TOLD_HEAD_EN + "\":\"" + TOLD_HEAD_PL + "\"") >= 0
-      && lang.indexOf("\"" + TOLD_LINE_EN + "\":\"" + TOLD_LINE_PL + "\"") >= 0
-      && lang.indexOf("\"Understood\":\"Rozumiem\"") >= 0
+    /* MOVED: the told notice's words (TOLD_HEAD, TOLD_LINE, Understood) were present; they are gone with the notice, and the Private mark's own two sentences (privHint, privHint2) stand in the table, EN and PL. */
+    const HINT_EN = ["Private hides this catalog from the team leader.", "Otherwise the team leader sees its name and whether it is in use, and can take a copy without asking."];
+    const HINT_PL = ["Oznaczenie Prywatny ukrywa ten katalog przed liderem zespołu.", "Bez niego lider zespołu widzi nazwę katalogu i to, czy jest używany, a także może bez pytania pobrać jego kopię."];
+    const wordsPresent = lang.indexOf(TOLD_HEAD_EN) < 0 && lang.indexOf(TOLD_LINE_EN) < 0 && lang.indexOf("\"Understood\"") < 0
+      && HINT_EN.every((e, i) => lang.indexOf("\"" + e + "\":\"" + HINT_PL[i] + "\"") >= 0)
       && lang.indexOf("\"Team catalog\":\"Katalog zespołowy\"") >= 0
       && lang.indexOf("\"" + UNMARK_EN + "\":\"" + UNMARK_PL + "\"") >= 0;
     check(removedGone && wordsPresent,
-      "1014a copywriter words for board 1014 are in ui-lang.js (EN and PL) and the old switch notices are gone");
+      "1014a the Private mark's two sentences are in ui-lang.js (EN and PL), and the old switch notices and the told notice's words are gone");
 
     const savedTJ = globalThis.window.E_HOST.teamJoin;
     const calls1014 = [];
@@ -1312,8 +1314,9 @@ try {
     await Promise.resolve(invBtn1014.onclick && invBtn1014.onclick());
     await new Promise(r => setTimeout(r, 20));
     const saidAtJoin = calls1014.some(x => x[0] === "content-said" && x[1] === "t-join1014");
-    check(holdsAll(shown(confirm1014), JOIN_EN) && saidAtJoin,
-      "1014b joining confirmation carries the joining words and sends content-said when the desk joins");
+    /* MOVED: it held "joining confirmation carries the joining words and sends content-said when the desk joins"; nobody is told beforehand, so a join sends no content-said. */
+    check(holdsAll(shown(confirm1014), JOIN_EN) && !saidAtJoin && calls1014.some(x => x[0] === "content"),
+      "1014b joining confirmation carries the joining words, and a join sends no content-said and asks the shell for the team's content");
 
     /* One-time told notice as a blue bubble when already on a team, reading told only. */
     const made1014 = [];
@@ -1395,7 +1398,7 @@ try {
     const toldSaid = [];
     globalThis.window.E_HOST.teamJoin = (op, a) => {
       if (op === "content") return Promise.resolve(toldResp);
-      if (op === "content-said") { toldSaid.push(a); toldResp = { team: "t-told1", told: true, private: [], listed: [] }; return Promise.resolve(toldResp); }
+      if (op === "content-said") { toldSaid.push(a); return Promise.resolve(toldResp); }
       return Promise.resolve({ sealed: null, join: null, leads: [{ team: "t-told1", print: "a".repeat(64), admitted: true, seen: true, lead: "Lead", folder: "", removed: false, policy: false }] });
     };
     TJ.wireTeamJoin();
@@ -1421,48 +1424,12 @@ try {
     TJ.wireTeamJoin();
     await new Promise(r => setTimeout(r, 25));
     const bubWhenSaidTrue = made1014.find(n => n.id === "eTeamTold");
-    check(!!bub1 && bub1.classList.contains("bub") && bub1.classList.contains("e-join-bub")
-        && bub1Text.indexOf(TOLD_HEAD_EN) >= 0 && bub1Text.indexOf(TOLD_LINE_EN) >= 0
-        && bub1Btns.length === 1 && bub1Btns[0].textContent === "Understood"
-        && !bubAfterDismiss && toldSaid.indexOf("t-told1") >= 0
-        && !!bubFallback && toldSaid.indexOf("t-told2") >= 0 && !bubWhenSaidTrue,
-      "1014c one-time told notice opens as a blue bubble once, ignores a lone said, and dismissing sends content-said: "
-      + JSON.stringify({ bub1: !!bub1, btns: bub1Btns.map(b => b.textContent), bubAfterDismiss: !!bubAfterDismiss, toldSaid, bubFallback: !!bubFallback, bubWhenSaidTrue: !!bubWhenSaidTrue }));
+    /* MOVED: it held "one-time told notice opens as a blue bubble once, ignores a lone said, and dismissing sends content-said". The notice is gone: on a desk already on a team, whatever the shell says of the team, no bubble opens and nothing is sent. */
+    check(!bub1 && !bubAfterDismiss && !bubFallback && !bubWhenSaidTrue && toldSaid.length === 0,
+      "1014c on a desk already on a team no one-time notice opens, whatever the shell's answer, and no content-said is sent: "
+      + JSON.stringify({ bub1: !!bub1, bubFallback: !!bubFallback, toldSaid }));
 
-    if (PLANTS_OFF) skip("1014d lifting plant:join-confirm-said drops content-said on join confirmation");
-    else {
-      const lines = tjSrc.split("\n");
-      const at = lines.findIndex(l => l.indexOf("plant:join-confirm-said") >= 0);
-      let turned = false;
-      if (at >= 0) {
-        lines[at] = "if(team){} /* plant:join-confirm-said */";
-        const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-1014-plant-"));
-        try {
-          fs.cpSync(path.join(ROOT, "src"), path.join(scratch, "src"), { recursive: true });
-          fs.writeFileSync(path.join(scratch, "src", "modules", "team-join.js"), lines.join("\n"));
-          const HKp = await import(pathToFileURL(path.join(scratch, "src", "modules", "hooks.js")).href);
-          HKp.hooks.render = noop; HKp.hooks.loadCatalogFromFolder = noop; HKp.hooks.flushPillState = noop; HKp.hooks.restartDesk = noop;
-          const TJp = await import(pathToFileURL(path.join(scratch, "src", "modules", "team-join.js")).href + "?p=" + Date.now());
-          const pCalls = [];
-          globalThis.window.E_HOST.teamJoin = (op, a) => {
-            pCalls.push([op, a]);
-            if (op === "read") return Promise.resolve(nextReadOffer);
-            if (op === "invite" || op === "link") return Promise.resolve({ sealed: null, join: { file: "", state: "waiting", team: "t-join1014", invite: { lead: "North lead", relay: "relay.example" } }, leads: [] });
-            return Promise.resolve({ sealed: null, join: null, leads: [] });
-          };
-          TJp.wireTeamJoin();
-          globalThis.window.__took({ offer: { link: true, lead: "North lead", team: "t-join1014", relay: "relay.example" } });
-          const ib = { hasAttribute: a => a === "data-join", getAttribute: a => (a === "data-join" ? "invite" : null) };
-          TJp.wireTeamJoinEmpty({ querySelectorAll: () => [ib] });
-          await Promise.resolve(ib.onclick && ib.onclick());
-          await new Promise(r => setTimeout(r, 20));
-          turned = !pCalls.some(x => x[0] === "content-said");
-        } finally {
-          fs.rmSync(scratch, { recursive: true, force: true });
-        }
-      }
-      check(turned, "1014d lifting plant:join-confirm-said stops sending content-said at join");
-    }
+    /* MOVED, 1014d: it held "lifting plant:join-confirm-said stops sending content-said at join". The send and its plant are gone with the told notice. */
 
     if (savedMotion1014 === undefined) delete mem.eMotionOff; else mem.eMotionOff = savedMotion1014;
     globalThis.document = savedDoc1014;
@@ -1828,7 +1795,7 @@ try {
         "b0g an answer under the team key is signed by its desk as a box answer is, over the ask and the team and its chain, and names no told stamp (got " + keys + ")");
     }
     {
-      /* writeAnswer refuses by itself, whoever calls it: an answer to the lead's box on an untold desk, and a private catalog. */
+      /* writeAnswer refuses by itself, whoever calls it: a private catalog. An answer to the lead's box needs no telling. */
       const box = await arm("b0-write");
       join(box, 1, [entry(box.D, box.me, box.key, box.team, 1)], ["harbour-board"], true);
       const use = box.D.api.teamUse();
@@ -1839,10 +1806,10 @@ try {
       box.D.ask("etiuda:team-join", "private", "quay-held", "on");
       try { priv = box.D.api.writeAnswer(use, pin, doc, false, "Askwrite2"); } catch (e) { priv = "threw " + e.message; }
       box.D.ask("etiuda:team-join", "private", "quay-held", "off");
-      box.D.ask("etiuda:team-join", "content-said", box.team, "");
       try { shown = box.D.api.writeAnswer(box.D.api.teamUse(), pin, doc, true, "Askwrite3"); } catch (e) { shown = "threw " + e.message; }
-      check(toLead === false && priv === false && shown === true && !!openLeadDoc(box.D, answerPath(box.share, box.me.id)),
-        "b0h writeAnswer itself refuses an answer to the lead's box on an untold desk, and a private catalog's answer (" + [toLead, priv, shown].join(",") + ")");
+      /* MOVED: it held "writeAnswer itself refuses an answer to the lead's box on an untold desk, and a private catalog's answer"; no desk is untold, so the box answer is written and only the private one is refused. */
+      check(toLead === true && priv === false && shown === true && !!openLeadDoc(box.D, answerPath(box.share, box.me.id)),
+        "b0h writeAnswer itself writes an answer to the lead's box with no telling, and refuses a private catalog's answer (" + [toLead, priv, shown].join(",") + ")");
     }
 
     /* ---- stage 0b, round two: an older team file put back is not read; an ask of format 2 names its team;
@@ -1862,7 +1829,7 @@ try {
       touch(path.join(box.share, "etiuda-team.json"), Date.now() + r2ms);
     };
     const answeredTo = (u, id) => { const r = u.again(); return !!r.lead && r.lead.ask === id; };
-    const say = (u) => u.box.D.ask("etiuda:team-join", "content-said", u.box.team, "");
+    const copyKind = (box, tail) => { try { return JSON.parse(fs.readFileSync(branchAt(box, tail), "utf8")).kind; } catch { return ""; } };
     const branchDoc = (box, tail, grewId, card) => ({
       format: 2, kind: "etiuda-catalog", id: box.me.id + "-" + tail, rev: 1, name: "Quay held, at this desk", date: "2026-04-03",
       langs: [{ code: "en", label: "EN" }], tags: [{ id: "t-op", kind: "shelf", label: { en: "Openers" } }],
@@ -1874,7 +1841,7 @@ try {
     const writeCopy = (box, tail, grewId) => box.D.ask("etiuda:branch-write", "quay-" + tail, JSON.stringify(branchDoc(box, tail, grewId)));
 
     {
-      /* The told record is the lead key's: the team handed over to another lead key is untold until the desk shows the notice again. */
+      /* The stamp is the lead key's: the team handed over to another lead key mints its own, and its ask is answered at once. */
       const handed = async (name, src) => {
         const h = await b0Ask(name, { src });
         const other2 = crypto.generateKeyPairSync("ed25519");
@@ -1883,29 +1850,28 @@ try {
           sig: { alg: "Ed25519", keyId: LEAD.keyId } };
         step.sig.value = crypto.sign(null, Buffer.concat([Buffer.from("etiuda-team-handover\n", "utf8"), Buffer.from(V2.v2SignedBytes(step))]),
           lead.privateKey).toString("hex");
-        const toldA = (await h.box.D.ask("etiuda:team-join", "content")).told === true;
+        const stamp1 = h.lead && h.lead.content;
+        await tick();
         relead(h.box, { lead: LEAD2, who: LEAD2, signer: other2.privateKey, handover: [step] });
         h.again();
         const moved = ((h.box.D.envelope().teamPins || {})[h.box.team] || {}).public === LEAD2.public;
         putAsk(h.box, "Askhand2", h.pin, 2, { who: LEAD2, key: other2.privateKey });
-        const before = answeredTo(h, "Askhand2");
-        const view = await h.box.D.ask("etiuda:team-join", "content");
+        const r2 = h.again();
         const copy = await writeCopy(h.box, "d4d4d4d4", "quay-held");
-        const copyBefore = copy.held === true && !fs.existsSync(branchAt(h.box, "d4d4d4d4"));
-        const said = await say(h);
-        const after = answeredTo(h, "Askhand2");
-        return { first: h.written, toldA, moved, before, told: view.told, team: view.team === h.box.team, copyBefore, saidTold: said.told, after };
+        const stamp2 = r2.lead && r2.lead.content;
+        return { first: h.written, moved, after: !!r2.lead && r2.lead.ask === "Askhand2", copy: copy.ok === true, stampNew: !!stamp1 && !!stamp2 && stamp1 !== stamp2 };
       };
       const h = await handed("r2-handover");
-      check(h.first && h.toldA && h.moved && !h.before && h.told === false && h.team && h.copyBefore && h.saidTold === true && h.after,
-        "r2b the team handed over to another lead key: the desk told under the old key is untold, the new lead's ask is not answered and no copy is written sealed for it, and after content-said it is told and answers ("
+      /* MOVED: it held "the team handed over to another lead key: the desk told under the old key is untold, the new lead's ask is not answered and no copy is written sealed for it, and after content-said it is told and answers". Nobody is told: the new lead's ask is answered and a copy is written, each under a stamp minted under the new key. */
+      check(h.first && h.moved && h.after && h.copy && h.stampNew,
+        "r2b the team handed over to another lead key: the new lead's ask is answered and a copy is written with no telling, under a stamp minted for the new key ("
         + JSON.stringify(h) + ")");
-      if (PLANTS_OFF) skip("r2u lifting plant:s0b-told-lead turns r2b red: the old key's told record holds for the new lead");
+      if (PLANTS_OFF) skip("r2u lifting plant:stamp-per-lead turns r2b red: the old key's stamp is carried to the new lead");
       else {
-        const planted = SRC.split("\n").map(l => l.indexOf("plant:s0b-told-lead") >= 0 ? "  return true;" : l).join("\n");
+        const planted = SRC.split("\n").map(l => l.indexOf("plant:stamp-per-lead") >= 0 ? "  if (typeof at === \"string\" && at) return at;" : l).join("\n");
         const p = planted !== SRC ? await handed("r2-handover-plant", planted) : null;
-        check(!!p && p.told === true && (p.before || !p.copyBefore),
-          "r2u lifting plant:s0b-told-lead turns r2b red: the old key's told record holds for the new lead (" + (p ? JSON.stringify(p) : "plant not found") + ")");
+        check(!!p && p.stampNew === false,
+          "r2u lifting plant:stamp-per-lead turns r2b red: the old key's stamp is carried to the new lead (" + (p ? JSON.stringify(p) : "plant not found") + ")");
       }
     }
     {
@@ -1971,9 +1937,6 @@ try {
         try { env = JSON.parse(openRaw); } catch { env = null; }
         let inner = null;
         try { inner = JSON.parse(box.D.api.openBranchLead(leadBox.privateKey, env, box.me.id)); } catch { inner = null; }
-        const shut = await arm(name + "-shut", src);
-        join(shut, 1, [entry(shut.D, shut.me, shut.key, shut.team, 1)], ["harbour-board"], true);
-        const held = await writeCopy(shut, "33333333", "quay-held");
         const priv = await arm(name + "-private", src);
         join(priv, 1, [entry(priv.D, priv.me, priv.key, priv.team, 1)], ["harbour-board"]);
         await priv.D.ask("etiuda:team-join", "private", "quay-held", "on");
@@ -1982,18 +1945,15 @@ try {
           listed: listed.ok === true && fs.existsSync(branchAt(box, "11111111")),
           boxed: open.ok === true && !!env && env.kind === "etiuda-branch-sealed" && !!inner && !!inner.file && inner.file.id === box.me.id + "-22222222"
             && openRaw.indexOf(B0_MARK) < 0 && !openSealedDoc(box.D, branchAt(box, "22222222"), box.key),
-          held: held.held === true && !fs.existsSync(branchAt(shut, "33333333")),
           withheld: withheld.ok === true && withheld.withheld === true && !fs.existsSync(branchAt(priv, "44444444")),
         };
       };
       const c = await copies("r2-copies");
-      check(c.listed && c.boxed && c.held && c.withheld,
-        "r2e a working copy grown from a catalog the team lists goes as before; one grown from a catalog it does not list goes to the lead's box alone once the desk is told, and is held while untold; a private one goes nowhere (" + JSON.stringify(c) + ")");
-      if (PLANTS_OFF) { skip("r2m lifting plant:s0b-branch-switch turns r2e red"); skip("r2n lifting plant:s0b-branch-private turns r2e red"); }
+      /* MOVED: it held "...goes to the lead's box alone once the desk is told, and is held while untold...", with r2m (lifting plant:s0b-branch-switch: a copy is written on an untold desk). No desk is untold, so it goes to the lead's box at once and r2m and its plant are gone. */
+      check(c.listed && c.boxed && c.withheld,
+        "r2e a working copy grown from a catalog the team lists goes as before; one grown from a catalog it does not list goes to the lead's box alone with no telling; a private one goes nowhere (" + JSON.stringify(c) + ")");
+      if (PLANTS_OFF) { skip("r2n lifting plant:s0b-branch-private turns r2e red"); }
       else {
-        const ps = SRC.split("\n").map(l => l.indexOf("plant:s0b-branch-switch") >= 0 ? "  /* plant:s0b-branch-switch */" : l).join("\n");
-        const p = ps !== SRC ? await copies("r2-copies-plant-switch", ps) : null;
-        check(!!p && !p.held, "r2m lifting plant:s0b-branch-switch turns r2e red: a copy is written on an untold desk (" + (p ? JSON.stringify(p) : "plant not found") + ")");
         const pp = SRC.split("\n").map(l => l.indexOf("plant:s0b-branch-private") >= 0 ? "  /* plant:s0b-branch-private */" : l).join("\n");
         const q = pp !== SRC ? await copies("r2-copies-plant-private", pp) : null;
         check(!!q && !q.withheld, "r2n lifting plant:s0b-branch-private turns r2e red: a private copy is written (" + (q ? JSON.stringify(q) : "plant not found") + ")");
@@ -2090,8 +2050,7 @@ try {
       };
       const dropped = async (name, src) => {
         const box = await arm(name, src);
-        join(box, 1, [entry(box.D, box.me, box.key, box.team, 1)], ["harbour-board"], true);
-        const first = await writeCopy(box, "99999999", "quay-held");
+        join(box, 1, [entry(box.D, box.me, box.key, box.team, 1)], ["harbour-board"]);
         put(box.share, "etiuda-team.json", textOf(sign({
           format: 1, kind: "etiuda-team", id: box.team, channel: relayChannelOf(box.team), catalogs: ["harbour-board"], lead: Object.assign({}, LEAD, { box: BOX }),
           sealed: true, exportsSealed: false, epoch: 1, roster: [], rev: 1,
@@ -2099,6 +2058,7 @@ try {
         r2ms += 2000;
         touch(path.join(box.share, "etiuda-team.json"), Date.now() + r2ms);
         const left = box.D.api.teamUse().member === false;
+        const first = await writeCopy(box, "99999999", "quay-held");
         box.D.api.tryHeldBranches();
         syncMirror(box);
         const mirror = relayMirrorOf(box.D.ud, box.team);
@@ -2110,8 +2070,9 @@ try {
       };
       const g = await dropped("c5-dropped");
       /* 974f, moved: it also said nothing is owed (the folder syncer's outbox, gone); the mirror holding no file and no clear text says it. */
+      /* MOVED: it held "a copy held while untold stays held after the roster drops the desk"; the copy is now written after the drop, and is held the same. */
       check(g.held && g.left && !g.written && !g.clear,
-        "974f a copy held while untold stays held after the roster drops the desk: nothing written to the mirror or the share, no clear text (" + JSON.stringify(g) + ")");
+        "974f a copy written after the roster drops the desk is held: nothing written to the mirror or the share, no clear text (" + JSON.stringify(g) + ")");
       if (PLANTS_OFF) skip("974g lifting plant:team-write-hold turns 974f red");
       else {
         const pt = SRC.split("\n").map(l => l.indexOf("plant:team-write-hold") >= 0 ? "  /* plant:team-write-hold */" : l).join("\n");
@@ -2127,34 +2088,23 @@ try {
         const boxedBefore = fs.existsSync(branchAt(a.box, "55555555"));
         await a.box.D.ask("etiuda:team-join", "private", "quay-held", "on");
         const privAnswer = !fs.existsSync(a.ans), privCopy = !fs.existsSync(branchAt(a.box, "55555555"));
-        const o = await b0Ask(name + "-off", { src });
-        await writeCopy(o.box, "66666666", "quay-held");
-        const oEnvPath = path.join(o.box.D.ud, "desk.json");
-        const oEnv = JSON.parse(fs.readFileSync(oEnvPath, "utf8"));
-        delete oEnv.teamContentSaid;
-        fs.writeFileSync(oEnvPath, JSON.stringify(oEnv), "utf8");
-        o.box.D = loadDesk(o.box.D.ud, src);
-        o.again();
-        const offAnswer = !fs.existsSync(o.ans), offCopy = !fs.existsSync(branchAt(o.box, "66666666"));
         const l = await arm(name + "-listed", src);
         join(l, 1, [entry(l.D, l.me, l.key, l.team, 1)], ["harbour-board"]);
         await writeCopy(l, "77777777", "harbour-board");
         const listedBefore = fs.existsSync(branchAt(l, "77777777"));
         await l.D.ask("etiuda:team-join", "private", "harbour-board", "on");
         const listedCopy = !fs.existsSync(branchAt(l, "77777777"));
-        return { first: a.written && o.written && boxedBefore && listedBefore, privAnswer, privCopy, offAnswer, offCopy, listedCopy };
+        return { first: a.written && boxedBefore && listedBefore, privAnswer, privCopy, listedCopy };
       };
       const w = await withdraw("r2-withdraw");
-      check(w.first && w.privAnswer && w.privCopy && w.offAnswer && w.offCopy && !w.listedCopy,
-        "r2f marked private, the desk withdraws the answer and the working copies of a catalog the team does not list; a listed one takes no mark and its copy stays (round six); on an untold desk, the answer and the copies sealed to the lead's box (" + JSON.stringify(w) + ")");
-      if (PLANTS_OFF) { skip("r2o lifting plant:s0b-withdraw-answer turns r2f red"); skip("r2p lifting plant:s0b-withdraw-branch turns r2f red"); }
+      /* MOVED: it held "...; on an untold desk, the answer and the copies sealed to the lead's box", with r2o (lifting plant:s0b-withdraw-answer). No desk is untold; the private mark's withdrawal is all that remains, and its plant is pcm-withdraw-any. */
+      check(w.first && w.privAnswer && w.privCopy && !w.listedCopy,
+        "r2f marked private, the desk withdraws the answer and the working copies of a catalog the team does not list; a listed one takes no mark and its copy stays (round six) (" + JSON.stringify(w) + ")");
+      if (PLANTS_OFF) { skip("r2p lifting plant:s0b-withdraw-branch turns r2f red"); }
       else {
-        const pa = SRC.split("\n").map(l => l.indexOf("plant:s0b-withdraw-answer") >= 0 ? "  /* plant:s0b-withdraw-answer */" : l).join("\n");
-        const p = pa !== SRC ? await withdraw("r2-withdraw-plant-answer", pa) : null;
-        check(!!p && (!p.privAnswer || !p.offAnswer), "r2o lifting plant:s0b-withdraw-answer turns r2f red: an answer stays (" + (p ? JSON.stringify(p) : "plant not found") + ")");
         const pb = SRC.split("\n").map(l => l.indexOf("plant:s0b-withdraw-branch") >= 0 ? "    /* plant:s0b-withdraw-branch */" : l).join("\n");
         const q = pb !== SRC ? await withdraw("r2-withdraw-plant-branch", pb) : null;
-        check(!!q && (!q.privCopy || !q.offCopy), "r2p lifting plant:s0b-withdraw-branch turns r2f red: a working copy stays (" + (q ? JSON.stringify(q) : "plant not found") + ")");
+        check(!!q && !q.privCopy, "r2p lifting plant:s0b-withdraw-branch turns r2f red: a working copy stays (" + (q ? JSON.stringify(q) : "plant not found") + ")");
       }
     }
     {
@@ -2336,22 +2286,23 @@ try {
         const parentDoc = catalog(4, { id: "quay-held", name: "Quay held", card: B0_MARK, unsigned: true });
         const copy = catalog(5, { id: "k-0123456789abcdef-56565656", name: "Quay held, grown", card: B0_MARK, unsigned: true });
         copy.grew = { id: "quay-held", rev: 4, sha: pinV2(parentDoc) };
-        const a = await b0Ask(name, { catalogs: ["quay-held"], unsaid: true, body: textOf(copy), src, shareFiles: [["quay-own.ec", textOf(parentDoc)]] });
+        const a = await b0Ask(name, { catalogs: ["quay-held"], body: textOf(copy), src, shareFiles: [["quay-own.ec", textOf(parentDoc)]] });
         const tail = "57575757";
         const doc = branchDoc(a.box, tail, "quay-held");
         doc.grew.sha = pinV2(parentDoc);
         const w = await a.box.D.ask("etiuda:branch-write", "quay-" + tail, JSON.stringify(doc));
-        return { answered: a.written, team: !!a.team, held: !!w && w.held === true, written: fs.existsSync(branchAt(a.box, tail)) };
+        return { answered: a.written, team: !!a.team, boxed: !!w && w.ok === true && copyKind(a.box, tail) === "etiuda-branch-sealed", clear: copyKind(a.box, tail) === "etiuda-catalog" };
       };
       const h = await firstHop("s5u3");
-      check(!h.answered && !h.team && h.held && !h.written,
-        "962s5u3 a copy grown from a catalog that keeps a listed id but is not the lead's signed edition takes no answer under the team key, and while untold its working copy is held, not written ("
+      /* MOVED: it held "...takes no answer under the team key, and while untold its working copy is held, not written"; with no telling the copy goes at once, to the lead's box alone and never in the clear. */
+      check(h.answered && !h.team && h.boxed && !h.clear,
+        "962s5u3 a copy grown from a catalog that keeps a listed id but is not the lead's signed edition takes no answer under the team key, and its working copy goes to the lead's box alone, never in the clear ("
         + JSON.stringify(h) + ")");
       if (PLANTS_OFF) skip("962s5u4 lifting plant:s5-first-hop writes the copy's working copy to the share");
       else {
         const planted = SRC.split("\n").map(l => l.indexOf("plant:s5-first-hop") >= 0 ? "  /* plant:s5-first-hop */" : l).join("\n");
         const p = planted !== SRC ? await firstHop("s5u3-plant", planted) : null;
-        check(!!p && p.written && !p.held, "962s5u4 lifting plant:s5-first-hop writes the copy's working copy to the share (FAIL 962s5u3): "
+        check(!!p && (p.team || !p.boxed), "962s5u4 lifting plant:s5-first-hop writes the copy's working copy to the share (FAIL 962s5u3): "
           + (p ? JSON.stringify(p) : "plant not found"));
       }
     }
@@ -2511,7 +2462,7 @@ try {
          catalog that names a listed one as its root, the switch off: no team-key answer, no copy in the clear, nothing stored. */
       const claimed = async (name, src) => {
         const box = await arm(name, src);
-        join(box, 1, [entry(box.D, box.me, box.key, box.team, 1)], ["quay-held"], true);
+        join(box, 1, [entry(box.D, box.me, box.key, box.team, 1)], ["quay-held"]);
         const c = catalog(6, { id: "k-fedcba9876543210-77777777", name: "Claimed copy", card: B0_MARK, unsigned: true });
         c.grew = { id: "harbour-board", rev: 5, sha: "sha256:" + "ef".repeat(32), root: "quay-held" };
         const dir = folder(name + "-out");
@@ -2524,12 +2475,12 @@ try {
         box.D.api.tryCatalogAsk(box.D.win);
         const ans = answerPath(box.share, box.me.id);
         const copy = await writeCopy(box, "97979797", c.id);
-        return { pin: !!pin, teamAnswer: !!openSealedDoc(box.D, ans, box.key), copyInClear: fs.existsSync(branchAt(box, "97979797")),
+        return { pin: !!pin, teamAnswer: !!openSealedDoc(box.D, ans, box.key), copyInClear: copyKind(box, "97979797") !== "etiuda-branch-sealed" && fs.existsSync(branchAt(box, "97979797")),
           stored: (box.D.envelope().catalogLineage || {})["harbour-board"] };
       };
       const c = await claimed("r5-claimed");
       check(c.pin && !c.teamAnswer && !c.copyInClear && c.stored === undefined,
-        "r5f a copy grown from an unlisted catalog that names a listed one as its root is not listed: while untold no team-key answer, no copy in the clear, and the claim is not stored (" + JSON.stringify(c) + ")");
+        "r5f a copy grown from an unlisted catalog that names a listed one as its root is not listed: no team-key answer, no copy under the team's seal or in the clear, and the claim is not stored (" + JSON.stringify(c) + ")");
       if (PLANTS_OFF) skip("r5g letting the root decide listed turns r5f red");
       else {
         const NL = String.fromCharCode(10);
@@ -2618,58 +2569,10 @@ try {
         check(!!p && p.stored.split(",").indexOf("quay-held") >= 0, "r6d lifting plant:s0b-mark-listed turns r6c red: the listed catalog takes the mark, kept in the envelope (" + (p ? JSON.stringify(p) : "plant not found") + ")");
       }
     }
-    {
-      /* Edit 2: a box answer this desk has no record of (an earlier build's) goes when untold; a team-key
-         answer stays. */
-      const unkept = async (name, src) => {
-        const a = await b0Ask(name, { src });
-        const l = await b0Ask(name + "-listed", { catalogs: ["quay-held"], format: 1, src });
-        const forget = (box) => {
-          const envPath = path.join(box.D.ud, "desk.json");
-          const env = JSON.parse(fs.readFileSync(envPath, "utf8"));
-          delete env.answerKept;
-          delete env.teamContentSaid;
-          fs.writeFileSync(envPath, JSON.stringify(env), "utf8");
-          box.D = loadDesk(box.D.ud, src);
-        };
-        forget(a.box); forget(l.box);
-        /* The ask an earlier Studio made, format 1, still standing: only the withdrawal takes the box answer back. */
-        putAsk(a.box, a.askId, a.pin, 1);
-        a.box.D.api.tryCatalogAsk(a.box.D.win);
-        l.box.D.api.tryCatalogAsk(l.box.D.win);
-        return { first: a.written && l.written, boxGone: !fs.existsSync(a.ans), teamKept: fs.existsSync(l.ans) };
-      };
-      const k = await unkept("r5-unkept");
-      check(k.first && k.boxGone && k.teamKept,
-        "r5c on an untold desk, a box answer this desk holds no record of is withdrawn; a team-key answer stays (" + JSON.stringify(k) + ")");
-      if (PLANTS_OFF) skip("r5d lifting plant:s0b-withdraw-unkept turns r5c red");
-      else {
-        const planted = SRC.split("\n").map(l => l.indexOf("plant:s0b-withdraw-unkept") >= 0 ? "  /* plant:s0b-withdraw-unkept */" : l).join("\n");
-        const p = planted !== SRC ? await unkept("r5-unkept-plant", planted) : null;
-        check(!!p && !p.boxGone, "r5d lifting plant:s0b-withdraw-unkept turns r5c red: the box answer stays (" + (p ? JSON.stringify(p) : "plant not found") + ")");
-      }
-    }
-    {
-      /* F6: once the desk is told, an ask already waiting is answered then, with nothing else to wake it. */
-      const waiting = async (name, src) => {
-        const u = await b0Ask(name, { unsaid: true, src });
-        const before = u.written;
-        await say(u);
-        let doc = null;
-        try { doc = openLeadDoc(u.box.D, u.ans); } catch { doc = null; }
-        return { before, after: !!doc && doc.ask === u.askId };
-      };
-      const w = await waiting("r2-waiting");
-      check(!w.before && w.after, "r2h once the desk is told, the ask already waiting is answered at once (" + JSON.stringify(w) + ")");
-      if (PLANTS_OFF) skip("r2q lifting plant:s0b-said-ask turns r2h red");
-      else {
-        const planted = SRC.split("\n").map(l => l.indexOf("plant:s0b-said-ask") >= 0 ? "  /* plant:s0b-said-ask */" : l).join("\n");
-        const p = planted !== SRC ? await waiting("r2-waiting-plant", planted) : null;
-        check(!!p && !p.after, "r2q lifting plant:s0b-said-ask turns r2h red: the waiting ask stays unanswered (" + (p ? JSON.stringify(p) : "plant not found") + ")");
-      }
-    }
+    /* MOVED, r5c and r5d: they held "on an untold desk, a box answer this desk holds no record of is withdrawn; a team-key answer stays", with plant:s0b-withdraw-unkept. No desk is untold, so neither the withdrawal nor its plant is left. */
+    /* MOVED, r2h and r2q: they held "once the desk is told, the ask already waiting is answered at once", with plant:s0b-said-ask. An ask is answered when the desk sees it; there is no telling to wait for. */
 
-    /* ---- board 1014: no switch, the told gate alone ---- */
+    /* ---- board 1014: no switch, and no telling ---- */
     {
       const putAskNoSwitch = (box, id, sha) => {
         const doc = { format: 2, kind: "etiuda-catalog-ask", id, desk: box.me.id, sha256: sha, expires: expAt(),
@@ -2681,7 +2584,7 @@ try {
       const toldScene = async (name, opts) => {
         const o = opts || {};
         const box = await arm(name, o.src);
-        join(box, 1, [entry(box.D, box.me, box.key, box.team, 1)], ["harbour-board"], true);
+        join(box, 1, [entry(box.D, box.me, box.key, box.team, 1)], ["harbour-board"]);
         const before = await box.D.ask("etiuda:team-join", "content");
         if (o.priv) await box.D.ask("etiuda:team-join", "private", "quay-held", "on");
         const dir = folder(name + "-out");
@@ -2693,27 +2596,22 @@ try {
         putAskNoSwitch(box, "Ask1014a", pin);
         box.D.api.tryCatalogAsk(box.D.win);
         const ans = answerPath(box.share, box.me.id);
-        const untoldAns = fs.existsSync(ans);
-        const untoldCopy = await writeCopy(box, "a1a1a1a1", "quay-held");
-        const after = o.tell === false ? null : await box.D.ask("etiuda:team-join", "content-said", box.team, "");
-        const stamp = (box.D.envelope().teamContentSaid || {})[box.team] || "";
-        putAskNoSwitch(box, "Ask1014b", pin);
-        box.D.api.tryCatalogAsk(box.D.win);
         const ansWritten = fs.existsSync(ans);
         const toldAns = openLeadDoc(box.D, ans);
         const toldTeam = openSealedDoc(box.D, ans, box.key);
+        const stamp = (box.D.envelope().teamContentSaid || {})[box.team] || "";
         const toldCopy = await writeCopy(box, "b2b2b2b2", "quay-held");
         let copyInner = null;
         try { copyInner = JSON.parse(box.D.api.openBranchLead(leadBox.privateKey, JSON.parse(fs.readFileSync(branchAt(box, "b2b2b2b2"), "utf8")), box.me.id)); } catch { copyInner = null; }
         let freedAns = null;
-        if (o.priv && o.tell !== false) {
+        if (o.priv) {
           await box.D.ask("etiuda:team-join", "private", "quay-held", "off");
           putAskNoSwitch(box, "Ask1014c", pin);
           box.D.api.tryCatalogAsk(box.D.win);
           freedAns = openLeadDoc(box.D, ans);
         }
         return {
-          before, after, stamp, untoldAns, untoldCopy, ansWritten,
+          before, stamp, ansWritten,
           toldAns, toldTeam, toldCopy, copyInner, freedAns,
           ansGenuine: !!toldAns && box.D.api.answerLeadGenuine(toldAns, box.me.id, box.me.key),
           copyGenuine: !!copyInner && box.D.api.branchLeadGenuine(copyInner, box.me.id, box.me.key),
@@ -2721,33 +2619,22 @@ try {
       };
       const t = await toldScene("b1014-main");
       const timeOk = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(t.stamp) && Number.isFinite(Date.parse(t.stamp));
-      check(!!t.before && t.before.told === false && t.before.on === undefined && t.before.by === undefined && t.before.at === undefined && t.before.said === undefined
-          && !!t.after && t.after.told === true && t.after.on === undefined && t.after.by === undefined && t.after.at === undefined && t.after.said === undefined
-          && timeOk && !t.untoldAns && t.untoldCopy.held === true && !t.toldTeam
-          && !!t.toldAns && t.toldAns.ask === "Ask1014b" && t.toldAns.content === t.stamp && t.ansGenuine && JSON.stringify(t.toldAns).indexOf(B0_MARK) >= 0
+      /* MOVED: it held "with no switch in the team file, content gives told, an untold desk answers nothing and holds copies, and once told it answers and seals copies with the told stamp". The view has no told key; the desk answers the first ask and seals the first copy, both with the one stamp it minted under the lead key it holds. */
+      check(!!t.before && t.before.told === undefined && t.before.on === undefined && t.before.by === undefined && t.before.at === undefined && t.before.said === undefined
+          && timeOk && t.ansWritten && !t.toldTeam
+          && !!t.toldAns && t.toldAns.ask === "Ask1014a" && t.toldAns.content === t.stamp && t.ansGenuine && JSON.stringify(t.toldAns).indexOf(B0_MARK) >= 0
           && !!t.toldCopy && t.toldCopy.ok === true && !!t.copyInner && t.copyInner.content === t.stamp && t.copyGenuine,
-        "b1014a with no switch in the team file, content gives told, an untold desk answers nothing and holds copies, and once told it answers and seals copies with the told stamp ("
-        + JSON.stringify({ before: t.before, after: t.after, untoldAns: t.untoldAns, untoldHeld: t.untoldCopy.held, ansContent: t.toldAns && t.toldAns.content, copyContent: t.copyInner && t.copyInner.content }) + ")");
+        "b1014a with no switch in the team file and no telling, the view has no told key, the desk answers the first ask and seals the first copy to the lead's box, both with one stamp ("
+        + JSON.stringify({ before: t.before, ansContent: t.toldAns && t.toldAns.content, copyContent: t.copyInner && t.copyInner.content, stamp: t.stamp }) + ")");
       const pv = await toldScene("b1014-priv", { priv: true });
       check(!pv.ansWritten && pv.toldCopy.withheld === true && !!pv.freedAns && pv.freedAns.ask === "Ask1014c",
         "b1014b a catalog marked private never leaves a told desk with no switch, and once unmarked is answered");
       const lift = (tag) => SRC.split("\n").map(l => l.indexOf(tag) >= 0 ? "  /* " + tag + " */" : l).join("\n");
       if (PLANTS_OFF) {
-        skip("b1014p1 lifting plant:s0b-said turns b1014a red");
-        skip("b1014p2 lifting plant:s0b-switch turns b1014a red");
-        skip("b1014p3 lifting plant:s0b-branch-switch turns b1014a red");
         skip("b1014p4 lifting plant:s0b-private turns b1014b red");
         skip("b1014p5 lifting plant:s0b-branch-private turns b1014b red");
       } else {
-        const ps = lift("plant:s0b-said");
-        const rs = ps !== SRC ? await toldScene("b1014-plant-said", { src: ps }) : null;
-        check(!!rs && rs.after && rs.after.told === false && !rs.toldAns, "b1014p1 lifting plant:s0b-said turns b1014a red");
-        const pw = lift("plant:s0b-switch");
-        const rw = pw !== SRC ? await toldScene("b1014-plant-switch", { src: pw, tell: false }) : null;
-        check(!!rw && rw.untoldAns, "b1014p2 lifting plant:s0b-switch turns b1014a red: untold desk answers");
-        const pb = lift("plant:s0b-branch-switch");
-        const rb = pb !== SRC ? await toldScene("b1014-plant-branch-switch", { src: pb, tell: false }) : null;
-        check(!!rb && !rb.untoldCopy.held, "b1014p3 lifting plant:s0b-branch-switch turns b1014a red: untold desk writes copy");
+        /* MOVED, b1014p1 to b1014p3: lifting plant:s0b-said, plant:s0b-switch and plant:s0b-branch-switch turned b1014a red on an untold desk. They are gone with the telling. */
         const pp = lift("plant:s0b-private");
         const rp = pp !== SRC ? await toldScene("b1014-plant-priv", { src: pp, priv: true }) : null;
         check(!!rp && !!rp.toldAns, "b1014p4 lifting plant:s0b-private turns b1014b red: private catalog answered");
@@ -3340,7 +3227,7 @@ try {
       const lines = SRC.split("\n"), at = lines.findIndex(l => l.indexOf("plant:lib-kept") >= 0);
       let p = null;
       if (at >= 0) {
-        lines[at] = "  deskLibrary = next; /* plant:lib-kept */";
+        lines[at] = "    + \"\" /* plant:lib-kept */";
         const box = await arm("lib-plant-kept", lines.join("\n"));
         join(box, 1, [entry(box.D, box.me, box.key, box.team, 1)]);
         await tell(box, [{ id: "side-lamps", name: "side.ec" }]);

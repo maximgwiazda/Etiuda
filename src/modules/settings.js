@@ -644,9 +644,8 @@ function keysGroups(){
 function deskInTeam(){ return teamLeads().some(l=>l && !l.removed); }
 function teamOffTitle(){ return ' title="'+esc(t("Needs a team"))+'"'; }
 function teamsGroups(){
-  /* One row per team this desk trusts a lead for; what the lead sees is said once, on the first team that still lists it,
-     and the way back after leaving once, on the first row that offers Leave. */
-  const rows=teamLeads().map((l,i,all)=>({key:"team", html:teamRowHtml(l, i===all.findIndex(x=>!x.removed)?t("The team leader can see the catalogs this desk uses, their content included, and this desk's changes to them. The team leader's Studio can take a copy of any of them at any time, without asking here: of a team catalog, one the team leader publishes to the team, sealed for the team; of a personal catalog, any other on this desk, sealed for the team leader alone. A personal catalog can be marked Private in the Library, under Catalog & data; the team leader then sees nothing of it, not even that it is used. The team leader's Studio lists this desk by name, unless the organisation turns names off, with the catalog and edition it uses unless that catalog is Private, and the period counted, and goes on listing it if it stops reporting. The desk's own counts go to the team leader sealed, none of them from a Private catalog, and Studio shows them in the team's totals."):"", i===all.findIndex(x=>!x.policy))}));
+  /* One row per team this desk trusts a lead for; the way back after leaving once, on the first row that offers Leave. */
+  const rows=teamLeads().map((l,i,all)=>({key:"team", html:teamRowHtml(l, "", i===all.findIndex(x=>!x.policy))}));
   /* What machine policy set and this desk cannot use, in the shell's own words, first in the section. */
   const policySaid=teamPolicySaid();
   if(policySaid.length) rows.unshift({key:"teampolicy", html:'<div class="set-row" data-row="teampolicy">'+sxIcon("desks")+'<div class="set-label">'+esc(t("Team"))

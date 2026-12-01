@@ -1552,8 +1552,8 @@ const ANSWER_KIND = "etiuda-catalog-answer", ANSWER_NAME = "catalog-answer.ec";
 const ASK_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,79}$/;
 const PIN_RE = /^sha256:[0-9a-f]{64}$/;
 const ASK_TIME_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
-/* An ask of format 2 is answered with a catalog the team does not list once this desk has been told for the team; a desk
-   older than format 2 takes format 1 alone, so it answers no such ask. */
+/* An ask of format 2 is answered with a catalog the team does not list; a desk older than format 2 takes format 1 alone, so it
+   answers no such ask. */
 const ASK_CONTENT_FORMAT = 2;
 /* An off-roster file this launch opened, already offered, so a later load of the page does not offer it again. */
 const openedOfferSent = new Set();
@@ -1758,7 +1758,7 @@ function deskEnvelopeBody(keysText) {
     + (Object.keys(shareSent).length ? ',"shareSent":' + JSON.stringify(shareSent) : "")
     + (Object.keys(shareKept).length ? ',"shareKept":' + JSON.stringify(shareKept) : "")
     + (catalogPrivate.size ? ',"catalogPrivate":' + JSON.stringify(Array.from(catalogPrivate).sort()) : "")
-    + (deskLibrary.length ? ',"deskLibrary":' + JSON.stringify(deskLibrary) : "")
+    + (deskLibrary.length ? ',"deskLibrary":' + JSON.stringify(deskLibrary) : "") /* plant:lib-kept */
     + (Object.keys(catalogLineage).length ? ',"catalogLineage":' + JSON.stringify(catalogLineage) : "")
     + (Object.keys(catalogRoots).length ? ',"catalogRoots":' + JSON.stringify(catalogRoots) : "")
     + (answerKept ? ',"answerKept":' + JSON.stringify(answerKept) : "")
@@ -2469,7 +2469,7 @@ function sealBranchLead(box, teamId, keyId, deskId, text) {
   const w = hpkeSeal(Buffer.from(String(box), "hex"), branchLeadInfo(String(teamId), String(deskId)), Buffer.alloc(0), Buffer.from(String(text), "utf8"));
   return { format: 1, kind: BRANCH_LEAD_KIND, team: String(teamId), keyId: String(keyId), enc: w.enc.toString("hex"), ct: w.ct.toString("hex") };
 }
-/* What a box copy holds: the desk file with the team, the told stamp (`content`) it was written under and the grew chain
+/* What a box copy holds: the desk file with the team, the stamp (`content`) it was written under and the grew chain
    this desk judged it by, signed under a prefix of its own. */
 const BRANCH_LEAD_INNER = "etiuda-branch-lead";
 const BRANCH_LEAD_PREFIX = "etiuda-catalog-branch\n";
@@ -2477,7 +2477,7 @@ function branchLeadSignedBytes(doc) {
   return Buffer.concat([Buffer.from(BRANCH_LEAD_PREFIX, "utf8"), signedBytesOf(doc)]);
 }
 /* Whether an opened box copy is that folder's own: `keyHex` is the roster's desk.key for the folder's id, and that id, the id the
-   key makes and sig.keyId are one id. Which team, told stamp and chain it names is the reader's to compare. */
+   key makes and sig.keyId are one id. Which team, stamp and chain it names is the reader's to compare. */
 function branchLeadGenuine(doc, folder, keyHex) {
   const sig = doc && doc.sig;
   try {
@@ -3594,13 +3594,12 @@ function libraryAlone() {
 }
 function libraryTell(raw, win) {
   const next = libraryTake(raw);
-  if (libraryKey(next) !== libraryKey(deskLibrary)) { deskLibrary = next; persistDeskEnvelope(); } /* plant:lib-kept */
+  if (libraryKey(next) !== libraryKey(deskLibrary)) { deskLibrary = next; persistDeskEnvelope(); }
   tryCatalogAsk(win || theWindow);
   return { ok: true };
 }
 /* Whether in-use.ec may name `doc` to the team `use` names: a catalog that is the team's (teamListedDoc) always; a personal
-   catalog only once this desk is told for the team, so nothing about it leaves before the member has been told, and never one
-   marked private (Claude alpha, 2026-11-22, board 1014: a catalog marked Private is never named to the lead or the team). */
+   catalog unless it is marked private, which is the member's whole control. */
 function inUseNames(doc, use) {
   if (teamListedDoc(doc, use)) return true;
   return !catalogMarkedPrivate(doc) && contentApplies(use.seal.team);
@@ -3688,7 +3687,7 @@ function removeAnswer() {
   if (answerKept) { answerKept = null; persistDeskEnvelope(); }
 }
 /* The answer's text under either seal: the catalog, the ask and the team it answers, the grew chain this desk judged it by
-   (`chain`, lineageOf's ids) and, sealed to the lead's box, the told stamp (`content`) it was given under, signed by this
+   (`chain`, lineageOf's ids) and, sealed to the lead's box, the stamp (`content`) it was given under, signed by this
    desk. Throws where it cannot sign. */
 function signedAnswer(me, team, askId, pin, catalogDoc, content, chain) {
   const doc = { format: 1, kind: ANSWER_KIND, ask: String(askId), team: String(team), sha256: pin, catalog: catalogDoc,
@@ -3699,10 +3698,20 @@ function signedAnswer(me, team, askId, pin, catalogDoc, content, chain) {
   if (!/^[0-9a-f]{128}$/.test(String(doc.sig.value))) throw new Error("the answer could not be signed");
   return JSON.stringify(doc);
 }
-/* Whether this desk has been told for `team` (contentSaid): an unlisted catalog is answered or shared only once told. */
+/* Whether a personal catalog may be named to `team`'s lead: only to a lead this desk pins. */
 function contentApplies(team) {
-  if (!team || typeof teamContentSaid[team] !== "string" || !ASK_TIME_RE.test(teamContentSaid[team]) || !Number.isFinite(Date.parse(teamContentSaid[team]))) return false;
-  return leadKeyOf(team) !== "" && teamContentLead[team] === leadKeyOf(team); /* plant:s0b-told-lead */
+  return !!team && leadKeyOf(team) !== "";
+}
+/* The stamp (`content`) an answer or a copy of an unlisted catalog carries: when this desk first named such a catalog under the
+   lead key it holds now, minted at that first need. A Studio that reads the stamp checks its shape alone. */
+function contentStamp(team) {
+  const lead = leadKeyOf(team), at = teamContentSaid[team];
+  if (!lead) return "";
+  if (typeof at === "string" && ASK_TIME_RE.test(at) && Number.isFinite(Date.parse(at)) && teamContentLead[team] === lead) return at; /* plant:stamp-per-lead */
+  teamContentSaid[team] = new Date().toISOString();
+  teamContentLead[team] = lead;
+  persistDeskEnvelope();
+  return teamContentSaid[team];
 }
 /* The team's current lead key as pinTrusted reads it, as one string; empty where none is trusted. */
 function leadKeyOf(team) {
@@ -3886,24 +3895,20 @@ function idListedHere(id) {
   const ids = lineageOfId(id);
   return ids.length > 0 && doc.catalogs.map(String).indexOf(ids[ids.length - 1]) >= 0;
 }
-function boxAnswerHere(file) {
-  try { const d = JSON.parse(fs.readFileSync(file, "utf8")); return !!d && d.kind === ANSWER_LEAD_KIND; } catch { return false; }
-}
 /* Whether catalogFolder resolves to a team's place: a relay team's mirror. */
 function teamWriteHere() {
   return !!relayHere();
 }
 /* Where a working copy may go on a team this desk is on: one the team lists as before; a private one nowhere; any other to the lead's
-   box once this desk is told for this team, else held until it is. Not a sealed member where writes reach a team's place: held. Off a
-   team, as before but private. */
+   box. Not a sealed member where writes reach a team's place: held. Off a team, as before but private. */
 function branchGate(doc) {
   const use = teamUse(), onTeam = !!(use.member && use.seal);
   if (onTeam ? privateHere(doc, use) : catalogMarkedPrivate(doc)) return { none: true }; /* plant:s0b-branch-private */
   if (!onTeam && teamWriteHere()) return { hold: true }; /* plant:team-write-hold */
   if (!onTeam) return {};
   if (teamListedDoc(doc, use)) return {};
-  if (!contentApplies(use.seal.team) || !/^[0-9a-f]{64}$/.test(String(use.seal.box || ""))) return { hold: true }; /* plant:s0b-branch-switch */
-  return { box: use.seal, at: teamContentSaid[use.seal.team] || "" };
+  if (!/^[0-9a-f]{64}$/.test(String(use.seal.box || ""))) return { hold: true };
+  return { box: use.seal, at: contentStamp(use.seal.team) };
 }
 /* The desk's own file for the catalog in use as the page would send it now (branchCatalog): the id this desk's key and the
    grown-from id give it, and grew naming the edition. Null where no edition is held or this desk has no key of its own. */
@@ -3935,8 +3940,7 @@ function branchReach() {
     return branchSealStep(doc, null, root) !== null;
   } finally { lineageAsked = null; }
 }
-/* What this desk put on the share that the lead may no longer read: an answer or working copy to the lead's box once this desk
-   is no longer told for this team, and any answer or working copy about a catalog now private. */
+/* What this desk put on the share that the lead may no longer read: any answer or working copy about a catalog now private. */
 function withdrawClosed() {
   const me = branchIdentity(false);
   const root = catalogFolder();
@@ -3948,12 +3952,9 @@ function withdrawClosed() {
   if (!answerKept && names.indexOf(ANSWER_NAME) < 0 && !names.some(n => /-[0-9a-f]{8}\.ec$/.test(n))) return;
   const use = teamUse();
   if (!use.member || !use.seal) return;
-  const open = contentApplies(use.seal.team);
-  /* A box answer goes once this desk is no longer told; any answer whose chain is now private goes, whatever seal it went under:
-     a team-key answer stops being the lead's own edition once the root is delisted (Claude alpha, 2026-11-22, board 1014). */
-  if (answerKept && ((answerKept.lead && !open) || answerPrivateNow(use))) removeAnswer(); /* plant:s0b-withdraw-answer plant:pcm-withdraw-any */
-  /* A box answer this desk has no record of, one an earlier build wrote among them, goes too; a team-key answer stays. */
-  if (!open && names.indexOf(ANSWER_NAME) >= 0 && boxAnswerHere(path.join(dir, ANSWER_NAME))) removeAnswer(); /* plant:s0b-withdraw-unkept */
+  /* Any answer whose chain is now private goes, whatever seal it went under: a team-key answer stops being the lead's own
+     edition once the root is delisted. */
+  if (answerKept && answerPrivateNow(use)) removeAnswer(); /* plant:pcm-withdraw-any */
   for (const n of names) {
     const tail = /-([0-9a-f]{8})\.ec$/.exec(n);
     if (!tail) continue;
@@ -3961,7 +3962,7 @@ function withdrawClosed() {
     let d = null;
     try { d = JSON.parse(fs.readFileSync(file, "utf8")); } catch { continue; }
     let gone = false;
-    if (d && d.kind === BRANCH_LEAD_KIND) gone = !open || privateChain(lineageOfId(me.id + "-" + tail[1])).some(id => catalogPrivate.has(id));
+    if (d && d.kind === BRANCH_LEAD_KIND) gone = privateChain(lineageOfId(me.id + "-" + tail[1])).some(id => catalogPrivate.has(id));
     else {
       if (d && d.kind === SEALED_KIND) { const inner = teamOpen(d); try { d = inner === null ? null : JSON.parse(inner); } catch { d = null; } }
       /* Only a file this desk signed is judged: reading another's would teach lineageOf the chain it claims (962s5u7). */
@@ -4015,10 +4016,10 @@ function writeAnswer(use, pin, catalogDoc, toLead, askId) {
   const seal = use && use.seal;
   if (!me || !seal) return false;
   if (privateHere(catalogDoc, use)) return false; /* plant:s0b-private */
-  if (toLead && !contentApplies(seal.team)) return false; /* plant:s0b-switch */
+  if (toLead && !contentApplies(seal.team)) return false;
   const root = catalogFolder();
   if (!folderAnswers(root)) return false;
-  const inner = signedAnswer(me, seal.team, askId, pin, catalogDoc, toLead ? teamContentSaid[seal.team] : "", lineageOf(catalogDoc));
+  const inner = signedAnswer(me, seal.team, askId, pin, catalogDoc, toLead ? contentStamp(seal.team) : "", lineageOf(catalogDoc));
   const at = branchDest("catalog-answer");
   if (!at) return false;
   for (const dir of [path.join(at.root, "desks"), at.dir]) {
@@ -4099,7 +4100,7 @@ function tryCatalogAsk(win) {
     if (ask.sha256 !== pin && !listed) return;
     if (privateHere(doc, use)) return; /* plant:s0b-private */
     if (sealedForOther(doc, pin, use.seal.team)) return; /* plant:s0-other-team */
-    if (!listed && !(ask.content && contentApplies(use.seal.team))) return; /* plant:s0b-switch */
+    if (!listed && !(ask.content && contentApplies(use.seal.team))) return;
     if (!listed && !/^[0-9a-f]{64}$/.test(String(use.seal.box || ""))) return;
     if (!writeAnswer(use, pin, doc, !listed, ask.id)) { heldAnswer = { id: ask.id }; return; }
     rememberAsk(ask.id);
@@ -4180,8 +4181,8 @@ const teamBarred = new Set();                  // teams whose lead the agent for
 const teamHeldOut = new Set();                 // relay teams a left-behind desk took a new lead's invitation for: its files stay here until "It matches"
 let teamLeft = {};                             // of those, a team the agent left with Leave this team -> when, as an ISO date
 let teamLapseSeen = {};                        // team id -> "<step>:<until>": the lapse notice the agent dismissed, so a renewed grant's next lapse shows again
-let teamContentLead = {};                      // team id -> the lead key (keyId:public) the desk was told under; a told stamp without it reads as untold
-let teamContentSaid = {};                      // team id -> ISO timestamp when this desk was told for this team (contentSaid)
+let teamContentLead = {};                      // team id -> the lead key (keyId:public) the stamp was minted under (contentStamp)
+let teamContentSaid = {};                      // team id -> ISO timestamp the stamp (contentStamp) was minted
 let shareSent = {};                            // team id -> [{card, to, at}]: the cards this desk shared and to whom, which a receipt is read against
 let shareKept = {};                            // team id -> {card id: [{by, name, at}]}: who kept a card this desk shared, from their receipts
 let catalogLineage = {};                       // catalog id -> the id it grew from, each hop this desk has seen
@@ -6710,8 +6711,7 @@ function lapseSeen(team, step) {
   if (v && v.step === step && !v.seen) { teamLapseSeen[team] = v.step + ":" + v.until; persistDeskEnvelope(); } /* plant:lapse-seen */
   return joinView();
 }
-/* Whether this desk was told for this folder's team (contentSaid), and the catalogs marked private: what the joining
-   disclosure, the once-per-team notice and the private mark's control read. */
+/* This folder's team and the catalogs marked private: what the Library's Private mark and rows read. */
 function contentView(read) {
   const doc = read === undefined ? folderTeamDoc() : read;
   const pin = doc ? pinTrusted(doc.id) : null;
@@ -6721,18 +6721,9 @@ function contentView(read) {
      so the page is never told Private for a catalog this desk sends as the team's (idTeamHere); a mark it leaves out stays kept. */
   const use = team ? teamUse() : null;
   const judged = use && use.member && use.seal && use.seal.team === team ? heldJudged(use) : [];
-  return { team: team, told: contentApplies(team),
+  return { team: team,
     private: Array.from(catalogPrivate).filter(id => !team || !idTeamHere(id, judged)).sort(), listed: team && Array.isArray(doc.catalogs) ? doc.catalogs.map(String) : [], /* plant:pcm-view-sent */
     teamCatalogPins: judged.filter(h => h.team).map(h => h.pin).sort() };
-}
-/* This desk was told for `team`: kept with the time it was told, so unlisted catalogs can be answered or shared. */
-function contentSaid(team) {
-  const doc = folderTeamDoc(), v = contentView(doc);
-  if (v.team && v.team === String(team || "") && !contentApplies(v.team)) { teamContentSaid[v.team] = new Date().toISOString(); teamContentLead[v.team] = leadKeyOf(v.team); persistDeskEnvelope(); } /* plant:s0b-said */
-  /* An ask already waiting is answered now, not at the next change of the folder. */
-  tryCatalogAsk(theWindow); /* plant:s0b-said-ask */
-  tryHeldBranches();
-  return contentView();
 }
 /* The agent marks a catalog private by its id, or takes the mark off. */
 function markPrivate(id, on) {
@@ -9255,7 +9246,7 @@ async function shareDrop(blobId) {
   if (!relayChannel || typeof relayChannel.dropTo !== "function") return { ok: false, reason: "not-on-team" };
   return relayChannel.dropTo(blobId);
 }
-// "content" answers whether this desk was told for its team and the private marks, "content-said" names the team told, "private" a catalog id and "on" or "off".
+// "content" answers the team and the private marks, "private" takes a catalog id and "on" or "off", "library" the Library's rows.
 ipcMain.handle("etiuda:team-join", (e, op, file, name, note) => (!fromEngine(e) ? null
   : op === "leads" ? { leads: leadsView() }
   : op === "share-to" ? shareToCard(file, name, note)
@@ -9263,7 +9254,7 @@ ipcMain.handle("etiuda:team-join", (e, op, file, name, note) => (!fromEngine(e) 
   : op === "share-keep" ? shareKeep(file, name)
   : op === "share-kept" ? shareKeptReceipt(file, name)
   : op === "share-drop" ? shareDrop(file)
-  : op === "content" ? contentView() : op === "content-said" ? contentSaid(file) : op === "private" ? markPrivate(file, name === "on") : op === "library" ? libraryTell(file)
+  : op === "content" ? contentView() : op === "private" ? markPrivate(file, name === "on") : op === "library" ? libraryTell(file)
   : op === "ask" ? askJoin(file, name) : op === "cancel" ? cancelJoin() : op === "seen" ? leadSeen(file)
   : op === "lapse-seen" ? lapseSeen(file, name) : op === "fork-seen" ? forkDismissed(file) : op === "stranded-seen" ? strandedDismissed(file)
   : op === "forget" ? forgetLead(file) : op === "leave" ? forgetLead(file, true) : op === "read" ? readInviteLooked(file) : op === "invite" ? takeInvite(file, name)

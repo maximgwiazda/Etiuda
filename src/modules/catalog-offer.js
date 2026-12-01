@@ -1163,8 +1163,14 @@ const EC_GROUP_SENTENCE=new Map([
   ["Personal catalogs", "Your own; one marked Private is never sent to the team."],
   ["Catalogs", "The catalog in use, and the others this desk holds."]
 ]);
-function ecGroupHtml(word){
-  return '<div class="ec-group"><span>'+esc(t(word))+'</span><small>'+esc(word==="Team catalogs"?ecTeamSentence():t(EC_GROUP_SENTENCE.get(word)))+'</small></div>';
+/* Beside the Private marks, where a panel has them: what Private does and what an unmarked catalog shows the team leader. It is
+   the member's whole control, so it is said here and nowhere else. */
+function ecGroupHtml(word,marks){
+  let hints=[];
+  hints=marks && word!=="Team catalogs" ? [t("Private hides this catalog from the team leader."), t("Otherwise the team leader sees its name and whether it is in use, and can take a copy without asking.")] : []; /* plant:private-hints */
+  const lead=hints.length && word==="Personal catalogs" ? [] : [word==="Team catalogs"?ecTeamSentence():t(EC_GROUP_SENTENCE.get(word))];
+  return '<div class="ec-group"><span>'+esc(t(word))+'</span>'+lead.map(s=>'<small>'+esc(s)+'</small>').join("")
+    +hints.map(s=>'<small class="ec-privhint">'+esc(s)+'</small>').join("")+'</div>';
 }
 /* The team group's sentence names the team where the desk is on one team whose lead signed it a name, with the lead beside it. */
 function ecTeamSentence(){
@@ -1181,7 +1187,7 @@ function ecTeamSentence(){
    room while its cells are empty (a desk with no team). */
 function ecPanelHtml(word,rows,share){
   const col=w=>'<span>'+esc(t(w))+'</span>';
-  return '<section class="sx-card ec-pn" data-ec-panel="'+esc(word)+'">'+ecGroupHtml(word)+'<div class="ec-body">'
+  return '<section class="sx-card ec-pn" data-ec-panel="'+esc(word)+'">'+ecGroupHtml(word,share)+'<div class="ec-body">'
     +'<div class="ec-cols">'+col("Catalog")+col("Edition")+col("Contents")+(share?col("Sharing"):'')+'</div>'+rows.join("")+'</div></section>';
 }
 /* The panels: Team catalogs and Personal catalogs where the desk is on a team or one of its own was taken up by the team, and one
