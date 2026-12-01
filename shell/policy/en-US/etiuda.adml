@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <policyDefinitionResources revision="1.0" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
   <displayName>Etiuda</displayName>
-  <description>Team lead's key, version checks, Etiuda Studio's AI service, and the accounts on a managed computer</description>
+  <description>Team leader's key, version checks, Etiuda Studio's AI service, and the accounts on a managed computer</description>
   <resources>
     <stringTable>
       <string id="SUPPORTED_Etiuda">Etiuda</string>
       <string id="EtiudaCat">Etiuda</string>
-      <string id="LeadKey">Set the team lead's key</string>
-      <string id="LeadKey_Explain">This policy setting specifies the public key of the team lead whose team file Etiuda trusts on this computer.
+      <string id="LeadKey">Set the team leader's key</string>
+      <string id="LeadKey_Explain">This policy setting specifies the public key of the team leader whose team file Etiuda trusts on this computer.
 
-If you enable this policy setting, enter the lead's public key as 64 lowercase hexadecimal characters, as it appears in the team file. Etiuda then trusts that key only: a team file signed with any other key is not used, including one handed over to a new lead. A value in any other form is ignored.
+If you enable this policy setting, enter the team leader's public key as 64 lowercase hexadecimal characters, as it appears in the team file. Etiuda then trusts that key only: a team file signed with any other key is not used, including one handed over to a new team leader. A value in any other form is ignored.
 
-If you disable or do not configure this policy setting, Etiuda trusts the lead of the team the desk joined.</string>
+If you disable or do not configure this policy setting, Etiuda trusts the team leader of the team the desk joined.</string>
       <string id="DeskNoUpdateCheck">Turn off the check for a new version of Etiuda</string>
       <string id="DeskNoUpdateCheck_Explain">This policy setting stops Etiuda from checking for a new version.
 
@@ -25,7 +25,7 @@ If you enable this policy setting, Etiuda Studio makes no request for its versio
 
 If you disable or do not configure this policy setting, Etiuda Studio checks about once an hour and, when a newer version exists, offers it on the Overview, in the status bar and in About.</string>
       <string id="AiProvider">Set the AI service</string>
-      <string id="AiProvider_Explain">This policy setting specifies the AI service Etiuda Studio may use to draft cards and bring in old replies, and Etiuda uses where "Use the organisation's AI model in Etiuda" is enabled. Studio sends text to it only when the lead starts such a job and confirms what will be sent.
+      <string id="AiProvider_Explain">This policy setting specifies the AI service Etiuda Studio may use to draft cards and bring in old replies, and Etiuda uses where "Use the organisation's AI model in Etiuda" is enabled. Studio sends text to it only when the team leader starts such a job and confirms what will be sent.
 
 If you enable this policy setting, choose the service, or enter its name: openai, anthropic, google, azure or compatible. It stands over the service chosen in Studio's Settings, which then cannot be changed there. Any other value is ignored.
 

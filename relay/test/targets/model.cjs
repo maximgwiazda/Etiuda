@@ -71,7 +71,7 @@ const SAID = {
   "echo": "A file just received stays as it is.",
   "wrong-team": "That team file is not this desk's pinned team.",
   "epoch": "That file names an epoch this team file does not carry.",
-  "invite-ended": "This invitation has expired. Ask your lead for a new one.",
+  "invite-ended": "This invitation has expired. Ask your team leader for a new one.",
 };
 
 function refuse(reason) {

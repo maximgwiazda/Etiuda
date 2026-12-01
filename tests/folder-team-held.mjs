@@ -164,7 +164,7 @@ function makeDesk(name, owed, sealedCopy) {
 }
 
 /* ---- the page: the row's facts worded on the team's row in Settings and once in a notice (as tests/relay-desk-follow.mjs ks26) */
-const HELD_EN = "Ada's team worked through a shared folder, which Etiuda no longer follows: its catalog stays on this computer as it is, and a new invitation from the team's lead brings the team back.";
+const HELD_EN = "Ada's team worked through a shared folder, which Etiuda no longer follows: its catalog stays on this computer as it is, and a new invitation from the team leader brings the team back.";
 const HELD_PL = "Zespół osoby Ada korzysta ze wspólnego folderu, którego Etiuda już nie obsługuje: katalog tego zespołu zostaje na tym komputerze bez zmian, a nowe zaproszenie od lidera zespołu przywróci zespół.";
 /* The owed line is gone with the outbox: a fact that still says folderOwed (an older page's) is worded as held alone. */
 const COPY_SHOWN = ["C:", "Users", "ada", "AppData", "Roaming", "Etiuda", "folder-mirror", "t-0123456789abcdef"].join(path.win32.sep);

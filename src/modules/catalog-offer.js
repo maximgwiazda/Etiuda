@@ -174,7 +174,7 @@ function ecInUseHtml(){
 /* A team catalog's key says in words whose it is signed by, from the state the row has: the lead's, or none. Other answers keep
    the glyph and its bubble alone. */
 function ecSigHtml(state,print,team){
-  const word=!team ? (state===V2_SIG_NONE ? "Unsigned" : "") : state===V2_SIG_VALID ? "Signed by the lead" : state===V2_SIG_NONE ? "Not signed" : "";
+  const word=!team ? (state===V2_SIG_NONE ? "Unsigned" : "") : state===V2_SIG_VALID ? "Signed by the team leader" : state===V2_SIG_NONE ? "Not signed" : "";
   return '<span class="ec-sig'+(state||word?'':' none')+'">'+trustKeyHtml(state||"",print||"")+(word?'<span class="ec-sigw">'+esc(t(word))+'</span>':'')+'</span>';
 }
 /* A file's name with its .ec in the dim ink: the name is what is read, the suffix only says it is a file. */
@@ -393,8 +393,8 @@ function rowShareParts(id, pin, content){
 function openPrivateBubble(id, nowPriv){
   if(!id) return;
   const msg=nowPriv
-    ? t("The team's lead sees nothing of this catalog: not its name or edition, its content, this desk's changes to it, nor that it is used here. Marking it withdraws what this desk had shared of it; what the lead's Studio already received of it stays there.")
-    : t("This catalog is no longer private: the team's lead can now see it, its content and this desk's changes to it.");
+    ? t("The team leader sees nothing of this catalog: not its name or edition, its content, this desk's changes to it, nor that it is used here. Marking it withdraws what this desk had shared of it; what the team leader's Studio already received of it stays there.")
+    : t("This catalog is no longer private: the team leader can now see it, its content and this desk's changes to it.");
   openTeamBubble({
     id:"ePrivateBubble",
     cls:"e-priv-bub",
@@ -446,7 +446,7 @@ function paintCatalogList(){
     const ownEntry=ownOf(heldId);
     const ownReached=!!(ownEntry && ownEntry.reached);
     const holdsEdits=deskBranchHolds();
-    const keptLine=t("Your edits are kept on this computer and go to the team as soon as it can take them. To hand them over now, Export saves them in a catalog file for the team's lead.");
+    const keptLine=t("Your edits are kept on this computer and go to the team as soon as it can take them. To hand them over now, Export saves them in a catalog file for the team leader.");
     const mineLine=(ownEntry || holdsEdits)
       ? ecMineHtml(ownReached
           ? t("Your edits are with the team")
@@ -582,7 +582,7 @@ function noteForeignSigner(c,wrap,place){
       if(state===V2_SIG_VALID || !prints.length || !/^[0-9a-f]{64}$/.test(pub)) return;
       return v2SigState(doc,ring).then(named=>named===V2_SIG_VALID ? keyPrintOf(pub) : "").then(print=>{
         if(!print || prints.indexOf(print)>=0 || !wrap.isConnected || wrap.querySelector(".ec-signer")) return;
-        const line=t("This file is signed with the key {KEY}, which is not the team lead's.").split("{KEY}").join(leadKeyText(print));
+        const line=t("This file is signed with the key {KEY}, which is not the team leader's.").split("{KEY}").join(leadKeyText(print));
         wrap.querySelectorAll(".ec-trust").forEach(n=>n.remove());
         (wrap.querySelector(".ec-holds")||wrap.querySelector(".tour-actions")).insertAdjacentHTML("beforebegin",
           '<p class="ec-signer">'+esc(line)+'</p>');
@@ -760,7 +760,7 @@ function eOfferCatalogDialog(c,src){
           const ed=editionNameOf(c);
           const edStr=(c.edition!=null&&c.edition!=="")?String(c.edition):String(ed.e||"");
           /* No name for the lead: the copywriter's nameless title, never a stand-in name inside the named one. */
-          const title=leadName?t("{LEAD} published a new edition").split("{LEAD}").join(leadName):t("The team's lead published a new edition");
+          const title=leadName?t("{LEAD} published a new edition").split("{LEAD}").join(leadName):t("The team leader published a new edition");
           const body=edStr
             ? t("{CATALOG}, edition {EDITION}. Nothing is loaded until it is looked at.")
                 .split("{CATALOG}").join(catName).split("{EDITION}").join(edStr)
@@ -1141,7 +1141,7 @@ function removeKept(id,from){
 }
 /* A group's heading, and its one plain sentence beside it. */
 const EC_GROUP_SENTENCE=new Map([
-  ["Team catalogs", "Published by the team's lead; everyone on the team works from the same edition."],
+  ["Team catalogs", "Published by the team leader; everyone on the team works from the same edition."],
   ["Personal catalogs", "Your own; one marked Private is never sent to the team."],
   ["Catalogs", "The catalog in use, and the others this desk holds."]
 ]);
@@ -1210,7 +1210,7 @@ function onCatalogListing(all){
         if(key && !listingNotified.has(key)){
           listingNotified.add(key);
           const catName=catalogShownName(f.name);
-          const title=leadName?t("A new catalog from {LEAD}").split("{LEAD}").join(leadName):t("A new catalog from the team's lead");
+          const title=leadName?t("A new catalog from {LEAD}").split("{LEAD}").join(leadName):t("A new catalog from the team leader");
           const body=t("{CATALOG} is in the Library, ready to open.").split("{CATALOG}").join(catName);
           eNotify({ title, body, target: "library" });
         }

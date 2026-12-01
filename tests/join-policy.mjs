@@ -108,7 +108,7 @@ const OTHER = "cd".repeat(32);
 /* Was the pair's four sentences, folder, lead, beside and unread. Now a team works over the relay only and TeamFolder is not read,
    so its sentence and the pair's go. */
 const EN = {
-  lead: "The team lead's key set in Group Policy is not written as 64 lowercase hexadecimal characters, so this desk does not trust it.",
+  lead: "The team leader's key set in Group Policy is not written as 64 lowercase hexadecimal characters, so this desk does not trust it.",
   unread: "The organisation's settings could not be read just now. Etiuda will try again.",
 };
 const PL = {

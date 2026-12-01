@@ -187,21 +187,21 @@ function teamHeadNote(h){
    have an edition newer than this desk has loaded. It never disables a control. A listed catalog with no edition yet says that this desk waits for the lead's first edition. */
 function teamOtherLeadNote(){
   const v=signinNow(), c=v && v.managed ? v.managed.contact : "";
-  return c ? t("The organisation's IT names another lead for this computer, so nothing this team's lead signs is used here. To ask about it: {CONTACT}.").split("{CONTACT}").join(c)
-    : t("The organisation's IT names another lead for this computer, so nothing this team's lead signs is used here. The organisation's IT department can say which team this computer belongs to.");
+  return c ? t("The organisation's IT names another team leader for this computer, so nothing this team leader signs is used here. To ask about it: {CONTACT}.").split("{CONTACT}").join(c)
+    : t("The organisation's IT names another team leader for this computer, so nothing this team leader signs is used here. The organisation's IT department can say which team this computer belongs to.");
 }
 function teamRowHtml(l,status,bar){
   const notes=[l.relay?t("Relay: {HOST}").split("{HOST}").join(l.relay):l.folder?t("Folder: {FOLDER}").split("{FOLDER}").join(l.folder):"",
     l.removed?t("This team no longer includes this desk."):status,
     l.otherLead?teamOtherLeadNote() /* plant:other-lead-words */
-    :l.policy?t("The organisation's IT sets this desk's team."):bar?t("After leaving a team, this desk can join it again with a new invitation from its lead."):""];
+    :l.policy?t("The organisation's IT sets this desk's team."):bar?t("After leaving a team, this desk can join it again with a new invitation from its team leader."):""];
   if(l.head) notes.push(teamHeadNote(l.head)); /* plant:head-show */
-  if(l.awaitsEdition) notes.push(t("Nothing is published for this team yet. The lead's first edition arrives here by itself."));
+  if(l.awaitsEdition) notes.push(t("Nothing is published for this team yet. The team leader's first edition arrives here by itself."));
   if(l.lapse) notes.push(lapseNote(l.lapse)); /* plant:lapse-row */
   notes.push(...keptApartNotes(l)); /* plant:kept-apart-shown */
   /* The shell's push socket is down on this network while its asks are answered. */
   if(l.asking) notes.push({text:t("On this network the team's updates arrive about once a minute, not live."),
-    tip:t("This network does not let the live connection to the relay through, so Etiuda asks the relay about once a minute instead. Nothing is lost, and nothing needs doing.")});
+    tip:t("This network does not let the live connection to the relay through, so Etiuda asks the relay about once a minute instead.")});
   if(l.relayElsewhere) notes.push(relayElsewhereNote(l)); /* plant:elsewhere-row */
   if(l.folderHeld) notes.push(folderHeldNote(l)); /* plant:folder-held-note */
   /* A team with its own name carries its lead beside it, where "{LEAD}'s team" said the lead before. */
@@ -337,7 +337,7 @@ function accountCardHtml(v, you){
     : t("This computer is signed out. Its place among the account's three computers is freed by itself as soon as the sign-in service can be reached."))+'</p>';
   if(v.offered.length) h+='<div>'+(v.said==="signin-preview" ? "" : signinPreviewHtml(v))+signinProvidersHtml(v.offered, true)
     +(signinCapHolds(v) ? '<p class="sgn-cap">'+esc(t("Microsoft: a work, school or personal account. Google: a Workspace or personal account."))+'</p>' : '') /* plant:card-cap */
-    +'<p class="sgn-cap">'+esc(t("This desk signs in with a Microsoft or Google account to hold its seat, and has the sign-in checked at etiuda.dev. The licence service keeps the account's name and address, and shows them only to the leads and administrator of the licence it asks to join."))+'</p></div>'; /* plant:account-privacy-full */
+    +'<p class="sgn-cap">'+esc(t("This desk signs in with a Microsoft or Google account to hold its seat, and has the sign-in checked at etiuda.dev. The licence service keeps the account's name and address, and shows them only to the team leaders and administrator of the licence it asks to join."))+'</p></div>'; /* plant:account-privacy-full */
   if(choosing && v.signedIn) h+='<span class="sgn-acts"><button type="button" class="btn" data-signin-act="keep">'+esc(t("Cancel"))+'</button></span>';
   return h+'</div>';
 }
@@ -381,8 +381,8 @@ function accountGivesTile(v, ds){
   const label=t("Etiuda on this computer");
   const managed=signinManaged(v) || v.licenceManaged;
   if(signinNoSeat(v)) return row("seat","app",label,managed
-    ? t("The sign-in worked, but your organisation's licence has no free place right now. This account comes in by itself as soon as one is free; nothing is needed here.")
-    : t("The sign-in worked. This account comes in by itself as soon as a place on the licence is free."),"");
+    ? t("Signed in, but your organisation's licence has no free place right now. This account comes in by itself as soon as one is free; nothing is needed here.")
+    : t("Signed in. This account comes in by itself as soon as a place on the licence is free."),"");
   if(ds.state==="ended"){ const r=row("seat","app",label,join(deskDoorLines(ds)),""); r.dot=true; return r; } /* plant:account-seat-dot */
   if(ds.state==="working"){ /* plant:account-seat-state */
     if(managed) return row("seat","app",label,t("Your organisation gave this account its licence and decides who uses Etiuda on this computer."),""); /* plant:gives-managed */
@@ -410,11 +410,11 @@ function accountTeamTile(v, p){
   if(p.team) return row("team","people",t("Team"),doorSaid,
     p.team.name ? '<span class="sgn-val">'+(p.team.lead ? t("{TEAM}, led by {LEAD}") : "{TEAM}").split("{TEAM}").map(x=>esc(acctFill(x,"{LEAD}",p.team.lead))).join('<span data-i18n-skip>'+esc(p.teamName)+'</span>')+'</span>' /* plant:account-name-skip */
       : val(p.teamName));
-  if(v.doors.length && v.seat==="held") return row("team","people",t("Team"),doorSaid||t("This licence has a team on the relay. If the team's lead has admitted this account before, asking to join lets this computer in once the lead's Studio sees the request; otherwise the lead can send an invitation."),signinDoorsHtml(v.doors));
+  if(v.doors.length && v.seat==="held") return row("team","people",t("Team"),doorSaid||t("This licence has a team on the relay. If the team leader has admitted this account before, asking to join admits this computer once the team leader's Studio sees the request; otherwise the team leader can send an invitation."),signinDoorsHtml(v.doors));
   if(v.joinWait) return row("team","people",t("Team"),signinJoinWaitWords(v).join(" "),"");
-  if(v.deskOnly && v.seat==="held") return row("team","people",t("Team"),doorSaid||t("This computer has its seat, and Etiuda works with its own catalog. Nothing else is needed."),""); /* plant:account-desk-only */
-  return row("team","people",t("Team"),doorSaid||(signinManaged(v) ? t("No team has admitted this account yet. Once a lead admits it, the catalog arrives by itself.") /* plant:no-team-managed */
-    : t("A lead can invite this account by its email address; the invitation shows here.")),"");
+  if(v.deskOnly && v.seat==="held") return row("team","people",t("Team"),doorSaid||t("This computer has its seat, and Etiuda works with its own catalog."),""); /* plant:account-desk-only */
+  return row("team","people",t("Team"),doorSaid||(signinManaged(v) ? t("No team has admitted this account yet. Once a team leader admits it, the catalog arrives by itself.") /* plant:no-team-managed */
+    : t("A team leader can invite this account by its email address; the invitation shows here.")),"");
 }
 function accountGroups(){
   /* NO LINE UNDER THE NAME: the placeholder names the field and the cards show what the name does. */
@@ -587,8 +587,8 @@ function appearanceGroups(){
     row("motion","refresh",t("Animations"),
       t("Transitions, slides, and the cards re-sorting themselves. Switches itself off when your system asks for reduced motion."),
       onoff("motion", lsGet("eMotionOff")!=="1",
-        t("Everything moves as it was drawn to"),
-        t("Nothing moves; every change lands at once")))
+        t("All animations"),
+        t("No animations; every change appears at once")))
   ].filter(Boolean)}];
 }
 function layoutGroups(){
@@ -615,7 +615,7 @@ function layoutGroups(){
         t("Keep every category row visible, instead of collapsing to two lines."),
         onoff("pillslock", pillsLocked(),
           t("Every category row stays visible"),
-          t("The bar keeps two rows, and Ctrl peeks at the others")))
+          t("The bar keeps two rows, and Ctrl shows the others")))
     ]},
     {head:t("Cards"), rows:[
       row("notehover","note",t("Notes on hover"),
@@ -646,7 +646,7 @@ function teamOffTitle(){ return ' title="'+esc(t("Needs a team"))+'"'; }
 function teamsGroups(){
   /* One row per team this desk trusts a lead for; what the lead sees is said once, on the first team that still lists it,
      and the way back after leaving once, on the first row that offers Leave. */
-  const rows=teamLeads().map((l,i,all)=>({key:"team", html:teamRowHtml(l, i===all.findIndex(x=>!x.removed)?t("The team's lead can see the catalogs this desk uses, their content included, and this desk's changes to them. The lead's Studio can take a copy of any of them at any time, without asking here: of a team catalog, one the lead publishes to the team, sealed for the team; of a personal catalog, any other on this desk, sealed for the lead alone. A personal catalog can be marked Private in the Library, under Catalog & data; the lead then sees nothing of it, not even that it is used. The lead's Studio lists this desk by name, unless the organisation turns names off, with the catalog and edition it uses unless that catalog is Private, and the period counted, and goes on listing it if it falls quiet. The desk's own counts go to the lead sealed, none of them from a Private catalog, and Studio shows them in the team's totals."):"", i===all.findIndex(x=>!x.policy))}));
+  const rows=teamLeads().map((l,i,all)=>({key:"team", html:teamRowHtml(l, i===all.findIndex(x=>!x.removed)?t("The team leader can see the catalogs this desk uses, their content included, and this desk's changes to them. The team leader's Studio can take a copy of any of them at any time, without asking here: of a team catalog, one the team leader publishes to the team, sealed for the team; of a personal catalog, any other on this desk, sealed for the team leader alone. A personal catalog can be marked Private in the Library, under Catalog & data; the team leader then sees nothing of it, not even that it is used. The team leader's Studio lists this desk by name, unless the organisation turns names off, with the catalog and edition it uses unless that catalog is Private, and the period counted, and goes on listing it if it stops reporting. The desk's own counts go to the team leader sealed, none of them from a Private catalog, and Studio shows them in the team's totals."):"", i===all.findIndex(x=>!x.policy))}));
   /* What machine policy set and this desk cannot use, in the shell's own words, first in the section. */
   const policySaid=teamPolicySaid();
   if(policySaid.length) rows.unshift({key:"teampolicy", html:'<div class="set-row" data-row="teampolicy">'+sxIcon("desks")+'<div class="set-label">'+esc(t("Team"))
@@ -890,7 +890,7 @@ function notificationsGroups(){
         onoff("notesmaster", masterOn, "", ""))
     ]},
     {head:t("Tell me when"), rows:[
-      row("noteedition","cards",t("The team's lead publishes a new edition"),"",
+      row("noteedition","cards",t("The team leader publishes a new edition"),"",
         onoff("noteedition", lsGet("eNotifyEditionOff")!=="1", "", "", noTeam), noTeam),
       row("notecatalog","desks",t("A new catalog arrives from the team"),"",
         onoff("notecatalog", lsGet("eNotifyCatalogOff")!=="1", "", "", noTeam), noTeam)
@@ -1122,8 +1122,8 @@ function syncAgentNameBubble(box){
   if(!note) return;
   if(document.getElementById("eAgentNote")) return;
   markAgentNameNoteSeen(); /* plant:agent-note-once */
-  let tpl=t("{NAME} comes from your account: the first name and the first letter of the surname. Replies that sign with your name use it, and the team's lead sees this desk by it. It can be changed here at any time.");
-  if(note.form==="whole") tpl=t("{NAME} is the name on your account. Replies that sign with your name use it, and the team's lead sees this desk by it. It can be changed here at any time."); /* plant:agent-note-form */
+  let tpl=t("{NAME} comes from your account: the first name and the first letter of the surname. Replies that sign with your name use it, and the team leader sees this desk by it. It can be changed here at any time.");
+  if(note.form==="whole") tpl=t("{NAME} is the name on your account. Replies that sign with your name use it, and the team leader sees this desk by it. It can be changed here at any time."); /* plant:agent-note-form */
   const el=document.createElement("div");
   el.className="bub bub-ask";
   el.id="eAgentNote";

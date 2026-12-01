@@ -1072,10 +1072,10 @@ function emptyDeskTests() {
    The block is drawn over a model of each host, in both languages, and its text read in order. */
 const EMPTY_DESK_WORDS = {
   en: { head: "Etiuda is ready for its first replies.", lede: "Most people answer from their team's catalog. Joining the team brings it to this desk, with every update after.",
-    panel: "Join your team", line: "The team's lead invites this account by its email address, and the invitation appears here with one Join; a link from the lead, opened on this computer, does the same.",
-    hint: "No invitation yet? The team's lead sends one.", quiet: "Working on your own?", load: "Load catalog file" },
+    panel: "Join your team", line: "The team leader invites this account by its email address, and the invitation appears here with one Join; a link from the team leader, opened on this computer, does the same.",
+    hint: "No invitation yet? The team leader sends one.", quiet: "Working on your own?", load: "Load catalog file" },
   pl: { head: "Etiuda czeka na pierwsze odpowiedzi.", lede: "Większość osób odpowiada z katalogu swojego zespołu. Po dołączeniu do zespołu katalog trafia na to stanowisko, a z nim każda kolejna aktualizacja.",
-    panel: "Dołącz do zespołu", line: "Lider zespołu zaprasza to konto na jego adres e-mail, a zaproszenie pojawia się tutaj z jednym przyciskiem Dołącz; to samo daje link od lidera otwarty na tym komputerze.",
+    panel: "Dołącz do zespołu", line: "Lider zespołu zaprasza to konto na jego adres e-mail, a zaproszenie pojawia się tutaj z jednym przyciskiem Dołącz; to samo daje link od lidera zespołu otwarty na tym komputerze.",
     hint: "Nie ma jeszcze zaproszenia? Wysyła je lider zespołu.", quiet: "Praca bez zespołu?", load: "Wczytaj plik katalogu" }
 };
 function emptyDeskWordsTests() {
@@ -1548,7 +1548,7 @@ function adoptedTests() {
     const pn = (word, said, share, rows) => "<section class=\"sx-card ec-pn\" data-ec-panel=\"" + word + "\"><div class=\"ec-group\"><span>" + word + "</span><small>" + said
       + "</small></div><div class=\"ec-body\"><div class=\"ec-cols\"><span>Catalog</span><span>Edition</span><span>Contents</span>" + (share ? "<span>Sharing</span>" : "") + "</div>"
       + rows.join("") + "</div></section>";
-    const TEAM_SAID = "Published by the team's lead; everyone on the team works from the same edition.", OWN_SAID = "Your own; one marked Private is never sent to the team.";
+    const TEAM_SAID = "Published by the team leader; everyone on the team works from the same edition.", OWN_SAID = "Your own; one marked Private is never sent to the team.";
     chk("the Library's panels: Team catalogs and Personal catalogs, desks alone at the foot, the catalog in use first in its panel", api.ecGroupedRows(
       [top("T1", true), top("P1", false), top("T2", true, true)], [["d1"], [], []], ["alone"], true, true),
       [pn("Team catalogs", TEAM_SAID, true, ["T2", "T1", "d1"]), pn("Personal catalogs", OWN_SAID, true, ["P1", "alone"])]);
@@ -2182,11 +2182,11 @@ function deskMarkExported() {
    the way to that catalog, and a sample stamp that still shows and clears exactly as it did. */
 function deskMarkTests() {
   const EN_EVAL_LEAD = "Evaluation copy, published without a licence.";
-  const EN_EVAL_BODY = "Everything works as usual; the team's lead can replace it with an edition published under a licence.";
+  const EN_EVAL_BODY = "Everything works as usual; the team leader can replace it with an edition published under a licence.";
   const PL_EVAL_LEAD = "Wersja do oceny, opublikowana bez licencji.";
   const PL_EVAL_BODY = "Wszystko działa jak zwykle; lider zespołu może ją zastąpić wydaniem opublikowanym na licencji.";
   const EN_NEWER_LEAD = "Published by a version of Studio newer than its licence covers.";
-  const EN_NEWER_BODY = "Everything works as usual; the team's lead can replace it with an edition the licence covers.";
+  const EN_NEWER_BODY = "Everything works as usual; the team leader can replace it with an edition the licence covers.";
   const PL_NEWER_LEAD = "Opublikowane przez wersję Studia nowszą niż ta, którą obejmuje licencja.";
   const PL_NEWER_BODY = "Wszystko działa jak zwykle; lider zespołu może je zastąpić wydaniem objętym licencją.";
   const EN_EVAL = EN_EVAL_LEAD + " " + EN_EVAL_BODY;
@@ -5355,7 +5355,7 @@ function shippedFlagTests() {
     keyOf(rowOf({ name: "team.ec", loaded: true, trust: "none" }, s => s)),
     sigWords(rowOf({ name: "team.ec", team: true, trust: "valid" }, s => s)), sigWords(rowOf({ name: "team.ec", team: true, trust: "none" }, s => s)),
     sigWords(rowOf({ name: "mine.ec", trust: "valid" }, s => s)), sigWords(rowOf({ name: "team.ec", team: true, trust: "invalid" }, s => s))],
-    ["valid|87ad0879ac3e9ff6", "none|", "Signed by the lead", "Not signed", "", ""]);
+    ["valid|87ad0879ac3e9ff6", "none|", "Signed by the team leader", "Not signed", "", ""]);
   const acts = html => (String(html).match(/<button[^>]*>[\s\S]*?<\/button>/g) || []).map(b => {
     const at = n => ((new RegExp(" " + n + "=\"([^\"]*)\"")).exec(b) || [])[1] || "";
     return [at("aria-label"), at("title"), b.replace(/^<button[^>]*>|<\/button>$/g, "")];

@@ -389,17 +389,17 @@ function ecFromArgv(argv) {
    base64url, handed to inviteRead as etiuda-join: and the same text. A page
    address, a link wrapped twice and anything longer than 8192 characters are said and dropped,
    and a refusal reads nothing from disk. Nothing joins: the confirm is still the person's yes. */
-const LINK_FORM = "Etiuda cannot read this link, so nothing was opened or sent. The team's lead can send a new link, or an invitation to this account's email address.";
+const LINK_FORM = "Etiuda cannot read this link, so nothing was opened or sent. The team leader can send a new link, or an invitation to this account's email address.";
 const LINK_FORM_PL = "Etiuda nie potrafi odczytać tego odnośnika, więc niczego nie otwarto ani nie wysłano. Lider zespołu może wysłać nowy odnośnik albo zaproszenie na adres e-mail tego konta.";
-const LINK_NO_TEAM = "This invitation names no team this desk can join, so nothing was sent. Ask your lead for a new one.";
+const LINK_NO_TEAM = "This invitation names no team this desk can join, so nothing was sent. Ask your team leader for a new one.";
 const LINK_NO_TEAM_PL = "To zaproszenie nie wskazuje zespołu, do którego to stanowisko mogłoby dołączyć, więc niczego nie wysłano. Nowe wystawi lider zespołu.";
 const LINK_STAYS = "The organisation's IT sets this desk's team, so this desk stays on it. The invitation was not used, and nothing changed.";
 const LINK_STAYS_PL = "Zespół tego stanowiska ustawia dział IT organizacji, więc stanowisko w nim zostaje. Zaproszenia nie użyto i nic się nie zmieniło.";
-const LINK_LONG = "This invitation is longer than Etiuda opens, so it was not opened. Ask your lead for a new one.";
+const LINK_LONG = "This invitation is longer than Etiuda opens, so it was not opened. Ask your team leader for a new one.";
 const LINK_LONG_PL = "To zaproszenie jest dłuższe, niż Etiuda może otworzyć, więc go nie otwarto. Nowe wystawi lider zespołu.";
 /* The copywriter's words; the relay's lead-other refusal is said in them too (joinLeadOther). */
-const LINK_KEY = "This invitation link does not match its team's lead: it may be damaged or altered, or the team may have a new lead since it was sent. Nothing was used or sent. A new link from the team's lead, or an invitation to this account's email address, works.";
-const LINK_KEY_PL = "Ten link z zaproszeniem nie zgadza się z liderem zespołu: mógł zostać uszkodzony albo zmieniony, albo zespół ma już innego lidera niż w chwili wysłania. Niczego nie użyto ani nie wysłano. Zadziała nowy link od lidera zespołu albo zaproszenie na adres e-mail tego konta.";
+const LINK_KEY = "This invitation link does not match its team leader: it may be damaged or altered, or the team may have a new team leader since it was sent. Nothing was used or sent. A new link from the team leader, or an invitation to this account's email address, works.";
+const LINK_KEY_PL = "Ten link z zaproszeniem nie zgadza się z liderem zespołu: mógł zostać uszkodzony albo zmieniony, albo zespół ma już innego lidera zespołu niż w chwili wysłania. Niczego nie użyto ani nie wysłano. Zadziała nowy link od lidera zespołu albo zaproszenie na adres e-mail tego konta.";
 function linkRefusal(en, pl) { return { refused: en, saidEn: en, saidPl: pl }; }
 function linkLooks(s) {
   const head = s.slice(0, 12).toLowerCase();
@@ -4330,7 +4330,7 @@ const POLICY_KEY = "HKLM\\SOFTWARE\\Policies\\Etiuda";
 const POLICY_LEAD_RE = /^[0-9a-f]{64}$/;
 const POLICY_WORDS = {
   en: {
-    lead: "The team lead's key set in Group Policy is not written as 64 lowercase hexadecimal characters, so this desk does not trust it.",
+    lead: "The team leader's key set in Group Policy is not written as 64 lowercase hexadecimal characters, so this desk does not trust it.",
     unread: "The organisation's settings could not be read just now. Etiuda will try again.",
   },
   pl: {
@@ -13561,7 +13561,7 @@ const SHELL_WORDS = {
   en: { lang: "en", undo: "Undo", cut: "Cut", copy: "Copy", paste: "Paste", selectAll: "Select all",
         addWord: "Add to dictionary", gone: "Etiuda stopped unexpectedly.", hung: "Etiuda is not responding.",
         restart: "Restart", close: "Close Etiuda", wait: "Wait",
-        relayElsewhere: "The team file of {TEAM} names a relay this Etiuda does not use, so this desk does not follow it: it keeps its team, its catalog and its connection as they were, and sends nothing there. If the team moves back, nothing is needed; otherwise a new invitation from the team's lead is.",
+        relayElsewhere: "The team file of {TEAM} names a relay this Etiuda does not use, so this desk does not follow it: it keeps its team, its catalog and its connection as they were, and sends nothing there. Unless the team moves back, a new invitation from the team leader is needed.",
         teamOfLead: "{LEAD}'s team", teamUnnamed: "Team",
         trayOpen: "Open Etiuda",
         trayReplies: "Quick replies",
@@ -13583,7 +13583,7 @@ const SHELL_WORDS = {
   pl: { lang: "pl", undo: "Cofnij", cut: "Wytnij", copy: "Kopiuj", paste: "Wklej", selectAll: "Zaznacz wszystko",
         addWord: "Dodaj do słownika", gone: "Etiuda niespodziewanie się zatrzymała.",
         hung: "Etiuda nie odpowiada.", restart: "Uruchom ponownie", close: "Zamknij Etiudę", wait: "Czekaj",
-        relayElsewhere: "{TEAM} wskazuje w swoim pliku przekaźnik, z którego ta Etiuda nie korzysta, więc to stanowisko za nim nie podąża: zachowuje zespół, katalog i połączenie bez zmian i niczego tam nie wysyła. Jeśli zespół wróci na poprzedni przekaźnik, nic nie trzeba robić; w przeciwnym razie potrzebne jest nowe zaproszenie od lidera zespołu.",
+        relayElsewhere: "{TEAM} wskazuje w swoim pliku przekaźnik, z którego ta Etiuda nie korzysta, więc to stanowisko za nim nie podąża: zachowuje zespół, katalog i połączenie bez zmian i niczego tam nie wysyła. Jeśli zespół nie wróci na poprzedni przekaźnik, potrzebne jest nowe zaproszenie od lidera zespołu.",
         teamOfLead: "Zespół osoby {LEAD}", teamUnnamed: "Zespół",
         trayOpen: "Otwórz Etiudę",
         trayReplies: "Szybkie odpowiedzi",

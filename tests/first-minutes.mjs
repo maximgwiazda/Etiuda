@@ -982,7 +982,7 @@ try {
       { toastEn }
     );
     check(
-      toastPl === "Skopiowano: wystarczy wklei\u0107 odpowied\u017a w czacie skr\u00f3tem Ctrl+V. Nast\u0119pnym razem Ctrl+Shift+Space otworzy Szybkie odpowiedzi nad dowolnym oknem i wklei wybran\u0105.",
+      toastPl === "Skopiowano: odpowied\u017a mo\u017cna wklei\u0107 w czacie skr\u00f3tem Ctrl+V. Nast\u0119pnym razem Ctrl+Shift+Space otworzy Szybkie odpowiedzi nad dowolnym oknem i wklei wybran\u0105.",
       "6.11 (pl) first copy toast explains Ctrl+V and Ctrl+Shift+Space picker",
       { toastPl }
     );

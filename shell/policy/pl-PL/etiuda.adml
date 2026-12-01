@@ -9,7 +9,7 @@
       <string id="LeadKey">Ustaw klucz lidera zespołu</string>
       <string id="LeadKey_Explain">To ustawienie zasad określa klucz publiczny lidera zespołu, którego plikowi zespołu Etiuda ufa na tym komputerze.
 
-Jeśli to ustawienie zasad zostanie włączone, należy podać klucz publiczny lidera jako 64 małe znaki szesnastkowe, tak jak zapisano go w pliku zespołu. Etiuda ufa wtedy wyłącznie temu kluczowi: plik zespołu podpisany innym kluczem nie jest używany, także po przekazaniu zespołu nowemu liderowi. Wartość w innej postaci jest ignorowana.
+Jeśli to ustawienie zasad zostanie włączone, należy podać klucz publiczny lidera zespołu jako 64 małe znaki szesnastkowe, tak jak zapisano go w pliku zespołu. Etiuda ufa wtedy wyłącznie temu kluczowi: plik zespołu podpisany innym kluczem nie jest używany, także po przekazaniu zespołu nowemu liderowi zespołu. Wartość w innej postaci jest ignorowana.
 
 Jeśli to ustawienie zasad zostanie wyłączone lub nie zostanie skonfigurowane, Etiuda ufa liderowi zespołu, do którego dołączyło stanowisko.</string>
       <string id="DeskNoUpdateCheck">Wyłącz sprawdzanie nowej wersji Etiudy</string>

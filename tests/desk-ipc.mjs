@@ -2571,7 +2571,7 @@ try {
     }
     ST.lsSet("eUiLang", "en");
     if (d7JoinCb) d7JoinCb({ leads: [{ team: "team-alpha", lead: "Anna", print: "1234" }] });
-    d7Nameless = nlTitles.join("|") === ["The team's lead published a new edition", "A new catalog from the team's lead",
+    d7Nameless = nlTitles.join("|") === ["The team leader published a new edition", "A new catalog from the team leader",
       "Nowe wydanie od lidera zespołu", "Nowy katalog od lidera zespołu"].join("|");
     if (!d7Nameless) d7NamelessWhy = JSON.stringify(nlTitles);
 

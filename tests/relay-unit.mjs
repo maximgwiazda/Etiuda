@@ -4526,7 +4526,7 @@ async function main() {
   {
     const T0S = 1700000000000;
     const REVOKED_SAID = "That grant was signed by a revoked key, so the relay did not take it.";
-    const SWEPT_SAID = "This team id is kept for its own lead, so a create under another key is not taken.";
+    const SWEPT_SAID = "This team id is kept for its own team leader, so a create under another key is not taken.";
     function revDoc(keys, signer, serial) {
       const who = signer || K.ROOT;
       const doc = { kind: "etiuda-revocations", format: 1, serial: serial === undefined ? 1 : serial, keys: keys.slice().sort(),
@@ -8046,8 +8046,9 @@ async function main() {
        from CERT_MARKS, whose rows the digest reads beside the byte forms. The addressed place (board 1013, piece 2) added one refusal, recipient-full (403): its reason word and its STATUS row.
        A token hello naming a lead key not the team's added one more, lead-other (403): its reason word and its STATUS row. Its words then
        became the copywriter's, true after a lead handover too. A person's store listing its computers itself moved it: the enrol and leave routes, their byte
-       forms, and two refusals, taken-off and capped (403), each with its reason word and its STATUS row. */
-    const WIRE_SHA = "5121ec74929eb6b821da2c6a4608767af8fcf352fc7fbe09037adf75f7a4ab59";
+       forms, and two refusals, taken-off and capped (403), each with its reason word and its STATUS row. The words of three refusals, invite-ended, swept-other-lead and lead-other,
+       name the team leader, and moved it again. */
+    const WIRE_SHA = "eb4b8b1875848bcf17e5f08ca1439a81c31c9f9802d0d5d16fbe409c6abd99d3";
     check(sha(wire) === WIRE_SHA && forms.length > 200,
       "1013w the relay's wire is as it was: its routes, methods, refusals and their words, socket closes and signed byte forms digest to "
       + WIRE_SHA.slice(0, 12) + ": " + sha(wire).slice(0, 12));

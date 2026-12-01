@@ -2160,8 +2160,8 @@ if (deskOn()) try {
      lead before the token is spent; the desk lets the join and its pin go and says so in the link's sentence; the genuine invitation,
      the same token, then joins under the real lead (jlk3). Each new line, lifted alone, turns that red (jlk4). */
   if (partOn("pLeadKey")) {
-    const LINK_KEY_EN = "This invitation link does not match its team's lead: it may be damaged or altered, or the team may have a new lead since it was sent. Nothing was used or sent. A new link from the team's lead, or an invitation to this account's email address, works.";
-    const LINK_KEY_PL = "Ten link z zaproszeniem nie zgadza się z liderem zespołu: mógł zostać uszkodzony albo zmieniony, albo zespół ma już innego lidera niż w chwili wysłania. Niczego nie użyto ani nie wysłano. Zadziała nowy link od lidera zespołu albo zaproszenie na adres e-mail tego konta.";
+    const LINK_KEY_EN = "This invitation link does not match its team leader: it may be damaged or altered, or the team may have a new team leader since it was sent. Nothing was used or sent. A new link from the team leader, or an invitation to this account's email address, works.";
+    const LINK_KEY_PL = "Ten link z zaproszeniem nie zgadza się z liderem zespołu: mógł zostać uszkodzony albo zmieniony, albo zespół ma już innego lidera zespołu niż w chwili wysłania. Niczego nie użyto ani nie wysłano. Zadziała nowy link od lidera zespołu albo zaproszenie na adres e-mail tego konta.";
     let leadRuns = 0;
     /* Its own team on the relay, so its runs (and the five plant runs of jlk4, each making and spending an invitation) leave the second
        team, and the main desk's join that pDesk goes on to, exactly as they found them. */
@@ -2685,7 +2685,7 @@ if (deskOn()) try {
   const waiting = await waitSaid(C);
 
   
-  const waitLine = "Waiting for the team's lead to let this desk in.";
+  const waitLine = "Waiting for the team leader to admit this desk.";
 
   
   const namedWait = waiting.said.some(l => l.indexOf(waitLine) >= 0);
@@ -4946,7 +4946,7 @@ if (deskOn()) try {
       /* The lead's yes enrols the key while this desk still holds the invitation's session, and the withdrawal goes on that session.
          Enrolling drops the session in the same write, so the relay answers no-hello and the past-keep sentence is never said.
          The yes is applied as that withdrawal is handed up: a yes any earlier lets the next cycle open a device session first. */
-      const PAST_KEEP = "The relay no longer holds this request, so it could not be withdrawn there. The team's lead may still see it until it expires. To join after all, a new invitation from the team's lead is needed.";
+      const PAST_KEEP = "The relay no longer holds this request, so it could not be withdrawn there. The team leader may still see it until it expires. To join after all, a new invitation from the team leader is needed.";
       function blobMetaOf(init) {
         const h = init && init.headers;
         if (!h) return null;
@@ -5417,8 +5417,8 @@ if (deskOn()) try {
         const TITLES = ["The team's relay is due for renewal", "The team's relay is read-only until renewed",
           "The team's relay has stopped", "The relay no longer holds the team's copy",
           "The relay does not know the team just now"];
-        const UNKNOWN_BODY_EN = "The catalogs on this desk stay as they are and work as before; nothing new arrives through the relay. Either the relay cleared the team's copy after its licence ended, or the team has not reached the relay yet. When the team is back on the relay, this desk follows by itself while it is still in the team; nothing is needed here.";
-        const UNKNOWN_BODY_PL = "Katalogi na tym stanowisku zostają bez zmian i działają jak dotąd; przez przekaźnik nie przychodzi nic nowego. Przekaźnik usunął kopię zespołu po wygaśnięciu licencji albo zespół jeszcze do niego nie dotarł. Gdy zespół wróci na przekaźnik, to stanowisko dołączy samo, o ile nadal należy do zespołu; tutaj nic nie trzeba robić.";
+        const UNKNOWN_BODY_EN = "The catalogs on this desk stay as they are and work as before; nothing new arrives through the relay. Either the relay cleared the team's copy after its licence ended, or the team has not reached the relay yet. When the team is back on the relay, this desk follows by itself while it is still in the team.";
+        const UNKNOWN_BODY_PL = "Katalogi na tym stanowisku zostają bez zmian i działają jak dotąd; przez przekaźnik nie przychodzi nic nowego. Przekaźnik usunął kopię zespołu po wygaśnięciu licencji albo zespół jeszcze do niego nie dotarł. Gdy zespół wróci na przekaźnik, to stanowisko dołączy samo, o ile nadal należy do zespołu.";
 
         const paid = await lapseTeam("paid", { paid: true, until: BASE + 30 * DAYMS });
         const trial = await lapseTeam("trial", { paid: false, until: BASE + 14 * DAYMS });
@@ -5471,7 +5471,7 @@ if (deskOn()) try {
         await feed(paid);
         const graceEn = TITLES[0] + " It fell due on " + day(BASE + 30 * DAYMS) + ". Everything works as before until " + day(BASE + 60 * DAYMS)
           + "; after that the catalogs on this desk stay as they are, but nothing new passes between this desk and the team until the relay is"
-          + " renewed. The team's lead renews it in Studio; nothing is needed here.";
+          + " renewed. The team leader renews it in Studio.";
         const rowSays = (title, body) => { const h = settings("en"); return h.indexOf(title) >= 0 && h.indexOf(body) < 0; };
         const graceNotice = notice(), graceMade = lapseMade - madeC;
         check(!!graceRow && !!graceRow.lapse && graceRow.lapse.step === "grace" && graceRow.lapse.until === BASE + 30 * DAYMS
@@ -5510,7 +5510,7 @@ if (deskOn()) try {
         await feed(paid);
         await feed(paid);
         const roEn = TITLES[1] + " The catalogs on this desk stay as they are and work as before; nothing new passes between this desk and the team."
-          + " The relay keeps the team's copy until " + day(BASE + 120 * DAYMS) + ". The team's lead renews it in Studio.";
+          + " The relay keeps the team's copy until " + day(BASE + 120 * DAYMS) + ". The team leader renews it in Studio.";
         const roNotice = notice(), roMade = lapseMade - madeF;
         check(!!roRow && !!roRow.lapse && roRow.lapse.step === "read-only" && roRow.lapse.swept === BASE + 120 * DAYMS && roRow.lapse.seen === false
           && roMade === 1 && roNotice === roEn && rowSays(TITLES[1], "The relay keeps"),
@@ -5524,7 +5524,7 @@ if (deskOn()) try {
         const goneRow = await rowOf(paid);
         const madeG = lapseMade;
         await feed(paid);
-        const goneEn = TITLES[3] + " " + STAY + " If the team's lead renews the licence, this desk rejoins by itself while it is still in the team; nothing is needed here.";
+        const goneEn = TITLES[3] + " " + STAY + " If the team leader renews the licence, this desk rejoins by itself while it is still in the team.";
         const goneNotice = notice();
         const sweptDump = RL.stores.get(paid.rt).dump();
         const sweptStore = sweptDump.length;
@@ -5640,8 +5640,8 @@ if (deskOn()) try {
   {
     const LINE_EN = "On this network the team's updates arrive about once a minute, not live.";
     const LINE_PL = "W tej sieci aktualizacje zespołu docierają mniej więcej co minutę, a nie na bieżąco.";
-    const TIP_EN = "This network does not let the live connection to the relay through, so Etiuda asks the relay about once a minute instead. Nothing is lost, and nothing needs doing.";
-    const TIP_PL = "Ta sieć nie przepuszcza połączenia na żywo z przekaźnikiem, więc Etiuda pyta przekaźnik mniej więcej co minutę. Nic nie ginie i nic nie trzeba robić.";
+    const TIP_EN = "This network does not let the live connection to the relay through, so Etiuda asks the relay about once a minute instead.";
+    const TIP_PL = "Ta sieć nie przepuszcza połączenia na żywo z przekaźnikiem, więc Etiuda pyta przekaźnik mniej więcej co minutę.";
     const realNow = Date.now;
     let jump = 0, opens = 0, tries = 0, refuse = true, desk = null;
     const was = { WebSocket: globalThis.WebSocket, document: globalThis.document, window: globalThis.window, style: globalThis.getComputedStyle };
@@ -12144,7 +12144,7 @@ if (partOn("p968")) {
 
 /* ---- slice 3, item 2: a token hello that binds no key is not sent; a second use is said as already used. ---- */
 
-  const INVITE_USED_NEW = "This invitation has already been used. Ask your lead for a new one.";
+  const INVITE_USED_NEW = "This invitation has already been used. Ask your team leader for a new one.";
 
 
   const INVITE_USED_OLD = "This invitation has already been used.";
@@ -12225,7 +12225,7 @@ if (partOn("p969")) {
 
 /* ---- slice 3, item 3: a token hello the relay ends is said as expired, and the token stays unspent. ---- */
 
-  const INVITE_ENDED_NEW = "This invitation has expired. Ask your lead for a new one.";
+  const INVITE_ENDED_NEW = "This invitation has expired. Ask your team leader for a new one.";
 
 
   const INVITE_ENDED_OLD = "The relay answered 403.";

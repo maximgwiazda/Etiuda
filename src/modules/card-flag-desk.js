@@ -27,7 +27,7 @@ function flagOfferedNow(){
   return offered;
 }
 function forgetFlagOffered(){ offered=null; }
-/* The card whose "Sent to the lead" stands, the full-refusal bubble, and the answer whose bubble stands: that answer's
+/* The card whose "Sent to the team leader" stands, the full-refusal bubble, and the answer whose bubble stands: that answer's
    mark is still drawn to hang from, though opening it has already told the desk it was seen. */
 let sentOpen="", answerOpen=null, fullOpen="";
 /* The cards with a flag or an outcome, read once per draw: every change to either draws again (card-flag.js, tell; an
@@ -55,7 +55,7 @@ function flagButtonHtml(id){
 function flagMarkHtml(id){
   const f=flagState(id);
   if(!f) return "";
-  if(f.state==="sent") return '<span class="cflag">'+ICON_FLAG+esc(t("With the lead"))+'</span>';
+  if(f.state==="sent") return '<span class="cflag">'+ICON_FLAG+esc(t("With the team leader"))+'</span>';
   return '<button type="button" class="cflag answered" data-act="flag-answer" aria-haspopup="dialog">'+ICON_FLAG+esc(t("Answered"))+'</button>';
 }
 const cardSel=id=>'#list .card[data-id="'+cssEsc(id)+'"]';
@@ -108,8 +108,8 @@ function flagBubble(id, html, origin, width, after){
 function showFlagSent(id){
   const hint=t("What looks wrong (optional), then Enter");
   const b=flagBubble(id,
-    '<h3 id="eFlagT">'+esc(t("Sent to the lead"))+'</h3>'
-    +'<p>'+esc(t("The lead will see it in Studio, and the answer comes with the team's next edition. If you know what is wrong, add it here; it is fine not to know."))+'</p>'
+    '<h3 id="eFlagT">'+esc(t("Sent to the team leader"))+'</h3>'
+    +'<p>'+esc(t("The team leader will see it in Studio, and the answer comes with the team's next edition. If you know what is wrong, add it here."))+'</p>'
     +'<input type="text" class="e-flag-note" placeholder="'+esc(hint)+'" aria-label="'+esc(hint)+'" spellcheck="false" autocomplete="off">'
     +'<p class="e-flag-why" role="alert" hidden></p>'
     +'<div class="tour-actions"><button type="button" class="btn" data-flag="back">'+esc(t("Take it back"))+'</button>'
@@ -143,8 +143,8 @@ function showFlagAnswer(id){
   if(f.outcome==="gone"){ flagSeen(id); return; }
   answerOpen={id:id, outcome:f.outcome};
   const b=flagBubble(id,
-    '<h3 id="eFlagT">'+esc(t("The lead has answered"))+'</h3>'
-    +'<p>'+esc(f.outcome==="changed" ? t("The card has been mended.") : t("Left as it is."))+'</p>'
+    '<h3 id="eFlagT">'+esc(t("The team leader has answered"))+'</h3>'
+    +'<p>'+esc(f.outcome==="changed" ? t("The card has been corrected.") : t("Left as it is."))+'</p>'
     +'<div class="tour-actions"><button type="button" class="btn primary" data-flag="done">'+esc(t("Done"))+'</button></div>',
     ()=>markOf(id), 300, ()=>{ if(answerOpen && answerOpen.id===id) answerOpen=null; });
   const seen=flagSeen(id);
@@ -157,7 +157,7 @@ function showFlagFull(id){
   fullOpen=id;
   const b=flagBubble(id,
     '<p id="eFlagT">'+esc(t("This desk has already sent as many flags on this catalog as it can, so this one was not sent."))
-    +' '+esc(t("Room comes back as the lead answers."))+'</p>'
+    +' '+esc(t("Room comes back as the team leader answers."))+'</p>'
     +'<div class="tour-actions"><button type="button" class="btn primary" data-flag="done">'+esc(t("Done"))+'</button></div>',
     ()=>buttonOf(id), 300, ()=>{ if(fullOpen===id) fullOpen=""; });
   try{ b.el.querySelector('[data-flag="done"]').focus({preventScroll:true}); }catch(e){}

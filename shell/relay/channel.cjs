@@ -95,10 +95,10 @@ const HELLO_LABEL = "etiuda-relay-hello";
 const INVITE_SEAL_INFO = "etiuda-relay-invite-seal";
 /* What a desk says when its token hello is answered token-spent. An upload refused token-spent keeps the contract
    sentence: that refusal can lift (F4), and blob.REASONS stays the older wording. */
-const INVITE_USED_SAID = "This invitation has already been used. Ask your lead for a new one.";
+const INVITE_USED_SAID = "This invitation has already been used. Ask your team leader for a new one.";
 /* What a desk says when its token hello is answered invite-ended. The token is not spent: the end bounds an unused
    invitation only. This tree's relay does not say it yet; the desk says it when the answer names that error. */
-const INVITE_ENDED_SAID = "This invitation has expired. Ask your lead for a new one.";
+const INVITE_ENDED_SAID = "This invitation has expired. Ask your team leader for a new one.";
 /* The label of a desk's own copy of the team file: its key and its place from one agreement of two boxes (deskCopyOf). */
 const DESK_COPY_INFO = "etiuda-relay-desk-copy";
 /* The label of the lead's own copy of the team file: its key and its place from the agreement of the lead's box with itself (leadCopyOf). */
@@ -111,18 +111,18 @@ const DOOR_SEAL_INFO = "etiuda-relay-door-seal";
 const DOOR_HELLO_LABEL = "etiuda-relay-door-hello";
 /* A team's lead key shown in two hands: what the desk says once for each fork it sees, the copywriter's words. */
 const FORK_SAID = {
-  later: "Someone has used this team's old lead key to hand the team to another key as well, so that key is evidently in someone else's hands. This desk stays with the key it already follows, and the catalogs on it stay as they are. Tell the team's lead about it.",
-  two: "This team's lead key was handed to two different new keys at once, so this desk follows neither. The catalogs on it stay as they are. Tell the team's lead about it.",
+  later: "Someone has used this team's old team leader's key to hand the team to another key as well, so that key is evidently in someone else's hands. This desk stays with the key it already follows, and the catalogs on it stay as they are. Tell the team leader about it.",
+  two: "This team leader's key was handed to two different new keys at once, so this desk follows neither. The catalogs on it stay as they are. Tell the team leader about it.",
 };
 const FORKS_MAX = 64, FORKS_TO_MAX = 16;
 /* A desk left behind by a handover to a key with a box of its own and the key change after it: what it says once, the
    copywriter's words. */
-const STRANDED_SAID = "While this desk was switched off, the team moved to a new key and its keys were secured anew, so this desk cannot open what comes next. It sends nothing new to the team, and everything on this computer stays as it is. To join, a new invitation from the team's lead is needed.";
+const STRANDED_SAID = "While this desk was switched off, the team moved to a new key and its keys were secured anew, so this desk cannot open what comes next. It sends nothing new to the team, and everything on this computer stays as it is. To join, a new invitation from the team leader is needed.";
 /* The most keys a batch's invitation places are tried under for a desk's own copy (copiesByWriter). */
 const COPY_WRITERS_MAX = 8;
 /* The page shows this while a relay request waits. After the one upload the channel says the same line, once, where an
    enrolment fault would have been said. */
-const WAITING_SAID = "Waiting for the team's lead to let this desk in. Nothing more is needed here, and the team's catalogs are already open to work with.";
+const WAITING_SAID = "Waiting for the team leader to admit this desk. The team's catalogs are already open to work with.";
 const INVITE_UPLOAD_MAX = 64 * 1024;
 const SINCE_MAX = 1000;
 const PENDING_MAX = 1000;

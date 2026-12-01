@@ -141,7 +141,7 @@ Limits, and the reason when they trip:
 | a token already used once | `token-spent` |
 | a wrap whose canonical JSON is longer than 1024 bytes | `blob-size` |
 | a token hello after the invitation's end, the token not yet spent | `invite-ended` |
-| a token hello naming a lead key that is not the team's lead, the token not yet spent | `lead-other` |
+| a token hello naming a key that is not the team leader's, the token not yet spent | `lead-other` |
 | a deletion record older than 30 days of this clock | `expired` |
 | a challenge older than 5 minutes | `nonce-stale` |
 
@@ -170,7 +170,7 @@ A store's list of the person's computers is the relay's own. Each computer enrol
 | `bad-signature` | That signature does not hold, so the file was left out. |
 | `token-spent` | This invitation has already been used. |
 | `token-tries` | This invitation has been tried too many times. |
-| `invite-ended` | This invitation has expired. Ask your lead for a new one. |
+| `invite-ended` | This invitation has expired. Ask your team leader for a new one. |
 | `removed` | That desk is no longer on the team. |
 | `replay-counter` | An older copy of that file was left out. |
 | `replay-rev` | An older team file was left out. |
@@ -192,13 +192,13 @@ A store's list of the person's computers is the relay's own. Each computer enrol
 | `echo` | A file just received stays as it is. |
 | `bad-grant` | That team needs a valid grant, so the relay did not make it. |
 | `team-lapsed` | This team's relay is waiting for its renewal, so that was not done. |
-| `swept-other-lead` | This team id is kept for its own lead, so a create under another key is not taken. |
+| `swept-other-lead` | This team id is kept for its own team leader, so a create under another key is not taken. |
 | `revoked` | That grant was signed by a revoked key, so the relay did not take it. |
 | `withdrawn` | That desk has withdrawn its request, so it was not let in. |
 | `taken-off` | That computer was taken off this account's list by another of its computers. |
 | `capped` | That computer was taken off this account's list, which holds 64 at most, as the one longest without use. |
 | `seat-lapsed` | This desk's seat needs a current certificate, so the relay did not open a session. |
-| `lead-other` | This invitation link does not match its team's lead: it may be damaged or altered, or the team may have a new lead since it was sent. Nothing was used or sent. A new link from the team's lead, or an invitation to this account's email address, works. |
+| `lead-other` | This invitation link does not match its team leader: it may be damaged or altered, or the team may have a new team leader since it was sent. Nothing was used or sent. A new link from the team leader, or an invitation to this account's email address, works. |
 
 A swap of id, team, epoch, counter or `supersedes` fails closed as `bad-signature`. A path written onto the blob is not where the file lands. A blob sealed for an epoch the team file does not carry is `epoch`.
 

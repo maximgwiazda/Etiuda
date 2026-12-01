@@ -1,0 +1,1435 @@
+{
+ "about": "Sentences moved by the team leader and register wording batch: each row holds the present sentence beside the one it became, English (en) and Polish (pl) where that side moved. A row's key is the English sentence the string table is keyed by.",
+ "strings": [
+  {
+   "en": [
+    "Intent panel unlocked - hover the left edge to peek",
+    "Intent panel unlocked - hover the left edge to show it"
+   ]
+  },
+  {
+   "en": [
+    "Hide the category bar; {KEY} peeks while it is hidden",
+    "Hide the category bar; {KEY} shows it while it is hidden"
+   ],
+   "pl": [
+    "Ukryj pasek kategorii; {KEY} pozwala zerknąć, gdy jest ukryty",
+    "Ukryj pasek kategorii; {KEY} pozwala go wyświetlić, gdy jest ukryty"
+   ]
+  },
+  {
+   "en": [
+    "No invitation yet? The team's lead sends one.",
+    "No invitation yet? The team leader sends one."
+   ]
+  },
+  {
+   "en": [
+    "Published by the team's lead; everyone on the team works from the same edition.",
+    "Published by the team leader; everyone on the team works from the same edition."
+   ]
+  },
+  {
+   "en": [
+    "Signed by the lead",
+    "Signed by the team leader"
+   ],
+   "pl": [
+    "Podpis lidera",
+    "Podpis lidera zespołu"
+   ]
+  },
+  {
+   "en": [
+    "This computer may not read {FILE}, so nothing was loaded. A copy saved where it may read, such as Documents, can be picked instead."
+   ],
+   "pl": [
+    "Ten komputer nie ma uprawnień do odczytu pliku {FILE}, więc nic nie wczytano. Wystarczy wybrać kopię zapisaną tam, gdzie odczyt jest możliwy, na przykład w Dokumentach.",
+    "Ten komputer nie ma uprawnień do odczytu pliku {FILE}, więc nic nie wczytano. Można wybrać kopię zapisaną tam, gdzie odczyt jest możliwy, na przykład w Dokumentach."
+   ]
+  },
+  {
+   "en": [
+    "{FILE} is no longer where it was, so nothing was loaded. Pick it again from where it is now."
+   ],
+   "pl": [
+    "Pliku {FILE} nie ma już w tym miejscu, więc nic nie wczytano. Wystarczy wybrać go ponownie tam, gdzie jest teraz.",
+    "Pliku {FILE} nie ma już w tym miejscu, więc nic nie wczytano. Należy wybrać go ponownie tam, gdzie jest teraz."
+   ]
+  },
+  {
+   "en": [
+    "Another program holds {FILE} open, so nothing was loaded. Once it is closed there, pick it again."
+   ],
+   "pl": [
+    "Plik {FILE} jest otwarty w innym programie, więc nic nie wczytano. Po zamknięciu go tam wystarczy wybrać go ponownie.",
+    "Plik {FILE} jest otwarty w innym programie, więc nic nie wczytano. Po zamknięciu go tam należy wybrać go ponownie."
+   ]
+  },
+  {
+   "en": [
+    "{FILE} could not be read from the disk ({CODE}), so nothing was loaded. Try again once the disk answers, or pick a copy from elsewhere."
+   ],
+   "pl": [
+    "Pliku {FILE} nie udało się odczytać z dysku ({CODE}), więc nic nie wczytano. Wystarczy spróbować ponownie, gdy dysk będzie dostępny, albo wybrać kopię z innego miejsca.",
+    "Pliku {FILE} nie udało się odczytać z dysku ({CODE}), więc nic nie wczytano. Można spróbować ponownie, gdy dysk będzie dostępny, albo wybrać kopię z innego miejsca."
+   ]
+  },
+  {
+   "en": [
+    "The catalog folder does not answer from this computer just now, so it was not opened. Open it again once it can be reached: with the network drive connected, or the program that syncs it running."
+   ],
+   "pl": [
+    "Folder z plikami katalogów nie odpowiada teraz z tego komputera, więc go nie otwarto. Wystarczy otworzyć go ponownie, gdy będzie osiągalny: po podłączeniu dysku sieciowego albo uruchomieniu programu, który go synchronizuje.",
+    "Folder z plikami katalogów nie odpowiada teraz z tego komputera, więc go nie otwarto. Można otworzyć go ponownie, gdy będzie osiągalny: po podłączeniu dysku sieciowego albo uruchomieniu programu, który go synchronizuje."
+   ]
+  },
+  {
+   "en": [
+    "Copied: paste it into the chat with Ctrl+V. Next time, {KEYS} opens Quick replies over any window and pastes the one chosen."
+   ],
+   "pl": [
+    "Skopiowano: wystarczy wkleić odpowiedź w czacie skrótem Ctrl+V. Następnym razem {KEYS} otworzy Szybkie odpowiedzi nad dowolnym oknem i wklei wybraną.",
+    "Skopiowano: odpowiedź można wkleić w czacie skrótem Ctrl+V. Następnym razem {KEYS} otworzy Szybkie odpowiedzi nad dowolnym oknem i wklei wybraną."
+   ]
+  },
+  {
+   "en": [
+    "Evaluation copy, published without a licence. Everything works as usual; the team's lead can replace it with an edition published under a licence.",
+    "Evaluation copy, published without a licence. Everything works as usual; the team leader can replace it with an edition published under a licence."
+   ]
+  },
+  {
+   "en": [
+    "Published by a version of Studio newer than its licence covers. Everything works as usual; the team's lead can replace it with an edition the licence covers.",
+    "Published by a version of Studio newer than its licence covers. Everything works as usual; the team leader can replace it with an edition the licence covers."
+   ]
+  },
+  {
+   "en": [
+    "Signed by the team's lead.",
+    "Signed by the team leader."
+   ]
+  },
+  {
+   "en": [
+    "A desk that joins a team keeps its lead's key and checks every later edition against it, and a file changed after signing never goes unnoticed.",
+    "A desk that joins a team keeps its team leader's key and checks every later edition against it, and a file changed after signing never goes unnoticed."
+   ],
+   "pl": [
+    "Stanowisko, które dołącza do zespołu, zapamiętuje klucz lidera i według niego sprawdza każde kolejne wydanie, więc plik zmieniony po podpisaniu nie przejdzie niezauważony.",
+    "Stanowisko, które dołącza do zespołu, zapamiętuje klucz lidera zespołu i według niego sprawdza każde kolejne wydanie, więc plik zmieniony po podpisaniu nie przejdzie niezauważony."
+   ]
+  },
+  {
+   "en": [
+    "For a card that sets {PAX} its own way, such as a note that mentions the customer rather than addressing them."
+   ],
+   "pl": [
+    "Dla karty, która ustawia {PAX} po swojemu, na przykład notatki, która wspomina o kliencie, a nie zwraca się do niego.",
+    "Dla karty, która ustawia {PAX} inaczej, na przykład notatki, która wspomina o kliencie, a nie zwraca się do niego."
+   ]
+  },
+  {
+   "en": [
+    "Sheds one thing per press: panels, then search, then intents, then all tabs",
+    "Closes or clears one thing per press: panels, then search, then intents, then all tabs"
+   ]
+  },
+  {
+   "en": [
+    "Prefer showing the intent panel when the window is wide. On narrow windows it auto-hides; hover the left edge or hold Ctrl to peek. Use the lock at the top of the panel, or Settings, to keep it open.",
+    "Prefer showing the intent panel when the window is wide. On narrow windows it auto-hides; hover the left edge or hold Ctrl to show it. Use the lock at the top of the panel, or Settings, to keep it open."
+   ],
+   "pl": [
+    "Panel intencji jest widoczny, gdy okno jest szerokie. W wąskich oknach chowa się sam; wystarczy najechać na lewą krawędź albo przytrzymać Ctrl, aby go podejrzeć. Otwarty utrzymuje go blokada na górze panelu albo Ustawienia.",
+    "Panel intencji jest widoczny, gdy okno jest szerokie. W wąskich oknach chowa się sam; można go wyświetlić, najeżdżając na lewą krawędź albo przytrzymując Ctrl. Otwarty utrzymuje go blokada na górze panelu albo Ustawienia."
+   ]
+  },
+  {
+   "en": [
+    "Intent panel off. Hold Ctrl to peek the intent list as an overlay.",
+    "Intent panel off. Hold Ctrl to show the intent list as an overlay."
+   ]
+  },
+  {
+   "en": [
+    "This file is signed with the key {KEY}, which is not the team lead's.",
+    "This file is signed with the key {KEY}, which is not the team leader's."
+   ]
+  },
+  {
+   "en": [
+    "Everything moves as it was drawn to",
+    "All animations"
+   ],
+   "pl": [
+    "Wszystko porusza się tak, jak zaprojektowano",
+    "Wszystkie animacje"
+   ]
+  },
+  {
+   "en": [
+    "Nothing moves; every change lands at once",
+    "No animations; every change appears at once"
+   ],
+   "pl": [
+    "Bez ruchu; każda zmiana pojawia się od razu",
+    "Bez animacji; każda zmiana pojawia się od razu"
+   ]
+  },
+  {
+   "en": [
+    "The bar keeps two rows, and Ctrl peeks at the others",
+    "The bar keeps two rows, and Ctrl shows the others"
+   ]
+  },
+  {
+   "en": [
+    "On a team, the changes this desk shared with the team's lead go too, any the lead has not yet reviewed included.",
+    "On a team, the changes this desk shared with the team leader go too, any the team leader has not yet reviewed included."
+   ],
+   "pl": [
+    "W zespole znikają też zmiany, które to stanowisko udostępniło liderowi zespołu, także te, których lider jeszcze nie przejrzał.",
+    "W zespole znikają też zmiany, które to stanowisko udostępniło liderowi zespołu, także te, których lider zespołu jeszcze nie przejrzał."
+   ]
+  },
+  {
+   "en": [
+    "There is no Undo. Joining the team again takes a new invitation from its lead.",
+    "There is no Undo. Joining the team again takes a new invitation from its team leader."
+   ],
+   "pl": [
+    "Tego nie da się cofnąć. Ponowne dołączenie do zespołu wymaga nowego zaproszenia od lidera.",
+    "Tego nie da się cofnąć. Ponowne dołączenie do zespołu wymaga nowego zaproszenia od lidera zespołu."
+   ]
+  },
+  {
+   "en": [
+    "Hide the category bar; hold Ctrl to peek at it while hidden",
+    "Hide the category bar; hold Ctrl to show it while hidden"
+   ],
+   "pl": [
+    "Ukryj pasek kategorii; przytrzymaj Ctrl, aby na niego zerknąć",
+    "Ukryj pasek kategorii; przytrzymaj Ctrl, aby go wyświetlić"
+   ]
+  },
+  {
+   "en": [
+    "Sent to the lead",
+    "Sent to the team leader"
+   ]
+  },
+  {
+   "en": [
+    "The lead will see it in Studio, and the answer comes with the team's next edition. If you know what is wrong, add it here; it is fine not to know.",
+    "The team leader will see it in Studio, and the answer comes with the team's next edition. If you know what is wrong, add it here."
+   ],
+   "pl": [
+    "Lider zespołu zobaczy to w Studio, a odpowiedź przyjdzie z następnym wydaniem zespołu. Jeśli wiadomo, co się nie zgadza, można to tu dopisać; nie trzeba tego wiedzieć.",
+    "Lider zespołu zobaczy to w Studio, a odpowiedź przyjdzie z następnym wydaniem zespołu. Jeśli wiadomo, co się nie zgadza, można to tu dopisać."
+   ]
+  },
+  {
+   "en": [
+    "With the lead",
+    "With the team leader"
+   ],
+   "pl": [
+    "U lidera",
+    "U lidera zespołu"
+   ]
+  },
+  {
+   "en": [
+    "The lead has answered",
+    "The team leader has answered"
+   ]
+  },
+  {
+   "en": [
+    "The card has been mended.",
+    "The card has been corrected."
+   ]
+  },
+  {
+   "en": [
+    "Room comes back as the lead answers.",
+    "Room comes back as the team leader answers."
+   ]
+  },
+  {
+   "en": [
+    "The team's lead publishes a new edition",
+    "The team leader publishes a new edition"
+   ]
+  },
+  {
+   "en": [
+    "The team's lead published a new edition",
+    "The team leader published a new edition"
+   ]
+  },
+  {
+   "en": [
+    "A new catalog from the team's lead",
+    "A new catalog from the team leader"
+   ]
+  },
+  {
+   "en": [
+    "A word finds the reply. <kbd>Enter</kbd> copies it, and pastes it into the window you were in wherever Windows allows. <kbd>Esc</kbd> closes Quick replies."
+   ],
+   "pl": [
+    "Wystarczy wpisać słowo. <kbd>Enter</kbd> kopiuje odpowiedź i wkleja ją do poprzedniego okna, jeśli Windows na to pozwala. <kbd>Esc</kbd> zamyka Szybkie odpowiedzi.",
+    "Słowo wyszukuje odpowiedź. <kbd>Enter</kbd> kopiuje odpowiedź i wkleja ją do poprzedniego okna, jeśli Windows na to pozwala. <kbd>Esc</kbd> zamyka Szybkie odpowiedzi."
+   ]
+  },
+  {
+   "en": [
+    "Not ready: {TITLE} needs a role, and none is chosen yet. Choose one beside the customer's name, then copy again."
+   ],
+   "pl": [
+    "Jeszcze nie gotowe: karta {TITLE} potrzebuje roli, a żadna nie jest wybrana. Wystarczy wybrać ją obok imienia klienta i skopiować ponownie.",
+    "Jeszcze nie gotowe: karta {TITLE} potrzebuje roli, a żadna nie jest wybrana. Należy wybrać ją obok imienia klienta i skopiować ponownie."
+   ]
+  },
+  {
+   "en": [
+    "Replies come in a catalog. Click <b>Load catalog file</b> and choose the file; <b>Next</b> stays off until a catalog is in place, and the catalog stays in this browser, ready whenever you come back."
+   ],
+   "pl": [
+    "Gotowe odpowiedzi przynosi katalog. Proszę kliknąć <b>Wczytaj plik katalogu</b> i wybrać plik; przycisk <b>Dalej</b> jest nieaktywny, dopóki katalog nie zostanie wczytany, a sam katalog zostanie w tej przeglądarce i poczeka na każdy powrót.",
+    "Gotowe odpowiedzi przynosi katalog. Proszę kliknąć <b>Wczytaj plik katalogu</b> i wybrać plik; przycisk <b>Dalej</b> jest nieaktywny, dopóki katalog nie zostanie wczytany, a sam katalog zostanie w tej przeglądarce do następnej wizyty."
+   ]
+  },
+  {
+   "en": [
+    "Each customer on the chat gets a tab of their own here, with their name, intent and language, so a reply never carries the wrong name. <b>+</b> or {NEW} opens another conversation, {KEY} moves to the next and {PREV} to the one before."
+   ],
+   "pl": [
+    "Każdy klient na czacie ma tu osobną rozmowę, z własnym imieniem, intencją i językiem, więc żadna odpowiedź nie pójdzie z cudzym imieniem. Kolejną rozmowę otwiera <b>+</b> albo skrót {NEW}, {KEY} przechodzi do następnej, a {PREV} do poprzedniej.",
+    "Każdy klient na czacie ma tu osobną rozmowę, z własnym imieniem, intencją i językiem, więc żadna odpowiedź nie trafi do klienta z cudzym imieniem. Kolejną rozmowę otwiera <b>+</b> albo skrót {NEW}, {KEY} przechodzi do następnej, a {PREV} do poprzedniej."
+   ]
+  },
+  {
+   "en": [
+    "A click on a link copies it whole, and the text is yours to edit; it stays on this computer."
+   ],
+   "pl": [
+    "Kliknięcie odnośnika kopiuje cały adres, a treść można zmieniać po swojemu; zostaje na tym komputerze.",
+    "Kliknięcie odnośnika kopiuje cały adres, a treść można dowolnie zmieniać; zostaje na tym komputerze."
+   ]
+  },
+  {
+   "en": [
+    "A click on a link copies it whole, and the text is yours to edit; it stays in this browser."
+   ],
+   "pl": [
+    "Kliknięcie odnośnika kopiuje cały adres, a treść można zmieniać po swojemu; zostaje w tej przeglądarce.",
+    "Kliknięcie odnośnika kopiuje cały adres, a treść można dowolnie zmieniać; zostaje w tej przeglądarce."
+   ]
+  },
+  {
+   "en": [
+    "This switches between light and dark. Etiuda follows the system until the first click, and keeps the choice from then on."
+   ],
+   "pl": [
+    "Ten przycisk zmienia motyw z jasnego na ciemny i z powrotem. Do pierwszego kliknięcia Etiuda idzie za ustawieniem systemu, a potem pamięta wybór.",
+    "Ten przycisk zmienia motyw z jasnego na ciemny i z powrotem. Do pierwszego kliknięcia Etiuda stosuje ustawienie systemu, a potem pamięta wybór."
+   ]
+  },
+  {
+   "en": [
+    "One more tab: open the <span data-icon=\\\"settings\\\"></span> Menu again and click <b>Settings</b>."
+   ],
+   "pl": [
+    "Jeszcze jedna zakładka: wystarczy znów otworzyć <span data-icon=\\\"settings\\\"></span> Menu i wybrać <b>Ustawienia</b>.",
+    "Jeszcze jedna zakładka: należy znów otworzyć <span data-icon=\\\"settings\\\"></span> Menu i wybrać <b>Ustawienia</b>."
+   ]
+  },
+  {
+   "en": [
+    "Waiting for the team's lead to let this desk in. Nothing more is needed here.",
+    "Waiting for the team leader to admit this desk."
+   ],
+   "pl": [
+    "Stanowisko czeka, aż lider zespołu je wpuści. Nic więcej nie trzeba tu robić.",
+    "Stanowisko czeka, aż lider zespołu je przyjmie."
+   ]
+  },
+  {
+   "en": [
+    "This catalog belongs to a team. Once the team's lead has invited this desk and it has joined, the catalog opens here by itself.",
+    "This catalog belongs to a team. Once the team leader has invited this desk and it has joined, the catalog opens here by itself."
+   ]
+  },
+  {
+   "en": [
+    "This invitation names a team whose lead was forgotten on this desk. It was not used, and nothing changed. To join, the team's lead sends a new invitation.",
+    "This invitation names a team whose team leader was forgotten on this desk. It was not used, and nothing changed. To join, the team leader sends a new invitation."
+   ],
+   "pl": [
+    "To zaproszenie wskazuje zespół, którego lider został na tym stanowisku zapomniany. Nie zostało użyte i nic się nie zmieniło. Aby dołączyć, lider zespołu wysyła nowe zaproszenie.",
+    "To zaproszenie wskazuje zespół, którego lider zespołu został na tym stanowisku zapomniany. Nie zostało użyte i nic się nie zmieniło. Aby dołączyć, lider zespołu wysyła nowe zaproszenie."
+   ]
+  },
+  {
+   "en": [
+    "The team's lead invites this account.",
+    "The team leader invites this account."
+   ]
+  },
+  {
+   "en": [
+    "What the team's lead will see",
+    "What the team leader will see"
+   ]
+  },
+  {
+   "en": [
+    "Every catalog this desk uses, its content and changes; the lead may copy them",
+    "Every catalog this desk uses, its content and changes; the team leader may copy them"
+   ],
+   "pl": [
+    "Każdy katalog używany na tym stanowisku, z treścią i zmianami; lider może go skopiować",
+    "Każdy katalog używany na tym stanowisku, z treścią i zmianami; lider zespołu może go skopiować"
+   ]
+  },
+  {
+   "en": [
+    "Everything the lead can see",
+    "Everything the team leader can see"
+   ],
+   "pl": [
+    "Wszystko, co widzi lider",
+    "Wszystko, co widzi lider zespołu"
+   ]
+  },
+  {
+   "en": [
+    "The team's lead",
+    "The team leader"
+   ]
+  },
+  {
+   "en": [
+    "The lead's Studio can take a copy of any of them at any time, without asking here. A copy of a team catalog is sealed for the team; a copy of a personal one is sealed for the lead alone.",
+    "The team leader's Studio can take a copy of any of them at any time, without asking here. A copy of a team catalog is sealed for the team; a copy of a personal one is sealed for the team leader alone."
+   ],
+   "pl": [
+    "Studio lidera może w każdej chwili, bez pytania tutaj, zrobić kopię każdego z nich. Kopia katalogu zespołowego jest zapieczętowana dla zespołu, a kopia osobistego tylko dla lidera.",
+    "Studio lidera zespołu może w każdej chwili, bez pytania tutaj, zrobić kopię każdego z nich. Kopia katalogu zespołowego jest zapieczętowana dla zespołu, a kopia osobistego tylko dla lidera zespołu."
+   ]
+  },
+  {
+   "en": [
+    "A personal catalog marked Private shows the lead nothing, not even that it is used. A catalog is marked Private in the Library, under Catalog & data.",
+    "A personal catalog marked Private shows the team leader nothing, not even that it is used. A catalog is marked Private in the Library, under Catalog & data."
+   ],
+   "pl": [
+    "Z katalogu osobistego oznaczonego jako Prywatny lider nie widzi nic, nawet tego, że jest używany. Katalog oznacza się jako Prywatny w Bibliotece, w części Katalog i dane.",
+    "Z katalogu osobistego oznaczonego jako Prywatny lider zespołu nie widzi nic, nawet tego, że jest używany. Katalog oznacza się jako Prywatny w Bibliotece, w części Katalog i dane."
+   ]
+  },
+  {
+   "en": [
+    "The lead's Studio lists this desk by name, unless the organisation turns names off, with the catalog and edition in use (unless it is Private) and the period counted, and goes on listing it if it falls quiet. This desk's counts go to the lead sealed, none from a Private catalog, and Studio adds them to the team's totals.",
+    "The team leader's Studio lists this desk by name, unless the organisation turns names off, with the catalog and edition in use (unless it is Private) and the period counted, and goes on listing it if it stops reporting. This desk's counts go to the team leader sealed, none from a Private catalog, and Studio adds them to the team's totals."
+   ],
+   "pl": [
+    "Studio lidera pokazuje to stanowisko z imieniem agenta, chyba że organizacja wyłączy imiona, z używanym katalogiem i jego wydaniem (jeśli nie jest Prywatny) oraz z okresem liczenia, także wtedy, gdy stanowisko przestanie być aktywne. Liczby z tego stanowiska trafiają do lidera zapieczętowane, żadna z katalogu Prywatnego, a Studio dolicza je do sum zespołu.",
+    "Studio lidera zespołu pokazuje to stanowisko z imieniem agenta, chyba że organizacja wyłączy imiona, z używanym katalogiem i jego wydaniem (jeśli nie jest Prywatny) oraz z okresem liczenia, także wtedy, gdy stanowisko przestanie się zgłaszać. Liczby z tego stanowiska trafiają do lidera zespołu zapieczętowane, żadna z katalogu Prywatnego, a Studio dolicza je do sum zespołu."
+   ]
+  },
+  {
+   "en": [
+    "Ask {LEAD} to read you the signing key from their Studio, under Settings. If it matches this one, every edition from now on is known to come from {LEAD}."
+   ],
+   "pl": [
+    "Wystarczy poprosić lidera zespołu ({LEAD}) o odczytanie klucza podpisu z ustawień jego Studia. Jeśli zgadza się z tym kluczem, wiadomo, że każde kolejne wydanie pochodzi od lidera.",
+    "Można poprosić lidera zespołu ({LEAD}) o odczytanie klucza podpisu z ustawień jego Studia. Jeśli zgadza się z tym kluczem, wiadomo, że każde kolejne wydanie pochodzi od lidera zespołu."
+   ]
+  },
+  {
+   "en": [
+    "Ask the team's lead to read you the signing key from their Studio, under Settings. If it matches this one, every edition from now on is known to come from the lead.",
+    "Ask the team leader to read you the signing key from their Studio, under Settings. If it matches this one, every edition from now on is known to come from the team leader."
+   ],
+   "pl": [
+    "Wystarczy poprosić lidera zespołu o odczytanie klucza podpisu z ustawień jego Studia. Jeśli zgadza się z tym kluczem, wiadomo, że każde kolejne wydanie pochodzi od lidera.",
+    "Można poprosić lidera zespołu o odczytanie klucza podpisu z ustawień jego Studia. Jeśli zgadza się z tym kluczem, wiadomo, że każde kolejne wydanie pochodzi od lidera zespołu."
+   ]
+  },
+  {
+   "en": [
+    "Lead: {NAME}",
+    "Team leader: {NAME}"
+   ]
+  },
+  {
+   "en": [
+    "Etiuda could not make its own copy of the team's files on this computer, so nothing was written. Once the disk has room and Etiuda may write in its folder, Join again; the invitation still works."
+   ],
+   "pl": [
+    "Etiuda nie mogła utworzyć na tym komputerze własnej kopii plików zespołu, więc nic nie zapisano. Gdy na dysku będzie miejsce, a Etiuda będzie mogła zapisywać w swoim folderze, wystarczy ponownie dołączyć; zaproszenie nadal działa.",
+    "Etiuda nie mogła utworzyć na tym komputerze własnej kopii plików zespołu, więc nic nie zapisano. Gdy na dysku będzie miejsce, a Etiuda będzie mogła zapisywać w swoim folderze, można ponownie dołączyć; zaproszenie nadal działa."
+   ]
+  },
+  {
+   "en": [
+    "This invitation names a team this desk already knows, but with a different lead's key. It was not used, and nothing changed. Tell the team's lead about it.",
+    "This invitation names a team this desk already knows, but with a different team leader's key. It was not used, and nothing changed. Tell the team leader about it."
+   ],
+   "pl": [
+    "To zaproszenie wskazuje zespół, który to stanowisko już zna, ale z innym kluczem lidera. Nie zostało użyte i nic się nie zmieniło. Proszę powiedzieć o tym liderowi zespołu.",
+    "To zaproszenie wskazuje zespół, który to stanowisko już zna, ale z innym kluczem lidera zespołu. Nie zostało użyte i nic się nie zmieniło. Proszę powiedzieć o tym liderowi zespołu."
+   ]
+  },
+  {
+   "en": [
+    "The team's lead cannot let anyone in for now, as the lead's licence is paused. Nothing needs doing here: once the licence is active again, this desk is let in by itself.",
+    "The team leader cannot admit anyone for now, as the team leader's licence is paused. Once it is active again, this desk is admitted by itself."
+   ],
+   "pl": [
+    "Lider zespołu nie może na razie nikogo wpuszczać, bo jego licencja jest wstrzymana. Tutaj nic nie trzeba robić: gdy licencja znów będzie aktywna, stanowisko zostanie wpuszczone samo.",
+    "Lider zespołu nie może na razie nikogo przyjmować, bo jego licencja jest wstrzymana. Gdy licencja znów będzie aktywna, stanowisko zostanie przyjęte samo."
+   ]
+  },
+  {
+   "en": [
+    "Waiting for the team's lead to let this desk in. Nothing more is needed here, and the team's catalogs are already open to work with.",
+    "Waiting for the team leader to admit this desk. The team's catalogs are already open to work with."
+   ],
+   "pl": [
+    "Stanowisko czeka, aż lider zespołu je wpuści. Tutaj nic więcej nie trzeba robić, a katalogi zespołu są już dostępne do pracy.",
+    "Stanowisko czeka, aż lider zespołu je przyjmie. Katalogi zespołu są już dostępne do pracy."
+   ]
+  },
+  {
+   "en": [
+    "Waiting for the team's lead to let this desk in. Nothing more is needed here: the team's catalog opens here by itself once it is.",
+    "Waiting for the team leader to admit this desk. The team's catalog opens here by itself once it is."
+   ],
+   "pl": [
+    "Stanowisko czeka, aż lider zespołu je wpuści. Tutaj nic więcej nie trzeba robić: katalog zespołu otworzy się tu sam, gdy to nastąpi.",
+    "Stanowisko czeka, aż lider zespołu je przyjmie. Katalog zespołu otworzy się tu sam, gdy to nastąpi."
+   ]
+  },
+  {
+   "en": [
+    "This invitation has already been used. Ask your lead for a new one.",
+    "This invitation has already been used. Ask your team leader for a new one."
+   ]
+  },
+  {
+   "en": [
+    "This invitation has expired. Ask your lead for a new one.",
+    "This invitation has expired. Ask your team leader for a new one."
+   ]
+  },
+  {
+   "en": [
+    "the lead",
+    "the team leader"
+   ],
+   "pl": [
+    "lidera",
+    "lidera zespołu"
+   ]
+  },
+  {
+   "en": [
+    "The lead turned the request down",
+    "The team leader turned the request down"
+   ]
+  },
+  {
+   "en": [
+    "Asking again sends a new request."
+   ],
+   "pl": [
+    "Ponowna prośba trafi do lidera jako nowa.",
+    "Ponowna prośba trafi do lidera zespołu jako nowa."
+   ]
+  },
+  {
+   "en": [
+    "If the key the team's lead sees does not match this one, this desk forgets the team's lead and every key kept under it, so nothing new from this team reaches it. The catalog in use stays. Joining again takes a new invitation, which shows the lead's key to compare once more.",
+    "If the key the team leader sees does not match this one, this desk forgets the team leader and every key kept under it, so nothing new from this team reaches it. The catalog in use stays. Joining again takes a new invitation, which shows the team leader's key to compare once more."
+   ],
+   "pl": [
+    "Jeśli klucz widoczny u lidera zespołu nie zgadza się z tym, stanowisko zapomni lidera zespołu i wszystkie klucze przechowywane pod nim, więc nic nowego od tego zespołu już tu nie dotrze. Używany katalog zostaje. Ponowne dołączenie wymaga nowego zaproszenia, które znów pokaże klucz lidera do porównania.",
+    "Jeśli klucz widoczny u lidera zespołu nie zgadza się z tym, stanowisko zapomni lidera zespołu i wszystkie klucze przechowywane pod nim, więc nic nowego od tego zespołu już tu nie dotrze. Używany katalog zostaje. Ponowne dołączenie wymaga nowego zaproszenia, które znów pokaże klucz lidera zespołu do porównania."
+   ]
+  },
+  {
+   "en": [
+    "The leads and administrator of the licence see the account's name and email address.",
+    "The team leaders and administrator of the licence see the account's name and email address."
+   ],
+   "pl": [
+    "Liderzy i administrator licencji widzą imię i nazwisko oraz adres e-mail z tego konta.",
+    "Liderzy zespołów i administrator licencji widzą imię i nazwisko oraz adres e-mail z tego konta."
+   ]
+  },
+  {
+   "en": [
+    "A lead's invitation appears here with one Join; if the account is already on a team, its catalog arrives by itself.",
+    "A team leader's invitation appears here with one Join; if the account is already on a team, its catalog arrives by itself."
+   ]
+  },
+  {
+   "en": [
+    "Sign in with your work Microsoft account; your organisation's IT decides who uses Etiuda here."
+   ],
+   "pl": [
+    "Wystarczy zalogować się służbowym kontem Microsoft; o tym, kto korzysta tu z Etiudy, decyduje dział IT organizacji.",
+    "Logowanie służbowym kontem Microsoft; o tym, kto korzysta tu z Etiudy, decyduje dział IT organizacji."
+   ]
+  },
+  {
+   "en": [
+    "Leads and IT's Etiuda administrator see your name and work address; with no role or team, they go 30 days after your last sign-in.",
+    "Team leaders and IT's Etiuda administrator see your name and work address; with no role or team, they go 30 days after your last sign-in."
+   ],
+   "pl": [
+    "Imię, nazwisko i adres służbowy widzą liderzy i administrator Etiudy z działu IT; bez roli i zespołu znikają 30 dni po ostatnim logowaniu.",
+    "Imię, nazwisko i adres służbowy widzą liderzy zespołów i administrator Etiudy z działu IT; bez roli i zespołu znikają 30 dni po ostatnim logowaniu."
+   ]
+  },
+  {
+   "en": [
+    "This computer's clock is more than five minutes out. Set it right, then try again."
+   ],
+   "pl": [
+    "Zegar tego komputera różni się o ponad pięć minut. Wystarczy go ustawić i spróbować ponownie.",
+    "Zegar tego komputera różni się o ponad pięć minut. Należy go ustawić i spróbować ponownie."
+   ]
+  },
+  {
+   "en": [
+    "The sign-in worked, but your organisation's licence has no free place right now. This account comes in by itself as soon as one is free; nothing is needed here.",
+    "Signed in, but your organisation's licence has no free place right now. This account comes in by itself as soon as one is free; nothing is needed here."
+   ]
+  },
+  {
+   "en": [
+    "Etiuda stopped on {DATE}: {WHY}. A licence, a purchase or a lead's invitation starts it again.",
+    "Etiuda stopped on {DATE}: {WHY}. A licence, a purchase or a team leader's invitation starts it again."
+   ]
+  },
+  {
+   "en": [
+    "The licence for this account ended on {DATE}. A purchase or a lead's invitation brings Etiuda back.",
+    "The licence for this account ended on {DATE}. A purchase or a team leader's invitation brings Etiuda back."
+   ]
+  },
+  {
+   "en": [
+    "A lead can invite this account by its email address; the invitation shows here.",
+    "A team leader can invite this account by its email address; the invitation shows here."
+   ]
+  },
+  {
+   "en": [
+    "{TEAM}, led by {LEAD}"
+   ],
+   "pl": [
+    "{TEAM}, lider: {LEAD}",
+    "{TEAM}, prowadzi {LEAD}"
+   ]
+  },
+  {
+   "en": [
+    "The sign-in worked. This account comes in by itself as soon as a place on the licence is free.",
+    "Signed in. This account comes in by itself as soon as a place on the licence is free."
+   ]
+  },
+  {
+   "en": [
+    "This computer has its seat, and Etiuda works with its own catalog. Nothing else is needed.",
+    "This computer has its seat, and Etiuda works with its own catalog."
+   ],
+   "pl": [
+    "Ten komputer ma swoje miejsce w licencji, a Etiuda działa na własnym katalogu. Nic więcej nie trzeba.",
+    "Ten komputer ma swoje miejsce w licencji, a Etiuda działa na własnym katalogu."
+   ]
+  },
+  {
+   "en": [
+    "This licence has a team on the relay. If the team's lead has admitted this account before, asking to join lets this computer in once the lead's Studio sees the request; otherwise the lead can send an invitation.",
+    "This licence has a team on the relay. If the team leader has admitted this account before, asking to join admits this computer once the team leader's Studio sees the request; otherwise the team leader can send an invitation."
+   ],
+   "pl": [
+    "Ta licencja ma zespół na przekaźniku. Jeśli lider zespołu przyjął już to konto, po prośbie o dołączenie ten komputer wejdzie, gdy Studio lidera zobaczy prośbę; w przeciwnym razie lider może wysłać zaproszenie.",
+    "Ta licencja ma zespół na przekaźniku. Jeśli lider zespołu przyjął już to konto, po prośbie o dołączenie ten komputer wejdzie, gdy Studio lidera zespołu zobaczy prośbę; w przeciwnym razie lider zespołu może wysłać zaproszenie."
+   ]
+  },
+  {
+   "en": [
+    "The team did not let this computer in. Its lead can send an invitation instead.",
+    "The team did not admit this computer. Its team leader can send an invitation instead."
+   ],
+   "pl": [
+    "Zespół nie wpuścił tego komputera. Jego lider może zamiast tego wysłać zaproszenie.",
+    "Zespół nie przyjął tego komputera. Jego lider zespołu może zamiast tego wysłać zaproszenie."
+   ]
+  },
+  {
+   "en": [
+    "No team has admitted this account yet. A lead can invite it by its email address or send a link; the invitation then appears here with one Join.",
+    "No team has admitted this account yet. A team leader can invite it by its email address or send a link; the invitation then appears here with one Join."
+   ]
+  },
+  {
+   "en": [
+    "No team has admitted this account yet. Once a lead admits it, the catalog arrives by itself.",
+    "No team has admitted this account yet. Once a team leader admits it, the catalog arrives by itself."
+   ]
+  },
+  {
+   "en": [
+    "This account is signed in, and no team has admitted it yet. Once a lead admits it, the catalog arrives by itself.",
+    "This account is signed in, and no team has admitted it yet. Once a team leader admits it, the catalog arrives by itself."
+   ]
+  },
+  {
+   "en": [
+    "The invitation could not be taken, so nothing has changed. The team's lead can send a new one.",
+    "The invitation could not be taken, so nothing has changed. The team leader can send a new one."
+   ]
+  },
+  {
+   "en": [
+    "Buying is not available in this build of Etiuda. A seat comes from a team's lead: the lead's invitation appears here with one Join, and Check now looks for it again.",
+    "Buying is not available in this build of Etiuda. A seat comes from a team leader: the team leader's invitation appears here with one Join, and Check now looks for it again."
+   ]
+  },
+  {
+   "en": [
+    "The sign-in worked. This computer takes a seat by itself as soon as one is free; nothing is needed here. The team's lead: {LEAD}.",
+    "Signed in. This computer takes a seat by itself as soon as one is free. The team leader: {LEAD}."
+   ],
+   "pl": [
+    "Logowanie się powiodło. Ten komputer sam zajmie miejsce, gdy tylko któreś się zwolni; tutaj nie trzeba nic robić. Lider zespołu: {LEAD}.",
+    "Logowanie się powiodło. Ten komputer sam zajmie miejsce, gdy tylko któreś się zwolni. Lider zespołu: {LEAD}."
+   ]
+  },
+  {
+   "en": [
+    "Signing in again settles it; until then, Etiuda keeps working with the catalog it has."
+   ],
+   "pl": [
+    "Wystarczy zalogować się ponownie; do tego czasu Etiuda działa dalej na katalogu, który już ma.",
+    "Ponowne zalogowanie rozwiąże problem; do tego czasu Etiuda działa dalej na katalogu, który już ma."
+   ]
+  },
+  {
+   "en": [
+    "This computer is now signed out of the account it had. Signing in, with either account, works once the sign-in service answers, and nothing on this desk is lost meanwhile."
+   ],
+   "pl": [
+    "Ten komputer jest teraz wylogowany z konta, którego używał. Logowanie dowolnym z tych kont będzie możliwe, gdy usługa logowania odpowie, a do tego czasu nic na tym stanowisku nie ginie.",
+    "Ten komputer jest teraz wylogowany z konta, którego używał. Logowanie dowolnym z tych kont będzie możliwe, gdy usługa logowania odpowie, a do tego czasu nic na tym stanowisku nie zostanie utracone."
+   ]
+  },
+  {
+   "en": [
+    "Signing out on one of them makes room here, and so does a computer left unused for 30 days; then Try again."
+   ],
+   "pl": [
+    "Wylogowanie na jednym z nich zwalnia tu miejsce, podobnie jak komputer nieużywany przez 30 dni; potem wystarczy spróbować ponownie.",
+    "Wylogowanie na jednym z nich zwalnia tu miejsce, podobnie jak komputer nieużywany przez 30 dni; potem można spróbować ponownie."
+   ]
+  },
+  {
+   "en": [
+    "The sign-in worked. A seat comes from a team's lead, by an invitation to this account's email address or a link, or from a purchase; another account can be used meanwhile.",
+    "Signed in. A seat comes from a team leader, by an invitation to this account's email address or a link, or from a purchase; another account can be used meanwhile."
+   ]
+  },
+  {
+   "en": [
+    "The sign-in worked. A seat comes from a team's lead, by an invitation to this account's email address or a link; another account can be used meanwhile.",
+    "Signed in. A seat comes from a team leader, by an invitation to this account's email address or a link; another account can be used meanwhile."
+   ]
+  },
+  {
+   "en": [
+    "This invitation waits until Etiuda can read what the organisation's IT set for this computer. Nothing is lost: it can be used again then."
+   ],
+   "pl": [
+    "To zaproszenie czeka, aż Etiuda odczyta, co dział IT organizacji ustawił dla tego komputera. Nic nie ginie: można go wtedy użyć ponownie.",
+    "To zaproszenie czeka, aż Etiuda odczyta, co dział IT organizacji ustawił dla tego komputera. Nic nie zostanie utracone: można go wtedy użyć ponownie."
+   ]
+  },
+  {
+   "en": [
+    "The organisation's IT names another lead for this computer, so nothing this team's lead signs is used here. To ask about it: {CONTACT}.",
+    "The organisation's IT names another team leader for this computer, so nothing this team leader signs is used here. To ask about it: {CONTACT}."
+   ],
+   "pl": [
+    "Dział IT organizacji wskazał dla tego komputera innego lidera, więc nic, co podpisuje lider tego zespołu, nie jest tu używane. W tej sprawie: {CONTACT}.",
+    "Dział IT organizacji wskazał dla tego komputera innego lidera zespołu, więc nic, co podpisuje lider zespołu tego zespołu, nie jest tu używane. W tej sprawie: {CONTACT}."
+   ]
+  },
+  {
+   "en": [
+    "The organisation's IT names another lead for this computer, so nothing this team's lead signs is used here. The organisation's IT department can say which team this computer belongs to.",
+    "The organisation's IT names another team leader for this computer, so nothing this team leader signs is used here. The organisation's IT department can say which team this computer belongs to."
+   ],
+   "pl": [
+    "Dział IT organizacji wskazał dla tego komputera innego lidera, więc nic, co podpisuje lider tego zespołu, nie jest tu używane. Dział IT organizacji może wyjaśnić, do którego zespołu należy ten komputer.",
+    "Dział IT organizacji wskazał dla tego komputera innego lidera zespołu, więc nic, co podpisuje lider zespołu tego zespołu, nie jest tu używane. Dział IT organizacji może wyjaśnić, do którego zespołu należy ten komputer."
+   ]
+  },
+  {
+   "en": [
+    "Changed on two computers: the newer change is in use, and the older one is kept, so nothing is lost."
+   ],
+   "pl": [
+    "Zmieniono na dwóch komputerach: obowiązuje nowsza zmiana, a starsza jest zachowana, więc nic nie zginęło.",
+    "Zmieniono na dwóch komputerach: obowiązuje nowsza zmiana, a starsza jest zachowana, więc nic nie zostało utracone."
+   ]
+  },
+  {
+   "en": [
+    "Starting from your account did not finish, and nothing was lost. What could not be put back is kept on this computer, in Etiuda's \\\"Set aside\\\" folder, and is never uploaded. The question about what is on this desk still waits for your answer."
+   ],
+   "pl": [
+    "Nie udało się dokończyć rozpoczęcia od konta, ale nic nie zginęło. To, czego nie dało się przywrócić, jest zachowane na tym komputerze, w folderze Etiudy o nazwie Set aside, i nigdy nie jest wysyłane. Pytanie o zawartość tego stanowiska nadal czeka na odpowiedź.",
+    "Nie udało się dokończyć rozpoczęcia od konta, ale nic nie zostało utracone. To, czego nie dało się przywrócić, jest zachowane na tym komputerze, w folderze Etiudy o nazwie Set aside, i nigdy nie jest wysyłane. Pytanie o zawartość tego stanowiska nadal czeka na odpowiedź."
+   ]
+  },
+  {
+   "en": [
+    "Waiting for a seat. Sync resumes when this account holds one again, and nothing on this computer is lost."
+   ],
+   "pl": [
+    "Oczekiwanie na miejsce w licencji. Synchronizacja zostanie wznowiona, gdy to konto znów je otrzyma; na tym komputerze nic nie ginie.",
+    "Oczekiwanie na miejsce w licencji. Synchronizacja zostanie wznowiona, gdy to konto znów je otrzyma; na tym komputerze nic nie zostanie utracone."
+   ]
+  },
+  {
+   "en": [
+    "Not syncing just now: {REASON}. Sync tries again by itself, and nothing on this computer is lost."
+   ],
+   "pl": [
+    "Synchronizacja chwilowo nie działa: {REASON}. Sama ponowi próbę, a na tym komputerze nic nie ginie.",
+    "Synchronizacja chwilowo nie działa: {REASON}. Sama ponowi próbę, a na tym komputerze nic nie zostanie utracone."
+   ]
+  },
+  {
+   "en": [
+    "Not syncing just now: {REASON}. Sync tries again at {TIME}, and nothing on this computer is lost."
+   ],
+   "pl": [
+    "Synchronizacja chwilowo nie działa: {REASON}. Ponowi próbę o {TIME}, a na tym komputerze nic nie ginie.",
+    "Synchronizacja chwilowo nie działa: {REASON}. Ponowi próbę o {TIME}, a na tym komputerze nic nie zostanie utracone."
+   ]
+  },
+  {
+   "en": [
+    "Not syncing: {REASON}. Sync tries again each time Etiuda opens, and about once a day while it stays open; nothing on this computer is lost."
+   ],
+   "pl": [
+    "Synchronizacja nie działa: {REASON}. Ponowi próbę przy każdym uruchomieniu Etiudy i mniej więcej raz na dobę, gdy pozostaje otwarta; na tym komputerze nic nie ginie.",
+    "Synchronizacja nie działa: {REASON}. Ponowi próbę przy każdym uruchomieniu Etiudy i mniej więcej raz na dobę, gdy pozostaje otwarta; na tym komputerze nic nie zostanie utracone."
+   ]
+  },
+  {
+   "en": [
+    "Not syncing while signing in on this computer is refused. Sync runs once signing in works, and nothing on this computer is lost."
+   ],
+   "pl": [
+    "Synchronizacja nie działa, dopóki logowanie na tym komputerze jest odrzucane. Ruszy, gdy logowanie się powiedzie, a na tym komputerze nic nie ginie.",
+    "Synchronizacja nie działa, dopóki logowanie na tym komputerze jest odrzucane. Ruszy, gdy logowanie się powiedzie, a na tym komputerze nic nie zostanie utracone."
+   ]
+  },
+  {
+   "en": [
+    "Not syncing just now. Sync resumes when this computer reaches our service, and nothing on this computer is lost."
+   ],
+   "pl": [
+    "Synchronizacja chwilowo nie działa. Zostanie wznowiona, gdy komputer połączy się z naszą usługą, a na tym komputerze nic nie ginie.",
+    "Synchronizacja chwilowo nie działa. Zostanie wznowiona, gdy komputer połączy się z naszą usługą, a na tym komputerze nic nie zostanie utracone."
+   ]
+  },
+  {
+   "en": [
+    "This desk signs in with a Microsoft or Google account to hold its seat, and has the sign-in checked at etiuda.dev. The licence service keeps the account's name and address, and shows them only to the leads and administrator of the licence it asks to join.",
+    "This desk signs in with a Microsoft or Google account to hold its seat, and has the sign-in checked at etiuda.dev. The licence service keeps the account's name and address, and shows them only to the team leaders and administrator of the licence it asks to join."
+   ],
+   "pl": [
+    "To stanowisko loguje się kontem Microsoft lub Google, aby zajmować swoje miejsce w licencji, i zleca sprawdzenie logowania na etiuda.dev. Usługa licencji przechowuje imię i nazwisko oraz adres e-mail z tego konta i pokazuje je tylko liderom i administratorowi licencji, do której konto prosi o dołączenie.",
+    "To stanowisko loguje się kontem Microsoft lub Google, aby zajmować swoje miejsce w licencji, i zleca sprawdzenie logowania na etiuda.dev. Usługa licencji przechowuje imię i nazwisko oraz adres e-mail z tego konta i pokazuje je tylko liderom zespołów i administratorowi licencji, do której konto prosi o dołączenie."
+   ]
+  },
+  {
+   "en": [
+    "This desk signs in with a Microsoft or Google account to hold its seat, and has the sign-in checked at etiuda.dev. The leads and administrator of the licence it joins see the account's name and address.",
+    "This desk signs in with a Microsoft or Google account to hold its seat, and has the sign-in checked at etiuda.dev. The team leaders and administrator of the licence it joins see the account's name and address."
+   ],
+   "pl": [
+    "To stanowisko loguje się kontem Microsoft lub Google, aby zajmować swoje miejsce w licencji, i zleca sprawdzenie logowania na etiuda.dev. Liderzy i administrator licencji, do której dołącza, widzą imię i nazwisko oraz adres e-mail z tego konta.",
+    "To stanowisko loguje się kontem Microsoft lub Google, aby zajmować swoje miejsce w licencji, i zleca sprawdzenie logowania na etiuda.dev. Liderzy zespołów i administrator licencji, do której dołącza, widzą imię i nazwisko oraz adres e-mail z tego konta."
+   ]
+  },
+  {
+   "en": [
+    "The organisation's Etiuda licence seats the people its leads add.",
+    "The organisation's Etiuda licence seats the people its team leaders add."
+   ],
+   "pl": [
+    "Licencja Etiudy tej organizacji daje miejsce osobom, które dodają jej liderzy.",
+    "Licencja Etiudy tej organizacji daje miejsce osobom, które dodają jej liderzy zespołów."
+   ]
+  },
+  {
+   "en": [
+    "The team's lead invites this account by its email address, and the invitation appears here with one Join; a link from the lead, opened on this computer, does the same.",
+    "The team leader invites this account by its email address, and the invitation appears here with one Join; a link from the team leader, opened on this computer, does the same."
+   ],
+   "pl": [
+    "Lider zespołu zaprasza to konto na jego adres e-mail, a zaproszenie pojawia się tutaj z jednym przyciskiem Dołącz; to samo daje link od lidera otwarty na tym komputerze.",
+    "Lider zespołu zaprasza to konto na jego adres e-mail, a zaproszenie pojawia się tutaj z jednym przyciskiem Dołącz; to samo daje link od lidera zespołu otwarty na tym komputerze."
+   ]
+  },
+  {
+   "en": [
+    "{PROVIDER} does not vouch for this account's address, so {LEAD}, the team's lead, confirms it next; this computer then takes its seat by itself. Nothing is needed here meanwhile.",
+    "{PROVIDER} does not vouch for this account's address, so {LEAD}, the team leader, confirms it next; this computer then takes its seat by itself."
+   ],
+   "pl": [
+    "{PROVIDER} nie poświadcza adresu tego konta, więc teraz potwierdza to lider zespołu: {LEAD}. Potem ten komputer sam zajmie miejsce; tutaj nic nie trzeba robić.",
+    "{PROVIDER} nie poświadcza adresu tego konta, więc teraz potwierdza to lider zespołu: {LEAD}. Potem ten komputer sam zajmie miejsce."
+   ]
+  },
+  {
+   "en": [
+    "This account is invited to join {TEAM} by its lead.",
+    "This account is invited to join {TEAM} by its team leader."
+   ],
+   "pl": [
+    "Lider zaprasza to konto do zespołu. Zespół: {TEAM}.",
+    "Lider zespołu zaprasza to konto do zespołu. Zespół: {TEAM}."
+   ]
+  },
+  {
+   "en": [
+    "{PROVIDER} does not vouch for this account's address, so the team's lead confirms it next; this computer then takes its seat by itself. Nothing is needed here meanwhile.",
+    "{PROVIDER} does not vouch for this account's address, so the team leader confirms it next; this computer then takes its seat by itself."
+   ],
+   "pl": [
+    "{PROVIDER} nie poświadcza adresu tego konta, więc teraz potwierdza to lider zespołu. Potem ten komputer sam zajmie miejsce; tutaj nic nie trzeba robić.",
+    "{PROVIDER} nie poświadcza adresu tego konta, więc teraz potwierdza to lider zespołu. Potem ten komputer sam zajmie miejsce."
+   ]
+  },
+  {
+   "en": [
+    "Fourteen days, until {DATE}, on up to three computers. A lead can add this account at any time, without waiting for the trial to end.",
+    "Fourteen days, until {DATE}, on up to three computers. A team leader can add this account at any time, without waiting for the trial to end."
+   ],
+   "pl": [
+    "Czternaście dni, do {DATE}, najwyżej na trzech komputerach. Lider może dodać to konto w każdej chwili, bez czekania na koniec okresu próbnego.",
+    "Czternaście dni, do {DATE}, najwyżej na trzech komputerach. Lider zespołu może dodać to konto w każdej chwili, bez czekania na koniec okresu próbnego."
+   ]
+  },
+  {
+   "en": [
+    "The sign-in worked. This computer takes a seat by itself as soon as one is free; nothing is needed here.",
+    "Signed in. This computer takes a seat by itself as soon as one is free."
+   ],
+   "pl": [
+    "Logowanie się powiodło. Ten komputer sam zajmie miejsce, gdy tylko któreś się zwolni; tutaj nie trzeba nic robić.",
+    "Logowanie się powiodło. Ten komputer sam zajmie miejsce, gdy tylko któreś się zwolni."
+   ]
+  },
+  {
+   "en": [
+    "Signing in again renews it."
+   ],
+   "pl": [
+    "Wystarczy zalogować się ponownie.",
+    "Ponowne zalogowanie je odnowi."
+   ]
+  },
+  {
+   "en": [
+    "After leaving a team, this desk can join it again with a new invitation from its lead.",
+    "After leaving a team, this desk can join it again with a new invitation from its team leader."
+   ],
+   "pl": [
+    "Po opuszczeniu zespołu to stanowisko może do niego wrócić z nowym zaproszeniem od lidera.",
+    "Po opuszczeniu zespołu to stanowisko może do niego wrócić z nowym zaproszeniem od lidera zespołu."
+   ]
+  },
+  {
+   "en": [
+    "Once the team's lead lets this desk in again, the catalog opens here by itself.",
+    "Once the team leader admits this desk again, the catalog opens here by itself."
+   ],
+   "pl": [
+    "Gdy lider zespołu ponownie wpuści to stanowisko, katalog otworzy się tutaj sam.",
+    "Gdy lider zespołu ponownie przyjmie to stanowisko, katalog otworzy się tutaj sam."
+   ]
+  },
+  {
+   "en": [
+    "The relay says this desk is no longer on the team, so nothing new reaches it. The catalogs on it stay as they are. Once the team's lead lets this desk in again, the catalog opens here by itself.",
+    "The relay says this desk is no longer on the team, so nothing new reaches it. The catalogs on it stay as they are. Once the team leader admits this desk again, the catalog opens here by itself."
+   ],
+   "pl": [
+    "Według przekaźnika to stanowisko nie należy już do zespołu, więc nic nowego do niego nie dociera. Katalogi na nim zostają bez zmian. Gdy lider zespołu ponownie wpuści to stanowisko, katalog otworzy się tutaj sam.",
+    "Według przekaźnika to stanowisko nie należy już do zespołu, więc nic nowego do niego nie dociera. Katalogi na nim zostają bez zmian. Gdy lider zespołu ponownie przyjmie to stanowisko, katalog otworzy się tutaj sam."
+   ]
+  },
+  {
+   "en": [
+    "This invitation was made before the team's lead removed this desk, so it no longer works. The lead can make a new one.",
+    "This invitation was made before the team leader removed this desk, so it no longer works. The team leader can make a new one."
+   ]
+  },
+  {
+   "en": [
+    "The request is being withdrawn. The relay takes the withdrawal shortly, and until then the team's lead may still see the request.",
+    "The request is being withdrawn. The relay takes the withdrawal shortly, and until then the team leader may still see the request."
+   ]
+  },
+  {
+   "en": [
+    "The relay no longer holds this request, so it could not be withdrawn there. The team's lead may still see it until it expires. To join after all, a new invitation from the team's lead is needed.",
+    "The relay no longer holds this request, so it could not be withdrawn there. The team leader may still see it until it expires. To join after all, a new invitation from the team leader is needed."
+   ]
+  },
+  {
+   "en": [
+    "The request is being withdrawn. The team's relay is read-only until it is renewed, so it takes the withdrawal then, and until that the team's lead may still see the request. If the relay clears the team's copy first, the request goes with it.",
+    "The request is being withdrawn. The team's relay is read-only until it is renewed, so it takes the withdrawal then, and until that the team leader may still see the request. If the relay clears the team's copy first, the request goes with it."
+   ]
+  },
+  {
+   "en": [
+    "The request is withdrawn: the team's lead no longer sees it. This desk keeps what the invitation gave it, so Ask again sends the request anew without a new link.",
+    "The request is withdrawn: the team leader no longer sees it. This desk keeps what the invitation gave it, so Ask again sends the request anew without a new link."
+   ]
+  },
+  {
+   "en": [
+    "The key shown did not match the team's lead's, so this desk does not trust it and keeps nothing the invitation gave it.",
+    "The key shown did not match the team leader's, so this desk does not trust it and keeps nothing the invitation gave it."
+   ]
+  },
+  {
+   "en": [
+    "Its request is being withdrawn; the relay takes the withdrawal shortly, and until then the team's lead may still see it.",
+    "Its request is being withdrawn; the relay takes the withdrawal shortly, and until then the team leader may still see it."
+   ]
+  },
+  {
+   "en": [
+    "Its request is being withdrawn. The team's relay is read-only until it is renewed, so it takes the withdrawal then, and until that the team's lead may still see the request; if the relay clears the team's copy first, the request goes with it.",
+    "Its request is being withdrawn. The team's relay is read-only until it is renewed, so it takes the withdrawal then, and until that the team leader may still see the request; if the relay clears the team's copy first, the request goes with it."
+   ]
+  },
+  {
+   "en": [
+    "Its request is withdrawn, and the team's lead no longer sees it.",
+    "Its request is withdrawn, and the team leader no longer sees it."
+   ]
+  },
+  {
+   "en": [
+    "The relay no longer holds its request, so it could not be withdrawn there; the team's lead may still see it until it expires.",
+    "The relay no longer holds its request, so it could not be withdrawn there; the team leader may still see it until it expires."
+   ]
+  },
+  {
+   "en": [
+    "To join, a new invitation from the team's lead is needed.",
+    "To join, a new invitation from the team leader is needed."
+   ]
+  },
+  {
+   "en": [
+    "The catalogs on this desk stay as they are. A new invitation from the team's lead lets it in again.",
+    "The catalogs on this desk stay as they are. A new invitation from the team leader admits it again."
+   ],
+   "pl": [
+    "Katalogi na tym stanowisku zostają bez zmian. Nowe zaproszenie od lidera zespołu wpuści je ponownie.",
+    "Katalogi na tym stanowisku zostają bez zmian. Nowe zaproszenie od lidera zespołu przyjmie je ponownie."
+   ]
+  },
+  {
+   "en": [
+    "The team's lead can see the catalogs this desk uses, their content included, and this desk's changes to them. The lead's Studio can take a copy of any of them at any time, without asking here: of a team catalog, one the lead publishes to the team, sealed for the team; of a personal catalog, any other on this desk, sealed for the lead alone. A personal catalog can be marked Private in the Library, under Catalog & data; the lead then sees nothing of it, not even that it is used. The lead's Studio lists this desk by name, unless the organisation turns names off, with the catalog and edition it uses unless that catalog is Private, and the period counted, and goes on listing it if it falls quiet. The desk's own counts go to the lead sealed, none of them from a Private catalog, and Studio shows them in the team's totals.",
+    "The team leader can see the catalogs this desk uses, their content included, and this desk's changes to them. The team leader's Studio can take a copy of any of them at any time, without asking here: of a team catalog, one the team leader publishes to the team, sealed for the team; of a personal catalog, any other on this desk, sealed for the team leader alone. A personal catalog can be marked Private in the Library, under Catalog & data; the team leader then sees nothing of it, not even that it is used. The team leader's Studio lists this desk by name, unless the organisation turns names off, with the catalog and edition it uses unless that catalog is Private, and the period counted, and goes on listing it if it stops reporting. The desk's own counts go to the team leader sealed, none of them from a Private catalog, and Studio shows them in the team's totals."
+   ],
+   "pl": [
+    "Lider zespołu widzi katalogi, których używa to stanowisko, razem z ich treścią, oraz zmiany wprowadzone w nich na tym stanowisku. Studio lidera może w każdej chwili, bez pytania tutaj, pobrać kopię każdego z nich: katalogu zespołowego, czyli publikowanego przez lidera dla zespołu, zapieczętowaną dla zespołu, a katalogu osobistego, czyli każdego innego na tym stanowisku, zapieczętowaną wyłącznie dla lidera. Katalog osobisty można oznaczyć jako Prywatny w Bibliotece, w części Katalog i dane; lider nie widzi wtedy nic z niego, nawet tego, że jest używany. Studio lidera wymienia to stanowisko z nazwy, chyba że organizacja wyłączy nazwy, razem z używanym katalogiem i jego wydaniem, o ile nie jest to katalog prywatny, oraz z okresem zliczania, i wymienia je dalej, gdy przestanie się odzywać. Własne dane stanowiska trafiają do lidera zapieczętowane, bez żadnych danych z katalogu prywatnego, a Studio pokazuje je w sumach zespołu.",
+    "Lider zespołu widzi katalogi, których używa to stanowisko, razem z ich treścią, oraz zmiany wprowadzone w nich na tym stanowisku. Studio lidera zespołu może w każdej chwili, bez pytania tutaj, pobrać kopię każdego z nich: katalogu zespołowego, czyli publikowanego przez lidera zespołu dla zespołu, zapieczętowaną dla zespołu, a katalogu osobistego, czyli każdego innego na tym stanowisku, zapieczętowaną wyłącznie dla lidera zespołu. Katalog osobisty można oznaczyć jako Prywatny w Bibliotece, w części Katalog i dane; lider zespołu nie widzi wtedy nic z niego, nawet tego, że jest używany. Studio lidera zespołu wymienia to stanowisko z nazwy, chyba że organizacja wyłączy nazwy, razem z używanym katalogiem i jego wydaniem, o ile nie jest to katalog prywatny, oraz z okresem zliczania, i wymienia je dalej, gdy przestanie się zgłaszać. Własne dane stanowiska trafiają do lidera zespołu zapieczętowane, bez żadnych danych z katalogu prywatnego, a Studio pokazuje je w sumach zespołu."
+   ]
+  },
+  {
+   "en": [
+    "What the team's lead can see has changed.",
+    "What the team leader can see has changed."
+   ]
+  },
+  {
+   "en": [
+    "From now on, the team's lead can see every catalog this desk uses, their content included, and this desk's changes to them: personal catalogs as well as team catalogs. A personal catalog can be marked Private in the Library, under Catalog & data; the lead then sees nothing of it, not even that it is used. Nothing of this desk's personal catalogs has been sent yet.",
+    "From now on, the team leader can see every catalog this desk uses, their content included, and this desk's changes to them: personal catalogs as well as team catalogs. A personal catalog can be marked Private in the Library, under Catalog & data; the team leader then sees nothing of it, not even that it is used. Nothing of this desk's personal catalogs has been sent yet."
+   ],
+   "pl": [
+    "Od teraz lider zespołu widzi każdy katalog, którego używa to stanowisko, razem z jego treścią, oraz zmiany wprowadzone w nim na tym stanowisku: nie tylko katalogi zespołowe, lecz także osobiste. Katalog osobisty można oznaczyć jako Prywatny w Bibliotece, w części Katalog i dane; lider nie widzi wtedy nic z niego, nawet tego, że jest używany. Z katalogów osobistych tego stanowiska nic jeszcze nie zostało wysłane.",
+    "Od teraz lider zespołu widzi każdy katalog, którego używa to stanowisko, razem z jego treścią, oraz zmiany wprowadzone w nim na tym stanowisku: nie tylko katalogi zespołowe, lecz także osobiste. Katalog osobisty można oznaczyć jako Prywatny w Bibliotece, w części Katalog i dane; lider zespołu nie widzi wtedy nic z niego, nawet tego, że jest używany. Z katalogów osobistych tego stanowiska nic jeszcze nie zostało wysłane."
+   ]
+  },
+  {
+   "en": [
+    "The team's lead sees nothing of this catalog: not its name or edition, its content, this desk's changes to it, nor that it is used here. Marking it withdraws what this desk had shared of it; what the lead's Studio already received of it stays there.",
+    "The team leader sees nothing of this catalog: not its name or edition, its content, this desk's changes to it, nor that it is used here. Marking it withdraws what this desk had shared of it; what the team leader's Studio already received of it stays there."
+   ],
+   "pl": [
+    "Lider zespołu nie widzi nic z tego katalogu: ani nazwy i wydania, ani treści, ani zmian wprowadzonych w nim na tym stanowisku, ani tego, że jest tu używany. Oznaczenie wycofuje to, co stanowisko z niego udostępniło; to, co Studio lidera już z niego otrzymało, tam zostaje.",
+    "Lider zespołu nie widzi nic z tego katalogu: ani nazwy i wydania, ani treści, ani zmian wprowadzonych w nim na tym stanowisku, ani tego, że jest tu używany. Oznaczenie wycofuje to, co stanowisko z niego udostępniło; to, co Studio lidera zespołu już z niego otrzymało, tam zostaje."
+   ]
+  },
+  {
+   "en": [
+    "This catalog is no longer private: the team's lead can now see it, its content and this desk's changes to it.",
+    "This catalog is no longer private: the team leader can now see it, its content and this desk's changes to it."
+   ]
+  },
+  {
+   "en": [
+    "Nothing is published for this team yet. The lead's first edition arrives here by itself.",
+    "Nothing is published for this team yet. The team leader's first edition arrives here by itself."
+   ],
+   "pl": [
+    "Ten zespół nie ma jeszcze żadnego wydania. Pierwsze wydanie od lidera przyjdzie tu samo.",
+    "Ten zespół nie ma jeszcze żadnego wydania. Pierwsze wydanie od lidera zespołu przyjdzie tu samo."
+   ]
+  },
+  {
+   "en": [
+    "This network does not let the live connection to the relay through, so Etiuda asks the relay about once a minute instead. Nothing is lost, and nothing needs doing.",
+    "This network does not let the live connection to the relay through, so Etiuda asks the relay about once a minute instead."
+   ],
+   "pl": [
+    "Ta sieć nie przepuszcza połączenia na żywo z przekaźnikiem, więc Etiuda pyta przekaźnik mniej więcej co minutę. Nic nie ginie i nic nie trzeba robić.",
+    "Ta sieć nie przepuszcza połączenia na żywo z przekaźnikiem, więc Etiuda pyta przekaźnik mniej więcej co minutę."
+   ]
+  },
+  {
+   "en": [
+    "If the team moves back, nothing is needed; otherwise a new invitation from the team's lead is.",
+    "Unless the team moves back, a new invitation from the team leader is needed."
+   ],
+   "pl": [
+    "Jeśli zespół wróci na poprzedni przekaźnik, nic nie trzeba robić; w przeciwnym razie potrzebne jest nowe zaproszenie od lidera zespołu.",
+    "Jeśli zespół nie wróci na poprzedni przekaźnik, potrzebne jest nowe zaproszenie od lidera zespołu."
+   ]
+  },
+  {
+   "en": [
+    "{TEAM} worked through a shared folder, which Etiuda no longer follows: its catalog stays on this computer as it is, and a new invitation from the team's lead brings the team back.",
+    "{TEAM} worked through a shared folder, which Etiuda no longer follows: its catalog stays on this computer as it is, and a new invitation from the team leader brings the team back."
+   ]
+  },
+  {
+   "en": [
+    "At the request of the team lead's Studio, a copy of the catalog in use here was sent to the team.",
+    "At the request of the team leader's Studio, a copy of the catalog in use here was sent to the team."
+   ]
+  },
+  {
+   "en": [
+    "At the request of the team lead's Studio, a copy of the catalog in use here was sent to the team's lead alone.",
+    "At the request of the team leader's Studio, a copy of the catalog in use here was sent to the team leader alone."
+   ]
+  },
+  {
+   "en": [
+    "The copy of this catalog that went to the team has been withdrawn. What the team's lead has already opened cannot be taken back.",
+    "The copy of this catalog that went to the team has been withdrawn. What the team leader has already opened cannot be taken back."
+   ]
+  },
+  {
+   "en": [
+    "It fell due on {DATE}. Everything works as before until {READONLY}; after that the catalogs on this desk stay as they are, but nothing new passes between this desk and the team until the relay is renewed. The team's lead renews it in Studio; nothing is needed here.",
+    "It fell due on {DATE}. Everything works as before until {READONLY}; after that the catalogs on this desk stay as they are, but nothing new passes between this desk and the team until the relay is renewed. The team leader renews it in Studio."
+   ],
+   "pl": [
+    "Termin odnowienia minął dnia {DATE}. Do dnia {READONLY} wszystko działa jak dotąd; potem katalogi na tym stanowisku zostaną bez zmian, ale do czasu odnowienia nic nowego nie przejdzie już między stanowiskiem a zespołem. Przekaźnik odnawia lider zespołu w Studiu; tutaj nic nie trzeba robić.",
+    "Termin odnowienia minął dnia {DATE}. Do dnia {READONLY} wszystko działa jak dotąd; potem katalogi na tym stanowisku zostaną bez zmian, ale do czasu odnowienia nic nowego nie przejdzie już między stanowiskiem a zespołem. Przekaźnik odnawia lider zespołu w Studiu."
+   ]
+  },
+  {
+   "en": [
+    "The team's lead renews it in Studio.",
+    "The team leader renews it in Studio."
+   ]
+  },
+  {
+   "en": [
+    "The team's lead can start it again from Studio with a licence.",
+    "The team leader can start it again from Studio with a licence."
+   ]
+  },
+  {
+   "en": [
+    "If the team's lead renews the licence, this desk rejoins by itself while it is still in the team; nothing is needed here.",
+    "If the team leader renews the licence, this desk rejoins by itself while it is still in the team."
+   ],
+   "pl": [
+    "Jeśli lider zespołu odnowi licencję, to stanowisko dołączy samo, o ile nadal należy do zespołu; tutaj nic nie trzeba robić.",
+    "Jeśli lider zespołu odnowi licencję, to stanowisko dołączy samo, o ile nadal należy do zespołu."
+   ]
+  },
+  {
+   "en": [
+    "When the team is back on the relay, this desk follows by itself while it is still in the team; nothing is needed here.",
+    "When the team is back on the relay, this desk follows by itself while it is still in the team."
+   ],
+   "pl": [
+    "Gdy zespół wróci na przekaźnik, to stanowisko dołączy samo, o ile nadal należy do zespołu; tutaj nic nie trzeba robić.",
+    "Gdy zespół wróci na przekaźnik, to stanowisko dołączy samo, o ile nadal należy do zespołu."
+   ]
+  },
+  {
+   "en": [
+    "This team's lead key was handed to two different new keys at once, so this desk follows neither.",
+    "This team leader's key was handed to two different new keys at once, so this desk follows neither."
+   ],
+   "pl": [
+    "Klucz lidera tego zespołu przekazano jednocześnie dwóm różnym nowym kluczom, więc stanowisko nie podąża za żadnym z nich.",
+    "Klucz lidera zespołu tego zespołu przekazano jednocześnie dwóm różnym nowym kluczom, więc stanowisko nie podąża za żadnym z nich."
+   ]
+  },
+  {
+   "en": [
+    "The catalogs on it stay as they are. Tell the team's lead about it.",
+    "The catalogs on it stay as they are. Tell the team leader about it."
+   ]
+  },
+  {
+   "en": [
+    "Someone has used this team's old lead key to hand the team to another key as well, so that key is evidently in someone else's hands.",
+    "Someone has used this team's old team leader's key to hand the team to another key as well, so that key is evidently in someone else's hands."
+   ],
+   "pl": [
+    "Ktoś użył starego klucza lidera tego zespołu, by przekazać zespół także innemu kluczowi, więc ten klucz najwyraźniej jest w cudzych rękach.",
+    "Ktoś użył starego klucza lidera zespołu tego zespołu, by przekazać zespół także innemu kluczowi, więc ten klucz najwyraźniej jest w cudzych rękach."
+   ]
+  },
+  {
+   "en": [
+    "This desk stays with the key it already follows, and the catalogs on it stay as they are. Tell the team's lead about it.",
+    "This desk stays with the key it already follows, and the catalogs on it stay as they are. Tell the team leader about it."
+   ]
+  },
+  {
+   "en": [
+    "It sends nothing new to the team, and everything on this computer stays as it is. To join, a new invitation from the team's lead is needed.",
+    "It sends nothing new to the team, and everything on this computer stays as it is. To join, a new invitation from the team leader is needed."
+   ]
+  },
+  {
+   "en": [
+    "Catalog files in {FOLDER} appear here: load one from anywhere else, or put it in the folder."
+   ],
+   "pl": [
+    "Tu pojawią się pliki katalogów z {FOLDER}: wystarczy wczytać plik z innego miejsca albo umieścić go w tym folderze.",
+    "Tu pojawią się pliki katalogów z {FOLDER}: można wczytać plik z innego miejsca albo umieścić go w tym folderze."
+   ]
+  },
+  {
+   "en": [
+    "Commitment: the customer can hold the firm to this.",
+    "Commitment: the firm is bound by this."
+   ],
+   "pl": [
+    "Zobowiązanie: klient może trzymać firmę za słowo.",
+    "Zobowiązanie: firma jest do tego zobowiązana wobec klienta."
+   ]
+  },
+  {
+   "en": [
+    "Change anything and this card follows your own list instead."
+   ],
+   "pl": [
+    "Po każdej zmianie ta karta pójdzie za własną listą.",
+    "Po każdej zmianie ta karta będzie korzystać z własnej listy."
+   ]
+  },
+  {
+   "en": [
+    "Your edits are kept on this computer and go to the team as soon as it can take them. To hand them over now, Export saves them in a catalog file for the team's lead.",
+    "Your edits are kept on this computer and go to the team as soon as it can take them. To hand them over now, Export saves them in a catalog file for the team leader."
+   ]
+  },
+  {
+   "en": [
+    "{NAME} comes from your account: the first name and the first letter of the surname. Replies that sign with your name use it, and the team's lead sees this desk by it. It can be changed here at any time.",
+    "{NAME} comes from your account: the first name and the first letter of the surname. Replies that sign with your name use it, and the team leader sees this desk by it. It can be changed here at any time."
+   ]
+  },
+  {
+   "en": [
+    "{NAME} is the name on your account. Replies that sign with your name use it, and the team's lead sees this desk by it. It can be changed here at any time.",
+    "{NAME} is the name on your account. Replies that sign with your name use it, and the team leader sees this desk by it. It can be changed here at any time."
+   ]
+  },
+  {
+   "en": [
+    "Signing in with Microsoft or Google gives this computer a seat: the team's, where this account is already admitted, or else a trial of fourteen days. A lead's invitation then appears here with one Join. Catalogs open once the seat is here.",
+    "Signing in with Microsoft or Google gives this computer a seat: the team's, where this account is already admitted, or else a trial of fourteen days. A team leader's invitation then appears here with one Join. Catalogs open once the seat is here."
+   ],
+   "pl": [
+    "Zalogowanie kontem Microsoft lub Google daje temu komputerowi miejsce w licencji: w zespole, jeśli to konto jest już do niego przyjęte, a w przeciwnym razie czternastodniowy okres próbny. Zaproszenie od lidera pojawi się wtedy tutaj z jednym przyciskiem Dołącz. Katalogi otwierają się, gdy miejsce już jest.",
+    "Zalogowanie kontem Microsoft lub Google daje temu komputerowi miejsce w licencji: w zespole, jeśli to konto jest już do niego przyjęte, a w przeciwnym razie czternastodniowy okres próbny. Zaproszenie od lidera zespołu pojawi się wtedy tutaj z jednym przyciskiem Dołącz. Katalogi otwierają się, gdy miejsce już jest."
+   ]
+  },
+  {
+   "en": [
+    "Catalogs open here again once {LEAD}, the team's lead, accepts it. Etiuda's own fourteen days ended on {DESK_END}.",
+    "Catalogs open here again once {LEAD}, the team leader, accepts it. Etiuda's own fourteen days ended on {DESK_END}."
+   ]
+  },
+  {
+   "en": [
+    "Catalogs open here again once one of these leads accepts a request: {LEADS}. Etiuda's own fourteen days ended on {DESK_END}.",
+    "Catalogs open here again once one of these team leaders accepts a request: {LEADS}. Etiuda's own fourteen days ended on {DESK_END}."
+   ],
+   "pl": [
+    "Katalogi znów otworzą się tutaj, gdy któryś z tych liderów przyjmie prośbę: {LEADS}. Własne czternaście dni Etiudy skończyły się {DESK_END}.",
+    "Katalogi znów otworzą się tutaj, gdy któryś z tych liderów zespołów przyjmie prośbę: {LEADS}. Własne czternaście dni Etiudy skończyły się {DESK_END}."
+   ]
+  },
+  {
+   "en": [
+    "Day {N} of 14. Etiuda works meanwhile; the requests to join wait for one of these leads: {LEADS}.",
+    "Day {N} of 14. Etiuda works meanwhile; the requests to join wait for one of these team leaders: {LEADS}."
+   ],
+   "pl": [
+    "Dzień {N} z 14. Etiuda w tym czasie działa; prośby o dołączenie czekają na odpowiedź jednego z liderów: {LEADS}.",
+    "Dzień {N} z 14. Etiuda w tym czasie działa; prośby o dołączenie czekają na odpowiedź jednego z liderów zespołów: {LEADS}."
+   ]
+  },
+  {
+   "en": [
+    "Catalogs open here again once the team's lead accepts it. Etiuda's own fourteen days ended on {DESK_END}.",
+    "Catalogs open here again once the team leader accepts it. Etiuda's own fourteen days ended on {DESK_END}."
+   ]
+  },
+  {
+   "en": [
+    "It ended on {DESK_END}. This account's organisation holds an Etiuda licence, so a team's lead can admit this account; buying a licence opens the catalogs again too.",
+    "It ended on {DESK_END}. This account's organisation holds an Etiuda licence, so a team leader can admit this account; buying a licence opens the catalogs again too."
+   ]
+  },
+  {
+   "en": [
+    "Etiuda keeps working on this computer until {DATE}, when its last confirmation runs out, and then stops. A purchase, or a team's lead admitting this account, brings the seat back.",
+    "Etiuda keeps working on this computer until {DATE}, when its last confirmation runs out, and then stops. A purchase, or a team leader admitting this account, brings the seat back."
+   ]
+  },
+  {
+   "en": [
+    "A lead can bring it back with a new invitation to this account's email address: after signing in again, it appears here with one Join. Nothing on this computer is lost meanwhile.",
+    "A team leader can bring it back with a new invitation to this account's email address: after signing in again, it appears here with one Join. Nothing on this computer is lost meanwhile."
+   ],
+   "pl": [
+    "Lider zespołu może je przywrócić nowym zaproszeniem na adres e-mail tego konta: po ponownym zalogowaniu pojawi się tutaj z jednym przyciskiem Dołącz. Do tego czasu nic na tym komputerze nie przepada.",
+    "Lider zespołu może je przywrócić nowym zaproszeniem na adres e-mail tego konta: po ponownym zalogowaniu pojawi się tutaj z jednym przyciskiem Dołącz. Do tego czasu nic na tym komputerze nie zostanie utracone."
+   ]
+  },
+  {
+   "en": [
+    "It stopped on {DATE}: {WHY}. Signing in with an account that has a seat, a purchase, or a team's lead admitting this account starts it again.",
+    "It stopped on {DATE}: {WHY}. Signing in with an account that has a seat, a purchase, or a team leader admitting this account starts it again."
+   ]
+  },
+  {
+   "en": [
+    "Day {N} of 14. The request to join waits for the team's lead, and Etiuda works meanwhile.",
+    "Day {N} of 14. The request to join waits for the team leader, and Etiuda works meanwhile."
+   ]
+  }
+ ],
+ "outside": [
+  {
+   "where": "shell/main.js LINK_FORM",
+   "old": "The team's lead can send a new link, or an invitation to this account's email address.",
+   "new": "The team leader can send a new link, or an invitation to this account's email address."
+  },
+  {
+   "where": "shell/main.js LINK_NO_TEAM, LINK_LONG",
+   "old": "Ask your lead for a new one.",
+   "new": "Ask your team leader for a new one."
+  },
+  {
+   "where": "shell/main.js LINK_KEY, shell/relay/blob.cjs lead-other",
+   "old": "This invitation link does not match its team's lead: it may be damaged or altered, or the team may have a new lead since it was sent. Nothing was used or sent. A new link from the team's lead, or an invitation to this account's email address, works.",
+   "new": "This invitation link does not match its team leader: it may be damaged or altered, or the team may have a new team leader since it was sent. Nothing was used or sent. A new link from the team leader, or an invitation to this account's email address, works."
+  },
+  {
+   "where": "shell/main.js LINK_KEY_PL",
+   "old": "albo zespół ma już innego lidera niż w chwili wysłania",
+   "new": "albo zespół ma już innego lidera zespołu niż w chwili wysłania"
+  },
+  {
+   "where": "shell/main.js POLICY_WORDS.en.lead",
+   "old": "The team lead's key set in Group Policy",
+   "new": "The team leader's key set in Group Policy"
+  },
+  {
+   "where": "shell/main.js relayElsewhere",
+   "old": "If the team moves back, nothing is needed; otherwise a new invitation from the team's lead is.",
+   "new": "Unless the team moves back, a new invitation from the team leader is needed."
+  },
+  {
+   "where": "shell/main.js relayElsewhere (pl)",
+   "old": "Jeśli zespół wróci na poprzedni przekaźnik, nic nie trzeba robić; w przeciwnym razie potrzebne jest nowe zaproszenie od lidera zespołu.",
+   "new": "Jeśli zespół nie wróci na poprzedni przekaźnik, potrzebne jest nowe zaproszenie od lidera zespołu."
+  },
+  {
+   "where": "shell/relay/blob.cjs swept-other-lead",
+   "old": "This team id is kept for its own lead, so",
+   "new": "This team id is kept for its own team leader, so"
+  },
+  {
+   "where": "shell/relay/channel.cjs FORK_SAID.later",
+   "old": "Someone has used this team's old lead key to hand the team to another key as well",
+   "new": "Someone has used this team's old team leader's key to hand the team to another key as well"
+  },
+  {
+   "where": "shell/relay/channel.cjs FORK_SAID.two",
+   "old": "This team's lead key was handed to two different new keys at once",
+   "new": "This team leader's key was handed to two different new keys at once"
+  },
+  {
+   "where": "shell/relay/channel.cjs FORK_SAID, STRANDED_SAID",
+   "old": "the team's lead",
+   "new": "the team leader"
+  },
+  {
+   "where": "shell/installer.nsh RemoveDataLine (en)",
+   "old": "a new invitation from the team's lead. The catalog files stay.",
+   "new": "a new invitation from the team leader. The catalog files stay."
+  },
+  {
+   "where": "shell/license_en.txt",
+   "old": "it learns only the lead's public key,",
+   "new": "it learns only the team leader's public key,"
+  },
+  {
+   "where": "shell/license_pl.txt",
+   "old": "poznaje tylko klucz publiczny lidera, datę",
+   "new": "poznaje tylko klucz publiczny lidera zespołu, datę"
+  }
+ ]
+}

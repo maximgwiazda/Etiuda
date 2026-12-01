@@ -104,7 +104,7 @@ function nextHitHtml(title,q){
 }
 function stampHtml(cls){
   return '<span class="'+cls+'" role="img" aria-label="'+esc(t("Commitment"))+'" title="'
-    +esc(t("Commitment: the customer can hold the firm to this."))+'">'+ICON_STAMP+'</span>';
+    +esc(t("Commitment: the firm is bound by this."))+'">'+ICON_STAMP+'</span>';
 }
 
 /** One per editor open. `card` is the card as the desk holds it (null for a new one), `base` the

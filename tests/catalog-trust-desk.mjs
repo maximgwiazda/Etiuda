@@ -1290,8 +1290,8 @@ async function parent() {
 
     /* 75w1: folder write refused for access/held leaves edits kept on computer */
     /* One line for both since slice 2: a folder team's outbox retries every few seconds, as the relay does (the copywriter, 2026-11-01 02:08). */
-    const FOLDER_KEPT_LINE = "Your edits are kept on this computer and go to the team as soon as it can take them. To hand them over now, Export saves them in a catalog file for the team's lead.";
-    const RELAY_KEPT_LINE = "Your edits are kept on this computer and go to the team as soon as it can take them. To hand them over now, Export saves them in a catalog file for the team's lead.";
+    const FOLDER_KEPT_LINE = "Your edits are kept on this computer and go to the team as soon as it can take them. To hand them over now, Export saves them in a catalog file for the team leader.";
+    const RELAY_KEPT_LINE = "Your edits are kept on this computer and go to the team as soon as it can take them. To hand them over now, Export saves them in a catalog file for the team leader.";
     const stem75 = "lamp-" + sha8(wanted.id);
     const L_w1 = run(lab75, ["holdbranch:" + stem75, "rows"], true, { ownDeskId: ownDesk.id });
     const rows_w1 = L_w1.rows[0] || [];
@@ -1616,7 +1616,7 @@ async function parent() {
     const named76 = open76d.offers[0] || {};
     const fours = crypto.createHash("sha256").update(Buffer.from(pubHex(pair.publicKey), "hex")).digest("hex").slice(0, 16)
       .replace(/(.{4})(?=.)/g, "$1 ");
-    const signerLine = "This file is signed with the key " + fours + ", which is not the team lead's.";
+    const signerLine = "This file is signed with the key " + fours + ", which is not the team leader's.";
     check(named76.shown === true && (named76.signer || []).length === 1 && named76.signer[0] === signerLine
       && open76d.reloaded === true && open76d.heldRev === 1 && open76d.heldId === ID && !(open76d.errors || []).length,
       "76d the same catalog, opened on purpose, is offered and names the key that signed it, and yes loads it: "
@@ -2167,7 +2167,7 @@ async function parent() {
       .replace(/(.{4})(?=.)/g, "$1 ");
     const open78c = run(lab78b, ["wire", "click:catalogs/lamp.ec", "settle", "offer", "yes", "settle"]);
     const o78c = open78c.offers[0] || {};
-    check(o78c.shown === true && same(o78c.signer, ["This file is signed with the key " + forgerFours + ", which is not the team lead's."])
+    check(o78c.shown === true && same(o78c.signer, ["This file is signed with the key " + forgerFours + ", which is not the team leader's."])
       && same(o78c.trust, []) && open78c.reloaded === true && open78c.heldId === ID && open78c.heldAtEnd === V2.V2_SIG_UNKNOWN
       && !errs78(open78c).length,
       "78c that file, opened on purpose, is offered naming the key that signed it as not the lead's and saying nothing else of its signature, loads on yes, and is held as a key this desk does not know: "
@@ -2210,7 +2210,7 @@ async function parent() {
       return lab;
     };
     const bothFilesR17 = [["catalogs/folder-lead.ec", signByR17(atR17(1), pairBR17.privateKey, LBR17.keyId)], ["catalogs/crossed.ec", signByR17(atR17(2), pairAR17.privateKey, LAR17.keyId)]];
-    const LEAD_WORD_R17 = "Signed by the lead";
+    const LEAD_WORD_R17 = "Signed by the team leader";
     /* The Library first, on a fresh desk (a desk that has taken a catalog marks the row it holds by its own state, whichever file it came from), then the boot. */
     const libOf = lab => run(lab, ["library"]);
     const labR17a = twoTeamsR17(bothFilesR17);

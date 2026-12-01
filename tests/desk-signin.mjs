@@ -1001,7 +1001,7 @@ CASES.doorPage = async () => {
     && html.indexOf("relay.example.test") > 0 && html.indexOf(print) > 0 && P.signinDoor(plain).moment === "noteam"
     && d.heading === "A team on this licence" && html.indexOf(">Ask to join</button>") > 0 && html.indexOf(">Join</button>") < 0
     && /\n  "A team on this licence":"Zespół w tej licencji",/.test(L) && /\n  "Ask to join":"Poproś o dołączenie",/.test(L) /* board 1017 moved this: "Join" was no string; it is the invitation's press now, the door's stays Ask to join */
-    && /\n  "This licence has a team on the relay\. If the team's lead has admitted this account before, asking to join lets this computer in once the lead's Studio sees the request; otherwise the lead can send an invitation\.":"[^"]+",/.test(L)
+    && /\n  "This licence has a team on the relay\. If the team leader has admitted this account before, asking to join admits this computer once the team leader's Studio sees the request; otherwise the team leader can send an invitation\.":"[^"]+",/.test(L)
     /* No placeholder left on the door's own lines; another feature's (the sign-in lab's "Lab") is not this case's. */
     && !PAGE.split("\n").some(l => /placeholder: Claudette/.test(l) && !/^const SIGNIN_NAMES=/.test(l.trim())) && /signinDoorsHtml\(v\.doors\)/.test(SETTINGS) && /signinDoor: \(n\) => ipcRenderer\.invoke\("etiuda:signin-door", n\)/.test(PRELOAD)
     && /if\(act==="door"\)\{[\s\S]{0,200}signinCall\("signinDoor", n\)/.test(PAGE);
@@ -1265,10 +1265,10 @@ CASES.pageAskLead = async () => {
   try { pl = P.signinPanelHtml(P.signinDoor(view({ signedIn: "microsoft", code: CODE, seat: "held", deskOnly: true, askLead: true, trialUntil: until }))); }
   finally { storage.lsSet("eUiLang", "en"); }
   return !!running && running.moment === "asklead" && !("code" in running) && running.acts.map(a => a.act).join() === "check,account"
-    && html.indexOf("Etiuda licence seats the people its leads add.") > 0 && html.indexOf("The team&#39;s lead invites this account by its email address") > 0 /* board 1017 moved this: it once said give the lead the code */
+    && html.indexOf("Etiuda licence seats the people its team leaders add.") > 0 && html.indexOf("The team leader invites this account by its email address") > 0 /* board 1017 moved this: it once said give the lead the code */
     && /<p class="sgn-say sgn-own"><b>This account&#39;s own trial is running\.<\/b><span>Fourteen days, until 27 Nov, on up to three computers\./.test(html)
     && html.indexOf('sgn-own"') > html.indexOf("data-signin-act") && !!had && had.moment === "asklead" && hadHtml.indexOf("sgn-own") < 0
-    && pl.indexOf("Licencja Etiudy tej organizacji daje miejsce osobom, które dodają jej liderzy.") > 0 && pl.indexOf("Trwa własny okres próbny tego konta.") > 0 && pl.indexOf("do 27 lis") > 0
+    && pl.indexOf("Licencja Etiudy tej organizacji daje miejsce osobom, które dodają jej liderzy zespołów.") > 0 && pl.indexOf("Trwa własny okres próbny tego konta.") > 0 && pl.indexOf("do 27 lis") > 0
     && P.signinDoor(view({ signedIn: "microsoft", code: CODE, seat: "held", deskOnly: true })).moment === "noteam";
 };
 /* Finding 6: signin.json keeps askLead across a restart, with a desk-only trial cert and with no cert; absent reads false. */
@@ -2200,13 +2200,13 @@ CASES.stagingCmd = () => {
    signed in and renews quietly, and the door and Account say so in the copywriter's words; an older service's 409 "full" as before ---- */
 /* Board 1017 moved the second lines, which once said the team's lead sees this account's sign-in code among those who have signed in. */
 const WAIT_EN = ["No seat is free on the organisation's licence just now.",
-  "The sign-in worked. This computer takes a seat by itself as soon as one is free; nothing is needed here."];
+  "Signed in. This computer takes a seat by itself as soon as one is free."];
 const WAIT_TEAM_EN = ["Ada's team has no free seat just now.",
-  "The sign-in worked. This computer takes a seat by itself as soon as one is free; nothing is needed here. The team's lead: Ada."];
+  "Signed in. This computer takes a seat by itself as soon as one is free. The team leader: Ada."];
 const WAIT_PL = ["W licencji organizacji nie ma teraz wolnego miejsca.",
-  "Logowanie się powiodło. Ten komputer sam zajmie miejsce, gdy tylko któreś się zwolni; tutaj nie trzeba nic robić."];
+  "Logowanie się powiodło. Ten komputer sam zajmie miejsce, gdy tylko któreś się zwolni."];
 const WAIT_TEAM_PL = ["Ada's team nie ma teraz wolnego miejsca.",
-  "Logowanie się powiodło. Ten komputer sam zajmie miejsce, gdy tylko któreś się zwolni; tutaj nie trzeba nic robić. Lider zespołu: Ada."];
+  "Logowanie się powiodło. Ten komputer sam zajmie miejsce, gdy tylko któreś się zwolni. Lider zespołu: Ada."];
 /* The answer read and settled: "waiting" is a wait, kept as the said reason with the refresh token, asking nobody; an answer of none
    without it stays no licence; the certificate that follows ends the wait; a 409 "full" reads and settles as before. */
 CASES.waitRead = s => {
@@ -2263,7 +2263,7 @@ CASES.waitPage = async (s, page) => {
   return wait.moment === "noseat" && same(wait.say, WAIT_EN) && wait.acts[0].act === "check" && full.moment === "noseat" && same(full.say, WAIT_EN)
     && none.moment === "nolicence" && teamSay.every(x => same(x, WAIT_TEAM_EN)) && same(pl, WAIT_PL) && same(plTeam, WAIT_TEAM_PL)
     /* Account's first tile says the wait in the copywriter's Account words (was: WAIT_EN's two sentences, as the door's moment says them) */
-    && (page ? true : acct.indexOf("The sign-in worked. This account comes in by itself as soon as a place on the licence is free.") >= 0 && acct.indexOf("No Etiuda licence has a seat") < 0)
+    && (page ? true : acct.indexOf("Signed in. This account comes in by itself as soon as a place on the licence is free.") >= 0 && acct.indexOf("No Etiuda licence has a seat") < 0)
     && !/has no free seat\."|can free a seat or add one/.test(L + PAGE + SETTINGS);
 };
 
@@ -2364,7 +2364,7 @@ CASES.saidCleared = async (s, swap) => {
 /* ---- no refresh token or an unopened sub asks for sign-in again (ds20): Google asks offline, and Check now / daily renewal
    set ask: true with the copywriter's words instead of doing nothing or failing as signin-unbound ---- */
 const ASK_EN = ["This computer could not renew its sign-in by itself.", "Signing in again renews it."];
-const ASK_PL = ["Ten komputer nie zdołał sam odnowić logowania.", "Wystarczy zalogować się ponownie."];
+const ASK_PL = ["Ten komputer nie zdołał sam odnowić logowania.", "Ponowne zalogowanie je odnowi."];
 CASES.renewAsk = async (s, swap) => {
   const sec = typeof swap === "string" ? s : s;
   const gUrl = new URL(sec.signinAuthorize(G, 50000, DESK_KEY).url);
@@ -2800,7 +2800,7 @@ CASES.orgKept = async (s, swap) => {
    computer stays signed in. The signout taken and the service then unreached for the new account: signed out, said as its own moment.
    Where no signout is sent (a harness start), the new account's signin/desk is the first call: unreached, the desk stays as it was. */
 const SWITCH_OUT_LINE_EN = "This computer is now signed out of the account it had. Signing in, with either account, works once the sign-in service answers, and nothing on this desk is lost meanwhile.";
-const SWITCH_OUT_LINE_PL = "Ten komputer jest teraz wylogowany z konta, którego używał. Logowanie dowolnym z tych kont będzie możliwe, gdy usługa logowania odpowie, a do tego czasu nic na tym stanowisku nie ginie.";
+const SWITCH_OUT_LINE_PL = "Ten komputer jest teraz wylogowany z konta, którego używał. Logowanie dowolnym z tych kont będzie możliwe, gdy usługa logowania odpowie, a do tego czasu nic na tym stanowisku nie zostanie utracone.";
 const SWITCH_UNMADE_REASON_EN = "The sign-in service did not confirm the change of account.";
 const SWITCH_UNMADE_REASON_PL = "Usługa logowania nie potwierdziła zmiany konta.";
 CASES.switchUnanswered = async (s, swap) => {
@@ -3075,10 +3075,10 @@ CASES.testServiceAsar = async (s0, swap) => {
 /* A DESK-ONLY LICENCE (Max's test of 2026-11-13; Claude alpha, 03:31): its certificate says so in a signed field, and a desk holding
    one with no team is told it works without a team, in the copywriter's pair, instead of being told to wait for a lead. An older
    certificate, without the field, reads as not desk-only. */
-const DESK_ONLY_EN = ["Working without a team", "This computer has its seat, and Etiuda works with its own catalog. Nothing else is needed."];
-const DESK_ONLY_PL = ["Praca bez zespołu", "Ten komputer ma swoje miejsce w licencji, a Etiuda działa na własnym katalogu. Nic więcej nie trzeba."];
+const DESK_ONLY_EN = ["Working without a team", "This computer has its seat, and Etiuda works with its own catalog."];
+const DESK_ONLY_PL = ["Praca bez zespołu", "Ten komputer ma swoje miejsce w licencji, a Etiuda działa na własnym katalogu."];
 /* Board 1017 moved this line, which once said a lead admits it by the code below. */
-const NO_TEAM_LINE = "No team has admitted this account yet. A lead can invite it by its email address or send a link; the invitation then appears here with one Join.";
+const NO_TEAM_LINE = "No team has admitted this account yet. A team leader can invite it by its email address or send a link; the invitation then appears here with one Join.";
 /* The shell's signinView over `held`, the rest stood in. */
 function viewOver(held, relaySeat) {
   const text = decl(MAIN, "function signinView(");
@@ -3116,7 +3116,7 @@ CASES.deskOnlyPage = async (s, page) => {
     && !!pl && pl.heading === DESK_ONLY_PL[0] && pl.line === DESK_ONLY_PL[1]
     /* Account's Team tile says it (was: the title "Working without a team" over its line, and NO_TEAM_LINE where there is no team) */
     && (page ? true : acct.indexOf(DESK_ONLY_EN[1]) >= 0 && acct.indexOf(NO_TEAM_LINE) < 0 && acctPlain.indexOf(NO_TEAM_LINE) < 0
-      && acctPlain.indexOf("A lead can invite this account by its email address; the invitation shows here.") >= 0 && acct.indexOf("A lead can invite this account") < 0);
+      && acctPlain.indexOf("A team leader can invite this account by its email address; the invitation shows here.") >= 0 && acct.indexOf("A team leader can invite this account") < 0);
 };
 /* The root the shipped desk checks against is the vendor's, the relay's ROOT_PUB, and the check names it. */
 CASES.certRoot = () => {
@@ -5700,9 +5700,9 @@ CASES.browserDoor = async (s, swap) => {
    grace for a seat that still stands, never against a lead who freed it or withdrew its person. The service's answer to that renewal is
    its own "signin" (tests/signin-answers.json: "a renewal of a seat its lead freed"); every other answer keeps the certificate as before. */
 const FREED_EN = ["This account's seat on the team has been taken back.",
-  "A lead can bring it back with a new invitation to this account's email address: after signing in again, it appears here with one Join. Nothing on this computer is lost meanwhile."];
+  "A team leader can bring it back with a new invitation to this account's email address: after signing in again, it appears here with one Join. Nothing on this computer is lost meanwhile."];
 const FREED_PL = ["Miejsce tego konta w zespole zostało odebrane.",
-  "Lider zespołu może je przywrócić nowym zaproszeniem na adres e-mail tego konta: po ponownym zalogowaniu pojawi się tutaj z jednym przyciskiem Dołącz. Do tego czasu nic na tym komputerze nie przepada."];
+  "Lider zespołu może je przywrócić nowym zaproszeniem na adres e-mail tego konta: po ponownym zalogowaniu pojawi się tutaj z jednym przyciskiem Dołącz. Do tego czasu nic na tym komputerze nie zostanie utracone."];
 const FREED_TEAM = { on: "team", ends: NOW + 99 * DAY_MS, lead: "Ada" };
 /* The freed answer, read as the service gives it, sets the certificate and its doors aside and stamps `freed` with the desk's time, at a
    settle and at a quiet renewal alike: the desk works no more, the view says so, the file keeps the mark and no certificate, and the
@@ -6604,7 +6604,7 @@ if (!PLANTS_OFF) {
     "const got = token ? await signinRenew(io, p, deskKey, token, held.seed, sub, now) : { ok: false, reason: \"signin-ask\" };"], "renewAsk");
   await plantWire("dsp90", ["  if (!sealsForReal(safeStorage, process.platform)) { signinSaid = \"signin-keyring\"; tellSignin(); return signinView(); } /* plant:signin-keyring */\n",
     ""], "noKeyring");
-  await plantPage("dsp119", ["    line:v.deskOnly ? t(\"This computer has its seat, and Etiuda works with its own catalog. Nothing else is needed.\") /* plant:panel-desk-only */",
+  await plantPage("dsp119", ["    line:v.deskOnly ? t(\"This computer has its seat, and Etiuda works with its own catalog.\") /* plant:panel-desk-only */",
     "    line:false ? \"\""], "deskOnlyPage");
   /* The page the browser lands on (ds24). */
   await plant("dsp129", ["mark(\"m\") + \"<div class=\\\"hd\\\">\"", "mark(\"m\").replace(\"<use href=\\\"#m\\\"/>\", SIGNIN_LANDING_MARK) + \"<div class=\\\"hd\\\">\""], "landMark");

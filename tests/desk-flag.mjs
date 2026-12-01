@@ -12,7 +12,7 @@
  *   f3  Enter with a note keeps the note and closes; Esc, Done and a press elsewhere close and leave the flag; Take it back
  *       removes it; a note refused keeps the bubble and the typed text; the card's own button pressed while its bubble
  *       stands (pointer, Enter) closes the bubble and keeps the flag
- *   f4  sent: the button lit, the mark "With the lead" 22 high, radius 7, 10 after the name, unselectable, whole beside a long
+ *   f4  sent: the button lit, the mark "With the team leader" 22 high, radius 7, 10 after the name, unselectable, whole beside a long
  *       name that gives way; a card kept across an intent pick files its badge after the mark (the pool's own check); a
  *       click on the lit button takes the flag back
  *   f5  answered, each outcome: kept and changed say so in the mark and the bubble, and once opened the mark and the lit
@@ -60,15 +60,15 @@ const at = argv.indexOf("--engine");
 const ENGINE = at >= 0 ? path.resolve(argv[at + 1]) : E.ENGINE_PATH;
 
 const WORDS = {
-  en: { button: "This looks wrong", title: "Sent to the lead",
-    line: "The lead will see it in Studio, and the answer comes with the team's next edition. If you know what is wrong, add it here; it is fine not to know.",
-    hint: "What looks wrong (optional), then Enter", back: "Take it back", done: "Done", sent: "With the lead", answered: "Answered",
-    answerTitle: "The lead has answered", kept: "Left as it is.", changed: "The card has been mended.",
+  en: { button: "This looks wrong", title: "Sent to the team leader",
+    line: "The team leader will see it in Studio, and the answer comes with the team's next edition. If you know what is wrong, add it here.",
+    hint: "What looks wrong (optional), then Enter", back: "Take it back", done: "Done", sent: "With the team leader", answered: "Answered",
+    answerTitle: "The team leader has answered", kept: "Left as it is.", changed: "The card has been corrected.",
     tooLong: "The note can be up to 500 characters long.", control: "The note holds a character it cannot keep, such as a line break or a tab.",
-    full: "This desk has already sent as many flags on this catalog as it can, so this one was not sent. Room comes back as the lead answers." },
+    full: "This desk has already sent as many flags on this catalog as it can, so this one was not sent. Room comes back as the team leader answers." },
   pl: { button: "Coś się nie zgadza", title: "Przekazano liderowi zespołu",
-    line: "Lider zespołu zobaczy to w Studio, a odpowiedź przyjdzie z następnym wydaniem zespołu. Jeśli wiadomo, co się nie zgadza, można to tu dopisać; nie trzeba tego wiedzieć.",
-    hint: "Co się nie zgadza (nieobowiązkowo), potem Enter", back: "Wycofaj", done: "Gotowe", sent: "U lidera", answered: "Jest odpowiedź",
+    line: "Lider zespołu zobaczy to w Studio, a odpowiedź przyjdzie z następnym wydaniem zespołu. Jeśli wiadomo, co się nie zgadza, można to tu dopisać.",
+    hint: "Co się nie zgadza (nieobowiązkowo), potem Enter", back: "Wycofaj", done: "Gotowe", sent: "U lidera zespołu", answered: "Jest odpowiedź",
     answerTitle: "Jest odpowiedź lidera zespołu", kept: "Bez zmian.", changed: "Kartę poprawiono.",
     tooLong: "Notatka może mieć najwyżej 500 znaków.", control: "Notatka zawiera znak, którego nie może zachować, na przykład podział wiersza lub tabulator.",
     full: "To stanowisko wysłało już tyle zgłoszeń do tego katalogu, ile może, więc tego nie wysłano. Miejsce zwalnia się, gdy lider zespołu odpowiada." },
@@ -711,7 +711,7 @@ try {
     }
     check(!!u6 && !!red6 && !red6.bubble, "plant:flag-full-silent the 101st press with no bubble turns f9 red", { located: !!u6, red6 });
     const u7 = plant("plant-full-done",
-      /(Room comes back as the lead answers\."\)\)\s*\+\s*)["']<\/p><div class="tour-actions"><button type="button" class="btn primary" data-flag="done">["']\s*\+\s*esc\(t\("Done"\)\)\s*\+\s*["']<\/button><\/div>["']/,
+      /(Room comes back as the team leader answers\."\)\)\s*\+\s*)["']<\/p><div class="tour-actions"><button type="button" class="btn primary" data-flag="done">["']\s*\+\s*esc\(t\("Done"\)\)\s*\+\s*["']<\/button><\/div>["']/,
       '$1"</p>"');
     let red7 = null;
     if (u7) {

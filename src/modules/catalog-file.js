@@ -761,8 +761,8 @@ function placeDeskMark(el){
 }
 /* The two cases, each one sentence the string table holds. The first sentence is the bold lead. */
 function deskMarkSentence(kind){
-  if(kind==="evaluation") return t("Evaluation copy, published without a licence. Everything works as usual; the team's lead can replace it with an edition published under a licence.");
-  if(kind==="newer") return t("Published by a version of Studio newer than its licence covers. Everything works as usual; the team's lead can replace it with an edition the licence covers.");
+  if(kind==="evaluation") return t("Evaluation copy, published without a licence. Everything works as usual; the team leader can replace it with an edition published under a licence.");
+  if(kind==="newer") return t("Published by a version of Studio newer than its licence covers. Everything works as usual; the team leader can replace it with an edition the licence covers.");
   return "";
 }
 function showDeskMark(sentence){

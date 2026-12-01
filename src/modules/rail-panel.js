@@ -523,7 +523,7 @@ function toggleRailLock(){
     ? (railWanted() ? "Intent panel locked - open, and fixed width"
                     : "Intent panel locked off - hold Ctrl to show it")
     : (railWanted() ? "Intent panel unlocked - may auto-hide, width draggable"
-                    : "Intent panel unlocked - hover the left edge to peek"));
+                    : "Intent panel unlocked - hover the left edge to show it"));
 }
 function syncRailPinBtn(){
   const btn=$("#railPinBtn");

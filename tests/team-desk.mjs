@@ -730,8 +730,8 @@ try {
      look, proves that key is in someone else's hands. The legs run whole on the product, and the one plant (14ce) on a copy of
      src/modules/team-join.js with its guarding line removed; the product file is never written. */
   {
-    const FORK_LATER = "Someone has used this team's old lead key to hand the team to another key as well";
-    const FORK_TWO = "This team's lead key was handed to two different new keys at once";
+    const FORK_LATER = "Someone has used this team's old team leader's key to hand the team to another key as well";
+    const FORK_TWO = "This team leader's key was handed to two different new keys at once";
     let forkN = 0;
     /* A folder team led by key 0, a desk admitted to it under that key, and keys 1 to 3. */
     async function forkWorld(plant) {
@@ -788,8 +788,8 @@ try {
       const textOf = e => (e.textContent || "") + (e.children || []).map(textOf).join("");
       const pause = ms => new Promise(r => setTimeout(r, ms));
       const was = { document: globalThis.document, host: window.E_HOST, add: globalThis.addEventListener, remove: globalThis.removeEventListener };
-      const LATER_EN = "Someone has used this team's old lead key to hand the team to another key as well, so that key is evidently in someone else's hands. This desk stays with the key it already follows, and the catalogs on it stay as they are. Tell the team's lead about it.";
-      const TWO_PL = "Klucz lidera tego zespołu przekazano jednocześnie dwóm różnym nowym kluczom, więc stanowisko nie podąża za żadnym z nich. Katalogi na nim zostają bez zmian. Proszę powiedzieć o tym liderowi zespołu.";
+      const LATER_EN = "Someone has used this team's old team leader's key to hand the team to another key as well, so that key is evidently in someone else's hands. This desk stays with the key it already follows, and the catalogs on it stay as they are. Tell the team leader about it.";
+      const TWO_PL = "Klucz lidera zespołu tego zespołu przekazano jednocześnie dwóm różnym nowym kluczom, więc stanowisko nie podąża za żadnym z nich. Katalogi na nim zostają bez zmian. Proszę powiedzieć o tym liderowi zespołu.";
       const T = "t-" + crypto.randomBytes(4).toString("hex");
       const keyN = n => crypto.createHash("sha256").update("fork " + n).digest("hex");
       const asked = [];
@@ -916,7 +916,7 @@ try {
         globalThis.addEventListener = was.add;
         globalThis.removeEventListener = was.remove;
       }
-      const STRANDED_EN = "While this desk was switched off, the team moved to a new key and its keys were secured anew, so this desk cannot open what comes next. It sends nothing new to the team, and everything on this computer stays as it is. To join, a new invitation from the team's lead is needed.";
+      const STRANDED_EN = "While this desk was switched off, the team moved to a new key and its keys were secured anew, so this desk cannot open what comes next. It sends nothing new to the team, and everything on this computer stays as it is. To join, a new invitation from the team leader is needed.";
       const STRANDED_PL = "Gdy to stanowisko było wyłączone, zespół przeszedł pod nowy klucz, a jego klucze zabezpieczono od nowa, więc stanowisko nie otworzy tego, co przychodzi teraz. Nie wysyła niczego nowego do zespołu, a wszystko na tym komputerze zostaje bez zmian. Aby dołączyć, potrzebne jest nowe zaproszenie od lidera zespołu.";
       const seenAsks = asked.filter(a => a[0] === "stranded-seen");
       check(shown.en === STRANDED_EN && shown.gone === true && shown.pl === STRANDED_PL && seenAsks.length === 1 && seenAsks[0][1] === T

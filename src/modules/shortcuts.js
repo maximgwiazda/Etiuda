@@ -121,7 +121,7 @@ const SC_DEFS=[
   {id:"undo",label:"Undo",hint:"Take back what was just done, while its Undo button is on screen",
     def:{code:"KeyZ",key:"z",ctrl:1,alt:0,shift:0,meta:0},inField:1,fixed:1},
   {id:"escape",label:"Escape / clear",
-    hint:"Sheds one thing per press: panels, then search, then intents, then all tabs",
+    hint:"Closes or clears one thing per press: panels, then search, then intents, then all tabs",
     def:{code:"Escape",key:"Escape",ctrl:0,alt:0,shift:0,meta:0},inField:1,fixed:1}
 ];
 function emptyChord(){ return {code:"",key:"",ctrl:0,alt:0,shift:0,meta:0}; }

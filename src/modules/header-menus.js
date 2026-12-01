@@ -325,7 +325,7 @@ function syncSettingsMenu(){
     pillsBtn.title = pillsWanted()
       ? (pillsLocked()
         ? t("Hide the category bar, which is locked fully expanded when shown")
-        : t("Hide the category bar; {KEY} peeks while it is hidden").replace("{KEY}",hold))
+        : t("Hide the category bar; {KEY} shows it while it is hidden").replace("{KEY}",hold))
       : t("Show the category bar under the header.");
   }
   if(railBtn){
@@ -333,8 +333,8 @@ function syncSettingsMenu(){
     railBtn.title = t(railWanted()
       ? (railLocked()
         ? "Panel is locked open (always docked). Hide turns it off entirely."
-        : "Prefer showing the intent panel when the window is wide. On narrow windows it auto-hides; hover the left edge or hold Ctrl to peek. Use the lock at the top of the panel, or Settings, to keep it open.")
-      : "Intent panel off. Hold Ctrl to peek the intent list as an overlay.");
+        : "Prefer showing the intent panel when the window is wide. On narrow windows it auto-hides; hover the left edge or hold Ctrl to show it. Use the lock at the top of the panel, or Settings, to keep it open.")
+      : "Intent panel off. Hold Ctrl to show the intent list as an overlay.");
   }
   syncRailPinBtn();
 }

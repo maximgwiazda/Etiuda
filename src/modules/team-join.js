@@ -282,18 +282,18 @@ function lapseWords(l){
   const kept=s=>l.swept===null?"":t(s).split("{DATE}").join(day(l.swept));
   const stay=t("The catalogs on this desk stay as they are and work as before.");
   if(l.step==="grace") return {title:t("The team's relay is due for renewal"),
-    body:t("It fell due on {DATE}. Everything works as before until {READONLY}; after that the catalogs on this desk stay as they are, but nothing new passes between this desk and the team until the relay is renewed. The team's lead renews it in Studio; nothing is needed here.")
+    body:t("It fell due on {DATE}. Everything works as before until {READONLY}; after that the catalogs on this desk stay as they are, but nothing new passes between this desk and the team until the relay is renewed. The team leader renews it in Studio.")
       .split("{DATE}").join(day(l.until)).split("{READONLY}").join(day(l.readOnly))};
   if(l.step==="read-only") return {title:t("The team's relay is read-only until renewed"),
     body:[t("The catalogs on this desk stay as they are and work as before; nothing new passes between this desk and the team."),
-      kept("The relay keeps the team's copy until {DATE}."), t("The team's lead renews it in Studio.")].filter(Boolean).join(" ")};
+      kept("The relay keeps the team's copy until {DATE}."), t("The team leader renews it in Studio.")].filter(Boolean).join(" ")};
   if(l.step==="lapsed") return {title:t("The team's relay has stopped"),
     body:[t("The licence or trial it came with has ended."), stay, kept("The relay keeps the team's copy until {DATE}."),
-      t("The team's lead can start it again from Studio with a licence.")].filter(Boolean).join(" ")};
+      t("The team leader can start it again from Studio with a licence.")].filter(Boolean).join(" ")};
   if(l.step==="unknown") return {title:t("The relay does not know the team just now"), /* plant:lapse-unknown-words */
     body:[t("The catalogs on this desk stay as they are and work as before; nothing new arrives through the relay. Either the relay cleared the team's copy after its licence ended, or the team has not reached the relay yet."),
-      t("When the team is back on the relay, this desk follows by itself while it is still in the team; nothing is needed here.")].join(" ")};
-  return {title:t("The relay no longer holds the team's copy"), body:[stay, t("If the team's lead renews the licence, this desk rejoins by itself while it is still in the team; nothing is needed here.")].join(" ")};
+      t("When the team is back on the relay, this desk follows by itself while it is still in the team.")].join(" ")};
+  return {title:t("The relay no longer holds the team's copy"), body:[stay, t("If the team leader renews the licence, this desk rejoins by itself while it is still in the team.")].join(" ")};
 }
 /* The team's row in Settings says the title, for as long as the step lasts. */
 function lapseNote(l){ return lapseWords(l).title; }
@@ -332,10 +332,10 @@ function forkKept(v){
   return o;
 }
 function forkWords(kind){
-  if(kind==="two") return {title:t("This team's lead key was handed to two different new keys at once, so this desk follows neither."),
-    body:t("The catalogs on it stay as they are. Tell the team's lead about it.")};
-  return {title:t("Someone has used this team's old lead key to hand the team to another key as well, so that key is evidently in someone else's hands."),
-    body:t("This desk stays with the key it already follows, and the catalogs on it stay as they are. Tell the team's lead about it.")};
+  if(kind==="two") return {title:t("This team leader's key was handed to two different new keys at once, so this desk follows neither."),
+    body:t("The catalogs on it stay as they are. Tell the team leader about it.")};
+  return {title:t("Someone has used this team's old team leader's key to hand the team to another key as well, so that key is evidently in someone else's hands."),
+    body:t("This desk stays with the key it already follows, and the catalogs on it stay as they are. Tell the team leader about it.")};
 }
 let forkUp="";
 const forkDismissed=new Set();
@@ -374,7 +374,7 @@ function syncStrandedNotice(){
   strandedUp=want;
   if(!l) return;
   eNotice("eTeamStranded", t("While this desk was switched off, the team moved to a new key and its keys were secured anew, so this desk cannot open what comes next."),
-    t("It sends nothing new to the team, and everything on this computer stays as it is. To join, a new invitation from the team's lead is needed."), ()=>{
+    t("It sends nothing new to the team, and everything on this computer stays as it is. To join, a new invitation from the team leader is needed."), ()=>{
       strandedDismissed.add(want);
       if(strandedUp===want) strandedUp="";
       joinAsk("stranded-seen", want);
@@ -395,7 +395,7 @@ function syncRelayRemoved(){
   if(!l) return;
   eNotice("eTeamRemoved", t("This team no longer includes this desk."),
     /* Claudette's words, 2026-10-27 01:23. */
-    t("The catalogs on this desk stay as they are. A new invitation from the team's lead lets it in again."), ()=>{
+    t("The catalogs on this desk stay as they are. A new invitation from the team leader admits it again."), ()=>{
       relayGoneDismissed.add(want);
       if(relayGoneUp===want) relayGoneUp="";
     });
@@ -403,7 +403,7 @@ function syncRelayRemoved(){
 /* The team's file names a relay this build does not use: the copywriter's two sentences, {TEAM} as the row names the team. */
 function relayElsewhereWords(l){
   const team=teamTitle(l); /* plant:elsewhere-words-name */
-  return {lead:t("The team file of {TEAM} names a relay this Etiuda does not use, so this desk does not follow it: it keeps its team, its catalog and its connection as they were, and sends nothing there.").split("{TEAM}").join(team), body:t("If the team moves back, nothing is needed; otherwise a new invitation from the team's lead is.")};
+  return {lead:t("The team file of {TEAM} names a relay this Etiuda does not use, so this desk does not follow it: it keeps its team, its catalog and its connection as they were, and sends nothing there.").split("{TEAM}").join(team), body:t("Unless the team moves back, a new invitation from the team leader is needed.")};
 }
 /* The team's row in Settings says both, for as long as the file names that relay. */
 function relayElsewhereNote(l){ const w=relayElsewhereWords(l); return w.lead+" "+w.body; }
@@ -411,7 +411,7 @@ function relayElsewhereNote(l){ const w=relayElsewhereWords(l); return w.lead+" 
    the team. */
 function folderHeldNote(l){
   const team=teamTitle(l); /* plant:folder-held-name */
-  return t("{TEAM} worked through a shared folder, which Etiuda no longer follows: its catalog stays on this computer as it is, and a new invitation from the team's lead brings the team back.").split("{TEAM}").join(team);
+  return t("{TEAM} worked through a shared folder, which Etiuda no longer follows: its catalog stays on this computer as it is, and a new invitation from the team leader brings the team back.").split("{TEAM}").join(team);
 }
 /* And a notice once a run, as the relay's below: Dismiss takes it down for that run; the row still says it. */
 let folderHeldUp="";
@@ -547,7 +547,7 @@ function joinTook(v,changed){
   return joinNow;
 }
 function noteCatalogCopy(m){
-  toast(m && m.lead===true ? "At the request of the team lead's Studio, a copy of the catalog in use here was sent to the team's lead alone." : "At the request of the team lead's Studio, a copy of the catalog in use here was sent to the team.");
+  toast(m && m.lead===true ? "At the request of the team leader's Studio, a copy of the catalog in use here was sent to the team leader alone." : "At the request of the team leader's Studio, a copy of the catalog in use here was sent to the team.");
 }
 function wireTeamJoin(gate){
   if(gate!==undefined) joinGate=(gate && typeof gate.holds==="function") ? gate : null;
@@ -584,14 +584,14 @@ function clearJoinAsk(){
 /* THE CONFIRM, the copywriter's words: three lines of what the lead will see, and the whole statement one press away, every
    clause a member was told before joining. An invitation to the account's address adds the told notice's last sentence. */
 function joinSeeLines(){
-  return [t("Every catalog this desk uses, its content and changes; the lead may copy them"),
+  return [t("Every catalog this desk uses, its content and changes; the team leader may copy them"),
     t("This desk by name, with its counts, in the team's totals"), t("Nothing of a catalog marked Private, not even that it is used")];
 }
 function joinFullStatement(lead,email){
-  const out=[t("{LEAD} sees every catalog this desk uses, its content included, and this desk's changes to it: personal catalogs as well as team catalogs.").split("{LEAD}").join(lead||t("The team's lead")),
-    t("The lead's Studio can take a copy of any of them at any time, without asking here. A copy of a team catalog is sealed for the team; a copy of a personal one is sealed for the lead alone."),
-    t("A personal catalog marked Private shows the lead nothing, not even that it is used. A catalog is marked Private in the Library, under Catalog & data."),
-    t("The lead's Studio lists this desk by name, unless the organisation turns names off, with the catalog and edition in use (unless it is Private) and the period counted, and goes on listing it if it falls quiet. This desk's counts go to the lead sealed, none from a Private catalog, and Studio adds them to the team's totals.")];
+  const out=[t("{LEAD} sees every catalog this desk uses, its content included, and this desk's changes to it: personal catalogs as well as team catalogs.").split("{LEAD}").join(lead||t("The team leader")),
+    t("The team leader's Studio can take a copy of any of them at any time, without asking here. A copy of a team catalog is sealed for the team; a copy of a personal one is sealed for the team leader alone."),
+    t("A personal catalog marked Private shows the team leader nothing, not even that it is used. A catalog is marked Private in the Library, under Catalog & data."),
+    t("The team leader's Studio lists this desk by name, unless the organisation turns names off, with the catalog and edition in use (unless it is Private) and the period counted, and goes on listing it if it stops reporting. This desk's counts go to the team leader sealed, none from a Private catalog, and Studio adds them to the team's totals.")];
   if(email) out.push(t("Nothing of this desk's personal catalogs has been sent yet.")); /* plant:confirm-email-sent */
   return out;
 }
@@ -611,8 +611,8 @@ function leaveFirstWords(o,team){
   const title=oldName && team ? t("Leave {OLD} and join {TEAM}?").split("{OLD}").join(oldName).split("{TEAM}").join(team)
     : old ? t("Leave {NAME}'s team and join this team?").split("{NAME}").join(old) : t("Leave this desk's team and join this one?");
   const line=oldName ? t("This desk is on {OLD}, and is on one team at a time, so it leaves {OLD} first.").split("{OLD}").join(oldName)
-    : old ? t("This desk is on {NAME}'s team, and keeps to one team at a time. It leaves that team first, then joins {LEAD}'s team.").split("{NAME}").join(old).split("{LEAD}").join(o.lead||t("the lead"))
-    : t("This desk is on another team, and keeps to one team at a time. It leaves that team first, then joins {LEAD}'s team.").split("{LEAD}").join(o.lead||t("the lead"));
+    : old ? t("This desk is on {NAME}'s team, and keeps to one team at a time. It leaves that team first, then joins {LEAD}'s team.").split("{NAME}").join(old).split("{LEAD}").join(o.lead||t("the team leader"))
+    : t("This desk is on another team, and keeps to one team at a time. It leaves that team first, then joins {LEAD}'s team.").split("{LEAD}").join(o.lead||t("the team leader"));
   return {title:title, line:line};
 }
 /* The confirm's parts for a link (`relay`, the host) or an invitation to the account's address (`email`, `until` as the row says it). */
@@ -623,15 +623,15 @@ function joinConfirmParts(o){
   let line="", acts=[["back",t("Cancel")],["invite",t("Join this team"),false,"primary"]];
   if(o.onTeam){ const lf=leaveFirstWords(o,team); title=lf.title; line=lf.line; acts=[["back",t("Cancel")],["invite-leave",t("Leave and join"),false,"primary"]]; } /* plant:one-team-confirm */
   return {confirm:true, title:title, line:line, initial:lead ? Array.from(lead)[0].toUpperCase() : "",
-    who:lead ? t("{LEAD} invites this account.").split("{LEAD}").join(lead) : t("The team's lead invites this account."),
+    who:lead ? t("{LEAD} invites this account.").split("{LEAD}").join(lead) : t("The team leader invites this account."),
     sub:email ? (o.until ? t("Open until {DATE}.").split("{DATE}").join(o.until) : "") : (o.relay ? t("through {HOST}").split("{HOST}").join(o.relay) : ""),
-    head:lead ? t("What {LEAD} will see").split("{LEAD}").join(lead) : t("What the team's lead will see"),
+    head:lead ? t("What {LEAD} will see").split("{LEAD}").join(lead) : t("What the team leader will see"),
     see:joinSeeLines(), full:joinFullStatement(lead,email), acts:acts};
 }
 let joinFullSeq=0;
 /* The confirm drawn, the same in the bubble and the empty desk's panel; the statement starts closed every time. */
 function joinConfirmHtml(p,titleId,panel){
-  const fullId="ejFull"+(++joinFullSeq), more=t("Everything the lead can see");
+  const fullId="ejFull"+(++joinFullSeq), more=t("Everything the team leader can see");
   return '<h3'+(titleId?' id="'+titleId+'"':'')+' class="jx-t" tabindex="-1">'+esc(p.title)+'</h3>'
     +'<div class="jx-who"><span class="jx-disc" aria-hidden="true">'+(p.initial?esc(p.initial):ICON_TEAM)+'</span><p>'+esc(p.who)+(p.sub?'<small>'+esc(p.sub)+'</small>':'')+'</p></div>'
     +(p.line?'<p class="jx-line">'+esc(p.line)+'</p>':'')
@@ -641,7 +641,7 @@ function joinConfirmHtml(p,titleId,panel){
     +'<div class="jx-full" id="'+fullId+'" role="region" aria-label="'+esc(more)+'" hidden>'+p.full.map(s=>'<p>'+esc(s)+'</p>').join("")+'</div>'
     +'<div class="'+(panel?'jx-acts':'tour-actions')+'">'+p.acts.map(a=>'<button type="button" class="btn'+(a[3]?' '+a[3]:'')+'" data-join="'+a[0]+'">'+esc(a[1])+'</button>').join("")+'</div>';
 }
-/* "Everything the lead can see" opens the statement in place and reads "Show less"; `moved` places the bubble again. */
+/* "Everything the team leader can see" opens the statement in place and reads "Show less"; `moved` places the bubble again. */
 function wireJoinMore(root,moved){
   const b=root && typeof root.querySelector==="function" ? root.querySelector(".jx-more") : null;
   if(!b) return;
@@ -649,7 +649,7 @@ function wireJoinMore(root,moved){
     const open=b.getAttribute("aria-expanded")!=="true", full=root.querySelector(".jx-full"), w=b.querySelector("span");
     b.setAttribute("aria-expanded",open?"true":"false");
     if(full) full.hidden=!open;
-    if(w) w.textContent=t(open?"Show less":"Everything the lead can see");
+    if(w) w.textContent=t(open?"Show less":"Everything the team leader can see");
     if(typeof moved==="function") moved();
   };
 }
@@ -663,13 +663,13 @@ function joinInviteParts(){
   if(joinMode==="refused") return {title:t("Join a team"),
     line:joinWhy==="relay-mirror"?t("Etiuda could not make its own copy of the team's files on this computer, so nothing was written. Once the disk has room and Etiuda may write in its folder, Join again; the invitation still works.")
       :joinWhy==="silent"?t("This folder could not be reached, so nothing was written.")
-      :joinWhy==="pinned"?t("This invitation names a team this desk already knows, but with a different lead's key. It was not used, and nothing changed. Tell the team's lead about it.")
-      :joinWhy==="barred"?t("This invitation names a team whose lead was forgotten on this desk. It was not used, and nothing changed. To join, the team's lead sends a new invitation.")
+      :joinWhy==="pinned"?t("This invitation names a team this desk already knows, but with a different team leader's key. It was not used, and nothing changed. Tell the team leader about it.")
+      :joinWhy==="barred"?t("This invitation names a team whose team leader was forgotten on this desk. It was not used, and nothing changed. To join, the team leader sends a new invitation.")
       :joinWhy==="policy"?t("The organisation's IT sets this desk's team, so invitations are turned off.")
       :joinWhy==="team-policy"?t("The organisation's IT sets this desk's team, so this desk stays on it. The invitation was not used, and nothing changed.")
       :joinWhy==="on-team"?t("This desk is on another team, and keeps to one team at a time. The invitation was not used, and nothing changed.")
       :joinWhy==="leaving"?t("This desk's request to its current team is still being taken back at the relay. Once it is, open this invitation again.")
-      :joinWhy==="asking"?t("This desk is still asking to join {LEAD}'s team. Cancel that request in Settings, then open this invitation again.").split("{LEAD}").join(joinWhyLead||t("the lead"))
+      :joinWhy==="asking"?t("This desk is still asking to join {LEAD}'s team. Cancel that request in Settings, then open this invitation again.").split("{LEAD}").join(joinWhyLead||t("the team leader"))
       :joinWhy==="waiting"?t("This invitation waits until Etiuda can read what the organisation's IT set for this computer. Nothing is lost: it can be used again then.")
       :t("This invitation cannot be read, so nothing was changed."),
     body:"", acts:[["back",t("Cancel")]]};
@@ -688,10 +688,10 @@ function joinParts(){
   const j=joinNow&&joinNow.join, s=joinNow&&joinNow.sealed, who=agentName()||t("this desk"), l=leadToShow();
   /* "It does not match" leaves the team as Settings' Leave this team does, so it asks once, saying so; the copywriter's words. */
   if(l && joinDoubt===l.team) return {title:t("Leave this team on this desk?"),
-    line:t("If the key the team's lead sees does not match this one, this desk forgets the team's lead and every key kept under it, so nothing new from this team reaches it. The catalog in use stays. Joining again takes a new invitation, which shows the lead's key to compare once more."),
+    line:t("If the key the team leader sees does not match this one, this desk forgets the team leader and every key kept under it, so nothing new from this team reaches it. The catalog in use stays. Joining again takes a new invitation, which shows the team leader's key to compare once more."),
     body:'<div class="e-join-key">'+keySignHtml("studio",l.print)+'</div>', acts:[["forget",t("Leave this team"),false,"danger"],["keep",t("Cancel")]]};
   /* The key is read out by the lead, whom the member can ask; the copywriter's words, by name where the team has one. */
-  let keyLine=t("Ask the team's lead to read you the signing key from their Studio, under Settings. If it matches this one, every edition from now on is known to come from the lead.");
+  let keyLine=t("Ask the team leader to read you the signing key from their Studio, under Settings. If it matches this one, every edition from now on is known to come from the team leader.");
   if(l && String(l.lead||"").trim()) keyLine=t("Ask {LEAD} to read you the signing key from their Studio, under Settings. If it matches this one, every edition from now on is known to come from {LEAD}.").split("{LEAD}").join(String(l.lead).trim()); /* plant:key-ask-lead */
   if(l) return {title:teamNameOf(l) ? t("You are on {TEAM}").split("{TEAM}").join(teamNameOf(l)) : t("You are on the team"),
     line:keyLine, keyStep:true, body:'<div class="e-join-key">'+keySignHtml("studio",l.print)+'</div>', acts:[["seen",t("It matches")],["forget",t("It does not match")]], lead:l.team};
@@ -701,22 +701,22 @@ function joinParts(){
     .split("{TIME}").join(joinTime(j.asked)))+'</div>':'';
   /* An invitation waits under its lead's name until the lead lets the desk in. */
   if(j && j.invite && j.state==="waiting"){
-    const lead=String(j.invite.lead||"").trim()||t("the lead");
+    const lead=String(j.invite.lead||"").trim()||t("the team leader");
     const isLeft=j.left===true;
     const isDoubted=j.doubted===true;
     /* Cause, status and way forward, joined: Claudette's words, 2026-10-27 20:05, and the unkept status 21:11. */
     if(isLeft || isDoubted){
       const cause=isLeft
         ? t("This desk has left the team and keeps nothing the invitation gave it.")
-        : t("The key shown did not match the team's lead's, so this desk does not trust it and keeps nothing the invitation gave it.");
+        : t("The key shown did not match the team leader's, so this desk does not trust it and keeps nothing the invitation gave it.");
       const status=(j.withdrawing===true && j.readonly===true)
-        ? t("Its request is being withdrawn. The team's relay is read-only until it is renewed, so it takes the withdrawal then, and until that the team's lead may still see the request; if the relay clears the team's copy first, the request goes with it.")
+        ? t("Its request is being withdrawn. The team's relay is read-only until it is renewed, so it takes the withdrawal then, and until that the team leader may still see the request; if the relay clears the team's copy first, the request goes with it.")
         : j.withdrawing===true
-        ? t("Its request is being withdrawn; the relay takes the withdrawal shortly, and until then the team's lead may still see it.")
+        ? t("Its request is being withdrawn; the relay takes the withdrawal shortly, and until then the team leader may still see it.")
         : j.unkept===true /* plant:e5-unkept */
-        ? t("The relay no longer holds its request, so it could not be withdrawn there; the team's lead may still see it until it expires.")
-        : t("Its request is withdrawn, and the team's lead no longer sees it.");
-      const forward=t("To join, a new invitation from the team's lead is needed.");
+        ? t("The relay no longer holds its request, so it could not be withdrawn there; the team leader may still see it until it expires.")
+        : t("Its request is withdrawn, and the team leader no longer sees it.");
+      const forward=t("To join, a new invitation from the team leader is needed.");
       return {title:t("Joining {LEAD}'s team").split("{LEAD}").join(lead),
         line:cause+" "+status+" "+forward,
         body:meta, acts:[["load",t("Load another catalog file")]]};
@@ -726,59 +726,59 @@ function joinParts(){
     if(j.invite.door===true) backTitle=t("Withdrawing the request to join"); /* plant:door-withdraw-title */
     /* Claudette's words, 2026-10-27. */
     if(j.withdrawn===true) return {title:t("Joining {LEAD}'s team").split("{LEAD}").join(lead), /* plant:e4-card */
-      line:t("The request is withdrawn: the team's lead no longer sees it. This desk keeps what the invitation gave it, so Ask again sends the request anew without a new link."),
+      line:t("The request is withdrawn: the team leader no longer sees it. This desk keeps what the invitation gave it, so Ask again sends the request anew without a new link."),
       body:meta, acts:[["ask",t("Ask again")]]};
     /* Claudette's words, 2026-10-27 20:37. */
     if(j.unkept===true) return {title:t("Joining {LEAD}'s team").split("{LEAD}").join(lead),
-      line:t("The relay no longer holds this request, so it could not be withdrawn there. The team's lead may still see it until it expires. To join after all, a new invitation from the team's lead is needed."),
+      line:t("The relay no longer holds this request, so it could not be withdrawn there. The team leader may still see it until it expires. To join after all, a new invitation from the team leader is needed."),
       body:meta, acts:[["load",t("Load another catalog file")]]}; /* plant:c5-card-unkept */
     /* Claudette's words, 2026-10-27. */
     if(j.withdrawing===true && j.readonly===true) return {title:backTitle,
-      line:t("The request is being withdrawn. The team's relay is read-only until it is renewed, so it takes the withdrawal then, and until that the team's lead may still see the request. If the relay clears the team's copy first, the request goes with it."),
+      line:t("The request is being withdrawn. The team's relay is read-only until it is renewed, so it takes the withdrawal then, and until that the team leader may still see the request. If the relay clears the team's copy first, the request goes with it."),
       body:meta, acts:[]}; /* plant:c5-card-held */
     /* Until the relay has taken the withdrawal the lead may still see the request, so the card says so, with nothing to press. Claudette's words, 2026-10-27. */
     if(j.withdrawing===true) return {title:backTitle,
-      line:t("The request is being withdrawn. The relay takes the withdrawal shortly, and until then the team's lead may still see the request."),
+      line:t("The request is being withdrawn. The relay takes the withdrawal shortly, and until then the team leader may still see the request."),
       body:meta, acts:[]}; /* plant:g2-card */
     /* The catalogs are said to be open only once the shell has opened the team's here; until then the line says what it
        waits for, the copywriter's words. */
-    let relayWait=t("Waiting for the team's lead to let this desk in. Nothing more is needed here, and the team's catalogs are already open to work with.");
-    if(j.invite.open!==true) relayWait=t("Waiting for the team's lead to let this desk in. Nothing more is needed here: the team's catalog opens here by itself once it is."); /* plant:wait-not-open */
+    let relayWait=t("Waiting for the team leader to admit this desk. The team's catalogs are already open to work with.");
+    if(j.invite.open!==true) relayWait=t("Waiting for the team leader to admit this desk. The team's catalog opens here by itself once it is."); /* plant:wait-not-open */
     return {title:t("Joining {LEAD}'s team").split("{LEAD}").join(lead),
-      line:j.paused?t("The team's lead cannot let anyone in for now, as the lead's licence is paused. Nothing needs doing here: once the licence is active again, this desk is let in by itself.") /* copywriter, 2026-10-30 00:20 */
+      line:j.paused?t("The team leader cannot admit anyone for now, as the team leader's licence is paused. Once it is active again, this desk is admitted by itself.") /* copywriter, 2026-10-30 00:20 */
         :(j.invite.relay || j.invite.wrapped)?relayWait
-        :t("Waiting for the team's lead to let this desk in. Nothing more is needed here."),
+        :t("Waiting for the team leader to admit this desk."),
       body:meta, acts:[["cancel",t("Cancel the request")]]};
   }
   /* A request at the team's standing door the relay or the lead turned away, or the relay refused as removed: the desk cannot tell
      which, nor why. Cancel the request clears it. */
   if(j && j.invite && j.invite.relay && j.invite.door===true && (j.state==="turned" || j.state==="removed")) return {title:t("Join a team"),
-    line:t("The team did not let this computer in. Its lead can send an invitation instead."),
+    line:t("The team did not admit this computer. Its team leader can send an invitation instead."),
     body:'<div class="e-join-meta">'+esc(t("Relay: {HOST}").split("{HOST}").join(j.invite.relay))+'</div>',
     acts:[["cancel",t("Cancel the request")],["load",t("Load another catalog file")]]};
   /* A relay invitation the relay refused: its token was spent by another desk, it ended unused, or it was made before
      the team's lead removed this desk. Cancel the request clears it. */
   if(j && j.invite && j.invite.relay && j.state==="removed") return {title:t("Join a team"),
     /* Claudette's words, 2026-10-27. */
-    line:t("This invitation was made before the team's lead removed this desk, so it no longer works. The lead can make a new one."),
-    body:'<div class="e-join-meta">'+esc(t("Lead: {NAME}").split("{NAME}").join(String(j.invite.lead||"").trim()||t("the lead")))+'</div>'
+    line:t("This invitation was made before the team leader removed this desk, so it no longer works. The team leader can make a new one."),
+    body:'<div class="e-join-meta">'+esc(t("Team leader: {NAME}").split("{NAME}").join(String(j.invite.lead||"").trim()||t("the team leader")))+'</div>'
       +'<div class="e-join-meta">'+esc(t("Team: {TEAM}").split("{TEAM}").join(j.team))+'</div>'
       +'<div class="e-join-meta">'+esc(t("Relay: {HOST}").split("{HOST}").join(j.invite.relay))+'</div>',
     acts:[["cancel",t("Cancel the request")],["load",t("Load another catalog file")]]};
   if(j && j.invite && j.invite.relay && (j.state==="used" || j.state==="ended")) return {title:t("Join a team"),
-    line:j.state==="used"?t("This invitation has already been used. Ask your lead for a new one."):t("This invitation has expired. Ask your lead for a new one."),
-    body:'<div class="e-join-meta">'+esc(t("Lead: {NAME}").split("{NAME}").join(String(j.invite.lead||"").trim()||t("the lead")))+'</div>'
+    line:j.state==="used"?t("This invitation has already been used. Ask your team leader for a new one."):t("This invitation has expired. Ask your team leader for a new one."),
+    body:'<div class="e-join-meta">'+esc(t("Team leader: {NAME}").split("{NAME}").join(String(j.invite.lead||"").trim()||t("the team leader")))+'</div>'
       +'<div class="e-join-meta">'+esc(t("Team: {TEAM}").split("{TEAM}").join(j.team))+'</div>'
       +'<div class="e-join-meta">'+esc(t("Relay: {HOST}").split("{HOST}").join(j.invite.relay))+'</div>',
     acts:[["cancel",t("Cancel the request")],["load",t("Load another catalog file")]]};
   if(j && j.state==="refused"){
-    if(j.invite) return {title:t("The lead turned the request down"), line:t("To join, a new invitation from the team's lead is needed."), body:meta, acts:[["cancel",t("Cancel the request")],["load",t("Load another catalog file")]]}; /* plant:relay-refused-card */
-    return {title:t("The lead turned the request down"),
+    if(j.invite) return {title:t("The team leader turned the request down"), line:t("To join, a new invitation from the team leader is needed."), body:meta, acts:[["cancel",t("Cancel the request")],["load",t("Load another catalog file")]]}; /* plant:relay-refused-card */
+    return {title:t("The team leader turned the request down"),
       line:t("Asking again sends a new request."), body:meta, acts:[["ask",t("Ask again")],["load",t("Load another catalog file")]]};
   }
   if(j) return {title:t("Join a team"),
-    line:j.paused?t("The team's lead cannot let anyone in for now, as the lead's licence is paused. Nothing needs doing here: once the licence is active again, this desk is let in by itself.") /* copywriter, 2026-10-30 00:20 */
-      :t("Waiting for the team's lead to let this desk in. Nothing more is needed here."), body:meta,
+    line:j.paused?t("The team leader cannot admit anyone for now, as the team leader's licence is paused. Once it is active again, this desk is admitted by itself.") /* copywriter, 2026-10-30 00:20 */
+      :t("Waiting for the team leader to admit this desk."), body:meta,
     acts:[["cancel",t("Cancel the request")]]};
   const acts=[["load",t("Load another catalog file")]];
   /* A team whose roster no longer lists this desk says so in place of the ask a desk never on it gets. */
@@ -791,12 +791,12 @@ function joinParts(){
     hushLine=gone.relayRemoved===true; /* plant:h35-hush-card */
     /* Claudette's words, 2026-10-27. */
     if(hushLine) return {title:title,
-      line:t("The relay says this desk is no longer on the team, so nothing new reaches it. The catalogs on it stay as they are. Once the team's lead lets this desk in again, the catalog opens here by itself."),
+      line:t("The relay says this desk is no longer on the team, so nothing new reaches it. The catalogs on it stay as they are. Once the team leader admits this desk again, the catalog opens here by itself."),
       body:"", acts:acts};
-    return {title:title, line:t("Once the team's lead lets this desk in again, the catalog opens here by itself."), body:"", acts:acts};
+    return {title:title, line:t("Once the team leader admits this desk again, the catalog opens here by itself."), body:"", acts:acts};
   }
   /* A sealed catalog this desk holds no key for is joined through the team's lead: an invitation to the person's address or a link, never a request of the desk's own. */
-  const line=t("This catalog belongs to a team. Once the team's lead has invited this desk and it has joined, the catalog opens here by itself.");
+  const line=t("This catalog belongs to a team. Once the team leader has invited this desk and it has joined, the catalog opens here by itself.");
   return {title:t("{FILE} is sealed for its team").split("{FILE}").join(s?s.file:""),
     line:line, body:"", acts:acts};
 }
@@ -1059,8 +1059,8 @@ function syncToldNotice(){
   const b=openTeamBubble({
     id:"eTeamTold",
     labelId:"etTitle",
-    html:'<h3 id="etTitle">'+esc(t("What the team's lead can see has changed."))+'</h3>'
-      +'<p class="ec-sub">'+esc(t("From now on, the team's lead can see every catalog this desk uses, their content included, and this desk's changes to them: personal catalogs as well as team catalogs. A personal catalog can be marked Private in the Library, under Catalog & data; the lead then sees nothing of it, not even that it is used. Nothing of this desk's personal catalogs has been sent yet."))+'</p>'
+    html:'<h3 id="etTitle">'+esc(t("What the team leader can see has changed."))+'</h3>'
+      +'<p class="ec-sub">'+esc(t("From now on, the team leader can see every catalog this desk uses, their content included, and this desk's changes to them: personal catalogs as well as team catalogs. A personal catalog can be marked Private in the Library, under Catalog & data; the team leader then sees nothing of it, not even that it is used. Nothing of this desk's personal catalogs has been sent yet."))+'</p>'
       +'<div class="tour-actions"><button type="button" class="btn primary" data-join="told-ok">'+esc(t("Understood"))+'</button></div>',
     onEscape:()=>dismiss(),
     onClose:()=>{ if(toldTeamOpen===want){ toldTeamOpen=""; toldLangOpen=""; } }

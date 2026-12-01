@@ -1967,8 +1967,8 @@ const CARD_B = {
     try { return CH.stampHtml("mg-stamp"); } finally { if (had == null) UILANG_STORE.lsDel("eUiLang"); else UILANG_STORE.lsSet("eUiLang", had); }
   };
   check("card-chain.js", "844D the seal is named Commitment and its tooltip says what it means, in English and in Polish",
-    () => eq([sealIn("en").indexOf('role="img" aria-label="Commitment" title="Commitment: the customer can hold the firm to this."') > -1,
-      sealIn("pl").indexOf('role="img" aria-label="Zobowiązanie" title="Zobowiązanie: klient może trzymać firmę za słowo."') > -1].join(","), "true,true"));
+    () => eq([sealIn("en").indexOf('role="img" aria-label="Commitment" title="Commitment: the firm is bound by this."') > -1,
+      sealIn("pl").indexOf('role="img" aria-label="Zobowiązanie" title="Zobowiązanie: firma jest do tego zobowiązana wobec klienta."') > -1].join(","), "true,true"));
 }
 
 /* ------------------------------------------------------------------ manage.js, card-body.js

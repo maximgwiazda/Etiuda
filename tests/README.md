@@ -1182,3 +1182,11 @@ one run's block inside another run's. Each gate also leases `ports:<base>` throu
 **Proved by two concurrent runs rather than argued.** With the lease command set and the same
 shift, the second run refused in 454 ms with exit 78 naming the holder; with shifts 0 and 200,
 both runs finished 14 checks with 0 failed, where the fixed port gave 2 failed and an incomplete.
+
+## The sentences a wording batch moved
+
+`tests/fixtures/words-moved.json` holds, for the team leader and register batch, each sentence the desk's string table
+and its call sites changed, the present one beside the one it became, in English and Polish, with the shell, relay,
+installer, licence and policy sentences of the same batch listed apart. The legs that held an old sentence now hold the new
+one; no leg reads this file, it is the record, so a leg that still holds an old sentence is found by searching the file's old
+column.

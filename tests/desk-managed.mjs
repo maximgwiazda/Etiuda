@@ -450,13 +450,13 @@ CASES.waiting = async (s, set, pg) => {
 /* mm-p10 (finding 7, case A): on a managed computer, the Team row's "No team yet" hint never refers to "the code below",
    English and Polish; unmanaged still does. */
 /* Account's opening as designed: a person alone is told how a lead invites them (the copywriter's Team tile). Was: "No team has admitted this
-   account yet. A lead can invite it by its email address or send a link; the invitation then appears here with one Join." and its Polish. */
+   account yet. A team leader can invite it by its email address or send a link; the invitation then appears here with one Join." and its Polish. */
 const B3U = {
-  en: "A lead can invite this account by its email address; the invitation shows here.",
+  en: "A team leader can invite this account by its email address; the invitation shows here.",
   pl: "Lider zespołu może zaprosić to konto na jego adres e-mail; zaproszenie pojawi się tutaj.",
 };
 const B3 = {
-  en: "No team has admitted this account yet. Once a lead admits it, the catalog arrives by itself.",
+  en: "No team has admitted this account yet. Once a team leader admits it, the catalog arrives by itself.",
   pl: "Żaden zespół nie przyjął jeszcze tego konta. Gdy lider zespołu je przyjmie, katalog przyjdzie sam.",
 };
 CASES.noTeamManaged = async (s, set, pg) => {
@@ -488,7 +488,7 @@ CASES.askLeadManaged = async (s, set, pg) => {
 /* mm-p17 (section B8 row 5): on a managed computer, askLead uses the copywriter's line, English and Polish. */
 CASES.askLeadManagedWords = async (s, set, pg) => {
   const want = {
-    en: "This account is signed in, and no team has admitted it yet. Once a lead admits it, the catalog arrives by itself.",
+    en: "This account is signed in, and no team has admitted it yet. Once a team leader admits it, the catalog arrives by itself.",
     pl: "To konto jest zalogowane, ale żaden zespół jeszcze go nie przyjął. Gdy lider zespołu je przyjmie, katalog przyjdzie sam.",
   };
   for (const seat of ["held", "none"]) {
@@ -597,12 +597,12 @@ CASES.managedFloorWords = async (s, set, pg, opts) => {
   const B6 = {
     en: { join: "This invitation waits until Etiuda can read what the organisation's IT set for this computer. Nothing is lost: it can be used again then.",
       test: "Not sent: Etiuda could not yet read what the organisation's IT set for this computer.",
-      otherC: "The organisation's IT names another lead for this computer, so nothing this team's lead signs is used here. To ask about it: Service desk <4400>.",
-      otherN: "The organisation's IT names another lead for this computer, so nothing this team's lead signs is used here. The organisation's IT department can say which team this computer belongs to." },
-    pl: { join: "To zaproszenie czeka, aż Etiuda odczyta, co dział IT organizacji ustawił dla tego komputera. Nic nie ginie: można go wtedy użyć ponownie.",
+      otherC: "The organisation's IT names another team leader for this computer, so nothing this team leader signs is used here. To ask about it: Service desk <4400>.",
+      otherN: "The organisation's IT names another team leader for this computer, so nothing this team leader signs is used here. The organisation's IT department can say which team this computer belongs to." },
+    pl: { join: "To zaproszenie czeka, aż Etiuda odczyta, co dział IT organizacji ustawił dla tego komputera. Nic nie zostanie utracone: można go wtedy użyć ponownie.",
       test: "Nie wysłano: Etiuda nie mogła jeszcze odczytać tego, co dział IT organizacji ustawił dla tego komputera.",
-      otherC: "Dział IT organizacji wskazał dla tego komputera innego lidera, więc nic, co podpisuje lider tego zespołu, nie jest tu używane. W tej sprawie: Service desk <4400>.",
-      otherN: "Dział IT organizacji wskazał dla tego komputera innego lidera, więc nic, co podpisuje lider tego zespołu, nie jest tu używane. Dział IT organizacji może wyjaśnić, do którego zespołu należy ten komputer." },
+      otherC: "Dział IT organizacji wskazał dla tego komputera innego lidera zespołu, więc nic, co podpisuje lider zespołu tego zespołu, nie jest tu używane. W tej sprawie: Service desk <4400>.",
+      otherN: "Dział IT organizacji wskazał dla tego komputera innego lidera zespołu, więc nic, co podpisuje lider zespołu tego zespołu, nie jest tu używane. Dział IT organizacji może wyjaśnić, do którego zespołu należy ten komputer." },
   };
   for (const lang of ["en", "pl"]) {
     if (joinLine("waiting", lang) !== B6[lang].join) return false;
@@ -762,7 +762,7 @@ if (!PLANTS_OFF && S) {
     check(red, "mmp33 plant SupportContact dropped from the no-role line turns noRoleWords red");
   }
   /* was: the "No team yet" row's ternary; the Team tile's line says it now. */
-  await plantPage("mmp43", ["doorSaid||(signinManaged(v) ? t(\"No team has admitted this account yet. Once a lead admits it, the catalog arrives by itself.\") /* plant:no-team-managed */", "doorSaid||(false ? t(\"No team has admitted this account yet. Once a lead admits it, the catalog arrives by itself.\")"], "noTeamManaged", "settings");
+  await plantPage("mmp43", ["doorSaid||(signinManaged(v) ? t(\"No team has admitted this account yet. Once a team leader admits it, the catalog arrives by itself.\") /* plant:no-team-managed */", "doorSaid||(false ? t(\"No team has admitted this account yet. Once a team leader admits it, the catalog arrives by itself.\")"], "noTeamManaged", "settings");
   await plantPage("mmp45", ["own:signinManaged(v)?null:v.seat===\"held\" && v.trialUntil ? signinOwnTrialWords(v, ds) : null}; /* plant:asklead-trial-managed */",
     "own:v.seat===\"held\" && v.trialUntil ? signinOwnTrialWords(v, ds) : null};"], "askLeadManaged", "signin");
   await plantPage("mmp46", ["    case \"seat-removed\": /* plant:seat-removed-contact */\n      { const c=v && v.managed ? v.managed.contact : \"\";",
@@ -789,7 +789,7 @@ if (!PLANTS_OFF && S) {
   }
   await plantPage("mmp54", ["    l.otherLead?teamOtherLeadNote() /* plant:other-lead-words */",
     "    l.otherLead?\"other\""], "managedFloorWords", "settings");
-  await plantPage("mmp55", ["        signinManaged(v) ? t(\"This account is signed in, and no team has admitted it yet. Once a lead admits it, the catalog arrives by itself.\") /* plant:asklead-line-managed */",
+  await plantPage("mmp55", ["        signinManaged(v) ? t(\"This account is signed in, and no team has admitted it yet. Once a team leader admits it, the catalog arrives by itself.\") /* plant:asklead-line-managed */",
     "        false ? \"\""], "askLeadManagedWords", "signin");
 }
 

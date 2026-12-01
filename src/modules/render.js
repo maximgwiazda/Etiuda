@@ -154,9 +154,9 @@ function render(){
             ? '<p class="e-lede">' + esc(t("Most people answer from their team's catalog. Joining the team brings it to this desk, with every update after.")) + '</p>' /* plant:empty-lede */
               + '<div class="e-joinp" id="emptyJoinPanel">'
               + '<div class="e-join-t">' + ICON_TEAM + esc(t("Join your team")) + '</div>' /* plant:empty-panel-head */
-              + '<p>' + esc(t("The team's lead invites this account by its email address, and the invitation appears here with one Join; a link from the lead, opened on this computer, does the same.")) + '</p>' /* plant:empty-panel-line */
+              + '<p>' + esc(t("The team leader invites this account by its email address, and the invitation appears here with one Join; a link from the team leader, opened on this computer, does the same.")) + '</p>' /* plant:empty-panel-line */
               + '<div class="e-joinp-slot" id="emptyInvite"></div>' /* plant:empty-slot */
-              + '<div class="e-joinp-hint">' + esc(t("No invitation yet? The team's lead sends one.")) + '</div>' /* plant:empty-hint */
+              + '<div class="e-joinp-hint">' + esc(t("No invitation yet? The team leader sends one.")) + '</div>' /* plant:empty-hint */
               + '</div>'
               + '<div class="mid-or">' + esc(t("Working on your own?")) + ' ' /* plant:empty-quiet */
               + '<button type="button" class="btn" id="emptyLoad">' + esc(t("Load catalog file")) + '</button></div>'

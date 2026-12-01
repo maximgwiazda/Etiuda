@@ -297,7 +297,7 @@ function signinOwnTrialWords(v, ds){
       named(t("Etiuda's own fourteen days ended on {DESK_END}. The Etiuda Studio trial on this account began later and covers Etiuda too."),"{DESK_END}",d)];
   }
   return [t("This account's own trial is running."),
-    named(t("Fourteen days, until {DATE}, on up to three computers. A lead can add this account at any time, without waiting for the trial to end."),"{DATE}",signinDay(v.trialUntil))];
+    named(t("Fourteen days, until {DATE}, on up to three computers. A team leader can add this account at any time, without waiting for the trial to end."),"{DATE}",signinDay(v.trialUntil))];
 }
 /* A day as the panel says one: "27 Nov". */
 function signinDay(at){
@@ -370,15 +370,15 @@ function signinSay(reason, v, p){
       return [t("This account is already in use on three computers."), t("Signing out on one of them makes room here, and so does a computer left unused for 30 days; then Try again.")];
     case "waiting": case "full": /* plant:wait-say */
       return p && p.team && p.team.lead
-        ? [named(t("{TEAM} has no free seat just now."),"{TEAM}",p.teamName), named(t("The sign-in worked. This computer takes a seat by itself as soon as one is free; nothing is needed here. The team's lead: {LEAD}."),"{LEAD}",p.team.lead)]
-        : [t("No seat is free on the organisation's licence just now."), t("The sign-in worked. This computer takes a seat by itself as soon as one is free; nothing is needed here.")];
+        ? [named(t("{TEAM} has no free seat just now."),"{TEAM}",p.teamName), named(t("Signed in. This computer takes a seat by itself as soon as one is free. The team leader: {LEAD}."),"{LEAD}",p.team.lead)]
+        : [t("No seat is free on the organisation's licence just now."), t("Signed in. This computer takes a seat by itself as soon as one is free.")];
     case "asklead":
-      return [t("The organisation's Etiuda licence seats the people its leads add."),
-        signinManaged(v) ? t("This account is signed in, and no team has admitted it yet. Once a lead admits it, the catalog arrives by itself.") /* plant:asklead-line-managed */
-          : t("The team's lead invites this account by its email address, and the invitation appears here with one Join; a link from the lead, opened on this computer, does the same.")];
+      return [t("The organisation's Etiuda licence seats the people its team leaders add."),
+        signinManaged(v) ? t("This account is signed in, and no team has admitted it yet. Once a team leader admits it, the catalog arrives by itself.") /* plant:asklead-line-managed */
+          : t("The team leader invites this account by its email address, and the invitation appears here with one Join; a link from the team leader, opened on this computer, does the same.")];
     case "nolicence":
-      return [t("No Etiuda licence has a seat for this account."), buyOffered() ? t("The sign-in worked. A seat comes from a team's lead, by an invitation to this account's email address or a link, or from a purchase; another account can be used meanwhile.")
-        : t("The sign-in worked. A seat comes from a team's lead, by an invitation to this account's email address or a link; another account can be used meanwhile.")];
+      return [t("No Etiuda licence has a seat for this account."), buyOffered() ? t("Signed in. A seat comes from a team leader, by an invitation to this account's email address or a link, or from a purchase; another account can be used meanwhile.")
+        : t("Signed in. A seat comes from a team leader, by an invitation to this account's email address or a link; another account can be used meanwhile.")];
     case "offline":
       return [t("The sign-in service cannot be reached just now."), named(t("Etiuda keeps working with the catalog it has. Last checked {WHEN}."),"{WHEN}",signinWhen(v.at))];
     case "lapsed":
@@ -498,22 +498,22 @@ function deskDoorLines(ds){
   const stopped=dayAt(ds.stoppedAt);
   const fill=(s, map)=>Object.keys(map).reduce((a,k)=>a.split(k).join(map[k]), s);
   if(ds.state==="first" || ds.state==="first-offline") return [t("Etiuda starts with a sign-in."),
-    t("Signing in with Microsoft or Google gives this computer a seat: the team's, where this account is already admitted, or else a trial of fourteen days. A lead's invitation then appears here with one Join. Catalogs open once the seat is here.")];
+    t("Signing in with Microsoft or Google gives this computer a seat: the team's, where this account is already admitted, or else a trial of fourteen days. A team leader's invitation then appears here with one Join. Catalogs open once the seat is here.")];
   if(ds.state==="waiting" && ds.askedMany) return [t("The requests to join are waiting."), /* plant:door-asked-head */
-    fill(t("Catalogs open here again once one of these leads accepts a request: {LEADS}. Etiuda's own fourteen days ended on {DESK_END}."), {"{LEADS}":ds.askedMany, "{DESK_END}":desk})];
+    fill(t("Catalogs open here again once one of these team leaders accepts a request: {LEADS}. Etiuda's own fourteen days ended on {DESK_END}."), {"{LEADS}":ds.askedMany, "{DESK_END}":desk})];
   if(ds.state==="waiting") return [t("The request to join is waiting."),
-    lead ? fill(t("Catalogs open here again once {LEAD}, the team's lead, accepts it. Etiuda's own fourteen days ended on {DESK_END}."), {"{LEAD}":lead, "{DESK_END}":desk})
-      : fill(t("Catalogs open here again once the team's lead accepts it. Etiuda's own fourteen days ended on {DESK_END}."), {"{DESK_END}":desk})];
+    lead ? fill(t("Catalogs open here again once {LEAD}, the team leader, accepts it. Etiuda's own fourteen days ended on {DESK_END}."), {"{LEAD}":lead, "{DESK_END}":desk})
+      : fill(t("Catalogs open here again once the team leader accepts it. Etiuda's own fourteen days ended on {DESK_END}."), {"{DESK_END}":desk})];
   if(ds.state==="trial-over-org") return [t("Etiuda's trial has ended."),
-    fill(t("It ended on {DESK_END}. This account's organisation holds an Etiuda licence, so a team's lead can admit this account; buying a licence opens the catalogs again too."), {"{DESK_END}":desk})];
+    fill(t("It ended on {DESK_END}. This account's organisation holds an Etiuda licence, so a team leader can admit this account; buying a licence opens the catalogs again too."), {"{DESK_END}":desk})];
   if(ds.state==="trial-over") return [t("Etiuda's trial has ended."),
     fill(t("It ended on {DESK_END}. Buying a licence opens the catalogs again."), {"{DESK_END}":desk})];
   if(ds.state==="ended") return [fill(t("This account's seat ended on {ENDED}."), {"{ENDED}":ended}),
-    fill(t("Etiuda keeps working on this computer until {DATE}, when its last confirmation runs out, and then stops. A purchase, or a team's lead admitting this account, brings the seat back."), {"{DATE}":until})];
+    fill(t("Etiuda keeps working on this computer until {DATE}, when its last confirmation runs out, and then stops. A purchase, or a team leader admitting this account, brings the seat back."), {"{DATE}":until})];
   if(ds.state==="freed") return [t("This account's seat on the team has been taken back."), /* plant:door-lines-freed */
-    t("A lead can bring it back with a new invitation to this account's email address: after signing in again, it appears here with one Join. Nothing on this computer is lost meanwhile.")];
+    t("A team leader can bring it back with a new invitation to this account's email address: after signing in again, it appears here with one Join. Nothing on this computer is lost meanwhile.")];
   if(ds.state==="stopped") return [t("Etiuda has stopped on this computer."),
-    fill(t("It stopped on {DATE}: {WHY}. Signing in with an account that has a seat, a purchase, or a team's lead admitting this account starts it again."),
+    fill(t("It stopped on {DATE}: {WHY}. Signing in with an account that has a seat, a purchase, or a team leader admitting this account starts it again."),
       {"{DATE}":stopped, "{WHY}":deskWhySentence(ds.why, lead)})];
   /* The family seats carry no heading: the Seat row's label and the panel's foot say it in the short form (deskSeatShort). */
   if(ds.state==="working" && ds.seatOn==="studio-trial"){
@@ -529,10 +529,10 @@ function deskDoorLines(ds){
   if(ds.state==="working" && ds.seatOn==="org") return [t("This account has a seat on its organisation's licence."),
     fill(t("It renews by itself; the licence runs until {ENDS}."), {"{ENDS}":ends})];
   if(ds.state==="working" && ds.waitingOnLead && ds.askedMany) return ["",
-    fill(t("Day {N} of 14. Etiuda works meanwhile; the requests to join wait for one of these leads: {LEADS}."), {"{N}":n, "{LEADS}":ds.askedMany})];
+    fill(t("Day {N} of 14. Etiuda works meanwhile; the requests to join wait for one of these team leaders: {LEADS}."), {"{N}":n, "{LEADS}":ds.askedMany})];
   if(ds.state==="working" && ds.waitingOnLead) return ["",
     lead ? fill(t("Day {N} of 14. The request to join waits for {LEAD}, and Etiuda works meanwhile."), {"{N}":n, "{LEAD}":lead})
-      : fill(t("Day {N} of 14. The request to join waits for the team's lead, and Etiuda works meanwhile."), {"{N}":n})];
+      : fill(t("Day {N} of 14. The request to join waits for the team leader, and Etiuda works meanwhile."), {"{N}":n})];
   if(ds.state==="working") return ["",
     fill(t("Etiuda's own trial, day {N} of 14, on up to three computers."), {"{N}":n})];
   return ["", ""];
@@ -599,13 +599,13 @@ const DOOR_LESS_GLYPH='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor
 /* A managed computer has no trial, no owner and no invitation with one Join, so its list says what holds there. */
 function doorPoints(v){
   if(signinManaged(v)) return [t("The sign-in is checked at etiuda.dev, and there is no licence key to keep."),
-    t("Leads and IT's Etiuda administrator see your name and work address; with no role or team, they go 30 days after your last sign-in."),
+    t("Team leaders and IT's Etiuda administrator see your name and work address; with no role or team, they go 30 days after your last sign-in."),
     t("Your organisation holds the licence, and its IT decides who uses Etiuda by assigning an Etiuda role; there is nothing to buy and no trial."),
     t("The licence goes with the account to any computer it signs in on, up to three; all its shared computers together count as one. Signing out on one frees its place.")];
   return [t("The sign-in is checked at etiuda.dev, and there is no licence key to keep."),
-    t("The leads and administrator of the licence see the account's name and email address."),
+    t("The team leaders and administrator of the licence see the account's name and email address."),
     t("Where no licence holds the account, signing in starts a fourteen-day trial, and catalogs open at once."),
-    t("A lead's invitation appears here with one Join; if the account is already on a team, its catalog arrives by itself."),
+    t("A team leader's invitation appears here with one Join; if the account is already on a team, its catalog arrives by itself."),
     t("The licence goes with the account to any computer it signs in on, up to three. Signing out on one frees its place.")];
 }
 function doorMoreLabel(open){ return esc(open ? t("Show less") : t("What signing in does"))+(open ? DOOR_LESS_GLYPH : DOOR_MORE_GLYPH); }
@@ -693,9 +693,9 @@ function buyOffered(){
 function doorLaterLine(v, ds){
   const day=at=>at ? doorDay(at, ds.now) : "";
   if(signinNoSeat(v) && (signinManaged(v) || v.licenceManaged)) /* plant:door-managed-full */
-    return t("The sign-in worked, but your organisation's licence has no free place right now. This account comes in by itself as soon as one is free; nothing is needed here.");
-  if(ds.state==="stopped" && ds.why==="own") return named(t("The licence for this account ended on {DATE}. A purchase or a lead's invitation brings Etiuda back."),"{DATE}",day(ds.stoppedAt)); /* plant:door-licence-ended */
-  if(ds.state==="stopped") return named(named(t("Etiuda stopped on {DATE}: {WHY}. A licence, a purchase or a lead's invitation starts it again."),"{DATE}",day(ds.stoppedAt)),"{WHY}",deskWhySentence(ds.why, ds.lead)); /* plant:door-stopped-line */
+    return t("Signed in, but your organisation's licence has no free place right now. This account comes in by itself as soon as one is free; nothing is needed here.");
+  if(ds.state==="stopped" && ds.why==="own") return named(t("The licence for this account ended on {DATE}. A purchase or a team leader's invitation brings Etiuda back."),"{DATE}",day(ds.stoppedAt)); /* plant:door-licence-ended */
+  if(ds.state==="stopped") return named(named(t("Etiuda stopped on {DATE}: {WHY}. A licence, a purchase or a team leader's invitation starts it again."),"{DATE}",day(ds.stoppedAt)),"{WHY}",deskWhySentence(ds.why, ds.lead)); /* plant:door-stopped-line */
   const pair=deskDoorLines(ds);
   return [pair[0], pair[1]].filter(Boolean).join(" ");
 }
@@ -712,7 +712,7 @@ function doorLaterHtml(v, ds){
     if(!checkFilled && !freed) acts+=doorPress(t("Check now"), !buyOffered(), "check"); /* plant:door-freed-nocheck */
   }
   /* Where no order page is set the person with no seat is told what brings one (the copywriter's words, 22 November 2026). */
-  const note=buyOffered() || managedFull || freed ? "" : '<p class="sgn-cap door-nobuy">'+esc(t("Buying is not available in this build of Etiuda. A seat comes from a team's lead: the lead's invitation appears here with one Join, and Check now looks for it again."))+'</p>'; /* plant:door-nobuy-line */
+  const note=buyOffered() || managedFull || freed ? "" : '<p class="sgn-cap door-nobuy">'+esc(t("Buying is not available in this build of Etiuda. A seat comes from a team leader: the team leader's invitation appears here with one Join, and Check now looks for it again."))+'</p>'; /* plant:door-nobuy-line */
   const quiet=managedFull ? [] : [doorTextPress(freed ? t("Sign in again") : t("Use another account"), "another"), doorTextPress(t("Sign out"), "out")]; /* plant:door-freed-again */
   const out=ds.state!=="waiting" && !managedFull;
   const wayOut=out ? '<div class="door-out"><button type="button" class="btn" data-door-save>'+esc(t("Save your own work as files…"))+'</button><p class="sgn-cap">'+esc(t("What this account made here can still be saved as files, in a folder of your choice: its own cards, its edits to a catalog's cards, and the flags it raised. Catalogs themselves are not saved."))+'</p></div>' : "";
@@ -796,7 +796,7 @@ function signinDoorOf(v){
     }
     return {moment:"before", heading:t("Sign in to Etiuda"),
       line:t("Your seat belongs to your account, so it comes with you to any computer you sign in on, up to three."),
-      providers:v.offered, cap:signinCapHolds(v) ? t("Microsoft: a work, school or personal account. Google: a Workspace or personal account.") : "", privacy:t("This desk signs in with a Microsoft or Google account to hold its seat, and has the sign-in checked at etiuda.dev. The licence service keeps the account's name and address, and shows them only to the leads and administrator of the licence it asks to join."),
+      providers:v.offered, cap:signinCapHolds(v) ? t("Microsoft: a work, school or personal account. Google: a Workspace or personal account.") : "", privacy:t("This desk signs in with a Microsoft or Google account to hold its seat, and has the sign-in checked at etiuda.dev. The licence service keeps the account's name and address, and shows them only to the team leaders and administrator of the licence it asks to join."),
       foot:""};
   }
   const told=signinTold(v), toldDoor=()=>({moment:told.kind, ident, say:told.say, providers:told.providers ? v.offered : undefined, acts:told.acts.concat([acct])});
@@ -817,7 +817,7 @@ function signinDoorOf(v){
        the pseudonyms the route names them by, so the press would do nothing (22 November 2026). */
     const acts=[{act:"check", label:t("Check now"), solid:true}].concat(buyOffered() ? [{act:"buy", label:t("Buy")}] : [], [acct]); /* plant:panel-buy-order */
     return {moment:"ended", ident, heading:endedPair[0], line:endedPair[1], acts:acts,
-      nobuy:buyOffered() ? "" : t("Buying is not available in this build of Etiuda. A seat comes from a team's lead: the lead's invitation appears here with one Join, and Check now looks for it again."), /* plant:panel-nobuy-line */
+      nobuy:buyOffered() ? "" : t("Buying is not available in this build of Etiuda. A seat comes from a team leader: the team leader's invitation appears here with one Join, and Check now looks for it again."), /* plant:panel-nobuy-line */
     };
   }
   /* A Join waiting for the lead's confirm, said until the seat comes, whatever the trial does meanwhile. */
@@ -838,12 +838,12 @@ function signinDoorOf(v){
     foot:named(t("Seat held · checked {WHEN}"),"{WHEN}",signinWhen(v.at))};
   /* A team on the relay under this licence: one press asks to join it, and its lead's Studio lets a person it knows in. */
   if(!p.team && v.seat==="held" && v.doors.length) return {moment:"doors", ident, heading:t("A team on this licence"),
-    line:t("This licence has a team on the relay. If the team's lead has admitted this account before, asking to join lets this computer in once the lead's Studio sees the request; otherwise the lead can send an invitation."),
+    line:t("This licence has a team on the relay. If the team leader has admitted this account before, asking to join admits this computer once the team leader's Studio sees the request; otherwise the team leader can send an invitation."),
     doors:v.doors, acts:[acct]};
   /* A desk-only licence has no lead to wait for, so it is not told to wait for one. */
   if(!p.team && v.reached && v.seat==="held") return {moment:"noteam", ident, heading:v.deskOnly ? t("Working without a team") : t("Signed in. No team yet"),
-    line:v.deskOnly ? t("This computer has its seat, and Etiuda works with its own catalog. Nothing else is needed.") /* plant:panel-desk-only */
-      : t("No team has admitted this account yet. A lead can invite it by its email address or send a link; the invitation then appears here with one Join."),
+    line:v.deskOnly ? t("This computer has its seat, and Etiuda works with its own catalog.") /* plant:panel-desk-only */
+      : t("No team has admitted this account yet. A team leader can invite it by its email address or send a link; the invitation then appears here with one Join."),
     acts:[{act:"check", label:t("Check now")}, acct]};
   const out={moment:"signed", ident, team:p.team ? p.teamName+(p.team.lead ? " · "+named(t("Led by {LEAD}"),"{LEAD}",p.team.lead) : "") : t("No team yet"), acts:[acct]};
   if(!v.reached){ out.moment="offline"; out.say=signinSay("offline", v); out.calm=true; out.acts=[{act:"check", label:t("Check now")}, acct]; }
@@ -887,20 +887,20 @@ function signinInvitedHtml(invited, refused){
 }
 function signinInvitedLine(x){
   /* A lead with no name has the line's own nameless form; nothing stands in for the name. */
-  const line=named(x.lead ? named(t("{LEAD} invites this account to join {TEAM}."),"{LEAD}",x.lead) : t("This account is invited to join {TEAM} by its lead."),"{TEAM}",x.team||t("Team")); /* plant:invite-nameless */
+  const line=named(x.lead ? named(t("{LEAD} invites this account to join {TEAM}."),"{LEAD}",x.lead) : t("This account is invited to join {TEAM} by its team leader."),"{TEAM}",x.team||t("Team")); /* plant:invite-nameless */
   return x.until ? line+" "+named(t("Open until {DATE}."),"{DATE}",doorDay(x.until, Date.now())) : line;
 }
 /* `kind` the shell's refusal, "stale" where the service refused the request's time; the invitation then stays for another Join. */
 function signinJoinRefusedHtml(kind){
   const k=typeof kind==="string" ? kind : signinJoinRefused;
   if(k==="stale") return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("This computer's clock is more than five minutes out, so the sign-in service did not take the request.")+" "+t("Nothing changed. Once the clock is right, try again."))+'</p>'; /* plant:join-stale-said */
-  return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("The invitation could not be taken, so nothing has changed. The team's lead can send a new one."))+'</p>';
+  return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("The invitation could not be taken, so nothing has changed. The team leader can send a new one."))+'</p>';
 }
 /* The request a Join left waiting for the lead's confirm: the drawn head, and the line naming the provider and the lead. */
 function signinJoinWaitWords(v){
   const hasName=!!v.joinWait && v.joinWait!=="-"; /* plant:wait-nameless */
-  return [t("The request to join is waiting."), named(named(hasName ? t("{PROVIDER} does not vouch for this account's address, so {LEAD}, the team's lead, confirms it next; this computer then takes its seat by itself. Nothing is needed here meanwhile.")
-    : t("{PROVIDER} does not vouch for this account's address, so the team's lead confirms it next; this computer then takes its seat by itself. Nothing is needed here meanwhile."),
+  return [t("The request to join is waiting."), named(named(hasName ? t("{PROVIDER} does not vouch for this account's address, so {LEAD}, the team leader, confirms it next; this computer then takes its seat by itself.")
+    : t("{PROVIDER} does not vouch for this account's address, so the team leader confirms it next; this computer then takes its seat by itself."),
     "{PROVIDER}",SIGNIN_NAMES[v.signedIn]||""),"{LEAD}",v.joinWait)];
 }
 /* Whether the seat a Join waited for is here: a team's, the organisation's or the person's own licence. */

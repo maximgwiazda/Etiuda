@@ -208,9 +208,9 @@ async function pageScene(lead, lang, mods) {
 }
 const W = {
   en: { of: "Ada's team", led: "Led by Ada", tile: "Sales desk, led by Ada", lib: "Sales desk, led by Ada: everyone on the team works from the same edition.",
-    libNone: "Published by the team's lead; everyone on the team works from the same edition.",
+    libNone: "Published by the team leader; everyone on the team works from the same edition.",
     seat: "A seat on the team Sales desk; it renews by itself.", seatNone: "A seat on a team; it renews by itself." },
-  pl: { of: "Zespół osoby Ada", led: "Prowadzi Ada", tile: "Sales desk, lider: Ada", lib: "Sales desk, prowadzi Ada: cały zespół pracuje na tym samym wydaniu.",
+  pl: { of: "Zespół osoby Ada", led: "Prowadzi Ada", tile: "Sales desk, prowadzi Ada", lib: "Sales desk, prowadzi Ada: cały zespół pracuje na tym samym wydaniu.",
     libNone: "Publikuje je lider zespołu; cały zespół pracuje na tym samym wydaniu.",
     seat: "Miejsce w zespole: Sales desk; odnawia się samo.", seatNone: "Miejsce w zespole; odnawia się samo." },
 };
