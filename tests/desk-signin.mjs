@@ -48,11 +48,11 @@ const SETTINGS = fs.readFileSync(path.join(ROOT, "src", "modules", "settings.js"
 const PRELOAD = fs.readFileSync(path.join(ROOT, "shell", "preload.js"), "utf8");
 const PAGE = (() => { try { return fs.readFileSync(path.join(ROOT, "src", "modules", "signin.js"), "utf8"); } catch { return ""; } })();
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const PLANTS = 357; /* 343 less dsp31, retired with the folder request (P2), and dsgp14, with the browser's watched file; dsp6g, dsp5k1-11, dsp14o and dsp17k added */
+const PLANTS = 362; /* 357, and dscnp1 to dscnp5 for the computers count; before that, */ /* 343 less dsp31, retired with the folder request (P2), and dsgp14, with the browser's watched file; dsp6g, dsp5k1-11, dsp14o and dsp17k added */
 /* The floor: every check below runs, or the file says it did not complete. */
 /* The trace and the declined consent (dt): their legs and plants, counted apart. */
 const TRACE_CHECKS = 6, TRACE_PLANTS = 6;
-const EXPECTED = 224 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control */
+const EXPECTED = 225 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control */
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -174,8 +174,12 @@ const BEFORE_OFFER = ANSWER_CASES.filter(c => c.route === "signin/desk" && c.bod
 const BEFORE_SEAT = ANSWER_CASES.filter(c => c.route === "signin/desk").concat(PAST_ANSWERS, UNREVOKED, BEFORE_OFFER)
   .filter(c => c.body && (c.body.seat !== undefined || c.body.trials !== undefined))
   .map(c => { const body = Object.assign({}, c.body); delete body.seat; delete body.trials; return { status: c.status, body }; });
+/* Before the computers count: the record's seated answers carry `computers`; the service deployed before it gives each without it. */
+const BEFORE_COUNT = ANSWER_CASES.filter(c => c.route === "signin/desk").concat(PAST_ANSWERS, UNREVOKED, BEFORE_OFFER, BEFORE_SEAT)
+  .filter(c => c.body && c.body.computers !== undefined)
+  .map(c => { const body = Object.assign({}, c.body); delete body.computers; return { status: c.status, body }; });
 const SERVED = new Set(ANSWER_CASES.filter(c => c.route === "signin/desk").map(c => answerSig(c.status, c.body))
-  .concat(PAST_ANSWERS.concat(UNREVOKED, BEFORE_OFFER, BEFORE_SEAT).map(p => answerSig(p.status, p.body))));
+  .concat(PAST_ANSWERS.concat(UNREVOKED, BEFORE_OFFER, BEFORE_SEAT, BEFORE_COUNT).map(p => answerSig(p.status, p.body))));
 /* The observer: while the legs run (and not their plants), each answer the section read, with what it read. */
 const ANSWERS_READ = [];
 let answersWatched = true;
@@ -1655,7 +1659,8 @@ function waitStand(sec, swap, storage, branchId) {
   return st;
 }
 const LINK_LINE = "Browser did not open? Paste this link into a browser on this computer.";
-const LINK_LINE_PL = "Przeglądarka się nie otworzyła? Łącze można wkleić w przeglądarkę na tym komputerze.";
+/* The copywriter's second pass says "link" everywhere (was: "Łącze można wkleić w przeglądarkę na tym komputerze."). */
+const LINK_LINE_PL = "Przeglądarka się nie otworzyła? Link można wkleić w przeglądarkę na tym komputerze.";
 const UNKEPT_LINE = "No keyring is open on this computer, so the sign-in is not kept: each renewal asks for it again.";
 /* The link while the browser is awaited, its browser call resolving and opening nothing: the view carries the provider's page the
    browser was handed, told to the page as the hand-out is made; the loopback is given SIGNIN_WAIT_MS and still waits; Cancel
@@ -1909,7 +1914,7 @@ CASES.identNoName = async () => {
     const v = { offered: ["google"], signedIn: "google", code: CODE, seat: "held" };
     named = [lines(P.signinPanelHtml(P.signinDoor(P.signinRead(v)))), lines(await acctOf(v))];
   } finally { if (was === null || was === undefined) storage.lsDel("eAgent"); else storage.lsSet("eAgent", was); }
-  return seen.length === 12 && seen.every(Boolean) && pl === "<b>Zalogowano przez Microsoft</b>"
+  return seen.length === 12 && seen.every(Boolean) && pl === "<b>Zalogowano kontem Microsoft</b>" /* was: "Zalogowano przez Microsoft"; the copywriter's second pass */
     && named.every(h => h === "<b>Ada</b><small>Signed in with Google</small>");
 };
 /* One order in the panel (the product designer): the fact, its line; no licence's refusal stands as no team's heading and line do,
@@ -2257,7 +2262,8 @@ CASES.waitPage = async (s, page) => {
   const L = fs.readFileSync(path.join(ROOT, "src", "modules", "ui-lang.js"), "utf8");
   return wait.moment === "noseat" && same(wait.say, WAIT_EN) && wait.acts[0].act === "check" && full.moment === "noseat" && same(full.say, WAIT_EN)
     && none.moment === "nolicence" && teamSay.every(x => same(x, WAIT_TEAM_EN)) && same(pl, WAIT_PL) && same(plTeam, WAIT_TEAM_PL)
-    && (page ? true : acct.indexOf(WAIT_EN[0] + " " + WAIT_EN[1]) >= 0 && acct.indexOf("No Etiuda licence has a seat") < 0)
+    /* Account's first tile says the wait in the copywriter's Account words (was: WAIT_EN's two sentences, as the door's moment says them) */
+    && (page ? true : acct.indexOf("The sign-in worked. This account comes in by itself as soon as a place on the licence is free.") >= 0 && acct.indexOf("No Etiuda licence has a seat") < 0)
     && !/has no free seat\."|can free a seat or add one/.test(L + PAGE + SETTINGS);
 };
 
@@ -3108,7 +3114,9 @@ CASES.deskOnlyPage = async (s, page) => {
   return only.moment === "noteam" && only.heading === DESK_ONLY_EN[0] && only.line === DESK_ONLY_EN[1] && !("code" in only) /* board 1017 moved this: the code once still showed */
     && plain.moment === "noteam" && plain.heading === "Signed in. No team yet" && plain.line === NO_TEAM_LINE && forged.deskOnly === false
     && !!pl && pl.heading === DESK_ONLY_PL[0] && pl.line === DESK_ONLY_PL[1]
-    && (page ? true : acct.indexOf(DESK_ONLY_EN[0]) >= 0 && acct.indexOf(DESK_ONLY_EN[1]) >= 0 && acct.indexOf(NO_TEAM_LINE) < 0 && acctPlain.indexOf(NO_TEAM_LINE) >= 0);
+    /* Account's Team tile says it (was: the title "Working without a team" over its line, and NO_TEAM_LINE where there is no team) */
+    && (page ? true : acct.indexOf(DESK_ONLY_EN[1]) >= 0 && acct.indexOf(NO_TEAM_LINE) < 0 && acctPlain.indexOf(NO_TEAM_LINE) < 0
+      && acctPlain.indexOf("A lead can invite this account by its email address; the invitation shows here.") >= 0 && acct.indexOf("A lead can invite this account") < 0);
 };
 /* The root the shipped desk checks against is the vendor's, the relay's ROOT_PUB, and the check names it. */
 CASES.certRoot = () => {
@@ -3850,7 +3858,8 @@ const ORACLE_VIEW = `function signinView() {
   if (m && m.waiting === true) view.managed.waiting = true;
   return view;
 }`;
-const VIEW_NEW = ["works", "now", "until", "stoppedAt", "online", "ended", "holding", "trials", "registered"];
+/* and the computers count beside the seat (was: the nine, B-2a's five and B-2b's four) */
+const VIEW_NEW = ["works", "now", "until", "stoppedAt", "online", "ended", "holding", "trials", "registered", "computers"];
 function viewPair(s, st, swap) {
   let text = decl(MAIN, "function signinView(");
   if (swap) {
@@ -4114,6 +4123,25 @@ CASES.answerWords = s => {
     && !("holding" in plain) && !("trials" in plain) && !("holding" in plainNone) && !("trials" in plainNone) && plain.ok === true && !!plain.cert;
 };
 const SIGNIN_OK_WORDS = ["trial", "studio-trial", "own", "team", "org"];
+/* THE ACCOUNT'S COMPUTERS beside a seated answer (Account's "{N} of 3"): read only as whole numbers, held at most of, and only beside a
+   certificate; kept with the certificate through an answer of none and gone with a new certificate's answer that names none; signin.json
+   keeps it, typed, only with a certificate; the view carries it for a signed-in desk that holds one. */
+CASES.computersKept = s => {
+  const c = { held: 2, of: 3 }, same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+  const r = x => readOk(s, { computers: x }).computers;
+  const read = same(r(c), c) && r({ held: 4, of: 3 }) === undefined && r({ held: -1, of: 3 }) === undefined && r({ held: 1, of: 17 }) === undefined
+    && r({ held: 1.5, of: 3 }) === undefined && r("2 of 3") === undefined && readOk(s, { computers: c }, false).computers === undefined && !("computers" in readOk(s, {}));
+  const a = s.signinSettle(heldOf({ cert: null }), readOk(s, { computers: c }), NOW);
+  const b = s.signinSettle(a, readOk(s, {}, false), NOW, NOW + 5);
+  const n = s.signinSettle(b, readOk(s, {}), NOW);
+  const back = h => s.signinFileRead(s.signinFileText({ held: h })).held;
+  const view = s.signinViewOf(b, viewFacts({}));
+  return read && same(a.computers, c) && same(b.computers, c) && n.computers === undefined
+    && same(back(b).computers, c) && back(Object.assign({}, b, { computers: { held: 9, of: 3 } })).computers === undefined
+    && back(Object.assign({}, b, { cert: null })).computers === undefined
+    && same(view.computers, c) && view.computers !== b.computers && s.signinViewOf(b, viewFacts({ offered: [] })).computers === null
+    && s.signinViewOf(heldOf({ cert: null }), viewFacts({})).computers === null;
+};
 /* The words kept: the seat goes with the certificate it came with and stays with it through an answer of none; the trials stay until an
    answer names others; signin.json keeps all three and reads them typed; the same account signed in again keeps them, another drops them. */
 CASES.wordsKept = async (s, swap) => {
@@ -5919,7 +5947,7 @@ const LEGS = [
   ["dsw1", "worksTable", "the desk works only holding a certificate signinCertOk takes for this desk's key, its signer not revoked, the desk's own clock inside it from its issue to its end; no certificate, another desk's, a revoked signer, ended or not yet reached on the desk's clock all read not working, whatever the system clock"],
   ["dsw2", "viewFields", "the view carries works, the desk's clock as now, the held certificate's until, stoppedAt (the held or last certificate's end where the desk was seated and works no longer, never after the desk's now) and online, in each state, whatever provider is offered"],
   ["dsw3", "viewClockWire", "the wiring hands the view the desk's clock, key and network as signinClockNow reads them, never the system clock"],
-  ["dsw4", "viewSame", "the view is today's byte for byte, read beside signinView as it stood at engine main 158d1826 in fifteen states, with exactly the nine new fields more (B-2a's five, B-2b's four)"],
+  ["dsw4", "viewSame", "the view is today's byte for byte, read beside signinView as it stood at engine main 158d1826 in fifteen states, with exactly the ten new fields more (B-2a's five, B-2b's four, and the computers count; was: the nine)"],
   ["dsw5", "clockRules", "the desk's clock moves by the larger of the wall's and the monotonic difference and never below zero, by the wall's alone floored across a restart, keeps no time until a certificate anchors it, and is set to the issue of a certificate issued later than any taken, forward or back, never by an older one or another desk's"],
   ["dsw6", "clockApart", "the clock is kept beside signin.json's own mark, so today's reader takes a file this desk wrote exactly as the file without it, the seat and the mark whole; no anchor or no signature writes nothing"],
   ["dsw7", "clockMark", "a clock missing, edited, of another shape or marked by another key restarts at the later of the held certificate's issue and the system clock, and the seat read from the file stays the same; another desk key reads no clock"],
@@ -5930,6 +5958,7 @@ const LEGS = [
   ["dsw12", "clockReplay", "an old answer replayed rewinds the desk's clock neither in the run nor in the next, and its certificate stands ended on it"],
   ["dsw13", "clockTick", "the tick is armed once by the first ask and unref'd, keeps the clock at its first turn and then hourly, writes nothing before an anchor, and tells the page once each time the network comes or goes"],
   ["dsk1","answerWords","B-2b: the answer's seat is read as {on, ends, lead?}, on one of the five words or no seat, a team's lead plain text of at most 120 characters with no markup, control or bidirectional character, each trial an end; an answer without them reads as before; the service's record reads as it says"],
+  ["dscn1","computersKept","the computers count: read beside a certificate only as whole numbers held at most of, kept with the certificate through an answer of none and gone with one that names none, kept in signin.json with a certificate, and carried by the view for a signed-in desk holding one"],
   ["dsk2","wordsKept","B-2b: the seat is kept with the certificate it came with, through an answer of none, and goes with the next certificate's; the trials until an answer names others; signin.json keeps them, typed; the view carries them for a signed-in desk; the same account signed in again keeps them, another account does not"],
   ["dsk3","olderReaders","B-2b: today's desk and B-2a's (signinFileRead at engine main 158d1826, which B-2a left as it was) read a file of this desk with its seat, trials and ended exactly as the same file without them, the seat whole"],
   ["dsk4","keepNone","B-2b: an answer of none (none, waiting, an ask with no trial of one's own) keeps the held certificate to its own end, ended the desk's time at the first, kept through a second, a refusal and the file, cleared by a seating answer; a renewal stamps the desk's clock; the view works to the end on the desk's clock and then stops on that end, never a later day, B-2a's dropped certificate included"],
@@ -6707,7 +6736,12 @@ if (!PLANTS_OFF) {
   await plant("dskp6", ["    const ended = ans.cert ? 0 : !keep ? 0 : held.ended > 0 ? held.ended : Number.isSafeInteger(deskNow) && deskNow > 0 ? deskNow : now; /* plant:ended-first */","    const ended = ans.cert ? 0 : !keep ? 0 : Number.isSafeInteger(deskNow) && deskNow > 0 ? deskNow : now; /* plant:ended-first */"], "keepNone");
   await plant("dskp7", ["    return Object.assign(out, ended ? { ended: ended } : {}, signinWordsOf(ans.cert ? ans.holding : keep ? held.holding : null, ans.trials || (held && held.trials)), signinAskedWords(signinAskedOf((ans.asked || []).map(n => ({ lead: { name: n } })))), /* plant:words-settle */","    return Object.assign(out, ended ? { ended: ended } : {}, signinWordsOf(ans.holding, ans.trials), /* plant:words-settle */"], "wordsKept");
   await plant("dskp8", ["  return Object.assign({ held: signinSettle(fresh, said, now(), io && typeof io.deskNow === \"function\" ? io.deskNow() : 0, io && typeof io.deskIssued === \"function\" ? io.deskIssued() : 0), said: said.ok ? \"renewed\" : said.reason }, said.ok ? { idToken: m ? m.got.idToken : got.idToken } : {}); /* plant:renew-desk-now */","  return Object.assign({ held: signinSettle(fresh, said, now()), said: said.ok ? \"renewed\" : said.reason }, said.ok ? { idToken: m ? m.got.idToken : got.idToken } : {}); /* plant:renew-desk-now */"], "keepNone");
-  await plantWire("dskp9", ["    if (was.cert) Object.assign(base, { code: was.code, cert: was.cert }, was.ended > 0 ? { ended: was.ended } : {}, was.holding ? { holding: was.holding } : {}); /* plant:take-keeps-cert */\n",""], "wordsKept");
+  await plantWire("dskp9", ["    if (was.cert) Object.assign(base, { code: was.code, cert: was.cert }, was.ended > 0 ? { ended: was.ended } : {}, was.holding ? { holding: was.holding } : {}, was.computers ? { computers: was.computers } : {}); /* plant:take-keeps-cert */\n",""], "wordsKept"); /* was: the line ended at holding; the computers count is kept beside it */
+  await plant("dscnp1", ["  return v.held >= 0 && v.of >= 1 && v.of <= SIGNIN_COMPUTERS_MAX && v.held <= v.of ? { held: v.held, of: v.of } : null; /* plant:computers-read */", "  return { held: v.held, of: v.of };"], "computersKept");
+  await plant("dscnp2", ["      const computers = signinComputersOf(j.computers); /* plant:computers-answer */", "      const computers = null;"], "computersKept");
+  await plant("dscnp3", ["    const computers = ans.cert ? ans.computers : keep ? held.computers : null; /* plant:computers-settle */", "    const computers = ans.computers;"], "computersKept");
+  await plant("dscnp4", ["  if (out.held && out.held.cert && signinComputersOf(h.computers)) out.held.computers = signinComputersOf(h.computers); /* plant:computers-file */", ""], "computersKept");
+  await plant("dscnp5", ["    computers: !!signedIn && !!cert && !!kept.computers ? { held: kept.computers.held, of: kept.computers.of } : null, /* plant:view-computers */", "    computers: null,"], "computersKept");
   await plant("dskp10", ["  return Array.isArray(offered) && offered.length > 0 && signinWorks(held, deskKey, deskNow); /* plant:works-offered */","  return signinWorks(held, deskKey, deskNow);"], "noProvider");
   await plant("dskp11", ["  const held = signinSaidOf(kept); /* plant:view-said */","  const held = kept;"], "saidMeaning");
   await plant("dskp12", ["  return held && held.cert && held.ended > 0 ? Object.assign({}, held, { cert: null, doors: [], doorsSig: \"\" }) : held; /* plant:said-of */","  return held;"], "saidMeaning");

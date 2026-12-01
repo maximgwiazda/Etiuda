@@ -18,7 +18,7 @@ const SETTINGS_PATH = path.join(ROOT, "src", "modules", "settings.js");
 const TEMPLATE_PATH = path.join(ROOT, "src", "template.html");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
-const CHECKS = 46, PLANTS = 47;
+const CHECKS = 54, PLANTS = 64; /* was: 46 and 47; the sign-in screens as designed: + 8 checks (dd70 to dd77), + 17 plants (ddp34 to ddp39, ddp44 to ddp54) */
 const EXPECTED = CHECKS + (PLANTS_OFF ? 0 : PLANTS);
 
 let asserted = 0, failed = 0;
@@ -191,6 +191,86 @@ const W = {
   }
 };
 
+/* THE SIGN-IN SCREENS AS DESIGNED (the handoff of the sign-in doors; the copywriter's second pass): one line in ink under the heading, the
+   rule, the press that opens what signing in does, and on the right only what the moment needs. */
+const NBSP = " ";
+const DZ = {
+  en: {
+    head: "Sign in to Etiuda",
+    line: "Sign in with a work or personal account: it brings the licence the account holds, or else starts a fourteen-day trial.",
+    rule: "One person, on up to three computers.",
+    more: "What signing in does",
+    points: ["The sign-in is checked at etiuda.dev, and there is no licence key to keep.",
+      "The leads and administrator of the licence see the account's name and email address.",
+      "Where no licence holds the account, signing in starts a fourteen-day trial, and catalogs open at once.",
+      "A lead's invitation appears here with one Join; if the account is already on a team, its catalog arrives by itself.",
+      "The licence goes with the account to any computer it signs in on, up to three. Signing out on one frees its place."],
+    mLine: "Sign in with your work Microsoft account; your organisation's IT decides who uses Etiuda here.",
+    mRule: "One person, on up to three computers; all their shared computers together count as one.",
+    mPoints: ["The sign-in is checked at etiuda.dev, and there is no licence key to keep.",
+      "Leads and IT's Etiuda administrator see your name and work address; with no role or team, they go 30 days after your last sign-in.",
+      "Your organisation holds the licence, and its IT decides who uses Etiuda by assigning an Etiuda role; there is nothing to buy and no trial.",
+      "The licence goes with the account to any computer it signs in on, up to three; all its shared computers together count as one. Signing out on one frees its place."],
+    cap: "A work, school or personal account.",
+    refused: "Microsoft did not sign this account in, so nothing changed.",
+    unreached: "The sign-in service could not be reached, so nothing changed.",
+    clock: "This computer's clock is more than five minutes out. Set it right, then try again.",
+    noRole: "Your organisation has not assigned this account an Etiuda role, so it cannot sign in here. Your IT department can assign one.",
+    full: "The sign-in worked, but your organisation's licence has no free place right now. This account comes in by itself as soon as one is free; nothing is needed here.",
+    ended: d => `The licence for this account ended on ${d}. A purchase or a lead's invitation brings Etiuda back.`,
+    stopped: (d, why) => `Etiuda stopped on ${d}: ${why}. A licence, a purchase or a lead's invitation starts it again.`,
+    buy: "Buy a licence",
+    gives: "Etiuda on this computer",
+    trial: d => `Trial, until ${d}`, team: e => `Team's licence, until ${e}`, own: e => `Own licence, paid until ${e}`,
+    comps: "Computers", count: (n, of) => `${n} of ${of}`, upTo: "Up to three",
+    onTeam: `${TEAM_NAME}, led by ${LEAD}`,
+    managedGives: "Your organisation gave this account its licence and decides who uses Etiuda on this computer."
+  },
+  pl: {
+    head: "Logowanie do Etiudy",
+    line: "Logowanie kontem służbowym lub osobistym daje dostęp do licencji tego konta, a jeśli jej nie ma, rozpoczyna czternastodniowy okres próbny.",
+    rule: "Jedna osoba, najwyżej na trzech komputerach.",
+    more: "Co daje logowanie",
+    points: ["Logowanie jest sprawdzane na etiuda.dev i nie trzeba przechowywać żadnego klucza licencji.",
+      "Liderzy i administrator licencji widzą imię i nazwisko oraz adres e-mail z tego konta.",
+      "Jeśli żadna licencja nie obejmuje tego konta, logowanie rozpoczyna czternastodniowy okres próbny, a katalogi otwierają się od razu.",
+      "Zaproszenie od lidera zespołu pojawia się tutaj z jednym przyciskiem Dołącz; jeśli konto jest już w zespole, jego katalog trafi tu sam.",
+      "Licencja przechodzi z kontem na każdy komputer, na którym się zaloguje, najwyżej na trzy. Wylogowanie na jednym z nich zwalnia jego miejsce."],
+    mLine: "Wystarczy zalogować się służbowym kontem Microsoft; o tym, kto korzysta tu z Etiudy, decyduje dział IT organizacji.",
+    mRule: "Jedna osoba, najwyżej na trzech komputerach; wszystkie jej komputery współdzielone liczą się razem jako jeden.",
+    mPoints: ["Logowanie jest sprawdzane na etiuda.dev i nie trzeba przechowywać żadnego klucza licencji.",
+      "Imię, nazwisko i adres służbowy widzą liderzy i administrator Etiudy z" + NBSP + "działu" + NBSP + "IT; bez roli i zespołu znikają 30 dni po ostatnim logowaniu.",
+      "Licencja należy do organizacji, a jej dział IT decyduje, kto korzysta z Etiudy, przypisując kontu rolę Etiudy; nie trzeba niczego kupować i nie ma okresu" + NBSP + "próbnego.",
+      "Licencja przechodzi z kontem na każdy komputer, na którym się zaloguje, najwyżej na trzy; wszystkie komputery współdzielone liczą się razem jako jeden. Wylogowanie na jednym z nich zwalnia jego miejsce."],
+    cap: "Konto służbowe, szkolne lub osobiste.",
+    refused: "Microsoft nie zalogował tego konta, więc nic się nie zmieniło.",
+    unreached: "Nie udało się połączyć z usługą logowania, więc nic się nie zmieniło.",
+    clock: "Zegar tego komputera różni się o ponad pięć minut. Wystarczy go ustawić i spróbować ponownie.",
+    noRole: "Organizacja nie przypisała temu kontu roli Etiudy, więc nie może się ono tu zalogować. Rolę może przypisać dział IT organizacji.",
+    full: "Logowanie się powiodło, ale licencja organizacji nie ma teraz wolnego miejsca. To konto samo dołączy, gdy tylko któreś się zwolni; tutaj nie trzeba nic robić.",
+    ended: d => `Licencja tego konta wygasła dnia ${d}. Etiudę przywróci zakup albo zaproszenie od lidera zespołu.`,
+    stopped: (d, why) => `Etiuda zatrzymała się dnia ${d}: ${why}. Uruchomi ją ponownie licencja, zakup albo zaproszenie od lidera zespołu.`,
+    buy: "Kup licencję",
+    gives: "Etiuda na tym komputerze",
+    trial: d => `Okres próbny, do ${d}`, team: e => `Licencja zespołu, do ${e}`, own: e => `Własna licencja, opłacona do ${e}`,
+    comps: "Komputery", count: (n, of) => `${n} z ${of}`, upTo: "Najwyżej trzy",
+    onTeam: `${TEAM_NAME}, lider: ${LEAD}`,
+    managedGives: "Licencję przydzieliła temu kontu organizacja i to ona decyduje, kto korzysta z Etiudy na tym komputerze."
+  }
+};
+/* The left column at a first sign-in, its five points (four on a managed computer) in the list the press opens. */
+const leftFirstOk = (html, lang, managed) => {
+  const d = DZ[lang], txt = textOf(html), pts = managed ? d.mPoints : d.points;
+  return html.includes('<h1 id="fsHeading">' + d.head + "</h1>") && txt.includes(managed ? d.mLine : d.line) && html.includes('class="dz-rule"')
+    && txt.includes(managed ? d.mRule : d.rule) && /<button type="button" class="dz-more" data-door-more aria-expanded="false"/.test(html) && txt.includes(d.more)
+    && html.includes('<ul class="dz-full" id="fsMore" hidden>') && pts.every(p => html.includes("<li>" + p.replace(/'/g, "&#39;") + "</li>"))
+    && (html.match(/<li>/g) || []).length === pts.length;
+};
+const provsOn = (html, ids) => {
+  const got = [...String(html).matchAll(/<button type="button" class="sgn-p ([a-z]+)" data-e-open="signin"/g)].map(m => m[1]);
+  return got.join() === ids.join() && !/class="sgn-p[^"]*"[^>]*disabled/.test(html);
+};
+
 const VIEWS = {
   none: { offered: ["microsoft", "google"], signedIn: "", registered: false },
   first: { offered: ["microsoft", "google"], signedIn: "", online: true, registered: true },
@@ -298,7 +378,7 @@ CASES.doorNotNoneWhenDue = (pg = P) => {
   try {
     const dueStatesOk = [waiting, full, noLic, noLicSaid, askNoTrial, otherKeyTeam, otherKeyOwn].every(v => {
       const rv = pg.signinRead(v), ds = s(rv), html = pg.firstSigninHtml(rv);
-      return pg.firstSigninDue(rv) === true && ds.state !== "none" && html.length > 0 && !html.includes("Sign in to Etiuda");
+      return pg.firstSigninDue(rv) === true && ds.state !== "none" && html.length > 0 && !html.includes("Your seat belongs to your account") && !html.includes(">Signing in<"); /* was: && !html.includes("Sign in to Etiuda"), the retired fallback's heading, which every door now carries */
     });
     const waitKindOk = s(waiting).state === "waiting" && s(full).state === "waiting" && s(askNoTrial).state === "waiting";
     const stopKindOk = s(noLic).state === "stopped" && s(noLicSaid).state === "stopped"
@@ -319,7 +399,7 @@ CASES.doorNotNoneWhenDue = (pg = P) => {
       hostOn(v);
       pg.signinNow();
       pg.bootFirstSignin();
-      if (!pg.firstSigninOpenNow() || fsEl.innerHTML.includes("Sign in to Etiuda") || !fsEl.innerHTML.length) paintedOk = false;
+      if (!pg.firstSigninOpenNow() || fsEl.innerHTML.includes("Your seat belongs to your account") || fsEl.innerHTML.includes(">Signing in<") || !fsEl.innerHTML.length) paintedOk = false; /* was: fsEl.innerHTML.includes("Sign in to Etiuda") */
     }
     return dueStatesOk && waitKindOk && stopKindOk && paintedOk;
   } finally {
@@ -372,29 +452,32 @@ function acctHtml(set, v, lang, opts) {
   }
 }
 
-/* 2. State 1 ("first"): left keeps steps & foot, heading/line = row 1; right keeps providers, cap, short privacy; gone words absent; sentence (d) when !keeps. */
+/* 2. State 1 ("first"), as designed: the heading, the one line, the rule and the press with its five points (was: row 1 heading/line, the
+   steps, the foot and the short privacy line); on the right the providers and the line naming account kinds, and sentence (d), the quiet line on a
+   computer that cannot keep a sign-in, under them; the gone words absent, and no Not now. */
 for (const lang of ["en", "pl"]) {
   CASES["state1_" + lang] = (pg = P) => {
     const html = doorHtml(pg, VIEWS.first, lang);
     const txt = textOf(html);
-    const w = W[lang];
-    const hasSteps = html.includes("fs-steps") && html.includes("fs-foot");
-    const hasProvs = html.includes("sgn-provs") && html.includes("sgn-cap");
+    const w = W[lang], d = DZ[lang];
+    const oldGone = !txt.includes(w.h1) && !txt.includes(w.l1) && !txt.includes(w.privDoor) && !html.includes("fs-steps") && !html.includes("fs-foot") && !html.includes("fs-rh");
+    const hasProvs = provsOn(html, ["microsoft", "google"]) && txt.includes(d.cap);
     const goneAbsent = w.gone.every(g => !txt.includes(g));
     const noSkip = !html.includes("firstSigninSkip") && !html.includes("fs-skip") && !html.includes("fs-right-note");
     const keyringHtml = doorHtml(pg, Object.assign({}, VIEWS.first, { keeps: false }), lang);
-    const hasD = textOf(keyringHtml).includes(w.dL) && (keyringHtml.match(/class="sgn-cap/g) || []).length >= 3;
-    return txt.includes(w.h1) && txt.includes(w.l1) && txt.includes(w.privDoor) && hasSteps && hasProvs && goneAbsent && noSkip && hasD;
+    const hasD = textOf(keyringHtml).includes(w.dL) && keyringHtml.indexOf(w.dL) > keyringHtml.indexOf("sgn-provs") && !html.includes(w.dL);
+    return leftFirstOk(html, lang, false) && oldGone && hasProvs && goneAbsent && noSkip && hasD;
   };
 }
 
-/* 3. State 1o ("first-offline"): dashed box with row 1o text in place of providers, privacy still present. */
+/* 3. State 1o ("first-offline"): the dashed box with its glyph and row 1o text in place of the providers, the left column as at a first sign-in
+   (was: row 1's heading and line, and the privacy line still present). */
 for (const lang of ["en", "pl"]) {
   CASES["state1o_" + lang] = (pg = P) => {
     const html = doorHtml(pg, VIEWS.firstOffline, lang);
     const txt = textOf(html);
     const w = W[lang];
-    return txt.includes(w.h1) && txt.includes(w.l1) && txt.includes(w.l1o) && txt.includes(w.privDoor)
+    return leftFirstOk(html, lang, false) && txt.includes(w.l1o) && !txt.includes(w.privDoor)
       && html.includes("door-off") && !html.includes("sgn-provs") && !html.includes("firstSigninSkip");
   };
 }
@@ -413,18 +496,19 @@ CASES.sentencesBC = (pg = P) => {
   return true;
 };
 
-/* 5. State 2 ("waiting"): row 2 heading & line, no steps/foot, Check now filled, Buy plain, Use another account & Sign out text, no way out. */
+/* 5. State 2 ("waiting"): the heading as at a first sign-in and row 2's heading and line as its one line (was: row 2 as heading and line), no
+   steps, foot, rule or press, Check now filled, Buy a licence plain, Use another account and Sign out as text presses, no way out. */
 for (const lang of ["en", "pl"]) {
   CASES["state2_" + lang] = (pg = P) => {
     const html = doorHtml(pg, VIEWS.waiting, lang);
     const txt = textOf(html);
-    const w = W[lang];
+    const w = W[lang], d = DZ[lang];
     const dEnd = dayOf(T_DESK_END, lang);
     const checkFilled = new RegExp(`class="btn primary"[^>]*>${w.check}<`).test(html);
-    const buyPlain = new RegExp(`class="btn"[^>]*>${w.buy}<`).test(html);
+    const buyPlain = new RegExp(`class="btn"[^>]*>${d.buy}<`).test(html);
     const quiet = html.includes("door-text") && txt.includes(w.another) && txt.includes(w.out);
-    return txt.includes(w.h2) && txt.includes(w.l2(dEnd))
-      && !html.includes("fs-steps") && !html.includes("fs-foot") && !html.includes("fs-rh")
+    return html.includes('<h1 id="fsHeading">' + d.head + "</h1>") && txt.includes(w.h2 + " " + w.l2(dEnd))
+      && !html.includes("fs-steps") && !html.includes("fs-foot") && !html.includes("fs-rh") && !html.includes("dz-rule") && !html.includes("dz-more")
       && checkFilled && buyPlain && quiet && !html.includes("data-door-save");
   };
 }
@@ -453,44 +537,41 @@ CASES.askedDoor = (pg = P) => {
   return true;
 };
 
-/* 6. State 3 ("trial-over-org") and State 3b ("trial-over"): row 3/3b words, buttons, quiet presses, rule & way out (sentence a). */
+/* 6. State 3 ("trial-over-org") and State 3b ("trial-over"): row 3/3b's heading and line as the one line, Buy a licence filled and Check now
+   beside it (was: Buy filled, Check now among the quiet presses), Use another account and Sign out quiet, the rule and way out (sentence a). */
 for (const lang of ["en", "pl"]) {
-  CASES["state3_" + lang] = (pg = P) => {
-    const html = doorHtml(pg, VIEWS.trialOverOrg, lang);
+  const later = (html, w, d) => {
     const txt = textOf(html);
-    const w = W[lang];
-    const dEnd = dayOf(T_DESK_END, lang);
-    const buyFilled = new RegExp(`class="btn primary"[^>]*>${w.buy}<`).test(html);
-    const quiet = html.includes("door-text") && txt.includes(w.check) && txt.includes(w.another) && txt.includes(w.out);
+    const buyFilled = new RegExp(`class="btn primary"[^>]*>${d.buy}<`).test(html);
+    const checkPlain = new RegExp(`class="btn"[^>]*>${w.check}<`).test(html);
+    const quiet = html.includes("door-text") && txt.includes(w.another) && txt.includes(w.out);
     const wayOut = html.includes("data-door-save") && html.includes("door-out") && txt.includes(w.aBtn) && txt.includes(w.aCap);
-    return txt.includes(w.h3) && txt.includes(w.l3(dEnd)) && !html.includes("fs-steps") && !html.includes("fs-foot")
-      && buyFilled && !txt.includes(w.ask) && quiet && wayOut;
+    return html.includes('<h1 id="fsHeading">' + d.head + "</h1>") && !html.includes("fs-steps") && !html.includes("fs-foot") && !html.includes("dz-more")
+      && buyFilled && checkPlain && !txt.includes(w.ask) && quiet && wayOut;
+  };
+  CASES["state3_" + lang] = (pg = P) => {
+    const html = doorHtml(pg, VIEWS.trialOverOrg, lang), w = W[lang];
+    return textOf(html).includes(w.h3 + " " + w.l3(dayOf(T_DESK_END, lang))) && later(html, w, DZ[lang]);
   };
   CASES["state3b_" + lang] = (pg = P) => {
-    const html = doorHtml(pg, VIEWS.trialOver, lang);
-    const txt = textOf(html);
-    const w = W[lang];
-    const dEnd = dayOf(T_DESK_END, lang);
-    const buyFilled = new RegExp(`class="btn primary"[^>]*>${w.buy}<`).test(html);
-    const quiet = html.includes("door-text") && txt.includes(w.check) && txt.includes(w.another) && txt.includes(w.out);
-    const wayOut = html.includes("data-door-save") && html.includes("door-out") && txt.includes(w.aBtn) && txt.includes(w.aCap);
-    return txt.includes(w.h3) && txt.includes(w.l3b(dEnd)) && !html.includes("fs-steps") && !html.includes("fs-foot")
-      && buyFilled && !txt.includes(w.ask) && quiet && wayOut;
+    const html = doorHtml(pg, VIEWS.trialOver, lang), w = W[lang];
+    return textOf(html).includes(w.h3 + " " + w.l3b(dayOf(T_DESK_END, lang))) && later(html, w, DZ[lang]);
   };
 }
 
-/* 7. State 5 ("stopped"): all 5 {WHY} sentences, filled button (Buy), quiet presses, way out. */
+/* 7. State 5 ("stopped"), in the copywriter's one line: an own licence ended says so with its day; every other {WHY} says Etiuda stopped and
+   why (was: row 5's heading "Etiuda has stopped on this computer." and its line); Buy a licence filled, quiet presses, way out. */
 for (const lang of ["en", "pl"]) {
   CASES["state5_" + lang] = (pg = P) => {
-    const w = W[lang];
+    const w = W[lang], d = DZ[lang];
     const dStop = dayOf(T_UNTIL, lang);
     for (const on of ["trial", "studio-trial", "own", "team", "org"]) {
       const html = doorHtml(pg, VIEWS.stopped(on), lang);
       const txt = textOf(html);
-      const expectFilled = w.buy;
-      const filledOk = new RegExp(`class="btn primary"[^>]*>${expectFilled}<`).test(html);
+      const line = on === "own" ? d.ended(dStop) : d.stopped(dStop, w.why5[on]);
+      const filledOk = new RegExp(`class="btn primary"[^>]*>${d.buy}<`).test(html);
       const wayOut = html.includes("data-door-save") && txt.includes(w.aBtn) && txt.includes(w.aCap);
-      if (!txt.includes(w.h5) || !txt.includes(w.l5(dStop, w.why5[on])) || !filledOk || !wayOut || html.includes("fs-steps")) return false;
+      if (txt.includes(w.h5) || !txt.includes(line) || !filledOk || !wayOut || html.includes("fs-steps")) return false;
     }
     return true;
   };
@@ -542,41 +623,54 @@ for (const lang of ["en", "pl"]) {
   };
 }
 
-/* 10. Settings' Account: before sign-in privacy, state 4 Seat row + dot, state 6 Seat rows, no "Held by this account". */
+/* 10. Settings' Account: the before-sign-in privacy; What this account gives (was: Team and seat), its first tile Etiuda on this computer
+   (was: Seat) with the ended state's two lines as its words and the dot, each working seat's value (the trial's, the team's and the own licence's
+   in the copywriter's words; Studio's trial and the organisation's as before), Team as "{TEAM}, led by {LEAD}" (was: the team's name, and
+   "Led by {LEAD}" under the label), and no "Held by this account". */
 for (const lang of ["en", "pl"]) {
   CASES["account_" + lang] = (set = SET) => {
-    const w = W[lang];
+    const w = W[lang], d = DZ[lang];
     const eStr = dayOf(T_ENDED, lang), uStr = dayOf(T_UNTIL, lang), dStr = dayOf(T_DESK_END, lang), sStr = dayOf(T_STUDIO_END, lang), endsStr = dayOf(T_ENDS, lang);
     const beforeHtml = acctHtml(set, VIEWS.first, lang);
     const beforeTxt = textOf(beforeHtml);
     if (!beforeTxt.includes(w.privAcct) || w.gone.some(g => beforeTxt.includes(g))) return false;
-
+    const tile = (h, key) => { const m = h.match(new RegExp('<div class="set-row" data-row="' + key + '">([\\s\\S]*?)<div class="set-ctl">([\\s\\S]*?)</div></div>')); return m ? { label: textOf(m[1]), ctl: textOf(m[2]), raw: m[1] } : null; };
     const a4Html = acctHtml(set, VIEWS.ended, lang);
-    const a4Txt = textOf(a4Html);
-    const seatEmpty = (h) => /<div class="set-row" data-row="seat">[\s\S]*?<div class="set-ctl"><\/div><\/div>/.test(h);
-    const teamOk = a4Txt.includes(w.teamRow) && a4Txt.includes(w.ledBy) && a4Txt.includes(TEAM_NAME);
-    if (!a4Txt.includes(w.h4(eStr)) || !a4Txt.includes(w.l4(uStr)) || !a4Html.includes("door-seat-dot") || !seatEmpty(a4Html) || !teamOk) return false;
-    if (w.gone.some(g => a4Txt.includes(g))) return false;
-
+    const a4 = tile(a4Html, "seat"), team4 = tile(a4Html, "team");
+    if (!a4 || a4.label !== d.gives + " " + w.h4(eStr) + " " + w.l4(uStr) || a4.ctl !== "" || !a4.raw.includes("door-seat-dot")) return false;
+    if (!team4 || team4.ctl !== d.onTeam || !a4Html.includes("<h3>" + (lang === "pl" ? "Co daje to konto" : "What this account gives") + "</h3>")) return false;
+    if (w.gone.some(g => textOf(a4Html).includes(g))) return false;
     const variants = [
-      [VIEWS.working("trial"), w.w6["trial"](1, dStr)],
-      [VIEWS.working("trial", { askLead: true }), w.w6["trial-wait"](1, dStr)],
-      [VIEWS.working("studio-trial"), w.w6["studio-trial"](dStr, sStr)],
-      [VIEWS.working("own"), w.w6["own"](endsStr)],
-      [VIEWS.working("team"), w.w6["team"](endsStr)],
-      [VIEWS.working("org"), w.w6["org"](endsStr)]
+      [VIEWS.working("trial"), "", d.trial(dStr)],
+      [VIEWS.working("trial", { askLead: true }), w.w6["trial-wait"](1, dStr)[1], d.trial(dStr)],
+      [VIEWS.working("studio-trial"), w.w6["studio-trial"](dStr, sStr)[1], w.w6["studio-trial"](dStr, sStr)[0]],
+      [VIEWS.working("own"), "", d.own(endsStr)],
+      [VIEWS.working("team"), "", d.team(endsStr)],
+      [VIEWS.working("org"), w.w6["org"](endsStr)[0] + " " + w.w6["org"](endsStr)[1], ""]
     ];
-    for (const [v, pair] of variants) {
-      const h = acctHtml(set, v, lang);
-      const t = textOf(h);
-      if (!t.includes(pair[1]) || h.includes("door-seat-dot") || w.gone.some(g => t.includes(g))) return false;
-      if (pair[2]) {
-        /* The Seat row: its label, the short form as the value, the line under the label. */
-        const m = h.match(/<div class="set-row" data-row="seat">[\s\S]*?<div class="set-ctl">([\s\S]*?)<\/div><\/div>/);
-        if (!m || !m[1].includes('<span class="sgn-val">') || textOf(m[1]) !== pair[0] || !textOf(h).includes(w.seat + " " + pair[1])) return false;
-      } else if (!t.includes(pair[0]) || !seatEmpty(h)) return false;
+    for (const [v, hint, value] of variants) {
+      const h = acctHtml(set, v, lang), g = tile(h, "seat");
+      if (!g || g.label !== (d.gives + " " + hint).trim() || g.ctl !== value || h.includes("door-seat-dot") || w.gone.some(x => textOf(h).includes(x))) return false;
     }
     return true;
+  };
+}
+
+/* What this account gives, Computers: the service's count beside the seat ("{N} of 3"), else the rule ("Up to three"); the first tile on a
+   managed computer says who gave the licence, the card offers no other account there, and no Buying is drawn. */
+for (const lang of ["en", "pl"]) {
+  CASES["computers_" + lang] = (set = SET) => {
+    const d = DZ[lang];
+    const ctl = (h, key) => { const m = h.match(new RegExp('<div class="set-row" data-row="' + key + '">[\\s\\S]*?<div class="set-ctl">([\\s\\S]*?)</div></div>')); return m ? textOf(m[1]) : null; };
+    const counted = acctHtml(set, VIEWS.working("own", { computers: { held: 2, of: 3 } }), lang);
+    const bare = acctHtml(set, VIEWS.working("own"), lang);
+    const odd = acctHtml(set, VIEWS.working("own", { computers: { held: 4, of: 3 } }), lang);
+    const mgd = acctHtml(set, VIEWS.working("org", { managed: { on: true, provider: "microsoft", personal: false, shared: true }, licenceManaged: true, offered: ["microsoft"] }), lang);
+    const seat = mgd.match(/<div class="set-row" data-row="seat">([\s\S]*?)<div class="set-ctl">/);
+    return ctl(counted, "computers") === d.count(2, 3) && ctl(bare, "computers") === d.upTo && ctl(odd, "computers") === d.upTo
+      && !!seat && textOf(seat[1]).includes(d.managedGives) && ctl(mgd, "computers") === d.upTo
+      && !mgd.includes('data-signin-act="another"') && mgd.includes('data-signin-act="out"') && !/data-e-open="buy"/.test(mgd)
+      && counted.includes('data-signin-act="another"');
   };
 }
 
@@ -757,6 +851,65 @@ for (const lang of ["en", "pl"]) {
       && sTxt.includes(SHORT[lang].studio(sStr) + " " + line);
   };
 }
+/* The count is read as the shell hands it, and nothing that cannot be a count of the account's computers is kept. */
+CASES.readComputers = (pg = P) => {
+  const r = c => pg.signinRead(Object.assign({}, VIEWS.working("own"), { computers: c })).computers;
+  const ok = r({ held: 2, of: 3 });
+  return !!ok && ok.held === 2 && ok.of === 3 && r({ held: 4, of: 3 }) === null && r({ held: -1, of: 3 }) === null && r({ held: 1, of: 0 }) === null
+    && r({ held: 1.5, of: 3 }) === null && r("2 of 3") === null && r(undefined) === null
+    && pg.signinRead(Object.assign({}, VIEWS.first, { computers: { held: 1, of: 3 } })).computers === null;
+};
+
+/* THE LEG THAT MATTERS (the handoff's tests): in every refusal, not-reached and wrong-clock moment the providers' buttons stand under the
+   sentence, present and enabled, both of them, or the one a managed computer is pinned to, or none where policy offers none; and no
+   connection draws no buttons. Each sentence is the copywriter's, the general refusal naming the provider pressed. */
+for (const lang of ["en", "pl"]) {
+  CASES["failMoments_" + lang] = (pg = P) => {
+    const d = DZ[lang], mgd = { on: true, provider: "microsoft", personal: false };
+    const at = (said, extra) => doorHtml(pg, Object.assign({}, VIEWS.first, { said }, extra || {}), lang);
+    const both = ["microsoft", "google"];
+    const fails = ["stale", "unreached", "signin-unreached", "signin-timeout", "signin-browser", "token", "signin", "signin-refused", "signin-state", "signin-none", "desks", "no-role", "signin-notallowed", "signin-notassigned", "signin-tenant"];
+    for (const r of fails) {
+      const h = at(r);
+      if (!provsOn(h, both) || !h.includes('class="door-off"') || h.indexOf("door-off") > h.indexOf("sgn-provs") || !leftFirstOk(h, lang, false)) return false;
+      const m = at(r, { offered: ["microsoft"], managed: mgd });
+      if (!provsOn(m, ["microsoft"]) || !leftFirstOk(m, lang, true)) return false;
+      if (provsOn(at(r, { offered: [], managed: mgd }), ["microsoft"]) || at(r, { offered: [], managed: mgd }).includes("sgn-p ")) return false;
+    }
+    if (!textOf(at("stale")).includes(d.clock) || !textOf(at("signin-unreached")).includes(d.unreached) || !textOf(at("no-role")).includes(d.noRole)
+      || !textOf(at("signin-notassigned", { offered: ["microsoft"], managed: mgd })).includes(d.noRole)) return false;
+    /* The press names the provider; the host here answers nothing, so the press changes nothing else. */
+    hostOn(VIEWS.first); try { pg.signinStart("microsoft"); } finally { hostOff(); }
+    const general = textOf(at("signin-refused"));
+    const offline = doorHtml(pg, VIEWS.firstOffline, lang);
+    return general.includes(d.refused) && offline.indexOf("sgn-p ") < 0 && offline.includes("door-off-glyph");
+  };
+}
+
+/* A managed computer before anyone signs in: its own line, rule and four points, the one pinned button, and no promise of a trial; a role but the
+   licence full is a later run whose one line is the copywriter's, Check now beside who signed in, nothing to buy, try or switch. */
+for (const lang of ["en", "pl"]) {
+  CASES["managedDoor_" + lang] = (pg = P) => {
+    const d = DZ[lang], mgd = { on: true, provider: "microsoft", personal: false };
+    const first = doorHtml(pg, Object.assign({}, VIEWS.first, { offered: ["microsoft"], managed: mgd }), lang);
+    const trialWord = lang === "pl" ? "czternastodniowy" : "fourteen-day";
+    const full = doorHtml(pg, { offered: ["microsoft"], signedIn: "microsoft", code: CODE, works: false, refused: "waiting", managed: mgd, licenceManaged: true }, lang, { noTeam: true });
+    return leftFirstOk(first, lang, true) && provsOn(first, ["microsoft"]) && !textOf(first).includes(trialWord) && !textOf(first).includes(d.cap)
+      && textOf(full).includes(d.full) && new RegExp(`class="btn primary"[^>]*>${W[lang].check}<`).test(full)
+      && !/data-e-open="buy"/.test(full) && !full.includes('data-signin-act="another"') && !full.includes("data-door-save") && !full.includes("door-nobuy");
+  };
+}
+
+/* The door's frame: both columns anchored from the top, the one line in ink, and no catalog named in the title bar while the door stands. */
+CASES.doorFrame = (src) => {
+  const tpl = cssText(src);
+  return tpl.includes("#firstSignin .fs-body{margin:0;padding-top:max(0px,calc(50vh - 230px))} /* plant:door-anchor */")
+    && tpl.includes("#firstSignin .fs-right-in{padding-top:max(0px,calc(50vh - 158px))}")
+    && tpl.includes("#firstSignin .fs-lede{color:var(--ink)} /* plant:door-lede-ink */")
+    && tpl.includes("body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */")
+    && tpl.includes(".dz-full[hidden]{display:none}");
+};
+
 /* Nothing of the family where no case holds: the ended, waiting and trial-over panels carry no short-form foot, and the organisation's seat keeps its heading with an empty value. */
 CASES.noFamilyElsewhere = (pg = P) => {
   for (const lang of ["en", "pl"]) {
@@ -783,7 +936,7 @@ CASES.noAskDoor = (pg = P) => {
     if (askPressIn(doorHtml(pg, v, lang, { noTeam }))) return false;
   }
   const en = doorHtml(pg, VIEWS.trialOverOrg, "en");
-  return new RegExp(`class="btn primary"[^>]*>${W.en.buy}<`).test(en) && textOf(en).includes(W.en.check);
+  return new RegExp(`class="btn primary"[^>]*>${DZ.en.buy}<`).test(en) && textOf(en).includes(W.en.check); /* was: W.en.buy, "Buy"; the door says "Buy a licence" */
 };
 CASES.noAskPanel = (pg = P) => {
   for (const lang of ["en", "pl"]) for (const noTeam of [false, true]) for (const v of ASK_VIEWS()) {
@@ -816,25 +969,33 @@ CASES.noBuyPanel = (pg = P) => buyHolds(pg, panelHtml, (h) => h.includes("door-o
 /* Run all checks. */
 const RUN_LIST = [
   ["dd1", "seam", "deskDoorState(view) returns the closed state set and all word facts"],
-  ["dd2", "state1_en", "State 1 (EN): row 1 heading/line, steps, foot, short privacy, sentence (d), removed words absent"],
-  ["dd3", "state1_pl", "State 1 (PL): row 1 heading/line, steps, foot, short privacy, sentence (d), removed words absent"],
-  ["dd4", "state1o_en", "State 1o (EN): dashed offline box with row 1o text in place of providers"],
-  ["dd5", "state1o_pl", "State 1o (PL): dashed offline box with row 1o text in place of providers"],
+  ["dd2", "state1_en", "State 1 (EN): the heading, the one line, the rule and the press with its five points, the providers and the account-kinds line, sentence (d) under the buttons, removed words absent (was: row 1 heading/line, steps, foot, short privacy, sentence (d), removed words absent)"],
+  ["dd3", "state1_pl", "State 1 (PL): the heading, the one line, the rule and the press with its five points, the providers and the account-kinds line, sentence (d) under the buttons, removed words absent (was: row 1 heading/line, steps, foot, short privacy, sentence (d), removed words absent)"],
+  ["dd4", "state1o_en", "State 1o (EN): dashed offline box with row 1o text in place of providers, the first sign-in's left column (was: and row 1's heading and line)"],
+  ["dd5", "state1o_pl", "State 1o (PL): dashed offline box with row 1o text in place of providers, the first sign-in's left column (was: and row 1's heading and line)"],
   ["dd6", "sentencesBC", "Sentences (b) and (c) (EN & PL): left heading and line, no steps/foot, empty right side"],
-  ["dd7", "state2_en", "State 2 (EN): waiting heading/line, Check now filled, Buy plain, quiet text presses, no way out"],
-  ["dd8", "state2_pl", "State 2 (PL): waiting heading/line, Check now filled, Buy plain, quiet text presses, no way out"],
-  ["dd9", "state3_en", "State 3 (EN): trial over (org), Buy filled and no Ask press, quiet presses, way out (a)"],
-  ["dd10", "state3_pl", "State 3 (PL): trial over (org), Buy filled and no Ask press, quiet presses, way out (a)"],
-  ["dd11", "state3b_en", "State 3b (EN): trial over (no org), Buy filled, quiet presses, way out (a)"],
-  ["dd12", "state3b_pl", "State 3b (PL): trial over (no org), Buy filled, quiet presses, way out (a)"],
-  ["dd13", "state5_en", "State 5 (EN): stopped with all five {WHY} values, filled press, way out (a)"],
-  ["dd14", "state5_pl", "State 5 (PL): stopped with all five {WHY} values, filled press, way out (a)"],
+  ["dd7", "state2_en", "State 2 (EN): the waiting heading and line as the one line under Sign in to Etiuda, Check now filled, Buy a licence plain, quiet text presses, no way out (was: waiting heading/line, Check now filled, Buy plain, quiet text presses, no way out)"],
+  ["dd8", "state2_pl", "State 2 (PL): the waiting heading and line as the one line under Sign in to Etiuda, Check now filled, Buy a licence plain, quiet text presses, no way out (was: waiting heading/line, Check now filled, Buy plain, quiet text presses, no way out)"],
+  ["dd9", "state3_en", "State 3 (EN): trial over (org) as the one line, Buy a licence filled and Check now beside it, no Ask press, quiet presses, way out (a) (was: Buy filled and no Ask press, quiet presses, way out (a))"],
+  ["dd10", "state3_pl", "State 3 (PL): trial over (org) as the one line, Buy a licence filled and Check now beside it, no Ask press, quiet presses, way out (a) (was: Buy filled and no Ask press, quiet presses, way out (a))"],
+  ["dd11", "state3b_en", "State 3b (EN): trial over (no org) as the one line, Buy a licence filled and Check now beside it, quiet presses, way out (a) (was: Buy filled, quiet presses, way out (a))"],
+  ["dd12", "state3b_pl", "State 3b (PL): trial over (no org) as the one line, Buy a licence filled and Check now beside it, quiet presses, way out (a) (was: Buy filled, quiet presses, way out (a))"],
+  ["dd13", "state5_en", "State 5 (EN): stopped in the copywriter's one line, an own licence's end said as such, all five {WHY} values, Buy a licence filled, way out (a) (was: stopped with all five {WHY} values, filled press, way out (a))"],
+  ["dd14", "state5_pl", "State 5 (PL): stopped in the copywriter's one line, an own licence's end said as such, all five {WHY} values, Buy a licence filled, way out (a) (was: stopped with all five {WHY} values, filled press, way out (a))"],
   ["dd15", "state4_en", "State 4 (EN): no door, band text, dot tooltip, panel heading/line and presses"],
   ["dd16", "state4_pl", "State 4 (PL): no door, band text, dot tooltip, panel heading/line and presses"],
   ["dd17", "state6_en", "State 6 (EN): no band/dot, panel two lines for all six seat variants"],
   ["dd18", "state6_pl", "State 6 (PL): no band/dot, panel two lines for all six seat variants"],
-  ["dd19", "account_en", "Settings Account (EN): full before-signin privacy, state 4 Seat row + dot, state 6 Seat rows, no Held by this account"],
-  ["dd20", "account_pl", "Settings Account (PL): full before-signin privacy, state 4 Seat row + dot, state 6 Seat rows, no Held by this account"],
+  ["dd19", "account_en", "Settings Account (EN): full before-signin privacy, What this account gives, its Etiuda on this computer tile with state 4's lines and dot and each state 6 seat's value, Team as {TEAM}, led by {LEAD}, no Held by this account (was: state 4 Seat row + dot, state 6 Seat rows)"],
+  ["dd20", "account_pl", "Settings Account (PL): full before-signin privacy, What this account gives, its Etiuda on this computer tile with state 4's lines and dot and each state 6 seat's value, Team as {TEAM}, led by {LEAD}, no Held by this account (was: state 4 Seat row + dot, state 6 Seat rows)"],
+  ["dd70", "computers_en", "Account (EN): Computers reads the service's count as {N} of 3, the rule where it names none or a count that cannot be; on a managed computer the first tile says who gave the licence, no other account and no Buying"],
+  ["dd71", "computers_pl", "Account (PL): Computers reads the service's count as {N} z 3, the rule where it names none or a count that cannot be; on a managed computer the first tile says who gave the licence, no other account and no Buying"],
+  ["dd72", "failMoments_en", "door (EN), the leg that matters: every refusal, not-reached and wrong-clock moment draws its sentence above both providers' buttons, present and enabled, the one pinned button on a managed computer and none where policy offers none; no connection draws none; the general refusal names the provider pressed"],
+  ["dd73", "failMoments_pl", "door (PL), the leg that matters: every refusal, not-reached and wrong-clock moment draws its sentence above both providers' buttons, present and enabled, the one pinned button on a managed computer and none where policy offers none; no connection draws none; the general refusal names the provider pressed"],
+  ["dd74", "managedDoor_en", "door (EN), a managed computer: its line, rule and four points, the pinned button alone, no trial promised; the licence full said in the copywriter's line with Check now and nothing to buy, try or switch"],
+  ["dd75", "managedDoor_pl", "door (PL), a managed computer: its line, rule and four points, the pinned button alone, no trial promised; the licence full said in the copywriter's line with Check now and nothing to buy, try or switch"],
+  ["dd77", "readComputers", "the page keeps the service's count of the account's computers only as whole numbers, held at most of, and only while signed in"],
+  ["dd76", "doorFrame", "the door's columns anchored from the top, the one line in ink, and no catalog in the title bar while the door stands"],
   ["dd21", "css", "template.html holds exact band, dot, offline box and way-out CSS measures"],
   ["dd27", "wayOn", "the way on is filled var(--accent) with white text and an accent border, and the fill is restated on hover and focus"],
   ["dd28", "bandFixed", "the band is flex 0 0 30px with a 30px minimum, so it cannot shrink to its text"],
@@ -850,12 +1011,12 @@ const RUN_LIST = [
   ["dd39", "askLeadStudio_en", "licence line (EN): the ask-your-lead panel past the own fourteen days inside Studio's trial says Studio's trial, with the day, and not the own trial running"],
   ["dd40", "askLeadStudio_pl", "licence line (PL): the ask-your-lead panel past the own fourteen days inside Studio's trial says Studio's trial, with the day, and not the own trial running"],
   ["dd42", "askedDoor", "door (EN & PL): a person held at the door whose sign-in carried open join requests sees whom each waits on, one lead as the team's lead is told, several in one line with the plural heading, none as before"],
-  ["dd60", "noAskDoor", "door (EN & PL), every state: no Ask press that nothing answers, Buy filled where Ask stood (an order page set)"],
+  ["dd60", "noAskDoor", "door (EN & PL), every state: no Ask press that nothing answers, Buy a licence filled where Ask stood (an order page set) (was: Buy filled)"],
   ["dd61", "noAskPanel", "panel (EN & PL), every state: no Ask press that nothing answers, Check now filled and Buy beside it on the ended panel (an order page set)"],
   ["dd62", "noBuyDoor", "door (EN & PL), every state: no Buy where no order page is set, the copywriter's sentence in its place where there is no seat, Buy as before where one is set"],
   ["dd63", "noBuyPanel", "panel (EN & PL), every state: no Buy where no order page is set, the copywriter's sentence on the ended panel, Buy as before where one is set"],
   ["dd41", "noFamilyElsewhere", "licence line: the ended, waiting, trial-over and organisation panels carry no short-form foot, and the organisation's Seat row keeps an empty value"],
-  ["dd34", "doorNotNoneWhenDue", "Argon 51 B2: deskDoorState never answers none while signed in and due (waiting, full, no licence, team seat marked by another key), and paintFirstSignin never draws the retired fallback"],
+  ["dd34", "doorNotNoneWhenDue", "Argon 51 B2: deskDoorState never answers none while signed in and due (waiting, full, no licence, team seat marked by another key), and paintFirstSignin never draws the retired fallback (its old left column and Signing in; was: the Sign in to Etiuda heading, which every door now carries)"],
 ];
 
 /* Verify CHECKS matches the 21 named entries (plus 5 extra state-1..6 parity checks? Keep CHECKS exact). */
@@ -915,7 +1076,7 @@ if (!PLANTS_OFF) {
     "seam");
   await plant("ddp4", SIGNIN_PATH,
     ["else if(!works && !v.signedIn && !v.busy && FAIL_FIRST.indexOf(v.said)<0 && v.offered.length && v.registered && !v.online && !signinWaiting(v) && !signinStranded(v)) state=\"first-offline\"; /* plant:door-first-offline */", "else if(false) state=\"first-offline\";"],
-    "state1o_en");
+    "seam"); /* was: on state1o_en; the door draws the offline box from the network's absence too, so the state is held where it is read */
   await plant("ddp20", SIGNIN_PATH,
     ["const trialOver=seatOn===\"trial\" || (!seatOn && deskEnd>0); /* plant:door-trial-over */", "const trialOver=seatOn===\"trial\";"],
     "seamShape");
@@ -935,8 +1096,9 @@ if (!PLANTS_OFF) {
   await plant("ddp22", SIGNIN_PATH,
     ["const trialOpen=trialOver && !(seatOn && v.stoppedAt>0); /* plant:door-trial-open */", "const trialOpen=trialOver;"],
     "state5_en");
+  /* was: ddp5 planted plant:door-no-skip (showSkip=true) on state1_en; the door draws no Not now anywhere, and that line is gone. */
   await plant("ddp5", SIGNIN_PATH,
-    ["const showSkip=(d.state===\"none\") && (d.moment===\"refused\" || d.moment===\"managed-refused\"); /* plant:door-no-skip */", "const showSkip=true;"],
+    ["+(v.keeps===false ? '<p class=\"sgn-cap\" data-door-keeps>'", "+(true ? '<p class=\"sgn-cap\" data-door-keeps>'"],
     "state1_en");
   await plant("ddp6", SIGNIN_PATH,
     ["const wayOut=out ? '<div class=\"door-out\"><button type=\"button\" class=\"btn\" data-door-save>'", "const wayOut=false ? '<div class=\"door-out\"><button type=\"button\" class=\"btn\" data-door-save>'"],
@@ -947,20 +1109,21 @@ if (!PLANTS_OFF) {
   await plant("ddp8", SIGNIN_PATH,
     ["if(ds.state===\"working\") return {moment:\"working\", ident, heading:pair[0], line:pair[1], foot:deskSeatShort(ds), acts:[{act:\"check\", label:t(\"Check now\")}, acct]}; /* plant:door-panel-working */", "if(false) return {};"],
     "state6_en");
+  /* was: ddp9 planted plant:door-privacy-short on state1_en; the privacy line is the press's second point now. */
   await plant("ddp9", SIGNIN_PATH,
-    ["const priv=t(\"This desk signs in with a Microsoft or Google account to hold its seat, and has the sign-in checked at etiuda.dev. The leads and administrator of the licence it joins see the account's name and address.\"); /* plant:door-privacy-short */", "const priv=t(\"This desk signs in with a Microsoft or Google account to hold its seat, and has the sign-in checked at etiuda.dev.\");"],
+    ["      : t(\"Sign in with a work or personal account: it brings the licence the account holds, or else starts a fourteen-day trial.\"))+'</p>' /* plant:door-line-managed */", "      : t(\"Sign in with your work Microsoft account; your organisation's IT decides who uses Etiuda here.\"))+'</p>'"],
     "state1_en");
   await plant("ddp10", SETTINGS_PATH,
-    ["if(ds.state===\"ended\" || ds.state===\"working\"){ /* plant:account-seat-state */", "if(false){"],
+    ["if(ds.state===\"working\"){ /* plant:account-seat-state */", "if(false){"],
     "account_en");
   await plant("ddp11", SETTINGS_PATH,
-    ["status.push({key:\"seat\", icon:\"check\", dot:ds.state===\"ended\", /* plant:account-seat-dot */", "status.push({key:\"seat\", icon:\"check\", dot:false,"],
+    ["r.dot=true; return r; } /* plant:account-seat-dot */", "return r; }"],
     "account_en");
   await plant("ddp12", SETTINGS_PATH,
     ["+'<p class=\"sgn-cap\">'+esc(t(\"This desk signs in with a Microsoft or Google account to hold its seat, and has the sign-in checked at etiuda.dev. The licence service keeps the account's name and address, and shows them only to the leads and administrator of the licence it asks to join.\"))+'</p></div>'; /* plant:account-privacy-full */", "+'<p class=\"sgn-cap\">'+esc(t(\"This desk signs in with a Microsoft or Google account to hold its seat, and has the sign-in checked at etiuda.dev.\"))+'</p></div>';"],
     "account_en");
   await plant("ddp18", SIGNIN_PATH,
-    ["'<div class=\"door-off\">'+DOOR_OFF_GLYPH+'<span>'", "'<div class=\"door-off\"><span>'"],
+    ["DOOR_OFF_GLYPH); /* plant:door-off-glyph */", "\"\");"],
     "offlineGlyph");
   await plant("ddp17", SIGNIN_PATH,
     ["if(d.moment===\"ended\") h+=signinEndedActsHtml(d.acts); /* plant:door-panel-rows */", "if(false) h+=signinEndedActsHtml(d.acts); /* plant:door-panel-rows */"],
@@ -969,10 +1132,10 @@ if (!PLANTS_OFF) {
     ["  if(checkFilled) acts+=doorPress(t(\"Check now\"), true, \"check\");", "  if(ds.state===\"trial-over-org\") acts+=doorPress(t(\"Ask a team's lead…\"), true, \"ask\"); if(checkFilled) acts+=doorPress(t(\"Check now\"), true, \"check\");"],
     "noAskDoor");
   await plant("ddp62", SIGNIN_PATH,
-    ["  if(buyOffered()) acts+=doorPress(t(\"Buy\"), !checkFilled, \"buy\"); /* plant:door-buy-order */", "  if(true) acts+=doorPress(t(\"Buy\"), !checkFilled, \"buy\");"],
+    ["    if(buyOffered()) acts+=doorPress(t(\"Buy a licence\"), !checkFilled, \"buy\"); /* plant:door-buy-order */", "    if(true) acts+=doorPress(t(\"Buy a licence\"), !checkFilled, \"buy\");"],
     "noBuyDoor");
   await plant("ddp63", SIGNIN_PATH,
-    ["  const note=buyOffered() ? \"\" : '<p class=\"sgn-cap door-nobuy\">'+esc(t(\"Buying is not available in this build of Etiuda. A seat comes from a team's lead: the lead's invitation appears here with one Join, and Check now looks for it again.\"))+'</p>'; /* plant:door-nobuy-line */", "  const note=\"\";"],
+    ["  const note=buyOffered() || managedFull || freed ? \"\" : '<p class=\"sgn-cap door-nobuy\">'", "  const note=true ? \"\" : '<p class=\"sgn-cap door-nobuy\">'"],
     "noBuyDoor");
   await plant("ddp64", SIGNIN_PATH,
     ["const acts=[{act:\"check\", label:t(\"Check now\"), solid:true}].concat(buyOffered() ? [{act:\"buy\", label:t(\"Buy\")}] : [], [acct]); /* plant:panel-buy-order */", "const acts=[{act:\"check\", label:t(\"Check now\"), solid:true}, {act:\"buy\", label:t(\"Buy\")}, acct];"],
@@ -1020,12 +1183,64 @@ if (!PLANTS_OFF) {
   await plant("ddp31", SIGNIN_PATH,
     ["const pastOwn=ds.now>0 && ds.deskEnd>0 && ds.now>ds.deskEnd && ds.studioEnd>ds.now; /* plant:own-trial-past */", "const pastOwn=false;"],
     "askLeadStudio_en");
+  /* was: ddp32 and ddp33 planted the Seat row's value and title (plant:account-seat-short, plant:account-seat-title); the tile says each seat by its own line. */
   await plant("ddp32", SETTINGS_PATH,
-    ["ctl:seatShort ? val(seatShort) : \"\"}); /* plant:account-seat-short */", "ctl:\"\"});"],
+    ["val(acctFill(t(\"Trial, until {DATE}\"),\"{DATE}\",day(ds.deskEnd)))); /* plant:gives-trial */", "\"\");"],
     "account_en");
   await plant("ddp33", SETTINGS_PATH,
-    ["title:seatShort ? t(\"Seat\") : seatPair[0], /* plant:account-seat-title */", "title:seatPair[0],"],
+    ["val(acctFill(t(\"Own licence, paid until {ENDS}\"),\"{ENDS}\",day(ds.ends)))); /* plant:gives-own */", "val(acctFill(t(\"Team's licence, until {ENDS}\"),\"{ENDS}\",day(ds.ends))));"],
     "account_pl");
+  await plant("ddp34", SETTINGS_PATH,
+    ["val(acctFill(t(\"Team's licence, until {ENDS}\"),\"{ENDS}\",day(ds.ends)))); /* plant:gives-team */", "\"\");"],
+    "account_en");
+  await plant("ddp35", SETTINGS_PATH,
+    ["if(managed) return row(\"seat\",\"app\",label,t(\"Your organisation gave this account its licence and decides who uses Etiuda on this computer.\"),\"\"); /* plant:gives-managed */", "if(false) return null;"],
+    "computers_en");
+  await plant("ddp36", SETTINGS_PATH,
+    ["c ? acctFill(acctFill(t(\"{N} of {OF}\"),\"{N}\",String(c.held)),\"{OF}\",String(c.of)) : t(\"Up to three\"))+'</span>'); /* plant:computers-tile */", "t(\"Up to three\"))+'</span>');"],
+    "computers_en");
+  await plant("ddp37", SIGNIN_PATH,
+    ["      && o.computers.held>=0 && o.computers.held<=o.computers.of ? {held:o.computers.held, of:o.computers.of} : null, /* plant:read-computers */", "      ? {held:o.computers.held, of:o.computers.of} : null,"],
+    "readComputers"); /* was: on computers_pl, which reads Settings' own import of signin.js and so cannot see a planted copy */
+  await plant("ddp38", SETTINGS_PATH,
+    ["+(managed ? '' : '<button type=\"button\" class=\"btn\" data-signin-act=\"another\">'", "+(false ? '' : '<button type=\"button\" class=\"btn\" data-signin-act=\"another\">'"],
+    "computers_en");
+  await plant("ddp39", SIGNIN_PATH,
+    ["right=doorNoteHtml(doorRefusedLine(v))+signinPreviewHtml(v)+doorProvidersHtml(v); /* plant:door-refused-providers */", "right=doorNoteHtml(doorRefusedLine(v))+signinPreviewHtml(v);"],
+    "failMoments_en");
+  await plant("ddp44", SIGNIN_PATH,
+    ["if(!v.signedIn && signinShown(v)) return doorFirstHtml(v, ds); /* plant:door-first-moments */", "if(false) return \"\";"],
+    "failMoments_pl");
+  await plant("ddp45", SIGNIN_PATH,
+    ["if(r===\"stale\") return t(\"This computer's clock is more than five minutes out. Set it right, then try again.\"); /* plant:door-clock-line */", "if(false) return \"\";"],
+    "failMoments_en");
+  await plant("ddp46", SIGNIN_PATH,
+    ["return t(\"The sign-in service could not be reached, so nothing changed.\"); /* plant:door-unreached-line */", "return \"\";"],
+    "failMoments_en");
+  await plant("ddp47", SIGNIN_PATH,
+    ["if(r===\"no-role\" || (r===\"signin-notassigned\" && signinManaged(v))){ /* plant:door-no-role-line */", "if(r===\"no-role\"){"],
+    "failMoments_pl");
+  await plant("ddp48", SIGNIN_PATH,
+    ["if(DOOR_GENERAL.indexOf(r)>=0 && SIGNIN_NAMES[signinTried]) return", "if(false) return"],
+    "failMoments_en");
+  await plant("ddp49", SIGNIN_PATH,
+    ["if(signinNoSeat(v) && (signinManaged(v) || v.licenceManaged)) /* plant:door-managed-full */", "if(false)"],
+    "managedDoor_en");
+  await plant("ddp50", SIGNIN_PATH,
+    ["if(ds.state===\"stopped\" && ds.why===\"own\") return", "if(false) return"],
+    "state5_en");
+  await plant("ddp51", SIGNIN_PATH,
+    ["if(ds.state===\"stopped\") return named(named(t(\"Etiuda stopped", "if(false) return named(named(t(\"Etiuda stopped"],
+    "state5_pl");
+  plantText("ddp52", TEMPLATE_PATH,
+    ["#firstSignin .fs-lede{color:var(--ink)} /* plant:door-lede-ink */", "#firstSignin .fs-lede{color:var(--dim)} /* plant:door-lede-ink */"],
+    "doorFrame");
+  plantText("ddp53", TEMPLATE_PATH,
+    ["body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */", "body.e-first-signin #catNow{} /* plant:door-no-catalog */"],
+    "doorFrame");
+  plantText("ddp54", TEMPLATE_PATH,
+    ["#firstSignin .fs-body{margin:0;padding-top:max(0px,calc(50vh - 230px))} /* plant:door-anchor */", "#firstSignin .fs-body{margin:auto 0} /* plant:door-anchor */"],
+    "doorFrame");
   await plant("ddp40", SIGNIN_PATH,
     ["(asked.length===1 ? asked[0] : \"\"); /* plant:door-asked-lead */", "\"\";"],
     "askedDoor");

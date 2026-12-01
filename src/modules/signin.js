@@ -8,7 +8,7 @@ const $=s=>typeof document==="undefined" ? null : $dom(s);
 import { eHost, eOpenSetAside } from "./host.js";
 import { esc } from "./esc.js";
 import { t, uiLang, hugDottedGround } from "./ui-lang.js";
-import { agentName, accountName } from "./agent.js";
+import { agentName, accountName, accountAddress } from "./agent.js";
 import { teamLeads, teamNameOf, openTeamBubble, openInviteConfirm } from "./team-join.js";
 import { hooks } from "./hooks.js";
 import { catalogLoaded } from "./catalog-boot.js";
@@ -85,6 +85,9 @@ function signinRead(v){
     /* When this account's seat was taken back, the shell having set its certificate aside. */
     freed: signedIn ? signinTimeRead(o.freed) : 0, /* plant:read-freed */
     holding: signedIn ? signinHoldingRead(o.holding) : null,
+    /* The account's computers as the service counted them beside the seat, {held, of}; null where it named none, and Account says the rule. */
+    computers: signedIn && o.computers && Number.isSafeInteger(o.computers.held) && Number.isSafeInteger(o.computers.of) && o.computers.of>=1 && o.computers.of<=16
+      && o.computers.held>=0 && o.computers.held<=o.computers.of ? {held:o.computers.held, of:o.computers.of} : null, /* plant:read-computers */
     trials: signedIn ? signinTrialsRead(o.trials) : null,
     registered: o.registered===true /* plant:read-registered */
   };
@@ -225,37 +228,31 @@ function firstSigninMarkHtml(){
   const html=was ? svg.outerHTML.split('id="'+was+'"').join('id="'+own+'"').split("url(#"+was+")").join("url(#"+own+")") : svg.outerHTML;
   return '<div class="fs-mark" aria-hidden="true">'+html+'</div>';
 }
+/* Which control holds the focus inside the door, as a selector that finds it again after a repaint; "" where none does. */
+function doorFocusKey(el){
+  const a=typeof document!=="undefined" ? document.activeElement : null;
+  if(!a || !el.contains(a)) return "";
+  if(a.hasAttribute && a.hasAttribute("data-door-more")) return "[data-door-more]";
+  if(a.dataset && a.dataset.eProvider) return '.sgn-p[data-e-provider="'+a.dataset.eProvider+'"]';
+  if(a.dataset && a.dataset.signinAct) return '[data-signin-act="'+a.dataset.signinAct+'"]';
+  return "*";
+}
+/* The door's first control: the first provider's button where the choice stands, else the first in its right column. */
+function doorFocus(el, key){
+  const pick=(key && key!=="*" ? el.querySelector(key) : null)
+    || el.querySelector(".fs-right button:not(:disabled), .fs-right input") || el.querySelector("button:not(:disabled), input");
+  if(pick) try{ pick.focus({preventScroll:true}); }catch(e){ pick.focus(); }
+}
 function paintFirstSignin(){
   if(!firstSigninOpen || typeof document==="undefined") return;
   const el=$("#firstSignin"); if(!el) return;
   if(!signinHost()){ el.innerHTML=doorBrowserHtml(); hugDottedGround(el); return; } /* plant:door-paint-browser */
-  const hadFocus=el.contains(document.activeElement);
+  const was=doorFocusKey(el);
   const d=signinDoor(signinV);
   const ds=deskDoorState(signinV);
   const doorish=ds.state==="waiting"||ds.state==="trial-over-org"||ds.state==="trial-over"||ds.state==="stopped"||ds.state==="first"||ds.state==="first-offline";
-  const opening=!doorish && d && d.moment==="before";
-  if(doorish || opening){
-    el.innerHTML=firstSigninHtml(signinV, {forceFirst:opening});
-  }else if(!d){
-    el.innerHTML=firstSigninHtml(signinV, {doorKind:"no-signin"});
-  }else{
-    const rightBody=signinPanelHtml(Object.assign({}, d, {foot:""}));
-    el.innerHTML='<div class="fs-grid">'
-      +'<div class="fs-left"><div class="fs-left-in"><div class="fs-body">'
-        +firstSigninMarkHtml()
-        +'<h1 id="fsHeading">'+esc(t("Sign in to Etiuda"))+'</h1>'
-        +'<p class="fs-lede">'+esc(t("Your seat belongs to your account, so it comes with you to any computer you sign in on, up to three."))+'</p>'
-        +doorStepsHtml()
-      +'</div><p class="fs-foot">'+esc(t("No licence key to keep"))+'</p></div></div>'
-      +'<div class="fs-right"><div class="fs-right-in">'
-        +'<h2 class="fs-rh">'+esc(t("Signing in"))+'</h2>'
-        +rightBody
-      +'</div></div></div>';
-  }
-  if(hadFocus){
-    const first=el.querySelector("button:not(:disabled), input");
-    if(first) try{ first.focus({preventScroll:true}); }catch(e){ first.focus(); }
-  }
+  el.innerHTML=doorish || d ? firstSigninHtml(signinV, {forceFirst:!doorish && d.moment==="before", panel:true}) : firstSigninHtml(signinV, {doorKind:"no-signin"});
+  if(was) doorFocus(el, was);
   hugDottedGround(el); /* plant:first-signin-dots */
 }
 function openFirstSignin(){
@@ -266,15 +263,13 @@ function openFirstSignin(){
   const el=$("#firstSignin");
   if(el){ el.hidden=false; el.setAttribute("aria-hidden","false"); }
   paintFirstSignin();
-  if(el){
-    const first=el.querySelector("button:not(:disabled), input");
-    if(first) try{ first.focus({preventScroll:true}); }catch(e){ first.focus(); }
-  }
+  if(el) doorFocus(el, "");
 }
 function closeFirstSignin(){
   if(!firstSigninPending && !firstSigninOpen) return;
   firstSigninPending=false;
   firstSigninOpen=false;
+  doorMoreOpen=false;
   if(typeof document!=="undefined"){
     document.body.classList.remove("e-first-signin");
     const el=$("#firstSignin");
@@ -595,14 +590,141 @@ function doorBrowserHtml(){
 function doorBare(heading, line){
   return doorScreen('<h1 id="fsHeading">'+esc(heading)+'</h1><p class="fs-lede">'+esc(line)+'</p>', "", "");
 }
-function doorStepsHtml(){
-  return '<h2 class="fs-steps-h">'+esc(t("What happens"))+'</h2><ol class="fs-steps">'
-    +'<li><span class="fs-step-n" aria-hidden="true">1</span><span>'+esc(t("The browser opens the sign-in page"))+'</span></li>'
-    +'<li><span class="fs-step-n" aria-hidden="true">2</span><span>'+esc(t("You choose your account there"))+'</span></li>'
-    +'<li><span class="fs-step-n" aria-hidden="true">3</span><span>'+esc(t("Etiuda carries on here by itself"))+'</span></li>'
-    +'</ol>';
+/* THE DOOR'S LEFT COLUMN: the heading and one line in ink. At a first sign-in the rule follows, then the press that opens what
+   signing in does in place (doorMoreOpen, kept across repaints); a later run says its moment in the line and has neither. */
+let doorMoreOpen=false;
+const DOOR_COMPUTERS_GLYPH='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="2.5" y="5" width="12" height="8.5" rx="1.2"/><path d="M6 17h5M8.5 13.5V17"/><rect x="16.5" y="8" width="5" height="10" rx="1"/></svg>';
+const DOOR_MORE_GLYPH='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 10l5 5 5-5"/></svg>';
+const DOOR_LESS_GLYPH='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 14l5-5 5 5"/></svg>';
+/* A managed computer has no trial, no owner and no invitation with one Join, so its list says what holds there. */
+function doorPoints(v){
+  if(signinManaged(v)) return [t("The sign-in is checked at etiuda.dev, and there is no licence key to keep."),
+    t("Leads and IT's Etiuda administrator see your name and work address; with no role or team, they go 30 days after your last sign-in."),
+    t("Your organisation holds the licence, and its IT decides who uses Etiuda by assigning an Etiuda role; there is nothing to buy and no trial."),
+    t("The licence goes with the account to any computer it signs in on, up to three; all its shared computers together count as one. Signing out on one frees its place.")];
+  return [t("The sign-in is checked at etiuda.dev, and there is no licence key to keep."),
+    t("The leads and administrator of the licence see the account's name and email address."),
+    t("Where no licence holds the account, signing in starts a fourteen-day trial, and catalogs open at once."),
+    t("A lead's invitation appears here with one Join; if the account is already on a team, its catalog arrives by itself."),
+    t("The licence goes with the account to any computer it signs in on, up to three. Signing out on one frees its place.")];
 }
-/* The full screen for the state `v` is told, or for sentences (b) and (c) when opts.doorKind says so. "" when nothing stands. */
+function doorMoreLabel(open){ return esc(open ? t("Show less") : t("What signing in does"))+(open ? DOOR_LESS_GLYPH : DOOR_MORE_GLYPH); }
+function doorLeftFirst(v){
+  const managed=signinManaged(v), open=doorMoreOpen;
+  return '<h1 id="fsHeading">'+esc(t("Sign in to Etiuda"))+'</h1>'
+    +'<p class="fs-lede">'+esc(managed ? t("Sign in with your work Microsoft account; your organisation's IT decides who uses Etiuda here.")
+      : t("Sign in with a work or personal account: it brings the licence the account holds, or else starts a fourteen-day trial."))+'</p>' /* plant:door-line-managed */
+    +'<p class="dz-rule">'+DOOR_COMPUTERS_GLYPH+'<span>'+esc(managed ? t("One person, on up to three computers; all their shared computers together count as one.")
+      : t("One person, on up to three computers."))+'</span></p>'
+    +'<button type="button" class="dz-more" data-door-more aria-expanded="'+(open?"true":"false")+'" aria-controls="fsMore">'+doorMoreLabel(open)+'</button>'
+    +'<ul class="dz-full" id="fsMore"'+(open?'':' hidden')+'>'+doorPoints(v).map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul>';
+}
+function doorLeftLater(line){
+  return '<h1 id="fsHeading">'+esc(t("Sign in to Etiuda"))+'</h1>'+(line ? '<p class="fs-lede">'+esc(line)+'</p>' : "");
+}
+/* The press opens and closes the list where it stands, so nothing else on the screen moves or repaints. */
+function doorMoreToggle(btn){
+  doorMoreOpen=!doorMoreOpen;
+  const list=typeof document!=="undefined" ? document.getElementById("fsMore") : null;
+  if(list) list.hidden=!doorMoreOpen;
+  btn.setAttribute("aria-expanded", doorMoreOpen ? "true" : "false");
+  btn.innerHTML=doorMoreLabel(doorMoreOpen);
+}
+/* The providers' buttons and what stands under them: the line naming account kinds where it holds, and the quiet line on a computer
+   that cannot keep a sign-in. Policy decides which providers are offered; none offered, none drawn. */
+function doorProvidersHtml(v){
+  if(!v.offered || !v.offered.length) return "";
+  return signinProvidersHtml(v.offered, false)
+    +(signinCapHolds(v) ? '<p class="sgn-cap">'+esc(t("A work, school or personal account."))+'</p>' : "")
+    +(v.keeps===false ? '<p class="sgn-cap" data-door-keeps>'+esc(t("This computer cannot keep a sign-in, so Etiuda asks for one again when the seat renews, at most every thirty days."))+'</p>' : ""); /* plant:door-keeps-line */
+}
+const DOOR_OFF_GLYPH='<svg class="door-off-glyph" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" focusable="false"><path d="M2 8.8a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16.1a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1" fill="currentColor" stroke="none"/><path d="M3 3l18 18"/></svg>';
+function doorNoteHtml(text, glyph){
+  return '<div class="door-off">'+(glyph||"")+'<span>'+esc(text)+'</span></div>';
+}
+/* The provider whose sign-in the person last pressed in this run, for the refusal that names it. */
+let signinTried="";
+/* The refusals signinSay has no words of its own for. */
+const DOOR_GENERAL=["token","signin","signin-refused","signin-token","signin-unbound","signin-state","signin-none"];
+/* A refusal, the service not reached or the clock out, said in one sentence above the providers' buttons, which are the way to try again.
+   A reason with words of its own keeps them; the general one names the provider pressed. */
+function doorRefusedLine(v){
+  const r=v.said;
+  if(r==="stale") return t("This computer's clock is more than five minutes out. Set it right, then try again."); /* plant:door-clock-line */
+  if(r==="unreached" || r==="signin-unreached" || r==="signin-timeout" || r==="signin-browser") return t("The sign-in service could not be reached, so nothing changed."); /* plant:door-unreached-line */
+  if(r==="no-role" || (r==="signin-notassigned" && signinManaged(v))){ /* plant:door-no-role-line */
+    const c=v.managed ? v.managed.contact : "";
+    return t("Your organisation has not assigned this account an Etiuda role, so it cannot sign in here.")+" "
+      +(c ? named(t("To ask for access: {CONTACT}."),"{CONTACT}",c) : t("Your IT department can assign one."));
+  }
+  if(DOOR_GENERAL.indexOf(r)>=0 && SIGNIN_NAMES[signinTried]) return named(t("{PROVIDER} did not sign this account in, so nothing changed."),"{PROVIDER}",SIGNIN_NAMES[signinTried]); /* plant:door-general-line */
+  const s=signinSay(r, v);
+  return [s[0], s[1]].filter(Boolean).join(" ");
+}
+/* The first sign-in's moments, as the shell's view tells them: the choice, the browser awaited, a refusal, no network, machine policy not yet
+   read and a profile that kept no key. The left column stands the same through all but the last two, which say their moment in its line. */
+function doorFirstHtml(v, ds){
+  const offline=ds.state==="first-offline" || !ds.online;
+  if(signinWaiting(v)){ const s=signinWaitingWords(); return doorScreen(doorLeftLater(s[1]), doorNoteHtml(s[0]), ""); }
+  if(signinStranded(v)){ const s=signinStrandedWords(v); return doorScreen(doorLeftLater(s[1]), doorNoteHtml(s[0]), ""); }
+  let right="";
+  if(v.busy){
+    right='<h2 class="fs-rh">'+esc(t("Finish signing in in the browser"))+'</h2>'
+      +'<p class="sgn-cap">'+esc(t("Etiuda carries on here by itself once the account is chosen."))+'</p>'+signinPreviewHtml(v)
+      +'<ol class="fs-steps">'+[t("The browser opens the sign-in page."), t("The account is chosen there."), t("Etiuda carries on here.")]
+        .map((s,i)=>'<li><span class="fs-step-n" aria-hidden="true">'+(i+1)+'</span><span>'+esc(s)+'</span></li>').join("")+'</ol>'
+      +'<div class="sgn-acts door-acts">'+(v.link ? doorPress(t("Open the browser again"), false, "again") : "")+doorPress(t("Cancel"), false, "stop")+'</div>'
+      +(v.link ? '<div class="fs-skip">'+signinLinkHtml(v.link)+'</div>' : "");
+  }else if(FAIL_FIRST.indexOf(v.said)>=0){
+    right=doorNoteHtml(doorRefusedLine(v))+signinPreviewHtml(v)+doorProvidersHtml(v); /* plant:door-refused-providers */
+  }else if(offline){
+    right=doorNoteHtml(t("Signing in needs an internet connection. The buttons appear here by themselves once this computer is online."), DOOR_OFF_GLYPH); /* plant:door-off-glyph */
+  }else{
+    right=signinPreviewHtml(v)+doorProvidersHtml(v);
+  }
+  return doorScreen(doorLeftFirst(v), right, "");
+}
+/* Whether the shell names an order page (shell/main.js buyAddress); none is set in a build without one, and then Buy is drawn nowhere. */
+function buyOffered(){
+  const h=eHost();
+  try{ const s=h && typeof h.buyState==="function" ? h.buyState() : null; return !!(s && s.offer===true); }catch(e){ return false; }
+}
+/* A later run's one line: the moment the desk stopped in, said from what it kept. */
+function doorLaterLine(v, ds){
+  const day=at=>at ? doorDay(at, ds.now) : "";
+  if(signinNoSeat(v) && (signinManaged(v) || v.licenceManaged)) /* plant:door-managed-full */
+    return t("The sign-in worked, but your organisation's licence has no free place right now. This account comes in by itself as soon as one is free; nothing is needed here.");
+  if(ds.state==="stopped" && ds.why==="own") return named(t("The licence for this account ended on {DATE}. A purchase or a lead's invitation brings Etiuda back."),"{DATE}",day(ds.stoppedAt)); /* plant:door-licence-ended */
+  if(ds.state==="stopped") return named(named(t("Etiuda stopped on {DATE}: {WHY}. A licence, a purchase or a lead's invitation starts it again."),"{DATE}",day(ds.stoppedAt)),"{WHY}",deskWhySentence(ds.why, ds.lead)); /* plant:door-stopped-line */
+  const pair=deskDoorLines(ds);
+  return [pair[0], pair[1]].filter(Boolean).join(" ");
+}
+function doorLaterHtml(v, ds){
+  const managedFull=signinNoSeat(v) && (signinManaged(v) || v.licenceManaged);
+  const checkFilled=ds.state==="waiting";
+  /* A freed seat holds no refresh token, so Check now would ask nothing, and the note's promise of it would not hold: only a sign-in. */
+  const freed=ds.state==="freed";
+  let acts="";
+  if(managedFull) acts=doorPress(t("Check now"), true, "check");
+  else{
+    if(checkFilled) acts+=doorPress(t("Check now"), true, "check");
+    if(buyOffered()) acts+=doorPress(t("Buy a licence"), !checkFilled, "buy"); /* plant:door-buy-order */
+    if(!checkFilled && !freed) acts+=doorPress(t("Check now"), !buyOffered(), "check"); /* plant:door-freed-nocheck */
+  }
+  /* Where no order page is set the person with no seat is told what brings one (the copywriter's words, 22 November 2026). */
+  const note=buyOffered() || managedFull || freed ? "" : '<p class="sgn-cap door-nobuy">'+esc(t("Buying is not available in this build of Etiuda. A seat comes from a team's lead: the lead's invitation appears here with one Join, and Check now looks for it again."))+'</p>'; /* plant:door-nobuy-line */
+  const quiet=managedFull ? [] : [doorTextPress(freed ? t("Sign in again") : t("Use another account"), "another"), doorTextPress(t("Sign out"), "out")]; /* plant:door-freed-again */
+  const out=ds.state!=="waiting" && !managedFull;
+  const wayOut=out ? '<div class="door-out"><button type="button" class="btn" data-door-save>'+esc(t("Save your own work as files…"))+'</button><p class="sgn-cap">'+esc(t("What this account made here can still be saved as files, in a folder of your choice: its own cards, its edits to a catalog's cards, and the flags it raised. Catalogs themselves are not saved."))+'</p></div>' : "";
+  const p=signinParts(v), address=accountAddress();
+  /* Who is signed in: the name, and under it the address where the sign-in brought one. */
+  const right=signinIdentHtml({initial:p.initial, picture:p.picture, name:p.name, sub:address||p.sub, off:p.off})
+    +(v.invited && v.invited.length ? signinInvitedHtml(v.invited, signinJoinRefused) : signinJoinRefused ? signinJoinRefusedHtml() : "")
+    +'<div class="sgn-acts door-acts">'+acts+'</div>'+note+(quiet.length ? '<div class="door-quiet">'+quiet.join("")+'</div>' : "")+wayOut;
+  return doorScreen(doorLeftLater(doorLaterLine(v, ds)), right, "");
+}
+/* The full screen for the state `v` is told, or for sentences (b) and (c) when opts.doorKind says so. "" when nothing stands. A signed-in
+   moment the door's own states do not draw (a renewal's refusal, an ask, a seat taken back) is the panel's content, its sentence the line. */
 function firstSigninHtml(v, opts){
   const o=opts && typeof opts==="object" ? opts : {};
   if(o.doorKind==="no-signin") return doorBare(t("This build of Etiuda cannot sign in."),
@@ -612,56 +734,14 @@ function firstSigninHtml(v, opts){
   const ds=deskDoorState(v);
   if(ds.state==="waiting" || ds.state==="trial-over-org" || ds.state==="trial-over" || ds.state==="stopped" || ds.state==="freed") return doorLaterHtml(v, ds); /* plant:door-later-freed */
   if(ds.state==="first" || ds.state==="first-offline" || o.forceFirst) return doorFirstHtml(v, ds);
+  if(!v.signedIn && signinShown(v)) return doorFirstHtml(v, ds); /* plant:door-first-moments */
+  if(o.panel && v.signedIn){
+    const d=signinDoor(v);
+    if(!d) return "";
+    const line=d.say ? [d.say[0], d.say[1]] : [d.heading||"", d.line||""];
+    return doorScreen(doorLeftLater(line.filter(Boolean).join(" ")), signinPanelHtml(Object.assign({}, d, {heading:"", line:"", say:null, foot:""})), "");
+  }
   return "";
-}
-const DOOR_OFF_GLYPH='<svg class="door-off-glyph" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" focusable="false"><path d="M2 8.8a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16.1a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1" fill="currentColor" stroke="none"/><path d="M3 3l18 18"/></svg>';
-function doorFirstHtml(v, ds){
-  const drawn=ds.state==="first" || ds.state==="first-offline" ? ds : Object.assign({}, ds, {state:ds.online?"first":"first-offline"});
-  const pair=deskDoorLines(drawn.state==="first" || drawn.state==="first-offline" ? drawn : Object.assign({}, drawn, {state:"first"}));
-  const door=signinDoor(v)||{moment:""};
-  const d={state:ds.state, moment:door.moment||""};
-  const showSkip=(d.state==="none") && (d.moment==="refused" || d.moment==="managed-refused"); /* plant:door-no-skip */
-  const offline=drawn.state==="first-offline" || ds.state==="first-offline";
-  const priv=t("This desk signs in with a Microsoft or Google account to hold its seat, and has the sign-in checked at etiuda.dev. The leads and administrator of the licence it joins see the account's name and address."); /* plant:door-privacy-short */
-  let right='<h2 class="fs-rh">'+esc(t("Signing in"))+'</h2>';
-  if(offline) right+='<div class="door-off">'+DOOR_OFF_GLYPH+'<span>'+esc(t("Signing in needs an internet connection. The buttons appear here by themselves once this computer is online."))+'</span></div>'; /* plant:door-off-glyph */
-  else if(v.offered && v.offered.length) right+=signinProvidersHtml(v.offered, false);
-  if(signinCapHolds(v)) right+='<p class="sgn-cap">'+esc(t("Microsoft: a work, school or personal account. Google: a Workspace or personal account."))+'</p>';
-  right+='<p class="sgn-cap fs-privacy">'+esc(priv)+'</p>';
-  if(v.keeps===false) right+='<p class="sgn-cap">'+esc(t("This computer cannot keep a sign-in, so Etiuda asks for one again when the seat renews, at most every thirty days."))+'</p>';
-  if(showSkip) right+='<div class="fs-skip"><button type="button" class="btn fs-skip-btn" id="firstSigninSkip">'+esc(t("Not now"))+'</button>'
-    +'<p class="fs-skip-line">'+esc(t("The desk opens as it is, and Sign in stays in the bar at the top for later."))+'</p></div>';
-  const left='<h1 id="fsHeading">'+esc(pair[0])+'</h1><p class="fs-lede">'+esc(pair[1])+'</p>'+doorStepsHtml();
-  const foot='<p class="fs-foot">'+esc(t("No licence key to keep"))+'</p>';
-  return doorScreen(left, right, foot);
-}
-/* Whether the shell names an order page (shell/main.js buyAddress); none is set in a build without one, and then Buy is drawn nowhere. */
-function buyOffered(){
-  const h=eHost();
-  try{ const s=h && typeof h.buyState==="function" ? h.buyState() : null; return !!(s && s.offer===true); }catch(e){ return false; }
-}
-function doorLaterHtml(v, ds){
-  const pair=deskDoorLines(ds);
-  const checkFilled=ds.state==="waiting";
-  let acts="";
-  if(checkFilled) acts+=doorPress(t("Check now"), true, "check");
-  if(buyOffered()) acts+=doorPress(t("Buy"), !checkFilled, "buy"); /* plant:door-buy-order */
-  /* Where no order page is set the person with no seat is told what brings one (the copywriter's words, 22 November 2026). */
-  const note=buyOffered() ? "" : '<p class="sgn-cap door-nobuy">'+esc(t("Buying is not available in this build of Etiuda. A seat comes from a team's lead: the lead's invitation appears here with one Join, and Check now looks for it again."))+'</p>'; /* plant:door-nobuy-line */
-  const quiet=[];
-  /* A freed seat holds no refresh token, so Check now would ask nothing, and the note's promise of it would not hold: only a sign-in. */
-  const freed=ds.state==="freed";
-  if(!checkFilled && !freed) quiet.push(doorTextPress(t("Check now"), "check")); /* plant:door-freed-nocheck */
-  quiet.push(doorTextPress(freed ? t("Sign in again") : t("Use another account"), "another")); /* plant:door-freed-again */
-  quiet.push(doorTextPress(t("Sign out"), "out"));
-  const out=ds.state!=="waiting";
-  const wayOut=out ? '<div class="door-out"><button type="button" class="btn" data-door-save>'+esc(t("Save your own work as files…"))+'</button><p class="sgn-cap">'+esc(t("What this account made here can still be saved as files, in a folder of your choice: its own cards, its edits to a catalog's cards, and the flags it raised. Catalogs themselves are not saved."))+'</p></div>' : "";
-  const p=signinParts(v);
-  const right=signinIdentHtml({initial:p.initial, picture:p.picture, name:p.name, sub:p.sub, off:p.off})
-    +(v.invited && v.invited.length ? signinInvitedHtml(v.invited, signinJoinRefused) : signinJoinRefused ? signinJoinRefusedHtml() : "")
-    +'<div class="sgn-acts door-acts">'+acts+'</div>'+(freed ? "" : note)+'<div class="door-quiet">'+quiet.join("")+'</div>'+wayOut;
-  const left='<h1 id="fsHeading">'+esc(pair[0])+'</h1><p class="fs-lede">'+esc(pair[1])+'</p>';
-  return doorScreen(left, right, "");
 }
 function paintDoorBand(){
   const band=doorBandState(signinV);
@@ -1043,6 +1123,7 @@ function signinJoinYes(n){
    header's panel only for a press made there: one made in Account (`here` "account") is answered in Account alone. */
 function signinStart(id, here){
   signinChoosing=false;
+  signinTried=String(id||"");
   signinCall("signIn", id).then(v=>{ if(v) signinChanged(v, here!=="account"); });
 }
 function signinChoosingNow(){ return signinChoosing; }
@@ -1089,6 +1170,7 @@ function signinClicks(root){
     if(f){ signinLinkSelect(f); return; }
     const b=e.target && e.target.closest ? e.target.closest("button") : null;
     if(!b) return;
+    if(b.hasAttribute("data-door-more")){ doorMoreToggle(b); return; }
     if(b.dataset.eOpen==="signin"){ signinStart(b.dataset.eProvider); return; }
     if(b.dataset.signinAct) signinAct(b.dataset.signinAct, b);
   });
@@ -1374,6 +1456,7 @@ export {
   bootFirstSignin,
   closeFirstSignin,
   deskWorks,
+  doorDay,
   doorHolds,
   firstSigninDue,
   firstSigninOpenNow,

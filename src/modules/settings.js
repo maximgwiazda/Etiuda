@@ -16,7 +16,7 @@ import { applyUiLang } from "./repaint.js";
 import { pillsLocked, togglePillsLock, syncLayoutPrefs } from "./pills-box.js";
 import { rereadCollapsed } from "./collapse.js";
 import { applyStoredFactsSize } from "./facts.js";
-import { agentName, typeAgentName, agentNameNote, markAgentNameNoteSeen } from "./agent.js";
+import { agentName, accountAddress, typeAgentName, agentNameNote, markAgentNameNoteSeen } from "./agent.js";
 import { eHost, eSizeState, eSizeSet, eSizeShow, E_AI_OFF_KEY, eAiOn, eAiModel, eAiFacts, eAiBroken, eTellAi, E_SEARCH_AI_OFF_KEY, eSearchOn, eTellSearch } from "./host.js";
 import { armSearch, clearSearchMeaning } from "./search-meaning.js";
 import { hooks } from "./hooks.js";
@@ -34,7 +34,7 @@ import { rewordState, rewordSwitchSet } from "./card-reword.js";
 import { SIGNIN_NAMES, signinCheckWords, signinNow, signinShown, signinParts, signinSay, signinNoSeat, signinTold, signinActsHtml, signinWhen, signinProvidersHtml, signinIdentHtml, signinInvitedLine, signinJoinRefusedNow, signinJoinRefusedHtml, signinJoinWaitWords, signinChoosingNow, signinDoorsHtml, signinDoorRefusedNow,
   signinAct, signinStart, signinOnChange, signinPreviewHtml, signinLinkHtml, signinLinkSelect, signinManaged, signinKeepsAccount,
   signinCapHolds, signinStranded, signinStrandedWords, signinWaiting, signinWaitingWords, syncNow, syncLine, syncSet, syncOnChange, syncOpened, syncConsent, askSyncWhose,
-  deskDoorState, deskDoorLines, deskSeatShort, buyOffered } from "./signin.js";
+  deskDoorState, deskDoorLines, deskSeatShort, buyOffered, doorDay } from "./signin.js";
 import { hangBubble } from "./bubble.js";
 
 /* THE SETTINGS SCREEN, a screen tab. Opening it shows every section on one page, under its name,
@@ -275,9 +275,11 @@ function closeHost(){
 /* ACCOUNT (board 980): the person's own name, and the sign-in where a provider is offered. The identity card is not a row; the rows
    after it are Settings' own, so search finds them by their labels. With no provider offered and nobody signed in, the name alone. */
 /* A MANAGED COMPUTER'S LINE (decision 49): who decides, the seat it gave where one is held, and on a shared computer that another may sign in. */
-function accountManagedHtml(v){
+function accountManagedHtml(v, inCard){
   if(!signinManaged(v) || signinWaiting(v)) return "";
-  const held=v.signedIn && v.seat==="held", shared=v.managed.shared, c=v.managed.contact;
+  /* Signed in, who gave the seat is said on the first tile, so the card keeps only what a shared computer adds. */
+  const held=v.signedIn && v.seat==="held" && !inCard, shared=v.managed.shared, c=v.managed.contact;
+  if(inCard && !shared) return "";
   const closed=!v.signedIn && !v.offered.length; /* plant:managed-closed-line */
   const line=[held ? t("Your organisation gave this account its seat on this desk. Its IT department decides who uses Etiuda here, and with which account.") : "",
     closed ? (c ? t("No sign-in is offered on this computer just now. To ask about it: {CONTACT}.").split("{CONTACT}").join(c)
@@ -303,17 +305,18 @@ function accountCardHtml(v, you){
   if(signinStranded(v)){ const s=signinStrandedWords(v); return '<div class="sgn-top col"><p class="sgn-say" data-signin-stranded><b>'+esc(s[0])+'</b><span>'+esc(s[1])+'</span></p></div>'; }
   const p=signinParts(v), choosing=signinChoosingNow();
   if(v.signedIn && !choosing){
-    const keeps=signinKeepsAccount(v);
-    let h='<div class="sgn-top"><div class="sgn-top-row">'+signinIdentHtml({initial:p.initial, picture:p.picture, name:p.name, sub:p.sub, off:p.off})
-      +(keeps ? '' : '<span class="sgn-acts"><button type="button" class="btn" data-signin-act="another">'+esc(t("Switch account"))+'</button>' /* plant:card-keeps */
-      +'<button type="button" class="btn" data-signin-act="out">'+esc(t("Sign out"))+'</button></span>')+'</div>'+accountManagedHtml(v);
+    const keeps=signinKeepsAccount(v), managed=signinManaged(v), address=accountAddress();
+    /* The address and the provider on one line under the name. A managed computer offers no other account. */
+    let h='<div class="sgn-top"><div class="sgn-top-row">'+signinIdentHtml({initial:p.initial, picture:p.picture, name:p.name, sub:(address && p.sub ? address+" · " : "")+p.sub, off:p.off})
+      +(keeps ? '' : '<span class="sgn-acts">'+(managed ? '' : '<button type="button" class="btn" data-signin-act="another">'+esc(t("Use another account"))+'</button>') /* plant:card-keeps */ /* plant:card-managed-another */
+      +'<button type="button" class="btn" data-signin-act="out">'+esc(t("Sign out"))+'</button></span>')+'</div>'+accountManagedHtml(v, true);
     /* A press that failed is said first, as the door says it; a renewal's refusal where no fresh sign-in is asked. */
     const told=signinTold(v), say=s=>'<p class="sgn-say"><b>'+esc(s[0])+'</b><span>'+esc(s[1])+'</span></p>';
     if(told && told.kind==="pressed") h+=say(told.say)+signinActsHtml(told.acts);
     if(v.ask) h+=say(signinSay("ask", v))+signinProvidersHtml(v.offered, true);
     else if(told && told.kind!=="pressed") h+=say(told.say)+(told.providers ? signinProvidersHtml(v.offered, true) : "");
     if(you) h+='<div class="sgn-you">'+you+'</div>';
-    if(!keeps) h+='<p class="sgn-ft">'+esc(t("Signing out ends this computer's sign-in and frees its place among the account's three; the seat stays the account's. The team's catalog and personal cards stay on the computer."))+'</p>';
+    if(!keeps) h+='<p class="sgn-ft">'+esc(t("Signing out frees this computer's place among the account's three. The catalogs and personal cards stay here."))+'</p>';
     return h+'</div>';
   }
   let h='<div class="sgn-top col">';
@@ -370,6 +373,49 @@ function buyRow(v){
     : t("A licence is bought for the account signed in here, so signing in comes first."),
     '<button type="button" class="btn" data-e-open="buy">'+esc(t("Buy"))+'</button>');
 }
+const acctFill=(s,k,v)=>String(s).split(k).join(v);
+/* WHAT THIS ACCOUNT GIVES: three tiles, each a glyph, a label and a value: Etiuda on this computer (the licence or the trial and its date, or
+   who gave it on a managed computer), Computers (how many of the account's three, where the service counts them, else the rule) and Team. */
+function accountGivesTile(v, ds){
+  const val=x=>'<span class="sgn-val">'+esc(x)+'</span>', day=at=>at ? doorDay(at, ds.now) : "", join=pair=>pair.filter(Boolean).join(" ");
+  const label=t("Etiuda on this computer");
+  const managed=signinManaged(v) || v.licenceManaged;
+  if(signinNoSeat(v)) return row("seat","app",label,managed
+    ? t("The sign-in worked, but your organisation's licence has no free place right now. This account comes in by itself as soon as one is free; nothing is needed here.")
+    : t("The sign-in worked. This account comes in by itself as soon as a place on the licence is free."),"");
+  if(ds.state==="ended"){ const r=row("seat","app",label,join(deskDoorLines(ds)),""); r.dot=true; return r; } /* plant:account-seat-dot */
+  if(ds.state==="working"){ /* plant:account-seat-state */
+    if(managed) return row("seat","app",label,t("Your organisation gave this account its licence and decides who uses Etiuda on this computer."),""); /* plant:gives-managed */
+    const lines=deskDoorLines(ds), asks=ds.waitingOnLead ? lines[1] : "";
+    if(ds.seatOn==="trial") return row("seat","app",label,asks,val(acctFill(t("Trial, until {DATE}"),"{DATE}",day(ds.deskEnd)))); /* plant:gives-trial */
+    if(ds.seatOn==="team") return row("seat","app",label,asks,val(acctFill(t("Team's licence, until {ENDS}"),"{ENDS}",day(ds.ends)))); /* plant:gives-team */
+    if(ds.seatOn==="own") return row("seat","app",label,asks,val(acctFill(t("Own licence, paid until {ENDS}"),"{ENDS}",day(ds.ends)))); /* plant:gives-own */
+    const short=deskSeatShort(ds);
+    return row("seat","app",label,short ? lines[1] : join(lines),short ? val(short) : "");
+  }
+  if(v.seat==="none") return row("seat","app",label,join(signinSay("nolicence", v)),"");
+  if(v.seat==="lapsed") return row("seat","app",label,join(signinSay("lapsed", v)),"");
+  return row("seat","app",label,"","");
+}
+function accountComputersTile(v){
+  const c=v.computers;
+  return row("computers","computers",t("Computers"),"",'<span class="sgn-val">'+esc(c ? acctFill(acctFill(t("{N} of {OF}"),"{N}",String(c.held)),"{OF}",String(c.of)) : t("Up to three"))+'</span>'); /* plant:computers-tile */
+}
+function accountTeamTile(v, p){
+  const val=x=>'<span class="sgn-val">'+esc(x)+'</span>';
+  /* A press at a door the shell refused is said on the team's tile, where it was pressed. */
+  const doorSaid=signinDoorRefusedNow() ? signinSay("door", v)[0] : "";
+  /* A team's own name is the lead's text, never a key of the words table, so a language switch leaves it as typed. */
+  /* A team with no name of its own is already named by its lead ("{LEAD}'s team"), so the lead is not said twice. */
+  if(p.team) return row("team","people",t("Team"),doorSaid,
+    p.team.name ? '<span class="sgn-val" data-i18n-skip>'+esc(p.team.lead ? acctFill(acctFill(t("{TEAM}, led by {LEAD}"),"{TEAM}",p.teamName),"{LEAD}",p.team.lead) : p.teamName)+'</span>' /* plant:account-name-skip */
+      : val(p.teamName));
+  if(v.doors.length && v.seat==="held") return row("team","people",t("Team"),doorSaid||t("This licence has a team on the relay. If the team's lead has admitted this account before, asking to join lets this computer in once the lead's Studio sees the request; otherwise the lead can send an invitation."),signinDoorsHtml(v.doors));
+  if(v.joinWait) return row("team","people",t("Team"),signinJoinWaitWords(v).join(" "),"");
+  if(v.deskOnly && v.seat==="held") return row("team","people",t("Team"),doorSaid||t("This computer has its seat, and Etiuda works with its own catalog. Nothing else is needed."),""); /* plant:account-desk-only */
+  return row("team","people",t("Team"),doorSaid||(signinManaged(v) ? t("No team has admitted this account yet. Once a lead admits it, the catalog arrives by itself.") /* plant:no-team-managed */
+    : t("A lead can invite this account by its email address; the invitation shows here.")),"");
+}
 function accountGroups(){
   /* NO LINE UNDER THE NAME: the placeholder names the field and the cards show what the name does. */
   const name=row("name","user",t("Name customers see"),"",'<input type="text" id="setAgentName" autocomplete="off" spellcheck="false"'
@@ -381,39 +427,23 @@ function accountGroups(){
   const named=card && !stranded && v.signedIn && !signinChoosingNow(); /* plant:account-name-card */
   if(card) groups.push(named ? {rows:[name], within:inner=>accountCardHtml(v, inner)} : {rows:[], after:accountCardHtml(v)});
   let checked=null;
-  const rows=named ? [] : [name], status=[], buying=[], buy=!stranded && (buyOffered() || buyPays(v)) && !v.busy && !signinManaged(v) /* plant:buy-page-managed */
+  const rows=named ? [] : [name], status=[], more=[], buying=[], buy=!stranded && (buyOffered() || buyPays(v)) && !v.busy && !signinManaged(v) /* plant:buy-page-managed */
     && !v.licenceManaged; /* plant:account-buy-managed */
-  /* A managed tenant's account: nothing to buy, and who holds the licence instead (the copywriter's placeholder words). */
-  const held=!stranded && v.licenceManaged ? row("buy","forward",t("Licence for one person"),t("Your organisation holds the Etiuda licence for this account, so there is nothing to buy here."),"") : null;
+  /* A managed tenant's account on a computer of its own: nothing to buy, and who holds the licence instead (the copywriter's placeholder words).
+     A managed computer draws no Buying at all. */
+  const held=!stranded && v.licenceManaged && !signinManaged(v) ? row("buy","forward",t("Licence for one person"),t("Your organisation holds the Etiuda licence for this account, so there is nothing to buy here."),"") : null;
   const cause=v.cause==="own-licence" ? t("Your organisation's licence follows the roles its IT department assigns, and this account has none, so it keeps its seat on the licence bought before.")
     : v.cause==="assigned" ? t("Your organisation has given this account a role, so it uses the organisation's licence; its seat on the licence bought before is not used meanwhile.") : "";
   if(!stranded && v.signedIn && !signinChoosingNow()){ /* plant:account-stranded-rows */
-    const p=signinParts(v), val=x=>'<span class="sgn-val">'+esc(x)+'</span>', join=pair=>pair[0]+" "+pair[1];
-    /* A press at a door the shell refused is said on the team's row, where it was pressed. */
-    const doorSaid=signinDoorRefusedNow() ? signinSay("door", v)[0] : "";
-    status.push(p.team ? row("team","people",t("Team"),doorSaid||(p.team.lead?t("Led by {LEAD}").split("{LEAD}").join(p.team.lead):""),
-      /* A team's own name is the lead's text, never a key of the words table, so a language switch leaves it as typed. */
-      p.team.name?'<span class="sgn-val" data-i18n-skip>'+esc(p.teamName)+'</span>':val(p.teamName)) /* plant:account-name-skip */
-      : v.doors.length && v.seat==="held" ? row("team","people",t("A team on this licence"),doorSaid||t("This licence has a team on the relay. If the team's lead has admitted this account before, asking to join lets this computer in once the lead's Studio sees the request; otherwise the lead can send an invitation."),signinDoorsHtml(v.doors))
-      : v.deskOnly && v.seat==="held" ? row("team","people",t("Working without a team"),doorSaid||t("This computer has its seat, and Etiuda works with its own catalog. Nothing else is needed."),"") /* plant:account-desk-only */
-      : row("team","people",t("No team yet"),doorSaid||(signinManaged(v)?t("No team has admitted this account yet. Once a lead admits it, the catalog arrives by itself."):t("No team has admitted this account yet. A lead can invite it by its email address or send a link; the invitation then appears here with one Join.")),"")); /* plant:no-team-managed */
+    const p=signinParts(v), val=x=>'<span class="sgn-val">'+esc(x)+'</span>';
+    const ds=deskDoorState(v);
+    status.push(accountGivesTile(v, ds), accountComputersTile(v), accountTeamTile(v, p));
     /* A managed computer shows the provider it is held to. */
     if(v.managed && v.managed.provider) status.push(row("signin","user",t("Sign-in"),"",lockedHtml(signinHeldTo(v.managed))));
-    /* The invitations waiting, each with its Join (board 1017), and a Join that waits for the lead's confirm. */
+    /* The invitations waiting, each with its Join (board 1017). */
     v.invited.forEach(x=>status.push(row("invited","people",t("Invitation"),signinInvitedLine(x),
       '<button type="button" class="btn primary" data-signin-act="join" data-signin-invite="'+esc(String(x.n))+'">'+esc(t("Join"))+'</button>')));
     if(signinJoinRefusedNow()) status.push({key:"joinno", html:signinJoinRefusedHtml()});
-    if(v.joinWait){ const w=signinJoinWaitWords(v); status.push(row("joinwait","people",w[0],w[1],"")); }
-    const ds=deskDoorState(v);
-    if(ds.state==="ended" || ds.state==="working"){ /* plant:account-seat-state */
-      const seatPair=deskDoorLines(ds), seatShort=deskSeatShort(ds);
-      status.push({key:"seat", icon:"check", dot:ds.state==="ended", /* plant:account-seat-dot */
-        title:seatShort ? t("Seat") : seatPair[0], /* plant:account-seat-title */
-        hint:seatPair[1], ctl:seatShort ? val(seatShort) : ""}); /* plant:account-seat-short */
-    }
-    else if(signinNoSeat(v)) status.push(row("seat","check",t("Seat"),join(signinSay(v.refused, v, p)),""));
-    else if(v.seat==="none") status.push(row("seat","check",t("Seat"),join(signinSay("nolicence", v)),""));
-    else status.push(row("seat","check",t("Seat"),v.seat==="lapsed" ? join(signinSay("lapsed", v)) : t("On up to three computers; this is one of them."),""));
     if(cause) status.push(row("cause","check",t("Licence"),cause,""));
     if(buy) buying.push(buyRow(v));
     else if(held) buying.push(held);
@@ -425,10 +455,12 @@ function accountGroups(){
   else if(held && !v.signedIn) rows.push(held);
   if(rows.length) groups.push({rows});
   const s=!stranded && v.signedIn && !signinChoosingNow() ? syncNow() : null; /* plant:account-stranded-sync */
-  if(s && s.shown) status.push(syncRow(s, v.signedIn));
-  if(checked) status.push(checked);
-  const statusHead=t("Team and seat"); /* plant:account-status */
-  if(status.length) groups.push({head:statusHead, rows:status, cls:"sx-tri"});
+  if(s && s.shown) more.push(syncRow(s, v.signedIn));
+  if(checked) more.push(checked);
+  /* Sync and Last checked follow the tiles as rows of one card. */
+  const statusHead=t("What this account gives"); /* plant:account-status */
+  if(status.length) groups.push({head:statusHead, rows:status, cls:"sx-tri", more:more});
+  else if(more.length) groups.push({rows:more});
   if(buying.length) groups.push({head:t("Buying"), rows:buying});
   return groups;
 }
@@ -869,7 +901,7 @@ function notificationsGroups(){
 function settingsSections(){
   const teamsG=teamsGroups();
   return [
-    {id:"account", icon:"user", name:t("Account"), lede:t("Who is signed in on this computer, and your name."), groups:accountGroups()},
+    {id:"account", icon:"user", name:t("Account"), lede:t("Who is signed in here, and what that gives."), groups:accountGroups()},
     {id:"general", icon:"general", name:t("General"), lede:t("The language, and how Etiuda starts and closes."), groups:generalGroups()},
     {id:"appearance", icon:"appearance", name:t("Appearance"), lede:t("How the app looks and moves."), groups:appearanceGroups()},
     {id:"layout", icon:"layout", name:t("Layout"), lede:t("How the screen is laid out."), groups:layoutGroups()},
@@ -885,7 +917,8 @@ function settingsSections(){
 function groupHtml(g){
   const inner=g.rows.map(rowHtml).join("");
   return '<div class="sx-group">'+(g.head?'<h3>'+esc(g.head)+'</h3>':'')
-    +(g.rows.length?(g.within?g.within(inner):'<div class="sx-card'+(g.cls?' '+g.cls:'')+'">'+inner+'</div>'):'')+(g.after||"")+'</div>';
+    +(g.rows.length?(g.within?g.within(inner):'<div class="sx-card'+(g.cls?' '+g.cls:'')+'">'+inner+'</div>'):'')
+    +(g.more && g.more.length?'<div class="sx-card sx-more">'+g.more.map(rowHtml).join("")+'</div>':'')+(g.after||"")+'</div>';
 }
 /* Every row of every section, the whole screen's controls in one reading. */
 function settingsBodyHtml(){
@@ -899,7 +932,7 @@ const SX_ALIAS={personal:"account", data:"reset"};
 function settingsFound(query){
   const q=scFold(query).trim();
   if(!q) return [];
-  return settingsSections().map(s=>({sec:s, rows:[].concat(...s.groups.map(g=>g.rows))
+  return settingsSections().map(s=>({sec:s, rows:[].concat(...s.groups.map(g=>g.rows.concat(g.more||[])))
     .filter(r=>r.key==="shortcuts" ? shortcutsShown(q)>0 : scFold(rowWords(r)).indexOf(q)>=0)}))
     .filter(x=>x.rows.length);
 }

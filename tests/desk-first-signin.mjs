@@ -301,7 +301,10 @@ try {
           const stray = [...mark.querySelectorAll("*")].some(e => ["mask", "fill"].some(a => e.getAttribute(a) === "url(#" + hm.id + ")"));
           return document.querySelectorAll('[id="' + hm.id + '"]').length === 1 && through && !stray;
         })(),
-        noWave: !waveLike && (mark ? mark.parentElement.querySelectorAll("svg").length === 1 : false),
+        /* was: mark.parentElement.querySelectorAll("svg").length === 1; the rule's glyph and the press's chevron stand beside it now */
+        noWave: !waveLike && (mark ? [...mark.parentElement.querySelectorAll("svg")].filter(v => !v.closest(".dz-rule, .dz-more")).length === 1 : false),
+        firstFocus: document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.eProvider || "" : "",
+        listHidden: !!(scr && scr.querySelector("#fsMore") && scr.querySelector("#fsMore").hidden),
         bandVisible: !!bRect && bRect.height > 20,
         hasBrand: !!(band && band.querySelector(".brand[aria-label='Etiuda']")),
         chromeHidden: (!tabs || getComputedStyle(tabs).display === "none")
@@ -319,6 +322,19 @@ try {
       "fs3a two-half layout under blue band with dotted left ground and no rail/tabs/search/pills");
     check(ui.markHasSvg && ui.markSize && ui.markSize.w === 52 && ui.markSize.h === 52 && ui.noWave && ui.markOwnMask,
       "fs3a 52px mark present with no wavy underline, cut through a mask id of its own while the header's id stands once in the document");
+    /* As designed (the sign-in screens): the heading, the one line, the rule, the press, the providers and the account kinds; the steps, the
+       foot and the privacy line are gone from the first sight, the points behind the press. Was: "Etiuda starts with a sign-in.", row 1's line,
+       the three steps, "No licence key to keep", "Signing in", the providers and the short privacy line present, "Sign in to Etiuda" and
+       "Your seat belongs to your account, ..." absent. */
+    const hasDesigned = ["Sign in to Etiuda",
+      "Sign in with a work or personal account: it brings the licence the account holds, or else starts a fourteen-day trial.",
+      "One person, on up to three computers.", "What signing in does", "Sign in with Microsoft", "Sign in with Google",
+      "A work, school or personal account."].every(s => ui.txt.includes(s))
+      && ui.rawTxt.includes("The sign-in is checked at etiuda.dev, and there is no licence key to keep.") && !ui.txt.includes("there is no licence key to keep")
+      && ["Etiuda starts with a sign-in.", "What happens", "No licence key to keep", "Signing in\n", "Your seat belongs to your account",
+        "Etiuda for personal use, outside work, needs no sign-in.", "Not now", "The desk opens as it is, and Sign in stays in the bar at the top for later.",
+        "The team's lead sees no name or address from the account."].every(s => !ui.rawTxt.includes(s.replace("\n", "")) || s === "Signing in\n")
+      && ui.steps.length === 0 && ui.listHidden && ui.firstFocus === "microsoft";
     const hasAllEn = [
       "Etiuda starts with a sign-in.",
       /* Board 1017 moved this line (the copywriter, 09:13): once "where its lead has admitted this account". */
@@ -338,8 +354,8 @@ try {
         "Not now",
         "The desk opens as it is, and Sign in stays in the bar at the top for later.",
         "The team's lead sees no name or address from the account."].every(s => !ui.txt.includes(s));
-    check(hasAllEn && ui.steps.length === 3,
-      "fs3a exact English copy and three numbered steps present");
+    check(hasDesigned && !hasAllEn,
+      "fs3a the designed English copy: the heading, the one line, the rule and the press over hidden points, the providers with the first one focused, no steps or foot (was: exact English copy and three numbered steps present)");
     await ctx.close();
   }
 
@@ -369,7 +385,14 @@ try {
       };
     });
     const isPl = cfg.desk.eUiLang === "pl";
-    const copyOk = isPl
+    /* As designed; was: the old heading, steps, foot and privacy line present, "Logowanie do Etiudy" absent (PL), "Etiuda starts with a sign-in." present (EN). */
+    const designed = isPl
+      ? ["Logowanie do Etiudy", "Logowanie kontem służbowym lub osobistym daje dostęp do licencji tego konta, a jeśli jej nie ma, rozpoczyna czternastodniowy okres próbny.",
+         "Jedna osoba, najwyżej na trzech komputerach.", "Co daje logowanie", "Zaloguj się kontem Microsoft", "Zaloguj się kontem Google", "Konto służbowe, szkolne lub osobiste."].every(s => res.txt.includes(s))
+         && !res.txt.includes("Nie teraz") && !res.rawTxt.includes("Co się stanie")
+      : res.txt.includes("Sign in to Etiuda") && res.txt.includes("What signing in does") && !res.txt.includes("Not now")
+        && !res.txt.includes("Etiuda starts with a sign-in.");
+    const copyOld = isPl
       ? ["Etiuda zaczyna się od zalogowania.", "W przeglądarce otwiera się strona logowania",
          "Tam wybiera się konto", "Etiuda sama przechodzi dalej", "Bez klucza licencji do pilnowania",
          "Logowanie",
@@ -380,7 +403,7 @@ try {
            "Etiuda do użytku prywatnego, poza pracą, nie wymaga logowania."].every(s => !res.txt.includes(s))
       : res.txt.includes("Etiuda starts with a sign-in.") && !res.txt.includes("Not now")
         && !res.txt.includes("Etiuda for personal use, outside work, needs no sign-in.");
-    check(copyOk && res.theme === cfg.desk.eTheme && !res.overflowX && !res.skipVisible && res.h1C !== res.bgC,
+    check(designed && !copyOld && res.theme === cfg.desk.eTheme && !res.overflowX && !res.skipVisible && res.h1C !== res.bgC,
       "fs3b theme/lang/viewport clean (" + label + ")");
     await ctx.close();
   }
@@ -475,14 +498,14 @@ try {
       const scr = document.getElementById("firstSignin");
       return {
         txt: scr ? scr.innerText : "",
-        hasBar: !!(scr && scr.querySelector(".sgn-run")),
+        steps: scr ? scr.querySelectorAll(".fs-right .fs-steps li").length : 0,
         hasCancel: !!(scr && scr.querySelector("[data-signin-act='stop']")),
         hasLink: !!(scr && scr.querySelector(".sgn-link-f")),
         noHeaderPop: !document.getElementById("signinPanel") || document.getElementById("signinPanel").hidden
       };
     });
-    check(waiting.txt.includes("Finish signing in in the browser") && waiting.hasBar && waiting.hasCancel && waiting.hasLink && waiting.noHeaderPop,
-      "fs3e sign-in under way shows waiting state inside screen");
+    check(waiting.txt.includes("Finish signing in in the browser") && waiting.steps === 3 && waiting.hasCancel && waiting.hasLink && waiting.noHeaderPop,
+      "fs3e sign-in under way shows the browser's moment inside the screen, its three steps on the right (was: with the waiting bar)");
 
     await page.evaluate(() => {
       window.__signinState = { offered: ["microsoft", "google"], signedIn: "", works: false, registered: true, online: true, busy: "", said: "unreached" };
@@ -491,18 +514,19 @@ try {
     await sleep(200);
     const refused = await page.evaluate(() => {
       const scr = document.getElementById("firstSignin");
-      const act = scr && scr.querySelector("[data-signin-act='choose']");
+      const provs = scr ? [...scr.querySelectorAll(".fs-right .sgn-p")] : [];
       const skip = document.getElementById("firstSigninSkip");
       return {
         txt: scr ? scr.innerText : "",
-        hasAct: !!act,
+        hasAct: provs.length === 2 && provs.every(b => !b.disabled && b.getClientRects().length > 0),
+        noTry: !(scr && scr.querySelector("[data-signin-act='choose']")),
         noSkip: !skip && !(scr && scr.innerText.includes("Not now"))
       };
     });
-    check(refused.txt.includes("The sign-in service could not be reached.") && refused.hasAct && refused.noSkip,
-      "fs3e refusal state shows panel message with Try again and no Not now");
+    check(refused.txt.includes("The sign-in service could not be reached, so nothing changed.") && refused.hasAct && refused.noTry && refused.noSkip,
+      "fs3e the service not reached says so above both providers' buttons, shown and enabled, with no Try again and no Not now (was: panel message with Try again and no Not now)");
 
-    if (refused.hasAct) await page.click("#firstSignin [data-signin-act='choose']");
+    /* was: a press on Try again; the provider buttons are the retry and already stand. */
     await sleep(150);
     const backToChoice = await page.evaluate(() => !!document.querySelector("#firstSignin [data-e-provider='microsoft']"));
     await page.evaluate(v => {
@@ -511,7 +535,7 @@ try {
     }, SEATED_VIEW());
     await sleep(200);
     const lowered = await page.evaluate(() => !document.body.classList.contains("e-first-signin"));
-    check(backToChoice && lowered, "fs3e Try again returns to provider buttons and a seated view lowers the door");
+    check(backToChoice && lowered, "fs3e the provider buttons stand ready to try again and a seated view lowers the door (was: Try again returns to provider buttons and a seated view lowers the door)");
     await ctx.close();
   }
 
@@ -529,10 +553,11 @@ try {
     await sleep(200);
     const mr = await page.evaluate(() => {
       const scr = document.getElementById("firstSignin");
-      const act = scr && scr.querySelector("[data-signin-act='choose']");
+      const provs = scr ? [...scr.querySelectorAll(".fs-right .sgn-p")] : [];
+      const act = provs.length === 1 && provs[0].dataset.eProvider === "microsoft" && !provs[0].disabled ? provs[0] : null;
       const skip = document.getElementById("firstSigninSkip");
       return {
-        moment: scr && scr.querySelector(".sgn-say") ? scr.innerText : "",
+        moment: scr && scr.querySelector(".door-off") ? scr.innerText : "",
         hasAct: !!act,
         noSkip: !skip && !(scr && scr.innerText.includes("Not now")),
         stillOpen: document.body.classList.contains("e-first-signin")
@@ -544,8 +569,8 @@ try {
     }, SEATED_VIEW({ offered: ["microsoft"], managed: m }));
     await sleep(150);
     const closed = await page.evaluate(() => !document.body.classList.contains("e-first-signin"));
-    check(mr.moment.includes("Your organisation has not given this account access to Etiuda.") && mr.hasAct && mr.noSkip && mr.stillOpen && closed,
-      "fs3g managed-refused shows Try again with no Not now and lowers only when seated");
+    check(mr.moment.includes("Your organisation has not assigned this account an Etiuda role, so it cannot sign in here. To ask for access: IT.") && mr.hasAct && mr.noSkip && mr.stillOpen && closed,
+      "fs3g managed-refused says the role is not assigned and whom to ask above the one pinned button, with no Not now, and lowers only when seated (was: Your organisation has not given this account access to Etiuda., Try again)");
     await ctx.close();
   }
 

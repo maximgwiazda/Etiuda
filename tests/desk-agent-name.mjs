@@ -27,7 +27,7 @@ const UI_LANG = fs.readFileSync(path.join(ROOT, "src", "modules", "ui-lang.js"),
 const SETTINGS_SRC = fs.readFileSync(path.join(ROOT, "src", "modules", "settings.js"), "utf8");
 const ENGINE_URL = "file:///" + path.join(ROOT, "engine", "etiuda.html").replace(/\\/g, "/");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 48;
+const EXPECTED = 52; /* 48, and an5k with its three plants (an5l to an5n), the account's address */
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -79,6 +79,7 @@ function loadShell(swap, opt) {
     "function signinAgentNameClean(",
     "function signinAgentNameFromClaims(",
     "function signinAccountNameFromClaims(",
+    "function signinAccountAddressFromClaims(",
     "function signinAgentAutoRead(",
     "function signinCanFillAgentName(",
     "function signinNameTake(",
@@ -97,7 +98,7 @@ function loadShell(swap, opt) {
   };
   const code = "let deskKeys = " + (o.desk === undefined ? "{}" : JSON.stringify(o.desk)) + ", deskWritten = false;\n"
     + body + "\n"
-    + "return { signinClaims, signinAgentNameFromClaims, signinAccountNameFromClaims, signinCanFillAgentName, signinNameTake, signinNameForget, "
+    + "return { signinClaims, signinAgentNameFromClaims, signinAccountNameFromClaims, signinAccountAddressFromClaims, signinCanFillAgentName, signinNameTake, signinNameForget, "
     + "getDesk: () => deskKeys, setDesk: d => { deskKeys = d; } };";
   const fn = new Function("readDesk", "saveDeskFile", "deskText", "deskSyncedTell", "console", code);
   const api = fn(
@@ -337,6 +338,25 @@ const parse = c => (sh ? sh.api.signinAgentNameFromClaims(c) : null);
   const told = s && s.st.tells.length === 1 ? s.st.tells[0].keys : null;
   check(!!s && !("eAccountName" in d) && d.eAgent === "Marek Z." && !!told && told.eAccountName === null,
     "an5e leaving the account forgets its full name and leaves the reply name", { d, told });
+}
+
+/* The account's own address, kept beside its full name for Account's card: the token's email, else Microsoft's preferred_username where it is
+   an address; nothing that is not a plain address; and leaving the account forgets it with the name. */
+{
+  const s = sh ? loadShell(null, { desk: {} }) : null;
+  const took = s ? s.api.signinNameTake(jwt({ given_name: "Marek", family_name: "Zieli\u0144ski", email: "marek@harbour.example" })) : false;
+  const d = s ? s.api.getDesk() : {};
+  const told = s && s.st.tells.length === 1 ? s.st.tells[0].keys : null;
+  const pick = s ? [{ email: "a@b.example" }, { preferred_username: "c@d.example" }, { preferred_username: "corp\\user" }, { email: "x y@z.example" },
+    { email: "<a@b.example>" }, { email: "a@b" }, { email: "a".repeat(250) + "@b.example" }, {}].map(c => s.api.signinAccountAddressFromClaims(c)) : [];
+  const f = sh ? loadShell(null, { desk: { eAgent: "Marek Z.", eAccountName: "Marek Zieli\u0144ski", eAccountAddress: "marek@harbour.example" } }) : null;
+  if (f) f.api.signinNameForget();
+  const g = f ? f.api.getDesk() : {};
+  const gone = f && f.st.tells.length === 1 ? f.st.tells[0].keys : null;
+  check(took === true && d.eAccountAddress === "marek@harbour.example" && d.eAccountName === "Marek Zieli\u0144ski" && s.st.saves === 1 && !!told && told.eAccountAddress === "marek@harbour.example"
+    && pick.join("|") === "a@b.example|c@d.example||||||"
+    && !("eAccountAddress" in g) && !("eAccountName" in g) && g.eAgent === "Marek Z." && !!gone && gone.eAccountAddress === null && gone.eAccountName === null,
+    "an5k a sign-in keeps the account's address beside its full name in the same save, only a plain address and the email first, and leaving the account forgets both", { d, pick, g });
 }
 
 {
@@ -617,6 +637,20 @@ try {
       const p = loadShell(["if (account && deskKeys.eAccountName !== account) patch.eAccountName = account; /* plant:account-name-take */", ""], { desk: {} });
       p.api.signinNameTake(jwt({ given_name: "Marek", family_name: "Zielinski" }));
       return p.api.getDesk().eAccountName !== "Marek Zielinski";
+    }],
+    ["an5l plant account-address-take turns the kept address red", () => {
+      const p = loadShell(["if (address && deskKeys.eAccountAddress !== address) patch.eAccountAddress = address; /* plant:account-address-take */", ""], { desk: {} });
+      p.api.signinNameTake(jwt({ given_name: "Marek", family_name: "Zielinski", email: "marek@harbour.example" }));
+      return p.api.getDesk().eAccountAddress !== "marek@harbour.example";
+    }],
+    ["an5m plant account-address-shape turns the plain-address rule red", () => {
+      const p = loadShell(["a.length <= 254 && /^", "a.length <= 254 && true || /^"], { desk: {} });
+      return p.api.signinAccountAddressFromClaims({ email: "<a@b.example>" }) !== "";
+    }],
+    ["an5n plant account-address-forget turns forgetting the address red", () => {
+      const p = loadShell(["for (const k of had) delete next[k]; /* plant:account-address-forget */", "delete next.eAccountName;"], { desk: { eAccountName: "M Z", eAccountAddress: "m@z.example" } });
+      p.api.signinNameForget();
+      return "eAccountAddress" in p.api.getDesk();
     }],
     ["an5j plant name-forget-leave turns the account's departure red", () => {
       const at = MAIN.indexOf("function signinLeave(");

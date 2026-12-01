@@ -355,7 +355,8 @@ CASES.managedSeat = async (s, set, pg) => {
   const acct = d.acct.indexOf("data-signin-act=\"another\"") < 0 && d.acct.indexOf("data-signin-act=\"out\"") < 0 && d.acct.indexOf("data-row=\"code\"") < 0
     && a.indexOf("Microsoft · work accounts of the organisation") >= 0 && a.indexOf("Set by your organisation") >= 0 && d.acct.indexOf("data-row=\"signin\"") >= 0;
   const sh = await drawn(withM(PROFILES.signed, Object.assign({}, M_ON, { shared: true })), "en", set, pg);
-  const shared = sh.acct.indexOf("data-signin-act=\"another\"") >= 0 && sh.acct.indexOf("data-signin-act=\"out\"") >= 0
+  /* Account's opening as designed: a managed computer offers no other account, shared or not; a shared one keeps Sign out (was: both buttons return). */
+  const shared = sh.acct.indexOf("data-signin-act=\"another\"") < 0 && sh.acct.indexOf("data-signin-act=\"out\"") >= 0
     && words(sh.acct).indexOf("A shared computer: another person may sign in here, with an account of your organisation.") >= 0;
   const pl = await drawn(withM(PROFILES.signed, M_ON), "pl", set, pg);
   const polish = words(pl.door).indexOf("Zarządzane przez organizację.") >= 0 && words(pl.acct).indexOf("Ustawione przez organizację") >= 0;
@@ -364,7 +365,8 @@ CASES.managedSeat = async (s, set, pg) => {
 /* mm-p8 (finding 2): the shell saying the computer keeps no account (keeps: false), Account offers another account and Sign out on a
    managed, unshared computer; saying nothing or keeps: true, neither, as before. */
 CASES.keepsNone = async (s, set, pg) => {
-  const has = d => d.acct.indexOf("data-signin-act=\"another\"") >= 0 && d.acct.indexOf("data-signin-act=\"out\"") >= 0;
+  /* Account's opening as designed: a managed computer offers no other account, so the shell's keeps: false brings back Sign out alone (was: another account and Sign out). */
+  const has = d => d.acct.indexOf("data-signin-act=\"another\"") < 0 && d.acct.indexOf("data-signin-act=\"out\"") >= 0;
   const none = await drawn(withM(PROFILES.noseat, Object.assign({}, M_ON, { keeps: false })), "en", set, pg);
   const kept = await drawn(withM(PROFILES.noseat, Object.assign({}, M_ON, { keeps: true })), "en", set, pg), silent = await drawn(withM(PROFILES.noseat, M_ON), "en", set, pg);
   return has(none) && !has(kept) && !has(silent);
@@ -447,9 +449,11 @@ CASES.waiting = async (s, set, pg) => {
 };
 /* mm-p10 (finding 7, case A): on a managed computer, the Team row's "No team yet" hint never refers to "the code below",
    English and Polish; unmanaged still does. */
+/* Account's opening as designed: a person alone is told how a lead invites them (the copywriter's Team tile). Was: "No team has admitted this
+   account yet. A lead can invite it by its email address or send a link; the invitation then appears here with one Join." and its Polish. */
 const B3U = {
-  en: "No team has admitted this account yet. A lead can invite it by its email address or send a link; the invitation then appears here with one Join.",
-  pl: "Żaden zespół nie przyjął jeszcze tego konta. Lider zespołu może zaprosić je na adres e-mail albo wysłać link; zaproszenie pojawi się wtedy tutaj z jednym przyciskiem Dołącz.",
+  en: "A lead can invite this account by its email address; the invitation shows here.",
+  pl: "Lider zespołu może zaprosić to konto na jego adres e-mail; zaproszenie pojawi się tutaj.",
 };
 const B3 = {
   en: "No team has admitted this account yet. Once a lead admits it, the catalog arrives by itself.",
@@ -651,8 +655,8 @@ const LIST = [
   ["mm1", "m1", "M1: managed and not assigned, Account and the panel say the refusal and whom to ask, and nothing to buy, try or switch"],
   ["mm2", "m2", "M2: managed against unmanaged, the reachable acts differ only by account acts"],
   ["mm3", "m3", "M3: with AllowPersonalAccounts unset no act leads to a personal account or a trial; set, a personal sign-in is offered and no trial"],
-  ["mm-p2", "managedSeat", "a managed seat: who decides and when it was checked, the sign-in locked to its provider, no other account or sign out unless shared"],
-  ["mm-p9", "keepsNone", "finding 2: where the shell says the computer keeps no account, Account offers another account and Sign out; otherwise neither, as before"],
+  ["mm-p2", "managedSeat", "a managed seat: who decides and when it was checked, the sign-in locked to its provider, no other account, and no sign out unless shared (was: no other account or sign out unless shared)"],
+  ["mm-p9", "keepsNone", "finding 2: where the shell says the computer keeps no account, Account offers Sign out (was: another account and Sign out); otherwise neither, as before"],
   ["mm-p3", "noRole", "no seat on a managed computer: the no-role words, nothing to try, buy or switch, no code"],
   ["mm-p4", "unmanagedRefused", "unmanaged, an account not assigned is told as the organisation's refusal, another account offered"],
   ["mm-p5", "catalogBothWays", "that the desk works on with its catalog is said only where it holds one, English and Polish, with or without SupportContact"],
@@ -717,14 +721,14 @@ if (!PLANTS_OFF && S) {
   await plantShell("mmp18", ["if (managed === true) return \"appfail\"; /* plant:land-managed */", ""], "reasons");
   await plantShell("mmp19", ["if (!signinAccountKept(st) || !st.held.sub) return false; /* plant:other-held */", "if (!st.held || !st.held.sub) return false;"], "keeps");
   await plantShell("mmp38", ["return !!m && !!m.managed && !m.shared && !!st.held && st.held.seated === true", "return !!m && !!m.managed && !m.shared && !!st.held"], "keptSeated");
-  await plantPage("mmp39", ["    const keeps=signinKeepsAccount(v);", "    const keeps=signinManaged(v) && !v.managed.shared;"], "keepsNone", "settings");
+  await plantPage("mmp39", ["    const keeps=signinKeepsAccount(v), managed=", "    const keeps=signinManaged(v) && !v.managed.shared, managed="], "keepsNone", "settings"); /* was: the line ended at the call; Account's opening reads more beside it */
   await plantShell("mmp40", ["    && !signinPolicyRefuses(st.held); /* plant:kept-policy */", "    ;"], "policyRefuses");
   await plantShell("mmp41", ["return !known || !signinPinOk(known.pin, held.org); /* plant:policy-refuses */", "return !known;"], "policyRefuses");
 
   await plantShell("mmp42", ["  if (m && m.waiting === true) return !!st.held; /* plant:kept-waits */", "  /* plant:kept-waits */"], "waits");
   await plantShell("mmp20", ["return !!was && !signinSame(was, String(sub)); /* plant:other-same */", "return !signinSame(was, String(sub));"], "keeps");
   plantText("mmp21", ["  if (signinAccountKept(s)) return signinView(); /* plant:out-managed */", ""], wiringHolds);
-  await plantPage("mmp22", ["  const rows=named ? [] : [name], status=[], buying=[], buy=!stranded && (buyOffered() || buyPays(v)) && !v.busy && !signinManaged(v) /* plant:buy-page-managed */", "  const rows=named ? [] : [name], status=[], buying=[], buy=!stranded && (buyOffered() || buyPays(v)) && !v.busy"], "m1", "settings");
+  await plantPage("mmp22", ["  const rows=named ? [] : [name], status=[], more=[], buying=[], buy=!stranded && (buyOffered() || buyPays(v)) && !v.busy && !signinManaged(v) /* plant:buy-page-managed */", "  const rows=named ? [] : [name], status=[], more=[], buying=[], buy=!stranded && (buyOffered() || buyPays(v)) && !v.busy"], "m1", "settings"); /* was: without more=[] */
   await plantPage("mmp23", ["    checked=row(\"checked\",\"clock\",", "    checked=signinManaged(v) ? null : row(\"checked\",\"clock\","], "m2", "settings");
   await plantPage("mmp24", ["function signinCapHolds(v){ return !(v && v.managed && (v.managed.on || v.managed.provider || !v.managed.personal)); } /* plant:cap-holds */",
     "function signinCapHolds(v){ return true; }"], "m3", "signin");
@@ -732,8 +736,8 @@ if (!PLANTS_OFF && S) {
     "(c ? named(t(\"To ask for access: {CONTACT}.\"),\"{CONTACT}\",c) : \"\")"], "m1", "signin");
   await plantPage("mmp26", ["  return reason===\"signin-tenant\" || (signinManaged(v) && (reason===\"signin-notassigned\" || reason===\"signin-notallowed\")); /* plant:refused-here */",
     "  return reason===\"signin-tenant\";"], "m1", "signin");
-  await plantPage("mmp27", ["      +(keeps ? '' : '<span class=\"sgn-acts\"><button type=\"button\" class=\"btn\" data-signin-act=\"another\">'+esc(t(\"Switch account\"))+'</button>' /* plant:card-keeps */",
-    "      +(false ? '' : '<span class=\"sgn-acts\"><button type=\"button\" class=\"btn\" data-signin-act=\"another\">'+esc(t(\"Switch account\"))+'</button>'"], "managedSeat", "settings");
+  /* was: the card's Switch account and Sign out under one keeps; Account's opening draws Use another account only off a managed computer. */
+  await plantPage("mmp27", ["      +(keeps ? '' : '<span class=\"sgn-acts\">'+(managed ?", "      +(false ? '' : '<span class=\"sgn-acts\">'+(managed ?"], "managedSeat", "settings");
   await plantPage("mmp29", ["  if(reason===\"nolicence\" && signinManaged(v)) /* plant:no-role-managed */", "  if(false)"], "noRole", "signin");
   {
     const swap = ["      + (catalogLoaded() ? \" \"+t(\"Etiuda keeps working with the catalog it has.\") : \"\")]; /* plant:refused-catalog */",
@@ -757,8 +761,8 @@ if (!PLANTS_OFF && S) {
     try { red = SIGNIN.split(swap[0]).length === 2 && !(await CASES.noRoleWords(S, undefined, undefined, SIGNIN.replace(swap[0], swap[1]))); } catch (e) { red = false; }
     check(red, "mmp33 plant SupportContact dropped from the no-role line turns noRoleWords red");
   }
-  await plantPage("mmp43", [": row(\"team\",\"people\",t(\"No team yet\"),doorSaid||(signinManaged(v)?t(\"No team has admitted this account yet. Once a lead admits it, the catalog arrives by itself.\"):t(\"No team has admitted this account yet. A lead can invite it by its email address or send a link; the invitation then appears here with one Join.\")),\"\")); /* plant:no-team-managed */",
-    ": row(\"team\",\"people\",t(\"No team yet\"),doorSaid||t(\"No team has admitted this account yet. A lead can invite it by its email address or send a link; the invitation then appears here with one Join.\"),\"\"));"], "noTeamManaged", "settings");
+  /* was: the "No team yet" row's ternary; the Team tile's line says it now. */
+  await plantPage("mmp43", ["doorSaid||(signinManaged(v) ? t(\"No team has admitted this account yet. Once a lead admits it, the catalog arrives by itself.\") /* plant:no-team-managed */", "doorSaid||(false ? t(\"No team has admitted this account yet. Once a lead admits it, the catalog arrives by itself.\")"], "noTeamManaged", "settings");
   await plantPage("mmp45", ["own:signinManaged(v)?null:v.seat===\"held\" && v.trialUntil ? signinOwnTrialWords(v, ds) : null}; /* plant:asklead-trial-managed */",
     "own:v.seat===\"held\" && v.trialUntil ? signinOwnTrialWords(v, ds) : null};"], "askLeadManaged", "signin");
   await plantPage("mmp46", ["    case \"seat-removed\": /* plant:seat-removed-contact */\n      { const c=v && v.managed ? v.managed.contact : \"\";",

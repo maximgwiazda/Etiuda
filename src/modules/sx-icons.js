@@ -12,6 +12,8 @@ const SX_ICONS={
   "search":'<circle cx="11" cy="11" r="6.5"/><path d="M15.6 15.6L20.5 20.5"/>',
   "all":'<path d="M5 7.5h14M5 12.5h14M5 17.5h10"/>',
   "user":'<circle cx="12.5" cy="8.5" r="3.5"/><path d="M5.5 20.5v-1.5a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v1.5"/>',
+  "app":'<path d="M4 6.5h16v11H4z"/><path d="M8 20h8"/>',
+  "computers":'<rect x="2.5" y="5" width="12" height="8.5" rx="1.2"/><path d="M6 17h5M8.5 13.5V17"/><rect x="16.5" y="8" width="5" height="10" rx="1"/>',
   "people":'<circle cx="9" cy="9" r="3.2"/><circle cx="17" cy="10" r="2.6"/><path d="M3.5 19.5c.6-3.3 2.8-5 5.5-5s4.9 1.7 5.5 5M16 14.8c2.6 0 4.4 1.5 5 4.7"/>',
   "code":'<rect x="3.5" y="6.5" width="18" height="12" rx="2.4"/><path d="M8 12.5h.01M12.5 12.5h.01M17 12.5h.01"/>',
   "check":'<path d="M5 13l4.5 4.5L20 7"/>',

@@ -690,8 +690,8 @@ async function runFirstSigninFocusSuite(browser, enginePath, theme, opts = {}) {
 
     if (!opts.silent) {
       check(
-        expectedCount === 2 && walked.length === expectedCount && failures.length === 0,
-        theme + ": first-signin keyboard walk reaches all controls and each draws one 2 px >= 3:1 outline with no double ring",
+        expectedCount === 3 && walked.length === expectedCount && failures.length === 0,
+        theme + ": first-signin keyboard walk reaches all controls (the press that opens what signing in does and the two providers; was: the two providers) and each draws one 2 px >= 3:1 outline with no double ring",
         {
           expectedCount,
           walked: walked.length,
@@ -705,7 +705,8 @@ async function runFirstSigninFocusSuite(browser, enginePath, theme, opts = {}) {
         }
       );
 
-      const rhBox = await page.$eval("#firstSignin .fs-rh", el => {
+      /* was: the right column's "Signing in" heading, gone from the designed door; the left heading is the same plain spot to click */
+      const rhBox = await page.$eval("#firstSignin #fsHeading", el => {
         const r = el.getBoundingClientRect();
         return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
       });

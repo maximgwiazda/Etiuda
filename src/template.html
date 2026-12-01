@@ -4021,8 +4021,35 @@ body.e-first-signin .stage>.dotfield{content-visibility:hidden}
 .door-quiet{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:12px}
 .door-text{background:none;border:0;padding:0;cursor:pointer;font:13px/1.4 var(--sans);color:var(--accent)}
 .door-out{margin-top:22px;padding-top:18px;border-top:1px solid var(--line)} /* plant:door-out-gap */
+/* THE SIGN-IN SCREENS: both columns anchored from the top, so nothing moves when the list opens or the right column changes, the first
+   button level with the heading; each column scrolls on its own on a window too short for it. New here: the one line in ink, the rule
+   with its glyph, the press and the list it opens. */
+#firstSignin .fs-grid{height:100%}
+#firstSignin .fs-left,#firstSignin .fs-right{overflow-x:hidden;overflow-y:auto;min-height:0}
+#firstSignin .fs-body{margin:0;padding-top:max(0px,calc(50vh - 230px))} /* plant:door-anchor */
+#firstSignin .fs-right{justify-content:flex-start}
+#firstSignin .fs-right-in{padding-top:max(0px,calc(50vh - 158px))}
+#firstSignin .fs-lede{color:var(--ink)} /* plant:door-lede-ink */
+.dz-rule{display:flex;align-items:flex-start;max-width:46ch;gap:8px;margin:10px 0 22px;font:13px/1.4 var(--sans);color:var(--dim)}
+.dz-rule svg{width:16px;height:16px;flex:none;margin-top:1px}
+.dz-more{display:inline-flex;align-items:center;gap:5px;padding:0;border:0;background:none;color:var(--dim);font:600 12.5px var(--sans);
+  text-decoration:underline;text-underline-offset:3px;text-decoration-color:color-mix(in srgb,var(--dim) 45%,transparent);cursor:default}
+.dz-more svg{width:14px;height:14px}
+.dz-full{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:7px;width:min(450px,calc(50vw - 2*clamp(28px,5vw,56px)));max-width:none}
+.dz-full[hidden]{display:none}
+.dz-full li{position:relative;padding-left:14px;font:13px/1.5 var(--sans);color:var(--dim)}
+.dz-full li::before{content:"";position:absolute;left:2px;top:.62em;width:4px;height:4px;border-radius:50%;background:currentColor;opacity:.7}
+#firstSignin .fs-right-in .door-off:not(:last-child){margin-bottom:14px}
+#firstSignin .fs-right-in .fs-rh+.sgn-cap{margin-bottom:14px}
+/* While the door stands the title bar names no catalog. */
+body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 @media (max-width:780px){
   .fs-grid{grid-template-columns:1fr;grid-template-rows:auto 1fr}
+  #firstSignin .fs-grid{height:auto}
+  #firstSignin .fs-left,#firstSignin .fs-right{overflow:visible}
+  #firstSignin .fs-body{padding-top:0}
+  #firstSignin .fs-right-in{padding-top:0}
+  .dz-full{width:min(450px,calc(100vw - 44px))}
   .fs-left{padding:26px 22px 18px}
   .fs-left-in{min-height:0}
   .fs-body{margin:0;padding:0 0 16px}
@@ -4156,6 +4183,7 @@ body.e-first-signin .stage>.dotfield{content-visibility:hidden}
 .sx:not(.lm) .sgn-top .sgn-you>.set-row{min-height:0;padding:0;border:0;background:none}
 .sgn-top .sgn-you + .sgn-ft{margin-top:12px}
 .sx:not(.lm) .sx-tiles .sx-card.sx-tri{grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr))}
+.sx-group>.sx-card.sx-more{margin-top:12px}
 .sx:not(.lm) .sx-tiles .sx-card.sx-tri>.set-row[data-row=checked]{grid-column:1/-1;min-height:0;padding-top:8px;padding-bottom:8px;
   background:transparent;border-color:transparent}
 .sx:not(.lm) .sx-tiles .sx-card.sx-tri>.set-row:not([data-row=checked]){align-content:flex-start}

@@ -9888,6 +9888,13 @@ function signinAccountNameFromClaims(claims) {
   if (given && family) return (SIGNIN_NOSPACE_SCRIPT.test(given) || SIGNIN_NOSPACE_SCRIPT.test(family) ? display || given + " " + family : given + " " + family).slice(0, 120);
   return display || given || family;
 }
+/* The account's own address as its ID token names it, for Account's card: email, else Microsoft's preferred_username where it is an address;
+   "" where neither is a plain address of at most 254 characters. */
+function signinAccountAddressFromClaims(claims) {
+  if (!claims || typeof claims !== "object") return "";
+  const ok = a => typeof a === "string" && a.length <= 254 && /^[^\s@<>\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]+@[^\s@<>\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]+\.[^\s@<>\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]+$/.test(a); /* plant:account-address-shape */
+  return ok(claims.email) ? claims.email : ok(claims.preferred_username) ? claims.preferred_username : "";
+}
 function signinAgentAutoRead(raw) {
   if (typeof raw !== "string" || !raw || raw === "typed") return null;
   try {
@@ -10649,6 +10656,13 @@ function signinTrialsOf(v) {
 function signinWordsOf(holding, trials) {
   return Object.assign({}, holding ? { holding: holding } : {}, trials ? { trials: trials } : {});
 }
+/* THE PERSON'S COMPUTERS beside a seated answer, {held, of}, unsigned words for Account's tile: whole numbers, held at most of, of at most
+   SIGNIN_COMPUTERS_MAX; anything else is no count, and the tile says the rule instead. */
+const SIGNIN_COMPUTERS_MAX = 16;
+function signinComputersOf(v) {
+  if (!v || typeof v !== "object" || Array.isArray(v) || !Number.isSafeInteger(v.held) || !Number.isSafeInteger(v.of)) return null;
+  return v.held >= 0 && v.of >= 1 && v.of <= SIGNIN_COMPUTERS_MAX && v.held <= v.of ? { held: v.held, of: v.of } : null; /* plant:computers-read */
+}
 /* WHAT THE SERVICE SAYS OF THE PERSON'S PAYMENTS (board 1020), beside a seating answer and only where it holds something: "pays", of which the
    desk reads `deskOnly` alone (a licence of the person's own that a subscription pays; `team` on a member's desk changes nothing here), its
    provider and the provider's portal where the address is Stripe's own login link; and "held", newest first, of which the desk keeps the
@@ -10700,7 +10714,8 @@ function signinAnswerBody(res, deskKey, packed) {
     if (j.certificate === null) return Object.assign({ ok: true, code: String(j.code), cert: null, doors: [], waiting: j.reason === "waiting", askLead, storeOffer }, signinManagedOf(j), words); /* plant:wait-read */
     if (signinCertOk(j.certificate, deskKey) && j.certificate.code === j.code) {
       const doors = signinDoorsOk(j.doors, packed), signed = signinDoorsSigned(doors, j.doorsSig, j.certificate); /* plant:door-signed-read */
-      return Object.assign({ ok: true, code: String(j.code), cert: j.certificate, doors: signed ? doors : [], doorsSig: signed ? String(j.doorsSig) : "", askLead, storeOffer }, signinManagedOf(j), words); /* plant:door-read */
+      const computers = signinComputersOf(j.computers); /* plant:computers-answer */
+      return Object.assign({ ok: true, code: String(j.code), cert: j.certificate, doors: signed ? doors : [], doorsSig: signed ? String(j.doorsSig) : "", askLead, storeOffer }, signinManagedOf(j), words, computers ? { computers } : {}); /* plant:door-read */
     }
     return { ok: false, reason: "unreached" };
   }
@@ -10858,6 +10873,7 @@ function signinViewOf(kept, o) {
     online: o.online !== false, /* plant:view-online */
     ended: !!signedIn && !!cert && kept.ended > 0 ? kept.ended : 0, /* plant:view-ended */
     holding: !!signedIn && !!kept.holding ? Object.assign({}, kept.holding) : null, /* plant:view-holding */
+    computers: !!signedIn && !!cert && !!kept.computers ? { held: kept.computers.held, of: kept.computers.of } : null, /* plant:view-computers */
     trials: !!signedIn && !!kept.trials ? Object.assign({}, kept.trials) : null,
     registered: o.registered === true }; /* plant:view-registered */
   /* The leads an open join request waits on, as the last answer named them: only where it named any, so a view without is the same object as before. */
@@ -10902,6 +10918,10 @@ function signinSettleSeat(held, ans, now, deskNow, clockIssued) {
       said: ans.waiting === true ? "waiting" : "", ask: false, askLead: ans.askLead === true, managed: ans.managed === true, cause: ans.managed === true ? ans.cause || "" : "",
       storeOffer: ans.storeOffer === true }); /* plant:wait-settle */
     delete out.ended; delete out.holding; delete out.trials; delete out.asked; delete out.invited; delete out.joinWait; delete out.buy;
+    delete out.computers;
+    /* The count goes with the certificate it came beside, and stays with one kept (signinSettle's keep). */
+    const computers = ans.cert ? ans.computers : keep ? held.computers : null; /* plant:computers-settle */
+    if (computers) out.computers = computers;
     delete out.freed; /* plant:freed-clear */
     const joinWait = signinJoinWaitKept(held, ans);
     if (ans.buy) out.buy = ans.buy; /* plant:buy-settle */
@@ -11000,6 +11020,7 @@ function signinFileRead(text, packed) {
   /* A seat a lead took back, kept where no certificate is (signinSettleSeat). */
   if (out.held && !out.held.cert && Number.isSafeInteger(h.freed) && h.freed > 0) out.held.freed = h.freed; /* plant:freed-file */
   if (out.held) Object.assign(out.held, signinWordsOf(out.held.cert ? signinHoldingOf(h.holding) : null, signinTrialsOf(h.trials))); /* plant:words-file */
+  if (out.held && out.held.cert && signinComputersOf(h.computers)) out.held.computers = signinComputersOf(h.computers); /* plant:computers-file */
   if (out.held && h.buy && typeof h.buy === "object") { const b = signinBuyKept(h.buy.pays, h.buy.held); if (b) out.held.buy = b; } /* plant:buy-file */
   if (out.held) Object.assign(out.held, signinAskedWords(signinAskedOf(Array.isArray(h.asked) ? h.asked.map(n => ({ lead: { name: n } })) : null))); /* plant:asked-file */
   if (out.held) Object.assign(out.held, signinInvitedWords(signinInvitedOf(h.invited)), signinJoinWaitKept(h, out.held) ? { joinWait: h.joinWait } : {});
@@ -11568,7 +11589,7 @@ function signinTake(provider, got, ans, now, access) {
   if (was && was.seated === true && sameAccount()) base.seated = true; /* plant:seated-same */
   /* The same account signed in again keeps the certificate it holds, its words and its `ended`, as a renewal does (signinSettle). */
   if (was && (was.cert || was.trials) && sameAccount()) {
-    if (was.cert) Object.assign(base, { code: was.code, cert: was.cert }, was.ended > 0 ? { ended: was.ended } : {}, was.holding ? { holding: was.holding } : {}); /* plant:take-keeps-cert */
+    if (was.cert) Object.assign(base, { code: was.code, cert: was.cert }, was.ended > 0 ? { ended: was.ended } : {}, was.holding ? { holding: was.holding } : {}, was.computers ? { computers: was.computers } : {}); /* plant:take-keeps-cert */
     if (was.trials) base.trials = was.trials;
   }
   /* The account's organisation as its provider named it, so a policy set later is held to it (signinPolicyRefuses). */
@@ -11993,11 +12014,12 @@ async function signinPictureTake(provider, got) {
    as eAccountName whatever the reply name's state; true where the reply name was filled. */
 function signinNameTake(idToken) {
   const claims = signinClaims(String(idToken || ""));
-  const picked = signinAgentNameFromClaims(claims), account = signinAccountNameFromClaims(claims);
-  if (!account && (!picked || !picked.name)) return false;
+  const picked = signinAgentNameFromClaims(claims), account = signinAccountNameFromClaims(claims), address = signinAccountAddressFromClaims(claims);
+  if (!account && !address && (!picked || !picked.name)) return false;
   if (deskKeys === undefined) deskKeys = readDesk();
   const patch = {};
   if (account && deskKeys.eAccountName !== account) patch.eAccountName = account; /* plant:account-name-take */
+  if (address && deskKeys.eAccountAddress !== address) patch.eAccountAddress = address; /* plant:account-address-take */
   let filled = false;
   if (picked && picked.name && signinCanFillAgentName(deskKeys)) {
     const auto = JSON.stringify({ name: picked.name, form: picked.form });
@@ -12021,17 +12043,18 @@ function signinNameTake(idToken) {
     return false;
   }
 }
-/* Leaving an account takes its full name off the desk, so the next account never shows it; the reply name is the agent's own and stays. */
+/* Leaving an account takes its full name and address off the desk, so the next account never shows them; the reply name is the agent's own and stays. */
 function signinNameForget() {
   if (deskKeys === undefined) deskKeys = readDesk();
-  if (!Object.prototype.hasOwnProperty.call(deskKeys, "eAccountName")) return;
+  const had = ["eAccountName", "eAccountAddress"].filter(k => Object.prototype.hasOwnProperty.call(deskKeys, k));
+  if (!had.length) return;
   const next = Object.assign({}, deskKeys);
-  delete next.eAccountName;
+  for (const k of had) delete next[k]; /* plant:account-address-forget */
   try {
     saveDeskFile(deskText(next));
     deskKeys = next;
     deskWritten = true;
-    deskSyncedTell({ eAccountName: null }, { eAccountName: {} });
+    deskSyncedTell(Object.fromEntries(had.map(k => [k, null])), Object.fromEntries(had.map(k => [k, {}])));
   } catch (e) {
     console.error("etiuda: the desk could not be written - " + e.message);
   }
