@@ -1758,6 +1758,7 @@ function deskEnvelopeBody(keysText) {
     + (Object.keys(shareSent).length ? ',"shareSent":' + JSON.stringify(shareSent) : "")
     + (Object.keys(shareKept).length ? ',"shareKept":' + JSON.stringify(shareKept) : "")
     + (catalogPrivate.size ? ',"catalogPrivate":' + JSON.stringify(Array.from(catalogPrivate).sort()) : "")
+    + (deskLibrary.length ? ',"deskLibrary":' + JSON.stringify(deskLibrary) : "")
     + (Object.keys(catalogLineage).length ? ',"catalogLineage":' + JSON.stringify(catalogLineage) : "")
     + (Object.keys(catalogRoots).length ? ',"catalogRoots":' + JSON.stringify(catalogRoots) : "")
     + (answerKept ? ',"answerKept":' + JSON.stringify(answerKept) : "")
@@ -3346,12 +3347,15 @@ function writeClearedInUse() {
     format: 1, kind: IN_USE_KIND, desk: desk, at: new Date().toISOString(),
     n: inUseN, cleared: true, sig: { alg: "Ed25519", keyId: me.id }
   };
+  const named = libraryNamed(use);
+  if (named.length) out.library = named;
   out.sig.value = branchSign(out);
   if (!out.sig.value) return false;
   for (const dir of [path.join(at.root, "desks"), at.dir]) {
     try { fs.mkdirSync(dir); } catch (e) { if (e.code !== "EEXIST") throw e; }
   }
   writeReplacing(at.dest, JSON.stringify(sealCatalog(use.seal.key, use.seal.team, use.seal.epoch, JSON.stringify(out)), null, 1) + "\n");
+  libraryWritten = libraryKey(named);
   return true;
 }
 function clearInUseFile() {
@@ -3508,7 +3512,8 @@ function writeInUse(pin, win) {
     const doc = catalogDocIn(got.text);
     if (!doc || doc.kind !== "etiuda-catalog") return;
     const names = inUseNames(doc, use);
-    if (inUseKept && inUseKept.sha === pin && inUseKept.epoch === seal.epoch && inUseKept.team === seal.team && !inUseKept.withheld === names) {
+    const lib = libraryNamed(use);
+    if (inUseKept && inUseKept.sha === pin && inUseKept.epoch === seal.epoch && inUseKept.team === seal.team && !inUseKept.withheld === names && libraryWritten === libraryKey(lib)) {
       keepLoadedCatalog(got.text, pin);
       tryCatalogAsk(win);
       return;
@@ -3525,6 +3530,7 @@ function writeInUse(pin, win) {
     const out = { format: 1, kind: IN_USE_KIND, desk: desk, at: new Date().toISOString(), catalog: cat,
       n: inUseN,
       sig: { alg: "Ed25519", keyId: me.id } };
+    if (lib.length) out.library = lib;
     out.sig.value = branchSign(out);
     if (!out.sig.value) return;
     const at = branchDest(IN_USE_STEM);
@@ -3533,6 +3539,7 @@ function writeInUse(pin, win) {
       try { fs.mkdirSync(dir); } catch (e) { if (e.code !== "EEXIST") throw e; }
     }
     writeReplacing(at.dest, JSON.stringify(sealCatalog(seal.key, seal.team, seal.epoch, JSON.stringify(out)), null, 1) + "\n");
+    libraryWritten = libraryKey(lib);
     inUseKept = { sha: pin, epoch: seal.epoch, team: seal.team, source: got.source };
     heldInUse = null;
     persistDeskEnvelope();
@@ -3542,6 +3549,54 @@ function writeInUse(pin, win) {
     console.error("etiuda: the catalog in use could not be written - " + e.message);
     heldInUse = { text: got.text, source: got.source };
   }
+}
+/* The Library, named for the team leader: every catalog on this desk's list by the name the Library shows, and which one is
+   loaded, no card and no id; a catalog marked Private is absent, not marked. The page sends its rows and the shell judges them
+   by id, as privateHere judges a catalog. The list rides in-use.ec, so its seal, key change and n floor are that file's own. */
+const LIBRARY_MAX = 300;
+let deskLibrary = [];                          // [{id, name, loaded}] as the page last sent it, kept in the desk envelope; ids never leave the desk
+let libraryWritten = "[]";                     // libraryKey of the list in-use.ec last carried, "[]" while it carried none
+function libraryTake(raw) {
+  let rows = raw;
+  if (typeof raw === "string") { try { rows = JSON.parse(raw); } catch { rows = null; } }
+  if (!Array.isArray(rows)) return [];
+  const out = [];
+  for (const r of rows) {
+    if (out.length >= LIBRARY_MAX) break;
+    if (!r || typeof r !== "object" || typeof r.id !== "string" || !CATALOG_ID_RE.test(r.id)) continue;
+    const name = catalogTitleClean(r.name);
+    if (!name) continue;
+    const row = { id: r.id, name: name };
+    if (r.loaded === true) row.loaded = true;
+    out.push(row);
+  }
+  return out;
+}
+function libraryKey(list) { return JSON.stringify(list); }
+function libraryNamed(use) {
+  if (!(use && use.member && use.seal)) return [];
+  const judged = deskLibrary.length ? heldJudged(use) : [];
+  const out = [];
+  deskLibrary.forEach(r => {
+    if (!idTeamHere(r.id, judged) && privateChain(lineageOfId(r.id)).some(c => catalogPrivate.has(c))) return; /* plant:lib-private */
+    const row = { name: r.name };
+    if (r.loaded) row.loaded = true;
+    out.push(row);
+  });
+  return out;
+}
+/* With no catalog loaded no catalog's file carries the list, so a cleared in-use.ec does, written only where the list changed. */
+function libraryAlone() {
+  const use = teamUse();
+  if (!use.member || use.away || use.stale || !use.seal) return;
+  if (libraryWritten === libraryKey(libraryNamed(use)) || !folderAnswers(catalogFolder())) return;
+  try { writeClearedInUse(); } catch { /* the next pass tries again */ }
+}
+function libraryTell(raw, win) {
+  const next = libraryTake(raw);
+  if (libraryKey(next) !== libraryKey(deskLibrary)) { deskLibrary = next; persistDeskEnvelope(); } /* plant:lib-kept */
+  tryCatalogAsk(win || theWindow);
+  return { ok: true };
 }
 /* Whether in-use.ec may name `doc` to the team `use` names: a catalog that is the team's (teamListedDoc) always; a personal
    catalog only once this desk is told for the team, so nothing about it leaves before the member has been told, and never one
@@ -3567,7 +3622,8 @@ function withholdInUse(got, pin, seal) {
    The catalog already loaded is sealed under the key held now. A stale file seals nothing. */
 let resealing = false;
 function resealHeld(win) {
-  if (resealing || !loadedText) return;
+  if (resealing) return;
+  if (!loadedText) { libraryAlone(); return; }
   let pin = "", doc = null;
   try {
     doc = catalogDocIn(loadedText);
@@ -3577,7 +3633,7 @@ function resealHeld(win) {
   const use = teamUse();
   if (!use.member || use.stale || !use.seal) return;
   /* The same pin under the same key is written again only where whether it may be named has changed: told, marked, listed. */
-  if (inUseKept && inUseKept.sha === pin && inUseKept.epoch === use.seal.epoch && inUseKept.team === use.seal.team && !inUseKept.withheld === inUseNames(doc, use)) return; /* plant:pcm-reseal-judge */
+  if (inUseKept && inUseKept.sha === pin && inUseKept.epoch === use.seal.epoch && inUseKept.team === use.seal.team && !inUseKept.withheld === inUseNames(doc, use) && libraryWritten === libraryKey(libraryNamed(use))) return; /* plant:pcm-reseal-judge */
   if (!handedUse.has(pin)) noteHanded(loadedText, sourceForText(loadedText));
   resealing = true;
   try { writeInUse(pin, win); }
@@ -7766,6 +7822,7 @@ function readDesk() {
     if (doc && table(doc.answerKept) && Array.isArray(doc.answerKept.ids))
       answerKept = { ids: doc.answerKept.ids.filter(c => typeof c === "string" && c).slice(0, LINEAGE_HOPS), lead: doc.answerKept.lead === true,
         sha: PIN_RE.test(String(doc.answerKept.sha || "")) ? String(doc.answerKept.sha) : "" };
+    if (doc && Array.isArray(doc.deskLibrary)) deskLibrary = libraryTake(doc.deskLibrary);
     if (doc && Array.isArray(doc.catalogPrivate)) doc.catalogPrivate.forEach(c => { if (typeof c === "string" && CATALOG_ID_RE.test(c)) catalogPrivate.add(c); });
     if (doc && table(doc.teamRelayGone)) Object.keys(doc.teamRelayGone).forEach(t => {
       if (SEALED_TEAM_RE.test(t) && doc.teamRelayGone[t] === true) teamRelayGone[t] = true;
@@ -9206,7 +9263,7 @@ ipcMain.handle("etiuda:team-join", (e, op, file, name, note) => (!fromEngine(e) 
   : op === "share-keep" ? shareKeep(file, name)
   : op === "share-kept" ? shareKeptReceipt(file, name)
   : op === "share-drop" ? shareDrop(file)
-  : op === "content" ? contentView() : op === "content-said" ? contentSaid(file) : op === "private" ? markPrivate(file, name === "on")
+  : op === "content" ? contentView() : op === "content-said" ? contentSaid(file) : op === "private" ? markPrivate(file, name === "on") : op === "library" ? libraryTell(file)
   : op === "ask" ? askJoin(file, name) : op === "cancel" ? cancelJoin() : op === "seen" ? leadSeen(file)
   : op === "lapse-seen" ? lapseSeen(file, name) : op === "fork-seen" ? forkDismissed(file) : op === "stranded-seen" ? strandedDismissed(file)
   : op === "forget" ? forgetLead(file) : op === "leave" ? forgetLead(file, true) : op === "read" ? readInviteLooked(file) : op === "invite" ? takeInvite(file, name)

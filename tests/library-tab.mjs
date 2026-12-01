@@ -1189,6 +1189,63 @@ await checkAsync("L22 Catalog & data shows Private toggle on personal rows only,
   }
 });
 
+/* The Library's rows go to the shell for the team leader: by id, the name each row shows and which one is loaded; a colleague's
+   file is no row of this desk's own; sent again only where the rows changed; and nothing sent off a team. */
+await checkAsync("L26 the Library's rows go to the shell by id, with the name each shows and which is loaded, again only when they change", async () => {
+  if (wired) return wired;
+  const CAT = await import(MOD("catalog.js"));
+  const CO = await import(MOD("catalog-offer.js"));
+  const TJ = await import(MOD("team-join.js"));
+  const ST = await import(MOD("storage.js"));
+  const hadHost = window.E_HOST;
+  const hadCatalog = ST.lsGet("eCatalog");
+  const hadCatalogFile = ST.lsGet("eCatalogFile");
+  const hadKept = ST.lsGet("eKeptCatalogs");
+  let team = "t-l26";
+  const sent = [];
+  let FILES = [
+    { name: "team.ec", mtime: 4000, cards: 2, edition: "edition 1", macros: 2, intents: 1, cats: 1, id: "cat-team", rev: 1, grew: null, sha: "sha256:" + "e".repeat(64) },
+    { name: "own.ec", mtime: 3000, cards: 2, edition: "rev 1", macros: 2, intents: 1, cats: 1, id: "cat-own", rev: 1, grew: null },
+    { name: "mate.ec", mtime: 2000, cards: 2, edition: "rev 1", macros: 2, intents: 1, cats: 1, id: "k-aaaaaaaaaaaaaaaa-12345678", rev: 1, grew: null, desk: { id: "k-aaaaaaaaaaaaaaaa" } },
+  ];
+  window.E_HOST = Object.assign({}, hadHost, {
+    catalogFiles: () => Promise.resolve(FILES),
+    branchIdentity: () => Promise.resolve(null),
+    catalogLeads: () => [],
+    teamJoin: (op, a) => {
+      if (op === "content") return Promise.resolve({ team: team, told: true, private: [], listed: [] });
+      if (op === "library") { sent.push(JSON.parse(a)); return Promise.resolve({ ok: true }); }
+      return Promise.resolve({ sealed: null, join: null, leads: [] });
+    },
+    onTeamJoin: () => {},
+    onCatalogCopy: () => {},
+  });
+  const run = async () => { await TJ.teamContent(); CO.paintCatNow(); await settle(); };
+  try {
+    CAT.storeCatalog({ format: 2, kind: "etiuda-catalog", id: "cat-own", rev: 1, name: "Own", langs: [{ code: "en", label: "EN" }], tags: [], cards: [] });
+    ST.lsSet("eCatalogFile", "own.ec");
+    ST.lsSet("eKeptCatalogs", JSON.stringify({ "cat-kept": { id: "cat-kept", at: 1, from: "kept.ec", catalog: { id: "cat-kept", cards: [], categories: {} } } }));
+    team = "";
+    await run();
+    const offTeam = sent.length;
+    team = "t-l26";
+    await run();
+    await run();
+    const once = sent.length;
+    const rows = sent[0] || [];
+    const want = [{ id: "cat-team", name: "team.ec", loaded: false }, { id: "cat-own", name: "own.ec", loaded: true }, { id: "cat-kept", name: "kept.ec", loaded: false }];
+    FILES = FILES.map(f => f.name === "team.ec" ? Object.assign({}, f, { name: "team two.ec" }) : f);
+    await run();
+    return (offTeam === 0 && once === 1 && JSON.stringify(rows) === JSON.stringify(want) && sent.length === 2 && sent[1][0].name === "team two.ec")
+      || JSON.stringify({ offTeam, once, rows, count: sent.length });
+  } finally {
+    window.E_HOST = hadHost;
+    try { if (hadCatalog == null) ST.lsDel("eCatalog"); else ST.lsSet("eCatalog", hadCatalog); } catch (e) {}
+    try { if (hadCatalogFile == null) ST.lsDel("eCatalogFile"); else ST.lsSet("eCatalogFile", hadCatalogFile); } catch (e) {}
+    try { if (hadKept == null) ST.lsDel("eKeptCatalogs"); else ST.lsSet("eKeptCatalogs", hadKept); } catch (e) {}
+  }
+});
+
 /* One-time told notice on a desk already on a team, anchored to #catNow, sending content-said once dismissed. */
 await checkAsync("L23 one-time told notice opens from #catNow once and sends content-said when dismissed", async () => {
   if (wired) return wired;
@@ -1393,6 +1450,8 @@ const PLANTS = [
   { tag: "bar-private-lock", file: "catalog-offer.js", leg: "L22" },
   { tag: "told-bubble-said", file: "team-join.js", leg: "L23" },
   { tag: "page-team-by-shell", file: "catalog-offer.js", leg: "L24" },
+  { tag: "library-rows-kept", file: "catalog-offer.js", leg: "L26" },
+  { tag: "library-tell-once", file: "team-join.js", leg: "L26" },
   { tag: "catrows-act-word", file: "catalog-offer.js", leg: "L25",
     lift: src => src.includes("+icon+'<span>'+w+'</span></button>'") ? src.replace("+icon+'<span>'+w+'</span></button>'","+icon+'</button>'") : null },
   { tag: "catrows-groups-on-team", file: "catalog-offer.js", leg: "L25",

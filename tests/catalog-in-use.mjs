@@ -25,7 +25,7 @@ const nodeRequire = createRequire(import.meta.url);
 import { relayizeDesk, relayMirrorOf, relayMirrorProgram, relayChannelOf } from "./relay-mirror-desk.mjs";
 let LEAD_PIN = null;
 const regStand = nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"));
-const EXPECTED = 148 + 4 + 2; /* fold 129: 148 at the merge base + 4 (P4's harness: 890v counted again, r16n, 890aq to 890as) + 2 (the in-use mend: 890v2, 890v3) */
+const EXPECTED = 148 + 4 + 2 + 7; /* fold 129: 148 at the merge base + 4 (P4's harness: 890v counted again, r16n, 890aq to 890as) + 2 (the in-use mend: 890v2, 890v3) */
 
 /* Moved: the joining words were one paragraph (JOIN_EN_WAS, JOIN_PL_WAS). The confirm now says them as three lines and the whole
    statement one press away (the copywriter's words), {LEAD} filled with the lead's name, and the old paragraph has left the table. */
@@ -3267,6 +3267,89 @@ try {
     check(turned && same, "15wc lifting plant:catalog-read-why turns 15w8 red (a Load that failed says nothing of the folder): "
       + detail + ", sha " + (same ? "restored" : "differs"));
   }
+  /* ---- kl: the Library, named for the team leader ------------------------------------------------------------------------
+     The page sends its rows (id, the name the Library shows, which is loaded); in-use.ec carries the names and which one is
+     loaded, never an id, a card or a catalog marked Private, and it is written again when the list or a mark changes. */
+  {
+    const ROWS = [{ id: "north-lamps", name: "board.ec", loaded: true }, { id: "side-lamps", name: "side.ec" }, { id: "secret-lamps", name: "secret.ec" }];
+    const tell = (box, rows) => box.D.ask("etiuda:team-join", "library", JSON.stringify(rows), "");
+    const mark = (box, id, on) => box.D.ask("etiuda:team-join", "private", id, on ? "on" : "off");
+    const libScene = async (name, src) => {
+      const box = await arm(name, src);
+      put(box.share, "board.ec", textOf(catalog(2, { date: "2026-04-02" })));
+      join(box, 1, [entry(box.D, box.me, box.key, box.team, 1)]);
+      const booted = box.D.sync("etiuda:catalog");
+      const pin = pinOf(box.D, booted || "");
+      take(box.D, pin);
+      const file = inUsePath(box.share, box.me.id);
+      const read = () => openSealedDoc(box.D, file, box.key);
+      const out = { first: read() };
+      await mark(box, "secret-lamps", true);
+      await tell(box, ROWS);
+      out.listed = read();
+      out.text = fs.readFileSync(file, "utf8");
+      out.genuine = !!out.listed && box.D.api.deskFileGenuine(out.listed, box.me.id);
+      out.kept = JSON.stringify(box.D.envelope().deskLibrary || []).indexOf("secret-lamps") >= 0;
+      const bytes = fs.readFileSync(file);
+      await tell(box, ROWS);
+      out.same = Buffer.compare(bytes, fs.readFileSync(file)) === 0;
+      await tell(box, [ROWS[0], { id: "side-lamps", name: "side two.ec" }, ROWS[2]]);
+      out.renamed = read();
+      await mark(box, "secret-lamps", false);
+      out.unmarked = read();
+      await mark(box, "secret-lamps", true);
+      out.marked = read();
+      await mark(box, "north-lamps", true);
+      out.loadedPrivate = read();
+      await mark(box, "north-lamps", false);
+      return out;
+    };
+    const names = inner => inner && Array.isArray(inner.library) ? inner.library.map(r => r.name + (r.loaded ? "*" : "")).join("|") : "";
+    const L = await libScene("lib-main");
+    check(!!L.first && L.first.library === undefined && names(L.listed) === "board.ec*|side.ec" && L.listed.catalog.title === "North lamps"
+        && L.genuine && L.listed.n === L.first.n + 1 && L.same && L.text.indexOf("secret") < 0 && L.text.indexOf(CARD) < 0
+        && JSON.stringify(L.listed.library).indexOf("lamps") < 0 && L.listed.library.every(r => Object.keys(r).every(k => k === "name" || k === "loaded")),
+      "kl1 a joined desk names its Library in in-use.ec: the names and the loaded one, no id, no card, and nothing of a catalog marked Private; with no list sent the file has no library key (" + names(L.first) + " | " + names(L.listed) + ")");
+    check(L.same && L.renamed.n === L.listed.n + 1 && names(L.renamed) === "board.ec*|side two.ec" && names(L.unmarked) === "board.ec*|side two.ec|secret.ec"
+        && names(L.marked) === "board.ec*|side two.ec",
+      "kl2 the list is written again when a name changes or a mark is set or lifted, and the same list leaves the sealed file byte for byte (" + [names(L.renamed), names(L.unmarked), names(L.marked)].join(" ; ") + ")");
+    check(!!L.loadedPrivate && L.loadedPrivate.cleared === true && L.loadedPrivate.catalog === undefined && names(L.loadedPrivate) === "side two.ec" && L.kept,
+      "kl3 the loaded catalog marked Private is not named, in the list or beside it, and the others still are; the desk keeps the ids it was sent (" + names(L.loadedPrivate) + ")");
+    {
+      const box = await arm("lib-none");
+      join(box, 1, [entry(box.D, box.me, box.key, box.team, 1)]);
+      await tell(box, [{ id: "side-lamps", name: "side.ec" }, { id: "secret-lamps", name: "secret.ec" }]);
+      await mark(box, "secret-lamps", true);
+      const file = inUsePath(box.share, box.me.id);
+      const inner = openSealedDoc(box.D, file, box.key);
+      const again = loadDesk(box.D.ud);
+      check(!!inner && inner.cleared === true && inner.catalog === undefined && names(inner) === "side.ec" && !!box.D.api.deskFileGenuine(inner, box.me.id),
+        "kl4 with no catalog loaded, a cleared in-use.ec carries the Library's names, the Private one absent (" + names(inner) + ")");
+      check(JSON.stringify(again.envelope().deskLibrary || []).indexOf("side-lamps") >= 0,
+        "kl5 the list the page sent is kept in the envelope, so a desk that starts again still has it");
+    }
+    if (PLANTS_OFF) skip("klp1 lifting plant:lib-private turns kl1 red");
+    else {
+      const lines = SRC.split("\n"), at = lines.findIndex(l => l.indexOf("plant:lib-private") >= 0);
+      let p = null;
+      if (at >= 0) { lines[at] = "    if (false) return; /* plant:lib-private */"; p = await libScene("lib-plant-private", lines.join("\n")); }
+      check(!!p && names(p.listed).indexOf("secret.ec") >= 0, "klp1 lifting plant:lib-private turns kl1 red: a catalog marked Private is named (" + (p ? names(p.listed) : "plant not found") + ")");
+    }
+    if (PLANTS_OFF) skip("klp2 lifting plant:lib-kept turns kl5 red");
+    else {
+      const lines = SRC.split("\n"), at = lines.findIndex(l => l.indexOf("plant:lib-kept") >= 0);
+      let p = null;
+      if (at >= 0) {
+        lines[at] = "  deskLibrary = next; /* plant:lib-kept */";
+        const box = await arm("lib-plant-kept", lines.join("\n"));
+        join(box, 1, [entry(box.D, box.me, box.key, box.team, 1)]);
+        await tell(box, [{ id: "side-lamps", name: "side.ec" }]);
+        p = JSON.stringify(box.D.envelope().deskLibrary || []).indexOf("side-lamps") >= 0;
+      }
+      check(p === false, "klp2 lifting plant:lib-kept turns kl5 red: the envelope keeps no list (" + p + ")");
+    }
+  }
+
 } catch (e) {
   check(false, "harness: " + (e && e.stack ? e.stack : e));
 } finally {

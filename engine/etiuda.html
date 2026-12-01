@@ -18695,6 +18695,7 @@ What is typed here stays in this browser.`;
     teamPolicySaid: () => teamPolicySaid,
     teamShareState: () => teamShareState,
     teamTitle: () => teamTitle,
+    tellLibrary: () => tellLibrary,
     wireTeamJoin: () => wireTeamJoin,
     wireTeamJoinEmpty: () => wireTeamJoinEmpty
   });
@@ -18811,6 +18812,23 @@ What is typed here stays in this browser.`;
       asked = Promise.reject(e);
     }
     return asked.then((v) => setContentNow(v), () => null);
+  }
+  var libraryToldAs = "";
+  function tellLibrary(rows) {
+    if (!eHasJoin() || !contentNow || !contentNow.team) return Promise.resolve(null);
+    const text = JSON.stringify(rows);
+    if (text === libraryToldAs) return Promise.resolve(null);
+    libraryToldAs = text;
+    let asked;
+    try {
+      asked = Promise.resolve(eHost().teamJoin("library", text, ""));
+    } catch (e) {
+      asked = Promise.reject(e);
+    }
+    return asked.then((v) => v, () => {
+      libraryToldAs = "";
+      return null;
+    });
   }
   function markCatalogPrivate(id, on) {
     id = String(id || "");
@@ -40303,7 +40321,24 @@ What is typed here stays in this browser.`;
   function shownCatalogName(n) {
     return n || t("Unnamed catalog");
   }
+  function libraryRows(all, held, kept) {
+    const files = all.filter((f) => !f.desk), mine = eLoadedCatalogFile(), heldId = held ? String(held.id || "") : "";
+    let onAt = mine ? files.findIndex((f) => f.name === mine) : -1;
+    if (onAt < 0 && held) onAt = files.findIndex((f) => isCatalogUpdate(f, held));
+    const out = files.map((f, i) => ({ id: String(f.id || ""), name: catalogShownName(f.name), loaded: i === onAt })).filter((r) => r.id);
+    if ((held || catalogLoaded() || (cards || []).length) && onAt < 0 && heldId && !all.some((f) => f.desk && f.id === heldId))
+      out.unshift({ id: heldId, name: shownCatalogName(catalogFileName()), loaded: true });
+    keptShown(kept, heldId, files).forEach((r) => out.push({ id: r.id, name: shownCatalogName(r.from), loaded: false }));
+    return out;
+  }
+  function libraryTell(all) {
+    return Promise.all([all ? Promise.resolve(all) : eCatalogFiles(), teamContent()]).then(([files, content]) => {
+      if (!content || !content.team) return null;
+      return tellLibrary(libraryRows(files || [], storedCatalog(), listKept()));
+    }).catch(() => null);
+  }
   function paintCatNow() {
+    libraryTell();
     const el = document.getElementById("catNow");
     if (!el) return;
     const shown2 = catalogFileName();
@@ -40528,6 +40563,7 @@ What is typed here stays in this browser.`;
     } catch (e) {
     }
     paintCatalogList();
+    libraryTell(all);
     const adoptedIds = checkAdopted(all);
     if (lsGet("eNotifyCatalogOff") !== "1") {
       const tLeads = teamLeads().filter((l) => l && !l.removed);

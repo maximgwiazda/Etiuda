@@ -28,7 +28,7 @@ import { intentIdAt, intentOrder } from "./intent-id.js";
 import { pack } from "./pack.js";
 import { ICON_AWAITING, ICON_SUCCESS, ICON_LOAD, ICON_EXPORT, ICON_EJECT, ICON_X, ICON_DESK, ICON_LOOK, ICON_LOCK, ICON_DOC } from "./icons.js";
 import { sxIcon } from "./sx-icons.js";
-import { keyTipHtml, leadKeyText, leadsNow, teamLeads, teamNameOf, teamContent, teamContentNow, markCatalogPrivate, onContentChanged, openTeamBubble, closeTeamBubble } from "./team-join.js";
+import { keyTipHtml, leadKeyText, leadsNow, teamLeads, teamNameOf, teamContent, teamContentNow, markCatalogPrivate, tellLibrary, onContentChanged, openTeamBubble, closeTeamBubble } from "./team-join.js";
 import { V2_SIG_VALID, V2_SIG_NONE, v2RingRead, v2SigState, v2SignedBytes } from "./catalog-v2.js";
 import { editionChanges } from "./edition-changes.js";
 import { editionOfferHtml, openEditionPanel, repaintEditionRows, editionCountWords } from "./edition-panel.js";
@@ -969,9 +969,27 @@ function eOfferPickedCatalog(c,name,accept,offTeam){
 }
 /* A catalog no route named a file for is unnamed, in the interface's language. */
 function shownCatalogName(n){ return n || t("Unnamed catalog"); }
+/* THE LIBRARY, NAMED FOR THE TEAM LEADER: the list's rows by id, the name each shows, and which is loaded. The shell judges which may be named. */
+function libraryRows(all,held,kept){
+  const files=all.filter(f=>!f.desk), mine=eLoadedCatalogFile(), heldId=held?String(held.id||""):"";
+  let onAt=mine?files.findIndex(f=>f.name===mine):-1;
+  if(onAt<0 && held) onAt=files.findIndex(f=>isCatalogUpdate(f,held));
+  const out=files.map((f,i)=>({id:String(f.id||""), name:catalogShownName(f.name), loaded:i===onAt})).filter(r=>r.id);
+  if((held||catalogLoaded()||(cards||[]).length) && onAt<0 && heldId && !all.some(f=>f.desk && f.id===heldId))
+    out.unshift({id:heldId, name:shownCatalogName(catalogFileName()), loaded:true});
+  keptShown(kept,heldId,files).forEach(r=>out.push({id:r.id, name:shownCatalogName(r.from), loaded:false})); /* plant:library-rows-kept */
+  return out;
+}
+function libraryTell(all){
+  return Promise.all([all?Promise.resolve(all):eCatalogFiles(), teamContent()]).then(([files,content])=>{
+    if(!content || !content.team) return null;
+    return tellLibrary(libraryRows(files||[],storedCatalog(),listKept()));
+  }).catch(()=>null);
+}
 /* THE TOP BAR SAYS WHICH CATALOG IS LOADED, and nothing else: inert, and no replacement for the
    Library. What is applied decides, as in the Library's list. */
 function paintCatNow(){
+  libraryTell();
   const el=document.getElementById("catNow");
   if(!el) return;
   // The file's name, extension and all, so the file is known again among the person's own.
@@ -1200,6 +1218,7 @@ function onCatalogListing(all){
   }catch(e){}
   // A colleague's file reaches an open Library this way only.
   paintCatalogList();
+  libraryTell(all);
   const adoptedIds=checkAdopted(all);
   if(lsGet("eNotifyCatalogOff")!=="1"){
     const tLeads=teamLeads().filter(l=>l&&!l.removed);

@@ -110,6 +110,18 @@ function sendContentSaid(team){
   catch(e){ asked=Promise.reject(e); }
   return asked.then(v=>setContentNow(v),()=>null);
 }
+/* The Library's rows go to the shell, which judges which may be named to the team leader; sent again only where they changed. */
+let libraryToldAs="";
+function tellLibrary(rows){
+  if(!eHasJoin() || !contentNow || !contentNow.team) return Promise.resolve(null);
+  const text=JSON.stringify(rows);
+  if(text===libraryToldAs) return Promise.resolve(null); /* plant:library-tell-once */
+  libraryToldAs=text;
+  let asked;
+  try{ asked=Promise.resolve(eHost().teamJoin("library",text,"")); }
+  catch(e){ asked=Promise.reject(e); }
+  return asked.then(v=>v,()=>{ libraryToldAs=""; return null; });
+}
 function markCatalogPrivate(id,on){
   id=String(id||"");
   if(!eHasJoin() || !id) return Promise.resolve(null);
@@ -1105,4 +1117,4 @@ function shareDropItem(blobId){
   catch(e){ return Promise.resolve({ok:false}); }
 }
 
-export { openInviteConfirm, lapseNote, keptApartNotes, relayElsewhereNote, folderHeldNote, wireTeamJoin, teamJoinShown, joinStands, onJoinPainted, teamJoinEmptyHtml, wireTeamJoinEmpty, closeJoinBubble, teamLeads, teamNameOf, teamTitle, teamPolicySaid, relayDesk, leadsNow, leadKeyText, keySignHtml, keyTipHtml, forgetTeamLead, paintJoin, teamCanJoin, inviteHeld, noteCatalogCopy, joinTook, teamContent, teamContentNow, markCatalogPrivate, onContentChanged, openTeamBubble, closeTeamBubble, teamShareState, shareToTeammate, shareInboxList, shareKeepCard, shareKeptNote, shareDropItem };
+export { openInviteConfirm, lapseNote, keptApartNotes, relayElsewhereNote, folderHeldNote, wireTeamJoin, teamJoinShown, joinStands, onJoinPainted, teamJoinEmptyHtml, wireTeamJoinEmpty, closeJoinBubble, teamLeads, teamNameOf, teamTitle, teamPolicySaid, relayDesk, leadsNow, leadKeyText, keySignHtml, keyTipHtml, forgetTeamLead, paintJoin, teamCanJoin, inviteHeld, noteCatalogCopy, joinTook, teamContent, teamContentNow, markCatalogPrivate, tellLibrary, onContentChanged, openTeamBubble, closeTeamBubble, teamShareState, shareToTeammate, shareInboxList, shareKeepCard, shareKeptNote, shareDropItem };
