@@ -12,7 +12,7 @@
  * failure path as well: each plant is lifted in a scratch copy of src/, never in the tree, and the
  * same leg is run there by a child of this file, which must go red.
  *
- * No catalog and no content: the desk is the empty one, and the one saved copy is an invented name.
+ * No content: a catalog is in use that holds no card, and the one saved copy is an invented name.
  * L20 puts on a catalog whose card is titled Settings and whose category is named Library, switches
  * the interface language, and reads the title back from every place the page shows it.
  */
@@ -372,6 +372,10 @@ const AS = await import(MOD("app-state.js"));
 const CM = await import(MOD("content-model.js"));
 const RB = await import(MOD("rebuild.js"));
 const RD = await import(MOD("render.js"));
+/* A catalog is in use, as on every desk this leg stands for but the empty one: with none, the Library is Catalog & data alone (the first hour,
+   finding 23; held in tests/desk-small-findings.mjs). Held as a stored document, the smallest the desk reads as one. */
+const ST0 = await import(MOD("storage.js"));
+ST0.lsSet(ST0.nsKey("Catalog"), JSON.stringify({ id: "harness-held", cards: [] }));
 
 const STUBS = ["applyLangUI", "updateIntentPlaceholder", "drawPillsCore", "drawIntentRail", "render", "scheduleRailGeometry",
   "segFolded", "syncRailGeometry", "rebuildCards", "syncSampleMark", "markEntrySel", "railDecorate", "runShortcut",

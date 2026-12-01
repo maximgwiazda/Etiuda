@@ -1,5 +1,7 @@
 /* The desk's small findings of the pair of 24 November, held in the built page: what the eye reads where a press answers, where the
  * Maintenance screen ends, where the action buttons are reached, and where the key sits by a catalog's Private switch.
+ * Also the first hour's small ones: the Library with no catalog in use, Clear local changes, one name for a catalog in a load, a reply that
+ * names a role while none is chosen, and the footer.
  * Each plant lifts one marked line out of its module and builds the page again; the check it belongs to must go red alone.
  *
  *   node tests/desk-small-findings.mjs      exit code is the number of failed checks, capped at 63
@@ -24,7 +26,7 @@ E.ensureOutputs();
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ENGINE_URL = "file:///" + path.join(ROOT, "engine", "etiuda.html").replace(/\\/g, "/");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 45;   /* before the Catalog & data panels: 40; before their acts lined up: 43 */
+const EXPECTED = 52;   /* before the Catalog & data panels: 40; before their acts lined up: 43; before the first hour's small findings: 45 */
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -64,6 +66,28 @@ async function buildLiftedHtml(relMod, tag, outPath) {
   fs.writeFileSync(outPath, template.replace("/*@APP*/\n", () => js), "utf8");
   return plantAt;
 }
+
+/* The engine built again with one anchor of one module put back as it was (`put`), the anchor asserted to match exactly once; -1 where it does not. */
+async function buildPatchedHtml(relMod, anchor, put, outPath) {
+  const text = fs.readFileSync(path.join(ROOT, relMod), "utf8");
+  if (text.split(anchor).length !== 2) return -1;
+  const patched = text.split(anchor).join(put);
+  const fromTemplate = relMod === "src/template.html";
+  const filterRe = new RegExp(relMod.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\//g, "[\\\\/]") + "$");
+  const built = await esbuild.build({
+    ...OPTIONS,
+    entryPoints: [path.join(ROOT, "src", "main.js")],
+    plugins: fromTemplate ? [] : [{ name: "patch-" + path.basename(outPath), setup(b) { b.onLoad({ filter: filterRe }, () => ({ contents: patched, loader: "js" })); } }]
+  });
+  const js = built.outputFiles[0].text
+    .split('"@E_BUILT@"').join('"2026-11-26"')
+    .split('"@EULA_EN@"').join('""')
+    .split('"@EULA_PL@"').join('""');
+  const template = fromTemplate ? patched : fs.readFileSync(path.join(ROOT, "src", "template.html"), "utf8");
+  fs.writeFileSync(outPath, template.replace("/*@APP*/\n", () => js), "utf8");
+  return 0;
+}
+
 
 /* A seated desk page with a stub host; `cfg.desk` is its stored keys, `cfg.signin` what the shell says of the sign-in, `cfg.url` a
    lifted build, `cfg.check` how long the stub's Check now takes (null where it is not stubbed). */
@@ -694,6 +718,87 @@ try {
     if (await buildLiftedHtml("src/template.html", "ec-panel-fold", htmlPath) < 0) return false;
     return !catDataNarrowOk(await catDataRun("file:///" + htmlPath.replace(/\\/g, "/"), "team", "dark", 546));
   }]);
+
+  /* fh: the small findings of the first hour (23, 34, 42, 5, 46). Each plant is the old code put back in place of the new, by an
+     anchor that must match once, and the check it belongs to must go red alone. */
+  const fhUrl = file => "file:///" + file.replace(/\\/g, "/");
+  const fhPlant = (id, relMod, anchor, put, judge, run) => domPlants.push([id, async lab => {
+    const htmlPath = path.join(lab, id.split(" ")[0] + ".html");
+    if (await buildPatchedHtml(relMod, anchor, put, htmlPath) < 0) return false;
+    return !judge(await run(fhUrl(htmlPath)));
+  }]);
+
+  /* fh23: with no catalog in use the Library is Catalog & data alone, with Load, and no content page nor a starter category stands in for one. */
+  const fhEmptyLib = async (url, lang, theme, extra) => {
+    const { ctx, page } = await launchDeskPage(browser, { url, width: 1280, height: 800, desk: { eUiLang: lang, eTheme: theme } });
+    if (extra) await page.evaluate(extra);
+    await page.evaluate(() => { openManage(); });
+    await sleep(500);
+    const r = await page.evaluate(() => {
+      const host = document.getElementById("screenHost"), pg = host.querySelector("#libPage");
+      return {
+        nav: [...host.querySelectorAll(".sx-sec[data-lm]")].map(b => b.getAttribute("data-lm")),
+        secs: [...host.querySelectorAll("details.manage-sec")].map(d => d.getAttribute("data-mg")),
+        load: !!host.querySelector("#mgImportCatalog"), addCat: !!host.querySelector("#mgAddCat"),
+        wipe: !!host.querySelector("#mgWipe"), bring: !!host.querySelector("#mgBring"),
+        title: (host.querySelector("#libTitle") || {}).textContent || "", shownSec: pg ? !!pg.querySelector('details.manage-sec[data-mg="data"]') : false
+      };
+    });
+    await ctx.close();
+    return r;
+  };
+  const fhNavOk = r => r.nav.length === 1 && r.nav[0] === "data";
+  const fhBodyOk = r => r.secs.length === 1 && r.secs[0] === "data" && r.load && !r.addCat && r.shownSec;
+  /* A catalog put down while the Library stood on Intents: the desk starts again in place, and the Library must open on what is left. */
+  const fhEjected = async url => {
+    const { ctx, page } = await sampleDeskPage(browser, { url, width: 1280, height: 800 });
+    await page.evaluate(() => { openManage(); });
+    await sleep(400);
+    await page.evaluate(() => { document.querySelector('.sx-sec[data-lm="intents"]').click(); });
+    await sleep(400);
+    await page.evaluate(() => { ejectCatalog(); });
+    await sleep(1500);
+    await page.evaluate(() => { openManage(); });
+    await sleep(700);
+    const r = await page.evaluate(() => {
+      const host = document.getElementById("screenHost"), d = host.querySelector('details.manage-sec[data-mg="data"]');
+      return { nav: [...host.querySelectorAll(".sx-sec[data-lm]")].map(b => b.getAttribute("data-lm")), title: (host.querySelector("#libTitle") || {}).textContent || "",
+        dataShown: !!d && !d.hidden && d.getClientRects().length > 0, on: (host.querySelector(".sx-sec.on") || {}).textContent || "" };
+    });
+    await ctx.close();
+    return r;
+  };
+  const fhOpenOk = r => r.nav.length === 1 && r.title === "Catalog & data" && r.dataShown && r.on === "Catalog & data";
+  {
+    const seen = [];
+    for (const lang of ["en", "pl"]) for (const theme of ["dark", "light"]) seen.push([lang + " " + theme, await fhEmptyLib("", lang, theme)]);
+    check(seen.every(([, r]) => fhNavOk(r)), "fh23a with no catalog in use the Library's left panel lists Catalog & data alone, in English and Polish, dark and light",
+      seen.map(([k, r]) => [k, r.nav]));
+    check(seen.every(([, r]) => fhBodyOk(r)),
+      "fh23b with no catalog in use the Library holds the Catalog & data section alone, with Load catalog file and no New category button for a starter category",
+      seen.map(([k, r]) => [k, r.secs, r.load, r.addCat]));
+    const ejected = await fhEjected("");
+    check(fhOpenOk(ejected), "fh23c a catalog put down while the Library stood on Intents leaves the Library open on Catalog & data, its one page, shown", ejected);
+  }
+  {
+    const { ctx, page } = await sampleDeskPage(browser, { width: 1280, height: 800 });
+    await page.evaluate(() => { openManage(); });
+    await sleep(500);
+    const r = await page.evaluate(() => ({
+      nav: [...document.querySelectorAll("#screenHost .sx-sec[data-lm]")].map(b => b.getAttribute("data-lm")),
+      secs: [...document.querySelectorAll("#screenHost details.manage-sec")].map(d => d.getAttribute("data-mg"))
+    }));
+    await ctx.close();
+    check(r.nav.join() === "catmac,intents,who,data" && r.secs.join() === "catmac,intents,who,data",
+      "fh23d with a catalog in use the Library keeps its four pages: Categories & cards, Intents, ROLE suggestions and Catalog & data", r);
+  }
+  fhPlant("fh23e lifting the nav's empty-desk filter turns fh23a red", "src/modules/manage.js", "if(!libHasCatalog()) all=all.filter(s=>s.key===\"data\");", "",
+    r => fhNavOk(r), url => fhEmptyLib(url, "en", "light"));
+  fhPlant("fh23f lifting the body's empty-desk cut turns fh23b red", "src/modules/manage.js", "if(!libHasCatalog()) mgContent=\"\";", "",
+    r => fhBodyOk(r), url => fhEmptyLib(url, "en", "light"));
+  fhPlant("fh23g lifting the open-section's empty-desk return turns fh23c red", "src/modules/manage.js", "if(!libHasCatalog()) return \"data\";", "",
+    r => fhOpenOk(r), url => fhEjected(url));
+
 
   for (const [label, fn] of domPlants) {
     if (PLANTS_OFF) notRun(label + " (ETIUDA_PLANTS=off)");

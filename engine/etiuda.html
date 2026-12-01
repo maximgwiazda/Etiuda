@@ -13137,7 +13137,7 @@ What is typed here stays in this browser.`;
     E_VERSION: () => E_VERSION
   });
   var E_VERSION = "2.0.0-dev";
-  var E_BUILT = "2026-11-30";
+  var E_BUILT = "2026-12-01";
 
   // src/modules/affinity.js
   var affinity_exports = {};
@@ -41450,16 +41450,22 @@ What is typed here stays in this browser.`;
   var libOn = "data";
   var libQuery = "";
   var libFind = () => t("Search the library");
-  var libSections = () => [
-    { key: "catmac", icon: "categories", name: t("Categories & cards"), lede: t("Each category with its cards, its place in the order, and whether it supports every intent.") },
-    { key: "intents", icon: "intents", name: t("Intents"), lede: t("Favourites first, hidden intents at the foot.") + " " + t("Beside each, the cards linked to it.") },
-    { key: "who", icon: "user", name: t("ROLE suggestions"), lede: t("The names the ROLE wheel offers, in the order it offers them. Dragging a name moves it.") },
-    { key: "data", icon: "cards", name: t("Catalog & data"), lede: t("The catalog in use on this desk, and loading another catalog file.") }
-  ];
+  var libHasCatalog = () => catalogLoaded() || !!storedCatalog();
+  var libSections = () => {
+    let all = [
+      { key: "catmac", icon: "categories", name: t("Categories & cards"), lede: t("Each category with its cards, its place in the order, and whether it supports every intent.") },
+      { key: "intents", icon: "intents", name: t("Intents"), lede: t("Favourites first, hidden intents at the foot.") + " " + t("Beside each, the cards linked to it.") },
+      { key: "who", icon: "user", name: t("ROLE suggestions"), lede: t("The names the ROLE wheel offers, in the order it offers them. Dragging a name moves it.") },
+      { key: "data", icon: "cards", name: t("Catalog & data"), lede: t("The catalog in use on this desk, and loading another catalog file.") }
+    ];
+    if (!libHasCatalog()) all = all.filter((s) => s.key === "data");
+    return all;
+  };
   function libFold(s) {
     return foldAccents(s).trim();
   }
   function rememberedLib() {
+    if (!libHasCatalog()) return "data";
     const order = ["catmac", "intents", "who", "data"];
     const open = order.filter((k) => mgOpen.has(k));
     if (open.length === 1) return open[0];
@@ -41889,7 +41895,7 @@ What is typed here stays in this browser.`;
     const relayTail = relayLead ? '<span class="ec-where"><small>' + esc(t("Relay: {HOST}").split("{HOST}").join(relayLead.relay)) + "</small></span>" : "";
     const placeRow = relayLead ? catalogRelayRow(relayLead.relay) : eCatalogFolder() ? catalogFolderRow() : "";
     const summaryTail = relayLead || !eCatalogFolder() ? relayTail : catalogFolderTail(false);
-    const mgBody = "" + mgSec(
+    let mgContent = "" + mgSec(
       "catmac",
       "Categories & cards",
       mgCatTree() + '<div class="cat-new" style="margin-top:8px"><button type="button" class="btn" id="mgAddCat" title="Create a new category">New category…</button>' + mgShowHiddenBtn("cards", hiddenCardCount) + "</div>",
@@ -41913,7 +41919,9 @@ What is typed here stays in this browser.`;
       "ROLE suggestions",
       mgWhoSectionHtml(),
       whoOptions().length
-    ) + /* Everything here acts on the whole library rather than on one entry - what is loaded,
+    );
+    if (!libHasCatalog()) mgContent = "";
+    const mgBody = mgContent + /* Everything here acts on the whole library rather than on one entry - what is loaded,
        taking a copy out, bringing one in - which is exactly the line that separates it from
        the two sections above. Not called "administrative" or "compliance": nothing is gated
        and nobody is being administered. */
@@ -42166,8 +42174,9 @@ What is typed here stays in this browser.`;
   }
   function wireLibrary(page) {
     wireLibShell(page);
-    $("#mgAddIntent").onclick = () => openIntentEditor(null, true);
-    $("#mgAddCat").onclick = () => startMgCatAdd();
+    const addIntent = $("#mgAddIntent"), addCat = $("#mgAddCat");
+    if (addIntent) addIntent.onclick = () => openIntentEditor(null, true);
+    if (addCat) addCat.onclick = () => startMgCatAdd();
     wireRolePage(page);
     $("#mgImportCatalog").onclick = importCatalogHere;
     if ($("#mgHistory")) $("#mgHistory").onclick = () => {
