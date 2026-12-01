@@ -9715,7 +9715,7 @@ What is typed here stays in this browser.`;
     "This computer's clock is more than five minutes out. Set it right, then try again.": "Zegar tego komputera różni się o ponad pięć minut. Należy go ustawić i spróbować ponownie.",
     "Your organisation has not assigned this account an Etiuda role, so it cannot sign in here.": "Organizacja nie przypisała temu kontu roli Etiudy, więc nie może się ono tu zalogować.",
     "Your IT department can assign one.": "Rolę może przypisać dział IT organizacji.",
-    "Signed in, but your organisation's licence has no free place right now. This account comes in by itself as soon as one is free; nothing is needed here.": "Logowanie się powiodło, ale licencja organizacji nie ma teraz wolnego miejsca. To konto samo dołączy, gdy tylko któreś się zwolni; tutaj nie trzeba nic robić.",
+    "Signed in, but your organisation's licence has no free place right now. This account comes in by itself as soon as one is free.": "Zalogowano, ale licencja organizacji nie ma teraz wolnego miejsca. To konto dołączy samo, gdy tylko któreś się zwolni.",
     "Etiuda stopped on {DATE}: {WHY}. A licence, a purchase or a team leader's invitation starts it again.": "Etiuda zatrzymała się dnia {DATE}: {WHY}. Uruchomi ją ponownie licencja, zakup albo zaproszenie od lidera zespołu.",
     "The licence for this account ended on {DATE}. A purchase or a team leader's invitation brings Etiuda back.": "Licencja tego konta wygasła dnia {DATE}. Etiudę przywróci zakup albo zaproszenie od lidera zespołu.",
     "Buy a licence": "Kup licencję",
@@ -31746,7 +31746,7 @@ What is typed here stays in this browser.`;
   function doorLaterLine(v, ds) {
     const day = (at) => at ? doorDay(at, ds.now) : "";
     if (signinNoSeat(v) && (signinManaged(v) || v.licenceManaged))
-      return t("Signed in, but your organisation's licence has no free place right now. This account comes in by itself as soon as one is free; nothing is needed here.");
+      return t("Signed in, but your organisation's licence has no free place right now. This account comes in by itself as soon as one is free.");
     if (ds.state === "stopped" && ds.why === "own") return named(t("The licence for this account ended on {DATE}. A purchase or a team leader's invitation brings Etiuda back."), "{DATE}", day(ds.stoppedAt));
     if (ds.state === "stopped") return named(named(t("Etiuda stopped on {DATE}: {WHY}. A licence, a purchase or a team leader's invitation starts it again."), "{DATE}", day(ds.stoppedAt)), "{WHY}", deskWhySentence(ds.why, ds.lead));
     const pair = deskDoorLines(ds);
@@ -42886,7 +42886,7 @@ What is typed here stays in this browser.`;
     const val = (x) => '<span class="sgn-val">' + esc(x) + "</span>", day = (at) => at ? doorDay(at, ds.now) : "", join = (pair) => pair.filter(Boolean).join(" ");
     const label2 = t("Etiuda on this computer");
     const managed = signinManaged(v) || v.licenceManaged;
-    if (signinNoSeat(v)) return row("seat", "app", label2, managed ? t("Signed in, but your organisation's licence has no free place right now. This account comes in by itself as soon as one is free; nothing is needed here.") : t("Signed in. This account comes in by itself as soon as a place on the licence is free."), "");
+    if (signinNoSeat(v)) return row("seat", "app", label2, managed ? t("Signed in, but your organisation's licence has no free place right now. This account comes in by itself as soon as one is free.") : t("Signed in. This account comes in by itself as soon as a place on the licence is free."), "");
     if (ds.state === "ended") {
       const r = row("seat", "app", label2, join(deskDoorLines(ds)), "");
       r.dot = true;

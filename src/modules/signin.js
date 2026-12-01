@@ -693,7 +693,7 @@ function buyOffered(){
 function doorLaterLine(v, ds){
   const day=at=>at ? doorDay(at, ds.now) : "";
   if(signinNoSeat(v) && (signinManaged(v) || v.licenceManaged)) /* plant:door-managed-full */
-    return t("Signed in, but your organisation's licence has no free place right now. This account comes in by itself as soon as one is free; nothing is needed here.");
+    return t("Signed in, but your organisation's licence has no free place right now. This account comes in by itself as soon as one is free.");
   if(ds.state==="stopped" && ds.why==="own") return named(t("The licence for this account ended on {DATE}. A purchase or a team leader's invitation brings Etiuda back."),"{DATE}",day(ds.stoppedAt)); /* plant:door-licence-ended */
   if(ds.state==="stopped") return named(named(t("Etiuda stopped on {DATE}: {WHY}. A licence, a purchase or a team leader's invitation starts it again."),"{DATE}",day(ds.stoppedAt)),"{WHY}",deskWhySentence(ds.why, ds.lead)); /* plant:door-stopped-line */
   const pair=deskDoorLines(ds);

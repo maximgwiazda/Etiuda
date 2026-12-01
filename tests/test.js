@@ -4588,7 +4588,7 @@ function installerUpdateTests() {
   const EN_CLOSE = "${PRODUCT_NAME} is running, and the installer will close it before going on.";
   const EN_RETRY = "${PRODUCT_NAME} is running. Close it, then choose Retry.";
   const PL_CLOSE = "Program ${PRODUCT_NAME} jest uruchomiony; instalator zamknie go przed kontynuacją.";
-  const PL_RETRY = "Program ${PRODUCT_NAME} jest uruchomiony. Po jego zamknięciu wystarczy wybrać Ponów.";
+  const PL_RETRY = "Program ${PRODUCT_NAME} jest uruchomiony. Należy go zamknąć i wybrać Ponów.";
   const asks = text => {
     const m = macro(text, "customCheckAppRunning");
     /* WAS: /C "$SYSDIR\taskkill.exe" ... "USERNAME eq %USERNAME%", which cmd.exe strips of its first and last quote and cannot
