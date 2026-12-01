@@ -638,7 +638,8 @@ for (const lang of ["en", "pl"]) {
     const a4Html = acctHtml(set, VIEWS.ended, lang);
     const a4 = tile(a4Html, "seat"), team4 = tile(a4Html, "team");
     if (!a4 || a4.label !== d.gives + " " + w.h4(eStr) + " " + w.l4(uStr) || a4.ctl !== "" || !a4.raw.includes("door-seat-dot")) return false;
-    if (!team4 || team4.ctl !== d.onTeam || !a4Html.includes("<h3>" + (lang === "pl" ? "Co daje to konto" : "What this account gives") + "</h3>")) return false;
+    /* the team's own name stands in a span of its own, so the words read it with a space before the comma */
+    if (!team4 || team4.ctl.replace(/ ,/g, ",") !== d.onTeam || !a4Html.includes("<h3>" + (lang === "pl" ? "Co daje to konto" : "What this account gives") + "</h3>")) return false;
     if (w.gone.some(g => textOf(a4Html).includes(g))) return false;
     const variants = [
       [VIEWS.working("trial"), "", d.trial(dStr)],

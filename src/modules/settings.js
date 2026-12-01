@@ -408,7 +408,7 @@ function accountTeamTile(v, p){
   /* A team's own name is the lead's text, never a key of the words table, so a language switch leaves it as typed. */
   /* A team with no name of its own is already named by its lead ("{LEAD}'s team"), so the lead is not said twice. */
   if(p.team) return row("team","people",t("Team"),doorSaid,
-    p.team.name ? '<span class="sgn-val" data-i18n-skip>'+esc(p.team.lead ? acctFill(acctFill(t("{TEAM}, led by {LEAD}"),"{TEAM}",p.teamName),"{LEAD}",p.team.lead) : p.teamName)+'</span>' /* plant:account-name-skip */
+    p.team.name ? '<span class="sgn-val">'+(p.team.lead ? t("{TEAM}, led by {LEAD}") : "{TEAM}").split("{TEAM}").map(x=>esc(acctFill(x,"{LEAD}",p.team.lead))).join('<span data-i18n-skip>'+esc(p.teamName)+'</span>')+'</span>' /* plant:account-name-skip */
       : val(p.teamName));
   if(v.doors.length && v.seat==="held") return row("team","people",t("Team"),doorSaid||t("This licence has a team on the relay. If the team's lead has admitted this account before, asking to join lets this computer in once the lead's Studio sees the request; otherwise the lead can send an invitation."),signinDoorsHtml(v.doors));
   if(v.joinWait) return row("team","people",t("Team"),signinJoinWaitWords(v).join(" "),"");

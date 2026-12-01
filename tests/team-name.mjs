@@ -207,10 +207,10 @@ async function pageScene(lead, lang, mods) {
   }
 }
 const W = {
-  en: { of: "Ada's team", led: "Led by Ada", lib: "Sales desk, led by Ada: everyone on the team works from the same edition.",
+  en: { of: "Ada's team", led: "Led by Ada", tile: "Sales desk, led by Ada", lib: "Sales desk, led by Ada: everyone on the team works from the same edition.",
     libNone: "Published by the team's lead; everyone on the team works from the same edition.",
     seat: "A seat on the team Sales desk; it renews by itself.", seatNone: "A seat on a team; it renews by itself." },
-  pl: { of: "Zespół osoby Ada", led: "Prowadzi Ada", lib: "Sales desk, prowadzi Ada: cały zespół pracuje na tym samym wydaniu.",
+  pl: { of: "Zespół osoby Ada", led: "Prowadzi Ada", tile: "Sales desk, lider: Ada", lib: "Sales desk, prowadzi Ada: cały zespół pracuje na tym samym wydaniu.",
     libNone: "Publikuje je lider zespołu; cały zespół pracuje na tym samym wydaniu.",
     seat: "Miejsce w zespole: Sales desk; odnawia się samo.", seatNone: "Miejsce w zespole; odnawia się samo." },
 };
@@ -232,14 +232,17 @@ async function pageVerdicts(mods) {
       rowNone: labelOf(none.teams) === w.of && words(rowOf(none.teams)).indexOf(w.led) < 0,
       rowBad: labelOf(long.teams) === w.of && labelOf(ctl.teams) === w.of && long.teams.indexOf("x".repeat(61)) < 0 && ctl.teams.indexOf("Sales\ndesk") < 0,
       escaped: labelOf(tag.teams) === "<img src=x onerror=1>" && tag.teams.indexOf("<img") < 0 && tag.account.indexOf("<img") < 0,
-      account: named.parts === "Sales desk" && words(named.account).indexOf("Sales desk") >= 0 && words(named.account).indexOf(w.led) >= 0
+      /* Account's opening as designed: the Team tile says "{TEAM}, led by {LEAD}" (was: the name, and w.led under the label). */
+      account: named.parts === "Sales desk" && String(named.account).replace(/<[^>]*>/g, "").indexOf(w.tile) >= 0 && words(named.account).indexOf(w.led) < 0
         && none.parts === w.of && named.account.indexOf(TEAM) < 0 && none.account.indexOf(TEAM) < 0 && long.parts === w.of,
       library: named.library === w.lib && none.library === w.libNone && long.library === w.libNone && ctl.library === w.libNone,
       title: named.title === "Sales desk" && long.title === w.of && ctl.title === w.of,
       took: named.took === "Sales desk" && long.took === undefined && ctl.took === undefined && none.took === undefined,
       seat: named.seat === w.seat && none.seat === w.seatNone && long.seat === w.seatNone && named.seat.indexOf(TEAM) < 0 && none.seat.indexOf(TEAM) < 0,
       /* The team's own name is kept from the words table's translation, as the lead typed it. */
-      skip: /<span class="sgn-val" data-i18n-skip>Sales desk<\/span>/.test(named.account) && !/data-i18n-skip>Ada/.test(none.account),
+      /* was: the whole value `<span class="sgn-val" data-i18n-skip>Sales desk</span>`; the tile's value holds the lead's words too, so the name alone is marked */
+      skip: /<span class="sgn-val"><span data-i18n-skip>Sales desk<\/span>/.test(named.account) && !/data-i18n-skip>Ada/.test(none.account)
+        && !/data-i18n-skip>[^<]*(led by|lider)/.test(named.account),
     };
   }
   return out;
@@ -313,7 +316,7 @@ try {
   check(allOf(PV, "rowBad") && allOf(PV, "escaped") && allOf(PV, "title") && allOf(PV, "took"),
     "tn12 a name past the rule reaching the page is not taken into the page's team rows and shows the team as with none, never the raw string, and a name holding markup is shown escaped: " + JSON.stringify({ en: [PV.en.rowBad, PV.en.escaped, PV.en.title, PV.en.took], pl: [PV.pl.rowBad, PV.pl.escaped, PV.pl.title, PV.pl.took] }));
   check(allOf(PV, "account") && allOf(PV, "seat") && allOf(PV, "skip"),
-    "tn13 Account's Team row shows the team's name (never its id), \"{LEAD}'s team\" where it has none, the lead beside it, its own name marked to be left untranslated; the Seat line names the team by its name and never its id: " + JSON.stringify({ en: [PV.en.account, PV.en.seat, PV.en.skip], pl: [PV.pl.account, PV.pl.seat, PV.pl.skip] }));
+    "tn13 Account's Team tile shows the team's name (never its id) as \"{TEAM}, led by {LEAD}\" (was: the lead beside it as \"Led by {LEAD}\"), \"{LEAD}'s team\" where it has none, its own name alone marked to be left untranslated; the Seat line names the team by its name and never its id: " + JSON.stringify({ en: [PV.en.account, PV.en.seat, PV.en.skip], pl: [PV.pl.account, PV.pl.seat, PV.pl.skip] }));
   check(allOf(PV, "library"),
     "tn14 the Library's team catalogs say the team's name with its lead, and the sentence as before where the team has none or one past the rule: " + JSON.stringify({ en: PV.en.library, pl: PV.pl.library }));
 

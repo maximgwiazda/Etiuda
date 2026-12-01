@@ -1196,7 +1196,19 @@ async function switchUnreachedScene(src) {
   } finally { globalThis.WebSocket = ws; }
 }
 /* (x4) What the desk needs to ask once is kept, and nothing goes: with B seated, store.json names A's account as the state's, B's as last
-   seated and as owing the answer; B's sign-out deletes nothing of the store's state, its mirror or desk.json; A back, A owes the answer. */
+   seated and as owing the answer; B's sign-out deletes nothing of the store's state, its mirror or desk.json but the signed-in account's own
+   name and address (signinNameForget: the next account never shows them); A back, A owes the answer. Was: "deletes nothing of the store's
+   state, its mirror or desk.json", which held while the scene's token named no name and the desk kept no address. */
+const ACCOUNT_OWN_KEYS = ["eAccountName", "eAccountAddress"];
+const deskDiff = (a, b) => {
+  let x = null, y = null;
+  try { x = JSON.parse(a); y = JSON.parse(b); } catch { return ["unreadable"]; }
+  if (!x || !y) return ["unreadable"];
+  /* The file's keys are its desk's; "saved", when it was written, moves with any write. */
+  const diff = (a, b) => Array.from(new Set(Object.keys(a).concat(Object.keys(b)))).filter(k => JSON.stringify(a[k]) !== JSON.stringify(b[k]));
+  const inner = o => (o.keys && typeof o.keys === "object" ? o.keys : {});
+  return diff(inner(x), inner(y)).concat(diff(x, y).filter(k => k !== "keys" && k !== "saved").map(k => "file:" + k)).sort();
+};
 const whoOf = (provider, sub) => crypto.createHash("sha256").update("etiuda-store-who\n" + provider + "\n" + sub, "utf8").digest("hex").slice(0, 32);
 async function recordScene(src) {
   const r = await renewScene(src), T = r.shell.T, w = r.world, UD = r.shell.UD;
@@ -1208,13 +1220,14 @@ async function recordScene(src) {
   await T.storeTurn();
   const seated = storeJson(UD) || {};
   T.signinOutNow();
-  const out = storeJson(UD) || {}, keptTree = storeTree(UD) === tree, keptDesk = deskText(UD) === desk;
+  const deskGone = deskDiff(desk, deskText(UD));
+  const out = storeJson(UD) || {}, keptTree = storeTree(UD) === tree, keptDesk = deskGone.every(k => ACCOUNT_OWN_KEYS.includes(k) && !(k in ((JSON.parse(deskText(UD)) || {}).keys || {})));
   T.signinState().held = heldA;
   T.storeView();
   const back = storeJson(UD) || {};
   const name = v => (v === whoA ? "A" : v === whoB ? "B" : v ? "other" : "none");
   const got = { whose: name(seated.who), last: name(seated.last), ask: name(seated.ask), afterOut: out.who === whoA && out.last === whoB && out.ask === whoB,
-    syncState: keptTree ? "as it was" : "changed", desk: keptDesk ? "as it was" : "changed", backWhose: name(back.who), backLast: name(back.last), backAsk: name(back.ask) };
+    syncState: keptTree ? "as it was" : "changed", desk: keptDesk ? "as it was" : "changed", deskGone: deskGone.join(","), backWhose: name(back.who), backLast: name(back.last), backAsk: name(back.ask) };
   const ok = got.whose === "A" && got.last === "B" && got.ask === "B" && got.afterOut && keptTree && keptDesk && got.backWhose === "A" && got.backLast === "A" && got.backAsk === "A";
   return { ok, detail: brief(got) };
 }
@@ -3449,7 +3462,7 @@ const LEGS = [
   ["x1d", s => heldScene(s, false), "the same where B signs in straight over A"],
   ["x1u", switchUnseatedScene, "review 11: A synced on two computers; on one, B signs in through the shell's own handler and the service gives B no seat: with nothing reading the sync row and only the channels' own cycles running, that computer's sync is stopped and A's keys gone from store.json, and nothing crosses either way"],
   ["x1n", switchUnreachedScene, "Claude alpha's decision: A synced on two computers; B signs in on one while the licence service cannot be reached: no switch, A held with its certificate, no signout owed, no signin/desk for B, A's keys and sync whole, and A's sync still crosses both ways by the channels' own cycles"],
-  ["x4", recordScene, "with B seated over A's content store.json names A's account as the state's and B's as last seated and owing the answer, what a later build needs to ask once; B's sign-out deletes nothing of the store's state, mirror or desk.json; A back, A owes the answer in turn"],
+  ["x4", recordScene, "with B seated over A's content store.json names A's account as the state's and B's as last seated and owing the answer, what a later build needs to ask once; B's sign-out deletes nothing of the store's state, mirror or desk.json but the signed-in account's own name and address (was: nothing of desk.json); A back, A owes the answer in turn"],
   ["x5", returnScene, "A synced; B seated edits the desk and signs out; A back is not the account last seated, so it is held too: no look, no relay call, no merge, B's edit still on the desk and in no store, the sync state as B left it"],
   ["x2", sameBackScene, "the ordinary case: the same account signed out and back finds its store on, the same store, its sync running, nothing asked"],
   ["x3", backScene, "A turned sync off here, signed out; B came and went; A back finds its own switch as it left it, and, not the account last seated, is held as B was: no look, the sync stopped, the desk's sync state as A left it"],
