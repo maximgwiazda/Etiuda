@@ -219,6 +219,11 @@ function catalogFileStem(name){
 function catalogNameOfFile(file){
   return String(file||"").replace(/\.(ec|json)$/i,"").trim();
 }
+/* A CATALOG IS NAMED IN THE INTERFACE BY ITS FILE'S NAME, extension and all, as the top bar and the Library say it; the stem alone is for
+   what is written to disk. */
+function catalogShownName(file){
+  return String(file||"").trim();
+}
 /* THE LOADED CATALOG'S NAME IS ITS FILE'S, extension and all: the file a route recorded wherever it lay,
    else the folder's file this load read. "" where nothing is loaded or no route named a file. */
 function catalogFileName(){
@@ -1167,6 +1172,7 @@ export {
   exportCatalog,
   catalogFileName,
   catalogNameOfFile,
+  catalogShownName,
   isCatalogUpdate,
   catalogEditionOlder,
   todayEdition,

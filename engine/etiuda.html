@@ -5492,7 +5492,7 @@ body.e-host .row .win-btn:focus-visible{outline-offset:-2px}
        densest text on the empty screen, aimed at somebody whose next move is loading a
        catalog. -->
   <footer>
-    Created by <b>Max Gwiazda</b> © 2026 · Etiuda <b>v</b><b id="eVer"></b> · <b class="nw cut-peek">Etiuda Source-Available Licence 1.0</b> · free for personal use
+    Created by <b>Max Gwiazda</b> © 2026 · Etiuda <b>v</b><b id="eVer"></b> · <b class="nw cut-peek">Etiuda Source-Available Licence 1.0</b>
   </footer>
 </main>
 </div>
@@ -8547,7 +8547,6 @@ What is typed here stays in this browser.`;
     "Max Gwiazda": "Max Gwiazda",
     "Etiuda Source-Available Licence 1.0": "Etiuda Source-Available Licence 1.0",
     "Created by": "Autor:",
-    "· free for personal use": "· bezpłatnie do użytku osobistego",
     "Finish": "Zakończ",
     "Welcome to Etiuda": "Witamy w Etiudzie",
     "Conversations": "Rozmowy",
@@ -9536,6 +9535,7 @@ What is typed here stays in this browser.`;
     "User name": "Nazwa użytkownika",
     "Password": "Hasło",
     "Beside the customer's name there is now a wheel: it chooses who in the team this reply names.": "Obok imienia klienta jest teraz kółko: wybiera się nim osobę z zespołu, którą wymienia ta odpowiedź.",
+    "Not ready: {TITLE} needs a role, and none is chosen yet. Choose one beside the customer's name, then copy again.": "Jeszcze nie gotowe: karta {TITLE} potrzebuje roli, a żadna nie jest wybrana. Wystarczy wybrać ją obok imienia klienta i skopiować ponownie.",
     "No catalog loaded": "Nie wczytano katalogu",
     "Test service": "Usługa testowa",
     "This catalog has changed since it was loaded.": "Ten katalog zmienił się od czasu wczytania.",
@@ -9733,7 +9733,6 @@ What is typed here stays in this browser.`;
     "Your organisation gave this account its licence and decides who uses Etiuda on this computer.": "Licencję przydzieliła temu kontu organizacja i to ona decyduje, kto korzysta z Etiudy na tym komputerze.",
     "Signing out frees this computer's place among the account's three. The catalogs and personal cards stay here.": "Wylogowanie zwalnia miejsce tego komputera wśród trzech komputerów konta. Katalogi i karty osobiste zostają tutaj.",
     "Your seat belongs to your account, so it comes with you to any computer you sign in on, up to three.": "Miejsce w licencji należy do konta, więc przechodzi z nim na każdy komputer, na którym to konto się zaloguje, najwyżej na trzy.",
-    "Etiuda for personal use, outside work, needs no sign-in.": "Etiuda do użytku prywatnego, poza pracą, nie wymaga logowania.",
     "Finish signing in in the browser": "Logowanie trzeba dokończyć w przeglądarce",
     "The browser has opened {PROVIDER}'s sign-in page. Etiuda waits here and carries on by itself when you come back.": "W przeglądarce otworzyła się strona logowania {PROVIDER}. Etiuda czeka tutaj i sama przejdzie dalej po powrocie.",
     "Waiting for {PROVIDER}…": "Oczekiwanie na {PROVIDER}…",
@@ -9916,7 +9915,6 @@ What is typed here stays in this browser.`;
     "Paste this link into a browser on this computer.": "Link można wkleić w przeglądarkę na tym komputerze.",
     "Signing in needs a keyring, and none is open on this computer.": "Logowanie wymaga magazynu kluczy, a na tym komputerze żaden nie jest otwarty.",
     "Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda, lets this computer sign in.": "Po zainstalowaniu lub odblokowaniu GNOME Keyring albo Portfela KDE i ponownym otwarciu Etiudy ten komputer będzie mógł się zalogować.",
-    "Signing in brings your seat, and a team that has admitted you, to this computer. Etiuda for personal use, outside work, needs no sign-in.": "Logowanie przenosi na ten komputer miejsce w licencji i zespół, który przyjął to konto. Etiuda do użytku prywatnego, poza pracą, nie wymaga logowania.",
     "What happens": "Co się stanie",
     "The browser opens the sign-in page": "W przeglądarce otwiera się strona logowania",
     "You choose your account there": "Tam wybiera się konto",
@@ -16178,12 +16176,25 @@ What is typed here stays in this browser.`;
   function wantsAgentName(raw) {
     return E_SIGN_RE.test(String(raw || "")) && !agentName() && lsGet(E_NAME_ASKED) !== "1";
   }
-  function withAgentName(raw, go, anchor) {
-    if (/\x7bROLE\x7d/.test(String(raw || "")) && document.body.classList.contains("role-waits")) {
-      document.body.classList.remove("role-waits");
-      lsSet("eRoleSeen", "1");
-      toast(t("Beside the customer's name there is now a wheel: it chooses who in the team this reply names."), TOAST_HAND_MS);
+  function roleHeld() {
+    return !!(roleSel && String(roleSel.value || "").trim());
+  }
+  function bringOutRoleWheel() {
+    if (!document.body.classList.contains("role-waits")) return false;
+    document.body.classList.remove("role-waits");
+    lsSet("eRoleSeen", "1");
+    toast(t("Beside the customer's name there is now a wheel: it chooses who in the team this reply names."), TOAST_HAND_MS);
+    return true;
+  }
+  function withAgentName(raw, go, anchor, card) {
+    const names = /\x7bROLE\x7d/.test(String(raw || ""));
+    if (card && names) {
+      if (!roleHeld()) {
+        if (!bringOutRoleWheel()) toast(t("Not ready: {TITLE} needs a role, and none is chosen yet. Choose one beside the customer's name, then copy again.").split("{TITLE}").join(cardTitle(card)), TOAST_HAND_MS);
+        return;
+      }
     }
+    if (names) bringOutRoleWheel();
     if (!wantsAgentName(raw) || document.querySelector(".e-name-inp")) {
       go();
       return;
@@ -28579,7 +28590,7 @@ What is typed here stays in this browser.`;
       withAgentName(ps[vi], () => {
         copy(fill(ps[vi], m), manualToastMsg(m, cl2, vi, ps.length), cardCommits(m));
         bumpUseCount(mid, cl2, vi);
-      }, txtEl);
+      }, txtEl, m);
     });
   }
   function copiedToastMsg(m, lang2, vi, total) {
@@ -34621,6 +34632,7 @@ What is typed here stays in this browser.`;
     catalogIntentCount: () => catalogIntentCount,
     catalogMacroCount: () => catalogMacroCount,
     catalogNameOfFile: () => catalogNameOfFile,
+    catalogShownName: () => catalogShownName,
     currentCatalog: () => currentCatalog,
     deskBranchHolds: () => deskBranchHolds,
     dropKept: () => dropKept,
@@ -35205,6 +35217,9 @@ What is typed here stays in this browser.`;
   }
   function catalogNameOfFile(file) {
     return String(file || "").replace(/\.(ec|json)$/i, "").trim();
+  }
+  function catalogShownName(file) {
+    return String(file || "").trim();
   }
   function catalogFileName() {
     if (!catalogLoaded() && !storedCatalog()) return "";
@@ -38737,7 +38752,8 @@ What is typed here stays in this browser.`;
     bringBackCleared: () => bringBackCleared,
     clearLocalMemory: () => clearLocalMemory,
     clearedHeld: () => clearedHeld,
-    ejectCatalog: () => ejectCatalog
+    ejectCatalog: () => ejectCatalog,
+    localChangesHeld: () => localChangesHeld
   });
   function catalogKeep() {
     return [E_CATALOG_STORE, E_CATALOG_KEY, nsKey("Sample"), nsKey("DeskMark"), nsKey("CatalogTrust"), nsKey("CatalogSigner"), nsKey("CatalogSignerPub"), nsKey("CatalogFrom")];
@@ -38757,6 +38773,21 @@ What is typed here stays in this browser.`;
       if (k in p) o[k] = p[k];
     });
     return JSON.stringify(o);
+  }
+  function localChangesHeld() {
+    const filled = (v) => v != null && v !== "" && !(Array.isArray(v) && !v.length) && !(typeof v === "object" && !Array.isArray(v) && !Object.keys(v).length);
+    const holds = (raw, keep) => {
+      if (raw == null) return false;
+      let v = null;
+      try {
+        v = JSON.parse(raw);
+      } catch (e) {
+        return true;
+      }
+      if (keep && v && typeof v === "object" && !Array.isArray(v)) return Object.keys(v).some((k) => keep.indexOf(k) < 0 && filled(v[k]));
+      return filled(v);
+    };
+    return [E_NS].concat(eLayers()).some((ns) => LAYER_KEYS.some((n) => CLEAR_KEEP_LAYER.indexOf(n) < 0 && n !== "CatOrder" && n !== "IntentOrder" && holds(lsGet(ns + n), n === "Pack" ? CLEAR_KEEP_PACK : null)));
   }
   function keepKeys(keys) {
     try {
@@ -39565,7 +39596,7 @@ What is typed here stays in this browser.`;
     return '<span class="ec-inuse">' + ICON_SUCCESS.replace('class="ic"', 'class="ic ec-tick"') + esc(t("In use")) + "</span>";
   }
   function ecSigHtml(state, print, team) {
-    const word = !team ? "" : state === V2_SIG_VALID ? "Signed by the lead" : state === V2_SIG_NONE ? "Not signed" : "";
+    const word = !team ? state === V2_SIG_NONE ? "Unsigned" : "" : state === V2_SIG_VALID ? "Signed by the lead" : state === V2_SIG_NONE ? "Not signed" : "";
     return '<span class="ec-sig' + (state || word ? "" : " none") + '">' + trustKeyHtml(state || "", print || "") + (word ? '<span class="ec-sigw">' + esc(t(word)) + "</span>" : "") + "</span>";
   }
   function ecFileNameHtml(name, isFile) {
@@ -39897,7 +39928,7 @@ What is typed here stays in this browser.`;
   }
   function lookAtDesk(f, files, held) {
     const base = deskBase(f, files, held);
-    const name = shownCatalogName(catalogNameOfFile(!base ? f.name : base.held ? catalogFileName() : base.file.name));
+    const name = shownCatalogName(catalogShownName(!base ? f.name : base.held ? catalogFileName() : base.file.name));
     openDeskLook(f, base, name, () => {
       closeModal();
       hooks.openManage();
@@ -39997,7 +40028,7 @@ What is typed here stays in this browser.`;
        another taken up, which the question asks and no sentence beneath it can improve on. The
        two editions of ONE catalog keep their sentence: what is at stake there is what happens to
        this desk's own work, which the screen cannot show. */
-    '<h3 id="ecTitle">' + esc(t(olderSure || older ? "Older catalog file found" : updating && !plain ? "Updated catalog file found" : replacing ? "Replace catalog?" : "Load catalog file?")) + "</h3>" + (olderSure ? '<p class="ec-warn">' + esc(t("This edition is older than the one in use on this desk, so some of its replies may be out of date.")) + "</p>" : olderSaid ? '<p class="ec-warn">' + esc(t("By its own edition number, this file is older than the catalog in use on this desk.")) + "</p>" : "") + (updating && !olderSure && !plain ? '<p class="ec-sub">' + esc(t(older ? "This file is an earlier edition than the one loaded now." : "This catalog has changed since it was loaded.")) + "</p>" : "") + '<div class="ec-what"><b>' + esc(catalogNameOfFile(String(src.file || "")) || t("Catalog")) + "</b>" + offerEditionHtml(editionNameOf(c)) + (updating && editionLabel(editionNameOf(active)) && editionLabel(editionNameOf(active)) !== editionLabel(editionNameOf(c)) ? '<div class="ec-counts">' + esc(editionSaid(editionNameOf(active), t("You have rev {R}."), t("You have {E}."))) + "</div>" : "") + (changeHtml ? "" : '<div class="ec-counts">' + catalogCountsLine(
+    '<h3 id="ecTitle">' + esc(t(olderSure || older ? "Older catalog file found" : updating && !plain ? "Updated catalog file found" : replacing ? "Replace catalog?" : "Load catalog file?")) + "</h3>" + (olderSure ? '<p class="ec-warn">' + esc(t("This edition is older than the one in use on this desk, so some of its replies may be out of date.")) + "</p>" : olderSaid ? '<p class="ec-warn">' + esc(t("By its own edition number, this file is older than the catalog in use on this desk.")) + "</p>" : "") + (updating && !olderSure && !plain ? '<p class="ec-sub">' + esc(t(older ? "This file is an earlier edition than the one loaded now." : "This catalog has changed since it was loaded.")) + "</p>" : "") + '<div class="ec-what"><b>' + esc(catalogShownName(String(src.file || "")) || t("Unnamed catalog")) + "</b>" + offerEditionHtml(editionNameOf(c)) + (updating && editionLabel(editionNameOf(active)) && editionLabel(editionNameOf(active)) !== editionLabel(editionNameOf(c)) ? '<div class="ec-counts">' + esc(editionSaid(editionNameOf(active), t("You have rev {R}."), t("You have {E}."))) + "</div>" : "") + (changeHtml ? "" : '<div class="ec-counts">' + catalogCountsLine(
       "{CARDS} · {MACROS} · {INTENTS} · {CATEGORIES}",
       n,
       catalogMacroCount(c),
@@ -40024,7 +40055,7 @@ What is typed here stays in this browser.`;
             const print = trustPrint(c);
             const matchLead = tLeads.find((l) => l && l.print === print);
             const leadName = matchLead && matchLead.lead || tLeads[0] && tLeads[0].lead || "";
-            const catName = catalogNameOfFile(String(src && src.file || "")) || t("Catalog");
+            const catName = catalogShownName(src && src.file || "") || t("Unnamed catalog");
             const ed2 = editionNameOf(c);
             const edStr = c.edition != null && c.edition !== "" ? String(c.edition) : String(ed2.e || "");
             const title = leadName ? t("{LEAD} published a new edition").split("{LEAD}").join(leadName) : t("The team's lead published a new edition");
@@ -40121,7 +40152,7 @@ What is typed here stays in this browser.`;
         held: active,
         changes,
         ed: editionNameOf(c),
-        name: catalogNameOfFile(String(src.file || "")) || t("Catalog"),
+        name: catalogShownName(src.file || "") || t("Unnamed catalog"),
         keep: answer("#ecNo"),
         load: answer("#ecYes"),
         taken: () => repaintEditionRows(wrap, c, active, changes),
@@ -40431,7 +40462,7 @@ What is typed here stays in this browser.`;
       return false;
     }
     paintCatalogList();
-    const name = catalogNameOfFile(r.from);
+    const name = catalogShownName(r.from);
     const said = name ? t("{TITLE} is off the list; its file is untouched.").split("{TITLE}").join(name) : t("Removed from the list; the file is untouched.");
     offerUndo(said, () => {
       if (!putKept(r)) {
@@ -40506,7 +40537,7 @@ What is typed here stays in this browser.`;
           const key = f.id || f.name;
           if (key && !listingNotified.has(key)) {
             listingNotified.add(key);
-            const catName = catalogNameOfFile(f.name);
+            const catName = catalogShownName(f.name);
             const title = leadName ? t("A new catalog from {LEAD}").split("{LEAD}").join(leadName) : t("A new catalog from the team's lead");
             const body = t("{CATALOG} is in the Library, ready to open.").split("{CATALOG}").join(catName);
             eNotify({ title, body, target: "library" });
@@ -41602,16 +41633,22 @@ What is typed here stays in this browser.`;
   var libOn = "data";
   var libQuery = "";
   var libFind = () => t("Search the library");
-  var libSections = () => [
-    { key: "catmac", icon: "categories", name: t("Categories & cards"), lede: t("Each category with its cards, its place in the order, and whether it supports every intent.") },
-    { key: "intents", icon: "intents", name: t("Intents"), lede: t("Favourites first, hidden intents at the foot.") + " " + t("Beside each, the cards linked to it.") },
-    { key: "who", icon: "user", name: t("ROLE suggestions"), lede: t("The names the ROLE wheel offers, in the order it offers them. Dragging a name moves it.") },
-    { key: "data", icon: "cards", name: t("Catalog & data"), lede: t("The catalog in use on this desk, and loading another catalog file.") }
-  ];
+  var libHasCatalog = () => catalogLoaded() || !!storedCatalog();
+  var libSections = () => {
+    let all = [
+      { key: "catmac", icon: "categories", name: t("Categories & cards"), lede: t("Each category with its cards, its place in the order, and whether it supports every intent.") },
+      { key: "intents", icon: "intents", name: t("Intents"), lede: t("Favourites first, hidden intents at the foot.") + " " + t("Beside each, the cards linked to it.") },
+      { key: "who", icon: "user", name: t("ROLE suggestions"), lede: t("The names the ROLE wheel offers, in the order it offers them. Dragging a name moves it.") },
+      { key: "data", icon: "cards", name: t("Catalog & data"), lede: t("The catalog in use on this desk, and loading another catalog file.") }
+    ];
+    if (!libHasCatalog()) all = all.filter((s) => s.key === "data");
+    return all;
+  };
   function libFold(s) {
     return foldAccents(s).trim();
   }
   function rememberedLib() {
+    if (!libHasCatalog()) return "data";
     const order = ["catmac", "intents", "who", "data"];
     const open = order.filter((k) => mgOpen.has(k));
     if (open.length === 1) return open[0];
@@ -42041,7 +42078,7 @@ What is typed here stays in this browser.`;
     const relayTail = relayLead ? '<span class="ec-where"><small>' + esc(t("Relay: {HOST}").split("{HOST}").join(relayLead.relay)) + "</small></span>" : "";
     const placeRow = relayLead ? catalogRelayRow(relayLead.relay) : eCatalogFolder() ? catalogFolderRow() : "";
     const summaryTail = relayLead || !eCatalogFolder() ? relayTail : catalogFolderTail(false);
-    const mgBody = "" + mgSec(
+    let mgContent = "" + mgSec(
       "catmac",
       "Categories & cards",
       mgCatTree() + '<div class="cat-new" style="margin-top:8px"><button type="button" class="btn" id="mgAddCat" title="Create a new category">New category…</button>' + mgShowHiddenBtn("cards", hiddenCardCount) + "</div>",
@@ -42065,7 +42102,9 @@ What is typed here stays in this browser.`;
       "ROLE suggestions",
       mgWhoSectionHtml(),
       whoOptions().length
-    ) + /* Everything here acts on the whole library rather than on one entry - what is loaded,
+    );
+    if (!libHasCatalog()) mgContent = "";
+    const mgBody = mgContent + /* Everything here acts on the whole library rather than on one entry - what is loaded,
        taking a copy out, bringing one in - which is exactly the line that separates it from
        the two sections above. Not called "administrative" or "compliance": nothing is gated
        and nobody is being administered. */
@@ -42318,8 +42357,9 @@ What is typed here stays in this browser.`;
   }
   function wireLibrary(page) {
     wireLibShell(page);
-    $("#mgAddIntent").onclick = () => openIntentEditor(null, true);
-    $("#mgAddCat").onclick = () => startMgCatAdd();
+    const addIntent = $("#mgAddIntent"), addCat = $("#mgAddCat");
+    if (addIntent) addIntent.onclick = () => openIntentEditor(null, true);
+    if (addCat) addCat.onclick = () => startMgCatAdd();
     wireRolePage(page);
     $("#mgImportCatalog").onclick = importCatalogHere;
     if ($("#mgHistory")) $("#mgHistory").onclick = () => {
@@ -42572,6 +42612,21 @@ What is typed here stays in this browser.`;
     return '<div class="set-row" data-row="' + esc(key) + '">' + lmIcon(icon) + '<div class="set-label">' + esc(title) + "<small>" + esc(hint) + '</small></div><div class="set-ctl">' + ctl + "</div></div>";
   }
   function libraryActionsHtml() {
+    let clearRow = libraryActRow(
+      "clear",
+      "delete",
+      t("Clear local changes"),
+      t("Removes every change made to the content on this computer, so the catalog reads as delivered."),
+      '<button type="button" class="btn danger" id="mgWipe">' + esc(t("Clear local changes")) + "</button>"
+    );
+    if (!localChangesHeld()) clearRow = "";
+    if (clearedHeld()) clearRow = libraryActRow(
+      "clear",
+      "delete",
+      t("Bring back local changes"),
+      t("These changes stay on this desk until Etiuda closes; when it opens again, the catalog is as delivered."),
+      '<button type="button" class="btn" id="mgBring">' + esc(t("Bring back local changes")) + "</button>"
+    );
     return '<div class="mg-data-acts">' + libraryActRow(
       "load",
       "data",
@@ -42584,19 +42639,7 @@ What is typed here stays in this browser.`;
       t("Saved copies"),
       t("Each catalog file this desk opens or saves leaves a copy here, kept for 30 days."),
       '<button type="button" class="btn" id="mgHistory">' + esc(t("Saved copies…")) + "</button>"
-    ) : "") + (clearedHeld() ? libraryActRow(
-      "clear",
-      "delete",
-      t("Bring back local changes"),
-      t("These changes stay on this desk until Etiuda closes; when it opens again, the catalog is as delivered."),
-      '<button type="button" class="btn" id="mgBring">' + esc(t("Bring back local changes")) + "</button>"
-    ) : libraryActRow(
-      "clear",
-      "delete",
-      t("Clear local changes"),
-      t("Removes every change made to the content on this computer, so the catalog reads as delivered."),
-      '<button type="button" class="btn danger" id="mgWipe">' + esc(t("Clear local changes")) + "</button>"
-    )) + "</div>";
+    ) : "") + clearRow + "</div>";
   }
 
   // src/modules/settings.js
@@ -44455,7 +44498,7 @@ What is typed here stays in this browser.`;
       copy(fill(ps[vi], m, 0, l), manualToastMsg(m, l, vi, ps.length), cardCommits(m));
       bumpUseCount(id, l, vi);
       eCopyFeedback(id, vi);
-    }, document.querySelector("#list .txt.sel"));
+    }, document.querySelector("#list .txt.sel"), m);
     return true;
   }
   function copyCardPart(id, vi, anchor, other) {
@@ -44471,7 +44514,7 @@ What is typed here stays in this browser.`;
       copy(fill(ps[k], m, 0, l), manualToastMsg(m, l, k, ps.length), cardCommits(m));
       bumpUseCount(m.id, l, k);
       eNoteRecent(m.id, k);
-    }, anchor);
+    }, anchor, m);
     return true;
   }
 
@@ -47453,7 +47496,7 @@ What is typed here stays in this browser.`;
       copy(fill(ps[vi], m, 0, l), copiedToastMsg(m, l, vi, ps.length), cardCommits(m));
       bumpUseCount(m.id, l, vi);
       eNoteRecent(m.id, vi);
-    }, null);
+    }, null, m);
     return { asked: true };
   }
   function pickDeskPax(val) {

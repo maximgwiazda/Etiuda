@@ -1322,7 +1322,7 @@ function keptTests() {
       set: (o, k, v) => { own[k] = v; return true; }
     });
     const fromFile = ["const KEPT_KEY=", "function keptStore(", "function keptWrite(", "function keepOutgoing(", "function listKept(", "function keptCatalog(",
-      "function dropKept(", "function putKept(", "function catalogNameOfFile(", "function looseOrigin(", "function deskMarkOf(", "function flushLayer(", "function activateCatalog(", "function takeCatalog("];
+      "function dropKept(", "function putKept(", "function catalogNameOfFile(", "function catalogShownName(", "function looseOrigin(", "function deskMarkOf(", "function flushLayer(", "function activateCatalog(", "function takeCatalog("];
     const fromOffer = ["function keptShown(", "function removeKept(", "function ecFileNameHtml(", "function ecInUseHtml(", "function ecSigHtml(", "function ecMetaHtml(",
       "function ecActHtml(", "function ecRowHtml("];
     return new Function("scope", "with(scope){\n" + fromFile.map(d => extractDecl(fSrc, d)).join("\n") + "\n" + fromOffer.map(d => extractDecl(oSrc, d)).join("\n")
@@ -1398,7 +1398,7 @@ function keptTests() {
     w = outside(true); api = build(fSrc, oSrc, w);
     api.takeCatalog(TEAM, { file: "team.ec" });
     chk("Remove from list on a kept row takes it off the list with an Undo that names it and says its file is untouched, and its edits stay",
-      [api.removeKept("mine-1"), api.listKept().length, w.said, typeof w.undo, w.kv.get("ezmine-1~Pack"), JSON.parse(w.kv.get("eCatalog")).id], [true, 0, "Trade notes is off the list; its file is untouched.", "function", EDITS, "team-1"]);
+      [api.removeKept("mine-1"), api.listKept().length, w.said, typeof w.undo, w.kv.get("ezmine-1~Pack"), JSON.parse(w.kv.get("eCatalog")).id], [true, 0, "Trade notes.ec is off the list; its file is untouched." /* was "Trade notes is off the list...": a catalog is named by its file, extension and all */, "function", EDITS, "team-1"]);
     chk("its Undo puts the row back, the catalog whole", [w.undo(), api.listKept().map(r => r.id), JSON.stringify(api.keptCatalog("mine-1").catalog)], [true, ["mine-1"], MINE]);
     const noName = Object.assign({}, api.keptCatalog("mine-1"), { id: "nameless", from: "" });
     w.kv.set("eKeptCatalogs", JSON.stringify(Object.assign(JSON.parse(w.kv.get("eKeptCatalogs")), { nameless: noName })));

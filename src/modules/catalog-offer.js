@@ -1,6 +1,6 @@
 /* The catalog the host found, offered rather than loaded, and the dialog every channel ends in. */
 import { activateCatalog, catalogEdited, catalogEditionOlder, catalogMacroCount,
-  catalogIntentCount, exportCatalog, isCatalogUpdate, catalogFileName, catalogNameOfFile, pinStoredFrom,
+  catalogIntentCount, exportCatalog, isCatalogUpdate, catalogFileName, catalogNameOfFile, catalogShownName, pinStoredFrom,
   followRenamedFile, branchFileId, looseOrigin, nameHeldCatalog, deskBranchHolds, sha256Hex,
   listKept, keptCatalog, dropKept, putKept, importCatalogHere } from "./catalog-file.js";
 import { catalogLoaded } from "./catalog-boot.js";
@@ -174,7 +174,7 @@ function ecInUseHtml(){
 /* A team catalog's key says in words whose it is signed by, from the state the row has: the lead's, or none. Other answers keep
    the glyph and its bubble alone. */
 function ecSigHtml(state,print,team){
-  const word=!team ? "" : state===V2_SIG_VALID ? "Signed by the lead" : state===V2_SIG_NONE ? "Not signed" : "";
+  const word=!team ? (state===V2_SIG_NONE ? "Unsigned" : "") : state===V2_SIG_VALID ? "Signed by the lead" : state===V2_SIG_NONE ? "Not signed" : "";
   return '<span class="ec-sig'+(state||word?'':' none')+'">'+trustKeyHtml(state||"",print||"")+(word?'<span class="ec-sigw">'+esc(t(word))+'</span>':'')+'</span>';
 }
 /* A file's name with its .ec in the dim ink: the name is what is read, the suffix only says it is a file. */
@@ -563,7 +563,7 @@ function paintCatalogList(){
 /* LOOK, from a colleague's row: the panel stands where the Library was, and its way out goes back to the Library. */
 function lookAtDesk(f,files,held){
   const base=deskBase(f,files,held);
-  const name=shownCatalogName(catalogNameOfFile(!base ? f.name : base.held ? catalogFileName() : base.file.name));
+  const name=shownCatalogName(catalogShownName(!base ? f.name : base.held ? catalogFileName() : base.file.name));
   openDeskLook(f,base,name,()=>{ closeModal(); hooks.openManage(); });
 }
 /* A CATALOG SIGNED BY A KEY OTHER THAN THE TEAM LEAD'S says whose key it is, once its signature has
@@ -715,7 +715,7 @@ function eOfferCatalogDialog(c,src){
             : "This catalog has changed since it was loaded."))+'</p>'
         : '')
     // Name and edition on one line, counts on the next: WHICH catalog, then how big it is.
-    +'<div class="ec-what"><b>'+esc(catalogNameOfFile(String(src.file||""))||t("Catalog"))+'</b>'
+    +'<div class="ec-what"><b>'+esc(catalogShownName(String(src.file||""))||t("Unnamed catalog"))+'</b>'
     +offerEditionHtml(editionNameOf(c))
     +(updating && editionLabel(editionNameOf(active)) && editionLabel(editionNameOf(active))!==editionLabel(editionNameOf(c))
         ? '<div class="ec-counts">'+esc(editionSaid(editionNameOf(active),t("You have rev {R}."),t("You have {E}.")))+'</div>'
@@ -756,7 +756,7 @@ function eOfferCatalogDialog(c,src){
           const print=trustPrint(c);
           const matchLead=tLeads.find(l=>l&&l.print===print);
           const leadName=(matchLead&&matchLead.lead)||(tLeads[0]&&tLeads[0].lead)||"";
-          const catName=catalogNameOfFile(String((src&&src.file)||""))||t("Catalog");
+          const catName=catalogShownName((src&&src.file)||"")||t("Unnamed catalog");
           const ed=editionNameOf(c);
           const edStr=(c.edition!=null&&c.edition!=="")?String(c.edition):String(ed.e||"");
           /* No name for the lead: the copywriter's nameless title, never a stand-in name inside the named one. */
@@ -852,7 +852,7 @@ function eOfferCatalogDialog(c,src){
     const answer=id=>()=>{ closeModal(); if(library && id==="#ecNo") hooks.openManage(); wrap.hidden=false; wrap.querySelector(id).click(); };
     wrap.hidden=true;
     openEditionPanel({c:c, held:active, changes:changes,
-      ed:editionNameOf(c), name:catalogNameOfFile(String(src.file||""))||t("Catalog"),
+      ed:editionNameOf(c), name:catalogShownName(src.file||"")||t("Unnamed catalog"),
       keep:answer("#ecNo"), load:answer("#ecYes"),
       taken:()=>repaintEditionRows(wrap,c,active,changes),
       back:()=>{ closeModal(); if(library) hooks.openManage(); wrap.hidden=false; place(); diff.focus(); }});
@@ -1130,7 +1130,7 @@ function removeKept(id,from){
   const r=dropKept(id);
   if(!r){ toastRefusal(catalogStoreRefusal(eDeskFileShown())); return false; }
   paintCatalogList();
-  const name=catalogNameOfFile(r.from);
+  const name=catalogShownName(r.from);
   const said=name ? t("{TITLE} is off the list; its file is untouched.").split("{TITLE}").join(name) : t("Removed from the list; the file is untouched.");
   offerUndo(said,()=>{
     if(!putKept(r)){ toastRefusal(catalogStoreRefusal(eDeskFileShown())); return false; }
@@ -1209,7 +1209,7 @@ function onCatalogListing(all){
         const key=f.id||f.name;
         if(key && !listingNotified.has(key)){
           listingNotified.add(key);
-          const catName=catalogNameOfFile(f.name);
+          const catName=catalogShownName(f.name);
           const title=leadName?t("A new catalog from {LEAD}").split("{LEAD}").join(leadName):t("A new catalog from the team's lead");
           const body=t("{CATALOG} is in the Library, ready to open.").split("{CATALOG}").join(catName);
           eNotify({ title, body, target: "library" });

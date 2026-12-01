@@ -2217,7 +2217,7 @@ const placeEc = (dir, from, as, minutesOld) => {
   }, STALE);
   check(seeding.seeded && libSeed.step === "open" && seedOn.length === 1 && seedOn[0].name === "probe.ec"
         && libSeed.rows[0].name === "probe.ec" && seedLib.head === "probe.ec" && !seedLib.says
-        && seedOffer.step === "offered" && seedOffer.bold === "one-edition" && !seedOffer.says && !seedOffer.band,
+        && seedOffer.step === "offered" && seedOffer.bold === "one-edition.ec" /* was "one-edition": the file named whole */ && !seedOffer.says && !seedOffer.band,
     "2q12s a name the stored copy still carries, as a store from before the name left the format does, is shown nowhere:"
     + " the copy carried one after the import " + seeding.had + ", one put in " + seeding.seeded
     + "; the Library's head row " + JSON.stringify(((libSeed.rows || [])[0] || {}).name || "") + ", loaded "

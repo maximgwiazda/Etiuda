@@ -1431,7 +1431,7 @@ async function parent() {
     const dated = o => !!o && typeof o.changedAt === "string" && !isNaN(Date.parse(o.changedAt));
     const L2 = run(lab75, ["desk", "rows", "look:" + olaRow.at, "mine", "mine", "edback2"], true, { card: "c-warm" });
     const lk = rd(L2, "look"), m1 = ((L2.read || {}).mine || [])[0] || {}, m2 = ((L2.read || {}).mine || [])[1] || {};
-    check(!!lk.title && lk.title === "Ola, a teammate" && lk.name === "lamp" && same(lk.heads, ["In the team's edition", "At Ola, a teammate"]) && lk.rows === 2
+    check(!!lk.title && lk.title === "Ola, a teammate" && lk.name === "lamp.ec" /* was "lamp": the panel names the catalog by its file, extension and all, as the Library does */ && same(lk.heads, ["In the team's edition", "At Ola, a teammate"]) && lk.rows === 2
       && same(lk.mine, ["false"]) && same(lk.take, []) && lk.keep === "Back to the Library" && lk.load === "" && same(lk.ways, ["edKeep"]),
       "75d Look stands the edition panel told it is a desk: its name, the catalog compared with, the two heads, the card changed and the one added, one take, no offer's pair and no Work from this file (the panel once drew it as its primary button): " + JSON.stringify(lk));
     /* 1016w: LIFTING EACH PLANT puts a Work from this file back, in a copy of src/: on the colleague's row (1016a), on the Look panel (1016b). */
@@ -1503,7 +1503,7 @@ async function parent() {
     deskOf(fromOther, "Bo", null, lab75g);
     const G1 = run(lab75g, ["desk", "rows"], true), gRows = G1.rows[0] || [], gBo = gRows.find(r => r.name === "Bo, a teammate") || {};
     const G2 = run(lab75g, ["desk", "rows", "look:" + gBo.at], true), lkG = rd(G2, "look");
-    check(gRows.map(r => r.name).join("|").indexOf("other.ec|Bo, a teammate") > -1 && !gBo.alone && !!lkG.title && lkG.name === "other"
+    check(gRows.map(r => r.name).join("|").indexOf("other.ec|Bo, a teammate") > -1 && !gBo.alone && !!lkG.title && lkG.name === "other.ec" /* was "other": the file named whole */
       && same(lkG.heads, ["In the team's edition", "At Bo, a teammate"]) && same(lkG.mine, []) && same(lkG.take, []),
       "75G THE CONTROL: a file grown from a catalog in the folder that is not in use hangs under that catalog, is compared with it, and its changed card cannot be taken: "
       + JSON.stringify([gRows.map(r => r.name), lkG]));

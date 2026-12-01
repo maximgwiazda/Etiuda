@@ -1,5 +1,6 @@
 import { lsSet, lsGet, lsDel, nsGet } from "./storage.js";
-import { pax } from "./dom.js";
+import { pax, roleSel } from "./dom.js";
+import { cardTitle } from "./card-model.js";
 import { syncGenderGlyph } from "./gender-drum.js";
 import { t, translateTree, toast, TOAST_HAND_MS } from "./ui-lang.js";
 import { esc } from "./esc.js";
@@ -93,14 +94,27 @@ const E_SIGN_RE=/\x7b(?:AGENT|INIT)\x7d/;
 function wantsAgentName(raw){
   return E_SIGN_RE.test(String(raw||"")) && !agentName() && lsGet(E_NAME_ASKED)!=="1";
 }
+function roleHeld(){ return !!(roleSel && String(roleSel.value||"").trim()); }
+/* The wheel's first appearance on the sample, said with its own line; false where it is already out. */
+function bringOutRoleWheel(){
+  if(!document.body.classList.contains("role-waits")) return false;
+  document.body.classList.remove("role-waits");
+  lsSet("eRoleSeen","1");
+  toast(t("Beside the customer's name there is now a wheel: it chooses who in the team this reply names."),TOAST_HAND_MS);
+  return true;
+}
 /** Runs `go` now, or once the question is answered. Escape answers nothing and copies nothing,
- *  so the click can simply be made again. `anchor` is the reply the question hangs from. */
-function withAgentName(raw,go,anchor){
-  if(/\x7bROLE\x7d/.test(String(raw||"")) && document.body.classList.contains("role-waits")){
-    document.body.classList.remove("role-waits");
-    lsSet("eRoleSeen","1");
-    toast(t("Beside the customer's name there is now a wheel: it chooses who in the team this reply names."),TOAST_HAND_MS);
+ *  so the click can simply be made again. `anchor` is the reply the question hangs from. `card`, given where the copy is the
+ *  desk's own, holds a reply that names a role while none is chosen: nothing is copied, so the clipboard keeps what it held. */
+function withAgentName(raw,go,anchor,card){
+  const names=/\x7bROLE\x7d/.test(String(raw||""));
+  if(card && names){
+    if(!roleHeld()){
+      if(!bringOutRoleWheel()) toast(t("Not ready: {TITLE} needs a role, and none is chosen yet. Choose one beside the customer's name, then copy again.").split("{TITLE}").join(cardTitle(card)),TOAST_HAND_MS);
+      return;
+    }
   }
+  if(names) bringOutRoleWheel();
   if(!wantsAgentName(raw) || document.querySelector(".e-name-inp")){ go(); return; }
   askAgentName(raw,go,anchor);
 }

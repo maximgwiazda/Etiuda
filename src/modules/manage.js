@@ -4,6 +4,8 @@ import { stampHtml } from "./card-chain.js";
 import { movedCardIds, cardOrderIdx, catSortIdx, ensureCardOrder, cardOrderTouched, moveCardWithin } from "./card-order.js";
 import { isAlwaysCat, setCatAlways } from "./cat-roles.js";
 import { importCatalogHere, catalogFileName } from "./catalog-file.js";
+import { catalogLoaded } from "./catalog-boot.js";
+import { storedCatalog } from "./catalog.js";
 import { CATS, CONTENT_LANGS, tagChangedAt } from "./content-model.js";
 import { v2ChangedAt } from "./catalog-v2.js";
 import { catToggle, closeModal, dressDialogInputs, modalFront, openCover, wireFolds } from "./dialog.js";
@@ -11,7 +13,7 @@ import { markCutText } from "./cut-text.js";
 import { openIntentEditor, openCategoryEditor } from "./editors.js";
 import { ICON_FOLDER, ICON_CHEVRON_R, ICON_EYE_SHUT, ICON_EYE_OPEN, ICON_EDIT, ICON_TRASH, ICON_STAR_ON, ICON_STAR_OFF, ICON_PLUS, ICON_ROLE_ALWAYS } from "./icons.js";
 import { intentNavName } from "./intent-text.js";
-import { askClearLocal, bringBackCleared, clearedHeld } from "./local-memory.js";
+import { askClearLocal, bringBackCleared, clearedHeld, localChangesHeld } from "./local-memory.js";
 import { mgReduceMotion, mgPinCard, E_EASE } from "./motion.js";
 import { statsRecentUse } from "./desk-stats.js";
 import { drawIntentRail } from "./rail-list.js";
@@ -1058,16 +1060,23 @@ let libQuery="";
 /* Built when asked, as Settings' sections are, so each name and lede is a literal t() call the
    strings legs count and the desk's language reaches. */
 const libFind=()=>t("Search the library");
-const libSections=()=>[
+/* With no catalog in use the Library is Catalog & data alone, which is where one is loaded. */
+const libHasCatalog=()=>catalogLoaded() || !!storedCatalog();
+const libSections=()=>{
+  let all=[
   {key:"catmac", icon:"categories", name:t("Categories & cards"), lede:t("Each category with its cards, its place in the order, and whether it supports every intent.")},
   {key:"intents", icon:"intents", name:t("Intents"), lede:t("Favourites first, hidden intents at the foot.")+" "+t("Beside each, the cards linked to it.")},
   {key:"who", icon:"user", name:t("ROLE suggestions"), lede:t("The names the ROLE wheel offers, in the order it offers them. Dragging a name moves it.")},
   {key:"data", icon:"cards", name:t("Catalog & data"), lede:t("The catalog in use on this desk, and loading another catalog file.")}
-];
+  ];
+  if(!libHasCatalog()) all=all.filter(s=>s.key==="data");
+  return all;
+};
 function libFold(s){
   return foldAccents(s).trim();
 }
 function rememberedLib(){
+  if(!libHasCatalog()) return "data";
   const order=["catmac","intents","who","data"];
   const open=order.filter(k=>mgOpen.has(k));
   if(open.length===1) return open[0];
@@ -1571,7 +1580,7 @@ function openManage(justHtml){
   const placeRow=relayLead ? catalogRelayRow(relayLead.relay) : eCatalogFolder() ? catalogFolderRow() : '';
   const summaryTail=relayLead||!eCatalogFolder()?relayTail:catalogFolderTail(false);
 
-  const mgBody=''+
+  let mgContent=''+
     mgSec("catmac","Categories & cards",
       mgCatTree()+
       '<div class="cat-new" style="margin-top:8px">'+
@@ -1590,7 +1599,9 @@ function openManage(justHtml){
        desk uses for who it is talking to - not a setting about the catalog file. */
     mgSec("who","ROLE suggestions",
       mgWhoSectionHtml(),
-      whoOptions().length)+
+      whoOptions().length);
+  if(!libHasCatalog()) mgContent="";
+  const mgBody=mgContent+
     /* Everything here acts on the whole library rather than on one entry - what is loaded,
        taking a copy out, bringing one in - which is exactly the line that separates it from
        the two sections above. Not called "administrative" or "compliance": nothing is gated
@@ -1848,8 +1859,9 @@ function markChipOverflow(opts){
 }
 function wireLibrary(page){
   wireLibShell(page);
-  $("#mgAddIntent").onclick=()=>openIntentEditor(null, true);
-  $("#mgAddCat").onclick=()=>startMgCatAdd();
+  const addIntent=$("#mgAddIntent"), addCat=$("#mgAddCat");
+  if(addIntent) addIntent.onclick=()=>openIntentEditor(null, true);
+  if(addCat) addCat.onclick=()=>startMgCatAdd();
   wireRolePage(page);
   $("#mgImportCatalog").onclick=importCatalogHere;
   if($("#mgHistory")) $("#mgHistory").onclick=()=>{ libView="history"; paintLibrary(); };
@@ -2081,17 +2093,18 @@ function libraryActRow(key,icon,title,hint,ctl){
     +'<small>'+esc(hint)+'</small></div><div class="set-ctl">'+ctl+'</div></div>';
 }
 function libraryActionsHtml(){
+  let clearRow=libraryActRow("clear","delete",t("Clear local changes"),t("Removes every change made to the content on this computer, so the catalog reads as delivered."),
+    '<button type="button" class="btn danger" id="mgWipe">'+esc(t("Clear local changes"))+'</button>');
+  if(!localChangesHeld()) clearRow="";
+  if(clearedHeld()) clearRow=libraryActRow("clear","delete",t("Bring back local changes"),
+    t("These changes stay on this desk until Etiuda closes; when it opens again, the catalog is as delivered."),
+    '<button type="button" class="btn" id="mgBring">'+esc(t("Bring back local changes"))+'</button>');
   return '<div class="mg-data-acts">'
     +libraryActRow("load","data",t("Load catalog file"),t("Loads a catalog file from this computer."),
       '<button type="button" class="btn" id="mgImportCatalog" title="Load a catalog file from disk: it is read as data, never executed. It replaces what is loaded now, and nothing on disk changes.">Load catalog file…</button>')
     +(eHasHistory()?libraryActRow("history","refresh",t("Saved copies"),t("Each catalog file this desk opens or saves leaves a copy here, kept for 30 days."),
       '<button type="button" class="btn" id="mgHistory">'+esc(t("Saved copies…"))+'</button>'):'')
-    +(clearedHeld()
-      ? libraryActRow("clear","delete",t("Bring back local changes"),
-        t("These changes stay on this desk until Etiuda closes; when it opens again, the catalog is as delivered."),
-        '<button type="button" class="btn" id="mgBring">'+esc(t("Bring back local changes"))+'</button>')
-      : libraryActRow("clear","delete",t("Clear local changes"),t("Removes every change made to the content on this computer, so the catalog reads as delivered."),
-        '<button type="button" class="btn danger" id="mgWipe">'+esc(t("Clear local changes"))+'</button>'))
+    +clearRow
     +'</div>';
 }
 
