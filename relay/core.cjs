@@ -1591,9 +1591,9 @@ function createCore(deps) {
     return true;
   }
   /* An invitation's rows by its id; a key's by the key, on a row that names no invitation. */
-  function challengeShare(inv, key) {
+  function challengeShare(inv, key, issuedOnly) {
     let n = 0;
-    for (const [, row] of store.list("chu:")) if (row && (inv ? row.inv === inv : !row.inv && row.key === key)) n++;
+    for (const [, row] of store.list("chu:")) if (row && (inv ? row.inv === inv && (!issuedOnly || row.issued === true) : !row.inv && row.key === key)) n++;
     return n;
   }
   function spendChallenge(nonce, inv) {
@@ -1928,11 +1928,11 @@ function createCore(deps) {
     let keyShare = false;
     keyShare = !who.inv && challengeShare(null, who.key) >= CHALLENGE_SHARE; /* plant:challenge-key-share */
     let invShare = false;
-    invShare = !!who.inv && challengeShare(who.inv, null) >= CHALLENGE_SHARE; /* plant:challenge-inv-share */
+    invShare = !!who.inv && challengeShare(who.inv, null, true) >= CHALLENGE_SHARE; /* plant:challenge-inv-share */
     if (keyShare || invShare) return no("rate");
     store.atomic(() => {
       also && also();
-      store.put("chu:" + nonce, who.inv ? { at: now, inv: who.inv } : { at: now, inv: null, key: who.key }); /* plant:challenge-use */
+      store.put("chu:" + nonce, who.inv ? { at: now, inv: who.inv, issued: true } : { at: now, inv: null, key: who.key }); /* plant:challenge-use */
       let held = store.list("ses:").filter(([k, s]) => (s.until < now ? (store.del(k), false) : true)).sort((a, b) => a[1].until - b[1].until);
       const holds = s => (who.inv ? s.inv === who.inv : !s.inv && s.key === who.key);
       let mine = [];
