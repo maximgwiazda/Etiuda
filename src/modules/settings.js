@@ -878,9 +878,7 @@ function notificationsGroups(){
     {rows:[
       row("notesmaster","notifications",t("Notifications"),
         t("Notifications from Etiuda, also while its window is closed."),
-        onoff("notesmaster", masterOn, "", ""))
-    ]},
-    {head:t("Tell me when"), rows:[
+        onoff("notesmaster", masterOn, "", "")),
       row("notecatalog","desks",t("A new catalog arrives from the team"),"",
         onoff("notecatalog", lsGet("eNotifyCatalogOff")!=="1", "", "", noTeam), noTeam)
     ]}

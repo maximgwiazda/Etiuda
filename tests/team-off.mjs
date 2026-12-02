@@ -159,10 +159,10 @@ try {
     catch (e) { lifted = "stopped: " + (e && e.message || e); }
     finally { hostOff(); }
     check(lifted !== "", "tof10 lifting plant:team-off-private turns tof6 red: the no-team row is \"" + String(lifted).slice(0, 60) + "\"");
-    /* The edition's switch row put back in a scratch copy, where it stood, over the group's first row. */
-    const headAnchor = '{head:t("Tell me when"), rows:[';
-    const restored = await settingsWith([LEAD], () => planted(noteText, headAnchor,
-      headAnchor + 'row("noteedition","cards",t("The team leader publishes a new edition"),"",onoff("noteedition", true, "", "", false), false),'));
+    /* The edition's switch row put back in a scratch copy, in the group, ahead of the team's row. */
+    const rowAnchor = 'row("notecatalog","desks",t("A new catalog arrives from the team"),"",';
+    const restored = await settingsWith([LEAD], () => planted(noteText, rowAnchor,
+      'row("noteedition","cards",t("The team leader publishes a new edition"),"",onoff("noteedition", true, "", "", false), false),' + rowAnchor));
     check(editionRow(restored.notes), "tof11 putting the edition's switch row back turns tof1c red: the page holds it again");
   }
 } catch (e) {

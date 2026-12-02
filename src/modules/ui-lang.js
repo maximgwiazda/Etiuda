@@ -1166,7 +1166,6 @@ UI_STRINGS.pl={
   "General":"Ogólne",
   "Notifications":"Powiadomienia",
   "Notifications from Etiuda, also while its window is closed.":"Powiadomienia od Etiudy, także gdy jej okno jest zamknięte.",
-  "Tell me when":"Powiadamiaj, gdy",
   "A new catalog arrives from the team":"Od zespołu przychodzi nowy katalog",
   "Show what changed":"Pokaż zmiany",
   "A new catalog from {LEAD}":"Nowy katalog od lidera zespołu: {LEAD}",
