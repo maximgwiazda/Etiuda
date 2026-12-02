@@ -152,9 +152,6 @@ function laneRowHtml(st, r, i){
   return '<div class="card ln-row'+(i===laneMark?" on":"")+'" data-k="'+i+'" data-to="'+esc(r.id)+'"'+(slot>=0 ? ' data-ec="'+slot+'"' : "")
     +(r.learnt ? ' data-learnt=""' : r.used ? ' data-used=""' : "")+'><div class="chead">'
     +(key&&key!=="-" ? '<kbd class="ln-key">'+esc(key)+'</kbd>' : "")+laneTitleHtml(m)
-    +(r.learnt ? '<span class="nd-learnt" title="'+esc(t("Sent after this card {N} times in the last four weeks").replace("{N}",String(r.n)))+'">'
-      +esc(t("learnt"))+'</span>'
-      : r.used ? '<span class="nd-learnt" title="'+esc(t("One of the cards this desk has used most lately"))+'">'+esc(t("often"))+'</span>' : "")
     +'</div>'+txts
     +(then.length ? '<div class="ln-then" role="list"><span class="ln-then-l">'+esc(t("then"))+'</span>'
       +then.map(n=>'<span class="ln-chip" role="listitem">'+esc(n)+'</span>').join('<span class="ln-sep">' + esc(LN_DOT) + '</span>')+'</div>' : "")

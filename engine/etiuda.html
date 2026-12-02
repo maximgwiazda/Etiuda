@@ -5062,8 +5062,6 @@ body.ed-up .fab-stack{z-index:201}
 .nd-t{flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;font:600 15px var(--sans);color:var(--ink)}
 .nd-stamp{flex:none;display:inline-flex;color:var(--warn)}
 .nd-stamp .ic{width:16px;height:16px}
-.nd-learnt{flex:none;padding:0 7px;border:1px dashed var(--line-strong);border-radius:999px;
-  font:600 11px/17px var(--sans);letter-spacing:.2px;color:var(--dim)}
 .nd-b{min-width:0;white-space:nowrap;overflow:hidden;font-size:13.5px;color:var(--dim)}
 /* THE LANES, over the list while they show: under the header and the round buttons, on the list's own dot
    field, which stays. The list keeps its place and its scroll unseen; the category bar leaves. */
@@ -10005,8 +10003,6 @@ What is typed here stays in this browser.`;
     "The catalog stamps this card.": "Katalog oznacza tę kartę pieczątką.",
     "You took the stamp off on this desk. Reset puts it back.": "Na tym stanowisku pieczątka jest zdjęta; wraca po kliknięciu Przywróć.",
     "Next after": "Po karcie:",
-    "learnt": "z praktyki",
-    "Sent after this card {N} times in the last four weeks": "Wysłana po tej karcie {N} razy w ciągu ostatnich czterech tygodni",
     "Next reply 1": "Następna odpowiedź 1",
     "Next reply 2": "Następna odpowiedź 2",
     "Next reply 3": "Następna odpowiedź 3",
@@ -10028,8 +10024,6 @@ What is typed here stays in this browser.`;
     "{N} min ago": "{N} min temu",
     "at {TIME}": "o {TIME}",
     "then": "potem",
-    "often": "często",
-    "One of the cards this desk has used most lately": "Jedna z kart ostatnio najczęściej używanych na tym stanowisku",
     "To choose from next: {N}.": "Dalej do wyboru: {N}.",
     "Cards or the timeline": "Karty albo oś czasu",
     "Switch between the cards and the timeline while nothing is being typed": "Przełącza między kartami a osią czasu, gdy nic nie jest wpisywane",
@@ -45120,7 +45114,7 @@ What is typed here stays in this browser.`;
       const chip = blocks > 1 ? '<span class="ln-chip ln-part">' + (b + 1) + "/" + blocks + "</span>" : "";
       txts += '<div class="txt ln-txt' + (i === laneMark && b === 0 ? " sel" : "") + '" role="button" data-b="' + b + '">' + chip + '<span class="ln-clamp">' + escFilled(laneBody(m, b).replace(/\s+/g, " ").trim()) + "</span></div>";
     }
-    return '<div class="card ln-row' + (i === laneMark ? " on" : "") + '" data-k="' + i + '" data-to="' + esc(r.id) + '"' + (slot >= 0 ? ' data-ec="' + slot + '"' : "") + (r.learnt ? ' data-learnt=""' : r.used ? ' data-used=""' : "") + '><div class="chead">' + (key && key !== "-" ? '<kbd class="ln-key">' + esc(key) + "</kbd>" : "") + laneTitleHtml(m) + (r.learnt ? '<span class="nd-learnt" title="' + esc(t("Sent after this card {N} times in the last four weeks").replace("{N}", String(r.n))) + '">' + esc(t("learnt")) + "</span>" : r.used ? '<span class="nd-learnt" title="' + esc(t("One of the cards this desk has used most lately")) + '">' + esc(t("often")) + "</span>" : "") + "</div>" + txts + (then.length ? '<div class="ln-then" role="list"><span class="ln-then-l">' + esc(t("then")) + "</span>" + then.map((n) => '<span class="ln-chip" role="listitem">' + esc(n) + "</span>").join('<span class="ln-sep">' + esc(LN_DOT) + "</span>") + "</div>" : "") + "</div>";
+    return '<div class="card ln-row' + (i === laneMark ? " on" : "") + '" data-k="' + i + '" data-to="' + esc(r.id) + '"' + (slot >= 0 ? ' data-ec="' + slot + '"' : "") + (r.learnt ? ' data-learnt=""' : r.used ? ' data-used=""' : "") + '><div class="chead">' + (key && key !== "-" ? '<kbd class="ln-key">' + esc(key) + "</kbd>" : "") + laneTitleHtml(m) + "</div>" + txts + (then.length ? '<div class="ln-then" role="list"><span class="ln-then-l">' + esc(t("then")) + "</span>" + then.map((n) => '<span class="ln-chip" role="listitem">' + esc(n) + "</span>").join('<span class="ln-sep">' + esc(LN_DOT) + "</span>") + "</div>" : "") + "</div>";
   }
   function lanesHtml(st) {
     const back = String(t("{KEY} back to the cards")).split("{KEY}");

@@ -3391,13 +3391,13 @@ const CARD_B = {
       const html = lanesBox.innerHTML, saidFirst = sayEl.textContent;
       const rowOf = id => html.split('<div class="card ln-row').find(p => p.indexOf('data-to="' + id + '"') > -1) || "";
       const d = rowOf("c-ln-d"), b = rowOf("c-ln-b");
-      const offered = [/data-used=""/.test(d), />often</.test(d), EDIT_MARKS.test(d), EDIT_MARKS.test(b), /ln-trail/.test(html)].join(",");
+      const offered = [/data-used=""/.test(d), /nd-learnt|>often<|>learnt</.test(html), EDIT_MARKS.test(d), EDIT_MARKS.test(b), /ln-trail/.test(html)].join(",");
       const dragTags = [...html.matchAll(/<div class="card ln-row[^"]*"([^>]*)>/g)].map(m => m[1]);
       const lanesFirst = dragTags.slice(0, 4).map(tag => /data-to="([^"]*)"/.exec(tag)[1] + (tag.indexOf(" data-learnt=") > -1 ? "~" : tag.indexOf(" data-used=") > -1 ? "+" : ""));
       const dockFirst = ND.dockNow().rows.map(r => r.id + (r.learnt ? "~" : r.used ? "+" : ""));
       const keys = [lanesFirst.join(",") === dockFirst.join(","), dockFirst.length, dockFirst.some(k => k.endsWith("+"))].join(",");
-      check("lanes.js", "863w1 a reply offered by use alone is offered in the lanes, marked often, with no control on it or on a list's own row, and the first four rows are the action button's rows, in its order, so its keys copy the same replies (863w1 before: with the way to add it and no grip, and taking a reply off the list or dragging one never wrote it in)",
-        () => eq(offered + "|" + keys, "true,true,false,false,false|true,4,true"));
+      check("lanes.js", "863w1 a reply offered by use alone is offered in the lanes with no word marking it (its data mark and dashed wire stay), no control on it or on a list's own row, and the first four rows are the action button's rows, in its order, so its keys copy the same replies (863w1 before: marked often, with the way to add it and no grip, and taking a reply off the list or dragging one never wrote it in)",
+        () => eq(offered + "|" + keys, "true,false,false,false,false|true,4,true"));
       LP.bumpUseCount("c-ln-c", "en");
       await new Promise(r => setTimeout(r, 80));
       const after = lanesBox.innerHTML, saidNext = sayEl.textContent;
