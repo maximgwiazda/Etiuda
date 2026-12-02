@@ -3993,6 +3993,10 @@ if (deskOn()) try {
         const keyIn = opt.keep ? !noKey : noKey;
         const standing = !!env.teamJoin;
         const pinned = !!(env.teamJoin && env.teamJoin.invite && env.teamJoin.invite.pinned === true);
+        const onMirror0 = D.api.catalogFolder() === mirror;
+        const here0 = D.api.relayHere();
+        const run0 = D.api.relayRun();
+        const wasOnline0 = !!(run0 && run0.online());
         if (opt.restart) {
           const old = D.api.relayRun();
           if (old) { try { await old.stop(); } catch { /* already stopped */ } }
@@ -4007,12 +4011,12 @@ if (deskOn()) try {
             try { await studio.stop(); } catch { /* already stopped */ }
             return { pre: !taken.refused && landed && noKey && standing && pinned === !opt.unpinned, kept: !!(seen && seen.join), team };
           }
-          landed = landed && await landing();
+          if (D.envelope().teamJoin) landed = landed && await landing();
         }
-        const onMirror = D.api.catalogFolder() === mirror;
-        const hereBefore = D.api.relayHere();
+        const onMirror = opt.restart ? onMirror0 : D.api.catalogFolder() === mirror;
+        const hereBefore = opt.restart ? here0 : D.api.relayHere();
         const running = D.api.relayRun();
-        const wasOnline = !!(running && running.online());
+        const wasOnline = opt.restart ? wasOnline0 : !!(running && running.online());
         await D.ask("etiuda:team-join", "cancel");
         await until(() => !!(running && running.online() === false), 1500);
         /* Kept is still the desk's channel, and kicked it says hello again: a withdrawal lets its session go (the seat's life on the
@@ -4588,10 +4592,19 @@ if (deskOn()) try {
         put(studioMirror, C.TEAM_NAME, teamFile(2, [entry]));
         await studio.kick(); await studio.idle();
         let joinedEarly = false;
-        for (let i = 0; i < 3; i++) {
-          await both();
-          const v = await D.ask("etiuda:team-join", "view");
-          if (v && v.joined) joinedEarly = true;
+        if (yes.status === 200) {
+          await until(async () => {
+            await both();
+            const v = await D.ask("etiuda:team-join", "view");
+            if (v && v.joined) joinedEarly = true;
+            return joinedEarly;
+          }, cap);
+        } else {
+          for (let i = 0; i < 3; i++) {
+            await both();
+            const v = await D.ask("etiuda:team-join", "view");
+            if (v && v.joined) joinedEarly = true;
+          }
         }
         const e1 = envNow();
         const enrolledEarly = !!R.stores.get(rt).get("dev:" + me.id);
