@@ -12,7 +12,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-store-plants-"));
-const EXPECTED = 71;
+const EXPECTED = 73;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -110,6 +110,7 @@ function serviceStandIn(R, sent) {
   return async (rt, sPub, extra) => {
     sent.push(JSON.stringify({ rt, sPub, extra }));
     if (sent.down) return { why: "unreached" };
+    if (sent.ended && sent.ended.has(rt)) return { why: "ended" };
     if (sent.refuse) return { why: sent.refuse };
     const now = R.clock.now;
     if (extra && extra.replace === true) for (const old of [...kept].filter(x => x !== rt)) {
@@ -431,6 +432,25 @@ async function main() {
     const gone = await ST.storeLeave(io());
     const ok = refusedLeave.ok === false && refusedLeave.why === "relay" && up.ok === true && gone.ok === true && asked.length === 3 && asked.every(rt => rt === keys.rt) && touched.length === 0;
     return { ok, detail: brief({ refusedLeave, up, gone, asked: asked.length, folderTouched: touched }) };
+  }
+
+  /* G2: a store the service ended (e.g. a company store after a freed seat) answers why "ended" to store/grant: storeLook remakes the
+     store once, writing fresh keys to the folder and enrolling on the new store, and pauses without looping if the remake also answers ended. */
+  async function grantEndedScene() {
+    const w = worldOf("microsoft"), a = computer(w, "a");
+    const first = await a.look();
+    const oldRt = first.keys && first.keys.rt;
+    w.serviceSent.ended = new Set([oldRt]);
+    const remade = await a.look();
+    const newRt = remade.keys && remade.keys.rt;
+    const folder = ST.keyRead(w.f.text);
+    const live = newRt ? await opens(w.R, newRt, a.me, remade.store) : "";
+    w.serviceSent.ended = new Set([newRt]);
+    w.serviceSent.refuse = "ended";
+    const bounded = await a.look();
+    const ok = first.state === "on" && !!oldRt && remade.state === "on" && remade.made === true && !!newRt && newRt !== oldRt
+      && !!folder && folder.rt === newRt && live === "open" && bounded.state === "paused" && bounded.why === "ended";
+    return { ok, detail: brief({ first: first.state, remade: remade.state + "/" + remade.made, sameRt: newRt === oldRt, live, bounded: bounded.state + "/" + bounded.why }) };
   }
 
   /* G1: the folder's key file replaced by another store's, well formed, and the service refusing that store as another person's: this
@@ -866,6 +886,7 @@ async function main() {
     /* W6, before the relay's list: "a second computer's enrolment failing at the folder's write or the relay's list (refused, the process ended there, or the relay's answer lost): the next look enrols it and it opens a session, and a third computer enrols after it" */
     ["W6", enrolFaultScene, "a second computer's enrolment at the relay failing (refused, the process ended there, or the relay's answer lost): the next look enrols it and it opens a session, and a third computer enrols after it"],
     ["G1", grantRefusedScene, "a key file of another store in the folder, refused by the service as another person's, leaves this computer's sealed copy its own; granted, the folder's store is kept"],
+    ["G2", grantEndedScene, "a store ended by the service (why \"ended\") is remade once by storeLook onto a fresh store that opens, and pauses without looping if the remake is also refused ended"],
     /* L1, before the relay's list: "This computer leaves: the folder's list without it written before the relay is asked, posted again when tried again though the folder already leaves it out; a list the relay holds, another store or the ended mark is done, the folder unreached is not" */
     ["L1", leaveScene, "This computer leaves by its own call to the relay alone, the folder neither read nor written: refused, not done; taken, or a store the relay no longer has, done"],
     ["C1", () => firstAndSecondScene("microsoft"), "on OneDrive's App Folder the first computer finds no key and makes the store, and a second computer of the person reads it and opens a session at its first look; neither shows nor asks anything"],
@@ -943,6 +964,7 @@ async function main() {
     ["enrol-on", "RLa", lift("enrol-on"), "the person's own on is not carried, so a computer taken off never comes back"],
     ["roster-signed", "RLb", lift("roster-signed"), "an entry the relay made up, or one S never signed, joins the roster"],
     ["keep-granted", "G1", lift("keep-granted"), "the folder's keys are never sealed here once granted"],
+    ["store-remake-ended", "G2", lift("store-remake-ended"), "a store refused ended by the service is never remade"],
     ["say-removed", "RLe", lift("say-removed"), "a removal is never said"],
     ["row-removed", "RLe", lift("row-removed"), "a removal shows as a refusal tried again, the switch on"],
     ["held-on", "RLf", lift("held-on"), "a policy holding sync on never stands for the person's On, so the computer stays off for good"],

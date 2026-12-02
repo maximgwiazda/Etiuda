@@ -189,7 +189,7 @@ function leadKeyMatches(id, pub) {
 const ROOT_PUB = "f78558260ad75c094052f936326a63bffb1a581ac8b91d898ae1fd01b61127ee";
 const GRANT_KIND = "etiuda-relay-grant", DELEGATION_KIND = "etiuda-delegation";
 const GRANT_MAX_MS = 45 * 24 * 60 * 60 * 1000;
-const GRANT_FIELDS = ["kind", "format", "lead", "issued", "until", "paid", "sig", "via", "seats", "freed"];
+const GRANT_FIELDS = ["kind", "format", "lead", "issued", "until", "paid", "sig", "via", "seats", "freed", "licence"];
 /* A grant's seats: the licence its desks' certificates must name, and the latest instant the service saw a proof succeed for any person
    of it, no later than the grant's issue; or, as {licence, release: true}, the service's word that a team gated for that licence is
    released. */
@@ -391,6 +391,7 @@ function grantWhy(grant, leadPub, now, roots, revoked) {
   if (typeof grant.paid !== "boolean") return "shape"; /* plant:grant-paid */
   if (grant.seats !== undefined && !seatsShaped(grant.seats, grant.issued)) return "shape"; /* plant:grant-seats */
   if (grant.freed !== undefined && (grant.seats !== undefined || !freedShaped(grant.freed, grant.issued))) return "shape"; /* plant:grant-freed-top */
+  if (grant.licence !== undefined && (grant.seats !== undefined || !is(HEX32, grant.licence))) return "shape"; /* plant:grant-licence */
   if (grant.lead !== leadPub) return "lead"; /* plant:grant-lead */
   if (grant.until <= grant.issued || grant.until - grant.issued > GRANT_MAX_MS) return "span"; /* plant:grant-span */
   if (grant.issued > now + CALL_SKEW_MS) return "future"; /* plant:grant-future */
@@ -477,12 +478,14 @@ function certWhy(cert, deskPub, refs, now, roots, revoked, runOut) {
 
 /* THE ORDINARY ARM's judgement of a desk key's certificate, apart from certWhy so that no argument the door passes can mean "any
    licence": every check certWhy makes but the licence, a desk-only certificate taken, and an ended one refused. */
-function seatCertWhy(cert, deskPub, now, roots, revoked) {
+function seatCertWhy(cert, deskPub, now, roots, revoked, licence) {
   const rs = roots === undefined ? [ROOT_PUB] : roots;
   if (!Array.isArray(rs) || rs.length < 1 || !rs.every(r => is(HEX64, r)) || !Number.isSafeInteger(now) || !is(HEX64, deskPub)) return "setup";
   let runOut = true;
   runOut = false; /* plant:seat-ordinary-ended */
-  return certJudged(cert, deskPub, () => true, () => true, now, rs, revoked, runOut);
+  const takes = is(HEX32, licence) ? l => l === licence : () => true;
+  const marks = is(HEX32, licence) ? m => m.strict : () => true;
+  return certJudged(cert, deskPub, takes, marks, now, rs, revoked, runOut);
 }
 
 /* The body certWhy and seatCertWhy share, past their setup: `takes(licence)` whether the caller takes that licence, `marks(mark)` whether
@@ -795,6 +798,10 @@ function createCore(deps) {
     const now = clock();
     let freedLive = list => (Array.isArray(list) ? list : []).filter(x => plain(x) && Number.isSafeInteger(x.at));
     freedLive = list => (Array.isArray(list) ? list : []).filter(x => plain(x) && Number.isSafeInteger(x.at) && x.at + CERT_SPAN_MS > now); /* plant:freed-ordinary-lapse */
+    if (grant.seats === undefined && is(HEX32, grant.licence)) {
+      const tl = store.get("teamLicence");
+      if (!plain(tl) || !Number.isSafeInteger(tl.at) || at >= tl.at) store.put("teamLicence", { licence: grant.licence, at }); /* plant:grant-licence-kept */
+    }
     if (grant.seats === undefined && Array.isArray(grant.freed)) {
       const held = new Map(freedLive(allWas && allWas.freed).map(x => [x.key, x.at])), newly = [];
       for (const x of freedLive(grant.freed)) {
@@ -820,7 +827,7 @@ function createCore(deps) {
     }
     /* The release's issue is kept as a mark, so a seats grant issued before it, posted again, gates nothing. */
     if (grant.seats.release === true) {
-      if (was && was.licence === grant.seats.licence && at > was.at) { store.del("seats"); store.del("seatSeen"); store.put("seatsOff", { at }); } /* plant:seats-release */
+      if (was && was.licence === grant.seats.licence && at > was.at) { store.del("seats"); store.del("seatSeen"); store.del("teamLicence"); store.put("seatsOff", { at }); } /* plant:seats-release */
       return;
     }
     const off = store.get("seatsOff");
@@ -850,11 +857,17 @@ function createCore(deps) {
      ending decided here. A current one opens the session and its issue is kept as evidence; a run-out one opens it until the evidence
      (the grant's live, or the newest issue of a certificate taken at this team's sessions) passes its until by SEAT_MARGIN_MS, so an
      outage of the service or of Microsoft for everyone refuses nobody. Answers {ok, note} or the refusal; a team without seats, anySeat's. */
+  function teamLicence() {
+    const seats = store.get("seats");
+    if (plain(seats) && is(HEX32, seats.licence)) return seats.licence;
+    const tl = store.get("teamLicence");
+    return plain(tl) && is(HEX32, tl.licence) ? tl.licence : null;
+  }
   function seatGate(cert, deskPub) {
     const seats = store.get("seats");
     if (!plain(seats)) {
       let ordinary = { ok: true };
-      ordinary = anySeat(cert, deskPub); /* plant:seat-ordinary */
+      ordinary = anySeat(cert, deskPub, teamLicence()); /* plant:seat-ordinary */
       return ordinary;
     }
     const now = clock();
@@ -880,14 +893,16 @@ function createCore(deps) {
     if (!named && plain(all) && Array.isArray(all.freed)) named = all.freed.find(f => plain(f) && f.key === deskPub); /* plant:freed-ordinary-read */
     let since = false;
     since = !!named && plain(cert) && Number.isSafeInteger(cert.issued) && cert.issued >= named.at; /* plant:freed-issued */
+    const lic = teamLicence();
+    if (since && plain(cert) && (cert.deskOnly === true || (lic !== null && cert.licence !== lic))) since = false; /* plant:freed-licence */
     return !!named && !since;
   }
 
-  /* THE ORDINARY ARM: a current certificate of any licence for this desk key (seatCertWhy), on a team without seats and at every invitation's
-     hello, never on a key the grant names as freed (freedBefore). It writes nothing; its session keeps the seat and ends at the
+  /* THE ORDINARY ARM: a current certificate of the team's own licence when its grant names one (or any non-desk-only clearance on a freed
+     key), never a desk-only personal trial once the licence is named or a key is freed. Its session keeps the seat and ends at the
      certificate's end (`end`, as a store's), re-judged by seatLapsed. */
-  function anySeat(cert, deskPub) {
-    if (seatCertWhy(cert, deskPub, clock(), roots, revokedNow()) !== null) return no("seat-lapsed");
+  function anySeat(cert, deskPub, licence) {
+    if (seatCertWhy(cert, deskPub, clock(), roots, revokedNow(), licence) !== null) return no("seat-lapsed");
     if (freedBefore(cert, deskPub)) return no("seat-lapsed"); /* plant:invite-freed */
     const out = { ok: true, seat: seatOf(cert, deskPub), note: null };
     out.end = cert.until; /* plant:seat-session-cap */
@@ -1094,7 +1109,7 @@ function createCore(deps) {
       remember(b.grant);
       takeSeats(b.grant); /* plant:seats-lead */
     });
-    return { ok: true, lead: to.keyId, oldLead: oldLead.keyId, lapse: told() };
+    return { ok: true, lead: to.keyId, oldLead: oldLead.keyId, oldLeadPub: oldLead.pub, lapse: told() };
   }
 
   /* The service's notice. A store-end ends only a store, for the person it was made for, by a notice not older than the store: the team
@@ -1296,7 +1311,7 @@ function createCore(deps) {
     } else {
       const lapsed = lapseGate(true);
       if (lapsed) return lapsed;
-      if (gone && Number.isSafeInteger(gone.t) && b.t < gone.t) return no("nonce-stale"); /* plant:enrol-after-leave */
+      if (gone && Number.isSafeInteger(gone.t) && b.t <= gone.t) return no("nonce-stale"); /* plant:enrol-after-leave */
       if (gone && gone.cap === true && b.on !== true) return no("capped"); /* plant:enrol-capped */
       if (gone && gone.cap !== true && gone.by !== k.pub && b.on !== true) return no("taken-off"); /* plant:enrol-taken-off */
       withdrawn = storeAdd(k.id, Object.assign({ pub: k.pub, desk: k.desk, t: b.t, sig: b.sig }, b.on === true ? { on: true } : {}));
@@ -1323,11 +1338,12 @@ function createCore(deps) {
      enrol would enrol it (with no entry signature of S's of its own); left out, it leaves. No other computer is added or taken off, and
      it is answered ok, so the older desk keeps its copy. */
   function storeOwnEntry(b, next) {
-    const id = deskIdOf(b.by.pub), mine = next.get(id), dev = store.get("dev:" + id);
+    const id = deskIdOf(b.by.pub), mine = next.get(id), dev = store.get("dev:" + id), gone = store.get("gone:" + id);
     let withdrawn = [];
     if (mine && mine.pub === b.by.pub && !dev) {
       const lapsed = lapseGate(true);
       if (lapsed) return lapsed;
+      if (gone && Number.isSafeInteger(gone.t) && b.t <= gone.t) return no("nonce-stale"); /* plant:store-own-after-leave */
       withdrawn = storeAdd(id, { pub: mine.pub, desk: mine.desk, t: b.t });
     } else if (!mine && dev && !(Number.isSafeInteger(dev.t) && b.t < dev.t)) {
       store.atomic(() => storeWithdraw([id], { by: b.by.pub, t: b.t })); /* plant:store-own-leave */
@@ -1779,13 +1795,13 @@ function createCore(deps) {
       if (!spendDoorTry(b.challenge)) return no("rate");
       return no("not-enrolled");
     }
+    /* A freed key opens no door session, fresh or bound, on a certificate issued before the freeing. */
+    if (freedBefore(b.door, b.pub)) return no("seat-lapsed"); /* plant:door-freed */
     /* A key already bound to a request, by the door or by a token, opens that request's session again and asks nothing new. A request's
        session keeps the certificate it knocked with, as an invitation's keeps its seat, and ends at its end. */
     const knocked = { ok: true, seat: seatOf(b.door, b.pub), end: b.door.until };
     const bound = boundInvite(b.key);
     if (bound && bound.inv.pub === b.pub) {
-      /* A token's request reads the team, so a freed key reopens it no more than anySeat lets it resume; a door request reads its answer alone. */
-      if (bound.inv.door !== true && freedBefore(b.door, b.pub)) return no("seat-lapsed"); /* plant:door-freed */
       return issue(b.challenge, seated({ key: null, inv: bound.id, bound: b.key, letGo: bound.inv.uploaded === true }, knocked), () => {
         for (const [k, x] of store.list("ses:")) if (x.inv === bound.id) store.del(k);
       });

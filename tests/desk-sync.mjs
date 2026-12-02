@@ -13,7 +13,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-sync-"));
-const EXPECTED = 91;
+const EXPECTED = 93;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -642,6 +642,20 @@ async function main() {
     return { ok, detail: brief({ c: lc.state, blob, onC, editC, kept: [a.kept.length, c.kept.length] }) };
   }
 
+  /* G5d: a synced catalog file named for a Windows reserved device (CON.ec, NUL.ec, COM1.ec, LPT9.ec, case-insensitively or with
+     extra dot segments) is refused by CATALOG_RE and follows, while ordinary catalog names stay accepted. */
+  async function deviceNameScene() {
+    const bad = ["CON.ec", "con.ec", "PRN.ec", "AUX.ec", "NUL.ec", "COM1.ec", "com9.ec", "LPT1.ec", "lpt9.ec", "CON.backup.ec", "NUL .ec"];
+    const fine = ["contact.ec", "console.ec", "COM0.ec", "COM10.ec", "LPT0.ec", "my-con.ec", "null.ec"];
+    const badHit = bad.filter(n => SY.CATALOG_RE.test(n) || SY.follows("f:" + n));
+    const fineMiss = fine.filter(n => !SY.CATALOG_RE.test(n) || !SY.follows("f:" + n));
+    const doc = { kind: SY.SYNC_KIND, format: 1, by: "k-0123456789abcdef", items: {} };
+    for (const n of bad) doc.items["f:" + n] = { h: SY.sha("1"), by: "k-0123456789abcdef", t: 1, seen: {}, v: "1" };
+    const read = SY.syncRead(JSON.stringify(doc), "k-0123456789abcdef");
+    const ok = badHit.length === 0 && fineMiss.length === 0 && !!read && Object.keys(read.items).length === 0;
+    return { ok, detail: brief({ badHit, fineMiss, readItems: read ? Object.keys(read.items).length : null }) };
+  }
+
   /* G5p: a field or map key named __proto__ (or constructor) from another computer's sync file: not an item that follows, and put back
      into a layer it touches nothing beyond that layer; the main process's Object.prototype is never written. */
   async function protoScene() {
@@ -1091,6 +1105,7 @@ async function main() {
     ["G5k", keptGrowthScene, "the same card changed on both computers offline three rounds running: each keeps the earlier writer's last round alone, the overtaken ones let go"],
     ["G5i", itemsCapScene, "another computer's sync file past ITEMS_MAX items is refused whole, not read with its tail dropped; one at the cap is read whole"],
     ["G5p", protoScene, "a layer field or map key named __proto__ or constructor from another computer is no item that follows, and put back into a layer never writes Object.prototype"],
+    ["G5d", deviceNameScene, "a catalog file named for a Windows reserved device (CON.ec, NUL.ec, COM1-9.ec, LPT1-9.ec) is refused by CATALOG_RE, follows and syncRead while ordinary names stay accepted"],
     ["G5a", unappliedScene, "a catalog file and an edit this computer could not put in place are not taken as taken: nothing recorded removed, the other computer keeps both, and they arrive once taken"],
     ["G5b", oversizeScene, "a catalog file and a layer value grown past their caps are left out, never recorded as removed: the other computer keeps its copy and its layer"],
     ["S1", followsScene, "a setting, an edit over a catalog and a catalog file changed on one computer reach the other through the relay, nothing of them in the clear"],
@@ -1190,6 +1205,7 @@ async function main() {
     ["kept-overtaken", "G5k", lift("kept-overtaken"), "every round of a renewed conflict kept, none let go"],
     ["items-cap", "G5i", lift("items-cap"), "a file past the cap read with its tail dropped"],
     ["follows-proto", "G5p", swap(" && !PROTO_PART.test(s.slice(at)); /* plant:follows-proto */", "; /* plant:follows-proto */"), "a field named __proto__ follows"],
+    ["catalog-device", "G5d", swap("const CATALOG_RE = /^(?!(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9]) *(?:\\.|$))[^\\\\/:*?\"<>|\\u0000-\\u001f]{1,120}\\.ec$/i;", "const CATALOG_RE = /^[^\\\\/:*?\"<>|\\u0000-\\u001f]{1,120}\\.ec$/i;"), "a Windows reserved device name passes CATALOG_RE"],
     ["layer-own", "G5p", text => { const x = swap("const pre = \"k:\" + key + \"#\", out = Object.create(null);", "const pre = \"k:\" + key + \"#\", out = {};")(text);
       return x && swap("if (!plain(out[f]) || !has(out, f)) out[f] = Object.create(null);", "if (!plain(out[f])) out[f] = {};")(x); }, "a layer put back on ordinary objects, so a __proto__ field writes Object.prototype"],
   ];
