@@ -3971,6 +3971,25 @@ const CARD_B = {
       const [a, b] = one("{PAXX} and {PAXX}", ""), [, b2] = one("Hi, {PAXX} and {PAXX}", "");
       return eq([MG.marginSame(a, b), MG.marginSame(b, b2), MG.marginSame(a, b2)].join(","), "false,true,false");
     });
+  /* The fold after Change it or Leave it as it is, read from the source and run with stubs: nothing left to answer shows no line and the bubble
+     goes at once; the spoken line stays. Red on the earlier fold, which drew "Every finding is answered." and left it up for four seconds. */
+  check("card-margin.js", "1007mg12 with nothing left to answer the bubble leaves at once and draws no line, the spoken one stays; with findings left it says how many",
+    () => {
+      const src = fs.readFileSync(join(MODDIR, "card-margin.js"), "utf8");
+      const at = src.indexOf("const fold=words=>{"), end = src.indexOf("\n  };\n", at);
+      if (at < 0 || end < 0) return "fold is not there";
+      const body = "let bub=BUB, box={}, cur=1, folded=false, spoken=new Set();\n" + src.slice(at, end + 5) + "\nreturn fold;";
+      const run = left => {
+        const log = { hid: 0, placed: 0, said: [] }, bub = { innerHTML: "", textContent: "line" };
+        const fold = new Function("BUB", "findings", "hide", "unmarkTabs", "paint", "place", "describe", "marginSay", "esc", "t", body)(
+          bub, () => left, () => { log.hid++; }, () => {}, () => {}, () => { log.placed++; }, () => {}, w => { log.said.push(w); }, x => String(x), x => x);
+        try { fold("Left. Still to answer: {N}."); } catch (e) { return "threw " + e.message; }
+        return { hid: log.hid, placed: log.placed, said: log.said.join("|"), html: bub.innerHTML };
+      };
+      const none = run([]), some = run([{ kind: "field", raw: "a" }, { kind: "field", raw: "b" }]);
+      return eq(JSON.stringify([none, some]), JSON.stringify([{ hid: 1, placed: 0, said: "Every finding is answered.", html: "" },
+        { hid: 0, placed: 1, said: "line", html: '<p class="e-margin-said">Left. Still to answer: 2.</p>' }]));
+    });
   const ed = fs.readFileSync(join(MODDIR, "card-editor.js"), "utf8");
   check("card-margin.js", "1007mg9 the card editor's Macro box carries the mirror, hidden from the ear and the translation sweep, and wires the margin",
     () => eq([/<div class="me-macro"><textarea id="'\+id\("body"\)\+'"[^\n]*\n[^\n]*<\/textarea><div class="me-mirror" aria-hidden="true" data-i18n-skip><\/div><\/div>/.test(ed),

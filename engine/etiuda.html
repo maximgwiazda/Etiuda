@@ -37367,7 +37367,6 @@ What is typed here stays in this browser.`;
   var MARGIN_NAME = /^([A-Z][A-Z0-9]*)(?::([^{}]*))?$/;
   var MARGIN_TOKEN = /\{([^{}\r\n]{1,40})\}/g;
   var MARGIN_PAUSE_MS = 1e3;
-  var MARGIN_DONE_MS = 4e3;
   function marginKnown(vars) {
     const own = (vars && Array.isArray(vars.list) ? vars.list : []).map((v) => v && v.name).filter(Boolean);
     return { bare: new Set(MARGIN_BARE.concat(own)), args: new Set(MARGIN_ARGS.concat(own)), own: new Set(own) };
@@ -37535,7 +37534,7 @@ What is typed here stays in this browser.`;
     if (!boxes.length) return;
     const known = marginKnown(catalogVariables());
     const sil = { fields: {}, langs: {} };
-    let bub = null, box = null, cur = null, folded = false, spoken = /* @__PURE__ */ new Set(), pauseT = 0, doneT = 0, acting = false, dead = false;
+    let bub = null, box = null, cur = null, folded = false, spoken = /* @__PURE__ */ new Set(), pauseT = 0, acting = false, dead = false;
     let moveAt = null, moveRaf = 0;
     const active = () => boxes.find((b) => b.ta.closest && b.ta.closest(".lang-pane.on")) || null;
     const findings = (b) => marginFindings({
@@ -37617,7 +37616,6 @@ What is typed here stays in this browser.`;
       bub.style.visibility = res.side === "none" ? "hidden" : "";
     };
     const hide = () => {
-      clearTimeout(doneT);
       if (bub) {
         const b = bub;
         bub = null;
@@ -37628,7 +37626,6 @@ What is typed here stays in this browser.`;
       unmarkTabs();
     };
     const show = (b, fl, i, viaKey) => {
-      clearTimeout(doneT);
       const f = fl[i], was = bub && !folded && bub.style.visibility !== "hidden" ? bub.getBoundingClientRect() : null;
       if (!bub) {
         bub = document.createElement("div");
@@ -37658,12 +37655,18 @@ What is typed here stays in this browser.`;
     };
     const fold = (words) => {
       const fl = findings(box);
+      spoken = new Set(fl.filter((f) => f.kind === "field" && spoken.has(f.raw)).map((f) => f.raw));
+      if (!fl.length) {
+        hide();
+        paint(box, fl);
+        describe(box, fl);
+        marginSay(t("Every finding is answered."));
+        return;
+      }
       folded = true;
       cur = null;
       unmarkTabs();
-      bub.innerHTML = '<p class="e-margin-said">' + esc(fl.length ? words.replace("{N}", fl.length) : t("Every finding is answered.")) + "</p>";
-      if (!fl.length) doneT = setTimeout(hide, MARGIN_DONE_MS);
-      spoken = new Set(fl.filter((f) => f.kind === "field" && spoken.has(f.raw)).map((f) => f.raw));
+      bub.innerHTML = '<p class="e-margin-said">' + esc(words.replace("{N}", fl.length)) + "</p>";
       paint(box, fl);
       place();
       describe(box, fl);
@@ -37816,7 +37819,6 @@ What is typed here stays in this browser.`;
       dead = true;
       if (MG && MG.down === down) MG = null;
       clearTimeout(pauseT);
-      clearTimeout(doneT);
       if (moveRaf) cancelAnimationFrame(moveRaf);
       if (bub) {
         const b = bub;

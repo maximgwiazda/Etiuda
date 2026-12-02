@@ -20,8 +20,6 @@ const MARGIN_ARGS=["GENDER","GREET","PAX","NAME","INTENT","TOPIC","AGENT","ROLE"
 const MARGIN_NAME=/^([A-Z][A-Z0-9]*)(?::([^{}]*))?$/;
 const MARGIN_TOKEN=/\{([^{}\r\n]{1,40})\}/g;
 const MARGIN_PAUSE_MS=1000;
-// How long the last answer stays said before the bubble leaves.
-const MARGIN_DONE_MS=4000;
 
 function marginKnown(vars){
   const own=((vars&&Array.isArray(vars.list))?vars.list:[]).map(v=>v&&v.name).filter(Boolean);
@@ -180,7 +178,7 @@ function wireCardMargin(base){
   if(!boxes.length) return;
   const known=marginKnown(catalogVariables());
   const sil={fields:{}, langs:{}};
-  let bub=null, box=null, cur=null, folded=false, spoken=new Set(), pauseT=0, doneT=0, acting=false, dead=false;
+  let bub=null, box=null, cur=null, folded=false, spoken=new Set(), pauseT=0, acting=false, dead=false;
   let moveAt=null, moveRaf=0;
   const active=()=>boxes.find(b=>b.ta.closest && b.ta.closest(".lang-pane.on"))||null;
   const findings=b=>marginFindings({text:b.ta.value, base:b.base, known:known, silenced:sil,
@@ -230,13 +228,11 @@ function wireCardMargin(base){
     bub.style.visibility=res.side==="none" ? "hidden" : "";
   };
   const hide=()=>{
-    clearTimeout(doneT);
     if(bub){ const b=bub; bub=null; dismissNode(b); }
     cur=null; folded=false;
     unmarkTabs();
   };
   const show=(b,fl,i,viaKey)=>{
-    clearTimeout(doneT);
     const f=fl[i], was=bub&&!folded&&bub.style.visibility!=="hidden" ? bub.getBoundingClientRect() : null;
     if(!bub){
       bub=document.createElement("div");
@@ -260,13 +256,20 @@ function wireCardMargin(base){
     marginSay(viaKey ? t("Finding {AT} of {ALL}: {HEADING}").replace("{AT}",i+1).replace("{ALL}",fl.length).replace("{HEADING}",()=>head)
       : head+(/[.?!]$/.test(head) ? " " : ". ")+marginLine(f));
   };
+  /* With nothing left to answer the bubble leaves at once and shows no line; the spoken one stays, the only word a screen reader gets. */
   const fold=words=>{
     const fl=findings(box);
+    spoken=new Set(fl.filter(f=>f.kind==="field" && spoken.has(f.raw)).map(f=>f.raw));
+    if(!fl.length){
+      hide();
+      paint(box,fl);
+      describe(box,fl);
+      marginSay(t("Every finding is answered."));
+      return;
+    }
     folded=true; cur=null;
     unmarkTabs();
-    bub.innerHTML='<p class="e-margin-said">'+esc(fl.length ? words.replace("{N}",fl.length) : t("Every finding is answered."))+'</p>';
-    if(!fl.length) doneT=setTimeout(hide,MARGIN_DONE_MS);
-    spoken=new Set(fl.filter(f=>f.kind==="field" && spoken.has(f.raw)).map(f=>f.raw));
+    bub.innerHTML='<p class="e-margin-said">'+esc(words.replace("{N}",fl.length))+'</p>';
     paint(box,fl);
     place();
     describe(box,fl);
@@ -386,7 +389,7 @@ function wireCardMargin(base){
     if(dead) return;
     dead=true;
     if(MG && MG.down===down) MG=null;
-    clearTimeout(pauseT); clearTimeout(doneT);
+    clearTimeout(pauseT);
     if(moveRaf) cancelAnimationFrame(moveRaf);
     if(bub){ const b=bub; bub=null; b.remove(); }
     unmarkTabs();
