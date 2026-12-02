@@ -1270,7 +1270,7 @@ CASES.pageAskLead = async () => {
   finally { storage.lsSet("eUiLang", "en"); }
   return !!running && running.moment === "asklead" && !("code" in running) && running.acts.map(a => a.act).join() === "check,account"
     && html.indexOf("Etiuda licence seats the people its team leaders add.") > 0 && html.indexOf("The team leader invites this account by its email address") > 0 /* board 1017 moved this: it once said give the lead the code */
-    && /<p class="sgn-say sgn-own"><b>This account&#39;s own trial is running\.<\/b><span>Fourteen days, until 27 Nov\./.test(html) /* was: Fourteen days, until 27 Nov, on up to three computers. */
+    && /<p class="sgn-say sgn-own"><b>This account&#39;s own trial is running\.<\/b><span>Trial until 27 Nov\. A team leader can add this account at any time\./.test(html) /* was: Fourteen days, until 27 Nov. */
     && html.indexOf('sgn-own"') > html.indexOf("data-signin-act") && !!had && had.moment === "asklead" && hadHtml.indexOf("sgn-own") < 0
     && pl.indexOf("Licencja Etiudy tej organizacji daje miejsce osobom, które dodają jej liderzy zespołów.") > 0 && pl.indexOf("Trwa własny okres próbny tego konta.") > 0 && pl.indexOf("do 27 lis") > 0
     && P.signinDoor(view({ signedIn: "microsoft", code: CODE, seat: "held", deskOnly: true })).moment === "noteam";
@@ -2887,8 +2887,8 @@ CASES.switchShared = () => {
 /* The page is told a sign out is owed only while nobody is signed in and none is out; Account says so under Not signed in, in the
    copywriter's words, Polish too, and says nothing where none is owed. */
 /* Moved: one wording removes the repeated three-computers phrase (was: "This computer is signed out. Its place among the account's three computers is freed by itself as soon as the sign-in service can be reached."). */
-const OUT_OWED_EN = "This computer is signed out. The sign-in service is told by itself as soon as it can be reached.";
-const OUT_OWED_PL = "Ten komputer jest wylogowany. Usługa logowania zostanie powiadomiona sama, gdy tylko będzie osiągalna.";
+const OUT_OWED_EN = "Signed out.";
+const OUT_OWED_PL = "Wylogowano.";
 CASES.outOwedView = (s, swap) => {
   const ws = waitStand(s, swap);
   ws.state = { held: null, out: DESK_KEY };
@@ -2947,7 +2947,7 @@ CASES.clockStale = async (s, page) => {
   if (page) return readers && page1;
   /* The owed line for the clock; was "is not freed yet, because this computer's clock is more than five minutes out; it is freed by itself once the clock is right" */
   const owed = textOf(await acctOf({ offered: ["microsoft"], outOwed: true, outStale: true }));
-  return readers && page1 && owed.indexOf("could not be told yet because this computer's clock is more than five minutes out; it finishes by itself once the clock is right") >= 0 && owed.indexOf(OUT_OWED_EN) < 0;
+  return readers && page1 && owed.indexOf("Signed out. This computer's clock is more than five minutes wrong. Correcting it completes the sign-out.") >= 0 && owed.trim() !== OUT_OWED_EN;
 };
 CASES.outOwedPage = async (s, page) => {
   const pg = page || P;
@@ -5832,8 +5832,8 @@ CASES.renewResume = async (s, swap) => {
 /* NEWEST SIGN-IN WINS DOOR (dsr3): a replaced desk's door says another computer took this one's place (EN and PL),
    shows Sign in again (solid), Sign out and Save your own work as files, no Check now and no Buy; panel moment is replaced with providers;
    Account shows the replaced message with providers; and the two desks refusals are gone from signin.js. */
-const REPLACED_EN = ["Another computer took this one's place on the account.", "Signing in again brings Etiuda back here. Nothing on this computer is lost meanwhile."];
-const REPLACED_PL = ["Inny komputer zajął miejsce tego komputera na tym koncie.", "Ponowne zalogowanie przywraca Etiudę tutaj. Nic na tym komputerze nie ginie."];
+const REPLACED_EN = ["Signed out by a newer sign-in", "This account signed in on another computer. Sign in again to use Etiuda here."];
+const REPLACED_PL = ["Wylogowano po nowszym logowaniu", "To konto zalogowało się na innym komputerze. Aby korzystać tu z Etiudy, należy zalogować się ponownie."];
 CASES.replacedDoor = async (s, page) => {
   const pg = page || P;
   if (!pg) return false;

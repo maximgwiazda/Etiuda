@@ -314,7 +314,7 @@ function accountCardHtml(v, you){
     else if(v.ask) h+=say(signinSay("ask", v))+signinProvidersHtml(v.offered, true);
     else if(told && told.kind!=="pressed") h+=say(told.say)+(told.providers ? signinProvidersHtml(v.offered, true) : "");
     if(you) h+='<div class="sgn-you">'+you+'</div>';
-    if(!keeps) h+='<p class="sgn-ft">'+esc(t("Signing out keeps the catalogs and personal cards on this computer.") /* words: placeholder */)+'</p>';
+    if(!keeps) h+='<p class="sgn-ft">'+esc(t("Signing out leaves catalogs and personal cards on this computer."))+'</p>';
     return h+'</div>';
   }
   let h='<div class="sgn-top col">';
@@ -331,8 +331,8 @@ function accountCardHtml(v, you){
   if(failed){ const s=signinSay(v.said, v); h+=signinIdentHtml({initial:"", name:s[0], sub:s[1]}); }
   else h+=signinIdentHtml({initial:"", name:t("Not signed in"), sub:""});
   h+=accountManagedHtml(v);
-  if(v.outOwed) h+='<p class="sgn-cap" data-signin-out-owed>'+esc(v.outStale ? t("This computer is signed out. The sign-in service could not be told yet because this computer's clock is more than five minutes out; it finishes by itself once the clock is right.") /* plant:out-stale */ /* words: placeholder */
-    : t("This computer is signed out. The sign-in service is told by itself as soon as it can be reached.") /* words: placeholder */)+'</p>';
+  if(v.outOwed) h+='<p class="sgn-cap" data-signin-out-owed>'+esc(v.outStale ? t("Signed out. This computer's clock is more than five minutes wrong. Correcting it completes the sign-out.") /* plant:out-stale */
+    : t("Signed out."))+'</p>';
   if(v.offered.length) h+='<div>'+(v.said==="signin-preview" ? "" : signinPreviewHtml(v))+signinProvidersHtml(v.offered, true)
     +(signinCapHolds(v) ? '<p class="sgn-cap">'+esc(t("Microsoft: a work, school or personal account. Google: a Workspace or personal account."))+'</p>' : '') /* plant:card-cap */
     +'<p class="sgn-cap">'+esc(t("This desk signs in with a Microsoft or Google account to hold its seat, and has the sign-in checked at etiuda.dev. The licence service keeps the account's name and address, and shows them only to the team leaders and administrator of the licence it asks to join."))+'</p></div>'; /* plant:account-privacy-full */

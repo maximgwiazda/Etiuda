@@ -341,8 +341,8 @@ CASES.pagePress = async (pg) => {
 /* dji14: Join on a full licence says so truthfully (English and Polish) and does not say the invitation could not be taken. */
 CASES.pageFull = async (pg) => {
   const P = pg || PG;
-  const enLine = "No desk seat is free on that licence just now. The invitation stays here; try Join again once a seat is free.";
-  const plLine = "Na tej licencji nie ma teraz wolnego miejsca. Zaproszenie pozostaje tutaj; spróbuj ponownie kliknąć Dołącz, gdy zwolni się miejsce.";
+  const enLine = "No desk seat is free on this licence. Try Join again when one is free.";
+  const plLine = "W tej licencji nie ma wolnego miejsca stanowiska. Należy ponowić Dołącz, gdy któreś się zwolni.";
   const v = Object.assign({}, VIEWS.noteam, { invited: PAGE_INVITED });
   hostOn(v, { signinJoin: () => Promise.resolve({ refused: "full" }) });
   storage.lsSet("eUiLang", "en");
@@ -613,7 +613,7 @@ if (!PLANTS_OFF && !sliced) {
     "confirmFirst", "join-confirm-first: the row's Join would join at once, before any confirm");
   await plantPage("djp27", ["id:/^t-[0-9a-f]{16}$/.test(String(x.id)) ? String(x.id) : \"\",", "id:\"\","], "confirmFirst", "read-invited without the id: a Join from the confirm would owe its team nothing");
   await plantPage("djp19", ["const hasName=!!v.joinWait && v.joinWait!==\"-\"; /* plant:wait-nameless */", "const hasName=!!v.joinWait;"], "nameless", "wait-nameless: the named confirm line with nothing to name");
-  await plantPage("djp30", ["if(k===\"full\") return '<p class=\"sgn-cap sgn-join-no\" role=\"status\">'+esc(t(\"No desk seat is free on that licence just now. The invitation stays here; try Join again once a seat is free.\"))+'</p>'; /* plant:join-full-said */ /* words: placeholder */", ""], "pageFull", "join-full-said cut: a full Join would fall through to the generic refused wording");
+  await plantPage("djp30", ["if(k===\"full\") return '<p class=\"sgn-cap sgn-join-no\" role=\"status\">'+esc(t(\"No desk seat is free on this licence. Try Join again when one is free.\"))+'</p>'; /* plant:join-full-said */", ""], "pageFull", "join-full-said cut: a full Join would fall through to the generic refused wording");
 }
 
 console.log((failed ? "FAIL" : "ok") + " desk-join-invited: " + (asserted - failed) + "/" + asserted + " checks"

@@ -112,10 +112,10 @@ const W = {
       "org": "the organisation's licence no longer gives this account a seat"
     },
     w6: {
-      "trial": (n, d) => [`Trial · until ${d}`, `Etiuda's own trial, day ${n} of 14.`, true], /* was: `Etiuda's own trial, day ${n} of 14, on up to three computers.` */
+      "trial": (n, d) => [`Trial · until ${d}`, `Trial, day ${n} of 14`, true], /* was: `Etiuda's own trial, day ${n} of 14.` */
       "trial-wait": (n, d) => [`Trial · until ${d}`, `Day ${n} of 14. The request to join waits for ${LEAD}, and Etiuda works meanwhile.`, true], /* was: `Day ${n} of 14, until ${d}. The request to join waits for ${LEAD}, and Etiuda works meanwhile.` */
       "studio-trial": (d, s) => [`Etiuda Studio's trial · until ${s}`, `Etiuda's own fourteen days ended on ${d}. The Etiuda Studio trial on this account began later and covers Etiuda too.`, true], /* was: ...covers Etiuda too, until ${s}. */
-      "own": (e) => [`Own licence · paid until ${e}`, `This account's own licence.`, true], /* was: `This account's own licence, on up to three computers.` */
+      "own": (e) => [`Own licence · paid until ${e}`, `Own licence`, true], /* was: `This account's own licence.` */
       "team": (e) => [`Team's licence · until ${e}`, `A seat on the team ${TEAM_NAME}; it renews by itself.`, true], /* was: ...it renews by itself, and the team's licence runs until ${e}. */
       "org": (e) => ["This account has a seat on its organisation's licence.", `It renews by itself; the licence runs until ${e}.`, false]
     },
@@ -162,10 +162,10 @@ const W = {
       "org": "licencja organizacji nie daje już temu kontu miejsca"
     },
     w6: {
-      "trial": (n, d) => [`Okres próbny · do ${d}`, `Własny okres próbny Etiudy, dzień ${n} z 14.`, true], /* was: `Własny okres próbny Etiudy, dzień ${n} z 14, najwyżej na trzech komputerach.` */
+      "trial": (n, d) => [`Okres próbny · do ${d}`, `Okres próbny, dzień ${n} z 14`, true], /* was: `Własny okres próbny Etiudy, dzień ${n} z 14.` */
       "trial-wait": (n, d) => [`Okres próbny · do ${d}`, `Dzień ${n} z 14. Prośba o dołączenie czeka na odpowiedź, której udzieli ${LEAD}, a Etiuda w tym czasie działa.`, true], /* was: Dzień ${n} z 14, do ${d}. ... */
       "studio-trial": (d, s) => [`Okres próbny Etiudy Studio · do ${s}`, `Własne czternaście dni Etiudy skończyły się ${d}. Okres próbny Etiudy Studio na tym koncie zaczął się później i obejmuje także Etiudę.`, true], /* was: ...obejmuje także Etiudę, do ${s}. */
-      "own": (e) => [`Własna licencja · opłacona do ${e}`, `Własna licencja tego konta.`, true], /* was: `Własna licencja tego konta, najwyżej na trzech komputerach.` */
+      "own": (e) => [`Własna licencja · opłacona do ${e}`, `Własna licencja`, true], /* was: `Własna licencja tego konta.` */
       "team": (e) => [`Licencja zespołu · do ${e}`, `Miejsce w zespole: ${TEAM_NAME}; odnawia się samo.`, true], /* was: ...odnawia się samo, a licencja zespołu obowiązuje do ${e}. */
       "org": (e) => ["To konto ma miejsce w licencji swojej organizacji.", `Odnawia się samo; licencja obowiązuje do ${e}.`, false]
     },

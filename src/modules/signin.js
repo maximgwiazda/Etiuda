@@ -297,7 +297,7 @@ function signinOwnTrialWords(v, ds){
       named(t("Etiuda's own fourteen days ended on {DESK_END}. The Etiuda Studio trial on this account began later and covers Etiuda too."),"{DESK_END}",d)];
   }
   return [t("This account's own trial is running."),
-    named(t("Fourteen days, until {DATE}. A team leader can add this account at any time, without waiting for the trial to end.") /* words: placeholder */, "{DATE}", signinDay(v.trialUntil))];
+    named(t("Trial until {DATE}. A team leader can add this account at any time."), "{DATE}", signinDay(v.trialUntil))];
 }
 /* A day as the panel says one: "27 Nov". */
 function signinDay(at){
@@ -366,8 +366,8 @@ function signinSay(reason, v, p){
             : t("This desk keeps its catalog and works with it as before, but new editions from the team no longer reach it. The organisation's IT department can give access again.")]; }
     case "seat-renew":
       return [t("This account's sign-in needs renewing."), t("This desk keeps its catalog and works with it as before. Signing in again, under Account, brings the team's new editions back.")];
-    case "replaced": /* words: placeholder */
-      return [t("Another computer took this one's place on the account."), t("Signing in again brings Etiuda back here. Nothing on this computer is lost meanwhile.")];
+    case "replaced":
+      return [t("Signed out by a newer sign-in"), t("This account signed in on another computer. Sign in again to use Etiuda here.")];
     case "waiting": case "full": /* plant:wait-say */
       return p && p.team && p.team.lead
         ? [named(t("{TEAM} has no free seat just now."),"{TEAM}",p.teamName), named(t("Signed in. This computer takes a seat by itself as soon as one is free. The team leader: {LEAD}."),"{LEAD}",p.team.lead)]
@@ -511,8 +511,8 @@ function deskDoorLines(ds){
     fill(t("Etiuda keeps working on this computer until {DATE}, when its last confirmation runs out, and then stops. A purchase, or a team leader admitting this account, brings the seat back."), {"{DATE}":until})];
   if(ds.state==="freed") return [t("This account's seat on the team has been taken back."), /* plant:door-lines-freed */
     t("A team leader can bring it back with a new invitation to this account's email address: after signing in again, it appears here with one Join. Nothing on this computer is lost meanwhile.")];
-  if(ds.state==="replaced") return [t("Another computer took this one's place on the account."), /* words: placeholder */
-    t("Signing in again brings Etiuda back here. Nothing on this computer is lost meanwhile.")];
+  if(ds.state==="replaced") return [t("Signed out by a newer sign-in"),
+    t("This account signed in on another computer. Sign in again to use Etiuda here.")];
   if(ds.state==="stopped") return [t("Etiuda has stopped on this computer."),
     fill(t("It stopped on {DATE}: {WHY}. Signing in with an account that has a seat, a purchase, or a team leader admitting this account starts it again."),
       {"{DATE}":stopped, "{WHY}":deskWhySentence(ds.why, lead)})];
@@ -521,7 +521,7 @@ function deskDoorLines(ds){
     return ["", desk ? fill(t("Etiuda's own fourteen days ended on {DESK_END}. The Etiuda Studio trial on this account began later and covers Etiuda too."), {"{DESK_END}":desk})
       : t("The Etiuda Studio trial on this account covers Etiuda too.")];
   }
-  if(ds.state==="working" && ds.seatOn==="own") return ["", t("This account's own licence.") /* words: placeholder */];
+  if(ds.state==="working" && ds.seatOn==="own") return ["", t("Own licence")];
   if(ds.state==="working" && ds.seatOn==="team"){
     const team=signinTeam(), teamName=team ? team.name : ""; /* plant:seat-team-name */
     return ["", teamName ? fill(t("A seat on the team {TEAM}; it renews by itself."), {"{TEAM}":teamName})
@@ -535,7 +535,7 @@ function deskDoorLines(ds){
     lead ? fill(t("Day {N} of 14. The request to join waits for {LEAD}, and Etiuda works meanwhile."), {"{N}":n, "{LEAD}":lead})
       : fill(t("Day {N} of 14. The request to join waits for the team leader, and Etiuda works meanwhile."), {"{N}":n})];
   if(ds.state==="working") return ["",
-    fill(t("Etiuda's own trial, day {N} of 14.") /* words: placeholder */, {"{N}":n})];
+    fill(t("Trial, day {N} of 14"), {"{N}":n})];
   return ["", ""];
 }
 function doorBandState(v){
@@ -797,7 +797,7 @@ function signinDoorOf(v){
           : v.said==="signin-preview" ? {act:"choose", label:t("Back")} : {act:"choose", label:t("Try again"), solid:true}]};
     }
     return {moment:"before", heading:t("Sign in to Etiuda"),
-      line:t("Your seat belongs to your account, so it comes with you when you sign in.") /* words: placeholder */,
+      line:t("Sign in to use your licence on this computer."),
       providers:v.offered, cap:signinCapHolds(v) ? t("Microsoft: a work, school or personal account. Google: a Workspace or personal account.") : "", privacy:t("This desk signs in with a Microsoft or Google account to hold its seat, and has the sign-in checked at etiuda.dev. The licence service keeps the account's name and address, and shows them only to the team leaders and administrator of the licence it asks to join."),
       foot:""};
   }
@@ -898,7 +898,7 @@ function signinInvitedLine(x){
 function signinJoinRefusedHtml(kind){
   const k=typeof kind==="string" ? kind : signinJoinRefused;
   if(k==="stale") return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("This computer's clock is more than five minutes out, so the sign-in service did not take the request.")+" "+t("Nothing changed. Once the clock is right, try again."))+'</p>'; /* plant:join-stale-said */
-  if(k==="full") return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("No desk seat is free on that licence just now. The invitation stays here; try Join again once a seat is free."))+'</p>'; /* plant:join-full-said */ /* words: placeholder */
+  if(k==="full") return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("No desk seat is free on this licence. Try Join again when one is free."))+'</p>'; /* plant:join-full-said */
   return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("The invitation could not be taken, so nothing has changed. The team leader can send a new one."))+'</p>';
 }
 /* The request a Join left waiting for the lead's confirm: the drawn head, and the line naming the provider and the lead. */
