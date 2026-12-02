@@ -9797,7 +9797,7 @@ What is typed here stays in this browser.`;
     "This computer only": "Tylko na tym komputerze",
     "The copy in your account is deleted. Each computer keeps what it has. A computer signed in later starts without it, unless another computer still syncs.": "Kopia na koncie zostanie usunięta. Każdy komputer zachowa to, co ma. Komputer zalogowany później zacznie bez niej, chyba że inny komputer nadal ją synchronizuje.",
     "Loading your account's content did not finish. Nothing was lost. Sync tries again when Etiuda next opens, and daily while it stays open.": "Nie udało się dokończyć pobierania zawartości konta. Nic nie zostało utracone. Synchronizacja ponowi próbę przy następnym uruchomieniu Etiudy i codziennie, gdy Etiuda pozostaje otwarta.",
-    "What was on this desk before is in Etiuda's “Set aside” folder.": "To, co wcześniej było na tym stanowisku, jest w folderze Etiudy „Set aside”.",
+    'What was on this desk before is in Etiuda\'s "Set aside" folder.': 'To, co wcześniej było na tym stanowisku, jest w folderze Etiudy "Set aside".',
     "A team leader can invite this account by its email address. The invitation shows here.": "Lider zespołu może zaprosić to konto na jego adres e-mail. Zaproszenie pojawi się tutaj.",
     "Syncing": "Synchronizacja działa",
     "Not syncing": "Synchronizacja nie działa",
@@ -32274,7 +32274,7 @@ What is typed here stays in this browser.`;
     if (kind !== "start" && kind !== "kept") return;
     const btn = $2("#signinBtn");
     if (!btn || !btn.getClientRects().length) return;
-    const text = kind === "kept" ? t(`Starting from your account did not finish, and nothing was lost. What could not be put back is kept on this computer, in Etiuda's "Set aside" folder, and is never uploaded.`) : t("What was on this desk before is in Etiuda's “Set aside” folder.");
+    const text = kind === "kept" ? t(`Starting from your account did not finish, and nothing was lost. What could not be put back is kept on this computer, in Etiuda's "Set aside" folder, and is never uploaded.`) : t(`What was on this desk before is in Etiuda's "Set aside" folder.`);
     const d = syncNoticeBubble("eSyncChoiceNote", text, "", () => $2("#signinBtn"), true, () => {
       const said2 = document.getElementById("eSyncSaid");
       if (said2) hangBubble(said2, () => $2("#signinBtn"));

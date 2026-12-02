@@ -552,8 +552,8 @@ async function main() {
         bold: n.querySelectorAll("b,strong").length, weight: p ? getComputedStyle(p).fontWeight : "" };
     });
     for (const [lang, theme, full, btns] of [
-      ["en", "light", "What was on this desk before is in Etiuda's “Set aside” folder.", ["Open this folder", "Dismiss"]],
-      ["pl", "dark", "To, co wcześniej było na tym stanowisku, jest w folderze Etiudy „Set aside”.", ["Otwórz ten folder", "Zamknij"]]]) {
+      ["en", "light", "What was on this desk before is in Etiuda's \"Set aside\" folder.", ["Open this folder", "Dismiss"]],
+      ["pl", "dark", "To, co wcześniej było na tym stanowisku, jest w folderze Etiudy \"Set aside\".", ["Otwórz ten folder", "Zamknij"]]]) {
       const page = await boot({ page: pageName, lang, theme, view: ON });
       try {
         await tell(page, Object.assign({}, ON, { aside: "start" }));

@@ -1612,7 +1612,7 @@ UI_STRINGS.pl={
   "This computer only":"Tylko na tym komputerze",
   "The copy in your account is deleted. Each computer keeps what it has. A computer signed in later starts without it, unless another computer still syncs.":"Kopia na koncie zostanie usunięta. Każdy komputer zachowa to, co ma. Komputer zalogowany później zacznie bez niej, chyba że inny komputer nadal ją synchronizuje.",
   "Loading your account's content did not finish. Nothing was lost. Sync tries again when Etiuda next opens, and daily while it stays open.":"Nie udało się dokończyć pobierania zawartości konta. Nic nie zostało utracone. Synchronizacja ponowi próbę przy następnym uruchomieniu Etiudy i codziennie, gdy Etiuda pozostaje otwarta.",
-  "What was on this desk before is in Etiuda's “Set aside” folder.":"To, co wcześniej było na tym stanowisku, jest w folderze Etiudy „Set aside”.",
+  "What was on this desk before is in Etiuda's \"Set aside\" folder.":"To, co wcześniej było na tym stanowisku, jest w folderze Etiudy \"Set aside\".",
   "A team leader can invite this account by its email address. The invitation shows here.":"Lider zespołu może zaprosić to konto na jego adres e-mail. Zaproszenie pojawi się tutaj.",
   "Syncing":"Synchronizacja działa",
   "Not syncing":"Synchronizacja nie działa",
