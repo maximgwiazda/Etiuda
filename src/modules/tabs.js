@@ -14,7 +14,7 @@ import { cssEsc } from "./css-esc.js";
 import { paxFirstName } from "./pax-name.js";
 import { syncIntentClearBtns } from "./intent-clear.js";
 import { intentEscapeStep } from "./escape-ladder.js";
-import { syncRoleDrum } from "./role-drum.js";
+import { syncRoleDrum, soleRole } from "./role-drum.js";
 import { getHandGender, putHandGender, syncGenderGlyph } from "./gender-drum.js";
 import { pax, intentEl, roleSel, $, focusRingOn } from "./dom.js";
 import { hangBubble } from "./bubble.js";
@@ -58,7 +58,8 @@ wireScreenTabsReturn(id => {
   try{ intentEl&&intentEl.focus({preventScroll:true}); }catch(_){}
 });
 
-function blankTab(){
+/* A tab opens with the role given, the tab in front's, else the catalog's one role where it has exactly one. */
+function blankTab(who){
   return {
     id:"t"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),
     title:"",
@@ -72,7 +73,7 @@ function blankTab(){
     intentIdxs:[],
     intentText:"",
     intentBox:"",
-    who:"",
+    who:String(who||"")||soleRole(), /* plant:sole-role-fill */
     gender:null,
     cats:[],
     entrySel:null,
@@ -363,7 +364,7 @@ function turnScreenTabToCards(val, paxVal){
   const sid = screenOn;
   if(!sid) return;
   dropScreenTab(sid);
-  const tb = blankTab();
+  const tb = blankTab(roleSel ? roleSel.value : ""); /* plant:new-tab-screen-role */
   tb.intentBox = String(val != null ? val : "");
   if(paxVal) tb.pax = String(paxVal);
   tabs.push(tb);
@@ -451,6 +452,7 @@ function loadTabSession(){
       log:Array.isArray(t.log)?t.log.filter(tabLogEntry).slice(-TAB_LOG_MAX):[],
       paxNamed:Boolean(t.paxNamed||String(t.pax||"").trim()),
       customName:typeof t.customName === "string" ? t.customName : "",
+      who:String(t.who||"")||soleRole(), /* plant:sole-role-restore */
       title:typeof t["title"] === "string" ? t["title"] : (typeof t.customName === "string" ? t.customName : "")
     }));
     activeTabId=data.activeTabId;
@@ -698,7 +700,7 @@ function addTab(){
   const fromScreen = Boolean(screenOn);
   if(screenOn) clearScreenOn(false);
   if(!fromScreen) snapshotActiveTab();
-  const t=blankTab();
+  const t=blankTab(roleSel ? roleSel.value : ""); /* plant:new-tab-front-role */
   if(typeof getTabOrder === "function") getTabOrder();
   tabs.push(t);
   if(!tabOrder.includes(t.id)) tabOrder.push(t.id);
@@ -800,7 +802,7 @@ let tabWipeArmedAt=0, tabWipeToast=-1;
 function tabHasWork(tb){
   if(!tb) return false;
   return !!(String(tb.pax||"").trim() || String(tb.intentBox||"").trim()
-    || String(tb.who||"").trim() || String(tb.intentText||"").trim()
+    || (String(tb.who||"").trim() && tb.who!==soleRole()) /* plant:sole-role-not-work */ || String(tb.intentText||"").trim()
     || (tb.cats&&tb.cats.length) || (tb.intentIdxs&&tb.intentIdxs.length));
 }
 /* One blank tab is what "all closed" means - the same end state closing the last tab

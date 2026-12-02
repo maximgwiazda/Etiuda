@@ -991,7 +991,6 @@ UI_STRINGS.pl={
   "Scroll tabs right":"Przewiń rozmowy w prawo",
   "Open tabs":"Otwarte zakładki",
   "All open tabs":"Wszystkie otwarte zakładki",
-  "New tab (same shared settings; cleared PAX, intent, ROLE, categories)":"Nowa rozmowa (te same wspólne ustawienia; wyczyszczone PAX, intencja, ROLE, kategorie)",
   "One tab for each customer you are talking to, each with its own PAX, intent, ROLE and categories":"Osobna rozmowa dla każdego klienta, z własnym PAX, intencją, ROLE i kategoriami",
   "Click to switch, or drag to reorder":"Kliknij, aby przełączyć, lub przeciągnij, aby zmienić kolejność",
   "The name customers see, and the language Etiuda's own buttons and menus are written in":"Nazwa, którą widzą klienci, i język przycisków oraz menu samej Etiudy",

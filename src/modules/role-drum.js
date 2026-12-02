@@ -15,6 +15,8 @@ function roleOpts(){
   if(v && opts.indexOf(v)<0) opts.push(v);
   return opts;
 }
+/* The one role the catalog offers, "" where it offers none or several. */
+function soleRole(){ const w=whoOptions(); return w.length===1 ? String(w[0]) : ""; } /* plant:sole-role-only */
 /* The role is a DRUM - a slot wheel over whoOptions() with an empty notch that clears.
    The mouse wheel and the arrow keys turn it; the hidden roleSel stays the one value
    {ROLE} reads, so everything downstream is untouched by the control's shape. */
@@ -34,5 +36,6 @@ function syncRoleDrum(){
 
 export {
   roleOpts,
+  soleRole,
   syncRoleDrum
 };

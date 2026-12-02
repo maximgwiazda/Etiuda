@@ -9187,7 +9187,6 @@ What is typed here stays in this browser.`;
     "Scroll tabs right": "Przewiń rozmowy w prawo",
     "Open tabs": "Otwarte zakładki",
     "All open tabs": "Wszystkie otwarte zakładki",
-    "New tab (same shared settings; cleared PAX, intent, ROLE, categories)": "Nowa rozmowa (te same wspólne ustawienia; wyczyszczone PAX, intencja, ROLE, kategorie)",
     "One tab for each customer you are talking to, each with its own PAX, intent, ROLE and categories": "Osobna rozmowa dla każdego klienta, z własnym PAX, intencją, ROLE i kategoriami",
     "Click to switch, or drag to reorder": "Kliknij, aby przełączyć, lub przeciągnij, aby zmienić kolejność",
     "The name customers see, and the language Etiuda's own buttons and menus are written in": "Nazwa, którą widzą klienci, i język przycisków oraz menu samej Etiudy",
@@ -14150,7 +14149,7 @@ What is typed here stays in this browser.`;
     return eventMatchesChord(e, scChord(id)) || eventMatchesChord(e, scChord2(id));
   }
   function tabAddTitle() {
-    return t("New tab (same shared settings; cleared PAX, intent, ROLE, categories)") + " (" + formatActionChord("tabNew") + ")";
+    return t("New tab") + " (" + formatActionChord("tabNew") + ")";
   }
   function syncShortcutTitles() {
     const enB = $("#seg") && $("#seg").querySelector('[data-l="en"]');
@@ -14279,6 +14278,7 @@ What is typed here stays in this browser.`;
   var role_drum_exports = {};
   __export(role_drum_exports, {
     roleOpts: () => roleOpts,
+    soleRole: () => soleRole,
     syncRoleDrum: () => syncRoleDrum
   });
   function roleOpts() {
@@ -14286,6 +14286,10 @@ What is typed here stays in this browser.`;
     const v = roleSel.value;
     if (v && opts.indexOf(v) < 0) opts.push(v);
     return opts;
+  }
+  function soleRole() {
+    const w = whoOptions();
+    return w.length === 1 ? String(w[0]) : "";
   }
   function syncRoleDrum() {
     const d = $("#roleDrum");
@@ -14446,7 +14450,7 @@ What is typed here stays in this browser.`;
     } catch (_) {
     }
   });
-  function blankTab() {
+  function blankTab(who) {
     return {
       id: "t" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
       title: "",
@@ -14460,7 +14464,8 @@ What is typed here stays in this browser.`;
       intentIdxs: [],
       intentText: "",
       intentBox: "",
-      who: "",
+      who: String(who || "") || soleRole(),
+      /* plant:sole-role-fill */
       gender: null,
       cats: [],
       entrySel: null,
@@ -14754,7 +14759,7 @@ What is typed here stays in this browser.`;
     const sid = screenOn;
     if (!sid) return;
     dropScreenTab(sid);
-    const tb = blankTab();
+    const tb = blankTab(roleSel ? roleSel.value : "");
     tb.intentBox = String(val != null ? val : "");
     if (paxVal) tb.pax = String(paxVal);
     tabs.push(tb);
@@ -14832,6 +14837,8 @@ What is typed here stays in this browser.`;
         log: Array.isArray(t2.log) ? t2.log.filter(tabLogEntry).slice(-TAB_LOG_MAX) : [],
         paxNamed: Boolean(t2.paxNamed || String(t2.pax || "").trim()),
         customName: typeof t2.customName === "string" ? t2.customName : "",
+        who: String(t2.who || "") || soleRole(),
+        /* plant:sole-role-restore */
         title: typeof t2["title"] === "string" ? t2["title"] : typeof t2.customName === "string" ? t2.customName : ""
       }));
       activeTabId = data.activeTabId;
@@ -15049,7 +15056,7 @@ What is typed here stays in this browser.`;
     const fromScreen = Boolean(screenOn);
     if (screenOn) clearScreenOn(false);
     if (!fromScreen) snapshotActiveTab();
-    const t2 = blankTab();
+    const t2 = blankTab(roleSel ? roleSel.value : "");
     if (typeof getTabOrder === "function") getTabOrder();
     tabs.push(t2);
     if (!tabOrder.includes(t2.id)) tabOrder.push(t2.id);
@@ -15154,7 +15161,7 @@ What is typed here stays in this browser.`;
   var tabWipeToast = -1;
   function tabHasWork(tb) {
     if (!tb) return false;
-    return !!(String(tb.pax || "").trim() || String(tb.intentBox || "").trim() || String(tb.who || "").trim() || String(tb.intentText || "").trim() || tb.cats && tb.cats.length || tb.intentIdxs && tb.intentIdxs.length);
+    return !!(String(tb.pax || "").trim() || String(tb.intentBox || "").trim() || String(tb.who || "").trim() && tb.who !== soleRole() || String(tb.intentText || "").trim() || tb.cats && tb.cats.length || tb.intentIdxs && tb.intentIdxs.length);
   }
   function closeAllTabs() {
     snapshotActiveTab();

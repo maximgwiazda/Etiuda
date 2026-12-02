@@ -226,6 +226,7 @@ if (want("ntr3")) { EXPECTED += 2; await ntr3(); }
 
 /* ---- ntr4 ----------------------------------------------------------------------------------------------------------------------- */
 async function ntr4() {
+  ST.lsSet("eNameAsked", "1");   /* the name is not asked, so a copy that goes through says so by running its callback and nothing else */
   start(SEVERAL, [["t-a", "Ola", ""]], "t-a");
   T.addTab();
   const none = { who: front().who, held: roleEl.value, drum: drumCur.textContent };
@@ -241,7 +242,6 @@ async function ntr4() {
   const wheel = { went, toast: toastEl.textContent, out: !body.classList.contains("role-waits") };
   body.classList.remove("role-waits");
   roleEl.value = "Anna"; went = 0;
-  ST.lsSet("eNameAsked", "1");
   AG.withAgentName("Regards, {AGENT}, {ROLE}", () => { went++; }, null, card);
   check(none.who === "" && none.held === "" && none.drum === "class"
       && refused.went === 0 && /needs a role, and none is chosen yet/.test(refused.toast)
@@ -302,7 +302,7 @@ const PLANTS = [
   { name: "sole-role-not-work", leg: "ntr5", rel: "src/modules/tabs.js",
     line: "    || String(tb.who||\"\").trim() || String(tb.intentText||\"\").trim()" },
   { name: "sole-role-restore", leg: "ntr6", rel: "src/modules/tabs.js",
-    line: "      customName:typeof t.customName === \"string\" ? t.customName : \"\"," },
+    line: "      /* lifted */" },
   { name: "new-tab-title", leg: "ntr7", rel: "src/modules/shortcuts.js",
     line: "  return t(\"New tab (same shared settings; cleared PAX, intent, ROLE, categories)\")+\" (\"+formatActionChord(\"tabNew\")+\")\";" },
 ];
