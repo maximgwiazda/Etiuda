@@ -264,6 +264,7 @@ async function storeLook(io) {
   const sPub = pubOf(keys.s);
   /* Only a computer that made the store its folder shows says it replaces the person's others (the service ends them); two may, above. */
   const got = await io.grant(keys.rt, sPub, { replace: made });
+  if (got && got.why === "ended" && !io.gone) return storeLook(Object.assign({}, io, { gone: keys.rt })); /* plant:store-remake-ended */
   if (!got || got.why || !got.grant) return { state: "paused", why: got && got.why ? got.why : "unreached", keys, made };
   /* Sealed here only once the service grants the store to the person signed in, so a key file it refuses never replaces this computer's own. */
   if (!local || local.rt !== keys.rt || local.k !== keys.k || local.s !== keys.s || local.url !== keys.url) io.keep(keys); /* plant:keep-granted */

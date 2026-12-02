@@ -12275,6 +12275,7 @@ function storeGrantAnswer(res, deskKey) {
   if (res && res.status === 200 && plainObj(j) && j.ok === true && plainObj(j.grant) && j.grant.kind === "etiuda-store-grant"
     && plainObj(j.store) && j.store.kind === "etiuda-store-certificate" && j.store.desk === String(deskKey)) return { grant: j.grant, store: j.store };
   if (res && res.status === 403 && plainObj(j) && (j.reason === "signin" || j.reason === "store" || j.reason === "stale")) return { why: j.reason }; /* plant:grant-stale */
+  if (res && res.status === 403 && plainObj(j) && j.reason === "ended") return { why: "ended" };
   return { why: "unreached" };
 }
 /* The licence service grants a store only to a desk it saw sign in within the hour (store/grant, reason "signin"): a look whose last
