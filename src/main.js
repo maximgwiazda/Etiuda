@@ -527,8 +527,7 @@ function boot(){
   /* Last line of the app, on purpose: reaching it is the definition of a successful boot.
      The guard at the top of the file waits for this and offers a way out if it never comes. */
   try{ if(typeof E_BOOT_OK==="function") E_BOOT_OK(); }catch(e){}
-  // After boot, so the warning sits over a working Etiuda rather than an empty frame.
-  try{ personalPack.showPackMigrationWarning(); }catch(e){}
+  // After boot, so the notices sit over a working Etiuda rather than an empty frame.
   try{ personalPack.showDeskNotices(); }catch(e){}
   try{ pick.hotkeyNotice(); }catch(e){}
 }

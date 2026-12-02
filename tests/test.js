@@ -635,7 +635,7 @@ function ejectUndoTests() {
     "function bringBackCleared(",
     "function ejectKeys(", "function ejectCatalog(", "function undoEject("];
   const OWN_PACK = JSON.stringify({ overrides: { c1: { t: "mine" } }, custom: [{ id: "u1" }], favourites: ["c1"], hidden: ["c2"],
-    intentFavourites: ["i1"], intentHidden: ["i2"], intentKeys: "tag", editBases: { c1: "b" }, macroOrder: ["c1"], cardOrder: ["c1"] });
+    intentFavourites: ["i1"], intentHidden: ["i2"], searchMisses: 3, editBases: { c1: "b" }, cardOrder: ["c1"] });
   const LAYER = extractDecl(fs.readFileSync(path.join(E.ROOT, "src", "modules", "storage.js"), "utf8"), "const LAYER_KEYS=")
     .replace(/^const LAYER_KEYS=/, "").replace(/;\s*$/, "");
   const world = (ssOk, desk = true) => {
@@ -688,7 +688,7 @@ function ejectUndoTests() {
     + " the desk's own file, the layer list and a neighbour's keys; it starts the desk again once (Maxim, 2026-11-09 20:31)",
     [Object.keys(w.ls).sort(), w.reloads, w.restarts, w.said], [KEPT, 0, 3, "Local changes cleared"]);
   eq("and of a layer's pack it takes the edits, the own cards, the stars, the hides and the order, and keeps the fields that"
-    + " are not a change to the content", JSON.parse(w.ls["eab12~Pack"] || "null"), { intentKeys: "tag" });
+    + " are not a change to the content", JSON.parse(w.ls["eab12~Pack"] || "null"), { searchMisses: 3 });
   if (w.undo) w.undo();
   eq("its Undo puts back every key the clear took, byte for byte", [sorted(w.ls) + sorted(w.ss) === before, w.restarts], [true, 4]);
   /* The toast's Undo still ends at UNDO_MS. The cleared layer is a different hold: it survives that
@@ -709,7 +709,7 @@ function ejectUndoTests() {
     [true, true, true, true, true, OWN_PACK, "[\"t2\",\"t1\"]", "{}", "[\"loose\"]"]);
   const twice = world(true);
   twice.F.clearLocalMemory();
-  twice.ls["eab12~Pack"] = JSON.stringify({ overrides: { c1: { t: "edited" } }, intentKeys: "tag" });
+  twice.ls["eab12~Pack"] = JSON.stringify({ overrides: { c1: { t: "edited" } }, searchMisses: 3 });
   twice.F.clearLocalMemory();
   const twiceBring = twice.F.bringBackCleared;
   const twiceBrought = typeof twiceBring === "function" && twiceBring() === true;
@@ -2872,7 +2872,7 @@ function layerStaysPutTests() {
     'const ST = await import(mod("storage.js"));',
     'const PK = await import(mod("pack.js"));',
     'const own = "eab12~", other = "ecd34~", lone = "e99aa~";',
-    'const packOf = (tag) => JSON.stringify({ favourites: [tag], intentKeys: "tag" });',
+    'const packOf = (tag) => JSON.stringify({ favourites: [tag] });',
     'const ownPack = packOf("own-card"), otherPack = packOf("other-card"), lonePack = packOf("lone-card");',
     'ST.setLayer(own);',
     'ST.lsSet(own + "Pack", ownPack);',
@@ -4235,12 +4235,12 @@ function launchFollowsTests() {
       const sb = { eCatalogFolderShort: () => dir, esc: s => String(s), t: lang === "pl" ? s => (PL[s] == null ? s : PL[s]) : s => s };
       vm.runInNewContext(fn + "\nglobalThis.__b = loadStepBody();", sb);
       const b = sb.__b, want = lang === "pl" ? /Proszę kliknąć <b>Wczytaj plik katalogu<\/b> i wybrać / : /Click <b>Load catalog file<\/b> and choose /;
-      says.push([form, lang, want.test(b), !/logo/i.test(b)]);
+      says.push([form, lang, want.test(b), !/logo/i.test(b), b.indexOf("C:/X") < 0, form === "browser" || b === (lang === "pl" ? "Gotowe odpowiedzi przynosi katalog. Proszę kliknąć <b>Wczytaj plik katalogu</b> i wybrać plik katalogu. Przycisk <b>Dalej</b> jest nieaktywny, dopóki katalog nie zostanie wczytany." : "Replies come in a catalog. Click <b>Load catalog file</b> and choose a catalog file. <b>Next</b> stays off until a catalog is in place.")]);
     }));
     got = says;
   } catch (x) { got = "the lab threw: " + x.message; }
-  eq("957c the tour's load step names Load catalog file and no logo, in both forms and both languages",
-    got, [["desk", "en", true, true], ["desk", "pl", true, true], ["browser", "en", true, true], ["browser", "pl", true, true]]);
+  eq("957c the tour's load step names Load catalog file and no logo, and where no file waits it names no folder and is the copywriter's sentence, in both forms and both languages",
+    got, [["desk", "en", true, true, true, true], ["desk", "pl", true, true, true, true], ["browser", "en", true, true, true, true], ["browser", "pl", true, true, true, true]]);
 
   /* MOVED (the folder team's reading line is gone with the folder team): 957d said "the reading-folder state draws no .e-fifth-spot, and no rule is
      left for a spot nothing draws", over the page's block for that wait. The block is gone, so the sentence is the second half alone. */
