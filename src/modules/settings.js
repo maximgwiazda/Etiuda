@@ -414,7 +414,7 @@ function accountTeamTile(v, p){
   if(v.joinWait) return row("team","people",t("Team"),signinJoinWaitWords(v).join(" "),"");
   if(v.deskOnly && v.seat==="held") return row("team","people",t("Team"),doorSaid||t("This computer has its seat, and Etiuda works with its own catalog."),""); /* plant:account-desk-only */
   return row("team","people",t("Team"),doorSaid||(signinManaged(v) ? t("No team has admitted this account yet. Once a team leader admits it, the catalog arrives by itself.") /* plant:no-team-managed */
-    : t("A team leader can invite this account by its email address; the invitation shows here.")),"");
+    : t("A team leader can invite this account by its email address. The invitation shows here.")),"");
 }
 function accountGroups(){
   /* NO LINE UNDER THE NAME: the placeholder names the field and the cards show what the name does. */
@@ -466,7 +466,7 @@ function accountGroups(){
 }
 /* SYNC ACROSS COMPUTERS, a card of its own: the line says in three words how it stands (syncState), the reason where there is one sits
    behind a press, and the switch is drawn only where it can act; one policy holds is drawn fixed, with the lock. Off is this computer and
-   acts at once; the one rare act, deleting the synced copy, has its own button and one confirmation. */
+   acts at once; the one rare act, deleting the synced copy, is a quiet text act under the state line with one confirmation. */
 function syncRow(s, provider){
   const state=syncState(s), reason=syncLine(s, provider);
   const noSwitch=s.line==="unavailable" || s.line==="org-off" || s.line==="ask";
@@ -475,14 +475,14 @@ function syncRow(s, provider){
   let sw=noSwitch ? ""
     /* Policy holds sync on and the folder was never allowed: the button asks the provider at the person's press alone (syncConsent). */
     : s.line==="ungiven-held" ? '<button type="button" class="btn" data-e-open="store-on" data-sync-act="allow">'+esc(t("Allow\u2026"))+'</button>'
-    : (canDelete ? '<button type="button" class="btn" data-sync-act="delete">'+esc(t("Delete the synced copy"))+'</button>' : "")
-      +seg("sync",[{v:"off",t:t("Off")},{v:"on",t:t("On")}], s.on?"on":"off", s.held)
+    : seg("sync",[{v:"off",t:t("Off")},{v:"on",t:t("On")}], s.on?"on":"off", s.held)
       +(s.held ? '<span class="sgn-lock">'+ICON_LOCK+esc(t("Set by your organisation"))+'</span>' : "");
   /* Where the folder's consent was never given, On is the person's trusted click that opens the provider's page (syncConsent). */
   if(s.line==="ungiven") sw=sw.replace('<button type="button" data-val="on"','<button type="button" data-e-open="store-on" data-val="on"');
   const words=syncStateWords(state), r=row("sync","teams",t("Sync across computers"),words,sw);
   r.hintHtml='<span class="sx-state" data-sync-state="'+state+'">'+esc(words)+'</span>'
-    +(reason ? ' <button type="button" class="sx-why" data-sync-act="why" aria-expanded="false">'+esc(t("Details"))+'</button>' : "");
+    +(reason ? ' <button type="button" class="sx-why" data-sync-act="why" aria-expanded="false">'+esc(t("Details"))+'</button>' : "")
+    +(canDelete ? '<span class="sx-line"><button type="button" class="sx-why" data-sync-act="delete">'+esc(t("Delete the synced copy"))+'</button></span>' : "");
   return r;
 }
 /* THE REASON BEHIND THE PRESS: a bubble hung from the button, the row's reason as the shell last said it. A repaint of the row draws it
@@ -527,7 +527,7 @@ function askSyncDelete(){
   el.setAttribute("role","alertdialog");
   el.setAttribute("aria-labelledby","eSyncDeleteT");
   el.innerHTML='<h3 id="eSyncDeleteT">'+esc(t("Delete the synced copy?"))+'</h3>'
-    +'<p>'+esc(t("The copy in your account is deleted for every computer; each computer keeps its own. A computer signed in on later starts without what is here, unless another computer still syncs it."))+'</p>'
+    +'<p>'+esc(t("The copy in your account is deleted. Each computer keeps what it has. A computer signed in later starts without it, unless another computer still syncs."))+'</p>'
     +'<div class="tour-actions"><button type="button" class="btn" id="eSyncDel">'+esc(t("Delete"))+'</button>'
     +'<button type="button" class="btn primary" id="eSyncStay">'+esc(t("Cancel"))+'</button></div>';
   document.body.appendChild(el);

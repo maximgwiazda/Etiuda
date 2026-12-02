@@ -909,7 +909,7 @@ async function roomSeatScene(src) {
   return { ok, detail: brief({ on, full: full.line, afterRate: still, afterTaken: emptied, noneFree: seats.full.line, freed: seats.signin.line, noCertificate: seats.none.shown ? seats.none.line : "not shown" }) };
 }
 
-/* (d4k) A store/end refused as one that can never succeed (400) ends the retry: the row returns to "Only on this computer.", nothing
+/* (d4k) A store/end refused as one that can never succeed (400) ends the retry: the row returns to "This computer only", nothing
    is kept owed, a line is in the sign-in's trace, and no renewal posts it again. */
 const endsPosted = w => w.service.filter(b => { try { const j = JSON.parse(b); return Object.keys(j).sort().join() === "desk,rt,sig,t"; } catch { return false; } }).length;
 async function endNeverScene(src) {
@@ -3331,7 +3331,7 @@ const LEGS = [
   ["rm3", removedSignoutScene, "a sign out lets go of a removal kept in store.json"],
   ["rm1", removedChannelScene, "the relay takes this computer off: its channel, told removed, stops with the sync state and mirror kept; one look says why, once, and keeps it; the next renewal asks the relay nothing; On here enrols it again"],
   ["d4j", roomSeatScene, "the row says full once a write is refused as team-size and on once one is taken, and no seat where the renewal is refused for want of one; a freed seat is the sign-in's"],
-  ["d4k", endNeverScene, "a store/end refused as malformed (400) ends the retry: Only on this computer., nothing owed, one line in the trace, no renewal posts it again"],
+  ["d4k", endNeverScene, "a store/end refused as malformed (400) ends the retry: This computer only, nothing owed, one line in the trace, no renewal posts it again"],
   ["d4l", endSigninScene, "a store/end refused for want of a sign-in (403) stays owed and Off everywhere: posted at each renewal while signed in, never signed out, ended by the 200 that follows"],
   ["d4g", owedScene, "a store/end the service did not answer is kept sealed, the row says so, and the next renewal posts it again; answered, the line and the mark are gone"],
   ["m1", s => markFailScene(s, "token"), "Off everywhere with no folder token to write the mark: the row says off here and not yet everywhere, the account not signed in or not reached; no look, renewal or restart makes a new store; the mark lands at the renewal once the folder answers, and the row says off"],

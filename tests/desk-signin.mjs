@@ -3116,7 +3116,7 @@ CASES.deskOnlyPage = async (s, page) => {
     && !!pl && pl.heading === DESK_ONLY_PL[0] && pl.line === DESK_ONLY_PL[1]
     /* Account's Team tile says it (was: the title "Working without a team" over its line, and NO_TEAM_LINE where there is no team) */
     && (page ? true : acct.indexOf(DESK_ONLY_EN[1]) >= 0 && acct.indexOf(NO_TEAM_LINE) < 0 && acctPlain.indexOf(NO_TEAM_LINE) < 0
-      && acctPlain.indexOf("A team leader can invite this account by its email address; the invitation shows here.") >= 0 && acct.indexOf("A team leader can invite this account") < 0);
+      && acctPlain.indexOf("A team leader can invite this account by its email address. The invitation shows here.") >= 0 && acct.indexOf("A team leader can invite this account") < 0);
 };
 /* The root the shipped desk checks against is the vendor's, the relay's ROOT_PUB, and the check names it. */
 CASES.certRoot = () => {

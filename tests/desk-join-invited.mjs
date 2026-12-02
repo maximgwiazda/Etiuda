@@ -362,7 +362,7 @@ CASES.pageWords = (pg) => {
     && has(words(ask.door), "The team leader invites this account by its email address, and the invitation appears here with one Join;")
     && has(words(full.door), "This computer takes a seat by itself as soon as one is free.")
     /* Account's opening as designed, the Team tile alone: was "No team has admitted this account yet. A team leader can invite it by its email address or send a link; the invitation then appears here with one Join." */
-    && has(words(team.acct), "A team leader can invite this account by its email address; the invitation shows here.")
+    && has(words(team.acct), "A team leader can invite this account by its email address. The invitation shows here.")
     && has(words(team.acct), "The order page opens in the browser, and the licence bought there is this account's.")
     && has(words(out.acct), "A licence is bought for the account signed in here, so signing in comes first.");
 };

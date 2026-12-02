@@ -1251,7 +1251,7 @@ function syncState(s){
   return s.on===true && SYNC_RUNNING.indexOf(s.line)>=0 ? "syncing" : "stopped";
 }
 function syncStateWords(state){
-  return state==="syncing" ? t("Syncing") : state==="stopped" ? t("Not syncing") : t("Only on this computer.");
+  return state==="syncing" ? t("Syncing") : state==="stopped" ? t("Not syncing") : t("This computer only");
 }
 /* The reason behind a press of the row, for view `s`, the person signed in with `provider`; "" where the state says it all. */
 function syncLine(s, provider){
@@ -1272,7 +1272,7 @@ function syncLine(s, provider){
   if(s.line==="conflict") return t("Changed on two computers: the newer change is in use, and the older one is kept, so nothing is lost.");
   if(s.line==="full") return t("Sync is full, so new changes stay on this computer until something is removed.");
   if(s.line==="noseat") return t("Waiting for a seat. Sync resumes when this account holds one again, and nothing on this computer is lost.");
-  if(s.line==="ask") return t("Starting from your account did not finish, and nothing was lost. Sync tries again each time Etiuda opens, and about once a day while it stays open.");
+  if(s.line==="ask") return t("Loading your account's content did not finish. Nothing was lost. Sync tries again when Etiuda next opens, and daily while it stays open.");
   if(s.line==="removed") return syncRemovedWords(s.why);
   return "";
 }
@@ -1281,9 +1281,8 @@ function syncNoticeBubble(id, headText, tailText, anchor, primary, onDismiss, ex
   const prev=document.getElementById(id); if(prev) prev.remove();
   const d=document.createElement("div");
   d.id=id; d.className="bub bub-ask e-sync-said"; d.setAttribute("role","status");
-  const p=document.createElement("p"), b=document.createElement("b");
-  b.textContent=headText; p.appendChild(b);
-  if(tailText) p.appendChild(document.createTextNode(tailText));
+  const p=document.createElement("p");
+  p.textContent=headText+(tailText||"");
   d.appendChild(p);
   const row=document.createElement("div"); row.className="tour-actions";
   if(extra && extra.label){
@@ -1302,21 +1301,16 @@ function syncNoticeBubble(id, headText, tailText, anchor, primary, onDismiss, ex
 }
 /* THE SET-ASIDE, said once, from the account button: "start" where the desk began from this account and what was here is in the "Set aside"
    folder, "kept" where a set-aside failed with something it could not put back, which is in that folder. Both carry the folder's button. */
-function syncAsideNotice(kind, view){
+function syncAsideNotice(kind){
   if(kind!=="start" && kind!=="kept") return;
-  /* Sync not on after it (turned off here, or the folder not yet allowed): nothing says the account's content is here. */
-  const off=!!view && view.shown===true && (view.on===false || view.line==="unavailable");
   const btn=$("#signinBtn");
   if(!btn || !btn.getClientRects().length) return;
-  const tpl=kind==="kept" ? t("Starting from your account did not finish, and nothing was lost. What could not be put back is kept on this computer, in Etiuda's \"Set aside\" folder, and is never uploaded.")
-    : t("This desk now has your account's content. What was here before is kept on this computer, in Etiuda's \"Set aside\" folder, and is never uploaded.");
-  const i=tpl.indexOf(". "), rest=off && kind==="start" && i>=0 ? tpl.slice(i+2) : tpl;
-  const j=rest.indexOf(". ");
-  const head=j<0 ? rest : rest.slice(0,j+1), tail=j<0 ? "" : " "+rest.slice(j+2);
-  const d=syncNoticeBubble("eSyncChoiceNote", head, tail, ()=>$("#signinBtn"), true, ()=>{
+  const text=kind==="kept" ? t("Starting from your account did not finish, and nothing was lost. What could not be put back is kept on this computer, in Etiuda's \"Set aside\" folder, and is never uploaded.")
+    : t("What was on this desk before is in Etiuda's “Set aside” folder.");
+  const d=syncNoticeBubble("eSyncChoiceNote", text, "", ()=>$("#signinBtn"), true, ()=>{
     const said=document.getElementById("eSyncSaid"); if(said) hangBubble(said, ()=>$("#signinBtn"));
   }, { label: t("Open this folder"), onClick: () => eOpenSetAside() });
-  d.dataset.choice=off ? "off" : kind;
+  d.dataset.choice=kind;
   const said=document.getElementById("eSyncSaid"); if(said) hangBubble(said, d);
 }
 /* SAID ONCE, FROM THE ACCOUNT CONTROL: the set-aside where one was made, that sync is on, at the sign-in that made the person's store, or
@@ -1332,11 +1326,8 @@ function syncSay(s){
     if(!syncWaiting) syncWaiting=()=>syncSay(syncNow());
     return;
   }
-  if(wantAside) syncAsideNotice(s.aside, s);
+  if(wantAside) syncAsideNotice(s.aside);
   if(wantSay){
-    /* Not available after all: a standing notice that says the account's content is here is taken back before the reason is said. */
-    const note=s.say!=="on" ? document.getElementById("eSyncChoiceNote") : null;
-    if(note && note.dataset.choice==="start") syncAsideNotice("start", s);
     const words=s.say==="on" ? t("Your catalogs, edits and settings now follow you to every computer you sign in on. You can turn this off in Account.")
       : s.say==="capped" || s.say==="taken-off" ? syncRemovedWords(s.say==="capped" ? "cap" : "other")
       : syncUnavailable(s.say, signinV.signedIn, true);
