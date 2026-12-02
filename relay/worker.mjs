@@ -129,7 +129,7 @@ export function routeWith(roots, clockOf) {
       const now = nowOf(env), judged = core.judgeCreate(rt, body, now, roots, keys);
       if (!judged.ok) return team.refusedFor(judged.reason); /* plant:worker-grant */
       if (!core.isFresh(body.t, now)) return team.refusedFor("nonce-stale"); /* plant:worker-fresh */
-      const leadId = body.lead.keyId;
+      const leadId = body.lead.pub;
       const reserved = await teams.get(teams.idFromName("lead:" + leadId)).fetch(team.leadRequest({ op: "reserve", rt, lead: leadId }));
       if (reserved.status !== 200) return reserved;
       const added = await addedBy(reserved);
@@ -144,7 +144,7 @@ export function routeWith(roots, clockOf) {
       const now = nowOf(env), judged = core.judgeLead(rt, body, now, roots, keys);
       if (!judged.ok) return team.refusedFor(judged.reason); /* plant:worker-lead-grant */
       if (!core.isFresh(body.t, now)) return team.refusedFor("nonce-stale"); /* plant:worker-lead-fresh */
-      const newLeadId = body.to.keyId;
+      const newLeadId = body.to.pub;
       let reserved = { status: 200 };
       reserved = await teams.get(teams.idFromName("lead:" + newLeadId)).fetch(team.leadRequest({ op: "reserve", rt, lead: newLeadId })); /* plant:worker-lead-bound */
       if (reserved.status !== 200) return reserved;

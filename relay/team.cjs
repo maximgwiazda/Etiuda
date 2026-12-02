@@ -379,7 +379,7 @@ function teamObject(deps) {
       try { body = bytes ? JSON.parse(bytes.toString("utf8")) : null; } catch { body = null; }
       const row = deps.store.get("team");
       let held = !!(row && typeof row.rt === "string");
-      if (held && body && typeof body.lead === "string") held = !!(row.lead && row.lead.keyId === body.lead); /* plant:held-lead */
+      if (held && body && typeof body.lead === "string") held = !!(row.lead && (row.lead.pub === body.lead || row.lead.keyId === body.lead)); /* plant:held-lead */
       return reply(200, { held });
     }
     const url = new URL(request.url);
@@ -425,7 +425,7 @@ function teamObject(deps) {
       if (moved.ok) {
         closeWhere(a => a.key === moved.oldLead, "handed-over"); /* plant:lead-sockets-drop */
         await arm();
-        return reply(200, { ok: true, lead: moved.lead, lapse: moved.lapse }, { "etiuda-old-lead": moved.oldLead });
+        return reply(200, { ok: true, lead: moved.lead, lapse: moved.lapse }, { "etiuda-old-lead": moved.oldLeadPub });
       }
       return refused(moved);
     }
@@ -547,7 +547,7 @@ function teamObject(deps) {
   }
   async function sweep() {
     const row = deps.store.get("team");
-    const leadKey = row && row.lead && typeof row.lead.keyId === "string" ? row.lead.keyId : null;
+    const leadKey = row && row.lead && typeof row.lead.pub === "string" ? row.lead.pub : null;
     const heldRt = row && typeof row.rt === "string" ? row.rt : null;
     const left = [];
     for (const obj of c.heldObjects()) {

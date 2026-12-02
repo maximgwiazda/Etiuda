@@ -1109,7 +1109,7 @@ function createCore(deps) {
       remember(b.grant);
       takeSeats(b.grant); /* plant:seats-lead */
     });
-    return { ok: true, lead: to.keyId, oldLead: oldLead.keyId, lapse: told() };
+    return { ok: true, lead: to.keyId, oldLead: oldLead.keyId, oldLeadPub: oldLead.pub, lapse: told() };
   }
 
   /* The service's notice. A store-end ends only a store, for the person it was made for, by a notice not older than the store: the team
