@@ -802,7 +802,7 @@ let tabWipeArmedAt=0, tabWipeToast=-1;
 function tabHasWork(tb){
   if(!tb) return false;
   return !!(String(tb.pax||"").trim() || String(tb.intentBox||"").trim()
-    || (String(tb.who||"").trim() && tb.who!==soleRole()) /* plant:sole-role-not-work */ || String(tb.intentText||"").trim()
+    || String(tb.intentText||"").trim() /* plant:role-not-work */
     || (tb.cats&&tb.cats.length) || (tb.intentIdxs&&tb.intentIdxs.length));
 }
 /* One blank tab is what "all closed" means - the same end state closing the last tab

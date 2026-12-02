@@ -14962,7 +14962,7 @@ What is typed here stays in this browser.`;
   var tabWipeToast = -1;
   function tabHasWork(tb) {
     if (!tb) return false;
-    return !!(String(tb.pax || "").trim() || String(tb.intentBox || "").trim() || String(tb.who || "").trim() && tb.who !== soleRole() || String(tb.intentText || "").trim() || tb.cats && tb.cats.length || tb.intentIdxs && tb.intentIdxs.length);
+    return !!(String(tb.pax || "").trim() || String(tb.intentBox || "").trim() || String(tb.intentText || "").trim() || tb.cats && tb.cats.length || tb.intentIdxs && tb.intentIdxs.length);
   }
   function closeAllTabs() {
     snapshotActiveTab();
