@@ -7306,10 +7306,10 @@ if (deskOn()) try {
         const v = await liftDesk("plant:leave-remembers", async next => {
           const x = await run(leaveRouteScene, "987v", TJm, { src: next });
           return !!x.x && x.x.synced && !!x.x.leave1 && x.x.leave1.sent.join() === "leave" && x.x.leave1.after.barred
-            && !x.x.leave1.after.left && !!x.x.invite1 && !x.x.invite1.offered;
+            && !x.x.leave1.after.left && !!x.x.invite1 && x.x.invite1.offered && !x.x.invite1.again;
         });
-        check(v.turned && v.back, "987v lifting plant:leave-remembers, the leave keeps no date, so the team stays barred and a later invitation"
-          + " is refused (FAIL 987t), and the product file is never written: " + v.detail + ", sha " + (v.back ? "restored" : "differs"));
+        check(v.turned && v.back, "987v lifting plant:leave-remembers, the leave keeps no date, so a later invitation for the team is not offered as Join it again"
+          + " (FAIL 987t; MOVED: the team stayed barred and the invitation was refused), and the product file is never written: " + v.detail + ", sha " + (v.back ? "restored" : "differs"));
       }
     }
   }

@@ -1525,9 +1525,14 @@ try {
       const noStep = bubs.length === shownBefore && M.teamJoinEmptyHtml() === "" && kp === "" && !M.teamJoinShown();
       M.joinTook({ leads: [], offer: { link: true, lead: "Lena Lead", team: known, relay: "relay.test" } });
       const top = bubs[bubs.length - 1], kh = top ? String(top.innerHTML) : "";
+      await pressIn("back");
+      /* A refusal in the bubble, where Cancel is the way out, offers no Hide either (plant:confirm-no-hide). */
+      M.joinTook({ leads: [], linkRefusal: { en: "This link cannot be used.", pl: "Tego odnośnika nie można użyć." } });
+      const ref = bubs[bubs.length - 1], rh = ref && ref !== top ? String(ref.innerHTML) : "";
       AS.setCards([]);
-      r.keyNote = JSON.stringify({ noStep, joinTitle: kh.indexOf("Join this team?") >= 0, acts: actsOf(kh), hide: kh.indexOf('data-join="hide"') >= 0, bubs: bubs.length - shownBefore, empty: M.teamJoinEmptyHtml().slice(0, 60) });
-      r.key = noStep && kh.indexOf("Join this team?") >= 0 && actsOf(kh) === "back,invite*" && kh.indexOf('data-join="hide"') < 0;
+      r.keyNote = JSON.stringify({ noStep, joinTitle: kh.indexOf("Join this team?") >= 0, acts: actsOf(kh), hide: kh.indexOf('data-join="hide"') >= 0, refusal: rh.indexOf("This link cannot be used.") >= 0, refusalActs: actsOf(rh), refusalHide: rh.indexOf('data-join="hide"') >= 0 });
+      r.key = noStep && kh.indexOf("Join this team?") >= 0 && actsOf(kh) === "back,invite*" && kh.indexOf('data-join="hide"') < 0
+        && rh.indexOf("This link cannot be used.") >= 0 && rh.indexOf('data-join="hide"') < 0;
       await pressIn("back");
       M.joinTook({ leads: [] });
     } finally {
@@ -1549,7 +1554,7 @@ try {
     + jxNow.email + ", cancel " + jxNow.cancel);
   /* MOVED: jxc3 held "a Join made from that confirm owes its team the told stamp, sent once the shell names the team, so the told notice does not follow it; a team owed none is not stamped unasked". Nobody is told: a Join owes nothing and sends no content-said. */
   check(jxNow.told === true, "jxc3 a Join made from that confirm owes its team nothing and sends no content-said, however the shell then names the team: " + jxNow.toldNote);
-  check(jxNow.key === true, "jxc4 an admitted lead is shown no key step, in the bubble or on the empty desk, EN and PL, and the link's confirm in the bubble has Cancel and the primary Join and no Hide "
+  check(jxNow.key === true, "jxc4 an admitted lead is shown no key step, in the bubble or on the empty desk, EN and PL, and the link's confirm in the bubble has Cancel and the primary Join and no Hide, nor has a refusal there "
     + "(MOVED: the key step named the team, asked the member to have the lead, by name, read the key from their Studio's Settings, and had It matches as its primary and no Hide): " + jxNow.key + " " + jxNow.keyNote);
   if (PLANTS_OFF) skip("jxc5 lifting each deciding line of the confirm alone turns jxc1 to jxc4 red");
   else {
