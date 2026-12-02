@@ -4746,14 +4746,14 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 #tourRoot.still .tour-card{transition:opacity var(--m-surface) ease}
 /* THE QUESTIONS THAT HANG FROM A CONTROL, the catalog offer and the name: the family's bubble with
    the tour card's type, over the dialogs and under the tour. */
-.bub-ask{z-index:235;width:min(340px,calc(100vw - 24px));animation:eModalCardIn var(--m-surface) var(--m-ease) both}
+.bub-ask{z-index:235;--bub-fit:1;width:fit-content;max-width:min(340px,calc(100vw - 24px));animation:eModalCardIn var(--m-surface) var(--m-ease) both}
 /* The Undo of editors the tour's start closed (dialog.js, closeAllDialogs) stands above the tour, which it ends. */
 .bub-ask.e-undo-top{z-index:245}
 .bub-ask h3{margin:0 0 6px;font:700 15.5px var(--sans-display);letter-spacing:-.2px}
-.bub-ask p{margin:0 0 8px;font-size:13.5px;line-height:1.5;color:var(--bub-dim);text-wrap:pretty}
+.bub-ask p{margin:0 0 8px;font-size:13.5px;line-height:1.5;color:var(--bub-dim);text-wrap:balance}
 .bub-ask b{color:var(--bub-ink);font-weight:600}
 .bub-ask code{font:12px var(--mono);color:var(--bub-ink);overflow-wrap:anywhere}
-.bub-ask.e-sync-whose{width:min(440px,calc(100vw - 24px))}
+.bub-ask.e-sync-whose{--bub-fit:0;width:min(440px,calc(100vw - 24px));max-width:none}
 .e-sync-said p{overflow-wrap:anywhere}
 .e-offer .ec-what{margin:0 0 8px;font-size:13.5px;color:var(--bub-ink)}
 .e-offer .ec-counts{font:12px var(--mono);color:var(--bub-dim);margin-top:2px}
@@ -5543,6 +5543,53 @@ body.e-host .row .win-btn:focus-visible{outline-offset:-2px}
     left: ["left", "right", "below", "above"]
   };
   var bubClamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  function bubFits(el) {
+    try {
+      return getComputedStyle(el).getPropertyValue("--bub-fit").trim() === "1";
+    } catch (e) {
+      return false;
+    }
+  }
+  function bubFit(el) {
+    el.style.width = "";
+    const cs = getComputedStyle(el), natural = el.offsetWidth, tall = el.offsetHeight;
+    if (!natural || typeof document.createRange !== "function") return;
+    const k = el.getBoundingClientRect().width / natural || 1;
+    const edge = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth);
+    const blocks = /* @__PURE__ */ new Map(), walk = document.createTreeWalker(el, 4);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      const at = n.parentNode;
+      if (!n.nodeValue.trim() || !at || at.closest("button,input,textarea,.bub-tip")) continue;
+      const owner = at.closest("p,h3,li,small,div"), r = document.createRange();
+      r.selectNodeContents(n);
+      if (!blocks.has(owner)) blocks.set(owner, /* @__PURE__ */ new Map());
+      const lines = blocks.get(owner);
+      for (const q of r.getClientRects()) {
+        const top = Math.round(q.top);
+        lines.set(top, (lines.get(top) || 0) + q.width);
+      }
+    }
+    let widest = 0;
+    blocks.forEach((lines) => lines.forEach((w) => {
+      widest = Math.max(widest, w / k);
+    }));
+    const rows = /* @__PURE__ */ new Set();
+    el.querySelectorAll("button").forEach((b) => {
+      if (b.parentNode) rows.add(b.parentNode);
+    });
+    rows.forEach((p) => {
+      const gap = parseFloat(getComputedStyle(p).columnGap) || 0, bs = [...p.children].filter((c) => c.tagName === "BUTTON");
+      widest = Math.max(widest, bs.reduce((s, b) => s + b.offsetWidth, 0) + gap * Math.max(0, bs.length - 1));
+    });
+    if (!(widest > 0 && Math.ceil(widest + edge) + 1 < natural)) return;
+    el.style.width = Math.ceil(widest + edge) + 1 + "px";
+    const box = el.getBoundingClientRect();
+    const out = [...el.querySelectorAll("button,input,textarea,select")].some((c) => {
+      const r = c.getBoundingClientRect();
+      return r.width > 0 && r.right > box.right + 0.5;
+    });
+    if (out || el.offsetHeight > tall || el.scrollWidth > el.clientWidth + 1) el.style.width = "";
+  }
   function placeBubble(el, target, opts) {
     opts = opts || {};
     const gap = opts.gap == null ? BUB.gap : opts.gap, m = BUB.margin;
@@ -5554,7 +5601,14 @@ body.e-host .row .win-btn:focus-visible{outline-offset:-2px}
       tip.setAttribute("aria-hidden", "true");
       el.appendChild(tip);
     }
-    if (opts.width) el.style.width = Math.min(opts.width, vw - m * 2) + "px";
+    const fit = bubFits(el);
+    if (opts.width) {
+      if (fit) {
+        el.style.maxWidth = Math.min(opts.width, vw - m * 2) + "px";
+        el.style.width = "";
+      } else el.style.width = Math.min(opts.width, vw - m * 2) + "px";
+    }
+    if (fit) bubFit(el);
     const w = el.offsetWidth, h = el.offsetHeight;
     const x = target.left, y = target.top, tw = target.width, th = target.height;
     const cx = x + tw / 2, cy = y + th / 2;
