@@ -272,6 +272,9 @@ function teamObject(deps) {
     counted = reaffirmed.has(id); /* plant:lead-reaffirm */
     return counted;
   }
+  function clearReaffirmed(ids) {
+    for (const id of ids) reaffirmed.delete(id); /* plant:lead-reaffirm-pass */
+  }
   async function leadAnswer(request) {
     const bytes = await readCapped(request, JSON_MAX);
     let body = null;
@@ -281,6 +284,7 @@ function teamObject(deps) {
     const lead = body && typeof body.lead === "string" && B.isId(body.lead) ? body.lead : null;
     if (!op || !rt) return missing();
     if (op === "release") {
+      reaffirmed.delete(rt); /* plant:lead-reaffirm-release */
       const row = deps.store.get("lead");
       const rts = row && Array.isArray(row.rts) ? row.rts.filter(x => x !== rt) : [];
       await keepLead(row, rts, row && row.leadKey);
@@ -313,6 +317,7 @@ function teamObject(deps) {
       if (ns) {
         let left = list;
         left = list.filter(id => !dead.has(id) || heldAgain(id)); /* plant:lead-reap */
+        clearReaffirmed(rts);
         list = left;
         kept = writeLead(now, list, leadKey);
       }
@@ -359,6 +364,7 @@ function teamObject(deps) {
       const list = Array.isArray(now.rts) ? now.rts.filter(x => typeof x === "string") : [];
       let live = list;
       live = list.filter(id => !dead.has(id) || heldAgain(id)); /* plant:lead-alarm-reap */
+      clearReaffirmed(rts);
       return writeLead(now, live, now.leadKey);
     });
     if (kept !== null) await alarmLead(kept);
