@@ -291,8 +291,6 @@ function boot(){
     runShortcut: runShortcut.runShortcut,
     saveOwnWork: catalogFile.saveOwnWork,
   });
-  // A 1.16.7 desk's keys, copied under this version's names before the first line reads one
-  storage.eCarryOldKeys();
   /* The language this window last showed, which seeds the first tab; a first run starts in the
      interface's own, which follows the system. syncLangSeg clamps it to what the catalog speaks. */
   appState.putLang(storage.lsGet("eLang") || uiLang.uiLang());
