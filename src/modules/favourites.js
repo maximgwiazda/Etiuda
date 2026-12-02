@@ -22,7 +22,6 @@ function toggleFavourite(id){
   const i=pack.favourites.indexOf(id);
   if(i>-1){
     pack.favourites.splice(i,1);
-    toast("Removed from Favourites");
   } else {
     pack.favourites.push(id);
     /* Hidden and favourite are mutually exclusive - hiding strips the star, so starring has to
@@ -43,7 +42,6 @@ function toggleFavourite(id){
     /* Does NOT touch cardOrder - the one record of where a card sits, and a move there is
        not undoable. The sort already lifts favourites, so the visible jump happens anyway,
        and unstarring puts the card back exactly where it was. */
-    toast("Added to Favourites");
   }
   savePack([id]);   // a star rewrites this card alone
   /* Prune and recount without a full rebuild: a star changes no pill - not a count, not a
@@ -193,12 +191,10 @@ function toggleIntentFavourite(id){
   const i=pack.intentFavourites.indexOf(id);
   if(i>-1){
     pack.intentFavourites.splice(i,1);
-    toast("Intent removed from Favourites");
   } else {
     pack.intentFavourites.push(id);
     // starring lifts a hide, so the two states can never both be true
     pack.intentHidden=(pack.intentHidden||[]).filter(x=>x!==id);
-    toast("Intent added to Favourites");
   }
   // Drop ids that no longer exist
   const alive=new Set();

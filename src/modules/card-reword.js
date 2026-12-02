@@ -11,7 +11,7 @@ import { eHost } from "./host.js";
 import { hangBubble } from "./bubble.js";
 import { esc } from "./esc.js";
 import { _svg } from "./icons.js";
-import { t, toast } from "./ui-lang.js";
+import { t } from "./ui-lang.js";
 import { cutLeaves, dismissNode } from "./motion.js";
 
 const ICON_REWORD=_svg("ic",'<path d="M3.5 8h7"/><path d="M3.5 12h13"/><path d="M3.5 16h9"/><path d="M15 2.6c.3 1.9 1 2.6 2.9 2.9-1.9.3-2.6 1-2.9 2.9-.3-1.9-1-2.6-2.9-2.9 1.9-.3 2.6-1 2.9-2.9z"/>');
@@ -192,7 +192,6 @@ function approveReword(id){
   }
   savePack([id]);
   hooks.rebuildCards();
-  toast("Card saved");
   return true;
 }
 function revertReword(id){

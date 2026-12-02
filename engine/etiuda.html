@@ -9101,15 +9101,11 @@ What is typed here stays in this browser.`;
     "Category added": "Dodano kategorię",
     "Category deleted": "Usunięto kategorię",
     "Category updated": "Zapisano zmiany w kategorii",
-    "Intent added to Favourites": "Dodano intencję do Ulubionych",
-    "Intent removed from Favourites": "Usunięto intencję z Ulubionych",
     "Intent deleted": "Usunięto intencję",
     "Intent restored to original": "Przywrócono pierwotną intencję",
     "Intent not found": "Nie znaleziono intencji",
     "Intent order reset": "Przywrócono kolejność intencji",
     "Intent panel width reset": "Przywrócono szerokość panelu intencji",
-    "Added to Favourites": "Dodano do Ulubionych",
-    "Removed from Favourites": "Usunięto z Ulubionych",
     "Shown again": "Pokazano ponownie",
     "Tab cleared": "Wyczyszczono rozmowę",
     "Copy": "Kopiuj",
@@ -9182,7 +9178,6 @@ What is typed here stays in this browser.`;
     "Search": "Szukaj",
     "One search: intents rank in the panel, cards filter below": "Jedno wyszukiwanie: intencje szeregują się w panelu, a karty poniżej są filtrowane",
     "<kbd>Enter</kbd> to choose<span class='ph-dot'>·</span><kbd>Ctrl</kbd>+<kbd>Enter</kbd> for several": "<kbd>Enter</kbd> wybiera<span class='ph-dot'>·</span><kbd>Ctrl</kbd>+<kbd>Enter</kbd> wybiera kilka",
-    "Search cleared": "Wyczyszczono wyszukiwanie",
     "ROLE": "ROLA",
     "EN": "EN",
     "PL": "PL",
@@ -9211,7 +9206,6 @@ What is typed here stays in this browser.`;
     "Scroll tabs right": "Przewiń rozmowy w prawo",
     "Open tabs": "Otwarte zakładki",
     "All open tabs": "Wszystkie otwarte zakładki",
-    "The new tab starts with cleared fields and your settings kept.": "Nowa rozmowa ma puste pola i zachowane ustawienia.",
     "New tab (same shared settings; cleared PAX, intent, ROLE, categories)": "Nowa rozmowa (te same wspólne ustawienia; wyczyszczone PAX, intencja, ROLE, kategorie)",
     "One tab for each customer you are talking to, each with its own PAX, intent, ROLE and categories": "Osobna rozmowa dla każdego klienta, z własnym PAX, intencją, ROLE i kategoriami",
     "Click to switch, or drag to reorder": "Kliknij, aby przełączyć, lub przeciągnij, aby zmienić kolejność",
@@ -13201,7 +13195,7 @@ What is typed here stays in this browser.`;
     E_VERSION: () => E_VERSION
   });
   var E_VERSION = "2.0.0-dev";
-  var E_BUILT = "2026-12-01";
+  var E_BUILT = "2026-12-02";
 
   // src/modules/affinity.js
   var affinity_exports = {};
@@ -14296,7 +14290,6 @@ What is typed here stays in this browser.`;
     if (typeof intentEl !== "undefined" && intentEl && document.activeElement === intentEl) intentEl.blur();
     if (String(intentEl && intentEl.value || "").trim()) {
       hooks.clearSearchQuery();
-      toast("Search cleared");
       return true;
     }
     if (intentIdxs.length || intentText) {
@@ -15091,7 +15084,6 @@ What is typed here stays in this browser.`;
       intentEl && intentEl.focus({ preventScroll: true });
     } catch (_) {
     }
-    toast("The new tab starts with cleared fields and your settings kept.");
     activeHeard();
   }
   var closedTabs = [];
@@ -27223,7 +27215,6 @@ What is typed here stays in this browser.`;
     const i = pack.favourites.indexOf(id);
     if (i > -1) {
       pack.favourites.splice(i, 1);
-      toast("Removed from Favourites");
     } else {
       pack.favourites.push(id);
       if (Array.isArray(pack.hidden)) {
@@ -27234,7 +27225,6 @@ What is typed here stays in this browser.`;
           if (m) delete m._hidden;
         }
       }
-      toast("Added to Favourites");
     }
     savePack([id]);
     syncFavouritesMeta();
@@ -27365,11 +27355,9 @@ What is typed here stays in this browser.`;
     const i = pack.intentFavourites.indexOf(id);
     if (i > -1) {
       pack.intentFavourites.splice(i, 1);
-      toast("Intent removed from Favourites");
     } else {
       pack.intentFavourites.push(id);
       pack.intentHidden = (pack.intentHidden || []).filter((x) => x !== id);
-      toast("Intent added to Favourites");
     }
     const alive = /* @__PURE__ */ new Set();
     for (let j = 0; j < intentCount(); j++) {
@@ -28015,7 +28003,6 @@ What is typed here stays in this browser.`;
     }
     savePack([id]);
     hooks.rebuildCards();
-    toast("Card saved");
     return true;
   }
   function revertReword(id) {
@@ -43946,7 +43933,6 @@ What is typed here stays in this browser.`;
               render();
             } catch (e) {
             }
-            toast(on ? t("On") : t("Off"));
           } else if (seg3 === "aisearch") {
             if (on) lsDel(E_SEARCH_AI_OFF_KEY);
             else lsSet(E_SEARCH_AI_OFF_KEY, "1");
@@ -43977,7 +43963,6 @@ What is typed here stays in this browser.`;
               } catch (e) {
               }
             }
-            toast(on ? t("On") : t("Off"));
           } else if (seg3 === "closehow") {
             const quit = v === "quit";
             if (quit) lsSet("eQuitOnClose", "1");
@@ -44007,15 +43992,12 @@ What is typed here stays in this browser.`;
               } catch (e) {
               }
             }
-            toast(on ? t("On") : t("Off"));
           } else if (seg3 === "noteedition") {
             if (on) lsDel("eNotifyEditionOff");
             else lsSet("eNotifyEditionOff", "1");
-            toast(on ? t("On") : t("Off"));
           } else if (seg3 === "notecatalog") {
             if (on) lsDel("eNotifyCatalogOff");
             else lsSet("eNotifyCatalogOff", "1");
-            toast(on ? t("On") : t("Off"));
           }
         };
       });
