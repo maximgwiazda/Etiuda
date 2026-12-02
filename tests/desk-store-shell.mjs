@@ -23,7 +23,7 @@ const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 const MAIN = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 282;
+const EXPECTED = 280;
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-store-shell-"));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -280,9 +280,9 @@ function worldOf(o) {
 
 /* ---- the shell, evaluated whole: `src` is shell/main.js's text or a planted copy of it ---- */
 /* What the leg reads from main.js, appended to its text; a name main.js lacks comes back undefined, so its leg fails alone. */
-const TAIL_NAMES = ["storeView", "storeRoom", "storeSetNow", "storeAnswerNow", "storeSetAsideDir", "storeSyncFolder", "storeState", "storeTokenTake", "signinRun", "signinRenew", "signinIo", "signinRenewNow", "signinServiceAsk", "storeServiceAt", "storeOnFor", "storeTurn", "branchIdentity", "signinState", "patchDesk", "storeForget", "signinLandingHtml", "signinListen",
+const TAIL_NAMES = ["storeView", "storeRoom", "storeSetNow", "storeSetAsideDir", "storeSyncFolder", "storeState", "storeTokenTake", "signinRun", "signinRenew", "signinIo", "signinRenewNow", "signinServiceAsk", "storeServiceAt", "storeOnFor", "storeTurn", "branchIdentity", "signinState", "patchDesk", "storeForget", "signinLandingHtml", "signinListen",
   "signinOutNow", "storeLeaveNow", "storeSyncApply", "storeSyncSoon", "storeSyncLocal", "deskSyncedTell", "storeTokenFor", "catalogRevSlot", "persistDeskEnvelope", "signinView", "signinPictureTake", "signinSave"];
-const TAIL_STATE = ["storeNow", "storeAccess", "storeFlight", "storeLeaveFlight", "SIGNIN_SERVICE", "SIGNOUT_SERVICE", "STORE_RELAY", "SIGNIN_PROVIDERS", "storeSyncing", "storeConsentFlight", "storeSyncTimer", "storeSyncPristine", "storeAgainTimer", "catalogRevs", "teamPins", "storeOffAfter"];
+const TAIL_STATE = ["storeNow", "storeAccess", "storeFlight", "storeLeaveFlight", "SIGNIN_SERVICE", "SIGNOUT_SERVICE", "STORE_RELAY", "SIGNIN_PROVIDERS", "storeSyncing", "storeConsentFlight", "storeSyncTimer", "storeSyncPristine", "storeAgainTimer", "storeAsideSay", "catalogRevs", "teamPins", "storeOffAfter"];
 const TAIL = "\n__test.T = {" + TAIL_NAMES.map(n => n + ": typeof " + n + " === \"undefined\" ? undefined : " + n).join(", ")
   + ", setJoin: v => { teamJoin = v; }, setShown: (t, v) => { teamShown[t] = v; }, setPolicyText: v => { joinPolicyRead = joinPolicyFacts(String(v)); if (typeof joinPolicyReadAt !== \"undefined\") { joinPolicyReadAt = Date.now(); joinPolicyAskedAt = Date.now(); joinPolicyAsking = true; } }, setWindow: v => { theWindow = v; }, get: () => ({" + TAIL_STATE.map(n => n + ": typeof " + n + " === \"undefined\" ? undefined : " + n).join(", ") + "}) };";
 function boot(src, o) {
@@ -398,12 +398,12 @@ async function renewScene(src, o) {
 async function lookScene(src) {
   const r = await renewScene(src);
   const n = r.now, file = r.world.file ? JSON.parse(r.world.file) : null;
-  /* Enrolled at the relay, which lists the store's computers; the file holds the keys and an empty list, for an older desk (before: no list
-     field; and before that, the file's list named this desk). */
+  /* Enrolled at the relay, which lists the store's computers; the file holds the keys and no list (before: an empty list and rev 0, for an
+     older desk; before that, the file's list named this desk). */
   const st = file ? r.world.R.stores.get(file.rt) : null, devs = st ? st.list("dev:") : [];
   const ok = r.said === "renewed" && !!r.held && !!r.held.cert && !!n && n.state === "on" && !!n.store && n.store.kind === "etiuda-store-certificate"
-    && n.store.desk === r.me.key && !!file && Array.isArray(file.devices) && file.devices.length === 0 && devs.length === 1 && devs[0][1].pub === r.me.key && r.world.R.stores.size > 0;
-  return { ok, detail: brief({ said: r.said, seat: !!(r.held && r.held.cert), state: n && n.state, why: n && n.why, store: !!(n && n.store), enrolled: devs.length, fileList: !!file && Array.isArray(file.devices) ? file.devices.length : null,
+    && n.store.desk === r.me.key && !!file && !("devices" in file) && !("rev" in file) && devs.length === 1 && devs[0][1].pub === r.me.key && r.world.R.stores.size > 0;
+  return { ok, detail: brief({ said: r.said, seat: !!(r.held && r.held.cert), state: n && n.state, why: n && n.why, store: !!(n && n.store), enrolled: devs.length, fileFields: file ? Object.keys(file).join() : null,
     other: r.world.other }) };
 }
 /* (b2) The folder's scope refused at a renewal, as for a person who signed in before it was asked: the seat renews as today, and the
@@ -1049,7 +1049,7 @@ async function markOtherFileScene(src) {
   const r = await renewScene(src), T = r.shell.T, w = r.world;
   w.putStatus = 400;
   await T.storeSetNow("everywhere");
-  const other = JSON.stringify({ kind: "etiuda-store-key", format: 1, k: "a".repeat(64), s: "b".repeat(64), rt: "c".repeat(32), url: "https://etiuda.dev/relay/v1/x", devices: [], rev: 0 });
+  const other = JSON.stringify({ kind: "etiuda-store-key", format: 1, k: "a".repeat(64), s: "b".repeat(64), rt: "c".repeat(32), url: "https://etiuda.dev/relay/v1/x" });
   w.file = other;
   w.putStatus = 0;
   await T.signinRenewNow();
@@ -1083,16 +1083,23 @@ async function anotherScene(src, door, out) {
   if (door === "look") { await T.storeTurn(); }
   const intoB = hasKeysOf(w.file, a), b = w.file ? JSON.parse(w.file) : null;
   const n = T.get().storeNow;
-  const ok = !!a && !intoB && (door !== "owed" || endsPosted(w) === ends) && (door !== "look" || (!n && !b))
+  const ok = !!a && !intoB && (door !== "owed" || endsPosted(w) === ends) && (door !== "look" || (!!n && n.state === "on" && !!b && b.rt !== a.rt))
     && (!out || (!left.keys && !left.leave));
   return { ok, detail: brief({ door, out: !!out, keptAtOut: !!left.keys || !!left.leave, aKeysInB: intoB, bFile: b ? (b.kind || "?") : null, bStore: !!b && !!a && b.rt !== a.rt, look: n && n.state + "/" + n.why, endsUnderB: endsPosted(w) - ends }) };
 }
 
-/* (x) A DIFFERENT ACCOUNT AFTER ANOTHER ON THIS PROFILE, until the desk can ask whose its content is: A synced here; B is
-   seated, after A signed out (x1) or straight over A (x1d). Until the person is asked, nothing is uploaded to B's store and nothing is
-   merged: no look, no relay call, no store made, the sync stopped and no merge set going by a change on the desk, and the desk's sync
-   state, its mirror and desk.json as they were. Same account back is the ordinary case (x2). A, back after B, finds its own switch as it
-   left it and is held as B was (x3, x5). */
+/* (x) A DIFFERENT ACCOUNT AFTER ANOTHER ON THIS PROFILE: A synced here; B is seated, after A signed out (x1) or straight over A (x1d).
+   The desk asks nobody whose its content is: B's first look sets A's content aside by itself (dated folder under Set aside, nothing
+   deleted) and B starts from its own account, none of A's content or keys reaching B's store. Same account back is the ordinary case
+   (x2). A, back after B, is the account that is not last seated, so it starts from its own account the same way (x3, x5). */
+/* The set-aside by itself, as B's first look runs it (storeTurn): {ok, kept, folder} as the page learns it from the shell: ok where the
+   desk now starts from this account, kept where a set-aside failed with something left in its folder, folder the dated one. */
+async function startOf(T, UD) {
+  await T.storeTurn();
+  if (T.get().storeFlight) await T.get().storeFlight;
+  const say = T.get().storeAsideSay, st = storeJson(UD) || {};
+  return { ok: say === "start", kept: say === "kept", folder: (say === "start" || say === "kept") && st.aside ? path.join(UD, "Set aside", st.aside) : "" };
+}
 const storeTree = UD => { const root = path.join(UD, "store"); if (!fs.existsSync(root)) return ""; return filesUnder(root).sort().map(p => path.relative(root, p) + "=" + crypto.createHash("sha256").update(fs.readFileSync(p)).digest("hex")).join("|"); };
 const deskText = UD => { try { return fs.readFileSync(path.join(UD, "desk.json"), "utf8"); } catch { return null; } };
 const storeJson = UD => { try { return JSON.parse(fs.readFileSync(path.join(UD, "store.json"), "utf8")); } catch { return null; } };
@@ -1101,18 +1108,27 @@ async function heldScene(src, out) {
   const sync = T.get().storeSyncing, ch = sync && sync.channel();
   if (ch) await ch.idle();
   const a = w.file ? JSON.parse(w.file) : null, heldA = T.signinState().held, whoA = (storeJson(UD) || {}).who;
+  T.patchDesk(JSON.stringify({ eAgent: "Alice" }));
   if (out) T.signinOutNow();
-  const tree = storeTree(UD), desk = deskText(UD), relay = w.relay.length;
+  const deskA = fs.readFileSync(path.join(UD, "desk.json")), storeA = fs.readFileSync(path.join(UD, "store.json")), treeA = storeTree(UD);
   seatAnother(T, w, heldA);
-  await T.storeTurn();
-  T.storeView();
-  T.storeSyncSoon();
-  const timer = !!T.get().storeSyncTimer;
-  if (T.get().storeSyncTimer) clearTimeout(T.get().storeSyncTimer);
-  const n = T.get().storeNow, now = T.get().storeSyncing, kept = storeJson(UD) || {};
-  const got = { look: n ? n.state : null, relayCalls: w.relay.length - relay, bFolder: !!w.file, syncing: !!now && now.running(), mergeSet: timer,
-    syncState: storeTree(UD) === tree ? "as it was" : "changed", desk: deskText(UD) === desk ? "as it was" : "changed", whose: kept.who === whoA ? "A" : "not A" };
-  const ok = !!a && a.kind === "etiuda-store-key" && !n && got.relayCalls === 0 && !got.bFolder && !got.syncing && !timer && got.syncState === "as it was" && got.desk === "as it was" && got.whose === "A";
+  const startsAt = w.relay.length;
+  const ans = await startOf(T, UD);
+  const sy = T.get().storeSyncing;
+  if (sy && sy.channel()) await sy.channel().idle();
+  const told = T.storeView().aside;
+  r.shell.ipc.on["etiuda:store-said"]({ senderFrame: { parent: null, url: "file:///desk/engine/etiuda.html" } });
+  const toldAgain = T.storeView().aside;
+  const kept = storeJson(UD) || {}, bKeys = w.file ? JSON.parse(w.file) : null, f = ans.folder;
+  const aside = f && fs.existsSync(path.join(f, "desk.json")) && fs.readFileSync(path.join(f, "desk.json")).equals(deskA)
+    && fs.existsSync(path.join(f, "store.json")) && fs.readFileSync(path.join(f, "store.json")).equals(storeA)
+    && (!treeA || (fs.existsSync(path.join(f, "store")) && storeTree(f) === treeA));
+  const deskNow = JSON.parse(deskText(UD) || "{}").keys || {};
+  const got = { started: ans.ok, told, toldAgain, aside: !!aside, whose: kept.who === whoA ? "A" : "B", last: kept.last === kept.who ? "B" : "other", ask: kept.ask || "", look: T.get().storeNow ? T.get().storeNow.state : null,
+    bStore: !!bKeys && bKeys.rt !== a.rt, syncing: !!T.get().storeSyncing && T.get().storeSyncing.running(), relayCalls: w.relay.length - startsAt, aGone: !("eAgent" in deskNow),
+    leaked: w.relay.slice(startsAt).some(buf => /Alice/.test(Buffer.from(buf).toString("utf8"))) || hasKeysOf(w.file, a) };
+  const ok = !!a && a.kind === "etiuda-store-key" && got.started && got.told === "start" && !got.toldAgain && got.aside && got.whose === "B" && got.last === "B" && !got.ask && got.look === "on" && got.bStore && got.syncing
+    && got.relayCalls > 0 && got.aGone && !got.leaked;
   return { ok, detail: brief(got) };
 }
 /* (x1u) "USE ANOTHER ACCOUNT" TO ONE THE SERVICE GIVES NO SEAT (review 2026-11-16, finding 11, the test architect's reproduction): A
@@ -1195,10 +1211,9 @@ async function switchUnreachedScene(src) {
     return { ok, detail: brief(got) };
   } finally { globalThis.WebSocket = ws; }
 }
-/* (x4) What the desk needs to ask once is kept, and nothing goes: with B seated, store.json names A's account as the state's, B's as last
-   seated and as owing the answer; B's sign-out deletes nothing of the store's state, its mirror or desk.json but the signed-in account's own
-   name and address (signinNameForget: the next account never shows them); A back, A owes the answer. Was: "deletes nothing of the store's
-   state, its mirror or desk.json", which held while the scene's token named no name and the desk kept no address. */
+/* (x4) What the desk keeps of whose it is: with B seated over A's content, store.json names B's account as the state's and as last seated,
+   and owes no answer; B's sign-out deletes nothing of the store's state, its mirror or desk.json but the signed-in account's own name and
+   address (signinNameForget: the next account never shows them); A back, A starts in turn. */
 const ACCOUNT_OWN_KEYS = ["eAccountName", "eAccountAddress"];
 const deskDiff = (a, b) => {
   let x = null, y = null;
@@ -1215,24 +1230,24 @@ async function recordScene(src) {
   const sync = T.get().storeSyncing, ch = sync && sync.channel();
   if (ch) await ch.idle();
   const heldA = T.signinState().held, whoA = whoOf(heldA.provider, SUB), whoB = whoOf(heldA.provider, "sub-of-another-person");
-  const tree = storeTree(UD), desk = deskText(UD);
   seatAnother(T, w, heldA);
-  await T.storeTurn();
+  await startOf(T, UD);
   const seated = storeJson(UD) || {};
+  const tree = storeTree(UD), desk = deskText(UD);
   T.signinOutNow();
   const deskGone = deskDiff(desk, deskText(UD));
   const out = storeJson(UD) || {}, keptTree = storeTree(UD) === tree, keptDesk = deskGone.every(k => ACCOUNT_OWN_KEYS.includes(k) && !(k in ((JSON.parse(deskText(UD)) || {}).keys || {})));
   T.signinState().held = heldA;
-  T.storeView();
+  await startOf(T, UD);
   const back = storeJson(UD) || {};
   const name = v => (v === whoA ? "A" : v === whoB ? "B" : v ? "other" : "none");
-  const got = { whose: name(seated.who), last: name(seated.last), ask: name(seated.ask), afterOut: out.who === whoA && out.last === whoB && out.ask === whoB,
+  const got = { whose: name(seated.who), last: name(seated.last), ask: name(seated.ask), afterOut: out.who === whoB && out.last === whoB && !out.ask,
     syncState: keptTree ? "as it was" : "changed", desk: keptDesk ? "as it was" : "changed", deskGone: deskGone.join(","), backWhose: name(back.who), backLast: name(back.last), backAsk: name(back.ask) };
-  const ok = got.whose === "A" && got.last === "B" && got.ask === "B" && got.afterOut && keptTree && keptDesk && got.backWhose === "A" && got.backLast === "A" && got.backAsk === "A";
+  const ok = got.whose === "B" && got.last === "B" && got.ask === "none" && got.afterOut && keptTree && keptDesk && got.backWhose === "A" && got.backLast === "A" && got.backAsk === "none";
   return { ok, detail: brief(got) };
 }
 /* (x5) The rule is symmetric: A synced; B is seated and edits the desk; B signs out; A comes back. A was not the account last seated, so
-   A's return is held as B's was: nothing looked at, uploaded or merged, B's edit still on the desk, the desk's sync state as B left it. */
+   A starts from its own account as B did: B's edit goes aside with the rest, A's store is looked at and merged as A's own. */
 async function returnScene(src) {
   const r = await renewScene(src), T = r.shell.T, w = r.world, UD = r.shell.UD;
   const sync = T.get().storeSyncing, ch = sync && sync.channel();
@@ -1240,14 +1255,14 @@ async function returnScene(src) {
   const heldA = T.signinState().held, aFile = w.file;
   T.signinOutNow();
   seatAnother(T, w, heldA);
-  await T.storeTurn();
+  await startOf(T, UD);
   T.patchDesk(JSON.stringify({ eTheme: "dark" }));
   if (T.get().storeSyncTimer) clearTimeout(T.get().storeSyncTimer);
+  const deskB = fs.readFileSync(path.join(UD, "desk.json"));
   T.signinOutNow();
   T.signinState().held = heldA;
   w.file = aFile;
-  const tree = storeTree(UD), relay = w.relay.length;
-  await T.storeTurn();
+  const back = await startOf(T, UD);
   const again = T.get().storeSyncing, c2 = again && again.channel();
   if (c2) await c2.idle();
   T.storeSyncSoon();
@@ -1256,9 +1271,10 @@ async function returnScene(src) {
   let ledger = {};
   try { ledger = JSON.parse(fs.readFileSync(path.join(UD, "store", "sync.json"), "utf8")).ledger || {}; } catch { ledger = {}; }
   const desk = deskText(UD) || "";
-  const got = { look: T.get().storeNow ? T.get().storeNow.state : null, relayCalls: w.relay.length - relay, syncing: !!again && again.running(), mergeSet: timer,
-    syncState: storeTree(UD) === tree ? "as B left it" : "changed", editMerged: !!ledger["k:eTheme"], editOnDesk: /"eTheme":\s*"dark"/.test(desk) };
-  const ok = !got.look && got.relayCalls === 0 && !got.syncing && !timer && got.syncState === "as B left it" && !got.editMerged && got.editOnDesk;
+  const f = back.folder, asideDesk = f && fs.existsSync(path.join(f, "desk.json")) ? fs.readFileSync(path.join(f, "desk.json")) : null;
+  const got = { started: back.ok, look: T.get().storeNow ? T.get().storeNow.state : null, syncing: !!again && again.running(), mergeSet: timer,
+    editAside: !!asideDesk && asideDesk.equals(deskB) && /"eTheme":\s*"dark"/.test(asideDesk.toString("utf8")), editMerged: !!ledger["k:eTheme"], editOnDesk: /"eTheme":\s*"dark"/.test(desk) };
+  const ok = got.started && got.look === "on" && got.syncing && got.editAside && !got.editMerged && !got.editOnDesk;
   return { ok, detail: brief(got) };
 }
 async function sameBackScene(src) {
@@ -1279,71 +1295,30 @@ async function backOf(src, off) {
   if (ch) await ch.idle();
   const aFile = w.file;
   T.signinOutNow();
-  const tree = storeTree(UD);
   seatAnother(T, w, heldA);
-  await T.storeTurn();
+  const b = await startOf(T, UD);
+  const deskB = fs.readFileSync(path.join(UD, "desk.json"));
   T.signinOutNow();
   T.signinState().held = heldA;
   w.file = aFile;
-  const between = storeTree(UD) === tree;
-  await T.storeTurn();
+  const back = await startOf(T, UD);
   const st = storeJson(UD) || {}, view = T.storeView(), n = T.get().storeNow, again = T.get().storeSyncing;
-  return { off: st.off === true, line: view.line, look: n ? n.state : null, between, after: storeTree(UD) === tree, rt: again && again.state().rt === rtA ? "A's" : "other",
-    syncing: !!again && again.running() };
+  const f = back.folder, asideDesk = f && fs.existsSync(path.join(f, "desk.json")) ? fs.readFileSync(path.join(f, "desk.json")) : null;
+  return { bStarted: b.ok, backStarted: back.ok, aside: !!asideDesk && asideDesk.equals(deskB), off: st.off === true, line: view.line, look: n ? n.state : null,
+    rt: again && again.state().rt === rtA ? "A's" : "other", syncing: !!again && again.running() };
 }
 async function backScene(src) {
   const off = await backOf(src, true), on = await backOf(src, false);
-  const ok = off.off && !off.look && off.between && off.after && !on.off && !on.look && on.between && on.after && !on.syncing;
+  /* B's coming took the state, and with it A's switch: A back starts from its own account, on, whichever it had left it. */
+  const ok = [off, on].every(x => x.bStarted && x.backStarted && x.aside && !x.off && x.line === "on" && x.look === "on" && x.rt === "A's" && x.syncing);
   return { ok, detail: brief({ off, on }) };
 }
 
-/* (x6m) "It is mine": lifts the hold, sets who = last = this account and ask = "", runs the look and merge into this account's store,
-   carries the desk's content and ledger there; asked once for this account, symmetric for A coming back. */
-async function answerMineScene(src) {
-  const r = await renewScene(src), T = r.shell.T, w = r.world, UD = r.shell.UD;
-  const catDir = T.storeSyncFolder();
-  fs.mkdirSync(catDir, { recursive: true });
-  fs.writeFileSync(path.join(catDir, "alpha.ec"), "ALPHA_CAT\n");
-  T.patchDesk(JSON.stringify({ eAgent: "Alice", eTheme: "dark" }));
-  const syncA = T.get().storeSyncing;
-  if (syncA) { syncA.merge(); const c = syncA.channel(); if (c) { c.kick(); await c.idle(); } }
-  const heldA = T.signinState().held, aFile = w.file;
-  const whoA = whoOf(heldA.provider, SUB), whoB = whoOf(heldA.provider, "sub-of-another-person");
-  T.signinOutNow();
-  seatAnother(T, w, heldA);
-  const heldB = T.signinState().held;
-  await T.storeTurn();
-  const viewHeld = T.storeView();
-  if (typeof T.storeAnswerNow !== "function") return { ok: false, detail: "no storeAnswerNow" };
-  const ans = await T.storeAnswerNow("mine");
-  if (T.get().storeFlight) await T.get().storeFlight;
-  const syncB = T.get().storeSyncing;
-  if (syncB) { syncB.merge(); const c = syncB.channel(); if (c) { c.kick(); await c.idle(); } }
-  const st = storeJson(UD) || {}, viewAfter = T.storeView(), ledger = syncB ? syncB.state().ledger : {};
-  /* Asked once for B: B out and back is not held. */
-  T.signinOutNow();
-  T.signinState().held = heldB;
-  await T.storeTurn();
-  const bBack = T.storeView(), bBackNow = T.get().storeNow;
-  /* Symmetric: A back is held again. */
-  T.signinOutNow();
-  T.signinState().held = heldA;
-  w.file = aFile;
-  await T.storeTurn();
-  const aBack = T.storeView(), aBackNow = T.get().storeNow;
-  const ok = viewHeld.line === "ask" && viewHeld.askNow === true && !!ans && ans.ok === true
-    && !!ans.view && ans.view.line === "on" && st.who === whoB && st.last === whoB && !st.ask && viewAfter.line === "on" && !viewAfter.askNow
-    && !!ledger["k:eAgent"] && !!ledger["f:alpha.ec"] && bBack.line === "on" && !!bBackNow && bBackNow.state === "on"
-    && aBack.line === "ask" && aBack.askNow === true && !aBackNow;
-  return { ok, detail: brief({ viewHeld: viewHeld.line, ans, who: st.who === whoB, ask: st.ask || "", viewAfter: viewAfter.line, hasAgent: !!ledger["k:eAgent"], hasCat: !!ledger["f:alpha.ec"], bBack: bBack.line, aBack: aBack.line }) };
-}
-
-/* (x6j) "It is mine" from a different account joins that account's store as a computer that has never synced: A synced on this desk,
-   then removed a catalog B's other computer holds under the same name, and holds a kept version; B, seated, answers "mine". B's other
-   computer keeps its catalog through every merge after, the catalog reaches this desk, and nothing of A's ledger or kept list is here. */
+/* (x6j) The earlier account's ledger and kept list never reach the new account's store: A synced on this desk, then removed a catalog B's
+   other computer holds under the same name, and holds a kept version; B, seated, starts from its account by itself. B's other computer
+   keeps its catalog through every merge after, the catalog reaches this desk, and nothing of A's ledger or kept list is here. */
 async function answerMineJoinsScene(src) {
   const r = await renewScene(src), T = r.shell.T, w = r.world;
-  if (typeof T.storeAnswerNow !== "function") return { ok: false, detail: "no storeAnswerNow" };
   const run = async s => { if (!s) return; s.merge(); const c = s.channel(); if (c) { c.kick(); await c.idle(); } };
   const aFile0 = w.file;
   w.file = null;
@@ -1352,8 +1327,7 @@ async function answerMineJoinsScene(src) {
   await Tb.signinRenewNow();
   if (Tb.get().storeFlight) await Tb.get().storeFlight;
   seatAnother(Tb, w, Tb.signinState().held);
-  await Tb.storeAnswerNow("mine");
-  if (Tb.get().storeFlight) await Tb.get().storeFlight;
+  await Tb.storeTurn();
   const bDir = Tb.storeSyncFolder(), notes = "{\"made\":\"on B's other computer\"}";
   fs.mkdirSync(bDir, { recursive: true });
   fs.writeFileSync(path.join(bDir, "notes.ec"), notes);
@@ -1375,9 +1349,7 @@ async function answerMineJoinsScene(src) {
   T.signinOutNow();
   seatAnother(T, w, heldA);
   w.file = bFile;
-  await T.storeTurn();
-  const ans = await T.storeAnswerNow("mine");
-  if (T.get().storeFlight) await T.get().storeFlight;
+  const ans = await startOf(T, r.shell.UD);
   const syncB = T.get().storeSyncing;
   if (syncB && syncB.channel()) await syncB.channel().idle();
   /* B's other computer takes the list that names this desk, so it reads this desk's place. */
@@ -1390,45 +1362,54 @@ async function answerMineJoinsScene(src) {
   return { ok, detail: brief({ aRemoved, ans: ans && ans.ok, keptOnB: onB, reachedHere: here, kept: st.kept.length, line: view.line, entry: st.ledger["f:notes.ec"] ? (st.ledger["f:notes.ec"].h ? "B's" : "removed") : "none" }) };
 }
 
-/* (x6b) The account whose state it is answers "It is mine" after another came, said Not now and went: A turned sync off everywhere
-   with the store/end unanswered, signed out; B, seated, answered Not now and signed out; A back answers mine. A's switch stays off and
-   its store/end stays owed: the row says ending, nothing is looked at, and the next renewal posts the store/end. */
+/* (x6b) The account whose state it is keeps its own switch and owed end when another account's set-aside did not finish: A turned sync off
+   everywhere with the store/end unanswered, signed out; B, seated, could not set the desk aside (a move failed and was put back) and went;
+   A back starts by itself (B's content aside), its switch stays off and its store/end stays owed: the row says ending, nothing is looked
+   at, and the next renewal posts the store/end. */
 async function answerMineOwnScene(src) {
-  const r = await renewScene(src), T = r.shell.T, w = r.world;
-  if (typeof T.storeAnswerNow !== "function") return { ok: false, detail: "no storeAnswerNow" };
+  let failing = false;
+  const fsWrap = real => new Proxy(real, {
+    get(target, prop) {
+      if (prop === "renameSync") return (from, to) => { if (failing && /beta\.ec$/i.test(String(from))) throw new Error("disk full"); return target.renameSync(from, to); };
+      const v = target[prop];
+      return typeof v === "function" ? v.bind(target) : v;
+    }
+  });
+  const r = await renewScene(src, { boot: { fsWrap } }), T = r.shell.T, w = r.world, UD = r.shell.UD;
   const rt = w.file ? JSON.parse(w.file).rt : "";
+  const catDir = T.storeSyncFolder();
+  fs.mkdirSync(catDir, { recursive: true });
+  fs.writeFileSync(path.join(catDir, "beta.ec"), "BETA_OWN\n");
   w.endDown = true;
   await T.storeSetNow("everywhere");
   const before = { off: T.storeState().off === true, owed: !!T.storeState().owed, line: T.storeView().line };
   const heldA = T.signinState().held, mark = w.file;
   T.signinOutNow();
   seatAnother(T, w, heldA);
-  await T.storeTurn();
-  await T.storeAnswerNow("later");
+  failing = true;
+  const b = await startOf(T, UD);
+  failing = false;
+  const asked = T.storeView().line;
   T.signinOutNow();
   T.signinState().held = heldA;
   w.file = mark;
-  await T.storeTurn();
-  const asked = T.storeView().line;
   const relayAt = w.relay.length;
-  const ans = await T.storeAnswerNow("mine");
-  if (T.get().storeFlight) await T.get().storeFlight;
+  const back = await startOf(T, UD);
   const after = { off: T.storeState().off === true, owed: !!T.storeState().owed, line: T.storeView().line, look: T.get().storeNow ? T.get().storeNow.state : null, relayCalls: w.relay.length - relayAt };
   w.endDown = false;
   await T.signinRenewNow();
   await new Promise(a => setTimeout(a, 40));
   const ended = w.ended === rt;
-  const ok = before.off && before.owed && before.line === "ending" && asked === "ask" && !!ans && ans.ok === true
+  const ok = before.off && before.owed && before.line === "ending" && !b.ok && asked === "ask" && back.ok
     && after.off && after.owed && after.line === "ending" && !after.look && after.relayCalls === 0 && ended;
-  return { ok, detail: brief({ before, asked, ans: ans && ans.ok, after, ended }) };
+  return { ok, detail: brief({ before, bStarted: b.ok, asked, backStarted: back.ok, after, ended }) };
 }
 
-/* (x6s) "Start from my account": sets aside desk.json, store.json, userData\store, and own .ec files byte for byte (team folders untouched),
-   removes synced desk keys, drops the old sync instance, and loads this account's own store with none of the set-aside content in any relay call;
-   a second set-aside lands beside the first, with (2), (3) on the same minute. */
+/* (x6s) The set-aside by itself: B's first look sets aside desk.json, store.json, userData\store, and own .ec files byte for byte (team folders
+   untouched), removes synced desk keys, drops the old sync instance, and loads this account's own store with none of the set-aside content
+   in any relay call; A's return does the same beside it, with (2), (3) on the same minute. */
 async function answerStartScene(src) {
   const r = await renewScene(src), T = r.shell.T, w = r.world, UD = r.shell.UD;
-  if (typeof T.storeAnswerNow !== "function") return { ok: false, detail: "no storeAnswerNow" };
   /* Seed B's own pre-existing store from a second computer of B's over the same relay. */
   const aFile0 = w.file;
   w.file = null;
@@ -1438,8 +1419,7 @@ async function answerStartScene(src) {
   await Tb.signinRenewNow();
   if (Tb.get().storeFlight) await Tb.get().storeFlight;
   seatAnother(Tb, w, Tb.signinState().held);
-  await Tb.storeAnswerNow("mine");
-  if (Tb.get().storeFlight) await Tb.get().storeFlight;
+  await Tb.storeTurn();
   const bCatDir = Tb.storeSyncFolder();
   fs.mkdirSync(bCatDir, { recursive: true });
   fs.writeFileSync(path.join(bCatDir, "bob.ec"), "BOB_CATALOG_BYTES\n");
@@ -1463,14 +1443,12 @@ async function answerStartScene(src) {
   T.signinOutNow();
   seatAnother(T, w, heldA);
   w.file = bFile;
-  await T.storeTurn();
   const deskBefore = fs.readFileSync(path.join(UD, "desk.json"));
   const storeBefore = fs.readFileSync(path.join(UD, "store.json"));
   const treeBefore = storeTree(UD);
   const relayFrom = w.relay.length;
 
-  const ans = await T.storeAnswerNow("start");
-  if (T.get().storeFlight) await T.get().storeFlight;
+  const ans = await startOf(T, UD);
   const syncB = T.get().storeSyncing;
   if (syncB) { const c = syncB.channel(); if (c) { c.kick(); await c.idle(); } }
 
@@ -1501,13 +1479,11 @@ async function answerStartScene(src) {
   const teamIgnored = T.storeSyncFolder() === "";
   T.setJoin(null);
 
-  /* Second set-aside beside the first (A returns and answers start), plus deterministic same-minute (2) and (3). */
+  /* Second set-aside beside the first (A returns and starts in turn), plus deterministic same-minute (2) and (3). */
   T.signinOutNow();
   T.signinState().held = heldA;
   w.file = aFile;
-  await T.storeTurn();
-  const ans2 = await T.storeAnswerNow("start");
-  if (T.get().storeFlight) await T.get().storeFlight;
+  const ans2 = await startOf(T, UD);
   const syncA2 = T.get().storeSyncing;
   if (syncA2) { const c = syncA2.channel(); if (c) { c.kick(); await c.idle(); } }
   const fixedAt = new Date(2026, 10, 15, 18, 10).getTime();
@@ -1521,11 +1497,10 @@ async function answerStartScene(src) {
   return { ok, detail: brief({ okAns: ans && ans.ok, asideMatch, byteMatch, leftInCat, agent: deskAfter.eAgent, sampled: deskAfter["e~sampled"], relayLeak, ledgerLeak, teamIgnored, second: ans2 && ans2.folder !== f1, numbering }) };
 }
 
-/* (x6sn) Open case: an account with NO store yet answers "Start from my account": A's content is set aside, B's new store is made
-   with nothing of A's uploaded. */
+/* (x6sn) Open case: an account with NO store yet is seated over A's: A's content is set aside by itself, B's new store is made with nothing
+   of A's uploaded. */
 async function answerStartNewAccountScene(src) {
   const r = await renewScene(src), T = r.shell.T, w = r.world, UD = r.shell.UD;
-  if (typeof T.storeAnswerNow !== "function") return { ok: false, detail: "no storeAnswerNow" };
   const catDir = T.storeSyncFolder();
   fs.mkdirSync(catDir, { recursive: true });
   fs.writeFileSync(path.join(catDir, "alpha.ec"), "ALPHA_ONLY\n");
@@ -1536,9 +1511,7 @@ async function answerStartNewAccountScene(src) {
   T.signinOutNow();
   seatAnother(T, w, heldA);
   w.file = null;
-  await T.storeTurn();
-  const ans = await T.storeAnswerNow("start");
-  if (T.get().storeFlight) await T.get().storeFlight;
+  const ans = await startOf(T, UD);
   const syncB = T.get().storeSyncing;
   if (syncB) { const c = syncB.channel(); if (c) { c.kick(); await c.idle(); } }
   const ledger = syncB ? syncB.state().ledger : { leaked: true };
@@ -1549,7 +1522,7 @@ async function answerStartNewAccountScene(src) {
   return { ok, detail: brief({ okAns: ans && ans.ok, newStore: !!bStore, ledgerKeys: Object.keys(ledger), deskKeys: Object.keys(deskAfter) }) };
 }
 
-/* (z2c) START TAKES THE LOADED CATALOG ASIDE TOO: the catalog loaded on A's desk, and the catalogs kept on it that no folder file holds,
+/* (z2c) THE SET-ASIDE TAKES THE LOADED CATALOG ASIDE TOO: the catalog loaded on A's desk, and the catalogs kept on it that no folder file holds,
    are in the set-aside folder's desk.json, gone from the desk's own, and the page is told they went; nothing of them reaches B's store. */
 async function answerStartCatalogScene(src) {
   const r = await renewScene(src), T = r.shell.T, w = r.world, UD = r.shell.UD;
@@ -1561,9 +1534,7 @@ async function answerStartCatalogScene(src) {
   const heldA = T.signinState().held;
   T.signinOutNow();
   seatAnother(T, w, heldA);
-  await T.storeTurn();
-  const ans = await T.storeAnswerNow("start");
-  if (T.get().storeFlight) await T.get().storeFlight;
+  const ans = await startOf(T, UD);
   const syncB = T.get().storeSyncing;
   if (syncB) { const c = syncB.channel(); if (c) { c.kick(); await c.idle(); } }
   const deskAfter = JSON.parse(fs.readFileSync(path.join(UD, "desk.json"), "utf8")).keys || {};
@@ -1578,11 +1549,10 @@ async function answerStartCatalogScene(src) {
     keptOnDesk: "eKeptCatalogs" in deskAfter, keptAside: aside.eKeptCatalogs === keptCats, keptGone }) };
 }
 
-/* (z2r) START FROM MY ACCOUNT TAKES THE FLOORS ASIDE: the revisions this desk was handed under a signing key, which refuse an older edition
-   of the same catalog (belowCatalogRev reads catalogRevSlot alone), go aside with the desk under Start, kept in the set-aside desk.json,
-   so the next account's own edition is not refused; a floor under a team lead's pinned key is the team's and stays; It is mine keeps
-   them all. */
-async function floorsScene(src, choice) {
+/* (z2r) THE SET-ASIDE TAKES THE FLOORS ASIDE: the revisions this desk was handed under a signing key, which refuse an older edition
+   of the same catalog (belowCatalogRev reads catalogRevSlot alone), go aside with the desk, kept in the set-aside desk.json,
+   so the next account's own edition is not refused; a floor under a team lead's pinned key is the team's and stays. */
+async function floorsScene(src) {
   const r = await renewScene(src), T = r.shell.T, w = r.world, UD = r.shell.UD;
   const own = "a".repeat(64), lead = "b".repeat(64);
   T.get().teamPins["t-floors"] = { keyId: "lead-key", public: lead };
@@ -1591,45 +1561,20 @@ async function floorsScene(src, choice) {
   const heldA = T.signinState().held;
   T.signinOutNow();
   seatAnother(T, w, heldA);
-  await T.storeTurn();
-  const ans = await T.storeAnswerNow(choice);
-  if (T.get().storeFlight) await T.get().storeFlight;
+  const ans = await startOf(T, UD);
   const floorOf = f => { try { const d = JSON.parse(fs.readFileSync(f, "utf8")); return d.catalogRevs && d.catalogRevs["a-floor"] ? d.catalogRevs["a-floor"] : {}; } catch { return null; } };
   return { ans, ownNow: T.catalogRevSlot("a-floor", own), leadNow: T.catalogRevSlot("a-floor", lead), disk: floorOf(path.join(UD, "desk.json")),
     aside: ans && ans.folder ? floorOf(path.join(ans.folder, "desk.json")) : null };
 }
 async function answerStartFloorsScene(src) {
-  const st = await floorsScene(src, "start"), mine = await floorsScene(src, "mine");
+  const st = await floorsScene(src);
   const ok = !!st.ans && st.ans.ok === true && st.ownNow === 0 && st.leadNow === 4 && !!st.disk && st.disk["a".repeat(64)] === undefined && st.disk["b".repeat(64)] === 4
-    && !!st.aside && st.aside["a".repeat(64)] === 7 && !!mine.ans && mine.ans.ok === true && mine.ownNow === 7 && mine.leadNow === 4;
-  return { ok, detail: brief({ start: { ok: st.ans && st.ans.ok, own: st.ownNow, lead: st.leadNow, disk: st.disk, aside: st.aside }, mine: { ok: mine.ans && mine.ans.ok, own: mine.ownNow, lead: mine.leadNow } }) };
+    && !!st.aside && st.aside["a".repeat(64)] === 7;
+  return { ok, detail: brief({ start: { ok: st.ans && st.ans.ok, own: st.ownNow, lead: st.leadNow, disk: st.disk, aside: st.aside } }) };
 }
 
-/* (x6n) "Not now": nothing changes, the hold stays, askNow becomes false in this run, and a fresh run asks again. */
-async function answerNotNowScene(src) {
-  const r = await renewScene(src), T = r.shell.T, w = r.world, UD = r.shell.UD;
-  if (typeof T.storeAnswerNow !== "function") return { ok: false, detail: "no storeAnswerNow" };
-  const syncA = T.get().storeSyncing;
-  if (syncA) { const c = syncA.channel(); if (c) await c.idle(); }
-  const heldA = T.signinState().held;
-  T.signinOutNow();
-  seatAnother(T, w, heldA);
-  await T.storeTurn();
-  const storeBefore = fs.readFileSync(path.join(UD, "store.json"), "utf8");
-  const treeBefore = storeTree(UD), relayBefore = w.relay.length;
-  const before = T.storeView();
-  const ans = await T.storeAnswerNow("later");
-  const after = T.storeView();
-  const nextRun = boot(src, { ud: UD, world: w, lab: { service: STAGING, clientIds: { microsoft: MS_CLIENT }, root: rawPub(LAB_ROOT.publicKey) } });
-  seatAnother(nextRun.T, w, heldA);
-  const fresh = nextRun.T.storeView();
-  const ok = before.line === "ask" && before.askNow === true && !!ans && ans.ok === true && after.line === "ask" && after.askNow === false
-    && fs.readFileSync(path.join(UD, "store.json"), "utf8") === storeBefore && storeTree(UD) === treeBefore
-    && w.relay.length === relayBefore && !T.get().storeNow && fresh.line === "ask" && fresh.askNow === true;
-  return { ok, detail: brief({ before, ans, after, fresh }) };
-}
-
-/* (x6f) Failure halfway during set-aside puts back everything moved, removes the half-made folder, leaves the hold and says so. */
+/* (x6f) Failure halfway during the set-aside puts back everything moved, removes the half-made folder, leaves the desk held (nothing
+   syncs; the next look tries again) and says so. */
 async function answerStartRollbackScene(src) {
   let failOnBeta = false;
   const fsWrap = real => new Proxy(real, {
@@ -1645,7 +1590,6 @@ async function answerStartRollbackScene(src) {
     }
   });
   const r = await renewScene(src, { boot: { fsWrap } }), T = r.shell.T, w = r.world, UD = r.shell.UD;
-  if (typeof T.storeAnswerNow !== "function") return { ok: false, detail: "no storeAnswerNow" };
   const catDir = T.storeSyncFolder();
   fs.mkdirSync(catDir, { recursive: true });
   const aBytes = Buffer.from("ALPHA_KEEP\n"), bBytes = Buffer.from("BETA_KEEP\n");
@@ -1657,63 +1601,68 @@ async function answerStartRollbackScene(src) {
   const heldA = T.signinState().held;
   T.signinOutNow();
   seatAnother(T, w, heldA);
-  await T.storeTurn();
   const deskBefore = fs.readFileSync(path.join(UD, "desk.json"));
   const storeBefore = fs.readFileSync(path.join(UD, "store.json"));
   const treeBefore = storeTree(UD);
   failOnBeta = true;
-  const ans = await T.storeAnswerNow("start");
+  const ans = await startOf(T, UD);
   failOnBeta = false;
   const asideDir = path.join(UD, "Set aside");
   const leftovers = fs.existsSync(asideDir) ? fs.readdirSync(asideDir) : [];
   const view = T.storeView();
-  const ok = !!ans && ans.ok === false && storeTree(UD) === treeBefore
+  /* The failed try leaves the desk held: store.json differs from what it was by the two names that say so. */
+  const exAsk = t => { const j = JSON.parse(t); delete j.ask; delete j.last; return JSON.stringify(j); };
+  const held = !!ans && ans.ok === false && storeTree(UD) === treeBefore
     && fs.readFileSync(path.join(catDir, "alpha.ec")).equals(aBytes) && fs.readFileSync(path.join(catDir, "beta.ec")).equals(bBytes)
-    && fs.readFileSync(path.join(UD, "desk.json")).equals(deskBefore) && fs.readFileSync(path.join(UD, "store.json")).equals(storeBefore)
-    && leftovers.length === 0 && view.line === "ask" && r.shell.said.some(l => /set aside|aside/i.test(l));
-  return { ok, detail: brief({ ans, treeOk: storeTree(UD) === treeBefore, leftovers, line: view.line, said: r.shell.said.slice(-2) }) };
+    && fs.readFileSync(path.join(UD, "desk.json")).equals(deskBefore) && exAsk(fs.readFileSync(path.join(UD, "store.json"), "utf8")) === exAsk(storeBefore.toString("utf8"))
+    && leftovers.length === 0 && view.line === "ask" && r.shell.said.some(l => /set aside|aside/i.test(l)) && !T.get().storeAsideSay;
+  /* Held, the desk names B as the account last seated and owing its start, and a change on it sets no merge going. */
+  const whoB = whoOf(heldA.provider, "sub-of-another-person"), st1 = storeJson(UD) || {};
+  T.patchDesk(JSON.stringify({ eTheme: "dark" }));
+  const merging = !!T.get().storeSyncTimer;
+  if (T.get().storeSyncTimer) clearTimeout(T.get().storeSyncTimer);
+  const named = st1.ask === whoB && st1.last === whoB && !merging;
+  /* The next look tries again, and where the move now succeeds the desk starts from this account. */
+  const again = await startOf(T, UD);
+  const ok = held && named && again.ok === true && !fs.existsSync(path.join(catDir, "alpha.ec")) && T.storeView().line === "on";
+  return { ok, detail: brief({ ans, held, named, again: again.ok, treeOk: storeTree(UD) === treeBefore, leftovers, line: view.line, said: r.shell.said.slice(-2) }) };
 }
 
-/* (x6w) After an answer lifts the hold, A's keys, leave, owed end and folder token still never reach B. */
+/* (x6w) After the set-aside, A's keys, leave, owed end and folder token still never reach B. */
 async function answerNeighboursScene(src) {
-  if (typeof boot(src).T.storeAnswerNow !== "function") return { ok: false, detail: "no storeAnswerNow" };
-  /* Leave owed by A, then B seated and answers mine -> B's folder never gets A's keys. */
+  /* Leave owed by A, then B seated and set aside by itself -> B's folder never gets A's keys. */
   const rLeave = await renewScene(src), Tl = rLeave.shell.T, wl = rLeave.world;
   const aLeave = wl.file ? JSON.parse(wl.file) : null;
   wl.relayDown = true; await Tl.storeSetNow("here"); wl.relayDown = false;
   seatAnother(Tl, wl, Tl.signinState().held);
-  await Tl.storeAnswerNow("mine");
-  if (Tl.get().storeFlight) await Tl.get().storeFlight;
+  await Tl.storeTurn();
   await Tl.storeLeaveNow(null);
   const leaveLeaked = hasKeysOf(wl.file, aLeave);
 
-  /* store/end owed by A, then B seated and answers mine -> B's renewal never posts A's store/end. */
+  /* store/end owed by A, then B seated and set aside by itself -> B's renewal never posts A's store/end. */
   const rOwed = await renewScene(src), To = rOwed.shell.T, wo = rOwed.world;
   wo.endDown = true; await To.storeSetNow("everywhere"); wo.endDown = false;
   const endsBefore = endsPosted(wo);
   seatAnother(To, wo, To.signinState().held);
-  await To.storeAnswerNow("mine");
-  if (To.get().storeFlight) await To.get().storeFlight;
+  await To.storeTurn();
   await To.signinRenewNow();
   await new Promise(x => setTimeout(x, 40));
   const endLeaked = endsPosted(wo) > endsBefore;
 
-  /* A's folder access token in memory -> B seated and answers start -> B's look asks its own token, never A's. */
+  /* A's folder access token in memory -> B seated and set aside by itself -> B's look asks its own token, never A's. */
   const rTok = await renewScene(src), Tt = rTok.shell.T, wt = rTok.world;
   const oldTok = wt.access, heldA = Tt.signinState().held;
   wt.access = "b-own-folder-token";
   const graphFrom = wt.graph.length;
   seatAnother(Tt, wt, heldA);
-  await Tt.storeAnswerNow("start");
-  if (Tt.get().storeFlight) await Tt.get().storeFlight;
+  await Tt.storeTurn();
   const usedOldTok = wt.graph.slice(graphFrom).some(g => g.indexOf("Bearer " + oldTok) >= 0);
 
-  /* B's own org refusal recorded while held is kept when B answers, while A's org refusal never leaks to B. */
+  /* B's own org refusal, recorded as B is seated, is kept, while A's org refusal never leaks to B. */
   const rOrg = await renewScene(src), To2 = rOrg.shell.T, wo2 = rOrg.world;
   seatAnother(To2, wo2, To2.signinState().held);
   To2.storeTokenTake({ provider: "microsoft", token: "", until: 0, why: "org" });
-  await To2.storeAnswerNow("mine");
-  if (To2.get().storeFlight) await To2.get().storeFlight;
+  await To2.storeTurn();
   const orgKept = To2.storeView().why === "consent";
 
   const ok = !leaveLeaked && !endLeaked && !usedOldTok && orgKept;
@@ -2200,9 +2149,8 @@ async function noOfferHandlersScene(src) {
   T.signinOutNow();
   seatAnother(T, w, heldA);
   T.signinState().held.storeOffer = false;
-  await T.storeTurn();
   const deskBefore = fs.readFileSync(path.join(UD, "desk.json"), "utf8");
-  const ans = await T.storeAnswerNow("start");
+  const ans = await startOf(T, UD);
   const aside = fs.existsSync(path.join(UD, "Set aside"));
   const kept = fs.existsSync(path.join(dir, "kept.ec")), deskSame = fs.readFileSync(path.join(UD, "desk.json"), "utf8") === deskBefore;
   const ok = !!ans && ans.ok === false && !aside && kept && deskSame && storeSame;
@@ -2397,8 +2345,8 @@ async function overAnotherScene(src) {
   const from = w.graph.length;
   await T.storeTurn();
   const n = T.get().storeNow, usedA = w.graph.slice(from).filter(g => g.endsWith("Bearer " + tokA)).length;
-  /* Held since the desk's content is A's (x1d): B makes no look, and A's token is asked with nowhere. */
-  const ok = !!tokA && !!onA && onA.state === "on" && !n && usedA === 0;
+  /* A's content set aside (x1d): B's look is its own, and A's token is asked with nowhere. */
+  const ok = !!tokA && !!onA && onA.state === "on" && !!n && n.state === "on" && usedA === 0;
   return { ok, detail: brief({ firstOn: onA && onA.state, look: n && n.state + "/" + n.why, folderAskedWithA: usedA }) };
 }
 /* (g1b) THE CONSENT WINDOW IS A SIGN-IN IN PROGRESS: while the switch's own request waits on the browser, the page is told the desk is
@@ -2705,11 +2653,11 @@ async function roomRestartScene(src) {
   r3.T.patchDesk(JSON.stringify({ eAgent: "c".repeat(160 * 1024) }));
   await settle(r3.T.get().storeSyncing);
   const fullForOther = r3.T.storeView().line;
+  /* The earlier starts of this profile are gone, as a quit leaves them: their syncs hold the folder the set-aside moves. */
+  for (const x of [T, r2.T]) { const sy = x.get().storeSyncing; if (sy) { const ch = sy.channel(); sy.stop(); if (ch) await ch.stop().catch(() => {}); } }
   seatAnother(r3.T, w, heldA);
   await r3.T.storeTurn();
-  const otherHeld = r3.T.storeView().line;
-  await r3.T.storeAnswerNow("mine");
-  if (r3.T.get().storeFlight) await r3.T.get().storeFlight;
+  const otherStarted = r3.T.get().storeAsideSay === "start";
   const afterMine = r3.T.storeView().line;
   const mineCleared = (storeJson(UD) || {}).full !== true;
 
@@ -2738,14 +2686,13 @@ async function roomRestartScene(src) {
   if (corrupt.T.get().storeFlight) await corrupt.T.get().storeFlight;
   const corruptLine = corrupt.T.storeView().line;
 
-  /* Start from my account also clears full, and mismatched who in store.json never inherits full. */
+  /* The set-aside also clears full, and mismatched who in store.json never inherits full. */
   const wStart = worldOf({ limits: { teamMax: 64 * 1024 } });
   const rStart = boot(src, { world: wStart, held: true, store: { who: "b".repeat(32), last: "b".repeat(32), full: true }, lab: labOf() });
   rStart.T.branchIdentity(true);
   await rStart.T.signinRenewNow();
-  const startHeld = rStart.T.storeView().line;
-  await rStart.T.storeAnswerNow("start");
   if (rStart.T.get().storeFlight) await rStart.T.get().storeFlight;
+  const startHeld = rStart.T.get().storeAsideSay;
   const afterStart = rStart.T.storeView().line;
 
   const mismatched = boot(src, { world: worldOf(), held: true, store: { full: true }, lab: labOf() });
@@ -2756,10 +2703,10 @@ async function roomRestartScene(src) {
 
   const ok = firstFull === "full" && afterRestart === "full" && afterTaken === "on" && afterTakenRestart === "on"
     && fullAgain === "full" && outCleared && afterSignout === "on"
-    && fullForOther === "full" && otherHeld === "ask" && afterMine === "on" && mineCleared
+    && fullForOther === "full" && otherStarted && afterMine === "on" && mineCleared
     && unreadableLine === "on" && corruptLine === "on"
-    && startHeld === "ask" && afterStart === "on" && mismatchedLine === "on";
-  return { ok, detail: brief({ firstFull, afterRestart, afterTaken, afterTakenRestart, fullAgain, outCleared, afterSignout, fullForOther, otherHeld, afterMine, mineCleared, unreadableLine, corruptLine, startHeld, afterStart, mismatchedLine }) };
+    && startHeld === "start" && afterStart === "on" && mismatchedLine === "on";
+  return { ok, detail: brief({ firstFull, afterRestart, afterTaken, afterTakenRestart, fullAgain, outCleared, afterSignout, fullForOther, otherStarted, afterMine, mineCleared, unreadableLine, corruptLine, startHeld, afterStart, mismatchedLine }) };
 }
 async function openSetAsideScene(src) {
   const r = await renewScene(src), T = r.shell.T, w = r.world, UD = r.shell.UD;
@@ -2773,8 +2720,7 @@ async function openSetAsideScene(src) {
   const heldA = T.signinState().held;
   T.signinOutNow();
   seatAnother(T, w, heldA);
-  await T.storeTurn();
-  const a1 = await T.storeAnswerNow("start");
+  const a1 = await startOf(T, UD);
   const f1 = a1 && a1.folder ? a1.folder : "";
   const r1 = await open(e);
   const p1 = r.shell.openedPaths.slice();
@@ -2786,8 +2732,7 @@ async function openSetAsideScene(src) {
 
   T.signinOutNow();
   T.signinState().held = heldA;
-  await T.storeTurn();
-  const a2 = await T.storeAnswerNow("start");
+  const a2 = await startOf(T, UD);
   const f2 = a2 && a2.folder ? a2.folder : "";
   const root = path.join(UD, "Set aside");
   const r2 = await open(e);
@@ -2834,7 +2779,6 @@ async function answerStartBusyRenameScene(src) {
     }
   });
   const r = await renewScene(src, { boot: { fsWrap } }), T = r.shell.T, w = r.world, UD = r.shell.UD;
-  if (typeof T.storeAnswerNow !== "function") return { ok: false, detail: "no storeAnswerNow" };
   const catDir = T.storeSyncFolder();
   fs.mkdirSync(catDir, { recursive: true });
   const aBytes = Buffer.from("ALPHA_BUSY_KEEP\n");
@@ -2844,13 +2788,12 @@ async function answerStartBusyRenameScene(src) {
   const heldA = T.signinState().held;
   T.signinOutNow();
   seatAnother(T, w, heldA);
-  await T.storeTurn();
   busyOn = true;
-  const ans = await T.storeAnswerNow("start");
+  const ans = await startOf(T, UD);
   busyOn = false;
   const f1 = ans && ans.folder ? ans.folder : "";
   const alphaMoved = f1 && fs.existsSync(path.join(f1, "alpha.ec")) && fs.readFileSync(path.join(f1, "alpha.ec")).equals(aBytes);
-  const storeMoved = f1 && fs.existsSync(path.join(f1, "store")) && !fs.existsSync(path.join(UD, "store"));
+  const storeMoved = f1 && fs.existsSync(path.join(f1, "store"));
   const ok = !!ans && ans.ok === true && attempts.store === 2 && attempts.alpha === 2 && !!alphaMoved && !!storeMoved;
   return { ok, detail: brief({ okAns: ans && ans.ok, attempts, alphaMoved: !!alphaMoved, storeMoved: !!storeMoved }) };
 }
@@ -2874,7 +2817,6 @@ async function keptOf(src, failBack) {
     }
   });
   const r = await renewScene(src, { boot: { fsWrap } }), T = r.shell.T, w = r.world, UD = r.shell.UD;
-  if (typeof T.storeAnswerNow !== "function") return { why: "no storeAnswerNow" };
   const catDir = T.storeSyncFolder();
   fs.mkdirSync(catDir, { recursive: true });
   const aBytes = Buffer.from("ALPHA_KEPT_WHOLE\n"), bBytes = Buffer.from("BETA_KEPT_WHOLE\n");
@@ -2885,17 +2827,16 @@ async function keptOf(src, failBack) {
   const heldA = T.signinState().held;
   T.signinOutNow();
   seatAnother(T, w, heldA);
-  await T.storeTurn();
   const treeBefore = storeTree(UD);
   failing = true;
-  const ans = await T.storeAnswerNow("start");
+  const ans = await startOf(T, UD);
   failing = false;
   const root = path.join(UD, "Set aside"), dirs = fs.existsSync(root) ? fs.readdirSync(root) : [];
   const f = ans && typeof ans.folder === "string" ? ans.folder : "";
   const read = p => (p && fs.existsSync(p) ? fs.readFileSync(p) : null);
   const opened = await r.shell.ipc.handle["etiuda:open-set-aside"]({ senderFrame: { parent: null, url: "file:///desk/engine/etiuda.html" } });
   const alphaAside = read(f && path.join(f, "alpha.ec")), alphaHome = read(path.join(catDir, "alpha.ec")), betaHome = read(path.join(catDir, "beta.ec"));
-  return { kept: !!ans && ans.ok === false && ans.kept === true, under: !!f && path.dirname(f) === root && fs.existsSync(f), dirs: dirs.length,
+  return { kept: ans.ok === false && ans.kept === true, under: !!f && path.dirname(f) === root && fs.existsSync(f), dirs: dirs.length,
     treeBefore: treeBefore !== "", storeHome: storeTree(UD) === treeBefore ? "whole" : storeTree(UD) === "" ? "none" : "changed",
     storeAside: f && treeBefore && storeTree(f) === treeBefore ? "whole" : "no",
     alphaAside: alphaAside ? alphaAside.equals(aBytes) : null, alphaHome: alphaHome ? alphaHome.equals(aBytes) : null, betaHome: betaHome ? betaHome.equals(bBytes) : null,
@@ -2918,21 +2859,18 @@ async function answerStartKeptScene(src) {
    because more than one dated folder under Set aside must keep every folder one click away without ever opening a hand-made one.) */
 async function openAfterRestartScene(src) {
   const r = await renewScene(src), T = r.shell.T, w = r.world, UD = r.shell.UD;
-  if (typeof T.storeAnswerNow !== "function") return { ok: false, detail: "no storeAnswerNow" };
   const e = { senderFrame: { parent: null, url: "file:///desk/engine/etiuda.html" } };
   const restart = async () => { const s = boot(src, { ud: UD, world: w, lab: labOf() }); const got = await s.ipc.handle["etiuda:open-set-aside"](e); return { got, paths: s.openedPaths.slice(), aside: s.T.storeState().aside }; };
   const heldA = T.signinState().held;
   T.signinOutNow();
   seatAnother(T, w, heldA);
-  await T.storeTurn();
-  const a1 = await T.storeAnswerNow("start");
+  const a1 = await startOf(T, UD);
   if (T.get().storeSyncTimer) clearTimeout(T.get().storeSyncTimer);
   const f1 = a1 && a1.folder ? a1.folder : "";
   const onlyOne = await restart();
   T.signinOutNow();
   T.signinState().held = heldA;
-  await T.storeTurn();
-  const a2 = await T.storeAnswerNow("start");
+  const a2 = await startOf(T, UD);
   if (T.get().storeSyncTimer) clearTimeout(T.get().storeSyncTimer);
   const f2 = a2 && a2.folder ? a2.folder : "", root = path.join(UD, "Set aside");
   const decoy = path.join(root, "2099-12-31 23.59");
@@ -3005,7 +2943,6 @@ async function openManySetAsidesScene(src) {
     }
   });
   const r = await renewScene(src, { boot: { fsWrap } }), T = r.shell.T, w = r.world, UD = r.shell.UD;
-  if (typeof T.storeAnswerNow !== "function") return { ok: false, detail: "no storeAnswerNow" };
   const e = { senderFrame: { parent: null, url: "file:///desk/engine/etiuda.html" } };
   const open = r.shell.ipc.handle["etiuda:open-set-aside"];
   const catDir = T.storeSyncFolder();
@@ -3017,14 +2954,13 @@ async function openManySetAsidesScene(src) {
   const heldA = T.signinState().held;
   T.signinOutNow();
   seatAnother(T, w, heldA);
-  await T.storeTurn();
   failing = true;
-  const a1 = await T.storeAnswerNow("start");
+  const a1 = await startOf(T, UD);
   failing = false;
   const f1 = a1 && a1.folder ? a1.folder : "";
   const afterKept = await open(e);
   const pAfterKept = r.shell.openedPaths.slice(-1)[0] || "";
-  const a2 = await T.storeAnswerNow("start");
+  const a2 = await startOf(T, UD);
   if (T.get().storeSyncTimer) clearTimeout(T.get().storeSyncTimer);
   const f2 = a2 && a2.folder ? a2.folder : "", root = path.join(UD, "Set aside");
   const twoNow = await open(e);
@@ -3039,8 +2975,7 @@ async function openManySetAsidesScene(src) {
   const heldC = Tc.signinState().held;
   Tc.signinOutNow();
   seatAnother(Tc, wc, heldC);
-  await Tc.storeTurn();
-  const ac = await Tc.storeAnswerNow("start");
+  const ac = await startOf(Tc, UDc);
   if (Tc.get().storeSyncTimer) clearTimeout(Tc.get().storeSyncTimer);
   const fc = ac && ac.folder ? ac.folder : "", rootC = path.join(UDc, "Set aside");
   const oneControlNow = await rc.shell.ipc.handle["etiuda:open-set-aside"](e);
@@ -3452,29 +3387,26 @@ const LEGS = [
   ["f8", folderSlowScene, "a folder step slower than eight seconds still sends the window on for the folder, lands its page and opens the store"],
   ["fa1", refusedAccountScene, "a second Google sign-in as another account whose seat is refused leaves this computer signed out, holding no folder token, neither the left account's nor the refused one's"],
   ["fa2", overAnotherScene, "an account seated straight over another, with no folder step of its own, is never handed the other's folder token: its look asks its own"],
-  ["w1", s => anotherScene(s, "look", true), "person A synced and signed out, which leaves no store keys here; person B seated on the same profile with an empty folder: B's look writes nothing of A's K or S into B's folder, and makes no store of B's while the desk's content is A's (x1)"],
+  ["w1", s => anotherScene(s, "look", true), "person A synced and signed out, which leaves no store keys here; person B seated on the same profile with an empty folder: B's look writes nothing of A's K or S into B's folder, and makes B's own store once A's content is set aside (x1)"],
   ["w1d", s => anotherScene(s, "look", false), "the same where B signs in straight over A's sign-in"],
   ["w2", s => anotherScene(s, "leave", false), "a This computer A left owed is not written into B's folder with A's keys"],
   ["w3", s => anotherScene(s, "owed", false), "a store/end A left owed is not posted while B is seated"],
   ["w4", lookOutScene, "a look of A's still out when B is seated seals nothing here for B and writes nothing more to the folder"],
   ["s5", switchMidLookScene, "the switch turned off while a look is out: once answered the look keeps no key, calls the relay no more, leaves the folder's list without this desk, starts no sync and the row says Off; turned off and on again, On starts a look of its own, which turns the store on"],
-  ["x1", s => heldScene(s, true), "A synced and signed out; B seated on the same profile: nothing is looked at, uploaded or merged for B (no relay call, no store in B's folder, the sync stopped, no merge set going), and the desk's sync state, mirror and desk.json stay as they were, the store state A's"],
+  ["x1", s => heldScene(s, true), "A synced and signed out; B seated on the same profile: B's first look sets A's content aside by itself (desk.json, store.json and the store's state byte for byte in a dated folder) and B starts from its own account: its own store made, the page told once, nothing of A's content or keys in any relay call or in B's folder, A's keys gone from the desk"],
   ["x1d", s => heldScene(s, false), "the same where B signs in straight over A"],
   ["x1u", switchUnseatedScene, "review 11: A synced on two computers; on one, B signs in through the shell's own handler and the service gives B no seat: with nothing reading the sync row and only the channels' own cycles running, that computer's sync is stopped and A's keys gone from store.json, and nothing crosses either way"],
   ["x1n", switchUnreachedScene, "Claude alpha's decision: A synced on two computers; B signs in on one while the licence service cannot be reached: no switch, A held with its certificate, no signout owed, no signin/desk for B, A's keys and sync whole, and A's sync still crosses both ways by the channels' own cycles"],
-  ["x4", recordScene, "with B seated over A's content store.json names A's account as the state's and B's as last seated and owing the answer, what a later build needs to ask once; B's sign-out deletes nothing of the store's state, mirror or desk.json but the signed-in account's own name and address (was: nothing of desk.json); A back, A owes the answer in turn"],
-  ["x5", returnScene, "A synced; B seated edits the desk and signs out; A back is not the account last seated, so it is held too: no look, no relay call, no merge, B's edit still on the desk and in no store, the sync state as B left it"],
+  ["x4", recordScene, "with B seated over A's content store.json names B's account as the state's and as last seated, owing no answer; B's sign-out deletes nothing of the store's state, mirror or desk.json but the signed-in account's own name and address; A back starts in turn, and is the state's"],
+  ["x5", returnScene, "A synced; B seated edits the desk and signs out; A back is not the account last seated, so it starts from its own account as B did: B's edit is set aside with the rest, A's store is looked at and merged as A's own"],
   ["x2", sameBackScene, "the ordinary case: the same account signed out and back finds its store on, the same store, its sync running, nothing asked"],
-  ["x3", backScene, "A turned sync off here, signed out; B came and went; A back finds its own switch as it left it, and, not the account last seated, is held as B was: no look, the sync stopped, the desk's sync state as A left it"],
-  /* x6m, before the answer's own view was asked: "It is mine lifts the hold, sets who = last = this account, clears ask, merges the desk into this account's store, asks once, and holds the earlier account coming back" */
-  ["x6m", answerMineScene, "It is mine lifts the hold, sets who = last = this account, clears ask, merges the desk into this account's store, asks once, and holds the earlier account coming back; the answer's own view is the look's (on), so the page's Syncing now says what the look found"],
-  ["x6j", answerMineJoinsScene, "It is mine from a different account joins its store as a computer that has never synced: a catalog the earlier account removed here stays on the new account's other computer and reaches this desk, and the earlier account's kept versions are gone from the row"],
-  ["x6b", answerMineOwnScene, "the account whose state it is answers It is mine after another account said Not now: its switch stays off and its store/end owed, the row says ending, nothing is looked at, and the next renewal posts the store/end"],
-  ["x6s", answerStartScene, "Start from my account sets aside desk.json, store.json, userData/store and own .ec files byte for byte (team folders untouched), clears synced desk keys, uploads none of it, loads this account's own store, and puts a second set-aside beside the first"],
-  ["x6sn", answerStartNewAccountScene, "Start from my account for an account with no store yet sets A's content aside and makes B's store empty with nothing of A's uploaded"],
-  ["x6n", answerNotNowScene, "Not now leaves store.json and the hold unchanged, suppresses auto-ask in this run, and asks again on a new run"],
-  ["x6f", answerStartRollbackScene, "a failure halfway during set-aside puts back everything moved, leaves no half-made folder, keeps the hold and says so"],
-  ["x6w", answerNeighboursScene, "after an answer lifts the hold, A's keys, owed leave, owed store/end and folder token still never reach B"],
+  ["x3", backScene, "A turned sync off here, signed out; B came (B took the state with the switch) and went; A back starts from its own account, on, its own store, B's content set aside"],
+  ["x6j", answerMineJoinsScene, "the earlier account's ledger and kept list never reach the new account's store: a catalog A removed that B's other computer holds stays there through every merge, reaches this desk, and no kept version of A's is here"],
+  ["x6b", answerMineOwnScene, "the account whose state it is keeps its own switch and owed store/end when another account's set-aside did not finish: A's return starts by itself, its switch stays off, the row says ending, nothing is looked at, and the next renewal posts the store/end"],
+  ["x6s", answerStartScene, "a second account's first look sets aside desk.json, store.json, userData/store and own .ec files byte for byte (team folders untouched), clears synced desk keys, uploads none of it, loads this account's own store, and A's return puts a second set-aside beside the first"],
+  ["x6sn", answerStartNewAccountScene, "a second account with no store yet: A's content is set aside and B's store is made empty with nothing of A's uploaded"],
+  ["x6f", answerStartRollbackScene, "a failure halfway during set-aside puts back everything moved, leaves no half-made folder, keeps the desk held and says so; the next look tries again and, the move now succeeding, starts from this account"],
+  ["x6w", answerNeighboursScene, "after the set-aside, A's keys, owed leave, owed store/end and folder token still never reach B"],
   ["x6o", openSetAsideScene, "opening the set-aside folder uses its no-arg IPC channel, opens the dated folder when one exists and Set aside itself when two do, refuses page args, and opens/creates nothing when gone"],
   ["x6p", answerStartBusyRenameScene, "set-aside moves whose first rename fails busy retry via renamePatiently and succeed"],
   ["x6k", answerStartKeptScene, "a set-aside whose later step fails and whose move back of the catalog, or of the store folder, fails keeps that whole in the set-aside folder, which stays, the log names it, the answer carries it and the button opens it; where every move back succeeds the folder goes"],
@@ -3482,8 +3414,8 @@ const LEGS = [
   ["x6l", asideLinkScene, "a link under Set aside bearing the name store.json keeps is never opened as the set-aside folder: Open this folder answers gone; a real folder of that name is opened"],
   /* MOVED with the kept catalogs: the sentence was "Start from my account takes the loaded catalog aside with the rest: in the set-aside
      desk.json, gone from the desk's, the page told, nothing of it in B's store". */
-  ["z2c", answerStartCatalogScene, "Start from my account takes the loaded catalog and the kept catalogs aside with the rest: in the set-aside desk.json, gone from the desk's, the page told, nothing of them in B's store"],
-  ["z2r", answerStartFloorsScene, "Start from my account takes the floors that refuse an older edition aside with the desk, kept in the set-aside desk.json, so the next account's own edition is not refused; a team lead's floor stays; It is mine keeps them all"],
+  ["z2c", answerStartCatalogScene, "the set-aside takes the loaded catalog and the catalogs kept on the desk aside, tells the page they went, and uploads none of them"],
+  ["z2r", answerStartFloorsScene, "the set-aside takes the floors that refuse an older edition aside, except a team lead's own"],
   ["z5", refreshLostScene, "a look after the refresh token was lost says signing in is refused, not the organisation's refusal, and arms no retry; a revoked certificate, once the store certificate has ended, says the same, not a lapse"],
   ["z14", rowToldScene, "a merge keeping a version tells the page; a renewal that lost its refresh token reads as a refused sign-in; the first of two overlapping looks ending leaves the row saying a look runs"],
   ["n0b", closedScene, "with no store offered, each provider's first sign-in and renewal send what abc58e9f sent, request for request and field for field (tests/fixtures/closed-desk-requests.json), only the random and timed fields normalised, nothing sent anywhere else"],
@@ -3611,23 +3543,24 @@ const PLANTS = [
   ["s5", swap(" && storeSwitchNo === switchAt && storeOn(); /* plant:store-look-ours */", "; /* plant:store-look-ours */"), "a look ends as though the switch had not moved: it keeps the keys and starts the sync under a row that says Off"],
   ["s5", swap("    storeFlight = null; /* plant:store-on-fresh */\n", ""), "On waits on the look already out, begun before the switch was turned off"],
   ["x1", swap("  held = !!last && (last !== who || s.ask === who); /* plant:store-held */", "  held = false; /* plant:store-held */"), "another account takes the desk's store state and looks, makes and syncs as its own"],
-  ["x1", swap("  if (!storeSyncing || storeHeld()) return; /* plant:store-held-merge */", "  if (!storeSyncing) return; /* plant:store-held-merge */"), "a change on the desk sets the merge going while another account is seated"],
-  ["x4", swap("    if (s.keys || s.leave || s.ask !== who || s.last !== who) { s.keys = \"\"; s.leave = \"\"; s.ask = who; s.last = who; storeSave(); } /* plant:store-ask */", "    if (s.keys || s.leave) { s.keys = \"\"; s.leave = \"\"; storeSave(); } /* plant:store-ask */"), "the account owing the answer, and the one last seated, are not kept"],
-  ["x5", swap("  held = !!last && (last !== who || s.ask === who); /* plant:store-held */", "  held = !!s.who && s.who !== who; /* plant:store-held */"), "the hold keyed on whose the state is, so A's return merges B's edit"],
+  ["x6f", swap("  if (!storeSyncing || storeHeld()) return; /* plant:store-held-merge */", "  if (!storeSyncing) return; /* plant:store-held-merge */"), "a change on the desk sets the merge going while another account's content is still on it"],
+  ["x6f", swap("    if (s.keys || s.leave || s.ask !== who || s.last !== who) { s.keys = \"\"; s.leave = \"\"; s.ask = who; s.last = who; storeSave(); } /* plant:store-ask */", "    if (s.keys || s.leave) { s.keys = \"\"; s.leave = \"\"; storeSave(); } /* plant:store-ask */"), "the account owing the answer, and the one last seated, are not kept"],
+  ["x6b", swap("  held = !!last && (last !== who || s.ask === who); /* plant:store-held */", "  held = !!s.who && s.who !== who; /* plant:store-held */"), "the hold keyed on whose the state is, so A's return keeps B's unfinished content on the desk"],
   ["x1n", swap("    if (out === false) got = { ok: false, reason: \"signin-switch-unmade\" }; /* plant:switch-unanswered */", "    /* plant:switch-unanswered */"), "the switch made though the service never answered"],
   ["x1d", swap("  held = !!last && (last !== who || s.ask === who); /* plant:store-held */", "  held = false; /* plant:store-held */"), "another account seated straight over takes the store as its own"],
   ["x1u", swap("    if (out === true) { signinLeave(st, me, true); signinSave(); tellSignin(); } /* plant:switch-leaves */\n", ""), "the sign-in as another account leaves the account it replaces as it was"],
   ["x3", swap("  held = !!last && (last !== who || s.ask === who); /* plant:store-held */", "  held = false; /* plant:store-held */"), "B's seat takes the state, so B's turn leaves its store in the desk's sync state before A is back"],
   ["w4", swap("  const ours = () => storeState().who === who && storeWho(signinState().held) === who && storeSwitchNo === switchAt && storeOn(); /* plant:store-look-ours */", "  const ours = () => true; /* plant:store-look-ours */"), "a look ends under whoever is seated"],
   ["d", swap(".indexOf(String(url)) < 0) throw new Error(\"the licence service's door takes", ".indexOf(String(url)) < -1) throw new Error(\"the licence service's door takes"), "the door takes any route"],
-  ["x6m", swap("  s.who = who; s.last = who; s.ask = \"\"; /* plant:answer-mine-who */", "  s.last = who; /* plant:answer-mine-who */"), "It is mine leaves ask and who unchanged, so the hold stays"],
-  ["x6j", swap("  if (choice === \"mine\" && s.who !== who && !storeSyncFresh()) return { ok: false, choice: \"mine\", folder: \"\", view: storeView() }; /* plant:answer-mine-fresh */\n", ""), "It is mine carries the earlier account's ledger and kept list into the new account's store"],
-  ["x6b", swap("? { off: s.off === true, owed: s.owed, here: storeOwedHere } : null; /* plant:answer-mine-own */", "? null : null; /* plant:answer-mine-own */"), "It is mine by the account whose state it is turns its switch on and drops its owed store/end"],
+  ["x6f", swap("    s.who = who; s.last = who; s.ask = \"\"; /* plant:start-who */", "    s.who = who; s.last = who; /* plant:start-who */"), "a set-aside that follows a failed one leaves the hold on"],
+  ["x1", swap("  await storeStartNow(); /* plant:start-auto */\n", ""), "another account seated keeps the earlier account's content on the desk, held"],
+  ["x1", swap("  if (row.shown && storeAsideSay) row.aside = storeAsideSay; /* plant:store-view-aside */", "  /* plant:store-view-aside */"), "the page is never told the content was set aside"],
+  ["x6j", swap("    if (fs.existsSync(sDir)) { renamePatiently(sDir, sDest); movedStore = { from: sDir, to: sDest }; } /* plant:aside-store-patient */", "    /* plant:aside-store-patient */"), "the earlier account's sync state left where it was, so its ledger and kept list reach the new account's store"],
+  ["x6b", swap("? { off: s.off === true, owed: s.owed, here: storeOwedHere } : null; /* plant:start-own */", "? null : null; /* plant:start-own */"), "the account whose state it is starts with its switch on and its owed store/end dropped"],
   ["x6s", swap("  if (Object.keys(clear).length && !patchDesk(JSON.stringify(clear))) throw new Error(\"desk.json could not be updated\"); /* plant:answer-aside-clear */", "  /* plant:answer-aside-clear */"), "Start from my account does not clear synced desk keys before the new store syncs"],
-  ["x6sn", swap("  storeSyncStop(); storeSyncing = null; /* plant:answer-aside-syncing */", "  storeSyncStop(); /* plant:answer-aside-syncing */"), "Start from my account keeps the old sync instance in memory"],
-  ["x6n", swap("  storeNotNow.add(who); /* plant:answer-notnow */", "  /* plant:answer-notnow */"), "Not now does not remember the dismissal for this run"],
+  ["x6sn", swap("  storeSyncStop(); storeSyncing = null; /* plant:start-syncing */", "  storeSyncStop(); /* plant:start-syncing */"), "the set-aside keeps the old sync instance in memory"],
   ["x6f", swap("  if (movedStore) storeMoveFile(movedStore.to, movedStore.from); /* plant:answer-aside-rollback */", "  /* plant:answer-aside-rollback */"), "a failure during set-aside does not put userData/store back"],
-  ["x6w", swap("  s.keys = \"\"; s.leave = \"\"; s.owed = \"\"; s.made = \"\"; /* plant:answer-mine-keys */", "  /* plant:answer-mine-keys */"), "answering the hold leaves the earlier account's keys, leave and owed end"],
+  ["x6w", swap("  s.keys = \"\"; s.leave = \"\"; s.owed = \"\"; s.made = \"\"; /* plant:start-keys */", "  /* plant:start-keys */"), "the set-aside leaves the earlier account's keys, leave and owed end"],
   ["x6o", swap("  if (args.length) return false; /* plant:open-aside-no-args */", "  if (false) return false; /* plant:open-aside-no-args */"), "the channel accepts a path argument handed by the page"],
   ["x6o", swap("  if (!folder || !isDir) return { ok: false, why: \"gone\" }; /* plant:open-aside-gone */", "  /* plant:open-aside-gone */"), "a gone set-aside folder still calls shell.openPath"],
   ["x6p", swap("  try { renamePatiently(from, to); } /* plant:aside-move-patient */", "  try { fs.renameSync(from, to); } /* plant:aside-move-patient */"), "storeMoveFile uses a bare fs.renameSync instead of renamePatiently"],
@@ -3647,9 +3580,8 @@ const PLANTS = [
   ["z14", swap("finally { storeLooking--; tellStore(); } /* plant:store-look-count */", "finally { storeLooking = 0; tellStore(); } /* plant:store-look-count */"), "the first look ending ends the row's word for both"],
   ["n0b", swap("code_challenge_method: \"S256\" }, known.extra));", "code_challenge_method: \"S256\", planted: \"1\" }, known.extra));"), "one parameter more on the sign-in's authorize request"],
   ["n0b", swap("  const body = { provider: String(provider), idToken: idToken, desk: String(desk) };", "  const body = { provider: String(provider), idToken: idToken, desk: String(desk), planted: true };"), "one field more in signin/desk's body"],
-  ["n1", swap("  if (!storeOffered()) return { ok: false, choice: \"\", folder: \"\", view: storeView() }; /* plant:answer-offer */\n", ""), "the answer taken without the offer, so Start sets the desk aside"],
+  ["n1", swap(" || !storeHeld() || !storeOffered()) return false; /* plant:start-offer */", " || !storeHeld()) return false; /* plant:start-offer */"), "the set-aside run without the offer, so a desk the service gives no store has its content taken aside"],
   ["n1", swap("  if (!storeOffered()) return storeView(); /* plant:set-offer */\n", ""), "the switch moved without the offer"],
-  ["x6m", swap(" await Promise.race([look, new Promise(", " void Promise.race([look, new Promise("), "It is mine answered before the look, so the page says Syncing now whatever the look finds"],
   ["pic", swap("  const picture = !access && !noPicture && p.id === \"microsoft\" ? \" User.Read\" : \"\"; /* plant:picture-scope */", "  const picture = \"\"; /* plant:picture-scope */"), "Microsoft's first request asks no User.Read, so Graph's photo is never asked"],
   ["pic", swap("  return k && who && k.who === who && k.provider === held.provider ? k.url : \"\"; /* plant:picture-who */", "  return k ? k.url : \"\"; /* plant:picture-who */"), "another account seated shown the last one's picture"],
   ["pic", swap("    if (res.status === 404 && provider === \"microsoft\") {", "    if (false) {"), "a photo removed at Microsoft kept on the desk"],

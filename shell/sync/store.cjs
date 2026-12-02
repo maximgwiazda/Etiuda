@@ -145,9 +145,9 @@ const pubOf = seedHex => crypto.createPublicKey(crypto.createPrivateKey({ key: B
   .export({ type: "spki", format: "der" }).subarray(SPKI.length).toString("hex");
 /* The store's keys as the folder and the local sealing keep them: K the content key, S the lead key's seed, the relay team id and
    address. The list of the person's computers is the relay's alone (storeRoster), never kept here; a list an older desk wrote is read
-   past. An empty list and rev 0 are still written, since an older desk reads a file without them as no store and writes its own over it. */
+   past. */
 function keyText(k) {
-  return JSON.stringify({ kind: KEY_KIND, format: 1, k: k.k, s: k.s, rt: k.rt, url: k.url, devices: [], rev: 0 }); /* plant:key-older */
+  return JSON.stringify({ kind: KEY_KIND, format: 1, k: k.k, s: k.s, rt: k.rt, url: k.url }); /* plant:key-older */
 }
 function keyRead(text) {
   let j = null;
@@ -351,7 +351,7 @@ function pausedLine(cert, now, signinRefused) {
 function storeRow(o) {
   if (o.provider !== "microsoft" && o.provider !== "google") return { shown: false };
   const pol = o.pol || {}, say = typeof o.say === "string" ? o.say : "";
-  if (o.ask === true && !(pol.held && !pol.on)) return { shown: true, line: "ask", on: false, held: false, why: "", since: 0, say: "", askNow: o.askNow === true }; /* plant:row-ask */
+  if (o.ask === true && !(pol.held && !pol.on)) return { shown: true, line: "ask", on: false, held: false, why: "", since: 0, say: "" }; /* plant:row-ask */
   if (!pol.on && !pol.held && o.owed === true) return { shown: true, line: "ending", on: false, held: false, why: "", since: 0, say: "" };
   if (!pol.on && !pol.held && typeof o.marked === "string" && o.marked) return { shown: true, line: "marking", on: false, held: false, why: o.marked, since: 0, say: "" }; /* plant:row-marking */
   if (!pol.on) return { shown: true, line: pol.held ? "org-off" : "off", on: false, held: pol.held === true, why: "", since: 0, say: "" };

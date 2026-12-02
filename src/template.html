@@ -1385,6 +1385,10 @@ html.e-still .sgn-run::after{animation:none;transform:translateX(80%)}
 .sgn-val{font-size:13.5px;color:var(--ink);overflow-wrap:anywhere;min-width:0}
 .sgn-lock{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--dim)}
 .sgn-lock .ic{width:13px;height:13px}
+/* The word that opens the row's reason sits in the dim line as the desk's other clickable words do (.ec-watch .act). */
+.set-label small .sx-why{appearance:none;-webkit-appearance:none;border:0;background:none;padding:0;margin:0;font:inherit;color:var(--dim);cursor:default;
+  text-decoration:underline dotted;text-underline-offset:3px;text-decoration-color:color-mix(in srgb,currentColor 50%,transparent)}
+.set-label small .sx-why:hover,.set-label small .sx-why:focus-visible{color:var(--accent);text-decoration:underline}
 .sgn-top{padding:16px 18px;border:1px solid var(--line);border-radius:10px;background:var(--panel);margin:0 0 12px}
 .sgn-top-row{display:flex;gap:14px 20px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .sgn-top.col{display:flex;flex-direction:column;align-items:flex-start;gap:14px}
@@ -4759,7 +4763,7 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 .bub-ask p{margin:0 0 8px;font-size:13.5px;line-height:1.5;color:var(--bub-dim);text-wrap:pretty}
 .bub-ask b{color:var(--bub-ink);font-weight:600}
 .bub-ask code{font:12px var(--mono);color:var(--bub-ink);overflow-wrap:anywhere}
-.bub-ask.e-sync-whose{width:min(440px,calc(100vw - 24px))}
+.bub-ask.e-sync-why p,.bub-ask.e-sync-delete p{text-wrap:balance}
 .e-sync-said p{overflow-wrap:anywhere}
 .e-offer .ec-what{margin:0 0 8px;font-size:13.5px;color:var(--bub-ink)}
 .e-offer .ec-counts{font:12px var(--mono);color:var(--bub-dim);margin-top:2px}

@@ -83,7 +83,7 @@ function randomStep(r) {
   if (k === "set") st.key = r.pick(SETTING_KEYS);
   if (k === "field" || k === "fieldOwed") { st.op = r.pick(FIELD_OPS); st.m = r.pick(MEMBERS); }
   if (k === "file" || k === "unfile" || k === "big") st.name = r.pick(FILES);
-  if (k === "answer") st.choice = r.pick(["mine", "start", "later"]);
+  if (k === "answer") { r.pick(["mine", "start", "later"]); st.choice = "start"; }
   return st;
 }
 /* A walk: each computer signs in to the first account once, the first within its first four steps, the others anywhere in the walk's
@@ -99,15 +99,13 @@ function stepsOf(seed, max) {
   }
   return out.map((s, i) => Object.assign(s, { at: i }));
 }
-/* THE ACCOUNT QUESTION'S WALKS (seeds from ACCOUNT_FROM): computer 0 alone in the first account, or with computer 1 beside it; the
-   person works, signs out, the second account signs in on computer 0 and answers one of three ways and works, signs out, and the first
-   account comes back and answers one of three ways and works; ordinary edits and cycles between, nothing failing. Every pair of
-   answers on one and on two computers, in seeded orders. */
+/* THE ACCOUNT WALKS (seeds from ACCOUNT_FROM): computer 0 alone in the first account, or with computer 1 beside it; the person works, signs
+   out, the second account signs in on computer 0 (its content set aside by itself) and works, signs out, and the first account comes back
+   and the same happens; ordinary edits and cycles between, nothing failing, on one and on two computers, in seeded orders. */
 const ACCOUNT_FROM = 1000000, ACCOUNT_SEEDS = 180;
 const ACCOUNT_NOISE = ["set", "field", "field", "fieldOwed", "land", "file", "file", "unfile", "cycle", "cycle", "look"];
 function stepsOfAccount(seed) {
-  const r = rngOf(seed), n = seed - ACCOUNT_FROM, two = n % 2 === 1, answers = ["start", "mine", "later"];
-  const second = answers[Math.floor(n / 2) % 3], first = answers[Math.floor(n / 6) % 3];
+  const r = rngOf(seed), n = seed - ACCOUNT_FROM, two = n % 2 === 1;
   const out = [], on = two ? [0, 1] : [0];
   const work = (k, cs) => { for (let i = 0; i < k; i++) { const st = randomStep(r); st.k = r.pick(ACCOUNT_NOISE); st.c = r.pick(cs); if (st.k === "set") st.key = r.pick(SETTING_KEYS); if (st.k === "field" || st.k === "fieldOwed") { st.op = r.pick(FIELD_OPS); st.m = r.pick(MEMBERS); } if (st.k === "file" || st.k === "unfile") st.name = r.pick(FILES); out.push(st); } };
   out.push({ k: "join", c: 0, cut: false });
@@ -115,11 +113,9 @@ function stepsOfAccount(seed) {
   if (two) { out.push({ k: "join", c: 1, cut: false }); work(1 + r.int(3), on); }
   out.push({ k: "quiet", c: 0 });
   out.push({ k: "signInOther", c: 0 });
-  out.push({ k: "answer", c: 0, choice: second });
   work(1 + r.int(3), on);
   out.push({ k: "quiet", c: 0 });
   out.push({ k: "signInBack", c: 0 });
-  out.push({ k: "answer", c: 0, choice: first });
   work(1 + r.int(3), on);
   return out.map((st, i) => Object.assign(st, { at: i }));
 }
@@ -136,7 +132,7 @@ function keyFrom(bytes) {
   return { id, pub, privateKey, desk: id };
 }
 /* Stand-ins of the main.js guards the walk replicates, each named after its plant there; a plant here lifts one. */
-const MODEL = { answerMineFresh: true };
+const MODEL = { startFresh: true };
 function worldOf(seed) {
   const w = { seed, now: T0, ver: 0, tok: 0, stores: {}, relays: {}, comps: [], writes: [], allowed: { A1: new Set(), A2: new Set() }, stepNo: -1, promised: [] };
   for (let i = 0; i < 3; i++) w.comps.push(computerOf(w, i));
@@ -334,7 +330,7 @@ function mergeSoon(w, c) {
   c.sync.merge();
 }
 
-/* ---- the accounts, as storeHeld, storeMine, storeForget and storeAnswerNow run them ---- */
+/* ---- the accounts, as storeHeld, storeMine, storeForget and storeStartNow run them ---- */
 function held(c) {
   const who = c.seat;
   if (!who) return false;
@@ -364,7 +360,7 @@ function signIn(w, c, X) {
   if (c.seat === X) return;
   c.seat = X;
   c.ever = true;
-  if (held(c)) { c.s.ask = X; c.s.last = X; if (c.sync) c.sync.stop(); return; }
+  if (held(c)) { c.s.ask = X; c.s.last = X; if (c.sync) c.sync.stop(); answer(w, c, "start"); return; }
   if (c.s.last !== X) c.s.last = X;
   if (c.s.who !== X) {
     c.s.who = X; adopt(w, c, X); if (!c.sync) createSync(w, c);
@@ -379,57 +375,26 @@ function signOut(w, c) {
   c.seat = "";
   if (c.sync) c.sync.stop();
 }
+/* The earlier account's content set aside by itself (storeStartNow): the desk starts from the account seated. */
 function answer(w, c, choice) {
-  if (!c.seat || !held(c)) return;
+  if (!c.seat || !held(c) || choice !== "start") return;
   const X = c.seat;
-  if (choice === "later") return;
-  /* The page sends every write it owes before it answers (src/modules/signin.js syncAnswer, eDeskFlush). */
+  /* The page sends every write it owes before the press that signs in (src/modules/signin.js signinStart, eDeskFlush). */
   land(w, c); /* model-plant:answer-flush */
-  /* (j) is judged against what the account's store held at the relay as the person answered. */
+  /* (j) is judged against what the account's store held at the relay as the desk was set aside. */
   w.promised.push({ X, c: c.i, step: w.stepNo, choice, held: storeHeldNow(w, X), entries: storeEntriesNow(w, X) });
-  /* The desk claimed: what another account wrote here (an account that came and went, or one seated while the question waited) and
-     never sent to its own store is handed to the account answering It is mine, by that person's answer, and judged as that account's,
-     made over what that account had written here before it. */
-  const desk = itemsOf(c.desk.keys, c.desk.files);
-  if (choice === "mine") {
-    const sent = new Map();
-    for (const wr of w.writes) {
-      if (wr.comp !== c.i || !wr.acct || wr.acct === X || wr.claimed) continue;
-      if (!sent.has(wr.acct)) sent.set(wr.acct, storeHeldNow(w, wr.acct));
-      const inStore = sent.get(wr.acct).get(wr.item), here = has(desk, wr.item) ? desk[wr.item] : null;
-      if (wr.value === null || here !== wr.value) continue;
-      /* On the desk as the person claims it, it stands over what this account wrote here before it, sent to its own store or not. */
-      for (const y of w.writes) if (y.comp === c.i && y.acct === X && y.item === wr.item && y.step < wr.step) wr.over.add(y.id);
-      if (!(inStore && inStore.has(sha(wr.value)))) { wr.claimed = true; wr.claimedBy = X; }
-    }
-  }
-  if (choice === "mine" && c.s.who !== X) {
-    /* The person sees what the desk holds as they claim it: a later write here is made over those values, as far as they are this
-       account's own writes; another account's stay unanswered for, so its copy is still judged. */
-    c.knows = new Map();
-    for (const [item, value] of Object.entries(desk)) {
-      const set = new Set();
-      for (const wr of w.writes) if (wr.item === item && wr.value === value && (wr.acct === X || wr.claimedBy === X)) { set.add(wr.id); for (const o of wr.over) set.add(o); }
-      if (set.size) c.knows.set(item, set);
-    }
-    knowRemovals(w, c, X, desk);
-    c.seatHeld = null;
-    if (MODEL.answerMineFresh) { c.syncFile = { rt: "", ledger: {}, kept: [] }; if (c.sync) c.sync.stop(); c.sync = null; } /* model-plant:answer-mine-fresh */
-  }
-  if (choice === "start") {
-    for (const [item, value] of Object.entries(itemsOf(c.desk.keys, c.desk.files))) c.aside.push({ item, value });
-    if (!c.desk.team) for (const n of Object.keys(c.desk.files)) if (REF.CATALOG_RE.test(n)) { delete c.desk.files[n]; c.desk.big.delete(n); }
-    const clear = {};
-    for (const k of Object.keys(c.desk.keys)) if (REF.follows("k:" + k)) clear[k] = null;
-    patchDesk(c, clear);
-    deskSyncedTell(c, clear, null, k => SY.follows("k:" + k));
-    c.syncFile = null; c.mirrors.clear(); c.sent.clear(); c.seen.clear(); c.knows = new Map(); c.seatHeld = null;
-    knowRemovals(w, c, X, itemsOf(c.desk.keys, c.desk.files));
-    if (c.sync) c.sync.stop();
-    c.sync = null;
-  }
+  for (const [item, value] of Object.entries(itemsOf(c.desk.keys, c.desk.files))) c.aside.push({ item, value });
+  if (!c.desk.team) for (const n of Object.keys(c.desk.files)) if (REF.CATALOG_RE.test(n)) { delete c.desk.files[n]; c.desk.big.delete(n); }
+  const clear = {};
+  for (const k of Object.keys(c.desk.keys)) if (REF.follows("k:" + k)) clear[k] = null;
+  patchDesk(c, clear);
+  deskSyncedTell(c, clear, null, k => SY.follows("k:" + k));
+  if (MODEL.startFresh) { c.syncFile = null; c.mirrors.clear(); c.sent.clear(); c.seen.clear(); } /* model-plant:start-fresh */
+  c.knows = new Map(); c.seatHeld = null;
+  knowRemovals(w, c, X, itemsOf(c.desk.keys, c.desk.files));
+  if (c.sync) c.sync.stop();
+  c.sync = null;
   c.s.who = X; c.s.last = X; c.s.ask = "";
-  if (choice === "mine") adopt(w, c, X);
   look(w, c);
 }
 
@@ -641,8 +606,8 @@ const entryOver = (item, n, e) => (REF.isSetting(item) ? n.t > e.t || (n.t === e
 function invariants(w) {
   const fails = [];
   const say = (inv, detail) => fails.push({ inv, detail });
-  /* (j) the store keeps: after a person answers the account question with "It is mine" or "Start from my account", every value the
-     account's store held at the relay as they answered is still held there, or stands on that computer, unless a person of that account
+  /* (j) the store keeps: after the desk is set aside for the account seated, every value the
+     account's store held at the relay as it was is still held there, or stands on that computer, unless a person of that account
      wrote that item since. A computer's sync state begun again never empties the account's copy of what this computer once sent
      (the last Argon read's finding 1: theirs() skipping this computer's own place). Copies set aside on the computer do not count: the
      store is the account's copy. */
@@ -661,7 +626,7 @@ function invariants(w) {
          the store as they answered. */
       if (w.writes.some(x => x.item === item && ((x.acct === X && x.step > p.step) || x.claimedBy === X
         || (x.acct === X && x.comp !== p.c && x.step < p.step && (x.value === null ? hs.size > 0 : !hs.has(sha(x.value))))))) continue;
-      say("j", X + ": " + item + " at " + h.slice(0, 8) + " was in the store when c" + p.c + " answered " + p.choice + " at #" + p.step + ", and is now neither in the store nor on c" + p.c);
+      say("j", X + ": " + item + " at " + h.slice(0, 8) + " was in the store when c" + p.c + " set the desk aside (" + p.choice + ") at #" + p.step + ", and is now neither in the store nor on c" + p.c);
     }
   }
   for (const X of ACCOUNTS) {
@@ -858,7 +823,7 @@ const FIXED = [
   { seed: 2371, inv: "b", what: "further: the same for the sample removed after sign-in" },
   { seed: 2002, inv: "c", what: "third pass 11 (can follow): a catalog saved signed out after another account was seated is merged into the first account's mirror" },
   { seed: 888, inv: "b", what: "further (red at 215f8f18): a joining computer's first merge whose desk write fails loses its join marks (sync.cjs unapplied), so its setting held before joining is taken as a fresh write and the person's later setting on another computer gives way" },
-  { seed: 1000000, inv: "j", what: "last read 1 (an account walk, red at bc147559): an account alone on a computer comes back after another account and answers Start from my account; its fresh state skips this computer's own place and empties the account's store" },
+  { seed: 1000000, inv: "j", what: "last read 1 (an account walk, red at bc147559): an account alone on a computer comes back after another account and has the desk set aside; its fresh state skips this computer's own place and empties the account's store" },
 ];
 
 async function main() {
@@ -939,7 +904,7 @@ function plants(green) {
   const PLANTS = [
     ["a", "each computer keeps its own version of an item both changed in place", swap("const stay = top.reduce(", "const stay = mine && top.some(e => same(e, mine)) ? mine : top.reduce(")],
     ["b", "a computer's own earlier version not kept where the other's later one replaces it", swap(" ? ownOf(e, item) : valueOf(e, item); /* plant:keep-own */", " ? undefined : valueOf(e, item); /* plant:keep-own */")],
-    ["c", "the sync state is not begun again where another account answers It is mine (main.js answer-mine-fresh, in the walk's stand-in)", "model:answerMineFresh"],
+    ["c", "the sync state is not begun again where another account's content is set aside (main.js moves the store folder aside, in the walk's stand-in)", "model:startFresh"],
     ["d", "a team's keys follow", swap("return SETTINGS.indexOf(s.slice(2)) >= 0 || LAYER_RE.test(s.slice(2)); /* plant:follows */", "return SETTINGS.indexOf(s.slice(2)) >= 0 || LAYER_RE.test(s.slice(2)) || s === \"k:eTeamKeys\"; /* plant:follows */")],
     ["e", "a computer's place holds no catalog bytes", swap("if (item.startsWith(\"f:\") && has(after, item)) own[fileRel(me, item)] = after[item];", "if (item.startsWith(\"f:\") && has(after, item) && false) own[fileRel(me, item)] = after[item];")],
     ["f", "an untouched sample on a joining computer recorded as its own", lift("join-pristine")],
@@ -971,7 +936,7 @@ function plants(green) {
         break;
       }
     } catch (e) { detail = e && e.message ? e.message : String(e); }
-    finally { SY = kept; MODEL.answerMineFresh = true; }
+    finally { SY = kept; MODEL.startFresh = true; }
     check(bit && sha(fs.readFileSync(SYNC_PATH, "utf8")) === digest, line + ": " + detail);
   }
 }
