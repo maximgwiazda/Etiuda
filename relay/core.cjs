@@ -1904,7 +1904,9 @@ function createCore(deps) {
     if (!roomForChallenge(now)) return no("rate");
     let keyShare = false;
     keyShare = !who.inv && challengeShare(null, who.key) >= CHALLENGE_SHARE; /* plant:challenge-key-share */
-    if (keyShare) return no("rate");
+    let invShare = false;
+    invShare = !!who.inv && challengeShare(who.inv, null) >= CHALLENGE_SHARE; /* plant:challenge-inv-share */
+    if (keyShare || invShare) return no("rate");
     store.atomic(() => {
       also && also();
       store.put("chu:" + nonce, who.inv ? { at: now, inv: who.inv } : { at: now, inv: null, key: who.key }); /* plant:challenge-use */
