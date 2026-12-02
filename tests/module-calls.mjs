@@ -6351,7 +6351,7 @@ const CARD_B = {
       SET.openSettings("keys");
       const h = page();
       return (h.indexOf("<h2>Keyboard shortcuts</h2>") >= 0 && /class="sx-sec on" data-sx="keys"/.test(nav())
-        && h.indexOf('id="scListInline"') >= 0 && h.indexOf('id="setResetKeys"') >= 0) || h.slice(0, 200);
+        && h.indexOf('id="scListInline"') >= 0 && h.indexOf('id="setResetKeys"') < 0) || h.slice(0, 200);
     });
 
     check("settings.js", "D3-3 every row of today's Settings dialog is on the screen once, and reached through the section list once", () => {
@@ -6493,7 +6493,9 @@ const CARD_B = {
 
     /* MOVED: Maintenance no longer says where they went. Was: "D3-7 ... are not in Maintenance, which says where they went", and the page held
        "Reset defaults is its own page in Settings, and Clear local changes is in the Library, under Catalog & data." with an Open Reset defaults button. */
-    check("maintenance.js", "D3-7 Clear local changes and Reset shortcuts are not in Maintenance, which points nowhere for them; Settings has Reset shortcuts and no Clear", () => {
+    /* MOVED: D3-2 and D3-7 read "id=\"setResetKeys\"" present, the Keyboard shortcuts page's own Reset shortcuts button; Reset defaults resets the
+       shortcuts, so each screen keeps its one reset and the button is gone (D3-8). D3-7's sentence ended "Settings has Reset shortcuts and no Clear". */
+    check("maintenance.js", "D3-7 Clear local changes and Reset shortcuts are not in Maintenance, which points nowhere for them; Settings has Reset defaults and no Clear, and no Reset shortcuts button", () => {
       shutAll();
       MN.openMaintenance();
       const tab = screenHost.innerHTML;
@@ -6503,20 +6505,30 @@ const CARD_B = {
       return (typeof MN.openMaintenanceModal !== "function"
         && gone(tab) && tab.indexOf('id="mtEject"') < 0 && tab.indexOf('id="mtCopy"') >= 0
         && all.indexOf('id="setClear"') < 0 && all.indexOf(">Clear local") < 0 && all.indexOf('id="setReset"') >= 0
-        && all.indexOf('id="setResetKeys"') >= 0) || "tab " + tab.slice(-300);
+        && all.indexOf('id="setResetKeys"') < 0 && all.indexOf(">Reset shortcuts<") < 0) || "tab " + tab.slice(-300);
     });
 
-    check("settings.js", "D3-8 Reset shortcuts on the Keyboard shortcuts page puts every rebinding back, with an Undo", () => {
+    /* MOVED: D3-8 was "Reset shortcuts on the Keyboard shortcuts page puts every rebinding back, with an Undo", pressed on #setResetKeys. */
+    check("settings.js", "D3-8 Reset defaults puts every rebinding back, which is the one reset the shortcuts have", () => {
       shutAll();
       ST.lsSet("eShortcuts", JSON.stringify({ maintenance: { code: "F2", key: "F2", ctrl: 0, alt: 0, shift: 0, meta: 0 } }));
       SC.loadShortcuts();
-      SET.openSettings("keys");
-      const b = page() && screenHost.querySelector("#setBody").querySelector("#setResetKeys");
-      if (!b || typeof b.onclick !== "function") return "no Reset shortcuts button wired";
-      b.onclick();
-      const ok = ST.lsGet("eShortcuts") == null && SC.formatActionChord("maintenance") === "Ctrl+Shift+M";
-      SC.loadShortcuts();
-      return ok || "eShortcuts " + ST.lsGet("eShortcuts") + ", maintenance " + SC.formatActionChord("maintenance");
+      SET.openSettings("reset");
+      const b = page() && screenHost.querySelector("#setBody").querySelector("#setReset");
+      if (!b || typeof b.onclick !== "function") return "no Reset defaults button wired";
+      /* Reset defaults clears every setting key, motion and language included, which every later leg in this file reads: the store is put back as it was. */
+      const stored = ST.lsKeys().map(k => [k, ST.lsGet(k)]);
+      let ok = false, said = "";
+      try {
+        b.onclick();
+        ok = ST.lsGet("eShortcuts") == null && SC.formatActionChord("maintenance") === "Ctrl+Shift+M";
+        said = "eShortcuts " + ST.lsGet("eShortcuts") + ", maintenance " + SC.formatActionChord("maintenance");
+      } finally {
+        ST.lsKeys().forEach(k => ST.lsDel(k));
+        stored.forEach(([k, v]) => { if (v != null) ST.lsSet(k, v); });
+        SC.loadShortcuts();
+      }
+      return ok || said;
     });
 
     if (process.env.ETIUDA_PLANTS === "off") {

@@ -2395,10 +2395,10 @@ try {
   if (typeof mainTest.setQuitOnClose === "function") mainTest.setQuitOnClose(true);
   mainTest.setQuitting(false);
 
-  /* D7. Notifications: a lead-signed edition offered while the window is hidden toasts once;
-     the same while focused does not; a refused or unsigned file never toasts;
+  /* D7. Notifications: a lead-signed edition offered raises none, hidden window or not, whatever the old edition
+     switch held (the sheet onto the catalog's name is its one announcement); a refused or unsigned file never toasts;
      a new team catalog in the listing toasts once; each switch silences its kind;
-     a click shows the window on the offer or the Library tab. */
+     a click shows the window on the Library tab. */
   let d7Offer = false, d7OfferWhy = "";
   let d7Focused = false, d7FocusedWhy = "";
   let d7Unsigned = false, d7UnsignedWhy = "";
@@ -2475,28 +2475,19 @@ try {
     const notesStart = madeNotes.length;
     const signedCat = d7Sign(Object.assign({}, d7Fixture, { rev: 2, edition: "2" }), d7LeadPair.privateKey);
 
-    // 1. Lead-signed edition offered while window is hidden toasts once
+    /* 1. Lead-signed edition offered while window is hidden raises no notification, the old switch's flag held on or
+       absent. MOVED: the sentence was "a lead-signed edition offered while the window is hidden toasts once" (title
+       "<lead> published a new edition", the body naming the edition and "Nothing is loaded until it is looked at."). It
+       waited up to 3 s for a toast that followed an asynchronous check of the lead, and that wait stays: an absence read
+       before the check answered would pass for the wrong reason. */
+    ST.lsSet("eNotifyEditionOff", "1");
     CO.eOfferCatalogDialog(signedCat, { file: "catalog-alpha.ec", asked: false });
-    /* The toast follows an asynchronous check of the lead, so it is waited for (up to 3 s) rather than given a fixed
-       100 ms: under load it came later, note1 was then the previous leg's tray notice, and D7-offer and D7-click both
-       read the wrong note (fold 26 and fold 30 landings). The 100 ms after it still catches a second toast. */
+    ST.lsDel("eNotifyEditionOff");
+    CO.eOfferCatalogDialog(signedCat, { file: "catalog-alpha.ec", asked: false });
     await waitNotes(madeNotes, notesStart + 1);
     await tick(100);
-
-    const note1 = madeNotes[madeNotes.length - 1];
-    const n1Ok = madeNotes.length === notesStart + 1;
-    const title1 = note1 && note1.opts && note1.opts.title;
-    const body1 = note1 && note1.opts && note1.opts.body;
-    const target1 = note1 && note1.opts && note1.opts.target;
-
-    // Second call for same edition must toast once
-    CO.eOfferCatalogDialog(signedCat, { file: "catalog-alpha.ec", asked: false });
-    await tick(100);
-    const n1Once = madeNotes.length === notesStart + 1;
-
-    d7Offer = n1Ok && n1Once && title1 === "Anna published a new edition"
-      && body1.indexOf("edition 2") >= 0 && body1.indexOf("Nothing is loaded until it is looked at.") >= 0;
-    if (!d7Offer) d7OfferWhy = JSON.stringify({ n1Ok, n1Once, notes: madeNotes.length - notesStart, title: title1, body: body1 });
+    d7Offer = madeNotes.length === notesStart;
+    if (!d7Offer) d7OfferWhy = JSON.stringify({ notes: madeNotes.length - notesStart, titles: madeNotes.slice(notesStart).map(n => n.opts && n.opts.title) });
 
     // 2. Focused window does not toast
     const notesBeforeFocused = madeNotes.length;
@@ -2553,37 +2544,26 @@ try {
     d7NotLead = madeNotes.length === notesBeforeNotLead;
     if (!d7NotLead) d7NotLeadWhy = JSON.stringify(madeNotes.slice(notesBeforeNotLead).map(n => n.opts && n.opts.title));
 
-    // 4b. A lead the team file gives no name: the copywriter's nameless titles in both languages, never a stand-in name
+    /* 4b. A lead the team file gives no name: the copywriter's nameless title in both languages, never a stand-in name.
+       MOVED: the sentence also held the edition's nameless title ("The team leader published a new edition" and its
+       Polish), read from a notification that no longer exists. */
     if (d7JoinCb) d7JoinCb({ leads: [{ team: "team-alpha", lead: "", print: "1234" }] });
     const nlTitles = [];
-    for (const [lang, n] of [["en", 4], ["pl", 5]]) {
+    for (const lang of ["en", "pl"]) {
       ST.lsSet("eUiLang", lang);
       const before = madeNotes.length;
-      CO.eOfferCatalogDialog(d7Sign(Object.assign({}, d7Fixture, { rev: n, edition: String(n) }), d7LeadPair.privateKey), { file: "catalog-nl-" + lang + ".ec", asked: false });
+      if (typeof CO.onCatalogListing === "function") CO.onCatalogListing([{ name: "catalog-nl-" + lang + ".ec", id: "k-team-nl-" + lang, sha: "sha-nl-" + lang, rev: 1, mtime: Date.now(), leadSigned: true }]);
       await waitNotes(madeNotes, before + 1);
       await tick(100);
-      const a = madeNotes.length === before + 1 ? madeNotes[madeNotes.length - 1].opts.title : null;
-      if (typeof CO.onCatalogListing === "function") CO.onCatalogListing([{ name: "catalog-nl-" + lang + ".ec", id: "k-team-nl-" + lang, sha: "sha-nl-" + lang, rev: 1, mtime: Date.now(), leadSigned: true }]);
-      await waitNotes(madeNotes, before + 2);
-      await tick(100);
-      const b = madeNotes.length === before + 2 ? madeNotes[madeNotes.length - 1].opts.title : null;
-      nlTitles.push(a, b);
+      nlTitles.push(madeNotes.length === before + 1 ? madeNotes[madeNotes.length - 1].opts.title : null);
     }
     ST.lsSet("eUiLang", "en");
     if (d7JoinCb) d7JoinCb({ leads: [{ team: "team-alpha", lead: "Anna", print: "1234" }] });
-    d7Nameless = nlTitles.join("|") === ["The team leader published a new edition", "A new catalog from the team leader",
-      "Nowe wydanie od lidera zespołu", "Nowy katalog od lidera zespołu"].join("|");
+    d7Nameless = nlTitles.join("|") === ["A new catalog from the team leader", "Nowy katalog od lidera zespołu"].join("|");
     if (!d7Nameless) d7NamelessWhy = JSON.stringify(nlTitles);
 
-    // 5. Each switch silences its kind
+    // 5. Each switch silences its kind. MOVED: the edition's own switch (eNotifyEditionOff) is gone with its notification.
     const notesBeforeSwitches = madeNotes.length;
-    ST.lsSet("eNotifyEditionOff", "1");
-    const signedCat4 = d7Sign(Object.assign({}, d7Fixture, { rev: 4, edition: "4" }), d7LeadPair.privateKey);
-    CO.eOfferCatalogDialog(signedCat4, { file: "catalog-delta.ec", asked: false });
-    await tick(100);
-    const silEdition = madeNotes.length === notesBeforeSwitches;
-    ST.lsDel("eNotifyEditionOff");
-
     ST.lsSet("eNotifyCatalogOff", "1");
     const listing2 = [{ name: "catalog-epsilon.ec", id: "k-team-eps", sha: "sha-eps-1", rev: 1, mtime: Date.now(), leadSigned: true }];
     if (typeof CO.onCatalogListing === "function") {
@@ -2594,31 +2574,24 @@ try {
     ST.lsDel("eNotifyCatalogOff");
 
     REAL_HOST.setTrayNotes(false);
-    const signedCat5 = d7Sign(Object.assign({}, d7Fixture, { rev: 5, edition: "5" }), d7LeadPair.privateKey);
-    CO.eOfferCatalogDialog(signedCat5, { file: "catalog-zeta.ec", asked: false });
+    if (typeof CO.onCatalogListing === "function") CO.onCatalogListing([{ name: "catalog-zeta.ec", id: "k-team-zeta", sha: "sha-zeta-1", rev: 1, mtime: Date.now(), leadSigned: true }]);
     await tick(100);
     const silMaster = madeNotes.length === notesBeforeSwitches;
     REAL_HOST.setTrayNotes(true);
 
-    d7Switches = silEdition && silCatalog && silMaster;
-    if (!d7Switches) d7SwitchesWhy = JSON.stringify({ silEdition, silCatalog, silMaster, notesAdded: madeNotes.length - notesBeforeSwitches });
+    d7Switches = silCatalog && silMaster;
+    if (!d7Switches) d7SwitchesWhy = JSON.stringify({ silCatalog, silMaster, notesAdded: madeNotes.length - notesBeforeSwitches });
 
-    // 6. Click shows window on offer or Library tab
+    // 6. Click shows window on the Library tab. MOVED: the click of the edition's notification, which went to the offer, is gone with it.
     w.shows = 0;
     const sentBeforeClick = w.sent.length;
-    if (note1 && note1.handlers && note1.handlers.click) {
-      note1.handlers.click.forEach(fn => fn());
-    }
-    const offerClicked = w.shows === 1 && w.sent.indexOf("etiuda:tray-go") >= 0;
-
-    w.shows = 0;
     if (noteList && noteList.handlers && noteList.handlers.click) {
       noteList.handlers.click.forEach(fn => fn());
     }
     const libraryClicked = w.shows === 1 && w.sent.indexOf("etiuda:tray-go") >= 0;
 
-    d7Click = offerClicked && libraryClicked;
-    if (!d7Click) d7ClickWhy = JSON.stringify({ offerClicked, libraryClicked, shows: w.shows, sent: w.sent.slice(sentBeforeClick) });
+    d7Click = libraryClicked;
+    if (!d7Click) d7ClickWhy = JSON.stringify({ libraryClicked, shows: w.shows, sent: w.sent.slice(sentBeforeClick) });
 
     // 7. Asked or reopened offer shows no toast
     const notesBeforeAsked = madeNotes.length;
@@ -2636,19 +2609,15 @@ try {
     d7Asked = silAsked && silReopened;
     if (!d7Asked) d7AskedWhy = JSON.stringify({ silAsked, silReopened, notesAdded: madeNotes.length - notesBeforeAsked });
 
-    // 8. Catalog with no edition name shows no number
+    /* 8. Catalog with no edition name raises none either. MOVED: the sentence was "a catalog with no edition name shows no
+       number" (its body read "<catalog>. Nothing is loaded until it is looked at."). */
     const notesBeforeNoEd = madeNotes.length;
     const signedCatNoEd = d7Sign(Object.assign({}, d7Fixture, { rev: 7, edition: "", version: "7" }), d7LeadPair.privateKey);
     delete signedCatNoEd.edition;
     CO.eOfferCatalogDialog(signedCatNoEd, { file: "catalog-noed.ec", asked: false });
-    await waitNotes(madeNotes, notesBeforeNoEd + 1);
-    await tick(100);
-    const noteNoEd = madeNotes[madeNotes.length - 1];
-    const bodyNoEd = (noteNoEd && noteNoEd.opts && noteNoEd.opts.body) || "";
-    const noEdToasted = madeNotes.length === notesBeforeNoEd + 1;
-    const noEdNoNum = !/[0-9]/.test(bodyNoEd) && bodyNoEd.indexOf("edition") < 0;
-    d7NoEdition = noEdToasted && noEdNoNum && bodyNoEd.indexOf("Nothing is loaded until it is looked at.") >= 0;
-    if (!d7NoEdition) d7NoEditionWhy = JSON.stringify({ noEdToasted, noEdNoNum, body: bodyNoEd });
+    await tick(400);
+    d7NoEdition = madeNotes.length === notesBeforeNoEd;
+    if (!d7NoEdition) d7NoEditionWhy = JSON.stringify({ titles: madeNotes.slice(notesBeforeNoEd).map(n => n.opts && n.opts.title) });
 
     // 9. Valid signature from a non-lead key shows no "published" toast
     const nonLeadPair = crypto.generateKeyPairSync("ed25519");
@@ -2681,7 +2650,7 @@ try {
     globalThis.innerHeight = ihWas;
   }
 
-  check(d7Offer, "D7-offer a lead-signed edition offered while the window is hidden toasts once (" + d7OfferWhy + ")");
+  check(d7Offer, "D7-offer a lead-signed edition offered while the window is hidden raises no notification, the old switch's flag held or not (" + d7OfferWhy + ")");
   check(d7Focused, "D7-focused the same while focused does not (" + d7FocusedWhy + ")");
   check(d7Unsigned, "D7-unsigned a refused or unsigned file never toasts (" + d7UnsignedWhy + ")");
   check(d7Listing, "D7-listing a new team catalog in the listing toasts once (" + d7ListingWhy + ")");
@@ -2735,10 +2704,10 @@ try {
     }
   }
   check(d7Nameless, "D7-nameless a lead with no name gets the nameless titles in both languages, never a stand-in name (" + d7NamelessWhy + ")");
-  check(d7Switches, "D7-switches each switch silences its kind (" + d7SwitchesWhy + ")");
-  check(d7Click, "D7-click a click shows the window on the offer or the Library tab (" + d7ClickWhy + ")");
+  check(d7Switches, "D7-switches each of the two switches that remain, the master's and the new catalog's, silences its kind (" + d7SwitchesWhy + ")");
+  check(d7Click, "D7-click a click on a new catalog's notification shows the window on the Library tab (" + d7ClickWhy + ")");
   check(d7Asked, "D7-asked an asked or reopened offer shows no toast (" + d7AskedWhy + ")");
-  check(d7NoEdition, "D7-no-edition a catalog with no edition name shows no number (" + d7NoEditionWhy + ")");
+  check(d7NoEdition, "D7-no-edition a catalog with no edition name raises no notification either (" + d7NoEditionWhy + ")");
   check(d7NonLead, "D7-non-lead a valid signature from a non-lead key shows no \"published\" toast (" + d7NonLeadWhy + ")");
 
   const wb = winFor(), wc = winFor(), wd = winFor(), we = winFor();

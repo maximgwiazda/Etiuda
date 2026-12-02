@@ -1186,11 +1186,12 @@ try {
       } else {
         const plantUrl = writeDeskFiles(path.join(lab, "plant-inline"), planted, true);
         const pp = await boot(browser, plantUrl, "light", "en", true, { width: 1280, height: 800 });
+        /* MOVED: the marked control read here was #setResetKeys, the Reset shortcuts button, which is gone; #setReset is another .btn on the same page. */
         await pp.evaluate(() => window.openScreenTab("settings"));
-        await pp.waitForSelector("#setResetKeys", { timeout: 10000 });
+        await pp.waitForSelector("#setReset", { timeout: 10000 });
         await sleep(150);
         const hit = await pp.evaluate(() => {
-          const el = document.getElementById("setResetKeys");
+          const el = document.getElementById("setReset");
           return el ? el.style.backgroundColor : "";
         });
         check(!!hit, "plant-inline-ground: writing the inline ground back shows on a marked control", { backgroundColor: hit });

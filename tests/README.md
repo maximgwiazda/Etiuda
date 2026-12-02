@@ -64,6 +64,7 @@ Everything here runs against `engine/etiuda.html` and `src/`. Nothing here runs 
     node tests/variables.mjs                          no fixtures, a catalog's variables, the gender glyph, the override of {PAX}, {NAME}; git for leg 9
     node tests/fill-context.mjs                       no fixtures, fill() given its context in bare node with no document, and the desk's text held against 9a5fba55 out of git
     node tests/first-hour-small.mjs                   no fixtures, two small things a first hour showed, each driven on the module it was seen on: the empty desk's starter category, a conversation tab's name
+    node tests/desk-role-edition.mjs                  no fixtures, a new desk tab takes the front tab's role and a catalog with one role fills it, in every route that makes a tab, over the real tabs, role drum and agent modules; a role alone is not work where it is the one role; the + button's title lists nothing a new tab clears; seven plants
     node tests/linux-package.mjs                      no fixtures, the Ubuntu desk's .deb as tools/package-linux.mjs judges it, on planted trees
     node tests/test.js                               sections 1 to 3 without fixtures
     ETIUDA_FIXTURES=<folder> node tests/test.js      all five sections
@@ -167,6 +168,7 @@ third column is how to check this one.
 | `variables.mjs` | `src/` modules, RUN, and the same modules at e3fe06b out of git | a rule and a card are read through the evaluator and `fill()` themselves; whether a catalog without variables copies what it copied before is a comparison with the code before, which only that code can answer |
 | `fill-context.mjs` | `src/` modules, RUN, and the same modules at 9a5fba55 out of git | fill() is called with a context record and no document, no storage and the real clock, and its words are written out by hand; that the desk's own text did not move is a comparison with the code before, which only that code can answer |
 | `first-hour-small.mjs` | `src/` modules, RUN | the starter category and a tab's name are read off the modules that draw them; each has a control and a plant that puts the deciding line back in a scratch copy |
+| `desk-role-edition.mjs` | `src/` modules, RUN | the claim is a behaviour of the tab strip, so the real tabs, role drum and agent modules are called over a small fake page and the tab, the hidden role value and the drum are read back; the one-role and several-role catalogs are two stock lists; each deciding line carries a plant put back in a scratch copy |
 | `smoke.js` | artefact | a browser opens the file that ships |
 | `text-scan-selftest.js` | a toy tree | it proves the five rows above that say `src/` |
 

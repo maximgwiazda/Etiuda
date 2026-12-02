@@ -26,7 +26,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const MODS = path.join(ROOT, "src", "modules");
 const DIR = pathToFileURL(MODS).href + "/";
-const EXPECTED = 12;
+const EXPECTED = 14;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 let asserted = 0, failed = 0, skipped = 0;
 function check(ok, line) {
@@ -56,6 +56,7 @@ function planted(text, from, to) {
 /* Illustrations only: a team id and a lead's key are invented here, and no row names a person. */
 const LEAD = { team: "t-0123456789abcdef", lead: "Ada", print: "0123456789abcdef" };
 const rows = html => [...String(html).matchAll(/<div class="set-row[^"]*"[^>]*data-row="(noteedition|notecatalog)"[\s\S]*?<\/div><\/div>/g)].map(m => m[0]);
+const editionRow = html => /data-row="noteedition"/.test(String(html));
 const REASON = 'title="Needs a team"';
 
 /* The Settings module over a host with the team's answer given or not: its pages, as the section list draws them. */
@@ -87,10 +88,13 @@ try {
 
   const noneRows = rows(none.notes), teamRows = rows(inTeam.notes);
   const greyed = r => /class="set-row team-off"/.test(r) && r.indexOf(REASON) >= 0 && (r.match(/<button[^>]*disabled/g) || []).length === 2;
-  check(noneRows.length === 2 && noneRows.every(greyed),
-    "tof1 a desk with no team shows both team notification rows, faded, their On and Off disabled, the reason in the title: " + noneRows.length + " rows, " + noneRows.filter(greyed).length + " greyed");
-  check(teamRows.length === 2 && teamRows.every(r => r.indexOf("team-off") < 0 && r.indexOf("disabled") < 0 && r.indexOf("Needs a team") < 0),
-    "tof2 a desk in a team shows the same two rows live: no fade, nothing disabled, no reason: " + teamRows.length + " rows");
+  /* MOVED: tof1 and tof2 read two rows, the new edition's and the new catalog's; the edition's notification and its switch are gone (tof1c). */
+  check(noneRows.length === 1 && noneRows.every(greyed),
+    "tof1 a desk with no team shows its team notification row, faded, its On and Off disabled, the reason in the title: " + noneRows.length + " rows, " + noneRows.filter(greyed).length + " greyed");
+  check(teamRows.length === 1 && teamRows.every(r => r.indexOf("team-off") < 0 && r.indexOf("disabled") < 0 && r.indexOf("Needs a team") < 0),
+    "tof2 a desk in a team shows the same row live: no fade, nothing disabled, no reason: " + teamRows.length + " rows");
+  check(!editionRow(none.notes) && !editionRow(inTeam.notes) && !editionRow(none.all) && !editionRow(inTeam.all),
+    "tof1c Notifications holds no switch for a new edition, with or without a team, on its page and on the one page");
 
   const entryOf = nav => (/<button[^>]*data-sx="teams"[^>]*>|<button[^>]*class="sx-sec team-off"[^>]*>/.exec(nav) || [""])[0];
   const noneEntry = entryOf(none.nav), teamEntry = entryOf(inTeam.nav);
@@ -137,6 +141,7 @@ try {
     skip("tof8 lifting plant:team-off-notes turns tof1 red");
     skip("tof9 lifting plant:team-off-section turns tof3 red");
     skip("tof10 lifting plant:team-off-private turns tof6 red");
+    skip("tof11 putting the edition's switch row back turns tof1c red");
   } else {
     const noteText = source("settings.js");
     const noteAnchor = "const noTeam=!deskInTeam(); /* plant:team-off-notes */";
@@ -154,6 +159,11 @@ try {
     catch (e) { lifted = "stopped: " + (e && e.message || e); }
     finally { hostOff(); }
     check(lifted !== "", "tof10 lifting plant:team-off-private turns tof6 red: the no-team row is \"" + String(lifted).slice(0, 60) + "\"");
+    /* The edition's switch row put back in a scratch copy, where it stood, over the group's first row. */
+    const headAnchor = '{head:t("Tell me when"), rows:[';
+    const restored = await settingsWith([LEAD], () => planted(noteText, headAnchor,
+      headAnchor + 'row("noteedition","cards",t("The team leader publishes a new edition"),"",onoff("noteedition", true, "", "", false), false),'));
+    check(editionRow(restored.notes), "tof11 putting the edition's switch row back turns tof1c red: the page holds it again");
   }
 } catch (e) {
   failed++;
