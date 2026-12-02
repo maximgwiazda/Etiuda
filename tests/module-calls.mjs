@@ -3681,9 +3681,9 @@ const CARD_B = {
     put("ePack", { intentHidden: ["i:1"], intentFavourites: ["i:0"], intentOverrides: { "i:0": { en: "mine" } } });
     put("eIntentOrder", [1, 0]);
     P.loadPack();
-    check("pack.js", "14a2 a layer that names an intent by its position is read as it stands: no re-key by tag id, nothing set aside, no field recording a key scheme",
-      () => eq(JSON.stringify([P.pack.intentHidden, P.pack.intentFavourites, Object.keys(P.pack.intentOverrides), ST.lsGet("eIntentOrder"), ST.lsGet("eIntentsAside"), "intentKeys" in P.pack]),
-        '[["i:1"],["i:0"],["i:0"],"[1,0]",null,false]'));
+    check("pack.js", "14a2 a layer that names an intent by its position is read as it stands: no re-key by tag id, nothing set aside, no field recording a key scheme, and IntentsAside is out of LAYER_KEYS",
+      () => eq(JSON.stringify([P.pack.intentHidden, P.pack.intentFavourites, Object.keys(P.pack.intentOverrides), ST.lsGet("eIntentOrder"), ST.lsGet("eIntentsAside"), "intentKeys" in P.pack, ST.LAYER_KEYS.indexOf("IntentsAside") < 0]),
+        '[["i:1"],["i:0"],["i:0"],"[1,0]",null,false,true]'));
     clear();
     put("ePack", { useCounts: { c1: 3 }, searchMisses: 2, hidden: ["h"] });
     P.loadPack();

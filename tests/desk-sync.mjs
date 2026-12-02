@@ -249,7 +249,7 @@ async function main() {
     const secrets = { team: crypto.randomBytes(32).toString("hex"), token: "rt." + crypto.randomBytes(24).toString("base64url"), ident: crypto.randomBytes(32).toString("hex"),
       mirror: "mirrored-" + crypto.randomBytes(12).toString("hex") };
     Object.assign(a.desk.keys, { eUiLang: "en", eTheme: "dark", eTeamKeys: JSON.stringify({ t1: secrets.team }), eSigninRefresh: secrets.token, eBranch: JSON.stringify({ sign: { priv: secrets.ident } }),
-      eCatalogFolder: "C:/Users/someone/Documents/Etiuda", e3f9a1Stats: "{}", "e3f9a1~SharedFile": secrets.mirror });
+      eCatalogFolder: "C:/Users/someone/Documents/Etiuda", e3f9a1Stats: "{}", "e3f9a1~SharedFile": secrets.mirror, eIntentsAside: '{"x":1}', "e3f9a1~IntentsAside": '{"x":1}' });
     a.desk.files["relay-mirror.json"] = JSON.stringify({ team: secrets.team });
     a.desk.files["Own.ec"] = JSON.stringify({ kind: "etiuda-catalog", format: 2, id: "own" });
     await settle(a, b);
@@ -259,7 +259,7 @@ async function main() {
     const hay = place.concat(w.uploads, w.relaySent, w.serviceSent, [w.f.text || ""]).join("\n");
     const leaks = Object.keys(secrets).filter(k => hay.indexOf(secrets[k]) >= 0);
     const followed = b.desk.keys.eTheme === "dark" && b.desk.files["Own.ec"] === a.desk.files["Own.ec"];
-    const strays = Object.keys(b.desk.keys).filter(k => ["eTeamKeys", "eSigninRefresh", "eBranch", "eCatalogFolder", "e3f9a1Stats", "e3f9a1~SharedFile"].indexOf(k) >= 0)
+    const strays = Object.keys(b.desk.keys).filter(k => ["eTeamKeys", "eSigninRefresh", "eBranch", "eCatalogFolder", "e3f9a1Stats", "e3f9a1~SharedFile", "eIntentsAside", "e3f9a1~IntentsAside"].indexOf(k) >= 0)
       .concat(Object.keys(b.desk.files).filter(n => n === "relay-mirror.json"));
     return { ok: leaks.length === 0 && followed && strays.length === 0, detail: brief({ leaks, followed, strays, placeFiles: place.length }) };
   }

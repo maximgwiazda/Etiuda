@@ -358,7 +358,7 @@ try {
        empty desk's own loose layer is left out of the first comparison: a visit to the empty desk
        writes it, in place or fresh alike, and it is not A's. */
     const notLoose = f => { const o = { store: {}, state: f.state, dom: f.dom };
-      Object.keys(f.store).forEach(k => { if (!/^ls:e(Pack|Stats|Days|CatOrder|IntentOrder|IntentsAside|LinksAside|RequestsAside|Exported)$/.test(k)) o.store[k] = f.store[k]; });
+      Object.keys(f.store).forEach(k => { if (!/^ls:e(Pack|Stats|Days|CatOrder|IntentOrder|LinksAside|RequestsAside|Exported)$/.test(k)) o.store[k] = f.store[k]; });
       return o; };
     await inPlace(q, () => ejectCatalog());
     const undone = await inPlace(q, () => { const b = document.getElementById("eUndoBtn"); if (b) b.click(); });
