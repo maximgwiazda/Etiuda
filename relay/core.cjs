@@ -2658,12 +2658,20 @@ function createCore(deps) {
     return gone !== null && (lapse === null || gone < lapse) ? gone : lapse;
   }
   /* A desk taken off a team is forgotten GONE_KEEP_MS after its removal (its gone: row deleted), unless an invitation registered
-     before that removal is still open, unspent and not ended, which the row keeps from letting that desk back in. */
+     before that removal is still open, unspent and not ended, or the standing door holds licence refs, which the row keeps from
+     letting that desk back in. */
   function openBefore(g, now) {
     return store.list("inv:").some(([, v]) => !!v && !v.spent && !(v.until != null && now > v.until) && !registeredAfter(v, g)); /* plant:gone-open-invite */
   }
+  function doorOpen() {
+    const held = store.get("door");
+    return plain(held) && Array.isArray(held.refs) && held.refs.length > 0;
+  }
   function forgetGone() {
     const now = clock(), due = [];
+    let doorHolds = false;
+    doorHolds = doorOpen(); /* plant:gone-door-open */
+    if (doorHolds) return 0;
     for (const [k, g] of store.list("gone:")) {
       const at = g && Number.isSafeInteger(g.at) ? g.at : 0;
       if (now - at >= GONE_KEEP_MS && !openBefore(g, now)) due.push(k); /* plant:gone-keep */
