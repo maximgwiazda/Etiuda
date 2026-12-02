@@ -9,7 +9,7 @@ import { E_CATALOG_KEY, catalogStoreRefusal, E_CATALOG_VERSION, E_CATALOG_REV, c
   parseCatalogFile, catalogDocOf, eCatalogRefusedNames, eRefuseCatalogFile, eNeedsNewerLine,
   eUnreadableLine, fileReadCode, fileReadLine } from "./catalog.js";
 import { eCatalogFile, eCatalogFiles, eCatalogFolder, eCatalogFolderShort,
-  eCatalogIn, eCatalogBuiltIn, eCatalogMtime, eCatalogRing, eCatalogLeads, eHost, eLoadedCatalogFile, wireFolderLink, eOpenedWith,
+  eCatalogIn, eCatalogBuiltIn, eCatalogMtime, eCatalogRing, eHost, eLoadedCatalogFile, wireFolderLink, eOpenedWith,
   eOpenedRefused, eReadCatalogFile, eOnCatalogListing, eBranchIdentity, eNotify, noteCatalogFolderHold, eCatalogAdopted, eOpenCatalogFolder } from "./host.js";
 import { ejectCatalog } from "./local-memory.js";
 import { lsGet, lsSet, nsGet, nsSet, eDeskFileShown } from "./storage.js";
@@ -620,7 +620,6 @@ function offerEditionHtml(name){
    Returns whether anything was actually put on screen, which is how an explicit check
    knows to say the file matched. */
 let offerStanding=null, offerShown=null;
-const offeredNotified = new Set();
 const listingNotified = new Set();
 /* A BUBBLE HANGING FROM THE TOP BAR'S CATALOG NAME, never a window: the desk stays usable under it,
    and a click anywhere else leaves it standing until it is answered. */
@@ -744,33 +743,6 @@ function eOfferCatalogDialog(c,src){
   const arriving=fresh && !src.asked && !src.reopened;
   if(arriving) arriveAtName(wrap);
   document.body.appendChild(wrap);
-  if(arriving && lsGet("eNotifyEditionOff")!=="1"){
-    catalogTrust(c).then(state=>{
-      if(state===V2_SIG_VALID){
-        eCatalogLeads().then(leads=>{
-          if(!leads || !leads.length) return;
-          const sig=eCatalogSignature(c);
-          if(!sig || offeredNotified.has(sig)) return;
-          offeredNotified.add(sig);
-          const tLeads=teamLeads().filter(l=>l&&!l.removed);
-          const print=trustPrint(c);
-          const matchLead=tLeads.find(l=>l&&l.print===print);
-          const leadName=(matchLead&&matchLead.lead)||(tLeads[0]&&tLeads[0].lead)||"";
-          const catName=catalogShownName((src&&src.file)||"")||t("Unnamed catalog");
-          const ed=editionNameOf(c);
-          const edStr=(c.edition!=null&&c.edition!=="")?String(c.edition):String(ed.e||"");
-          /* No name for the lead: the copywriter's nameless title, never a stand-in name inside the named one. */
-          const title=leadName?t("{LEAD} published a new edition").split("{LEAD}").join(leadName):t("The team leader published a new edition");
-          const body=edStr
-            ? t("{CATALOG}, edition {EDITION}. Nothing is loaded until it is looked at.")
-                .split("{CATALOG}").join(catName).split("{EDITION}").join(edStr)
-            : t("{CATALOG}. Nothing is loaded until it is looked at.")
-                .split("{CATALOG}").join(catName);
-          eNotify({ title, body, target: "offer" });
-        });
-      }
-    });
-  }
   // Placed against the indicator, and again on a resize, since it may outlive one.
   const place=()=>{
     const at=document.getElementById("catNow"), r=at && at.getBoundingClientRect();

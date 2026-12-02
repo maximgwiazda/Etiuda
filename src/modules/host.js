@@ -8,7 +8,6 @@ import { E_VERSION } from "./env.js";
 import { addTab, askClose } from "./tabs.js";
 import { hooks } from "./hooks.js";
 import { esc } from "./esc.js";
-import { clearScreenOn } from "./screen-tabs.js";
 
 /* The desktop host, and the engine's whole knowledge of it: window.E_HOST is put there by the
    shell's preload and is absent in a browser, so nothing further down the tree asks what it is
@@ -583,7 +582,6 @@ function wireHost(){
     if(kind==="settings"){ try{ hooks.openSettings(); }catch(e){} }
     else if(kind==="library"){ try{ hooks.openManage(); }catch(e){} }
     else if(kind==="new-tab"){ try{ addTab(); }catch(e){} }
-    else if(kind==="offer"){ try{ clearScreenOn(); }catch(e){} }
   });
   const min=$("#winMin"), max=$("#winMax"), close=$("#winClose");
   if(min) min.onclick=()=>{ try{ h.minimize(); }catch(e){} };

@@ -9368,12 +9368,7 @@ What is typed here stays in this browser.`;
     "Notifications": "Powiadomienia",
     "Notifications from Etiuda, also while its window is closed.": "Powiadomienia od Etiudy, także gdy jej okno jest zamknięte.",
     "Tell me when": "Powiadamiaj, gdy",
-    "The team leader publishes a new edition": "Lider zespołu publikuje nowe wydanie",
     "A new catalog arrives from the team": "Od zespołu przychodzi nowy katalog",
-    "{LEAD} published a new edition": "Nowe wydanie od lidera zespołu: {LEAD}",
-    "The team leader published a new edition": "Nowe wydanie od lidera zespołu",
-    "{CATALOG}, edition {EDITION}. Nothing is loaded until it is looked at.": "{CATALOG}, wydanie {EDITION}. Nic nie zostanie wczytane przed przejrzeniem.",
-    "{CATALOG}. Nothing is loaded until it is looked at.": "{CATALOG}. Nic nie zostanie wczytane przed przejrzeniem.",
     "Show what changed": "Pokaż zmiany",
     "A new catalog from {LEAD}": "Nowy katalog od lidera zespołu: {LEAD}",
     "A new catalog from the team leader": "Nowy katalog od lidera zespołu",
@@ -17925,11 +17920,6 @@ What is typed here stays in this browser.`;
       } else if (kind === "new-tab") {
         try {
           addTab();
-        } catch (e) {
-        }
-      } else if (kind === "offer") {
-        try {
-          clearScreenOn();
         } catch (e) {
         }
       }
@@ -39844,7 +39834,6 @@ What is typed here stays in this browser.`;
   }
   var offerStanding = null;
   var offerShown = null;
-  var offeredNotified = /* @__PURE__ */ new Set();
   var listingNotified = /* @__PURE__ */ new Set();
   function eOfferCatalogDialog(c, src) {
     const sig = eCatalogSignature(c);
@@ -39910,28 +39899,6 @@ What is typed here stays in this browser.`;
     const arriving = fresh && !src.asked && !src.reopened;
     if (arriving) arriveAtName(wrap);
     document.body.appendChild(wrap);
-    if (arriving && lsGet("eNotifyEditionOff") !== "1") {
-      catalogTrust(c).then((state) => {
-        if (state === V2_SIG_VALID) {
-          eCatalogLeads().then((leads) => {
-            if (!leads || !leads.length) return;
-            const sig2 = eCatalogSignature(c);
-            if (!sig2 || offeredNotified.has(sig2)) return;
-            offeredNotified.add(sig2);
-            const tLeads = teamLeads().filter((l) => l && !l.removed);
-            const print = trustPrint(c);
-            const matchLead = tLeads.find((l) => l && l.print === print);
-            const leadName = matchLead && matchLead.lead || tLeads[0] && tLeads[0].lead || "";
-            const catName = catalogShownName(src && src.file || "") || t("Unnamed catalog");
-            const ed2 = editionNameOf(c);
-            const edStr = c.edition != null && c.edition !== "" ? String(c.edition) : String(ed2.e || "");
-            const title = leadName ? t("{LEAD} published a new edition").split("{LEAD}").join(leadName) : t("The team leader published a new edition");
-            const body = edStr ? t("{CATALOG}, edition {EDITION}. Nothing is loaded until it is looked at.").split("{CATALOG}").join(catName).split("{EDITION}").join(edStr) : t("{CATALOG}. Nothing is loaded until it is looked at.").split("{CATALOG}").join(catName);
-            eNotify({ title, body, target: "offer" });
-          });
-        }
-      });
-    }
     const place = () => {
       const at = document.getElementById("catNow"), r = at && at.getBoundingClientRect();
       const box = wrap.querySelector(".ec-change");
@@ -43451,14 +43418,6 @@ What is typed here stays in this browser.`;
       ] },
       { head: t("Tell me when"), rows: [
         row(
-          "noteedition",
-          "cards",
-          t("The team leader publishes a new edition"),
-          "",
-          onoff("noteedition", lsGet("eNotifyEditionOff") !== "1", "", "", noTeam),
-          noTeam
-        ),
-        row(
           "notecatalog",
           "desks",
           t("A new catalog arrives from the team"),
@@ -43938,9 +43897,6 @@ What is typed here stays in this browser.`;
               } catch (e) {
               }
             }
-          } else if (seg3 === "noteedition") {
-            if (on) lsDel("eNotifyEditionOff");
-            else lsSet("eNotifyEditionOff", "1");
           } else if (seg3 === "notecatalog") {
             if (on) lsDel("eNotifyCatalogOff");
             else lsSet("eNotifyCatalogOff", "1");
@@ -44013,7 +43969,6 @@ What is typed here stays in this browser.`;
       "eCollapsed",
       E_HOTKEY_KEY,
       "eQuitOnClose",
-      "eNotifyEditionOff",
       "eNotifyCatalogOff",
       E_AI_OFF_KEY,
       E_SEARCH_AI_OFF_KEY

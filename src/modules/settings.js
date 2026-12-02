@@ -882,8 +882,6 @@ function notificationsGroups(){
         onoff("notesmaster", masterOn, "", ""))
     ]},
     {head:t("Tell me when"), rows:[
-      row("noteedition","cards",t("The team leader publishes a new edition"),"",
-        onoff("noteedition", lsGet("eNotifyEditionOff")!=="1", "", "", noTeam), noTeam),
       row("notecatalog","desks",t("A new catalog arrives from the team"),"",
         onoff("notecatalog", lsGet("eNotifyCatalogOff")!=="1", "", "", noTeam), noTeam)
     ]}
@@ -1310,9 +1308,6 @@ function wirePage(box){
           const host=eHost();
           if(host && typeof host.setTrayNotes==="function"){ try{ host.setTrayNotes(on); }catch(e){} }
         }
-        else if(seg==="noteedition"){
-          if(on) lsDel("eNotifyEditionOff"); else lsSet("eNotifyEditionOff","1");
-        }
         else if(seg==="notecatalog"){
           if(on) lsDel("eNotifyCatalogOff"); else lsSet("eNotifyCatalogOff","1");
         }
@@ -1365,7 +1360,7 @@ function resetAllSettings(){
   const was={};
   ["eTheme","eGlassOff","eMotionOff","eUiLang","ePillsLock","eRailLock","ePills","eRail",
    "eShortcuts","eHdrPills","eNoteHover","eDeckOff","eRailW","eFactsW","eFactsH","eEdPlace","eCollapsed",E_HOTKEY_KEY,"eQuitOnClose",
-   "eNotifyEditionOff","eNotifyCatalogOff",E_AI_OFF_KEY,E_SEARCH_AI_OFF_KEY]
+   "eNotifyCatalogOff",E_AI_OFF_KEY,E_SEARCH_AI_OFF_KEY]
     .forEach(k=>{ was[k]=lsGet(k); try{ lsDel(k); }catch(e){} });
   was[nsKey("Cols")]=nsGet("Cols"); was[nsKey("Floor")]=nsGet("Floor");
   nsDel("Cols"); nsDel("Floor");
