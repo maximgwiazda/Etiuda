@@ -131,8 +131,9 @@ const step = async (label, body, opts) => {
  * which do not move when a leg is added. The list is written out rather than derived from the
  * source: a phase added to the file and never reached would otherwise add itself to both sides
  * of the comparison and prove nothing. The labels of the phases already numbered still say
- * [n/7]. The run has phase 0 through phase 7, so the majors are eight (phase 8, the folder syncer on a folder team, is retired with
- * the syncer).
+ * [n/7]. The run has phases 0, 1, 2, 3, 5, 6 and 7, so the majors are seven (phase 4, the carry
+ * from a 1.16.7 desk, is retired with eCarryOldKeys; phase 8, the folder syncer on a folder team,
+ * is retired with the syncer).
  *
  * AND SINCE 2026-09-20 THE CHECK COUNT IS DECLARED TOO, board item 630, because the number has
  * now been measured three times and counted a second way.
@@ -157,6 +158,8 @@ const step = async (label, body, opts) => {
  *   - 132 AGAIN SINCE THE FOLDER SYNCER WENT: 8a and 8A are the two sites retired, and the same anchored grep returns 132 here.
  *   - 132 SINCE 2026-11-02: 2s9w is the site added, the Library's bar at 600px wide (the test
  *     architect's edit). The same anchored grep returns 132 here.
+ *   - 128 SINCE THE 1.x KEY CARRY WENT: phase 4's four sites (4a, 4b, 4c, 4C) are retired with
+ *     eCarryOldKeys(), and the same anchored grep returns 128 here.
  *
  *     THE METHOD FIRST WRITTEN HERE DID NOT SURVIVE THIS PARAGRAPH, corrected 2026-09-20 under
  *     board item 630. It was `grep -n "check(" | grep -v "const check = "`, said to return 111
@@ -174,8 +177,8 @@ const step = async (label, body, opts) => {
  * A leg that never ran INSIDE a phase that did is what the phase floor alone could not see, and
  * it is what the count now sees: a mismatch is NO VERDICT, exit 78, not a tally.
  */
-const PHASE_MAJORS = ["0", "1", "2", "3", "4", "5", "6", "7"];
-const EXPECTED = KEEP ? null : 132;
+const PHASE_MAJORS = ["0", "1", "2", "3", "5", "6", "7"];
+const EXPECTED = KEEP ? null : 128;
 /* 1g3 may record NOT RUN instead of calling its check (board 655). NOT RUN only when an early
    sample, taken straight after connect, was on a display and not iconic, and the late sample
    is iconic. iconic is the window pickWindow chose. Already iconic at the early sample is a
@@ -3084,47 +3087,6 @@ const placeEc = (dir, from, as, minutesOld) => {
     + cutFacts.topInset + ") and the band is still at y" + cutSeen.bandTop);
   await s.stop();
   pristine();
-
-  /* ---- 4: the carry ------------------------------------------------------------------------ */
-
-  });
-  await step("[4/7] the carry from a 1.16.7 desk", async () => {
-  phase("[4/7] the carry from a 1.16.7 desk");
-  const PB = { pbTheme: "dark", pbUiLang: "pl", pbGlassOff: "1" };
-  const udE = newUserData("e", dir => fs.writeFileSync(path.join(dir, "desk.json"),
-    JSON.stringify({ kind: "etiuda-desk", schema: 1, app: "planted", saved: "2026-09-14T00:00:00.000Z", keys: PB }), "utf8"));
-  s = await launch(udE);
-  const carried = await s.p.evaluate(SEEN);
-  const k1 = deskKeys(udE);
-  check(k1.eTheme === "dark" && k1.eUiLang === "pl" && k1.eGlassOff === "1"
-        && k1.pbTheme === "dark" && k1.pbUiLang === "pl" && k1.pbGlassOff === "1" && k1["e~carried"] === "1",
-    "4a the first launch carries all three keys and copies rather than moves them (eTheme "
-    + k1.eTheme + ", pbTheme " + k1.pbTheme + ", marker " + k1["e~carried"] + "), read off the disk");
-  check(carried.theme === "dark" && carried.lang === "pl",
-    "4b and it reached the screen, not only the file: theme " + carried.theme + ", lang " + carried.lang);
-  await s.stop();
-
-  /* The copies removed, the marker kept: the marker is the only thing that can stop a carry. */
-  const k2 = deskKeys(udE);
-  ["eTheme", "eUiLang", "eGlassOff"].forEach(k => { delete k2[k]; });
-  writeDesk(udE, k2);
-  s = await launch(udE);
-  const again = deskKeys(udE);
-  check(again.eTheme === undefined && again.eUiLang === undefined && again.eGlassOff === undefined
-        && again.pbTheme === "dark" && again["e~carried"] === "1",
-    "4c and not again: with the copies deleted and the marker kept, a relaunch does not put them back (eTheme "
-    + JSON.stringify(again.eTheme) + ", pbTheme still " + JSON.stringify(again.pbTheme) + ")");
-  await s.stop();
-
-  const k3 = deskKeys(udE);
-  delete k3["e~carried"];
-  writeDesk(udE, k3);
-  s = await launch(udE);
-  back = deskKeys(udE);
-  check(back.eTheme === "dark" && back.eUiLang === "pl" && back.eGlassOff === "1",
-    "4C control: with the marker deleted too the copies do come back (eTheme " + JSON.stringify(back.eTheme)
-    + "), so 4c is the marker's doing and not the pb keys having gone");
-  await s.stop();
 
   /* ---- 5: the pin -------------------------------------------------------------------------- */
 

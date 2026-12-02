@@ -1,27 +1,20 @@
-/* The one-time carry a desk arrives with, driven in a browser: a 1.16.7 desk's stored keys
- * under this version's names.
+/* Leftover 1.x keys are ignored at boot, and a 2.x desk that was never 1.x is unchanged, driven
+ * in a browser:
  *
  *   node tests/storage-carry.js            Chrome
  *
- * WHY A BROWSER. eCarryOldKeys() reads and writes the real localStorage of a real file://
- * origin, and the claim being made is about a desk that already holds keys: a unit test over an
- * in-memory stand-in would prove the loop and nothing about the boot. So this seeds the old keys
- * BEFORE the first document script runs (evaluateOnNewDocument, which is the only hook ahead of
- * the template's own boot script), loads engine/etiuda.html from a run folder outside the tree,
- * and reads the storage back.
- *
- * WHAT IT PROVES, in this order:
- *   1  every seeded old key is readable under its new name, with the same value
- *   2  every seeded old key is STILL THERE - the carry copies, because a 1.x engine may open
- *      the same origin and a key it no longer finds is somebody's work gone
- *   3  the desk comes up as it was: theme, interface language and rail width all took effect
- *   4  a key that is not this engine's is untouched, and gains no copy
- *   5  a second pass moves nothing and overwrites nothing, so a change made after the first
- *      boot survives one
- *   6  the control: with no old key present the pass writes nothing but its own marker
+ * The 1.x carry (eCarryOldKeys(), checks 1 to 6: copying 1.16.7 pb* keys under e* and marking
+ * e~carried) is retired with the function; no 1.x personal state is carried.
  *
  * The re-key of a layer from positions to tag ids (checks 7 and 8, over a stored catalog) is retired with
  * the code it drove; module-calls 14a2 holds that such a layer is now read as it stands.
+ *
+ * WHAT THIS PROVES now, in this order:
+ *   1  no eCarryOldKeys helper is exported on the page
+ *   2  seeded 1.16.7 pb* keys stay untouched, no e* copy and no e~carried marker are written
+ *   3  foreign keys stay untouched with no copy
+ *   4  a desk that was never 1.x (seeded e* keys, even beside leftover pb* keys) comes up with its
+ *      e* theme, interface language and rail width intact, and still writes no e~carried marker
  *
  * Exit code is the number of failed checks, capped at 63 (E.exitOf), 78 where the run produced no verdict at all.
  * The browser is closed in a finally: an orphaned headless browser wedges the Claude app. */
@@ -87,65 +80,66 @@ const t0 = Date.now();
   const dump = () => p.evaluate(() => {
     const out = {};
     for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); out[k] = localStorage.getItem(k); }
-    return { store: out, theme: document.documentElement.dataset.theme || null,
+    return { store: out, hasCarryFn: typeof window.eCarryOldKeys,
+             theme: document.documentElement.dataset.theme || null,
              htmlLang: document.documentElement.lang || null,
              rail: getComputedStyle(document.documentElement).getPropertyValue("--rail-max").trim() };
   });
   const after = await dump();
 
+  check(after.hasCarryFn === "undefined",
+    "eCarryOldKeys is gone from the page (typeof " + after.hasCarryFn + ")");
+
   const names = Object.keys(OLD);
-  const carried = names.filter(k => after.store["e" + k.slice(2)] === OLD[k]);
-  check(carried.length === names.length, carried.length + " of " + names.length
-    + " old keys readable under the new name with the same value"
-    + (carried.length === names.length ? "" : " - missing: " + names.filter(k => carried.indexOf(k) < 0).join(", ")));
+  const copied = names.filter(k => after.store["e" + k.slice(2)] === OLD[k]);
+  const strayCopies = names.filter(k => k !== "pbLang" && ("e" + k.slice(2)) in after.store);
+  check(copied.length === 0 && strayCopies.length === 0 && after.store[MARKER] === undefined,
+    "leftover 1.16.7 keys are ignored, not migrated: " + copied.length + " of " + names.length
+    + " copied" + (copied.length ? " (" + copied.join(", ") + ")" : "")
+    + (strayCopies.length ? ", stray: " + strayCopies.join(", ") : "")
+    + ", marker " + JSON.stringify(after.store[MARKER]));
   const kept = names.filter(k => after.store[k] === OLD[k]);
   check(kept.length === names.length, kept.length + " of " + names.length
-    + " old keys still in place, untouched, for a 1.x engine on the same origin");
-  check(after.store[MARKER] === "1", "the pass marked itself done under " + JSON.stringify(MARKER)
-    + ", which no sweep of this engine's own keys matches");
-
-  check(after.theme === "dark", "the desk came up in the theme it was left in (" + after.theme + ")");
-  check(after.htmlLang === "pl", "and in the interface language it was left in (" + after.htmlLang + ")");
-  check(after.rail === "320px", "and with the rail width it was left at (" + after.rail + ")");
+    + " leftover 1.x keys left untouched in storage");
 
   const foreignKept = Object.keys(FOREIGN).filter(k => after.store[k] === FOREIGN[k]);
-  /* A copy is a key this pass could have made from a foreign one. "pb" itself would yield "e",
-     which is seeded here as a foreign key in its own right, so a seeded target is not a copy. */
   const foreignCopied = Object.keys(FOREIGN).filter(k => k.slice(0, 2) === "pb"
     && !(("e" + k.slice(2)) in FOREIGN) && ("e" + k.slice(2)) in after.store);
   check(foreignKept.length === Object.keys(FOREIGN).length && foreignCopied.length === 0,
-    "no key that is not this engine's was read or copied (" + foreignKept.length + " of "
+    "no foreign key was touched or copied (" + foreignKept.length + " of "
     + Object.keys(FOREIGN).length + " intact, " + foreignCopied.length + " copied)");
 
-  /* A second pass, forced by clearing the marker, against a value changed since the first: the
-     rule that makes this idempotent is not the marker but the refusal to overwrite. */
-  const again = await p.evaluate(m => {
-    localStorage.setItem("eTheme", "light");
-    localStorage.removeItem(m);
-    const before = Object.keys(localStorage).filter(k => k !== m).sort().join("|");
-    const moved = eCarryOldKeys();
-    const now = Object.keys(localStorage).filter(k => k !== m).sort().join("|");
-    return { moved, same: before === now, theme: localStorage.getItem("eTheme"), marker: localStorage.getItem(m) };
-  }, MARKER);
-  check(again.moved === 0 && again.same, "a second pass moves nothing and adds no key (moved "
-    + again.moved + ", key set unchanged " + again.same + ")");
-  check(again.theme === "light", "and a value written since the first pass survives it ("
-    + again.theme + ", against " + OLD.pbTheme + " under the old name)");
-  check(again.marker === "1", "and the marker goes back up");
-
-  /* The control. Nothing of the old regime in the store at all: the pass must write its marker
-     and not one key besides, or its silence above would mean nothing. */
-  const control = await p.evaluate((m, foreign) => {
-    localStorage.clear();
-    for (const k of Object.keys(foreign)) localStorage.setItem(k, foreign[k]);
-    const before = Object.keys(localStorage).sort().join("|");
-    const moved = eCarryOldKeys();
-    const now = Object.keys(localStorage).filter(k => k !== m).sort().join("|");
-    return { moved, same: before === now, marker: localStorage.getItem(m), n: Object.keys(localStorage).length };
-  }, MARKER, FOREIGN);
-  check(control.moved === 0 && control.same && control.marker === "1",
-    "the control: with no old key present the pass writes its marker and nothing else (moved "
-    + control.moved + ", " + control.n + " keys, key set unchanged " + control.same + ")");
+  /* Nothing changes for a desk that was never 1.x: its own e* keys govern the desk, even when
+     leftover pb* keys sit beside them. */
+  const p2 = await b.newPage();
+  p2.on("dialog", d => d.accept());
+  p2.on("pageerror", e => errs.push("pageerror: " + String(e.message || e)));
+  p2.on("console", m => { if (m.type() === "error" && !/ERR_FILE_NOT_FOUND/.test(m.text())) errs.push("console: " + m.text().slice(0, 160)); });
+  await p2.evaluateOnNewDocument(() => {
+    try {
+      localStorage.setItem("eTheme", "dark");
+      localStorage.setItem("eUiLang", "pl");
+      localStorage.setItem("eRailW", "320");
+      localStorage.setItem("pbTheme", "light");
+      localStorage.setItem("pbUiLang", "en");
+      localStorage.setItem("pbRailW", "240");
+    } catch (x) {}
+  });
+  await seatPage(p2);
+  await p2.goto(RUN.url, { waitUntil: "load", timeout: 90000 });
+  await require("./launch-wait.js").waitLaunchGone(p2, { who: "tests/storage-carry.js v2" });
+  await sleep(1500);
+  const desk2 = await p2.evaluate(m => ({
+    theme: document.documentElement.dataset.theme || null,
+    htmlLang: document.documentElement.lang || null,
+    rail: getComputedStyle(document.documentElement).getPropertyValue("--rail-max").trim(),
+    marker: localStorage.getItem(m),
+    pbTheme: localStorage.getItem("pbTheme"),
+  }), MARKER);
+  check(desk2.theme === "dark" && desk2.htmlLang === "pl" && desk2.rail === "320px"
+    && desk2.marker === null && desk2.pbTheme === "light",
+    "a desk that was never 1.x comes up as its e* keys ask (" + desk2.theme + ", " + desk2.htmlLang
+    + ", " + desk2.rail + "), ignoring leftover pb* keys and writing no marker (" + JSON.stringify(desk2.marker) + ")");
 
   check(errs.length === 0, "no page or console error over the run" + (errs.length ? " - " + errs.join(" | ") : ""));
 

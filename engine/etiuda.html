@@ -7056,7 +7056,6 @@ What is typed here stays in this browser.`;
     E_NS: () => E_NS,
     E_SS_OK: () => E_SS_OK,
     LAYER_KEYS: () => LAYER_KEYS,
-    eCarryOldKeys: () => eCarryOldKeys,
     eDeskFile: () => eDeskFile,
     eDeskFileShown: () => eDeskFileShown,
     eDeskFlush: () => eDeskFlush,
@@ -7587,7 +7586,7 @@ What is typed here stays in this browser.`;
   function nsDel(name) {
     lsDel(nsKey(name));
   }
-  var LAYER_KEYS = ["Pack", "Stats", "Days", "CatOrder", "IntentOrder", "IntentsAside", "LinksAside", "RequestsAside", "Exported", "LooseId", "Shared", "SharedOwn", "SharedFile", "EditionMarks", "Flags", "FlagEnds"];
+  var LAYER_KEYS = ["Pack", "Stats", "Days", "CatOrder", "IntentOrder", "LinksAside", "RequestsAside", "Exported", "LooseId", "Shared", "SharedOwn", "SharedFile", "EditionMarks", "Flags", "FlagEnds"];
   function layerNsOf(c) {
     const id = c ? String(c.id || "").trim() : "";
     return id ? eNsFor(id) : E_NS;
@@ -7624,24 +7623,6 @@ What is typed here stays in this browser.`;
       l.push(ns);
       lsSet(E_LAYERS, JSON.stringify(l));
     }
-  }
-  var E_CARRIED = "e~carried";
-  var E_OLD_KEY_RE = /^pb(?:[A-Z]|[0-9a-z]+~)/;
-  function eCarryOldKeys() {
-    if (lsGet(E_CARRIED) != null) return 0;
-    let moved = 0;
-    try {
-      lsKeys().forEach((k) => {
-        if (!E_OLD_KEY_RE.test(k)) return;
-        const to = "e" + k.slice(2);
-        if (lsGet(to) != null) return;
-        const v = lsGet(k);
-        if (v != null && lsSet(to, v)) moved++;
-      });
-    } catch (e) {
-    }
-    lsSet(E_CARRIED, "1");
-    return moved;
   }
 
   // src/modules/card-model.js
@@ -47197,7 +47178,6 @@ What is typed here stays in this browser.`;
       runShortcut,
       saveOwnWork
     });
-    eCarryOldKeys();
     putLang(lsGet("eLang") || uiLang());
     grabDom();
     wireHost();

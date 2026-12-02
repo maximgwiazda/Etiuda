@@ -319,7 +319,7 @@ function nsDel(name){ lsDel(nsKey(name)); }
    catalog's own id and shows only while it is loaded, and what is made on the empty desk is loose,
    under this build's namespace. LAYER_KEYS is the whole layer; the rest of a namespace is the desk's. Shared and SharedOwn are
    read by nothing; a desk that holds them keeps them with the layer and clears them with it. */
-const LAYER_KEYS=["Pack","Stats","Days","CatOrder","IntentOrder","IntentsAside","LinksAside","RequestsAside","Exported","LooseId","Shared","SharedOwn","SharedFile","EditionMarks","Flags","FlagEnds"];
+const LAYER_KEYS=["Pack","Stats","Days","CatOrder","IntentOrder","LinksAside","RequestsAside","Exported","LooseId","Shared","SharedOwn","SharedFile","EditionMarks","Flags","FlagEnds"];
 function layerNsOf(c){
   const id=c ? String(c.id||"").trim() : "";
   return id ? eNsFor(id) : E_NS;
@@ -341,29 +341,6 @@ function noteLayer(ns){
   const l=eLayers();
   if(l.indexOf(ns)<0){ l.push(ns); lsSet(E_LAYERS,JSON.stringify(l)); }
 }
-/* ---- carrying a 1.16.7 desk across. Those keys are these names under "pb", and each value
-   is COPIED, never moved: a colleague may still open the 1.x engine on the same file://
-   storage area. A key this build has already written is never overwritten, so a second pass
-   cannot undo a later change, and the marker sits OUTSIDE E_KEY_RE deliberately - a Reset
-   that cleared it would hand the old values back at the next boot. */
-const E_CARRIED="e~carried";
-const E_OLD_KEY_RE=/^pb(?:[A-Z]|[0-9a-z]+~)/;
-function eCarryOldKeys(){
-  if(lsGet(E_CARRIED)!=null) return 0;
-  let moved=0;
-  try{
-    lsKeys().forEach(k=>{
-      if(!E_OLD_KEY_RE.test(k)) return;
-      const to="e"+k.slice(2);
-      if(lsGet(to)!=null) return;
-      const v=lsGet(k);
-      if(v!=null && lsSet(to,v)) moved++;
-    });
-  }catch(e){}
-  lsSet(E_CARRIED,"1");
-  return moved;
-}
-
 export {
   lsGet,
   eResetClear,
@@ -385,7 +362,6 @@ export {
   lySet,
   lyDel,
   eLayers,
-  eCarryOldKeys,
   eSaveTrouble,
   eDeskTake,
   eDeskFlush,

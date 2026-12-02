@@ -21,7 +21,7 @@ const SETTINGS = ["eUiLang", "eTheme", "eAgent", "eLang", "eMotionOff", "eGlassO
   "eNoteHover", "eCollapsed", "eNotifyCatalogOff", "eSearchAiOff"];
 /* The personal layer's own edits over a catalog, loose or under the catalog's namespace (src/modules/storage.js LAYER_KEYS); its
    counts, its team shares and its edition marks stay with the computer. */
-const LAYER_RE = /^e(?:[0-9a-z]+~)?(?:Pack|CatOrder|IntentOrder|IntentsAside|LinksAside|RequestsAside)$/;
+const LAYER_RE = /^e(?:[0-9a-z]+~)?(?:Pack|CatOrder|IntentOrder|LinksAside|RequestsAside)$/;
 const CATALOG_RE = /^[^\\/:*?"<>|\u0000-\u001f]{1,120}\.ec$/i;
 const CATALOG_MAX = 20 * 1024 * 1024;
 const VALUE_MAX = 8 * 1024 * 1024;

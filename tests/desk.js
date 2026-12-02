@@ -17,16 +17,16 @@
  * The Electron half starts the real shell twice on a throwaway app in the temp folder, with its
  * user-data folder inside the throwaway, so no desk and no catalog of this machine is in reach.
  *
- *   run A  starts on a PLANTED desk file holding three 1.16.7 keys under the pb prefix. It
+ *   run A  starts on a PLANTED desk file holding 2.x keys and one leftover 1.x key. It
  *          proves the engine reads its desk from the file (the theme and the interface language
- *          those keys ask for are the ones on the screen), that D4's carry still runs when the
- *          store is a file (the e* copies and the e~carried marker are IN THE FILE afterwards,
- *          read off the disk by this process, not asked of the page), that a change made in the
- *          app reaches the file, and that the renderer's own localStorage is left empty, which
- *          is what "behind the same storage module" has to mean if the file is to be the desk.
- *          It also times the synchronous save, since lsSet now blocks on a disk write, and it
- *          reloads the document once: accepting a catalog reloads, and the load after a reload
- *          must be handed the desk as the disk holds it then rather than as it stood at start.
+ *          those keys ask for are the ones on the screen), that leftover 1.x keys are ignored
+ *          (D4's 1.x carry and e~carried marker are retired with eCarryOldKeys), that a change
+ *          made in the app reaches the file, and that the renderer's own localStorage is left
+ *          empty, which is what "behind the same storage module" has to mean if the file is to
+ *          be the desk. It also times the synchronous save, since lsSet now blocks on a disk
+ *          write, and it reloads the document once: accepting a catalog reloads, and the load
+ *          after a reload must be handed the desk as the disk holds it then rather than as it
+ *          stood at start.
  *   run B  corrupts desk.json and starts again: the backup that run A rotated is read instead,
  *          and the corrupt file is still on disk rather than quietly replaced.
  *   run E  types a customer's name and a search into two tabs, quits, and reads EVERY file of the profile
@@ -169,7 +169,7 @@ function migrationTests() {
 
 /* ---- the Electron half -------------------------------------------------------------------- */
 
-const PLANTED = { pbTheme: "dark", pbUiLang: "pl", pbGlassOff: "1" };
+const PLANTED = { eTheme: "dark", eUiLang: "pl", eGlassOff: "1", pbLegacy: "1" };
 
 function buildApp(into) {
   const dir = into || fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-desk-"));
@@ -382,7 +382,7 @@ async function startOn(appDir, ud) {
     process.exit(fails ? 1 : 0);
   }
 
-  /* ---- run A: a planted 1.16.7 desk ---- */
+  /* ---- run A: a planted 2.x desk with one leftover 1.x key ---- */
   writePlantedDesk(PLANTED);
   const plantedText = fs.readFileSync(DESK, "utf8");
   let s = await startShell();
@@ -408,21 +408,20 @@ async function startOn(appDir, ud) {
     + ", and not at puppeteer's emulated 800x600");
 
   check(seen.theme === "dark",
-    "the desk file decided the theme, which is 'dark' as the planted pbTheme asked (read from the document element)");
+    "the desk file decided the theme, which is 'dark' as the planted eTheme asked (read from the document element)");
   check(seen.lang === "pl",
-    "the desk file decided the interface language, 'pl' from the planted pbUiLang (the document's lang attribute)");
+    "the desk file decided the interface language, 'pl' from the planted eUiLang (the document's lang attribute)");
 
   const afterCarry = deskOnDisk();
   check(afterCarry.kind === "etiuda-desk" && afterCarry.schema === 1 && typeof afterCarry.saved === "string",
     "the shell rewrote the desk in its own envelope (kind " + afterCarry.kind + ", schema " + afterCarry.schema + ")");
   const k = afterCarry.keys || {};
   check(k.eTheme === "dark" && k.eUiLang === "pl" && k.eGlassOff === "1",
-    "D4's carry ran against the FILE: all three pb keys have e copies on disk"
+    "all three planted e* keys stay on disk"
     + " (eTheme " + k.eTheme + ", eUiLang " + k.eUiLang + ", eGlassOff " + k.eGlassOff + ")");
-  check(k.pbTheme === "dark" && k.pbUiLang === "pl" && k.pbGlassOff === "1",
-    "the 1.16.7 keys were COPIED and not moved, so a 1.x engine on the same desk still finds them");
-  check(k["e~carried"] === "1",
-    "the carry marker is in the file, so a second run will not carry again");
+  check(k.pbLegacy === "1" && k.eLegacy === undefined && k["e~carried"] === undefined,
+    "leftover 1.x keys are ignored, not migrated (pbLegacy " + k.pbLegacy
+    + ", eLegacy " + JSON.stringify(k.eLegacy) + ", e~carried " + JSON.stringify(k["e~carried"]) + ")");
 
   check(seen.lsKeys === 0 && seen.lsEKeys === 0,
     "the renderer's own localStorage is empty, " + seen.lsKeys + " keys, so the file is the whole desk");
@@ -530,16 +529,16 @@ async function startOn(appDir, ud) {
   s = await startShell();
   const recovered = await s.p.evaluate(() => ({
     theme: document.documentElement.dataset.theme || null,
-    carried: !!window.lsGet("e~carried"),
+    lang: document.documentElement.getAttribute("lang") || null,
+    hasCarry: typeof window.eCarryOldKeys,
   }));
   check(s.said.some(l => /is not a desk this version can read/.test(l))
     && s.said.some(l => /desk read from .*desk\.bak1\.json/.test(l)),
     "the corrupt desk.json was refused by name and desk.bak1.json was read instead");
-  /* The backup is the desk as run A FOUND it, which is the planted 1.16.7 file with no marker
-     in it, so the carry runs a second time and the theme comes back through pbTheme. */
-  check(recovered.theme === "dark" && recovered.carried,
-    "the backup's desk is in effect: theme " + recovered.theme + " from its pb keys, carried again "
-    + recovered.carried + " because the marker was not in it either");
+  /* The backup is the desk as run A FOUND it, which holds the planted e* keys and no carry function. */
+  check(recovered.theme === "dark" && recovered.lang === "pl" && recovered.hasCarry === "undefined",
+    "the backup's desk is in effect: theme " + recovered.theme + ", lang " + recovered.lang
+    + " from its keys, no 1.x carry (" + recovered.hasCarry + ")");
 
   await s.p.evaluate(() => window.lsSet("eDeskProbe2", "landed"));
   await sleep(500);
