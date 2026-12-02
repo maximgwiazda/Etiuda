@@ -112,10 +112,10 @@ const W = {
       "org": "the organisation's licence no longer gives this account a seat"
     },
     w6: {
-      "trial": (n, d) => [`Trial · until ${d}`, `Etiuda's own trial, day ${n} of 14, on up to three computers.`, true], /* was: `Etiuda's own trial, day ${n} of 14, until ${d}, on up to three computers.` */
+      "trial": (n, d) => [`Trial · until ${d}`, `Etiuda's own trial, day ${n} of 14.`, true], /* was: `Etiuda's own trial, day ${n} of 14, on up to three computers.` */
       "trial-wait": (n, d) => [`Trial · until ${d}`, `Day ${n} of 14. The request to join waits for ${LEAD}, and Etiuda works meanwhile.`, true], /* was: `Day ${n} of 14, until ${d}. The request to join waits for ${LEAD}, and Etiuda works meanwhile.` */
       "studio-trial": (d, s) => [`Etiuda Studio's trial · until ${s}`, `Etiuda's own fourteen days ended on ${d}. The Etiuda Studio trial on this account began later and covers Etiuda too.`, true], /* was: ...covers Etiuda too, until ${s}. */
-      "own": (e) => [`Own licence · paid until ${e}`, `This account's own licence, on up to three computers.`, true], /* was: `This account's own licence, paid until ${e}, on up to three computers.`: the end is said once, in the value beside Seat */
+      "own": (e) => [`Own licence · paid until ${e}`, `This account's own licence.`, true], /* was: `This account's own licence, on up to three computers.` */
       "team": (e) => [`Team's licence · until ${e}`, `A seat on the team ${TEAM_NAME}; it renews by itself.`, true], /* was: ...it renews by itself, and the team's licence runs until ${e}. */
       "org": (e) => ["This account has a seat on its organisation's licence.", `It renews by itself; the licence runs until ${e}.`, false]
     },
@@ -162,10 +162,10 @@ const W = {
       "org": "licencja organizacji nie daje już temu kontu miejsca"
     },
     w6: {
-      "trial": (n, d) => [`Okres próbny · do ${d}`, `Własny okres próbny Etiudy, dzień ${n} z 14, najwyżej na trzech komputerach.`, true], /* was: ...dzień ${n} z 14, do ${d}, najwyżej... */
+      "trial": (n, d) => [`Okres próbny · do ${d}`, `Własny okres próbny Etiudy, dzień ${n} z 14.`, true], /* was: `Własny okres próbny Etiudy, dzień ${n} z 14, najwyżej na trzech komputerach.` */
       "trial-wait": (n, d) => [`Okres próbny · do ${d}`, `Dzień ${n} z 14. Prośba o dołączenie czeka na odpowiedź, której udzieli ${LEAD}, a Etiuda w tym czasie działa.`, true], /* was: Dzień ${n} z 14, do ${d}. ... */
       "studio-trial": (d, s) => [`Okres próbny Etiudy Studio · do ${s}`, `Własne czternaście dni Etiudy skończyły się ${d}. Okres próbny Etiudy Studio na tym koncie zaczął się później i obejmuje także Etiudę.`, true], /* was: ...obejmuje także Etiudę, do ${s}. */
-      "own": (e) => [`Własna licencja · opłacona do ${e}`, `Własna licencja tego konta, najwyżej na trzech komputerach.`, true], /* was: `Własna licencja tego konta, opłacona do ${e}, najwyżej na trzech komputerach.` */
+      "own": (e) => [`Własna licencja · opłacona do ${e}`, `Własna licencja tego konta.`, true], /* was: `Własna licencja tego konta, najwyżej na trzech komputerach.` */
       "team": (e) => [`Licencja zespołu · do ${e}`, `Miejsce w zespole: ${TEAM_NAME}; odnawia się samo.`, true], /* was: ...odnawia się samo, a licencja zespołu obowiązuje do ${e}. */
       "org": (e) => ["To konto ma miejsce w licencji swojej organizacji.", `Odnawia się samo; licencja obowiązuje do ${e}.`, false]
     },
@@ -200,17 +200,17 @@ const DZ = {
     line: "Sign in with a work or personal account: it brings the licence the account holds, or else starts a fourteen-day trial.",
     rule: "One person, on up to three computers.",
     more: "What signing in does",
+    /* Moved: fifth point ("The licence goes with the account to any computer it signs in on, up to three. Signing out on one frees its place.") cut so the limit is said once in the rule line above. */
     points: ["The sign-in is checked at etiuda.dev.",
       "The team leaders and administrator of the licence see the account's name and email address.",
       "Where no licence holds the account, signing in starts a fourteen-day trial, and catalogs open at once.",
-      "A team leader's invitation appears here with one Join; if the account is already on a team, its catalog arrives by itself.",
-      "The licence goes with the account to any computer it signs in on, up to three. Signing out on one frees its place."],
+      "A team leader's invitation appears here with one Join; if the account is already on a team, its catalog arrives by itself."],
     mLine: "Sign in with your work Microsoft account; your organisation's IT decides who uses Etiuda here.",
     mRule: "One person, on up to three computers; all their shared computers together count as one.",
+    /* Moved: fourth point ("The licence goes with the account to any computer it signs in on, up to three; all its shared computers together count as one. Signing out on one frees its place.") cut so the limit is said once in the rule line above. */
     mPoints: ["The sign-in is checked at etiuda.dev.",
       "Team leaders and IT's Etiuda administrator see your name and work address; with no role or team, they go 30 days after your last sign-in.",
-      "Your organisation holds the licence, and its IT decides who uses Etiuda by assigning an Etiuda role; there is nothing to buy and no trial.",
-      "The licence goes with the account to any computer it signs in on, up to three; all its shared computers together count as one. Signing out on one frees its place."],
+      "Your organisation holds the licence, and its IT decides who uses Etiuda by assigning an Etiuda role; there is nothing to buy and no trial."],
     cap: "A work, school or personal account.",
     refused: "Microsoft did not sign this account in, so nothing changed.",
     unreached: "The sign-in service could not be reached, so nothing changed.",
@@ -231,17 +231,17 @@ const DZ = {
     line: "Logowanie kontem służbowym lub osobistym daje dostęp do licencji tego konta, a jeśli jej nie ma, rozpoczyna czternastodniowy okres próbny.",
     rule: "Jedna osoba, najwyżej na trzech komputerach.",
     more: "Co daje logowanie",
+    /* Moved: fifth point ("Licencja przechodzi z kontem na każdy komputer, na którym się zaloguje, najwyżej na trzy. Wylogowanie na jednym z nich zwalnia jego miejsce.") cut so the limit is said once. */
     points: ["Logowanie jest sprawdzane na etiuda.dev.",
       "Liderzy zespołów i administrator licencji widzą imię i nazwisko oraz adres e-mail z tego konta.",
       "Jeśli żadna licencja nie obejmuje tego konta, logowanie rozpoczyna czternastodniowy okres próbny, a katalogi otwierają się od razu.",
-      "Zaproszenie od lidera zespołu pojawia się tutaj z jednym przyciskiem Dołącz; jeśli konto jest już w zespole, jego katalog trafi tu sam.",
-      "Licencja przechodzi z kontem na każdy komputer, na którym się zaloguje, najwyżej na trzy. Wylogowanie na jednym z nich zwalnia jego miejsce."],
+      "Zaproszenie od lidera zespołu pojawia się tutaj z jednym przyciskiem Dołącz; jeśli konto jest już w zespole, jego katalog trafi tu sam."],
     mLine: "Logowanie służbowym kontem Microsoft; o tym, kto korzysta tu z Etiudy, decyduje dział IT organizacji.",
     mRule: "Jedna osoba, najwyżej na trzech komputerach; wszystkie jej komputery współdzielone liczą się razem jako jeden.",
+    /* Moved: fourth point ("Licencja przechodzi z kontem na każdy komputer, na którym się zaloguje, najwyżej na trzy; wszystkie komputery współdzielone liczą się razem jako jeden. Wylogowanie na jednym z nich zwalnia jego miejsce.") cut so the limit is said once. */
     mPoints: ["Logowanie jest sprawdzane na etiuda.dev.",
       "Imię, nazwisko i adres służbowy widzą liderzy zespołów i administrator Etiudy z" + NBSP + "działu" + NBSP + "IT; bez roli i zespołu znikają 30 dni po ostatnim logowaniu.",
-      "Licencja należy do organizacji, a jej dział IT decyduje, kto korzysta z Etiudy, przypisując kontu rolę Etiudy; nie trzeba niczego kupować i nie ma okresu" + NBSP + "próbnego.",
-      "Licencja przechodzi z kontem na każdy komputer, na którym się zaloguje, najwyżej na trzy; wszystkie komputery współdzielone liczą się razem jako jeden. Wylogowanie na jednym z nich zwalnia jego miejsce."],
+      "Licencja należy do organizacji, a jej dział IT decyduje, kto korzysta z Etiudy, przypisując kontu rolę Etiudy; nie trzeba niczego kupować i nie ma okresu" + NBSP + "próbnego."],
     cap: "Konto służbowe, szkolne lub osobiste.",
     refused: "Microsoft nie zalogował tego konta, więc nic się nie zmieniło.",
     unreached: "Nie udało się połączyć z usługą logowania, więc nic się nie zmieniło.",
@@ -869,7 +869,8 @@ for (const lang of ["en", "pl"]) {
     const d = DZ[lang], mgd = { on: true, provider: "microsoft", personal: false };
     const at = (said, extra) => doorHtml(pg, Object.assign({}, VIEWS.first, { said }, extra || {}), lang);
     const both = ["microsoft", "google"];
-    const fails = ["stale", "unreached", "signin-unreached", "signin-timeout", "signin-browser", "token", "signin", "signin-refused", "signin-state", "signin-none", "desks", "no-role", "signin-notallowed", "signin-notassigned", "signin-tenant"];
+    /* Moved: "desks" removed (newest sign-in wins; a fourth computer is no longer refused). */
+    const fails = ["stale", "unreached", "signin-unreached", "signin-timeout", "signin-browser", "token", "signin", "signin-refused", "signin-state", "signin-none", "no-role", "signin-notallowed", "signin-notassigned", "signin-tenant"];
     for (const r of fails) {
       const h = at(r);
       if (!provsOn(h, both) || !h.includes('class="door-off"') || h.indexOf("door-off") > h.indexOf("sgn-provs") || !leftFirstOk(h, lang, false)) return false;
@@ -1136,7 +1137,7 @@ if (!PLANTS_OFF) {
     ["    if(buyOffered()) acts+=doorPress(t(\"Buy a licence\"), !checkFilled, \"buy\"); /* plant:door-buy-order */", "    if(true) acts+=doorPress(t(\"Buy a licence\"), !checkFilled, \"buy\");"],
     "noBuyDoor");
   await plant("ddp63", SIGNIN_PATH,
-    ["  const note=buyOffered() || managedFull || freed ? \"\" : '<p class=\"sgn-cap door-nobuy\">'", "  const note=true ? \"\" : '<p class=\"sgn-cap door-nobuy\">'"],
+    ["  const note=buyOffered() || managedFull || freed || replaced ? \"\" : '<p class=\"sgn-cap door-nobuy\">'", "  const note=true ? \"\" : '<p class=\"sgn-cap door-nobuy\">'"],
     "noBuyDoor");
   await plant("ddp64", SIGNIN_PATH,
     ["const acts=[{act:\"check\", label:t(\"Check now\"), solid:true}].concat(buyOffered() ? [{act:\"buy\", label:t(\"Buy\")}] : [], [acct]); /* plant:panel-buy-order */", "const acts=[{act:\"check\", label:t(\"Check now\"), solid:true}, {act:\"buy\", label:t(\"Buy\")}, acct];"],

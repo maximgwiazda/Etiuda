@@ -310,10 +310,11 @@ function accountCardHtml(v, you){
     /* A press that failed is said first, as the door says it; a renewal's refusal where no fresh sign-in is asked. */
     const told=signinTold(v), say=s=>'<p class="sgn-say"><b>'+esc(s[0])+'</b><span>'+esc(s[1])+'</span></p>';
     if(told && told.kind==="pressed") h+=say(told.say)+signinActsHtml(told.acts);
-    if(v.ask) h+=say(signinSay("ask", v))+signinProvidersHtml(v.offered, true);
+    if(v.refused==="replaced") h+=say(signinSay("replaced", v))+signinProvidersHtml(v.offered, true);
+    else if(v.ask) h+=say(signinSay("ask", v))+signinProvidersHtml(v.offered, true);
     else if(told && told.kind!=="pressed") h+=say(told.say)+(told.providers ? signinProvidersHtml(v.offered, true) : "");
     if(you) h+='<div class="sgn-you">'+you+'</div>';
-    if(!keeps) h+='<p class="sgn-ft">'+esc(t("Signing out frees this computer's place among the account's three. The catalogs and personal cards stay here."))+'</p>';
+    if(!keeps) h+='<p class="sgn-ft">'+esc(t("Signing out keeps the catalogs and personal cards on this computer.") /* words: placeholder */)+'</p>';
     return h+'</div>';
   }
   let h='<div class="sgn-top col">';
@@ -330,8 +331,8 @@ function accountCardHtml(v, you){
   if(failed){ const s=signinSay(v.said, v); h+=signinIdentHtml({initial:"", name:s[0], sub:s[1]}); }
   else h+=signinIdentHtml({initial:"", name:t("Not signed in"), sub:""});
   h+=accountManagedHtml(v);
-  if(v.outOwed) h+='<p class="sgn-cap" data-signin-out-owed>'+esc(v.outStale ? t("This computer is signed out. Its place among the account's three computers is not freed yet, because this computer's clock is more than five minutes out; it is freed by itself once the clock is right.") /* plant:out-stale */
-    : t("This computer is signed out. Its place among the account's three computers is freed by itself as soon as the sign-in service can be reached."))+'</p>';
+  if(v.outOwed) h+='<p class="sgn-cap" data-signin-out-owed>'+esc(v.outStale ? t("This computer is signed out. The sign-in service could not be told yet because this computer's clock is more than five minutes out; it finishes by itself once the clock is right.") /* plant:out-stale */ /* words: placeholder */
+    : t("This computer is signed out. The sign-in service is told by itself as soon as it can be reached.") /* words: placeholder */)+'</p>';
   if(v.offered.length) h+='<div>'+(v.said==="signin-preview" ? "" : signinPreviewHtml(v))+signinProvidersHtml(v.offered, true)
     +(signinCapHolds(v) ? '<p class="sgn-cap">'+esc(t("Microsoft: a work, school or personal account. Google: a Workspace or personal account."))+'</p>' : '') /* plant:card-cap */
     +'<p class="sgn-cap">'+esc(t("This desk signs in with a Microsoft or Google account to hold its seat, and has the sign-in checked at etiuda.dev. The licence service keeps the account's name and address, and shows them only to the team leaders and administrator of the licence it asks to join."))+'</p></div>'; /* plant:account-privacy-full */

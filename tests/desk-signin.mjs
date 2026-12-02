@@ -48,11 +48,11 @@ const SETTINGS = fs.readFileSync(path.join(ROOT, "src", "modules", "settings.js"
 const PRELOAD = fs.readFileSync(path.join(ROOT, "shell", "preload.js"), "utf8");
 const PAGE = (() => { try { return fs.readFileSync(path.join(ROOT, "src", "modules", "signin.js"), "utf8"); } catch { return ""; } })();
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const PLANTS = 368; /* 362 + dsrp1 to dsrp6 (replaced read/settle, short start check, resume check/gap/renew); before that 357 + dscnp1 to dscnp5 */
+const PLANTS = 372; /* 368 + dsrp7 to dsrp10 (replaced door/panel/button); before that 362 + dsrp1 to dsrp6 */
 /* The floor: every check below runs, or the file says it did not complete. */
 /* The trace and the declined consent (dt): their legs and plants, counted apart. */
 const TRACE_CHECKS = 6, TRACE_PLANTS = 6;
-const EXPECTED = 227 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control */
+const EXPECTED = 228 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control */
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -1251,7 +1251,7 @@ CASES.pageMoments = () => {
   const m = o => { const d = P.signinDoor(view(o)); return d ? d.moment : ""; };
   const before = P.signinDoor(view({}));
   return before.moment === "before" && before.providers.join() === "microsoft,google" && m({ busy: "microsoft" }) === "waiting"
-    && m({ said: "signin-notallowed" }) === "refused" && m({ said: "desks" }) === "refused" && m({ said: "signin-cancelled" }) === "before"
+    && m({ said: "signin-notallowed" }) === "refused" && m({ said: "token" }) === "refused" && m({ said: "signin-cancelled" }) === "before" /* was: said: "desks" === "refused" */
     && m({ signedIn: "microsoft", code: CODE, seat: "none" }) === "nolicence" && m({ signedIn: "microsoft", code: CODE, seat: "held" }) === "noteam"
     && m({ signedIn: "microsoft", code: CODE, seat: "held", refused: "full" }) === "noseat" && m({ signedIn: "microsoft", code: CODE, seat: "held", ask: true }) === "ask";
 };
@@ -1270,7 +1270,7 @@ CASES.pageAskLead = async () => {
   finally { storage.lsSet("eUiLang", "en"); }
   return !!running && running.moment === "asklead" && !("code" in running) && running.acts.map(a => a.act).join() === "check,account"
     && html.indexOf("Etiuda licence seats the people its team leaders add.") > 0 && html.indexOf("The team leader invites this account by its email address") > 0 /* board 1017 moved this: it once said give the lead the code */
-    && /<p class="sgn-say sgn-own"><b>This account&#39;s own trial is running\.<\/b><span>Fourteen days, until 27 Nov, on up to three computers\./.test(html)
+    && /<p class="sgn-say sgn-own"><b>This account&#39;s own trial is running\.<\/b><span>Fourteen days, until 27 Nov\./.test(html) /* was: Fourteen days, until 27 Nov, on up to three computers. */
     && html.indexOf('sgn-own"') > html.indexOf("data-signin-act") && !!had && had.moment === "asklead" && hadHtml.indexOf("sgn-own") < 0
     && pl.indexOf("Licencja Etiudy tej organizacji daje miejsce osobom, które dodają jej liderzy zespołów.") > 0 && pl.indexOf("Trwa własny okres próbny tego konta.") > 0 && pl.indexOf("do 27 lis") > 0
     && P.signinDoor(view({ signedIn: "microsoft", code: CODE, seat: "held", deskOnly: true })).moment === "noteam";
@@ -2282,31 +2282,29 @@ const SAY_PRESSED = why => [NEW_FAILED, why ? KEPT + " " + why : KEPT];
 const sayIs = (a, b) => Array.isArray(a) && a.length === 2 && a[0] === b[0] && a[1] === b[1];
 const textOf = h => String(h).replace(/<[^>]*>/g, "\n").replace(/&#39;/g, "'").replace(/&amp;/g, "&");
 const saidIn = (h, pair) => { const x = textOf(h); return x.indexOf(pair[0]) >= 0 && x.indexOf(pair[1]) >= 0; };
-/* A renewal's refusal kept as the said reason, in the copywriter's words: "desks" with Check now; "signin-notassigned" in its own
-   words with no sign-in offered; "token", or any other reason the shell keeps, settled by signing in again, the providers under it;
-   the door and Account alike, Polish too. */
+/* Moved: the "desks" refusal left with newest sign-in wins (was: SAY_DESKS with Check now; "desks" is no longer refused).
+   A renewal's refusal kept as the said reason: "signin-notassigned" in its own words with no sign-in offered; "token", or any other
+   reason the shell keeps, settled by signing in again, the providers under it; the door and Account alike, Polish too. */
 CASES.toldRenewal = async (s, page) => {
   const pg = page || P;
   if (!pg) return false;
   const storage = await import(pathToFileURL(path.join(ROOT, "src", "modules", "storage.js")).href);
   const base = { offered: ["microsoft", "google"], signedIn: "microsoft", code: CODE, seat: "held" };
   const door = o => pg.signinDoor(pg.signinRead(Object.assign({}, base, o)));
-  const desks = door({ refused: "desks" }), token = door({ refused: "token" }), other = door({ refused: "elsewhere" }), none = door({});
+  const token = door({ refused: "token" }), other = door({ refused: "elsewhere" }), none = door({});
   const notassigned = door({ refused: "signin-notassigned" }), notassignedM = door({ refused: "signin-notassigned", managed: { on: true, contact: "IT" } });
-  let pl = null, plNotassigned = null;
+  let plNotassigned = null;
   storage.lsSet("eUiLang", "pl");
-  try { pl = door({ refused: "desks" }).say; plNotassigned = door({ refused: "signin-notassigned" }).say; } finally { storage.lsSet("eUiLang", "en"); }
-  const acct = page ? null : [await acctOf(Object.assign({}, base, { refused: "desks" })), await acctOf(Object.assign({}, base, { refused: "token" })),
+  try { plNotassigned = door({ refused: "signin-notassigned" }).say; } finally { storage.lsSet("eUiLang", "en"); }
+  const acct = page ? null : [await acctOf(Object.assign({}, base, { refused: "token" })),
     await acctOf(Object.assign({}, base, { refused: "signin-notassigned" }))];
-  return sayIs(desks.say, SAY_DESKS) && desks.acts[0].act === "check" && desks.acts[0].label === "Check now" && desks.acts[0].solid === true
-    && sayIs(token.say, SAY_TOKEN) && token.providers.join() === "microsoft,google" && sayIs(other.say, SAY_TOKEN) && none.moment === "noteam" && !none.say
+  return sayIs(token.say, SAY_TOKEN) && token.providers.join() === "microsoft,google" && sayIs(other.say, SAY_TOKEN) && none.moment === "noteam" && !none.say
     && notassigned.moment === "renewal" && sayIs(notassigned.say, SAY_NOTASSIGNED_EN) && !notassigned.providers && notassigned.acts.map(a => a.act).join() === "account"
     && notassignedM.moment === "renewal" && notassignedM.say[0] === "Your organisation has not given this account access to Etiuda." && /IT/.test(notassignedM.say[1]) && !notassignedM.providers
-    && !!pl && pl[0] === "To konto jest już zalogowane na trzech komputerach." && pl[1] === "Miejsce w licencji obejmuje trzy komputery. Wylogowanie się na jednym z pozostałych zwolni jego miejsce, a ten komputer sam sprawdzi ponownie."
     && !!plNotassigned && sayIs(plNotassigned, SAY_NOTASSIGNED_PL)
-    && (page ? true : saidIn(acct[0], SAY_DESKS) && saidIn(acct[1], SAY_TOKEN)
-      && (acct[1].match(/data-e-open="signin"/g) || []).length === 2
-      && saidIn(acct[2], SAY_NOTASSIGNED_EN) && (acct[2].match(/data-e-open="signin"/g) || []).length === 0);
+    && (page ? true : saidIn(acct[0], SAY_TOKEN)
+      && (acct[0].match(/data-e-open="signin"/g) || []).length === 2
+      && saidIn(acct[1], SAY_NOTASSIGNED_EN) && (acct[1].match(/data-e-open="signin"/g) || []).length === 0);
 };
 /* A sign-in pressed while signed in that fails: the desk stays signed in and says so, then the reason's own heading where it has one;
    Try again choosing again; a cancel or a sign-in done says nothing; the door and Account alike, Polish too. */
@@ -2316,13 +2314,13 @@ CASES.toldPressed = async (s, page) => {
   const storage = await import(pathToFileURL(path.join(ROOT, "src", "modules", "storage.js")).href);
   const base = { offered: ["microsoft", "google"], signedIn: "microsoft", code: CODE, seat: "held" };
   const door = o => pg.signinDoor(pg.signinRead(Object.assign({}, base, o)));
-  const desks = door({ said: "desks" }), away = door({ said: "signin-unreached" }), org = door({ said: "signin-notallowed" }), token = door({ said: "token" });
+  const stale = door({ said: "stale" }), away = door({ said: "signin-unreached" }), org = door({ said: "signin-notallowed" }), token = door({ said: "token" }); /* was: desks = door({ said: "desks" }) */
   const quiet = [door({ said: "signin-cancelled" }), door({ said: "signin-done" })];
   let pl = null;
   storage.lsSet("eUiLang", "pl");
   try { pl = door({ said: "signin-unreached" }).say; } finally { storage.lsSet("eUiLang", "en"); }
   const acct = page ? "" : await acctOf(Object.assign({}, base, { said: "signin-timeout" }));
-  return sayIs(desks.say, SAY_PRESSED("This account is already in use on three computers.")) && desks.acts[0].act === "choose" && desks.acts[0].label === "Try again" && !!desks.ident
+  return sayIs(stale.say, SAY_PRESSED("This computer's clock is more than five minutes out, so the sign-in service did not take the request.")) && stale.acts[0].act === "choose" && stale.acts[0].label === "Try again" && !!stale.ident
     && sayIs(away.say, SAY_PRESSED("The sign-in service could not be reached.")) && sayIs(org.say, SAY_PRESSED("This account's organisation has not allowed Etiuda at its sign-in provider."))
     && org.acts[0].label === "Use another account" && sayIs(token.say, SAY_PRESSED(""))
     && quiet.every(d => d.moment === "noteam" && !d.say) && !!pl && pl[0] === "Nowe logowanie nie dobiegło końca."
@@ -2888,8 +2886,9 @@ CASES.switchShared = () => {
 };
 /* The page is told a sign out is owed only while nobody is signed in and none is out; Account says so under Not signed in, in the
    copywriter's words, Polish too, and says nothing where none is owed. */
-const OUT_OWED_EN = "This computer is signed out. Its place among the account's three computers is freed by itself as soon as the sign-in service can be reached.";
-const OUT_OWED_PL = "Ten komputer jest wylogowany. Jego miejsce wśród trzech komputerów konta zwolni się samo, gdy tylko usługa logowania będzie osiągalna.";
+/* Moved: one wording removes the repeated three-computers phrase (was: "This computer is signed out. Its place among the account's three computers is freed by itself as soon as the sign-in service can be reached."). */
+const OUT_OWED_EN = "This computer is signed out. The sign-in service is told by itself as soon as it can be reached.";
+const OUT_OWED_PL = "Ten komputer jest wylogowany. Usługa logowania zostanie powiadomiona sama, gdy tylko będzie osiągalna.";
 CASES.outOwedView = (s, swap) => {
   const ws = waitStand(s, swap);
   ws.state = { held: null, out: DESK_KEY };
@@ -2946,9 +2945,9 @@ CASES.clockStale = async (s, page) => {
     && sayIs(pressed.say, SAY_PRESSED(STALE_EN[0])) && joinSaid.indexOf(STALE_EN[0] + " " + STALE_EN[1]) >= 0 && syncSaid.indexOf("this computer's clock is more than five minutes out") >= 0 && pg.signinRead({ offered: ["microsoft"], outOwed: true, outStale: true }).outStale === true
     && pg.signinRead({ offered: ["microsoft"], signedIn: "microsoft", outOwed: true, outStale: true }).outStale === false;
   if (page) return readers && page1;
-  /* The owed line for the clock; was "...is freed by itself once this computer's clock is right; the clock is more than five minutes out." */
+  /* The owed line for the clock; was "is not freed yet, because this computer's clock is more than five minutes out; it is freed by itself once the clock is right" */
   const owed = textOf(await acctOf({ offered: ["microsoft"], outOwed: true, outStale: true }));
-  return readers && page1 && owed.indexOf("is not freed yet, because this computer's clock is more than five minutes out; it is freed by itself once the clock is right") >= 0 && owed.indexOf(OUT_OWED_EN) < 0;
+  return readers && page1 && owed.indexOf("could not be told yet because this computer's clock is more than five minutes out; it finishes by itself once the clock is right") >= 0 && owed.indexOf(OUT_OWED_EN) < 0;
 };
 CASES.outOwedPage = async (s, page) => {
   const pg = page || P;
@@ -5830,6 +5829,37 @@ CASES.renewResume = async (s, swap) => {
   await tick(5);
   return afterFirst === 1 && keptOffline && afterThrottle === 1 && afterGap === 2 && st.asked === 2;
 };
+/* NEWEST SIGN-IN WINS DOOR (dsr3): a replaced desk's door says another computer took this one's place (EN and PL),
+   shows Sign in again (solid), Sign out and Save your own work as files, no Check now and no Buy; panel moment is replaced with providers;
+   Account shows the replaced message with providers; and the two desks refusals are gone from signin.js. */
+const REPLACED_EN = ["Another computer took this one's place on the account.", "Signing in again brings Etiuda back here. Nothing on this computer is lost meanwhile."];
+const REPLACED_PL = ["Inny komputer zajął miejsce tego komputera na tym koncie.", "Ponowne zalogowanie przywraca Etiudę tutaj. Nic na tym komputerze nie ginie."];
+CASES.replacedDoor = async (s, page) => {
+  const pg = page || P;
+  if (!pg) return false;
+  const storage = await import(pathToFileURL(path.join(ROOT, "src", "modules", "storage.js")).href);
+  const v = pg.signinRead({ offered: ["microsoft"], signedIn: "microsoft", code: CODE, seat: "none", works: false, refused: "replaced", ask: true, now: NOW, registered: true });
+  const ds = pg.deskDoorState(v), pair = pg.deskDoorLines(ds);
+  const html = pg.firstSigninHtml(v), screen = textOf(html);
+  const panel = pg.signinDoor(v);
+  let plPair = null, plScreen = "";
+  storage.lsSet("eUiLang", "pl");
+  try {
+    plPair = pg.deskDoorLines(pg.deskDoorState(v));
+    plScreen = textOf(pg.firstSigninHtml(v));
+  } finally { storage.lsSet("eUiLang", "en"); }
+  const acct = page ? "" : await acctOf({ offered: ["microsoft"], signedIn: "microsoft", code: CODE, seat: "none", works: false, refused: "replaced", ask: true, now: NOW, registered: true });
+  const noDesks = PAGE.indexOf('case "desks":') < 0 && PAGE.indexOf('if(r==="desks")') < 0;
+  return ds.state === "replaced" && pair[0] === REPLACED_EN[0] && pair[1] === REPLACED_EN[1]
+    && screen.indexOf(REPLACED_EN[0]) >= 0 && screen.indexOf(REPLACED_EN[1]) >= 0
+    && /class="btn primary"[^>]*data-signin-act="another"[^>]*>Sign in again</.test(html)
+    && html.indexOf('data-signin-act="out"') >= 0 && html.indexOf("data-door-save") >= 0
+    && html.indexOf('data-signin-act="check"') < 0 && html.indexOf('data-signin-act="buy"') < 0
+    && !!panel && panel.moment === "replaced" && panel.heading === REPLACED_EN[0] && panel.line === REPLACED_EN[1] && Array.isArray(panel.providers) && panel.providers.join() === "microsoft"
+    && !!plPair && plPair[0] === REPLACED_PL[0] && plPair[1] === REPLACED_PL[1] && plScreen.indexOf(REPLACED_PL[0]) >= 0 && plScreen.indexOf("Zaloguj się ponownie") >= 0
+    && (page ? true : saidIn(acct, REPLACED_EN) && (acct.match(/data-e-open="signin"/g) || []).length === 1)
+    && noDesks;
+};
 const LEGS = [
   ["ds1a", "offered", "as shipped no client id is configured and nothing is offered; a configured table offers what it configures, in order"],
   ["ds1b", "noHintStart", "an invitation naming providers carries no sign-in hint: the team's start is retired"],
@@ -6050,6 +6080,7 @@ const LEGS = [
   ["dsfe4", "freedOthers", "every other refusal, the wait, the service's none (ended as before) and a provider's refusal keep the certificate working and stamp nothing"],
   ["dsr1", "replacedSettle", "newest sign-in wins: 403 replaced clears cert, doors and refresh, sets ask true and said replaced without freed, persists across restart, and offline changes nothing"],
   ["dsr2", "renewResume", "short check at start (<= 10 s) and throttled quiet check on wake from sleep; offline keeps held seat; replaced desk with no refresh asks nothing on wake"],
+  ["dsr3", "replacedDoor", "a replaced desk's door says another computer took this one's place (EN and PL) with Sign in again, Sign out and way out, no Check now or Buy; panel and Account agree; desks refusals are gone"],
 ];
 for (let [id, name, line] of LEGS) {
   let ok = false;
@@ -6471,8 +6502,8 @@ if (!PLANTS_OFF) {
   await plant("dsp22", ["const ans = await signinSeat(io, p.id, deskKey, got.idToken, \"\", now); /* plant:renew-seedless */",
     "const ans = await signinSeat(io, p.id, deskKey, got.idToken, held.seed, now);"], "renewWrite");
   await plant("dsp6g", ["if (!got.ok && got.reason === \"signin-refused\" && res.status >= 400 && res.status < 500 && res.status !== 429) got = { ok: false, reason: \"signin-expired\" }; /* plant:refresh-4xx-lost */", ""], "renewProviderLost");
-  await plant("dsp5k1", ["  const said = { 403: [\"token\", \"signin\", \"no-role\", \"stale\"], 409:", "  const said = { 403: [\"token\", \"signin\", \"no-role\"], 409:"], "clockStale");
-  await plant("dsp5k2", ["  if (!inv || said === \"unreached\" || said === \"stale\") return held; /* plant:join-stale-kept */", "  if (!inv || said === \"unreached\") return held;"], "clockStale");
+  await plant("dsp5k1", ["  const said = { 403: [\"token\", \"signin\", \"no-role\", \"stale\", \"replaced\"], 409:", "  const said = { 403: [\"token\", \"signin\", \"no-role\", \"replaced\"], 409:"], "clockStale");
+  await plant("dsp5k2", ["  if (!inv || said === \"unreached\" || said === \"stale\" || said === \"full\") return held; /* plant:join-stale-kept */", "  if (!inv || said === \"unreached\" || said === \"full\") return held;"], "clockStale");
   await plant("dsp5k3", ["!signinIssuerOk(p, c) || !(Number(c.exp) > (Number.isFinite(Number(c.iat)) ? Number(c.iat) : 0)) /* plant:token-window */", "!signinIssuerOk(p, c) || !(Number(c.exp) * 1000 > now - SIGNIN_SKEW_MS)"], "clockStale");
   await plant("dsp5k4", ["if (j && j.reason === \"stale\") return \"stale\"; } /* plant:signout-stale */", "}"], "clockStale");
   await plant("dsp23", ["reached: lost ? held.reached : false }), said: got.reason }; /* plant:renew-ask */", "reached: held.reached }), said: got.reason };"], "renewFail");
@@ -6732,6 +6763,10 @@ if (!PLANTS_OFF) {
   await plantWire("dsrp4", ["    if (app.isReady()) require(\"electron\").powerMonitor.on(\"resume\", signinResumeRenew); /* plant:renew-resume */\n", ""], "renewResume");
   await plantWire("dsrp5", ["  if (signinResumeAt && now >= signinResumeAt && now - signinResumeAt < SIGNIN_RESUME_GAP_MS) return; /* plant:resume-gap */\n", ""], "renewResume");
   await plantWire("dsrp6", ["  signinRenewNow().catch(() => {}); /* plant:resume-renew */\n", ""], "renewResume");
+  await plantPage("dsrp7", ["  else if(!works && v.signedIn && v.refused===\"replaced\") state=\"replaced\"; /* plant:door-state-replaced */", ""], "replacedDoor");
+  await plantPage("dsrp8", ["  if(ds.state===\"replaced\") return doorLaterHtml(v, ds); /* plant:door-later-replaced */", ""], "replacedDoor");
+  await plantPage("dsrp9", ["  if(v.refused===\"replaced\" && deskDoorState(v).state===\"replaced\"){", "  if(false){"], "replacedDoor");
+  await plantPage("dsrp10", ["  else if(replaced) acts=doorPress(t(\"Sign in again\"), true, \"another\"); /* plant:door-replaced-again */", "  else if(false) acts=\"\";"], "replacedDoor");
   await plantWire("dsp162", ["  if (was !== signinRelaySeatTeam) tellSignin(); /* plant:relay-seat-told */\n", ""], "relaySeatWire");
   await plantWire("dsp163", ["return held.said === \"no-role\" ? \"removed\" : \"renew\"; /* plant:relay-seat-removed */", "return \"renew\";"], "relaySeatWire");
   await plantWire("dsp164", ["if (signinSeatRenewAt && now >= signinSeatRenewAt && now - signinSeatRenewAt < SIGNIN_SEAT_RENEW_MS) return Promise.resolve(); /* plant:seat-renew-gap */", ""], "seatRenewGap");

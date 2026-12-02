@@ -297,7 +297,7 @@ function signinOwnTrialWords(v, ds){
       named(t("Etiuda's own fourteen days ended on {DESK_END}. The Etiuda Studio trial on this account began later and covers Etiuda too."),"{DESK_END}",d)];
   }
   return [t("This account's own trial is running."),
-    named(t("Fourteen days, until {DATE}, on up to three computers. A team leader can add this account at any time, without waiting for the trial to end."),"{DATE}",signinDay(v.trialUntil))];
+    named(t("Fourteen days, until {DATE}. A team leader can add this account at any time, without waiting for the trial to end.") /* words: placeholder */, "{DATE}", signinDay(v.trialUntil))];
 }
 /* A day as the panel says one: "27 Nov". */
 function signinDay(at){
@@ -366,8 +366,8 @@ function signinSay(reason, v, p){
             : t("This desk keeps its catalog and works with it as before, but new editions from the team no longer reach it. The organisation's IT department can give access again.")]; }
     case "seat-renew":
       return [t("This account's sign-in needs renewing."), t("This desk keeps its catalog and works with it as before. Signing in again, under Account, brings the team's new editions back.")];
-    case "desks":
-      return [t("This account is already in use on three computers."), t("Signing out on one of them makes room here, and so does a computer left unused for 30 days; then Try again.")];
+    case "replaced": /* words: placeholder */
+      return [t("Another computer took this one's place on the account."), t("Signing in again brings Etiuda back here. Nothing on this computer is lost meanwhile.")];
     case "waiting": case "full": /* plant:wait-say */
       return p && p.team && p.team.lead
         ? [named(t("{TEAM} has no free seat just now."),"{TEAM}",p.teamName), named(t("Signed in. This computer takes a seat by itself as soon as one is free. The team leader: {LEAD}."),"{LEAD}",p.team.lead)]
@@ -407,7 +407,7 @@ function signinSay(reason, v, p){
 /* No free seat: the service's wait, "waiting", or its refusal, "full"; either way the shell renews quietly until a seat frees. */
 function signinNoSeat(v){ return v.refused==="waiting" || v.refused==="full"; } /* plant:no-seat */
 /* Refusals whose own heading names the reason a sign-in pressed while signed in failed for. */
-const SIGNIN_REASON_SAID=["stale","desks","no-role","signin-notallowed","unreached","signin-unreached","signin-timeout","signin-browser","signin-notassigned","signin-tenant","signin-switch-unmade"];
+const SIGNIN_REASON_SAID=["stale","no-role","signin-notallowed","unreached","signin-unreached","signin-timeout","signin-browser","signin-notassigned","signin-tenant","signin-switch-unmade"];
 /* What a signed-in desk is told over its moment, or null: {kind, say, acts, providers}. "pressed", a sign-in the person pressed while
    signed in that failed, which leaves the desk signed in as it was; else a refusal the shell kept from a renewal or Check now. */
 function signinTold(v){
@@ -418,16 +418,14 @@ function signinTold(v){
     acts:[{act:"choose", label:ANOTHER_FOR.indexOf(v.said)>=0 && !signinRefusedHere(v.said, v) ? t("Use another account") : t("Try again"), solid:true}]}; /* plant:told-pressed */
   const r=v.refused;
   if(!r || r==="signin" || signinNoSeat(v)) return null; /* plant:told-renewal */
+  if(r==="replaced") return null;
   if(r==="no-role") return {kind:"renewal", say:signinSay("no-role", v), acts:[]}; /* plant:told-no-role */
   if(r==="stale") return {kind:"renewal", say:[t("It renews by itself once this computer's clock is right; the clock is more than five minutes out."), ""], acts:[{act:"check", label:t("Check now")}]}; /* plant:told-stale */
   if(r==="signin-notassigned") return {kind:"renewal", say:signinSay("signin-notassigned", v), acts:[]}; /* plant:told-notassigned */
-  if(r==="desks") return {kind:"desks", say:[t("This account is signed in on three computers already."),
-    t("A seat holds three computers. Signing out on one of the others frees its place, and this computer checks again by itself.")],
-    acts:[{act:"check", label:t("Check now"), solid:true}]};
   return {kind:"renewal", say:[t("The sign-in service did not accept this account's sign-in."),
     t("Signing in again settles it; until then, Etiuda keeps working with the catalog it has.")], acts:[], providers:true};
 }
-const FAIL_FIRST=["stale","unreached","signin-unreached","signin-timeout","signin-browser","signin-notallowed","desks","no-role","token","signin","signin-refused","signin-token","signin-unbound","signin-state","signin-none","signin-preview","signin-keyring"];
+const FAIL_FIRST=["stale","unreached","signin-unreached","signin-timeout","signin-browser","signin-notallowed","no-role","token","signin","signin-refused","signin-token","signin-unbound","signin-state","signin-none","signin-preview","signin-keyring"];
 /* Decision 49's own: an account not assigned, a sign-in outside the pinned tenant, and another account on a managed computer. */
 FAIL_FIRST.push("signin-notassigned","signin-tenant","signin-other");
 /* A switch whose held account was signed out at the service, the service then unreached for the new one, or whose switch signout was not confirmed (shell/main.js, the press). */
@@ -460,6 +458,7 @@ function deskDoorState(v){
   let state="none";
   if(works && v.ended>0) state="ended"; /* plant:door-state-ended */
   else if(!works && v.signedIn && v.freed>0) state="freed"; /* plant:door-state-freed */
+  else if(!works && v.signedIn && v.refused==="replaced") state="replaced"; /* plant:door-state-replaced */
   else if(!works && v.signedIn && waitingOnLead && (trialOver || (!seatOn && !(v.stoppedAt>0)))) state="waiting"; /* plant:door-state-waiting */
   else if(!works && v.signedIn && trialOpen && orgLicence) state="trial-over-org";
   else if(!works && v.signedIn && trialOpen) state="trial-over";
@@ -512,6 +511,8 @@ function deskDoorLines(ds){
     fill(t("Etiuda keeps working on this computer until {DATE}, when its last confirmation runs out, and then stops. A purchase, or a team leader admitting this account, brings the seat back."), {"{DATE}":until})];
   if(ds.state==="freed") return [t("This account's seat on the team has been taken back."), /* plant:door-lines-freed */
     t("A team leader can bring it back with a new invitation to this account's email address: after signing in again, it appears here with one Join. Nothing on this computer is lost meanwhile.")];
+  if(ds.state==="replaced") return [t("Another computer took this one's place on the account."), /* words: placeholder */
+    t("Signing in again brings Etiuda back here. Nothing on this computer is lost meanwhile.")];
   if(ds.state==="stopped") return [t("Etiuda has stopped on this computer."),
     fill(t("It stopped on {DATE}: {WHY}. Signing in with an account that has a seat, a purchase, or a team leader admitting this account starts it again."),
       {"{DATE}":stopped, "{WHY}":deskWhySentence(ds.why, lead)})];
@@ -520,7 +521,7 @@ function deskDoorLines(ds){
     return ["", desk ? fill(t("Etiuda's own fourteen days ended on {DESK_END}. The Etiuda Studio trial on this account began later and covers Etiuda too."), {"{DESK_END}":desk})
       : t("The Etiuda Studio trial on this account covers Etiuda too.")];
   }
-  if(ds.state==="working" && ds.seatOn==="own") return ["", t("This account's own licence, on up to three computers.")];
+  if(ds.state==="working" && ds.seatOn==="own") return ["", t("This account's own licence.") /* words: placeholder */];
   if(ds.state==="working" && ds.seatOn==="team"){
     const team=signinTeam(), teamName=team ? team.name : ""; /* plant:seat-team-name */
     return ["", teamName ? fill(t("A seat on the team {TEAM}; it renews by itself."), {"{TEAM}":teamName})
@@ -534,7 +535,7 @@ function deskDoorLines(ds){
     lead ? fill(t("Day {N} of 14. The request to join waits for {LEAD}, and Etiuda works meanwhile."), {"{N}":n, "{LEAD}":lead})
       : fill(t("Day {N} of 14. The request to join waits for the team leader, and Etiuda works meanwhile."), {"{N}":n})];
   if(ds.state==="working") return ["",
-    fill(t("Etiuda's own trial, day {N} of 14, on up to three computers."), {"{N}":n})];
+    fill(t("Etiuda's own trial, day {N} of 14.") /* words: placeholder */, {"{N}":n})];
   return ["", ""];
 }
 function doorBandState(v){
@@ -600,13 +601,11 @@ const DOOR_LESS_GLYPH='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor
 function doorPoints(v){
   if(signinManaged(v)) return [t("The sign-in is checked at etiuda.dev."),
     t("Team leaders and IT's Etiuda administrator see your name and work address; with no role or team, they go 30 days after your last sign-in."),
-    t("Your organisation holds the licence, and its IT decides who uses Etiuda by assigning an Etiuda role; there is nothing to buy and no trial."),
-    t("The licence goes with the account to any computer it signs in on, up to three; all its shared computers together count as one. Signing out on one frees its place.")];
+    t("Your organisation holds the licence, and its IT decides who uses Etiuda by assigning an Etiuda role; there is nothing to buy and no trial.")];
   return [t("The sign-in is checked at etiuda.dev."),
     t("The team leaders and administrator of the licence see the account's name and email address."),
     t("Where no licence holds the account, signing in starts a fourteen-day trial, and catalogs open at once."),
-    t("A team leader's invitation appears here with one Join; if the account is already on a team, its catalog arrives by itself."),
-    t("The licence goes with the account to any computer it signs in on, up to three. Signing out on one frees its place.")];
+    t("A team leader's invitation appears here with one Join; if the account is already on a team, its catalog arrives by itself.")];
 }
 function doorMoreLabel(open){ return esc(open ? t("Show less") : t("What signing in does"))+(open ? DOOR_LESS_GLYPH : DOOR_MORE_GLYPH); }
 function doorLeftFirst(v){
@@ -702,18 +701,20 @@ function doorLaterLine(v, ds){
 function doorLaterHtml(v, ds){
   const managedFull=signinNoSeat(v) && (signinManaged(v) || v.licenceManaged);
   const checkFilled=ds.state==="waiting";
-  /* A freed seat holds no refresh token, so Check now would ask nothing, and the note's promise of it would not hold: only a sign-in. */
+  /* A freed or replaced seat holds no refresh token, so Check now would ask nothing, and the note's promise of it would not hold: only a sign-in. */
   const freed=ds.state==="freed";
+  const replaced=ds.state==="replaced";
   let acts="";
   if(managedFull) acts=doorPress(t("Check now"), true, "check");
+  else if(replaced) acts=doorPress(t("Sign in again"), true, "another"); /* plant:door-replaced-again */
   else{
     if(checkFilled) acts+=doorPress(t("Check now"), true, "check");
     if(buyOffered()) acts+=doorPress(t("Buy a licence"), !checkFilled, "buy"); /* plant:door-buy-order */
     if(!checkFilled && !freed) acts+=doorPress(t("Check now"), !buyOffered(), "check"); /* plant:door-freed-nocheck */
   }
   /* Where no order page is set the person with no seat is told what brings one (the copywriter's words, 22 November 2026). */
-  const note=buyOffered() || managedFull || freed ? "" : '<p class="sgn-cap door-nobuy">'+esc(t("Buying is not available in this build of Etiuda. A seat comes from a team leader: the team leader's invitation appears here with one Join, and Check now looks for it again."))+'</p>'; /* plant:door-nobuy-line */
-  const quiet=managedFull ? [] : [doorTextPress(freed ? t("Sign in again") : t("Use another account"), "another"), doorTextPress(t("Sign out"), "out")]; /* plant:door-freed-again */
+  const note=buyOffered() || managedFull || freed || replaced ? "" : '<p class="sgn-cap door-nobuy">'+esc(t("Buying is not available in this build of Etiuda. A seat comes from a team leader: the team leader's invitation appears here with one Join, and Check now looks for it again."))+'</p>'; /* plant:door-nobuy-line */
+  const quiet=managedFull ? [] : replaced ? [doorTextPress(t("Sign out"), "out")] : [doorTextPress(freed ? t("Sign in again") : t("Use another account"), "another"), doorTextPress(t("Sign out"), "out")]; /* plant:door-freed-again */
   const out=ds.state!=="waiting" && !managedFull;
   const wayOut=out ? '<div class="door-out"><button type="button" class="btn" data-door-save>'+esc(t("Save your own work as files…"))+'</button><p class="sgn-cap">'+esc(t("What this account made here can still be saved as files, in a folder of your choice: its own cards, its edits to a catalog's cards, and the flags it raised. Catalogs themselves are not saved."))+'</p></div>' : "";
   const p=signinParts(v), address=accountAddress();
@@ -732,6 +733,7 @@ function firstSigninHtml(v, opts){
   if(o.doorKind==="browser") return doorBare(t("Etiuda works in its desktop app."), t("In a browser, no catalog opens."));
   if(!v) return "";
   const ds=deskDoorState(v);
+  if(ds.state==="replaced") return doorLaterHtml(v, ds); /* plant:door-later-replaced */
   if(ds.state==="waiting" || ds.state==="trial-over-org" || ds.state==="trial-over" || ds.state==="stopped" || ds.state==="freed") return doorLaterHtml(v, ds); /* plant:door-later-freed */
   if(ds.state==="first" || ds.state==="first-offline" || o.forceFirst) return doorFirstHtml(v, ds);
   if(!v.signedIn && signinShown(v)) return doorFirstHtml(v, ds); /* plant:door-first-moments */
@@ -795,7 +797,7 @@ function signinDoorOf(v){
           : v.said==="signin-preview" ? {act:"choose", label:t("Back")} : {act:"choose", label:t("Try again"), solid:true}]};
     }
     return {moment:"before", heading:t("Sign in to Etiuda"),
-      line:t("Your seat belongs to your account, so it comes with you to any computer you sign in on, up to three."),
+      line:t("Your seat belongs to your account, so it comes with you when you sign in.") /* words: placeholder */,
       providers:v.offered, cap:signinCapHolds(v) ? t("Microsoft: a work, school or personal account. Google: a Workspace or personal account.") : "", privacy:t("This desk signs in with a Microsoft or Google account to hold its seat, and has the sign-in checked at etiuda.dev. The licence service keeps the account's name and address, and shows them only to the team leaders and administrator of the licence it asks to join."),
       foot:""};
   }
@@ -803,6 +805,8 @@ function signinDoorOf(v){
   if(told && told.kind==="pressed") return toldDoor();
   /* This account's seat taken back: said as the door says it, with the providers to sign in again. */
   if(v.freed>0 && deskDoorState(v).state==="freed"){ const fp=deskDoorLines(deskDoorState(v)); return {moment:"freed", ident, heading:fp[0], line:fp[1], providers:v.offered, acts:[acct]}; } /* plant:freed-moment */
+  /* Another computer took this computer's place: said as the door says it, with the providers to sign in again. */
+  if(v.refused==="replaced" && deskDoorState(v).state==="replaced"){ const rp=deskDoorLines(deskDoorState(v)); return {moment:"replaced", ident, heading:rp[0], line:rp[1], providers:v.offered, acts:[acct]}; } /* plant:replaced-moment */
   /* The relay refused this desk's seat: what that means to the person, never a fault of the team or its lead. */
   if(v.relaySeat) return {moment:"relayseat", ident, say:signinSay(v.relaySeat==="removed" ? "seat-removed" : "seat-renew", v), /* plant:relay-seat-moment */
     providers:v.relaySeat==="renew" ? v.offered : undefined, acts:[acct]};
