@@ -1,6 +1,9 @@
 /* DOTTED GROUNDS ON THE DESK: NO MISSES AND CLEARED GROUND HUGS EACH LINE OF WORDS.
  * Chrome, headless, no fixtures, no window.
  *
+ * The audit's inline-ground reading of block controls is retired: no block control sits on the dotted
+ * ground today, so its plant sits on the wrap's box. It returns with the first block control that does.
+ *
  *   node tests/desk-dots-hug.mjs [--engine <file>]
  *
  * How an element is counted ("no miss"):
