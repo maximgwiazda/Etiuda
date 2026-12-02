@@ -552,8 +552,8 @@ async function main() {
         bold: n.querySelectorAll("b,strong").length, weight: p ? getComputedStyle(p).fontWeight : "" };
     });
     for (const [lang, theme, full, btns] of [
-      ["en", "light", "What was on this desk before is in Etiuda's \"Set aside\" folder.", ["Open this folder", "Dismiss"]],
-      ["pl", "dark", "To, co wcześniej było na tym stanowisku, jest w folderze Etiudy \"Set aside\".", ["Otwórz ten folder", "Zamknij"]]]) {
+      ["en", "light", "What was on this desk before is in Etiuda's folder named Set aside.", ["Open this folder", "Dismiss"]],
+      ["pl", "dark", "To, co wcześniej było na tym stanowisku, jest w folderze Etiudy o nazwie Set aside.", ["Otwórz ten folder", "Zamknij"]]]) {
       const page = await boot({ page: pageName, lang, theme, view: ON });
       try {
         await tell(page, Object.assign({}, ON, { aside: "start" }));
@@ -669,8 +669,8 @@ async function main() {
      calling openSetAside with no arguments, no path in the text (EN light & PL dark). */
   const checkKeptNotice = async pageName => {
     const want = {
-      en: { text: "Starting from your account did not finish, and nothing was lost. What could not be put back is kept on this computer, in Etiuda's \"Set aside\" folder, and is never uploaded.", btns: ["Open this folder", "Dismiss"] },
-      pl: { text: "Nie udało się dokończyć rozpoczęcia od konta, ale nic nie zostało utracone. To, czego nie dało się przywrócić, jest zachowane na tym komputerze, w folderze Etiudy o nazwie Set aside, i nigdy nie jest wysyłane.", btns: ["Otwórz ten folder", "Zamknij"] },
+      en: { text: "Loading your account's content did not finish. Nothing was lost. What could not be put back is in Etiuda's folder named Set aside.", btns: ["Open this folder", "Dismiss"] },
+      pl: { text: "Nie udało się dokończyć pobierania zawartości konta. Nic nie zostało utracone. To, czego nie dało się przywrócić, jest w folderze Etiudy o nazwie Set aside.", btns: ["Otwórz ten folder", "Zamknij"] },
     };
     const bad = [];
     for (const [lang, theme] of [["en", "light"], ["pl", "dark"]]) {

@@ -1305,8 +1305,8 @@ function syncAsideNotice(kind){
   if(kind!=="start" && kind!=="kept") return;
   const btn=$("#signinBtn");
   if(!btn || !btn.getClientRects().length) return;
-  const text=kind==="kept" ? t("Starting from your account did not finish, and nothing was lost. What could not be put back is kept on this computer, in Etiuda's \"Set aside\" folder, and is never uploaded.")
-    : t("What was on this desk before is in Etiuda's \"Set aside\" folder.");
+  const text=kind==="kept" ? t("Loading your account's content did not finish. Nothing was lost. What could not be put back is in Etiuda's folder named Set aside.")
+    : t("What was on this desk before is in Etiuda's folder named Set aside.");
   const d=syncNoticeBubble("eSyncChoiceNote", text, "", ()=>$("#signinBtn"), true, ()=>{
     const said=document.getElementById("eSyncSaid"); if(said) hangBubble(said, ()=>$("#signinBtn"));
   }, { label: t("Open this folder"), onClick: () => eOpenSetAside() });
