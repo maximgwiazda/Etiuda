@@ -65,21 +65,6 @@ function eOpenCatalogFolder(){
   }catch(e){ return Promise.resolve(false); }
 }
 
-function eOpenSetAside(){
-  const h=eHost();
-  if(!h || typeof h.openSetAside!=="function") return Promise.resolve(false);
-  const say=why=>{
-    if(why==="gone") toastRefusal(t("That folder is no longer where it was kept, so nothing was opened."));
-    else if(why==="could-not-open") toastRefusal(t("This computer did not open the folder just now. Pressing the button again tries again."));
-  };
-  try{
-    return Promise.resolve(h.openSetAside()).then(v=>{
-      if(v===true) return true;
-      if(v && typeof v==="object" && v.ok===false){ say(String(v.why||"")); return false; }
-      return false;
-    }).catch(()=>false);
-  }catch(e){ return Promise.resolve(false); }
-}
 /* A link to that folder answers a click, Enter and Space alike. */
 function wireFolderLink(el){
   el.onclick=()=>eOpenCatalogFolder();
@@ -718,7 +703,6 @@ export {
   eTellSearch,
   eOpenPicker,
   eOpenCatalogFolder,
-  eOpenSetAside,
   wireFolderLink,
   eOpenedWith,
   eOpenedRefused,

@@ -321,7 +321,6 @@ if (!PICKER) contextBridge.exposeInMainWorld("E_HOST", {
   /* Sync across computers: the Account row's view (shell/sync/store.cjs storeRow), its switch, and the one thing said, told shown. */
   storeState: () => ipcRenderer.sendSync("etiuda:store-state"),
   storeSet: (what) => ipcRenderer.invoke("etiuda:store-set", String(what || "")),
-  openSetAside: () => ipcRenderer.invoke("etiuda:open-set-aside"),
   storeSaid: () => ipcRenderer.sendSync("etiuda:store-said"),
   storeOpened: () => ipcRenderer.sendSync("etiuda:store-opened"),
   onStore: (fn) => ipcRenderer.on("etiuda:store", () => { try { fn(); } catch { /* the page has gone */ } }),

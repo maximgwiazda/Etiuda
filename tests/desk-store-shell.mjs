@@ -23,7 +23,7 @@ const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 const MAIN = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 278; /* the folder-held team: (gt) and its plant retired, 282 before; the sync piece retired two legs of its own */
+const EXPECTED = 268; /* x6o, x6r, x6l, x6a and their 6 plants retired after etiuda:open-set-aside was removed (278 before) */
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-store-shell-"));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -2810,23 +2810,22 @@ async function keptOf(src, failBack) {
   const root = path.join(UD, "Previous account"), dirs = fs.existsSync(root) ? fs.readdirSync(root) : [];
   const f = ans && typeof ans.folder === "string" ? ans.folder : "";
   const read = p => (p && fs.existsSync(p) ? fs.readFileSync(p) : null);
-  const opened = await r.shell.ipc.handle["etiuda:open-set-aside"]({ senderFrame: { parent: null, url: "file:///desk/engine/etiuda.html" } });
   const alphaAside = read(f && path.join(f, "alpha.ec")), alphaHome = read(path.join(catDir, "alpha.ec")), betaHome = read(path.join(catDir, "beta.ec"));
   return { kept: ans.ok === false && ans.kept === true, under: !!f && path.dirname(f) === root && fs.existsSync(f), dirs: dirs.length,
     treeBefore: treeBefore !== "", storeHome: storeTree(UD) === treeBefore ? "whole" : storeTree(UD) === "" ? "none" : "changed",
     storeAside: f && treeBefore && storeTree(f) === treeBefore ? "whole" : "no",
     alphaAside: alphaAside ? alphaAside.equals(aBytes) : null, alphaHome: alphaHome ? alphaHome.equals(aBytes) : null, betaHome: betaHome ? betaHome.equals(bBytes) : null,
-    logged: !!f && r.shell.said.some(l => l.indexOf(f) >= 0), opened: opened === true ? (r.shell.openedPaths.slice(-1)[0] === f ? "it" : "another") : opened && opened.why || "no",
+    logged: !!f && r.shell.said.some(l => l.indexOf(f) >= 0),
     line: T.storeView().line };
 }
 /* (x6k) The catalog's move back failing, then the store folder's, then none: nothing the person had is deleted. */
 async function answerStartKeptScene(src) {
   const cat = await keptOf(src, "alpha.ec"), store = await keptOf(src, "store"), none = await keptOf(src, "");
   const ok = cat.kept && cat.under && cat.dirs === 1 && cat.alphaAside === true && cat.alphaHome === null && cat.betaHome === true && cat.treeBefore && cat.storeHome === "whole"
-      && cat.logged && cat.opened === "it" && cat.line === "ask"
+      && cat.logged && cat.line === "ask"
     && store.kept && store.under && store.dirs === 1 && store.treeBefore && store.storeAside === "whole" && store.storeHome === "none" && store.alphaHome === true && store.betaHome === true
-      && store.alphaAside === null && store.logged && store.opened === "it" && store.line === "ask"
-    && !none.kept && none.dirs === 0 && none.treeBefore && none.storeHome === "whole" && none.alphaHome === true && none.betaHome === true && none.opened === "gone" && none.line === "ask";
+      && store.alphaAside === null && store.logged && store.line === "ask"
+    && !none.kept && none.dirs === 0 && none.treeBefore && none.storeHome === "whole" && none.alphaHome === true && none.betaHome === true && none.line === "ask";
   return { ok, detail: brief({ cat, store, none }) };
 }
 /* (x6r) After a restart the button's channel opens the desk's folder when it is the only dated one under Set aside, or Set aside
@@ -3382,11 +3381,9 @@ const LEGS = [
   ["x6sn", answerStartNewAccountScene, "a second account with no store yet: A's content is set aside and B's store is made empty with nothing of A's uploaded"],
   ["x6f", answerStartRollbackScene, "a failure halfway during set-aside puts back everything moved, leaves no half-made folder, keeps the desk held and says so; the next look tries again and, the move now succeeding, starts from this account"],
   ["x6w", answerNeighboursScene, "after the set-aside, A's keys, owed leave, owed store/end and folder token still never reach B"],
-  ["x6o", openSetAsideScene, "opening the set-aside folder uses its no-arg IPC channel, opens the dated folder when one exists and Set aside itself when two do, refuses page args, and opens/creates nothing when gone"],
+  /* RETIRED (etiuda:open-set-aside removed after the set-aside notice was dropped): x6o, x6r, x6l, x6a. */
   ["x6p", answerStartBusyRenameScene, "set-aside moves whose first rename fails busy retry via renamePatiently and succeed"],
-  ["x6k", answerStartKeptScene, "a set-aside whose later step fails and whose move back of the catalog, or of the store folder, fails keeps that whole in the set-aside folder, which stays, the log names it, the answer carries it and the button opens it; where every move back succeeds the folder goes"],
-  ["x6r", openAfterRestartScene, "after a restart the button's channel opens the desk's single dated folder, or Set aside itself when a second or hand-made dated folder is beside it; all removed it answers gone, and a name of another shape in store.json is ignored"],
-  ["x6l", asideLinkScene, "a link under Set aside bearing the name store.json keeps is never opened as the set-aside folder: Open this folder answers gone; a real folder of that name is opened"],
+  ["x6k", answerStartKeptScene, "a set-aside whose later step fails and whose move back of the catalog, or of the store folder, fails keeps that whole in the set-aside folder, which stays, the log names it and the answer carries it; where every move back succeeds the folder goes"],
   /* MOVED with the kept catalogs: the sentence was "Start from my account takes the loaded catalog aside with the rest: in the set-aside
      desk.json, gone from the desk's, the page told, nothing of it in B's store". */
   ["z2c", answerStartCatalogScene, "the set-aside takes the loaded catalog and the catalogs kept on the desk aside, tells the page they went, and uploads none of them"],
@@ -3410,7 +3407,6 @@ const LEGS = [
   ["z11", signedOutScene, "a change on the desk arms the merge, a sign out clears it, and a change made signed out arms none and changes nothing of the sync state"],
   ["z4", tokenAccountScene, "a folder token asked for one account and answered with another seated is not kept for it, and a look whose token is answered after a sign out says nothing and arms no retry"],
   ["z2", takenFieldScene, "an edit another computer made, taken into a layer behind a page that owed a write of it, stands on both computers with the page's own change once that write lands, nothing kept; a field the person then removes here, the tell taken, is removed there; a key the shell cleared whole stays cleared under such a write, and the page told again takes it"],
-  ["x6a", openManySetAsidesScene, "with two set-asides (a kept failure then a success) or with the named folder removed and another dated folder left or with a hand-made dated folder beside the desk's, Open this folder opens Set aside itself before and after a restart; with one set-aside it opens that folder; with none it answers gone"],
 ];
 const results = {};
 const scenes = Object.fromEntries(LEGS.map(([id, scene]) => [id, scene]));
@@ -3535,14 +3531,10 @@ const PLANTS = [
   ["x6sn", swap("  storeSyncStop(); storeSyncing = null; /* plant:start-syncing */", "  storeSyncStop(); /* plant:start-syncing */"), "the set-aside keeps the old sync instance in memory"],
   ["x6f", swap("  if (movedStore) storeMoveFile(movedStore.to, movedStore.from); /* plant:answer-aside-rollback */", "  /* plant:answer-aside-rollback */"), "a failure during set-aside does not put userData/store back"],
   ["x6w", swap("  s.keys = \"\"; s.leave = \"\"; s.owed = \"\"; s.made = \"\"; /* plant:start-keys */", "  /* plant:start-keys */"), "the set-aside leaves the earlier account's keys, leave and owed end"],
-  ["x6o", swap("  if (args.length) return false; /* plant:open-aside-no-args */", "  if (false) return false; /* plant:open-aside-no-args */"), "the channel accepts a path argument handed by the page"],
-  ["x6o", swap("  if (!folder || !isDir) return { ok: false, why: \"gone\" }; /* plant:open-aside-gone */", "  /* plant:open-aside-gone */"), "a gone set-aside folder still calls shell.openPath"],
+  /* RETIRED (etiuda:open-set-aside removed): x6o, x6r, x6l, x6a plants. */
   ["x6p", swap("  try { renamePatiently(from, to); } /* plant:aside-move-patient */", "  try { fs.renameSync(from, to); } /* plant:aside-move-patient */"), "storeMoveFile uses a bare fs.renameSync instead of renamePatiently"],
   ["x6p", swap("    if (fs.existsSync(sDir)) { renamePatiently(sDir, sDest); movedStore = { from: sDir, to: sDest }; } /* plant:aside-store-patient */", "    if (fs.existsSync(sDir)) { fs.renameSync(sDir, sDest); movedStore = { from: sDir, to: sDest }; } /* plant:aside-store-patient */"), "storeSetAside moves userData/store with a bare fs.renameSync"],
   ["x6k", swap("    if (aside && back) { try { fs.rmSync(aside, { recursive: true, force: true }); } catch {} } /* plant:aside-kept */", "    if (aside) { try { fs.rmSync(aside, { recursive: true, force: true }); } catch {} } /* plant:aside-kept */"), "the set-aside folder removed whether or not every move back succeeded"],
-  ["x6r", swap("    s.aside ? { aside: s.aside } : {}), null, 1)", "    {}), null, 1)"), "the set-aside folder's name not kept in store.json, so a restart forgets it"],
-  ["x6r", swap(".test(d.aside) ? d.aside : \"\" }; /* plant:store-aside-name */", ".test(d.aside) || ok && typeof d.aside === \"string\" ? d.aside : \"\" }; /* plant:store-aside-name */"), "any name in store.json read as the set-aside folder's"],
-  ["x6l", swap("    try { return fs.lstatSync(path.join(root, n)).isDirectory(); } catch { return false; } /* plant:aside-lstat */", "    try { return fs.statSync(path.join(root, n)).isDirectory(); } catch { return false; } /* plant:aside-lstat */"), "the dated folder judged by a stat that follows a link, so a link named like it is opened as it"],
   ["z2c", swap("    if (Object.prototype.hasOwnProperty.call(deskKeys || {}, \"eCatalog\")) clear.eCatalog = null; /* plant:aside-catalog */\n", ""), "the loaded catalog left on the desk for the next account"],
   ["z2c", swap("    if (Object.prototype.hasOwnProperty.call(deskKeys || {}, \"eKeptCatalogs\")) clear.eKeptCatalogs = null; /* plant:aside-kept-catalogs */\n", ""), "the kept catalogs left on the desk for the next account"],
   ["z14", swap("      if (kept !== storeKeptTold) { storeKeptTold = kept; tellStore(); } /* plant:kept-told */", "      /* plant:kept-told */"), "a merge that keeps a version tells the page nothing"],
@@ -3605,7 +3597,6 @@ const PLANTS = [
   ["z4", swap("  if (token.why) return ours() ? storeSettle(", "  if (token.why) return true ? storeSettle("), "a look whose token failed settles after a sign out, saying unavailable and arming a retry"],
   ["z2", swap("    if (storeSyncing && Object.keys(rewind).length) storeSyncing.untake(rewind); /* plant:desk-untake */\n", ""), "what the sync took is not taken again once the page's write from a copy without it lands, so the next merge reads it as this computer's removal"],
   ["z2", swap("    for (const k of w.dropped) delete patch[k];\n", ""), "a key the shell cleared whole is written back by the page's write from a copy that still held it"],
-  ["x6a", swap("  return dated.length === 1 && dated[0] === name ? path.join(root, name) : root; /* plant:open-aside-many */", "  return name ? path.join(root, name) : \"\"; /* plant:open-aside-many */"), "the count taken out, so the latest is always opened"],
 ];
 for (const [id, change, what] of PLANTS) {
   const line = "p " + id + " in a copy of shell/main.js turns " + id + " red (" + what + ")";

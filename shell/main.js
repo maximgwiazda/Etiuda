@@ -12623,40 +12623,11 @@ async function storeOffOvertaken(what, at, ended, left) {
 }
 ipcMain.on("etiuda:store-state", (e) => { e.returnValue = fromEngine(e) ? storeView() : null; });
 ipcMain.handle("etiuda:store-set", (e, what) => (fromEngine(e) ? storeSetNow(String(what || "")) : null));
-ipcMain.handle("etiuda:open-set-aside", (e, ...args) => {
-  if (!fromEngine(e)) return false;
-  if (args.length) return false; /* plant:open-aside-no-args */
-  return storeOpenSetAside();
-});
 ipcMain.on("etiuda:store-said", (e) => { e.returnValue = null; if (fromEngine(e)) { storeSay = ""; storeAsideSay = ""; } });
 /* The page showed the row's conflict line: the versions kept so far are no longer counted, and stay where they are. */
 ipcMain.on("etiuda:store-opened", (e) => { e.returnValue = null; if (fromEngine(e) && storeSyncing) storeSyncing.opened(); });
 
-/* The folder "Open this folder" opens: the dated folder store.json names when it exists and is the only folder of that shape under
-   Set aside; Set aside itself whenever any folder of that shape is there (two or more, or one other than the named one); "" where
-   none. A folder this desk did not make is never opened directly, only shown inside Set aside. */
-function storeAsideFolder() {
-  const root = path.join(app.getPath("userData"), "Previous account");
-  let entries = [];
-  try { entries = fs.readdirSync(root); } catch { return ""; }
-  const dated = entries.filter(n => {
-    if (!STORE_ASIDE_RE.test(n)) return false;
-    /* Unfollowed: a link (a junction) is no folder this desk made, so one named like a dated folder is never opened as it. */
-    try { return fs.lstatSync(path.join(root, n)).isDirectory(); } catch { return false; } /* plant:aside-lstat */
-  });
-  if (!dated.length) return "";
-  const name = storeState().aside;
-  return dated.length === 1 && dated[0] === name ? path.join(root, name) : root; /* plant:open-aside-many */
-}
-async function storeOpenSetAside() {
-  const folder = storeAsideFolder();
-  let isDir = false;
-  try { isDir = !!folder && fs.statSync(folder).isDirectory(); } catch { /* gone */ }
-  if (!folder || !isDir) return { ok: false, why: "gone" }; /* plant:open-aside-gone */
-  const why = await shell.openPath(folder).catch((err) => String(err && err.message || err || "open"));
-  if (why) { console.error("etiuda: " + folder + " could not be opened - " + why); return { ok: false, why: "could-not-open" }; }
-  return true;
-}
+/* The folder for an earlier account's content is created under Previous account with a dated name. */
 
 function storeSetAsideDir(now = Date.now()) {
   const d = new Date(now), p = n => String(n).padStart(2, "0");

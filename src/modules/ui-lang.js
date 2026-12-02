@@ -1624,8 +1624,6 @@ UI_STRINGS.pl={
   "Google Drive is not yet switched on for Etiuda":"Dysk Google nie został jeszcze włączony dla Etiudy",
   "Sync across computers is not available yet: {REASON}. Everything works on this computer as before, and Etiuda tries again each time it opens, and about once a day while it stays open.":"Synchronizacja między komputerami nie jest jeszcze dostępna: {REASON}. Na tym komputerze wszystko działa jak dotąd, a Etiuda spróbuje ponownie przy każdym uruchomieniu i mniej więcej raz na dobę, gdy pozostaje otwarta.",
   "Not available yet: {REASON}. Everything works on this computer as before, and Etiuda tries again each time it opens, and about once a day while it stays open.":"Jeszcze niedostępna: {REASON}. Na tym komputerze wszystko działa jak dotąd, a Etiuda spróbuje ponownie przy każdym uruchomieniu i mniej więcej raz na dobę, gdy pozostaje otwarta.",
-  "That folder is no longer where it was kept, so nothing was opened.":"Tego folderu nie ma już tam, gdzie go zachowano, więc niczego nie otwarto.",
-  "This computer did not open the folder just now. Pressing the button again tries again.":"Ten komputer nie otworzył teraz folderu. Można spróbować ponownie, klikając przycisk jeszcze raz.",
   "Your organisation has not turned this on.":"Organizacja nie włączyła tej funkcji.",
   "Paused since {DATE}. It resumes when this computer reaches our service.":"Wstrzymana od {DATE}. Zostanie wznowiona, gdy komputer połączy się z naszą usługą.",
   "Sync is full, so new changes stay on this computer until something is removed.":"Miejsce na synchronizację jest pełne, więc nowe zmiany zostają na tym komputerze, dopóki czegoś się nie usunie.",
