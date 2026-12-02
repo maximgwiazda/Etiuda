@@ -1,6 +1,9 @@
 /* DOTTED GROUNDS ON THE DESK: NO MISSES AND CLEARED GROUND HUGS EACH LINE OF WORDS.
  * Chrome, headless, no fixtures, no window.
  *
+ * The audit's inline-ground reading of block controls is retired: no block control sits on the dotted
+ * ground today, so its plant sits on the wrap's box. It returns with the first block control that does.
+ *
  *   node tests/desk-dots-hug.mjs [--engine <file>]
  *
  * How an element is counted ("no miss"):
@@ -1177,9 +1180,15 @@ try {
     if (PLANTS_OFF) {
       skip("plant-inline-ground: writing the inline ground back shows on a marked control (ETIUDA_PLANTS=off)");
     } else {
+      /* MOVED: the marked control read here was #setResetKeys, the Reset shortcuts button, the one control Settings had standing on the
+         dotted ground outside a card; it is gone and no screen holds a marked control now. The plant is written at both marks the pass
+         makes (a control's class, and the box a run of words goes into), and the check reads any marked item on the Settings screen. */
       const planted = rawHtml.replace(
         /([\w.]+)\.classList\.add\("e-dot-ctrl"\)/,
         '$1.classList.add("e-dot-ctrl"); $1.style.backgroundColor="var(--bg)"'
+      ).replace(
+        /(\w+)\.className = "e-dot-hug";/,
+        '$1.className = "e-dot-hug"; $1.style.backgroundColor = "var(--bg)";'
       );
       if (planted === rawHtml) {
         check(false, "plant-inline-ground: could not locate the e-dot-ctrl class add");
@@ -1187,10 +1196,11 @@ try {
         const plantUrl = writeDeskFiles(path.join(lab, "plant-inline"), planted, true);
         const pp = await boot(browser, plantUrl, "light", "en", true, { width: 1280, height: 800 });
         await pp.evaluate(() => window.openScreenTab("settings"));
-        await pp.waitForSelector("#setResetKeys", { timeout: 10000 });
+        await pp.waitForSelector("#screenHost .e-dot-ctrl, #screenHost .e-dot-hug", { timeout: 10000 });
         await sleep(150);
         const hit = await pp.evaluate(() => {
-          const el = document.getElementById("setResetKeys");
+          const marked = Array.from(document.querySelectorAll("#screenHost .e-dot-ctrl, #screenHost .e-dot-hug"));
+          const el = marked.find((x) => x.style.backgroundColor);
           return el ? el.style.backgroundColor : "";
         });
         check(!!hit, "plant-inline-ground: writing the inline ground back shows on a marked control", { backgroundColor: hit });

@@ -101,7 +101,7 @@ async function readPage(page) {
       width: h.parentElement.getBoundingClientRect().width,
     })).filter(h => h.name && h.name === h.name.replace(/\s+/g, " ")) : [];
     const sectionNames = ["Account", "General", "Appearance", "Layout", "Keyboard shortcuts", "Notifications",
-      "Teams and keys", "Reset defaults" /* was "Data and defaults", before AI and Reset defaults became sections of their own */, "About", "AI"];
+      "Teams" /* was "Teams and keys" */, "Reset defaults" /* was "Data and defaults", before AI and Reset defaults became sections of their own */, "About", "AI"];
     const blocks = heads.filter(h => sectionNames.indexOf(h.name) >= 0);
     const h2 = box && box.querySelector("h2");
     const lede = box && box.querySelector("p");
@@ -150,7 +150,7 @@ try {
         const box = document.getElementById("setBody");
         if (!box) return { ok: false, why: "no page" };
         const pageScroll = box.scrollWidth <= box.clientWidth + 1 && document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1;
-        const names = ["General", "Appearance", "Layout", "Keyboard shortcuts", "Notifications", "Teams and keys", "Reset defaults", "About", "AI"];
+        const names = ["General", "Appearance", "Layout", "Keyboard shortcuts", "Notifications", "Teams" /* was "Teams and keys" */, "Reset defaults", "About", "AI"];
         const blocks = [...box.querySelectorAll("h3")].filter(h => names.indexOf(h.textContent.trim()) >= 0);
         const h2 = box.querySelector("h2");
         const onePage = blocks.length >= 3 && !!h2 && h2.textContent.trim() === "Settings";
@@ -244,6 +244,8 @@ try {
     const h2 = (box.querySelector("h2") || {}).textContent || "";
     return { ok: side >= 1 && h2.trim() === "Notifications", side, n: rows.length, h2: h2.trim() };
   });
+  /* The Notifications clause is as it was: its two rows, the master's and the team's, sit side by side at 2000. In between it read the heading and the
+     two rows, while the team's row stood alone under "Tell me when" and no two rows shared a line; folding that row into the group above put it back. */
   check(s4app && s4app.ok && s4gen && s4gen.ok, "s4 Appearance keeps its rows on the left between 440 px and half the page, with As the desk will look beside them, and Notifications' rows sit side by side at 2000", { appearance: s4app, notifications: s4gen });
 
   /* s5. The picture follows the settings and takes no click or Tab. */
@@ -674,7 +676,8 @@ try {
     s13narrow.push(...res.out);
   }
   await s13pl.close();
-  check(s13wide.wide.length >= 5 && !s13wide.bad.length && !s13narrow.length,
+  /* MOVED: at least five wide choices, which counted the edition's switch; the four that remain are the glass and motion choices and the two notification switches. */
+  check(s13wide.wide.length >= 4 && !s13wide.bad.length && !s13narrow.length,
     "s13 at 1440 px in English each wide-enough choice in Appearance and Notifications stands at the row's right aligned with the words' first line, and at 546 px in Polish stands under them",
     { wide: s13wide.wide, wideBad: s13wide.bad, narrowBad: s13narrow });
 

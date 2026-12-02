@@ -43,7 +43,6 @@ import { lmIcon } from "./lm-icon.js";
 import { hooks } from "./hooks.js";
 import { formatActionChord } from "./shortcuts.js";
 import { foldAccents } from "./words.js";
-import { sxIcon } from "./sx-icons.js";
 
 
 /* THE CATALOG FOLDER, the first row of On this computer: the whole path, which still opens the folder when it is pressed, and the two
@@ -57,11 +56,6 @@ function catalogFolderRow(){
     +'<div class="set-ctl"><button type="button" class="btn" id="mgCatOpen">'+esc(t("Open folder"))+'</button>'
     +(eCatalogFolderPinned()?'':'<button type="button" class="btn ec-where-edit" id="mgCatFolder">'+esc(t("Change folder…"))+'</button>')
     +'</div></div>';
-}
-/* On a team with a relay the catalogs come through it, so its host stands in the folder's row. */
-function catalogRelayRow(host){
-  return '<div class="set-row ec-place" data-row="relay">'+sxIcon("people")
-    +'<div class="set-label">'+esc(t("Relay"))+'<small><code>'+esc(host)+'</code></small></div></div>';
 }
 /** One collapsible Manage section. `body` is trusted markup; `title` is not. */
 function mgSec(key,title,body,count){
@@ -1018,9 +1012,9 @@ function mgIntentRow(i,catOf,linked,intentCardsMap){
       '<button type="button" class="star-btn'+(fav?" on":"")+'" data-fav-intent-mg="'+esc(iid)+'" title="'+esc(favTip)+'" aria-label="'+esc(favTip)+'" aria-pressed="'+(fav?"true":"false")+'">'+(fav?ICON_STAR_ON:ICON_STAR_OFF)+'</button>'+
     '</span></div>';
 }
-/* The Library names the relay only while the catalog open is that relay team's own. The relay's folder is the mirror
+/* The Library shows no folder row while the catalog open is that relay team's own. The relay's folder is the mirror
    the shell shows for it. Where the relay names no folder, the open catalog is its own unless another team's folder
-   is the one open. A team held at a folder keeps the folder and Change folder, as a catalog of no team does. */
+   is the one open. */
 function normCatalogFolder(p){
   return String(p||"").replace(/[\\/]+$/,"").toLowerCase()
 }
@@ -1028,7 +1022,6 @@ function libraryRelayLead(){
   const open=normCatalogFolder(eCatalogFolder())
   if(!open) return null
   const leads=teamLeads().filter(l=>l&&!l.removed)
-  if(leads.some(l=>!l.relay && normCatalogFolder(l.folder)===open)) return null
   const relay=leads.filter(l=>l.relay)
   if(!relay.length) return null
   const match=relay.find(l=>normCatalogFolder(l.folder)===open)
@@ -1557,7 +1550,7 @@ function openManage(justHtml){
 
   let relayLead=null;
   relayLead=libraryRelayLead(); /* plant:library-relay-host */
-  const placeRow=relayLead ? catalogRelayRow(relayLead.relay) : eCatalogFolder() ? catalogFolderRow() : '';
+  const placeRow=relayLead ? '' : eCatalogFolder() ? catalogFolderRow() : '';
 
   let mgContent=''+
     mgSec("catmac","Categories & cards",

@@ -22,6 +22,45 @@ const BUB_ORDER={
   left:["left","right","below","above"]
 };
 const bubClamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+/* A BUBBLE THAT IS ONLY AS WIDE AS ITS TEXT NEEDS: a dress that sets --bub-fit to 1 gives the width asked for as a ceiling,
+   and the box then closes on the widest line the text came to, or on the widest row of buttons if that is wider, so the lines
+   of a balanced paragraph end where the box does. A dress that sets nothing keeps the width asked for, as before. */
+function bubFits(el){
+  try{ return getComputedStyle(el).getPropertyValue("--bub-fit").trim()==="1"; }catch(e){ return false; }
+}
+function bubFit(el){
+  el.style.width="";
+  const cs=getComputedStyle(el), natural=el.offsetWidth, tall=el.offsetHeight;
+  if(!natural || typeof document.createRange!=="function") return;
+  const k=el.getBoundingClientRect().width/natural||1;
+  const edge=parseFloat(cs.paddingLeft)+parseFloat(cs.paddingRight)+parseFloat(cs.borderLeftWidth)+parseFloat(cs.borderRightWidth);
+  /* A block's lines are its text nodes' rects summed along each line, so an inline <b> inside a sentence adds to its line. */
+  const blocks=new Map(), walk=document.createTreeWalker(el,4);
+  for(let n=walk.nextNode(); n; n=walk.nextNode()){
+    const at=n.parentNode;
+    if(!n.nodeValue.trim() || !at || at.closest("button,input,textarea,.bub-tip")) continue;
+    const owner=at.closest("p,h3,li,small,div"), r=document.createRange();
+    r.selectNodeContents(n);
+    if(!blocks.has(owner)) blocks.set(owner,new Map());
+    const lines=blocks.get(owner);
+    for(const q of r.getClientRects()){ const top=Math.round(q.top); lines.set(top,(lines.get(top)||0)+q.width); }
+  }
+  let widest=0;
+  blocks.forEach(lines=>lines.forEach(w=>{ widest=Math.max(widest,w/k); }));
+  /* A row of buttons is kept on one line. */
+  const rows=new Set();
+  el.querySelectorAll("button").forEach(b=>{ if(b.parentNode) rows.add(b.parentNode); });
+  rows.forEach(p=>{
+    const gap=parseFloat(getComputedStyle(p).columnGap)||0, bs=[...p.children].filter(c=>c.tagName==="BUTTON");
+    widest=Math.max(widest, bs.reduce((s,b)=>s+b.offsetWidth,0)+gap*Math.max(0,bs.length-1));
+  });
+  if(!(widest>0 && Math.ceil(widest+edge)+1<natural)) return;
+  el.style.width=(Math.ceil(widest+edge)+1)+"px";
+  /* A bubble that does not hold its shape narrower (a row of text and buttons, a control pushed out, a line more) keeps the width it had. */
+  const box=el.getBoundingClientRect();
+  const out=[...el.querySelectorAll("button,input,textarea,select")].some(c=>{ const r=c.getBoundingClientRect(); return r.width>0 && r.right>box.right+0.5; });
+  if(out || el.offsetHeight>tall || el.scrollWidth>el.clientWidth+1) el.style.width="";
+}
 /** Places `el` against `target` {top,left,width,height}, viewport coordinates, and says what it
  *  did. The pointer is a child element created on first use, so no caller owns markup for it.
  *  @returns {{side:string,top:number,left:number,tip:number|null,width:number,height:number}} */
@@ -35,7 +74,9 @@ function placeBubble(el, target, opts){
     tip.className="bub-tip"; tip.setAttribute("aria-hidden","true");
     el.appendChild(tip);
   }
-  if(opts.width) el.style.width=Math.min(opts.width, vw-m*2)+"px";
+  const fit=bubFits(el);
+  if(opts.width){ if(fit){ el.style.maxWidth=Math.min(opts.width, vw-m*2)+"px"; el.style.width=""; } else el.style.width=Math.min(opts.width, vw-m*2)+"px"; }
+  if(fit) bubFit(el);
   const w=el.offsetWidth, h=el.offsetHeight;
   const x=target.left, y=target.top, tw=target.width, th=target.height;
   const cx=x+tw/2, cy=y+th/2;

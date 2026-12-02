@@ -314,7 +314,7 @@ function eventMatchesAction(e,id){
   return eventMatchesChord(e,scChord(id)) || eventMatchesChord(e,scChord2(id));
 }
 function tabAddTitle(){
-  return t("New tab (same shared settings; cleared PAX, intent, ROLE, categories)")+" ("+formatActionChord("tabNew")+")";
+  return t("New tab")+" ("+formatActionChord("tabNew")+")"; /* plant:new-tab-title */
 }
 function syncShortcutTitles(){
   const enB=$("#seg")&&$("#seg").querySelector('[data-l="en"]');

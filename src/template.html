@@ -558,7 +558,7 @@ html{height:100%;overflow:hidden}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--sans);
   display:flex;flex-direction:column;height:100%;overflow:hidden;
   user-select:none;-webkit-user-select:none}
-input,textarea,[contenteditable="true"],[contenteditable=""],.mono,code,pre,.ec-fp,.e-join-key,.e-lead-key,.e-ksig,.e-notice-err,.mt-row .v{
+input,textarea,[contenteditable="true"],[contenteditable=""],.mono,code,pre,.ec-fp,.e-notice-err,.mt-row .v{
   user-select:text;-webkit-user-select:text}
 /* Reserve the scrollbar lane: filtering swings the list across one viewport many times a
    minute, and each crossing otherwise reflows the whole centred column sideways. */
@@ -2433,8 +2433,6 @@ code.open-folder:hover,code.open-folder:focus-visible{color:var(--accent);text-d
 .e-join-acts{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:16px}
 .e-join .btn:disabled,.e-join-bub .btn:disabled{opacity:.45}
 .e-join-bub .e-join-meta{color:var(--bub-dim);margin:0 0 8px}
-.e-join-key{font:600 22px var(--mono);color:var(--ink);margin:16px 0 4px;white-space:nowrap}
-.e-join-bub .e-join-key{color:var(--bub-ink);font-size:19px;margin:8px 0 10px}
 .e-join-bub p.ec-sub{color:var(--bub-ink)}
 .e-join-bub.e-priv-bub p.ec-sub{margin:0;color:var(--bub-ink)}
 /* THE JOIN CONFIRM (team-join.js joinConfirmHtml): body type throughout, in the bubble and in the empty desk's column. The display
@@ -2469,19 +2467,13 @@ code.open-folder:hover,code.open-folder:focus-visible{color:var(--accent);text-d
 .jx-panel .jx-sep{background:var(--line)}
 .jx-panel .jx-more{color:var(--accent);text-decoration-color:var(--line-strong)}
 .jx-panel .jx-see .ic{color:var(--dim)}
-.e-lead-key{font:600 13px var(--mono);margin-right:10px;white-space:nowrap}
-/* THE KEY'S SIGN (team-join.js keySignHtml): a disc before the groups, Studio's violet with a key, a desk's cobalt with the
-   desk glyph. On a cobalt bubble the desk's disc turns white so it does not vanish, and each wears a white hairline. */
-.e-ksig{display:inline-flex;align-items:center;gap:10px;white-space:nowrap;vertical-align:middle}
+/* THE TEAM LEADER'S DISC (catalog-offer.js ecKeyBubOpen): Studio's violet with the person, a white hairline on the cobalt bubble. */
 .e-kdisc{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;flex:0 0 auto;color:#fff;background:#5729a6}
-.e-kdisc.desk{background:var(--accent-fill)}
 .e-kdisc svg{width:15px;height:15px}
-.e-lead-key .e-kdisc{width:20px;height:20px}
-.e-lead-key .e-kdisc svg{width:13px;height:13px}
 .bub .e-kdisc{box-shadow:0 0 0 1.5px rgba(255,255,255,.85)}
-.bub .e-kdisc.desk{background:#fff;color:var(--accent-fill)}
 .ec-key-bub .e-kdisc{width:20px;height:20px;vertical-align:middle}
 .ec-key-bub .e-kdisc svg{width:13px;height:13px}
+.ec-key-bub .ec-tipwho{display:flex;align-items:center;gap:8px;font-weight:600}
 
 /* Intent side rail - shown when body.rail-on (user toggle; no min-width gate) */
 .rail-head{display:flex;align-items:center;justify-content:space-between;gap:8px;
@@ -3418,13 +3410,14 @@ details.mf-fold>summary:focus-visible .mf-lab{text-decoration:underline 2px var(
 .ec-list{--ec-glyph:18px}
 .ec-row .btn.ec-act{padding:5px}
 .ec-row .ec-act .ic{width:var(--ec-glyph);height:var(--ec-glyph)}
-/* The signature's key: gold is the favourite's gold, grey is no vocabulary at all. */
+/* The signature's shield: gold is the favourite's gold, amber the flag's, grey is no vocabulary at all. */
 .ec-key{flex:0 0 auto;display:flex;width:var(--ec-glyph);height:var(--ec-glyph);color:var(--dim);
   border-radius:var(--radius-xs);outline:none}
 .ec-key .ic{width:100%;height:100%}
-.ec-key.on{color:var(--fav)}
+.ec-key.s-valid{color:var(--fav)}
+.ec-key.s-bad{color:var(--flag)}
 .ec-key[data-tip]:focus-visible{background:var(--accent-soft)}
-.ec-key-bub{z-index:236;max-width:min(300px,calc(100vw - 24px));padding:8px 12px;
+.ec-key-bub{z-index:236;max-width:min(300px,calc(100vw - 24px));padding:8px 12px;--bub-fit:1;text-wrap:balance;
   font-size:12.5px;line-height:1.45;pointer-events:none;
   animation:eModalCardIn var(--m-reveal) var(--m-ease) both}
 /* A COLLEAGUE'S FILE hangs under the catalog it grew from, dashed, by a hook at its left; one with nothing here to hang
@@ -4535,14 +4528,15 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 #mgCatList .ec-row .ec-edn{grid-column:2;min-width:0;font:12.5px/1.4 var(--mono);color:var(--ink)}
 #mgCatList .ec-row .ec-date{display:block;font:11.5px/1.4 var(--sans);color:var(--dim)}
 #mgCatList .ec-row .ec-cnt{grid-column:3;min-width:0;color:var(--dim);font-size:12.5px;line-height:1.4;text-wrap:balance}
-#mgCatList .ec-row .ec-whose{grid-column:4;display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px 14px;min-width:0;color:var(--dim);font-size:12.5px} /* plant:ec-whose-row */
+#mgCatList .ec-row .ec-whose{grid-column:4;display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px 14px;min-width:0;color:var(--dim);font-size:12.5px}
 #mgCatList .ec-row:has(.ec-team) .ec-whose{flex-direction:column;align-items:flex-start}
 #mgCatList .ec-row .ec-acts{grid-column:-2/-1;display:flex;align-items:center;justify-content:flex-end;gap:8px}
 /* The acts line up at both edges down the column: each row's buttons share out its width, the column being as wide as the widest row's. */
 #mgCatList .ec-row .ec-acts>.btn{flex:1 1 auto;justify-content:center} /* plant:ec-acts-span */
 #mgCatList .ec-row .ec-team{font-size:12.5px}
-#mgCatList .ec-row .ec-sig{display:inline-flex;align-items:center;gap:5px;color:var(--dim);font-size:12.5px}
+#mgCatList .ec-row .ec-sig{display:inline-flex;align-items:center;margin-left:10px;color:var(--dim)} /* plant:ec-sig-name */
 #mgCatList .ec-row .ec-sig.none{display:none}
+#mgCatList .ec-row .ec-sig .ec-key{width:20px;height:20px}
 #mgCatList .ec-row .ec-copyline{display:block;color:var(--dim);font-size:12px}
 #mgCatList .ec-row .btn.ec-act{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;font-size:12.5px;white-space:nowrap}
 #mgCatList .ec-inuse{flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;font:600 11.5px/1.3 var(--sans);color:var(--go);white-space:nowrap}
@@ -4757,14 +4751,14 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 #tourRoot.still .tour-card{transition:opacity var(--m-surface) ease}
 /* THE QUESTIONS THAT HANG FROM A CONTROL, the catalog offer and the name: the family's bubble with
    the tour card's type, over the dialogs and under the tour. */
-.bub-ask{z-index:235;width:min(340px,calc(100vw - 24px));animation:eModalCardIn var(--m-surface) var(--m-ease) both}
+.bub-ask{z-index:235;--bub-fit:1;width:fit-content;max-width:min(340px,calc(100vw - 24px));animation:eModalCardIn var(--m-surface) var(--m-ease) both}
 /* The Undo of editors the tour's start closed (dialog.js, closeAllDialogs) stands above the tour, which it ends. */
 .bub-ask.e-undo-top{z-index:245}
 .bub-ask h3{margin:0 0 6px;font:700 15.5px var(--sans-display);letter-spacing:-.2px}
-.bub-ask p{margin:0 0 8px;font-size:13.5px;line-height:1.5;color:var(--bub-dim);text-wrap:pretty}
+.bub-ask p{margin:0 0 8px;font-size:13.5px;line-height:1.5;color:var(--bub-dim);text-wrap:balance}
 .bub-ask b{color:var(--bub-ink);font-weight:600}
 .bub-ask code{font:12px var(--mono);color:var(--bub-ink);overflow-wrap:anywhere}
-.bub-ask.e-sync-why p,.bub-ask.e-sync-delete p{text-wrap:balance}
+.bub-ask:has(input,textarea,select){--bub-fit:0;width:min(340px,calc(100vw - 24px));max-width:none}
 .e-sync-said p{overflow-wrap:anywhere}
 .e-offer .ec-what{margin:0 0 8px;font-size:13.5px;color:var(--bub-ink)}
 .e-offer .ec-counts{font:12px var(--mono);color:var(--bub-dim);margin-top:2px}

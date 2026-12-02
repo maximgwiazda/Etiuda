@@ -23,7 +23,7 @@ const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 const MAIN = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 280;
+const EXPECTED = 278; /* the folder-held team: (gt) and its plant retired, 282 before; the sync piece retired two legs of its own */
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-store-shell-"));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -472,31 +472,7 @@ async function syncScene(src) {
   return { ok, detail: brief({ state: r.now && r.now.state, running, sent, ledger, clear, stopped }) };
 }
 
-/* (gt) A TEAM'S FOLDER IS NOT THE PERSON'S: joined to a folder team, the catalog folder is the team's mirror; the store's sync neither
-   takes the team's root catalog into the person's store, nor reads the person's own catalog as removed, nor writes a catalog from the
-   store into the team's mirror. */
-async function teamFolderScene(src) {
-  const r = await renewScene(src), T = r.shell.T, sync = T.get().storeSyncing;
-  /* A computer's first merge waits for a cycle that reached the store (sync.cjs merge). */
-  const ch = sync && sync.channel();
-  if (ch) await ch.idle();
-  const own = path.join(r.shell.UD, "Etiuda");
-  fs.mkdirSync(own, { recursive: true });
-  fs.writeFileSync(path.join(own, "Own.ec"), JSON.stringify({ kind: "etiuda-catalog", format: 2, id: "own" }));
-  if (sync) sync.merge();
-  const before = sync ? Object.assign({}, sync.state().ledger["f:Own.ec"] || {}) : {};
-  /* Was a folder team joined, its catalogs in its mirror. Now a team works over the relay only, and a team held from before through a
-     folder keeps that folder as the catalog folder: the store leaves it out as the team's (storeSyncFolder, folderHeld). */
-  T.setShown("t-folder-team", { folder: own });
-  fs.writeFileSync(path.join(own, "Team.ec"), JSON.stringify({ kind: "etiuda-catalog", format: 2, id: "team" }));
-  if (sync) sync.merge();
-  const ledger = sync ? sync.state().ledger : {};
-  const failed = T.storeSyncApply({ "f:From the store.ec": "{}" }, []);
-  const inMirror = fs.readdirSync(own).sort();
-  const ok = !!sync && !!before.h && !ledger["f:Team.ec"] && !!ledger["f:Own.ec"] && ledger["f:Own.ec"].h === before.h && inMirror.join() === "Own.ec,Team.ec"
-    && Array.isArray(failed) && failed.join() === "f:From the store.ec";
-  return { ok, detail: brief({ ownTaken: !!before.h, teamTaken: !!ledger["f:Team.ec"], ownRemoved: !!ledger["f:Own.ec"] && ledger["f:Own.ec"].h === null, inMirror, failed }) };
-}
+/* RETIRED, the folder-held team's removal: (gt), "A TEAM'S FOLDER IS NOT THE PERSON'S: holding a team from before through its catalog folder, the store's sync takes no team catalog into the person's store, reads the person's own catalog as removed nowhere, and writes nothing from the store into that folder", with its plant:sync-held-folder. No build holds a team at a folder now, so a catalog folder is the person's unless it is a relay team's mirror (the check "sync-team-folder"). */
 
 /* (jp) THE SAMPLE UNTOUCHED: the store's sync names the shipped sample in the person's folder as untouched, judged by its bytes as
    isTheSample judges it, so a computer joining a store takes the store's word on it (shell/sync/sync.cjs); a copy with one byte changed,
@@ -3377,7 +3353,6 @@ const LEGS = [
   ["g6h", heldUngivenScene, "policy holding sync on and the folder never allowed, the row says so and its button asks the provider only for the person's trusted click, once, then the look turns sync on, still held"],
   ["e7", anewScene, "turned off everywhere from another computer, policy holding sync on: a new store from what is on this computer, the row saying so; nothing on the desk lost, nothing asked of the ended store, its mirror as it was; with nothing holding the switch, off as before"],
   ["t12", offlineStartScene, "a desk starting with its certificate standing and neither the provider nor the service reached loads its sync with what it keeps, the row saying the folder is not reached and the look tried again by itself, which it is; the address back, the next try turns the store on and the sync runs"],
-  ["gt", teamFolderScene, "holding a team from before through its catalog folder, the store's sync takes no team catalog into the person's store, reads the person's own catalog as removed nowhere, and writes nothing from the store into that folder"],
   ["g1b", consentBusyScene, "while the switch's request for the folder waits on the browser the desk is busy to the page, and an answer after another account took the seat is neither taken for it nor looked with"],
   ["g2r", keepRefreshScene, "the switch's Google consent sign-in answered with no refresh token keeps the refresh token already sealed for the same account"],
   ["t1", outageScene, "the token address answering 503 or 429 to the look's refresh, or to a renewal's folder refresh, keeps no refusal for the folder: the look says offline and the store is on once it answers"],
@@ -3531,7 +3506,6 @@ const PLANTS = [
   ["e7", swap("  if (look.state === \"ended\" && pol.held === true && pol.on === true && ours()) { storeAnew = true; tellStore(); look = await L.storeLook(Object.assign({}, io, { fresh: true })); } /* plant:store-anew */\n", ""), "the ended mark followed under a held switch, so sync stops here in silence"],
   ["e7", swap("    anew: storeAnew, /* plant:store-view-anew */\n", ""), "the new store made but the row not told, so it says on"],
   ["t12", swap("  else if (s.held && s.held.cert && s.held.reached === false) storeTurn(); /* plant:store-renew-unreached */\n", ""), "a renewal that reached nothing makes no look, so the sync waits unloaded and nothing is tried again"],
-  ["gt", swap("if (Object.keys(teamShown).some(t => folderHeld(t) && path.resolve(teamShown[t].folder) === path.resolve(root))) return \"\"; /* plant:sync-held-folder */", "/* plant:sync-held-folder */"), "the store's sync lists and writes the held team's folder as the person's folder"],
   ["w1", swap("  if (s.keys || s.leave || storeLeaveHere) {", "  if (false) {"), "a sign-out leaves the store's keys in store.json"],
   ["w1d", text => { const x = swap("  if (s.who === who) return true; /* plant:store-mine */", "  if (true) { s.who = who; return true; } /* plant:store-mine */")(text);
     return x && swap("  held = !!last && (last !== who || s.ask === who); /* plant:store-held */", "  held = false; /* plant:store-held */")(x); }, "the keys kept for A are B's, the hold lifted"],

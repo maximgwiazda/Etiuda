@@ -26,7 +26,7 @@ E.ensureOutputs();
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ENGINE_URL = "file:///" + path.join(ROOT, "engine", "etiuda.html").replace(/\\/g, "/");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 65;   /* before the Catalog & data panels: 40; before their acts lined up: 43; before the first hour's small findings: 45 */
+const EXPECTED = 64;   /* the shield: fh42e retired, 65 before;  before the Catalog & data panels: 40; before their acts lined up: 43; before the first hour's small findings: 45 */
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -297,15 +297,15 @@ try {
       return !judge(await sf7run("file:///" + htmlPath.replace(/\\\\/g, "/")));
     }]);
 
-  /* sf12: the signed or unsigned key sits beside the Library row's Private switch, to its right, on the switch's line; an empty key takes
-     no room (finding 12). */
+  /* sf12: the signature's shield stands at the end of the catalog's name, to its right, on the name's line; a row with none takes no room
+     (finding 12). MOVED: the key stood beside the Library row's Private switch, to its right, on the switch's line. */
   const sf12run = async url => {
     const { ctx, page } = await launchDeskPage(browser, { url, width: 1400 });
     await page.evaluate(() => { openManage(); });
     await sleep(500);
     const r = await page.evaluate(() => {
       const sw = '<label class="ec-priv"><input type="checkbox" class="ec-priv-sw" role="switch"><span>Private</span></label>';
-      const rows = [{ name: "Signed.ec", teamHtml: sw, trust: "valid", print: "0123456789abcdef", meta: "5 cards" }, { name: "Plain.ec", teamHtml: sw, trust: "", meta: "5 cards" }];
+      const rows = [{ name: "Signed.ec", teamHtml: sw, team: true, trust: "valid", meta: "5 cards" }, { name: "Plain.ec", teamHtml: sw, trust: "", meta: "5 cards" }];
       const box = document.createElement("div");
       box.id = "mgCatList"; box.className = "ec-list"; box.style.cssText = "position:fixed;left:20px;top:80px;width:1100px;z-index:9999";
       box.innerHTML = ecPanelHtml("Personal catalogs", rows.map(o => ecRowHtml(o)), true);
@@ -313,8 +313,8 @@ try {
       const m = el => { const b = el.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom, w: b.width, h: b.height }; };
       const out = [];
       box.querySelectorAll(".ec-row").forEach(row => {
-        const priv = row.querySelector(".ec-priv"), key = row.querySelector(".ec-key"), whose = row.querySelector(".ec-whose"), sig = row.querySelector(".ec-sig");
-        out.push({ priv: m(priv), key: key ? m(key) : null, sig: sig ? m(sig) : null, whose: m(whose), dir: getComputedStyle(whose).flexDirection });
+        const name = row.querySelector(".ec-title b"), key = row.querySelector(".ec-key"), whose = row.querySelector(".ec-whose"), sig = row.querySelector(".ec-sig");
+        out.push({ name: m(name), key: key ? m(key) : null, sig: sig ? m(sig) : null, whose: m(whose), inWhose: !!whose.querySelector(".ec-sig") });
       });
       box.remove();
       return out;
@@ -324,17 +324,17 @@ try {
   };
   const sf12ok = r => {
     const a = r[0], b = r[1];
-    const beside = a.dir === "row" && a.key.l >= a.priv.r + 8 && a.key.l <= a.priv.r + 24 && Math.abs((a.key.t + a.key.b) / 2 - (a.priv.t + a.priv.b) / 2) <= 2;
-    const empty = b.sig.w === 0 && b.key.w === 0;
+    const beside = !!a.key && !a.inWhose && a.key.l >= a.name.r + 16 && a.key.l <= a.name.r + 30 && Math.abs((a.key.t + a.key.b) / 2 - (a.name.t + a.name.b) / 2) <= 3;
+    const empty = b.sig.w === 0 && b.key === null;
     return beside && empty;
   };
   {
     const r = await sf12run();
-    check(sf12ok(r), "sf12a a signed catalog's key stands 8 to 24 px right of its Private switch on the switch's line, and an empty key takes no room", r);
+    check(sf12ok(r), "sf12a a signed catalog's shield stands 16 to 30 px right of its name on the name's line, none in the Sharing column, and a row with none takes no room (MOVED: the key stood 8 to 24 px right of its Private switch on the switch's line)", r);
   }
-  domPlants.push(["sf12b lifting plant:ec-whose-row turns sf12a red", async lab => {
-    const htmlPath = path.join(lab, "ec-whose-row.html");
-    if (await buildLiftedHtml("src/template.html", "ec-whose-row", htmlPath) < 0) return false;
+  domPlants.push(["sf12b lifting plant:ec-sig-name turns sf12a red", async lab => {
+    const htmlPath = path.join(lab, "ec-sig-name.html");
+    if (await buildLiftedHtml("src/template.html", "ec-sig-name", htmlPath) < 0) return false;
     return !sf12ok(await sf12run("file:///" + htmlPath.replace(/\\\\/g, "/")));
   }]);
 
@@ -844,18 +844,17 @@ try {
     return r;
   };
   const fhNameOk = r => r.offerName === "my-shop.ec";
-  const fhSigOk = r => r.sig === "Unsigned";
+  const fhSigOk = r => r.sig === "";
   const fhSame = r => r.rowName === r.bar;
   {
     const r = await fhNames("", "en");
     check(fhNameOk(r), "fh42a the offer to load my-shop.ec names it as the file is named, my-shop.ec, as the top bar and the Library name a loaded file", r);
     check(fhSame(r), "fh42b the top bar and the Library's row name the catalog in use the same way", r);
-    check(fhSigOk(r), "fh42c the Library's row says Unsigned in words beside the key for a catalog with no signature", r);
+    check(fhSigOk(r), "fh42c the Library's row of a catalog with no signature, a person's own, says nothing and draws no mark (MOVED: it said Unsigned in words beside the key)", r);
   }
   fhPlant("fh42d putting the stripped name back turns fh42a red", "src/modules/catalog-offer.js", "'<div class=\"ec-what\"><b>'+esc(catalogShownName(String(src.file||\"\"))||t(\"Unnamed catalog\"))+'</b>'",
     "'<div class=\"ec-what\"><b>'+esc(catalogNameOfFile(String(src.file||\"\"))||t(\"Catalog\"))+'</b>'", fhNameOk, url => fhNames(url, "en"));
-  fhPlant("fh42e putting the lone key back turns fh42c red", "src/modules/catalog-offer.js", "const word=!team ? (state===V2_SIG_NONE ? \"Unsigned\" : \"\")", "const word=!team ? \"\"",
-    fhSigOk, url => fhNames(url, "en"));
+  /* RETIRED, the Library's shield: fh42e, "putting the lone key back turns fh42c red", the plant of the word Unsigned beside a person's own catalog's key; nothing says that now. */
 
   /* fh5: a reply that names a role while none is chosen is held where it is: the clipboard keeps what it held, and the toast says what to do. */
   const fhRole = async (url, how) => {

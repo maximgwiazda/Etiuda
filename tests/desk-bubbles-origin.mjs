@@ -321,12 +321,8 @@ const UNDOS = [
     b.click();
     return { name: "settings-reset-all", bub: "#eUndo", ctl: "#setReset" };
   }],
-  ["Shortcuts reset", () => {
-    openSettings("keys");
-    const b = document.getElementById("setResetKeys"); b.scrollIntoView({ block: "center" });
-    b.click();
-    return { name: "shortcuts-reset", bub: "#eUndo", ctl: "#setResetKeys" };
-  }],
+  /* MOVED OUT: "Shortcuts reset", the Undo of the Keyboard shortcuts page's own Reset shortcuts button (#setResetKeys). The button is gone:
+     Reset defaults resets the shortcuts, and its Undo hangs from #setReset in the two scenarios above. */
   ["Local changes cleared", async () => {
     { const id = document.querySelector("#list .card[data-id]").dataset.id; if (!isFavourite(id)) toggleFavourite(id); } /* a star is a change, which is what puts Clear local changes in the Library */
     openManage();
@@ -388,7 +384,7 @@ async function runUndoClose(page, label) {
     const x = await page.evaluate(() => { const b = document.getElementById("eUndoX"); return b && b.getClientRects().length ? b.getAttribute("aria-label") : null; });
     if (process.env.BUB_LOG) console.log("       " + what + " close=" + x);
     /* A reset act puts the language back to the desk's own, which the Polish leg reads as English. */
-    const wipes = /^(Settings reset|Shortcuts reset|Local changes cleared|Catalog ejected)/.test(what);
+    const wipes = /^(Settings reset|Local changes cleared|Catalog ejected)/.test(what);
     if (x !== (label.indexOf("pl") === 0 && !wipes ? "Zamknij" : "Close")) { bad.push({ what, why: "no close control, or unlabelled: " + x }); await tidy(page); continue; }
     const before = await page.evaluate(() => document.querySelectorAll("#list .card[data-id]").length);
     /* Escape: from the bubble's own button where the desk has a dialog or screen open (that is where its Escape goes), and

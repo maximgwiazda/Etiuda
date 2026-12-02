@@ -1,6 +1,6 @@
 import { cardText } from "./card-model.js";
 import { editionNameOf, E_CATALOG_VERSION, E_CATALOG_REV, storedCatalog, eCatalog,
-  eCatalogAccepted, catalogDocOf, eCatalogSignature } from "./catalog.js";
+  eCatalogAccepted } from "./catalog.js";
 import { heldCatalogTrust } from "./catalog-trust.js";
 import { tourActive, tourDueAtBoot } from "./tour.js";
 import { catalogMacroCount, sampleUntouched } from "./catalog-file.js";
@@ -82,15 +82,11 @@ function mtCatalogPlace(){
     return {file:S(()=>nsGet("CatalogFrom")), copy:"a file opened by hand", folder:"-"};
   }catch(e){ return {file:"unavailable",copy:"unavailable",folder:"unavailable"}; }
 }
-/* The state the desk holds for the catalog in use, and the key that signed it where that key is
-   known from the file this load read. */
+/* The state the desk holds for the catalog in use, said only where it is not fine. */
 function mtSignature(){
   const s=heldCatalogTrust();
-  if(!s) return "-";
-  const c=eCatalog(), d=catalogDocOf(c), held=storedCatalog();
-  const key=(d && d.sig && d.sig.keyId && held && eCatalogSignature(c)===eCatalogSignature(held)) ? String(d.sig.keyId) : "";
-  const word={valid:"signed",none:"unsigned",invalid:"changed since signed",unknown:"key not known here"}[s]||s;
-  return word+(key?" ("+key+")":"");
+  if(!s || s==="valid") return "-";
+  return {none:"unsigned",invalid:"changed since signed",unknown:"key not known here"}[s]||s;
 }
 function mtReadings(){
   const S=mtSafe, r=[];
@@ -326,7 +322,7 @@ function mtHealthCatalog(){
   const n=editionNameOf({version:E_CATALOG_VERSION, rev:E_CATALOG_REV});
   const edition=(n && n.e) ? String(n.e) : (n && n.r!=null ? String(n.r) : "");
   const sig=mtSignature();
-  const word=(sig && sig!=="-") ? sig.replace(/\s*\([^)]*\)\s*$/,"") : "";
+  const word=sig==="-" ? "" : sig;
   const parts=[];
   if(edition) parts.push({en:edition});
   if(word) parts.push({en:word});

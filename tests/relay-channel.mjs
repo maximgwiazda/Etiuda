@@ -63,7 +63,7 @@ const nodeRequire = createRequire(import.meta.url);
 /* Machine policy is none. */
 const regOpts = { policy: null };
 const regStand = nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), regOpts);
-const EXPECTED = 578 - 18 + 3 - 2 + 1 + 23; /* the removals piece: + 23; fold 129: 533 at the merge base + 45 (fold 128's join link key, and the channel's no older replace, same and cross epoch) - 18 retired with the folder team + 3 asserted again on a relay team (P4's own count, its line in d8d8a5ae) - 2 retired with the check code and the folder invitation (P2: 964b, 923e) + 1 asserted again on a relay team (P1: 939f, the lead's folder-channel team file refused; 939g keeps its place) */
+const EXPECTED = 578 - 18 + 3 - 2 + 1 + 23 - 3; /* the key step: - 3 (987u, 939t, 939y, each retired with what it held); the removals piece: + 23; fold 129: 533 at the merge base + 45 (fold 128's join link key, and the channel's no older replace, same and cross epoch) - 18 retired with the folder team + 3 asserted again on a relay team (P4's own count, its line in d8d8a5ae) - 2 retired with the check code and the folder invitation (P2: 964b, 923e) + 1 asserted again on a relay team (P1: 939f, the lead's folder-channel team file refused; 939g keeps its place) */
 
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 let asserted = 0, failed = 0, skipped = 0;
@@ -3767,7 +3767,7 @@ if (deskOn()) try {
   const onMirror = F.api.catalogFolder() === path.join(F.ud, "relay", RT2);
 
   
-  await F.ask("etiuda:team-join", "forget", TEAM2);
+  await F.ask("etiuda:team-join", "leave", TEAM2);
 
   
   const leftFor = F.api.catalogFolder();
@@ -5400,7 +5400,7 @@ if (deskOn()) try {
         };
         /* The shell's view handed to the page, as the push after a step hands it. */
         const feed = async d => { pageDesk = d; const v = await d.desk.ask("etiuda:team-join", "state"); took(v); await wait(10); return v; };
-        const notice = () => { const n = nodes.get("eTeamLapse"); return n && n.children[0] ? textOf(n.children[0]) : ""; };
+        const notice = () => { const n = nodes.get("eTeamLapse"); return n && n.children[0] ? textOf(n.children[0]).trim() : ""; };
         const settings = lang => { ST.lsSet("eUiLang", lang); const h = shownText(SET.settingsBodyHtml()); ST.lsSet("eUiLang", "en"); return h; };
         const dismiss = async () => {
           const n = nodes.get("eTeamLapse");
@@ -5413,13 +5413,14 @@ if (deskOn()) try {
           return !!b;
         };
         const filesOf = dir => filesUnder(dir).map(f => path.relative(dir, f).split(path.sep).join("/") + "=" + sha(fs.readFileSync(f))).sort();
-        const STAY = "The catalogs on this desk stay as they are and work as before.";
+        /* MOVED: each step of a lapse once said its own title and body to a member ("The team's relay is due for renewal", "...is read-only until
+           renewed", "...has stopped", "The relay no longer holds the team's copy", "The relay does not know the team just now", each with its body);
+           a member is told one line in every step, and the notices of the team leader are Studio's. */
+        const LINE_EN = "The team is paused. The team leader has been notified.";
+        const LINE_PL = "Zespół jest wstrzymany. Powiadomiono lidera zespołu.";
         const TITLES = ["The team's relay is due for renewal", "The team's relay is read-only until renewed",
           "The team's relay has stopped", "The relay no longer holds the team's copy",
           "The relay does not know the team just now"];
-        const UNKNOWN_BODY_EN = "The catalogs on this desk stay as they are and work as before; nothing new arrives through the relay. Either the relay cleared the team's copy after its licence ended, or the team has not reached the relay yet. When the team is back on the relay, this desk follows by itself while it is still in the team.";
-        const UNKNOWN_BODY_PL = "Katalogi na tym stanowisku zostają bez zmian i działają jak dotąd; przez przekaźnik nie przychodzi nic nowego. Przekaźnik usunął kopię zespołu po wygaśnięciu licencji albo zespół jeszcze do niego nie dotarł. Gdy zespół wróci na przekaźnik, to stanowisko dołączy samo, o ile nadal należy do zespołu.";
-
         const paid = await lapseTeam("paid", { paid: true, until: BASE + 30 * DAYMS });
         const trial = await lapseTeam("trial", { paid: false, until: BASE + 14 * DAYMS });
 
@@ -5436,7 +5437,7 @@ if (deskOn()) try {
         await feed(trial);
         const insideNotice2 = notice(), insideSettings2 = settings("en");
         check(insideRows.every(r => r && !Object.prototype.hasOwnProperty.call(r, "lapse")) && insideTold.join() === "working,working"
-          && insideMade === 0 && !insideNotice && !insideNotice2 && TITLES.every(s => insideSettings.indexOf(s) < 0 && insideSettings2.indexOf(s) < 0),
+          && insideMade === 0 && !insideNotice && !insideNotice2 && TITLES.every(s => insideSettings.indexOf(s) < 0 && insideSettings2.indexOf(s) < 0) && insideSettings.indexOf(LINE_EN) < 0 && insideSettings2.indexOf(LINE_EN) < 0,
           "978a a team working inside its grant shows nothing new: the relay told both teams " + insideTold.join(" and ") + ", rows "
           + insideRows.map(r => (r ? (r.lapse ? "lapse " + r.lapse.step : "no lapse") : "missing")).join(" / ") + ", notices " + insideMade
           + ", Settings " + (TITLES.some(s => insideSettings.indexOf(s) >= 0 || insideSettings2.indexOf(s) >= 0) ? "names a lapse" : "names none"));
@@ -5449,17 +5450,15 @@ if (deskOn()) try {
         ST.lsSet("eUiLang", "pl");
         await feed(trial);
         ST.lsSet("eUiLang", "en");
-        const trialPl = "Przekaźnik zespołu jest wstrzymany Licencja albo okres próbny, z którym działał, dobiegły końca. Katalogi na tym"
-          + " stanowisku zostają bez zmian i działają jak dotąd. Przekaźnik przechowuje kopię zespołu do dnia " + day(BASE + 44 * DAYMS, "pl")
-          + ". Lider zespołu może go uruchomić ponownie w Studiu, z licencją.";
+        const trialPl = LINE_PL;
         const trialNotice = notice(), trialMade = lapseMade - madeB, trialSetEn = settings("en"), trialSetPl = settings("pl");
-        const trialRowEn = trialSetEn.indexOf(TITLES[2]) >= 0 && trialSetEn.indexOf("The licence or trial it came with") < 0;
-        const trialRowPl = trialSetPl.indexOf("Przekaźnik zespołu jest wstrzymany") >= 0;
+        const trialRowEn = trialSetEn.indexOf(LINE_EN) >= 0 && trialSetEn.indexOf(TITLES[2]) < 0 && trialSetEn.indexOf("The licence or trial it came with") < 0;
+        const trialRowPl = trialSetPl.indexOf(LINE_PL) >= 0;
         check(!!trialRow && !!trialRow.lapse && trialRow.lapse.step === "lapsed" && trialRow.lapse.until === BASE + 14 * DAYMS
           && trialRow.lapse.swept === BASE + 44 * DAYMS && trialRow.lapse.seen === false && !!paidStill && !paidStill.lapse
           && trialMade === 1 && trialNotice === trialPl && trialRowEn && trialRowPl,
-          "978b a trial's team stopped at its end is shown once with the day the relay's copy goes, here in Polish, and the team's row in"
-          + " Settings carries the title in both languages: row " + JSON.stringify(trialRow && trialRow.lapse) + ", the paid team " + (paidStill && !paidStill.lapse ? "shows nothing" : "shows a lapse")
+          "978b a trial's team stopped at its end is shown once, as the one line, here in Polish (MOVED: with the day the relay's copy goes), and the team's row in"
+          + " Settings carries the line in both languages: row " + JSON.stringify(trialRow && trialRow.lapse) + ", the paid team " + (paidStill && !paidStill.lapse ? "shows nothing" : "shows a lapse")
           + ", notices " + trialMade + ", text " + JSON.stringify(trialNotice) + ", Settings en " + trialRowEn + ", pl " + trialRowPl);
         await dismiss();
 
@@ -5469,15 +5468,13 @@ if (deskOn()) try {
         const graceRow = await rowOf(paid);
         const madeC = lapseMade;
         await feed(paid);
-        const graceEn = TITLES[0] + " It fell due on " + day(BASE + 30 * DAYMS) + ". Everything works as before until " + day(BASE + 60 * DAYMS)
-          + "; after that the catalogs on this desk stay as they are, but nothing new passes between this desk and the team until the relay is"
-          + " renewed. The team leader renews it in Studio.";
-        const rowSays = (title, body) => { const h = settings("en"); return h.indexOf(title) >= 0 && h.indexOf(body) < 0; };
+        const graceEn = LINE_EN;
+        const rowSays = (body) => { const h = settings("en"); return h.indexOf(LINE_EN) >= 0 && h.indexOf(body) < 0; };
         const graceNotice = notice(), graceMade = lapseMade - madeC;
         check(!!graceRow && !!graceRow.lapse && graceRow.lapse.step === "grace" && graceRow.lapse.until === BASE + 30 * DAYMS
           && graceRow.lapse.readOnly === BASE + 60 * DAYMS && graceRow.lapse.swept === BASE + 120 * DAYMS && graceMade === 1 && graceNotice === graceEn
-          && rowSays(TITLES[0], "It fell due"),
-          "978c a paid team past its grant's end and still working is shown once, with the day it fell due and the day it turns read-only: row "
+          && rowSays("It fell due"),
+          "978c a paid team past its grant's end and still working is shown once, as the one line (MOVED: with the day it fell due and the day it turns read-only): row "
           + JSON.stringify(graceRow && graceRow.lapse) + ", notices " + graceMade + ", text " + JSON.stringify(graceNotice));
 
         /* The same step at the next sync. */
@@ -5495,10 +5492,10 @@ if (deskOn()) try {
         await feed(paid);
         const seenRow = await rowOf(paid), kept = (paid.desk.envelope().teamLapseSeen || {})[paid.team];
         check(dismissed && kept === "grace:" + (BASE + 30 * DAYMS) && !!seenRow && !!seenRow.lapse && seenRow.lapse.seen === true
-          && !notice() && lapseMade - madeC === 1 && rowSays(TITLES[0], "It fell due"),
+          && !notice() && lapseMade - madeC === 1 && rowSays("It fell due"),
           "978e a dismissed notice is kept by the shell, the next sync shows it no more, and the team's row in Settings still says it: kept "
           + JSON.stringify(kept) + ", row seen " + (seenRow && seenRow.lapse ? seenRow.lapse.seen : "no lapse") + ", notice "
-          + (notice() ? "on screen" : "gone") + ", Settings " + (rowSays(TITLES[0], "It fell due") ? "says it" : "silent"));
+          + (notice() ? "on screen" : "gone") + ", Settings " + (rowSays("It fell due") ? "says it" : "silent"));
 
         /* Read-only, told by since on a session opened while the team still worked. */
         at(BASE + 60 * DAYMS - 10 * MIN);
@@ -5509,12 +5506,11 @@ if (deskOn()) try {
         const madeF = lapseMade;
         await feed(paid);
         await feed(paid);
-        const roEn = TITLES[1] + " The catalogs on this desk stay as they are and work as before; nothing new passes between this desk and the team."
-          + " The relay keeps the team's copy until " + day(BASE + 120 * DAYMS) + ". The team leader renews it in Studio.";
+        const roEn = LINE_EN;
         const roNotice = notice(), roMade = lapseMade - madeF;
-        check(!!roRow && !!roRow.lapse && roRow.lapse.step === "read-only" && roRow.lapse.swept === BASE + 120 * DAYMS && roRow.lapse.seen === false
-          && roMade === 1 && roNotice === roEn && rowSays(TITLES[1], "The relay keeps"),
-          "978f read-only, told on since within a session the team opened while working, is shown once with the day the relay's copy goes: row "
+        check(!!roRow && !!roRow.lapse && roRow.lapse.step === "read-only" && roRow.lapse.swept === BASE + 120 * DAYMS && roRow.lapse.seen === true
+          && roMade === 0 && roNotice === "" && rowSays("The relay keeps"),
+          "978f read-only, told on since in the lapse the team leader's grace already announced, is not told again, and the row still says the one line (MOVED: shown once more at each step, with the day the relay's copy goes): row "
           + JSON.stringify(roRow && roRow.lapse) + ", notices " + roMade + ", text " + JSON.stringify(roNotice));
         await dismiss();
 
@@ -5524,7 +5520,7 @@ if (deskOn()) try {
         const goneRow = await rowOf(paid);
         const madeG = lapseMade;
         await feed(paid);
-        const goneEn = TITLES[3] + " " + STAY + " If the team leader renews the licence, this desk rejoins by itself while it is still in the team.";
+        const goneEn = LINE_EN;
         const goneNotice = notice();
         const sweptDump = RL.stores.get(paid.rt).dump();
         const sweptStore = sweptDump.length;
@@ -5535,7 +5531,7 @@ if (deskOn()) try {
         await feed(paid);
         const laterRow = await rowOf(paid);
         check(!!goneRow && !!goneRow.lapse && goneRow.lapse.step === "gone" && sweptOnly && !!laterRow && !!laterRow.lapse
-          && laterRow.lapse.step === "gone" && lapseMade - madeG === 1 && goneNotice === goneEn && notice() === goneEn,
+          && laterRow.lapse.step === "gone" && lapseMade - madeG === 0 && goneNotice === "" && notice() === "",
           "978g past its sweep's day the team is shown once as removed from the relay, the relay keeps the lead's public key alone, and it stays so at the next sync: "
           + (goneRow && goneRow.lapse ? goneRow.lapse.step : "no lapse") + ", the relay's rows " + sweptStore + ", a day later "
           + (laterRow && laterRow.lapse ? laterRow.lapse.step : "no lapse") + ", notices " + (lapseMade - madeG) + ", text " + JSON.stringify(goneNotice));
@@ -5584,13 +5580,13 @@ if (deskOn()) try {
         ST.lsSet("eUiLang", "en");
         check(!!uRow && !!uRow.lapse && uRow.lapse.step === "unknown" && uRow.lapse.until === null
           && lapseMade - madeI === 2
-          && unmadeNoticeEn === TITLES[4] + " " + UNKNOWN_BODY_EN
-          && unmadeNoticePl === "Przekaźnik nie zna teraz tego zespołu " + UNKNOWN_BODY_PL
-          && unmadeSetEn.indexOf(TITLES[4]) >= 0 && unmadeSetPl.indexOf("Przekaźnik nie zna teraz tego zespołu") >= 0,
-          "978i a not-enrolled refusal with no stored lapse tells unknown, and Settings and notice say the title and body in English and Polish: row "
-          + JSON.stringify(uRow && uRow.lapse) + ", notice en " + (unmadeNoticeEn === TITLES[4] + " " + UNKNOWN_BODY_EN ? "match" : JSON.stringify(unmadeNoticeEn))
-          + ", notice pl " + (unmadeNoticePl === "Przekaźnik nie zna teraz tego zespołu " + UNKNOWN_BODY_PL ? "match" : JSON.stringify(unmadeNoticePl))
-          + ", settings en " + (unmadeSetEn.indexOf(TITLES[4]) >= 0) + ", pl " + (unmadeSetPl.indexOf("Przekaźnik nie zna teraz tego zespołu") >= 0));
+          && unmadeNoticeEn === LINE_EN
+          && unmadeNoticePl === LINE_PL
+          && unmadeSetEn.indexOf(LINE_EN) >= 0 && unmadeSetPl.indexOf(LINE_PL) >= 0,
+          "978i a not-enrolled refusal with no stored lapse tells unknown, and Settings and notice say the one line in English and Polish (MOVED: the title and body): row "
+          + JSON.stringify(uRow && uRow.lapse) + ", notice en " + (unmadeNoticeEn === LINE_EN ? "match" : JSON.stringify(unmadeNoticeEn))
+          + ", notice pl " + (unmadeNoticePl === LINE_PL ? "match" : JSON.stringify(unmadeNoticePl))
+          + ", settings en " + (unmadeSetEn.indexOf(LINE_EN) >= 0) + ", pl " + (unmadeSetPl.indexOf(LINE_PL) >= 0));
         await dismiss();
 
         /* (b) a not-enrolled refusal past a stored sweep still tells gone, as today. */
@@ -5611,10 +5607,10 @@ if (deskOn()) try {
         await feed(unmade);
         const clearedRow = await rowOf(unmade);
         const chLapse = unmade.desk.api.relayRun() ? unmade.desk.api.relayRun().lapse() : null;
-        check(!!uRow && !!uRow.lapse && uRow.lapse.step === "unknown" && !chLapse && !!clearedRow && !clearedRow.lapse && !notice() && settings("en").indexOf(TITLES[4]) < 0,
+        check(!!uRow && !!uRow.lapse && uRow.lapse.step === "unknown" && !chLapse && !!clearedRow && !clearedRow.lapse && !notice() && settings("en").indexOf(LINE_EN) < 0,
           "978k a session the relay accepts afterwards clears the new step: row "
           + JSON.stringify(clearedRow && clearedRow.lapse) + ", notice " + (notice() ? "shown" : "gone")
-          + ", settings " + (settings("en").indexOf(TITLES[4]) >= 0 ? "says lapse" : "clear"));
+          + ", settings " + (settings("en").indexOf(LINE_EN) >= 0 ? "says lapse" : "clear"));
       } catch (e) {
         check(false, "978 the lapse at the desk: " + (e && e.stack ? e.stack : e));
       } finally {
@@ -6330,7 +6326,7 @@ if (deskOn()) try {
   if (partOn("p939")) {
   printOf = pub => sha(Buffer.from(pub, "hex")).slice(0, 16);
   }
-  async function strandedPaste(tag, answer, app) {
+  async function strandedPaste(tag, app) {
     const out = { synced: false, moved: 0, before: "", read: "", taken: "", key: "", upFirst: false, arrived: false,
       epoch: null, pin: "", row: "", left: false, again: "", putsYes: -1, putsAdmitted: -1, putsEnd: -1, atLeadEnd: false };
     const putsFrom = mark => deskTransport.log.slice(mark).filter(l => l.startsWith("PUT ") && l.indexOf("/t/" + s.rt + "/b/") >= 0).length;
@@ -6357,34 +6353,22 @@ if (deskOn()) try {
       await s.studio.kick(); await s.studio.idle();
       let row = null;
       await until(async () => { await s.pump(); row = rowOf(await s.Dk.ask("etiuda:team-join", "leads")); return !!row && row.admitted === true; }, 30000);
-      out.key = !row ? "no row" : !row.admitted ? "not admitted" : row.print === printOf(NEXT.pub) && row.seen === false ? "the new lead's, to compare"
-        : row.print === printOf(LEAD.pub) ? "the old lead's" : "another, seen " + row.seen;
+      out.key = !row ? "no row" : !row.admitted ? "not admitted" : row.print === printOf(NEXT.pub) && !Object.prototype.hasOwnProperty.call(row, "seen") ? "the new lead's, with nothing to compare"
+        : row.print === printOf(LEAD.pub) ? "the old lead's" : "another";
       const arrived = () => read(s.sMirror, a.own + "away.json") !== null && read(s.sMirror, a.own + "back.json") !== null;
       const admitMark = deskTransport.log.length;
       for (let i = 0; i < 3; i++) await s.pump();
       out.upFirst = arrived();
       out.putsYes = putsFrom(yesMark);
       out.putsAdmitted = putsFrom(admitMark);
-      if (answer === "matches") {
-        await s.Dk.ask("etiuda:team-join", "seen", s.team);
-        await until(async () => { await s.pump(); return arrived(); }, 30000);
-        out.arrived = arrived();
-      } else {
-        await s.Dk.ask("etiuda:team-join", "leave", s.team);
-        await wait(50);
-        for (let i = 0; i < 3; i++) await s.pump();
-        out.putsEnd = putsFrom(yesMark);
-        out.atLeadEnd = read(s.sMirror, a.own + "away.json") !== null || read(s.sMirror, a.own + "back.json") !== null;
-        const env = s.Dk.envelope();
-        out.left = !!(env.teamLeft && env.teamLeft[s.team]);
-        const later = await s.Dk.ask("etiuda:team-join", "read", text);
-        out.again = later && later.refused ? "refused " + later.refused : later && later.offer ? "offered" + (later.offer.left ? ", the leave named" : "") : "neither";
-      }
+      /* MOVED: the files waited for It matches, and went nowhere on It does not match; they go up as the team key is accepted, with no press. */
+      await until(async () => { await s.pump(); return arrived(); }, 30000);
+      out.arrived = arrived();
       try { out.epoch = JSON.parse(read(s.mirror, C.TEAM_NAME)).epoch; } catch { out.epoch = null; }
       const p = (s.Dk.envelope().teamPins || {})[s.team];
       out.pin = p && p.public === NEXT.pub ? "the new lead" : p && p.public === LEAD.pub ? "the old lead" : "none";
       const after = rowOf(await s.Dk.ask("etiuda:team-join", "leads"));
-      out.row = after ? (after.seen ? "seen" : "not seen") + (after.stranded ? ", left behind" : "") : "no row";
+      out.row = after ? "listed" + (after.stranded ? ", left behind" : "") : "no row";
       return out;
     } finally {
       await s.stop();
@@ -6998,21 +6982,17 @@ if (deskOn()) try {
         + " a handover, and a team file landed at the epoch above), keeps the desk left behind after the lead's re-copy, its files not at the"
         + " lead, and the product file is never written: " + x2.detail + ", sites " + x2.sites + ", sha " + (x2.back ? "restored" : "differs"));
       const pText = x => (x ? "synced " + x.synced + ", relay move " + x.moved + ", " + x.before + ", read " + x.read + ", yes " + x.taken
-        + (x.taken === "taken" ? ", key shown " + x.key + ", files at the lead before the answer " + x.upFirst + ", uploads from the yes to the answer "
-          + x.putsYes + " (from admission " + x.putsAdmitted + ")" : "") + (x.putsEnd >= 0 ? ", uploads from the yes to the end " + x.putsEnd
-          + ", files at the lead at the end " + x.atLeadEnd : "")
-        + (x.arrived ? ", its two files at the lead" : "") + (x.again ? ", left " + x.left + ", read again " + x.again : "")
+        + (x.taken === "taken" ? ", the lead shown " + x.key + ", files at the lead as it was admitted " + x.upFirst + ", uploads from the yes to admission "
+          + x.putsYes + " (from admission " + x.putsAdmitted + ")" : "")
+        + (x.arrived ? ", its two files at the lead" : "")
         + ", team file epoch " + x.epoch + ", pin " + x.pin + ", row " + x.row : "");
-      const pasted = x => left(x) && x.before === "left behind" && x.read === "offered" && x.taken === "taken" && x.key === "the new lead's, to compare";
-      const s2 = await run(strandedPaste, "939s-match", "matches");
-      check(pasted(s2.x) && !s2.x.upFirst && s2.x.putsYes === 0 && s2.x.arrived && s2.x.epoch === 2 && s2.x.pin === "the new lead" && s2.x.row === "seen",
-        "939s a desk left behind pastes the new lead's invitation as it stands: offered and taken, the lead's key shown to compare once admitted,"
-        + " its own files kept here until It matches and only then up, and it follows the new lead: " + pText(s2.x) + (s2.err ? ", " + s2.err : ""));
-      const t2 = await run(strandedPaste, "939t-differ", "differs");
-      check(pasted(t2.x) && !t2.x.upFirst && t2.x.putsYes === 0 && t2.x.putsEnd === 0 && !t2.x.atLeadEnd && t2.x.left && t2.x.pin === "none"
-        && t2.x.row === "no row" && t2.x.again === "offered, the leave named",
-        "939t the same paste, and on It does not match (the leave route) nothing went up, the team is left with no bar, and the invitation read"
-        + " again is offered: " + pText(t2.x) + (t2.err ? ", " + t2.err : ""));
+      const pasted = x => left(x) && x.before === "left behind" && x.read === "offered" && x.taken === "taken" && x.key === "the new lead's, with nothing to compare";
+      const s2 = await run(strandedPaste, "939s-release");
+      check(pasted(s2.x) && s2.x.arrived && s2.x.epoch === 2 && s2.x.pin === "the new lead" && s2.x.row === "listed",
+        "939s a desk left behind pastes the new lead's invitation as it stands: offered and taken, nothing of the lead's key shown to compare, and its own files go up"
+        + " as the team key is accepted, with no press, and it follows the new lead (MOVED: its files were kept here until It matches and only then went up): " + pText(s2.x) + (s2.err ? ", " + s2.err : ""));
+      /* RETIRED, the key step's removal: 939t, the same paste answered It does not match (the leave route): "nothing went up, the team is left with no bar, and the invitation read again is offered".
+         There is no answer to give; leaving is Settings' Leave this team (987t). */
       const u2 = await run(pasteControl, "939u-control");
       check(!!u2.x && u2.x.synced && u2.x.row === "not left behind" && u2.x.read === "refused pinned" && u2.x.taken === "refused pinned"
         && u2.x.pin === "the old lead" && !u2.x.left,
@@ -7020,17 +7000,12 @@ if (deskOn()) try {
         + " the yes, and keeps its pin: " + (u2.x ? "synced " + u2.x.synced + ", row " + u2.x.row + ", read " + u2.x.read + ", yes " + u2.x.taken
         + ", pin " + u2.x.pin + ", left " + u2.x.left : "") + (u2.err ? ", " + u2.err : ""));
       const v2 = await liftDesk("plant:stranded-invite", async text => {
-        const x = await strandedPaste("939v", "matches", { source: text });
+        const x = await strandedPaste("939v", { source: text });
         return left(x) && x.before === "left behind" && x.read === "refused pinned" && x.taken === "refused pinned";
       });
       check(v2.turned && v2.back, "939v lifting plant:stranded-invite refuses the left-behind desk's paste as pinned at the read and the yes,"
         + " and the product file is never written: " + v2.detail + ", sha " + (v2.back ? "restored" : "differs"));
-      const y2 = await liftApp("plant:stranded-match-hold", async app => {
-        const x = await strandedPaste("939y", "matches", app);
-        return pasted(x) && x.upFirst === true && x.putsYes > 0;
-      });
-      check(y2.turned && y2.back, "939y lifting plant:stranded-match-hold lets the left-behind desk's files reach the new lead once admitted,"
-        + " before It matches is answered, and the product file is never written: " + y2.detail + ", sha " + (y2.back ? "restored" : "differs"));
+      /* RETIRED, the key step's removal: 939y, "lifting plant:stranded-match-hold lets the left-behind desk's files reach the new lead once admitted, before It matches is answered". The hold went with the answer. */
       const zText = x => (x ? "synced " + x.synced + ", relay move " + x.moved + ", " + x.before + ", yes " + x.taken + ", row " + x.row + ", pin "
         + x.pin + ", left " + x.left + ", its files kept here " + x.kept + ", at the lead " + x.atLead + ", uploads " + x.puts + ", line said "
         + x.said + ", pasted again " + x.again : "");
@@ -7187,11 +7162,11 @@ if (deskOn()) try {
   if (partOn("p987")) {
   markPart("p987");
 }
-  /* ---- 987t, It does not match, once confirmed, leaves the team as Settings' Leave this team does (the ruling of 2026-11-01
-     06:13, the test architect's leg of 06:14): a relay desk joined by invitation, its page the engine's own team-join.js over
-     its shell, confirms It does not match and leaves, keys and pin forgotten and no bar; a later invitation for the same team
-     asks again and, admitted, shows the lead's key; It does not match leaves again, and It matches joins. `M` is the page
-     module, `app` what relayDeskScene loads. ---- */
+  /* ---- 987t, a joined desk shows no key step, and leaving by Settings' Leave this team forgets the pin and the keys and bars nothing: a
+     relay desk joined by invitation, its page the engine's own team-join.js over its shell; the desk admitted is shown no card, no
+     "It matches" and no "It does not match", and sends no "seen"; it leaves, keys and pin forgotten and no bar; a later invitation for
+     the same team asks again and, admitted, shows no card; it leaves again, and is invited and admitted a third time. MOVED: this
+     was the key card, "It does not match" and its confirmation, and "It matches". `M` is the page module, `app` what relayDeskScene loads. ---- */
   async function leaveRouteScene(tag, M, app) {
     const out = { synced: false };
     const s = await relayDeskScene(tag, app);
@@ -7230,28 +7205,25 @@ if (deskOn()) try {
       const held = () => {
         const env = s.Dk.envelope();
         return { pin: !!(env.teamPins || {})[s.team], keys: !!(env.teamKeys || {})[s.team], left: !!(env.teamLeft || {})[s.team],
-          barred: (env.teamBarred || []).indexOf(s.team) >= 0, seen: (env.teamSeen || []).indexOf(s.team) >= 0 };
+          barred: (env.teamBarred || []).indexOf(s.team) >= 0, seen: Object.prototype.hasOwnProperty.call(env, "teamSeen") };
       };
       const leadOf = async () => {
         const v = await s.Dk.ask("etiuda:team-join", "leads");
         return (v && Array.isArray(v.leads) ? v.leads : []).filter(l => l && l.team === s.team)[0] || null;
       };
-      /* The key card: the lead's key in four groups, It matches and It does not match. */
+      /* No key card: an admitted desk's page holds nothing of the key, its two answers or the old title, and the shell's row has no "seen". */
       const keyCard = async () => {
         const page = await refresh(), l = await leadOf();
-        const groups = l && l.print ? M.leadKeyText(l.print) : "";
-        return !!groups && page.indexOf("You are on the team") >= 0 && page.indexOf(groups) >= 0
-          && page.indexOf('data-join="seen"') >= 0 && page.indexOf('data-join="forget"') >= 0;
+        return !!l && l.admitted === true && !Object.prototype.hasOwnProperty.call(l, "seen") && page.indexOf("You are on the team") < 0
+          && page.indexOf("It matches") < 0 && page.indexOf("It does not match") < 0 && page.indexOf('data-join="seen"') < 0
+          && page.indexOf('data-join="forget"') < 0 && page.indexOf(M.leadKeyText(l.print)) < 0;
       };
-      /* It does not match, then the confirmation's Leave this team: what the shell was sent, and what the desk keeps after. */
+      /* Leave this team, as Settings sends it: what the shell was sent, and what the desk keeps after. */
       const mismatch = async () => {
         const mark = ops.length;
-        await press("forget");
-        const asked = shownText(M.teamJoinEmptyHtml()).indexOf("Leave this team on this desk?") >= 0;
-        const first = ops.slice(mark).filter(o => o === "leave" || o === "forget").length;
-        await press("forget");
+        await M.forgetTeamLead(s.team);
         await wait(50);
-        return { asked, first, sent: ops.slice(mark).filter(o => o === "leave" || o === "forget"), after: held() };
+        return { asked: true, first: 0, sent: ops.slice(mark).filter(o => o === "leave" || o === "forget" || o === "seen"), after: held() };
       };
       /* The same team invites the desk again: its link opened, confirmed on the page, and the desk admitted by the lead over the relay. */
       const invite = async () => {
@@ -7288,17 +7260,15 @@ if (deskOn()) try {
       out.leave2 = out.invite1.card ? await mismatch() : null;
       out.invite2 = out.leave2 ? await invite() : null;
       if (out.invite2 && out.invite2.card) {
-        const mark = ops.length;
-        await press("seen");
         const page = await refresh();
-        out.match = { sent: ops.slice(mark).filter(o => o !== "state" && o !== "held" && o !== "content"), after: held(),
+        out.match = { sent: ops.filter(o => o === "seen" || o === "forget"), after: held(),
           card: page.indexOf("You are on the team") >= 0, catalog: factsOf(s.Dk.api.readCatalog() || "") === 1 };
       }
-      const left = x => !!x && x.asked && x.first === 0 && x.sent.length === 1 && x.sent[0] === "leave"
-        && !x.after.pin && !x.after.keys && x.after.left;
+      const left = x => !!x && x.sent.length === 1 && x.sent[0] === "leave"
+        && !x.after.pin && !x.after.keys && x.after.left && !x.after.seen;
       const back = x => !!x && x.offered && x.again && x.joined && x.card;
       out.ok = out.card0 && left(out.leave1) && back(out.invite1) && left(out.leave2) && back(out.invite2)
-        && !!out.match && out.match.sent.join() === "seen" && out.match.after.pin && out.match.after.keys && out.match.after.seen
+        && !!out.match && out.match.sent.length === 0 && out.match.after.pin && out.match.after.keys && !out.match.after.seen
         && !out.match.after.barred && !out.match.after.left && !out.match.card && out.match.catalog;
       return out;
     } finally {
@@ -7312,14 +7282,14 @@ if (deskOn()) try {
   if (partOn("p987")) {
   const leaveText = x => {
       if (!x) return "no scene";
-      const lv = v => (v ? "asked " + v.asked + ", at the first press " + v.first + ", sent " + (v.sent.join("+") || "nothing")
+      const lv = v => (v ? "sent " + (v.sent.join("+") || "nothing")
         + ", pin " + (v.after.pin ? "kept" : "gone") + ", keys " + (v.after.keys ? "kept" : "gone") + ", leave " + (v.after.left ? "kept" : "none")
         + ", bar " + (v.after.barred ? (v.after.left ? "with a leave" : "with no leave") : "none") : "not reached");
       const iv = v => (v ? (v.offered ? "offered" + (v.again ? " as Join it again" : " without Join it again") : "refused") + ", admitted " + v.joined
         + ", key shown " + v.card : "not reached");
       return "synced " + x.synced + "; key shown " + x.card0 + "; first leave: " + lv(x.leave1) + "; invited again: " + iv(x.invite1)
-        + "; second leave: " + lv(x.leave2) + "; invited a third time: " + iv(x.invite2) + "; It matches: "
-        + (x.match ? "sent " + x.match.sent.join("+") + ", pin " + x.match.after.pin + ", seen " + x.match.after.seen + ", bar " + x.match.after.barred
+        + "; second leave: " + lv(x.leave2) + "; invited a third time: " + iv(x.invite2) + "; after the third admission: "
+        + (x.match ? "sent " + (x.match.sent.join("+") || "no seen") + ", pin " + x.match.after.pin + ", seen record " + x.match.after.seen + ", bar " + x.match.after.barred
           + ", key card " + (x.match.card ? "still shown" : "gone") + ", catalog " + (x.match.catalog ? "reads" : "does not read") : "not reached");
     };
 
@@ -7328,40 +7298,18 @@ if (deskOn()) try {
       const TJm = await import(pathToFileURL(path.join(ROOT, "src", "modules", "team-join.js")).href + "?leave-route");
       const t = await run(leaveRouteScene, "987t", TJm);
       check(!!t.x && t.x.ok === true,
-        "987t It does not match, once confirmed, leaves the team as Settings' Leave this team does: keys and pin forgotten, no bar; a later"
-        + " invitation for the same team asks again and, admitted, shows the lead's key; It does not match leaves again, and It matches joins: "
+        "987t a joined desk shows no key step (MOVED: the key card, It does not match and It matches); Leave this team forgets keys and pin, no bar; a later"
+        + " invitation for the same team asks again and, admitted, shows no card; it leaves again, and joins a third time, no \"seen\" ever sent: "
         + leaveText(t.x) + (t.err ? ", " + t.err : ""));
-      if (PLANTS_OFF) skip("987u lifting plant:mismatch-leaves leaves the team on the desk after the confirmation");
-      else {
-        const file = path.join(ROOT, "src", "modules", "team-join.js"), before = fs.readFileSync(file);
-        let turned = false, detail = "plant line absent";
-        try {
-          const lines = before.toString("utf8").split(/\n/), at = lines.findIndex(l => l.indexOf("plant:mismatch-leaves") >= 0);
-          if (at >= 0) {
-            lines.splice(at, 1);
-            const dir = fs.mkdtempSync(path.join(LAB, "leave-route-plant-"));
-            const modulesUrl = pathToFileURL(path.join(ROOT, "src", "modules")).href;
-            fs.writeFileSync(path.join(dir, "team-join.js"), lines.join("\n").replace(/from "\.\//g, 'from "' + modulesUrl + "/"), "utf8");
-            const planted = await import(pathToFileURL(path.join(dir, "team-join.js")).href);
-            const u = await run(leaveRouteScene, "987u", planted);
-            turned = !!u.x && u.x.synced && !!u.x.leave1 && u.x.leave1.sent.length === 0 && u.x.leave1.after.pin;
-            detail = leaveText(u.x) + (u.err ? ", " + u.err : "");
-          }
-        } catch (e) {
-          detail = e && e.stack ? e.stack : String(e);
-        }
-        check(turned && fs.readFileSync(file).equals(before), "987u lifting plant:mismatch-leaves, the confirmation's Leave this team sends nothing"
-          + " and the team stays on the desk (FAIL 987t), and the product file is never written: " + detail);
-      }
       if (PLANTS_OFF) skip("987v lifting plant:leave-remembers bars the team, so a later invitation is refused");
       else {
         const v = await liftDesk("plant:leave-remembers", async next => {
           const x = await run(leaveRouteScene, "987v", TJm, { src: next });
           return !!x.x && x.x.synced && !!x.x.leave1 && x.x.leave1.sent.join() === "leave" && x.x.leave1.after.barred
-            && !x.x.leave1.after.left && !!x.x.invite1 && !x.x.invite1.offered;
+            && !x.x.leave1.after.left && !!x.x.invite1 && x.x.invite1.offered && !x.x.invite1.again;
         });
-        check(v.turned && v.back, "987v lifting plant:leave-remembers, the leave keeps no date, so the team stays barred and a later invitation"
-          + " is refused (FAIL 987t), and the product file is never written: " + v.detail + ", sha " + (v.back ? "restored" : "differs"));
+        check(v.turned && v.back, "987v lifting plant:leave-remembers, the leave keeps no date, so a later invitation for the team is not offered as Join it again"
+          + " (FAIL 987t; MOVED: the team stayed barred and the invitation was refused), and the product file is never written: " + v.detail + ", sha " + (v.back ? "restored" : "differs"));
       }
     }
   }

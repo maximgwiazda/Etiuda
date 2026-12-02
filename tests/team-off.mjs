@@ -4,14 +4,14 @@
  *   node tests/team-off.mjs      exit code is the number of failed checks, capped at 63
  *
  * Two controls, each present, faded and inert on a desk with no team and live on a desk in one, with the same markup either way
- * (the box keeps its place, so joining only lifts the fade): Settings' Teams and keys section (its rail entry, its page's heading and
+ * (the box keeps its place, so joining only lifts the fade): Settings' Teams section (its rail entry, its page's heading and
  * lede, and its block on the one page) and the two team notification rows. The Library row's Private switch is not drawn on a desk with
  * no team and is live on a desk in one. The words in each control's title are the copywriter's. Each decision line carries a plant, and
  * lifting it turns its own check red.
  *   tof1 no team: the two notification rows are team-off rows with their choices disabled and the reason in the title
  *   tof2 in a team: the same rows, no team-off, nothing disabled
- *   tof3 no team: the rail lists Teams and keys, faded, aria-disabled, out of the tab order, opening nothing
- *   tof4 no team: Teams and keys opened alone shows its heading and lede faded and no row; in a team, its rows and the entry open
+ *   tof3 no team: the rail lists Teams, faded, aria-disabled, out of the tab order, opening nothing
+ *   tof4 no team: Teams opened alone shows its heading and lede faded and no row; in a team, its rows and the entry open
  *   tof5 no team: the one page names the section with a faded heading that is no link
  *   tof6 no team: the Library's row carries no Private switch; in a team it is live
  *   tof7 the sheet carries the designer's rules, one fade for the section and the rows
@@ -26,7 +26,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const MODS = path.join(ROOT, "src", "modules");
 const DIR = pathToFileURL(MODS).href + "/";
-const EXPECTED = 12;
+const EXPECTED = 14;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 let asserted = 0, failed = 0, skipped = 0;
 function check(ok, line) {
@@ -56,6 +56,7 @@ function planted(text, from, to) {
 /* Illustrations only: a team id and a lead's key are invented here, and no row names a person. */
 const LEAD = { team: "t-0123456789abcdef", lead: "Ada", print: "0123456789abcdef" };
 const rows = html => [...String(html).matchAll(/<div class="set-row[^"]*"[^>]*data-row="(noteedition|notecatalog)"[\s\S]*?<\/div><\/div>/g)].map(m => m[0]);
+const editionRow = html => /data-row="noteedition"/.test(String(html));
 const REASON = 'title="Needs a team"';
 
 /* The Settings module over a host with the team's answer given or not: its pages, as the section list draws them. */
@@ -87,26 +88,29 @@ try {
 
   const noneRows = rows(none.notes), teamRows = rows(inTeam.notes);
   const greyed = r => /class="set-row team-off"/.test(r) && r.indexOf(REASON) >= 0 && (r.match(/<button[^>]*disabled/g) || []).length === 2;
-  check(noneRows.length === 2 && noneRows.every(greyed),
-    "tof1 a desk with no team shows both team notification rows, faded, their On and Off disabled, the reason in the title: " + noneRows.length + " rows, " + noneRows.filter(greyed).length + " greyed");
-  check(teamRows.length === 2 && teamRows.every(r => r.indexOf("team-off") < 0 && r.indexOf("disabled") < 0 && r.indexOf("Needs a team") < 0),
-    "tof2 a desk in a team shows the same two rows live: no fade, nothing disabled, no reason: " + teamRows.length + " rows");
+  /* MOVED: tof1 and tof2 read two rows, the new edition's and the new catalog's; the edition's notification and its switch are gone (tof1c). */
+  check(noneRows.length === 1 && noneRows.every(greyed),
+    "tof1 a desk with no team shows its team notification row, faded, its On and Off disabled, the reason in the title: " + noneRows.length + " rows, " + noneRows.filter(greyed).length + " greyed");
+  check(teamRows.length === 1 && teamRows.every(r => r.indexOf("team-off") < 0 && r.indexOf("disabled") < 0 && r.indexOf("Needs a team") < 0),
+    "tof2 a desk in a team shows the same row live: no fade, nothing disabled, no reason: " + teamRows.length + " rows");
+  check(!editionRow(none.notes) && !editionRow(inTeam.notes) && !editionRow(none.all) && !editionRow(inTeam.all),
+    "tof1c Notifications holds no switch for a new edition, with or without a team, on its page and on the one page");
 
   const entryOf = nav => (/<button[^>]*data-sx="teams"[^>]*>|<button[^>]*class="sx-sec team-off"[^>]*>/.exec(nav) || [""])[0];
   const noneEntry = entryOf(none.nav), teamEntry = entryOf(inTeam.nav);
   check(/class="sx-sec team-off"/.test(noneEntry) && /aria-disabled="true"/.test(noneEntry) && /tabindex="-1"/.test(noneEntry) && noneEntry.indexOf("data-sx") < 0
-      && noneEntry.indexOf(REASON) >= 0 && none.nav.indexOf("Teams and keys") >= 0
+      && noneEntry.indexOf(REASON) >= 0 && none.nav.indexOf("Teams") >= 0
       && /data-sx="teams"/.test(teamEntry) && teamEntry.indexOf("team-off") < 0,
-    "tof3 the rail lists Teams and keys on a desk with no team: faded, aria-disabled, out of the tab order, no data-sx to open it; in a team it opens: " + noneEntry + " | " + teamEntry);
+    "tof3 the rail lists Teams on a desk with no team: faded, aria-disabled, out of the tab order, no data-sx to open it; in a team it opens: " + noneEntry + " | " + teamEntry);
 
-  check(/<h2 class="team-off"[^>]*>Teams and keys<\/h2>/.test(none.teams) && /<p class="lede team-off"[^>]*>/.test(none.teams) && none.teams.indexOf("sx-card") < 0
+  check(/<h2 class="team-off"[^>]*>Teams<\/h2>/.test(none.teams) && /<p class="lede team-off"[^>]*>/.test(none.teams) && none.teams.indexOf("sx-card") < 0
       && none.teams.indexOf("set-row") < 0 && none.teams.indexOf("Ada") < 0
       && inTeam.teams.indexOf("team-off") < 0 && inTeam.teams.indexOf("Ada") >= 0,
-    "tof4 Teams and keys opened alone: no team, its heading and lede faded and no row under them; in a team, its rows and no fade");
+    "tof4 Teams opened alone: no team, its heading and lede faded and no row under them; in a team, its rows and no fade");
 
-  check(/<section class="sx-block team-off" data-sec="teams"><h3[^>]*>Teams and keys<\/h3><\/section>/.test(none.all) && none.all.indexOf('data-open="teams"') < 0
+  check(/<section class="sx-block team-off" data-sec="teams"><h3[^>]*>Teams<\/h3><\/section>/.test(none.all) && none.all.indexOf('data-open="teams"') < 0
       && inTeam.all.indexOf('data-open="teams"') >= 0,
-    "tof5 the one page names Teams and keys on a desk with no team, a faded heading that opens nothing; in a team the heading opens it");
+    "tof5 the one page names Teams on a desk with no team, a faded heading that opens nothing; in a team the heading opens it");
 
   const OFFER = await import(MOD("catalog-offer.js"));
   hostOn({});
@@ -137,6 +141,7 @@ try {
     skip("tof8 lifting plant:team-off-notes turns tof1 red");
     skip("tof9 lifting plant:team-off-section turns tof3 red");
     skip("tof10 lifting plant:team-off-private turns tof6 red");
+    skip("tof11 putting the edition's switch row back turns tof1c red");
   } else {
     const noteText = source("settings.js");
     const noteAnchor = "const noTeam=!deskInTeam(); /* plant:team-off-notes */";
@@ -154,6 +159,11 @@ try {
     catch (e) { lifted = "stopped: " + (e && e.message || e); }
     finally { hostOff(); }
     check(lifted !== "", "tof10 lifting plant:team-off-private turns tof6 red: the no-team row is \"" + String(lifted).slice(0, 60) + "\"");
+    /* The edition's switch row put back in a scratch copy, in the group, ahead of the team's row. */
+    const rowAnchor = 'row("notecatalog","desks",t("A new catalog arrives from the team"),"",';
+    const restored = await settingsWith([LEAD], () => planted(noteText, rowAnchor,
+      'row("noteedition","cards",t("The team leader publishes a new edition"),"",onoff("noteedition", true, "", "", false), false),' + rowAnchor));
+    check(editionRow(restored.notes), "tof11 putting the edition's switch row back turns tof1c red: the page holds it again");
   }
 } catch (e) {
   failed++;
