@@ -5,7 +5,7 @@
 import { $ as $dom } from "./dom.js";
 /* The page draws only where there is a document: headless, every handle is none and the paint passes by. */
 const $=s=>typeof document==="undefined" ? null : $dom(s);
-import { eHost, eOpenSetAside } from "./host.js";
+import { eHost } from "./host.js";
 import { esc } from "./esc.js";
 import { t, uiLang, hugDottedGround } from "./ui-lang.js";
 import { agentName, accountName, accountAddress } from "./agent.js";
@@ -598,11 +598,11 @@ const DOOR_MORE_GLYPH='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor
 const DOOR_LESS_GLYPH='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 14l5-5 5 5"/></svg>';
 /* A managed computer has no trial, no owner and no invitation with one Join, so its list says what holds there. */
 function doorPoints(v){
-  if(signinManaged(v)) return [t("The sign-in is checked at etiuda.dev, and there is no licence key to keep."),
+  if(signinManaged(v)) return [t("The sign-in is checked at etiuda.dev."),
     t("Team leaders and IT's Etiuda administrator see your name and work address; with no role or team, they go 30 days after your last sign-in."),
     t("Your organisation holds the licence, and its IT decides who uses Etiuda by assigning an Etiuda role; there is nothing to buy and no trial."),
     t("The licence goes with the account to any computer it signs in on, up to three; all its shared computers together count as one. Signing out on one frees its place.")];
-  return [t("The sign-in is checked at etiuda.dev, and there is no licence key to keep."),
+  return [t("The sign-in is checked at etiuda.dev."),
     t("The team leaders and administrator of the licence see the account's name and email address."),
     t("Where no licence holds the account, signing in starts a fourteen-day trial, and catalogs open at once."),
     t("A team leader's invitation appears here with one Join; if the account is already on a team, its catalog arrives by itself."),
@@ -1124,6 +1124,9 @@ function signinJoinYes(n){
 function signinStart(id, here){
   signinChoosing=false;
   signinTried=String(id||"");
+  /* What this copy still owes the disk goes first: another account seated by this press has what was here set aside, and a write
+     arriving after that would land in its content. */
+  try{ eDeskFlush(); }catch(e){} /* plant:start-flush */
   signinCall("signIn", id).then(v=>{ if(v) signinChanged(v, here!=="account"); });
 }
 function signinChoosingNow(){ return signinChoosing; }
@@ -1136,7 +1139,7 @@ function syncInviteAsk(){
   if(typeof document==="undefined" || typeof document.createElement!=="function") return;
   const v=signinV, btn=$("#signinBtn");
   const want=v.signedIn && ((v.invited.length && inviteKey(v)!==inviteShut) || (signinJoinRefused && !!inviteClose)) && !signinOpen
-    && !firstSigninOpen && !!btn && btn.getClientRects().length>0 && !document.getElementById("eSyncWhose");
+    && !firstSigninOpen && !!btn && btn.getClientRects().length>0;
   if(inviteClose) inviteClose();
   if(!want) return;
   /* The sample's offer gives way, as it does to the join bubble and the told notice (team-join.js). */
@@ -1181,10 +1184,10 @@ function signinClicks(root){
 const SYNC_LINES=["on","off","ending","marking","ungiven","ungiven-held","org-off","unavailable","anew","first","checking","unconnected","resuming","signin-refused","again","spent","refused","lapsed","paused","conflict","full","noseat","ask","removed"];
 function syncRead(v){
   const o=v && typeof v==="object" ? v : {};
-  if(o.shown!==true || SYNC_LINES.indexOf(o.line)<0) return {shown:false, line:"", on:false, held:false, why:"", since:0, say:"", askNow:false, at:0};
+  if(o.shown!==true || SYNC_LINES.indexOf(o.line)<0) return {shown:false, line:"", on:false, held:false, why:"", since:0, say:"", aside:"", at:0};
   return {shown:true, line:o.line, on:o.on===true, held:o.held===true, why:typeof o.why==="string" ? o.why.slice(0,40) : "",
-    since:Number.isFinite(o.since) && o.since>0 ? o.since : 0, say:typeof o.say==="string" ? o.say.slice(0,40) : "", askNow:o.askNow===true,
-    at:Number.isFinite(o.at) && o.at>0 ? o.at : 0};
+    since:Number.isFinite(o.since) && o.since>0 ? o.since : 0, say:typeof o.say==="string" ? o.say.slice(0,40) : "",
+    aside:o.aside==="start" || o.aside==="kept" ? o.aside : "", at:Number.isFinite(o.at) && o.at>0 ? o.at : 0};
 }
 function syncNow(){
   const h=eHost();
@@ -1239,20 +1242,28 @@ function syncPassing(s, provider){
     : t("Not syncing just now: {REASON}. Sync tries again by itself, and nothing on this computer is lost.");
   return named(frame,"{REASON}",syncPassingWords(s.why, provider, s.line==="refused"));
 }
-/* The row's small line for view `s`, the person signed in with `provider`. */
+/* THE ROW'S THREE STATES, from the line the shell answers: "syncing" while changes flow, "stopped" while nothing flows though nothing
+   is switched off, "off" where the person (or the organisation) has it off. The lines stay the shell's; the page draws these three. */
+const SYNC_RUNNING=["on","conflict","first","checking","anew","resuming"];
+function syncState(s){
+  if(!s || s.shown!==true) return "";
+  if(s.line==="org-off" || (s.on!==true && (s.line==="off" || s.line==="ending" || s.line==="marking" || s.line==="ungiven"))) return "off";
+  return s.on===true && SYNC_RUNNING.indexOf(s.line)>=0 ? "syncing" : "stopped";
+}
+function syncStateWords(state){
+  return state==="syncing" ? t("Syncing") : state==="stopped" ? t("Not syncing") : t("This computer only");
+}
+/* The reason behind a press of the row, for view `s`, the person signed in with `provider`; "" where the state says it all. */
 function syncLine(s, provider){
+  if(s.line==="on" || s.line==="off" || s.line==="first" || s.line==="checking" || s.line==="resuming") return "";
   if(s.line==="org-off") return t("Your organisation has not turned this on.");
-  if(s.line==="off") return t("Only on this computer.");
   if(s.line==="ending") return t("Off everywhere. The synced copy is deleted as soon as this computer reaches our service.");
   if(s.line==="marking") return named(t("Off on this computer, but not yet everywhere: {CAUSE}, so your other computers have not been told. Etiuda tries again by itself."),"{CAUSE}",syncMarkWords(s.why, provider));
-  if(s.line==="ungiven") return named(t("Off. Turning it on asks {PROVIDER} to let Etiuda use its folder in this account."),"{PROVIDER}",SIGNIN_NAMES[provider]||"Microsoft");
+  if(s.line==="ungiven") return named(t("Turning it on asks {PROVIDER} to let Etiuda use its folder in this account."),"{PROVIDER}",SIGNIN_NAMES[provider]||"Microsoft");
   if(s.line==="ungiven-held") return named(t("Your organisation has turned this on, and {PROVIDER} has not yet let Etiuda use its folder in this account."),"{PROVIDER}",SIGNIN_NAMES[provider]||"Microsoft");
   if(s.line==="unavailable") return syncUnavailable(s.why, provider);
   if(s.line==="anew") return t("Turned off everywhere from another computer. Your organisation keeps sync on for this computer, so a new synced copy starts from what is on it.");
-  if(s.line==="first") return t("Connecting for the first time.");
-  if(s.line==="checking") return t("Checking for changes.");
   if(s.line==="unconnected") return t("Not connected yet. Sync starts once this computer reaches our service.");
-  if(s.line==="resuming") return t("Sync starts again in a moment.");
   if(s.line==="signin-refused") return t("Not syncing while signing in on this computer is refused. Sync runs once signing in works, and nothing on this computer is lost.");
   if(s.line==="again" || s.line==="spent" || s.line==="refused") return syncPassing(s, provider);
   /* A lapse with no reason known. */
@@ -1261,18 +1272,17 @@ function syncLine(s, provider){
   if(s.line==="conflict") return t("Changed on two computers: the newer change is in use, and the older one is kept, so nothing is lost.");
   if(s.line==="full") return t("Sync is full, so new changes stay on this computer until something is removed.");
   if(s.line==="noseat") return t("Waiting for a seat. Sync resumes when this account holds one again, and nothing on this computer is lost.");
-  if(s.line==="ask") return t("Waiting for your answer about what is on this desk. Nothing syncs until then.");
+  if(s.line==="ask") return t("Loading your account's content did not finish. Nothing was lost. Sync tries again when Etiuda next opens, and daily while it stays open.");
   if(s.line==="removed") return syncRemovedWords(s.why);
-  return t("Your catalogs, edits and settings on every computer you sign in on.");
+  return "";
 }
-let syncWaiting=null, syncWhoseShut=null;
+let syncWaiting=null;
 function syncNoticeBubble(id, headText, tailText, anchor, primary, onDismiss, extra){
   const prev=document.getElementById(id); if(prev) prev.remove();
   const d=document.createElement("div");
   d.id=id; d.className="bub bub-ask e-sync-said"; d.setAttribute("role","status");
-  const p=document.createElement("p"), b=document.createElement("b");
-  b.textContent=headText; p.appendChild(b);
-  if(tailText) p.appendChild(document.createTextNode(tailText));
+  const p=document.createElement("p");
+  p.textContent=headText+(tailText||"");
   d.appendChild(p);
   const row=document.createElement("div"); row.className="tour-actions";
   if(extra && extra.label){
@@ -1289,117 +1299,31 @@ function syncNoticeBubble(id, headText, tailText, anchor, primary, onDismiss, ex
   hangBubble(d, anchor);
   return d;
 }
-/* "kept": a set-aside that failed with something it could not put back, which is in the folder; the desk is not the account's and
-   the question still stands, so it has a notice of its own. */
-function syncChoiceNotice(choice, view){
-  if(choice!=="mine" && choice!=="start" && choice!=="kept") return;
-  /* Sync not on after the answer (turned off here, or the folder not yet allowed): nothing says it syncs or that the account's content
-     is here; Start's notice keeps what was set aside and its button. */
-  const off=!!view && view.shown===true && (view.on===false || view.line==="unavailable");
-  if(off && choice==="mine") return; /* plant:choice-off */
-  const btn=$("#signinBtn");
-  if(!btn || !btn.getClientRects().length) return;
-  const tpl=choice==="mine" ? t("Syncing now, with what was already on this desk.")
-    : choice==="kept" ? t("Starting from your account did not finish, and nothing was lost. What could not be put back is kept on this computer, in Etiuda's \"Set aside\" folder, and is never uploaded. The question about what is on this desk still waits for your answer.")
-    : t("This desk now has your account's content. What was here before is kept on this computer, in Etiuda's \"Set aside\" folder, and is never uploaded.");
-  const i=tpl.indexOf(". "), rest=off && choice==="start" && i>=0 ? tpl.slice(i+2) : tpl;
-  const j=rest.indexOf(". ");
-  const head=j<0 ? rest : rest.slice(0,j+1), tail=j<0 ? "" : " "+rest.slice(j+2);
-  const extra=choice!=="mine" ? { label: t("Open this folder"), onClick: () => eOpenSetAside() } : null;
-  const d=syncNoticeBubble("eSyncChoiceNote", head, tail, ()=>$("#signinBtn"), true, ()=>{
-    const said=document.getElementById("eSyncSaid"); if(said) hangBubble(said, ()=>$("#signinBtn"));
-  }, extra);
-  d.dataset.choice=off ? "off" : choice;
-  const said=document.getElementById("eSyncSaid"); if(said) hangBubble(said, d);
-}
-function syncAnswer(choice){
-  const h=eHost();
-  if(!h || typeof h.storeAnswer!=="function") return Promise.resolve(syncNow());
-  try{ eDeskFlush(); }catch(e){} /* plant:answer-flush */
-  try{
-    return Promise.resolve(h.storeAnswer(String(choice||""))).then(res=>{
-      if (res && res.ok) syncChoiceNotice(res.choice, res.view);
-      if (res && !res.ok && res.kept === true) syncChoiceNotice("kept");
-      return res && res.view ? syncRead(res.view) : syncNow();
-    }, ()=>syncNow());
-  }catch(e){ return Promise.resolve(syncNow()); }
-}
-/* WHOSE THE DESK IS: asked from the account button automatically while askNow stands, or from Account's Decide button.
-   Escape and Not now answer "later" for this run only; choices close the bubble and hand "mine" or "start" to the shell. */
-function askSyncWhose(origin){
-  if(syncWhoseShut){ syncWhoseShut(false); syncWhoseShut=null; }
-  const target=origin || (()=>$("#signinBtn"));
-  const anchor=typeof target==="function" ? target() : target;
-  if(!anchor || !anchor.getClientRects().length) return;
-  const el=document.createElement("div");
-  el.className="bub bub-ask e-sync-whose";
-  el.id="eSyncWhose";
-  el.setAttribute("role","alertdialog");
-  el.setAttribute("aria-labelledby","eSyncWhoseT");
-  const h3=document.createElement("h3"); h3.id="eSyncWhoseT";
-  h3.textContent=t("Is what is on this desk yours?");
-  const lead=document.createElement("p");
-  lead.textContent=t("Another account was signed in here before, and its settings, edits and own cards are still on this desk. Nothing syncs until you choose.");
-  const opt=(bold, rest)=>{
-    const p=document.createElement("p"); p.className="e-sync-opt";
-    const b=document.createElement("b"); b.textContent=t(bold);
-    p.appendChild(b); p.appendChild(document.createTextNode(": "+t(rest)));
-    return p;
-  };
-  const acts=document.createElement("div"); acts.className="tour-actions";
-  const mkBtn=(label, cls, fn)=>{
-    const b=document.createElement("button"); b.type="button"; b.className=cls;
-    b.textContent=t(label); b.onclick=fn; acts.appendChild(b); return b;
-  };
-  el.appendChild(h3);
-  el.appendChild(lead);
-  el.appendChild(opt("It is mine", "it joins what your account syncs."));
-  el.appendChild(opt("Start from my account", "this desk takes your account's content; what is here is set aside, not deleted."));
-  const shut=(later)=>{
-    removeEventListener("keydown", onEsc, true);
-    if(syncWhoseShut===shut) syncWhoseShut=null;
-    el.remove();
-    if(later) syncAnswer("later");
-  };
-  const onEsc=e=>{ if(e.key==="Escape"){ e.preventDefault(); e.stopPropagation(); shut(true); } };
-  addEventListener("keydown", onEsc, true);
-  syncWhoseShut=shut;
-  const choose=what=>{ shut(false); syncAnswer(what); };
-  mkBtn("It is mine", "btn", ()=>choose("mine"));
-  mkBtn("Start from my account", "btn", ()=>choose("start"));
-  const laterBtn=mkBtn("Not now", "btn primary", ()=>shut(true));
-  el.appendChild(acts);
-  document.body.appendChild(el);
-  hangBubble(el, target, {width:440});
-  try{ laterBtn.focus({preventScroll:true}); }catch(_){}
-}
-/* SAID ONCE, FROM THE ACCOUNT CONTROL: that sync is on, at the sign-in that made the person's store, or why it is not available. The
-   shell hands it until the page says it was shown (storeSaid), so a second view never says it again; while the account panel is open,
-   it waits for the panel to close, since both hang from the one button. */
+/* SAID ONCE, FROM THE ACCOUNT CONTROL: the set-aside where one was made, that sync is on, at the sign-in that made the person's store, or
+   why it is not available. The shell hands each until the page says it was shown (storeSaid), so a second view never says it again; while
+   the account panel is open, it waits for the panel to close, since both hang from the one button. */
 function syncSay(s){
-  if(s.line!=="ask" && syncWhoseShut) syncWhoseShut(false);
-  const wantAsk=s.line==="ask" && s.askNow && !document.getElementById("eSyncWhose");
+  const wantAside=s.aside==="start" || s.aside==="kept";
   const wantSay=!!s.say && !document.getElementById("eSyncSaid");
-  if(!wantAsk && !wantSay) return;
+  if(!wantAside && !wantSay) return;
+  /* A set-aside is said by nothing (the owner's word): the earlier account's content goes to the dated folder under Previous account
+     quietly, and the shell is told it was handled. */
+  if(!wantSay){ const h0=eHost(); try{ if(h0 && typeof h0.storeSaid==="function") h0.storeSaid(); }catch(e){ /* the shell has gone */ } return; }
   const btn=$("#signinBtn");
   if(!btn || !btn.getClientRects().length) return;
   if(signinOpen){
     if(!syncWaiting) syncWaiting=()=>syncSay(syncNow());
     return;
   }
-  if(wantAsk) askSyncWhose();
-  if(!wantSay) return;
-  /* Not available after all: a standing notice that says it syncs is taken back before the reason is said. */
-  const note=s.say!=="on" ? document.getElementById("eSyncChoiceNote") : null;
-  if(note && note.dataset.choice==="mine") note.remove();
-  else if(note && note.dataset.choice==="start") syncChoiceNotice("start", s);
-  const words=s.say==="on" ? t("Your catalogs, edits and settings now follow you to every computer you sign in on. You can turn this off in Account.")
-    : s.say==="capped" || s.say==="taken-off" ? syncRemovedWords(s.say==="capped" ? "cap" : "other")
-    : syncUnavailable(s.say, signinV.signedIn, true);
-  const i=words.indexOf(". ");
-  /* Where policy holds the switch, the line's last sentence, which says it can be turned off, is not said. */
-  const tail=(i<0 || (s.say==="on" && s.held===true)) ? "" : " "+words.slice(i+2); /* plant:say-held */
-  syncNoticeBubble("eSyncSaid", i<0 ? words : words.slice(0,i+1), tail, ()=>document.getElementById("eSyncChoiceNote") || $("#signinBtn"), false);
+  if(wantSay){
+    const words=s.say==="on" ? t("Your catalogs, edits and settings now follow you to every computer you sign in on. You can turn this off in Account.")
+      : s.say==="capped" || s.say==="taken-off" ? syncRemovedWords(s.say==="capped" ? "cap" : "other")
+      : syncUnavailable(s.say, signinV.signedIn, true);
+    const i=words.indexOf(". ");
+    /* Where policy holds the switch, the line's last sentence, which says it can be turned off, is not said. */
+    const tail=(i<0 || (s.say==="on" && s.held===true)) ? "" : " "+words.slice(i+2); /* plant:say-held */
+    syncNoticeBubble("eSyncSaid", i<0 ? words : words.slice(0,i+1), tail, ()=>$("#signinBtn"), false);
+  }
   const h=eHost();
   try{ if(h && typeof h.storeSaid==="function") h.storeSaid(); }catch(e){ /* the shell has gone */ } /* plant:sync-said-told */
 }
@@ -1518,7 +1442,8 @@ export {
   syncOpened,
   syncRead,
   syncSay,
+  syncState,
+  syncStateWords,
   syncSet,
-  askSyncWhose,
   wireSignin
 };

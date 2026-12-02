@@ -33,7 +33,7 @@ import { orgModel, orgRanks, orgSaid, rewordSent, syncOrgMark } from "./org-mode
 import { rewordState, rewordSwitchSet } from "./card-reword.js";
 import { SIGNIN_NAMES, signinCheckWords, signinNow, signinShown, signinParts, signinSay, signinNoSeat, signinTold, signinActsHtml, signinWhen, signinProvidersHtml, signinIdentHtml, signinInvitedLine, signinJoinRefusedNow, signinJoinRefusedHtml, signinJoinWaitWords, signinChoosingNow, signinDoorsHtml, signinDoorRefusedNow,
   signinAct, signinStart, signinOnChange, signinPreviewHtml, signinLinkHtml, signinLinkSelect, signinManaged, signinKeepsAccount,
-  signinCapHolds, signinStranded, signinStrandedWords, signinWaiting, signinWaitingWords, syncNow, syncLine, syncSet, syncOnChange, syncOpened, syncConsent, askSyncWhose,
+  signinCapHolds, signinStranded, signinStrandedWords, signinWaiting, signinWaitingWords, syncNow, syncLine, syncState, syncStateWords, syncSet, syncOnChange, syncOpened, syncConsent,
   deskDoorState, deskDoorLines, deskSeatShort, buyOffered, doorDay } from "./signin.js";
 import { hangBubble } from "./bubble.js";
 
@@ -253,7 +253,7 @@ function rowHtml(r){
   if(r.html!=null) return r.html;
   return '<div class="set-row'+(r.off?' team-off':'')+'" data-row="'+esc(r.key)+'"'+(r.off?teamOffTitle():'')+'>'+sxIcon(r.icon)+'<div class="set-label">'
     +(r.dot?'<span class="door-seat-dot" aria-hidden="true"></span>':'')+esc(r.title)
-    +(r.hint?'<small>'+esc(r.hint)+'</small>':'')+'</div><div class="set-ctl">'+r.ctl+'</div></div>';
+    +(r.hintHtml!=null?'<small>'+r.hintHtml+'</small>':r.hint?'<small>'+esc(r.hint)+'</small>':'')+'</div><div class="set-ctl">'+r.ctl+'</div></div>';
 }
 function rowWords(r){
   if(r.html!=null) return String(r.html).replace(/<[^>]*>/g," ").replace(/&#39;/g,"'").replace(/&quot;/g,'"').replace(/&amp;/g,"&");
@@ -411,7 +411,7 @@ function accountTeamTile(v, p){
   if(v.joinWait) return row("team","people",t("Team"),signinJoinWaitWords(v).join(" "),"");
   if(v.deskOnly && v.seat==="held") return row("team","people",t("Team"),doorSaid||t("This computer has its seat, and Etiuda works with its own catalog."),""); /* plant:account-desk-only */
   return row("team","people",t("Team"),doorSaid||(signinManaged(v) ? t("No team has admitted this account yet. Once a team leader admits it, the catalog arrives by itself.") /* plant:no-team-managed */
-    : t("A team leader can invite this account by its email address; the invitation shows here.")),"");
+    : t("A team leader can invite this account by its email address. The invitation shows here.")),"");
 }
 function accountGroups(){
   /* NO LINE UNDER THE NAME: the placeholder names the field and the cards show what the name does. */
@@ -461,38 +461,74 @@ function accountGroups(){
   if(buying.length) groups.push({head:t("Buying"), rows:buying});
   return groups;
 }
-/* SYNC ACROSS COMPUTERS, a card of its own: the line says how it stands, and the switch is drawn only where it can act; one policy
-   holds is drawn fixed, with the lock. */
-let syncRowLine="";
+/* SYNC ACROSS COMPUTERS, a card of its own: the line says in three words how it stands (syncState), the reason where there is one sits
+   behind a press, and the switch is drawn only where it can act; one policy holds is drawn fixed, with the lock. Off is this computer and
+   acts at once; the one rare act, deleting the synced copy, is a quiet text act under the state line with one confirmation. */
 function syncRow(s, provider){
-  syncRowLine=s.line;
-  let sw=s.line==="unavailable" || s.line==="org-off" ? ""
-    : s.line==="ask" ? '<button type="button" class="btn" data-sync-act="decide">'+esc(t("Decide\u2026"))+'</button>'
+  const state=syncState(s), reason=syncLine(s, provider);
+  const noSwitch=s.line==="unavailable" || s.line==="org-off" || s.line==="ask";
+  /* The synced copy exists to delete only where sync is on and has made it here; policy holding the switch holds this too. */
+  const canDelete=s.on===true && !s.held && s.line!=="unavailable" && s.line!=="first" && s.line!=="unconnected";
+  let sw=noSwitch ? ""
     /* Policy holds sync on and the folder was never allowed: the button asks the provider at the person's press alone (syncConsent). */
     : s.line==="ungiven-held" ? '<button type="button" class="btn" data-e-open="store-on" data-sync-act="allow">'+esc(t("Allow\u2026"))+'</button>'
     : seg("sync",[{v:"off",t:t("Off")},{v:"on",t:t("On")}], s.on?"on":"off", s.held)
       +(s.held ? '<span class="sgn-lock">'+ICON_LOCK+esc(t("Set by your organisation"))+'</span>' : "");
   /* Where the folder's consent was never given, On is the person's trusted click that opens the provider's page (syncConsent). */
   if(s.line==="ungiven") sw=sw.replace('<button type="button" data-val="on"','<button type="button" data-e-open="store-on" data-val="on"');
-  return row("sync","teams",t("Sync across computers"),syncLine(s, provider),sw);
+  const words=syncStateWords(state), r=row("sync","teams",t("Sync across computers"),words,sw);
+  r.hintHtml='<span class="sx-state" data-sync-state="'+state+'">'+esc(words)+'</span>'
+    +(reason ? ' <button type="button" class="sx-why" data-sync-act="why" aria-expanded="false">'+esc(t("Details"))+'</button>' : "")
+    +(canDelete ? '<span class="sx-line"><button type="button" class="sx-why" data-sync-act="delete">'+esc(t("Delete the synced copy"))+'</button></span>' : "");
+  return r;
 }
-/* TURNING SYNC OFF ASKS, from the switch: Everywhere first and quiet, This computer, Cancel filled and last, as the desk's other
-   questions stand. The switch stays On until a choice is pressed; Cancel and Escape leave it so. */
-function askSyncOff(){
-  const was=document.getElementById("eSyncAsk");
+/* THE REASON BEHIND THE PRESS: a bubble hung from the button, the row's reason as the shell last said it. A repaint of the row draws it
+   again from the new button, or takes it away where the state no longer has a reason. */
+let syncWhyShut=null;
+function syncWhyClose(){ if(syncWhyShut){ const f=syncWhyShut; syncWhyShut=null; f(); } }
+function syncWhyOpen(btn){
+  syncWhyClose();
+  const v=signinNow(), s=syncNow(), reason=s.shown ? syncLine(s, v.signedIn) : "";
+  if(!btn || !reason) return;
+  const el=document.createElement("div");
+  el.className="bub bub-ask e-sync-why";
+  el.id="eSyncWhy";
+  el.setAttribute("role","status");
+  const p=document.createElement("p");
+  p.textContent=reason;
+  el.appendChild(p);
+  document.body.appendChild(el);
+  btn.setAttribute("aria-expanded","true");
+  const drop=hangBubble(el, ()=>document.querySelector('#setBody [data-sync-act="why"]'));
+  /* A press elsewhere or Escape takes it away; the press on the button itself toggles it. */
+  const onDown=e=>{ if(!el.contains(e.target) && !(e.target.closest && e.target.closest('[data-sync-act="why"]'))) syncWhyClose(); };
+  const onEsc=e=>{ if(e.key==="Escape" && el.isConnected){ e.preventDefault(); e.stopPropagation(); syncWhyClose(); } };
+  addEventListener("pointerdown", onDown, true);
+  addEventListener("keydown", onEsc, true);
+  syncWhyShut=()=>{
+    removeEventListener("pointerdown", onDown, true); removeEventListener("keydown", onEsc, true);
+    drop(); el.remove();
+    const b=document.querySelector('#setBody [data-sync-act="why"]'); if(b) b.setAttribute("aria-expanded","false");
+  };
+  /* The conflict's notice ends once its reason has been on the page (signin.js syncOpened). */
+  if(s.line==="conflict") syncOpened();
+}
+/* DELETING THE SYNCED COPY ASKS ONCE, from its button: it cannot be undone. Delete is quiet, Cancel filled and last, as the desk's other
+   questions stand; Cancel and Escape leave everything as it was. */
+function askSyncDelete(){
+  const was=document.getElementById("eSyncDelete");
   if(was) was.remove();
   const el=document.createElement("div");
-  el.className="bub bub-ask e-sync-ask";
-  el.id="eSyncAsk";
+  el.className="bub bub-ask e-sync-delete";
+  el.id="eSyncDelete";
   el.setAttribute("role","alertdialog");
-  el.setAttribute("aria-labelledby","eSyncAskT");
-  el.innerHTML='<h3 id="eSyncAskT">'+esc(t("Turn off sync?"))+'</h3>'
-    +'<p>'+esc(t("Everywhere also deletes the synced copy; each computer keeps its own. A computer signed in on later starts without what is here, unless another computer still syncs it."))+'</p>'
-    +'<div class="tour-actions"><button type="button" class="btn" id="eSyncAll">'+esc(t("Everywhere"))+'</button>'
-    +'<button type="button" class="btn" id="eSyncHere">'+esc(t("This computer"))+'</button>'
+  el.setAttribute("aria-labelledby","eSyncDeleteT");
+  el.innerHTML='<h3 id="eSyncDeleteT">'+esc(t("Delete the synced copy?"))+'</h3>'
+    +'<p>'+esc(t("The copy in your account is deleted. Each computer keeps what it has. A computer signed in later starts without it, unless another computer still syncs."))+'</p>'
+    +'<div class="tour-actions"><button type="button" class="btn" id="eSyncDel">'+esc(t("Delete"))+'</button>'
     +'<button type="button" class="btn primary" id="eSyncStay">'+esc(t("Cancel"))+'</button></div>';
   document.body.appendChild(el);
-  hangBubble(el, ()=>document.querySelector('#setBody .set-seg[data-seg="sync"]'));
+  hangBubble(el, ()=>document.querySelector('#setBody [data-sync-act="delete"]'));
   /* Escape is taken on the window, ahead of the section's own Escape on the document, while the question stands. */
   const shut=()=>{ el.remove(); removeEventListener("keydown", onEsc, true); };
   const onEsc=e=>{
@@ -500,9 +536,7 @@ function askSyncOff(){
     e.preventDefault(); e.stopPropagation(); shut();
   };
   addEventListener("keydown", onEsc, true);
-  const off=what=>{ shut(); syncSet(what).then(()=>{ if(document.getElementById("setBody")) paintSettings(); }); };
-  el.querySelector("#eSyncAll").onclick=()=>off("everywhere");
-  el.querySelector("#eSyncHere").onclick=()=>off("here");
+  el.querySelector("#eSyncDel").onclick=()=>{ shut(); syncSet("everywhere").then(()=>{ if(document.getElementById("setBody")) paintSettings(); }); };
   el.querySelector("#eSyncStay").onclick=shut;
   try{ el.querySelector("#eSyncStay").focus({preventScroll:true}); }catch(_){}
 }
@@ -511,12 +545,13 @@ let accountHeard=false;
 function wireAccountRows(box){
   if(!accountHeard){
     accountHeard=true;
-    const again=()=>{ if(document.getElementById("setBody") && !document.getElementById("eSyncAsk") && !document.getElementById("eSyncWhose")) paintSettings(); };
+    const again=()=>{ if(document.getElementById("setBody") && !document.getElementById("eSyncDelete")) paintSettings(); };
     signinOnChange(again); syncOnChange(again);
   }
   box.querySelectorAll('[data-e-open="signin"]').forEach(b=>{ b.onclick=()=>signinStart(b.getAttribute("data-e-provider"), "account"); });
   box.querySelectorAll("[data-signin-act]").forEach(b=>{ b.onclick=()=>signinAct(b.getAttribute("data-signin-act"), b); });
-  box.querySelectorAll('[data-sync-act="decide"]').forEach(b=>{ b.onclick=()=>askSyncWhose(b); });
+  box.querySelectorAll('[data-sync-act="delete"]').forEach(b=>{ b.onclick=()=>askSyncDelete(); });
+  box.querySelectorAll('[data-sync-act="why"]').forEach(b=>{ b.onclick=()=>{ if(syncWhyShut) syncWhyClose(); else syncWhyOpen(b); }; });
   box.querySelectorAll('[data-sync-act="allow"]').forEach(b=>{ b.onclick=()=>syncConsent().then(()=>{ if(document.getElementById("setBody")) paintSettings(); }); });
   box.querySelectorAll(".sgn-link-f").forEach(f=>{ f.onclick=()=>signinLinkSelect(f); });
   box.querySelectorAll('[data-e-open="buy"]').forEach(b=>{ b.onclick=()=>{
@@ -1148,15 +1183,15 @@ function syncAgentNameBubble(box){
 function paintSettings(){
   const host=settingsHost(), box=host && host.querySelector("#setBody");
   if(!box) return;
-  syncRowLine="";
+  const whyWas=!!syncWhyShut;
+  syncWhyClose();
   box.innerHTML=settingsPageHtml(sxOn,sxQuery);
   paintKeysInline();
   wireHotkeyRow(box);
   wirePage(box);
   translateTree(box);
   syncAgentNameBubble(box); /* plant:agent-note-show */
-  /* The conflict's notice ends once its line has been on the page (signin.js syncOpened). */
-  if (syncRowLine === "conflict" && box.querySelector('[data-row="sync"]')) syncOpened();
+  if (whyWas) syncWhyOpen(box.querySelector('[data-sync-act="why"]'));
 }
 function syncDeskLook(){
   const host=settingsHost(), cols=host && host.querySelector(".sx-mini .cols");
@@ -1209,12 +1244,11 @@ function wirePage(box){
     sbox.querySelectorAll("button").forEach(b=>{
       b.onclick=()=>{
         const seg=sbox.getAttribute("data-seg"), v=b.getAttribute("data-val"), on=(v==="on");
-        /* Sync's Off asks first, and the class moves only once the shell has acted (askSyncOff). */
+        /* Sync's Off is this computer, at once; the class moves only once the shell has acted. */
         if(seg==="sync"){
           if(b.classList.contains("on")) return;
           if(on && syncNow().line==="ungiven") syncConsent().then(()=>{ if(document.getElementById("setBody")) paintSettings(); });
-          else if(on) syncSet("on").then(()=>{ if(document.getElementById("setBody")) paintSettings(); });
-          else askSyncOff();
+          else syncSet(on ? "on" : "here").then(()=>{ if(document.getElementById("setBody")) paintSettings(); });
           return;
         }
         /* THE CLASS MOVES, THE ELEMENT STAYS: a rebuilt seg arrives with .on already on the right button, so

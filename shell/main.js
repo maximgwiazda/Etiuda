@@ -12073,7 +12073,7 @@ function StoreLib() { return storeLayer || (storeLayer = require(path.join(__dir
    the keys of the store This computer has not yet left (storeLeaveNow), sealed as `keys`; `org` where the organisation refused the folder
    (storeUngiven); `full` where the store's room last refused a write as "team-size" (storeRoom); `removed` "<store tag>:<why>" (store.cjs storeTag) where
    the relay took this computer off that store (capped or taken-off), until the person's own On or a sign out; `listed` "<store tag>:<rev>"
-   the relay's list revision last taken; `aside` the name of the folder the latest Start from my account made under Set aside (storeAsideFolder). */
+   the relay's list revision last taken; `aside` the name of the folder the latest set-aside made under Set aside (storeAsideFolder). */
 const STORE_FILE = "store.json";
 const STORE_ASIDE_RE = /^\d{4}-\d{2}-\d{2} \d{2}\.\d{2}(?: \(\d{1,6}\))?$/;
 function storeFileRead(text) {
@@ -12096,9 +12096,9 @@ function storeFileText(s) {
 }
 /* WHOSE THE STORE'S STATE IS: store.json belongs to the account named by `who`, a hash of its provider and sub; the first account seated
    takes it, a file kept before `who` existed losing its keys, leave and owed end. An account seated that is not the one last seated holds
-   the store, the first account back after another included, until that person answers whose the desk's content is: nothing reads that
-   state, nothing is looked at, uploaded or merged (storeHeld). `last` names the account last seated, `ask` the one owing the answer.
-   Signed out, nothing is anyone's. */
+   the store, the first account back after another included: nothing reads that state, nothing is looked at, uploaded or merged (storeHeld)
+   until the desk's earlier content is set aside and the account starts from its own (storeStartNow). `last` names the account last seated,
+   `ask` the one whose set-aside has not finished. Signed out, nothing is anyone's. */
 let storeWhoMemo = { sealed: "", who: "" };
 function storeWho(held) {
   if (!held || !held.sub) return "";
@@ -12120,6 +12120,7 @@ function storeMine() {
   const s = storeState(), who = storeWho(signinState().held);
   if (!who) return false;
   if (storeHeld()) {
+    if (storeStarting) return false;
     if (s.keys || s.leave || s.ask !== who || s.last !== who) { s.keys = ""; s.leave = ""; s.ask = who; s.last = who; storeSave(); } /* plant:store-ask */
     storeLeaveHere = null; storeNow = null; storeSay = ""; storeFresh = false; storeAnew = false;
     storeSyncStop(); storeSyncCalm();
@@ -12193,6 +12194,7 @@ function storeUngiven() { return storeState().org === true ? "consent" : "ungive
 /* At a sign out: the store's keys, and those of a This computer still owed, leave the desk with the person; the folder holds them
    for their return. */
 function storeForget() {
+  storeAsideSay = "";
   storeAccess = null; storeNow = null; storeSay = ""; storeFresh = false; storeAnew = false;
   storeSyncStop(); storeSyncCalm(); /* plant:forget-calm */
   storeAgainStop(); /* plant:store-again-out */
@@ -12541,21 +12543,23 @@ function storeRoom(reason) {
 }
 /* NO SEAT: the renewal refused for want of a free seat ("full"), or answered with no certificate on a computer that has synced (it
    holds the store's keys). A freed seat ("signin") is the sign-in's own moment, as the paused line's rule says. */
-const storeNotNow = new Set();
 function storeView() {
   storeMine();
   const held = signinSaidOf(signinState().held), s = storeState(), synced = !!s.keys, who = storeWho(held);
   /* No store offered: the row is not shown, so nothing is said of sync (storeOffered). */
   const provider = held && storeOffered() && signinOffered().some(p => p.id === held.provider) && (held.cert || synced) ? held.provider : ""; /* plant:row-offer */
-  const ask = !!who && s.ask === who && storeHeld();
+  const ask = !!who && s.ask === who && storeHeld() && !storeStarting; /* the set-aside did not finish: nothing syncs, and the next look tries again */
   /* Refused at the service, its refresh token lost (ask), or its certificate revoked: in each, only a sign-in mends it. */
   const refused = !!held && (!!held.said || held.ask === true || signinRevokedHas(held.revoked, held.cert)); /* plant:view-signin-revoked */
-  return StoreLib().storeRow({ provider, pol: storePolicyNow(), look: storeNow, until: s.until, now: Date.now(),
+  const row = StoreLib().storeRow({ provider, pol: storePolicyNow(), look: storeNow, until: s.until, now: Date.now(),
     signinRefused: refused, conflicts: storeConflicts(), /* plant:view-signin-ask */ say: storeSay, owed: !!storeOwedRt(), marked: (storeMarkOwed() || {}).why || "", /* plant:view-marked */
-    ask, askNow: ask && !storeNotNow.has(who), again: storeAgainTimer ? storeAgainAt : 0, /* plant:store-view-again */
+    ask, again: storeAgainTimer ? storeAgainAt : 0, /* plant:store-view-again */
     looking: storeLooking > 0, ever: s.told === true, /* plant:store-view-looking */
     anew: storeAnew, /* plant:store-view-anew */
     seatless: !!held && ((!held.cert && !(held.freed > 0)) || held.said === "full"), full: s.full === true }); /* plant:store-view-room */
+  /* What the page says once about the set-aside, until it says it showed it (etiuda:store-said). */
+  if (row.shown && storeAsideSay) row.aside = storeAsideSay; /* plant:store-view-aside */
+  return row;
 }
 function tellStore() {
   const win = theWindow;
@@ -12620,46 +12624,16 @@ async function storeOffOvertaken(what, at, ended, left) {
 }
 ipcMain.on("etiuda:store-state", (e) => { e.returnValue = fromEngine(e) ? storeView() : null; });
 ipcMain.handle("etiuda:store-set", (e, what) => (fromEngine(e) ? storeSetNow(String(what || "")) : null));
-ipcMain.handle("etiuda:store-answer", (e, choice) => (fromEngine(e) ? storeAnswerNow(String(choice || "")) : null));
-ipcMain.handle("etiuda:open-set-aside", (e, ...args) => {
-  if (!fromEngine(e)) return false;
-  if (args.length) return false; /* plant:open-aside-no-args */
-  return storeOpenSetAside();
-});
-ipcMain.on("etiuda:store-said", (e) => { e.returnValue = null; if (fromEngine(e)) storeSay = ""; });
+ipcMain.on("etiuda:store-said", (e) => { e.returnValue = null; if (fromEngine(e)) { storeSay = ""; storeAsideSay = ""; } });
 /* The page showed the row's conflict line: the versions kept so far are no longer counted, and stay where they are. */
 ipcMain.on("etiuda:store-opened", (e) => { e.returnValue = null; if (fromEngine(e) && storeSyncing) storeSyncing.opened(); });
 
-/* The folder "Open this folder" opens: the dated folder store.json names when it exists and is the only folder of that shape under
-   Set aside; Set aside itself whenever any folder of that shape is there (two or more, or one other than the named one); "" where
-   none. A folder this desk did not make is never opened directly, only shown inside Set aside. */
-function storeAsideFolder() {
-  const root = path.join(app.getPath("userData"), "Set aside");
-  let entries = [];
-  try { entries = fs.readdirSync(root); } catch { return ""; }
-  const dated = entries.filter(n => {
-    if (!STORE_ASIDE_RE.test(n)) return false;
-    /* Unfollowed: a link (a junction) is no folder this desk made, so one named like a dated folder is never opened as it. */
-    try { return fs.lstatSync(path.join(root, n)).isDirectory(); } catch { return false; } /* plant:aside-lstat */
-  });
-  if (!dated.length) return "";
-  const name = storeState().aside;
-  return dated.length === 1 && dated[0] === name ? path.join(root, name) : root; /* plant:open-aside-many */
-}
-async function storeOpenSetAside() {
-  const folder = storeAsideFolder();
-  let isDir = false;
-  try { isDir = !!folder && fs.statSync(folder).isDirectory(); } catch { /* gone */ }
-  if (!folder || !isDir) return { ok: false, why: "gone" }; /* plant:open-aside-gone */
-  const why = await shell.openPath(folder).catch((err) => String(err && err.message || err || "open"));
-  if (why) { console.error("etiuda: " + folder + " could not be opened - " + why); return { ok: false, why: "could-not-open" }; }
-  return true;
-}
+/* The folder for an earlier account's content is created under Previous account with a dated name. */
 
 function storeSetAsideDir(now = Date.now()) {
   const d = new Date(now), p = n => String(n).padStart(2, "0");
   const base = d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + "." + p(d.getMinutes());
-  const root = path.join(app.getPath("userData"), "Set aside");
+  const root = path.join(app.getPath("userData"), "Previous account");
   fs.mkdirSync(root, { recursive: true });
   for (let i = 1; ; i++) {
     const dir = path.join(root, i === 1 ? base : base + " (" + i + ")");
@@ -12733,51 +12707,42 @@ function storeSetAside() {
     return { folder: aside, kept: true };
   }
 }
-const STORE_ANSWER_WAIT_MS = 8000;
-async function storeAnswerNow(choice) {
-  storeMine();
-  const s = storeState(), held = signinState().held, who = storeWho(held);
-  if (!who || !storeHeld()) return { ok: false, choice: "", folder: "", view: storeView() };
-  if (!storeOffered()) return { ok: false, choice: "", folder: "", view: storeView() }; /* plant:answer-offer */
-  if (choice === "later") {
-    storeNotNow.add(who); /* plant:answer-notnow */
-    tellStore();
-    return { ok: true, choice: "later", folder: "", view: storeView() };
-  }
-  if (choice !== "mine" && choice !== "start") return { ok: false, choice: "", folder: "", view: storeView() };
-  /* Mine, where the sync state is another account's: this desk joins this account's store as a computer that has never synced, so none
-     of the earlier account's removals, computers or kept versions reach it. */
-  if (choice === "mine" && s.who !== who && !storeSyncFresh()) return { ok: false, choice: "mine", folder: "", view: storeView() }; /* plant:answer-mine-fresh */
-  let folder = "";
-  if (choice === "start") {
-    const set = storeSetAside();
+/* THE EARLIER ACCOUNT'S CONTENT IS SET ASIDE BY ITSELF where another account is seated and the service offers it a store: at that account's
+   first look the desk starts from it, what was here going to the dated folder under Set aside (storeSetAside), and the page says so once
+   (storeAsideSay, "start"). A set-aside that could not finish leaves the desk held and says "kept" where something stays in that
+   folder; the next look tries again. True where the desk now starts from this account. */
+let storeStarting = false, storeAsideSay = "";
+async function storeStartNow() {
+  const who = storeWho(signinState().held);
+  if (storeStarting || !who || !storeHeld() || !storeOffered()) return false; /* plant:start-offer */
+  storeStarting = true;
+  try {
+    /* The earlier account's sync is stopped and its running cycle ended before its folder is moved. */
+    const ch = storeSyncing && storeSyncing.channel();
+    storeSyncStop(); storeSyncCalm(); storeAgainStop();
+    if (ch) await ch.stop().catch(() => {});
+    if (storeWho(signinState().held) !== who || !storeHeld()) return false;
+    const s = storeState(), set = storeSetAside();
     if (set.folder) { s.aside = path.basename(set.folder); storeSave(); }
-    if (set.kept) return { ok: false, choice: "start", folder: set.folder, kept: true, view: storeView() };
-    if (!set.folder) return { ok: false, choice: "start", folder: "", view: storeView() };
-    folder = set.folder;
+    if (set.kept) storeAsideSay = "kept";
+    if (!set.folder || set.kept) return false;
     clearTimeout(storeSyncTimer); storeSyncTimer = null;
-    storeSyncStop(); storeSyncing = null; /* plant:answer-aside-syncing */
-  }
-  /* Mine by the account whose state it is (another account came and went): its own switch and owed end stand. */
-  const own = choice === "mine" && s.who === who ? { off: s.off === true, owed: s.owed, here: storeOwedHere } : null; /* plant:answer-mine-own */
-  const ownMark = own ? { marked: s.marked, markWhy: s.markWhy, here: storeMarkHere } : null;
-  s.who = who; s.last = who; s.ask = ""; /* plant:answer-mine-who */
-  s.keys = ""; s.leave = ""; s.owed = ""; s.made = ""; /* plant:answer-mine-keys */
-  s.removed = ""; s.listed = "";
-  s.until = 0; delete s.off; s.said = ""; delete s.told; s.full = false;
-  storeLeaveHere = null; storeOwedHere = ""; storeNow = null; storeSay = ""; storeFresh = false; storeAnew = false;
-  storeNotNow.delete(who);
-  if (own) { if (own.off) s.off = true; s.owed = own.owed; storeOwedHere = own.here; }
-  s.marked = ownMark ? ownMark.marked : ""; s.markWhy = ownMark ? ownMark.markWhy : ""; storeMarkHere = ownMark ? ownMark.here : null;
-  if (!storeAccess || storeAccess.who !== who) { storeAccess = null; s.org = false; }
-  storeSyncStop();
-  storeSave();
-  storeFlight = null;
-  /* It is mine waits a little for the look, so the page's "Syncing now" says what the look found rather than what it hopes. */
-  const look = storeTurn();
-  if (choice === "mine") await Promise.race([look, new Promise(a => { const t = setTimeout(a, STORE_ANSWER_WAIT_MS); if (t.unref) t.unref(); })]); /* plant:answer-waits-look */
-  tellStore();
-  return { ok: true, choice, folder, view: storeView() };
+    storeSyncStop(); storeSyncing = null; /* plant:start-syncing */
+    /* The account whose state it was keeps its own switch and owed end (another account came and its set-aside did not finish). */
+    const own = s.who === who ? { off: s.off === true, owed: s.owed, here: storeOwedHere } : null; /* plant:start-own */
+    const ownMark = own ? { marked: s.marked, markWhy: s.markWhy, here: storeMarkHere } : null;
+    s.who = who; s.last = who; s.ask = ""; /* plant:start-who */
+    s.keys = ""; s.leave = ""; s.owed = ""; s.made = ""; /* plant:start-keys */
+    s.removed = ""; s.listed = "";
+    s.until = 0; delete s.off; s.said = ""; delete s.told; s.full = false;
+    storeLeaveHere = null; storeOwedHere = ""; storeNow = null; storeSay = ""; storeFresh = false; storeAnew = false;
+    if (own) { if (own.off) s.off = true; s.owed = own.owed; storeOwedHere = own.here; }
+    s.marked = ownMark ? ownMark.marked : ""; s.markWhy = ownMark ? ownMark.markWhy : ""; storeMarkHere = ownMark ? ownMark.here : null;
+    if (!storeAccess || storeAccess.who !== who) { storeAccess = null; s.org = false; }
+    storeSave();
+    storeAsideSay = "start";
+    return true;
+  } finally { storeStarting = false; tellStore(); }
 }
 /* THE LOOK, after each seated sign-in or renewal: one at a time, never on a harness start save the sign-in lab's, and only where sync
    may be on and a certificate of this desk stands. Where nothing seals for real, nothing is kept and the look is "unavailable" with no
@@ -12907,6 +12872,7 @@ async function storeLookNow() {
   const held = signinSaidOf(signinState().held), me = branchIdentity(false);
   const p = held ? signinOffered().find(x => x.id === held.provider) : null;
   if (!p || !me || !held.cert || !signinCertOk(held.cert, me.key) || signinRevokedHas(held.revoked, held.cert)) return null;
+  await storeStartNow(); /* plant:start-auto */
   if (sealsForReal(safeStorage, process.platform) && !storeMine()) { tellStore(); return null; }
   const pol = storePolicyNow();
   if (!pol.on) storeSyncStop();
@@ -12918,7 +12884,7 @@ async function storeLookNow() {
   try { return await storeLookRun(p, held, me, pol); } finally { storeLooking--; tellStore(); } /* plant:store-look-count */
 }
 /* storeAnew: this computer made a new store over another computer's ended mark under a policy holding sync on; the row says so until a
-   restart, a sign out, another account seated or the account question answered. In memory alone. */
+   restart, a sign out, another account seated or its set-aside made. In memory alone. */
 let storeLooking = 0, storeAnew = false; /* storeLooking: how many looks run now, so one ending does not end the row's word for another */
 async function storeLookRun(p, held, me, pol) {
   const L = StoreLib(), who = storeState().who, switchAt = storeSwitchNo;
@@ -13105,13 +13071,6 @@ function storeSyncSoon() {
 }
 function storeSyncStop() { if (storeSyncing) storeSyncing.stop(); }
 function storeSyncCalm() { clearTimeout(storeSyncTimer); storeSyncTimer = null; }
-/* The sync state begun again, empty, for a computer joining a store as new; false where it could not be written, the old state standing. */
-function storeSyncFresh() {
-  clearTimeout(storeSyncTimer); storeSyncTimer = null;
-  storeSyncStop(); storeSyncing = null;
-  try { fs.mkdirSync(storeSyncDir(), { recursive: true }); writeReplacing(storeSyncDir(STORE_SYNC_FILE), JSON.stringify({ rt: "", ledger: {}, kept: [] })); return true; }
-  catch (e) { console.error("etiuda: the store's sync state could not be begun again - " + e.message); return false; }
-}
 /* What the Account row reads: how many versions are kept here whose notice the person has not opened (etiuda:store-opened). */
 function storeSyncView() { return { kept: storeSyncing ? storeSyncing.state().kept.filter(k => !k.opened).length : 0 }; } /* plant:store-kept-opened */
 

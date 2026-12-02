@@ -608,26 +608,24 @@ async function main() {
     const raw = JSON.parse(w.f.text), rt = lb.keys ? lb.keys.rt : "";
     const listed = listedAt(w, rt).sort().join(), both = [a.me.id, b.me.id].sort().join();
     const openA = await openOf(w, a, la2), openB = await openOf(w, b, lb);
-    /* The file's list is empty and its rev 0, for an older desk (RLo); was: no "devices" and no "rev" in the file at all. */
-    const ok = la.state === "on" && lb.state === "on" && la2.state === "on" && Array.isArray(raw.devices) && raw.devices.length === 0 && raw.rev === 0 && ids(la).join() === a.me.id
+    /* The file holds no list and no rev (RLo). */
+    const ok = la.state === "on" && lb.state === "on" && la2.state === "on" && !("devices" in raw) && !("rev" in raw) && ids(la).join() === a.me.id
       && ids(lb).sort().join() === both && ids(la2).sort().join() === both && listed === both && openA === "open" && openB === "open";
     return { ok, detail: brief({ a: la.state, b: lb.state, fileFields: Object.keys(raw), aFirst: ids(la).length, bRoster: ids(lb).length, aNext: ids(la2).length, listed: listedAt(w, rt).length, openA, openB }) };
   }
-  /* RLo: the key file a look writes is one an older desk reads, whose reader also asked for a list and a rev (its condition below, as it
-     stood), so that desk adopts the store rather than writing its own over it; this desk reads the same file and takes no list from it,
-     nor from a list an older desk wrote there. */
+  /* RLo: the key file a look writes holds the keys and the store's address and nothing else (no list, no rev); this desk reads it, and takes no
+     list from a file that carries one. */
   async function olderReaderScene() {
     const w = worldOf("microsoft"), a = computer(w, "a");
     const la = await a.look();
     let raw = null;
     try { raw = JSON.parse(w.f.text); } catch { raw = null; }
-    const olderReads = !!raw && Array.isArray(raw.devices) && raw.devices.every(d => d && typeof d === "object" && typeof d.id === "string" && /^[0-9a-f]{64}$/.test(String(d.pub)) && typeof d.desk === "string")
-      && Number.isSafeInteger(raw.rev) && raw.rev >= 0;
     const mine = ST.keyRead(w.f.text);
     const listed = raw ? Object.assign({}, raw, { devices: [{ id: "k-" + "0".repeat(16), pub: "a".repeat(64), desk: "q" }], rev: 7 }) : null;
     const theirs = listed ? ST.keyRead(JSON.stringify(listed)) : null;
-    const ok = la.state === "on" && olderReads && !!mine && !("devices" in mine) && !("rev" in mine) && !!theirs && theirs.rt === mine.rt && !("devices" in theirs);
-    return { ok, detail: brief({ a: la.state, fields: raw ? Object.keys(raw) : null, olderReads, mine: !!mine, listTaken: !!theirs && "devices" in theirs }) };
+    const plain = !!raw && Object.keys(raw).sort().join() === "format,k,kind,rt,s,url";
+    const ok = la.state === "on" && plain && !!mine && !("devices" in mine) && !("rev" in mine) && !!theirs && theirs.rt === mine.rt && !("devices" in theirs);
+    return { ok, detail: brief({ a: la.state, fields: raw ? Object.keys(raw) : null, plain, mine: !!mine, listTaken: !!theirs && "devices" in theirs }) };
   }
   /* RL2 and RL3, the test architect's V1 and V2 on the relay's list: 64 computers, a seen last on day 0 and the rest on day 1; z, the
      65th, joins on day 2. V1: z's enrolment taken by the relay and its answer lost, then a looks, then z again: a, the least recently
@@ -862,7 +860,7 @@ async function main() {
 
   const results = {};
   const LEGS = [
-    ["RLo", olderReaderScene, "the key file a look writes carries an empty list and rev 0, so an older desk's reader takes it as a store, and this desk reads it and takes no list from it or from one an older desk wrote"],
+    ["RLo", olderReaderScene, "the key file a look writes holds the keys and the store's address and nothing else, and this desk reads it and takes no list from it or from one an older desk wrote"],
     ["RL1", relayListScene, "the folder's file holds the keys and an empty list (was: and no list); each look's roster is the relay's list, S-signed entry by entry, naming both computers once both have looked; both open"],
     ["RL2", () => capWindowScene(false), "V1: 64 computers, a least recently seen; z the 65th, its enrolment's answer lost, then a looks, then z: a is told capped and asks nothing at its next look, b and z stay on and open, the relay lists 64"],
     ["RL3", () => capWindowScene(true), "V2: b seen again, then a looks inside z's look, between its grant and its enrolment, and is seen then: the least recently seen of the rest is dropped, told capped, asking nothing at its next look; a, b and z on and open, the relay lists 64"],
@@ -940,7 +938,7 @@ async function main() {
   const swap = (from, to) => text => (text.split(from).length === 2 ? text.split(from).join(to) : null);
   const scenes = Object.fromEntries(LEGS.map(([id, scene]) => [id, scene]));
   const PLANTS = [
-    ["no list for an older desk", "RLo", swap(", devices: [], rev: 0 }); /* plant:key-older */", " }); /* plant:key-older */"), "the key file written without the list and rev an older desk's reader asks for, so it writes its own store over it"],
+    ["filler fields", "RLo", swap(" url: k.url }); /* plant:key-older */", " url: k.url, devices: [], rev: 0 }); /* plant:key-older */"), "the key file written with an empty list and rev 0 that nothing reads"],
     ["every answer again", "R7", swap("  if (!look || (look.state !== \"unavailable\" && look.state !== \"paused\") || PASSING.indexOf(String(look.why)) < 0) return 0; /* plant:again-passing */", "  if (!look) return 0; /* plant:again-passing */"), "a look that is on, or refused, tried again"],
     ["no bound", "R7", swap("tries < LOOK_AGAIN_MS.length ? LOOK_AGAIN_MS[tries] : 0; /* plant:again-bound */", "true ? LOOK_AGAIN_MS[Math.min(tries, LOOK_AGAIN_MS.length - 1)] : 0; /* plant:again-bound */"), "tried again for ever, every hour"],
     ["made unread", "E8", lift("made-unread"), "a fresh key file written and its read back failing answered without made, so the next look grants it as no replacement and makes nothing"],

@@ -330,7 +330,7 @@ try {
       "Sign in with a work or personal account: it brings the licence the account holds, or else starts a fourteen-day trial.",
       "One person, on up to three computers.", "What signing in does", "Sign in with Microsoft", "Sign in with Google",
       "A work, school or personal account."].every(s => ui.txt.includes(s))
-      && ui.rawTxt.includes("The sign-in is checked at etiuda.dev, and there is no licence key to keep.") && !ui.txt.includes("there is no licence key to keep")
+      && ui.rawTxt.includes("The sign-in is checked at etiuda.dev.") && !ui.txt.includes("The sign-in is checked at etiuda.dev")
       && ["Etiuda starts with a sign-in.", "What happens", "No licence key to keep", "Signing in\n", "Your seat belongs to your account",
         "Etiuda for personal use, outside work, needs no sign-in.", "Not now", "The desk opens as it is, and Sign in stays in the bar at the top for later.",
         "The team's lead sees no name or address from the account."].every(s => !ui.rawTxt.includes(s.replace("\n", "")) || s === "Signing in\n")

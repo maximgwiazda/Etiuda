@@ -17,8 +17,8 @@
  *   ds13 a desk the host could not read: the page writes nothing anywhere and says so
  *   ds12 the catalog taken away behind the page: the desk starts again in place without it
  *   ds10 each send names, per key, the last tell its copy holds (the shell's half is desk-store-shell z2)
- *   ds11 the page sends the writes it owes, and waits for them, before it answers whose the desk is
- * Plants: the page's take not shown (ds1 and ds2 red); a key the page owes taken over (ds5 red); the tells heard not recorded (ds10 red); the answer before the writes owed (ds11 red); the screen in front not drawn
+ *   ds11 the page sends the writes it owes, and waits for them, before a sign-in press that may seat another account over this desk
+ * Plants: the page's take not shown (ds1 and ds2 red); a key the page owes taken over (ds5 red); the tells heard not recorded (ds10 red); the sign-in press before the writes owed (ds11 red); the screen in front not drawn
  * again (ds6 red); in a copy of shell/main.js, the tell taken out (ds7 red), the product's sha unchanged.
  */
 import fs from "node:fs";
@@ -257,19 +257,20 @@ async function tookSent(name) {
   } finally { await page.close(); }
 }
 
-/* ds11: the page sends every write it owes, waiting for the disk (storage.js eDeskFlush), before it answers whose the desk is, so an answer
-   that sets the desk aside sets those writes aside too: signin.js syncAnswer lifted into a sandbox over stand-ins. */
+/* ds11: the page sends every write it owes, waiting for the disk (storage.js eDeskFlush), before the press that signs in, so that where another
+   account is seated over this desk and its content is set aside by itself, those writes are set aside too: signin.js signinStart lifted
+   into a sandbox over stand-ins. */
 const SIGNIN = path.join(E.ROOT, "src", "modules", "signin.js");
 function flushedFirst(text) {
-  const at = text.indexOf("function syncAnswer(");
-  if (at < 0) return "no syncAnswer";
+  const at = text.indexOf("function signinStart(");
+  if (at < 0) return "no signinStart";
   let i = text.indexOf("{", at), depth = 0;
   for (; i < text.length; i++) { if (text[i] === "{") depth++; else if (text[i] === "}" && --depth === 0) break; }
   const order = [], ctx = { order, Promise, String };
   vm.createContext(ctx);
-  vm.runInContext(text.slice(at, i + 1) + "\nfunction eDeskFlush(){ order.push('flushed'); }\nfunction eHost(){ return { storeAnswer: c => { order.push('answer ' + c); return null; } }; }\n"
-    + "function syncNow(){ return null; } function syncChoiceNotice(){} function syncRead(){ return null; }\nsyncAnswer('start');", ctx);
-  return order.join() === "flushed,answer start" ? "" : JSON.stringify(order);
+  vm.runInContext("let signinChoosing = true, signinTried = \"\";\nfunction eDeskFlush(){ order.push('flushed'); }\nfunction signinCall(){ order.push('press'); return Promise.resolve(null); }\nfunction signinChanged(){}\n"
+    + text.slice(at, i + 1) + "\nsigninStart('microsoft');", ctx);
+  return order.join() === "flushed,press" ? "" : JSON.stringify(order);
 }
 
 async function main() {
@@ -351,7 +352,7 @@ async function main() {
   check(!ds10, "ds10 each send names the last tell the page heard for that key, and one arriving while the key is owed is not taken nor named", ds10 || undefined);
 
   const ds11 = flushedFirst(fs.readFileSync(SIGNIN, "utf8"));
-  check(!ds11, "ds11 a write the page owes is sent and waited for before the page answers whose the desk is", ds11 || undefined);
+  check(!ds11, "ds11 a write the page owes is sent and waited for before the press that signs in", ds11 || undefined);
 
   /* ds7: the shell's half, storeSyncApply and the tell, lifted from shell/main.js into a sandbox. */
   const shellTells = (text) => {
@@ -427,7 +428,7 @@ async function main() {
     const line = "p ds11 the flush taken out of a copy of src/modules/signin.js turns ds11 red, and the product file is never written";
     if (PLANTS_OFF) skip(line);
     else {
-      const before = sha(SIGNIN), text = fs.readFileSync(SIGNIN, "utf8"), from = "  try{ eDeskFlush(); }catch(e){} /* plant:answer-flush */\n";
+      const before = sha(SIGNIN), text = fs.readFileSync(SIGNIN, "utf8"), from = "  try{ eDeskFlush(); }catch(e){} /* plant:start-flush */\n";
       const red = text.split(from).length === 2 && !!flushedFirst(text.split(from).join(""));
       check(red && sha(SIGNIN) === before, line, red ? undefined : "still held, or the anchor is absent");
     }

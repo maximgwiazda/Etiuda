@@ -450,10 +450,11 @@ CASES.waiting = async (s, set, pg) => {
 /* mm-p10 (finding 7, case A): on a managed computer, the Team row's "No team yet" hint never refers to "the code below",
    English and Polish; unmanaged still does. */
 /* Account's opening as designed: a person alone is told how a lead invites them (the copywriter's Team tile). Was: "No team has admitted this
-   account yet. A team leader can invite it by its email address or send a link; the invitation then appears here with one Join." and its Polish. */
+   account yet. A team leader can invite it by its email address or send a link; the invitation then appears here with one Join." and its Polish,
+   then "... by its email address; the invitation shows here." and "...; zaproszenie pojawi się tutaj." */
 const B3U = {
-  en: "A team leader can invite this account by its email address; the invitation shows here.",
-  pl: "Lider zespołu może zaprosić to konto na jego adres e-mail; zaproszenie pojawi się tutaj.",
+  en: "A team leader can invite this account by its email address. The invitation shows here.",
+  pl: "Lider zespołu może zaprosić to konto na jego adres e-mail. Zaproszenie pojawi się tutaj.",
 };
 const B3 = {
   en: "No team has admitted this account yet. Once a team leader admits it, the catalog arrives by itself.",
