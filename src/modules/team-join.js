@@ -255,8 +255,8 @@ function lapseKept(v){
   if(v.step==="grace" && (v.until===null || v.readOnly===null)) return null;
   return {step:v.step, until:v.until, readOnly:v.readOnly, swept:v.swept, seen:v.seen===true};
 }
-/* PLACEHOLDER WORDS: the one line a member is told in every step of a lapse (the team leader's own notices are Studio's). */
-const LAPSE_LINE="The team is paused; your team leader has been told.";
+/* The one line a team member is told of a lapse, whatever its step (the team leader's own notices are Studio's). */
+const LAPSE_LINE="The team is paused. The team leader has been notified.";
 /* The team's row in Settings says it, for as long as the lapse lasts. */
 function lapseNote(){ return t(LAPSE_LINE); }
 /* A conflict copy the relay channel kept on this computer beside the team's edition, never sent: one sentence a copy, by its file name,
@@ -268,8 +268,8 @@ function keptApartNotes(l){
   if(out.length&&more) out.push(t("More files kept the same way: {N}.").split("{N}").join(String(more))); /* plant:kept-apart-more-shown */
   return out;
 }
-const lapseKey=l=>l.team+"|"+l.lapse.step+"|"+l.lapse.until;
-/* One notice per step of each team's lapse, up until the agent dismisses it; a sync at the same step adds nothing. Every step says the same line. */
+const lapseKey=l=>l.team+"|"+l.lapse.until;
+/* One notice per lapse of each team, up until the agent dismisses it: the lapse's later steps say the same line and add nothing. */
 function syncLapseNotice(){
   if(typeof document==="undefined" || typeof document.getElementById!=="function") return;
   const l=((joinNow&&joinNow.leads)||[]).filter(x=>x.lapse && !x.lapse.seen && !lapseDismissed.has(lapseKey(x)))[0]||null;
@@ -597,7 +597,7 @@ function joinInviteParts(){
   if(joinMode==="refused") return {title:t("Join a team"),
     line:joinWhy==="relay-mirror"?t("Etiuda could not make its own copy of the team's files on this computer, so nothing was written. Once the disk has room and Etiuda may write in its folder, Join again; the invitation still works.")
       :joinWhy==="silent"?t("This folder could not be reached, so nothing was written.")
-      :joinWhy==="pinned"?t("This invitation names a team this desk already knows, but with a different team leader's key. It was not used, and nothing changed. Tell the team leader about it.")
+      :joinWhy==="pinned"?t("This invitation names a team this desk already knows, but from a different team leader. It was not used. Please inform the team leader.")
       :joinWhy==="policy"?t("The organisation's IT sets this desk's team, so invitations are turned off.")
       :joinWhy==="team-policy"?t("The organisation's IT sets this desk's team, so this desk stays on it. The invitation was not used, and nothing changed.")
       :joinWhy==="on-team"?t("This desk is on another team, and keeps to one team at a time. The invitation was not used, and nothing changed.")

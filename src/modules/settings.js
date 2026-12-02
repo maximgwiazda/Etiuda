@@ -897,7 +897,7 @@ function settingsSections(){
     {id:"keys", icon:"keys", name:t("Keyboard shortcuts"), lede:t("Every shortcut, and how to change it."), groups:keysGroups()},
     {id:"notifications", icon:"notifications", name:t("Notifications"), lede:t("What the app tells you, also while its window is closed."), groups:notificationsGroups()},
     {id:"ai", icon:"ai", name:t("AI"), lede:aiLede(), groups:aiGroups()},
-    {id:"teams", icon:"teams", name:t("Teams") /* PLACEHOLDER WORDS */, lede:t("The team this desk is on, and how its changes reach the team."), groups:teamsG, off:!teamsG.some(g=>g.rows.length) /* plant:team-off-section */},
+    {id:"teams", icon:"teams", name:t("Teams"), lede:t("The team this desk is on, and how its changes reach the team."), groups:teamsG, off:!teamsG.some(g=>g.rows.length) /* plant:team-off-section */},
     {id:"reset", icon:"data", name:t("Reset defaults"), lede:t("Every setting back as it ships."), groups:resetGroups()},
     {id:"about", icon:"about", name:t("About"), lede:t("The version, what is new in it, and the licence."), groups:aboutGroups()}
   ].filter(s=>s.off || s.groups.some(g=>g.rows.length));

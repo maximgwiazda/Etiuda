@@ -189,17 +189,18 @@ try {
   };
   const marks = [markAt(V2.V2_SIG_VALID, true, "Ewa"), markAt(V2.V2_SIG_VALID, true, ""), markAt(V2.V2_SIG_VALID, false, "Ewa"),
     markAt(V2.V2_SIG_NONE, true, "Ewa"), markAt(V2.V2_SIG_NONE, false, "Ewa"), markAt(V2.V2_SIG_INVALID, true, "Ewa"), markAt(V2.V2_SIG_INVALID, false, "Ewa"),
-    markAt(V2.V2_SIG_UNKNOWN, false, ""), markAt("", true, "Ewa")];
+    markAt(V2.V2_SIG_UNKNOWN, false, ""), markAt("", true, "Ewa"), markAt(V2.V2_SIG_UNKNOWN, true, "")];
   check(JSON.stringify(marks) === JSON.stringify([
       ["s-valid", "Signed by the team leader", "Signed by Ewa, the team leader", true],
       ["s-valid", "Signed by the team leader", "Signed by the team leader", true], "none",
-      ["s-none", "Not signed", "Not signed by the team leader. Ask Ewa for a signed edition before you rely on it.", false], "none",
-      ["s-bad", "Changed since it was signed", "Changed since Ewa signed it. Ask for a fresh edition.", false],
-      ["s-bad", "Changed since it was signed", "This file has changed since it was signed.", false],
-      ["s-none", "Signed with a key this computer does not know", "This file is signed with a key this computer does not know.", false], "none"])
+      ["s-none", "Not signed", "Not signed by the team leader. Ask Ewa for a signed edition.", false], "none",
+      ["s-bad", "Changed since signing", "Changed since Ewa signed it. Ask for a new edition.", false],
+      "none",
+      "none", "none",
+      ["s-none", "Unknown signature", "This computer does not recognise the signature.", false]])
     && [V2.V2_SIG_VALID, V2.V2_SIG_NONE, V2.V2_SIG_INVALID, V2.V2_SIG_UNKNOWN].every(st => !/data-tip-key|data-tip-kind|[0-9a-f]{4} [0-9a-f]{4}/.test(TR.trustMarkHtml(st, true, "Ewa"))),
     "2b the Library's row wears its signature as a shield: gold with the team leader named where it holds (the bubble wearing the team leader's disc), dashed where a team catalog"
-    + " is not signed, crossed where it changed since it was signed, nothing for a person's own catalog that is valid or unsigned, nothing while nothing is known, and no key print anywhere: " + JSON.stringify(marks));
+    + " is not signed, crossed where it changed since it was signed, nothing for a person's own catalog in any state (valid, unsigned, changed since signed, a key not known), nothing while nothing is known, and no key print anywhere: " + JSON.stringify(marks));
 
   ST.nsSet("CatalogTrust", V2.V2_SIG_VALID);
   const downgrade = TR.trustOfferLine(V2.V2_SIG_NONE, true), fresh = TR.trustOfferLine(V2.V2_SIG_NONE, false);
@@ -211,10 +212,11 @@ try {
     "2c the offer says unsigned only where an edition would undo the signature the desk holds, and always says invalid");
 
   ST.lsSet("eUiLang", "pl");
-  const pl = [TR.trustMarkHtml(V2.V2_SIG_INVALID, false, ""), TR.trustOfferLine(V2.V2_SIG_UNKNOWN, false), TR.trustMarkHtml(V2.V2_SIG_NONE, true, "Ewa")];
+  const pl = [TR.trustMarkHtml(V2.V2_SIG_INVALID, true, ""), TR.trustOfferLine(V2.V2_SIG_UNKNOWN, false), TR.trustMarkHtml(V2.V2_SIG_NONE, true, "Ewa"), TR.trustMarkHtml(V2.V2_SIG_UNKNOWN, true, "")];
   ST.lsSet("eUiLang", "en");
-  check(/aria-label="Zmieniony po podpisaniu" tabindex="0" data-tip="Ten plik zmienił się od czasu podpisania\."/.test(pl[0])
-    && /^Ten plik podpisano kluczem/.test(pl[1]) && /aria-label="Bez podpisu" tabindex="0" data-tip="Brak podpisu lidera zespołu \(Ewa\)\./.test(pl[2]),
+  check(/aria-label="Zmieniony po podpisaniu" tabindex="0" data-tip="Zmieniony po podpisaniu przez lidera zespołu\. Należy poprosić o nowe wydanie\."/.test(pl[0])
+    && /^Ten plik podpisano kluczem/.test(pl[1]) && /aria-label="Bez podpisu" tabindex="0" data-tip="Brak podpisu lidera zespołu\. Podpisane wydanie może przekazać lider zespołu: Ewa\."/.test(pl[2])
+    && /aria-label="Nieznany podpis" tabindex="0" data-tip="Ten komputer nie rozpoznaje podpisu\."/.test(pl[3]),
     "2f a desk that reads Polish is told in Polish, on both surfaces (MOVED: the key's names Podpisany and Niepodpisany)");
 
   /* MOVED, 2g: "a key's print is printed in fours and its bubble wears Studio's disc, a desk's key in a colleague's bubble wears the desk's, and a sentence that holds no key stays text".

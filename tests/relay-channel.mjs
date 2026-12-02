@@ -5416,8 +5416,8 @@ if (deskOn()) try {
         /* MOVED: each step of a lapse once said its own title and body to a member ("The team's relay is due for renewal", "...is read-only until
            renewed", "...has stopped", "The relay no longer holds the team's copy", "The relay does not know the team just now", each with its body);
            a member is told one line in every step, and the notices of the team leader are Studio's. */
-        const LINE_EN = "The team is paused; your team leader has been told.";
-        const LINE_PL = "Zespół jest wstrzymany; lider zespołu został o tym poinformowany.";
+        const LINE_EN = "The team is paused. The team leader has been notified.";
+        const LINE_PL = "Zespół jest wstrzymany. Powiadomiono lidera zespołu.";
         const TITLES = ["The team's relay is due for renewal", "The team's relay is read-only until renewed",
           "The team's relay has stopped", "The relay no longer holds the team's copy",
           "The relay does not know the team just now"];
@@ -5508,9 +5508,9 @@ if (deskOn()) try {
         await feed(paid);
         const roEn = LINE_EN;
         const roNotice = notice(), roMade = lapseMade - madeF;
-        check(!!roRow && !!roRow.lapse && roRow.lapse.step === "read-only" && roRow.lapse.swept === BASE + 120 * DAYMS && roRow.lapse.seen === false
-          && roMade === 1 && roNotice === roEn && rowSays("The relay keeps"),
-          "978f read-only, told on since within a session the team opened while working, is shown once as the one line (MOVED: with the day the relay's copy goes): row "
+        check(!!roRow && !!roRow.lapse && roRow.lapse.step === "read-only" && roRow.lapse.swept === BASE + 120 * DAYMS && roRow.lapse.seen === true
+          && roMade === 0 && roNotice === "" && rowSays("The relay keeps"),
+          "978f read-only, told on since in the lapse the team leader's grace already announced, is not told again, and the row still says the one line (MOVED: shown once more at each step, with the day the relay's copy goes): row "
           + JSON.stringify(roRow && roRow.lapse) + ", notices " + roMade + ", text " + JSON.stringify(roNotice));
         await dismiss();
 
@@ -5531,7 +5531,7 @@ if (deskOn()) try {
         await feed(paid);
         const laterRow = await rowOf(paid);
         check(!!goneRow && !!goneRow.lapse && goneRow.lapse.step === "gone" && sweptOnly && !!laterRow && !!laterRow.lapse
-          && laterRow.lapse.step === "gone" && lapseMade - madeG === 1 && goneNotice === goneEn && notice() === goneEn,
+          && laterRow.lapse.step === "gone" && lapseMade - madeG === 0 && goneNotice === "" && notice() === "",
           "978g past its sweep's day the team is shown once as removed from the relay, the relay keeps the lead's public key alone, and it stays so at the next sync: "
           + (goneRow && goneRow.lapse ? goneRow.lapse.step : "no lapse") + ", the relay's rows " + sweptStore + ", a day later "
           + (laterRow && laterRow.lapse ? laterRow.lapse.step : "no lapse") + ", notices " + (lapseMade - madeG) + ", text " + JSON.stringify(goneNotice));

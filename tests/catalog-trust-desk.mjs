@@ -789,8 +789,8 @@ async function parent() {
       "1a the boot's offer of a file changed since it was signed says so in its bubble: " + JSON.stringify(o1.trust || null));
     const b1b = run(lab1, ["library"], true);
     const r1 = row(b1b, "lamp.ec");
-    check(b1.reloaded && !!r1 && r1.loaded && r1.key && r1.key.state === V2.V2_SIG_INVALID && !r1.key.valid && CHANGED.test(r1.key.tip),
-      "1b accepted, the desk starts again with it and the Library's loaded row wears a grey key whose bubble says it was changed: " + said(r1));
+    check(b1.reloaded && !!r1 && r1.loaded && r1.key && r1.key.state === V2.V2_SIG_INVALID && !r1.key.valid && !r1.key.shown,
+      "1b accepted, the desk starts again with it and the Library's loaded row reads changed since signed and wears no mark, a person's own catalog having none in any state (MOVED: a grey key whose bubble said it was changed): " + said(r1));
 
     /* 2: A SIGNED CATALOG HELD, then an unsigned edition handed by the watch, then an older edition
        loaded from the Library's list with Yes pressed before its check has answered. */
@@ -846,8 +846,8 @@ async function parent() {
       "4a with no ring, the boot's offer says the key is one this computer does not know: " + JSON.stringify(o4.trust || null));
     const e4b = run(lab4, ["library"], true);
     const r4 = row(e4b, "lamp.ec");
-    check(e4.reloaded && !!r4 && r4.loaded && r4.key && r4.key.state === V2.V2_SIG_UNKNOWN && UNKNOWN_KEY.test(r4.key.tip),
-      "4b and the loaded row wears the grey key whose bubble says the same, which is what 4c must see turn gold: " + said(r4));
+    check(e4.reloaded && !!r4 && r4.loaded && r4.key && r4.key.state === V2.V2_SIG_UNKNOWN && !r4.key.shown,
+      "4b and the loaded row reads the same and wears no mark (MOVED: the grey key whose bubble said the same), which is what 4c must see turn valid: " + said(r4));
     fs.writeFileSync(path.join(lab4, "catalogs", "etiuda-ring.json"), ring, "utf8");
     const e4c = run(lab4, ["library"]);
     const r4c = row(e4c, "lamp.ec");
@@ -1281,7 +1281,7 @@ async function parent() {
       && !olaRow.alone && !ola2Row.alone && p75.alone && deskRows.every(r => r.file === null) && same(olaRow.acts, ["See what changed"]) && rows75.every(r => !r.works),
       "75a the colleagues' files hang under the catalog in use, the one grown from nothing stands alone at the foot, each with Look and nothing more, no Work from this file (the sentence read 'each with Look and Work from it'); this desk's own file and one claiming the id in use have no row: "
       + JSON.stringify(rows75.map(r => [r.name, r.fp, r.alone, r.acts.join("/")])));
-    check(olaRow.fp === ola1.four && ola2Row.fp === ola2.four && p75.fp === "" && olaRow.tip === "Signed by Ola, a teammate. Only that teammate can change this file.",
+    check(olaRow.fp === ola1.four && ola2Row.fp === ola2.four && p75.fp === "" && olaRow.tip === "Signed by Ola, a teammate. Only that team member can change this file.",
       "75b two desks of one name each carry the first four of their id, and the desk's glyph says whose file it is with no key (MOVED: it named the key in four groups): " + JSON.stringify([olaRow.fp, ola2Row.fp, p75.fp, olaRow.tip]));
     check(same(rows75[0].mine, ["Your edits are with the team"]) && /^rev 1 \(2026-09-01\) · 1 changed · 1 new$/.test(olaRow.meta) && /^rev 1 \(2026-09-01\) · A catalog of its own · /.test(p75.meta),
       "75c the loaded row says this desk's edits are in the folder under its desk's name; a hanging row says what that desk changed, and one grown from nothing says so: "
@@ -1616,7 +1616,7 @@ async function parent() {
     const fours = crypto.createHash("sha256").update(Buffer.from(pubHex(pair.publicKey), "hex")).digest("hex").slice(0, 16)
       .replace(/(.{4})(?=.)/g, "$1 ");
     /* MOVED: the line printed the key ("This file is signed with the key <fours>, which is not the team leader's."); it says only whose it is not. */
-    const signerLine = "This file is not signed by your team leader.";
+    const signerLine = "This file is not signed by the team leader.";
     check(named76.shown === true && (named76.signer || []).length === 1 && named76.signer[0] === signerLine
       && open76d.reloaded === true && open76d.heldRev === 1 && open76d.heldId === ID && !(open76d.errors || []).length,
       "76d the same catalog, opened on purpose, is offered and names the key that signed it, and yes loads it: "
@@ -2151,7 +2151,7 @@ async function parent() {
     const lib78b = run(lab78b, ["library"]);
     const lead78b = row(lib78b, "lamp-lead.ec"), swap78b = row(lib78b, "lamp.ec");
     check(!!lead78b && !!lead78b.key && lead78b.key.state === V2.V2_SIG_VALID && lead78b.key.valid
-      && !!swap78b && !!swap78b.key && swap78b.key.state === V2.V2_SIG_UNKNOWN && !swap78b.key.valid && UNKNOWN_KEY.test(swap78b.key.tip)
+      && !!swap78b && !!swap78b.key && swap78b.key.state === V2.V2_SIG_UNKNOWN && !swap78b.key.valid && !swap78b.key.shown
       && !errs78(lib78b).length,
       "78b on that desk, with a file and a ring both put on the share under another key, the lead's file is gold and the other is not, whatever the ring says: "
       + said(lead78b) + " / " + said(swap78b) + ", errors " + JSON.stringify(errs78(lib78b)));
@@ -2167,7 +2167,7 @@ async function parent() {
       .replace(/(.{4})(?=.)/g, "$1 ");
     const open78c = run(lab78b, ["wire", "click:catalogs/lamp.ec", "settle", "offer", "yes", "settle"]);
     const o78c = open78c.offers[0] || {};
-    check(o78c.shown === true && same(o78c.signer, ["This file is not signed by your team leader."])
+    check(o78c.shown === true && same(o78c.signer, ["This file is not signed by the team leader."])
       && same(o78c.trust, []) && open78c.reloaded === true && open78c.heldId === ID && open78c.heldAtEnd === V2.V2_SIG_UNKNOWN
       && !errs78(open78c).length,
       "78c that file, opened on purpose, is offered naming the key that signed it as not the lead's and saying nothing else of its signature, loads on yes, and is held as a key this desk does not know: "

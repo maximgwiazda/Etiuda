@@ -8413,17 +8413,18 @@ What is typed here stays in this browser.`;
     "Signed by the team leader": "Podpis lidera zespołu",
     "Not signed": "Bez podpisu",
     "Teams": "Zespoły",
-    "The team is paused; your team leader has been told.": "Zespół jest wstrzymany; lider zespołu został o tym poinformowany.",
-    "Signed by {DESK}. Only that teammate can change this file.": "Podpis: {DESK}. Zmienić ten plik może tylko ten członek zespołu.",
-    "This file is not signed by your team leader.": "Ten plik nie jest podpisany przez lidera zespołu.",
-    "Catalog files in {FOLDER} appear here.": "Tu pojawią się pliki katalogów z {FOLDER}.",
-    "Signed by {NAME}, the team leader": "Podpis: {NAME}, lider zespołu",
-    "Not signed by the team leader. Ask {NAME} for a signed edition before you rely on it.": "Brak podpisu lidera zespołu ({NAME}). Zanim ten plik stanie się podstawą pracy, warto poprosić o podpisaną edycję.",
-    "Not signed by the team leader. Ask the team leader for a signed edition before you rely on it.": "Brak podpisu lidera zespołu. Zanim ten plik stanie się podstawą pracy, warto poprosić lidera zespołu o podpisaną edycję.",
-    "Changed since {NAME} signed it. Ask for a fresh edition.": "Plik zmienił się po podpisaniu przez lidera zespołu ({NAME}). Warto poprosić o nową edycję.",
-    "Changed since the team leader signed it. Ask for a fresh edition.": "Plik zmienił się po podpisaniu przez lidera zespołu. Warto poprosić o nową edycję.",
-    "Changed since it was signed": "Zmieniony po podpisaniu",
-    "Signed with a key this computer does not know": "Podpisany kluczem, którego ten komputer nie zna",
+    "The team is paused. The team leader has been notified.": "Zespół jest wstrzymany. Powiadomiono lidera zespołu.",
+    "Signed by {DESK}. Only that team member can change this file.": "Podpis: {DESK}. Ten plik może zmienić tylko ten członek zespołu.",
+    "This file is not signed by the team leader.": "Ten plik nie jest podpisany przez lidera zespołu.",
+    "Catalog files in {FOLDER} appear here.": "Tu pojawiają się pliki katalogów z folderu {FOLDER}.",
+    "Signed by {NAME}, the team leader": "Podpis lidera zespołu: {NAME}",
+    "Not signed by the team leader. Ask {NAME} for a signed edition.": "Brak podpisu lidera zespołu. Podpisane wydanie może przekazać lider zespołu: {NAME}.",
+    "Not signed by the team leader. Ask the team leader for a signed edition.": "Brak podpisu lidera zespołu. Podpisane wydanie może przekazać lider zespołu.",
+    "Changed since {NAME} signed it. Ask for a new edition.": "Zmieniony po podpisaniu (lider zespołu: {NAME}). Należy poprosić o nowe wydanie.",
+    "Changed since the team leader signed it. Ask for a new edition.": "Zmieniony po podpisaniu przez lidera zespołu. Należy poprosić o nowe wydanie.",
+    "Changed since signing": "Zmieniony po podpisaniu",
+    "Unknown signature": "Nieznany podpis",
+    "This computer does not recognise the signature.": "Ten komputer nie rozpoznaje podpisu.",
     "Eject": "Odłącz",
     "Load": "Wczytaj",
     "Remove from list": "Usuń z listy",
@@ -9650,7 +9651,7 @@ What is typed here stays in this browser.`;
     "This invitation cannot be read, so nothing was changed.": "Tego zaproszenia nie da się odczytać, więc nic nie zostało zmienione.",
     "This folder could not be reached, so nothing was written.": "Ten folder jest teraz niedostępny, więc nic nie zapisano.",
     "Etiuda could not make its own copy of the team's files on this computer, so nothing was written. Once the disk has room and Etiuda may write in its folder, Join again; the invitation still works.": "Etiuda nie mogła utworzyć na tym komputerze własnej kopii plików zespołu, więc nic nie zapisano. Gdy na dysku będzie miejsce, a Etiuda będzie mogła zapisywać w swoim folderze, można ponownie dołączyć; zaproszenie nadal działa.",
-    "This invitation names a team this desk already knows, but with a different team leader's key. It was not used, and nothing changed. Tell the team leader about it.": "To zaproszenie wskazuje zespół, który to stanowisko już zna, ale z innym kluczem lidera zespołu. Nie zostało użyte i nic się nie zmieniło. Proszę powiedzieć o tym liderowi zespołu.",
+    "This invitation names a team this desk already knows, but from a different team leader. It was not used. Please inform the team leader.": "To zaproszenie wskazuje zespół, który to stanowisko już zna, ale od innego lidera zespołu. Nie zostało użyte. Proszę powiadomić o tym lidera zespołu.",
     "The organisation's IT sets this desk's team, so invitations are turned off.": "Zespół tego stanowiska ustawia dział IT organizacji, więc zaproszenia są wyłączone.",
     "Load another catalog file": "Wczytaj inny plik katalogu",
     "Joining {LEAD}'s team": "Dołączanie do zespołu osoby {LEAD}",
@@ -18789,7 +18790,7 @@ What is typed here stays in this browser.`;
     if (v.step === "grace" && (v.until === null || v.readOnly === null)) return null;
     return { step: v.step, until: v.until, readOnly: v.readOnly, swept: v.swept, seen: v.seen === true };
   }
-  var LAPSE_LINE = "The team is paused; your team leader has been told.";
+  var LAPSE_LINE = "The team is paused. The team leader has been notified.";
   function lapseNote() {
     return t(LAPSE_LINE);
   }
@@ -18799,7 +18800,7 @@ What is typed here stays in this browser.`;
     if (out.length && more) out.push(t("More files kept the same way: {N}.").split("{N}").join(String(more)));
     return out;
   }
-  var lapseKey = (l) => l.team + "|" + l.lapse.step + "|" + l.lapse.until;
+  var lapseKey = (l) => l.team + "|" + l.lapse.until;
   function syncLapseNotice() {
     if (typeof document === "undefined" || typeof document.getElementById !== "function") return;
     const l = (joinNow && joinNow.leads || []).filter((x) => x.lapse && !x.lapse.seen && !lapseDismissed.has(lapseKey(x)))[0] || null;
@@ -19166,7 +19167,7 @@ What is typed here stays in this browser.`;
     }
     if (joinMode === "refused") return {
       title: t("Join a team"),
-      line: joinWhy === "relay-mirror" ? t("Etiuda could not make its own copy of the team's files on this computer, so nothing was written. Once the disk has room and Etiuda may write in its folder, Join again; the invitation still works.") : joinWhy === "silent" ? t("This folder could not be reached, so nothing was written.") : joinWhy === "pinned" ? t("This invitation names a team this desk already knows, but with a different team leader's key. It was not used, and nothing changed. Tell the team leader about it.") : joinWhy === "policy" ? t("The organisation's IT sets this desk's team, so invitations are turned off.") : joinWhy === "team-policy" ? t("The organisation's IT sets this desk's team, so this desk stays on it. The invitation was not used, and nothing changed.") : joinWhy === "on-team" ? t("This desk is on another team, and keeps to one team at a time. The invitation was not used, and nothing changed.") : joinWhy === "leaving" ? t("This desk's request to its current team is still being taken back at the relay. Once it is, open this invitation again.") : joinWhy === "asking" ? t("This desk is still asking to join {LEAD}'s team. Cancel that request in Settings, then open this invitation again.").split("{LEAD}").join(joinWhyLead || t("the team leader")) : joinWhy === "waiting" ? t("This invitation waits until Etiuda can read what the organisation's IT set for this computer. Nothing is lost: it can be used again then.") : t("This invitation cannot be read, so nothing was changed."),
+      line: joinWhy === "relay-mirror" ? t("Etiuda could not make its own copy of the team's files on this computer, so nothing was written. Once the disk has room and Etiuda may write in its folder, Join again; the invitation still works.") : joinWhy === "silent" ? t("This folder could not be reached, so nothing was written.") : joinWhy === "pinned" ? t("This invitation names a team this desk already knows, but from a different team leader. It was not used. Please inform the team leader.") : joinWhy === "policy" ? t("The organisation's IT sets this desk's team, so invitations are turned off.") : joinWhy === "team-policy" ? t("The organisation's IT sets this desk's team, so this desk stays on it. The invitation was not used, and nothing changed.") : joinWhy === "on-team" ? t("This desk is on another team, and keeps to one team at a time. The invitation was not used, and nothing changed.") : joinWhy === "leaving" ? t("This desk's request to its current team is still being taken back at the relay. Once it is, open this invitation again.") : joinWhy === "asking" ? t("This desk is still asking to join {LEAD}'s team. Cancel that request in Settings, then open this invitation again.").split("{LEAD}").join(joinWhyLead || t("the team leader")) : joinWhy === "waiting" ? t("This invitation waits until Etiuda can read what the organisation's IT set for this computer. Nothing is lost: it can be used again then.") : t("This invitation cannot be read, so nothing was changed."),
       body: "",
       acts: [["back", t("Cancel")]]
     };
@@ -21989,11 +21990,10 @@ What is typed here stays in this browser.`;
     });
   }
   function trustMarkHtml(state, team, who) {
-    const shown2 = state === V2_SIG_INVALID || state === V2_SIG_UNKNOWN || team && (state === V2_SIG_VALID || state === V2_SIG_NONE);
-    if (!state || !shown2) return "";
+    if (!state || !team) return "";
     const name = String(who || "").trim();
     const asLead = (withName, without) => name ? t(withName).split("{NAME}").join(name) : t(without);
-    const [icon, cls, label2, tip] = state === V2_SIG_VALID ? [ICON_SHIELD_SIGNED, "s-valid", t("Signed by the team leader"), asLead("Signed by {NAME}, the team leader", "Signed by the team leader")] : state === V2_SIG_NONE ? [ICON_SHIELD_NONE, "s-none", t("Not signed"), asLead("Not signed by the team leader. Ask {NAME} for a signed edition before you rely on it.", "Not signed by the team leader. Ask the team leader for a signed edition before you rely on it.")] : state === V2_SIG_INVALID ? [ICON_SHIELD_CHANGED, "s-bad", t("Changed since it was signed"), team ? asLead("Changed since {NAME} signed it. Ask for a fresh edition.", "Changed since the team leader signed it. Ask for a fresh edition.") : t("This file has changed since it was signed.")] : [ICON_SHIELD_NONE, "s-none", t("Signed with a key this computer does not know"), t("This file is signed with a key this computer does not know.")];
+    const [icon, cls, label2, tip] = state === V2_SIG_VALID ? [ICON_SHIELD_SIGNED, "s-valid", t("Signed by the team leader"), asLead("Signed by {NAME}, the team leader", "Signed by the team leader")] : state === V2_SIG_NONE ? [ICON_SHIELD_NONE, "s-none", t("Not signed"), asLead("Not signed by the team leader. Ask {NAME} for a signed edition.", "Not signed by the team leader. Ask the team leader for a signed edition.")] : state === V2_SIG_INVALID ? [ICON_SHIELD_CHANGED, "s-bad", t("Changed since signing"), asLead("Changed since {NAME} signed it. Ask for a new edition.", "Changed since the team leader signed it. Ask for a new edition.")] : [ICON_SHIELD_NONE, "s-none", t("Unknown signature"), t("This computer does not recognise the signature.")];
     return '<span class="ec-key ' + cls + '" role="img" data-trust="' + esc(state) + '" aria-label="' + esc(label2) + '" tabindex="0" data-tip="' + esc(tip) + '"' + (state === V2_SIG_VALID ? ' data-tip-disc="1"' : "") + ">" + icon + "</span>";
   }
   function trustOfferLine(state, updating) {
@@ -39183,7 +39183,7 @@ What is typed here stays in this browser.`;
   }
   function ecDeskRowHtml(f, o) {
     const who = deskName(f);
-    const tip = t("Signed by {DESK}. Only that teammate can change this file.").split("{DESK}").join(who);
+    const tip = t("Signed by {DESK}. Only that team member can change this file.").split("{DESK}").join(who);
     return '<div class="ec-row ec-desk' + (o.nested ? "" : " ec-alone") + (o.loaded ? " is-loaded" : "") + (o.tint ? " ec-tint" : "") + '" data-ec-desk="' + o.at + '"><span class="ec-name"><span class="ec-title"><span class="ec-who" role="img" tabindex="0" aria-label="' + esc(who) + '" data-tip="' + esc(tip) + '">' + ICON_DESK + "</span><b>" + esc(who) + (o.twin ? '<span class="ec-fp">' + esc(o.twin) + "</span>" : "") + "</b>" + (o.loaded ? ecInUseHtml() : "") + "</span>" + (o.extra || "") + "</span>" + ecMetaHtml(o) + '<span class="ec-whose"></span><span class="ec-acts">' + (o.loaded ? ecExportHtml() : "") + ecActHtml("See what changed", ICON_LOOK, ' data-ec-look="' + o.at + '"') + (o.loaded ? ecActHtml("Eject", ICON_EJECT, ' data-ec-eject="1"') : "") + "</span></div>";
   }
   function ecMineHtml(line, glyph) {
@@ -39513,7 +39513,7 @@ What is typed here stays in this browser.`;
       if (state === V2_SIG_VALID || !prints.length || !/^[0-9a-f]{64}$/.test(pub)) return;
       return v2SigState(doc, ring).then((named2) => named2 === V2_SIG_VALID ? keyPrintOf(pub) : "").then((print) => {
         if (!print || prints.indexOf(print) >= 0 || !wrap.isConnected || wrap.querySelector(".ec-signer")) return;
-        const line = t("This file is not signed by your team leader.");
+        const line = t("This file is not signed by the team leader.");
         wrap.querySelectorAll(".ec-trust").forEach((n) => n.remove());
         (wrap.querySelector(".ec-holds") || wrap.querySelector(".tour-actions")).insertAdjacentHTML(
           "beforebegin",

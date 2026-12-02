@@ -147,20 +147,18 @@ function settleHeldTrustWithin(found,held){
   });
 }
 /* A ROW'S SIGNATURE IS A SHIELD at the end of the catalog's name, never a line: gold with a tick where the team leader's signature
-   holds, dashed where a team catalog is not signed, crossed in amber where the file changed since it was signed. A person's own
-   catalog carries none of the first two, so there is one state of not signed. What more can be said rides data-tip, for a bubble
-   on hover or focus; the team leader's is named in it by `who`, the name an invitation gave, and the bubble wears the team
-   leader's disc for the first. An unknown state keeps the slot and draws nothing, so the name's line stays as it was. */
+   holds, dashed where a team catalog is not signed or its signer is not known, crossed in amber where the file changed since it
+   was signed. A person's own catalog carries none, in any state. What more can be said rides data-tip, for a bubble on hover
+   or focus; the team leader is named in it by `who`, the name an invitation gave, and the bubble wears the team leader's disc
+   for the first. */
 function trustMarkHtml(state,team,who){
-  const shown=state===V2_SIG_INVALID || state===V2_SIG_UNKNOWN || (team && (state===V2_SIG_VALID || state===V2_SIG_NONE));
-  if(!state || !shown) return "";
+  if(!state || !team) return "";
   const name=String(who||"").trim();
   const asLead=(withName,without)=>name ? t(withName).split("{NAME}").join(name) : t(without);
-  /* PLACEHOLDER WORDS: the label and the bubble of each state are the copywriter's to finish. */
   const [icon,cls,label,tip]=state===V2_SIG_VALID ? [ICON_SHIELD_SIGNED,"s-valid",t("Signed by the team leader"),asLead("Signed by {NAME}, the team leader","Signed by the team leader")]
-    : state===V2_SIG_NONE ? [ICON_SHIELD_NONE,"s-none",t("Not signed"),asLead("Not signed by the team leader. Ask {NAME} for a signed edition before you rely on it.","Not signed by the team leader. Ask the team leader for a signed edition before you rely on it.")]
-    : state===V2_SIG_INVALID ? [ICON_SHIELD_CHANGED,"s-bad",t("Changed since it was signed"),team ? asLead("Changed since {NAME} signed it. Ask for a fresh edition.","Changed since the team leader signed it. Ask for a fresh edition.") : t("This file has changed since it was signed.")]
-    : [ICON_SHIELD_NONE,"s-none",t("Signed with a key this computer does not know"),t("This file is signed with a key this computer does not know.")];
+    : state===V2_SIG_NONE ? [ICON_SHIELD_NONE,"s-none",t("Not signed"),asLead("Not signed by the team leader. Ask {NAME} for a signed edition.","Not signed by the team leader. Ask the team leader for a signed edition.")]
+    : state===V2_SIG_INVALID ? [ICON_SHIELD_CHANGED,"s-bad",t("Changed since signing"),asLead("Changed since {NAME} signed it. Ask for a new edition.","Changed since the team leader signed it. Ask for a new edition.")]
+    : [ICON_SHIELD_NONE,"s-none",t("Unknown signature"),t("This computer does not recognise the signature.")];
   return '<span class="ec-key '+cls+'" role="img" data-trust="'+esc(state)+'" aria-label="'+esc(label)+'" tabindex="0" data-tip="'+esc(tip)+'"'
     +(state===V2_SIG_VALID?' data-tip-disc="1"':'')+'>'+icon+'</span>';
 }

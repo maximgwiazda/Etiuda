@@ -222,8 +222,7 @@ function ecExportHtml(){
    row's place in the list of desks. */
 function ecDeskRowHtml(f,o){
   const who=deskName(f);
-  /* PLACEHOLDER WORDS: the final line is the copywriter's. */
-  const tip=t("Signed by {DESK}. Only that teammate can change this file.").split("{DESK}").join(who);
+  const tip=t("Signed by {DESK}. Only that team member can change this file.").split("{DESK}").join(who);
   return '<div class="ec-row ec-desk'+(o.nested?'':' ec-alone')+(o.loaded?' is-loaded':'')+(o.tint?' ec-tint':'')+'" data-ec-desk="'+o.at+'">'
     +'<span class="ec-name"><span class="ec-title"><span class="ec-who" role="img" tabindex="0" aria-label="'+esc(who)+'" data-tip="'+esc(tip)+'">'+ICON_DESK+'</span>'
     +'<b>'+esc(who)+(o.twin?'<span class="ec-fp">'+esc(o.twin)+'</span>':'')+'</b>'
@@ -587,8 +586,7 @@ function noteForeignSigner(c,wrap,place){
       if(state===V2_SIG_VALID || !prints.length || !/^[0-9a-f]{64}$/.test(pub)) return;
       return v2SigState(doc,ring).then(named=>named===V2_SIG_VALID ? keyPrintOf(pub) : "").then(print=>{
         if(!print || prints.indexOf(print)>=0 || !wrap.isConnected || wrap.querySelector(".ec-signer")) return;
-        /* PLACEHOLDER WORDS: the final line is the copywriter's. */
-        const line=t("This file is not signed by your team leader.");
+        const line=t("This file is not signed by the team leader.");
         wrap.querySelectorAll(".ec-trust").forEach(n=>n.remove());
         (wrap.querySelector(".ec-holds")||wrap.querySelector(".tour-actions")).insertAdjacentHTML("beforebegin",
           '<p class="ec-signer">'+esc(line)+'</p>');

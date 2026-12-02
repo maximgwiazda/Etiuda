@@ -4160,7 +4160,7 @@ const teamElsewhere = new Set();               // team ids whose last file read 
 const teamOpened = new Set();                  // catalog ids this desk has opened from an envelope, kept in the desk envelope
 const teamBarred = new Set();                  // teams whose lead the agent forgot: no first admission but by an answered request
 let teamLeft = {};                             // of those, a team the agent left with Leave this team -> when, as an ISO date
-let teamLapseSeen = {};                        // team id -> "<step>:<until>": the lapse notice the agent dismissed, so a renewed grant's next lapse shows again
+let teamLapseSeen = {};                        // team id -> "<step>:<until>": the lapse notice the agent dismissed; it holds for every later step of that lapse (the same until), so a renewed grant's next lapse shows again
 let teamContentLead = {};                      // team id -> the lead key (keyId:public) the stamp was minted under (contentStamp)
 let teamContentSaid = {};                      // team id -> ISO timestamp the stamp (contentStamp) was minted
 let shareSent = {};                            // team id -> [{card, to, at}]: the cards this desk shared and to whom, which a receipt is read against
@@ -6668,7 +6668,7 @@ function lapseShown(team) {
   let v = null;
   try { v = relayChannel.lapse(); } catch (e) { return null; }
   if (!v) return null;
-  return { step: v.step, until: v.until, readOnly: v.readOnly, swept: v.swept, seen: teamLapseSeen[team] === v.step + ":" + v.until };
+  return { step: v.step, until: v.until, readOnly: v.readOnly, swept: v.swept, seen: String(teamLapseSeen[team] || "").split(":")[1] === String(v.until) };
 }
 /* This relay team's push socket is down while its asks are answered, so its updates come with the minute's ask. */
 function askingShown(team) {
