@@ -1948,7 +1948,7 @@ function createCore(deps) {
     return registeredAfter(inv, gone);
   }
 
-  /* The wrap, and only to the session whose hello bound the invitation's key. Gone once the upload or a drop deletes it. */
+  /* The wrap, and only to an enrolled session whose hello bound the invitation's key. Gone once the upload or a drop deletes it. */
   function wrapFor(token) {
     const s = sessionOf(token);
     if (!s.ok) return s;
@@ -1961,6 +1961,7 @@ function createCore(deps) {
       return no("missing");
     }
     if (!s.inv || !s.bound) return no("not-enrolled");
+    if (answerOnly(s)) return no("not-enrolled"); /* plant:wrap-enrolled */
     const inv = store.get("inv:" + s.inv);
     if (!inv || inv.key !== s.bound) return no("not-enrolled");
     if (!inv.wrap) return no("missing");
@@ -2066,18 +2067,19 @@ function createCore(deps) {
     return out;
   }
 
-  /* An uploaded invitation's session, while its key is not enrolled, fetches only its answer. Lifting the plant opens the team. */
+  /* Every unenrolled invitation session reads only its own answer, before and after its upload, and after a refusal or withdrawal. */
   function answerOnly(s) {
     let gate = false;
     gate = true; /* plant:S3-read-on */
     if (!gate || !s || !s.inv) return false;
+    if (s.bound && store.get("dev:" + s.bound)) return false;
     const inv = store.get("inv:" + s.inv);
-    if (!inv) return false;
-    /* A door request's session reads the answer alone before its upload too: its desk holds no invitation key to read with. */
+    if (!inv) return true;
+    let inviteOnly = false;
+    inviteOnly = inv.door !== true; /* plant:invite-answer-only */
     let doorOnly = false;
     doorOnly = inv.door === true; /* plant:door-answer-only */
-    if (!inv.uploaded && !doorOnly) return false;
-    if (s.bound && store.get("dev:" + s.bound)) return false;
+    if (!inv.uploaded && !inviteOnly && !doorOnly) return false;
     return true;
   }
 
@@ -2348,6 +2350,7 @@ function createCore(deps) {
        door request is sealed to the lead's box under no team key, and its desk cannot list the team, so it goes at any epoch from 1. */
     let floorEpoch = a.team.epoch;
     floorEpoch = a.withdraw || a.door ? 1 : a.team.epoch; /* plant:g2-withdraw-epoch */
+    if (a.invite && !a.withdraw && !a.door) floorEpoch = 1; /* plant:invite-epoch */
     if (m.epoch < floorEpoch) return no("epoch"); /* plant:put-epoch */
     /* Above the epoch the lead's uploads have raised, only the lead. A desk at an epoch the team has not reached is
        refused. Before any lead upload the team is at epoch 1, which is where a team's files begin (F7). */
