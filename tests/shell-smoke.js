@@ -1145,8 +1145,7 @@ const placeEc = (dir, from, as, minutesOld) => {
                   worded: !!change && change.textContent.trim() === "Change folder…",
                   onBar: !!pathEl && !!change && !!pathEl.closest('details.manage-sec[data-mg="data"] .ec-here .set-row[data-row="folder"]')
                     && !!change.closest('details.manage-sec[data-mg="data"] .ec-here .set-row[data-row="folder"]'),
-                  titleNames: [...document.querySelectorAll('details.manage-sec[data-mg="data"] > summary .ec-where .open-folder')]
-                    .some(n => !!pathEl && n.title === pathEl.title),
+                  titleNames: !document.querySelector('details.manage-sec[data-mg="data"] > summary .ec-where'),
                   loadedRow: !!document.querySelector("#mgCatList .ec-row.is-loaded"),
                   exportInRow: !!exp && !!exp.closest(".ec-row.is-loaded"),
                   importInRow: !!imp && !!imp.closest('.mg-data-acts .set-row[data-row="load"]'),
@@ -1166,7 +1165,7 @@ const placeEc = (dir, from, as, minutesOld) => {
         && row.importInRow
         && row.noClose && row.strays.join(",") === "ec-list,sx-card ec-pn ec-here",
     /* MOVED with design A: the sentence said "on Catalog and data's bar", and the body held the bar, the list and the acts' rows. */
-    "2h the folder is named and changed in the Library alone, in On this computer's Catalog folder row (the title line naming it for search), with each act in"
+    "2h the folder is named and changed in the Library alone, in On this computer's Catalog folder row (the title line no longer names it a second time), with each act in"
     + " the home it belongs to and nothing floating in the body; Settings offers no catalog"
     + " section at all (452): " + JSON.stringify(row));
   const setBar = await s.p.evaluate(() => {

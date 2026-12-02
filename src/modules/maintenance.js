@@ -30,7 +30,6 @@ import { pillsLocked } from "./pills-box.js";
 import { cards, lang } from "./app-state.js";
 import { signinNow } from "./signin.js";
 import { teamLeads } from "./team-join.js";
-import { hooks } from "./hooks.js";
 import { lmIcon } from "./lm-icon.js";
 
 // ---- maintenance panel -------------------------------------------------------
@@ -295,9 +294,10 @@ function mtReportText(){
   lines.push("","[Browser]","user agent: "+navigator.userAgent);
   return lines.join("\n");
 }
-/* Five tiles above the readings. Each source sits in its own try, so one throw prints
-   unavailable and the other four still draw. The strip is not part of the report, and it
-   never prints a catalog file name or card text. */
+/* Up to five tiles above the readings. Each source sits in its own try, so one throw prints
+   unavailable and the others still draw. A source with nothing to report answers quiet and its
+   tile is not drawn. The strip is not part of the report, and it never prints a catalog file
+   name or card text. */
 const MT_HEALTH_IDS=["catalog","saving","team","start","crash"];
 function mtHealthLabel(id){
   if(id==="catalog") return t("Catalog");
@@ -313,13 +313,11 @@ function mtPiece(p){
   if(p.en==="synced {TIME}") return t("synced {TIME}").split("{TIME}").join(time);
   if(p.en==="relay reachable") return t("relay reachable");
   if(p.en==="relay out of reach") return t("relay out of reach");
-  if(p.en==="none recorded") return t("none recorded");
   return tc("maintenance", p.en);
 }
 function mtHealthSay(tile){
   if(tile.v==="unavailable") return t("unavailable");
   if(tile.parts && tile.parts.length) return tile.parts.map(mtPiece).filter(Boolean).join(" \u00b7 ") || "-";
-  if(tile.v==="none recorded") return t("none recorded");
   if(tile.v==null || tile.v==="" || tile.v==="-") return "-";
   return tc("maintenance", tile.v);
 }
@@ -347,10 +345,10 @@ function mtHealthSaving(){
   if(E_LS_OK===false) return {v:"IN-MEMORY ONLY", warn:true};
   return {v:"-"};
 }
-/* Leads the page already holds. A team held at a folder is not called a relay. No lead is a dash. */
+/* Leads the page already holds. A team held at a folder is not called a relay. No lead is nothing to report. */
 function mtTeamLine(leads){
   const list=(Array.isArray(leads)?leads:[]).filter(l=>l && !l.removed);
-  if(!list.length) return {v:"-", warn:false, parts:null};
+  if(!list.length) return {v:"-", warn:false, parts:null, quiet:true};
   const relay=list.filter(l=>l.relay || l.relayRemoved);
   const parts=[];
   let warn=false;
@@ -366,17 +364,17 @@ function mtTeamLine(leads){
   });
   const stamp=newest ? fileStamp(newest) : "";
   if(stamp) parts.push({en:"synced {TIME}", fill:{"{TIME}":stamp}});
-  if(!parts.length) return {v:"-", warn:false, parts:null};
+  if(!parts.length) return {v:"-", warn:false, parts:null, quiet:true};
   return {v:"", warn:warn, parts:parts};
 }
 function mtHealthTeam(){ return mtTeamLine(teamLeads()); }
 function mtHealthStart(){
   const crash=!!(eHost() && eHost().recovering);
-  return {v:crash ? "after a crash" : "ordinary", warn:crash};
+  return crash ? {v:"after a crash", warn:true} : {quiet:true};
 }
 function mtHealthCrash(){
   const l=themeTrace().filter(x=>x[1]==="lost").pop();
-  if(!l) return {v:"none recorded"};
+  if(!l) return {quiet:true};
   const when=fileStamp(l[4]||l[0]);
   const why=l[2]!=null ? String(l[2]) : "";
   const exit=l[3]!=null ? " ("+l[3]+")" : "";
@@ -397,6 +395,7 @@ function mtHealthTiles(plant){
     try{
       const src=(plant && typeof plant[id]==="function") ? plant[id] : ()=>mtHealthRead(id);
       const got=src();
+      if(got && typeof got==="object" && got.quiet===true) return null; /* plant:health-quiet */
       if(got && typeof got==="object"){
         v=(got.v!=null && got.v!=="") ? String(got.v) : (got.parts ? "" : "-");
         warn=!!got.warn;
@@ -410,7 +409,7 @@ function mtHealthTiles(plant){
       v="unavailable"; warn=true; parts=null;
     }
     return {id:id, v:v, warn:warn, parts:parts};
-  });
+  }).filter(Boolean);
 }
 /* Rows as even as possible, the longer first, each filling six tracks: a row of three spans 2 each, a row of two 3, a row of one 6. */
 function mtHealthSpans(n){
@@ -515,7 +514,6 @@ function wireMaintenanceActions(root){
   const cp = $q("#mtCopy"); if(cp) cp.onclick=()=>copy(mtReportText(),"Report copied");  /* plant:mt-copy-wired */
 }
 
-const MT_MOVED="Reset defaults is its own page in Settings, and Clear local changes is in the Library, under Catalog & data.";
 let mtOn="health";
 /* Built when asked, so each name and lede is a literal t() call the strings legs count and the
    desk's language reaches. */
@@ -659,8 +657,6 @@ function mtShellHtml(){
     +'<p class="lede" id="mtLede" data-i18n-skip>'+esc(page.key==="health"?"":(mtLede()[page.key]||""))+'</p>'
     +mtMaintBody()
     +mtResetRow()
-    +'<p class="mt-moved sx-note" id="mtMoved">'+esc(t(MT_MOVED))
-    +' <button type="button" class="btn" id="mtOpenData">'+esc(t("Open Reset defaults"))+'</button></p>'
     +'</div></div></div>';
 }
 function wireMtShell(root){
@@ -683,8 +679,6 @@ function wireMtShell(root){
     hugDottedGround(root);
   };
   buttons.forEach(b=>{ b.onclick=()=>show(b.getAttribute("data-mt")); });
-  const data=root.querySelector("#mtOpenData");
-  if(data) data.onclick=()=>{ if(typeof hooks.openSettings==="function") hooks.openSettings("reset"); };
   const reset=root.querySelector("#mtReset");
   if(reset) reset.onclick=()=>openResetConfirm();
 }

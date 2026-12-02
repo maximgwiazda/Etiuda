@@ -551,7 +551,7 @@ const t0 = Date.now();
       blank: vals.filter(v => v === "-").length,
       present: ["mtCopy"].filter(id => !!document.getElementById(id)),
       gone: ["mtShortcuts", "mtClear"].filter(id => !!document.getElementById(id)),
-      moved: !!document.getElementById("mtMoved") };
+      moved: !document.getElementById("mtMoved") };
   });
   /* Floors rather than the measured 7 and 38: a reading added on purpose must not fail a run,
      and a section or a whole block of readings going missing must. */
@@ -561,7 +561,7 @@ const t0 = Date.now();
   check(mt.open && mt.unavailable === 0,
     "every maintenance reading answered: " + mt.unavailable + " unavailable, " + mt.blank + " blank");
   check(mt.present.join(",") === "mtCopy" && mt.gone.length === 0 && mt.moved,
-    "the panel's copy is wired, and Reset and Clear local memory are named as moved: "
+    "the panel's copy is wired, and nothing in it points to where Reset and Clear local memory went: "
     + JSON.stringify({ present: mt.present, gone: mt.gone, moved: mt.moved }));
   /* At 1280 x 880 the panel still fits on one screen: the screen host's scroll height against
      its client height. At 959 x 586, which is a 1438 x 879 window
