@@ -1903,7 +1903,7 @@ function attacks() {
     e2eDesk("S2-e2e-answer", "catalog-answer.ec"),
     e2eDesk("S2-e2e-stats", "stats.estat"),
     e2eDesk("S2-e2e-edit", "edit.ec"),
-    ["S3-burn", "the bound hello is served the wrap until the upload, a second token hello is spent, and another key's signature on that id is refused", function (create) {
+    ["S3-burn", "the bound hello is refused /wrap before admission, the stored wrap is deleted on upload, a second token hello is spent, and another key's signature on that id is refused", function (create) {
       const t = create();
       const w = world(t);
       if (!w) return false;
@@ -1920,11 +1920,7 @@ function attacks() {
       const again = helloAs(t, w.relayTeamId, joiner);
       if (!again.ok) return false;
       served.push(t.fetchWrap({ relayTeamId: w.relayTeamId, session: again.session }));
-      served.push(t.fetchWrap({ relayTeamId: w.relayTeamId, session: again.session }));
-      if (served.length !== 3) return false;
-      for (let i = 0; i < served.length; i++) {
-        if (!served[i] || served[i].ok !== true || !served[i].wrap || served[i].wrap.ct !== wrap.ct) return false;
-      }
+      if (!served.every(r => refused(r, "not-enrolled") && r.wrap == null)) return false;
       const otherKey = wire.generateDeskKey();
       const forgedCh = t.challenge({ relayTeamId: w.relayTeamId });
       const forgedMsg = t.helloMessage(w.relayTeamId, forgedCh.nonce, joiner.keyId);
@@ -1947,7 +1943,7 @@ function attacks() {
       const seen = t.inspect({ relayTeamId: w.relayTeamId, id: joined.id });
       return wrapGone(after) && !!seen && !hasText(seen, wrap.ct);
     }, true],
-    ["S3-unbound", "an unbound hello, a bad signature and a key that is not its pub's id are refused unspent, and a later bound hello is served", function (create) {
+    ["S3-unbound", "an unbound hello, a bad signature and a key that is not its pub's id are refused unspent, and a later bound hello opens while /wrap stays refused", function (create) {
       const t = create();
       const w = world(t);
       if (!w) return false;
@@ -1990,9 +1986,9 @@ function attacks() {
       const bound = bindHello(t, w.relayTeamId, inv, joiner);
       if (!bound.ok) return false;
       const served = t.fetchWrap({ relayTeamId: w.relayTeamId, session: bound.session });
-      return !!served && served.ok === true && served.wrap && served.wrap.ct === wrap.ct;
+      return refused(served, "not-enrolled") && served.wrap == null;
     }, true],
-    ["S3-wrap-session", "only the bound session is served the wrap, and only the lead is told the states", function (create) {
+    ["S3-wrap-session", "no unenrolled session is served the wrap or team list, and only the lead is told the states", function (create) {
       const t = create();
       const w = world(t);
       if (!w) return false;
@@ -2009,17 +2005,13 @@ function attacks() {
       const own = t.fetchWrap({ relayTeamId: w.relayTeamId, session: hello.session });
       const leadWrap = t.fetchWrap({ relayTeamId: w.relayTeamId, session: lead.session });
       const deskWrap = t.fetchWrap({ relayTeamId: w.relayTeamId, session: desk.session });
-      if (!own || own.ok !== true || !own.wrap || own.wrap.ct !== wrap.ct) return false;
+      if (!refused(own, "not-enrolled") || own.wrap != null) return false;
       if (!refused(leadWrap, "not-enrolled") || leadWrap.wrap != null) return false;
       if (!refused(deskWrap, "not-enrolled") || deskWrap.wrap != null) return false;
       const listed = t.list({ relayTeamId: w.relayTeamId, session: hello.session });
-      if (!listed.ok || listed.ids.indexOf(invitationId) >= 0) return false;
+      if (!refused(listed, "not-enrolled")) return false;
       const byId = t.fetch({ relayTeamId: w.relayTeamId, session: hello.session, id: invitationId });
       if (!refused(byId, "missing") && !refused(byId, "bad-signature")) return false;
-      for (let i = 0; i < listed.ids.length; i++) {
-        const row = t.fetch({ relayTeamId: w.relayTeamId, session: hello.session, id: listed.ids[i] });
-        if (hasText(row, wrap.ct)) return false;
-      }
       const states = t.inviteStates({ relayTeamId: w.relayTeamId, session: lead.session });
       const inviteStates = t.inviteStates({ relayTeamId: w.relayTeamId, session: hello.session });
       const deskStates = t.inviteStates({ relayTeamId: w.relayTeamId, session: desk.session });
@@ -2030,6 +2022,8 @@ function attacks() {
       const t = create();
       const w = world(t);
       if (!w) return false;
+      const marker = upload(w, seal(w, w.lead, "field-guide.ec", 1, { body: "field-guide" }));
+      if (!marker.ok) return false;
       const fit = sizedWrap(1024);
       const over = sizedWrap(1025);
       const kept = t.invite({ relayTeamId: w.relayTeamId, invitationId: wire.randomId(), wrap: fit });
@@ -2038,8 +2032,9 @@ function attacks() {
       const hello = bindHello(t, w.relayTeamId, kept, joiner);
       if (!hello.ok) return false;
       const served = t.fetchWrap({ relayTeamId: w.relayTeamId, session: hello.session });
-      if (!served || served.ok !== true || !served.wrap || served.wrap.ct !== fit.ct) return false;
-      if (Buffer.byteLength(wire.canon(served.wrap), "utf8") !== 1024) return false;
+      if (!refused(served, "not-enrolled")) return false;
+      const seen = t.inspect({ relayTeamId: w.relayTeamId, id: marker.id });
+      if (!seen || !hasText(seen, fit.ct) || Buffer.byteLength(wire.canon(fit), "utf8") !== 1024) return false;
       const rejected = t.invite({ relayTeamId: w.relayTeamId, invitationId: wire.randomId(), wrap: over });
       return refused(rejected, "blob-size");
     }, true],
@@ -2047,6 +2042,8 @@ function attacks() {
       const t = create();
       const w = world(t);
       if (!w) return false;
+      const marker = upload(w, seal(w, w.lead, "field-guide.ec", 1, { body: "field-guide" }));
+      if (!marker.ok) return false;
       const secret = crypto.randomBytes(16);
       const invitationId = wire.randomId();
       const wrap = sealInviteWrap(secret, w.relayTeamId, w.teamId, invitationId, 1, w.teamKey);
@@ -2055,8 +2052,8 @@ function attacks() {
       const joiner = wire.generateDeskKey();
       const hello = bindHello(t, w.relayTeamId, inv, joiner);
       if (!hello.ok) return false;
-      const before = t.fetchWrap({ relayTeamId: w.relayTeamId, session: hello.session });
-      if (!before || before.ok !== true || !before.wrap || before.wrap.ct !== wrap.ct) return false;
+      const before = t.inspect({ relayTeamId: w.relayTeamId, id: marker.id });
+      if (!before || !hasText(before, wrap.ct)) return false;
       const other = sealInviteWrap(secret, w.relayTeamId, w.teamId, invitationId, 1, wire.teamKey());
       const unsigned = t.reseal({
         relayTeamId: w.relayTeamId, signed: false, drop: [], wraps: [{ id: invitationId, wrap: other }],
@@ -2073,10 +2070,10 @@ function attacks() {
       });
       if (!refused(unsigned, "bad-signature") || !refused(wrongKey, "bad-signature")) return false;
       if (!refused(bare, "bad-signature") || !refused(fresh, "bad-signature")) return false;
-      const after = t.fetchWrap({ relayTeamId: w.relayTeamId, session: hello.session });
-      return !!after && after.ok === true && after.wrap && after.wrap.ct === wrap.ct;
+      const after = t.inspect({ relayTeamId: w.relayTeamId, id: marker.id });
+      return !!after && hasText(after, wrap.ct) && !hasText(after, other.ct);
     }, true],
-    ["S3-wrap-moved", "a wrap moved to another id, team, relay team or epoch does not open, and the real one opens a catalog", function (create) {
+    ["S3-wrap-moved", "a wrap moved to another id, team, relay team or epoch does not open, and the real one opens a catalog once enrolled", function (create) {
       const t = create();
       const w = world(t);
       if (!w) return false;
@@ -2091,18 +2088,20 @@ function attacks() {
       const hello = bindHello(t, w.relayTeamId, inv, joiner);
       if (!hello.ok) return false;
       const served = t.fetchWrap({ relayTeamId: w.relayTeamId, session: hello.session });
-      if (!served || served.ok !== true || !served.wrap || served.wrap.ct !== wrap.ct) return false;
+      if (!refused(served, "not-enrolled")) return false;
+      const deskSession = helloAs(t, w.relayTeamId, w.desk);
+      if (!deskSession.ok) return false;
       const opened = t.openWrap({
         secret: secret, relayTeamId: w.relayTeamId, teamId: w.teamId, invitationId: invitationId,
-        wrap: served.wrap, teamDoc: w.teamDoc,
+        wrap: wrap, teamDoc: w.teamDoc,
       });
-      if (!opened || opened.ok !== true || openCatalog(t, w, hello.session, published.id, opened.key) !== "field-guide") return false;
-      const args = { secret: secret, relayTeamId: w.relayTeamId, teamId: w.teamId, invitationId: invitationId, wrap: served.wrap, teamDoc: w.teamDoc };
+      if (!opened || opened.ok !== true || openCatalog(t, w, deskSession.session, published.id, opened.key) !== "field-guide") return false;
+      const args = { secret: secret, relayTeamId: w.relayTeamId, teamId: w.teamId, invitationId: invitationId, wrap: wrap, teamDoc: w.teamDoc };
       const movedId = t.openWrap(Object.assign({}, args, { invitationId: wire.randomId() }));
       const movedTeam = t.openWrap(Object.assign({}, args, { teamId: "t-other-team" }));
       const movedRelay = t.openWrap(Object.assign({}, args, { relayTeamId: wire.randomId() }));
       const movedEpoch = t.openWrap(Object.assign({}, args, {
-        wrap: Object.assign({}, served.wrap, { epoch: 2 }),
+        wrap: Object.assign({}, wrap, { epoch: 2 }),
         teamDoc: Object.assign({}, w.teamDoc, { epoch: 2 }),
       }));
       return refused(movedId, "bad-signature") && refused(movedTeam, "bad-signature")
@@ -2124,17 +2123,16 @@ function attacks() {
       const hello = bindHello(t, w.relayTeamId, inv, joiner);
       if (!hello.ok) return false;
       const served = t.fetchWrap({ relayTeamId: w.relayTeamId, session: hello.session });
-      if (!served || served.ok !== true || !served.wrap || typeof served.wrap.ct !== "string" || served.wrap.ct.length < 32) return false;
+      if (!refused(served, "not-enrolled")) return false;
       const opened = t.openWrap({
         secret: secret, relayTeamId: w.relayTeamId, teamId: w.teamId, invitationId: invitationId,
-        wrap: served.wrap, teamDoc: w.teamDoc,
+        wrap: { epoch: wrap.epoch, ct: wrap.ct }, teamDoc: w.teamDoc,
       });
       if (!opened || opened.ok !== true || !opened.key || !opened.key.equals(w.teamKey)) return false;
-      if (leaksKey(served, w.teamKey) || leaksKey(served.wrap, w.teamKey)) return false;
       const seen = t.inspect({ relayTeamId: w.relayTeamId, id: published.id });
-      return !!seen && !leaksKey(seen, w.teamKey) && hasText(seen, served.wrap.ct);
+      return !!seen && !leaksKey(seen, w.teamKey) && hasText(seen, wrap.ct);
     }, true],
-    ["S3-epoch", "a wrap from another epoch is refused, and the honest wrap reads a catalog with no later lead call", function (create) {
+    ["S3-epoch", "a wrap from another epoch is refused, and the honest wrap reads a catalog once enrolled", function (create) {
       const t = create();
       const w = world(t);
       if (!w) return false;
@@ -2149,12 +2147,14 @@ function attacks() {
       const hello = bindHello(t, w.relayTeamId, inv, joiner);
       if (!hello.ok) return false;
       const served = t.fetchWrap({ relayTeamId: w.relayTeamId, session: hello.session });
-      if (!served || served.ok !== true) return false;
+      if (!refused(served, "not-enrolled")) return false;
+      const deskSession = helloAs(t, w.relayTeamId, w.desk);
+      if (!deskSession.ok) return false;
       const opened = t.openWrap({
         secret: secret, relayTeamId: w.relayTeamId, teamId: w.teamId, invitationId: invitationId,
-        wrap: served.wrap, teamDoc: w.teamDoc,
+        wrap: wrap, teamDoc: w.teamDoc,
       });
-      if (!opened || opened.ok !== true || openCatalog(t, w, hello.session, published.id, opened.key) !== "field-guide") return false;
+      if (!opened || opened.ok !== true || openCatalog(t, w, deskSession.session, published.id, opened.key) !== "field-guide") return false;
       const bad = sealInviteWrap(secret, w.relayTeamId, w.teamId, invitationId, 2, w.teamKey);
       const wrong = t.openWrap({
         secret: secret, relayTeamId: w.relayTeamId, teamId: w.teamId, invitationId: invitationId,
@@ -2162,7 +2162,7 @@ function attacks() {
       });
       return refused(wrong, "epoch");
     }, true],
-    ["S3-reseal", "after a move a welcome invitation is served only the new wrap, and a dropped one gets nothing", function (create) {
+    ["S3-reseal", "after a move a welcome invitation keeps only the new wrap, /wrap stays refused before admission, and a dropped one gets nothing", function (create) {
       const t = create();
       const w = world(t);
       if (!w) return false;
@@ -2181,9 +2181,8 @@ function attacks() {
       const hello = bindHello(t, w.relayTeamId, opened, joiner);
       if (!hello.ok) return false;
       const before = t.fetchWrap({ relayTeamId: w.relayTeamId, session: hello.session });
-      if (!before || before.ok !== true || before.wrap.ct !== oldOpened.ct) return false;
+      if (!refused(before, "not-enrolled")) return false;
       const nextKey = wire.teamKey();
-      const epochDoc = teamRev(w, 1, { epoch: 2 });
       const published = upload(w, seal(w, w.lead, "field-guide.ec", 1, { body: "field-guide", epoch: 2, teamKey: nextKey }));
       if (!published.ok) return false;
       const newOpened = sealInviteWrap(secret, w.relayTeamId, w.teamId, openedId, 2, nextKey);
@@ -2200,21 +2199,11 @@ function attacks() {
       });
       if (!moved || moved.ok !== true) return false;
       const after = t.fetchWrap({ relayTeamId: w.relayTeamId, session: hello.session });
-      if (!after || after.ok !== true || after.wrap.ct !== newOpened.ct) return false;
-      const openedKey = t.openWrap({
-        secret: secret, relayTeamId: w.relayTeamId, teamId: w.teamId, invitationId: openedId,
-        wrap: after.wrap, teamDoc: epochDoc,
-      });
-      if (!openedKey || openedKey.ok !== true || openCatalog(t, w, hello.session, published.id, openedKey.key) !== "field-guide") return false;
+      if (!refused(after, "not-enrolled")) return false;
       const helloQuiet = bindHello(t, w.relayTeamId, quiet, wire.generateDeskKey());
       if (!helloQuiet.ok) return false;
       const quietServed = t.fetchWrap({ relayTeamId: w.relayTeamId, session: helloQuiet.session });
-      if (!quietServed || quietServed.ok !== true || quietServed.wrap.ct !== newQuiet.ct) return false;
-      const quietKey = t.openWrap({
-        secret: secret, relayTeamId: w.relayTeamId, teamId: w.teamId, invitationId: quietId,
-        wrap: quietServed.wrap, teamDoc: epochDoc,
-      });
-      if (!quietKey || quietKey.ok !== true || openCatalog(t, w, helloQuiet.session, published.id, quietKey.key) !== "field-guide") return false;
+      if (!refused(quietServed, "not-enrolled")) return false;
       const helloDrop = bindHello(t, w.relayTeamId, dropped, wire.generateDeskKey());
       if (helloDrop.ok === true) return false;
       const seen = t.inspect({ relayTeamId: w.relayTeamId, id: published.id });
@@ -2239,7 +2228,7 @@ function attacks() {
       const hello = bindHello(t, w.relayTeamId, used, joiner);
       if (!hello.ok) return false;
       const before = t.fetchWrap({ relayTeamId: w.relayTeamId, session: hello.session });
-      if (!before || before.ok !== true || before.wrap.ct !== usedWrap.ct) return false;
+      if (!refused(before, "not-enrolled")) return false;
       const answer = t.drop({ relayTeamId: w.relayTeamId, ids: [usedId, unusedId] });
       if (!answer || answer.ok !== true || !Array.isArray(answer.used) || answer.used.length !== 1 || answer.used[0] !== usedId) return false;
       if (answer.used.indexOf(unusedId) >= 0) return false;
@@ -2247,7 +2236,7 @@ function attacks() {
       const seen = t.inspect({ relayTeamId: w.relayTeamId, id: marker.id });
       return wrapGone(after) && !!seen && !hasText(seen, usedWrap.ct) && !hasText(seen, unusedWrap.ct);
     }, true],
-    ["S3-lapse", "a hello on day 6 is served, a first hello on day 8 is refused unspent, and the bound re-fetch is served", function (create) {
+    ["S3-lapse", "a hello on day 6 opens, a first hello on day 8 is refused unspent, and the bound resume opens while /wrap stays refused", function (create) {
       const t = create();
       const w = world(t);
       if (!w) return false;
@@ -2265,7 +2254,7 @@ function attacks() {
       const hello = bindHello(t, w.relayTeamId, early, joiner);
       if (!hello.ok) return false;
       const firstServe = t.fetchWrap({ relayTeamId: w.relayTeamId, session: hello.session });
-      if (!firstServe || firstServe.ok !== true || firstServe.wrap.ct !== earlyWrap.ct) return false;
+      if (!refused(firstServe, "not-enrolled")) return false;
       t.advance(2 * DAY);
       const lapsed = bindHello(t, w.relayTeamId, late, wire.generateDeskKey());
       if (!refused(lapsed, "invite-ended")) return false;
@@ -2274,7 +2263,7 @@ function attacks() {
       const resumed = helloAs(t, w.relayTeamId, joiner);
       if (!resumed.ok) return false;
       const served = t.fetchWrap({ relayTeamId: w.relayTeamId, session: resumed.session });
-      return !!served && served.ok === true && served.wrap && served.wrap.ct === earlyWrap.ct;
+      return refused(served, "not-enrolled");
     }, true],
     ["S3-read-on", "after the upload the bound key reads only its answer, which is missing until the lead writes it, and a second upload is refused", function (create) {
       const t = create();
