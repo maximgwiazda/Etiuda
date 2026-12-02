@@ -96,7 +96,9 @@ async function call(R, method, p, o) {
 
 const refused = (r, reason) => !!r && r.status >= 400 && r.status < 500 && !!r.json && r.json.error === reason
   && r.json.said === B.REASONS[reason]
-  && (Object.keys(r.json).sort().join() === "error,said" || (reason === "replay-counter" && typeof r.json.floor === "number" && Object.keys(r.json).sort().join() === "error,floor,said"))
+  && (Object.keys(r.json).sort().join() === "error,said"
+    || (reason === "replay-counter" && typeof r.json.floor === "number" && Object.keys(r.json).sort().join() === "error,floor,said")
+    || (reason === "withdrawn" && Array.isArray(r.json.desks) && Object.keys(r.json).sort().join() === "desks,error,said"))
   && !r.meta && !r.socket;
 
 /* The relay's env with the test root its team objects accept a grant under, and a create's body carrying a grant of that root. */
