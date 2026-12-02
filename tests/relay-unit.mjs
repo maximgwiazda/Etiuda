@@ -8038,8 +8038,8 @@ async function main() {
        A token hello naming a lead key not the team's added one more, lead-other (403): its reason word and its STATUS row. Its words then
        became the copywriter's, true after a lead handover too. A person's store listing its computers itself moved it: the enrol and leave routes, their byte
        forms, and two refusals, taken-off and capped (403), each with its reason word and its STATUS row. The words of three refusals, invite-ended, swept-other-lead and lead-other,
-       name the team leader, and moved it again. */
-    const WIRE_SHA = "eb4b8b1875848bcf17e5f08ca1439a81c31c9f9802d0d5d16fbe409c6abd99d3";
+       name the team leader, and moved it again. Adding optional dropDoor to invitesBytes moved it for separate door-request drops. */
+    const WIRE_SHA = "304c6f64c643f875488c611f25c574903a263fba21580111fdbe2668f0afbb0f";
     check(sha(wire) === WIRE_SHA && forms.length > 200,
       "1013w the relay's wire is as it was: its routes, methods, refusals and their words, socket closes and signed byte forms digest to "
       + WIRE_SHA.slice(0, 12) + ": " + sha(wire).slice(0, 12));
