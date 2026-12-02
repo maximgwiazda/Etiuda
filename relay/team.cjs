@@ -409,6 +409,8 @@ function teamObject(deps) {
     try { body = JSON.parse(bytes.toString("utf8")); } catch { body = null; }
     if (what === "teams") {
       const made = c.create(body && typeof body.rt === "string" ? body.rt : "", body);
+      if (made.ok) closeWhere(a => !!a.key && !c.sessionByHash(a.ses).ok, "no-hello"); /* plant:freed-sockets-create */
+      if (made.ok) closeWhere(a => !a.key && !!a.inv && !c.sessionByHash(a.ses).ok, "no-hello"); /* plant:freed-invite-sockets-create */
       if (made.ok) await arm(); /* plant:arm-create */
       return answer(made, r => ({ rt: r.rt }));
     }
@@ -424,6 +426,8 @@ function teamObject(deps) {
       const moved = c.lead(rt, body);
       if (moved.ok) {
         closeWhere(a => a.key === moved.oldLead, "handed-over"); /* plant:lead-sockets-drop */
+        closeWhere(a => !!a.key && !c.sessionByHash(a.ses).ok, "no-hello"); /* plant:freed-sockets-lead */
+        closeWhere(a => !a.key && !!a.inv && !c.sessionByHash(a.ses).ok, "no-hello"); /* plant:freed-invite-sockets-lead */
         await arm();
         return reply(200, { ok: true, lead: moved.lead, lapse: moved.lapse }, { "etiuda-old-lead": moved.oldLeadPub });
       }
