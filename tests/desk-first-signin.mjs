@@ -523,7 +523,7 @@ try {
         noSkip: !skip && !(scr && scr.innerText.includes("Not now"))
       };
     });
-    check(refused.txt.includes("The sign-in service could not be reached, so nothing changed.") && refused.hasAct && refused.noTry && refused.noSkip,
+    check(refused.txt.includes("Cannot reach the sign-in service.") && refused.hasAct && refused.noTry && refused.noSkip,
       "fs3e the service not reached says so above both providers' buttons, shown and enabled, with no Try again and no Not now (was: panel message with Try again and no Not now)");
 
     /* was: a press on Try again; the provider buttons are the retry and already stand. */

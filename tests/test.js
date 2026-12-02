@@ -2185,14 +2185,14 @@ function deskMarkExported() {
 /* The published mark: a field on the catalog, a bubble that names which case it is and points
    the way to that catalog, and a sample stamp that still shows and clears exactly as it did. */
 function deskMarkTests() {
-  const EN_EVAL_LEAD = "Evaluation copy, published without a licence.";
-  const EN_EVAL_BODY = "Everything works as usual; the team leader can replace it with an edition published under a licence.";
-  const PL_EVAL_LEAD = "Wersja do oceny, opublikowana bez licencji.";
-  const PL_EVAL_BODY = "Wszystko działa jak zwykle; lider zespołu może ją zastąpić wydaniem opublikowanym na licencji.";
-  const EN_NEWER_LEAD = "Published by a version of Studio newer than its licence covers.";
-  const EN_NEWER_BODY = "Everything works as usual; the team leader can replace it with an edition the licence covers.";
-  const PL_NEWER_LEAD = "Opublikowane przez wersję Studia nowszą niż ta, którą obejmuje licencja.";
-  const PL_NEWER_BODY = "Wszystko działa jak zwykle; lider zespołu może je zastąpić wydaniem objętym licencją.";
+  const EN_EVAL_LEAD = "Evaluation copy published without a licence.";
+  const EN_EVAL_BODY = "Ask the team leader for a licensed revision.";
+  const PL_EVAL_LEAD = "Egzemplarz próbny opublikowany bez licencji.";
+  const PL_EVAL_BODY = "Należy poprosić lidera zespołu o wersję objętą licencją.";
+  const EN_NEWER_LEAD = "Published from a Studio version its licence does not cover.";
+  const EN_NEWER_BODY = "Ask the team leader for a licensed revision.";
+  const PL_NEWER_LEAD = "Opublikowano w wersji Studia, której licencja nie obejmuje.";
+  const PL_NEWER_BODY = "Należy poprosić lidera zespołu o wersję objętą licencją.";
   const EN_EVAL = EN_EVAL_LEAD + " " + EN_EVAL_BODY;
   const PL_EVAL = PL_EVAL_LEAD + " " + PL_EVAL_BODY;
   const EN_NEWER = EN_NEWER_LEAD + " " + EN_NEWER_BODY;

@@ -596,14 +596,14 @@ CASES.managedFloorWords = async (s, set, pg, opts) => {
     try { return langMod.t(JSON.parse(m[1])); } finally { storage.lsSet("eUiLang", "en"); }
   };
   const B6 = {
-    en: { join: "This invitation waits until Etiuda can read what the organisation's IT set for this computer. Nothing is lost: it can be used again then.",
+    en: { join: "Invitation pending until organisation settings are loaded.",
       test: "Not sent: Etiuda could not yet read what the organisation's IT set for this computer.",
-      otherC: "The organisation's IT names another team leader for this computer, so nothing this team leader signs is used here. To ask about it: Service desk <4400>.",
-      otherN: "The organisation's IT names another team leader for this computer, so nothing this team leader signs is used here. The organisation's IT department can say which team this computer belongs to." },
-    pl: { join: "To zaproszenie czeka, aż Etiuda odczyta, co dział IT organizacji ustawił dla tego komputera. Nic nie zostanie utracone: można go wtedy użyć ponownie.",
+      otherC: "Your organisation has assigned this computer to a different team leader. Contact: Service desk <4400>.",
+      otherN: "Your organisation has assigned this computer to a different team leader. Contact your IT department." },
+    pl: { join: "Zaproszenie oczekuje na wczytanie ustawień organizacji.",
       test: "Nie wysłano: Etiuda nie mogła jeszcze odczytać tego, co dział IT organizacji ustawił dla tego komputera.",
-      otherC: "Dział IT organizacji wskazał dla tego komputera innego lidera zespołu, więc nic, co podpisuje lider zespołu tego zespołu, nie jest tu używane. W tej sprawie: Service desk <4400>.",
-      otherN: "Dział IT organizacji wskazał dla tego komputera innego lidera zespołu, więc nic, co podpisuje lider zespołu tego zespołu, nie jest tu używane. Dział IT organizacji może wyjaśnić, do którego zespołu należy ten komputer." },
+      otherC: "Organizacja przypisała ten komputer do innego lidera zespołu. Kontakt: Service desk <4400>.",
+      otherN: "Organizacja przypisała ten komputer do innego lidera zespołu. Należy skontaktować się z działem IT." },
   };
   for (const lang of ["en", "pl"]) {
     if (joinLine("waiting", lang) !== B6[lang].join) return false;
@@ -782,7 +782,7 @@ if (!PLANTS_OFF && S) {
     "function signinWaitingWords(){ return [\"Waiting\", \"Wait\"]; }\nfunction signinWaitingWordsUnused(){"], "waiting", "signin");
   {
     const tj = fs.readFileSync(path.join(ROOT, "src", "modules", "team-join.js"), "utf8");
-    const swap = [":joinWhy===\"waiting\"?t(\"This invitation waits until Etiuda can read what the organisation's IT set for this computer. Nothing is lost: it can be used again then.\")",
+    const swap = [":joinWhy===\"waiting\"?t(\"Invitation pending until organisation settings are loaded.\")",
       ":joinWhy===\"waiting\"?t(\"Waiting\")"];
     let red = false;
     try { red = tj.split(swap[0]).length === 2 && !(await CASES.managedFloorWords(S, undefined, undefined, { teamJoin: tj.replace(swap[0], swap[1]) })); } catch { red = false; }

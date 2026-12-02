@@ -2801,8 +2801,8 @@ CASES.orgKept = async (s, swap) => {
    and its store, no signout owed, no signin/desk sent for the new account, and the page saying the new sign-in did not finish and the
    computer stays signed in. The signout taken and the service then unreached for the new account: signed out, said as its own moment.
    Where no signout is sent (a harness start), the new account's signin/desk is the first call: unreached, the desk stays as it was. */
-const SWITCH_OUT_LINE_EN = "This computer is now signed out of the account it had. Signing in, with either account, works once the sign-in service answers, and nothing on this desk is lost meanwhile.";
-const SWITCH_OUT_LINE_PL = "Ten komputer jest teraz wylogowany z konta, którego używał. Logowanie dowolnym z tych kont będzie możliwe, gdy usługa logowania odpowie, a do tego czasu nic na tym stanowisku nie zostanie utracone.";
+const SWITCH_OUT_LINE_EN = "Signed out. Sign in once the service is available.";
+const SWITCH_OUT_LINE_PL = "Wylogowano. Zalogowanie będzie możliwe, gdy usługa stanie się dostępna.";
 const SWITCH_UNMADE_REASON_EN = "The sign-in service did not confirm the change of account.";
 const SWITCH_UNMADE_REASON_PL = "Usługa logowania nie potwierdziła zmiany konta.";
 CASES.switchUnanswered = async (s, swap) => {
@@ -5703,9 +5703,9 @@ CASES.browserDoor = async (s, swap) => {
    grace for a seat that still stands, never against a lead who freed it or withdrew its person. The service's answer to that renewal is
    its own "signin" (tests/signin-answers.json: "a renewal of a seat its lead freed"); every other answer keeps the certificate as before. */
 const FREED_EN = ["This account's seat on the team has been taken back.",
-  "A team leader can bring it back with a new invitation to this account's email address: after signing in again, it appears here with one Join. Nothing on this computer is lost meanwhile."];
+  "Ask the team leader for a new invitation to this email address, then sign in again."];
 const FREED_PL = ["Miejsce tego konta w zespole zostało odebrane.",
-  "Lider zespołu może je przywrócić nowym zaproszeniem na adres e-mail tego konta: po ponownym zalogowaniu pojawi się tutaj z jednym przyciskiem Dołącz. Do tego czasu nic na tym komputerze nie zostanie utracone."];
+  "Należy poprosić lidera zespołu o nowe zaproszenie na ten adres e-mail, a następnie zalogować się ponownie."];
 const FREED_TEAM = { on: "team", ends: NOW + 99 * DAY_MS, lead: "Ada" };
 /* The freed answer, read as the service gives it, sets the certificate and its doors aside and stamps `freed` with the desk's time, at a
    settle and at a quiet renewal alike: the desk works no more, the view says so, the file keeps the mark and no certificate, and the
@@ -6712,7 +6712,7 @@ if (!PLANTS_OFF) {
   await plantPage("dsp83", ["if(!r || r===\"signin\" || signinNoSeat(v)) return null; /* plant:told-renewal */", "return null;"], "toldRenewal");
   await plantPage("dsp83b", ["  if(r===\"signin-notassigned\") return {kind:\"renewal\", say:signinSay(\"signin-notassigned\", v), acts:[]}; /* plant:told-notassigned */\n", ""], "toldRenewal");
   await plantPage("dsp84", ["  if(FAIL_FIRST.indexOf(v.said)>=0) return {kind:\"pressed\",", "  if(false) return {kind:\"pressed\","], "toldPressed");
-  await plantPage("dsp212", ["return [t(\"The sign-in service could not be reached.\"), t(\"This computer is now signed out of the account it had. Signing in, with either account, works once the sign-in service answers, and nothing on this desk is lost meanwhile.\")]; /* plant:switch-out-words */",
+  await plantPage("dsp212", ["return [t(\"The sign-in service could not be reached.\"), t(\"Signed out. Sign in once the service is available.\")]; /* plant:switch-out-words */",
     "return [t(\"The sign-in service could not be reached.\"), \"\"];"], "switchUnanswered");
   await plantPage("dsp213", ["FAIL_FIRST.push(\"signin-switch-out\",\"signin-switch-unmade\"); /* plant:switch-unmade-first */",
     "FAIL_FIRST.push(\"signin-switch-out\");"], "switchUnanswered");
