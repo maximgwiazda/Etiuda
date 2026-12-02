@@ -4461,13 +4461,13 @@ if (deskOn()) try {
         const kept = await cancelScene(mainNow, "h35keep", { wrap: true });
         const relay = kept.after && kept.after.teamJoin && kept.after.teamJoin.invite && kept.after.teamJoin.invite.relay;
         const keyKept = !!(kept.after && kept.after.teamKeys && kept.after.teamKeys[kept.team]);
-        const staying = kept.here !== null && kept.stopped === false && keyKept && !!(relay && relay.withdrawn === true);
+        const staying = kept.here !== null && kept.stopped === false && !keyKept && !!(relay && relay.withdrawn === true);
         check(kept.pre && staying,
-          "993f cancelling a join the relay has already accepted withdraws the request and keeps the key the invitation gave: "
+          "993f cancelling a join the relay has already accepted withdraws the request, keeps the mirror and channel, and opens no key before admission: "
           + (kept.pre ? "the copy had landed" : "the copy had not")
           + ", relayHere " + (kept.here === null ? "null" : "answers")
           + ", channel " + (kept.stopped ? "stopped" : "running")
-          + ", key " + (keyKept ? "kept" : "gone")
+          + ", key " + (keyKept ? "kept" : "absent")
           + ", withdrawn " + (relay && relay.withdrawn === true ? "yes" : "no"));
       } catch (e) {
         check(false, "993f threw: " + (e && e.stack ? e.stack : e));
@@ -4533,7 +4533,7 @@ if (deskOn()) try {
         const asked = path.join(studioMirror, "desks", me.id, "join.json");
         const both = async () => { const ch = D.api.relayRun(); if (ch) { ch.kick(); await ch.idle(); } await studio.kick(); await studio.idle(); };
         const envNow = () => { try { return D.envelope(); } catch { return {}; } };
-        const first = await until(async () => { await both(); const e = envNow(); return fs.existsSync(asked) && !!(e.teamKeys && e.teamKeys[team]); }, 30000);
+        const first = await until(async () => { await both(); return fs.existsSync(asked); }, 30000);
         /* The lead moves the team to a new key while the request waits, as a removal or a cancelled invitation does. */
         let moved = 1;
         if (opt.move) {
@@ -4596,7 +4596,7 @@ if (deskOn()) try {
         const e1 = envNow();
         const enrolledEarly = !!R.stores.get(rt).get("dev:" + me.id);
         const kept = !!(e1.teamJoin && e1.teamJoin.invite && e1.teamJoin.invite.relay && e1.teamJoin.invite.relay.withdrawn === true
-          && e1.teamKeys && e1.teamKeys[team]);
+          && !(e1.teamKeys && e1.teamKeys[team]));
         await D.ask("etiuda:team-join", "ask", "", "Desk North");
         const back = await until(async () => { await both(); return fs.existsSync(asked); }, cap);
         const yes2 = await enrolDesk(rt, 2, row);
@@ -4975,7 +4975,7 @@ if (deskOn()) try {
             return { view, joined: !!(view && view.joined && view.joined.team === team), unkept: j.unkept === true,
               withdrawing: j.withdrawing === true, withdrawn: j.withdrawn === true, enrolled: !!(ch && ch.enrolled()), marked: relay.unkept === true };
           };
-          const first = await until(async () => { await both(); const e = envNow(); return fs.existsSync(asked) && !!(e.teamKeys && e.teamKeys[team]); }, 30000);
+          const first = await until(async () => { await both(); return fs.existsSync(asked); }, 30000);
           const ch0 = D.api.relayRun();
           const heldInvite = !!(ch0 && ch0.online() && !ch0.enrolled());
           seen.armed = true;
