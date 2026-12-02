@@ -11,7 +11,7 @@
  *      row is All settings and no section row is chosen
  *   s3 on the one page every row is as wide as its column, within 2 px
  *   s4 Appearance opened alone keeps its rows on the left, between 440 px and half the page,
- *      with As the desk will look on the right; Notifications holds its master row and its one team row under its heading at 2000
+ *      with As the desk will look on the right; Notifications' rows sit side by side at 2000
  *   s5 the picture's ground follows Dark, its blur follows Blur effects, its cards follow
  *      Columns, and it takes no click and no Tab stop
  *   s6 a section heading opens that section; the crumb (All settings, absent on the one page) and All settings return; Escape returns
@@ -244,10 +244,9 @@ try {
     const h2 = (box.querySelector("h2") || {}).textContent || "";
     return { ok: side >= 1 && h2.trim() === "Notifications", side, n: rows.length, h2: h2.trim() };
   });
-  /* MOVED: the Notifications clause read "and Notifications' rows sit side by side at 2000", true of the group's two rows. The edition's switch is gone,
-     the group holds one row beside the master's row in the group above, and no two rows share a line now; the clause reads the page's heading and its two rows. */
-  const s4notes = s4gen && s4gen.h2 === "Notifications" && s4gen.n === 2;
-  check(s4app && s4app.ok && s4notes, "s4 Appearance keeps its rows on the left between 440 px and half the page, with As the desk will look beside them, and Notifications holds its master row and its one team row under its heading at 2000", { appearance: s4app, notifications: s4gen });
+  /* The Notifications clause is as it was: its two rows, the master's and the team's, sit side by side at 2000. In between it read the heading and the
+     two rows, while the team's row stood alone under "Tell me when" and no two rows shared a line; folding that row into the group above put it back. */
+  check(s4app && s4app.ok && s4gen && s4gen.ok, "s4 Appearance keeps its rows on the left between 440 px and half the page, with As the desk will look beside them, and Notifications' rows sit side by side at 2000", { appearance: s4app, notifications: s4gen });
 
   /* s5. The picture follows the settings and takes no click or Tab. */
   await page.evaluate(() => openSettings("appearance"));

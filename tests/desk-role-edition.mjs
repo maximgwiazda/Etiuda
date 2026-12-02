@@ -10,7 +10,7 @@
  * ntr2  the same from a screen tab in front (the + pressed on Maintenance), and from a screen turned into cards by typing
  * ntr3  a catalog with exactly one role: every tab has it, the first, a new one and a cleared one, and the drum shows it
  * ntr4  with several roles and none ever chosen, a new tab has none, and a reply naming the role is refused as it was
- * ntr5  a role alone is not work where it is the catalog's one role (closing all tabs keeps nothing); a chosen one is
+ * ntr5  a role alone is not work, inherited, chosen or the catalog's one: closing the window asks nothing and closing all tabs keeps nothing; a name typed is work
  * ntr6  a tab session written with no role is read back with the one role of a catalog that has one
  * ntr7  the + button's title is the name and its key, and no list of what a new tab clears
  *
@@ -253,17 +253,25 @@ if (want("ntr4")) { EXPECTED += 1; await ntr4(); }
 
 /* ---- ntr5 ----------------------------------------------------------------------------------------------------------------------- */
 async function ntr5() {
-  start(ONE, [["t-a", "", ""], ["t-b", "", ""]], "t-a");
-  const before = T.closedTabCount();
-  T.closeAllTabs();
-  const oneRole = T.closedTabCount() - before;
+  const kept = (roles, list) => {
+    start(roles, list, list[0][0]);
+    const before = T.closedTabCount();
+    T.closeAllTabs();
+    return T.closedTabCount() - before;
+  };
+  const asked = (roles, list) => { start(roles, list, list[0][0]); let said = ""; try { T.askClose((a) => { said = a; }); } catch (e) { said = "asked"; } return said; };
+  const oneRole = kept(ONE, [["t-a", "", ""], ["t-b", "", ""]]);
+  const chosen = kept(SEVERAL, [["t-a", "", "Anna"]]);
   start(SEVERAL, [["t-a", "", "Anna"]], "t-a");
-  const before2 = T.closedTabCount();
-  T.closeAllTabs();
-  const chosen = T.closedTabCount() - before2;
-  check(oneRole === 0 && chosen === 1,
-    "ntr5 closing every tab keeps nothing to reopen where each holds only the catalog's one role, and keeps the tab where the person chose a role among several: kept " + oneRole + " and " + chosen,
-    { oneRole, chosen });
+  T.addTab();
+  const inherited = { who: front().who, kept: (() => { const b = T.closedTabCount(); T.closeAllTabs(); return T.closedTabCount() - b; })() };
+  const closing = { one: asked(ONE, [["t-a", "", ""]]), several: asked(SEVERAL, [["t-a", "", "Bartek"], ["t-b", "", "Bartek"]]) };
+  const named = kept(SEVERAL, [["t-a", "Ola", "Anna"]]);
+  start(SEVERAL, [["t-a", "", "Anna"]], "t-a");
+  const escLadder = T.escCloseAllTabsStep();
+  check(escLadder === false && oneRole === 0 && chosen === 0 && inherited.who === "Anna" && inherited.kept === 0 && closing.one === "none" && closing.several === "none" && named === 1,
+    "ntr5 a role alone is not work, the catalog's one, a chosen one or one a new tab inherited: closing the window asks nothing, Escape's wipe rung does not arm and closing every tab keeps nothing; a customer's name still keeps the tab",
+    { oneRole, chosen, inherited, closing, named, escLadder });
 }
 if (want("ntr5")) { EXPECTED += 1; await ntr5(); }
 
@@ -299,7 +307,7 @@ const PLANTS = [
     line: "    who:\"\"," },
   { name: "sole-role-only", leg: "ntr4", rel: "src/modules/role-drum.js",
     line: "function soleRole(){ const w=whoOptions(); return w.length ? String(w[0]) : \"\"; }" },
-  { name: "sole-role-not-work", leg: "ntr5", rel: "src/modules/tabs.js",
+  { name: "role-not-work", leg: "ntr5", rel: "src/modules/tabs.js",
     line: "    || String(tb.who||\"\").trim() || String(tb.intentText||\"\").trim()" },
   { name: "sole-role-restore", leg: "ntr6", rel: "src/modules/tabs.js",
     line: "      /* lifted */" },
