@@ -5352,6 +5352,10 @@ function shippedFlagTests() {
     /\.ec-row \.ec-act \.ic\{width:var\(--ec-glyph\);height:var\(--ec-glyph\)\}/].map(re => re.test(sheet));
   eq("a Library row's glyphs, the loaded mark, the key and Load or Eject, share one size above a toolbar icon's 15px",
     [+glyph > 15, sized], [true, [true, true, true]]);
+  /* Every question bubble and the signature's bubble close on their text and balance its lines (a dress that sets --bub-fit to 1 and text-wrap: balance). */
+  const askRule = /\.bub-ask\{[^}]*--bub-fit:1[^}]*width:fit-content/.test(sheet), askBalance = /\.bub-ask p\{[^}]*text-wrap:balance/.test(sheet);
+  const sigRule = /\.ec-key-bub\{[^}]*--bub-fit:1;text-wrap:balance/.test(sheet);
+  eq("the desk's question bubble and the signature's bubble are only as wide as their text needs, the description balanced", [askRule, askBalance, sigRule], [true, true, true]);
   /* The mark, and where it stands: inside the name's line, before the Sharing column, which holds none (MOVED: a key in the whose column, with words saying whose). */
   const markOf = html => ((/<mark ([^>]*)>/.exec(String(html)) || [])[1]) || String(html).slice(0, 120);
   const place = html => { const h = String(html), at = h.indexOf('<span class="ec-sig'), who = h.indexOf('<span class="ec-whose">'); return [at > h.indexOf('class="ec-title"') && at < who, h.slice(who).indexOf("ec-sig") < 0]; };
