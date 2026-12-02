@@ -804,21 +804,23 @@ const groupKind = (rows, k) => rows.filter(x => x.kind === k);
       + groupKind(gd, "sx-card").filter(x => x.rim).length + " of " + groupKind(gd, "sx-card").length + " cards)");
     check(groupKind(gd, "sgn-top").length >= 1 && groupKind(gd, "sgn-top").every(x => x.rim),
       "9gr22 dark: the account panel (.sgn-top) paints the rim (" + groupKind(gd, "sgn-top").length + ")");
-    check(groupKind(gd, "mt-sec").length >= 2 && groupKind(gd, "mt-sec").every(x => x.rim) && groupKind(gd, "mt-h").length >= 6 && groupKind(gd, "mt-h").every(x => x.rim),
+    check(groupKind(gd, "mt-sec").length >= 2 && groupKind(gd, "mt-sec").every(x => x.rim) && groupKind(gd, "mt-h").length >= 2 && groupKind(gd, "mt-h").every(x => x.rim),
       "9gr23 dark: Maintenance's groups (.mt-sec, " + groupKind(gd, "mt-sec").length + ") and the Health tiles (.mt-h, " + groupKind(gd, "mt-h").length + ") paint the rim");
     check(groupKind(gd, "lw-ct").length >= 1 && groupKind(gd, "lw-ct").every(x => x.rim) && groupKind(gd, "lw-wheel").length >= 1 && groupKind(gd, "lw-wheel").every(x => x.rim)
         && /rgb\(58, 64, 72\)/.test(gr.dark.hover || ""),
       "9gr24 dark: ROLE suggestions' cards (.lw-ct, " + groupKind(gd, "lw-ct").length + ") and wheel (.lw-wheel, " + groupKind(gd, "lw-wheel").length + ") paint the rim, and a hovered card keeps the stronger hairline under it");
-    check(gl.length >= 40 && gl.every(x => !x.rim),
+    /* MOVED: the floors are 36 and the Health tiles 2, the quiet desk drawing only Catalog and Saving. Was: 40 surfaces and at least 6 Health tiles,
+       when a tile with nothing to report was drawn too. */
+    check(gl.length >= 36 && gl.every(x => !x.rim),
       "9gr25 light: none of the " + gl.length + " group surfaces paints the rim");
     /* In light the same surfaces carry the reply's own soft shadow (0 1px 2px at .05, --card-shadow), so a group's edge reads as a reply's:
        exactly where an edge is drawn (an invisible wrapper none), and the "All settings" group keeps its inset ring beside it. */
     const SOFT = /rgba\(15, 23, 42, 0\.05\) 0px 1px 2px 0px/;
     const gsoft = x => x.edge === SOFT.test(x.shadow) && (!x.ring || /inset/.test(x.shadow) && SOFT.test(x.shadow));
-    check(gl.length >= 40 && gl.every(gsoft) && gl.filter(x => x.edge).length >= 30,
+    check(gl.length >= 36 && gl.every(gsoft) && gl.filter(x => x.edge).length >= 30,
       "9gr26 light: every group surface that draws an edge carries the reply's soft shadow, the inset ring kept beside it on the Settings group, and an invisible wrapper none ("
       + gl.filter(x => x.edge && SOFT.test(x.shadow)).length + " of " + gl.filter(x => x.edge).length + " edges)");
-    check(gh.length >= 40 && gh.every(x => !x.rim) && gd.length === gh.length,
+    check(gh.length >= 36 && gh.every(x => !x.rim) && gd.length === gh.length,
       "9GR21 control: with the rim hidden the same reads find it on none of the " + gh.length + " surfaces, so 9gr21 to 9gr24 can tell a rim from none");
     await setTheme(p, "light");
     const lt = await styles(p, ".txt");

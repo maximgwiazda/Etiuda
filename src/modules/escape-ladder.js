@@ -1,6 +1,5 @@
 /* The first rung of Escape, and the question it asks. The ladder that climbs it is in
    tabs.js, beside the second rung. */
-import { toast } from "./ui-lang.js";
 import { intentEl } from "./dom.js";
 import { intentIdxs, intentText } from "./app-state.js";
 import { hooks } from "./hooks.js";
@@ -29,7 +28,6 @@ function intentEscapeStep(){
   if(typeof intentEl!=="undefined" && intentEl && document.activeElement===intentEl) intentEl.blur();
   if(String((intentEl&&intentEl.value)||"").trim()){
     hooks.clearSearchQuery();
-    toast("Search cleared");
     return true;
   }
   /* intentIsSet answers false while searching, so ask the selection directly */

@@ -551,7 +551,7 @@ await checkAsync("L8 the Maintenance tab lists its sections and shows one page, 
     && !!title && title.textContent === want
     && !!host().querySelector(".mt-grid") && nsec >= 6
     && !host().querySelector("#mtEject") && !!host().querySelector("#mtCopy")
-    && !host().querySelector("#mtClose") && !!host().querySelector("#mtMoved")
+    && !host().querySelector("#mtClose") && !host().querySelector("#mtMoved")
     || JSON.stringify({ page: now && now.getAttribute("data-page"), want: other.getAttribute("data-mt"),
       title: title && title.textContent, nsec });
 });

@@ -35,7 +35,7 @@ import { rebuildCards } from "./rebuild.js";
 import { render } from "./render.js";
 import { paintCatalogList } from "./catalog-offer.js";
 import { eHasHistory, openHistory } from "./catalog-history.js";
-import { eCatalogFolder, eCatalogFolderPinned, eCatalogFolderShort, eChooseCatalogFolder, eHost, eOpenCatalogFolder } from "./host.js";
+import { eCatalogFolder, eCatalogFolderPinned, eChooseCatalogFolder, eHost, eOpenCatalogFolder } from "./host.js";
 import { cards, catOrder, mgOpen, cardCounts } from "./app-state.js";
 import { teamLeads } from "./team-join.js";
 import { openScreenTab, registerScreen, screenOn } from "./screen-tabs.js";
@@ -46,21 +46,6 @@ import { foldAccents } from "./words.js";
 import { sxIcon } from "./sx-icons.js";
 
 
-/* Search shows the summary and hides the bar; otherwise the bar shows. The path's id stays
-   on the bar, once. The summary copy is the same control without that id. */
-function catalogFolderTail(withId){
-  const pathId=withId?' id="mgCatFolderPath"':'';
-  const editId=withId?' id="mgCatFolder"':'';
-  return '<span class="ec-where">'
-    +'<code class="open-folder"'+pathId+' role="button" tabindex="0"'
-    +' title="'+esc(eCatalogFolder())+'"'
-    +' aria-label="'+esc(t("Open this folder"))+': '+esc(eCatalogFolder())+'">'
-    +esc(eCatalogFolderShort())+'</code>'
-    +(eCatalogFolderPinned()?'':'<button type="button" class="btn icbtn ec-where-edit"'+editId+' title="'
-    +esc(t("Change folder…"))+'" aria-label="'+esc(t("Change folder…"))+'">'
-    +ICON_EDIT+'</button>')
-    +'</span>';
-}
 /* THE CATALOG FOLDER, the first row of On this computer: the whole path, which still opens the folder when it is pressed, and the two
    ways to act on it. Change folder is absent where policy sets the folder. */
 function catalogFolderRow(){
@@ -79,12 +64,10 @@ function catalogRelayRow(host){
     +'<div class="set-label">'+esc(t("Relay"))+'<small><code>'+esc(host)+'</code></small></div></div>';
 }
 /** One collapsible Manage section. `body` is trusted markup; `title` is not. */
-/* `tail` is TRUSTED markup riding at the right of the title line, where a count would sit:
-   the one section whose value is not a number puts its folder there instead. */
-function mgSec(key,title,body,count,tail){
+function mgSec(key,title,body,count){
   return '<details class="manage-sec" data-mg="'+esc(key)+'"'+(mgOpen.has(key)?" open":"")+'>'+
     '<summary><span class="acc-tw" aria-hidden="true">'+ICON_CHEVRON_R+'</span><h3>'+esc(title)+'</h3>'+
-      (count!=null?'<span class="mg-count">'+esc(String(count))+'</span>':'')+(tail||"")+
+      (count!=null?'<span class="mg-count">'+esc(String(count))+'</span>':'')+
     '</summary>'+
     '<div class="manage-secbody">'+body+'</div></details>';
 }
@@ -1574,11 +1557,7 @@ function openManage(justHtml){
 
   let relayLead=null;
   relayLead=libraryRelayLead(); /* plant:library-relay-host */
-  const relayTail=relayLead
-    ? '<span class="ec-where"><small>'+esc(t("Relay: {HOST}").split("{HOST}").join(relayLead.relay))+'</small></span>'
-    : '';
   const placeRow=relayLead ? catalogRelayRow(relayLead.relay) : eCatalogFolder() ? catalogFolderRow() : '';
-  const summaryTail=relayLead||!eCatalogFolder()?relayTail:catalogFolderTail(false);
 
   let mgContent=''+
     mgSec("catmac","Categories & cards",
@@ -1611,9 +1590,7 @@ function openManage(justHtml){
     mgSec("data","Catalog & data",
       '<div class="ec-list" id="mgCatList"></div>'+
       '<section class="sx-card ec-pn ec-here"><div class="ec-group"><span>'+esc(t("On this computer"))+'</span></div>'+placeRow+
-      libraryActionsHtml()+'</section>',
-      null,
-      summaryTail
+      libraryActionsHtml()+'</section>'
     );
   if(justHtml) return mgBody;
   /* THE LIBRARY IS A TAB: opening it fronts the one tab, and a pop-up standing over it closes back
@@ -1866,9 +1843,8 @@ function wireLibrary(page){
   $("#mgImportCatalog").onclick=importCatalogHere;
   if($("#mgHistory")) $("#mgHistory").onclick=()=>{ libView="history"; paintLibrary(); };
   paintCatalogList();
-  /* BOTH LIVE INSIDE A SUMMARY, where a click is the browser's own way of folding the section:
-     each stops the event before that happens. The path answers Enter and Space as well, the way
-     the same control does on the empty screen - it is a code element, so nothing is given. */
+  /* The path answers Enter and Space as well, the way the same control does on the empty screen:
+     it is a code element, so nothing is given. */
   const openFolder=e=>{ e.preventDefault(); e.stopPropagation(); eOpenCatalogFolder(); };
   const openBtn=$("#mgCatOpen");
   if(openBtn) openBtn.onclick=openFolder;
@@ -2090,7 +2066,7 @@ function libraryBodyHtml(){ return openManage(true); }
 /* WHAT ACTS ON THE WHOLE LIBRARY, as rows of the Catalog and data page in the Settings row's own form. */
 function libraryActRow(key,icon,title,hint,ctl){
   return '<div class="set-row" data-row="'+esc(key)+'">'+lmIcon(icon)+'<div class="set-label">'+esc(title)
-    +'<small>'+esc(hint)+'</small></div><div class="set-ctl">'+ctl+'</div></div>';
+    +(hint?'<small>'+esc(hint)+'</small>':'')+'</div><div class="set-ctl">'+ctl+'</div></div>';
 }
 function libraryActionsHtml(){
   let clearRow=libraryActRow("clear","delete",t("Clear local changes"),t("Removes every change made to the content on this computer, so the catalog reads as delivered."),
@@ -2100,7 +2076,7 @@ function libraryActionsHtml(){
     t("These changes stay on this desk until Etiuda closes; when it opens again, the catalog is as delivered."),
     '<button type="button" class="btn" id="mgBring">'+esc(t("Bring back local changes"))+'</button>');
   return '<div class="mg-data-acts">'
-    +libraryActRow("load","data",t("Load catalog file"),t("Loads a catalog file from this computer."),
+    +libraryActRow("load","data",t("Load catalog file"),"",
       '<button type="button" class="btn" id="mgImportCatalog" title="Load a catalog file from disk: it is read as data, never executed. It replaces what is loaded now, and nothing on disk changes.">Load catalog file…</button>')
     +(eHasHistory()?libraryActRow("history","refresh",t("Saved copies"),t("Each catalog file this desk opens or saves leaves a copy here, kept for 30 days."),
       '<button type="button" class="btn" id="mgHistory">'+esc(t("Saved copies…"))+'</button>'):'')

@@ -706,7 +706,6 @@ function addTab(){
   animateTabInsert(()=>{ applyTab(t); });
   saveTabSession();
   try{ intentEl&&intentEl.focus({preventScroll:true}); }catch(_){}
-  toast("The new tab starts with cleared fields and your settings kept.");
   activeHeard();
 }
 /* A CLOSED CONVERSATION COMES BACK with Ctrl+Shift+T for the last few while the window is open, the way a browser

@@ -3971,6 +3971,25 @@ const CARD_B = {
       const [a, b] = one("{PAXX} and {PAXX}", ""), [, b2] = one("Hi, {PAXX} and {PAXX}", "");
       return eq([MG.marginSame(a, b), MG.marginSame(b, b2), MG.marginSame(a, b2)].join(","), "false,true,false");
     });
+  /* The fold after Change it or Leave it as it is, read from the source and run with stubs: nothing left to answer shows no line and the bubble
+     goes at once; the spoken line stays. Red on the earlier fold, which drew "Every finding is answered." and left it up for four seconds. */
+  check("card-margin.js", "1007mg12 with nothing left to answer the bubble leaves at once and draws no line, the spoken one stays; with findings left it says how many",
+    () => {
+      const src = fs.readFileSync(join(MODDIR, "card-margin.js"), "utf8");
+      const at = src.indexOf("const fold=words=>{"), end = src.indexOf("\n  };\n", at);
+      if (at < 0 || end < 0) return "fold is not there";
+      const body = "let bub=BUB, box={}, cur=1, folded=false, spoken=new Set();\n" + src.slice(at, end + 5) + "\nreturn fold;";
+      const run = left => {
+        const log = { hid: 0, placed: 0, said: [] }, bub = { innerHTML: "", textContent: "line" };
+        const fold = new Function("BUB", "findings", "hide", "unmarkTabs", "paint", "place", "describe", "marginSay", "esc", "t", body)(
+          bub, () => left, () => { log.hid++; }, () => {}, () => {}, () => { log.placed++; }, () => {}, w => { log.said.push(w); }, x => String(x), x => x);
+        try { fold("Left. Still to answer: {N}."); } catch (e) { return "threw " + e.message; }
+        return { hid: log.hid, placed: log.placed, said: log.said.join("|"), html: bub.innerHTML };
+      };
+      const none = run([]), some = run([{ kind: "field", raw: "a" }, { kind: "field", raw: "b" }]);
+      return eq(JSON.stringify([none, some]), JSON.stringify([{ hid: 1, placed: 0, said: "Every finding is answered.", html: "" },
+        { hid: 0, placed: 1, said: "line", html: '<p class="e-margin-said">Left. Still to answer: 2.</p>' }]));
+    });
   const ed = fs.readFileSync(join(MODDIR, "card-editor.js"), "utf8");
   check("card-margin.js", "1007mg9 the card editor's Macro box carries the mirror, hidden from the ear and the translation sweep, and wires the margin",
     () => eq([/<div class="me-macro"><textarea id="'\+id\("body"\)\+'"[^\n]*\n[^\n]*<\/textarea><div class="me-mirror" aria-hidden="true" data-i18n-skip><\/div><\/div>/.test(ed),
@@ -6472,15 +6491,17 @@ const CARD_B = {
       }
     });
 
-    check("maintenance.js", "D3-7 Clear local changes and Reset shortcuts are not in Maintenance, which says where they went; Settings has Reset shortcuts and no Clear", () => {
+    /* MOVED: Maintenance no longer says where they went. Was: "D3-7 ... are not in Maintenance, which says where they went", and the page held
+       "Reset defaults is its own page in Settings, and Clear local changes is in the Library, under Catalog & data." with an Open Reset defaults button. */
+    check("maintenance.js", "D3-7 Clear local changes and Reset shortcuts are not in Maintenance, which points nowhere for them; Settings has Reset shortcuts and no Clear", () => {
       shutAll();
       MN.openMaintenance();
       const tab = screenHost.innerHTML;
-      const said = "Reset defaults is its own page in Settings, and Clear local changes is in the Library, under Catalog &amp; data." /* was "Reset defaults is in Settings, under Data and defaults, and ..." */;
-      const gone = h => h.indexOf("mtClear") < 0 && h.indexOf("mtShortcuts") < 0 && h.indexOf(">Clear local") < 0 && h.indexOf(">Reset shortcuts<") < 0;
+      const gone = h => h.indexOf("mtClear") < 0 && h.indexOf("mtShortcuts") < 0 && h.indexOf(">Clear local") < 0 && h.indexOf(">Reset shortcuts<") < 0
+        && h.indexOf("mtMoved") < 0 && h.indexOf("mtOpenData") < 0 && h.indexOf("its own page in Settings") < 0;
       const all = SET.settingsBodyHtml();
       return (typeof MN.openMaintenanceModal !== "function"
-        && gone(tab) && tab.indexOf(said) >= 0 && tab.indexOf('id="mtEject"') < 0 && tab.indexOf('id="mtCopy"') >= 0
+        && gone(tab) && tab.indexOf('id="mtEject"') < 0 && tab.indexOf('id="mtCopy"') >= 0
         && all.indexOf('id="setClear"') < 0 && all.indexOf(">Clear local") < 0 && all.indexOf('id="setReset"') >= 0
         && all.indexOf('id="setResetKeys"') >= 0) || "tab " + tab.slice(-300);
     });
@@ -7741,7 +7762,11 @@ const CARD_B = {
   /* MOVED: five tiles, exactly. Was (the harness move of 2026-11-29): the five that stay and the browser's file watch only
      while it is drawn. Was before it: six pinned, "catalog", "saving", "watch", "team", "start", "crash", and "the other five
      still draw". The file watch went with the browser form, so a sixth tile of any name reddens D5-5. */
-  const KEEP = ["catalog", "saving", "team", "start", "crash"], PASSING = [];
+  /* MOVED: a tile with nothing to report is not drawn. Was: every one of KEEP drawn on every desk, "Last crash: none recorded", "Last start:
+     ordinary" and "Team: -" among them. KEEP is what the strip can draw; QUIET is what a desk with nothing to report draws; FULL are sources
+     that all have something, so all five draw. */
+  const KEEP = ["catalog", "saving", "team", "start", "crash"], PASSING = [], QUIET = ["catalog", "saving"];
+  const FULL = { team: () => ({ v: "x" }), start: () => ({ v: "after a crash", warn: true }), crash: () => ({ v: "x", warn: true }) };
   const drawnIds = () => { try { return MN.mtHealthTiles().map(tile => tile.id); } catch (e) { return []; } };
   const TOKEN = "qxcatalogtexttoken";
   const FILE = "qx-secret-file.ec";
@@ -7750,14 +7775,14 @@ const CARD_B = {
     if (typeof MN.mtHealthTiles !== "function" || typeof MN.mtHealthHtml !== "function")
       return "mtHealthTiles is not there";
     const IDS = drawnIds();
-    if (KEEP.some(id => IDS.indexOf(id) < 0) || IDS.some(id => KEEP.indexOf(id) < 0 && PASSING.indexOf(id) < 0))
-      return "the strip draws " + IDS.join(",");
-    for (const id of IDS) {
+    if (IDS.join() !== QUIET.join()) return "the strip draws " + IDS.join(",");
+    for (const id of KEEP) {
       let html = "";
       try { html = MN.mtHealthHtml({ [id]: () => { throw new Error("plant"); } }); }
       catch (e) { return id + " html threw"; }
       const tiles = MN.mtHealthTiles({ [id]: () => { throw new Error("plant"); } });
-      if (!Array.isArray(tiles) || tiles.length !== IDS.length) return id + " count";
+      const want = IDS.indexOf(id) < 0 ? IDS.length + 1 : IDS.length;
+      if (!Array.isArray(tiles) || tiles.length !== want) return id + " count";
       const hit = tiles.filter(tile => tile.id === id)[0];
       if (!hit || hit.v !== "unavailable") return id + " not unavailable";
       if (tiles.some(tile => tile.id !== id && tile.v === "unavailable")) return id + " blanked another";
@@ -7772,9 +7797,9 @@ const CARD_B = {
 
   /* MOVED: the default strip is on six tracks (D5-6) and the compact strip alone is five columns. Was: D5-5 read "no six
      columns anywhere" and "five among the columns", so a third and a fifth were both fine. */
-  check("maintenance.js", "D5-5 the strip is five tiles, the compact strip five columns, and the report has no file watch row", () => {
+  check("maintenance.js", "D5-5 the strip is five tiles when each has something to report, the compact strip five columns, and the report has no file watch row", () => {
     if (typeof MN.mtHealthTiles !== "function" || typeof MN.mtReportText !== "function") return "mtHealthTiles is not there";
-    const IDS = drawnIds();
+    const IDS = MN.mtHealthTiles(FULL).map(tile => tile.id);
     if (IDS.join() !== KEEP.join()) return "the strip draws " + IDS.join(",");
     if (/file watch/i.test(MN.mtReportText())) return "the report names a file watch";
     const sheet = createRequire(import.meta.url)("node:fs").readFileSync(join(MODDIR, "..", "template.html"), "utf8");
@@ -7805,9 +7830,11 @@ const CARD_B = {
       if (!Array.isArray(got) || got.length !== n || !rowsOk(got)) return "n=" + n + " gives " + JSON.stringify(got);
     }
     if (MN.mtHealthSpans(5).join() !== "2,2,2,3,3") return "five tiles give " + MN.mtHealthSpans(5).join();
-    const html = MN.mtHealthHtml();
+    const html = MN.mtHealthHtml(FULL);
     const marked = (html.match(/data-span="(\d)"/g) || []).map(m => m.slice(11, 12)).join();
     if (marked !== "2,2,2,3,3") return "the tiles carry spans " + marked;
+    const quietMarked = (MN.mtHealthHtml().match(/data-span="(\d)"/g) || []).map(m => m.slice(11, 12)).join();
+    if (quietMarked !== "3,3") return "the quiet strip's tiles carry spans " + quietMarked;
     const sheet = createRequire(import.meta.url)("node:fs").readFileSync(join(MODDIR, "..", "template.html"), "utf8");
     for (const sp of [2, 3, 6]) if (sheet.indexOf('.mt-h[data-span="' + sp + '"]{grid-column:span ' + sp + '}') < 0) return "the sheet has no span " + sp + " rule";
     if (!/@media \(max-height:700px\)[\s\S]*\.mt-health \.mt-h\[data-span\]\{grid-column:auto\}/.test(sheet)) return "the compact strip does not let the spans go";
@@ -7854,8 +7881,9 @@ const CARD_B = {
     def.render(host, () => {});
     const html = host.innerHTML;
     const IDS = drawnIds();
-    if (KEEP.some(id => IDS.indexOf(id) < 0)) return "the strip draws " + IDS.join(",");
+    if (IDS.join() !== QUIET.join()) return "the strip draws " + IDS.join(",");
     if (IDS.some(id => html.indexOf('data-mt-h="' + id + '"') < 0)) return "tiles missing";
+    if (["team", "start", "crash"].some(id => html.indexOf('data-mt-h="' + id + '"') >= 0)) return "a tile with nothing to report is drawn";
     if (html.indexOf("What this computer reports, and ways to set things right.") < 0) return "subtitle";
     if (html.indexOf("Readings") < 0) return "readings heading";
     if (html.indexOf("Open the log folder") >= 0) return "log folder was built";
@@ -7865,9 +7893,9 @@ const CARD_B = {
       const plHost = { innerHTML: "", querySelector() { return null; } };
       def.render(plHost, () => {});
       const pl = plHost.innerHTML;
-      const want = ["Odczyty", "Zapisywanie", "Ostatnie uruchomienie", "Ostatnia awaria",
-        "Katalog", "Zespół", "Co raportuje ten komputer i jak przywrócić porządek."];
-      const miss = want.filter(w => pl.indexOf(w) < 0);
+      const want = ["Odczyty", "Zapisywanie", "Katalog", "Co raportuje ten komputer i jak przywrócić porządek."];
+      const full = MN.mtHealthHtml(FULL);
+      const miss = want.filter(w => pl.indexOf(w) < 0).concat(["Ostatnie uruchomienie", "Ostatnia awaria", "Zespół"].filter(w => full.indexOf(w) < 0));
       if (pl.indexOf("Obserwacja pliku") >= 0) return "the file watch tile is still drawn";
       return miss.length ? "polish missing " + miss.length : true;
     } finally {
@@ -7879,13 +7907,13 @@ const CARD_B = {
     if (typeof MN.mtTeamLine !== "function") return "mtTeamLine is not there";
     const ens = row => (row && row.parts || []).map(p => p.en);
     const empty = MN.mtTeamLine([]);
-    if (!empty || empty.v !== "-" || ens(empty).length) return "empty";
+    if (!empty || empty.v !== "-" || ens(empty).length || empty.quiet !== true) return "empty";
     const removed = MN.mtTeamLine([{ team: "qx", removed: true, relay: "relay.example" }]);
-    if (!removed || removed.v !== "-") return "removed";
+    if (!removed || removed.v !== "-" || removed.quiet !== true) return "removed";
     const stamp = UL.fileStamp(1700000000000);
     const reach = MN.mtTeamLine([{ team: "qx", relay: "relay.example", head: { t: 1700000000000 } }]);
     const reachFill = (reach.parts || []).filter(p => p.en === "synced {TIME}")[0];
-    if (ens(reach).indexOf("relay reachable") < 0 || !reachFill || !reachFill.fill || reachFill.fill["{TIME}"] !== stamp || reach.warn)
+    if (ens(reach).indexOf("relay reachable") < 0 || !reachFill || !reachFill.fill || reachFill.fill["{TIME}"] !== stamp || reach.warn || reach.quiet)
       return "reachable";
     const out = MN.mtTeamLine([{ team: "qx", relay: "relay.example", relayRemoved: true }]);
     if (ens(out).indexOf("relay out of reach") < 0 || !out.warn) return "out of reach";
@@ -7902,6 +7930,28 @@ const CARD_B = {
     if (said.indexOf("No team") >= 0) return "variant C words";
     const saved = MN.mtHealthHtml({ saving: () => ({ parts: [{ en: "saved {TIME}", fill: { "{TIME}": "01.01.2026 00:00" } }] }) });
     if (saved.indexOf("saved 01.01.2026 00:00") < 0 || saved.indexOf("{TIME}") >= 0) return "saved time";
+    return true;
+  });
+
+  /* A TILE WITH NOTHING TO REPORT IS NOT DRAWN (Max, 2026-12-02: no sentences about nothing): a desk that has had no crash and no team
+     reads two tiles, a source that has something brings its own back, and the words that said nothing happened are gone. */
+  check("maintenance.js", "D5-7 a tile whose source has nothing to report is not drawn, one with something is, and no tile says none recorded or ordinary", () => {
+    const quiet = MN.mtHealthHtml();
+    if (drawnIds().join() !== QUIET.join()) return "the quiet desk draws " + drawnIds().join(",");
+    if (quiet.indexOf("none recorded") >= 0 || quiet.indexOf("ordinary") >= 0 || quiet.indexOf("brak zapis") >= 0) return "a tile says nothing happened";
+    for (const id of ["team", "start", "crash"]) {
+      const tiles = MN.mtHealthTiles({ [id]: FULL[id] }).map(tile => tile.id);
+      if (tiles.indexOf(id) < 0 || tiles.length !== QUIET.length + 1) return id + " with something to report is not drawn: " + tiles.join(",");
+    }
+    if (process.env.ETIUDA_PLANTS === "off") return true;
+    const src = createRequire(import.meta.url)("node:fs").readFileSync(join(MODDIR, "maintenance.js"), "utf8");
+    const at = src.indexOf("function mtHealthTiles("), end = src.indexOf("\n}\n", at);
+    const body = at < 0 || end < 0 ? "" : src.slice(at, end + 2);
+    const make = text => new Function("MT_HEALTH_IDS", "mtHealthRead", text + "\nreturn mtHealthTiles;")(["a", "b"], id => (id === "a" ? { quiet: true } : { v: "x" }));
+    const lines = body.split("\n"), lifted = lines.filter(l => l.indexOf("plant:health-quiet") < 0).join("\n");
+    if (lines.length === lifted.split("\n").length) return "plant:health-quiet is absent from mtHealthTiles";
+    if (make(body)().map(tile => tile.id).join() !== "b") return "the body does not drop a quiet source";
+    if (make(lifted)().map(tile => tile.id).join() !== "a,b") return "lifting plant:health-quiet does not draw the quiet source";
     return true;
   });
 }

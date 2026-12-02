@@ -342,7 +342,7 @@ try {
   const s5ok = s5before && s5before.blurs > 0 && s5dark && s5dark.same && s5dark.ground !== s5before.ground
     && s5blur && s5blur.blurs === 0 && cols2.n === 2 && cols1.n === 1
     && s5hand && !s5hand.inside && s5hand.stops === 0 && !tabHit
-    && s5hand.note === "A drawing that follows these settings as they change. It is only for looking at.";
+    && s5hand.note === "A drawing that follows these settings as they change." /* was "... It is only for looking at." */;
   check(s5ok, "s5 the picture follows Dark, Blur effects and Columns, and it takes no click and no Tab stop",
     { before: s5before, dark: s5dark, blur: s5blur, cols2, cols1, hand: s5hand, tabHit });
   await page.evaluate(() => {

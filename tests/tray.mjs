@@ -559,7 +559,7 @@ async function run() {
     check(n.on.log.bubble === 1 && n.on.log.traced === 0 && n.on.told === true,
       "tb4 three closes in one start: the bubble is shown once, Windows's notification never, and the start is told: " + nsay(n.on));
     check(n.off.log.bubble === 0 && n.off.log.traced === 0 && n.off.told === true,
-      "tb5 with Say so at the first close Off, nothing is shown at the close, bubble or Windows notification: " + nsay(n.off));
+      "tb5 with the bubble's flag off in the place file (Don't show again), nothing is shown at the close, bubble or Windows notification: " + nsay(n.off));
     check(n.no.log.bubble === 1 && n.no.log.traced === 1 && n.throws.log.traced === 1 && n.throws.why === "",
       "tb6 a bubble that cannot be made (answers false or throws) leaves the close to the Windows notification once: " + nsay([n.no, n.throws]));
     check(n.harness.log.bubble === 0 && n.harness.log.traced === 1,
@@ -594,14 +594,17 @@ async function run() {
     const settingsSrc = fs.readFileSync(path.join(ROOT, "src", "modules", "settings.js"), "utf8");
     const langSrc = fs.readFileSync(path.join(ROOT, "src", "modules", "ui-lang.js"), "utf8");
     const preloadSrc = fs.readFileSync(path.join(ROOT, "shell", "preload.js"), "utf8");
-    const bubLine = "Once each start, a blue bubble over the tray icon says Etiuda keeps running there. Don't show again in the bubble turns this off.";
-    const bubLinePl = "Raz po każdym uruchomieniu niebieski dymek nad ikoną w zasobniku informuje, że Etiuda działa tam dalej. Przycisk Nie pokazuj więcej w dymku wyłącza tę opcję.";
-    check(settingsSrc.includes('row("firstclose"') && settingsSrc.includes('t("Say so at the first close")') && settingsSrc.includes('t("' + bubLine + '")')
-      && settingsSrc.includes('seg==="firstclose"') && settingsSrc.includes("setTrayBubble") && settingsSrc.includes("trayBubbleState")
-      && langSrc.includes('"Say so at the first close":"Informuj przy pierwszym zamknięciu"') && langSrc.includes('"' + bubLine + '":"' + bubLinePl + '"')
+    /* MOVED: Settings no longer carries a row for the bubble. Was: "tb11 Settings, General has the row Say so at the first close (On or Off) in
+       both languages, wired through the preload to the place file". The bubble's own Don't show again is the one control, the place file's
+       trayBubble flag is what it writes, and Reset defaults still turns the flag back on through the same preload and routes. */
+    const gone = ["Say so at the first close", "Once each start, a blue bubble over the tray icon says Etiuda keeps running there. Don't show again in the bubble turns this off."];
+    const resetAt = settingsSrc.indexOf("function resetAllSettings");
+    const resetBody = resetAt < 0 ? "" : settingsSrc.slice(resetAt, resetAt + 6000);
+    check(!settingsSrc.includes('row("firstclose"') && !settingsSrc.includes('seg==="firstclose"') && gone.every(w => !settingsSrc.includes(w) && !langSrc.includes('"' + w + '"'))
+      && /setTrayBubble\(true\)/.test(resetBody) && /setTrayBubble\(bubbleWas\)/.test(resetBody)
       && /setTrayBubble:[^\n]*etiuda:tray-bubble-set/.test(preloadSrc) && /trayBubbleState:[^\n]*etiuda:tray-bubble-state/.test(preloadSrc)
       && /ipcMain\.on\("etiuda:tray-bubble-set"/.test(mainText) && /ipcMain\.on\("etiuda:tray-bubble-state"/.test(mainText),
-      "tb11 Settings, General has the row Say so at the first close (On or Off) in both languages, wired through the preload to the place file");
+      "tb11 Settings has no row for the first-close bubble, in either language, and Reset defaults still sets and restores its flag through the preload to the place file");
     const wordsEn = ["Its shortcut still works and the team's updates still arrive. To quit, right-click its icon here and choose Quit Etiuda.", "Don't show again"];
     const wordsPl = ["Skrót nadal działa, a aktualizacje od zespołu wciąż docierają. Aby zamknąć program, należy kliknąć tę ikonę prawym przyciskiem i wybrać Zakończ Etiudę.", "Nie pokazuj więcej"];
     check(wordsEn.every(w => mainText.includes('"' + w + '"')) && wordsPl.every(w => mainText.includes('"' + w + '"')),

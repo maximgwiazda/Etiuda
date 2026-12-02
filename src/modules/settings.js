@@ -551,13 +551,6 @@ function generalGroups(){
     rows.push(row("closehow","desks",t("When the window closes"),
       t("In the tray, Etiuda still answers its shortcut and shows notifications."),
       seg("closehow",[{v:"stay",t:t("Stay in the tray")},{v:"quit",t:t("Quit")}], quit?"quit":"stay")));
-    if(typeof host.trayBubbleState==="function"){
-      let bubbleOn=true;
-      try{ const s=host.trayBubbleState(); bubbleOn=!(s && s.on===false); }catch(e){ bubbleOn=true; }
-      rows.push(row("firstclose","forward",t("Say so at the first close"),
-        t("Once each start, a blue bubble over the tray icon says Etiuda keeps running there. Don't show again in the bubble turns this off."),
-        onoff("firstclose", bubbleOn, "", "")));
-    }
     groups.push({head:t("Starting and closing"), rows:rows});
   }
   return groups;
@@ -991,7 +984,7 @@ function deskLookHtml(){
     +'<div class="pills">'+'<i></i>'.repeat(11)+'</div>'
     +'<div class="body"><div class="rail">'+'<s></s>'.repeat(9)+'</div>'
     +'<div class="cols" data-n="'+n+'">'+miniCols(n)+'</div></div></div>'
-    +'<p>'+esc(t("A drawing that follows these settings as they change. It is only for looking at."))+'</p></div>';
+    +'<p>'+esc(t("A drawing that follows these settings as they change."))+'</p></div>';
 }
 function settingsPageHtml(on,query){
   const q=String(query||"").trim();
@@ -1288,7 +1281,6 @@ function wirePage(box){
           syncOrgMark();
           syncAiWords();
           try{ render(); }catch(e){}
-          toast(on?t("On"):t("Off"));
         }
         else if(seg==="aisearch"){
           if(on) lsDel(E_SEARCH_AI_OFF_KEY); else lsSet(E_SEARCH_AI_OFF_KEY,"1");
@@ -1306,7 +1298,6 @@ function wirePage(box){
         else if(seg==="startwin"){
           const host=closeHost();
           if(host){ try{ host.setLoginItem(on); }catch(e){} }
-          toast(on?t("On"):t("Off"));
         }
         else if(seg==="closehow"){
           const quit=v==="quit";
@@ -1315,23 +1306,15 @@ function wirePage(box){
           if(host){ try{ host.setClosePolicy(quit); }catch(e){} }
           toast(quit?t("Closing the window will quit Etiuda."):t("Stay in the tray"));
         }
-        else if(seg==="firstclose"){
-          const host=eHost();
-          if(host && typeof host.setTrayBubble==="function"){ try{ host.setTrayBubble(on); }catch(e){} }
-          toast(on?t("On"):t("Off"));
-        }
         else if(seg==="notesmaster"){
           const host=eHost();
           if(host && typeof host.setTrayNotes==="function"){ try{ host.setTrayNotes(on); }catch(e){} }
-          toast(on?t("On"):t("Off"));
         }
         else if(seg==="noteedition"){
           if(on) lsDel("eNotifyEditionOff"); else lsSet("eNotifyEditionOff","1");
-          toast(on?t("On"):t("Off"));
         }
         else if(seg==="notecatalog"){
           if(on) lsDel("eNotifyCatalogOff"); else lsSet("eNotifyCatalogOff","1");
-          toast(on?t("On"):t("Off"));
         }
         /* No repaint: the class above is the whole visual change, and rebuilding would undo the slide it started. */
       };

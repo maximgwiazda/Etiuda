@@ -3407,20 +3407,6 @@ details.mf-fold>summary:focus-visible .mf-lab{text-decoration:underline 2px var(
 .ec-await{white-space:nowrap}
 .ec-await .ic{display:inline-block;width:14px;height:14px;vertical-align:-2.5px;margin-right:3px}
 .ec-row .btn{flex:0 0 auto}
-/* THE FOLDER IS THE LIST'S HEADER, at the right of the section's title line where the engine
-   already puts a section's value - .mg-count and .acc-note own that slot at 11px mono, dim, and
-   this is the one section whose value is a place rather than a number. The heading does not
-   yield, so the path takes the trim, and it takes it at the FRONT: direction:rtl puts the
-   cut there, faded, which keeps the last folder - the part that identifies it - always readable. */
-details.manage-sec>summary .ec-where{margin-left:auto;flex:0 1 auto;min-width:0;
-  display:flex;align-items:center;gap:4px}
-.ec-where code.open-folder{min-width:0;overflow:hidden;white-space:nowrap;
-  direction:rtl;text-align:left;font:11px var(--mono);color:var(--dim);opacity:.8}
-.ec-where code.open-folder:hover,.ec-where code.open-folder:focus-visible{opacity:1}
-/* The pencil may not make this title line taller than any other section's, so the box is the
-   line and the icon carries the target. */
-.ec-where .ec-where-edit{padding:2px;border-radius:var(--radius-xs)}
-.ec-where .ec-where-edit .ic{width:15px;height:15px}
 /* A catalog's own acts ride in its row, at the size the facts panel gives a small action. */
 .ec-row .btn{padding:4px 8px;font-size:12px}
 /* The row's glyphs share one size, --ec-glyph, set on the list. */
@@ -3937,7 +3923,6 @@ details.acc[open]>summary .acc-tw{transform:rotate(90deg)}
   .mt-h{padding:3px 8px;font-size:11px;gap:6px}
   .mt-h small{font-size:10px}
   .mt-readings{margin:0 0 2px}
-  .mt-moved{margin:2px 0 0}
   .mt-grid{columns:200px;column-gap:16px}
 }
 /* --warn earns its keep again: the one row that explains vanishing personal state. */
@@ -4324,7 +4309,6 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
   .sx:not(.lm) .set-row{padding-left:12px;padding-right:12px}
   .sx:not(.lm) .set-seg button{padding-left:4px;padding-right:4px}
 }
-.mt-moved{margin:12px 0 0;color:var(--dim);font-size:12.5px}
 /* ---------- Library and Maintenance, in the Settings shell ---------- */
 /* Their own selectors, so a search bar restored on every screen tab can land beside them.
    The header hide stays the layered rule it is; nothing here fights it. */
@@ -4648,8 +4632,7 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 .sx.lm-mt .mt-sub{margin:0 0 20px;font-size:14px}
 .sx.lm-mt[data-page="health"] #mtLede{display:none}
 .sx.lm-mt:not([data-page="health"]) .mt-sub,
-.sx.lm-mt:not([data-page="health"]) .mt-health,
-.sx.lm-mt:not([data-page="health"]) #mtMoved{display:none}
+.sx.lm-mt:not([data-page="health"]) .mt-health{display:none}
 .sx.lm-mt .mt-readings{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;
   clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .sx.lm-mt .mt-health{margin:0 0 16px;gap:12px}
@@ -8107,7 +8090,7 @@ What is typed here stays in this browser.`;
   }
 
   // src/modules/cut-text.js
-  var CUT_SEL = ".ctitle,.ccat,.modal-name,.mg-card-lab,.mg-int-t,.mg-count,.acc-note,.mf-sum,#toast,#intentPh,#roleDrum span,.tab-label>span,.fills input,.cat-now .cn-name,.mf input:not([type]),.mf input[type=text],.rail-t,footer .nw,.nx-t,.nx-hit>span,.nd-t,.nd-b,.nd-from,.lw-name .n,.lw-drum span,.lw-drumfield,.lw-ct .t,.lw-c,.lw-date,.mg-cat-fixed,#eTestBand,.screen-head .screen-name,.ec-name b,.ec-where code.open-folder,.eh-head b,.mg-int.chips-open .lw-chip,.lk-t,.ln-since,.e-share-name";
+  var CUT_SEL = ".ctitle,.ccat,.modal-name,.mg-card-lab,.mg-int-t,.mg-count,.acc-note,.mf-sum,#toast,#intentPh,#roleDrum span,.tab-label>span,.fills input,.cat-now .cn-name,.mf input:not([type]),.mf input[type=text],.rail-t,footer .nw,.nx-t,.nx-hit>span,.nd-t,.nd-b,.nd-from,.lw-name .n,.lw-drum span,.lw-drumfield,.lw-ct .t,.lw-c,.lw-date,.mg-cat-fixed,#eTestBand,.screen-head .screen-name,.ec-name b,.eh-head b,.mg-int.chips-open .lw-chip,.lk-t,.ln-since,.e-share-name";
   var CUT_FOOT = ".ln-clamp2,.ln-clamp";
   var CUT_MARGIN = 400;
   var CUT_EPS = 0.01;
@@ -8598,7 +8581,6 @@ What is typed here stays in this browser.`;
     "Layout and intent panel": "Układ i panel intencji",
     "How the window is laid out, and the intent panel.": "Układ okna i panel intencji.",
     "What you have made your own on this desk.": "Własne zmiany na tym stanowisku.",
-    "Open Reset defaults": "Otwórz Przywróć domyślne",
     "Content": "Treść",
     "Category": "Kategoria",
     "Linked intents": "Powiązane intencje",
@@ -8921,7 +8903,6 @@ What is typed here stays in this browser.`;
     "Every change made to the content on this computer goes: your edits to cards, your own cards and intents, changes to categories, roles and variables, and stars, hidden cards and the order of cards. The catalog is left as delivered.": "Znikną wszystkie zmiany treści wprowadzone na tym komputerze: własne zmiany w kartach, własne karty i intencje, zmiany kategorii, ról i zmiennych oraz gwiazdki, ukryte karty i kolejność kart. Katalog zostanie taki, jak go dostarczono.",
     "On a team, the changes this desk shared with the team leader go too, any the team leader has not yet reviewed included.": "W zespole znikają też zmiany, które to stanowisko udostępniło liderowi zespołu, także te, których lider zespołu jeszcze nie przejrzał.",
     "The catalog file, the team, the licence, the folder setting and the agent's name stay. Undo brings the changes back on this desk until Etiuda closes; after a restart, nothing comes back.": "Plik katalogu, zespół, licencja, ustawienie folderu i imię agenta zostają. Przycisk Cofnij przywraca zmiany na tym stanowisku do zamknięcia Etiudy; po ponownym uruchomieniu nic już nie wróci.",
-    "Loads a catalog file from this computer.": "Wczytuje plik katalogu z tego komputera.",
     "Eject catalog": "Odłącz katalog",
     "Catalog ejected": "Odłączono katalog",
     "{TITLE} is off the list; its file is untouched.": "Katalog {TITLE} usunięto z listy; jego plik pozostaje bez zmian.",
@@ -9082,15 +9063,11 @@ What is typed here stays in this browser.`;
     "Category added": "Dodano kategorię",
     "Category deleted": "Usunięto kategorię",
     "Category updated": "Zapisano zmiany w kategorii",
-    "Intent added to Favourites": "Dodano intencję do Ulubionych",
-    "Intent removed from Favourites": "Usunięto intencję z Ulubionych",
     "Intent deleted": "Usunięto intencję",
     "Intent restored to original": "Przywrócono pierwotną intencję",
     "Intent not found": "Nie znaleziono intencji",
     "Intent order reset": "Przywrócono kolejność intencji",
     "Intent panel width reset": "Przywrócono szerokość panelu intencji",
-    "Added to Favourites": "Dodano do Ulubionych",
-    "Removed from Favourites": "Usunięto z Ulubionych",
     "Shown again": "Pokazano ponownie",
     "Tab cleared": "Wyczyszczono rozmowę",
     "Copy": "Kopiuj",
@@ -9163,7 +9140,6 @@ What is typed here stays in this browser.`;
     "Search": "Szukaj",
     "One search: intents rank in the panel, cards filter below": "Jedno wyszukiwanie: intencje szeregują się w panelu, a karty poniżej są filtrowane",
     "<kbd>Enter</kbd> to choose<span class='ph-dot'>·</span><kbd>Ctrl</kbd>+<kbd>Enter</kbd> for several": "<kbd>Enter</kbd> wybiera<span class='ph-dot'>·</span><kbd>Ctrl</kbd>+<kbd>Enter</kbd> wybiera kilka",
-    "Search cleared": "Wyczyszczono wyszukiwanie",
     "ROLE": "ROLA",
     "EN": "EN",
     "PL": "PL",
@@ -9192,7 +9168,6 @@ What is typed here stays in this browser.`;
     "Scroll tabs right": "Przewiń rozmowy w prawo",
     "Open tabs": "Otwarte zakładki",
     "All open tabs": "Wszystkie otwarte zakładki",
-    "The new tab starts with cleared fields and your settings kept.": "Nowa rozmowa ma puste pola i zachowane ustawienia.",
     "New tab (same shared settings; cleared PAX, intent, ROLE, categories)": "Nowa rozmowa (te same wspólne ustawienia; wyczyszczone PAX, intencja, ROLE, kategorie)",
     "One tab for each customer you are talking to, each with its own PAX, intent, ROLE and categories": "Osobna rozmowa dla każdego klienta, z własnym PAX, intencją, ROLE i kategoriami",
     "Click to switch, or drag to reorder": "Kliknij, aby przełączyć, lub przeciągnij, aby zmienić kolejność",
@@ -9391,7 +9366,7 @@ What is typed here stays in this browser.`;
     "All settings": "Wszystkie ustawienia",
     "Every setting Etiuda has, on one page.": "Wszystkie ustawienia Etiudy na jednej stronie.",
     "As the desk will look": "Tak będzie wyglądać stanowisko",
-    "A drawing that follows these settings as they change. It is only for looking at.": "Rysunek zmienia się razem z tymi ustawieniami i służy tylko do podglądu.",
+    "A drawing that follows these settings as they change.": "Rysunek zmienia się razem z tymi ustawieniami.",
     "Opens this section alone": "Otwiera tylko tę sekcję",
     "Needs a team": "Wymaga zespołu",
     "No setting matches this search.": "Żadne ustawienie nie pasuje do tego wyszukiwania.",
@@ -9401,8 +9376,6 @@ What is typed here stays in this browser.`;
     "Etiuda starts in the tray when this Windows account signs in.": "Etiuda uruchamia się w zasobniku po zalogowaniu do tego konta Windows.",
     "When the window closes": "Po zamknięciu okna",
     "Stay in the tray": "Zostaje w zasobniku",
-    "Say so at the first close": "Informuj przy pierwszym zamknięciu",
-    "Once each start, a blue bubble over the tray icon says Etiuda keeps running there. Don't show again in the bubble turns this off.": "Raz po każdym uruchomieniu niebieski dymek nad ikoną w zasobniku informuje, że Etiuda działa tam dalej. Przycisk Nie pokazuj więcej w dymku wyłącza tę opcję.",
     "Quit": "Kończy działanie",
     "Closing the window will quit Etiuda.": "Zamknięcie okna zakończy działanie Etiudy.",
     "In the tray, Etiuda still answers its shortcut and shows notifications.": "W zasobniku Etiuda nadal reaguje na swój skrót i pokazuje powiadomienia.",
@@ -9416,11 +9389,9 @@ What is typed here stays in this browser.`;
     "A shortcut can be changed to an F key or a combination with Ctrl or Alt, since keys needed for typing stay with typing; the keys Etiuda itself needs are shown as fixed.": "Skrót można zmienić na klawisz F albo połączenie z Ctrl lub Alt, bo klawisze potrzebne do pisania zostają do pisania; klawisze, których Etiuda potrzebuje sama, są oznaczone jako stałe.",
     "Puts every setting back as it ships. Cards and your edits are not touched.": "Przywraca wszystkie ustawienia do stanu wyjściowego. Karty i własne zmiany zostają bez zmian.",
     "What this computer reports, and ways to set things right.": "Co raportuje ten komputer i jak przywrócić porządek.",
-    "Reset defaults is its own page in Settings, and Clear local changes is in the Library, under Catalog & data.": "Przywróć domyślne to osobna strona w Ustawieniach, a Wyczyść zmiany lokalne jest w Bibliotece, w części Katalog i dane.",
     "Readings": "Odczyty",
     "Last start": "Ostatnie uruchomienie",
     "Last crash": "Ostatnia awaria",
-    "none recorded": "brak zapisów",
     "Saving": "Zapisywanie",
     "saved {TIME}": "zapisano {TIME}",
     "relay reachable": "przekaźnik osiągalny",
@@ -14110,7 +14081,6 @@ What is typed here stays in this browser.`;
     if (typeof intentEl !== "undefined" && intentEl && document.activeElement === intentEl) intentEl.blur();
     if (String(intentEl && intentEl.value || "").trim()) {
       hooks.clearSearchQuery();
-      toast("Search cleared");
       return true;
     }
     if (intentIdxs.length || intentText) {
@@ -14905,7 +14875,6 @@ What is typed here stays in this browser.`;
       intentEl && intentEl.focus({ preventScroll: true });
     } catch (_) {
     }
-    toast("The new tab starts with cleared fields and your settings kept.");
     activeHeard();
   }
   var closedTabs = [];
@@ -27025,7 +26994,6 @@ What is typed here stays in this browser.`;
     const i = pack.favourites.indexOf(id);
     if (i > -1) {
       pack.favourites.splice(i, 1);
-      toast("Removed from Favourites");
     } else {
       pack.favourites.push(id);
       if (Array.isArray(pack.hidden)) {
@@ -27036,7 +27004,6 @@ What is typed here stays in this browser.`;
           if (m) delete m._hidden;
         }
       }
-      toast("Added to Favourites");
     }
     savePack([id]);
     syncFavouritesMeta();
@@ -27167,11 +27134,9 @@ What is typed here stays in this browser.`;
     const i = pack.intentFavourites.indexOf(id);
     if (i > -1) {
       pack.intentFavourites.splice(i, 1);
-      toast("Intent removed from Favourites");
     } else {
       pack.intentFavourites.push(id);
       pack.intentHidden = (pack.intentHidden || []).filter((x) => x !== id);
-      toast("Intent added to Favourites");
     }
     const alive = /* @__PURE__ */ new Set();
     for (let j = 0; j < intentCount(); j++) {
@@ -27817,7 +27782,6 @@ What is typed here stays in this browser.`;
     }
     savePack([id]);
     hooks.rebuildCards();
-    toast("Card saved");
     return true;
   }
   function revertReword(id) {
@@ -36371,13 +36335,11 @@ What is typed here stays in this browser.`;
     if (p.en === "synced {TIME}") return t("synced {TIME}").split("{TIME}").join(time);
     if (p.en === "relay reachable") return t("relay reachable");
     if (p.en === "relay out of reach") return t("relay out of reach");
-    if (p.en === "none recorded") return t("none recorded");
     return tc("maintenance", p.en);
   }
   function mtHealthSay(tile) {
     if (tile.v === "unavailable") return t("unavailable");
     if (tile.parts && tile.parts.length) return tile.parts.map(mtPiece).filter(Boolean).join(" · ") || "-";
-    if (tile.v === "none recorded") return t("none recorded");
     if (tile.v == null || tile.v === "" || tile.v === "-") return "-";
     return tc("maintenance", tile.v);
   }
@@ -36406,7 +36368,7 @@ What is typed here stays in this browser.`;
   }
   function mtTeamLine(leads) {
     const list2 = (Array.isArray(leads) ? leads : []).filter((l) => l && !l.removed);
-    if (!list2.length) return { v: "-", warn: false, parts: null };
+    if (!list2.length) return { v: "-", warn: false, parts: null, quiet: true };
     const relay = list2.filter((l) => l.relay || l.relayRemoved);
     const parts2 = [];
     let warn = false;
@@ -36422,7 +36384,7 @@ What is typed here stays in this browser.`;
     });
     const stamp = newest ? fileStamp(newest) : "";
     if (stamp) parts2.push({ en: "synced {TIME}", fill: { "{TIME}": stamp } });
-    if (!parts2.length) return { v: "-", warn: false, parts: null };
+    if (!parts2.length) return { v: "-", warn: false, parts: null, quiet: true };
     return { v: "", warn, parts: parts2 };
   }
   function mtHealthTeam() {
@@ -36430,11 +36392,11 @@ What is typed here stays in this browser.`;
   }
   function mtHealthStart() {
     const crash = !!(eHost() && eHost().recovering);
-    return { v: crash ? "after a crash" : "ordinary", warn: crash };
+    return crash ? { v: "after a crash", warn: true } : { quiet: true };
   }
   function mtHealthCrash() {
     const l = themeTrace().filter((x) => x[1] === "lost").pop();
-    if (!l) return { v: "none recorded" };
+    if (!l) return { quiet: true };
     const when = fileStamp(l[4] || l[0]);
     const why = l[2] != null ? String(l[2]) : "";
     const exit = l[3] != null ? " (" + l[3] + ")" : "";
@@ -36455,6 +36417,7 @@ What is typed here stays in this browser.`;
       try {
         const src = plant && typeof plant[id] === "function" ? plant[id] : () => mtHealthRead(id);
         const got = src();
+        if (got && typeof got === "object" && got.quiet === true) return null;
         if (got && typeof got === "object") {
           v = got.v != null && got.v !== "" ? String(got.v) : got.parts ? "" : "-";
           warn = !!got.warn;
@@ -36470,7 +36433,7 @@ What is typed here stays in this browser.`;
         parts2 = null;
       }
       return { id, v, warn, parts: parts2 };
-    });
+    }).filter(Boolean);
   }
   function mtHealthSpans(n) {
     if (!(n > 0)) return [];
@@ -36554,7 +36517,6 @@ What is typed here stays in this browser.`;
     const cp = $q("#mtCopy");
     if (cp) cp.onclick = () => copy(mtReportText(), "Report copied");
   }
-  var MT_MOVED = "Reset defaults is its own page in Settings, and Clear local changes is in the Library, under Catalog & data.";
   var mtOn = "health";
   var mtPages = () => [
     { key: "health", icon: "health", name: t("Health") },
@@ -36705,7 +36667,7 @@ What is typed here stays in this browser.`;
   }
   function mtShellHtml() {
     const pages = mtPages(), page = pages.filter((p) => p.key === mtOn)[0] || pages[0];
-    return '<div class="sx lm lm-mt mt-screen" data-page="' + esc(page.key) + '"><div class="lm-split"><nav class="sx-nav" aria-label="' + esc(t("Maintenance")) + '"><h1>' + esc(t("Maintenance")) + '</h1><div class="sx-secs" id="mtSecs">' + mtNavHtml() + '</div><div class="sx-foot"><button type="button" class="sx-maint" id="mtCopy" title="' + esc(t("Copy the report: counts and environment only, never your content")) + '">' + lmIcon("statistics") + esc(t("Copy report")) + '</button></div></nav><div class="sx-page" id="mtPage"><div class="sx-crumb">' + esc(t("Maintenance")) + '</div><h2 id="mtTitle" data-i18n-skip>' + esc(page.name) + '</h2><p class="lede" id="mtLede" data-i18n-skip>' + esc(page.key === "health" ? "" : mtLede()[page.key] || "") + "</p>" + mtMaintBody() + mtResetRow() + '<p class="mt-moved sx-note" id="mtMoved">' + esc(t(MT_MOVED)) + ' <button type="button" class="btn" id="mtOpenData">' + esc(t("Open Reset defaults")) + "</button></p></div></div></div>";
+    return '<div class="sx lm lm-mt mt-screen" data-page="' + esc(page.key) + '"><div class="lm-split"><nav class="sx-nav" aria-label="' + esc(t("Maintenance")) + '"><h1>' + esc(t("Maintenance")) + '</h1><div class="sx-secs" id="mtSecs">' + mtNavHtml() + '</div><div class="sx-foot"><button type="button" class="sx-maint" id="mtCopy" title="' + esc(t("Copy the report: counts and environment only, never your content")) + '">' + lmIcon("statistics") + esc(t("Copy report")) + '</button></div></nav><div class="sx-page" id="mtPage"><div class="sx-crumb">' + esc(t("Maintenance")) + '</div><h2 id="mtTitle" data-i18n-skip>' + esc(page.name) + '</h2><p class="lede" id="mtLede" data-i18n-skip>' + esc(page.key === "health" ? "" : mtLede()[page.key] || "") + "</p>" + mtMaintBody() + mtResetRow() + "</div></div></div>";
   }
   function wireMtShell(root) {
     if (!root || typeof root.querySelectorAll !== "function") return;
@@ -36730,10 +36692,6 @@ What is typed here stays in this browser.`;
     buttons.forEach((b) => {
       b.onclick = () => show(b.getAttribute("data-mt"));
     });
-    const data = root.querySelector("#mtOpenData");
-    if (data) data.onclick = () => {
-      if (typeof hooks.openSettings === "function") hooks.openSettings("reset");
-    };
     const reset = root.querySelector("#mtReset");
     if (reset) reset.onclick = () => openResetConfirm();
   }
@@ -37211,7 +37169,6 @@ What is typed here stays in this browser.`;
   var MARGIN_NAME = /^([A-Z][A-Z0-9]*)(?::([^{}]*))?$/;
   var MARGIN_TOKEN = /\{([^{}\r\n]{1,40})\}/g;
   var MARGIN_PAUSE_MS = 1e3;
-  var MARGIN_DONE_MS = 4e3;
   function marginKnown(vars) {
     const own = (vars && Array.isArray(vars.list) ? vars.list : []).map((v) => v && v.name).filter(Boolean);
     return { bare: new Set(MARGIN_BARE.concat(own)), args: new Set(MARGIN_ARGS.concat(own)), own: new Set(own) };
@@ -37379,7 +37336,7 @@ What is typed here stays in this browser.`;
     if (!boxes.length) return;
     const known = marginKnown(catalogVariables());
     const sil = { fields: {}, langs: {} };
-    let bub = null, box = null, cur = null, folded = false, spoken = /* @__PURE__ */ new Set(), pauseT = 0, doneT = 0, acting = false, dead = false;
+    let bub = null, box = null, cur = null, folded = false, spoken = /* @__PURE__ */ new Set(), pauseT = 0, acting = false, dead = false;
     let moveAt = null, moveRaf = 0;
     const active = () => boxes.find((b) => b.ta.closest && b.ta.closest(".lang-pane.on")) || null;
     const findings = (b) => marginFindings({
@@ -37461,7 +37418,6 @@ What is typed here stays in this browser.`;
       bub.style.visibility = res.side === "none" ? "hidden" : "";
     };
     const hide = () => {
-      clearTimeout(doneT);
       if (bub) {
         const b = bub;
         bub = null;
@@ -37472,7 +37428,6 @@ What is typed here stays in this browser.`;
       unmarkTabs();
     };
     const show = (b, fl, i, viaKey) => {
-      clearTimeout(doneT);
       const f = fl[i], was = bub && !folded && bub.style.visibility !== "hidden" ? bub.getBoundingClientRect() : null;
       if (!bub) {
         bub = document.createElement("div");
@@ -37502,12 +37457,18 @@ What is typed here stays in this browser.`;
     };
     const fold = (words) => {
       const fl = findings(box);
+      spoken = new Set(fl.filter((f) => f.kind === "field" && spoken.has(f.raw)).map((f) => f.raw));
+      if (!fl.length) {
+        hide();
+        paint(box, fl);
+        describe(box, fl);
+        marginSay(t("Every finding is answered."));
+        return;
+      }
       folded = true;
       cur = null;
       unmarkTabs();
-      bub.innerHTML = '<p class="e-margin-said">' + esc(fl.length ? words.replace("{N}", fl.length) : t("Every finding is answered.")) + "</p>";
-      if (!fl.length) doneT = setTimeout(hide, MARGIN_DONE_MS);
-      spoken = new Set(fl.filter((f) => f.kind === "field" && spoken.has(f.raw)).map((f) => f.raw));
+      bub.innerHTML = '<p class="e-margin-said">' + esc(words.replace("{N}", fl.length)) + "</p>";
       paint(box, fl);
       place();
       describe(box, fl);
@@ -37660,7 +37621,6 @@ What is typed here stays in this browser.`;
       dead = true;
       if (MG && MG.down === down) MG = null;
       clearTimeout(pauseT);
-      clearTimeout(doneT);
       if (moveRaf) cancelAnimationFrame(moveRaf);
       if (bub) {
         const b = bub;
@@ -40572,11 +40532,6 @@ What is typed here stays in this browser.`;
   }
 
   // src/modules/manage.js
-  function catalogFolderTail(withId) {
-    const pathId = withId ? ' id="mgCatFolderPath"' : "";
-    const editId = withId ? ' id="mgCatFolder"' : "";
-    return '<span class="ec-where"><code class="open-folder"' + pathId + ' role="button" tabindex="0" title="' + esc(eCatalogFolder()) + '" aria-label="' + esc(t("Open this folder")) + ": " + esc(eCatalogFolder()) + '">' + esc(eCatalogFolderShort()) + "</code>" + (eCatalogFolderPinned() ? "" : '<button type="button" class="btn icbtn ec-where-edit"' + editId + ' title="' + esc(t("Change folder…")) + '" aria-label="' + esc(t("Change folder…")) + '">' + ICON_EDIT + "</button>") + "</span>";
-  }
   function catalogFolderRow() {
     const dir = eCatalogFolder();
     const path = '<code class="open-folder" id="mgCatFolderPath" role="button" tabindex="0" title="' + esc(dir) + '" aria-label="' + esc(t("Open this folder")) + ": " + esc(dir) + '">' + esc(dir) + "</code>";
@@ -40585,8 +40540,8 @@ What is typed here stays in this browser.`;
   function catalogRelayRow(host) {
     return '<div class="set-row ec-place" data-row="relay">' + sxIcon("people") + '<div class="set-label">' + esc(t("Relay")) + "<small><code>" + esc(host) + "</code></small></div></div>";
   }
-  function mgSec(key, title, body, count, tail) {
-    return '<details class="manage-sec" data-mg="' + esc(key) + '"' + (mgOpen.has(key) ? " open" : "") + '><summary><span class="acc-tw" aria-hidden="true">' + ICON_CHEVRON_R + "</span><h3>" + esc(title) + "</h3>" + (count != null ? '<span class="mg-count">' + esc(String(count)) + "</span>" : "") + (tail || "") + '</summary><div class="manage-secbody">' + body + "</div></details>";
+  function mgSec(key, title, body, count) {
+    return '<details class="manage-sec" data-mg="' + esc(key) + '"' + (mgOpen.has(key) ? " open" : "") + '><summary><span class="acc-tw" aria-hidden="true">' + ICON_CHEVRON_R + "</span><h3>" + esc(title) + "</h3>" + (count != null ? '<span class="mg-count">' + esc(String(count)) + "</span>" : "") + '</summary><div class="manage-secbody">' + body + "</div></details>";
   }
   function mgCardBand(m) {
     return String(m && m.c || "") + "|" + (isFavourite(m && m.id) ? "1" : "0") + "|" + (m && m._hidden ? "1" : "0");
@@ -41798,9 +41753,7 @@ What is typed here stays in this browser.`;
     const hiddenIntentCount = mgIntentIdxs.filter((i) => isIntentHiddenIdx(i)).length;
     let relayLead = null;
     relayLead = libraryRelayLead();
-    const relayTail = relayLead ? '<span class="ec-where"><small>' + esc(t("Relay: {HOST}").split("{HOST}").join(relayLead.relay)) + "</small></span>" : "";
     const placeRow = relayLead ? catalogRelayRow(relayLead.relay) : eCatalogFolder() ? catalogFolderRow() : "";
-    const summaryTail = relayLead || !eCatalogFolder() ? relayTail : catalogFolderTail(false);
     let mgContent = "" + mgSec(
       "catmac",
       "Categories & cards",
@@ -41836,9 +41789,7 @@ What is typed here stays in this browser.`;
     mgSec(
       "data",
       "Catalog & data",
-      '<div class="ec-list" id="mgCatList"></div><section class="sx-card ec-pn ec-here"><div class="ec-group"><span>' + esc(t("On this computer")) + "</span></div>" + placeRow + libraryActionsHtml() + "</section>",
-      null,
-      summaryTail
+      '<div class="ec-list" id="mgCatList"></div><section class="sx-card ec-pn ec-here"><div class="ec-group"><span>' + esc(t("On this computer")) + "</span></div>" + placeRow + libraryActionsHtml() + "</section>"
     );
     if (justHtml) return mgBody;
     libView = "list";
@@ -42332,7 +42283,7 @@ What is typed here stays in this browser.`;
     return openManage(true);
   }
   function libraryActRow(key, icon, title, hint, ctl) {
-    return '<div class="set-row" data-row="' + esc(key) + '">' + lmIcon(icon) + '<div class="set-label">' + esc(title) + "<small>" + esc(hint) + '</small></div><div class="set-ctl">' + ctl + "</div></div>";
+    return '<div class="set-row" data-row="' + esc(key) + '">' + lmIcon(icon) + '<div class="set-label">' + esc(title) + (hint ? "<small>" + esc(hint) + "</small>" : "") + '</div><div class="set-ctl">' + ctl + "</div></div>";
   }
   function libraryActionsHtml() {
     let clearRow = libraryActRow(
@@ -42354,7 +42305,7 @@ What is typed here stays in this browser.`;
       "load",
       "data",
       t("Load catalog file"),
-      t("Loads a catalog file from this computer."),
+      "",
       '<button type="button" class="btn" id="mgImportCatalog" title="Load a catalog file from disk: it is read as data, never executed. It replaces what is loaded now, and nothing on disk changes.">Load catalog file…</button>'
     ) + (eHasHistory() ? libraryActRow(
       "history",
@@ -42894,22 +42845,6 @@ What is typed here stays in this browser.`;
         t("In the tray, Etiuda still answers its shortcut and shows notifications."),
         seg2("closehow", [{ v: "stay", t: t("Stay in the tray") }, { v: "quit", t: t("Quit") }], quit ? "quit" : "stay")
       ));
-      if (typeof host.trayBubbleState === "function") {
-        let bubbleOn = true;
-        try {
-          const s = host.trayBubbleState();
-          bubbleOn = !(s && s.on === false);
-        } catch (e) {
-          bubbleOn = true;
-        }
-        rows.push(row(
-          "firstclose",
-          "forward",
-          t("Say so at the first close"),
-          t("Once each start, a blue bubble over the tray icon says Etiuda keeps running there. Don't show again in the bubble turns this off."),
-          onoff("firstclose", bubbleOn, "", "")
-        ));
-      }
       groups.push({ head: t("Starting and closing"), rows });
     }
     return groups;
@@ -43411,7 +43346,7 @@ What is typed here stays in this browser.`;
   }
   function deskLookHtml() {
     const n = lookCols(), sz = eSizeState();
-    return '<div class="sx-lookside"><h3>' + esc(t("As the desk will look")) + '</h3><div class="sx-mini" aria-hidden="true" inert' + (sz ? ' style="--sz:' + sz.percent / 100 + '"' : "") + '><div class="bar"><i></i><i></i></div><div class="hdr"><i></i><i class="w"></i><i></i></div><div class="pills">' + "<i></i>".repeat(11) + '</div><div class="body"><div class="rail">' + "<s></s>".repeat(9) + '</div><div class="cols" data-n="' + n + '">' + miniCols(n) + "</div></div></div><p>" + esc(t("A drawing that follows these settings as they change. It is only for looking at.")) + "</p></div>";
+    return '<div class="sx-lookside"><h3>' + esc(t("As the desk will look")) + '</h3><div class="sx-mini" aria-hidden="true" inert' + (sz ? ' style="--sz:' + sz.percent / 100 + '"' : "") + '><div class="bar"><i></i><i></i></div><div class="hdr"><i></i><i class="w"></i><i></i></div><div class="pills">' + "<i></i>".repeat(11) + '</div><div class="body"><div class="rail">' + "<s></s>".repeat(9) + '</div><div class="cols" data-n="' + n + '">' + miniCols(n) + "</div></div></div><p>" + esc(t("A drawing that follows these settings as they change.")) + "</p></div>";
   }
   function settingsPageHtml(on, query) {
     const q = String(query || "").trim();
@@ -43748,7 +43683,6 @@ What is typed here stays in this browser.`;
               render();
             } catch (e) {
             }
-            toast(on ? t("On") : t("Off"));
           } else if (seg3 === "aisearch") {
             if (on) lsDel(E_SEARCH_AI_OFF_KEY);
             else lsSet(E_SEARCH_AI_OFF_KEY, "1");
@@ -43779,7 +43713,6 @@ What is typed here stays in this browser.`;
               } catch (e) {
               }
             }
-            toast(on ? t("On") : t("Off"));
           } else if (seg3 === "closehow") {
             const quit = v === "quit";
             if (quit) lsSet("eQuitOnClose", "1");
@@ -43792,15 +43725,6 @@ What is typed here stays in this browser.`;
               }
             }
             toast(quit ? t("Closing the window will quit Etiuda.") : t("Stay in the tray"));
-          } else if (seg3 === "firstclose") {
-            const host = eHost();
-            if (host && typeof host.setTrayBubble === "function") {
-              try {
-                host.setTrayBubble(on);
-              } catch (e) {
-              }
-            }
-            toast(on ? t("On") : t("Off"));
           } else if (seg3 === "notesmaster") {
             const host = eHost();
             if (host && typeof host.setTrayNotes === "function") {
@@ -43809,15 +43733,12 @@ What is typed here stays in this browser.`;
               } catch (e) {
               }
             }
-            toast(on ? t("On") : t("Off"));
           } else if (seg3 === "noteedition") {
             if (on) lsDel("eNotifyEditionOff");
             else lsSet("eNotifyEditionOff", "1");
-            toast(on ? t("On") : t("Off"));
           } else if (seg3 === "notecatalog") {
             if (on) lsDel("eNotifyCatalogOff");
             else lsSet("eNotifyCatalogOff", "1");
-            toast(on ? t("On") : t("Off"));
           }
         };
       });

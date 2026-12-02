@@ -3764,7 +3764,10 @@ try {
   await legTry("15du", async () => {
     const relayLibEn = await libraryAt(relaySettingsDesk, "en");
     const relayLibPl = await libraryAt(relaySettingsDesk, "pl");
-    const relayHasHost = relayLibEn.indexOf("Relay: relay.test") >= 0 && relayLibPl.indexOf("Przekaźnik: relay.test") >= 0;
+    /* MOVED: the host stands once, in the Relay row of On this computer. Was: also in the Catalog & data title line as "Relay: relay.test" and
+       "Przekaźnik: relay.test". */
+    const relayHasHost = relayLibEn.indexOf("Relay<small><code>relay.test</code>") >= 0 && relayLibPl.indexOf("Przekaźnik<small><code>relay.test</code>") >= 0
+      && relayLibEn.split("relay.test").length === 2;
     const relayNoChange = relayLibEn.indexOf('id="mgCatFolder"') < 0 && relayLibEn.indexOf("Change folder") < 0;
     const relayNoMirror = relayLibEn.indexOf(relayHex.h32) < 0 && relayLibEn.indexOf("open-folder") < 0;
     /* MOVED, P4 (no folder is read as a team): the check also said "while a folder team stays unchanged" (the Library of Dl, then a folder team's desk, showing its
@@ -3799,7 +3802,8 @@ try {
     });
     const twoRelayLibEn = await libraryAt(twoRelayDesk, "en");
     const twoRelayLibPl = await libraryAt(twoRelayDesk, "pl");
-    const twoRelayHasHost = twoRelayLibEn.indexOf("Relay: relay-two.test") >= 0 && twoRelayLibPl.indexOf("Przekaźnik: relay-two.test") >= 0;
+    const twoRelayHasHost = twoRelayLibEn.indexOf("Relay<small><code>relay-two.test</code>") >= 0 && twoRelayLibPl.indexOf("Przekaźnik<small><code>relay-two.test</code>") >= 0
+      && twoRelayLibEn.split("relay-two.test").length === 2;
     const twoRelayNoChange = twoRelayLibEn.indexOf('id="mgCatFolder"') < 0 && twoRelayLibEn.indexOf("Change folder") < 0;
     const twoRelayNoMirror = twoRelayLibEn.indexOf("open-folder") < 0;
     const twoRelaySees = twoRelayHasHost && twoRelayNoChange && twoRelayNoMirror;
@@ -5030,7 +5034,7 @@ try {
       if (keyWas == null) ST.lsDel("eCatalogFolder"); else ST.lsSet("eCatalogFolder", keyWas);
     }
     const manage = fs.readFileSync(path.join(ROOT, "src", "modules", "manage.js"), "utf8");
-    const tail = (manage.match(/function catalogFolderTail\(withId\)\{[\s\S]*?\n\}/) || [""])[0];
+    const tail = (manage.match(/function catalogFolderRow\(\)\{[\s\S]*?\n\}/) || [""])[0];
     const f = { shell: under.pinned === named && under.picked === "" && under.dialogs === 0 && under.moved === "policy",
       control: plain.pinned === "" && plain.picked === other && plain.dialogs === 1 && plain.moved !== "policy",
       page: page.pinned.shown === named && page.pinned.chose === "" && page.pinned.picks === 0 && page.pinned.key === other && page.plain.shown === other,
