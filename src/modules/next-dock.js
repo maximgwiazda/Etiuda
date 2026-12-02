@@ -154,8 +154,6 @@ function dockRowHtml(r, i){
     +'<span class="nd-main"><span class="nd-head">'+catIconSvg(m.c,"cat-ic nd-cat")
     +'<span class="nd-t">'+esc(cardTitle(m))+'</span>'
     +(cardCommits(m) ? stampHtml("nd-stamp") : "")
-    +(r.learnt ? '<span class="nd-learnt" title="'+esc(t("Sent after this card {N} times in the last four weeks").replace("{N}",String(r.n)))+'">'
-      +esc(t("learnt"))+'</span>' : "")
     +'</span><span class="nd-b">'+esc(body)+'</span></span></button>';
 }
 function drawDock(){

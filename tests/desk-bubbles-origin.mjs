@@ -414,7 +414,7 @@ async function runUndoClose(page, label) {
    else Etiuda's name at the band's left; a second from one control hangs from the first. */
 const NOTICES = [
   ["eTeamLapse", "#catNow"], ["eTeamFork", "#catNow"], ["eTeamStranded", "#catNow"], ["eTeamRemoved", "#catNow"],
-  ["eMigrateWarn", "#catNow"], ["eHotkeyNote", "#settingsBtn"], ["eSaveWarn", ".row .brand"], ["eDeskWarn", ".row .brand"], ["eDeskNewer", ".row .brand"],
+  ["eHotkeyNote", "#settingsBtn"], ["eSaveWarn", ".row .brand"], ["eDeskWarn", ".row .brand"], ["eDeskNewer", ".row .brand"],
 ];
 async function runNotices(page, label) {
   const bad = [];

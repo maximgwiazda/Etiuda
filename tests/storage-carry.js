@@ -1,6 +1,5 @@
-/* The one-time carries a desk arrives with, driven in a browser: a 1.16.7 desk's stored keys
- * under this version's names, the layer a build wrote before its namespace was keyed by the
- * catalog's id, and the personal layer's own keys where they were positions.
+/* The one-time carry a desk arrives with, driven in a browser: a 1.16.7 desk's stored keys
+ * under this version's names.
  *
  *   node tests/storage-carry.js            Chrome
  *
@@ -21,13 +20,8 @@
  *      boot survives one
  *   6  the control: with no old key present the pass writes nothing but its own marker
  *
- * Then, over a desk holding a stored catalog and a layer keyed the way every desk was keyed before
- * 2.0.0, by the POSITION of an intent:
- *   7  where the catalog carries an id per request, every key that named an intent is re-keyed
- *      by tag id - override, hide, star, count, a personal card's link, the display order - and
- *      a second wake changes nothing
- *   8  where it carries none, nothing is guessed: the layer is set aside whole under its own
- *      key, the desk starts clean on what named an intent, and it is told once
+ * The re-key of a layer from positions to tag ids (checks 7 and 8, over a stored catalog) is retired with
+ * the code it drove; module-calls 14a2 holds that such a layer is now read as it stands.
  *
  * Exit code is the number of failed checks, capped at 63 (E.exitOf), 78 where the run produced no verdict at all.
  * The browser is closed in a finally: an orphaned headless browser wedges the Claude app. */
@@ -62,70 +56,6 @@ const OLD = {
    which is the whole reason the sweeps match a shape rather than a letter. */
 const FOREIGN = { editorDraft: "not ours", pb: "not ours", pblower: "not ours", e: "not ours" };
 const MARKER = "e~carried";
-
-/* ---- part two's helpers ----------------------------------------------------------------- */
-/* The engine's own namespace arithmetic, written a second time on purpose: a gate that asked
-   the page for the address it is checking would agree with itself whatever the page did. */
-function nsFor(seed) {
-  let h = 5381;
-  for (let i = 0; i < seed.length; i++) h = (((h << 5) + h) ^ seed.charCodeAt(i)) >>> 0;
-  return "e" + h.toString(36) + "~";
-}
-/* The key the active catalog is stored under: the bare prefix and "Catalog". */
-const CATALOG_KEY = "eCatalog";
-const readStore = pg => pg.evaluate(() => {
-  const out = {};
-  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); out[k] = localStorage.getItem(k); }
-  return { store: out, ns: E_NS };
-});
-/* ---- part two's fixtures ------------------------------------------------------------------ */
-/* Two editions of one invented catalog: the second carries an id per request, the first predates
-   them. Three requests, because a leg that re-keys one cannot tell an id from a position. */
-const REQ_IDS = ["r-a", "r-b", "r-c"];
-function lamps(id, withIds) {
-  const c = { format: 1, kind: "playbook-catalog", id: id, name: "Lamp Shop " + id,
-              categories: { gen: "General" },
-              intents: { en: ["Clause one", "Clause two", "Clause three"],
-                         pl: ["Klauzula pierwsza", "Klauzula druga", "Klauzula trzecia"] },
-              cards: [{ c: "gen", t: "A lamp arrived broken", en: "Sorry about the lamp.", intents: [0] }] };
-  if (withIds) c.intentIds = REQ_IDS.slice();
-  return c;
-}
-const TAGGED = lamps("lamp-tagged", true), PLAIN = lamps("lamp-plain", false);
-/* A desk keyed the way every desk was keyed before 2.0.0: an override under a slot number, a
-   hide and a star under two more, a count, and a personal card linking a built-in by index. */
-const LAYER = { intentOverrides: { "i:0": { en: "my first clause" }, "i:1": { en: "my second clause" },
-                                   "i:2": { en: "my third clause" } },
-                intentHidden: ["i:1"], intentFavourites: ["i:2"], intentRemoved: [],
-                intentCounts: { "i:0": 3 },
-                custom: [{ id: "u1", c: "gen", t: "One of mine", en: "One of mine", intents: [1] }] };
-const LAYER_ORDER = [2, 1, 0];
-const ASIDE_NOTICE = "Your intent edits and stars are set aside: this catalog cannot say which intent each belongs to.";
-/* What that layer is once it is keyed by tag id. Written out rather than derived, so the leg
-   states the answer instead of computing it the way the code under test does. */
-const REKEYED = { overrides: ["t:r-a", "t:r-b", "t:r-c"], hidden: ["t:r-b"], favourites: ["t:r-c"],
-                  counts: ["t:r-a"], cardLinks: ["t:r-b"], order: ["t:r-c", "t:r-b", "t:r-a"] };
-function layerSeed(ns) {
-  const out = {};
-  out[ns + "Pack"] = JSON.stringify(LAYER);
-  out[ns + "IntentOrder"] = JSON.stringify(LAYER_ORDER);
-  return out;
-}
-/* The stored layer as this leg reads it: the four id-bearing fields, the personal card's links
-   and the display order, each as a plain list of keys. */
-function layerOf(store, ns) {
-  let pk = null, order = null, st = null;
-  try { pk = JSON.parse(store[ns + "Pack"] || "null"); } catch (x) {}
-  try { order = JSON.parse(store[ns + "IntentOrder"] || "null"); } catch (x) {}
-  // The counts from their own key where the desk has one, the pack where not, as loadPack reads them.
-  try { st = JSON.parse(store[ns + "Stats"] || "null"); } catch (x) {}
-  if (!pk) return null;
-  return { overrides: Object.keys(pk.intentOverrides || {}), hidden: (pk.intentHidden || []).slice(),
-           favourites: (pk.intentFavourites || []).slice(), counts: Object.keys((st || pk).intentCounts || {}),
-           countsIn: st ? "Stats" : "Pack",
-           cardLinks: ((pk.custom || [])[0] || {}).intents || [], order: Array.isArray(order) ? order : null,
-           keys: pk.intentKeys || "" };
-}
 
 let b; let fails = 0; let checks = 0; let reachedEnd = false;
 const check = (ok, what) => { checks++; console.log((ok ? "  ok   " : "  FAIL ") + what); if (!ok) fails++; };
@@ -218,93 +148,6 @@ const t0 = Date.now();
     + control.moved + ", " + control.n + " keys, key set unchanged " + control.same + ")");
 
   check(errs.length === 0, "no page or console error over the run" + (errs.length ? " - " + errs.join(" | ") : ""));
-
-  /* ---- part two: the personal layer, re-keyed from positions to tag ids -------------------
-     Everything above is about which namespace a layer sits in; this is about what the layer's
-     own keys mean. Driven at a boot for the same reason: the migration reads the catalog that
-     eApplyCatalog has just applied, which is a boot rather than a function. */
-  const wake = async (catalog, seed) => {
-    const pg = await b.newPage();
-    const bad = [];
-    pg.on("dialog", d => d.accept());
-    pg.on("pageerror", e => bad.push("pageerror: " + String(e.message || e)));
-    pg.on("console", m => { if (m.type() === "error" && !/ERR_FILE_NOT_FOUND/.test(m.text())) bad.push("console: " + m.text().slice(0, 160)); });
-    /* Cleared as well as seeded: every file:// page in this browser shares one storage area,
-       and the part above has left its keys in it. The catalog is stored, as an imported one is. */
-    /* Every toast is written down as it shows: one lives 1.7 s and the launch wait alone can outlast
-       that, so a read at the end hears nothing whatever the desk said. */
-    await pg.evaluateOnNewDocument(sown => {
-      try { localStorage.clear(); for (const k of Object.keys(sown)) localStorage.setItem(k, sown[k]); } catch (x) {}
-      window.__told = [];
-      document.addEventListener("DOMContentLoaded", () => {
-        const el = document.getElementById("toast");
-        if (!el) return;
-        let shown = "";
-        new MutationObserver(() => {
-          const now = (el.classList.contains("show") && !el.classList.contains("swap")) ? el.textContent : "";
-          if (now && now !== shown) window.__told.push(now);
-          shown = now;
-        }).observe(el, { attributes: true, attributeFilter: ["class"], childList: true, characterData: true, subtree: true });
-      });
-    }, Object.assign({ [CATALOG_KEY]: JSON.stringify(catalog) }, seed));
-    await seatPage(pg);
-    await pg.goto(RUN.url, { waitUntil: "load", timeout: 90000 });
-    await require("./launch-wait.js").waitLaunchGone(pg, { who: "tests/storage-carry.js wake" });
-    await sleep(2400);
-    const got = await readStore(pg);
-    const told = await pg.evaluate(() => window.__told.slice());
-    return { pg, bad, store: got.store, toast: told.join(" | "), ns: got.ns };
-  };
-
-  const tagNs = nsFor(TAGGED.id), plainNs = nsFor(PLAIN.id);
-  const woke = await wake(TAGGED, layerSeed(tagNs));
-  const now = layerOf(woke.store, tagNs);
-  check(!!now && now.keys === "tag", "a desk whose catalog carries an id per request wakes keyed by tag ("
-    + (now ? JSON.stringify(now.keys) : "no pack at all") + ")");
-  check(!!now && JSON.stringify(now.overrides) === JSON.stringify(REKEYED.overrides),
-    "its three overrides are under their tag ids " + (now ? JSON.stringify(now.overrides) : "-")
-    + ", from " + JSON.stringify(Object.keys(LAYER.intentOverrides)));
-  check(!!now && JSON.stringify([now.hidden, now.favourites, now.counts])
-     === JSON.stringify([REKEYED.hidden, REKEYED.favourites, REKEYED.counts]),
-    "and so are the hide, the star and the count " + (now ? JSON.stringify([now.hidden, now.favourites, now.counts])
-    + ", the count read from " + now.countsIn : "-"));
-  check(!!now && JSON.stringify(now.cardLinks) === JSON.stringify(REKEYED.cardLinks),
-    "a personal card's link to a built-in intent is a tag id too " + (now ? JSON.stringify(now.cardLinks) : "-")
-    + ", from " + JSON.stringify(LAYER.custom[0].intents));
-  check(!!now && JSON.stringify(now.order) === JSON.stringify(REKEYED.order),
-    "and the display order is the same order, by id " + (now ? JSON.stringify(now.order) : "-")
-    + ", from " + JSON.stringify(LAYER_ORDER));
-  check(woke.toast === "", "nothing is said to a desk that migrated exactly ("
-    + JSON.stringify(woke.toast) + ")");
-  await woke.pg.reload({ waitUntil: "load", timeout: 90000 });
-  await sleep(2000);
-  const twiceOver = layerOf((await readStore(woke.pg)).store, tagNs);
-  check(JSON.stringify(twiceOver) === JSON.stringify(now), "a second wake changes nothing"
-    + (JSON.stringify(twiceOver) === JSON.stringify(now) ? "" : " - " + JSON.stringify(twiceOver)));
-  check(woke.bad.length === 0, "no page or console error over the re-keyed desk's run"
-    + (woke.bad.length ? " - " + woke.bad.join(" | ") : ""));
-
-  const blind = await wake(PLAIN, layerSeed(plainNs));
-  const left = layerOf(blind.store, plainNs);
-  /* The order is the one exception to "clean": the rail writes a fresh one at every boot, and
-     with no id to key it by it is the slot numbers in their own order - the fallback this
-     build keeps for exactly such a catalog. What matters is that it is no longer the user's. */
-  const PLAIN_ORDER = ["i:0", "i:1", "i:2"];
-  check(!!left && left.keys === "tag" && !left.overrides.length && !left.hidden.length
-     && !left.favourites.length && !left.counts.length && !left.cardLinks.length
-     && JSON.stringify(left.order) === JSON.stringify(PLAIN_ORDER),
-    "a desk whose catalog has no request ids wakes clean of everything that named an intent "
-    + (left ? JSON.stringify([left.overrides, left.hidden, left.favourites, left.counts, left.cardLinks, left.order]) : "no pack at all"));
-  let aside = null;
-  try { aside = JSON.parse(blind.store[plainNs + "IntentsAside"] || "null"); } catch (x) {}
-  check(!!aside && JSON.stringify(Object.keys(aside.intentOverrides || {})) === JSON.stringify(Object.keys(LAYER.intentOverrides))
-     && JSON.stringify(aside.IntentOrder) === JSON.stringify(LAYER_ORDER)
-     && JSON.stringify((aside.cards || {}).u1) === JSON.stringify(LAYER.custom[0].intents),
-    "because the layer was set aside whole under its own key, positions and all "
-    + (aside ? JSON.stringify(Object.keys(aside)) : "nothing there"));
-  check(blind.toast === ASIDE_NOTICE, "and that desk was told, once (" + JSON.stringify(blind.toast) + ")");
-  check(blind.bad.length === 0, "no page or console error over the set-aside desk's run"
-    + (blind.bad.length ? " - " + blind.bad.join(" | ") : ""));
 
   reachedEnd = true;
 })().catch(e => {
