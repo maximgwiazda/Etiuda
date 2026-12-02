@@ -45,7 +45,7 @@ const ALLOWED_LIST = [
   { sel: "code", exclude: ".swap code, .card code, .txt code", why: "file names, folder paths (code.open-folder), sign-in codes and relay/proxy prints (Studio: code). A code inside a card or a reply stays with the card: those chips and tokens are not copied by dragging." },
   { sel: "pre", why: "preformatted technical text such as Quick facts #facts (Studio: pre)" },
   { sel: ".ec-fp", why: "catalog twin/edition fingerprint for verification (Studio kin: .fp)" },
-  { sel: ".e-join-key, .e-lead-key, .e-ksig", why: "team signing key print for verification (Studio kin: signing print)" },
+  /* Retired with the key print, which the desk no longer shows: { sel: ".e-join-key, .e-lead-key, .e-ksig", why: "team signing key print for verification" } */
   { sel: ".e-notice-err", why: "error detail in a notice bubble for bug/support copying" },
   { sel: ".mt-row .v", why: "diagnostic reading value set in the mono face in Maintenance (Studio kin: readings in mono)" },
   { sel: ".modal-card .modal-note", why: "pinned status note under an editor's title (deliberate existing exception)" },
@@ -607,7 +607,7 @@ try {
       + '<p class="e-notice-err" id="tsErrDetail">ENOENT: test error detail</p>'
       + '<div class="mono" id="tsMonoProbe">mono-id-9876</div>'
       + '<span class="ec-fp" id="tsFpProbe">fp-abcd-1234</span>'
-      + '<div class="e-join-key" id="tsJoinKey"><span class="e-ksig"><span>ABCD EFGH 1234 5678</span></span></div>'
+      /* retired with the key print: + '<div class="e-join-key" id="tsJoinKey">…</div>' */
       + '<code id="tsCodeProbe">sample-file.ec</code>';
     document.body.appendChild(d);
   });
@@ -618,7 +618,7 @@ try {
     ["#tsMonoProbe", ".mono"],
     ["#tsErrDetail", ".e-notice-err"],
     ["#tsFpProbe", ".ec-fp"],
-    ["#tsJoinKey .e-ksig", ".e-ksig"],
+    /* retired with the key print: ["#tsJoinKey .e-ksig", ".e-ksig"], */
     ["#tsCodeProbe", "code"],
   ]) {
     const r = await dragSelectElement(page, id);
