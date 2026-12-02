@@ -154,7 +154,7 @@ function loadStepBody(){
       .split("{FILE}").join(esc(pick.file))
       .split("{FOLDER}").join(esc(dir));
   }
-  return t("Replies come in a catalog. Click <b>Load catalog file</b> and choose your team's catalog; <b>Next</b> stays off until a catalog is in place.");
+  return t("Replies come in a catalog. Click <b>Load catalog file</b> and choose a catalog file. <b>Next</b> stays off until a catalog is in place.");
 }
 /* THE MENU AS IT STANDS: the button while it is shut, and once the person opens it, the row a step
    is about (or the whole menu), with the bubble beside it rather than over the rows below. */

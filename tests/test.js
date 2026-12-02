@@ -4235,12 +4235,12 @@ function launchFollowsTests() {
       const sb = { eCatalogFolderShort: () => dir, esc: s => String(s), t: lang === "pl" ? s => (PL[s] == null ? s : PL[s]) : s => s };
       vm.runInNewContext(fn + "\nglobalThis.__b = loadStepBody();", sb);
       const b = sb.__b, want = lang === "pl" ? /Proszę kliknąć <b>Wczytaj plik katalogu<\/b> i wybrać / : /Click <b>Load catalog file<\/b> and choose /;
-      says.push([form, lang, want.test(b), !/logo/i.test(b), b.indexOf("C:/X") < 0]);
+      says.push([form, lang, want.test(b), !/logo/i.test(b), b.indexOf("C:/X") < 0, form === "browser" || b === (lang === "pl" ? "Gotowe odpowiedzi przynosi katalog. Proszę kliknąć <b>Wczytaj plik katalogu</b> i wybrać plik katalogu. Przycisk <b>Dalej</b> jest nieaktywny, dopóki katalog nie zostanie wczytany." : "Replies come in a catalog. Click <b>Load catalog file</b> and choose a catalog file. <b>Next</b> stays off until a catalog is in place.")]);
     }));
     got = says;
   } catch (x) { got = "the lab threw: " + x.message; }
-  eq("957c the tour's load step names Load catalog file and no logo, and where no file waits it names no folder, in both forms and both languages",
-    got, [["desk", "en", true, true, true], ["desk", "pl", true, true, true], ["browser", "en", true, true, true], ["browser", "pl", true, true, true]]);
+  eq("957c the tour's load step names Load catalog file and no logo, and where no file waits it names no folder and is the copywriter's sentence, in both forms and both languages",
+    got, [["desk", "en", true, true, true, true], ["desk", "pl", true, true, true, true], ["browser", "en", true, true, true, true], ["browser", "pl", true, true, true, true]]);
 
   /* MOVED (the folder team's reading line is gone with the folder team): 957d said "the reading-folder state draws no .e-fifth-spot, and no rule is
      left for a spot nothing draws", over the page's block for that wait. The block is gone, so the sentence is the second half alone. */
