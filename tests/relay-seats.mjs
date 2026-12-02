@@ -14,7 +14,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "relay-seats-plants-"));
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 236;
+const EXPECTED = 240;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 /* ETIUDA_PLANT_ONLY, a comma list of plant tags or planted names: only those plants run, every other is skipped, so one plant is proved
    alone without the whole sweep. */
@@ -1381,6 +1381,38 @@ async function main() {
       oldestDropped: dropped.every(k => kept.indexOf(k) < 0) }) };
   }
   await leg("s30i", freedMergeCapScene, "an ordinary licence's merged freed list never holds more than FREED_MAX: a second grant naming three new keys on a full list keeps the FREED_MAX newest by instant and drops the three oldest");
+  async function ordinaryLicenceScene() {
+    const w = await team({}), a = w.desks.a, b = w.desks.b, j = joiner(w, "j"), inv = await inviteOn(w), inv2 = await inviteOn(w);
+    const L = w.licence, otherL = hex(16), t1 = T0 + 5 * MIN;
+    w.R.clock.now = t1;
+    const withLic = lic => grantAt(w.lead.pub, t1, undefined, { fields: { licence: lic } });
+    const why = g => C.grantWhy(g, w.lead.pub, t1, K.ROOTS);
+    const bad = {
+      short: why(withLic("abcd")),
+      upper: why(withLic(L.toUpperCase())),
+      besideSeats: why(grantAt(w.lead.pub, t1, { licence: L, live: t1 }, { fields: { licence: L } })),
+    };
+    const bound = await renew(w, grantAt(w.lead.pub, t1, undefined, { fields: { licence: L, freed: [{ key: a.pub, at: t1 }] } }));
+    const ownCert = await session(w, b, certFor(b.pub, L, t1, DAY));
+    const otherCert = await session(w, b, certFor(b.pub, otherL, t1, DAY));
+    const deskOnlyCert = await session(w, b, certFor(b.pub, L, t1, DAY, { deskOnly: true }));
+    w.R.clock.now = t1 + MIN;
+    const freedOther = await session(w, a, certFor(a.pub, otherL, w.R.clock.now, DAY));
+    const freedDeskOnly = await session(w, a, certFor(a.pub, L, w.R.clock.now, DAY, { deskOnly: true }));
+    const freedInviteOther = await helloWith(w, a, { invite: inv2.token, inv: inv2.inv, seat: certFor(a.pub, otherL, w.R.clock.now, DAY) });
+    const freedInviteDeskOnly = await helloWith(w, a, { invite: inv2.token, inv: inv2.inv, seat: certFor(a.pub, L, w.R.clock.now, DAY, { deskOnly: true }) });
+    const freedOwn = await session(w, a, certFor(a.pub, L, w.R.clock.now, DAY));
+    const inviteOther = await helloWith(w, j, { invite: inv.token, inv: inv.inv, seat: certFor(j.pub, otherL, w.R.clock.now, DAY) });
+    const ok = Object.values(bad).every(v => v === "shape") && bound.status === 200
+      && opened(ownCert) && refused(otherCert, "seat-lapsed") && refused(deskOnlyCert, "seat-lapsed")
+      && refused(freedOther, "seat-lapsed") && refused(freedDeskOnly, "seat-lapsed")
+      && refused(freedInviteOther, "seat-lapsed") && refused(freedInviteDeskOnly, "seat-lapsed")
+      && opened(freedOwn) && opened(inviteOther);
+    return { ok, detail: brief({ bad, bound: said(bound), ownCert: said(ownCert), otherCert: said(otherCert), deskOnlyCert: said(deskOnlyCert),
+      freedOther: said(freedOther), freedDeskOnly: said(freedDeskOnly), freedInviteOther: said(freedInviteOther),
+      freedInviteDeskOnly: said(freedInviteDeskOnly), freedOwn: said(freedOwn), inviteOther: said(inviteOther) }) };
+  }
+  await leg("s30j", ordinaryLicenceScene, "an ordinary grant carrying licence binds enrolled desks and freed clearance to that licence and refuses deskOnly, while refusing malformed licence fields and still admitting an unfreed invitee of another licence");
   /* No folder arm: a working team's lead writing its team file with a channel keeps no team file or move row, and a
      read-only team's lead moving it to a folder is refused team-lapsed, as every write there is. */
   async function folderGoneScene() {
@@ -1708,6 +1740,9 @@ async function main() {
     ["freed-invite-sessions", "s30g", freedOrdinaryScene, "an ordinary freed key's invitation session lives on"],
     ["freed-ordinary-later", "s30h", freedOlderAtScene, "a grant naming a held key at an earlier instant replaces the later one"],
     ["freed-ordinary-cap", "s30i", freedMergeCapScene, "the merged freed list has no cap"],
+    ["grant-licence", "s30j", ordinaryLicenceScene, "an ordinary grant's licence field is taken whatever its shape or placement"],
+    ["grant-licence-kept", "s30j", ordinaryLicenceScene, "an ordinary grant's licence is not kept"],
+    ["freed-licence", "s30j", ordinaryLicenceScene, "a freed key clears freedBefore with another licence or deskOnly certificate"],
     ["store-session", "s24i", storeScene, "a store's session is judged by the seat gate, so its store certificate is refused and a seat certificate opens it"],
   ];
   for (const [tag, id, scene, what] of PLANTS) {
