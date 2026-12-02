@@ -10722,7 +10722,8 @@ function signinAnswerBody(res, deskKey, packed) {
   /* A licence whose seats follow the organisation's roles (a managed installation): "no-role", the token carrying none for a desk;
      "access-token", the service asking for its own access token beside the ID token, which it left unspent. */
   /* "stale": the request's time more than five minutes from the service's clock, this computer's clock being out; reached, and said. */
-  const said = { 403: ["token", "signin", "no-role", "stale"], 409: ["full", "desks", "access-token"] }[res.status]; /* plant:no-role-read */
+  /* "replaced": another computer's sign-in took this computer's place among its person's three. */
+  const said = { 403: ["token", "signin", "no-role", "stale", "replaced"], 409: ["full", "access-token"] }[res.status]; /* plant:no-role-read */
   const reason = said && said.indexOf(j.reason) >= 0 ? j.reason : "unreached";
   return Object.assign({ ok: false, reason }, reason === "no-role" || reason === "access-token" ? signinManagedOf(j) : {});
 }
@@ -10933,6 +10934,8 @@ function signinSettleSeat(held, ans, now, deskNow, clockIssued) {
   /* A lead's own act, never a lapse: the certificate and its doors are set aside at once, `freed` the desk's time, so the desk stops. */
   const ends = freed && !!held.cert; /* plant:freed-ends */
   const aside = ends ? { cert: null, doors: [], doorsSig: "", freed: Number.isSafeInteger(deskNow) && deskNow > 0 ? deskNow : now } : {}; /* plant:freed-aside */
+  /* A newer sign-in took this computer's place: clear cert, doors and refresh token at once so the desk stops and does not retry. */
+  if (ans.reason === "replaced") return Object.assign({}, held, { checked: now, reached: true, said: ans.reason, cert: null, doors: [], doorsSig: "", ask: true, refresh: "" }, ans.managed === true ? { managed: true, cause: ans.cause || "" } : {}); /* plant:replaced-settle */
   return Object.assign({}, held, { checked: now, reached: true, said: ans.reason, ask: freed || held.ask === true,
     refresh: freed ? "" : held.refresh }, aside, ans.managed === true ? { managed: true, cause: ans.cause || "" } : {}); /* plant:settle-freed */
 }
@@ -11084,7 +11087,9 @@ function signinFileText(s) {
 /* The quiet renewal runs SIGNIN_FIRST_MS after the window opens at each start, then daily while the desk runs, and on Check now;
    each asks the provider once and posts at once, inside the service's ten minutes. */
 const SIGNIN_RENEW_MS = 24 * 60 * 60 * 1000; /* plant:renew-daily */
-const SIGNIN_FIRST_MS = 2 * 60 * 1000;
+const SIGNIN_FIRST_MS = 5 * 1000; /* plant:renew-first */
+const SIGNIN_RESUME_GAP_MS = 5 * 60 * 1000;
+let signinResumeAt = 0;
 /* Check now asks at most this often, whatever is pressed. */
 const SIGNIN_CHECK_GAP_MS = 10 * 1000;
 let signinStore, signinBusy = null, signinSaid = "", signinClick = null, signinTimer = null, signinWrote = "", signinCheckAt = 0;
@@ -11911,6 +11916,15 @@ async function signinRenewNow(o) {
   else if (s.held && s.held.cert && s.held.reached === false) storeTurn(); /* plant:store-renew-unreached */
   return r.said;
 }
+function signinResumeRenew() {
+  if (PLACED_ASIDE || harnessLaunch() || !net || typeof net.fetch !== "function") return;
+  const held = signinState().held;
+  if (!held || !held.refresh || signinBusy || signinRenewing) return;
+  const now = Date.now();
+  if (signinResumeAt && now >= signinResumeAt && now - signinResumeAt < SIGNIN_RESUME_GAP_MS) return; /* plant:resume-gap */
+  signinResumeAt = now;
+  signinRenewNow().catch(() => {}); /* plant:resume-renew */
+}
 function armSigninRenew() {
   if (PLACED_ASIDE || harnessLaunch() || signinTimer || !net || typeof net.fetch !== "function") return; /* plant:renew-harness */
   const next = () => {
@@ -11920,6 +11934,9 @@ function armSigninRenew() {
   };
   signinTimer = setTimeout(next, SIGNIN_FIRST_MS); /* plant:renew-start */
   if (signinTimer.unref) signinTimer.unref();
+  try {
+    if (app.isReady()) require("electron").powerMonitor.on("resume", signinResumeRenew); /* plant:renew-resume */
+  } catch { /* no powerMonitor outside Electron */ }
 }
 /* THE ACCOUNT'S PICTURE: fetched by this process alone, Google's from the address its ID token names on lh3.googleusercontent.com and
    nowhere else, Microsoft's from Graph's /me/photos/96x96, or /me/photo where that answers 404 or a refusal, with the sign-in's User.Read token; the request carries nothing but itself.

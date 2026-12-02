@@ -872,13 +872,26 @@
    }
   },
   {
-   "case": "desks",
+   "case": "replaced",
    "route": "signin/desk",
-   "means": "a person's fourth desk: a true refusal, the token spent and nothing else written",
-   "status": 409,
+   "means": "the renewal of a desk whose place a newer sign-in of its person took (the newest sign-in wins): a true refusal, the token spent and nothing else written; the desk shows its sign-in door with this reason",
+   "status": 403,
    "body": {
     "ok": false,
-    "reason": "desks"
+    "reason": "replaced",
+    "revoked": {
+     "kind": "etiuda-revocations",
+     "format": 1,
+     "serial": 1,
+     "keys": [
+      "abababababababababababababababababababababababababababababababab"
+     ],
+     "sig": {
+      "alg": "ed25519",
+      "keyId": "etiuda-root-test",
+      "value": "ef376f988ee7f80a369c6e56ac6f28179056627a8f06078e4e5395f3bebb85256580688aac98d74be8534497015aca9e4b059adf010f25d47937ae76175c7f03"
+     }
+    }
    }
   },
   {
