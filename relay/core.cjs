@@ -1779,13 +1779,13 @@ function createCore(deps) {
       if (!spendDoorTry(b.challenge)) return no("rate");
       return no("not-enrolled");
     }
+    /* A freed key opens no door session, fresh or bound, on a certificate issued before the freeing. */
+    if (freedBefore(b.door, b.pub)) return no("seat-lapsed"); /* plant:door-freed */
     /* A key already bound to a request, by the door or by a token, opens that request's session again and asks nothing new. A request's
        session keeps the certificate it knocked with, as an invitation's keeps its seat, and ends at its end. */
     const knocked = { ok: true, seat: seatOf(b.door, b.pub), end: b.door.until };
     const bound = boundInvite(b.key);
     if (bound && bound.inv.pub === b.pub) {
-      /* A token's request reads the team, so a freed key reopens it no more than anySeat lets it resume; a door request reads its answer alone. */
-      if (bound.inv.door !== true && freedBefore(b.door, b.pub)) return no("seat-lapsed"); /* plant:door-freed */
       return issue(b.challenge, seated({ key: null, inv: bound.id, bound: b.key, letGo: bound.inv.uploaded === true }, knocked), () => {
         for (const [k, x] of store.list("ses:")) if (x.inv === bound.id) store.del(k);
       });
