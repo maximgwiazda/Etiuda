@@ -1311,7 +1311,7 @@ function createCore(deps) {
     } else {
       const lapsed = lapseGate(true);
       if (lapsed) return lapsed;
-      if (gone && Number.isSafeInteger(gone.t) && b.t < gone.t) return no("nonce-stale"); /* plant:enrol-after-leave */
+      if (gone && Number.isSafeInteger(gone.t) && b.t <= gone.t) return no("nonce-stale"); /* plant:enrol-after-leave */
       if (gone && gone.cap === true && b.on !== true) return no("capped"); /* plant:enrol-capped */
       if (gone && gone.cap !== true && gone.by !== k.pub && b.on !== true) return no("taken-off"); /* plant:enrol-taken-off */
       withdrawn = storeAdd(k.id, Object.assign({ pub: k.pub, desk: k.desk, t: b.t, sig: b.sig }, b.on === true ? { on: true } : {}));
@@ -1338,11 +1338,12 @@ function createCore(deps) {
      enrol would enrol it (with no entry signature of S's of its own); left out, it leaves. No other computer is added or taken off, and
      it is answered ok, so the older desk keeps its copy. */
   function storeOwnEntry(b, next) {
-    const id = deskIdOf(b.by.pub), mine = next.get(id), dev = store.get("dev:" + id);
+    const id = deskIdOf(b.by.pub), mine = next.get(id), dev = store.get("dev:" + id), gone = store.get("gone:" + id);
     let withdrawn = [];
     if (mine && mine.pub === b.by.pub && !dev) {
       const lapsed = lapseGate(true);
       if (lapsed) return lapsed;
+      if (gone && Number.isSafeInteger(gone.t) && b.t <= gone.t) return no("nonce-stale"); /* plant:store-own-after-leave */
       withdrawn = storeAdd(id, { pub: mine.pub, desk: mine.desk, t: b.t });
     } else if (!mine && dev && !(Number.isSafeInteger(dev.t) && b.t < dev.t)) {
       store.atomic(() => storeWithdraw([id], { by: b.by.pub, t: b.t })); /* plant:store-own-leave */
