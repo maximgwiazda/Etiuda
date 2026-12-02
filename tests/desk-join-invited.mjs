@@ -41,8 +41,8 @@ const MANAGE = fs.readFileSync(path.join(ROOT, "src", "modules", "manage.js"), "
 const MENUS = fs.readFileSync(path.join(ROOT, "src", "modules", "header-menus.js"), "utf8");
 const TEMPLATE = fs.readFileSync(path.join(ROOT, "src", "template.html"), "utf8");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const SHELL_PLANTS = 16, PAGE_PLANTS = 11;
-const EXPECTED = 15 + (PLANTS_OFF ? 0 : SHELL_PLANTS + PAGE_PLANTS);
+const SHELL_PLANTS = 19, PAGE_PLANTS = 12;
+const EXPECTED = 17 + (PLANTS_OFF ? 0 : SHELL_PLANTS + PAGE_PLANTS);
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -147,19 +147,19 @@ CASES.join = async () => {
     && verify(bytes, b.sig) && !!b2 && Object.keys(b2).join() === "kind,key,licence,lead,t,sig" && verify(bytes2, b2.sig)
     && S.signinJoinBody(inv[0], "nothex", NOW, sign) === null && S.signinJoinBody(inv[0], DESK, NOW, () => "") === null
     && sent && !other && S.posted.length === 1 && S.posted[0].url === "https://etiuda.dev/licence/v1/ask" && JSON.stringify(S.posted[0].body) === JSON.stringify(b)
-    /* The last, the service's stale (this computer's clock out), was read "refused"; it is its own reason, the invitation kept (dji4). */
-    && said.join() === "accepted,waiting,refused,refused,unreached,stale";
+    /* 409 "full" keeps the invitation and says so truthfully (was: "refused"); 403 "stale" is its own reason, kept too. */
+    && said.join() === "accepted,waiting,refused,full,unreached,stale";
 };
 /* dji4, the shell's half: a Join answered "waiting" takes the invitation off the list and keeps whom it waits on, beside the leads the
-   answer named; one answered "accepted" or refused takes it off and waits on nobody; one unreached keeps the list as it was. The wait is
+   answer named; one answered "accepted" or refused takes it off and waits on nobody; one unreached, stale or full keeps the list as it was. The wait is
    kept across an answer only while that answer still names the lead. */
 CASES.settle = () => {
   const S = shellOf(), inv = S.signinInvitedOf(ANSWER_INVITED), held = { invited: inv, asked: [] };
   const w = S.signinJoinSettle(held, 1, "waiting"), a = S.signinJoinSettle(held, 0, "accepted"), r = S.signinJoinSettle(held, 0, "refused"), u = S.signinJoinSettle(held, 0, "unreached");
-  const c = S.signinJoinSettle(held, 0, "stale");
+  const c = S.signinJoinSettle(held, 0, "stale"), f = S.signinJoinSettle(held, 0, "full");
   return w.invited.length === 1 && w.invited[0].licence === LICENCE && w.joinWait === "Bruno" && w.asked.join() === "Bruno"
     && a.invited.length === 1 && a.invited[0].lead.name === "Bruno" && !a.joinWait && r.invited.length === 1 && !r.joinWait
-    && u.invited.length === 2 && c.invited.length === 2 && held.invited.length === 2
+    && u.invited.length === 2 && c.invited.length === 2 && f.invited.length === 2 && held.invited.length === 2
     && S.signinJoinWaitKept({ joinWait: "Bruno" }, { asked: ["Bruno"] }) === "Bruno" && S.signinJoinWaitKept({ joinWait: "Bruno" }, { asked: [] }) === ""
     && S.signinJoinWaitKept({}, { asked: ["Bruno"] }) === "";
 };
@@ -194,15 +194,34 @@ CASES.knockNone = () => {
   const later = knockWalk([[doorFor(OTHER_TEAM)], [doorFor(OTHER_TEAM), doorFor(TEAM)]]);
   return later.knocked.join() === "false,true" && later.io.joins.join() === "1";
 };
-/* dji11: the renewals after the knock, the door still handed, knock no more. An accepted Join, which knocks its own door, ends what was
-   owed; a refused or unreached one leaves it, and owes nothing of its own, as a waiting Join with no team owes nothing. */
+/* dji11: the renewals after the knock, the door still handed, knock no more. An accepted Join with a team owes its own knock until the door
+   is joined (surviving a failed renewal after Join), replacing any older owed knock; an accepted Join with no team clears an older one;
+   a refused, full or unreached Join leaves an older owed knock and owes nothing of its own, as a waiting Join with no team owes nothing. */
 CASES.knockNoMore = () => {
   const w = knockWalk([[doorFor(TEAM)], [doorFor(TEAM)], [doorFor(TEAM)]]);
   const S = shellOf(), inv = S.signinInvitedOf(ANSWER_INVITED), held = { invited: inv, asked: [], joinKnock: OTHER_TEAM }, fresh = { invited: inv, asked: [] };
   return !!w && w.knocked.join() === "true,false,false" && w.io.joins.join() === "0" && !("joinKnock" in w.io.held)
-    && !("joinKnock" in S.signinJoinSettle(held, 0, "accepted")) && S.signinJoinSettle(held, 0, "refused").joinKnock === OTHER_TEAM
+    && S.signinJoinSettle(held, 0, "accepted").joinKnock === TEAM && !("joinKnock" in S.signinJoinSettle(held, 1, "accepted"))
+    && S.signinJoinSettle(held, 0, "refused").joinKnock === OTHER_TEAM && S.signinJoinSettle(held, 0, "full").joinKnock === OTHER_TEAM
     && S.signinJoinSettle(held, 0, "unreached").joinKnock === OTHER_TEAM && !("joinKnock" in S.signinJoinSettle(fresh, 0, "refused"))
-    && !("joinKnock" in S.signinJoinSettle(fresh, 0, "accepted")) && !("joinKnock" in S.signinJoinSettle(fresh, 1, "waiting"));
+    && S.signinJoinSettle(fresh, 0, "accepted").joinKnock === TEAM && !("joinKnock" in S.signinJoinSettle(fresh, 1, "accepted"))
+    && !("joinKnock" in S.signinJoinSettle(fresh, 1, "waiting"));
+};
+/* dji13: an accepted Join sets joinKnock so the knock survives a failed renewal and fires once a later renewal hands the door. */
+CASES.knockAccepted = () => {
+  const io = { held: null, joins: [], saved: 0, told: 0 }, S = shellOf(undefined, io);
+  if (!S.signinJoinKnockNow) return false;
+  const inv = S.signinInvitedOf(ANSWER_INVITED);
+  io.held = S.signinJoinSettle({ invited: inv, asked: [], cert: null, doors: [] }, 0, "accepted");
+  if (io.held.joinKnock !== TEAM) return false;
+  /* Failed renewal (unreached): doors absent, joinKnock kept. */
+  io.held = S.signinSettleSeat(io.held, { ok: false, reason: "unreached" }, NOW + 1, NOW + 1, 0);
+  const k1 = S.signinJoinKnockNow();
+  /* Next renewal brings the seat and door: knocks once and clears joinKnock. */
+  const cert = { issued: NOW + 2, until: UNTIL, sig: { value: "sa" } };
+  io.held = S.signinSettleSeat(io.held, { ok: true, code: "", cert, doors: [doorFor(TEAM)], doorsSig: "x", asked: [] }, NOW + 2, NOW + 2, 0);
+  const k2 = S.signinJoinKnockNow(), k3 = S.signinJoinKnockNow();
+  return k1 === false && k2 === true && k3 === false && io.joins.join() === "0" && !("joinKnock" in io.held);
 };
 /* dji6: the order page's handoff is the fragment the shell builds from its own view, unchanged: the same value the old screens showed. */
 CASES.handoff = () => {
@@ -318,6 +337,23 @@ CASES.pagePress = async (pg) => {
     await P.signinAct("join", { getAttribute: () => "nope" });
     return asked.join() === "1,0" && has(words(refused), line) && words(refused).split(line).length === 2 && !has(words(after), line);
   } finally { hostOff(); }
+};
+/* dji14: Join on a full licence says so truthfully (English and Polish) and does not say the invitation could not be taken. */
+CASES.pageFull = async (pg) => {
+  const P = pg || PG;
+  const enLine = "No desk seat is free on that licence just now. The invitation stays here; try Join again once a seat is free.";
+  const plLine = "Na tej licencji nie ma teraz wolnego miejsca. Zaproszenie pozostaje tutaj; spróbuj ponownie kliknąć Dołącz, gdy zwolni się miejsce.";
+  const v = Object.assign({}, VIEWS.noteam, { invited: PAGE_INVITED });
+  hostOn(v, { signinJoin: () => Promise.resolve({ refused: "full" }) });
+  storage.lsSet("eUiLang", "en");
+  try {
+    P.signinChanged(v, false);
+    await P.signinJoinYes(0);
+    const enHtml = P.signinPanelHtml(P.signinDoor(P.signinNow()));
+    storage.lsSet("eUiLang", "pl");
+    const plHtml = P.signinPanelHtml(P.signinDoor(P.signinNow()));
+    return has(words(enHtml), enLine) && !has(words(enHtml), "could not be taken") && has(words(plHtml), plLine);
+  } finally { storage.lsSet("eUiLang", "en"); hostOff(); }
 };
 /* dji12, the page: the row's Join opens the confirm (team-join.js) and asks the shell nothing; the confirm names the team by the name the
    invitation carries and holds its id; only the confirm's Join asks, once, with the invitation's place; Cancel asks nothing. */
@@ -500,7 +536,10 @@ check(await run("pageWords"), "dji6b the door's and Account's words say how a se
 check(await run("nameless"), "dji8 a lead with no name: the wait, the invitation and the confirm take their nameless forms, nothing stands in for the name, no sentence repeats the team's lead, English and Polish");
 check(await run("knockOnce"), "dji9 a Join left waiting, then the renewal that brings the seat and that team's door, knocks that door exactly once, as the accepted Join does; the renewal asks it");
 check(await run("knockNone"), "dji10 a renewal whose seat brings no door for that team knocks nothing and leaves the owed knock as it was; the door arriving later knocks then");
-check(await run("knockNoMore"), "dji11 the renewals after the knock knock no more; an accepted Join ends what was owed, a refused or unreached one leaves it and owes nothing of its own");
+/* Moved: an accepted Join with a team now sets joinKnock (surviving a failed renewal); an accepted Join with no team clears an older one. */
+check(await run("knockNoMore"), "dji11 the renewals after the knock knock no more; an accepted Join with a team owes its knock until joined, one without a team clears an older one, and a refused, full or unreached one leaves it");
+check(await run("knockAccepted"), "dji13 an accepted Join sets joinKnock so the knock survives a failed renewal after Join and fires once a later renewal hands the door");
+check(await run("pageFull"), "dji14 a Join refused full keeps the invitation and says truthfully that no desk seat is free, English and Polish");
 check(await run("noPaste"), "dji7 no paste field outside the empty desk: Settings, the Library and the Menu draw no Join a team, and no request card offers the paste");
 
 /* ---- the plants ----------------------------------------------------------------------------------------------------------- */
@@ -537,8 +576,11 @@ if (!PLANTS_OFF && !sliced) {
   await plantShell("djp21", ["const d = team ? (shown || []).find(x => held.doors[x.n] && held.doors[x.n].team === team) : null; /* plant:knock-team */",
     "const d = team ? (shown || []).find(x => held.doors[x.n]) : null;"], "knockNone", "knock-team loosened: another team's door would be knocked");
   await plantShell("djp22", ["delete out.joinKnock; /* plant:knock-once */", ""], "knockNoMore", "knock-once cut: every renewal after would knock again");
-  await plantShell("djp25", ["if (said === \"accepted\") delete out.joinKnock; /* plant:knock-accepted */", ""], "knockNoMore", "knock-accepted cut: a desk on the team it accepted would still owe another team's knock");
-  await plantShell("djp23", ["if (said === \"waiting\" && inv.team) out.joinKnock = inv.team; /* plant:join-knock */", ""], "knockOnce", "join-knock cut: a waiting Join would owe no knock");
+  await plantShell("djp25", ["else if (said === \"accepted\") delete out.joinKnock; /* plant:knock-accepted */", ""], "knockNoMore", "knock-accepted cut: an accepted Join without a team would still owe another team's knock");
+  await plantShell("djp23", ["if ((said === \"waiting\" || said === \"accepted\") && inv.team) out.joinKnock = inv.team; /* plant:join-knock */", ""], "knockOnce", "join-knock cut: a waiting Join would owe no knock");
+  await plantShell("djp31", ["if ((said === \"waiting\" || said === \"accepted\") && inv.team) out.joinKnock = inv.team; /* plant:join-knock */", "if (said === \"waiting\" && inv.team) out.joinKnock = inv.team;"], "knockAccepted", "join-knock without accepted: a failed renewal after Join would lose its knock");
+  await plantShell("djp28", ["if (res.status === 409 && j && j.reason === \"full\") return \"full\"; /* plant:join-full */", ""], "join", "join-full cut: a 409 full answer would read as refused");
+  await plantShell("djp29", ["if (!inv || said === \"unreached\" || said === \"stale\" || said === \"full\") return held; /* plant:join-stale-kept */", "if (!inv || said === \"unreached\" || said === \"stale\") return held;"], "settle", "join-full-kept cut: a full answer would drop the invitation");
   {
     let red = false;
     RENEW_SWAP = ["  if (typeof signinJoinKnockNow === \"function\") signinJoinKnockNow(); /* plant:knock-renew */\n", ""];
@@ -571,6 +613,7 @@ if (!PLANTS_OFF && !sliced) {
     "confirmFirst", "join-confirm-first: the row's Join would join at once, before any confirm");
   await plantPage("djp27", ["id:/^t-[0-9a-f]{16}$/.test(String(x.id)) ? String(x.id) : \"\",", "id:\"\","], "confirmFirst", "read-invited without the id: a Join from the confirm would owe its team nothing");
   await plantPage("djp19", ["const hasName=!!v.joinWait && v.joinWait!==\"-\"; /* plant:wait-nameless */", "const hasName=!!v.joinWait;"], "nameless", "wait-nameless: the named confirm line with nothing to name");
+  await plantPage("djp30", ["if(k===\"full\") return '<p class=\"sgn-cap sgn-join-no\" role=\"status\">'+esc(t(\"No desk seat is free on that licence just now. The invitation stays here; try Join again once a seat is free.\"))+'</p>'; /* plant:join-full-said */ /* words: placeholder */", ""], "pageFull", "join-full-said cut: a full Join would fall through to the generic refused wording");
 }
 
 console.log((failed ? "FAIL" : "ok") + " desk-join-invited: " + (asserted - failed) + "/" + asserted + " checks"

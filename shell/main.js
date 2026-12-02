@@ -10612,27 +10612,28 @@ function signinJoinBody(inv, desk, t, sign) {
   if (!/^[0-9a-f]{128}$/.test(sig)) return null;
   return Object.assign({ kind: "desk", key: String(desk), licence: inv.licence, lead: inv.lead.person }, inv.team ? { team: inv.team } : {}, { t: t, sig: sig }); /* plant:join-body */
 }
-/* The answer read: "accepted" (the seat taken), "waiting" (a request the lead confirms), "unreached" where nothing came back, else "refused". */
+/* The answer read: "accepted" (the seat taken), "waiting" (a request the lead confirms), "full" (no free desk seat), "stale" (clock out), "unreached" where nothing came back, else "refused". */
 function signinJoinOf(res) {
   if (!res) return "unreached";
   let j = null;
   try { j = JSON.parse(Buffer.from(res.bytes || []).toString("utf8")); } catch { j = null; }
   if (res.status === 200 && j && j.ok === true && (j.state === "accepted" || j.state === "waiting")) return j.state; /* plant:join-answer */
   if (res.status === 403 && j && j.reason === "stale") return "stale"; /* plant:join-stale */
+  if (res.status === 409 && j && j.reason === "full") return "full"; /* plant:join-full */
   return "refused";
 }
-/* `held` after the Join of invitation `n` was answered `said`: the invitation leaves the list unless nothing came back, and a "waiting"
-   keeps whom it waits on, beside the leads the last answer named. */
+/* `held` after the Join of invitation `n` was answered `said`: the invitation leaves the list unless nothing came back, clock was stale, or the licence was full;
+   a "waiting" keeps whom it waits on, beside the leads the last answer named; an "accepted" or "waiting" Join with a team owes its knock until joined. */
 function signinJoinSettle(held, n, said) {
   const list = Array.isArray(held.invited) ? held.invited : [], inv = list[n];
-  if (!inv || said === "unreached" || said === "stale") return held; /* plant:join-stale-kept */
+  if (!inv || said === "unreached" || said === "stale" || said === "full") return held; /* plant:join-stale-kept */
   const out = Object.assign({}, held, { invited: list.filter((x, i) => i !== n) }), lead = inv.lead.name || "-", asked = Array.isArray(held.asked) ? held.asked : [];
   delete out.joinWait;
-  if (said === "accepted") delete out.joinKnock; /* plant:knock-accepted */
   if (!out.invited.length) delete out.invited;
   if (said === "waiting") Object.assign(out, { joinWait: lead }, lead === "-" || asked.indexOf(lead) >= 0 ? {} : { asked: asked.concat([lead]).slice(0, 8) }); /* plant:join-wait */
-  /* The knock a waiting Join owes at its team's door, kept past the wait's words until a renewal hands that door (signinJoinKnockOf). */
-  if (said === "waiting" && inv.team) out.joinKnock = inv.team; /* plant:join-knock */
+  /* The knock a Join owes at its team's door, kept past an accepted or waiting Join until a renewal hands that door (signinJoinKnockOf). */
+  if ((said === "waiting" || said === "accepted") && inv.team) out.joinKnock = inv.team; /* plant:join-knock */
+  else if (said === "accepted") delete out.joinKnock; /* plant:knock-accepted */
   return out;
 }
 /* The door a Join left waiting is owed, once the seat it waited for hands it: its place among the doors `shown`, and `held` without the
@@ -11412,12 +11413,11 @@ async function signinJoinNow(n) {
   signinSave();
   if (said === "accepted") {
     try { await signinRenewNow({ person: true }); } catch { /* the seat arrives at the next renewal */ }
-    const after = signinState().held, doors = (after && after.doors) || [];
-    const d = inv.team ? signinDoorsShown(after, Date.now()).find(x => doors[x.n] && doors[x.n].team === inv.team) : null;
-    if (d) { signinDoorJoin(d.n); sendJoin(theWindow); }
+    /* If the renewal handed the door, signinRenewNow already ran signinJoinKnockNow and cleared joinKnock; otherwise joinKnock stays for the next renewal. */
+    signinJoinKnockNow();
   }
   tellSignin();
-  return said === "accepted" || said === "waiting" ? { joined: said } : { refused: said === "stale" ? "stale" : "join" };
+  return said === "accepted" || said === "waiting" ? { joined: said } : { refused: said === "stale" || said === "full" ? said : "join" };
 }
 /* After a renewal: the knock a waiting Join owes, at the door of its team the renewal handed, as an accepted Join knocks; the debt is
    written gone before the knock, so no later renewal knocks again. True where it knocked. */

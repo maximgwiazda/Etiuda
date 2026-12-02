@@ -1510,6 +1510,7 @@ UI_STRINGS.pl={
   "{LEAD} invites this account to join {TEAM}.":"{LEAD} zaprasza to konto do zespołu. Zespół: {TEAM}.",
   "Open until {DATE}.":"Zaproszenie ważne do {DATE}.",
   "The invitation could not be taken, so nothing has changed. The team leader can send a new one.":"Nie udało się przyjąć zaproszenia, więc nic się nie zmieniło. Lider zespołu może wysłać nowe.",
+  "No desk seat is free on that licence just now. The invitation stays here; try Join again once a seat is free.":"Na tej licencji nie ma teraz wolnego miejsca. Zaproszenie pozostaje tutaj; spróbuj ponownie kliknąć Dołącz, gdy zwolni się miejsce.",
   "Check now":"Sprawdź teraz",
   "Licence for one person":"Licencja dla jednej osoby",
   "Licence":"Licencja",
