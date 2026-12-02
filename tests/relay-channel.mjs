@@ -248,7 +248,7 @@ async function admin(method, p, json) {
   /* This file makes far more than 25 teams with one lead key, and it never sweeps them. The product counts live teams
      per key. Giving the place back leaves the team where it is. It only stops this file's own creates filling the list. */
   if (teamMod && method === "POST" && p === "/relay/v1/teams" && out.status === 200 && json && json.lead && typeof json.rt === "string")
-    await R.object("lead:" + json.lead.keyId).fetch(teamMod.leadRequest({ op: "release", rt: json.rt }));
+    await R.object("lead:" + (json.lead.pub || json.lead.keyId)).fetch(teamMod.leadRequest({ op: "release", rt: json.rt }));
   return out;
 }
 
