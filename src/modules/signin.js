@@ -392,7 +392,7 @@ function signinSay(reason, v, p){
     case "signin-keyring":
       return [t("Signing in needs a keyring, and none is open on this computer."), t("Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda, lets this computer sign in.")];
     case "signin-switch-out":
-      return [t("The sign-in service could not be reached."), t("This computer is now signed out of the account it had. Signing in, with either account, works once the sign-in service answers, and nothing on this desk is lost meanwhile.")]; /* plant:switch-out-words */
+      return [t("The sign-in service could not be reached."), t("Signed out. Sign in once the service is available.")]; /* plant:switch-out-words */
     case "signin-switch-unmade":
       return [t("The sign-in service did not confirm the change of account."), ""];
     case "signin-other": /* plant:signin-other-words */
@@ -510,7 +510,7 @@ function deskDoorLines(ds){
   if(ds.state==="ended") return [fill(t("This account's seat ended on {ENDED}."), {"{ENDED}":ended}),
     fill(t("Etiuda keeps working on this computer until {DATE}, when its last confirmation runs out, and then stops. A purchase, or a team leader admitting this account, brings the seat back."), {"{DATE}":until})];
   if(ds.state==="freed") return [t("This account's seat on the team has been taken back."), /* plant:door-lines-freed */
-    t("A team leader can bring it back with a new invitation to this account's email address: after signing in again, it appears here with one Join. Nothing on this computer is lost meanwhile.")];
+    t("Ask the team leader for a new invitation to this email address, then sign in again.")];
   if(ds.state==="replaced") return [t("Signed out by a newer sign-in"),
     t("This account signed in on another computer. Sign in again to use Etiuda here.")];
   if(ds.state==="stopped") return [t("Etiuda has stopped on this computer."),
@@ -650,13 +650,13 @@ const DOOR_GENERAL=["token","signin","signin-refused","signin-token","signin-unb
 function doorRefusedLine(v){
   const r=v.said;
   if(r==="stale") return t("This computer's clock is more than five minutes out. Set it right, then try again."); /* plant:door-clock-line */
-  if(r==="unreached" || r==="signin-unreached" || r==="signin-timeout" || r==="signin-browser") return t("The sign-in service could not be reached, so nothing changed."); /* plant:door-unreached-line */
+  if(r==="unreached" || r==="signin-unreached" || r==="signin-timeout" || r==="signin-browser") return t("Cannot reach the sign-in service."); /* plant:door-unreached-line */
   if(r==="no-role" || (r==="signin-notassigned" && signinManaged(v))){ /* plant:door-no-role-line */
     const c=v.managed ? v.managed.contact : "";
     return t("Your organisation has not assigned this account an Etiuda role, so it cannot sign in here.")+" "
       +(c ? named(t("To ask for access: {CONTACT}."),"{CONTACT}",c) : t("Your IT department can assign one."));
   }
-  if(DOOR_GENERAL.indexOf(r)>=0 && SIGNIN_NAMES[signinTried]) return named(t("{PROVIDER} did not sign this account in, so nothing changed."),"{PROVIDER}",SIGNIN_NAMES[signinTried]); /* plant:door-general-line */
+  if(DOOR_GENERAL.indexOf(r)>=0 && SIGNIN_NAMES[signinTried]) return named(t("{PROVIDER} sign-in did not complete."),"{PROVIDER}",SIGNIN_NAMES[signinTried]); /* plant:door-general-line */
   const s=signinSay(r, v);
   return [s[0], s[1]].filter(Boolean).join(" ");
 }
@@ -899,7 +899,7 @@ function signinJoinRefusedHtml(kind){
   const k=typeof kind==="string" ? kind : signinJoinRefused;
   if(k==="stale") return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("This computer's clock is more than five minutes out, so the sign-in service did not take the request.")+" "+t("Nothing changed. Once the clock is right, try again."))+'</p>'; /* plant:join-stale-said */
   if(k==="full") return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("No desk seat is free on this licence. Try Join again when one is free."))+'</p>'; /* plant:join-full-said */
-  return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("The invitation could not be taken, so nothing has changed. The team leader can send a new one."))+'</p>';
+  return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("This invitation could not be accepted. Ask the team leader for a new one."))+'</p>';
 }
 /* The request a Join left waiting for the lead's confirm: the drawn head, and the line naming the provider and the lead. */
 function signinJoinWaitWords(v){
@@ -1241,10 +1241,10 @@ function syncPassingWords(why, provider, refused){
   return t("this computer cannot reach our service");
 }
 function syncPassing(s, provider){
-  const frame=s.line==="spent" || s.line==="refused" ? t("Not syncing: {REASON}. Sync tries again each time Etiuda opens, and about once a day while it stays open; nothing on this computer is lost.")
-    : s.at ? named(t("Not syncing just now: {REASON}. Sync tries again at {TIME}, and nothing on this computer is lost."),"{TIME}",
+  const frame=s.line==="spent" || s.line==="refused" ? t("Sync paused: {REASON}. Retries on next start and daily.")
+    : s.at ? named(t("Sync paused: {REASON}. Retries at {TIME}."),"{TIME}",
       new Date(s.at).toLocaleTimeString(uiLang()==="pl" ? "pl-PL" : "en-GB",{hour:"2-digit", minute:"2-digit"}))
-    : t("Not syncing just now: {REASON}. Sync tries again by itself, and nothing on this computer is lost.");
+    : t("Sync paused: {REASON}. Retries automatically.");
   return named(frame,"{REASON}",syncPassingWords(s.why, provider, s.line==="refused"));
 }
 /* THE ROW'S THREE STATES, from the line the shell answers: "syncing" while changes flow, "stopped" while nothing flows though nothing
@@ -1269,15 +1269,15 @@ function syncLine(s, provider){
   if(s.line==="unavailable") return syncUnavailable(s.why, provider);
   if(s.line==="anew") return t("Turned off everywhere from another computer. Your organisation keeps sync on for this computer, so a new synced copy starts from what is on it.");
   if(s.line==="unconnected") return t("Not connected yet. Sync starts once this computer reaches our service.");
-  if(s.line==="signin-refused") return t("Not syncing while signing in on this computer is refused. Sync runs once signing in works, and nothing on this computer is lost.");
+  if(s.line==="signin-refused") return t("Sync paused while sign-in is refused.");
   if(s.line==="again" || s.line==="spent" || s.line==="refused") return syncPassing(s, provider);
   /* A lapse with no reason known. */
-  if(s.line==="lapsed") return t("Not syncing just now. Sync resumes when this computer reaches our service, and nothing on this computer is lost.");
+  if(s.line==="lapsed") return t("Sync paused while offline. Resumes when connected.");
   if(s.line==="paused") return named(t("Paused since {DATE}. It resumes when this computer reaches our service."),"{DATE}",syncDate(s.since));
-  if(s.line==="conflict") return t("Changed on two computers: the newer change is in use, and the older one is kept, so nothing is lost.");
+  if(s.line==="conflict") return t("Edited on two computers. The newer change is active and the earlier version is kept.");
   if(s.line==="full") return t("Sync is full, so new changes stay on this computer until something is removed.");
-  if(s.line==="noseat") return t("Waiting for a seat. Sync resumes when this account holds one again, and nothing on this computer is lost.");
-  if(s.line==="ask") return t("Loading your account's content did not finish. Nothing was lost. Sync tries again when Etiuda next opens, and daily while it stays open.");
+  if(s.line==="noseat") return t("Sync paused until this account holds a seat.");
+  if(s.line==="ask") return t("Account sync did not complete. Etiuda retries on next start and daily.");
   if(s.line==="removed") return syncRemovedWords(s.why);
   return "";
 }

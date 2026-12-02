@@ -162,28 +162,28 @@ async function whyOf(page) {
    "" where the state says it all; {TIME} is read from the page's own clock. */
 const AT = Date.UTC(2026, 10, 16, 13, 7, 41);
 const TRUE_LINES = [
-  ["a try set, the folder not reached", { line: "again", why: "offline", at: AT }, "Not syncing just now: this computer cannot reach the Microsoft account. Sync tries again at {TIME}, and nothing on this computer is lost.",
-    "Synchronizacja chwilowo nie działa: ten komputer nie może połączyć się z kontem Microsoft. Ponowi próbę o {TIME}, a na tym komputerze nic nie zostanie utracone.", "switch"],
-  ["a try set, the folder not reached, on Google", { line: "again", why: "offline", at: AT }, "Not syncing just now: this computer cannot reach the Google account. Sync tries again at {TIME}, and nothing on this computer is lost.",
-    "Synchronizacja chwilowo nie działa: ten komputer nie może połączyć się z kontem Google. Ponowi próbę o {TIME}, a na tym komputerze nic nie zostanie utracone.", "switch", "google"],
-  ["a try set, the service not reached", { line: "again", why: "unreached", at: AT }, "Not syncing just now: this computer cannot reach our service. Sync tries again at {TIME}, and nothing on this computer is lost.",
-    "Synchronizacja chwilowo nie działa: ten komputer nie może połączyć się z naszą usługą. Ponowi próbę o {TIME}, a na tym komputerze nic nie zostanie utracone.", "switch"],
-  ["a try set, the relay not reached", { line: "again", why: "relay", at: AT }, "Not syncing just now: this computer cannot reach our service. Sync tries again at {TIME}, and nothing on this computer is lost.",
-    "Synchronizacja chwilowo nie działa: ten komputer nie może połączyć się z naszą usługą. Ponowi próbę o {TIME}, a na tym komputerze nic nie zostanie utracone.", "switch"],
-  ["a try set, the service busy", { line: "again", why: "rate", at: AT }, "Not syncing just now: our service is busy. Sync tries again at {TIME}, and nothing on this computer is lost.",
-    "Synchronizacja chwilowo nie działa: nasza usługa jest teraz zajęta. Ponowi próbę o {TIME}, a na tym komputerze nic nie zostanie utracone.", "switch"],
-  ["a try set, its time not told", { line: "again", why: "unreached" }, "Not syncing just now: this computer cannot reach our service. Sync tries again by itself, and nothing on this computer is lost.",
-    "Synchronizacja chwilowo nie działa: ten komputer nie może połączyć się z naszą usługą. Sama ponowi próbę, a na tym komputerze nic nie zostanie utracone.", "switch"],
-  ["the tries spent, the folder not reached", { line: "spent", why: "offline" }, "Not syncing: this computer cannot reach the Microsoft account. Sync tries again each time Etiuda opens, and about once a day while it stays open; nothing on this computer is lost.",
-    "Synchronizacja nie działa: ten komputer nie może połączyć się z kontem Microsoft. Ponowi próbę przy każdym uruchomieniu Etiudy i mniej więcej raz na dobę, gdy pozostaje otwarta; na tym komputerze nic nie zostanie utracone.", "switch"],
-  ["the tries spent, the service busy", { line: "spent", why: "rate" }, "Not syncing: our service is busy. Sync tries again each time Etiuda opens, and about once a day while it stays open; nothing on this computer is lost.",
-    "Synchronizacja nie działa: nasza usługa jest teraz zajęta. Ponowi próbę przy każdym uruchomieniu Etiudy i mniej więcej raz na dobę, gdy pozostaje otwarta; na tym komputerze nic nie zostanie utracone.", "switch"],
+  ["a try set, the folder not reached", { line: "again", why: "offline", at: AT }, "Sync paused: this computer cannot reach the Microsoft account. Retries at {TIME}.",
+    "Synchronizacja wstrzymana: ten komputer nie może połączyć się z kontem Microsoft. Ponowna próba nastąpi o {TIME}.", "switch"],
+  ["a try set, the folder not reached, on Google", { line: "again", why: "offline", at: AT }, "Sync paused: this computer cannot reach the Google account. Retries at {TIME}.",
+    "Synchronizacja wstrzymana: ten komputer nie może połączyć się z kontem Google. Ponowna próba nastąpi o {TIME}.", "switch", "google"],
+  ["a try set, the service not reached", { line: "again", why: "unreached", at: AT }, "Sync paused: this computer cannot reach our service. Retries at {TIME}.",
+    "Synchronizacja wstrzymana: ten komputer nie może połączyć się z naszą usługą. Ponowna próba nastąpi o {TIME}.", "switch"],
+  ["a try set, the relay not reached", { line: "again", why: "relay", at: AT }, "Sync paused: this computer cannot reach our service. Retries at {TIME}.",
+    "Synchronizacja wstrzymana: ten komputer nie może połączyć się z naszą usługą. Ponowna próba nastąpi o {TIME}.", "switch"],
+  ["a try set, the service busy", { line: "again", why: "rate", at: AT }, "Sync paused: our service is busy. Retries at {TIME}.",
+    "Synchronizacja wstrzymana: nasza usługa jest teraz zajęta. Ponowna próba nastąpi o {TIME}.", "switch"],
+  ["a try set, its time not told", { line: "again", why: "unreached" }, "Sync paused: this computer cannot reach our service. Retries automatically.",
+    "Synchronizacja wstrzymana: ten komputer nie może połączyć się z naszą usługą. Ponowna próba nastąpi automatycznie.", "switch"],
+  ["the tries spent, the folder not reached", { line: "spent", why: "offline" }, "Sync paused: this computer cannot reach the Microsoft account. Retries on next start and daily.",
+    "Synchronizacja wstrzymana: ten komputer nie może połączyć się z kontem Microsoft. Ponowna próba nastąpi przy następnym uruchomieniu i codziennie.", "switch"],
+  ["the tries spent, the service busy", { line: "spent", why: "rate" }, "Sync paused: our service is busy. Retries on next start and daily.",
+    "Synchronizacja wstrzymana: nasza usługa jest teraz zajęta. Ponowna próba nastąpi przy następnym uruchomieniu i codziennie.", "switch"],
   ["a new store under policy", { line: "anew", held: true }, "Turned off everywhere from another computer. Your organisation keeps sync on for this computer, so a new synced copy starts from what is on it.",
     "Wyłączona wszędzie z innego komputera. Organizacja utrzymuje synchronizację na tym komputerze, więc nowa zsynchronizowana kopia powstaje z jego zawartości.", "fixed"],
-  ["signing in refused", { line: "signin-refused" }, "Not syncing while signing in on this computer is refused. Sync runs once signing in works, and nothing on this computer is lost.",
-    "Synchronizacja nie działa, dopóki logowanie na tym komputerze jest odrzucane. Ruszy, gdy logowanie się powiedzie, a na tym komputerze nic nie zostanie utracone.", "switch"],
-  ["a lapse under three days", { line: "lapsed" }, "Not syncing just now. Sync resumes when this computer reaches our service, and nothing on this computer is lost.",
-    "Synchronizacja chwilowo nie działa. Zostanie wznowiona, gdy komputer połączy się z naszą usługą, a na tym komputerze nic nie zostanie utracone.", "switch"],
+  ["signing in refused", { line: "signin-refused" }, "Sync paused while sign-in is refused.",
+    "Synchronizacja wstrzymana z powodu odrzuconego logowania.", "switch"],
+  ["a lapse under three days", { line: "lapsed" }, "Sync paused while offline. Resumes when connected.",
+    "Synchronizacja wstrzymana z powodu braku połączenia. Zostanie wznowiona po połączeniu.", "switch"],
   ["the dated pause", { line: "paused", since: Date.UTC(2026, 10, 11, 12) }, "Paused since 11 November. It resumes when this computer reaches our service.",
     "Wstrzymana od 11 listopada. Zostanie wznowiona, gdy komputer połączy się z naszą usługą.", "switch"],
   ["a look running, the first", { line: "first" }, "", "", "switch"],
@@ -192,8 +192,8 @@ const TRUE_LINES = [
     "Jeszcze bez połączenia. Synchronizacja ruszy, gdy komputer połączy się z naszą usługą.", "switch"],
   ["no look yet in this run, one had sync on before", { line: "resuming" }, "", "", "switch"],
   ...[["signin", "a fresh sign-in"], ["store", "the folder's store"], ["relay", "the relay"]].map(([why, by]) => ["refused for " + by, { line: "refused", why },
-    "Not syncing: our service turned down this computer's last request. Sync tries again each time Etiuda opens, and about once a day while it stays open; nothing on this computer is lost.",
-    "Synchronizacja nie działa: nasza usługa odrzuciła ostatnią prośbę tego komputera. Ponowi próbę przy każdym uruchomieniu Etiudy i mniej więcej raz na dobę, gdy pozostaje otwarta; na tym komputerze nic nie zostanie utracone.", "switch"]),
+    "Sync paused: our service turned down this computer's last request. Retries on next start and daily.",
+    "Synchronizacja wstrzymana: nasza usługa odrzuciła ostatnią prośbę tego komputera. Ponowna próba nastąpi przy następnym uruchomieniu i codziennie.", "switch"]),
   ["unavailable on Google, Drive switched off", { line: "unavailable", why: "no-drive" },
     "Not available on this account: your organisation has switched off Google Drive for it. Everything works on this computer as before.",
     "Niedostępna na tym koncie: organizacja wyłączyła dla niego Dysk Google. Na tym komputerze wszystko działa jak dotąd.", "none", "google"],
@@ -364,11 +364,11 @@ async function main() {
     ["unavailable, the organisation's refusal", { ...ON, line: "unavailable", why: "consent" }, "Not syncing", "Not available on this account: your organisation has not allowed it; its IT department decides. Everything works on this computer as before.", "none", false],
     ["the folder's consent never given", { ...ON, line: "ungiven", on: false }, "This computer only", "Turning it on asks Microsoft to let Etiuda use its folder in this account.", "switch", false],
     ["taken off the account's list", { ...ON, line: "removed", on: false, why: "other" }, "Not syncing", "This computer no longer syncs: sync was turned off for it on another of this account's computers. What it already holds stays readable here. Turning sync on here again brings it back.", "switch", false],
-    ["the set-aside did not finish", { ...ON, line: "ask", on: false }, "Not syncing", "Loading your account's content did not finish. Nothing was lost. Sync tries again when Etiuda next opens, and daily while it stays open.", "none", false],
-    ["conflict", { ...ON, line: "conflict" }, "Syncing", "Changed on two computers: the newer change is in use, and the older one is kept, so nothing is lost.", "switch", true],
+    ["the set-aside did not finish", { ...ON, line: "ask", on: false }, "Not syncing", "Account sync did not complete. Etiuda retries on next start and daily.", "none", false],
+    ["conflict", { ...ON, line: "conflict" }, "Syncing", "Edited on two computers. The newer change is active and the earlier version is kept.", "switch", true],
     ["paused", { ...ON, line: "paused", since: Date.UTC(2026, 10, 11, 12) }, "Not syncing", "Paused since 11 November. It resumes when this computer reaches our service.", "switch", true],
     ["the store's room full", { ...ON, line: "full" }, "Not syncing", "Sync is full, so new changes stay on this computer until something is removed.", "switch", true],
-    ["no seat", { ...ON, line: "noseat" }, "Not syncing", "Waiting for a seat. Sync resumes when this account holds one again, and nothing on this computer is lost.", "switch", true],
+    ["no seat", { ...ON, line: "noseat" }, "Not syncing", "Sync paused until this account holds a seat.", "switch", true],
     ["held on", { ...ON, held: true }, "Syncing", "", "fixed", false],
   ];
   const rowStates = async pageName => {
@@ -519,8 +519,8 @@ async function main() {
   {
     const bad = [];
     for (const [lang, theme, state, reason] of [
-      ["en", "light", "Not syncing", "Loading your account's content did not finish. Nothing was lost. Sync tries again when Etiuda next opens, and daily while it stays open."],
-      ["pl", "dark", "Synchronizacja nie działa", "Nie udało się dokończyć pobierania zawartości konta. Nic nie zostało utracone. Synchronizacja ponowi próbę przy następnym uruchomieniu Etiudy i codziennie, gdy Etiuda pozostaje otwarta."]]) {
+      ["en", "light", "Not syncing", "Account sync did not complete. Etiuda retries on next start and daily."],
+      ["pl", "dark", "Synchronizacja nie działa", "Synchronizacja konta nie została ukończona. Ponowna próba nastąpi przy następnym uruchomieniu i codziennie."]]) {
       const page = await boot({ lang, theme, view: ASK });
       try {
         await page.evaluate(() => openSettings("account"));
@@ -570,7 +570,7 @@ async function main() {
       await sleep(120);
       const painted = await p.evaluate(() => window.__st.opened || 0);
       const w = await whyOf(p), told = await p.evaluate(() => window.__st.opened || 0);
-      return { quiet, painted, why: w.text, told, ok: quiet === 0 && painted === 0 && w.text === "Changed on two computers: the newer change is in use, and the older one is kept, so nothing is lost." && told === 1 };
+      return { quiet, painted, why: w.text, told, ok: quiet === 0 && painted === 0 && w.text === "Edited on two computers. The newer change is active and the earlier version is kept." && told === 1 };
     } finally { await p.close(); }
   };
   {
