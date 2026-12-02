@@ -9113,7 +9113,6 @@ What is typed here stays in this browser.`;
     "All tabs closed": "Zamknięto wszystkie rozmowy",
     "Press Esc again to close all tabs": "Naciśnij Esc ponownie, aby zamknąć wszystkie rozmowy",
     "{INTENT} cleared": "Wyczyszczono {INTENT}",
-    "Shortcuts reset": "Przywrócono domyślne skróty",
     "Press the new shortcut (Esc to cancel, Ctrl+Backspace for the default)": "Oczekiwanie na nowy skrót (Esc anuluje, Ctrl+Backspace przywraca domyślny)",
     "Built-in quick facts restored": "Przywrócono wbudowane szybkie fakty",
     "Selecting the text on the card and pressing Ctrl+C copies this one; the browser kept the clipboard closed.": "Tę odpowiedź można skopiować, zaznaczając jej tekst na karcie i naciskając Ctrl+C; przeglądarka nie dała dostępu do schowka.",
@@ -9146,7 +9145,6 @@ What is typed here stays in this browser.`;
     "No intents.": "Brak intencji.",
     "No intents available.": "Brak dostępnych intencji.",
     "Uncategorised": "Bez kategorii",
-    "Reset shortcuts": "Przywróć skróty",
     "This version of Etiuda, what is new in it, and its licence": "Ta wersja Etiudy, jej nowości i licencja",
     "Interface language, appearance and keyboard shortcuts": "Język interfejsu, wygląd i skróty klawiszowe",
     "Hide the category bar; hold Ctrl to show it while hidden": "Ukryj pasek kategorii; przytrzymaj Ctrl, aby go wyświetlić",
@@ -43158,7 +43156,7 @@ What is typed here stays in this browser.`;
     return [
       hk ? { head: t("From any program"), rows: [{ key: "hotkey", html: hk }] } : null,
       { rows: [{ key: "shortcuts", html: '<div class="sc-list sc-groups" id="scListInline"></div>' }] },
-      { after: '<div class="sx-note"><span>' + esc(t("A shortcut can be changed to an F key or a combination with Ctrl or Alt, since keys needed for typing stay with typing; the keys Etiuda itself needs are shown as fixed.")) + '</span><button type="button" class="btn" id="setResetKeys">' + esc(t("Reset shortcuts")) + "</button></div>", rows: [] }
+      { after: '<div class="sx-note"><span>' + esc(t("A shortcut can be changed to an F key or a combination with Ctrl or Alt, since keys needed for typing stay with typing; the keys Etiuda itself needs are shown as fixed.")) + "</span></div>", rows: [] }
     ].filter(Boolean);
   }
   function deskInTeam() {
@@ -43770,7 +43768,6 @@ What is typed here stays in this browser.`;
       if (b) b.onclick = fn;
     };
     act("#setReset", resetAllSettings);
-    act("#setResetKeys", resetShortcuts);
     act("#setUpdateSee", () => openUpdatePage());
     box.querySelectorAll("details.acc[data-acc^=about-]").forEach((d) => d.addEventListener("toggle", () => {
       const k = d.getAttribute("data-acc");
@@ -43930,21 +43927,6 @@ What is typed here stays in this browser.`;
     sl.disabled = !auto;
     const r = sl.closest(".set-row");
     if (r) r.classList.toggle("set-row-off", !auto);
-  }
-  function resetShortcuts() {
-    const from = originOf(document.getElementById("setResetKeys"));
-    const was = lsGet("eShortcuts");
-    scStopCapture();
-    lsDel("eShortcuts");
-    loadShortcuts();
-    paintKeysInline();
-    offerUndo("Shortcuts reset", () => {
-      if (was != null) {
-        lsSet("eShortcuts", was);
-        loadShortcuts();
-        paintKeysInline();
-      }
-    }, null, from);
   }
   function resetAllSettings() {
     const from = originOf(document.getElementById("setReset"));

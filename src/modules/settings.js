@@ -629,8 +629,7 @@ function keysGroups(){
   return [
     hk ? {head:t("From any program"), rows:[{key:"hotkey", html:hk}]} : null,
     {rows:[{key:"shortcuts", html:'<div class="sc-list sc-groups" id="scListInline"></div>'}]},
-    {after:'<div class="sx-note"><span>'+esc(t("A shortcut can be changed to an F key or a combination with Ctrl or Alt, since keys needed for typing stay with typing; the keys Etiuda itself needs are shown as fixed."))+'</span>'
-      +'<button type="button" class="btn" id="setResetKeys">'+esc(t("Reset shortcuts"))+'</button></div>', rows:[]}
+    {after:'<div class="sx-note"><span>'+esc(t("A shortcut can be changed to an F key or a combination with Ctrl or Alt, since keys needed for typing stay with typing; the keys Etiuda itself needs are shown as fixed."))+'</span></div>', rows:[]}
   ].filter(Boolean);
 }
 /* Whether this desk is on a team now: a lead row that is not removed. What only works on a team is drawn greyed without one. */
@@ -1206,7 +1205,6 @@ function wirePage(box){
   if(nameBox) nameBox.oninput=()=>typeAgentName(nameBox.value);
   const act=(id,fn)=>{ const b=box.querySelector(id); if(b) b.onclick=fn; };
   act("#setReset",resetAllSettings);
-  act("#setResetKeys",resetShortcuts);
   act("#setUpdateSee",()=>openUpdatePage());
   box.querySelectorAll("details.acc[data-acc^=about-]").forEach(d=>d.addEventListener("toggle",()=>{
     const k=d.getAttribute("data-acc");
@@ -1344,13 +1342,6 @@ function syncColFloorRow(){
   if(r) r.classList.toggle("set-row-off",!auto);
 }
 
-function resetShortcuts(){
-  const from=originOf(document.getElementById("setResetKeys"));
-  const was=lsGet("eShortcuts");
-  scStopCapture();
-  lsDel("eShortcuts"); loadShortcuts(); paintKeysInline();
-  offerUndo("Shortcuts reset", ()=>{ if(was!=null){ lsSet("eShortcuts",was); loadShortcuts(); paintKeysInline(); } }, null, from);
-}
 /* EVERY SETTING, and nothing that is not one: a card edit, a favourite, a hidden entry or a hand-sorted order is
    WORK and none of it is touched here, which is what lets this be one button that acts at once with an Undo. A
    name typed into a field and the language a tab is worked in are not settings. Every key this clears is named
