@@ -1,6 +1,6 @@
-import { CATS, intentCount, SW_IDS } from "./content-model.js";
+import { CATS } from "./content-model.js";
 import { M, WHO_BASE, normWhoList } from "./stock.js";
-import { eResetKey, lsDel, lsKeys, ssDel, lyGet, lySet, lyDel,
+import { lyGet, lySet,
   eSaveTrouble, eDeskNewer, eDeskRefused, eDeskRefusedSeen, eHomeless, eDeskHome } from "./storage.js";
 import { t, toast, fileStamp } from "./ui-lang.js";
 import { hooks } from "./hooks.js";
@@ -44,46 +44,17 @@ function emptyPack(){
   return {v:1,hidden:[],removed:[],removedCats:[],overrides:{},custom:[],catLabels:{},catLabelsPl:{},customCats:{},
     catRoles:{},catIcons:{},catColors:{},useCounts:{},useAt:{},intentCounts:{},searchMisses:0,langs:{en:0,pl:0},
     days:{},dayIds:[],daysSince:"",favourites:[],intentFavourites:[],cardOrder:[],facts:null,intentHidden:[],intentRemoved:[],
-    intentOverrides:{},intentCustom:[],intentKeys:"",
+    intentOverrides:{},intentCustom:[],
     baseCards:null,editBases:{}};
 }
 let pack=emptyPack();
-/* A stored pack may name the card order and the card set by the older keys. Read them
-   when the current keys are absent. Returns true if anything was migrated. */
-function migratePackKeys(p){
-  if(!p||typeof p!=="object") return false;
-  let did=false;
-  if(!Array.isArray(p.cardOrder) && Array.isArray(p.macroOrder)){ p.cardOrder=p.macroOrder; did=true; }
-  if(p.baseCards===undefined && p.baseMacros!==undefined){ p.baseCards=p.baseMacros; did=true; }
-  /* A stored arrangement that is present and is not a list cannot be carried across. A real list is left as it is. */
-  if(Object.prototype.hasOwnProperty.call(p,"macroOrder") && p.macroOrder!=null && !Array.isArray(p.macroOrder) && !Array.isArray(p.cardOrder)){
-    throw new Error("the saved card arrangement is not a list");
-  }
-  return did;
-}
-let packMigrationFailed=false;
 // Nothing of the layer put down stays in memory before the next is read.
-function resetPack(){ pack=emptyPack(); BASE_M=[]; packMigrationFailed=false; }
-/* Shown only if the key rename could not be applied to what was stored. Etiuda still
-   runs on defaults, but the user would find their arrangement gone and blame the update -
-   so say what happened and offer the one real fix. Dismissible: the arrangement is what
-   is lost, not the content. */
-function showPackMigrationWarning(){
-  if(!packMigrationFailed || document.getElementById("eMigrateWarn")) return;
-  const lead=t("The saved card arrangement could not be read."); /* plant:pack-migrate-why */
-  eNotice("eMigrateWarn", lead,
-    t("This version stores the arrangement in a new way, and the copy kept here could not be converted. The catalog is untouched and Etiuda runs as usual; only the card order, hidden cards and favourites kept here are affected. Reset personal data clears them and starts afresh."),
-    null, {label:t("Reset personal data"), run:()=>{
-      try{ lsKeys().filter(eResetKey).forEach(k=>lsDel(k)); }catch(e){}
-      try{ ssDel("eSessionTabs"); }catch(e){}
-      location.replace(location.href.split("#")[0]);
-    }});
-}
+function resetPack(){ pack=emptyPack(); BASE_M=[]; }
 /* THE LASTING NOTICES, in the rescue's dress (the family's bubble), each hung from the control of what it concerns:
    the catalog's name for a catalog's matter, the Menu where Settings hold its equal, else Etiuda's name at the band's
    left. Two from one control hang one from the other. Built from text nodes, so a path is never read as markup. */
 const NOTICE_FROM={
-  eTeamLapse:"#catNow", eTeamFork:"#catNow", eTeamStranded:"#catNow", eTeamRemoved:"#catNow", eTeamElsewhere:"#catNow", eMigrateWarn:"#catNow",
+  eTeamLapse:"#catNow", eTeamFork:"#catNow", eTeamStranded:"#catNow", eTeamRemoved:"#catNow", eTeamElsewhere:"#catNow",
   eHotkeyNote:"#settingsBtn"
 };
 const NOTICE_ETIUDA=".row .brand";
@@ -180,105 +151,15 @@ function showDeskNotices(){
   showDeskRefused();
   syncSaveNotice();
 }
-/* ---- positions, then tag ids ---------------------------------------------------------------
-   Everything in the layer that names an intent named it by its POSITION before 2.0.0, and this
-   build reads those names as tag ids. The re-key runs once, against the catalog applied at this
-   boot, which is the one the layer was made against. */
-const TAG_KEYED="tag";
-const ASIDE="IntentsAside";
-const INTENT_LISTS=["intentHidden","intentFavourites","intentRemoved"];
-function storedIntentOrder(){
-  try{ const v=JSON.parse(lyGet("IntentOrder")||"null"); return Array.isArray(v)?v:null; }catch(e){ return null; }
-}
-function cardIntentsOf(m){ return (m&&Array.isArray(m.intents))?m.intents:null; }
-function eachPersonalCard(fn){
-  (pack.custom||[]).forEach(fn);
-  Object.keys(pack.overrides||{}).forEach(k=>fn(pack.overrides[k]));
-}
-/** Does this layer name an intent at all? Nothing to re-key is not a desk to warn. */
-function namesAnIntent(order){
-  let found=Object.keys(pack.intentOverrides||{}).length>0
-    || Object.keys(pack.intentCounts||{}).length>0
-    || INTENT_LISTS.some(n=>(pack[n]||[]).length>0)
-    || (Array.isArray(order)&&order.length>0);
-  eachPersonalCard(m=>{ const l=cardIntentsOf(m); if(l&&l.some(x=>typeof x==="number")) found=true; });
-  return found;
-}
-function rekeyIntentLayer(order){
-  const n=intentCount();
-  /* A slot number under the OLD reading to the id that slot carries now. Past the built-ins it
-     is a custom intent, which has carried its own id all along. */
-  const at=x=>{
-    if(!Number.isInteger(x)||x<0) return "";
-    if(x<n) return SW_IDS[x] ? "t:"+SW_IDS[x] : "";
-    const c=(pack.intentCustom||[])[x-n];
-    return (c&&c.id) ? String(c.id) : "";
-  };
-  const key=k=>{ const m=/^i:(\d+)$/.exec(String(k)); return m ? at(+m[1]) : String(k); };
-  const remap=o=>{
-    const out={};
-    Object.keys(o||{}).forEach(k=>{ const to=key(k); if(to) out[to]=o[k]; });
-    return out;
-  };
-  pack.intentOverrides=remap(pack.intentOverrides);
-  pack.intentCounts=remap(pack.intentCounts);
-  INTENT_LISTS.forEach(name=>{ pack[name]=(pack[name]||[]).map(key).filter(Boolean); });
-  /* A personal card links a built-in intent by index - see storeIntentIds, which wrote numbers
-     on purpose. Those are the same positions under another name. */
-  eachPersonalCard(m=>{
-    const l=cardIntentsOf(m);
-    if(l) m.intents=l.map(x=>(typeof x==="number")?at(x):String(x)).filter(Boolean);
-  });
-  if(Array.isArray(order))
-    lySet("IntentOrder",JSON.stringify(order.map(x=>(typeof x==="number")?at(x):String(x)).filter(Boolean)));
-}
-/* NOTHING IS GUESSED. Where the catalog carries no id for an intent, no rule can say which
-   request a stored index meant, and the wrong answer points somebody's own wording at another
-   customer-facing clause. The layer is kept whole under its own key instead, the desk starts
-   clean on what names an intent, and it is told once. */
-function setAsideIntentLayer(order){
-  const aside={ intentOverrides:pack.intentOverrides, intentCounts:pack.intentCounts,
-                IntentOrder:order, cards:{} };
-  INTENT_LISTS.forEach(name=>{ aside[name]=pack[name]||[]; });
-  eachPersonalCard(m=>{
-    const l=cardIntentsOf(m);
-    if(!l || !l.some(x=>typeof x==="number")) return;
-    if(m.id) aside.cards[m.id]=l;
-    m.intents=l.filter(x=>typeof x!=="number");
-  });
-  try{ lySet(ASIDE,JSON.stringify(aside)); }catch(e){}
-  pack.intentOverrides={};
-  pack.intentCounts={};
-  INTENT_LISTS.forEach(name=>{ pack[name]=[]; });
-  lyDel("IntentOrder");
-  // Deferred: no toast host exists this early in the boot.
-  setTimeout(()=>{ try{ toast(t("Your intent edits and stars are set aside: this catalog cannot say which intent each belongs to.")); }catch(e){} },1400);
-}
-function migrateIntentKeys(){
-  if(pack.intentKeys===TAG_KEYED) return "";
-  const n=intentCount();
-  if(!n) return "";                       // no catalog applied: there is nothing to decide yet
-  const order=storedIntentOrder();
-  if(namesAnIntent(order)){
-    let exact=true;
-    for(let i=0;i<n;i++) if(!SW_IDS[i]) exact=false;
-    if(exact) rekeyIntentLayer(order); else setAsideIntentLayer(order);
-  }
-  pack.intentKeys=TAG_KEYED;
-  savePack();
-  return "done";
-}
 const STATS_FIELDS=["useCounts","useAt","intentCounts","searchMisses","langs","dayIds","daysSince","suggestTaken","suggestOpen"];
-/* The counts from their own keys where the desk has them (see writePack); a desk written before them
-   keeps its counts inside the pack, and they are read from there until the first save moves them. */
+/* The counts from their own keys (see writePack); the pack the layer holds carries none. */
 function withCounts(p){
   const map=v=>!!v && typeof v==="object" && !Array.isArray(v);
-  let st=null, older=null;
-  try{ st=JSON.parse(lyGet("Stats")||"null"); older=JSON.parse(lyGet("Days")||"null"); }catch(e){}
-  if(!map(st)) return p;
+  let st=null, closed=null;
+  try{ st=JSON.parse(lyGet("Stats")||"null"); closed=JSON.parse(lyGet("Days")||"null"); }catch(e){}
   const out=map(p) ? p : {};
-  STATS_FIELDS.forEach(k=>{ if(k in st) out[k]=st[k]; else delete out[k]; });
-  out.days=Object.assign({}, map(older) ? older : map(out.days) ? out.days : {}, map(st.days) ? st.days : {});
+  STATS_FIELDS.forEach(k=>{ if(map(st) && k in st) out[k]=st[k]; else delete out[k]; });
+  out.days=Object.assign({}, map(closed) ? closed : {}, map(st) && map(st.days) ? st.days : {});
   return out;
 }
 function loadPack(){
@@ -286,13 +167,6 @@ function loadPack(){
   try{ const raw=lyGet("Pack"); if(raw) p=JSON.parse(raw); }catch(e){}
   if(!p||typeof p!=="object"||Array.isArray(p)) p=null;
   p=withCounts(p);
-  /* If the rename cannot be applied to what is stored, say so rather than starting quietly with
-     an empty ordering - the user would see their arrangement gone with no explanation. The boot
-     banner offers Reset, which is the honest remedy. */
-  try{ migratePackKeys(p); }
-  catch(e){ packMigrationFailed=true; try{ console.error("pack migration failed",e); }catch(_){} }
-  // Read above and never held: the live pack speaks the current keys.
-  if(p){ delete p.macroOrder; delete p.baseMacros; }
   pack=Object.assign(emptyPack(), p||{});
   if(!Array.isArray(pack.hidden)) pack.hidden=[];
   if(!pack.overrides||typeof pack.overrides!=="object"||Array.isArray(pack.overrides)) pack.overrides={};
@@ -341,9 +215,6 @@ function loadPack(){
   if(Array.isArray(pack.baseCards)&&!pack.baseCards.length) pack.baseCards=null;
   if(!pack.editBases||typeof pack.editBases!=="object"||Array.isArray(pack.editBases)) pack.editBases={};
   else Object.keys(pack.editBases).forEach(k=>{ if(!pack.editBases[k]||typeof pack.editBases[k]!=="object"||Array.isArray(pack.editBases[k])) delete pack.editBases[k]; });
-  if(pack.intentKeys!==TAG_KEYED) pack.intentKeys="";
-  /* Last, so it re-keys what the normalisation above has already made whole. */
-  migrateIntentKeys();
 }
 
 // Three layers, same shape as roles and facts: engine (nothing) -> catalog -> user edit.
@@ -476,5 +347,5 @@ export {
   packSnapshot,
   packUndoFor,
   BASE_CATS, BASE_M, catalogCardId, rebuildBaseCards, retiredCards, pack, loadPack, resetPack, takePack,
-  showPackMigrationWarning, syncSaveNotice, showDeskNotices, eNotice, dropNotice, whoOptions, isFavourite, isIntentFavourite,
+  syncSaveNotice, showDeskNotices, eNotice, dropNotice, whoOptions, isFavourite, isIntentFavourite,
 };

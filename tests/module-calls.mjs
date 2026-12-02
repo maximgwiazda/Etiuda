@@ -3650,6 +3650,57 @@ const CARD_B = {
     });
 }
 
+/* ------------------------------------------------------------------ pack.js, a layer is read as this build writes it
+   The carries for a layer an older build wrote are gone (nothing is carried from 1.x, and an older 2.0.0 desk is not read
+   either): the card order and card set under their older names, an intent addressed by its position, and counts held
+   inside the pack. The Days key is not one of them: it is where the closed days of the counts are kept now. Invented ids. */
+{
+  const P = await import(MOD("pack.js"));
+  const ST = await import(MOD("storage.js"));
+  const CM = await import(MOD("content-model.js"));
+  const H = await import(MOD("hooks.js"));
+  const clause = CM.intentArr("clause", CM.CONTENT_LANGS[0]);
+  const hadSync = H.hooks.syncSampleMark, hadClause = clause.slice();
+  const KEYS = ["ePack", "eStats", "eDays", "eIntentOrder", "eIntentsAside"];
+  const put = (key, v) => ST.lsSet(key, JSON.stringify(v));
+  const clear = () => KEYS.forEach(k => ST.lsDel(k));
+  try {
+    H.hooks.syncSampleMark = () => {};
+    clear();
+    put("ePack", { macroOrder: ["c1", "c2"], baseMacros: [{ id: "b" }], hidden: ["h"] });
+    P.loadPack();
+    const older = JSON.stringify([P.pack.cardOrder, P.pack.baseCards, P.pack.hidden]);
+    put("ePack", { macroOrder: "nope" });
+    let threw = false;
+    try { P.loadPack(); } catch (e) { threw = true; }
+    check("pack.js", "14a1 a pack stored under the older names (macroOrder, baseMacros) is read as it stands, none carried across, and a macroOrder that is no list is no fault and raises no warning",
+      () => eq([older, threw, typeof P.showPackMigrationWarning].join("|"), '[[],null,["h"]]|false|undefined'));
+    CM.setIntentIds(["a", "b"]);
+    clause.length = 0; clause.push("First", "Second");
+    clear();
+    put("ePack", { intentHidden: ["i:1"], intentFavourites: ["i:0"], intentOverrides: { "i:0": { en: "mine" } } });
+    put("eIntentOrder", [1, 0]);
+    P.loadPack();
+    check("pack.js", "14a2 a layer that names an intent by its position is read as it stands: no re-key by tag id, nothing set aside, no field recording a key scheme",
+      () => eq(JSON.stringify([P.pack.intentHidden, P.pack.intentFavourites, Object.keys(P.pack.intentOverrides), ST.lsGet("eIntentOrder"), ST.lsGet("eIntentsAside"), "intentKeys" in P.pack]),
+        '[["i:1"],["i:0"],["i:0"],"[1,0]",null,false]'));
+    clear();
+    put("ePack", { useCounts: { c1: 3 }, searchMisses: 2, hidden: ["h"] });
+    P.loadPack();
+    const inPack = JSON.stringify([P.pack.useCounts, P.pack.searchMisses, P.pack.hidden]);
+    put("eStats", { useCounts: { c1: 5 }, searchMisses: 1, days: { "2026-01-02": { n: 1 } } });
+    put("eDays", { "2026-01-01": { n: 2 } });
+    P.loadPack();
+    check("pack.js", "14a3 counts held inside the pack are not read; those of the Stats key are, with the closed days of the Days key (which is the current home of the days, not an older one)",
+      () => eq(inPack + "|" + JSON.stringify([P.pack.useCounts, P.pack.searchMisses, Object.keys(P.pack.days).sort()]),
+        '[{},0,["h"]]|[{"c1":5},1,["2026-01-01","2026-01-02"]]'));
+  } finally {
+    clear(); clause.length = 0; clause.push(...hadClause); CM.setIntentIds([]);
+    if (hadSync === undefined) delete H.hooks.syncSampleMark; else H.hooks.syncSampleMark = hadSync;
+    P.resetPack();
+  }
+}
+
 /* ------------------------------------------------------------------ card-editor.js, the title the browser oracle types into
    tests/smoke.js reaches the card editor's title by a selector and types into it, for the walk-away Undo and for a
    saved edit (data-2). The editor's markup comes from the real openCardEditor on a stand-in document that keeps it;

@@ -635,7 +635,7 @@ function ejectUndoTests() {
     "function bringBackCleared(",
     "function ejectKeys(", "function ejectCatalog(", "function undoEject("];
   const OWN_PACK = JSON.stringify({ overrides: { c1: { t: "mine" } }, custom: [{ id: "u1" }], favourites: ["c1"], hidden: ["c2"],
-    intentFavourites: ["i1"], intentHidden: ["i2"], intentKeys: "tag", editBases: { c1: "b" }, macroOrder: ["c1"], cardOrder: ["c1"] });
+    intentFavourites: ["i1"], intentHidden: ["i2"], searchMisses: 3, editBases: { c1: "b" }, cardOrder: ["c1"] });
   const LAYER = extractDecl(fs.readFileSync(path.join(E.ROOT, "src", "modules", "storage.js"), "utf8"), "const LAYER_KEYS=")
     .replace(/^const LAYER_KEYS=/, "").replace(/;\s*$/, "");
   const world = (ssOk, desk = true) => {
@@ -688,7 +688,7 @@ function ejectUndoTests() {
     + " the desk's own file, the layer list and a neighbour's keys; it starts the desk again once (Maxim, 2026-11-09 20:31)",
     [Object.keys(w.ls).sort(), w.reloads, w.restarts, w.said], [KEPT, 0, 3, "Local changes cleared"]);
   eq("and of a layer's pack it takes the edits, the own cards, the stars, the hides and the order, and keeps the fields that"
-    + " are not a change to the content", JSON.parse(w.ls["eab12~Pack"] || "null"), { intentKeys: "tag" });
+    + " are not a change to the content", JSON.parse(w.ls["eab12~Pack"] || "null"), { searchMisses: 3 });
   if (w.undo) w.undo();
   eq("its Undo puts back every key the clear took, byte for byte", [sorted(w.ls) + sorted(w.ss) === before, w.restarts], [true, 4]);
   /* The toast's Undo still ends at UNDO_MS. The cleared layer is a different hold: it survives that
@@ -709,7 +709,7 @@ function ejectUndoTests() {
     [true, true, true, true, true, OWN_PACK, "[\"t2\",\"t1\"]", "{}", "[\"loose\"]"]);
   const twice = world(true);
   twice.F.clearLocalMemory();
-  twice.ls["eab12~Pack"] = JSON.stringify({ overrides: { c1: { t: "edited" } }, intentKeys: "tag" });
+  twice.ls["eab12~Pack"] = JSON.stringify({ overrides: { c1: { t: "edited" } }, searchMisses: 3 });
   twice.F.clearLocalMemory();
   const twiceBring = twice.F.bringBackCleared;
   const twiceBrought = typeof twiceBring === "function" && twiceBring() === true;
@@ -2872,7 +2872,7 @@ function layerStaysPutTests() {
     'const ST = await import(mod("storage.js"));',
     'const PK = await import(mod("pack.js"));',
     'const own = "eab12~", other = "ecd34~", lone = "e99aa~";',
-    'const packOf = (tag) => JSON.stringify({ favourites: [tag], intentKeys: "tag" });',
+    'const packOf = (tag) => JSON.stringify({ favourites: [tag] });',
     'const ownPack = packOf("own-card"), otherPack = packOf("other-card"), lonePack = packOf("lone-card");',
     'ST.setLayer(own);',
     'ST.lsSet(own + "Pack", ownPack);',

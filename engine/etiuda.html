@@ -8953,14 +8953,10 @@ What is typed here stays in this browser.`;
     "In an editor: the language tab before this one": "W edytorze: poprzedni język",
     "In an editor: the language tab after this one": "W edytorze: następny język",
     "Switch the language being edited": "Przełącz edytowany język",
-    "Your intent edits and stars are set aside: this catalog cannot say which intent each belongs to.": "Odłożono własne zmiany i gwiazdki przy intencjach: ten katalog nie wskazuje, której intencji dotyczą.",
     "Edited cards this catalog does not have are kept as your own: {CARDS}.": "Zmienione karty, których ten katalog nie ma, zostają jako własne: {CARDS}.",
     "Starred cards this catalog does not have are off your list: {CARDS}.": "Karty z gwiazdką, których ten katalog nie ma, znikają z listy: {CARDS}.",
     "Save everything loaded now as a catalog file, your edits merged in": "Zapisuje wszystko, co wczytane, jako plik katalogu, razem z własnymi zmianami",
     "Load a catalog file from disk: it is read as data, never executed. It replaces what is loaded now, and nothing on disk changes.": "Wczytuje plik katalogu z dysku jako same dane, bez uruchamiania czegokolwiek. Zastępuje obecny katalog, a pliki na dysku zostają bez zmian.",
-    "Reset personal data": "Wyczyść dane własne",
-    "The saved card arrangement could not be read.": "Nie udało się odczytać zapisanego układu kart.",
-    "This version stores the arrangement in a new way, and the copy kept here could not be converted. The catalog is untouched and Etiuda runs as usual; only the card order, hidden cards and favourites kept here are affected. Reset personal data clears them and starts afresh.": "Ta wersja przechowuje układ w nowy sposób, a zapisanej tutaj kopii nie dało się przekształcić. Katalog jest nienaruszony, a Etiuda działa normalnie; zmiana dotyczy tylko zapisanych tutaj: kolejności kart, ukrytych kart i ulubionych. Wyczyść dane własne usuwa je i pozwala zacząć od nowa.",
     "Reset Etiuda": "Zresetuj Etiudę",
     "Returns this desk to a fresh install. It signs this computer out first, so it will need to sign in again.": "Przywraca stanowisko do stanu po świeżej instalacji. Najpierw wylogowuje ten komputer, więc potem trzeba będzie zalogować się ponownie.",
     "Reset Etiuda?": "Zresetować Etiudę?",
@@ -10646,7 +10642,6 @@ What is typed here stays in this browser.`;
     saveStats: () => saveStats,
     setStatsFlush: () => setStatsFlush,
     showDeskNotices: () => showDeskNotices,
-    showPackMigrationWarning: () => showPackMigrationWarning,
     syncSaveNotice: () => syncSaveNotice,
     takePack: () => takePack,
     whoOptions: () => whoOptions
@@ -11089,54 +11084,14 @@ What is typed here stays in this browser.`;
       intentRemoved: [],
       intentOverrides: {},
       intentCustom: [],
-      intentKeys: "",
       baseCards: null,
       editBases: {}
     };
   }
   var pack = emptyPack();
-  function migratePackKeys(p) {
-    if (!p || typeof p !== "object") return false;
-    let did = false;
-    if (!Array.isArray(p.cardOrder) && Array.isArray(p.macroOrder)) {
-      p.cardOrder = p.macroOrder;
-      did = true;
-    }
-    if (p.baseCards === void 0 && p.baseMacros !== void 0) {
-      p.baseCards = p.baseMacros;
-      did = true;
-    }
-    if (Object.prototype.hasOwnProperty.call(p, "macroOrder") && p.macroOrder != null && !Array.isArray(p.macroOrder) && !Array.isArray(p.cardOrder)) {
-      throw new Error("the saved card arrangement is not a list");
-    }
-    return did;
-  }
-  var packMigrationFailed = false;
   function resetPack() {
     pack = emptyPack();
     BASE_M = [];
-    packMigrationFailed = false;
-  }
-  function showPackMigrationWarning() {
-    if (!packMigrationFailed || document.getElementById("eMigrateWarn")) return;
-    const lead = t("The saved card arrangement could not be read.");
-    eNotice(
-      "eMigrateWarn",
-      lead,
-      t("This version stores the arrangement in a new way, and the copy kept here could not be converted. The catalog is untouched and Etiuda runs as usual; only the card order, hidden cards and favourites kept here are affected. Reset personal data clears them and starts afresh."),
-      null,
-      { label: t("Reset personal data"), run: () => {
-        try {
-          lsKeys().filter(eResetKey).forEach((k) => lsDel(k));
-        } catch (e) {
-        }
-        try {
-          ssDel("eSessionTabs");
-        } catch (e) {
-        }
-        location.replace(location.href.split("#")[0]);
-      } }
-    );
   }
   var NOTICE_FROM = {
     eTeamLapse: "#catNow",
@@ -11144,7 +11099,6 @@ What is typed here stays in this browser.`;
     eTeamStranded: "#catNow",
     eTeamRemoved: "#catNow",
     eTeamElsewhere: "#catNow",
-    eMigrateWarn: "#catNow",
     eHotkeyNote: "#settingsBtn"
   };
   var NOTICE_ETIUDA = ".row .brand";
@@ -11250,128 +11204,21 @@ What is typed here stays in this browser.`;
     showDeskRefused();
     syncSaveNotice();
   }
-  var TAG_KEYED = "tag";
-  var ASIDE = "IntentsAside";
-  var INTENT_LISTS = ["intentHidden", "intentFavourites", "intentRemoved"];
-  function storedIntentOrder() {
-    try {
-      const v = JSON.parse(lyGet("IntentOrder") || "null");
-      return Array.isArray(v) ? v : null;
-    } catch (e) {
-      return null;
-    }
-  }
-  function cardIntentsOf(m) {
-    return m && Array.isArray(m.intents) ? m.intents : null;
-  }
-  function eachPersonalCard(fn) {
-    (pack.custom || []).forEach(fn);
-    Object.keys(pack.overrides || {}).forEach((k) => fn(pack.overrides[k]));
-  }
-  function namesAnIntent(order) {
-    let found = Object.keys(pack.intentOverrides || {}).length > 0 || Object.keys(pack.intentCounts || {}).length > 0 || INTENT_LISTS.some((n) => (pack[n] || []).length > 0) || Array.isArray(order) && order.length > 0;
-    eachPersonalCard((m) => {
-      const l = cardIntentsOf(m);
-      if (l && l.some((x) => typeof x === "number")) found = true;
-    });
-    return found;
-  }
-  function rekeyIntentLayer(order) {
-    const n = intentCount();
-    const at = (x) => {
-      if (!Number.isInteger(x) || x < 0) return "";
-      if (x < n) return SW_IDS[x] ? "t:" + SW_IDS[x] : "";
-      const c = (pack.intentCustom || [])[x - n];
-      return c && c.id ? String(c.id) : "";
-    };
-    const key = (k) => {
-      const m = /^i:(\d+)$/.exec(String(k));
-      return m ? at(+m[1]) : String(k);
-    };
-    const remap = (o) => {
-      const out = {};
-      Object.keys(o || {}).forEach((k) => {
-        const to = key(k);
-        if (to) out[to] = o[k];
-      });
-      return out;
-    };
-    pack.intentOverrides = remap(pack.intentOverrides);
-    pack.intentCounts = remap(pack.intentCounts);
-    INTENT_LISTS.forEach((name) => {
-      pack[name] = (pack[name] || []).map(key).filter(Boolean);
-    });
-    eachPersonalCard((m) => {
-      const l = cardIntentsOf(m);
-      if (l) m.intents = l.map((x) => typeof x === "number" ? at(x) : String(x)).filter(Boolean);
-    });
-    if (Array.isArray(order))
-      lySet("IntentOrder", JSON.stringify(order.map((x) => typeof x === "number" ? at(x) : String(x)).filter(Boolean)));
-  }
-  function setAsideIntentLayer(order) {
-    const aside = {
-      intentOverrides: pack.intentOverrides,
-      intentCounts: pack.intentCounts,
-      IntentOrder: order,
-      cards: {}
-    };
-    INTENT_LISTS.forEach((name) => {
-      aside[name] = pack[name] || [];
-    });
-    eachPersonalCard((m) => {
-      const l = cardIntentsOf(m);
-      if (!l || !l.some((x) => typeof x === "number")) return;
-      if (m.id) aside.cards[m.id] = l;
-      m.intents = l.filter((x) => typeof x !== "number");
-    });
-    try {
-      lySet(ASIDE, JSON.stringify(aside));
-    } catch (e) {
-    }
-    pack.intentOverrides = {};
-    pack.intentCounts = {};
-    INTENT_LISTS.forEach((name) => {
-      pack[name] = [];
-    });
-    lyDel("IntentOrder");
-    setTimeout(() => {
-      try {
-        toast(t("Your intent edits and stars are set aside: this catalog cannot say which intent each belongs to."));
-      } catch (e) {
-      }
-    }, 1400);
-  }
-  function migrateIntentKeys() {
-    if (pack.intentKeys === TAG_KEYED) return "";
-    const n = intentCount();
-    if (!n) return "";
-    const order = storedIntentOrder();
-    if (namesAnIntent(order)) {
-      let exact = true;
-      for (let i = 0; i < n; i++) if (!SW_IDS[i]) exact = false;
-      if (exact) rekeyIntentLayer(order);
-      else setAsideIntentLayer(order);
-    }
-    pack.intentKeys = TAG_KEYED;
-    savePack();
-    return "done";
-  }
   var STATS_FIELDS = ["useCounts", "useAt", "intentCounts", "searchMisses", "langs", "dayIds", "daysSince", "suggestTaken", "suggestOpen"];
   function withCounts(p) {
     const map = (v) => !!v && typeof v === "object" && !Array.isArray(v);
-    let st = null, older = null;
+    let st = null, closed = null;
     try {
       st = JSON.parse(lyGet("Stats") || "null");
-      older = JSON.parse(lyGet("Days") || "null");
+      closed = JSON.parse(lyGet("Days") || "null");
     } catch (e) {
     }
-    if (!map(st)) return p;
     const out = map(p) ? p : {};
     STATS_FIELDS.forEach((k) => {
-      if (k in st) out[k] = st[k];
+      if (map(st) && k in st) out[k] = st[k];
       else delete out[k];
     });
-    out.days = Object.assign({}, map(older) ? older : map(out.days) ? out.days : {}, map(st.days) ? st.days : {});
+    out.days = Object.assign({}, map(closed) ? closed : {}, map(st) && map(st.days) ? st.days : {});
     return out;
   }
   function loadPack() {
@@ -11383,19 +11230,6 @@ What is typed here stays in this browser.`;
     }
     if (!p || typeof p !== "object" || Array.isArray(p)) p = null;
     p = withCounts(p);
-    try {
-      migratePackKeys(p);
-    } catch (e) {
-      packMigrationFailed = true;
-      try {
-        console.error("pack migration failed", e);
-      } catch (_) {
-      }
-    }
-    if (p) {
-      delete p.macroOrder;
-      delete p.baseMacros;
-    }
     pack = Object.assign(emptyPack(), p || {});
     if (!Array.isArray(pack.hidden)) pack.hidden = [];
     if (!pack.overrides || typeof pack.overrides !== "object" || Array.isArray(pack.overrides)) pack.overrides = {};
@@ -11443,8 +11277,6 @@ What is typed here stays in this browser.`;
     else Object.keys(pack.editBases).forEach((k) => {
       if (!pack.editBases[k] || typeof pack.editBases[k] !== "object" || Array.isArray(pack.editBases[k])) delete pack.editBases[k];
     });
-    if (pack.intentKeys !== TAG_KEYED) pack.intentKeys = "";
-    migrateIntentKeys();
   }
   function whoOptions() {
     return Array.isArray(pack && pack.who) ? pack.who : WHO_BASE;
@@ -34687,7 +34519,7 @@ What is typed here stays in this browser.`;
     }
   }
   var REQUESTS_ASIDE = "RequestsAside";
-  var INTENT_LISTS2 = ["intentHidden", "intentFavourites", "intentRemoved"];
+  var INTENT_LISTS = ["intentHidden", "intentFavourites", "intentRemoved"];
   function carryIntentLayer(find) {
     const aside = {};
     const put = (n, k, v) => {
@@ -34717,7 +34549,7 @@ What is typed here stays in this browser.`;
       if (!to) mark(n, i);
       return to;
     }).filter((x, i, a) => x && a.indexOf(x) === i);
-    INTENT_LISTS2.forEach((name) => {
+    INTENT_LISTS.forEach((name) => {
       if (Array.isArray(pack[name])) pack[name] = follow(pack[name], (n) => put(n, name, true));
     });
     let order = null;
@@ -38629,7 +38461,7 @@ What is typed here stays in this browser.`;
     return [E_CATALOG_STORE, E_CATALOG_KEY, nsKey("Sample"), nsKey("DeskMark"), nsKey("CatalogTrust"), nsKey("CatalogSigner"), nsKey("CatalogSignerPub"), nsKey("CatalogFrom")];
   }
   var CLEAR_KEEP_LAYER = ["Stats", "Days", "Exported", "LooseId", "Shared", "SharedOwn", "SharedFile", "EditionMarks"];
-  var CLEAR_KEEP_PACK = ["v", "intentKeys", "baseCards", "baseMacros", "useCounts", "useAt", "intentCounts", "searchMisses", "langs", "days", "dayIds", "daysSince"];
+  var CLEAR_KEEP_PACK = ["v", "baseCards", "useCounts", "useAt", "intentCounts", "searchMisses", "langs", "days", "dayIds", "daysSince"];
   function packKept(raw, keep) {
     let p = null;
     try {
@@ -47783,10 +47615,6 @@ What is typed here stays in this browser.`;
     placeRailNow();
     try {
       if (typeof E_BOOT_OK === "function") E_BOOT_OK();
-    } catch (e) {
-    }
-    try {
-      showPackMigrationWarning();
     } catch (e) {
     }
     try {

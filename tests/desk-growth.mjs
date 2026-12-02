@@ -22,7 +22,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
 const nodeRequire = createRequire(import.meta.url);
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 18;
+const EXPECTED = 16;
 /* The plant of 15we is skipped where ETIUDA_PLANTS is off, and a skipped leg counts toward the floor. */
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
@@ -68,10 +68,13 @@ const useCounts = {}, useAt = {}, intentCounts = {};
 cardIds.forEach(id => { useCounts[id] = 5 + Math.floor(rnd() * 500); useAt[id] = TODAY; });
 retired.forEach(id => { useAt[id] = dayBefore(TODAY, 350); });
 intentIds.forEach(id => { intentCounts[id] = 5 + Math.floor(rnd() * 500); });
-/* THE LAYOUT A DESK WAS WRITTEN IN BEFORE THE COUNTS HAD KEYS OF THEIR OWN: all of it in the pack. */
-const packBefore = { v: 1, hidden: [], removed: [], custom: [], overrides: { [cardIds[0]]: { t: "Edited" } }, useCounts, useAt,
-  intentCounts, searchMisses: 40, langs: { en: 900, pl: 700 }, days, dayIds, daysSince: dayBefore(TODAY, DAYS - 1),
-  favourites: cardIds.slice(0, 10), cardOrder: cardIds.slice(0, 400), intentKeys: "tag" };
+/* THE LAYOUT A DESK IS WRITTEN IN: the pack without its counts, the tallies and the newest day under Stats, every closed day under Days. */
+const packBefore = { v: 1, hidden: [], removed: [], custom: [], overrides: { [cardIds[0]]: { t: "Edited" } },
+  favourites: cardIds.slice(0, 10), cardOrder: cardIds.slice(0, 400) };
+const newestDay = Object.keys(days).sort().pop(), closedDays = Object.assign({}, days);
+delete closedDays[newestDay];
+const statsBefore = { useCounts, useAt, intentCounts, searchMisses: 40, langs: { en: 900, pl: 700 }, dayIds,
+  daysSince: dayBefore(TODAY, DAYS - 1), days: { [newestDay]: days[newestDay] } };
 
 const UD = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-desk-growth-"));
 const DESK = path.join(UD, "desk.json");
@@ -81,7 +84,7 @@ const holdDesk = on => {
   fs.chmodSync(DESK, on ? 0o444 : 0o666);
 };
 fs.writeFileSync(DESK, JSON.stringify({ kind: "etiuda-desk", schema: 1, app: "0.0.0", saved: new Date().toISOString(),
-  keys: { eCatalog: catalog, ePack: JSON.stringify(packBefore), eTheme: "dark" } }));
+  keys: { eCatalog: catalog, ePack: JSON.stringify(packBefore), eStats: JSON.stringify(statsBefore), eDays: JSON.stringify(closedDays), eTheme: "dark" } }));
 const deskText = () => fs.readFileSync(DESK, "utf8");
 const onDisk = () => JSON.parse(deskText()).keys || {};
 
@@ -178,7 +181,7 @@ try {
   const loaded = J(P.pack.days);
   P.loadPack();
   check(J(P.pack.days) === loaded && Object.keys(P.pack.days).length === DAYS,
-    "1c and loadPack reads that desk back whole while its pack still holds the counts it was written with: "
+    "1c and loadPack reads that desk back whole (1c before: while its pack still held the counts it was written with): "
     + Object.keys(P.pack.days).length + " day(s)");
 
   at = sends.length;
@@ -292,99 +295,13 @@ try {
   check(errs.length === 1 && /could not be written/.test(errs[0]),
     "9b main logged one error, the refusal planted above, and no other" + (errs.length !== 1 ? ": " + errs.length + ", first " + errs[0] : ""));
 
-  /* 15wb: boot's two calls, loadPack then showPackMigrationWarning, for an arrangement stored under the old name as
-     something other than a list. The notice is read off the page. main.js is not imported: this file's shell is already
-     up, and importing main would boot the page a second time. */
-  {
-    const byId = {};
-    const makeEl = (tag) => {
-      const node = { tag: tag, style: {}, childNodes: [], onclick: null, _id: "", _text: "" };
-      Object.defineProperty(node, "id", {
-        get() { return node._id; },
-        set(v) {
-          if (node._id && byId[node._id] === node) delete byId[node._id];
-          node._id = String(v || "");
-          if (node._id) byId[node._id] = node;
-        }
-      });
-      Object.defineProperty(node, "textContent", {
-        get() { return node._text; },
-        set(v) { node._text = String(v); }
-      });
-      node.appendChild = (ch) => { node.childNodes.push(ch); return ch; };
-      node.setAttribute = (k, v) => { node["@" + k] = String(v); };
-      node.getAttribute = (k) => node["@" + k] == null ? null : node["@" + k];
-      node.remove = () => { if (node._id && byId[node._id] === node) delete byId[node._id]; };
-      return node;
-    };
-    const textOf = (n) => n ? (n.textContent || "") + (n.childNodes || []).map(textOf).join("") : "";
-    document.createElement = makeEl;
-    document.createTextNode = (s) => { const n = makeEl("#text"); n.textContent = String(s); return n; };
-    document.body.appendChild = (ch) => { document.body.childNodes = document.body.childNodes || []; document.body.childNodes.push(ch); return ch; };
-    document.getElementById = (id) => byId[id] || null;
-    const dropBanner = () => { delete byId.eMigrateWarn; delete byId.eMigrateReset; delete byId.eMigrateHide; };
-    S.lsSet("ePack", JSON.stringify({ macroOrder: "nope" }));
-    P.loadPack();
-    const shown = () => { dropBanner(); P.showPackMigrationWarning(); return textOf(byId.eMigrateWarn); };
-    S.lsSet("eUiLang", "en");
-    const en = shown();
-    S.lsSet("eUiLang", "pl");
-    const pl = shown();
-    const enLead = en.indexOf("The saved card arrangement could not be read.") >= 0;
-    const enBody = en.indexOf("the copy kept here could not be converted") >= 0 && en.indexOf("runs as usual") >= 0;
-    const enReset = en.indexOf("Reset personal data") >= 0;
-    const enDismiss = en.indexOf("Dismiss") >= 0;
-    const enOld = en.indexOf("still stored under its old name") >= 0;
-    const plLead = pl.indexOf("Nie udało się odczytać zapisanego układu kart.") >= 0;
-    const plBody = pl.indexOf("zapisanej tutaj kopii nie dało się przekształcić") >= 0 && pl.indexOf("działa normalnie") >= 0;
-    const plReset = pl.indexOf("Wyczyść dane własne") >= 0;
-    const plDismiss = pl.indexOf("Zamknij") >= 0;
-    const plEnglish = pl.indexOf("The saved card arrangement could not be read.") >= 0;
-    check(enLead && enBody && enReset && enDismiss && !enOld && plLead && plBody && plReset && plDismiss && !plEnglish,
-      "15wb the card-arrangement warning is the desk's language, through the interface strings: "
-      + "en lead " + enLead + " body " + enBody + " reset " + enReset + " dismiss " + enDismiss + " old " + enOld
-      + ", pl lead " + plLead + " body " + plBody + " reset " + plReset + " dismiss " + plDismiss + " english " + plEnglish);
-    const packPath = path.join(ROOT, "src", "modules", "pack.js");
-    const before = fs.readFileSync(packPath);
-    if (PLANTS_OFF) {
-      skip("15we lifting plant:pack-migrate-why turns 15wb red (ETIUDA_PLANTS=off)");
-    } else {
-      let turned = false, detail = "plant line absent";
-      const lines = before.toString("utf8").split(/\r?\n/);
-      const at = lines.findIndex(l => l.indexOf("plant:pack-migrate-why") >= 0);
-      if (at >= 0) {
-        const next = lines[at].replace(
-          't("The saved card arrangement could not be read.")',
-          '"The saved card arrangement could not be read."');
-        if (next === lines[at]) detail = "the plant line did not name the sentence";
-        else {
-          lines[at] = next;
-          const planted = lines.join("\n").replace(/from "\.\/([^"]+)"/g, (_, n) => "from " + JSON.stringify(MOD(n)));
-          const file = path.join(UD, "pack-plant.mjs");
-          fs.writeFileSync(file, planted);
-          const Q = await import(pathToFileURL(file).href);
-          S.lsSet("eUiLang", "pl");
-          dropBanner();
-          Q.loadPack();
-          Q.showPackMigrationWarning();
-          const said = textOf(byId.eMigrateWarn);
-          const english = said.indexOf("The saved card arrangement could not be read.") >= 0;
-          const polish = said.indexOf("Nie udało się odczytać zapisanego układu kart.") >= 0;
-          turned = english && !polish;
-          detail = turned ? "the line was gone" : "the line was still said";
-        }
-      }
-      const same = fs.readFileSync(packPath).equals(before);
-      check(turned && same, "15we lifting plant:pack-migrate-why turns 15wb red (a Polish desk sees the English lead): "
-        + detail + ", sha " + (same ? "restored" : "differs"));
-    }
-
-    /* 15sga to 15sgd, 15sgp and 15sgq RETIRED (until the first sale nothing is said for a desk that ran an older 2.0.0 build): they held that a desk that
-       had "Edit the shared catalog file directly" on is told once at boot, in its own language, "This desk keeps its changes in its own file." and
-       "The shared catalog file stays as it was: nothing in it was changed or removed, and this desk no longer writes into it. To work on a catalog with
-       others, a team's lead sends an invitation.", that the key that held the setting is let go as the notice shows, and that a desk that never had it
-       is told nothing; with plant:shared-gone-show and plant:shared-gone-once lifted. No notice is built; the key is left as it is, read by nothing. */
-  }
+  /* 15wb and 15we RETIRED (the older-key warning and its plant went with the carry for a layer an older build wrote; 14a1 of module-calls holds that
+     such a layer is read as it stands). */
+  /* 15sga to 15sgd, 15sgp and 15sgq RETIRED (until the first sale nothing is said for a desk that ran an older 2.0.0 build): they held that a desk that
+     had "Edit the shared catalog file directly" on is told once at boot, in its own language, "This desk keeps its changes in its own file." and
+     "The shared catalog file stays as it was: nothing in it was changed or removed, and this desk no longer writes into it. To work on a catalog with
+     others, a team's lead sends an invitation.", that the key that held the setting is let go as the notice shows, and that a desk that never had it
+     is told nothing; with plant:shared-gone-show and plant:shared-gone-once lifted. No notice is built; the key is left as it is, read by nothing. */
 } catch (e) {
   failed++;
   console.log("  FAIL " + String(e && e.stack || e).split("\n").slice(0, 3).join(" | "));
