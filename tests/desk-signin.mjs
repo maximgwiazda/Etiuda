@@ -912,7 +912,7 @@ CASES.doorsKept = s => {
 };
 const DOORJOIN_DECLS = ["function signinDoorsShown(", "function signinDoorJoin(", "function teamPinStands(", "function inviteDoor("];
 const DOORJOIN_STANDS = ["init", "readDesk", "signinState", "branchIdentity", "signinCertOk", "pinnedLead", "joinView", "inviteBeforeFor", "joinCommit",
-  "newestEpoch", "teamPins", "teamSeen", "teamPinFrom", "relayMirrorOf", "teamShown", "teamRelayGone", "relayCatalogNamed", "persistDeskEnvelope",
+  "newestEpoch", "teamPins", "teamPinFrom", "relayMirrorOf", "teamShown", "teamRelayGone", "relayCatalogNamed", "persistDeskEnvelope",
   "relayRun", "catalogFolderChanged", "leadPrint", "crypto", "URL", "Date", "signinDoorAddressOk", "SIGNIN_DESK_PACKED",
   "deskBranch", "branchIdOf", "teamRoster", "teamLeft", "teamBarred", "sayJoinPolicy", "path", "process", "signinDoorsSigned", "signinRevokedHas", "signinCertEarly",
   "policyWaits"];
@@ -926,7 +926,7 @@ function loadDoorJoin(s, st, swap) {
   const vals = { init: st, readDesk: () => ({}), signinState: () => ({ held: st.held }), branchIdentity: () => ({ id: DESK_ID, key: DESK_KEY, box: DESK_BOX }),
     signinCertOk: s.signinCertOk, pinnedLead: () => st.pinned, joinView: () => ({ view: true }),
     inviteBeforeFor: team => { st.beforeSeen = { left: st.left[team], barred: st.barred.has(team) }; return { barred: false, epoch: 0 }; },
-    joinCommit: JOIN_LIB.joinCommit, newestEpoch: t => (st.epochs && st.epochs[t]) || 0, teamPins: st.pins, teamSeen: new Set(), teamPinFrom: st.from, relayMirrorOf: rt => "/relay/" + rt,
+    joinCommit: JOIN_LIB.joinCommit, newestEpoch: t => (st.epochs && st.epochs[t]) || 0, teamPins: st.pins, teamPinFrom: st.from, relayMirrorOf: rt => "/relay/" + rt,
     teamShown: st.shown, teamRelayGone: st.gone || {}, relayCatalogNamed: new Set(),
     deskBranch: { sign: { pub: DESK_KEY } }, branchIdOf: () => DESK_ID, teamRoster: st.roster || {}, teamLeft: st.left, teamBarred: st.barred,
     sayJoinPolicy: () => st.policy || {}, path, process, persistDeskEnvelope: () => { st.persists++; }, relayRun: () => { st.runs++; },

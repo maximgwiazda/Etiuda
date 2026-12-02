@@ -1544,9 +1544,6 @@ try {
       + (hostOpened(quiet.D) ? ", opened" : ", released"));
   }
   {
-    const forgotten = armOutside("leave-forget");
-    await forgotten.D.ask("etiuda:team-join", "forget", OPEN_TEAM);
-    const forgetOk = folderRead(forgotten.D);
     const left = armOutside("leave-leave");
     await left.D.ask("etiuda:team-join", "leave", OPEN_TEAM);
     const leaveOk = folderRead(left.D);
@@ -1561,9 +1558,10 @@ try {
        whose mirror it then leaves for its own folder, where the team's edition is not. Said before: "leaving the outside file clears it, by forget, leave, eject and
        opening another", each then reading the share's edition. Now forget and leave clear it (nothing opened, and not the outside file's edition) and the desk reads from its own folder. */
     const clearedOn = D => { const r = facts(D.api.readCatalog() || ""); return !hostOpened(D) && r.name !== "Quay Side"; };
-    check(clearedOn(forgotten.D) && clearedOn(left.D) && ejectOk && openOk,
-      "888be leaving the outside file clears it, by forget, leave, eject and opening another: "
-      + (clearedOn(forgotten.D) ? "forget" : "FORGET") + " " + (clearedOn(left.D) ? "leave" : "LEAVE") + " "
+    /* MOVED: the shell's forget op (the key step's It does not match) is gone, and leave is the one act that takes a desk off a team; the check said "by forget, leave, eject and opening another". */
+    check(clearedOn(left.D) && ejectOk && openOk,
+      "888be leaving the outside file clears it, by leave, eject and opening another: "
+      + (clearedOn(left.D) ? "leave" : "LEAVE") + " "
       + (ejectOk ? "eject" : "EJECT") + " " + (openOk ? "open" : "OPEN"));
   }
   /* ---- 962 stage 5 (the design's 3.4): with two catalogs on one team, neither interrupts the other ---- */

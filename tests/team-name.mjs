@@ -31,7 +31,7 @@ const DIR = pathToFileURL(MODS).href + "/";
 const nodeRequire = createRequire(import.meta.url);
 const regStand = nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"));
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const CHECKS = 18, PLANTS = 24;
+const CHECKS = 18, PLANTS = 23; /* the folder-held team: tnp20 retired, 24 plants before */
 const EXPECTED = CHECKS + PLANTS;
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -328,29 +328,29 @@ try {
   check(awaySaid(away).some(l => l.indexOf("The team file of Sales desk names") >= 0) && awaySaid(awayNone).some(l => l.indexOf("The team file of Ada's team names") >= 0),
     "tn15 the shell says a relay this desk does not use under the team's name, and under \"{LEAD}'s team\" where it has none: " + JSON.stringify([awaySaid(away)[0], awaySaid(awayNone)[0]]));
 
-  /* tn16 and tn17: the row's notes for a relay elsewhere and for a shared folder, and the join card once the roster leaves the desk off. */
+  /* tn16 and tn17: the row's note for a relay elsewhere, and the join card once the roster leaves the desk off. MOVED: tn16 also held the row's note for a shared folder, "{TEAM} worked through a shared folder, which Etiuda no longer follows", gone with the folder-held team. */
   const NOTES = {
-    en: { away: "The team file of Sales desk names a relay", held: "Sales desk worked through a shared folder", gone: "Sales desk no longer includes this desk",
+    en: { away: "The team file of Sales desk names a relay", gone: "Sales desk no longer includes this desk",
       awayNone: "The team file of Ada's team names a relay", goneNone: "Ada's team no longer includes this desk" },
-    pl: { away: "Sales desk wskazuje w swoim pliku przekaźnik", held: "Sales desk korzysta ze wspólnego folderu", gone: "To stanowisko nie należy już do zespołu Sales desk",
+    pl: { away: "Sales desk wskazuje w swoim pliku przekaźnik", gone: "To stanowisko nie należy już do zespołu Sales desk",
       awayNone: "Zespół osoby Ada wskazuje w swoim pliku przekaźnik", goneNone: "To stanowisko nie należy już do zespołu osoby Ada" },
   };
   async function noteVerdicts(mods) {
     const out = {};
     for (const lang of ["en", "pl"]) {
       const w = NOTES[lang];
-      const row = words(rowOf((await pageScene({ lead: "Ada", name: "Sales desk", relayElsewhere: true, folderHeld: true }, lang, mods)).teams));
+      const row = words(rowOf((await pageScene({ lead: "Ada", name: "Sales desk", relayElsewhere: true }, lang, mods)).teams));
       const rowNone = words(rowOf((await pageScene({ lead: "Ada", relayElsewhere: true }, lang, mods)).teams));
       const card = words((await pageScene({ lead: "Ada", name: "Sales desk", removed: true }, lang, mods)).join);
       const cardNone = words((await pageScene({ lead: "Ada", removed: true }, lang, mods)).join);
-      out[lang] = { away: row.indexOf(w.away) >= 0 && rowNone.indexOf(w.awayNone) >= 0, held: row.indexOf(w.held) >= 0,
+      out[lang] = { away: row.indexOf(w.away) >= 0 && rowNone.indexOf(w.awayNone) >= 0,
         gone: card.indexOf(w.gone) >= 0 && cardNone.indexOf(w.goneNone) >= 0 };
     }
     return out;
   }
   const NV = await noteVerdicts();
-  check(allOf(NV, "away") && allOf(NV, "held"),
-    "tn16 the team row's note for a relay this desk does not use and for a shared folder names the team by its name, and by \"{LEAD}'s team\" where it has none, English and Polish: " + JSON.stringify(NV));
+  check(allOf(NV, "away"),
+    "tn16 the team row's note for a relay this desk does not use names the team by its name, and by \"{LEAD}'s team\" where it has none, English and Polish: " + JSON.stringify(NV));
   check(allOf(NV, "gone"),
     "tn17 the join card of a desk the roster left off says the team's name no longer includes this desk, and \"{LEAD}'s team\" where it has none, English and Polish: " + JSON.stringify({ en: NV.en.gone, pl: NV.pl.gone }));
 
@@ -373,7 +373,6 @@ try {
     ["tnp17", "catalog-v2.js", "team-name-blank", l => l.replace("!V2_TEAM_NAME_SEEN_RE.test(s)", "false"), async M => M.v2TeamNameWhy("!!!") !== "blank"],
     ["tnp18", "settings.js", "account-name-skip", l => l.replace(" data-i18n-skip", ""), async M => { const v = await pageVerdicts({ set: M }); return !allOf(v, "skip"); }],
     ["tnp19", "team-join.js", "elsewhere-words-name", l => l.replace("teamTitle(l)", "(l&&l.lead?t(\"{LEAD}'s team\").split(\"{LEAD}\").join(l.lead):t(\"Team\"))"), async M => { const v = await noteVerdicts({ tj: M }); return !allOf(v, "away"); }],
-    ["tnp20", "team-join.js", "folder-held-name", l => l.replace("teamTitle(l)", "(l&&l.lead?t(\"{LEAD}'s team\").split(\"{LEAD}\").join(l.lead):t(\"Team\"))"), async M => { const v = await noteVerdicts({ tj: M }); return !allOf(v, "held"); }],
     ["tnp21", "team-join.js", "gone-team-name", l => l.replace("teamNameOf(gone)", "\"\""), async M => { const v = await noteVerdicts({ tj: M }); return !allOf(v, "gone"); }],
     ["tnp7", "catalog-offer.js", "library-team-name", l => l.replace("teamNameOf(on[0])", "\"\""), async M => { const v = await pageScene({ lead: "Ada", name: "Sales desk" }, "en", { co: M }); return v.library !== W.en.lib; }],
   ];

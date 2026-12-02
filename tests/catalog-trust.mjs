@@ -23,7 +23,7 @@ const nodeRequire = createRequire(import.meta.url);
    none, the proxy keys are missing. Without it the shell's guard refuses the read and the policy reader says it could not read. */
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 28;
+const EXPECTED = 26;
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -180,21 +180,27 @@ try {
     "2a an activation records the state of the catalog it stores, and a catalog with no file behind it clears it: "
     + JSON.stringify(heldValid) + " then " + JSON.stringify(heldNone));
 
-  const keyAt = (s, id) => {
-    const h = TR.trustKeyHtml(s, id), at = n => { const m = new RegExp(" " + n + "=\"([^\"]*)\"").exec(h); return m ? m[1] : null; };
-    return [/class="ec-key on"/.test(h), at("aria-label"), at("title"), at("data-tip")];
+  /* THE SHIELD (the Library's signature, at the end of the catalog's name): gold with a tick where the team leader's signature holds, dashed where a
+     team catalog is not signed, crossed where the file changed since it was signed; a person's own catalog carries none of the first two. MOVED: this
+     was a key in the Sharing column, gold only where it held and named Signed or Unsigned, its bubble printing the key in fours. */
+  const markAt = (s, team, who) => {
+    const h = TR.trustMarkHtml(s, team, who), at = n => { const m = new RegExp(" " + n + "=\"([^\"]*)\"").exec(h); return m ? m[1] : null; };
+    return h === "" ? "none" : [(/class="ec-key (s-[a-z]+)"/.exec(h) || [])[1], at("aria-label"), at("data-tip"), /data-tip-disc="1"/.test(h)];
   };
-  const keys = [keyAt(V2.V2_SIG_VALID), keyAt(V2.V2_SIG_VALID, "87ad0879ac3e9ff6"), keyAt(V2.V2_SIG_VALID, "harness-key"),
-    keyAt(V2.V2_SIG_NONE), keyAt(V2.V2_SIG_INVALID), keyAt(V2.V2_SIG_UNKNOWN)];
-  check(JSON.stringify(keys) === JSON.stringify([[true, "Signed", "Signed", null],
-      [true, "Signed", null, "This file is signed with the key 87ad 0879 ac3e 9ff6."], [true, "Signed", "Signed", null],
-      [false, "Unsigned", "Unsigned", null],
-      [false, "Signed", null, "This file has changed since it was signed."],
-      [false, "Signed", null, "This file is signed with a key this computer does not know."]])
-    && TR.trustKeyHtml("") === '<span class="ec-key" aria-hidden="true"></span>',
-    "2b the Library's row wears its signature as a key, gold only where it holds and named Signed or Unsigned,"
-    + " with anything more in its bubble rather than its tooltip, a valid key named only by a print, never by a key id,"
-    + " and an empty slot while nothing is known: " + JSON.stringify(keys));
+  const marks = [markAt(V2.V2_SIG_VALID, true, "Ewa"), markAt(V2.V2_SIG_VALID, true, ""), markAt(V2.V2_SIG_VALID, false, "Ewa"),
+    markAt(V2.V2_SIG_NONE, true, "Ewa"), markAt(V2.V2_SIG_NONE, false, "Ewa"), markAt(V2.V2_SIG_INVALID, true, "Ewa"), markAt(V2.V2_SIG_INVALID, false, "Ewa"),
+    markAt(V2.V2_SIG_UNKNOWN, false, ""), markAt("", true, "Ewa"), markAt(V2.V2_SIG_UNKNOWN, true, "")];
+  check(JSON.stringify(marks) === JSON.stringify([
+      ["s-valid", "Signed by the team leader", "Signed by Ewa, the team leader", true],
+      ["s-valid", "Signed by the team leader", "Signed by the team leader", true], "none",
+      ["s-none", "Not signed", "Not signed by the team leader. Ask Ewa for a signed edition.", false], "none",
+      ["s-bad", "Changed since signing", "Changed since Ewa signed it. Ask for a new edition.", false],
+      "none",
+      "none", "none",
+      ["s-none", "Unknown signature", "This computer does not recognise the signature.", false]])
+    && [V2.V2_SIG_VALID, V2.V2_SIG_NONE, V2.V2_SIG_INVALID, V2.V2_SIG_UNKNOWN].every(st => !/data-tip-key|data-tip-kind|[0-9a-f]{4} [0-9a-f]{4}/.test(TR.trustMarkHtml(st, true, "Ewa"))),
+    "2b the Library's row wears its signature as a shield: gold with the team leader named where it holds (the bubble wearing the team leader's disc), dashed where a team catalog"
+    + " is not signed, crossed where it changed since it was signed, nothing for a person's own catalog in any state (valid, unsigned, changed since signed, a key not known), nothing while nothing is known, and no key print anywhere: " + JSON.stringify(marks));
 
   ST.nsSet("CatalogTrust", V2.V2_SIG_VALID);
   const downgrade = TR.trustOfferLine(V2.V2_SIG_NONE, true), fresh = TR.trustOfferLine(V2.V2_SIG_NONE, false);
@@ -206,25 +212,17 @@ try {
     "2c the offer says unsigned only where an edition would undo the signature the desk holds, and always says invalid");
 
   ST.lsSet("eUiLang", "pl");
-  const pl = [TR.trustKeyHtml(V2.V2_SIG_INVALID), TR.trustOfferLine(V2.V2_SIG_UNKNOWN, false), TR.trustKeyHtml(V2.V2_SIG_NONE)];
+  const pl = [TR.trustMarkHtml(V2.V2_SIG_INVALID, true, ""), TR.trustOfferLine(V2.V2_SIG_UNKNOWN, false), TR.trustMarkHtml(V2.V2_SIG_NONE, true, "Ewa"), TR.trustMarkHtml(V2.V2_SIG_UNKNOWN, true, "")];
   ST.lsSet("eUiLang", "en");
-  check(/aria-label="Podpisany" tabindex="0" data-tip="Ten plik zmienił się od czasu podpisania\."/.test(pl[0])
-    && /^Ten plik podpisano kluczem/.test(pl[1]) && /aria-label="Niepodpisany" title="Niepodpisany"/.test(pl[2]),
-    "2f a desk that reads Polish is told in Polish, on both surfaces");
+  check(/aria-label="Zmieniony po podpisaniu" tabindex="0" data-tip="Zmieniony po podpisaniu przez lidera zespołu\. Należy poprosić o nowe wydanie\."/.test(pl[0])
+    && /^Ten plik podpisano kluczem/.test(pl[1]) && /aria-label="Bez podpisu" tabindex="0" data-tip="Brak podpisu lidera zespołu\. Podpisane wydanie może przekazać lider zespołu: Ewa\."/.test(pl[2])
+    && /aria-label="Nieznany podpis" tabindex="0" data-tip="Ten komputer nie rozpoznaje podpisu\."/.test(pl[3]),
+    "2f a desk that reads Polish is told in Polish, on both surfaces (MOVED: the key's names Podpisany and Niepodpisany)");
 
-  /* THE KEY'S SIGN (G1): the print of the public that verified a file is printed as the desks compare it, its hex in fours,
-     and its bubble wears Studio's disc; a desk's key in a colleague's tip wears the desk's; a sentence without the key stays text. */
-  const TJ = await import(MOD("team-join.js"));
-  const studioKey = TR.trustKeyHtml(V2.V2_SIG_VALID, "87ad0879ac3e9ff6"), at2 = n => { const m = new RegExp(" " + n + "=\"([^\"]*)\"").exec(studioKey); return m ? m[1] : null; };
-  const tipS = TJ.keyTipHtml(at2("data-tip"), at2("data-tip-key"), at2("data-tip-kind"));
-  const tipD = TJ.keyTipHtml("Signed by Ola's desk, key 3f9a 0c71 b2e4 d856. Only that desk can change this file.", "3f9a0c71b2e4d856", "desk");
-  check(at2("data-tip") === "This file is signed with the key 87ad 0879 ac3e 9ff6." && at2("data-tip-key") === "87ad0879ac3e9ff6"
-    && at2("data-tip-kind") === "studio" && /^This file is signed with the key <span class="e-ksig"><span class="e-kdisc" role="img"/.test(tipS)
-    && /<span>87ad 0879 ac3e 9ff6<\/span><\/span>\.$/.test(tipS) && /^Signed by Ola&#39;s desk, key <span class="e-ksig"><span class="e-kdisc desk"/.test(tipD)
-    && TJ.keyTipHtml("This file has changed since it was signed.", "87ad0879ac3e9ff6", "studio") === null
-    && !/data-tip-key/.test(TR.trustKeyHtml(V2.V2_SIG_VALID, "harness-key")),
-    "2g a key's print is printed in fours and its bubble wears Studio's disc, a desk's key in a colleague's bubble wears"
-    + " the desk's, and a sentence that holds no key stays text: " + JSON.stringify(tipS.slice(0, 60)));
+  /* MOVED, 2g: "a key's print is printed in fours and its bubble wears Studio's disc, a desk's key in a colleague's bubble wears the desk's, and a sentence that holds no key stays text".
+     No key is printed any more; the bubble of the team leader's signature wears the team leader's disc (2b), and a colleague's row's bubble is words alone. */
+  check(!/e-ksig|data-tip-key|data-tip-kind/.test(TR.trustMarkHtml(V2.V2_SIG_VALID, true, "Ewa")) && typeof (await import(MOD("team-join.js"))).keyTipHtml === "undefined",
+    "2g no key is printed in the Library's marks or their bubbles, and the helpers that printed one are gone");
 
   /* A host that never answers must not hold a load: the wait ends and the catalog loads unrecorded. */
   const host = window.E_HOST;
@@ -383,81 +381,7 @@ try {
     } finally { window.E_HOST.catalogLeads = leadsWas; }
   }
 
-  /* Two teams on one desk, this folder's team file gone: only the lead pinned for this folder verifies here. A second shell
-     with its own handlers, so the plant does not replace the handlers the legs above already hold. */
-  /* MOVED, P3 (no copy of a held team's folder is read): st1a and st1b put the two signed files in the desk's folder-mirror/<team>/,
-     which the shell read in place of the share (heldLocalCopy, gone). The subject is the setting folder's, so the files sit in CF, the
-     folder the setting names, and the held team is the one at that folder. Same ids, same EXPECTED. Old sentence of the fixture: "the
-     two catalogs are the held team's local copy under folder-mirror/<team>/"; new: they are in the catalog folder the desk setting names. */
-  {
-    const deskWas = fs.readFileSync(DESK, "utf8");
-    const pubA = pubHex(pair.publicKey), pubB = pubHex(stranger.publicKey);
-    const teamA = "t-" + crypto.randomBytes(8).toString("hex");
-    const teamB = "t-" + crypto.randomBytes(8).toString("hex");
-    const otherFolder = path.join(LAB, "other-team");
-    fs.mkdirSync(otherFolder, { recursive: true });
-    const byA = sign(fixture, pair.privateKey);
-    const byB = sign(fixture, stranger.privateKey, "other-lead");
-    fs.writeFileSync(path.join(CF, "own-lead.ec"), JSON.stringify(byA), "utf8");
-    fs.writeFileSync(path.join(CF, "other-lead.ec"), JSON.stringify(byB), "utf8");
-    fs.writeFileSync(DESK, JSON.stringify({
-      kind: "etiuda-desk", schema: 1,
-      keys: { eCatalogFolder: CF, eUiLang: "en" },
-      teamPins: { [teamA]: { keyId: KEY_ID, public: pubA }, [teamB]: { keyId: "other-lead", public: pubB } },
-      teamShown: { [teamA]: { folder: CF }, [teamB]: { folder: otherFolder } }
-    }), "utf8");
-    const asideShell = (marker, edit) => {
-      const lines = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8").split("\n");
-      const at = lines.findIndex(l => l.indexOf("plant:" + marker) >= 0);
-      if (at < 0) return null;
-      const next = edit(lines[at]);
-      if (next == null || next === lines[at]) return null;
-      lines[at] = next;
-      const on = {}, invoke = {};
-      const electronAside = {
-        app: { getPath: () => UD, setPath: noop, requestSingleInstanceLock: () => false, quit: noop, on: noop, getVersion: () => "0.0.0",
-               whenReady: () => new Promise(noop), commandLine: { appendSwitch: noop } },
-        ipcMain: { on: (ch, fn) => { on[ch] = fn; }, handle: (ch, fn) => { invoke[ch] = fn; } },
-        shell: { openPath: async () => "" },
-        BrowserWindow: inert, Menu: inert, dialog: dialogApi, net: inert, protocol: inert, session: inert,
-        screen: inert, systemPreferences: inert, nativeTheme: { themeSource: "system" },
-      };
-      new Function("require", "__dirname", "__filename", "module", "exports", "console", lines.join("\n"))(
-        n => (n === "electron" ? electronAside : nodeRequire(n)), path.join(ROOT, "shell"), path.join(ROOT, "shell", "main.js"), { exports: {} }, {}, quiet);
-      return { on, invoke };
-    };
-    const ask = (handlers, ch, ...args) => handlers[ch](eventFor(ENGINE_FRAME), ...args);
-    try {
-      onHandlers["etiuda:desk"](eventFor(ENGINE_FRAME));
-      const leads = await ask(invokeHandlers, "etiuda:catalog-leads");
-      const pubs = (Array.isArray(leads) ? leads : []).map(l => l && l.public);
-      const onlyOwn = pubs.length === 1 && pubs[0] === pubA;
-      const stateB = await stateOf(JSON.stringify(byB)), stateA = await stateOf(JSON.stringify(byA));
-      const readB = await ask(invokeHandlers, "etiuda:catalog-read", "other-lead.ec", null, false, true);
-      const readA = await ask(invokeHandlers, "etiuda:catalog-read", "own-lead.ec", null, false, true);
-      const refused = !!readB && readB.text === "" && readB.why == null;
-      const handed = !!readA && typeof readA.text === "string" && readA.text.length > 0;
-      check(onlyOwn && stateB !== V2.V2_SIG_VALID && stateA === V2.V2_SIG_VALID && refused && handed,
-        "st1a with this folder's team file gone, only its own lead verifies: the page does not call the other team's signature valid,"
-        + " and an unasked read hands that file back empty while this team's file is handed back: leads " + pubs.length
-        + ", other " + stateB + ", own " + stateA + ", refused " + refused + ", handed " + handed);
-      if (process.env.ETIUDA_PLANTS === "off") { asserted++; console.log("  SKIP  st1b lifting plant:folder-publics-here (ETIUDA_PLANTS=off)"); }
-      else {
-        const aside = asideShell("folder-publics-here", () => "  void here; /* plant:folder-publics-here */");
-        let got = "plant line absent";
-        const leadsWas2 = window.E_HOST.catalogLeads;
-        try {
-          if (aside) {
-            aside.on["etiuda:desk"](eventFor(ENGINE_FRAME));
-            window.E_HOST.catalogLeads = () => aside.invoke["etiuda:catalog-leads"](eventFor(ENGINE_FRAME));
-            got = await stateOf(JSON.stringify(byB));
-          }
-        } finally { window.E_HOST.catalogLeads = leadsWas2; }
-        check(got === V2.V2_SIG_VALID, "st1b lifting plant:folder-publics-here lets the other team's lead read valid on the page (FAIL st1a): " + got);
-      }
-
-    } finally { fs.writeFileSync(DESK, deskWas, "utf8"); }
-  }
+  /* RETIRED, the folder-held team's removal: st1a, "with this folder's team file gone, only its own lead verifies: the page does not call the other team's signature valid, and an unasked read hands that file back empty while this team's file is handed back", and st1b, "lifting plant:folder-publics-here lets the other team's lead read valid on the page (FAIL st1a)". They held the rule for a team held through a shared folder, which no build makes now, and whose row and notice are gone. */
 
   /* MOVED, P4 (no folder is read as a team): st2a and st2b ran on a folder team, its team file and head in the desk's folder-mirror, and the
      row read the head off that folder. A held folder team's row now shows no head (its row says folderHeld), so the rule they guard, that an

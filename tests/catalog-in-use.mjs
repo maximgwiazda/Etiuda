@@ -623,7 +623,7 @@ try {
     const bootedL = box.D.sync("etiuda:catalog");
     take(box.D, pinOf(box.D, bootedL || ""));
     const had = fs.existsSync(inUsePath(box.share, box.me.id));
-    await box.D.ask("etiuda:team-join", "forget", box.team);
+    await box.D.ask("etiuda:team-join", "leave", box.team);
     /* 890v, OWED (P4 retired it; the test architect's read of 2026-11-23 holds that it still describes what a relay team's desk should do, and the product fails it). It said
        "forgetting the lead removes in-use.ec", and held it for a folder team by the desk's own write into the team's folder. For a relay team the note is in the desk's own relay
        mirror, and forgetLead (shell/main.js) deletes the team's channel before releaseInUse() runs, so catalogFolder() no longer names the mirror and the note stays there: a
@@ -657,7 +657,7 @@ try {
       for (const f of [path.join(mine, "in-use.ec"), path.join(mine, "catalog-answer.ec"), path.join(others, "in-use.ec")]) fs.writeFileSync(f, "{}\n", "utf8");
       const kept = () => ["in-use.ec", "catalog-answer.ec"].map(n => fs.existsSync(path.join(mine, n))).concat(fs.existsSync(path.join(others, "in-use.ec"))).join(",");
       const before = kept();
-      await R.ask("etiuda:team-join", "forget", TR);
+      await R.ask("etiuda:team-join", "leave", TR);
       return { before: before, after: kept(), pin: !!(R.envelope().teamPins || {})[TR] };
     };
     {
@@ -849,7 +849,7 @@ try {
     const b = box.D.sync("etiuda:catalog");
     take(box.D, pinOf(box.D, b || ""));
     const had = fs.existsSync(keptOf(box.D));
-    await box.D.ask("etiuda:team-join", "forget", box.team);
+    await box.D.ask("etiuda:team-join", "leave", box.team);
     const gone = !fs.existsSync(keptOf(box.D));
     check(had && gone, "895c forgetting the lead drops the kept copy (had=" + had + " gone=" + gone + ")");
   }

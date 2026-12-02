@@ -695,8 +695,8 @@ try {
     await new Promise(r => setTimeout(r, 40));
     const html = TJ.teamJoinEmptyHtml();
     const yesBtn = (/<button[^>]*data-join="invite"[^>]*>/.exec(html) || [""])[0];
-    /* Moved: it asked the confirm to show the team's id (doc.team); the confirm names a team by its name and never by its id. */
-    const shown = html.indexOf(LEAD) >= 0 && html.indexOf(doc.team) < 0 && html.indexOf(HOST) >= 0
+    /* Moved: it asked the confirm to show the team's id (doc.team), and the relay host (the confirm names a team by its name and never by its id, and no host). */
+    const shown = html.indexOf(LEAD) >= 0 && html.indexOf(doc.team) < 0 && html.indexOf(HOST) < 0
       && !/data-join-check/.test(html) && yesBtn !== "" && !/ disabled/.test(yesBtn)
       && html.indexOf(token) < 0 && html.indexOf("etiuda-join:") < 0 && html.indexOf(b64) < 0;
     const askedHeld = pageOps.some(c => c[0] === "held");
@@ -892,7 +892,7 @@ try {
     const html = r.html;
     /* Moved: it read "{LEAD} invites this desk to join the team through {HOST}.", "Team: <id>" and "Relay: {HOST}". The confirm now
        says who invites this account and through which host, and never the team's id. */
-    const shown = html.indexOf(LEAD + " invites this account.") >= 0 && html.indexOf("through " + HOST) >= 0
+    const shown = html.indexOf(LEAD + " invites this account.") >= 0 && html.indexOf(HOST) < 0
       && html.indexOf(doc.team) < 0 && html.indexOf("Team: ") < 0 && html.indexOf("Relay: ") < 0
       && !/data-join-check/.test(html) && html.indexOf("Folder:") < 0 && html.indexOf("check code") < 0
       && r.yesTag !== "" && !/ disabled/.test(r.yesTag)
@@ -1263,7 +1263,7 @@ try {
   /* Nothing after the leave waits, for a desk with no stranded lead: from the checks that decide the yes to the join there is no await, so no policy answer or other press can
      turn the decision between the leave and the join, and the desk is never left on no team by a refusal. The await belongs to the stranded join alone. */
   const awaitFree = text => {
-    const from = text.indexOf("held.forEach(t => forgetLead(t, true));"), to = text.indexOf("return takeRelayInvite(parsed, name, me, ask);");
+    const from = text.indexOf("held.forEach(t => forgetLead(t));"), to = text.indexOf("return takeRelayInvite(parsed, name, me, ask);");
     if (from < 0 || to < from) return false;
     const tail = text.slice(from, to), strandedAt = tail.indexOf("if (stranded) {");
     const awaits = [];
@@ -1271,7 +1271,7 @@ try {
     return strandedAt >= 0 && awaits.length > 0 && awaits.every(i => i > strandedAt) && text.slice(text.indexOf("async function takeInvite"), from).indexOf("await ") < 0;
   };
   const srcNow = fs.readFileSync(MAIN, "utf8");
-  const mutated = srcNow.replace("held.forEach(t => forgetLead(t, true));", "held.forEach(t => forgetLead(t, true)); await 0;");
+  const mutated = srcNow.replace("held.forEach(t => forgetLead(t));", "held.forEach(t => forgetLead(t)); await 0;");
   check(awaitFree(srcNow) && !awaitFree(mutated) && mutated !== srcNow,
     "ot7 a yes that leaves another team has no await between its decisions and the join, the await after the leave belonging to the stranded join alone, and the check sees one put between: "
     + awaitFree(srcNow) + ", with one added " + awaitFree(mutated));

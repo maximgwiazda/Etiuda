@@ -3060,7 +3060,7 @@ const t0 = Date.now();
       const left = document.querySelectorAll("#eCatalogOffer").length;
       const still = String((storedCatalog() || {}).id || "");
       return {
-        held: true, up: !!offer, named: title === "probe-folder",
+        held: true, up: !!offer, named: title === file,
         kept: /Keep current|Zachowaj obecny/.test(keep), left: left, same: still === wasId, why: ""
       };
     } finally {

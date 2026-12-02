@@ -42,7 +42,7 @@ const ASIDE = {
   "15ep": offWindows("15ep", "15em stands aside off Windows, so lifting plant:w2-folder-not-writable has no green leg there to turn"),
 };
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 225 - 76 - 2 - 14 + 2 + 5; /* the Join confirm as designed: + 5 (jxc1 to jxc4 and their plants jxc5); one team at a time: + 2 (otp1 and its plants otp2); fold 129: 223 at the merge base + 2 (fold 128: the join link's hide scene, jlk5 and jlk6) - 76 retired with the folder join (FOLDER_JOIN_RETIRED, P4) - 2 (P2: 15a, 15b, the six-digit code) - 14 (P2: the paste box and the check code: 15ac, 15ah, 15ap, 15aq, 15at, 15al, 15an, 15av, 15aw, 15ax, 15bb, 15bc, b3a2-2 and its plant b3a2-p2) */
+const EXPECTED = 225 - 76 - 2 - 14 + 2 + 5 - 5; /* the key step went: - 5 (15aj, 15de, 15dl, 987j and its plant 987k);  the Join confirm as designed: + 5 (jxc1 to jxc4 and their plants jxc5); one team at a time: + 2 (otp1 and its plants otp2); fold 129: 223 at the merge base + 2 (fold 128: the join link's hide scene, jlk5 and jlk6) - 76 retired with the folder join (FOLDER_JOIN_RETIRED, P4) - 2 (P2: 15a, 15b, the six-digit code) - 14 (P2: the paste box and the check code: 15ac, 15ah, 15ap, 15aq, 15at, 15al, 15an, 15av, 15aw, 15ax, 15bb, 15bc, b3a2-2 and its plant b3a2-p2) */
 
 let asserted = 0, failed = 0, skipped = 0;
 function check(ok, line) {
@@ -287,7 +287,7 @@ try {
   // Studio's Settings show its key as "studio-" and these 16 hex (src/sign.mjs keyIdFor): made here from the public half.
   const printOf = pub => crypto.createHash("sha256").update(Buffer.from(pub, "hex")).digest("hex").slice(0, 16);
   /* The key's four facts. The team's name, folder, removal and policy beside them are 15bn to 15bs's. */
-  const leadsOf = v => JSON.stringify((v && v.leads) ? v.leads.map(l => ({ team: l.team, print: l.print, admitted: l.admitted, seen: l.seen })) : null);
+  const leadsOf = v => JSON.stringify((v && v.leads) ? v.leads.map(l => ({ team: l.team, print: l.print, admitted: l.admitted })) : null);
   /* What the retired section handed to the checks after it: a request made with no invitation (none is made now), and a desk that is a member
      of the team over the relay, which the section's last desk was by the folder join and is now by an invitation: its lead pinned, the team
      file in its relay mirror listing it (15aa's, rebased). */
@@ -596,21 +596,22 @@ try {
   const shown = await D1r.join("state");
   const seenNow = await D1r.join("seen", TEAM);
   const seenLater = await loadDesk(D1r.ud).join("state");
-  check(leadsOf(shown) === JSON.stringify([{ team: TEAM, print: printOf(LEAD.public), admitted: true, seen: false }])
-    && leadsOf(seenNow) === JSON.stringify([{ team: TEAM, print: printOf(LEAD.public), admitted: true, seen: true }])
-    && leadsOf(seenLater) === leadsOf(seenNow) && leadsOf(gone) === "[]",
-    "15w admitted by its request, the desk names the lead it pinned by the key Studio's Settings show, not yet shown, then shown"
-    + " once the agent has seen it, in a fresh run too: " + leadsOf(shown) + "; a desk that pinned nothing names none");
+  check(leadsOf(shown) === JSON.stringify([{ team: TEAM, print: printOf(LEAD.public), admitted: true }])
+    && !shown.leads.some(l => Object.prototype.hasOwnProperty.call(l, "seen")) && leadsOf(seenNow) === leadsOf(shown)
+    && !Object.prototype.hasOwnProperty.call(D1r.envelope(), "teamSeen")
+    && leadsOf(seenLater) === leadsOf(shown) && leadsOf(gone) === "[]",
+    "15w admitted by its request, the desk names the lead it pinned by the key Studio's Settings show, with no record of whether the key was shown"
+    + " (MOVED: not yet shown, then shown once the agent had seen it), and a \"seen\" sent to the shell changes nothing, in a fresh run too: " + leadsOf(shown) + "; a desk that pinned nothing names none");
 
   const D7 = newDesk("seven", SHARE), me7 = await D7.ask("etiuda:branch-identity", true);
   put(SHARE, "etiuda-team.json", teamFile([entry(me7, K1, 1)], { lead: FORGED, signer: forger.privateKey }));
   const tofu = await D7.join("state");
-  check(leadsOf(tofu) === JSON.stringify([{ team: TEAM, print: printOf(FORGED.public), admitted: true, seen: false }])
+  check(leadsOf(tofu) === JSON.stringify([{ team: TEAM, print: printOf(FORGED.public), admitted: true }])
     && FORGED.keyId === LEAD.keyId && printOf(FORGED.public) !== printOf(LEAD.public),
     "15x a first admission with no request, a forger's team file under the lead's own keyId, is named by the forger's key and"
     + " not the label it wrote, and is to be shown: " + leadsOf(tofu));
 
-  const forgot = await D7.join("forget", TEAM);
+  const forgot = await D7.join("leave", TEAM);
   const after = D7.envelope(), fresh7 = loadDesk(D7.ud), still = await fresh7.join("state");
   check(leadsOf(forgot) === "[]" && !after.teamPins && !after.teamKeys && JSON.stringify(after.teamBarred) === JSON.stringify([TEAM])
     && leadsOf(still) === "[]" && D7.api.readCatalog() === null && fresh7.api.readCatalog() === null
@@ -625,7 +626,7 @@ try {
   await fresh7.join("state");
   put(SHARE, "etiuda-team.json", teamFile([entry(me7, K1, 1)]));
   const rejoined = await fresh7.join("state");
-  check(rejoined.joined && leadsOf(rejoined) === JSON.stringify([{ team: TEAM, print: printOf(LEAD.public), admitted: true, seen: false }])
+  check(rejoined.joined && leadsOf(rejoined) === JSON.stringify([{ team: TEAM, print: printOf(LEAD.public), admitted: true }])
     && !fresh7.envelope().teamBarred && fresh7.api.readCatalog() === A1.trim(),
     "15z THE CONTROL: after forgetting, a request answered by the real lead admits the desk, pins that lead, lifts the bar and"
     + " shows the new key once: " + leadsOf(rejoined));
@@ -819,29 +820,15 @@ try {
     + " the pin, the kept keys, the key already shown, the folder, and nothing asked or written in the invitation's mirror; THE CONTROL, the lead it pins, is offered: "
     + (readP && readP.refused) + ", " + (takeP && takeP.refused) + ", " + (readRelabelled && readRelabelled.refused) + ", touched " + JSON.stringify(touchedP));
 
-  const Db = await deskWith("barred", folder("barred-own"), { teamBarred: [TEAM] });
-  const secretB = newSecret();
-  const relayB = relayOf(), mirrorB = path.join(Db.ud, "relay", relayB.rt);
-  const barredBlob = relayBlobOf({ team: TEAM, relay: relayB, lead: lampLead, secret: secretB });
-  const trustB = trustOf(Db);
-  let readB = null, takeB = null;
-  const touchedB = await watching(mirrorB, async () => {
-    readB = await Db.join("read", barredBlob);
-    takeB = await Db.join("invite", barredBlob, "Ola");
-  });
-  check(readB && readB.refused === "barred" && !readB.offer && takeB && takeB.refused === "barred"
-      && trustOf(Db) === trustB && !fs.existsSync(mirrorB) && touchedB.length === 0,
-    "15aj a relay invitation for a team whose lead this desk was told does not match is refused at read and at yes, under any lead, and"
-    + " nothing changes or is asked: the bar lifts only by an answered request: " + (readB && readB.refused) + ", " + (takeB && takeB.refused)
-    + ", touched " + JSON.stringify(touchedB));
+  /* RETIRED, the key step's removal: 15aj, "a relay invitation for a team whose lead this desk was told does not match is refused at read and at yes, under any lead, and nothing changes or is asked: the bar lifts only by an answered request". Nothing tells a desk a key does not match, so no team is barred without a leave, and the refusal named barred is gone with it. */
 
   const Ds = await deskWith("shown", folder("shown-own"), { teamSeen: [TEAM] });
   const shownBlob = relayBlobOf({ team: TEAM, lead: lampLead, secret: newSecret() });
   const takeS = await Ds.join("invite", shownBlob, "Ola");
   const envS = Ds.envelope();
   check(takeS && takeS.join && envS.teamPins && envS.teamPins[TEAM].public === LEAD.public && (envS.teamSeen || []).indexOf(TEAM) < 0
-      && leadsOf(takeS) === JSON.stringify([{ team: TEAM, print: printOf(LEAD.public), admitted: false, seen: false }]),
-    "15ak a pin an invitation sets is a key not yet shown, so the comparison after admission comes, whatever the desk held: "
+      && leadsOf(takeS) === JSON.stringify([{ team: TEAM, print: printOf(LEAD.public), admitted: false }]),
+    "15ak a pin an invitation sets names the lead and keeps no record of the key having been shown, whatever the desk held (MOVED: a key not yet shown, so the comparison after admission came): "
     + leadsOf(takeS));
 
   /* RETIRED, P2 (no check code is asked, typed or kept): 15al, "yes is taken only with this invitation's check code as the lead reads it, spaces aside: none, or another code, change nothing and ask or write nothing". A yes to an invitation asks for no code, and the shell has no refusal named "check" (fjg2). */
@@ -914,8 +901,8 @@ try {
   /* Moved: it said "shows the lead, the team and the relay's host", the team being its id. The confirm names a team by its name and
      never by its id (the first-hour review, finding 4), so a team this desk does not know by name is "this team". */
   check(relayHtml.indexOf("data-join-check") < 0 && relayHtml.indexOf("Lamp lead") >= 0 && relayHtml.indexOf(relayTeamId) < 0 && thisTeam(relayHtml)
-      && relayHtml.indexOf("relay.test") >= 0 && relayHtml.indexOf("Folder:") < 0 && !!relayYes && !/ disabled/.test(relayYes),
-    "15ci a relay invitation's confirm asks for no check code and shows the lead and the relay's host, and the team as \"this team\" where its name is not known, never its id (P2: opened by the link, where it was pasted): "
+      && relayHtml.indexOf("relay.test") < 0 && relayHtml.indexOf("Folder:") < 0 && !!relayYes && !/ disabled/.test(relayYes),
+    "15ci a relay invitation's confirm asks for no check code and shows the lead and not the relay's host (MOVED: and the relay's host), and the team as \"this team\" where its name is not known, never its id (P2: opened by the link, where it was pasted): "
     + (relayHtml.indexOf("data-join-check") < 0 ? "no code box" : "a code box")
     + ", lead " + (relayHtml.indexOf("Lamp lead") >= 0 ? "shown" : "absent")
     + ", team id " + (relayHtml.indexOf(relayTeamId) >= 0 ? "shown" : "absent") + ", title " + (thisTeam(relayHtml) ? "this team" : "other: " + (/<h3[^>]*>([^<]*)/.exec(relayHtml) || ["", "none"])[1])
@@ -1004,15 +991,13 @@ try {
   const html = TJ.teamJoinEmptyHtml(), buttons = {};
   TJ.wireTeamJoinEmpty({ querySelectorAll: () => ["seen", "forget"].map(a => (buttons[a] = { getAttribute: () => a })) });
   const grouped = printOf(LEAD.public).replace(/(.{4})(?=.)/g, "$1 ");
-  await buttons.seen.onclick();
   const afterPage = await fresh7.join("state");
-  /* The key wears Studio's sign before its groups (team-join.js keySignHtml), and the groups are the shell's print. */
-  const signed = /<div class="e-join-key"><span class="e-ksig"><span class="e-kdisc" role="img" aria-label="[^"]+"><svg[\s\S]*?<\/svg><\/span><span>([0-9a-f ]+)<\/span><\/span><\/div>/.exec(html);
-  check(!!signed && signed[1] === grouped && /data-join="seen"/.test(html) && /data-join="forget"/.test(html)
-    && leadsOf(afterPage) === JSON.stringify([{ team: TEAM, print: printOf(LEAD.public), admitted: true, seen: true }])
+  /* No key step: an admitted desk's page holds no key, no groups and no answer to press. */
+  check(html === "" && !/e-join-key|e-ksig|data-join="seen"|data-join="forget"|It matches|It does not match/.test(html) && html.indexOf(grouped) < 0
+    && leadsOf(afterPage) === JSON.stringify([{ team: TEAM, print: printOf(LEAD.public), admitted: true }])
     && JSON.stringify(TJ.teamLeads()) === JSON.stringify(afterPage.leads),
-    "15aa the page shows the shell's key in four groups of four after Studio's sign, with the two answers, and the agent's \"it matches\" reaches"
-    + " the shell as seen: " + grouped);
+    "15aa an admitted desk's page shows no key step: nothing of the key in four groups, no It matches and no It does not match (MOVED: the page showed the"
+    + " shell's key in four groups of four after Studio's sign, with the two answers, and the agent's it matches reached the shell as seen): [" + html.slice(0, 80) + "]");
 
   /* RETIRED, P2 (no check code is made, typed or kept): 15aw, "a forged invitation, its own code right for its own secret and key and its print opening like the real lead's, fails against the real lead's code at the confirm and at yes, and so does the print's first group; THE CONTROL, the real invitation with that code, is taken", and 15ax, "the check code is written nowhere: not in the share, not in the desk's file or its envelope, not in the log, not in the yes reply, across a read, a yes and a restart". The shell makes no code (tests/folder-removed-sweep.mjs holds that the shell and the page name none), so there is none to forge or to leave written. */
 
@@ -1477,7 +1462,7 @@ try {
     const lang = l => SJ.lsSet("eUiLang", l);
     const langWas = SJ.lsGet("eUiLang");
     const known = newTeam();
-    const row = seen => ({ team: known, print: "ab".repeat(32), admitted: true, seen, lead: "Lena Lead", name: "North quay", folder: "", removed: false, policy: false });
+    const row = () => ({ team: known, print: "ab".repeat(32), admitted: true, lead: "Lena Lead", name: "North quay", folder: "", removed: false, policy: false });
     const was = { createElement: document.createElement, body: document.body };
     const gWas = {};
     for (const k of ["innerWidth", "innerHeight", "addEventListener", "removeEventListener"]) gWas[k] = globalThis[k];
@@ -1490,11 +1475,11 @@ try {
       Object.assign(globalThis, { innerWidth: 1280, innerHeight: 800, addEventListener: noop, removeEventListener: noop });
       /* The link, on the empty desk, of a team this desk knows by name; then a lead with no name. */
       lang("en");
-      M.joinTook({ leads: [row(true)], offer: { link: true, lead: "Lena Lead", team: known, relay: "relay.test" } });
+      M.joinTook({ leads: [row()], offer: { link: true, lead: "Lena Lead", team: known, relay: "relay.test" } });
       const en = M.teamJoinEmptyHtml(); lang("pl"); const pl = M.teamJoinEmptyHtml(); lang("en");
       r.link = h3(en) === "Join North quay?" && h3(pl) === "Dołączyć do zespołu North quay?" && en.indexOf(known) < 0 && pl.indexOf(known) < 0
-        && before(en, "Lena Lead invites this account.") && before(en, "through relay.test") && before(en, "What Lena Lead will see") && SEE_EN.every(s => before(en, s))
-        && before(pl, "Lena Lead zaprasza to konto.") && before(pl, "przez relay.test") && before(pl, "Co zobaczy lider zespołu") && en.indexOf(escJ(SENT_EN)) < 0
+        && before(en, "Lena Lead invites this account.") && en.indexOf("relay.test") < 0 && before(en, "What Lena Lead will see") && SEE_EN.every(s => before(en, s))
+        && before(pl, "Lena Lead zaprasza to konto.") && pl.indexOf("relay.test") < 0 && before(pl, "Co zobaczy lider zespołu") && en.indexOf(escJ(SENT_EN)) < 0
         && /<button type="button" class="jx-more" aria-expanded="false" aria-controls="(ejFull\d+)">[\s\S]*?id="\1" role="region"[^>]*hidden>/.test(en)
         && actsOf(en) === "back,invite*" && en.indexOf('data-join="hide"') < 0;
       await pressIn("back");
@@ -1531,15 +1516,24 @@ try {
       await pressIn("back");
       r.cancel = h3(idName) === "Join this team?" && idName.indexOf("t-0123456789abcdef") < 0 && idName.indexOf("Open until") < 0 && cancels.length === 1
         && joins.join() === "2" && letGo(M.inviteHeld()) && !asked.some(x => x.indexOf("link-no") === 0);
-      /* The key step, in the bubble where a catalog is open: the team by name, whom to ask, and no Hide. */
+      /* No key step: an admitted lead is shown no bubble and no card, where a catalog is open and on the empty desk, in both languages. The confirm
+         of a link, in the bubble where a catalog is open, has Cancel and the primary Join and no Hide. */
       AS.setCards([{ id: "c-jx" }]);
-      M.joinTook({ leads: [row(false)] });
-      const top = bubs[bubs.length - 1], kh = top ? String(top.innerHTML) : "";
-      AS.setCards([]);
+      const shownBefore = bubs.length;
+      M.joinTook({ leads: [row()] });
       lang("pl"); const kp = M.teamJoinEmptyHtml(); lang("en");
-      r.key = kh.indexOf("You are on North quay") >= 0 && kh.indexOf("Ask Lena Lead to read you the signing key from their Studio, under Settings. If it matches this one, every edition from now on is known to come from Lena Lead.") >= 0
-        && kh.indexOf('data-join="hide"') < 0 && actsOf(kh) === "seen*,forget"
-        && kp.indexOf("To stanowisko jest w zespole North quay") >= 0 && kp.indexOf("Można poprosić lidera zespołu (Lena Lead) o odczytanie klucza podpisu") >= 0;
+      const noStep = bubs.length === shownBefore && M.teamJoinEmptyHtml() === "" && kp === "" && !M.teamJoinShown();
+      M.joinTook({ leads: [], offer: { link: true, lead: "Lena Lead", team: known, relay: "relay.test" } });
+      const top = bubs[bubs.length - 1], kh = top ? String(top.innerHTML) : "";
+      await pressIn("back");
+      /* A refusal in the bubble, where Cancel is the way out, offers no Hide either (plant:confirm-no-hide). */
+      M.joinTook({ leads: [], linkRefusal: { en: "This link cannot be used.", pl: "Tego odnośnika nie można użyć." } });
+      const ref = bubs[bubs.length - 1], rh = ref && ref !== top ? String(ref.innerHTML) : "";
+      AS.setCards([]);
+      r.keyNote = JSON.stringify({ noStep, joinTitle: kh.indexOf("Join this team?") >= 0, acts: actsOf(kh), hide: kh.indexOf('data-join="hide"') >= 0, refusal: rh.indexOf("This link cannot be used.") >= 0, refusalActs: actsOf(rh), refusalHide: rh.indexOf('data-join="hide"') >= 0 });
+      r.key = noStep && kh.indexOf("Join this team?") >= 0 && actsOf(kh) === "back,invite*" && kh.indexOf('data-join="hide"') < 0
+        && rh.indexOf("This link cannot be used.") >= 0 && rh.indexOf('data-join="hide"') < 0;
+      await pressIn("back");
       M.joinTook({ leads: [] });
     } finally {
       AS.setCards([]);
@@ -1560,12 +1554,12 @@ try {
     + jxNow.email + ", cancel " + jxNow.cancel);
   /* MOVED: jxc3 held "a Join made from that confirm owes its team the told stamp, sent once the shell names the team, so the told notice does not follow it; a team owed none is not stamped unasked". Nobody is told: a Join owes nothing and sends no content-said. */
   check(jxNow.told === true, "jxc3 a Join made from that confirm owes its team nothing and sends no content-said, however the shell then names the team: " + jxNow.toldNote);
-  check(jxNow.key === true, "jxc4 the key step names the team, asks the member to have the lead, by name, read the key from their Studio's Settings, "
-    + "and has It matches as its primary and no Hide; EN and PL: " + jxNow.key);
+  check(jxNow.key === true, "jxc4 an admitted lead is shown no key step, in the bubble or on the empty desk, EN and PL, and the link's confirm in the bubble has Cancel and the primary Join and no Hide, nor has a refusal there "
+    + "(MOVED: the key step named the team, asked the member to have the lead, by name, read the key from their Studio's Settings, and had It matches as its primary and no Hide): " + jxNow.key + " " + jxNow.keyNote);
   if (PLANTS_OFF) skip("jxc5 lifting each deciding line of the confirm alone turns jxc1 to jxc4 red");
   else {
     const at = path.join(ROOT, "src", "modules", "team-join.js"), before = fs.readFileSync(at);
-    const LIFT = { "plant:email-confirm-first": "email", "plant:confirm-no-hide": "key", "plant:key-ask-lead": "key" };
+    const LIFT = { "plant:email-confirm-first": "email", "plant:confirm-no-hide": "key" };
     const notes = [];
     let turned = true;
     for (const tag of Object.keys(LIFT)) {
@@ -1944,12 +1938,12 @@ try {
   const sayingEnded = cards.endedEn.indexOf(escPage(COPY.endedEn)) >= 0 && cards.endedPl.indexOf(COPY.endedPl) >= 0
     && cards.endedEn.indexOf(escPage(COPY.usedEn)) < 0 && cards.endedPl.indexOf(COPY.usedPl) < 0;
   const offered = Object.values(cards).every(h => h.indexOf('data-join="cancel"') >= 0 && h.indexOf('data-join="load"') >= 0
-    && h.indexOf("e-join-code") < 0 && h.indexOf(RELAY_TEAM) >= 0 && h.indexOf("relay.test") >= 0 && h.indexOf("Waiting for the team") < 0);
+    && h.indexOf("e-join-code") < 0 && h.indexOf(RELAY_TEAM) >= 0 && h.indexOf("relay.test") < 0 && h.indexOf("Waiting for the team") < 0);
   await press("cancel");
   const cleared = !TJ.teamJoinShown();
   if (langWas == null) ST.lsDel("eUiLang"); else ST.lsSet("eUiLang", langWas);
   check(!!tookFn && sayingUsed && sayingEnded && offered && cleared,
-    "15ck a relay invitation answered already used, or expired, is said on the join's card in English and in Polish, naming the team and the relay,"
+    "15ck a relay invitation answered already used, or expired, is said on the join's card in English and in Polish, naming the team and not the relay (MOVED: and the relay),"
     + " with Cancel the request and Load another catalog file, and Cancel the request clears it: used " + (sayingUsed ? "said" : "not said")
     + ", expired " + (sayingEnded ? "said" : "not said") + ", acts " + (offered ? "offered" : "missing") + ", card " + (cleared ? "cleared" : "still there"));
 
@@ -2013,11 +2007,11 @@ try {
   const turnedHtml = await bothLang(await doorDesk("door-turned-card", "turned"));
   const doorRemovedHtml = await bothLang(await doorDesk("door-removed-card", "removed"));
   const turnedSaid = [turnedHtml, doorRemovedHtml].every(h => cardSaid(h, TURNED_EN, TURNED_PL)
-    && h.en.indexOf('data-join="cancel"') >= 0 && h.en.indexOf('data-join="load"') >= 0 && h.en.indexOf("relay.test") >= 0
+    && h.en.indexOf('data-join="cancel"') >= 0 && h.en.indexOf('data-join="load"') >= 0 && h.en.indexOf("relay.test") < 0
     && h.en.indexOf(escPage(REMOVED_EN)) < 0 && h.en.indexOf(escPage(COPY.waitEn)) < 0 && h.en.indexOf("invitation was made") < 0);
   if (langWas == null) ST.lsDel("eUiLang"); else ST.lsSet("eUiLang", langWas);
   check(turnedSaid,
-    "15fa a join at the team's standing door the relay or the lead turned away, or refused as removed, says the team did not let this computer in and its lead can send an invitation, in English and in Polish, from the shell's own state, with Cancel the request and Load another catalog: "
+    "15fa a join at the team's standing door the relay or the lead turned away, or refused as removed, says the team did not let this computer in and its lead can send an invitation, in English and in Polish, from the shell's own state, with Cancel the request and Load another catalog, and no relay host (MOVED: the host shown): "
     + (turnedSaid ? "said" : "not said: " + JSON.stringify(turnedHtml.en.replace(/<svg[\s\S]*?<\/svg>/g, "").slice(0, 240))));
   /* A join at a team's door being withdrawn is titled by that act in the copywriter's words, read-only relay or not, its line the
      withdrawal's as an invitation's; the invitation's own card keeps its lead's team (15cp). */
@@ -2407,30 +2401,7 @@ try {
     "15dd a desk with a relay request waiting presses Leave this team, staged from the state the real forgetLead leaves, and can join a team afterwards, its request withdrawn: can join "
     + leaveCanJoin + ", withdrawn " + leaveWithdrawn);
 
-  const matchWaitYard = folder("h35-match-wait-own");
-  const matchWaitDesk = await deskWith("h35-match-waiting", matchWaitYard, {
-    teamJoin: {
-      team: relayTeam, file: "", nonce: relayHex.h64, commit: relayHex.h64, asked: 1, held: 0, name: "Nia",
-      invite: {
-        id: relayHex.id, proof: relayHex.h64,
-        lead: { keyId: LEAD.keyId, public: LEAD.public, name: "Lamp lead" },
-        relay: { rt: relayHex.h32, url: "https://relay.test/relay/v1", inv: relayHex.h32, token: sealText("token"), seal: sealText("seal"), wrapped: [1] }
-      }
-    },
-    teamPins: { [relayTeam]: { keyId: LEAD.keyId, public: LEAD.public } },
-    teamShown: { [relayTeam]: { lead: "Lamp lead", folder: matchWaitYard } },
-    teamKeys: { [relayTeam]: { 1: keptKey } },
-    teamSeen: [relayTeam]
-  });
-  await matchWaitDesk.join("forget", relayTeam);
-  await pageOn(matchWaitDesk);
-  const matchCanJoin = TJ.teamCanJoin();
-  const matchEnv = matchWaitDesk.envelope();
-  const matchWithdrawn = !!(matchEnv.teamJoin && matchEnv.teamJoin.invite && matchEnv.teamJoin.invite.relay
-    && (matchEnv.teamJoin.invite.relay.withdrawing === true || matchEnv.teamJoin.invite.relay.withdrawn === true));
-  check(matchCanJoin && matchWithdrawn,
-    "15de a desk with a relay request waiting meets the shell's legacy forget op (a bar held from before the leave route), staged from the state the real forgetLead leaves, and can join a team afterwards, its request withdrawn: can join "
-    + matchCanJoin + ", withdrawn " + matchWithdrawn);
+  /* RETIRED, the key step's removal: 15de, "a desk with a relay request waiting meets the shell's legacy forget op (a bar held from before the leave route), staged from the state the real forgetLead leaves, and can join a team afterwards, its request withdrawn". The op is gone, and 15dd holds the same act under its one name. */
 
   /* Hold 2: relay link's confirm card shows disclosure and left heading for a desk that left */
   const leftDesk15df = await deskWith("h35-left-15df", folder("left-15df-own"), {
@@ -2660,7 +2631,7 @@ try {
       }
     }
   }), "utf8");
-  await matchStandDesk.join("forget", relayTeam);
+  await matchStandDesk.join("leave", relayTeam);
   for (let i = 0; i < 1500; i++) {
     const e = matchStandDesk.envelope();
     if (e.teamJoin && e.teamJoin.invite && e.teamJoin.invite.relay && e.teamJoin.invite.relay.withdrawn === true) break;
@@ -2717,38 +2688,7 @@ try {
     "15dk after Leave this team, the card says what is true across withdrawing, read-only and landed states, with Load another catalog file and no Join a team (board 1017): "
     + (leaveCardsOk ? "all 3 states said" : "mismatched"));
 
-  // 15dl: after It does not match, cards say what is true across withdrawing, read-only and landed, buttons work
-  const matchCauseEn = "The key shown did not match the team leader's, so this desk does not trust it and keeps nothing the invitation gave it.";
-  const matchCausePl = "Pokazany klucz nie zgadzał się z kluczem lidera zespołu, więc to stanowisko mu nie ufa i nie ma już niczego, co dało mu zaproszenie.";
-
-  const s4En = [matchCauseEn, statusWithdrawingEn, forwardEn].join(" ");
-  const s4Pl = [matchCausePl, statusWithdrawingPl, forwardPl].join(" ");
-  const s5En = [matchCauseEn, statusReadonlyEn, forwardEn].join(" ");
-  const s5Pl = [matchCausePl, statusReadonlyPl, forwardPl].join(" ");
-  const s6En = [matchCauseEn, statusLandedEn, forwardEn].join(" ");
-  const s6Pl = [matchCausePl, statusLandedPl, forwardPl].join(" ");
-
-  const deskS4 = await relayDesk("e2-match-s4", { withdrawing: true }, { teamBarred: [relayTeam], teamPins: {}, teamShown: {} });
-  const htmlS4 = await bothLang(deskS4);
-  await pageOn(deskS4);
-  const canJoinS4 = TJ.teamCanJoin();
-
-  const deskS5 = await relayDesk("e2-match-s5", { withdrawing: true, readonly: true }, { teamBarred: [relayTeam], teamPins: {}, teamShown: {} });
-  const htmlS5 = await bothLang(deskS5);
-  await pageOn(deskS5);
-  const canJoinS5 = TJ.teamCanJoin();
-
-  const deskS6 = await relayDesk("e2-match-s6", { withdrawn: true }, { teamBarred: [relayTeam], teamPins: {}, teamShown: {} });
-  const htmlS6 = await bothLang(deskS6);
-  await pageOn(deskS6);
-  const canJoinS6 = TJ.teamCanJoin();
-
-  const matchCardsOk = cardSaid(htmlS4, s4En, s4Pl) && buttonsWork(htmlS4.en) && canJoinS4
-    && cardSaid(htmlS5, s5En, s5Pl) && buttonsWork(htmlS5.en) && canJoinS5
-    && cardSaid(htmlS6, s6En, s6Pl) && buttonsWork(htmlS6.en) && canJoinS6;
-  check(matchCardsOk,
-    "15dl after It does not match, the card says what is true across withdrawing, read-only and landed states, with Load another catalog file and no Join a team (board 1017): "
-    + (matchCardsOk ? "all 3 states said" : "mismatched"));
+  /* RETIRED, the key step's removal: 15dl, "after It does not match, the card says what is true across withdrawing, read-only and landed states, with Load another catalog file and no Join a team (board 1017)". The doubted state existed only for a team barred with no leave kept, which only It does not match made. */
 
   // 15do: after Leave or It does not match, a withdrawal the relay refused because it no longer holds the request (a sweep, or
   // past its keep) is said as that, never as withdrawn (the test architect's E5 on leave-while-waiting; Claudette's words, 21:11)
@@ -2758,17 +2698,12 @@ try {
   const htmlU1 = await bothLang(deskU1);
   await pageOn(deskU1);
   const canJoinU1 = TJ.teamCanJoin();
-  const deskU2 = await relayDesk("e5-match-unkept", { unkept: true }, { teamBarred: [relayTeam], teamPins: {}, teamShown: {} });
-  const htmlU2 = await bothLang(deskU2);
-  await pageOn(deskU2);
-  const canJoinU2 = TJ.teamCanJoin();
   const u1 = cardSaid(htmlU1, [leaveCauseEn, statusUnkeptEn, forwardEn].join(" "), [leaveCausePl, statusUnkeptPl, forwardPl].join(" "));
-  const u2 = cardSaid(htmlU2, [matchCauseEn, statusUnkeptEn, forwardEn].join(" "), [matchCausePl, statusUnkeptPl, forwardPl].join(" "));
-  const notLanded = htmlU1.en.indexOf(escPage(statusLandedEn)) < 0 && htmlU2.en.indexOf(escPage(statusLandedEn)) < 0;
-  const unkeptOk = u1 && u2 && notLanded && buttonsWork(htmlU1.en) && buttonsWork(htmlU2.en) && canJoinU1 && canJoinU2;
+  const notLanded = htmlU1.en.indexOf(escPage(statusLandedEn)) < 0;
+  const unkeptOk = u1 && notLanded && buttonsWork(htmlU1.en) && canJoinU1;
   check(unkeptOk,
-    "15do after Leave or It does not match, a withdrawal the relay could not take, because it no longer holds the request, is said so and not as withdrawn: "
-    + "leave " + u1 + ", match " + u2 + ", not landed " + notLanded + ", can join " + (canJoinU1 && canJoinU2));
+    "15do after Leave this team, a withdrawal the relay could not take, because it no longer holds the request, is said so and not as withdrawn (MOVED: after Leave or It does not match): "
+    + "leave " + u1 + ", not landed " + notLanded + ", can join " + canJoinU1);
 
   // 15dm: while withdrawing after a forget or a leave, nothing that arrives is kept
   let arrivalChannelOpts = null;
@@ -2791,7 +2726,7 @@ try {
     teamKeys: { [relayTeam]: { 1: keptKey } },
     teamSeen: [relayTeam]
   }, null, { relayChannel: arrivalRelayStand });
-  await arrivalDesk.join("forget", relayTeam);
+  await arrivalDesk.join("leave", relayTeam);
   arrivalDesk.api.relayRun();
   const arrivalEnvBefore = arrivalDesk.envelope();
   const wrapDeleted = !(arrivalEnvBefore.teamJoin && arrivalEnvBefore.teamJoin.invite && arrivalEnvBefore.teamJoin.invite.relay && arrivalEnvBefore.teamJoin.invite.relay.wrap);
@@ -2866,7 +2801,7 @@ try {
   fs.writeFileSync(path.join(mirrorDir, mirrorSpentRt + ".json"), JSON.stringify({
     kind: "etiuda-relay-channel", v: 1, seq: 1, tokenUsedIds: { [mirrorSpentInv]: true }
   }), "utf8");
-  await mirrorSpentDesk.join("forget", relayTeam);
+  await mirrorSpentDesk.join("leave", relayTeam);
   const mirrorSpentEnv = mirrorSpentDesk.envelope();
   const mirrorSpentWithdrawn = !!(mirrorSpentEnv.teamJoin && mirrorSpentEnv.teamJoin.invite
     && mirrorSpentEnv.teamJoin.invite.relay && mirrorSpentEnv.teamJoin.invite.relay.withdrawing === true);
@@ -2904,7 +2839,7 @@ try {
       fs.writeFileSync(path.join(ud, "desk.json"), JSON.stringify(doc), "utf8");
       const planted = loadDesk(ud, lines.join("\n"));
       await planted.ask("etiuda:branch-identity", true);
-      await planted.join("forget", relayTeam);
+      await planted.join("leave", relayTeam);
       const penv = planted.envelope();
       turned = !penv.teamJoin;
       detail = turned ? "teamJoin was absent (not withdrawn)" : "teamJoin was still withdrawn";
@@ -3241,8 +3176,7 @@ try {
       /* The next view, as the mirror's watch sends one; the key the wrap gave is compared first, as at admission. */
       M.wireTeamJoin();
       await sleep(30);
-      const compared = M.teamJoinEmptyHtml().indexOf("You are on the team") >= 0;
-      await pressOn(M, "seen");
+      const compared = M.teamJoinEmptyHtml().indexOf("You are on the team") < 0;
       return { keyed: !!box.opts, before, beforePl, loadsBefore, loads: loads.slice(), compared, after: M.teamJoinEmptyHtml() };
     } finally {
       HK.hooks.loadCatalogFromFolder = loadWas;
@@ -3257,7 +3191,7 @@ try {
     && wrapped.beforePl.indexOf(WAIT_PL) >= 0 && wrapped.loadsBefore.length === 0
     && JSON.stringify(wrapped.loads) === JSON.stringify(["board.ec"]) && wrapped.compared && wrapped.after.indexOf(escPage(OPEN_EN)) >= 0,
     "987e a relay desk waiting on its invitation says what it waits for, in English and in Polish, and once the wrap gives it the key the team's"
-    + " catalog opens on the empty desk with nothing pressed, the catalogs said open only then: " + wrapSaid(wrapped));
+    + " catalog opens on the empty desk with nothing pressed, the catalogs said open only then, and no key step shown (MOVED: the key compared first, and pressed It matches): " + wrapSaid(wrapped));
   /* 987r: with an older edition of the team's catalog in the mirror under a name listed first, the shell names the newest (the
      test architect's C1 to the desk pilot: relayOpenFile took the first it found). */
   const olderA1 = JSON.stringify(sign(Object.assign(JSON.parse(A1), { rev: 0 }), lead.privateKey, LEAD.keyId));
@@ -3324,56 +3258,7 @@ try {
       + (s ? wrapSaid(s) : "plant line absent") + ", tree " + (said.same ? "untouched" : "changed"));
   }
 
-  /* F8: "It does not match" asks once, saying what it does, and the first press forgets nothing: the shell hears "leave", the
-     route Settings' Leave this team takes, only from the confirmation's own press. The copywriter's words of 01:27. */
-  const DOUBT = { title: "Leave this team on this desk?", titlePl: "Opuścić ten zespół na tym stanowisku?",
-    body: "If the key the team leader sees does not match this one, this desk forgets the team leader and every key kept under it, so nothing new from this team reaches it. The catalog in use stays. Joining again takes a new invitation, which shows the team leader's key to compare once more.",
-    bodyPl: "Jeśli klucz widoczny u lidera zespołu nie zgadza się z tym, stanowisko zapomni lidera zespołu i wszystkie klucze przechowywane pod nim, więc nic nowego od tego zespołu już tu nie dotrze. Używany katalog zostaje. Ponowne dołączenie wymaga nowego zaproszenia, które znów pokaże klucz lidera zespołu do porównania." };
-  async function doubtScene(M) {
-    const ops = [];
-    let leads = [{ team: TEAM, print: "abcdabcdabcdabcd", admitted: true, seen: false }];
-    window.E_HOST = { onTeamJoin: noop, teamJoin: op => { ops.push(op); if (op === "leave" || op === "forget") leads = [];
-      return Promise.resolve({ sealed: null, join: null, leads: leads.slice() }); } };
-    const gone = () => ops.filter(o => o === "leave" || o === "forget").length;
-    AS.setCards([]);
-    ST.lsSet("eUiLang", "en");
-    try {
-      M.wireTeamJoin();
-      await sleep(30);
-      const key = M.teamJoinEmptyHtml();
-      await pressOn(M, "forget");
-      const firstForgets = gone();
-      const asked = M.teamJoinEmptyHtml();
-      ST.lsSet("eUiLang", "pl");
-      const askedPl = M.teamJoinEmptyHtml();
-      ST.lsSet("eUiLang", "en");
-      await pressOn(M, "keep");
-      const back = M.teamJoinEmptyHtml();
-      await pressOn(M, "forget");
-      await pressOn(M, "forget");
-      return { key, firstForgets, asked, askedPl, back, forgets: gone(), leaves: ops.filter(o => o === "leave").length };
-    } finally {
-      if (langWas == null) ST.lsDel("eUiLang"); else ST.lsSet("eUiLang", langWas);
-    }
-  }
-  const doubted = await doubtScene(TJ);
-  const doubtAsks = doubted.asked.indexOf(escPage(DOUBT.title)) >= 0 && doubted.asked.indexOf(escPage(DOUBT.body)) >= 0
-    && doubted.asked.indexOf("abcd abcd abcd abcd") >= 0 && /class="btn danger" data-join="forget">Leave this team</.test(doubted.asked)
-    && /data-join="keep">Cancel</.test(doubted.asked) && doubted.asked.indexOf("You are on the team") < 0
-    && doubted.askedPl.indexOf(DOUBT.titlePl) >= 0 && doubted.askedPl.indexOf(DOUBT.bodyPl) >= 0
-    && doubted.askedPl.indexOf(">Opuść ten zespół<") >= 0 && doubted.askedPl.indexOf(">Anuluj<") >= 0;
-  check(doubted.key.indexOf("You are on the team") >= 0 && doubted.firstForgets === 0 && doubtAsks
-    && doubted.back.indexOf("You are on the team") >= 0 && doubted.forgets === 1 && doubted.leaves === 1,
-    "987j It does not match asks once, in English and in Polish, saying what leaving the team does, and the first press forgets nothing; Cancel goes back"
-    + " to the key, and only the confirmation's Leave this team reaches the shell, as a leave: first press " + doubted.firstForgets + " forget(s), asked "
-    + doubtAsks + ", back " + (doubted.back.indexOf("You are on the team") >= 0) + ", in all " + doubted.forgets + ", of them leaves " + doubted.leaves);
-  if (PLANTS_OFF) skip("987k lifting plant:doubt-asks forgets at the first press");
-  else {
-    const asks = await plantedModule("team-join.js", "plant:doubt-asks");
-    const d = asks.mod ? await doubtScene(asks.mod) : null;
-    check(!!d && d.firstForgets === 1 && asks.same, "987k lifting plant:doubt-asks forgets the team's keys at the first press (FAIL 987j): "
-      + (d ? d.firstForgets + " forget(s) at the first press" : "plant line absent") + ", tree " + (asks.same ? "untouched" : "changed"));
-  }
+  /* RETIRED, the key step's removal: 987j, "It does not match asks once, in English and in Polish, saying what leaving the team does, and the first press forgets nothing; Cancel goes back to the key, and only the confirmation's Leave this team reaches the shell, as a leave", and 987k, "lifting plant:doubt-asks forgets the team's keys at the first press (FAIL 987j)". Leave this team is Settings' one press, with its Undo (tests/desk-small-findings.mjs holds it). */
   AS.setCards([]);
 
   /* Join a team in Settings, the Library and the Menu, on a desk that already has a catalog and has seen its lead. */
@@ -3684,7 +3569,7 @@ try {
 
   await legTry("15bn", async () => {
     const l = leadIn(inL), again = leadIn(await loadDesk(Dl.ud).join("state"));
-    const want = JSON.stringify({ team: TEAM, print: printOf(LEAD.public), admitted: true, seen: false, lead: "Lamp lead",
+    const want = JSON.stringify({ team: TEAM, print: printOf(LEAD.public), admitted: true, lead: "Lamp lead",
       folder: relayMirrorOf(Dl.ud, TEAM), removed: false, policy: false, relay: "etiuda.dev" });
     /* 15bn, moved: it also asked `inL.joined`, the finish of the folder join the desk made (the view's one-time notice); the desk is joined by an invitation. */
     check(!!tookL && !!tookL.join && JSON.stringify(l) === want && JSON.stringify(again) === want,
@@ -3734,13 +3619,13 @@ try {
   await legTry("15bq", async () => {
     const en = await settingsAt(Dl, "en"), pl = await settingsAt(Dl, "pl");
     const groups = printOf(LEAD.public).replace(/(.{4})(?=.)/g, "$1 ");
-    const f = { name: en.indexOf("Lamp lead&#39;s team") >= 0, relay: en.indexOf("Relay: etiuda.dev") >= 0 && en.indexOf("Folder:") < 0,
-      key: en.indexOf(groups) >= 0, leave: new RegExp('data-leave-team="' + TEAM + '"[^>]*>Leave this team<').test(en),
+    const f = { name: en.indexOf("Lamp lead&#39;s team") >= 0, relay: en.indexOf("Relay:") < 0 && en.indexOf("etiuda.dev") < 0 && en.indexOf("Folder:") < 0,
+      key: en.indexOf(groups) < 0 && en.indexOf("e-lead-key") < 0, leave: new RegExp('data-leave-team="' + TEAM + '"[^>]*>Leave this team<').test(en),
       noForget: en.indexOf("Forget this lead") < 0 && en.indexOf("data-forget-lead") < 0 && en.indexOf("Team lead&#39;s key") < 0,
       polish: pl.indexOf("Zespół osoby Lamp lead") >= 0 && />Opuść ten zespół</.test(pl) && pl.indexOf("Leave this team") < 0 };
     check(Object.keys(f).every(k => f[k]),
       /* 15bq, moved: "and the folder" (Folder: <the invited folder>); a relay team's row shows Relay: {HOST} and never the folder (15dp). */
-      "15bq Settings shows the team by the lead's name and the relay, the key beside them, with Leave this team and no Forget"
+      "15bq Settings shows the team by the lead's name, with neither the relay nor the key beside it (MOVED: the relay and the key beside them), with Leave this team and no Forget"
       + " this lead, in English and in Polish: " + JSON.stringify(f));
   });
 
@@ -3754,10 +3639,10 @@ try {
   await legTry("15dp", async () => {
     const relaySetEn = await settingsAt(relaySettingsDesk, "en");
     const relaySetPl = await settingsAt(relaySettingsDesk, "pl");
-    const relayHasHost = relaySetEn.indexOf("Relay: relay.test") >= 0 && relaySetPl.indexOf("Przekaźnik: relay.test") >= 0;
+    const relayHasHost = relaySetEn.indexOf("relay.test") < 0 && relaySetPl.indexOf("relay.test") < 0;
     const relayNoMirror = relaySetEn.indexOf("Folder:") < 0 && relaySetEn.indexOf(relayHex.h32) < 0;
     check(relayHasHost && relayNoMirror,
-      "15dp Settings shows a relay team's row with Relay: {HOST}, in English and in Polish, never the mirror's folder: host "
+      "15dp Settings shows a relay team's row with neither the relay host nor the mirror's folder, in English and in Polish (MOVED: with Relay: {HOST}): no host "
       + relayHasHost + ", no mirror " + relayNoMirror);
   });
 
@@ -3766,8 +3651,8 @@ try {
     const relayLibPl = await libraryAt(relaySettingsDesk, "pl");
     /* MOVED: the host stands once, in the Relay row of On this computer. Was: also in the Catalog & data title line as "Relay: relay.test" and
        "Przekaźnik: relay.test". */
-    const relayHasHost = relayLibEn.indexOf("Relay<small><code>relay.test</code>") >= 0 && relayLibPl.indexOf("Przekaźnik<small><code>relay.test</code>") >= 0
-      && relayLibEn.split("relay.test").length === 2;
+    const relayHasHost = relayLibEn.indexOf("relay.test") < 0 && relayLibPl.indexOf("relay.test") < 0
+      && relayLibEn.indexOf('data-row="relay"') < 0 && relayLibPl.indexOf('data-row="relay"') < 0;
     const relayNoChange = relayLibEn.indexOf('id="mgCatFolder"') < 0 && relayLibEn.indexOf("Change folder") < 0;
     const relayNoMirror = relayLibEn.indexOf(relayHex.h32) < 0 && relayLibEn.indexOf("open-folder") < 0;
     /* MOVED, P4 (no folder is read as a team): the check also said "while a folder team stays unchanged" (the Library of Dl, then a folder team's desk, showing its
@@ -3802,13 +3687,13 @@ try {
     });
     const twoRelayLibEn = await libraryAt(twoRelayDesk, "en");
     const twoRelayLibPl = await libraryAt(twoRelayDesk, "pl");
-    const twoRelayHasHost = twoRelayLibEn.indexOf("Relay<small><code>relay-two.test</code>") >= 0 && twoRelayLibPl.indexOf("Przekaźnik<small><code>relay-two.test</code>") >= 0
-      && twoRelayLibEn.split("relay-two.test").length === 2;
+    const twoRelayHasHost = twoRelayLibEn.indexOf("relay-two.test") < 0 && twoRelayLibPl.indexOf("relay-two.test") < 0
+      && twoRelayLibEn.indexOf('data-row="relay"') < 0 && twoRelayLibPl.indexOf('data-row="relay"') < 0;
     const twoRelayNoChange = twoRelayLibEn.indexOf('id="mgCatFolder"') < 0 && twoRelayLibEn.indexOf("Change folder") < 0;
     const twoRelayNoMirror = twoRelayLibEn.indexOf("open-folder") < 0;
     const twoRelaySees = twoRelayHasHost && twoRelayNoChange && twoRelayNoMirror;
     check(relayHasHost && relayNoChange && relayNoMirror && noneSees && twoRelaySees,
-      "15du the Library shows the relay host and offers no Change folder on a relay team, in English and in Polish, and a relay desk that opens a catalog of no team sees that folder and Change folder, and a two-relay-team desk opening the second sees that relay host: host "
+      "15du the Library shows no relay host and no folder row and offers no Change folder on a relay team, in English and in Polish (MOVED: it showed the relay host), and a relay desk that opens a catalog of no team sees that folder and Change folder, and a two-relay-team desk opening the second shows no relay host: no host "
       + relayHasHost + ", no change " + relayNoChange + ", no mirror " + relayNoMirror
       + ", none " + noneSees + ", second relay " + twoRelaySees);
   });

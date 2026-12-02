@@ -1358,6 +1358,72 @@
     "Day {N} of 14. The request to join waits for the team's lead, and Etiuda works meanwhile.",
     "Day {N} of 14. The request to join waits for the team leader, and Etiuda works meanwhile."
    ]
+  },
+  {
+   "batch": "key-step-out",
+   "en": [
+    "Teams and keys",
+    "Teams"
+   ],
+   "pl": [
+    "Zespoły i klucze",
+    "Zespoły"
+   ]
+  },
+  {
+   "batch": "key-step-out",
+   "en": [
+    "Catalog files in {FOLDER} appear here: load one from anywhere else, or put it in the folder.",
+    "Catalog files in {FOLDER} appear here."
+   ],
+   "pl": [
+    "Tu pojawią się pliki katalogów z {FOLDER}: można wczytać plik z innego miejsca albo umieścić go w tym folderze.",
+    "Tu pojawiają się pliki katalogów z folderu {FOLDER}."
+   ]
+  },
+  {
+   "batch": "key-step-out",
+   "en": [
+    "Signed by {DESK}, key {KEY}. Only that teammate can change this file; anyone with the folder can read it.",
+    "Signed by {DESK}. Only that team member can change this file."
+   ],
+   "pl": [
+    "Podpis: {DESK}, klucz {KEY}. Zmienić ten plik może tylko ten członek zespołu, a przeczytać każdy z dostępem do folderu.",
+    "Podpis: {DESK}. Ten plik może zmienić tylko ten członek zespołu."
+   ]
+  },
+  {
+   "batch": "key-step-out",
+   "en": [
+    "This file is signed with the key {KEY}, which is not the team leader's.",
+    "This file is not signed by the team leader."
+   ],
+   "pl": [
+    "Ten plik jest podpisany kluczem {KEY}, który nie jest kluczem lidera zespołu.",
+    "Ten plik nie jest podpisany przez lidera zespołu."
+   ]
+  },
+  {
+   "batch": "key-step-out",
+   "en": [
+    "The team's relay has stopped",
+    "The team is paused. The team leader has been notified."
+   ],
+   "pl": [
+    "Przekaźnik zespołu jest wstrzymany",
+    "Zespół jest wstrzymany. Powiadomiono lidera zespołu."
+   ]
+  },
+  {
+   "batch": "key-step-out",
+   "en": [
+    "This invitation names a team this desk already knows, but with a different team leader's key. It was not used, and nothing changed. Tell the team leader about it.",
+    "This invitation names a team this desk already knows, but from a different team leader. It was not used. Please inform the team leader."
+   ],
+   "pl": [
+    "To zaproszenie wskazuje zespół, który to stanowisko już zna, ale z innym kluczem lidera zespołu. Nie zostało użyte i nic się nie zmieniło. Proszę powiedzieć o tym liderowi zespołu.",
+    "To zaproszenie wskazuje zespół, który to stanowisko już zna, ale od innego lidera zespołu. Nie zostało użyte. Proszę powiadomić o tym lidera zespołu."
+   ]
   }
  ],
  "outside": [

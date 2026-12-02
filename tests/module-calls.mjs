@@ -6370,9 +6370,9 @@ const CARD_B = {
     });
 
     /* MOVED (what only works on a team stands greyed on a desk with none, tests/team-off.mjs): the sentence was "no AI in the section list, and no
-       section listed without a row"; it is now "no AI in the section list, and no section listed without a row but Teams and keys, which stands
+       section listed without a row"; it is now "no AI in the section list, and no section listed without a row but Teams, which stands
        greyed and opens nothing (no data-sx) while the desk has no team". The list ends "notifications,reset,about": the section called "data" is "reset" now. */
-    check("settings.js", "D3-4 no AI in the section list, and no section listed without a row but Teams and keys, greyed and opening nothing", () => {
+    check("settings.js", "D3-4 no AI in the section list, and no section listed without a row but Teams, greyed and opening nothing", () => {
       const n = SET.settingsNavHtml("general");
       const ids = [...n.matchAll(/data-sx="([^"]+)"/g)].map(m => m[1]);
       const empty = SET.settingsSections().filter(s => !/class="sx-card"><div class="(set-row|sc-list|about-in)/.test(SET.settingsPageHtml(s.id, ""))).map(s => s.id);

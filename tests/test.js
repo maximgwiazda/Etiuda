@@ -1303,7 +1303,7 @@ function keptTests() {
     world.refused = []; world.undo = null; world.said = ""; world.painted = 0;
     const own = { LAYER_KEYS: NAMES, E_NS: "e", E_KEPT_KEY: "eKeptCatalogs", pack: {}, hooks: { restartDesk() {}, flushPillState() {} },
       esc: s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"),
-      ICON_LOAD: "<i-load>", ICON_EJECT: "<i-eject>", ICON_X: "<i-x>", ICON_EXPORT: "<i-export>", ICON_SUCCESS: "<i-ok class=\"ic\">", catalogEdited: () => false, trustKeyHtml: () => "",
+      ICON_LOAD: "<i-load>", ICON_EJECT: "<i-eject>", ICON_X: "<i-x>", ICON_EXPORT: "<i-export>", ICON_SUCCESS: "<i-ok class=\"ic\">", catalogEdited: () => false, trustMarkHtml: () => "", teamLeads: () => [],
       carryCardLayer: () => new Set(), pinned: c => c, looseUnexported: () => false, newCatalogId: () => "loose-new", t: x => x,
       catalogStoreRefusal: () => "could not save", eDeskFileShown: () => "", toastRefusal: s => { world.refused.push(s); },
       offerUndo: (said, fn) => { world.said = said; world.undo = fn; }, paintCatalogList: () => { world.painted++; },
@@ -5339,11 +5339,11 @@ function shippedFlagTests() {
   const PLS = new Function("const UI_STRINGS={};\n" + langSrc.slice(plAt, plEnd + 3) + "\nreturn UI_STRINGS.pl;")();
   const rowOf = (o, tr) => {
     try {
-      return new Function("t", "esc", "trustKeyHtml", "V2_SIG_VALID", "V2_SIG_NONE", "ICON_SUCCESS",
+      return new Function("t", "esc", "trustMarkHtml", "teamLeads", "V2_SIG_VALID", "V2_SIG_NONE", "ICON_SUCCESS",
         "catalogEdited", "ICON_LOAD", "ICON_EJECT",
-        ["function ecMetaHtml(", "function ecInUseHtml(", "function ecSigHtml(", "function ecFileNameHtml(", "function ecRowHtml(", "function ecActHtml("].map(m => extractDecl(offer, m)).join("\n")
+        ["function ecMetaHtml(", "function ecInUseHtml(", "function ecLeadName(", "function ecSigHtml(", "function ecFileNameHtml(", "function ecRowHtml(", "function ecActHtml("].map(m => extractDecl(offer, m)).join("\n")
         + "\nreturn ecRowHtml;")(
-        tr, s => s, (s, id) => "<key " + s + "|" + id + ">", "valid", "none", "<svg class=\"ic\">tick</svg>", () => false, "<svg>load</svg>", "<svg>eject</svg>")(o);
+        tr, s => s, (s, team, who) => "<mark " + s + "|" + team + "|" + who + ">", () => [{ admitted: true, lead: "Ewa" }], "valid", "none", "<svg class=\"ic\">tick</svg>", () => false, "<svg>load</svg>", "<svg>eject</svg>")(o);
     } catch (e) { return "ecRowHtml did not run: " + e.message; }
   };
   const sheet = fs.readFileSync(path.join(E.ROOT, "src", "template.html"), "utf8");
@@ -5352,14 +5352,20 @@ function shippedFlagTests() {
     /\.ec-row \.ec-act \.ic\{width:var\(--ec-glyph\);height:var\(--ec-glyph\)\}/].map(re => re.test(sheet));
   eq("a Library row's glyphs, the loaded mark, the key and Load or Eject, share one size above a toolbar icon's 15px",
     [+glyph > 15, sized], [true, [true, true, true]]);
-  const keyOf = html => ((/<key ([^>]*)>/.exec(String(html)) || [])[1]) || String(html).slice(0, 120);
-  const sigWords = html => ((/<span class="ec-sigw">([^<]*)<\/span>/.exec(String(html)) || [])[1]) || "";
-  eq("a Library row's signature is a key in the whose column, carrying the state and the print of the key the list hands it, and a team row says in words whose it is", [
-    keyOf(rowOf({ name: "team.ec", mtime: 5, trust: "valid", print: "87ad0879ac3e9ff6" }, s => s)),
-    keyOf(rowOf({ name: "team.ec", loaded: true, trust: "none" }, s => s)),
-    sigWords(rowOf({ name: "team.ec", team: true, trust: "valid" }, s => s)), sigWords(rowOf({ name: "team.ec", team: true, trust: "none" }, s => s)),
-    sigWords(rowOf({ name: "mine.ec", trust: "valid" }, s => s)), sigWords(rowOf({ name: "team.ec", team: true, trust: "invalid" }, s => s))],
-    ["valid|87ad0879ac3e9ff6", "none|", "Signed by the team leader", "Not signed", "", ""]);
+  /* Every question bubble and the signature's bubble close on their text and balance its lines (a dress that sets --bub-fit to 1 and text-wrap: balance). */
+  const askRule = /\.bub-ask\{[^}]*--bub-fit:1[^}]*width:fit-content/.test(sheet), askBalance = /\.bub-ask p\{[^}]*text-wrap:balance/.test(sheet);
+  const sigRule = /\.ec-key-bub\{[^}]*--bub-fit:1;text-wrap:balance/.test(sheet);
+  const fieldRule = /\.bub-ask:has\(input,textarea,select\)\{--bub-fit:0;width:min\(340px/.test(sheet);
+  eq("the desk's question bubble and the signature's bubble are only as wide as their text needs, the description balanced, and a question bubble with a field keeps its width", [askRule, askBalance, sigRule, fieldRule], [true, true, true, true]);
+  /* The mark, and where it stands: inside the name's line, before the Sharing column, which holds none (MOVED: a key in the whose column, with words saying whose). */
+  const markOf = html => ((/<mark ([^>]*)>/.exec(String(html)) || [])[1]) || String(html).slice(0, 120);
+  const place = html => { const h = String(html), at = h.indexOf('<span class="ec-sig'), who = h.indexOf('<span class="ec-whose">'); return [at > h.indexOf('class="ec-title"') && at < who, h.slice(who).indexOf("ec-sig") < 0]; };
+  eq("a Library row's signature is a shield at the end of the name's line, carrying the state, whether the row is a team's and the team leader's name, and the Sharing column carries none", [
+    markOf(rowOf({ name: "team.ec", mtime: 5, team: true, trust: "valid" }, s => s)),
+    markOf(rowOf({ name: "team.ec", loaded: true, team: true, trust: "none" }, s => s)),
+    markOf(rowOf({ name: "mine.ec", trust: "valid" }, s => s)), markOf(rowOf({ name: "team.ec", team: true, trust: "invalid" }, s => s)),
+    place(rowOf({ name: "team.ec", team: true, trust: "valid" }, s => s))],
+    ["valid|true|Ewa", "none|true|Ewa", "valid|false|Ewa", "invalid|true|Ewa", [true, true]]);
   const acts = html => (String(html).match(/<button[^>]*>[\s\S]*?<\/button>/g) || []).map(b => {
     const at = n => ((new RegExp(" " + n + "=\"([^\"]*)\"")).exec(b) || [])[1] || "";
     return [at("aria-label"), at("title"), b.replace(/^<button[^>]*>|<\/button>$/g, "")];
