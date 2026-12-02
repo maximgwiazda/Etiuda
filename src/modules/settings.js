@@ -551,13 +551,6 @@ function generalGroups(){
     rows.push(row("closehow","desks",t("When the window closes"),
       t("In the tray, Etiuda still answers its shortcut and shows notifications."),
       seg("closehow",[{v:"stay",t:t("Stay in the tray")},{v:"quit",t:t("Quit")}], quit?"quit":"stay")));
-    if(typeof host.trayBubbleState==="function"){
-      let bubbleOn=true;
-      try{ const s=host.trayBubbleState(); bubbleOn=!(s && s.on===false); }catch(e){ bubbleOn=true; }
-      rows.push(row("firstclose","forward",t("Say so at the first close"),
-        t("Once each start, a blue bubble over the tray icon says Etiuda keeps running there. Don't show again in the bubble turns this off."),
-        onoff("firstclose", bubbleOn, "", "")));
-    }
     groups.push({head:t("Starting and closing"), rows:rows});
   }
   return groups;
@@ -1312,11 +1305,6 @@ function wirePage(box){
           const host=closeHost();
           if(host){ try{ host.setClosePolicy(quit); }catch(e){} }
           toast(quit?t("Closing the window will quit Etiuda."):t("Stay in the tray"));
-        }
-        else if(seg==="firstclose"){
-          const host=eHost();
-          if(host && typeof host.setTrayBubble==="function"){ try{ host.setTrayBubble(on); }catch(e){} }
-          toast(on?t("On"):t("Off"));
         }
         else if(seg==="notesmaster"){
           const host=eHost();
