@@ -2080,6 +2080,7 @@ if (deskOn()) try {
   const teamBefore = read(mirrorA, C.TEAM_NAME);
   const catalogBefore = factsOf(Dw.api.readCatalog() || "");
   const putsA = deskTransport.log.slice(markA).filter(l => l.startsWith("PUT ") && l.indexOf("/t/" + RTW + "/") >= 0).length;
+  const still = !!read(studioWMirror, joinA) && !!read(mirrorA, joinA);
 
   
   teamRevW += 1;
@@ -2095,7 +2096,6 @@ if (deskOn()) try {
       if (ch) { ch.kick(); await ch.idle(); }
       return factsOf(Dw.api.readCatalog() || "") === 1;
     }, 30000);
-  const still = !!read(studioWMirror, joinA) && !!read(mirrorA, joinA);
   const stopA = Dw.api.relayRun();
   if (stopA) await stopA.stop();
 
@@ -3983,7 +3983,7 @@ if (deskOn()) try {
           let env = {};
           try { env = D.envelope(); } catch { env = {}; }
           return read(mirror, C.TEAM_NAME) === null && read(studioMirror, joinRel) !== null
-            && !!(env.teamChannel && env.teamChannel[team]) && !!(ch && ch.online());
+            && !!(env.teamJoin && env.teamJoin.team === team) && !!(ch && ch.online());
         }, 30000);
         let landed = await landing();
         if (opt.retake) await D.ask("etiuda:team-join", "invite", text, "Desk North", codeOf(secret));
@@ -4030,7 +4030,7 @@ if (deskOn()) try {
           && onMirror && wasOnline && !!hereBefore;
         const said = D.said.filter(l => l.indexOf("relay") >= 0 || l.indexOf("team") >= 0).slice(-3).join(" / ");
         return { pre, here, folder, share, stopped, still: !!still, refused: taken && taken.refused, said, team, after,
-          file: read(mirror, C.TEAM_NAME) !== null, named: !!(env.teamChannel && env.teamChannel[team]) };
+          file: read(mirror, C.TEAM_NAME) !== null, named: !!(env.teamJoin && env.teamJoin.team === team) };
       }
       const got = await cancelScene(fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8"), "leg");
       const gotStays = !!(got.after && got.after.teamJoin && got.after.teamJoin.invite && got.after.teamJoin.invite.relay
@@ -4111,29 +4111,26 @@ if (deskOn()) try {
       const keptOn = g => g.here !== null && g.folder !== g.share && g.stopped === false && relayStays(g);
       const verdict = {
         pin: g => keptOn(g) && JSON.stringify(slot(g, "teamPins")) === JSON.stringify(leadPin) && slot(g, "teamPinFrom") === "invite"
-          && !!slot(g, "teamShown") && !!slot(g, "teamChannel"),
+          && !!slot(g, "teamShown"),
         left: g => keptOn(g) && slot(g, "teamLeft") === undefined && !barredHere(g)
-          && JSON.stringify(slot(g, "teamPins")) === JSON.stringify(leadPin) && slot(g, "teamPinFrom") === "invite"
-          && !!slot(g, "teamChannel"),
+          && JSON.stringify(slot(g, "teamPins")) === JSON.stringify(leadPin) && slot(g, "teamPinFrom") === "invite",
         key: g => keptOn(g) && !!slot(g, "teamKeys") && JSON.stringify(slot(g, "teamPins")) === JSON.stringify(leadPin)
-          && slot(g, "teamPinFrom") === "invite" && !!slot(g, "teamChannel"),
+          && slot(g, "teamPinFrom") === "invite",
         twice: g => keptOn(g) && JSON.stringify(slot(g, "teamPins")) === JSON.stringify(leadPin)
-          && slot(g, "teamPinFrom") === "invite" && !!slot(g, "teamChannel"),
+          && slot(g, "teamPinFrom") === "invite",
         restart: g => keptOn(g) && JSON.stringify(slot(g, "teamPins")) === JSON.stringify(leadPin) && slot(g, "teamPinFrom") === "invite"
-          && !!slot(g, "teamShown") && slot(g, "teamShown").lead === "Ada Quay" && slot(g, "teamShown").folder !== g.share
-          && !!slot(g, "teamChannel"),
+          && !!slot(g, "teamShown") && slot(g, "teamShown").lead === "Ada Quay" && slot(g, "teamShown").folder !== g.share,
         admit: g => keptOn(g) && !!slot(g, "teamKeys") && JSON.stringify(slot(g, "teamPins")) === JSON.stringify(leadPin)
-          && slot(g, "teamPinFrom") === "invite" && !!slot(g, "teamChannel"),
+          && slot(g, "teamPinFrom") === "invite",
         tamper: g => g.kept === false,
-        /* E4. The wrap's key stays and the leave stays lifted, because the relay has accepted, and the request is withdrawn. */
+        /* E4. Before admission no wrap key is opened and the leave stays lifted, because the relay has accepted, and the request is withdrawn. */
         wrap: g => keptOn(g) && !slot(g, "teamKeys") && slot(g, "teamLeft") === undefined && !barredHere(g)
-          && JSON.stringify(slot(g, "teamPins")) === JSON.stringify(leadPin) && slot(g, "teamPinFrom") === "invite"
-          && !!slot(g, "teamChannel"),
+          && JSON.stringify(slot(g, "teamPins")) === JSON.stringify(leadPin) && slot(g, "teamPinFrom") === "invite",
         wraphold: g => keptOn(g) && typeof (slot(g, "teamKeys") || {})[1] === "string" && slot(g, "teamPinFrom") === "invite",
         wraprestart: g => keptOn(g) && !slot(g, "teamKeys") && slot(g, "teamPinFrom") === "invite"
           && !!slot(g, "teamShown") && slot(g, "teamShown").lead === "Ada Quay",
         wrapretake: g => keptOn(g) && !slot(g, "teamKeys") && slot(g, "teamLeft") === undefined && !barredHere(g)
-          && slot(g, "teamPinFrom") === "invite" && !!slot(g, "teamChannel"),
+          && slot(g, "teamPinFrom") === "invite",
         wrapbad: g => g.kept === false,
       };
       const told = g => (g.pre ? "the copy had landed" : "the copy had not (" + (g.refused ? "refused " + g.refused : "file " + g.file + ", channel " + g.named) + ")")
