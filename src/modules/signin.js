@@ -5,7 +5,7 @@
 import { $ as $dom } from "./dom.js";
 /* The page draws only where there is a document: headless, every handle is none and the paint passes by. */
 const $=s=>typeof document==="undefined" ? null : $dom(s);
-import { eHost, eOpenSetAside } from "./host.js";
+import { eHost } from "./host.js";
 import { esc } from "./esc.js";
 import { t, uiLang, hugDottedGround } from "./ui-lang.js";
 import { agentName, accountName, accountAddress } from "./agent.js";
@@ -1299,20 +1299,6 @@ function syncNoticeBubble(id, headText, tailText, anchor, primary, onDismiss, ex
   hangBubble(d, anchor);
   return d;
 }
-/* THE SET-ASIDE, said once, from the account button: "start" where the desk began from this account and what was here is in the "Set aside"
-   folder, "kept" where a set-aside failed with something it could not put back, which is in that folder. Both carry the folder's button. */
-function syncAsideNotice(kind){
-  if(kind!=="start" && kind!=="kept") return;
-  const btn=$("#signinBtn");
-  if(!btn || !btn.getClientRects().length) return;
-  const text=kind==="kept" ? t("Loading your account's content did not finish. Nothing was lost. What could not be put back is in Etiuda's folder named Set aside.")
-    : t("What was on this desk before is in Etiuda's folder named Set aside.");
-  const d=syncNoticeBubble("eSyncChoiceNote", text, "", ()=>$("#signinBtn"), true, ()=>{
-    const said=document.getElementById("eSyncSaid"); if(said) hangBubble(said, ()=>$("#signinBtn"));
-  }, { label: t("Open this folder"), onClick: () => eOpenSetAside() });
-  d.dataset.choice=kind;
-  const said=document.getElementById("eSyncSaid"); if(said) hangBubble(said, d);
-}
 /* SAID ONCE, FROM THE ACCOUNT CONTROL: the set-aside where one was made, that sync is on, at the sign-in that made the person's store, or
    why it is not available. The shell hands each until the page says it was shown (storeSaid), so a second view never says it again; while
    the account panel is open, it waits for the panel to close, since both hang from the one button. */
@@ -1320,13 +1306,15 @@ function syncSay(s){
   const wantAside=s.aside==="start" || s.aside==="kept";
   const wantSay=!!s.say && !document.getElementById("eSyncSaid");
   if(!wantAside && !wantSay) return;
+  /* A set-aside is said by nothing (the owner's word): the earlier account's content goes to the dated folder under Previous account
+     quietly, and the shell is told it was handled. */
+  if(!wantSay){ const h0=eHost(); try{ if(h0 && typeof h0.storeSaid==="function") h0.storeSaid(); }catch(e){ /* the shell has gone */ } return; }
   const btn=$("#signinBtn");
   if(!btn || !btn.getClientRects().length) return;
   if(signinOpen){
     if(!syncWaiting) syncWaiting=()=>syncSay(syncNow());
     return;
   }
-  if(wantAside) syncAsideNotice(s.aside);
   if(wantSay){
     const words=s.say==="on" ? t("Your catalogs, edits and settings now follow you to every computer you sign in on. You can turn this off in Account.")
       : s.say==="capped" || s.say==="taken-off" ? syncRemovedWords(s.say==="capped" ? "cap" : "other")
@@ -1334,7 +1322,7 @@ function syncSay(s){
     const i=words.indexOf(". ");
     /* Where policy holds the switch, the line's last sentence, which says it can be turned off, is not said. */
     const tail=(i<0 || (s.say==="on" && s.held===true)) ? "" : " "+words.slice(i+2); /* plant:say-held */
-    syncNoticeBubble("eSyncSaid", i<0 ? words : words.slice(0,i+1), tail, ()=>document.getElementById("eSyncChoiceNote") || $("#signinBtn"), false);
+    syncNoticeBubble("eSyncSaid", i<0 ? words : words.slice(0,i+1), tail, ()=>$("#signinBtn"), false);
   }
   const h=eHost();
   try{ if(h && typeof h.storeSaid==="function") h.storeSaid(); }catch(e){ /* the shell has gone */ } /* plant:sync-said-told */

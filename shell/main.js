@@ -12636,7 +12636,7 @@ ipcMain.on("etiuda:store-opened", (e) => { e.returnValue = null; if (fromEngine(
    Set aside; Set aside itself whenever any folder of that shape is there (two or more, or one other than the named one); "" where
    none. A folder this desk did not make is never opened directly, only shown inside Set aside. */
 function storeAsideFolder() {
-  const root = path.join(app.getPath("userData"), "Set aside");
+  const root = path.join(app.getPath("userData"), "Previous account");
   let entries = [];
   try { entries = fs.readdirSync(root); } catch { return ""; }
   const dated = entries.filter(n => {
@@ -12661,7 +12661,7 @@ async function storeOpenSetAside() {
 function storeSetAsideDir(now = Date.now()) {
   const d = new Date(now), p = n => String(n).padStart(2, "0");
   const base = d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + "." + p(d.getMinutes());
-  const root = path.join(app.getPath("userData"), "Set aside");
+  const root = path.join(app.getPath("userData"), "Previous account");
   fs.mkdirSync(root, { recursive: true });
   for (let i = 1; ; i++) {
     const dir = path.join(root, i === 1 ? base : base + " (" + i + ")");

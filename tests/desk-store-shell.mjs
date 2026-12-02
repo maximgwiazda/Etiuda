@@ -1074,7 +1074,7 @@ async function startOf(T, UD) {
   await T.storeTurn();
   if (T.get().storeFlight) await T.get().storeFlight;
   const say = T.get().storeAsideSay, st = storeJson(UD) || {};
-  return { ok: say === "start", kept: say === "kept", folder: (say === "start" || say === "kept") && st.aside ? path.join(UD, "Set aside", st.aside) : "" };
+  return { ok: say === "start", kept: say === "kept", folder: (say === "start" || say === "kept") && st.aside ? path.join(UD, "Previous account", st.aside) : "" };
 }
 const storeTree = UD => { const root = path.join(UD, "store"); if (!fs.existsSync(root)) return ""; return filesUnder(root).sort().map(p => path.relative(root, p) + "=" + crypto.createHash("sha256").update(fs.readFileSync(p)).digest("hex")).join("|"); };
 const deskText = UD => { try { return fs.readFileSync(path.join(UD, "desk.json"), "utf8"); } catch { return null; } };
@@ -1429,7 +1429,7 @@ async function answerStartScene(src) {
   if (syncB) { const c = syncB.channel(); if (c) { c.kick(); await c.idle(); } }
 
   const f1 = ans && ans.folder ? ans.folder : "";
-  const asideMatch = path.dirname(f1) === path.join(UD, "Set aside") && /^\d{4}-\d{2}-\d{2} \d{2}\.\d{2}$/.test(path.basename(f1));
+  const asideMatch = path.dirname(f1) === path.join(UD, "Previous account") && /^\d{4}-\d{2}-\d{2} \d{2}\.\d{2}$/.test(path.basename(f1));
   const deskAside = f1 && fs.existsSync(path.join(f1, "desk.json")) ? fs.readFileSync(path.join(f1, "desk.json")) : null;
   const storeAside = f1 && fs.existsSync(path.join(f1, "store.json")) ? fs.readFileSync(path.join(f1, "store.json")) : null;
   const storeDirAside = f1 && fs.existsSync(path.join(f1, "store"))
@@ -1583,7 +1583,7 @@ async function answerStartRollbackScene(src) {
   failOnBeta = true;
   const ans = await startOf(T, UD);
   failOnBeta = false;
-  const asideDir = path.join(UD, "Set aside");
+  const asideDir = path.join(UD, "Previous account");
   const leftovers = fs.existsSync(asideDir) ? fs.readdirSync(asideDir) : [];
   const view = T.storeView();
   /* The failed try leaves the desk held: store.json differs from what it was by the two names that say so. */
@@ -2127,7 +2127,7 @@ async function noOfferHandlersScene(src) {
   T.signinState().held.storeOffer = false;
   const deskBefore = fs.readFileSync(path.join(UD, "desk.json"), "utf8");
   const ans = await startOf(T, UD);
-  const aside = fs.existsSync(path.join(UD, "Set aside"));
+  const aside = fs.existsSync(path.join(UD, "Previous account"));
   const kept = fs.existsSync(path.join(dir, "kept.ec")), deskSame = fs.readFileSync(path.join(UD, "desk.json"), "utf8") === deskBefore;
   const ok = !!ans && ans.ok === false && !aside && kept && deskSame && storeSame;
   return { ok, detail: brief({ answer: ans && ans.ok, aside, kept, deskSame, storeSame }) };
@@ -2710,7 +2710,7 @@ async function openSetAsideScene(src) {
   T.signinState().held = heldA;
   const a2 = await startOf(T, UD);
   const f2 = a2 && a2.folder ? a2.folder : "";
-  const root = path.join(UD, "Set aside");
+  const root = path.join(UD, "Previous account");
   const r2 = await open(e);
   const p2 = r.shell.openedPaths.slice();
 
@@ -2778,7 +2778,7 @@ async function answerStartBusyRenameScene(src) {
    for the file system refuses is only ever a rename, so nothing real is held open. */
 async function keptOf(src, failBack) {
   let failing = false;
-  const inAside = s => String(s).indexOf(path.sep + "Set aside" + path.sep) >= 0;
+  const inAside = s => String(s).indexOf(path.sep + "Previous account" + path.sep) >= 0;
   const fsWrap = real => new Proxy(real, {
     get(target, prop) {
       if (prop === "renameSync") {
@@ -2807,7 +2807,7 @@ async function keptOf(src, failBack) {
   failing = true;
   const ans = await startOf(T, UD);
   failing = false;
-  const root = path.join(UD, "Set aside"), dirs = fs.existsSync(root) ? fs.readdirSync(root) : [];
+  const root = path.join(UD, "Previous account"), dirs = fs.existsSync(root) ? fs.readdirSync(root) : [];
   const f = ans && typeof ans.folder === "string" ? ans.folder : "";
   const read = p => (p && fs.existsSync(p) ? fs.readFileSync(p) : null);
   const opened = await r.shell.ipc.handle["etiuda:open-set-aside"]({ senderFrame: { parent: null, url: "file:///desk/engine/etiuda.html" } });
@@ -2848,7 +2848,7 @@ async function openAfterRestartScene(src) {
   T.signinState().held = heldA;
   const a2 = await startOf(T, UD);
   if (T.get().storeSyncTimer) clearTimeout(T.get().storeSyncTimer);
-  const f2 = a2 && a2.folder ? a2.folder : "", root = path.join(UD, "Set aside");
+  const f2 = a2 && a2.folder ? a2.folder : "", root = path.join(UD, "Previous account");
   const decoy = path.join(root, "2099-12-31 23.59");
   fs.mkdirSync(decoy, { recursive: true });
   const many = await restart();
@@ -2887,7 +2887,7 @@ async function asideLinkScene(src) {
   });
   const { UD, ipc, openedPaths } = boot(src, { fsWrap, store: { aside: name } });
   const e = { senderFrame: { parent: null, url: "file:///desk/engine/etiuda.html" } }, open = ipc.handle["etiuda:open-set-aside"];
-  const root = path.join(UD, "Set aside"), at = path.join(root, name);
+  const root = path.join(UD, "Previous account"), at = path.join(root, name);
   fs.mkdirSync(root, { recursive: true });
   fs.writeFileSync(at, "");
   linked = at;
@@ -2904,7 +2904,7 @@ async function asideLinkScene(src) {
    its own dated folder, a hand-made dated folder beside it opens Set aside itself, and nothing there answers gone. */
 async function openManySetAsidesScene(src) {
   let failing = false;
-  const inAside = s => String(s).indexOf(path.sep + "Set aside" + path.sep) >= 0;
+  const inAside = s => String(s).indexOf(path.sep + "Previous account" + path.sep) >= 0;
   const fsWrap = real => new Proxy(real, {
     get(target, prop) {
       if (prop === "renameSync") {
@@ -2938,7 +2938,7 @@ async function openManySetAsidesScene(src) {
   const pAfterKept = r.shell.openedPaths.slice(-1)[0] || "";
   const a2 = await startOf(T, UD);
   if (T.get().storeSyncTimer) clearTimeout(T.get().storeSyncTimer);
-  const f2 = a2 && a2.folder ? a2.folder : "", root = path.join(UD, "Set aside");
+  const f2 = a2 && a2.folder ? a2.folder : "", root = path.join(UD, "Previous account");
   const twoNow = await open(e);
   const pTwoNow = r.shell.openedPaths.slice(-1)[0] || "";
   const restart = async () => { const s = boot(src, { ud: UD, world: w, lab: labOf() }); const got = await s.ipc.handle["etiuda:open-set-aside"](e); return { got, paths: s.openedPaths.slice() }; };
@@ -2953,7 +2953,7 @@ async function openManySetAsidesScene(src) {
   seatAnother(Tc, wc, heldC);
   const ac = await startOf(Tc, UDc);
   if (Tc.get().storeSyncTimer) clearTimeout(Tc.get().storeSyncTimer);
-  const fc = ac && ac.folder ? ac.folder : "", rootC = path.join(UDc, "Set aside");
+  const fc = ac && ac.folder ? ac.folder : "", rootC = path.join(UDc, "Previous account");
   const oneControlNow = await rc.shell.ipc.handle["etiuda:open-set-aside"](e);
   const pOneControlNow = rc.shell.openedPaths.slice(-1)[0] || "";
   const oneControlRestart = await restartC();

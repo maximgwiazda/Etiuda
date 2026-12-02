@@ -18,8 +18,8 @@
  *   r1  storeRow's line for each state
  *   c9e no question about whose the desk is, wherever it might have stood: the account button, the row, a view that waits
  *   c9f the set-aside that did not finish: the row says Not syncing, its reason behind the press, no button to decide anything
- *   c9g the set-aside said once, from the account button, with its folder's button and no path
- *   c9k a set-aside that failed with something kept in the set-aside folder: its own notice, its button
+ *   RETIRED (the owner dropped the set-aside notice): c9g, the second c9h (beside #eSyncChoiceNote), c9i, c9j, c9k, and plants p c9g, p c9i, p c9j, p c9k
+ *   c9s an aside "start" or "kept" shows no bubble and tells the shell it was handled (storeSaid called)
  * Plants: the page's word to the shell that it showed the bubble taken out (c9a red: said again after Dismiss); firstSay saying at a
  * look that did not make the store (c9d red).
  */
@@ -44,7 +44,7 @@ const check = (ok, what, detail) => {
 };
 const skip = what => { skipped++; console.log("  SKIP " + what); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const EXPECTED = 56;
+const EXPECTED = 47;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const STORE = path.join(E.ROOT, "shell", "sync", "store.cjs");
 const sha = f => crypto.createHash("sha256").update(fs.readFileSync(f)).digest("hex");
@@ -538,165 +538,24 @@ async function main() {
     check(!bad.length, "c9f the set-aside that did not finish: the row says Not syncing, its reason behind the press, Escape closes it, no control answers anything (EN & PL)", bad.length ? bad : undefined);
   }
 
-  /* c9g: the set-aside said once, from the account button (EN & PL, a view that names no path, the page's word that it showed it). */
-  const checkAsideNotice = async (pageName) => {
+  /* RETIRED (the owner dropped the set-aside notice): c9g, the second c9h (beside #eSyncChoiceNote), c9i, c9j, c9k. */
+
+  /* c9s: an aside "start" or "kept" shows no bubble and tells the shell it was handled (storeSaid called). */
+  {
     const bad = [];
-    const readNote = page => page.evaluate(() => {
-      const n = document.getElementById("eSyncChoiceNote");
-      if (!n) return null;
-      const p = n.querySelector("p"), b = p ? p.querySelector("b") : null;
-      const btns = [...n.querySelectorAll("button")].map(x => x.textContent);
-      return { at: window.__bubAt(n, document.getElementById("signinBtn")), cls: n.className,
-        lead: b ? b.textContent : "", full: p ? p.textContent : "", btns,
-        tags: n.querySelectorAll("tag,script").length, overflowWrap: p ? getComputedStyle(p).overflowWrap : "", said: window.__st.said,
-        bold: n.querySelectorAll("b,strong").length, weight: p ? getComputedStyle(p).fontWeight : "" };
-    });
-    for (const [lang, theme, full, btns] of [
-      ["en", "light", "What was on this desk before is in Etiuda's folder named Set aside.", ["Open this folder", "Dismiss"]],
-      ["pl", "dark", "To, co wcześniej było na tym stanowisku, jest w folderze Etiudy o nazwie Set aside.", ["Otwórz ten folder", "Zamknij"]]]) {
-      const page = await boot({ page: pageName, lang, theme, view: ON });
+    for (const [aside, lang, theme] of [["start", "en", "light"], ["kept", "pl", "dark"]]) {
+      const p = await boot({ lang, theme, view: ON });
       try {
-        await tell(page, Object.assign({}, ON, { aside: "start" }));
-        const note = await readNote(page);
-        if (!note || !note.at || !note.at.ok || note.tags !== 0 || note.bold !== 0 || Number(note.weight) >= 600 || note.full !== full || JSON.stringify(note.btns) !== JSON.stringify(btns) || note.said !== 1) bad.push({ lang, note });
-        /* Said once: a second view of the same state shows nothing new, and Dismiss takes it away for good. */
-        await tell(page, null, 2);
-        await page.evaluate(() => { const b = document.querySelector("#eSyncChoiceNote button.primary"); if (b) b.click(); });
-        await sleep(150);
-        const after = await tell(page, null, 2);
-        if (after.shown.length || after.said !== 1) bad.push({ lang, after: after.shown, said: after.said });
-      } finally { await page.close(); }
-    }
-    return bad;
-  };
-  {
-    const bad = await checkAsideNotice("etiuda.html");
-    check(!bad.length, "c9g the set-aside said once from the account button (EN light & PL dark, Open this folder button, no path in text, told to the shell once)", bad.length ? bad : undefined);
-  }
-
-  /* c9h: if firstSay (eSyncSaid) fires while #eSyncChoiceNote is open, it hangs cleanly without overlapping it. */
-  {
-    const p = await boot({ lang: "en", theme: "light", view: ON });
-    await tell(p, Object.assign({}, ON, { aside: "start", say: "on" }));
-    const stacked = await p.evaluate(() => {
-      const n = document.getElementById("eSyncChoiceNote"), s = document.getElementById("eSyncSaid");
-      if (!n || !s) return { hasNote: !!n, hasSaid: !!s };
-      const rn = n.getBoundingClientRect(), rs = s.getBoundingClientRect();
-      const overlap = !(rs.right <= rn.left || rs.left >= rn.right || rs.bottom <= rn.top || rs.top >= rn.bottom);
-      return { hasNote: true, hasSaid: true, overlap, noteAt: window.__bubAt(n, document.getElementById("signinBtn")), saidAtNote: window.__bubAt(s, n) };
-    });
-    await p.evaluate(() => { const b = document.querySelector("#eSyncChoiceNote button.primary"); if (b) b.click(); });
-    await sleep(200);
-    const afterDismiss = await p.evaluate(() => {
-      const n = document.getElementById("eSyncChoiceNote"), s = document.getElementById("eSyncSaid");
-      return { note: !!n, said: !!s, saidAtBtn: s ? window.__bubAt(s, document.getElementById("signinBtn")) : null };
-    });
-    await p.close();
-    const ok = stacked.hasNote && stacked.hasSaid && !stacked.overlap && stacked.noteAt && stacked.noteAt.ok
-      && stacked.saidAtNote && stacked.saidAtNote.ok && !afterDismiss.note && afterDismiss.said && afterDismiss.saidAtBtn && afterDismiss.saidAtBtn.ok;
-    check(ok, "c9h firstSay firing beside the set-aside notice stacks below it without overlap and re-anchors on Dismiss", ok ? undefined : { stacked, afterDismiss });
-  }
-
-  /* c9i: Open this folder calls E_HOST.openSetAside with no arguments, and shows a refusal toast when the folder is gone. */
-  const checkOpenSetAside = async pageName => {
-    const p = await boot({ page: pageName, lang: "en", theme: "light", view: ON });
-    try {
-      await tell(p, Object.assign({}, ON, { aside: "start" }));
-      await p.evaluate(() => { const b = document.querySelector("#eSyncChoiceNote button:not(.primary)"); if (b) b.click(); });
-      await sleep(150);
-      const calls = await p.evaluate(() => window.__st.openAsideCalls);
-      await p.evaluate(() => { window.__st.openAsideResult = { ok: false, why: "gone" }; const b = document.querySelector("#eSyncChoiceNote button:not(.primary)"); if (b) b.click(); });
-      await sleep(200);
-      const refusal = await p.evaluate(() => {
-        const el = document.getElementById("toast");
-        return { shown: !!(el && el.classList.contains("show")), refusal: !!(el && el.classList.contains("refusal")), text: el ? (el.textContent || "").trim() : "", calls: window.__st.openAsideCalls.length };
-      });
-      return { calls, refusal };
-    } finally { await p.close(); }
-  };
-  {
-    const r = await checkOpenSetAside("etiuda.html");
-    const ok = Array.isArray(r.calls) && r.calls.length === 1 && r.calls[0].length === 0
-      && r.refusal.calls === 2 && r.refusal.shown && r.refusal.refusal && r.refusal.text.length > 0;
-    check(ok, "c9i Open this folder calls openSetAside with no args and shows a refusal toast when the folder is gone", ok ? undefined : r);
-  }
-
-  /* c9j: Open this folder refusal toasts say the copywriter's words per reason (gone vs could-not-open) in EN and PL, never the team's-folder line. */
-  const checkOpenSetAsideRefusal = async pageName => {
-    const want = {
-      en: {
-        gone: "That folder is no longer where it was kept, so nothing was opened.",
-        "could-not-open": "This computer did not open the folder just now. Pressing the button again tries again.",
-      },
-      pl: {
-        gone: "Tego folderu nie ma już tam, gdzie go zachowano, więc niczego nie otwarto.",
-        "could-not-open": "Ten komputer nie otworzył teraz folderu. Można spróbować ponownie, klikając przycisk jeszcze raz.",
-      },
-    };
-    const bad = [];
-    for (const [lang, theme] of [["en", "light"], ["pl", "dark"]]) {
-      const p = await boot({ page: pageName, lang, theme, view: ON });
-      try {
-        await tell(p, Object.assign({}, ON, { aside: "start" }));
-        for (const why of ["gone", "could-not-open"]) {
-          await p.evaluate(w => {
-            const el = document.getElementById("toast");
-            if (el) { el.className = "toast"; el.textContent = ""; }
-            window.__st.openAsideResult = { ok: false, why: w };
-            const b = document.querySelector("#eSyncChoiceNote button:not(.primary)");
-            if (b) b.click();
-          }, why);
-          await sleep(200);
-          const got = await p.evaluate(() => {
-            const el = document.getElementById("toast");
-            return { shown: !!(el && el.classList.contains("show")), refusal: !!(el && el.classList.contains("refusal")), text: el ? (el.textContent || "").trim() : "" };
-          });
-          if (!got.shown || !got.refusal || got.text !== want[lang][why]
-            || /team's folder|folderu zespołu|same link|odnośnik/i.test(got.text)) {
-            bad.push({ lang, why, got, expected: want[lang][why] });
-          }
-        }
+        await tell(p, Object.assign({}, ON, { aside }));
+        const got = await p.evaluate(() => ({
+          shown: window.__shown(),
+          note: !!document.getElementById("eSyncChoiceNote"),
+          said: window.__st.said,
+        }));
+        if (got.shown.length || got.note || got.said !== 1) bad.push({ aside, lang, got });
       } finally { await p.close(); }
     }
-    return bad;
-  };
-  {
-    const bad = await checkOpenSetAsideRefusal("etiuda.html");
-    check(!bad.length, "c9j Open this folder refusal lines distinguish gone and could-not-open in EN and PL without the team's-folder text", bad.length ? bad : undefined);
-  }
-
-  /* c9k: a set-aside that failed with something kept in the set-aside folder: the notice of its own (two sentences), its Open this folder button
-     calling openSetAside with no arguments, no path in the text (EN light & PL dark). */
-  const checkKeptNotice = async pageName => {
-    const want = {
-      en: { text: "Loading your account's content did not finish. Nothing was lost. What could not be put back is in Etiuda's folder named Set aside.", btns: ["Open this folder", "Dismiss"] },
-      pl: { text: "Nie udało się dokończyć pobierania zawartości konta. Nic nie zostało utracone. To, czego nie dało się przywrócić, jest w folderze Etiudy o nazwie Set aside.", btns: ["Otwórz ten folder", "Zamknij"] },
-    };
-    const bad = [];
-    for (const [lang, theme] of [["en", "light"], ["pl", "dark"]]) {
-      const p = await boot({ page: pageName, lang, theme, view: ON });
-      try {
-        await tell(p, Object.assign({}, ASK, { aside: "kept" }));
-        const got = await p.evaluate(() => {
-          const n = document.getElementById("eSyncChoiceNote");
-          if (!n) return null;
-          const q = n.querySelector("p");
-          return { at: window.__bubAt(n, document.getElementById("signinBtn")), bold: n.querySelectorAll("b,strong").length, weight: q ? getComputedStyle(q).fontWeight : "", full: q ? q.textContent : "",
-            btns: [...n.querySelectorAll("button")].map(x => x.textContent) };
-        });
-        await p.evaluate(() => { const b = document.querySelector("#eSyncChoiceNote button:not(.primary)"); if (b) b.click(); });
-        await sleep(150);
-        const calls = await p.evaluate(() => window.__st.openAsideCalls);
-        if (!got || !got.at || !got.at.ok || got.bold !== 0 || Number(got.weight) >= 600 || got.full !== want[lang].text
-          || JSON.stringify(got.btns) !== JSON.stringify(want[lang].btns)
-          || !Array.isArray(calls) || calls.length !== 1 || calls[0].length !== 0) bad.push({ lang, got, calls });
-      } finally { await p.close(); }
-    }
-    return bad;
-  };
-  {
-    const bad = await checkKeptNotice("etiuda.html");
-    check(!bad.length, "c9k a set-aside that failed with something kept in the set-aside folder says its own notice (not finished, nothing lost, where it is), with Open this folder (EN & PL, no path in text)", bad.length ? bad : undefined);
+    check(!bad.length, "c9s an aside start or kept shows no bubble and tells the shell it was handled (storeSaid called)", bad.length ? bad : undefined);
   }
 
   /* c8o: the conflict's notice ends once opened. Account painted with the row on, or with the conflict row painted and its reason not opened, tells
@@ -880,72 +739,7 @@ async function main() {
       check(!c9a && !!r && /said again|after two more/.test(r), "p c9a the page's word that it showed the bubble taken out turns c9a red", detail);
     } else check(false, "p c9a the page's word that it showed the bubble taken out turns c9a red", detail);
   }
-  for (const [tag, from, to, what] of [
-    ["bold", 'p.textContent = headText + (tailText || "");', 'const b = document.createElement("b"); b.textContent = headText; p.appendChild(b); p.appendChild(document.createTextNode(tailText || ""));', "a notice's first sentence drawn bold"],
-  ]) {
-    const line = "p c9g " + tag + " in a copy of the built page turns c9g and c9a red (" + what + ")";
-    if (PLANTS_OFF) { skip(line); continue; }
-    const n = PAGE.split(from).length - 1;
-    let detail = "the plant's anchor is there " + n + " times";
-    if (n === 1) {
-      fs.writeFileSync(path.join(lab, "planted-c9-" + tag + ".html"), PAGE.split(from).join(to));
-      const bad = await checkAsideNotice("planted-c9-" + tag + ".html"), told = await firstSignin("planted-c9-" + tag + ".html");
-      detail = bad.length && /^bold/.test(told) ? "red: " + JSON.stringify(bad[0]).slice(0, 160) : "still held";
-      check(bad.length > 0 && /^bold/.test(told), line, detail);
-    } else check(false, line, detail);
-  }
-  if (PLANTS_OFF) skip("p c9g leaving the set-aside notice out turns c9g red");
-  else {
-    const NOTE_PLANT = ['if (wantAside) syncAsideNotice(s.aside);', 'void 0;'];
-    const n = PAGE.split(NOTE_PLANT[0]).length - 1;
-    let detail = "the plant's anchor is there " + n + " times";
-    if (n === 1) {
-      fs.writeFileSync(path.join(lab, "planted-note.html"), PAGE.split(NOTE_PLANT[0]).join(NOTE_PLANT[1]));
-      const bad = await checkAsideNotice("planted-note.html");
-      detail = bad.length ? "red: " + JSON.stringify(bad[0]) : "still held";
-      check(bad.length > 0, "p c9g leaving the set-aside notice out turns c9g red", detail);
-    } else check(false, "p c9g leaving the set-aside notice out turns c9g red", detail);
-  }
-  if (PLANTS_OFF) skip("p c9i leaving eOpenSetAside out turns c9i red");
-  else {
-    const ASIDE_PLANT = ['onClick: () => eOpenSetAside()', 'onClick: () => {}'];
-    const n = PAGE.split(ASIDE_PLANT[0]).length - 1;
-    let detail = "the plant's anchor is there " + n + " times";
-    if (n === 1) {
-      fs.writeFileSync(path.join(lab, "planted-aside.html"), PAGE.split(ASIDE_PLANT[0]).join(ASIDE_PLANT[1]));
-      const r = await checkOpenSetAside("planted-aside.html");
-      const red = !(r.calls && r.calls.length);
-      detail = red ? "red: calls=" + JSON.stringify(r.calls) : "still held";
-      check(red, "p c9i leaving eOpenSetAside out turns c9i red", detail);
-    } else check(false, "p c9i leaving eOpenSetAside out turns c9i red", detail);
-  }
-  if (PLANTS_OFF) skip("p c9j saying one refusal line for both reasons turns c9j red");
-  else {
-    const REFUSAL_PLANT = [
-      'else if (why === "could-not-open") toastRefusal(t("This computer did not open the folder just now. Pressing the button again tries again."));',
-      'else if (why === "could-not-open") toastRefusal(t("That folder is no longer where it was kept, so nothing was opened."));',
-    ];
-    const n = PAGE.split(REFUSAL_PLANT[0]).length - 1;
-    let detail = "the plant's anchor is there " + n + " times";
-    if (n === 1) {
-      fs.writeFileSync(path.join(lab, "planted-aside-refusal.html"), PAGE.split(REFUSAL_PLANT[0]).join(REFUSAL_PLANT[1]));
-      const bad = await checkOpenSetAsideRefusal("planted-aside-refusal.html");
-      detail = bad.length ? "red: " + JSON.stringify(bad[0]) : "still held";
-      check(bad.length > 0, "p c9j saying one refusal line for both reasons turns c9j red", detail);
-    } else check(false, "p c9j saying one refusal line for both reasons turns c9j red", detail);
-  }
-  if (PLANTS_OFF) skip("p c9k the kept set-aside not read by the page turns c9k red");
-  else {
-    const KEPT_PLANT = ['aside: o.aside === "start" || o.aside === "kept" ? o.aside : "",', 'aside: o.aside === "start" ? o.aside : "",'];
-    const n = PAGE.split(KEPT_PLANT[0]).length - 1;
-    let detail = "the plant's anchor is there " + n + " times";
-    if (n === 1) {
-      fs.writeFileSync(path.join(lab, "planted-kept.html"), PAGE.split(KEPT_PLANT[0]).join(KEPT_PLANT[1]));
-      const bad = await checkKeptNotice("planted-kept.html");
-      detail = bad.length ? "red: " + JSON.stringify(bad[0]) : "still held";
-      check(bad.length > 0, "p c9k the kept set-aside not read by the page turns c9k red", detail);
-    } else check(false, "p c9k the kept set-aside not read by the page turns c9k red", detail);
-  }
+  /* RETIRED (the owner dropped the set-aside notice): p c9g, p c9i, p c9j, p c9k. */
   if (PLANTS_OFF) skip("p m2 the confirmation's second sentence taken out of the page turns m2 red");
   else {
     const Q_PLANT = [" A computer signed in later starts without it, unless another computer still syncs.\"))", "\"))"];
