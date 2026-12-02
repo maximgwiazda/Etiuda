@@ -1,26 +1,23 @@
-import { CATS } from "./content-model.js";
-import { baseCard, cardCommits, cardLang, cardTitle, parts, putOverride, stampChanged } from "./card-model.js";
-import { pack, savePack } from "./pack.js";
-import { cards, lang } from "./app-state.js";
+import { baseCard, cardCommits, cardLang, cardTitle, parts } from "./card-model.js";
+import { pack } from "./pack.js";
+import { lang } from "./app-state.js";
 import { statsLearntAfter } from "./desk-stats.js";
 import { dockList, dockNow, foldNextDock, pathBeads, syncNextDock, watchNextDock } from "./next-dock.js";
 import { sayLive, tabBeadsHtml } from "./tabs.js";
 import { E_EASE, E_SPRING, M_MS, mgReduceMotion } from "./motion.js";
 import { E_SPRING_OK, eKickPump } from "./paint.js";
 import { formatActionChord } from "./shortcuts.js";
-import { offerUndo, t, uiLang } from "./ui-lang.js";
+import { t, uiLang } from "./ui-lang.js";
 import { esc } from "./esc.js";
 import { catIconSvg, catSlot } from "./cat-identity.js";
 import { escFilled, fill } from "./intent-text.js";
 import { markCut, markCutText } from "./cut-text.js";
-import { NEXT_KEYS, nextFoldState, nextHitHtml, nextHits, nextIdsOf, nextListWrite, stampHtml } from "./card-chain.js";
-import { ICON_PLUS, ICON_X } from "./icons.js";
+import { NEXT_KEYS, nextFoldState, stampHtml } from "./card-chain.js";
 import { copyCardPart } from "./copy-entry.js";
 import { animatePillsBox, syncPillsCollapse } from "./pills-box.js";
 import { modalFront, openCover } from "./dialog.js";
-import { hooks } from "./hooks.js";
 import { cssEsc } from "./css-esc.js";
-import { $, focusRingOn, intentEl, originOf } from "./dom.js";
+import { $, focusRingOn, intentEl } from "./dom.js";
 
 /* ---- The lanes: the conversation in front given the whole window. What it sent, the reply it sent last
    whole, and what can follow it, each with the batch after it. The list keeps its place and its scroll
@@ -31,7 +28,7 @@ let lanesOn=false, laneFresh=false, laneMark=-1, laneKey="", laneRO=null, laneBu
 // How often the head says again how long ago the last reply went.
 const LANE_TICK_MS=20000;
 let laneTick=0;
-let laneRows=[], laneFrom=null, laneFind=false, laneHits=[], laneHit=0, laneFocus=null, laneDrag=null;
+let laneRows=[], laneFrom=null;
 const lanesEl=()=>$("#lanes");
 
 function lanesOpen(){ return lanesOn; }
@@ -73,7 +70,7 @@ function toggleLanes(on){
   const want=on===undefined ? !lanesOn : !!on, el=lanesEl();
   if(want===lanesOn || !el || (want && (modalFront() || openCover()))) return;
   lanesOn=want;
-  laneFresh=want; laneMark=-1; laneKey=""; laneFind=false; laneDrag=null;
+  laneFresh=want; laneMark=-1; laneKey="";
   const shell=document.querySelector("#pageScroll > .shell");
   if(shell) shell.inert=want;
   animatePillsBox(()=>{ document.body.classList.toggle("e-lanes", want); syncPillsCollapse(); });
@@ -106,8 +103,8 @@ function laneState(){
   const rows=(fold ? fold.rows.map(e=>({id:e.to, learnt:false, n:0})) : []).concat(now.rows.filter(r=>r.learnt||r.used));
   const after=rows.map(r=>dockList(r.id, live, statsLearntAfter(pack, r.id), new Set(path.concat(r.id))));
   const key=[now.tab, now.name, log.map(e=>e.id+"@"+(e.at||"")+(e.l||"")+(e.b|0)).join(","), rows.map(r=>r.id+(r.learnt?"~":r.used?"+":"")).join(","),
-    fold && fold.own ? "own" : "", after.map(a=>a.map(x=>x.id).join("+")).join("/"), lang, uiLang()].join("|");
-  return {now:now, live:live, nowCard:nowCard, log:log, last:last, sent:sent, rows:rows, fold:fold, after:after, key:key};
+    after.map(a=>a.map(x=>x.id).join("+")).join("/"), lang, uiLang()].join("|");
+  return {now:now, live:live, nowCard:nowCard, log:log, last:last, sent:sent, rows:rows, after:after, key:key};
 }
 const laneClock=ms=>{ const d=new Date(ms); return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"); };
 /** The head of the history: how many replies, since when, and how long ago the last. "" where a reply has no time. */
@@ -145,11 +142,6 @@ function laneRowHtml(st, r, i){
   if(!m) return "";
   const slot=catSlot(m.c), key=i<NEXT_KEYS ? formatActionChord("nextCopy"+(i+1)) : "";
   const then=st.after[i].map(x=>{ const n=st.live.get(x.id); return n ? cardTitle(n) : ""; }).filter(Boolean);
-  const off=r.learnt||r.used;
-  const grip=off ? "" : '<button type="button" class="nx-grip" title="'+esc(t("Drag to reorder"))+'" aria-label="'+esc(t("Drag to reorder"))+'"></button>';
-  const act=off
-    ? '<button type="button" class="ln-keep" title="'+esc(t("Add it to the list"))+'" aria-label="'+esc(t("Add it to the list"))+'">'+ICON_PLUS+'</button>'
-    : '<button type="button" class="nx-x" title="'+esc(t("Take it off the list"))+'" aria-label="'+esc(t("Take it off the list"))+'">'+ICON_X+'</button>';
   const l=cardLang(m), ps=parts(m,l), blocks=Math.max(1, ps.length);
   let txts="";
   for(let b=0;b<blocks;b++){
@@ -158,27 +150,15 @@ function laneRowHtml(st, r, i){
       +chip+'<span class="ln-clamp">'+escFilled(laneBody(m,b).replace(/\s+/g," ").trim())+'</span></div>';
   }
   return '<div class="card ln-row'+(i===laneMark?" on":"")+'" data-k="'+i+'" data-to="'+esc(r.id)+'"'+(slot>=0 ? ' data-ec="'+slot+'"' : "")
-    +(r.learnt ? ' data-learnt=""' : r.used ? ' data-used=""' : "")+'><div class="chead">'+grip
+    +(r.learnt ? ' data-learnt=""' : r.used ? ' data-used=""' : "")+'><div class="chead">'
     +(key&&key!=="-" ? '<kbd class="ln-key">'+esc(key)+'</kbd>' : "")+laneTitleHtml(m)
     +(r.learnt ? '<span class="nd-learnt" title="'+esc(t("Sent after this card {N} times in the last four weeks").replace("{N}",String(r.n)))+'">'
       +esc(t("learnt"))+'</span>'
       : r.used ? '<span class="nd-learnt" title="'+esc(t("One of the cards this desk has used most lately"))+'">'+esc(t("often"))+'</span>' : "")
-    +'<span class="ln-acts">'+act+'</span>'
     +'</div>'+txts
     +(then.length ? '<div class="ln-then" role="list"><span class="ln-then-l">'+esc(t("then"))+'</span>'
       +then.map(n=>'<span class="ln-chip" role="listitem">'+esc(n)+'</span>').join('<span class="ln-sep">' + esc(LN_DOT) + '</span>')+'</div>' : "")
     +'</div>';
-}
-// Whose list it is, the way back to the catalog's, and the way to add a reply, as the editor's fold offers them.
-function laneEditHtml(st){
-  const own=st.fold && st.fold.own ? '<div class="ln-src"><span class="nx-who own">'+esc(t("Your list"))+'</span>'
-    +'<button type="button" class="btn ln-back">'+esc(t("Back to the catalog's"))+'</button></div>' : "";
-  const add=laneFind
-    ? '<div class="ln-find"><input type="text" id="lnFind" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list"'
-      +' aria-expanded="false" aria-controls="lnHits" aria-label="'+esc(t("Find a card to add"))+'" placeholder="'+esc(t("a card's title"))+'">'
-      +'<div class="nx-hits" id="lnHits" role="listbox"></div></div>'
-    : '<div class="ln-add"><button type="button" class="btn nx-add-btn ln-add-btn">'+ICON_PLUS+'<span>'+esc(t("Add a reply"))+'</span></button></div>';
-  return own+add;
 }
 function lanesHtml(st){
   const back=String(t("{KEY} back to the cards")).split("{KEY}");
@@ -206,7 +186,7 @@ function lanesHtml(st){
     +'<div class="ln-h ln-h3">'+esc(t("Next"))+'</div>'
     +st.sent.map((e,i)=>laneSentHtml(st,e,i)).join("")
     +'<div class="card ln-now"'+(slot>=0 ? ' data-ec="'+slot+'"' : "")+' style="grid-row:'+(k+2)+'"><div class="chead">'+laneTitleHtml(m)+laneWhen(st.last)+'</div>'+blk+'</div>'
-    +'<div class="ln-next" style="grid-row:'+nextAt+' / span '+(k+4-nextAt)+'">'+rows+laneEditHtml(st)+'</div>'
+    +'<div class="ln-next" style="grid-row:'+nextAt+' / span '+(k+4-nextAt)+'">'+rows+'</div>'
     +'<svg class="ln-wires" aria-hidden="true"></svg></div>';
 }
 /* The threads, once the lanes are laid out. What was sent is one thread down the lane's edge, a filled
@@ -296,7 +276,7 @@ function walkTo(el, was, say){
 }
 // What the step leaves to choose from, said once it lands; the toast has already named the reply.
 function laneStepWords(n){
-  return n ? t("To choose from next: {N}.").replace("{N}",String(n)) : t("What comes next is chosen with Add a reply.");
+  return t("To choose from next: {N}.").replace("{N}",String(n));
 }
 function drawLanes(arrived){
   const el=lanesEl();
@@ -316,17 +296,12 @@ function drawLanes(arrived){
   markCutText(el);
   drawWires();
   if(arrived===true && st.nowCard){
-    const say=()=>sayLive(laneStepWords(st.rows.length));
+    const say=()=>{ if(st.rows.length) sayLive(laneStepWords(st.rows.length)); };
     if(!was || !walkTo(el, was, say)) say();
   }
   // Opened, or a step taken, the reply now is brought into view where a long conversation left it below.
   const nowEl=(opening || arrived===true) && el.querySelector(".ln-now");
   if(nowEl && nowEl.scrollIntoView) try{ nowEl.scrollIntoView({block:"nearest"}); }catch(_){}
-  if(laneFind) drawLaneHits();
-  const f=laneFocus; laneFocus=null;
-  const to=f && (f.sel==="#lnFind" ? el.querySelector("#lnFind")
-    : el.querySelector('.ln-row[data-to="'+cssEsc(String(f.to))+'"] '+f.sel));
-  if(to) try{ to.focus({preventScroll:true}); }catch(_){ to.focus(); }
 }
 // The mark walks the replies that can follow, and Enter copies the marked one.
 function laneMarkTo(i){
@@ -363,137 +338,6 @@ function lanesShortcut(id){
   return undefined;
 }
 
-/* ---- Editing the list in the lanes: the agent's own layer, written as the editor's Next fold writes it and
-   applied at once; taking a reply off offers it back. */
-const laneListIds=()=>laneRows.filter(r=>!r.learnt&&!r.used).map(r=>r.id);
-function writeLaneList(ids, said, from){
-  const id=lanesOn ? laneFrom : null, card=id!=null ? (cards||[]).find(m=>m&&String(m.id)===id) : null;
-  if(!card) return false;
-  const base=baseCard(card.id), entry=base ? null : (pack.custom||[]).find(x=>x&&String(x.id)===id);
-  if(!base && !entry) return false;
-  if(!pack.overrides) pack.overrides={};
-  const was=base ? (pack.overrides[card.id] ? JSON.stringify(pack.overrides[card.id]) : null) : (entry.next ? JSON.stringify(entry.next) : null);
-  const live=new Set((cards||[]).filter(m=>m&&m.id).map(m=>String(m.id)));
-  const w=nextListWrite(card, base, base ? pack.overrides[card.id] : null, ids, live);
-  const wasAt=entry ? entry.changedAt : undefined;
-  if(base) putOverride(card.id, w.override);
-  else {
-    const before=Object.assign({},entry);
-    if(w.own.length) entry.next=w.own; else delete entry.next;
-    stampChanged(entry,before);
-  }
-  savePack(); hooks.rebuildCards();
-  if(said) offerUndo(said, ()=>{
-    if(base){ if(was) pack.overrides[card.id]=JSON.parse(was); else delete pack.overrides[card.id]; }
-    else { const e=(pack.custom||[]).find(x=>x&&String(x.id)===id); if(e){ if(was) e.next=JSON.parse(was); else delete e.next;
-      if(wasAt) e.changedAt=wasAt; else delete e.changedAt; } }
-    savePack(); hooks.rebuildCards();
-  }, null, from);
-  return true;
-}
-function laneMove(k, to){
-  const ids=laneListIds();
-  if(to<0 || to>=ids.length || k===to) return;
-  ids.splice(to,0,ids.splice(k,1)[0]);
-  laneFocus={to:ids[to], sel:".nx-grip"};
-  writeLaneList(ids);
-}
-function drawLaneHits(){
-  const el=lanesEl(), box=el && el.querySelector("#lnHits"), q=el && el.querySelector("#lnFind");
-  if(!box || !q) return;
-  laneHits=nextHits(q.value, laneFrom, new Set(laneListIds()));
-  if(laneHit>=laneHits.length) laneHit=0;
-  box.innerHTML=laneHits.map((m,i)=>'<div class="nx-hit'+(i===laneHit?" on":"")+'" role="option" id="lnHit'+i+'" aria-selected="'+(i===laneHit?"true":"false")
-    +'" data-to="'+esc(m.id)+'"><span>'+nextHitHtml(cardTitle(m),q.value)+'</span><small>'+esc(CATS[m.c]||"")+'</small></div>').join("");
-  markCutText(box);
-  q.setAttribute("aria-expanded", laneHits.length ? "true" : "false");
-  if(laneHits.length) q.setAttribute("aria-activedescendant","lnHit"+laneHit); else q.removeAttribute("aria-activedescendant");
-}
-function laneFindOpen(on){
-  laneFind=!!on; laneHit=0;
-  if(on) laneFocus={sel:"#lnFind"};
-  laneKey="";
-  drawLanes();
-}
-function laneTake(id){
-  if(!id) return;
-  laneFind=true; laneFocus={sel:"#lnFind"};
-  writeLaneList(laneListIds().concat(String(id)));
-}
-function wireLaneEdits(el){
-  el.addEventListener("click", e=>{
-    const at=e.target;
-    if(!at || !at.closest || !el.contains(at)) return true;
-    const row=at.closest(".ln-row"), k=row ? +row.dataset.k : -1;
-    if(at.closest(".nx-x")){ writeLaneList(laneListIds().filter(x=>x!==row.dataset.to), "Taken off the list", originOf(at.closest(".nx-x"), null, ".ln-row .nx-x")); return true; }
-    if(at.closest(".ln-keep")){ writeLaneList(laneListIds().concat(row.dataset.to)); return true; }
-    if(at.closest(".nx-grip")) return true;
-    if(at.closest(".ln-back")){ const st=laneState(); writeLaneList(st.fold && st.fold.catalog ? nextIdsOf(st.fold.catalog) : [], "Back to the catalog's", originOf(at.closest(".ln-back"), null, ".ln-back")); return true; }
-    if(at.closest(".ln-add-btn")){ laneFindOpen(true); return true; }
-    const hit=at.closest(".nx-hit");
-    if(hit){ laneTake(hit.getAttribute("data-to")); return true; }
-    const txt=at.closest(".ln-txt");
-    const part=txt && txt.dataset.b!=null ? +txt.dataset.b : 0;
-    return k<0 ? false : (laneCopy(k, false, part), true);
-  });
-  // A hit is pressed without the field losing focus, so its blur never closes the find first.
-  el.addEventListener("pointerdown", e=>{ if(e.target && e.target.closest && e.target.closest(".nx-hit")) e.preventDefault(); });
-  el.addEventListener("keydown", e=>{
-    const g=e.target && e.target.closest && e.target.closest(".nx-grip");
-    if(g && (e.key==="ArrowUp" || e.key==="ArrowDown")){
-      e.preventDefault(); e.stopPropagation();
-      const k=+g.closest(".ln-row").dataset.k;
-      laneMove(k, k+(e.key==="ArrowUp" ? -1 : 1));
-      return;
-    }
-    if(!e.target || e.target.id!=="lnFind") return;
-    // The find's own keys, taken before the main screen's: its arrows walk the hits, Enter adds, Escape closes it.
-    if(e.key==="ArrowDown" || e.key==="ArrowUp"){
-      if(!laneHits.length) return;
-      e.preventDefault(); e.stopPropagation();
-      laneHit=(laneHit+(e.key==="ArrowDown" ? 1 : laneHits.length-1))%laneHits.length;
-      drawLaneHits();
-    } else if(e.key==="Enter"){
-      e.preventDefault(); e.stopPropagation();
-      if(laneHits[laneHit]) laneTake(laneHits[laneHit].id);
-    } else if(e.key==="Escape"){
-      e.preventDefault(); e.stopPropagation();
-      laneFindOpen(false);
-    }
-  });
-  el.addEventListener("input", e=>{ if(e.target && e.target.id==="lnFind"){ laneHit=0; drawLaneHits(); } });
-  el.addEventListener("focusout", e=>{
-    const q=e.target;
-    if(!q || q.id!=="lnFind") return;
-    setTimeout(()=>{ if(laneFind && document.activeElement!==q && !String(q.value||"").trim() && q.isConnected) laneFindOpen(false); }, 0);
-  });
-  // The drag: a reply follows the pointer among the list's own, and the order lands on release.
-  el.addEventListener("pointerdown", e=>{
-    const g=e.button===0 && e.pointerType!=="touch" && e.target && e.target.closest && e.target.closest(".nx-grip");
-    if(!g) return;
-    laneDrag={row:g.closest(".ln-row"), y:e.clientY, moved:false};
-    try{ g.setPointerCapture(e.pointerId); }catch(_){}
-  });
-  el.addEventListener("pointermove", e=>{
-    if(!laneDrag) return;
-    if(!laneDrag.moved){ if(Math.abs(e.clientY-laneDrag.y)<4) return; laneDrag.moved=true; laneDrag.row.classList.add("ln-drag"); }
-    const list=[...el.querySelectorAll(".ln-row:not([data-learnt]):not([data-used])")], others=list.filter(r=>r!==laneDrag.row);
-    let to=0;
-    others.forEach(r=>{ const q=r.getBoundingClientRect(); if(e.clientY>q.top+q.height/2) to++; });
-    if(list.indexOf(laneDrag.row)===to) return;
-    const ref=others[to]||null;
-    laneDrag.row.parentNode.insertBefore(laneDrag.row, ref || (others.length ? others[others.length-1].nextSibling : laneDrag.row));
-    drawWires();
-  });
-  const up=()=>{
-    const d=laneDrag; laneDrag=null;
-    if(!d || !d.moved) return;
-    d.row.classList.remove("ln-drag");
-    const order=[...el.querySelectorAll(".ln-row:not([data-learnt]):not([data-used])")].map(r=>r.dataset.to), ids=laneListIds();
-    if(order.join("\n")!==ids.join("\n")) writeLaneList(order);
-  };
-  ["pointerup","pointercancel","lostpointercapture"].forEach(k=>el.addEventListener(k, up));
-}
 function wireLanes(){
   const el=lanesEl(), fab=$("#nextFab");
   if(!el) return;
@@ -502,10 +346,14 @@ function wireLanes(){
      copying and switching; a keyboard's press keeps its focus. */
   if(fab) fab.addEventListener("click", e=>{ toggleLanes(); if(e && e.detail>0 && fab.blur) fab.blur(); });
   el.addEventListener("click", e=>{
-    const blk=e.target && e.target.closest && e.target.closest(".ln-blk");
-    if(blk && laneFrom!=null) copyCardPart(laneFrom, +blk.dataset.b, blk);
+    const at=e.target;
+    if(!at || !at.closest || !el.contains(at)) return;
+    const blk=at.closest(".ln-blk");
+    if(blk){ if(laneFrom!=null) copyCardPart(laneFrom, +blk.dataset.b, blk); return; }
+    // A press anywhere on a reply that can follow copies it, its block where a block was pressed.
+    const row=at.closest(".ln-row"), txt=at.closest(".ln-txt");
+    if(row) laneCopy(+row.dataset.k, false, txt && txt.dataset.b!=null ? +txt.dataset.b : 0);
   });
-  wireLaneEdits(el);
   // Typing in the search box is a search of the whole catalog, which the cards show.
   if(intentEl) intentEl.addEventListener("input", ()=>{ if(lanesOn && String(intentEl.value||"")) toggleLanes(false); });
   // drawWires once the retreat class has gone: drawLanes already drew at the final top.
@@ -521,6 +369,5 @@ export {
   lanesKey,
   toggleLanes,
   lanesShortcut,
-  writeLaneList,
   wireLanes
 };
