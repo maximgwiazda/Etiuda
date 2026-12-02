@@ -350,7 +350,7 @@ try {
   }
   /* The action button after a copy (decisions 2026-10-01 10:29 and 10:34, 09:27): a step brings the digit and
      the pulse and never unfolds the dock; holding Ctrl does, and letting go folds it; a reply learnt after
-     the last one that commits the firm is offered like any other, with its seal and its learnt mark. */
+     the last one that commits the firm is offered like any other, with its seal. */
   { const ND = await import(MOD("next-dock.js"));
     const hadGCS = globalThis.getComputedStyle, hadAdd = globalThis.addEventListener, hadDE = DOC.documentElement.addEventListener;
     const on = {};
@@ -384,8 +384,8 @@ try {
       held.folded = !ND.nextDockOpen();
       check(!before.shown && !before.open && after.shown && after.pulse && !after.open && held.open && held.folded,
         "3d a copy shows the action button and pulses it and never unfolds the dock; holding Ctrl unfolds it and letting go folds it: " + JSON.stringify({ before, after, held }));
-      check(/Sworn/.test(row) && /nd-stamp/.test(row) && /nd-learnt/.test(row),
-        "3e a reply learnt after the last one that commits the firm is offered, with its seal and its learnt mark: " + JSON.stringify(row.replace(/<svg[\s\S]*?<\/svg>/g, "").slice(0, 200)));
+      check(/Sworn/.test(row) && /nd-stamp/.test(row) && !/nd-learnt|learnt/.test(row),
+        "3e a reply learnt after the last one that commits the firm is offered, with its seal and no learnt mark (3e before: with its learnt mark): " + JSON.stringify(row.replace(/<svg[\s\S]*?<\/svg>/g, "").slice(0, 200)));
     } finally {
       ND.foldNextDock(); TB.watchTabPath(null);
       navigator.clipboard = null;

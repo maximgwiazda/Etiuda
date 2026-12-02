@@ -13201,7 +13201,7 @@ What is typed here stays in this browser.`;
     E_VERSION: () => E_VERSION
   });
   var E_VERSION = "2.0.0-dev";
-  var E_BUILT = "2026-12-01";
+  var E_BUILT = "2026-12-02";
 
   // src/modules/affinity.js
   var affinity_exports = {};
@@ -45104,7 +45104,7 @@ What is typed here stays in this browser.`;
     const body = ps.length ? String(fill(ps[0], m, 0, l) || "").replace(/\s+/g, " ").trim() : "";
     const key = formatActionChord("nextCopy" + (i + 1));
     const slot = catSlot(m.c);
-    return '<button type="button" class="nd-row" data-k="' + i + '"' + (slot >= 0 ? ' data-ec="' + slot + '"' : "") + '><span class="nd-key">' + (key && key !== "-" ? "<kbd>" + esc(key) + "</kbd>" : "") + '</span><span class="nd-main"><span class="nd-head">' + catIconSvg(m.c, "cat-ic nd-cat") + '<span class="nd-t">' + esc(cardTitle(m)) + "</span>" + (cardCommits(m) ? stampHtml("nd-stamp") : "") + (r.learnt ? '<span class="nd-learnt" title="' + esc(t("Sent after this card {N} times in the last four weeks").replace("{N}", String(r.n))) + '">' + esc(t("learnt")) + "</span>" : "") + '</span><span class="nd-b">' + esc(body) + "</span></span></button>";
+    return '<button type="button" class="nd-row" data-k="' + i + '"' + (slot >= 0 ? ' data-ec="' + slot + '"' : "") + '><span class="nd-key">' + (key && key !== "-" ? "<kbd>" + esc(key) + "</kbd>" : "") + '</span><span class="nd-main"><span class="nd-head">' + catIconSvg(m.c, "cat-ic nd-cat") + '<span class="nd-t">' + esc(cardTitle(m)) + "</span>" + (cardCommits(m) ? stampHtml("nd-stamp") : "") + '</span><span class="nd-b">' + esc(body) + "</span></span></button>";
   }
   function drawDock() {
     if (!dockEl) return;
