@@ -59,7 +59,9 @@ function routeOf(method, pathname, prefix) {
 }
 
 const reply = (status, value, extra) => new Response(JSON.stringify(value), { status, headers: extra ? Object.assign({}, HEADERS, extra) : HEADERS });
-const refused = r => r && r.temporary === true ? unavailable() : reply(STATUS[r.reason] || 400, Object.assign({ error: r.reason, said: r.said }, typeof r.floor === "number" ? { floor: r.floor } : {}));
+const refused = r => r && r.temporary === true ? unavailable() : reply(STATUS[r.reason] || 400, Object.assign({ error: r.reason, said: r.said },
+  typeof r.floor === "number" ? { floor: r.floor } : {},
+  Array.isArray(r.desks) ? { desks: r.desks } : {}));
 const refusedFor = reason => refused(B.refusal(reason));
 const missing = () => refusedFor("missing");
 const fault = () => reply(500, { error: "fault", said: "The relay could not answer that." });
