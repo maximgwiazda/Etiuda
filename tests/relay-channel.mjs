@@ -63,7 +63,7 @@ const nodeRequire = createRequire(import.meta.url);
 /* Machine policy is none. */
 const regOpts = { policy: null };
 const regStand = nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), regOpts);
-const EXPECTED = 578 - 18 + 3 - 2 + 1 + 23 - 3 - 3; /* pre-admission team/wrap reads: - 3 (945b, 965b, 965c); the key step: - 3 (987u, 939t, 939y, each retired with what it held); the removals piece: + 23; fold 129: 533 at the merge base + 45 (fold 128's join link key, and the channel's no older replace, same and cross epoch) - 18 retired with the folder team + 3 asserted again on a relay team (P4's own count, its line in d8d8a5ae) - 2 retired with the check code and the folder invitation (P2: 964b, 923e) + 1 asserted again on a relay team (P1: 939f, the lead's folder-channel team file refused; 939g keeps its place) */
+const EXPECTED = 578 - 18 + 3 - 2 + 1 + 23 - 3 - 4; /* pre-admission team/wrap reads: - 4 (945b, 965b, 965c, 995i); the key step: - 3 (987u, 939t, 939y, each retired with what it held); the removals piece: + 23; fold 129: 533 at the merge base + 45 (fold 128's join link key, and the channel's no older replace, same and cross epoch) - 18 retired with the folder team + 3 asserted again on a relay team (P4's own count, its line in d8d8a5ae) - 2 retired with the check code and the folder invitation (P2: 964b, 923e) + 1 asserted again on a relay team (P1: 939f, the lead's folder-channel team file refused; 939g keeps its place) */
 
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 let asserted = 0, failed = 0, skipped = 0;
@@ -4011,7 +4011,7 @@ if (deskOn()) try {
             try { await studio.stop(); } catch { /* already stopped */ }
             return { pre: !taken.refused && landed && noKey && standing && pinned === !opt.unpinned, kept: !!(seen && seen.join), team };
           }
-          if (D.envelope().teamJoin) landed = landed && await landing();
+          if (D.api.relayRun()) landed = landed && await landing();
         }
         const onMirror = opt.restart ? onMirror0 : D.api.catalogFolder() === mirror;
         const hereBefore = opt.restart ? here0 : D.api.relayHere();
@@ -4646,20 +4646,8 @@ if (deskOn()) try {
       check(!!e4 && e4.early === false && e4.takenView === true && e4.gone === true,
         "996d the plain path still says the withdrawal is pending until the relay takes it, and then says it is withdrawn: "
         + JSON.stringify(e4 && { early: e4.early, takenView: e4.takenView, gone: e4.gone }));
-      try {
-        const lifted = dropLine("plant:e4-not-joined")(mainNow);
-        let turned = false, detail = "plant line absent";
-        if (lifted !== null) {
-          const g = await withdrawScene(lifted, "plant-joined", C, { cap: 8000 });
-          turned = g.first && g.gone && g.joinedEarly;
-          detail = "joined early " + g.joinedEarly;
-        }
-        const backSha = sha(fs.readFileSync(mainFile)) === sha(Buffer.from(mainNow));
-        check(turned && backSha, "995i lifting plant:e4-not-joined admits the withdrawn desk on the roster of the lead's yes on its way (FAIL 995g: the desk is admitted): "
-          + detail + ", sha " + (backSha ? "restored" : "differs"));
-      } catch (e) {
-        check(false, "995i threw: " + (e && e.stack ? e.stack : e));
-      }
+      /* RETIRED 995i ("lifting plant:e4-not-joined admits the withdrawn desk on the roster of the lead's yes on its way (FAIL 995g: the desk is admitted)"):
+         an unenrolled withdrawn desk now reads only its answer on the relay and never receives the team file before admission. */
       try {
         const lifted = dropLine("plant:e4-ask-again-desk")(mainNow);
         let turned = false, detail = "plant line absent";
