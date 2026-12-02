@@ -18,7 +18,7 @@ const path = require("node:path");
 const SYNC_NAME = "sync.json";
 const SYNC_KIND = "etiuda-store-sync";
 const SETTINGS = ["eUiLang", "eTheme", "eAgent", "eLang", "eMotionOff", "eGlassOff", "eDeckOff", "ePills", "eHdrPills", "eShortcuts",
-  "eNoteHover", "eCollapsed", "eNotifyEditionOff", "eNotifyCatalogOff", "eSearchAiOff"];
+  "eNoteHover", "eCollapsed", "eNotifyCatalogOff", "eSearchAiOff"];
 /* The personal layer's own edits over a catalog, loose or under the catalog's namespace (src/modules/storage.js LAYER_KEYS); its
    counts, its team shares and its edition marks stay with the computer. */
 const LAYER_RE = /^e(?:[0-9a-z]+~)?(?:Pack|CatOrder|IntentOrder|IntentsAside|LinksAside|RequestsAside)$/;
