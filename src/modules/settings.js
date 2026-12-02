@@ -984,7 +984,7 @@ function deskLookHtml(){
     +'<div class="pills">'+'<i></i>'.repeat(11)+'</div>'
     +'<div class="body"><div class="rail">'+'<s></s>'.repeat(9)+'</div>'
     +'<div class="cols" data-n="'+n+'">'+miniCols(n)+'</div></div></div>'
-    +'<p>'+esc(t("A drawing that follows these settings as they change. It is only for looking at."))+'</p></div>';
+    +'<p>'+esc(t("A drawing that follows these settings as they change."))+'</p></div>';
 }
 function settingsPageHtml(on,query){
   const q=String(query||"").trim();

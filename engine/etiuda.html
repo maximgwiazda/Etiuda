@@ -9385,7 +9385,7 @@ What is typed here stays in this browser.`;
     "All settings": "Wszystkie ustawienia",
     "Every setting Etiuda has, on one page.": "Wszystkie ustawienia Etiudy na jednej stronie.",
     "As the desk will look": "Tak będzie wyglądać stanowisko",
-    "A drawing that follows these settings as they change. It is only for looking at.": "Rysunek zmienia się razem z tymi ustawieniami i służy tylko do podglądu.",
+    "A drawing that follows these settings as they change.": "Rysunek zmienia się razem z tymi ustawieniami.",
     "Opens this section alone": "Otwiera tylko tę sekcję",
     "Needs a team": "Wymaga zespołu",
     "No setting matches this search.": "Żadne ustawienie nie pasuje do tego wyszukiwania.",
@@ -43544,7 +43544,7 @@ What is typed here stays in this browser.`;
   }
   function deskLookHtml() {
     const n = lookCols(), sz = eSizeState();
-    return '<div class="sx-lookside"><h3>' + esc(t("As the desk will look")) + '</h3><div class="sx-mini" aria-hidden="true" inert' + (sz ? ' style="--sz:' + sz.percent / 100 + '"' : "") + '><div class="bar"><i></i><i></i></div><div class="hdr"><i></i><i class="w"></i><i></i></div><div class="pills">' + "<i></i>".repeat(11) + '</div><div class="body"><div class="rail">' + "<s></s>".repeat(9) + '</div><div class="cols" data-n="' + n + '">' + miniCols(n) + "</div></div></div><p>" + esc(t("A drawing that follows these settings as they change. It is only for looking at.")) + "</p></div>";
+    return '<div class="sx-lookside"><h3>' + esc(t("As the desk will look")) + '</h3><div class="sx-mini" aria-hidden="true" inert' + (sz ? ' style="--sz:' + sz.percent / 100 + '"' : "") + '><div class="bar"><i></i><i></i></div><div class="hdr"><i></i><i class="w"></i><i></i></div><div class="pills">' + "<i></i>".repeat(11) + '</div><div class="body"><div class="rail">' + "<s></s>".repeat(9) + '</div><div class="cols" data-n="' + n + '">' + miniCols(n) + "</div></div></div><p>" + esc(t("A drawing that follows these settings as they change.")) + "</p></div>";
   }
   function settingsPageHtml(on, query) {
     const q = String(query || "").trim();
