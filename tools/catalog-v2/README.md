@@ -111,20 +111,6 @@ join - `t:<tag id>` where the applied catalog carries one - and everything the l
 keyed through it: the override, the hide, the star, the removal, the use count, the display
 order and a personal card's link to a built-in request.
 
-**A desk arriving from an older build is migrated once, at its first open**, by `loadPack()`,
-against the catalog applied at that boot, which is the catalog the layer was made against.
-
-- **Where the file carries an id for every request, the re-key is exact**, and nothing is said
-  to the user because nothing was lost.
-- **Where it carries none, nothing is guessed.** A request's id has been carried on the applied
-  catalog since 2026-09-14; a file older than that holds indices alone, and no rule can say
-  which request an index of theirs meant. The whole intent-addressed layer is set aside under
-  `IntentsAside` in that desk's namespace, positions and all, the desk starts clean on those
-  fields and is told once. Guessing would point somebody's own wording at another
-  customer-facing clause, which is worse than losing an arrangement they can see is gone.
-- **A partial list of ids is treated as none.** The migration re-keys every slot or no slot:
-  half a layer keyed by tag and half by position is two schemes on one desk.
-
 Measured, as the size of the join that is left: 32 of the 98 files in `src/modules/` name an
 intent by position, over 205 lines, counted by `grep -cE` per file over the eight names that
 address one (`intentIdxs`, `intentOrder`, `intentIdAt`, `intentIdxOfId`, `intentIdxFromId`,

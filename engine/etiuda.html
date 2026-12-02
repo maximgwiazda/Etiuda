@@ -5066,8 +5066,6 @@ body.ed-up .fab-stack{z-index:201}
 .nd-t{flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;font:600 15px var(--sans);color:var(--ink)}
 .nd-stamp{flex:none;display:inline-flex;color:var(--warn)}
 .nd-stamp .ic{width:16px;height:16px}
-.nd-learnt{flex:none;padding:0 7px;border:1px dashed var(--line-strong);border-radius:999px;
-  font:600 11px/17px var(--sans);letter-spacing:.2px;color:var(--dim)}
 .nd-b{min-width:0;white-space:nowrap;overflow:hidden;font-size:13.5px;color:var(--dim)}
 /* THE LANES, over the list while they show: under the header and the round buttons, on the list's own dot
    field, which stays. The list keeps its place and its scroll unseen; the category bar leaves. */
@@ -5134,21 +5132,6 @@ body.e-lanes #pillsSlot{display:none}
 .ln-w-learnt{stroke:var(--dim);stroke-dasharray:2 4}
 .ln-dot{fill:var(--accent);stroke:var(--bg);stroke-width:2.5}
 .ln-arrow{fill:var(--accent)}
-/* Editing the list in the lanes: the grip and the row's own action show under the pointer or the keyboard. */
-.ln-acts{margin-left:auto;flex:none;display:inline-flex;align-items:center}
-.ln-row .nx-grip,.ln-row .ln-acts{opacity:0;transition:opacity var(--m-tone) ease}
-.ln-row:hover .nx-grip,.ln-row:hover .ln-acts,.ln-row:focus-within .nx-grip,.ln-row:focus-within .ln-acts{opacity:1}
-.ln-keep{flex:none;width:26px;height:26px;display:grid;place-items:center;padding:0;border:0;border-radius:6px;
-  background:transparent;color:var(--dim);cursor:default}
-.ln-keep:hover,.ln-keep:focus-visible{background:var(--accent-soft);color:var(--accent)}
-.ln-keep .ic{width:14px;height:14px}
-.ln-row.ln-drag{position:relative;z-index:1;opacity:.85}
-.ln-src{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.ln-add{justify-self:start}
-.ln-find{display:grid;max-width:440px}
-.ln-find input{font:14px var(--sans);padding:8px 10px;border:1px solid var(--edge);border-radius:var(--radius-sm);
-  background:var(--field);color:var(--ink);outline:none;box-shadow:inset 0 -1px 0 0 var(--field-edge)}
-.ln-find input:focus,.ln-find input:focus-visible{outline:none;box-shadow:inset 0 -2px 0 0 var(--accent)}
 .ln-ghost{position:absolute;margin:0;pointer-events:none;z-index:1}
 .ln-trail{display:none}
 /* Where three lanes would not fit, Sent folds into a trail above, and Now and Next share the width.
@@ -8953,14 +8936,10 @@ What is typed here stays in this browser.`;
     "In an editor: the language tab before this one": "W edytorze: poprzedni język",
     "In an editor: the language tab after this one": "W edytorze: następny język",
     "Switch the language being edited": "Przełącz edytowany język",
-    "Your intent edits and stars are set aside: this catalog cannot say which intent each belongs to.": "Odłożono własne zmiany i gwiazdki przy intencjach: ten katalog nie wskazuje, której intencji dotyczą.",
     "Edited cards this catalog does not have are kept as your own: {CARDS}.": "Zmienione karty, których ten katalog nie ma, zostają jako własne: {CARDS}.",
     "Starred cards this catalog does not have are off your list: {CARDS}.": "Karty z gwiazdką, których ten katalog nie ma, znikają z listy: {CARDS}.",
     "Save everything loaded now as a catalog file, your edits merged in": "Zapisuje wszystko, co wczytane, jako plik katalogu, razem z własnymi zmianami",
     "Load a catalog file from disk: it is read as data, never executed. It replaces what is loaded now, and nothing on disk changes.": "Wczytuje plik katalogu z dysku jako same dane, bez uruchamiania czegokolwiek. Zastępuje obecny katalog, a pliki na dysku zostają bez zmian.",
-    "Reset personal data": "Wyczyść dane własne",
-    "The saved card arrangement could not be read.": "Nie udało się odczytać zapisanego układu kart.",
-    "This version stores the arrangement in a new way, and the copy kept here could not be converted. The catalog is untouched and Etiuda runs as usual; only the card order, hidden cards and favourites kept here are affected. Reset personal data clears them and starts afresh.": "Ta wersja przechowuje układ w nowy sposób, a zapisanej tutaj kopii nie dało się przekształcić. Katalog jest nienaruszony, a Etiuda działa normalnie; zmiana dotyczy tylko zapisanych tutaj: kolejności kart, ukrytych kart i ulubionych. Wyczyść dane własne usuwa je i pozwala zacząć od nowa.",
     "Reset Etiuda": "Zresetuj Etiudę",
     "Returns this desk to a fresh install. It signs this computer out first, so it will need to sign in again.": "Przywraca stanowisko do stanu po świeżej instalacji. Najpierw wylogowuje ten komputer, więc potem trzeba będzie zalogować się ponownie.",
     "Reset Etiuda?": "Zresetować Etiudę?",
@@ -9522,7 +9501,7 @@ What is typed here stays in this browser.`;
     "A catalog of replies": "Katalog odpowiedzi",
     "Replies come in a catalog. Click <b>Next</b> to open the practice catalog in {FOLDER} and try Etiuda before your team's own arrives, or <b>Load catalog file</b> to choose another.": "Odpowiedzi są w katalogu. Proszę kliknąć <b>Dalej</b>, aby otworzyć przykładowy katalog z folderu {FOLDER} i wypróbować Etiudę, zanim dotrze katalog zespołu, albo <b>Wczytaj plik katalogu</b>, aby wybrać inny.",
     "Replies come in a catalog. Click <b>Next</b> to open {FILE} in {FOLDER}, or <b>Load catalog file</b> to choose another.": "Gotowe odpowiedzi przynosi katalog. Proszę kliknąć <b>Dalej</b>, aby otworzyć {FILE} z folderu {FOLDER}, albo <b>Wczytaj plik katalogu</b>, żeby wybrać inny.",
-    "Replies come in a catalog. Click <b>Load catalog file</b> and choose the team's catalog file in {FOLDER}; <b>Next</b> stays off until a catalog is in place.": "Gotowe odpowiedzi przynosi katalog. Proszę kliknąć <b>Wczytaj plik katalogu</b> i wybrać plik katalogu zespołu z folderu {FOLDER}; przycisk <b>Dalej</b> jest nieaktywny, dopóki katalog nie zostanie wczytany.",
+    "Replies come in a catalog. Click <b>Load catalog file</b> and choose a catalog file. <b>Next</b> stays off until a catalog is in place.": "Gotowe odpowiedzi przynosi katalog. Proszę kliknąć <b>Wczytaj plik katalogu</b> i wybrać plik katalogu. Przycisk <b>Dalej</b> jest nieaktywny, dopóki katalog nie zostanie wczytany.",
     "Replies come in a catalog. Click <b>Load catalog file</b> and choose the file; <b>Next</b> stays off until a catalog is in place, and the catalog stays in this browser, ready whenever you come back.": "Gotowe odpowiedzi przynosi katalog. Proszę kliknąć <b>Wczytaj plik katalogu</b> i wybrać plik; przycisk <b>Dalej</b> jest nieaktywny, dopóki katalog nie zostanie wczytany, a sam katalog zostanie w tej przeglądarce do następnej wizyty.",
     "comes with Etiuda": "dołączony do Etiudy",
     "Signed": "Podpisany",
@@ -10018,8 +9997,6 @@ What is typed here stays in this browser.`;
     "The catalog stamps this card.": "Katalog oznacza tę kartę pieczątką.",
     "You took the stamp off on this desk. Reset puts it back.": "Na tym stanowisku pieczątka jest zdjęta; wraca po kliknięciu Przywróć.",
     "Next after": "Po karcie:",
-    "learnt": "z praktyki",
-    "Sent after this card {N} times in the last four weeks": "Wysłana po tej karcie {N} razy w ciągu ostatnich czterech tygodni",
     "Next reply 1": "Następna odpowiedź 1",
     "Next reply 2": "Następna odpowiedź 2",
     "Next reply 3": "Następna odpowiedź 3",
@@ -10041,14 +10018,9 @@ What is typed here stays in this browser.`;
     "{N} min ago": "{N} min temu",
     "at {TIME}": "o {TIME}",
     "then": "potem",
-    "often": "często",
-    "One of the cards this desk has used most lately": "Jedna z kart ostatnio najczęściej używanych na tym stanowisku",
     "To choose from next: {N}.": "Dalej do wyboru: {N}.",
-    "What comes next is chosen with Add a reply.": 'Następną odpowiedź wybiera się przyciskiem "Dodaj odpowiedź".',
     "Cards or the timeline": "Karty albo oś czasu",
     "Switch between the cards and the timeline while nothing is being typed": "Przełącza między kartami a osią czasu, gdy nic nie jest wpisywane",
-    "Add it to the list": "Dodaj do listy",
-    "Taken off the list": "Usunięto z listy",
     "{NAME}, a teammate": "Członek zespołu: {NAME}",
     "A teammate": "Członek zespołu",
     "Signed by {DESK}, key {KEY}. Only that teammate can change this file; anyone with the folder can read it.": "Podpis: {DESK}, klucz {KEY}. Zmienić ten plik może tylko ten członek zespołu, a przeczytać każdy z dostępem do folderu.",
@@ -10629,7 +10601,6 @@ What is typed here stays in this browser.`;
     saveStats: () => saveStats,
     setStatsFlush: () => setStatsFlush,
     showDeskNotices: () => showDeskNotices,
-    showPackMigrationWarning: () => showPackMigrationWarning,
     syncSaveNotice: () => syncSaveNotice,
     takePack: () => takePack,
     whoOptions: () => whoOptions
@@ -11072,54 +11043,14 @@ What is typed here stays in this browser.`;
       intentRemoved: [],
       intentOverrides: {},
       intentCustom: [],
-      intentKeys: "",
       baseCards: null,
       editBases: {}
     };
   }
   var pack = emptyPack();
-  function migratePackKeys(p) {
-    if (!p || typeof p !== "object") return false;
-    let did = false;
-    if (!Array.isArray(p.cardOrder) && Array.isArray(p.macroOrder)) {
-      p.cardOrder = p.macroOrder;
-      did = true;
-    }
-    if (p.baseCards === void 0 && p.baseMacros !== void 0) {
-      p.baseCards = p.baseMacros;
-      did = true;
-    }
-    if (Object.prototype.hasOwnProperty.call(p, "macroOrder") && p.macroOrder != null && !Array.isArray(p.macroOrder) && !Array.isArray(p.cardOrder)) {
-      throw new Error("the saved card arrangement is not a list");
-    }
-    return did;
-  }
-  var packMigrationFailed = false;
   function resetPack() {
     pack = emptyPack();
     BASE_M = [];
-    packMigrationFailed = false;
-  }
-  function showPackMigrationWarning() {
-    if (!packMigrationFailed || document.getElementById("eMigrateWarn")) return;
-    const lead = t("The saved card arrangement could not be read.");
-    eNotice(
-      "eMigrateWarn",
-      lead,
-      t("This version stores the arrangement in a new way, and the copy kept here could not be converted. The catalog is untouched and Etiuda runs as usual; only the card order, hidden cards and favourites kept here are affected. Reset personal data clears them and starts afresh."),
-      null,
-      { label: t("Reset personal data"), run: () => {
-        try {
-          lsKeys().filter(eResetKey).forEach((k) => lsDel(k));
-        } catch (e) {
-        }
-        try {
-          ssDel("eSessionTabs");
-        } catch (e) {
-        }
-        location.replace(location.href.split("#")[0]);
-      } }
-    );
   }
   var NOTICE_FROM = {
     eTeamLapse: "#catNow",
@@ -11127,7 +11058,6 @@ What is typed here stays in this browser.`;
     eTeamStranded: "#catNow",
     eTeamRemoved: "#catNow",
     eTeamElsewhere: "#catNow",
-    eMigrateWarn: "#catNow",
     eHotkeyNote: "#settingsBtn"
   };
   var NOTICE_ETIUDA = ".row .brand";
@@ -11233,128 +11163,21 @@ What is typed here stays in this browser.`;
     showDeskRefused();
     syncSaveNotice();
   }
-  var TAG_KEYED = "tag";
-  var ASIDE = "IntentsAside";
-  var INTENT_LISTS = ["intentHidden", "intentFavourites", "intentRemoved"];
-  function storedIntentOrder() {
-    try {
-      const v = JSON.parse(lyGet("IntentOrder") || "null");
-      return Array.isArray(v) ? v : null;
-    } catch (e) {
-      return null;
-    }
-  }
-  function cardIntentsOf(m) {
-    return m && Array.isArray(m.intents) ? m.intents : null;
-  }
-  function eachPersonalCard(fn) {
-    (pack.custom || []).forEach(fn);
-    Object.keys(pack.overrides || {}).forEach((k) => fn(pack.overrides[k]));
-  }
-  function namesAnIntent(order) {
-    let found = Object.keys(pack.intentOverrides || {}).length > 0 || Object.keys(pack.intentCounts || {}).length > 0 || INTENT_LISTS.some((n) => (pack[n] || []).length > 0) || Array.isArray(order) && order.length > 0;
-    eachPersonalCard((m) => {
-      const l = cardIntentsOf(m);
-      if (l && l.some((x) => typeof x === "number")) found = true;
-    });
-    return found;
-  }
-  function rekeyIntentLayer(order) {
-    const n = intentCount();
-    const at = (x) => {
-      if (!Number.isInteger(x) || x < 0) return "";
-      if (x < n) return SW_IDS[x] ? "t:" + SW_IDS[x] : "";
-      const c = (pack.intentCustom || [])[x - n];
-      return c && c.id ? String(c.id) : "";
-    };
-    const key = (k) => {
-      const m = /^i:(\d+)$/.exec(String(k));
-      return m ? at(+m[1]) : String(k);
-    };
-    const remap = (o) => {
-      const out = {};
-      Object.keys(o || {}).forEach((k) => {
-        const to = key(k);
-        if (to) out[to] = o[k];
-      });
-      return out;
-    };
-    pack.intentOverrides = remap(pack.intentOverrides);
-    pack.intentCounts = remap(pack.intentCounts);
-    INTENT_LISTS.forEach((name) => {
-      pack[name] = (pack[name] || []).map(key).filter(Boolean);
-    });
-    eachPersonalCard((m) => {
-      const l = cardIntentsOf(m);
-      if (l) m.intents = l.map((x) => typeof x === "number" ? at(x) : String(x)).filter(Boolean);
-    });
-    if (Array.isArray(order))
-      lySet("IntentOrder", JSON.stringify(order.map((x) => typeof x === "number" ? at(x) : String(x)).filter(Boolean)));
-  }
-  function setAsideIntentLayer(order) {
-    const aside = {
-      intentOverrides: pack.intentOverrides,
-      intentCounts: pack.intentCounts,
-      IntentOrder: order,
-      cards: {}
-    };
-    INTENT_LISTS.forEach((name) => {
-      aside[name] = pack[name] || [];
-    });
-    eachPersonalCard((m) => {
-      const l = cardIntentsOf(m);
-      if (!l || !l.some((x) => typeof x === "number")) return;
-      if (m.id) aside.cards[m.id] = l;
-      m.intents = l.filter((x) => typeof x !== "number");
-    });
-    try {
-      lySet(ASIDE, JSON.stringify(aside));
-    } catch (e) {
-    }
-    pack.intentOverrides = {};
-    pack.intentCounts = {};
-    INTENT_LISTS.forEach((name) => {
-      pack[name] = [];
-    });
-    lyDel("IntentOrder");
-    setTimeout(() => {
-      try {
-        toast(t("Your intent edits and stars are set aside: this catalog cannot say which intent each belongs to."));
-      } catch (e) {
-      }
-    }, 1400);
-  }
-  function migrateIntentKeys() {
-    if (pack.intentKeys === TAG_KEYED) return "";
-    const n = intentCount();
-    if (!n) return "";
-    const order = storedIntentOrder();
-    if (namesAnIntent(order)) {
-      let exact = true;
-      for (let i = 0; i < n; i++) if (!SW_IDS[i]) exact = false;
-      if (exact) rekeyIntentLayer(order);
-      else setAsideIntentLayer(order);
-    }
-    pack.intentKeys = TAG_KEYED;
-    savePack();
-    return "done";
-  }
   var STATS_FIELDS = ["useCounts", "useAt", "intentCounts", "searchMisses", "langs", "dayIds", "daysSince", "suggestTaken", "suggestOpen"];
   function withCounts(p) {
     const map = (v) => !!v && typeof v === "object" && !Array.isArray(v);
-    let st = null, older = null;
+    let st = null, closed = null;
     try {
       st = JSON.parse(lyGet("Stats") || "null");
-      older = JSON.parse(lyGet("Days") || "null");
+      closed = JSON.parse(lyGet("Days") || "null");
     } catch (e) {
     }
-    if (!map(st)) return p;
     const out = map(p) ? p : {};
     STATS_FIELDS.forEach((k) => {
-      if (k in st) out[k] = st[k];
+      if (map(st) && k in st) out[k] = st[k];
       else delete out[k];
     });
-    out.days = Object.assign({}, map(older) ? older : map(out.days) ? out.days : {}, map(st.days) ? st.days : {});
+    out.days = Object.assign({}, map(closed) ? closed : {}, map(st) && map(st.days) ? st.days : {});
     return out;
   }
   function loadPack() {
@@ -11366,19 +11189,6 @@ What is typed here stays in this browser.`;
     }
     if (!p || typeof p !== "object" || Array.isArray(p)) p = null;
     p = withCounts(p);
-    try {
-      migratePackKeys(p);
-    } catch (e) {
-      packMigrationFailed = true;
-      try {
-        console.error("pack migration failed", e);
-      } catch (_) {
-      }
-    }
-    if (p) {
-      delete p.macroOrder;
-      delete p.baseMacros;
-    }
     pack = Object.assign(emptyPack(), p || {});
     if (!Array.isArray(pack.hidden)) pack.hidden = [];
     if (!pack.overrides || typeof pack.overrides !== "object" || Array.isArray(pack.overrides)) pack.overrides = {};
@@ -11426,8 +11236,6 @@ What is typed here stays in this browser.`;
     else Object.keys(pack.editBases).forEach((k) => {
       if (!pack.editBases[k] || typeof pack.editBases[k] !== "object" || Array.isArray(pack.editBases[k])) delete pack.editBases[k];
     });
-    if (pack.intentKeys !== TAG_KEYED) pack.intentKeys = "";
-    migrateIntentKeys();
   }
   function whoOptions() {
     return Array.isArray(pack && pack.who) ? pack.who : WHO_BASE;
@@ -24406,7 +24214,6 @@ What is typed here stays in this browser.`;
     nextHitHtml: () => nextHitHtml,
     nextHits: () => nextHits,
     nextIdsOf: () => nextIdsOf,
-    nextListWrite: () => nextListWrite,
     nextLive: () => nextLive,
     nextReplies: () => nextReplies,
     nextSaveFields: () => nextSaveFields,
@@ -24451,17 +24258,6 @@ What is typed here stays in this browser.`;
     if (!catalog) return { next: Array.isArray(card && card.next) ? card.next.slice() : [] };
     if (!ov || !Array.isArray(ov.next)) return {};
     return { next: ov.next.slice(), nextWas: Array.isArray(ov.nextWas) ? ov.nextWas.map(String) : nextIdsOf(base && base.next) };
-  }
-  function nextListWrite(card, base, ov, ids, live) {
-    const self = String(card && card.id || "");
-    const st = nextFoldState(card, base, ov, live), pool = st.rows.concat(st.catalog || []);
-    const rows = nextLive((Array.isArray(ids) ? ids : []).map(String).map((id) => pool.find((e) => e.to === id) || { to: id }), self, live);
-    if (!base) return { own: rows };
-    const o = Object.assign({}, ov || {});
-    delete o.next;
-    delete o.nextWas;
-    Object.assign(o, nextSaveFields(rows, st.catalog, base, ov, true));
-    return { override: Object.keys(o).length ? o : null };
   }
   function nextFold(s) {
     return foldDiacritics(String(s == null ? "" : s).toLowerCase());
@@ -33306,7 +33102,7 @@ What is typed here stays in this browser.`;
     if (pick && pick.file) {
       return t("Replies come in a catalog. Click <b>Next</b> to open {FILE} in {FOLDER}, or <b>Load catalog file</b> to choose another.").split("{FILE}").join(esc(pick.file)).split("{FOLDER}").join(esc(dir));
     }
-    return t("Replies come in a catalog. Click <b>Load catalog file</b> and choose the team's catalog file in {FOLDER}; <b>Next</b> stays off until a catalog is in place.").split("{FOLDER}").join(esc(dir));
+    return t("Replies come in a catalog. Click <b>Load catalog file</b> and choose a catalog file. <b>Next</b> stays off until a catalog is in place.");
   }
   function menuOpen() {
     const m = $("#settingsMenu");
@@ -34592,7 +34388,7 @@ What is typed here stays in this browser.`;
     }
   }
   var REQUESTS_ASIDE = "RequestsAside";
-  var INTENT_LISTS2 = ["intentHidden", "intentFavourites", "intentRemoved"];
+  var INTENT_LISTS = ["intentHidden", "intentFavourites", "intentRemoved"];
   function carryIntentLayer(find) {
     const aside = {};
     const put = (n, k, v) => {
@@ -34622,7 +34418,7 @@ What is typed here stays in this browser.`;
       if (!to) mark(n, i);
       return to;
     }).filter((x, i, a) => x && a.indexOf(x) === i);
-    INTENT_LISTS2.forEach((name) => {
+    INTENT_LISTS.forEach((name) => {
       if (Array.isArray(pack[name])) pack[name] = follow(pack[name], (n) => put(n, name, true));
     });
     let order = null;
@@ -38530,7 +38326,7 @@ What is typed here stays in this browser.`;
     return [E_CATALOG_STORE, E_CATALOG_KEY, nsKey("Sample"), nsKey("DeskMark"), nsKey("CatalogTrust"), nsKey("CatalogSigner"), nsKey("CatalogSignerPub"), nsKey("CatalogFrom")];
   }
   var CLEAR_KEEP_LAYER = ["Stats", "Days", "Exported", "LooseId", "Shared", "SharedOwn", "SharedFile", "EditionMarks"];
-  var CLEAR_KEEP_PACK = ["v", "intentKeys", "baseCards", "baseMacros", "useCounts", "useAt", "intentCounts", "searchMisses", "langs", "days", "dayIds", "daysSince"];
+  var CLEAR_KEEP_PACK = ["v", "baseCards", "useCounts", "useAt", "intentCounts", "searchMisses", "langs", "days", "dayIds", "daysSince"];
   function packKept(raw, keep) {
     let p = null;
     try {
@@ -44841,8 +44637,7 @@ What is typed here stays in this browser.`;
     lanesPageScroller: () => lanesPageScroller,
     lanesShortcut: () => lanesShortcut,
     toggleLanes: () => toggleLanes,
-    wireLanes: () => wireLanes,
-    writeLaneList: () => writeLaneList
+    wireLanes: () => wireLanes
   });
 
   // src/modules/next-dock.js
@@ -44987,7 +44782,7 @@ What is typed here stays in this browser.`;
     const body = ps.length ? String(fill(ps[0], m, 0, l) || "").replace(/\s+/g, " ").trim() : "";
     const key = formatActionChord("nextCopy" + (i + 1));
     const slot = catSlot(m.c);
-    return '<button type="button" class="nd-row" data-k="' + i + '"' + (slot >= 0 ? ' data-ec="' + slot + '"' : "") + '><span class="nd-key">' + (key && key !== "-" ? "<kbd>" + esc(key) + "</kbd>" : "") + '</span><span class="nd-main"><span class="nd-head">' + catIconSvg(m.c, "cat-ic nd-cat") + '<span class="nd-t">' + esc(cardTitle(m)) + "</span>" + (cardCommits(m) ? stampHtml("nd-stamp") : "") + (r.learnt ? '<span class="nd-learnt" title="' + esc(t("Sent after this card {N} times in the last four weeks").replace("{N}", String(r.n))) + '">' + esc(t("learnt")) + "</span>" : "") + '</span><span class="nd-b">' + esc(body) + "</span></span></button>";
+    return '<button type="button" class="nd-row" data-k="' + i + '"' + (slot >= 0 ? ' data-ec="' + slot + '"' : "") + '><span class="nd-key">' + (key && key !== "-" ? "<kbd>" + esc(key) + "</kbd>" : "") + '</span><span class="nd-main"><span class="nd-head">' + catIconSvg(m.c, "cat-ic nd-cat") + '<span class="nd-t">' + esc(cardTitle(m)) + "</span>" + (cardCommits(m) ? stampHtml("nd-stamp") : "") + '</span><span class="nd-b">' + esc(body) + "</span></span></button>";
   }
   function drawDock() {
     if (!dockEl) return;
@@ -45143,11 +44938,6 @@ What is typed here stays in this browser.`;
   var laneTick = 0;
   var laneRows = [];
   var laneFrom = null;
-  var laneFind = false;
-  var laneHits = [];
-  var laneHit = 0;
-  var laneFocus = null;
-  var laneDrag = null;
   var lanesEl = () => $("#lanes");
   function lanesOpen() {
     return lanesOn;
@@ -45186,8 +44976,6 @@ What is typed here stays in this browser.`;
     laneFresh = want;
     laneMark = -1;
     laneKey = "";
-    laneFind = false;
-    laneDrag = null;
     const shell = document.querySelector("#pageScroll > .shell");
     if (shell) shell.inert = want;
     animatePillsBox(() => {
@@ -45241,12 +45029,11 @@ What is typed here stays in this browser.`;
       now.name,
       log.map((e) => e.id + "@" + (e.at || "") + (e.l || "") + (e.b | 0)).join(","),
       rows.map((r) => r.id + (r.learnt ? "~" : r.used ? "+" : "")).join(","),
-      fold && fold.own ? "own" : "",
       after.map((a) => a.map((x) => x.id).join("+")).join("/"),
       lang,
       uiLang()
     ].join("|");
-    return { now, live, nowCard, log, last, sent, rows, fold, after, key };
+    return { now, live, nowCard, log, last, sent, rows, after, key };
   }
   var laneClock = (ms) => {
     const d = new Date(ms);
@@ -45283,21 +45070,13 @@ What is typed here stays in this browser.`;
       const n = st.live.get(x.id);
       return n ? cardTitle(n) : "";
     }).filter(Boolean);
-    const off = r.learnt || r.used;
-    const grip = off ? "" : '<button type="button" class="nx-grip" title="' + esc(t("Drag to reorder")) + '" aria-label="' + esc(t("Drag to reorder")) + '"></button>';
-    const act = off ? '<button type="button" class="ln-keep" title="' + esc(t("Add it to the list")) + '" aria-label="' + esc(t("Add it to the list")) + '">' + ICON_PLUS + "</button>" : '<button type="button" class="nx-x" title="' + esc(t("Take it off the list")) + '" aria-label="' + esc(t("Take it off the list")) + '">' + ICON_X + "</button>";
     const l = cardLang(m), ps = parts(m, l), blocks = Math.max(1, ps.length);
     let txts = "";
     for (let b = 0; b < blocks; b++) {
       const chip = blocks > 1 ? '<span class="ln-chip ln-part">' + (b + 1) + "/" + blocks + "</span>" : "";
       txts += '<div class="txt ln-txt' + (i === laneMark && b === 0 ? " sel" : "") + '" role="button" data-b="' + b + '">' + chip + '<span class="ln-clamp">' + escFilled(laneBody(m, b).replace(/\s+/g, " ").trim()) + "</span></div>";
     }
-    return '<div class="card ln-row' + (i === laneMark ? " on" : "") + '" data-k="' + i + '" data-to="' + esc(r.id) + '"' + (slot >= 0 ? ' data-ec="' + slot + '"' : "") + (r.learnt ? ' data-learnt=""' : r.used ? ' data-used=""' : "") + '><div class="chead">' + grip + (key && key !== "-" ? '<kbd class="ln-key">' + esc(key) + "</kbd>" : "") + laneTitleHtml(m) + (r.learnt ? '<span class="nd-learnt" title="' + esc(t("Sent after this card {N} times in the last four weeks").replace("{N}", String(r.n))) + '">' + esc(t("learnt")) + "</span>" : r.used ? '<span class="nd-learnt" title="' + esc(t("One of the cards this desk has used most lately")) + '">' + esc(t("often")) + "</span>" : "") + '<span class="ln-acts">' + act + "</span></div>" + txts + (then.length ? '<div class="ln-then" role="list"><span class="ln-then-l">' + esc(t("then")) + "</span>" + then.map((n) => '<span class="ln-chip" role="listitem">' + esc(n) + "</span>").join('<span class="ln-sep">' + esc(LN_DOT) + "</span>") + "</div>" : "") + "</div>";
-  }
-  function laneEditHtml(st) {
-    const own = st.fold && st.fold.own ? '<div class="ln-src"><span class="nx-who own">' + esc(t("Your list")) + '</span><button type="button" class="btn ln-back">' + esc(t("Back to the catalog's")) + "</button></div>" : "";
-    const add = laneFind ? '<div class="ln-find"><input type="text" id="lnFind" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="lnHits" aria-label="' + esc(t("Find a card to add")) + '" placeholder="' + esc(t("a card's title")) + '"><div class="nx-hits" id="lnHits" role="listbox"></div></div>' : '<div class="ln-add"><button type="button" class="btn nx-add-btn ln-add-btn">' + ICON_PLUS + "<span>" + esc(t("Add a reply")) + "</span></button></div>";
-    return own + add;
+    return '<div class="card ln-row' + (i === laneMark ? " on" : "") + '" data-k="' + i + '" data-to="' + esc(r.id) + '"' + (slot >= 0 ? ' data-ec="' + slot + '"' : "") + (r.learnt ? ' data-learnt=""' : r.used ? ' data-used=""' : "") + '><div class="chead">' + (key && key !== "-" ? '<kbd class="ln-key">' + esc(key) + "</kbd>" : "") + laneTitleHtml(m) + "</div>" + txts + (then.length ? '<div class="ln-then" role="list"><span class="ln-then-l">' + esc(t("then")) + "</span>" + then.map((n) => '<span class="ln-chip" role="listitem">' + esc(n) + "</span>").join('<span class="ln-sep">' + esc(LN_DOT) + "</span>") + "</div>" : "") + "</div>";
   }
   function lanesHtml(st) {
     const back = String(t("{KEY} back to the cards")).split("{KEY}");
@@ -45312,7 +45091,7 @@ What is typed here stays in this browser.`;
     const crumbs = st.sent.slice(-TRAIL_SHOWN), older = st.sent.length > crumbs.length;
     const trail = k ? '<div class="ln-trail" role="list" aria-label="' + esc(t("Sent")) + '">' + crumbs.map((e, i) => '<span class="ln-crumb' + (i === 0 && older ? " ln-older" : "") + '" role="listitem">' + laneTitleHtml(st.live.get(String(e.id))) + "</span>").join("") + "</div>" : "";
     const nextAt = Math.max(2, k);
-    return head + trail + '<div class="ln-cols" style="grid-template-rows:auto repeat(' + k + ',auto) auto 1fr"><div class="ln-h ln-h1">' + esc(t("Sent")) + '</div><div class="ln-h ln-h2">' + esc(t("Now")) + '</div><div class="ln-h ln-h3">' + esc(t("Next")) + "</div>" + st.sent.map((e, i) => laneSentHtml(st, e, i)).join("") + '<div class="card ln-now"' + (slot >= 0 ? ' data-ec="' + slot + '"' : "") + ' style="grid-row:' + (k + 2) + '"><div class="chead">' + laneTitleHtml(m) + laneWhen(st.last) + "</div>" + blk + '</div><div class="ln-next" style="grid-row:' + nextAt + " / span " + (k + 4 - nextAt) + '">' + rows + laneEditHtml(st) + '</div><svg class="ln-wires" aria-hidden="true"></svg></div>';
+    return head + trail + '<div class="ln-cols" style="grid-template-rows:auto repeat(' + k + ',auto) auto 1fr"><div class="ln-h ln-h1">' + esc(t("Sent")) + '</div><div class="ln-h ln-h2">' + esc(t("Now")) + '</div><div class="ln-h ln-h3">' + esc(t("Next")) + "</div>" + st.sent.map((e, i) => laneSentHtml(st, e, i)).join("") + '<div class="card ln-now"' + (slot >= 0 ? ' data-ec="' + slot + '"' : "") + ' style="grid-row:' + (k + 2) + '"><div class="chead">' + laneTitleHtml(m) + laneWhen(st.last) + "</div>" + blk + '</div><div class="ln-next" style="grid-row:' + nextAt + " / span " + (k + 4 - nextAt) + '">' + rows + '</div><svg class="ln-wires" aria-hidden="true"></svg></div>';
   }
   function drawWires() {
     const el = lanesEl(), cols = el && el.querySelector(".ln-cols"), svg = cols && cols.querySelector(".ln-wires");
@@ -45415,7 +45194,7 @@ What is typed here stays in this browser.`;
     return true;
   }
   function laneStepWords(n) {
-    return n ? t("To choose from next: {N}.").replace("{N}", String(n)) : t("What comes next is chosen with Add a reply.");
+    return t("To choose from next: {N}.").replace("{N}", String(n));
   }
   function drawLanes(arrived) {
     const el = lanesEl();
@@ -45437,22 +45216,15 @@ What is typed here stays in this browser.`;
     markCutText(el);
     drawWires();
     if (arrived === true && st.nowCard) {
-      const say = () => sayLive(laneStepWords(st.rows.length));
+      const say = () => {
+        if (st.rows.length) sayLive(laneStepWords(st.rows.length));
+      };
       if (!was || !walkTo(el, was, say)) say();
     }
     const nowEl = (opening || arrived === true) && el.querySelector(".ln-now");
     if (nowEl && nowEl.scrollIntoView) try {
       nowEl.scrollIntoView({ block: "nearest" });
     } catch (_) {
-    }
-    if (laneFind) drawLaneHits();
-    const f = laneFocus;
-    laneFocus = null;
-    const to = f && (f.sel === "#lnFind" ? el.querySelector("#lnFind") : el.querySelector('.ln-row[data-to="' + cssEsc(String(f.to)) + '"] ' + f.sel));
-    if (to) try {
-      to.focus({ preventScroll: true });
-    } catch (_) {
-      to.focus();
     }
   }
   function laneMarkTo(i) {
@@ -45504,186 +45276,6 @@ What is typed here stays in this browser.`;
     if (/^navPill/.test(id)) return true;
     return void 0;
   }
-  var laneListIds = () => laneRows.filter((r) => !r.learnt && !r.used).map((r) => r.id);
-  function writeLaneList(ids, said, from) {
-    const id = lanesOn ? laneFrom : null, card = id != null ? (cards || []).find((m) => m && String(m.id) === id) : null;
-    if (!card) return false;
-    const base = baseCard(card.id), entry = base ? null : (pack.custom || []).find((x) => x && String(x.id) === id);
-    if (!base && !entry) return false;
-    if (!pack.overrides) pack.overrides = {};
-    const was = base ? pack.overrides[card.id] ? JSON.stringify(pack.overrides[card.id]) : null : entry.next ? JSON.stringify(entry.next) : null;
-    const live = new Set((cards || []).filter((m) => m && m.id).map((m) => String(m.id)));
-    const w = nextListWrite(card, base, base ? pack.overrides[card.id] : null, ids, live);
-    const wasAt = entry ? entry.changedAt : void 0;
-    if (base) putOverride(card.id, w.override);
-    else {
-      const before = Object.assign({}, entry);
-      if (w.own.length) entry.next = w.own;
-      else delete entry.next;
-      stampChanged(entry, before);
-    }
-    savePack();
-    hooks.rebuildCards();
-    if (said) offerUndo(said, () => {
-      if (base) {
-        if (was) pack.overrides[card.id] = JSON.parse(was);
-        else delete pack.overrides[card.id];
-      } else {
-        const e = (pack.custom || []).find((x) => x && String(x.id) === id);
-        if (e) {
-          if (was) e.next = JSON.parse(was);
-          else delete e.next;
-          if (wasAt) e.changedAt = wasAt;
-          else delete e.changedAt;
-        }
-      }
-      savePack();
-      hooks.rebuildCards();
-    }, null, from);
-    return true;
-  }
-  function laneMove(k, to) {
-    const ids = laneListIds();
-    if (to < 0 || to >= ids.length || k === to) return;
-    ids.splice(to, 0, ids.splice(k, 1)[0]);
-    laneFocus = { to: ids[to], sel: ".nx-grip" };
-    writeLaneList(ids);
-  }
-  function drawLaneHits() {
-    const el = lanesEl(), box = el && el.querySelector("#lnHits"), q = el && el.querySelector("#lnFind");
-    if (!box || !q) return;
-    laneHits = nextHits(q.value, laneFrom, new Set(laneListIds()));
-    if (laneHit >= laneHits.length) laneHit = 0;
-    box.innerHTML = laneHits.map((m, i) => '<div class="nx-hit' + (i === laneHit ? " on" : "") + '" role="option" id="lnHit' + i + '" aria-selected="' + (i === laneHit ? "true" : "false") + '" data-to="' + esc(m.id) + '"><span>' + nextHitHtml(cardTitle(m), q.value) + "</span><small>" + esc(CATS[m.c] || "") + "</small></div>").join("");
-    markCutText(box);
-    q.setAttribute("aria-expanded", laneHits.length ? "true" : "false");
-    if (laneHits.length) q.setAttribute("aria-activedescendant", "lnHit" + laneHit);
-    else q.removeAttribute("aria-activedescendant");
-  }
-  function laneFindOpen(on) {
-    laneFind = !!on;
-    laneHit = 0;
-    if (on) laneFocus = { sel: "#lnFind" };
-    laneKey = "";
-    drawLanes();
-  }
-  function laneTake(id) {
-    if (!id) return;
-    laneFind = true;
-    laneFocus = { sel: "#lnFind" };
-    writeLaneList(laneListIds().concat(String(id)));
-  }
-  function wireLaneEdits(el) {
-    el.addEventListener("click", (e) => {
-      const at = e.target;
-      if (!at || !at.closest || !el.contains(at)) return true;
-      const row2 = at.closest(".ln-row"), k = row2 ? +row2.dataset.k : -1;
-      if (at.closest(".nx-x")) {
-        writeLaneList(laneListIds().filter((x) => x !== row2.dataset.to), "Taken off the list", originOf(at.closest(".nx-x"), null, ".ln-row .nx-x"));
-        return true;
-      }
-      if (at.closest(".ln-keep")) {
-        writeLaneList(laneListIds().concat(row2.dataset.to));
-        return true;
-      }
-      if (at.closest(".nx-grip")) return true;
-      if (at.closest(".ln-back")) {
-        const st = laneState();
-        writeLaneList(st.fold && st.fold.catalog ? nextIdsOf(st.fold.catalog) : [], "Back to the catalog's", originOf(at.closest(".ln-back"), null, ".ln-back"));
-        return true;
-      }
-      if (at.closest(".ln-add-btn")) {
-        laneFindOpen(true);
-        return true;
-      }
-      const hit = at.closest(".nx-hit");
-      if (hit) {
-        laneTake(hit.getAttribute("data-to"));
-        return true;
-      }
-      const txt = at.closest(".ln-txt");
-      const part = txt && txt.dataset.b != null ? +txt.dataset.b : 0;
-      return k < 0 ? false : (laneCopy(k, false, part), true);
-    });
-    el.addEventListener("pointerdown", (e) => {
-      if (e.target && e.target.closest && e.target.closest(".nx-hit")) e.preventDefault();
-    });
-    el.addEventListener("keydown", (e) => {
-      const g = e.target && e.target.closest && e.target.closest(".nx-grip");
-      if (g && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
-        e.preventDefault();
-        e.stopPropagation();
-        const k = +g.closest(".ln-row").dataset.k;
-        laneMove(k, k + (e.key === "ArrowUp" ? -1 : 1));
-        return;
-      }
-      if (!e.target || e.target.id !== "lnFind") return;
-      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-        if (!laneHits.length) return;
-        e.preventDefault();
-        e.stopPropagation();
-        laneHit = (laneHit + (e.key === "ArrowDown" ? 1 : laneHits.length - 1)) % laneHits.length;
-        drawLaneHits();
-      } else if (e.key === "Enter") {
-        e.preventDefault();
-        e.stopPropagation();
-        if (laneHits[laneHit]) laneTake(laneHits[laneHit].id);
-      } else if (e.key === "Escape") {
-        e.preventDefault();
-        e.stopPropagation();
-        laneFindOpen(false);
-      }
-    });
-    el.addEventListener("input", (e) => {
-      if (e.target && e.target.id === "lnFind") {
-        laneHit = 0;
-        drawLaneHits();
-      }
-    });
-    el.addEventListener("focusout", (e) => {
-      const q = e.target;
-      if (!q || q.id !== "lnFind") return;
-      setTimeout(() => {
-        if (laneFind && document.activeElement !== q && !String(q.value || "").trim() && q.isConnected) laneFindOpen(false);
-      }, 0);
-    });
-    el.addEventListener("pointerdown", (e) => {
-      const g = e.button === 0 && e.pointerType !== "touch" && e.target && e.target.closest && e.target.closest(".nx-grip");
-      if (!g) return;
-      laneDrag = { row: g.closest(".ln-row"), y: e.clientY, moved: false };
-      try {
-        g.setPointerCapture(e.pointerId);
-      } catch (_) {
-      }
-    });
-    el.addEventListener("pointermove", (e) => {
-      if (!laneDrag) return;
-      if (!laneDrag.moved) {
-        if (Math.abs(e.clientY - laneDrag.y) < 4) return;
-        laneDrag.moved = true;
-        laneDrag.row.classList.add("ln-drag");
-      }
-      const list2 = [...el.querySelectorAll(".ln-row:not([data-learnt]):not([data-used])")], others = list2.filter((r) => r !== laneDrag.row);
-      let to = 0;
-      others.forEach((r) => {
-        const q = r.getBoundingClientRect();
-        if (e.clientY > q.top + q.height / 2) to++;
-      });
-      if (list2.indexOf(laneDrag.row) === to) return;
-      const ref = others[to] || null;
-      laneDrag.row.parentNode.insertBefore(laneDrag.row, ref || (others.length ? others[others.length - 1].nextSibling : laneDrag.row));
-      drawWires();
-    });
-    const up = () => {
-      const d = laneDrag;
-      laneDrag = null;
-      if (!d || !d.moved) return;
-      d.row.classList.remove("ln-drag");
-      const order = [...el.querySelectorAll(".ln-row:not([data-learnt]):not([data-used])")].map((r) => r.dataset.to), ids = laneListIds();
-      if (order.join("\n") !== ids.join("\n")) writeLaneList(order);
-    };
-    ["pointerup", "pointercancel", "lostpointercapture"].forEach((k) => el.addEventListener(k, up));
-  }
   function wireLanes() {
     const el = lanesEl(), fab = $("#nextFab");
     if (!el) return;
@@ -45695,10 +45287,16 @@ What is typed here stays in this browser.`;
       if (e && e.detail > 0 && fab.blur) fab.blur();
     });
     el.addEventListener("click", (e) => {
-      const blk = e.target && e.target.closest && e.target.closest(".ln-blk");
-      if (blk && laneFrom != null) copyCardPart(laneFrom, +blk.dataset.b, blk);
+      const at = e.target;
+      if (!at || !at.closest || !el.contains(at)) return;
+      const blk = at.closest(".ln-blk");
+      if (blk) {
+        if (laneFrom != null) copyCardPart(laneFrom, +blk.dataset.b, blk);
+        return;
+      }
+      const row2 = at.closest(".ln-row"), txt = at.closest(".ln-txt");
+      if (row2) laneCopy(+row2.dataset.k, false, txt && txt.dataset.b != null ? +txt.dataset.b : 0);
     });
-    wireLaneEdits(el);
     if (intentEl) intentEl.addEventListener("input", () => {
       if (lanesOn && String(intentEl.value || "")) toggleLanes(false);
     });
@@ -47894,10 +47492,6 @@ What is typed here stays in this browser.`;
     placeRailNow();
     try {
       if (typeof E_BOOT_OK === "function") E_BOOT_OK();
-    } catch (e) {
-    }
-    try {
-      showPackMigrationWarning();
     } catch (e) {
     }
     try {

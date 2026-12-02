@@ -3317,56 +3317,49 @@ const CARD_B = {
         "cards live hidden nofab false | lanes inert shown fab true | cards live hidden fab false emptied | lanes inert shown fab true | cards live hidden fab false"
         + " | cards live hidden fab false digit:-"
         + " | true;true,2,true,true;false;true;true"));
-    /* A list edited in the lanes is written where the editor writes it: an own card's whole list in its entry,
-       by the same rule (814ed1), and only the reply sent last is edited. */
+    /* The Timeline shows the card's list and edits nothing: the list is edited in the card editor's Next fold
+       (814A to 814C, 814R), so a row here carries no grip, no remove, no add, no way back to the catalog's and no
+       search, and the module has no writer. An own card and a catalog card are both drawn, the catalog's override
+       untouched. */
     const P = await import(MOD("pack.js"));
     const hadCustom = P.pack.custom;
+    const EDIT_MARKS = /nx-grip|nx-x|ln-keep|ln-back|ln-add|ln-find|ln-src|ln-acts|lnFind|nx-who/;
     try {
       const own = { id: "u:ln-own", c: "orders", en: "Body of own", t: "Title own", next: [{ to: "c-ln-b" }, { to: "c-ln-c" }] };
       P.pack.custom = [JSON.parse(JSON.stringify(own))];
       AS.setCards(AS.cards.concat([own]));
       document.activeElement = body; LN.lanesKey();
       LP.bumpUseCount("u:ln-own", "en");
-      const shownFirst = /data-to="c-ln-b"[\s\S]*data-to="c-ln-c"/.test(lanesBox.innerHTML);
-      const wrote = LN.writeLaneList(["c-ln-c", "c-ln-b", "c-ln-gone"]);
-      const after = JSON.stringify(P.pack.custom[0].next);
-      const emptied = LN.writeLaneList([]) && !("next" in P.pack.custom[0]);
+      const html = lanesBox.innerHTML;
+      const shownFirst = /data-to="c-ln-b"[\s\S]*data-to="c-ln-c"/.test(html);
       LN.toggleLanes(false);
-      check("lanes.js", "814ed2 a reorder in the lanes writes the reply sent last's own list, live cards only, and an emptied list leaves no list",
-        () => eq([shownFirst, wrote, after, emptied, LN.writeLaneList(["c-ln-b"])].join("|"),
-          'true|true|[{"to":"c-ln-c"},{"to":"c-ln-b"}]|true|false'));
+      check("lanes.js", "814ed2 the lanes draw an own card's list in its order and edit nothing: no grip, remove, add, back or search control, no writer in the module (814ed2 before: a reorder in the lanes wrote the reply sent last's own list)",
+        () => eq([shownFirst, (html.match(/class="card ln-row/g) || []).length, EDIT_MARKS.test(html), typeof LN.writeLaneList].join("|"), "true|2|false|undefined"));
     } finally { P.pack.custom = hadCustom; }
-    /* A catalog card's list is written to its override beside the ids it replaced, the catalog's own card is
-       never touched, and Back to the catalog's, clicked in the lanes, offers the agent's list back. */
-    const CMod = await import(MOD("card-model.js"));
-    const hadOv = P.pack.overrides, hadMake = document.createElement, hadContains = lanesBox.contains;
+    const hadOv = P.pack.overrides, hadContains = lanesBox.contains, hadMake = document.createElement;
     const cat = { id: "c-ln-cat", c: "orders", en: "Body of c-ln-cat", t: "Title c-ln-cat", next: [{ to: "c-ln-b" }, { to: "c-ln-c" }] };
     const base = JSON.parse(JSON.stringify(cat));
-    let undoBtn = null;
     try {
       Object.assign(window, { E_CATALOG: { kind: "etiuda-catalog", format: 2, cards: [cat] } });
-      P.pack.overrides = {}; P.BASE_M.push(base);
-      AS.setCards(AS.cards.concat([Object.assign({}, base)]));
-      document.createElement = () => el({ isConnected: false, remove() {}, removeAttribute() {},
-        querySelector: s => (s === "#eUndoBtn" ? (undoBtn = {}) : null) });
-      body.appendChild = () => {};
+      P.pack.overrides = { "c-ln-cat": { next: [{ to: "c-ln-c" }, { to: "c-ln-b" }], nextWas: ["c-ln-b", "c-ln-c"] } }; P.BASE_M.push(base);
+      AS.setCards(AS.cards.concat([Object.assign({}, base, P.pack.overrides["c-ln-cat"])]));
       lanesBox.contains = () => true;
-      const kept = () => JSON.stringify([CMod.baseCard("c-ln-cat").next, window.E_CATALOG.cards[0].next]);
+      document.createElement = () => el({ isConnected: false, remove() {}, removeAttribute() {}, querySelector: q => (q === "#eUndoBtn" ? {} : null) });
+      body.appendChild = () => {};
       const ov = () => JSON.stringify(P.pack.overrides["c-ln-cat"] || null);
-      const catalogs = kept();
+      const was = ov();
       document.activeElement = body; LN.lanesKey();
       LP.bumpUseCount("c-ln-cat", "en");
-      const wrote = LN.writeLaneList(["c-ln-c", "c-ln-b", "c-ln-d"]), mine = ov(), kept1 = kept() === catalogs;
-      // The edit is dated (board 982); the date is the clock's, so it is said and set aside.
-      const minePlain = (o => { if (!o) return "null"; const dated = typeof o.changedAt === "string"; delete o.changedAt;
-        return JSON.stringify(o) + (dated ? " dated" : ""); })(JSON.parse(mine));
-      const back = { closest: s => (s === ".ln-back" ? back : null) };
-      ((lanesBox.heard && lanesBox.heard.click) || []).forEach(fn => fn({ target: back }));
-      const given = ov(), kept2 = kept() === catalogs, offered = !!(undoBtn && undoBtn.onclick);
-      if (offered) undoBtn.onclick();
-      check("lanes.js", "814ed3 a catalog card's list edited in the lanes is written to its override with the ids it replaced, the catalog's card and E_CATALOG stay as they were, and Back to the catalog's offers Undo, which restores the override",
-        () => eq([wrote, minePlain, kept1, given, kept2, offered, ov() === mine, kept() === catalogs].join("|"),
-          'true|{"next":[{"to":"c-ln-c"},{"to":"c-ln-b"},{"to":"c-ln-d"}],"nextWas":["c-ln-b","c-ln-c"]} dated|true|null|true|true|true|true'));
+      const html = lanesBox.innerHTML;
+      const order = /data-to="c-ln-c"[\s\S]*data-to="c-ln-b"/.test(html);
+      // A press where a control used to be (no reply row around it) finds nothing to answer it.
+      const asked = [".nx-x", ".ln-keep", ".ln-back", ".ln-add-btn", ".nx-hit"].map(sel => {
+        const x = { getAttribute: () => "c-ln-d", closest: q => (q === sel ? x : null) };
+        try { ((lanesBox.heard && lanesBox.heard.click) || []).forEach(fn => fn({ target: x })); } catch (e) { return "threw"; }
+        return ov();
+      });
+      check("lanes.js", "814ed3 a catalog card whose list the desk changed is drawn in the desk's order with no editing, and a press where a control was leaves its override as it was (814ed3 before: a catalog card's list edited in the lanes was written to its override, and Back to the catalog's offered Undo)",
+        () => eq([order, EDIT_MARKS.test(html), asked.every(o => o === was), was === ov()].join("|"), "true|false|true|true"));
     } finally {
       LN.toggleLanes(false);
       document.createElement = hadMake; delete body.appendChild;
@@ -3398,34 +3391,13 @@ const CARD_B = {
       const html = lanesBox.innerHTML, saidFirst = sayEl.textContent;
       const rowOf = id => html.split('<div class="card ln-row').find(p => p.indexOf('data-to="' + id + '"') > -1) || "";
       const d = rowOf("c-ln-d"), b = rowOf("c-ln-b");
-      const offered = [/data-used=""/.test(d), />often</.test(d), /class="ln-keep"/.test(d), /nx-grip/.test(d), /nx-grip/.test(b), /ln-trail/.test(html)].join(",");
-      /* A drag reorders the list's own rows only: the lanes' pointer handlers run over rows that answer the drag's own
-         selector, and what is written is the list without the reply offered by use alone. */
+      const offered = [/data-used=""/.test(d), /nd-learnt|>often<|>learnt</.test(html), EDIT_MARKS.test(d), EDIT_MARKS.test(b), /ln-trail/.test(html)].join(",");
       const dragTags = [...html.matchAll(/<div class="card ln-row[^"]*"([^>]*)>/g)].map(m => m[1]);
-      let dragOrder = [];
-      const dragWrap = { insertBefore(r, ref) { dragOrder = dragOrder.filter(o => o !== r); const at = ref ? dragOrder.indexOf(ref) : -1; if (at > -1) dragOrder.splice(at, 0, r); else dragOrder.push(r); } };
-      dragOrder = dragTags.map((tag, i) => { const r = { dataset: { to: /data-to="([^"]*)"/.exec(tag)[1] }, parentNode: dragWrap, classList: { add() {}, remove() {} },
-        hasAttribute: a => tag.indexOf(" " + a + "=") > -1, getBoundingClientRect: () => ({ top: i * 50, height: 40 }), get nextSibling() { return dragOrder[dragOrder.indexOf(r) + 1] || null; } };
-        return r; });
-      const hadAll = lanesBox.querySelectorAll;
-      lanesBox.querySelectorAll = sel => (sel.indexOf(".ln-row") === 0 ? dragOrder.filter(r => [...sel.matchAll(/:not\(\[([\w-]+)\]\)/g)].every(m => !r.hasAttribute(m[1]))) : []);
-      const heard = k => (lanesBox.heard && lanesBox.heard[k]) || [];
-      try {
-        const grip = { closest: s => (s === ".ln-row" ? dragOrder[0] : null), setPointerCapture() {} };
-        heard("pointerdown").forEach(fn => fn({ button: 0, pointerType: "mouse", pointerId: 1, clientY: 0, target: { closest: s => (s === ".nx-grip" ? grip : null) } }));
-        heard("pointermove").forEach(fn => fn({ clientY: 110 }));
-        heard("pointerup").forEach(fn => fn({}));
-      } finally { lanesBox.querySelectorAll = hadAll; }
-      const dragged = JSON.stringify(P.pack.custom[0].next);
       const lanesFirst = dragTags.slice(0, 4).map(tag => /data-to="([^"]*)"/.exec(tag)[1] + (tag.indexOf(" data-learnt=") > -1 ? "~" : tag.indexOf(" data-used=") > -1 ? "+" : ""));
       const dockFirst = ND.dockNow().rows.map(r => r.id + (r.learnt ? "~" : r.used ? "+" : ""));
       const keys = [lanesFirst.join(",") === dockFirst.join(","), dockFirst.length, dockFirst.some(k => k.endsWith("+"))].join(",");
-      P.pack.custom[0].next = own.next.map(e => ({ to: e.to }));
-      const rowEl = { dataset: { k: "0", to: "c-ln-b" } }, x = { closest: s => (s === ".nx-x" ? x : s === ".ln-row" ? rowEl : null) };
-      ((lanesBox.heard && lanesBox.heard.click) || []).forEach(fn => fn({ target: x }));
-      const written = JSON.stringify(P.pack.custom[0].next);
-      check("lanes.js", "863w1 a reply offered by use alone is offered in the lanes, marked often, with the way to add it and no grip, and taking a reply off the list or dragging one never writes it in, and the first four rows are the action button's rows, in its order, so its keys copy the same replies",
-        () => eq(offered + "|" + written + "|" + dragged + "|" + keys, 'true,true,true,false,true,false|[{"to":"c-ln-c"}]|[{"to":"c-ln-c"},{"to":"c-ln-b"}]|true,4,true'));
+      check("lanes.js", "863w1 a reply offered by use alone is offered in the lanes with no word marking it (its data mark and dashed wire stay), no control on it or on a list's own row, and the first four rows are the action button's rows, in its order, so its keys copy the same replies (863w1 before: marked often, with the way to add it and no grip, and taking a reply off the list or dragging one never wrote it in)",
+        () => eq(offered + "|" + keys, "true,false,false,false,false|true,4,true"));
       LP.bumpUseCount("c-ln-c", "en");
       await new Promise(r => setTimeout(r, 80));
       const after = lanesBox.innerHTML, saidNext = sayEl.textContent;
@@ -3436,13 +3408,13 @@ const CARD_B = {
           /<div class="ln-trail" role="list" aria-label="Sent">/.test(after), crumbs].join("|") + " " + saidFirst + " / " + saidNext,
           "true|true|true|true|1 To choose from next: " + rowsIn(html) + ". / To choose from next: " + rowsIn(after) + "."));
       /* A step to a card with no list, nothing learnt and nothing used to offer leaves nothing to choose from, and
-         says where a reply is added. It is the desk's only card here, so no row can be offered. */
+         says nothing. It is the desk's only card here, so no row can be offered. */
       AS.setCards([card("c-ln-solo")]);
       freshTab(); sayEl.textContent = "";
       LP.bumpUseCount("c-ln-solo", "en");
       await new Promise(r => setTimeout(r, 80));
-      check("lanes.js", "863w3 a step to a card with no list, nothing learnt and nothing used says what comes next is chosen with Add a reply",
-        () => eq([rowsIn(lanesBox.innerHTML), sayEl.textContent].join("|"), "0|What comes next is chosen with Add a reply."));
+      check("lanes.js", "863w3 a step to a card with no list, nothing learnt and nothing used offers no row and says nothing (863w3 before: it said what comes next is chosen with Add a reply)",
+        () => eq([rowsIn(lanesBox.innerHTML), sayEl.textContent].join("|"), "0|"));
     } finally {
       LN.toggleLanes(false);
       globalThis.Date = RealDate; document.getElementById = hadById; P.pack.custom = hadCustom2;
@@ -3678,27 +3650,55 @@ const CARD_B = {
     });
 }
 
-/* ------------------------------------------------------------------ card-chain.js, a list edited outside the editor
-   Board 814, S5: the lanes edit the reply sent last's list in the agent's own layer, as the editor's Next fold
-   does on a save that touched it (decisions 2026-10-01 09:40). Invented ids; nothing global is set. */
+/* ------------------------------------------------------------------ pack.js, a layer is read as this build writes it
+   The carries for a layer an older build wrote are gone (nothing is carried from 1.x, and an older 2.0.0 desk is not read
+   either): the card order and card set under their older names, an intent addressed by its position, and counts held
+   inside the pack. The Days key is not one of them: it is where the closed days of the counts are kept now. Invented ids. */
 {
-  const CH = await import(MOD("card-chain.js"));
-  const to = ids => ids.map(x => ({ to: x }));
-  const live = new Set(["c-ed-a", "c-ed-b", "c-ed-c", "c-ed-self"]);
-  const base = { id: "c-ed-self", t: "Self", next: to(["c-ed-a", "c-ed-b"]) };
-  const merged = ov => Object.assign({}, base, ov || {});
-  const w = (card, b, ov, ids) => JSON.stringify(CH.nextListWrite(card, b, ov, ids, live));
-  check("card-chain.js", "814ed1 a list changed outside the editor writes what the editor's fold writes on a touched save: an own card's whole live list, a catalog card's list and the ids it replaced beside every other field kept, and nothing once it is the catalog's again",
-    () => {
-      const own = { id: "u:ed", next: to(["c-ed-a", "c-ed-b"]) };
-      const ov1 = { t: "Mine" }, ov2 = { t: "Mine", next: to(["c-ed-c"]), nextWas: ["c-ed-a"] }, ov3 = { next: to(["c-ed-b"]), nextWas: ["c-ed-a", "c-ed-b"] };
-      const same = JSON.stringify({ override: Object.assign({ t: "Mine" }, CH.nextSaveFields(to(["c-ed-c", "c-ed-a"]), to(["c-ed-a", "c-ed-b"]), base, ov2, true)) });
-      return eq([w(own, null, null, ["c-ed-b", "c-ed-a", "c-ed-gone", "u:ed"]), w(merged(ov1), base, ov1, ["c-ed-b", "c-ed-a"]),
-        w(merged(ov2), base, ov2, ["c-ed-c", "c-ed-a"]) === same, w(merged(ov3), base, ov3, ["c-ed-a", "c-ed-b"]),
-        w(merged(ov2), base, ov2, ["c-ed-a", "c-ed-b"])].join("|"),
-        '{"own":[{"to":"c-ed-b"},{"to":"c-ed-a"}]}|{"override":{"t":"Mine","next":[{"to":"c-ed-b"},{"to":"c-ed-a"}],"nextWas":["c-ed-a","c-ed-b"]}}'
-        + '|true|{"override":null}|{"override":{"t":"Mine"}}');
-    });
+  const P = await import(MOD("pack.js"));
+  const ST = await import(MOD("storage.js"));
+  const CM = await import(MOD("content-model.js"));
+  const H = await import(MOD("hooks.js"));
+  const clause = CM.intentArr("clause", CM.CONTENT_LANGS[0]);
+  const hadSync = H.hooks.syncSampleMark, hadClause = clause.slice();
+  const KEYS = ["ePack", "eStats", "eDays", "eIntentOrder", "eIntentsAside"];
+  const put = (key, v) => ST.lsSet(key, JSON.stringify(v));
+  const clear = () => KEYS.forEach(k => ST.lsDel(k));
+  try {
+    H.hooks.syncSampleMark = () => {};
+    clear();
+    put("ePack", { macroOrder: ["c1", "c2"], baseMacros: [{ id: "b" }], hidden: ["h"] });
+    P.loadPack();
+    const older = JSON.stringify([P.pack.cardOrder, P.pack.baseCards, P.pack.hidden]);
+    put("ePack", { macroOrder: "nope" });
+    let threw = false;
+    try { P.loadPack(); } catch (e) { threw = true; }
+    check("pack.js", "14a1 a pack stored under the older names (macroOrder, baseMacros) is read as it stands, none carried across, and a macroOrder that is no list is no fault and raises no warning",
+      () => eq([older, threw, typeof P.showPackMigrationWarning].join("|"), '[[],null,["h"]]|false|undefined'));
+    CM.setIntentIds(["a", "b"]);
+    clause.length = 0; clause.push("First", "Second");
+    clear();
+    put("ePack", { intentHidden: ["i:1"], intentFavourites: ["i:0"], intentOverrides: { "i:0": { en: "mine" } } });
+    put("eIntentOrder", [1, 0]);
+    P.loadPack();
+    check("pack.js", "14a2 a layer that names an intent by its position is read as it stands: no re-key by tag id, nothing set aside, no field recording a key scheme",
+      () => eq(JSON.stringify([P.pack.intentHidden, P.pack.intentFavourites, Object.keys(P.pack.intentOverrides), ST.lsGet("eIntentOrder"), ST.lsGet("eIntentsAside"), "intentKeys" in P.pack]),
+        '[["i:1"],["i:0"],["i:0"],"[1,0]",null,false]'));
+    clear();
+    put("ePack", { useCounts: { c1: 3 }, searchMisses: 2, hidden: ["h"] });
+    P.loadPack();
+    const inPack = JSON.stringify([P.pack.useCounts, P.pack.searchMisses, P.pack.hidden]);
+    put("eStats", { useCounts: { c1: 5 }, searchMisses: 1, days: { "2026-01-02": { n: 1 } } });
+    put("eDays", { "2026-01-01": { n: 2 } });
+    P.loadPack();
+    check("pack.js", "14a3 counts held inside the pack are not read; those of the Stats key are, with the closed days of the Days key (which is the current home of the days, not an older one)",
+      () => eq(inPack + "|" + JSON.stringify([P.pack.useCounts, P.pack.searchMisses, Object.keys(P.pack.days).sort()]),
+        '[{},0,["h"]]|[{"c1":5},1,["2026-01-01","2026-01-02"]]'));
+  } finally {
+    clear(); clause.length = 0; clause.push(...hadClause); CM.setIntentIds([]);
+    if (hadSync === undefined) delete H.hooks.syncSampleMark; else H.hooks.syncSampleMark = hadSync;
+    P.resetPack();
+  }
 }
 
 /* ------------------------------------------------------------------ card-editor.js, the title the browser oracle types into

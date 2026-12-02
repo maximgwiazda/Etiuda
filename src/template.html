@@ -5066,8 +5066,6 @@ body.ed-up .fab-stack{z-index:201}
 .nd-t{flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;font:600 15px var(--sans);color:var(--ink)}
 .nd-stamp{flex:none;display:inline-flex;color:var(--warn)}
 .nd-stamp .ic{width:16px;height:16px}
-.nd-learnt{flex:none;padding:0 7px;border:1px dashed var(--line-strong);border-radius:999px;
-  font:600 11px/17px var(--sans);letter-spacing:.2px;color:var(--dim)}
 .nd-b{min-width:0;white-space:nowrap;overflow:hidden;font-size:13.5px;color:var(--dim)}
 /* THE LANES, over the list while they show: under the header and the round buttons, on the list's own dot
    field, which stays. The list keeps its place and its scroll unseen; the category bar leaves. */
@@ -5134,21 +5132,6 @@ body.e-lanes #pillsSlot{display:none}
 .ln-w-learnt{stroke:var(--dim);stroke-dasharray:2 4}
 .ln-dot{fill:var(--accent);stroke:var(--bg);stroke-width:2.5}
 .ln-arrow{fill:var(--accent)}
-/* Editing the list in the lanes: the grip and the row's own action show under the pointer or the keyboard. */
-.ln-acts{margin-left:auto;flex:none;display:inline-flex;align-items:center}
-.ln-row .nx-grip,.ln-row .ln-acts{opacity:0;transition:opacity var(--m-tone) ease}
-.ln-row:hover .nx-grip,.ln-row:hover .ln-acts,.ln-row:focus-within .nx-grip,.ln-row:focus-within .ln-acts{opacity:1}
-.ln-keep{flex:none;width:26px;height:26px;display:grid;place-items:center;padding:0;border:0;border-radius:6px;
-  background:transparent;color:var(--dim);cursor:default}
-.ln-keep:hover,.ln-keep:focus-visible{background:var(--accent-soft);color:var(--accent)}
-.ln-keep .ic{width:14px;height:14px}
-.ln-row.ln-drag{position:relative;z-index:1;opacity:.85}
-.ln-src{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.ln-add{justify-self:start}
-.ln-find{display:grid;max-width:440px}
-.ln-find input{font:14px var(--sans);padding:8px 10px;border:1px solid var(--edge);border-radius:var(--radius-sm);
-  background:var(--field);color:var(--ink);outline:none;box-shadow:inset 0 -1px 0 0 var(--field-edge)}
-.ln-find input:focus,.ln-find input:focus-visible{outline:none;box-shadow:inset 0 -2px 0 0 var(--accent)}
 .ln-ghost{position:absolute;margin:0;pointer-events:none;z-index:1}
 .ln-trail{display:none}
 /* Where three lanes would not fit, Sent folds into a trail above, and Now and Next share the width.
