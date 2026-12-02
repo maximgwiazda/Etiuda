@@ -101,7 +101,7 @@ async function readPage(page) {
       width: h.parentElement.getBoundingClientRect().width,
     })).filter(h => h.name && h.name === h.name.replace(/\s+/g, " ")) : [];
     const sectionNames = ["Account", "General", "Appearance", "Layout", "Keyboard shortcuts", "Notifications",
-      "Teams and keys", "Reset defaults" /* was "Data and defaults", before AI and Reset defaults became sections of their own */, "About", "AI"];
+      "Teams" /* was "Teams and keys" */, "Reset defaults" /* was "Data and defaults", before AI and Reset defaults became sections of their own */, "About", "AI"];
     const blocks = heads.filter(h => sectionNames.indexOf(h.name) >= 0);
     const h2 = box && box.querySelector("h2");
     const lede = box && box.querySelector("p");
@@ -150,7 +150,7 @@ try {
         const box = document.getElementById("setBody");
         if (!box) return { ok: false, why: "no page" };
         const pageScroll = box.scrollWidth <= box.clientWidth + 1 && document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1;
-        const names = ["General", "Appearance", "Layout", "Keyboard shortcuts", "Notifications", "Teams and keys", "Reset defaults", "About", "AI"];
+        const names = ["General", "Appearance", "Layout", "Keyboard shortcuts", "Notifications", "Teams" /* was "Teams and keys" */, "Reset defaults", "About", "AI"];
         const blocks = [...box.querySelectorAll("h3")].filter(h => names.indexOf(h.textContent.trim()) >= 0);
         const h2 = box.querySelector("h2");
         const onePage = blocks.length >= 3 && !!h2 && h2.textContent.trim() === "Settings";

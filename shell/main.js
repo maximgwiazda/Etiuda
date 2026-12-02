@@ -237,14 +237,7 @@ function rawCatalogFolder() {
   const set = deskKeys[CATALOG_FOLDER_KEY];
   return (typeof set === "string" && set.trim()) ? set.trim() : defaultCatalogFolder();
 }
-/* The team this desk holds at the folder `setting`, as {team}, or null. */
-function heldTeamAt(setting) {
-  const s = path.resolve(String(setting || ""));
-  for (const t of Object.keys(teamShown)) if (folderHeld(t) && path.resolve(teamShown[t].folder) === s) return { team: t };
-  return null;
-}
-/* The catalog folder: a relay team's mirror, else the person's own setting.
-   A team held through a shared folder is not read as a team (folderHeld): its folder is a plain catalog folder. */
+/* The catalog folder: a relay team's mirror, else the person's own setting. */
 function catalogFolder() {
   if (deskKeys === undefined) deskKeys = readDesk();
   /* On the relay the team folder is the mirror the channel layer keeps, beside the desk's own file (shell/relay/channel.cjs). */
@@ -871,9 +864,6 @@ function folderLeadPublics() {
     if (pin && doc.lead && pin.keyId === doc.lead.keyId && pin.public === doc.lead.public) return [String(pin.public)];
     return [];
   }
-  /* The team this desk holds at this folder (P4: no folder is read as a team, so the team known here is the one held, folderHeld). */
-  const here = heldTeamAt(rawCatalogFolder());
-  if (here) { const pin = pinTrusted(here.team); return (pin && typeof pin.public === "string") ? [String(pin.public)] : []; } /* plant:folder-publics-here */
   return all;
 }
 /* The public a catalog may be chosen under without the agent asking. With no lead pinned, any key the ring verifies.
@@ -1748,9 +1738,7 @@ function deskEnvelopeBody(keysText) {
     + (Object.keys(teamPinFrom).length ? ',"teamPinFrom":' + JSON.stringify(teamPinFrom) : "")
     + (Object.keys(teamShown).length ? ',"teamShown":' + JSON.stringify(teamShown) : "")
     + (teamOpened.size ? ',"teamOpened":' + JSON.stringify(Array.from(teamOpened)) : "")
-    + (teamSeen.size ? ',"teamSeen":' + JSON.stringify(Array.from(teamSeen)) : "")
     + (teamBarred.size ? ',"teamBarred":' + JSON.stringify(Array.from(teamBarred)) : "")
-    + (teamHeldOut.size ? ',"teamHeldOut":' + JSON.stringify(Array.from(teamHeldOut)) : "")
     + (Object.keys(teamLeft).length ? ',"teamLeft":' + JSON.stringify(teamLeft) : "")
     + (Object.keys(teamLapseSeen).length ? ',"teamLapseSeen":' + JSON.stringify(teamLapseSeen) : "")
     + (Object.keys(teamContentSaid).length ? ',"teamContentSaid":' + JSON.stringify(teamContentSaid) : "")
@@ -1878,13 +1866,7 @@ function writeReplacingAsync(file, text) {
   p.finally(() => activeWrites.delete(p)).catch(() => {});
   return p;
 }
-/* Whether `file` lies in the folder of a team held through a shared folder (folderHeld), where nothing of this desk's is removed. */
-function inHeldFolder(file) {
-  const f = path.resolve(String(file));
-  return Object.keys(teamShown).some(t => folderHeld(t) && f.indexOf(path.resolve(teamShown[t].folder) + path.sep) === 0);
-}
 function unlinkOwn(file) {
-  if (inHeldFolder(file)) return; /* plant:held-folder-kept */
   fs.unlinkSync(file);
 }
 function persistDeskEnvelope() {
@@ -4176,9 +4158,7 @@ let teamRingAt = null;                         // {root, relay, ring}: the chann
 let teamShown = {};                            // team id -> {lead?, folder?}: the lead's name an invitation gave, the folder its file was heeded in
 const teamElsewhere = new Set();               // team ids whose last file read names a relay this build does not use (heededChannelOf)
 const teamOpened = new Set();                  // catalog ids this desk has opened from an envelope, kept in the desk envelope
-const teamSeen = new Set();                    // teams whose pinned lead key the agent has been shown, kept in the desk envelope
 const teamBarred = new Set();                  // teams whose lead the agent forgot: no first admission but by an answered request
-const teamHeldOut = new Set();                 // relay teams a left-behind desk took a new lead's invitation for: its files stay here until "It matches"
 let teamLeft = {};                             // of those, a team the agent left with Leave this team -> when, as an ISO date
 let teamLapseSeen = {};                        // team id -> "<step>:<until>": the lapse notice the agent dismissed, so a renewed grant's next lapse shows again
 let teamContentLead = {};                      // team id -> the lead key (keyId:public) the stamp was minted under (contentStamp)
@@ -4941,7 +4921,6 @@ function policyLetsInviteGo(named) {
     delete teamPins[j.team];
     delete teamShown[j.team];
     delete teamPinFrom[j.team];
-    teamSeen.delete(j.team);
   }
   teamStamp = "";
   persistDeskEnvelope();
@@ -6310,10 +6289,8 @@ function joinView() {
     if (j.invite && j.invite.relay && j.invite.relay.door === true) view.join.invite.door = true;
     if (j.invite && j.invite.relay && relayCatalogNamed.has(j.team)) view.join.invite.open = true;
     const left = !!(j.invite && j.invite.relay && teamLeft[j.team] && !(teamKeys[j.team] && Object.keys(teamKeys[j.team]).length));
-    const doubted = !!(j.invite && j.invite.relay && teamBarred.has(j.team) && !teamLeft[j.team]);
     if (j.invite && j.invite.relay) {
       if (left) view.join.left = true; /* plant:h35-keeps */
-      if (doubted) view.join.doubted = true;
       if (j.invite.relay.withdrawn === true) view.join.withdrawn = true;
       else if (j.invite.relay.unkept === true) view.join.unkept = true;
       else if (j.invite.relay.withdrawing === true && j.invite.relay.readonly === true) {
@@ -6422,11 +6399,9 @@ function inviteDoor(parsed) {
 function inviteParse(text) {
   return inviteRead(text, process.platform !== "win32");
 }
-/* Why an invitation for `team` under `lead` is not taken here, or "": the team's lead was forgotten with no leave kept (the
-   op "forget"), which only an answered request undoes, or the team is pinned under another key, which only a signed handover
-   moves. A team this desk left is no refusal: the confirm asks whether to join it again, and yes lifts the leave. */
+/* Why an invitation for `team` under `lead` is not taken here, or "": the team is pinned under another key, which only a signed
+   handover moves. A team this desk left is no refusal: the confirm asks whether to join it again, and yes lifts the leave. */
 function inviteSettled(team, lead) {
-  if (teamBarred.has(team) && !teamLeft[team]) return "barred";
   const pin = teamPins[team];
   return pin && (pin.keyId !== lead.keyId || pin.public !== lead.public) ? "pinned" : "";
 }
@@ -6507,10 +6482,10 @@ async function takeInvite(text, name, leave) {
     if (!askWritten(ask)) return Object.assign({}, joinView(), { refused: "silent" }); /* plant:stranded-ask-first */
     ask.stranded = stranded;
     const old = relayChannel;
-    held.forEach(t => forgetLead(t, true)); /* plant:one-team-leave */
+    held.forEach(t => forgetLead(t)); /* plant:one-team-leave */
     /* Only the left-behind lead of this very team shares its mirror with the old channel, so only its leave waits; another team's leave awaits nothing, and nothing can turn between the leave and the join. */
     if (stranded) {
-      forgetLead(parsed.team, true);
+      forgetLead(parsed.team);
       /* The leave stops its channel on the shell's next turn (relaySoon); the request waits for that, and for the old channel's last cycle. */
       await new Promise(r => setTimeout(r, 0));
       if (old && old !== relayChannel) await old.stop().catch(() => {});
@@ -6578,7 +6553,7 @@ function takeRelayInvite(parsed, name, me, ahead) {
   const gave = keptJoin && keptJoin.team === parsed.team && keptJoin.invite && keptJoin.invite.relay && keptJoin.invite.relay.wrapped;
   if (gave && gave.length) j.invite.relay.wrapped = gave.slice(); /* plant:e4-chain */
   teamJoin = j;
-  if (!teamPins[parsed.team]) { teamPins[parsed.team] = { keyId: parsed.lead.keyId, public: parsed.lead.public }; teamSeen.delete(parsed.team); }
+  if (!teamPins[parsed.team]) { teamPins[parsed.team] = { keyId: parsed.lead.keyId, public: parsed.lead.public }; }
   teamPinFrom[parsed.team] = "invite";
   let relayHost = "";
   try { relayHost = new URL(parsed.relay.url).host; } catch { relayHost = ""; }
@@ -6599,8 +6574,6 @@ function takeRelayInvite(parsed, name, me, ahead) {
   if (teamLeft[parsed.team]) { delete teamLeft[parsed.team]; teamBarred.delete(parsed.team); }
   delete teamRelayGone[parsed.team];
   relayCatalogNamed.delete(parsed.team);
-  /* A left-behind desk's own files wait for "It matches", and go nowhere on "It does not match" (the test architect, 2026-11-01 11:51). */
-  if (ahead && ahead.stranded === true) teamHeldOut.add(parsed.team);
   teamStamp = "";
   joinTold = false;
   persistDeskEnvelope();
@@ -6831,14 +6804,6 @@ function policyHoldsTeam(t, named) {
   if (!pin || !named) return false;
   return !!named.lead && named.lead === pin.public;
 }
-/* A team this desk holds through a shared folder: its folder kept, and no relay (leadsView asks it of the pinned teams alone). No
-   folder is read as a team, so its row says so (folderHeld). */
-function folderHeld(t) {
-  const shown = teamShown[t];
-  if (!shown || !shown.folder || shown.relay || teamRelayGone[t] === true) return false;
-  if (teamChannel[t] && teamChannel[t].kind === "relay") return false;
-  return path.resolve(shown.folder).indexOf(path.resolve(app.getPath("userData"), "relay") + path.sep) !== 0;
-}
 function leadsView() {
   /* The list is taken here and the policy is first said below (readJoinPolicy does not say it; sayJoinPolicy does), and its first
      saying lets go a join kept from an invitation with the pin that invitation set (policyLetsInviteGo). A pin gone by the time its
@@ -6855,7 +6820,7 @@ function leadsView() {
     if (!relayHost && teamChannel[t] && teamChannel[t].kind === "relay" && teamChannel[t].url) {
       try { relayHost = new URL(teamChannel[t].url).host; } catch { relayHost = ""; }
     }
-    const row = { team: t, print: leadPrint(pin.public), admitted: admitted, seen: teamSeen.has(t),
+    const row = { team: t, print: leadPrint(pin.public), admitted: admitted,
       lead: shown.lead || "", folder: shown.folder || "",
       removed: (admitted && !!me && !!roster && roster.desks.indexOf(me) < 0) || relayRemoved,
       policy: policyHoldsTeam(t, named) };
@@ -6879,7 +6844,6 @@ function leadsView() {
     const keptApart = keptApartShown(t);
     if (keptApart) row.keptApart = keptApart.names; /* plant:kept-apart-row */
     if (keptApart && keptApart.more) row.keptApartMore = keptApart.more; /* plant:kept-apart-more-row */
-    if (folderHeld(t)) row.folderHeld = true; /* plant:folder-held-row */
     if (admitted && !row.removed && awaitsFirstEdition(t)) row.awaitsEdition = true;
     return row;
   }).filter(Boolean);
@@ -6898,17 +6862,10 @@ function teamNameOf(name) {
   if (TEAM_NAME_MARKS_RE.test(name)) return ""; /* plant:shell-team-name-marks */
   return TEAM_NAME_SEEN_RE.test(name) ? name : ""; /* plant:shell-team-name-blank */
 }
-function leadSeen(team) {
-  team = String(team || "");
-  if (teamPins[team] && !teamSeen.has(team)) { teamSeen.add(team); persistDeskEnvelope(); }
-  /* "It matches": what a left-behind desk held from the new lead's invitation on goes up now. */
-  if (teamPins[team] && teamHeldOut.delete(team)) { persistDeskEnvelope(); relaySoon(); }
-  return joinView();
-}
 /* Forgetting a lead takes its pin and every key kept under it, and bars a first admission for its team until a request the
    agent makes is answered: the file that pinned it is likely still on the share. The file this desk opened from outside
    the folder is let go with the lead: the shell stops holding it, and this call does not hand the page another catalog.
-   `left` is Leave this team, which is the same act, remembered as a leave so a later invitation's refusal says so. */
+   It is Leave this team, remembered as a leave so a later invitation's confirm says so. */
 /* The mirror's team file, set aside on leaving a relay team, so a later invitation does not read the old wrap. */
 function setRelayTeamAside(rt) {
   if (!/^[0-9a-f]{32}$/.test(String(rt))) return;
@@ -6917,12 +6874,12 @@ function setRelayTeamAside(rt) {
   try { fs.unlinkSync(aside); } catch (e) { if (e.code !== "ENOENT") throw e; }
   try { renamePatiently(file, aside); } catch (e) { if (e.code !== "ENOENT") throw e; }
 }
-function forgetLead(team, left) {
+function forgetLead(team) {
   team = String(team || "");
   if (deskKeys === undefined) deskKeys = readDesk();
   if (!SEALED_TEAM_RE.test(team) || !teamPins[team]) return joinView();
-  /* Settings offers no Leave where policy holds the team; one sent anyway changes nothing. "It does not match" still forgets. */
-  if (left === true && (policyWaits() || policyHoldsTeam(team, readJoinPolicy("en")))) return joinView(); /* plant:leave-waits */
+  /* Settings offers no Leave where policy holds the team; one sent anyway changes nothing. */
+  if ((policyWaits() || policyHoldsTeam(team, readJoinPolicy("en")))) return joinView(); /* plant:leave-waits */
   const ch = teamChannel[team];
   if (ch && ch.kind === "relay") setRelayTeamAside(ch.rt); /* plant:leave-aside */
   /* The note this desk left in the team's mirror goes too, so a later return does not send it: forgetting a lead ends what this desk
@@ -6935,7 +6892,6 @@ function forgetLead(team, left) {
   delete teamChannel[team];
   delete teamPinFrom[team];
   teamRingAt = null;
-  teamSeen.delete(team);
   delete teamLapseSeen[team];
   delete teamContentSaid[team];
   delete teamContentLead[team];
@@ -6948,8 +6904,7 @@ function forgetLead(team, left) {
   relayCatalogNamed.delete(team);
   if (relayCatalogOwed === team) relayCatalogOwed = "";
   teamBarred.add(team);
-  teamHeldOut.delete(team);
-  if (left === true) teamLeft[team] = new Date().toISOString(); else delete teamLeft[team]; /* plant:leave-remembers */
+  teamLeft[team] = new Date().toISOString(); /* plant:leave-remembers */
   // A request already withdrawn waits nowhere, so it goes with the keys; a waiting relay request is withdrawn.
   if (teamJoin && teamJoin.team === team) {
     if (teamJoin.invite && teamJoin.invite.relay) {
@@ -7225,8 +7180,6 @@ function relayRun() {
     onFork: () => sendJoin(theWindow),
     /* This desk was left behind by a handover and the key change after it, so the page is told now. */
     onStranded: () => sendJoin(theWindow),
-    /* This desk was left behind and took the new lead's invitation: its files wait for "It matches". */
-    holdOut: () => teamHeldOut.has(team),
     /* The relay refused this invitation's token, as spent or past its end, or turned a door request away. Kept with the request,
        and the page told now. */
     onInviteEnd: kind => {
@@ -7829,9 +7782,7 @@ function readDesk() {
       const said = Array.isArray(v.said) ? v.said.filter(k => typeof k === "string" && FORK_KEY_RE.test(k)).slice(-FORK_SAID_MAX) : [];
       teamForks[t] = { said: said, last: forkKept(v.last), seen: typeof v.seen === "string" && FORK_KEY_RE.test(v.seen) ? v.seen : "" };
     });
-    [["teamSeen", teamSeen], ["teamBarred", teamBarred], ["teamHeldOut", teamHeldOut]].forEach(([k, set]) => {
-      if (doc && Array.isArray(doc[k])) doc[k].forEach(t => { if (SEALED_TEAM_RE.test(String(t))) set.add(String(t)); });
-    });
+    if (doc && Array.isArray(doc.teamBarred)) doc.teamBarred.forEach(t => { if (SEALED_TEAM_RE.test(String(t))) teamBarred.add(String(t)); });
     teamJoin = joinKept(doc && doc.teamJoin);
     if (doc && doc.ejectOwed && typeof doc.ejectOwed === "object" && !Array.isArray(doc.ejectOwed)) {
       const o = doc.ejectOwed;
@@ -9116,7 +9067,7 @@ ipcMain.on("etiuda:branch-reach", (e) => {
 ipcMain.handle("etiuda:history-list", (e) => (fromEngine(e) ? historyView() : []));
 ipcMain.handle("etiuda:history-read", (e, sha, file) => (fromEngine(e) ? historyOpen(sha, file) : null));
 ipcMain.handle("etiuda:history-put", (e, sha, file) => (fromEngine(e) ? historyPutBack(sha, file) : { ok: false }));
-// "seen", "forget", "leave", "lapse-seen", "fork-seen" and "stranded-seen" name a team, "lapse-seen" with the step its notice showed, "read" and "invite" carry an invitation's text, and the others name a file; "invite"
+// "leave", "lapse-seen", "fork-seen" and "stranded-seen" name a team, "lapse-seen" with the step its notice showed, "read" and "invite" carry an invitation's text, and the others name a file; "invite"
 // "leads" answers the pinned leads alone. "held" is a link waiting here,
 // "link" is the yes to that link, "link-leave" the yes that leaves the team this desk is on first, and "link-no" lets it go. The link's text stays in this process.
 function shareActiveContext() {
@@ -9255,9 +9206,9 @@ ipcMain.handle("etiuda:team-join", (e, op, file, name, note) => (!fromEngine(e) 
   : op === "share-kept" ? shareKeptReceipt(file, name)
   : op === "share-drop" ? shareDrop(file)
   : op === "content" ? contentView() : op === "private" ? markPrivate(file, name === "on") : op === "library" ? libraryTell(file)
-  : op === "ask" ? askJoin(file, name) : op === "cancel" ? cancelJoin() : op === "seen" ? leadSeen(file)
+  : op === "ask" ? askJoin(file, name) : op === "cancel" ? cancelJoin()
   : op === "lapse-seen" ? lapseSeen(file, name) : op === "fork-seen" ? forkDismissed(file) : op === "stranded-seen" ? strandedDismissed(file)
-  : op === "forget" ? forgetLead(file) : op === "leave" ? forgetLead(file, true) : op === "read" ? readInviteLooked(file) : op === "invite" ? takeInvite(file, name)
+  : op === "leave" ? forgetLead(file) : op === "read" ? readInviteLooked(file) : op === "invite" ? takeInvite(file, name)
   : op === "held" ? heldLinkAnswer() : op === "link" ? takeHeldLink(name) : op === "link-leave" ? takeHeldLink(name, true) : op === "link-no" ? declineHeldLink() : joinView())); /* plant:link-no */
 
 /* The engine calls no OS API, so the folder picker is the shell's. The CAPTION comes from the
@@ -11423,9 +11374,9 @@ function signinDoorJoin(n) {
   teamJoin = { team: d.team, file: "", nonce: nonce, commit: joinCommit(d.team, me.key, me.box, nonce), asked: Date.now(), held: newestEpoch(d.team),
     name: "", invite: { lead: { keyId: d.keyId, public: d.lead, name: "" }, pinned: !teamPins[d.team], before: before,
       relay: { rt: d.rt, url: d.url, door: true, box: d.box } } }; /* plant:door-join-box */
-  if (!teamPins[d.team]) { teamPins[d.team] = { keyId: d.keyId, public: d.lead }; teamSeen.delete(d.team); }
+  if (!teamPins[d.team]) { teamPins[d.team] = { keyId: d.keyId, public: d.lead }; }
   teamPinFrom[d.team] = "invite";
-  /* The press asks again: a leave or an "It does not match" kept for this team is lifted, and Cancel puts it back (`before`). */
+  /* The press asks again: a leave kept for this team is lifted, and Cancel puts it back (`before`). */
   delete teamLeft[d.team]; teamBarred.delete(d.team); /* plant:door-join-unbar */
   let host = "";
   try { host = new URL(d.url).host; } catch { host = ""; }
@@ -13046,15 +12997,12 @@ function storeSyncOf() {
   });
   return storeSyncing;
 }
-/* The person's own catalog folder, or "" while the catalog folder is a team's (a relay team's mirror, or the folder of a team
-   held, folderHeld): a team's catalogs never enter the person's store and the person's never reach the team, the catalog files
-   waiting meanwhile. */
+/* The person's own catalog folder, or "" while the catalog folder is a team's (a relay team's mirror): a team's catalogs never
+   enter the person's store and the person's never reach the team, the catalog files waiting meanwhile. */
 function storeSyncFolder() {
   if (deskKeys === undefined) deskKeys = readDesk();
   if (relayHere()) return ""; /* plant:sync-team-folder */
-  const root = catalogFolder();
-  if (Object.keys(teamShown).some(t => folderHeld(t) && path.resolve(teamShown[t].folder) === path.resolve(root))) return ""; /* plant:sync-held-folder */
-  return root;
+  return catalogFolder();
 }
 /* This desk's items that follow: its desk keys, and the catalog files at the top of the person's own catalog folder. Null while that
    folder does not answer, so a folder out of reach is never read as every catalog removed; what is left out (for its size, or every

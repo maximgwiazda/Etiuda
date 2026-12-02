@@ -4,14 +4,14 @@
  *   node tests/team-off.mjs      exit code is the number of failed checks, capped at 63
  *
  * Two controls, each present, faded and inert on a desk with no team and live on a desk in one, with the same markup either way
- * (the box keeps its place, so joining only lifts the fade): Settings' Teams and keys section (its rail entry, its page's heading and
+ * (the box keeps its place, so joining only lifts the fade): Settings' Teams section (its rail entry, its page's heading and
  * lede, and its block on the one page) and the two team notification rows. The Library row's Private switch is not drawn on a desk with
  * no team and is live on a desk in one. The words in each control's title are the copywriter's. Each decision line carries a plant, and
  * lifting it turns its own check red.
  *   tof1 no team: the two notification rows are team-off rows with their choices disabled and the reason in the title
  *   tof2 in a team: the same rows, no team-off, nothing disabled
- *   tof3 no team: the rail lists Teams and keys, faded, aria-disabled, out of the tab order, opening nothing
- *   tof4 no team: Teams and keys opened alone shows its heading and lede faded and no row; in a team, its rows and the entry open
+ *   tof3 no team: the rail lists Teams, faded, aria-disabled, out of the tab order, opening nothing
+ *   tof4 no team: Teams opened alone shows its heading and lede faded and no row; in a team, its rows and the entry open
  *   tof5 no team: the one page names the section with a faded heading that is no link
  *   tof6 no team: the Library's row carries no Private switch; in a team it is live
  *   tof7 the sheet carries the designer's rules, one fade for the section and the rows
@@ -95,18 +95,18 @@ try {
   const entryOf = nav => (/<button[^>]*data-sx="teams"[^>]*>|<button[^>]*class="sx-sec team-off"[^>]*>/.exec(nav) || [""])[0];
   const noneEntry = entryOf(none.nav), teamEntry = entryOf(inTeam.nav);
   check(/class="sx-sec team-off"/.test(noneEntry) && /aria-disabled="true"/.test(noneEntry) && /tabindex="-1"/.test(noneEntry) && noneEntry.indexOf("data-sx") < 0
-      && noneEntry.indexOf(REASON) >= 0 && none.nav.indexOf("Teams and keys") >= 0
+      && noneEntry.indexOf(REASON) >= 0 && none.nav.indexOf("Teams") >= 0
       && /data-sx="teams"/.test(teamEntry) && teamEntry.indexOf("team-off") < 0,
-    "tof3 the rail lists Teams and keys on a desk with no team: faded, aria-disabled, out of the tab order, no data-sx to open it; in a team it opens: " + noneEntry + " | " + teamEntry);
+    "tof3 the rail lists Teams on a desk with no team: faded, aria-disabled, out of the tab order, no data-sx to open it; in a team it opens: " + noneEntry + " | " + teamEntry);
 
-  check(/<h2 class="team-off"[^>]*>Teams and keys<\/h2>/.test(none.teams) && /<p class="lede team-off"[^>]*>/.test(none.teams) && none.teams.indexOf("sx-card") < 0
+  check(/<h2 class="team-off"[^>]*>Teams<\/h2>/.test(none.teams) && /<p class="lede team-off"[^>]*>/.test(none.teams) && none.teams.indexOf("sx-card") < 0
       && none.teams.indexOf("set-row") < 0 && none.teams.indexOf("Ada") < 0
       && inTeam.teams.indexOf("team-off") < 0 && inTeam.teams.indexOf("Ada") >= 0,
-    "tof4 Teams and keys opened alone: no team, its heading and lede faded and no row under them; in a team, its rows and no fade");
+    "tof4 Teams opened alone: no team, its heading and lede faded and no row under them; in a team, its rows and no fade");
 
-  check(/<section class="sx-block team-off" data-sec="teams"><h3[^>]*>Teams and keys<\/h3><\/section>/.test(none.all) && none.all.indexOf('data-open="teams"') < 0
+  check(/<section class="sx-block team-off" data-sec="teams"><h3[^>]*>Teams<\/h3><\/section>/.test(none.all) && none.all.indexOf('data-open="teams"') < 0
       && inTeam.all.indexOf('data-open="teams"') >= 0,
-    "tof5 the one page names Teams and keys on a desk with no team, a faded heading that opens nothing; in a team the heading opens it");
+    "tof5 the one page names Teams on a desk with no team, a faded heading that opens nothing; in a team the heading opens it");
 
   const OFFER = await import(MOD("catalog-offer.js"));
   hostOn({});

@@ -596,7 +596,7 @@ try {
         uses: uses ? [...uses.querySelectorAll(".set-row")].map(r => r.getAttribute("data-row") + ":" + r.querySelector(".set-label").firstChild.textContent) : [],
         reset: !!body.querySelector("#setReset") };
     });
-    if (got.rail.join("|").indexOf("Notifications|AI|Teams and keys|Reset defaults|About") < 0 || got.rail.indexOf("Data and defaults") >= 0) problems.push("rail " + got.rail.join("|"));
+    if (got.rail.join("|").indexOf("Notifications|AI|Teams|Reset defaults|About") < 0 || got.rail.indexOf("Data and defaults") >= 0) problems.push("rail " + got.rail.join("|"));
     if (got.h2 !== "AI") problems.push("page " + got.h2);
     for (const w of [FACTS.name, FACTS.maker, "4-bit", "270 million parameters", "Ready, on this computer", "9 November 2026"])
       if (got.text.indexOf(w) < 0) problems.push("the card lacks " + w);

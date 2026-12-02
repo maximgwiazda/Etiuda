@@ -287,8 +287,12 @@ const ICON_EJECT=_svg("ic",'<path d="M10 4.2l5.6 6.6H4.4z"/><path d="M4.6 15.4h1
    looks at it, the hide eye's drawing at the acts' size. */
 const ICON_DESK=_svg("ic",'<rect x="3.2" y="7.4" width="10" height="6.6" rx="1.6"/><path d="M8.2 14v3.2M5.8 17.2h4.8M7.2 7.4V5.6a1.6 1.6 0 0 1 1.6-1.6h6.6a1.6 1.6 0 0 1 1.6 1.6v5a1.6 1.6 0 0 1-1.6 1.6h-2.2"/>');
 const ICON_LOOK=_svg("ic",'<path d="M1.9 10S5 5.1 10 5.1 18.1 10 18.1 10 15 14.9 10 14.9 1.9 10 1.9 10Z"/><circle cx="10" cy="10" r="2.5"/>');
-// A catalog's signature: the category family's own key, one drawing for one idea.
-const ICON_KEY=_svg("ic",catIconInner("key"));
+// A catalog's signature: the category family's own shield, a tick in it when signed, dashed when not, crossed when changed since.
+const ICON_SHIELD_SIGNED=_svg("ic",catIconInner("shield")+'<path d="M7.3 9.9l1.9 1.9 3.6-4"/>');
+const ICON_SHIELD_NONE=_svg("ic",catIconInner("shield").replace("/>",' stroke-dasharray="2.2 2"/>'));
+const ICON_SHIELD_CHANGED=_svg("ic",catIconInner("shield")+'<path d="M8 8l4 4M12 8l-4 4"/>');
+// The team leader in the signature's bubble: the family's person.
+const ICON_PERSON=_svg("ic",catIconInner("person"));
 // The team's news and the team's hand in a catalog: the category family's people.
 const ICON_TEAM=_svg("ic",catIconInner("people"));
 // A catalog file where the Library holds none yet: the category family's document.
@@ -307,6 +311,6 @@ export {
   CAT_LABELS_PL, CAT_LABELS_BY_LANG, setCatalogCatLabels, E_HUE_CYCLE, E_HUE_NAMES, CAT_ICON_MUSIC, CAT_ICON_KEYS,
   CAT_ICON_HINTS, ICON_STAR_ON, ICON_STAR_OFF, ICON_FLAG, ICON_INTENT_LINK, ICON_PLUS, fillProseIcons,
   ICON_CHEVRON_R, ICON_X, ICON_MIN, ICON_FOLDER, ICON_LOCK, ICON_LOCK_OPEN, ICON_TAB_X, ICON_TAB_ADD,
-  ICON_AWAITING, ICON_LINT_WARNING, ICON_SUCCESS, ICON_LOAD, ICON_EXPORT, ICON_EJECT, ICON_KEY, ICON_DOC,
+  ICON_AWAITING, ICON_LINT_WARNING, ICON_SUCCESS, ICON_LOAD, ICON_EXPORT, ICON_EJECT, ICON_SHIELD_SIGNED, ICON_SHIELD_NONE, ICON_SHIELD_CHANGED, ICON_PERSON, ICON_DOC,
   ICON_TEAM, ICON_STAMP, ICON_DESK, ICON_LOOK, ICON_SHARE,
 };

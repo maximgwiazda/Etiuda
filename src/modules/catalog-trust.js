@@ -8,8 +8,7 @@ import { eCatalogRing, eCatalogLeads } from "./host.js";
 import { nsGet, nsSet, nsDel } from "./storage.js";
 import { t } from "./ui-lang.js";
 import { esc } from "./esc.js";
-import { ICON_KEY } from "./icons.js";
-import { leadKeyText } from "./team-join.js";
+import { ICON_SHIELD_SIGNED, ICON_SHIELD_NONE, ICON_SHIELD_CHANGED } from "./icons.js";
 
 const TRUST_KEY="CatalogTrust";
 const SIGNER_KEY="CatalogSigner";
@@ -54,7 +53,7 @@ function deskSigState(doc,leads){
 }
 /* Begun once per catalog object, and "" for one with no document behind it. The document is
    copied before the leads and the ring are awaited, so the bytes verified are the file as it was read.
-   A valid answer keeps the public that verified it and that public's print, which is how the key is named. */
+   A valid answer keeps the public that verified it and that public's print, which names the team leader who signed it. */
 function catalogTrust(c){
   const doc=catalogDocOf(c);
   if(!doc || !TRUST_OF) return Promise.resolve("");
@@ -97,21 +96,17 @@ function rememberSigner(c,state){
 }
 /* WHAT THE DESK HOLDS FOR THE CATALOG IN USE: the state, and while it is valid the signing key's id (the floor's) and the
    public that verified it (a pinned lead's question, settleHeldTrust), all written or cleared together from one check. */
-let heldPrint="";
 function holdTrust(c,state){
   if(state) nsSet(TRUST_KEY,state); else nsDel(TRUST_KEY);
   rememberSigner(c,state);
   const e=trustEntry(c), pub=state===V2_SIG_VALID && e ? e.pub : "";
   if(pub) nsSet(SIGNER_PUB_KEY,pub); else nsDel(SIGNER_PUB_KEY);
-  heldPrint=pub ? e.print : "";
 }
 /* Every activation writes the state of what it stores, or clears it, so the key never speaks for
    a catalog it was not read from. */
 function recordCatalogTrust(c){ holdTrust(c,trustSettled(c)); }
 function heldCatalogTrust(){ return nsGet(TRUST_KEY)||""; }
 function heldCatalogSigner(){ return nsGet(SIGNER_KEY)||""; }
-/* The print of the key the held catalog verified under, while it is held valid and this load has read it. */
-function heldCatalogPrint(){ return heldCatalogTrust()===V2_SIG_VALID ? heldPrint : ""; }
 /* THE RING MAY ARRIVE AFTER THE CATALOG. Where the file this load was handed is the catalog in
    use, it is read again once a load, and a changed answer replaces the held one. */
 let trustRechecked=false;
@@ -131,8 +126,8 @@ function recheckHeldTrust(found,held,then){
    catalog keeps no document, so beside its state the desk keeps the public that verified it when it was stored. With a
    lead pinned, valid stands where that public is a pinned lead's. Otherwise the file handed this load decides, where it is
    the catalog held, checked as any file is; and where no check this load can confirm it, the held catalog is a key this
-   desk does not know, drawn grey. A desk outside any team keeps what it holds, as before. Settles with whether it lowered
-   a held valid once its answer is written, with the held key's print read for the Library, and never rejects. */
+   desk does not know. A desk outside any team keeps what it holds, as before. Settles with whether it lowered
+   a held valid once its answer is written, and never rejects. */
 function settleHeldTrust(found,held){
   let lowered=false;
   return eCatalogLeads().then(leads=>{
@@ -141,7 +136,7 @@ function settleHeldTrust(found,held){
     const unconfirmed=()=>{ nsSet(TRUST_KEY,V2_SIG_UNKNOWN); nsDel(SIGNER_KEY); nsDel(SIGNER_PUB_KEY); lowered=true; };
     if(!found || !held || eCatalogSignature(found)!==eCatalogSignature(held)){ unconfirmed(); return; }
     return catalogTrust(found).then(s=>{ if(!s){ unconfirmed(); return; } holdTrust(found,s); lowered=s!==V2_SIG_VALID; });
-  }).then(()=>keyPrintOf(nsGet(SIGNER_PUB_KEY)||"")).then(p=>{ heldPrint=p; }).catch(()=>{}).then(()=>lowered);
+  }).catch(()=>{}).then(()=>lowered);
 }
 /* The same answer for a list being drawn, or false once TRUST_WAIT_MS is over, as whenTrusted caps a row's wait: a host
    that never answers cannot hold the Library unpainted. */
@@ -151,21 +146,23 @@ function settleHeldTrustWithin(found,held){
     settleHeldTrust(found,held).then(lowered=>{ clearTimeout(late); done(lowered); });
   });
 }
-/* A ROW'S SIGNATURE IS A KEY beside its act, never a line: gold where the signature holds, grey
-   otherwise, its word the name. What more can be said rides data-tip, for a bubble on hover or
-   focus, and a key with a bubble carries no title so the two never show at once. An unknown
-   state keeps the slot and draws nothing, so the acts stay in one column. */
-function trustKeyHtml(state,print){
-  if(!state) return '<span class="ec-key" aria-hidden="true"></span>';
-  const word=esc(t(state===V2_SIG_NONE?"Unsigned":"Signed"));
-  /* A valid key is named by the print of the public that verified the file, printed in fours with the key's sign as the
-     desks compare it, and never by the key id the file gives itself, which any writer of the share chooses. */
-  const lead=state===V2_SIG_VALID && /^[0-9a-f]{16}$/.test(String(print||"")) ? String(print) : "";
-  const tip=state===V2_SIG_INVALID ? t("This file has changed since it was signed.")
-    : state===V2_SIG_UNKNOWN ? t("This file is signed with a key this computer does not know.")
-    : lead ? t("This file is signed with the key {KEY}.").split("{KEY}").join(leadKeyText(lead)) : "";
-  return '<span class="ec-key'+(state===V2_SIG_VALID?" on":"")+'" role="img" data-trust="'+esc(state)+'" aria-label="'+word+'"'
-    +(tip?' tabindex="0" data-tip="'+esc(tip)+'"'+(lead?' data-tip-key="'+lead+'" data-tip-kind="studio"':''):' title="'+word+'"')+'>'+ICON_KEY+'</span>';
+/* A ROW'S SIGNATURE IS A SHIELD at the end of the catalog's name, never a line: gold with a tick where the team leader's signature
+   holds, dashed where a team catalog is not signed, crossed in amber where the file changed since it was signed. A person's own
+   catalog carries none of the first two, so there is one state of not signed. What more can be said rides data-tip, for a bubble
+   on hover or focus; the team leader's is named in it by `who`, the name an invitation gave, and the bubble wears the team
+   leader's disc for the first. An unknown state keeps the slot and draws nothing, so the name's line stays as it was. */
+function trustMarkHtml(state,team,who){
+  const shown=state===V2_SIG_INVALID || state===V2_SIG_UNKNOWN || (team && (state===V2_SIG_VALID || state===V2_SIG_NONE));
+  if(!state || !shown) return "";
+  const name=String(who||"").trim();
+  const asLead=(withName,without)=>name ? t(withName).split("{NAME}").join(name) : t(without);
+  /* PLACEHOLDER WORDS: the label and the bubble of each state are the copywriter's to finish. */
+  const [icon,cls,label,tip]=state===V2_SIG_VALID ? [ICON_SHIELD_SIGNED,"s-valid",t("Signed by the team leader"),asLead("Signed by {NAME}, the team leader","Signed by the team leader")]
+    : state===V2_SIG_NONE ? [ICON_SHIELD_NONE,"s-none",t("Not signed"),asLead("Not signed by the team leader. Ask {NAME} for a signed edition before you rely on it.","Not signed by the team leader. Ask the team leader for a signed edition before you rely on it.")]
+    : state===V2_SIG_INVALID ? [ICON_SHIELD_CHANGED,"s-bad",t("Changed since it was signed"),team ? asLead("Changed since {NAME} signed it. Ask for a fresh edition.","Changed since the team leader signed it. Ask for a fresh edition.") : t("This file has changed since it was signed.")]
+    : [ICON_SHIELD_NONE,"s-none",t("Signed with a key this computer does not know"),t("This file is signed with a key this computer does not know.")];
+  return '<span class="ec-key '+cls+'" role="img" data-trust="'+esc(state)+'" aria-label="'+esc(label)+'" tabindex="0" data-tip="'+esc(tip)+'"'
+    +(state===V2_SIG_VALID?' data-tip-disc="1"':'')+'>'+icon+'</span>';
 }
 /* The offer's line. Unsigned is said there only where it undoes a signature the desk now has. */
 function trustOfferLine(state,updating){
@@ -185,11 +182,10 @@ export {
   recordCatalogTrust,
   heldCatalogTrust,
   heldCatalogSigner,
-  heldCatalogPrint,
   recheckHeldTrust,
   settleHeldTrust,
   settleHeldTrustWithin,
   rearmTrustRecheck,
-  trustKeyHtml,
+  trustMarkHtml,
   trustOfferLine
 };

@@ -70,10 +70,8 @@ function linesOf(file, text) {
 /* THE ALLOWANCES, each a use that is live or a note of what went: [files, line pattern, reason, rule]. */
 const BUILT = "engine/etiuda.html";
 const ALLOW = [
-  [["src/modules/team-join.js", "src/modules/ui-lang.js", BUILT], /holds through a shared folder|worked through a shared folder/,
-    "the one sentence for a team a desk still holds at a shared folder, which Etiuda no longer follows (its row says so once)", "folder-words"],
-  [["shell/main.js"], /held through a shared folder|holds through a shared folder/,
-    "folderHeld: a team held at a folder is not read as a team, its folder is a plain catalog folder, and a removal inside it removes nothing", "folder-words"],
+  /* MOVED, the folder-held team's removal: two allowances stood for the one sentence a desk said of a team it still held at a shared folder (its row and
+     notice) and for shell/main.js's folderHeld; no code says either now. */
   [["shell/license_en.txt", BUILT], /instead of a shared folder/,
     "the licence's privacy paragraph contrasts the relay with a shared folder; the licence's words are Max's to change, not a sweep's", "folder-words"],
   [["README.md"], /a team's shared files/, "a relay team's files, which travel sealed: not the shared catalog file", "shared-file"],
@@ -81,9 +79,7 @@ const ALLOW = [
   [["shell/sync/sync.cjs"], /this computer's outbox|plant:outbox-kept/, "personal sync's own outbox, a person's store and not a team's folder", "outbox"],
   [["shell/main.js"], /placeKindOk|driveTops|placeSlash|placeLeaf|placeJoin|placeUnder|placeRest|syncRootsFrom|placeCandidates|placeResolve|placeKept|readSyncRecords|driveSeen|liveSyncIo|gdriveSeen/,
     "the Drive place rules: no desk calls them now, but Studio's pin slices them (its PLACE_DECLS) and tests/drive-join.mjs and tests/member-core.mjs run them, so they go once Studio stops slicing them", "drive-place"],
-  [["package.json"], /^node tests\/folder-team-held\.mjs$/,
-    "the legs that hold the new state are named for what went", null],
-  [["tests/README.md"], /^(    node tests\/|\| `)(shared-file-gone|team-join|folder-removed-sweep|link-handler|drive-join|member-core|folder-team-held)\.mjs/,
+  [["tests/README.md"], /^(    node tests\/|\| `)(shared-file-gone|team-join|folder-removed-sweep|link-handler|drive-join|member-core)\.mjs/,
     "the harness's account of the legs that hold what was retired: the old sentence beside the new", null],
 ];
 

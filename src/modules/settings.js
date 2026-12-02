@@ -20,7 +20,7 @@ import { agentName, accountAddress, typeAgentName, agentNameNote, markAgentNameN
 import { eHost, eSizeState, eSizeSet, eSizeShow, E_AI_OFF_KEY, eAiOn, eAiModel, eAiFacts, eAiBroken, eTellAi, E_SEARCH_AI_OFF_KEY, eSearchOn, eTellSearch } from "./host.js";
 import { armSearch, clearSearchMeaning } from "./search-meaning.js";
 import { hooks } from "./hooks.js";
-import { lapseNote, keptApartNotes, relayElsewhereNote, folderHeldNote, teamLeads, teamNameOf, teamTitle, teamPolicySaid, relayDesk, keySignHtml, forgetTeamLead, onJoinPainted } from "./team-join.js";
+import { lapseNote, keptApartNotes, relayElsewhereNote, teamLeads, teamNameOf, teamTitle, teamPolicySaid, relayDesk, forgetTeamLead, onJoinPainted } from "./team-join.js";
 import { pack } from "./pack.js";
 import { openScreenTab, registerScreen, screenOn } from "./screen-tabs.js";
 import { aboutPageHtml } from "./about.js";
@@ -179,7 +179,7 @@ function teamHeadNote(h){
   /* The copywriter's words: one other in a sentence of its own, more after a colon, so Polish needs no plural forms. */
   return said+" "+(others.length===1?t("Another catalog of the team has a newer edition."):t("Other catalogs of the team with a newer edition: {N}.").split("{N}").join(String(others.length)));
 }
-/* A team as Settings shows it: the lead's name and the folder, the key the agent compared, and Leave this team.
+/* A team as Settings shows it: the lead's name and Leave this team.
    Machine policy would undo a leave, so the button is not offered where it names the lead. `bar` says the way
    back, before the press. The button wears danger, the same class as Delete: the leave destroys the pin, the
    sealed keys and bars the team once its Undo has lapsed. The head, where the shell has one, is a note under the
@@ -191,8 +191,7 @@ function teamOtherLeadNote(){
     : t("The organisation's IT names another team leader for this computer, so nothing this team leader signs is used here. The organisation's IT department can say which team this computer belongs to.");
 }
 function teamRowHtml(l,status,bar){
-  const notes=[l.relay?t("Relay: {HOST}").split("{HOST}").join(l.relay):l.folder?t("Folder: {FOLDER}").split("{FOLDER}").join(l.folder):"",
-    l.removed?t("This team no longer includes this desk."):status,
+  const notes=[l.removed?t("This team no longer includes this desk."):status,
     l.otherLead?teamOtherLeadNote() /* plant:other-lead-words */
     :l.policy?t("The organisation's IT sets this desk's team."):bar?t("After leaving a team, this desk can join it again with a new invitation from its team leader."):""];
   if(l.head) notes.push(teamHeadNote(l.head)); /* plant:head-show */
@@ -203,13 +202,11 @@ function teamRowHtml(l,status,bar){
   if(l.asking) notes.push({text:t("On this network the team's updates arrive about once a minute, not live."),
     tip:t("This network does not let the live connection to the relay through, so Etiuda asks the relay about once a minute instead.")});
   if(l.relayElsewhere) notes.push(relayElsewhereNote(l)); /* plant:elsewhere-row */
-  if(l.folderHeld) notes.push(folderHeldNote(l)); /* plant:folder-held-note */
   /* A team with its own name carries its lead beside it, where "{LEAD}'s team" said the lead before. */
   const named=teamNameOf(l);
   if(named && l.lead) notes.unshift(t("Led by {LEAD}").split("{LEAD}").join(l.lead)); /* plant:team-name-lead */
   return '<div class="set-row"><div class="set-label">'+(named?'<span data-i18n-skip>'+esc(named)+'</span>':esc(teamTitle(l)))
     +notes.filter(Boolean).map(n=>typeof n==="object"?'<small title="'+esc(n.tip)+'">'+esc(n.text)+'</small>':'<small>'+esc(n)+'</small>').join("")+'</div><div class="set-ctl">'
-    +'<span class="e-lead-key">'+keySignHtml("studio",l.print)+'</span>'
     +(l.policy||l.waiting?'':'<button type="button" class="btn danger" data-leave-team="'+esc(l.team)+'">'+esc(t("Leave this team"))+'</button>')
     +'</div></div>';
 }
@@ -900,7 +897,7 @@ function settingsSections(){
     {id:"keys", icon:"keys", name:t("Keyboard shortcuts"), lede:t("Every shortcut, and how to change it."), groups:keysGroups()},
     {id:"notifications", icon:"notifications", name:t("Notifications"), lede:t("What the app tells you, also while its window is closed."), groups:notificationsGroups()},
     {id:"ai", icon:"ai", name:t("AI"), lede:aiLede(), groups:aiGroups()},
-    {id:"teams", icon:"teams", name:t("Teams and keys"), lede:t("The team this desk is on, and how its changes reach the team."), groups:teamsG, off:!teamsG.some(g=>g.rows.length) /* plant:team-off-section */},
+    {id:"teams", icon:"teams", name:t("Teams") /* PLACEHOLDER WORDS */, lede:t("The team this desk is on, and how its changes reach the team."), groups:teamsG, off:!teamsG.some(g=>g.rows.length) /* plant:team-off-section */},
     {id:"reset", icon:"data", name:t("Reset defaults"), lede:t("Every setting back as it ships."), groups:resetGroups()},
     {id:"about", icon:"about", name:t("About"), lede:t("The version, what is new in it, and the licence."), groups:aboutGroups()}
   ].filter(s=>s.off || s.groups.some(g=>g.rows.length));

@@ -28,17 +28,18 @@ import { intentIdAt, intentOrder } from "./intent-id.js";
 import { pack } from "./pack.js";
 import { ICON_AWAITING, ICON_SUCCESS, ICON_LOAD, ICON_EXPORT, ICON_EJECT, ICON_X, ICON_DESK, ICON_LOOK, ICON_LOCK, ICON_DOC } from "./icons.js";
 import { sxIcon } from "./sx-icons.js";
-import { keyTipHtml, leadKeyText, leadsNow, teamLeads, teamNameOf, teamContent, teamContentNow, markCatalogPrivate, tellLibrary, onContentChanged, openTeamBubble, closeTeamBubble } from "./team-join.js";
-import { V2_SIG_VALID, V2_SIG_NONE, v2RingRead, v2SigState, v2SignedBytes } from "./catalog-v2.js";
+import { leadsNow, teamLeads, teamNameOf, teamContent, teamContentNow, markCatalogPrivate, tellLibrary, onContentChanged, openTeamBubble, closeTeamBubble } from "./team-join.js";
+import { V2_SIG_VALID, v2RingRead, v2SigState, v2SignedBytes } from "./catalog-v2.js";
 import { editionChanges } from "./edition-changes.js";
 import { editionOfferHtml, openEditionPanel, repaintEditionRows, editionCountWords } from "./edition-panel.js";
 import { editionMarksFrom, keepEditionMarks, putEditionMarksBack, editionSay } from "./edition-marks.js";
 import { closeModal } from "./dialog.js";
 import { focusRingOn, originOf } from "./dom.js";
 import { deskName, deskKey, deskBase, deskChangeWords, openDeskLook } from "./desk-look.js";
+import { ICON_PERSON } from "./icons.js";
 import { hooks } from "./hooks.js";
-import { catalogTrust, whenTrusted, heldCatalogTrust, heldCatalogSigner, recheckHeldTrust, trustKeyHtml, trustOfferLine,
-  trustSettled, trustPrint, keyPrintOf, heldCatalogPrint, settleHeldTrust, settleHeldTrustWithin } from "./catalog-trust.js";
+import { catalogTrust, whenTrusted, heldCatalogTrust, heldCatalogSigner, recheckHeldTrust, trustMarkHtml, trustOfferLine,
+  trustSettled, trustPrint, keyPrintOf, settleHeldTrust, settleHeldTrustWithin } from "./catalog-trust.js";
 
 /* A catalog found in the catalog folder is offered, never forced. Asked once per signature:
    accept it and it loads silently from then on, change it and you are asked again, so what
@@ -171,11 +172,16 @@ function ecMetaHtml(o){
 function ecInUseHtml(){
   return '<span class="ec-inuse">'+ICON_SUCCESS.replace('class="ic"','class="ic ec-tick"')+esc(t("In use"))+'</span>';
 }
-/* A team catalog's key says in words whose it is signed by, from the state the row has: the lead's, or none. Other answers keep
-   the glyph and its bubble alone. */
-function ecSigHtml(state,print,team){
-  const word=!team ? (state===V2_SIG_NONE ? "Unsigned" : "") : state===V2_SIG_VALID ? "Signed by the team leader" : state===V2_SIG_NONE ? "Not signed" : "";
-  return '<span class="ec-sig'+(state||word?'':' none')+'">'+trustKeyHtml(state||"",print||"")+(word?'<span class="ec-sigw">'+esc(t(word))+'</span>':'')+'</span>';
+/* The name an invitation gave the team leader of the team this desk is on, or "". */
+function ecLeadName(){
+  const l=teamLeads().filter(x=>x.admitted&&!x.removed)[0];
+  return l ? String(l.lead||"").trim() : "";
+}
+/* A row's signature, the shield at the end of its name's line (catalog-trust.js trustMarkHtml); the span stays as the slot the
+   state arrives in. */
+function ecSigHtml(state,team){
+  const mark=trustMarkHtml(state||"",!!team,ecLeadName());
+  return '<span class="ec-sig'+(mark?'':' none')+'" data-trust="'+esc(state||"")+'">'+mark+'</span>';
 }
 /* A file's name with its .ec in the dim ink: the name is what is read, the suffix only says it is a file. */
 function ecFileNameHtml(name,isFile){
@@ -186,10 +192,10 @@ function ecRowHtml(o){
   return '<div class="ec-row'+(o.loaded?" is-loaded":"")+'"'+(o.file?' data-ec-file="'+esc(o.file)+'"':'')+(o.kept?' data-ec-kept="'+esc(o.kept)+'"':'')+'>'
     +'<span class="ec-name"><span class="ec-title"><b>'+ecFileNameHtml(o.name,!!(o.file||o.kept))+'</b>'+(o.lockHtml||'')+(o.loaded?ecInUseHtml():'')
     +(o.newer&&!o.sample?'<span class="ec-tag" title="'+esc(t("Written after the catalog you have"))+'">'
-        +esc(t("Newer"))+'</span>':'')+'</span>'
+        +esc(t("Newer"))+'</span>':'')+ecSigHtml(o.trust,!!o.team)+'</span>'
     +(o.copy||'')+(o.extra||'')+'</span>'
     +ecMetaHtml(o)
-    +'<span class="ec-whose">'+(o.teamHtml||'')+ecSigHtml(o.trust,o.print,!!o.team)+'</span>'
+    +'<span class="ec-whose">'+(o.teamHtml||'')+'</span>'
     +'<span class="ec-acts">'
     /* EXPORT IS THERE WHEN THERE IS SOMETHING TO EXPORT: with no edit of this desk's own on
        top of it, the file this catalog came out of already holds every word the export would
@@ -211,16 +217,15 @@ function ecExportHtml(){
     ?ecActHtml("Export…",ICON_EXPORT,' id="mgExportCatalog" data-ec-export="1" title="'
       +esc(t("Save everything loaded now as a catalog file, your edits merged in"))+'"'):'';
 }
-/* A COLLEAGUE'S ROW: the desk's name, with the first four of its key where two desks share one, the desk's glyph for whose it is,
+/* A COLLEAGUE'S ROW: the desk's name, with the first four of its id where two desks share one, the desk's glyph for whose it is,
    and See what changed. A file of a colleague's is looked at, never worked from: no row and no panel offers that (board 1016). `at` is the
    row's place in the list of desks. */
 function ecDeskRowHtml(f,o){
   const who=deskName(f);
-  const tip=t("Signed by {DESK}, key {KEY}. Only that teammate can change this file; anyone with the folder can read it.")
-    .split("{DESK}").join(who).split("{KEY}").join(deskKey(f));
+  /* PLACEHOLDER WORDS: the final line is the copywriter's. */
+  const tip=t("Signed by {DESK}. Only that teammate can change this file.").split("{DESK}").join(who);
   return '<div class="ec-row ec-desk'+(o.nested?'':' ec-alone')+(o.loaded?' is-loaded':'')+(o.tint?' ec-tint':'')+'" data-ec-desk="'+o.at+'">'
-    +'<span class="ec-name"><span class="ec-title"><span class="ec-who" role="img" tabindex="0" aria-label="'+esc(who)+'" data-tip="'+esc(tip)+'" data-tip-key="'
-      +esc(String(f.desk.id).slice(2))+'" data-tip-kind="desk">'+ICON_DESK+'</span>'
+    +'<span class="ec-name"><span class="ec-title"><span class="ec-who" role="img" tabindex="0" aria-label="'+esc(who)+'" data-tip="'+esc(tip)+'">'+ICON_DESK+'</span>'
     +'<b>'+esc(who)+(o.twin?'<span class="ec-fp">'+esc(o.twin)+'</span>':'')+'</b>'
     +(o.loaded?ecInUseHtml():'')+'</span>'+(o.extra||'')+'</span>'
     +ecMetaHtml(o)
@@ -239,14 +244,13 @@ const ecTrustOf=new Map();
 function ecFileTrust(f){
   const at=f.name+"|"+f.mtime+"|"+String(f.bytesSha||""); /* plant:ec-trust-bytes */
   if(!ecTrustOf.has(at)) ecTrustOf.set(at, eReadCatalogFile(f.name).then(got=>{
-    if(!got) return {state:"",print:""};
-    const c=parseCatalogFile(got.text);
-    return whenTrusted(c).then(s=>({state:s, print:trustPrint(c)}));
-  }).catch(()=>({state:"",print:""})));
+    if(!got) return {state:""};
+    return whenTrusted(parseCatalogFile(got.text)).then(s=>({state:s}));
+  }).catch(()=>({state:""})));
   return ecTrustOf.get(at);
 }
-/* THE KEY'S BUBBLE, the family's shape pointing at the key: opened by hover or focus on a key
-   with more to say, closed by leaving it, a key press, a pointer press or a scroll anywhere. */
+/* THE SIGNATURE'S BUBBLE, the family's shape pointing at the shield (or at a colleague's desk glyph): opened by hover or focus on
+   a mark with more to say, closed by leaving it, a key press, a pointer press or a scroll anywhere. */
 let ecKeyBub=null;
 function ecKeyBubClose(){ if(ecKeyBub){ dismissNode(ecKeyBub); ecKeyBub=null; } }
 function ecKeyBubOpen(key){
@@ -254,9 +258,10 @@ function ecKeyBubOpen(key){
   if(!key.isConnected) return;
   const b=document.createElement("div");
   b.className="bub ec-key-bub"; b.setAttribute("role","tooltip");
-  /* A key in the words wears its sign (team-join.js keySignHtml); the rest of the sentence stays text. */
-  const tip=key.getAttribute("data-tip")||"", html=keyTipHtml(tip,key.getAttribute("data-tip-key")||"",key.getAttribute("data-tip-kind")||"desk");
-  if(html!==null) b.innerHTML=html; else b.textContent=tip;
+  const tip=key.getAttribute("data-tip")||"";
+  /* The team leader's signature carries the team leader's disc before its words. */
+  if(key.hasAttribute("data-tip-disc")) b.innerHTML='<span class="ec-tipwho"><span class="e-kdisc" aria-hidden="true">'+ICON_PERSON+'</span><span>'+esc(tip)+'</span></span>';
+  else b.textContent=tip;
   document.body.appendChild(b);
   const r=key.getBoundingClientRect();
   placeBubble(b,{top:r.top,left:r.left,width:r.width,height:r.height},{prefer:"above"});
@@ -282,7 +287,7 @@ function ecEmptyHtml(){
   const where=dir ? '<code class="open-folder" data-ec-open="1" role="button" tabindex="0" title="'+esc(dir)+'">'+esc(eCatalogFolderShort())+'</code>' : "";
   return '<section class="sx-card ec-pn ec-void">'+ICON_DOC.replace('class="ic"','class="ic ec-void-ic"')
     +'<div class="ec-void-words"><b>'+esc(t("No catalog here yet"))+'</b>'
-    +(dir?'<small>'+esc(t("Catalog files in {FOLDER} appear here: load one from anywhere else, or put it in the folder.")).split("{FOLDER}").join(where)+'</small>':'')+'</div>'
+    +(dir?'<small>'+esc(t("Catalog files in {FOLDER} appear here.")).split("{FOLDER}").join(where)+'</small>':'')+'</div>'
     +'<span class="ec-acts"><button type="button" class="btn primary" data-ec-import="1">'+esc(t("Load catalog file…"))+'</button>'
     +(dir?'<button type="button" class="btn" data-ec-folder="1">'+esc(t("Open folder"))+'</button>':'')+'</span></section>';
 }
@@ -462,7 +467,7 @@ function paintCatalogList(){
       const copy=ecCopyHtml(f), meta=on?loadedMeta(stamp,true):ecMeta(stamp,f,true), edn=ecEdnHtml(editionNameOf({version:f.edition, rev:f.rev}),f.mtime);
       const share=rowShareParts(String(f.id||""),f.sha,content);
       return {id:f.id, sha:f.sha, on:on, team:f.leadSigned===true, html:ecRowHtml({ name:f.name, file:f.name, mtime:f.mtime, loaded:on, newer:at>0 && f.mtime>at,
-        sample:!!f.sample, ed:on?loadedEdnHtml(edn):edn, cnt:meta[1], copy:copy?'<small class="ec-copyline">'+copy+'</small>':"", team:f.leadSigned===true, trust:on?heldCatalogTrust():"", print:on?heldCatalogPrint():"", extra:extraFor(f.id,on)+adoptFor(f.id,f.leadSigned===true),
+        sample:!!f.sample, ed:on?loadedEdnHtml(edn):edn, cnt:meta[1], copy:copy?'<small class="ec-copyline">'+copy+'</small>':"", team:f.leadSigned===true, trust:on?heldCatalogTrust():"", extra:extraFor(f.id,on)+adoptFor(f.id,f.leadSigned===true),
         lockHtml:share.lockHtml, teamHtml:share.teamHtml })};
     });
     /* THE CATALOG IN USE ALWAYS HAS A ROW, even where no file in the folder is it: a browser's
@@ -472,7 +477,7 @@ function paintCatalogList(){
     if((held||catalogLoaded()||(cards||[]).length) && onAt<0 && deskOn<0){
       const share=rowShareParts(heldId,held&&held.pin,content);
       tops.unshift({id:heldId, sha:String(held&&held.pin||""), on:true, html:ecRowHtml({ name:shownCatalogName(catalogFileName()),
-        loaded:true, newer:false, ed:loadedEdnHtml(""), cnt:loadedMeta("",true)[1], team:!!(share && share.team), trust:heldCatalogTrust(), print:heldCatalogPrint(), extra:mineLine,
+        loaded:true, newer:false, ed:loadedEdnHtml(""), cnt:loadedMeta("",true)[1], team:!!(share && share.team), trust:heldCatalogTrust(), extra:mineLine,
         lockHtml:share.lockHtml, teamHtml:share.teamHtml })});
     }
     /* A CATALOG KEPT ON THIS DESK, which no folder file holds, is a row like a file's, after the files. */
@@ -538,7 +543,7 @@ function paintCatalogList(){
       const row=Array.from(box.querySelectorAll(".ec-row")).find(x=>x.getAttribute("data-ec-file")===f.name);
       const sig=row && row.querySelector(".ec-sig");
       if(!sig) return;
-      sig.insertAdjacentHTML("beforebegin",ecSigHtml(i===onAt?heldCatalogTrust():r.state,i===onAt?heldCatalogPrint():r.print,f.leadSigned===true));
+      sig.insertAdjacentHTML("beforebegin",ecSigHtml(i===onAt?heldCatalogTrust():r.state,f.leadSigned===true));
       sig.remove();
       wireEcKeys(row);
     }));
@@ -566,8 +571,8 @@ function lookAtDesk(f,files,held){
   const name=shownCatalogName(catalogShownName(!base ? f.name : base.held ? catalogFileName() : base.file.name));
   openDeskLook(f,base,name,()=>{ closeModal(); hooks.openManage(); });
 }
-/* A CATALOG SIGNED BY A KEY OTHER THAN THE TEAM LEAD'S says whose key it is, once its signature has
-   verified under the key the ring names for it: the key is named by the print of that public, never by the
+/* A CATALOG SIGNED BY A KEY OTHER THAN THE TEAM LEAD'S says it is not the team leader's, once its signature has
+   verified under the key the ring names for it: the key is told from the lead's by the print of that public, never by the
    file's keyId, which any writer of the share chooses. The ring only names the key here and trusts nothing,
    the desk's state being the pinned lead's (catalog-trust.js), so the line takes the place of the state's own,
    which could only say less. A desk with no lead pinned has nobody to compare it with. */
@@ -582,7 +587,8 @@ function noteForeignSigner(c,wrap,place){
       if(state===V2_SIG_VALID || !prints.length || !/^[0-9a-f]{64}$/.test(pub)) return;
       return v2SigState(doc,ring).then(named=>named===V2_SIG_VALID ? keyPrintOf(pub) : "").then(print=>{
         if(!print || prints.indexOf(print)>=0 || !wrap.isConnected || wrap.querySelector(".ec-signer")) return;
-        const line=t("This file is signed with the key {KEY}, which is not the team leader's.").split("{KEY}").join(leadKeyText(print));
+        /* PLACEHOLDER WORDS: the final line is the copywriter's. */
+        const line=t("This file is not signed by your team leader.");
         wrap.querySelectorAll(".ec-trust").forEach(n=>n.remove());
         (wrap.querySelector(".ec-holds")||wrap.querySelector(".tour-actions")).insertAdjacentHTML("beforebegin",
           '<p class="ec-signer">'+esc(line)+'</p>');
