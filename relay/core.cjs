@@ -1187,8 +1187,15 @@ function createCore(deps) {
     let removing = false;
     removing = onlyRemoves(b.keys); /* plant:lapse-withdraw */
     if (lapsedDevices && !removing) return lapsedDevices; /* plant:lapse-devices */
-    /* A key not enrolled yet whose invitation's desk withdrew its request is not let in, and nothing in the set changes. */
-    for (const id of next.keys()) if (!store.get("dev:" + id) && withdrawnBy(id)) return no("withdrawn"); /* plant:e4-devices */
+    /* A key not enrolled yet whose invitation's desk withdrew its request is not let in, and nothing in the set changes.
+       Name the withdrawn desk ids so the caller can strip them and retry without blocking removals. */
+    const blockedDesks = [];
+    for (const [id, v] of next) if (!store.get("dev:" + id) && withdrawnBy(id) && blockedDesks.indexOf(v.desk) < 0) blockedDesks.push(v.desk);
+    if (blockedDesks.length) {
+      let named = [];
+      named = blockedDesks; /* plant:e4-withdrawn-desks */
+      return Object.assign(no("withdrawn"), named.length ? { desks: named } : {}); /* plant:e4-devices */
+    }
     const withdrawn = store.list("dev:").map(([k]) => k.slice(4)).filter(id => !next.has(id));
     store.atomic(() => {
       const ord = (store.get("ord") || 0) + 1;
