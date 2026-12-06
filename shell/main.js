@@ -10588,9 +10588,9 @@ function signinAskedOf(v) {
 }
 const signinAskedWords = names => names.length ? { asked: names } : {};
 /* THE INVITATIONS WAITING FOR THIS PERSON (board 1017), as the signin/desk answer names them: each kept whole or not at all, the licence
-   by its reference, the inviting lead by pseudonym and name, the team by id and name, its end, and `confirm` where the provider does not
-   vouch the address. Kept for the Join; the page is handed the names and the team id, by place (signinInvitedView), the id so a Join it
-   confirmed is told for its team. */
+   by its reference, the inviting lead by pseudonym, name and the key its door for that team stands under (where the service names one),
+   the team by id and name, its end, and `confirm` where the provider does not vouch the address. Kept for the Join; the page is handed
+   the names and the team id, by place (signinInvitedView), the id so a Join it confirmed is told for its team. */
 const SIGNIN_INVITED_MAX = 8;
 function signinInvitedOf(v) {
   const out = [];
@@ -10601,7 +10601,8 @@ function signinInvitedOf(v) {
     if (!lead || !/^[0-9a-f]{32}$/.test(String(e.licence)) || !Number.isSafeInteger(e.until) || e.until <= 0) continue;
     if (!/^[0-9a-f]{64}$/.test(String(lead.person))) continue; /* plant:invited-person */
     if (e.team !== null && e.team !== undefined && !/^t-[0-9a-f]{16}$/.test(String(e.team))) continue;
-    out.push(Object.assign({ licence: String(e.licence), lead: { person: String(lead.person), name: plain(lead.name) }, team: e.team ? String(e.team) : null,
+    out.push(Object.assign({ licence: String(e.licence), lead: Object.assign({ person: String(lead.person), name: plain(lead.name) },
+      /^[0-9a-f]{64}$/.test(String(lead.key)) ? { key: String(lead.key) } : {}), team: e.team ? String(e.team) : null,
       label: plain(e.label) || null, until: e.until }, e.confirm === true ? { confirm: true } : {}));
     if (out.length >= SIGNIN_INVITED_MAX) break;
   }
@@ -10641,7 +10642,8 @@ function signinJoinOf(res) {
   return "refused";
 }
 /* `held` after the Join of invitation `n` was answered `said`: the invitation leaves the list unless nothing came back, clock was stale, or the licence was full;
-   a "waiting" keeps whom it waits on, beside the leads the last answer named; an "accepted" or "waiting" Join with a team owes its knock until joined. */
+   a "waiting" keeps whom it waits on, beside the leads the last answer named; an "accepted" or "waiting" Join with a team owes its knock until joined,
+   at the inviting lead's own door, so an invitation naming no key owes none. */
 function signinJoinSettle(held, n, said) {
   const list = Array.isArray(held.invited) ? held.invited : [], inv = list[n];
   if (!inv || said === "unreached" || said === "stale" || said === "full") return held; /* plant:join-stale-kept */
@@ -10649,16 +10651,18 @@ function signinJoinSettle(held, n, said) {
   delete out.joinWait;
   if (!out.invited.length) delete out.invited;
   if (said === "waiting") Object.assign(out, { joinWait: lead }, lead === "-" || asked.indexOf(lead) >= 0 ? {} : { asked: asked.concat([lead]).slice(0, 8) }); /* plant:join-wait */
-  /* The knock a Join owes at its team's door, kept past an accepted or waiting Join until a renewal hands that door (signinJoinKnockOf). */
-  if ((said === "waiting" || said === "accepted") && inv.team) out.joinKnock = inv.team; /* plant:join-knock */
+  /* The knock a Join owes at its team's door under its lead's key, kept past an accepted or waiting Join until a renewal hands that door (signinJoinKnockOf). */
+  if ((said === "waiting" || said === "accepted") && inv.team && inv.lead.key) out.joinKnock = { team: inv.team, lead: inv.lead.key }; /* plant:join-knock */
   else if (said === "accepted") delete out.joinKnock; /* plant:knock-accepted */
   return out;
 }
 /* The door a Join left waiting is owed, once the seat it waited for hands it: its place among the doors `shown`, and `held` without the
-   debt, so it is knocked once; -1 and `held` as it was where no door of that team is shown. */
+   debt, so it is knocked once; -1 and `held` as it was where no door of that team under the inviting lead's key is shown. Two leads'
+   doors may name one team id, so the team alone picks none. */
 function signinJoinKnockOf(held, shown) {
-  const team = held && typeof held.joinKnock === "string" ? held.joinKnock : "";
-  const d = team ? (shown || []).find(x => held.doors[x.n] && held.doors[x.n].team === team) : null; /* plant:knock-team */
+  const k = held && held.joinKnock && typeof held.joinKnock === "object" ? held.joinKnock : {};
+  const team = typeof k.team === "string" ? k.team : "", lead = typeof k.lead === "string" ? k.lead : "";
+  const d = team && lead ? (shown || []).find(x => held.doors[x.n] && held.doors[x.n].team === team && held.doors[x.n].lead === lead) : null; /* plant:knock-team */
   if (!d) return { n: -1, held: held };
   const out = Object.assign({}, held);
   delete out.joinKnock; /* plant:knock-once */
@@ -11045,7 +11049,7 @@ function signinFileRead(text, packed) {
   if (out.held && h.buy && typeof h.buy === "object") { const b = signinBuyKept(h.buy.pays, h.buy.held); if (b) out.held.buy = b; } /* plant:buy-file */
   if (out.held) Object.assign(out.held, signinAskedWords(signinAskedOf(Array.isArray(h.asked) ? h.asked.map(n => ({ lead: { name: n } })) : null))); /* plant:asked-file */
   if (out.held) Object.assign(out.held, signinInvitedWords(signinInvitedOf(h.invited)), signinJoinWaitKept(h, out.held) ? { joinWait: h.joinWait } : {});
-  if (out.held && /^t-[0-9a-f]{16}$/.test(String(h.joinKnock))) out.held.joinKnock = String(h.joinKnock); /* plant:knock-file */
+  if (out.held && h.joinKnock && /^t-[0-9a-f]{16}$/.test(String(h.joinKnock.team)) && /^[0-9a-f]{64}$/.test(String(h.joinKnock.lead))) out.held.joinKnock = { team: String(h.joinKnock.team), lead: String(h.joinKnock.lead) }; /* plant:knock-file */
   if (out.held && h.org && typeof h.org === "object") out.held.org = { tid: SIGNIN_TENANT.test(String(h.org.tid)) ? String(h.org.tid).toLowerCase() : "", /* plant:org-file */
     hd: typeof h.org.hd === "string" && h.org.hd.length <= 253 ? h.org.hd.toLowerCase() : "" };
   if (out.held && out.held.cert) {
