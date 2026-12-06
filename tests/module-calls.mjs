@@ -287,6 +287,9 @@ const eq = (got, want) => got === want ? true
     () => eq(F.paxVocOn({ firstOnly: 1 }), true));
   check("card-fields.js", "paxVoc set to 0 overrides firstOnly, the case with no other spelling",
     () => eq(F.paxVocOn({ firstOnly: 1, paxVoc: 0 }), false));
+  check("card-fields.js", "cardUsesPax recognises {NAME_VOCATIVE} beside {PAX} and leaves {NAME_GENITIVE} alone",
+    () => eq([F.cardUsesPax({ en: "Hi {PAX}" }), F.cardUsesPax({ pl: "Cześć {NAME_VOCATIVE}" }), F.cardUsesPax({ pl: "Od {NAME_GENITIVE}" })].join(","),
+      "true,true,false"));
   check("card-fields.js", "the boolean flag list excludes paxVoc, keeps the rest of the boxed flags and adds the unboxed ones",
     () => eq(F.CARD_BOOL_FLAGS.indexOf("paxVoc") === -1
       && F.CARD_BOOL_FLAGS.length === F.CARD_FLAGS.length - 1 + F.CARD_UNBOXED_FLAGS.length
@@ -880,6 +883,11 @@ const CARD_B = {
     });
   check("shortcuts.js", "the default table is not empty",
     () => eq(Object.keys(S.SC_DEFS || {}).length > 0, true));
+  check("shortcuts.js", "focusPax shortcut label names NAME_VOCATIVE rather than PAX",
+    () => {
+      const def = (S.SC_DEFS || []).find(d => d.id === "focusPax");
+      return eq(!!def && /\{NAME_VOCATIVE\}/.test(def.label) && !/PAX/.test(def.label), true);
+    });
 }
 
 /* ------------------------------------------------------------------ ui-lang.js */
@@ -1219,6 +1227,8 @@ const CARD_B = {
     });
   check("intent-text.js", "the other tokens are stripped so they cannot block a match",
     () => eq(/\{PAX\}|\{INTENT\}/.test(T.expandSearchPlaceholders("{PAX} {INTENT} x")), false));
+  check("intent-text.js", "the new name tokens are stripped for search alongside {PAX}",
+    () => eq(/\{NAME_VOCATIVE\}|\{NAME_GENITIVE\}/.test(T.expandSearchPlaceholders("{NAME_VOCATIVE} {NAME_GENITIVE} x")), false));
   check("intent-text.js", "escFilled escapes before it fences, so markup cannot ride in",
     () => eq(T.escFilled("<b>x</b>"), "&lt;b&gt;x&lt;/b&gt;"));
   check("intent-text.js", "the fence markers become spans rather than being shown",
@@ -3955,6 +3965,9 @@ const CARD_B = {
         const re = /<\/?div\b/g; re.lastIndex = h.lastIndexOf("<div", at("meOwnRow")); let d = 0, m, end = -1;
         while ((m = re.exec(h))) { d += m[0] === "<div" ? 1 : -1; if (!d) { end = h.indexOf(">", m.index) + 1; break; } }
         return eq([ids.every((v, i) => v > -1 && (!i || v > ids[i - 1])), h.startsWith('<div class="mf-own-body"', end)].join(","), "true,true"); });
+    check("card-editor.js", "editor token labels name NAME_VOCATIVE rather than PAX",
+      () => { const h = R().on.drawn;
+        return eq(h.indexOf('<span class="fillmiss">NAME_VOCATIVE</span>') > -1 && h.indexOf('<span class="fillmiss">PAX</span>') < 0, true); });
   } finally {
     AS.setCards(hadCards);
     if (hadDoc === undefined) delete globalThis.document; else globalThis.document = hadDoc;
@@ -3972,9 +3985,9 @@ const CARD_B = {
   const fillSrc = fs.readFileSync(join(MODDIR, "intent-text.js"), "utf8");
   const body = fillSrc.slice(fillSrc.indexOf("function fill("), fillSrc.indexOf("function escFilled("));
   const zLine = (fillSrc.match(/const Z_TOKEN=.*$/m) || [""])[0];
-  const bare = [...new Set([...(body + zLine).matchAll(/\\\{([A-Z]+)\\\}/g)].map(m => m[1]))].sort().join(",");
-  const inline = (fillSrc.match(/const VAR_INLINE_BUILTIN=\/\^\(([A-Z|]+)\)\$\//) || ["", ""])[1].split("|");
-  const args = [...new Set(inline.concat([...body.matchAll(/\\\{([A-Z]+):/g)].map(m => m[1])))].sort().join(",");
+  const bare = [...new Set([...(body + zLine).matchAll(/\\\{([A-Z_]+)\\\}/g)].map(m => m[1]))].sort().join(",");
+  const inline = (fillSrc.match(/const VAR_INLINE_BUILTIN=\/\^\(([A-Z_|]+)\)\$\//) || ["", ""])[1].split("|");
+  const args = [...new Set(inline.concat([...body.matchAll(/\\\{([A-Z_]+):/g)].map(m => m[1])))].sort().join(",");
   check("card-margin.js", "1007mg1 the margin knows exactly the fields fill() writes, bare and with words of their own",
     () => eq([MG.MARGIN_BARE.slice().sort().join(","), MG.MARGIN_ARGS.slice().sort().join(",")].join("|"),
       [bare, args].join("|")));
@@ -3990,6 +4003,14 @@ const CARD_B = {
   check("card-margin.js", "1007mg3 a field the catalog fills is a chip, a catalog's own included, and nothing else is",
     () => eq([...MG.marginHtml("{GREET}, {PAX} {PAXX} {CITY} {city}", known).matchAll(/class="me-chip"[^>]*>(.*?)<\/span><\/span>/g)]
       .map(m => plain(m[1])).join("|"), "{GREET}|{PAX}|{CITY}"));
+  check("card-margin.js", "margin recognises {NAME_VOCATIVE} and {NAME_GENITIVE} as chips and suggests them",
+    () => {
+      const m1 = [...MG.marginHtml("{NAME_VOCATIVE} {NAME_GENITIVE}", known).matchAll(/class="me-chip"[^>]*>(.*?)<\/span><\/span>/g)]
+        .map(m => plain(m[1])).join("|");
+      const s1 = MG.marginFindings({ text: "{NAME_VOCATIV} {NAME_GENITIV}", base: "", others: [], known })
+        .map(f => f.raw + ">" + f.sug).join(" ");
+      return eq(m1 + " / " + s1, "{NAME_VOCATIVE}|{NAME_GENITIVE} / {NAME_VOCATIV}>{NAME_VOCATIVE} {NAME_GENITIV}>{NAME_GENITIVE}");
+    });
 
   const fieldsOf = fs2 => fs2.map(f => f.kind === "field" ? f.raw + ">" + (f.sug || "-") : "lang:" + f.l).join(" ");
   const one = (text, base, more) => MG.marginFindings(Object.assign({ text, base, others: [], known }, more || {}));

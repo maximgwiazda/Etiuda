@@ -7819,7 +7819,7 @@ function lintCatalog(c, at) {
   const VR = varRules();
   const varList = (c.variables && Array.isArray(c.variables.list)) ? c.variables.list : [];
   const catVar = name => varList.find(d => d && d.name === name) || null;
-  const INLINE = /^(GENDER|GREET|PAX|NAME|INTENT|TOPIC|AGENT|ROLE)$/;
+  const INLINE = /^(GENDER|GREET|PAX|NAME_VOCATIVE|NAME_GENITIVE|NAME|INTENT|TOPIC|AGENT|ROLE)$/;
   const rulesOf = name => { const d = catVar(name) || (INLINE.test(name) ? VR.varBuiltin(name) : null);
     return d && Array.isArray(d.rules) ? d.rules.length : 0; };
   const lacking = Object.create(null);

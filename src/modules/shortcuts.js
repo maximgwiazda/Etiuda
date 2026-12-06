@@ -29,7 +29,7 @@ const SC_DEFS=[
      down there would never fire where it is reached for. */
   {id:"openMenu",label:"Open the Menu",hint:"Open or close the Menu, from anywhere on the screen",
     def:{code:"F10",key:"F10",ctrl:0,alt:0,shift:0,meta:0},inField:1},
-  {id:"focusPax",label:"Focus {PAX}",hint:"Edit the customer first name",
+  {id:"focusPax",label:"Focus {NAME_VOCATIVE}",hint:"Edit the customer first name",
     def:{code:"KeyP",key:"p",ctrl:0,alt:1,shift:0,meta:0},inField:1},
   {id:"focusRole",label:"Focus ROLE",hint:"Edit the comment actor",
     def:{code:"KeyR",key:"r",ctrl:0,alt:1,shift:0,meta:0},inField:1},

@@ -456,14 +456,14 @@ function openCardEditor(id, presetCat, fromManage){
         const rows=[];
         /* The label names a token, so it draws the token the way a card does rather than
            spelling it in braces. Escape first, substitute after: the tag is markup and the
-           label is not, and {PAX} survives escaping unchanged. */
-        const paxTag='<span class="fillmiss">PAX</span>';
+           label is not, and {NAME_VOCATIVE} survives escaping unchanged. */
+        const paxTag='<span class="fillmiss">NAME_VOCATIVE</span>';
         /* And the green tag as a card wears it, so a flag about intents names the mark rather
            than a word for it. Its own title glosses the abbreviation. */
         const intTag='<span class="cbadge hit" title="'+esc(t("Linked to the selected intent"))+'">'+esc(t("Linked"))+'</span>';
         const box=(id,on,dis,tip,label)=>rows.push('<label title="'+esc(t(tip))+'">'
           +'<input type="checkbox" id="'+id+'"'+(on?" checked":"")+(dis?" disabled":"")+'> '
-          +esc(t(label)).split("{PAX}").join(paxTag).split("{INT}").join(intTag)+'</label>');
+          +esc(t(label)).split("{NAME_VOCATIVE}").join(paxTag).split("{INT}").join(intTag)+'</label>');
         box("meAlt",m.alt,false,"Blank lines split the text into separately copyable alternatives.",
             "Alternatives, split by blank lines");
         box("meSeq",m.seq,!m.alt,"Numbers the alternatives as ordered steps.",
@@ -473,17 +473,17 @@ function openCardEditor(id, presetCat, fromManage){
            boxes as they always worked. */
         const own=paxOwnShown(m), sub=meAddressLangs().map(L=>meAddressHtml(m,L));
         const at=rows.length;
-        box("meFirst",m.firstOnly,false,"{PAX} fills the first name even when the chat gives the full name.",
-            "{PAX} as first name only");
+        box("meFirst",m.firstOnly,false,"{NAME_VOCATIVE} fills the first name even when the chat gives the full name.",
+            "{NAME_VOCATIVE} as first name only");
         box("meVoc",paxVocOn(m),false,
             "Polish only: declines the name into the vocative, the form Polish uses to address someone. Only the first name declines; a surname is left as written.",
-            "{PAX} in the vocative");
+            "{NAME_VOCATIVE} in the vocative");
         const body='<div class="mf-own-body" id="meOwnBody">'+rows.splice(at,2).concat(sub).join("")+'</div>';
         rows.push('<div class="mf-own'+(own?" on":"")+'" id="meOwnRow">'
-          +'<label title="'+esc(t("For a card that sets {PAX} its own way, such as a note that mentions the customer rather than addressing them."))+'">'
+          +'<label title="'+esc(t("For a card that sets {NAME_VOCATIVE} its own way, such as a note that mentions the customer rather than addressing them."))+'">'
           +'<input type="checkbox" class="mf-switch" role="switch" id="meOwn"'+(own?" checked":"")+'> '
-          +esc(t("Manual override of {PAX}")).split("{PAX}").join(paxTag)+'</label>'
-          +'<div class="mf-own-off">'+esc(t("{PAX} takes the catalog's address for customers.")).split("{PAX}").join(paxTag)+'</div></div>');
+          +esc(t("Manual override of {NAME_VOCATIVE}")).split("{NAME_VOCATIVE}").join(paxTag)+'</label>'
+          +'<div class="mf-own-off">'+esc(t("{NAME_VOCATIVE} takes the catalog's address for customers.")).split("{NAME_VOCATIVE}").join(paxTag)+'</div></div>');
         box("meAllIntents",m.allIntents,false,
             "Rings green under every intent - for text that always applies, like an opener.",
             "Wears {INT} under every intent");

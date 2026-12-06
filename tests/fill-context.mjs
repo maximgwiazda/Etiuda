@@ -106,7 +106,7 @@ if (process.argv[2] === "--grid") {
   process.exit(0);
 }
 
-const EXPECTED = 33;
+const EXPECTED = 36;
 let asserted = 0, failed = 0;
 const J = JSON.stringify;
 function check(ok, line) {
@@ -195,6 +195,18 @@ eq("fc15", [say("{WHEN}", "en", { vars: wk }), say("{WHEN}", "en", { vars: wk, c
 eq("fc16", [tryFill("{GREET}, {PAX}.", card("{GREET}, {PAX}."), false, "en", ctx({ pax: "" })), tryFill("{AGENT} {INIT}", card("{AGENT} {INIT}"), false, "en", ctx({ agent: "Jan Kowalski" })),
   tryFill("{AGENT}.", card("{AGENT}."), false, "en", ctx({ agent: "" }))], ["Good afternoon.", "Jan Kowalski jk", "."],
   "no name drops {PAX} and its comma, the agent's name and initials are the context's, and none leaves the sentence's stop");
+eq("fc17", [say("{GREET}, {NAME_VOCATIVE}.", "en", {}, ADDR), say("{GREET}, {NAME_VOCATIVE}.", "pl", {}, ADDR),
+  say("Pytanie od {NAME_GENITIVE}.", "pl", {}, {}), say("Question from {NAME_GENITIVE}.", "en", {}, {})],
+  ["Good afternoon, Anna.", "Dzień dobry, Anno.", "Pytanie od Anny.", "Question from Anna."],
+  "{NAME_VOCATIVE} matches {PAX} and {NAME_GENITIVE} fills the Polish genitive first name");
+eq("fc18", [say("{NAME_VOCATIVE}", "pl", { vars }, ADDR), say("{NAME_GENITIVE}", "pl", { pax: "Paweł Nowak" }, {}),
+  say("{NAME_GENITIVE}", "pl", { vars: { list: [{ name: "NAME_GENITIVE", rules: [{ when: [], write: { en: "{@first}", pl: "od {@first-gen}" } }] }] }, pax: "Kim Lee" }, {})],
+  ["droga Anno", "Pawła", "od Kim"],
+  "{NAME_VOCATIVE} reads a catalog's PAX rules and {NAME_GENITIVE} resolves {@first-gen} with nonbinary left untouched");
+eq("fc19", [tryFill("{GREET}, {NAME_VOCATIVE}.", card("{GREET}, {NAME_VOCATIVE}."), false, "en", ctx({ pax: "" })),
+  tryFill("Od, {NAME_GENITIVE}.", card("Od, {NAME_GENITIVE}."), false, "pl", ctx({ pax: "" }))],
+  ["Good afternoon.", "Od."],
+  "no name drops {NAME_VOCATIVE} and {NAME_GENITIVE} with their comma");
 
 /* ---- the DESK is unchanged -------------------------------------------------------------------------------------------------------------- */
 {

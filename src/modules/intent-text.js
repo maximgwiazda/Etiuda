@@ -3,8 +3,8 @@ import { paxVocOn, paxOwnOn, paxAddressOf } from "./card-fields.js";
 import { intentArr, CONTENT_LANGS, commentLang } from "./content-model.js";
 import { esc } from "./esc.js";
 import { dayPart, noActionText, greeting, greetTable, GREET_WORDS } from "./greeting.js";
-import { zForm, plVocative } from "./polish.js";
-import { formatPaxName } from "./pax-name.js";
+import { zForm, plVocative, plGenitive } from "./polish.js";
+import { formatPaxName, paxFirstName } from "./pax-name.js";
 import { uiLang, t } from "./ui-lang.js";
 import { isIntentFavourite, pack } from "./pack.js";
 import { foldDiacritics, splitWords } from "./words.js";
@@ -165,7 +165,8 @@ function paxNameFacts(full,L){
   const words=full?full.split(" "):[];
   const first=words[0]||"", surname=words.length>1?words[words.length-1]:"";
   const firstVoc=(L==="pl"&&first)?plVocative(first):first;
-  return { name:full, first:first, surname:surname, surnameOr:surname||firstVoc, firstVoc:firstVoc };
+  const firstGen=(L==="pl"&&first)?plGenitive(first):first;
+  return { name:full, first:first, surname:surname, surnameOr:surname||firstVoc, firstVoc:firstVoc, firstGen:firstGen };
 }
 function varFacts(m,L,X){
   const a=agentParts(X.agent), c=X.clock;
@@ -222,6 +223,8 @@ function varMark(name){
     case "GENDER": return t("GENDER");
     case "GREET": return t("GREET");
     case "PAX": return t("PAX");
+    case "NAME_VOCATIVE": return t("NAME_VOCATIVE");
+    case "NAME_GENITIVE": return t("NAME_GENITIVE");
     case "INTENT": return t("INTENT");
     case "TOPIC": return t("TOPIC");
     case "AGENT": return t("AGENT");
@@ -233,7 +236,7 @@ function varMark(name){
    variable that names itself stops at the depth below rather than looping. */
 let VAR_DEPTH=0;
 /* The built-ins a card may give its own words to, {GENDER:a|b|c}; {DAYPART} keeps its own branch. */
-const VAR_INLINE_BUILTIN=/^(GENDER|GREET|PAX|NAME|INTENT|TOPIC|AGENT|ROLE)$/;
+const VAR_INLINE_BUILTIN=/^(GENDER|GREET|PAX|NAME_VOCATIVE|NAME_GENITIVE|NAME|INTENT|TOPIC|AGENT|ROLE)$/;
 function varWritten(def,m,L,F,X){
   const r=varResolve(def,F,L,X.langs[0]);
   if(!r.text) return "";
@@ -252,7 +255,7 @@ function fillVariables(s,m,L,M,facts,X){
       if(!def) return raw;
       return M(varInlinePick(name,def,arg.split("|"),facts()),varMark(name));
     }
-    if(!vars || name==="PAX") return raw;
+    if(!vars || name==="PAX" || name==="NAME_VOCATIVE" || name==="NAME_GENITIVE") return raw;
     const def=catalogVariable(name,vars);
     return def ? M(varWritten(def,m,L,facts(),X),varMark(name)) : raw;
   });
@@ -313,15 +316,29 @@ function fill(s,m,mark,inL,X){
      Studio writes for that choice, so the glyph's gender reaches it. A rule writing nothing is the
      no-name branch below. */
   let n=formatPaxName(X.pax); /* plant:fc-pax */
-  if(n && m){
-    const own=paxOwnOn(m), def=!own && catalogVariable("PAX",X.vars||null);
-    n = def ? varWritten(def,m,L,facts(),X) : paxOwnWords(n, own?m:PAX_ETIUDA, L, facts);
-  }
-  if(n) s=s.replace(/\{PAX\}/g, ()=>M(n,t("PAX")));
+  const resolveAddress=(rawName,primaryVar,fallbackVar)=>{
+    if(!rawName || !m) return rawName;
+    const own=paxOwnOn(m);
+    const def=!own && (catalogVariable(primaryVar,X.vars||null) || catalogVariable(fallbackVar,X.vars||null));
+    return def ? varWritten(def,m,L,facts(),X) : paxOwnWords(rawName, own?m:PAX_ETIUDA, L, facts);
+  };
+  const nPax=resolveAddress(n,"PAX","NAME_VOCATIVE");
+  if(nPax) s=s.replace(/\{PAX\}/g, ()=>M(nPax,t("PAX")));
   /* No name: drop the token AND the separator that introduced it - "Good morning," not
      "Good morning ,", and no stranded comma at a sentence end. The macro stays
      paste-ready instead of needing a manual cleanup of orphaned punctuation. */
   else s=s.replace(/,?[ \t]*\{PAX\}/g, mark?" "+MISS(t("PAX")):"");
+  const nVoc=resolveAddress(n,"NAME_VOCATIVE","PAX");
+  if(nVoc) s=s.replace(/\{NAME_VOCATIVE\}/g, ()=>M(nVoc,t("NAME_VOCATIVE")));
+  else s=s.replace(/,?[ \t]*\{NAME_VOCATIVE\}/g, mark?" "+MISS(t("NAME_VOCATIVE")):"");
+  let nGen=paxFirstName(X.pax);
+  if(nGen){
+    const gdef=catalogVariable("NAME_GENITIVE",X.vars||null);
+    if(gdef) nGen=varWritten(gdef,m,L,facts(),X);
+    else if(L==="pl") nGen=plGenitive(nGen);
+  }
+  if(nGen) s=s.replace(/\{NAME_GENITIVE\}/g, ()=>M(nGen,t("NAME_GENITIVE")));
+  else s=s.replace(/,?[ \t]*\{NAME_GENITIVE\}/g, mark?" "+MISS(t("NAME_GENITIVE")):"");
   const a=agentParts(X.agent); /* plant:fc-agent */
   if(a.display){
     // display already ends in a full stop ("John S.") - don't make "John S.." at "{AGENT}."
@@ -386,6 +403,8 @@ function expandSearchPlaceholders(s){
   }
   // Other tokens: strip so they don't block matches; also include live filled text below
   t=t.replace(/\{PAX\}/gi," ")
+     .replace(/\{NAME_VOCATIVE\}/gi," ")
+     .replace(/\{NAME_GENITIVE\}/gi," ")
      .replace(/\{INTENT\}/gi," ")
      .replace(/\{Z\}/gi," ")
      .replace(/\{AGENT\}/gi," ")

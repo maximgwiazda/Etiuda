@@ -517,7 +517,7 @@ function v2HeaderProblems(data,codes,out){
    condition this build does not know never holds there, so a newer Studio's rule is not a refusal.
    Written out here because this module imports nothing; a leg holds the two name lists together. */
 function v2VarProblems(v,codes,out){
-  const V2_VAR_NAME_RE=/^[A-Z][A-Z0-9]*$/, V2_VAR_FIXED=["Z","GENDER","DAYPART","INIT","ACTION"];
+  const V2_VAR_NAME_RE=/^[A-Z][A-Z0-9_]*$/, V2_VAR_FIXED=["Z","GENDER","DAYPART","INIT","ACTION"];
   const V2_VAR_PARTS=["morning","afternoon","evening"];
   if(v===undefined) return;
   if(!v||typeof v!=="object"||Array.isArray(v)){ out.push("variables: not an entry"); return; }
