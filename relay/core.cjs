@@ -1686,7 +1686,7 @@ function createCore(deps) {
     if (store.list("chu:").length >= CHALLENGES_MAX) return false; /* plant:challenge-cap */
     return true;
   }
-  /* An invitation's rows by its id; a key's by the key, on a row that names no invitation; or a door person's across all its requests. */
+  /* An invitation's rows by its id; a key's by the key, on a row that names no invitation; or a person's across all their requests and keys. */
   function challengeShare(inv, key, issuedOnly, person) {
     let n = 0;
     for (const [, row] of store.list("chu:")) {
@@ -1813,7 +1813,7 @@ function createCore(deps) {
       /* A paid team working past its paid end opens its lead's session on the certificate that ran to that end, to the working end. */
       if (!seat.ok && !plain(store.get("seats")) && leadPastPaid(b.seat, b.pub)) seat = { ok: true, note: null, end: paidEnd(team) + WORK_AFTER_MS }; /* plant:lead-hello-past-paid */
       if (!seat.ok) return seat;
-      return issue(b.challenge, seated({ key: b.key, inv: null }, seat), seat.note);
+      return issue(b.challenge, seated(Object.assign({ key: b.key, inv: null }, keyPerson(team, b.seat, seat)), seat), seat.note);
     }
     /* A key naming itself any way but its branch id is no desk: answered as one on no list (the old lead's raw id among them), with
        nothing looked up. */
@@ -1848,7 +1848,12 @@ function createCore(deps) {
     let seen = null;
     seen = storeOnly ? seenToday(b.key) : null; /* plant:store-seen */
     const note = seen && seat.note ? () => { seat.note(); seen(); } : seen || seat.note;
-    return issue(b.challenge, seated({ key: b.key, inv: null }, seat), note);
+    return issue(b.challenge, seated(Object.assign({ key: b.key, inv: null }, keyPerson(team, b.seat, seat)), seat), note);
+  }
+  /* AN ENROLLED KEY'S HELLOS COUNT AGAINST ITS PERSON, as a door person's do: the person a certificate the gate judged names, as the door
+     keeps it (personMark), so one person's desks and door keys share one CHALLENGE_SHARE of the team's challenges. */
+  function keyPerson(team, cert, seat) {
+    return plain(seat.seat) && plain(cert) && is(HEX64, cert.person) ? { person: personMark(team, cert.person) } : {}; /* plant:challenge-key-person */
   }
 
   /* On a team without seats, the lapse is told before the seat is asked, so a lapsed team's desk is not sent to renew a seat that cannot
@@ -2093,7 +2098,7 @@ function createCore(deps) {
     if (keyShare || invShare || personShare) return no("rate");
     store.atomic(() => {
       also && also();
-      store.put("chu:" + nonce, who.inv ? Object.assign({ at: now, inv: who.inv, issued: true }, who.person ? { person: who.person } : {}) : { at: now, inv: null, key: who.key }); /* plant:challenge-use */
+      store.put("chu:" + nonce, Object.assign(who.inv ? { at: now, inv: who.inv, issued: true } : { at: now, inv: null, key: who.key }, who.person ? { person: who.person } : {})); /* plant:challenge-use */
       let held = store.list("ses:").filter(([k, s]) => (s.until < now ? (store.del(k), false) : true)).sort((a, b) => a[1].until - b[1].until);
       const holds = s => (who.inv ? s.inv === who.inv : !s.inv && s.key === who.key);
       let mine = [];

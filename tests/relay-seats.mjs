@@ -550,10 +550,11 @@ async function main() {
       const after = await session(w, w.desks.b, certOf("b"));
       note("after", after);
       const st = storeOf(w), raw = st.dump().map(([k, v]) => [k, JSON.parse(v)]);
-      /* Every desk's session row carries the seat its hello's certificate gave, and the lead's none. */
+      /* Every desk's session row carries the seat its hello's certificate gave, and the lead's none; a challenge row names the person that
+         certificate names, so both are set aside before the rows are compared. */
       const seatsOk = !certs || raw.filter(([k]) => /^ses:/.test(k)).every(([, v]) => (v.key === keys.lead.keyId || v.key === keys.next.keyId
         ? v.seat === undefined : !!v.seat && v.seat.licence === keys.licence && v.seat.until === T0 + 7 * DAY));
-      const rows = raw.map(([k, v]) => k.replace(/[0-9a-f]{16,}/g, "#") + "=" + JSON.stringify(/^ses:/.test(k) ? Object.assign({}, v, { seat: undefined }) : v,
+      const rows = raw.map(([k, v]) => k.replace(/[0-9a-f]{16,}/g, "#") + "=" + JSON.stringify(/^ses:/.test(k) ? Object.assign({}, v, { seat: undefined }) : /^chu:/.test(k) ? Object.assign({}, v, { person: undefined }) : v,
         (kk, vv) => (typeof vv === "string" ? vv.replace(/[0-9a-f]{16,}/g, "#") : vv))).sort();
       return { steps, rows, seatsOk, R, w, sessions: { a: s.json && s.json.session, b: after.json && after.json.session } };
     } finally { if (core) for (const k of Object.keys(kept)) C[k] = kept[k]; }
@@ -997,7 +998,7 @@ async function main() {
     return { ok: door.status === 200 && said(ended) === "not-enrolled" && current.status === 200 && current.json.invite === true, detail: brief({ ended: said(ended), current: said(current) }) };
   }
   await leg("s18a", doorEndedScene, "a stranger's ended certificate is still refused at the door not-enrolled, and a current one knocks");
-  await leg("s17a", ordinaryScene, "O1 an ordinary team's whole sequence (create, enrol, session, upload, list, fetch, renewal, lead session, a desk taken off, a handover), its desks holding certificates of another licence here and none on the relay before this change (engine 158d1826's core, a fixture), gives the same answers and rows but for each desk session's seat, keeps nothing of seats, and that relay given this one's store still reads and opens a desk holding none");
+  await leg("s17a", ordinaryScene, "O1 an ordinary team's whole sequence (create, enrol, session, upload, list, fetch, renewal, lead session, a desk taken off, a handover), its desks holding certificates of another licence here and none on the relay before this change (engine 158d1826's core, a fixture), gives the same answers and rows but for each desk session's seat and the person its certificate names on a challenge row, keeps nothing of seats, and that relay given this one's store still reads and opens a desk holding none");
 
   /* ---- THE ORDINARY ARM (piece C-2): every session for a desk's key opens only on a current certificate the service signed for that
      key, of any licence, and ends no later than it. ---- */

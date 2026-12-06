@@ -20,7 +20,7 @@ const require = createRequire(import.meta.url);
 /* Where the plants make their copies of relay files (see "the plants" in main): outside the repository, so no product file is ever written. */
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "relay-unit-plants-"));
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 672; /* a4g2's plant retired, its hold now two lines deep (doorLive and doorHeld): - 1; the withdrawn burst: + 1 (a4g7); fold 128: 648 + 3 (relay admission) + 2 (the join link key) + 3 (door person challenge cap) + 3 (the door request id); + 6 (door slots: unsent, one person, one address, an office, a late burst, the lead told) + 7 plants */
+const EXPECTED = 674; /* a4xk and its plant: + 2; a4g2's plant retired, its hold now two lines deep (doorLive and doorHeld): - 1; the withdrawn burst: + 1 (a4g7); fold 128: 648 + 3 (relay admission) + 2 (the join link key) + 3 (door person challenge cap) + 3 (the door request id); + 6 (door slots: unsent, one person, one address, an office, a late burst, the lead told) + 7 plants */
 
 /* The sha256 of every file under relay/ and shell/relay/, by path: the plants edit copies, so the run ends with these as it began. */
 function productShas() {
@@ -7908,10 +7908,40 @@ async function main() {
         && reUp.status === 200 && yes.status === 200;
       return { ok, detail: JSON.stringify({ issued, rated, other, lead: said(lead), wd: wd.status, again: said(again), reUp: said(reUp), yes: said(yes) }) };
     }
+    /* One person's three enrolled desks and a fourth key at the door share one person's share of the team's challenges: their hellos and
+       resumes inside one window spend at most CHALLENGE_SHARE between them, and another person's knock, another desk and the lead still open. */
+    async function personKeysCapScene() {
+      const w = await doorWorld();
+      const person = hex(32), keys = [keyPair(true), keyPair(true), keyPair(true)];
+      const enrolled = await devices(w, w.devs.concat(keys.map(k => ({ id: k.keyId, pub: k.pub, desk: deskOf(w) }))));
+      if (enrolled.status !== 200) return { ok: false, detail: "enrol failed: " + said(enrolled) };
+      const k4 = keyPair(true);
+      const knock = await doorHello(w, k4, certFor(k4.pub, w.ref, w.R.clock.now, { person }));
+      if (knock.status !== 200) return { ok: false, detail: "knock failed: " + said(knock) };
+      let issued = 1, rated = 0, other = 0;
+      const tally = r => { if (r.status === 200) issued++; else if (r.status === 429 && refused(r, "rate")) rated++; else other++; };
+      for (const k of keys) {
+        const cert = certFor(k.pub, w.ref, w.R.clock.now, { person });
+        for (let i = 0; i < C.CHALLENGE_SHARE; i++) tally(await helloAs(w, k, { seat: cert }));
+      }
+      const c4 = certFor(k4.pub, w.ref, w.R.clock.now, { person });
+      for (let i = 0; i < C.CHALLENGE_SHARE; i++) tally(await doorHello(w, k4, c4));
+      const stranger = keyPair(true);
+      const otherPerson = await doorHello(w, stranger, certFor(stranger.pub, w.ref, w.R.clock.now));
+      const desk = await helloAs(w, w.desk);
+      const lead = await helloAs(w, w.lead);
+      const rows = w.R.stores.get(w.rt).list("chu:").length;
+      const ok = issued === C.CHALLENGE_SHARE && other === 0 && rows === C.CHALLENGE_SHARE + 3
+        && otherPerson.status === 200 && desk.status === 200 && lead.status === 200;
+      return { ok, detail: JSON.stringify({ issued, rated, other, rows, otherPerson: said(otherPerson), desk: said(desk), lead: said(lead) }) };
+    }
     const capBack = await safe(withdrawnCapScene), withdrawnBurst = await safe(withdrawnBurstScene);
     check(capBack.ok, "a4u a team whose " + C.DOOR_LIVE_MAX + " door requests were all taken back still takes the next, and the door's hourly"
       + " rate still refuses the " + (C.DOOR_RATE_MAX + 1) + "th knock in an hour: " + capBack.detail);
     const personCap = await safe(personChallengeCapScene), personPaths = await safe(personDoorPathsScene);
+    const personKeysCap = await safe(personKeysCapScene);
+    check(personKeysCap.ok, "a4xk one person's three enrolled desks and a fourth key at the door, 64 hellos each inside 5 minutes, spend at most "
+      + C.CHALLENGE_SHARE + " challenges between them, and another person's knock, another desk and the lead still open: " + personKeysCap.detail);
     check(personCap.ok, "a4x four bound keys of one door person (withdrawn included), resumed 64 times each inside 5 minutes, spend at most "
       + C.CHALLENGE_SHARE + " challenges and leave the lead, a desk and another person opening sessions: " + personCap.detail);
     check(personPaths.ok, "a4y four non-withdrawn door keys resumed via byDoor share the same per-person cap while Ask again after withdrawal"
@@ -8010,9 +8040,10 @@ async function main() {
       ["door-withdrawn-live", async () => !(await withdrawnCapScene()).ok, "a4u (withdrawn requests jam the team's door)"],
       ["door-withdrawn-live", async () => !(await withdrawCostScene()).ok, "a4s (a request taken back still holds its person)"],
       ["challenge-person-share", async () => !(await personChallengeCapScene()).ok, "a4x (one door person with four bound keys fills the team's challenges)"],
+      ["challenge-key-person", async () => !(await personKeysCapScene()).ok, "a4xk (one person's enrolled desks and door key fill the team's challenges)"],
     ];
     const base = taken.ok && refusesAll.ok && closed.ok && register.ok && person.ok && rated.ok && live.ok && tries.ok && request.ok && removed.ok
-      && unsentSlots.ok && personKeys.ok && oneAddress.ok && office.ok && lateBurst.ok && doorList.ok && invs.ok && lapsed.ok && handed.ok && rawId.ok && drops.ok && idBack.ok && seenBack.ok && costBack.ok && unsent.ok && capBack.ok && personCap.ok;
+      && unsentSlots.ok && personKeys.ok && oneAddress.ok && office.ok && lateBurst.ok && doorList.ok && invs.ok && lapsed.ok && handed.ok && rawId.ok && drops.ok && idBack.ok && seenBack.ok && costBack.ok && unsent.ok && capBack.ok && personCap.ok && personKeysCap.ok;
     for (const [tag, turns, what] of DOOR_PLANTS) {
       const line = "a4p lifting plant:" + tag + " turns " + what + " red, and the product file is never written";
       if (PLANTS_OFF) { skip(line); continue; }
