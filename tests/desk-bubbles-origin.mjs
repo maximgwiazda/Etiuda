@@ -414,8 +414,12 @@ async function runBeside(page, label) {
   await tidy(page);
   check(!r.why && !r.bad.length, label, r.why || r.bad);
 }
+/* Which Undos b10 puts away by the close control; every other by Escape. Named, so a case moved in or out moves no other
+   case's path. Settings reset takes Escape: a section's own Escape must not take the key from the toast. */
+const VIA_X = ["Intent deleted, from its row in the Library", "Intent deleted, from the panel's row",
+  "Moved on without saving, by the editor's arrow", "Local changes cleared"];
 async function runUndoClose(page, label) {
-  const bad = [];
+  const bad = VIA_X.filter(w => !UNDOS.some(u => u[0] === w)).map(w => ({ what: w, why: "named for the close control, not an Undo case" }));
   let n = 0;
   for (const [what, act] of UNDOS) {
     n++;
@@ -432,7 +436,7 @@ async function runUndoClose(page, label) {
     const before = await page.evaluate(() => document.querySelectorAll("#list .card[data-id]").length);
     /* Escape: from the bubble's own button where the desk has a dialog or screen open (that is where its Escape goes), and
        from the bare page where the desk is quiet (the panel's row). */
-    const quiet = what.indexOf("Card deleted in its editor") === 0, viaX = !quiet && n % 2 === 1;
+    const quiet = what.indexOf("Card deleted in its editor") === 0, viaX = !quiet && VIA_X.indexOf(what) >= 0;
     if (viaX) await page.click("#eUndoX");
     else {
       if (quiet) await page.evaluate(() => { document.activeElement && document.activeElement.blur && document.activeElement.blur(); });
