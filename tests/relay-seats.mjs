@@ -1602,7 +1602,7 @@ async function main() {
     return { ok: Object.values(rows).every(r => r.ok), detail: brief(rows) };
   }
   await leg("s31a", doorResumeLicenceScene, "a door request's key resumes on a certificate of the team's own licence alone where the team holds one, on an ordinary team whose grant names it and on an Entra team: another licence's, a desk-only trial and none are refused seat-lapsed and the team's own opens; a team naming no licence takes any");
-  await leg("s24i", storeScene,"a person's store: a session opens on its store certificate alone, a seat certificate or none is refused, and a store session, carrying no seat, still reads twenty minutes on");
+  await leg("s24i", storeScene, "a person's store: a session opens on its store certificate alone, a seat certificate or none is refused, and a store session, carrying no seat, still reads twenty minutes on");
   /* Revoking a seat certificate's delegated signing key ends sessions and WebSockets already open under it, on ordinary and Entra teams;
      a desk and the lead under keys not revoked stay open and still receive announcements. */
   async function revokedSignerSessionScene() {
