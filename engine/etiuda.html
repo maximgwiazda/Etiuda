@@ -9504,6 +9504,8 @@ What is typed here stays in this browser.`;
     "Alt+1 to Alt+5 show an intent's replies": "Alt+1 do Alt+5 pokazują odpowiedzi danej intencji",
     "Intents suggested from the text selected before Quick replies opened. None is chosen until one is clicked.": "Intencje zaproponowane na podstawie tekstu zaznaczonego przed otwarciem Szybkich odpowiedzi. Żadna nie jest wybrana, dopóki się jej nie kliknie.",
     "Opens Quick replies over any program": "Otwiera Szybkie odpowiedzi nad dowolnym programem",
+    "Suggests up to five intents from text selected in another program. The text is not kept or sent.": "Proponuje do pięciu intencji na podstawie tekstu zaznaczonego w innym programie. Tekst nie jest zapisywany ani wysyłany.",
+    "Suggests up to five intents from text selected in another program. Its first 1,500 characters are sent to {HOST} for this, with up to 12 short pieces of the cards, and not kept here.": "Proponuje do pięciu intencji na podstawie tekstu zaznaczonego w innym programie. W tym celu jego pierwsze 1500 znaków trafia do {HOST} razem z najwyżej 12 krótkimi fragmentami kart. To stanowisko nie zachowuje kopii.",
     "Another program uses this combination just now; a different one will do.": "Tej kombinacji używa teraz inny program; wybór innej to rozwiąże.",
     "{KEYS} already belongs to another program; a different combination will do.": "{KEYS} należy już do innego programu; wybór innej kombinacji to rozwiąże.",
     "Browsers and chat tools already answer most combinations like {KEYS}; Ctrl+Shift with Space or a function key stays free.": "Przeglądarki i czaty same reagują na większość kombinacji takich jak {KEYS}; Ctrl+Shift ze spacją lub klawiszem funkcyjnym pozostaje wolne.",
@@ -42827,6 +42829,8 @@ What is typed here stays in this browser.`;
     if (lede) lede.textContent = aiLede();
     const st = orgModel(), rowLine = orgRanks(st) ? box.querySelector('[data-row="orgmodel"] .set-label small') : null;
     if (rowLine) rowLine.textContent = orgModelSentLine(st);
+    const note = box.querySelector("#setSuggestNote");
+    if (note) note.textContent = suggestNoteText(st);
     const pill = box.querySelector(".ai-state");
     if (pill) {
       pill.textContent = aiStateText(st);
@@ -42932,6 +42936,9 @@ What is typed here stays in this browser.`;
   function orgModelSentLine(st) {
     return (rewordSent() ? t("The search text, the selected message the suggestions are made from and up to 12 short pieces of the cards being ranked are sent to {HOST}, and nowhere else; so, at your press, are the words or the card you ask it to reword.") : t("The search text, the selected message the suggestions are made from and up to 12 short pieces of the cards being ranked are sent to {HOST}, and nowhere else.")).split("{HOST}").join(String(st.host || ""));
   }
+  function suggestNoteText(st) {
+    return orgRanks(st) && eAiOn() ? t("Suggests up to five intents from text selected in another program. Its first 1,500 characters are sent to {HOST} for this, with up to 12 short pieces of the cards, and not kept here.").split("{HOST}").join(String(st.host || "")) : t("Suggests up to five intents from text selected in another program. The text is not kept or sent.");
+  }
   function orgModelRows() {
     const st = orgModel();
     if (!st) return [];
@@ -42944,7 +42951,7 @@ What is typed here stays in this browser.`;
     if (m.choice) lines.push(set, t("Whoever manages Etiuda for the organisation can change this."));
     (st.ignored || []).forEach((n) => lines.push(t("Group Policy names an AI service setting Etiuda cannot use, so it is ignored: {NAME}").split("{NAME}").join(String(n))));
     const choice = seg2("orgmodel", [{ v: "builtin", t: t("Built-in, on this computer") }, { v: "organisation", t: t("The organisation's") }], org ? "organisation" : "builtin", !!m.choice);
-    const html = '<div class="set-row" data-row="orgmodel">' + sxIcon("ai") + '<div class="set-label">' + esc(t("The model that ranks search and suggestions")) + lines.map((l) => "<small>" + esc(l) + "</small>").join("") + '</div><div class="set-ctl">' + choice + "</div>" + (org ? orgModelFieldsHtml(st, set) : "") + "</div>";
+    const html = '<div class="set-row" data-row="orgmodel">' + sxIcon("ai") + '<div class="set-label">' + esc(t("The model that ranks search and suggestions")) + lines.map((l) => "<small>" + esc(l) + "</small>").join("") + (hotkeyHost() ? '<small id="setSuggestNote">' + esc(suggestNoteText(st)) + "</small>" : "") + '</div><div class="set-ctl">' + choice + "</div>" + (org ? orgModelFieldsHtml(st, set) : "") + "</div>";
     return [{ key: "orgmodel", html }];
   }
   function orgModelFieldsHtml(st, set) {

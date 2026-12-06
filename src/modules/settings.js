@@ -671,7 +671,7 @@ function aiLede(){
   if(orgRanks(st)) return orgSaid(eSearchOn(), eAiOn()).split("{HOST}").join(String(st.host||""));
   return eAiModel() ? t("The model that suggests intents and searches by meaning, and what it does on this computer.") : t("The model that ranks search and suggestions");
 }
-/* After either switch moves: the lede and the model row on the page already drawn say what is sent now. */
+/* After either switch moves: the lede, the model row and its note on the selected text, on the page already drawn, say what is sent now. */
 function syncAiWords(){
   const box=settingsHost();
   if(!box) return;
@@ -680,6 +680,8 @@ function syncAiWords(){
   /* The model row's line says what is sent, with or without the Rewording sentence, so it follows the same switches. */
   const st=orgModel(), rowLine=orgRanks(st) ? box.querySelector('[data-row="orgmodel"] .set-label small') : null;
   if(rowLine) rowLine.textContent=orgModelSentLine(st);
+  const note=box.querySelector("#setSuggestNote");
+  if(note) note.textContent=suggestNoteText(st);
   const pill=box.querySelector(".ai-state");
   if(pill){ pill.textContent=aiStateText(st); pill.classList.toggle("off", aiSwitchedOff(st)); }
   hugDottedGround(box);
@@ -765,6 +767,13 @@ function aiSearchOnLine(st){
 function orgModelSentLine(st){
   return (rewordSent() ? t("The search text, the selected message the suggestions are made from and up to 12 short pieces of the cards being ranked are sent to {HOST}, and nowhere else; so, at your press, are the words or the card you ask it to reword.") : t("The search text, the selected message the suggestions are made from and up to 12 short pieces of the cards being ranked are sent to {HOST}, and nowhere else.")).split("{HOST}").join(String(st.host||""));
 }
+/* What becomes of the text selected for Quick replies, said beside the model it may go to, where the host holds the hotkey:
+   while the organisation's model ranks the suggestions, it goes to that model at {HOST}. */
+function suggestNoteText(st){
+  return orgRanks(st) && eAiOn()
+    ? t("Suggests up to five intents from text selected in another program. Its first 1,500 characters are sent to {HOST} for this, with up to 12 short pieces of the cards, and not kept here.").split("{HOST}").join(String(st.host||""))
+    : t("Suggests up to five intents from text selected in another program. The text is not kept or sent.");
+}
 function orgModelRows(){
   const st=orgModel();
   if(!st) return [];
@@ -778,7 +787,8 @@ function orgModelRows(){
   (st.ignored||[]).forEach(n=>lines.push(t("Group Policy names an AI service setting Etiuda cannot use, so it is ignored: {NAME}").split("{NAME}").join(String(n))));
   const choice=seg("orgmodel",[{v:"builtin",t:t("Built-in, on this computer")},{v:"organisation",t:t("The organisation's")}], org?"organisation":"builtin", !!m.choice);
   const html='<div class="set-row" data-row="orgmodel">'+sxIcon("ai")+'<div class="set-label">'+esc(t("The model that ranks search and suggestions"))
-    +lines.map(l=>'<small>'+esc(l)+'</small>').join("")+'</div><div class="set-ctl">'+choice+'</div>'
+    +lines.map(l=>'<small>'+esc(l)+'</small>').join("")
+    +(hotkeyHost()?'<small id="setSuggestNote">'+esc(suggestNoteText(st))+'</small>':'')+'</div><div class="set-ctl">'+choice+'</div>'
     +(org?orgModelFieldsHtml(st, set):"")+'</div>';
   return [{key:"orgmodel", html}];
 }

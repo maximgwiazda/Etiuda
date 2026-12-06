@@ -27,7 +27,8 @@
  *       both languages
  *   db5 the AI section is there wherever a model can rank, the built-in model absent and the organisation's on included
  *   db6 the AI section's lede says what is sent by the two switches and follows a switch moved on the open page, as the
- *       picker's note does
+ *       model pill does on the whole page
+ *   db6q the note on the text selected for Quick replies stands on the model row of the AI section, in both languages, and not in Keyboard shortcuts
  * No leg starts the desk app, reads the registry or reaches the network. The values are invented.
  */
 process.removeAllListeners("warning");
@@ -382,6 +383,10 @@ const markNow = page => page.evaluate(() => {
   const shown = el => !!el && getComputedStyle(el).display !== "none" && el.getBoundingClientRect().width > 0;
   return { there: shown(m), words: shown(w), text: w ? w.textContent : "", dot: shown(d), title: m ? m.title : "", label: m ? m.getAttribute("aria-label") || "" : "" };
 });
+/* The string table, English to Polish, read from the source as db4 reads it, so a leg compares with a sentence the table holds. */
+const TABLE = fs.readFileSync(path.join(ROOT, "src", "modules", "ui-lang.js"), "utf8").split("\n")
+  .map(l => /^\s*"((?:[^"\\]|\\.)*)":"((?:[^"\\]|\\.)*)",?\s*$/.exec(l)).filter(Boolean)
+  .map(m => ({ en: JSON.parse("\"" + m[1] + "\""), pl: JSON.parse("\"" + m[2] + "\"") }));
 const bodyText = page => page.evaluate(() => {
   const box = document.getElementById("setBody");
   if (!box) return "";
@@ -747,6 +752,35 @@ try {
     await page.evaluate(() => { localStorage.removeItem("eAiOff"); localStorage.removeItem("eSearchAiOff"); });
     check(!problems.length, "db6 while the organisation's model ranks, the AI section's lede says what is sent by the two switches and follows a switch "
       + "moved on the open page: " + (problems.join("; ") || "three ledes"));
+  }
+
+  /* db6q: the note on the text selected for Quick replies stands on the model row of the AI section, where the hotkey is
+     the host's, in English and Polish, each a sentence of the string table with the host filled in; Keyboard shortcuts
+     no longer holds it. */
+  {
+    const problems = [];
+    const noteIn = sec => page.evaluate(async s => {
+      try { if (typeof closeScreenTab === "function") closeScreenTab("settings"); } catch (e) {}
+      openSettings(s);
+      await new Promise(r => setTimeout(r, 150));
+      const n = document.querySelector("#setBody #setSuggestNote");
+      return { text: n ? n.textContent : "", onRow: !!(n && n.closest('[data-row="orgmodel"]')) };
+    }, sec);
+    for (const lang of ["en", "pl"]) {
+      await page.evaluate(l => { localStorage.setItem("eUiLang", l); try { setUiLang(l); } catch (e) {} }, lang);
+      const form = (r, host) => (lang === "pl" ? r.pl : r.en).split("{HOST}").join(host);
+      await setHost(page, BUILTIN);
+      const local = await noteIn("ai");
+      if (!local.onRow || !TABLE.some(r => r.en.indexOf("{HOST}") < 0 && form(r, "") === local.text)) problems.push(lang + " built-in " + JSON.stringify(local));
+      await setHost(page, ORG_ON);
+      const org = await noteIn("ai");
+      if (!org.onRow || !TABLE.some(r => r.en.indexOf("{HOST}") >= 0 && form(r, "api.openai.com") === org.text)) problems.push(lang + " organisation " + JSON.stringify(org));
+      const keys = await noteIn("keys");
+      if (keys.text) problems.push(lang + " Keyboard shortcuts still holds it");
+    }
+    await page.evaluate(() => { localStorage.setItem("eUiLang", "en"); try { setUiLang("en"); } catch (e) {} });
+    check(!problems.length, "db6q the note on the selected text stands on the model row in the AI section, in English and Polish, the host named "
+      + "while the organisation's model ranks, and not in Keyboard shortcuts: " + (problems.join("; ") || "two languages, two states"));
   }
 
   /* db6r: the statement of what leaves, in the copywriter's words,
@@ -1130,7 +1164,7 @@ try {
   check(!bad.length, "db10 the AI section's seven sentences stand in the code and the Polish table as the copywriter wrote them", bad);
 }
 
-const EXPECTED = 35;
+const EXPECTED = 36;
 const done = asserted + notRun === EXPECTED;
 if (!done) { failed++; console.log("  FAIL ran " + (asserted + notRun) + " checks (" + asserted + " ran, " + notRun + " not run), expected " + EXPECTED); }
 console.log((failed || !done ? "desk-own-ai: " + failed + " of " + asserted + " failed" : "desk-own-ai: all " + asserted + " passed" + (notRun ? ", " + notRun + " NOT RUN" : "")));

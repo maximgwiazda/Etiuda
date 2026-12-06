@@ -1271,6 +1271,8 @@ UI_STRINGS.pl={
   "Alt+1 to Alt+5 show an intent's replies":"Alt+1 do Alt+5 pokazują odpowiedzi danej intencji",
   "Intents suggested from the text selected before Quick replies opened. None is chosen until one is clicked.":"Intencje zaproponowane na podstawie tekstu zaznaczonego przed otwarciem Szybkich odpowiedzi. Żadna nie jest wybrana, dopóki się jej nie kliknie.",
   "Opens Quick replies over any program":"Otwiera Szybkie odpowiedzi nad dowolnym programem",
+  "Suggests up to five intents from text selected in another program. The text is not kept or sent.":"Proponuje do pięciu intencji na podstawie tekstu zaznaczonego w innym programie. Tekst nie jest zapisywany ani wysyłany.",
+  "Suggests up to five intents from text selected in another program. Its first 1,500 characters are sent to {HOST} for this, with up to 12 short pieces of the cards, and not kept here.":"Proponuje do pięciu intencji na podstawie tekstu zaznaczonego w innym programie. W tym celu jego pierwsze 1500 znaków trafia do {HOST} razem z najwyżej 12 krótkimi fragmentami kart. To stanowisko nie zachowuje kopii.",
   "Another program uses this combination just now; a different one will do.":"Tej kombinacji używa teraz inny program; wybór innej to rozwiąże.",
   "{KEYS} already belongs to another program; a different combination will do.":"{KEYS} należy już do innego programu; wybór innej kombinacji to rozwiąże.",
   "Browsers and chat tools already answer most combinations like {KEYS}; Ctrl+Shift with Space or a function key stays free.":"Przeglądarki i czaty same reagują na większość kombinacji takich jak {KEYS}; Ctrl+Shift ze spacją lub klawiszem funkcyjnym pozostaje wolne.",
