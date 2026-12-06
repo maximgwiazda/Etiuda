@@ -7662,8 +7662,9 @@ async function main() {
     check(capBack.ok, "a4u a team whose " + C.DOOR_LIVE_MAX + " door requests were all taken back still takes the next, and the door's hourly"
       + " rate still refuses the " + (C.DOOR_RATE_MAX + 1) + "th knock in an hour: " + capBack.detail);
     /* The lead alone is served the id the relay named a door request by, beside its box, in the list and on a fetch, so a drop names the
-       request the relay holds and not an id the desk wrote. A drop naming an invitation, another request's id or one the relay does not
-       hold takes nothing, and a drop naming the served id takes that request alone and holds its key and person against the door. */
+       request the relay holds and not an id the desk wrote. The relay cannot tell one door request from another, only a door request from
+       the rest: a dropDoor naming an invitation's id or an id it does not hold takes nothing, and one naming a held request's served id
+       takes that request and no other, holding its key and person against the door. Which request an id belongs to is the lead's. */
     async function doorIdScene() {
       const w = await doorWorld();
       const lead = await sessionOf(w, w.lead), store = w.R.stores.get(w.rt);
@@ -7678,18 +7679,22 @@ async function main() {
       const named = a.id === metaOf(a).door && b.id === metaOf(b).door && fetched.meta && fetched.meta.door === a.id && a.id !== b.id;
       const wrong = await invites(w, [], [], { dropDoor: [inv, hex(16)] });
       const kept = !!store.get("inv:" + inv) && !!store.get("inv:" + a.id) && !!store.get("inv:" + b.id) && store.list("dd:").length === 0;
+      /* b's served id drops b: the relay does not know that it is not the desk's own request that names it. a stands. */
+      const other = await invites(w, [], [], { dropDoor: [metaOf(b).door] });
+      const ddB = store.get("dd:" + b.id);
+      const onlyB = other.status === 200 && !store.get("inv:" + b.id) && !!ddB && ddB.key === b.k.keyId && !!store.get("inv:" + a.id) && !!store.get("inv:" + inv)
+        && !store.get("dd:" + a.id);
       const right = await invites(w, [], [], { dropDoor: [metaOf(a).door] });
       const dd = store.get("dd:" + a.id);
       const ok = a.ok && b.ok && listed.status === 200 && named && peerSees === 0 && (!peerFetch.meta || peerFetch.meta.door === undefined)
-        && wrong.status === 200 && kept && right.status === 200 && !store.get("inv:" + a.id) && !!dd && dd.key === a.k.keyId
-        && !!store.get("inv:" + b.id) && !!store.get("inv:" + inv);
-      return { ok, detail: JSON.stringify({ named, peerSees, wrong: said(wrong), kept, right: said(right), dropped: !store.get("inv:" + a.id), held: !!dd,
-        other: !!store.get("inv:" + b.id), invitation: !!store.get("inv:" + inv) }) };
+        && wrong.status === 200 && kept && onlyB && right.status === 200 && !store.get("inv:" + a.id) && !!dd && dd.key === a.k.keyId
+        && !!store.get("inv:" + inv);
+      return { ok, detail: JSON.stringify({ named, peerSees, wrong: said(wrong), kept, other: said(other), onlyB, right: said(right), dropped: !store.get("inv:" + a.id),
+        held: !!dd, invitation: !!store.get("inv:" + inv) }) };
     }
     const idBack = await safe(doorIdScene);
-    check(idBack.ok, "a4v the lead is served the id the relay named a door request by and no desk is, and a drop of a door request"
-      + " names it: an invitation's id, another request's and an id not held drop nothing, the served id takes its request alone and holds its"
-      + " key and person: " + idBack.detail);
+    check(idBack.ok, "a4x the lead is served the id the relay named a door request by and no desk is; a dropDoor naming an invitation's id or an id"
+      + " not held drops nothing; one naming a held request's served id drops that request and no other, and holds its key and person: " + idBack.detail);
     const seenBack = await safe(withdrawSeenScene), costBack = await safe(withdrawCostScene), unsent = await safe(unsentCostScene);
     check(seenBack.ok, "a4r a door request its desk takes back: the lead that fetched it is served the desk's box beside the deletion and"
       + " makes the key the request was sealed under, a lead catching up is listed no live request, its blob is gone, and the lead's yes as"
@@ -7733,8 +7738,8 @@ async function main() {
       ["door-drop-person", async () => !(await dropScene()).ok, "a4o (a person's dropped request makes room at the door)"],
       ["door-drop-prune", async () => !(await dropScene()).ok, "a4q (a dropped request is held past its window)"],
       ["door-drop-window", async () => !(await dropScene()).ok, "a4o (a dropped request is held for no time at all)"],
-      ["door-id-kept", async () => !(await doorIdScene()).ok, "a4v (a door request is served to the lead with no id of its own)"],
-      ["door-id-served", async () => !(await doorIdScene()).ok, "a4v (the lead is served no door request's id)"],
+      ["door-id-kept", async () => !(await doorIdScene()).ok, "a4x (a door request is served to the lead with no id of its own)"],
+      ["door-id-served", async () => !(await doorIdScene()).ok, "a4x (the lead is served no door request's id)"],
       ["door-withdraw-box", async () => !(await withdrawSeenScene()).ok, "a4r (a lead holding a door request cannot open its deletion)"],
       ["door-unsent-own", async () => !(await unsentCostScene()).ok, "a4t (a request never sent up holds its person for the keep)"],
       ["door-own", async () => !(await personScene()).ok, "a4e (no request counts against its person)"],
