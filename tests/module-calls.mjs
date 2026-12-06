@@ -9355,12 +9355,14 @@ const CARD_B = {
 
     check("dialog.js", "ed13 a new entry's first Save reopens it in its own window: another brought forward between the Save and the paint keeps its content and stays in hand, and the saved window is redrawn as the same window when it next comes forward; in hand, at once",
       () => {
+        /* Where the binding is missing, the reopen after paint as it was, so the asserts below read what that does. */
+        const bindAtSave = () => (DL.edReopenHere ? DL.edReopenHere() : fn => DL.edReopen(fn));
         fresh();
         render("card", null, "new card");
         render("intent", "i1", "intent text");
         modalCard.fields()[0].value = "typed in the intent";
         pressShell(modalEl.shells[0]);
-        const reopen = DL.edReopenHere();
+        const reopen = bindAtSave();
         pressShell(modalEl.shells[0]);
         reopen(() => render("card", "c9", "saved card"));
         const after = [titleOf(modalCard), modalCard.fields()[0].value, modalEl.shells.length, titleOf(modalEl.shells[0]), modalEl.shells[0].fields()[0].value].join("|");
@@ -9370,7 +9372,7 @@ const CARD_B = {
         const same = [DL.edAlreadyOpen("card", "c9"), titleOf(modalCard), modalEl.shells.length].join("|");
         fresh();
         render("card", null, "new card");
-        DL.edReopenHere()(() => render("card", "c9", "saved card"));
+        bindAtSave()(() => render("card", "c9", "saved card"));
         const inHand = [modalCard.fields()[0].value, modalEl.shells.length].join("|");
         /* The card editor's reopen runs after paint, so it is bound at the Save, outside the deferred call. */
         const ce = fs.readFileSync(join(MODDIR, "card-editor.js"), "utf8"), s0 = ce.indexOf('#meSave").onclick'), bind = ce.indexOf("edReopenHere()", s0);
@@ -9379,7 +9381,7 @@ const CARD_B = {
           "Edit intent|typed in the intent|1|Edit card|new card || Edit card|saved card|1|typed in the intent || true|Edit card|1 || saved card|0 || true|false");
       });
 
-    check("dialog.js", "ed14 Prev or Next inside a reopen gives back the reopen's in-place state as it was, so what the reopen draws after it stays in the same window; outside, a new entry opens beside",
+    check("dialog.js", "ed14 Prev or Next inside a reopen gives back the reopen's in-place state as it was, a step that throws too, so what the reopen draws after it stays in the same window; outside, a new entry opens beside and a step left over keeps nothing on the desk; an Undo bringing editors back inside a step leaves it a step",
       () => {
         fresh();
         const list = [1, 2];
@@ -9389,7 +9391,40 @@ const CARD_B = {
         DL.edReopen(() => { next.onclick(); render("intent", "i9", "v9"); });
         const nested = [modalCard.fields()[0].value, modalEl.shells.length].join("|");
         render("intent", "i8", "v8");
-        return eq([nested, modalEl.shells.length].join(" || "), "v9|0 || 1");
+        const outside = modalEl.shells.length;
+        /* A step whose drawing throws: the flags come back all the same. */
+        fresh();
+        const goT = i => { if (i === 2) throw new Error("drawing failed"); go(i); };
+        goT(1);
+        DL.edWireNav(list, 1, goT);
+        let threw = false;
+        DL.edReopen(() => { try { next.onclick(); } catch (e) { threw = true; } render("intent", "i9", "v9"); });
+        const afterThrow = [threw, modalCard.fields()[0].value, modalEl.shells.length].join("|");
+        render("intent", "i8", "v8");
+        scrim();
+        render("intent", "i7", "v7");
+        const leftOver = [modalEl.shells.length, DL.edResting()].join("|");
+        /* An Undo taken inside a step brings the closed editor back and the step goes on as one: the subject check still waits. */
+        fresh();
+        render("card", "c1", "card text", { again: () => render("card", "c1", "card text") });
+        modalCard.fields()[0].value = "typed in the card";
+        DL.closeAllDialogs();
+        let redrawn = 0, subj = "s", inStep = "";
+        const goB = i => {
+          if (i === 2) {
+            const took = UL.takeStandingUndo(false);
+            inStep = [took, titleOf(modalCard), modalCard.fields()[0].value].join("|");
+            render("intent", "i2", "v2", { subject: () => subj, again: () => { redrawn++; } });
+            subj = "changed";
+            DL.edSubjectCheck();
+            return;
+          }
+          render("intent", "i" + i, "v" + i, { nav: DL.edNavHtml(), wire: () => { modalCard.kids[0].title = "Edit intent"; modalCard.kids[0].fields = [mkField("v" + i)]; DL.edWireNav(list, i, goB); } });
+        };
+        goB(1);
+        next.onclick();
+        return eq([nested, outside, afterThrow, leftOver, inStep, redrawn].join(" || "),
+          "v9|0 || 1 || true|v9|0 || 2|false || true|Edit card|typed in the card || 0");
       });
 
     check("dialog.js", "ed15 the action button's title and label follow a resize of the window: as built at the new width, whether the minimised editors fit side by side or not",

@@ -1332,8 +1332,9 @@ function edDirtyWins(){
 function edBringBack(kept){
   if(hooks.tourActive && hooks.tourActive() && hooks.endTour) hooks.endTour(false);
   kept.forEach(k=>{
+    const step=edStepping;
     edStepping=true;
-    try{ k.again(); }finally{ edStepping=false; }
+    try{ k.again(); }finally{ edStepping=step; }
     edRetype(k.typed);
   });
 }
