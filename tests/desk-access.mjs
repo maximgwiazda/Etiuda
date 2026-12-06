@@ -30,7 +30,7 @@ import { shellText, fileOf } from "./shell-code.cjs";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const MAIN = shellText(ROOT);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const CHECKS = 9, PLANTS = 12;
+const CHECKS = 9, PLANTS = 14;
 const EXPECTED = CHECKS + (PLANTS_OFF ? 0 : PLANTS);
 
 let asserted = 0, failed = 0;
@@ -64,8 +64,8 @@ try {
     lineOf("const SIGNIN_LOST ="), fnOf("async function signinRenewHeld("), fnOf("async function signinRenewHeldAccess("),
   ].join("\n");
 } catch (e) { sliced = e.message; }
-const NAMES = ["signinServiceScope", "signinAccessFor", "signinAuthorize", "signinRefreshForm", "signinTokens", "signinRenew", "signinDeskBody",
-  "signinSeat", "signinSeatAccess", "signinKnown", "signinRenewHeld"];
+  const NAMES = ["signinServiceScope", "signinAccessFor", "signinAuthorize", "signinRefreshForm", "signinTokens", "signinRenew", "signinDeskBody",
+  "signinDeskManagedBytes", "signinSeat", "signinSeatAccess", "signinKnown", "signinRenewHeld"];
 /* The service's answer read as the shell's signinAnswer reads it, for what these cases need: a seat, or a refusal by its reason. */
 const answerOf = res => { const j = JSON.parse(String(res.body)); return j.ok ? { ok: true, code: "ABCD2345EFGH6789", cert: null } : { ok: false, reason: j.reason }; };
 function shellOf(swap) {
@@ -101,8 +101,8 @@ function tableOn(s, service) {
   s.setTable(Object.freeze(out));
 }
 const MS = { id: "microsoft", clientId: MS_ID, clientSecret: "" }, G = { id: "google", clientId: G_ID, clientSecret: "" };
-const today = { desk: (provider, idToken, desk, t, seed) => Buffer.from("etiuda-licence-signin-desk\n" + [provider, sha(idToken), desk, t].concat(seed ? ["seed:" + seed] : []).join("\n"), "utf8"),
-  managed: (provider, idToken, access, desk, t, seed) => Buffer.from("etiuda-licence-signin-desk-managed\n" + [provider, sha(idToken), sha(access), desk, t].concat(seed ? ["seed:" + seed] : []).join("\n"), "utf8") };
+const today = { desk: (provider, idToken, desk, t, seed, mark) => Buffer.from("etiuda-licence-signin-desk\n" + [provider, sha(idToken), desk, t].concat(seed ? ["seed:" + seed] : [], mark ? ["mark " + mark] : []).join("\n"), "utf8"),
+  managed: (provider, idToken, access, desk, t, seed, mark) => Buffer.from("etiuda-licence-signin-desk-managed\n" + [provider, sha(idToken), sha(access), desk, t].concat(seed ? ["seed:" + seed] : [], mark ? ["mark " + mark] : []).join("\n"), "utf8") };
 const scopeOf = url => new URL(url).searchParams.get("scope");
 const formOf = buf => new URLSearchParams(Buffer.from(buf).toString("utf8"));
 
@@ -226,10 +226,26 @@ CASES.mark = async s => {
   const held = { provider: "microsoft", refresh: keep("r1"), sub: keep(SUB), seed: SEED, code: "", cert: null };
   await s.signinRenewHeld(rIo(() => standId), MS, DESK, held, () => NOW);
   await s.signinRenewHeld(rIo(() => null), MS, DESK, held, () => NOW);
+  /* Service request-vector.json parity (managed marked). */
+  const vecDesk = "c6822637c7d310ec57627be00ba259d253749f4aaf644470cffbe53a35f73242";
+  const vecPub = crypto.createPublicKey({ key: Buffer.concat([Buffer.from("302a300506032b6570032100", "hex"), Buffer.from(vecDesk, "hex")]), format: "der", type: "spki" });
+  const vecText = "etiuda-licence-signin-desk-managed\nmicrosoft\n9cd2c40d48941240d78f67c06e195d051f14269007ae3ca874beb996a20b0351\n"
+    + "352628385ab340a5ba0cceef33cb05f542908e099944a7bec7f8689756c5568d\n" + vecDesk + "\n1793610000000\nseed:" + "7".repeat(64) + "\nmark " + "8".repeat(64);
+  const vecSig = "aa86b1e97eae12379c4c7985824ab9a3148b7bc91ba70e47300b24877698f81d1012fc639a3eb5fb7fcffc42ad6895522543f3f86f58627677fb995131907804";
+  const vecBytes = s.signinDeskManagedBytes({ provider: "microsoft", tokenHash: "9cd2c40d48941240d78f67c06e195d051f14269007ae3ca874beb996a20b0351",
+    accessHash: "352628385ab340a5ba0cceef33cb05f542908e099944a7bec7f8689756c5568d", desk: vecDesk, t: 1793610000000, seed: "7".repeat(64), mark: "8".repeat(64) });
+  const vecOk = Buffer.from(vecText, "utf8").equals(vecBytes) && crypto.verify(null, vecBytes, vecPub, Buffer.from(vecSig, "hex"));
   return a1.st.asked[0] && a1.st.asked[0].mark === want
+    && verifies(today.managed("microsoft", a1.st.asked[0].idToken, ACCESS, DESK, NOW, SEED, want), a1.st.asked[0].sig)
+    && !verifies(today.managed("microsoft", a1.st.asked[0].idToken, ACCESS, DESK, NOW, SEED), a1.st.asked[0].sig)
     && a0.st.asked[0] && !("mark" in a0.st.asked[0])
+    && verifies(today.managed("microsoft", a0.st.asked[0].idToken, ACCESS, DESK, NOW, SEED), a0.st.asked[0].sig)
     && rAsked[0] && rAsked[0].mark === want
-    && rAsked[1] && !("mark" in rAsked[1]);
+    && verifies(today.managed("microsoft", rAsked[0].idToken, ACCESS, DESK, NOW, "", want), rAsked[0].sig)
+    && !verifies(today.managed("microsoft", rAsked[0].idToken, ACCESS, DESK, NOW), rAsked[0].sig)
+    && rAsked[1] && !("mark" in rAsked[1])
+    && verifies(today.managed("microsoft", rAsked[1].idToken, ACCESS, DESK, NOW), rAsked[1].sig)
+    && vecOk;
 };
 
 /* ---- the run ------------------------------------------------------------------------------------------------------------- */
@@ -262,8 +278,8 @@ if (!PLANTS_OFF && S) {
   await plant("dap2", ["return managed === true || (!!held && held.access === true) ? signinServiceScope(p) : \"\"; /* plant:access-path */", "return signinServiceScope(p);"], "personal");
   await plant("dap3", ["  const r = await signinRenew(io, p, deskKey, got.refreshToken, got.seed || seed || \"0\".repeat(64), got.sub, now, scope); /* plant:access-silent */",
     "  io.openPage(\"https://login.microsoftonline.com/common/oauth2/v2.0/authorize?prompt=consent\"); const r = await signinRenew(io, p, deskKey, got.refreshToken, got.seed || seed || \"0\".repeat(64), got.sub, now, scope);"], "silent");
-  await plant("dap4", ["[o.provider, o.tokenHash, o.accessHash, o.desk, o.t].concat(o.seed ? [\"seed:\" + o.seed] : []).map(String).join(\"\\n\"), \"utf8\"); /* plant:access-signed */",
-    "[o.provider, o.tokenHash, o.desk, o.t].concat(o.seed ? [\"seed:\" + o.seed] : []).map(String).join(\"\\n\"), \"utf8\");"], "managed");
+  await plant("dap4", ["[o.provider, o.tokenHash, o.accessHash, o.desk, o.t].concat(o.seed ? [\"seed:\" + o.seed] : [], o.mark ? [\"mark \" + o.mark] : []).map(String).join(\"\\n\"), \"utf8\"); /* plant:access-signed */",
+    "[o.provider, o.tokenHash, o.desk, o.t].concat(o.seed ? [\"seed:\" + o.seed] : [], o.mark ? [\"mark \" + o.mark] : []).map(String).join(\"\\n\"), \"utf8\");"], "managed");
   await plant("dap5", ["  if (access) out.accessToken = typeof json.access_token === \"string\" && json.access_token.length <= SIGNIN_ACCESS_MAX ? json.access_token : \"\"; /* plant:access-kept */",
     "  if (access) out.accessToken = typeof json.access_token === \"string\" ? json.access_token : \"\";"], "kept");
   await plant("dap6", ["  if (!got.ok && access && /\\bAADSTS50105\\b/.test(signinTraceSaid(res, hide).error_description || \"\")) return { ok: false, reason: \"signin-notassigned\" }; /* plant:access-50105 */",
@@ -274,10 +290,14 @@ if (!PLANTS_OFF && S) {
   await plant("dap9", ["  if (m && m.access) { fresh.access = true; fresh.refresh = io.keep(m.got.refreshToken) || fresh.refresh; } /* plant:access-rotated */",
     "  if (m && m.access) { fresh.access = true; }"], "renewal");
   await plant("dap10", ["  else if (!m && ans.reason !== \"unreached\" && fresh.access) delete fresh.access; /* plant:access-clear */", ""], "renewal");
-  await plant("dap11", ["const sig = String(sign(signinDeskManagedBytes({ provider: provider, tokenHash: signinTokenHash(idToken), accessHash: signinTokenHash(accessToken), desk: desk, t: t, seed: seed || \"\" })) || \"\"); /* plant:access-seed */",
-    "const sig = String(sign(signinDeskManagedBytes({ provider: provider, tokenHash: signinTokenHash(idToken), accessHash: signinTokenHash(accessToken), desk: desk, t: t })) || \"\");"], "managed");
-  await plant("dap12", ["[o.provider, o.tokenHash, o.accessHash, o.desk, o.t].concat(o.seed ? [\"seed:\" + o.seed] : []).map(String).join(\"\\n\"), \"utf8\"); /* plant:access-signed */",
+  await plant("dap11", ["const sig = String(sign(signinDeskManagedBytes({ provider: provider, tokenHash: signinTokenHash(idToken), accessHash: signinTokenHash(accessToken), desk: desk, t: t, seed: seed || \"\", mark: mark || \"\" })) || \"\"); /* plant:access-seed */",
+    "const sig = String(sign(signinDeskManagedBytes({ provider: provider, tokenHash: signinTokenHash(idToken), accessHash: signinTokenHash(accessToken), desk: desk, t: t, mark: mark || \"\" })) || \"\");"], "managed");
+  await plant("dap12", ["[o.provider, o.tokenHash, o.accessHash, o.desk, o.t].concat(o.seed ? [\"seed:\" + o.seed] : [], o.mark ? [\"mark \" + o.mark] : []).map(String).join(\"\\n\"), \"utf8\"); /* plant:access-signed */",
     "[o.provider, o.tokenHash, o.accessHash, o.desk, o.t].map(String).join(\"\\n\"), \"utf8\");"], "managed");
+  await plant("dap13", ["[o.provider, o.tokenHash, o.accessHash, o.desk, o.t].concat(o.seed ? [\"seed:\" + o.seed] : [], o.mark ? [\"mark \" + o.mark] : []).map(String).join(\"\\n\"), \"utf8\"); /* plant:access-signed */",
+    "[o.provider, o.tokenHash, o.accessHash, o.desk, o.t].concat(o.seed ? [\"seed:\" + o.seed] : []).map(String).join(\"\\n\"), \"utf8\");"], "mark");
+  await plant("dap14", ["const sig = String(sign(signinDeskManagedBytes({ provider: provider, tokenHash: signinTokenHash(idToken), accessHash: signinTokenHash(accessToken), desk: desk, t: t, seed: seed || \"\", mark: mark || \"\" })) || \"\"); /* plant:access-seed */",
+    "const sig = String(sign(signinDeskManagedBytes({ provider: provider, tokenHash: signinTokenHash(idToken), accessHash: signinTokenHash(accessToken), desk: desk, t: t, seed: seed || \"\" })) || \"\");"], "mark");
 }
 
 const done = asserted === EXPECTED;

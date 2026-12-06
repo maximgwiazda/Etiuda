@@ -49,7 +49,7 @@ const SETTINGS = fs.readFileSync(path.join(ROOT, "src", "modules", "settings.js"
 const PRELOAD = fs.readFileSync(path.join(ROOT, "shell", "preload.js"), "utf8");
 const PAGE = (() => { try { return fs.readFileSync(path.join(ROOT, "src", "modules", "signin.js"), "utf8"); } catch { return ""; } })();
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const PLANTS = 372; /* 368 + dsrp7 to dsrp10 (replaced door/panel/button); before that 362 + dsrp1 to dsrp6 */
+const PLANTS = 375; /* 372 + dsp3m1..dsp3m3 (machine mark HMAC and signed mark line) */
 /* The floor: every check below runs, or the file says it did not complete. */
 /* The trace and the declined consent (dt): their legs and plants, counted apart. */
 const TRACE_CHECKS = 6, TRACE_PLANTS = 6;
@@ -231,8 +231,8 @@ const strayAnswer = (obj, status) => Object.assign(answer(obj, status), { stray:
 const serviceNonce = (key, seed) => crypto.createHash("sha256").update("etiuda-licence-signin-nonce\n" + key + "\n" + seed).digest("hex");
 /* A first sign-in's seed is the bytes' last line, "seed:" and its hex, where the body carries one (the service's requests.mjs seedLine,
    since review 2's finding 12); a renewal, which sends no seed, signs the lines before it alone. */
-const serviceBytes = (provider, idToken, desk, t, seed) => Buffer.from("etiuda-licence-signin-desk\n" + [provider,
-  crypto.createHash("sha256").update(idToken).digest("hex"), desk, t].concat(seed ? ["seed:" + seed] : []).join("\n"), "utf8");
+const serviceBytes = (provider, idToken, desk, t, seed, mark) => Buffer.from("etiuda-licence-signin-desk\n" + [provider,
+  crypto.createHash("sha256").update(idToken).digest("hex"), desk, t].concat(seed ? ["seed:" + seed] : [], mark ? ["mark " + mark] : []).join("\n"), "utf8");
 const signWith = k => bytes => crypto.sign(null, bytes, k.privateKey).toString("hex");
 /* The service's bytes for the desk's sign-out, written here from the interface: its line `etiuda-licence-signout-desk`, then the
    desk's public half and t, one a line. */
@@ -398,10 +398,29 @@ CASES.deskMark = async s => {
   const wiredFirst = /signinSeat\(io,\s*p\.id,\s*me\.key,\s*got\.idToken,\s*got\.seed,\s*Date\.now,\s*got\.accessToken,\s*got\.sub\)/.test(WIRING);
   const consentFn = decl(MAIN, "async function storeConsentSignin(");
   const wiredConsent = /signinSeat\(io,\s*p\.id,\s*me\.key,\s*got\.idToken,\s*got\.seed,\s*Date\.now,\s*undefined,\s*got\.sub\)/.test(consentFn);
+  /* Service request-vector.json parity (plain marked & unmarked). */
+  const vecTok = "eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ0ZXN0In0.bm90LWEtc2lnbmF0dXJl";
+  const vecDesk = "c6822637c7d310ec57627be00ba259d253749f4aaf644470cffbe53a35f73242";
+  const vecPub = crypto.createPublicKey({ key: Buffer.concat([Buffer.from("302a300506032b6570032100", "hex"), Buffer.from(vecDesk, "hex")]), format: "der", type: "spki" });
+  const vecSeed = "7".repeat(64), vecMark = "8".repeat(64), vecT = 1793610000000;
+  const vecText = "etiuda-licence-signin-desk\nmicrosoft\n9cd2c40d48941240d78f67c06e195d051f14269007ae3ca874beb996a20b0351\n"
+    + vecDesk + "\n" + vecT + "\nseed:" + vecSeed + "\nmark " + vecMark;
+  const vecSig = "41add6fbf4970570aefdae20fe73d01e19d10cf198fa3eb96491d65e9824b453075fa26d43180fc7711d2fc079138db661e2c1cd8e6776ba7aa1275da831550f";
+  const vecBytes = s.signinDeskBytes({ provider: "microsoft", tokenHash: crypto.createHash("sha256").update(vecTok).digest("hex"), desk: vecDesk, t: vecT, seed: vecSeed, mark: vecMark });
+  const vecPlainBytes = s.signinDeskBytes({ provider: "microsoft", tokenHash: crypto.createHash("sha256").update(vecTok).digest("hex"), desk: vecDesk, t: vecT, seed: vecSeed });
+  const vecOk = Buffer.from(vecText, "utf8").equals(vecBytes)
+    && crypto.verify(null, vecBytes, vecPub, Buffer.from(vecSig, "hex"))
+    && Buffer.from("etiuda-licence-signin-desk\nmicrosoft\n9cd2c40d48941240d78f67c06e195d051f14269007ae3ca874beb996a20b0351\n" + vecDesk + "\n" + vecT + "\nseed:" + vecSeed, "utf8").equals(vecPlainBytes);
+  const sigFirstOk = crypto.verify(null, serviceBytes("microsoft", token, DESK_KEY, firstMarked.t, seed, want), signKey.publicKey, Buffer.from(firstMarked.sig, "hex"))
+    && !crypto.verify(null, serviceBytes("microsoft", token, DESK_KEY, firstMarked.t, seed), signKey.publicKey, Buffer.from(firstMarked.sig, "hex"))
+    && crypto.verify(null, serviceBytes("microsoft", token, DESK_KEY, firstNull.t, seed), signKey.publicKey, Buffer.from(firstNull.sig, "hex"));
+  const sigRenewOk = crypto.verify(null, serviceBytes("microsoft", plain, DESK_KEY, renewMarked.t, "", want), signKey.publicKey, Buffer.from(renewMarked.sig, "hex"))
+    && !crypto.verify(null, serviceBytes("microsoft", plain, DESK_KEY, renewMarked.t), signKey.publicKey, Buffer.from(renewMarked.sig, "hex"))
+    && crypto.verify(null, serviceBytes("microsoft", plain, DESK_KEY, renewNull.t), signKey.publicKey, Buffer.from(renewNull.sig, "hex"));
   return firstMarked.mark === want && /^[0-9a-f]{64}$/.test(firstMarked.mark)
     && !("mark" in firstNull) && !("mark" in firstEmpty)
     && renewMarked.mark === want && !("mark" in renewNull)
-    && badMarks && wiredFirst && wiredConsent;
+    && badMarks && wiredFirst && wiredConsent && vecOk && sigFirstOk && sigRenewOk;
 };
 /* The request's body has the interface's names and no others, its signature verifies over the service's own bytes with this desk's
    key alone, and a first sign-in sends the seed where a renewal sends none. */
@@ -6562,15 +6581,21 @@ if (!PLANTS_OFF) {
   await plant("dspb5", ["    if (ans.buy) out.buy = ans.buy; /* plant:buy-settle */", ""], "buyWords");
   await plant("dspb6", ["if (b) out.held.buy = b; } /* plant:buy-file */", "} "], "buyWords");
   await plant("dspb7", ["if (signedIn && held && held.buy) view.buy = ", "if (false) view.buy = "], "buyWords");
-  await plant("dsp9", ["const sig = String(sign(signinDeskBytes({ provider: provider, tokenHash: signinTokenHash(idToken), desk: desk, t: t, seed: seed || \"\" })) || \"\"); /* plant:desk-signed */",
-    "const sig = String(sign(signinDeskBytes({ provider: provider, tokenHash: signinTokenHash(idToken), desk: desk, t: t + 1, seed: seed || \"\" })) || \"\");"], "deskBody");
+  await plant("dsp9", ["const sig = String(sign(signinDeskBytes({ provider: provider, tokenHash: signinTokenHash(idToken), desk: desk, t: t, seed: seed || \"\", mark: mark || \"\" })) || \"\"); /* plant:desk-signed */",
+    "const sig = String(sign(signinDeskBytes({ provider: provider, tokenHash: signinTokenHash(idToken), desk: desk, t: t + 1, seed: seed || \"\", mark: mark || \"\" })) || \"\");"], "deskBody");
   /* Review 2's finding 12, its residual: the seed signed as the bytes' last line. Planted out, the first sign-in's signature is over a
      renewal's bytes, which ds3a refuses. */
-  await plant("dsp9s", ["const sig = String(sign(signinDeskBytes({ provider: provider, tokenHash: signinTokenHash(idToken), desk: desk, t: t, seed: seed || \"\" })) || \"\"); /* plant:desk-signed */",
-    "const sig = String(sign(signinDeskBytes({ provider: provider, tokenHash: signinTokenHash(idToken), desk: desk, t: t })) || \"\");"], "deskBody");
+  await plant("dsp9s", ["const sig = String(sign(signinDeskBytes({ provider: provider, tokenHash: signinTokenHash(idToken), desk: desk, t: t, seed: seed || \"\", mark: mark || \"\" })) || \"\"); /* plant:desk-signed */",
+    "const sig = String(sign(signinDeskBytes({ provider: provider, tokenHash: signinTokenHash(idToken), desk: desk, t: t, mark: mark || \"\" })) || \"\");"], "deskBody");
   /* The seed line itself left out of the desk's byte form (plant:desk-seed-line), the same red from the bytes' side. */
-  await plant("dsp9t", ["  return Buffer.from(SIGNIN_DESK_LINE + \"\\n\" + [o.provider, o.tokenHash, o.desk, o.t].concat(o.seed ? [\"seed:\" + o.seed] : []).map(String).join(\"\\n\"), \"utf8\"); /* plant:desk-seed-line */",
+  await plant("dsp9t", ["  return Buffer.from(SIGNIN_DESK_LINE + \"\\n\" + [o.provider, o.tokenHash, o.desk, o.t].concat(o.seed ? [\"seed:\" + o.seed] : [], o.mark ? [\"mark \" + o.mark] : []).map(String).join(\"\\n\"), \"utf8\"); /* plant:desk-seed-line */",
     "  return Buffer.from(SIGNIN_DESK_LINE + \"\\n\" + [o.provider, o.tokenHash, o.desk, o.t].map(String).join(\"\\n\"), \"utf8\");"], "deskBody");
+  await plant("dsp3m1", ["  return crypto.createHmac(\"sha256\", Buffer.from(sub, \"utf8\")).update(Buffer.from(id, \"utf8\")).digest(\"hex\"); /* plant:desk-mark-hmac */",
+    "  return id;"], "deskMark");
+  await plant("dsp3m2", ["  return Buffer.from(SIGNIN_DESK_LINE + \"\\n\" + [o.provider, o.tokenHash, o.desk, o.t].concat(o.seed ? [\"seed:\" + o.seed] : [], o.mark ? [\"mark \" + o.mark] : []).map(String).join(\"\\n\"), \"utf8\"); /* plant:desk-seed-line */",
+    "  return Buffer.from(SIGNIN_DESK_LINE + \"\\n\" + [o.provider, o.tokenHash, o.desk, o.t].concat(o.seed ? [\"seed:\" + o.seed] : []).map(String).join(\"\\n\"), \"utf8\");"], "deskMark");
+  await plant("dsp3m3", ["const sig = String(sign(signinDeskBytes({ provider: provider, tokenHash: signinTokenHash(idToken), desk: desk, t: t, seed: seed || \"\", mark: mark || \"\" })) || \"\"); /* plant:desk-signed */",
+    "const sig = String(sign(signinDeskBytes({ provider: provider, tokenHash: signinTokenHash(idToken), desk: desk, t: t, seed: seed || \"\" })) || \"\");"], "deskMark");
   await plant("dsp10", ["if (seed) body.seed = String(seed); /* plant:seed-first */", "body.seed = String(seed);"], "deskBody");
   await plant("dsp11", ["if ([SIGNIN_SERVICE, SIGNOUT_SERVICE, storeServiceAt(\"store/grant\"), storeServiceAt(\"store/end\"), storeServiceAt(\"ask\")].indexOf(String(url)) < 0) throw new Error(\"the licence service's door takes signin/desk, signout/desk, store/grant, store/end and ask only\"); /* plant:service-host */", ""], "serviceDoor");
   await plant("dsp27", ["if ([SIGNIN_SERVICE, SIGNOUT_SERVICE, storeServiceAt(\"store/grant\"), storeServiceAt(\"store/end\"), storeServiceAt(\"ask\")].indexOf(String(url)) < 0) throw new Error(\"the licence service's door takes signin/desk, signout/desk, store/grant, store/end and ask only\"); /* plant:service-host */", ""], "signoutDoor");
