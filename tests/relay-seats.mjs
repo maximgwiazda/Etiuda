@@ -15,7 +15,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "relay-seats-plants-"));
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 266;
+const EXPECTED = 271;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 /* ETIUDA_PLANT_ONLY, a comma list of plant tags or planted names: only those plants run, every other is skipped, so one plant is proved
    alone without the whole sweep. */
@@ -1822,10 +1822,82 @@ async function main() {
       && out.takenBack === 200 && out.seatsNamed === 200 && out.seatsOther === "bad-grant" && out.seatsTrial === "bad-grant" && out.seatsUnchanged;
     return { ok, detail: brief(out) };
   }
+  /* THE HEIR: a lead the freed list names has one act left, a handover to another key holding a current certificate of the team's
+     licence that no freed name holds back. The heir's certificate carried on its devices, invites, door, a grant or a create changes
+     nothing; a freed heir, a run-out one or another licence's is refused; once handed over, the freed key leads nothing. */
+  async function heirScene() {
+    const out = {}, okOf = [];
+    for (const kind of ["ordinary", "entra"]) {
+      const w = kind === "entra" ? await team({ seats: true }) : await licensedOf(), lic = w.licence, inv = await inviteOn(w);
+      const grant = (pub, t, extra) => grantAt(pub, t, kind === "entra" ? Object.assign({ licence: lic, live: t }, extra || {}) : undefined, kind === "entra" ? undefined : { fields: Object.assign({ licence: lic }, extra || {}) });
+      const freedAt = w.R.clock.now + MIN, other = keyPair(false), heir = keyPair(false);
+      w.R.clock.now = freedAt;
+      /* The lead is freed ten minutes before the other key, so a certificate of the other key issued between the two freeings is one
+         that a freed name holds back though it was issued since the lead's freeing. */
+      const named = await renew(w, grant(w.lead.pub, freedAt, { freed: [{ key: other.pub, at: freedAt }, { key: w.lead.pub, at: freedAt - 10 * MIN }] }));
+      w.R.clock.now += MIN;
+      const heirCert = certFor(heir.pub, lic, w.R.clock.now, DAY), before = dumpOf(w);
+      const calls = await leadCalls(w, heirCert, { keep: ["a"], drop: inv.inv, grant });
+      const viaGrant = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/grant", { json: { grant: grant(w.lead.pub, w.R.clock.now), seat: heirCert } });
+      const viaCreate = await createBy(w, w.lead, grant(w.lead.pub, w.R.clock.now), heirCert);
+      const handOn = (to, seat) => call(w.R, "POST", "/relay/v1/t/" + w.rt + "/lead", { json: { to: { keyId: to.keyId, pub: to.pub }, t: w.R.clock.now, seat,
+        sig: signHex(w.lead, C.leadBytes(w.rt, to.keyId, to.pub, w.R.clock.now)), grant: grant(to.pub, w.R.clock.now) } });
+      const toFreed = await handOn(other, certFor(other.pub, lic, freedAt - 5 * MIN, DAY));
+      const ranOut = await handOn(heir, certFor(heir.pub, lic, w.R.clock.now - 2 * DAY, DAY));
+      const otherLic = await handOn(heir, certFor(heir.pub, hex(16), w.R.clock.now, DAY));
+      const unchanged = dumpOf(w) === before;
+      w.R.clock.now += MIN;
+      /* A live heir's certificate issued before the lead's freeing is taken: the heir's own seat is what counts. */
+      const handed = await handOn(heir, certFor(heir.pub, lic, freedAt - 20 * MIN, DAY));
+      const leadNow = ((storeOf(w).get("team") || {}).lead || {}).pub;
+      w.R.clock.now += MIN;
+      const afterBefore = dumpOf(w);
+      const after = await leadCalls(w, certFor(w.lead.pub, lic, w.R.clock.now, DAY), { keep: ["a"], drop: inv.inv, grant });
+      const afterUnchanged = dumpOf(w) === afterBefore;
+      const heirOpens = await session(w, heir, certFor(heir.pub, lic, w.R.clock.now, DAY));
+      out[kind] = { named: said(named), heirCertCalls: callsSaid(calls), grantRoute: said(viaGrant), create: said(viaCreate), toFreedHeir: said(toFreed), heirRunOut: said(ranOut),
+        heirOtherLicence: said(otherLic), unchanged, handed: said(handed), leadIsHeir: leadNow === heir.pub, freedKeyAfter: callsSaid(after), afterUnchanged, heirOpens: said(heirOpens) };
+      okOf.push(named.status === 200 && allRefused(calls, "seat-lapsed") && refused(viaGrant, "bad-grant") && refused(viaCreate, "bad-grant") && refused(toFreed, "seat-lapsed")
+        && refused(ranOut, "seat-lapsed") && refused(otherLic, "seat-lapsed") && unchanged && handed.status === 200 && leadNow === heir.pub
+        && ["devices", "invites", "door", "lead"].every(k => after[k].status !== 200) && afterUnchanged && opened(heirOpens));
+    }
+    return { ok: okOf.every(Boolean), detail: brief(out) };
+  }
+  /* THE RUN-OUT HANDOVER: a lead not named freed whose own certificate has run out, the team working before its paid end, hands the team
+     to a seated colleague on the colleague's current certificate, and nothing else goes on its own. */
+  async function runOutHandoverScene() {
+    const out = {}, okOf = [];
+    for (const kind of ["ordinary", "entra"]) {
+      const end = T0 + 45 * DAY, w = kind === "entra" ? await team({ seats: true, until: end }) : await team({ until: end });
+      if (kind === "ordinary") await renew(w, grantAt(w.lead.pub, T0, undefined, { fields: { licence: w.licence, until: end } }));
+      const lic = w.licence, last = certFor(w.lead.pub, lic, T0, 7 * DAY), inv = await inviteOn(w);
+      const grant = (pub, t) => grantAt(pub, t, kind === "entra" ? { licence: lic, live: t } : undefined, kind === "entra" ? undefined : { fields: { licence: lic } });
+      w.R.clock.now = T0 + 8 * DAY;
+      const before = dumpOf(w);
+      const away = await leadCalls(w, last, { keep: ["a"], drop: inv.inv, grant });
+      const unchanged = dumpOf(w) === before;
+      w.R.clock.now += MIN;
+      const handOn = (key, seat) => { const to = { keyId: key.keyId, pub: key.pub }, t = w.R.clock.now;
+        return call(w.R, "POST", "/relay/v1/t/" + w.rt + "/lead", { json: { to, t, seat, sig: signHex(w.lead, C.leadBytes(w.rt, to.keyId, to.pub, t)), grant: grant(key.pub, t) } }); };
+      /* A colleague the freed list names, on a certificate issued before its freeing, is no heir. */
+      const freedKey = keyPair(false), fAt = w.R.clock.now;
+      const naming = await renew(w, kind === "entra" ? grantAt(w.lead.pub, fAt, { licence: lic, live: fAt, freed: [{ key: freedKey.pub, at: fAt }] }, { fields: { until: end } })
+        : grantAt(w.lead.pub, fAt, undefined, { fields: { licence: lic, until: end, freed: [{ key: freedKey.pub, at: fAt }] } }));
+      w.R.clock.now += MIN;
+      const toFreed = await handOn(freedKey, certFor(freedKey.pub, lic, fAt - HOUR, DAY));
+      w.R.clock.now += MIN;
+      const heir = keyPair(false);
+      const handed = await handOn(heir, certFor(heir.pub, lic, w.R.clock.now, DAY));
+      out[kind] = { ownRunOut: callsSaid(away), unchanged, naming: said(naming), toFreedColleague: said(toFreed), handedToHeir: said(handed) };
+      okOf.push(allRefused(away, "seat-lapsed") && unchanged && naming.status === 200 && refused(toFreed, "seat-lapsed") && handed.status === 200
+        && ((storeOf(w).get("team") || {}).lead || {}).pub === heir.pub);
+    }
+    return { ok: okOf.every(Boolean), detail: brief(out) };
+  }
   await leg("s31a", freedLeadEntraScene, "an Entra team's lead key its grant names as freed: devices, invites, door and lead are each refused seat-lapsed with the store unchanged, bare, on a certificate issued before the freeing, or on another key's issued since; on one for its key issued since all four are taken, as a lead not freed takes them");
   await leg("s31b", freedLeadOrdinaryScene, "an ordinary team's lead key its grant's top-level freed list names: its hello is refused seat-lapsed with none, an earlier certificate or another licence's, and its four calls are refused with the store unchanged; on a certificate of the team's licence issued since its hello opens and the four calls are taken");
   await leg("s31c", handoverLicenceScene, "a lead not freed hands a team holding a licence on another licence's grant, another seat-counted licence's or a trial's, and a team never licensed on any; a lead its team's freed list names is refused seat-lapsed on another licence's, the store unchanged");
-  await leg("s31d", onlyLeadFreedScene, "a team whose only lead is freed: its desk opens; a newer grant of the same licence for another key is refused bad-grant at the grant route and not-enrolled at a create; the freed key's handover is refused seat-lapsed and the lead kept; once that key carries a certificate issued since the freeing, its handover to the new lead on the new lead's grant is taken and the new lead opens");
+  await leg("s31d", onlyLeadFreedScene, "a team whose only lead is freed: its desk opens; a newer grant of the same licence for another key is refused bad-grant at the grant route and not-enrolled at a create; the freed key's handover is refused seat-lapsed and the lead kept; once that key carries a certificate issued since the freeing, its handover to the new lead on the new lead's grant is taken and the new lead opens; the freed key's one act left is a handover to another key holding a current certificate of the team's licence that no freed name holds back (s31f), never devices, invites, door, a grant or a create");
   await leg("s31e", grantMoveScene, "at the grant route a lead not freed is never blocked: a renewal, a trial bought, an upgrade and a new licence after an ended one are taken; a lead its team's freed list names posting its own licence's grant, another licence's grant or a trial's is refused bad-grant, the store and licence unchanged, and a certificate of that other licence issued since clears none of its four calls; on an Entra team another licence's seats grant and a trial's are refused the same; one a certificate of its own issued since takes back posts its grant");
   await leg("s32a", trialOntoLicensedScene, "a team holding a licence, from a lead not freed, takes a trial's grant at the grant route and by a handover and keeps its licence: a desk of that licence opens and one of another is refused seat-lapsed; on an Entra team the trial's grant is taken and the seats kept");
   await leg("s33a", leadCertScene, "on a team holding a licence, ordinary and Entra, the lead's devices, invites, door and lead are each refused seat-lapsed with no certificate, a run-out one or another licence's, the store unchanged, its hello refused with none, and all taken on a current one of the team's licence; a team never licensed asks nothing, as before");
@@ -1833,6 +1905,8 @@ async function main() {
   await leg("s33c", leadLapsedScene, "a licence lapsed for payment, ordinary and Entra: past the grant, at a day and in read-only, the lead's run-out certificate takes a desk off, drops an invitation and closes the door; an added invitation is refused (seat-lapsed while the team still works, team-lapsed read-only) and a handover is refused; once paid, a fresh certificate adds and opens the door again");
   await leg("s33d", newKeyCertScene, "a handover on a team holding a licence, ordinary and Entra, carrying the new key's current certificate of the team's licence is taken with no certificate for the old key; the new key's of another licence, or a third key's, is refused seat-lapsed");
   await leg("s31h", createFreedScene, "a repeat create by a lead the freed list names, on another licence's grant, a trial's later end or another licence's seats, ordinary and Entra, is refused bad-grant with the store and licence unchanged; a lead not freed, and one taken back by a certificate of its own issued since, are taken");
+  await leg("s31f", heirScene, "a lead the freed list names, ordinary and Entra: the heir's current certificate carried on its devices, invites, door, a grant or a create changes nothing; a handover to an heir the freed list holds back (its certificate issued since the lead's freeing but before its own), on a run-out certificate or another licence's is refused; to a live heir of the team's licence, its certificate issued even before the lead's freeing, it is taken, the heir opens, and the freed key leads nothing after");
+  await leg("s31g", runOutHandoverScene, "a lead not freed whose own certificate has run out, ordinary and Entra, the team working: its devices, invites, door and a handover of its own are refused, and so is a handover to a colleague the freed list names; its handover to a seated colleague on the colleague's current certificate is taken");
   /* No folder arm: a working team's lead writing its team file with a channel keeps no team file or move row, and a
      read-only team's lead moving it to a folder is refused team-lapsed, as every write there is. */
   async function folderGoneScene() {
@@ -2179,6 +2253,9 @@ async function main() {
     ["lead-seat-lapse", "s33c", leadLapsedScene, "a lapsed team's take-aways refuse the lead's run-out certificate"],
     ["lead-freed-hello", "s31b", freedLeadOrdinaryScene, "a freed lead's hello on an ordinary team asks no certificate"],
     ["create-freed", "s31h", createFreedScene, "a freed lead's repeat create moves its team to another licence"],
+    ["lead-heir", "s31f", heirScene, "a freed lead hands its team to nobody, a live heir included"],
+    ["heir-not-freed", "s31f", heirScene, "a freed lead hands its team to an heir the freed list names"],
+    ["lead-heir", "s31g", runOutHandoverScene, "a lead whose certificate ran out hands its team to no seated colleague"],
   ];
   for (const [tag, id, scene, what] of PLANTS) {
     const line = "p " + id + (typeof tag === "object" ? " planting " + tag.name + " in a copy" : " lifting plant:" + tag) + " turns " + id + " red (" + what + "), and the product file is never written";
