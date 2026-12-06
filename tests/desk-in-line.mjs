@@ -303,6 +303,9 @@ try {
       for (const which of ["settings", "library", "maintenance"]) {
         n++;
         await openScreen(p, which);
+        /* The Library opens on All sections, every section on one page, which fills the page to its foot; Catalog & data,
+           the page it opened on before, leaves the page's ground bare below its card. */
+        if (which === "library") { await p.evaluate(() => { const b = document.querySelector('#screenHost .sx-sec[data-lm="data"]'); if (b) b.click(); }); await sleep(300); }
         const spot = await p.evaluate(() => {
           const page = document.querySelector("#screenHost .sx-page"); if (!page) return null;
           const r = page.getBoundingClientRect(), S = 48;
