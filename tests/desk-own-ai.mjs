@@ -38,7 +38,7 @@ import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
-import { shellText, fileOf } from "./shell-code.cjs";
+import { shellText, shellFiles, shellJoin, fileOf } from "./shell-code.cjs";
 
 const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -317,8 +317,10 @@ try { shell(""); } catch (e) { loadError = (e && e.message) || String(e); }
       const c = S.deskAiConfig();
       if (!c || c.endpoint !== PLANTED) problems.push("deskAiConfig's Google address " + JSON.stringify(c && c.endpoint));
     }
+    /* The shell's code but desk-ai.cjs, the table's own file (tests/shell-code.cjs). */
+    const notTable = shellJoin(shellFiles(SRC).filter(([n]) => n !== "desk-ai.cjs"));
     for (const host of ["api.openai.com", "api.anthropic.com", "generativelanguage.googleapis.com"]) {
-      if (SRC.indexOf(host) > -1) problems.push("shell/main.js names " + host);
+      if (notTable.indexOf(host) > -1) problems.push("shell/main.js names " + host);
     }
   }
   check(!problems.length, "da6 the services' published addresses are one table, the adapter module's, and Settings and deskAiConfig read "

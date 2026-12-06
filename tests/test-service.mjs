@@ -205,9 +205,9 @@ try {
     .every(p => / red$/.test(p)), "ts4d each guard line put in another form turns its case red: ts-installed, ts-asar (reading the loose file), ts-take, door-packed");
 
   /* ---- ts5, the page is told, and the band is drawn only then ---------------------------------------------------------- */
-  const HOST = fileOf(MAIN, 'ipcMain.on("etiuda:host"');
-  const hostAt = HOST.indexOf('ipcMain.on("etiuda:host"'), hostEnd = HOST.indexOf("\n});", hostAt);
-  check(/\n    \.\.\.\(testServiceOn \? \{ testService: true \} : \{\}\), \/\* plant:ts-host \*\//.test(HOST.slice(hostAt, hostEnd))
+  const HOST_AT = fileOf(MAIN, 'ipcMain.on("etiuda:host"');
+  const hostAt = HOST_AT.indexOf('ipcMain.on("etiuda:host"'), hostEnd = HOST_AT.indexOf("\n});", hostAt);
+  check(/\n    \.\.\.\(testServiceOn \? \{ testService: true \} : \{\}\), \/\* plant:ts-host \*\//.test(HOST_AT.slice(hostAt, hostEnd))
     && /\n  testService: host\.testService === true,/.test(PRELOAD) && /\n  if\(h\.testService===true\) testServiceBand\(document\); \/\* plant:ts-band \*\//.test(HOST)
     && (MAIN.match(/testService: true/g) || []).length === 1,
     "ts5a the shell tells the engine's own page testService only in a test service build, the preload passes a boolean, and wireHost draws the band only on true");
