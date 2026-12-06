@@ -992,12 +992,12 @@ function createCore(deps) {
      list names has one act left, a handover (/lead) to another key holding a current certificate of the team's own licence that no freed
      name holds back (heirHolds); never devices, invites, door, a grant or a create, and once handed over its key leads nothing. Until the
      freeing reaches the relay, the departing lead keeps its calls while its certificate runs (7 days on a licence that follows Entra, 30 on
-     another), may hand the team to a seated colleague then or after it has run out, and past the team's grant only takes things away. */
+     another), may hand the team to a seated colleague then or after it has run out, and keeps the allowances below. */
   /* THE LEAD'S CERTIFICATE. On a team that holds a licence, each signed call that changes the team (devices, invites, door, a handover)
-     carries `seat`, a current certificate for the lead's key of that licence, so a lead's control ends with its seat. Past the team's grant
-     (a licence lapsed for payment), a take-away (`takeAway`: a list that only removes, a call that only drops, the door closed) takes one
-     that has run out, so the lapse lets the lead go as before; any other call past it is told the lapse where the lapse refuses it, and the
-     seat otherwise. A handover may carry the certificate of the key it moves to (`toPub`) in place of the old key's (heirHolds), for a
+     carries `seat`, a current certificate for the lead's key of that licence, so a lead's control ends with its seat. Two allowances take
+     one that has run out: past the team's grant, a take-away (`takeAway`: a list that only removes, a call that only drops, the door
+     closed); and while a paid team works past its paid end, any call but a handover, on a certificate that ran to that end (leadPastPaid).
+     Any other call is told the lapse where the lapse refuses it, and the seat otherwise. A handover may carry the certificate of the key it moves to (`toPub`) in place of the old key's (heirHolds), for a
      person who has just changed keys or a colleague taking the team over. On a team holding no licence only a named key is asked, and
      nothing clears it (freedBefore). A store's lead is never asked. */
   function leadSeat(team, seat, takeAway, toPub) {
@@ -1009,8 +1009,10 @@ function createCore(deps) {
     if (!asked) return null;
     let runOut = false;
     runOut = takeAway === true && now >= team.until; /* plant:lead-seat-lapse */
+    let pastPaid = false;
+    pastPaid = toPub === undefined && !named && leadPastPaid(seat, pub); /* plant:lead-past-paid */
     let own = true;
-    own = lic !== null && is(HEX64, pub) && certWhy(seat, pub, [lic], now, roots, revokedNow(), runOut) === null; /* plant:lead-freed-cert */
+    own = lic !== null && is(HEX64, pub) && certWhy(seat, pub, [lic], now, roots, revokedNow(), runOut || pastPaid) === null; /* plant:lead-freed-cert */
     if (own && !freedBefore(seat, pub)) return null;
     let heir = true;
     heir = toPub !== undefined && heirHolds(seat, toPub); /* plant:lead-heir */
@@ -1025,6 +1027,18 @@ function createCore(deps) {
     let free = true;
     free = !freedBefore(seat, toPub); /* plant:heir-not-freed */
     return free;
+  }
+  /* Whether `cert` is the lead's last certificate of the team's licence, run out with a paid team's paid end while the team still works:
+     it ran to that end, so its holder kept the seat as long as the licence ran. The lead of a team in that working time is taken as before
+     the certificate rule; one whose certificate ended earlier, and one the freed list names, are not. */
+  function leadPastPaid(cert, pub) {
+    const team = store.get("team"), lic = teamLicence(), now = clock();
+    if (!team || lic === null || !plain(cert) || !Number.isSafeInteger(cert.until) || now < cert.until) return false;
+    const p = paidEnd(team);
+    let ranOn = false;
+    ranOn = p !== null && cert.until >= p; /* plant:lead-ran-to-paid */
+    if (!ranOn || lapseOf(team, now).state !== "working") return false;
+    return certWhy(cert, pub, [lic], now, roots, revokedNow(), true) === null && !freedBefore(cert, pub);
   }
   /* Whether the team's lead is one the freed list names and no certificate of its own, issued since, takes back: such a lead posts no
      grant and no create (renew, create). */
@@ -1775,6 +1789,8 @@ function createCore(deps) {
       let leadAsked = freedBefore(undefined, b.pub);
       leadAsked = leadAsked || teamLicence() !== null; /* plant:lead-licence-hello */
       if (!plain(store.get("seats")) && leadAsked) seat = ordinaryLapse() || anySeat(b.seat, b.pub, teamLicence()); /* plant:lead-freed-hello */
+      /* A paid team working past its paid end opens its lead's session on the certificate that ran to that end, to the working end. */
+      if (!seat.ok && !plain(store.get("seats")) && leadPastPaid(b.seat, b.pub)) seat = { ok: true, note: null, end: paidEnd(team) + WORK_AFTER_MS }; /* plant:lead-hello-past-paid */
       if (!seat.ok) return seat;
       return issue(b.challenge, seated({ key: b.key, inv: null }, seat), seat.note);
     }
