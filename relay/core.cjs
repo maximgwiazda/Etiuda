@@ -1034,15 +1034,16 @@ function createCore(deps) {
     return told || no("seat-lapsed");
   }
   /* Whether `seat` is a current lead seat's certificate of the team's licence for `toPub`, the key a handover moves the lead to, another
-     than the lead's own, that no freed name holds back, and, where the outgoing lead's key is named freed, of another person than the one
-     the lead last proved (keepLeadPerson). A lead not freed may move to its own person's new key (a new computer, a reinstall). */
+     than the lead's own, that no freed name holds back, and, where the outgoing lead's key is named freed before the heir's certificate was
+     issued, of another person than the one the lead last proved (keepLeadPerson). A lead not freed, or whose key the service freed while
+     the person kept the seat (the device cap, a key moved), may move to its own person's new key. A freed name is a key's, not a person's. */
   function heirHolds(seat, toPub) {
     const lic = teamLicence(), team = store.get("team");
     if ((team && toPub === team.lead.pub) || lic === null || !is(HEX64, toPub) || certWhy(seat, toPub, [lic], clock(), roots, revokedNow(), false) !== null) return false;
     if (!leadMarked(seat)) return false; /* plant:heir-lead-marked */
     const kept = store.get("leadPerson");
     let outFreed = !!team;
-    outFreed = !!team && freedBefore(undefined, team.lead.pub); /* plant:heir-person-freed-only */
+    outFreed = !!team && freedBefore(seat, team.lead.pub); /* plant:heir-person-freed-only */
     if (outFreed && plain(kept) && kept.pub === team.lead.pub && kept.licence === seat.licence && kept.person === seat.person) return false; /* plant:heir-other-person */
     let free = true;
     free = !freedBefore(seat, toPub); /* plant:heir-not-freed */
