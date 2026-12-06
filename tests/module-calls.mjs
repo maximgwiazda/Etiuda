@@ -218,6 +218,18 @@ const eq = (got, want) => got === want ? true
       "Zachary|Rosemary|Ellery|Gracy|Leoni|Inés|Nel|Kosti|Kosti|Coco"));
   check("polish.js", "genitive declines men's names in -co like -ko",
     () => eq(["Marco", "Paco", "Franco", "Rocco"].map(P.plGenitive).join("|"), "Marca|Paca|Franca|Rocca"));
+  check("polish.js", "genitive -ia: the listed exceptions (Kostia, Mitia, Petia, Kostya, Anastasia)",
+    () => eq(["Kostia", "Mitia", "Petia", "Kostya", "Anastasia"].map(P.plGenitive).join("|"), "Kosti|Miti|Peti|Kosti|Anastasii"));
+  check("polish.js", "genitive -ia: -sia, -zia, -dzia take -i",
+    () => eq(["Kasia", "Marysia", "Zuzia", "Madzia"].map(P.plGenitive).join("|"), "Kasi|Marysi|Zuzi|Madzi"));
+  check("polish.js", "genitive -ia: -nia takes -i in a two-syllable name and -ii in a longer one",
+    () => eq(["Ania", "Hania", "Sonia", "Sonya", "Kinia", "Ksenia", "Stefania", "Melania", "Antonia", "Eugenia"].map(P.plGenitive).join("|"),
+      "Ani|Hani|Soni|Soni|Kini|Kseni|Stefanii|Melanii|Antonii|Eugenii"));
+  check("polish.js", "genitive -ia: -cia takes -i after a consonant and -ii after a vowel",
+    () => eq(["Ewcia", "Lucia", "Alicia", "Patricia", "Felicia"].map(P.plGenitive).join("|"), "Ewci|Lucii|Alicii|Patricii|Felicii"));
+  check("polish.js", "genitive -ia: -tia and every other consonant take -ii",
+    () => eq(["Tia", "Natia", "Letitia", "Maria", "Julia", "Olivia", "Nadia", "Lidia", "Mia", "Pia"].map(P.plGenitive).join("|"),
+      "Tii|Natii|Letitii|Marii|Julii|Olivii|Nadii|Lidii|Mii|Pii"));
 }
 
 /* ------------------------------------------------------------------ greeting.js

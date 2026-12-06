@@ -59,6 +59,8 @@ const PL_GEN_PAIRS = [
 "Maurycy:Maurycego Wincenty:Wincentego Hilary:Hilarego Alojzy:Alojzego Ambroży:Ambrożego Dionizy:Dionizego",
 "Jeremi:Jeremiego Marceli:Marcelego Walenty:Walentego",
 "Aleksy:Aleksego Bazyli:Bazylego Bonifacy:Bonifacego Eustachy:Eustachego Horacy:Horacego Konstanty:Konstantego Pankracy:Pankracego Atanazy:Atanazego Walery:Walerego Makary:Makarego Gerwazy:Gerwazego",
+// Names the -ia rule would decline the other way.
+"Kostia:Kosti Kostya:Kosti Mitia:Miti Petia:Peti Anastasia:Anastasii",
 // Male -io diminutives (listed here so foreign -io names stay untouched).
 "Henio:Henia Józio:Józia Kazio:Kazia Stasio:Stasia Zbysio:Zbysia Rysio:Rysia Zdzisio:Zdzisia Edzio:Edzia Franio:Frania Władzio:Władzia Tadzio:Tadzia Grzesio:Grzesia Jasio:Jasia Lesio:Lesia Gucio:Gucia",
 // Female consonant-ending names (invariant in Polish; kept out of the masculine -a rule).
@@ -126,6 +128,21 @@ function plVocative(name){
 // ---- Polish genitive for first names: shares exempt titles and -ek softening with plVocative,
 // handles -sia/-zia/-cia/-dzia, non-diminutive -ia, -ja, -ka/-ga/-la, general -a, and the same
 // consonant set as plVocative (softening final -ś/-ć/-ń/-ź); unsafe endings stay as typed.
+/* A consonant + -ia or -ya. Plain -i after -s, -z, -dz (Kasia, Zuzia, Madzia), after -n in a
+   name of two syllables (Ania, Sonia) and after -c that follows a consonant (Ewcia); -ii
+   everywhere else (Maria, Olivia, Tia, Stefania, Lucia, Letitia). The few names that break
+   this are in the table. */
+function genitiveIa(n){
+  if(!/[^aąeęioóuy](?:ia|ya)$/i.test(n) || (/ya$/i.test(n) && n.length<4)) return null;
+  const l=n.toLowerCase(), one=n.slice(0,-2)+"i", two=n.slice(0,-2)+"ii";
+  if(/(?:s|z)(?:ia|ya)$/.test(l)) return one;
+  if(/n(?:ia|ya)$/.test(l)){
+    const syllables=(l.replace(/i(?=[aąeęioóuy])/g,"j").match(/[aąeęioóuy]+/g)||[]).length;
+    return syllables<=2 ? one : two;
+  }
+  if(/c(?:ia|ya)$/.test(l)) return /[^aąeęioóuy]/.test(l.slice(-4,-3)||"a") ? one : two;
+  return two;
+}
 function plGenitive(name){
   const n=String(name||"").trim();
   if(!n) return n;
@@ -135,13 +152,11 @@ function plGenitive(name){
 
   if(/ek$/i.test(n) && n.length>3) return softEkStem(n)+"ka";
 
-  if(/(sia|zia|cia|dzia)$/i.test(n)) return n.slice(0,-1);
-  if(/(r|l|d|w|f|b|p|m)ia$/i.test(n)) return n.slice(0,-1)+"i";
+  const ia=genitiveIa(n);
+  if(ia) return ia;
   if(/[aąeęioóuy]ja$/i.test(n)) return n.slice(0,-2)+"i";
   if(/ja$/i.test(n) && n.length>3) return n.slice(0,-1)+"i";
   if(n.length>2 && /[kgl]a$/i.test(n)) return n.slice(0,-1)+"i";
-  // Consonant + -ia or -ya (Kostia, Kostya) takes -i; -ria, -lia and the like are caught earlier.
-  if(n.length>3 && /[^aąeęioóuy][iy]a$/i.test(n)) return /ia$/i.test(n) ? n.slice(0,-1) : n.slice(0,-2)+"i";
   if(/ea$/i.test(n) && n.length>3) return n.slice(0,-1)+"i";
   if(/uca$/i.test(n)) return n;                              // Luca: a man's name, not Lucy
   if(n.length>2 && /a$/i.test(n)) return n.slice(0,-1)+"y";
