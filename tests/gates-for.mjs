@@ -13,13 +13,13 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const TOOL = path.join(ROOT, "tools", "gates-for.mjs");
-const EXPECTED = 39;  /* 23, +2 main's desk-trust ceiling and subject paths (gf24, gf25), +6 relay-channel-split (gf26 to gf31), +1 a fail-closed plan keeps the mapped legs (gf32), +1 and runs no packaging tool (gf33), +4 a change to what the page is built from names its readers (gf34 to gf37), +2 a producer script's step is no gate (gf38, gf39) */
+const EXPECTED = 52;  /* +13 the disk cache (gfc1 to gfc13); 23, +2 main's desk-trust ceiling and subject paths (gf24, gf25), +6 relay-channel-split (gf26 to gf31), +1 a fail-closed plan keeps the mapped legs (gf32), +1 and runs no packaging tool (gf33), +4 a change to what the page is built from names its readers (gf34 to gf37), +2 a producer script's step is no gate (gf38, gf39) */
 
 /* GIT-ENV: git must use the throwaway tree, never a GIT_DIR the caller exported. */
 function gitEnv() {
@@ -38,6 +38,18 @@ function check(cond, line) {
   asserted++;
   if (cond) process.stdout.write("  ok   " + line + "\n");
   else { failed++; process.stdout.write("  FAIL " + line + "\n"); }
+}
+
+/* CACHE-HOME: the labs' runs keep their gates-for cache in a throwaway folder, never in the caller's ETIUDA_RUNS. */
+const cacheHome = fs.mkdtempSync(path.join(os.tmpdir(), "gates-for-cache-"));
+function labEnv(extra) {
+  return { ...process.env, ETIUDA_RUNS: cacheHome, ...(extra || {}) };
+}
+async function inLabCache(fn) {
+  const had = process.env.ETIUDA_RUNS;
+  process.env.ETIUDA_RUNS = cacheHome;
+  try { return await fn(); }
+  finally { if (had === undefined) delete process.env.ETIUDA_RUNS; else process.env.ETIUDA_RUNS = had; }
 }
 
 function write(rel, text) {
@@ -142,7 +154,7 @@ try {
   git(["add", "--", "package.json", "data", "src", "lib", "tests", "ui", "shell", "tools", "engine"], lab);
 
   const ask = (file) => {
-    const res = spawnSync(process.execPath, ["tools/gates-for.mjs", file], { cwd: lab, encoding: "utf8" });
+    const res = spawnSync(process.execPath, ["tools/gates-for.mjs", file], { cwd: lab, encoding: "utf8", env: labEnv() });
     const out = String(res.stdout || "") + String(res.stderr || "");
     const line = (out.trim().split(/\r?\n/).pop() || "");
     let json = null;
@@ -215,7 +227,7 @@ try {
   const decoy = fs.mkdtempSync(path.join(os.tmpdir(), "gates-for-decoy-"));
   try {
     git(["init", "-q"], decoy);
-    const env = { ...process.env, GIT_DIR: decoy };
+    const env = labEnv({ GIT_DIR: decoy });
     delete env.GIT_INDEX_FILE;
     delete env.GIT_WORK_TREE;
     const res = spawnSync(process.execPath, ["tools/gates-for.mjs", "ui/pane.js"], { cwd: lab, encoding: "utf8", env });
@@ -277,7 +289,7 @@ try {
     fs.copyFileSync(TOOL, path.join(lab2, "tools", "gates-for.mjs"));
     git(["init", "-q"], lab2);
     git(["add", "--", "package.json", "shell", "src", "ui", "tests", "tools"], lab2);
-    const res = spawnSync(process.execPath, ["tools/gates-for.mjs", "src/" + "only-lazy.mjs"], { cwd: lab2, encoding: "utf8" });
+    const res = spawnSync(process.execPath, ["tools/gates-for.mjs", "src/" + "only-lazy.mjs"], { cwd: lab2, encoding: "utf8", env: labEnv() });
     const line = (String(res.stdout || "").trim().split(/\r?\n/).pop() || "");
     let json = null;
     try { json = JSON.parse(line); } catch (e) { json = null; }
@@ -540,7 +552,7 @@ try {
       git(["init", "-q"], lab3);
       git(["add", "--", "package.json", "src", "engine", "tools", "tests"], lab3);
       const named = () => {
-        const res = spawnSync(process.execPath, ["tools/gates-for.mjs", "src/x.js"], { cwd: lab3, encoding: "utf8" });
+        const res = spawnSync(process.execPath, ["tools/gates-for.mjs", "src/x.js"], { cwd: lab3, encoding: "utf8", env: labEnv() });
         let json = null;
         try { json = JSON.parse((String(res.stdout || "").trim().split(/\r?\n/).pop() || "")); } catch (e) { json = null; }
         const row = (json && json.gates || []).find(g => g.gate === "tests/read-page.mjs");
@@ -562,7 +574,7 @@ try {
       const grText = fs.readFileSync(grLab, "utf8");
       const planOf = async file => {
         const mod = await import(pathToFileURL(file).href + "?" + Date.now());
-        const plan = await mod.planAreaRun(lab3, ["src/x.js"], labPkg);
+        const plan = await inLabCache(() => mod.planAreaRun(lab3, ["src/x.js"], labPkg));
         return (plan.steps || []).map(s => String(s.file || "").replace(/\\/g, "/"));
       };
       const steps = await planOf(grLab);
@@ -594,7 +606,7 @@ try {
       git(["init", "-q"], lab4);
       git(["add", "--", "package.json", "src", "tools", "tests"], lab4);
       const gatesOf = () => {
-        const res = spawnSync(process.execPath, ["tools/gates-for.mjs", "src/x.js"], { cwd: lab4, encoding: "utf8" });
+        const res = spawnSync(process.execPath, ["tools/gates-for.mjs", "src/x.js"], { cwd: lab4, encoding: "utf8", env: labEnv() });
         let json = null;
         try { json = JSON.parse((String(res.stdout || "").trim().split(/\r?\n/).pop() || "")); } catch (e) { json = null; }
         return { status: res.status, gates: (json && json.gates || []).map(g => g.gate).sort() };
@@ -616,11 +628,158 @@ try {
     }
   }
 
+  /* THE DISK CACHE: a second run reuses each file's analysis, and after every change the analysis depends on, the answer
+     with the cache equals the answer with ETIUDA_GATES_FOR_CACHE=off. The lab's cache lives outside its tree, because a
+     file inside it would join the tracked list. */
+  {
+    const cl = fs.mkdtempSync(path.join(os.tmpdir(), "gates-for-cache-lab-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "gates-for-cache-home-"));
+    const quiet = fs.mkdtempSync(path.join(os.tmpdir(), "gates-for-cache-off-"));
+    const put = (rel, text) => {
+      const at = path.join(cl, rel);
+      fs.mkdirSync(path.dirname(at), { recursive: true });
+      fs.writeFileSync(at, text);
+    };
+    const head = [
+      "import fs from \"node:fs\";",
+      "import path from \"node:path\";",
+      "import { fileURLToPath } from \"node:url\";",
+      "const HERE = path.dirname(fileURLToPath(import.meta.url));",
+      "const ROOT = path.resolve(HERE, \"..\");",
+    ];
+    const DUMP = [
+      "import { pathToFileURL } from \"node:url\";",
+      "const gf = await import(pathToFileURL(process.argv[1]).href);",
+      "const t = gf.analyzeTree(process.argv[2]);",
+      "const answer = t.gates.map(g => [g.rel, g.kind, g.vias, g.command, [...g.files], [...g.dirs], [...g.refer].map(([k, v]) => [k, [...v]])]);",
+      "process.stdout.write(JSON.stringify({ answer, stats: gf.gatesForCacheStats ? gf.gatesForCacheStats() : null }));",
+    ].join("\n");
+    const dumpArgs = () => ["--input-type=module", "-e", DUMP, path.join(cl, "tools", "gates-for.mjs"), cl];
+    const parse = (code, stdout, stderr) => {
+      let out = null;
+      try { out = JSON.parse(String(stdout || "")); } catch (e) { out = null; }
+      return { code, answer: out ? JSON.stringify(out.answer) : null, stats: out && out.stats || {}, err: String(stderr || "").slice(0, 300) };
+    };
+    const run = (extra) => {
+      const res = spawnSync(process.execPath, dumpArgs(), { cwd: cl, encoding: "utf8", env: { ...labEnv(), ETIUDA_RUNS: home, ...(extra || {}) } });
+      return parse(res.status, res.stdout, res.stderr);
+    };
+    const runLater = () => new Promise(resolve => {
+      const child = spawn(process.execPath, dumpArgs(), { cwd: cl, env: { ...labEnv(), ETIUDA_RUNS: home } });
+      let stdout = "", stderr = "";
+      child.stdout.on("data", b => { stdout += b; });
+      child.stderr.on("data", b => { stderr += b; });
+      child.on("close", code => resolve(parse(code, stdout, stderr)));
+    });
+    let last = null;
+    const pair = () => {
+      const on = run();
+      const off = run({ ETIUDA_GATES_FOR_CACHE: "off", ETIUDA_RUNS: quiet });
+      const same = on.code === 0 && off.code === 0 && on.answer !== null && on.answer === off.answer;
+      const moved = last !== null && off.answer !== last;
+      last = off.answer;
+      return { on, off, same, moved, s: on.stats };
+    };
+    const tell = p => JSON.stringify({ same: p.same, moved: p.moved, hits: p.s.hits, misses: p.s.misses })
+      + (p.same ? "" : " on " + p.on.code + " " + p.on.err + " off " + p.off.code + " " + p.off.err);
+    const parses = file => { try { JSON.parse(fs.readFileSync(file, "utf8")); return true; } catch (e) { return false; } };
+    try {
+      put("package.json", JSON.stringify({ scripts: {
+        test: "node tests/fold.mjs && node tests/probe.mjs && node tests/late.mjs && node tests/plain.mjs",
+      } }, null, 2) + "\n");
+      put(".gitignore", "lib/pick.mjs\ndata/late.txt\n");
+      put("lib/names.mjs", "export const NAME = \"alpha\";\n");
+      put("lib/pick.js", "module.exports = 1;\n");
+      for (const f of ["alpha", "beta", "plain.txt", "other.txt", "late.txt", "extra.txt"]) put("data/" + f, f + "\n");
+      put("tests/fold.mjs", head.concat(["import { NAME } from \"../lib/names.mjs\";",
+        "process.exit(fs.readFileSync(path.join(ROOT, \"data\", NAME), \"utf8\") ? 0 : 1);", ""]).join("\n"));
+      put("tests/probe.mjs", "import \"../lib/pick\";\n");
+      put("tests/late.mjs", head.concat(["process.exit(fs.readFileSync(path.join(ROOT, \"data\", \"late.txt\"), \"utf8\") ? 0 : 1);", ""]).join("\n"));
+      const plainText = head.concat(["process.exit(fs.readFileSync(path.join(ROOT, \"data\", \"plain.txt\"), \"utf8\") ? 0 : 1);", ""]).join("\n");
+      put("tests/plain.mjs", plainText);
+      fs.mkdirSync(path.join(cl, "tools"), { recursive: true });
+      fs.copyFileSync(TOOL, path.join(cl, "tools", "gates-for.mjs"));
+      git(["init", "-q"], cl);
+      git(["add", "--", ".gitignore", "package.json", "lib", "data", "tests", "tools"], cl);
+
+      const cold = pair();
+      check(cold.same && cold.s.misses > 0 && cold.s.hits === 0 && !!cold.s.file && fs.existsSync(cold.s.file) && parses(cold.s.file),
+        "gfc1 a cold run analyses every file, writes one cache file and answers as the run with the cache off: " + tell(cold));
+      const warm = pair();
+      check(warm.same && warm.s.misses === 0 && warm.s.hits === cold.s.misses && warm.s.kindMisses === 0,
+        "gfc2 a second run on an unchanged tree takes every analysis and window kind from the cache, and answers the same: " + tell(warm));
+
+      put("tests/plain.mjs", plainText.replace("plain.txt", "other.txt"));
+      const gate = pair();
+      check(gate.same && gate.moved && gate.s.misses >= 1 && gate.s.hits >= 1,
+        "gfc3 after a gate file is edited, that file is analysed again, the rest come from the cache, and the answer is the uncached one: " + tell(gate));
+
+      put("lib/names.mjs", "export const NAME = \"beta\";\n");
+      const fold = pair();
+      check(fold.same && fold.moved,
+        "gfc4 after the module whose exported string a gate folds is edited, the gate's answer follows it: " + tell(fold));
+
+      put("lib/pick.mjs", "export default 2;\n");
+      const appear = pair();
+      check(appear.same && appear.moved,
+        "gfc5 after an ignored file a gate's import probes appears, the answer is the uncached one: " + tell(appear));
+      fs.rmSync(path.join(cl, "lib", "pick.mjs"));
+      const vanish = pair();
+      check(vanish.same && vanish.moved,
+        "gfc6 after it disappears again, the answer is the uncached one: " + tell(vanish));
+
+      git(["add", "-f", "--", "data/late.txt"], cl);
+      const added = pair();
+      check(added.same && added.moved,
+        "gfc7 after a file a gate reads is added to git, the answer is the uncached one: " + tell(added));
+      git(["rm", "-q", "--cached", "--", "data/late.txt"], cl);
+      const removed = pair();
+      check(removed.same && removed.moved,
+        "gfc8 after it is removed from git, the answer is the uncached one: " + tell(removed));
+
+      const labTool = path.join(cl, "tools", "gates-for.mjs");
+      const toolText = fs.readFileSync(labTool, "utf8");
+      const toolEdited = toolText.replace(/\n  return \{\s*loads: \[\.\.\.loads\]/, m => "\n  if (tracked.has(\"data/extra.txt\")) reads.add(\"data/extra.txt\");" + m);
+      fs.writeFileSync(labTool, toolEdited);
+      const self = pair();
+      check(toolEdited !== toolText && self.same && self.moved && self.s.hits === 0,
+        "gfc9 after gates-for.mjs itself changes, nothing comes from the cache and the answer is the uncached one: " + tell(self));
+
+      fs.writeFileSync(cold.s.file, "{\"v\":1,\"files\":{not json");
+      const corrupt = pair();
+      check(corrupt.same && corrupt.s.hits === 0 && corrupt.s.misses > 0 && parses(cold.s.file),
+        "gfc10 a corrupt cache file fails nothing, is ignored and is written again whole: " + tell(corrupt));
+      const whole = fs.readFileSync(cold.s.file, "utf8");
+      fs.writeFileSync(cold.s.file, whole.slice(0, Math.floor(whole.length / 2)));
+      const half = pair();
+      check(half.same && half.s.hits === 0 && parses(cold.s.file) && run().s.misses === 0,
+        "gfc11 a half-written cache file is ignored and rewritten, and the next run takes everything from it: " + tell(half));
+
+      fs.writeFileSync(cold.s.file, "");
+      const racers = await Promise.all([runLater(), runLater()]);
+      const after = run();
+      const offNow = run({ ETIUDA_GATES_FOR_CACHE: "off", ETIUDA_RUNS: quiet });
+      const raceOk = racers.every(r => r.code === 0 && r.answer === offNow.answer) && parses(cold.s.file)
+        && after.answer === offNow.answer && after.stats.misses === 0;
+      check(raceOk && fs.readdirSync(home).every(f => !f.endsWith(".tmp")),
+        "gfc12 two runs at once both answer as the uncached run, leave one whole cache file and no temporary file, and the next run takes everything from it: "
+        + JSON.stringify({ codes: racers.map(r => r.code), next: after.stats.misses, files: fs.readdirSync(home) }));
+
+      check(fs.readdirSync(quiet).length === 0 && offNow.stats.hits === 0 && offNow.stats.misses === 0,
+        "gfc13 ETIUDA_GATES_FOR_CACHE=off writes no cache file and takes nothing from one: " + JSON.stringify({ files: fs.readdirSync(quiet), stats: offNow.stats }));
+    } finally {
+      for (const dir of [cl, home, quiet]) {
+        try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { /* the cache lab's own directories */ }
+      }
+    }
+  }
+
   check(asserted === EXPECTED - 1, "gf8 every leg ran: " + (asserted + 1) + " of " + EXPECTED);
 } catch (e) {
   check(false, "gf the plant did not run: " + (e && e.stack || e));
 } finally {
   try { fs.rmSync(lab, { recursive: true, force: true }); } catch (e) { /* the plant's own directory */ }
+  try { fs.rmSync(cacheHome, { recursive: true, force: true }); } catch (e) { /* the labs' cache folder */ }
 }
 
 process.stdout.write("#counts checks=" + asserted + " failed=" + failed + " expected=" + EXPECTED + "\n");

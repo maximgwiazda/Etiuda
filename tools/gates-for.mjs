@@ -17,8 +17,14 @@
  *
  * A file a bash script sources is not followed.
  * A gate's window kind is read from its own source only.
+ *
+ * Each file's analysis is kept on disk, one JSON file per tree under ETIUDA_RUNS or else the system's
+ * temporary folder, and reused while the file, every file its analysis read or probed, the tracked
+ * list and this tool's own bytes are unchanged. ETIUDA_GATES_FOR_CACHE=off turns it off.
  */
+import crypto from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -421,6 +427,49 @@ function fileUrlToPath(u) {
   return p;
 }
 
+/* DEP-RECORD: while a file is analysed, every read of a file and every existence or kind probe is
+ * noted with what it saw, into every active recorder. A stored analysis is reused only while each
+ * noted path still looks the same, so a read or a probe made here goes through readDep or probeDep. */
+const recorders = [];
+
+function textSig(text) {
+  return "h:" + crypto.createHash("sha1").update(text).digest("hex");
+}
+
+function kindOf(p) {
+  try {
+    const st = fs.statSync(p, { throwIfNoEntry: false });
+    if (!st) return "missing";
+    return st.isFile() ? "file" : st.isDirectory() ? "dir" : "other";
+  } catch (e) { return "missing"; }
+}
+
+function noteDep(key, sig) {
+  for (const r of recorders) {
+    const had = r.get(key);
+    if (had === undefined) r.set(key, sig);
+    else if (had !== sig) r.set(key, null);
+  }
+}
+
+function readDep(p) {
+  const key = "r|" + path.resolve(p);
+  let text;
+  try { text = fs.readFileSync(p, "utf8"); }
+  catch (e) {
+    if (recorders.length) noteDep(key, "x:" + kindOf(p));
+    throw e;
+  }
+  if (recorders.length) noteDep(key, textSig(text));
+  return text;
+}
+
+function probeDep(p) {
+  const kind = kindOf(p);
+  if (recorders.length && typeof p === "string") noteDep("p|" + path.resolve(p), kind);
+  return kind;
+}
+
 /* TRACKED-MISSING: set by analyzeTree. A path in this set counts when the file is gone. */
 let knownNow = new Set();
 let knownRoot = null;
@@ -433,7 +482,7 @@ function knownFile(p) {
 
 function resolveExisting(abs) {
   const tryOne = p => {
-    try { if (fs.existsSync(p) && fs.statSync(p).isFile()) return p; } catch (e) { /* skip */ }
+    if (probeDep(p) === "file") return p;
     if (knownFile(p)) return p;
     return null;
   };
@@ -447,7 +496,7 @@ function resolveExisting(abs) {
     const hit = tryOne(abs + e);
     if (hit) return hit;
   }
-  try { if (fs.existsSync(abs) && fs.statSync(abs).isDirectory()) return abs; } catch (e) { /* skip */ }
+  if (probeDep(abs) === "dir") return abs;
   if (knownRoot) {
     const rel = relOf(knownRoot, abs);
     if (rel) {
@@ -456,6 +505,13 @@ function resolveExisting(abs) {
     }
   }
   return null;
+}
+
+/* OUTSIDE-ROOT: every name built from a path outside the tree is outside it too, so resolveSpec
+ * refuses it before probing. A probe of a share or a missing drive can stall for seconds. */
+function outsideRoot(root, abs) {
+  const rel = path.relative(root, path.resolve(abs));
+  return rel === ".." || rel.startsWith(".." + path.sep) || path.isAbsolute(rel);
 }
 
 function resolveSpec(fromFile, spec, root) {
@@ -468,9 +524,10 @@ function resolveSpec(fromFile, spec, root) {
   else if (spec.startsWith(".")) abs = path.resolve(path.dirname(fromFile), spec);
   else {
     const under = path.resolve(root, spec);
-    if (resolveExisting(under)) abs = under;
+    if (!outsideRoot(root, under) && resolveExisting(under)) abs = under;
     else return null;
   }
+  if (typeof abs !== "string" || outsideRoot(root, abs)) return null;
   const hit = resolveExisting(abs);
   if (!hit) return null;
   if (!relOf(root, hit)) return null;
@@ -632,15 +689,56 @@ function applyFn(name, args, env, fileAbs) {
   return undefined;
 }
 
+/* FOLD-ORDER: a module's env is the same whichever file reached it first. The stack holds only the modules
+ * above this one; an env folded while one of them was cut short is not kept, and a kept env is reused only
+ * where no module its fold entered is on the stack, replaying the reads and probes it made. */
 const envCache = new Map();
+const envMeta = new Map();
+const foldFrames = [];
+
+function foldCut(dep, stack) {
+  const frame = foldFrames[foldFrames.length - 1];
+  if (!frame) return;
+  frame.minCut = Math.min(frame.minCut, stack.get(dep));
+  frame.reach.add(dep);
+}
 
 function foldEnv(masked, strings, fileAbs, root, stack) {
   const key = path.resolve(fileAbs);
-  if (envCache.has(key)) return envCache.get(key);
+  stack = stack || new Map();
+  const parent = foldFrames[foldFrames.length - 1];
+  const meta = envMeta.get(key);
+  if (meta && !meta.reach.some(r => stack.has(r))) {
+    for (const [k, sig] of meta.deps) noteDep(k, sig);
+    if (parent) for (const r of meta.reach) parent.reach.add(r);
+    return envCache.get(key);
+  }
+  const depth = stack.size;
+  const frame = { depth, minCut: Infinity, reach: new Set([key]) };
+  const rec = new Map();
+  stack.set(key, depth);
+  foldFrames.push(frame);
+  recorders.push(rec);
+  let env;
+  try { env = foldEnvOnce(masked, strings, fileAbs, root, stack); }
+  finally {
+    recorders.pop();
+    foldFrames.pop();
+    stack.delete(key);
+  }
+  if (parent) {
+    parent.minCut = Math.min(parent.minCut, frame.minCut);
+    for (const r of frame.reach) parent.reach.add(r);
+  }
+  if (frame.minCut >= depth) {
+    envCache.set(key, env);
+    envMeta.set(key, { reach: [...frame.reach], deps: [...rec] });
+  }
+  return env;
+}
+
+function foldEnvOnce(masked, strings, fileAbs, root, stack) {
   const env = new Map();
-  envCache.set(key, env);
-  stack = stack || new Set();
-  stack.add(key);
   env.set("__dirname", path.dirname(fileAbs));
   env.set("__filename", fileAbs);
   const pathFns = new Set();
@@ -724,9 +822,9 @@ function foldEnv(masked, strings, fileAbs, root, stack) {
     const hit = resolveSpec(fileAbs, spec, root);
     if (!hit || !isJs(hit)) continue;
     const dep = path.resolve(hit);
-    if (stack.has(dep)) continue;
+    if (stack.has(dep)) { foldCut(dep, stack); continue; }
     let text2;
-    try { text2 = fs.readFileSync(dep, "utf8"); } catch (e) { continue; }
+    try { text2 = readDep(dep); } catch (e) { continue; }
     const lexed = lex(text2);
     const their = foldEnv(lexed.masked, lexed.strings, dep, root, stack);
     for (const part of im[1].split(",")) {
@@ -794,9 +892,9 @@ function foldEnv(masked, strings, fileAbs, root, stack) {
 function cjsStringExports(abs, root, stack) {
   const dep = path.resolve(abs);
   const out = new Map();
-  if (stack.has(dep)) return out;
+  if (stack.has(dep)) { foldCut(dep, stack); return out; }
   let text;
-  try { text = fs.readFileSync(dep, "utf8"); } catch (e) { return out; }
+  try { text = readDep(dep); } catch (e) { return out; }
   const lexed = lex(text);
   const their = foldEnv(lexed.masked, lexed.strings, dep, root, stack);
   const take = (key, expr) => {
@@ -839,7 +937,114 @@ function isJs(abs) {
 }
 
 const analyzeCache = new Map();
+const analyzeDeps = new WeakMap();
 const trackedKeyCache = new WeakMap();
+
+/* DISK-CACHE: one entry per analysed file holds what its analysis read or probed, each with what it
+ * saw, and the result. The whole file counts only for the same root, tracked list and tool bytes.
+ * A file that cannot be read or parsed is ignored and rewritten, by a temporary file and a rename. */
+const DISK_VERSION = 1;
+let disk = null;
+const diskStats = { hits: 0, misses: 0, kindHits: 0, kindMisses: 0, file: "", loaded: false };
+
+export function gatesForCacheStats() {
+  return { ...diskStats };
+}
+
+function diskOpen(root, tracked) {
+  if (process.env.ETIUDA_GATES_FOR_CACHE === "off") return null;
+  let self;
+  try { self = textSig(fs.readFileSync(SELF, "utf8")); } catch (e) { return null; }
+  const rootAbs = path.resolve(root);
+  const trackedSig = textSig([...tracked].sort().join("\0"));
+  const base = process.env.ETIUDA_RUNS || os.tmpdir();
+  const name = "gates-for-cache-" + crypto.createHash("sha1").update(rootAbs).digest("hex").slice(0, 16) + ".json";
+  const file = path.join(base, name);
+  let raw = null;
+  try { raw = JSON.parse(fs.readFileSync(file, "utf8")); } catch (e) { raw = null; }
+  const ok = !!raw && typeof raw === "object" && raw.v === DISK_VERSION && raw.root === rootAbs
+    && raw.self === self && raw.tracked === trackedSig
+    && !!raw.files && typeof raw.files === "object" && !!raw.kinds && typeof raw.kinds === "object";
+  return {
+    file, root: rootAbs, self, trackedSig, tracked,
+    files: ok ? raw.files : {}, kinds: ok ? raw.kinds : {},
+    out: {}, outKinds: {}, sigs: new Map(), kinds2: new Map(), dirty: !ok, loaded: ok, hits: 0, misses: 0, kindHits: 0, kindMisses: 0,
+  };
+}
+
+/* A path under a folder that is not there is not there either, so most probes cost no stat. */
+function kindBelow(d, p) {
+  if (d.kinds2.has(p)) return d.kinds2.get(p);
+  const up = path.dirname(p);
+  const kind = up !== p && kindBelow(d, up) !== "dir" ? "missing" : kindOf(p);
+  d.kinds2.set(p, kind);
+  return kind;
+}
+
+function currentSig(d, key) {
+  if (d.sigs.has(key)) return d.sigs.get(key);
+  const p = key.slice(2);
+  let sig;
+  if (key.startsWith("p|")) sig = kindBelow(d, p);
+  else {
+    try { sig = textSig(fs.readFileSync(p, "utf8")); } catch (e) { sig = "x:" + kindBelow(d, p); }
+  }
+  d.sigs.set(key, sig);
+  return sig;
+}
+
+const strList = v => Array.isArray(v) && v.every(x => typeof x === "string");
+
+function storedValid(d, e) {
+  if (!e || typeof e !== "object" || !Array.isArray(e.deps) || !e.result || typeof e.result !== "object") return false;
+  const r = e.result;
+  if (!strList(r.loads) || !strList(r.reads) || !strList(r.dirs) || !strList(r.globs)) return false;
+  for (const [k, v] of Object.entries(r)) {
+    if (k === "wantsGlob" ? typeof v !== "boolean"
+      : k === "edges" ? !Array.isArray(v) || !v.every(x => x && typeof x === "object")
+      : !strList(v)) return false;
+  }
+  for (const dep of e.deps) {
+    if (!Array.isArray(dep) || typeof dep[0] !== "string" || typeof dep[1] !== "string") return false;
+    if (!/^[pr]\|/.test(dep[0]) || currentSig(d, dep[0]) !== dep[1]) return false;
+  }
+  return true;
+}
+
+function diskKind(d, abs) {
+  if (!d) return windowKind(abs);
+  let text;
+  try { text = fs.readFileSync(abs, "utf8"); } catch (e) { return windowKind(abs); }
+  const sig = textSig(text);
+  const had = d.kinds[sig];
+  if (had === "window" || had === "node") {
+    d.kindHits++;
+    d.outKinds[sig] = had;
+    return had;
+  }
+  const kind = windowKind(abs);
+  d.kindMisses++;
+  d.outKinds[sig] = kind;
+  d.dirty = true;
+  return kind;
+}
+
+function diskSave(d) {
+  diskStats.hits += d.hits; diskStats.misses += d.misses;
+  diskStats.kindHits += d.kindHits; diskStats.kindMisses += d.kindMisses;
+  diskStats.file = d.file; diskStats.loaded = diskStats.loaded || d.loaded;
+  if (!d.dirty) return;
+  const body = JSON.stringify({ v: DISK_VERSION, root: d.root, self: d.self, tracked: d.trackedSig, files: d.out, kinds: d.outKinds });
+  const tmp = d.file + "." + process.pid + "." + crypto.randomBytes(4).toString("hex") + ".tmp";
+  try {
+    fs.mkdirSync(path.dirname(d.file), { recursive: true });
+    fs.writeFileSync(tmp, body);
+    fs.renameSync(tmp, d.file);
+  } catch (e) {
+    /* Another run may hold the file; its own write stands, and this temporary file goes. */
+    try { fs.unlinkSync(tmp); } catch (e2) { /* never written */ }
+  }
+}
 
 /* A plan for every chain file re-reads this tree. The bytes have not moved, so the read is reused. */
 function trackedKey(tracked) {
@@ -857,15 +1062,39 @@ function analyze(abs, root, tracked) {
     stamp = st.mtimeMs + ":" + st.size;
   } catch (e) { /* a missing file is its own stamp */ }
   const key = path.resolve(abs) + "\0" + stamp + "\0" + (tracked ? trackedKey(tracked) : "");
-  if (analyzeCache.has(key)) return analyzeCache.get(key);
-  const value = analyzeUncached(abs, root, tracked);
+  const file = path.resolve(abs);
+  const d = disk && disk.tracked === tracked ? disk : null;
+  if (analyzeCache.has(key)) {
+    const value = analyzeCache.get(key);
+    const deps = analyzeDeps.get(value);
+    if (d && deps) d.out[file] = { deps, result: value };
+    return value;
+  }
+  const stored = d ? d.files[file] : null;
+  if (stored && storedValid(d, stored)) {
+    d.hits++;
+    d.out[file] = stored;
+    analyzeDeps.set(stored.result, stored.deps);
+    analyzeCache.set(key, stored.result);
+    return stored.result;
+  }
+  const rec = new Map();
+  recorders.push(rec);
+  let value;
+  try { value = analyzeUncached(abs, root, tracked); }
+  finally { recorders.pop(); }
+  const deps = [...rec];
+  if (!deps.some(([, sig]) => sig === null)) {
+    analyzeDeps.set(value, deps);
+    if (d) { d.misses++; d.out[file] = { deps, result: value }; d.dirty = true; }
+  }
   analyzeCache.set(key, value);
   return value;
 }
 
 function analyzeUncached(abs, root, tracked) {
   let text;
-  try { text = fs.readFileSync(abs, "utf8"); }
+  try { text = readDep(abs); }
   catch (e) { return { loads: [], reads: [], dirs: [], globs: [], wantsGlob: false, edges: [] }; }
   if (!isJs(abs)) return { loads: [], reads: [], dirs: [], globs: [], wantsGlob: false, edges: [] };
   const { masked, strings } = lex(text);
@@ -887,9 +1116,9 @@ function analyzeUncached(abs, root, tracked) {
     const loc = inside(root, hit);
     if (!loc) return;
     notePin(loc.rel);
-    let st = null;
-    try { st = fs.statSync(loc.abs); } catch (e) { st = null; }
-    if (st && st.isDirectory()) {
+    const seen = probeDep(loc.abs);
+    const st = seen === "missing" ? null : seen;
+    if (st === "dir") {
       const prefix = loc.rel.endsWith("/") ? loc.rel : loc.rel + "/";
       if ([...tracked].some(t => t.startsWith(prefix))) {
         dirs.add(prefix);
@@ -1027,10 +1256,9 @@ function analyzeUncached(abs, root, tracked) {
     if (!looks) continue;
     const hit = resolveSpec(abs, s, root);
     if (!hit) continue;
-    let st = null;
-    try { st = fs.statSync(hit); } catch (e) { st = null; }
-    if (st && !st.isFile()) continue;
-    if (!st) {
+    const kind = probeDep(hit);
+    if (kind !== "missing" && kind !== "file") continue;
+    if (kind === "missing") {
       const rel = relOf(root, hit);
       if (!rel || !tracked.has(rel)) continue;
     }
@@ -1275,6 +1503,7 @@ function bindNodeArgv(masked, strings, env, fileAbs, noteSpec) {
 }
 
 const dynCache = new Map();
+const dynDeps = new Map();
 
 function declsOf(masked) {
   const decls = [];
@@ -1307,11 +1536,17 @@ function declsOf(masked) {
  * packagedVendorKey, which imports it). */
 function dynParams(abs) {
   const key = path.resolve(abs);
-  if (dynCache.has(key)) return dynCache.get(key);
+  if (dynCache.has(key)) {
+    for (const [k, sig] of dynDeps.get(key) || []) noteDep(k, sig);
+    return dynCache.get(key);
+  }
   const out = new Map();
   dynCache.set(key, out);
+  const rec = new Map();
+  recorders.push(rec);
   let text;
-  try { text = fs.readFileSync(key, "utf8"); } catch (e) { return out; }
+  try { text = readDep(key); } catch (e) { return out; }
+  finally { recorders.pop(); dynDeps.set(key, [...rec]); }
   const { masked } = lex(text);
   const decls = declsOf(masked);
   for (const d of decls) {
@@ -1526,7 +1761,7 @@ export function windowKind(abs) {
  * release produces something and judges nothing, and a brief that runs "every node gate gates-for names" ran tools/package.mjs and built
  * a 118 MB installer (B-3b's legs). Its node steps are not gates; the scripts that judge, the window kinds included, still are. */
 export const PRODUCER_SCRIPT = /^(pre|post)?(start|build|release|package)(:.*)?$/;
-function discover(root) {
+function discover(root, d) {
   const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
   const scripts = pkg.scripts || {};
   const byRel = new Map();
@@ -1544,7 +1779,7 @@ function discover(root) {
       if (!st.isFile()) continue;
       const command = ("node " + rel + (m[2] || "")).trim();
       const via = name === "test" ? "npm test" : "npm run " + name;
-      if (!byRel.has(rel)) byRel.set(rel, { rel, abs, kind: windowKind(abs), vias: [], commands: [] });
+      if (!byRel.has(rel)) byRel.set(rel, { rel, abs, kind: diskKind(d, abs), vias: [], commands: [] });
       const g = byRel.get(rel);
       if (!g.vias.includes(via)) g.vias.push(via);
       if (!g.commands.includes(command)) g.commands.push(command);
@@ -1563,6 +1798,20 @@ export function analyzeTree(root) {
   const tracked = trackedFiles(root);
   knownNow = tracked;
   knownRoot = root;
+  disk = diskOpen(root, tracked);
+  try {
+    const tree = analyzeTreeWith(root, tracked, disk);
+    if (disk) diskSave(disk);
+    return tree;
+  } finally { disk = null; }
+}
+
+function analyzeTreeWith(root, tracked, d) {
+  const relMemo = new Map();
+  const relAt = abs => {
+    if (!relMemo.has(abs)) relMemo.set(abs, relOf(root, abs));
+    return relMemo.get(abs);
+  };
   const cache = new Map();
   const get = abs => {
     const key = path.resolve(abs);
@@ -1570,7 +1819,7 @@ export function analyzeTree(root) {
     return cache.get(key);
   };
   const gates = [];
-  for (const g of discover(root)) {
+  for (const g of discover(root, d)) {
     const files = new Set([g.rel]);
     const dirs = new Set();
     const refer = new Map();
@@ -1584,11 +1833,11 @@ export function analyzeTree(root) {
       if (seen.has(key)) continue;
       seen.add(key);
       const info = get(key);
-      const reader = relOf(root, key);
+      const reader = relAt(key);
       if (info.wantsGlob) wantsGlob = true;
       for (const gl of info.globs) globs.add(gl);
       for (const load of info.loads) {
-        const r = relOf(root, load);
+        const r = relAt(load);
         if (r && reader) {
           if (!refer.has(r)) refer.set(r, new Set());
           refer.get(r).add(reader);
