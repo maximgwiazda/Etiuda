@@ -1522,6 +1522,18 @@ const CARD_B = {
     () => eq(afterPause, 1));
   check("agent.js", "and the value was stored while the repaint waited",
     () => eq(A.agentName(), ""));
+  check("agent.js", "1206n1 the name field shows no preview under it where there is no signing line, which would only repeat the field; a signing line is still previewed with the name typed",
+    () => {
+      const field = () => { const inp = { value: "" }, prev = { innerHTML: "", remove() { this.gone = true; } };
+        return { inp, prev, root: { querySelector: s => (s === ".e-name-inp" ? inp : s === ".e-greet" ? prev : null) } }; };
+      const bare = field(), signed = field();
+      A.wireNameField(bare.root, "");
+      if (bare.inp.oninput) { bare.inp.value = "Ala K."; bare.inp.oninput(); }
+      A.wireNameField(signed.root, "Kind regards,\n{AGENT}");
+      signed.inp.value = "Ala K."; if (signed.inp.oninput) signed.inp.oninput();
+      return eq([!!bare.prev.gone, bare.prev.innerHTML, !signed.prev.gone, /^Kind regards,/.test(signed.prev.innerHTML) && signed.prev.innerHTML.indexOf("Ala K.") > 0].join("|"),
+        "true||true|true");
+    });
 }
 
 /* ------------------------------------------------------------------ local-memory.js
