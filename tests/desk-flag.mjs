@@ -506,17 +506,18 @@ async function runOffered(pageUrl, lang, theme) {
     await toCard(p, CARD);
     await p.click(btnSel(CARD));
     await sleep(250);
-    const full = await p.evaluate((b, s, id) => {
+    const full = await p.evaluate((b, s, id, theme) => {
       const e = document.querySelector(b), btn = document.querySelector(s);
       const btns = e ? [...e.querySelectorAll("button")] : [];
       const done = e ? e.querySelector('.tour-actions [data-flag="done"]') : null;
       const bg = done ? (getComputedStyle(done).backgroundColor.match(/[\d.]+/g) || []) : [];
-      const filled = bg.length >= 3 && +bg[0] > 240 && +bg[1] > 240 && +bg[2] > 240 && (bg[3] === undefined || +bg[3] > 0.9);
+      const filled = bg.length >= 3 && (theme === "dark" ? +bg[0] === 214 && +bg[1] === 230 && +bg[2] === 255
+        : +bg[0] > 240 && +bg[1] > 240 && +bg[2] > 240 && (bg[3] === undefined || +bg[3] > 0.9));
       return { words: e ? e.querySelector("p").textContent.trim() : null, sel: e ? getComputedStyle(e.querySelector("p")).userSelect : null,
         hang: e ? window.__bubAt(e, btn) : null, flag: cardFlag(id), lit: !!(btn && btn.classList.contains("on")),
         btnCount: btns.length, done: done ? done.textContent.trim() : null,
         primary: !!(done && done.classList.contains("primary")), filled, focused: !!done && document.activeElement === done };
-    }, BUB, btnSel(CARD), CARD);
+    }, BUB, btnSel(CARD), CARD, theme);
     await still(p, lang + "-" + theme + "-5-full-bubble", [BUB, cardSel(CARD) + " > .chead"]);
     await p.keyboard.press("Escape");
     await sleep(150);
@@ -524,7 +525,7 @@ async function runOffered(pageUrl, lang, theme) {
     check(hundred.n === 100 && full.words === W.full && full.sel === "none" && !!full.hang && full.hang.ok && full.flag === null && !full.lit && fullGone,
       tag + "f9 the 101st press sends nothing, and a bubble from the button says so in the copywriter's words; Esc closes it", { n: hundred.n, full, fullGone });
     check(full.btnCount === 1 && full.done === W.done && full.primary && full.filled && full.focused,
-      tag + "f9 the full bubble carries one filled Done button in the desk's language, focused", full);
+      tag + "f9 the full bubble carries one filled Done button (white; the pale tint of the fill in the dark) in the desk's language, focused", full);
     const fullDone = [];
     for (const how of ["click", "Enter"]) {
       await toCard(p, CARD);
