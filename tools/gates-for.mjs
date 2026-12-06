@@ -1852,6 +1852,20 @@ function analyzeTreeWith(root, tracked, d) {
           if (!refer.has(r)) refer.set(r, new Set());
           refer.get(r).add(reader);
         }
+        /* READ-PARTS: a script read as text is run by its reader with the .cjs parts it loads from its own folder
+         * (shell/main.js and its require(path.join(__dirname, "<part>.cjs"))), so those parts are loads of the read. */
+        if (!isJs(path.join(root, r))) continue; /* plant:read-parts */
+        const dirOf = path.dirname(path.resolve(root, r));
+        for (const load of get(path.join(root, r)).loads) {
+          if (path.extname(load) !== ".cjs" || path.dirname(path.resolve(load)) !== dirOf) continue;
+          const lr = relAt(load);
+          if (lr) {
+            files.add(lr);
+            if (!refer.has(lr)) refer.set(lr, new Set());
+            refer.get(lr).add(r);
+          }
+          queue.push(load);
+        }
       }
       for (const d of info.dirs) {
         dirs.add(d);

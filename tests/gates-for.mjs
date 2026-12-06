@@ -19,7 +19,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const TOOL = path.join(ROOT, "tools", "gates-for.mjs");
-const EXPECTED = 52;  /* +13 the disk cache (gfc1 to gfc13); 23, +2 main's desk-trust ceiling and subject paths (gf24, gf25), +6 relay-channel-split (gf26 to gf31), +1 a fail-closed plan keeps the mapped legs (gf32), +1 and runs no packaging tool (gf33), +4 a change to what the page is built from names its readers (gf34 to gf37), +2 a producer script's step is no gate (gf38, gf39) */
+const EXPECTED = 55;  /* +3 a part main requires names main's reader (gf40 to gf42), +13 the disk cache (gfc1 to gfc13); 23, +2 main's desk-trust ceiling and subject paths (gf24, gf25), +6 relay-channel-split (gf26 to gf31), +1 a fail-closed plan keeps the mapped legs (gf32), +1 and runs no packaging tool (gf33), +4 a change to what the page is built from names its readers (gf34 to gf37), +2 a producer script's step is no gate (gf38, gf39) */
 
 /* GIT-ENV: git must use the throwaway tree, never a GIT_DIR the caller exported. */
 function gitEnv() {
@@ -625,6 +625,60 @@ try {
         "gf39 plant: lifting plant:gf-producers names the producers again, so gf38 would go red: " + JSON.stringify(lifted));
     } finally {
       try { fs.rmSync(lab4, { recursive: true, force: true }); } catch (e) { /* the producers lab's own directory */ }
+    }
+  }
+
+  /* READ-PARTS: a leg that reads the shell's main as text runs it with the .cjs parts main loads from its own folder through
+     require(path.join(__dirname, ...)), and a part's own parts, so a change to any of them names that leg. */
+  {
+    const lab5 = fs.mkdtempSync(path.join(os.tmpdir(), "gates-for-parts-"));
+    try {
+      const put = (rel, text) => { fs.mkdirSync(path.dirname(path.join(lab5, rel)), { recursive: true }); fs.writeFileSync(path.join(lab5, rel), text); };
+      put("package.json", JSON.stringify({ scripts: { test: "node tests/reads-main.mjs" } }));
+      put("shell/main.js", "\"use strict\";\nconst path = require(\"node:path\");\nconst { a } = require(path.join(__dirname, \"part.cjs\"));\n");
+      put("shell/part.cjs", "\"use strict\";\nconst path = require(\"node:path\");\nmodule.exports = require(path.join(__dirname, \"deep.cjs\"));\n");
+      put("shell/deep.cjs", "module.exports = { a: 1 };\n");
+      put("shell/aside.cjs", "module.exports = { b: 2 };\n");
+      put("tests/reads-main.mjs", [
+        "import fs from \"node:fs\";",
+        "import path from \"node:path\";",
+        "import { fileURLToPath } from \"node:url\";",
+        "const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), \"..\");",
+        "fs.readFileSync(path.join(ROOT, \"shell\", \"main.js\"), \"utf8\");",
+        "",
+      ].join("\n"));
+      fs.mkdirSync(path.join(lab5, "tools"), { recursive: true });
+      fs.copyFileSync(TOOL, path.join(lab5, "tools", "gates-for.mjs"));
+      git(["init", "-q"], lab5);
+      git(["add", "--", "package.json", "shell", "tools", "tests"], lab5);
+      const chainOf = (file) => {
+        const res = spawnSync(process.execPath, ["tools/gates-for.mjs", file], { cwd: lab5, encoding: "utf8", env: labEnv() });
+        let json = null;
+        try { json = JSON.parse((String(res.stdout || "").trim().split(/\r?\n/).pop() || "")); } catch (e) { json = null; }
+        const g = (json && json.gates || []).find(x => x.gate === "tests/reads-main.mjs");
+        return { status: res.status, gates: (json && json.gates || []).map(x => x.gate), chain: g ? g.chains[0].chain.join(" -> ") : "" };
+      };
+      const part = chainOf("shell/part.cjs");
+      check(part.status === 0 && part.chain === "shell/part.cjs -> shell/main.js -> tests/reads-main.mjs",
+        "gf40 a part main requires through path.join(__dirname, ...) names the leg that reads main as text, through main: "
+        + (part.chain || "not named, exit " + part.status));
+      const deep = chainOf("shell/deep.cjs");
+      const aside = chainOf("shell/aside.cjs");
+      check(deep.status === 0 && deep.chain === "shell/deep.cjs -> shell/part.cjs -> shell/main.js -> tests/reads-main.mjs"
+        && aside.status === 0 && aside.gates.length === 0,
+        "gf41 a part's own part names it too, and a .cjs beside main that nothing requires names no gate: "
+        + JSON.stringify({ deep: deep.chain || "not named", aside: aside.gates }));
+      const gfLab = path.join(lab5, "tools", "gates-for.mjs");
+      const gfText = fs.readFileSync(gfLab, "utf8");
+      const gfPlanted = gfText.split("\n").map(l => l.includes("/* plant:read-parts */") ? "        continue;" : l).join("\n");
+      fs.writeFileSync(gfLab, gfPlanted);
+      const lifted = chainOf("shell/part.cjs");
+      fs.writeFileSync(gfLab, gfText);
+      check(gfPlanted !== gfText && lifted.status === 0 && !lifted.chain,
+        "gf42 plant: lifting plant:read-parts leaves the reader of main unnamed for its part, so gf40 would go red: "
+        + (lifted.chain || "not named") + ", exit " + lifted.status);
+    } finally {
+      try { fs.rmSync(lab5, { recursive: true, force: true }); } catch (e) { /* the parts lab's own directory */ }
     }
   }
 
