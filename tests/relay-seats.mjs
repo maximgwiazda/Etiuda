@@ -15,7 +15,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "relay-seats-plants-"));
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 325; /* the service's freed notice: + 4 legs (s36a to s36d) + 8 plants; a release toward the lead's trial: + 1 (s32u) + 1 plant; an unsent request's brief hold: + 1 (its plant); the team's unsent requests capped: + 2 (s31d and its plant); the door's own licence past the hourly rate: + 2 (s31c and its plant)+ the heirFreedAny plant; + s35e and its plant (a lead not freed moves to its own new key); + s35d and its plant (a release stands in for no heir's proof); + 3 legs (the lead seat's mark at a handover, a desk seat's certificate is no lead's, the heir is another person) + 9 plants; a trial's grant over a running paid end: + 1 (s32t) + 6 plants */
+const EXPECTED = 328; /* the service's freed notice: + 5 legs (s36a to s36e) + 10 plants; a release toward the lead's trial: + 1 (s32u) + 1 plant; an unsent request's brief hold: + 1 (its plant); the team's unsent requests capped: + 2 (s31d and its plant); the door's own licence past the hourly rate: + 2 (s31c and its plant)+ the heirFreedAny plant; + s35e and its plant (a lead not freed moves to its own new key); + s35d and its plant (a release stands in for no heir's proof); + 3 legs (the lead seat's mark at a handover, a desk seat's certificate is no lead's, the heir is another person) + 9 plants; a trial's grant over a running paid end: + 1 (s32t) + 6 plants */
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 /* ETIUDA_PLANT_ONLY, a comma list of plant tags or planted names: only those plants run, every other is skipped, so one plant is proved
    alone without the whole sweep. */
@@ -2661,6 +2661,22 @@ async function main() {
       lapsed: said(lapsed) }) };
   }
   await leg("s36d", noticeFreedRepeatScene, "freed notices merge by the later instant: an older notice keeps the later one, a certificate issued between the two stays refused, and a session opened since survives an older notice and a repeat; on a team whose grants name no licence a freed key opens again only once its name lapses, past its instant plus the longest certificate span");
+  /* An invitation's session open on the key a notice names, and its socket, end with the notice. */
+  async function noticeFreedInviteScene() {
+    const w = await team({ seats: true }), j = joiner(w, "j"), inv = await inviteOn(w), early = certFor(j.pub, w.licence, T0, DAY);
+    const s = await helloWith(w, j, { invite: inv.token, inv: inv.inv, seat: early }), token = opened(s) ? s.json.session : "";
+    /* A socket held on the invitation's session, as the hub keeps one, so the notice's close of invitation sockets is proved. */
+    const held = w.R.hubs.get(w.rt).accept({ ses: sha(token), key: null, inv: inv.inv });
+    const sockId = held.headers.get("x-stand-in-socket");
+    const ws = [...w.R.hubs.values()].map(h => h.open.find(x => x.id === sockId)).find(Boolean) || null;
+    w.R.clock.now = T0 + 5 * MIN;
+    const told = await postFreed(w, freedNoticeOf(w, [{ key: j.pub, at: w.R.clock.now }], w.R.clock.now));
+    const shut = !!ws && !!ws.closed && ws.closed.code === 4401, shutHow = ws ? JSON.stringify(ws.closed) : "none";
+    const after = await listWith(w, s);
+    const ok = opened(s) && !!ws && told.status === 200 && shut && after.status === 401 && !!after.json && after.json.error === "no-hello";
+    return { ok, detail: brief({ session: said(s), told: said(told), socket: shutHow, listedAfter: said(after) }) };
+  }
+  await leg("s36e", noticeFreedInviteScene, "a freed notice naming a key ends the invitation session open on it and closes that session's socket at once");
 
   /* ---- the plants: each guard lifted in a copy of relay/core.cjs turns its named leg red, and the product file is never written ---- */
   const ADOPTED = ["createCore", "judgeCreate", "grantWhy", "grantOk", "judgeLead", "certWhy"];
@@ -2878,6 +2894,8 @@ async function main() {
     ["notice-freed-shape", "s36c", noticeFreedRefusedScene, "a freed notice of no shape is taken"],
     ["notice-freed-later", "s36d", noticeFreedRepeatScene, "an older freed notice replaces a later instant"],
     ["notice-freed-lapse", "s36d", noticeFreedRepeatScene, "a notice's freed name never lapses"],
+    ["notice-freed-invite-sockets", "s36e", noticeFreedInviteScene, "an invitation's socket on a freed key stays open after the notice"],
+    ["freed-invite-sessions", "s36e", noticeFreedInviteScene, "an invitation's session on a freed key lives on after the notice"],
   ];
   for (const [tag, id, scene, what] of PLANTS) {
     const line = "p " + id + (typeof tag === "object" ? " planting " + tag.name + " in a copy" : " lifting plant:" + tag) + " turns " + id + " red (" + what + "), and the product file is never written";

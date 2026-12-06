@@ -467,7 +467,7 @@ function teamObject(deps) {
     if (what === "notice") {
       const n = c.notice(rt, body);
       if (n.ok && n.what === "freed") closeWhere(a => !!a.key && !c.sessionByHash(a.ses).ok, "no-hello"); /* plant:notice-freed-sockets */
-      if (n.ok && n.what === "freed") closeWhere(a => !a.key && !!a.inv && !c.sessionByHash(a.ses).ok, "no-hello");
+      if (n.ok && n.what === "freed") closeWhere(a => !a.key && !!a.inv && !c.sessionByHash(a.ses).ok, "no-hello"); /* plant:notice-freed-invite-sockets */
       if (n.ok) await sweepIfDue(); /* plant:notice-sweep-now */
       return answer(n, r => ({ ok: true, what: r.what }));
     }
