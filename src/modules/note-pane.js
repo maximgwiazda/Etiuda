@@ -84,6 +84,7 @@ function wireNotePane(){
   addEventListener("resize",()=>{ if(notePaneEl) closeNotePane(); });
 }
 export {
+  noteHoverOn,
   notePaneOpen,
   closeNotePane,
   toggleNotePane,
