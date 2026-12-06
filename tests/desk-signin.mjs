@@ -53,7 +53,7 @@ const PLANTS = 372; /* 368 + dsrp7 to dsrp10 (replaced door/panel/button); befor
 /* The floor: every check below runs, or the file says it did not complete. */
 /* The trace and the declined consent (dt): their legs and plants, counted apart. */
 const TRACE_CHECKS = 6, TRACE_PLANTS = 6;
-const EXPECTED = 230 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control */
+const EXPECTED = 231 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control */
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -918,13 +918,13 @@ CASES.doorsKept = s => {
   return JSON.stringify(got.doors) === JSON.stringify(DOORS_TWO()) && JSON.stringify(dropped.doors) === "[]" && JSON.stringify(refused.doors) === JSON.stringify(DOORS_TWO())
     && !!back && JSON.stringify(back.doors) === JSON.stringify(DOORS_TWO()) && !!forged && JSON.stringify(forged.doors) === "[]";
 };
-const DOORJOIN_DECLS = ["function signinDoorsShown(", "function signinDoorJoin(", "function teamPinStands(", "function inviteDoor("];
+const DOORJOIN_DECLS = ["function signinDoorsShown(", "function signinDoorJoin(", "function teamPinStands(", "function inviteDoor(", "function otherTeamsHeld("];
 const DOORJOIN_STANDS = ["init", "readDesk", "signinState", "branchIdentity", "signinCertOk", "pinnedLead", "joinView", "inviteBeforeFor", "joinCommit",
   "newestEpoch", "teamPins", "teamPinFrom", "relayMirrorOf", "teamShown", "teamRelayGone", "relayCatalogNamed", "persistDeskEnvelope",
   "relayRun", "catalogFolderChanged", "leadPrint", "crypto", "URL", "Date", "signinDoorAddressOk", "SIGNIN_DESK_PACKED",
   "deskBranch", "branchIdOf", "teamRoster", "teamLeft", "teamBarred", "sayJoinPolicy", "path", "process", "signinDoorsSigned", "signinRevokedHas", "signinCertEarly",
-  "policyWaits"];
-/* The door's offer and its join with stand-ins: `st` {held, pinned, join, pins, counts}. */
+  "policyWaits", "SEALED_TEAM_RE", "forgetLead", "inviteStays"];
+/* The door's offer and its join with stand-ins: `st` {held, pinned, join, pins, counts}; `forgot` the teams forgetLead was asked to leave. */
 function loadDoorJoin(s, st, swap) {
   let text = DOORJOIN_DECLS.map(d => tryDeclText(d)).filter(Boolean).join("\n");
   if (swap) {
@@ -941,13 +941,14 @@ function loadDoorJoin(s, st, swap) {
     catalogFolderChanged: () => {}, leadPrint: pub => crypto.createHash("sha256").update(Buffer.from(String(pub), "hex")).digest("hex").slice(0, 16),
     crypto, URL, Date: { now: () => NOW }, signinDoorAddressOk: st.addressOk || s.signinDoorAddressOk,
     SIGNIN_DESK_PACKED: st.packed === undefined ? true : st.packed, signinDoorsSigned: s.signinDoorsSigned, signinRevokedHas: s.signinRevokedHas,
-    signinCertEarly: s.signinCertEarly, policyWaits: () => false };
+    signinCertEarly: s.signinCertEarly, policyWaits: () => false, SEALED_TEAM_RE: /^t-[0-9a-f]{16}$/,
+    forgetLead: t => { st.forgot.push(t); delete st.pins[t]; }, inviteStays: () => st.stays || "" };
   const body = "let deskKeys = {}, teamJoin = init.join, teamStamp = \"x\", joinTold = true;\n" + text
     + "\nreturn { signinDoorsShown, signinDoorJoin, join: () => teamJoin };";
   return new Function(...DOORJOIN_STANDS, body)(...DOORJOIN_STANDS.map(n => vals[n]));
 }
 const doorJoinStand = over => Object.assign({ held: heldOf({ doors: DOORS_TWO() }), pinned: null, join: null, pins: {}, from: {}, shown: {}, persists: 0, runs: 0,
-  left: {}, barred: new Set(), policy: null }, over);
+  left: {}, barred: new Set(), policy: null, forgot: [], stays: "" }, over);
 /* Offered while signed in with a certificate that stands and no team: each door by host and print; nothing with a lead pinned, a join
    asked, or a certificate ran out. A press makes the door's join: door true, the lead and box from the door, no invitation, the lead
    pinned as an invitation pins it; a door not offered changes nothing. */
@@ -972,6 +973,18 @@ CASES.doorJoin = (s, swap) => {
     return !!a && a.refused === "door" && x.join() === null && Object.keys(q.pins).length === 0 && q.persists === 0 && q.runs === 0;
   });
   return offered && quietShown && made && refusedAlike;
+};
+/* A press at a door forgets each team this desk was taken off, its pin and channel with it, as an invitation's yes leaves the team
+   held; where machine policy holds such a team the press is refused alike and nothing changes. */
+CASES.doorForgets = (s, swap) => {
+  const GONE = "t-" + "a1".repeat(8), goneLead = { keyId: "studio-" + "3".repeat(16), public: "ab".repeat(32) }, d = DOORS_TWO()[0];
+  const stand = stays => doorJoinStand({ pins: { [GONE]: goneLead }, gone: { [GONE]: true }, stays });
+  const st = stand(""), w = loadDoorJoin(s, st, swap), offered = w.signinDoorsShown(st.held, NOW).length === 2, r = w.signinDoorJoin(0);
+  const left = !!r && r.refused === undefined && st.forgot.join() === GONE && Object.keys(st.pins).join() === d.team
+    && JSON.stringify(st.pins[d.team]) === JSON.stringify({ keyId: DOOR_KEY_ID, public: DOOR_LEAD }) && !!w.join() && w.join().team === d.team;
+  const held = stand("team-policy"), x = loadDoorJoin(s, held, swap), a = x.signinDoorJoin(0);
+  const kept = !!a && a.refused === "door" && x.join() === null && held.forgot.length === 0 && Object.keys(held.pins).join() === GONE && held.persists === 0;
+  return offered && left && kept;
 };
 /* The envelope keeps a join at the door, which names no invitation: its relay part with door true, the lead's box and the relay's
    id once named, and no token, seal or wrap; without the box, or carrying a token, it is no join kept. */
@@ -5964,6 +5977,7 @@ const LEGS = [
   ["ds17a", "doorsRead", "the doors beside a certificate are kept whole and in order; a door out of shape, its key id not the lead key's canonical one among them, makes no list; no certificate, no doors"],
   ["ds17b", "doorsKept", "the doors are kept with the certificate and in the file, dropped with it, kept through a refusal, and a door out of shape in the file is no list"],
   ["ds17c", "doorJoin", "signed in with no team the doors are offered by host and lead print; a press makes the door's join, the lead and the box from the door and no invitation, the lead pinned; a door not offered changes nothing"],
+  ["ds17m", "doorForgets", "a press at a door forgets each team this desk was taken off, pin and channel, as an invitation's yes leaves the team held, and pins the door's lead; where machine policy holds such a team the press is refused and nothing changes"],
   ["ds17d", "doorEnvelope", "the envelope keeps a join at the door, its box and the relay's id, and not one without the box or carrying a token; an invitation's join is kept as before"],
   ["ds17e", "doorPage", "the door's panel and Account draw each door by host and print with one Ask to join under the copywriter's heading and line, Polish too, no placeholder left, and a press asks the shell by the door's place"],
   ["ds17f", "doorRefusedSaid", "a press the shell refused at the door is said where it was pressed, the panel and Account's team row, in the copywriter's sentence, Polish too; a press taken says nothing, and the next act clears it"],

@@ -752,13 +752,15 @@ function catalogPeek(text) {
 }
 /* The ring entry's public, when the signature verifies for this catalog's own id. "" when it does not:
    unsigned, a key the ring does not list, and a signature that fails are all "". A caller may test it as a yes or no.
-   When pinPublic is given, returns a boolean verifying the signature against that public key. */
-function catalogSigValid(data, pinPublic) {
+   When pinPublic is given, returns a boolean verifying the signature against that public key, and with pinKeyId only a
+   signature naming that key id: a pinned lead's signature counts under the pin's own key id. */
+function catalogSigValid(data, pinPublic, pinKeyId) {
   const sig = data && data.sig;
   /* A signature is its 64 bytes in hex, of either case: the same bytes verify whichever case the signing tool wrote. */
   if (!data || !sig || sig.alg !== "Ed25519" || !/^[0-9a-fA-F]{128}$/.test(String(sig.value || ""))) return pinPublic !== undefined ? false : ""; /* plant:sig-hex-case */
   if (pinPublic !== undefined) {
     if (!/^[0-9a-f]{64}$/.test(String(pinPublic || ""))) return false;
+    if (pinKeyId && String(sig.keyId || "") !== String(pinKeyId)) return false;
     try {
       const key = crypto.createPublicKey({ key: Buffer.concat([SPKI_ED25519, Buffer.from(pinPublic, "hex")]), format: "der", type: "spki" });
       return crypto.verify(null, signedBytesOf(data), key, Buffer.from(String(sig.value), "hex"));
@@ -874,8 +876,8 @@ function catalogLeadOk(data) {
   if (bound === null) return catalogSigValid(data);
   const sig = data && data.sig;
   if (!bound.length || !data || !sig || sig.alg !== "Ed25519" || !/^[0-9a-fA-F]{128}$/.test(String(sig.value || ""))) return ""; /* plant:lead-hex-case */
-  for (const pub of bound) {
-    if (catalogSigValid(data, pub)) return pub;
+  for (const k of pinnedLeadKeys()) {
+    if (bound.indexOf(String(k.public)) >= 0 && catalogSigValid(data, k.public, k.keyId)) return String(k.public);
   }
   return "";
 }
@@ -5283,7 +5285,7 @@ function teamSealedHere(team) {
     if (!(d && d.kind === SEALED_KIND && String(d.team) === team && Number.isInteger(d.epoch) && kept[d.epoch])) continue;
     let rev = -1, doc = null;
     try { const text = openSealed(teamKeyAt(team, d.epoch), d); doc = text ? JSON.parse(text) : null; } catch { doc = null; }
-    if (!(doc && pin && catalogSigValid(doc, String(pin.public || "")))) continue; /* plant:sealed-lead-only */
+    if (!(doc && pin && catalogSigValid(doc, String(pin.public || ""), pin.keyId))) continue; /* plant:sealed-lead-only */
     if (Number.isInteger(doc.rev)) rev = doc.rev;
     if (typeof doc.id === "string") ids.add(doc.id);
     if (d.epoch > bestEpoch || (d.epoch === bestEpoch && rev > bestRev)) { best = path.basename(f); bestEpoch = d.epoch; bestRev = rev; } /* plant:relay-open-newest */
@@ -11375,6 +11377,10 @@ function signinDoorJoin(n) {
   const d = Number.isInteger(n) && shown.some(x => x.n === n) ? held.doors[n] : null;
   const me = d ? branchIdentity(true) : null;
   if (!d || !me) return Object.assign({}, joinView(), { refused: "door" }); /* plant:door-join-offered */
+  /* A door is offered only while no pin stands, so every other team held is one this desk was taken off: it is left as an
+     invitation's yes leaves it (takeInvite), and where machine policy holds it the press changes nothing. */
+  if (inviteStays(d.team)) return Object.assign({}, joinView(), { refused: "door" });
+  otherTeamsHeld(d.team).forEach(t => forgetLead(t));
   const nonce = crypto.randomBytes(32).toString("hex");
   const before = inviteBeforeFor(d.team, teamJoin);
   teamJoin = { team: d.team, file: "", nonce: nonce, commit: joinCommit(d.team, me.key, me.box, nonce), asked: Date.now(), held: newestEpoch(d.team),

@@ -30,8 +30,8 @@ function keyPrintOf(pubHex){
   }).catch(()=>"");
 }
 /* THE KEY THIS DESK TRUSTS. A desk that joined a team trusts its pinned lead's key alone, as the shell does when it
-   chooses an edition (shell/main.js catalogLeadOk): valid only where a pinned lead's key verifies the file, with a ring
-   beside it or none, and never valid otherwise, whatever the ring says, since the ring is the share's to write. The ring
+   chooses an edition (shell/main.js catalogLeadOk): valid only where a pinned lead's key verifies the file under that lead's
+   own key id, with a ring beside it or none, and never valid otherwise, whatever the ring says, since the ring is the share's to write. The ring
    may still say what is wrong: a file changed since it was signed. A file naming a pinned lead's key id that the lead's
    key does not verify has changed since it was signed too, and any other signature is a key this desk does not know.
    A desk outside any team reads the ring alone, as before. Resolves {state, pub}, pub the public that verified it. */
@@ -46,7 +46,7 @@ function deskSigState(doc,leads){
   if(!sig || typeof sig!=="object" || sig.value==null || String(sig.value)==="") return Promise.resolve({state:V2_SIG_NONE, pub:""});
   // The shell's own test of the signature's form, so a value it would not verify is not verified here.
   const formed=sig.alg===V2_SIG_ALG && /^[0-9a-fA-F]{128}$/.test(String(sig.value)); /* plant:page-hex-case */
-  const byLead=l=>formed ? v2SigState(doc,{[id]:{[kid]:l.public}}).then(s=>s===V2_SIG_VALID ? l.public : "") : Promise.resolve("");
+  const byLead=l=>formed && (!l.keyId || l.keyId===kid) ? v2SigState(doc,{[id]:{[kid]:l.public}}).then(s=>s===V2_SIG_VALID ? l.public : "") : Promise.resolve("");
   return leads.reduce((was,l)=>was.then(pub=>pub || byLead(l)),Promise.resolve(""))
     .then(pub=>pub ? {state:V2_SIG_VALID, pub:pub} : byRing().then(r=>({pub:"", state:
       r.state===V2_SIG_INVALID || (r.state===V2_SIG_UNKNOWN && leads.some(l=>l.keyId===kid)) ? V2_SIG_INVALID : V2_SIG_UNKNOWN})));
