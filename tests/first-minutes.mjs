@@ -17,6 +17,20 @@ const { seatPage } = require("./seat-page.js");
 const puppeteer = require("puppeteer-core");
 
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
+/* A sentence of the string table in a named language, read as the interface reads it. */
+const MOD_DIR = new URL("../src/modules/", import.meta.url).href;
+const storage = await import(MOD_DIR + "storage.js");
+const UL = await import(MOD_DIR + "ui-lang.js");
+const tIn = (lang, key) => {
+  const was = storage.lsGet("eUiLang");
+  storage.lsSet("eUiLang", lang);
+  try { return UL.t(key); } finally { if (was == null) storage.lsDel("eUiLang"); else storage.lsSet("eUiLang", was); }
+};
+/* The load step's two bodies when no catalog can be picked: with a desk folder, and without one. */
+const LOAD_NO_PICK = [
+  "Replies are stored in a catalog. Select <b>Load catalog file</b> and choose a catalog file. <b>Next</b> is available once a catalog is loaded.",
+  "Replies are stored in a catalog. Select <b>Load catalog file</b> and choose the file. <b>Next</b> is available once a catalog is loaded. The catalog stays in this browser for the next visit."
+];
 let fails = 0, checks = 0, notRun = 0, EXPECTED = 0;
 const check = (ok, what, detail) => {
   checks++;
@@ -302,9 +316,7 @@ try {
     ]) {
       const p = await bootEmptyWithHost(browser, cleanEmptyUrl, opts);
       const st = await readTourLoadState(p);
-      const explainsGrey = opts.lang === "pl"
-        ? /Dalej<\/b>.*nieaktywn|wczytany/i.test(st.bodyHtml)
-        : /Next<\/b>.*(?:stays off|disabled|until)/i.test(st.bodyHtml);
+      const explainsGrey = LOAD_NO_PICK.some((k) => st.bodyHtml.trim() === tIn(opts.lang, k));
       check(
         st.stepId === "load" && st.disabled === true && explainsGrey,
         `1e (${label}) grey Next explains why in bubble`,

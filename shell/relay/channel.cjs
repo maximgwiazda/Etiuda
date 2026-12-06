@@ -122,7 +122,7 @@ const STRANDED_SAID = "While this desk was switched off, the team moved to a new
 const COPY_WRITERS_MAX = 8;
 /* The page shows this while a relay request waits. After the one upload the channel says the same line, once, where an
    enrolment fault would have been said. */
-const WAITING_SAID = "Waiting for the team leader to admit this desk. The team's catalogs are already open to work with.";
+const WAITING_SAID = "Waiting for the team leader to accept this desk. The team's catalogs are open meanwhile.";
 const INVITE_UPLOAD_MAX = 64 * 1024;
 const SINCE_MAX = 1000;
 const PENDING_MAX = 1000;

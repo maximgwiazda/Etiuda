@@ -126,7 +126,7 @@ try {
   const state = pageGroups[0] || { head: "", rows: [] };
   const order = state.rows.join(",");
   const moreCard = /<div class="sx-card sx-more">(?:(?!<div class="sx-card)[\s\S])*data-row="sync"[\s\S]*data-row="checked"/.test(state.html || "");
-  check(state.head === "What this account gives" && /^seat,computers,team,sync,checked$/.test(order) && moreCard,
+  check(state.head === "This account&#39;s licence" && /^seat,computers,team,sync,checked$/.test(order) && moreCard,
     "dgr6 the state is one group headed What this account gives, its tiles seat, computers, team, then sync and checked in one card under them (was: headed Team and seat, its rows team, seat, sync, checked): \"" + state.head + "\" " + order);
 
   const buying = pageGroups[1] || { head: "", rows: [] };
@@ -153,7 +153,7 @@ try {
     plKeys = SL.shortcutsListHtml("");
   } finally { ST.lsSet("eUiLang", "en"); }
   const plHeads = [...pl.matchAll(/<h3>([^<]*)<\/h3>/g)].map(m => m[1]).concat(heads(plKeys));
-  check(plHeads.length === 7 && plHeads.every(h => HEADS.indexOf(h) < 0 && h !== "Team and seat" && h !== "What this account gives" && h !== "Buying"),
+  check(plHeads.length === 7 && plHeads.every(h => HEADS.indexOf(h) < 0 && h !== "Team and seat" && h !== "This account's licence" && h !== "Buying"),
     "dgr11 the seven headings read Polish in Polish: " + plHeads.join(" | "));
 
   const SET = await import(MOD("settings.js"));
@@ -225,9 +225,9 @@ try {
     const noName = await accountWith(SIGNED, () => planted(setText, nAnchor, "const named=false;"));
     const liftedCard = (groupsOf(noName)[0] || { html: "" }).html;
     check(liftedCard.indexOf('id="setAgentName"') < 0, "dgr13 lifting plant:account-name-card turns dgr5 red: the card holds the field " + (liftedCard.indexOf('id="setAgentName"') >= 0));
-    const sAnchor = "const statusHead=t(\"What this account gives\"); /* plant:account-status */";
+    const sAnchor = "const statusHead=t(\"This account's licence\"); /* plant:account-status */";
     const noHead = await accountWith(SIGNED, () => planted(setText, sAnchor, "const statusHead=\"\";"));
-    check(!groupsOf(noHead).some(g => g.head === "What this account gives"), "dgr14 lifting plant:account-status turns dgr6 red: the headings are " + JSON.stringify(groupsOf(noHead).map(g => g.head)));
+    check(!groupsOf(noHead).some(g => g.head === "This account's licence"), "dgr14 lifting plant:account-status turns dgr6 red: the headings are " + JSON.stringify(groupsOf(noHead).map(g => g.head)));
   }
 } catch (e) {
   failed++;

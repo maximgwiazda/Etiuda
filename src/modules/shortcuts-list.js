@@ -25,7 +25,7 @@ function shortcutsListHtml(q){
     // a caption longer than the slot shrinks its type rather than the slot growing
     return '<button type="button" class="sc-bind'+(fixed?" fixed":"")+(listening?" listening":"")+(slot===2?" sc-alt":"")+(empty?" sc-empty":"")+(shown.length>7?" sc-long":"")+
       '" data-bind="'+esc(d.id)+'" data-slot="'+slot+'"'+
-      (fixed?" disabled":' title="'+esc(t(slot===2?"An alternative: click, then press the key combo":"Click, then press the new key combo"))+'"')+'>'+
+      (fixed?" disabled":' title="'+esc(t(slot===2?"An alternative: click, then press the key combo":"Click, then press the new combination"))+'"')+'>'+
       (listening?esc(t("Press keys…")):(empty?esc(t("none")):esc(shown)))+'</button>';
   };
   const row=d=>{

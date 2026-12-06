@@ -125,7 +125,12 @@ const hookInject = () => {
     return real(o);
   };
 };
-const hookInstall = async pg => { if (HOOKCOV) await pg.evaluateOnNewDocument(hookInject); };
+/* Every page that settle() waits on carries the timer watch from its first byte. */
+const watchTimers = pg => pg.evaluateOnNewDocument(timerWatch, TIMER_DUE_MS, QUIET_FRAMES);
+const hookInstall = async pg => {
+  await watchTimers(pg);
+  if (HOOKCOV) await pg.evaluateOnNewDocument(hookInject);
+};
 const hookMerge = got => {
   if (!got) return;
   for (const k of got.wrapped) if (hookCov.wrapped.indexOf(k) < 0) hookCov.wrapped.push(k);
@@ -170,9 +175,7 @@ const EXE = { chrome: () => E.browserPath("chrome"), firefox: () => E.browserPat
  * is not - and every name that timed out travels back to the caller, so a slow desk reddens with
  * a sentence rather than reading a half-drawn page.
  *
- * WHAT THIS HELPER DOES NOT REACH is the rest of the file: the interactions after boot wait by
- * the clock in 150-odd places, because each of them is waiting for a different thing and the
- * condition has to be named one at a time. That is counted in the report rather than claimed.
+ * The interactions after boot wait on settle(), below, which names each wait.
  */
 const until = async (pg, fn, what, late, ms) => {
   try { await pg.waitForFunction(fn, { timeout: ms || 20000, polling: 100 }); return true; }
@@ -181,12 +184,8 @@ const until = async (pg, fn, what, late, ms) => {
 
 /* ---- WAITING FOR A WIDTH, ON A CONDITION, board item 630 -------------------------------------
  *
- * THE FIRST BATCH OF THE SLEEPS, and the batches are carved in the report rather than guessed at
- * here: of 159 sleep calls in this file (sites, counted by `sleep(<digits>)` over the source and
- * excluding the helper's own definition; `grep -cE 'sleep\('` says 155 because it counts LINES
- * and four lines hold two), 9 sites follow a setViewport. They are the batch this helper closes,
- * and they are worth more than 9 suggests: two of them are inside loops, over eleven breakpoints
- * and over a sweep from 620px down in steps of two, so the run makes far more than nine of them.
+ * THE WAITS THAT FOLLOW A setViewport, two of them inside loops, over eleven breakpoints and over
+ * a sweep from 620px down in steps of two.
  *
  * WHAT THE SLEEP WAS FOR. A viewport change raises one resize event, and src/main.js answers it
  * with one listener whose members are either cheap flags or requestAnimationFrame-debounced
@@ -287,6 +286,87 @@ async function sized(pg, width, height, label, cap) {
     + (r.sawResize ? "" : ", the resize was never seen") + (r.still ? "" : ", the geometry never held still"));
   if (ms > VIEWPORT_WAITS.worst) { VIEWPORT_WAITS.worst = ms; VIEWPORT_WAITS.worstAt = label + " at " + width + "px"; }
   return ms;
+}
+
+/* THE PAGE HAS SETTLED when no timer it set for 1000 ms or less is due, no finite animation runs, and
+   the geometry `sized` reads has held for QUIET_FRAMES frames; a longer timer is a lifetime, not an
+   answer. The timers are watched from the first byte, so the act's own timer is counted already. */
+const TIMER_DUE_MS = 1000;
+const timerWatch = (dueMs, quietFrames) => {
+  const due = new Map();
+  const set = window.setTimeout, clear = window.clearTimeout, clearEvery = window.clearInterval;
+  window.setTimeout = function (fn, ms) {
+    const d = Number(ms) || 0;
+    if (typeof fn !== "function" || d > dueMs) return set.apply(window, arguments);
+    const rest = Array.prototype.slice.call(arguments, 2);
+    const id = set.call(window, function () { due.delete(id); return fn.apply(this, rest); }, ms);
+    due.set(id, d);
+    return id;
+  };
+  /* The two clears share one pool of ids, so either takes a timer off the list. */
+  window.clearTimeout = function (id) { due.delete(id); return clear.call(window, id); };
+  window.clearInterval = function (id) { due.delete(id); return clearEvery.call(window, id); };
+  const moving = () => document.getAnimations().filter(a => a.playState === "running" && a.effect
+    && isFinite(a.effect.getComputedTiming().endTime)).length;
+  const shot = () => {
+    const de = document.documentElement;
+    let s = de.clientWidth + "x" + de.clientHeight + "/" + de.scrollWidth + "x" + de.scrollHeight;
+    for (const el of document.querySelectorAll("[id]")) {
+      const b = el.getBoundingClientRect();
+      if (b.width || b.height) s += "|" + el.id + " " + (b.x | 0) + "," + (b.y | 0) + "," + (b.width | 0) + "," + (b.height | 0);
+    }
+    return s;
+  };
+  /* A wait made inside the page names itself, and settle() carries its outcome into the record. */
+  window.__smokeIn = [];
+  window.__smokeSettle = async (ms, label) => {
+    const deadline = performance.now() + ms, t0 = performance.now();
+    const frame = () => new Promise(r => requestAnimationFrame(r));
+    let last = null, same = 0, r = null;
+    while (performance.now() <= deadline) {
+      await frame();
+      const now = shot();
+      if (!due.size && !moving() && now === last) { if (++same >= quietFrames - 1) { r = { ok: true, ms: Math.round(performance.now() - t0) }; break; } }
+      else same = 0;
+      last = now;
+    }
+    if (!r) r = { ok: false, ms: Math.round(performance.now() - t0), due: Array.from(due.values()), moving: moving(), still: same };
+    if (label) window.__smokeIn.push(Object.assign({ label: label }, r));
+    return r;
+  };
+};
+/* A wait that reaches its ceiling is recorded by name, with what was still due, and asserted with
+   the viewport waits at the end of the run. */
+const SETTLE_WAITS = { n: 0, settled: 0, ms: 0, worst: 0, worstAt: "", out: [] };
+const SETTLE_CEILING_MS = 10000;
+const NAVIGATED = /Execution context was destroyed|Cannot find context|detached Frame|Navigating frame was detached/i;
+
+/** Wait until the page has finished answering the act just done. `label` names what is awaited.
+ *  A navigation during the wait (an act that reloads) waits on the new document instead. */
+async function settle(pg, label, cap) {
+  const t0 = Date.now(), ceiling = cap || SETTLE_CEILING_MS;
+  let r;
+  for (;;) {
+    r = await pg.evaluate(async ms => {
+      if (!window.__smokeSettle) return { ok: false, none: true, inPage: [] };
+      const got = await window.__smokeSettle(ms);
+      return Object.assign(got, { inPage: window.__smokeIn.splice(0) });
+    }, Math.max(1, ceiling - (Date.now() - t0))).catch(x => ({ ok: false, threw: String(x && x.message || x).slice(0, 80), inPage: [] }));
+    if (!(r.threw && NAVIGATED.test(r.threw) && Date.now() - t0 < ceiling)) break;
+    await pg.waitForFunction(() => document.readyState === "complete" && !!window.__smokeSettle, { timeout: Math.max(1, ceiling - (Date.now() - t0)), polling: 50 }).catch(() => {});
+  }
+  r.inPage.forEach(settled);
+  settled(Object.assign(r, { label: label, ms: Date.now() - t0 }));
+  return r.ok;
+}
+/** One wait's outcome into the record, made here or inside the page. */
+function settled(r) {
+  SETTLE_WAITS.n++;
+  SETTLE_WAITS.ms += r.ms;
+  if (r.ok) SETTLE_WAITS.settled++;
+  else SETTLE_WAITS.out.push(r.label + (r.none ? ", no timer watch on this page" : r.threw ? ", " + r.threw
+    : " (still due: timers " + JSON.stringify(r.due) + ", " + r.moving + " animation(s) running, " + r.still + " quiet frame(s))"));
+  if (r.ms > SETTLE_WAITS.worst) { SETTLE_WAITS.worst = r.ms; SETTLE_WAITS.worstAt = r.label; }
 }
 
 const BOOT_OFFER = /^(load|yes|tak)([^a-z]|$)|load it|load the catalog|sample catalog|update/;
@@ -474,14 +554,14 @@ const t0 = Date.now();
       return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
     await p.mouse.move(4, 940);
     await p.evaluate(() => { if (document.activeElement) document.activeElement.blur(); });
-    await sleep(260);
+    await settle(p, "s1 evaluate(() => { if (document.activeElement) document.activeElement.b...");
     const rest = await p.evaluate(read);
-    await p.mouse.move(box.x, box.y); await sleep(320);
+    await p.mouse.move(box.x, box.y); await settle(p, "s2 mouse.move(box.x, box.y)");
     const hover = await p.evaluate(read);
-    await p.mouse.move(4, 940); await sleep(260);
+    await p.mouse.move(4, 940); await settle(p, "s3 mouse.move(4, 940)");
     await p.keyboard.down("Shift"); await p.keyboard.up("Shift");
     await p.evaluate(() => document.getElementById("theme").focus());
-    await sleep(320);
+    await settle(p, "s4 evaluate(() => document.getElementById('theme').focus())");
     const focus = await p.evaluate(read);
     await p.evaluate(() => { if (document.activeElement) document.activeElement.blur(); });
     return { rest, hover, focus };
@@ -498,7 +578,7 @@ const t0 = Date.now();
   const toggles = new Set(["rail", "pills"]);
   let opened = 0;
   for (const act of acts.filter(a => a !== "tour")) {
-    await p.evaluate(a => { const x = document.querySelector('[data-act="' + a + '"]'); if (x) x.click(); }, act); await sleep(600);
+    await p.evaluate(a => { const x = document.querySelector('[data-act="' + a + '"]'); if (x) x.click(); }, act); await settle(p, "s5 evaluate(a => { const x = document.querySelector('[data-act='' + a +...");
     const modal = await p.evaluate(() => {
       const m = document.getElementById("modalCard");
       const dialog = !!(m && m.offsetParent);
@@ -506,9 +586,9 @@ const t0 = Date.now();
       return dialog || tab;
     });
     if (modal) opened++;
-    await p.keyboard.press("Escape"); await sleep(350);
+    await p.keyboard.press("Escape"); await settle(p, "s6 keyboard.press('Escape')");
     await p.evaluate(() => { if (screenOn) closeScreenTab(screenOn); });
-    if (toggles.has(act)) { await p.evaluate(a => { const x = document.querySelector('[data-act="' + a + '"]'); if (x) x.click(); }, act); await sleep(500); await p.keyboard.press("Escape"); await sleep(200); }
+    if (toggles.has(act)) { await p.evaluate(a => { const x = document.querySelector('[data-act="' + a + '"]'); if (x) x.click(); }, act); await settle(p, "s7 if (toggles.has(act)) { evaluate(a => { const x = document.querySelec..."); await p.keyboard.press("Escape"); await settle(p, "s8 keyboard.press('Escape')"); }
   }
   check(acts.length >= 6 && opened >= 2, acts.length + " menu actions exercised, " + opened + " opened a dialog");
   clean(e, "menu actions");
@@ -537,7 +617,7 @@ const t0 = Date.now();
   await p.keyboard.down("Control"); await p.keyboard.down("Shift");
   await p.keyboard.press("KeyM");
   await p.keyboard.up("Shift"); await p.keyboard.up("Control");
-  await sleep(800);
+  await settle(p, "s9 keyboard.up('Shift'); keyboard.up('Control')");
   const mt = await p.evaluate(() => {
     const host = document.getElementById("screenHost");
     const grid = host && !host.hidden && host.querySelector(".mt-grid");
@@ -569,13 +649,13 @@ const t0 = Date.now();
      ancestor of the last action whose overflow scrolls, is taken to the end, and that action
      sits inside the container's visible area. The panel rebuilds itself on a resize. */
   await sized(p, 1280, 880, "maintenance 1280x880");
-  await sleep(300);
+  await settle(p, "s10 sized(p, 1280, 880, 'maintenance 1280x880')");
   const mtWide = await p.evaluate(() => {
     const host = document.getElementById("screenHost");
     return host && !host.hidden ? [innerWidth, innerHeight, host.scrollHeight, host.clientHeight] : null;
   });
   await sized(p, 959, 586, "maintenance 959x586");
-  await sleep(300);
+  await settle(p, "s11 sized(p, 959, 586, 'maintenance 959x586')");
   const mtFloor = await p.evaluate(() => {
     const host = document.getElementById("screenHost");
     const page = host && !host.hidden ? host.querySelector(".mt-screen") : null;
@@ -614,7 +694,7 @@ const t0 = Date.now();
     "the maintenance panel fits at 1280 x 880 without scrolling, and at 959 x 586 its own scroll reaches the last action: "
     + JSON.stringify({ wide: mtWide, floor: mtFloor }));
   await p.evaluate(() => { const x = document.querySelector("#tabsBar .tab.on .tab-x"); if (x) x.click(); });
-  await sleep(500);
+  await settle(p, "s12 evaluate(() => { const x = document.querySelector('#tabsBar .tab.on ....");
   clean(e, "the maintenance panel");
 
   /* THE TOUR, WALKED AS A PERSON WALKS IT, and watched through what a person sees.
@@ -675,7 +755,7 @@ const t0 = Date.now();
     await w.waitForFunction(() => sessionStorage.getItem("eTourAt") === "name", { timeout: 30000, polling: 100 }).catch(() => {});
     walkStart = { opened, at: await TW.at(w) };
     walk = await TW.walkTour(w, { loaded: true });
-    await sleep(400);
+    await settle(w, "s13 walk = TW.walkTour(w, { loaded: true })");
     walkEnd = await w.evaluate(TW.LOOK);
   } catch (x) {
     walkLate.push("the walk threw: " + String(x && x.message || x).slice(0, 160));
@@ -734,19 +814,19 @@ const t0 = Date.now();
     "and Finish on the last step takes the overlay off the screen, rather than only flagging the tour done");
   /* The second door out: Escape while the keyboard is in the bubble, from the Menu's route. The first
      step takes the keyboard for its name field, so that is where it is. */
-  await menuTour(p); await sleep(700);
+  await menuTour(p); await settle(p, "s14 menuTour(p)");
   const tourAgain = await tourShot();
-  await p.keyboard.press("Escape"); await sleep(500);
+  await p.keyboard.press("Escape"); await settle(p, "s15 keyboard.press('Escape')");
   const tourEsc = await tourShot();
   check(tourAgain.up && tourAgain.at === "name" && !tourEsc.up, "Escape in the bubble takes the tour down again, opened from the"
     + " menu's own route (" + tourAgain.at + " up, " + tourEsc.w + "px after)");
-  await p.keyboard.press("Escape"); await sleep(300);
+  await p.keyboard.press("Escape"); await settle(p, "s16 keyboard.press('Escape')");
   /* THE PAGE STAYS USABLE UNDER THE TOUR (Maxim, 2026-09-26): nothing darkens it or holds its
      clicks, a click on it never takes the bubble down, and Escape outside the bubble is the page's.
      The search box is what is clicked, because a click there changes nothing another leg reads.
      A window opened over the page takes the bubble behind it, and closing the window brings the
      bubble back: read as the tour's own stacking against the dialogs' 200. */
-  await menuTour(p); await sleep(700);
+  await menuTour(p); await settle(p, "s17 menuTour(p)");
   const under = await p.evaluate(() => {
     /* The first step's bubble hangs below the mark and may cover the box's left end, and the clear
        button and the placeholder sit on it too, so the point is the first one along the box, right to
@@ -758,18 +838,19 @@ const t0 = Date.now();
     }
     return { x: 0, y: 0, page: false };
   });
+  /* The two sleeps here are the window in which the bubble must NOT come down: an absence, kept as a length of time. */
   await p.mouse.click(under.x, under.y); await sleep(300);
   const took = await p.evaluate(() => document.activeElement && document.activeElement.id);
   await p.keyboard.press("Escape"); await sleep(400);
   const kept = await tourShot();
   await p.evaluate(() => { openCardEditor(null); });
-  await sleep(900);
+  await settle(p, "s20 evaluate(() => { openCardEditor(null); })");
   const behind = await p.evaluate(() => ({ lib: !document.getElementById("modal").hidden,
     z: getComputedStyle(document.getElementById("tourRoot")).zIndex }));
-  await p.evaluate(() => closeModal()); await sleep(600);
+  await p.evaluate(() => closeModal()); await settle(p, "s21 evaluate(() => closeModal())");
   const front = await p.evaluate(() => getComputedStyle(document.getElementById("tourRoot")).zIndex);
   await p.evaluate(() => { const k = document.getElementById("tourSkip"); if (k) k.click(); });
-  await sleep(500);
+  await settle(p, "s22 evaluate(() => { const k = document.getElementById('tourSkip'); if (k...");
   check(under.page && took === "intent" && kept.up && kept.at === "name",
     "the page stays usable under the tour: the search box is what a click there lands on and it takes the"
     + " keyboard, and the click and an Escape there leave the bubble up on its step (" + JSON.stringify({ under: under.page, took, up: kept.up, at: kept.at }) + ")");
@@ -805,18 +886,18 @@ const t0 = Date.now();
   const REPAINT = { CATS: "applyCatsToGlobal", rail: "drawIntentRail", pills: "drawPills",
     tabs: "drawTabs", roleDrum: "syncRoleDrum", cards: "render" };
   const en0 = await surfaces();
-  const pl = await p.evaluate(async () => { setUiLang("pl"); await new Promise(r => setTimeout(r, 400));
+  const pl = await p.evaluate(async () => { setUiLang("pl"); await __smokeSettle(10000, "i1 const pl = p.evaluate(async () => { setUiLang('pl')");
     const l = uiLang(); const en = t("Settings"); return { l, translated: en !== "Settings" }; });
-  await sleep(400);
+  await settle(p, "s23 const l = uiLang(); const en = t('Settings'); return { l, translated:...");
   const plSurf = await surfaces();
   check(pl.l === "pl" && pl.translated, "interface switched to Polish and a chrome string followed");
   for (const k of Object.keys(REPAINT)) {
     check(en0[k].length > 0 && plSurf[k] !== en0[k], "and the " + k + " surface repainted, so "
       + REPAINT[k] + " ran (" + en0[k].length + " chars to " + plSurf[k].length + ")");
   }
-  for (const act of ["settings", "manage"]) { await p.evaluate(a => document.querySelector('[data-act="' + a + '"]').click(), act); await sleep(700); await p.keyboard.press("Escape"); await sleep(300); await p.evaluate(() => { if (screenOn) closeScreenTab(screenOn); }); await sleep(300); }
-  await p.evaluate(async () => { setUiLang("en"); await new Promise(r => setTimeout(r, 400)); });
-  await sleep(400);
+  for (const act of ["settings", "manage"]) { await p.evaluate(a => document.querySelector('[data-act="' + a + '"]').click(), act); await settle(p, "s24 for (const act of ['settings', 'manage']) { evaluate(a => document.qu..."); await p.keyboard.press("Escape"); await settle(p, "s25 keyboard.press('Escape')"); await p.evaluate(() => { if (screenOn) closeScreenTab(screenOn); }); await settle(p, "s26 evaluate(() => { if (screenOn) closeScreenTab(screenOn); })"); }
+  await p.evaluate(async () => { setUiLang("en"); await __smokeSettle(10000, "i2 p.evaluate(async () => { setUiLang('en')"); });
+  await settle(p, "s27 the interface back in English");
   const en1 = await surfaces();
   check(await p.evaluate(() => uiLang() === "en"), "and back to English");
   for (const k of Object.keys(REPAINT)) {
@@ -836,9 +917,9 @@ const t0 = Date.now();
   const themeSnap = () => p.evaluate(() => ({ attr: document.documentElement.dataset.theme || null,
     key: localStorage.getItem("eTheme"), bg: getComputedStyle(document.body).backgroundColor }));
   const th0 = await themeSnap();
-  await p.evaluate(() => document.getElementById("theme").click()); await sleep(700);
+  await p.evaluate(() => document.getElementById("theme").click()); await settle(p, "s28 evaluate(() => document.getElementById('theme').click())");
   const th1 = await themeSnap();
-  await p.evaluate(() => document.getElementById("theme").click()); await sleep(700);
+  await p.evaluate(() => document.getElementById("theme").click()); await settle(p, "s29 evaluate(() => document.getElementById('theme').click())");
   const th2 = await themeSnap();
   await p.evaluate(k => { if (k === null) localStorage.removeItem("eTheme"); else localStorage.setItem("eTheme", k); }, th0.key);
   check(th1.attr !== th0.attr && (th1.attr === "dark" || th1.attr === "light"),
@@ -859,22 +940,22 @@ const t0 = Date.now();
   await p.evaluate(() => { const s = document.createElement("style"); s.id = "__stillHide";
     s.textContent = "#list > *{visibility:hidden!important}"; document.head.appendChild(s);
     document.getElementById("pageScroll").scrollTop = 0; });
-  await sleep(300);
+  await settle(p, "s30 document.getElementById('pageScroll').scrollTop = 0; })");
   const stillBox = await p.evaluate(() => { const sc = document.getElementById("pageScroll").getBoundingClientRect(),
     m = document.querySelector("main").getBoundingClientRect();
     return { x: Math.round(m.left + 40), y: Math.round(sc.top + sc.height / 2), width: 48, height: 48 }; });
   const stillShot = () => p.screenshot({ clip: stillBox, captureBeyondViewport: false, encoding: "base64" });
   const cardTop = () => p.evaluate(() => { const c = document.querySelector("#list .card"); return c ? c.getBoundingClientRect().top : null; });
   const still0 = await stillShot(), top0 = await cardTop();
-  await p.evaluate(() => { document.getElementById("pageScroll").scrollTop += 7; }); await sleep(300);
+  await p.evaluate(() => { document.getElementById("pageScroll").scrollTop += 7; }); await settle(p, "s31 evaluate(() => { document.getElementById('pageScroll').scrollTop += 7...");
   const still1 = await stillShot(), top1 = await cardTop();
   const scrolled = await p.evaluate(() => document.getElementById("pageScroll").scrollTop);
-  await p.evaluate(() => { document.querySelector("#dotField > div").style.backgroundImage = "none"; }); await sleep(200);
+  await p.evaluate(() => { document.querySelector("#dotField > div").style.backgroundImage = "none"; }); await settle(p, "s32 evaluate(() => { document.querySelector('#dotField > div').style.back...");
   const stillOff = await stillShot();
   await p.evaluate(() => { document.querySelector("#dotField > div").style.backgroundImage = "";
     const s = document.getElementById("__stillHide"); if (s) s.remove();
     document.getElementById("pageScroll").scrollTop = 0; });
-  await sleep(300);
+  await settle(p, "s33 document.getElementById('pageScroll').scrollTop = 0; })");
   check(scrolled === 7 && top0 !== null && Math.round(top0 - top1) === 7 && still0 === still1 && stillOff !== still1,
     "the dot field stands still while the cards scroll: the list moved " + (top0 === null ? "no card" : Math.round(top0 - top1)
     + " px") + " at scrollTop " + scrolled + ", and the patch of field at " + stillBox.x + "," + stillBox.y + " is "
@@ -907,10 +988,10 @@ const t0 = Date.now();
   const extentStates = [];
   for (const rail of [false, true]) {
     if ((await extentRail()) !== rail) {
-      await p.evaluate(() => document.querySelector('[data-act="rail"]').click()); await sleep(900);
+      await p.evaluate(() => document.querySelector('[data-act="rail"]').click()); await settle(p, "s34 evaluate(() => document.querySelector('[data-act='rail']').click())");
     }
     for (const backdrop of [false, true]) {
-      await p.evaluate(on => document.body.classList.toggle("e-backdrop", on), backdrop); await sleep(300);
+      await p.evaluate(on => document.body.classList.toggle("e-backdrop", on), backdrop); await settle(p, "s35 evaluate(on => document.body.classList.toggle('e-backdrop', on), back...");
       const at = await p.evaluate(() => {
         const sc = document.getElementById("pageScroll").getBoundingClientRect(),
           m = document.querySelector("main").getBoundingClientRect(), w = innerWidth,
@@ -950,12 +1031,12 @@ const t0 = Date.now();
       await p.evaluate(() => { const s = document.createElement("style"); s.id = "__extentOff";
         s.textContent = "#dotField>div,#pageScroll,main,[data-extent-off],[data-extent-off-before]::before,"
           + "[data-extent-off-after]::after{background-image:none!important}"; document.head.appendChild(s); });
-      await sleep(200);
+      await settle(p, "s36 the dot layers turned off");
       const off = await shoot();
       await p.evaluate(() => { const s = document.getElementById("__extentOff"); if (s) s.remove();
         for (const el of document.querySelectorAll("[data-extent-off],[data-extent-off-before],[data-extent-off-after]"))
           for (const n of ["data-extent-off", "data-extent-off-before", "data-extent-off-after"]) el.removeAttribute(n); });
-      await sleep(200);
+      await settle(p, "s37 for (const n of ['data-extent-off', 'data-extent-off-before', 'data-e...");
       extentStates.push({ rail: rail, backdrop: backdrop, at: at,
         small: names.filter(n => on[n] === null),
         holds: names.filter(n => on[n] !== null && pngDiffers(on[n], off[n])) });
@@ -966,7 +1047,7 @@ const t0 = Date.now();
     const s = document.getElementById("__extentHide"); if (s) s.remove();
     document.getElementById("pageScroll").scrollTop = 0; });
   if ((await extentRail()) !== railWas) {
-    await p.evaluate(() => document.querySelector('[data-act="rail"]').click()); await sleep(700);
+    await p.evaluate(() => document.querySelector('[data-act="rail"]').click()); await settle(p, "s38 evaluate(() => document.querySelector('[data-act='rail']').click())");
   }
   const extentSaid = extentStates.map(s => "rail " + (s.rail ? "docked" : "hidden") + (s.backdrop ? " + backdrop" : "")
     + ": dots in [" + s.holds.join(",") + "]" + (s.small.length ? ", too small to read [" + s.small.join(",") + "]" : "")).join("; ");
@@ -991,7 +1072,12 @@ const t0 = Date.now();
      first frame. */
   e = since();
   const tileR = await p.evaluate(() => document.getElementById("theme").getBoundingClientRect().toJSON());
-  await p.mouse.move(tileR.x + tileR.width / 2, tileR.y + tileR.height / 2); await sleep(400);
+  await p.mouse.move(tileR.x + tileR.width / 2, tileR.y + tileR.height / 2); await settle(p, "s39 mouse.move(tileR.x + tileR.width / 2, tileR.y + tileR.height / 2)");
+  /* The press needs the tile itself under the pointer, so the wait is for that, recorded with the settle waits. */
+  const t39 = Date.now();
+  const onTile = await p.waitForFunction(r => { const el = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+    return !!el && !!el.closest("#theme"); }, { timeout: SETTLE_CEILING_MS, polling: "raf" }, tileR).then(() => true, () => false);
+  settled({ ok: onTile, label: "s39b the theme tile under the pointer", ms: Date.now() - t39, threw: onTile ? "" : "never came" });
   const flashRun = p.evaluate(() => new Promise(res => {
     const t0 = performance.now(), from = document.documentElement.dataset.theme, f = [];
     const motion = localStorage.getItem("eMotionOff") !== "1"
@@ -1012,13 +1098,13 @@ const t0 = Date.now();
   }));
   await p.mouse.down(); await p.mouse.up();
   const flash = await flashRun;
-  await p.mouse.move(4, 900); await sleep(200);
+  await p.mouse.move(4, 900); await settle(p, "s40 mouse.move(4, 900)");
   check(!!flash.first && flash.eased != null && flash.eased <= 250
         && (!flash.motion || flash.first.turn !== flash.last.turn),
     "the theme lands at once and the tile eases to its resting colour " + flash.last.bg + " in "
     + flash.eased + " ms from the first frame of the new theme, over " + flash.n + " frame(s), while the icon turns from "
     + (flash.first || {}).turn + " to " + flash.last.turn);
-  await p.evaluate(() => document.getElementById("theme").click()); await sleep(500);
+  await p.evaluate(() => document.getElementById("theme").click()); await settle(p, "s41 evaluate(() => document.getElementById('theme').click())");
   await p.evaluate(k => { if (k === null) localStorage.removeItem("eTheme"); else localStorage.setItem("eTheme", k); }, th0.key);
   clean(e, "the theme flip");
 
@@ -1047,13 +1133,13 @@ const t0 = Date.now();
     await p.evaluate(() => { const s = document.createElement("style"); s.id = "__markHold";
       s.textContent = ".brand-tile svg path,.brand-tile canvas.brand-fifth{visibility:hidden!important}"; document.head.appendChild(s); });
     await p.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
-    await sleep(300);
+    await settle(p, "s42 emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduc...");
     const from = await shot();
     await pressTheme();
     const instant = { anims: await vtNow(), first: await shot() };
-    await sleep(300);
+    await settle(p, "s43 const instant = { anims: vtNow(), first: shot() }");
     const to = await shot();
-    await pressTheme(); await sleep(300);
+    await pressTheme(); await settle(p, "s44 pressTheme()");
     await p.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "no-preference" }]);
     await pressTheme();
     const moving = await vtNow();
@@ -1071,7 +1157,7 @@ const t0 = Date.now();
     }
     const left = await vtNow();
     const clipsOff = settled.split("|").map((x, i) => (x === to.split("|")[i] ? 0 : 1));
-    await pressTheme(); await sleep(700);
+    await pressTheme(); await settle(p, "s45 pressTheme()");
     await p.evaluate(k => { const h = document.getElementById("__markHold"); if (h) h.remove();
       if (k === null) localStorage.removeItem("eTheme"); else localStorage.setItem("eTheme", k); }, th0.key);
     check(moving === 0 && left === 0 && steady && settled === to && from !== to,
@@ -1088,13 +1174,13 @@ const t0 = Date.now();
   e = since();
   const themes = await p.evaluate(async () => {
     const bg = () => getComputedStyle(document.body).backgroundColor;
-    document.documentElement.dataset.theme = "dark"; await new Promise(r => setTimeout(r, 150)); const d = bg();
-    document.documentElement.dataset.theme = "light"; await new Promise(r => setTimeout(r, 150)); const l = bg();
-    document.body.classList.add("glass-off"); await new Promise(r => setTimeout(r, 100));
+    document.documentElement.dataset.theme = "dark"; await __smokeSettle(10000, "i3 document.documentElement.dataset.theme = 'dark'"); const d = bg();
+    document.documentElement.dataset.theme = "light"; await __smokeSettle(10000, "i4 document.documentElement.dataset.theme = 'light'"); const l = bg();
+    document.body.classList.add("glass-off"); await __smokeSettle(10000, "i5 document.body.classList.add('glass-off')");
     const off = getComputedStyle(document.body).getPropertyValue("--glass-mid-filter").trim();   // the docked panel is solid, so the token the switch sets on body is what to read
-    openCardEditor(null); await new Promise(r => setTimeout(r, 300));
+    openCardEditor(null); await __smokeSettle(10000, "i6 openCardEditor(null)");
     const scrimOff = getComputedStyle(document.querySelector(".modal-bg")).backdropFilter;
-    document.body.classList.remove("glass-off"); await new Promise(r => setTimeout(r, 100));
+    document.body.classList.remove("glass-off"); await __smokeSettle(10000, "i7 document.body.classList.remove('glass-off')");
     const scrimOn = getComputedStyle(document.querySelector(".modal-bg")).backdropFilter;
     dismissModal(); delete document.documentElement.dataset.theme;
     return { d, l, off, scrimOff, scrimOn, mark: getComputedStyle(document.documentElement).getPropertyValue("--mark-filter").trim() };
@@ -1111,14 +1197,14 @@ const t0 = Date.now();
   e = since();
   const aboutMark = await p.evaluate(async () => {
     const read = async theme => {
-      document.documentElement.dataset.theme = theme; await new Promise(r => setTimeout(r, 150));
-      openSettings("about"); await new Promise(r => setTimeout(r, 250));
+      document.documentElement.dataset.theme = theme; await __smokeSettle(10000, "i8 document.documentElement.dataset.theme = theme");
+      openSettings("about"); await __smokeSettle(10000, "i9 openSettings('about')");
       const el = document.querySelector(".about-tile"), svg = el.querySelector("svg");
       const out = { bg: getComputedStyle(el).backgroundColor,
         grounds: svg.querySelectorAll("rect,circle,ellipse,polygon").length,
         paths: svg.querySelectorAll("path").length,
         fill: getComputedStyle(svg.querySelector("path")).fill };
-      closeScreenTab("settings"); await new Promise(r => setTimeout(r, 200));
+      closeScreenTab("settings"); await __smokeSettle(10000, "i10 closeScreenTab('settings')");
       return out;
     };
     const dark = await read("dark"), light = await read("light");
@@ -1136,7 +1222,6 @@ const t0 = Date.now();
      default before boot writes one), dark and light. Every value is a computed colour, so a
      colour-mix or a variable is judged by what it paints. */
   const themeColours = await p.evaluate(async () => {
-    const wait = ms => new Promise(r => setTimeout(r, ms));
     const was = document.documentElement.dataset.theme;
     /* Painted into one canvas pixel and read back, so any serialisation (rgb, color(srgb ...))
        comes out as 0 to 255 and an alpha of 0 to 1. */
@@ -1148,18 +1233,18 @@ const t0 = Date.now();
     const out = {};
     for (const th of ["unset", "dark", "light"]) {
       if (th === "unset") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = th;
-      await wait(300);
+      await __smokeSettle(10000, "i11 if (th === 'unset') delete document.documentElement.datas...");
       const sc = getComputedStyle(document.querySelector(".scroller")).scrollbarColor, cut = sc.indexOf(")") + 1;
       out[th] = { bg: res("var(--bg)"), thumb: res("var(--scroll-thumb)"), hover: res("var(--scroll-thumb-hover)"),
         bar: px(sc.slice(0, cut)), track: px(sc.slice(cut).trim()), accent: res("var(--accent)"), bub: res("var(--bub)") };
       /* Settings' Appearance holds the segmented switches the blue was judged by. The screen has no Close. */
-      hooks.openSettings(); await wait(700);
+      hooks.openSettings(); await __smokeSettle(10000, "i12 hooks.openSettings()");
       const app = document.querySelector('#screenHost [data-sx="appearance"]');
       if (app) app.click();
-      await wait(200);
+      await __smokeSettle(10000, "i13 if (app) app.click()");
       const page = document.getElementById("setBody");
       out[th].segs = [...page.querySelectorAll(".seg")].map(s => px(getComputedStyle(s, "::before").backgroundColor));
-      closeScreenTab("settings"); await wait(400);
+      closeScreenTab("settings"); await __smokeSettle(10000, "i14 closeScreenTab('settings')");
       /* A FILL, painted: a selected pill is a solid fill under white words. Put on the page for the reading and
          taken out again. */
       const paint = (cls, tag) => { const el = document.createElement(tag); el.className = cls; document.body.appendChild(el);
@@ -1168,7 +1253,7 @@ const t0 = Date.now();
       out[th].pill = paint("pill on", "span").bg;
     }
     if (was) document.documentElement.dataset.theme = was; else delete document.documentElement.dataset.theme;
-    await wait(300);
+    await __smokeSettle(10000, "i15 if (was) document.documentElement.dataset.theme = was; el...");
     return out;
   });
   /* The thumb reads as the see-through grey did over the canvas: the grey at its share, laid over
@@ -1209,7 +1294,6 @@ const t0 = Date.now();
      without it. Read off a copy of the selected tab without its selection or category, put on the
      page for the reading and taken out again. */
   const tabDots = await p.evaluate(async () => {
-    const wait = ms => new Promise(r => setTimeout(r, ms));
     const cx = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true });
     const px = c => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = "#000"; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1);
       const d = cx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], Math.round(d[3] / 255 * 100) / 100]; };
@@ -1225,14 +1309,14 @@ const t0 = Date.now();
     const out = [];
     for (const [th, back] of [["light", true], ["dark", true], ["light", false], ["dark", false]]) {
       document.documentElement.dataset.theme = th; document.body.classList.toggle("e-backdrop", back);
-      await wait(200);
+      await __smokeSettle(10000, "i16 document.documentElement.dataset.theme = th; document.bod...");
       out.push({ th, back, dot: px(getComputedStyle(off.querySelector(".tab-label"), "::before").backgroundColor),
         ink: res("var(--ink)"), band: res("var(--band-ink)") });
     }
     off.remove();
     document.body.classList.toggle("e-backdrop", bd);
     if (was) document.documentElement.dataset.theme = was; else delete document.documentElement.dataset.theme;
-    await wait(200);
+    await __smokeSettle(10000, "i17 if (was) document.documentElement.dataset.theme = was; el...");
     return out;
   });
   const white = c => c[0] === 255 && c[1] === 255 && c[2] === 255;
@@ -1246,17 +1330,17 @@ const t0 = Date.now();
   e = since();
   const tm = await p.evaluate(async () => {
     const read = async l => {
-      setUiLang(l); await new Promise(r => setTimeout(r, 400));
+      setUiLang(l); await __smokeSettle(10000, "i18 setUiLang(l)");
       const screen = document.body.innerText;
-      openAbout(); await new Promise(r => setTimeout(r, 250));
+      openAbout(); await __smokeSettle(10000, "i19 openAbout()");
       const sub = (document.querySelector(".about-in .about-credit").innerText || "").split("\n");
       const all = document.querySelector(".about-in").innerText;
-      closeScreenTab("settings"); await new Promise(r => setTimeout(r, 200));
+      closeScreenTab("settings"); await __smokeSettle(10000, "i20 closeScreenTab('settings')");
       return { screen, last: (sub[sub.length - 3] || "").trim(), licensor: (sub[sub.length - 2] || "").trim(),
         maker: sub[sub.length - 1].trim(), all };
     };
     const en = await read("en"), pl = await read("pl");
-    setUiLang("en"); await new Promise(r => setTimeout(r, 400));
+    setUiLang("en"); await __smokeSettle(10000, "i21 setUiLang('en')");
     return { en, pl };
   });
   /* About names the person as he is known, Max Gwiazda, in the © line and the trademark sentence alike (Max, 2026-11-11);
@@ -1308,7 +1392,7 @@ const t0 = Date.now();
   const footerGap = async (w, lang) => {
     await p.setViewport({ width: w, height: 950 });
     await p.evaluate(l => setUiLang(l), lang);
-    await sleep(700);
+    await settle(p, "s46 evaluate(l => setUiLang(l), lang)");
     return p.evaluate(() => {
       const foot = document.querySelector("footer"), fab = document.getElementById("addCardFab");
       if (!foot || !fab || fab.hidden) return { hit: true, gap: null };
@@ -1409,25 +1493,24 @@ const t0 = Date.now();
   e = since();
   await sized(p, 430, 950, "a control behind the door", 30000);
   const behindDoor = await p.evaluate(async () => {
-    const wait = ms => new Promise(r => setTimeout(r, ms));
-    const open = async () => { document.getElementById("moreBtn").click(); await wait(250); };
+    const open = async () => { document.getElementById("moreBtn").click(); await __smokeSettle(10000, "i22 const open = async () => { document.getElementById('moreB..."); };
     const row = id => document.getElementById(id);
     const out = { hidden: ["#theme", "#factsBtn", "#seg"].every(s => getComputedStyle(document.querySelector(s)).display === "none"),
                   rows: ["moreFacts", "moreTheme", "moreLang"].filter(id => !row(id).hidden) };
     await open();
     out.menuUp = !document.getElementById("moreMenu").hidden;
     out.themeWas = document.documentElement.dataset.theme || null;
-    row("moreTheme").click(); await wait(600);
+    row("moreTheme").click(); await __smokeSettle(10000, "i23 row('moreTheme').click()");
     out.themeNow = document.documentElement.dataset.theme || null;
     out.closedAfter = document.getElementById("moreMenu").hidden;
     await open();
-    row("moreFacts").click(); await wait(500);
+    row("moreFacts").click(); await __smokeSettle(10000, "i24 row('moreFacts').click()");
     out.factsUp = !document.getElementById("factsPanel").hidden;
-    document.getElementById("factsBtn").click(); await wait(300);
+    document.getElementById("factsBtn").click(); await __smokeSettle(10000, "i25 document.getElementById('factsBtn').click()");
     await open();
     out.langWas = (document.querySelector("#seg button.on") || {}).dataset.l;
     out.badgeWas = document.getElementById("moreLangBadge").textContent;
-    row("moreLang").click(); await wait(700);
+    row("moreLang").click(); await __smokeSettle(10000, "i26 row('moreLang').click()");
     out.langNow = (document.querySelector("#seg button.on") || {}).dataset.l;
     return out;
   });
@@ -1449,16 +1532,15 @@ const t0 = Date.now();
   e = since();
   await sized(p, 300, 950, "the PAX box's own floor", 30000);
   const paxFloor = await p.evaluate(async () => {
-    const wait = ms => new Promise(r => setTimeout(r, ms));
     const pax = document.querySelector(".fills > .fill");
     const find = document.querySelectorAll(".fills > .fill")[1];
     const wide = el => Math.round(el.getBoundingClientRect().width);
     const out = { min: Math.round(parseFloat(getComputedStyle(pax).minWidth) || 0),
                   searchFloor: Math.round(parseFloat(getComputedStyle(find).flexBasis) || 0),
                   on: wide(pax) };
-    pax.style.minWidth = "0"; await wait(250);
+    pax.style.minWidth = "0"; await __smokeSettle(10000, "i27 pax.style.minWidth = '0'");
     out.off = wide(pax);
-    pax.style.minWidth = ""; await wait(250);
+    pax.style.minWidth = ""; await __smokeSettle(10000, "i28 pax.style.minWidth = ''");
     out.back = wide(pax);
     return out;
   });
@@ -1484,63 +1566,64 @@ const t0 = Date.now();
     return { common, kept }; });
   const poolOk = r => r.common >= 10 && r.kept >= 0.9 * r.common;
   await poolMark();
-  await p.evaluate(() => [...document.querySelectorAll("#intentRailList .rail-item")][6].click()); await sleep(600);
+  await p.evaluate(() => [...document.querySelectorAll("#intentRailList .rail-item")][6].click()); await settle(p, "s47 evaluate(() => [...document.querySelectorAll('#intentRailList .rail-i...");
   const poolPick = await poolKept();
   check(poolOk(poolPick), "an intent pick keeps the cards it does not change: " + poolPick.kept + " of "
     + poolPick.common + " untokened cards on screen before and after are the same nodes");
   await poolMark();
-  await p.evaluate(() => { const el = document.querySelector("#list .card[data-id]"); bumpUseCount(el.getAttribute("data-id"), "en"); render(); }); await sleep(300);
+  await p.evaluate(() => { const el = document.querySelector("#list .card[data-id]"); bumpUseCount(el.getAttribute("data-id"), "en"); render(); }); await settle(p, "s48 evaluate(() => { const el = document.querySelector('#list .card[data-...");
   const poolCopy = await poolKept();
   check(poolOk(poolCopy), "and a copy's count keeps them through the next render: " + poolCopy.kept + " of "
     + poolCopy.common + " the same nodes");
-  await p.evaluate(() => [...document.querySelectorAll("#intentRailList .rail-item:not(.on)")][2].dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey: true }))); await sleep(600);
+  await p.evaluate(() => [...document.querySelectorAll("#intentRailList .rail-item:not(.on)")][2].dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey: true }))); await settle(p, "s49 evaluate(() => [...document.querySelectorAll('#intentRailList .rail-i...");
   const rail = await p.evaluate(() => { const box = document.getElementById("intentRailList"), on = [...box.querySelectorAll(".rail-item.on")];
     const t0 = on[0] && on[0].getBoundingClientRect(), first = box.querySelector(".rail-item:not(.on)"), f = first && first.getBoundingClientRect();
     return { pinned: on.length, docked: document.body.classList.contains("rail-on"), aboveList: !!t0 && t0.bottom <= box.getBoundingClientRect().top + 0.5,
              plainInside: !!f && f.top >= box.getBoundingClientRect().top - 0.01, pos: on[0] && getComputedStyle(on[0]).position,
              x: t0 ? t0.left + t0.width / 2 : 0, y: t0 ? t0.top + t0.height / 2 : 0 }; });
   check(rail.pinned === 2 && rail.pos === "absolute" && rail.aboveList && rail.plainInside, "two picked intents pinned above the list, plain rows inside it");
-  await p.mouse.move(rail.x, rail.y); await p.mouse.wheel({ deltaY: 120 }); await sleep(400);
+  await p.mouse.move(rail.x, rail.y); await p.mouse.wheel({ deltaY: 120 }); await settle(p, "s50 mouse.move(rail.x, rail.y); mouse.wheel({ deltaY: 120 })");
   check((await p.evaluate(() => document.getElementById("intentRailList").scrollTop)) > 0, "wheel over a pinned row scrolls the list");
   await p.evaluate(() => { document.getElementById("intentRailList").scrollTop = 0; });
   const before = await p.evaluate(() => JSON.stringify(intentOrder));
   const rows = await p.evaluate(() => [...document.querySelectorAll("#intentRailList .rail-item:not(.on)")].slice(0, 3).map(el => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }));
+  /* The sleeps inside a drag are its pacing, part of the gesture, and wait for nothing. */
   await p.mouse.move(rows[0].x, rows[0].y); await p.mouse.down(); await sleep(120);
   for (let i = 1; i <= 8; i++) { await p.mouse.move(rows[0].x, rows[0].y + (rows[2].y - rows[0].y) * i / 8); await sleep(40); }
-  await sleep(250); await p.mouse.up(); await sleep(600);
+  await sleep(250); await p.mouse.up(); await settle(p, "s51 the intent row dropped after its drag");
   check((await p.evaluate(() => JSON.stringify(intentOrder))) !== before, "dragging a plain row reorders the intents");
   /* The clear-intents door beside the add button: there while something is picked, gone after. */
   const fabOn = await p.evaluate(() => { const f = document.getElementById("clearIntentsFab"); const cs = getComputedStyle(f);
     return { on: f.classList.contains("on"), many: f.classList.contains("many"), n: f.querySelector(".fab-n").textContent, op: cs.opacity, vis: cs.visibility, title: f.title }; });
   check(fabOn.on && fabOn.many && fabOn.n === "2" && fabOn.op === "1" && fabOn.vis === "visible", "the clear-intents button shows for two picked intents with their count (" + JSON.stringify(fabOn.title) + ")");
   await p.evaluate(() => { document.getElementById("intentRailList").scrollTop = 400; });
-  await p.evaluate(() => document.getElementById("clearIntentsFab").click()); await sleep(700);
+  await p.evaluate(() => document.getElementById("clearIntentsFab").click()); await settle(p, "s52 evaluate(() => document.getElementById('clearIntentsFab').click())");
   const fabOff = await p.evaluate(() => { const f = document.getElementById("clearIntentsFab"); return { on: f.classList.contains("on"), picked: document.querySelectorAll("#intentRailList .rail-item.on").length, vis: getComputedStyle(f).visibility, top: document.getElementById("intentRailList").scrollTop }; });
   check(!fabOff.on && fabOff.picked === 0 && fabOff.vis === "hidden", "clicking it clears the intents and it fades away");
   check(fabOff.top === 0, "and the clear scrolls the panel to its top (scrollTop " + fabOff.top + ")");
-  await p.evaluate(() => { const rows = document.querySelectorAll("#intentRailList .rail-item[data-si]"); rows[0].click(); }); await sleep(700);
-  await p.evaluate(() => { const rows = document.querySelectorAll("#intentRailList .rail-item[data-si]:not(.on)"); rows[0].dispatchEvent(new MouseEvent("click", { bubbles: true, ctrlKey: true })); }); await sleep(900);
-  await p.evaluate(() => document.getElementById("intentRailClear").click()); await sleep(500);
+  await p.evaluate(() => { const rows = document.querySelectorAll("#intentRailList .rail-item[data-si]"); rows[0].click(); }); await settle(p, "s53 evaluate(() => { const rows = document.querySelectorAll('#intentRailL...");
+  await p.evaluate(() => { const rows = document.querySelectorAll("#intentRailList .rail-item[data-si]:not(.on)"); rows[0].dispatchEvent(new MouseEvent("click", { bubbles: true, ctrlKey: true })); }); await settle(p, "s54 evaluate(() => { const rows = document.querySelectorAll('#intentRailL...");
+  await p.evaluate(() => document.getElementById("intentRailClear").click()); await settle(p, "s55 evaluate(() => document.getElementById('intentRailClear').click())");
   check((await p.evaluate(() => document.querySelectorAll("#intentRailList .rail-item.on").length)) === 0, "the clear button unpins everything");
   clean(e, "the intent panel");
 
   /* The fields: a long name fades behind the caret, then on the other side when the caret goes home. */
   e = since();
   await p.evaluate(() => document.querySelector("#pax").focus());
-  await p.keyboard.type("Wojciechowska-Nowakowska", { delay: 8 }); await sleep(400);
+  await p.keyboard.type("Wojciechowska-Nowakowska", { delay: 8 }); await settle(p, "s56 keyboard.type('Wojciechowska-Nowakowska', { delay: 8 })");
   const f1 = await p.evaluate(() => { const c = document.querySelector("#pax").classList; return { l: c.contains("cut-l"), r: c.contains("cut-r") }; });
-  await p.keyboard.press("Home"); await sleep(400);
+  await p.keyboard.press("Home"); await settle(p, "s57 keyboard.press('Home')");
   const f2 = await p.evaluate(() => { const c = document.querySelector("#pax").classList; return { l: c.contains("cut-l"), r: c.contains("cut-r") }; });
   check(f1.l && !f1.r && f2.r && !f2.l, "PAX fades left while typing and right after Home");
-  await p.evaluate(() => document.getElementById("paxClear").click()); await sleep(400);
+  await p.evaluate(() => document.getElementById("paxClear").click()); await settle(p, "s58 evaluate(() => document.getElementById('paxClear').click())");
   check(await p.evaluate(() => document.querySelector("#pax").value === ""), "the PAX eraser empties the field");
   clean(e, "the fields");
 
   /* Quick facts open and close. */
   e = since();
-  await p.evaluate(() => document.getElementById("factsBtn").click()); await sleep(500);
+  await p.evaluate(() => document.getElementById("factsBtn").click()); await settle(p, "s59 evaluate(() => document.getElementById('factsBtn').click())");
   const facts = await p.evaluate(() => { const f = document.querySelector(".facts-panel"); return !!f && f.offsetParent !== null; });
-  await p.keyboard.press("Escape"); await sleep(400);
+  await p.keyboard.press("Escape"); await settle(p, "s60 keyboard.press('Escape')");
   check(facts, "Quick facts opens and Escape closes it");
   clean(e, "Quick facts");
 
@@ -1548,11 +1631,11 @@ const t0 = Date.now();
   e = since();
   const all = await p.evaluate(() => document.querySelectorAll("#list .card").length);
   await p.evaluate(() => { document.getElementById("intentRailList").scrollTop = 240; document.querySelector("#intent").focus(); });
-  await p.keyboard.type("refund", { delay: 10 }); await sleep(900);
+  await p.keyboard.type("refund", { delay: 10 }); await settle(p, "s61 keyboard.type('refund', { delay: 10 })");
   const q = await p.evaluate(() => { const box = document.getElementById("intentRailList"); const first = box.querySelector(".rail-item:not(.on)");
     return { cards: document.querySelectorAll("#list .card").length, grey: box.querySelectorAll(".rail-nohit").length, top: box.scrollTop, firstGrey: !!first && first.classList.contains("rail-nohit") }; });
   check(q.top === 0 && !q.firstGrey, "the settle scrolls the panel to the top, a match first (scrollTop " + q.top + ")");
-  await p.evaluate(() => document.getElementById("intentClear").click()); await sleep(700);
+  await p.evaluate(() => document.getElementById("intentClear").click()); await settle(p, "s62 evaluate(() => document.getElementById('intentClear').click())");
   const after = await p.evaluate(() => ({ cards: document.querySelectorAll("#list .card").length, grey: document.querySelectorAll("#intentRailList .rail-nohit").length, v: document.querySelector("#intent").value }));
   check(q.cards < all && q.grey > 0, "a query narrows the list (" + all + " to " + q.cards + ") and greys " + q.grey + " rows");
   check(after.v === "" && after.grey === 0 && after.cards === all, "the eraser restores the list and un-greys the panel");
@@ -1561,9 +1644,9 @@ const t0 = Date.now();
      sheds the query through hooks.clearSearchQuery (escape-ladder.js:31), a rung nothing in
      this file had ever stood on. One rung: the query goes and anything else survives. */
   await p.evaluate(() => document.querySelector("#intent").focus());
-  await p.keyboard.type("refund", { delay: 10 }); await sleep(900);
+  await p.keyboard.type("refund", { delay: 10 }); await settle(p, "s63 keyboard.type('refund', { delay: 10 })");
   const qe0 = await p.evaluate(() => ({ v: document.querySelector("#intent").value, cards: document.querySelectorAll("#list .card").length }));
-  await p.keyboard.press("Escape"); await sleep(900);
+  await p.keyboard.press("Escape"); await settle(p, "s64 keyboard.press('Escape')");
   const qe1 = await p.evaluate(() => ({ v: document.querySelector("#intent").value, cards: document.querySelectorAll("#list .card").length }));
   check(qe0.cards < all && qe1.v === "" && qe1.cards === all,
     "and Escape sheds the query by its own rung (" + all + " to " + qe0.cards + " to " + qe1.cards + ")");
@@ -1571,7 +1654,7 @@ const t0 = Date.now();
 
   /* The dialogs' folds and the editor's Save. */
   e = since();
-  await p.evaluate(() => document.querySelector('[data-act="settings"]').click()); await sleep(700);
+  await p.evaluate(() => document.querySelector('[data-act="settings"]').click()); await settle(p, "s65 evaluate(() => document.querySelector('[data-act='settings']').click())");
   const acc = await p.evaluate(async () => {
     const nav = [...document.querySelectorAll("#screenHost [data-sx]")];
     if (nav.length < 2) return { n: nav.length };
@@ -1579,16 +1662,16 @@ const t0 = Date.now();
        Account"). The tab reopens at the section last shown (the theme leg leaves it at Appearance), and each click redraws the list. */
     const account = document.querySelector('#screenHost [data-sx="account"]');
     if (account) account.click();
-    await new Promise(r => setTimeout(r, 450));
+    await __smokeSettle(10000, "i29 if (account) account.click()");
     const hadName = !!document.getElementById("setAgentName");
     document.querySelector('#screenHost [data-sx="appearance"]').click();
-    await new Promise(r => setTimeout(r, 450));
+    await __smokeSettle(10000, "i30 document.querySelector('#screenHost [data-sx='appearance'...");
     const appOn = !!document.querySelector('#screenHost [data-sx="appearance"].on');
     const nameGone = !document.getElementById("setAgentName");
     const glass = !!document.querySelector('#setBody [data-seg="glass"]');
     const back = document.querySelector('#screenHost [data-sx="general"]');
     if (back) back.click();
-    await new Promise(r => setTimeout(r, 450));
+    await __smokeSettle(10000, "i31 if (back) back.click()");
     return { n: nav.length, hadName, appOn, nameGone, glass,
       genOn: !!document.querySelector('#screenHost [data-sx="general"].on'),
       nameOnlyInAccount: !document.getElementById("setAgentName") };
@@ -1612,25 +1695,25 @@ const t0 = Date.now();
         && setSecs.rows.join(",") === "setUiLang" && setSecs.ids.indexOf("catalog") < 0,
     "Settings holds All settings, then Account, General, Appearance, Layout, Keyboard shortcuts, Notifications, Reset defaults and About (was Data and defaults),"
     + " General holding the language (the name moved to Account) and nothing about catalogs: " + JSON.stringify(setSecs));
-  await p.evaluate(() => closeScreenTab("settings")); await sleep(400);
+  await p.evaluate(() => closeScreenTab("settings")); await settle(p, "s66 evaluate(() => closeScreenTab('settings'))");
   /* THE LIBRARY'S PAGES. Each section is a page, its fold's summary hidden, so a page whose fold is shut shows its
      title and nothing under it (Max's finding of 2026-11-09). What is asserted is what is on screen after a redraw:
      the page left on is the page again, open, and a page whose fold a script shut is open when drawn. */
-  await p.evaluate(() => document.querySelector('[data-act="manage"]').click()); await sleep(900);
+  await p.evaluate(() => document.querySelector('[data-act="manage"]').click()); await settle(p, "s67 evaluate(() => document.querySelector('[data-act='manage']').click())");
   const shownPage = () => p.evaluate(() => { const d = [...document.querySelectorAll("#screenHost details[data-mg]")].filter(x => !x.hidden);
     return d.length === 1 ? { key: d[0].getAttribute("data-mg"), open: d[0].open } : { key: null, n: d.length }; });
   const mgKey = await p.evaluate(async () => { const ds = [...document.querySelectorAll("#screenHost details[data-mg]")];
     const d = ds.find(x => x.hidden) || ds.find(x => x.getAttribute("data-mg") === "catmac") || ds[0]; if (!d) return { n: ds.length, key: null };
     const key = d.getAttribute("data-mg");
-    document.querySelector('#screenHost .sx-sec[data-lm="' + key + '"]').click(); await new Promise(r => setTimeout(r, 450));
+    document.querySelector('#screenHost .sx-sec[data-lm="' + key + '"]').click(); await __smokeSettle(10000, "i32 document.querySelector('#screenHost .sx-sec[data-lm='' +...");
     const now = document.querySelector('#screenHost details[data-mg="' + key + '"]');
     return { n: ds.length, key, toggled: !!now && !now.hidden && now.open }; });
-  const reopen = () => p.evaluate(async () => { closeScreenTab("library"); await new Promise(r => setTimeout(r, 400));
-    document.querySelector('[data-act="manage"]').click(); await new Promise(r => setTimeout(r, 700)); });
+  const reopen = () => p.evaluate(async () => { closeScreenTab("library"); await __smokeSettle(10000, "i33 const reopen = () => p.evaluate(async () => { closeScreen...");
+    document.querySelector('[data-act="manage"]').click(); await __smokeSettle(10000, "i34 document.querySelector('[data-act='manage']').click()"); });
   if (mgKey.key !== null) await reopen();
   const mgAfter = mgKey.key === null ? null : await shownPage();
   if (mgKey.key !== null) await p.evaluate(async key => { const d = document.querySelector('#screenHost details[data-mg="' + key + '"]');
-    if (d && d.open) d.open = false; await new Promise(r => setTimeout(r, 400)); }, mgKey.key);
+    if (d && d.open) d.open = false; await __smokeSettle(10000, "i35 if (d && d.open) d.open = false"); }, mgKey.key);
   if (mgKey.key !== null) await reopen();
   const mgBack = mgKey.key === null ? null : await shownPage();
   check(mgKey.n > 0 && mgKey.key !== null && mgKey.toggled === true,
@@ -1644,13 +1727,12 @@ const t0 = Date.now();
      page is holding, marked and offering Eject. The file-backed rows are the host's, so what is
      asserted here is that there are none of them and that the one row is still drawn. */
   const mgList = await p.evaluate(async () => {
-    const wait = ms => new Promise(r => setTimeout(r, ms));
-    dismissModal(); closeScreenTab("library"); await wait(400);
-    document.querySelector('[data-act="manage"]').click(); await wait(800);
+    dismissModal(); closeScreenTab("library"); await __smokeSettle(10000, "i36 dismissModal(); closeScreenTab('library')");
+    document.querySelector('[data-act="manage"]').click(); await __smokeSettle(10000, "i37 document.querySelector('[data-act='manage']').click()");
     const d = document.querySelector('#screenHost details[data-mg="data"]');
     if (!d) return { step: "no data fold" };
     if (!d.open) d.querySelector("summary").click();
-    await wait(800);
+    await __smokeSettle(10000, "i38 if (!d.open) d.querySelector('summary').click()");
     const rows = [...document.querySelectorAll("#mgCatList .ec-row")];
     const out = { step: "open", n: rows.length,
                   open: !!document.getElementById("mgCatOpen"),
@@ -1664,12 +1746,12 @@ const t0 = Date.now();
        on top of this catalog, so the file it came from holds every word an export would write.
        One edit through the product's own save, and the row is asked again. */
     window.pack.who = "Ada"; window.savePack(); window.paintCatalogList();
-    await wait(600);
+    await __smokeSettle(10000, "i39 window.pack.who = 'Ada'; window.savePack(); window.paintC...");
     const after = [...document.querySelectorAll("#mgCatList .ec-row")][0];
     out.actEdited = after ? [...after.querySelectorAll("button.btn")].map(x => x.getAttribute("aria-label") || x.textContent).join("|") : null;
     delete window.pack.who; window.savePack(); window.paintCatalogList();
-    await wait(400);
-    closeScreenTab("library"); await wait(300);
+    await __smokeSettle(10000, "i40 delete window.pack.who; window.savePack(); window.paintCa...");
+    closeScreenTab("library"); await __smokeSettle(10000, "i41 closeScreenTab('library')");
     return out;
   });
   check(mgList.step === "open" && mgList.n === 1 && mgList.loaded && mgList.act === "Eject"
@@ -1686,14 +1768,13 @@ const t0 = Date.now();
      so Join a team and Saved copies are added as the desk draws them. At 600 and at 1280 by 880 every
      button lies inside the card and is the element under its own centre, read by hit test. */
   const libBar = async (width) => {
-    await p.setViewport({ width, height: 880 }); await sleep(500);
+    await p.setViewport({ width, height: 880 }); await settle(p, "s68 setViewport({ width, height: 880 })");
     return p.evaluate(async () => {
-      const wait = ms => new Promise(r => setTimeout(r, ms));
-      closeScreenTab("library"); await wait(300);
-      setUiLang("pl"); await wait(400);
-      document.querySelector('[data-act="manage"]').click(); await wait(800);
+      closeScreenTab("library"); await __smokeSettle(10000, "i42 closeScreenTab('library')");
+      setUiLang("pl"); await __smokeSettle(10000, "i43 setUiLang('pl')");
+      document.querySelector('[data-act="manage"]').click(); await __smokeSettle(10000, "i44 document.querySelector('[data-act='manage']').click()");
       const page = document.querySelector('#screenHost .sx-sec[data-lm="data"]');
-      if (page) { page.click(); await wait(300); }
+      if (page) { page.click(); await __smokeSettle(10000, "i45 if (page) { page.click()"); }
       const card = document.querySelector("#screenHost .lib-list"), load = document.getElementById("mgImportCatalog");
       const acts = card && card.querySelector(".mg-data-acts");
       if (!acts || !load) return { step: "missing" };
@@ -1702,7 +1783,7 @@ const t0 = Date.now();
         const b = document.createElement("button"); b.type = "button"; b.className = "btn"; b.id = id; b.textContent = label;
         load.parentNode.appendChild(b);
       }
-      await wait(100);
+      await __smokeSettle(10000, "i46 the two buttons added to the bar");
       const c = card.getBoundingClientRect();
       const btns = [...acts.querySelectorAll("button")].filter(b => b.offsetParent);
       const out = btns.map(b => {
@@ -1713,13 +1794,13 @@ const t0 = Date.now();
       });
       const rows = new Set(btns.map(b => Math.round(b.getBoundingClientRect().top))).size;
       const res = { step: "read", width: innerWidth, lang: document.documentElement.lang, n: out.length, rows, out };
-      closeScreenTab("library"); await wait(300);
-      setUiLang("en"); await wait(400);
+      closeScreenTab("library"); await __smokeSettle(10000, "i47 closeScreenTab('library')");
+      setUiLang("en"); await __smokeSettle(10000, "i48 setUiLang('en')");
       return res;
     });
   };
   const bar600 = await libBar(600), bar1280 = await libBar(1280);
-  await p.setViewport({ width: 1500, height: 950 }); await sleep(500);
+  await p.setViewport({ width: 1500, height: 950 }); await settle(p, "s69 setViewport({ width: 1500, height: 950 })");
   check(bar600.step === "read" && bar600.width === 600 && bar600.lang === "pl" && bar600.n === 4
         && bar600.out.every(b => b.inside && b.hit)
         && bar1280.step === "read" && bar1280.width === 1280 && bar1280.n === 4 && bar1280.out.every(b => b.inside && b.hit),
@@ -2118,7 +2199,6 @@ const t0 = Date.now();
      run is in, which is what says the Polish half arrived with the English. */
   const HEAD_REPLACE = { en: "Replace catalog?", pl: "Zastąpić katalog?" };
   const offer2 = await p.evaluate(async () => {
-    const wait = ms => new Promise(r => setTimeout(r, ms));
     /* A name planted inside the catalog, which the offer must not show: it names the file. */
     const shown = eOfferCatalogDialog(
       { id: "probe-second-catalog", name: "Second catalog", cards: [],
@@ -2132,7 +2212,7 @@ const t0 = Date.now();
                   name: card ? (card.querySelector(".ec-what b") || {}).textContent : "",
                   focus: !!card && card.contains(document.activeElement) };
     (document.activeElement || document).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-    await wait(250);
+    await __smokeSettle(10000, "i49 (document.activeElement || document).dispatchEvent(new Ke...");
     out.gone = !document.getElementById("eCatalogOffer");
     return out;
   });
@@ -2148,18 +2228,17 @@ const t0 = Date.now();
      is the stylesheet's, and the fake is removed before anything else reads it. The control is the
      same read with a short path, which must not be trimmed at all. */
   const trim = await p.evaluate(async () => {
-    const wait = ms => new Promise(r => setTimeout(r, ms));
     /* The seated page's own host, taken once out here: the restore below stands outside read(). */
     const wasHost = window.E_HOST;
     const read = async (folder) => {
       window.E_HOST = { catalogFolder: folder, catalogFile: "", openCatalogFolder: () => true,
                         catalogFiles: () => [], signinState: wasHost && wasHost.signinState };
-      closeScreenTab("library"); await wait(350);
-      document.querySelector('[data-act="manage"]').click(); await wait(800);
+      closeScreenTab("library"); await __smokeSettle(10000, "i50 closeScreenTab('library')");
+      document.querySelector('[data-act="manage"]').click(); await __smokeSettle(10000, "i51 document.querySelector('[data-act='manage']').click()");
       /* The path lives on the Catalog and data page. Open that page before measuring it. */
       const nav = document.querySelector('#screenHost .sx-sec[data-lm="data"]');
       if (nav) nav.click();
-      await wait(200);
+      await __smokeSettle(10000, "i52 if (nav) nav.click()");
       const el = document.getElementById("mgCatFolderPath");
       if (!el) return null;
       const cs = getComputedStyle(el), card = document.querySelector("#screenHost .lib-list");
@@ -2171,7 +2250,7 @@ const t0 = Date.now();
     /* The title line spans the Library's tab, so the long folder is long against a full window. */
     const long = await read("C:\\Users\\x\\Documents\\Company catalogues and archives 2026 and later, kept for every desk of the support team"
       + " in each of its offices\\Etiuda live desk for the whole team and every colleague who answers by telephone, by chat and by mail");
-    closeScreenTab("library"); await wait(300);
+    closeScreenTab("library"); await __smokeSettle(10000, "i53 closeScreenTab('library')");
     window.E_HOST = wasHost;
     return { short, long };
   });
@@ -2184,15 +2263,15 @@ const t0 = Date.now();
         && !!trim.short && trim.short.txt === "C:\\Users\\x\\Documents\\Etiuda" && trim.short.over <= 0 && !trim.short.fade && trim.short.cardOver === 0,
     "a folder of any length is shown whole on its line, nothing trimmed or faded, and widens nothing: "
     + JSON.stringify(trim));
-  await p.keyboard.press("Escape"); await sleep(300);
-  await p.keyboard.press("Escape"); await sleep(400);
+  await p.keyboard.press("Escape"); await settle(p, "s70 keyboard.press('Escape')");
+  await p.keyboard.press("Escape"); await settle(p, "s71 keyboard.press('Escape')");
   const edit = await p.evaluate(() => { const btn = [...document.querySelectorAll(".card .cacts button")].find(x => /edit|edytuj|full editor/i.test((x.title || "") + " " + (x.getAttribute("aria-label") || ""))); if (!btn) return false; btn.click(); return true; });
-  await sleep(900);
+  await settle(p, "s72 const edit = evaluate(() => { const btn = [...document.querySelectorA...");
   const ed = await p.evaluate(async () => { const ds = [...document.querySelectorAll("#modalCard details.mf-fold")]; const d = ds.find(x => !x.open) || ds[0]; if (!d) return { n: 0 };
-    const was = d.open; d.querySelector("summary").click(); await new Promise(r => setTimeout(r, 450)); const s = document.getElementById("meSave"); if (s) s.click(); await new Promise(r => setTimeout(r, 800));
+    const was = d.open; d.querySelector("summary").click(); await __smokeSettle(10000, "i54 const was = d.open; d.querySelector('summary').click()"); const s = document.getElementById("meSave"); if (s) s.click(); await __smokeSettle(10000, "i55 const s = document.getElementById('meSave'); if (s) s.cli...");
     return { n: ds.length, toggled: d.open !== was, saved: !!s }; });
   check(edit && ed.n > 0 && ed.toggled && ed.saved, "the card editor opens, a fold toggles, Save runs (" + ed.n + " folds)");
-  await p.keyboard.press("Escape"); await sleep(400);
+  await p.keyboard.press("Escape"); await settle(p, "s73 keyboard.press('Escape')");
   /* Board item 324. OPENING THE EDITOR IS NOT THE EDITOR FINDING THE CARD. openCardEditor falls
      back to an empty template when findCard() returns null, so every word of the check above is
      still true over a blank dialog: the folds are there, one toggles, Save runs. The negative
@@ -2207,7 +2286,7 @@ const t0 = Date.now();
      its length and which box matched, never the text. */
   const fill = await p.evaluate(async () => {
     if (typeof dismissModal === "function") dismissModal();
-    await new Promise(r => setTimeout(r, 400));
+    await __smokeSettle(10000, "i56 if (typeof dismissModal === 'function') dismissModal()");
     const card = document.querySelector("#list .card[data-id]");
     if (!card) return { why: "no card in the list" };
     const ct = card.querySelector(".ctitle");
@@ -2215,7 +2294,7 @@ const t0 = Date.now();
     const btn = card.querySelector('[data-act="edit"]');
     if (!btn) return { why: "no edit button on the first card" };
     btn.click();
-    await new Promise(r => setTimeout(r, 900));
+    await __smokeSettle(10000, "i57 btn.click()");
     const boxes = [...document.querySelectorAll("#modalCard .mf input[id]")]
       .filter(i => /^me_t(_|$)/.test(i.id)).map(i => String(i.value).trim());
     const nm = document.querySelector("#modalCard .modal-name");
@@ -2228,24 +2307,24 @@ const t0 = Date.now();
     + (fill.why || (fill.boxes.length + " title box(es), box " + fillAt + " of them carries the "
        + fill.listTitle.length + " characters the list drew, dialog names a card: "
        + (fill.modalName.length > 0))) + ")");
-  await p.keyboard.press("Escape"); await sleep(400);
-  await p.evaluate(() => { const b = [...document.querySelectorAll("#modalCard button")].find(x => /discard|odrzu/i.test(x.textContent)); if (b) b.click(); }); await sleep(400);
-  await p.keyboard.press("Escape"); await sleep(300);
+  await p.keyboard.press("Escape"); await settle(p, "s74 keyboard.press('Escape')");
+  await p.evaluate(() => { const b = [...document.querySelectorAll("#modalCard button")].find(x => /discard|odrzu/i.test(x.textContent)); if (b) b.click(); }); await settle(p, "s75 evaluate(() => { const b = [...document.querySelectorAll('#modalCard...");
+  await p.keyboard.press("Escape"); await settle(p, "s76 keyboard.press('Escape')");
   clean(e, "the dialogs");
 
   /* An editor's text input with a value longer than its box fades behind the caret, on a wrap
      that keeps the border and the fill. */
   e = since();
-  await p.evaluate(() => document.querySelector('#list .card [data-act="edit"]').click()); await sleep(900);
+  await p.evaluate(() => document.querySelector('#list .card [data-act="edit"]').click()); await settle(p, "s77 evaluate(() => document.querySelector('#list .card [data-act='edit']'...");
   const inpSel = await p.evaluate(() => { const i = document.querySelector('#modalCard .mf input:not([type])'); i.id = i.id || "smokeInp"; return "#" + i.id; });
   await p.click(inpSel); await p.keyboard.down("Control"); await p.keyboard.press("KeyA"); await p.keyboard.up("Control");
-  await p.keyboard.type("A title long enough to run past the end of any box on any screen, and then some more words after that", { delay: 3 }); await sleep(450);
+  await p.keyboard.type("A title long enough to run past the end of any box on any screen, and then some more words after that", { delay: 3 }); await settle(p, "s78 keyboard.type('A title long enough to run past the end of any box on...");
   const fade = await p.evaluate(sel => { const i = document.querySelector(sel), w = i.parentElement, cs = getComputedStyle(i), ws = getComputedStyle(w);
     return { wrapped: w.classList.contains("field-wrap"), cut: i.classList.contains("is-cut") && i.classList.contains("cut-l"), masked: (cs.maskImage || cs.webkitMaskImage) !== "none", naked: cs.borderTopWidth === "0px" && cs.backgroundColor === "rgba(0, 0, 0, 0)", wrapBorder: ws.borderTopWidth === "1px" && ws.backgroundColor !== "rgba(0, 0, 0, 0)" }; }, inpSel);
   check(fade.wrapped && fade.cut && fade.masked && fade.naked && fade.wrapBorder, "an editor input fades its long value on a wrap that keeps the chrome (" + JSON.stringify(fade) + ")");
-  await p.keyboard.press("Escape"); await sleep(400);
-  await p.evaluate(() => { const b = [...document.querySelectorAll("#modalCard button")].find(x => /discard|odrzu/i.test(x.textContent)); if (b) b.click(); }); await sleep(400);
-  await p.keyboard.press("Escape"); await sleep(300);
+  await p.keyboard.press("Escape"); await settle(p, "s79 keyboard.press('Escape')");
+  await p.evaluate(() => { const b = [...document.querySelectorAll("#modalCard button")].find(x => /discard|odrzu/i.test(x.textContent)); if (b) b.click(); }); await settle(p, "s80 evaluate(() => { const b = [...document.querySelectorAll('#modalCard...");
+  await p.keyboard.press("Escape"); await settle(p, "s81 keyboard.press('Escape')");
   clean(e, "the editor's fade");
 
   /* The internal note: an i on the cards that carry one, a callout beside the card with an
@@ -2265,13 +2344,13 @@ const t0 = Date.now();
       return false;
     });
     if (done) break;
-    await sleep(350);
+    await settle(p, "s82 if (done) break");
   }
-  await sleep(300);
+  await settle(p, "s83 the scroll onto the noted card");
   /* Hover first, the default: the pointer rests on a noted card and the note opens by itself; the
      i is not shown; leaving the card closes it. */
   const hoverOn = await p.evaluate(() => document.body.classList.contains("note-hover") && matchMedia("(hover:hover)").matches);
-  await sleep(700);   // the scroll above is smooth; a rectangle read before it settles points at the wrong card
+  await settle(p, "s84 const hoverOn = evaluate(() => document.body.classList.contains('note...");   // the scroll above is smooth; a rectangle read before it settles points at the wrong card
   /* LOOK FOR THE CARD, do not assume where it is: the column count follows the window and the
      floor, so a fixed offset from the top can land on the sticky separator above it. */
   const hc = await p.evaluate(() => { const c = document.querySelector('#list .card [data-act="note"]').closest(".card"), r = c.getBoundingClientRect();
@@ -2282,15 +2361,15 @@ const t0 = Date.now();
       if (u && u.closest(".card") === c) { y = r.top + dy; onCard = true; break; }
     }
     return { x, y: y || r.top + 10, onCard, btnShown: c.querySelector('[data-act="note"]').offsetWidth > 0 }; });
-  await p.mouse.move(hc.x, hc.y); await sleep(600);
+  await p.mouse.move(hc.x, hc.y); await settle(p, "s85 mouse.move(hc.x, hc.y)");
   const hovered = await p.evaluate(() => !!document.getElementById("notePane"));
-  await p.mouse.move(5, 5); await sleep(300);
+  await p.mouse.move(5, 5); await settle(p, "s86 mouse.move(5, 5)");
   const left = await p.evaluate(() => !document.getElementById("notePane"));
   check(hoverOn && hc.onCard && !hc.btnShown && hovered && left, "with notes on hover the pointer opens the note, the i is hidden, leaving closes it (" + JSON.stringify({ hoverOn, onCard: hc.onCard, hovered, left }) + ")");
   /* Then the switch off: the i returns and opens the note on a click. */
-  await p.evaluate(() => { document.body.classList.remove("note-hover"); }); await sleep(100);
+  await p.evaluate(() => { document.body.classList.remove("note-hover"); }); await settle(p, "s87 evaluate(() => { document.body.classList.remove('note-hover'); })");
   check(await p.evaluate(() => document.querySelector('#list .card [data-act="note"]').offsetWidth > 0), "with the switch off the i is back");
-  await p.evaluate(() => document.querySelector('#list .card [data-act="note"]').click()); await sleep(600);
+  await p.evaluate(() => document.querySelector('#list .card [data-act="note"]').click()); await settle(p, "s88 evaluate(() => document.querySelector('#list .card [data-act='note']'...");
   /* THE POINTER IS THE CLAIM, not the arrow: the bubble names the side it hangs from, and the
      pointer has to sit ON that edge. Measured off the two rects rather than read off the style,
      because the offset is written in JS and the side is written in CSS, and a mismatch between
@@ -2307,7 +2386,7 @@ const t0 = Date.now();
       tip: !!tr && tr.width > 0, side, onEdge, overlap, opacity: pane && getComputedStyle(pane).opacity,
       voice: pane && (pane.classList.contains("paper") ? "paper" : "blue") }; });
   check(!!noteBtn && np.pane && np.title && np.tip && np.onEdge && !np.overlap && np.opacity === "1", "the i opens the note bubble clear of its card, titled, the pointer on the edge it names (" + JSON.stringify({ side: np.side, overlap: np.overlap, voice: np.voice }) + ")");
-  await p.keyboard.press("Escape"); await sleep(300);
+  await p.keyboard.press("Escape"); await settle(p, "s89 keyboard.press('Escape')");
   check(await p.evaluate(() => !document.getElementById("notePane") && !document.querySelector(".note-pane .bub-tip")), "Escape closes the bubble and takes its pointer with it");
   clean(e, "the internal note");
 
@@ -2317,7 +2396,7 @@ const t0 = Date.now();
      for, the same shape the shell forwards. Then back to where the strip started. */
   e = since();
   const n0 = await p.evaluate(() => document.querySelectorAll(".tab").length);
-  await p.evaluate(() => document.querySelector(".tab-add").click()); await sleep(900);
+  await p.evaluate(() => document.querySelector(".tab-add").click()); await settle(p, "s90 evaluate(() => document.querySelector('.tab-add').click())");
   const n1 = await p.evaluate(() => document.querySelectorAll(".tab").length);
   const onIdx = () => p.evaluate(() => [...document.querySelectorAll(".tab")].findIndex(t => t.classList.contains("on")));
   const chord = (code, key, shift) => p.evaluate((c) => {
@@ -2325,12 +2404,12 @@ const t0 = Date.now();
       key: c.key, code: c.code, ctrlKey: true, shiftKey: !!c.shift, bubbles: true, cancelable: true
     }));
   }, { code, key, shift: !!shift });
-  await p.click("#intent"); await p.keyboard.type("probe", { delay: 20 }); await sleep(600);
+  await p.click("#intent"); await p.keyboard.type("probe", { delay: 20 }); await settle(p, "s91 click('#intent'); keyboard.type('probe', { delay: 20 })");
   const i0 = await onIdx();
-  await chord("Tab", "Tab", false); await sleep(700);
+  await chord("Tab", "Tab", false); await settle(p, "s92 chord('Tab', 'Tab', false)");
   const i1 = await onIdx();
   const away = await p.evaluate(() => ({ v: document.querySelector("#intent").value, focus: document.activeElement && document.activeElement.id }));
-  await chord("Tab", "Tab", false); await sleep(700);
+  await chord("Tab", "Tab", false); await settle(p, "s93 chord('Tab', 'Tab', false)");
   const i2 = await onIdx();
   const back = await p.evaluate(() => document.querySelector("#intent").value);
   check(i0 === n1 - 1 && i1 === 0 && i2 === i0 && away.v === "" && away.focus === "intent" && back === "probe",
@@ -2350,15 +2429,15 @@ const t0 = Date.now();
     r.click();
     return true;
   });
-  await sleep(500);
+  await settle(p, "s94 the picked intent said");
   const toastPicked = await p.evaluate(() => ((document.getElementById("toast") || {}).textContent || "").trim());
-  await chord("Tab", "Tab", false); await sleep(700);
-  await chord("Tab", "Tab", false); await sleep(700);
+  await chord("Tab", "Tab", false); await settle(p, "s95 chord('Tab', 'Tab', false)");
+  await chord("Tab", "Tab", false); await settle(p, "s96 chord('Tab', 'Tab', false)");
   const sayReturned = await p.evaluate(() => (document.getElementById("eSay") || {}).textContent || "");
   const line = /Intent:|Intencja:/.test(toastPicked);
   const heard = line && sayReturned.indexOf(toastPicked) >= 0;
   await p.evaluate(() => { const b = document.getElementById("intentRailClear"); if (b) b.click(); });
-  await sleep(500);
+  await settle(p, "s97 evaluate(() => { const b = document.getElementById('intentRailClear')...");
   const saidCleared = await p.evaluate(() => /cleared|Wyczyszczono/i.test((document.getElementById("toast") || {}).textContent || ""));
   const restored = await p.evaluate((q, catsWas) => {
     if (catsWas.length && cats.slice().join("\n") !== catsWas.join("\n")) {
@@ -2377,25 +2456,25 @@ const t0 = Date.now();
     + JSON.stringify({ picked: rowPicked, heard: heard, cleared: saidCleared, query: restored.q === queryBefore, intents: restored.intents, focus: restored.focus }) + ")");
 
   const l0 = await p.evaluate(() => lang);
-  await p.keyboard.press("Slash"); await sleep(500);
+  await p.keyboard.press("Slash"); await settle(p, "s98 keyboard.press('Slash')");
   const typed = await p.evaluate(() => ({ l: lang, v: document.querySelector("#intent").value }));
-  await p.keyboard.press("Backspace"); await sleep(200);
+  await p.keyboard.press("Backspace"); await settle(p, "s99 keyboard.press('Backspace')");
   await p.evaluate(() => document.activeElement && document.activeElement.blur());
-  await p.keyboard.press("Slash"); await sleep(500);
+  await p.keyboard.press("Slash"); await settle(p, "s100 keyboard.press('Slash')");
   const l1 = await p.evaluate(() => ({ l: lang, v: document.querySelector("#intent").value }));
-  await p.keyboard.press("Slash"); await sleep(500);
+  await p.keyboard.press("Slash"); await settle(p, "s101 keyboard.press('Slash')");
   const l2 = await p.evaluate(() => lang);
   check(typed.l === l0 && typed.v === "probe/" && l1.l !== l0 && l2 === l0 && l1.v === "probe",
     "slash types itself inside the box (" + JSON.stringify(typed.v) + ") and toggles the language outside it (" + l0 + " > " + l1.l + " > " + l2 + ")");
-  await p.keyboard.press("Backquote"); await sleep(500);
+  await p.keyboard.press("Backquote"); await settle(p, "s102 keyboard.press('Backquote')");
   const l3 = await p.evaluate(() => ({ l: lang, v: document.querySelector("#intent").value }));
-  await p.keyboard.press("Backquote"); await sleep(500);
+  await p.keyboard.press("Backquote"); await settle(p, "s103 keyboard.press('Backquote')");
   const l4 = await p.evaluate(() => lang);
-  const keyRows = await p.evaluate(() => { openSettings("keys"); return new Promise(r => setTimeout(() => { const altN =document.querySelectorAll("#setBody .sc-row .sc-bind.sc-alt").length, fixedN = document.querySelectorAll("#setBody .sc-row .sc-bind.fixed").length, tilde = [...document.querySelectorAll('#setBody .sc-row[data-sc="langToggle"] .sc-bind')].map(b => b.textContent.trim()); closeScreenTab("settings"); r({ alt: altN, fixed: fixedN, tilde }); }, 400)); });
+  const keyRows = await p.evaluate(() => { openSettings("keys"); return __smokeSettle(10000, "i97 the shortcuts list opened").then(() => { const altN =document.querySelectorAll("#setBody .sc-row .sc-bind.sc-alt").length, fixedN = document.querySelectorAll("#setBody .sc-row .sc-bind.fixed").length, tilde = [...document.querySelectorAll('#setBody .sc-row[data-sc="langToggle"] .sc-bind')].map(b => b.textContent.trim()); closeScreenTab("settings"); return { alt: altN, fixed: fixedN, tilde }; }); });
   check(l3.l !== l0 && l4 === l0 && l3.v === "probe" && keyRows.alt > 10 && keyRows.tilde.join(" ") === "/ ~", "the tilde is the language toggle's alternative, every rebindable row has an alternative slot (" + keyRows.alt + "), fixed rows none (" + keyRows.fixed + " fixed, " + JSON.stringify(keyRows.tilde) + ")");
-  await chord("KeyT", "t", false); await sleep(900);
+  await chord("KeyT", "t", false); await settle(p, "s104 chord('KeyT', 't', false)");
   const n2 = await p.evaluate(() => document.querySelectorAll(".tab").length);
-  await p.evaluate(() => openSettings("keys")); await sleep(600);
+  await p.evaluate(() => openSettings("keys")); await settle(p, "s105 evaluate(() => openSettings('keys'))");
   const grab = await p.evaluate(() => {
     const b = document.querySelector('[data-bind="focusPax"][data-slot="1"]');
     if (!b || b.disabled) return null;
@@ -2403,7 +2482,7 @@ const t0 = Date.now();
     return { armed: !!scCaptureId, before: JSON.stringify(scMap.focusPax) };
   });
   if (grab) {
-    await p.keyboard.press("Enter"); await sleep(400);
+    await p.keyboard.press("Enter"); await settle(p, "s106 keyboard.press('Enter')");
     const kept = await p.evaluate(() => ({
       after: JSON.stringify(scMap.focusPax),
       still: !!scCaptureId,
@@ -2424,7 +2503,7 @@ const t0 = Date.now();
         before: JSON.stringify(scMap.focusPax), store: localStorage.getItem("eShortcuts") };
     });
     if (up && up.armed) {
-      await p.keyboard.press("ArrowUp"); await sleep(400);
+      await p.keyboard.press("ArrowUp"); await settle(p, "s107 keyboard.press('ArrowUp')");
       const held = await p.evaluate(() => ({
         after: JSON.stringify(scMap.focusPax),
         still: !!scCaptureId,
@@ -2441,14 +2520,14 @@ const t0 = Date.now();
           same: up.before === held.after, stored: held.store !== up.store,
           said: held.said.slice(0, 48) }) + ")");
     } else check(false, "the shortcuts list offered no second capture for ArrowUp");
-    await p.keyboard.press("Escape"); await sleep(300);
+    await p.keyboard.press("Escape"); await settle(p, "s108 keyboard.press('Escape')");
   } else check(false, "the shortcuts list offered no capture to arm");
-  await p.evaluate(() => { if (screenOn === "settings") closeScreenTab("settings"); }); await sleep(500);
+  await p.evaluate(() => { if (screenOn === "settings") closeScreenTab("settings"); }); await settle(p, "s109 evaluate(() => { if (screenOn === 'settings') closeScreenTab('setting...");
 
   check(n2 === n1 + 1, "Ctrl+T opens a tab (" + n1 + " > " + n2 + ")");
   for (let k = n2; k > n0; k--) {
-    await p.evaluate(() => document.querySelectorAll(".tab")[0].click()); await sleep(300);
-    await p.evaluate(() => { const tabs = document.querySelectorAll(".tab"); const x = tabs[tabs.length - 1].querySelector(".tab-x"); if (x) x.click(); }); await sleep(700);
+    await p.evaluate(() => document.querySelectorAll(".tab")[0].click()); await settle(p, "s110 evaluate(() => document.querySelectorAll('.tab')[0].click())");
+    await p.evaluate(() => { const tabs = document.querySelectorAll(".tab"); const x = tabs[tabs.length - 1].querySelector(".tab-x"); if (x) x.click(); }); await settle(p, "s111 evaluate(() => { const tabs = document.querySelectorAll('.tab'); cons...");
   }
   const n3 = await p.evaluate(() => document.querySelectorAll(".tab").length);
   check(n1 === n0 + 1 && n3 === n0, "tabs added, switched away from and closed (" + n0 + " > " + n1 + " > " + n2 + " > " + n3 + ")");
@@ -2470,7 +2549,7 @@ const t0 = Date.now();
     const tab = () => document.querySelector(".tab.on") || document.querySelector(".tab");
     const ec = () => { const d = tab().dataset.ec; return d === undefined ? null : d; };
     const nCats = () => (typeof cats !== "undefined" && cats) ? cats.length : -1;
-    const wait = () => new Promise(r => setTimeout(r, 600));
+    const wait = () => __smokeSettle(10000, "i96 a pill pressed");
     const pills = [...document.querySelectorAll("#pills .pill")].filter(x => x.offsetWidth > 0);
     const out = { pills: pills.length, start: ec(), want: null, filtered: null, catsAfter: null, cleared: null };
     for (const pill of pills) { pill.click(); await wait(); if (nCats() > 0) break; }
@@ -2506,19 +2585,20 @@ const t0 = Date.now();
   const tabOrder = () => p.evaluate(() => [...document.querySelectorAll("#tabsBar .tab[data-tid]")].map(x => x.dataset.tid));
   const tabBox = tid => p.evaluate(t => { const el = document.querySelector('#tabsBar .tab[data-tid="' + t + '"]');
     const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, l: r.left, w: r.width }; }, tid);
-  await p.evaluate(() => { addTab(); }); await sleep(900);
-  await p.evaluate(() => { addTab(); }); await sleep(900);
+  await p.evaluate(() => { addTab(); }); await settle(p, "s112 evaluate(() => { addTab(); })");
+  await p.evaluate(() => { addTab(); }); await settle(p, "s113 evaluate(() => { addTab(); })");
   const o0 = await tabOrder();
   if (o0.length < 3) check(false, "three tabs to drag among (" + o0.length + ")");
   else {
     const ta = await tabBox(o0[0]), tc = await tabBox(o0[2]);
     await p.mouse.move(ta.x, ta.y);
     await p.mouse.down();
+    /* the drag's own pacing, part of the gesture */
     await p.mouse.move(ta.x + 8, ta.y, { steps: 2 }); await sleep(120);
     const dragOn = await p.evaluate(t => ({ root: document.documentElement.classList.contains("tabdrag"),
       dragging: !!document.querySelector('#tabsBar .tab[data-tid="' + t + '"].dragging') }), o0[0]);
     await p.mouse.move(tc.l + tc.w * 0.75, tc.y, { steps: 12 }); await sleep(300);
-    await p.mouse.up(); await sleep(700);
+    await p.mouse.up(); await settle(p, "s114 mouse.up()");
     const o1 = await tabOrder();
     const dragOff = await p.evaluate(t => ({ root: document.documentElement.classList.contains("tabdrag"),
       dragging: !!document.querySelector('#tabsBar .tab[data-tid="' + t + '"].dragging') }), o0[0]);
@@ -2541,17 +2621,17 @@ const t0 = Date.now();
      no key, so the key is read as the data-k the strip did not carry a moment earlier. */
   const kBefore = await p.evaluate(() => [...document.querySelectorAll("#pills .pill[data-k]")].map(x => x.dataset.k));
   await p.evaluate(() => { const a = document.querySelector("#pills .pill-add"); if (a) a.click(); });
-  await sleep(400);
+  await settle(p, "s115 evaluate(() => { const a = document.querySelector('#pills .pill-add')...");
   await p.evaluate(() => { const i = document.querySelector("#pills .pill-new input"); if (i) i.focus(); });
   await p.keyboard.type("Smoke shelf", { delay: 10 });
-  await p.keyboard.press("Enter"); await sleep(1000);
+  await p.keyboard.press("Enter"); await settle(p, "s116 keyboard.press('Enter')");
   const emptyCat = await p.evaluate(before => {
     const now = [...document.querySelectorAll("#pills .pill[data-k]")].map(x => x.dataset.k);
     return now.find(k => before.indexOf(k) < 0) || null;
   }, kBefore);
   check(!!emptyCat, "the pill strip's own + adds a category (" + JSON.stringify(emptyCat) + ")");
   await p.evaluate(k => { const b = k && document.querySelector('#pills .pill[data-k="' + CSS.escape(k) + '"]'); if (b) b.click(); }, emptyCat);
-  await sleep(900);
+  await settle(p, "s117 evaluate(k => { const b = k && document.querySelector('#pills .pill[d...");
   const es = await p.evaluate(() => { const el = document.querySelector("#list .empty"), fab = document.getElementById("addCardFab");
     return { text: (el && el.textContent || "").replace(/\s+/g, " ").trim(), icon: !!(el && el.querySelector("svg.empty-ic")), before: el && getComputedStyle(el, "::before").content,
              key: el && [...el.querySelectorAll("kbd")].map(k => k.textContent).join("+"), nudge: fab.classList.contains("nudge"), ring: getComputedStyle(fab, "::after").animationName }; });
@@ -2569,21 +2649,21 @@ const t0 = Date.now();
   check(ringRest.found && ringRest.opacity === "0",
     "the add button's ring rests unseen after its third ask, with no cut back to a solid ring (" + JSON.stringify(ringRest) + ")");
   const shut = await p.evaluate(() => !document.getElementById("modalCard").offsetParent);
-  await p.keyboard.down("Alt"); await p.keyboard.press("KeyN"); await p.keyboard.up("Alt"); await sleep(700);
+  await p.keyboard.down("Alt"); await p.keyboard.press("KeyN"); await p.keyboard.up("Alt"); await settle(p, "s118 keyboard.down('Alt'); keyboard.press('KeyN'); keyboard.up('Alt')");
   const editorUp = await p.evaluate(() => { const m = document.getElementById("modalCard"); return { on: !!(m && m.offsetParent), title: m ? m.textContent.slice(0, 40) : "" }; });
-  await p.keyboard.press("Escape"); await sleep(500);
+  await p.keyboard.press("Escape"); await settle(p, "s119 keyboard.press('Escape')");
   check(shut && editorUp.on, "Alt+N opens the card editor (" + JSON.stringify(editorUp.title.trim().slice(0, 20)) + ")");
   /* BOARD 344: the pencil inside the pill, not the global. pills-bar.js:82 is the only route
      in src/ to hooks.openCategoryEditor; clicking the pencil bubbles to the pill's own
      handler with the pencil as the target, which is what a Ctrl-held click lands on. */
   const pencil = await p.evaluate(k => { const b = k && document.querySelector('#pills .pill[data-k="' + CSS.escape(k) + '"] [data-editcat]');
     if (!b) return false; b.click(); return true; }, emptyCat);
-  await sleep(900);
+  await settle(p, "s120 if (!b) return false; b.click(); return true; }, emptyCat)");
   const sup = await p.evaluate(k => { const c = document.getElementById("ceAlways"); if (!c) return { present: false };
     const was = isAlwaysCat(k);   // read BEFORE the save, or the check asserts nothing
     c.click(); const lit = c.classList.contains("on"); document.getElementById("ceSave").click();
     return { present: true, was, lit }; }, emptyCat);
-  await sleep(700);
+  await settle(p, "s121 return { present: true, was, lit }; }, emptyCat)");
   check(pencil && sup.present && !sup.was && sup.lit && await p.evaluate(k => isAlwaysCat(k), emptyCat), "the pill's pencil opens the category editor, and its asterisk lights and saves");
   const round = await p.evaluate(() => {
     const m = cards.find(c => /\{GREET\}/.test(c.en || "") && /\{GREET\}/.test(c.pl || "")) || cards[0];
@@ -2641,9 +2721,9 @@ const t0 = Date.now();
   await CH.onPage(p, { saveAs: "Smoke.ec" });
   const saveCatalog = async () => {
     const before = await p.evaluate(() => window.__catalogHost.saved.length);
-    await p.evaluate(() => document.querySelector('[data-act="manage"]').click()); await sleep(800);
+    await p.evaluate(() => document.querySelector('[data-act="manage"]').click()); await settle(p, "s122 evaluate(() => document.querySelector('[data-act='manage']').click())");
     const btn = await p.evaluate(() => { const x = document.getElementById("mgExportCatalog");
-      if (!x) return false; x.click(); return true; }); await sleep(1600);
+      if (!x) return false; x.click(); return true; }); await settle(p, "s123 if (!x) return false; x.click(); return true; })");
     const asked = await p.evaluate(() => !!document.getElementById("eNameModal"));
     const out = await p.evaluate(async n => {
       /* Named zeroes rather than an absent field: this is the branch a dead export button
@@ -2664,8 +2744,8 @@ const t0 = Date.now();
                offered: host.offered[host.offered.length - 1] || null,
                loadedFile: nsGet("CatalogFrom") || null };
     }, before);
-    await p.keyboard.press("Escape"); await sleep(400);
-    await p.keyboard.press("Escape"); await sleep(400);
+    await p.keyboard.press("Escape"); await settle(p, "s124 keyboard.press('Escape')");
+    await p.keyboard.press("Escape"); await settle(p, "s125 keyboard.press('Escape')");
     return Object.assign({ btn, asked }, out);
   };
   // What the edition must be: a new catalog's first, from the engine's own rule.
@@ -2718,9 +2798,9 @@ const t0 = Date.now();
     const c = document.getElementById("ceAlways");
     const one = c.title; c.click();
     return { one, two: c.title };
-  }, emptyCat); await sleep(500);
+  }, emptyCat); await settle(p, "s126 the asterisk flipped twice");
   check(!!tip.one && !!tip.two && tip.one !== tip.two, "the asterisk's tooltip follows the flag");
-  await p.keyboard.press("Escape"); await sleep(400);
+  await p.keyboard.press("Escape"); await settle(p, "s127 keyboard.press('Escape')");
 
   /* A CATALOG category, not the one made above: only a category the catalog declared has a
      version to go back to, which is what Reset means here. */
@@ -2732,17 +2812,17 @@ const t0 = Date.now();
       document.getElementById("ceAlways").click();
       document.getElementById("ceSave").click();
       return { declared, flipped: isAlwaysCat(k) };
-    }, baseCat); await sleep(700);
+    }, baseCat); await settle(p, "s128 the catalog category flag flipped");
     const back = await p.evaluate(k => {
       openCategoryEditor(k);
       const r = document.getElementById("ceReset");
       const offered = !!r && !r.disabled;
       if (offered) r.click();
       return { offered, role: !!((pack.catRoles || {})[k]), now: isAlwaysCat(k) };
-    }, baseCat); await sleep(700);
+    }, baseCat); await settle(p, "s129 Reset pressed on the flag");
     check(roll.flipped === !roll.declared && back.offered && !back.role && back.now === roll.declared,
       "Reset offers itself for the flag alone and puts the catalog's back (" + JSON.stringify({ declared: roll.declared, offered: back.offered, now: back.now }) + ")");
-    await p.keyboard.press("Escape"); await sleep(400);
+    await p.keyboard.press("Escape"); await settle(p, "s130 keyboard.press('Escape')");
   } else check(false, "no catalog category to test Reset against");
 
   /* The export opens the Library, and Escape leaves a screen open. Closing that screen puts
@@ -2751,8 +2831,8 @@ const t0 = Date.now();
      then clears the filter on the desk, and the next open snapshots a whole list. The counts
      below are the same assertions as before. */
   await p.evaluate(() => { if (screenOn === "library") closeScreenTab("library"); });
-  await sleep(400);
-  await p.evaluate(k => { removeCategory(k); cats = []; rebuildCards(); drawPills(); render(); }, emptyCat); await sleep(600);
+  await settle(p, "s131 evaluate(() => { if (screenOn === 'library') closeScreenTab('library'...");
+  await p.evaluate(k => { removeCategory(k); cats = []; rebuildCards(); drawPills(); render(); }, emptyCat); await settle(p, "s132 evaluate(k => { removeCategory(k); cats = []; rebuildCards(); drawPil...");
   clean(e, "the empty category");
 
   /* The star, the hide and the removal - the three things a person does to a card that change
@@ -2772,7 +2852,7 @@ const t0 = Date.now();
      pass; with hideCard and removeCard returning likewise, the four below fail and the three
      above pass. */
   e = since();
-  await p.keyboard.press("Escape"); await sleep(300);
+  await p.keyboard.press("Escape"); await settle(p, "s133 keyboard.press('Escape')");
   const pick = await p.evaluate(() => { const cs = [...document.querySelectorAll("#list .card")];
     const c = cs[Math.min(40, cs.length - 1)];
     return { id: c ? c.getAttribute("data-id") : null, n: cs.length }; });
@@ -2786,9 +2866,9 @@ const t0 = Date.now();
   const pressHide = id => p.evaluate(i => { const acts = document.querySelector('#list .card[data-id="' + CSS.escape(i) + '"] .cacts');
     const b = document.createElement("button"); b.type = "button"; b.setAttribute("data-act", "hide"); acts.appendChild(b); b.click(); }, id);
   const s0 = await readStar(pick.id);
-  await press(pick.id, "fav"); await sleep(1200);
+  await press(pick.id, "fav"); await settle(p, "s134 press(pick.id, 'fav')");
   const s1 = await readStar(pick.id);
-  await press(pick.id, "fav"); await sleep(1200);
+  await press(pick.id, "fav"); await settle(p, "s135 press(pick.id, 'fav')");
   const s2 = await readStar(pick.id);
   check(s0.pressed === "false" && s1.pressed === "true" && s2.pressed === "false",
     "a star reports itself pressed and unpressed (" + s0.pressed + " to " + s1.pressed + " to " + s2.pressed + ")");
@@ -2801,9 +2881,9 @@ const t0 = Date.now();
     return { present: !!c, folded: !!(c && c.classList.contains("is-folded")), expanded: b && b.getAttribute("aria-expanded"), hideBtn: !!(c && c.querySelector('[data-act="hide"]')),
       blocks: c ? c.querySelectorAll(".txt").length : -1, title: c ? (c.querySelector(".ctitle") || {}).textContent : null, idx: c ? cs.indexOf(c) : -1, n: cs.length }; }, id);
   const fold0 = await readFold(pick.id);
-  await press(pick.id, "fold"); await sleep(1200);
+  await press(pick.id, "fold"); await settle(p, "s136 press(pick.id, 'fold')");
   const fold1 = await readFold(pick.id);
-  await press(pick.id, "fold"); await sleep(1200);
+  await press(pick.id, "fold"); await settle(p, "s137 press(pick.id, 'fold')");
   const fold2 = await readFold(pick.id);
   check(fold0.expanded === "true" && fold0.blocks > 0 && !fold0.hideBtn && fold1.folded && fold1.expanded === "false" && fold1.blocks === 0 && fold1.title === fold0.title
       && !fold2.folded && fold2.expanded === "true" && fold2.blocks === fold0.blocks,
@@ -2811,29 +2891,29 @@ const t0 = Date.now();
   check(fold1.idx === fold0.idx && fold2.idx === fold0.idx && fold1.n === fold0.n && fold2.n === fold0.n,
     "1123cf and the card keeps its place and the list its length through the fold (" + fold0.idx + " to " + fold1.idx + " to " + fold2.idx + " of " + fold0.n + ")");
   const h0 = await readStar(pick.id);
-  await pressHide(pick.id); await sleep(1200);
+  await pressHide(pick.id); await settle(p, "s138 pressHide(pick.id)");
   const h1 = await readStar(pick.id);
   check(h0.present && !h1.present && h1.n === h0.n - 1,
     "a hide takes the card off the desk (" + h0.n + " cards to " + h1.n + ")");
   /* Back through the Library, the only way back. Not the show-all button beside it: that one is
      a bulk unhide and would also raise cards the catalog itself put away. */
   const unhid = await p.evaluate(async i => {
-    document.querySelector('[data-act="manage"]').click(); await new Promise(r => setTimeout(r, 900));
+    document.querySelector('[data-act="manage"]').click(); await __smokeSettle(10000, "i58 document.querySelector('[data-act='manage']').click()");
     const b = document.querySelector('#screenHost [data-show-card="' + CSS.escape(i) + '"]');
     if (!b) { closeScreenTab("library"); return { found: false }; }
-    b.click(); await new Promise(r => setTimeout(r, 900));
-    closeScreenTab("library"); await new Promise(r => setTimeout(r, 500));
+    b.click(); await __smokeSettle(10000, "i59 b.click()");
+    closeScreenTab("library"); await __smokeSettle(10000, "i60 closeScreenTab('library')");
     return { found: true }; }, pick.id);
   const h2 = await readStar(pick.id);
   check(unhid.found && h2.present && h2.n === h0.n, "and the Library puts it back (" + h2.n + " cards)");
   const r0 = await readStar(pick.id);
   const rm = await p.evaluate(async i => {
-    document.querySelector('[data-act="manage"]').click(); await new Promise(r => setTimeout(r, 900));
+    document.querySelector('[data-act="manage"]').click(); await __smokeSettle(10000, "i61 document.querySelector('[data-act='manage']').click()");
     const b = document.querySelector('#screenHost [data-remove-card="' + CSS.escape(i) + '"]');
     if (!b) { closeScreenTab("library"); return { found: false }; }
-    b.click(); await new Promise(r => setTimeout(r, 1200));
+    b.click(); await __smokeSettle(10000, "i62 b.click()");
     const still = !!document.querySelector('#screenHost [data-remove-card="' + CSS.escape(i) + '"]');
-    closeScreenTab("library"); await new Promise(r => setTimeout(r, 500));
+    closeScreenTab("library"); await __smokeSettle(10000, "i63 closeScreenTab('library')");
     return { found: true, still }; }, pick.id);
   const r1 = await readStar(pick.id);
   check(rm.found && !rm.still, "a removal takes the card out of the Library too");
@@ -2849,26 +2929,25 @@ const t0 = Date.now();
      clears at once, keeping the catalog, and its Undo gives back the name and the cards. */
   e = since();
   const undoLeg = await p.evaluate(async () => {
-    const wait = ms => new Promise(r => setTimeout(r, ms));
     let asked = 0; const real = window.confirm; window.confirm = () => { asked++; return true; };
     const list = () => [...document.querySelectorAll("#list .card")];
     const n0 = list().length, id = list()[3] ? list()[3].getAttribute("data-id") : null;
-    openCardEditor(id); await wait(700);
-    const del = document.getElementById("meDelete"); if (del) del.click(); await wait(700);
+    openCardEditor(id); await __smokeSettle(10000, "i64 openCardEditor(id)");
+    const del = document.getElementById("meDelete"); if (del) del.click(); await __smokeSettle(10000, "i65 const del = document.getElementById('meDelete'); if (del)...");
     const n1 = list().length, bubble = !!document.getElementById("eUndo");
-    const u = document.getElementById("eUndoBtn"); if (u) u.click(); await wait(800);
+    const u = document.getElementById("eUndoBtn"); if (u) u.click(); await __smokeSettle(10000, "i66 const u = document.getElementById('eUndoBtn'); if (u) u.c...");
     const n2 = list().length, back = list().some(c => c.getAttribute("data-id") === id);
-    openCardEditor(id); await wait(700);
+    openCardEditor(id); await __smokeSettle(10000, "i67 openCardEditor(id)");
     // The title by its field id (langFieldId): a hidden box stands before it in the Content fold.
     const title = document.querySelector('#modalCard input[id^="me_t_"]');
     if (title) { title.value = title.value + " probe"; title.dispatchEvent(new Event("input", { bubbles: true })); }
     const typed = title ? title.value : null;
-    const nx = document.getElementById("edNext"); if (nx && !nx.disabled) nx.click(); await wait(700);
+    const nx = document.getElementById("edNext"); if (nx && !nx.disabled) nx.click(); await __smokeSettle(10000, "i68 const nx = document.getElementById('edNext'); if (nx && !...");
     const moved = !!title && !document.body.contains(title);
-    const u2 = document.getElementById("eUndoBtn"); if (u2) u2.click(); await wait(900);
+    const u2 = document.getElementById("eUndoBtn"); if (u2) u2.click(); await __smokeSettle(10000, "i69 const u2 = document.getElementById('eUndoBtn'); if (u2) u...");
     const again = document.querySelector('#modalCard input[id^="me_t_"]');
     const retyped = !!again && again.value === typed;
-    closeModal(); await wait(400);
+    closeModal(); await __smokeSettle(10000, "i70 closeModal()");
     const hoverWas = lsGet("eNoteHover");
     lsSet("eNoteHover", "0");
     const had = { hover: lsGet("eNoteHover"), cards: list().length };
@@ -2876,10 +2955,10 @@ const t0 = Date.now();
        asks, an alert; the Undo bubble is the act's receipt and a leaving copy is on its way out. */
     const standing = () => [...document.querySelectorAll(".modal:not([hidden]), .bub-ask, [role=alertdialog]")].filter(n => n.id !== "eUndo" && !n.closest(".e-gone")).map(n => n.id || n.className).sort().join("|");
     const was = standing();
-    clearLocalMemory(); await wait(700);
+    clearLocalMemory(); await __smokeSettle(10000, "i71 clearLocalMemory()");
     const cleared = { window: standing() !== was, standing: standing(),
       undo: !!document.getElementById("eUndoBtn"), hover: lsGet("eNoteHover"), cards: list().length };
-    const u3 = document.getElementById("eUndoBtn"); if (u3) u3.click(); await wait(900);
+    const u3 = document.getElementById("eUndoBtn"); if (u3) u3.click(); await __smokeSettle(10000, "i72 const u3 = document.getElementById('eUndoBtn'); if (u3) u...");
     const after = { hover: lsGet("eNoteHover") === had.hover, cards: list().length === had.cards };
     if (hoverWas === null) lsDel("eNoteHover"); else lsSet("eNoteHover", hoverWas);
     window.confirm = real;
@@ -2897,21 +2976,20 @@ const t0 = Date.now();
      is still up survives the Undo of the deletion before it. Read off the stored pack, and the
      star taken off again afterwards so the desk is left as found. */
   const undoAct = await p.evaluate(async () => {
-    const wait = ms => new Promise(r => setTimeout(r, ms));
     const read = () => JSON.parse(lyGet("Pack") || "{}");
     const ids = [...document.querySelectorAll("#list .card[data-id]")].map(c => c.getAttribute("data-id"));
     const gone = ids[4], star = ids.find((x, i) => i > 4 && (read().favourites || []).indexOf(x) < 0);
     if (!gone || !star) return { ready: false };
-    removeCard(gone); await wait(500);
+    removeCard(gone); await __smokeSettle(10000, "i73 removeCard(gone)");
     const bubble = !!document.getElementById("eUndoBtn");
-    toggleFavourite(star); await wait(300);
+    toggleFavourite(star); await __smokeSettle(10000, "i74 toggleFavourite(star)");
     const starred = (read().favourites || []).indexOf(star) > -1;
-    const u = document.getElementById("eUndoBtn"); if (u) u.click(); await wait(800);
+    const u = document.getElementById("eUndoBtn"); if (u) u.click(); await __smokeSettle(10000, "i75 const u = document.getElementById('eUndoBtn'); if (u) u.c...");
     const now = read();
     const out = { ready: true, bubble, starred, kept: (now.favourites || []).indexOf(star) > -1,
       back: (now.removed || []).indexOf(gone) < 0 && !!document.querySelector('#list .card[data-id="' + CSS.escape(gone) + '"]') };
     if (out.kept) toggleFavourite(star);
-    await wait(300);
+    await __smokeSettle(10000, "i76 if (out.kept) toggleFavourite(star)");
     return out;
   });
   check(undoAct.ready && undoAct.bubble && undoAct.starred && undoAct.back && undoAct.kept,
@@ -2922,22 +3000,21 @@ const t0 = Date.now();
      toast says it matches the loaded catalog. Invented names; answered Keep current, so nothing
      loads. */
   const picked = await p.evaluate(async () => {
-    const wait = ms => new Promise(r => setTimeout(r, ms));
     const held = storedCatalog();
     if (!held) return { held: false };
     const mk = (id, name) => Object.assign(JSON.parse(JSON.stringify(held)), { id, name });
     const tst = document.getElementById("toast"); if (tst) tst.classList.remove("show");
     eOfferCatalogDialog(mk("hunt-found", "Found Probe"), { foundHtml: "", force: true });
-    await wait(300);
+    await __smokeSettle(10000, "i77 eOfferCatalogDialog(mk('hunt-found', 'Found Probe'), { fo...");
     const first = document.querySelectorAll("#eCatalogOffer").length;
     let accepted = 0;
     eOfferPickedCatalog(mk("hunt-picked", "Picked Probe"), "picked.ec", () => { accepted++; });
-    await wait(300);
+    await __smokeSettle(10000, "i78 eOfferPickedCatalog(mk('hunt-picked', 'Picked Probe'), 'p...");
     const offers = [...document.querySelectorAll("#eCatalogOffer")];
     const names = offers.map(o => (o.querySelector(".ec-what b") || {}).textContent || "");
     const said = !!tst && tst.classList.contains("show") && /matches/.test(tst.textContent);
     offers.forEach(o => { const n = o.querySelector("#ecNo"); if (n) n.click(); });
-    await wait(300);
+    await __smokeSettle(10000, "i79 offers.forEach(o => { const n = o.querySelector('#ecNo');...");
     return { held: true, first, n: offers.length, names, said, accepted, left: document.querySelectorAll("#eCatalogOffer").length };
   });
   check(picked.held && picked.first === 1 && picked.n === 1 && picked.names[0] === "picked.ec" /* was "picked": the file named whole */ && !picked.said
@@ -2963,25 +3040,24 @@ const t0 = Date.now();
      hides another, reorders the categories and resizes the window, and nothing below reads any
      of those. The window is put back at the foot. */
   e = since();
-  await p.keyboard.press("Escape"); await sleep(300);
+  await p.keyboard.press("Escape"); await settle(p, "s139 keyboard.press('Escape')");
 
   /* hooks.syncSaveNotice (storage.js:153, pack.js:173). Reached when a storage write fails
      (eUnsaved transitions from empty to non-empty), raising #eSaveWarn. Restoring the write
      and saving again drops the notice and toasts that changes are saved again. */
   const saveNotice = await p.evaluate(async () => {
-    const wait = ms => new Promise(r => setTimeout(r, ms));
     const realSetItem = localStorage.setItem.bind(localStorage);
     let warnUp = false, warnLead = "", warnDown = false, toasted = false;
     try {
       localStorage.setItem = () => { throw new Error("QuotaExceededError"); };
       window.savePack();
-      await wait(300);
+      await __smokeSettle(10000, "i80 window.savePack()");
       const warn = document.getElementById("eSaveWarn");
       warnUp = !!warn;
       warnLead = warn ? (warn.querySelector("b") || {}).textContent || "" : "";
       localStorage.setItem = realSetItem;
       window.savePack();
-      await wait(300);
+      await __smokeSettle(10000, "i81 window.savePack()");
       warnDown = !document.getElementById("eSaveWarn");
       const tst = document.getElementById("toast");
       toasted = !!tst && (tst.classList.contains("show") || (tst.textContent || "").indexOf("saved") > -1);
@@ -3056,7 +3132,7 @@ const t0 = Date.now();
       const keep = offer ? ((offer.querySelector("#ecNo") || {}).textContent || "") : "";
       const noBtn = offer && offer.querySelector("#ecNo");
       if (noBtn) noBtn.click();
-      await wait(300);
+      await __smokeSettle(10000, "i82 if (noBtn) noBtn.click()");
       const left = document.querySelectorAll("#eCatalogOffer").length;
       const still = String((storedCatalog() || {}).id || "");
       return {
@@ -3075,9 +3151,9 @@ const t0 = Date.now();
      hooks.openIntentEditor is a Ctrl-held click on a row's star, driven a few lines below. */
   const ieShut = await p.evaluate(() => !document.getElementById("modalCard").offsetParent);
   await p.evaluate(() => { const a = document.getElementById("railAddIntent"); if (a) a.click(); });
-  await sleep(900);
+  await settle(p, "s140 evaluate(() => { const a = document.getElementById('railAddIntent');...");
   const ieUp = await p.evaluate(() => !!document.getElementById("modalCard").offsetParent);
-  await p.keyboard.press("Escape"); await sleep(500);
+  await p.keyboard.press("Escape"); await settle(p, "s141 keyboard.press('Escape')");
   check(ieShut && ieUp, "the panel's own + opens the intent editor (" + ieShut + " to " + ieUp + ")");
 
   /* The rail row's star, plain and with Shift held. rail-list.js:632 reads the modifier off the
@@ -3109,11 +3185,11 @@ const t0 = Date.now();
   const st0 = await railStar();
   if (!st0) check(false, "no plain rail row to drive the row's own slots from");
   else {
-    await p.mouse.move(st0.x, st0.y); await sleep(200);
-    await p.mouse.click(st0.x, st0.y); await sleep(1000);
+    await p.mouse.move(st0.x, st0.y); await settle(p, "s142 mouse.move(st0.x, st0.y)");
+    await p.mouse.click(st0.x, st0.y); await settle(p, "s143 mouse.click(st0.x, st0.y)");
     const st1 = await starAt(st0.id);
-    await p.mouse.move(st1.x, st1.y); await sleep(200);
-    await p.mouse.click(st1.x, st1.y); await sleep(1000);
+    await p.mouse.move(st1.x, st1.y); await settle(p, "s144 mouse.move(st1.x, st1.y)");
+    await p.mouse.click(st1.x, st1.y); await settle(p, "s145 mouse.click(st1.x, st1.y)");
     const st2 = await starAt(st0.id);
     check(st0.pressed === "false" && st1 && st1.pressed === "true" && st2 && st2.pressed === "false",
       "a rail row's own star reports itself pressed and unpressed (" + st0.pressed + " to "
@@ -3121,12 +3197,12 @@ const t0 = Date.now();
     /* Shift turns the same click into the hide slot, and the hidden row then offers one thing
        only - "show again" - which is the second call of the same hook with the flag false. */
     const hs0 = await starAt(st0.id);
-    await p.mouse.move(hs0.x, hs0.y); await sleep(200);
-    await p.keyboard.down("Shift"); await sleep(150);
+    await p.mouse.move(hs0.x, hs0.y); await settle(p, "s146 mouse.move(hs0.x, hs0.y)");
+    await p.keyboard.down("Shift"); await settle(p, "s147 keyboard.down('Shift')");
     await p.mouse.click(hs0.x, hs0.y);
-    await p.keyboard.up("Shift"); await sleep(1000);
+    await p.keyboard.up("Shift"); await settle(p, "s148 keyboard.up('Shift')");
     const hs1 = await starAt(st0.id);
-    if (hs1) { await p.mouse.move(hs1.x, hs1.y); await sleep(200); await p.mouse.click(hs1.x, hs1.y); await sleep(1000); }
+    if (hs1) { await p.mouse.move(hs1.x, hs1.y); await settle(p, "s149 if (hs1) { mouse.move(hs1.x, hs1.y)"); await p.mouse.click(hs1.x, hs1.y); await settle(p, "s150 mouse.click(hs1.x, hs1.y)"); }
     const hs2 = await starAt(st0.id);
     check(!hs0.shown && hs1 && hs1.shown && hs2 && !hs2.shown,
       "and Shift on the same click hides the intent, which then offers only its way back ("
@@ -3186,11 +3262,11 @@ const t0 = Date.now();
     const signs = await p.evaluate(() => { const el = document.querySelector("#list .card[data-id] .txt[data-v]");
       const c = el && el.closest(".card[data-id]"), m = c && findCard(c.dataset.id);
       return !!m && /{(AGENT|INIT)}/.test(parts(m, cardLang(m))[+el.dataset.v] || ""); });
-    await p.mouse.click(firstTxt.x, firstTxt.y); await sleep(900);
+    await p.mouse.click(firstTxt.x, firstTxt.y); await settle(p, "s151 mouse.click(firstTxt.x, firstTxt.y)");
     const asked = await p.evaluate(() => !!document.getElementById("eAgentAsk"));
     if (asked) {
-      await p.type("#eAgentInp", "Invented Agent"); await sleep(200);
-      await p.click("#eAgentYes"); await sleep(900);
+      await p.type("#eAgentInp", "Invented Agent"); await settle(p, "s152 type('#eAgentInp', 'Invented Agent')");
+      await p.click("#eAgentYes"); await settle(p, "s153 click('#eAgentYes')");
     }
     check(asked === signs && (!asked || await p.evaluate(() => lsGet("eAgent") === "Invented Agent" && lsGet("eNameAsked") === "1")),
       "the first press on a reply that signs asks for the name and copies once it is given; one that does not sign asks nothing ("
@@ -3233,9 +3309,9 @@ const t0 = Date.now();
        markEnd, the only caller of hooks.listEntryEls in src/. Fixed by the press above: the
        mark is on the first block, so Down must reach the foot and Up must come back. */
     await p.evaluate(() => { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); });
-    await p.keyboard.down("Shift"); await p.keyboard.press("ArrowDown"); await p.keyboard.up("Shift"); await sleep(900);
+    await p.keyboard.down("Shift"); await p.keyboard.press("ArrowDown"); await p.keyboard.up("Shift"); await settle(p, "s154 keyboard.down('Shift'); keyboard.press('ArrowDown'); keyboard.up('Shi...");
     const mk1 = await marked();
-    await p.keyboard.down("Shift"); await p.keyboard.press("ArrowUp"); await p.keyboard.up("Shift"); await sleep(900);
+    await p.keyboard.down("Shift"); await p.keyboard.press("ArrowUp"); await p.keyboard.up("Shift"); await settle(p, "s155 keyboard.down('Shift'); keyboard.press('ArrowUp'); keyboard.up('Shift')");
     const mk2 = await marked();
     check(mk1.idx === mk1.cards - 1 && mk2.idx === 0 && mk1.n === 1 && mk2.n === 1,
       "and Shift+Down carries the mark to the foot of the list and Shift+Up to its head ("
@@ -3255,7 +3331,7 @@ const t0 = Date.now();
      reply: the trace below read [null,null,null] in the run of 2026-10-14, as a headless replay of
      the legs before this one showed. So the pointer leaves the list and the press waits until no
      deck stands open, as a person's hand on the mouse would find the desk. */
-  await p.mouse.move(4, 4); await sleep(50); await p.mouse.move(6, 6);
+  await p.mouse.move(4, 4); await sleep(50); await p.mouse.move(6, 6); /* two pointer moves, paced as a hand's: a gesture */
   const kbdHanded = await p.waitForFunction(() => !document.querySelector("#list .card.deck.deck-open"),
     { timeout: 3000, polling: 50 }).then(() => true, () => false);
   check(kbdHanded, "a pointer move off the list hands the keyboard's deck back within 3 s");
@@ -3269,10 +3345,10 @@ const t0 = Date.now();
   });
   let cpAt = null;
   if (cpCard) {
-    await sleep(400);
+    await settle(p, "s156 if (cpCard) {");
     const front = await p.evaluate(i => { const r = document.querySelector('#list .card[data-id="' + CSS.escape(i) + '"] .txt[data-v]').getBoundingClientRect();
       return { x: Math.round(r.left + Math.min(40, r.width / 2)), y: Math.round(r.top + Math.min(12, r.height / 2)) }; }, cpCard);
-    await p.mouse.move(front.x, front.y); await sleep(900);
+    await p.mouse.move(front.x, front.y); await settle(p, "s157 mouse.move(front.x, front.y)");
     cpAt = await p.evaluate(i => {
       const card = document.querySelector('#list .card[data-id="' + CSS.escape(i) + '"]');
       const el = card.querySelectorAll(".txt[data-v]")[1];
@@ -3289,7 +3365,7 @@ const t0 = Date.now();
   }
   if (!cpAt) check(false, "a card with two copyable blocks and no trace, to press");
   else {
-    await p.mouse.click(cpAt.x, cpAt.y); await sleep(900);
+    await p.mouse.click(cpAt.x, cpAt.y); await settle(p, "s158 mouse.click(cpAt.x, cpAt.y)");
     const cpOver = await p.evaluate(() => { window.__cpObs.disconnect(); return window.__cpOver; });
     check(cpOver.length === 1 && cpOver[0] === "e-copy-wash",
       "a copy washes the block green and lays nothing else over it (" + JSON.stringify(cpOver) + ")");
@@ -3309,9 +3385,9 @@ const t0 = Date.now();
       return card ? [...card.querySelectorAll(".txt[data-v]")].map(b => b.getAttribute("data-erec")) : null;
     }, cpAt.id)));
     const g0 = await spines(cpAt.id);
-    await p.evaluate(i => reorderMacroBlocks(i, 1, 0), cpAt.id); await sleep(600);
+    await p.evaluate(i => reorderMacroBlocks(i, 1, 0), cpAt.id); await settle(p, "s159 evaluate(i => reorderMacroBlocks(i, 1, 0), cpAt.id)");
     const g1 = await spines(cpAt.id);
-    await p.evaluate(i => reorderMacroBlocks(i, 0, 1), cpAt.id); await sleep(600);
+    await p.evaluate(i => reorderMacroBlocks(i, 0, 1), cpAt.id); await settle(p, "s160 evaluate(i => reorderMacroBlocks(i, 0, 1), cpAt.id)");
     const g2 = await spines(cpAt.id);
     check(only(g0, 1) && only(g1, 0) && only(g2, 1),
       "the copied block's spine alone turns green, and follows the block when it is dragged within its card ("
@@ -3345,13 +3421,13 @@ const t0 = Date.now();
       return { end, ink, box, gap, aw: ar.width, al: ar.left, shown: getComputedStyle(a).opacity === "1",
         fades: cs.maskImage !== "none" || cs.webkitMaskImage !== "none", h: rr.height };
     }, tAt.id);
-    await p.mouse.move(5, tAt.ay); await sleep(500);
+    await p.mouse.move(5, tAt.ay); await settle(p, "s161 mouse.move(5, tAt.ay)");
     const rest = await tRead();
-    await p.mouse.move(tAt.x, tAt.y); await sleep(500);
+    await p.mouse.move(tAt.x, tAt.y); await settle(p, "s162 mouse.move(tAt.x, tAt.y)");
     const hov = await tRead();
-    await p.mouse.move(5, tAt.ay); await sleep(300);
+    await p.mouse.move(5, tAt.ay); await settle(p, "s163 mouse.move(5, tAt.ay)");
     await p.evaluate(i => document.querySelector('#list .card[data-id="' + CSS.escape(i) + '"] .cacts [data-act=edit]').focus(), tAt.id);
-    await sleep(500);
+    await settle(p, "s164 evaluate(i => document.querySelector('#list .card[data-id='' + CSS.es...");
     const foc = await tRead();
     await p.evaluate(() => document.activeElement && document.activeElement.blur());
     const atRest = s => s.aw === 0 && !s.shown && s.box >= Math.min(s.ink, s.end) - 0.5 && !(s.fades && s.ink <= s.end + 0.5);
@@ -3368,21 +3444,20 @@ const t0 = Date.now();
      the list's edge: opened on the first card of a category holding two or more, Back must be
      dead and Next must not. */
   const mgNav = await p.evaluate(async () => {
-    const wait = ms => new Promise(r => setTimeout(r, ms));
-    document.querySelector('[data-act="manage"]').click(); await wait(1000);
+    document.querySelector('[data-act="manage"]').click(); await __smokeSettle(10000, "i83 document.querySelector('[data-act='manage']').click()");
     const cat = [...document.querySelectorAll("#screenHost .mg-cat")].find(c => c.querySelectorAll("[data-edit-card]").length >= 2);
     if (!cat) { closeScreenTab("library"); return { found: false }; }
     const tw = cat.querySelector("[data-toggle]");
-    if (tw && tw.getAttribute("aria-expanded") !== "true") { tw.click(); await wait(600); }
+    if (tw && tw.getAttribute("aria-expanded") !== "true") { tw.click(); await __smokeSettle(10000, "i84 if (tw && tw.getAttribute('aria-expanded') !== 'true') {..."); }
     const btns = [...cat.querySelectorAll("[data-edit-card]")];
-    btns[0].click(); await wait(1000);
+    btns[0].click(); await __smokeSettle(10000, "i85 btns[0].click()");
     const prev = document.getElementById("edPrev"), next = document.getElementById("edNext");
     return { found: true, n: btns.length, up: !!document.getElementById("modalCard").offsetParent,
       prev: prev ? prev.disabled : null, next: next ? next.disabled : null };
   });
   // Escape takes the editor back to the Library's tab, and the tab is closed by its own act.
-  await p.keyboard.press("Escape"); await sleep(500);
-  await p.evaluate(() => closeScreenTab("library")); await sleep(500);
+  await p.keyboard.press("Escape"); await settle(p, "s165 keyboard.press('Escape')");
+  await p.evaluate(() => closeScreenTab("library")); await settle(p, "s166 evaluate(() => closeScreenTab('library'))");
   check(mgNav.found && mgNav.up && mgNav.prev === true && mgNav.next === false,
     "the Library's edit opens the card editor walking that category alone (" + JSON.stringify(mgNav) + ")");
 
@@ -3401,9 +3476,10 @@ const t0 = Date.now();
     if (!a || !c) return null;
     await p.mouse.move(a.x, a.y);
     await p.mouse.down();
+    /* the drag's own pacing, part of the gesture */
     await p.mouse.move(a.x + 8, a.y, { steps: 2 }); await sleep(120);
     await p.mouse.move(Math.round(c.l + c.w * 0.75), c.y, { steps: 12 }); await sleep(400);
-    await p.mouse.up(); await sleep(900);
+    await p.mouse.up(); await settle(p, "s167 mouse.up()");
     return pillOrder();
   };
   if (po0.length < 5) check(false, "five categories to drag among (" + po0.length + ")");
@@ -3420,7 +3496,7 @@ const t0 = Date.now();
       await p.mouse.move(box.x, box.y);
       await p.mouse.down({ clickCount: 1 }); await p.mouse.up({ clickCount: 1 });
       await p.mouse.down({ clickCount: 2 }); await p.mouse.up({ clickCount: 2 });
-      await sleep(1400);
+      await settle(p, "s168 mouse.down({ clickCount: 2 }); mouse.up({ clickCount: 2 })");
       return pillOrder();
     };
     const d1 = await dragPill(po0[0], po0[2]);
@@ -3476,23 +3552,23 @@ const t0 = Date.now();
   });
   const menuShut = async () => {
     await p.evaluate(() => { closeSettingsMenu(); });
-    await sleep(250);
+    await settle(p, "s169 evaluate(() => { closeSettingsMenu(); })");
   };
   await menuShut();
   await p.evaluate(() => document.getElementById("settingsBtn").focus());
-  await p.keyboard.press("Enter"); await sleep(450);
+  await p.keyboard.press("Enter"); await settle(p, "s170 keyboard.press('Enter')");
   const byEnter = await menuOpen();
   await menuShut();
   const lanesUp = () => p.evaluate(() => document.body.classList.contains("e-lanes"));
   await p.evaluate(() => document.getElementById("settingsBtn").focus());
-  await p.keyboard.press("Space"); await sleep(450);
+  await p.keyboard.press("Space"); await settle(p, "s171 keyboard.press('Space')");
   const bySpaceBtn = { menu: await menuOpen(), lanes: await lanesUp() };
   await menuShut();
   await p.evaluate(() => { const a = document.activeElement; if (a && a.blur) a.blur(); });
-  await p.keyboard.press("Space"); await sleep(700);
+  await p.keyboard.press("Space"); await settle(p, "s172 keyboard.press('Space')");
   const bySpace = { menu: bySpaceBtn.menu, btnLanes: bySpaceBtn.lanes, lanes: await lanesUp() };
   /* And Space again takes the desk back, so the legs after this one find it in normal mode. */
-  await p.keyboard.press("Space"); await sleep(700);
+  await p.keyboard.press("Space"); await settle(p, "s173 keyboard.press('Space')");
   bySpace.back = !(await lanesUp());
   if (await menuOpen()) await menuShut();
   check(byEnter && bySpace.menu && !bySpace.btnLanes && bySpace.lanes && bySpace.back,
@@ -3502,11 +3578,11 @@ const t0 = Date.now();
   /* From the search box, which is where the caret spends the day and where a menu key has to
      work or it is not a menu key. */
   await p.evaluate(() => document.getElementById("intent").focus());
-  await p.keyboard.press("F10"); await sleep(450);
+  await p.keyboard.press("F10"); await settle(p, "s174 keyboard.press('F10')");
   const byF10 = await menuOpen();
   await menuShut();
   await p.evaluate(() => document.body.click());
-  await p.keyboard.press("F10"); await sleep(450);
+  await p.keyboard.press("F10"); await settle(p, "s175 keyboard.press('F10')");
   const byF10Anywhere = await menuOpen();
   await menuShut();
   check(byF10 && byF10Anywhere,
@@ -3516,16 +3592,16 @@ const t0 = Date.now();
      button and lands in the search box, which is the behaviour the two are carved out of. */
   await p.evaluate(() => { const i = document.getElementById("intent"); i.value = "";
     i.dispatchEvent(new Event("input", { bubbles: true })); });
-  await sleep(400);
+  await settle(p, "s176 i.dispatchEvent(new Event('input', { bubbles: true })); })");
   await p.evaluate(() => document.getElementById("settingsBtn").focus());
-  await p.keyboard.press("z"); await sleep(500);
+  await p.keyboard.press("z"); await settle(p, "s177 keyboard.press('z')");
   const sunk = await p.evaluate(() => ({
     v: document.getElementById("intent").value,
     focused: document.activeElement ? document.activeElement.id : null,
     open: !document.getElementById("settingsMenu").hidden }));
   await p.evaluate(() => { const i = document.getElementById("intent"); i.value = "";
     i.dispatchEvent(new Event("input", { bubbles: true })); });
-  await sleep(600);
+  await settle(p, "s178 i.dispatchEvent(new Event('input', { bubbles: true })); })");
   check(sunk.v === "z" && sunk.focused === "intent" && !sunk.open,
     "411c control: an ordinary printable key still leaves the focused button for the search box,"
     + " so Enter and Space are carved out rather than the sink switched off: " + JSON.stringify(sunk));
@@ -3545,12 +3621,12 @@ const t0 = Date.now();
     const el = document.getElementById("pageScroll");
     if (el) el.scrollTop = el.scrollHeight;            // clamps to the bottom
   });
-  await scrollDown(); await sleep(500);
+  await scrollDown(); await settle(p, "s179 scrollDown()");
   const sc0 = await scrollNow();
   /* THE CONTROL, and it is a real press of a key the ladder does not own. Without it "it went to
      zero" says nothing about Escape: a list that re-rendered, or a reading taken at the wrong
      moment, would answer zero for reasons of its own. */
-  await p.keyboard.press("F9"); await sleep(700);
+  await p.keyboard.press("F9"); await sleep(700); /* the window in which the cards must NOT move: an absence, kept */
   const sc1 = await scrollNow();
   check(!!sc0 && sc0.top > 0 && !!sc1 && sc1.top === sc0.top,
     "369 control: the cards scroll to " + (sc0 && sc0.top) + " of " + (sc0 && sc0.max)
@@ -3559,9 +3635,9 @@ const t0 = Date.now();
   /* A query first, so the press that clears it is NOT the last rung and the view must survive it.
      This is what "the LAST step scrolls" means as a measurement rather than a description. */
   await p.evaluate(() => document.querySelector("#intent").focus());
-  await p.keyboard.type("refund", { delay: 10 }); await sleep(900);
-  await scrollDown(); await sleep(400);
-  await p.keyboard.press("Escape"); await sleep(900);
+  await p.keyboard.type("refund", { delay: 10 }); await settle(p, "s181 keyboard.type('refund', { delay: 10 })");
+  await scrollDown(); await settle(p, "s182 scrollDown()");
+  await p.keyboard.press("Escape"); await settle(p, "s183 keyboard.press('Escape')");
   const sc2 = await p.evaluate(() => {
     const el = document.getElementById("pageScroll");
     return { v: document.querySelector("#intent").value, top: Math.round((el && el.scrollTop) || 0) };
@@ -3571,7 +3647,7 @@ const t0 = Date.now();
     + ") and the view is still at " + sc2.top);
   /* Held. Six presses is past the deepest rung - the query, the intents, the tab wipe's asking
      press and the wipe itself - so the ladder is empty well before the last of them. */
-  for (let i = 0; i < 6; i++) { await p.keyboard.press("Escape"); await sleep(500); }
+  for (let i = 0; i < 6; i++) { await p.keyboard.press("Escape"); await settle(p, "s184 for (let i = 0; i < 6; i++) { keyboard.press('Escape')"); }
   const sc3 = await scrollNow();
   check(!!sc3 && sc3.top === 0,
     "369b and a held Escape ends at the very top of the cards, scrollTop " + (sc3 && sc3.top)
@@ -3621,7 +3697,7 @@ const t0 = Date.now();
     await seatPage(q);
     await q.goto("file:///" + path.join(pub, "etiuda.html").replace(/\\/g, "/"), { waitUntil: "load", timeout: 90000 });
     await require("./launch-wait.js").waitLaunchGone(q, { who: "tests/smoke.js public first run" });
-    await sleep(2400);
+    await settle(q, "s185 require('./launch-wait.js').waitLaunchGone(q, { who: 'tests/smoke.js...");
     const offer = await q.evaluate(() => ({ cards: document.querySelectorAll(".card").length, real: typeof E_CATALOG !== "undefined",
       load: !!document.getElementById("emptyLoad"),
       btn: ((document.querySelector("#emptySample") || {}).textContent || "").trim() }));
@@ -3634,10 +3710,9 @@ const t0 = Date.now();
     step("the empty screen's Import, with the host's dialog closed");
     await CH.onPage(q, { picks: [] });
     const imp = await q.evaluate(async () => {
-      const wait = ms => new Promise(r => setTimeout(r, ms));
       const btn = document.getElementById("emptyLoad");
       if (btn) btn.click();
-      await wait(800);
+      await __smokeSettle(10000, "i86 if (btn) btn.click()");
       return { btn: !!btn, asked: window.__catalogHost.picks, cards: document.querySelectorAll(".card").length };
     });
     await CH.offPage(q);
@@ -3648,16 +3723,15 @@ const t0 = Date.now();
        height, at the rail's width now and at the narrowest the rail allows. */
     step("the empty rail's one line");
     const railLine = await q.evaluate(async () => {
-      const wait = ms => new Promise(r => setTimeout(r, ms));
       const read = () => { const box = document.getElementById("intentRailList"), el = box && box.querySelector(".rail-empty");
         if (!el) return { kids: box ? box.children.length : -1, lines: 0 };
         const r = document.createRange(); r.selectNodeContents(el);
         return { kids: box.children.length, items: box.querySelectorAll(".rail-item").length,
                  lines: new Set([...r.getClientRects()].map(x => Math.round(x.top))).size, text: el.textContent.length }; };
       const now = read();
-      document.documentElement.style.setProperty("--rail-max", "200px"); dispatchEvent(new Event("resize")); await wait(300);
+      document.documentElement.style.setProperty("--rail-max", "200px"); dispatchEvent(new Event("resize")); await __smokeSettle(10000, "i87 document.documentElement.style.setProperty('--rail-max',...");
       const narrow = read();
-      document.documentElement.style.removeProperty("--rail-max"); dispatchEvent(new Event("resize")); await wait(300);
+      document.documentElement.style.removeProperty("--rail-max"); dispatchEvent(new Event("resize")); await __smokeSettle(10000, "i88 document.documentElement.style.removeProperty('--rail-max...");
       return { now, narrow };
     });
     check([railLine.now, railLine.narrow].every(x => x.kids === 1 && x.items === 0 && x.lines === 1 && x.text > 0),
@@ -3667,10 +3741,9 @@ const t0 = Date.now();
        second toast over it dips out (the lowest opacity sampled each frame) before its words. */
     step("the toast on the empty desk");
     const toasts = await q.evaluate(async () => {
-      const wait = ms => new Promise(r => setTimeout(r, ms));
       const el = document.getElementById("toast"), f = document.querySelector("footer");
       toastRefusal("invented.ec could not be read.");
-      await wait(500);
+      await __smokeSettle(10000, "i89 toastRefusal('invented.ec could not be read.')");
       const a = el.getBoundingClientRect(), b = f.getBoundingClientRect(), cs = getComputedStyle(el);
       const first = { refusal: el.classList.contains("refusal"), glyph: !!el.querySelector("svg"), ground: cs.backgroundColor,
         transform: cs.transform, clear: a.bottom <= b.top || a.top >= b.bottom || a.right <= b.left || a.left >= b.right };
@@ -3699,7 +3772,7 @@ const t0 = Date.now();
       for (let i = 0; i < 300 && document.getElementById("tourRoot").hidden; i++) await wait(100);
       const next = document.getElementById("tourNext");
       if (next) next.click();
-      await wait(800);
+      await __smokeSettle(10000, "i90 if (next) next.click()");
       const ring = document.getElementById("tourHole").getBoundingClientRect(), btn = document.getElementById("emptyLoad");
       const b = btn ? btn.getBoundingClientRect() : null;
       return { at: sessionStorage.getItem("eTourAt"), nextHeld: !!next && !next.hidden && next.disabled,
@@ -3723,7 +3796,7 @@ const t0 = Date.now();
        4.5:1 or better (WCAG's luminance ratio from the computed colours). */
     step("white on the fill");
     await q.evaluate(() => { document.documentElement.dataset.theme = "dark"; offerUndo("Invented act", () => {}); });
-    await sleep(500);
+    await settle(q, "s186 evaluate(() => { document.documentElement.dataset.theme = 'dark'; off...");
     const onAccent = await q.evaluate(() => {
       const lum = c => { const m = c.match(/[0-9.]+/g).slice(0, 3).map(v => +v / 255).map(v => v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
         return 0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]; };
@@ -3737,10 +3810,10 @@ const t0 = Date.now();
       "pixels-3 white on the selected pill and on a primary button reads at 4.5:1 or better in dark (" + JSON.stringify(onAccent) + ")");
     step("waiting for the sample's cards");
     await q.waitForFunction(() => document.querySelectorAll(".card").length > 0, { timeout: 20000 }).catch(() => {});
-    await sleep(1200);
+    await settle(q, "s187 waitForFunction(() => document.querySelectorAll('.card').length > 0,...");
     step("dismissing the tour");
     for (let i = 0; i < 3; i++) { const hit = await q.evaluate(() => { const el = [...document.querySelectorAll("button")].filter(x => x.offsetWidth > 0).find(x => /skip|not now|close|pomi/i.test(x.textContent));
-      if (el) { el.click(); return true; } return false; }); if (!hit) break; await sleep(500); }
+      if (el) { el.click(); return true; } return false; }); if (!hit) break; await settle(q, "s188 if (el) { el.click(); return true; } return false; }); if (!hit) break"); }
     step("reading the loaded sample back");
     const got = await q.evaluate(() => ({ cards: document.querySelectorAll(".card").length, rows: document.querySelectorAll("#intentRailList .rail-item").length, pills: document.querySelectorAll("#pills .pill").length,
       bar: ((document.querySelector("#catNow .cn-name:not([hidden])") || {}).textContent || "") }));
@@ -3759,7 +3832,7 @@ const t0 = Date.now();
       const shown = () => { const d = document.getElementById("roleDrum"); return !!d && d.offsetWidth > 0; };
       const before = shown();
       withAgentName("Odpowie {ROLE}.", () => {});
-      await new Promise(r => setTimeout(r, 200));
+      await __smokeSettle(10000, "i91 withAgentName('Odpowie {ROLE}.', () => {})");
       return { before, after: shown(), seen: lsGet("eRoleSeen"), said: document.getElementById("toast").classList.contains("show") };
     });
     check(!wheel.before && wheel.after && wheel.seen === "1" && wheel.said,
@@ -3777,7 +3850,7 @@ const t0 = Date.now();
       try {
         const c = JSON.parse(JSON.stringify(storedCatalog())); c.id = "invented-other";
         eOfferCatalog(c, "invented.ec", dir, true, true);
-        await new Promise(r => setTimeout(r, 300));
+        await __smokeSettle(10000, "i92 eOfferCatalog(c, 'invented.ec', dir, true, true)");
         const w = document.getElementById("eCatalogOffer"), codes = w ? [...w.querySelectorAll(".ec-sub code")] : [];
         const f = codes[codes.length - 1];
         if (!f) return { found: false };
@@ -3863,11 +3936,11 @@ const t0 = Date.now();
       const q = await huntPage(hunt, false);
       const up = await upFor(q, () => !!document.querySelector("#tourName") && !!document.getElementById("emptyLoad"));
       if (up) {
-        await q.type("#tourName", "Invented Agent"); await sleep(300);
+        await q.type("#tourName", "Invented Agent"); await settle(q, "s189 type('#tourName', 'Invented Agent')");
         if (route === "load") await loadSample(q);
         else if (route === "skip") await q.click("#tourSkip");
         else await q.reload({ waitUntil: "load" });
-        await sleep(800);
+        await settle(q, "s190 else reload({ waitUntil: 'load' })");
       }
       kept[route] = up && await q.evaluate(() => lsGet("eAgent") === "Invented Agent" && lsGet("eNameAsked") === "1");
     }
@@ -3881,7 +3954,7 @@ const t0 = Date.now();
     huntAt = "flow-1";
     const q1 = await huntPage(hunt, false);
     await upFor(q1, () => !!document.querySelector("#tourName") && !!document.getElementById("emptyLoad"));
-    await q1.click("#tourNext"); await sleep(700);
+    await q1.click("#tourNext"); await settle(q1, "s191 click('#tourNext')");
     await loadSample(q1);
     await upFor(q1, () => document.querySelectorAll("#list .card").length > 0 && !document.getElementById("tourRoot").hidden);
     /* The steps before Cards are walked by the rows of tests/tour-walk.js, which press their Next. */
@@ -3893,7 +3966,7 @@ const t0 = Date.now();
       walked1.push(r.id + ">" + r.to);
       if (r.to !== r.want) break;
     }
-    await sleep(600);
+    await settle(q1, "s192 the tour walked to Cards");
     const blk = await q1.evaluate(() => {
       const el = [...document.querySelectorAll("#list .card[data-id] .txt[data-v]")].find(x => {
         const c = x.closest(".card[data-id]"), m = c && findCard(c.dataset.id);
@@ -3905,7 +3978,7 @@ const t0 = Date.now();
     });
     let ask = { up: false };
     if (blk && blk.free) {
-      await q1.mouse.click(blk.x, blk.y); await sleep(900);
+      await q1.mouse.click(blk.x, blk.y); await settle(q1, "s193 mouse.click(blk.x, blk.y)");
       ask = await q1.evaluate(() => {
         const box = document.getElementById("eAgentAsk");
         if (!box) return { up: false };
@@ -3914,7 +3987,7 @@ const t0 = Date.now();
         return { up: true, title: hit("eAgentTitle"), field: hit("eAgentInp"), yes: hit("eAgentYes"), no: hit("eAgentNo"),
                  behind: document.getElementById("tourRoot").classList.contains("behind") };
       });
-      if (ask.up) { await q1.click("#eAgentNo"); await sleep(600); }
+      if (ask.up) { await q1.click("#eAgentNo"); await settle(q1, "s194 if (ask.up) { click('#eAgentNo')"); }
     }
     const back = await q1.evaluate(() => ({ gone: !document.getElementById("eAgentAsk"), tour: !document.getElementById("tourRoot").hidden,
       forward: !document.getElementById("tourRoot").classList.contains("behind") }));
@@ -3933,14 +4006,13 @@ const t0 = Date.now();
     await loadSample(q2);
     await upFor(q2, () => document.querySelectorAll("#list .card[data-id]").length > 3);
     const made = await q2.evaluate(async () => {
-      const wait = ms => new Promise(r => setTimeout(r, ms));
       const ids = [...document.querySelectorAll("#list .card[data-id]")].map(c => c.getAttribute("data-id"));
-      openCardEditor(ids[0]); await wait(700);
+      openCardEditor(ids[0]); await __smokeSettle(10000, "i93 openCardEditor(ids[0])");
       const title = document.querySelector('#modalCard input[id^="me_t_"]');
       if (title) { title.value = title.value + " probe"; title.dispatchEvent(new Event("input", { bubbles: true })); }
-      const save = document.getElementById("meSave"); if (save) save.click(); await wait(700);
+      const save = document.getElementById("meSave"); if (save) save.click(); await __smokeSettle(10000, "i94 const save = document.getElementById('meSave'); if (save)...");
       if (typeof closeModal === "function" && !document.getElementById("modal").hidden) closeModal();
-      toggleFavourite(ids[2]); await wait(300);
+      toggleFavourite(ids[2]); await __smokeSettle(10000, "i95 toggleFavourite(ids[2])");
       return { edited: ids[0], starred: ids[2] };
     });
     const orbit = await q2.evaluate(() => eLayer());
@@ -3961,7 +4033,7 @@ const t0 = Date.now();
     const eject = { asked: ejAsked, reload: ejReload, empty: ejEmpty, undo: ejUndo };
     await q2.evaluate(() => { const u = document.getElementById("eUndo");
       if (u) u.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
-    await sleep(600);
+    await settle(q2, "s195 if (u) u.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape',...");
     const ejected = await layer(q2, made);
     await loadSample(q2);
     await upFor(q2, () => document.querySelectorAll("#list .card[data-id]").length > 3);
@@ -4020,6 +4092,7 @@ const t0 = Date.now();
       const c = b.createBrowserContext ? await b.createBrowserContext() : await b.createIncognitoBrowserContext();
       try {
         const s = await c.newPage();
+        await watchTimers(s);
         await s.setViewport({ width: 1400, height: 900 });
         await s.evaluateOnNewDocument(l => {
           Object.defineProperty(Navigator.prototype, "languages", { get: () => l, configurable: true });
@@ -4029,7 +4102,7 @@ const t0 = Date.now();
         await RUN.seed(s);
         await s.goto(RUN.url, { waitUntil: "load", timeout: 60000 });
         await require("./launch-wait.js").waitLaunchGone(s, { who: "tests/smoke.js bySystem" });
-        await sleep(1800);
+        await settle(s, "s196 require('./launch-wait.js').waitLaunchGone(s, { who: 'tests/smoke.js...");
         return await s.evaluate(() => ({ ui: document.documentElement.lang, reply: lang, langs: CONTENT_LANGS.join(","),
           menu: ((document.querySelector('#settingsMenu [data-act="settings"]') || {}).textContent || "").trim() }));
       } finally { await c.close().catch(() => {}); }
@@ -4190,7 +4263,7 @@ const t0 = Date.now();
       while (Date.now() < deadline) {
         word = await readPaxWord(q, id);
         if (word) return word;
-        await sleep(80);
+        await sleep(80); /* the poll's interval: the loop is the condition */
       }
       return "";
     }
@@ -4254,7 +4327,7 @@ const t0 = Date.now();
       }, id);
       if (!pt) return { on: false, gone: true, still: still, scrolls: scrolls };
       await q.mouse.move(pt.x, pt.y);
-      await sleep(60);
+      await settle(q, "s197 mouse.move(pt.x, pt.y)");
       return { on: pt.on, still: still, scrolls: scrolls, y: pt.y };
     }
     async function editBox(q, id) {
@@ -4396,7 +4469,7 @@ const t0 = Date.now();
         }, 30000);
       })();
       /* setLang paints the thumb at once and rebuilds the cards a fifth of a second later. */
-      if (langOk) await sleep(450);
+      if (langOk) await settle(q, "s198 the cards rebuilt in Polish");
       shown.lang = langOk ? "pl" : await q.evaluate(() => (typeof lang === "string" ? lang : ""));
       if (!langOk) note(shown, "the desk did not show Polish");
       if (!await pointerClick(q, "#pax")) note(shown, "the name box was not under the pointer");
@@ -4699,13 +4772,18 @@ const t0 = Date.now();
      exactly where the sleep left it, which is green everywhere and slower than before. The count
      is asserted to be non-zero as well, because a batch that stopped running is a batch whose
      leg passes for free. */
-  check(VIEWPORT_WAITS.n > 0 && VIEWPORT_WAITS.out.length === 0,
+  (await p.evaluate(() => (window.__smokeIn || []).splice(0)).catch(() => [])).forEach(settled);
+  /* The waits for the page to settle are held here too, by the same two directions. */
+  check(VIEWPORT_WAITS.n > 0 && VIEWPORT_WAITS.out.length === 0 && SETTLE_WAITS.n > 0 && SETTLE_WAITS.out.length === 0,
     "every wait for a width ended on its condition and not on its ceiling: "
     + VIEWPORT_WAITS.settled + " of " + VIEWPORT_WAITS.n + " settled in "
     + VIEWPORT_WAITS.ms + " ms, under ceilings of "
     + VIEWPORT_WAITS.slept + " ms; the slowest was " + VIEWPORT_WAITS.worst + " ms at "
     + VIEWPORT_WAITS.worstAt
-    + (VIEWPORT_WAITS.out.length ? " - WAITED OUT: " + VIEWPORT_WAITS.out.join("; ") : ""));
+    + (VIEWPORT_WAITS.out.length ? " - WAITED OUT: " + VIEWPORT_WAITS.out.join("; ") : "")
+    + "; and every wait for the page to settle: " + SETTLE_WAITS.settled + " of " + SETTLE_WAITS.n + " in "
+    + SETTLE_WAITS.ms + " ms, the slowest " + SETTLE_WAITS.worst + " ms at " + SETTLE_WAITS.worstAt
+    + (SETTLE_WAITS.out.length ? " - WAITED OUT: " + SETTLE_WAITS.out.join("; ") : ""));
 
   reachedEnd = true;
 })()

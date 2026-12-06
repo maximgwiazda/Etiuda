@@ -143,7 +143,7 @@ function loadStepPick(){
 }
 function loadStepBody(){
   const dir=eCatalogFolderShort();
-  if(!dir) return t("Replies come in a catalog. Click <b>Load catalog file</b> and choose the file; <b>Next</b> stays off until a catalog is in place, and the catalog stays in this browser, ready whenever you come back.");
+  if(!dir) return t("Replies are stored in a catalog. Select <b>Load catalog file</b> and choose the file. <b>Next</b> is available once a catalog is loaded. The catalog stays in this browser for the next visit.");
   const pick=typeof eFolderCatalogPick==="function" ? eFolderCatalogPick() : null;
   if(pick && pick.kind==="sample"){
     return t("Replies come in a catalog. Click <b>Next</b> to open the practice catalog in {FOLDER} and try Etiuda before your team's own arrives, or <b>Load catalog file</b> to choose another.")
@@ -154,7 +154,7 @@ function loadStepBody(){
       .split("{FILE}").join(esc(pick.file))
       .split("{FOLDER}").join(esc(dir));
   }
-  return t("Replies come in a catalog. Click <b>Load catalog file</b> and choose a catalog file. <b>Next</b> stays off until a catalog is in place.");
+  return t("Replies are stored in a catalog. Select <b>Load catalog file</b> and choose a catalog file. <b>Next</b> is available once a catalog is loaded.");
 }
 /* THE MENU AS IT STANDS: the button while it is shut, and once the person opens it, the row a step
    is about (or the whole menu), with the bubble beside it rather than over the rows below. */
@@ -426,8 +426,8 @@ const TOUR_STEPS=[
     pad:4,
     title:"Quick facts",
     body:()=>(eHost()
-      ? t("A click on a link copies it whole, and the text is yours to edit; it stays on this computer.")
-      : t("A click on a link copies it whole, and the text is yours to edit; it stays in this browser."))
+      ? t("A click on a link copies it whole. The text can be edited and stays on this computer.")
+      : t("A click on a link copies it whole. The text can be edited and stays in this browser."))
       +" "+t("Close them when ready, with the same button or a click outside, and the tour carries on.")
   },
   {
