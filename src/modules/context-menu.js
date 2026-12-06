@@ -24,6 +24,7 @@ import { intentPickedLine } from "./intent-text.js";
 import { screenOn } from "./screen-tabs.js";
 import { toggleFavourite } from "./favourites.js";
 import { shareOfferedNow, cardIsShareable, sharePressed } from "./card-share.js";
+import { noteHoverOn } from "./note-pane.js";
 
 let ctxEl=null, ctxBack=null;
 
@@ -117,7 +118,8 @@ function replyRows(id, target, o){
   rows.push({ label:label(edit, t("Edit this card")), act:pressOr(edit, null, ()=>hooks.openCardEditor(id)), key:"F2" });
   if(shareOfferedNow() && cardIsShareable(m)) rows.push({ label:t("Share with…"), act:()=>sharePressed(id, o.anchor || anchor) });
   rows.push({ label:label(fav, t(isFavourite(id) ? "Remove from Favourites" : "Add to Favourites")), act:pressOr(fav, null, ()=>toggleFavourite(id)) });
-  if(note && o.note!==false) rows.push({ label:t("Show the note"), act:()=>press(note) });
+  /* While notes show on hover the pointer already shows this one, so the row is offered only with that turned off. */
+  if(note && o.note!==false && !noteHoverOn()) rows.push({ label:t("Show the note"), act:()=>press(note) });
   if(fold) rows.push({ label:t(fold.getAttribute("aria-expanded")==="false" ? "Unfold this card" : "Fold this card"), act:()=>press(fold) });
   if(m._hidden) rows.push({ label:t("Show this card again"), act:()=>hooks.hideCard(id) });
   return rows;

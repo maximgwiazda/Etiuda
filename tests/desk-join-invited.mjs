@@ -341,8 +341,8 @@ CASES.pagePress = async (pg) => {
 /* dji14: Join on a full licence says so truthfully (English and Polish) and does not say the invitation could not be taken. */
 CASES.pageFull = async (pg) => {
   const P = pg || PG;
-  const enLine = "No desk seat is free on this licence. Try Join again when one is free.";
-  const plLine = "W tej licencji nie ma wolnego miejsca stanowiska. Należy ponowić Dołącz, gdy któreś się zwolni.";
+  const enLine = "No seat is free on this licence. Select Join again when one is free.";
+  const plLine = "W tej licencji nie ma wolnego miejsca. Należy ponownie wybrać Dołącz, gdy miejsce się zwolni.";
   const v = Object.assign({}, VIEWS.noteam, { invited: PAGE_INVITED });
   hostOn(v, { signinJoin: () => Promise.resolve({ refused: "full" }) });
   storage.lsSet("eUiLang", "en");
@@ -381,8 +381,8 @@ CASES.confirmFirst = async (pg) => {
 CASES.pageWait = (pg) => {
   const v = Object.assign({}, VIEWS.noteam, { joinWait: "Bruno", asked: ["Bruno"] });
   const en = drawn(v, "en", pg), pl = drawn(v, "pl", pg);
-  const enLine = "Microsoft does not vouch for this account's address, so Bruno, the team leader, confirms it next; this computer then takes its seat by itself.";
-  const plLine = "Microsoft nie poświadcza adresu tego konta, więc teraz potwierdza to lider zespołu: Bruno. Potem ten komputer sam zajmie miejsce.";
+  const enLine = "Address not verified by Microsoft. The team leader confirms it next: Bruno. This computer then takes its seat automatically.";
+  const plLine = "Adres nie został potwierdzony przez Microsoft. Teraz potwierdza go lider zespołu: Bruno. Potem ten komputer automatycznie zajmie miejsce.";
   return has(words(en.door), "The request to join is waiting.") && has(words(en.door), enLine) && has(words(en.acct), enLine)
     && has(words(pl.door), "Prośba o dołączenie czeka.") && has(words(pl.door), plLine) && has(words(pl.acct), plLine)
     && (pg || PG).deskDoorState(Object.assign({}, VIEWS.none, { joinWait: "Bruno", asked: ["Bruno"], seat: "" })).waitingOnLead === true;
@@ -393,14 +393,14 @@ CASES.pageWords = (pg) => {
     try { const P = pg || PG, d = P.signinDoor(P.signinRead(VIEWS.none)); return P.signinPanelHtml(d); } finally { hostOff(); } })();
   const ask = drawn(VIEWS.asklead, "en", pg), full = drawn(VIEWS.full, "en", pg), out = drawn({ offered: ["microsoft", "google"] }, "en", pg);
   const team = drawn(Object.assign({}, VIEWS.noteam), "en", pg);
-  return has(words(none.door), "A seat comes from a team leader, by an invitation to this account's email address or a link, or from a purchase;")
-    && has(words(noBuy), "A seat comes from a team leader, by an invitation to this account's email address or a link; another account")
-    && has(words(ask.door), "The team leader invites this account by its email address, and the invitation appears here with one Join;")
-    && has(words(full.door), "This computer takes a seat by itself as soon as one is free.")
-    /* Account's opening as designed, the Team tile alone: was "No team has admitted this account yet. A team leader can invite it by its email address or send a link; the invitation then appears here with one Join." */
-    && has(words(team.acct), "A team leader can invite this account by its email address. The invitation shows here.")
+  return has(words(none.door), "A seat needs a team leader's invitation, by email or link, or a purchase.")
+    && has(words(noBuy), "A seat needs a team leader's invitation, by email or link. Another account")
+    && has(words(ask.door), "The team leader invites this account by its email address, or with a link opened on this computer. The invitation appears here.")
+    && has(words(full.door), "This computer takes a seat automatically when one is free.")
+    /* Account's opening as designed, the Team tile alone: was "No team has accepted this account yet. A team leader can invite it by email address or with a link. The invitation appears here." */
+    && has(words(team.acct), "A team leader can invite this account by its email address. The invitation appears here.")
     && has(words(team.acct), "The order page opens in the browser, and the licence bought there is this account's.")
-    && has(words(out.acct), "A licence is bought for the account signed in here, so signing in comes first.");
+    && has(words(out.acct), "A licence is bought for the signed-in account. Sign in first.");
 };
 /* dji7: no paste field outside the empty desk: Settings, the Library and the Menu draw no Join a team, no request card offers it, and the
    paste's routine is called from the empty desk alone. */
@@ -424,12 +424,12 @@ CASES.nameless = (pg) => {
   const rowOk = has(words(en.door), enRow) && has(words(en.acct), enRow) && has(words(pl.full), plRow) && has(words(pl.acct), plRow)
     && !/ invites this account to join /.test(words(en.door + en.acct)) && !has(words(en.door + en.acct), "The team leader invites");
   const wv = Object.assign({}, VIEWS.noteam, { joinWait: "-" }), we = drawn(wv, "en", pg), wp = drawn(wv, "pl", pg);
-  const enWait = "Microsoft does not vouch for this account's address, so the team leader confirms it next; this computer then takes its seat by itself.";
-  const plWait = "Microsoft nie poświadcza adresu tego konta, więc teraz potwierdza to lider zespołu. Potem ten komputer sam zajmie miejsce.";
+  const enWait = "Address not verified by Microsoft. The team leader confirms it next. This computer then takes its seat automatically.";
+  const plWait = "Adres nie został potwierdzony przez Microsoft. Teraz potwierdza go lider zespołu. Potem ten komputer automatycznie zajmie miejsce.";
   const waitOk = has(words(we.door), enWait) && has(words(we.acct), enWait) && has(words(wp.door), plWait) && !/s-,|: -./.test(words(we.door + we.acct + wp.door));
   storage.lsSet("eUiLang", "en");
   const say = P.signinSay("waiting", P.signinRead(VIEWS.full), { team: { lead: "" }, teamName: "Team" });
-  const sayOk = say[1] === "Signed in. This computer takes a seat by itself as soon as one is free.";
+  const sayOk = say[1] === "Signed in. This computer takes a seat automatically when one is free.";
   const held = { invited: S.signinInvitedOf([{ licence: LICENCE, lead: { person: LEAD_P, name: null }, team: TEAM, label: "Front desk", until: UNTIL, confirm: true }]), asked: [] };
   const w = S.signinJoinSettle(held, 0, "waiting");
   const shellOk = w.joinWait === "-" && (w.asked || []).indexOf("-") < 0 && S.signinJoinWaitKept(w, { asked: [] }) === "-"
@@ -507,7 +507,7 @@ async function builtPage() {
       });
       out.offerGone = offerGone.gone === true && offerGone.bubble === true;
       out.bubble = b.there && b.joins === 2 && /Ada invites this account to join Front desk\./.test(b.text) && b.pressed
-        && after.joins.join() === "1" && !after.bubble && /The request to join is waiting\./.test(after.panel) && /Bruno, the team leader, confirms it next/.test(after.panel);
+        && after.joins.join() === "1" && !after.bubble && /The request to join is waiting\./.test(after.panel) && /The team leader confirms it next: Bruno/.test(after.panel);
       await ctx.close();
     }
   } finally { await browser.close(); }
@@ -603,8 +603,8 @@ if (!PLANTS_OFF && !sliced) {
     "const waitingOnLead=!!(v.askLead || signinNoSeat(v)); /* B-3a feeds this */ /* plant:door-waiting-noseat */"], "pageWait", "door-waiting without the Join's wait: the door would not wait on the lead");
   await plantPage("djp14", ["if(v.joinWait && !signinSeatTaken(ds)) return {moment:\"joinwait\", ident, say:signinJoinWaitWords(v), acts:[{act:\"check\", label:t(\"Check now\")}, acct]}; /* plant:joinwait-moment */", ""],
     "pageWait", "joinwait-moment cut: the panel would not say the request waits for the lead's confirm");
-  await plantPage("djp15", ["return [t(\"No Etiuda licence has a seat for this account.\"), buyOffered() ? t(\"Signed in. A seat comes from a team leader, by an invitation to this account's email address or a link, or from a purchase; another account can be used meanwhile.\")",
-    "return [t(\"No Etiuda licence has a seat for this account.\"), false ? t(\"Signed in. A seat comes from a team leader, by an invitation to this account's email address or a link, or from a purchase; another account can be used meanwhile.\")"],
+  await plantPage("djp15", ["return [t(\"No Etiuda licence has a seat for this account.\"), buyOffered() ? t(\"Signed in. A seat needs a team leader's invitation, by email or link, or a purchase. Another account can be used instead.\")",
+    "return [t(\"No Etiuda licence has a seat for this account.\"), false ? t(\"Signed in. A seat needs a team leader's invitation, by email or link, or a purchase. Another account can be used instead.\")"],
     "pageWords", "the purchase named where Buy is not shown, or not where it is: the words would not follow Buy");
   await plantPage("djp18", ["const line=named(x.lead ? named(t(\"{LEAD} invites this account to join {TEAM}.\"),\"{LEAD}\",x.lead) : t(\"This account is invited to join {TEAM} by its team leader.\"),\"{TEAM}\",x.team||t(\"Team\")); /* plant:invite-nameless */",
     "const line=named(named(t(\"{LEAD} invites this account to join {TEAM}.\"),\"{LEAD}\",x.lead||t(\"The team leader\")),\"{TEAM}\",x.team||t(\"Team\"));"], "nameless", "invite-nameless: a stand-in in the name's place");
@@ -613,7 +613,7 @@ if (!PLANTS_OFF && !sliced) {
     "confirmFirst", "join-confirm-first: the row's Join would join at once, before any confirm");
   await plantPage("djp27", ["id:/^t-[0-9a-f]{16}$/.test(String(x.id)) ? String(x.id) : \"\",", "id:\"\","], "confirmFirst", "read-invited without the id: a Join from the confirm would owe its team nothing");
   await plantPage("djp19", ["const hasName=!!v.joinWait && v.joinWait!==\"-\"; /* plant:wait-nameless */", "const hasName=!!v.joinWait;"], "nameless", "wait-nameless: the named confirm line with nothing to name");
-  await plantPage("djp30", ["if(k===\"full\") return '<p class=\"sgn-cap sgn-join-no\" role=\"status\">'+esc(t(\"No desk seat is free on this licence. Try Join again when one is free.\"))+'</p>'; /* plant:join-full-said */", ""], "pageFull", "join-full-said cut: a full Join would fall through to the generic refused wording");
+  await plantPage("djp30", ["if(k===\"full\") return '<p class=\"sgn-cap sgn-join-no\" role=\"status\">'+esc(t(\"No seat is free on this licence. Select Join again when one is free.\"))+'</p>'; /* plant:join-full-said */", ""], "pageFull", "join-full-said cut: a full Join would fall through to the generic refused wording");
 }
 
 console.log((failed ? "FAIL" : "ok") + " desk-join-invited: " + (asserted - failed) + "/" + asserted + " checks"

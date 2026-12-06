@@ -147,10 +147,10 @@ CASES.present = async () => {
   return S.taken === true && S.page() === ORDER && !!st && st.offer === true && Object.keys(st).join() === "offer" && other === null
     && /<button type="button" class="btn" data-e-open="buy">Buy<\/button>/.test(inRow)
     && words(inRow).indexOf("Licence for one person") >= 0 && words(inRow).indexOf("The order page opens in the browser, and the licence bought there is this account's.") >= 0
-    && /data-e-open="buy">Buy</.test(outRow) && words(outRow).indexOf("A licence is bought for the account signed in here, so signing in comes first.") >= 0
+    && /data-e-open="buy">Buy</.test(outRow) && words(outRow).indexOf("A licence is bought for the signed-in account. Sign in first.") >= 0
     && inRow.indexOf(CODE) < 0 && outRow.indexOf("http") < 0 && !/data-e-open="buy"/.test(busy)
     && /data-e-open="buy">Kup</.test(plIn) && words(plIn).indexOf("Licencja dla jednej osoby") >= 0 && words(plIn).indexOf("Strona zamówienia otworzy się w przeglądarce, a kupiona tam licencja będzie należeć do tego konta.") >= 0
-    && /data-e-open="buy">Kup</.test(plOut) && words(plOut).indexOf("Licencję kupuje się dla konta zalogowanego na tym komputerze, więc najpierw trzeba się zalogować.") >= 0;
+    && /data-e-open="buy">Kup</.test(plOut) && words(plOut).indexOf("Licencję kupuje się dla zalogowanego konta. Najpierw należy się zalogować.") >= 0;
 };
 /* b3: a click on Buy hands the browser the order page with the code after its #: the request a browser makes of it (its path and
    query) holds no code. Signed out, or with a code not of its shape, the bare page. */
@@ -296,7 +296,7 @@ CASES.paysPage = async () => {
   let plYes = "", plNo = "", plHeld = "";
   try { plYes = buyLineOf(await acctOf(withPays(true), OFFER)); plNo = buyLineOf(await acctOf(withPays(false), NO_OFFER)); plHeld = words(heldLineOf(await acctOf(heldAt("review"), OFFER))); }
   finally { storage.lsSet("eUiLang", "en"); }
-  return /data-e-open="buy">Add seats…</.test(yes) && words(yes).indexOf("This account already pays for its licence, so this opens its subscription at Stripe instead of a second order; seats are added there.") >= 0
+  return /data-e-open="buy">Add seats…</.test(yes) && words(yes).indexOf("This account already has a paid licence, so this opens its subscription at Stripe. Seats are added there.") >= 0
     && no !== "" && !/data-e-open="buy"/.test(no) && !/<button/.test(no) && words(no).indexOf("This account already pays for its licence, and a licence holds one subscription, so no second order is taken.") >= 0
     && words(no).indexOf("{CONTACT}") < 0 && words(no).indexOf("Seats are added to the subscription") < 0
     && yes.indexOf("http") < 0 && yes.indexOf(CODE) < 0 && /data-e-open="buy">Buy</.test(plain) && /data-e-open="buy">Buy</.test(outRow) && outRow.indexOf("already pays") < 0
@@ -305,7 +305,7 @@ CASES.paysPage = async () => {
     && lines.review.indexOf("A payment from this account, of " + day("en-GB") + ", is held for a look by hand. It is refunded or attached to a licence, and this line then goes by itself.") >= 0
     && lines.pending.indexOf("Stripe has not yet confirmed this account's payment of " + day("en-GB") + ". The licence comes by itself once it does.") >= 0
     && paddle.indexOf("Paddle has not yet confirmed") >= 0 && quiet === "" && managedHeld !== ""
-    && /data-e-open="buy">Dodaj miejsca…</.test(plYes) && words(plYes).indexOf("To konto już płaci za licencję, więc ten przycisk otwiera jego subskrypcję w serwisie Stripe zamiast drugiego zamówienia; tam dodaje się miejsca.") >= 0
+    && /data-e-open="buy">Dodaj miejsca…</.test(plYes) && words(plYes).indexOf("To konto ma już płatną licencję, więc ten przycisk otwiera jego subskrypcję w serwisie Stripe. Tam dodaje się miejsca.") >= 0
     && !/<button/.test(plNo) && words(plNo).indexOf("To konto już płaci za licencję, a jedna licencja ma jedną subskrypcję, więc drugiego zamówienia nie ma.") >= 0
     && plHeld.indexOf("Płatność z tego konta, z " + day("pl-PL") + ", jest wstrzymana do ręcznego sprawdzenia. Zostanie zwrócona albo przypisana do licencji, a wtedy ten wiersz sam zniknie.") >= 0;
 };
@@ -319,11 +319,11 @@ CASES.managed = async () => {
   const v = Object.assign({}, signed, { licenceManaged: true }), vo = Object.assign({}, signedOut, { licenceManaged: true });
   const a = await acctOf(v, OFFER), b = await acctOf(vo, OFFER);
   const own = await acctOf(Object.assign({}, v, { cause: "own-licence" }), OFFER), asg = await acctOf(Object.assign({}, v, { cause: "assigned" }), OFFER);
-  const line = "Your organisation holds the Etiuda licence for this account, so there is nothing to buy here.";
+  const line = "The organisation holds the Etiuda licence for this account.";
   return !!st && st.offer === false && opened === false && S.opened.length === 0
     && [a, b].every(h => !/data-e-open="buy"/.test(h) && words(h).indexOf(line) >= 0)
     && words(own).indexOf("and this account has none, so it keeps its seat on the licence bought before.") >= 0
-    && words(asg).indexOf("its seat on the licence bought before is not used meanwhile.") >= 0;
+    && words(asg).indexOf("The licence bought before is not used meanwhile.") >= 0;
 };
 
 /* ---- the run ---------------------------------------------------------------------------------------------------------- */

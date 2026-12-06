@@ -397,7 +397,7 @@ function rowShareParts(id, pin, content){
 function openPrivateBubble(id, nowPriv){
   if(!id) return;
   const msg=nowPriv
-    ? t("The team leader sees nothing of this catalog: not its name or edition, its content, this desk's changes to it, nor that it is used here. Marking it withdraws what this desk had shared of it; what the team leader's Studio already received of it stays there.")
+    ? t("The team leader sees nothing of this catalog: its name, revision, content, the changes made here, or that it is used. Marking it Private withdraws what this desk shared of it. What the team leader's Studio already received stays there.")
     : t("This catalog is no longer private: the team leader can now see it, its content and this desk's changes to it.");
   openTeamBubble({
     id:"ePrivateBubble",
@@ -450,7 +450,7 @@ function paintCatalogList(){
     const ownEntry=ownOf(heldId);
     const ownReached=!!(ownEntry && ownEntry.reached);
     const holdsEdits=deskBranchHolds();
-    const keptLine=t("Your edits are kept on this computer and go to the team as soon as it can take them. To hand them over now, Export saves them in a catalog file for the team leader.");
+    const keptLine=t("Your edits are saved on this computer and sent to the team when it can receive them. To send them now, Export saves them as a catalog file for the team leader.");
     const mineLine=(ownEntry || holdsEdits)
       ? ecMineHtml(ownReached
           ? t("Your edits are with the team")
@@ -1135,7 +1135,7 @@ function removeKept(id,from){
 }
 /* A group's heading, and its one plain sentence beside it. */
 const EC_GROUP_SENTENCE=new Map([
-  ["Team catalogs", "Published by the team leader; everyone on the team works from the same edition."],
+  ["Team catalogs", "Published by the team leader. The whole team uses the same revision."],
   ["Personal catalogs", "Your own; one marked Private is never sent to the team."],
   ["Catalogs", "The catalog in use, and the others this desk holds."]
 ]);

@@ -52,7 +52,7 @@ function eOpenCatalogFolder(){
   const h=eHost();
   if(!h || typeof h.openCatalogFolder!=="function") return Promise.resolve(false);
   const say=why=>{
-    if(why==="not-answering") toastRefusal(t("The catalog folder does not answer from this computer just now, so it was not opened. Open it again once it can be reached: with the network drive connected, or the program that syncs it running."));
+    if(why==="not-answering") toastRefusal(t("The catalog folder cannot be reached from this computer. Connect the network drive or start the program that syncs it, then open it again."));
     else if(why==="not-a-folder") toastRefusal(t("Settings names a file where the catalog folder should be, so nothing was opened. The folder can be chosen again from the Library."));
     else if(why==="could-not-open") toastRefusal(t("This computer did not open the catalog folder just now. Clicking the link again tries again."));
   };
@@ -622,7 +622,7 @@ function eSizeNote(pct){
     n.addEventListener("mouseleave",()=>{ sizeNoteTimer=setTimeout(()=>n.remove(),SIZE_NOTE_MS); });
     document.body.appendChild(n);
   }
-  n.innerHTML='<span>'+p+'%</span>'+(p===100?'':'<small>'+esc(t("Ctrl+0 puts it back"))+'</small><button type="button" class="btn" id="szNoteReset">'+esc(t("Reset"))+'</button>');
+  n.innerHTML='<span>'+p+'%</span>'+(p===100?'':'<button type="button" class="btn" id="szNoteReset">'+esc(t("Reset"))+'</button>');
   const b=n.querySelector("#szNoteReset");
   if(b) b.onclick=()=>{ const s=eSizeSet(100); if(s){ eSizeShow(s.percent); eSizeNote(s.percent); } };
   clearTimeout(sizeNoteTimer);

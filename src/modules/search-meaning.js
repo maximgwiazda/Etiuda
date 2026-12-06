@@ -213,7 +213,9 @@ function noteCatalog() {
   Promise.resolve(h.searchPrepare(rows)).then(res => {
     if (!res || res.skipped) { if (sending === mine) sending = ""; return; }
     sentText = mine;
-    if (res.ready === false && toasted !== mine) {
+    /* Said only where a catalog's cards are being prepared: at launch the passages may be none, and the model's warm-up
+       then goes on unannounced. */
+    if (res.ready === false && toasted !== mine && rows.some(r => r.surface === "card")) {
       toasted = mine;
       try { toast(t("Preparing the catalog for search by meaning; word search works meanwhile.")); } catch (e) {}
     }

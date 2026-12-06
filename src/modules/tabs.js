@@ -835,9 +835,11 @@ function askClose(answer){
   el.id="eCloseAsk";
   el.setAttribute("role","alertdialog");
   el.setAttribute("data-side","none");
-  el.innerHTML='<p>'+esc(n===1 ? t("Close Etiuda? A conversation is still in progress, and closing forgets it.")
-      : t("Close Etiuda? {N} conversations are still in progress, and closing forgets them.").replace("{N}",String(n)))+'</p>'
-    +'<div class="tour-actions"><button type="button" class="btn" id="eCloseGo">'+esc(t("Close Etiuda"))+'</button>'
+  el.setAttribute("aria-labelledby","eCloseAskT");
+  el.innerHTML='<h3 id="eCloseAskT">'+esc(t("Close Etiuda?"))+'</h3>'
+    +'<p>'+esc(n===1 ? t("A conversation in progress will be lost.")
+      : t("Conversations in progress will be lost: {N}.").replace("{N}",String(n)))+'</p>'
+    +'<div class="tour-actions"><button type="button" class="btn" id="eCloseGo">'+esc(t("Confirm"))+'</button>'
     +'<button type="button" class="btn primary" id="eCloseStay">'+esc(t("Cancel"))+'</button></div>';
   document.body.appendChild(el);
   hangBubble(el, ()=>document.getElementById("winClose"));

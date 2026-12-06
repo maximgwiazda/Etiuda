@@ -1586,6 +1586,18 @@ const CARD_B = {
     () => eq(afterPause, 1));
   check("agent.js", "and the value was stored while the repaint waited",
     () => eq(A.agentName(), ""));
+  check("agent.js", "1206n1 the name field shows no preview under it where there is no signing line, which would only repeat the field; a signing line is still previewed with the name typed",
+    () => {
+      const field = () => { const inp = { value: "" }, prev = { innerHTML: "", remove() { this.gone = true; } };
+        return { inp, prev, root: { querySelector: s => (s === ".e-name-inp" ? inp : s === ".e-greet" ? prev : null) } }; };
+      const bare = field(), signed = field();
+      A.wireNameField(bare.root, "");
+      if (bare.inp.oninput) { bare.inp.value = "Ala K."; bare.inp.oninput(); }
+      A.wireNameField(signed.root, "Kind regards,\n{AGENT}");
+      signed.inp.value = "Ala K."; if (signed.inp.oninput) signed.inp.oninput();
+      return eq([!!bare.prev.gone, bare.prev.innerHTML, !signed.prev.gone, /^Kind regards,/.test(signed.prev.innerHTML) && signed.prev.innerHTML.indexOf("Ala K.") > 0].join("|"),
+        "true||true|true");
+    });
 }
 
 /* ------------------------------------------------------------------ local-memory.js
@@ -2961,7 +2973,7 @@ const CARD_B = {
   check("card-chain.js", "814L the editor says when the desk's stamp differs from the catalog's, either way, and says nothing for an own card",
     () => {
       const on = CH.stampNoteHtml(true, { commits: 0 }), off = CH.stampNoteHtml(false, { commits: true });
-      return eq([on.indexOf("Yours, not the catalog") > -1, off.indexOf("You took the stamp off") > -1,
+      return eq([on.indexOf("Yours, not the catalog") > -1, off.indexOf("The stamp is hidden on this desk") > -1,
         CH.stampNoteHtml(true, { commits: 1 }), CH.stampNoteHtml(false, {}), CH.stampNoteHtml(true, null)].join("|"), "true|true|||");
     });
   check("ui-lang.js", "814M a copy of a stamped card carries the stamp in the same words on every card, and a plain copy or a refusal does not",
@@ -5311,6 +5323,46 @@ const CARD_B = {
     shy.hidden = false; RS.runShortcut("escape");
     check("tabs.js", "1022u5 a bubble hidden behind a question is left alone by Escape; shown again it goes on the press, before the wipe of the conversations takes the next",
       () => eq([hiddenKept, bubble() ? "bubble" : "none", took, strip()].join("|"), "true/0|none|0|dp-a:Anna,dp-b:Bartek"));
+    check("ui-lang.js", "1206u6 an Undo is offered as the toast at the window's foot, not a bubble; its wait holds while the pointer or the focus is on it and runs again once it leaves; an offer replaced while held never re-arms",
+      () => {
+        const realSet = globalThis.setTimeout, realClear = globalThis.clearTimeout, due = new Map();
+        let seq = 0;
+        globalThis.setTimeout = (fn, ms) => { const id = ++seq; due.set(id, { fn, ms }); return id; };
+        globalThis.clearTimeout = id => { due.delete(id); };
+        const lapseNow = () => [...due].forEach(([id, d]) => { if (d.ms >= 10000) { due.delete(id); d.fn(); } });
+        const fire = (b, k) => ((b && b.heard && b.heard[k]) || []).forEach(fn => fn({}));
+        try {
+          /* What it is: a toast, not a bubble hung from a control (no bubble class, no side it hangs from). */
+          let lapsedT = 0;
+          UL.offerUndo("Card deleted", () => {}, () => { lapsedT++; });
+          const b = bubble(), cls = b ? String(b.className).split(/\s+/) : [];
+          const toast = [cls.indexOf("e-undo-toast") >= 0, cls.some(c => /^bub/.test(c)), !!(b && b.attrs["data-side"])].join("/");
+          /* The pointer holds the wait, and leaving gives it back. */
+          fire(b, "pointerenter"); lapseNow();
+          const pointerHeld = [!!bubble(), lapsedT].join("/");
+          fire(b, "pointerleave"); lapseNow();
+          const pointerLeft = [bubble() ? "toast" : "none", lapsedT].join("/");
+          /* The focus holds it the same way. */
+          let lapsedF = 0;
+          UL.offerUndo("Card deleted", () => {}, () => { lapsedF++; });
+          const f = bubble();
+          fire(f, "focusin"); lapseNow();
+          const focusHeld = [!!bubble(), lapsedF].join("/");
+          fire(f, "focusout"); lapseNow();
+          const focusLeft = [bubble() ? "toast" : "none", lapsedF].join("/");
+          /* Replaced while held: the old toast's leave arms nothing, and the new one keeps its own wait. */
+          let lapsedA = 0, lapsedB = 0;
+          UL.offerUndo("Card deleted", () => {}, () => { lapsedA++; });
+          const a = bubble();
+          fire(a, "pointerenter");
+          UL.offerUndo("Intent deleted", () => {}, () => { lapsedB++; });
+          const nb = bubble();
+          fire(a, "pointerleave"); lapseNow();
+          const replaced = [nb !== a, bubble() ? "toast" : "none", lapsedA, lapsedB].join("/");
+          return eq([toast, pointerHeld, pointerLeft, focusHeld, focusLeft, replaced].join("|"),
+            "true/false/false|true/0|none/1|true/0|none/1|true/none/1/1");
+        } finally { globalThis.setTimeout = realSet; globalThis.clearTimeout = realClear; }
+      });
 
     const heard = [];
     const answer = { copyMarked: true };
@@ -5516,7 +5568,7 @@ const CARD_B = {
     ask(); ((asking()[0].heard || {}).keydown || []).forEach(fn => fn({ key: "Escape", preventDefault() {}, stopPropagation() {} }));
     check("tabs.js", "1012c1 the window's close asks the conversations: nothing in progress answers at once; else one question names how many, over the Undo bubble, and Cancel, Escape or Close Etiuda answer for the person",
       () => eq([nothing, typedOnly, shown, stayFocused, back, answers.join(), asking().length].join("|"),
-        "none/0|asked|1/alertdialog/Close Etiuda? 2 conversations are still in progress, and closing forgets them./true|true|0/false|asked,asked,stay,asked,close,asked,stay|0"));
+        "none/0|asked|1/alertdialog/Conversations in progress will be lost: 2./true|true|0/false|asked,asked,stay,asked,close,asked,stay|0"));
 
     /* 1012c2: host.js wires the shell's question to the conversations and their answer back (hole 3, the page's half) */
     const HO = await import(MOD("host.js"));
@@ -5572,6 +5624,18 @@ const CARD_B = {
     check("context-menu.js", "1012x1 a reply's menu: Copy, Copy in the other language, and the card's own Edit, Favourite, note and Fold, each pressing its control, and no row that puts the card away",
       () => eq([replyNames, ["edit", "fav", "note", "fold"].map(a => (cb[a].pressed || []).join()).join(","), copied.join(";")].join("|"),
         "Copy|Copy the PL version|-|Edit this card|Remove from Favourites|Show the note|Fold this card|click,click,click,click|copy:Your parcel is on its way back.;copy:Paczka do nas wraca."));
+    check("context-menu.js", "1206x5 a reply's menu leaves out Show the note while notes show on hover, and offers it once they are turned off",
+      () => {
+        const hadMM = globalThis.matchMedia;
+        globalThis.matchMedia = () => ({ matches: true });
+        try {
+          body.classList.add("note-hover");
+          const onHover = names(CX.ctxRowsFor(block)).split("|").includes("Show the note");
+          body.classList.remove("note-hover");
+          const turnedOff = names(CX.ctxRowsFor(block)).split("|").includes("Show the note");
+          return eq([onHover, turnedOff].join("|"), "false|true");
+        } finally { body.classList.remove("note-hover"); globalThis.matchMedia = hadMM; }
+      });
     {
       const shutBtn = node({}, { attrs: { "aria-label": "x", "aria-expanded": "false" } });
       const cb2 = Object.assign({}, cb, { fold: shutBtn });
@@ -8924,8 +8988,9 @@ const CARD_B = {
       () => tourWith(() => {
         twoTyped(); DL.closeAllDialogs();
         const tpl = fs.readFileSync(join(HERE, "..", "src", "template.html"), "utf8");
-        const tour = +(/#tourRoot\{[^}]*z-index:(\d+)/.exec(tpl) || [])[1], undo = +(/\.bub-ask\.e-undo-top\{z-index:(\d+)\}/.exec(tpl) || [])[1];
-        return eq([bubbles[bubbles.length - 1].classList.contains("e-undo-top"), undo > tour].join("|"), "true|true");
+        /* The Undo is the toast at the window's foot, and the toast's own layer is above the tour's. */
+        const tour = +(/#tourRoot\{[^}]*z-index:(\d+)/.exec(tpl) || [])[1], undo = +(/\.e-undo\.e-undo-toast\{[^}]*z-index:(\d+)/.exec(tpl) || [])[1];
+        return eq([String(bubbles[bubbles.length - 1].className).split(/\s+/).indexOf("e-undo-toast") >= 0, undo > tour].join("|"), "true|true");
       }));
 
     check("dialog.js", "983t3 pressing that Undo ends the tour",

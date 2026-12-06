@@ -17,6 +17,20 @@ const { seatPage } = require("./seat-page.js");
 const puppeteer = require("puppeteer-core");
 
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
+/* A sentence of the string table in a named language, read as the interface reads it. */
+const MOD_DIR = new URL("../src/modules/", import.meta.url).href;
+const storage = await import(MOD_DIR + "storage.js");
+const UL = await import(MOD_DIR + "ui-lang.js");
+const tIn = (lang, key) => {
+  const was = storage.lsGet("eUiLang");
+  storage.lsSet("eUiLang", lang);
+  try { return UL.t(key); } finally { if (was == null) storage.lsDel("eUiLang"); else storage.lsSet("eUiLang", was); }
+};
+/* The load step's two bodies when no catalog can be picked: with a desk folder, and without one. */
+const LOAD_NO_PICK = [
+  "Replies are stored in a catalog. Select <b>Load catalog file</b> and choose a catalog file. <b>Next</b> is available once a catalog is loaded.",
+  "Replies are stored in a catalog. Select <b>Load catalog file</b> and choose the file. <b>Next</b> is available once a catalog is loaded. The catalog stays in this browser for the next visit."
+];
 let fails = 0, checks = 0, notRun = 0, EXPECTED = 0;
 const check = (ok, what, detail) => {
   checks++;
@@ -302,9 +316,7 @@ try {
     ]) {
       const p = await bootEmptyWithHost(browser, cleanEmptyUrl, opts);
       const st = await readTourLoadState(p);
-      const explainsGrey = opts.lang === "pl"
-        ? /Dalej<\/b>.*nieaktywn|wczytany/i.test(st.bodyHtml)
-        : /Next<\/b>.*(?:stays off|disabled|until)/i.test(st.bodyHtml);
+      const explainsGrey = LOAD_NO_PICK.some((k) => st.bodyHtml.trim() === tIn(opts.lang, k));
       check(
         st.stepId === "load" && st.disabled === true && explainsGrey,
         `1e (${label}) grey Next explains why in bubble`,
@@ -707,7 +719,7 @@ try {
     }
   }
 
-  /* === LOOK 5: Name step preview shows the name alone, not a greetLine sentence === */
+  /* === LOOK 5: the name step shows no preview under the field, which would only repeat what it holds === */
   {
     const probeNamePreview = async (pageUrl, { lang = "en" } = {}) => {
       const ctx = await browser.createBrowserContext();
@@ -728,13 +740,13 @@ try {
       await sleep(150);
       const emptyPrev = await p.evaluate(() => {
         const el = document.getElementById("tourNamePrev");
-        return el ? el.textContent : "";
+        return el && el.getClientRects().length ? el.textContent : null;
       });
       await p.type("#tourName", "Marta Nowak");
       await sleep(80);
       const typedPrev = await p.evaluate(() => {
         const el = document.getElementById("tourNamePrev");
-        return el ? el.textContent : "";
+        return el && el.getClientRects().length ? el.textContent : null;
       });
       await closePage(p);
       return { emptyPrev, typedPrev };
@@ -743,29 +755,29 @@ try {
     EXPECTED += 3;
     const en = await probeNamePreview(cleanEmptyUrl, { lang: "en" });
     check(
-      en.emptyPrev === "Kate" && en.typedPrev === "Marta Nowak",
-      "5a (en) name step preview shows Kate when empty and the typed name alone when filled",
+      en.emptyPrev === null && en.typedPrev === null,
+      "5a (en) the name step shows no preview under the field, empty or filled",
       en
     );
     const pl = await probeNamePreview(cleanEmptyUrl, { lang: "pl" });
     check(
-      pl.emptyPrev === "Kasia" && pl.typedPrev === "Marta Nowak",
-      "5a (pl) name step preview shows Kasia when empty and the typed name alone when filled",
+      pl.emptyPrev === null && pl.typedPrev === null,
+      "5a (pl) the name step shows no preview under the field, empty or filled",
       pl
     );
 
     if (PLANTS_OFF) {
-      skip("plant-name-preview: restoring greetLine sentence turns 5a red (ETIUDA_PLANTS=off)");
+      skip("plant-name-preview: a preview repeating the name turns 5a red (ETIUDA_PLANTS=off)");
     } else {
       const planted = rawHtml.replace(
-        /if\s*\(!shown\d*\.length\)\s*\{\s*prev\.innerHTML\s*=\s*who;\s*return;\s*\}/,
-        'if (prev) { prev.innerHTML = "Good morning, my name is " + who; return; }'
+        /if\s*\(!shown\d*\.length\)\s*\{\s*prev\d*\.remove\(\);\s*return\s+inp\d*;\s*\}/,
+        "if (false) {}"
       );
       const plantUrl = writeEngine(path.join(lab, "plant-5"), planted, false);
       const pg = await probeNamePreview(plantUrl, { lang: "en" });
       check(
-        planted !== rawHtml && pg.typedPrev !== "Marta Nowak",
-        "plant-name-preview: restoring greetLine sentence turns 5a red",
+        planted !== rawHtml && pg.typedPrev !== null,
+        "plant-name-preview: a preview repeating the name turns 5a red",
         pg
       );
     }

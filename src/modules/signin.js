@@ -370,15 +370,15 @@ function signinSay(reason, v, p){
       return [t("Signed out by a newer sign-in"), t("This account signed in on another computer. Sign in again to use Etiuda here.")];
     case "waiting": case "full": /* plant:wait-say */
       return p && p.team && p.team.lead
-        ? [named(t("{TEAM} has no free seat just now."),"{TEAM}",p.teamName), named(t("Signed in. This computer takes a seat by itself as soon as one is free. The team leader: {LEAD}."),"{LEAD}",p.team.lead)]
-        : [t("No seat is free on the organisation's licence just now."), t("Signed in. This computer takes a seat by itself as soon as one is free.")];
+        ? [named(t("{TEAM} has no free seat just now."),"{TEAM}",p.teamName), named(t("Signed in. This computer takes a seat automatically when one is free. Team leader: {LEAD}."),"{LEAD}",p.team.lead)]
+        : [t("No seat is free on the organisation's licence just now."), t("Signed in. This computer takes a seat automatically when one is free.")];
     case "asklead":
-      return [t("The organisation's Etiuda licence seats the people its team leaders add."),
-        signinManaged(v) ? t("This account is signed in, and no team has admitted it yet. Once a team leader admits it, the catalog arrives by itself.") /* plant:asklead-line-managed */
-          : t("The team leader invites this account by its email address, and the invitation appears here with one Join; a link from the team leader, opened on this computer, does the same.")];
+      return [t("The organisation's Etiuda licence gives a seat to each person its team leaders add."),
+        signinManaged(v) ? t("Signed in. No team has accepted this account yet. The catalog opens automatically once a team leader accepts it.") /* plant:asklead-line-managed */
+          : t("The team leader invites this account by its email address, or with a link opened on this computer. The invitation appears here.")];
     case "nolicence":
-      return [t("No Etiuda licence has a seat for this account."), buyOffered() ? t("Signed in. A seat comes from a team leader, by an invitation to this account's email address or a link, or from a purchase; another account can be used meanwhile.")
-        : t("Signed in. A seat comes from a team leader, by an invitation to this account's email address or a link; another account can be used meanwhile.")];
+      return [t("No Etiuda licence has a seat for this account."), buyOffered() ? t("Signed in. A seat needs a team leader's invitation, by email or link, or a purchase. Another account can be used instead.")
+        : t("Signed in. A seat needs a team leader's invitation, by email or link. Another account can be used instead.")];
     case "offline":
       return [t("The sign-in service cannot be reached just now."), named(t("Etiuda keeps working with the catalog it has. Last checked {WHEN}."),"{WHEN}",signinWhen(v.at))];
     case "lapsed":
@@ -423,7 +423,7 @@ function signinTold(v){
   if(r==="stale") return {kind:"renewal", say:[t("It renews by itself once this computer's clock is right; the clock is more than five minutes out."), ""], acts:[{act:"check", label:t("Check now")}]}; /* plant:told-stale */
   if(r==="signin-notassigned") return {kind:"renewal", say:signinSay("signin-notassigned", v), acts:[]}; /* plant:told-notassigned */
   return {kind:"renewal", say:[t("The sign-in service did not accept this account's sign-in."),
-    t("Signing in again settles it; until then, Etiuda keeps working with the catalog it has.")], acts:[], providers:true};
+    t("Sign in again to resolve this.")], acts:[], providers:true};
 }
 const FAIL_FIRST=["stale","unreached","signin-unreached","signin-timeout","signin-browser","signin-notallowed","no-role","token","signin","signin-refused","signin-token","signin-unbound","signin-state","signin-none","signin-preview","signin-keyring"];
 /* Decision 49's own: an account not assigned, a sign-in outside the pinned tenant, and another account on a managed computer. */
@@ -497,24 +497,24 @@ function deskDoorLines(ds){
   const stopped=dayAt(ds.stoppedAt);
   const fill=(s, map)=>Object.keys(map).reduce((a,k)=>a.split(k).join(map[k]), s);
   if(ds.state==="first" || ds.state==="first-offline") return [t("Etiuda starts with a sign-in."),
-    t("Signing in with Microsoft or Google gives this computer a seat: the team's, where this account is already admitted, or else a trial of fourteen days. A team leader's invitation then appears here with one Join. Catalogs open once the seat is here.")];
+    t("Sign in with Microsoft or Google to use the team's seat, if this account is already accepted, or to start a 14-day trial. A team leader's invitation appears here.")];
   if(ds.state==="waiting" && ds.askedMany) return [t("The requests to join are waiting."), /* plant:door-asked-head */
-    fill(t("Catalogs open here again once one of these team leaders accepts a request: {LEADS}. Etiuda's own fourteen days ended on {DESK_END}."), {"{LEADS}":ds.askedMany, "{DESK_END}":desk})];
+    fill(t("Trial ended on {DESK_END}. Catalogs open again once one of these team leaders accepts a request: {LEADS}."), {"{LEADS}":ds.askedMany, "{DESK_END}":desk})];
   if(ds.state==="waiting") return [t("The request to join is waiting."),
-    lead ? fill(t("Catalogs open here again once {LEAD}, the team leader, accepts it. Etiuda's own fourteen days ended on {DESK_END}."), {"{LEAD}":lead, "{DESK_END}":desk})
-      : fill(t("Catalogs open here again once the team leader accepts it. Etiuda's own fourteen days ended on {DESK_END}."), {"{DESK_END}":desk})];
+    lead ? fill(t("Trial ended on {DESK_END}. Catalogs open again once the team leader accepts the request: {LEAD}."), {"{LEAD}":lead, "{DESK_END}":desk})
+      : fill(t("Trial ended on {DESK_END}. Catalogs open again once the team leader accepts the request."), {"{DESK_END}":desk})];
   if(ds.state==="trial-over-org") return [t("Etiuda's trial has ended."),
-    fill(t("It ended on {DESK_END}. This account's organisation holds an Etiuda licence, so a team leader can admit this account; buying a licence opens the catalogs again too."), {"{DESK_END}":desk})];
+    fill(t("The trial ended on {DESK_END}. This account's organisation has an Etiuda licence, so a team leader can add this account. Buying a licence also opens the catalogs."), {"{DESK_END}":desk})];
   if(ds.state==="trial-over") return [t("Etiuda's trial has ended."),
     fill(t("It ended on {DESK_END}. Buying a licence opens the catalogs again."), {"{DESK_END}":desk})];
   if(ds.state==="ended") return [fill(t("This account's seat ended on {ENDED}."), {"{ENDED}":ended}),
-    fill(t("Etiuda keeps working on this computer until {DATE}, when its last confirmation runs out, and then stops. A purchase, or a team leader admitting this account, brings the seat back."), {"{DATE}":until})];
+    fill(t("Etiuda works on this computer until {DATE}, then stops. A purchase, or a team leader adding this account, restores the seat."), {"{DATE}":until})];
   if(ds.state==="freed") return [t("This account's seat on the team has been taken back."), /* plant:door-lines-freed */
     t("Ask the team leader for a new invitation to this email address, then sign in again.")];
   if(ds.state==="replaced") return [t("Signed out by a newer sign-in"),
     t("This account signed in on another computer. Sign in again to use Etiuda here.")];
   if(ds.state==="stopped") return [t("Etiuda has stopped on this computer."),
-    fill(t("It stopped on {DATE}: {WHY}. Signing in with an account that has a seat, a purchase, or a team leader admitting this account starts it again."),
+    fill(t("Etiuda stopped on {DATE}: {WHY}. Sign in with an account that has a seat, buy a licence, or ask a team leader to add this account."),
       {"{DATE}":stopped, "{WHY}":deskWhySentence(ds.why, lead)})];
   /* The family seats carry no heading: the Seat row's label and the panel's foot say it in the short form (deskSeatShort). */
   if(ds.state==="working" && ds.seatOn==="studio-trial"){
@@ -530,10 +530,10 @@ function deskDoorLines(ds){
   if(ds.state==="working" && ds.seatOn==="org") return [t("This account has a seat on its organisation's licence."),
     fill(t("It renews by itself; the licence runs until {ENDS}."), {"{ENDS}":ends})];
   if(ds.state==="working" && ds.waitingOnLead && ds.askedMany) return ["",
-    fill(t("Day {N} of 14. Etiuda works meanwhile; the requests to join wait for one of these team leaders: {LEADS}."), {"{N}":n, "{LEADS}":ds.askedMany})];
+    fill(t("Trial, day {N} of 14. Requests to join wait for one of these team leaders: {LEADS}."), {"{N}":n, "{LEADS}":ds.askedMany})];
   if(ds.state==="working" && ds.waitingOnLead) return ["",
-    lead ? fill(t("Day {N} of 14. The request to join waits for {LEAD}, and Etiuda works meanwhile."), {"{N}":n, "{LEAD}":lead})
-      : fill(t("Day {N} of 14. The request to join waits for the team leader, and Etiuda works meanwhile."), {"{N}":n})];
+    lead ? fill(t("Trial, day {N} of 14. The request to join waits for the team leader: {LEAD}."), {"{N}":n, "{LEAD}":lead})
+      : fill(t("Trial, day {N} of 14. The request to join waits for the team leader."), {"{N}":n})];
   if(ds.state==="working") return ["",
     fill(t("Trial, day {N} of 14"), {"{N}":n})];
   return ["", ""];
@@ -600,20 +600,20 @@ const DOOR_LESS_GLYPH='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor
 /* A managed computer has no trial, no owner and no invitation with one Join, so its list says what holds there. */
 function doorPoints(v){
   if(signinManaged(v)) return [t("The sign-in is checked at etiuda.dev."),
-    t("Team leaders and IT's Etiuda administrator see your name and work address; with no role or team, they go 30 days after your last sign-in."),
-    t("Your organisation holds the licence, and its IT decides who uses Etiuda by assigning an Etiuda role; there is nothing to buy and no trial.")];
+    t("Team leaders and the organisation's Etiuda administrator see your name and work address. Without a role or team, both are deleted 30 days after the last sign-in."),
+    t("The organisation holds the licence. Its IT department gives access by assigning an Etiuda role.")];
   return [t("The sign-in is checked at etiuda.dev."),
     t("The team leaders and administrator of the licence see the account's name and email address."),
-    t("Where no licence holds the account, signing in starts a fourteen-day trial, and catalogs open at once."),
-    t("A team leader's invitation appears here with one Join; if the account is already on a team, its catalog arrives by itself.")];
+    t("If the account has no licence, signing in starts a 14-day trial."),
+    t("A team leader's invitation appears here. If the account is already on a team, its catalog opens automatically.")];
 }
 function doorMoreLabel(open){ return esc(open ? t("Show less") : t("What signing in does"))+(open ? DOOR_LESS_GLYPH : DOOR_MORE_GLYPH); }
 function doorLeftFirst(v){
   const managed=signinManaged(v), open=doorMoreOpen;
   return '<h1 id="fsHeading">'+esc(t("Sign in to Etiuda"))+'</h1>'
-    +'<p class="fs-lede">'+esc(managed ? t("Sign in with your work Microsoft account; your organisation's IT decides who uses Etiuda here.")
-      : t("Sign in with a work or personal account: it brings the licence the account holds, or else starts a fourteen-day trial."))+'</p>' /* plant:door-line-managed */
-    +'<p class="dz-rule">'+DOOR_COMPUTERS_GLYPH+'<span>'+esc(managed ? t("One person, on up to three computers; all their shared computers together count as one.")
+    +'<p class="fs-lede">'+esc(managed ? t("Sign in with a work Microsoft account. The organisation's IT department decides who uses Etiuda.")
+      : t("Sign in with a work or personal account to use its licence or start a 14-day trial."))+'</p>' /* plant:door-line-managed */
+    +'<p class="dz-rule">'+DOOR_COMPUTERS_GLYPH+'<span>'+esc(managed ? t("One person, up to three computers. Shared computers count as one.")
       : t("One person, on up to three computers."))+'</span></p>'
     +'<button type="button" class="dz-more" data-door-more aria-expanded="'+(open?"true":"false")+'" aria-controls="fsMore">'+doorMoreLabel(open)+'</button>'
     +'<ul class="dz-full" id="fsMore"'+(open?'':' hidden')+'>'+doorPoints(v).map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul>';
@@ -649,7 +649,7 @@ const DOOR_GENERAL=["token","signin","signin-refused","signin-token","signin-unb
    A reason with words of its own keeps them; the general one names the provider pressed. */
 function doorRefusedLine(v){
   const r=v.said;
-  if(r==="stale") return t("This computer's clock is more than five minutes out. Set it right, then try again."); /* plant:door-clock-line */
+  if(r==="stale") return t("This computer's clock is more than five minutes wrong. Correct it and try again."); /* plant:door-clock-line */
   if(r==="unreached" || r==="signin-unreached" || r==="signin-timeout" || r==="signin-browser") return t("Cannot reach the sign-in service."); /* plant:door-unreached-line */
   if(r==="no-role" || (r==="signin-notassigned" && signinManaged(v))){ /* plant:door-no-role-line */
     const c=v.managed ? v.managed.contact : "";
@@ -669,8 +669,8 @@ function doorFirstHtml(v, ds){
   let right="";
   if(v.busy){
     right='<h2 class="fs-rh">'+esc(t("Finish signing in in the browser"))+'</h2>'
-      +'<p class="sgn-cap">'+esc(t("Etiuda carries on here by itself once the account is chosen."))+'</p>'+signinPreviewHtml(v)
-      +'<ol class="fs-steps">'+[t("The browser opens the sign-in page."), t("The account is chosen there."), t("Etiuda carries on here.")]
+      +'<p class="sgn-cap">'+esc(t("Etiuda completes the sign-in once the account is chosen."))+'</p>'+signinPreviewHtml(v)
+      +'<ol class="fs-steps">'+[t("The browser opens the sign-in page."), t("The account is chosen there."), t("Etiuda completes the sign-in.")]
         .map((s,i)=>'<li><span class="fs-step-n" aria-hidden="true">'+(i+1)+'</span><span>'+esc(s)+'</span></li>').join("")+'</ol>'
       +'<div class="sgn-acts door-acts">'+(v.link ? doorPress(t("Open the browser again"), false, "again") : "")+doorPress(t("Cancel"), false, "stop")+'</div>'
       +(v.link ? '<div class="fs-skip">'+signinLinkHtml(v.link)+'</div>' : "");
@@ -692,9 +692,9 @@ function buyOffered(){
 function doorLaterLine(v, ds){
   const day=at=>at ? doorDay(at, ds.now) : "";
   if(signinNoSeat(v) && (signinManaged(v) || v.licenceManaged)) /* plant:door-managed-full */
-    return t("Signed in, but your organisation's licence has no free place right now. This account comes in by itself as soon as one is free.");
-  if(ds.state==="stopped" && ds.why==="own") return named(t("The licence for this account ended on {DATE}. A purchase or a team leader's invitation brings Etiuda back."),"{DATE}",day(ds.stoppedAt)); /* plant:door-licence-ended */
-  if(ds.state==="stopped") return named(named(t("Etiuda stopped on {DATE}: {WHY}. A licence, a purchase or a team leader's invitation starts it again."),"{DATE}",day(ds.stoppedAt)),"{WHY}",deskWhySentence(ds.why, ds.lead)); /* plant:door-stopped-line */
+    return t("Signed in. No seat is free on the organisation's licence. Access begins automatically when one is free.");
+  if(ds.state==="stopped" && ds.why==="own") return named(t("The licence for this account ended on {DATE}. A purchase or a team leader's invitation restores Etiuda."),"{DATE}",day(ds.stoppedAt)); /* plant:door-licence-ended */
+  if(ds.state==="stopped") return named(named(t("Etiuda stopped on {DATE}: {WHY}. A licence, a purchase or a team leader's invitation restores it."),"{DATE}",day(ds.stoppedAt)),"{WHY}",deskWhySentence(ds.why, ds.lead)); /* plant:door-stopped-line */
   const pair=deskDoorLines(ds);
   return [pair[0], pair[1]].filter(Boolean).join(" ");
 }
@@ -713,7 +713,7 @@ function doorLaterHtml(v, ds){
     if(!checkFilled && !freed) acts+=doorPress(t("Check now"), !buyOffered(), "check"); /* plant:door-freed-nocheck */
   }
   /* Where no order page is set the person with no seat is told what brings one (the copywriter's words, 22 November 2026). */
-  const note=buyOffered() || managedFull || freed || replaced ? "" : '<p class="sgn-cap door-nobuy">'+esc(t("Buying is not available in this build of Etiuda. A seat comes from a team leader: the team leader's invitation appears here with one Join, and Check now looks for it again."))+'</p>'; /* plant:door-nobuy-line */
+  const note=buyOffered() || managedFull || freed || replaced ? "" : '<p class="sgn-cap door-nobuy">'+esc(t("Buying is not available in this build of Etiuda. A team leader's invitation gives a seat and appears here."))+'</p>'; /* plant:door-nobuy-line */
   const quiet=managedFull ? [] : replaced ? [doorTextPress(t("Sign out"), "out")] : [doorTextPress(freed ? t("Sign in again") : t("Use another account"), "another"), doorTextPress(t("Sign out"), "out")]; /* plant:door-freed-again */
   const out=ds.state!=="waiting" && !managedFull;
   const wayOut=out ? '<div class="door-out"><button type="button" class="btn" data-door-save>'+esc(t("Save your own work as files…"))+'</button><p class="sgn-cap">'+esc(t("What this account made here can still be saved as files, in a folder of your choice: its own cards, its edits to a catalog's cards, and the flags it raised. Catalogs themselves are not saved."))+'</p></div>' : "";
@@ -782,7 +782,7 @@ function signinDoorOf(v){
   if(signinWaiting(v)) return {moment:"policy-waiting", say:signinWaitingWords()}; /* plant:door-waiting */
   if(signinStranded(v)) return {moment:"stranded", say:signinStrandedWords(v)};
   if(v.busy) return {moment:"waiting", heading:t("Finish signing in in the browser"),
-    line:named(t("The browser has opened {PROVIDER}'s sign-in page. Etiuda waits here and carries on by itself when you come back."),"{PROVIDER}",SIGNIN_NAMES[v.busy]),
+    line:named(t("The {PROVIDER} sign-in page is open in the browser. Etiuda completes the sign-in once the account is chosen there."),"{PROVIDER}",SIGNIN_NAMES[v.busy]),
     wait:named(t("Waiting for {PROVIDER}…"),"{PROVIDER}",SIGNIN_NAMES[v.busy]),
     acts:(v.link ? [{act:"again", label:t("Open the browser again")}] : []).concat([{act:"stop", label:t("Cancel")}]), link:v.link}; /* plant:waiting-again */
   if(!v.signedIn){
@@ -798,7 +798,7 @@ function signinDoorOf(v){
     }
     return {moment:"before", heading:t("Sign in to Etiuda"),
       line:t("Sign in to use your licence on this computer."),
-      providers:v.offered, cap:signinCapHolds(v) ? t("Microsoft: a work, school or personal account. Google: a Workspace or personal account.") : "", privacy:t("This desk signs in with a Microsoft or Google account to hold its seat, and has the sign-in checked at etiuda.dev. The licence service keeps the account's name and address, and shows them only to the team leaders and administrator of the licence it asks to join."),
+      providers:v.offered, cap:signinCapHolds(v) ? t("Microsoft: a work, school or personal account. Google: a Workspace or personal account.") : "", privacy:t("This desk signs in with a Microsoft or Google account to hold its seat. The sign-in is checked at etiuda.dev. The licence service keeps the account's name and address and shows them only to the team leaders and administrator of the licence it asks to join."),
       foot:""};
   }
   const told=signinTold(v), toldDoor=()=>({moment:told.kind, ident, say:told.say, providers:told.providers ? v.offered : undefined, acts:told.acts.concat([acct])});
@@ -821,7 +821,7 @@ function signinDoorOf(v){
        the pseudonyms the route names them by, so the press would do nothing (22 November 2026). */
     const acts=[{act:"check", label:t("Check now"), solid:true}].concat(buyOffered() ? [{act:"buy", label:t("Buy")}] : [], [acct]); /* plant:panel-buy-order */
     return {moment:"ended", ident, heading:endedPair[0], line:endedPair[1], acts:acts,
-      nobuy:buyOffered() ? "" : t("Buying is not available in this build of Etiuda. A seat comes from a team leader: the team leader's invitation appears here with one Join, and Check now looks for it again."), /* plant:panel-nobuy-line */
+      nobuy:buyOffered() ? "" : t("Buying is not available in this build of Etiuda. A team leader's invitation gives a seat and appears here."), /* plant:panel-nobuy-line */
     };
   }
   /* A Join waiting for the lead's confirm, said until the seat comes, whatever the trial does meanwhile. */
@@ -842,12 +842,12 @@ function signinDoorOf(v){
     foot:named(t("Seat held · checked {WHEN}"),"{WHEN}",signinWhen(v.at))};
   /* A team on the relay under this licence: one press asks to join it, and its lead's Studio lets a person it knows in. */
   if(!p.team && v.seat==="held" && v.doors.length) return {moment:"doors", ident, heading:t("A team on this licence"),
-    line:t("This licence has a team on the relay. If the team leader has admitted this account before, asking to join admits this computer once the team leader's Studio sees the request; otherwise the team leader can send an invitation."),
+    line:t("This licence has a team. If the team leader has accepted this account before, a request to join adds this computer as soon as the team leader's Studio receives it. Otherwise the team leader can send an invitation."),
     doors:v.doors, acts:[acct]};
   /* A desk-only licence has no lead to wait for, so it is not told to wait for one. */
   if(!p.team && v.reached && v.seat==="held") return {moment:"noteam", ident, heading:v.deskOnly ? t("Working without a team") : t("Signed in. No team yet"),
-    line:v.deskOnly ? t("This computer has its seat, and Etiuda works with its own catalog.") /* plant:panel-desk-only */
-      : t("No team has admitted this account yet. A team leader can invite it by its email address or send a link; the invitation then appears here with one Join."),
+    line:v.deskOnly ? t("This computer holds a seat. Etiuda works with its own catalog.") /* plant:panel-desk-only */
+      : t("No team has accepted this account yet. A team leader can invite it by email address or with a link. The invitation appears here."),
     acts:[{act:"check", label:t("Check now")}, acct]};
   const out={moment:"signed", ident, team:p.team ? p.teamName+(p.team.lead ? " · "+named(t("Led by {LEAD}"),"{LEAD}",p.team.lead) : "") : t("No team yet"), acts:[acct]};
   if(!v.reached){ out.moment="offline"; out.say=signinSay("offline", v); out.calm=true; out.acts=[{act:"check", label:t("Check now")}, acct]; }
@@ -898,14 +898,14 @@ function signinInvitedLine(x){
 function signinJoinRefusedHtml(kind){
   const k=typeof kind==="string" ? kind : signinJoinRefused;
   if(k==="stale") return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("This computer's clock is more than five minutes out, so the sign-in service did not take the request.")+" "+t("Nothing changed. Once the clock is right, try again."))+'</p>'; /* plant:join-stale-said */
-  if(k==="full") return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("No desk seat is free on this licence. Try Join again when one is free."))+'</p>'; /* plant:join-full-said */
+  if(k==="full") return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("No seat is free on this licence. Select Join again when one is free."))+'</p>'; /* plant:join-full-said */
   return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("This invitation could not be accepted. Ask the team leader for a new one."))+'</p>';
 }
 /* The request a Join left waiting for the lead's confirm: the drawn head, and the line naming the provider and the lead. */
 function signinJoinWaitWords(v){
   const hasName=!!v.joinWait && v.joinWait!=="-"; /* plant:wait-nameless */
-  return [t("The request to join is waiting."), named(named(hasName ? t("{PROVIDER} does not vouch for this account's address, so {LEAD}, the team leader, confirms it next; this computer then takes its seat by itself.")
-    : t("{PROVIDER} does not vouch for this account's address, so the team leader confirms it next; this computer then takes its seat by itself."),
+  return [t("The request to join is waiting."), named(named(hasName ? t("Address not verified by {PROVIDER}. The team leader confirms it next: {LEAD}. This computer then takes its seat automatically.")
+    : t("Address not verified by {PROVIDER}. The team leader confirms it next. This computer then takes its seat automatically."),
     "{PROVIDER}",SIGNIN_NAMES[v.signedIn]||""),"{LEAD}",v.joinWait)];
 }
 /* Whether the seat a Join waited for is here: a team's, the organisation's or the person's own licence. */
@@ -1264,7 +1264,7 @@ function syncLine(s, provider){
   if(s.line==="org-off") return t("Your organisation has not turned this on.");
   if(s.line==="ending") return t("Off everywhere. The synced copy is deleted as soon as this computer reaches our service.");
   if(s.line==="marking") return named(t("Off on this computer, but not yet everywhere: {CAUSE}, so your other computers have not been told. Etiuda tries again by itself."),"{CAUSE}",syncMarkWords(s.why, provider));
-  if(s.line==="ungiven") return named(t("Turning it on asks {PROVIDER} to let Etiuda use its folder in this account."),"{PROVIDER}",SIGNIN_NAMES[provider]||"Microsoft");
+  if(s.line==="ungiven") return named(t("Turning sync on asks for permission to store Etiuda's files in the {PROVIDER} account."),"{PROVIDER}",SIGNIN_NAMES[provider]||"Microsoft");
   if(s.line==="ungiven-held") return named(t("Your organisation has turned this on, and {PROVIDER} has not yet let Etiuda use its folder in this account."),"{PROVIDER}",SIGNIN_NAMES[provider]||"Microsoft");
   if(s.line==="unavailable") return syncUnavailable(s.why, provider);
   if(s.line==="anew") return t("Turned off everywhere from another computer. Your organisation keeps sync on for this computer, so a new synced copy starts from what is on it.");

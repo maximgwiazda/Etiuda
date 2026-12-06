@@ -137,7 +137,7 @@ function signLines(raw){
 }
 /* THE NAME FIELD, one piece for the two places that ask: the tour's first step and the bubble at
    the first signed copy. The preview is the reply's own signing line where there is a reply, and
-   a card's greeting where there is not; it follows the CARD language, not the interface's. */
+   none where there is not; it follows the CARD language, not the interface's. */
 function nameFieldHtml(id,prevId){
   return '<input class="e-name-inp" id="'+id+'" autocomplete="off" spellcheck="false"'
     +' placeholder="'+esc(t("for instance, Kate"))+'">'
@@ -147,17 +147,15 @@ function wireNameField(root,raw){
   const inp=root.querySelector(".e-name-inp"), prev=root.querySelector(".e-greet");
   if(!inp || !prev) return null;
   const shown=signLines(raw);
+  inp.value=agentName();
+  /* WITH NO SIGNING LINE the preview would only repeat what the field holds, so it is left out. */
+  if(!shown.length){ prev.remove(); return inp; }
   const sync=()=>{
     const typed=inp.value.trim();
     const who=typed ? esc(typed) : '<span class="e-name-ph">'+esc(t("Kate"))+'</span>';
     const init=esc(agentParts(typed||t("Kate")).init);
-    if(!shown.length){
-      prev.innerHTML=who;
-      return;
-    }
     prev.innerHTML=shown.map(l=>esc(l).split("{AGENT}").join(who).split("{INIT}").join(init)).join("<br>");
   };
-  inp.value=agentName();
   inp.oninput=sync;
   sync();
   return inp;
