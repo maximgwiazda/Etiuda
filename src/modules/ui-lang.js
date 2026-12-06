@@ -1,7 +1,6 @@
 import { lsGet, lsSet, lsDel } from "./storage.js";
 import { markCut } from "./cut-text.js";
-import { $, originOf } from "./dom.js";
-import { hangBubble } from "./bubble.js";
+import { $ } from "./dom.js";
 import { esc } from "./esc.js";
 import { cutLeaves, dismissNode, mgReduceMotion, M_MS } from "./motion.js";
 import { ICON_LINT_WARNING, ICON_STAMP, ICON_X } from "./icons.js";
@@ -1937,12 +1936,10 @@ function t(en){
   const tab=UI_STRINGS[uiLang()];
   return (tab && tab[en]!=null) ? tab[en] : en;
 }
-/* AN ACT THAT CAN BE UNDONE HAPPENS AT ONCE, and this bubble offers the way back: over any dialog, until another act
-   replaces it or UNDO_MS passes. A caller that has not done the act yet passes `lapse`. It runs when this offer ends
-   without Undo: the wait, Escape, or a later act taking the bubble. `undo` is the way back, and it does not run `lapse`.
-   Every caller that already did the act passes no `lapse`, and nothing here changes for that caller. `from` is the
-   control whose act it undoes, and the bubble hangs from it: an element, or originOf(control) read before an act
-   that may take the control away. */
+/* AN ACT THAT CAN BE UNDONE HAPPENS AT ONCE, and this toast offers the way back: the toast's green pill at the foot of
+   the window, over any dialog, until another act replaces it or UNDO_MS passes. A caller that has not done the act yet
+   passes `lapse`. It runs when this offer ends without Undo: the wait, Escape, or a later act taking the toast. `undo`
+   is the way back, and it does not run `lapse`. `from` is accepted from callers and no longer places anything. */
 const UNDO_MS=10000;
 /* The key the button names, the fixed "undo" row of SC_DEFS as formatActionChord spells it. */
 const UNDO_KEY="Ctrl+Z";
@@ -1956,17 +1953,18 @@ function offerUndo(said, undo, lapse, from){
   undoLapse=null; undoTake=null;
   if(typeof prev==="function") prev();
   const el=document.createElement("div");
-  el.className="bub bub-ask e-undo";
+  el.className="e-undo e-undo-toast";
   el.id="eUndo";
   el.setAttribute("role","status");
-  el.setAttribute("data-side","none");
   el.innerHTML='<p>'+esc(t(said))+'</p>'
     +'<div class="tour-actions"><button type="button" class="btn primary" id="eUndoBtn" aria-label="'+esc(t("Undo"))
     +'" aria-keyshortcuts="Control+Z">'+esc(t("Undo"))+'<kbd>'+esc(UNDO_KEY)+'</kbd></button>'
     +'<button type="button" class="e-undo-x" id="eUndoX" aria-label="'+esc(t("Close"))+'" title="'+esc(t("Close"))+'">'+ICON_X+'</button></div>';
   cutLeaves();
   document.body.appendChild(el);
-  if(from) hangBubble(el, typeof from==="function" ? from : originOf(from));
+  placeToast(el);
+  const tEl=$("#toast");
+  if(tEl && tEl.classList.contains("show")) placeToast(tEl);
   const onLapse=typeof lapse==="function"?lapse:null;
   const close=kept=>{
     clearTimeout(undoTimer);
@@ -1988,7 +1986,16 @@ function offerUndo(said, undo, lapse, from){
     if(e.key!=="Escape") return;
     e.preventDefault(); e.stopPropagation(); close(false);
   });
-  undoTimer=setTimeout(()=>close(false),UNDO_MS);
+  /* THE WAIT HOLDS while the pointer or the focus is on the toast, so an Undo being reached for never lapses under it;
+     leaving gives it the whole wait again. */
+  let held=0;
+  const wait=()=>{ clearTimeout(undoTimer); undoTimer=setTimeout(()=>close(false),UNDO_MS); };
+  const hold=d=>{ held=Math.max(0,held+d); if(held) clearTimeout(undoTimer); else if(undoShut===shut) wait(); };
+  el.addEventListener("pointerenter",()=>hold(1));
+  el.addEventListener("pointerleave",()=>hold(-1));
+  el.addEventListener("focusin",()=>hold(1));
+  el.addEventListener("focusout",()=>hold(-1));
+  wait();
 }
 /* ESCAPE'S LAST RUNG BEFORE THE DESK'S OWN: a standing, showing Undo bubble is dismissed, never taken. True where it was. */
 function dismissStandingUndo(){
@@ -2013,10 +2020,16 @@ const TOAST_HAND_MS=6000;
 const TOAST_REFUSAL_MS=5000;
 var toastSerial=0;
 let toastSwap=0;
-/* ABOVE THE FOOTER where the footer is on screen, which on an empty desk it is: never over its words. */
+/* ABOVE THE FOOTER where the footer is on screen, which on an empty desk it is: never over its words. A toast
+   arriving while an Undo stands rises above it, so the two never cover each other. */
 function placeToast(el){
   const f=document.querySelector("footer"), r=f && f.getBoundingClientRect();
-  const lift=(r && r.height && r.top<innerHeight) ? Math.round(innerHeight-r.top) : 0;
+  let lift=(r && r.height && r.top<innerHeight) ? Math.round(innerHeight-r.top) : 0;
+  const u=el.id==="toast" ? document.getElementById("eUndo") : null;
+  if(u && !u.hidden && u.classList.contains("e-undo-toast")){
+    const ur=u.getBoundingClientRect();
+    if(ur.height) lift=Math.max(lift, Math.round(innerHeight-ur.top));
+  }
   el.style.bottom=lift ? (lift+8)+"px" : "";
 }
 /* What a toast holds, given its words already translated: null where they are plain text. A copy of a

@@ -5247,6 +5247,24 @@ const CARD_B = {
     shy.hidden = false; RS.runShortcut("escape");
     check("tabs.js", "1022u5 a bubble hidden behind a question is left alone by Escape; shown again it goes on the press, before the wipe of the conversations takes the next",
       () => eq([hiddenKept, bubble() ? "bubble" : "none", took, strip()].join("|"), "true/0|none|0|dp-a:Anna,dp-b:Bartek"));
+    check("ui-lang.js", "1206u6 an Undo is offered as the toast at the window's foot, not a bubble; its wait holds while the pointer is on it and runs again once it leaves",
+      () => {
+        const realSet = globalThis.setTimeout, realClear = globalThis.clearTimeout, due = new Map();
+        let seq = 0;
+        globalThis.setTimeout = (fn, ms) => { const id = ++seq; due.set(id, { fn, ms }); return id; };
+        globalThis.clearTimeout = id => { due.delete(id); };
+        const lapseNow = () => [...due].forEach(([id, d]) => { if (d.ms >= 10000) { due.delete(id); d.fn(); } });
+        try {
+          let lapsedT = 0;
+          UL.offerUndo("Card deleted", () => {}, () => { lapsedT++; });
+          const b = bubble(), cls = b ? String(b.className).split(" ").sort().join(" ") : "none";
+          const fire = k => ((b && b.heard && b.heard[k]) || []).forEach(fn => fn({}));
+          fire("pointerenter"); lapseNow();
+          const heldOn = [!!bubble(), lapsedT].join("/");
+          fire("pointerleave"); lapseNow();
+          return eq([cls, heldOn, bubble() ? "bubble" : "none", lapsedT].join("|"), "e-undo e-undo-toast|true/0|none|1");
+        } finally { globalThis.setTimeout = realSet; globalThis.clearTimeout = realClear; }
+      });
 
     const heard = [];
     const answer = { copyMarked: true };

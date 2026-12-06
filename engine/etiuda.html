@@ -4876,6 +4876,16 @@ body.e-take-drag .modal-card.ed-modal{translate:0 28px;scale:.985}
 /* The key that takes it, on the button in the button's own ink. */
 .e-undo .btn kbd{margin-left:8px;padding:0 5px;border:1px solid color-mix(in srgb,currentColor 40%,transparent);
   border-radius:4px;font:11px var(--mono);font-weight:400}
+/* THE UNDO AS A TOAST (offerUndo): the toast's own green pill and place at the foot of the window, with Undo and the
+   close control inside it; white on the green, the same in both themes, as the toast's words are. */
+.e-undo.e-undo-toast{position:fixed;bottom:26px;z-index:300;gap:12px;padding:6px 6px 6px 18px;border-radius:999px;
+  max-width:min(560px,calc(100vw - 24px));background:var(--ok);color:#fff;font-size:14px;font-weight:600;
+  animation:e-launch-in var(--m-surface) var(--m-ease) both}
+.e-undo.e-undo-toast p{color:#fff;text-wrap:balance}
+.e-undo.e-undo-toast .tour-actions .btn.primary{padding:4px 12px;border-radius:999px;color:#0a7d4a;font-size:13.5px}
+.e-undo.e-undo-toast .tour-actions .btn.primary:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.e-undo.e-undo-toast .e-undo-x{color:#fff}
+.e-undo.e-undo-toast .e-undo-x:focus-visible{outline-color:#fff}
 /* THE CARD EDITOR'S MARGIN (card-margin.js): the acts on the left, where the finding stands on the right. */
 .e-margin .tour-actions{justify-content:flex-start}
 .e-margin .e-margin-at{margin-left:auto;font:12px var(--mono);color:var(--bub-dim)}
@@ -10170,14 +10180,15 @@ What is typed here stays in this browser.`;
     undoTake = null;
     if (typeof prev === "function") prev();
     const el = document.createElement("div");
-    el.className = "bub bub-ask e-undo";
+    el.className = "e-undo e-undo-toast";
     el.id = "eUndo";
     el.setAttribute("role", "status");
-    el.setAttribute("data-side", "none");
     el.innerHTML = "<p>" + esc(t(said)) + '</p><div class="tour-actions"><button type="button" class="btn primary" id="eUndoBtn" aria-label="' + esc(t("Undo")) + '" aria-keyshortcuts="Control+Z">' + esc(t("Undo")) + "<kbd>" + esc(UNDO_KEY) + '</kbd></button><button type="button" class="e-undo-x" id="eUndoX" aria-label="' + esc(t("Close")) + '" title="' + esc(t("Close")) + '">' + ICON_X + "</button></div>";
     cutLeaves();
     document.body.appendChild(el);
-    if (from) hangBubble(el, typeof from === "function" ? from : originOf(from));
+    placeToast(el);
+    const tEl = $("#toast");
+    if (tEl && tEl.classList.contains("show")) placeToast(tEl);
     const onLapse = typeof lapse === "function" ? lapse : null;
     const close = (kept) => {
       clearTimeout(undoTimer);
@@ -10206,7 +10217,21 @@ What is typed here stays in this browser.`;
       e.stopPropagation();
       close(false);
     });
-    undoTimer = setTimeout(() => close(false), UNDO_MS);
+    let held = 0;
+    const wait = () => {
+      clearTimeout(undoTimer);
+      undoTimer = setTimeout(() => close(false), UNDO_MS);
+    };
+    const hold = (d) => {
+      held = Math.max(0, held + d);
+      if (held) clearTimeout(undoTimer);
+      else if (undoShut === shut) wait();
+    };
+    el.addEventListener("pointerenter", () => hold(1));
+    el.addEventListener("pointerleave", () => hold(-1));
+    el.addEventListener("focusin", () => hold(1));
+    el.addEventListener("focusout", () => hold(-1));
+    wait();
   }
   function dismissStandingUndo() {
     const el = document.getElementById("eUndo");
@@ -10228,7 +10253,12 @@ What is typed here stays in this browser.`;
   var toastSwap = 0;
   function placeToast(el) {
     const f = document.querySelector("footer"), r = f && f.getBoundingClientRect();
-    const lift = r && r.height && r.top < innerHeight ? Math.round(innerHeight - r.top) : 0;
+    let lift = r && r.height && r.top < innerHeight ? Math.round(innerHeight - r.top) : 0;
+    const u = el.id === "toast" ? document.getElementById("eUndo") : null;
+    if (u && !u.hidden && u.classList.contains("e-undo-toast")) {
+      const ur = u.getBoundingClientRect();
+      if (ur.height) lift = Math.max(lift, Math.round(innerHeight - ur.top));
+    }
     el.style.bottom = lift ? lift + 8 + "px" : "";
   }
   function toastHtml(m, refusal, stamped) {
@@ -12970,7 +13000,7 @@ What is typed here stays in this browser.`;
     E_VERSION: () => E_VERSION
   });
   var E_VERSION = "2.0.0-dev";
-  var E_BUILT = "2026-12-02";
+  var E_BUILT = "2026-12-06";
 
   // src/modules/affinity.js
   var affinity_exports = {};
