@@ -10899,7 +10899,7 @@ function signinViewOf(kept, o) {
 }
 /* `held` after the service's answer `ans` at `now`: a certificate replaces the last; an answer of none (a wait is said as "waiting")
    keeps a held certificate to its own end, `ended` the desk's time `deskNow` at the first such answer, and drops its doors; a refusal
-   keeps it and is said; "signin", a seat freed, forgets the refresh token, since only a sign-in takes it again, and sets aside the
+   keeps it and is said; "signin" and "no-role", a seat freed, forget the refresh token, since only a sign-in takes it again, and set aside the
    certificate it held, `freed` stamped. The seat's words go
    with the certificate they came with, the trials are kept until an answer names others. Whatever the answer, the list it carried
    replaces the kept one only where it is later (signinRevokedNext). */
@@ -10930,8 +10930,8 @@ function signinSettleSeat(held, ans, now, deskNow, clockIssued) {
       signinInvitedWords(signinInvitedOf(ans.invited)), joinWait ? { joinWait: joinWait } : {});
   }
   if (ans.reason === "unreached") return Object.assign({}, held, { checked: now, reached: false });
-  const freed = ans.reason === "signin";
-  /* A lead's own act, never a lapse: the certificate and its doors are set aside at once, `freed` the desk's time, so the desk stops. */
+  const freed = ans.reason === "signin" || ans.reason === "no-role";
+  /* A lead's own act or an organisation's removal of the role, never a lapse: the certificate and its doors are set aside at once, `freed` the desk's time, so the desk stops. */
   const ends = freed && !!held.cert; /* plant:freed-ends */
   const aside = ends ? { cert: null, doors: [], doorsSig: "", freed: Number.isSafeInteger(deskNow) && deskNow > 0 ? deskNow : now } : {}; /* plant:freed-aside */
   /* A newer sign-in took this computer's place: clear cert, doors and refresh token at once so the desk stops and does not retry. */

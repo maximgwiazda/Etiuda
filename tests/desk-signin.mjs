@@ -53,7 +53,7 @@ const PLANTS = 372; /* 368 + dsrp7 to dsrp10 (replaced door/panel/button); befor
 /* The floor: every check below runs, or the file says it did not complete. */
 /* The trace and the declined consent (dt): their legs and plants, counted apart. */
 const TRACE_CHECKS = 6, TRACE_PLANTS = 6;
-const EXPECTED = 228 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control */
+const EXPECTED = 229 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control */
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -3640,14 +3640,14 @@ const SEAT_REMOVED_PL = ["Organizacja nie przyznaje już temu kontu dostępu do 
 const SEAT_RENEW_PL = ["Logowanie tego konta wymaga odnowienia.", "To stanowisko zachowuje swój katalog i działa z nim jak dotąd. Po ponownym zalogowaniu się w części Konto nowe wydania od zespołu znów zaczną docierać."];
 const NO_ROLE_EN = ["This account has no Etiuda role in its organisation, so it holds no seat.", "Its IT department can assign one."];
 /* The service's "no-role" (a token of a licence that follows Entra without an Etiuda role) is read as itself, at a renewal and at a first
-   sign-in; the certificate in hand is kept to its own end and no sign-in is asked. Handed as stray until this tree's copy of the service's
+   sign-in; the seat is freed (the certificate set aside, the refresh token dropped, a sign-in asked). Handed as stray until this tree's copy of the service's
    record holds it (Studio records it since a9ad7cd3; ds23b then wants its reading). */
 CASES.relaySeatAnswer = s => {
   const ans = s.signinAnswer(strayAnswer({ ok: false, reason: "no-role" }, 403), DESK_KEY);
   const held = heldOf({});
   const settled = s.signinSettle(held, ans, NOW);
-  return ans.ok === false && ans.reason === "no-role" && settled.said === "no-role" && settled.ask === false && !!settled.cert
-    && settled.cert.sig.value === held.cert.sig.value && settled.refresh === held.refresh;
+  return ans.ok === false && ans.reason === "no-role" && settled.said === "no-role" && settled.ask === true && settled.cert === null
+    && settled.freed === NOW && settled.refresh === "" && held.refresh !== "";
 };
 /* The shell's own declarations of the relay's seat, evaluated with stand-ins; swap is a plant's. */
 function relaySeatWire(swap, stand) {
@@ -5775,11 +5775,22 @@ CASES.freedDoor = async (s, page) => {
 CASES.freedOthers = async s => {
   const h = heldOf({ seated: true });
   const keeps = r => !!r && r.cert === h.cert && !("freed" in r) && s.signinWorks(r, DESK_KEY, NOW + 8) === true;
-  const refused = ["unreached", "full", "token", "no-role"].map(reason => s.signinSettle(h, { ok: false, reason }, NOW, NOW + 7));
+  const refused = ["unreached", "full", "token"].map(reason => s.signinSettle(h, { ok: false, reason }, NOW, NOW + 7));
   const wait = s.signinSettle(h, { ok: true, code: CODE, cert: null, waiting: true }, NOW, NOW + 7);
   const lapsed = s.signinSettle(h, { ok: true, code: CODE, cert: null }, NOW, NOW + 7);
   const provider = await s.signinRenewHeld(renewIo(answer({ error: "invalid_grant" }, 400), answer({})), MS, DESK_KEY, h, () => NOW);
   return refused.every(keeps) && keeps(wait) && keeps(lapsed) && lapsed.ended === NOW + 7 && keeps(provider.held) && provider.said !== "signin";
+};
+/* A person proven through the organisation's sign-in who holds no role there ("no-role") has the seat freed like a lead's act: the
+   certificate and doors set aside, `freed` the desk's time, the refresh token dropped, a sign-in asked; said stays "no-role". */
+CASES.noRoleFreed = s => {
+  const door = { team: "t-0123456789abcdef", rt: "1".repeat(32), url: "https://etiuda.dev/relay/v1", keyId: "studio-0123456789abcdef", lead: "ab".repeat(32), box: "cd".repeat(32) };
+  const h = heldOf({ seated: true, doors: [door], doorsSig: "sig" });
+  const settled = s.signinSettle(h, { ok: false, reason: "no-role", managed: true }, NOW, NOW + 7);
+  const noCert = s.signinSettle(heldOf({ cert: null }), { ok: false, reason: "no-role" }, NOW, NOW + 7);
+  return settled.freed === NOW + 7 && settled.cert === null && settled.doors.length === 0 && settled.doorsSig === "" && settled.refresh === ""
+    && settled.ask === true && settled.said === "no-role" && settled.managed === true && s.signinWorks(settled, DESK_KEY, NOW + 8) === false
+    && noCert.cert === null && !("freed" in noCert) && noCert.refresh === "";
 };
 /* NEWEST SIGN-IN WINS (dsr1): 403 "replaced" clears cert, doors and refresh token, sets ask true and said "replaced", does not stamp freed,
    stops works, persists across restart, and offline ("unreached") leaves cert, doors and refresh untouched. */
@@ -6082,6 +6093,7 @@ const LEGS = [
   ["dsfe2", "freedKeeps", "a freed renewal keeps the account, its code, its words and the store's offer, writes and removes no file, and neither leaves nor forgets the store"],
   ["dsfe3", "freedDoor", "a freed desk's door says this account's seat on the team has been taken back and how a lead brings it back, EN and PL, screen and panel, with Sign in again; another stop is told as before"],
   ["dsfe4", "freedOthers", "every other refusal, the wait, the service's none (ended as before) and a provider's refusal keep the certificate working and stamp nothing"],
+  ["dsfe5", "noRoleFreed", "a no-role answer frees the seat as a lead's act does: certificate and doors set aside, freed stamped with the desk's time, refresh token dropped, a sign-in asked, said no-role; with no certificate held nothing is stamped"],
   ["dsr1", "replacedSettle", "newest sign-in wins: 403 replaced clears cert, doors and refresh, sets ask true and said replaced without freed, persists across restart, and offline changes nothing"],
   ["dsr2", "renewResume", "short check at start (<= 10 s) and throttled quiet check on wake from sleep; offline keeps held seat; replaced desk with no refresh asks nothing on wake"],
   ["dsr3", "replacedDoor", "a replaced desk's door says another computer took this one's place (EN and PL) with Sign in again, Sign out and way out, no Check now or Buy; panel and Account agree; desks refusals are gone"],
@@ -6376,7 +6388,7 @@ const DESK_READS = {
   "replaced": (r, c, s) => { const h = s.signinSettle(HELD_BEFORE(), r, NOW); return r.ok === false && r.reason === "replaced" && h.refresh === "" && h.ask === true && h.cert === null && h.doors.length === 0 && !("freed" in h) && h.said === "replaced"; },
   "token": r => r.ok === false && r.reason === "token",
   "access-token": r => r.ok === false && r.reason === "access-token" && r.managed === true,
-  "no-role": (r, c, s) => { const h = s.signinSettle(HELD_BEFORE(), r, NOW); return r.ok === false && r.reason === "no-role" && r.managed === true && h.said === "no-role" && h.refresh === "sealed:rt" && h.managed === true; },
+  "no-role": (r, c, s) => { const h = s.signinSettle(HELD_BEFORE(), r, NOW); return r.ok === false && r.reason === "no-role" && r.managed === true && h.said === "no-role" && h.refresh === "" && h.cert === null && h.freed === NOW && h.managed === true; },
   "managed-seated": (r, c, s) => { const h = s.signinSettle(HELD_BEFORE(), r, NOW); return r.ok === true && !!r.cert && r.managed === true && r.cause === "" && h.managed === true && h.cert === r.cert; },
   "managed-waiting": (r, c, s) => { const h = s.signinSettle(HELD_BEFORE(), r, NOW); return r.ok === true && r.cert === null && r.waiting === true && r.managed === true && h.said === "waiting" && h.managed === true; },
   "managed-none": (r, c, s) => { const h = s.signinSettle(HELD_BEFORE(), r, NOW); return r.ok === true && r.cert === null && r.managed === true && !!h.cert && h.ended === NOW && h.managed === true; },
