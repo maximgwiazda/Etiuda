@@ -26,7 +26,7 @@ import { relayizeDesk, relayMirrorOf, relayMirrorProgram, relayChannelOf } from 
 import { shellText, shellMain, shellRequire, shellWrite } from "./shell-code.cjs";
 let LEAD_PIN = null;
 const regStand = nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"));
-const EXPECTED = 148 + 4 + 2 + 7 - 1 - 9; /* fold 129: 148 at the merge base + 4 (P4's harness: 890v counted again, r16n, 890aq to 890as) + 2 (the in-use mend: 890v2, 890v3) */
+const EXPECTED = 148 + 4 + 2 + 7 - 1 - 9 + 1; /* 962s5k: + 1; fold 129: 148 at the merge base + 4 (P4's harness: 890v counted again, r16n, 890aq to 890as) + 2 (the in-use mend: 890v2, 890v3) */
 
 /* Moved: the joining words were one paragraph (JOIN_EN_WAS, JOIN_PL_WAS). The confirm now says them as three lines and the whole
    statement one press away (the copywriter's words), {LEAD} filled with the lead's name, and the old paragraph has left the table. */
@@ -2270,6 +2270,13 @@ try {
       check(u.own.written && u.own.lead && !u.own.team && !u.otherPin && u.leadTeam && !u.leadBox,
         "962s5u a copy under a listed id that is not the lead's signed edition is answered only to an ask naming its pin, and to the lead's box alone; the lead's own edition is answered under the team key as before ("
         + JSON.stringify(u) + ")");
+      /* The lead's own key naming another key id is no lead's edition either: with one team pinned, a signature counts under the pin's own key id. */
+      const mis = await b0Ask("s5k-own", { catalogs: ["quay-held"],
+        body: textOf(sign(catalog(4, { id: "quay-held", name: "Quay held", card: B0_MARK, unsigned: true }), lead.privateKey, OTHER)) });
+      const mk = { written: mis.written, lead: !!mis.lead && JSON.stringify(mis.lead).indexOf(B0_MARK) >= 0, team: !!mis.team };
+      check(mk.written && mk.lead && !mk.team,
+        "962s5k a copy under a listed id signed by the pinned lead's key under another key id is answered to the lead's box alone, never under the team key ("
+        + JSON.stringify(mk) + ")");
       if (PLANTS_OFF) skip("962s5u2 lifting plant:s5-listed-lead turns 962s5u red: the agent's own copy under the listed id is answered under the team key");
       else {
         const planted = SRC.split("\n").map(l => l.indexOf("plant:s5-listed-lead") >= 0 ? "  /* plant:s5-listed-lead */" : l).join("\n");

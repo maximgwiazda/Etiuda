@@ -268,6 +268,12 @@ function eCatalogTaken(pin, text){
   if(!pin || !h || typeof h.catalogTaken!=="function") return;
   try{ h.catalogTaken(String(pin), text==null?"":String(text)); }catch(e){}
 }
+/* The pin of a catalog whose offer the agent declined. */
+function eCatalogDeclined(pin){
+  const h=eHost();
+  if(!pin || !h || typeof h.catalogDeclined!=="function") return;
+  try{ h.catalogDeclined(String(pin)); }catch(e){}
+}
 /* The page put the catalog down. Nothing in a browser, which has no shell keeping a copy. */
 function eCatalogEject(){
   const h=eHost();
@@ -710,6 +716,7 @@ export {
   ePickCatalogFolder,
   eReadCatalogFile,
   eCatalogTaken,
+  eCatalogDeclined,
   eCatalogEject,
   eOnCatalogCopy,
   eSaveCatalogFile,

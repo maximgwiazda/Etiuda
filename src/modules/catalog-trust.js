@@ -30,8 +30,8 @@ function keyPrintOf(pubHex){
   }).catch(()=>"");
 }
 /* THE KEY THIS DESK TRUSTS. A desk that joined a team trusts its pinned lead's key alone, as the shell does when it
-   chooses an edition (shell/main.js catalogLeadOk): valid only where a pinned lead's key verifies the file, with a ring
-   beside it or none, and never valid otherwise, whatever the ring says, since the ring is the share's to write. The ring
+   chooses an edition (shell/main.js catalogLeadOk): valid only where a pinned lead's key verifies the file under that lead's
+   own key id, with a ring beside it or none, and never valid otherwise, whatever the ring says, since the ring is the share's to write. The ring
    may still say what is wrong: a file changed since it was signed. A file naming a pinned lead's key id that the lead's
    key does not verify has changed since it was signed too, and any other signature is a key this desk does not know.
    A desk outside any team reads the ring alone, as before. Resolves {state, pub}, pub the public that verified it. */
@@ -46,7 +46,7 @@ function deskSigState(doc,leads){
   if(!sig || typeof sig!=="object" || sig.value==null || String(sig.value)==="") return Promise.resolve({state:V2_SIG_NONE, pub:""});
   // The shell's own test of the signature's form, so a value it would not verify is not verified here.
   const formed=sig.alg===V2_SIG_ALG && /^[0-9a-fA-F]{128}$/.test(String(sig.value)); /* plant:page-hex-case */
-  const byLead=l=>formed ? v2SigState(doc,{[id]:{[kid]:l.public}}).then(s=>s===V2_SIG_VALID ? l.public : "") : Promise.resolve("");
+  const byLead=l=>formed && (!l.keyId || l.keyId===kid) ? v2SigState(doc,{[id]:{[kid]:l.public}}).then(s=>s===V2_SIG_VALID ? l.public : "") : Promise.resolve("");
   return leads.reduce((was,l)=>was.then(pub=>pub || byLead(l)),Promise.resolve(""))
     .then(pub=>pub ? {state:V2_SIG_VALID, pub:pub} : byRing().then(r=>({pub:"", state:
       r.state===V2_SIG_INVALID || (r.state===V2_SIG_UNKNOWN && leads.some(l=>l.keyId===kid)) ? V2_SIG_INVALID : V2_SIG_UNKNOWN})));
@@ -61,8 +61,8 @@ function catalogTrust(c){
   if(had) return had.wait;
   let snap=null;
   try{ snap=JSON.parse(JSON.stringify(doc)); }catch(e){ snap=null; }
-  const entry={done:false, state:"", pub:"", print:""};
-  entry.wait=(snap ? eCatalogLeads().then(leads=>deskSigState(snap,leads)) : Promise.resolve({state:"", pub:""}))
+  const entry={done:false, state:"", pub:"", print:"", led:false};
+  entry.wait=(snap ? eCatalogLeads().then(leads=>{ entry.led=leads.length>0; return deskSigState(snap,leads); }) : Promise.resolve({state:"", pub:""}))
     .then(r=>keyPrintOf(r.pub).then(print=>({state:r.state, pub:r.pub, print:print})))
     .catch(()=>({state:"", pub:"", print:""}))
     .then(r=>{
@@ -80,6 +80,8 @@ function trustEntry(c){
 function trustSettled(c){ const e=trustEntry(c); return e ? e.state : ""; }
 /* The print of the public that verified this catalog, once its check has answered valid; "" otherwise. */
 function trustPrint(c){ const e=trustEntry(c); return e ? e.print : ""; }
+/* Whether a team leader was pinned when this catalog's check answered. */
+function trustLed(c){ const e=trustEntry(c); return !!(e && e.led); }
 /* Settles with the state, or with "" once the wait is over: loading never hangs on a signature. */
 function whenTrusted(c){
   return new Promise(done=>{
@@ -162,12 +164,13 @@ function trustMarkHtml(state,team,who){
   return '<span class="ec-key '+cls+'" role="img" data-trust="'+esc(state)+'" aria-label="'+esc(label)+'" tabindex="0" data-tip="'+esc(tip)+'"'
     +(state===V2_SIG_VALID?' data-tip-disc="1"':'')+'>'+icon+'</span>';
 }
-/* The offer's line. Unsigned is said there only where it undoes a signature the desk now has. */
-function trustOfferLine(state,updating){
+/* The offer's line. Unsigned is said there where it undoes a signature the desk now has, and wherever a team leader is pinned (`led`). */
+function trustOfferLine(state,updating,led){
   if(state===V2_SIG_INVALID) return t("This file has changed since it was signed.");
   if(state===V2_SIG_UNKNOWN) return t("This file is signed with a key this computer does not know.");
   if(state===V2_SIG_NONE && updating && heldCatalogTrust()===V2_SIG_VALID)
     return t("The catalog loaded now is signed, and this edition is not.");
+  if(state===V2_SIG_NONE && led) return t("Not signed by the team leader. Ask the team leader for a signed revision.");
   return "";
 }
 
@@ -176,6 +179,7 @@ export {
   trustSettled,
   whenTrusted,
   trustPrint,
+  trustLed,
   keyPrintOf,
   recordCatalogTrust,
   heldCatalogTrust,

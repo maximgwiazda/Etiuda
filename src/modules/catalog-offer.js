@@ -2,7 +2,7 @@
 import { activateCatalog, catalogEdited, catalogEditionOlder, catalogMacroCount,
   catalogIntentCount, exportCatalog, isCatalogUpdate, catalogFileName, catalogNameOfFile, catalogShownName, pinStoredFrom,
   followRenamedFile, branchFileId, looseOrigin, nameHeldCatalog, deskBranchHolds, sha256Hex,
-  listKept, keptCatalog, dropKept, putKept, importCatalogHere } from "./catalog-file.js";
+  listKept, keptCatalog, dropKept, putKept, importCatalogHere, tellDeclined } from "./catalog-file.js";
 import { catalogLoaded } from "./catalog-boot.js";
 import { E_CATALOG_KEY, catalogStoreRefusal, E_CATALOG_VERSION, E_CATALOG_REV, catalogStamp, editionNameOf, editionLabel, editionSaid,
   eCatalog, eCatalogAccepted, eCatalogSignature, storedCatalog,
@@ -39,7 +39,7 @@ import { deskName, deskKey, deskBase, deskChangeWords, openDeskLook } from "./de
 import { ICON_PERSON } from "./icons.js";
 import { hooks } from "./hooks.js";
 import { catalogTrust, whenTrusted, heldCatalogTrust, heldCatalogSigner, recheckHeldTrust, trustMarkHtml, trustOfferLine,
-  trustSettled, trustPrint, keyPrintOf, settleHeldTrust, settleHeldTrustWithin } from "./catalog-trust.js";
+  trustSettled, trustPrint, trustLed, keyPrintOf, settleHeldTrust, settleHeldTrustWithin } from "./catalog-trust.js";
 
 /* A catalog found in the catalog folder is offered, never forced. Asked once per signature:
    accept it and it loads silently from then on, change it and you are asked again, so what
@@ -735,7 +735,7 @@ function eOfferCatalogDialog(c,src){
     +'<p class="ec-sub">'+src.foundHtml
     +(updating?' '+esc(t("Your own cards and edits are kept.")):'')+'</p>'
     +(src.offTeam?'<p class="ec-roster">'+esc(t("This file comes from outside the team."))+'</p>':'')
-    +trustHtml(trustOfferLine(trustSettled(c),updating))
+    +trustHtml(trustOfferLine(trustSettled(c),updating,trustLed(c)))
     // Only a file nobody asked for, which may arrive mid-chat: the promise that the chat can go on.
     +(fresh && !src.asked ? '<p class="ec-holds">'+esc(t("This desk carries on as it is until the update is loaded."))+'</p>' : '')
     +'<div class="tour-actions">'
@@ -766,7 +766,7 @@ function eOfferCatalogDialog(c,src){
   addEventListener("resize",place);
   // A verification still running when the bubble opened adds its line once it has an answer.
   if(!wrap.querySelector(".ec-trust")) catalogTrust(c).then(state=>{
-    const line=trustOfferLine(state,updating);
+    const line=trustOfferLine(state,updating,trustLed(c));
     if(!line || !wrap.isConnected || wrap.querySelector(".ec-trust") || wrap.querySelector(".ec-signer")) return;
     (wrap.querySelector(".ec-holds")||wrap.querySelector(".tour-actions")).insertAdjacentHTML("beforebegin",trustHtml(line));
     place();
@@ -818,6 +818,8 @@ function eOfferCatalogDialog(c,src){
     /* The date as well as the signature: the signature says WHAT was refused and the date says
        WHEN, which is what lets a later edition of the same file ask again. */
     if(src.refusedKey){ nsSet(src.refusedKey,sig); nsSet(src.refusedKey+"At",String(Date.now())); }
+    // A file somebody pointed at is told declined, so the shell lets go of a file this launch was opened with.
+    if(src.asked) tellDeclined(c);
     close();
   };
   /* THE PANEL STANDS IN FOR THE BUBBLE while it is open: its two answers are the bubble's own, and
