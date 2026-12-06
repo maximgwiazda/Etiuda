@@ -43331,6 +43331,7 @@ What is typed here stays in this browser.`;
     if (screenOn !== "settings" || !sxOn || sxOn === "all" || String(sxQuery || "").trim()) return;
     if (scCaptureId || hkListening) return;
     const target = e.target, tag = target && target.tagName;
+    if (target && typeof target.closest === "function" && target.closest("#eUndo")) return;
     if (tag === "TEXTAREA" || target && target.isContentEditable) return;
     if (tag === "INPUT" && !/^(range|checkbox|radio|button|color|submit|reset|image|file)$/i.test(String(target.type || "text"))) return;
     e.preventDefault();
