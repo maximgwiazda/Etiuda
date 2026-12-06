@@ -5538,6 +5538,18 @@ const CARD_B = {
     check("context-menu.js", "1012x1 a reply's menu: Copy, Copy in the other language, and the card's own Edit, Favourite, note and Fold, each pressing its control, and no row that puts the card away",
       () => eq([replyNames, ["edit", "fav", "note", "fold"].map(a => (cb[a].pressed || []).join()).join(","), copied.join(";")].join("|"),
         "Copy|Copy the PL version|-|Edit this card|Remove from Favourites|Show the note|Fold this card|click,click,click,click|copy:Your parcel is on its way back.;copy:Paczka do nas wraca."));
+    check("context-menu.js", "1206x5 a reply's menu leaves out Show the note while notes show on hover, and offers it once they are turned off",
+      () => {
+        const hadMM = globalThis.matchMedia;
+        globalThis.matchMedia = () => ({ matches: true });
+        try {
+          body.classList.add("note-hover");
+          const onHover = names(CX.ctxRowsFor(block)).split("|").includes("Show the note");
+          body.classList.remove("note-hover");
+          const turnedOff = names(CX.ctxRowsFor(block)).split("|").includes("Show the note");
+          return eq([onHover, turnedOff].join("|"), "false|true");
+        } finally { body.classList.remove("note-hover"); globalThis.matchMedia = hadMM; }
+      });
     {
       const shutBtn = node({}, { attrs: { "aria-label": "x", "aria-expanded": "false" } });
       const cb2 = Object.assign({}, cb, { fold: shutBtn });
