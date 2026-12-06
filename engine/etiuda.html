@@ -9395,6 +9395,7 @@ What is typed here stays in this browser.`;
     "A drawing that follows these settings as they change.": "Rysunek zmienia się razem z tymi ustawieniami.",
     "Opens this section alone": "Otwiera tylko tę sekcję",
     "Needs a team": "Wymaga zespołu",
+    "Needs a catalog": "Wymaga katalogu",
     "No setting matches this search.": "Żadne ustawienie nie pasuje do tego wyszukiwania.",
     "Open": "Otwórz",
     "Starting and closing": "Uruchamianie i zamykanie",
@@ -40262,6 +40263,9 @@ What is typed here stays in this browser.`;
   function mgSec(key, title, body, count) {
     return '<details class="manage-sec" data-mg="' + esc(key) + '"' + (mgOpen.has(key) ? " open" : "") + '><summary><span class="acc-tw" aria-hidden="true">' + ICON_CHEVRON_R + "</span><h3>" + esc(title) + "</h3>" + (count != null ? '<span class="mg-count">' + esc(String(count)) + "</span>" : "") + '</summary><div class="manage-secbody">' + body + "</div></details>";
   }
+  function mgOffSec(key, title) {
+    return '<details class="manage-sec team-off" data-mg="' + esc(key) + '"><summary aria-disabled="true" tabindex="-1"' + libOffTitle() + "><h3>" + esc(title) + "</h3></summary></details>";
+  }
   function mgCardBand(m) {
     return String(m && m.c || "") + "|" + (isFavourite(m && m.id) ? "1" : "0") + "|" + (m && m._hidden ? "1" : "0");
   }
@@ -41030,30 +41034,33 @@ What is typed here stays in this browser.`;
   var libQuery = "";
   var libFind = () => t("Search the library");
   var libHasCatalog = () => catalogLoaded() || !!storedCatalog();
+  function libOffTitle() {
+    return ' title="' + esc(t("Needs a catalog")) + '"';
+  }
   var libSections = () => {
-    let all = [
-      { key: "catmac", icon: "categories", name: t("Categories & cards"), lede: t("Each category with its cards, its place in the order, and whether it supports every intent.") },
-      { key: "intents", icon: "intents", name: t("Intents"), lede: t("Favourites first, hidden intents at the foot.") + " " + t("Beside each, the cards linked to it.") },
-      { key: "who", icon: "user", name: t("ROLE suggestions"), lede: t("The names the ROLE wheel offers, in the order it offers them. Dragging a name moves it.") },
-      { key: "data", icon: "cards", name: t("Catalog & data"), lede: t("The catalog in use on this desk, and loading another catalog file.") }
+    const noCat = !libHasCatalog();
+    return [
+      { key: "data", icon: "cards", name: t("Catalog & data"), lede: t("The catalog in use on this desk, and loading another catalog file.") },
+      { key: "catmac", icon: "categories", name: t("Categories & cards"), lede: t("Each category with its cards, its place in the order, and whether it supports every intent."), off: noCat },
+      { key: "intents", icon: "intents", name: t("Intents"), lede: t("Favourites first, hidden intents at the foot.") + " " + t("Beside each, the cards linked to it."), off: noCat },
+      { key: "who", icon: "user", name: t("ROLE suggestions"), lede: t("The names the ROLE wheel offers, in the order it offers them. Dragging a name moves it."), off: noCat }
     ];
-    if (!libHasCatalog()) all = all.filter((s) => s.key === "data");
-    return all;
   };
   function libFold(s) {
     return foldAccents(s).trim();
   }
   function rememberedLib() {
     if (!libHasCatalog()) return "data";
-    const order = ["catmac", "intents", "who", "data"];
+    const order = ["data", "catmac", "intents", "who"];
     const open = order.filter((k) => mgOpen.has(k));
     if (open.length === 1) return open[0];
     if (open.indexOf(libOn) >= 0) return libOn;
-    return open[0] || "catmac";
+    return open[0] || "data";
   }
   function libNavHtml() {
     const finding = !!libFold(libQuery);
     return libSections().map((s) => {
+      if (s.off) return '<button type="button" class="sx-sec team-off" aria-disabled="true" tabindex="-1"' + libOffTitle() + ">" + lmIcon(s.icon) + "<span data-i18n-skip>" + esc(s.name) + "</span></button>";
       const on = !finding && s.key === libOn;
       return '<button type="button" class="sx-sec' + (on ? " on" : "") + '" data-lm="' + esc(s.key) + '"' + (on ? ' aria-current="page"' : "") + ">" + lmIcon(s.icon) + "<span data-i18n-skip>" + esc(s.name) + "</span></button>";
     }).join("");
@@ -41100,7 +41107,9 @@ What is typed here stays in this browser.`;
         }
       } else {
         let hit = false;
-        if (key === "catmac") {
+        if (d.classList && d.classList.contains("team-off")) {
+          hit = false;
+        } else if (key === "catmac") {
           d.querySelectorAll(".mg-cat").forEach((cat) => {
             const lab = cat.querySelector(".mg-cat-lab2");
             const fixed = cat.querySelector(".mg-cat-fixed");
@@ -41472,7 +41481,8 @@ What is typed here stays in this browser.`;
     let relayLead = null;
     relayLead = libraryRelayLead();
     const placeRow = relayLead ? "" : eCatalogFolder() ? catalogFolderRow() : "";
-    let mgContent = "" + mgSec(
+    const hasCat = libHasCatalog();
+    const mgContent = hasCat ? mgSec(
       "catmac",
       "Categories & cards",
       mgCatTree() + '<div class="cat-new" style="margin-top:8px"><button type="button" class="btn" id="mgAddCat" title="Create a new category">New category…</button>' + mgShowHiddenBtn("cards", hiddenCardCount) + "</div>",
@@ -41496,18 +41506,19 @@ What is typed here stays in this browser.`;
       "ROLE suggestions",
       mgWhoSectionHtml(),
       whoOptions().length
-    );
-    if (!libHasCatalog()) mgContent = "";
-    const mgBody = mgContent + /* Everything here acts on the whole library rather than on one entry - what is loaded,
-       taking a copy out, bringing one in - which is exactly the line that separates it from
-       the two sections above. Not called "administrative" or "compliance": nothing is gated
-       and nobody is being administered. */
-    /* NOTHING IN THIS SECTION FLOATS. A catalog's own acts ride in its row, in the panels the list paints; what is about this
-       computer (the folder, loading a file, the saved copies, clearing) is On this computer's, a panel of its own. */
-    mgSec(
-      "data",
-      "Catalog & data",
-      '<div class="ec-list" id="mgCatList"></div><section class="sx-card ec-pn ec-here"><div class="ec-group"><span>' + esc(t("On this computer")) + "</span></div>" + placeRow + libraryActionsHtml() + "</section>"
+    ) : mgOffSec("catmac", "Categories & cards") + mgOffSec("intents", "Intents") + mgOffSec("who", "ROLE suggestions");
+    const mgBody = (
+      /* Everything here acts on the whole library rather than on one entry - what is loaded,
+         taking a copy out, bringing one in - which is exactly the line that separates it from
+         the sections below. Not called "administrative" or "compliance": nothing is gated
+         and nobody is being administered. */
+      /* NOTHING IN THIS SECTION FLOATS. A catalog's own acts ride in its row, in the panels the list paints; what is about this
+         computer (the folder, loading a file, the saved copies, clearing) is On this computer's, a panel of its own. */
+      mgSec(
+        "data",
+        "Catalog & data",
+        '<div class="ec-list" id="mgCatList"></div><section class="sx-card ec-pn ec-here"><div class="ec-group"><span>' + esc(t("On this computer")) + "</span></div>" + placeRow + libraryActionsHtml() + "</section>"
+      ) + mgContent
     );
     if (justHtml) return mgBody;
     libView = "list";

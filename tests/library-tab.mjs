@@ -1406,6 +1406,41 @@ await checkAsync("L25 the catalog rows read across in columns, each act a word, 
   }
 });
 
+/* Item 2: with no catalog loaded, Library categories except Catalog & data stay greyed out and
+   inaccessible (like Teams in Settings), and Catalog & data sits at the top of the categories. */
+await checkAsync("L27 with no catalog loaded, Catalog & data sits first and the other Library categories are greyed out and inaccessible", async () => {
+  if (wired) return wired;
+  const CB = await import(MOD("catalog-boot.js"));
+  const ST = await import(MOD("storage.js"));
+  const key = ST.nsKey("Catalog");
+  const had = ST.lsGet(key);
+  try {
+    ST.lsDel(key);
+    CB.applyBootCatalog();
+    MG.openManage();
+    await settle();
+    const btns = [...host().querySelectorAll("#libSecs .sx-sec")];
+    const names = btns.map(b => b.textContent.trim());
+    const dataIdx = names.indexOf("Catalog & data");
+    const catIdx = names.indexOf("Categories & cards");
+    const intIdx = names.indexOf("Intents");
+    const whoIdx = names.indexOf("ROLE suggestions");
+    const orderOk = dataIdx >= 0 && catIdx === dataIdx + 1 && intIdx === dataIdx + 2 && whoIdx === dataIdx + 3;
+    const dataBtn = dataIdx >= 0 ? btns[dataIdx] : null;
+    const offBtns = [catIdx, intIdx, whoIdx].map(i => i >= 0 ? btns[i] : null);
+    const dataOk = !!dataBtn && dataBtn.getAttribute("data-lm") === "data" && !dataBtn.classList.contains("team-off");
+    const offOk = offBtns.every(b => !!b && b.classList.contains("team-off")
+      && b.getAttribute("aria-disabled") === "true" && b.getAttribute("tabindex") === "-1" && b.getAttribute("data-lm") === null);
+    return (orderOk && dataOk && offOk)
+      || JSON.stringify({ names, dataOk, off: offBtns.map(b => b && [b.className, b.getAttribute("aria-disabled"), b.getAttribute("tabindex"), b.getAttribute("data-lm")]) });
+  } finally {
+    if (had == null) ST.lsDel(key); else ST.lsSet(key, had);
+    CB.applyBootCatalog();
+    MG.openManage();
+    await settle();
+  }
+});
+
 /* ================================================================================================
    THE FAILURE PATHS: each plant lifted in a scratch copy of src/, the leg it guards run there by a child.
    ================================================================================================ */

@@ -1190,6 +1190,7 @@ UI_STRINGS.pl={
   "A drawing that follows these settings as they change.":"Rysunek zmienia się razem z tymi ustawieniami.",
   "Opens this section alone":"Otwiera tylko tę sekcję",
   "Needs a team":"Wymaga zespołu",
+  "Needs a catalog":"Wymaga katalogu",
   "No setting matches this search.":"Żadne ustawienie nie pasuje do tego wyszukiwania.",
   "Open":"Otwórz",
   "Starting and closing":"Uruchamianie i zamykanie",

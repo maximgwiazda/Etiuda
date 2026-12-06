@@ -65,6 +65,9 @@ function mgSec(key,title,body,count){
     '</summary>'+
     '<div class="manage-secbody">'+body+'</div></details>';
 }
+function mgOffSec(key,title){
+  return '<details class="manage-sec team-off" data-mg="'+esc(key)+'"><summary aria-disabled="true" tabindex="-1"'+libOffTitle()+'><h3>'+esc(title)+'</h3></summary></details>';
+}
 
 /* What a row can be dragged past. Manage always groups by category, so its band is
    category + favourite + hidden regardless of whether an intent happens to be selected -
@@ -1036,32 +1039,33 @@ let libQuery="";
 /* Built when asked, as Settings' sections are, so each name and lede is a literal t() call the
    strings legs count and the desk's language reaches. */
 const libFind=()=>t("Search the library");
-/* With no catalog in use the Library is Catalog & data alone, which is where one is loaded. */
+/* With no catalog in use, the catalog categories stay greyed and inaccessible like Teams in Settings. */
 const libHasCatalog=()=>catalogLoaded() || !!storedCatalog();
+function libOffTitle(){ return ' title="'+esc(t("Needs a catalog"))+'"'; }
 const libSections=()=>{
-  let all=[
-  {key:"catmac", icon:"categories", name:t("Categories & cards"), lede:t("Each category with its cards, its place in the order, and whether it supports every intent.")},
-  {key:"intents", icon:"intents", name:t("Intents"), lede:t("Favourites first, hidden intents at the foot.")+" "+t("Beside each, the cards linked to it.")},
-  {key:"who", icon:"user", name:t("ROLE suggestions"), lede:t("The names the ROLE wheel offers, in the order it offers them. Dragging a name moves it.")},
-  {key:"data", icon:"cards", name:t("Catalog & data"), lede:t("The catalog in use on this desk, and loading another catalog file.")}
+  const noCat=!libHasCatalog();
+  return [
+  {key:"data", icon:"cards", name:t("Catalog & data"), lede:t("The catalog in use on this desk, and loading another catalog file.")},
+  {key:"catmac", icon:"categories", name:t("Categories & cards"), lede:t("Each category with its cards, its place in the order, and whether it supports every intent."), off:noCat},
+  {key:"intents", icon:"intents", name:t("Intents"), lede:t("Favourites first, hidden intents at the foot.")+" "+t("Beside each, the cards linked to it."), off:noCat},
+  {key:"who", icon:"user", name:t("ROLE suggestions"), lede:t("The names the ROLE wheel offers, in the order it offers them. Dragging a name moves it."), off:noCat}
   ];
-  if(!libHasCatalog()) all=all.filter(s=>s.key==="data");
-  return all;
 };
 function libFold(s){
   return foldAccents(s).trim();
 }
 function rememberedLib(){
   if(!libHasCatalog()) return "data";
-  const order=["catmac","intents","who","data"];
+  const order=["data","catmac","intents","who"];
   const open=order.filter(k=>mgOpen.has(k));
   if(open.length===1) return open[0];
   if(open.indexOf(libOn)>=0) return libOn;
-  return open[0]||"catmac";
+  return open[0]||"data";
 }
 function libNavHtml(){
   const finding=!!libFold(libQuery);
   return libSections().map(s=>{
+    if(s.off) return '<button type="button" class="sx-sec team-off" aria-disabled="true" tabindex="-1"'+libOffTitle()+'>'+lmIcon(s.icon)+'<span data-i18n-skip>'+esc(s.name)+'</span></button>';
     const on=!finding && s.key===libOn;
     return '<button type="button" class="sx-sec'+(on?" on":"")+'" data-lm="'+esc(s.key)+'"'
       +(on?' aria-current="page"':'')+'>'+lmIcon(s.icon)+'<span data-i18n-skip>'+esc(s.name)+'</span></button>';
@@ -1101,7 +1105,9 @@ function applyLibView(page){
       }
     } else {
       let hit=false;
-      if(key==="catmac"){
+      if(d.classList && d.classList.contains("team-off")){
+        hit=false;
+      } else if(key==="catmac"){
         d.querySelectorAll(".mg-cat").forEach(cat=>{
           const lab=cat.querySelector(".mg-cat-lab2");
           const fixed=cat.querySelector(".mg-cat-fixed");
@@ -1552,31 +1558,32 @@ function openManage(justHtml){
   relayLead=libraryRelayLead(); /* plant:library-relay-host */
   const placeRow=relayLead ? '' : eCatalogFolder() ? catalogFolderRow() : '';
 
-  let mgContent=''+
-    mgSec("catmac","Categories & cards",
-      mgCatTree()+
-      '<div class="cat-new" style="margin-top:8px">'+
-        '<button type="button" class="btn" id="mgAddCat" title="Create a new category">New category…</button>'+
-        mgShowHiddenBtn("cards",hiddenCardCount)+'</div>',
-      catalogCountsLine("{MACROS} in {CARDS}, {CATEGORIES}",
-        (cards||[]).length, totalMacroCount(), 0, catCount))+
-    mgSec("intents","Intents",
-      '<div class="mg-intents">'+headingRow+intentListRows+'</div>'+
-      '<div class="cat-new" style="margin-top:8px">'+
-        '<button type="button" class="btn" id="mgAddIntent" title="Write a new clause for {INTENT}">New intent…</button>'+
-        mgShowHiddenBtn("intents",hiddenIntentCount)+'</div>',
-      mgIntentIdxs.length)+
-    /* Its own section, between the two lists it belongs with and the library-wide operations
-       below. It is content in exactly the way categories, cards and intents are - the words a
-       desk uses for who it is talking to - not a setting about the catalog file. */
-    mgSec("who","ROLE suggestions",
-      mgWhoSectionHtml(),
-      whoOptions().length);
-  if(!libHasCatalog()) mgContent="";
-  const mgBody=mgContent+
+  const hasCat=libHasCatalog();
+  const mgContent=hasCat
+    ? mgSec("catmac","Categories & cards",
+        mgCatTree()+
+        '<div class="cat-new" style="margin-top:8px">'+
+          '<button type="button" class="btn" id="mgAddCat" title="Create a new category">New category…</button>'+
+          mgShowHiddenBtn("cards",hiddenCardCount)+'</div>',
+        catalogCountsLine("{MACROS} in {CARDS}, {CATEGORIES}",
+          (cards||[]).length, totalMacroCount(), 0, catCount))+
+      mgSec("intents","Intents",
+        '<div class="mg-intents">'+headingRow+intentListRows+'</div>'+
+        '<div class="cat-new" style="margin-top:8px">'+
+          '<button type="button" class="btn" id="mgAddIntent" title="Write a new clause for {INTENT}">New intent…</button>'+
+          mgShowHiddenBtn("intents",hiddenIntentCount)+'</div>',
+        mgIntentIdxs.length)+
+      /* Its own section, between the two lists it belongs with and the library-wide operations
+         below. It is content in exactly the way categories, cards and intents are - the words a
+         desk uses for who it is talking to - not a setting about the catalog file. */
+      mgSec("who","ROLE suggestions",
+        mgWhoSectionHtml(),
+        whoOptions().length)
+    : mgOffSec("catmac","Categories & cards")+mgOffSec("intents","Intents")+mgOffSec("who","ROLE suggestions");
+  const mgBody=
     /* Everything here acts on the whole library rather than on one entry - what is loaded,
        taking a copy out, bringing one in - which is exactly the line that separates it from
-       the two sections above. Not called "administrative" or "compliance": nothing is gated
+       the sections below. Not called "administrative" or "compliance": nothing is gated
        and nobody is being administered. */
     /* NOTHING IN THIS SECTION FLOATS. A catalog's own acts ride in its row, in the panels the list paints; what is about this
        computer (the folder, loading a file, the saved copies, clearing) is On this computer's, a panel of its own. */
@@ -1584,7 +1591,7 @@ function openManage(justHtml){
       '<div class="ec-list" id="mgCatList"></div>'+
       '<section class="sx-card ec-pn ec-here"><div class="ec-group"><span>'+esc(t("On this computer"))+'</span></div>'+placeRow+
       libraryActionsHtml()+'</section>'
-    );
+    )+mgContent;
   if(justHtml) return mgBody;
   /* THE LIBRARY IS A TAB: opening it fronts the one tab, and a pop-up standing over it closes back
      onto it, which is how an editor opened from here returns. */

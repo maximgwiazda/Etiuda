@@ -728,7 +728,7 @@ try {
     return !judge(await run(fhUrl(htmlPath)));
   }]);
 
-  /* fh23: with no catalog in use the Library is Catalog & data alone, with Load, and no content page nor a starter category stands in for one. */
+  /* fh23: with no catalog in use Catalog & data is first and active while the other Library sections are greyed out and inaccessible. */
   const fhEmptyLib = async (url, lang, theme, extra) => {
     const { ctx, page } = await launchDeskPage(browser, { url, width: 1280, height: 800, desk: { eUiLang: lang, eTheme: theme } });
     if (extra) await page.evaluate(extra);
@@ -737,8 +737,13 @@ try {
     const r = await page.evaluate(() => {
       const host = document.getElementById("screenHost"), pg = host.querySelector("#libPage");
       return {
+        allNav: [...host.querySelectorAll(".sx-sec")].map(b => ({
+          lm: b.getAttribute("data-lm"), off: b.classList.contains("team-off"),
+          dis: b.getAttribute("aria-disabled"), tab: b.getAttribute("tabindex"), title: b.getAttribute("title") || ""
+        })),
         nav: [...host.querySelectorAll(".sx-sec[data-lm]")].map(b => b.getAttribute("data-lm")),
         secs: [...host.querySelectorAll("details.manage-sec")].map(d => d.getAttribute("data-mg")),
+        offSecs: [...host.querySelectorAll("details.manage-sec.team-off")].map(d => d.getAttribute("data-mg")),
         load: !!host.querySelector("#mgImportCatalog"), addCat: !!host.querySelector("#mgAddCat"),
         wipe: !!host.querySelector("#mgWipe"), bring: !!host.querySelector("#mgBring"),
         title: (host.querySelector("#libTitle") || {}).textContent || "", shownSec: pg ? !!pg.querySelector('details.manage-sec[data-mg="data"]') : false
@@ -747,8 +752,9 @@ try {
     await ctx.close();
     return r;
   };
-  const fhNavOk = r => r.nav.length === 1 && r.nav[0] === "data";
-  const fhBodyOk = r => r.secs.length === 1 && r.secs[0] === "data" && r.load && !r.addCat && r.shownSec;
+  const fhNavOk = r => r.nav.length === 1 && r.nav[0] === "data" && r.allNav.length === 4 && !r.allNav[0].off && r.allNav[0].lm === "data"
+    && r.allNav.slice(1).every(x => x.off && x.dis === "true" && x.tab === "-1" && x.lm === null && x.title);
+  const fhBodyOk = r => r.secs.join() === "data,catmac,intents,who" && r.offSecs.join() === "catmac,intents,who" && r.load && !r.addCat && r.shownSec;
   /* A catalog put down while the Library stood on Intents: the desk starts again in place, and the Library must open on what is left. */
   const fhEjected = async url => {
     const { ctx, page } = await sampleDeskPage(browser, { url, width: 1280, height: 800 });
@@ -772,13 +778,13 @@ try {
   {
     const seen = [];
     for (const lang of ["en", "pl"]) for (const theme of ["dark", "light"]) seen.push([lang + " " + theme, await fhEmptyLib("", lang, theme)]);
-    check(seen.every(([, r]) => fhNavOk(r)), "fh23a with no catalog in use the Library's left panel lists Catalog & data alone, in English and Polish, dark and light",
-      seen.map(([k, r]) => [k, r.nav]));
+    check(seen.every(([, r]) => fhNavOk(r)), "fh23a with no catalog in use the Library's left panel lists Catalog & data first and the other categories greyed out and inaccessible, in English and Polish, dark and light",
+      seen.map(([k, r]) => [k, r.allNav]));
     check(seen.every(([, r]) => fhBodyOk(r)),
-      "fh23b with no catalog in use the Library holds the Catalog & data section alone, with Load catalog file and no New category button for a starter category",
-      seen.map(([k, r]) => [k, r.secs, r.load, r.addCat]));
+      "fh23b with no catalog in use the Library holds Catalog & data active and the other sections greyed out with Load catalog file and no New category button",
+      seen.map(([k, r]) => [k, r.secs, r.offSecs, r.load, r.addCat]));
     const ejected = await fhEjected("");
-    check(fhOpenOk(ejected), "fh23c a catalog put down while the Library stood on Intents leaves the Library open on Catalog & data, its one page, shown", ejected);
+    check(fhOpenOk(ejected), "fh23c a catalog put down while the Library stood on Intents leaves the Library open on Catalog & data, shown", ejected);
   }
   {
     const { ctx, page } = await sampleDeskPage(browser, { width: 1280, height: 800 });
@@ -789,12 +795,12 @@ try {
       secs: [...document.querySelectorAll("#screenHost details.manage-sec")].map(d => d.getAttribute("data-mg"))
     }));
     await ctx.close();
-    check(r.nav.join() === "catmac,intents,who,data" && r.secs.join() === "catmac,intents,who,data",
-      "fh23d with a catalog in use the Library keeps its four pages: Categories & cards, Intents, ROLE suggestions and Catalog & data", r);
+    check(r.nav.join() === "data,catmac,intents,who" && r.secs.join() === "data,catmac,intents,who",
+      "fh23d with a catalog in use the Library puts Catalog & data first before Categories & cards, Intents and ROLE suggestions", r);
   }
-  fhPlant("fh23e lifting the nav's empty-desk filter turns fh23a red", "src/modules/manage.js", "if(!libHasCatalog()) all=all.filter(s=>s.key===\"data\");", "",
+  fhPlant("fh23e lifting the nav's empty-desk filter turns fh23a red", "src/modules/manage.js", "const noCat=!libHasCatalog();", "const noCat=false;",
     r => fhNavOk(r), url => fhEmptyLib(url, "en", "light"));
-  fhPlant("fh23f lifting the body's empty-desk cut turns fh23b red", "src/modules/manage.js", "if(!libHasCatalog()) mgContent=\"\";", "",
+  fhPlant("fh23f lifting the body's empty-desk cut turns fh23b red", "src/modules/manage.js", "const hasCat=libHasCatalog();", "const hasCat=true;",
     r => fhBodyOk(r), url => fhEmptyLib(url, "en", "light"));
   fhPlant("fh23g lifting the open-section's empty-desk return turns fh23c red", "src/modules/manage.js", "if(!libHasCatalog()) return \"data\";", "",
     r => fhOpenOk(r), url => fhEjected(url));
