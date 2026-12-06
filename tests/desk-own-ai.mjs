@@ -27,8 +27,8 @@
  *       both languages
  *   db5 the AI section is there wherever a model can rank, the built-in model absent and the organisation's on included
  *   db6 the AI section's lede says what is sent by the two switches and follows a switch moved on the open page, as the
- *       model pill does on the whole page
- *   db6q the note on the text selected for Quick replies stands on the model row of the AI section, in both languages, and not in Keyboard shortcuts
+ *       note on the text selected for Quick replies does
+ *   db6q that note stands on the model row of the AI section, in both languages, and not in Keyboard shortcuts
  * No leg starts the desk app, reads the registry or reaches the network. The values are invented.
  */
 process.removeAllListeners("warning");
@@ -734,6 +734,7 @@ try {
     const flip = (row, val) => page.evaluate((r, v) => { const b = document.querySelector('#setBody [data-row="' + r + '"] .set-seg button[data-val="' + v + '"]'); if (b) b.click(); return !!b; }, row, val);
     const lede = () => page.evaluate(() => (document.querySelector("#setBody p.lede") || {}).textContent || "");
     const state = () => page.evaluate(() => (document.querySelector("#setBody .ai-state") || {}).textContent || "");
+    const note = () => page.evaluate(() => (document.querySelector("#setBody #setSuggestNote") || {}).textContent || "");
     await closeTab(); await page.evaluate(() => openSettings("ai")); await sleep(150);
     const both = await lede();
     if (!/ranks the search and the suggestions/.test(both) || both.indexOf("api.openai.com") < 0) problems.push("both on: " + JSON.stringify(both));
@@ -745,13 +746,18 @@ try {
     const neither = await lede();
     if (!/with both switches and Rewording off, nothing is sent to it/.test(neither)) problems.push("both off: " + JSON.stringify(neither));
     await closeTab(); await page.evaluate(() => openSettings("all")); await sleep(150);
-    const allBefore = await state();
+    const allBefore = await state(), offNote = await note();
     await flip("aisuggest", "on"); await sleep(100);
-    const allAfter = await state();
+    const allAfter = await state(), onNote = await note();
     if (allBefore !== "Ready, at api.openai.com" || allAfter !== "Ready, at api.openai.com") problems.push("the state " + JSON.stringify([allBefore, allAfter]));
+    /* The note is a sentence of the string table: with the suggestion switch off, one without {HOST}; on, one with it, filled. */
+    const kept = TABLE.filter(r => r.en.indexOf("{HOST}") < 0).map(r => r.en);
+    const sent = TABLE.filter(r => r.en.indexOf("{HOST}") >= 0).map(r => r.en.split("{HOST}").join("api.openai.com"));
+    if (!offNote || kept.indexOf(offNote) < 0) problems.push("the note with suggestions off is not a sentence without the host: " + JSON.stringify(offNote.slice(0, 80)));
+    if (!onNote || sent.indexOf(onNote) < 0 || onNote === offNote) problems.push("the note with suggestions on does not name the host: " + JSON.stringify(onNote.slice(0, 80)));
     await page.evaluate(() => { localStorage.removeItem("eAiOff"); localStorage.removeItem("eSearchAiOff"); });
     check(!problems.length, "db6 while the organisation's model ranks, the AI section's lede says what is sent by the two switches and follows a switch "
-      + "moved on the open page: " + (problems.join("; ") || "three ledes"));
+      + "moved on the open page, and the note on the selected text follows the suggestion switch: " + (problems.join("; ") || "three ledes, two notes"));
   }
 
   /* db6q: the note on the text selected for Quick replies stands on the model row of the AI section, where the hotkey is
