@@ -2850,6 +2850,8 @@ function createChannel(opts) {
         if (session && session.by === "invite" && why.reason === "not-enrolled" && prog.replyLost(session.inv)) return { ok: true };
         /* A door request's session reads the lead's answer alone from the start: its list refused is the wait, and the request goes. */
         if (session && session.by === "invite" && why.reason === "not-enrolled" && ctx().door) return { ok: true }; /* plant:door-wait */
+        /* An unenrolled invitation session also reads its answer alone from the start, so a refused list lets the join request go. */
+        if (session && session.by === "invite" && why.reason === "not-enrolled" && !ctx().door) return { ok: true }; /* plant:invite-wait */
         return why;
       }
       told(r.lapse); /* plant:lapse-since-told */

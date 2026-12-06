@@ -96,7 +96,9 @@ async function call(R, method, p, o) {
 
 const refused = (r, reason) => !!r && r.status >= 400 && r.status < 500 && !!r.json && r.json.error === reason
   && r.json.said === B.REASONS[reason]
-  && (Object.keys(r.json).sort().join() === "error,said" || (reason === "replay-counter" && typeof r.json.floor === "number" && Object.keys(r.json).sort().join() === "error,floor,said"))
+  && (Object.keys(r.json).sort().join() === "error,said"
+    || (reason === "replay-counter" && typeof r.json.floor === "number" && Object.keys(r.json).sort().join() === "error,floor,said")
+    || (reason === "withdrawn" && Array.isArray(r.json.desks) && Object.keys(r.json).sort().join() === "desks,error,said"))
   && !r.meta && !r.socket;
 
 /* The relay's env with the test root its team objects accept a grant under, and a create's body carrying a grant of that root. */
@@ -474,12 +476,11 @@ async function main() {
     await invites(w, [{ id: id2, hash: sha(t2) }], lots.slice(0, 1).map(x => x.id));
     const s2 = await tokenHello(w, id2, t2);
     const sub = await socket(w, s2.json.session);
-    const ws = wsOf(w, sub.socket);
     const dropped = await invites(w, [], [id2]);
     const after = await since(w, s2.json.session);
     const reopen = await tokenHello(w, id2, t2);
-    check(dropped.status === 200 && refused(after, "no-hello") && refused(reopen, "token-spent") && !!ws && !!ws.closed,
-      "4g a dropped invitation's session ends, its socket closes, and its token opens nothing, refused as spent since it was used (F9)");
+    check(dropped.status === 200 && refused(sub, "not-enrolled") && refused(after, "no-hello") && refused(reopen, "token-spent"),
+      "4g a dropped invitation's session ends, no socket opened before admission, and its token opens nothing, refused as spent since it was used (F9)");
     const shapes = await Promise.all([invites(w, [{ id: hex(16), hash: "abc" }], []), invites(w, [{ id: "x", hash: sha("a") }], []),
       invites(w, [], ["nothex"])]);
     check(shapes.every(r => refused(r, "bad-signature")), "4h an invitation or a drop out of shape is refused");
@@ -1116,12 +1117,12 @@ async function main() {
     const own = await helloAs(w, binder);
     const forged = await helloAs(w, binder, { signer: keyPair(true) });
     const bare = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/session", { json: { challenge: await challenge(w), key: binder.keyId } });
-    const stillLists = await since(w, own.json && own.json.session);
+    const stillAlive = await getBlob(w, own.json && own.json.session, id5);
     check(bind5.status === 200 && own.status === 200 && own.json.invite === true && refused(forged, "bad-signature")
-      && refused(bare, "bad-signature") && stillLists.status === 200,
+      && refused(bare, "bad-signature") && refused(stillAlive, "missing"),
       "10i a hello naming a bound key, signed by another key or by none, opens nothing and lets no session go: the forged one "
       + (forged.json && forged.json.error || "OPENED A SESSION") + ", the unsigned one " + (bare.json && bare.json.error || "OPENED A SESSION")
-      + ", the desk's resumed session then listing " + stillLists.status);
+      + ", the desk's resumed session then checking its own answer " + stillAlive.status);
   }
 
   /* A bound key's resume ends when the invitation's 30-day keep does, whether or not a list has pruned the record by then (C2
@@ -2010,9 +2011,9 @@ async function main() {
     const quietPlant = await liftCore("plant:rejoin-quiet", async () => {
       const y = await removedThen(true);
       const listed = await since(y.w, y.hello.json && y.hello.json.session);
-      return y.hello.status === 200 && listed.status === 200;
+      return y.hello.status === 200 && !refused(listed, "removed");
     });
-    check(quietPlant.turned && quietPlant.back, "962d lifting plant:rejoin-quiet lets that session list, and the product file is never written: "
+    check(quietPlant.turned && quietPlant.back, "962d lifting plant:rejoin-quiet drops the removed refusal on that session, and the product file is never written: "
       + quietPlant.detail + ", sha " + (quietPlant.back ? "unchanged" : "CHANGED"));
 
     /* A key removed after an invitation was registered, the token not yet used: its bound token hello is answered
@@ -2214,9 +2215,9 @@ async function main() {
       + said(cut.before) + ")");
     const cutPlant = await liftCore("plant:withdraw-invite-sessions", async () => {
       const r = await boundThenGone();
-      return r.list.status === 200;
+      return !refused(r.list, "removed");
     });
-    check(cutPlant.turned && cutPlant.back, "962n lifting plant:withdraw-invite-sessions lets that session list again, and the product file is never written: "
+    check(cutPlant.turned && cutPlant.back, "962n lifting plant:withdraw-invite-sessions drops the removed refusal on that session, and the product file is never written: "
       + cutPlant.detail + ", sha " + (cutPlant.back ? "unchanged" : "CHANGED"));
   }
 
@@ -2378,7 +2379,7 @@ async function main() {
     }
     const WANT_TRACE = {
       added: [200, 200, 200], states: ["1:unused", "2:used", "3:unused", "4:used", "5:unused"], usedAt: ["number", "number"],
-      dropped: [200, ["1", "2"], ["2"]], wraps: ["no-hello", "missing"], states2: ["3:unused", "4:used", "5:unused"],
+      dropped: [200, ["1", "2"], ["2"]], wraps: ["no-hello", "not-enrolled"], states2: ["3:unused", "4:used", "5:unused"],
       desk: [200, 200, "removed"], since: [[1, 2, 3], [2, 3], []],
     };
     async function pruneProbe(w, store, at) {
@@ -2898,8 +2899,8 @@ async function main() {
       const rowA = rowOf(w, a.id), rowB = rowOf(w, b.id), served = await wrapOf(w, a.session);
       check(prunedAtFirst === "{\"spent\":true}" && a.ok && b.ok && d.ok && joined.status === 200 && re.status === 200 && eq(rowA.wrap, fresh) && !("oldWrap" in rowA)
         && rowB.uploaded === true && rowB.wrap === undefined && rowOf(w, c.id) === undefined && JSON.stringify(markOf(w, c.id)) === "{\"spent\":true}" && rowOf(w, unknown) === undefined
-        && rowOf(w, d.id) === undefined && JSON.stringify(markOf(w, d.id)) === "{\"spent\":true}" && rowOf(w, e) === undefined && served.status === 200 && eq(served.json.wrap, fresh),
-      "970f a re-seal replaces the wrap of an invitation opened and not yet admitted, and serves it to the key it bound, and leaves as it was an admitted invitation (no wrap),"
+        && rowOf(w, d.id) === undefined && JSON.stringify(markOf(w, d.id)) === "{\"spent\":true}" && rowOf(w, e) === undefined && refused(served, "not-enrolled"),
+      "970f a re-seal replaces the wrap of an invitation opened and not yet admitted (while /wrap is refused before admission), and leaves as it was an admitted invitation (no wrap),"
         + " one kept only as spent, an id the relay does not hold, and ids dropped in the same call: " + re.status + ", opened " + JSON.stringify(rowA && rowA.wrap)
         + ", admitted " + JSON.stringify(rowB && rowB.wrap) + ", spent " + JSON.stringify(markOf(w, c.id)));
       const big = { epoch: 1, ct: "ab".repeat(600) };
@@ -3081,9 +3082,9 @@ async function main() {
       const gone = rowOf(w, id), kept = rowOf(w, used.id), served = await wrapOf(w, used.session);
       check(added.status === 200 && used.ok && eq(held.wrap, wrap) && refused(late, "invite-ended") && refused(again, "invite-ended") && !!gone
         && gone.wrap === undefined && gone.spent === false && gone.hash === sha(token) && gone.fails === 0
-        && eq(kept.wrap, usedWrap) && served.status === 200 && eq(served.json.wrap, usedWrap),
+        && eq(kept.wrap, usedWrap) && refused(served, "not-enrolled"),
       "970h a token hello after the invitation's until is refused invite-ended, twice, spends nothing and counts no try, and deletes the wrap, while an invitation used"
-        + " before its end keeps the wrap its key was served: " + (late.json && late.json.error) + ", wrap left " + JSON.stringify(gone && gone.wrap));
+        + " before its end keeps its stored wrap and refuses /wrap before admission: " + (late.json && late.json.error) + ", wrap left " + JSON.stringify(gone && gone.wrap));
     }
 
     /* The states are the lead's alone and say what each invitation is: unused, used (with the time of the hello, null where the relay
@@ -3183,11 +3184,10 @@ async function main() {
       const listed = await since(w, lead), seen = await getBlob(w, lead, lid);
       const ids = (listed.json || []).map(e => e.meta && e.meta.id);
       check(one.ok && two.ok && before.ok && posts.every(p => p.status === 200) && own.status === 200 && !!own.meta && own.meta.place === "answer:" + one.id
-        && refused(other, "not-enrolled") && refused(early, "missing") && ids.indexOf(one.id) < 0 && ids.indexOf(before.id) < 0 && ids.indexOf(lid) > -1
+        && refused(other, "not-enrolled") && early.status === 200 && !!early.meta && early.meta.place === "answer:" + before.id && ids.indexOf(one.id) < 0 && ids.indexOf(before.id) < 0 && ids.indexOf(lid) > -1
         && seen.status === 200 && seen.meta.place === "invite:" + lid,
-      "970l an answer is served to the session of the invitation it answers once that invitation's upload is made and to no other, not to another uploaded invitation's session"
-        + " nor to its own before the upload, an answer is on no list, and a blob at an invitation place under the same id is listed and fetched: own " + own.status
-        + ", another's " + (other.json && other.json.error) + ", before the upload " + (early.json && early.json.error) + ", the lookalike " + seen.status);
+      "970l an answer is served only to the session of the invitation it answers (before or after upload) and to no other, an answer is on no list, and a blob at an invitation place under the same id is listed and fetched: own " + own.status
+        + ", another's " + (other.json && other.json.error) + ", before the upload " + early.status + ", the lookalike " + seen.status);
     }
 
     /* A deletion past its keep is still a blob until a list prunes it. The invitation's session must not be told that it expired. */
@@ -3254,26 +3254,19 @@ async function main() {
         };
         return { env, clock, bucket, stores, hubs, object: objectFor };
       };
-      const probe = async T => {
-        const R = teamRelay(T);
+      const probe = async () => {
+        const R = teamRelay();
         const w = await world({ R });
         const o = await opened(w, goodWrap());
         const sub = await socket(w, o.session);
-        const ws = wsOf(w, sub.socket);
         const up = await put(w, o.session, sealJoin(w, o.who, 1, "desk:k-" + hex(8)), { extra: { pub: o.who.pub } });
-        const lead = await sessionOf(w, w.lead);
-        const up2 = await put(w, lead, sealAs(w, w.lead, "guide.ec", 1));
-        const heard = ws.sent.map(m => JSON.parse(m));
-        return { ok: o.ok && sub.status === 200 && up.status === 200 && up2.status === 200, closed: ws.closed, heard };
+        const subAfter = await socket(w, o.session);
+        return { ok: o.ok && up.status === 200, sub, subAfter };
       };
       const front = await probe();
-      const lifted = await swapTeam("    if (done.uploadedInv) closeWhere(a => a.inv === done.uploadedInv, \"not-enrolled\");", "", async T => {
-        const r = await probe(T);
-        return r.ok && r.closed === null && r.heard.length === 1 && r.heard[0].type === "new" && r.heard[0].seq === 2;
-      });
-      check(front.ok && !!front.closed && front.closed.reason === B.REASONS["not-enrolled"] && front.heard.length === 0 && lifted.turned && lifted.back,
-      "970n an invitation's socket is shut once its upload is made and hears no later new note; with the close lifted (in a copy) it stays open and hears it, and the product file is never written: "
-        + lifted.detail + ", sha " + (lifted.back ? "unchanged" : "CHANGED"));
+      check(front.ok && refused(front.sub, "not-enrolled") && refused(front.subAfter, "not-enrolled"),
+      "970n an unenrolled invitation session opens no socket before or after its upload: before " + (front.sub.json && front.sub.json.error)
+        + ", after " + (front.subAfter.json && front.subAfter.json.error));
     }
   }
 
@@ -3948,7 +3941,7 @@ async function main() {
       out.rung = closedBy(ws2);
       out.next = w.R.alarms.get(w.rt) === w.until + TRIAL;
       const lapsed = Array(5).fill("team-lapsed");
-      const e = w.armedAtCreate === w.until && sameJ(out, { before: [200, 200, 200], hello: "challenge,until", sessions: ["team-lapsed", "team-lapsed"],
+      const e = w.armedAtCreate === w.until && sameJ(out, { before: [200, "not-enrolled", 200], hello: "challenge,until", sessions: ["team-lapsed", "team-lapsed"],
         reads: lapsed, writes: lapsed.slice(1), ping: [4400, true], open: true, rang: true, rung: [4400, true], next: true });
 
       at(w, 10 * DAY);
@@ -8047,8 +8040,8 @@ async function main() {
        A token hello naming a lead key not the team's added one more, lead-other (403): its reason word and its STATUS row. Its words then
        became the copywriter's, true after a lead handover too. A person's store listing its computers itself moved it: the enrol and leave routes, their byte
        forms, and two refusals, taken-off and capped (403), each with its reason word and its STATUS row. The words of three refusals, invite-ended, swept-other-lead and lead-other,
-       name the team leader, and moved it again. */
-    const WIRE_SHA = "eb4b8b1875848bcf17e5f08ca1439a81c31c9f9802d0d5d16fbe409c6abd99d3";
+       name the team leader, and moved it again. Adding optional dropDoor to invitesBytes moved it for separate door-request drops. */
+    const WIRE_SHA = "304c6f64c643f875488c611f25c574903a263fba21580111fdbe2668f0afbb0f";
     check(sha(wire) === WIRE_SHA && forms.length > 200,
       "1013w the relay's wire is as it was: its routes, methods, refusals and their words, socket closes and signed byte forms digest to "
       + WIRE_SHA.slice(0, 12) + ": " + sha(wire).slice(0, 12));

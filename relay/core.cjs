@@ -139,9 +139,13 @@ const create2Bytes = (rt, keyId, t, grant) => Buffer.from("etiuda-relay-create-2
 /* `from` left out when the caller does not pass it, so a list signed without the team file it was read from still matches. */
 const devicesBytes = (rt, rev, t, keys, from) => Buffer.from("etiuda-relay-devices\n" + rt + "\n" + rev + "\n" + t + "\n" + canon(keys)
   + (from === undefined ? "" : "\n" + canon({ from })), "utf8");
-/* `wraps` left out when the caller does not pass it, so a slice 1 signature over add and drop still matches. */
-const invitesBytes = (rt, t, add, drop, wraps) => Buffer.from("etiuda-relay-invites\n" + rt + "\n" + t + "\n"
-  + canon(wraps === undefined ? { add, drop } : { add, drop, wraps }), "utf8");
+/* `wraps` and `dropDoor` left out when the caller does not pass them, so earlier signatures still match. */
+function invitesBytes(rt, t, add, drop, wraps, dropDoor) {
+  const o = { add, drop };
+  if (wraps !== undefined) o.wraps = wraps;
+  if (dropDoor !== undefined) o.dropDoor = dropDoor;
+  return Buffer.from("etiuda-relay-invites\n" + rt + "\n" + t + "\n" + canon(o), "utf8");
+}
 /* A store's list is also signed by one of the person's computers holding a current store certificate, over the same list and its
    `from` under a line of its own, `from` left out as devicesBytes leaves it, since S alone, which the folder holds, signs the rest. */
 const storeDevicesBytes = (rt, rev, t, keys, from) => Buffer.from("etiuda-relay-store-devices\n" + rt + "\n" + rev + "\n" + t + "\n" + canon(keys)
@@ -1183,8 +1187,15 @@ function createCore(deps) {
     let removing = false;
     removing = onlyRemoves(b.keys); /* plant:lapse-withdraw */
     if (lapsedDevices && !removing) return lapsedDevices; /* plant:lapse-devices */
-    /* A key not enrolled yet whose invitation's desk withdrew its request is not let in, and nothing in the set changes. */
-    for (const id of next.keys()) if (!store.get("dev:" + id) && withdrawnBy(id)) return no("withdrawn"); /* plant:e4-devices */
+    /* A key not enrolled yet whose invitation's desk withdrew its request is not let in, and nothing in the set changes.
+       Name the withdrawn desk ids so the caller can strip them and retry without blocking removals. */
+    const blockedDesks = [];
+    for (const [id, v] of next) if (!store.get("dev:" + id) && withdrawnBy(id) && blockedDesks.indexOf(v.desk) < 0) blockedDesks.push(v.desk);
+    if (blockedDesks.length) {
+      let named = [];
+      named = blockedDesks; /* plant:e4-withdrawn-desks */
+      return Object.assign(no("withdrawn"), named.length ? { desks: named } : {}); /* plant:e4-devices */
+    }
     const withdrawn = store.list("dev:").map(([k]) => k.slice(4)).filter(id => !next.has(id));
     store.atomic(() => {
       const ord = (store.get("ord") || 0) + 1;
@@ -1369,11 +1380,11 @@ function createCore(deps) {
     return keys.every(k => !!k && typeof k === "object" && held.has(k.id) && held.get(k.id).pub === k.pub && held.get(k.id).desk === k.desk); /* plant:withdraw-same */
   }
 
-  /* A call that drops at least one invitation the relay holds, adds none and replaces no wrap. */
-  function onlyDrops(add, drop, wraps) {
+  /* A call that drops at least one invitation or door request the relay holds, adds none and replaces no wrap. */
+  function onlyDrops(add, drop, wraps, dropDoor) {
     if (add.length !== 0 || wraps.length !== 0) return false;
-    const held = new Set(store.list("inv:").map(([k]) => k.slice(4)));
-    return drop.some(id => held.has(id));
+    const held = new Map(store.list("inv:").map(([k, v]) => [k.slice(4), v]));
+    return drop.some(id => held.has(id)) || (dropDoor || []).some(id => { const v = held.get(id); return !!v && v.door === true; });
   }
 
 /* A wrap is {epoch, ct}. The relay keeps at most 1 KiB of its canonical JSON and cannot open it, so anything else on the
@@ -1404,10 +1415,12 @@ function createCore(deps) {
     const b = bodyOf(body);
     if (!Array.isArray(b.add) || !Array.isArray(b.drop) || !Number.isSafeInteger(b.t)) return no("bad-signature");
     if (b.wraps !== undefined && !Array.isArray(b.wraps)) return no("bad-signature");
-    const wrapRows = b.wraps || [];
+    if (b.dropDoor !== undefined && !Array.isArray(b.dropDoor)) return no("bad-signature");
+    const wrapRows = b.wraps || [], dropDoorRows = b.dropDoor || [];
     const shaped = b.add.every(a => plain(a) && only(a, ["id", "hash", "until", "wrap"]) && is(HEX32, a.id) && is(HEX64, a.hash)
       && (a.until === undefined || Number.isSafeInteger(a.until)))
       && b.drop.every(d => is(HEX32, d))
+      && dropDoorRows.every(d => is(HEX32, d))
       && wrapRows.every(w => plain(w) && only(w, ["id", "wrap"]) && is(HEX32, w.id));
     if (!shaped) return no("bad-signature"); /* plant:invites-shape */
     if (!fresh(b.t)) return no("nonce-stale"); /* plant:invites-fresh */
@@ -1429,7 +1442,9 @@ function createCore(deps) {
     }
     let covered = undefined;
     covered = b.wraps; /* plant:S3-wrap-signed */
-    const bytes = invitesBytes(rt, b.t, b.add, b.drop, covered);
+    let coveredDoor = undefined;
+    coveredDoor = b.dropDoor; /* plant:door-drop-signed */
+    const bytes = invitesBytes(rt, b.t, b.add, b.drop, covered, coveredDoor);
     if (!verified(team.lead.pub, bytes, b.sig)) return no("bad-signature"); /* plant:invites-sig */ /* plant:invites-unsigned */
     const seen = "seen:" + sha256(bytes);
     if (store.get(seen) !== undefined) return no("replay-counter"); /* plant:invites-replay */
@@ -1437,13 +1452,21 @@ function createCore(deps) {
        The lapse is asked after the signature, as on the devices route. */
     const lapsedInvites = lapseGate(true);
     let dropping = false;
-    dropping = onlyDrops(b.add, b.drop, wrapRows); /* plant:lapse-drop-invites */
+    dropping = onlyDrops(b.add, b.drop, wrapRows, dropDoorRows); /* plant:lapse-drop-invites */
     if (lapsedInvites && !dropping) return lapsedInvites; /* plant:lapse-invites */
     const drop = new Set(b.drop);
     const held = new Map(store.list("inv:").map(([k, v]) => [k.slice(4), v]));
+    const doorDrops = new Set();
+    for (const id of dropDoorRows) {
+      const was = held.get(id);
+      let allow = true;
+      allow = !!(was && was.door === true); /* plant:door-drop-only-door */
+      if (allow) doorDrops.add(id);
+    }
+    const droppedIds = new Set([...drop, ...doorDrops]);
     const revived = new Set(prepared.filter(a => store.get("sp:" + a.id)).map(a => a.id));
     const added = new Map(prepared.filter(a => !held.has(a.id) && !drop.has(a.id) && !revived.has(a.id)).map(a => [a.id, a]));
-    const live = [...held].filter(([id, v]) => !v.spent && !drop.has(id)).length + added.size;
+    const live = [...held].filter(([id, v]) => !v.spent && !droppedIds.has(id)).length + added.size;
     if (live > INVITES_MAX) return no("team-size"); /* plant:invites-cap */
     const now = clock();
     const used = [];
@@ -1452,7 +1475,7 @@ function createCore(deps) {
       if (added.size) store.put("ord", ord); /* plant:order-invite */
       for (const [k, until] of store.list("seen:")) if (until < now) store.del(k);
       store.put(seen, b.t + CALL_SKEW_MS);
-      for (const id of drop) {
+      for (const id of droppedIds) {
         const was = held.get(id);
         store.del("inv:" + id);
         let nameUsed = false;
@@ -1466,7 +1489,7 @@ function createCore(deps) {
         if (was && was.spent && !doorDrop) store.put("sp:" + id, SPENT); /* plant:spent-drop */
         for (const [t] of store.list("tf:" + id + ":")) store.del(t);
       }
-      for (const [k, s] of store.list("ses:")) if (s.inv && drop.has(s.inv)) store.del(k); /* plant:drop-sessions */
+      for (const [k, s] of store.list("ses:")) if (s.inv && droppedIds.has(s.inv)) store.del(k); /* plant:drop-sessions */
       for (const [id, row] of added) {
         const rec = { hash: row.hash, fails: 0, spent: false, uploaded: false, at: now, ord };
         if (row.until !== undefined) rec.until = row.until;
@@ -1474,7 +1497,7 @@ function createCore(deps) {
         store.put("inv:" + id, rec);
       }
       for (const entry of replacing) {
-        if (drop.has(entry.id)) continue;
+        if (droppedIds.has(entry.id)) continue;
         const cur = store.get("inv:" + entry.id);
         /* Opened, so spent, and not yet admitted: the new wrap replaces the old. An admitted invitation, or one kept only as spent, is left. */
         if (!cur || cur.uploaded || !cur.hash) continue;
@@ -1487,7 +1510,7 @@ function createCore(deps) {
         store.put("inv:" + entry.id, next);
       }
     });
-    return { ok: true, dropped: [...drop], used };
+    return { ok: true, dropped: [...droppedIds], used };
   }
 
   /* 32 bytes, hex. A team from before this secret was kept is given one the first time it is asked. */
@@ -1568,9 +1591,9 @@ function createCore(deps) {
     return true;
   }
   /* An invitation's rows by its id; a key's by the key, on a row that names no invitation. */
-  function challengeShare(inv, key) {
+  function challengeShare(inv, key, issuedOnly) {
     let n = 0;
-    for (const [, row] of store.list("chu:")) if (row && (inv ? row.inv === inv : !row.inv && row.key === key)) n++;
+    for (const [, row] of store.list("chu:")) if (row && (inv ? row.inv === inv && (!issuedOnly || row.issued === true) : !row.inv && row.key === key)) n++;
     return n;
   }
   function spendChallenge(nonce, inv) {
@@ -1904,10 +1927,12 @@ function createCore(deps) {
     if (!roomForChallenge(now)) return no("rate");
     let keyShare = false;
     keyShare = !who.inv && challengeShare(null, who.key) >= CHALLENGE_SHARE; /* plant:challenge-key-share */
-    if (keyShare) return no("rate");
+    let invShare = false;
+    invShare = !!who.inv && challengeShare(who.inv, null, true) >= CHALLENGE_SHARE; /* plant:challenge-inv-share */
+    if (keyShare || invShare) return no("rate");
     store.atomic(() => {
       also && also();
-      store.put("chu:" + nonce, who.inv ? { at: now, inv: who.inv } : { at: now, inv: null, key: who.key }); /* plant:challenge-use */
+      store.put("chu:" + nonce, who.inv ? { at: now, inv: who.inv, issued: true } : { at: now, inv: null, key: who.key }); /* plant:challenge-use */
       let held = store.list("ses:").filter(([k, s]) => (s.until < now ? (store.del(k), false) : true)).sort((a, b) => a[1].until - b[1].until);
       const holds = s => (who.inv ? s.inv === who.inv : !s.inv && s.key === who.key);
       let mine = [];
@@ -1948,7 +1973,7 @@ function createCore(deps) {
     return registeredAfter(inv, gone);
   }
 
-  /* The wrap, and only to the session whose hello bound the invitation's key. Gone once the upload or a drop deletes it. */
+  /* The wrap, and only to an enrolled session whose hello bound the invitation's key. Gone once the upload or a drop deletes it. */
   function wrapFor(token) {
     const s = sessionOf(token);
     if (!s.ok) return s;
@@ -1961,6 +1986,7 @@ function createCore(deps) {
       return no("missing");
     }
     if (!s.inv || !s.bound) return no("not-enrolled");
+    if (answerOnly(s)) return no("not-enrolled"); /* plant:wrap-enrolled */
     const inv = store.get("inv:" + s.inv);
     if (!inv || inv.key !== s.bound) return no("not-enrolled");
     if (!inv.wrap) return no("missing");
@@ -2066,18 +2092,19 @@ function createCore(deps) {
     return out;
   }
 
-  /* An uploaded invitation's session, while its key is not enrolled, fetches only its answer. Lifting the plant opens the team. */
+  /* Every unenrolled invitation session reads only its own answer, before and after its upload, and after a refusal or withdrawal. */
   function answerOnly(s) {
     let gate = false;
     gate = true; /* plant:S3-read-on */
     if (!gate || !s || !s.inv) return false;
+    if (s.bound && store.get("dev:" + s.bound)) return false;
     const inv = store.get("inv:" + s.inv);
-    if (!inv) return false;
-    /* A door request's session reads the answer alone before its upload too: its desk holds no invitation key to read with. */
+    if (!inv) return true;
+    let inviteOnly = false;
+    inviteOnly = inv.door !== true; /* plant:invite-answer-only */
     let doorOnly = false;
     doorOnly = inv.door === true; /* plant:door-answer-only */
-    if (!inv.uploaded && !doorOnly) return false;
-    if (s.bound && store.get("dev:" + s.bound)) return false;
+    if (!inv.uploaded && !inviteOnly && !doorOnly) return false;
     return true;
   }
 
@@ -2348,6 +2375,7 @@ function createCore(deps) {
        door request is sealed to the lead's box under no team key, and its desk cannot list the team, so it goes at any epoch from 1. */
     let floorEpoch = a.team.epoch;
     floorEpoch = a.withdraw || a.door ? 1 : a.team.epoch; /* plant:g2-withdraw-epoch */
+    if (a.invite && !a.withdraw && !a.door) floorEpoch = 1; /* plant:invite-epoch */
     if (m.epoch < floorEpoch) return no("epoch"); /* plant:put-epoch */
     /* Above the epoch the lead's uploads have raised, only the lead. A desk at an epoch the team has not reached is
        refused. Before any lead upload the team is at epoch 1, which is where a team's files begin (F7). */
@@ -2630,12 +2658,20 @@ function createCore(deps) {
     return gone !== null && (lapse === null || gone < lapse) ? gone : lapse;
   }
   /* A desk taken off a team is forgotten GONE_KEEP_MS after its removal (its gone: row deleted), unless an invitation registered
-     before that removal is still open, unspent and not ended, which the row keeps from letting that desk back in. */
+     before that removal is still open, unspent and not ended, or the standing door holds licence refs, which the row keeps from
+     letting that desk back in. */
   function openBefore(g, now) {
     return store.list("inv:").some(([, v]) => !!v && !v.spent && !(v.until != null && now > v.until) && !registeredAfter(v, g)); /* plant:gone-open-invite */
   }
+  function doorOpen() {
+    const held = store.get("door");
+    return plain(held) && Array.isArray(held.refs) && held.refs.length > 0;
+  }
   function forgetGone() {
     const now = clock(), due = [];
+    let doorHolds = false;
+    doorHolds = doorOpen(); /* plant:gone-door-open */
+    if (doorHolds) return 0;
     for (const [k, g] of store.list("gone:")) {
       const at = g && Number.isSafeInteger(g.at) ? g.at : 0;
       if (now - at >= GONE_KEEP_MS && !openBefore(g, now)) due.push(k); /* plant:gone-keep */

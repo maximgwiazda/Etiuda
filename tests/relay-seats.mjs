@@ -1235,15 +1235,18 @@ async function main() {
     const w = await team({ seats: true }), j = joiner(w, "j"), inv = await inviteOn(w), early = certFor(j.pub, w.licence, T0, DAY);
     const s = await helloWith(w, j, { invite: inv.token, inv: inv.inv, seat: early });
     const before = await listWith(w, s), token = opened(s) ? s.json.session : "";
+    const ownBefore = await call(w.R, "GET", "/relay/v1/t/" + w.rt + "/b/" + inv.inv, { token });
     const up = await W.fetch(new Request("https://relay.test/relay/v1/t/" + w.rt + "/socket", { method: "GET", headers: { authorization: "Bearer " + token, upgrade: "websocket" } }), w.R.env);
-    const sockId = up.headers.get("x-stand-in-socket");
+    /* Simulate a socket held from before the relay upgrade so the renewal's close of freed invitation sockets is still proved. */
+    const held = w.R.hubs.get(w.rt).accept({ ses: sha(token), key: null, inv: inv.inv });
+    const sockId = held.headers.get("x-stand-in-socket");
     const ws = [...w.R.hubs.values()].map(h => h.open.find(x => x.id === sockId)).find(Boolean) || null;
     w.R.clock.now = T0 + 5 * MIN;
     const named = await renew(w, freeGrant(w, j.pub, w.R.clock.now));
     const after = await listWith(w, s);
     const shut = !!ws && !!ws.closed && ws.closed.code === 4401;
-    const ok = opened(s) && before.status === 200 && named.status === 200 && after.status === 401 && !!after.json && after.json.error === "no-hello" && shut;
-    return { ok, detail: brief({ token: said(s), listedBefore: said(before), named: said(named), listedAfter: said(after), socket: ws ? ws.closed : "none" }) };
+    const ok = opened(s) && refused(before, "not-enrolled") && ownBefore.status === 404 && up.status === 403 && named.status === 200 && after.status === 401 && !!after.json && after.json.error === "no-hello" && shut;
+    return { ok, detail: brief({ token: said(s), listedBefore: said(before), ownBefore: said(ownBefore), sock: up.status, named: said(named), listedAfter: said(after), socket: ws ? ws.closed : "none" }) };
   }
   async function freedSinceInviteScene() {
     const w = await team({ seats: true }), j = joiner(w, "j"), inv = await inviteOn(w);
@@ -1253,10 +1256,11 @@ async function main() {
     const late = certFor(j.pub, w.licence, w.R.clock.now, DAY);
     const hello = await helloWith(w, j, { invite: inv.token, inv: inv.inv, seat: late });
     const list = await listWith(w, hello);
+    const own = await call(w.R, "GET", "/relay/v1/t/" + w.rt + "/b/" + inv.inv, { token: opened(hello) ? hello.json.session : "" });
     w.R.clock.now += 40 * MIN;
     const resume = await helloWith(w, j, { seat: late });
-    const ok = named.status === 200 && opened(hello) && list.status === 200 && opened(resume);
-    return { ok, detail: brief({ named: said(named), tokenHello: said(hello), listed: said(list), resume: said(resume) }) };
+    const ok = named.status === 200 && opened(hello) && refused(list, "not-enrolled") && own.status === 404 && opened(resume);
+    return { ok, detail: brief({ named: said(named), tokenHello: said(hello), listed: said(list), own: said(own), resume: said(resume) }) };
   }
   async function freedDoorScene() {
     const w = await team({ seats: true }), j = joiner(w, "j"), inv = await inviteOn(w), early = certFor(j.pub, w.licence, T0, DAY);
@@ -2279,7 +2283,7 @@ async function main() {
         row.againUp = invRow(w, j.id).uploaded === true;
         row.again = again;
         row.toldAfter = j.c.told.slice();
-        row.ok = row.ok && row.againUp && !again.some(l => /^GET since 403/.test(l)) && /^POST hello 200$/.test(again[0] || "") && row.toldAfter.join() === "refused,open";
+        row.ok = row.ok && row.againUp && !again.some(l => /^GET since 403:seat-lapsed/.test(l)) && /^POST hello 200$/.test(again[0] || "") && row.toldAfter.join() === "refused,open";
       }
       await j.c.ch.stop();
       rows[kind] = row;
