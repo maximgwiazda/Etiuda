@@ -58,7 +58,7 @@ let lang="en";
    the browser; staying put MID-SESSION is what matters. Catalog & data starts open - all-shut
    showed four closed headings and no answer to what brings most people here, and it is the
    only section that fits on screen whole. Mutated in place, so it needs no setter. */
-const mgOpen=new Set(["data"]);
+const mgOpen=new Set(["all"]);
 
 /* The container tally per category, rebuilt by recountMacros() from `cards`. Here rather than
    beside the memos it is rebuilt with: five surfaces ask it whether a category still holds

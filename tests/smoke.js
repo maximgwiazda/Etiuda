@@ -1703,7 +1703,7 @@ const t0 = Date.now();
   const shownPage = () => p.evaluate(() => { const d = [...document.querySelectorAll("#screenHost details[data-mg]")].filter(x => !x.hidden);
     return d.length === 1 ? { key: d[0].getAttribute("data-mg"), open: d[0].open } : { key: null, n: d.length }; });
   const mgKey = await p.evaluate(async () => { const ds = [...document.querySelectorAll("#screenHost details[data-mg]")];
-    const d = ds.find(x => x.hidden); if (!d) return { n: ds.length, key: null };
+    const d = ds.find(x => x.hidden) || ds.find(x => x.getAttribute("data-mg") === "catmac") || ds[0]; if (!d) return { n: ds.length, key: null };
     const key = d.getAttribute("data-mg");
     document.querySelector('#screenHost .sx-sec[data-lm="' + key + '"]').click(); await __smokeSettle(10000, "i32 document.querySelector('#screenHost .sx-sec[data-lm='' +...");
     const now = document.querySelector('#screenHost details[data-mg="' + key + '"]');

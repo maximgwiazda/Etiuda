@@ -7,8 +7,7 @@
  *   s1 at 546, 900, 1280, 2000 and 2560, on the one page and on Appearance and General
  *      opened alone: no horizontal scrollbar, and no row reaches past its column
  *   s2 the one page shows every section heading, in 3 columns at 2000, 2 at 1280 and 1 at 900,
- *      with the keyboard shortcuts alone in their column at 2000 and 1280; the rail's chosen
- *      row is All settings and no section row is chosen
+ *      flowing row by row from left to right; the rail's chosen row is All settings and no section row is chosen
  *   s3 on the one page every row is as wide as its column, within 2 px
  *   s4 Appearance opened alone keeps its rows on the left, between 440 px and half the page,
  *      with As the desk will look on the right; Notifications' rows sit side by side at 2000
@@ -16,7 +15,7 @@
  *      Columns, and it takes no click and no Tab stop
  *   s6 a section heading opens that section; the crumb (All settings, absent on the one page) and All settings return; Escape returns
  *   s9 from 1100 to 2560 px no row's words run under its control, on the one page and three sections opened alone
- *   s10 at 1280 every section but the shortcuts stands in the first column, one under another
+ *   s10 categories on the one page flow row by row from left to right at every column count (1, 2, 3 and 4 columns)
  *   s7 a search on the one page leaves only the matching rows, each under its heading
  *   s8 openSettings("general") opens General alone, and the agent's name is in Account, not General; openSettings() opens the one page
  *   s11 in Polish, 546 to 2560 px: a row's words keep 260 px beside their control or the control stands under them at
@@ -28,6 +27,7 @@
  *       right, its middle and its icon's within 1.5 px of the middle of the words' first line, its right edge at the row's right padding;
  *       at 546 px in Polish the same choices still stand under their words
  *   s13p lifting plant:settings-row-top in a scratch copy turns s13 red (skipped under ETIUDA_PLANTS=off)
+ *   s14 Keyboard shortcuts form columns as the width allows (2 at 1024 and 1280, 3 at 1600) and Quick replies matches their row width
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -41,7 +41,7 @@ const puppeteer = require("puppeteer-core");
 const PRIO = E.belowNormal();
 console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " + PRIO.priority) + " priority");
 
-const EXPECTED = 14;
+const EXPECTED = 15;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 let fails = 0, checks = 0, skipped = 0;
 const check = (ok, what, detail) => {
@@ -98,6 +98,7 @@ async function readPage(page) {
     const heads = box ? [...box.querySelectorAll("h3")].map(h => ({
       name: h.textContent.trim(),
       left: h.parentElement.getBoundingClientRect().left,
+      top: h.parentElement.getBoundingClientRect().top,
       width: h.parentElement.getBoundingClientRect().width,
     })).filter(h => h.name && h.name === h.name.replace(/\s+/g, " ")) : [];
     const sectionNames = ["Account", "General", "Appearance", "Layout", "Keyboard shortcuts", "Notifications",
@@ -182,18 +183,20 @@ try {
     const st = await readPage(page);
     const edges = edgesOf(st.blocks);
     const want = w === 2000 ? 3 : w === 1280 ? 2 : 1;
-    const keys = st.blocks.filter(b => b.name === "Keyboard shortcuts");
-    const keysLeft = keys.length ? Math.round(keys[0].left / 4) * 4 : null;
-    const sharing = keysLeft == null ? [] : st.blocks.filter(b => Math.round(b.left / 4) * 4 === keysLeft).map(b => b.name);
+    const rowOrderOk = edges.length === want && st.blocks.every((b, idx) => {
+      const col = edges.findIndex(e => Math.abs(Math.round(b.left / 4) * 4 - e) <= 4);
+      const wantCol = idx % want;
+      const prevInCol = idx >= want ? st.blocks[idx - want] : null;
+      return col === wantCol && (!prevInCol || b.top > prevInCol.top);
+    });
     const railSections = st.rail.filter(n => n !== "All settings");
     const shown = st.blocks.map(b => b.name);
     const every = railSections.length > 0 && railSections.every(n => shown.indexOf(n) >= 0) && shown.length === railSections.length;
     const chosenOk = st.chosen.length === 1 && st.chosen[0] === "All settings";
-    const alone = want === 1 || sharing.length === 1;
-    s2.push({ w, edges: edges.length, want, alone, sharing, chosenOk, chosen: st.chosen, every, h2: st.h2 });
+    s2.push({ w, edges: edges.length, want, rowOrderOk, chosenOk, chosen: st.chosen, every, h2: st.h2 });
   }
-  check(s2.every(r => r.edges === r.want && r.alone && r.chosenOk && r.every && r.h2 === "Settings"),
-    "s2 opening Settings shows every section heading, 3 columns at 2000, 2 at 1280 and 1 at 900, shortcuts alone in their column at 2000 and 1280, and All settings is the only chosen row", s2);
+  check(s2.every(r => r.edges === r.want && r.rowOrderOk && r.chosenOk && r.every && r.h2 === "Settings"),
+    "s2 opening Settings shows every section heading, 3 columns at 2000, 2 at 1280 and 1 at 900, flowing row by row left to right, and All settings is the only chosen row", s2);
 
   /* s3. Row width against its column, on the one page at 2000. */
   await page.setViewport({ width: 2000, height: 900, deviceScaleFactor: 1 });
@@ -410,8 +413,8 @@ try {
     { open: s6open, crumb: s6crumb, all: s6all, esc: { h2: s6esc.h2, chosen: s6esc.chosen } });
   /* s9 (Claudius kappa, the designer 05:19): "A row's words wrap before its control, never under it, at every column
      width." Every line of a row's words ends left of its control wherever the two share a band, on the one page and
-     on Appearance, Layout and General opened alone. s10: at two columns the first column's sections stand one under
-     another, with no gap left for the shortcuts' height. */
+     on Appearance, Layout and General opened alone. s10: categories flow row by row, left to right, across however
+     many columns the width allows (3 columns: Account, General, Appearance on row 1, Layout under Account). */
   const s9bad = [];
   for (const sec of ["", "appearance", "layout", "general"]) {
     for (const w of [1100, 1280, 1440, 1700, 2000, 2560]) {
@@ -432,18 +435,32 @@ try {
     }
   }
   check(!s9bad.length, "s9 on the one page and on Appearance, Layout and General opened alone, from 1100 to 2560 px, no row's words run under its control", s9bad.slice(0, 4));
-  await page.setViewport({ width: 1280, height: 900, deviceScaleFactor: 1 });
-  await page.evaluate(() => openSettings());
-  await sleep(80);
-  const s10 = await page.evaluate(() => {
-    const blocks = [...document.querySelectorAll("#setBody .sx-block")].filter(b => b.getAttribute("data-sec") !== "keys");
-    const left = Math.min(...blocks.map(b => b.getBoundingClientRect().left));
-    const first = blocks.filter(b => Math.abs(b.getBoundingClientRect().left - left) < 2).map(b => b.getBoundingClientRect());
-    const gaps = first.slice(1).map((r, i) => Math.round(r.top - first[i].bottom));
-    return { n: blocks.length, inFirst: first.length, gaps };
-  });
-  check(s10.n > 1 && s10.inFirst === s10.n && s10.gaps.every(g => g >= 0 && g <= 40),
-    "s10 at 1280 every section but the shortcuts stands in the first column, one under another, at most 40 px apart", s10);
+  const s10 = [];
+  for (const w of [900, 1280, 2000, 2560]) {
+    await page.setViewport({ width: w, height: 900, deviceScaleFactor: 1 });
+    await page.evaluate(() => openSettings());
+    await sleep(80);
+    const got = await page.evaluate(() => {
+      const blocks = [...document.querySelectorAll("#setBody .sx-block")].map(b => ({
+        sec: b.getAttribute("data-sec"),
+        left: Math.round(b.getBoundingClientRect().left),
+        top: Math.round(b.getBoundingClientRect().top),
+      }));
+      const cols = [...new Set(blocks.map(b => Math.round(b.left / 4) * 4))].sort((a, b) => a - b);
+      const colOf = b => cols.findIndex(c => Math.abs(Math.round(b.left / 4) * 4 - c) <= 4);
+      const row1 = blocks.slice(0, cols.length).map(b => b.sec);
+      const row1SameTop = blocks.slice(0, cols.length).every(b => Math.abs(b.top - blocks[0].top) <= 2);
+      const ordered = blocks.every((b, i) => colOf(b) === i % cols.length && (i < cols.length || b.top > blocks[i - cols.length].top));
+      return { cols: cols.length, row1, row1SameTop, ordered, underAccount: cols.length >= 2 && blocks[cols.length] ? { sec: blocks[cols.length].sec, col: colOf(blocks[cols.length]) } : null };
+    });
+    s10.push({ w, ...got });
+  }
+  const s10Ok = s10.every(r => r.ordered && r.row1SameTop)
+    && s10.find(r => r.w === 2000).cols === 3
+    && s10.find(r => r.w === 2000).row1.join(",") === "account,general,appearance"
+    && s10.find(r => r.w === 2000).underAccount && s10.find(r => r.w === 2000).underAccount.sec === "layout" && s10.find(r => r.w === 2000).underAccount.col === 0;
+  check(s10Ok,
+    "s10 categories on the one page flow row by row from left to right (Account, General, Appearance across row 1 and Layout under Account at 3 columns)", s10);
 
   /* s7. Search on the one page. */
   await page.evaluate(() => openSettings());
@@ -697,6 +714,32 @@ try {
       "s13p lifting plant:settings-row-top in a scratch copy turns s13 red",
       { hasMarker: builtHtml.indexOf(marker) >= 0, bad: planted.bad });
   }
+
+  /* s14. Keyboard shortcuts form columns as the width allows, and Quick replies lays out like every other shortcut row. */
+  await page.evaluate(() => {
+    window.E_HOST = Object.assign({}, window.E_HOST || {}, {
+      hotkeyState: () => ({ accel: "Control+Shift+Space", taken: false, def: "Control+Shift+Space" }),
+      setHotkey: () => Promise.resolve({ ok: true }),
+      pauseHotkey: () => {},
+    });
+  });
+  const s14 = [];
+  for (const [w, wantCols] of [[900, 1], [1024, 2], [1280, 2], [1600, 3], [2000, 4]]) {
+    await page.setViewport({ width: w, height: 900, deviceScaleFactor: 1 });
+    await page.evaluate(() => openSettings("keys"));
+    await sleep(80);
+    const got = await page.evaluate(() => {
+      const hk = document.getElementById("setHotkeyRow");
+      const scRows = [...document.querySelectorAll('#scListInline .sc-group:first-child .sc-row')];
+      const scCols = new Set(scRows.map(r => Math.round(r.getBoundingClientRect().left / 4) * 4)).size;
+      const hkW = hk ? Math.round(hk.getBoundingClientRect().width) : 0;
+      const scW = scRows[0] ? Math.round(scRows[0].getBoundingClientRect().width) : 0;
+      return { scCols, hkW, scW, sameW: Math.abs(hkW - scW) <= 2 };
+    });
+    s14.push({ w, wantCols, ...got });
+  }
+  check(s14.every(r => r.scCols === r.wantCols && r.sameW && r.hkW > 0),
+    "s14 Keyboard shortcuts form 1/2/3/4 columns as width allows and Quick replies has the same row width as other shortcuts", s14);
 
 } catch (e) {
   check(false, "run crashed: " + (e && e.message ? e.message : e));

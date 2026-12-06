@@ -3086,6 +3086,8 @@ body:has(.modal.ed-rest:not([hidden])) header:has(.menu:not([hidden]):not(.e-war
   :root:not([data-theme=light]) .sx:not(.lm) .sx-lookrows .sx-card,
   :root:not([data-theme=light]) .sx:not(.lm) .sx-tiles .sx-card:has(>.sc-list:not(.sc-groups)),
   :root:not([data-theme=light]) .sx:not(.lm) .sx-tiles .sx-card.sc-card,
+  :root:not([data-theme=light]) .sx.lm-lib.is-all details[data-mg="catmac"]>.manage-secbody,
+  :root:not([data-theme=light]) .sx.lm-lib.is-all details[data-mg="intents"]>.manage-secbody,
   :root:not([data-theme=light]) .sx.lm-lib .ec-pn{
     border-color:transparent;
     background-image:var(--rim),linear-gradient(var(--line),var(--line)),linear-gradient(transparent,transparent);
@@ -3117,6 +3119,8 @@ body:has(.modal.ed-rest:not([hidden])) header:has(.menu:not([hidden]):not(.e-war
 :root[data-theme=light] .sx:not(.lm) .sx-lookrows .sx-card,
 :root[data-theme=light] .sx:not(.lm) .sx-tiles .sx-card:has(>.sc-list:not(.sc-groups)),
 :root[data-theme=light] .sx:not(.lm) .sx-tiles .sx-card.sc-card,
+:root[data-theme=light] .sx.lm-lib.is-all details[data-mg="catmac"]>.manage-secbody,
+:root[data-theme=light] .sx.lm-lib.is-all details[data-mg="intents"]>.manage-secbody,
 :root[data-theme=light] .sx.lm-lib .ec-pn{box-shadow:var(--card-shadow)}
 /* The only thing that scrolls, so the scrollbar sits beside the content and stops short of both
    pinned bars. min-height:0 is load-bearing: a flex item will not shrink below its content
@@ -3778,7 +3782,7 @@ details.acc[open]>summary .acc-tw{transform:rotate(90deg)}
    the faded colour and not an opacity, which would let the dots through the letters. */
 .sx-sec.team-off{opacity:var(--off);cursor:default}
 .sx-sec.team-off:hover,.sx-sec.team-off:focus-visible{background:transparent;outline:0}
-.sx-page h2.team-off,.sx:not(.lm) .sx-block.team-off>h3{color:color-mix(in srgb,var(--ink) 45%,var(--bg))}
+.sx-page h2.team-off,.sx:not(.lm) .sx-block.team-off>h3,.sx.lm-lib details.manage-sec.team-off>summary h3{color:color-mix(in srgb,var(--ink) 45%,var(--bg))}
 .sx-page .lede.team-off{color:color-mix(in srgb,var(--dim) 45%,var(--bg))}
 /* A Settings row with a switch: icon, label and control fade together, not the tile, which would let the dots through it. The stored value
    stays, but the thumb loses the accent, as a disabled danger button loses its red: a blue On that cannot act would read as live. */
@@ -4155,17 +4159,30 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 .sx .sc-list>.sc-row:first-child{border-top:0}
 .sx .sc-sep{margin:0;padding:12px 16px 6px;border-top:1px solid var(--line)}
 .sx-note{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:8px 2px 0;color:var(--dim);font-size:12.5px}
-/* THE SHORTCUTS BY TASK: each group one card of ruled rows, two rows to a line where the group is wide, read left then right.
+/* THE SHORTCUTS BY TASK: each group one card of ruled rows, flowing into columns as the width allows, read left then right.
    The card the settings group draws around the list is only a frame, and the fixed keys' line stands after the last group. */
-.sx .sx-card:has(>.sc-groups){background:none;border:0;box-shadow:none;overflow:visible;display:block}
-.sc-group{margin:0 0 22px;container:scgroup / inline-size}
+.sx .sx-card:has(>.sc-groups),.sx:not(.lm) .sx-tiles .sx-card:has(>.sc-groups){background:none;border:0;box-shadow:none;overflow:visible;display:block}
+.sc-group,.sx-group:has(.sc-two){container:scgroup / inline-size}
+.sc-group{margin:0 0 22px}
 .sc-group>h3{margin:0 0 8px}
 .sx .sc-groups>.sc-sep{margin:0;padding:0 2px 4px;border-top:0}
 .sx .sc-groups>.sc-sep small{max-width:70em}
-@container scgroup (min-width:840px){
+@container scgroup (min-width:640px){
   .sx .sc-list.sc-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
   .sx .sc-list.sc-two>.sc-row:nth-child(-n+2){border-top:0}
   .sx .sc-list.sc-two>.sc-row:nth-child(2n){border-left:1px solid var(--line)}
+}
+@container scgroup (min-width:1080px){
+  .sx .sc-list.sc-two{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .sx .sc-list.sc-two>.sc-row:nth-child(2n){border-left:0}
+  .sx .sc-list.sc-two>.sc-row:nth-child(-n+3){border-top:0}
+  .sx .sc-list.sc-two>.sc-row:not(:nth-child(3n+1)){border-left:1px solid var(--line)}
+}
+@container scgroup (min-width:1440px){
+  .sx .sc-list.sc-two{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .sx .sc-list.sc-two>.sc-row:not(:nth-child(3n+1)){border-left:0}
+  .sx .sc-list.sc-two>.sc-row:nth-child(-n+4){border-top:0}
+  .sx .sc-list.sc-two>.sc-row:not(:nth-child(4n+1)){border-left:1px solid var(--line)}
 }
 /* ACCOUNT: the name stands inside the identity card; the state is three tiles to a line with when it was last checked under them. */
 .sgn-you{margin:14px 0 0;padding:12px 0 0;border-top:1px solid var(--line)}
@@ -4213,25 +4230,12 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
   .ai-state{grid-column:1 / -1;grid-row:auto;justify-self:start}
   .ai-name small{display:block;margin:2px 0 0}
 }
-/* The one page. The rail is a fixed width, so the count follows the window: one column below about
-   1000px of the page, two from there, three when the window is wide. A container query on the page
-   cannot choose this, because the columns' own width is what the query would measure. At two columns
-   a break after Keyboard shortcuts would open a third column and scroll sideways, so that section is
-   placed alone in the second column. At three, ordinary columns put it between what comes before and
-   what comes after. A line that would overflow a narrow page stacks its control under the label. */
+/* The one page: categories flow row by row from left to right across however many columns the
+   width allows. A line that would overflow a narrow page stacks its control under the label. */
 .sx:not(.lm) .sx-page{container-type:inline-size;container-name:sxpage}
-.sx:not(.lm) .sx-all{columns:1;column-gap:28px;column-fill:auto;width:100%}
-.sx:not(.lm) .sx-block{break-inside:avoid;margin:0 0 26px;min-width:0}
-@media (min-width:1100px) and (max-width:1699.98px){
-  .sx:not(.lm) .sx-all{display:grid;column-count:auto;column-width:auto;grid-template-columns:minmax(0,1fr) minmax(0,1fr);
-    grid-template-rows:repeat(8,min-content) 1fr;gap:0 28px;align-items:start}
-  .sx:not(.lm) .sx-block{grid-column:1;margin:0 0 26px}
-  .sx:not(.lm) .sx-block[data-sec="keys"]{grid-column:2;grid-row:1 / -1}
-}
-@media (min-width:1700px){
-  .sx:not(.lm) .sx-all{columns:3}
-  .sx:not(.lm) .sx-block[data-sec="keys"]{break-before:column;break-after:column}
-}
+.sx:not(.lm) .sx-all{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,430px),1fr));
+  gap:26px 28px;align-items:start;width:100%}
+.sx:not(.lm) .sx-block{margin:0;min-width:0}
 .sx:not(.lm) .sx-block>h3{font:600 15px/1.3 var(--sans);letter-spacing:0;text-transform:none;color:var(--ink);margin:0 0 10px}
 .sx:not(.lm) .sx-block>h3 button{display:inline;font:inherit;color:inherit;background:var(--bg);box-shadow:0 0 0 3px var(--bg);
   border-radius:3px;-webkit-box-decoration-break:clone;box-decoration-break:clone;border:0;padding:0;text-align:left}
@@ -4327,6 +4331,16 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 .sx.lm-lib details.manage-sec{margin:0;padding:0;border:0}
 .sx.lm-lib details.manage-sec>summary{display:none}
 .sx.lm-lib.is-find details.manage-sec>summary{display:flex}
+.sx.lm-lib.is-all details.manage-sec{margin:0 0 26px}
+.sx.lm-lib.is-all details.manage-sec:last-child{margin-bottom:0}
+.sx.lm-lib.is-all details.manage-sec>summary{display:flex;padding:0;margin:0 0 10px;width:fit-content}
+.sx.lm-lib.is-all details.manage-sec>summary .acc-tw{display:none}
+.sx.lm-lib.is-all details.manage-sec>summary h3{font:600 15px/1.3 var(--sans);letter-spacing:0;text-transform:none;color:var(--ink)}
+.sx.lm-lib.is-all details.manage-sec:not(.team-off)>summary:hover h3{color:var(--accent)}
+.sx.lm-lib.is-all details[data-mg="catmac"]>.manage-secbody,
+.sx.lm-lib.is-all details[data-mg="intents"]>.manage-secbody{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-sm)}
+.sx.lm-lib.is-all details[data-mg="catmac"]>.manage-secbody .cat-new,
+.sx.lm-lib.is-all details[data-mg="intents"]>.manage-secbody .cat-new{padding:0 12px 12px}
 .sx.lm-lib .mg-data-acts>.set-row:first-child{border-top:1px solid var(--line)}
 .sx.lm-lib .manage-secbody{padding-top:0}
 .sx.lm-lib .sx-page details.manage-sec .manage-secbody{display:block}
@@ -4581,6 +4595,7 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
   .ec-here .set-row>.set-ctl{grid-column:2;justify-content:flex-start}
 }
 /* Finding 3: ROLE suggestions width and layout (3B) */
+.sx.lm-lib.is-all .sx-card:has(details.manage-sec),
 .sx.lm-lib:not(.is-find) .sx-card:has(details[data-mg="who"]:not([hidden])),
 .sx.lm-lib:not(.is-find) .sx-card:has(details[data-mg="data"]:not([hidden])),
 .sx.lm-lib:not(.is-find) .sx-card:has(.lw-role){background:none;border:0;border-radius:0;overflow:visible;box-shadow:none}
@@ -6450,7 +6465,7 @@ What is typed here stays in this browser.`;
   var intentIdxs = [];
   var intentText = "";
   var lang = "en";
-  var mgOpen = /* @__PURE__ */ new Set(["data"]);
+  var mgOpen = /* @__PURE__ */ new Set(["all"]);
   var cardCounts = {};
   var dragState = null;
   var suppressClick = false;
@@ -8924,13 +8939,16 @@ What is typed here stays in this browser.`;
     /* words: placeholder */
     "Editing the catalog": "Edycja katalogu",
     /* words: placeholder */
-    "Panels": "Panele",
-    /* words: placeholder */
+    "Panels and size": "Panele i rozmiar",
     "Team and seat": "Zespół i miejsce",
     /* words: placeholder */
     "Buying": "Zakup",
     /* words: placeholder */
-    "The grammar the rest stands on: Esc is how key capture itself cancels, arrows and Enter keep their native meanings, and a held Ctrl is a hold, not a chord.": "Zasady, na których opiera się reszta: Esc anuluje samo przechwytywanie klawiszy, strzałki i Enter zachowują swoje zwykłe znaczenie, a przytrzymany Ctrl to przytrzymanie, nie skrót.",
+    "The grammar the rest stands on: Esc is how key capture itself cancels, arrows and Enter keep their native meanings, a held Ctrl is a hold, not a chord, and the size keys follow the system's own.": "Zasady, na których opiera się reszta: Esc anuluje samo przechwytywanie klawiszy, strzałki i Enter zachowują swoje zwykłe znaczenie, przytrzymany Ctrl to przytrzymanie, a nie skrót, a klawisze rozmiaru działają jak w systemie.",
+    "Zoom in": "Powiększ",
+    "Zoom out": "Pomniejsz",
+    "Default size": "Rozmiar domyślny",
+    "Ctrl with the mouse wheel also changes the size.": "Rozmiar zmienia też Ctrl z kółkiem myszy.",
     "Keep current": "Zachowaj obecny",
     "Load it": "Wczytaj",
     "Load catalog file": "Wczytaj plik katalogu",
@@ -9420,10 +9438,13 @@ What is typed here stays in this browser.`;
     "Search settings": "Szukaj w ustawieniach",
     "All settings": "Wszystkie ustawienia",
     "Every setting Etiuda has, on one page.": "Wszystkie ustawienia Etiudy na jednej stronie.",
+    "All sections": "Wszystkie sekcje",
+    "Every section of the Library, on one page.": "Wszystkie sekcje Biblioteki na jednej stronie.",
     "As the desk will look": "Tak będzie wyglądać stanowisko",
     "A drawing that follows these settings as they change.": "Rysunek zmienia się razem z tymi ustawieniami.",
     "Opens this section alone": "Otwiera tylko tę sekcję",
     "Needs a team": "Wymaga zespołu",
+    "Needs a catalog": "Wymaga katalogu",
     "No setting matches this search.": "Żadne ustawienie nie pasuje do tego wyszukiwania.",
     "Open": "Otwórz",
     "Starting and closing": "Uruchamianie i zamykanie",
@@ -9500,11 +9521,9 @@ What is typed here stays in this browser.`;
     "{KEY}: numbers": "{KEY}: numery",
     "Alt+1 to Alt+5 show an intent's replies": "Alt+1 do Alt+5 pokazują odpowiedzi danej intencji",
     "Intents suggested from the text selected before Quick replies opened. None is chosen until one is clicked.": "Intencje zaproponowane na podstawie tekstu zaznaczonego przed otwarciem Szybkich odpowiedzi. Żadna nie jest wybrana, dopóki się jej nie kliknie.",
-    "Suggestions taken: {N}": "Wybrane propozycje: {N}",
-    "Openings with suggestions: {N}": "Otwarcia z propozycjami: {N}",
-    "When Quick replies opens with a customer's message selected in another program, and the message points clearly enough at some intents, up to five of them are suggested above the list. None is chosen until one is clicked. The selected text is read only as Quick replies opens, and never kept or sent; the statistics count only how often suggestions appeared and how many were taken.": "Gdy otwierają się Szybkie odpowiedzi, a w innym programie jest zaznaczona wiadomość klienta wyraźnie wskazująca na jakieś intencje, nad listą pojawia się do pięciu z nich. Żadna nie jest wybrana, dopóki się jej nie kliknie. Zaznaczony tekst jest odczytywany tylko przy otwarciu Szybkich odpowiedzi i nigdy nie jest zapisywany ani wysyłany; statystyki liczą jedynie, ile razy pojawiły się propozycje i ile z nich wybrano.",
-    "When Quick replies opens with a customer's message selected in another program, and the message points clearly enough at some intents, up to five of them are suggested above the list. None is chosen until one is clicked. While the organisation's model is on, the selected text, at most its first 1,500 characters, is sent to {HOST} as Quick replies opens, with up to 12 short pieces of the cards being ranked, so that the model there can suggest the intents; this desk keeps no copy of it. The statistics count only how often suggestions appeared and how many were taken.": "Gdy otwierają się Szybkie odpowiedzi, a w innym programie jest zaznaczona wiadomość klienta wyraźnie wskazująca na jakieś intencje, nad listą pojawia się do pięciu z nich. Żadna nie jest wybrana, dopóki się jej nie kliknie. Gdy włączony jest model organizacji, zaznaczony tekst, najwyżej 1500 pierwszych znaków, trafia przy otwarciu Szybkich odpowiedzi do {HOST}, razem z najwyżej 12 krótkimi fragmentami porządkowanych kart, aby tamtejszy model mógł zaproponować intencje; to stanowisko nie zachowuje jego kopii. Statystyki liczą jedynie, ile razy pojawiły się propozycje i ile z nich wybrano.",
-    "Works from any program; Enter copies a reply and pastes it into the window you were in, wherever Windows allows.": "Działa w każdym programie; Enter kopiuje odpowiedź i wkleja ją do poprzedniego okna, jeśli Windows na to pozwala.",
+    "Opens Quick replies over any program": "Otwiera Szybkie odpowiedzi nad dowolnym programem",
+    "Suggests up to five intents from text selected in another program. The text is not kept or sent.": "Proponuje do pięciu intencji na podstawie tekstu zaznaczonego w innym programie. Tekst nie jest zapisywany ani wysyłany.",
+    "Suggests up to five intents from text selected in another program. Its first 1,500 characters are sent to {HOST} for this, with up to 12 short pieces of the cards, and not kept here.": "Proponuje do pięciu intencji na podstawie tekstu zaznaczonego w innym programie. W tym celu jego pierwsze 1500 znaków trafia do {HOST} razem z najwyżej 12 krótkimi fragmentami kart. To stanowisko nie zachowuje kopii.",
     "Another program uses this combination. Choose another.": "Tej kombinacji używa inny program. Należy wybrać inną.",
     "{KEYS} is used by another program. Choose another combination.": "Kombinacji {KEYS} używa inny program. Należy wybrać inną.",
     "Browsers and chat tools use most combinations like {KEYS}. Ctrl+Shift with Space or a function key is free.": "Przeglądarki i czaty używają większości kombinacji takich jak {KEYS}. Ctrl+Shift ze spacją lub klawiszem funkcyjnym jest wolne.",
@@ -13796,6 +13815,32 @@ What is typed here stays in this browser.`;
       label: "Escape / clear",
       hint: "Closes or clears one thing per press: panels, then search, then intents, then all tabs",
       def: { code: "Escape", key: "Escape", ctrl: 0, alt: 0, shift: 0, meta: 0 },
+      inField: 1,
+      fixed: 1
+    },
+    /* The size keys are the shell's (or the browser's), taken before the page sees them, so fixed: listed, never matched here.
+       By the character typed and no code, as the shell reads them, so the keypad's match too; def2 is the unshifted plus key. */
+    {
+      id: "zoomIn",
+      label: "Zoom in",
+      hint: "Ctrl with the mouse wheel also changes the size.",
+      def: { code: "", key: "+", ctrl: 1, alt: 0, shift: 0, meta: 0 },
+      def2: { code: "", key: "=", ctrl: 1, alt: 0, shift: 0, meta: 0 },
+      inField: 1,
+      fixed: 1
+    },
+    {
+      id: "zoomOut",
+      label: "Zoom out",
+      hint: "Ctrl with the mouse wheel also changes the size.",
+      def: { code: "", key: "-", ctrl: 1, alt: 0, shift: 0, meta: 0 },
+      inField: 1,
+      fixed: 1
+    },
+    {
+      id: "zoomReset",
+      label: "Default size",
+      def: { code: "", key: "0", ctrl: 1, alt: 0, shift: 0, meta: 0 },
       inField: 1,
       fixed: 1
     }
@@ -22082,7 +22127,7 @@ What is typed here stays in this browser.`;
     { head: "Tabs and the customer", ids: ["tabNext", "tabPrev", "tabNew", "focusPax", "focusRole"] },
     { head: "Finding a card", ids: ["navPillLeft", "navPillRight", "navPillFirst", "navPillLast", "allCats", "clearIntent", "markTop", "markBottom", "lanes", "expandPills", "toggleRail", "togglePills"] },
     { head: "Editing the catalog", ids: ["newCard", "rename", "edPrevEntry", "edNextEntry", "edPrevLang", "edNextLang", "edSwitch"] },
-    { head: "Panels", ids: ["quickFacts", "openMenu", "maintenance"] }
+    { head: "Panels and size", ids: ["quickFacts", "openMenu", "maintenance", "zoomIn", "zoomOut", "zoomReset"] }
   ];
   function shortcutsListHtml(q) {
     const bind = (d, slot) => {
@@ -22102,7 +22147,7 @@ What is typed here stays in this browser.`;
       const rows = (i === groups.length - 1 ? g.ids.concat(rest) : g.ids).map((id) => SC_DEFS.find((d) => d.id === id)).filter((d) => d && scMatch(d, q));
       return rows.length ? '<div class="sc-group"><h3>' + esc(t(g.head)) + '</h3><div class="sx-card sc-card"><div class="sc-list sc-two">' + rows.map(row2).join("") + "</div></div></div>" : "";
     }).join("");
-    return body + (SC_DEFS.some((d) => d.fixed && scMatch(d, q)) ? '<div class="sc-sep">' + esc(t("Fixed keys")) + "<small>" + esc(t("The grammar the rest stands on: Esc is how key capture itself cancels, arrows and Enter keep their native meanings, and a held Ctrl is a hold, not a chord.")) + "</small></div>" : "");
+    return body + (SC_DEFS.some((d) => d.fixed && scMatch(d, q)) ? '<div class="sc-sep">' + esc(t("Fixed keys")) + "<small>" + esc(t("The grammar the rest stands on: Esc is how key capture itself cancels, arrows and Enter keep their native meanings, a held Ctrl is a hold, not a chord, and the size keys follow the system's own.")) + "</small></div>" : "");
   }
   var scCaptureId = null;
   var scCaptureSlot = 1;
@@ -22170,7 +22215,7 @@ What is typed here stays in this browser.`;
       d.addEventListener("toggle", () => {
         if (before) before(d);
         if (d._accordion) return;
-        mgAccordion(d, accSel, scope);
+        if (accSel) mgAccordion(d, accSel, scope);
         animatePinnedHeight();
         if (after) after(d);
       });
@@ -35906,6 +35951,7 @@ What is typed here stays in this browser.`;
 
   // src/modules/lm-icon.js
   var LM_ICONS = {
+    "all": '<path d="M5 7.5h14M5 12.5h14M5 17.5h10"/>',
     "general": '<path d="M11.16 6.4L11.37 4.08L13.63 4.08L13.84 6.4L15.87 7.24L17.65 5.74L19.26 7.35L17.76 9.13L18.6 11.16L20.92 11.37L20.92 13.63L18.6 13.84L17.76 15.87L19.26 17.65L17.65 19.26L15.87 17.76L13.84 18.6L13.63 20.92L11.37 20.92L11.16 18.6L9.13 17.76L7.35 19.26L5.74 17.65L7.24 15.87L6.4 13.84L4.08 13.63L4.08 11.37L6.4 11.16L7.24 9.13L5.74 7.35L7.35 5.74L9.13 7.24z"/><circle cx="12.5" cy="12.5" r="2.75"/>',
     "layout": '<rect class="tt-a" stroke-width="2.1" x="3.5" y="4.5" width="7.5" height="6.5" rx="1.6" fill="currentColor" fill-opacity=".35"/><rect x="13" y="4.5" width="7.5" height="6.5" rx="1.6"/><rect x="3.5" y="13" width="7.5" height="6.5" rx="1.6"/><rect x="13" y="13" width="7.5" height="6.5" rx="1.6"/>',
     "data": '<path d="M4.5 12.5a8 8 0 1 0 8-8c-2.4 0-4.6 1-6.2 2.7L4.5 9M4.5 4.5v4.5h4.5"/><circle class="tt-a" stroke-width="2.1" cx="10.34" cy="14.66" r="2.6"/><path class="tt-a" stroke-width="2.1" d="M12.18 12.82L16.5 8.5M15.43 9.57l1.84 1.84M14.09 10.91l1.84 1.84"/>',
@@ -40384,6 +40430,9 @@ What is typed here stays in this browser.`;
   function mgSec(key, title, body, count) {
     return '<details class="manage-sec" data-mg="' + esc(key) + '"' + (mgOpen.has(key) ? " open" : "") + '><summary><span class="acc-tw" aria-hidden="true">' + ICON_CHEVRON_R + "</span><h3>" + esc(title) + "</h3>" + (count != null ? '<span class="mg-count">' + esc(String(count)) + "</span>" : "") + '</summary><div class="manage-secbody">' + body + "</div></details>";
   }
+  function mgOffSec(key, title) {
+    return '<details class="manage-sec team-off" data-mg="' + esc(key) + '"><summary aria-disabled="true" tabindex="-1"' + libOffTitle() + "><h3>" + esc(title) + "</h3></summary></details>";
+  }
   function mgCardBand(m) {
     return String(m && m.c || "") + "|" + (isFavourite(m && m.id) ? "1" : "0") + "|" + (m && m._hidden ? "1" : "0");
   }
@@ -41148,34 +41197,40 @@ What is typed here stays in this browser.`;
     if (relay.length === 1 && !normCatalogFolder(relay[0].folder)) return relay[0];
     return null;
   }
-  var libOn = "data";
+  var libOn = "all";
   var libQuery = "";
   var libFind = () => t("Search the library");
   var libHasCatalog = () => catalogLoaded() || !!storedCatalog();
+  function libOffTitle() {
+    return ' title="' + esc(t("Needs a catalog")) + '"';
+  }
   var libSections = () => {
-    let all = [
-      { key: "catmac", icon: "categories", name: t("Categories & cards"), lede: t("Each category with its cards, its place in the order, and whether it supports every intent.") },
-      { key: "intents", icon: "intents", name: t("Intents"), lede: t("Favourites first, hidden intents at the foot.") + " " + t("Beside each, the cards linked to it.") },
-      { key: "who", icon: "user", name: t("ROLE suggestions"), lede: t("The names the ROLE wheel offers, in the order it offers them. Dragging a name moves it.") },
-      { key: "data", icon: "cards", name: t("Catalog & data"), lede: t("The catalog in use on this desk, and loading another catalog file.") }
+    const noCat = !libHasCatalog();
+    const all = { key: "all", icon: "all", name: t("All sections"), lede: t("Every section of the Library, on one page."), off: noCat };
+    const data = { key: "data", icon: "cards", name: t("Catalog & data"), lede: t("The catalog in use on this desk, and loading another catalog file.") };
+    return [
+      noCat ? data : all,
+      noCat ? all : data,
+      { key: "catmac", icon: "categories", name: t("Categories & cards"), lede: t("Each category with its cards, its place in the order, and whether it supports every intent."), off: noCat },
+      { key: "intents", icon: "intents", name: t("Intents"), lede: t("Favourites first, hidden intents at the foot.") + " " + t("Beside each, the cards linked to it."), off: noCat },
+      { key: "who", icon: "user", name: t("ROLE suggestions"), lede: t("The names the ROLE wheel offers, in the order it offers them. Dragging a name moves it."), off: noCat }
     ];
-    if (!libHasCatalog()) all = all.filter((s) => s.key === "data");
-    return all;
   };
   function libFold(s) {
     return foldAccents(s).trim();
   }
   function rememberedLib() {
     if (!libHasCatalog()) return "data";
-    const order = ["catmac", "intents", "who", "data"];
+    const order = ["all", "data", "catmac", "intents", "who"];
     const open = order.filter((k) => mgOpen.has(k));
     if (open.length === 1) return open[0];
     if (open.indexOf(libOn) >= 0) return libOn;
-    return open[0] || "catmac";
+    return open[0] || "all";
   }
   function libNavHtml() {
     const finding = !!libFold(libQuery);
     return libSections().map((s) => {
+      if (s.off) return '<button type="button" class="sx-sec team-off" aria-disabled="true" tabindex="-1"' + libOffTitle() + ">" + lmIcon(s.icon) + "<span data-i18n-skip>" + esc(s.name) + "</span></button>";
       const on = !finding && s.key === libOn;
       return '<button type="button" class="sx-sec' + (on ? " on" : "") + '" data-lm="' + esc(s.key) + '"' + (on ? ' aria-current="page"' : "") + ">" + lmIcon(s.icon) + "<span data-i18n-skip>" + esc(s.name) + "</span></button>";
     }).join("");
@@ -41185,24 +41240,28 @@ What is typed here stays in this browser.`;
     const buttons = page.querySelectorAll(".sx-sec[data-lm]");
     if (!buttons || !buttons.length) return;
     const q = libFold(libQuery);
+    const isAll = !q && libOn === "all";
     if (page.classList) {
       if (q) page.classList.add("is-find");
       else page.classList.remove("is-find");
+      if (isAll) page.classList.add("is-all");
+      else page.classList.remove("is-all");
     }
     let countEl = null;
     let totalHits = 0;
     page.querySelectorAll("details.manage-sec").forEach((d) => {
       const key = d.getAttribute("data-mg");
       if (!q) {
-        const show = key === libOn;
+        const show = isAll || key === libOn;
+        const off = d.classList && d.classList.contains("team-off");
         if (show) d.removeAttribute("hidden");
         else d.setAttribute("hidden", "");
-        d.open = show;
+        d.open = show && !off;
         if (key === libOn) {
           const c = d.querySelector(".mg-count");
           if (c) countEl = c;
         }
-        if (key === "catmac") {
+        if (show && !off && key === "catmac") {
           d.querySelectorAll(".mg-cat").forEach((cat) => {
             const k = cat.getAttribute("data-cat");
             const op = mgOpen.has("cat:" + k);
@@ -41215,14 +41274,16 @@ What is typed here stays in this browser.`;
             }
             cat.querySelectorAll(".mg-card-row").forEach((r) => r.removeAttribute("hidden"));
           });
-        } else if (key === "intents") {
+        } else if (show && !off && key === "intents") {
           d.querySelectorAll(".manage-row[data-introw]").forEach((r) => r.removeAttribute("hidden"));
-        } else if (key === "who") {
+        } else if (show && !off && key === "who") {
           d.querySelectorAll(".lw-name[data-wrow]").forEach((r) => r.removeAttribute("hidden"));
         }
       } else {
         let hit = false;
-        if (key === "catmac") {
+        if (d.classList && d.classList.contains("team-off")) {
+          hit = false;
+        } else if (key === "catmac") {
           d.querySelectorAll(".mg-cat").forEach((cat) => {
             const lab = cat.querySelector(".mg-cat-lab2");
             const fixed = cat.querySelector(".mg-cat-fixed");
@@ -41308,7 +41369,7 @@ What is typed here stays in this browser.`;
   function markLibCut(page) {
     const nav = page.querySelector(".sx-nav");
     if (nav) markCutText(nav);
-    if (libFold(libQuery)) {
+    if (libFold(libQuery) || libOn === "all") {
       page.querySelectorAll("details.manage-sec").forEach((sec2) => {
         if (!sec2.hasAttribute("hidden")) markCutText(sec2);
       });
@@ -41335,8 +41396,8 @@ What is typed here stays in this browser.`;
     const at = page.querySelector("#libPage");
     if (at) at.scrollTop = 0;
     markLibCut(page);
-    if (libOn === "intents") markChipOverflow();
-    if (libOn === "catmac") updateTreeHoverTitles(page);
+    if (libOn === "intents" || libOn === "all") markChipOverflow();
+    if (libOn === "catmac" || libOn === "all") updateTreeHoverTitles(page);
     return true;
   }
   function wireLibShell(page) {
@@ -41385,7 +41446,7 @@ What is typed here stays in this browser.`;
     const at = page.querySelector("#libPage");
     if (at && typeof at.addEventListener === "function") {
       at.addEventListener("scroll", () => {
-        if (libView === "list" && (libOn === "intents" || libFold(libQuery))) markChipOverflow({ scroll: true });
+        if (libView === "list" && (libOn === "intents" || libOn === "all" || libFold(libQuery))) markChipOverflow({ scroll: true });
       }, { passive: true });
     }
   }
@@ -41594,7 +41655,8 @@ What is typed here stays in this browser.`;
     let relayLead = null;
     relayLead = libraryRelayLead();
     const placeRow = relayLead ? "" : eCatalogFolder() ? catalogFolderRow() : "";
-    let mgContent = "" + mgSec(
+    const hasCat = libHasCatalog();
+    const mgContent = hasCat ? mgSec(
       "catmac",
       "Categories & cards",
       mgCatTree() + '<div class="cat-new" style="margin-top:8px"><button type="button" class="btn" id="mgAddCat" title="Create a new category">New category…</button>' + mgShowHiddenBtn("cards", hiddenCardCount) + "</div>",
@@ -41618,18 +41680,19 @@ What is typed here stays in this browser.`;
       "ROLE suggestions",
       mgWhoSectionHtml(),
       whoOptions().length
-    );
-    if (!libHasCatalog()) mgContent = "";
-    const mgBody = mgContent + /* Everything here acts on the whole library rather than on one entry - what is loaded,
-       taking a copy out, bringing one in - which is exactly the line that separates it from
-       the two sections above. Not called "administrative" or "compliance": nothing is gated
-       and nobody is being administered. */
-    /* NOTHING IN THIS SECTION FLOATS. A catalog's own acts ride in its row, in the panels the list paints; what is about this
-       computer (the folder, loading a file, the saved copies, clearing) is On this computer's, a panel of its own. */
-    mgSec(
-      "data",
-      "Catalog & data",
-      '<div class="ec-list" id="mgCatList"></div><section class="sx-card ec-pn ec-here"><div class="ec-group"><span>' + esc(t("On this computer")) + "</span></div>" + placeRow + libraryActionsHtml() + "</section>"
+    ) : mgOffSec("catmac", "Categories & cards") + mgOffSec("intents", "Intents") + mgOffSec("who", "ROLE suggestions");
+    const mgBody = (
+      /* Everything here acts on the whole library rather than on one entry - what is loaded,
+         taking a copy out, bringing one in - which is exactly the line that separates it from
+         the sections below. Not called "administrative" or "compliance": nothing is gated
+         and nobody is being administered. */
+      /* NOTHING IN THIS SECTION FLOATS. A catalog's own acts ride in its row, in the panels the list paints; what is about this
+         computer (the folder, loading a file, the saved copies, clearing) is On this computer's, a panel of its own. */
+      mgSec(
+        "data",
+        "Catalog & data",
+        '<div class="ec-list" id="mgCatList"></div><section class="sx-card ec-pn ec-here"><div class="ec-group"><span>' + esc(t("On this computer")) + "</span></div>" + placeRow + libraryActionsHtml() + "</section>"
+      ) + mgContent
     );
     if (justHtml) return mgBody;
     libView = "list";
@@ -41668,7 +41731,7 @@ What is typed here stays in this browser.`;
       libFind(),
       libSections().map((s) => s.key + ":" + s.name).join("\0"),
       formatActionChord("maintenance"),
-      bodyHtml
+      bodyHtml.replace(/(<details class="manage-sec"[^>]*?) open>/g, "$1>")
     ].join("");
     const kept = !isHist && libDrawn && libDrawn.key === key && libDrawn.page.isConnected === false ? libDrawn.page : null;
     if (kept) host.replaceChildren(kept);
@@ -41914,13 +41977,24 @@ What is typed here stays in this browser.`;
     wireFolds(
       page,
       "details[data-mg]",
-      "details.manage-sec",
+      null,
       (d) => {
         const k = d.getAttribute("data-mg");
         if (d.open) mgOpen.add(k);
         else mgOpen.delete(k);
       }
     );
+    if (page && page.querySelectorAll) page.querySelectorAll("details.manage-sec > summary").forEach((sum) => {
+      sum.onclick = (e) => {
+        if (libOn !== "all" || libFold(libQuery)) return;
+        e.preventDefault();
+        const d = sum.parentElement;
+        if (!d || d.classList && d.classList.contains("team-off")) return;
+        const k = d.getAttribute("data-mg");
+        const btn = k && page.querySelector('.sx-sec[data-lm="' + k + '"]');
+        if (btn) btn.click();
+      };
+    });
     page.querySelectorAll("[data-toggle]").forEach((btn) => {
       btn.onclick = (e) => {
         e.preventDefault();
@@ -42202,17 +42276,10 @@ What is typed here stays in this browser.`;
     const says = why === "taken" ? t("{KEYS} is used by another program. Choose another combination.") : why === "used" ? t("Browsers and chat tools use most combinations like {KEYS}. Ctrl+Shift with Space or a function key is free.") : why === "altgr" ? t("{KEYS} types accented letters on many keyboards. Ctrl+Shift with Space or a function key is free.") : why === "bare" ? t("{KEYS} alone is needed for typing. Add Ctrl or Alt.") : why === "system" ? t("Windows reserves {KEYS}. Ctrl+Shift with Space or a function key is free.") : t("Etiuda takes a letter, a digit, Space or a function key, with Ctrl, Alt or Shift.");
     return says.split("{KEYS}").join(k);
   }
-  function suggestCountLine() {
-    return t("Suggestions taken: {N}").split("{N}").join(String(pack.suggestTaken | 0)) + "  " + t("Openings with suggestions: {N}").split("{N}").join(String(pack.suggestOpen | 0));
-  }
-  function suggestNoteText() {
-    const st = orgModel();
-    return orgRanks(st) && eAiOn() ? t("When Quick replies opens with a customer's message selected in another program, and the message points clearly enough at some intents, up to five of them are suggested above the list. None is chosen until one is clicked. While the organisation's model is on, the selected text, at most its first 1,500 characters, is sent to {HOST} as Quick replies opens, with up to 12 short pieces of the cards being ranked, so that the model there can suggest the intents; this desk keeps no copy of it. The statistics count only how often suggestions appeared and how many were taken.").split("{HOST}").join(String(st.host || "")) : t("When Quick replies opens with a customer's message selected in another program, and the message points clearly enough at some intents, up to five of them are suggested above the list. None is chosen until one is clicked. The selected text is read only as Quick replies opens, and never kept or sent; the statistics count only how often suggestions appeared and how many were taken.");
-  }
   function hotkeyRowHtml() {
     if (!hotkeyHost()) return "";
     const st = hotkeyState();
-    return '<div class="sc-list"><div class="sc-row" id="setHotkeyRow"><div class="sc-label">' + esc(t("Quick replies")) + '<small id="setHotkeyNote">' + esc(st.taken ? t("Another program uses this combination. Choose another.") : t("Works from any program; Enter copies a reply and pastes it into the window you were in, wherever Windows allows.")) + '</small><small id="setSuggestNote">' + esc(suggestNoteText()) + '</small><small id="setSuggestCounts">' + esc(suggestCountLine()) + '</small></div><div class="sc-binds"><button type="button" class="sc-bind sc-long' + (st.accel ? "" : " sc-empty") + '" id="setHotkey" style="flex-basis:100%" title="' + esc(t("Click, then press the new combination")) + '">' + esc(hotkeyLabel(st.accel)) + "</button></div></div></div>";
+    return '<div class="sc-list sc-two"><div class="sc-row" id="setHotkeyRow"><div class="sc-label">' + esc(t("Quick replies")) + '<small id="setHotkeyNote">' + esc(st.taken ? t("Another program uses this combination. Choose another.") : t("Opens Quick replies over any program")) + '</small></div><div class="sc-binds"><button type="button" class="sc-bind sc-long' + (st.accel ? "" : " sc-empty") + '" id="setHotkey" style="flex-basis:100%" title="' + esc(t("Click, then press the new combination")) + '">' + esc(hotkeyLabel(st.accel)) + "</button></div></div></div>";
   }
   function syncHotkeyRow(box, now) {
     if (!box) return;
@@ -42222,10 +42289,7 @@ What is typed here stays in this browser.`;
     b.classList.toggle("listening", hkListening);
     b.classList.toggle("sc-empty", !hkListening && !st.accel);
     b.textContent = hkListening ? t("Press keys…") : hotkeyLabel(st.accel);
-    if (note) note.textContent = st.taken ? t("Another program uses this combination. Choose another.") : t("Works from any program; Enter copies a reply and pastes it into the window you were in, wherever Windows allows.");
-    const help = box.querySelector("#setSuggestNote"), counts2 = box.querySelector("#setSuggestCounts");
-    if (help) help.textContent = suggestNoteText();
-    if (counts2) counts2.textContent = suggestCountLine();
+    if (note) note.textContent = st.taken ? t("Another program uses this combination. Choose another.") : t("Opens Quick replies over any program");
     hugDottedGround(box);
   }
   function hotkeyListen(box, on, now) {
@@ -42901,11 +42965,12 @@ What is typed here stays in this browser.`;
   function syncAiWords() {
     const box = settingsHost();
     if (!box) return;
-    const lede = sxOn === "ai" && !sxQuery ? box.querySelector("p.lede") : null, note = box.querySelector("#setSuggestNote");
+    const lede = sxOn === "ai" && !sxQuery ? box.querySelector("p.lede") : null;
     if (lede) lede.textContent = aiLede();
-    if (note) note.textContent = suggestNoteText();
     const st = orgModel(), rowLine = orgRanks(st) ? box.querySelector('[data-row="orgmodel"] .set-label small') : null;
     if (rowLine) rowLine.textContent = orgModelSentLine(st);
+    const note = box.querySelector("#setSuggestNote");
+    if (note) note.textContent = suggestNoteText(st);
     const pill = box.querySelector(".ai-state");
     if (pill) {
       pill.textContent = aiStateText(st);
@@ -43011,6 +43076,9 @@ What is typed here stays in this browser.`;
   function orgModelSentLine(st) {
     return (rewordSent() ? t("The search text, the selected message the suggestions come from, and up to 12 short pieces of the cards being ranked are sent to {HOST} and nowhere else. So are the words or card to reword, when pressed.") : t("The search text, the selected message the suggestions are made from and up to 12 short pieces of the cards being ranked are sent to {HOST}, and nowhere else.")).split("{HOST}").join(String(st.host || ""));
   }
+  function suggestNoteText(st) {
+    return orgRanks(st) && eAiOn() ? t("Suggests up to five intents from text selected in another program. Its first 1,500 characters are sent to {HOST} for this, with up to 12 short pieces of the cards, and not kept here.").split("{HOST}").join(String(st.host || "")) : t("Suggests up to five intents from text selected in another program. The text is not kept or sent.");
+  }
   function orgModelRows() {
     const st = orgModel();
     if (!st) return [];
@@ -43023,7 +43091,7 @@ What is typed here stays in this browser.`;
     if (m.choice) lines.push(set, t("Whoever manages Etiuda for the organisation can change this."));
     (st.ignored || []).forEach((n) => lines.push(t("Group Policy names an AI service setting Etiuda cannot use, so it is ignored: {NAME}").split("{NAME}").join(String(n))));
     const choice = seg2("orgmodel", [{ v: "builtin", t: t("Built-in, on this computer") }, { v: "organisation", t: t("The organisation's") }], org ? "organisation" : "builtin", !!m.choice);
-    const html = '<div class="set-row" data-row="orgmodel">' + sxIcon("ai") + '<div class="set-label">' + esc(t("The model that ranks search and suggestions")) + lines.map((l) => "<small>" + esc(l) + "</small>").join("") + '</div><div class="set-ctl">' + choice + "</div>" + (org ? orgModelFieldsHtml(st, set) : "") + "</div>";
+    const html = '<div class="set-row" data-row="orgmodel">' + sxIcon("ai") + '<div class="set-label">' + esc(t("The model that ranks search and suggestions")) + lines.map((l) => "<small>" + esc(l) + "</small>").join("") + (hotkeyHost() ? '<small id="setSuggestNote">' + esc(suggestNoteText(st)) + "</small>" : "") + '</div><div class="set-ctl">' + choice + "</div>" + (org ? orgModelFieldsHtml(st, set) : "") + "</div>";
     return [{ key: "orgmodel", html }];
   }
   function orgModelFieldsHtml(st, set) {
