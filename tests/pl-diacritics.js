@@ -235,7 +235,9 @@ function sourceFiles() {
   })(path.join(E.ROOT, "shell"));
   for (const name of shellParts(E.ROOT)) {
     const p = path.join(E.ROOT, "shell", name);
-    if (out.indexOf(p) >= 0 || /^\/\* Generated from src\//.test(fs.readFileSync(p, "utf8"))) continue;
+    /* A generated copy is skipped only where the source its first line names is itself scanned. */
+    const gen = /^\/\* Generated from (src\/[\w\/.-]+\.m?js)\b/.exec(fs.readFileSync(p, "utf8"));
+    if (out.indexOf(p) >= 0 || (gen && out.indexOf(path.join(E.ROOT, gen[1])) >= 0)) continue;
     out.push(p);
   }
   return out;

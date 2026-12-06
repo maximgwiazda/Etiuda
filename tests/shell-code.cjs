@@ -275,7 +275,9 @@ function withoutSections(text, heads, stops) {
     if (holders.indexOf(name) >= 0) {
       t = t.replace(/^(module\.exports\s*=\s*(?:async\s+)?function)\s*[\w$]*\s*\(/m, "$1 (");
       t = t.replace(/^(module\.exports\s*=\s*(?:async\s+)?function \(\s*\{)([^}]*)\}/m, (m, a, list) => a + bareOut(list) + "}");
-      t = t.replace(/^((?:return|module\.exports\s*=)\s*\{)([^}]*)\}/gm, (m, a, list) => a + bareOut(list) + "}");
+      /* Only the part's own export list, the last column-0 return or module.exports in it: an earlier one keeps its names. */
+      const lists = [...t.matchAll(/^((?:return|module\.exports\s*=)\s*\{)([^}]*)\}/gm)], last = lists[lists.length - 1];
+      if (last) t = t.slice(0, last.index) + last[1] + bareOut(last[2]) + "}" + t.slice(last.index + last[0].length);
     }
     for (const part of holders) {
       const lit = part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
