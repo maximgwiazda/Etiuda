@@ -998,6 +998,11 @@ function createCore(deps) {
     held = plain(seats) ? certWhy(seat, pub, [seats.licence], now, roots, revokedNow()) === null : seatCertWhy(seat, pub, now, roots, revokedNow(), teamLicence()) === null; /* plant:lead-freed-cert */
     return held && !freedBefore(seat, pub) ? null : no("seat-lapsed");
   }
+  /* The licence a relay grant is for: its seats' licence, or an ordinary grant's licence; null where it names none. */
+  function licenceOf(grant) {
+    if (plain(grant) && plain(grant.seats) && is(HEX32, grant.seats.licence)) return grant.seats.licence;
+    return plain(grant) && is(HEX32, grant.licence) ? grant.licence : null;
+  }
 
   /* The grant is judged first, and the object judges it again after the Worker did. The team keeps the grant's until and paid and
      nothing else of it, by keptGrant. A swept id keeps only the lead's public key, and a create under another key is refused. */
@@ -1064,6 +1069,11 @@ function createCore(deps) {
     if (why === "revoked") return no("revoked"); /* plant:renew-revoked */
     if (why !== null) return no("bad-grant"); /* plant:renew-grant */
     if (!grantFits(team, b.grant)) return no("bad-grant"); /* plant:store-renew-fits */
+    /* A lead the team's freed list names moves the team off the licence it holds by no grant: one naming another licence, or none
+       (a trial's), is refused. A lead not named is never asked, so a renewal, a purchase or a new licence after an ended one goes on.
+       A handover by a named lead is refused before its grant is read (leadFreed). */
+    const held = team.store ? null : teamLicence();
+    if (held !== null && licenceOf(b.grant) !== held && freedBefore(undefined, team.lead.pub)) return no("bad-grant"); /* plant:renew-freed-licence */
     const next = keptGrant(team, b.grant);
     /* A grant that does not move the team on is taken only where it would change nothing, or where the grant in force was
        signed by a key now revoked; otherwise it is refused, and nothing is cleared for it. */

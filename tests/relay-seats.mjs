@@ -15,7 +15,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "relay-seats-plants-"));
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 254;
+const EXPECTED = 257;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 /* ETIUDA_PLANT_ONLY, a comma list of plant tags or planted names: only those plants run, every other is skipped, so one plant is proved
    alone without the whole sweep. */
@@ -1565,6 +1565,68 @@ async function main() {
     return { ok, detail: brief({ otherLicence: said(handedOther), otherSeats: said(handedSeats), trial: said(handedTrial), neverLicensed: said(handedNever),
       named: said(named), freedHands: said(freedHands), freedUnchanged: fUnchanged }) };
   }
+  /* THE GRANT ROUTE OFF A LICENCE: a lead not named freed is never blocked (a renewal, a trial bought, an upgrade, a new licence after an
+     ended one); a lead the freed list names moves the team to no other licence and onto no trial's grant, and stays refused. */
+  async function grantMoveScene() {
+    const r = await licensedOf();
+    r.R.clock.now += DAY;
+    const renewal = await renew(r, ordinaryGrant(r.lead.pub, r.R.clock.now, r.licence));
+    const tr = await team({}), paidL = hex(16);
+    tr.R.clock.now = T0 + DAY;
+    const bought = await renew(tr, ordinaryGrant(tr.lead.pub, tr.R.clock.now, paidL));
+    const up = await team({ seats: true });
+    up.R.clock.now = T0 + DAY;
+    const upgraded = await renew(up, grantAt(up.lead.pub, up.R.clock.now, { licence: up.licence, live: up.R.clock.now }));
+    const e = await licensedOf(), newL = hex(16);
+    e.R.clock.now = T0 + MIN + 31 * DAY;
+    const endedState = (await session(e, e.lead)).json;
+    const paidNew = await renew(e, ordinaryGrant(e.lead.pub, e.R.clock.now, newL));
+    const f = await licensedOf(), otherL = hex(16), freedAt = f.R.clock.now + MIN;
+    f.R.clock.now = freedAt;
+    const named = await renew(f, grantAt(f.lead.pub, freedAt, undefined, { fields: { licence: f.licence, freed: [{ key: f.lead.pub, at: freedAt }] } }));
+    f.R.clock.now += MIN;
+    const fBefore = dumpOf(f);
+    const toOther = await renew(f, ordinaryGrant(f.lead.pub, f.R.clock.now, otherL));
+    const toTrial = await renew(f, trialGrant(f.lead.pub, f.R.clock.now));
+    const fUnchanged = dumpOf(f) === fBefore;
+    f.R.clock.now += MIN;
+    const otherSince = await leadCalls(f, certFor(f.lead.pub, otherL, f.R.clock.now, DAY), { keep: ["a"], grant: (pub, t) => ordinaryGrant(pub, t, otherL) });
+    const fs2 = await team({ seats: true }), sAt = T0 + HOUR;
+    fs2.R.clock.now = sAt;
+    const sNamed = await renew(fs2, grantAt(fs2.lead.pub, sAt, { licence: fs2.licence, live: sAt, freed: [{ key: fs2.lead.pub, at: sAt }] }));
+    fs2.R.clock.now += MIN;
+    const sBefore = dumpOf(fs2);
+    const sOther = await renew(fs2, grantAt(fs2.lead.pub, fs2.R.clock.now, { licence: hex(16), live: fs2.R.clock.now }));
+    const sTrial = await renew(fs2, trialGrant(fs2.lead.pub, fs2.R.clock.now));
+    const sUnchanged = dumpOf(fs2) === sBefore;
+    const ok = renewal.status === 200 && bought.status === 200 && licenceRow(tr) === paidL && upgraded.status === 200 && paidNew.status === 200 && licenceRow(e) === newL
+      && named.status === 200 && refused(toOther, "bad-grant") && refused(toTrial, "bad-grant") && fUnchanged && licenceRow(f) === f.licence && allRefused(otherSince, "seat-lapsed")
+      && sNamed.status === 200 && refused(sOther, "bad-grant") && refused(sTrial, "bad-grant") && sUnchanged;
+    return { ok, detail: brief({ renewal: said(renewal), trialBought: said(bought), upgrade: said(upgraded), endedTold: endedState && endedState.error, endedThenNewLicence: said(paidNew),
+      named: said(named), freedToOther: said(toOther), freedToTrial: said(toTrial), freedUnchanged: fUnchanged, freedOtherCertSince: callsSaid(otherSince),
+      seatsNamed: said(sNamed), seatsFreedToOther: said(sOther), seatsFreedToTrial: said(sTrial), seatsUnchanged: sUnchanged }) };
+  }
+  /* A TEAM THAT HOLDS A LICENCE AND A TRIAL'S GRANT (which names none), from a lead not freed: the grant route and a handover take it,
+     and the team keeps its licence: its desks still need that licence's certificates. */
+  async function trialOntoLicensedScene() {
+    const w = await licensedOf();
+    w.R.clock.now += MIN;
+    const viaGrant = await renew(w, trialGrant(w.lead.pub, w.R.clock.now));
+    const keptAfterGrant = licenceRow(w) === w.licence, paidAfterGrant = (storeOf(w).get("team") || {}).paid;
+    prove(w, "a", DAY);
+    const deskOwn = await sessionAs(w, "a"), deskOther = await session(w, w.desks.b, certFor(w.desks.b.pub, hex(16), w.R.clock.now, DAY));
+    const h = await licensedOf();
+    const viaLead = await handTo(h, trialGrant);
+    const keptAfterLead = licenceRow(h) === h.licence;
+    const s = await team({ seats: true });
+    s.R.clock.now += MIN;
+    const seatsGrant = await renew(s, trialGrant(s.lead.pub, s.R.clock.now));
+    const seatsKept = ((storeOf(s).get("seats") || {}).licence || null) === s.licence;
+    const ok = viaGrant.status === 200 && keptAfterGrant && opened(deskOwn) && refused(deskOther, "seat-lapsed") && viaLead.status === 200 && keptAfterLead
+      && seatsGrant.status === 200 && seatsKept;
+    return { ok, detail: brief({ grantRoute: said(viaGrant), licenceKept: keptAfterGrant, paid: paidAfterGrant, deskOwnLicence: said(deskOwn), deskOtherLicence: said(deskOther),
+      handover: said(viaLead), licenceKeptAfterHandover: keptAfterLead, seatsTeamGrantRoute: said(seatsGrant), seatsKept }) };
+  }
   /* A team whose only lead is freed, as the relay keeps it: its desks work on their own seats; no other key takes it, by a newer grant
      of the same licence at the grant route or at a create; the freed key hands it to nobody; once its person holds a lead seat again (a
      certificate for that key issued since the freeing), that key hands it to the licence's new lead on the new lead's grant, and the new
@@ -1598,6 +1660,8 @@ async function main() {
   await leg("s31b", freedLeadOrdinaryScene, "an ordinary team's lead key its grant's top-level freed list names: its hello is refused seat-lapsed with none, an earlier certificate or another licence's, and its four calls are refused with the store unchanged; on a certificate of the team's licence issued since its hello opens and the four calls are taken");
   await leg("s31c", handoverLicenceScene, "a lead not freed hands a team holding a licence on another licence's grant, another seat-counted licence's or a trial's, and a team never licensed on any; a lead its team's freed list names is refused seat-lapsed on another licence's, the store unchanged");
   await leg("s31d", onlyLeadFreedScene, "a team whose only lead is freed: its desk opens; a newer grant of the same licence for another key is refused bad-grant at the grant route and not-enrolled at a create; the freed key's handover is refused seat-lapsed and the lead kept; once that key carries a certificate issued since the freeing, its handover to the new lead on the new lead's grant is taken and the new lead opens");
+  await leg("s31e", grantMoveScene, "at the grant route a lead not freed is never blocked: a renewal, a trial bought, an upgrade and a new licence after an ended one are taken; a lead its team's freed list names posting another licence's grant or a trial's is refused bad-grant, the store and licence unchanged, and a certificate of that other licence issued since clears none of its four calls; on an Entra team another licence's seats grant and a trial's are refused the same");
+  await leg("s32a", trialOntoLicensedScene, "a team holding a licence, from a lead not freed, takes a trial's grant at the grant route and by a handover and keeps its licence: a desk of that licence opens and one of another is refused seat-lapsed; on an Entra team the trial's grant is taken and the seats kept");
   /* No folder arm: a working team's lead writing its team file with a channel keeps no team file or move row, and a
      read-only team's lead moving it to a folder is refused team-lapsed, as every write there is. */
   async function folderGoneScene() {
@@ -1938,6 +2002,7 @@ async function main() {
     ["lead-move-freed", "s31a", freedLeadEntraScene, "a freed lead hands the team over"],
     ["lead-freed-cert", "s31a", freedLeadEntraScene, "another key's certificate issued since the freeing clears a freed lead"],
     ["lead-move-freed", "s31d", onlyLeadFreedScene, "a freed only lead hands the team to the new lead without a seat"],
+    ["renew-freed-licence", "s31e", grantMoveScene, "a freed lead's grant route moves the team to another licence or onto a trial's grant"],
     ["lead-freed-hello", "s31b", freedLeadOrdinaryScene, "a freed lead's hello on an ordinary team asks no certificate"],
   ];
   for (const [tag, id, scene, what] of PLANTS) {
