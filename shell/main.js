@@ -10340,8 +10340,10 @@ function signinKept(storage, sealed) {
    signature rather than reading as a renewal; a renewal sends none. Where a machine mark is sent, "mark " and its 64-hex value
    is appended as the very last line after any seed line, so a proxy cannot graft one desk's mark onto another's request. */
 /* THE MACHINE MARK FOR REINSTALL SEAT MATCHING: one seam reads the computer's OS machine identifier (Windows MachineGuid under
-   HKLM\SOFTWARE\Microsoft\Cryptography, read only; Linux /etc/machine-id; any failure or empty value is null).
-   Tests replace it; the real value never enters a test, log or fixture. */
+   HKLM\SOFTWARE\Microsoft\Cryptography, read only; Linux /etc/machine-id; any failure or empty value is null). Cloned images and
+   pooled virtual desktops share MachineGuid or /etc/machine-id, so clones send one mark and free each other for the same person;
+   a pooled desk (one that signs in by a pooled form) sends no mark at all, since its image is cloned by design and its
+   certificates are short. Tests replace it; the real value never enters a test, log or fixture. */
 const SIGNIN_MACHINE_KEY = "HKLM\\SOFTWARE\\Microsoft\\Cryptography";
 function signinMachineId() {
   try {
@@ -10392,37 +10394,36 @@ function signinDeskManagedBody(provider, idToken, desk, seed, t, sign, accessTok
   return body;
 }
 /* A POOLED DESK (section 12, point 3): one whose machine policy sets NonPersistent says so, `pooled: true`, on every sign-in and
-   renewal, signed over lines of its own, so the service lets the person's newest pooled desk take their one pooled place over. */
+   renewal, signed over lines of its own, so the service lets the person's newest pooled desk take their one pooled place over.
+   Both pooled forms go without the machine mark line, since pooled images are cloned by design and their certificates are short. */
 const SIGNIN_DESK_POOLED_LINE = "etiuda-licence-signin-desk-pooled";
 const SIGNIN_DESK_MANAGED_POOLED_LINE = "etiuda-licence-signin-desk-managed-pooled";
 function signinDeskPooledBytes(o) {
   const line = o.accessHash === undefined ? SIGNIN_DESK_POOLED_LINE : SIGNIN_DESK_MANAGED_POOLED_LINE; /* plant:pooled-line */
   const fields = o.accessHash === undefined ? [o.provider, o.tokenHash, o.desk, o.t] : [o.provider, o.tokenHash, o.accessHash, o.desk, o.t];
-  return Buffer.from(line + "\n" + fields.concat(o.seed ? ["seed:" + o.seed] : [], o.mark ? ["mark " + o.mark] : []).map(String).join("\n"), "utf8"); /* plant:pooled-seed-line */
+  return Buffer.from(line + "\n" + fields.concat(o.seed ? ["seed:" + o.seed] : []).map(String).join("\n"), "utf8"); /* plant:pooled-seed-line */
 }
-/* The pooled body, {provider, idToken, accessToken?, desk, pooled: true, seed?, mark?, t, sig}; null where the access token is not its shape. */
-function signinDeskPooledBody(provider, idToken, desk, seed, t, sign, accessToken, mark) {
+/* The pooled body, {provider, idToken, accessToken?, desk, pooled: true, seed?, t, sig}; null where the access token is not its shape. */
+function signinDeskPooledBody(provider, idToken, desk, seed, t, sign, accessToken) {
   if (accessToken !== undefined && (typeof accessToken !== "string" || !accessToken || accessToken.length > SIGNIN_ACCESS_MAX)) return null;
   const o = { provider: provider, tokenHash: signinTokenHash(idToken), desk: desk, t: t, seed: seed || "" }; /* plant:pooled-seed */
   if (accessToken !== undefined) o.accessHash = signinTokenHash(accessToken);
-  if (mark) o.mark = mark; /* plant:pooled-mark */
   const sig = String(sign(signinDeskPooledBytes(o)) || "");
   if (!/^[0-9a-f]{128}$/.test(sig)) return null;
   const body = Object.assign({ provider: String(provider), idToken: idToken }, accessToken === undefined ? {} : { accessToken: accessToken },
     { desk: String(desk), pooled: true });
   if (seed) body.seed = String(seed);
-  if (mark) body.mark = String(mark);
   body.t = t;
   body.sig = sig;
   return body;
 }
 /* The request's body, {provider, idToken, desk, seed?, mark?, t, sig}, signed by `sign(bytes)` (hex); null where any part is not its shape.
-   With `accessToken`, the managed body; with `pooled`, the pooled one; with neither, today's. */
+   With `accessToken`, the managed body; with `pooled`, the pooled one (no mark); with neither, today's. */
 function signinDeskBody(provider, idToken, desk, seed, t, sign, accessToken, pooled, mark) {
   if (!signinKnown(provider) || typeof idToken !== "string" || !idToken || !/^[0-9a-f]{64}$/.test(String(desk)) || !Number.isSafeInteger(t)) return null;
   if (seed && !/^[0-9a-f]{64}$/.test(String(seed))) return null;
   if (mark !== undefined && mark !== "" && (typeof mark !== "string" || !/^[0-9a-f]{64}$/.test(mark))) return null;
-  if (pooled === true) return signinDeskPooledBody(provider, idToken, desk, seed, t, sign, accessToken, mark); /* plant:pooled-body */
+  if (pooled === true) return signinDeskPooledBody(provider, idToken, desk, seed, t, sign, accessToken); /* plant:pooled-body */
   if (accessToken !== undefined) return signinDeskManagedBody(provider, idToken, desk, seed, t, sign, accessToken, mark); /* plant:access-body */
   const sig = String(sign(signinDeskBytes({ provider: provider, tokenHash: signinTokenHash(idToken), desk: desk, t: t, seed: seed || "", mark: mark || "" })) || ""); /* plant:desk-signed */
   if (!/^[0-9a-f]{128}$/.test(sig)) return null;
@@ -10790,7 +10791,7 @@ function signinManagedOf(j) {
 }
 /* One post to signin/desk with `idToken`: `seed` for a first sign-in, "" for a renewal. `io` {serviceAsk(url, body), sign(bytes), packed}. */
 async function signinSeat(io, provider, deskKey, idToken, seed, now, accessToken, sub) {
-  const mark = signinMark(sub, io);
+  const mark = io.pooled === true ? undefined : signinMark(sub, io); /* plant:pooled-no-mark */
   const body = signinDeskBody(provider, idToken, deskKey, seed, now(), io.sign, accessToken || undefined, io.pooled === true, mark);
   if (!body) { signinTrace(io, provider, "service", "unreached", { detail: "the request did not form" }); return { ok: false, reason: "unreached" }; }
   const hide = [String(idToken)];

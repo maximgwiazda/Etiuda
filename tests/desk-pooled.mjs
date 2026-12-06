@@ -32,7 +32,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const MAIN = shellText(ROOT);
 const SIGNIN = fs.readFileSync(path.join(ROOT, "src", "modules", "signin.js"), "utf8");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const CHECKS = 8, PLANTS = 21;
+const CHECKS = 9, PLANTS = 20;
 const EXPECTED = CHECKS + (PLANTS_OFF ? 0 : PLANTS);
 
 let asserted = 0, failed = 0;
@@ -63,6 +63,7 @@ try {
     lineOf("const SIGNIN_DESK_MANAGED_LINE ="), fnOf("function signinDeskManagedBytes("), fnOf("function signinDeskManagedBody("),
     lineOf("const SIGNIN_DESK_POOLED_LINE ="), lineOf("const SIGNIN_DESK_MANAGED_POOLED_LINE ="), fnOf("function signinDeskPooledBytes("),
     fnOf("function signinDeskPooledBody("), fnOf("function signinDeskBody("),
+    fnOf("function signinMark("), lineOf("let SIGNIN_SERVICE ="), fnOf("async function signinSeat("),
   ].join("\n");
 } catch (e) { sliced = e.message; }
 /* The slice with the desk's state as the shell keeps it, and stand-ins for what branchIdentity reaches: the desk file (`saved`
@@ -74,13 +75,15 @@ function shellOf(swap) {
     text = text.replace(swap[0], swap[1]);
   }
   const body = "let deskKeys = {}, deskBranch = null, deskBranchOld = [], deskNewer = null, deskWritten = false, deskStranded = false;\n" + text
-    + "\nreturn { managedPolicyFrom, policyValues, managedStrands, branchIdentity, branchIdOf, signinDeskBody, signinDeskPooledBytes,"
+    + "\nreturn { managedPolicyFrom, policyValues, managedStrands, branchIdentity, branchIdOf, signinDeskBody, signinDeskPooledBytes, signinSeat,"
     + " set: (b, old) => { deskBranch = b; deskBranchOld = old || []; deskStranded = false; }, get: () => ({ branch: deskBranch, old: deskBranchOld, stranded: deskStranded }) };";
   const st = { saved: 0, opens: new Set(), policy: null, said: [] };
   let n = 0;
-  const api = new Function("crypto", "Buffer", "readDesk", "branchSealable", "openPrivate", "sealPrivate", "saveDeskFile", "managedPolicy", "console", body)(
+  const api = new Function("crypto", "Buffer", "readDesk", "branchSealable", "openPrivate", "sealPrivate", "saveDeskFile", "managedPolicy", "console",
+    "signinTrace", "signinAnswer", "signinTraceSaid", body)(
     crypto, Buffer, () => ({}), () => true, sealed => (st.opens.has(sealed) ? {} : null), () => { const v = "sealed-" + (++n); st.opens.add(v); return v; },
-    () => { st.saved++; }, () => st.policy, { log: l => st.said.push(l), error: l => st.said.push(l) });
+    () => { st.saved++; }, () => st.policy, { log: l => st.said.push(l), error: l => st.said.push(l) },
+    () => {}, () => ({ ok: true }), () => ({}));
   return Object.assign(api, { st });
 }
 function viewShellOf(swap) {
@@ -177,24 +180,25 @@ CASES.pooled = s => {
   const pmMarked = s.signinDeskBody("microsoft", ID, DESK, SEED, T, sign, ACC, true, "8".repeat(64));
   const pmMarkedRenew = s.signinDeskBody("microsoft", ID, DESK, "", T, sign, ACC, true, "8".repeat(64));
   const M8 = "8".repeat(64);
-  /* Service request-vector.json parity (pooled and managed pooled, marked & unmarked), read from the one shared fixture. */
+  /* Service request-vector.json parity (pooled and managed pooled, unmarked only: pooled desks send no mark), read from the one shared fixture. */
   const V = JSON.parse(fs.readFileSync(path.join(ROOT, "tests", "signin-mark-vectors.json"), "utf8"));
-  const vecPub = crypto.createPublicKey({ key: Buffer.concat([Buffer.from("302a300506032b6570032100", "hex"), Buffer.from(V.desk, "hex")]), format: "der", type: "spki" });
-  const vecPooledBytes = s.signinDeskPooledBytes({ provider: V.provider, tokenHash: V.tokenHash, desk: V.desk, t: V.t, seed: V.seed, mark: V.mark });
-  const vecMpBytes = s.signinDeskPooledBytes({ provider: V.provider, tokenHash: V.tokenHash, accessHash: V.accessHash, desk: V.desk, t: V.t, seed: V.seed, mark: V.mark });
-  const vecOk = Buffer.from(V.pooledMarked.bytes, "utf8").equals(vecPooledBytes) && crypto.verify(null, vecPooledBytes, vecPub, Buffer.from(V.pooledMarked.sig, "hex"))
-    && Buffer.from(V.managedPooledMarked.bytes, "utf8").equals(vecMpBytes) && crypto.verify(null, vecMpBytes, vecPub, Buffer.from(V.managedPooledMarked.sig, "hex"));
+  const vecPooledBytes = s.signinDeskPooledBytes({ provider: V.provider, tokenHash: V.tokenHash, desk: V.desk, t: V.t, seed: V.seed });
+  const vecPooledIgnoreMark = s.signinDeskPooledBytes({ provider: V.provider, tokenHash: V.tokenHash, desk: V.desk, t: V.t, seed: V.seed, mark: V.mark });
+  const vecMpBytes = s.signinDeskPooledBytes({ provider: V.provider, tokenHash: V.tokenHash, accessHash: V.accessHash, desk: V.desk, t: V.t, seed: V.seed });
+  const vecMpIgnoreMark = s.signinDeskPooledBytes({ provider: V.provider, tokenHash: V.tokenHash, accessHash: V.accessHash, desk: V.desk, t: V.t, seed: V.seed, mark: V.mark });
+  const vecOk = Buffer.from(V.pooledUnmarked.bytes, "utf8").equals(vecPooledBytes)
+    && Buffer.from(V.pooledUnmarked.bytes, "utf8").equals(vecPooledIgnoreMark)
+    && Buffer.from(V.managedPooledUnmarked.bytes, "utf8").equals(vecMpBytes)
+    && Buffer.from(V.managedPooledUnmarked.bytes, "utf8").equals(vecMpIgnoreMark);
   return !!p && Object.keys(p).join() === "provider,idToken,desk,pooled,seed,t,sig" && p.pooled === true
-    && !!pMarked && pMarked.mark === M8 && !("mark" in p)
-    && verifies(lines("etiuda-licence-signin-desk-pooled", ["microsoft", sha(ID), DESK, T, "seed:" + SEED, "mark " + M8]), pMarked.sig)
-    && !verifies(lines("etiuda-licence-signin-desk-pooled", ["microsoft", sha(ID), DESK, T, "seed:" + SEED]), pMarked.sig)
-    && !!pMarkedRenew && verifies(lines("etiuda-licence-signin-desk-pooled", ["microsoft", sha(ID), DESK, T, "mark " + M8]), pMarkedRenew.sig)
-    && !verifies(lines("etiuda-licence-signin-desk-pooled", ["microsoft", sha(ID), DESK, T]), pMarkedRenew.sig)
-    && !!pmMarked && pmMarked.mark === M8 && !("mark" in pmFirst)
-    && verifies(lines("etiuda-licence-signin-desk-managed-pooled", ["microsoft", sha(ID), sha(ACC), DESK, T, "seed:" + SEED, "mark " + M8]), pmMarked.sig)
-    && !verifies(lines("etiuda-licence-signin-desk-managed-pooled", ["microsoft", sha(ID), sha(ACC), DESK, T, "seed:" + SEED]), pmMarked.sig)
-    && !!pmMarkedRenew && verifies(lines("etiuda-licence-signin-desk-managed-pooled", ["microsoft", sha(ID), sha(ACC), DESK, T, "mark " + M8]), pmMarkedRenew.sig)
-    && !verifies(lines("etiuda-licence-signin-desk-managed-pooled", ["microsoft", sha(ID), sha(ACC), DESK, T]), pmMarkedRenew.sig)
+    && !!pMarked && !("mark" in pMarked) && !("mark" in p)
+    && verifies(lines("etiuda-licence-signin-desk-pooled", ["microsoft", sha(ID), DESK, T, "seed:" + SEED]), pMarked.sig)
+    && !!pMarkedRenew && !("mark" in pMarkedRenew)
+    && verifies(lines("etiuda-licence-signin-desk-pooled", ["microsoft", sha(ID), DESK, T]), pMarkedRenew.sig)
+    && !!pmMarked && !("mark" in pmMarked) && !("mark" in pmFirst)
+    && verifies(lines("etiuda-licence-signin-desk-managed-pooled", ["microsoft", sha(ID), sha(ACC), DESK, T, "seed:" + SEED]), pmMarked.sig)
+    && !!pmMarkedRenew && !("mark" in pmMarkedRenew)
+    && verifies(lines("etiuda-licence-signin-desk-managed-pooled", ["microsoft", sha(ID), sha(ACC), DESK, T]), pmMarkedRenew.sig)
     && vecOk
     && verifies(lines("etiuda-licence-signin-desk-pooled", ["microsoft", sha(ID), DESK, T, "seed:" + SEED]), p.sig)
     && !verifies(lines("etiuda-licence-signin-desk-pooled", ["microsoft", sha(ID), DESK, T]), p.sig)
@@ -210,6 +214,29 @@ CASES.pooled = s => {
     && JSON.stringify(Object.keys(notPooled)) === JSON.stringify(Object.keys(plain))
     && MAIN.indexOf("signinDeskBody(provider, idToken, deskKey, seed, now(), io.sign, accessToken || undefined, io.pooled === true, mark);") >= 0
     && MAIN.indexOf("get pooled() { const m = signinState().managed; return !!(m && m.nonPersistent); },") >= 0;
+};
+/* A pooled sign-in with a readable machine id sends no mark and does not read the id seam (all four forms covered). */
+CASES.pooledNoMark = async s => {
+  const posted = [];
+  let reads = 0;
+  const io = pooled => ({
+    pooled, sign, machineId: () => { reads++; return "stand-in-pooled-machine-id"; },
+    serviceAsk: async (url, body) => { posted.push(body); return {}; },
+  });
+  await s.signinSeat(io(true), "microsoft", DESK, ID, SEED, () => T, undefined, "sub-1");
+  await s.signinSeat(io(true), "microsoft", DESK, ID, "", () => T, undefined, "sub-1");
+  await s.signinSeat(io(true), "microsoft", DESK, ID, SEED, () => T, ACC, "sub-1");
+  await s.signinSeat(io(true), "microsoft", DESK, ID, "", () => T, ACC, "sub-1");
+  const pooledReads = reads;
+  await s.signinSeat(io(false), "microsoft", DESK, ID, SEED, () => T, undefined, "sub-1");
+  const plainSent = posted[4] || {};
+  return posted.length === 5 && pooledReads === 0 && reads === 1
+    && posted.slice(0, 4).every(b => b.pooled === true && !("mark" in b))
+    && verifies(lines("etiuda-licence-signin-desk-pooled", ["microsoft", sha(ID), DESK, T, "seed:" + SEED]), posted[0].sig)
+    && verifies(lines("etiuda-licence-signin-desk-pooled", ["microsoft", sha(ID), DESK, T]), posted[1].sig)
+    && verifies(lines("etiuda-licence-signin-desk-managed-pooled", ["microsoft", sha(ID), sha(ACC), DESK, T, "seed:" + SEED]), posted[2].sig)
+    && verifies(lines("etiuda-licence-signin-desk-managed-pooled", ["microsoft", sha(ID), sha(ACC), DESK, T]), posted[3].sig)
+    && /^[0-9a-f]{64}$/.test(plainSent.mark || "");
 };
 
 /* ---- the page ------------------------------------------------------------------------------------------------------------ */
@@ -315,6 +342,7 @@ check(MAIN.indexOf("    if (deskBranch && managedStrands(managedPolicy())) { /* 
   && MAIN.indexOf("stranded: m && m.any ? deskKeyStranded(m) : false,") >= 0 && MAIN.indexOf("    stranded: o.stranded };") >= 0, "dp6 the shell asks the policy only where a key will not open, and tells the page the desk is kept");
 check(!!S && await run("startStranded", S), "dp7 finding 6: signinView detects stranded at start under NonPersistent without replacing the key; ordinary desks and waiting policy call openPrivate 0 times; branchIdentity calls tellSignin");
 check(!!S && await run("strandedSurface", S), "dp8 finding 6: firstSigninDue is true for a stranded view that does not work, seen and policy do not exempt it, Account hides sign-in/seat/buy/sync rows under the notice, and no-provider uses B5's last sentence");
+check(!!S && await run("pooledNoMark", S), "dp9 a pooled sign-in with a readable machine id sends no mark and skips the machine id seam");
 
 async function plant(id, swap, name) {
   let red = false, why = "";
@@ -330,14 +358,13 @@ if (!PLANTS_OFF && S) {
   await plant("dpp4", ["  out.nonPersistent = sw(own(\"nonpersistent\")) === true; /* plant:np-read */", "  out.nonPersistent = false;"], "today");
   await plant("dpp5", ["  const line = o.accessHash === undefined ? SIGNIN_DESK_POOLED_LINE : SIGNIN_DESK_MANAGED_POOLED_LINE; /* plant:pooled-line */",
     "  const line = o.accessHash === undefined ? SIGNIN_DESK_LINE : SIGNIN_DESK_MANAGED_POOLED_LINE;"], "pooled");
-  await plant("dpp6", ["  if (pooled === true) return signinDeskPooledBody(provider, idToken, desk, seed, t, sign, accessToken, mark); /* plant:pooled-body */", ""], "pooled");
-  await plant("dpp17", ["  return Buffer.from(line + \"\\n\" + fields.concat(o.seed ? [\"seed:\" + o.seed] : [], o.mark ? [\"mark \" + o.mark] : []).map(String).join(\"\\n\"), \"utf8\"); /* plant:pooled-seed-line */",
-    "  return Buffer.from(line + \"\\n\" + fields.concat(o.accessHash !== undefined && o.seed ? [\"seed:\" + o.seed] : [], o.mark ? [\"mark \" + o.mark] : []).map(String).join(\"\\n\"), \"utf8\");"], "pooled");
-  await plant("dpp18", ["  return Buffer.from(line + \"\\n\" + fields.concat(o.seed ? [\"seed:\" + o.seed] : [], o.mark ? [\"mark \" + o.mark] : []).map(String).join(\"\\n\"), \"utf8\"); /* plant:pooled-seed-line */",
-    "  return Buffer.from(line + \"\\n\" + fields.concat(o.accessHash === undefined && o.seed ? [\"seed:\" + o.seed] : [], o.mark ? [\"mark \" + o.mark] : []).map(String).join(\"\\n\"), \"utf8\");"], "pooled");
-  await plant("dpp20", ["  return Buffer.from(line + \"\\n\" + fields.concat(o.seed ? [\"seed:\" + o.seed] : [], o.mark ? [\"mark \" + o.mark] : []).map(String).join(\"\\n\"), \"utf8\"); /* plant:pooled-seed-line */",
-    "  return Buffer.from(line + \"\\n\" + fields.concat(o.seed ? [\"seed:\" + o.seed] : []).map(String).join(\"\\n\"), \"utf8\");"], "pooled");
-  await plant("dpp21", ["  if (mark) o.mark = mark; /* plant:pooled-mark */", ""], "pooled");
+  await plant("dpp6", ["  if (pooled === true) return signinDeskPooledBody(provider, idToken, desk, seed, t, sign, accessToken); /* plant:pooled-body */", ""], "pooled");
+  await plant("dpp17", ["  return Buffer.from(line + \"\\n\" + fields.concat(o.seed ? [\"seed:\" + o.seed] : []).map(String).join(\"\\n\"), \"utf8\"); /* plant:pooled-seed-line */",
+    "  return Buffer.from(line + \"\\n\" + fields.concat(o.accessHash !== undefined && o.seed ? [\"seed:\" + o.seed] : []).map(String).join(\"\\n\"), \"utf8\");"], "pooled");
+  await plant("dpp18", ["  return Buffer.from(line + \"\\n\" + fields.concat(o.seed ? [\"seed:\" + o.seed] : []).map(String).join(\"\\n\"), \"utf8\"); /* plant:pooled-seed-line */",
+    "  return Buffer.from(line + \"\\n\" + fields.concat(o.accessHash === undefined && o.seed ? [\"seed:\" + o.seed] : []).map(String).join(\"\\n\"), \"utf8\");"], "pooled");
+  await plant("dpp20", ["  const mark = io.pooled === true ? undefined : signinMark(sub, io); /* plant:pooled-no-mark */",
+    "  const mark = signinMark(sub, io);"], "pooledNoMark");
   await plant("dpp19", ["  const o = { provider: provider, tokenHash: signinTokenHash(idToken), desk: desk, t: t, seed: seed || \"\" }; /* plant:pooled-seed */",
     "  const o = { provider: provider, tokenHash: signinTokenHash(idToken), desk: desk, t: t };"], "pooled");
   /* N1's plant: the identity read from a host-local path. */
