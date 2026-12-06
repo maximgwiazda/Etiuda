@@ -15,7 +15,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "relay-seats-plants-"));
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 240;
+const EXPECTED = 241;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 /* ETIUDA_PLANT_ONLY, a comma list of plant tags or planted names: only those plants run, every other is skipped, so one plant is proved
    alone without the whole sweep. */
@@ -1386,6 +1386,26 @@ async function main() {
       oldestDropped: dropped.every(k => kept.indexOf(k) < 0) }) };
   }
   await leg("s30i", freedMergeCapScene, "an ordinary licence's merged freed list never holds more than FREED_MAX: a second grant naming three new keys on a full list keeps the FREED_MAX newest by instant and drops the three oldest");
+  /* Past the cap the newest grant's own list wins over freeing time: the service picks it by each row's end, so a key freed long ago and
+     still named outlives newer-freed rows the service has since dropped as ended. */
+  async function freedCapByGrantScene() {
+    const w = await team({}), a = w.desks.a;
+    w.R.clock.now = T0 + 10 * MIN;
+    const t1 = w.R.clock.now, oldAt = t1 - 5 * DAY;
+    a.cert = certFor(a.pub, hex(16), oldAt - DAY, 7 * DAY);
+    const recent = Array.from({ length: C.FREED_MAX - 1 }, (_, i) => ({ key: hex(32), at: t1 - i }));
+    const first = await renew(w, grantAt(w.lead.pub, t1, undefined, { fields: { freed: recent.concat([{ key: a.pub, at: oldAt }]) } }));
+    w.R.clock.now = t1 + MIN;
+    const t2 = w.R.clock.now, ended = recent.slice(0, 3), fresh = Array.from({ length: 3 }, (_, i) => ({ key: hex(32), at: t2 - i }));
+    const second = await renew(w, grantAt(w.lead.pub, t2, undefined, { fields: { freed: fresh.concat(recent.slice(3), [{ key: a.pub, at: oldAt }]) } }));
+    const kept = ((storeOf(w).get("freedAll") || {}).freed || []).map(x => x.key);
+    const oldKept = kept.indexOf(a.pub) > -1, endedDropped = ended.every(x => kept.indexOf(x.key) < 0);
+    const hello = await session(w, a, a.cert);
+    const ok = first.status === 200 && second.status === 200 && kept.length === C.FREED_MAX && oldKept && endedDropped
+      && fresh.every(x => kept.indexOf(x.key) > -1) && refused(hello, "seat-lapsed");
+    return { ok, detail: brief({ first: said(first), second: said(second), kept: kept.length, oldFreedStillNamedKept: oldKept, endedDropped, hello: said(hello) }) };
+  }
+  await leg("s30k", freedCapByGrantScene, "past FREED_MAX the merged freed list keeps every row the newest grant names: a key freed days ago and still named stays, and its certificate from before the freeing is refused seat-lapsed, while three newer-freed rows the grant no longer names are dropped");
   async function ordinaryLicenceScene() {
     const w = await team({}), a = w.desks.a, b = w.desks.b, j = joiner(w, "j"), inv = await inviteOn(w), inv2 = await inviteOn(w);
     const L = w.licence, otherL = hex(16), t1 = T0 + 5 * MIN;
@@ -1745,6 +1765,7 @@ async function main() {
     ["freed-invite-sessions", "s30g", freedOrdinaryScene, "an ordinary freed key's invitation session lives on"],
     ["freed-ordinary-later", "s30h", freedOlderAtScene, "a grant naming a held key at an earlier instant replaces the later one"],
     ["freed-ordinary-cap", "s30i", freedMergeCapScene, "the merged freed list has no cap"],
+    ["freed-cap-by-grant", "s30k", freedCapByGrantScene, "past the cap the merged freed list keeps the newest-freed rows, so a row the newest grant still names falls off"],
     ["grant-licence", "s30j", ordinaryLicenceScene, "an ordinary grant's licence field is taken whatever its shape or placement"],
     ["grant-licence-kept", "s30j", ordinaryLicenceScene, "an ordinary grant's licence is not kept"],
     ["freed-licence", "s30j", ordinaryLicenceScene, "a freed key clears freedBefore with another licence or deskOnly certificate"],
