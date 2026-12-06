@@ -899,10 +899,11 @@ function signinInvitedLine(x){
   const line=named(x.lead ? named(t("{LEAD} invites this account to join {TEAM}."),"{LEAD}",x.lead) : t("This account is invited to join {TEAM} by its team leader."),"{TEAM}",x.team||t("Team")); /* plant:invite-nameless */
   return x.until ? line+" "+named(t("Open until {DATE}."),"{DATE}",doorDay(x.until, Date.now())) : line;
 }
-/* `kind` the shell's refusal, "stale" where the service refused the request's time, or "full" where no desk seat is free; in both cases the invitation stays for another Join. */
+/* `kind` the shell's refusal, "stale" where the service refused the request's time, or "full" where no desk seat is free, or "signin" where the desk's seat was freed; in each case the invitation stays for another Join. */
 function signinJoinRefusedHtml(kind){
   const k=typeof kind==="string" ? kind : signinJoinRefused;
   if(k==="stale") return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("This computer's clock is more than five minutes out, so the sign-in service did not take the request.")+" "+t("Nothing changed. Once the clock is right, try again."))+'</p>'; /* plant:join-stale-said */
+  if(k==="signin") return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("Sign in again, then select Join."))+'</p>';
   if(k==="full") return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("No seat is free on this licence. Select Join again when one is free."))+'</p>'; /* plant:join-full-said */
   return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("This invitation could not be accepted. Ask the team leader for a new one."))+'</p>';
 }

@@ -9834,6 +9834,8 @@ What is typed here stays in this browser.`;
     "This account is invited to join a team.": "To konto otrzymało zaproszenie do zespołu.",
     "Open until {DATE}.": "Zaproszenie ważne do {DATE}.",
     "This invitation could not be accepted. Ask the team leader for a new one.": "Nie udało się przyjąć zaproszenia. Należy poprosić lidera zespołu o nowe.",
+    /* Words: a placeholder for the copywriter. */
+    "Sign in again, then select Join.": "Należy zalogować się ponownie, a potem wybrać Dołącz.",
     "No seat is free on this licence. Select Join again when one is free.": "W tej licencji nie ma wolnego miejsca. Należy ponownie wybrać Dołącz, gdy miejsce się zwolni.",
     "Check now": "Sprawdź teraz",
     "Licence for one person": "Licencja dla jednej osoby",
@@ -31860,6 +31862,7 @@ What is typed here stays in this browser.`;
   function signinJoinRefusedHtml(kind) {
     const k = typeof kind === "string" ? kind : signinJoinRefused;
     if (k === "stale") return '<p class="sgn-cap sgn-join-no" role="status">' + esc(t("This computer's clock is more than five minutes out, so the sign-in service did not take the request.") + " " + t("Nothing changed. Once the clock is right, try again.")) + "</p>";
+    if (k === "signin") return '<p class="sgn-cap sgn-join-no" role="status">' + esc(t("Sign in again, then select Join.")) + "</p>";
     if (k === "full") return '<p class="sgn-cap sgn-join-no" role="status">' + esc(t("No seat is free on this licence. Select Join again when one is free.")) + "</p>";
     return '<p class="sgn-cap sgn-join-no" role="status">' + esc(t("This invitation could not be accepted. Ask the team leader for a new one.")) + "</p>";
   }
