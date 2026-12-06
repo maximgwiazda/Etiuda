@@ -221,7 +221,8 @@ const eq = (got, want) => got === want ? true
   check("polish.js", "genitive -ya after a vowel is written -yi",
     () => eq(["Maya", "Freya", "Soraya"].map(P.plGenitive).join("|"), "Mayi|Freyi|Sorayi"));
   check("polish.js", "genitive -ia: the listed exceptions (Kostia, Mitia, Petia, Kostya, Anastasia)",
-    () => eq(["Kostia", "Mitia", "Petia", "Kostya", "Anastasia"].map(P.plGenitive).join("|"), "Kosti|Miti|Peti|Kosti|Anastasii"));
+    () => eq(["Kostia", "Mitia", "Petia", "Kostya", "Anastasia", "Katia", "Katya", "Mitya", "Petya"].map(P.plGenitive).join("|"),
+      "Kosti|Miti|Peti|Kosti|Anastasii|Kati|Kati|Miti|Peti"));
   check("polish.js", "genitive -ia: -sia, -zia, -dzia take -i",
     () => eq(["Kasia", "Marysia", "Zuzia", "Madzia"].map(P.plGenitive).join("|"), "Kasi|Marysi|Zuzi|Madzi"));
   check("polish.js", "genitive -ia: -nia takes -i in a two-syllable name and -ii in a longer one",

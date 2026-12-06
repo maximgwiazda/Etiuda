@@ -60,7 +60,7 @@ const PL_GEN_PAIRS = [
 "Jeremi:Jeremiego Marceli:Marcelego Walenty:Walentego",
 "Aleksy:Aleksego Bazyli:Bazylego Bonifacy:Bonifacego Eustachy:Eustachego Horacy:Horacego Konstanty:Konstantego Pankracy:Pankracego Atanazy:Atanazego Walery:Walerego Makary:Makarego Gerwazy:Gerwazego",
 // Names the -ia rule would decline the other way.
-"Kostia:Kosti Kostya:Kosti Mitia:Miti Petia:Peti Anastasia:Anastasii",
+"Kostia:Kosti Kostya:Kosti Mitia:Miti Mitya:Miti Petia:Peti Petya:Peti Katia:Kati Katya:Kati Anastasia:Anastasii",
 // Male -io diminutives (listed here so foreign -io names stay untouched).
 "Henio:Henia Józio:Józia Kazio:Kazia Stasio:Stasia Zbysio:Zbysia Rysio:Rysia Zdzisio:Zdzisia Edzio:Edzia Franio:Frania Władzio:Władzia Tadzio:Tadzia Grzesio:Grzesia Jasio:Jasia Lesio:Lesia Gucio:Gucia",
 // Female consonant-ending names (invariant in Polish; kept out of the masculine -a rule).

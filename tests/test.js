@@ -481,7 +481,7 @@ function runUnitTests() {
     ["Walery", "Walerego"], ["Bazyli", "Bazylego"], ["Hilary", "Hilarego"], ["Makary", "Makarego"], ["Zachary", "Zachary"],
     ["Rosemary", "Rosemary"], ["Ellery", "Ellery"], ["Gracy", "Gracy"], ["Leoni", "Leoni"],
     ["Kostia", "Kosti"], ["Kostya", "Kosti"], ["Sonia", "Soni"], ["Olivia", "Olivii"], ["Tia", "Tii"], ["Mia", "Mii"], ["Pia", "Pii"],
-    ["Maya", "Mayi"], ["Freya", "Freyi"], ["Soraya", "Sorayi"], ["Mitia", "Miti"], ["Petia", "Peti"], ["Anastasia", "Anastasii"], ["Kasia", "Kasi"], ["Madzia", "Madzi"], ["Kinia", "Kini"],
+    ["Maya", "Mayi"], ["Freya", "Freyi"], ["Soraya", "Sorayi"], ["Mitia", "Miti"], ["Katia", "Kati"], ["Katya", "Kati"], ["Mitya", "Miti"], ["Petya", "Peti"], ["Petia", "Peti"], ["Anastasia", "Anastasii"], ["Kasia", "Kasi"], ["Madzia", "Madzi"], ["Kinia", "Kini"],
     ["Stefania", "Stefanii"], ["Ewcia", "Ewci"], ["Lucia", "Lucii"], ["Alicia", "Alicii"], ["Patricia", "Patricii"],
     ["Natia", "Natii"], ["Letitia", "Letitii"], ["Nadia", "Nadii"], ["Lidia", "Lidii"], ["Sonya", "Soni"], ["Inés", "Inés"], ["Nel", "Nel"],
     ["Marco", "Marca"], ["Paco", "Paca"], ["Franco", "Franca"], ["Rocco", "Rocca"], ["Coco", "Coco"],
