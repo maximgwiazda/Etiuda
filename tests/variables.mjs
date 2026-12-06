@@ -503,7 +503,10 @@ try {
     const run = (dir, arg) => spawnSync(process.execPath, [fileURLToPath(import.meta.url), "--grid", dir, arg || ""], { encoding: "utf8", maxBuffer: 1 << 28 });
     const was = run(tmp), now = run(path.join(ROOT, "src", "modules")), team = run(path.join(ROOT, "src", "modules"), "vars");
     let a = [], b = [], c = [];
-    try { a = JSON.parse(was.stdout); b = JSON.parse(now.stdout); c = JSON.parse(team.stdout); } catch (e) { /* counted below */ }
+    /* The missing-name tag reads in words now ("customer's name"), in either language: the old tree's
+       "PAX" mark is read as the same tag, and nothing else is normalised. */
+    const NP = s => typeof s === "string" ? s.replace(/(?:PAX|customer's name|imię klienta)/g, "PAX") : s;
+    try { a = JSON.parse(was.stdout).map(NP); b = JSON.parse(now.stdout).map(NP); c = JSON.parse(team.stdout).map(NP); } catch (e) { /* counted below */ }
     const diff = a.findIndex((x, i) => x !== b[i]);
     check(a.length > 1000 && a.length === b.length && diff < 0,
       "9a " + a.length + " fills of " + BASE + " and " + b.length + " of this tree, every one the same text"

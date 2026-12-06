@@ -222,7 +222,7 @@ function varMark(name){
     case "NAME": return t("NAME");
     case "GENDER": return t("GENDER");
     case "GREET": return t("GREET");
-    case "PAX": return t("PAX");
+    case "PAX": return t("customer's name");
     case "NAME_VOCATIVE": return t("customer's name");
     case "NAME_GENITIVE": return t("customer's name (genitive)");
     case "INTENT": return t("INTENT");
@@ -323,11 +323,11 @@ function fill(s,m,mark,inL,X){
     return def ? varWritten(def,m,L,facts(),X) : paxOwnWords(rawName, own?m:PAX_ETIUDA, L, facts);
   };
   const nPax=resolveAddress(n,"PAX","NAME_VOCATIVE");
-  if(nPax) s=s.replace(/\{PAX\}/g, ()=>M(nPax,t("PAX")));
+  if(nPax) s=s.replace(/\{PAX\}/g, ()=>M(nPax,t("customer's name")));
   /* No name: drop the token AND the separator that introduced it - "Good morning," not
      "Good morning ,", and no stranded comma at a sentence end. The macro stays
      paste-ready instead of needing a manual cleanup of orphaned punctuation. */
-  else s=s.replace(/,?[ \t]*\{PAX\}/g, mark?" "+MISS(t("PAX")):"");
+  else s=s.replace(/,?[ \t]*\{PAX\}/g, mark?" "+MISS(t("customer's name")):"");
   const nVoc=resolveAddress(n,"NAME_VOCATIVE","PAX");
   if(nVoc) s=s.replace(/\{NAME_VOCATIVE\}/g, ()=>M(nVoc,t("customer's name")));
   else s=s.replace(/,?[ \t]*\{NAME_VOCATIVE\}/g, mark?" "+MISS(t("customer's name")):"");

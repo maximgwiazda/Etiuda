@@ -211,8 +211,13 @@ const eq = (got, want) => got === want ? true
     () => eq(["Joe", "Alejandro", "Noemi", "Emily", "Ingrid", "Guest", "Klient", "Yoko", "Luca", "Mary", "Wendy", "Sandy", "Cindy", "Kerry"].map(P.plGenitive).join("|"),
       "Joe|Alejandro|Noemi|Emily|Ingrid|Guest|Klient|Yoko|Luca|Mary|Wendy|Sandy|Cindy|Kerry"));
   check("polish.js", "genitive declines masculine -ry/-cy/-dy/-ni, -x, -ea and consonant+ko names",
-    () => eq(["Walery", "Zachary", "Max", "Felix", "Alex", "Lew", "Andrea", "Bolko", "Zbyszko"].map(P.plGenitive).join("|"),
-      "Walerego|Zacharego|Maxa|Felixa|Alexa|Lwa|Andrei|Bolka|Zbyszka"));
+    () => eq(["Walery", "Makary", "Max", "Felix", "Alex", "Lew", "Andrea", "Bolko", "Zbyszko"].map(P.plGenitive).join("|"),
+      "Walerego|Makarego|Maxa|Felixa|Alexa|Lwa|Andrei|Bolka|Zbyszka"));
+  check("polish.js", "genitive leaves foreign names in -ary/-ery/-acy/-oni and Inés, Nel as typed, and softens -ia/-ya after a consonant",
+    () => eq(["Zachary", "Rosemary", "Ellery", "Gracy", "Leoni", "Inés", "Nel", "Kostia", "Kostya", "Coco"].map(P.plGenitive).join("|"),
+      "Zachary|Rosemary|Ellery|Gracy|Leoni|Inés|Nel|Kosti|Kosti|Coco"));
+  check("polish.js", "genitive declines men's names in -co like -ko",
+    () => eq(["Marco", "Paco", "Franco", "Rocco"].map(P.plGenitive).join("|"), "Marca|Paca|Franca|Rocca"));
 }
 
 /* ------------------------------------------------------------------ greeting.js
@@ -3586,10 +3591,11 @@ const CARD_B = {
       LN.toggleLanes(true);
       const warnHtml = lanesBox.innerHTML;
       LN.toggleLanes(false);
+      const nameChip = /<span class="fillmiss">customer(?:'|&#39;)s name<\/span>/;
       check("lanes.js", "1008w1 the lanes render unresolved tokens as fillmiss chips in the reply now and in the next replies",
-        () => eq([/<span class="fillmiss">PAX<\/span>/.test(warnHtml), /<span class="fillmiss">INTENT<\/span>/.test(warnHtml),
-          warnHtml.split('<div class="card ln-now"')[1].indexOf('<span class="fillmiss">PAX</span>') > -1,
-          warnHtml.split('<div class="ln-next"')[1].indexOf('<span class="fillmiss">PAX</span>') > -1].join(","),
+        () => eq([nameChip.test(warnHtml), /<span class="fillmiss">INTENT<\/span>/.test(warnHtml),
+          nameChip.test(warnHtml.split('<div class="card ln-now"')[1]),
+          nameChip.test(warnHtml.split('<div class="ln-next"')[1])].join(","),
           "true,true,true,true"));
 
       /* 1008w2: with nothing marked, Enter in the lanes copies nothing and marks row 0 */

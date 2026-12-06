@@ -5361,7 +5361,7 @@ body.e-host .row .win-btn:focus-visible{outline-offset:-2px}
         <input id="pax" placeholder="customer's name" autocomplete="rc-pax" spellcheck="false"
                autocorrect="off" autocapitalize="off" data-lpignore="true" data-1p-ignore="true" data-form-type="other"
                title="The customer's name as the chat gives it. Replies use the first name.">
-        <button type="button" class="field-clear" id="paxClear" title="Clear customer name" aria-label="Clear customer name"><svg class="ic-x" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path class="tt-a" stroke-width="1.92" d="M13.6 17.5H18.3"/><path d="M5.8 17.5l-3.6-3.6c-.8-.8-.8-2 0-2.8l8-8c.8-.8 2-.8 2.8 0l4.7 4.7c.8.8.8 2 0 2.8l-6.9 6.9"/><path d="M5.8 17.5h5"/><path d="M4.2 9.2l7.5 7.5"/></svg></button>
+        <button type="button" class="field-clear" id="paxClear" title="Clear customer's name" aria-label="Clear customer's name"><svg class="ic-x" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path class="tt-a" stroke-width="1.92" d="M13.6 17.5H18.3"/><path d="M5.8 17.5l-3.6-3.6c-.8-.8-.8-2 0-2.8l8-8c.8-.8 2-.8 2.8 0l4.7 4.7c.8.8.8 2 0 2.8l-6.9 6.9"/><path d="M5.8 17.5h5"/><path d="M4.2 9.2l7.5 7.5"/></svg></button>
         <!-- Its words are set by syncGenderGlyph, by how the gender was reached; the sweep is kept off. -->
         <div id="genderDrum" role="spinbutton" tabindex="0" data-i18n-skip><div class="gd-track"></div></div>
       </div></div>
@@ -6090,13 +6090,11 @@ What is typed here stays in this browser.`;
     "Jerzy:Jerzego Antoni:Antoniego Ignacy:Ignacego Cezary:Cezarego Ksawery:Ksawerego",
     "Maurycy:Maurycego Wincenty:Wincentego Hilary:Hilarego Alojzy:Alojzego Ambroży:Ambrożego Dionizy:Dionizego",
     "Jeremi:Jeremiego Marceli:Marcelego Walenty:Walentego",
-    "Aleksy:Aleksego Bazyli:Bazylego Bonifacy:Bonifacego Eustachy:Eustachego Horacy:Horacego Konstanty:Konstantego Pankracy:Pankracego Atanazy:Atanazego",
-    // Foreign names the -acy/-ery rule below would take for Polish masculine ones.
-    "Stacy:Stacy Tracy:Tracy Macy:Macy Lacy:Lacy Avery:Avery Emery:Emery",
+    "Aleksy:Aleksego Bazyli:Bazylego Bonifacy:Bonifacego Eustachy:Eustachego Horacy:Horacego Konstanty:Konstantego Pankracy:Pankracego Atanazy:Atanazego Walery:Walerego Makary:Makarego Gerwazy:Gerwazego",
     // Male -io diminutives (listed here so foreign -io names stay untouched).
     "Henio:Henia Józio:Józia Kazio:Kazia Stasio:Stasia Zbysio:Zbysia Rysio:Rysia Zdzisio:Zdzisia Edzio:Edzia Franio:Frania Władzio:Władzia Tadzio:Tadzia Grzesio:Grzesia Jasio:Jasia Lesio:Lesia Gucio:Gucia",
     // Female consonant-ending names (invariant in Polish; kept out of the masculine -a rule).
-    "Abigail:Abigail Ingrid:Ingrid Carmen:Carmen Miriam:Miriam Ruth:Ruth Rut:Rut Rachel:Rachel Agnes:Agnes Karin:Karin Kirsten:Kirsten Elizabeth:Elizabeth Judith:Judith Edith:Edith Megan:Megan Karen:Karen Ellen:Ellen Helen:Helen Dolores:Dolores Mercedes:Mercedes Doris:Doris Iris:Iris Gladys:Gladys"
+    "Abigail:Abigail Ingrid:Ingrid Carmen:Carmen Miriam:Miriam Ruth:Ruth Rut:Rut Rachel:Rachel Agnes:Agnes Karin:Karin Kirsten:Kirsten Elizabeth:Elizabeth Judith:Judith Edith:Edith Megan:Megan Karen:Karen Ellen:Ellen Helen:Helen Dolores:Dolores Mercedes:Mercedes Doris:Doris Iris:Iris Gladys:Gladys Inés:Inés Nel:Nel Coco:Coco"
   ].join(" ");
   var PL_GEN = {};
   function fillDeclTable(pairs, out) {
@@ -6143,12 +6141,12 @@ What is typed here stays in this browser.`;
     if (/[aąeęioóuy]ja$/i.test(n)) return n.slice(0, -2) + "i";
     if (/ja$/i.test(n) && n.length > 3) return n.slice(0, -1) + "i";
     if (n.length > 2 && /[kgl]a$/i.test(n)) return n.slice(0, -1) + "i";
+    if (n.length > 3 && /[^aąeęioóuy][iy]a$/i.test(n)) return /ia$/i.test(n) ? n.slice(0, -1) : n.slice(0, -2) + "i";
     if (/ea$/i.test(n) && n.length > 3) return n.slice(0, -1) + "i";
     if (/uca$/i.test(n)) return n;
     if (n.length > 2 && /a$/i.test(n)) return n.slice(0, -1) + "y";
-    if (n.length > 4 && /(ary|ery|acy|icy|yli)$/i.test(n)) return n.slice(0, -1) + "ego";
-    if (n.length > 4 && /oni$/i.test(n)) return n + "ego";
     if (n.length > 3 && /[^aeiouyąęó]ko$/i.test(n)) return n.slice(0, -1) + "a";
+    if (n.length > 3 && /co$/i.test(n)) return n.slice(0, -1) + "a";
     if (n.length > 2 && /[^aąeęioóuy]$/i.test(n)) {
       if (/ś$/i.test(n)) return n.slice(0, -1) + "sia";
       if (/ć$/i.test(n)) return n.slice(0, -1) + "cia";
@@ -9274,7 +9272,6 @@ What is typed here stays in this browser.`;
     "Hide the category bar until Ctrl is held": "Ukryj pasek kategorii do czasu przytrzymania Ctrl",
     "Hide the intent panel; its chips then appear on the first card that uses {INTENT}": "Ukryj panel intencji; przyciski intencji pojawią się wtedy na pierwszej karcie, która używa INTENCJA",
     "AGENT": "AGENT",
-    "PAX": "PAX",
     "customer's name (genitive)": "imię klienta (dopełniacz)",
     "INTENT": "INTENCJA",
     "Intents arrive with a catalog.": "Intencje przynosi katalog.",
@@ -9321,7 +9318,7 @@ What is typed here stays in this browser.`;
     "Click to pick, again to clear, and hold Ctrl for several": "Kliknij, aby wybrać, i ponownie, aby odznaczyć; z Ctrl można wybrać kilka",
     "Set {INTENT}": "Ustaw {INTENT}",
     "Clear": "Wyczyść",
-    "Clear customer name": "Wyczyść imię klienta",
+    "Clear customer's name": "Wyczyść imię klienta",
     "Clear intents": "Wyczyść intencje",
     "Clear all selected intents": "Wyczyść wszystkie wybrane intencje",
     "All categories": "Wszystkie kategorie",
@@ -16393,7 +16390,7 @@ What is typed here stays in this browser.`;
       case "GREET":
         return t("GREET");
       case "PAX":
-        return t("PAX");
+        return t("customer's name");
       case "NAME_VOCATIVE":
         return t("customer's name");
       case "NAME_GENITIVE":
@@ -16468,8 +16465,8 @@ What is typed here stays in this browser.`;
       return def ? varWritten(def, m, L, facts(), X) : paxOwnWords(rawName, own ? m : PAX_ETIUDA, L, facts);
     };
     const nPax = resolveAddress(n, "PAX", "NAME_VOCATIVE");
-    if (nPax) s = s.replace(/\{PAX\}/g, () => M2(nPax, t("PAX")));
-    else s = s.replace(/,?[ \t]*\{PAX\}/g, mark ? " " + MISS(t("PAX")) : "");
+    if (nPax) s = s.replace(/\{PAX\}/g, () => M2(nPax, t("customer's name")));
+    else s = s.replace(/,?[ \t]*\{PAX\}/g, mark ? " " + MISS(t("customer's name")) : "");
     const nVoc = resolveAddress(n, "NAME_VOCATIVE", "PAX");
     if (nVoc) s = s.replace(/\{NAME_VOCATIVE\}/g, () => M2(nVoc, t("customer's name")));
     else s = s.replace(/,?[ \t]*\{NAME_VOCATIVE\}/g, mark ? " " + MISS(t("customer's name")) : "");

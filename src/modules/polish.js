@@ -58,13 +58,11 @@ const PL_GEN_PAIRS = [
 "Jerzy:Jerzego Antoni:Antoniego Ignacy:Ignacego Cezary:Cezarego Ksawery:Ksawerego",
 "Maurycy:Maurycego Wincenty:Wincentego Hilary:Hilarego Alojzy:Alojzego Ambroży:Ambrożego Dionizy:Dionizego",
 "Jeremi:Jeremiego Marceli:Marcelego Walenty:Walentego",
-"Aleksy:Aleksego Bazyli:Bazylego Bonifacy:Bonifacego Eustachy:Eustachego Horacy:Horacego Konstanty:Konstantego Pankracy:Pankracego Atanazy:Atanazego",
-// Foreign names the -acy/-ery rule below would take for Polish masculine ones.
-"Stacy:Stacy Tracy:Tracy Macy:Macy Lacy:Lacy Avery:Avery Emery:Emery",
+"Aleksy:Aleksego Bazyli:Bazylego Bonifacy:Bonifacego Eustachy:Eustachego Horacy:Horacego Konstanty:Konstantego Pankracy:Pankracego Atanazy:Atanazego Walery:Walerego Makary:Makarego Gerwazy:Gerwazego",
 // Male -io diminutives (listed here so foreign -io names stay untouched).
 "Henio:Henia Józio:Józia Kazio:Kazia Stasio:Stasia Zbysio:Zbysia Rysio:Rysia Zdzisio:Zdzisia Edzio:Edzia Franio:Frania Władzio:Władzia Tadzio:Tadzia Grzesio:Grzesia Jasio:Jasia Lesio:Lesia Gucio:Gucia",
 // Female consonant-ending names (invariant in Polish; kept out of the masculine -a rule).
-"Abigail:Abigail Ingrid:Ingrid Carmen:Carmen Miriam:Miriam Ruth:Ruth Rut:Rut Rachel:Rachel Agnes:Agnes Karin:Karin Kirsten:Kirsten Elizabeth:Elizabeth Judith:Judith Edith:Edith Megan:Megan Karen:Karen Ellen:Ellen Helen:Helen Dolores:Dolores Mercedes:Mercedes Doris:Doris Iris:Iris Gladys:Gladys"
+"Abigail:Abigail Ingrid:Ingrid Carmen:Carmen Miriam:Miriam Ruth:Ruth Rut:Rut Rachel:Rachel Agnes:Agnes Karin:Karin Kirsten:Kirsten Elizabeth:Elizabeth Judith:Judith Edith:Edith Megan:Megan Karen:Karen Ellen:Ellen Helen:Helen Dolores:Dolores Mercedes:Mercedes Doris:Doris Iris:Iris Gladys:Gladys Inés:Inés Nel:Nel Coco:Coco"
 ].join(" ");
 const PL_GEN={};
 function fillDeclTable(pairs,out){
@@ -142,16 +140,18 @@ function plGenitive(name){
   if(/[aąeęioóuy]ja$/i.test(n)) return n.slice(0,-2)+"i";
   if(/ja$/i.test(n) && n.length>3) return n.slice(0,-1)+"i";
   if(n.length>2 && /[kgl]a$/i.test(n)) return n.slice(0,-1)+"i";
+  // Consonant + -ia or -ya (Kostia, Kostya) takes -i; -ria, -lia and the like are caught earlier.
+  if(n.length>3 && /[^aąeęioóuy][iy]a$/i.test(n)) return /ia$/i.test(n) ? n.slice(0,-1) : n.slice(0,-2)+"i";
   if(/ea$/i.test(n) && n.length>3) return n.slice(0,-1)+"i";
   if(/uca$/i.test(n)) return n;                              // Luca: a man's name, not Lucy
   if(n.length>2 && /a$/i.test(n)) return n.slice(0,-1)+"y";
 
-  /* Polish masculine adjectival shapes outside the table (Walery, Cezary, Ignacy, Bazyli,
-     Antoni). Narrow on purpose: a bare -y or -ni would decline Mary, Wendy and Toni. */
-  if(n.length>4 && /(ary|ery|acy|icy|yli)$/i.test(n)) return n.slice(0,-1)+"ego";
-  if(n.length>4 && /oni$/i.test(n)) return n+"ego";
+  /* Masculine -y and -i names are listed, not derived: a suffix rule declines Zachary,
+     Rosemary, Gracy and Leoni. */
   // Consonant + -ko is masculine (Bolko, Marko); vowel + -ko is Japanese and female (Yoko, Keiko).
   if(n.length>3 && /[^aeiouyąęó]ko$/i.test(n)) return n.slice(0,-1)+"a";
+  // Men's names in -co (Marco, Franco) decline like -ko; women's (Coco) are listed.
+  if(n.length>3 && /co$/i.test(n)) return n.slice(0,-1)+"a";
 
   if(n.length>2 && /[^aąeęioóuy]$/i.test(n)){
     if(/ś$/i.test(n)) return n.slice(0,-1)+"sia";

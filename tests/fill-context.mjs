@@ -221,7 +221,11 @@ eq("fc19", [tryFill("{GREET}, {NAME_VOCATIVE}.", card("{GREET}, {NAME_VOCATIVE}.
     const run = (dir, mode) => spawnSync(process.execPath, [SELF, "--grid", dir, mode || ""], { encoding: "utf8", maxBuffer: 1 << 28 });
     const was = run(tmp), now = run(MODDIR), ctl = run(MODDIR, "control");
     let a = {}, b = {}, c = {};
-    try { a = JSON.parse(was.stdout); b = JSON.parse(now.stdout); c = JSON.parse(ctl.stdout); } catch (e) { /* counted below */ }
+    /* The missing-name tag reads in words now ("customer's name"), in either language: the old tree's
+       "PAX" mark is read as the same tag, and nothing else is normalised. */
+    const NP = s => typeof s === "string" ? s.replace(/(?:PAX|customer's name|imię klienta)/g, "PAX") : s;
+    const norm = o => (o.out = (o.out || []).map(NP), o.twin = (o.twin || []).map(NP), o);
+    try { a = norm(JSON.parse(was.stdout)); b = norm(JSON.parse(now.stdout)); c = norm(JSON.parse(ctl.stdout)); } catch (e) { /* counted below */ }
     const diff = (a.out || []).findIndex((x, i) => x !== (b.out || [])[i]);
     check((a.out || []).length > 3000 && (a.out || []).length === (b.out || []).length && diff < 0,
       "fcg1 " + (a.out || []).length + " desk fills of " + BASE + " and " + (b.out || []).length + " of this tree, every one the same text"
