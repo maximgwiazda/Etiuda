@@ -8393,8 +8393,9 @@ async function main() {
        lead-other's words took the shell's LINK_KEY and moved it again; the deployed relay sends the new words from its next deploy.
        A lead seat's certificate mark, the "lead" line signed from CERT_MARKS, moved it again: the service signs it before this relay runs.
        A door full for the moment took its own refusal, door-full (429), apart from the rate a turned-away desk also meets.
-       A trial's grant over a running paid end added one refusal, trial-over-paid (403): its reason word and its STATUS row. */
-    const WIRE_SHA = "db9a715b34ebcf5d7fe68d535a221cdd47eb274dd120ef59052992b9a23f3e7a";
+       A trial's grant over a running paid end added one refusal, trial-over-paid (403): its reason word and its STATUS row.
+       The service's freed notice moved it: noticeWhy, which the digest reads after noticeBytes, takes the freed kind's keys. */
+    const WIRE_SHA = "afaeffd65df8107bb5a8b60e123179fad34c89aab3b1f310f8c105df4f9c60fb";
     check(sha(wire) === WIRE_SHA && forms.length > 200,
       "1013w the relay's wire is as it was: its routes, methods, refusals and their words, socket closes and signed byte forms digest to "
       + WIRE_SHA.slice(0, 12) + ": " + sha(wire).slice(0, 12));
