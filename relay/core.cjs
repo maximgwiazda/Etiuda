@@ -1596,10 +1596,14 @@ function createCore(deps) {
     if (store.list("chu:").length >= CHALLENGES_MAX) return false; /* plant:challenge-cap */
     return true;
   }
-  /* An invitation's rows by its id; a key's by the key, on a row that names no invitation. */
-  function challengeShare(inv, key, issuedOnly) {
+  /* An invitation's rows by its id; a key's by the key, on a row that names no invitation; or a door person's across all its requests. */
+  function challengeShare(inv, key, issuedOnly, person) {
     let n = 0;
-    for (const [, row] of store.list("chu:")) if (row && (inv ? row.inv === inv && (!issuedOnly || row.issued === true) : !row.inv && row.key === key)) n++;
+    for (const [, row] of store.list("chu:")) {
+      if (!row) continue;
+      if (person) { if (row.person === person) n++; }
+      else if (inv ? row.inv === inv && (!issuedOnly || row.issued === true) : !row.inv && row.key === key) n++;
+    }
     return n;
   }
   function spendChallenge(nonce, inv) {
@@ -1776,6 +1780,7 @@ function createCore(deps) {
     if (b.withdraw !== true) exempt = false; /* plant:withdraw-asked */
     if (!seat.ok && !exempt) return seat; /* plant:resume-seat */
     const who = seated({ key: null, inv: held.id, bound: b.key, letGo }, exempt ? { ok: true } : seat);
+    if (is(HEX32, held.inv.person)) who.person = held.inv.person;
     if (exempt) who.withdraw = true;
     return issue(b.challenge, who, () => {
       for (const [k, x] of store.list("ses:")) if (x.inv === held.id) store.del(k);
@@ -1831,7 +1836,8 @@ function createCore(deps) {
     const knocked = { ok: true, seat: seatOf(b.door, b.pub), end: b.door.until };
     const bound = boundInvite(b.key);
     if (bound && bound.inv.pub === b.pub) {
-      return issue(b.challenge, seated({ key: null, inv: bound.id, bound: b.key, letGo: bound.inv.uploaded === true }, knocked), () => {
+      const person = is(HEX32, bound.inv.person) ? bound.inv.person : personMark(team, b.door.person);
+      return issue(b.challenge, seated({ key: null, inv: bound.id, bound: b.key, letGo: bound.inv.uploaded === true, person }, knocked), () => {
         for (const [k, x] of store.list("ses:")) if (x.inv === bound.id) store.del(k);
       });
     }
@@ -1851,7 +1857,7 @@ function createCore(deps) {
     const stamps = (Array.isArray(store.get("doorAt")) ? store.get("doorAt") : []).filter(at => Number.isSafeInteger(at) && now - at < DOOR_RATE_MS);
     if (stamps.length >= DOOR_RATE_MAX) return no("rate"); /* plant:door-rate */
     const id = random(16);
-    return issue(b.challenge, seated({ key: null, inv: id, bound: b.key }, knocked), () => {
+    return issue(b.challenge, seated({ key: null, inv: id, bound: b.key, person: mark }, knocked), () => {
       const ord = (store.get("ord") || 0) + 1;
       store.put("ord", ord);
       store.put("inv:" + id, { door: true, spent: true, spentAt: now, uploaded: false, fails: 0, key: b.key, pub: b.pub, box: b.box,
@@ -1935,10 +1941,12 @@ function createCore(deps) {
     keyShare = !who.inv && challengeShare(null, who.key) >= CHALLENGE_SHARE; /* plant:challenge-key-share */
     let invShare = false;
     invShare = !!who.inv && challengeShare(who.inv, null, true) >= CHALLENGE_SHARE; /* plant:challenge-inv-share */
-    if (keyShare || invShare) return no("rate");
+    let personShare = false;
+    personShare = !!who.person && challengeShare(null, null, false, who.person) >= CHALLENGE_SHARE; /* plant:challenge-person-share */
+    if (keyShare || invShare || personShare) return no("rate");
     store.atomic(() => {
       also && also();
-      store.put("chu:" + nonce, who.inv ? { at: now, inv: who.inv, issued: true } : { at: now, inv: null, key: who.key }); /* plant:challenge-use */
+      store.put("chu:" + nonce, who.inv ? Object.assign({ at: now, inv: who.inv, issued: true }, who.person ? { person: who.person } : {}) : { at: now, inv: null, key: who.key }); /* plant:challenge-use */
       let held = store.list("ses:").filter(([k, s]) => (s.until < now ? (store.del(k), false) : true)).sort((a, b) => a[1].until - b[1].until);
       const holds = s => (who.inv ? s.inv === who.inv : !s.inv && s.key === who.key);
       let mine = [];

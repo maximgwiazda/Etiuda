@@ -20,7 +20,7 @@ const require = createRequire(import.meta.url);
 /* Where the plants make their copies of relay files (see "the plants" in main): outside the repository, so no product file is ever written. */
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "relay-unit-plants-"));
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 653; /* fold 128: 648 + 3 (relay admission) + 2 (the join link key) */
+const EXPECTED = 656; /* fold 128: 648 + 3 (relay admission) + 2 (the join link key) + 3 (door person challenge cap) */
 
 /* The sha256 of every file under relay/ and shell/relay/, by path: the plants edit copies, so the run ends with these as it began. */
 function productShas() {
@@ -7656,9 +7656,87 @@ async function main() {
       const ok = up === C.DOOR_LIVE_MAX && back === C.DOOR_LIVE_MAX && got.slice(0, C.DOOR_RATE_MAX).every(r => r.status === 200) && refused(got[C.DOOR_RATE_MAX], "rate");
       return { ok, detail: JSON.stringify({ up, back, first: said(got[0]), takenInTheHour: got.filter(r => r.status === 200).length, then: said(got[C.DOOR_RATE_MAX]) }) };
     }
+    /* One door person with four bound keys (withdrawn requests included) cannot exhaust CHALLENGES_MAX across the team: at most
+       CHALLENGE_SHARE sessions issue to that person per window, and the lead, an enrolled desk and another person still open. */
+    async function personChallengeCapScene() {
+      const w = await doorWorld();
+      const person = hex(32), asks = [];
+      for (let i = 0; i < C.DOOR_PER_PERSON + 1; i++) {
+        const a = await upAtDoor(w, person);
+        if (!a.ok) return { ok: false, detail: "setup upload " + i + " failed" };
+        const wd = await withdrawAtDoor(w, a);
+        if (wd.status !== 200) return { ok: false, detail: "setup withdraw " + i + " failed: " + wd.why };
+        asks.push(a);
+      }
+      w.R.clock.now += C.CHALLENGE_MS + 1;
+      let issued = 0, rated = 0, other = 0;
+      for (const a of asks) {
+        const cert = certFor(a.k.pub, w.ref, w.R.clock.now, { person });
+        for (let i = 0; i < C.CHALLENGE_SHARE; i++) {
+          const r = await helloAs(w, a.k, { seat: cert });
+          if (r.status === 200) issued++;
+          else if (r.status === 429 && refused(r, "rate")) rated++;
+          else other++;
+        }
+      }
+      const lead = await helloAs(w, w.lead);
+      const desk = await helloAs(w, w.desk);
+      const stranger = keyPair(true);
+      const otherPerson = await doorHello(w, stranger, certFor(stranger.pub, w.ref, w.R.clock.now));
+      w.R.clock.now += C.CHALLENGE_MS + 1;
+      const after = await helloAs(w, asks[0].k, { seat: certFor(asks[0].k.pub, w.ref, w.R.clock.now, { person }) });
+      const ok = issued === C.CHALLENGE_SHARE && rated === 3 * C.CHALLENGE_SHARE && other === 0
+        && lead.status === 200 && desk.status === 200 && otherPerson.status === 200 && after.status === 200;
+      return { ok, detail: JSON.stringify({ issued, rated, other, lead: said(lead), desk: said(desk), otherPerson: said(otherPerson), after: said(after) }) };
+    }
+    /* Four non-withdrawn door keys (three unsent past the rate window plus a fourth) resumed via byDoor also share one person cap,
+       while an honest Ask again after a withdrawal still opens a session, uploads anew, and enrols. */
+    async function personDoorPathsScene() {
+      const w = await doorWorld();
+      const person = hex(32), keys = [];
+      for (let i = 0; i < C.DOOR_PER_PERSON; i++) {
+        const k = keyPair(true);
+        const r = await doorHello(w, k, certFor(k.pub, w.ref, w.R.clock.now, { person }));
+        if (r.status !== 200) return { ok: false, detail: "unsent knock " + i + " failed: " + said(r) };
+        keys.push(k);
+      }
+      w.R.clock.now += C.DOOR_RATE_MS + 1;
+      const k4 = keyPair(true);
+      const r4 = await doorHello(w, k4, certFor(k4.pub, w.ref, w.R.clock.now, { person }));
+      if (r4.status !== 200) return { ok: false, detail: "fourth knock failed: " + said(r4) };
+      keys.push(k4);
+      let issued = 1, rated = 0, other = 0;
+      for (const k of keys) {
+        const cert = certFor(k.pub, w.ref, w.R.clock.now, { person });
+        for (let i = 0; i < C.CHALLENGE_SHARE; i++) {
+          const r = await doorHello(w, k, cert);
+          if (r.status === 200) issued++;
+          else if (r.status === 429 && refused(r, "rate")) rated++;
+          else other++;
+        }
+      }
+      const lead = await helloAs(w, w.lead);
+      const w2 = await doorWorld(), p2 = hex(32), a = await upAtDoor(w2, p2);
+      const wd = await withdrawAtDoor(w2, a);
+      const again = await helloAs(w2, a.k, { seat: certFor(a.k.pub, w2.ref, w2.R.clock.now, { person: p2 }) });
+      const anew = B.seal({ relayTeamId: w2.rt, epoch: 1, teamKey: a.sealKey, writer: { keyId: a.k.keyId, privateKey: a.k.privateKey },
+        path: "desks/" + a.place + "/join.json", body: JSON.stringify({ marker: "AskAgain" }), counter: 3, place: "desk:" + a.place,
+        kind: "file", supersedes: wd.del.id });
+      const reUp = await put(w2, again.json && again.json.session, anew, { extra: { pub: a.k.pub } });
+      const yes = await devices(w2, w2.devs.concat([{ id: a.k.keyId, pub: a.k.pub, desk: a.place }]));
+      const ok = issued === C.CHALLENGE_SHARE && rated === keys.length * C.CHALLENGE_SHARE - (C.CHALLENGE_SHARE - 1) && other === 0
+        && lead.status === 200 && a.ok && wd.status === 200 && again.status === 200 && again.json && again.json.invite === true
+        && reUp.status === 200 && yes.status === 200;
+      return { ok, detail: JSON.stringify({ issued, rated, other, lead: said(lead), wd: wd.status, again: said(again), reUp: said(reUp), yes: said(yes) }) };
+    }
     const capBack = await safe(withdrawnCapScene);
     check(capBack.ok, "a4u a team whose " + C.DOOR_LIVE_MAX + " door requests were all taken back still takes the next, and the door's hourly"
       + " rate still refuses the " + (C.DOOR_RATE_MAX + 1) + "th knock in an hour: " + capBack.detail);
+    const personCap = await safe(personChallengeCapScene), personPaths = await safe(personDoorPathsScene);
+    check(personCap.ok, "a4x four bound keys of one door person (withdrawn included), resumed 64 times each inside 5 minutes, spend at most "
+      + C.CHALLENGE_SHARE + " challenges and leave the lead, a desk and another person opening sessions: " + personCap.detail);
+    check(personPaths.ok, "a4y four non-withdrawn door keys resumed via byDoor share the same per-person cap while Ask again after withdrawal"
+      + " still opens, uploads anew, and enrols: " + personPaths.detail);
     const seenBack = await safe(withdrawSeenScene), costBack = await safe(withdrawCostScene), unsent = await safe(unsentCostScene);
     check(seenBack.ok, "a4r a door request its desk takes back: the lead that fetched it is served the desk's box beside the deletion and"
       + " makes the key the request was sealed under, a lead catching up is listed no live request, its blob is gone, and the lead's yes as"
@@ -7707,9 +7785,10 @@ async function main() {
       ["door-own", async () => !(await personScene()).ok, "a4e (no request counts against its person)"],
       ["door-withdrawn-live", async () => !(await withdrawnCapScene()).ok, "a4u (withdrawn requests jam the team's door)"],
       ["door-withdrawn-live", async () => !(await withdrawCostScene()).ok, "a4s (a request taken back still holds its person)"],
+      ["challenge-person-share", async () => !(await personChallengeCapScene()).ok, "a4x (one door person with four bound keys fills the team's challenges)"],
     ];
     const base = taken.ok && refusesAll.ok && closed.ok && register.ok && person.ok && rated.ok && live.ok && tries.ok && request.ok && removed.ok
-      && invs.ok && lapsed.ok && handed.ok && rawId.ok && drops.ok && seenBack.ok && costBack.ok && unsent.ok && capBack.ok;
+      && invs.ok && lapsed.ok && handed.ok && rawId.ok && drops.ok && seenBack.ok && costBack.ok && unsent.ok && capBack.ok && personCap.ok;
     for (const [tag, turns, what] of DOOR_PLANTS) {
       const line = "a4p lifting plant:" + tag + " turns " + what + " red, and the product file is never written";
       if (PLANTS_OFF) { skip(line); continue; }
