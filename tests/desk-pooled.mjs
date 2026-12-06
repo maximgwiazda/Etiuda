@@ -172,7 +172,11 @@ CASES.pooled = s => {
   const pmFirst = s.signinDeskBody("microsoft", ID, DESK, SEED, T, sign, ACC, true);
   const pm = s.signinDeskBody("microsoft", ID, DESK, "", T, sign, ACC, true);
   const plain = s.signinDeskBody("microsoft", ID, DESK, SEED, T, sign), notPooled = s.signinDeskBody("microsoft", ID, DESK, SEED, T, sign, undefined, false);
+  const pMarked = s.signinDeskBody("microsoft", ID, DESK, SEED, T, sign, undefined, true, "8".repeat(64));
+  const pmMarked = s.signinDeskBody("microsoft", ID, DESK, SEED, T, sign, ACC, true, "8".repeat(64));
   return !!p && Object.keys(p).join() === "provider,idToken,desk,pooled,seed,t,sig" && p.pooled === true
+    && !!pMarked && pMarked.mark === "8".repeat(64) && !("mark" in p)
+    && !!pmMarked && pmMarked.mark === "8".repeat(64) && !("mark" in pmFirst)
     && verifies(lines("etiuda-licence-signin-desk-pooled", ["microsoft", sha(ID), DESK, T, "seed:" + SEED]), p.sig)
     && !verifies(lines("etiuda-licence-signin-desk-pooled", ["microsoft", sha(ID), DESK, T]), p.sig)
     && !verifies(lines("etiuda-licence-signin-desk", ["microsoft", sha(ID), DESK, T, "seed:" + SEED]), p.sig)
@@ -185,7 +189,7 @@ CASES.pooled = s => {
     && verifies(lines("etiuda-licence-signin-desk-managed-pooled", ["microsoft", sha(ID), sha(ACC), DESK, T]), pm.sig)
     && !!plain && !("pooled" in plain) && verifies(lines("etiuda-licence-signin-desk", ["microsoft", sha(ID), DESK, T, "seed:" + SEED]), plain.sig)
     && JSON.stringify(Object.keys(notPooled)) === JSON.stringify(Object.keys(plain))
-    && MAIN.indexOf("signinDeskBody(provider, idToken, deskKey, seed, now(), io.sign, accessToken || undefined, io.pooled === true);") >= 0
+    && MAIN.indexOf("signinDeskBody(provider, idToken, deskKey, seed, now(), io.sign, accessToken || undefined, io.pooled === true, mark);") >= 0
     && MAIN.indexOf("get pooled() { const m = signinState().managed; return !!(m && m.nonPersistent); },") >= 0;
 };
 
@@ -307,7 +311,7 @@ if (!PLANTS_OFF && S) {
   await plant("dpp4", ["  out.nonPersistent = sw(own(\"nonpersistent\")) === true; /* plant:np-read */", "  out.nonPersistent = false;"], "today");
   await plant("dpp5", ["  const line = o.accessHash === undefined ? SIGNIN_DESK_POOLED_LINE : SIGNIN_DESK_MANAGED_POOLED_LINE; /* plant:pooled-line */",
     "  const line = o.accessHash === undefined ? SIGNIN_DESK_LINE : SIGNIN_DESK_MANAGED_POOLED_LINE;"], "pooled");
-  await plant("dpp6", ["  if (pooled === true) return signinDeskPooledBody(provider, idToken, desk, seed, t, sign, accessToken); /* plant:pooled-body */", ""], "pooled");
+  await plant("dpp6", ["  if (pooled === true) return signinDeskPooledBody(provider, idToken, desk, seed, t, sign, accessToken, mark); /* plant:pooled-body */", ""], "pooled");
   await plant("dpp17", ["  return Buffer.from(line + \"\\n\" + fields.concat(o.seed ? [\"seed:\" + o.seed] : []).map(String).join(\"\\n\"), \"utf8\"); /* plant:pooled-seed-line */",
     "  return Buffer.from(line + \"\\n\" + fields.concat(o.accessHash !== undefined && o.seed ? [\"seed:\" + o.seed] : []).map(String).join(\"\\n\"), \"utf8\");"], "pooled");
   await plant("dpp18", ["  return Buffer.from(line + \"\\n\" + fields.concat(o.seed ? [\"seed:\" + o.seed] : []).map(String).join(\"\\n\"), \"utf8\"); /* plant:pooled-seed-line */",

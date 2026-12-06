@@ -10340,6 +10340,13 @@ function signinMachineId() {
   } catch { return null; }
   return null;
 }
+/* HMAC-SHA256(key = sub as UTF-8, message = machineId as UTF-8) as 64 lower-case hex, or undefined when either is missing. */
+function signinMark(sub, io) {
+  if (typeof sub !== "string" || !sub) return undefined;
+  const id = io && typeof io.machineId === "function" ? io.machineId() : typeof signinMachineId === "function" ? signinMachineId() : null;
+  if (typeof id !== "string" || !id) return undefined;
+  return crypto.createHmac("sha256", Buffer.from(sub, "utf8")).update(Buffer.from(id, "utf8")).digest("hex"); /* plant:desk-mark-hmac */
+}
 let SIGNIN_SERVICE = "https://etiuda.dev/licence/v1/signin/desk";
 const SIGNIN_BODY_MAX = 8 * 1024, SIGNIN_SERVICE_MAX = 32 * 1024;
 const SIGNIN_DESK_LINE = "etiuda-licence-signin-desk";
@@ -10353,13 +10360,14 @@ const SIGNIN_DESK_MANAGED_LINE = "etiuda-licence-signin-desk-managed";
 function signinDeskManagedBytes(o) {
   return Buffer.from(SIGNIN_DESK_MANAGED_LINE + "\n" + [o.provider, o.tokenHash, o.accessHash, o.desk, o.t].concat(o.seed ? ["seed:" + o.seed] : []).map(String).join("\n"), "utf8"); /* plant:access-signed */
 }
-/* The managed body, {provider, idToken, accessToken, desk, seed?, t, sig}; null where the access token is not its shape. */
-function signinDeskManagedBody(provider, idToken, desk, seed, t, sign, accessToken) {
+/* The managed body, {provider, idToken, accessToken, desk, seed?, mark?, t, sig}; null where the access token is not its shape. */
+function signinDeskManagedBody(provider, idToken, desk, seed, t, sign, accessToken, mark) {
   if (typeof accessToken !== "string" || !accessToken || accessToken.length > SIGNIN_ACCESS_MAX) return null;
   const sig = String(sign(signinDeskManagedBytes({ provider: provider, tokenHash: signinTokenHash(idToken), accessHash: signinTokenHash(accessToken), desk: desk, t: t, seed: seed || "" })) || ""); /* plant:access-seed */
   if (!/^[0-9a-f]{128}$/.test(sig)) return null;
   const body = { provider: String(provider), idToken: idToken, accessToken: accessToken, desk: String(desk) };
   if (seed) body.seed = String(seed);
+  if (mark) body.mark = String(mark);
   body.t = t;
   body.sig = sig;
   return body;
@@ -10373,8 +10381,8 @@ function signinDeskPooledBytes(o) {
   const fields = o.accessHash === undefined ? [o.provider, o.tokenHash, o.desk, o.t] : [o.provider, o.tokenHash, o.accessHash, o.desk, o.t];
   return Buffer.from(line + "\n" + fields.concat(o.seed ? ["seed:" + o.seed] : []).map(String).join("\n"), "utf8"); /* plant:pooled-seed-line */
 }
-/* The pooled body, {provider, idToken, accessToken?, desk, pooled: true, seed?, t, sig}; null where the access token is not its shape. */
-function signinDeskPooledBody(provider, idToken, desk, seed, t, sign, accessToken) {
+/* The pooled body, {provider, idToken, accessToken?, desk, pooled: true, seed?, mark?, t, sig}; null where the access token is not its shape. */
+function signinDeskPooledBody(provider, idToken, desk, seed, t, sign, accessToken, mark) {
   if (accessToken !== undefined && (typeof accessToken !== "string" || !accessToken || accessToken.length > SIGNIN_ACCESS_MAX)) return null;
   const o = { provider: provider, tokenHash: signinTokenHash(idToken), desk: desk, t: t, seed: seed || "" }; /* plant:pooled-seed */
   if (accessToken !== undefined) o.accessHash = signinTokenHash(accessToken);
@@ -10383,21 +10391,24 @@ function signinDeskPooledBody(provider, idToken, desk, seed, t, sign, accessToke
   const body = Object.assign({ provider: String(provider), idToken: idToken }, accessToken === undefined ? {} : { accessToken: accessToken },
     { desk: String(desk), pooled: true });
   if (seed) body.seed = String(seed);
+  if (mark) body.mark = String(mark);
   body.t = t;
   body.sig = sig;
   return body;
 }
-/* The request's body, {provider, idToken, desk, seed?, t, sig}, signed by `sign(bytes)` (hex); null where any part is not its shape.
+/* The request's body, {provider, idToken, desk, seed?, mark?, t, sig}, signed by `sign(bytes)` (hex); null where any part is not its shape.
    With `accessToken`, the managed body; with `pooled`, the pooled one; with neither, today's. */
-function signinDeskBody(provider, idToken, desk, seed, t, sign, accessToken, pooled) {
+function signinDeskBody(provider, idToken, desk, seed, t, sign, accessToken, pooled, mark) {
   if (!signinKnown(provider) || typeof idToken !== "string" || !idToken || !/^[0-9a-f]{64}$/.test(String(desk)) || !Number.isSafeInteger(t)) return null;
   if (seed && !/^[0-9a-f]{64}$/.test(String(seed))) return null;
-  if (pooled === true) return signinDeskPooledBody(provider, idToken, desk, seed, t, sign, accessToken); /* plant:pooled-body */
-  if (accessToken !== undefined) return signinDeskManagedBody(provider, idToken, desk, seed, t, sign, accessToken); /* plant:access-body */
+  if (mark !== undefined && mark !== "" && (typeof mark !== "string" || !/^[0-9a-f]{64}$/.test(mark))) return null;
+  if (pooled === true) return signinDeskPooledBody(provider, idToken, desk, seed, t, sign, accessToken, mark); /* plant:pooled-body */
+  if (accessToken !== undefined) return signinDeskManagedBody(provider, idToken, desk, seed, t, sign, accessToken, mark); /* plant:access-body */
   const sig = String(sign(signinDeskBytes({ provider: provider, tokenHash: signinTokenHash(idToken), desk: desk, t: t, seed: seed || "" })) || ""); /* plant:desk-signed */
   if (!/^[0-9a-f]{128}$/.test(sig)) return null;
   const body = { provider: String(provider), idToken: idToken, desk: String(desk) };
   if (seed) body.seed = String(seed); /* plant:seed-first */
+  if (mark) body.mark = String(mark);
   body.t = t;
   body.sig = sig;
   return body;
@@ -10754,8 +10765,9 @@ function signinManagedOf(j) {
   return { managed: true, cause: j.cause === "own-licence" || j.cause === "assigned" ? j.cause : "" }; /* plant:managed-read */
 }
 /* One post to signin/desk with `idToken`: `seed` for a first sign-in, "" for a renewal. `io` {serviceAsk(url, body), sign(bytes), packed}. */
-async function signinSeat(io, provider, deskKey, idToken, seed, now, accessToken) {
-  const body = signinDeskBody(provider, idToken, deskKey, seed, now(), io.sign, accessToken || undefined, io.pooled === true);
+async function signinSeat(io, provider, deskKey, idToken, seed, now, accessToken, sub) {
+  const mark = signinMark(sub, io);
+  const body = signinDeskBody(provider, idToken, deskKey, seed, now(), io.sign, accessToken || undefined, io.pooled === true, mark);
   if (!body) { signinTrace(io, provider, "service", "unreached", { detail: "the request did not form" }); return { ok: false, reason: "unreached" }; }
   const hide = [String(idToken)];
   let res = null;
@@ -10775,7 +10787,7 @@ async function signinSeatAccess(io, p, deskKey, got, seed, now) {
   const r = await signinRenew(io, p, deskKey, got.refreshToken, got.seed || seed || "0".repeat(64), got.sub, now, scope); /* plant:access-silent */
   if (!r.ok) return { ans: { ok: false, reason: r.reason === "signin-notassigned" ? r.reason : "signin-refused" }, got: got, access: false };
   if (!r.accessToken) return { ans: { ok: false, reason: "signin-refused" }, got: got, access: false };
-  const ans = await signinSeat(io, p.id, deskKey, r.idToken, seed, now, r.accessToken);
+  const ans = await signinSeat(io, p.id, deskKey, r.idToken, seed, now, r.accessToken, got.sub);
   const again = !ans.ok && ans.reason === "access-token";
   return { ans: again ? { ok: false, reason: "signin-refused" } : ans, got: Object.assign({}, got, { idToken: r.idToken, refreshToken: r.refreshToken }), access: !again };
 }
@@ -10977,7 +10989,7 @@ async function signinRenewHeld(io, p, deskKey, held, now) {
       reached: lost ? held.reached : false }), said: got.reason }; /* plant:renew-ask */
   }
   const fresh = Object.assign({}, held, { refresh: io.keep(got.refreshToken) || held.refresh, sub: held.sub || io.keep(got.sub) });
-  const ans = await signinSeat(io, p.id, deskKey, got.idToken, "", now); /* plant:renew-seedless */
+  const ans = await signinSeat(io, p.id, deskKey, got.idToken, "", now, undefined, sub); /* plant:renew-seedless */
   /* The service now asks its own access token for this account: redeemed once, silently, and the path remembered. */
   const m = !ans.ok && ans.reason === "access-token" ? await signinSeatAccess(io, p, deskKey, { refreshToken: got.refreshToken || token, sub: sub, seed: held.seed }, "", now) : null;
   if (m && m.access) { fresh.access = true; fresh.refresh = io.keep(m.got.refreshToken) || fresh.refresh; } /* plant:access-rotated */
@@ -10997,7 +11009,7 @@ async function signinRenewHeldAccess(io, p, deskKey, held, now, access) {
       reached: lost ? held.reached : false }), said: got.reason };
   }
   const fresh = Object.assign({}, held, { refresh: io.keep(got.refreshToken) || held.refresh, sub: held.sub || io.keep(got.sub) });
-  const ans = await signinSeat(io, p.id, deskKey, got.idToken, "", now, got.accessToken); /* plant:access-renew-seat */
+  const ans = await signinSeat(io, p.id, deskKey, got.idToken, "", now, got.accessToken, sub); /* plant:access-renew-seat */
   return Object.assign({ held: signinSettle(fresh, ans, now(), io && typeof io.deskNow === "function" ? io.deskNow() : 0, io && typeof io.deskIssued === "function" ? io.deskIssued() : 0), said: ans.ok ? "renewed" : ans.reason }, ans.ok ? { idToken: got.idToken } : {});
 }
 /* seat.json as the desk writes it for its lead: {format: 2, desk, certificate}, unsealed, since it holds pseudonyms alone. */
@@ -11709,7 +11721,7 @@ ipcMain.handle("etiuda:signin", async (e, provider) => {
     /* One still owed and not in flight goes first too: after this sign-in's signin/desk it would free this account's place instead. */
     if (got.ok && !signinOutFlight && !st.held && !!me && st.out === me.key) await signinOutSend(st.out); /* plant:owed-before-signin */
     if (got.ok) {
-      let ans = await signinSeat(io, p.id, me.key, got.idToken, got.seed, Date.now, got.accessToken);
+      let ans = await signinSeat(io, p.id, me.key, got.idToken, got.seed, Date.now, got.accessToken, got.sub);
       let took = !!access;
       if (!access && !ans.ok && ans.reason === "access-token") { const m = await signinSeatAccess(io, p, me.key, got, got.seed, Date.now); ans = m.ans; got = m.got; took = m.access; }
       if (other && out === null && (ans.ok || ans.reason !== "unreached")) { signinLeave(st, me, true); signinSave(); } /* plant:switch-leaves-after */
@@ -12885,7 +12897,7 @@ async function storeConsentSignin(p, me, sub) {
     let got = await signinRun(io, p, me.key, Date.now);
     if (got.ok && !signinSame(got.sub, sub)) got = { ok: false, reason: "signin-other" }; /* plant:consent-same */
     if (got.ok) {
-      const ans = await signinSeat(io, p.id, me.key, got.idToken, got.seed, Date.now);
+      const ans = await signinSeat(io, p.id, me.key, got.idToken, got.seed, Date.now, undefined, got.sub);
       if (ans.ok && ans.cert) { signinTake(p.id, got, ans, Date.now(), false); signinFlush(); if (token) storeTokenTake(token); if (typeof signinNameTake === "function") signinNameTake(got.idToken); }
       landing = ans.ok && ans.cert ? (token && token.token ? "folder-on" : "folder-off") : signinLanding(got, ans, managed);
     } else landing = got.reason === "signin-notallowed" ? "folder-org" : got.reason === "signin-cancelled" || got.reason === "signin-other" ? "folder-off" : signinLanding(got, undefined, managed);

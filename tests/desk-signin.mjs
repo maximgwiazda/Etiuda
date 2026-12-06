@@ -53,7 +53,7 @@ const PLANTS = 372; /* 368 + dsrp7 to dsrp10 (replaced door/panel/button); befor
 /* The floor: every check below runs, or the file says it did not complete. */
 /* The trace and the declined consent (dt): their legs and plants, counted apart. */
 const TRACE_CHECKS = 6, TRACE_PLANTS = 6;
-const EXPECTED = 231 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control */
+const EXPECTED = 232 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control */
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -370,6 +370,38 @@ CASES.machineId = s => {
   const linuxFail = runAs("linux", () => "", () => { throw new Error("ENOENT"); }) === null;
   const otherNull = runAs("darwin", () => winGuid, () => "fedcba9876543210fedcba9876543210") === null;
   return winOk && winEmpty && winFail && linuxOk && linuxEmpty && linuxFail && otherNull && /machineId:\s*\(\)\s*=>\s*signinMachineId\(\)/.test(ioDecl);
+};
+/* The machine mark on signin/desk: HMAC-SHA256(key = sub, message = machineId) as 64 lower-case hex on first sign-in, renewal,
+   managed and consent calls alike; absent when the seam returns null or empty. */
+CASES.deskMark = async s => {
+  const standId = "stand-in-machine-id-01", sub = "s-1", token = jwt(msClaims("n")), seed = "2".repeat(64);
+  const want = crypto.createHmac("sha256", Buffer.from(sub, "utf8")).update(Buffer.from(standId, "utf8")).digest("hex");
+  const seen = [];
+  const ioFor = idFn => ({
+    sign: signWith(signKey), packed: true, machineId: idFn,
+    serviceAsk: async (url, body) => { seen.push(body); return answer({ ok: true, certificate: cert(), code: CODE, doors: [] }); },
+  });
+  await s.signinSeat(ioFor(() => standId), "microsoft", DESK_KEY, token, seed, () => NOW, undefined, sub);
+  await s.signinSeat(ioFor(() => null), "microsoft", DESK_KEY, token, seed, () => NOW, undefined, sub);
+  await s.signinSeat(ioFor(() => ""), "microsoft", DESK_KEY, token, seed, () => NOW, undefined, sub);
+  const plain = jwt(msClaims(undefined));
+  const rMarked = renewIo(answer({ id_token: plain, refresh_token: "rt-2" }), answer({ ok: true, certificate: cert(), code: CODE, doors: [] }));
+  rMarked.machineId = () => standId;
+  await s.signinRenewHeld(rMarked, MS, DESK_KEY, heldOf(), () => NOW);
+  const rNull = renewIo(answer({ id_token: plain, refresh_token: "rt-2" }), answer({ ok: true, certificate: cert(), code: CODE, doors: [] }));
+  rNull.machineId = () => null;
+  await s.signinRenewHeld(rNull, MS, DESK_KEY, heldOf(), () => NOW);
+  const firstMarked = seen[0] || {}, firstNull = seen[1] || {}, firstEmpty = seen[2] || {};
+  const renewMarked = rMarked.posted[0] ? rMarked.posted[0].body : {}, renewNull = rNull.posted[0] ? rNull.posted[0].body : {};
+  const badMarks = [want.toUpperCase(), want.slice(0, 63), want + "0", "z".repeat(64), 123, null]
+    .every(bad => s.signinDeskBody("microsoft", token, DESK_KEY, seed, NOW, signWith(signKey), undefined, false, bad) === null);
+  const wiredFirst = /signinSeat\(io,\s*p\.id,\s*me\.key,\s*got\.idToken,\s*got\.seed,\s*Date\.now,\s*got\.accessToken,\s*got\.sub\)/.test(WIRING);
+  const consentFn = decl(MAIN, "async function storeConsentSignin(");
+  const wiredConsent = /signinSeat\(io,\s*p\.id,\s*me\.key,\s*got\.idToken,\s*got\.seed,\s*Date\.now,\s*undefined,\s*got\.sub\)/.test(consentFn);
+  return firstMarked.mark === want && /^[0-9a-f]{64}$/.test(firstMarked.mark)
+    && !("mark" in firstNull) && !("mark" in firstEmpty)
+    && renewMarked.mark === want && !("mark" in renewNull)
+    && badMarks && wiredFirst && wiredConsent;
 };
 /* The request's body has the interface's names and no others, its signature verifies over the service's own bytes with this desk's
    key alone, and a first sign-in sends the seed where a renewal sends none. */
@@ -5927,6 +5959,7 @@ const LEGS = [
   ["dsb", "buyWords", "what the person pays and what is held, beside a seating answer: pays by deskOnly alone, the portal only where Stripe's own link, the first readable held entry; said afresh, kept where an answer does not reach, kept in signin.json and read typed; the page's view carries the portal as a yes or no"],
   ["ds3a", "deskBody", "signin/desk's body has the interface's names alone, signed by this desk's key over the service's bytes; the seed on a first sign-in only"],
   ["ds3h", "machineId", "the machine id seam reads MachineGuid on Windows through REG_TOOL and regOpts (read only) and /etc/machine-id on Linux, returning null on failure or empty, and signinIo wires it"],
+  ["ds3m", "deskMark", "signin/desk sends mark = HMAC-SHA256(sub, machineId) on first sign-in and renewal, omits mark when the seam returns null or empty, and refuses malformed marks"],
   ["ds3b", "serviceDoor", "the service's door posts JSON to signin/desk alone, no redirect, nothing cached, no cookie, nothing over 8 KiB"],
   ["ds3c", "answers", "the service's answers read as the interface names them; a certificate for another desk or code is not taken"],
   ["ds3g", "managedRead", "a managed tenant: the service's word that it is managed, and why, read from a seat and a no-role refusal and kept; an ordinary answer clears it"],
@@ -6556,8 +6589,8 @@ if (!PLANTS_OFF) {
   await plant("dsp21", ["scope: \"openid profile email offline_access\", refreshScope: \"openid profile email offline_access\", /* plant:scope-ms-email */", "scope: \"openid profile offline_access\", refreshScope: \"openid profile email offline_access\","], "scopes");
   await plant("dsp301", ["scope: \"openid profile email offline_access\", refreshScope: \"openid profile email offline_access\", /* plant:scope-ms-email */", "scope: \"openid profile email offline_access\", refreshScope: \"openid profile offline_access\","], "scopes");
   await plant("dsp300", ["scope: \"openid email profile\", refreshScope: \"\" /* plant:scope-google-email */", "scope: \"openid\", refreshScope: \"\""], "scopes");
-  await plant("dsp22", ["const ans = await signinSeat(io, p.id, deskKey, got.idToken, \"\", now); /* plant:renew-seedless */",
-    "const ans = await signinSeat(io, p.id, deskKey, got.idToken, held.seed, now);"], "renewWrite");
+  await plant("dsp22", ["const ans = await signinSeat(io, p.id, deskKey, got.idToken, \"\", now, undefined, sub); /* plant:renew-seedless */",
+    "const ans = await signinSeat(io, p.id, deskKey, got.idToken, held.seed, now, undefined, sub);"], "renewWrite");
   await plant("dsp6g", ["if (!got.ok && got.reason === \"signin-refused\" && res.status >= 400 && res.status < 500 && res.status !== 429) got = { ok: false, reason: \"signin-expired\" }; /* plant:refresh-4xx-lost */", ""], "renewProviderLost");
   await plant("dsp5k1", ["  const said = { 403: [\"token\", \"signin\", \"no-role\", \"stale\", \"replaced\"], 409:", "  const said = { 403: [\"token\", \"signin\", \"no-role\", \"replaced\"], 409:"], "clockStale");
   await plant("dsp5k2", ["  if (!inv || said === \"unreached\" || said === \"stale\" || said === \"full\") return held; /* plant:join-stale-kept */", "  if (!inv || said === \"unreached\" || said === \"full\") return held;"], "clockStale");
