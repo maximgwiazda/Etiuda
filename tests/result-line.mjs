@@ -1813,7 +1813,7 @@ async function main() {
     ETIUDA_LOCK_PATH: path.join(areaLab.root, "machine.lock"),
   });
   check(areaRunShared2.out.indexOf("fail-closed to whole chain: change in shared code") >= 0
-      && areaRunShared2.out.indexOf("> node tests/kin-contrast.mjs") < 0 && areaRunShared2.out.indexOf("visual leg(s) left to the release profile") >= 0,
+      && areaRunShared2.out.indexOf("> node tests/kin-contrast.mjs") < 0 && areaRunShared2.out.indexOf("visual or harness leg(s) left to the release profile") >= 0,
     "16d a change to a SHARED file runs the whole run, its visual legs left to the release profile: "
     + areaRunShared2.out.trim().split(/\r?\n/).filter(l => /fail-closed/i.test(l)).join(" | "));
   let closedChain = null;
@@ -1839,6 +1839,12 @@ async function main() {
   fs.writeFileSync(path.join(areaLab.lab, "tests", "g1.mjs"), 'import fs from "node:fs";\nfs.readFileSync("src/major.mjs");\nconsole.log("  ok   g1");\nprocess.exit(0);\n');
   fs.writeFileSync(path.join(areaLab.lab, "tests", "g2.mjs"), 'import fs from "node:fs";\nfs.readFileSync("src/major.mjs");\nconsole.log("  ok   g2");\nprocess.exit(0);\n');
   fs.writeFileSync(path.join(areaLab.lab, "tests", "kin-contrast.mjs"), 'import fs from "node:fs";\nfs.readFileSync("src/major.mjs");\nconsole.log("  ok   kin-contrast");\nprocess.exit(0);\n');
+  /* The visual leg's own new text is committed first: a visual leg in the diff itself runs (leftToRelease), and this leg asks
+     about one reached only through the file it reads. */
+  for (const args of [["add", "tests/kin-contrast.mjs"], ["-c", "user.name=lab", "-c", "user.email=lab@example.invalid", "commit", "-q", "-m", "visual leg reads major"]]) {
+    const r = spawnSync("git", args, { cwd: areaLab.lab, encoding: "utf8" });
+    if (r.status !== 0) throw new Error("lab git " + args.join(" ") + ": " + (r.stderr || r.error));
+  }
   const areaRunHalf = run(areaLab, ["area", "HEAD"], null, {
     ETIUDA_LOCK_PATH: path.join(areaLab.root, "machine.lock"),
   });
@@ -2185,7 +2191,7 @@ async function main() {
       'process.exit(ok ? 0 : 78);',
     ].join("\n"),
   });
-  const plantRunOn = run(plantLab, ["plantleg"]);
+  const plantRunOn = run(plantLab, ["plantleg"], null, { ETIUDA_PLANTS: "on" }); /* a script run sets plants off unless asked */
   const plantRunOff = run(plantLab, ["plantleg"], null, { ETIUDA_PLANTS: "off" });
   check(plantRunOn.exit === 0 && plantRunOn.byGate["tests-plantleg"].counts.ok === 2
     && plantRunOff.exit === 0 && plantRunOff.byGate["tests-plantleg"].counts.ok === 1
