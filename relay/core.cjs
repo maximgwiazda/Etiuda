@@ -60,14 +60,15 @@ const STORE_KEEP_PAID_MS = 90 * 24 * 60 * 60 * 1000;
 const STORE_KEEP_TRIAL_MS = 30 * 24 * 60 * 60 * 1000;
 /* THE STANDING DOOR's own bounds. Anyone can obtain a seat certificate for some licence, so beside the relay's caps the door
    holds: the licence references one team names, a certificate's size before anything reads it, the requests a team holds from
-   keys it has not enrolled, those of one person (the licence service's three desks a person), those knocked from one address (half
-   the team's, so one network leaves the rest open), the new ones in an hour, and the challenges refused door hellos may hold of
-   CHALLENGES_MAX. A certificate runs no longer than the service's PROOF_DAYS. */
+   keys it has not enrolled, those of one person (the licence service's three desks a person), the unsent ones knocked from one address
+   (half the hour's DOOR_RATE_MAX, so one network leaves the rest of the hour's knocks room; a request sent up, which the lead is served,
+   is not counted by address, so an office behind one address can all wait), the new ones in an hour, and the challenges refused door
+   hellos may hold of CHALLENGES_MAX. A certificate runs no longer than the service's PROOF_DAYS. */
 const DOOR_REFS_MAX = 4;
 const DOOR_CERT_MAX = 4096;
 const DOOR_LIVE_MAX = 64;
 const DOOR_PER_PERSON = 3;
-const DOOR_PER_ADDRESS = 32;
+const DOOR_PER_ADDRESS = 8;
 const DOOR_RATE_MAX = 16;
 const DOOR_RATE_MS = 60 * 60 * 1000;
 const DOOR_TRY_SHARE = 32;
@@ -1949,7 +1950,7 @@ function createCore(deps) {
     const now = clock(), mark = personMark(team, b.door.person), addr = addressMark(team, from);
     const full = doorFull(now, mark, addr, null);
     if (full) return full;
-    const stamps = (Array.isArray(store.get("doorAt")) ? store.get("doorAt") : []).filter(at => Number.isSafeInteger(at) && now - at < DOOR_RATE_MS);
+    const stamps = doorStamps(now);
     if (stamps.length >= DOOR_RATE_MAX) return no("rate"); /* plant:door-rate */
     const id = random(16);
     return issue(b.challenge, seated({ key: null, inv: id, bound: b.key, person: mark }, knocked), () => {
@@ -1980,15 +1981,20 @@ function createCore(deps) {
     return !!v && v.door === true && Number.isSafeInteger(v.spentAt) && now - v.spentAt <= KEEP_MS
       && !store.get("dev:" + v.key) && !store.get("gone:" + v.key);
   }
+  /* The door's knocks inside the hourly rate's window. */
+  function doorStamps(now) {
+    return (Array.isArray(store.get("doorAt")) ? store.get("doorAt") : []).filter(at => Number.isSafeInteger(at) && now - at < DOOR_RATE_MS);
+  }
   /* Whether a new door request would pass the door's caps of held requests: the team's, the person's (its dropped requests inside
-     their window included, so a drop makes no room for that person) and the address's. `besides` is a held request's id not counted. */
+     their window included, so a drop makes no room for that person) and the address's unsent ones. `besides` is a held request's id
+     not counted; `addr` null counts no address. */
   function doorFull(now, mark, addr, besides) {
     let live = 0, own = 0, near = 0;
     for (const [k, v] of store.list("inv:")) {
       if (k === "inv:" + besides || !doorLive(v, now)) continue;
       live++;
       if (v.person === mark) own++; /* plant:door-own */
-      if (addr && v.addr === addr) near++;
+      if (addr && v.addr === addr && v.uploaded !== true) near++; /* plant:door-address-unsent */
     }
     for (const [, v] of store.list("dd:")) if (doorDropLive(v, now) && v.person === mark) own++; /* plant:door-drop-person */
     if (live >= DOOR_LIVE_MAX) return no("team-size"); /* plant:door-live */
@@ -2403,10 +2409,17 @@ function createCore(deps) {
     if (inv.spentAt === undefined) return no("token-spent"); /* plant:invite-pruned */
     if (clock() - inv.spentAt > KEEP_MS) return no("token-spent"); /* plant:invite-keep */
     /* A door request not sent up inside its window has held no slot since (doorLive); sent up now it takes one again only where a
-       new knock by its person from its address would, so one person cannot gather slots by knocking hour after hour. */
+       new knock by its person would, so one person cannot gather slots by knocking hour after hour, and, past a withdrawal, only where
+       the door's hourly rate has room, counted as a knock, so unsent requests cannot be kept and sent in a burst. Sent, it is not
+       counted by address. */
+    const lateRow = inv.door === true && !doorLive(inv, clock());
     let late = null;
-    late = inv.door === true && !doorLive(inv, clock()) ? doorFull(clock(), inv.person, inv.addr || null, s.inv) : null; /* plant:door-late-upload */
+    late = lateRow ? doorFull(clock(), inv.person, null, s.inv) : null; /* plant:door-late-upload */
     if (late) return late;
+    const lateKnock = lateRow && inv.withdrawn !== true;
+    let lateRated = false;
+    lateRated = lateKnock && doorStamps(clock()).length >= DOOR_RATE_MAX; /* plant:door-late-rate */
+    if (lateRated) return no("rate");
     if (s.bound && m.writer !== s.bound) return no("no-hello"); /* plant:invite-bound */
     /* The writer's one spelling before any row is read under it (finding 4 of the fourth Grok review of 3cc09cb5). */
     const pub = m.pub !== null ? m.pub : m.writer;
@@ -2422,7 +2435,7 @@ function createCore(deps) {
     let atDesk = true;
     atDesk = typeof m.place === "string" && m.place.indexOf("desk:") === 0; /* plant:S3-invite-place */
     if (!atDesk || m.place === "root" || !ownDesk && deskHeld(m.place.slice(5))) return no("outside-place"); /* plant:invite-place */
-    return { ok: true, team, s, max: INVITE_UPLOAD_MAX, pub, lead: false, invite: s.inv, inv, door: inv.door === true };
+    return Object.assign({ ok: true, team, s, max: INVITE_UPLOAD_MAX, pub, lead: false, invite: s.inv, inv, door: inv.door === true }, lateKnock ? { lateKnock: true } : {});
   }
 
   /* The desk that asked takes its request back: a deletion superseding that very request, on the invitation's session, by the
@@ -2558,6 +2571,7 @@ function createCore(deps) {
       const heldOld = m.supersedes === null || keepHeld ? undefined : store.get("held:" + m.supersedes);
       if (heldOld) release(heldOld, drop); /* plant:held-supersede */
       if (j.a.lead && m.epoch > j.a.team.epoch) store.put("team", Object.assign({}, j.a.team, { epoch: m.epoch }));
+      if (j.a.lateKnock) store.put("doorAt", doorStamps(now).concat([now])); /* plant:door-late-stamp */
       if (j.a.invite) {
         const next = Object.assign({}, j.a.inv, { uploaded: true });
         let clear = false;
