@@ -11434,13 +11434,10 @@ function signinDoorKept(team, mirror, id) {
   return true;
 }
 /* The teams a join at the door of `team` leaves once its request is written, as an invitation's yes leaves the teams held (takeInvite):
-   each other team pinned whose roster has taken this desk off. One the relay alone refused may take it back, so its pin stays. */
+   each other team pinned that this desk was taken off, by its roster or by the relay's refusal, by the rule the doors are offered on
+   (teamPinStands), so no lead of a team left is still trusted. */
 function signinDoorLeaves(team) {
-  const me = deskBranch ? branchIdOf(deskBranch.sign.pub) : "";
-  return otherTeamsHeld(team).filter(t => {
-    const roster = teamRoster[t];
-    return newestEpoch(t) > 0 && !!me && !!roster && Array.isArray(roster.desks) && roster.desks.indexOf(me) < 0;
-  });
+  return otherTeamsHeld(team).filter(t => !teamPinStands(t));
 }
 /* THE DOORS OFFERED (the door-finding): while this desk is signed in with a certificate that stands, keeps no team (no lead pinned)
    and asks to join none, each door it was handed, by the relay's host and the lead's print, the 16 hex Studio's Settings show, so
