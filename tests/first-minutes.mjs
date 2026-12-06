@@ -707,7 +707,7 @@ try {
     }
   }
 
-  /* === LOOK 5: Name step preview shows the name alone, not a greetLine sentence === */
+  /* === LOOK 5: the name step shows no preview under the field, which would only repeat what it holds === */
   {
     const probeNamePreview = async (pageUrl, { lang = "en" } = {}) => {
       const ctx = await browser.createBrowserContext();
@@ -728,13 +728,13 @@ try {
       await sleep(150);
       const emptyPrev = await p.evaluate(() => {
         const el = document.getElementById("tourNamePrev");
-        return el ? el.textContent : "";
+        return el && el.getClientRects().length ? el.textContent : null;
       });
       await p.type("#tourName", "Marta Nowak");
       await sleep(80);
       const typedPrev = await p.evaluate(() => {
         const el = document.getElementById("tourNamePrev");
-        return el ? el.textContent : "";
+        return el && el.getClientRects().length ? el.textContent : null;
       });
       await closePage(p);
       return { emptyPrev, typedPrev };
@@ -743,29 +743,29 @@ try {
     EXPECTED += 3;
     const en = await probeNamePreview(cleanEmptyUrl, { lang: "en" });
     check(
-      en.emptyPrev === "Kate" && en.typedPrev === "Marta Nowak",
-      "5a (en) name step preview shows Kate when empty and the typed name alone when filled",
+      en.emptyPrev === null && en.typedPrev === null,
+      "5a (en) the name step shows no preview under the field, empty or filled",
       en
     );
     const pl = await probeNamePreview(cleanEmptyUrl, { lang: "pl" });
     check(
-      pl.emptyPrev === "Kasia" && pl.typedPrev === "Marta Nowak",
-      "5a (pl) name step preview shows Kasia when empty and the typed name alone when filled",
+      pl.emptyPrev === null && pl.typedPrev === null,
+      "5a (pl) the name step shows no preview under the field, empty or filled",
       pl
     );
 
     if (PLANTS_OFF) {
-      skip("plant-name-preview: restoring greetLine sentence turns 5a red (ETIUDA_PLANTS=off)");
+      skip("plant-name-preview: a preview repeating the name turns 5a red (ETIUDA_PLANTS=off)");
     } else {
       const planted = rawHtml.replace(
-        /if\s*\(!shown\d*\.length\)\s*\{\s*prev\.innerHTML\s*=\s*who;\s*return;\s*\}/,
-        'if (prev) { prev.innerHTML = "Good morning, my name is " + who; return; }'
+        /if\s*\(!shown\d*\.length\)\s*\{\s*prev\d*\.remove\(\);\s*return\s+inp\d*;\s*\}/,
+        "if (false) {}"
       );
       const plantUrl = writeEngine(path.join(lab, "plant-5"), planted, false);
       const pg = await probeNamePreview(plantUrl, { lang: "en" });
       check(
-        planted !== rawHtml && pg.typedPrev !== "Marta Nowak",
-        "plant-name-preview: restoring greetLine sentence turns 5a red",
+        planted !== rawHtml && pg.typedPrev !== null,
+        "plant-name-preview: a preview repeating the name turns 5a red",
         pg
       );
     }

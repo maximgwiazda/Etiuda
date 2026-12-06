@@ -36,7 +36,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SHELL = path.join(ROOT, "shell");
 const nodeRequire = createRequire(import.meta.url);
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 101;
+const EXPECTED = 102;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 /* The shell-to-page event that carries each re-order's outcome; the page-to-shell sync request "etiuda:ai-state" is another. */
 const RANKING_CH = "etiuda:ai-ranking";
@@ -552,6 +552,34 @@ await block(async () => {
     "o.q !== currentQuery() || o.gen !== orgGen) return { ok: 0 };", "o.q !== currentQuery()) return { ok: 0 };"));
   const lifted = await pageLeg(lab);
   check(lifted.stale.ok === 1, "da7p with the generation check lifted, the earlier search's order is taken and the leg above fails: " + JSON.stringify(lifted.stale));
+});
+
+/* ---- da7t the toast that the catalog is being prepared: only where a catalog's cards are, never over an empty desk -- */
+await block(async () => {
+  const M = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
+  const was = { window: globalThis.window, document: globalThis.document };
+  const toasts = [], cls = new Set();
+  const toastEl = { id: "toast", style: {}, getBoundingClientRect: () => ({}),
+    classList: { add: c => cls.add(c), remove: c => cls.delete(c), contains: c => cls.has(c), toggle: (c, f) => (f ? cls.add(c) : cls.delete(c)) },
+    set textContent(v) { toasts.push(String(v)); }, get textContent() { return ""; }, set innerHTML(v) { toasts.push(String(v)); }, get innerHTML() { return ""; } };
+  globalThis.window = { addEventListener() {}, removeEventListener() {},
+    E_HOST: { aiState: () => ({ model: false, org: true }), setSearchAi() {}, searchPrepare: async () => ({ ready: false }),
+      searchRank: async () => ({ cards: [], intents: [] }) } };
+  globalThis.document = { querySelector: s => (s === "#toast" ? toastEl : null), getElementById: () => null, querySelectorAll: () => [],
+    createElement: () => ({ getContext: () => ({}) }), createRange: () => ({}), addEventListener() {}, removeEventListener() {} };
+  try {
+    /* A fresh copy of the module, so what the page leg above already sent does not count as sent here. */
+    const SM = await import(M("search-meaning.js") + "?prepare-toast");
+    const A = await import(M("app-state.js"));
+    A.setCards([]);
+    SM.armSearch(); await tick(5);
+    const atLaunch = toasts.length;
+    A.setCards(["p1", "p2"].map(id => ({ id, t: "Card " + id, en: "Text of " + id, c: "x" })));
+    SM.armSearch(); await tick(5);
+    check(atLaunch === 0 && toasts.length === 1,
+      "da7t with no catalog loaded, arming search shows no toast that the catalog is being prepared; with cards loaded it shows one: "
+      + JSON.stringify({ atLaunch, loaded: toasts.length }));
+  } finally { globalThis.window = was.window; globalThis.document = was.document; }
 });
 
 /* ---- da8 the window from the real answer times, slow, and the time a call took --------------------------------- */

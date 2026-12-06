@@ -4752,8 +4752,6 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 /* THE QUESTIONS THAT HANG FROM A CONTROL, the catalog offer and the name: the family's bubble with
    the tour card's type, over the dialogs and under the tour. */
 .bub-ask{z-index:235;--bub-fit:1;width:fit-content;max-width:min(340px,calc(100vw - 24px));animation:eModalCardIn var(--m-surface) var(--m-ease) both}
-/* The Undo of editors the tour's start closed (dialog.js, closeAllDialogs) stands above the tour, which it ends. */
-.bub-ask.e-undo-top{z-index:245}
 .bub-ask h3{margin:0 0 6px;font:700 15.5px var(--sans-display);letter-spacing:-.2px}
 .bub-ask p{margin:0 0 8px;font-size:13.5px;line-height:1.5;color:var(--bub-dim);text-wrap:balance}
 .bub-ask b{color:var(--bub-ink);font-weight:600}
@@ -4876,6 +4874,16 @@ body.e-take-drag .modal-card.ed-modal{translate:0 28px;scale:.985}
 /* The key that takes it, on the button in the button's own ink. */
 .e-undo .btn kbd{margin-left:8px;padding:0 5px;border:1px solid color-mix(in srgb,currentColor 40%,transparent);
   border-radius:4px;font:11px var(--mono);font-weight:400}
+/* THE UNDO AS A TOAST (offerUndo): the toast's own green pill and place at the foot of the window, with Undo and the
+   close control inside it; white on the green, the same in both themes, as the toast's words are. */
+.e-undo.e-undo-toast{position:fixed;bottom:26px;z-index:300;gap:12px;padding:6px 6px 6px 18px;border-radius:999px;
+  max-width:min(560px,calc(100vw - 24px));background:var(--ok);color:#fff;font-size:14px;font-weight:600;
+  animation:e-launch-in var(--m-surface) var(--m-ease) both}
+.e-undo.e-undo-toast p{color:#fff;text-wrap:balance}
+.e-undo.e-undo-toast .tour-actions .btn.primary{padding:4px 12px;border-radius:999px;color:#0a7d4a;font-size:13.5px}
+.e-undo.e-undo-toast .tour-actions .btn.primary:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.e-undo.e-undo-toast .e-undo-x{color:#fff}
+.e-undo.e-undo-toast .e-undo-x:focus-visible{outline-color:#fff}
 /* THE CARD EDITOR'S MARGIN (card-margin.js): the acts on the left, where the finding stands on the right. */
 .e-margin .tour-actions{justify-content:flex-start}
 .e-margin .e-margin-at{margin-left:auto;font:12px var(--mono);color:var(--bub-dim)}
@@ -10167,14 +10175,15 @@ What is typed here stays in this browser.`;
     undoTake = null;
     if (typeof prev === "function") prev();
     const el = document.createElement("div");
-    el.className = "bub bub-ask e-undo";
+    el.className = "e-undo e-undo-toast";
     el.id = "eUndo";
     el.setAttribute("role", "status");
-    el.setAttribute("data-side", "none");
     el.innerHTML = "<p>" + esc(t(said)) + '</p><div class="tour-actions"><button type="button" class="btn primary" id="eUndoBtn" aria-label="' + esc(t("Undo")) + '" aria-keyshortcuts="Control+Z">' + esc(t("Undo")) + "<kbd>" + esc(UNDO_KEY) + '</kbd></button><button type="button" class="e-undo-x" id="eUndoX" aria-label="' + esc(t("Close")) + '" title="' + esc(t("Close")) + '">' + ICON_X + "</button></div>";
     cutLeaves();
     document.body.appendChild(el);
-    if (from) hangBubble(el, typeof from === "function" ? from : originOf(from));
+    placeToast(el);
+    const tEl = $("#toast");
+    if (tEl && tEl.classList.contains("show")) placeToast(tEl);
     const onLapse = typeof lapse === "function" ? lapse : null;
     const close = (kept) => {
       clearTimeout(undoTimer);
@@ -10203,7 +10212,21 @@ What is typed here stays in this browser.`;
       e.stopPropagation();
       close(false);
     });
-    undoTimer = setTimeout(() => close(false), UNDO_MS);
+    let held = 0;
+    const wait = () => {
+      clearTimeout(undoTimer);
+      undoTimer = setTimeout(() => close(false), UNDO_MS);
+    };
+    const hold = (d) => {
+      held = Math.max(0, held + d);
+      if (held) clearTimeout(undoTimer);
+      else if (undoShut === shut) wait();
+    };
+    el.addEventListener("pointerenter", () => hold(1));
+    el.addEventListener("pointerleave", () => hold(-1));
+    el.addEventListener("focusin", () => hold(1));
+    el.addEventListener("focusout", () => hold(-1));
+    wait();
   }
   function dismissStandingUndo() {
     const el = document.getElementById("eUndo");
@@ -10225,7 +10248,12 @@ What is typed here stays in this browser.`;
   var toastSwap = 0;
   function placeToast(el) {
     const f = document.querySelector("footer"), r = f && f.getBoundingClientRect();
-    const lift = r && r.height && r.top < innerHeight ? Math.round(innerHeight - r.top) : 0;
+    let lift = r && r.height && r.top < innerHeight ? Math.round(innerHeight - r.top) : 0;
+    const u = el.id === "toast" ? document.getElementById("eUndo") : null;
+    if (u && !u.hidden && u.classList.contains("e-undo-toast")) {
+      const ur = u.getBoundingClientRect();
+      if (ur.height) lift = Math.max(lift, Math.round(innerHeight - ur.top));
+    }
     el.style.bottom = lift ? lift + 8 + "px" : "";
   }
   function toastHtml(m, refusal, stamped) {
@@ -15990,17 +16018,17 @@ What is typed here stays in this browser.`;
     const inp = root.querySelector(".e-name-inp"), prev = root.querySelector(".e-greet");
     if (!inp || !prev) return null;
     const shown2 = signLines(raw);
+    inp.value = agentName();
+    if (!shown2.length) {
+      prev.remove();
+      return inp;
+    }
     const sync = () => {
       const typed2 = inp.value.trim();
       const who = typed2 ? esc(typed2) : '<span class="e-name-ph">' + esc(t("Kate")) + "</span>";
       const init = esc(agentParts(typed2 || t("Kate")).init);
-      if (!shown2.length) {
-        prev.innerHTML = who;
-        return;
-      }
       prev.innerHTML = shown2.map((l) => esc(l).split("{AGENT}").join(who).split("{INIT}").join(init)).join("<br>");
     };
-    inp.value = agentName();
     inp.oninput = sync;
     sync();
     return inp;
@@ -25858,7 +25886,7 @@ What is typed here stays in this browser.`;
         return;
       }
       sentText = mine;
-      if (res.ready === false && toasted !== mine) {
+      if (res.ready === false && toasted !== mine && rows.some((r) => r.surface === "card")) {
         toasted = mine;
         try {
           toast(t("Preparing the catalog for search by meaning; word search works meanwhile."));
@@ -27310,6 +27338,7 @@ What is typed here stays in this browser.`;
   var note_pane_exports = {};
   __export(note_pane_exports, {
     closeNotePane: () => closeNotePane,
+    noteHoverOn: () => noteHoverOn,
     notePaneOpen: () => notePaneOpen,
     openNotePane: () => openNotePane,
     toggleNotePane: () => toggleNotePane,
@@ -44237,7 +44266,7 @@ What is typed here stays in this browser.`;
     rows.push({ label: label(edit, t("Edit this card")), act: pressOr(edit, null, () => hooks.openCardEditor(id)), key: "F2" });
     if (shareOfferedNow() && cardIsShareable(m)) rows.push({ label: t("Share with…"), act: () => sharePressed(id, o.anchor || anchor) });
     rows.push({ label: label(fav, t(isFavourite(id) ? "Remove from Favourites" : "Add to Favourites")), act: pressOr(fav, null, () => toggleFavourite(id)) });
-    if (note && o.note !== false) rows.push({ label: t("Show the note"), act: () => press(note) });
+    if (note && o.note !== false && !noteHoverOn()) rows.push({ label: t("Show the note"), act: () => press(note) });
     if (fold) rows.push({ label: t(fold.getAttribute("aria-expanded") === "false" ? "Unfold this card" : "Fold this card"), act: () => press(fold) });
     if (m._hidden) rows.push({ label: t("Show this card again"), act: () => hooks.hideCard(id) });
     return rows;
