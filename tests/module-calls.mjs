@@ -9326,6 +9326,18 @@ const CARD_B = {
         render("intent", "i8", "v8");
         return eq([nested, modalEl.shells.length].join(" || "), "v9|0 || 1");
       });
+
+    check("dialog.js", "ed15 the action button's title and label follow a resize of the window: as built at the new width, whether the minimised editors fit side by side or not",
+      () => {
+        const builtAt = W => { fresh(); view.W = W; openK("card", "c1"); openK("intent", "i1"); scrim(); return fab.title; };
+        const wide = builtAt(1280), narrow = builtAt(960);
+        builtAt(1280);
+        resize(960, 800);
+        const shrunk = [fab.title === narrow, fab.attrs["aria-label"] === narrow].join("|");
+        resize(1280, 800);
+        const grown = [fab.title === wide, fab.attrs["aria-label"] === wide].join("|");
+        return eq([wide !== narrow, shrunk, grown].join(" || "), "true || true|true || true|true");
+      });
   } finally {
     Date.now = hadNow;
     globalThis.getComputedStyle = hadGcs;
