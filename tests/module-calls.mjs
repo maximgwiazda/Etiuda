@@ -886,10 +886,10 @@ const CARD_B = {
     });
   check("shortcuts.js", "the default table is not empty",
     () => eq(Object.keys(S.SC_DEFS || {}).length > 0, true));
-  check("shortcuts.js", "focusPax shortcut label names NAME_VOCATIVE rather than PAX",
+  check("shortcuts.js", "focusPax shortcut label reads in words, with no token name",
     () => {
       const def = (S.SC_DEFS || []).find(d => d.id === "focusPax");
-      return eq(!!def && /\{NAME_VOCATIVE\}/.test(def.label) && !/PAX/.test(def.label), true);
+      return eq(!!def && def.label === "Go to the customer's name" && !/NAME_|PAX/.test(def.label), true);
     });
 }
 
@@ -3968,9 +3968,9 @@ const CARD_B = {
         const re = /<\/?div\b/g; re.lastIndex = h.lastIndexOf("<div", at("meOwnRow")); let d = 0, m, end = -1;
         while ((m = re.exec(h))) { d += m[0] === "<div" ? 1 : -1; if (!d) { end = h.indexOf(">", m.index) + 1; break; } }
         return eq([ids.every((v, i) => v > -1 && (!i || v > ids[i - 1])), h.startsWith('<div class="mf-own-body"', end)].join(","), "true,true"); });
-    check("card-editor.js", "editor token labels name NAME_VOCATIVE rather than PAX",
+    check("card-editor.js", "editor name switches read in words, with no token name painted",
       () => { const h = R().on.drawn;
-        return eq(h.indexOf('<span class="fillmiss">NAME_VOCATIVE</span>') > -1 && h.indexOf('<span class="fillmiss">PAX</span>') < 0, true); });
+        return eq(h.indexOf("NAME_VOCATIVE") < 0 && h.indexOf("Own form of the customer") > -1, true); });
   } finally {
     AS.setCards(hadCards);
     if (hadDoc === undefined) delete globalThis.document; else globalThis.document = hadDoc;

@@ -470,8 +470,8 @@ try {
   const missGen = I.fill("From {NAME_GENITIVE}.", card("x"), true, "en");
   check(I.fill("Hi, {NAME_VOCATIVE}.", vocCard, false, "en") === "Hi."
     && I.fill("From, {NAME_GENITIVE}.", card("x"), false, "en") === "From."
-    && missVoc.indexOf(I.FILL_M_A + "NAME_VOCATIVE" + I.FILL_M_B) > -1
-    && missGen.indexOf(I.FILL_M_A + "NAME_GENITIVE" + I.FILL_M_B) > -1,
+    && missVoc.indexOf(I.FILL_M_A + "customer's name" + I.FILL_M_B) > -1
+    && missGen.indexOf(I.FILL_M_A + "customer's name (genitive)" + I.FILL_M_B) > -1,
     "14d empty customer name drops {NAME_VOCATIVE} and {NAME_GENITIVE} with their comma on clipboard, marks them on screen");
   const v2Names = { format: 2, kind: "etiuda-catalog", id: "toy-shop", rev: 1, langs: [{ code: "en" }, { code: "pl" }],
     tags: [{ id: "t-open", kind: "shelf", label: { en: "Open" } }],

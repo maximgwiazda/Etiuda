@@ -223,8 +223,8 @@ function varMark(name){
     case "GENDER": return t("GENDER");
     case "GREET": return t("GREET");
     case "PAX": return t("PAX");
-    case "NAME_VOCATIVE": return t("NAME_VOCATIVE");
-    case "NAME_GENITIVE": return t("NAME_GENITIVE");
+    case "NAME_VOCATIVE": return t("customer's name");
+    case "NAME_GENITIVE": return t("customer's name (genitive)");
     case "INTENT": return t("INTENT");
     case "TOPIC": return t("TOPIC");
     case "AGENT": return t("AGENT");
@@ -329,16 +329,16 @@ function fill(s,m,mark,inL,X){
      paste-ready instead of needing a manual cleanup of orphaned punctuation. */
   else s=s.replace(/,?[ \t]*\{PAX\}/g, mark?" "+MISS(t("PAX")):"");
   const nVoc=resolveAddress(n,"NAME_VOCATIVE","PAX");
-  if(nVoc) s=s.replace(/\{NAME_VOCATIVE\}/g, ()=>M(nVoc,t("NAME_VOCATIVE")));
-  else s=s.replace(/,?[ \t]*\{NAME_VOCATIVE\}/g, mark?" "+MISS(t("NAME_VOCATIVE")):"");
+  if(nVoc) s=s.replace(/\{NAME_VOCATIVE\}/g, ()=>M(nVoc,t("customer's name")));
+  else s=s.replace(/,?[ \t]*\{NAME_VOCATIVE\}/g, mark?" "+MISS(t("customer's name")):"");
   let nGen=paxFirstName(X.pax);
   if(nGen){
     const gdef=catalogVariable("NAME_GENITIVE",X.vars||null);
     if(gdef) nGen=varWritten(gdef,m,L,facts(),X);
     else if(L==="pl") nGen=plGenitive(nGen);
   }
-  if(nGen) s=s.replace(/\{NAME_GENITIVE\}/g, ()=>M(nGen,t("NAME_GENITIVE")));
-  else s=s.replace(/,?[ \t]*\{NAME_GENITIVE\}/g, mark?" "+MISS(t("NAME_GENITIVE")):"");
+  if(nGen) s=s.replace(/\{NAME_GENITIVE\}/g, ()=>M(nGen,t("customer's name (genitive)")));
+  else s=s.replace(/,?[ \t]*\{NAME_GENITIVE\}/g, mark?" "+MISS(t("customer's name (genitive)")):"");
   const a=agentParts(X.agent); /* plant:fc-agent */
   if(a.display){
     // display already ends in a full stop ("John S.") - don't make "John S.." at "{AGENT}."
