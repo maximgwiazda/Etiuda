@@ -8683,11 +8683,9 @@ const CARD_B = {
         const walk = [];
         const step = () => { DL.edF6(); walk.push(DL.edShowing() ? "showcase" : DL.edResting() ? "desk" : titleOf(modalCard) + "@" + at().join(",")); };
         step(); step(); step();
-        DL.edKeys({ key: "Enter", preventDefault() {} });
-        walk.push(titleOf(modalCard));
         DL.closeModal();
         const closed = [titleOf(modalCard), modalEl.shells.length, modalEl.classList.contains("ed-multi"), DL.edResting()].join("|");
-        return eq([pressed, walk.join(","), closed].join(" || "), "Edit card 328,150 Edit category 912 150 || Edit category@912,150,desk,showcase,Edit category || Edit card|0|false|true");
+        return eq([pressed, walk.join(","), closed].join(" || "), "Edit card 328,150 Edit category 912 150 || Edit category@912,150,desk,Edit category@912,150 || Edit card|0|false|false");
       });
 
     check("dialog.js", "983w5 asked for an entry already open, its window comes forward untouched, from the desk too; another entry of an open kind opens a new window beside the others with no Undo",
@@ -9112,7 +9110,7 @@ const CARD_B = {
         scrim();
         const two = [badge.textContent, fab.classList.contains("unsaved"), fab.title, globalThis.document.body.classList.contains("ed-up")].join("|");
         return eq([none, clean, dot, one, two].join(" || "),
-          "true|true || true|true|true|false|3|false|Choose a minimised editor|false || true|false || 1|true|Bring back the minimised editor. Its unsaved changes are kept|true|true || 2|true|Choose a minimised editor. Unsaved changes in them are kept|false");
+          "true|true || true|true|true|false|3|false|Choose a minimised editor|false || true|false || 1|true|Bring back the minimised editor. Its unsaved changes are kept|true|true || 2|true|Bring back the minimised editors. Unsaved changes in them are kept|false");
       });
 
     check("dialog.js", "1018e with two or more minimised the button opens a showcase: each at half size side by side over the dim, the last used ringed, the ones showing hidden; a press on one brings back that one alone; a digit picks too, the arrows move the ring, and a short Esc or a press on the dim leaves it with nothing closed",
@@ -9170,7 +9168,7 @@ const CARD_B = {
           ".fab-eds.unsaved .fab-badge{background:var(--flag);color:#fff}", "body.ed-up .fab-stack{z-index:201}",
           ".modal-card.ed-unsaved > h2::before{content:\"\";flex:none;width:8px;height:8px;border-radius:50%;background:var(--flag)}"];
         const fabFirst = /<div id="fabStack" class="fab-stack">\n<button type="button" id="edFab" class="fab fab-eds" hidden>/.test(tpl);
-        const words = ["Minimise this editor", "Bring back the minimised editor", "Choose a minimised editor", "Its unsaved changes are kept", "Unsaved changes in them are kept"];
+        const words = ["Minimise this editor", "Bring back the minimised editor", "Bring back the minimised editors", "Choose a minimised editor", "Its unsaved changes are kept", "Unsaved changes in them are kept"];
         const missing = lines.filter(l => tpl.indexOf(l) < 0), pl = words.filter(w => ul.indexOf(JSON.stringify(w) + ":") < 0);
         return eq(["missing " + missing.join(" ; "), fabFirst, "Polish missing " + pl.join(" ; ")].join(" | "), "missing  | true | Polish missing ");
       });
@@ -9203,6 +9201,27 @@ const CARD_B = {
         const twoNew = modalEl.shells.length;
         return eq([two, three, backC1, minOne, minAll, undoTwoCards, twoNew].join(" || "),
           "1|0|false|652,150|Edit card 68 150 || 2|true|360,112 || true|true|first card || 1|1|false || true|3|3|false || 1|1|second card|first card || 1");
+      });
+
+    check("dialog.js", "ed11 clicking the action button opens minimised editors side by side when all fit in normal mode, and opens the reduced-size showcase only when they do not fit",
+      () => {
+        const layAll = () => [modalCard].concat(modalEl.shells).map(el => [titleOf(el).slice(5), el.offsetLeft, el.offsetTop].join(" ")).sort().join(", ");
+        fresh(); view.W = 1280; openK("card", "c1"); openK("intent", "i1"); scrim(); fabPress();
+        const twoFit = [DL.edShowing(), DL.edResting(), minEls().length, modalEl.classList.contains("ed-stack"), fab.hidden, layAll()].join("|");
+        fresh(); view.W = 960; openK("card", "c1"); openK("intent", "i1"); scrim(); fabPress();
+        const twoSmall = [DL.edShowing(), modalEl.classList.contains("ed-show"), minEls().length].join("|");
+        fresh(); view.W = 1280; openK("card", "c1"); openK("intent", "i1"); openK("category", "k1"); scrim(); fabPress();
+        const threeNarrow = [DL.edShowing(), minEls().length].join("|");
+        fresh(); view.W = 1920; openK("card", "c1"); openK("intent", "i1"); openK("category", "k1"); scrim(); fabPress();
+        const threeWide = [DL.edShowing(), minEls().length, modalEl.classList.contains("ed-stack"), layAll()].join("|");
+        fresh(); view.W = 1280; openK("card", "c1"); openK("intent", "i1"); openK("category", "k1");
+        minPress(); minPress(); fabPress();
+        const partialNoFit = [DL.edShowing(), minEls().length].join("|");
+        fresh(); view.W = 1920; openK("card", "c1"); openK("intent", "i1"); openK("category", "k1");
+        minPress(); minPress(); fabPress();
+        const partialFit = [DL.edShowing(), minEls().length, modalEl.classList.contains("ed-stack")].join("|");
+        return eq([twoFit, twoSmall, threeNarrow, threeWide, partialNoFit, partialFit].join(" || "),
+          "false|false|0|false|true|card 68 150, intent 652 150 || true|true|2 || true|3 || false|0|false|card 96 150, category 1264 150, intent 680 150 || true|2 || false|0|false");
       });
   } finally {
     Date.now = hadNow;

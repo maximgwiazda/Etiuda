@@ -9259,6 +9259,7 @@ What is typed here stays in this browser.`;
     "Close this screen": "Zamknij ten ekran",
     "Minimise this editor": "Zminimalizuj ten edytor",
     "Bring back the minimised editor": "Przywróć zminimalizowany edytor",
+    "Bring back the minimised editors": "Przywróć zminimalizowane edytory",
     "Choose a minimised editor": "Wybierz zminimalizowany edytor",
     "Its unsaved changes are kept": "Jego niezapisane zmiany są zachowane",
     "Unsaved changes in them are kept": "Niezapisane zmiany w nich są zachowane",
@@ -22806,6 +22807,37 @@ What is typed here stays in this browser.`;
     edPlaceSync();
     return true;
   }
+  function edCardWidth(W) {
+    if (modalCard && modalCard.offsetWidth > 0) return modalCard.offsetWidth;
+    const mw = modalCard && typeof getComputedStyle === "function" ? parseFloat(getComputedStyle(modalCard).maxWidth) : 0;
+    return Math.min(mw > 0 ? mw : 560, Math.max(0, W - 32));
+  }
+  function edCanFitAll() {
+    const n = edWins.length;
+    if (n < 2 || !modalEl) return false;
+    const W = modalEl.clientWidth, w = edCardWidth(W);
+    return w > 0 && n * w + (n - 1) * ED_GAP <= W - 2 * ED_EDGE;
+  }
+  function edBringAllUp(list2) {
+    if (!list2.length) return false;
+    const from = edFabRect();
+    const at = document.activeElement;
+    if (edRest && at && at !== document.body && !modalEl.contains(at)) edDeskFocus = at;
+    const last = edHist.filter((r) => r.min).pop() || list2[list2.length - 1];
+    list2.forEach((r) => {
+      r.min = false;
+    });
+    if (last && last !== edActiveWin) {
+      edActivate(last, true);
+    } else {
+      edRestEnd();
+      edRefreshNow();
+      edPlaceSync();
+      edFocusOn(edEdFocus && modalCard.contains(edEdFocus) ? edEdFocus : modalCard);
+    }
+    list2.forEach((r) => edFlyIn(edElOf(r), from));
+    return true;
+  }
   function edMinList() {
     return edWins.filter((r) => r.min).sort((a, b) => a.seq - b.seq);
   }
@@ -22814,6 +22846,7 @@ What is typed here stays in this browser.`;
     const list2 = edMinList();
     if (!list2.length) return false;
     if (list2.length === 1) return edBringUp(list2[0]);
+    if (edCanFitAll()) return edBringAllUp(list2);
     return edShowOpen();
   }
   function edWinDirty(r) {
@@ -22843,7 +22876,7 @@ What is typed here stays in this browser.`;
       fab.classList.toggle("unsaved", up && unsaved);
       const b = fab.querySelector(".fab-badge");
       if (b) b.textContent = up ? String(n) : "";
-      const say = t(n === 1 ? "Bring back the minimised editor" : "Choose a minimised editor") + (unsaved ? ". " + t(n === 1 ? "Its unsaved changes are kept" : "Unsaved changes in them are kept") : "");
+      const say = t(n === 1 ? "Bring back the minimised editor" : edCanFitAll() ? "Bring back the minimised editors" : "Choose a minimised editor") + (unsaved ? ". " + t(n === 1 ? "Its unsaved changes are kept" : "Unsaved changes in them are kept") : "");
       fab.title = say;
       fab.setAttribute("aria-label", say);
     }

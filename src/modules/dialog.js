@@ -729,12 +729,44 @@ function edBringUp(rec){
   edPlaceSync();
   return true;
 }
+/* The card's normal width, even while display:none hides #modalCard as .ed-min. */
+function edCardWidth(W){
+  if(modalCard && modalCard.offsetWidth>0) return modalCard.offsetWidth;
+  const mw=modalCard && typeof getComputedStyle==="function" ? parseFloat(getComputedStyle(modalCard).maxWidth) : 0;
+  return Math.min(mw>0 ? mw : 560, Math.max(0, W-32));
+}
+function edCanFitAll(){
+  const n=edWins.length;
+  if(n<2 || !modalEl) return false;
+  const W=modalEl.clientWidth, w=edCardWidth(W);
+  return w>0 && n*w+(n-1)*ED_GAP<=W-2*ED_EDGE;
+}
+/* Every minimised editor shown again side by side, the most recent among them in hand. */
+function edBringAllUp(list){
+  if(!list.length) return false;
+  const from=edFabRect();
+  const at=document.activeElement;
+  if(edRest && at && at!==document.body && !modalEl.contains(at)) edDeskFocus=at;
+  const last=edHist.filter(r=>r.min).pop()||list[list.length-1];
+  list.forEach(r=>{ r.min=false; });
+  if(last && last!==edActiveWin){
+    edActivate(last, true);
+  } else {
+    edRestEnd();
+    edRefreshNow();
+    edPlaceSync();
+    edFocusOn((edEdFocus && modalCard.contains(edEdFocus)) ? edEdFocus : modalCard);
+  }
+  list.forEach(r=>edFlyIn(edElOf(r), from));
+  return true;
+}
 function edMinList(){ return edWins.filter(r=>r.min).sort((a,b)=>a.seq-b.seq); }
 function edFabPress(){
   if(modalEl.hidden || edHeld || edShow) return false;
   const list=edMinList();
   if(!list.length) return false;
   if(list.length===1) return edBringUp(list[0]);
+  if(edCanFitAll()) return edBringAllUp(list);
   return edShowOpen();
 }
 function edWinDirty(r){
@@ -759,7 +791,7 @@ function edMarks(){
     fab.classList.toggle("unsaved", up && unsaved);
     const b=fab.querySelector(".fab-badge");
     if(b) b.textContent=up ? String(n) : "";
-    const say=t(n===1 ? "Bring back the minimised editor" : "Choose a minimised editor")
+    const say=t(n===1 ? "Bring back the minimised editor" : edCanFitAll() ? "Bring back the minimised editors" : "Choose a minimised editor")
       +(unsaved ? ". "+t(n===1 ? "Its unsaved changes are kept" : "Unsaved changes in them are kept") : "");
     fab.title=say;
     fab.setAttribute("aria-label", say);
