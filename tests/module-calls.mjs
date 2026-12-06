@@ -9283,6 +9283,36 @@ const CARD_B = {
           ST.lsSet("eMotionOff", "1");
         }
       });
+
+    const pressShell = sh => (sh.heard["capture:pointerdown"] || []).forEach(fn => fn({ button: 0 }));
+    const render = (kind, entry, text, more) => openK(kind, entry, Object.assign({
+      wire: () => { modalCard.kids[0].title = "Edit " + kind; modalCard.kids[0].fields = [mkField(text)]; } }, more || {}));
+
+    check("dialog.js", "ed13 a new entry's first Save reopens it in its own window: another brought forward between the Save and the paint keeps its content and stays in hand, and the saved window is redrawn as the same window when it next comes forward; in hand, at once",
+      () => {
+        fresh();
+        render("card", null, "new card");
+        render("intent", "i1", "intent text");
+        modalCard.fields()[0].value = "typed in the intent";
+        pressShell(modalEl.shells[0]);
+        const reopen = DL.edReopenHere();
+        pressShell(modalEl.shells[0]);
+        reopen(() => render("card", "c9", "saved card"));
+        const after = [titleOf(modalCard), modalCard.fields()[0].value, modalEl.shells.length, titleOf(modalEl.shells[0]), modalEl.shells[0].fields()[0].value].join("|");
+        pressShell(modalEl.shells[0]);
+        const back = [titleOf(modalCard), modalCard.fields()[0].value, modalEl.shells.length, modalEl.shells[0].fields()[0].value].join("|");
+        pressShell(modalEl.shells[0]);
+        const same = [DL.edAlreadyOpen("card", "c9"), titleOf(modalCard), modalEl.shells.length].join("|");
+        fresh();
+        render("card", null, "new card");
+        DL.edReopenHere()(() => render("card", "c9", "saved card"));
+        const inHand = [modalCard.fields()[0].value, modalEl.shells.length].join("|");
+        /* The card editor's reopen runs after paint, so it is bound at the Save, outside the deferred call. */
+        const ce = fs.readFileSync(join(MODDIR, "card-editor.js"), "utf8"), s0 = ce.indexOf('#meSave").onclick'), bind = ce.indexOf("edReopenHere()", s0);
+        const bound = [s0 > 0 && bind > s0 && ce.indexOf("afterPaint(", s0) > bind, /\bedReopen\(/.test(ce)].join("|");
+        return eq([after, back, same, inHand, bound].join(" || "),
+          "Edit intent|typed in the intent|1|Edit card|new card || Edit card|saved card|1|typed in the intent || true|Edit card|1 || saved card|0 || true|false");
+      });
   } finally {
     Date.now = hadNow;
     globalThis.getComputedStyle = hadGcs;

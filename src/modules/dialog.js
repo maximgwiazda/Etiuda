@@ -601,6 +601,7 @@ function edRestEnd(){
   modalEl.classList.remove("ed-rest");
   modalCard.setAttribute("aria-modal","true");
   edPlaceSync();
+  edReopenDue();
 }
 /* Into the desk's keeping: the keyboard goes back where it was on the desk. */
 function edRestStart(){
@@ -841,6 +842,7 @@ function edShowEnd(){
     Array.prototype.forEach.call(el.children||[], c=>{ c.inert=false; });
   });
   edPlaceSync();
+  edReopenDue();
   return true;
 }
 function edShowPick(rec){
@@ -918,6 +920,23 @@ function edReopen(fn){
   edInPlace=true;
   try{ return fn(); }finally{ edInPlace=was; }
 }
+/* Taken at a first Save, run after paint: the redraw goes to the window in hand at the Save. Where that window is no longer
+   showing in hand by then, it waits on the window and runs when the window next is (edReopenDue); a closed window drops it. */
+function edReopenHere(){
+  const win=edActiveWin;
+  return fn=>{
+    if(!win || edWins.indexOf(win)<0 || modalEl.hidden) return;
+    win.reopen=fn;
+    edReopenDue();
+  };
+}
+function edReopenDue(){
+  const r=edActiveWin;
+  if(!r || !r.reopen || edRest || r.min || edHeld || edShow || modalEl.hidden) return;
+  const fn=r.reopen;
+  r.reopen=null;
+  edReopen(fn);
+}
 function edGo(run){
   edStepping=true; edInPlace=true;
   try{ edNavTo(run); }finally{ edStepping=false; edInPlace=false; }
@@ -957,6 +976,7 @@ function edRestore(quiet){
   edPlaceSync();
   if(edRest) edFocusOn((h.desk && document.contains(h.desk)) ? h.desk : null);
   else edFocusOn((h.focus && modalCard.contains(h.focus)) ? h.focus : modalCard);
+  edReopenDue();
 }
 /* THE ACTION BUTTONS JOIN FROM THE LEFT: the stack packs from its right edge, and a button that appears takes the place left of every
    one standing, so none that stood moves. Each arrival takes the next order. */
@@ -1206,6 +1226,7 @@ function edUnshelve(rec){
   edCause=rec.cause||"";
   rec.cause="";
   edSubjectCheck();
+  edReopenDue();
 }
 /* `keys` says the keyboard brought it, which puts the caret back where it was. */
 function edActivate(rec, keys){
@@ -1337,7 +1358,7 @@ function openCover(){
 export {
   modalOpen, modalTabTarget, tabTargetIn, openCover, mountModalBody, modalResize, dismissModal, closeModal,
   edOpenNow, wireModalX, wireModalBody, wireFocusModality, wireEditorPlace, wireEditorRest, modalFront, edResting, edToDesk, edToFront, edF6, edAlreadyOpen, closeAllDialogs, edSubjectSoon, edSubjectCheck, edCatalogTaken, edCanSave,
-  edMinimise, edFabPress, edShowing, edKeys, edReopen,
+  edMinimise, edFabPress, edShowing, edKeys, edReopen, edReopenHere,
   accOpen, accHtml, mfSec, catToggle, wireFolds, wireAcc,
   openDialog, refreshDialogName, refreshDialogChrome,
   dressDialogInputs,

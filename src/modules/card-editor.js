@@ -3,7 +3,7 @@ import { baseCard, cardCommits, cardText, cardTitle, findCard, overrideAgainstBa
 import { nextReplies, stampToggleHtml, wireStampToggle } from "./card-chain.js";
 import { catSortIdx } from "./card-order.js";
 import { CATS, CONTENT_LANGS } from "./content-model.js";
-import { closeModal, edAlreadyOpen, edCanSave, edMarkClean, edNavHtml, edReopen, edWireNav, mfSec, openDialog, refreshDialogChrome, wireFolds } from "./dialog.js";
+import { closeModal, edAlreadyOpen, edCanSave, edMarkClean, edNavHtml, edReopenHere, edWireNav, mfSec, openDialog, refreshDialogChrome, wireFolds } from "./dialog.js";
 import { afterPaint } from "./motion.js";
 import { ICON_PLUS } from "./icons.js";
 import { intentNavName, paxOwnExample } from "./intent-text.js";
@@ -709,10 +709,11 @@ function openCardEditor(id, presetCat, fromManage){
        it is cheap, and leaving it a frame behind opens a window where walking to the next
        card asks about changes that are already saved. */
     if(!isNew) edMarkClean();
+    const reopen=isNew ? edReopenHere() : null;   // bound to this window now, since another may come forward before paint
     afterPaint(()=>{
       savePack([savedId]); rebuildCards();
       toast(isNew?"Card added":"Card saved");
-      if(isNew) edReopen(()=>openCardEditor(savedId,null,fromManage));
+      if(reopen) reopen(()=>openCardEditor(savedId,null,fromManage));
       else refreshDialogChrome();   // the title may have changed, and Reset may have woken
     });
   };

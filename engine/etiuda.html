@@ -21992,6 +21992,7 @@ What is typed here stays in this browser.`;
     edNavHtml: () => edNavHtml,
     edOpenNow: () => edOpenNow,
     edReopen: () => edReopen,
+    edReopenHere: () => edReopenHere,
     edResting: () => edResting,
     edShowing: () => edShowing,
     edStepLang: () => edStepLang,
@@ -22658,6 +22659,7 @@ What is typed here stays in this browser.`;
     modalEl.classList.remove("ed-rest");
     modalCard.setAttribute("aria-modal", "true");
     edPlaceSync();
+    edReopenDue();
   }
   function edRestStart() {
     edRest = true;
@@ -22931,6 +22933,7 @@ What is typed here stays in this browser.`;
       });
     });
     edPlaceSync();
+    edReopenDue();
     return true;
   }
   function edShowPick(rec) {
@@ -23028,6 +23031,21 @@ What is typed here stays in this browser.`;
       edInPlace = was;
     }
   }
+  function edReopenHere() {
+    const win = edActiveWin;
+    return (fn) => {
+      if (!win || edWins.indexOf(win) < 0 || modalEl.hidden) return;
+      win.reopen = fn;
+      edReopenDue();
+    };
+  }
+  function edReopenDue() {
+    const r = edActiveWin;
+    if (!r || !r.reopen || edRest || r.min || edHeld || edShow || modalEl.hidden) return;
+    const fn = r.reopen;
+    r.reopen = null;
+    edReopen(fn);
+  }
   function edGo(run) {
     edStepping = true;
     edInPlace = true;
@@ -23079,6 +23097,7 @@ What is typed here stays in this browser.`;
     edPlaceSync();
     if (edRest) edFocusOn(h.desk && document.contains(h.desk) ? h.desk : null);
     else edFocusOn(h.focus && modalCard.contains(h.focus) ? h.focus : modalCard);
+    edReopenDue();
   }
   function wireFabArrival() {
     const stack = document.getElementById("fabStack");
@@ -23439,6 +23458,7 @@ What is typed here stays in this browser.`;
     edCause = rec.cause || "";
     rec.cause = "";
     edSubjectCheck();
+    edReopenDue();
   }
   function edActivate(rec, keys) {
     if (!rec || rec === edActiveWin || !rec.shell) return;
@@ -38137,11 +38157,12 @@ What is typed here stays in this browser.`;
         putOverride(id, overrideAgainstBase(baseCard(id), full));
       }
       if (!isNew) edMarkClean();
+      const reopen = isNew ? edReopenHere() : null;
       afterPaint(() => {
         savePack([savedId]);
         rebuildCards();
         toast(isNew ? "Card added" : "Card saved");
-        if (isNew) edReopen(() => openCardEditor(savedId, null, fromManage));
+        if (reopen) reopen(() => openCardEditor(savedId, null, fromManage));
         else refreshDialogChrome();
       });
     };
