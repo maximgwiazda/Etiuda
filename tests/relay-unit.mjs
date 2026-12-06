@@ -20,7 +20,7 @@ const require = createRequire(import.meta.url);
 /* Where the plants make their copies of relay files (see "the plants" in main): outside the repository, so no product file is ever written. */
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "relay-unit-plants-"));
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 656; /* fold 128: 648 + 3 (relay admission) + 2 (the join link key) + 3 (door person challenge cap) */
+const EXPECTED = 659; /* fold 128: 648 + 3 (relay admission) + 2 (the join link key) + 3 (door person challenge cap) + 3 (the door request id) */
 
 /* The sha256 of every file under relay/ and shell/relay/, by path: the plants edit copies, so the run ends with these as it began. */
 function productShas() {
@@ -135,8 +135,10 @@ function devices(w, keys, o) {
 function invites(w, add, drop, o) {
   const opts = o || {};
   const t = opts.t != null ? opts.t : w.R.clock.now;
-  const sig = signHex(opts.signer || w.lead, C.invitesBytes(w.rt, t, add, drop));
-  return call(w.R, "POST", "/relay/v1/t/" + w.rt + "/invites", { json: { add, drop, t, sig } });
+  const sig = signHex(opts.signer || w.lead, C.invitesBytes(w.rt, t, add, drop, undefined, opts.dropDoor));
+  const json = { add, drop, t, sig };
+  if (opts.dropDoor !== undefined) json.dropDoor = opts.dropDoor;
+  return call(w.R, "POST", "/relay/v1/t/" + w.rt + "/invites", { json });
 }
 async function challenge(w, rt) {
   const r = await call(w.R, "POST", "/relay/v1/t/" + (rt || w.rt) + "/hello", { json: {} });
@@ -7737,6 +7739,41 @@ async function main() {
       + C.CHALLENGE_SHARE + " challenges and leave the lead, a desk and another person opening sessions: " + personCap.detail);
     check(personPaths.ok, "a4y four non-withdrawn door keys resumed via byDoor share the same per-person cap while Ask again after withdrawal"
       + " still opens, uploads anew, and enrols: " + personPaths.detail);
+
+    /* The lead alone is served the id the relay named a door request by, beside its box, in the list and on a fetch, so a drop names the
+       request the relay holds and not an id the desk wrote. The relay cannot tell one door request from another, only a door request from
+       the rest: a dropDoor naming an invitation's id or an id it does not hold takes nothing, and one naming a held request's served id
+       takes that request and no other, holding its key and person against the door. Which request an id belongs to is the lead's. */
+    async function doorIdScene() {
+      const w = await doorWorld();
+      const lead = await sessionOf(w, w.lead), store = w.R.stores.get(w.rt);
+      const a = await upAtDoor(w), b = await upAtDoor(w), inv = hex(16);
+      await invites(w, [{ id: inv, hash: sha(hex(32)) }], []);
+      const listed = await since(w, lead), entries = Array.isArray(listed.json) ? listed.json : [];
+      const metaOf = r => (entries.find(e => e.meta && e.meta.id === r.ask.id) || {}).meta || {};
+      const fetched = await getBlob(w, lead, a.ask.id);
+      const peer = await since(w, await sessionOf(w, w.desk));
+      const peerSees = (Array.isArray(peer.json) ? peer.json : []).filter(e => e.meta && e.meta.door !== undefined).length;
+      const peerFetch = await getBlob(w, await sessionOf(w, w.desk), a.ask.id);
+      const named = a.id === metaOf(a).door && b.id === metaOf(b).door && fetched.meta && fetched.meta.door === a.id && a.id !== b.id;
+      const wrong = await invites(w, [], [], { dropDoor: [inv, hex(16)] });
+      const kept = !!store.get("inv:" + inv) && !!store.get("inv:" + a.id) && !!store.get("inv:" + b.id) && store.list("dd:").length === 0;
+      /* b's served id drops b: the relay does not know that it is not the desk's own request that names it. a stands. */
+      const other = await invites(w, [], [], { dropDoor: [metaOf(b).door] });
+      const ddB = store.get("dd:" + b.id);
+      const onlyB = other.status === 200 && !store.get("inv:" + b.id) && !!ddB && ddB.key === b.k.keyId && !!store.get("inv:" + a.id) && !!store.get("inv:" + inv)
+        && !store.get("dd:" + a.id);
+      const right = await invites(w, [], [], { dropDoor: [metaOf(a).door] });
+      const dd = store.get("dd:" + a.id);
+      const ok = a.ok && b.ok && listed.status === 200 && named && peerSees === 0 && (!peerFetch.meta || peerFetch.meta.door === undefined)
+        && wrong.status === 200 && kept && onlyB && right.status === 200 && !store.get("inv:" + a.id) && !!dd && dd.key === a.k.keyId
+        && !!store.get("inv:" + inv);
+      return { ok, detail: JSON.stringify({ named, peerSees, wrong: said(wrong), kept, other: said(other), onlyB, right: said(right), dropped: !store.get("inv:" + a.id),
+        held: !!dd, invitation: !!store.get("inv:" + inv) }) };
+    }
+    const idBack = await safe(doorIdScene);
+    check(idBack.ok, "a4z the lead is served the id the relay named a door request by and no desk is; a dropDoor naming an invitation's id or an id"
+      + " not held drops nothing; one naming a held request's served id drops that request and no other, and holds its key and person: " + idBack.detail);
     const seenBack = await safe(withdrawSeenScene), costBack = await safe(withdrawCostScene), unsent = await safe(unsentCostScene);
     check(seenBack.ok, "a4r a door request its desk takes back: the lead that fetched it is served the desk's box beside the deletion and"
       + " makes the key the request was sealed under, a lead catching up is listed no live request, its blob is gone, and the lead's yes as"
@@ -7780,6 +7817,8 @@ async function main() {
       ["door-drop-person", async () => !(await dropScene()).ok, "a4o (a person's dropped request makes room at the door)"],
       ["door-drop-prune", async () => !(await dropScene()).ok, "a4q (a dropped request is held past its window)"],
       ["door-drop-window", async () => !(await dropScene()).ok, "a4o (a dropped request is held for no time at all)"],
+      ["door-id-kept", async () => !(await doorIdScene()).ok, "a4z (a door request is served to the lead with no id of its own)"],
+      ["door-id-served", async () => !(await doorIdScene()).ok, "a4z (the lead is served no door request's id)"],
       ["door-withdraw-box", async () => !(await withdrawSeenScene()).ok, "a4r (a lead holding a door request cannot open its deletion)"],
       ["door-unsent-own", async () => !(await unsentCostScene()).ok, "a4t (a request never sent up holds its person for the keep)"],
       ["door-own", async () => !(await personScene()).ok, "a4e (no request counts against its person)"],
@@ -7788,7 +7827,7 @@ async function main() {
       ["challenge-person-share", async () => !(await personChallengeCapScene()).ok, "a4x (one door person with four bound keys fills the team's challenges)"],
     ];
     const base = taken.ok && refusesAll.ok && closed.ok && register.ok && person.ok && rated.ok && live.ok && tries.ok && request.ok && removed.ok
-      && invs.ok && lapsed.ok && handed.ok && rawId.ok && drops.ok && seenBack.ok && costBack.ok && unsent.ok && capBack.ok && personCap.ok;
+      && invs.ok && lapsed.ok && handed.ok && rawId.ok && drops.ok && idBack.ok && seenBack.ok && costBack.ok && unsent.ok && capBack.ok && personCap.ok;
     for (const [tag, turns, what] of DOOR_PLANTS) {
       const line = "a4p lifting plant:" + tag + " turns " + what + " red, and the product file is never written";
       if (PLANTS_OFF) { skip(line); continue; }
