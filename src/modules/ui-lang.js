@@ -1515,6 +1515,7 @@ UI_STRINGS.pl={
   "This account is invited to join a team.":"To konto otrzymało zaproszenie do zespołu.",
   "Open until {DATE}.":"Zaproszenie ważne do {DATE}.",
   "This invitation could not be accepted. Ask the team leader for a new one.":"Nie udało się przyjąć zaproszenia. Należy poprosić lidera zespołu o nowe.",
+  "Sign in again, then select Join.":"Należy zalogować się ponownie, a potem wybrać Dołącz.",
   "No seat is free on this licence. Select Join again when one is free.":"W tej licencji nie ma wolnego miejsca. Należy ponownie wybrać Dołącz, gdy miejsce się zwolni.",
   "Check now":"Sprawdź teraz",
   "Licence for one person":"Licencja dla jednej osoby",
