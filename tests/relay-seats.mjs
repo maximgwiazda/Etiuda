@@ -15,7 +15,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "relay-seats-plants-"));
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 257;
+const EXPECTED = 264;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 /* ETIUDA_PLANT_ONLY, a comma list of plant tags or planted names: only those plants run, every other is skipped, so one plant is proved
    alone without the whole sweep. */
@@ -101,10 +101,18 @@ async function team(o) {
   if (w.made.status !== 200 || w.enrolled.status !== 200) throw new Error("the team was not made: " + said(w.made) + " " + said(w.enrolled));
   return w;
 }
+/* The lead's own certificate as its Studio holds it after its last proof: issued now, of the licence the team holds, or none where it
+   holds none. Each helper below carries it, as Studio does on every call that changes the team. */
+function leadSeatOf(w) {
+  const st = w.R.stores.get(w.rt), seats = st && st.get("seats"), tl = st && st.get("teamLicence");
+  const lic = seats && seats.licence ? seats.licence : tl && tl.licence ? tl.licence : null;
+  return lic ? certFor(w.lead.pub, lic, w.R.clock.now, DAY) : undefined;
+}
+const withLeadSeat = (w, body) => { const seat = leadSeatOf(w); return seat ? Object.assign(body, { seat }) : body; };
 function devicesOf(w, names) {
   const keys = names.map(n => ({ id: w.desks[n].keyId, pub: w.desks[n].pub, desk: w.desks[n].place }));
   const rev = w.rev + 1, t = w.R.clock.now;
-  return call(w.R, "POST", "/relay/v1/t/" + w.rt + "/devices", { json: { keys, rev, t, sig: signHex(w.lead, C.devicesBytes(w.rt, rev, t, keys)) } })
+  return call(w.R, "POST", "/relay/v1/t/" + w.rt + "/devices", { json: withLeadSeat(w, { keys, rev, t, sig: signHex(w.lead, C.devicesBytes(w.rt, rev, t, keys)) }) })
     .then(r => { if (r.status === 200) w.rev = rev; return r; });
 }
 /* A desk's session: a challenge, then the key's hello, carrying `seat` where given and the fields of `more` (a withdrawal asked). */
@@ -389,8 +397,8 @@ async function main() {
     const roRemoved = await devicesOf(ro, ["a"]);
     /* A door request up, then taken back after its certificate ran out with evidence past it. */
     const dw = await team({ seats: true, desks: ["b"] });
-    dw.door = await call(dw.R, "POST", "/relay/v1/t/" + dw.rt + "/door", { json: { refs: [dw.licence], t: dw.R.clock.now,
-      sig: signHex(dw.lead, C.doorBytes(dw.rt, dw.R.clock.now, [dw.licence])) } });
+    dw.door = await call(dw.R, "POST", "/relay/v1/t/" + dw.rt + "/door", { json: withLeadSeat(dw, { refs: [dw.licence], t: dw.R.clock.now,
+      sig: signHex(dw.lead, C.doorBytes(dw.rt, dw.R.clock.now, [dw.licence])) }) });
     const k = keyPair(true), box = hex(32), knockCert = certFor(k.pub, dw.licence, dw.R.clock.now, span);
     const ch = await call(dw.R, "POST", "/relay/v1/t/" + dw.rt + "/hello", { json: {} });
     const knock = await call(dw.R, "POST", "/relay/v1/t/" + dw.rt + "/session", { json: { challenge: ch.json.challenge, door: knockCert,
@@ -491,7 +499,7 @@ async function main() {
   async function doorKnockScene() {
     const w = await team({ seats: true });
     const other = hex(16), t = w.R.clock.now;
-    const door = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/door", { json: { refs: [w.licence, other], t, sig: signHex(w.lead, C.doorBytes(w.rt, t, [w.licence, other])) } });
+    const door = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/door", { json: withLeadSeat(w, { refs: [w.licence, other], t, sig: signHex(w.lead, C.doorBytes(w.rt, t, [w.licence, other])) }) });
     const knock = async c => {
       const a = w.desks.a, box = hex(32), ch = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/hello", { json: {} });
       return call(w.R, "POST", "/relay/v1/t/" + w.rt + "/session", { json: { challenge: ch.json.challenge, door: c, key: a.keyId, pub: a.pub, box,
@@ -668,27 +676,37 @@ async function main() {
     const none = await session(w, w.lead);
     const own = await session(w, w.lead, certFor(w.lead.pub, w.licence, t, span));
     const otherKey = await session(w, w.lead, certFor(other.pub, w.licence, t, span));
-    /* The author loses the role at once and never proves again; colleagues do. Past its end and M the lead's session is refused, and what
-       takes access away still goes: a desk taken off, an invitation dropped, the door closed, the team handed over. */
-    const inv = hex(16);
+    /* The author loses the role at once and never proves again; colleagues do. Past its end and M the lead's session is refused, and so
+       is every call that changes the team on its run-out certificate (the team still working): a desk taken off, an invitation dropped,
+       the door closed, the team handed over. Once its person proves again, each goes. */
+    const inv = hex(16), lic = w.licence, ownCert = certFor(w.lead.pub, lic, t, span);
     const addRow = [{ id: inv, hash: sha(hex(32)) }];
-    const added = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/invites", { json: { add: addRow, drop: [], t, sig: signHex(w.lead, C.invitesBytes(w.rt, t, addRow, [])) } });
+    const added = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/invites", { json: { add: addRow, drop: [], t, seat: ownCert, sig: signHex(w.lead, C.invitesBytes(w.rt, t, addRow, [])) } });
     w.R.clock.now = t + span + M;
     prove(w, "b", span);
     await sessionAs(w, "b");
-    const former = await session(w, w.lead, certFor(w.lead.pub, w.licence, t, span));
-    const t2 = w.R.clock.now;
-    const removed = await devicesOf(w, ["b", "c"]);
-    const dropped = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/invites", { json: { add: [], drop: [inv], t: t2, sig: signHex(w.lead, C.invitesBytes(w.rt, t2, [], [inv])) } });
-    const closed = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/door", { json: { refs: [], t: t2, sig: signHex(w.lead, C.doorBytes(w.rt, t2, [])) } });
-    const next = keyPair(false), to = { keyId: next.keyId, pub: next.pub };
-    const handed = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/lead", { json: { to, t: t2, sig: signHex(w.lead, C.leadBytes(w.rt, to.keyId, to.pub, t2)),
-      grant: grantAt(next.pub, t2, { licence: w.licence, live: t2 }) } });
-    const newLead = await session(w, next, certFor(next.pub, w.licence, t2, span));
+    const former = await session(w, w.lead, ownCert);
+    const takeAways = async seat => {
+      const t2 = w.R.clock.now, keys = ["b", "c"].map(n => ({ id: w.desks[n].keyId, pub: w.desks[n].pub, desk: w.desks[n].place })), rev = w.rev + 1;
+      const removed = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/devices", { json: { keys, rev, t: t2, seat, sig: signHex(w.lead, C.devicesBytes(w.rt, rev, t2, keys)) } });
+      if (removed.status === 200) w.rev = rev;
+      const dropped = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/invites", { json: { add: [], drop: [inv], t: t2, seat, sig: signHex(w.lead, C.invitesBytes(w.rt, t2, [], [inv])) } });
+      const closed = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/door", { json: { refs: [], t: t2, seat, sig: signHex(w.lead, C.doorBytes(w.rt, t2, [])) } });
+      const next = keyPair(false), to = { keyId: next.keyId, pub: next.pub };
+      const handed = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/lead", { json: { to, t: t2, seat, sig: signHex(w.lead, C.leadBytes(w.rt, to.keyId, to.pub, t2)),
+        grant: grantAt(next.pub, t2, { licence: lic, live: t2 }) } });
+      return { removed, dropped, closed, handed, next };
+    };
+    const ran = await takeAways(ownCert);
+    w.R.clock.now += MIN;
+    const back = await takeAways(certFor(w.lead.pub, lic, w.R.clock.now, span));
+    const newLead = await session(w, back.next, certFor(back.next.pub, lic, w.R.clock.now, span));
+    const four = r => ({ removes: said(r.removed), drops: said(r.dropped), closesDoor: said(r.closed), handsOver: said(r.handed) });
     const ok = refused(none, "seat-lapsed") && opened(own) && refused(otherKey, "seat-lapsed") && added.status === 200 && refused(former, "seat-lapsed")
-      && removed.status === 200 && dropped.status === 200 && closed.status === 200 && handed.status === 200 && opened(newLead);
-    return { ok, detail: brief({ none: said(none), ownSeat: said(own), anotherKeysSeat: said(otherKey), formerAuthor: said(former), removes: said(removed),
-      drops: said(dropped), closesDoor: said(closed), handsOver: said(handed), newLead: said(newLead) }) };
+      && ["removed", "dropped", "closed", "handed"].every(k => refused(ran[k], "seat-lapsed")) && ["removed", "dropped", "closed", "handed"].every(k => back[k].status === 200)
+      && opened(newLead);
+    return { ok, detail: brief({ none: said(none), ownSeat: said(own), anotherKeysSeat: said(otherKey), formerAuthor: said(former), runOut: four(ran), provedAgain: four(back),
+      newLead: said(newLead) }) };
   }
   /* A lead's second computer following its own team as a teammate (its member key enrolled as a desk) keeps its session for days while
      its person proves, each renewal a new certificate for that member key; once the person's role is gone it is refused within the
@@ -718,7 +736,7 @@ async function main() {
       ordinaryMemberCert: said(certMember) }) };
   }
   for (const [name, span] of WINDOWS) {
-    await leg("s19a " + name, () => studioLeadScene(span), "a lead's own Studio on an Entra team opens with its person's lead-seat certificate for its own key, none or another key's is refused, a former author is refused past its end and M, and a desk taken off, an invitation dropped, the door closed and the team handed over still go");
+    await leg("s19a " + name, () => studioLeadScene(span), "a lead's own Studio on an Entra team opens with its person's lead-seat certificate for its own key, none or another key's is refused, a former author is refused past its end and M, and on its run-out certificate a desk taken off, an invitation dropped, the door closed and the team handed over are each refused seat-lapsed on a working team, and each goes once its person proves again");
     await leg("s19b " + name, () => studioFollowScene(span), "a lead's second computer following as a teammate keeps its session while its person proves, a former author's is refused past its end and M, and on an ordinary team the lead's Studio is asked for nothing and a member Studio opens on its member certificate and not without one");
   }
   /* A POOLED DESK'S GRACE (Claude alpha's ruling of 2026-11-14 01:07): its certificate runs a day, signed "pooled". A colleague proved past
@@ -803,7 +821,7 @@ async function main() {
     forged.pooled = true;
     const forgedNow = await session(w, a, forged);
     const k = keyPair(true), box = hex(32);
-    const door = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/door", { json: { refs: [w.licence], t: now, sig: signHex(w.lead, C.doorBytes(w.rt, now, [w.licence])) } });
+    const door = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/door", { json: withLeadSeat(w, { refs: [w.licence], t: now, sig: signHex(w.lead, C.doorBytes(w.rt, now, [w.licence])) }) });
     const ch = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/hello", { json: {} });
     const knock = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/session", { json: { challenge: ch.json.challenge, door: certFor(k.pub, w.licence, now, DAY, { fields: { pooled: true } }),
       key: k.keyId, pub: k.pub, box, sig: signHex(k, C.doorHelloBytes(w.rt, ch.json.challenge, k.keyId, box)) } });
@@ -967,7 +985,7 @@ async function main() {
   async function doorEndedScene() {
     const w = await team({ seats: true });
     const t = w.R.clock.now;
-    const door = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/door", { json: { refs: [w.licence], t, sig: signHex(w.lead, C.doorBytes(w.rt, t, [w.licence])) } });
+    const door = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/door", { json: withLeadSeat(w, { refs: [w.licence], t, sig: signHex(w.lead, C.doorBytes(w.rt, t, [w.licence])) }) });
     const knock = async c => {
       const k = keyPair(true), box = hex(32), ch = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/hello", { json: {} });
       return call(w.R, "POST", "/relay/v1/t/" + w.rt + "/session", { json: { challenge: ch.json.challenge, door: c(k), key: k.keyId, pub: k.pub, box,
@@ -993,7 +1011,7 @@ async function main() {
     return call(w.R, "POST", "/relay/v1/t/" + w.rt + "/session", { json: { challenge: ch.json.challenge, door: cert, key: key.keyId, pub: key.pub, box,
       sig: signHex(key, C.doorHelloBytes(w.rt, ch.json.challenge, key.keyId, box)) } });
   }
-  const doorOf = (w, refs) => call(w.R, "POST", "/relay/v1/t/" + w.rt + "/door", { json: { refs, t: w.R.clock.now, sig: signHex(w.lead, C.doorBytes(w.rt, w.R.clock.now, refs)) } });
+  const doorOf = (w, refs) => call(w.R, "POST", "/relay/v1/t/" + w.rt + "/door", { json: withLeadSeat(w, { refs, t: w.R.clock.now, sig: signHex(w.lead, C.doorBytes(w.rt, w.R.clock.now, refs)) }) });
   const rowOf = (w, r) => (opened(r) ? storeOf(w).get("ses:" + sha(r.json.session)) : null);
   const seatRowsOf = w => storeOf(w).dump().map(([k]) => k).filter(k => /^(seat|pr:)/.test(k));
   /* Each certificate the ordinary arm must refuse, one by one, and the desk's own current one opening. */
@@ -1485,7 +1503,7 @@ async function main() {
     const twin = await team({ seats: true }), twinInv = await inviteOn(twin);
     await doorOf(twin, [twin.licence]);
     twin.R.clock.now = T0 + HOUR + MIN;
-    const twinCalls = await leadCalls(twin, undefined, { keep: ["a"], drop: twinInv.inv, grant: (pub, t) => grantAt(pub, t, { licence: twin.licence, live: t }) });
+    const twinCalls = await leadCalls(twin, leadSeatOf(twin), { keep: ["a"], drop: twinInv.inv, grant: (pub, t) => grantAt(pub, t, { licence: twin.licence, live: t }) });
     w.R.clock.now = T0 + HOUR;
     const freedAt = w.R.clock.now;
     const named = await renew(w, grantAt(w.lead.pub, freedAt, { licence: w.licence, live: freedAt, freed: [{ key: w.lead.pub, at: freedAt }] }));
@@ -1528,8 +1546,9 @@ async function main() {
   }
   /* A HANDOVER ONTO ANOTHER LICENCE: a lead not freed hands its team on another licence's grant, another seat-counted licence's or a
      trial's (which names none), as before; a lead the team's freed list names hands it on none, refused before its grant is read. */
-  const handTo = async (w, grantOf, seat) => {
-    const next = keyPair(false), to = { keyId: next.keyId, pub: next.pub }, t = w.R.clock.now;
+  /* A handover carrying `seat`: by default the lead's current certificate (leadSeatOf), none where null. */
+  const handTo = async (w, grantOf, seatGiven) => {
+    const next = keyPair(false), to = { keyId: next.keyId, pub: next.pub }, t = w.R.clock.now, seat = seatGiven === undefined ? leadSeatOf(w) : seatGiven;
     const r = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/lead", { json: Object.assign({ to, t, sig: signHex(w.lead, C.leadBytes(w.rt, to.keyId, to.pub, t)), grant: grantOf(next.pub, t) },
       seat ? { seat } : {}) });
     return Object.assign(r, { next });
@@ -1558,7 +1577,7 @@ async function main() {
     const named = await renew(f, grantAt(f.lead.pub, freedAt, undefined, { fields: { licence: f.licence, freed: [{ key: f.lead.pub, at: freedAt }] } }));
     f.R.clock.now += MIN;
     const fBefore = dumpOf(f);
-    const freedHands = await handTo(f, (pub, t) => ordinaryGrant(pub, t, hex(16)));
+    const freedHands = await handTo(f, (pub, t) => ordinaryGrant(pub, t, hex(16)), certFor(f.lead.pub, f.licence, T0, DAY));
     const fUnchanged = dumpOf(f) === fBefore;
     const ok = handedOther.status === 200 && handedSeats.status === 200 && handedTrial.status === 200 && handedNever.status === 200
       && named.status === 200 && refused(freedHands, "seat-lapsed") && fUnchanged;
@@ -1656,12 +1675,127 @@ async function main() {
     return { ok, detail: brief({ named: said(named), desk: said(desk), heirAtGrantRoute: said(viaGrant), heirAtCreate: said(viaCreate), freedKeyHands: said(freedHands),
       leadKept: stillLead.pub === w.lead.pub, reseatedHands: said(reseated), heirSession: said(heirSession), deskAfter: said(deskAfter) }) };
   }
+  /* ---- THE LEAD'S CERTIFICATE: on a team that holds a licence the lead's calls that change it and its hello carry a current certificate
+     for its key of that licence; a team holding none asks nothing, as before. ---- */
+  async function leadCertScene() {
+    const out = {}, okOf = [];
+    for (const kind of ["ordinary", "entra"]) {
+      const w = kind === "entra" ? await team({ seats: true }) : await licensedOf();
+      const inv = await inviteOn(w), lic = w.licence, grant = (pub, t) => grantAt(pub, t, kind === "entra" ? { licence: lic, live: t } : undefined, kind === "entra" ? undefined : { fields: { licence: lic } });
+      w.R.clock.now += MIN;
+      const before = dumpOf(w);
+      const bare = await leadCalls(w, undefined, { keep: ["a"], drop: inv.inv, grant });
+      const ended = await leadCalls(w, certFor(w.lead.pub, lic, w.R.clock.now - 2 * DAY, DAY), { keep: ["a"], drop: inv.inv, grant });
+      const other = await leadCalls(w, certFor(w.lead.pub, hex(16), w.R.clock.now, DAY), { keep: ["a"], drop: inv.inv, grant });
+      const unchanged = dumpOf(w) === before;
+      const helloNone = await session(w, w.lead), helloOwn = await session(w, w.lead, certFor(w.lead.pub, lic, w.R.clock.now, DAY));
+      w.R.clock.now += MIN;
+      const own = await leadCalls(w, certFor(w.lead.pub, lic, w.R.clock.now, DAY), { keep: ["a"], drop: inv.inv, grant });
+      out[kind] = { bare: callsSaid(bare), ended: callsSaid(ended), otherLicence: callsSaid(other), unchanged, helloNone: said(helloNone), helloOwn: said(helloOwn), own: callsSaid(own) };
+      okOf.push(allRefused(bare, "seat-lapsed") && allRefused(ended, "seat-lapsed") && allRefused(other, "seat-lapsed") && unchanged
+        && refused(helloNone, "seat-lapsed") && opened(helloOwn) && allTaken(own));
+    }
+    const u = await team({}), uInv = await inviteOn(u);
+    u.R.clock.now += MIN;
+    const uHello = await session(u, u.lead);
+    const unlicensed = await leadCalls(u, undefined, { keep: ["a"], drop: uInv.inv, grant: (pub, t) => grantAt(pub, t) });
+    out.neverLicensed = { calls: callsSaid(unlicensed), hello: said(uHello) };
+    const ok = okOf.every(Boolean) && allTaken(unlicensed) && opened(uHello);
+    return { ok, detail: brief(out) };
+  }
+  /* A paying lead whose Studio was offline past its certificate's life: its calls on the run-out certificate are refused, the relay keeps
+     nothing of the refusal, and the certificate its next sign-in or renewal gives opens everything again with no other act. */
+  async function leadOfflineScene() {
+    const out = {}, okOf = [];
+    for (const [kind, span] of [["ordinary", 30 * DAY], ["entra", 7 * DAY]]) {
+      const w = kind === "entra" ? await team({ seats: true, until: T0 + 45 * DAY }) : await team({ until: T0 + 45 * DAY });
+      if (kind === "ordinary") await renew(w, grantAt(w.lead.pub, T0, undefined, { fields: { licence: w.licence, until: T0 + 45 * DAY } }));
+      const lic = w.licence, last = certFor(w.lead.pub, lic, T0, span), inv = await inviteOn(w);
+      const grant = (pub, t) => grantAt(pub, t, kind === "entra" ? { licence: lic, live: t } : undefined, kind === "entra" ? undefined : { fields: { licence: lic } });
+      w.R.clock.now = T0 + span + HOUR;
+      const before = dumpOf(w);
+      const away = await leadCalls(w, last, { keep: ["a"], drop: inv.inv, grant });
+      const unchanged = dumpOf(w) === before;
+      /* An Entra lead's hello keeps seatGate's rule: a run-out certificate opens while no evidence has passed its end. */
+      const helloAway = await session(w, w.lead, last);
+      const working = (storeOf(w).get("team") || {}).until > w.R.clock.now;
+      w.R.clock.now += MIN;
+      const renewed = await renew(w, grant(w.lead.pub, w.R.clock.now));
+      const fresh = certFor(w.lead.pub, lic, w.R.clock.now, span);
+      const helloBack = await session(w, w.lead, fresh);
+      const back = await leadCalls(w, fresh, { keep: ["a"], drop: inv.inv, grant });
+      out[kind] = { teamWorking: working, away: callsSaid(away), helloAway: said(helloAway), unchanged, renewed: said(renewed), helloBack: said(helloBack), back: callsSaid(back) };
+      okOf.push(working && allRefused(away, "seat-lapsed") && (kind === "entra" ? opened(helloAway) : refused(helloAway, "seat-lapsed")) && unchanged && renewed.status === 200 && opened(helloBack) && allTaken(back));
+    }
+    return { ok: okOf.every(Boolean), detail: brief(out) };
+  }
+  /* A licence lapsed for payment: past the team's grant the lead's last certificate has run out with it, and the lapse allowances still
+     go on it (a desk taken off, an invitation dropped, the door closed); anything else is told team-lapsed where the lapse refuses it, and a
+     handover is refused. Paying gives a new grant and certificate, and everything goes again. */
+  async function leadLapsedScene() {
+    const out = {}, okOf = [];
+    for (const kind of ["ordinary", "entra"]) {
+      const end = T0 + 30 * DAY;
+      const w = kind === "entra" ? await team({ seats: true, until: end }) : await team({ until: end });
+      if (kind === "ordinary") await renew(w, grantAt(w.lead.pub, T0 + MIN, undefined, { fields: { licence: w.licence, until: end } }));
+      const lic = w.licence, last = certFor(w.lead.pub, lic, T0 + MIN, end - T0 - MIN), inv = await inviteOn(w), inv2 = await inviteOn(w);
+      await doorOf(w, [lic]);
+      const grant = (pub, t) => grantAt(pub, t, kind === "entra" ? { licence: lic, live: t } : undefined, kind === "entra" ? undefined : { fields: { licence: lic } });
+      const results = {};
+      for (const [phase, at] of [["workAfter", end + DAY], ["readOnly", end + 31 * DAY]]) {
+        w.R.clock.now = at;
+        const t = at, keys = ["a", "b", "c"].slice(0, phase === "workAfter" ? 2 : 1).map(n => ({ id: w.desks[n].keyId, pub: w.desks[n].pub, desk: w.desks[n].place })), rev = w.rev + 1;
+        const removes = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/devices", { json: { keys, rev, t, seat: last, sig: signHex(w.lead, C.devicesBytes(w.rt, rev, t, keys)) } });
+        if (removes.status === 200) w.rev = rev;
+        const dropId = phase === "workAfter" ? inv.inv : inv2.inv;
+        const drops = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/invites", { json: { add: [], drop: [dropId], t, seat: last, sig: signHex(w.lead, C.invitesBytes(w.rt, t, [], [dropId])) } });
+        const closes = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/door", { json: { refs: [], t, seat: last, sig: signHex(w.lead, C.doorBytes(w.rt, t, [])) } });
+        const add = [{ id: hex(16), hash: sha(hex(32)) }];
+        const adds = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/invites", { json: { add, drop: [], t, seat: last, sig: signHex(w.lead, C.invitesBytes(w.rt, t, add, [])) } });
+        const hands = await handTo(w, grant, last);
+        results[phase] = { state: told(w), removes: said(removes), drops: said(drops), closes: said(closes), adds: said(adds), hands: said(hands) };
+        okOf.push(removes.status === 200 && drops.status === 200 && closes.status === 200 && (phase === "readOnly" ? refused(adds, "team-lapsed") : refused(adds, "seat-lapsed"))
+          && (refused(hands, "seat-lapsed") || refused(hands, "team-lapsed")));
+      }
+      w.R.clock.now += MIN;
+      const paid = await renew(w, grantAt(w.lead.pub, w.R.clock.now, kind === "entra" ? { licence: lic, live: w.R.clock.now } : undefined, kind === "entra" ? undefined : { fields: { licence: lic } }));
+      const fresh = certFor(w.lead.pub, lic, w.R.clock.now, DAY), add = [{ id: hex(16), hash: sha(hex(32)) }], t = w.R.clock.now;
+      const addsPaid = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/invites", { json: { add, drop: [], t, seat: fresh, sig: signHex(w.lead, C.invitesBytes(w.rt, t, add, [])) } });
+      const opens = await doorOf(w, [lic]);
+      out[kind] = Object.assign(results, { paid: said(paid), addsAfterPaying: said(addsPaid), opensDoorAfterPaying: said(opens) });
+      okOf.push(paid.status === 200 && addsPaid.status === 200 && opens.status === 200);
+    }
+    return { ok: okOf.every(Boolean), detail: brief(out) };
+  }
+  /* A handover by a person who has just changed keys: the old key holds no current certificate, the new key does, and the handover
+     carrying the new key's certificate of the team's licence is taken; one of another licence, or for a third key, is refused. */
+  async function newKeyCertScene() {
+    const out = {}, okOf = [];
+    for (const kind of ["ordinary", "entra"]) {
+      const w = kind === "entra" ? await team({ seats: true }) : await licensedOf(), lic = w.licence;
+      w.R.clock.now += 2 * DAY;
+      const grant = (pub, t) => grantAt(pub, t, kind === "entra" ? { licence: lic, live: t } : undefined, kind === "entra" ? undefined : { fields: { licence: lic } });
+      const t = w.R.clock.now, next = keyPair(false), to = { keyId: next.keyId, pub: next.pub };
+      const body = seat => ({ json: { to, t, seat, sig: signHex(w.lead, C.leadBytes(w.rt, to.keyId, to.pub, t)), grant: grant(next.pub, t) } });
+      const other = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/lead", body(certFor(next.pub, hex(16), t, DAY)));
+      const third = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/lead", body(certFor(keyPair(false).pub, lic, t, DAY)));
+      const newKey = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/lead", body(certFor(next.pub, lic, t, DAY)));
+      out[kind] = { newKeyOtherLicence: said(other), thirdKey: said(third), newKey: said(newKey) };
+      okOf.push(refused(other, "seat-lapsed") && refused(third, "seat-lapsed") && newKey.status === 200);
+    }
+    return { ok: okOf.every(Boolean), detail: brief(out) };
+  }
+  const told = w => { try { return C.lapseOf(storeOf(w).get("team"), w.R.clock.now).state; } catch { return "?"; } };
   await leg("s31a", freedLeadEntraScene, "an Entra team's lead key its grant names as freed: devices, invites, door and lead are each refused seat-lapsed with the store unchanged, bare, on a certificate issued before the freeing, or on another key's issued since; on one for its key issued since all four are taken, as a lead not freed takes them");
   await leg("s31b", freedLeadOrdinaryScene, "an ordinary team's lead key its grant's top-level freed list names: its hello is refused seat-lapsed with none, an earlier certificate or another licence's, and its four calls are refused with the store unchanged; on a certificate of the team's licence issued since its hello opens and the four calls are taken");
   await leg("s31c", handoverLicenceScene, "a lead not freed hands a team holding a licence on another licence's grant, another seat-counted licence's or a trial's, and a team never licensed on any; a lead its team's freed list names is refused seat-lapsed on another licence's, the store unchanged");
   await leg("s31d", onlyLeadFreedScene, "a team whose only lead is freed: its desk opens; a newer grant of the same licence for another key is refused bad-grant at the grant route and not-enrolled at a create; the freed key's handover is refused seat-lapsed and the lead kept; once that key carries a certificate issued since the freeing, its handover to the new lead on the new lead's grant is taken and the new lead opens");
   await leg("s31e", grantMoveScene, "at the grant route a lead not freed is never blocked: a renewal, a trial bought, an upgrade and a new licence after an ended one are taken; a lead its team's freed list names posting another licence's grant or a trial's is refused bad-grant, the store and licence unchanged, and a certificate of that other licence issued since clears none of its four calls; on an Entra team another licence's seats grant and a trial's are refused the same");
   await leg("s32a", trialOntoLicensedScene, "a team holding a licence, from a lead not freed, takes a trial's grant at the grant route and by a handover and keeps its licence: a desk of that licence opens and one of another is refused seat-lapsed; on an Entra team the trial's grant is taken and the seats kept");
+  await leg("s33a", leadCertScene, "on a team holding a licence, ordinary and Entra, the lead's devices, invites, door and lead are each refused seat-lapsed with no certificate, a run-out one or another licence's, the store unchanged, its hello refused with none, and all taken on a current one of the team's licence; a team never licensed asks nothing, as before");
+  await leg("s33b", leadOfflineScene, "a paying lead whose Studio was offline past its certificate's life (30 days ordinary, 7 Entra), the team still working: its four calls on the run-out certificate are refused seat-lapsed with the store unchanged, and so is its hello on the ordinary licence (on Entra the hello keeps seatGate's outage rule and opens), and the renewal and certificate its Studio takes on return open all of them with no other act");
+  await leg("s33c", leadLapsedScene, "a licence lapsed for payment, ordinary and Entra: past the grant, at a day and in read-only, the lead's run-out certificate takes a desk off, drops an invitation and closes the door; an added invitation is refused (seat-lapsed while the team still works, team-lapsed read-only) and a handover is refused; once paid, a fresh certificate adds and opens the door again");
+  await leg("s33d", newKeyCertScene, "a handover on a team holding a licence, ordinary and Entra, carrying the new key's current certificate of the team's licence is taken with no certificate for the old key; the new key's of another licence, or a third key's, is refused seat-lapsed");
   /* No folder arm: a working team's lead writing its team file with a channel keeps no team file or move row, and a
      read-only team's lead moving it to a folder is refused team-lapsed, as every write there is. */
   async function folderGoneScene() {
@@ -2003,6 +2137,9 @@ async function main() {
     ["lead-freed-cert", "s31a", freedLeadEntraScene, "another key's certificate issued since the freeing clears a freed lead"],
     ["lead-move-freed", "s31d", onlyLeadFreedScene, "a freed only lead hands the team to the new lead without a seat"],
     ["renew-freed-licence", "s31e", grantMoveScene, "a freed lead's grant route moves the team to another licence or onto a trial's grant"],
+    ["lead-seat-asked", "s33a", leadCertScene, "a lead not freed is asked no certificate on a team that holds a licence"],
+    ["lead-licence-hello", "s33a", leadCertScene, "a lead's hello on a licensed team without seats asks no certificate"],
+    ["lead-seat-lapse", "s33c", leadLapsedScene, "a lapsed team's take-aways refuse the lead's run-out certificate"],
     ["lead-freed-hello", "s31b", freedLeadOrdinaryScene, "a freed lead's hello on an ordinary team asks no certificate"],
   ];
   for (const [tag, id, scene, what] of PLANTS) {
@@ -2068,7 +2205,7 @@ async function main() {
   }
   async function inviteOn(w) {
     const inv = hex(16), token = hex(32), t = w.R.clock.now, add = [{ id: inv, hash: sha(token) }];
-    const r = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/invites", { json: { add, drop: [], t, sig: signHex(w.lead, C.invitesBytes(w.rt, t, add, [])) } });
+    const r = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/invites", { json: withLeadSeat(w, { add, drop: [], t, sig: signHex(w.lead, C.invitesBytes(w.rt, t, add, [])) }) });
     if (r.status !== 200) throw new Error("the invitation was not registered: " + said(r));
     return { inv, token, seal: crypto.randomBytes(32) };
   }
