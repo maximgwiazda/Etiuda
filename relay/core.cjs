@@ -2425,11 +2425,11 @@ function createCore(deps) {
     const lateRow = inv.door === true && !doorLive(inv, clock());
     let late = null;
     late = lateRow ? doorFull(clock(), inv.person, null, s.inv) : null; /* plant:door-late-upload */
-    if (late) return late;
+    if (late) return no("door-full");
     const lateKnock = lateRow;
     let lateRated = false;
     lateRated = lateKnock && doorStamps(clock()).length >= DOOR_RATE_MAX; /* plant:door-late-rate */
-    if (lateRated) return no("rate");
+    if (lateRated) return no("door-full");
     if (s.bound && m.writer !== s.bound) return no("no-hello"); /* plant:invite-bound */
     /* The writer's one spelling before any row is read under it (finding 4 of the fourth Grok review of 3cc09cb5). */
     const pub = m.pub !== null ? m.pub : m.writer;

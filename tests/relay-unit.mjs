@@ -20,7 +20,7 @@ const require = createRequire(import.meta.url);
 /* Where the plants make their copies of relay files (see "the plants" in main): outside the repository, so no product file is ever written. */
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "relay-unit-plants-"));
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 672; /* fold 128: 648 + 3 (relay admission) + 2 (the join link key) + 3 (door person challenge cap) + 3 (the door request id); + 6 (door slots: unsent, one person, one address, an office, a late burst, the lead told) + 7 plants */
+const EXPECTED = 673; /* the withdrawn burst: + 1 (a4g7); fold 128: 648 + 3 (relay admission) + 2 (the join link key) + 3 (door person challenge cap) + 3 (the door request id); + 6 (door slots: unsent, one person, one address, an office, a late burst, the lead told) + 7 plants */
 
 /* The sha256 of every file under relay/ and shell/relay/, by path: the plants edit copies, so the run ends with these as it began. */
 function productShas() {
@@ -7392,7 +7392,7 @@ async function main() {
     }
     /* One person cannot fill the door through freshly certified keys: knocking from three new keys each hour for eight hours and
        sending nothing, then sending every request up late on the session each key's knock resumes, has three taken and the rest
-       refused team-size, as a fresh knock past the person's three would be; another person still knocks. */
+       refused door-full, as a fresh knock past the person's three would be; another person still knocks. */
     /* A knock that sends nothing yet, and its request sent later on the session the same key's knock resumes. */
     async function knockOnly(w, person, from) {
       const k = keyPair(true), deskBox = boxPair(), leadBox = boxPair();
@@ -7429,8 +7429,8 @@ async function main() {
       const k = keyPair(true), other = await doorHello(w, k, certFor(k.pub, w.ref, w.R.clock.now));
       const taken = sent.filter(r => r.status === 200).length;
       const ok = knocks.length === 8 * C.DOOR_PER_PERSON && taken === C.DOOR_PER_PERSON
-        && sent.filter(r => r.status !== 200).every(r => refused(r, "team-size")) && other.status === 200;
-      return { ok, detail: JSON.stringify({ knocked: knocks.length, sentUp: taken, refused: sent.filter(r => refused(r, "team-size")).length, other: said(other) }) };
+        && sent.filter(r => r.status !== 200).every(r => refused(r, "door-full")) && other.status === 200;
+      return { ok, detail: JSON.stringify({ knocked: knocks.length, sentUp: taken, refused: sent.filter(r => refused(r, "door-full")).length, other: said(other) }) };
     }
     /* One address holds at most DOOR_PER_ADDRESS unsent requests: people knocking from two IPv6 addresses of one /64 and sending
        nothing have that many taken and the next refused door-full, while another address is taken; once those requests are sent up,
@@ -7465,7 +7465,7 @@ async function main() {
       return { ok, detail: JSON.stringify({ waiting, held }) };
     }
     /* Unsent requests cannot be kept and sent in a burst: forty-eight people knocking over three hours and sending nothing, then all
-       sending late in one hour, have DOOR_RATE_MAX taken and the rest refused rate, each late send counted as a knock. */
+       sending late in one hour, have DOOR_RATE_MAX taken and the rest refused door-full, each late send counted as a knock. */
     async function lateBurstScene() {
       const w = await doorWorld();
       const kept = [];
@@ -7475,7 +7475,7 @@ async function main() {
       }
       const sent = [];
       for (const a of kept) sent.push(await sendLate(w, a));
-      const taken = sent.filter(r => r.status === 200).length, rated = sent.filter(r => refused(r, "rate")).length;
+      const taken = sent.filter(r => r.status === 200).length, rated = sent.filter(r => refused(r, "door-full")).length;
       const ok = kept.length === 3 * C.DOOR_RATE_MAX && taken === C.DOOR_RATE_MAX && rated === kept.length - C.DOOR_RATE_MAX;
       return { ok, detail: JSON.stringify({ kept: kept.length, taken, rated }) };
     }
@@ -7499,12 +7499,12 @@ async function main() {
     check(unsentSlots.ok, "a4g2 " + C.DOOR_LIVE_MAX + " knocks over four hours that never send their request up hold no slot past the door's"
       + " rate window, so the next person's knock is taken: " + unsentSlots.detail);
     check(personKeys.ok, "a4g3 one person knocking from fresh keys hour after hour and sending every request up late has " + C.DOOR_PER_PERSON
-      + " taken and the rest refused team-size, and another person still knocks: " + personKeys.detail);
+      + " taken and the rest refused door-full, and another person still knocks: " + personKeys.detail);
     check(oneAddress.ok, "a4g4 one address, IPv6 counted by its /64, holds at most " + C.DOOR_PER_ADDRESS + " unsent requests, the next refused"
       + " door-full while another address is taken, and knocks again once those are sent up: " + oneAddress.detail);
     check(office.ok, "a4g5 forty colleagues behind one address knock and send, and all forty wait at the door: " + office.detail);
     check(lateBurst.ok, "a4g6 unsent requests kept over three hours and sent late in one hour have " + C.DOOR_RATE_MAX + " taken and the rest"
-      + " refused rate: " + lateBurst.detail);
+      + " refused door-full: " + lateBurst.detail);
     check(tries.ok, "a4h refused door hellos hold at most " + C.DOOR_TRY_SHARE + " of the team's challenges, the next refused rate, while"
       + " an enrolled desk still opens its session: " + tries.detail);
 
@@ -7809,6 +7809,32 @@ async function main() {
       const ok = up === C.DOOR_LIVE_MAX && back === C.DOOR_LIVE_MAX && got.slice(0, C.DOOR_RATE_MAX).every(r => r.status === 200) && refused(got[C.DOOR_RATE_MAX], "door-full");
       return { ok, detail: JSON.stringify({ up, back, first: said(got[0]), takenInTheHour: got.filter(r => r.status === 200).length, then: said(got[C.DOOR_RATE_MAX]) }) };
     }
+    /* Withdrawn requests cannot be kept and sent again in a burst: forty-eight requests sent up and taken back over three hours, then
+       all sent again in one hour, have DOOR_RATE_MAX taken and the rest refused door-full, each counted as a knock. */
+    async function withdrawnBurstScene() {
+      const w = await doorWorld();
+      const kept = [];
+      for (let h = 0; h < 3; h++) {
+        for (let i = 0; i < C.DOOR_RATE_MAX; i++) {
+          const a = await upAtDoor(w);
+          if (!a.ok) continue;
+          const wd = await withdrawAtDoor(w, a);
+          if (wd.status === 200) kept.push(Object.assign(a, { del: wd.del }));
+        }
+        w.R.clock.now += C.DOOR_RATE_MS;
+      }
+      const sent = [];
+      for (const a of kept) {
+        const again = await helloAs(w, a.k);
+        const anew = B.seal({ relayTeamId: w.rt, epoch: 1, teamKey: a.sealKey, writer: { keyId: a.k.keyId, privateKey: a.k.privateKey },
+          path: "desks/" + a.place + "/join.json", body: JSON.stringify({ marker: "AskAgain" + hex(4) }), counter: 3, place: "desk:" + a.place,
+          kind: "file", supersedes: a.del.id });
+        sent.push(again.status === 200 ? await put(w, again.json.session, anew, { extra: { pub: a.k.pub } }) : again);
+      }
+      const taken = sent.filter(r => r.status === 200).length, rated = sent.filter(r => refused(r, "door-full")).length;
+      const ok = kept.length === 3 * C.DOOR_RATE_MAX && taken === C.DOOR_RATE_MAX && rated === kept.length - C.DOOR_RATE_MAX;
+      return { ok, detail: JSON.stringify({ kept: kept.length, taken, rated }) };
+    }
     /* One door person with four bound keys (withdrawn requests included) cannot exhaust CHALLENGES_MAX across the team: at most
        CHALLENGE_SHARE sessions issue to that person per window, and the lead, an enrolled desk and another person still open. */
     async function personChallengeCapScene() {
@@ -7882,7 +7908,7 @@ async function main() {
         && reUp.status === 200 && yes.status === 200;
       return { ok, detail: JSON.stringify({ issued, rated, other, lead: said(lead), wd: wd.status, again: said(again), reUp: said(reUp), yes: said(yes) }) };
     }
-    const capBack = await safe(withdrawnCapScene);
+    const capBack = await safe(withdrawnCapScene), withdrawnBurst = await safe(withdrawnBurstScene);
     check(capBack.ok, "a4u a team whose " + C.DOOR_LIVE_MAX + " door requests were all taken back still takes the next, and the door's hourly"
       + " rate still refuses the " + (C.DOOR_RATE_MAX + 1) + "th knock in an hour: " + capBack.detail);
     const personCap = await safe(personChallengeCapScene), personPaths = await safe(personDoorPathsScene);
@@ -7934,6 +7960,8 @@ async function main() {
       + " is refused door-full past " + C.DOOR_RATE_MAX + " in the hour; three left asking still hold the person past the window: " + costBack.detail);
     check(unsent.ok, "a4t a request never sent up holds its person for the door's rate window from the knock: inside it the fourth desk is"
       + " refused door-full, past it taken: " + unsent.detail);
+    check(withdrawnBurst.ok, "a4g7 requests sent up and taken back over three hours, then all sent again in one hour, have " + C.DOOR_RATE_MAX
+      + " taken and the rest refused door-full: " + withdrawnBurst.detail);
 
     /* Each guard lifted in a copy of relay/core.cjs turns its leg red, and the product file is never written. */
     const DOOR_PLANTS = [

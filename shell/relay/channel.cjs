@@ -3168,7 +3168,8 @@ function createChannel(opts) {
       if (u.ok && op.byInvite) forgetWrap(); /* plant:S3-wrap-gone */
       if (u.ok) { floorlessFile = null; floorlessTries = 0; room(""); continue; }
       if (u.lim) { if (u.lim.reason === "rate") { if (sawReplay) scheduleCounterRetry(); return u.lim; } room(u.lim.reason); prog.refusedOut(op, u.lim); continue; }
-      if (u.r.status === 0 || u.r.status >= 500 || ["rate", "no-hello", "nonce-stale", "hello-replay"].indexOf(u.why.reason) >= 0) {
+      /* door-full here is a door request sent late while the door is full, asked again at the next cycle as a rate is. */
+      if (u.r.status === 0 || u.r.status >= 500 || ["rate", "door-full", "no-hello", "nonce-stale", "hello-replay"].indexOf(u.why.reason) >= 0) {
         /* The invitation's one upload, and no reply: the relay may already hold it, and a later token-spent is that upload. */
         if (op.byInvite && u.r.status === 0) prog.markReplyLost(op.inviteId, u.blob && u.blob.id);
         if (sawReplay) scheduleCounterRetry();
