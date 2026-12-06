@@ -18,9 +18,25 @@
  *   fileOf(text, has, what)        that file's text
  *   declOf(text, name)             holderOf for the declaration of a function, class or binding called name
  *   markHolder(text, mark)         the one file holding plant:<mark>
+ *   sectionOf(text, head, stops)   the section that starts at head, in the one file holding it (below)
+ *   withoutSections(text, heads, stops)
+ *                                  the shell's code as one plain text, no file lines, with each of those sections cut out
+ *                                  and the names the files holding them only pass on (below)
+ *
+ * A SECTION TRAVELS WITH ITS LINES. It starts at its head, a banner ("/* ---- ") or a line a leg names inside one, and runs to
+ * the first after it, in the same file, of: the next banner, one of the leg's stops (its other heads among them), or the end of
+ * that file's own code, a column-0 `return` or `module.exports`. A leg that cuts a stretch of the shell names it as heads in
+ * order and joins their sections with a line feed, so the stretch is read the same whether its sections sit in main.js, whole
+ * in one part, or across several. Each stop must be in the shell's code, so a head or a stop that has gone fails the leg.
+ *
+ * WHAT A FILE HOLDING A SECTION ONLY PASSES ON is a bare name in its export list (a column-0 `return {` or
+ * `module.exports = {`), its factory's own name, a bare name in the factory's destructured parameters, a bare name in the
+ * destructuring or the object argument of the statement that requires it, and that statement's require call.
+ * withoutSections drops those alone; a renamed name (`a: b`), a default, a call or any other expression stays in the text.
  *
  * Each throws, naming the files: a part not on disk, a text or a declaration in no file or in more than one part, a mark in
- * no file. shellText also throws for any plant mark held by more than one file, since a plant could not tell which. */
+ * no file, a section's head in no file or in more than one. shellText also throws for any plant mark held by more than one
+ * file, since a plant could not tell which. */
 "use strict";
 const fs = require("node:fs");
 const path = require("node:path");
@@ -211,6 +227,67 @@ function markHolder(text, mark) {
   return holders[0];
 }
 
+const BANNER = "\n/* ---- ";
+const OWN_END = /\n(?:return\b|module\.exports\b)/g;
+
+/* Where the section at head lies: { name, from, to } in shellFiles(text)'s file of that name. */
+function sectionAt(files, head, stops) {
+  const holders = files.filter(([, t]) => t.indexOf(head) >= 0).map(([n]) => n);
+  if (holders.length !== 1) {
+    throw new Error("the section " + JSON.stringify(head.slice(0, 80)) + " is in " + (holders.length ? holders.join(", ") : "none")
+      + " of " + HEAD + " and the parts it requires, not one");
+  }
+  for (const s of stops || []) {
+    if (!files.some(([, t]) => t.indexOf(s) >= 0)) throw new Error("the stop " + JSON.stringify(s.slice(0, 80)) + " is in no file of the shell's code");
+  }
+  const name = holders[0];
+  const t = files.find(([n]) => n === name)[1];
+  const from = t.indexOf(head);
+  if (t.indexOf(head, from + 1) >= 0) throw new Error("the section " + JSON.stringify(head.slice(0, 80)) + " is in " + name + " more than once");
+  let to = t.length;
+  const near = (i) => { if (i > from && i < to) to = i; };
+  near(t.indexOf(BANNER, from + 1));
+  for (const s of stops || []) near(t.indexOf(s, from + 1));
+  OWN_END.lastIndex = from + 1;
+  const own = OWN_END.exec(t);
+  if (own) near(own.index);
+  return { name, from, to };
+}
+
+function sectionOf(text, head, stops) {
+  const files = shellFiles(text);
+  const at = sectionAt(files, head, stops);
+  return files.find(([n]) => n === at.name)[1].slice(at.from, at.to);
+}
+
+/* A list's bare names dropped, every other item kept as written. */
+function bareOut(list) {
+  return list.split(",").map((item) => (/^\s*[A-Za-z_$][\w$]*\s*$/.test(item) ? "" : item)).join(",");
+}
+
+function withoutSections(text, heads, stops) {
+  const files = shellFiles(text);
+  const cuts = heads.map((h) => sectionAt(files, h, stops));
+  const holders = [...new Set(cuts.map((c) => c.name))].filter((n) => n !== HEAD);
+  const out = files.map(([name, body]) => {
+    let t = body;
+    for (const c of cuts.filter((x) => x.name === name).sort((a, b) => b.from - a.from)) t = t.slice(0, c.from) + t.slice(c.to);
+    if (holders.indexOf(name) >= 0) {
+      t = t.replace(/^(module\.exports\s*=\s*(?:async\s+)?function)\s*[\w$]*\s*\(/m, "$1 (");
+      t = t.replace(/^(module\.exports\s*=\s*(?:async\s+)?function \(\s*\{)([^}]*)\}/m, (m, a, list) => a + bareOut(list) + "}");
+      t = t.replace(/^((?:return|module\.exports\s*=)\s*\{)([^}]*)\}/gm, (m, a, list) => a + bareOut(list) + "}");
+    }
+    for (const part of holders) {
+      const lit = part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const req = new RegExp("^((?:const|let|var)\\s*\\{)([^}]*)(\\}\\s*=\\s*require\\(\\s*path\\.join\\(\\s*__dirname\\s*,\\s*[\"']" + lit
+        + "[\"']\\s*\\)\\s*\\))(?:(\\s*\\(\\s*\\{)([^}]*)\\})?", "gm");
+      t = t.replace(req, (m, a, names, b, c, args) => a + bareOut(names) + "} = " + (c === undefined ? "" : c + bareOut(args) + "}"));
+    }
+    return [name, t];
+  });
+  return out.map(([, t]) => t).join("\n");
+}
+
 module.exports.HEAD = HEAD;
 module.exports.shellParts = shellParts;
 module.exports.shellText = shellText;
@@ -223,3 +300,5 @@ module.exports.holderOf = holderOf;
 module.exports.fileOf = fileOf;
 module.exports.declOf = declOf;
 module.exports.markHolder = markHolder;
+module.exports.sectionOf = sectionOf;
+module.exports.withoutSections = withoutSections;

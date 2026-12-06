@@ -6,10 +6,11 @@
  *
  *     node tests/desk-signin.mjs        exit code is the number of failed checks, capped at 63
  *
- * THE SHELL'S HALF IS SLICED, as tests/update-offer.mjs slices the version note: the sign-in's section of shell/main.js, from
- * its heading to its wiring, evaluated with the few declarations it reaches sliced from the same file. inviteRead is sliced too,
- * to hold that an invitation no longer starts a sign-in. The wiring is evaluated with stand-ins for the shell around it. The
- * page's half, src/modules/signin.js, is imported: its door's content for each moment, from the view alone.
+ * THE SHELL'S HALF IS SLICED, as tests/update-offer.mjs slices the version note: the sign-in's section of the shell's code, from
+ * its heading to its wiring, in main.js or a part it requires, evaluated with the few declarations it reaches sliced by name.
+ * inviteRead is sliced too, to hold that an invitation no longer starts a sign-in. The wiring is evaluated with stand-ins for
+ * the shell around it. The page's half, src/modules/signin.js, is imported: its door's content for each moment, from the view
+ * alone.
  *
  * THE SERVICE'S BYTES ARE WRITTEN HERE FROM THE INTERFACE (the line `etiuda-licence-signin-desk`, then provider, the token's
  * SHA-256, the desk key and t, one a line), not taken from the desk's function, so the two are checked against each other.
@@ -41,7 +42,7 @@ import os from "node:os";
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { shellText, fileOf } from "./shell-code.cjs";
+import { shellText, fileOf, sectionOf, withoutSections } from "./shell-code.cjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const MAIN = shellText(ROOT);
@@ -63,18 +64,19 @@ function check(ok, line) {
 }
 
 /* ---- the slices ------------------------------------------------------------------------------------------------------- */
+/* THE SIGN-IN'S CODE is these sections, in this order, wherever each sits in the shell's code (tests/shell-code.cjs, sectionOf):
+   its own up to its wiring, the wiring, then the store and its sync. TAIL ends the last where it shares a file with it. */
 const HEAD = "/* ---- the desk's sign-in (board 980";
 const WIRE = "\n/* The sign-in's wiring:";
+const STORE_HEADS = ["/* ---- the person's store on the desk", "/* ---- what the page is told of sync", "/* ---- the store's sync"];
 const TAIL = "\n/* An IPC message is answered only for the engine's own top frame.";
-/* A slice is cut from the one file of the shell's code that holds its head (tests/shell-code.cjs). */
-function between(src, a, b) {
-  src = fileOf(src, a);
-  const at = src.indexOf(a), end = src.indexOf(b, at);
-  if (at < 0 || end < 0 || src.indexOf(a, at + 1) >= 0) throw new Error("not in shell/main.js once: " + a.slice(0, 60));
-  return src.slice(at, end);
-}
+const HEADS = [HEAD, WIRE].concat(STORE_HEADS);
+const STOPS = HEADS.concat([TAIL]);
 let SECTION = "", WIRING = "";
-try { SECTION = between(MAIN, HEAD, WIRE); WIRING = between(MAIN, WIRE, TAIL); } catch { /* the cases say what is missing */ }
+try {
+  SECTION = sectionOf(MAIN, HEAD, STOPS);
+  WIRING = [WIRE].concat(STORE_HEADS).map(h => sectionOf(MAIN, h, STOPS)).join("\n");
+} catch { /* the cases say what is missing */ }
 /* A top-level declaration, from its first line to its closing brace at column 0, or its one line. */
 function decl(src, start) {
   src = fileOf(src, "\n" + start);
@@ -6348,11 +6350,12 @@ check(/openPage: url => \{ if \(!signinPageOk\(url\)\) return false; run\.url = 
 check(/data-e-open="signin" data-e-provider=/.test(PAGE)
   && /eOpen === "signin"[\s\S]{0,40}\n\s*if \(b\) ipcRenderer\.sendSync\("etiuda:signin-click"/.test(PRELOAD),
   "ds4i the preload names a trusted click on a provider's button, and the page's provider buttons are the only ones it hears");
-/* NOTHING LOCAL IS GATED: outside the section and its wiring, the shell names the sign-in at two places alone, neither of which
-   decides anything: the require of its loopback and the arming of the renewal. */
+/* NOTHING LOCAL IS GATED: outside the sign-in's code (HEADS, in main.js and every part), the shell names the sign-in at two places
+   alone, neither of which decides anything: the require of its loopback and the arming of the renewal. A name a part holding that
+   code only passes on, in its exports or the statement requiring it, is not a place (withoutSections). */
 function outsideNames(main) {
   let rest = main;
-  try { rest = main.replace(between(main, HEAD, TAIL), ""); } catch { /* counted as found */ }
+  try { rest = withoutSections(main, HEADS, STOPS); } catch { /* counted as found */ }
   return rest.match(/\b(?:signin(?:[A-Z]\w*)?|armSignin\w*|seat(?:Doc|Open|Genuine|Info|SignedBytes|FileText)|SEAT_\w+|SIGNIN_\w+)\b/g) || [];
 }
 const outside = outsideNames(MAIN);
