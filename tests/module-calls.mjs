@@ -8522,30 +8522,30 @@ const CARD_B = {
           "true|false,true,false,true|false || true || changed || true,,true,false || true || false");
       });
 
-    check("dialog.js", "983r6 another entry takes the window, and unsaved typing in the one it replaces gets the Undo that puts it back; Prev and Next give theirs once; a clean one none",
+    check("dialog.js", "983r6 another entry opens a new window beside the first with no replace Undo; Prev and Next step in place and give Undo once; a clean Prev/Next gives none",
       () => {
         fresh();
         const opened = [];
-        const ed = (id, vals) => openEd("card", vals, { again: () => ed(id, vals), wire: () => { modalCard.kids[0].fields = vals.map(mkField); opened.push(id); } });
+        const ed = (id, vals) => openEd("card", vals, { entry: id, again: () => ed(id, vals), wire: () => { modalCard.kids[0].fields = vals.map(mkField); opened.push(id); } });
         const n0 = bubbles.length;
         ed("a", ["one"]);
         modalCard.fields()[0].value = "typed";
         ed("b", ["two"]);
-        const offered = [bubbles.length - n0, /Moved on without saving the changes/.test(bubbles[bubbles.length - 1].innerHTML), modalCard.fields()[0].value].join("|");
-        UL.takeStandingUndo(false);
-        const back = [opened.join(","), modalCard.fields()[0].value].join("|");
-        const n1 = bubbles.length;
-        ed("c", ["3"]);
-        const n1b = bubbles.length;
-        ed("d", ["4"]);
-        const clean = bubbles.length - n1b;
+        const beside = [bubbles.length - n0, modalEl.shells.length, modalCard.fields()[0].value, modalEl.shells[0].kids[0].fields[0].value].join("|");
+        fresh();
         const list = [1, 2];
-        const go = i => openEd("intent", ["v" + i], { title: "Edit intent", nav: DL.edNavHtml(), again: () => go(i), wire: () => { modalCard.kids[0].fields = [mkField("v" + i)]; DL.edWireNav(list, i, go); } });
+        const go = i => openEd("intent", ["v" + i], { entry: "i" + i, title: "Edit intent", nav: DL.edNavHtml(), again: () => go(i), wire: () => { modalCard.kids[0].fields = [mkField("v" + i)]; DL.edWireNav(list, i, go); } });
         go(1);
+        const n1 = bubbles.length;
+        next.onclick();
+        const clean = bubbles.length - n1;
+        prev.onclick();
         modalCard.fields()[0].value = "typed";
         const n2 = bubbles.length;
         next.onclick();
-        return eq([offered, back, clean, bubbles.length - n2].join(" || "), "1|true|two || a,b,a|typed || 0 || 1");
+        const dirtyNext = [bubbles.length - n2, /Moved on without saving the changes/.test(bubbles[bubbles.length - 1].innerHTML), modalEl.shells.length].join("|");
+        UL.takeStandingUndo(false);
+        return eq([beside, clean, dirtyNext, modalCard.fields()[0].value].join(" || "), "0|1|two|typed || 0 || 1|true|0 || typed");
       });
 
 
@@ -8769,7 +8769,7 @@ const CARD_B = {
       wire: () => { modalCard.kids[0].title = "Edit " + kind; modalCard.kids[0].fields = [mkField(kind + " text")]; } }, more || {}));
     const shellAt = () => modalEl.shells.map(s => [titleOf(s), s.offsetLeft, s.offsetTop].join(" ")).join(" + ");
 
-    check("dialog.js", "983w1 another kind opens a window of its own: the one in hand stands aside whole, resting, typing and all; the one kind takes its own window again",
+    check("dialog.js", "983w1 another entry opens a window of its own, of another kind or the same kind: the ones standing aside stay whole, typing and all",
       () => {
         fresh(); openK("card", "c1");
         modalCard.fields()[0].value = "typed in the card";
@@ -8777,7 +8777,7 @@ const CARD_B = {
         openK("intent", "i1");
         const two = [modalEl.shells.length, modalEl.shells[0].kids[0] === kid, kid.fields[0].value, titleOf(modalCard), modalEl.classList.contains("ed-multi")].join("|");
         openK("intent", "i2");
-        return eq([two, modalEl.shells.length, titleOf(modalCard)].join(" || "), "1|true|typed in the card|Edit intent|true || 1 || Edit intent");
+        return eq([two, modalEl.shells.length, titleOf(modalCard)].join(" || "), "1|true|typed in the card|Edit intent|true || 2 || Edit intent");
       });
 
     /* moved, board 1018 (fold 125), old and new: 983w2 "from inside an editor the next stands beside it, 12 px apart: right, else left, else slides, else stepped" -> "takes its place by the rule: side by side, 24 px apart, centred, else a stack". */
@@ -8802,7 +8802,7 @@ const CARD_B = {
       });
 
     /* moved, board 1018 (fold 125), old and new: 983w4 "a press ... brings it forward where it stood; F6 walks the desk, then each editor" -> "brings it forward, nothing moving; F6 walks the editors showing, then the desk, and from the desk does what the button does; closing the last one showing leaves the desk in front". */
-    check("dialog.js", "983w4 a press on an editor standing aside brings it forward, nothing moving; F6 walks the editors showing in the order opened, then the desk, and from the desk does what the action button does; closing the last one showing leaves the desk in front (board 1018)",
+    check("dialog.js", "983w4 a press on an editor standing aside brings it forward, nothing moving; F6 walks the editors showing in the order opened, then the desk, and from the desk does what the action button does: all back side by side where they fit, else the showcase, where Enter brings back the ringed one alone; closing the last one showing leaves the desk in front (board 1018)",
       () => {
         fresh(); view.W = 1800; openK("card", "c1"); openK("category", "k1");
         const sh = modalEl.shells[0];
@@ -8810,24 +8810,30 @@ const CARD_B = {
         const pressed = [titleOf(modalCard), at().join(","), shellAt()].join(" ");
         const walk = [];
         const step = () => { DL.edF6(); walk.push(DL.edShowing() ? "showcase" : DL.edResting() ? "desk" : titleOf(modalCard) + "@" + at().join(",")); };
+        const closed = () => { DL.closeModal(); return [titleOf(modalCard), modalEl.shells.length, modalEl.classList.contains("ed-multi"), DL.edResting()].join("|"); };
+        const mins = () => [modalCard].concat(modalEl.shells).filter(el => el.classList.contains("ed-min")).length;
         step(); step(); step();
+        const fit = closed();
+        /* Two at 1000 px do not fit side by side, so F6 from the desk opens the showcase, its ring on the one last in hand. */
+        fresh(); view.W = 1000; openK("card", "c1"); openK("category", "k1");
+        walk.push("/");
+        step(); step();
         DL.edKeys({ key: "Enter", preventDefault() {} });
-        walk.push(titleOf(modalCard));
-        DL.closeModal();
-        const closed = [titleOf(modalCard), modalEl.shells.length, modalEl.classList.contains("ed-multi"), DL.edResting()].join("|");
-        return eq([pressed, walk.join(","), closed].join(" || "), "Edit card 328,150 Edit category 912 150 || Edit category@912,150,desk,showcase,Edit category || Edit card|0|false|true");
+        walk.push([DL.edShowing() ? "showcase" : titleOf(modalCard), mins()].join("+"));
+        return eq([pressed, walk.join(","), fit, closed()].join(" || "),
+          "Edit card 328,150 Edit category 912 150 || Edit category@912,150,desk,Edit category@912,150,/,desk,showcase,Edit category+1 || Edit card|0|false|false || Edit card|0|false|true");
       });
 
-    check("dialog.js", "983w5 asked for an entry already open, its window comes forward untouched, from the desk too; another entry of an open kind takes that kind's window, in its place, with the Undo",
+    check("dialog.js", "983w5 asked for an entry already open, its window comes forward untouched, from the desk too; another entry of an open kind opens a new window beside the others with no Undo",
       () => {
         fresh(); view.W = 1800; openK("card", "c1", { again: () => openK("card", "c1") }); openK("category", "k1");
         const kid = modalEl.shells[0].kids[0]; kid.fields[0].value = "typed";
         const forward = [DL.edAlreadyOpen("card", "c1"), titleOf(modalCard), modalCard.kids[0] === kid, kid.fields[0].value].join("|");
         scrim();
         const fromDesk = [DL.edAlreadyOpen("card", "c1"), DL.edResting(), DL.edAlreadyOpen("card", "c2")].join("|");
-        const n = bubbles.length, place = at().join(",");
+        const n = bubbles.length;
         openK("card", "c2", { again: () => openK("card", "c2") });
-        return eq([forward, fromDesk, bubbles.length - n, at().join(",") === place, modalEl.shells.length].join(" || "), "true|Edit card|true|typed || true|false|false || 1 || true || 1");
+        return eq([forward, fromDesk, bubbles.length - n, modalEl.shells.length].join(" || "), "true|Edit card|true|typed || true|false|false || 0 || 2");
       });
 
     check("dialog.js", "983w6 what another editor saved shows in the ones standing aside at once, typed fields untouched; a catalog of another layer reaches them when they come forward",
@@ -9128,7 +9134,7 @@ const CARD_B = {
         const afterNext = at().join(",");
         prev.onclick();
         const afterPrev = at().join(",");
-        open("intent");                                   // the reopening after a first Save is the same render
+        DL.edReopen(() => open("intent"));                // the reopening after a first Save stays in the same window
         return eq([stood, afterNext, afterPrev, at().join(","), placed()].join("|"), "360,140|360,110|360,140|360,140|false");
       });
 
@@ -9241,7 +9247,7 @@ const CARD_B = {
         scrim();
         const two = [badge.textContent, fab.classList.contains("unsaved"), fab.title, globalThis.document.body.classList.contains("ed-up")].join("|");
         return eq([none, clean, dot, one, two].join(" || "),
-          "true|true || true|true|true|false|3|false|Choose a minimised editor|false || true|false || 1|true|Bring back the minimised editor. Its unsaved changes are kept|true|true || 2|true|Choose a minimised editor. Unsaved changes in them are kept|false");
+          "true|true || true|true|true|false|3|false|Choose a minimised editor|false || true|false || 1|true|Bring back the minimised editor. Its unsaved changes are kept|true|true || 2|true|Bring back the minimised editors. Unsaved changes in them are kept|false");
       });
 
     check("dialog.js", "1018e with two or more minimised the button opens a showcase: each at half size side by side over the dim, the last used ringed, the ones showing hidden; a press on one brings back that one alone; a digit picks too, the arrows move the ring, and a short Esc or a press on the dim leaves it with nothing closed",
@@ -9299,9 +9305,239 @@ const CARD_B = {
           ".fab-eds.unsaved .fab-badge{background:var(--flag);color:#fff}", "body.ed-up .fab-stack{z-index:201}",
           ".modal-card.ed-unsaved > h2::before{content:\"\";flex:none;width:8px;height:8px;border-radius:50%;background:var(--flag)}"];
         const fabFirst = /<div id="fabStack" class="fab-stack">\n<button type="button" id="edFab" class="fab fab-eds" hidden>/.test(tpl);
-        const words = ["Minimise this editor", "Bring back the minimised editor", "Choose a minimised editor", "Its unsaved changes are kept", "Unsaved changes in them are kept"];
+        const words = ["Minimise this editor", "Bring back the minimised editor", "Bring back the minimised editors", "Choose a minimised editor", "Its unsaved changes are kept", "Unsaved changes in them are kept"];
         const missing = lines.filter(l => tpl.indexOf(l) < 0), pl = words.filter(w => ul.indexOf(JSON.stringify(w) + ":") < 0);
         return eq(["missing " + missing.join(" ; "), fabFirst, "Polish missing " + pl.join(" ; ")].join(" | "), "missing  | true | Polish missing ");
+      });
+
+    check("dialog.js", "ed10 several editors of the same kind open side by side or stack, are keyed by entry, minimise together into the action button, and restore on Undo",
+      () => {
+        fresh(); view.W = 1280;
+        const n0 = bubbles.length;
+        const c1 = () => openK("card", "c1", { again: c1 });
+        const c2 = () => openK("card", "c2", { again: c2 });
+        const c3 = () => openK("card", "c3", { again: c3 });
+        c1();
+        const kid1 = modalCard.kids[0]; kid1.fields[0].value = "first card";
+        c2();
+        const two = [modalEl.shells.length, bubbles.length - n0, modalEl.classList.contains("ed-stack"), at().join(","), shellAt()].join("|");
+        modalCard.fields()[0].value = "second card";
+        c3();
+        const three = [modalEl.shells.length, modalEl.classList.contains("ed-stack"), at().join(",")].join("|");
+        const backC1 = [DL.edAlreadyOpen("card", "c1"), modalCard.kids[0] === kid1, modalCard.fields()[0].value].join("|");
+        minPress();
+        const minOne = [minEls().length, badge.textContent, fab.hidden].join("|");
+        scrim();
+        const minAll = [DL.edResting(), minEls().length, badge.textContent, fab.hidden].join("|");
+        const n1 = bubbles.length;
+        DL.closeAllDialogs();
+        UL.takeStandingUndo(false);
+        const undoTwoCards = [bubbles.length - n1, modalEl.shells.length, modalCard.fields()[0].value,
+          modalEl.shells[0] && modalEl.shells[0].kids[0].fields[0].value].join("|");
+        fresh(); openK("card", null); openK("card", null);
+        const twoNew = modalEl.shells.length;
+        return eq([two, three, backC1, minOne, minAll, undoTwoCards, twoNew].join(" || "),
+          "1|0|false|652,150|Edit card 68 150 || 2|true|360,112 || true|true|first card || 1|1|false || true|3|3|false || 1|1|second card|first card || 1");
+      });
+
+    check("dialog.js", "ed11 clicking the action button opens minimised editors side by side when all fit in normal mode, and opens the reduced-size showcase only when they do not fit",
+      () => {
+        const layAll = () => [modalCard].concat(modalEl.shells).map(el => [titleOf(el).slice(5), el.offsetLeft, el.offsetTop].join(" ")).sort().join(", ");
+        fresh(); view.W = 1280; openK("card", "c1"); openK("intent", "i1"); scrim(); fabPress();
+        const twoFit = [DL.edShowing(), DL.edResting(), minEls().length, modalEl.classList.contains("ed-stack"), fab.hidden, layAll()].join("|");
+        fresh(); view.W = 960; openK("card", "c1"); openK("intent", "i1"); scrim(); fabPress();
+        const twoSmall = [DL.edShowing(), modalEl.classList.contains("ed-show"), minEls().length].join("|");
+        fresh(); view.W = 1280; openK("card", "c1"); openK("intent", "i1"); openK("category", "k1"); scrim(); fabPress();
+        const threeNarrow = [DL.edShowing(), minEls().length].join("|");
+        fresh(); view.W = 1920; openK("card", "c1"); openK("intent", "i1"); openK("category", "k1"); scrim(); fabPress();
+        const threeWide = [DL.edShowing(), minEls().length, modalEl.classList.contains("ed-stack"), layAll()].join("|");
+        fresh(); view.W = 1280; openK("card", "c1"); openK("intent", "i1"); openK("category", "k1");
+        minPress(); minPress(); fabPress();
+        const partialNoFit = [DL.edShowing(), minEls().length].join("|");
+        fresh(); view.W = 1920; openK("card", "c1"); openK("intent", "i1"); openK("category", "k1");
+        minPress(); minPress(); fabPress();
+        const partialFit = [DL.edShowing(), minEls().length, modalEl.classList.contains("ed-stack")].join("|");
+        return eq([twoFit, twoSmall, threeNarrow, threeWide, partialNoFit, partialFit].join(" || "),
+          "false|false|0|false|true|card 68 150, intent 652 150 || true|true|2 || true|3 || false|0|false|card 96 150, category 1264 150, intent 680 150 || true|2 || false|0|false");
+      });
+
+    check("dialog.js", "ed12 minimising and restoring keep the editor's aspect ratio without deforming border-radius into a circle, and honour motion tiers and reduced motion",
+      () => {
+        const hadEl = globalThis.Element, hadSt = globalThis.setTimeout, hadGcs2 = globalThis.getComputedStyle;
+        const hadApp = modalEl.appendChild, hadRects = modalCard.getClientRects, hadClone = modalCard.cloneNode, hadFabRect = fab.getBoundingClientRect;
+        const ghostRuns = [];
+        const scaleOf = tr => {
+          const m = /scale\(\s*([^,\s)]+)(?:\s*,\s*([^)\s]+))?\s*\)/.exec(String(tr || ""));
+          if (!m) return null;
+          const sx = parseFloat(m[1]), sy = m[2] == null ? sx : parseFloat(m[2]);
+          return [sx, sy];
+        };
+        try {
+          globalThis.Element = { prototype: { animate() { return {}; } } };
+          globalThis.setTimeout = () => 0;
+          globalThis.getComputedStyle = el => (el === modalCard ? { maxWidth: "560px", borderRadius: "16px" } : { borderRadius: "16px" });
+          modalEl.appendChild = n => n;
+          modalCard.getClientRects = () => [{}];
+          modalCard.cloneNode = () => ({ style: {}, classList: classes(), removeAttribute() {}, setAttribute() {}, querySelectorAll: () => [], remove() {},
+            animate(frames, opts) { ghostRuns.push([frames, opts]); return {}; } });
+          fab.getBoundingClientRect = () => ({ left: 1210, top: 730, width: 44, height: 44 });
+          fresh(); view.W = 1280; view.H = 800; view.ch = 500;
+          ST.lsDel("eMotionOff");
+          openK("card", "c1");
+          minPress();
+          const [outF, outO] = ghostRuns[ghostRuns.length - 1] || [[], {}];
+          const outS = scaleOf((outF[outF.length - 1] || {}).transform);
+          const outOk = [outO.duration, !!outS && outS[0] > 0 && outS[0] < 1 && Math.abs(outS[0] - outS[1]) < 1e-6, !outF.some(f => "borderRadius" in f)].join("|");
+          animated.length = 0;
+          fabPress();
+          const [inF, inO] = animated[animated.length - 1] || [[], {}];
+          const inS = scaleOf((inF[0] || {}).transform);
+          const inOk = [inO.duration, !!inS && inS[0] > 0 && inS[0] < 1 && Math.abs(inS[0] - inS[1]) < 1e-6, !inF.some(f => "borderRadius" in f)].join("|");
+          ST.lsSet("eMotionOff", "1");
+          ghostRuns.length = 0; animated.length = 0;
+          minPress();
+          const [qOutF, qOutO] = ghostRuns[ghostRuns.length - 1] || [[], {}];
+          fabPress();
+          const [qInF, qInO] = animated[animated.length - 1] || [[], {}];
+          const quietOk = [qOutO.duration, qOutF.some(f => "transform" in f), qInO.duration, qInF.some(f => "transform" in f)].join("|");
+          return eq([outOk, inOk, quietOk].join(" || "), "240|true|true || 240|true|true || 120|false|120|false");
+        } finally {
+          if (hadEl === undefined) delete globalThis.Element; else globalThis.Element = hadEl;
+          globalThis.setTimeout = hadSt;
+          globalThis.getComputedStyle = hadGcs2;
+          if (hadApp === undefined) delete modalEl.appendChild; else modalEl.appendChild = hadApp;
+          if (hadRects === undefined) delete modalCard.getClientRects; else modalCard.getClientRects = hadRects;
+          if (hadClone === undefined) delete modalCard.cloneNode; else modalCard.cloneNode = hadClone;
+          if (hadFabRect === undefined) delete fab.getBoundingClientRect; else fab.getBoundingClientRect = hadFabRect;
+          ST.lsSet("eMotionOff", "1");
+        }
+      });
+
+    const pressShell = sh => (sh.heard["capture:pointerdown"] || []).forEach(fn => fn({ button: 0 }));
+    const render = (kind, entry, text, more) => openK(kind, entry, Object.assign({
+      wire: () => { modalCard.kids[0].title = "Edit " + kind; modalCard.kids[0].fields = [mkField(text)]; } }, more || {}));
+
+    check("dialog.js", "ed13 a new entry's first Save reopens it in its own window: another brought forward between the Save and the paint keeps its content and stays in hand, and the saved window is redrawn as the same window when it next comes forward; in hand, at once",
+      () => {
+        /* Where the binding is missing, the reopen after paint as it was, so the asserts below read what that does. */
+        const bindAtSave = () => (DL.edReopenHere ? DL.edReopenHere() : fn => DL.edReopen(fn));
+        fresh();
+        render("card", null, "new card");
+        render("intent", "i1", "intent text");
+        modalCard.fields()[0].value = "typed in the intent";
+        pressShell(modalEl.shells[0]);
+        const reopen = bindAtSave();
+        pressShell(modalEl.shells[0]);
+        reopen(() => render("card", "c9", "saved card"));
+        const after = [titleOf(modalCard), modalCard.fields()[0].value, modalEl.shells.length, titleOf(modalEl.shells[0]), modalEl.shells[0].fields()[0].value].join("|");
+        pressShell(modalEl.shells[0]);
+        const back = [titleOf(modalCard), modalCard.fields()[0].value, modalEl.shells.length, modalEl.shells[0].fields()[0].value].join("|");
+        pressShell(modalEl.shells[0]);
+        const same = [DL.edAlreadyOpen("card", "c9"), titleOf(modalCard), modalEl.shells.length].join("|");
+        fresh();
+        render("card", null, "new card");
+        bindAtSave()(() => render("card", "c9", "saved card"));
+        const inHand = [modalCard.fields()[0].value, modalEl.shells.length].join("|");
+        /* The card editor's reopen runs after paint, so it is bound at the Save, outside the deferred call. */
+        const ce = fs.readFileSync(join(MODDIR, "card-editor.js"), "utf8"), s0 = ce.indexOf('#meSave").onclick'), bind = ce.indexOf("edReopenHere()", s0);
+        const bound = [s0 > 0 && bind > s0 && ce.indexOf("afterPaint(", s0) > bind, /\bedReopen\(/.test(ce)].join("|");
+        return eq([after, back, same, inHand, bound].join(" || "),
+          "Edit intent|typed in the intent|1|Edit card|new card || Edit card|saved card|1|typed in the intent || true|Edit card|1 || saved card|0 || true|false");
+      });
+
+    check("dialog.js", "ed14 Prev or Next inside a reopen gives back the reopen's in-place state as it was, a step that throws too, so what the reopen draws after it stays in the same window; outside, a new entry opens beside and a step left over keeps nothing on the desk; an Undo bringing editors back inside a step leaves it a step",
+      () => {
+        fresh();
+        const list = [1, 2];
+        const go = i => render("intent", "i" + i, "v" + i, { nav: DL.edNavHtml(), again: () => go(i),
+          wire: () => { modalCard.kids[0].title = "Edit intent"; modalCard.kids[0].fields = [mkField("v" + i)]; DL.edWireNav(list, i, go); } });
+        go(1);
+        DL.edReopen(() => { next.onclick(); render("intent", "i9", "v9"); });
+        const nested = [modalCard.fields()[0].value, modalEl.shells.length].join("|");
+        render("intent", "i8", "v8");
+        const outside = modalEl.shells.length;
+        /* A step whose drawing throws: the flags come back all the same. */
+        fresh();
+        const goT = i => { if (i === 2) throw new Error("drawing failed"); go(i); };
+        goT(1);
+        DL.edWireNav(list, 1, goT);
+        let threw = false;
+        DL.edReopen(() => { try { next.onclick(); } catch (e) { threw = true; } render("intent", "i9", "v9"); });
+        const afterThrow = [threw, modalCard.fields()[0].value, modalEl.shells.length].join("|");
+        render("intent", "i8", "v8");
+        scrim();
+        render("intent", "i7", "v7");
+        const leftOver = [modalEl.shells.length, DL.edResting()].join("|");
+        /* An Undo taken inside a step brings the closed editor back and the step goes on as one: the subject check still waits. */
+        fresh();
+        render("card", "c1", "card text", { again: () => render("card", "c1", "card text") });
+        modalCard.fields()[0].value = "typed in the card";
+        DL.closeAllDialogs();
+        let redrawn = 0, subj = "s", inStep = "";
+        const goB = i => {
+          if (i === 2) {
+            const took = UL.takeStandingUndo(false);
+            inStep = [took, titleOf(modalCard), modalCard.fields()[0].value].join("|");
+            render("intent", "i2", "v2", { subject: () => subj, again: () => { redrawn++; } });
+            subj = "changed";
+            DL.edSubjectCheck();
+            return;
+          }
+          render("intent", "i" + i, "v" + i, { nav: DL.edNavHtml(), wire: () => { modalCard.kids[0].title = "Edit intent"; modalCard.kids[0].fields = [mkField("v" + i)]; DL.edWireNav(list, i, goB); } });
+        };
+        goB(1);
+        next.onclick();
+        return eq([nested, outside, afterThrow, leftOver, inStep, redrawn].join(" || "),
+          "v9|0 || 1 || true|v9|0 || 2|false || true|Edit card|typed in the card || 0");
+      });
+
+    check("dialog.js", "ed15 the action button's title and label follow a resize of the window: as built at the new width, whether the minimised editors fit side by side or not",
+      () => {
+        const builtAt = W => { fresh(); view.W = W; openK("card", "c1"); openK("intent", "i1"); scrim(); return fab.title; };
+        const wide = builtAt(1280), narrow = builtAt(960);
+        builtAt(1280);
+        resize(960, 800);
+        const shrunk = [fab.title === narrow, fab.attrs["aria-label"] === narrow].join("|");
+        resize(1280, 800);
+        const grown = [fab.title === wide, fab.attrs["aria-label"] === wide].join("|");
+        return eq([wide !== narrow, shrunk, grown].join(" || "), "true || true|true || true|true");
+      });
+
+    check("dialog.js", "ed16 two editors of one kind side by side: no label or ARIA reference in the one standing aside reaches the other's control of the same id; brought forward, its references and ids are its own again",
+      () => {
+        const ce1 = globalThis.document.createElement, qsa1 = modalCard.querySelectorAll;
+        /* Elements with attributes on each render's node, and the attribute selectors the shelving asks for. */
+        const mkEl = attrs => ({ attrs: Object.assign({}, attrs), get id() { return this.attrs.id || ""; }, set id(v) { this.attrs.id = String(v); },
+          getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }, setAttribute(k, v) { this.attrs[k] = String(v); }, removeAttribute(k) { delete this.attrs[k]; } });
+        const byAttr = (kids, sel) => { const m = /^\[([a-z-]+)\]$/.exec(sel); return m ? kids.flatMap(k => (k.nodes || []).filter(n => n.getAttribute(m[1]) != null)) : null; };
+        const REFS = ["for", "aria-controls", "aria-labelledby", "aria-describedby", "aria-activedescendant"];
+        const form = () => [mkEl({ id: "meNextQ", role: "combobox", "aria-controls": "meNextHits", "aria-activedescendant": "meNextHit0" }),
+          mkEl({ id: "meNextHits" }), mkEl({ id: "meNextHit0" }), mkEl({ id: "meLab" }), mkEl({ for: "meName" }),
+          mkEl({ id: "meName", "aria-labelledby": "meLab meNextQ", "aria-describedby": "meNextHits" })];
+        const boxes = () => [modalCard].concat(modalEl.shells);
+        /* A reference reaching out: an id it names is found only in another box. */
+        const leaks = box => box.kids.flatMap(k => k.nodes || []).flatMap(n => REFS.flatMap(a => String(n.getAttribute(a) || "").split(" ").filter(Boolean)))
+          .filter(v => boxes().some(b => b !== box && b.kids.some(k => (k.nodes || []).some(n => n.id === v)))).length;
+        const sig = box => box.kids.flatMap(k => k.nodes || []).map(n => Object.keys(n.attrs).sort().map(k => k + "=" + n.attrs[k]).join(",")).join(";");
+        try {
+          globalThis.document.createElement = tag => {
+            const el = ce1(tag);
+            if (tag === "div") { const q = el.querySelectorAll; el.querySelectorAll = function (sel) { return byAttr(this.kids, sel) || q.call(this, sel); }; }
+            return el;
+          };
+          modalCard.querySelectorAll = function (sel) { return byAttr(this.kids, sel) || qsa1.call(this, sel); };
+          fresh();
+          const withForm = entry => openK("card", entry, { wire: () => { const k = modalCard.kids[0]; k.title = "Edit card"; k.fields = [mkField(entry)]; k.nodes = form(); } });
+          withForm("c1");
+          const own = sig(modalCard);
+          withForm("c2");
+          const aside = [modalEl.shells.length, leaks(modalEl.shells[0]), leaks(modalCard)].join("|");
+          pressShell(modalEl.shells[0]);
+          const back = [modalCard.fields()[0].value, sig(modalCard) === own, leaks(modalEl.shells[0]), leaks(modalCard)].join("|");
+          return eq([aside, back].join(" || "), "1|0|0 || c1|true|0|0");
+        } finally {
+          globalThis.document.createElement = ce1; modalCard.querySelectorAll = qsa1;
+        }
       });
   } finally {
     Date.now = hadNow;

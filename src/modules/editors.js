@@ -1,6 +1,6 @@
 import { isAlwaysCat, setCatAlways } from "./cat-roles.js";
 import { intentStoreKeys, intentFieldKey, intentCount, CATS, CONTENT_LANGS, INTENT_TEXT_FIELDS, SW_STORE } from "./content-model.js";
-import { closeModal, edAlreadyOpen, edCanSave, edMarkClean, edNavHtml, edWireNav, openDialog, refreshDialogChrome } from "./dialog.js";
+import { closeModal, edAlreadyOpen, edCanSave, edMarkClean, edNavHtml, edReopen, edWireNav, openDialog, refreshDialogChrome } from "./dialog.js";
 import { ICON_ROLE_ALWAYS, catIconInner, E_HUE_CYCLE, E_HUE_NAMES, CAT_ICON_KEYS } from "./icons.js";
 import { intentNavName, commentTokensInUse } from "./intent-text.js";
 import { langTabs, langPane, langFieldId, langEndonym, markMissing, edReportMissing, langFocus } from "./lang-tabs.js";
@@ -389,7 +389,7 @@ function openIntentEditor(idx, fromManage){
        index it landed at so a second Save edits it rather than adding another. */
     if(isNew){
       const at=intentIdxOfId(newId);
-      if(at>-1) openIntentEditor(at);
+      if(at>-1) edReopen(()=>openIntentEditor(at));
       else doneIntentEditor();
     } else { edMarkClean(); refreshDialogChrome(); }   // renamed, and now resettable
   };
