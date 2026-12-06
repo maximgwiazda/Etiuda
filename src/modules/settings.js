@@ -78,27 +78,14 @@ function hotkeyWhy(why,accel){
     : t("Etiuda takes a letter, a digit, Space or a function key, with Ctrl, Alt or Shift.");
   return says.split("{KEYS}").join(k);
 }
-function suggestCountLine(){
-  return t("Suggestions taken: {N}").split("{N}").join(String(pack.suggestTaken|0))
-    +"  "+t("Openings with suggestions: {N}").split("{N}").join(String(pack.suggestOpen|0));
-}
-/* The picker's note on the selected words: while the organisation's model ranks the suggestions, the words go to it. */
-function suggestNoteText(){
-  const st=orgModel();
-  return orgRanks(st) && eAiOn()
-    ? t("When Quick replies opens with a customer's message selected in another program, and the message points clearly enough at some intents, up to five of them are suggested above the list. None is chosen until one is clicked. While the organisation's model is on, the selected text, at most its first 1,500 characters, is sent to {HOST} as Quick replies opens, with up to 12 short pieces of the cards being ranked, so that the model there can suggest the intents; this desk keeps no copy of it. The statistics count only how often suggestions appeared and how many were taken.").split("{HOST}").join(String(st.host||""))
-    : t("When Quick replies opens with a customer's message selected in another program, and the message points clearly enough at some intents, up to five of them are suggested above the list. None is chosen until one is clicked. The selected text is read only as Quick replies opens, and never kept or sent; the statistics count only how often suggestions appeared and how many were taken.");
-}
 function hotkeyRowHtml(){
   if(!hotkeyHost()) return "";
   const st=hotkeyState();
-  return '<div class="sc-list"><div class="sc-row" id="setHotkeyRow"><div class="sc-label">'
+  return '<div class="sc-list sc-two"><div class="sc-row" id="setHotkeyRow"><div class="sc-label">'
     +esc(t("Quick replies"))
     +'<small id="setHotkeyNote">'+esc(st.taken
       ? t("Another program uses this combination just now; a different one will do.")
-      : t("Works from any program; Enter copies a reply and pastes it into the window you were in, wherever Windows allows."))+'</small>'
-    +'<small id="setSuggestNote">'+esc(suggestNoteText())+'</small>'
-    +'<small id="setSuggestCounts">'+esc(suggestCountLine())+'</small>'
+      : t("Open Quick replies over any window and paste a reply"))+'</small>'
     +'</div><div class="sc-binds"><button type="button" class="sc-bind sc-long'+(st.accel?"":" sc-empty")+'" id="setHotkey"'
     +' style="flex-basis:100%" title="'+esc(t("Click, then press the new key combo"))+'">'
     +esc(hotkeyLabel(st.accel))+'</button></div></div></div>';
@@ -114,10 +101,7 @@ function syncHotkeyRow(box,now){
   b.textContent=hkListening ? t("Press keys…") : hotkeyLabel(st.accel);
   if(note) note.textContent=st.taken
     ? t("Another program uses this combination just now; a different one will do.")
-    : t("Works from any program; Enter copies a reply and pastes it into the window you were in, wherever Windows allows.");
-  const help=box.querySelector("#setSuggestNote"), counts=box.querySelector("#setSuggestCounts");
-  if(help) help.textContent=suggestNoteText();
-  if(counts) counts.textContent=suggestCountLine();
+    : t("Open Quick replies over any window and paste a reply");
   hugDottedGround(box);
 }
 function hotkeyListen(box,on,now){
@@ -687,13 +671,12 @@ function aiLede(){
   if(orgRanks(st)) return orgSaid(eSearchOn(), eAiOn()).split("{HOST}").join(String(st.host||""));
   return eAiModel() ? t("The model that suggests intents and searches by meaning, and what it does on this computer.") : t("The model that ranks search and suggestions");
 }
-/* After either switch moves: the lede and the picker's note on the page already drawn say what is sent now. */
+/* After either switch moves: the lede and the model row on the page already drawn say what is sent now. */
 function syncAiWords(){
   const box=settingsHost();
   if(!box) return;
-  const lede=sxOn==="ai" && !sxQuery ? box.querySelector("p.lede") : null, note=box.querySelector("#setSuggestNote");
+  const lede=sxOn==="ai" && !sxQuery ? box.querySelector("p.lede") : null;
   if(lede) lede.textContent=aiLede();
-  if(note) note.textContent=suggestNoteText();
   /* The model row's line says what is sent, with or without the Rewording sentence, so it follows the same switches. */
   const st=orgModel(), rowLine=orgRanks(st) ? box.querySelector('[data-row="orgmodel"] .set-label small') : null;
   if(rowLine) rowLine.textContent=orgModelSentLine(st);

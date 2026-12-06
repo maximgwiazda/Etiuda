@@ -510,7 +510,7 @@ try {
     /* The AI page's lede was "The model built into Etiuda, which works on this computer alone."; it is now the first of the two new claims below, the card's Runs line the second. */
     const CLAIMS = ["Reads the selected message on this computer", "The model ranks the suggestions; nothing leaves this computer",
       "The model that suggests intents and searches by meaning, and what it does on this computer.", "The model runs on this computer's processor.", "From the third letter typed, the main search adds the cards and intents closest in meaning after those that match the words, ranked by the model on this computer.",
-      "The model ranks the search beside word matches; nothing leaves this computer", "When Quick replies opens with a customer's message selected in another program"];
+      "The model ranks the search beside word matches; nothing leaves this computer"];
     /* True whenever they are drawn, and not drawn while the organisation's model ranks with both switches on: the built-in
        choice's hint, the pause's line, the too-slow line ("the built-in model's order stands"), the incomplete setting's line,
        both switches off. */
@@ -722,13 +722,13 @@ try {
   }
 
   /* db6: while the organisation's model ranks, the AI section's lede says what is sent by the two switches, and follows a
-     switch moved on the open page, as does the picker's note on the whole page. */
+     switch moved on the open page, as does the model pill on the whole page. */
   {
     const problems = [];
     await setHost(page, ORG_ON);
     const flip = (row, val) => page.evaluate((r, v) => { const b = document.querySelector('#setBody [data-row="' + r + '"] .set-seg button[data-val="' + v + '"]'); if (b) b.click(); return !!b; }, row, val);
     const lede = () => page.evaluate(() => (document.querySelector("#setBody p.lede") || {}).textContent || "");
-    const note = () => page.evaluate(() => (document.querySelector("#setBody #setSuggestNote") || {}).textContent || "");
+    const state = () => page.evaluate(() => (document.querySelector("#setBody .ai-state") || {}).textContent || "");
     await closeTab(); await page.evaluate(() => openSettings("ai")); await sleep(150);
     const both = await lede();
     if (!/ranks the search and the suggestions/.test(both) || both.indexOf("api.openai.com") < 0) problems.push("both on: " + JSON.stringify(both));
@@ -740,13 +740,13 @@ try {
     const neither = await lede();
     if (!/with both switches and Rewording off, nothing is sent to it/.test(neither)) problems.push("both off: " + JSON.stringify(neither));
     await closeTab(); await page.evaluate(() => openSettings("all")); await sleep(150);
-    const offNote = await note();
+    const allBefore = await state();
     await flip("aisuggest", "on"); await sleep(100);
-    const onNote = await note();
-    if (!/never kept or sent/.test(offNote) || !/(is|are) sent to api\.openai\.com/.test(onNote)) problems.push("the note " + JSON.stringify([offNote.slice(-60), onNote.slice(-120)]));
+    const allAfter = await state();
+    if (allBefore !== "Ready, at api.openai.com" || allAfter !== "Ready, at api.openai.com") problems.push("the state " + JSON.stringify([allBefore, allAfter]));
     await page.evaluate(() => { localStorage.removeItem("eAiOff"); localStorage.removeItem("eSearchAiOff"); });
     check(!problems.length, "db6 while the organisation's model ranks, the AI section's lede says what is sent by the two switches and follows a switch "
-      + "moved on the open page, and the picker's note follows the suggestion switch: " + (problems.join("; ") || "three ledes, two notes"));
+      + "moved on the open page: " + (problems.join("; ") || "three ledes"));
   }
 
   /* db6r: the statement of what leaves, in the copywriter's words,

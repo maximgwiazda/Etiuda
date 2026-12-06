@@ -4153,17 +4153,30 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 .sx .sc-list>.sc-row:first-child{border-top:0}
 .sx .sc-sep{margin:0;padding:12px 16px 6px;border-top:1px solid var(--line)}
 .sx-note{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:8px 2px 0;color:var(--dim);font-size:12.5px}
-/* THE SHORTCUTS BY TASK: each group one card of ruled rows, two rows to a line where the group is wide, read left then right.
+/* THE SHORTCUTS BY TASK: each group one card of ruled rows, flowing into columns as the width allows, read left then right.
    The card the settings group draws around the list is only a frame, and the fixed keys' line stands after the last group. */
-.sx .sx-card:has(>.sc-groups){background:none;border:0;box-shadow:none;overflow:visible;display:block}
-.sc-group{margin:0 0 22px;container:scgroup / inline-size}
+.sx .sx-card:has(>.sc-groups),.sx:not(.lm) .sx-tiles .sx-card:has(>.sc-groups){background:none;border:0;box-shadow:none;overflow:visible;display:block}
+.sc-group,.sx-group:has(.sc-two){container:scgroup / inline-size}
+.sc-group{margin:0 0 22px}
 .sc-group>h3{margin:0 0 8px}
 .sx .sc-groups>.sc-sep{margin:0;padding:0 2px 4px;border-top:0}
 .sx .sc-groups>.sc-sep small{max-width:70em}
-@container scgroup (min-width:840px){
+@container scgroup (min-width:640px){
   .sx .sc-list.sc-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
   .sx .sc-list.sc-two>.sc-row:nth-child(-n+2){border-top:0}
   .sx .sc-list.sc-two>.sc-row:nth-child(2n){border-left:1px solid var(--line)}
+}
+@container scgroup (min-width:1080px){
+  .sx .sc-list.sc-two{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .sx .sc-list.sc-two>.sc-row:nth-child(2n){border-left:0}
+  .sx .sc-list.sc-two>.sc-row:nth-child(-n+3){border-top:0}
+  .sx .sc-list.sc-two>.sc-row:not(:nth-child(3n+1)){border-left:1px solid var(--line)}
+}
+@container scgroup (min-width:1440px){
+  .sx .sc-list.sc-two{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .sx .sc-list.sc-two>.sc-row:not(:nth-child(3n+1)){border-left:0}
+  .sx .sc-list.sc-two>.sc-row:nth-child(-n+4){border-top:0}
+  .sx .sc-list.sc-two>.sc-row:not(:nth-child(4n+1)){border-left:1px solid var(--line)}
 }
 /* ACCOUNT: the name stands inside the identity card; the state is three tiles to a line with when it was last checked under them. */
 .sgn-you{margin:14px 0 0;padding:12px 0 0;border-top:1px solid var(--line)}
@@ -9490,11 +9503,7 @@ What is typed here stays in this browser.`;
     "{KEY}: numbers": "{KEY}: numery",
     "Alt+1 to Alt+5 show an intent's replies": "Alt+1 do Alt+5 pokazują odpowiedzi danej intencji",
     "Intents suggested from the text selected before Quick replies opened. None is chosen until one is clicked.": "Intencje zaproponowane na podstawie tekstu zaznaczonego przed otwarciem Szybkich odpowiedzi. Żadna nie jest wybrana, dopóki się jej nie kliknie.",
-    "Suggestions taken: {N}": "Wybrane propozycje: {N}",
-    "Openings with suggestions: {N}": "Otwarcia z propozycjami: {N}",
-    "When Quick replies opens with a customer's message selected in another program, and the message points clearly enough at some intents, up to five of them are suggested above the list. None is chosen until one is clicked. The selected text is read only as Quick replies opens, and never kept or sent; the statistics count only how often suggestions appeared and how many were taken.": "Gdy otwierają się Szybkie odpowiedzi, a w innym programie jest zaznaczona wiadomość klienta wyraźnie wskazująca na jakieś intencje, nad listą pojawia się do pięciu z nich. Żadna nie jest wybrana, dopóki się jej nie kliknie. Zaznaczony tekst jest odczytywany tylko przy otwarciu Szybkich odpowiedzi i nigdy nie jest zapisywany ani wysyłany; statystyki liczą jedynie, ile razy pojawiły się propozycje i ile z nich wybrano.",
-    "When Quick replies opens with a customer's message selected in another program, and the message points clearly enough at some intents, up to five of them are suggested above the list. None is chosen until one is clicked. While the organisation's model is on, the selected text, at most its first 1,500 characters, is sent to {HOST} as Quick replies opens, with up to 12 short pieces of the cards being ranked, so that the model there can suggest the intents; this desk keeps no copy of it. The statistics count only how often suggestions appeared and how many were taken.": "Gdy otwierają się Szybkie odpowiedzi, a w innym programie jest zaznaczona wiadomość klienta wyraźnie wskazująca na jakieś intencje, nad listą pojawia się do pięciu z nich. Żadna nie jest wybrana, dopóki się jej nie kliknie. Gdy włączony jest model organizacji, zaznaczony tekst, najwyżej 1500 pierwszych znaków, trafia przy otwarciu Szybkich odpowiedzi do {HOST}, razem z najwyżej 12 krótkimi fragmentami porządkowanych kart, aby tamtejszy model mógł zaproponować intencje; to stanowisko nie zachowuje jego kopii. Statystyki liczą jedynie, ile razy pojawiły się propozycje i ile z nich wybrano.",
-    "Works from any program; Enter copies a reply and pastes it into the window you were in, wherever Windows allows.": "Działa w każdym programie; Enter kopiuje odpowiedź i wkleja ją do poprzedniego okna, jeśli Windows na to pozwala.",
+    "Open Quick replies over any window and paste a reply": "Otwiera Szybkie odpowiedzi nad dowolnym oknem i wkleja odpowiedź",
     "Another program uses this combination just now; a different one will do.": "Tej kombinacji używa teraz inny program; wybór innej to rozwiąże.",
     "{KEYS} already belongs to another program; a different combination will do.": "{KEYS} należy już do innego programu; wybór innej kombinacji to rozwiąże.",
     "Browsers and chat tools already answer most combinations like {KEYS}; Ctrl+Shift with Space or a function key stays free.": "Przeglądarki i czaty same reagują na większość kombinacji takich jak {KEYS}; Ctrl+Shift ze spacją lub klawiszem funkcyjnym pozostaje wolne.",
@@ -42125,17 +42134,10 @@ What is typed here stays in this browser.`;
     const says = why === "taken" ? t("{KEYS} already belongs to another program; a different combination will do.") : why === "used" ? t("Browsers and chat tools already answer most combinations like {KEYS}; Ctrl+Shift with Space or a function key stays free.") : why === "altgr" ? t("{KEYS} types accented letters on many keyboards; Ctrl+Shift with Space or a function key stays free.") : why === "bare" ? t("{KEYS} alone would stop that key typing; with Ctrl or Alt it will do.") : why === "system" ? t("Windows keeps {KEYS} for itself; Ctrl+Shift with Space or a function key stays free.") : t("Etiuda takes a letter, a digit, Space or a function key, with Ctrl, Alt or Shift.");
     return says.split("{KEYS}").join(k);
   }
-  function suggestCountLine() {
-    return t("Suggestions taken: {N}").split("{N}").join(String(pack.suggestTaken | 0)) + "  " + t("Openings with suggestions: {N}").split("{N}").join(String(pack.suggestOpen | 0));
-  }
-  function suggestNoteText() {
-    const st = orgModel();
-    return orgRanks(st) && eAiOn() ? t("When Quick replies opens with a customer's message selected in another program, and the message points clearly enough at some intents, up to five of them are suggested above the list. None is chosen until one is clicked. While the organisation's model is on, the selected text, at most its first 1,500 characters, is sent to {HOST} as Quick replies opens, with up to 12 short pieces of the cards being ranked, so that the model there can suggest the intents; this desk keeps no copy of it. The statistics count only how often suggestions appeared and how many were taken.").split("{HOST}").join(String(st.host || "")) : t("When Quick replies opens with a customer's message selected in another program, and the message points clearly enough at some intents, up to five of them are suggested above the list. None is chosen until one is clicked. The selected text is read only as Quick replies opens, and never kept or sent; the statistics count only how often suggestions appeared and how many were taken.");
-  }
   function hotkeyRowHtml() {
     if (!hotkeyHost()) return "";
     const st = hotkeyState();
-    return '<div class="sc-list"><div class="sc-row" id="setHotkeyRow"><div class="sc-label">' + esc(t("Quick replies")) + '<small id="setHotkeyNote">' + esc(st.taken ? t("Another program uses this combination just now; a different one will do.") : t("Works from any program; Enter copies a reply and pastes it into the window you were in, wherever Windows allows.")) + '</small><small id="setSuggestNote">' + esc(suggestNoteText()) + '</small><small id="setSuggestCounts">' + esc(suggestCountLine()) + '</small></div><div class="sc-binds"><button type="button" class="sc-bind sc-long' + (st.accel ? "" : " sc-empty") + '" id="setHotkey" style="flex-basis:100%" title="' + esc(t("Click, then press the new key combo")) + '">' + esc(hotkeyLabel(st.accel)) + "</button></div></div></div>";
+    return '<div class="sc-list sc-two"><div class="sc-row" id="setHotkeyRow"><div class="sc-label">' + esc(t("Quick replies")) + '<small id="setHotkeyNote">' + esc(st.taken ? t("Another program uses this combination just now; a different one will do.") : t("Open Quick replies over any window and paste a reply")) + '</small></div><div class="sc-binds"><button type="button" class="sc-bind sc-long' + (st.accel ? "" : " sc-empty") + '" id="setHotkey" style="flex-basis:100%" title="' + esc(t("Click, then press the new key combo")) + '">' + esc(hotkeyLabel(st.accel)) + "</button></div></div></div>";
   }
   function syncHotkeyRow(box, now) {
     if (!box) return;
@@ -42145,10 +42147,7 @@ What is typed here stays in this browser.`;
     b.classList.toggle("listening", hkListening);
     b.classList.toggle("sc-empty", !hkListening && !st.accel);
     b.textContent = hkListening ? t("Press keys…") : hotkeyLabel(st.accel);
-    if (note) note.textContent = st.taken ? t("Another program uses this combination just now; a different one will do.") : t("Works from any program; Enter copies a reply and pastes it into the window you were in, wherever Windows allows.");
-    const help = box.querySelector("#setSuggestNote"), counts2 = box.querySelector("#setSuggestCounts");
-    if (help) help.textContent = suggestNoteText();
-    if (counts2) counts2.textContent = suggestCountLine();
+    if (note) note.textContent = st.taken ? t("Another program uses this combination just now; a different one will do.") : t("Open Quick replies over any window and paste a reply");
     hugDottedGround(box);
   }
   function hotkeyListen(box, on, now) {
@@ -42824,9 +42823,8 @@ What is typed here stays in this browser.`;
   function syncAiWords() {
     const box = settingsHost();
     if (!box) return;
-    const lede = sxOn === "ai" && !sxQuery ? box.querySelector("p.lede") : null, note = box.querySelector("#setSuggestNote");
+    const lede = sxOn === "ai" && !sxQuery ? box.querySelector("p.lede") : null;
     if (lede) lede.textContent = aiLede();
-    if (note) note.textContent = suggestNoteText();
     const st = orgModel(), rowLine = orgRanks(st) ? box.querySelector('[data-row="orgmodel"] .set-label small') : null;
     if (rowLine) rowLine.textContent = orgModelSentLine(st);
     const pill = box.querySelector(".ai-state");

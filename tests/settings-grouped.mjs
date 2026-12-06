@@ -18,6 +18,7 @@
  *   dgr10 a search for the name still finds its row
  *   dgr11 the headings are Polish in Polish
  *   dgr12 to dgr14 lifting plant:keys-groups, plant:account-name-card and plant:account-status turns dgr2, dgr5 and dgr6 red
+ *   dgr15 Quick replies stands in .sc-list.sc-two like other shortcuts with a short description in English and Polish
  */
 process.removeAllListeners("warning");
 process.on("warning", () => {});
@@ -28,7 +29,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const MODS = path.join(ROOT, "src", "modules");
 const DIR = pathToFileURL(MODS).href + "/";
-const EXPECTED = 14;
+const EXPECTED = 15;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 let asserted = 0, failed = 0, skipped = 0;
 function check(ok, line) {
@@ -153,6 +154,25 @@ try {
   const plHeads = [...pl.matchAll(/<h3>([^<]*)<\/h3>/g)].map(m => m[1]).concat(heads(plKeys));
   check(plHeads.length === 7 && plHeads.every(h => HEADS.indexOf(h) < 0 && h !== "Team and seat" && h !== "What this account gives" && h !== "Buying"),
     "dgr11 the seven headings read Polish in Polish: " + plHeads.join(" | "));
+
+  const SET = await import(MOD("settings.js"));
+  const UL = await import(MOD("ui-lang.js"));
+  const maxHint = Math.max(...SC.SC_DEFS.map(d => UL.t(d.hint || "").length));
+  const keysHtmlFor = lang => {
+    ST.lsSet("eUiLang", lang);
+    hostOn({ hotkeyState: () => ({ accel: "Control+Shift+Space", taken: false, def: "Control+Shift+Space" }), setHotkey: () => Promise.resolve({ ok: true }) });
+    try { return SET.settingsPageHtml("keys", ""); }
+    finally { hostOff(); ST.lsSet("eUiLang", "en"); }
+  };
+  const hkEn = keysHtmlFor("en"), hkPl = keysHtmlFor("pl");
+  const noteOf = h => ((/<small id="setHotkeyNote">([^<]*)<\/small>/.exec(h) || [])[1] || "");
+  const maxPlHint = (() => { ST.lsSet("eUiLang", "pl"); try { return Math.max(...SC.SC_DEFS.map(d => UL.t(d.hint || "").length)); } finally { ST.lsSet("eUiLang", "en"); } })();
+  const hkEnNote = noteOf(hkEn), hkPlNote = noteOf(hkPl);
+  check(/<div class="sc-list sc-two"><div class="sc-row" id="setHotkeyRow">/.test(hkEn)
+    && hkEn.indexOf("setSuggestNote") < 0 && hkEn.indexOf("setSuggestCounts") < 0
+    && hkEnNote.length > 0 && hkEnNote.length <= maxHint
+    && hkPlNote.length > 0 && hkPlNote.length <= maxPlHint && hkPlNote !== hkEnNote,
+    "dgr15 Quick replies renders in .sc-list.sc-two with a short description matching other shortcuts in EN (" + hkEnNote.length + "<=" + maxHint + ") and PL (" + hkPlNote.length + "<=" + maxPlHint + ")");
 
   if (PLANTS_OFF) {
     skip("dgr12 lifting plant:keys-groups turns dgr2 red");

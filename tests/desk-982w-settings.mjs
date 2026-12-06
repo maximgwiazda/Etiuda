@@ -27,6 +27,7 @@
  *       right, its middle and its icon's within 1.5 px of the middle of the words' first line, its right edge at the row's right padding;
  *       at 546 px in Polish the same choices still stand under their words
  *   s13p lifting plant:settings-row-top in a scratch copy turns s13 red (skipped under ETIUDA_PLANTS=off)
+ *   s14 Keyboard shortcuts form columns as the width allows (2 at 1024 and 1280, 3 at 1600) and Quick replies matches their row width
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -40,7 +41,7 @@ const puppeteer = require("puppeteer-core");
 const PRIO = E.belowNormal();
 console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " + PRIO.priority) + " priority");
 
-const EXPECTED = 14;
+const EXPECTED = 15;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 let fails = 0, checks = 0, skipped = 0;
 const check = (ok, what, detail) => {
@@ -713,6 +714,32 @@ try {
       "s13p lifting plant:settings-row-top in a scratch copy turns s13 red",
       { hasMarker: builtHtml.indexOf(marker) >= 0, bad: planted.bad });
   }
+
+  /* s14. Keyboard shortcuts form columns as the width allows, and Quick replies lays out like every other shortcut row. */
+  await page.evaluate(() => {
+    window.E_HOST = Object.assign({}, window.E_HOST || {}, {
+      hotkeyState: () => ({ accel: "Control+Shift+Space", taken: false, def: "Control+Shift+Space" }),
+      setHotkey: () => Promise.resolve({ ok: true }),
+      pauseHotkey: () => {},
+    });
+  });
+  const s14 = [];
+  for (const [w, wantCols] of [[900, 1], [1024, 2], [1280, 2], [1600, 3], [2000, 4]]) {
+    await page.setViewport({ width: w, height: 900, deviceScaleFactor: 1 });
+    await page.evaluate(() => openSettings("keys"));
+    await sleep(80);
+    const got = await page.evaluate(() => {
+      const hk = document.getElementById("setHotkeyRow");
+      const scRows = [...document.querySelectorAll('#scListInline .sc-group:first-child .sc-row')];
+      const scCols = new Set(scRows.map(r => Math.round(r.getBoundingClientRect().left / 4) * 4)).size;
+      const hkW = hk ? Math.round(hk.getBoundingClientRect().width) : 0;
+      const scW = scRows[0] ? Math.round(scRows[0].getBoundingClientRect().width) : 0;
+      return { scCols, hkW, scW, sameW: Math.abs(hkW - scW) <= 2 };
+    });
+    s14.push({ w, wantCols, ...got });
+  }
+  check(s14.every(r => r.scCols === r.wantCols && r.sameW && r.hkW > 0),
+    "s14 Keyboard shortcuts form 1/2/3/4 columns as width allows and Quick replies has the same row width as other shortcuts", s14);
 
 } catch (e) {
   check(false, "run crashed: " + (e && e.message ? e.message : e));
