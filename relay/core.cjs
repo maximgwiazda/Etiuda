@@ -994,12 +994,15 @@ function createCore(deps) {
      freeing reaches the relay, the departing lead keeps its calls while its certificate runs (7 days on a licence that follows Entra, 30 on
      another), may hand the team to a seated colleague then or after it has run out, and keeps the allowances below. */
   /* THE LEAD'S CERTIFICATE. On a team that holds a licence, each signed call that changes the team (devices, invites, door, a handover)
-     carries `seat`, a current certificate for the lead's key of that licence, so a lead's control ends with its seat. Two allowances take
-     one that has run out: past the team's grant, a take-away (`takeAway`: a list that only removes, a call that only drops, the door
-     closed); and while a paid team works past its paid end, any call but a handover, on a certificate that ran to that end (leadPastPaid).
-     Any other call is told the lapse where the lapse refuses it, and the seat otherwise. A handover may carry the certificate of the key it moves to (`toPub`) in place of the old key's (heirHolds), for a
-     person who has just changed keys or a colleague taking the team over. On a team holding no licence only a named key is asked, and
-     nothing clears it (freedBefore). A store's lead is never asked. */
+     carries `seat`, a current certificate for the lead's key of that licence, so a lead's control ends with its seat. Any certificate of
+     the licence counts, a desk seat's as well as a lead seat's, since certificates carry no seat kind; a desk-only one is refused on its
+     shape (certWhy), and the service gives a lead none, a desk-only licence holding no lead seat. Two allowances take one that has run
+     out: past the team's grant, a take-away (`takeAway`: a list that only removes, a call that only drops, the door closed), on to the
+     team's sweep, 90 days past a paid end and 30 past a trial's; and while a paid team works past its paid end, any call but a handover,
+     on a certificate that ran to that end (leadPastPaid). Any other call is told the lapse where the lapse refuses it, and the seat
+     otherwise. A handover may carry the certificate of the key it moves to (`toPub`) in place of the old key's (heirHolds), for a person
+     who has just changed keys or a colleague taking the team over. On a team holding no licence only a named key is asked, and nothing
+     clears it (freedBefore). A store's lead is never asked. */
   function leadSeat(team, seat, takeAway, toPub) {
     const pub = team.lead.pub, lic = teamLicence(), now = clock();
     if (team.store) return null;
@@ -1017,7 +1020,9 @@ function createCore(deps) {
     let heir = true;
     heir = toPub !== undefined && heirHolds(seat, toPub); /* plant:lead-heir */
     if (heir) return null;
-    return (takeAway === true ? null : lapseGate(true)) || no("seat-lapsed");
+    let told = null;
+    told = takeAway === true ? null : lapseGate(true); /* plant:lead-seat-told */
+    return told || no("seat-lapsed");
   }
   /* Whether `seat` is a current certificate of the team's licence for `toPub`, the key a handover moves the lead to, that no freed name
      holds back: the one condition on which a lead may hand its team over without a current certificate of its own. */

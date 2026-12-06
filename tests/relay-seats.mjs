@@ -15,7 +15,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "relay-seats-plants-"));
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 275;
+const EXPECTED = 276;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 /* ETIUDA_PLANT_ONLY, a comma list of plant tags or planted names: only those plants run, every other is skipped, so one plant is proved
    alone without the whole sweep. */
@@ -2301,6 +2301,7 @@ async function main() {
     ["lead-past-paid", "s33e", pastPaidScene, "a paid team past its paid end refuses its lead's last certificate"],
     ["lead-ran-to-paid", "s33e", pastPaidScene, "past the paid end a certificate that ended earlier is taken"],
     ["lead-hello-past-paid", "s33e", pastPaidScene, "past the paid end the lead's hello refuses its last certificate"],
+    ["lead-seat-told", "s33c", leadLapsedScene, "a read-only team's added invitation is told the seat, not the lapse"],
   ];
   for (const [tag, id, scene, what] of PLANTS) {
     const line = "p " + id + (typeof tag === "object" ? " planting " + tag.name + " in a copy" : " lifting plant:" + tag) + " turns " + id + " red (" + what + "), and the product file is never written";
