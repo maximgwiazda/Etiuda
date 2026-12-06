@@ -728,7 +728,8 @@ try {
     return !judge(await run(fhUrl(htmlPath)));
   }]);
 
-  /* fh23: with no catalog in use Catalog & data is first and active while the other Library sections are greyed out and inaccessible. */
+  /* fh23: with no catalog in use Catalog & data is first and active while every other Library section, All sections included,
+     is greyed out and inaccessible. */
   const fhEmptyLib = async (url, lang, theme, extra) => {
     const { ctx, page } = await launchDeskPage(browser, { url, width: 1280, height: 800, desk: { eUiLang: lang, eTheme: theme } });
     if (extra) await page.evaluate(extra);
@@ -752,9 +753,8 @@ try {
     await ctx.close();
     return r;
   };
-  const fhNavOk = r => r.nav.join() === "all,data" && r.allNav.length === 5 && !r.allNav[0].off && !r.allNav[1].off
-    && r.allNav[0].lm === "all" && r.allNav[1].lm === "data"
-    && r.allNav.slice(2).every(x => x.off && x.dis === "true" && x.tab === "-1" && x.lm === null && x.title);
+  const fhNavOk = r => r.nav.join() === "data" && r.allNav.length === 5 && !r.allNav[0].off && r.allNav[0].lm === "data"
+    && r.allNav.slice(1).every(x => x.off && x.dis === "true" && x.tab === "-1" && x.lm === null && x.title);
   const fhBodyOk = r => r.secs.join() === "data,catmac,intents,who" && r.offSecs.join() === "catmac,intents,who" && r.load && !r.addCat && r.shownSec;
   /* A catalog put down while the Library stood on Intents: the desk starts again in place, and the Library must open on what is left. */
   const fhEjected = async url => {
@@ -775,11 +775,11 @@ try {
     await ctx.close();
     return r;
   };
-  const fhOpenOk = r => r.nav.join() === "all,data" && r.title === "Catalog & data" && r.dataShown && r.on === "Catalog & data";
+  const fhOpenOk = r => r.nav.join() === "data" && r.title === "Catalog & data" && r.dataShown && r.on === "Catalog & data";
   {
     const seen = [];
     for (const lang of ["en", "pl"]) for (const theme of ["dark", "light"]) seen.push([lang + " " + theme, await fhEmptyLib("", lang, theme)]);
-    check(seen.every(([, r]) => fhNavOk(r)), "fh23a with no catalog in use the Library's left panel lists All sections, Catalog & data and the other categories greyed out and inaccessible, in English and Polish, dark and light",
+    check(seen.every(([, r]) => fhNavOk(r)), "fh23a with no catalog in use the Library's left panel lists Catalog & data first, then All sections and the other categories greyed out and inaccessible, in English and Polish, dark and light",
       seen.map(([k, r]) => [k, r.allNav]));
     check(seen.every(([, r]) => fhBodyOk(r)),
       "fh23b with no catalog in use the Library holds Catalog & data active and the other sections greyed out with Load catalog file and no New category button",
@@ -803,7 +803,7 @@ try {
     r => fhNavOk(r), url => fhEmptyLib(url, "en", "light"));
   fhPlant("fh23f lifting the body's empty-desk cut turns fh23b red", "src/modules/manage.js", "const hasCat=libHasCatalog();", "const hasCat=true;",
     r => fhBodyOk(r), url => fhEmptyLib(url, "en", "light"));
-  fhPlant("fh23g lifting the open-section's empty-desk return turns fh23c red", "src/modules/manage.js", "if(!libHasCatalog()) return libOn===\"all\" ? \"all\" : \"data\";", "",
+  fhPlant("fh23g lifting the open-section's empty-desk return turns fh23c red", "src/modules/manage.js", "if(!libHasCatalog()) return \"data\";", "",
     r => fhOpenOk(r), url => fhEjected(url));
 
   /* fh34: Clear local changes stands in the Library only while the desk holds something it would clear. */
