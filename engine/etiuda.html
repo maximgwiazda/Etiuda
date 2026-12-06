@@ -41651,7 +41651,7 @@ What is typed here stays in this browser.`;
       libFind(),
       libSections().map((s) => s.key + ":" + s.name).join("\0"),
       formatActionChord("maintenance"),
-      bodyHtml
+      bodyHtml.replace(/(<details class="manage-sec"[^>]*?) open>/g, "$1>")
     ].join("");
     const kept = !isHist && libDrawn && libDrawn.key === key && libDrawn.page.isConnected === false ? libDrawn.page : null;
     if (kept) host.replaceChildren(kept);

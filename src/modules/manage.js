@@ -1637,9 +1637,11 @@ function paintLibrary(host,body){
   const name=catalogFileName();
   const fk=focusKey(document.activeElement,host);
   const bodyHtml=isHist ? "" : (body||openManage(true));
+  /* Which sections stand open is applyLibView's on every paint, kept or fresh, so it is no difference in the markup: opening
+     All sections opens every fold, and the next front would otherwise draw the whole Library again. */
   const key=isHist ? "" : [
     name, libFind(), libSections().map(s=>s.key+":"+s.name).join("\0"),
-    formatActionChord("maintenance"), bodyHtml
+    formatActionChord("maintenance"), bodyHtml.replace(/(<details class="manage-sec"[^>]*?) open>/g,"$1>")
   ].join("\x01");
   const kept=!isHist && libDrawn && libDrawn.key===key && libDrawn.page.isConnected===false ? libDrawn.page : null;
   if(kept) host.replaceChildren(kept);
