@@ -65,6 +65,9 @@ function mgSec(key,title,body,count){
     '</summary>'+
     '<div class="manage-secbody">'+body+'</div></details>';
 }
+function mgOffSec(key,title){
+  return '<details class="manage-sec team-off" data-mg="'+esc(key)+'"><summary aria-disabled="true" tabindex="-1"'+libOffTitle()+'><h3>'+esc(title)+'</h3></summary></details>';
+}
 
 /* What a row can be dragged past. Manage always groups by category, so its band is
    category + favourite + hidden regardless of whether an intent happens to be selected -
@@ -1029,39 +1032,43 @@ function libraryRelayLead(){
   if(relay.length===1 && !normCatalogFolder(relay[0].folder)) return relay[0]
   return null
 }
-/* The page is the section left open. Catalog and data starts that way, and a section a person
-   opens stays the page, so a redraw does not jump back to another. */
-let libOn="data";
+/* The page starts on All sections (or whichever section a person opened), so a redraw stays put; on Catalog & data while no catalog is in use. */
+let libOn="all";
 let libQuery="";
 /* Built when asked, as Settings' sections are, so each name and lede is a literal t() call the
    strings legs count and the desk's language reaches. */
 const libFind=()=>t("Search the library");
-/* With no catalog in use the Library is Catalog & data alone, which is where one is loaded. */
+/* With no catalog in use, every section but Catalog & data stays greyed and inaccessible like Teams in Settings, and
+   Catalog & data comes first, so the page opens on it. */
 const libHasCatalog=()=>catalogLoaded() || !!storedCatalog();
+function libOffTitle(){ return ' title="'+esc(t("Needs a catalog"))+'"'; }
 const libSections=()=>{
-  let all=[
-  {key:"catmac", icon:"categories", name:t("Categories & cards"), lede:t("Each category with its cards, its place in the order, and whether it supports every intent.")},
-  {key:"intents", icon:"intents", name:t("Intents"), lede:t("Favourites first, hidden intents at the foot.")+" "+t("Beside each, the cards linked to it.")},
-  {key:"who", icon:"user", name:t("ROLE suggestions"), lede:t("The names the ROLE wheel offers, in the order it offers them. Dragging a name moves it.")},
-  {key:"data", icon:"cards", name:t("Catalog & data"), lede:t("The catalog in use on this desk, and loading another catalog file.")}
+  const noCat=!libHasCatalog();
+  const all={key:"all", icon:"all", name:t("All sections"), lede:t("Every section of the Library, on one page."), off:noCat};
+  const data={key:"data", icon:"cards", name:t("Catalog & data"), lede:t("The catalog in use on this desk, and loading another catalog file.")};
+  return [
+  noCat ? data : all,
+  noCat ? all : data,
+  {key:"catmac", icon:"categories", name:t("Categories & cards"), lede:t("Each category with its cards, its place in the order, and whether it supports every intent."), off:noCat},
+  {key:"intents", icon:"intents", name:t("Intents"), lede:t("Favourites first, hidden intents at the foot.")+" "+t("Beside each, the cards linked to it."), off:noCat},
+  {key:"who", icon:"user", name:t("ROLE suggestions"), lede:t("The names the ROLE wheel offers, in the order it offers them. Dragging a name moves it."), off:noCat}
   ];
-  if(!libHasCatalog()) all=all.filter(s=>s.key==="data");
-  return all;
 };
 function libFold(s){
   return foldAccents(s).trim();
 }
 function rememberedLib(){
   if(!libHasCatalog()) return "data";
-  const order=["catmac","intents","who","data"];
+  const order=["all","data","catmac","intents","who"];
   const open=order.filter(k=>mgOpen.has(k));
   if(open.length===1) return open[0];
   if(open.indexOf(libOn)>=0) return libOn;
-  return open[0]||"catmac";
+  return open[0]||"all";
 }
 function libNavHtml(){
   const finding=!!libFold(libQuery);
   return libSections().map(s=>{
+    if(s.off) return '<button type="button" class="sx-sec team-off" aria-disabled="true" tabindex="-1"'+libOffTitle()+'>'+lmIcon(s.icon)+'<span data-i18n-skip>'+esc(s.name)+'</span></button>';
     const on=!finding && s.key===libOn;
     return '<button type="button" class="sx-sec'+(on?" on":"")+'" data-lm="'+esc(s.key)+'"'
       +(on?' aria-current="page"':'')+'>'+lmIcon(s.icon)+'<span data-i18n-skip>'+esc(s.name)+'</span></button>';
@@ -1072,19 +1079,24 @@ function applyLibView(page){
   const buttons=page.querySelectorAll(".sx-sec[data-lm]");
   if(!buttons||!buttons.length) return;
   const q=libFold(libQuery);
-  if(page.classList){ if(q) page.classList.add("is-find"); else page.classList.remove("is-find"); }
+  const isAll=!q && libOn==="all";
+  if(page.classList){
+    if(q) page.classList.add("is-find"); else page.classList.remove("is-find");
+    if(isAll) page.classList.add("is-all"); else page.classList.remove("is-all");
+  }
   let countEl=null;
   let totalHits=0;
   page.querySelectorAll("details.manage-sec").forEach(d=>{
     const key=d.getAttribute("data-mg");
     if(!q){
-      const show=key===libOn;
+      const show=isAll || key===libOn;
+      const off=d.classList && d.classList.contains("team-off");
       if(show) d.removeAttribute("hidden"); else d.setAttribute("hidden","");
       /* The page's fold has no summary to open it by, and a hidden fold left open shuts it: the
          folds are an accordion, whose toggle runs after this paint. */
-      d.open=show; /* plant:library-page-open */
+      d.open=show && !off; /* plant:library-page-open */
       if(key===libOn){ const c=d.querySelector(".mg-count"); if(c) countEl=c; }
-      if(key==="catmac"){
+      if(show && !off && key==="catmac"){
         d.querySelectorAll(".mg-cat").forEach(cat=>{
           const k=cat.getAttribute("data-cat");
           const op=mgOpen.has("cat:"+k);
@@ -1094,14 +1106,16 @@ function applyLibView(page){
           if(body){ if(op) body.removeAttribute("hidden"); else body.setAttribute("hidden",""); }
           cat.querySelectorAll(".mg-card-row").forEach(r=>r.removeAttribute("hidden"));
         });
-      } else if(key==="intents"){
+      } else if(show && !off && key==="intents"){
         d.querySelectorAll(".manage-row[data-introw]").forEach(r=>r.removeAttribute("hidden"));
-      } else if(key==="who"){
+      } else if(show && !off && key==="who"){
         d.querySelectorAll(".lw-name[data-wrow]").forEach(r=>r.removeAttribute("hidden"));
       }
     } else {
       let hit=false;
-      if(key==="catmac"){
+      if(d.classList && d.classList.contains("team-off")){
+        hit=false;
+      } else if(key==="catmac"){
         d.querySelectorAll(".mg-cat").forEach(cat=>{
           const lab=cat.querySelector(".mg-cat-lab2");
           const fixed=cat.querySelector(".mg-cat-fixed");
@@ -1187,7 +1201,7 @@ function applyLibView(page){
 function markLibCut(page){
   const nav=page.querySelector(".sx-nav");
   if(nav) markCutText(nav);
-  if(libFold(libQuery)){
+  if(libFold(libQuery) || libOn==="all"){
     page.querySelectorAll("details.manage-sec").forEach(sec=>{ if(!sec.hasAttribute("hidden")) markCutText(sec); });
     return;
   }
@@ -1215,8 +1229,8 @@ function showLibSection(page){
   const at=page.querySelector("#libPage");
   if(at) at.scrollTop=0;
   markLibCut(page);
-  if(libOn==="intents") markChipOverflow();
-  if(libOn==="catmac") updateTreeHoverTitles(page);
+  if(libOn==="intents" || libOn==="all") markChipOverflow();
+  if(libOn==="catmac" || libOn==="all") updateTreeHoverTitles(page);
   return true;
 }
 function wireLibShell(page){
@@ -1262,7 +1276,7 @@ function wireLibShell(page){
   const at=page.querySelector("#libPage");
   if(at && typeof at.addEventListener==="function"){
     at.addEventListener("scroll", ()=>{
-      if(libView==="list" && (libOn==="intents" || libFold(libQuery))) markChipOverflow({ scroll: true });
+      if(libView==="list" && (libOn==="intents" || libOn==="all" || libFold(libQuery))) markChipOverflow({ scroll: true });
     }, { passive: true });
   }
 }
@@ -1552,31 +1566,32 @@ function openManage(justHtml){
   relayLead=libraryRelayLead(); /* plant:library-relay-host */
   const placeRow=relayLead ? '' : eCatalogFolder() ? catalogFolderRow() : '';
 
-  let mgContent=''+
-    mgSec("catmac","Categories & cards",
-      mgCatTree()+
-      '<div class="cat-new" style="margin-top:8px">'+
-        '<button type="button" class="btn" id="mgAddCat" title="Create a new category">New category…</button>'+
-        mgShowHiddenBtn("cards",hiddenCardCount)+'</div>',
-      catalogCountsLine("{MACROS} in {CARDS}, {CATEGORIES}",
-        (cards||[]).length, totalMacroCount(), 0, catCount))+
-    mgSec("intents","Intents",
-      '<div class="mg-intents">'+headingRow+intentListRows+'</div>'+
-      '<div class="cat-new" style="margin-top:8px">'+
-        '<button type="button" class="btn" id="mgAddIntent" title="Write a new clause for {INTENT}">New intent…</button>'+
-        mgShowHiddenBtn("intents",hiddenIntentCount)+'</div>',
-      mgIntentIdxs.length)+
-    /* Its own section, between the two lists it belongs with and the library-wide operations
-       below. It is content in exactly the way categories, cards and intents are - the words a
-       desk uses for who it is talking to - not a setting about the catalog file. */
-    mgSec("who","ROLE suggestions",
-      mgWhoSectionHtml(),
-      whoOptions().length);
-  if(!libHasCatalog()) mgContent="";
-  const mgBody=mgContent+
+  const hasCat=libHasCatalog();
+  const mgContent=hasCat
+    ? mgSec("catmac","Categories & cards",
+        mgCatTree()+
+        '<div class="cat-new" style="margin-top:8px">'+
+          '<button type="button" class="btn" id="mgAddCat" title="Create a new category">New category…</button>'+
+          mgShowHiddenBtn("cards",hiddenCardCount)+'</div>',
+        catalogCountsLine("{MACROS} in {CARDS}, {CATEGORIES}",
+          (cards||[]).length, totalMacroCount(), 0, catCount))+
+      mgSec("intents","Intents",
+        '<div class="mg-intents">'+headingRow+intentListRows+'</div>'+
+        '<div class="cat-new" style="margin-top:8px">'+
+          '<button type="button" class="btn" id="mgAddIntent" title="Write a new clause for {INTENT}">New intent…</button>'+
+          mgShowHiddenBtn("intents",hiddenIntentCount)+'</div>',
+        mgIntentIdxs.length)+
+      /* Its own section, between the two lists it belongs with and the library-wide operations
+         below. It is content in exactly the way categories, cards and intents are - the words a
+         desk uses for who it is talking to - not a setting about the catalog file. */
+      mgSec("who","ROLE suggestions",
+        mgWhoSectionHtml(),
+        whoOptions().length)
+    : mgOffSec("catmac","Categories & cards")+mgOffSec("intents","Intents")+mgOffSec("who","ROLE suggestions");
+  const mgBody=
     /* Everything here acts on the whole library rather than on one entry - what is loaded,
        taking a copy out, bringing one in - which is exactly the line that separates it from
-       the two sections above. Not called "administrative" or "compliance": nothing is gated
+       the sections below. Not called "administrative" or "compliance": nothing is gated
        and nobody is being administered. */
     /* NOTHING IN THIS SECTION FLOATS. A catalog's own acts ride in its row, in the panels the list paints; what is about this
        computer (the folder, loading a file, the saved copies, clearing) is On this computer's, a panel of its own. */
@@ -1584,7 +1599,7 @@ function openManage(justHtml){
       '<div class="ec-list" id="mgCatList"></div>'+
       '<section class="sx-card ec-pn ec-here"><div class="ec-group"><span>'+esc(t("On this computer"))+'</span></div>'+placeRow+
       libraryActionsHtml()+'</section>'
-    );
+    )+mgContent;
   if(justHtml) return mgBody;
   /* THE LIBRARY IS A TAB: opening it fronts the one tab, and a pop-up standing over it closes back
      onto it, which is how an editor opened from here returns. */
@@ -1622,9 +1637,11 @@ function paintLibrary(host,body){
   const name=catalogFileName();
   const fk=focusKey(document.activeElement,host);
   const bodyHtml=isHist ? "" : (body||openManage(true));
+  /* Which sections stand open is applyLibView's on every paint, kept or fresh, so it is no difference in the markup: opening
+     All sections opens every fold, and the next front would otherwise draw the whole Library again. */
   const key=isHist ? "" : [
     name, libFind(), libSections().map(s=>s.key+":"+s.name).join("\0"),
-    formatActionChord("maintenance"), bodyHtml
+    formatActionChord("maintenance"), bodyHtml.replace(/(<details class="manage-sec"[^>]*?) open>/g,"$1>")
   ].join("\x01");
   const kept=!isHist && libDrawn && libDrawn.key===key && libDrawn.page.isConnected===false ? libDrawn.page : null;
   if(kept) host.replaceChildren(kept);
@@ -1863,8 +1880,19 @@ function wireLibrary(page){
   if(bring) bring.onclick=bringBackCleared;
   /* Remember which groups are open, so the re-render after every edit does not shut them.
      Written on toggle rather than read back later because openManage() replaces the nodes. */
-  wireFolds(page,"details[data-mg]","details.manage-sec",
+  wireFolds(page,"details[data-mg]",null,
     d=>{ const k=d.getAttribute("data-mg"); if(d.open) mgOpen.add(k); else mgOpen.delete(k); });
+  if(page && page.querySelectorAll) page.querySelectorAll("details.manage-sec > summary").forEach(sum=>{
+    sum.onclick=e=>{
+      if(libOn!=="all" || libFold(libQuery)) return;
+      e.preventDefault();
+      const d=sum.parentElement;
+      if(!d || (d.classList && d.classList.contains("team-off"))) return;
+      const k=d.getAttribute("data-mg");
+      const btn=k && page.querySelector('.sx-sec[data-lm="'+k+'"]');
+      if(btn) btn.click();
+    };
+  });
   /* Expand / collapse a category. Only this button toggles - clicking the name edits it, and
      the row itself is a drag handle, so there is no ambiguous "click anywhere" target. */
   page.querySelectorAll("[data-toggle]").forEach(btn=>{

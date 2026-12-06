@@ -692,10 +692,14 @@ UI_STRINGS.pl={
   "Tabs and the customer":"Rozmowy i klient", /* words: placeholder */
   "Finding a card":"Szukanie karty", /* words: placeholder */
   "Editing the catalog":"Edycja katalogu", /* words: placeholder */
-  "Panels":"Panele", /* words: placeholder */
+  "Panels and size":"Panele i rozmiar",
   "Team and seat":"Zespół i miejsce", /* words: placeholder */
   "Buying":"Zakup", /* words: placeholder */
-  "The grammar the rest stands on: Esc is how key capture itself cancels, arrows and Enter keep their native meanings, and a held Ctrl is a hold, not a chord.":"Zasady, na których opiera się reszta: Esc anuluje samo przechwytywanie klawiszy, strzałki i Enter zachowują swoje zwykłe znaczenie, a przytrzymany Ctrl to przytrzymanie, nie skrót.",
+  "The grammar the rest stands on: Esc is how key capture itself cancels, arrows and Enter keep their native meanings, a held Ctrl is a hold, not a chord, and the size keys follow the system's own.":"Zasady, na których opiera się reszta: Esc anuluje samo przechwytywanie klawiszy, strzałki i Enter zachowują swoje zwykłe znaczenie, przytrzymany Ctrl to przytrzymanie, a nie skrót, a klawisze rozmiaru działają jak w systemie.",
+  "Zoom in":"Powiększ",
+  "Zoom out":"Pomniejsz",
+  "Default size":"Rozmiar domyślny",
+  "Ctrl with the mouse wheel also changes the size.":"Rozmiar zmienia też Ctrl z kółkiem myszy.",
   "Keep current":"Zachowaj obecny",
   "Load it":"Wczytaj",
   "Load catalog file":"Wczytaj plik katalogu",
@@ -1187,10 +1191,13 @@ UI_STRINGS.pl={
   "Search settings":"Szukaj w ustawieniach",
   "All settings":"Wszystkie ustawienia",
   "Every setting Etiuda has, on one page.":"Wszystkie ustawienia Etiudy na jednej stronie.",
+  "All sections":"Wszystkie sekcje",
+  "Every section of the Library, on one page.":"Wszystkie sekcje Biblioteki na jednej stronie.",
   "As the desk will look":"Tak będzie wyglądać stanowisko",
   "A drawing that follows these settings as they change.":"Rysunek zmienia się razem z tymi ustawieniami.",
   "Opens this section alone":"Otwiera tylko tę sekcję",
   "Needs a team":"Wymaga zespołu",
+  "Needs a catalog":"Wymaga katalogu",
   "No setting matches this search.":"Żadne ustawienie nie pasuje do tego wyszukiwania.",
   "Open":"Otwórz",
   "Starting and closing":"Uruchamianie i zamykanie",
@@ -1267,11 +1274,9 @@ UI_STRINGS.pl={
   "{KEY}: numbers":"{KEY}: numery",
   "Alt+1 to Alt+5 show an intent's replies":"Alt+1 do Alt+5 pokazują odpowiedzi danej intencji",
   "Intents suggested from the text selected before Quick replies opened. None is chosen until one is clicked.":"Intencje zaproponowane na podstawie tekstu zaznaczonego przed otwarciem Szybkich odpowiedzi. Żadna nie jest wybrana, dopóki się jej nie kliknie.",
-  "Suggestions taken: {N}":"Wybrane propozycje: {N}",
-  "Openings with suggestions: {N}":"Otwarcia z propozycjami: {N}",
-  "When Quick replies opens with a customer's message selected in another program, and the message points clearly enough at some intents, up to five of them are suggested above the list. None is chosen until one is clicked. The selected text is read only as Quick replies opens, and never kept or sent; the statistics count only how often suggestions appeared and how many were taken.":"Gdy otwierają się Szybkie odpowiedzi, a w innym programie jest zaznaczona wiadomość klienta wyraźnie wskazująca na jakieś intencje, nad listą pojawia się do pięciu z nich. Żadna nie jest wybrana, dopóki się jej nie kliknie. Zaznaczony tekst jest odczytywany tylko przy otwarciu Szybkich odpowiedzi i nigdy nie jest zapisywany ani wysyłany; statystyki liczą jedynie, ile razy pojawiły się propozycje i ile z nich wybrano.",
-  "When Quick replies opens with a customer's message selected in another program, and the message points clearly enough at some intents, up to five of them are suggested above the list. None is chosen until one is clicked. While the organisation's model is on, the selected text, at most its first 1,500 characters, is sent to {HOST} as Quick replies opens, with up to 12 short pieces of the cards being ranked, so that the model there can suggest the intents; this desk keeps no copy of it. The statistics count only how often suggestions appeared and how many were taken.":"Gdy otwierają się Szybkie odpowiedzi, a w innym programie jest zaznaczona wiadomość klienta wyraźnie wskazująca na jakieś intencje, nad listą pojawia się do pięciu z nich. Żadna nie jest wybrana, dopóki się jej nie kliknie. Gdy włączony jest model organizacji, zaznaczony tekst, najwyżej 1500 pierwszych znaków, trafia przy otwarciu Szybkich odpowiedzi do {HOST}, razem z najwyżej 12 krótkimi fragmentami porządkowanych kart, aby tamtejszy model mógł zaproponować intencje; to stanowisko nie zachowuje jego kopii. Statystyki liczą jedynie, ile razy pojawiły się propozycje i ile z nich wybrano.",
-  "Works from any program; Enter copies a reply and pastes it into the window you were in, wherever Windows allows.":"Działa w każdym programie; Enter kopiuje odpowiedź i wkleja ją do poprzedniego okna, jeśli Windows na to pozwala.",
+  "Opens Quick replies over any program":"Otwiera Szybkie odpowiedzi nad dowolnym programem",
+  "Suggests up to five intents from text selected in another program. The text is not kept or sent.":"Proponuje do pięciu intencji na podstawie tekstu zaznaczonego w innym programie. Tekst nie jest zapisywany ani wysyłany.",
+  "Suggests up to five intents from text selected in another program. Its first 1,500 characters are sent to {HOST} for this, with up to 12 short pieces of the cards, and not kept here.":"Proponuje do pięciu intencji na podstawie tekstu zaznaczonego w innym programie. W tym celu jego pierwsze 1500 znaków trafia do {HOST} razem z najwyżej 12 krótkimi fragmentami kart. To stanowisko nie zachowuje kopii.",
   "Another program uses this combination. Choose another.":"Tej kombinacji używa inny program. Należy wybrać inną.",
   "{KEYS} is used by another program. Choose another combination.":"Kombinacji {KEYS} używa inny program. Należy wybrać inną.",
   "Browsers and chat tools use most combinations like {KEYS}. Ctrl+Shift with Space or a function key is free.":"Przeglądarki i czaty używają większości kombinacji takich jak {KEYS}. Ctrl+Shift ze spacją lub klawiszem funkcyjnym jest wolne.",

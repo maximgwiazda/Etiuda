@@ -7,8 +7,8 @@
  * state (team, seat, sync, when last checked) under one heading, and buying under another. Every control and fact that was there
  * is still there, once, and a search still finds the name. The headings' words are the copywriter's; each is a placeholder.
  *   dgr1 every shortcut lies in exactly one task group, and every id a group names exists
- *   dgr2 the list is drawn as the five groups in their order, each heading over its own rows, each of the 39 rows once
- *   dgr3 the 13 fixed keys stand in their groups with no second slot, and the fixed keys' line follows the last group
+ *   dgr2 the list is drawn as the five groups in their order, each heading over its own rows, each of the 42 rows once
+ *   dgr3 the 16 fixed keys stand in their groups with no second slot, and the fixed keys' line follows the last group
  *   dgr4 a search keeps only the groups it finds a row in, each with its heading, and none empty
  *   dgr5 Account signed in: the name is inside the identity card and is the field's only copy
  *   dgr6 Account signed in: the state rows stand in one group under their heading, in order, Sync and Last checked last in a card of their own
@@ -18,6 +18,8 @@
  *   dgr10 a search for the name still finds its row
  *   dgr11 the headings are Polish in Polish
  *   dgr12 to dgr14 lifting plant:keys-groups, plant:account-name-card and plant:account-status turns dgr2, dgr5 and dgr6 red
+ *   dgr15 Quick replies stands in .sc-list.sc-two like other shortcuts with a short description in English and Polish
+ *   dgr16 Zoom in, Zoom out and Default size stand as fixed rows at the end of the last group, their words from the string table
  */
 process.removeAllListeners("warning");
 process.on("warning", () => {});
@@ -28,7 +30,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const MODS = path.join(ROOT, "src", "modules");
 const DIR = pathToFileURL(MODS).href + "/";
-const EXPECTED = 14;
+const EXPECTED = 16;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 let asserted = 0, failed = 0, skipped = 0;
 function check(ok, line) {
@@ -96,7 +98,7 @@ try {
   const listHtml = () => SL.shortcutsListHtml("");
   const heads = html => [...html.matchAll(/<h3>([^<]*)<\/h3>/g)].map(m => m[1]);
   const rowsOf = html => [...html.matchAll(/data-sc="(\w+)"/g)].map(m => m[1]);
-  const HEADS = ["Every day", "Tabs and the customer", "Finding a card", "Editing the catalog", "Panels"];
+  const HEADS = ["Every day", "Tabs and the customer", "Finding a card", "Editing the catalog", "Panels and size"];
   const html = listHtml();
   const byGroup = html.split('<div class="sc-group"').slice(1).map(g => ({ head: (/<h3>([^<]*)<\/h3>/.exec(g) || [0, ""])[1], rows: rowsOf(g.split("sc-sep")[0]) }));
   check(heads(html).join("|") === HEADS.join("|") && byGroup.length === 5 && byGroup.every((g, i) => g.rows.join(",") === groups[i].ids.join(","))
@@ -153,6 +155,58 @@ try {
   const plHeads = [...pl.matchAll(/<h3>([^<]*)<\/h3>/g)].map(m => m[1]).concat(heads(plKeys));
   check(plHeads.length === 7 && plHeads.every(h => HEADS.indexOf(h) < 0 && h !== "Team and seat" && h !== "This account's licence" && h !== "Buying"),
     "dgr11 the seven headings read Polish in Polish: " + plHeads.join(" | "));
+
+  const SET = await import(MOD("settings.js"));
+  const UL = await import(MOD("ui-lang.js"));
+  const maxHint = Math.max(...SC.SC_DEFS.map(d => UL.t(d.hint || "").length));
+  const keysHtmlFor = lang => {
+    ST.lsSet("eUiLang", lang);
+    hostOn({ hotkeyState: () => ({ accel: "Control+Shift+Space", taken: false, def: "Control+Shift+Space" }), setHotkey: () => Promise.resolve({ ok: true }) });
+    try { return SET.settingsPageHtml("keys", ""); }
+    finally { hostOff(); ST.lsSet("eUiLang", "en"); }
+  };
+  const hkEn = keysHtmlFor("en"), hkPl = keysHtmlFor("pl");
+  const noteOf = h => ((/<small id="setHotkeyNote">([^<]*)<\/small>/.exec(h) || [])[1] || "");
+  const maxPlHint = (() => { ST.lsSet("eUiLang", "pl"); try { return Math.max(...SC.SC_DEFS.map(d => UL.t(d.hint || "").length)); } finally { ST.lsSet("eUiLang", "en"); } })();
+  const hkEnNote = noteOf(hkEn), hkPlNote = noteOf(hkPl);
+  check(/<div class="sc-list sc-two"><div class="sc-row" id="setHotkeyRow">/.test(hkEn)
+    && hkEn.indexOf("setSuggestNote") < 0 && hkEn.indexOf("setSuggestCounts") < 0
+    && hkEnNote.length > 0 && hkEnNote.length <= maxHint
+    && hkPlNote.length > 0 && hkPlNote.length <= maxPlHint && hkPlNote !== hkEnNote,
+    "dgr15 Quick replies renders in .sc-list.sc-two with a short description matching other shortcuts in EN (" + hkEnNote.length + "<=" + maxHint + ") and PL (" + hkPlNote.length + "<=" + maxPlHint + ")");
+
+  /* dgr16: the size keys are the shell's, so they stand as fixed rows at the end of the last group, Ctrl with plus, minus and
+     nought; Zoom in and Zoom out carry one description and Default size none; every word on them is a sentence of the
+     string table, read in both languages, and so is the fixed keys' line. */
+  {
+    const problems = [];
+    const ZOOM = ["zoomIn", "zoomOut", "zoomReset"];
+    const last = groups[groups.length - 1] || { ids: [] };
+    if (last.ids.slice(-3).join(",") !== ZOOM.join(",")) problems.push("the last group ends " + last.ids.slice(-3).join(","));
+    const defs = ZOOM.map(id => SC.SC_DEFS.find(d => d.id === id));
+    if (!defs.every(d => d && d.fixed)) problems.push("not all three are fixed");
+    else {
+      const chords = defs.map(d => SC.formatChord(d.def));
+      if (chords.join(" ") !== "Ctrl++ Ctrl+- Ctrl+0") problems.push("the keys read " + chords.join(" "));
+      if (!defs[0].hint || defs[0].hint !== defs[1].hint || defs[2].hint) problems.push("the descriptions " + JSON.stringify(defs.map(d => d.hint || "")));
+    }
+    const words = lang => {
+      ST.lsSet("eUiLang", lang);
+      try {
+        const h = SL.shortcutsListHtml("").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+        const row = id => (new RegExp('data-sc="' + id + '"><div class="sc-label">([^<]*)(?:<small>([^<]*)</small>)?').exec(h) || []).slice(1);
+        const sep = (/<div class="sc-sep">[^<]*<small>([^<]*)<\/small>/.exec(h) || [])[1] || "";
+        return { rows: ZOOM.map(row), sep, head: heads(h).pop() };
+      } finally { ST.lsSet("eUiLang", "en"); }
+    };
+    const en = words("en"), pl = words("pl");
+    const TABLE = new Map([...source("ui-lang.js").matchAll(/^\s*"((?:[^"\\]|\\.)*)":"((?:[^"\\]|\\.)*)",?/gm)].map(m => [JSON.parse('"' + m[1] + '"'), JSON.parse('"' + m[2] + '"')]));
+    const pairs = [[en.sep, pl.sep], [en.head, pl.head]].concat(...en.rows.map((r, i) => r.map((w, j) => [w, pl.rows[i][j]])));
+    for (const [e, p] of pairs) if (e !== undefined && (!e || TABLE.get(e) !== p)) problems.push("not a pair of the string table: " + JSON.stringify([e, p]));
+    if (en.rows.length !== 3 || en.rows.some(r => !r[0]) || !en.rows[0][1] || en.rows[0][1] !== en.rows[1][1] || en.rows[2][1] !== undefined) problems.push("the rows drawn " + JSON.stringify(en.rows));
+    check(!problems.length, "dgr16 Zoom in, Zoom out and Default size stand as fixed rows at the end of the last group, Ctrl with plus, minus and nought, "
+      + "one description under the first two, their words and the fixed keys' line pairs of the string table: " + (problems.join("; ") || "three rows, two languages"));
+  }
 
   if (PLANTS_OFF) {
     skip("dgr12 lifting plant:keys-groups turns dgr2 red");

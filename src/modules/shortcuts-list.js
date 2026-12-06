@@ -15,7 +15,7 @@ const SC_GROUPS=[
   {head:"Tabs and the customer", ids:["tabNext","tabPrev","tabNew","focusPax","focusRole"]},
   {head:"Finding a card", ids:["navPillLeft","navPillRight","navPillFirst","navPillLast","allCats","clearIntent","markTop","markBottom","lanes","expandPills","toggleRail","togglePills"]},
   {head:"Editing the catalog", ids:["newCard","rename","edPrevEntry","edNextEntry","edPrevLang","edNextLang","edSwitch"]},
-  {head:"Panels", ids:["quickFacts","openMenu","maintenance"]}
+  {head:"Panels and size", ids:["quickFacts","openMenu","maintenance","zoomIn","zoomOut","zoomReset"]}
 ];
 function shortcutsListHtml(q){
   const bind=(d,slot)=>{
@@ -46,7 +46,7 @@ function shortcutsListHtml(q){
     return rows.length ? '<div class="sc-group"><h3>'+esc(t(g.head))+'</h3><div class="sx-card sc-card"><div class="sc-list sc-two">'+rows.map(row).join("")+'</div></div></div>' : "";
   }).join("");
   return body+(SC_DEFS.some(d=>d.fixed && scMatch(d,q)) ? '<div class="sc-sep">'+esc(t("Fixed keys"))+
-    '<small>'+esc(t("The grammar the rest stands on: Esc is how key capture itself cancels, arrows and Enter keep their native meanings, and a held Ctrl is a hold, not a chord."))+'</small></div>' : "");
+    '<small>'+esc(t("The grammar the rest stands on: Esc is how key capture itself cancels, arrows and Enter keep their native meanings, a held Ctrl is a hold, not a chord, and the size keys follow the system's own."))+'</small></div>' : "");
 }
 /* The capture state is the list's rather than the chord model's: what it is listening
    for, and for which of the two slots. */

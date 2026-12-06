@@ -78,27 +78,14 @@ function hotkeyWhy(why,accel){
     : t("Etiuda takes a letter, a digit, Space or a function key, with Ctrl, Alt or Shift.");
   return says.split("{KEYS}").join(k);
 }
-function suggestCountLine(){
-  return t("Suggestions taken: {N}").split("{N}").join(String(pack.suggestTaken|0))
-    +"  "+t("Openings with suggestions: {N}").split("{N}").join(String(pack.suggestOpen|0));
-}
-/* The picker's note on the selected words: while the organisation's model ranks the suggestions, the words go to it. */
-function suggestNoteText(){
-  const st=orgModel();
-  return orgRanks(st) && eAiOn()
-    ? t("When Quick replies opens with a customer's message selected in another program, and the message points clearly enough at some intents, up to five of them are suggested above the list. None is chosen until one is clicked. While the organisation's model is on, the selected text, at most its first 1,500 characters, is sent to {HOST} as Quick replies opens, with up to 12 short pieces of the cards being ranked, so that the model there can suggest the intents; this desk keeps no copy of it. The statistics count only how often suggestions appeared and how many were taken.").split("{HOST}").join(String(st.host||""))
-    : t("When Quick replies opens with a customer's message selected in another program, and the message points clearly enough at some intents, up to five of them are suggested above the list. None is chosen until one is clicked. The selected text is read only as Quick replies opens, and never kept or sent; the statistics count only how often suggestions appeared and how many were taken.");
-}
 function hotkeyRowHtml(){
   if(!hotkeyHost()) return "";
   const st=hotkeyState();
-  return '<div class="sc-list"><div class="sc-row" id="setHotkeyRow"><div class="sc-label">'
+  return '<div class="sc-list sc-two"><div class="sc-row" id="setHotkeyRow"><div class="sc-label">'
     +esc(t("Quick replies"))
     +'<small id="setHotkeyNote">'+esc(st.taken
       ? t("Another program uses this combination. Choose another.")
-      : t("Works from any program; Enter copies a reply and pastes it into the window you were in, wherever Windows allows."))+'</small>'
-    +'<small id="setSuggestNote">'+esc(suggestNoteText())+'</small>'
-    +'<small id="setSuggestCounts">'+esc(suggestCountLine())+'</small>'
+      : t("Opens Quick replies over any program"))+'</small>'
     +'</div><div class="sc-binds"><button type="button" class="sc-bind sc-long'+(st.accel?"":" sc-empty")+'" id="setHotkey"'
     +' style="flex-basis:100%" title="'+esc(t("Click, then press the new combination"))+'">'
     +esc(hotkeyLabel(st.accel))+'</button></div></div></div>';
@@ -114,10 +101,7 @@ function syncHotkeyRow(box,now){
   b.textContent=hkListening ? t("Press keys…") : hotkeyLabel(st.accel);
   if(note) note.textContent=st.taken
     ? t("Another program uses this combination. Choose another.")
-    : t("Works from any program; Enter copies a reply and pastes it into the window you were in, wherever Windows allows.");
-  const help=box.querySelector("#setSuggestNote"), counts=box.querySelector("#setSuggestCounts");
-  if(help) help.textContent=suggestNoteText();
-  if(counts) counts.textContent=suggestCountLine();
+    : t("Opens Quick replies over any program");
   hugDottedGround(box);
 }
 function hotkeyListen(box,on,now){
@@ -284,7 +268,7 @@ function accountManagedHtml(v, inCard){
     shared ? t("A shared computer: another person may sign in here, with an account of your organisation.") : ""].filter(Boolean).join(" ");
   return '<p class="sgn-say" data-signin-managed><b>'+esc(t("Managed by your organisation."))+'</b>'+(line?'<span>'+esc(line)+'</span>':'')+'</p>';
 }
-const ICON_LOCK='<svg class="ic" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M7.26 8.83V6.09A2.74 2.74 0 0 1 12.74 6.09V8.83"/><rect x="4.14" y="8.83" width="11.73" height="7.82" rx="1.17"/></svg>';
+const ICON_LOCK='<svg class="ic" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path class="tt-a" stroke-width="1.92" d="M7.26 8.43V6.09A2.74 2.74 0 0 1 12.74 6.09V8.43"/><rect x="4.14" y="8.83" width="11.73" height="7.82" rx="1.17"/></svg>';
 /* Whose accounts the pinned provider takes, one of three that hold: the tenant's, any work account, or those the organisation allows. */
 function signinHeldTo(m){
   const line=m.tenant ? t("{PROVIDER} · work accounts of the organisation") : !m.personal ? t("{PROVIDER} · work accounts") /* plant:held-to */
@@ -687,16 +671,17 @@ function aiLede(){
   if(orgRanks(st)) return orgSaid(eSearchOn(), eAiOn()).split("{HOST}").join(String(st.host||""));
   return eAiModel() ? t("The model that suggests intents and searches by meaning, and what it does on this computer.") : t("The model that ranks search and suggestions");
 }
-/* After either switch moves: the lede and the picker's note on the page already drawn say what is sent now. */
+/* After either switch moves: the lede, the model row and its note on the selected text, on the page already drawn, say what is sent now. */
 function syncAiWords(){
   const box=settingsHost();
   if(!box) return;
-  const lede=sxOn==="ai" && !sxQuery ? box.querySelector("p.lede") : null, note=box.querySelector("#setSuggestNote");
+  const lede=sxOn==="ai" && !sxQuery ? box.querySelector("p.lede") : null;
   if(lede) lede.textContent=aiLede();
-  if(note) note.textContent=suggestNoteText();
   /* The model row's line says what is sent, with or without the Rewording sentence, so it follows the same switches. */
   const st=orgModel(), rowLine=orgRanks(st) ? box.querySelector('[data-row="orgmodel"] .set-label small') : null;
   if(rowLine) rowLine.textContent=orgModelSentLine(st);
+  const note=box.querySelector("#setSuggestNote");
+  if(note) note.textContent=suggestNoteText(st);
   const pill=box.querySelector(".ai-state");
   if(pill){ pill.textContent=aiStateText(st); pill.classList.toggle("off", aiSwitchedOff(st)); }
   hugDottedGround(box);
@@ -782,6 +767,13 @@ function aiSearchOnLine(st){
 function orgModelSentLine(st){
   return (rewordSent() ? t("The search text, the selected message the suggestions come from, and up to 12 short pieces of the cards being ranked are sent to {HOST} and nowhere else. So are the words or card to reword, when pressed.") : t("The search text, the selected message the suggestions are made from and up to 12 short pieces of the cards being ranked are sent to {HOST}, and nowhere else.")).split("{HOST}").join(String(st.host||""));
 }
+/* What becomes of the text selected for Quick replies, said beside the model it may go to, where the host holds the hotkey:
+   while the organisation's model ranks the suggestions, it goes to that model at {HOST}. */
+function suggestNoteText(st){
+  return orgRanks(st) && eAiOn()
+    ? t("Suggests up to five intents from text selected in another program. Its first 1,500 characters are sent to {HOST} for this, with up to 12 short pieces of the cards, and not kept here.").split("{HOST}").join(String(st.host||""))
+    : t("Suggests up to five intents from text selected in another program. The text is not kept or sent.");
+}
 function orgModelRows(){
   const st=orgModel();
   if(!st) return [];
@@ -795,7 +787,8 @@ function orgModelRows(){
   (st.ignored||[]).forEach(n=>lines.push(t("Group Policy names an AI service setting Etiuda cannot use, so it is ignored: {NAME}").split("{NAME}").join(String(n))));
   const choice=seg("orgmodel",[{v:"builtin",t:t("Built-in, on this computer")},{v:"organisation",t:t("The organisation's")}], org?"organisation":"builtin", !!m.choice);
   const html='<div class="set-row" data-row="orgmodel">'+sxIcon("ai")+'<div class="set-label">'+esc(t("The model that ranks search and suggestions"))
-    +lines.map(l=>'<small>'+esc(l)+'</small>').join("")+'</div><div class="set-ctl">'+choice+'</div>'
+    +lines.map(l=>'<small>'+esc(l)+'</small>').join("")
+    +(hotkeyHost()?'<small id="setSuggestNote">'+esc(suggestNoteText(st))+'</small>':'')+'</div><div class="set-ctl">'+choice+'</div>'
     +(org?orgModelFieldsHtml(st, set):"")+'</div>';
   return [{key:"orgmodel", html}];
 }

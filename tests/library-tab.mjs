@@ -509,17 +509,20 @@ check("L6 its cross closes the tab and returns to the conversation in front befo
     || JSON.stringify({ screenOn: STAB.screenOn, screens: STAB.screens, hostHidden: host().hidden });
 });
 
-/* The section list is the page: four Library sections, one of them on screen, and a click swaps which. */
+/* The section list is the page: All sections plus four Library sections, and a section click shows that page. */
 check("L7 the Library lists its sections and shows one page, and a section click shows that page", () => {
   if (wired) return wired;
   if (STAB.screenOn !== "library") MG.openManage();
   const root = host().querySelector(".sx.lm-lib");
   if (!root) return "no library shell";
   const secs = [...host().querySelectorAll(".sx.lm-lib .sx-sec")];
-  if (secs.length !== 4) return "sections " + secs.length;
+  if (secs.length !== 5) return "sections " + secs.length;
+  const target = secs.find(b => b.getAttribute("data-lm") === "data");
+  if (!target) return "no data section";
+  target.click();
   const shown = [...host().querySelectorAll(".sx.lm-lib details.manage-sec")].filter(d => !d.hasAttribute("hidden"));
   if (shown.length !== 1) return "shown " + shown.length;
-  const other = secs.find(b => b.getAttribute("data-lm") !== shown[0].getAttribute("data-mg"));
+  const other = secs.find(b => b.getAttribute("data-lm") && b.getAttribute("data-lm") !== "all" && b.getAttribute("data-lm") !== shown[0].getAttribute("data-mg"));
   if (!other) return "no other section";
   other.click();
   const shown2 = [...host().querySelectorAll(".sx.lm-lib details.manage-sec")].filter(d => !d.hasAttribute("hidden"));
@@ -1404,6 +1407,102 @@ await checkAsync("L25 the catalog rows read across in columns, each act a word, 
     try { if (hadUi == null) ST.lsDel("eUiLang"); else ST.lsSet("eUiLang", hadUi); } catch (e) {}
     try { RP.setUiLang(hadUi === "pl" ? "pl" : "en"); } catch (e) {}
   }
+});
+
+/* The rail as the desk drew it: each button's section, read from its name by the string table's own word for each section,
+   whether it is greyed and inaccessible, and which one is the page. */
+const LIB_SECS = { all: "All sections", data: "Catalog & data", catmac: "Categories & cards", intents: "Intents", who: "ROLE suggestions" };
+async function libRail() {
+  const UL = await import(MOD("ui-lang.js"));
+  const byName = new Map(Object.entries(LIB_SECS).map(([k, w]) => [UL.t(w), k]));
+  return [...host().querySelectorAll("#libSecs .sx-sec")].map(b => ({
+    key: byName.get(b.textContent.trim()) || "?" + b.textContent.trim(), lm: b.getAttribute("data-lm"),
+    off: b.classList.contains("team-off") && b.getAttribute("aria-disabled") === "true" && b.getAttribute("tabindex") === "-1" && b.getAttribute("data-lm") === null,
+    page: b.getAttribute("aria-current") === "page",
+  }));
+}
+const libShown = () => [...host().querySelectorAll(".sx.lm-lib details.manage-sec")].filter(d => !d.hasAttribute("hidden")).map(d => d.getAttribute("data-mg"));
+
+/* With no catalog loaded, every section but Catalog & data is greyed out and inaccessible (like Teams in Settings), and
+   Catalog & data comes first, so the Library opens on it, even where All sections was the page before. */
+await checkAsync("L27 with no catalog loaded, Catalog & data comes first, every other section is greyed out and inaccessible, and the Library opens on Catalog & data", async () => {
+  if (wired) return wired;
+  const CB = await import(MOD("catalog-boot.js"));
+  const ST = await import(MOD("storage.js"));
+  const key = ST.nsKey("Catalog");
+  const had = ST.lsGet(key);
+  try {
+    MG.openManage();
+    await settle();
+    const all = host().querySelector('#libSecs .sx-sec[data-lm="all"]');
+    if (all) { all.click(); await settle(); }
+    ST.lsDel(key);
+    CB.applyBootCatalog();
+    MG.openManage();
+    await settle();
+    const rail = await libRail(), shown = libShown();
+    const ok = rail.map(r => r.key).join(",") === "data,all,catmac,intents,who"
+      && rail[0].lm === "data" && !rail[0].off && rail[0].page
+      && rail.slice(1).every(r => r.off && !r.page)
+      && shown.join(",") === "data";
+    return ok || JSON.stringify({ rail, shown });
+  } finally {
+    if (had == null) ST.lsDel(key); else ST.lsSet(key, had);
+    CB.applyBootCatalog();
+    MG.openManage();
+    await settle();
+  }
+});
+
+/* "All sections" stands first in the Library rail while a catalog is loaded and shows every section together. */
+await checkAsync("L28 All sections is first in Library, opens showing every section together, and each section stays reachable alone", async () => {
+  if (wired) return wired;
+  MG.openManage();
+  await settle();
+  const rail = await libRail();
+  const allBtn = host().querySelector('#libSecs .sx-sec[data-lm="all"]');
+  if (!allBtn) return "no All sections button: " + JSON.stringify(rail);
+  allBtn.click();
+  await settle();
+  const shown = [...host().querySelectorAll(".sx.lm-lib details.manage-sec")].filter(d => !d.hasAttribute("hidden") && d.open);
+  const catBtn = host().querySelector('#libSecs .sx-sec[data-lm="catmac"]');
+  if (catBtn) catBtn.click();
+  await settle();
+  const alone = libShown();
+  allBtn.click();
+  await settle();
+  return (rail.map(r => r.key).join(",") === "all,data,catmac,intents,who" && rail.map(r => r.lm).join(",") === "all,data,catmac,intents,who"
+    && shown.map(d => d.getAttribute("data-mg")).join(",") === "data,catmac,intents,who"
+    && alone.join(",") === "catmac")
+    || JSON.stringify({ rail, shown: shown.map(d => d.getAttribute("data-mg")), alone });
+});
+
+/* When a catalog arrives on a desk that had none, the greyed sections come back, All sections first again. */
+await checkAsync("L29 when a catalog arrives, the greyed sections come back, each reachable, All sections first", async () => {
+  if (wired) return wired;
+  const CB = await import(MOD("catalog-boot.js"));
+  const ST = await import(MOD("storage.js"));
+  const key = ST.nsKey("Catalog");
+  const had = ST.lsGet(key);
+  if (had == null) return "no catalog to put back";
+  let before = [], after = [];
+  try {
+    ST.lsDel(key);
+    CB.applyBootCatalog();
+    MG.openManage();
+    await settle();
+    before = await libRail();
+  } finally {
+    ST.lsSet(key, had);
+    CB.applyBootCatalog();
+    MG.openManage();
+    await settle();
+  }
+  after = await libRail();
+  return (before.filter(r => r.off).length === 4
+    && after.map(r => r.key).join(",") === "all,data,catmac,intents,who"
+    && after.every(r => !r.off && r.lm === r.key))
+    || JSON.stringify({ before, after });
 });
 
 /* ================================================================================================

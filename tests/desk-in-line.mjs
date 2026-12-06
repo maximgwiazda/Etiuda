@@ -11,7 +11,7 @@
  * A row is marked when its computed background is not transparent. The pointer is the browser's own (a real :hover) and
  * the keys are real key presses. The catalog is the shipped sample. Legs:
  *   ilr1..ilr6  the rails of Settings, the Library and Maintenance, light and dark: the selected row is Studio's (the panel's
- *               face, its lift, bold, radius 8 px, the icon in the accent) and a row under the pointer takes Studio's fill
+ *               face, its lift, bold, radius 8 px, the icon two-tone: body in ink, accent part in the accent) and a row under the pointer takes Studio's fill
  *   ilo1, ilo2  one row of a rail marked at a time: a row holding the keyboard's focus goes unmarked while the pointer marks
  *               another, and the hovered row goes unmarked once the keys are used
  *   ilm1..ilm4  one row of the Menu marked at a time, under the pointer and the keys (opened by the pointer, none until the
@@ -114,19 +114,21 @@ try {
           const rows = Array.from(document.querySelectorAll("#screenHost .sx-nav .sx-sec")).filter((r) => r.offsetParent !== null);
           const on = rows.find((r) => r.classList.contains("on")), off = rows.find((r) => !r.classList.contains("on"));
           const probe = document.createElement("i"); probe.style.color = "var(--accent)"; on.appendChild(probe);
-          const accent = getComputedStyle(probe).color; probe.remove();
+          const accent = getComputedStyle(probe).color; probe.style.color = "var(--ink)"; on.appendChild(probe);
+          const ink = getComputedStyle(probe).color; probe.remove();
           const cs = getComputedStyle(on), ic = on.querySelector(".sx-ic");
           const b = off.getBoundingClientRect();
           return { theme: document.documentElement.dataset.theme, bg: cs.backgroundColor, shadow: cs.boxShadow, weight: cs.fontWeight, radius: cs.borderRadius,
-            icon: ic ? getComputedStyle(ic).color : null, accent, off: [Math.round(b.left + b.width / 2), Math.round(b.top + b.height / 2)] };
+            icon: ic ? getComputedStyle(ic).color : null, ink, accent,
+            accentParts: ic ? Array.from(ic.querySelectorAll(".tt-a")).map((a) => getComputedStyle(a).color) : [], off: [Math.round(b.left + b.width / 2), Math.round(b.top + b.height / 2)] };
         });
         await p.mouse.move(got.off[0], got.off[1]);
         await sleep(150);
         got.hover = await p.evaluate(() => { const r = document.querySelector("#screenHost .sx-nav .sx-sec:hover"); return r ? getComputedStyle(r).backgroundColor : null; });
         const s = STUDIO[theme];
         check(got.theme === theme && got.bg === s.onBg && got.shadow === s.onShadow && got.weight === "600" && got.radius === "8px"
-          && got.icon === got.accent && got.hover === s.hoverBg,
-          "ilr" + n + " " + which + ", " + theme + ": the selected row is Studio's (the panel's face, its lift, bold, 8 px, the icon in the accent) and a row under the pointer takes Studio's fill", got);
+          && got.icon === got.ink && (which === "library" || got.accentParts.length > 0) && got.accentParts.every((c) => c === got.accent) && got.hover === s.hoverBg,
+          "ilr" + n + " " + which + ", " + theme + ": the selected row is Studio's (the panel's face, its lift, bold, 8 px, the icon two-tone: its body in ink, its accent part in the accent) and a row under the pointer takes Studio's fill", got);
       }
       /* One row marked at a time, on Settings' rail. */
       if (theme === "light") {
@@ -303,6 +305,13 @@ try {
       for (const which of ["settings", "library", "maintenance"]) {
         n++;
         await openScreen(p, which);
+        /* The Library opens on All sections, every section on one page, which fills the page to its foot; Catalog & data,
+           the page it opened on before, leaves the page's ground bare below its card. */
+        if (which === "library") {
+          const pressed = await p.evaluate(() => { const b = document.querySelector('#screenHost .sx-sec[data-lm="data"]'); if (!b) return false; b.click(); return true; });
+          if (!pressed) throw new Error("ild: the Library rail has no Catalog & data row to press");
+          await sleep(300);
+        }
         const spot = await p.evaluate(() => {
           const page = document.querySelector("#screenHost .sx-page"); if (!page) return null;
           const r = page.getBoundingClientRect(), S = 48;
