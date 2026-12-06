@@ -1735,9 +1735,11 @@ function createCore(deps) {
       if (team.store) return no("not-enrolled"); /* plant:store-lead-hello */
       /* A Studio is judged as a desk is, by its person: on a team whose grant carries seats the lead's session carries the certificate
          of its person's lead seat. What takes access away is a signed call, never a session, so a lapsed seat still lets the lead go;
-         a freed one does not (leadFreed). On a team without seats the lead's key is not asked: its grant is its seat. */
+         a freed one does not (leadFreed). On a team without seats the lead's key is not asked, its grant being its seat, unless the
+         grant's freed list names it: then it is asked a certificate as a desk's key is. */
       let seat = { ok: true };
       if (plain(store.get("seats"))) seat = seatGate(b.seat, b.pub); /* plant:seat-lead */
+      if (!plain(store.get("seats")) && freedBefore(undefined, b.pub)) seat = anySeat(b.seat, b.pub, teamLicence()); /* plant:lead-freed-hello */
       if (!seat.ok) return seat;
       return issue(b.challenge, seated({ key: b.key, inv: null }, seat), seat.note);
     }

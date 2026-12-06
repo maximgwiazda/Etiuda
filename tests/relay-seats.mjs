@@ -15,7 +15,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "relay-seats-plants-"));
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 253;
+const EXPECTED = 255;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 /* ETIUDA_PLANT_ONLY, a comma list of plant tags or planted names: only those plants run, every other is skipped, so one plant is proved
    alone without the whole sweep. */
@@ -1504,6 +1504,28 @@ async function main() {
     return { ok, detail: brief({ twin: callsSaid(twinCalls), named: said(named), bare: callsSaid(bare), certBeforeFreeing: callsSaid(early),
       anotherKeysCert: callsSaid(otherKey), storeUnchanged: unchanged, certSinceFreeing: callsSaid(back) }) };
   }
+  async function freedLeadOrdinaryScene() {
+    const w = await team({}), L = w.licence, inv = await inviteOn(w), same = (pub, t) => grantAt(pub, t, undefined, { fields: { licence: L } });
+    await doorOf(w, [hex(16)]);
+    const helloBefore = await session(w, w.lead);
+    w.R.clock.now = T0 + HOUR;
+    const freedAt = w.R.clock.now;
+    const named = await renew(w, grantAt(w.lead.pub, freedAt, undefined, { fields: { licence: L, freed: [{ key: w.lead.pub, at: freedAt }] } }));
+    w.R.clock.now += MIN;
+    const before = dumpOf(w);
+    const helloNone = await session(w, w.lead), helloEarly = await session(w, w.lead, certFor(w.lead.pub, L, T0, DAY));
+    const helloOther = await session(w, w.lead, certFor(w.lead.pub, hex(16), w.R.clock.now, DAY));
+    const bare = await leadCalls(w, undefined, { keep: ["a"], drop: inv.inv, grant: same });
+    const unchanged = dumpOf(w) === before;
+    w.R.clock.now += MIN;
+    const since = certFor(w.lead.pub, L, w.R.clock.now, DAY);
+    const helloSince = await session(w, w.lead, since);
+    const back = await leadCalls(w, since, { keep: ["a"], drop: inv.inv, grant: same });
+    const ok = opened(helloBefore) && named.status === 200 && refused(helloNone, "seat-lapsed") && refused(helloEarly, "seat-lapsed")
+      && refused(helloOther, "seat-lapsed") && allRefused(bare, "seat-lapsed") && unchanged && opened(helloSince) && allTaken(back);
+    return { ok, detail: brief({ helloBefore: said(helloBefore), named: said(named), helloNone: said(helloNone), helloCertBefore: said(helloEarly),
+      helloOtherLicence: said(helloOther), bare: callsSaid(bare), storeUnchanged: unchanged, helloCertSince: said(helloSince), certSince: callsSaid(back) }) };
+  }
   /* A handover's grant must be of the team's licence where the team holds one: a personal trial's, another seat-counted licence's, or one
      naming none is refused bad-grant with the store unchanged. A team that never held a licence takes any, as before. */
   async function handoverLicenceScene() {
@@ -1561,6 +1583,7 @@ async function main() {
       leadKept: stillLead.pub === w.lead.pub, reseatedHands: said(reseated), heirSession: said(heirSession), deskAfter: said(deskAfter) }) };
   }
   await leg("s31a", freedLeadEntraScene, "an Entra team's lead key its grant names as freed: devices, invites, door and lead are each refused seat-lapsed with the store unchanged, bare, on a certificate issued before the freeing, or on another key's issued since; on one for its key issued since all four are taken, as a lead not freed takes them");
+  await leg("s31b", freedLeadOrdinaryScene, "an ordinary team's lead key its grant's top-level freed list names: its hello is refused seat-lapsed with none, an earlier certificate or another licence's, and its four calls are refused with the store unchanged; on a certificate of the team's licence issued since its hello opens and the four calls are taken");
   await leg("s31c", handoverLicenceScene, "a handover to a key whose grant is a personal trial's, another seat-counted licence's or names no licence is refused bad-grant on a team holding a licence, the store unchanged; one of the team's own licence is taken, and a team never licensed takes any");
   await leg("s31d", onlyLeadFreedScene, "a team whose only lead is freed: its desk opens; a newer grant of the same licence for another key is refused bad-grant at the grant route and not-enrolled at a create; the freed key's handover is refused seat-lapsed and the lead kept; once that key carries a certificate issued since the freeing, its handover to the new lead on the new lead's grant is taken and the new lead opens");
   /* No folder arm: a working team's lead writing its team file with a channel keeps no team file or move row, and a
@@ -1904,6 +1927,7 @@ async function main() {
     ["lead-freed-cert", "s31a", freedLeadEntraScene, "another key's certificate issued since the freeing clears a freed lead"],
     ["lead-move-freed", "s31d", onlyLeadFreedScene, "a freed only lead hands the team to the new lead without a seat"],
     ["lead-grant-licence", "s31c", handoverLicenceScene, "a handover moves a licensed team onto another licence's grant"],
+    ["lead-freed-hello", "s31b", freedLeadOrdinaryScene, "a freed lead's hello on an ordinary team asks no certificate"],
   ];
   for (const [tag, id, scene, what] of PLANTS) {
     const line = "p " + id + (typeof tag === "object" ? " planting " + tag.name + " in a copy" : " lifting plant:" + tag) + " turns " + id + " red (" + what + "), and the product file is never written";
