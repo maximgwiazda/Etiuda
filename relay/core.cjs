@@ -992,7 +992,9 @@ function createCore(deps) {
      list names has one act left, a handover (/lead) to another key holding a current certificate of the team's own licence that no freed
      name holds back (heirHolds); never devices, invites, door, a grant or a create, and once handed over its key leads nothing. Until the
      freeing reaches the relay, the departing lead keeps its calls while its certificate runs (7 days on a licence that follows Entra, 30 on
-     another), may hand the team to a seated colleague then or after it has run out, and keeps the allowances below. */
+     another), may hand the team to a seated colleague then or after it has run out, and keeps the allowances below. One of those widens
+     what an unreported freed lead keeps: a lead freed shortly before its paid end, holding a last certificate that runs to that end, keeps
+     adding desks and invitations and opening the door for the 30 working days past it, where before that allowance it stopped there. */
   /* THE LEAD'S CERTIFICATE. On a team that holds a licence, each signed call that changes the team (devices, invites, door, a handover)
      carries `seat`, a current certificate for the lead's key of that licence, so a lead's control ends with its seat. Any certificate of
      the licence counts, a desk seat's as well as a lead seat's, since certificates carry no seat kind; a desk-only one is refused on its
@@ -1024,11 +1026,12 @@ function createCore(deps) {
     told = takeAway === true ? null : lapseGate(true); /* plant:lead-seat-told */
     return told || no("seat-lapsed");
   }
-  /* Whether `seat` is a current certificate of the team's licence for `toPub`, the key a handover moves the lead to, that no freed name
-     holds back: the one condition on which a lead may hand its team over without a current certificate of its own. */
+  /* Whether `seat` is a current certificate of the team's licence for `toPub`, the key a handover moves the lead to, another than the
+     lead's own, that no freed name holds back: the one condition on which a lead may hand its team over without a current certificate
+     of its own. */
   function heirHolds(seat, toPub) {
-    const lic = teamLicence();
-    if (lic === null || !is(HEX64, toPub) || certWhy(seat, toPub, [lic], clock(), roots, revokedNow(), false) !== null) return false;
+    const lic = teamLicence(), team = store.get("team");
+    if ((team && toPub === team.lead.pub) || lic === null || !is(HEX64, toPub) || certWhy(seat, toPub, [lic], clock(), roots, revokedNow(), false) !== null) return false;
     let free = true;
     free = !freedBefore(seat, toPub); /* plant:heir-not-freed */
     return free;
