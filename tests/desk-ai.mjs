@@ -17,7 +17,7 @@
  * not a number the prose cites first (da15); the query and the items are quoted data in every adapter's prompt (da16); with
  * no built-in candidate the page still builds a shortlist and the organisation's order stands (da17, da18); and that order
  * repaints the picker's strip alone, so the row under the pointer keeps its mark (da19). While the service is slow it is asked
- * once a minute at most (da20), and the picker's note names the cap the shell sends (da21). The second kind of request, a
+ * once a minute at most (da20), and the note on the selected text, on the AI model row, names the cap the shell sends (da21). The second kind of request, a
  * reword at a press (dw1 to dw7): nothing offered or sent without a configuration or with the person's choice off, exactly
  * the instruction, the model's name and the words sent, the host shown the host called, nothing at an opening, the answer
  * cleaned and bounded, three failures pausing, a press under stale policy facts waiting, and nothing of it kept on disk (dw8). Each guard
@@ -1027,14 +1027,22 @@ await block(async () => {
   const lifted = await throttleLeg(aiFrom(edited(AI_SRC, "const throttled = () => slowFor(times) && now() - lastSent < SLOW_ASK_MS;", "const throttled = () => false;")));
   check(lifted.within > 0, "da20p with the hold lifted, every query is sent while slow and the leg above fails: " + JSON.stringify(lifted));
 });
-/* da21: the picker's note names the cap the shell sends, MESSAGE_MAX_CHARS, in both languages. */
+/* da21: the note on the text selected for Quick replies, on the AI section's model row (setSuggestNote), names the cap the
+   shell sends, MESSAGE_MAX_CHARS, in both languages: the sentence suggestNoteText gives while the organisation's model ranks,
+   and its Polish in the string table. */
 await block(async () => {
   const { MESSAGE_MAX_CHARS } = await import(pathToFileURL(path.join(ROOT, "src", "modules", "clip-suggest.js")).href);
+  const setSrc = fs.readFileSync(path.join(ROOT, "src", "modules", "settings.js"), "utf8");
+  const body = name => (new RegExp("function " + name + "\\([^)]*\\)\\{[\\s\\S]*?\\n\\}").exec(setSrc) || [""])[0];
+  const key = (/t\("((?:[^"\\]|\\.)*\{HOST\}(?:[^"\\]|\\.)*)"\)/.exec(body("suggestNoteText")) || [])[1] || "";
   const lang = fs.readFileSync(path.join(ROOT, "src", "modules", "ui-lang.js"), "utf8");
-  const line = lang.split("\n").find(l => l.indexOf("While the organisation's model is on, the selected text") > -1) || "";
+  const row = key ? lang.split("\n").map(l => /^\s*"((?:[^"\\]|\\.)*)":"((?:[^"\\]|\\.)*)",?/.exec(l)).find(m => m && JSON.parse('"' + m[1] + '"') === key) : null;
+  const plLine = row ? JSON.parse('"' + row[2] + '"') : "";
   const en = MESSAGE_MAX_CHARS.toLocaleString("en-GB"), pl = String(MESSAGE_MAX_CHARS);
-  check(line.indexOf("at most its first " + en + " characters") > -1 && line.indexOf("najwyżej " + pl + " pierwszych znaków") > -1,
-    "da21 the picker's note names the cap the shell sends, " + MESSAGE_MAX_CHARS + " characters, in English and Polish: " + (line ? "found" : "no line"));
+  check(body("orgModelRows").indexOf('id="setSuggestNote"') > -1 && key.indexOf("first " + en + " characters") > -1
+    && plLine.indexOf("pierwsze " + pl + " znaków") > -1,
+    "da21 the note on the selected text, on the AI model row, names the cap the shell sends, " + MESSAGE_MAX_CHARS + " characters, in English and Polish: "
+    + (key ? (plLine ? "found" : "no Polish") : "no line"));
 });
 
 /* da22 (review finding 2): a rejected policy AiEndpoint withholds the policy key and sends nothing, never falling back to the
