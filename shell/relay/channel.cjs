@@ -111,13 +111,13 @@ const DOOR_SEAL_INFO = "etiuda-relay-door-seal";
 const DOOR_HELLO_LABEL = "etiuda-relay-door-hello";
 /* A team's lead key shown in two hands: what the desk says once for each fork it sees, the copywriter's words. */
 const FORK_SAID = {
-  later: "Someone has used this team's old team leader's key to hand the team to another key as well, so that key is evidently in someone else's hands. This desk stays with the key it already follows, and the catalogs on it stay as they are. Tell the team leader about it.",
-  two: "This team leader's key was handed to two different new keys at once, so this desk follows neither. The catalogs on it stay as they are. Tell the team leader about it.",
+  later: "Updates for this team are paused because its signature cannot be trusted. Notify the team leader.",
+  two: "Updates for this team are paused. Notify the team leader.",
 };
 const FORKS_MAX = 64, FORKS_TO_MAX = 16;
 /* A desk left behind by a handover to a key with a box of its own and the key change after it: what it says once, the
    copywriter's words. */
-const STRANDED_SAID = "While this desk was switched off, the team moved to a new key and its keys were secured anew, so this desk cannot open what comes next. It sends nothing new to the team, and everything on this computer stays as it is. To join, a new invitation from the team leader is needed.";
+const STRANDED_SAID = "While this desk was switched off, the team moved to a new key and its keys were secured anew, so this desk cannot open what comes next. A new invitation from the team leader is required to rejoin.";
 /* The most keys a batch's invitation places are tried under for a desk's own copy (copiesByWriter). */
 const COPY_WRITERS_MAX = 8;
 /* The page shows this while a relay request waits. After the one upload the channel says the same line, once, where an

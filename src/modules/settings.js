@@ -187,8 +187,8 @@ function teamHeadNote(h){
    have an edition newer than this desk has loaded. It never disables a control. A listed catalog with no edition yet says that this desk waits for the lead's first edition. */
 function teamOtherLeadNote(){
   const v=signinNow(), c=v && v.managed ? v.managed.contact : "";
-  return c ? t("The organisation's IT names another team leader for this computer, so nothing this team leader signs is used here. To ask about it: {CONTACT}.").split("{CONTACT}").join(c)
-    : t("The organisation's IT names another team leader for this computer, so nothing this team leader signs is used here. The organisation's IT department can say which team this computer belongs to.");
+  return c ? t("Your organisation has assigned this computer to a different team leader. Contact: {CONTACT}.").split("{CONTACT}").join(c)
+    : t("Your organisation has assigned this computer to a different team leader. Contact your IT department.");
 }
 function teamRowHtml(l,status,bar){
   const notes=[l.removed?t("This team no longer includes this desk."):status,
@@ -314,7 +314,6 @@ function accountCardHtml(v, you){
     else if(v.ask) h+=say(signinSay("ask", v))+signinProvidersHtml(v.offered, true);
     else if(told && told.kind!=="pressed") h+=say(told.say)+(told.providers ? signinProvidersHtml(v.offered, true) : "");
     if(you) h+='<div class="sgn-you">'+you+'</div>';
-    if(!keeps) h+='<p class="sgn-ft">'+esc(t("Signing out leaves catalogs and personal cards on this computer."))+'</p>';
     return h+'</div>';
   }
   let h='<div class="sgn-top col">';

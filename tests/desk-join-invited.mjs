@@ -320,7 +320,7 @@ CASES.pageInvited = (pg) => {
 /* dji3/dji5, the page's press: Join hands the shell the invitation's place and nothing else; a refusal is said in one line where it was
    pressed, and the next act clears it. */
 CASES.pagePress = async (pg) => {
-  const P = pg || PG, asked = [], line = "The invitation could not be taken, so nothing has changed. The team leader can send a new one.";
+  const P = pg || PG, asked = [], line = "This invitation could not be accepted. Ask the team leader for a new one.";
   let answer = { refused: "join" };
   const v = Object.assign({}, VIEWS.noteam, { invited: PAGE_INVITED });
   hostOn(v, { signinJoin: n => { asked.push(n); return Promise.resolve(answer); } });

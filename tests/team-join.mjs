@@ -1954,8 +1954,8 @@ try {
   const STAYS_PL = "Prośba została wycofana: lider zespołu już jej nie widzi. Stanowisko zachowuje to, co dało mu zaproszenie, więc przycisk Poproś ponownie wyśle ją jeszcze raz bez nowego odnośnika.";
   const LEFT_EN = "This desk has left the team and keeps nothing the invitation gave it. Its request is withdrawn, and the team leader no longer sees it. To join, a new invitation from the team leader is needed.";
   const LEFT_PL = "To stanowisko opuściło zespół i nie ma już niczego, co dało mu zaproszenie. Prośba została wycofana i lider zespołu już jej nie widzi. Aby dołączyć, potrzebne jest nowe zaproszenie od lidera zespołu.";
-  const HUSH_EN = "The relay says this desk is no longer on the team, so nothing new reaches it. The catalogs on it stay as they are. Once the team leader admits this desk again, the catalog opens here by itself.";
-  const HUSH_PL = "Według przekaźnika to stanowisko nie należy już do zespołu, więc nic nowego do niego nie dociera. Katalogi na nim zostają bez zmian. Gdy lider zespołu ponownie przyjmie to stanowisko, katalog otworzy się tutaj sam.";
+  const HUSH_EN = "This desk is no longer a member of the team. Ask the team leader to admit it again.";
+  const HUSH_PL = "To stanowisko nie należy już do zespołu. Należy poprosić lidera zespołu o ponowne przyjęcie.";
   const ROSTER_EN = "Once the team leader admits this desk again, the catalog opens here by itself.";
   const sealText = s => Buffer.from(Buffer.from(String(s), "utf8").map(b => b ^ 0x5a)).toString("base64");
   const seal32 = crypto.randomBytes(32).toString("base64");
@@ -2140,7 +2140,7 @@ try {
     teamShown: { [relayTeam]: { lead: "Lamp lead", folder: hushYard } },
     teamRelayGone: { [relayTeam]: true } }, undefined, { relay: false });
   const hushHtml = await bothLang(hushDesk);
-  const hushSaid = cardSaid(hushHtml, HUSH_EN, HUSH_PL) && hushHtml.en.indexOf("The relay says this desk is no longer on the team") >= 0;
+  const hushSaid = cardSaid(hushHtml, HUSH_EN, HUSH_PL) && hushHtml.en.indexOf("This desk is no longer a member of the team") >= 0;
   const rosterOnly = hushHtml.en.indexOf(escPage(HUSH_EN)) >= 0;
   if (langWas == null) ST.lsDel("eUiLang"); else ST.lsSet("eUiLang", langWas);
   check(hushSaid && rosterOnly,
@@ -2166,7 +2166,7 @@ try {
         await new Promise(r => setTimeout(r, 30));
         ST.lsSet("eUiLang", "en");
         const html = planted.teamJoinEmptyHtml();
-        turned = html.indexOf("The relay says this desk is no longer on the team") < 0 && html.indexOf(escPage(ROSTER_EN)) >= 0;
+        turned = html.indexOf("This desk is no longer a member of the team") < 0 && html.indexOf(escPage(ROSTER_EN)) >= 0;
         detail = turned ? "the roster sentence, not the hush sentence" : JSON.stringify(html.replace(/<svg[\s\S]*?<\/svg>/g, "").slice(0, 180));
       }
       const same = fs.readFileSync(joinPath).equals(before);

@@ -294,10 +294,10 @@ function forkKept(v){
   return o;
 }
 function forkWords(kind){
-  if(kind==="two") return {title:t("This team leader's key was handed to two different new keys at once, so this desk follows neither."),
-    body:t("The catalogs on it stay as they are. Tell the team leader about it.")};
-  return {title:t("Someone has used this team's old team leader's key to hand the team to another key as well, so that key is evidently in someone else's hands."),
-    body:t("This desk stays with the key it already follows, and the catalogs on it stay as they are. Tell the team leader about it.")};
+  if(kind==="two") return {title:t("Updates for this team are paused. Notify the team leader."),
+    body:t("Notify the team leader.")};
+  return {title:t("Updates for this team are paused because its signature cannot be trusted. Notify the team leader."),
+    body:t("Notify the team leader.")};
 }
 let forkUp="";
 const forkDismissed=new Set();
@@ -336,7 +336,7 @@ function syncStrandedNotice(){
   strandedUp=want;
   if(!l) return;
   eNotice("eTeamStranded", t("While this desk was switched off, the team moved to a new key and its keys were secured anew, so this desk cannot open what comes next."),
-    t("It sends nothing new to the team, and everything on this computer stays as it is. To join, a new invitation from the team leader is needed."), ()=>{
+    t("A new invitation from the team leader is required to rejoin."), ()=>{
       strandedDismissed.add(want);
       if(strandedUp===want) strandedUp="";
       joinAsk("stranded-seen", want);
@@ -357,7 +357,7 @@ function syncRelayRemoved(){
   if(!l) return;
   eNotice("eTeamRemoved", t("This team no longer includes this desk."),
     /* Claudette's words, 2026-10-27 01:23. */
-    t("The catalogs on this desk stay as they are. A new invitation from the team leader admits it again."), ()=>{
+    t("A new invitation from the team leader is required to rejoin."), ()=>{
       relayGoneDismissed.add(want);
       if(relayGoneUp===want) relayGoneUp="";
     });
@@ -603,7 +603,7 @@ function joinInviteParts(){
       :joinWhy==="on-team"?t("This desk is on another team, and keeps to one team at a time. The invitation was not used, and nothing changed.")
       :joinWhy==="leaving"?t("This desk's request to its current team is still being taken back at the relay. Once it is, open this invitation again.")
       :joinWhy==="asking"?t("This desk is still asking to join {LEAD}'s team. Cancel that request in Settings, then open this invitation again.").split("{LEAD}").join(joinWhyLead||t("the team leader"))
-      :joinWhy==="waiting"?t("This invitation waits until Etiuda can read what the organisation's IT set for this computer. Nothing is lost: it can be used again then.")
+      :joinWhy==="waiting"?t("Invitation pending until organisation settings are loaded.")
       :t("This invitation cannot be read, so nothing was changed."),
     body:"", acts:[["back",t("Cancel")]]};
   return null;
@@ -709,7 +709,7 @@ function joinParts(){
     hushLine=gone.relayRemoved===true; /* plant:h35-hush-card */
     /* Claudette's words, 2026-10-27. */
     if(hushLine) return {title:title,
-      line:t("The relay says this desk is no longer on the team, so nothing new reaches it. The catalogs on it stay as they are. Once the team leader admits this desk again, the catalog opens here by itself."),
+      line:t("This desk is no longer a member of the team. Ask the team leader to admit it again."),
       body:"", acts:acts};
     return {title:title, line:t("Once the team leader admits this desk again, the catalog opens here by itself."), body:"", acts:acts};
   }

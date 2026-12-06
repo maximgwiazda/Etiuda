@@ -13611,7 +13611,7 @@ if (partOn("p938")) {
 
     const ls = laterScene(C);
     check(ls.toK2.ok === true && ls.first.ok === false && ls.first.reason === "bad-signature" && ls.prog.pinned().lead.keyId === ls.k2.keyId
-      && ls.again.reason === "bad-signature" && ls.saidFirst === 1 && ls.said.length === 1 && /someone else's hands/.test(ls.said[0]) && ls.tolds.length === 1
+      && ls.again.reason === "bad-signature" && ls.saidFirst === 1 && ls.said.length === 1 && ls.said[0] === C.FORK_SAID.later && ls.tolds.length === 1
       && !!ls.prog.fork() && ls.prog.fork().kind === "later" && ls.prog.fork().from === ls.k1.keyId && sameIds(ls.prog.fork(), [ls.k3.keyId])
       && ls.reopened.reason === "bad-signature" && ls.said.length === 1 && ls.tolds.length === 1,
       "938m a desk that followed K1 to K2 and later sees a genuine K1 to K3 file stays on K2 and says the fork once, not at every look, a restart included: followed "
@@ -13621,7 +13621,7 @@ if (partOn("p938")) {
       const ts = twoScene(C);
       check(ts.look.ok === false && ts.look.reason === "fork" && ts.prog.pinned().lead.keyId === ts.k1.keyId && ts.prog.readMirror(C.TEAM_NAME) === ts.mirrorBefore
         && ts.again.reason === "fork" && ts.reopened.reason === "fork" && ts.prog.pinned().lead.keyId === ts.k1.keyId
-        && ts.saidFirst === 1 && ts.said.length === 1 && /two different new keys/.test(ts.said[0]) && ts.tolds.length === 1
+        && ts.saidFirst === 1 && ts.said.length === 1 && ts.said[0] === C.FORK_SAID.two && ts.tolds.length === 1
         && !!ts.prog.fork() && ts.prog.fork().kind === "two" && ts.prog.fork().from === ts.k1.keyId && sameIds(ts.prog.fork(), [ts.k2.keyId, ts.k3.keyId]),
         "938n a desk pinned to K1 that sees K1 handed to K2 and to K3 in one look follows neither, keeps its pin and the file it has, and says so once: "
         + ts.look.reason + ", pinned K1 " + (ts.prog.pinned().lead.keyId === ts.k1.keyId) + ", mirror kept " + (ts.prog.readMirror(C.TEAM_NAME) === ts.mirrorBefore) + ", said " + ts.said.length);
@@ -13657,7 +13657,7 @@ if (partOn("p938")) {
     try {
       const of2 = [oneFileTwo(C, false), oneFileTwo(C, true)];
       check(of2.every(d => d.r.ok === false && d.r.reason === "fork" && d.prog.pinned().lead.keyId === d.k1.keyId && d.said.length === 1
-          && /two different new keys/.test(d.said[0]) && d.tolds.length === 1 && !!d.prog.fork() && d.prog.fork().kind === "two"),
+          && d.said[0] === C.FORK_SAID.two && d.tolds.length === 1 && !!d.prog.fork() && d.prog.fork().kind === "two"),
         "938u a desk pinned to K1 given one team file whose handovers hand K1 to K2 and to K3 follows neither, in either order of the steps, and says so once: "
         + of2.map(d => d.r.reason + ", pinned K1 " + (d.prog.pinned().lead.keyId === d.k1.keyId) + ", said " + d.said.length).join("; "));
     } catch (e) {
