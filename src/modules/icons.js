@@ -283,8 +283,8 @@ const ICON_SHIELD_NONE=_svg("ic",catIconInner("shield").replace("/>",' stroke-da
 const ICON_SHIELD_CHANGED=_svg("ic",catIconInner("shield")+'<path d="M8 8l4 4M12 8l-4 4"/>');
 // The team leader in the signature's bubble: the family's person.
 const ICON_PERSON=_svg("ic",catIconInner("person"));
-// The team's news and the team's hand in a catalog: the category family's people.
-const ICON_TEAM=_svg("ic",catIconInner("people"));
+// The team's news, the team's hand in a catalog and Join your team: Settings' people, on the 24 grid.
+const ICON_TEAM='<svg class="ic ic-24" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="9" cy="9" r="3.2"/><circle class="tt-a" stroke-width="2.1" cx="17" cy="10" r="2.6"/><path d="M3.5 19.5c.6-3.3 2.8-5 5.5-5s4.9 1.7 5.5 5"/><path class="tt-a" stroke-width="2.1" d="M16 14.8c2.6 0 4.4 1.5 5 4.7"/></svg>';
 // A catalog file where the Library holds none yet: the category family's document, its lines in the accent.
 const ICON_DOC=_svg("ic",'<path d="M6.48 3.35H11.56L15.08 6.87V15.86A0.78 0.78 0 0 1 14.3 16.65H6.48A0.78 0.78 0 0 1 5.7 15.86V4.14A0.78 0.78 0 0 1 6.48 3.35Z" transform="translate(-0.39 0)"/><path d="M11.56 3.35V6.87H15.08" transform="translate(-0.39 0)"/><path class="tt-a" stroke-width="1.92" d="M8 10.2h4.6M8 13.1h3" transform="translate(-0.39 0)"/>');
 /* A card that commits the firm wears the firm's rubber stamp, 24-grid; its pad is filled. */

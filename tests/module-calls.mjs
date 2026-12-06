@@ -1313,6 +1313,11 @@ const CARD_B = {
       if (!/\.tt-a\{color:var\(--accent\)\}/.test(TPL) || !/\.tt-g\{color:var\(--fav\)\}/.test(TPL)) bad.push("the tone classes' colours");
       return bad.length ? "not as the parts file draws them: " + bad.join(", ") : true;
     });
+  /* The heading once asked the category glyphs for a key they do not hold and drew an empty svg. */
+  check("icons.js", "Join your team's glyph draws something, and it is the parts file's people on the 24 grid",
+    () => !/<(path|circle|rect)\b/.test(inner(I.ICON_TEAM)) ? "ICON_TEAM draws nothing"
+      : inner(I.ICON_TEAM) !== want("icon:team") ? "ICON_TEAM is not the parts file's people"
+      : I.ICON_TEAM.includes('viewBox="0 0 24 24"') ? true : "ICON_TEAM is not on the 24 grid");
 }
 
 /* ------------------------------------------------------------------ catalog-v2.js
