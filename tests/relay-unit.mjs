@@ -20,7 +20,7 @@ const require = createRequire(import.meta.url);
 /* Where the plants make their copies of relay files (see "the plants" in main): outside the repository, so no product file is ever written. */
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "relay-unit-plants-"));
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 673; /* the withdrawn burst: + 1 (a4g7); fold 128: 648 + 3 (relay admission) + 2 (the join link key) + 3 (door person challenge cap) + 3 (the door request id); + 6 (door slots: unsent, one person, one address, an office, a late burst, the lead told) + 7 plants */
+const EXPECTED = 672; /* a4g2's plant retired, its hold now two lines deep (doorLive and doorHeld): - 1; the withdrawn burst: + 1 (a4g7); fold 128: 648 + 3 (relay admission) + 2 (the join link key) + 3 (door person challenge cap) + 3 (the door request id); + 6 (door slots: unsent, one person, one address, an office, a late burst, the lead told) + 7 plants */
 
 /* The sha256 of every file under relay/ and shell/relay/, by path: the plants edit copies, so the run ends with these as it began. */
 function productShas() {
@@ -8000,7 +8000,6 @@ async function main() {
       ["door-id-served", async () => !(await doorIdScene()).ok, "a4z (the lead is served no door request's id)"],
       ["door-withdraw-box", async () => !(await withdrawSeenScene()).ok, "a4r (a lead holding a door request cannot open its deletion)"],
       ["door-unsent-live", async () => !(await unsentCostScene()).ok, "a4t (a request never sent up holds its person for the keep)"],
-      ["door-unsent-live", async () => !(await unsentSlotsScene()).ok, "a4g2 (knocks never sent up hold the door's slots for the keep)"],
       ["door-late-upload", async () => !(await personKeysScene()).ok, "a4g3 (one person gathers slots by sending late requests up)"],
       ["door-address", async () => !(await addressScene()).ok, "a4g4 (one address fills the door)"],
       ["door-address-unsent", async () => !(await officeScene()).ok, "a4g5 (an office behind one address cannot all wait)"],

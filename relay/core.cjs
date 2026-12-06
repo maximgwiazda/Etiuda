@@ -71,6 +71,11 @@ const DOOR_PER_PERSON = 3;
 const DOOR_PER_ADDRESS = 8;
 const DOOR_RATE_MAX = 16;
 const DOOR_RATE_MS = 60 * 60 * 1000;
+/* How long a door request never sent up holds its team's slots (DOOR_LIVE_MAX and the unsent DOOR_RATE_MAX); its person's and its
+   address's it holds for DOOR_RATE_MS. A desk sends its request in the channel cycle of its knock, and one whose upload fails asks again
+   on its backoff (2 s doubling to 60 s), so five minutes, a challenge's own life, covers a few retries; holding the door shut then takes
+   DOOR_RATE_MAX fresh knocks every five minutes, more than a person's three and an address's eight an hour give. */
+const DOOR_UNSENT_MS = 5 * 60 * 1000;
 const DOOR_TRY_SHARE = 32;
 const CERT_SPAN_MS = 30 * 24 * 60 * 60 * 1000;
 /* THE SEATS OF A TEAM WHOSE LICENCE FOLLOWS ENTRA (decision 49, option (b); the window is the certificate's span, which the licence
@@ -1976,8 +1981,8 @@ function createCore(deps) {
   }
   /* A door request still held against the door's caps: inside its keep, its key neither enrolled nor removed, and not withdrawn by its
      desk, whose knock counted against the hourly rate alone; its row and the deletion's record stay for their keep, outside the caps.
-     One never sent up holds its slot for the door's rate window from its knock, the window the hourly rate counts knocks over, so
-     requests the lead is not served hold at most DOOR_RATE_MAX of DOOR_LIVE_MAX at once. */
+     One never sent up is held against its person and its address for the door's rate window from its knock, the window the hourly rate
+     counts knocks over, and against its team for DOOR_UNSENT_MS alone (doorHeld). */
   function doorLive(v, now) {
     if (!!v && v.withdrawn === true) return false; /* plant:door-withdrawn-live */
     let unsentPast = false;
@@ -1985,6 +1990,13 @@ function createCore(deps) {
     if (unsentPast) return false;
     return !!v && v.door === true && Number.isSafeInteger(v.spentAt) && now - v.spentAt <= KEEP_MS
       && !store.get("dev:" + v.key) && !store.get("gone:" + v.key);
+  }
+  /* A door request holding a slot of its team's: live, and sent up or knocked inside DOOR_UNSENT_MS. */
+  function doorHeld(v, now) {
+    if (!doorLive(v, now)) return false;
+    let brief = true;
+    brief = !(v.uploaded !== true && now - v.spentAt >= DOOR_UNSENT_MS); /* plant:door-unsent-brief */
+    return brief;
   }
   /* The door's knocks inside the hourly rate's window. */
   function doorStamps(now) {
@@ -1998,9 +2010,10 @@ function createCore(deps) {
     let live = 0, own = 0, near = 0, unsent = 0;
     for (const [k, v] of store.list("inv:")) {
       if (k === "inv:" + besides || !doorLive(v, now)) continue;
-      live++;
       if (v.person === mark) own++; /* plant:door-own */
       if (addr && v.addr === addr && v.uploaded !== true) near++; /* plant:door-address-unsent */
+      if (!doorHeld(v, now)) continue;
+      live++;
       if (v.uploaded !== true) unsent++;
     }
     for (const [, v] of store.list("dd:")) if (doorDropLive(v, now) && v.person === mark) own++; /* plant:door-drop-person */
@@ -2418,11 +2431,11 @@ function createCore(deps) {
     if (inv.uploaded) return no("token-spent"); /* plant:invite-once */
     if (inv.spentAt === undefined) return no("token-spent"); /* plant:invite-pruned */
     if (clock() - inv.spentAt > KEEP_MS) return no("token-spent"); /* plant:invite-keep */
-    /* A door request not sent up inside its window, or withdrawn, has held no slot since (doorLive); sent up now it takes one again
+    /* A door request not sent up inside DOOR_UNSENT_MS, or withdrawn, has held no team slot since (doorHeld); sent up now it takes one again
        only where a new knock by its person would, so one person cannot gather slots by knocking hour after hour, and only where the
        door's hourly rate has room, counted as a knock, so unsent or withdrawn requests cannot be kept and sent in a burst. Sent, it is
        not counted by address. */
-    const lateRow = inv.door === true && !doorLive(inv, clock());
+    const lateRow = inv.door === true && !doorHeld(inv, clock());
     let late = null;
     late = lateRow ? doorFull(clock(), inv.person, null, s.inv) : null; /* plant:door-late-upload */
     if (late) return no("door-full");
@@ -2878,7 +2891,7 @@ module.exports = {
   ADDRESSED_MAX, ADDRESSED_BYTES, CHALLENGE_MS, CHALLENGE_SHARE, SESSION_MS, CALL_SKEW_MS, DELEGATION_MAX_MS, KEEP_MS, REMOVED_KEEP_MS, GONE_KEEP_MS, SWEPT_KEEP_MS, TOKEN_TRIES, INVITES_MAX, INVITE_UPLOAD_MAX, BLOB_MIN, BLOBS_MAX,
   SESSIONS_MAX, SESSION_SHARE, KEYS_MAX, SINCE_MAX, SINCE_ROWS_MAX, ROOT_PUB, GRANT_MAX_MS, WORK_AFTER_MS, READ_AFTER_MS, TRIAL_KEEP_MS, STORE_KEEP_PAID_MS, STORE_KEEP_TRIAL_MS, lapseOf, keptGrant, canon, createBytes, create2Bytes, devicesBytes, invitesBytes, helloBytes,
   LEAD_PREFIX, leadBytes, judgeLead,
-  DOOR_REFS_MAX, DOOR_CERT_MAX, DOOR_LIVE_MAX, DOOR_PER_PERSON, DOOR_PER_ADDRESS, DOOR_RATE_MAX, DOOR_RATE_MS, DOOR_TRY_SHARE, CERT_SPAN_MS, SEAT_MARGIN_MS, POOLED_GRACE_MS, SEAT_QUIET_MS, FREED_MAX,
+  DOOR_REFS_MAX, DOOR_CERT_MAX, DOOR_LIVE_MAX, DOOR_PER_PERSON, DOOR_PER_ADDRESS, DOOR_RATE_MAX, DOOR_RATE_MS, DOOR_UNSENT_MS, DOOR_TRY_SHARE, CERT_SPAN_MS, SEAT_MARGIN_MS, POOLED_GRACE_MS, SEAT_QUIET_MS, FREED_MAX,
   doorBytes, doorHelloBytes, certBytes, certWhy, storeDevicesBytes, enrolBytes, leaveBytes, STORE_DEVICES_MAX,
   STORE_GRANT_KIND, STORE_CERT_KIND, STORE_CERT_SPAN_MS, NOTICE_KIND, storeCertBytes, storeCertWhy, noticeBytes, noticeWhy,
   grantBytes, delegationBytes, revocationBytes, revokedKeysOf, acceptRevocations, grantWhy, grantOk, judgeCreate, isFresh, keyMatches, deskKeyMatches, deskIdOf, migrateDeskIds, MIGRATED, leadKeyMatches, parseMeta,
