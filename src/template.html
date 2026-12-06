@@ -3080,6 +3080,8 @@ body:has(.modal.ed-rest:not([hidden])) header:has(.menu:not([hidden]):not(.e-war
   :root:not([data-theme=light]) .sx:not(.lm) .sx-lookrows .sx-card,
   :root:not([data-theme=light]) .sx:not(.lm) .sx-tiles .sx-card:has(>.sc-list:not(.sc-groups)),
   :root:not([data-theme=light]) .sx:not(.lm) .sx-tiles .sx-card.sc-card,
+  :root:not([data-theme=light]) .sx.lm-lib.is-all details[data-mg="catmac"]>.manage-secbody,
+  :root:not([data-theme=light]) .sx.lm-lib.is-all details[data-mg="intents"]>.manage-secbody,
   :root:not([data-theme=light]) .sx.lm-lib .ec-pn{
     border-color:transparent;
     background-image:var(--rim),linear-gradient(var(--line),var(--line)),linear-gradient(transparent,transparent);
@@ -3111,6 +3113,8 @@ body:has(.modal.ed-rest:not([hidden])) header:has(.menu:not([hidden]):not(.e-war
 :root[data-theme=light] .sx:not(.lm) .sx-lookrows .sx-card,
 :root[data-theme=light] .sx:not(.lm) .sx-tiles .sx-card:has(>.sc-list:not(.sc-groups)),
 :root[data-theme=light] .sx:not(.lm) .sx-tiles .sx-card.sc-card,
+:root[data-theme=light] .sx.lm-lib.is-all details[data-mg="catmac"]>.manage-secbody,
+:root[data-theme=light] .sx.lm-lib.is-all details[data-mg="intents"]>.manage-secbody,
 :root[data-theme=light] .sx.lm-lib .ec-pn{box-shadow:var(--card-shadow)}
 /* The only thing that scrolls, so the scrollbar sits beside the content and stops short of both
    pinned bars. min-height:0 is load-bearing: a flex item will not shrink below its content
@@ -3772,7 +3776,7 @@ details.acc[open]>summary .acc-tw{transform:rotate(90deg)}
    the faded colour and not an opacity, which would let the dots through the letters. */
 .sx-sec.team-off{opacity:var(--off);cursor:default}
 .sx-sec.team-off:hover,.sx-sec.team-off:focus-visible{background:transparent;outline:0}
-.sx-page h2.team-off,.sx:not(.lm) .sx-block.team-off>h3{color:color-mix(in srgb,var(--ink) 45%,var(--bg))}
+.sx-page h2.team-off,.sx:not(.lm) .sx-block.team-off>h3,.sx.lm-lib details.manage-sec.team-off>summary h3{color:color-mix(in srgb,var(--ink) 45%,var(--bg))}
 .sx-page .lede.team-off{color:color-mix(in srgb,var(--dim) 45%,var(--bg))}
 /* A Settings row with a switch: icon, label and control fade together, not the tile, which would let the dots through it. The stored value
    stays, but the thumb loses the accent, as a disabled danger button loses its red: a blue On that cannot act would read as live. */
@@ -4308,6 +4312,16 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 .sx.lm-lib details.manage-sec{margin:0;padding:0;border:0}
 .sx.lm-lib details.manage-sec>summary{display:none}
 .sx.lm-lib.is-find details.manage-sec>summary{display:flex}
+.sx.lm-lib.is-all details.manage-sec{margin:0 0 26px}
+.sx.lm-lib.is-all details.manage-sec:last-child{margin-bottom:0}
+.sx.lm-lib.is-all details.manage-sec>summary{display:flex;padding:0;margin:0 0 10px;width:fit-content}
+.sx.lm-lib.is-all details.manage-sec>summary .acc-tw{display:none}
+.sx.lm-lib.is-all details.manage-sec>summary h3{font:600 15px/1.3 var(--sans);letter-spacing:0;text-transform:none;color:var(--ink)}
+.sx.lm-lib.is-all details.manage-sec:not(.team-off)>summary:hover h3{color:var(--accent)}
+.sx.lm-lib.is-all details[data-mg="catmac"]>.manage-secbody,
+.sx.lm-lib.is-all details[data-mg="intents"]>.manage-secbody{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-sm)}
+.sx.lm-lib.is-all details[data-mg="catmac"]>.manage-secbody .cat-new,
+.sx.lm-lib.is-all details[data-mg="intents"]>.manage-secbody .cat-new{padding:0 12px 12px}
 .sx.lm-lib .mg-data-acts>.set-row:first-child{border-top:1px solid var(--line)}
 .sx.lm-lib .manage-secbody{padding-top:0}
 .sx.lm-lib .sx-page details.manage-sec .manage-secbody{display:block}
@@ -4562,6 +4576,7 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
   .ec-here .set-row>.set-ctl{grid-column:2;justify-content:flex-start}
 }
 /* Finding 3: ROLE suggestions width and layout (3B) */
+.sx.lm-lib.is-all .sx-card:has(details.manage-sec),
 .sx.lm-lib:not(.is-find) .sx-card:has(details[data-mg="who"]:not([hidden])),
 .sx.lm-lib:not(.is-find) .sx-card:has(details[data-mg="data"]:not([hidden])),
 .sx.lm-lib:not(.is-find) .sx-card:has(.lw-role){background:none;border:0;border-radius:0;overflow:visible;box-shadow:none}

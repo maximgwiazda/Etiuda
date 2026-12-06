@@ -1032,9 +1032,8 @@ function libraryRelayLead(){
   if(relay.length===1 && !normCatalogFolder(relay[0].folder)) return relay[0]
   return null
 }
-/* The page is the section left open. Catalog and data starts that way, and a section a person
-   opens stays the page, so a redraw does not jump back to another. */
-let libOn="data";
+/* The page starts on All sections (or whichever section a person opened), so a redraw stays put. */
+let libOn="all";
 let libQuery="";
 /* Built when asked, as Settings' sections are, so each name and lede is a literal t() call the
    strings legs count and the desk's language reaches. */
@@ -1045,6 +1044,7 @@ function libOffTitle(){ return ' title="'+esc(t("Needs a catalog"))+'"'; }
 const libSections=()=>{
   const noCat=!libHasCatalog();
   return [
+  {key:"all", icon:"all", name:t("All sections"), lede:t("Every section of the library, on one page.")},
   {key:"data", icon:"cards", name:t("Catalog & data"), lede:t("The catalog in use on this desk, and loading another catalog file.")},
   {key:"catmac", icon:"categories", name:t("Categories & cards"), lede:t("Each category with its cards, its place in the order, and whether it supports every intent."), off:noCat},
   {key:"intents", icon:"intents", name:t("Intents"), lede:t("Favourites first, hidden intents at the foot.")+" "+t("Beside each, the cards linked to it."), off:noCat},
@@ -1055,12 +1055,12 @@ function libFold(s){
   return foldAccents(s).trim();
 }
 function rememberedLib(){
-  if(!libHasCatalog()) return "data";
-  const order=["data","catmac","intents","who"];
+  if(!libHasCatalog()) return libOn==="all" ? "all" : "data";
+  const order=["all","data","catmac","intents","who"];
   const open=order.filter(k=>mgOpen.has(k));
   if(open.length===1) return open[0];
   if(open.indexOf(libOn)>=0) return libOn;
-  return open[0]||"data";
+  return open[0]||"all";
 }
 function libNavHtml(){
   const finding=!!libFold(libQuery);
@@ -1076,19 +1076,24 @@ function applyLibView(page){
   const buttons=page.querySelectorAll(".sx-sec[data-lm]");
   if(!buttons||!buttons.length) return;
   const q=libFold(libQuery);
-  if(page.classList){ if(q) page.classList.add("is-find"); else page.classList.remove("is-find"); }
+  const isAll=!q && libOn==="all";
+  if(page.classList){
+    if(q) page.classList.add("is-find"); else page.classList.remove("is-find");
+    if(isAll) page.classList.add("is-all"); else page.classList.remove("is-all");
+  }
   let countEl=null;
   let totalHits=0;
   page.querySelectorAll("details.manage-sec").forEach(d=>{
     const key=d.getAttribute("data-mg");
     if(!q){
-      const show=key===libOn;
+      const show=isAll || key===libOn;
+      const off=d.classList && d.classList.contains("team-off");
       if(show) d.removeAttribute("hidden"); else d.setAttribute("hidden","");
       /* The page's fold has no summary to open it by, and a hidden fold left open shuts it: the
          folds are an accordion, whose toggle runs after this paint. */
-      d.open=show; /* plant:library-page-open */
+      d.open=show && !off; /* plant:library-page-open */
       if(key===libOn){ const c=d.querySelector(".mg-count"); if(c) countEl=c; }
-      if(key==="catmac"){
+      if(show && !off && key==="catmac"){
         d.querySelectorAll(".mg-cat").forEach(cat=>{
           const k=cat.getAttribute("data-cat");
           const op=mgOpen.has("cat:"+k);
@@ -1098,9 +1103,9 @@ function applyLibView(page){
           if(body){ if(op) body.removeAttribute("hidden"); else body.setAttribute("hidden",""); }
           cat.querySelectorAll(".mg-card-row").forEach(r=>r.removeAttribute("hidden"));
         });
-      } else if(key==="intents"){
+      } else if(show && !off && key==="intents"){
         d.querySelectorAll(".manage-row[data-introw]").forEach(r=>r.removeAttribute("hidden"));
-      } else if(key==="who"){
+      } else if(show && !off && key==="who"){
         d.querySelectorAll(".lw-name[data-wrow]").forEach(r=>r.removeAttribute("hidden"));
       }
     } else {
@@ -1193,7 +1198,7 @@ function applyLibView(page){
 function markLibCut(page){
   const nav=page.querySelector(".sx-nav");
   if(nav) markCutText(nav);
-  if(libFold(libQuery)){
+  if(libFold(libQuery) || libOn==="all"){
     page.querySelectorAll("details.manage-sec").forEach(sec=>{ if(!sec.hasAttribute("hidden")) markCutText(sec); });
     return;
   }
@@ -1221,8 +1226,8 @@ function showLibSection(page){
   const at=page.querySelector("#libPage");
   if(at) at.scrollTop=0;
   markLibCut(page);
-  if(libOn==="intents") markChipOverflow();
-  if(libOn==="catmac") updateTreeHoverTitles(page);
+  if(libOn==="intents" || libOn==="all") markChipOverflow();
+  if(libOn==="catmac" || libOn==="all") updateTreeHoverTitles(page);
   return true;
 }
 function wireLibShell(page){
@@ -1268,7 +1273,7 @@ function wireLibShell(page){
   const at=page.querySelector("#libPage");
   if(at && typeof at.addEventListener==="function"){
     at.addEventListener("scroll", ()=>{
-      if(libView==="list" && (libOn==="intents" || libFold(libQuery))) markChipOverflow({ scroll: true });
+      if(libView==="list" && (libOn==="intents" || libOn==="all" || libFold(libQuery))) markChipOverflow({ scroll: true });
     }, { passive: true });
   }
 }
@@ -1870,8 +1875,19 @@ function wireLibrary(page){
   if(bring) bring.onclick=bringBackCleared;
   /* Remember which groups are open, so the re-render after every edit does not shut them.
      Written on toggle rather than read back later because openManage() replaces the nodes. */
-  wireFolds(page,"details[data-mg]","details.manage-sec",
+  wireFolds(page,"details[data-mg]",null,
     d=>{ const k=d.getAttribute("data-mg"); if(d.open) mgOpen.add(k); else mgOpen.delete(k); });
+  if(page && page.querySelectorAll) page.querySelectorAll("details.manage-sec > summary").forEach(sum=>{
+    sum.onclick=e=>{
+      if(libOn!=="all" || libFold(libQuery)) return;
+      e.preventDefault();
+      const d=sum.parentElement;
+      if(!d || (d.classList && d.classList.contains("team-off"))) return;
+      const k=d.getAttribute("data-mg");
+      const btn=k && page.querySelector('.sx-sec[data-lm="'+k+'"]');
+      if(btn) btn.click();
+    };
+  });
   /* Expand / collapse a category. Only this button toggles - clicking the name edits it, and
      the row itself is a drag handle, so there is no ambiguous "click anywhere" target. */
   page.querySelectorAll("[data-toggle]").forEach(btn=>{

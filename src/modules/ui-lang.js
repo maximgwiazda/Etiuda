@@ -1186,6 +1186,8 @@ UI_STRINGS.pl={
   "Search settings":"Szukaj w ustawieniach",
   "All settings":"Wszystkie ustawienia",
   "Every setting Etiuda has, on one page.":"Wszystkie ustawienia Etiudy na jednej stronie.",
+  "All sections":"Wszystkie sekcje",
+  "Every section of the library, on one page.":"Wszystkie sekcje biblioteki na jednej stronie.",
   "As the desk will look":"Tak będzie wyglądać stanowisko",
   "A drawing that follows these settings as they change.":"Rysunek zmienia się razem z tymi ustawieniami.",
   "Opens this section alone":"Otwiera tylko tę sekcję",

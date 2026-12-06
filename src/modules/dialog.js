@@ -93,7 +93,7 @@ function wireFolds(scope, sel, accSel, before, after){
     d.addEventListener("toggle",()=>{
       if(before) before(d);
       if(d._accordion) return;                 // shut by its sibling opening; that one animates
-      mgAccordion(d,accSel,scope);
+      if(accSel) mgAccordion(d,accSel,scope);
       animatePinnedHeight();
       if(after) after(d);
     });

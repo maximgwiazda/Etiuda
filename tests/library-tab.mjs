@@ -509,17 +509,20 @@ check("L6 its cross closes the tab and returns to the conversation in front befo
     || JSON.stringify({ screenOn: STAB.screenOn, screens: STAB.screens, hostHidden: host().hidden });
 });
 
-/* The section list is the page: four Library sections, one of them on screen, and a click swaps which. */
+/* The section list is the page: All sections plus four Library sections, and a section click shows that page. */
 check("L7 the Library lists its sections and shows one page, and a section click shows that page", () => {
   if (wired) return wired;
   if (STAB.screenOn !== "library") MG.openManage();
   const root = host().querySelector(".sx.lm-lib");
   if (!root) return "no library shell";
   const secs = [...host().querySelectorAll(".sx.lm-lib .sx-sec")];
-  if (secs.length !== 4) return "sections " + secs.length;
+  if (secs.length !== 5) return "sections " + secs.length;
+  const target = secs.find(b => b.getAttribute("data-lm") === "data");
+  if (!target) return "no data section";
+  target.click();
   const shown = [...host().querySelectorAll(".sx.lm-lib details.manage-sec")].filter(d => !d.hasAttribute("hidden"));
   if (shown.length !== 1) return "shown " + shown.length;
-  const other = secs.find(b => b.getAttribute("data-lm") !== shown[0].getAttribute("data-mg"));
+  const other = secs.find(b => b.getAttribute("data-lm") && b.getAttribute("data-lm") !== "all" && b.getAttribute("data-lm") !== shown[0].getAttribute("data-mg"));
   if (!other) return "no other section";
   other.click();
   const shown2 = [...host().querySelectorAll(".sx.lm-lib details.manage-sec")].filter(d => !d.hasAttribute("hidden"));
@@ -1439,6 +1442,31 @@ await checkAsync("L27 with no catalog loaded, Catalog & data sits first and the 
     MG.openManage();
     await settle();
   }
+});
+
+/* Item 3: "All sections" stands first in the Library rail and shows every section together. */
+await checkAsync("L28 All sections is first in Library, opens showing every section together, and each section stays reachable alone", async () => {
+  if (wired) return wired;
+  MG.openManage();
+  await settle();
+  const btns = [...host().querySelectorAll("#libSecs .sx-sec")];
+  const keys = btns.map(b => b.getAttribute("data-lm"));
+  const names = btns.map(b => b.textContent.trim());
+  const allBtn = host().querySelector('#libSecs .sx-sec[data-lm="all"]');
+  if (!allBtn) return "no All sections button: " + JSON.stringify({ keys, names });
+  allBtn.click();
+  await settle();
+  const shown = [...host().querySelectorAll(".sx.lm-lib details.manage-sec")].filter(d => !d.hasAttribute("hidden") && d.open);
+  const catBtn = host().querySelector('#libSecs .sx-sec[data-lm="catmac"]');
+  if (catBtn) catBtn.click();
+  await settle();
+  const alone = [...host().querySelectorAll(".sx.lm-lib details.manage-sec")].filter(d => !d.hasAttribute("hidden"));
+  allBtn.click();
+  await settle();
+  return (keys.join(",") === "all,data,catmac,intents,who" && names[0] === "All sections"
+    && shown.map(d => d.getAttribute("data-mg")).join(",") === "data,catmac,intents,who"
+    && alone.length === 1 && alone[0].getAttribute("data-mg") === "catmac")
+    || JSON.stringify({ keys, names, shown: shown.map(d => d.getAttribute("data-mg")), alone: alone.map(d => d.getAttribute("data-mg")) });
 });
 
 /* ================================================================================================
