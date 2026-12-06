@@ -1302,8 +1302,8 @@ async function main() {
   await leg("s30f", freedEveryPathScene, "an enrolled desk the grant names as freed: its device and invitation sessions end no-hello on that renewal, and its next device hello and next invitation hello are each refused seat-lapsed");
   /* An ordinary licence's grant carrying the service's freed list, a top-level freed: [{key, at}] on a grant without seats, newest first:
      the team stays ordinary (no seats row, any licence's certificate still opens a desk not named), a named key is refused at once at the
-     device hello and on the invitation path and loses the sessions it holds, a certificate issued since opens it, and a later grant
-     naming nobody lifts the name. Any other placement, or a list out of shape, is refused shape. */
+     device hello and on the invitation path and loses the sessions it holds, and with no licence named no certificate issued since
+     clears it, nor does a later grant naming nobody. Any other placement, or a list out of shape, is refused shape. */
   async function freedOrdinaryScene() {
     const w = await team({}), a = w.desks.a, j = joiner(w, "j"), inv = await inviteOn(w), inv2 = await inviteOn(w);
     a.cert = certFor(a.pub, hex(16), T0, DAY);
@@ -1340,12 +1340,12 @@ async function main() {
     const ended = r => r.status === 401 && !!r.json && r.json.error === "no-hello";
     const ok = opened(dev) && opened(invS) && Object.values(bad).every(v => v === "shape") && full === null && named.status === 200 && ended(devAfter) && ended(invAfter)
       && refused(devHello, "seat-lapsed") && refused(resume, "seat-lapsed") && refused(invHello, "seat-lapsed") && opened(other) && stillOrdinary
-      && opened(since) && lifted.status === 200 && refused(back, "seat-lapsed") && lapsedDropped;
+      && refused(since, "seat-lapsed") && lifted.status === 200 && refused(back, "seat-lapsed") && lapsedDropped;
     return { ok, detail: brief({ device: said(dev), invitation: said(invS), refusedShapes: bad, fullList: full, named: said(named), deviceListAfter: said(devAfter),
       invitationListAfter: said(invAfter), nextDeviceHello: said(devHello), resume: said(resume), nextInvitationHello: said(invHello), otherDesk: said(other),
       stillOrdinary, certSince: said(since), lifted: said(lifted), earlierCertAfterListlessGrant: said(back), lapsedDropped, keptKeys }) };
   }
-  await leg("s30g", freedOrdinaryScene, "an ordinary licence's grant naming keys as freed (a top-level freed list on a grant without seats, newest first): the team stays ordinary, the named desk's device and invitation sessions end no-hello, its next device hello, invitation resume and invitation hello are refused seat-lapsed, a desk not named opens on any licence, a certificate issued since opens, a later grant naming nobody lifts the name; a full list of FREED_MAX is taken, and an empty list, one not a list, oldest first, a key twice, an entry after the grant's issue, an entry with another field, a bare key, an upper-case key, one past FREED_MAX, the list inside seats, or the list beside seats is refused shape");
+  await leg("s30g", freedOrdinaryScene, "an ordinary licence's grant naming keys as freed (a top-level freed list on a grant without seats, newest first): the team stays ordinary, the named desk's device and invitation sessions end no-hello, its next device hello, invitation resume and invitation hello are refused seat-lapsed, a desk not named opens on any licence, a certificate issued since clears nothing while no grant names the team's licence (s30j and s30h clear one that does), a later grant naming nobody lifts nothing; a full list of FREED_MAX is taken, and an empty list, one not a list, oldest first, a key twice, an entry after the grant's issue, an entry with another field, a bare key, an upper-case key, one past FREED_MAX, the list inside seats, or the list beside seats is refused shape");
   /* The ordinary licence's kept freed names, merged from every grant that lists them (the test architect's read of G1). A name held
      at T and named again by a grant at an earlier instant keeps T: a certificate issued between the two instants is still refused, and
      what the relay stores for the key is T. A later instant replaces it, so the control reads the same key at the later one. */
@@ -1353,22 +1353,22 @@ async function main() {
     const w = await team({}), a = w.desks.a;
     w.R.clock.now = T0 + 10 * MIN;
     const T = w.R.clock.now, E = T - 5 * MIN;
-    const first = await renew(w, grantAt(w.lead.pub, T, undefined, { fields: { freed: [{ key: a.pub, at: T }] } }));
+    const first = await renew(w, grantAt(w.lead.pub, T, undefined, { fields: { licence: w.licence, freed: [{ key: a.pub, at: T }] } }));
     w.R.clock.now = T + 10 * MIN;
-    const replay = await renew(w, grantAt(w.lead.pub, w.R.clock.now, undefined, { fields: { freed: [{ key: a.pub, at: E }] } }));
+    const replay = await renew(w, grantAt(w.lead.pub, w.R.clock.now, undefined, { fields: { licence: w.licence, freed: [{ key: a.pub, at: E }] } }));
     const keptAt = () => ((storeOf(w).get("freedAll") || {}).freed || []).filter(x => x.key === a.pub).map(x => x.at);
     const afterReplay = keptAt();
-    const between = await session(w, a, certFor(a.pub, hex(16), T - 2 * MIN, DAY));
-    const since = await session(w, a, certFor(a.pub, hex(16), T + MIN, DAY));
+    const between = await session(w, a, certFor(a.pub, w.licence, T - 2 * MIN, DAY));
+    const since = await session(w, a, certFor(a.pub, w.licence, T + MIN, DAY));
     w.R.clock.now += 10 * MIN;
     const later = w.R.clock.now - MIN;
-    const newer = await renew(w, grantAt(w.lead.pub, w.R.clock.now, undefined, { fields: { freed: [{ key: a.pub, at: later }] } }));
+    const newer = await renew(w, grantAt(w.lead.pub, w.R.clock.now, undefined, { fields: { licence: w.licence, freed: [{ key: a.pub, at: later }] } }));
     const afterNewer = keptAt();
     const ok = first.status === 200 && replay.status === 200 && afterReplay.length === 1 && afterReplay[0] === T && refused(between, "seat-lapsed") && opened(since)
       && newer.status === 200 && afterNewer.length === 1 && afterNewer[0] === later;
     return { ok, detail: brief({ first: said(first), olderReplay: said(replay), keptAfterOlder: afterReplay, certBetween: said(between), certSince: said(since), newer: said(newer), keptAfterNewer: afterNewer }) };
   }
-  await leg("s30h", freedOlderAtScene, "an ordinary licence's name held at T, named again by a grant at an earlier instant, keeps T: a certificate issued between the two is still refused seat-lapsed and one issued after T opens; a grant naming it at a later instant replaces T");
+  await leg("s30h", freedOlderAtScene, "an ordinary licence's name held at T, named again by a grant at an earlier instant, keeps T: a certificate of the team's licence issued between the two is still refused seat-lapsed and one issued after T opens; a grant naming it at a later instant replaces T");
   /* The merged list's cap: a newer grant naming three new keys on a full list keeps them first, then the newest kept by instant, and drops
      the three oldest kept. */
   async function freedMergeCapScene() {

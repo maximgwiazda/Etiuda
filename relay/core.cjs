@@ -904,7 +904,8 @@ function createCore(deps) {
     let since = false;
     since = !!named && plain(cert) && Number.isSafeInteger(cert.issued) && cert.issued >= named.at; /* plant:freed-issued */
     const lic = teamLicence();
-    if (since && plain(cert) && (cert.deskOnly === true || (lic !== null && cert.licence !== lic))) since = false; /* plant:freed-licence */
+    /* Only a certificate of the team's own licence clears a name; where no grant has named the licence, nothing clears one before it lapses. */
+    if (since && plain(cert) && (cert.deskOnly === true || lic === null || cert.licence !== lic)) since = false; /* plant:freed-licence */
     return !!named && !since;
   }
 
