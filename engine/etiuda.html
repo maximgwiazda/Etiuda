@@ -12585,6 +12585,7 @@ What is typed here stays in this browser.`;
     eBranchReach: () => eBranchReach,
     eCatalogAdopted: () => eCatalogAdopted,
     eCatalogBuiltIn: () => eCatalogBuiltIn,
+    eCatalogDeclined: () => eCatalogDeclined,
     eCatalogEject: () => eCatalogEject,
     eCatalogFile: () => eCatalogFile,
     eCatalogFiles: () => eCatalogFiles,
@@ -17452,6 +17453,14 @@ What is typed here stays in this browser.`;
     } catch (e) {
     }
   }
+  function eCatalogDeclined(pin) {
+    const h = eHost();
+    if (!pin || !h || typeof h.catalogDeclined !== "function") return;
+    try {
+      h.catalogDeclined(String(pin));
+    } catch (e) {
+    }
+  }
   function eCatalogEject() {
     const h = eHost();
     if (!h || typeof h.catalogEject !== "function") return;
@@ -21863,6 +21872,7 @@ What is typed here stays in this browser.`;
     recordCatalogTrust: () => recordCatalogTrust,
     settleHeldTrust: () => settleHeldTrust,
     settleHeldTrustWithin: () => settleHeldTrustWithin,
+    trustLed: () => trustLed,
     trustMarkHtml: () => trustMarkHtml,
     trustOfferLine: () => trustOfferLine,
     trustPrint: () => trustPrint,
@@ -21896,7 +21906,7 @@ What is typed here stays in this browser.`;
     if (!leads.length) return byRing();
     if (!sig || typeof sig !== "object" || sig.value == null || String(sig.value) === "") return Promise.resolve({ state: V2_SIG_NONE, pub: "" });
     const formed = sig.alg === V2_SIG_ALG && /^[0-9a-fA-F]{128}$/.test(String(sig.value));
-    const byLead = (l) => formed ? v2SigState(doc, { [id]: { [kid]: l.public } }).then((s) => s === V2_SIG_VALID ? l.public : "") : Promise.resolve("");
+    const byLead = (l) => formed && (!l.keyId || l.keyId === kid) ? v2SigState(doc, { [id]: { [kid]: l.public } }).then((s) => s === V2_SIG_VALID ? l.public : "") : Promise.resolve("");
     return leads.reduce((was, l) => was.then((pub) => pub || byLead(l)), Promise.resolve("")).then((pub) => pub ? { state: V2_SIG_VALID, pub } : byRing().then((r) => ({ pub: "", state: r.state === V2_SIG_INVALID || r.state === V2_SIG_UNKNOWN && leads.some((l) => l.keyId === kid) ? V2_SIG_INVALID : V2_SIG_UNKNOWN })));
   }
   function catalogTrust(c) {
@@ -21910,8 +21920,11 @@ What is typed here stays in this browser.`;
     } catch (e) {
       snap = null;
     }
-    const entry = { done: false, state: "", pub: "", print: "" };
-    entry.wait = (snap ? eCatalogLeads().then((leads) => deskSigState(snap, leads)) : Promise.resolve({ state: "", pub: "" })).then((r) => keyPrintOf(r.pub).then((print) => ({ state: r.state, pub: r.pub, print }))).catch(() => ({ state: "", pub: "", print: "" })).then((r) => {
+    const entry = { done: false, state: "", pub: "", print: "", led: false };
+    entry.wait = (snap ? eCatalogLeads().then((leads) => {
+      entry.led = leads.length > 0;
+      return deskSigState(snap, leads);
+    }) : Promise.resolve({ state: "", pub: "" })).then((r) => keyPrintOf(r.pub).then((print) => ({ state: r.state, pub: r.pub, print }))).catch(() => ({ state: "", pub: "", print: "" })).then((r) => {
       entry.done = true;
       entry.state = String(r.state || "");
       entry.pub = entry.state === V2_SIG_VALID ? String(r.pub || "") : "";
@@ -21932,6 +21945,10 @@ What is typed here stays in this browser.`;
   function trustPrint(c) {
     const e = trustEntry(c);
     return e ? e.print : "";
+  }
+  function trustLed(c) {
+    const e = trustEntry(c);
+    return !!(e && e.led);
   }
   function whenTrusted(c) {
     return new Promise((done) => {
@@ -22023,11 +22040,12 @@ What is typed here stays in this browser.`;
     const [icon, cls, label2, tip] = state === V2_SIG_VALID ? [ICON_SHIELD_SIGNED, "s-valid", t("Signed by the team leader"), asLead("Signed by {NAME}, the team leader", "Signed by the team leader")] : state === V2_SIG_NONE ? [ICON_SHIELD_NONE, "s-none", t("Not signed"), asLead("Not signed by the team leader. Ask {NAME} for a signed revision.", "Not signed by the team leader. Ask the team leader for a signed revision.")] : state === V2_SIG_INVALID ? [ICON_SHIELD_CHANGED, "s-bad", t("Changed since signing"), asLead("Changed after signing. Ask {NAME} for a new revision.", "Changed after signing. Ask the team leader for a new revision.")] : [ICON_SHIELD_NONE, "s-none", t("Unknown signature"), t("This computer does not recognise the signature.")];
     return '<span class="ec-key ' + cls + '" role="img" data-trust="' + esc(state) + '" aria-label="' + esc(label2) + '" tabindex="0" data-tip="' + esc(tip) + '"' + (state === V2_SIG_VALID ? ' data-tip-disc="1"' : "") + ">" + icon + "</span>";
   }
-  function trustOfferLine(state, updating) {
+  function trustOfferLine(state, updating, led) {
     if (state === V2_SIG_INVALID) return t("This file has changed since it was signed.");
     if (state === V2_SIG_UNKNOWN) return t("This file is signed with a key this computer does not know.");
     if (state === V2_SIG_NONE && updating && heldCatalogTrust() === V2_SIG_VALID)
       return t("The catalog loaded now is signed, and this edition is not.");
+    if (state === V2_SIG_NONE && led) return t("Not signed by the team leader. Ask the team leader for a signed revision.");
     return "";
   }
 
@@ -34236,6 +34254,7 @@ What is typed here stays in this browser.`;
     scheduleDeskBranch: () => scheduleDeskBranch,
     sha256Hex: () => sha256Hex,
     syncSampleMark: () => syncSampleMark,
+    tellDeclined: () => tellDeclined,
     tellTaken: () => tellTaken,
     todayEdition: () => todayEdition,
     wireCatalogDrop: () => wireCatalogDrop,
@@ -34975,6 +34994,15 @@ What is typed here stays in this browser.`;
     }
     eCatalogTaken(pin, text);
     return true;
+  }
+  function tellDeclined(c) {
+    let pin = "";
+    try {
+      pin = String((pinned(c) || {}).pin || "");
+    } catch (e) {
+      pin = "";
+    }
+    if (pin) eCatalogDeclined(pin);
   }
   function nameHeldCatalog() {
     const held = storedCatalog(), found = eCatalog();
@@ -39616,7 +39644,7 @@ What is typed here stays in this browser.`;
       catalogMacroCount(c),
       i,
       k
-    ) + "</div>") + "</div>" + changeHtml + '<p class="ec-sub">' + src.foundHtml + (updating ? " " + esc(t("Your own cards and edits are kept.")) : "") + "</p>" + (src.offTeam ? '<p class="ec-roster">' + esc(t("This file comes from outside the team.")) + "</p>" : "") + trustHtml(trustOfferLine(trustSettled(c), updating)) + (fresh && !src.asked ? '<p class="ec-holds">' + esc(t("This desk carries on as it is until the update is loaded.")) + "</p>" : "") + '<div class="tour-actions"><button type="button" class="btn" id="ecNo">' + esc(t(olderSure ? "Keep the newer one" : replacing && !fresh ? "Keep current" : "Not now")) + '</button><button type="button" class="btn primary" id="ecYes">' + esc(t(olderSure ? "Open the older edition" : older ? "Load it anyway" : updating && !plain ? "Load the new edition" : replacing ? "Load it" : "Load catalog file")) + "</button></div>";
+    ) + "</div>") + "</div>" + changeHtml + '<p class="ec-sub">' + src.foundHtml + (updating ? " " + esc(t("Your own cards and edits are kept.")) : "") + "</p>" + (src.offTeam ? '<p class="ec-roster">' + esc(t("This file comes from outside the team.")) + "</p>" : "") + trustHtml(trustOfferLine(trustSettled(c), updating, trustLed(c))) + (fresh && !src.asked ? '<p class="ec-holds">' + esc(t("This desk carries on as it is until the update is loaded.")) + "</p>" : "") + '<div class="tour-actions"><button type="button" class="btn" id="ecNo">' + esc(t(olderSure ? "Keep the newer one" : replacing && !fresh ? "Keep current" : "Not now")) + '</button><button type="button" class="btn primary" id="ecYes">' + esc(t(olderSure ? "Open the older edition" : older ? "Load it anyway" : updating && !plain ? "Load the new edition" : replacing ? "Load it" : "Load catalog file")) + "</button></div>";
     cutLeaves();
     if (fresh) {
       edWaiting = { c, src };
@@ -39638,7 +39666,7 @@ What is typed here stays in this browser.`;
     place();
     addEventListener("resize", place);
     if (!wrap.querySelector(".ec-trust")) catalogTrust(c).then((state) => {
-      const line = trustOfferLine(state, updating);
+      const line = trustOfferLine(state, updating, trustLed(c));
       if (!line || !wrap.isConnected || wrap.querySelector(".ec-trust") || wrap.querySelector(".ec-signer")) return;
       (wrap.querySelector(".ec-holds") || wrap.querySelector(".tour-actions")).insertAdjacentHTML("beforebegin", trustHtml(line));
       place();
@@ -39695,6 +39723,7 @@ What is typed here stays in this browser.`;
         nsSet(src.refusedKey, sig);
         nsSet(src.refusedKey + "At", String(Date.now()));
       }
+      if (src.asked) tellDeclined(c);
       close();
     };
     const diff = wrap.querySelector("#ecDiff");

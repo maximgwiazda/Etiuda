@@ -38,7 +38,7 @@ if (!PLANTS_OFF && process.env.ETIUDA_PLANTS_COPY !== "1") {
 const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
 const nodeRequire = createRequire(import.meta.url);
 const regStand = nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"));
-const EXPECTED = 91;
+const EXPECTED = 92;
 
 let asserted = 0, failed = 0, skipped = 0;
 function check(ok, line) {
@@ -1564,6 +1564,18 @@ try {
       "888be leaving the outside file clears it, by leave, eject and opening another: "
       + (clearedOn(left.D) ? "leave" : "LEAVE") + " "
       + (ejectOk ? "eject" : "EJECT") + " " + (openOk ? "open" : "OPEN"));
+  }
+  {
+    /* Declining the outside file's offer lets it go, so the folder's edition is read and the team's editions reach the page again; a decline of another catalog keeps it. */
+    const other = armOutside("decline-other");
+    other.D.sync("etiuda:catalog-declined", pinOf(CAT2));
+    const kept = hostOpened(other.D) && facts(other.D.api.readCatalog() || "").name === "Quay Side";
+    const declined = armOutside("decline-side");
+    declined.D.sync("etiuda:catalog-declined", pinOf(SIDE));
+    const freed = folderRead(declined.D);
+    check(kept && freed,
+      "888bf declining the outside file's offer releases it and the folder's edition is read; declining another catalog keeps it: "
+      + (kept ? "other kept" : "OTHER RELEASED") + ", " + (freed ? "released" : "STILL OPENED"));
   }
   /* ---- 962 stage 5 (the design's 3.4): with two catalogs on one team, neither interrupts the other ---- */
   {

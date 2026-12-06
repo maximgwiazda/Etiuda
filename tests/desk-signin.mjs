@@ -6,10 +6,11 @@
  *
  *     node tests/desk-signin.mjs        exit code is the number of failed checks, capped at 63
  *
- * THE SHELL'S HALF IS SLICED, as tests/update-offer.mjs slices the version note: the sign-in's section of shell/main.js, from
- * its heading to its wiring, evaluated with the few declarations it reaches sliced from the same file. inviteRead is sliced too,
- * to hold that an invitation no longer starts a sign-in. The wiring is evaluated with stand-ins for the shell around it. The
- * page's half, src/modules/signin.js, is imported: its door's content for each moment, from the view alone.
+ * THE SHELL'S HALF IS SLICED, as tests/update-offer.mjs slices the version note: the sign-in's section of the shell's code, from
+ * its heading to its wiring, in main.js or a part it requires, evaluated with the few declarations it reaches sliced by name.
+ * inviteRead is sliced too, to hold that an invitation no longer starts a sign-in. The wiring is evaluated with stand-ins for
+ * the shell around it. The page's half, src/modules/signin.js, is imported: its door's content for each moment, from the view
+ * alone.
  *
  * THE SERVICE'S BYTES ARE WRITTEN HERE FROM THE INTERFACE (the line `etiuda-licence-signin-desk`, then provider, the token's
  * SHA-256, the desk key and t, one a line), not taken from the desk's function, so the two are checked against each other.
@@ -41,7 +42,7 @@ import os from "node:os";
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { shellText, fileOf } from "./shell-code.cjs";
+import { shellText, fileOf, sectionOf, withoutSections } from "./shell-code.cjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const MAIN = shellText(ROOT);
@@ -53,7 +54,7 @@ const PLANTS = 375; /* 372 + dsp3m1..dsp3m3 (machine mark HMAC and signed mark l
 /* The floor: every check below runs, or the file says it did not complete. */
 /* The trace and the declined consent (dt): their legs and plants, counted apart. */
 const TRACE_CHECKS = 6, TRACE_PLANTS = 6;
-const EXPECTED = 232 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control */
+const EXPECTED = 235 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control; +2: ds3h, ds3m (the machine mark) */
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -63,18 +64,19 @@ function check(ok, line) {
 }
 
 /* ---- the slices ------------------------------------------------------------------------------------------------------- */
+/* THE SIGN-IN'S CODE is these sections, in this order, wherever each sits in the shell's code (tests/shell-code.cjs, sectionOf):
+   its own up to its wiring, the wiring, then the store and its sync. TAIL ends the last where it shares a file with it. */
 const HEAD = "/* ---- the desk's sign-in (board 980";
 const WIRE = "\n/* The sign-in's wiring:";
+const STORE_HEADS = ["/* ---- the person's store on the desk", "/* ---- what the page is told of sync", "/* ---- the store's sync"];
 const TAIL = "\n/* An IPC message is answered only for the engine's own top frame.";
-/* A slice is cut from the one file of the shell's code that holds its head (tests/shell-code.cjs). */
-function between(src, a, b) {
-  src = fileOf(src, a);
-  const at = src.indexOf(a), end = src.indexOf(b, at);
-  if (at < 0 || end < 0 || src.indexOf(a, at + 1) >= 0) throw new Error("not in shell/main.js once: " + a.slice(0, 60));
-  return src.slice(at, end);
-}
+const HEADS = [HEAD, WIRE].concat(STORE_HEADS);
+const STOPS = HEADS.concat([TAIL]);
 let SECTION = "", WIRING = "";
-try { SECTION = between(MAIN, HEAD, WIRE); WIRING = between(MAIN, WIRE, TAIL); } catch { /* the cases say what is missing */ }
+try {
+  SECTION = sectionOf(MAIN, HEAD, STOPS);
+  WIRING = [WIRE].concat(STORE_HEADS).map(h => sectionOf(MAIN, h, STOPS)).join("\n");
+} catch { /* the cases say what is missing */ }
 /* A top-level declaration, from its first line to its closing brace at column 0, or its one line. */
 function decl(src, start) {
   src = fileOf(src, "\n" + start);
@@ -869,11 +871,13 @@ CASES.doorRequest = s => {
     && s.signinDoorRequest(base, DESK_ID, DESK_KEY, c, DOOR_ID, c.until) === null
     && s.signinDoorRequest(base, DESK_ID, DESK_KEY, null, DOOR_ID, NOW) === null;
 };
-const DOOR_DECLS = ["function signinDoorInvite(", "function signinDoorKept("];
+const DOOR_DECLS = ["function signinDoorInvite(", "function signinDoorKept(", "function signinDoorLeaves(", "function otherTeamsHeld("];
 const DOOR_STANDS = ["teamJoin", "signinState", "branchIdentity", "signinCertOk", "signinDoorRequest", "persistDeskEnvelope", "memberRequestDoc",
-  "writeJoin", "fs", "path", "Date", "console", "signinDoorAddressOk", "SIGNIN_DESK_PACKED", "signinRevokedHas", "signinCertEarly", "signinSeatRenew"];
-/* `st`: {join, held, files (a Map of path to text), writes, persists}; the door's two wiring functions with stand-ins, the request
-   signed by this desk's key as writeJoin signs it. */
+  "writeJoin", "fs", "path", "Date", "console", "signinDoorAddressOk", "SIGNIN_DESK_PACKED", "signinRevokedHas", "signinCertEarly", "signinSeatRenew",
+  "teamPins", "teamRoster", "newestEpoch", "deskBranch", "branchIdOf", "SEALED_TEAM_RE", "forgetLead"];
+/* `st`: {join, held, files (a Map of path to text), writes, persists, pins, roster, epochs, forgot}; the door's two wiring functions with
+   stand-ins, the request signed by this desk's key as writeJoin signs it; `forgot` the teams forgetLead left. `writeThrows` makes the
+   write fail, and `forgetThrows` (a Set) the teams whose leaving throws. */
 function loadDoor(s, st, swap) {
   let text = DOOR_DECLS.map(d => tryDeclText(d)).filter(Boolean).join("\n");
   if (swap) {
@@ -884,6 +888,7 @@ function loadDoor(s, st, swap) {
     signinCertOk: s.signinCertOk, signinDoorRequest: s.signinDoorRequest, persistDeskEnvelope: () => { st.persists++; },
     memberRequestDoc: JOIN_LIB.memberRequestDoc,
     writeJoin: (doc, at) => {
+      if (st.writeThrows) throw new Error("EACCES");
       doc.sig = { alg: "Ed25519", keyId: DESK_ID };
       doc.sig.value = crypto.sign(null, JOIN_LIB.joinSignedBytes(doc), signKey.privateKey).toString("hex");
       const t = JSON.stringify(doc, null, 1) + "\n";
@@ -893,7 +898,9 @@ function loadDoor(s, st, swap) {
     },
     fs: { readFileSync: p => { if (!st.files.has(p)) throw new Error("ENOENT"); return st.files.get(p); } }, path,
     Date: { now: () => NOW }, console: { error() {} }, signinDoorAddressOk: st.addressOk || s.signinDoorAddressOk, signinRevokedHas: s.signinRevokedHas,
-    signinCertEarly: s.signinCertEarly, SIGNIN_DESK_PACKED: st.packed === undefined ? true : st.packed, signinSeatRenew: st.renew };
+    signinCertEarly: s.signinCertEarly, SIGNIN_DESK_PACKED: st.packed === undefined ? true : st.packed, signinSeatRenew: st.renew,
+    teamPins: st.pins || {}, teamRoster: st.roster || {}, newestEpoch: t => (st.epochs && st.epochs[t]) || 0, deskBranch: { sign: { pub: DESK_KEY } },
+    branchIdOf: () => DESK_ID, SEALED_TEAM_RE: /^t-[0-9a-f]{16}$/, forgetLead: t => { if (st.forgetThrows && st.forgetThrows.has(t)) throw new Error("EBUSY"); (st.forgot = st.forgot || []).push(t); if (st.pins) delete st.pins[t]; } };
   return new Function(...DOOR_STANDS, text + "\nreturn { signinDoorInvite, signinDoorKept };")(...DOOR_STANDS.map(n => vals[n]));
 }
 const doorJoin = over => ({ team: TEAM, nonce: "4".repeat(64), commit: "1".repeat(64), asked: NOW, held: 0, name: "Desk",
@@ -996,13 +1003,15 @@ CASES.doorsKept = s => {
   return JSON.stringify(got.doors) === JSON.stringify(DOORS_TWO()) && JSON.stringify(dropped.doors) === "[]" && JSON.stringify(refused.doors) === JSON.stringify(DOORS_TWO())
     && !!back && JSON.stringify(back.doors) === JSON.stringify(DOORS_TWO()) && !!forged && JSON.stringify(forged.doors) === "[]";
 };
-const DOORJOIN_DECLS = ["function signinDoorsShown(", "function signinDoorJoin(", "function teamPinStands(", "function inviteDoor("];
+const DOORJOIN_DECLS = ["function signinDoorsShown(", "function signinDoorJoin(", "function teamPinStands(", "function inviteDoor(", "function otherTeamsHeld(",
+  "function undoInvite(", "function forgetWrapped("];
 const DOORJOIN_STANDS = ["init", "readDesk", "signinState", "branchIdentity", "signinCertOk", "pinnedLead", "joinView", "inviteBeforeFor", "joinCommit",
   "newestEpoch", "teamPins", "teamPinFrom", "relayMirrorOf", "teamShown", "teamRelayGone", "relayCatalogNamed", "persistDeskEnvelope",
   "relayRun", "catalogFolderChanged", "leadPrint", "crypto", "URL", "Date", "signinDoorAddressOk", "SIGNIN_DESK_PACKED",
   "deskBranch", "branchIdOf", "teamRoster", "teamLeft", "teamBarred", "sayJoinPolicy", "path", "process", "signinDoorsSigned", "signinRevokedHas", "signinCertEarly",
-  "policyWaits"];
-/* The door's offer and its join with stand-ins: `st` {held, pinned, join, pins, counts}. */
+  "policyWaits", "SEALED_TEAM_RE", "forgetLead", "inviteStays", "heededChannelOf", "teamChannel", "teamKeys", "ecFactsRead", "relaySoon"];
+/* The door's offer and its join with stand-ins, and Cancel's undo: `st` {held, pinned, join, pins, counts}; `forgot` the teams forgetLead was
+   asked to leave, `policyTeams` the teams machine policy holds. */
 function loadDoorJoin(s, st, swap) {
   let text = DOORJOIN_DECLS.map(d => tryDeclText(d)).filter(Boolean).join("\n");
   if (swap) {
@@ -1019,13 +1028,16 @@ function loadDoorJoin(s, st, swap) {
     catalogFolderChanged: () => {}, leadPrint: pub => crypto.createHash("sha256").update(Buffer.from(String(pub), "hex")).digest("hex").slice(0, 16),
     crypto, URL, Date: { now: () => NOW }, signinDoorAddressOk: st.addressOk || s.signinDoorAddressOk,
     SIGNIN_DESK_PACKED: st.packed === undefined ? true : st.packed, signinDoorsSigned: s.signinDoorsSigned, signinRevokedHas: s.signinRevokedHas,
-    signinCertEarly: s.signinCertEarly, policyWaits: () => false };
+    signinCertEarly: s.signinCertEarly, policyWaits: () => false, SEALED_TEAM_RE: /^t-[0-9a-f]{16}$/,
+    forgetLead: t => { st.forgot.push(t); delete st.pins[t]; },
+    inviteStays: team => Object.keys(st.pins).some(t => t !== team && st.policyTeams.has(t)) ? "team-policy" : "",
+    heededChannelOf: c => (c && c.channel) || null, teamChannel: st.channel || {}, teamKeys: {}, ecFactsRead: new Set(), relaySoon: () => {} };
   const body = "let deskKeys = {}, teamJoin = init.join, teamStamp = \"x\", joinTold = true;\n" + text
-    + "\nreturn { signinDoorsShown, signinDoorJoin, join: () => teamJoin };";
+    + "\nreturn { signinDoorsShown, signinDoorJoin, undoInvite: typeof undoInvite === \"function\" ? undoInvite : null, join: () => teamJoin };";
   return new Function(...DOORJOIN_STANDS, body)(...DOORJOIN_STANDS.map(n => vals[n]));
 }
 const doorJoinStand = over => Object.assign({ held: heldOf({ doors: DOORS_TWO() }), pinned: null, join: null, pins: {}, from: {}, shown: {}, persists: 0, runs: 0,
-  left: {}, barred: new Set(), policy: null }, over);
+  left: {}, barred: new Set(), policy: null, forgot: [], policyTeams: new Set() }, over);
 /* Offered while signed in with a certificate that stands and no team: each door by host and print; nothing with a lead pinned, a join
    asked, or a certificate ran out. A press makes the door's join: door true, the lead and box from the door, no invitation, the lead
    pinned as an invitation pins it; a door not offered changes nothing. */
@@ -1050,6 +1062,43 @@ CASES.doorJoin = (s, swap) => {
     return !!a && a.refused === "door" && x.join() === null && Object.keys(q.pins).length === 0 && q.persists === 0 && q.runs === 0;
   });
   return offered && quietShown && made && refusedAlike;
+};
+/* A press at a door changes no other team's pin: the teams this desk was taken off are left once its request is written (doorKeptLeaves),
+   so Cancel before then puts every pin back as it was; where machine policy holds another team the press is refused and nothing changes. */
+const GONE_TEAM = "t-" + "a1".repeat(8), RELAY_GONE_TEAM = "t-" + "c3".repeat(8), GONE_LEAD = { keyId: "studio-" + "3".repeat(16), public: "ab".repeat(32) };
+CASES.doorForgets = (s, swap) => {
+  const d = DOORS_TWO()[0];
+  const stand = policy => doorJoinStand({ pins: { [GONE_TEAM]: GONE_LEAD, [RELAY_GONE_TEAM]: GONE_LEAD }, gone: { [RELAY_GONE_TEAM]: true }, epochs: { [GONE_TEAM]: 2 },
+    roster: { [GONE_TEAM]: { desks: [] }, [RELAY_GONE_TEAM]: { desks: [DESK_ID] } }, policyTeams: new Set(policy || []) });
+  const st = stand(), was = JSON.stringify(st.pins), w = loadDoorJoin(s, st, swap), offered = w.signinDoorsShown(st.held, NOW).length === 2;
+  const r = w.signinDoorJoin(0), j = w.join();
+  const pressed = !!r && r.refused === undefined && st.forgot.length === 0 && !!j && j.team === d.team && !!st.pins[GONE_TEAM] && !!st.pins[RELAY_GONE_TEAM]
+    && JSON.stringify(st.pins[d.team]) === JSON.stringify({ keyId: DOOR_KEY_ID, public: DOOR_LEAD });
+  if (j && w.undoInvite) w.undoInvite(d.team, j.invite.before, j.invite);
+  const cancelled = !!w.undoInvite && JSON.stringify(st.pins) === was;
+  const held = stand([GONE_TEAM]), x = loadDoorJoin(s, held, swap), a = x.signinDoorJoin(0);
+  const refused = !!a && a.refused === "door" && x.join() === null && held.forgot.length === 0 && JSON.stringify(held.pins) === was && held.persists === 0;
+  return offered && pressed && cancelled && refused;
+};
+/* Once the request at the door is written, the desk leaves each other team whose roster took it off, as an invitation's yes leaves the
+   teams held; a team the relay alone refused may come back, so its pin stays; nothing is left where no request is written. */
+CASES.doorKeptLeaves = (s, swap) => {
+  const stand = held => Object.assign(doorStand(doorJoin(), held), { pins: { [TEAM]: { keyId: DOOR_KEY_ID, public: DOOR_LEAD }, [GONE_TEAM]: GONE_LEAD, [RELAY_GONE_TEAM]: GONE_LEAD },
+    epochs: { [GONE_TEAM]: 2, [RELAY_GONE_TEAM]: 1 }, roster: { [GONE_TEAM]: { desks: [] }, [RELAY_GONE_TEAM]: { desks: [DESK_ID] } }, forgot: [] });
+  const st = stand(), wrote = loadDoor(s, st, swap).signinDoorKept(TEAM, path.join("/relay", RT), DOOR_ID);
+  const left = wrote === true && st.writes.length === 1 && st.forgot.join() === GONE_TEAM && !!st.pins[RELAY_GONE_TEAM] && !!st.pins[TEAM];
+  const late = stand(heldOf({ ended: NOW })), none = loadDoor(s, late, swap).signinDoorKept(TEAM, path.join("/relay", RT), DOOR_ID);
+  const fail = Object.assign(stand(), { writeThrows: true }), failed = loadDoor(s, fail, swap).signinDoorKept(TEAM, path.join("/relay", RT), DOOR_ID);
+  return left && none === false && late.writes.length === 0 && late.forgot.length === 0 && failed === false && fail.forgot.length === 0 && !!fail.pins[GONE_TEAM];
+};
+/* One team's leaving that throws stops none of the others: each other team the roster took this desk off is still left, and the
+   request written stands. */
+const GONE_TEAM_2 = "t-" + "b2".repeat(8);
+CASES.doorLeavesEach = (s, swap) => {
+  const st = Object.assign(doorStand(doorJoin(), heldOf()), { pins: { [TEAM]: { keyId: DOOR_KEY_ID, public: DOOR_LEAD }, [GONE_TEAM]: GONE_LEAD, [GONE_TEAM_2]: GONE_LEAD },
+    epochs: { [GONE_TEAM]: 2, [GONE_TEAM_2]: 3 }, roster: { [GONE_TEAM]: { desks: [] }, [GONE_TEAM_2]: { desks: [] } }, forgot: [], forgetThrows: new Set([GONE_TEAM]) });
+  const wrote = loadDoor(s, st, swap).signinDoorKept(TEAM, path.join("/relay", RT), DOOR_ID);
+  return wrote === true && st.writes.length === 1 && st.forgot.join() === GONE_TEAM_2 && !st.pins[GONE_TEAM_2] && !!st.pins[TEAM];
 };
 /* The envelope keeps a join at the door, which names no invitation: its relay part with door true, the lead's box and the relay's
    id once named, and no token, seal or wrap; without the box, or carrying a token, it is no join kept. */
@@ -3237,11 +3286,14 @@ CASES.doorsFile = s => {
     && JSON.stringify(edited.doors) === "[]" && JSON.stringify(edited.cert) === JSON.stringify(c)
     && JSON.stringify(unsigned.doors) === "[]" && JSON.stringify(unsigned.cert) === JSON.stringify(c) && JSON.stringify(certless.doors) === "[]";
 };
-/* The knock a waiting Join owes (board 1017) outlasts a restart: signin.json keeps the team it is owed at, and nothing that is not a team id. */
+/* The knock a waiting Join owes (board 1017) outlasts a restart: signin.json keeps the team and the inviting lead's key it is owed at,
+   and nothing that is not both. */
 CASES.knockFile = s => {
-  const back = h => s.signinFileRead(s.signinFileText({ held: h })).held, team = "t-0123456789abcdef";
-  return back(heldOf({ joinKnock: team })).joinKnock === team && !("joinKnock" in back(heldOf({ joinKnock: "t-xyz" })))
-    && !("joinKnock" in back(heldOf({ joinKnock: 7 }))) && !("joinKnock" in back(heldOf({})));
+  const back = h => s.signinFileRead(s.signinFileText({ held: h })).held, team = "t-0123456789abcdef", lead = "ef".repeat(32);
+  const owed = back(heldOf({ joinKnock: { team, lead } })).joinKnock;
+  return !!owed && JSON.stringify(owed) === JSON.stringify({ team, lead }) && !("joinKnock" in back(heldOf({ joinKnock: team })))
+    && !("joinKnock" in back(heldOf({ joinKnock: { team: "t-xyz", lead } }))) && !("joinKnock" in back(heldOf({ joinKnock: { team, lead: "EF".repeat(32) } })))
+    && !("joinKnock" in back(heldOf({ joinKnock: { team } }))) && !("joinKnock" in back(heldOf({ joinKnock: 7 }))) && !("joinKnock" in back(heldOf({})));
 };
 /* What the desk holds in memory is offered only under the signature too, and a press on such a door joins nothing. */
 CASES.doorsShownSigned = (s, swap) => {
@@ -6044,6 +6096,9 @@ const LEGS = [
   ["ds17a", "doorsRead", "the doors beside a certificate are kept whole and in order; a door out of shape, its key id not the lead key's canonical one among them, makes no list; no certificate, no doors"],
   ["ds17b", "doorsKept", "the doors are kept with the certificate and in the file, dropped with it, kept through a refusal, and a door out of shape in the file is no list"],
   ["ds17c", "doorJoin", "signed in with no team the doors are offered by host and lead print; a press makes the door's join, the lead and the box from the door and no invitation, the lead pinned; a door not offered changes nothing"],
+  ["ds17m", "doorForgets", "a press at a door pins the door's lead and changes no other team's pin, a team the relay alone refused or one its roster took the desk off, so Cancel puts every pin back as it was; where machine policy holds another team the press is refused and nothing changes"],
+  ["ds17n", "doorKeptLeaves", "once the request at the door is written the desk leaves each other team whose roster took it off, as an invitation's yes leaves the teams held, and keeps the pin of a team the relay alone refused; nothing is left where no request is written, the write failing included"],
+  ["ds17o", "doorLeavesEach", "a team whose leaving throws after the request at the door is written stops none of the others: each is still left and the request stands"],
   ["ds17d", "doorEnvelope", "the envelope keeps a join at the door, its box and the relay's id, and not one without the box or carrying a token; an invitation's join is kept as before"],
   ["ds17e", "doorPage", "the door's panel and Account draw each door by host and print with one Ask to join under the copywriter's heading and line, Polish too, no placeholder left, and a press asks the shell by the door's place"],
   ["ds17f", "doorRefusedSaid", "a press the shell refused at the door is said where it was pressed, the panel and Account's team row, in the copywriter's sentence, Polish too; a press taken says nothing, and the next act clears it"],
@@ -6115,7 +6170,7 @@ const LEGS = [
   ["ds22k", "testServiceAsar", "THE TEST SERVICE BUILD READS ITS FIELDS FROM INSIDE THE ASAR: a test-service.json, root included, planted beside the asar of an ordinary package changes nothing (no test service, the shipped service and root alone, a certificate under the planted root refused, staging's relay refused); in a test service package the asar's fields win over it; no file beside the asar is read"],
   ["ds22h", "labRoot", "unpackaged, a lab file's root is honoured beside the shipped one; installed, packaged or both a certificate under it is refused, the file never read; no lab, or one naming no root, honours the shipped root alone; a stranger's root never"],
   ["ds22e", "doorsSigned", "a door is taken only under the service's signature by the certificate's key, over those doors in that order under that certificate; an older service's answer without one holds the seat, offers no door and says nothing; a stranger's door added, a door changed, another key's or another certificate's signature is no door"],
-  ["dsjk1", "knockFile", "signin.json keeps the team a waiting Join owes its knock at, so the knock outlasts a restart; a value that is not a team id is not kept"],
+  ["dsjk1", "knockFile", "signin.json keeps the team and the lead's key a waiting Join owes its knock at, so the knock outlasts a restart; a value that is not both is not kept"],
   ["ds22f", "doorsFile", "signin.json keeps doors only with their signature under the certificate it holds: doors edited, the signature gone (an older build's file) or no certificate is no door, and the certificate stays"],
   ["ds26a", "pageAskLead", "a desk its organisation's licence does not seat, the switch seating only people added, is told a lead invites it by its email address (board 1017; once: give its lead the code), with Check now and Account, and under a hairline its own trial and its end, nothing there once the trial is had; Polish too (decision 47, held for Max's ruling)"],
   ["ds26b", "askLeadFile", "review 6: signin.json keeps askLead across a restart, with a trial certificate or none, and reads false otherwise"],
@@ -6375,11 +6430,12 @@ check(/openPage: url => \{ if \(!signinPageOk\(url\)\) return false; run\.url = 
 check(/data-e-open="signin" data-e-provider=/.test(PAGE)
   && /eOpen === "signin"[\s\S]{0,40}\n\s*if \(b\) ipcRenderer\.sendSync\("etiuda:signin-click"/.test(PRELOAD),
   "ds4i the preload names a trusted click on a provider's button, and the page's provider buttons are the only ones it hears");
-/* NOTHING LOCAL IS GATED: outside the section and its wiring, the shell names the sign-in at two places alone, neither of which
-   decides anything: the require of its loopback and the arming of the renewal. */
+/* NOTHING LOCAL IS GATED: outside the sign-in's code (HEADS, in main.js and every part), the shell names the sign-in at two places
+   alone, neither of which decides anything: the require of its loopback and the arming of the renewal. A name a part holding that
+   code only passes on, in its exports or the statement requiring it, is not a place (withoutSections). */
 function outsideNames(main) {
   let rest = main;
-  try { rest = main.replace(between(main, HEAD, TAIL), ""); } catch { /* counted as found */ }
+  try { rest = withoutSections(main, HEADS, STOPS); } catch { /* counted as found */ }
   return rest.match(/\b(?:signin(?:[A-Z]\w*)?|armSignin\w*|seat(?:Doc|Open|Genuine|Info|SignedBytes|FileText)|SEAT_\w+|SIGNIN_\w+)\b/g) || [];
 }
 const outside = outsideNames(MAIN);
@@ -6770,7 +6826,7 @@ if (!PLANTS_OFF) {
     "const doors = signinDoorsOk(j.doors, packed), signed = doors.length > 0;"], "doorsSigned");
   await plant("dsp109", ["if (signinDoorsSigned(doors, sig, out.held.cert)) Object.assign(out.held, { doors: doors, doorsSig: sig }); /* plant:file-doors-signed */",
     "Object.assign(out.held, { doors: doors, doorsSig: sig });"], "doorsFile");
-  await plant("dsjkp1", ["if (out.held && /^t-[0-9a-f]{16}$/.test(String(h.joinKnock))) out.held.joinKnock = String(h.joinKnock); /* plant:knock-file */", ""], "knockFile");
+  await plant("dsjkp1", ["if (out.held && h.joinKnock && /^t-[0-9a-f]{16}$/.test(String(h.joinKnock.team)) && /^[0-9a-f]{64}$/.test(String(h.joinKnock.lead))) out.held.joinKnock = { team: String(h.joinKnock.team), lead: String(h.joinKnock.lead) }; /* plant:knock-file */", ""], "knockFile");
   await plantWire("dsp110", ["  if (!signinDoorsSigned(held.doors, held.doorsSig, held.cert)) return []; /* plant:door-shown-signed */\n", ""], "doorsShownSigned");
   /* The page's half, imported again with the line planted. */
   const plantPage = async (id, swap, name) => {
@@ -7050,7 +7106,7 @@ if (!PLANTS_OFF) {
   await plant("dsfep5", ["  if (signedIn && held && held.freed > 0) view.freed = held.freed; /* plant:view-freed */", ""], "freedDoor");
   await plant("dsfep6", ["  return Object.assign({}, held, { checked: now, reached: true, said: ans.reason, ask: freed || held.ask === true,", "  return Object.assign({ provider: held.provider, sub: held.sub, seed: held.seed }, { checked: now, reached: true, said: ans.reason, ask: freed || held.ask === true,"], "freedKeeps");
   await plantPage("dsfep7", ["    freed: signedIn ? signinTimeRead(o.freed) : 0, /* plant:read-freed */", "    freed: 0,"], "freedDoor");
-  await plantPage("dsfep8", ["  else if(!works && v.signedIn && v.freed>0) state=\"freed\"; /* plant:door-state-freed */", ""], "freedDoor");
+  await plantPage("dsfep8", ["  else if(!works && v.signedIn && v.freed>0 && v.refused!==\"no-role\") state=\"freed\"; /* plant:door-state-freed */", ""], "freedDoor");
   await plantPage("dsfep9", ["  if(ds.state===\"freed\") return [t(\"This account's seat on the team has been taken back.\"), /* plant:door-lines-freed */", "  if(false) return [t(\"This account's seat on the team has been taken back.\"),"], "freedDoor");
   await plantPage("dsfep10", ["|| ds.state===\"freed\") return doorLaterHtml(v, ds); /* plant:door-later-freed */", ") return doorLaterHtml(v, ds);"], "freedDoor");
   /* was: Check now among the quiet presses, and the quiet list pushed a press at a time; the designed door puts Check now beside Buy a licence. */

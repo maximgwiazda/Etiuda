@@ -24,7 +24,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
-import { shellText, fileOf } from "./shell-code.cjs";
+import { shellText, fileOf, sectionOf } from "./shell-code.cjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 createRequire(import.meta.url)("./engine.js").ensureOutputs(); /* the outputs are this source's first (tests/engine.js ensureOutputs) */
@@ -46,13 +46,9 @@ function check(ok, line) {
 const FROM = "/* A WEB ADDRESS LEAVES ONLY FOR A CLICK ON IT.";
 const HEAD = "/* ---- the version note (board 991)";
 const TAIL = "\n/* THE HARNESS'S OWN WINDOW";
-/* A slice is cut from the one file of the shell's code that holds its head (tests/shell-code.cjs). */
+/* The two stretches are read wherever each sits in the shell's code, and joined (tests/shell-code.cjs, sectionOf). */
 function section(src) {
-  src = fileOf(src, HEAD);
-  const from = src.indexOf(FROM), at = src.indexOf(HEAD), end = src.indexOf(TAIL, at);
-  if (from < 0 || at < from || src.indexOf(HEAD, at + 1) >= 0 || src.indexOf(FROM, from + 1) >= 0 || end < 0)
-    throw new Error("the link rule and the version note's section are not in shell/main.js once, in that order");
-  return src.slice(from, end);
+  return [FROM, HEAD].map(h => sectionOf(src, h, [FROM, HEAD, TAIL])).join("\n");
 }
 const META_FROM = "let engineVersionRead = null;";
 const META_TAIL = "\n/* AN EDITION FOR A NEWER ENGINE";

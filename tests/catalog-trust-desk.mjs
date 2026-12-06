@@ -722,7 +722,7 @@ if (process.argv[2] === "--launch") {
    ================================================================================================ */
 async function parent() {
   const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-  const EXPECTED = 144 + 4 + (PLANTS_OFF ? 0 : 7); /* r17a to r17d, and r17e (a plant) with plants on */
+  const EXPECTED = 145 + 6 + (PLANTS_OFF ? 0 : 7); /* 78e; r17a to r17d, r17f and r17g, and r17e (a plant) with plants on */
   let asserted = 0, failed = 0;
   const check = (ok, line) => { asserted++; if (ok) console.log("  ok   " + line); else { failed++; console.log("  FAIL " + line); } };
 
@@ -1605,10 +1605,10 @@ async function parent() {
         toast: load76.toast || "", rev: load76.heldRev, errors: errs76b.slice(0, 2) }));
 
     /* A desk that joined a team, its lead pinned in desk.json. In 76d the lead is somebody else; in 76e and 76f the
-       lead is the key that signs the lamp catalog, so the folder's signed edition is the team's own. */
-    const pinLead = (lab, pub) => {
+       lead is the key that signs the lamp catalog, so the folder's signed edition is the team's own, and its pin carries that key's id. */
+    const pinLead = (lab, pub, keyId) => {
       const at = path.join(lab, "userdata", "desk.json"), desk = JSON.parse(fs.readFileSync(at, "utf8"));
-      desk.teamPins = { "t-aabbccddeeff0011": { keyId: "quay-lead", public: pub } };
+      desk.teamPins = { "t-aabbccddeeff0011": { keyId: keyId || "quay-lead", public: pub } };
       fs.writeFileSync(at, JSON.stringify(desk));
     };
     const leadPair = crypto.generateKeyPairSync("ed25519");
@@ -1636,7 +1636,7 @@ async function parent() {
 
     const lab76e = scenario([["catalogs/lamp-own.ec", atRev(1, "2026-07-01")], ["catalogs/lamp-2.ec", sign(atRev(2, "2026-09-01"))],
       ["catalogs/etiuda-ring.json", ring]]);
-    pinLead(lab76e, pubHex(pair.publicKey));
+    pinLead(lab76e, pubHex(pair.publicKey), KEY_ID);
     const boot76e = run(lab76e, ["boot", "settle", "offer", "yes", "settle"]);
     const load76e = run(lab76e, ["dom", "library", "load:lamp-own.ec", "settle", "said", "yes", "settle"], true);
     const bootOffer = boot76e.offers[0] || {}, ownOffer = load76e.offers[load76e.offers.length - 1] || {};
@@ -1649,7 +1649,7 @@ async function parent() {
         rev: load76e.heldRev, trust: load76e.heldAtEnd, errors: (boot76e.errors || []).concat(load76e.errors || []).slice(0, 2) }));
 
     const lab76f = scenario([["catalogs/lamp-2.ec", sign(atRev(2, "2026-09-01"))], ["catalogs/etiuda-ring.json", ring]]);
-    pinLead(lab76f, pubHex(pair.publicKey));
+    pinLead(lab76f, pubHex(pair.publicKey), KEY_ID);
     const boot76f = run(lab76f, ["boot", "settle", "offer", "yes", "settle"]);
     const otherDoc = atRev(1, "2026-09-02");
     otherDoc.id = "other-shop";
@@ -1708,7 +1708,7 @@ async function parent() {
     /* The listing's own offer of a higher edition, on a desk whose lead signs the catalog: another key's higher rev
        is not offered, and the lead's next one is. */
     const lab76j = scenario([["catalogs/lamp-2.ec", sign(atRev(2, "2026-09-01"))], ["catalogs/etiuda-ring.json", ring2]]);
-    pinLead(lab76j, pubHex(pair.publicKey));
+    pinLead(lab76j, pubHex(pair.publicKey), KEY_ID);
     const boot76j = run(lab76j, ["boot", "settle", "offer", "yes", "settle"]);
     fs.writeFileSync(path.join(lab76j, "catalogs", "lamp-9.ec"), JSON.stringify(sign2(atRev(9, "2026-09-09"))), "utf8");
     const foreign76j = run(lab76j, ["wire", "listing", "settle", "offer"], true);
@@ -2186,6 +2186,15 @@ async function parent() {
       "78d a file naming the pinned lead's key that the lead's key does not verify, with no ring beside it, is offered as changed since it was signed: "
       + JSON.stringify({ shown: o78d.shown, trust: o78d.trust || null, signer: o78d.signer || null, errors: errs78(open78d) }));
 
+    /* An unsigned file opened on that desk, with nothing loaded, is offered with the team leader's unsigned line, read from the string table's English. */
+    const lab78e = scenario([["catalogs/lamp.ec", payload("2026-09-01")]]);
+    pinAs(lab78e, pubHex(pair.publicKey), KEY_ID);
+    const open78e = run(lab78e, ["wire", "click:catalogs/lamp.ec", "settle", "offer"]);
+    const o78e = open78e.offers[0] || {};
+    check(o78e.shown === true && same(o78e.trust, ["Not signed by the team leader. Ask the team leader for a signed revision."]) && !errs78(open78e).length,
+      "78e an unsigned file opened on a desk with a team leader pinned, nothing loaded, is offered saying the team leader did not sign it: "
+      + JSON.stringify({ shown: o78e.shown, trust: o78e.trust || null, errors: errs78(open78e) }));
+
     /* R17 (r17a to r17e): ONE TEAM'S PINNED LEAD DOES NOT MAKE A CATALOG LEAD-SIGNED IN ANOTHER TEAM'S PLACE, on a desk pinned to two relay teams.
        MOVED, P4. team-join's 15cd and 15cg held it for one folder a desk was pointed at in turn, team A's then team B's (a folder joined and read as a team), and were retired
        with the folder join; the plant lifting folderLeadPublics' own-pin rule (plant:folder-publics-trusted) never had a lift. 15cd said "a catalog signed by team A's lead is not
@@ -2203,10 +2212,10 @@ async function parent() {
     const teamBR17 = signByR17({ format: 1, kind: "etiuda-team", id: TBR17, catalogs: [ID], lead: LBR17, sealed: false, exportsSealed: false, epoch: 1,
       channel: relayChannelOf(TBR17), roster: [] }, pairBR17.privateKey, LBR17.keyId);
     /* A desk pinned to both teams, following B over the relay: B's file (rev 1, by B's lead) and A's (rev 2, by A's lead) in B's mirror, B's team file with them unless `bare`. */
-    const twoTeamsR17 = (files, bare) => {
+    const twoTeamsR17 = (files, bare, pinA) => {
       const lab = scenario(files.concat(bare ? [] : [["catalogs/etiuda-team.json", teamBR17]]));
       const ud = path.join(lab, "userdata"), dj = path.join(ud, "desk.json"), d = JSON.parse(fs.readFileSync(dj, "utf8"));
-      d.teamPins = { [TBR17]: LBR17, [TAR17]: LAR17 };
+      d.teamPins = { [TBR17]: LBR17, [TAR17]: pinA || LAR17 };
       fs.writeFileSync(dj, JSON.stringify(d));
       relayizeDesk(ud);
       relayMirrorProgram({ store: path.join(lab, "catalogs"), mirror: relayMirrorOf(ud, TBR17) }).syncOnce();
@@ -2237,6 +2246,22 @@ async function parent() {
     check(bootR17d.reloaded === true && bootR17d.heldRev === 2 && !!crossRowR17d && crossRowR17d.sigw === LEAD_WORD_R17 && !errs78(bootR17d, libR17d).length,
       "r17d THE CONTROL: the same two files with no whole team file of B in the mirror bind every pinned lead, so team A's higher rev is held and the Library says its lead signed it: "
       + JSON.stringify({ rev: bootR17d.heldRev, word: crossRowR17d && crossRowR17d.sigw, errors: errs78(bootR17d, libR17d) }));
+    /* The same scene with A's file naming B's key id: a pinned lead's signature counts only under that lead's own key id, so neither the boot nor the Library takes it. */
+    const labR17f = twoTeamsR17([bothFilesR17[0], ["catalogs/crossed.ec", signByR17(atR17(2), pairAR17.privateKey, LBR17.keyId)]], true);
+    const libR17f = libOf(labR17f);
+    const bootR17f = run(labR17f, ["boot", "settle", "offer", "yes", "settle"]);
+    const crossRowR17f = row(libR17f, "crossed.ec");
+    check(bootR17f.reloaded === true && bootR17f.heldRev === 1 && !!crossRowR17f && crossRowR17f.sigw !== LEAD_WORD_R17 && !!crossRowR17f.key && crossRowR17f.key.state !== V2.V2_SIG_VALID
+      && !errs78(bootR17f, libR17f).length,
+      "r17f with every pinned lead bound, a file team A's lead signed under team B's lead's key id is not held and the Library does not say a lead signed it: "
+      + JSON.stringify({ rev: bootR17f.heldRev, word: crossRowR17f && crossRowR17f.sigw, key: said(crossRowR17f), errors: errs78(bootR17f, libR17f) }));
+    /* One key leading both teams under two key ids: in team B's mirror only B's key id counts, so B's key naming A's pin's key id is not held. */
+    const sameKeyA = { keyId: "lead-a", public: LBR17.public };
+    const labR17g = twoTeamsR17([bothFilesR17[0], ["catalogs/crossed.ec", signByR17(atR17(2), pairBR17.privateKey, sameKeyA.keyId)]], false, sameKeyA);
+    const bootR17g = run(labR17g, ["boot", "settle", "offer", "yes", "settle"]);
+    check(bootR17g.reloaded === true && bootR17g.heldRev === 1 && !errs78(bootR17g).length,
+      "r17g with one key leading both teams under two key ids, team B's mirror does not hold a file that key signed under team A's key id: "
+      + JSON.stringify({ rev: bootR17g.heldRev, errors: errs78(bootR17g) }));
     if (PLANTS_OFF) console.log("  SKIP  r17e lifting plant:folder-publics-trusted binds the signature to every pinned lead in team B's mirror (ETIUDA_PLANTS=off)");
     else {
       const labR17e = twoTeamsR17(bothFilesR17);

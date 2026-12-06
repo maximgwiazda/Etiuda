@@ -752,13 +752,15 @@ function catalogPeek(text) {
 }
 /* The ring entry's public, when the signature verifies for this catalog's own id. "" when it does not:
    unsigned, a key the ring does not list, and a signature that fails are all "". A caller may test it as a yes or no.
-   When pinPublic is given, returns a boolean verifying the signature against that public key. */
-function catalogSigValid(data, pinPublic) {
+   When pinPublic is given, returns a boolean verifying the signature against that public key, and with pinKeyId only a
+   signature naming that key id: a pinned lead's signature counts under the pin's own key id. */
+function catalogSigValid(data, pinPublic, pinKeyId) {
   const sig = data && data.sig;
   /* A signature is its 64 bytes in hex, of either case: the same bytes verify whichever case the signing tool wrote. */
   if (!data || !sig || sig.alg !== "Ed25519" || !/^[0-9a-fA-F]{128}$/.test(String(sig.value || ""))) return pinPublic !== undefined ? false : ""; /* plant:sig-hex-case */
   if (pinPublic !== undefined) {
     if (!/^[0-9a-f]{64}$/.test(String(pinPublic || ""))) return false;
+    if (pinKeyId && String(sig.keyId || "") !== String(pinKeyId)) return false;
     try {
       const key = crypto.createPublicKey({ key: Buffer.concat([SPKI_ED25519, Buffer.from(pinPublic, "hex")]), format: "der", type: "spki" });
       return crypto.verify(null, signedBytesOf(data), key, Buffer.from(String(sig.value), "hex"));
@@ -866,16 +868,24 @@ function folderLeadPublics() {
   }
   return all;
 }
+/* folderLeadPublics as the pinned keys, key id and public: where this folder's team is known, a key of its lead's public counts only
+   under that team's pin's key id, so one key leading two teams under two key ids signs for each only under its own. */
+function folderLeadKeys() {
+  const bound = folderLeadPublics();
+  if (bound === null) return null;
+  const doc = bound.length ? folderTeamDoc() : null, pin = doc ? pinTrusted(doc.id) : null;
+  return pinnedLeadKeys().filter(k => bound.indexOf(String(k.public)) >= 0 && !(pin && k.public === pin.public && k.keyId !== pin.keyId));
+}
 /* The public a catalog may be chosen under without the agent asking. With no lead pinned, any key the ring verifies.
    Where this folder's team is known, only the key pinned for that team, team file or none: a key pinned for another
    team verifies nothing here. With no team known and no whole team file, any pinned lead's key, since the ring is the share's to write. */
 function catalogLeadOk(data) {
-  const bound = folderLeadPublics();
+  const bound = folderLeadKeys();
   if (bound === null) return catalogSigValid(data);
   const sig = data && data.sig;
   if (!bound.length || !data || !sig || sig.alg !== "Ed25519" || !/^[0-9a-fA-F]{128}$/.test(String(sig.value || ""))) return ""; /* plant:lead-hex-case */
-  for (const pub of bound) {
-    if (catalogSigValid(data, pub)) return pub;
+  for (const k of bound) {
+    if (catalogSigValid(data, k.public, k.keyId)) return String(k.public);
   }
   return "";
 }
@@ -1595,6 +1605,14 @@ ipcMain.on("etiuda:catalog-taken", (e, pin, text) => {
   try { win = BrowserWindow.fromWebContents(e.sender); } catch { win = null; }
   writeInUse(key, win);
   noteOpenedTaken(key, backed, win);
+});
+/* The agent declined the offer of the catalog pinned `pin`: where that is the file this launch was opened with, it is let go,
+   so the folder's own catalog is read again and the team's editions reach the page unasked. */
+ipcMain.on("etiuda:catalog-declined", (e, pin) => {
+  if (!fromEngine(e) || !openedWith || catalogFrom !== openedWith) return;
+  let mine = "";
+  try { const doc = catalogDocIn(catalogJson || ""); mine = doc ? signedSha(doc) : ""; } catch { mine = ""; }
+  if (mine && String(pin || "") === mine) releaseOpened();
 });
 /* The page put the catalog down. The lead, the team pin and the desk's key stay. */
 /* A SYNC SEND WAITS FOR ITS ANSWER FOR EVER, so this answers on every path: without one the page's thread stops inside the
@@ -3766,16 +3784,16 @@ function chainListed(doc, catalogs) {
    its chain's first hop, from one (grew.sha). Unknown is not listed. */
 function teamListedDoc(doc, use) {
   if (!chainListed(doc, use.catalogs)) return false;
-  const pub = String(use.seal && use.seal.lead && use.seal.lead.public || "");
+  const pub = String(use.seal && use.seal.lead && use.seal.lead.public || ""), kid = String(use.seal && use.seal.lead && use.seal.lead.keyId || "");
   if (use.catalogs.indexOf(String(doc.id)) >= 0) {
     let own = true;
-    own = catalogSigValid(doc, pub) === true; /* plant:s5-listed-lead */
+    own = catalogSigValid(doc, pub, kid) === true; /* plant:s5-listed-lead */
     return own;
   }
   const ids = lineageOf(doc);
   const hop = ids.length === 2 ? String(doc.grew && doc.grew.sha || "") : ids.length > 2 ? firstHopSha(ids[ids.length - 2], ids[ids.length - 1]) : "";
   let first = true;
-  first = leadSignedPin(hop, pub); /* plant:s5-first-hop */
+  first = leadSignedPin(hop, pub, kid); /* plant:s5-first-hop */
   return first;
 }
 /* The grew.sha of the copy `id` that grew from `root`: as seen this run, else read from the catalog folder's root or from this
@@ -3806,9 +3824,9 @@ function hopShaOnDisk(id, root) {
 /* True where `pin` is the signed hash of an edition `leadPublic` signed, found among what this desk was handed or holds in its
    catalog folder, envelopes it can open included. Kept once found; anything not found is false. */
 const leadPinsSeen = new Set();
-function leadSignedPin(pin, leadPublic) {
+function leadSignedPin(pin, leadPublic, leadKeyId) {
   if (!PIN_RE.test(pin) || !/^[0-9a-f]{64}$/.test(leadPublic)) return false;
-  const key = pin + "|" + leadPublic;
+  const key = pin + "|" + leadPublic + "|" + String(leadKeyId || "");
   if (leadPinsSeen.has(key)) return true;
   const texts = [loadedText];
   for (const m of [handedUse, handedAsked]) { const got = m.get(pin); if (got && typeof got.text === "string") texts.push(got.text); }
@@ -3819,7 +3837,7 @@ function leadSignedPin(pin, leadPublic) {
     const d = t ? catalogDocIn(t) : null;
     let sha = "";
     try { sha = d ? signedSha(d) : ""; } catch { sha = ""; }
-    if (sha === pin && catalogSigValid(d, leadPublic) === true) { leadPinsSeen.add(key); return true; }
+    if (sha === pin && catalogSigValid(d, leadPublic, leadKeyId) === true) { leadPinsSeen.add(key); return true; }
   }
   return false;
 }
@@ -5283,7 +5301,7 @@ function teamSealedHere(team) {
     if (!(d && d.kind === SEALED_KIND && String(d.team) === team && Number.isInteger(d.epoch) && kept[d.epoch])) continue;
     let rev = -1, doc = null;
     try { const text = openSealed(teamKeyAt(team, d.epoch), d); doc = text ? JSON.parse(text) : null; } catch { doc = null; }
-    if (!(doc && pin && catalogSigValid(doc, String(pin.public || "")))) continue; /* plant:sealed-lead-only */
+    if (!(doc && pin && catalogSigValid(doc, String(pin.public || ""), pin.keyId))) continue; /* plant:sealed-lead-only */
     if (Number.isInteger(doc.rev)) rev = doc.rev;
     if (typeof doc.id === "string") ids.add(doc.id);
     if (d.epoch > bestEpoch || (d.epoch === bestEpoch && rev > bestRev)) { best = path.basename(f); bestEpoch = d.epoch; bestRev = rev; } /* plant:relay-open-newest */
@@ -10603,9 +10621,9 @@ function signinAskedOf(v) {
 }
 const signinAskedWords = names => names.length ? { asked: names } : {};
 /* THE INVITATIONS WAITING FOR THIS PERSON (board 1017), as the signin/desk answer names them: each kept whole or not at all, the licence
-   by its reference, the inviting lead by pseudonym and name, the team by id and name, its end, and `confirm` where the provider does not
-   vouch the address. Kept for the Join; the page is handed the names and the team id, by place (signinInvitedView), the id so a Join it
-   confirmed is told for its team. */
+   by its reference, the inviting lead by pseudonym, name and the key its door for that team stands under (where the service names one),
+   the team by id and name, its end, and `confirm` where the provider does not vouch the address. Kept for the Join; the page is handed
+   the names and the team id, by place (signinInvitedView), the id so a Join it confirmed is told for its team. */
 const SIGNIN_INVITED_MAX = 8;
 function signinInvitedOf(v) {
   const out = [];
@@ -10616,7 +10634,8 @@ function signinInvitedOf(v) {
     if (!lead || !/^[0-9a-f]{32}$/.test(String(e.licence)) || !Number.isSafeInteger(e.until) || e.until <= 0) continue;
     if (!/^[0-9a-f]{64}$/.test(String(lead.person))) continue; /* plant:invited-person */
     if (e.team !== null && e.team !== undefined && !/^t-[0-9a-f]{16}$/.test(String(e.team))) continue;
-    out.push(Object.assign({ licence: String(e.licence), lead: { person: String(lead.person), name: plain(lead.name) }, team: e.team ? String(e.team) : null,
+    out.push(Object.assign({ licence: String(e.licence), lead: Object.assign({ person: String(lead.person), name: plain(lead.name) },
+      /^[0-9a-f]{64}$/.test(String(lead.key)) ? { key: String(lead.key) } : {}), team: e.team ? String(e.team) : null,
       label: plain(e.label) || null, until: e.until }, e.confirm === true ? { confirm: true } : {}));
     if (out.length >= SIGNIN_INVITED_MAX) break;
   }
@@ -10656,7 +10675,8 @@ function signinJoinOf(res) {
   return "refused";
 }
 /* `held` after the Join of invitation `n` was answered `said`: the invitation leaves the list unless nothing came back, clock was stale, or the licence was full;
-   a "waiting" keeps whom it waits on, beside the leads the last answer named; an "accepted" or "waiting" Join with a team owes its knock until joined. */
+   a "waiting" keeps whom it waits on, beside the leads the last answer named; an "accepted" or "waiting" Join with a team owes its knock until joined,
+   at the inviting lead's own door, so an invitation naming no key owes none. */
 function signinJoinSettle(held, n, said) {
   const list = Array.isArray(held.invited) ? held.invited : [], inv = list[n];
   if (!inv || said === "unreached" || said === "stale" || said === "full") return held; /* plant:join-stale-kept */
@@ -10664,16 +10684,18 @@ function signinJoinSettle(held, n, said) {
   delete out.joinWait;
   if (!out.invited.length) delete out.invited;
   if (said === "waiting") Object.assign(out, { joinWait: lead }, lead === "-" || asked.indexOf(lead) >= 0 ? {} : { asked: asked.concat([lead]).slice(0, 8) }); /* plant:join-wait */
-  /* The knock a Join owes at its team's door, kept past an accepted or waiting Join until a renewal hands that door (signinJoinKnockOf). */
-  if ((said === "waiting" || said === "accepted") && inv.team) out.joinKnock = inv.team; /* plant:join-knock */
+  /* The knock a Join owes at its team's door under its lead's key, kept past an accepted or waiting Join until a renewal hands that door (signinJoinKnockOf). */
+  if ((said === "waiting" || said === "accepted") && inv.team && inv.lead.key) out.joinKnock = { team: inv.team, lead: inv.lead.key }; /* plant:join-knock */
   else if (said === "accepted") delete out.joinKnock; /* plant:knock-accepted */
   return out;
 }
 /* The door a Join left waiting is owed, once the seat it waited for hands it: its place among the doors `shown`, and `held` without the
-   debt, so it is knocked once; -1 and `held` as it was where no door of that team is shown. */
+   debt, so it is knocked once; -1 and `held` as it was where no door of that team under the inviting lead's key is shown. Two leads'
+   doors may name one team id, so the team alone picks none. */
 function signinJoinKnockOf(held, shown) {
-  const team = held && typeof held.joinKnock === "string" ? held.joinKnock : "";
-  const d = team ? (shown || []).find(x => held.doors[x.n] && held.doors[x.n].team === team) : null; /* plant:knock-team */
+  const k = held && held.joinKnock && typeof held.joinKnock === "object" ? held.joinKnock : {};
+  const team = typeof k.team === "string" ? k.team : "", lead = typeof k.lead === "string" ? k.lead : "";
+  const d = team && lead ? (shown || []).find(x => held.doors[x.n] && held.doors[x.n].team === team && held.doors[x.n].lead === lead) : null; /* plant:knock-team */
   if (!d) return { n: -1, held: held };
   const out = Object.assign({}, held);
   delete out.joinKnock; /* plant:knock-once */
@@ -11061,7 +11083,7 @@ function signinFileRead(text, packed) {
   if (out.held && h.buy && typeof h.buy === "object") { const b = signinBuyKept(h.buy.pays, h.buy.held); if (b) out.held.buy = b; } /* plant:buy-file */
   if (out.held) Object.assign(out.held, signinAskedWords(signinAskedOf(Array.isArray(h.asked) ? h.asked.map(n => ({ lead: { name: n } })) : null))); /* plant:asked-file */
   if (out.held) Object.assign(out.held, signinInvitedWords(signinInvitedOf(h.invited)), signinJoinWaitKept(h, out.held) ? { joinWait: h.joinWait } : {});
-  if (out.held && /^t-[0-9a-f]{16}$/.test(String(h.joinKnock))) out.held.joinKnock = String(h.joinKnock); /* plant:knock-file */
+  if (out.held && h.joinKnock && /^t-[0-9a-f]{16}$/.test(String(h.joinKnock.team)) && /^[0-9a-f]{64}$/.test(String(h.joinKnock.lead))) out.held.joinKnock = { team: String(h.joinKnock.team), lead: String(h.joinKnock.lead) }; /* plant:knock-file */
   if (out.held && h.org && typeof h.org === "object") out.held.org = { tid: SIGNIN_TENANT.test(String(h.org.tid)) ? String(h.org.tid).toLowerCase() : "", /* plant:org-file */
     hd: typeof h.org.hd === "string" && h.org.hd.length <= 253 ? h.org.hd.toLowerCase() : "" };
   if (out.held && out.held.cert) {
@@ -11374,8 +11396,22 @@ function signinDoorKept(team, mirror, id) {
   if (held && held.ended > 0) return false; /* plant:ended-request */
   const doc = signinDoorRequest(memberRequestDoc(j, null, me, null), me.id, me.key, held && held.cert, id, Date.now());
   if (!doc) return false;
-  try { writeJoin(doc, file); return true; }
+  try { writeJoin(doc, file); }
   catch (e) { console.error("etiuda: the request at the team's door could not be written - " + e.message); return false; }
+  /* Leaving a team can throw (setting its relay aside, a rename); the others are still left and the request stands. */
+  for (const t of signinDoorLeaves(team)) {
+    try { forgetLead(t); } catch (e) { console.error("etiuda: a team this desk was taken off could not be left - " + e.message); }
+  }
+  return true;
+}
+/* The teams a join at the door of `team` leaves once its request is written, as an invitation's yes leaves the teams held (takeInvite):
+   each other team pinned whose roster has taken this desk off. One the relay alone refused may take it back, so its pin stays. */
+function signinDoorLeaves(team) {
+  const me = deskBranch ? branchIdOf(deskBranch.sign.pub) : "";
+  return otherTeamsHeld(team).filter(t => {
+    const roster = teamRoster[t];
+    return newestEpoch(t) > 0 && !!me && !!roster && Array.isArray(roster.desks) && roster.desks.indexOf(me) < 0;
+  });
 }
 /* THE DOORS OFFERED (the door-finding): while this desk is signed in with a certificate that stands, keeps no team (no lead pinned)
    and asks to join none, each door it was handed, by the relay's host and the lead's print, the 16 hex Studio's Settings show, so
@@ -11409,6 +11445,9 @@ function signinDoorJoin(n) {
   const d = Number.isInteger(n) && shown.some(x => x.n === n) ? held.doors[n] : null;
   const me = d ? branchIdentity(true) : null;
   if (!d || !me) return Object.assign({}, joinView(), { refused: "door" }); /* plant:door-join-offered */
+  /* The teams this desk was taken off are left once the request is written (signinDoorLeaves), so Cancel before then puts every pin
+     back; where machine policy holds one, the press changes nothing. */
+  if (inviteStays(d.team)) return Object.assign({}, joinView(), { refused: "door" });
   const nonce = crypto.randomBytes(32).toString("hex");
   const before = inviteBeforeFor(d.team, teamJoin);
   teamJoin = { team: d.team, file: "", nonce: nonce, commit: joinCommit(d.team, me.key, me.box, nonce), asked: Date.now(), held: newestEpoch(d.team),
