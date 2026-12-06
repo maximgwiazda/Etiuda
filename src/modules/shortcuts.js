@@ -122,7 +122,15 @@ const SC_DEFS=[
     def:{code:"KeyZ",key:"z",ctrl:1,alt:0,shift:0,meta:0},inField:1,fixed:1},
   {id:"escape",label:"Escape / clear",
     hint:"Closes or clears one thing per press: panels, then search, then intents, then all tabs",
-    def:{code:"Escape",key:"Escape",ctrl:0,alt:0,shift:0,meta:0},inField:1,fixed:1}
+    def:{code:"Escape",key:"Escape",ctrl:0,alt:0,shift:0,meta:0},inField:1,fixed:1},
+  /* The size keys are the shell's (or the browser's), taken before the page sees them, so fixed: listed, never matched here.
+     By the character typed and no code, as the shell reads them, so the keypad's match too; def2 is the unshifted plus key. */
+  {id:"zoomIn",label:"Zoom in",hint:"Ctrl with the mouse wheel also changes the size.",
+    def:{code:"",key:"+",ctrl:1,alt:0,shift:0,meta:0},def2:{code:"",key:"=",ctrl:1,alt:0,shift:0,meta:0},inField:1,fixed:1},
+  {id:"zoomOut",label:"Zoom out",hint:"Ctrl with the mouse wheel also changes the size.",
+    def:{code:"",key:"-",ctrl:1,alt:0,shift:0,meta:0},inField:1,fixed:1},
+  {id:"zoomReset",label:"Default size",
+    def:{code:"",key:"0",ctrl:1,alt:0,shift:0,meta:0},inField:1,fixed:1}
 ];
 function emptyChord(){ return {code:"",key:"",ctrl:0,alt:0,shift:0,meta:0}; }
 function cloneChord(c){ return Object.assign(emptyChord(), c||{}); }

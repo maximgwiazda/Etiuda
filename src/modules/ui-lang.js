@@ -693,10 +693,14 @@ UI_STRINGS.pl={
   "Tabs and the customer":"Rozmowy i klient", /* words: placeholder */
   "Finding a card":"Szukanie karty", /* words: placeholder */
   "Editing the catalog":"Edycja katalogu", /* words: placeholder */
-  "Panels":"Panele", /* words: placeholder */
+  "Panels and size":"Panele i rozmiar",
   "Team and seat":"Zespół i miejsce", /* words: placeholder */
   "Buying":"Zakup", /* words: placeholder */
-  "The grammar the rest stands on: Esc is how key capture itself cancels, arrows and Enter keep their native meanings, and a held Ctrl is a hold, not a chord.":"Zasady, na których opiera się reszta: Esc anuluje samo przechwytywanie klawiszy, strzałki i Enter zachowują swoje zwykłe znaczenie, a przytrzymany Ctrl to przytrzymanie, nie skrót.",
+  "The grammar the rest stands on: Esc is how key capture itself cancels, arrows and Enter keep their native meanings, a held Ctrl is a hold, not a chord, and the size keys follow the system's own.":"Zasady, na których opiera się reszta: Esc anuluje samo przechwytywanie klawiszy, strzałki i Enter zachowują swoje zwykłe znaczenie, przytrzymany Ctrl to przytrzymanie, a nie skrót, a klawisze rozmiaru działają jak w systemie.",
+  "Zoom in":"Powiększ",
+  "Zoom out":"Pomniejsz",
+  "Default size":"Rozmiar domyślny",
+  "Ctrl with the mouse wheel also changes the size.":"Rozmiar zmienia też Ctrl z kółkiem myszy.",
   "Keep current":"Zachowaj obecny",
   "Load it":"Wczytaj",
   "Load catalog file":"Wczytaj plik katalogu",
