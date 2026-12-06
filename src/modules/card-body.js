@@ -49,7 +49,7 @@ function cardBodyHtml(m,i,ctx){
     const catBadge='<span class="cbadge cat" title="'+esc(t("In a supporting category, relevant regardless of the intent"))+'">'+esc(t("Also helps"))+'</span>';
     if(hit) cardH+=hitBadge;
     if(catHit) cardH+=catBadge;
-    if(fav) cardH+='<span class="cbadge fav" title="'+esc(t("In Favourites"))+'">'+esc(t("fav"))+'</span>';
+    if(fav) cardH+='<span class="cbadge fav" title="'+esc(t("Favourite"))+'">'+esc(t("fav"))+'</span>';
     /* Moved counts as edited now that order is content: the card differs from the one
        the catalog shipped, even though its words do not. So does a card of your own. */
     if(m._custom || m._overridden || movedCardIds().has(m.id))

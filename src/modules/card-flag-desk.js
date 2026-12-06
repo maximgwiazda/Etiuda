@@ -109,7 +109,7 @@ function showFlagSent(id){
   const hint=t("What looks wrong (optional), then Enter");
   const b=flagBubble(id,
     '<h3 id="eFlagT">'+esc(t("Sent to the team leader"))+'</h3>'
-    +'<p>'+esc(t("The team leader will see it in Studio, and the answer comes with the team's next edition. If you know what is wrong, add it here."))+'</p>'
+    +'<p>'+esc(t("The team leader sees this in Studio. The answer comes in the team's next revision. Details of what needs correcting can be added here."))+'</p>'
     +'<input type="text" class="e-flag-note" placeholder="'+esc(hint)+'" aria-label="'+esc(hint)+'" spellcheck="false" autocomplete="off">'
     +'<p class="e-flag-why" role="alert" hidden></p>'
     +'<div class="tour-actions"><button type="button" class="btn" data-flag="back">'+esc(t("Take it back"))+'</button>'
@@ -157,7 +157,7 @@ function showFlagFull(id){
   fullOpen=id;
   const b=flagBubble(id,
     '<p id="eFlagT">'+esc(t("This desk has already sent as many flags on this catalog as it can, so this one was not sent."))
-    +' '+esc(t("Room comes back as the team leader answers."))+'</p>'
+    +' '+esc(t("The limit frees as the team leader answers."))+'</p>'
     +'<div class="tour-actions"><button type="button" class="btn primary" data-flag="done">'+esc(t("Done"))+'</button></div>',
     ()=>buttonOf(id), 300, ()=>{ if(fullOpen===id) fullOpen=""; });
   try{ b.el.querySelector('[data-flag="done"]').focus({preventScroll:true}); }catch(e){}

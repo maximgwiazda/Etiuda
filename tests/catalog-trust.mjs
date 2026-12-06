@@ -193,8 +193,8 @@ try {
   check(JSON.stringify(marks) === JSON.stringify([
       ["s-valid", "Signed by the team leader", "Signed by Ewa, the team leader", true],
       ["s-valid", "Signed by the team leader", "Signed by the team leader", true], "none",
-      ["s-none", "Not signed", "Not signed by the team leader. Ask Ewa for a signed edition.", false], "none",
-      ["s-bad", "Changed since signing", "Changed since Ewa signed it. Ask for a new edition.", false],
+      ["s-none", "Not signed", "Not signed by the team leader. Ask Ewa for a signed revision.", false], "none",
+      ["s-bad", "Changed since signing", "Changed after signing. Ask Ewa for a new revision.", false],
       "none",
       "none", "none",
       ["s-none", "Unknown signature", "This computer does not recognise the signature.", false]])
@@ -214,8 +214,8 @@ try {
   ST.lsSet("eUiLang", "pl");
   const pl = [TR.trustMarkHtml(V2.V2_SIG_INVALID, true, ""), TR.trustOfferLine(V2.V2_SIG_UNKNOWN, false), TR.trustMarkHtml(V2.V2_SIG_NONE, true, "Ewa"), TR.trustMarkHtml(V2.V2_SIG_UNKNOWN, true, "")];
   ST.lsSet("eUiLang", "en");
-  check(/aria-label="Zmieniony po podpisaniu" tabindex="0" data-tip="Zmieniony po podpisaniu przez lidera zespołu\. Należy poprosić o nowe wydanie\."/.test(pl[0])
-    && /^Ten plik podpisano kluczem/.test(pl[1]) && /aria-label="Bez podpisu" tabindex="0" data-tip="Brak podpisu lidera zespołu\. Podpisane wydanie może przekazać lider zespołu: Ewa\."/.test(pl[2])
+  check(/aria-label="Zmieniony po podpisaniu" tabindex="0" data-tip="Zmieniono po podpisaniu\. Należy poprosić lidera zespołu o nową wersję\."/.test(pl[0])
+    && /^Ten plik podpisano kluczem/.test(pl[1]) && /aria-label="Bez podpisu" tabindex="0" data-tip="Brak podpisu lidera zespołu\. Podpisaną wersję może przekazać lider zespołu: Ewa\."/.test(pl[2])
     && /aria-label="Nieznany podpis" tabindex="0" data-tip="Ten komputer nie rozpoznaje podpisu\."/.test(pl[3]),
     "2f a desk that reads Polish is told in Polish, on both surfaces (MOVED: the key's names Podpisany and Niepodpisany)");
 
@@ -319,11 +319,11 @@ try {
   electron.shell.openPath = async p => { opened.push(p); return "denied"; };
   const refusedEn = await shown();
   electron.shell.openPath = realOpen;
-  check(downEn.indexOf("does not answer from this computer just now") >= 0 && downPl.indexOf("nie odpowiada teraz") >= 0
+  check(downEn.indexOf("cannot be reached from this computer") >= 0 && downPl.indexOf("jest niedostępny z tego komputera") >= 0
       && fileEn.indexOf("names a file") >= 0 && refusedEn.indexOf("did not open") >= 0
       && opened.length === atOpen + 1,
     "15w7 opening the team's folder says why it did not, in the desk's language, and a refusal from the file manager is its own line: "
-    + "down " + (downEn.indexOf("does not answer from this computer just now") >= 0) + ", polish " + (downPl.indexOf("nie odpowiada teraz") >= 0)
+    + "down " + (downEn.indexOf("cannot be reached from this computer") >= 0) + ", polish " + (downPl.indexOf("jest niedostępny z tego komputera") >= 0)
     + ", file " + (fileEn.indexOf("names a file") >= 0) + ", refused " + (refusedEn.indexOf("did not open") >= 0)
     + ", opened " + opened.length);
 
@@ -341,7 +341,7 @@ try {
       planted.setDown(CF);
       const again = await shown();
       planted.setDown("");
-      turned = again.indexOf("does not answer from this computer just now") < 0;
+      turned = again.indexOf("cannot be reached from this computer") < 0;
       detail = turned ? "the line was gone" : "the line was still said";
     }
     const same = fs.readFileSync(mainPath).equals(before);
