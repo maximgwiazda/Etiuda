@@ -2089,12 +2089,13 @@ function createCore(deps) {
   /* An addressed item that is not itself a deletion has an expiry row of its own, so the next list or upload after its keep takes it out. */
   const keepsRow = m => toOf(m) !== null && !m.del;
 
-  function served(m) {
+  function served(m, toLead) {
     const out = { v: 1, id: m.id, supersedes: m.supersedes, epoch: m.epoch, writer: m.writer, counter: m.counter, del: m.del,
       size: m.size, sig: m.sig, nonce: m.nonce };
     if (m.pub) out.pub = m.pub;
     if (m.place) out.place = m.place;
     if (m.box) out.box = m.box;
+    if (m.door && toLead === true) out.door = m.door; /* plant:door-id-served */
     return out;
   }
 
@@ -2149,7 +2150,7 @@ function createCore(deps) {
     if (answerOnly(s)) return no("not-enrolled");
     const lapsedSince = lapseGate(false);
     if (lapsedSince) return lapsedSince; /* plant:lapse-since */
-    const now = clock(), items = [], me = deskOfKey(s.key);
+    const now = clock(), items = [], me = deskOfKey(s.key), lead = readsHeld(s);
     /* A FULL PAGE OR THE LAST: a row left out (an answer, an expired deletion) is read past, as many rows again as items are still
        wanted, so a page short of sinceMax items holds every item left, which is how the client reads a short page. `last` is the
        last row read; `ended`, that no row follows it. */
@@ -2167,12 +2168,11 @@ function createCore(deps) {
         const m = store.get("blob:" + id);
         let mine = true;
         mine = toOf(m) === null || toOf(m) === me; /* plant:to-since */
-        if (m && !expired(m, now) && !isAnswer(m) && mine) items.push({ seq: m.seq, meta: served(m) });
+        if (m && !expired(m, now) && !isAnswer(m) && mine) items.push({ seq: m.seq, meta: served(m, lead) });
       }
       if (!fill) break;
     }
     /* A removed desk's held blobs: the lead's session lists those addressed to nobody, and an addressee's session those addressed to its desk. */
-    const lead = readsHeld(s);
     if (!lead && me === null) return { ok: true, items, lapse: told() };
     let heldMine = h => toOf(h) === null && lead;
     heldMine = h => (toOf(h) === null ? lead : toOf(h) === me); /* plant:held-to-since */
@@ -2212,7 +2212,7 @@ function createCore(deps) {
       return no("not-enrolled");
     }
     if (m && isAnswer(m)) return no("missing");
-    if (m) return { ok: true, meta: served(m), obj: m.obj };
+    if (m) return { ok: true, meta: served(m, readsHeld(s)), obj: m.obj };
     const h = is(HEX32, id) ? store.get("held:" + id) : undefined;
     let heldMine = !!h && toOf(h) === null && readsHeld(s);
     heldMine = !!h && (toOf(h) === null ? readsHeld(s) : toOf(h) === deskOfKey(s.key)); /* plant:held-to-blob */
@@ -2455,6 +2455,8 @@ function createCore(deps) {
       if (j.a.invite) rec.pub = j.a.pub;
       /* The box its door hello bound, served beside the request so the lead can make the key it is sealed under. */
       if (j.a.door && is(HEX64, j.a.inv.box)) rec.box = j.a.inv.box;
+      /* And the id the relay named that request by, which the lead alone is served (served), so a drop names the request and not an id the desk wrote. */
+      if (j.a.door && is(HEX32, j.a.invite)) rec.door = j.a.invite; /* plant:door-id-kept */
       if (INVITE_PLACE.test(m.place) || ANSWER_PLACE.test(String(m.place)) || toOf(m) !== null) rec.place = m.place;
       store.put("blob:" + m.id, rec);
       noteBlobs(1);
