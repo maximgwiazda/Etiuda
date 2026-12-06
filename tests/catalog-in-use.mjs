@@ -26,7 +26,7 @@ import { relayizeDesk, relayMirrorOf, relayMirrorProgram, relayChannelOf } from 
 import { shellText, shellMain, shellRequire, shellWrite } from "./shell-code.cjs";
 let LEAD_PIN = null;
 const regStand = nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"));
-const EXPECTED = 148 + 4 + 2 + 7 - 1 - 9 + 1; /* 962s5k: + 1; fold 129: 148 at the merge base + 4 (P4's harness: 890v counted again, r16n, 890aq to 890as) + 2 (the in-use mend: 890v2, 890v3) */
+const EXPECTED = 148 + 4 + 2 + 7 - 1 - 9 + 1 + 1; /* 962s5u3k: + 1; 962s5k: + 1; fold 129: 148 at the merge base + 4 (P4's harness: 890v counted again, r16n, 890aq to 890as) + 2 (the in-use mend: 890v2, 890v3) */
 
 /* Moved: the joining words were one paragraph (JOIN_EN_WAS, JOIN_PL_WAS). The confirm now says them as three lines and the whole
    statement one press away (the copywriter's words), {LEAD} filled with the lead's name, and the old paragraph has left the table. */
@@ -2290,8 +2290,8 @@ try {
        signed edition, is unlisted in the answer and the working copy alike; with the switch off, no answer and the copy held. */
     {
       const pinV2 = doc => "sha256:" + crypto.createHash("sha256").update(Buffer.from(V2.v2SignedBytes(doc))).digest("hex");
-      const firstHop = async (name, src) => {
-        const parentDoc = catalog(4, { id: "quay-held", name: "Quay held", card: B0_MARK, unsigned: true });
+      const firstHop = async (name, src, parent) => {
+        const parentDoc = parent || catalog(4, { id: "quay-held", name: "Quay held", card: B0_MARK, unsigned: true });
         const copy = catalog(5, { id: "k-0123456789abcdef-56565656", name: "Quay held, grown", card: B0_MARK, unsigned: true });
         copy.grew = { id: "quay-held", rev: 4, sha: pinV2(parentDoc) };
         const a = await b0Ask(name, { catalogs: ["quay-held"], body: textOf(copy), src, shareFiles: [["quay-own.ec", textOf(parentDoc)]] });
@@ -2306,6 +2306,12 @@ try {
       check(h.answered && !h.team && h.boxed && !h.clear,
         "962s5u3 a copy grown from a catalog that keeps a listed id but is not the lead's signed edition takes no answer under the team key, and its working copy goes to the lead's box alone, never in the clear ("
         + JSON.stringify(h) + ")");
+      /* The first hop the lead's own key signed under another key id is no lead's edition: the pin's own key id signs, as at the listed id. */
+      const ownEd = catalog(4, { id: "quay-held", name: "Quay held", card: B0_MARK, unsigned: true });
+      const hk = await firstHop("s5u3k", undefined, sign(ownEd, lead.privateKey, OTHER)), hl = await firstHop("s5u3l", undefined, sign(ownEd, lead.privateKey, LEAD));
+      check(hk.answered && !hk.team && hk.boxed && !hk.clear && hl.answered && hl.team,
+        "962s5u3k a copy grown at its first hop from an edition the pinned lead's key signed under another key id takes no answer under the team key and goes to the lead's box alone; the same edition under the pin's key id is answered under the team key ("
+        + JSON.stringify({ other: hk, own: hl }) + ")");
       if (PLANTS_OFF) skip("962s5u4 lifting plant:s5-first-hop writes the copy's working copy to the share");
       else {
         const planted = SRC.split("\n").map(l => l.indexOf("plant:s5-first-hop") >= 0 ? "  /* plant:s5-first-hop */" : l).join("\n");
