@@ -1950,8 +1950,13 @@ function createCore(deps) {
     const now = clock(), mark = personMark(team, b.door.person), addr = addressMark(team, from);
     /* A door full for the moment has its own reason, door-full, apart from the refusals above that a desk cannot tell from a stranger's. */
     if (doorFull(now, mark, addr, null)) return no("door-full");
+    /* A knock on a certificate of the licence the team's current grant names, the service's signature holding and the certificate
+       current, as certWhy judges it here, is not counted against the hourly rate and stamps nothing; any other is counted as a stranger's.
+       The door's live and per-person caps hold for both. */
+    let ownLicence = false;
+    ownLicence = knockLicence !== null && certWhy(b.door, b.pub, [knockLicence], now, roots, revokedNow()) === null; /* plant:door-own-licence */
     const stamps = doorStamps(now);
-    if (stamps.length >= DOOR_RATE_MAX) return no("door-full"); /* plant:door-rate */
+    if (!ownLicence && stamps.length >= DOOR_RATE_MAX) return no("door-full"); /* plant:door-rate */
     const id = random(16);
     return issue(b.challenge, seated({ key: null, inv: id, bound: b.key, person: mark }, knocked), () => {
       const ord = (store.get("ord") || 0) + 1;
@@ -1959,7 +1964,7 @@ function createCore(deps) {
       const row = { door: true, spent: true, spentAt: now, uploaded: false, fails: 0, key: b.key, pub: b.pub, box: b.box, person: mark, at: now, ord };
       if (addr) row.addr = addr;
       store.put("inv:" + id, row);
-      store.put("doorAt", stamps.concat([now]));
+      if (!ownLicence) store.put("doorAt", stamps.concat([now]));
       indexBinding(b.key, id);
     });
   }

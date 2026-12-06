@@ -15,7 +15,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "relay-seats-plants-"));
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 282;
+const EXPECTED = 284; /* the door's own licence past the hourly rate: + 2 (s31c and its plant) */
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 /* ETIUDA_PLANT_ONLY, a comma list of plant tags or planted names: only those plants run, every other is skipped, so one plant is proved
    alone without the whole sweep. */
@@ -2143,6 +2143,41 @@ async function main() {
     return { ok: Object.values(rows).every(r => r.ok), detail: brief(rows) };
   }
   await leg("s31b", doorKnockLicenceScene, "a knock on a team that holds a licence asks that licence: a desk certified on another licence the door names is refused not-enrolled at a new knock and at a bound key's knock again, no request made, the team's own certificate asks and reopens; a team naming no licence takes either");
+  /* A knock on a certificate of the licence the team's current grant names is not counted against the door's hourly rate, on an ordinary
+     team whose grant names its licence and on an Entra team: DOOR_RATE_MAX + 4 such knocks inside one hour are all taken and stamp nothing,
+     one person's DOOR_PER_PERSON + 1st is still refused door-full, and the door's DOOR_LIVE_MAX still refuses the knock past it door-full.
+     A team naming no licence counts the same knocks as strangers': the DOOR_RATE_MAX + 1st in the hour is refused door-full. */
+  async function doorOwnRateScene() {
+    const rows = {}, full = r => !!r && r.status === 429 && !!r.json && r.json.error === "door-full" && r.json.said === B.REASONS["door-full"];
+    for (const [kind, o] of [["ordinary", {}], ["entra", { seats: true }], ["none", {}]]) {
+      const w = await team(o), A = w.licence, now = w.R.clock.now;
+      if (kind === "ordinary") await renew(w, grantAt(w.lead.pub, now + MIN, undefined, { fields: { licence: A } }));
+      w.R.clock.now = now + 2 * MIN;
+      const at = w.R.clock.now;
+      await doorOf(w, [A]);
+      const knock = person => { const k = keyPair(true); return knockWith(w, k, certFor(k.pub, A, at, DAY, person ? { person } : undefined)); };
+      const got = [];
+      for (let i = 0; i < C.DOOR_RATE_MAX + 4; i++) got.push(await knock());
+      const takenInHour = got.filter(opened).length;
+      let r;
+      if (kind === "none") {
+        r = { takenInHour, over: said(got[C.DOOR_RATE_MAX]) };
+        r.ok = takenInHour === C.DOOR_RATE_MAX && full(got[C.DOOR_RATE_MAX]);
+      } else {
+        const p = hex(32), mine = [];
+        for (let i = 0; i < C.DOOR_PER_PERSON + 1; i++) mine.push(await knock(p));
+        let held = takenInHour + mine.filter(opened).length;
+        while (held < C.DOOR_LIVE_MAX) { if (!opened(await knock())) break; held++; }
+        const past = await knock(), stamps = storeOf(w).get("doorAt");
+        r = { takenInHour, person: mine.map(said), held, past: said(past), stamps: Array.isArray(stamps) ? stamps.length : 0 };
+        r.ok = takenInHour === C.DOOR_RATE_MAX + 4 && mine.slice(0, C.DOOR_PER_PERSON).every(opened) && full(mine[C.DOOR_PER_PERSON])
+          && held === C.DOOR_LIVE_MAX && full(past) && r.stamps === 0;
+      }
+      rows[kind] = r;
+    }
+    return { ok: Object.values(rows).every(r => r.ok), detail: brief(rows) };
+  }
+  await leg("s31c", doorOwnRateScene, "a knock on the licence the team's current grant names is not counted against the door's hourly rate, on an ordinary team naming it and on an Entra team: twenty knocks in the hour are all taken, one person's fourth and the door's sixty-fifth are still refused door-full; a team naming no licence refuses the seventeenth door-full");
   await leg("s24i", storeScene, "a person's store: a session opens on its store certificate alone, a seat certificate or none is refused, and a store session, carrying no seat, still reads twenty minutes on");
   /* Revoking a seat certificate's delegated signing key ends sessions and WebSockets already open under it, on ordinary and Entra teams;
      a desk and the lead under keys not revoked stay open and still receive announcements. */
@@ -2332,6 +2367,7 @@ async function main() {
     [PLANTED.withdrawAny, "s24g", inviteStageScene, "the exemption widened to any resume, so an unseated resume opens"],
     ["resume-licence", "s31a", doorResumeLicenceScene, "a door request's key resumes on another licence's certificate or a desk-only trial where the team holds a licence"],
     ["door-team-licence", "s31b", doorKnockLicenceScene, "a knock on a licence other than the team's, new or bound, asks and opens"],
+    ["door-own-licence", "s31c", doorOwnRateScene, "a knock on the team's own licence is counted against the door's hourly rate"],
     ["invite-freed", "s30a", freedTokenScene, "a freed key's token hello opens an invitation session"],
     ["invite-freed", "s30b", freedResumeScene, "a freed key resumes its invitation"],
     ["freed-invite-sessions", "s30c", freedInviteSessionScene, "a freed key's invitation session lives out its thirty minutes"],
