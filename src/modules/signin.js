@@ -893,6 +893,9 @@ function signinInvitedHtml(invited, refused){
     +(refused ? signinJoinRefusedHtml() : "");
 }
 function signinInvitedLine(x){
+  /* An address not yet confirmed brings neither name: the nameless line, then when the names appear. */
+  if(!x.lead && !x.team) return [t("This account is invited to join a team."), x.until ? named(t("Open until {DATE}."),"{DATE}",doorDay(x.until, Date.now())) : "",
+    t("The team and its team leader are shown once the team leader confirms this account's address.")].filter(Boolean).join(" ");
   /* A lead with no name has the line's own nameless form; nothing stands in for the name. */
   const line=named(x.lead ? named(t("{LEAD} invites this account to join {TEAM}."),"{LEAD}",x.lead) : t("This account is invited to join {TEAM} by its team leader."),"{TEAM}",x.team||t("Team")); /* plant:invite-nameless */
   return x.until ? line+" "+named(t("Open until {DATE}."),"{DATE}",doorDay(x.until, Date.now())) : line;

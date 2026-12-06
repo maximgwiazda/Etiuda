@@ -258,6 +258,9 @@ CASES.preload = async () => {
 
 /* ---- the page's half, in bare node ---------------------------------------------------------------------------------------- */
 const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
+/* A Polish line read from the page's string table (src/modules/ui-lang.js), keyed by its English. */
+const tablePl = en => { const k = "  " + JSON.stringify(en) + ":"; const l = fs.readFileSync(path.join(ROOT, "src", "modules", "ui-lang.js"), "utf8").split("\n").find(x => x.startsWith(k)); return l ? JSON.parse(l.slice(k.length).replace(/,\s*$/, "")) : "(not in the table)"; };
+const NAMES_LATER = "The team and its team leader are shown once the team leader confirms this account's address.";
 const quiet = { contains: () => false, add() {}, remove() {}, toggle() {} };
 function hostOn(v, host) {
   globalThis.window = { innerWidth: 1280, innerHeight: 800, addEventListener() {}, removeEventListener() {}, E_HOST: Object.assign({ signinState: () => v }, host || {}) };
@@ -423,7 +426,13 @@ CASES.nameless = (pg) => {
   const inv = [{ n: 0, lead: "", team: "Front desk", until: UNTIL }];
   const en = drawn(Object.assign({}, VIEWS.noteam, { invited: inv }), "en", pg), pl = drawn(Object.assign({}, VIEWS.none, { invited: inv }), "pl", pg);
   const enRow = "This account is invited to join Front desk by its team leader.", plRow = "Lider zespołu zaprasza to konto do zespołu. Zespół: Front desk.";
-  const rowOk = has(words(en.door), enRow) && has(words(en.acct), enRow) && has(words(pl.full), plRow) && has(words(pl.acct), plRow)
+  /* No names at all, as for an address not yet confirmed: the nameless line, then when the names appear. */
+  const inv0 = [{ n: 0, lead: "", team: "", until: UNTIL }];
+  const en0 = drawn(Object.assign({}, VIEWS.noteam, { invited: inv0 }), "en", pg), pl0 = drawn(Object.assign({}, VIEWS.none, { invited: inv0 }), "pl", pg);
+  const noNames = has(words(en0.acct), "This account is invited to join a team.") && has(words(en0.acct), NAMES_LATER)
+    && has(words(pl0.acct), tablePl("This account is invited to join a team.")) && has(words(pl0.acct), tablePl(NAMES_LATER))
+    && !has(words(en.acct), NAMES_LATER);
+  const rowOk = noNames && has(words(en.door), enRow) && has(words(en.acct), enRow) && has(words(pl.full), plRow) && has(words(pl.acct), plRow)
     && !/ invites this account to join /.test(words(en.door + en.acct)) && !has(words(en.door + en.acct), "The team leader invites");
   const wv = Object.assign({}, VIEWS.noteam, { joinWait: "-" }), we = drawn(wv, "en", pg), wp = drawn(wv, "pl", pg);
   const enWait = "Address not verified by Microsoft. The team leader confirms it next. This computer then takes its seat automatically.";

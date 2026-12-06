@@ -9638,7 +9638,8 @@ What is typed here stays in this browser.`;
     "Join this team?": "Dołączyć do tego zespołu?",
     "Join {TEAM}?": "Dołączyć do zespołu {TEAM}?",
     "{LEAD} invites this account.": "{LEAD} zaprasza to konto.",
-    "The team leader invites this account.": "Lider zespołu zaprasza to konto.",
+    "This account is invited.": "To konto otrzymało zaproszenie.",
+    "The team and its team leader are shown once the team leader confirms this account's address.": "Zespół i jego lider zostaną pokazani po potwierdzeniu adresu tego konta przez lidera zespołu.",
     "What {LEAD} will see": "Co zobaczy lider zespołu",
     "What the team leader will see": "Co zobaczy lider zespołu",
     "Every catalog this desk uses, with its content and changes, for the team leader to copy": "Każdy katalog używany na tym stanowisku wraz z treścią i zmianami, do skopiowania przez lidera zespołu",
@@ -9664,6 +9665,7 @@ What is typed here stays in this browser.`;
     "The organisation's IT sets this desk's team, so invitations are turned off.": "Zespół tego stanowiska ustawia dział IT organizacji, więc zaproszenia są wyłączone.",
     "Load another catalog file": "Wczytaj inny plik katalogu",
     "Joining {LEAD}'s team": "Dołączanie do zespołu osoby {LEAD}",
+    "Joining the team": "Dołączanie do zespołu",
     "The team leader's licence is paused, so no one can be accepted for now. This desk is accepted automatically once it is active again.": "Licencja lidera zespołu jest wstrzymana, więc na razie nikt nie może zostać przyjęty. Stanowisko zostanie przyjęte automatycznie, gdy licencja znów będzie aktywna.",
     "Waiting for the team leader to accept this desk. The team's catalogs are open meanwhile.": "Oczekiwanie na przyjęcie stanowiska przez lidera zespołu. Katalogi zespołu są już otwarte.",
     "Waiting for the team leader to accept this desk. The team's catalog then opens automatically.": "Oczekiwanie na przyjęcie stanowiska przez lidera zespołu. Katalog zespołu otworzy się wtedy automatycznie.",
@@ -9758,6 +9760,7 @@ What is typed here stays in this browser.`;
     "Invitation": "Zaproszenie",
     "Join": "Dołącz",
     "{LEAD} invites this account to join {TEAM}.": "{LEAD} zaprasza to konto do zespołu. Zespół: {TEAM}.",
+    "This account is invited to join a team.": "To konto otrzymało zaproszenie do zespołu.",
     "Open until {DATE}.": "Zaproszenie ważne do {DATE}.",
     "This invitation could not be accepted. Ask the team leader for a new one.": "Nie udało się przyjąć zaproszenia. Należy poprosić lidera zespołu o nowe.",
     "No seat is free on this licence. Select Join again when one is free.": "W tej licencji nie ma wolnego miejsca. Należy ponownie wybrać Dołącz, gdy miejsce się zwolni.",
@@ -19157,7 +19160,8 @@ What is typed here stays in this browser.`;
       title,
       line,
       initial: lead ? Array.from(lead)[0].toUpperCase() : "",
-      who: lead ? t("{LEAD} invites this account.").split("{LEAD}").join(lead) : t("The team leader invites this account."),
+      who: lead ? t("{LEAD} invites this account.").split("{LEAD}").join(lead) : t("This account is invited."),
+      later: !lead && !team ? t("The team and its team leader are shown once the team leader confirms this account's address.") : "",
       sub: email && o.until ? t("Open until {DATE}.").split("{DATE}").join(o.until) : "",
       head: lead ? t("What {LEAD} will see").split("{LEAD}").join(lead) : t("What the team leader will see"),
       see: joinSeeLines(),
@@ -19168,7 +19172,7 @@ What is typed here stays in this browser.`;
   var joinFullSeq = 0;
   function joinConfirmHtml(p, titleId, panel) {
     const fullId = "ejFull" + ++joinFullSeq, more = t("Everything the team leader can see");
-    return "<h3" + (titleId ? ' id="' + titleId + '"' : "") + ' class="jx-t" tabindex="-1">' + esc(p.title) + '</h3><div class="jx-who"><span class="jx-disc" aria-hidden="true">' + (p.initial ? esc(p.initial) : ICON_TEAM) + "</span><p>" + esc(p.who) + (p.sub ? "<small>" + esc(p.sub) + "</small>" : "") + "</p></div>" + (p.line ? '<p class="jx-line">' + esc(p.line) + "</p>" : "") + '<div class="jx-sep"></div><p class="jx-head">' + esc(p.head) + '</p><ul class="jx-see">' + p.see.map((s, i) => "<li>" + [ICON_LOOK, ICON_DESK, ICON_LOCK][i] + "<span>" + esc(s) + "</span></li>").join("") + '</ul><button type="button" class="jx-more" aria-expanded="false" aria-controls="' + fullId + '"><span>' + esc(more) + "</span>" + ICON_CHEVRON_R + '</button><div class="jx-full" id="' + fullId + '" role="region" aria-label="' + esc(more) + '" hidden>' + p.full.map((s) => "<p>" + esc(s) + "</p>").join("") + '</div><div class="' + (panel ? "jx-acts" : "tour-actions") + '">' + p.acts.map((a) => '<button type="button" class="btn' + (a[3] ? " " + a[3] : "") + '" data-join="' + a[0] + '">' + esc(a[1]) + "</button>").join("") + "</div>";
+    return "<h3" + (titleId ? ' id="' + titleId + '"' : "") + ' class="jx-t" tabindex="-1">' + esc(p.title) + '</h3><div class="jx-who"><span class="jx-disc" aria-hidden="true">' + (p.initial ? esc(p.initial) : ICON_TEAM) + "</span><p>" + esc(p.who) + (p.sub ? "<small>" + esc(p.sub) + "</small>" : "") + "</p></div>" + (p.line ? '<p class="jx-line">' + esc(p.line) + "</p>" : "") + (p.later ? '<p class="jx-line">' + esc(p.later) + "</p>" : "") + '<div class="jx-sep"></div><p class="jx-head">' + esc(p.head) + '</p><ul class="jx-see">' + p.see.map((s, i) => "<li>" + [ICON_LOOK, ICON_DESK, ICON_LOCK][i] + "<span>" + esc(s) + "</span></li>").join("") + '</ul><button type="button" class="jx-more" aria-expanded="false" aria-controls="' + fullId + '"><span>' + esc(more) + "</span>" + ICON_CHEVRON_R + '</button><div class="jx-full" id="' + fullId + '" role="region" aria-label="' + esc(more) + '" hidden>' + p.full.map((s) => "<p>" + esc(s) + "</p>").join("") + '</div><div class="' + (panel ? "jx-acts" : "tour-actions") + '">' + p.acts.map((a) => '<button type="button" class="btn' + (a[3] ? " " + a[3] : "") + '" data-join="' + a[0] + '">' + esc(a[1]) + "</button>").join("") + "</div>";
   }
   function wireJoinMore(root, moved) {
     const b = root && typeof root.querySelector === "function" ? root.querySelector(".jx-more") : null;
@@ -19212,28 +19216,29 @@ What is typed here stays in this browser.`;
     const meta = j ? '<div class="e-join-meta">' + esc(t("{NAME}, asked at {TIME}").split("{NAME}").join(j.name || who).split("{TIME}").join(joinTime(j.asked))) + "</div>" : "";
     if (j && j.invite && j.state === "waiting") {
       const lead = String(j.invite.lead || "").trim() || t("the team leader");
+      const joiningTitle = String(j.invite.lead || "").trim() ? t("Joining {LEAD}'s team").split("{LEAD}").join(lead) : t("Joining the team");
       if (j.left === true) {
         const cause = t("This desk has left the team and keeps nothing the invitation gave it.");
         const status = j.withdrawing === true && j.readonly === true ? t("Its request is withdrawn once the team's licence is renewed. Until then the team leader may still see it.") : j.withdrawing === true ? t("Its request is being withdrawn. The team leader may still see it for a short time.") : j.unkept === true ? t("Its request could not be withdrawn. The team leader may still see it until it expires.") : t("Its request is withdrawn, and the team leader no longer sees it.");
         const forward = t("To join, a new invitation from the team leader is needed.");
         return {
-          title: t("Joining {LEAD}'s team").split("{LEAD}").join(lead),
+          title: joiningTitle,
           line: cause + " " + status + " " + forward,
           body: meta,
           acts: [["load", t("Load another catalog file")]]
         };
       }
-      let backTitle = t("Joining {LEAD}'s team").split("{LEAD}").join(lead);
+      let backTitle = joiningTitle;
       if (j.invite.door === true) backTitle = t("Withdrawing the request to join");
       if (j.withdrawn === true) return {
-        title: t("Joining {LEAD}'s team").split("{LEAD}").join(lead),
+        title: joiningTitle,
         /* plant:e4-card */
         line: t("Request withdrawn. Ask again sends it again without a new link."),
         body: meta,
         acts: [["ask", t("Ask again")]]
       };
       if (j.unkept === true) return {
-        title: t("Joining {LEAD}'s team").split("{LEAD}").join(lead),
+        title: joiningTitle,
         line: t("The request could not be withdrawn. The team leader may still see it until it expires. Joining now needs a new invitation from the team leader."),
         body: meta,
         acts: [["load", t("Load another catalog file")]]
@@ -19253,7 +19258,7 @@ What is typed here stays in this browser.`;
       let relayWait = t("Waiting for the team leader to accept this desk. The team's catalogs are open meanwhile.");
       if (j.invite.open !== true) relayWait = t("Waiting for the team leader to accept this desk. The team's catalog then opens automatically.");
       return {
-        title: t("Joining {LEAD}'s team").split("{LEAD}").join(lead),
+        title: joiningTitle,
         line: j.paused ? t("The team leader's licence is paused, so no one can be accepted for now. This desk is accepted automatically once it is active again.") : j.invite.relay || j.invite.wrapped ? relayWait : t("Waiting for the team leader to accept this desk."),
         body: meta,
         acts: [["cancel", t("Cancel the request")]]
@@ -31740,6 +31745,11 @@ What is typed here stays in this browser.`;
     return (invited || []).map((x) => '<div class="sgn-code sgn-invite" data-signin-invite-row><span>' + esc(signinInvitedLine(x)) + '</span><button type="button" class="btn primary" data-signin-act="join" data-signin-invite="' + esc(String(x.n)) + '">' + esc(t("Join")) + "</button></div>").join("") + (refused ? signinJoinRefusedHtml() : "");
   }
   function signinInvitedLine(x) {
+    if (!x.lead && !x.team) return [
+      t("This account is invited to join a team."),
+      x.until ? named(t("Open until {DATE}."), "{DATE}", doorDay(x.until, Date.now())) : "",
+      t("The team and its team leader are shown once the team leader confirms this account's address.")
+    ].filter(Boolean).join(" ");
     const line = named(x.lead ? named(t("{LEAD} invites this account to join {TEAM}."), "{LEAD}", x.lead) : t("This account is invited to join {TEAM} by its team leader."), "{TEAM}", x.team || t("Team"));
     return x.until ? line + " " + named(t("Open until {DATE}."), "{DATE}", doorDay(x.until, Date.now())) : line;
   }
