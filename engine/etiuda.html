@@ -6037,6 +6037,7 @@ What is typed here stays in this browser.`;
   // src/modules/polish.js
   var polish_exports = {};
   __export(polish_exports, {
+    plGenitive: () => plGenitive,
     plVocative: () => plVocative,
     zForm: () => zForm
   });
@@ -6076,21 +6077,45 @@ What is typed here stays in this browser.`;
     "Jeremi:Jeremi Marceli:Marceli Walenty:Walenty"
   ].join(" ");
   var PL_VOC = {};
-  PL_VOC_PAIRS.split(/\s+/).forEach((p) => {
-    const i = p.indexOf(":");
-    if (i > 0) PL_VOC[p.slice(0, i).toLowerCase()] = p.slice(i + 1);
-  });
+  var PL_GEN_PAIRS = [
+    // Female -nia (diminutives take -i, full names take -ii), -gia, -ea, and -la from the vocative list.
+    "Ania:Ani Hania:Hani Renia:Reni Sonia:Soni Tania:Tani Ola:Oli Ula:Uli Ela:Eli",
+    "Ala:Ali Jola:Joli Pola:Poli Nela:Neli",
+    "Mania:Mani Frania:Frani Bronia:Broni Genia:Geni Dunia:Duni Monia:Moni Zenia:Zeni Ksenia:Kseni",
+    "Melania:Melanii Stefania:Stefanii Eugenia:Eugenii Apolonia:Apolonii Antonia:Antonii Leonia:Leonii Wirginia:Wirginii Pelagia:Pelagii Lea:Lei",
+    // Male fleeting e, -iec, and -o (including the traditional -n- stems).
+    "Paweł:Pawła Gaweł:Gawła Aleksander:Aleksandra Kacper:Kacpra Kasper:Kaspra Sylwester:Sylwestra",
+    "Mieszko:Mieszka Wawrzyniec:Wawrzyńca Bruno:Brunona Iwo:Iwona Hugo:Hugona Otto:Ottona",
+    // Male -y and -i (adjectival declension: -ego / -iego; Marceli and -y take -ego).
+    "Jerzy:Jerzego Antoni:Antoniego Ignacy:Ignacego Cezary:Cezarego Ksawery:Ksawerego",
+    "Maurycy:Maurycego Wincenty:Wincentego Hilary:Hilarego Alojzy:Alojzego Ambroży:Ambrożego Dionizy:Dionizego",
+    "Jeremi:Jeremiego Marceli:Marcelego Walenty:Walentego",
+    "Aleksy:Aleksego Bazyli:Bazylego Bonifacy:Bonifacego Eustachy:Eustachego Horacy:Horacego Konstanty:Konstantego Pankracy:Pankracego Atanazy:Atanazego",
+    // Male -io diminutives (listed here so foreign -io names stay untouched).
+    "Henio:Henia Józio:Józia Kazio:Kazia Stasio:Stasia Zbysio:Zbysia Rysio:Rysia Zdzisio:Zdzisia Edzio:Edzia Franio:Frania Władzio:Władzia Tadzio:Tadzia Grzesio:Grzesia Jasio:Jasia Lesio:Lesia Gucio:Gucia",
+    // Female consonant-ending names (invariant in Polish; kept out of the masculine -a rule).
+    "Abigail:Abigail Ingrid:Ingrid Carmen:Carmen Miriam:Miriam Ruth:Ruth Rut:Rut Rachel:Rachel Agnes:Agnes Karin:Karin Kirsten:Kirsten Elizabeth:Elizabeth Judith:Judith Edith:Edith Megan:Megan Karen:Karen Ellen:Ellen Helen:Helen Dolores:Dolores Mercedes:Mercedes Doris:Doris Iris:Iris Gladys:Gladys"
+  ].join(" ");
+  var PL_GEN = {};
+  function fillDeclTable(pairs, out) {
+    pairs.split(/\s+/).forEach((p) => {
+      const i = p.indexOf(":");
+      if (i > 0) out[p.slice(0, i).toLowerCase()] = p.slice(i + 1);
+    });
+  }
+  fillDeclTable(PL_VOC_PAIRS, PL_VOC);
+  fillDeclTable(PL_GEN_PAIRS, PL_GEN);
   var PL_VOC_EXEMPT = new Set("mr mrs ms miss mx dr sir madam madame guest customer client visitor anonymous user gość klient klientka anonim użytkownik".split(" "));
+  function softEkStem(n) {
+    return n.slice(0, -2).replace(/si$/i, "ś").replace(/ci$/i, "ć").replace(/ni$/i, "ń").replace(/zi$/i, "ź");
+  }
   function plVocative(name) {
     const n = String(name || "").trim();
     if (!n) return n;
     if (PL_VOC_EXEMPT.has(n.toLowerCase())) return n;
     const hit = PL_VOC[n.toLowerCase()];
     if (hit) return hit;
-    if (/ek$/i.test(n) && n.length > 3) {
-      const stem = n.slice(0, -2).replace(/si$/i, "ś").replace(/ci$/i, "ć").replace(/ni$/i, "ń").replace(/zi$/i, "ź");
-      return stem + "ku";
-    }
+    if (/ek$/i.test(n) && n.length > 3) return softEkStem(n) + "ku";
     if (/(sia|zia|cia)$/i.test(n)) return n.slice(0, -1) + "u";
     if (n.length > 2 && /a$/i.test(n)) return n.slice(0, -1) + "o";
     if (n.length > 2 && /[^aąeęioóuy]$/i.test(n)) {
@@ -6101,6 +6126,28 @@ What is typed here stays in this browser.`;
       if (/r$/i.test(n)) return n.slice(0, -1) + "rze";
       if (/ł$/i.test(n)) return n.slice(0, -1) + "le";
       if (/[bfmnpswz]$/i.test(n)) return n + "ie";
+    }
+    return n;
+  }
+  function plGenitive(name) {
+    const n = String(name || "").trim();
+    if (!n) return n;
+    if (PL_VOC_EXEMPT.has(n.toLowerCase())) return n;
+    const hit = PL_GEN[n.toLowerCase()];
+    if (hit) return hit;
+    if (/ek$/i.test(n) && n.length > 3) return softEkStem(n) + "ka";
+    if (/(sia|zia|cia|dzia)$/i.test(n)) return n.slice(0, -1);
+    if (/(r|l|d|w|f|b|p|m)ia$/i.test(n)) return n.slice(0, -1) + "i";
+    if (/[aąeęioóuy]ja$/i.test(n)) return n.slice(0, -2) + "i";
+    if (/ja$/i.test(n) && n.length > 3) return n.slice(0, -1) + "i";
+    if (n.length > 2 && /[kgl]a$/i.test(n)) return n.slice(0, -1) + "i";
+    if (n.length > 2 && /a$/i.test(n)) return n.slice(0, -1) + "y";
+    if (n.length > 2 && /[^aąeęioóuy]$/i.test(n)) {
+      if (/ś$/i.test(n)) return n.slice(0, -1) + "sia";
+      if (/ć$/i.test(n)) return n.slice(0, -1) + "cia";
+      if (/ń$/i.test(n)) return n.slice(0, -1) + "nia";
+      if (/ź$/i.test(n)) return n.slice(0, -1) + "zia";
+      if (/(cz|sz|rz|dz|ch|[cjlżkghbfmnpswzdtrł])$/i.test(n)) return n + "a";
     }
     return n;
   }

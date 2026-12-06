@@ -154,7 +154,10 @@ function pureFns() {
     "function zForm(",
     "const PL_VOC_PAIRS",
     "const PL_VOC_EXEMPT",
+    "function softEkStem(",
     "function plVocative(",
+    "const PL_GEN_PAIRS",
+    "function plGenitive(",
     "function agentParts(",
     "function formatPaxName(",
     "function catalogFileStem(",
@@ -184,10 +187,12 @@ function pureFns() {
     const FOLD_RE=new RegExp("["+Object.keys(FOLD).join("")+"]","g");
     const PL_VOC={};
     PL_VOC_PAIRS.split(/\\s+/).forEach(p=>{ const i=p.indexOf(":"); if(i>0) PL_VOC[p.slice(0,i).toLowerCase()]=p.slice(i+1); });
+    const PL_GEN={};
+    PL_GEN_PAIRS.split(/\\s+/).forEach(p=>{ const i=p.indexOf(":"); if(i>0) PL_GEN[p.slice(0,i).toLowerCase()]=p.slice(i+1); });
     let navigator={userAgent:""};
     const browserFrom=ua=>{ navigator={userAgent:ua}; return mtBrowser(); };
     return {browserFrom,
-            foldDiacritics,wordMatchesTerm,splitWords,sharedPrefixLen,zForm,plVocative,
+            foldDiacritics,wordMatchesTerm,splitWords,sharedPrefixLen,zForm,plVocative,plGenitive,PL_VOC,PL_GEN,
             agentParts,formatPaxName,catalogFileStem,catalogNameOfFile,catalogCardId,normWhoList,esc,
             splitPartsRaw,catalogMacroCount,reverseBlockIndex,colPlan,joinTopics};
   `;
@@ -448,6 +453,34 @@ function runUnitTests() {
   eq("a title or a placeholder in the name box is left as typed, and a name is still declined",
      EXEMPT.concat(["mrs", "GUEST", "GOŚĆ", "Anna", "Mrozek", "Sirena"]).map(w => F.plVocative(w)),
      EXEMPT.concat(["mrs", "GUEST", "GOŚĆ", "Anno", "Mrozku", "Sireno"]));
+
+  // Genitive - list coverage against vocative, regular rules, and leave-alone cases
+  eq("genitive list covers every name in the vocative list",
+     Object.keys(F.PL_VOC).every(k => Object.prototype.hasOwnProperty.call(F.PL_GEN, k))
+       && Object.keys(F.PL_GEN).length >= Object.keys(F.PL_VOC).length,
+     true);
+  [
+    ["Anna", "Anny"], ["Piotr", "Piotra"], ["Maria", "Marii"], ["Kuba", "Kuby"], ["Paweł", "Pawła"],
+    ["Ania", "Ani"], ["Ola", "Oli"], ["Aleksander", "Aleksandra"], ["Kacper", "Kacpra"],
+    ["Sylwester", "Sylwestra"], ["Mieszko", "Mieszka"], ["Wawrzyniec", "Wawrzyńca"],
+    ["Jerzy", "Jerzego"], ["Antoni", "Antoniego"], ["Ignacy", "Ignacego"], ["Cezary", "Cezarego"],
+    ["Ksawery", "Ksawerego"], ["Bruno", "Brunona"], ["Iwo", "Iwona"], ["Maurycy", "Maurycego"],
+    ["Wincenty", "Wincentego"], ["Marceli", "Marcelego"], ["Walenty", "Walentego"],
+    ["Gaweł", "Gawła"], ["Hugo", "Hugona"], ["Melania", "Melanii"], ["Ksenia", "Kseni"],
+    ["Henio", "Henia"], ["Ingrid", "Ingrid"], ["Karen", "Karen"], ["Miriam", "Miriam"],
+    ["Kasia", "Kasi"], ["Zuzia", "Zuzi"], ["Madzia", "Madzi"], ["Julia", "Julii"],
+    ["Patrycja", "Patrycji"], ["Maja", "Mai"], ["Monika", "Moniki"], ["Olga", "Olgi"],
+    ["Kamila", "Kamili"], ["Marzena", "Marzeny"], ["Emma", "Emmy"],
+    ["Marek", "Marka"], ["Grzesiek", "Grześka"], ["Maciek", "Maćka"],
+    ["Tytus", "Tytusa"], ["Jan", "Jana"], ["Albert", "Alberta"], ["Orest", "Oresta"],
+    ["Dawid", "Dawida"], ["Michał", "Michała"], ["Maciej", "Macieja"], ["Eryk", "Eryka"],
+    ["John", "Johna"], ["Brian", "Briana"], ["Dennis", "Dennisa"],
+    ["Brzeczyszczykiewicz", "Brzeczyszczykiewicza"], ["Jaś", "Jasia"],
+    ["Alejandro", "Alejandro"], ["Joe", "Joe"], ["Max", "Max"], ["Noemi", "Noemi"], ["Emily", "Emily"]
+  ].forEach(([n, want]) => eq("plGenitive " + n, F.plGenitive(n), want));
+  eq("a title or a placeholder in the name box is left as typed by plGenitive too",
+     EXEMPT.concat(["mrs", "GUEST", "GOŚĆ", "Anna", "Mrozek", "Sirena"]).map(w => F.plGenitive(w)),
+     EXEMPT.concat(["mrs", "GUEST", "GOŚĆ", "Anny", "Mrozka", "Sireny"]));
 
   // Diacritic folding
   eq("fold bagaż", F.foldDiacritics("bagaż"), "bagaz");

@@ -201,6 +201,15 @@ const eq = (got, want) => got === want ? true
     () => eq(P.plVocative("Adam"), "Adamie"));
   check("polish.js", "an invariant name is left as typed",
     () => eq(P.plVocative("Jerzy"), "Jerzy"));
+  check("polish.js", "genitive declines regular female, male, -ia, -a, and fleeting-e names",
+    () => eq(["Anna", "Piotr", "Maria", "Kuba", "Paweł"].map(P.plGenitive).join("|"),
+      "Anny|Piotra|Marii|Kuby|Pawła"));
+  check("polish.js", "genitive softens -ek, handles -ka/-la/-ja and soft -ś, and declines -y/-i/-o list entries",
+    () => eq(["Grzesiek", "Monika", "Kamila", "Maja", "Patrycja", "Jaś", "Jerzy", "Antoni", "Marceli", "Bruno", "Iwo"].map(P.plGenitive).join("|"),
+      "Grześka|Moniki|Kamili|Mai|Patrycji|Jasia|Jerzego|Antoniego|Marcelego|Brunona|Iwona"));
+  check("polish.js", "genitive leaves unsafe endings and exempt placeholders untouched",
+    () => eq(["Max", "Joe", "Alejandro", "Noemi", "Emily", "Ingrid", "Guest", "Klient"].map(P.plGenitive).join("|"),
+      "Max|Joe|Alejandro|Noemi|Emily|Ingrid|Guest|Klient"));
 }
 
 /* ------------------------------------------------------------------ greeting.js
