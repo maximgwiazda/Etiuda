@@ -4207,25 +4207,12 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
   .ai-state{grid-column:1 / -1;grid-row:auto;justify-self:start}
   .ai-name small{display:block;margin:2px 0 0}
 }
-/* The one page. The rail is a fixed width, so the count follows the window: one column below about
-   1000px of the page, two from there, three when the window is wide. A container query on the page
-   cannot choose this, because the columns' own width is what the query would measure. At two columns
-   a break after Keyboard shortcuts would open a third column and scroll sideways, so that section is
-   placed alone in the second column. At three, ordinary columns put it between what comes before and
-   what comes after. A line that would overflow a narrow page stacks its control under the label. */
+/* The one page: categories flow row by row from left to right across however many columns the
+   width allows. A line that would overflow a narrow page stacks its control under the label. */
 .sx:not(.lm) .sx-page{container-type:inline-size;container-name:sxpage}
-.sx:not(.lm) .sx-all{columns:1;column-gap:28px;column-fill:auto;width:100%}
-.sx:not(.lm) .sx-block{break-inside:avoid;margin:0 0 26px;min-width:0}
-@media (min-width:1100px) and (max-width:1699.98px){
-  .sx:not(.lm) .sx-all{display:grid;column-count:auto;column-width:auto;grid-template-columns:minmax(0,1fr) minmax(0,1fr);
-    grid-template-rows:repeat(8,min-content) 1fr;gap:0 28px;align-items:start}
-  .sx:not(.lm) .sx-block{grid-column:1;margin:0 0 26px}
-  .sx:not(.lm) .sx-block[data-sec="keys"]{grid-column:2;grid-row:1 / -1}
-}
-@media (min-width:1700px){
-  .sx:not(.lm) .sx-all{columns:3}
-  .sx:not(.lm) .sx-block[data-sec="keys"]{break-before:column;break-after:column}
-}
+.sx:not(.lm) .sx-all{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,430px),1fr));
+  gap:26px 28px;align-items:start;width:100%}
+.sx:not(.lm) .sx-block{margin:0;min-width:0}
 .sx:not(.lm) .sx-block>h3{font:600 15px/1.3 var(--sans);letter-spacing:0;text-transform:none;color:var(--ink);margin:0 0 10px}
 .sx:not(.lm) .sx-block>h3 button{display:inline;font:inherit;color:inherit;background:var(--bg);box-shadow:0 0 0 3px var(--bg);
   border-radius:3px;-webkit-box-decoration-break:clone;box-decoration-break:clone;border:0;padding:0;text-align:left}
