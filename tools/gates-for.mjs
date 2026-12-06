@@ -995,8 +995,10 @@ function currentSig(d, key) {
 
 const strList = v => Array.isArray(v) && v.every(x => typeof x === "string");
 
-function storedValid(d, e) {
+function storedValid(d, e, file) {
   if (!e || typeof e !== "object" || !Array.isArray(e.deps) || !e.result || typeof e.result !== "object") return false;
+  /* An entry that does not name its own file among what it read was not made by an analysis, so it is not trusted. */
+  if (!e.deps.some(dep => Array.isArray(dep) && dep[0] === "r|" + file)) return false;
   const r = e.result;
   if (!strList(r.loads) || !strList(r.reads) || !strList(r.dirs) || !strList(r.globs)) return false;
   for (const [k, v] of Object.entries(r)) {
@@ -1071,7 +1073,7 @@ function analyze(abs, root, tracked) {
     return value;
   }
   const stored = d ? d.files[file] : null;
-  if (stored && storedValid(d, stored)) {
+  if (stored && storedValid(d, stored, file)) {
     d.hits++;
     d.out[file] = stored;
     analyzeDeps.set(stored.result, stored.deps);
