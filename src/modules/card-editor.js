@@ -3,7 +3,7 @@ import { baseCard, cardCommits, cardText, cardTitle, findCard, overrideAgainstBa
 import { nextReplies, stampToggleHtml, wireStampToggle } from "./card-chain.js";
 import { catSortIdx } from "./card-order.js";
 import { CATS, CONTENT_LANGS } from "./content-model.js";
-import { closeModal, edAlreadyOpen, edCanSave, edMarkClean, edNavHtml, edWireNav, mfSec, openDialog, refreshDialogChrome, wireFolds } from "./dialog.js";
+import { closeModal, edAlreadyOpen, edCanSave, edMarkClean, edNavHtml, edReopen, edWireNav, mfSec, openDialog, refreshDialogChrome, wireFolds } from "./dialog.js";
 import { afterPaint } from "./motion.js";
 import { ICON_PLUS } from "./icons.js";
 import { intentNavName, paxOwnExample } from "./intent-text.js";
@@ -58,17 +58,20 @@ function redrawPick(box, html){
   if(key) focusSame(root, key);
   return true;
 }
-/* What the card editor shows of other entries follows them; the picks are kept, a category being named is left as it is. */
-function cardEditorRefresh(nx){
-  const box=$("#meCatPick");
-  if(box && !box.querySelector(".cat-chip-new")) redrawPick(box, cardCatPickHtml(readCardCatPick())); /* plant:ce-chips-follow */
-  const k=readCardCatPick(), sum=$("#meCatSum"), said=k ? catIconSvg(k,"cat-ic")+esc(CATS[k]||k) : "";
-  if(sum && said && sum._drawn!==said){ sum.innerHTML=said; sum._drawn=said; }
-  if($("#meIntents")) refreshMeIntentList(readMeIntentIds(), true);
-  if(nx && typeof nx.refresh==="function") nx.refresh();
+function edScopeEl(root, id){
+  return root ? (root.querySelector("#"+id) || root.querySelector('[data-ed-id="'+id+'"]')) : $("#"+id);
 }
-function readCardCatPick(){
-  const on=$("#meCatPick") && $("#meCatPick").querySelector(".cat-chip.on[data-k]");
+/* What the card editor shows of other entries follows them; the picks are kept, a category being named is left as it is. */
+function cardEditorRefresh(nx, root){
+  const box=edScopeEl(root, "meCatPick");
+  if(box && !box.querySelector(".cat-chip-new")) redrawPick(box, cardCatPickHtml(readCardCatPick(root))); /* plant:ce-chips-follow */
+  const k=readCardCatPick(root), sum=edScopeEl(root, "meCatSum"), said=k ? catIconSvg(k,"cat-ic")+esc(CATS[k]||k) : "";
+  if(sum && said && sum._drawn!==said){ sum.innerHTML=said; sum._drawn=said; }
+  if(edScopeEl(root, "meIntents")) refreshMeIntentList(readMeIntentIds(root), true, root);
+  if(nx && typeof nx.refresh==="function") nx.refresh(root);
+}
+function readCardCatPick(root){
+  const box=edScopeEl(root, "meCatPick"), on=box && box.querySelector(".cat-chip.on[data-k]");
   return on ? on.getAttribute("data-k") : "";
 }
 /** `single` makes the picker a radio group: clicking a chip moves the selection instead of
@@ -162,24 +165,25 @@ function intentPickHtml(selectedIds, preferCat){
   }).join("");
   return rows || '<div class="manage-empty">'+esc(t("No intents available."))+'</div>';
 }
-function readMeIntentIds(){
-  return Array.from(document.querySelectorAll("#meIntents input[type=checkbox]:checked"))
+function readMeIntentIds(root){
+  const box=edScopeEl(root, "meIntents");
+  return Array.from((box||document).querySelectorAll((box ? "" : "#meIntents ")+"input[type=checkbox]:checked"))
     .map(el=>el.value).filter(Boolean);
 }
-function syncMeIntentPick(){
-  const box=$("#meIntents");
+function syncMeIntentPick(root){
+  const box=edScopeEl(root, "meIntents");
   if(!box) return;
   box.querySelectorAll("label").forEach(lab=>{
     const cb=lab.querySelector("input");
     lab.classList.toggle("on", !!(cb&&cb.checked));
   });
-  const ids=readMeIntentIds();
+  const ids=readMeIntentIds(root);
   /* The fold is closed by default, so the summary is the only way to see what a card links to
      without opening it - and a NAME says more than a number. One or two fit: the row holds
      about 64 characters against a median topic of 21, so a pair of typical ones sits inside
      it. Three would not, and would not help either: naming two of five arbitrarily tells you
      less than counting all five. Falls back to the count if a link outlives its intent. */
-  const sum=$("#meIntentSum");
+  const sum=edScopeEl(root, "meIntentSum");
   if(sum){
     const count=counted(ids.length,"{N} intent","{N} intents");
     let txt=t("none");
@@ -193,15 +197,15 @@ function syncMeIntentPick(){
   }
 }
 // `follow`: drawn only where the list differs, as another entry's change asks.
-function refreshMeIntentList(keepChecked, follow){
-  const box=$("#meIntents");
+function refreshMeIntentList(keepChecked, follow, root){
+  const box=edScopeEl(root, "meIntents");
   if(!box) return;
-  const selected=keepChecked||readMeIntentIds();
-  const c=readCardCatPick(), html=intentPickHtml(selected, c);
-  if(follow){ if(redrawPick(box, html)) syncMeIntentPick(); return; }
+  const selected=keepChecked||readMeIntentIds(root);
+  const c=readCardCatPick(root), html=intentPickHtml(selected, c);
+  if(follow){ if(redrawPick(box, html)) syncMeIntentPick(root); return; }
   box.innerHTML=html;
   box._drawn=html;
-  syncMeIntentPick();
+  syncMeIntentPick(root);
 }
 /* A catalog request arrives as its tag id and is stored as it is. Only a request whose catalog
    carries no id arrives as a position, and there the position is the only name it has. */
@@ -389,7 +393,7 @@ function openCardEditor(id, presetCat, fromManage){
     place: "card",
     entry: savedId,
     /* What another editor saved shows here: the category chips and the linked intents, the picks kept. */
-    refresh: ()=>cardEditorRefresh(nx),
+    refresh: root=>cardEditorRefresh(nx, root),
     again: ()=>openCardEditor(savedId, presetCat, fromManage),
     /* The card as stored, its own fields only: a star, putting it away or moving it is not an edit. */
     subject: ()=>{
@@ -708,7 +712,7 @@ function openCardEditor(id, presetCat, fromManage){
     afterPaint(()=>{
       savePack([savedId]); rebuildCards();
       toast(isNew?"Card added":"Card saved");
-      if(isNew) openCardEditor(savedId,null,fromManage);
+      if(isNew) edReopen(()=>openCardEditor(savedId,null,fromManage));
       else refreshDialogChrome();   // the title may have changed, and Reset may have woken
     });
   };
