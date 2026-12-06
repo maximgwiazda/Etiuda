@@ -2152,8 +2152,9 @@ if (deskOn()) try {
      lead before the token is spent; the desk lets the join and its pin go and says so in the link's sentence; the genuine invitation,
      the same token, then joins under the real lead (jlk3). Each new line, lifted alone, turns that red (jlk4). */
   if (partOn("pLeadKey")) {
-    const LINK_KEY_EN = "This invitation link does not match its team leader: it may be damaged or altered, or the team may have a new team leader since it was sent. Nothing was used or sent. A new link from the team leader, or an invitation to this account's email address, works.";
-    const LINK_KEY_PL = "Ten link z zaproszeniem nie zgadza się z liderem zespołu: mógł zostać uszkodzony albo zmieniony, albo zespół ma już innego lidera zespołu niż w chwili wysłania. Niczego nie użyto ani nie wysłano. Zadziała nowy link od lidera zespołu albo zaproszenie na adres e-mail tego konta.";
+    /* The link's sentence, read from the shell's constants. */
+    const keyLine = n => { const l = shellText(ROOT).split("\n").find(x => x.startsWith("const " + n + " = \"")); return l ? JSON.parse(l.slice(("const " + n + " = ").length, -1)) : null; };
+    const LINK_KEY_EN = keyLine("LINK_KEY"), LINK_KEY_PL = keyLine("LINK_KEY_PL");
     let leadRuns = 0;
     /* Its own team on the relay, so its runs (and the five plant runs of jlk4, each making and spending an invitation) leave the second
        team, and the main desk's join that pDesk goes on to, exactly as they found them. */

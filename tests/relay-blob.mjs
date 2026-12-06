@@ -29,7 +29,7 @@ function loadPlantedBlob(code) {
   return require(copyFile);
 }
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 63;
+const EXPECTED = 64;
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -459,6 +459,11 @@ function main() {
   check(rows.length >= 24 && JSON.stringify(rows) === JSON.stringify(mine) && Object.isFrozen(B.REASONS),
     "8a the reasons and their sentences are the contract's Reasons table word for word and in its order: " + mine.length
     + " against " + rows.length + " rows");
+  /* A token naming another team leader is said on the desk in the link's own sentence, so the relay's words are LINK_KEY's. */
+  const keyLine = shellText(ROOT).split("\n").find(l => l.startsWith('const LINK_KEY = "'));
+  const linkKey = keyLine ? JSON.parse(keyLine.slice('const LINK_KEY = '.length, -1)) : null;
+  check(!!linkKey && B.REASONS["lead-other"] === linkKey,
+    "8c the relay's lead-other sentence is the shell's LINK_KEY word for word: " + (B.REASONS["lead-other"] === linkKey ? "equal" : "DIFFERENT"));
   const shapes = seen.filter(r => Object.keys(r).sort().join() === "ok,reason,said,served" && r.said === B.REASONS[r.reason]
     && !/[!\u2013\u2014]/.test(r.said)).length;
   check(seen.length >= 60 && shapes === seen.length && throwsOf(() => B.refusal("nonsense")),

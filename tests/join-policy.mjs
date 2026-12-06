@@ -109,12 +109,14 @@ const HEX = "ab".repeat(32);
 const OTHER = "cd".repeat(32);
 /* Was the pair's four sentences, folder, lead, beside and unread. Now a team works over the relay only and TeamFolder is not read,
    so its sentence and the pair's go. */
+/* The Group Policy sentence for a malformed lead key, read from the shell's POLICY_WORDS: English first, then Polish. */
+const policyLead = () => { const s = shellText(ROOT), at = s.indexOf("const POLICY_WORDS = {"), b = s.slice(at, s.indexOf("\n};", at)); return b.split("\n").filter(l => l.startsWith("    lead: \"")).map(l => JSON.parse(l.slice(10, -1))); };
 const EN = {
-  lead: "The team leader's key set in Group Policy is not written as 64 lowercase hexadecimal characters, so this desk does not trust it.",
+  lead: policyLead()[0],
   unread: "The organisation's settings could not be read just now. Etiuda will try again.",
 };
 const PL = {
-  lead: "Klucz lidera zespołu ustawiony w zasadach grupy nie ma postaci 64 małych znaków szesnastkowych, więc stanowisko go nie przyjmuje.",
+  lead: policyLead()[1],
   unread: "Nie udało się teraz odczytać ustawień organizacji. Etiuda spróbuje ponownie.",
 };
 const FILE = "quay/etiuda-team.json";
@@ -1877,8 +1879,10 @@ function leadsAfterLetGo(shell) {
    desk leave the first, and a leave policy holds cannot be made (19p's Leave), so the read, the link and the yes refuse in the policy's
    word before anything is written, and the pin and the desk's file stand. The control, no policy, offers the leave: the invitation names
    the team the desk is on. Lifting each of the three deciding lines turns it red. */
-const STAYS = "The organisation's IT sets this desk's team, so this desk stays on it. The invitation was not used, and nothing changed.";
-const STAYS_PL = "Zespół tego stanowiska ustawia dział IT organizacji, więc stanowisko w nim zostaje. Zaproszenia nie użyto i nic się nie zmieniło.";
+/* The shell's own sentences, read from its string constants rather than copied (a copy goes stale when the words change). */
+const shellConst = name => { const line = shellText(ROOT).split("\n").find(l => l.startsWith("const " + name + " = \"")); return line ? JSON.parse(line.slice(("const " + name + " = ").length, -1)) : null; };
+const STAYS = shellConst("LINK_STAYS");
+const STAYS_PL = shellConst("LINK_STAYS_PL");
 async function staysOnPolicyTeam(shell) {
   const problems = [];
   const T1 = "t-" + hex(8), T2 = "t-" + hex(8), F = path.join(LAB, "w19x-folder");

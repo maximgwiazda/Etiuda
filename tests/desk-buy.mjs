@@ -22,7 +22,7 @@ process.on("warning", () => {});
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { shellText, fileOf } from "./shell-code.cjs";
+import { shellText, fileOf, sectionOf } from "./shell-code.cjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const MAIN = shellText(ROOT);
@@ -49,7 +49,8 @@ function once(src, a) {
 /* A slice is cut from the one file of the shell's code that holds it (tests/shell-code.cjs). */
 const lineOf = start => { const src = fileOf(MAIN, "\n" + start), at = once(src, "\n" + start) + 1; return src.slice(at, src.indexOf("\n", at)); };
 const fnOf = start => { const src = fileOf(MAIN, "\n" + start), at = once(src, "\n" + start) + 1; return src.slice(at, src.indexOf("\n}", at) + 2); };
-const between = (a, b) => { const src = fileOf(MAIN, a); return src.slice(once(src, a), once(src, b)); };
+/* A stretch from a head to a stop, the next banner or its file's end, wherever it sits (tests/shell-code.cjs, sectionOf). */
+const between = (a, b) => sectionOf(MAIN, a, [b]);
 const ORDER_HEAD = "/* ---- the order page (the desk-only licence)";
 const LINK_HEAD = "/* A WEB ADDRESS LEAVES ONLY FOR A CLICK ON IT.";
 const NOTE_HEAD = "/* ---- the version note (board 991)";

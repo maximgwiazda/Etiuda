@@ -56,7 +56,7 @@ const REASONS = Object.freeze({
   "taken-off": "That computer was taken off this account's list by another of its computers.",
   "capped": "That computer was taken off this account's list, which holds 64 at most, as the one longest without use.",
   "seat-lapsed": "This desk's seat needs a current certificate, so the relay did not open a session.",
-  "lead-other": "This invitation link does not match its team leader: it may be damaged or altered, or the team may have a new team leader since it was sent. Nothing was used or sent. A new link from the team leader, or an invitation to this account's email address, works.",
+  "lead-other": "This invitation link does not match its team leader. It may be damaged, or the team may have a new team leader. Ask the team leader for a new link, or an invitation to this account's email address.",
 });
 
 function refusal(reason) {

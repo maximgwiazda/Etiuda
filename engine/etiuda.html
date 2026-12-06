@@ -9709,7 +9709,8 @@ What is typed here stays in this browser.`;
     "Join this team?": "Dołączyć do tego zespołu?",
     "Join {TEAM}?": "Dołączyć do zespołu {TEAM}?",
     "{LEAD} invites this account.": "{LEAD} zaprasza to konto.",
-    "The team leader invites this account.": "Lider zespołu zaprasza to konto.",
+    "This account is invited.": "To konto otrzymało zaproszenie.",
+    "The team and its team leader are shown once the team leader confirms this account's address.": "Zespół i jego lider zostaną pokazani po potwierdzeniu adresu tego konta przez lidera zespołu.",
     "What {LEAD} will see": "Co zobaczy lider zespołu",
     "What the team leader will see": "Co zobaczy lider zespołu",
     "Every catalog this desk uses, with its content and changes, for the team leader to copy": "Każdy katalog używany na tym stanowisku wraz z treścią i zmianami, do skopiowania przez lidera zespołu",
@@ -9735,6 +9736,7 @@ What is typed here stays in this browser.`;
     "The organisation's IT sets this desk's team, so invitations are turned off.": "Zespół tego stanowiska ustawia dział IT organizacji, więc zaproszenia są wyłączone.",
     "Load another catalog file": "Wczytaj inny plik katalogu",
     "Joining {LEAD}'s team": "Dołączanie do zespołu osoby {LEAD}",
+    "Joining the team": "Dołączanie do zespołu",
     "The team leader's licence is paused, so no one can be accepted for now. This desk is accepted automatically once it is active again.": "Licencja lidera zespołu jest wstrzymana, więc na razie nikt nie może zostać przyjęty. Stanowisko zostanie przyjęte automatycznie, gdy licencja znów będzie aktywna.",
     "Waiting for the team leader to accept this desk. The team's catalogs are open meanwhile.": "Oczekiwanie na przyjęcie stanowiska przez lidera zespołu. Katalogi zespołu są już otwarte.",
     "Waiting for the team leader to accept this desk. The team's catalog then opens automatically.": "Oczekiwanie na przyjęcie stanowiska przez lidera zespołu. Katalog zespołu otworzy się wtedy automatycznie.",
@@ -9759,7 +9761,7 @@ What is typed here stays in this browser.`;
     "A desk belongs to one team at a time. This desk leaves its current team first, then joins {LEAD}'s team.": "Stanowisko może należeć tylko do jednego zespołu. Najpierw opuści obecny zespół, a potem dołączy do zespołu, który prowadzi {LEAD}.",
     "Confirm": "Potwierdź",
     "This desk is on another team, and keeps to one team at a time. The invitation was not used, and nothing changed.": "To stanowisko jest w innym zespole i należy do jednego zespołu naraz. Zaproszenia nie użyto i nic się nie zmieniło.",
-    "The organisation's IT sets this desk's team, so this desk stays on it. The invitation was not used, and nothing changed.": "Zespół tego stanowiska ustawia dział IT organizacji, więc stanowisko w nim zostaje. Zaproszenia nie użyto i nic się nie zmieniło.",
+    "The organisation's IT department sets this desk's team. The invitation was not used.": "Zespół tego stanowiska ustawia dział IT organizacji. Zaproszenia nie użyto.",
     "This desk's request to its current team is still being taken back at the relay. Once it is, open this invitation again.": "Prośba tego stanowiska do obecnego zespołu jest jeszcze cofana w przekaźniku. Gdy to się skończy, proszę otworzyć to zaproszenie ponownie.",
     "This desk has a request open to join {LEAD}'s team. Cancel it in Settings, then open this invitation again.": "Z tego stanowiska wysłano prośbę o dołączenie do zespołu, który prowadzi {LEAD}. Należy ją anulować w Ustawieniach, a potem ponownie otworzyć to zaproszenie.",
     // The sign-in (board 980): the copywriter's words.
@@ -9829,6 +9831,7 @@ What is typed here stays in this browser.`;
     "Invitation": "Zaproszenie",
     "Join": "Dołącz",
     "{LEAD} invites this account to join {TEAM}.": "{LEAD} zaprasza to konto do zespołu. Zespół: {TEAM}.",
+    "This account is invited to join a team.": "To konto otrzymało zaproszenie do zespołu.",
     "Open until {DATE}.": "Zaproszenie ważne do {DATE}.",
     "This invitation could not be accepted. Ask the team leader for a new one.": "Nie udało się przyjąć zaproszenia. Należy poprosić lidera zespołu o nowe.",
     "No seat is free on this licence. Select Join again when one is free.": "W tej licencji nie ma wolnego miejsca. Należy ponownie wybrać Dołącz, gdy miejsce się zwolni.",
@@ -10054,8 +10057,8 @@ What is typed here stays in this browser.`;
     "On this network the team's updates arrive about once a minute, not live.": "W tej sieci aktualizacje zespołu docierają mniej więcej co minutę, a nie na bieżąco.",
     "This network blocks the live connection. Etiuda checks for updates about once a minute instead.": "Ta sieć blokuje połączenie na żywo. Etiuda sprawdza aktualizacje mniej więcej co minutę.",
     /* Claudette's words, 2026-11-17, a team file naming a relay this build does not use: one sentence and the next, on the row whole. */
-    "The team file of {TEAM} names a relay this Etiuda does not use, so this desk does not follow it: it keeps its team, its catalog and its connection as they were, and sends nothing there.": "{TEAM} wskazuje w swoim pliku przekaźnik, z którego ta Etiuda nie korzysta, więc to stanowisko za nim nie podąża: zachowuje zespół, katalog i połączenie bez zmian i niczego tam nie wysyła.",
-    "A new invitation from the team leader is needed.": "Potrzebne jest nowe zaproszenie od lidera zespołu.",
+    "{TEAM} uses a service this Etiuda does not support, so this desk no longer receives its updates.": "{TEAM} korzysta z usługi, której ta Etiuda nie obsługuje, więc stanowisko nie otrzymuje już aktualizacji zespołu.",
+    "Ask the team leader for a new invitation.": "Należy poprosić lidera zespołu o nowe zaproszenie.",
     "Another catalog of the team has a newer revision.": "Inny katalog zespołu ma nowszą wersję.",
     "Other catalogs of the team with a newer revision: {N}.": "Inne katalogi zespołu z nowszą wersją: {N}.",
     "At the request of the team leader's Studio, a copy of the catalog in use here was sent to the team.": "Na prośbę Studia lidera zespołu przesłano zespołowi kopię katalogu używanego na tym stanowisku.",
@@ -12653,6 +12656,7 @@ What is typed here stays in this browser.`;
     eBranchReach: () => eBranchReach,
     eCatalogAdopted: () => eCatalogAdopted,
     eCatalogBuiltIn: () => eCatalogBuiltIn,
+    eCatalogDeclined: () => eCatalogDeclined,
     eCatalogEject: () => eCatalogEject,
     eCatalogFile: () => eCatalogFile,
     eCatalogFiles: () => eCatalogFiles,
@@ -17539,6 +17543,14 @@ What is typed here stays in this browser.`;
     } catch (e) {
     }
   }
+  function eCatalogDeclined(pin) {
+    const h = eHost();
+    if (!pin || !h || typeof h.catalogDeclined !== "function") return;
+    try {
+      h.catalogDeclined(String(pin));
+    } catch (e) {
+    }
+  }
   function eCatalogEject() {
     const h = eHost();
     if (!h || typeof h.catalogEject !== "function") return;
@@ -19010,7 +19022,7 @@ What is typed here stays in this browser.`;
   }
   function relayElsewhereWords(l) {
     const team = teamTitle(l);
-    return { lead: t("The team file of {TEAM} names a relay this Etiuda does not use, so this desk does not follow it: it keeps its team, its catalog and its connection as they were, and sends nothing there.").split("{TEAM}").join(team), body: t("A new invitation from the team leader is needed.") };
+    return { lead: t("{TEAM} uses a service this Etiuda does not support, so this desk no longer receives its updates.").split("{TEAM}").join(team), body: t("Ask the team leader for a new invitation.") };
   }
   function relayElsewhereNote(l) {
     const w = relayElsewhereWords(l);
@@ -19247,7 +19259,8 @@ What is typed here stays in this browser.`;
       title,
       line,
       initial: lead ? Array.from(lead)[0].toUpperCase() : "",
-      who: lead ? t("{LEAD} invites this account.").split("{LEAD}").join(lead) : t("The team leader invites this account."),
+      who: lead ? t("{LEAD} invites this account.").split("{LEAD}").join(lead) : t("This account is invited."),
+      later: !lead && !team ? t("The team and its team leader are shown once the team leader confirms this account's address.") : "",
       sub: email && o.until ? t("Open until {DATE}.").split("{DATE}").join(o.until) : "",
       head: lead ? t("What {LEAD} will see").split("{LEAD}").join(lead) : t("What the team leader will see"),
       see: joinSeeLines(),
@@ -19258,7 +19271,7 @@ What is typed here stays in this browser.`;
   var joinFullSeq = 0;
   function joinConfirmHtml(p, titleId, panel) {
     const fullId = "ejFull" + ++joinFullSeq, more = t("Everything the team leader can see");
-    return "<h3" + (titleId ? ' id="' + titleId + '"' : "") + ' class="jx-t" tabindex="-1">' + esc(p.title) + '</h3><div class="jx-who"><span class="jx-disc" aria-hidden="true">' + (p.initial ? esc(p.initial) : ICON_TEAM) + "</span><p>" + esc(p.who) + (p.sub ? "<small>" + esc(p.sub) + "</small>" : "") + "</p></div>" + (p.line ? '<p class="jx-line">' + esc(p.line) + "</p>" : "") + '<div class="jx-sep"></div><p class="jx-head">' + esc(p.head) + '</p><ul class="jx-see">' + p.see.map((s, i) => "<li>" + [ICON_LOOK, ICON_DESK, ICON_LOCK][i] + "<span>" + esc(s) + "</span></li>").join("") + '</ul><button type="button" class="jx-more" aria-expanded="false" aria-controls="' + fullId + '"><span>' + esc(more) + "</span>" + ICON_CHEVRON_R + '</button><div class="jx-full" id="' + fullId + '" role="region" aria-label="' + esc(more) + '" hidden>' + p.full.map((s) => "<p>" + esc(s) + "</p>").join("") + '</div><div class="' + (panel ? "jx-acts" : "tour-actions") + '">' + p.acts.map((a) => '<button type="button" class="btn' + (a[3] ? " " + a[3] : "") + '" data-join="' + a[0] + '">' + esc(a[1]) + "</button>").join("") + "</div>";
+    return "<h3" + (titleId ? ' id="' + titleId + '"' : "") + ' class="jx-t" tabindex="-1">' + esc(p.title) + '</h3><div class="jx-who"><span class="jx-disc" aria-hidden="true">' + (p.initial ? esc(p.initial) : ICON_TEAM) + "</span><p>" + esc(p.who) + (p.sub ? "<small>" + esc(p.sub) + "</small>" : "") + "</p></div>" + (p.line ? '<p class="jx-line">' + esc(p.line) + "</p>" : "") + (p.later ? '<p class="jx-line">' + esc(p.later) + "</p>" : "") + '<div class="jx-sep"></div><p class="jx-head">' + esc(p.head) + '</p><ul class="jx-see">' + p.see.map((s, i) => "<li>" + [ICON_LOOK, ICON_DESK, ICON_LOCK][i] + "<span>" + esc(s) + "</span></li>").join("") + '</ul><button type="button" class="jx-more" aria-expanded="false" aria-controls="' + fullId + '"><span>' + esc(more) + "</span>" + ICON_CHEVRON_R + '</button><div class="jx-full" id="' + fullId + '" role="region" aria-label="' + esc(more) + '" hidden>' + p.full.map((s) => "<p>" + esc(s) + "</p>").join("") + '</div><div class="' + (panel ? "jx-acts" : "tour-actions") + '">' + p.acts.map((a) => '<button type="button" class="btn' + (a[3] ? " " + a[3] : "") + '" data-join="' + a[0] + '">' + esc(a[1]) + "</button>").join("") + "</div>";
   }
   function wireJoinMore(root, moved) {
     const b = root && typeof root.querySelector === "function" ? root.querySelector(".jx-more") : null;
@@ -19279,7 +19292,7 @@ What is typed here stays in this browser.`;
     }
     if (joinMode === "refused") return {
       title: t("Join a team"),
-      line: joinWhy === "relay-mirror" ? t("Etiuda could not save the team's files on this computer. Free disk space or allow Etiuda to write in its folder, then select Join again.") : joinWhy === "silent" ? t("This folder could not be reached, so nothing was written.") : joinWhy === "pinned" ? t("This invitation names a team this desk already knows, from a different team leader, and was not used. Notify the team leader.") : joinWhy === "policy" ? t("The organisation's IT sets this desk's team, so invitations are turned off.") : joinWhy === "team-policy" ? t("The organisation's IT sets this desk's team, so this desk stays on it. The invitation was not used, and nothing changed.") : joinWhy === "on-team" ? t("This desk is on another team, and keeps to one team at a time. The invitation was not used, and nothing changed.") : joinWhy === "leaving" ? t("This desk's request to its current team is still being taken back at the relay. Once it is, open this invitation again.") : joinWhy === "asking" ? t("This desk has a request open to join {LEAD}'s team. Cancel it in Settings, then open this invitation again.").split("{LEAD}").join(joinWhyLead || t("the team leader")) : joinWhy === "waiting" ? t("Invitation pending until organisation settings are loaded.") : t("This invitation cannot be read, so nothing was changed."),
+      line: joinWhy === "relay-mirror" ? t("Etiuda could not save the team's files on this computer. Free disk space or allow Etiuda to write in its folder, then select Join again.") : joinWhy === "silent" ? t("This folder could not be reached, so nothing was written.") : joinWhy === "pinned" ? t("This invitation names a team this desk already knows, from a different team leader, and was not used. Notify the team leader.") : joinWhy === "policy" ? t("The organisation's IT sets this desk's team, so invitations are turned off.") : joinWhy === "team-policy" ? t("The organisation's IT department sets this desk's team. The invitation was not used.") : joinWhy === "on-team" ? t("This desk is on another team, and keeps to one team at a time. The invitation was not used, and nothing changed.") : joinWhy === "leaving" ? t("This desk's request to its current team is still being taken back at the relay. Once it is, open this invitation again.") : joinWhy === "asking" ? t("This desk has a request open to join {LEAD}'s team. Cancel it in Settings, then open this invitation again.").split("{LEAD}").join(joinWhyLead || t("the team leader")) : joinWhy === "waiting" ? t("Invitation pending until organisation settings are loaded.") : t("This invitation cannot be read, so nothing was changed."),
       body: "",
       acts: [["back", t("Cancel")]]
     };
@@ -19302,28 +19315,29 @@ What is typed here stays in this browser.`;
     const meta = j ? '<div class="e-join-meta">' + esc(t("{NAME}, asked at {TIME}").split("{NAME}").join(j.name || who).split("{TIME}").join(joinTime(j.asked))) + "</div>" : "";
     if (j && j.invite && j.state === "waiting") {
       const lead = String(j.invite.lead || "").trim() || t("the team leader");
+      const joiningTitle = String(j.invite.lead || "").trim() ? t("Joining {LEAD}'s team").split("{LEAD}").join(lead) : t("Joining the team");
       if (j.left === true) {
         const cause = t("This desk has left the team and keeps nothing the invitation gave it.");
         const status = j.withdrawing === true && j.readonly === true ? t("Its request is withdrawn once the team's licence is renewed. Until then the team leader may still see it.") : j.withdrawing === true ? t("Its request is being withdrawn. The team leader may still see it for a short time.") : j.unkept === true ? t("Its request could not be withdrawn. The team leader may still see it until it expires.") : t("Its request is withdrawn, and the team leader no longer sees it.");
         const forward = t("To join, a new invitation from the team leader is needed.");
         return {
-          title: t("Joining {LEAD}'s team").split("{LEAD}").join(lead),
+          title: joiningTitle,
           line: cause + " " + status + " " + forward,
           body: meta,
           acts: [["load", t("Load another catalog file")]]
         };
       }
-      let backTitle = t("Joining {LEAD}'s team").split("{LEAD}").join(lead);
+      let backTitle = joiningTitle;
       if (j.invite.door === true) backTitle = t("Withdrawing the request to join");
       if (j.withdrawn === true) return {
-        title: t("Joining {LEAD}'s team").split("{LEAD}").join(lead),
+        title: joiningTitle,
         /* plant:e4-card */
         line: t("Request withdrawn. Ask again sends it again without a new link."),
         body: meta,
         acts: [["ask", t("Ask again")]]
       };
       if (j.unkept === true) return {
-        title: t("Joining {LEAD}'s team").split("{LEAD}").join(lead),
+        title: joiningTitle,
         line: t("The request could not be withdrawn. The team leader may still see it until it expires. Joining now needs a new invitation from the team leader."),
         body: meta,
         acts: [["load", t("Load another catalog file")]]
@@ -19343,7 +19357,7 @@ What is typed here stays in this browser.`;
       let relayWait = t("Waiting for the team leader to accept this desk. The team's catalogs are open meanwhile.");
       if (j.invite.open !== true) relayWait = t("Waiting for the team leader to accept this desk. The team's catalog then opens automatically.");
       return {
-        title: t("Joining {LEAD}'s team").split("{LEAD}").join(lead),
+        title: joiningTitle,
         line: j.paused ? t("The team leader's licence is paused, so no one can be accepted for now. This desk is accepted automatically once it is active again.") : j.invite.relay || j.invite.wrapped ? relayWait : t("Waiting for the team leader to accept this desk."),
         body: meta,
         acts: [["cancel", t("Cancel the request")]]
@@ -21948,6 +21962,7 @@ What is typed here stays in this browser.`;
     recordCatalogTrust: () => recordCatalogTrust,
     settleHeldTrust: () => settleHeldTrust,
     settleHeldTrustWithin: () => settleHeldTrustWithin,
+    trustLed: () => trustLed,
     trustMarkHtml: () => trustMarkHtml,
     trustOfferLine: () => trustOfferLine,
     trustPrint: () => trustPrint,
@@ -21981,7 +21996,7 @@ What is typed here stays in this browser.`;
     if (!leads.length) return byRing();
     if (!sig || typeof sig !== "object" || sig.value == null || String(sig.value) === "") return Promise.resolve({ state: V2_SIG_NONE, pub: "" });
     const formed = sig.alg === V2_SIG_ALG && /^[0-9a-fA-F]{128}$/.test(String(sig.value));
-    const byLead = (l) => formed ? v2SigState(doc, { [id]: { [kid]: l.public } }).then((s) => s === V2_SIG_VALID ? l.public : "") : Promise.resolve("");
+    const byLead = (l) => formed && (!l.keyId || l.keyId === kid) ? v2SigState(doc, { [id]: { [kid]: l.public } }).then((s) => s === V2_SIG_VALID ? l.public : "") : Promise.resolve("");
     return leads.reduce((was, l) => was.then((pub) => pub || byLead(l)), Promise.resolve("")).then((pub) => pub ? { state: V2_SIG_VALID, pub } : byRing().then((r) => ({ pub: "", state: r.state === V2_SIG_INVALID || r.state === V2_SIG_UNKNOWN && leads.some((l) => l.keyId === kid) ? V2_SIG_INVALID : V2_SIG_UNKNOWN })));
   }
   function catalogTrust(c) {
@@ -21995,8 +22010,11 @@ What is typed here stays in this browser.`;
     } catch (e) {
       snap = null;
     }
-    const entry = { done: false, state: "", pub: "", print: "" };
-    entry.wait = (snap ? eCatalogLeads().then((leads) => deskSigState(snap, leads)) : Promise.resolve({ state: "", pub: "" })).then((r) => keyPrintOf(r.pub).then((print) => ({ state: r.state, pub: r.pub, print }))).catch(() => ({ state: "", pub: "", print: "" })).then((r) => {
+    const entry = { done: false, state: "", pub: "", print: "", led: false };
+    entry.wait = (snap ? eCatalogLeads().then((leads) => {
+      entry.led = leads.length > 0;
+      return deskSigState(snap, leads);
+    }) : Promise.resolve({ state: "", pub: "" })).then((r) => keyPrintOf(r.pub).then((print) => ({ state: r.state, pub: r.pub, print }))).catch(() => ({ state: "", pub: "", print: "" })).then((r) => {
       entry.done = true;
       entry.state = String(r.state || "");
       entry.pub = entry.state === V2_SIG_VALID ? String(r.pub || "") : "";
@@ -22017,6 +22035,10 @@ What is typed here stays in this browser.`;
   function trustPrint(c) {
     const e = trustEntry(c);
     return e ? e.print : "";
+  }
+  function trustLed(c) {
+    const e = trustEntry(c);
+    return !!(e && e.led);
   }
   function whenTrusted(c) {
     return new Promise((done) => {
@@ -22108,11 +22130,12 @@ What is typed here stays in this browser.`;
     const [icon, cls, label2, tip] = state === V2_SIG_VALID ? [ICON_SHIELD_SIGNED, "s-valid", t("Signed by the team leader"), asLead("Signed by {NAME}, the team leader", "Signed by the team leader")] : state === V2_SIG_NONE ? [ICON_SHIELD_NONE, "s-none", t("Not signed"), asLead("Not signed by the team leader. Ask {NAME} for a signed revision.", "Not signed by the team leader. Ask the team leader for a signed revision.")] : state === V2_SIG_INVALID ? [ICON_SHIELD_CHANGED, "s-bad", t("Changed since signing"), asLead("Changed after signing. Ask {NAME} for a new revision.", "Changed after signing. Ask the team leader for a new revision.")] : [ICON_SHIELD_NONE, "s-none", t("Unknown signature"), t("This computer does not recognise the signature.")];
     return '<span class="ec-key ' + cls + '" role="img" data-trust="' + esc(state) + '" aria-label="' + esc(label2) + '" tabindex="0" data-tip="' + esc(tip) + '"' + (state === V2_SIG_VALID ? ' data-tip-disc="1"' : "") + ">" + icon + "</span>";
   }
-  function trustOfferLine(state, updating) {
+  function trustOfferLine(state, updating, led) {
     if (state === V2_SIG_INVALID) return t("This file has changed since it was signed.");
     if (state === V2_SIG_UNKNOWN) return t("This file is signed with a key this computer does not know.");
     if (state === V2_SIG_NONE && updating && heldCatalogTrust() === V2_SIG_VALID)
       return t("The catalog loaded now is signed, and this edition is not.");
+    if (state === V2_SIG_NONE && led) return t("Not signed by the team leader. Ask the team leader for a signed revision.");
     return "";
   }
 
@@ -31830,6 +31853,7 @@ What is typed here stays in this browser.`;
     return (invited || []).map((x) => '<div class="sgn-code sgn-invite" data-signin-invite-row><span>' + esc(signinInvitedLine(x)) + '</span><button type="button" class="btn primary" data-signin-act="join" data-signin-invite="' + esc(String(x.n)) + '">' + esc(t("Join")) + "</button></div>").join("") + (refused ? signinJoinRefusedHtml() : "");
   }
   function signinInvitedLine(x) {
+    if (!x.lead && !x.team) return x.until ? t("This account is invited to join a team.") + " " + named(t("Open until {DATE}."), "{DATE}", doorDay(x.until, Date.now())) : t("This account is invited to join a team.");
     const line = named(x.lead ? named(t("{LEAD} invites this account to join {TEAM}."), "{LEAD}", x.lead) : t("This account is invited to join {TEAM} by its team leader."), "{TEAM}", x.team || t("Team"));
     return x.until ? line + " " + named(t("Open until {DATE}."), "{DATE}", doorDay(x.until, Date.now())) : line;
   }
@@ -34320,6 +34344,7 @@ What is typed here stays in this browser.`;
     scheduleDeskBranch: () => scheduleDeskBranch,
     sha256Hex: () => sha256Hex,
     syncSampleMark: () => syncSampleMark,
+    tellDeclined: () => tellDeclined,
     tellTaken: () => tellTaken,
     todayEdition: () => todayEdition,
     wireCatalogDrop: () => wireCatalogDrop,
@@ -35059,6 +35084,15 @@ What is typed here stays in this browser.`;
     }
     eCatalogTaken(pin, text);
     return true;
+  }
+  function tellDeclined(c) {
+    let pin = "";
+    try {
+      pin = String((pinned(c) || {}).pin || "");
+    } catch (e) {
+      pin = "";
+    }
+    if (pin) eCatalogDeclined(pin);
   }
   function nameHeldCatalog() {
     const held = storedCatalog(), found = eCatalog();
@@ -39701,7 +39735,7 @@ What is typed here stays in this browser.`;
       catalogMacroCount(c),
       i,
       k
-    ) + "</div>") + "</div>" + changeHtml + '<p class="ec-sub">' + src.foundHtml + (updating ? " " + esc(t("Your own cards and edits are kept.")) : "") + "</p>" + (src.offTeam ? '<p class="ec-roster">' + esc(t("This file comes from outside the team.")) + "</p>" : "") + trustHtml(trustOfferLine(trustSettled(c), updating)) + (fresh && !src.asked ? '<p class="ec-holds">' + esc(t("This desk carries on as it is until the update is loaded.")) + "</p>" : "") + '<div class="tour-actions"><button type="button" class="btn" id="ecNo">' + esc(t(olderSure ? "Keep the newer one" : replacing && !fresh ? "Keep current" : "Not now")) + '</button><button type="button" class="btn primary" id="ecYes">' + esc(t(olderSure ? "Open the older edition" : older ? "Load it anyway" : updating && !plain ? "Load the new edition" : replacing ? "Load it" : "Load catalog file")) + "</button></div>";
+    ) + "</div>") + "</div>" + changeHtml + '<p class="ec-sub">' + src.foundHtml + (updating ? " " + esc(t("Your own cards and edits are kept.")) : "") + "</p>" + (src.offTeam ? '<p class="ec-roster">' + esc(t("This file comes from outside the team.")) + "</p>" : "") + trustHtml(trustOfferLine(trustSettled(c), updating, trustLed(c))) + (fresh && !src.asked ? '<p class="ec-holds">' + esc(t("This desk carries on as it is until the update is loaded.")) + "</p>" : "") + '<div class="tour-actions"><button type="button" class="btn" id="ecNo">' + esc(t(olderSure ? "Keep the newer one" : replacing && !fresh ? "Keep current" : "Not now")) + '</button><button type="button" class="btn primary" id="ecYes">' + esc(t(olderSure ? "Open the older edition" : older ? "Load it anyway" : updating && !plain ? "Load the new edition" : replacing ? "Load it" : "Load catalog file")) + "</button></div>";
     cutLeaves();
     if (fresh) {
       edWaiting = { c, src };
@@ -39723,7 +39757,7 @@ What is typed here stays in this browser.`;
     place();
     addEventListener("resize", place);
     if (!wrap.querySelector(".ec-trust")) catalogTrust(c).then((state) => {
-      const line = trustOfferLine(state, updating);
+      const line = trustOfferLine(state, updating, trustLed(c));
       if (!line || !wrap.isConnected || wrap.querySelector(".ec-trust") || wrap.querySelector(".ec-signer")) return;
       (wrap.querySelector(".ec-holds") || wrap.querySelector(".tour-actions")).insertAdjacentHTML("beforebegin", trustHtml(line));
       place();
@@ -39780,6 +39814,7 @@ What is typed here stays in this browser.`;
         nsSet(src.refusedKey, sig);
         nsSet(src.refusedKey + "At", String(Date.now()));
       }
+      if (src.asked) tellDeclined(c);
       close();
     };
     const diff = wrap.querySelector("#ecDiff");
@@ -43416,6 +43451,7 @@ What is typed here stays in this browser.`;
     if (screenOn !== "settings" || !sxOn || sxOn === "all" || String(sxQuery || "").trim()) return;
     if (scCaptureId || hkListening) return;
     const target = e.target, tag = target && target.tagName;
+    if (target && typeof target.closest === "function" && target.closest("#eUndo")) return;
     if (tag === "TEXTAREA" || target && target.isContentEditable) return;
     if (tag === "INPUT" && !/^(range|checkbox|radio|button|color|submit|reset|image|file)$/i.test(String(target.type || "text"))) return;
     e.preventDefault();
@@ -46697,6 +46733,7 @@ What is typed here stays in this browser.`;
     "--accent",
     "--accent-soft",
     "--warn",
+    "--fav",
     "--field",
     "--field-line",
     "--field-edge",
@@ -46725,6 +46762,7 @@ What is typed here stays in this browser.`;
     const tag = n < 2 ? "" : m.seq ? t("step") + " " + (vi + 1) + "/" + n : altLabelAt(m, l, vi) || vi + 1 + "/" + n;
     const row2 = { id: String(m.id), vi, t: cardTitle(m), x: pickExcerpt(ps[vi], fill(ps[vi], m, 0, l)), tag };
     if (cardCommits(m)) row2.commits = 1;
+    if (isFavourite(m.id)) row2.fav = 1;
     return row2;
   }
   function pickByUse(hits) {
@@ -46893,6 +46931,7 @@ What is typed here stays in this browser.`;
       again: t("The reply copied last"),
       none: t("A different word may do better."),
       stamp: t("Commits the firm"),
+      fav: t("Favourite"),
       empty: wholeThingEmpty() ? t("Etiuda is ready for its first replies.") : t("Nothing here yet."),
       who: t("Etiuda fills the reply in for this conversation"),
       langTitle: t("Click to switch replies to the next language"),

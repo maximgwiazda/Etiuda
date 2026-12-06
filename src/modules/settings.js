@@ -1045,6 +1045,8 @@ function onSectionEscape(e){
   if(screenOn!=="settings" || !sxOn || sxOn==="all" || String(sxQuery||"").trim()) return;
   if(scCaptureId || hkListening) return;
   const target=e.target, tag=target && target.tagName;
+  /* The Undo toast's own Escape puts it away; the section stays. */
+  if(target && typeof target.closest==="function" && target.closest("#eUndo")) return;
   /* A field typed into keeps Escape; a slider, a box and a list do not take it. */
   if(tag==="TEXTAREA" || (target && target.isContentEditable)) return;
   if(tag==="INPUT" && !/^(range|checkbox|radio|button|color|submit|reset|image|file)$/i.test(String(target.type||"text"))) return;

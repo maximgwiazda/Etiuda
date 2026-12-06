@@ -797,7 +797,9 @@ function createCore(deps) {
     /* An ordinary licence's freed list, {freed, at}, kept apart from the seats so the team stays ordinary. Each name is kept until its
        at plus the longest certificate span (CERT_SPAN_MS), merged from every grant that lists it (the later at wins), and never lifted
        because a grant omits the list: trial grants, seat grants and a service sweep may all leave it out (the test architect's G1).
-       A person taken back holds a certificate issued after the freeing, which freedBefore accepts, so nothing needs lifting. */
+       A person taken back holds a certificate issued after the freeing, which freedBefore accepts, so nothing needs lifting.
+       Past FREED_MAX the rows a grant at least as new as the kept list names go first: the service picks its list by each row's end, so a
+       row it no longer names has ended or ends sooner. A grant older than the kept list puts the kept rows first. Each part, newest at first. */
     const all = store.get("freedAll"), allWas = plain(all) && Number.isSafeInteger(all.at) ? all : null;
     const now = clock();
     let freedLive = list => (Array.isArray(list) ? list : []).filter(x => plain(x) && Number.isSafeInteger(x.at));
@@ -808,14 +810,18 @@ function createCore(deps) {
     }
     if (grant.seats === undefined && Array.isArray(grant.freed)) {
       const held = new Map(freedLive(allWas && allWas.freed).map(x => [x.key, x.at])), newly = [];
+      const named = new Set(freedLive(grant.freed).map(x => x.key)), kept = new Set(held.keys());
       for (const x of freedLive(grant.freed)) {
         const had = held.get(x.key);
         let later = had === undefined || x.at !== had;
         later = had === undefined || x.at > had; /* plant:freed-ordinary-later */
         if (later) { held.set(x.key, x.at); newly.push(x.key); }
       }
-      let next = [...held].map(([key, t]) => ({ key, at: t })).sort((p, q) => q.at - p.at);
-      next = next.slice(0, FREED_MAX); /* plant:freed-ordinary-cap */
+      const first = !allWas || at >= allWas.at ? named : kept;
+      let next = [...held].map(([key, t]) => ({ key, at: t }));
+      next.sort((p, q) => q.at - p.at);
+      next.sort((p, q) => (first.has(q.key) ? 1 : 0) - (first.has(p.key) ? 1 : 0)); /* plant:freed-cap-by-grant */
+      next = next.slice(0, FREED_MAX).sort((p, q) => q.at - p.at); /* plant:freed-ordinary-cap */
       store.put("freedAll", { freed: next, at: Math.max(at, allWas ? allWas.at : at) }); /* plant:freed-ordinary-kept */
       endFreed(newly);
       return;
