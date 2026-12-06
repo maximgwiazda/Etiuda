@@ -2657,7 +2657,7 @@ function createChannel(opts) {
         sessionOpened(r.json);
         told(r.json.lapse); /* plant:lapse-cleared */
         if (session.by === "invite" && inv && HEX32.test(String(inv.inv))) session.inv = String(inv.inv);
-        if (session.by === "invite" && inv && inv.door !== undefined && HEX32.test(String(r.json.door))) { session.inv = String(r.json.door); doorKept(r.json.door); }
+        if (session.by === "invite" && inv && inv.door !== undefined && HEX32.test(String(r.json.door))) { session.inv = String(r.json.door); doorKept(r.json.door); doorFullTell(false); }
         return { ok: true };
       }
       if (!olderInvite) why = refusalOf(r);
@@ -2727,9 +2727,11 @@ function createChannel(opts) {
       doorRefused = d;
       return second;
     };
-    /* A refused knock: its answer where the join ends or the refusal is not the door's, null where its certificate may be the cause. */
+    /* A refused knock: its answer where the join ends or the refusal is not the door's, null where its certificate may be the cause.
+       A door full for the moment (its slots, the person's or the address's, or the hour's knocks) is told, and asked again (doorWaits). */
     const judged = x => {
       const t = refusalOf(x);
+      if (t.reason === "team-size" || t.reason === "rate") { t.doorFull = true; doorFullTell(true); return t; }
       if (t.reason === "removed") { inviteEnd("removed"); return t; }
       if (t.reason !== "not-enrolled") return t;
       if (refusedHere(door)) { inviteEnd("turned"); return t; } /* plant:door-turned */
@@ -2754,6 +2756,7 @@ function createChannel(opts) {
       if (!taken(r)) return judged(r) || refusalOf(r);
     }
     doorRefused = null;
+    doorFullTell(false);
     session = { token: r.json.session, at: clock(), by: "invite", inv: String(r.json.door) };
     doorKept(r.json.door);
     sessionOpened(r.json);
@@ -2761,6 +2764,13 @@ function createChannel(opts) {
     return { ok: true };
   }
 
+  /* Whether the team's door was last full for this desk's knock, told to the shell only when it changes. */
+  let doorFullNow = false;
+  function doorFullTell(full) {
+    if (doorFullNow === full) return;
+    doorFullNow = full;
+    if (typeof o.onDoorFull === "function") o.onDoorFull(full);
+  }
   /* The relay has refused this invitation's token, as spent ("used"), past its end ("ended"), or made before this desk
      was removed ("removed"), or as naming a lead key not the team's ("other"), or turned a door request away ("turned"). The shell keeps that with the request, which is where the
      page reads it. */
@@ -3597,6 +3607,12 @@ function createChannel(opts) {
           else if (awaitingEnrol(r)) {
             clearTimeout(retryTimer);
             if (running) { retryTimer = setTimeout(kick, backoff); if (retryTimer.unref) retryTimer.unref(); } /* plant:h35-enrol-retry */
+            backoff = Math.min(backoff * 2, RETRY_MAX_MS);
+          } else if (r && r.doorFull === true) {
+            /* The team's door is full for the moment: the knock goes again by itself, RETRY_MIN_MS doubling to RETRY_MAX_MS and then
+               every RETRY_MAX_MS, until a slot frees and the request is taken. */
+            clearTimeout(retryTimer);
+            if (running) { retryTimer = setTimeout(kick, backoff); if (retryTimer.unref) retryTimer.unref(); } /* plant:door-full-retry */
             backoff = Math.min(backoff * 2, RETRY_MAX_MS);
           } else {
             backoff = RETRY_MIN_MS;

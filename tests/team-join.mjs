@@ -46,7 +46,7 @@ const ASIDE = {
   "15ep": offWindows("15ep", "15em stands aside off Windows, so lifting plant:w2-folder-not-writable has no green leg there to turn"),
 };
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 225 - 76 - 2 - 14 + 2 + 5 - 5; /* the key step went: - 5 (15aj, 15de, 15dl, 987j and its plant 987k);  the Join confirm as designed: + 5 (jxc1 to jxc4 and their plants jxc5); one team at a time: + 2 (otp1 and its plants otp2); fold 129: 223 at the merge base + 2 (fold 128: the join link's hide scene, jlk5 and jlk6) - 76 retired with the folder join (FOLDER_JOIN_RETIRED, P4) - 2 (P2: 15a, 15b, the six-digit code) - 14 (P2: the paste box and the check code: 15ac, 15ah, 15ap, 15aq, 15at, 15al, 15an, 15av, 15aw, 15ax, 15bb, 15bc, b3a2-2 and its plant b3a2-p2) */
+const EXPECTED = 225 - 76 - 2 - 14 + 2 + 5 - 5 + 1; /* the door full for the moment: + 1 (15fd);  the key step went: - 5 (15aj, 15de, 15dl, 987j and its plant 987k);  the Join confirm as designed: + 5 (jxc1 to jxc4 and their plants jxc5); one team at a time: + 2 (otp1 and its plants otp2); fold 129: 223 at the merge base + 2 (fold 128: the join link's hide scene, jlk5 and jlk6) - 76 retired with the folder join (FOLDER_JOIN_RETIRED, P4) - 2 (P2: 15a, 15b, the six-digit code) - 14 (P2: the paste box and the check code: 15ac, 15ah, 15ap, 15aq, 15at, 15al, 15an, 15av, 15aw, 15ax, 15bb, 15bc, b3a2-2 and its plant b3a2-p2) */
 
 let asserted = 0, failed = 0, skipped = 0;
 function check(ok, line) {
@@ -2065,6 +2065,37 @@ try {
     if (langWas == null) ST.lsDel("eUiLang"); else ST.lsSet("eUiLang", langWas);
     check(turned && same, "15fc lifting plant:door-withdraw-title, a door request being withdrawn is titled as an invitation's (FAIL 15fb): "
       + detail + ", sha " + (same ? "restored" : "differs"));
+  }
+  /* A join at a team's door the relay finds full for the moment: the channel tells the shell, and the card says so plainly, in English
+     and in Polish, with Cancel the request alone, since the desk asks again by itself; once the channel says the door is no longer full,
+     the card is the plain waiting card again. The words are a placeholder for the copywriter. */
+  {
+    const FULL_EN = "The team's door is full for the moment. This computer asks again by itself and joins once there is room.";
+    const FULL_PL = "Zespół chwilowo nie przyjmuje więcej próśb. Ten komputer sam zapyta ponownie i dołączy, gdy zwolni się miejsce.";
+    const box = { opts: null };
+    const stand = Object.assign({}, RelayChannel(), {
+      createChannel: o => { box.opts = o; return { start: noop, stop: async () => {}, kick: noop, online: () => true }; }
+    });
+    const own = folder("door-full-card-own");
+    const join = { team: relayTeam, file: "", nonce: relayHex.h64, commit: relayHex.h64, asked: 1, held: 0, name: "Nia",
+      invite: { lead: { keyId: LEAD.keyId, public: LEAD.public, name: "" }, pinned: true,
+        relay: { rt: relayHex.h32, url: "https://relay.test/relay/v1", door: true, box: relayHex.h64 } } };
+    const fullDesk = await deskWith("door-full-card", own, { teamJoin: join, teamPins: { [relayTeam]: { keyId: LEAD.keyId, public: LEAD.public } },
+      teamPinFrom: { [relayTeam]: "invite" }, teamShown: { [relayTeam]: { folder: own } },
+      teamChannel: { [relayTeam]: { kind: "relay", rt: relayHex.h32, url: "https://relay.test/relay/v1" } } }, null, { relayChannel: stand });
+    if (typeof fullDesk.api.relayRun === "function") fullDesk.api.relayRun();
+    await new Promise(r => setTimeout(r, 30));
+    const wired = !!box.opts && typeof box.opts.onDoorFull === "function";
+    if (wired) box.opts.onDoorFull(true);
+    const fullHtml = await bothLang(fullDesk);
+    if (wired) box.opts.onDoorFull(false);
+    const freeHtml = await bothLang(fullDesk);
+    const fullSaid = wired && cardSaid(fullHtml, FULL_EN, FULL_PL) && fullHtml.en.indexOf('data-join="cancel"') >= 0
+      && fullHtml.en.indexOf('data-join="load"') < 0 && freeHtml.en.indexOf(escPage(FULL_EN)) < 0 && freeHtml.en.indexOf('data-join="cancel"') >= 0;
+    if (langWas == null) ST.lsDel("eUiLang"); else ST.lsSet("eUiLang", langWas);
+    check(fullSaid, "15fd a join at the team's door the relay finds full for the moment says so plainly, that the desk asks again by itself and joins"
+      + " once there is room, in English and in Polish, with Cancel the request alone, and once the door has room again the card waits as before: "
+      + (fullSaid ? "said" : "not said (channel told " + wired + "): " + JSON.stringify(fullHtml.en.replace(/<svg[\s\S]*?<\/svg>/g, "").slice(0, 240))));
   }
   const keptKey = sealText(crypto.randomBytes(32).toString("base64"));
   const cancelDesk = await relayDesk("h35-cancel-card", { wrapped: [1] },

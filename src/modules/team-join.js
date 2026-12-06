@@ -207,6 +207,7 @@ function joinShown(j){
   if(j.withdrawn===true) row.withdrawn=true;
   if(j.withdrawing===true) row.withdrawing=true;
   if(j.unkept===true) row.unkept=true;
+  if(j.full===true) row.full=true;
   if(j.readonly===true) row.readonly=true;
   if(j.keeps===false) row.keeps=false;
   if(j.left===true) row.left=true;
@@ -665,6 +666,11 @@ function joinParts(){
       body:meta, acts:[]}; /* plant:g2-card */
     /* The catalogs are said to be open only once the shell has opened the team's here; until then the line says what it
        waits for, the copywriter's words. */
+    /* A door full for the moment: the desk asks again by itself and joins once there is room, with nothing to press but Cancel.
+       Words: a placeholder for the copywriter. */
+    if(j.invite.door===true && j.full===true) return {title:joiningTitle, /* plant:door-full-card */
+      line:t("The team's door is full for the moment. This computer asks again by itself and joins once there is room."),
+      body:meta, acts:[["cancel",t("Cancel the request")]]};
     let relayWait=t("Waiting for the team leader to accept this desk. The team's catalogs are open meanwhile.");
     if(j.invite.open!==true) relayWait=t("Waiting for the team leader to accept this desk. The team's catalog then opens automatically."); /* plant:wait-not-open */
     return {title:joiningTitle,

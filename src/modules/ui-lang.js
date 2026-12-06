@@ -1655,6 +1655,8 @@ UI_STRINGS.pl={
   "{PROVIDER} · accounts the organisation allows":"{PROVIDER} · konta dopuszczone przez organizację",
   /* words: copywriter */
   "Withdrawing the request to join":"Wycofywanie prośby o dołączenie",
+  /* words: placeholder for the copywriter */
+  "The team's door is full for the moment. This computer asks again by itself and joins once there is room.":"Zespół chwilowo nie przyjmuje więcej próśb. Ten komputer sam zapyta ponownie i dołączy, gdy zwolni się miejsce.",
   "Signed out.":"Wylogowano.",
   "Preview only.":"Tylko podgląd.",
   "Sign-in is not set up yet, so nothing here is sent.":"Logowanie nie jest jeszcze uruchomione, więc nic stąd nie zostanie wysłane.",

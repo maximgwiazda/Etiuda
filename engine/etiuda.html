@@ -9975,6 +9975,8 @@ What is typed here stays in this browser.`;
     "{PROVIDER} · accounts the organisation allows": "{PROVIDER} · konta dopuszczone przez organizację",
     /* words: copywriter */
     "Withdrawing the request to join": "Wycofywanie prośby o dołączenie",
+    /* words: placeholder for the copywriter */
+    "The team's door is full for the moment. This computer asks again by itself and joins once there is room.": "Zespół chwilowo nie przyjmuje więcej próśb. Ten komputer sam zapyta ponownie i dołączy, gdy zwolni się miejsce.",
     "Signed out.": "Wylogowano.",
     "Preview only.": "Tylko podgląd.",
     "Sign-in is not set up yet, so nothing here is sent.": "Logowanie nie jest jeszcze uruchomione, więc nic stąd nie zostanie wysłane.",
@@ -18869,6 +18871,7 @@ What is typed here stays in this browser.`;
     if (j.withdrawn === true) row2.withdrawn = true;
     if (j.withdrawing === true) row2.withdrawing = true;
     if (j.unkept === true) row2.unkept = true;
+    if (j.full === true) row2.full = true;
     if (j.readonly === true) row2.readonly = true;
     if (j.keeps === false) row2.keeps = false;
     if (j.left === true) row2.left = true;
@@ -19354,6 +19357,13 @@ What is typed here stays in this browser.`;
         line: t("Withdrawing the request. The team leader may still see it for a short time."),
         body: meta,
         acts: []
+      };
+      if (j.invite.door === true && j.full === true) return {
+        title: joiningTitle,
+        /* plant:door-full-card */
+        line: t("The team's door is full for the moment. This computer asks again by itself and joins once there is room."),
+        body: meta,
+        acts: [["cancel", t("Cancel the request")]]
       };
       let relayWait = t("Waiting for the team leader to accept this desk. The team's catalogs are open meanwhile.");
       if (j.invite.open !== true) relayWait = t("Waiting for the team leader to accept this desk. The team's catalog then opens automatically.");
