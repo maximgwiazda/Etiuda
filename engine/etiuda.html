@@ -25890,7 +25890,7 @@ What is typed here stays in this browser.`;
         return;
       }
       sentText = mine;
-      if (res.ready === false && toasted !== mine) {
+      if (res.ready === false && toasted !== mine && rows.some((r) => r.surface === "card")) {
         toasted = mine;
         try {
           toast(t("Preparing the catalog for search by meaning; word search works meanwhile."));
