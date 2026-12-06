@@ -156,8 +156,8 @@ function trustMarkHtml(state,team,who){
   const name=String(who||"").trim();
   const asLead=(withName,without)=>name ? t(withName).split("{NAME}").join(name) : t(without);
   const [icon,cls,label,tip]=state===V2_SIG_VALID ? [ICON_SHIELD_SIGNED,"s-valid",t("Signed by the team leader"),asLead("Signed by {NAME}, the team leader","Signed by the team leader")]
-    : state===V2_SIG_NONE ? [ICON_SHIELD_NONE,"s-none",t("Not signed"),asLead("Not signed by the team leader. Ask {NAME} for a signed edition.","Not signed by the team leader. Ask the team leader for a signed edition.")]
-    : state===V2_SIG_INVALID ? [ICON_SHIELD_CHANGED,"s-bad",t("Changed since signing"),asLead("Changed since {NAME} signed it. Ask for a new edition.","Changed since the team leader signed it. Ask for a new edition.")]
+    : state===V2_SIG_NONE ? [ICON_SHIELD_NONE,"s-none",t("Not signed"),asLead("Not signed by the team leader. Ask {NAME} for a signed revision.","Not signed by the team leader. Ask the team leader for a signed revision.")]
+    : state===V2_SIG_INVALID ? [ICON_SHIELD_CHANGED,"s-bad",t("Changed since signing"),asLead("Changed after signing. Ask {NAME} for a new revision.","Changed after signing. Ask the team leader for a new revision.")]
     : [ICON_SHIELD_NONE,"s-none",t("Unknown signature"),t("This computer does not recognise the signature.")];
   return '<span class="ec-key '+cls+'" role="img" data-trust="'+esc(state)+'" aria-label="'+esc(label)+'" tabindex="0" data-tip="'+esc(tip)+'"'
     +(state===V2_SIG_VALID?' data-tip-disc="1"':'')+'>'+icon+'</span>';

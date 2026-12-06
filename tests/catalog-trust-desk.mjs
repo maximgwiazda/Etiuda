@@ -1289,8 +1289,8 @@ async function parent() {
 
     /* 75w1: folder write refused for access/held leaves edits kept on computer */
     /* One line for both since slice 2: a folder team's outbox retries every few seconds, as the relay does (the copywriter, 2026-11-01 02:08). */
-    const FOLDER_KEPT_LINE = "Your edits are kept on this computer and go to the team as soon as it can take them. To hand them over now, Export saves them in a catalog file for the team leader.";
-    const RELAY_KEPT_LINE = "Your edits are kept on this computer and go to the team as soon as it can take them. To hand them over now, Export saves them in a catalog file for the team leader.";
+    const FOLDER_KEPT_LINE = "Your edits are saved on this computer and sent to the team when it can receive them. To send them now, Export saves them as a catalog file for the team leader.";
+    const RELAY_KEPT_LINE = "Your edits are saved on this computer and sent to the team when it can receive them. To send them now, Export saves them as a catalog file for the team leader.";
     const stem75 = "lamp-" + sha8(wanted.id);
     const L_w1 = run(lab75, ["holdbranch:" + stem75, "rows"], true, { ownDeskId: ownDesk.id });
     const rows_w1 = L_w1.rows[0] || [];

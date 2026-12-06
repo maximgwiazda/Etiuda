@@ -2646,7 +2646,7 @@ if (deskOn()) try {
   const waiting = await waitSaid(C);
 
   
-  const waitLine = "Waiting for the team leader to admit this desk.";
+  const waitLine = "Waiting for the team leader to accept this desk.";
 
   
   const namedWait = waiting.said.some(l => l.indexOf(waitLine) >= 0);
@@ -2837,8 +2837,8 @@ if (deskOn()) try {
       const oldNews = newsOf();
       const oldLeads = await leadsOf();
       const oldPage = await pageHtml(oldLeads);
-      const oldSentence = "Newest edition Quay two, published 1 March 2026. The team's news: " + dayStamp(oldT);
-      const oldPl = "Najnowsze wydanie Quay two, opublikowane 1 March 2026. Wiadomość zespołu: " + dayStamp(oldT);
+      const oldSentence = "Newest revision Quay two, published 1 March 2026. Team message: " + dayStamp(oldT);
+      const oldPl = "Najnowsza wersja Quay two, opublikowana 1 March 2026. Wiadomość zespołu: " + dayStamp(oldT);
       const noteRel = "desks/" + me.id + "/note.ec";
       const note = "Desk Nine still writes while the team's news is old.\n";
       put(mirror, noteRel, note);
@@ -2861,9 +2861,9 @@ if (deskOn()) try {
       const freshLeads = await leadsOf();
       const freshPage = await pageHtml(freshLeads);
       const freshLead = teamLead(freshLeads);
-      const enFresh = freshPage.en.indexOf("Newest edition Quay three, published 2 March 2026. The team's news: ") >= 0
-        && (freshPage.en.indexOf("The team's news: just now") >= 0 || freshPage.en.indexOf("The team's news: 1 min ago") >= 0);
-      const plFresh = freshPage.pl.indexOf("Najnowsze wydanie Quay three, opublikowane 2 March 2026. Wiadomość zespołu: ") >= 0
+      const enFresh = freshPage.en.indexOf("Newest revision Quay three, published 2 March 2026. Team message: ") >= 0
+        && (freshPage.en.indexOf("Team message: just now") >= 0 || freshPage.en.indexOf("Team message: 1 min ago") >= 0);
+      const plFresh = freshPage.pl.indexOf("Najnowsza wersja Quay three, opublikowana 2 March 2026. Wiadomość zespołu: ") >= 0
         && (freshPage.pl.indexOf("Wiadomość zespołu: przed chwilą") >= 0 || freshPage.pl.indexOf("Wiadomość zespołu: 1 min temu") >= 0);
       check(freshLanded && freshNews && freshNews.shown === true && freshNews.blocked === false
         && freshNews.edition === "Quay three" && freshNews.published === "2 March 2026"
@@ -3016,7 +3016,7 @@ if (deskOn()) try {
             const SET2 = await loadPlantedSettings(lines.join("\n"));
             pageMod.ST.lsSet("eUiLang", "en");
             const html = shownText(SET2.settingsBodyHtml());
-            turned = html.indexOf("Newest edition Quay three") < 0;
+            turned = html.indexOf("Newest revision Quay three") < 0;
             detail = turned ? "the sentence is gone" : "the sentence is still there";
           }
         } catch (e) {
@@ -3069,9 +3069,9 @@ if (deskOn()) try {
         } else {
           let shownEn = null, keptEn = null, err = "";
           try { shownEn = await liftedPage("settings.js", "plant:kept-apart-shown"); keptEn = await liftedPage("team-join.js", "plant:kept-apart-kept"); } catch (e) { err = e && e.stack ? e.stack : String(e); }
-          check(shownEn !== null && shownEn.indexOf("Newest edition Quay three") >= 0 && shownEn.indexOf(KEPT_ANY_EN) < 0 && !err, "cfu2f lifting plant:kept-apart-shown leaves the kept copy off the team's row on the page (FAIL cfu2e): "
+          check(shownEn !== null && shownEn.indexOf("Newest revision Quay three") >= 0 && shownEn.indexOf(KEPT_ANY_EN) < 0 && !err, "cfu2f lifting plant:kept-apart-shown leaves the kept copy off the team's row on the page (FAIL cfu2e): "
             + (shownEn === null ? "plant line absent" : "sentence " + (shownEn.indexOf(KEPT_ANY_EN) >= 0 ? "still there" : "gone")) + (err ? " " + err.split("\n")[0] : ""));
-          check(keptEn !== null && keptEn.indexOf("Newest edition Quay three") >= 0 && keptEn.indexOf(KEPT_ANY_EN) < 0 && !err, "cfu2g lifting plant:kept-apart-kept drops the kept copy from the row the page keeps (FAIL cfu2e): "
+          check(keptEn !== null && keptEn.indexOf("Newest revision Quay three") >= 0 && keptEn.indexOf(KEPT_ANY_EN) < 0 && !err, "cfu2g lifting plant:kept-apart-kept drops the kept copy from the row the page keeps (FAIL cfu2e): "
             + (keptEn === null ? "plant line absent" : "sentence " + (keptEn.indexOf(KEPT_ANY_EN) >= 0 ? "still there" : "gone")) + (err ? " " + err.split("\n")[0] : ""));
         }
         /* kam1: past the three copies the row names, one sentence counts the rest, in English and Polish, after the three; none where
@@ -3100,7 +3100,7 @@ if (deskOn()) try {
       /* 962 stage 5, T4, the page's half of the head per catalog: the row keeps each catalog's entry the shell kept, and the note
          under the team's name counts only the team's other catalogs whose edition is newer than the one loaded here. */
       {
-        const ONE = "Another catalog of the team has a newer edition.";
+        const ONE = "Another catalog of the team has a newer revision.";
         const quayAt = newer => ({ catalog: "quay-board", rev: 3, edition: "Quay three", published: "2 March 2026", newer });
         const pebbleAt = newer => ({ catalog: "pebble-board", rev: 5, edition: "Pebble five", published: "4 March 2026", newer });
         const stoneAt = newer => ({ catalog: "stone-board", rev: 2, edition: "Stone two", published: "6 March 2026", newer });
@@ -3116,8 +3116,8 @@ if (deskOn()) try {
           } finally { window.E_CATALOG = was; }
         };
         const says = (p, s) => p.en.indexOf(s) >= 0;
-        const headSaid = p => says(p, "Newest edition Quay three, published 2 March 2026. The team's news: ");
-        const counted = p => says(p, ONE) ? "one" : /Other catalogs of the team with a newer edition: \d+\./.test(p.en) ? p.en.match(/a newer edition: (\d+)\./)[1] : "none";
+        const headSaid = p => says(p, "Newest revision Quay three, published 2 March 2026. Team message: ");
+        const counted = p => says(p, ONE) ? "one" : /Other catalogs of the team with a newer revision: \d+\./.test(p.en) ? p.en.match(/a newer revision: (\d+)\./)[1] : "none";
         const two = await pageOf([quayAt(false), pebbleAt(true)], quayAt(false));
         const listed = two.row && two.row.head && Array.isArray(two.row.head.editions) ? two.row.head.editions : [];
         const entry = id => listed.filter(e => e.catalog === id)[0] || null;
@@ -3129,11 +3129,11 @@ if (deskOn()) try {
         const ownNewer = await pageOf([quayAt(true), pebbleAt(false)], quayAt(true));
         const three = await pageOf([pebbleAt(true), quayAt(false), stoneAt(true)], quayAt(false));
         check(headSaid(two) && counted(two) === "one" && headSaid(ownNewer) && counted(ownNewer) === "none" && headSaid(three) && counted(three) === "2"
-          && says(three, "Other catalogs of the team with a newer edition: 2."),
+          && says(three, "Other catalogs of the team with a newer revision: 2."),
           "962t4b the note names the catalog in use's edition and counts only the team's other catalogs with a newer edition: another newer "
           + counted(two) + ", only the one in use newer " + counted(ownNewer) + ", two others newer of three " + counted(three));
         const both = await pageOf([quayAt(false), pebbleAt(false)], quayAt(false));
-        const bothPl = both.pl.indexOf("Najnowsze wydanie Quay three, opublikowane 2 March 2026. Wiadomość zespołu: ") >= 0;
+        const bothPl = both.pl.indexOf("Najnowsza wersja Quay three, opublikowana 2 March 2026. Wiadomość zespołu: ") >= 0;
         check(headSaid(both) && counted(both) === "none" && bothPl && both.en.indexOf(" newer edition") < 0,
           "962t4c once both catalogs are loaded the note says nothing of the other, and still names the edition: count " + counted(both)
           + ", sentence " + headSaid(both) + ", polish " + bothPl);
@@ -4905,7 +4905,7 @@ if (deskOn()) try {
       /* The lead's yes enrols the key while this desk still holds the invitation's session, and the withdrawal goes on that session.
          Enrolling drops the session in the same write, so the relay answers no-hello and the past-keep sentence is never said.
          The yes is applied as that withdrawal is handed up: a yes any earlier lets the next cycle open a device session first. */
-      const PAST_KEEP = "The relay no longer holds this request, so it could not be withdrawn there. The team leader may still see it until it expires. To join after all, a new invitation from the team leader is needed.";
+      const PAST_KEEP = "The request could not be withdrawn. The team leader may still see it until it expires. Joining now needs a new invitation from the team leader.";
       function blobMetaOf(init) {
         const h = init && init.headers;
         if (!h) return null;
@@ -5595,8 +5595,8 @@ if (deskOn()) try {
   {
     const LINE_EN = "On this network the team's updates arrive about once a minute, not live.";
     const LINE_PL = "W tej sieci aktualizacje zespołu docierają mniej więcej co minutę, a nie na bieżąco.";
-    const TIP_EN = "This network does not let the live connection to the relay through, so Etiuda asks the relay about once a minute instead.";
-    const TIP_PL = "Ta sieć nie przepuszcza połączenia na żywo z przekaźnikiem, więc Etiuda pyta przekaźnik mniej więcej co minutę.";
+    const TIP_EN = "This network blocks the live connection. Etiuda checks for updates about once a minute instead.";
+    const TIP_PL = "Ta sieć blokuje połączenie na żywo. Etiuda sprawdza aktualizacje mniej więcej co minutę.";
     const realNow = Date.now;
     let jump = 0, opens = 0, tries = 0, refuse = true, desk = null;
     const was = { WebSocket: globalThis.WebSocket, document: globalThis.document, window: globalThis.window, style: globalThis.getComputedStyle };

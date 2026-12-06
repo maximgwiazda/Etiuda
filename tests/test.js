@@ -1072,10 +1072,10 @@ function emptyDeskTests() {
    The block is drawn over a model of each host, in both languages, and its text read in order. */
 const EMPTY_DESK_WORDS = {
   en: { head: "Etiuda is ready for its first replies.", lede: "Most people answer from their team's catalog. Joining the team brings it to this desk, with every update after.",
-    panel: "Join your team", line: "The team leader invites this account by its email address, and the invitation appears here with one Join; a link from the team leader, opened on this computer, does the same.",
+    panel: "Join your team", line: "The team leader invites this account by its email address, or with a link opened on this computer. The invitation appears here.",
     hint: "No invitation yet? The team leader sends one.", quiet: "Working on your own?", load: "Load catalog file" },
   pl: { head: "Etiuda czeka na pierwsze odpowiedzi.", lede: "Większość osób odpowiada z katalogu swojego zespołu. Po dołączeniu do zespołu katalog trafia na to stanowisko, a z nim każda kolejna aktualizacja.",
-    panel: "Dołącz do zespołu", line: "Lider zespołu zaprasza to konto na jego adres e-mail, a zaproszenie pojawia się tutaj z jednym przyciskiem Dołącz; to samo daje link od lidera zespołu otwarty na tym komputerze.",
+    panel: "Dołącz do zespołu", line: "Lider zespołu zaprasza to konto na jego adres e-mail albo linkiem otwartym na tym komputerze. Zaproszenie pojawi się tutaj.",
     hint: "Nie ma jeszcze zaproszenia? Wysyła je lider zespołu.", quiet: "Praca bez zespołu?", load: "Wczytaj plik katalogu" }
 };
 function emptyDeskWordsTests() {
@@ -1552,7 +1552,7 @@ function adoptedTests() {
       + (share && word === "Personal catalogs" ? "" : "<small>" + said + "</small>") + (share && word !== "Team catalogs" ? HINTS : "")
       + "</div><div class=\"ec-body\"><div class=\"ec-cols\"><span>Catalog</span><span>Edition</span><span>Contents</span>" + (share ? "<span>Sharing</span>" : "") + "</div>"
       + rows.join("") + "</div></section>";
-    const TEAM_SAID = "Published by the team leader; everyone on the team works from the same edition.", OWN_SAID = "Your own; one marked Private is never sent to the team.";
+    const TEAM_SAID = "Published by the team leader. The whole team uses the same revision.", OWN_SAID = "Your own; one marked Private is never sent to the team.";
     chk("the Library's panels: Team catalogs and Personal catalogs, desks alone at the foot, the catalog in use first in its panel", api.ecGroupedRows(
       [top("T1", true), top("P1", false), top("T2", true, true)], [["d1"], [], []], ["alone"], true, true),
       [pn("Team catalogs", TEAM_SAID, true, ["T2", "T1", "d1"]), pn("Personal catalogs", OWN_SAID, true, ["P1", "alone"])]);
@@ -4234,8 +4234,8 @@ function launchFollowsTests() {
     [["desk", "C:/X"], ["browser", ""]].forEach(([form, dir]) => ["en", "pl"].forEach(lang => {
       const sb = { eCatalogFolderShort: () => dir, esc: s => String(s), t: lang === "pl" ? s => (PL[s] == null ? s : PL[s]) : s => s };
       vm.runInNewContext(fn + "\nglobalThis.__b = loadStepBody();", sb);
-      const b = sb.__b, want = lang === "pl" ? /Proszę kliknąć <b>Wczytaj plik katalogu<\/b> i wybrać / : /Click <b>Load catalog file<\/b> and choose /;
-      says.push([form, lang, want.test(b), !/logo/i.test(b), b.indexOf("C:/X") < 0, form === "browser" || b === (lang === "pl" ? "Gotowe odpowiedzi przynosi katalog. Proszę kliknąć <b>Wczytaj plik katalogu</b> i wybrać plik katalogu. Przycisk <b>Dalej</b> jest nieaktywny, dopóki katalog nie zostanie wczytany." : "Replies come in a catalog. Click <b>Load catalog file</b> and choose a catalog file. <b>Next</b> stays off until a catalog is in place.")]);
+      const b = sb.__b, want = lang === "pl" ? /Należy kliknąć <b>Wczytaj plik katalogu<\/b> i wybrać / : /Select <b>Load catalog file<\/b> and choose /;
+      says.push([form, lang, want.test(b), !/logo/i.test(b), b.indexOf("C:/X") < 0, form === "browser" || b === (lang === "pl" ? "Gotowe odpowiedzi są zapisane w katalogu. Należy kliknąć <b>Wczytaj plik katalogu</b> i wybrać plik katalogu. Przycisk <b>Dalej</b> będzie aktywny po wczytaniu katalogu." : "Replies are stored in a catalog. Select <b>Load catalog file</b> and choose a catalog file. <b>Next</b> is available once a catalog is loaded.")]);
     }));
     got = says;
   } catch (x) { got = "the lab threw: " + x.message; }

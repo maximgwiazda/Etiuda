@@ -453,12 +453,12 @@ CASES.waiting = async (s, set, pg) => {
    account yet. A team leader can invite it by its email address or send a link; the invitation then appears here with one Join." and its Polish,
    then "... by its email address; the invitation shows here." and "...; zaproszenie pojawi się tutaj." */
 const B3U = {
-  en: "A team leader can invite this account by its email address. The invitation shows here.",
+  en: "A team leader can invite this account by its email address. The invitation appears here.",
   pl: "Lider zespołu może zaprosić to konto na jego adres e-mail. Zaproszenie pojawi się tutaj.",
 };
 const B3 = {
-  en: "No team has admitted this account yet. Once a team leader admits it, the catalog arrives by itself.",
-  pl: "Żaden zespół nie przyjął jeszcze tego konta. Gdy lider zespołu je przyjmie, katalog przyjdzie sam.",
+  en: "No team has accepted this account yet. The catalog opens automatically once a team leader accepts it.",
+  pl: "To konto nie zostało jeszcze przyjęte do żadnego zespołu. Katalog otworzy się automatycznie po przyjęciu przez lidera zespołu.",
 };
 CASES.noTeamManaged = async (s, set, pg) => {
   for (const lang of ["en", "pl"]) {
@@ -489,8 +489,8 @@ CASES.askLeadManaged = async (s, set, pg) => {
 /* mm-p17 (section B8 row 5): on a managed computer, askLead uses the copywriter's line, English and Polish. */
 CASES.askLeadManagedWords = async (s, set, pg) => {
   const want = {
-    en: "This account is signed in, and no team has admitted it yet. Once a team leader admits it, the catalog arrives by itself.",
-    pl: "To konto jest zalogowane, ale żaden zespół jeszcze go nie przyjął. Gdy lider zespołu je przyjmie, katalog przyjdzie sam.",
+    en: "Signed in. No team has accepted this account yet. The catalog opens automatically once a team leader accepts it.",
+    pl: "Zalogowano. To konto nie zostało jeszcze przyjęte do żadnego zespołu. Katalog otworzy się automatycznie po przyjęciu przez lidera zespołu.",
   };
   for (const seat of ["held", "none"]) {
     const v = Object.assign({}, PROFILES.signed, { seat, askLead: true });
@@ -542,10 +542,10 @@ CASES.unmanagedContact = async (s, set, pg) => {
 CASES.managedClosedAccount = async (s, set, pg) => {
   const M_CLOSED = Object.assign({}, M_ON, { provider: "", tenant: false, closed: true });
   const want = {
-    en: { mgr: "Managed by your organisation.", noC: "No sign-in is offered on this computer just now; the organisation's IT department decides it.",
-      withC: "No sign-in is offered on this computer just now. To ask about it: Service desk <4400>." },
-    pl: { mgr: "Zarządzane przez organizację.", noC: "Na tym komputerze nie jest teraz dostępne logowanie; decyduje o tym dział IT organizacji.",
-      withC: "Na tym komputerze nie jest teraz dostępne logowanie. W tej sprawie: Service desk <4400>." },
+    en: { mgr: "Managed by your organisation.", noC: "Sign-in is not available on this computer. The organisation's IT department decides this.",
+      withC: "Sign-in is not available on this computer. Contact: Service desk <4400>." },
+    pl: { mgr: "Zarządzane przez organizację.", noC: "Logowanie nie jest dostępne na tym komputerze. Decyduje o tym dział IT organizacji.",
+      withC: "Logowanie nie jest dostępne na tym komputerze. Kontakt: Service desk <4400>." },
   };
   for (const lang of ["en", "pl"]) {
     const a = await drawn({ offered: [], managed: M_CLOSED }, lang, set, pg), aw = words(a.acct);
@@ -629,7 +629,7 @@ CASES.managedFloorWords = async (s, set, pg, opts) => {
     if (words(rowC).indexOf(B6[lang].otherC) < 0 || rowC.indexOf("<4400>") >= 0) return false;
     if (words(rowN).indexOf(B6[lang].otherN) < 0) return false;
   }
-  return !/No key is kept for this address, so nothing was sent\."\)\s*\/\/\s*placeholder/.test(stText);
+  return !/Not sent\. No key is saved for this address\."\)\s*\/\/\s*placeholder/.test(stText);
 };
 
 /* ---- the run ---------------------------------------------------------------------------------------------------------- */
@@ -763,7 +763,7 @@ if (!PLANTS_OFF && S) {
     check(red, "mmp33 plant SupportContact dropped from the no-role line turns noRoleWords red");
   }
   /* was: the "No team yet" row's ternary; the Team tile's line says it now. */
-  await plantPage("mmp43", ["doorSaid||(signinManaged(v) ? t(\"No team has admitted this account yet. Once a team leader admits it, the catalog arrives by itself.\") /* plant:no-team-managed */", "doorSaid||(false ? t(\"No team has admitted this account yet. Once a team leader admits it, the catalog arrives by itself.\")"], "noTeamManaged", "settings");
+  await plantPage("mmp43", ["doorSaid||(signinManaged(v) ? t(\"No team has accepted this account yet. The catalog opens automatically once a team leader accepts it.\") /* plant:no-team-managed */", "doorSaid||(false ? t(\"No team has accepted this account yet. The catalog opens automatically once a team leader accepts it.\")"], "noTeamManaged", "settings");
   await plantPage("mmp45", ["own:signinManaged(v)?null:v.seat===\"held\" && v.trialUntil ? signinOwnTrialWords(v, ds) : null}; /* plant:asklead-trial-managed */",
     "own:v.seat===\"held\" && v.trialUntil ? signinOwnTrialWords(v, ds) : null};"], "askLeadManaged", "signin");
   await plantPage("mmp46", ["    case \"seat-removed\": /* plant:seat-removed-contact */\n      { const c=v && v.managed ? v.managed.contact : \"\";",
@@ -790,7 +790,7 @@ if (!PLANTS_OFF && S) {
   }
   await plantPage("mmp54", ["    l.otherLead?teamOtherLeadNote() /* plant:other-lead-words */",
     "    l.otherLead?\"other\""], "managedFloorWords", "settings");
-  await plantPage("mmp55", ["        signinManaged(v) ? t(\"This account is signed in, and no team has admitted it yet. Once a team leader admits it, the catalog arrives by itself.\") /* plant:asklead-line-managed */",
+  await plantPage("mmp55", ["        signinManaged(v) ? t(\"Signed in. No team has accepted this account yet. The catalog opens automatically once a team leader accepts it.\") /* plant:asklead-line-managed */",
     "        false ? \"\""], "askLeadManagedWords", "signin");
 }
 

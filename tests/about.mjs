@@ -41,7 +41,7 @@ const ROWS = {
     head: "New in this version",
     items: [
       ["The team's catalog in editions.", "When the catalog changes, the desk offers the new edition and shows, card by card, what changed, before anything is loaded."],
-      ["Signed by the team leader.", "A desk that joins a team keeps its team leader's key and checks every later edition against it, and a file changed after signing never goes unnoticed."],
+      ["Signed by the team leader.", "Etiuda checks the team leader's signature on every revision and marks a file changed after signing."],
       ["The timeline.", "Space turns from the cards to the timeline of the conversation in front: what has been sent, the last reply whole, and what can follow it. Space again brings the cards back."],
       ["Next replies on {KEY1} to {KEY4}.", "After each reply sent, up to four that can follow wait one key each: the catalog's own first, then those this desk has learnt."],
     ],
@@ -65,7 +65,7 @@ const ROWS = {
     head: "Co nowego w tej wersji",
     items: [
       ["Nowe wydania katalogu.", "Gdy pojawi się nowe wydanie katalogu zespołu, stanowisko je proponuje i jeszcze przed wczytaniem pokazuje, karta po karcie, co się zmieniło."],
-      ["Podpis lidera zespołu.", "Stanowisko, które dołącza do zespołu, zapamiętuje klucz lidera zespołu i według niego sprawdza każde kolejne wydanie, więc plik zmieniony po podpisaniu nie przejdzie niezauważony."],
+      ["Podpis lidera zespołu.", "Etiuda sprawdza podpis lidera zespołu na każdej wersji i oznacza plik zmieniony po podpisaniu."],
       ["Oś czasu.", "Spacja przenosi od kart do osi czasu bieżącej rozmowy: widać, co już wysłano, ostatnią odpowiedź w całości i to, co może po niej nastąpić. Ponowna spacja wraca do kart."],
       ["Kolejne odpowiedzi pod {KEY1} do {KEY4}.", "Po każdej wysłanej odpowiedzi czekają do czterech następnych, każda pod własnym klawiszem: najpierw te z katalogu, potem te z praktyki tego stanowiska."],
     ],

@@ -155,6 +155,8 @@ const ALLOWED_IN = [
   { fold: "kolejna", since: "2026-11-22", within: "a z nim każda kolejna aktualizacja" },
   /* 2026-11-22. The copywriter's Quick replies lines say "zaznaczona wiadomość", the nominative ("the selected message is"), not "zaznaczoną". */
   { fold: "zaznaczona", since: "2026-11-22", within: "zaznaczona wiadomość" },
+  /* The same words begin the organisation's model line in Settings: "Zaznaczona wiadomość i najwyżej 12". */
+  { fold: "zaznaczona", since: "2026-12-06", within: "Zaznaczona wiadomość" },
   /* 2026-11-14. Sync's reason for a provider's refusal says "kolejna próba", the nominative, not "kolejną". 2026-11-17: the
      copywriter changed how that sentence ends on 2026-11-16 ("tries again each day" was untrue of a desk closed overnight) and the
      allowance did not follow it; it names the sentence as it now stands, the one before being nowhere in the tree. */

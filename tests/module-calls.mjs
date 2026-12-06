@@ -2909,7 +2909,7 @@ const CARD_B = {
   check("card-chain.js", "814L the editor says when the desk's stamp differs from the catalog's, either way, and says nothing for an own card",
     () => {
       const on = CH.stampNoteHtml(true, { commits: 0 }), off = CH.stampNoteHtml(false, { commits: true });
-      return eq([on.indexOf("Yours, not the catalog") > -1, off.indexOf("You took the stamp off") > -1,
+      return eq([on.indexOf("Yours, not the catalog") > -1, off.indexOf("The stamp is hidden on this desk") > -1,
         CH.stampNoteHtml(true, { commits: 1 }), CH.stampNoteHtml(false, {}), CH.stampNoteHtml(true, null)].join("|"), "true|true|||");
     });
   check("ui-lang.js", "814M a copy of a stamped card carries the stamp in the same words on every card, and a plain copy or a refusal does not",
@@ -5504,7 +5504,7 @@ const CARD_B = {
     ask(); ((asking()[0].heard || {}).keydown || []).forEach(fn => fn({ key: "Escape", preventDefault() {}, stopPropagation() {} }));
     check("tabs.js", "1012c1 the window's close asks the conversations: nothing in progress answers at once; else one question names how many, over the Undo bubble, and Cancel, Escape or Close Etiuda answer for the person",
       () => eq([nothing, typedOnly, shown, stayFocused, back, answers.join(), asking().length].join("|"),
-        "none/0|asked|1/alertdialog/Close Etiuda? 2 conversations are still in progress, and closing forgets them./true|true|0/false|asked,asked,stay,asked,close,asked,stay|0"));
+        "none/0|asked|1/alertdialog/Conversations in progress will be lost: 2./true|true|0/false|asked,asked,stay,asked,close,asked,stay|0"));
 
     /* 1012c2: host.js wires the shell's question to the conversations and their answer back (hole 3, the page's half) */
     const HO = await import(MOD("host.js"));
