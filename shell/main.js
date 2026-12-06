@@ -11350,8 +11350,19 @@ function signinDoorKept(team, mirror, id) {
   if (held && held.ended > 0) return false; /* plant:ended-request */
   const doc = signinDoorRequest(memberRequestDoc(j, null, me, null), me.id, me.key, held && held.cert, id, Date.now());
   if (!doc) return false;
-  try { writeJoin(doc, file); return true; }
+  try { writeJoin(doc, file); }
   catch (e) { console.error("etiuda: the request at the team's door could not be written - " + e.message); return false; }
+  signinDoorLeaves(team).forEach(t => forgetLead(t));
+  return true;
+}
+/* The teams a join at the door of `team` leaves once its request is written, as an invitation's yes leaves the teams held (takeInvite):
+   each other team pinned whose roster has taken this desk off. One the relay alone refused may take it back, so its pin stays. */
+function signinDoorLeaves(team) {
+  const me = deskBranch ? branchIdOf(deskBranch.sign.pub) : "";
+  return otherTeamsHeld(team).filter(t => {
+    const roster = teamRoster[t];
+    return newestEpoch(t) > 0 && !!me && !!roster && Array.isArray(roster.desks) && roster.desks.indexOf(me) < 0;
+  });
 }
 /* THE DOORS OFFERED (the door-finding): while this desk is signed in with a certificate that stands, keeps no team (no lead pinned)
    and asks to join none, each door it was handed, by the relay's host and the lead's print, the 16 hex Studio's Settings show, so
@@ -11385,10 +11396,9 @@ function signinDoorJoin(n) {
   const d = Number.isInteger(n) && shown.some(x => x.n === n) ? held.doors[n] : null;
   const me = d ? branchIdentity(true) : null;
   if (!d || !me) return Object.assign({}, joinView(), { refused: "door" }); /* plant:door-join-offered */
-  /* A door is offered only while no pin stands, so every other team held is one this desk was taken off: it is left as an
-     invitation's yes leaves it (takeInvite), and where machine policy holds it the press changes nothing. */
+  /* The teams this desk was taken off are left once the request is written (signinDoorLeaves), so Cancel before then puts every pin
+     back; where machine policy holds one, the press changes nothing. */
   if (inviteStays(d.team)) return Object.assign({}, joinView(), { refused: "door" });
-  otherTeamsHeld(d.team).forEach(t => forgetLead(t));
   const nonce = crypto.randomBytes(32).toString("hex");
   const before = inviteBeforeFor(d.team, teamJoin);
   teamJoin = { team: d.team, file: "", nonce: nonce, commit: joinCommit(d.team, me.key, me.box, nonce), asked: Date.now(), held: newestEpoch(d.team),
