@@ -10666,22 +10666,23 @@ function signinJoinBody(inv, desk, t, sign) {
   if (!/^[0-9a-f]{128}$/.test(sig)) return null;
   return Object.assign({ kind: "desk", key: String(desk), licence: inv.licence, lead: inv.lead.person }, inv.team ? { team: inv.team } : {}, { t: t, sig: sig }); /* plant:join-body */
 }
-/* The answer read: "accepted" (the seat taken), "waiting" (a request the lead confirms), "full" (no free desk seat), "stale" (clock out), "unreached" where nothing came back, else "refused". */
+/* The answer read: "accepted" (the seat taken), "waiting" (a request the lead confirms), "full" (no free desk seat), "signin" (the desk's seat was freed: it signs in again first), "stale" (clock out), "unreached" where nothing came back, else "refused". */
 function signinJoinOf(res) {
   if (!res) return "unreached";
   let j = null;
   try { j = JSON.parse(Buffer.from(res.bytes || []).toString("utf8")); } catch { j = null; }
   if (res.status === 200 && j && j.ok === true && (j.state === "accepted" || j.state === "waiting")) return j.state; /* plant:join-answer */
   if (res.status === 403 && j && j.reason === "stale") return "stale"; /* plant:join-stale */
+  if (res.status === 403 && j && j.reason === "signin") return "signin"; /* plant:join-signin */
   if (res.status === 409 && j && j.reason === "full") return "full"; /* plant:join-full */
   return "refused";
 }
-/* `held` after the Join of invitation `n` was answered `said`: the invitation leaves the list unless nothing came back, clock was stale, or the licence was full;
+/* `held` after the Join of invitation `n` was answered `said`: the invitation leaves the list unless nothing came back, clock was stale, the licence was full, or the seat was freed and wants a sign-in;
    a "waiting" keeps whom it waits on, beside the leads the last answer named; an "accepted" or "waiting" Join with a team owes its knock until joined,
    at the inviting lead's own door, so an invitation naming no key owes none. */
 function signinJoinSettle(held, n, said, now) {
   const list = Array.isArray(held.invited) ? held.invited : [], inv = list[n];
-  if (!inv || said === "unreached" || said === "stale" || said === "full") return held; /* plant:join-stale-kept */
+  if (!inv || said === "unreached" || said === "stale" || said === "full" || said === "signin") return held; /* plant:join-stale-kept */
   const out = Object.assign({}, held, { invited: list.filter((x, i) => i !== n) }), lead = inv.lead.name || "-", asked = Array.isArray(held.asked) ? held.asked : [];
   delete out.joinWait;
   if (!out.invited.length) delete out.invited;
@@ -11523,7 +11524,7 @@ async function signinJoinNow(n) {
     signinJoinKnockNow();
   }
   tellSignin();
-  return said === "accepted" || said === "waiting" ? { joined: said } : { refused: said === "stale" || said === "full" ? said : "join" };
+  return said === "accepted" || said === "waiting" ? { joined: said } : { refused: said === "stale" || said === "full" || said === "signin" ? said : "join" };
 }
 /* After a renewal: the knock a waiting Join owes, at the door of its team the renewal handed, as an accepted Join knocks; the debt is
    written gone before the knock, so no later renewal knocks again. True where it knocked. */
