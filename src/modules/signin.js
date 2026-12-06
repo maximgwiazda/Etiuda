@@ -532,7 +532,7 @@ function deskDoorLines(ds){
   if(ds.state==="working" && ds.waitingOnLead && ds.askedMany) return ["",
     fill(t("Trial, day {N} of 14. Requests to join wait for one of these team leaders: {LEADS}."), {"{N}":n, "{LEADS}":ds.askedMany})];
   if(ds.state==="working" && ds.waitingOnLead) return ["",
-    lead ? fill(t("Day {N} of 14. The request to join waits for {LEAD}, and Etiuda works meanwhile."), {"{N}":n, "{LEAD}":lead})
+    lead ? fill(t("Trial, day {N} of 14. The request to join waits for the team leader: {LEAD}."), {"{N}":n, "{LEAD}":lead})
       : fill(t("Trial, day {N} of 14. The request to join waits for the team leader."), {"{N}":n})];
   if(ds.state==="working") return ["",
     fill(t("Trial, day {N} of 14"), {"{N}":n})];

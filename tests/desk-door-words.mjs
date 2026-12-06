@@ -32,6 +32,13 @@ const storage = await import(MOD_DIR + "storage.js");
 const P = await import(MOD_DIR + "signin.js");
 const SET = await import(MOD_DIR + "settings.js");
 const TJ = await import(MOD_DIR + "team-join.js");
+/* A sentence of the string table in a named language, read as the interface reads it. */
+const UL = await import(MOD_DIR + "ui-lang.js");
+const tIn = (lang, key) => {
+  const was = storage.lsGet("eUiLang");
+  storage.lsSet("eUiLang", lang);
+  try { return UL.t(key); } finally { if (was == null) storage.lsDel("eUiLang"); else storage.lsSet("eUiLang", was); }
+};
 const { hooks } = await import(MOD_DIR + "hooks.js");
 
 const CODE = "M2HXC7RK9BTE5VQD";
@@ -113,7 +120,7 @@ const W = {
     },
     w6: {
       "trial": (n, d) => [`Trial · until ${d}`, `Trial, day ${n} of 14`, true], /* was: `Etiuda's own trial, day ${n} of 14.` */
-      "trial-wait": (n, d) => [`Trial · until ${d}`, `Day ${n} of 14. The request to join waits for ${LEAD}, and Etiuda works meanwhile.`, true], /* was: `Day ${n} of 14, until ${d}. The request to join waits for ${LEAD}, and Etiuda works meanwhile.` */
+      "trial-wait": (n, d) => [`Trial · until ${d}`, tIn("en", "Trial, day {N} of 14. The request to join waits for the team leader: {LEAD}.").split("{N}").join(n).split("{LEAD}").join(LEAD), true],
       "studio-trial": (d, s) => [`Etiuda Studio's trial · until ${s}`, `Etiuda's own fourteen days ended on ${d}. The Etiuda Studio trial on this account began later and covers Etiuda too.`, true], /* was: ...covers Etiuda too, until ${s}. */
       "own": (e) => [`Own licence · paid until ${e}`, `Own licence`, true], /* was: `This account's own licence.` */
       "team": (e) => [`Team's licence · until ${e}`, `A seat on the team ${TEAM_NAME}; it renews by itself.`, true], /* was: ...it renews by itself, and the team's licence runs until ${e}. */
@@ -163,7 +170,7 @@ const W = {
     },
     w6: {
       "trial": (n, d) => [`Okres próbny · do ${d}`, `Okres próbny, dzień ${n} z 14`, true], /* was: `Własny okres próbny Etiudy, dzień ${n} z 14.` */
-      "trial-wait": (n, d) => [`Okres próbny · do ${d}`, `Dzień ${n} z 14. Prośba o dołączenie czeka na odpowiedź, której udzieli ${LEAD}, a Etiuda w tym czasie działa.`, true], /* was: Dzień ${n} z 14, do ${d}. ... */
+      "trial-wait": (n, d) => [`Okres próbny · do ${d}`, tIn("pl", "Trial, day {N} of 14. The request to join waits for the team leader: {LEAD}.").split("{N}").join(n).split("{LEAD}").join(LEAD), true],
       "studio-trial": (d, s) => [`Okres próbny Etiudy Studio · do ${s}`, `Własne czternaście dni Etiudy skończyły się ${d}. Okres próbny Etiudy Studio na tym koncie zaczął się później i obejmuje także Etiudę.`, true], /* was: ...obejmuje także Etiudę, do ${s}. */
       "own": (e) => [`Własna licencja · opłacona do ${e}`, `Własna licencja`, true], /* was: `Własna licencja tego konta.` */
       "team": (e) => [`Licencja zespołu · do ${e}`, `Miejsce w zespole: ${TEAM_NAME}; odnawia się samo.`, true], /* was: ...odnawia się samo, a licencja zespołu obowiązuje do ${e}. */
@@ -1164,7 +1171,7 @@ if (!PLANTS_OFF) {
     ["return [\"\", teamName ? fill(t(\"A seat on the team {TEAM}; it renews by itself.\")", "return [\"\", true ? fill(t(\"A seat on the team {TEAM}; it renews by itself.\")"],
     "noName");
   await plant("ddp23", SIGNIN_PATH,
-    ["    lead ? fill(t(\"Day {N} of 14. The request to join waits for {LEAD}", "    true ? fill(t(\"Day {N} of 14. The request to join waits for {LEAD}"],
+    ["    lead ? fill(t(\"Trial, day {N} of 14. The request to join waits for the team leader: {LEAD}", "    true ? fill(t(\"Trial, day {N} of 14. The request to join waits for the team leader: {LEAD}"],
     "noName");
   await plant("ddp26", SIGNIN_PATH,
     ["if(ds.seatOn===\"trial\") return named(t(\"Trial \u00b7 until {DATE}\"),\"{DATE}\",day(ds.deskEnd)); /* plant:seat-short-trial */", "if(false) return \"\";"],

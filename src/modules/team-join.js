@@ -545,8 +545,8 @@ function leaveFirstWords(o,team){
   const title=oldName && team ? t("Leave {OLD} and join {TEAM}?").split("{OLD}").join(oldName).split("{TEAM}").join(team)
     : old ? t("Leave {NAME}'s team and join this team?").split("{NAME}").join(old) : t("Leave this desk's team and join this one?");
   const line=oldName ? t("A desk is on one team at a time, so this desk leaves {OLD} first.").split("{OLD}").join(oldName)
-    : old ? t("This desk is on {NAME}'s team, and keeps to one team at a time. It leaves that team first, then joins {LEAD}'s team.").split("{NAME}").join(old).split("{LEAD}").join(o.lead||t("the team leader"))
-    : t("This desk is on another team, and keeps to one team at a time. It leaves that team first, then joins {LEAD}'s team.").split("{LEAD}").join(o.lead||t("the team leader"));
+    : old ? t("A desk belongs to one team at a time. This desk leaves {NAME}'s team first, then joins {LEAD}'s team.").split("{NAME}").join(old).split("{LEAD}").join(o.lead||t("the team leader"))
+    : t("A desk belongs to one team at a time. This desk leaves its current team first, then joins {LEAD}'s team.").split("{LEAD}").join(o.lead||t("the team leader"));
   return {title:title, line:line};
 }
 /* The confirm's parts for a link (`relay`, the host) or an invitation to the account's address (`email`, `until` as the row says it). */
@@ -602,7 +602,7 @@ function joinInviteParts(){
       :joinWhy==="team-policy"?t("The organisation's IT sets this desk's team, so this desk stays on it. The invitation was not used, and nothing changed.")
       :joinWhy==="on-team"?t("This desk is on another team, and keeps to one team at a time. The invitation was not used, and nothing changed.")
       :joinWhy==="leaving"?t("This desk's request to its current team is still being taken back at the relay. Once it is, open this invitation again.")
-      :joinWhy==="asking"?t("This desk is still asking to join {LEAD}'s team. Cancel that request in Settings, then open this invitation again.").split("{LEAD}").join(joinWhyLead||t("the team leader"))
+      :joinWhy==="asking"?t("This desk has a request open to join {LEAD}'s team. Cancel it in Settings, then open this invitation again.").split("{LEAD}").join(joinWhyLead||t("the team leader"))
       :joinWhy==="waiting"?t("Invitation pending until organisation settings are loaded.")
       :t("This invitation cannot be read, so nothing was changed."),
     body:"", acts:[["back",t("Cancel")]]};

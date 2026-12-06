@@ -1586,22 +1586,19 @@ try {
      is link-handler ot1 to ot6 and join-policy 19x; here the shell is a stand-in that records what the page asks. */
   const oneTeamLang = await import(MOD("storage.js"));
   const oneTeamEsc = s => s.replace(/&/g, "&amp;").replace(/'/g, "&#39;");
-  const ONE_TEAM = {
-    en: { title: "Leave Ada Quay's team and join this team?", line: "This desk is on Ada Quay's team, and keeps to one team at a time. It leaves that team first, then joins Nia Pell's team.",
-      act: "Confirm", untitled: "Leave this desk's team and join this one?",
-      unline: "This desk is on another team, and keeps to one team at a time. It leaves that team first, then joins Nia Pell's team.",
-      "on-team": "This desk is on another team, and keeps to one team at a time. The invitation was not used, and nothing changed.",
-      "team-policy": "The organisation's IT sets this desk's team, so this desk stays on it. The invitation was not used, and nothing changed.",
-      leaving: "This desk's request to its current team is still being taken back at the relay. Once it is, open this invitation again.",
-      asking: "This desk is still asking to join Ada Quay's team. Cancel that request in Settings, then open this invitation again." },
-    pl: { title: "Opuścić zespół osoby Ada Quay i dołączyć do tego zespołu?", line: "To stanowisko jest w zespole osoby Ada Quay i należy do jednego zespołu naraz. Najpierw opuści tamten zespół, potem dołączy do zespołu osoby Nia Pell.",
-      act: "Potwierdź", untitled: "Opuścić obecny zespół i dołączyć do tego?",
-      unline: "To stanowisko jest w innym zespole i należy do jednego zespołu naraz. Najpierw opuści tamten zespół, potem dołączy do zespołu osoby Nia Pell.",
-      "on-team": "To stanowisko jest w innym zespole i należy do jednego zespołu naraz. Zaproszenia nie użyto i nic się nie zmieniło.",
-      "team-policy": "Zespół tego stanowiska ustawia dział IT organizacji, więc stanowisko w nim zostaje. Zaproszenia nie użyto i nic się nie zmieniło.",
-      leaving: "Prośba tego stanowiska do obecnego zespołu jest jeszcze cofana w przekaźniku. Gdy to się skończy, proszę otworzyć to zaproszenie ponownie.",
-      asking: "To stanowisko wciąż prosi o przyjęcie do zespołu osoby Ada Quay. Proszę cofnąć tę prośbę w Ustawieniach, a potem otworzyć to zaproszenie ponownie." },
-  };
+  /* The sentences are read from the string table in the language under test. */
+  const oneTeamT = (await import(MOD("ui-lang.js"))).t;
+  const oneTeamFill = (s, m) => Object.keys(m).reduce((a, k) => a.split(k).join(m[k]), s);
+  const oneTeamWords = () => ({
+    title: oneTeamFill(oneTeamT("Leave {NAME}'s team and join this team?"), { "{NAME}": "Ada Quay" }),
+    line: oneTeamFill(oneTeamT("A desk belongs to one team at a time. This desk leaves {NAME}'s team first, then joins {LEAD}'s team."), { "{NAME}": "Ada Quay", "{LEAD}": "Nia Pell" }),
+    act: oneTeamT("Confirm"), untitled: oneTeamT("Leave this desk's team and join this one?"),
+    unline: oneTeamFill(oneTeamT("A desk belongs to one team at a time. This desk leaves its current team first, then joins {LEAD}'s team."), { "{LEAD}": "Nia Pell" }),
+    "on-team": oneTeamT("This desk is on another team, and keeps to one team at a time. The invitation was not used, and nothing changed."),
+    "team-policy": oneTeamT("The organisation's IT sets this desk's team, so this desk stays on it. The invitation was not used, and nothing changed."),
+    leaving: oneTeamT("This desk's request to its current team is still being taken back at the relay. Once it is, open this invitation again."),
+    asking: oneTeamFill(oneTeamT("This desk has a request open to join {LEAD}'s team. Cancel it in Settings, then open this invitation again."), { "{LEAD}": "Ada Quay" }),
+  });
   async function oneTeamPage(M) {
     const out = { note: [], ok: true };
     const asked = [];
@@ -1621,7 +1618,7 @@ try {
     try {
       for (const lang of ["en", "pl"]) {
         oneTeamLang.lsSet("eUiLang", lang);
-        const W = ONE_TEAM[lang];
+        const W = oneTeamWords();
         M.joinTook({ offer: offerOf({ lead: "Ada Quay" }) });
         let h = html();
         const named = titled(h) === oneTeamEsc(W.title) && said(h) === oneTeamEsc(W.line) && tag(h, "invite-leave") && !tag(h, "invite") && tag(h, "back") && h.indexOf(">" + oneTeamEsc(W.act) + "<") >= 0;
