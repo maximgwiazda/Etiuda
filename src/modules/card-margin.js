@@ -15,9 +15,9 @@ import { modalCard } from "./dom.js";
 
 /* THE FIELDS fill() WRITES (intent-text.js), bare and with words of their own; a catalog's variables join
    both. tests/module-calls.mjs 1007mg1 reads fill() as text and holds these equal to it. */
-const MARGIN_BARE=["GREET","PAX","NAME","AGENT","INIT","ROLE","INTENT","ACTION","TOPIC","Z"];
-const MARGIN_ARGS=["GENDER","GREET","PAX","NAME","INTENT","TOPIC","AGENT","ROLE","DAYPART"];
-const MARGIN_NAME=/^([A-Z][A-Z0-9]*)(?::([^{}]*))?$/;
+const MARGIN_BARE=["GREET","PAX","NAME_VOCATIVE","NAME_GENITIVE","NAME","AGENT","INIT","ROLE","INTENT","ACTION","TOPIC","Z"];
+const MARGIN_ARGS=["GENDER","GREET","PAX","NAME_VOCATIVE","NAME_GENITIVE","NAME","INTENT","TOPIC","AGENT","ROLE","DAYPART"];
+const MARGIN_NAME=/^([A-Z][A-Z0-9_]*)(?::([^{}]*))?$/;
 const MARGIN_TOKEN=/\{([^{}\r\n]{1,40})\}/g;
 const MARGIN_PAUSE_MS=1000;
 
@@ -110,7 +110,9 @@ function marginWhat(name,known){
   if(known && known.own.has(name)) return t("filled by this catalog");
   switch(name){
     case "GREET": return t("the greeting for the time of day");
-    case "PAX": return t("the customer's name");
+    case "PAX":
+    case "NAME_VOCATIVE":
+    case "NAME_GENITIVE": return t("the customer's name");
     case "NAME": return t("the customer's full name");
     case "AGENT": return t("the name customers see");
     case "INIT": return t("the initials of the name customers see");
@@ -123,7 +125,7 @@ function marginWhat(name,known){
   }
   return "";
 }
-function marginSugName(sug){ const m=/^\{([A-Z][A-Z0-9]*)/.exec(String(sug||"")); return m?m[1]:""; }
+function marginSugName(sug){ const m=/^\{([A-Z][A-Z0-9_]*)/.exec(String(sug||"")); return m?m[1]:""; }
 // A tab is named by its label, quoted: a Polish sentence cannot take "Polski" capitalised mid-way.
 function marginTab(l){ return '"'+langEndonym(l)+'"'; }
 function marginHeading(f,known){

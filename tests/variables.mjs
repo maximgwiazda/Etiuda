@@ -72,7 +72,7 @@ if (process.argv[2] === "--grid") {
 }
 
 const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
-const EXPECTED = 85;
+const EXPECTED = 90;
 let asserted = 0, failed = 0;
 function check(ok, line) {
   asserted++;
@@ -436,6 +436,53 @@ try {
   const again = M.parseMacrosData({ format: 1, kind: "playbook-cards", cards: [plain] })[0];
   check(plain.addressPl === "titleSurname" && plain.addressEn === "titleSurname" && again.addressPl === "titleSurname" && again.addressEn === "titleSurname",
     "13h the cards file writes a card's forms and reads them back");
+
+  /* ---- 14. {NAME_VOCATIVE} and {NAME_GENITIVE}, beside {PAX} unchanged ---------------------- */
+  V.setCatalogVariables({ list: [{ name: "PAX", rules: V.varAddressRules("titleFirst", "titleSurname") }] });
+  world({ name: "Anna Kowalska" });
+  const vocCard = Object.assign(card("Dzień dobry, {NAME_VOCATIVE}."), { firstOnly: 1 });
+  check(I.fill("Dzień dobry, {NAME_VOCATIVE}.", vocCard, false, "pl") === "Dzień dobry, Pani Anno."
+    && I.fill("Hello, {NAME_VOCATIVE}.", vocCard, false, "en") === "Hello, Ms Kowalska."
+    && I.fill("Dzień dobry, {NAME_VOCATIVE}.", Object.assign({}, vocCard, { paxOwn: 1 }), false, "pl") === "Dzień dobry, Anno."
+    && F.paxOwnShown(card("Hi {NAME_VOCATIVE}")) === true
+    && F.paxOwnShown(card("Hi {NAME_GENITIVE}")) === false,
+    "14a {NAME_VOCATIVE} fills identically to {PAX} under team address and override, and triggers paxOwnShown");
+  V.setCatalogVariables({ list: [{ name: "NAME_VOCATIVE", rules: V.varAddressRules("titleSurname", "titleSurname") }] });
+  world({ name: "Jan Kowalski" });
+  check(I.fill("Dzień dobry, {NAME_VOCATIVE}.", vocCard, false, "pl") === "Dzień dobry, Panie Kowalski."
+    && I.fill("Dzień dobry, {PAX}.", both, false, "pl") === "Dzień dobry, Panie Kowalski.",
+    "14b a catalog's NAME_VOCATIVE variable rules fill both {NAME_VOCATIVE} and legacy {PAX}");
+  V.setCatalogVariables({ list: [{ name: "PAX", rules: V.varAddressRules("titleSurname", "titleSurname") }] });
+  world({ name: "Anna Kowalska" });
+  const genPl = I.fill("Pytanie od {NAME_GENITIVE}.", card("Question from {NAME_GENITIVE}."), false, "pl");
+  const genEn = I.fill("Question from {NAME_GENITIVE}.", card("Question from {NAME_GENITIVE}."), false, "en");
+  world({ name: "paweł nowak" });
+  const genPawel = I.fill("Dla {NAME_GENITIVE}.", card("For {NAME_GENITIVE}."), false, "pl");
+  world({ name: "maria zielińska" });
+  const genMaria = I.fill("Od {NAME_GENITIVE}.", card("From {NAME_GENITIVE}."), false, "pl");
+  V.setCatalogVariables(null);
+  check(genPl === "Pytanie od Anny." && genEn === "Question from Anna."
+    && genPawel === "Dla Pawła." && genMaria === "Od Marii.",
+    "14c {NAME_GENITIVE} fills Polish genitive first name (English first name) apart from team address: "
+    + JSON.stringify([genPl, genEn, genPawel, genMaria]));
+  world({ name: "" });
+  const missVoc = I.fill("Hi, {NAME_VOCATIVE}.", vocCard, true, "en");
+  const missGen = I.fill("From {NAME_GENITIVE}.", card("x"), true, "en");
+  check(I.fill("Hi, {NAME_VOCATIVE}.", vocCard, false, "en") === "Hi."
+    && I.fill("From, {NAME_GENITIVE}.", card("x"), false, "en") === "From."
+    && missVoc.indexOf(I.FILL_M_A + "customer's name" + I.FILL_M_B) > -1
+    && missGen.indexOf(I.FILL_M_A + "customer's name (genitive)" + I.FILL_M_B) > -1,
+    "14d empty customer name drops {NAME_VOCATIVE} and {NAME_GENITIVE} with their comma on clipboard, marks them on screen");
+  const v2Names = { format: 2, kind: "etiuda-catalog", id: "toy-shop", rev: 1, langs: [{ code: "en" }, { code: "pl" }],
+    tags: [{ id: "t-open", kind: "shelf", label: { en: "Open" } }],
+    cards: [{ id: "c-a", shelf: "t-open", bodyShape: "plain", title: { en: "A" }, body: { en: "Hi {NAME_VOCATIVE} from {NAME_GENITIVE}" } }],
+    variables: { list: [
+      { name: "NAME_VOCATIVE", rules: V.varAddressRules("first", "first") },
+      { name: "NAME_GENITIVE", rules: [{ when: [], write: { en: "{@first}", pl: "szanownej {@first-gen}" } }] }
+    ] } };
+  check(C2.v2Problems(v2Names).length === 0
+    && (() => { V.setCatalogVariables(v2Names.variables); world({ name: "Anna" }); const r = I.fill("{NAME_GENITIVE}", card("x"), false, "pl"); V.setCatalogVariables(null); return r; })() === "szanownej Anny",
+    "14e format 2 accepts NAME_VOCATIVE and NAME_GENITIVE variables, and {@first-gen} resolves in rules");
 } catch (e) {
   failed++;
   console.log("  FAIL the run threw: " + String(e && e.stack || e).split("\n").slice(0, 4).join(" | "));
@@ -456,7 +503,10 @@ try {
     const run = (dir, arg) => spawnSync(process.execPath, [fileURLToPath(import.meta.url), "--grid", dir, arg || ""], { encoding: "utf8", maxBuffer: 1 << 28 });
     const was = run(tmp), now = run(path.join(ROOT, "src", "modules")), team = run(path.join(ROOT, "src", "modules"), "vars");
     let a = [], b = [], c = [];
-    try { a = JSON.parse(was.stdout); b = JSON.parse(now.stdout); c = JSON.parse(team.stdout); } catch (e) { /* counted below */ }
+    /* The missing-name tag reads in words now ("customer's name"), in either language: the old tree's
+       "PAX" mark is read as the same tag, and nothing else is normalised. */
+    const NP = s => typeof s === "string" ? s.replace(new RegExp(String.fromCharCode(3) + "(?:PAX|customer's name|imię klienta)" + String.fromCharCode(4), "g"), String.fromCharCode(3) + "PAX" + String.fromCharCode(4)) : s;
+    try { a = JSON.parse(was.stdout).map(NP); b = JSON.parse(now.stdout).map(NP); c = JSON.parse(team.stdout).map(NP); } catch (e) { /* counted below */ }
     const diff = a.findIndex((x, i) => x !== b[i]);
     check(a.length > 1000 && a.length === b.length && diff < 0,
       "9a " + a.length + " fills of " + BASE + " and " + b.length + " of this tree, every one the same text"
