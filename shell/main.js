@@ -10339,7 +10339,7 @@ function signinKept(storage, sealed) {
    of, and signs it as "seed:" and its hex (requests.mjs seedLine), so a copy with the seed taken out or swapped fails the
    signature rather than reading as a renewal; a renewal sends none. Where a machine mark is sent, "mark " and its 64-hex value
    is appended as the very last line after any seed line, so a proxy cannot graft one desk's mark onto another's request. */
-/* MACHINE MARK (item 39): one seam reads the computer's OS machine identifier (Windows MachineGuid under
+/* THE MACHINE MARK FOR REINSTALL SEAT MATCHING: one seam reads the computer's OS machine identifier (Windows MachineGuid under
    HKLM\SOFTWARE\Microsoft\Cryptography, read only; Linux /etc/machine-id; any failure or empty value is null).
    Tests replace it; the real value never enters a test, log or fixture. */
 const SIGNIN_MACHINE_KEY = "HKLM\\SOFTWARE\\Microsoft\\Cryptography";

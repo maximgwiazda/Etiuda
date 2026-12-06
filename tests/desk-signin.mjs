@@ -371,7 +371,8 @@ CASES.machineId = s => {
   const linuxEmpty = runAs("linux", () => "", () => "   \n") === null;
   const linuxFail = runAs("linux", () => "", () => { throw new Error("ENOENT"); }) === null;
   const otherNull = runAs("darwin", () => winGuid, () => "fedcba9876543210fedcba9876543210") === null;
-  return winOk && winEmpty && winFail && linuxOk && linuxEmpty && linuxFail && otherNull && /machineId:\s*\(\)\s*=>\s*signinMachineId\(\)/.test(ioDecl);
+  const noItemNum = !/\bitem\s+\d+\b/i.test(SECTION);
+  return winOk && winEmpty && winFail && linuxOk && linuxEmpty && linuxFail && otherNull && noItemNum && /machineId:\s*\(\)\s*=>\s*signinMachineId\(\)/.test(ioDecl);
 };
 /* The machine mark on signin/desk: HMAC-SHA256(key = sub, message = machineId) as 64 lower-case hex on first sign-in, renewal,
    managed and consent calls alike; absent when the seam returns null or empty. */
