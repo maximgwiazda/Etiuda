@@ -2205,19 +2205,26 @@ try {
      compile, and a read that names only the focused element, its password flag, the text pattern, the selection and its
      text, and nothing that sets, selects, scrolls, moves or invokes; a password field is refused before any text is read.
      WIDENED again the same day for whether those words can be edited: the range's IsReadOnly attribute, the Value pattern's
-     IsReadOnly (not its value), and the control type. Twenty names where there were nine. Nothing that changes a control. */
+     IsReadOnly (not its value), and the control type. Twenty names where there were nine. Nothing that changes a control.
+     WIDENED for Quick replies on a web page's selection: where the focused element has no text pattern, the nearest
+     ancestor that has one, found by a walker that sees only such elements and stopping at the desktop, holds the selection.
+     That adds the walker, its condition, GetParent and the desktop element; still no search of the tree, nothing changed. */
   const uiaRead = cs => {
-    const uiaNames = [...new Set(cs.match(/\b(?:AutomationElement|TextPattern|TextPatternRange|ValuePattern|ControlType)\b(?:\.\w+)?|\.(?:FocusedElement|TryGetCurrentPattern|GetSelection|GetText|GetAttributeValue|IsPassword|IsReadOnly)\b/g) || [])].sort();
-    const uiaWrites = cs.match(/\b(?:SetValue|InvokePattern|SelectionItemPattern|SelectionPattern|AddToSelection|RemoveFromSelection|SetFocus|ScrollIntoView|ExpandCollapsePattern|TogglePattern|Invoke|Move\w*|ExpandToEnclosingUnit|RangeFromPoint|FromPoint|FromHandle|TreeWalker|FindAll|FindFirst|GetVisibleRanges|DocumentRange|Select)\b\s*\(?/g) || [];
+    const uiaNames = [...new Set(cs.match(/\b(?:AutomationElement|TextPattern|TextPatternRange|ValuePattern|ControlType|TreeWalker|PropertyCondition)\b(?:\.\w+)?|\.(?:FocusedElement|TryGetCurrentPattern|GetSelection|GetText|GetAttributeValue|IsPassword|IsReadOnly|GetParent)\b/g) || [])].sort();
+    const uiaWrites = cs.match(/\b(?:SetValue|InvokePattern|SelectionItemPattern|SelectionPattern|AddToSelection|RemoveFromSelection|SetFocus|ScrollIntoView|ExpandCollapsePattern|TogglePattern|Invoke|Move\w*|ExpandToEnclosingUnit|RangeFromPoint|FromPoint|FromHandle|RawViewWalker|ControlViewWalker|ContentViewWalker|GetFirstChild|GetLastChild|GetNextSibling|GetPreviousSibling|FindAll|FindFirst|GetVisibleRanges|DocumentRange|Select)\b\s*\(?/g) || [];
     const valueRead = /\.Current\.Value\b|\bSetValue\b|\bValueProperty\b/.test(cs);
-    const passwordFirst = /if \(e\.Current\.IsPassword\) return 6;\s*object found;\s*if \(!e\.TryGetCurrentPattern\(TextPattern\.Pattern, out found\)\) return 3;/.test(cs);
-    return { uiaNames, uiaWrites, valueRead, passwordFirst, ok: J(uiaNames) === J(UIA_NAMES) && uiaWrites.length === 0 && !valueRead && passwordFirst };
+    const passwordFirst = /if \(e\.Current\.IsPassword\) return 6;\s*object found;\s*e = Holder\(e, out found\);\s*if \(e == null\) return 3;/.test(cs);
+    /* The holder: the focused element where it has the text pattern, else its nearest ancestor that has one, never the desktop. */
+    const holder = /static AutomationElement Holder\(AutomationElement focused, out object found\) \{\s*if \(focused\.TryGetCurrentPattern\(TextPattern\.Pattern, out found\)\) return focused;\s*AutomationElement up = new TreeWalker\(new PropertyCondition\(AutomationElement\.IsTextPatternAvailableProperty, true\)\)\.GetParent\(focused\);\s*if \(up == null \|\| AutomationElement\.RootElement\.Equals\(up\)\) \{ found = null; return null; \}\s*return up\.TryGetCurrentPattern\(TextPattern\.Pattern, out found\) \? up : null;\s*\}/.test(cs);
+    return { uiaNames, uiaWrites, valueRead, passwordFirst, holder,
+      ok: J(uiaNames) === J(UIA_NAMES) && uiaWrites.length === 0 && !valueRead && passwordFirst && holder };
   };
-  const UIA_NAMES = [".GetAttributeValue", ".GetSelection", ".GetText", ".IsPassword", ".IsReadOnly", ".TryGetCurrentPattern",
-    "AutomationElement", "AutomationElement.FocusedElement", "AutomationElement.NotSupported", "ControlType", "ControlType.Document",
+  const UIA_NAMES = [".GetAttributeValue", ".GetParent", ".GetSelection", ".GetText", ".IsPassword", ".IsReadOnly", ".TryGetCurrentPattern",
+    "AutomationElement", "AutomationElement.FocusedElement", "AutomationElement.IsTextPatternAvailableProperty", "AutomationElement.NotSupported",
+    "AutomationElement.RootElement", "PropertyCondition", "TreeWalker", "ControlType", "ControlType.Document",
     "ControlType.Edit", "ControlType.Text", "TextPattern", "TextPattern.IsReadOnlyAttribute", "TextPattern.MixedAttributeValue",
     "TextPattern.Pattern", "TextPatternRange", "ValuePattern", "ValuePattern.Pattern"].sort();
-  const { uiaNames, uiaWrites, valueRead, passwordFirst } = uiaRead(CS);
+  const { uiaNames, uiaWrites, valueRead, passwordFirst, holder } = uiaRead(CS);
   check(J(imports) === J(["GetAsyncKeyState", "GetForegroundWindow", "GetWindowThreadProcessId", "IsWindow", "MapVirtualKey", "SendInput",
       "SetForegroundWindow"]) && dllCount === imports.length && attrs.length === imports.length && attrsOk
     && J(usings) === J(["using System.Diagnostics;", "using System.Runtime.InteropServices;", "using System.Threading;", "using System;",
@@ -2230,6 +2237,7 @@ try {
     + (uiaWrites.length ? " ALSO " + uiaWrites.join(", ") : " nothing that changes a control")
     + (valueRead ? ", READS the value" : ", the value unread")
     + (passwordFirst ? ", a password field refused first," : ", NO password refusal first,")
+    + (holder ? " the nearest ancestor with the text pattern read where the focus has none," : " NOT the nearest ancestor with the text pattern where the focus has none,")
     + " and presses the keys 0x" + pressedValues.map(v => (v || 0).toString(16)).join(" and 0x")
     + " (Control, V) in " + pressed.length + " presses" + (csForbid.length ? "; also names " + csForbid.join(", ") : ""));
   /* Two plants on copies of the helper's text: the password refusal lifted, and the focus set before the read. */
