@@ -7020,7 +7020,7 @@ if (!PLANTS_OFF) {
   await plant("dsfep5", ["  if (signedIn && held && held.freed > 0) view.freed = held.freed; /* plant:view-freed */", ""], "freedDoor");
   await plant("dsfep6", ["  return Object.assign({}, held, { checked: now, reached: true, said: ans.reason, ask: freed || held.ask === true,", "  return Object.assign({ provider: held.provider, sub: held.sub, seed: held.seed }, { checked: now, reached: true, said: ans.reason, ask: freed || held.ask === true,"], "freedKeeps");
   await plantPage("dsfep7", ["    freed: signedIn ? signinTimeRead(o.freed) : 0, /* plant:read-freed */", "    freed: 0,"], "freedDoor");
-  await plantPage("dsfep8", ["  else if(!works && v.signedIn && v.freed>0) state=\"freed\"; /* plant:door-state-freed */", ""], "freedDoor");
+  await plantPage("dsfep8", ["  else if(!works && v.signedIn && v.freed>0 && v.refused!==\"no-role\") state=\"freed\"; /* plant:door-state-freed */", ""], "freedDoor");
   await plantPage("dsfep9", ["  if(ds.state===\"freed\") return [t(\"This account's seat on the team has been taken back.\"), /* plant:door-lines-freed */", "  if(false) return [t(\"This account's seat on the team has been taken back.\"),"], "freedDoor");
   await plantPage("dsfep10", ["|| ds.state===\"freed\") return doorLaterHtml(v, ds); /* plant:door-later-freed */", ") return doorLaterHtml(v, ds);"], "freedDoor");
   /* was: Check now among the quiet presses, and the quiet list pushed a press at a time; the designed door puts Check now beside Buy a licence. */
