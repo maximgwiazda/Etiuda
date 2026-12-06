@@ -10,7 +10,7 @@
  *   b1  the questions: Close Etiuda?, loading a catalog over one's own cards (from the Load pressed, and from the
  *       catalog's name when nothing was pressed), Clear local changes?, Reset Etiuda?, the reset left unfinished,
  *       the proxy's sign-in, the agent's name with no reply to hang from
- *   b2  every Undo, from the control whose act it undoes, or the control now in its place
+ *   b2  every Undo, as the toast at the window's foot: the toast's own green, no pointer, centred above the footer
  *   b3  the notices, from the control of the thing they concern, and a second from one control from the first
  *   b4  the rescue the boot guard draws at a start whose storage refuses, from Etiuda's name
  *   b5  the questions and three Undos in Polish light, English dark and Polish dark
@@ -99,6 +99,19 @@ window.__bubAt = function(bub, ctl){
   const b=bub.getBoundingClientRect(), shown=b.top>=-1 && b.left>=-1 && b.bottom<=innerHeight+1 && b.right<=innerWidth+1;
   const ok=shown && perp>=-2 && perp<=11 && along>=lo-0.5 && along<=hi+0.5;
   return {ok:ok, shown:shown, side:side, perp:Math.round(perp*10)/10, along:Math.round(along), span:[Math.round(lo),Math.round(hi)]};
+};
+/* The Undo as the eye sees it: the toast's own green pill, no pointer, centred at the window's foot above the footer, its
+   Undo button inside it. */
+window.__toastAt = function(bub){
+  if(!bub) return {why:"no Undo"};
+  const tip=bub.querySelector(":scope > .bub-tip"), btn=bub.querySelector("#eUndoBtn"), toast=document.getElementById("toast");
+  const b=bub.getBoundingClientRect(), foot=document.querySelector("footer"), footBox=foot && foot.getBoundingClientRect();
+  const floor=(footBox && footBox.height && footBox.top<innerHeight) ? footBox.top : innerHeight;
+  const fill=getComputedStyle(bub).backgroundColor, toastFill=toast ? getComputedStyle(toast).backgroundColor : "?";
+  const centred=Math.abs(b.left-(innerWidth-b.right))<=1, atFoot=b.bottom<=floor+0.5 && floor-b.bottom<=40;
+  const inside=!!btn && btn.getClientRects().length>0 && bub.contains(btn);
+  const ok=!tip && fill===toastFill && centred && atFoot && b.top>=0 && inside;
+  return {ok:ok, pointer:!!tip, fill:fill, toastFill:toastFill, centred:centred, atFoot:atFoot, gap:Math.round(floor-b.bottom), button:inside};
 };`;
 
 /* One case: `act` runs in the page and answers {bub, ctl} as selectors or a note; the measure runs a few frames later. */
@@ -340,6 +353,15 @@ const UNDOS = [
     return { name: "ejected", bub: "#eUndo", ctl: "#catNow" };
   }],
 ];
+/* One Undo: `act` runs in the page as for a bubble, and the Undo is read as the toast at the window's foot. */
+async function measureUndo(page, act) {
+  await page.evaluate(MEASURE);
+  let sel;
+  try { sel = await page.evaluate(act); } catch (e) { return { why: "act threw: " + String(e && e.message || e).split(String.fromCharCode(10))[0] }; }
+  await sleep(450);
+  return page.evaluate(sel => (!sel || sel.why) ? (sel || { why: "act answered nothing" })
+    : Object.assign({ name: sel.name }, window.__toastAt(document.querySelector(sel.bub))), sel);
+}
 async function runUndos(page, label, only) {
   const bad = [];
   let n = 0;
@@ -347,7 +369,7 @@ async function runUndos(page, label, only) {
     if (only && only.indexOf(what) < 0) continue;
     if (process.env.BUB_ONLY && what.indexOf(process.env.BUB_ONLY) < 0) continue;
     n++;
-    const r = await measure(page, act);
+    const r = await measureUndo(page, act);
     if (!r.ok) bad.push({ what, ...r });
     if (process.env.BUB_LOG) console.log("       " + what + " " + JSON.stringify(r));
     await tidy(page);
@@ -671,7 +693,7 @@ try {
   await runQuestions(page, "b1 the questions hang from their controls (" + QUESTIONS.length + ")");
   await page.close();
   const p2 = await boot();
-  await runUndos(p2, "b2 every Undo hangs from the control whose act it undoes, or the one now in its place ({N})");
+  await runUndos(p2, "b2 every Undo stands as the green toast at the window's foot, centred, its Undo inside it ({N})");
   await p2.close();
   const p9 = await boot();
   await runTabCloses(p9, "b9 a tab close draws no Undo bubble ({N} ways)");
