@@ -1445,11 +1445,11 @@ try {
   const SJ = await import(MOD("storage.js"));
   const escJ = (await import(MOD("esc.js"))).esc;
   const newTeam = () => "t-" + crypto.randomBytes(8).toString("hex");
-  const SEE_EN = ["Every catalog this desk uses, its content and changes; the team leader may copy them", "This desk by name, with its counts, in the team's totals",
+  const SEE_EN = ["Every catalog this desk uses, with its content and changes, for the team leader to copy", "This desk by name, with its counts, in the team's totals",
     "Nothing of a catalog marked Private, not even that it is used",
     "Lena Lead sees every catalog this desk uses, its content included, and this desk's changes to it: personal catalogs as well as team catalogs.",
-    "The team leader's Studio can take a copy of any of them at any time, without asking here. A copy of a team catalog is sealed for the team; a copy of a personal one is sealed for the team leader alone.",
-    "The team leader's Studio lists this desk by name, unless the organisation turns names off, with the catalog and edition in use (unless it is Private) and the period counted, and goes on listing it if it stops reporting. This desk's counts go to the team leader sealed, none from a Private catalog, and Studio adds them to the team's totals."];
+    "The team leader's Studio can copy any of them at any time, without asking here. A team catalog's copy is encrypted for the team, a personal catalog's for the team leader alone.",
+    "The team leader's Studio lists this desk by name, unless the organisation hides names, with its catalog, revision and reporting period. A Private catalog is not shown. The desk stays listed after it stops reporting. Its usage counts are encrypted and added to the team's totals, none from a Private catalog."];
   const SENT_EN = "Nothing of this desk's personal catalogs has been sent yet.";
   async function confirmScene(M) {
     const r = {}, asked = [], bubs = [];
@@ -1588,14 +1588,14 @@ try {
   const oneTeamEsc = s => s.replace(/&/g, "&amp;").replace(/'/g, "&#39;");
   const ONE_TEAM = {
     en: { title: "Leave Ada Quay's team and join this team?", line: "This desk is on Ada Quay's team, and keeps to one team at a time. It leaves that team first, then joins Nia Pell's team.",
-      act: "Leave and join", untitled: "Leave this desk's team and join this one?",
+      act: "Confirm", untitled: "Leave this desk's team and join this one?",
       unline: "This desk is on another team, and keeps to one team at a time. It leaves that team first, then joins Nia Pell's team.",
       "on-team": "This desk is on another team, and keeps to one team at a time. The invitation was not used, and nothing changed.",
       "team-policy": "The organisation's IT sets this desk's team, so this desk stays on it. The invitation was not used, and nothing changed.",
       leaving: "This desk's request to its current team is still being taken back at the relay. Once it is, open this invitation again.",
       asking: "This desk is still asking to join Ada Quay's team. Cancel that request in Settings, then open this invitation again." },
     pl: { title: "Opuścić zespół osoby Ada Quay i dołączyć do tego zespołu?", line: "To stanowisko jest w zespole osoby Ada Quay i należy do jednego zespołu naraz. Najpierw opuści tamten zespół, potem dołączy do zespołu osoby Nia Pell.",
-      act: "Opuść i dołącz", untitled: "Opuścić obecny zespół i dołączyć do tego?",
+      act: "Potwierdź", untitled: "Opuścić obecny zespół i dołączyć do tego?",
       unline: "To stanowisko jest w innym zespole i należy do jednego zespołu naraz. Najpierw opuści tamten zespół, potem dołączy do zespołu osoby Nia Pell.",
       "on-team": "To stanowisko jest w innym zespole i należy do jednego zespołu naraz. Zaproszenia nie użyto i nic się nie zmieniło.",
       "team-policy": "Zespół tego stanowiska ustawia dział IT organizacji, więc stanowisko w nim zostaje. Zaproszenia nie użyto i nic się nie zmieniło.",
@@ -1768,7 +1768,7 @@ try {
   const quietInvite = !!(shellWait && shellWait.join && shellWait.join.code === undefined && shellWait.join.state === "waiting"
     && shellWait.join.invite && shellWait.join.invite.lead === "Lamp lead");
   const enInvite = waitHtml.indexOf("Joining Lamp lead&#39;s team") >= 0
-    && waitHtml.indexOf("Waiting for the team leader to admit this desk. The team&#39;s catalog opens here by itself once it is.") >= 0
+    && waitHtml.indexOf("Waiting for the team leader to accept this desk. The team&#39;s catalog then opens automatically.") >= 0
     && waitHtml.indexOf("asked at") >= 0
     && waitHtml.indexOf("e-join-code") < 0 && waitHtml.indexOf("e-join-wait") < 0
     && waitHtml.indexOf("Waiting for the lead to open the request") < 0
@@ -1778,7 +1778,7 @@ try {
   const namedLead = blank.indexOf("the team leader") >= 0 && blank.indexOf("Joining &#39;s") < 0 && blank.indexOf("e-join-code") < 0
     && blank.indexOf("asked at") >= 0 && blank.indexOf("Nia") >= 0;
   /* A request with no invitation, and a view still naming the retired code state with digits in it, wait under the same plain line and draw no code. */
-  const PLAIN_EN = "Waiting for the team leader to admit this desk.";
+  const PLAIN_EN = "Waiting for the team leader to accept this desk.";
   const requestWait = paint({ join: { file: "a.ec", state: "waiting", asked: 1, name: "Nia" }, leads: [] });
   const requestCode = paint({ join: { file: "a.ec", state: "code", code: "120034", asked: 1, name: "Nia" }, leads: [] });
   const requestPlain = [requestWait, requestCode].every(h => h.indexOf(PLAIN_EN) >= 0 && h.indexOf("e-join-code") < 0 && h.indexOf("e-join-wait") < 0
@@ -1787,7 +1787,7 @@ try {
   ST.lsSet("eUiLang", "pl");
   const plHtml = paint({ join: { file: "a.ec", state: "waiting", asked: 1, name: "Nia", invite: { lead: "Lamp lead" } }, leads: [] });
   const plInvite = plHtml.indexOf("Dołączanie do zespołu osoby Lamp lead") >= 0
-    && plHtml.indexOf("Stanowisko czeka, aż lider zespołu je przyjmie.") >= 0
+    && plHtml.indexOf("Oczekiwanie na przyjęcie stanowiska przez lidera zespołu.") >= 0
     && plHtml.indexOf("e-join-code") < 0;
   if (langWas == null) ST.lsDel("eUiLang"); else ST.lsSet("eUiLang", langWas);
   check(!!tookFn && quietInvite && enInvite && namedLead && requestPlain && plInvite,
@@ -1801,8 +1801,8 @@ try {
   const waitYard = path.join(Dwait.ud, "relay", relayRtOf(waitBlob));
 
   /* Board 945 item 9, Part A: etiuda-team-pause.json tells a waiting desk the lead cannot admit desks for now */
-  const LAPSE_EN = "The team leader cannot admit anyone for now, as the team leader's licence is paused. Once it is active again, this desk is admitted by itself.";
-  const LAPSE_PL = "Lider zespołu nie może na razie nikogo przyjmować, bo jego licencja jest wstrzymana. Gdy licencja znów będzie aktywna, stanowisko zostanie przyjęte samo.";
+  const LAPSE_EN = "The team leader's licence is paused, so no one can be accepted for now. This desk is accepted automatically once it is active again.";
+  const LAPSE_PL = "Licencja lidera zespołu jest wstrzymana, więc na razie nikt nie może zostać przyjęty. Stanowisko zostanie przyjęte automatycznie, gdy licencja znów będzie aktywna.";
   const pausePath = path.join(waitYard, "etiuda-team-pause.json");
   const signPause = (doc, keyPair) => {
     const o = Object.assign({}, doc, { sig: { alg: "Ed25519", keyId: keyPair.keyId } });
@@ -1824,7 +1824,7 @@ try {
   let pPl = TJ.teamJoinEmptyHtml();
   if (langWas == null) ST.lsDel("eUiLang"); else ST.lsSet("eUiLang", langWas);
   const pausedOk = !!(pState && pState.join && pState.join.paused === true)
-    && (pEn.indexOf(LAPSE_EN) >= 0 || pEn.indexOf("The team leader cannot admit anyone for now, as the team leader&#39;s licence is paused. Once it is active again, this desk is admitted by itself.") >= 0)
+    && (pEn.indexOf(LAPSE_EN) >= 0 || pEn.indexOf("The team leader&#39;s licence is paused, so no one can be accepted for now. This desk is accepted automatically once it is active again.") >= 0)
     && pEn.indexOf("Waiting for the team") < 0
     && pPl.indexOf(LAPSE_PL) >= 0 && pPl.indexOf("Stanowisko czeka, aż lider") < 0;
   check(pausedOk,
@@ -1853,7 +1853,7 @@ try {
   if (langWas == null) ST.lsDel("eUiLang"); else ST.lsSet("eUiLang", langWas);
   const ignoreBad = !!(resumedState && resumedState.join && !resumedState.join.paused)
     && !!(oldPauseState && oldPauseState.join && !oldPauseState.join.paused)
-    && oldPauseHtml.indexOf("Waiting for the team leader to admit this desk") >= 0
+    && oldPauseHtml.indexOf("Waiting for the team leader to accept this desk") >= 0
     && oldPauseHtml.indexOf("cannot let desks in for now") < 0;
   check(ignoreBad,
     "15eb forged, other-team, and older pause files change nothing: "
@@ -1872,7 +1872,7 @@ try {
   if (langWas == null) ST.lsDel("eUiLang"); else ST.lsSet("eUiLang", langWas);
   const cycleOk = !!(pauseAgain && pauseAgain.join && pauseAgain.join.paused === true)
     && !!(resumeAgain && resumeAgain.join && !resumeAgain.join.paused)
-    && resumedHtml.indexOf("Waiting for the team leader to admit this desk") >= 0;
+    && resumedHtml.indexOf("Waiting for the team leader to accept this desk") >= 0;
   check(cycleOk,
     "15ec a paused:false file with rising t clears the pause and restores the waiting line: "
     + (cycleOk ? "cycle ok" : "cycle failed"));
@@ -1910,10 +1910,10 @@ try {
      expired is said on the same card, in English and in Polish, with acts that clear it; a join naming no relay shows the plain line. */
   const escPage = (await import(MOD("esc.js"))).esc;
   /* Until the shell has opened the team's catalog here, the line says what it waits for (987e). */
-  const COPY = { waitEn: "Waiting for the team leader to admit this desk. The team's catalog opens here by itself once it is.", waitPl: "Stanowisko czeka, aż lider zespołu je przyjmie. Katalog zespołu otworzy się tu sam, gdy to nastąpi.", usedEn: "This invitation has already been used. Ask your team leader for a new one.", usedPl: "To zaproszenie zostało już użyte. Nowe wystawi lider zespołu.",
+  const COPY = { waitEn: "Waiting for the team leader to accept this desk. The team's catalog then opens automatically.", waitPl: "Oczekiwanie na przyjęcie stanowiska przez lidera zespołu. Katalog zespołu otworzy się wtedy automatycznie.", usedEn: "This invitation has already been used. Ask your team leader for a new one.", usedPl: "To zaproszenie zostało już użyte. Nowe wystawi lider zespołu.",
     endedEn: "This invitation has expired. Ask your team leader for a new one.", endedPl: "To zaproszenie wygasło. Nowe wystawi lider zespołu." };
-  const SHARED_EN = "Waiting for the team leader to admit this desk.";
-  const SHARED_PL = "Stanowisko czeka, aż lider zespołu je przyjmie.";
+  const SHARED_EN = "Waiting for the team leader to accept this desk.";
+  const SHARED_PL = "Oczekiwanie na przyjęcie stanowiska przez lidera zespołu.";
   const RELAY_TEAM = "t-5c1a77e0b3d94f20";
   const relayJoin = state => ({ join: { file: "", state: state, code: "", asked: 1, name: "Nia", team: RELAY_TEAM,
     invite: { lead: "Lamp lead", relay: "relay.test" } }, leads: [] });
@@ -1948,15 +1948,15 @@ try {
     + ", expired " + (sayingEnded ? "said" : "not said") + ", acts " + (offered ? "offered" : "missing") + ", card " + (cleared ? "cleared" : "still there"));
 
   /* The shell's own state, painted by the page. A constructed view is not this card. */
-  const REMOVED_EN = "This invitation was made before the team leader removed this desk, so it no longer works. The team leader can make a new one.";
-  const REMOVED_PL = "To zaproszenie powstało, zanim lider zespołu wyłączył to stanowisko z zespołu, więc już nie działa. Nowe może wystawić lider zespołu.";
-  const STAYS_EN = "The request is withdrawn: the team leader no longer sees it. This desk keeps what the invitation gave it, so Ask again sends the request anew without a new link.";
-  const STAYS_PL = "Prośba została wycofana: lider zespołu już jej nie widzi. Stanowisko zachowuje to, co dało mu zaproszenie, więc przycisk Poproś ponownie wyśle ją jeszcze raz bez nowego odnośnika.";
+  const REMOVED_EN = "This invitation predates this desk's removal from the team and no longer works. The team leader can send a new one.";
+  const REMOVED_PL = "To zaproszenie powstało przed usunięciem stanowiska z zespołu i już nie działa. Nowe może wysłać lider zespołu.";
+  const STAYS_EN = "Request withdrawn. Ask again sends it again without a new link.";
+  const STAYS_PL = "Prośbę wycofano. Poproś ponownie wyśle ją jeszcze raz bez nowego linku.";
   const LEFT_EN = "This desk has left the team and keeps nothing the invitation gave it. Its request is withdrawn, and the team leader no longer sees it. To join, a new invitation from the team leader is needed.";
   const LEFT_PL = "To stanowisko opuściło zespół i nie ma już niczego, co dało mu zaproszenie. Prośba została wycofana i lider zespołu już jej nie widzi. Aby dołączyć, potrzebne jest nowe zaproszenie od lidera zespołu.";
   const HUSH_EN = "This desk is no longer a member of the team. Ask the team leader to admit it again.";
   const HUSH_PL = "To stanowisko nie należy już do zespołu. Należy poprosić lidera zespołu o ponowne przyjęcie.";
-  const ROSTER_EN = "Once the team leader admits this desk again, the catalog opens here by itself.";
+  const ROSTER_EN = "The catalog opens automatically once the team leader accepts this desk again.";
   const sealText = s => Buffer.from(Buffer.from(String(s), "utf8").map(b => b ^ 0x5a)).toString("base64");
   const seal32 = crypto.randomBytes(32).toString("base64");
   const relayTeam = "t-5c1a77e0b3d94f20";
@@ -2028,8 +2028,8 @@ try {
   const backHtml = await bothLang(backDeskPlain);
   const backHeld = await bothLang(await backDesk("door-back-held", { readonly: true }));
   const titled = h => cardSaid(h, BACK_EN, BACK_PL) && h.en.indexOf("Joining") < 0 && h.en.indexOf('data-join="cancel"') < 0;
-  const backSaid = titled(backHtml) && titled(backHeld) && backHtml.en.indexOf("The request is being withdrawn.") >= 0
-    && backHeld.en.indexOf("read-only until it is renewed") >= 0;
+  const backSaid = titled(backHtml) && titled(backHeld) && backHtml.en.indexOf("Withdrawing the request.") >= 0
+    && backHeld.en.indexOf("withdrawn once the team&#39;s licence is renewed") >= 0;
   if (langWas == null) ST.lsDel("eUiLang"); else ST.lsSet("eUiLang", langWas);
   check(backSaid,
     "15fb a join at the team's door being withdrawn is titled Withdrawing the request to join, in English and in Polish, read-only relay or not, with the withdrawal's line and nothing to press: "
@@ -2079,8 +2079,8 @@ try {
   const pendingKept = !!(cancelEnv.teamJoin && cancelEnv.teamJoin.invite && cancelEnv.teamJoin.invite.relay
     && cancelEnv.teamJoin.invite.relay.withdrawing === true && cancelEnv.teamJoin.invite.relay.withdrawn === undefined
     && cancelEnv.teamKeys && cancelEnv.teamKeys[relayTeam]);
-  const PENDING_EN = "The request is being withdrawn. The relay takes the withdrawal shortly, and until then the team leader may still see the request.";
-  const PENDING_PL = "Prośba jest wycofywana. Przekaźnik wkrótce to odnotuje, a do tego czasu lider zespołu może ją jeszcze widzieć.";
+  const PENDING_EN = "Withdrawing the request. The team leader may still see it for a short time.";
+  const PENDING_PL = "Trwa wycofywanie prośby. Lider zespołu może ją jeszcze przez chwilę widzieć.";
   const pendingSaid = cardSaid(pendingHtml, PENDING_EN, PENDING_PL) && pendingKept && pendingHtml.en.indexOf(escPage(STAYS_EN)) < 0
     && pendingHtml.en.indexOf(escPage(COPY.waitEn)) < 0 && pendingHtml.pl.indexOf(COPY.waitPl) < 0
     && pendingHtml.en.indexOf('data-join="cancel"') < 0 && pendingHtml.en.indexOf('data-join="ask"') < 0;
@@ -2287,10 +2287,10 @@ try {
         + detail + ", sha " + (same ? "restored" : "differs"));
     }
   }
-  const UNKEPT_EN = "The relay no longer holds this request, so it could not be withdrawn there. The team leader may still see it until it expires. To join after all, a new invitation from the team leader is needed.";
-  const UNKEPT_PL = "Przekaźnik nie przechowuje już tej prośby, więc nie dało się jej tam wycofać. Lider zespołu może ją jeszcze widzieć, dopóki nie wygaśnie. Aby jednak dołączyć, potrzebne jest nowe zaproszenie od lidera zespołu.";
-  const HELD_EN = "The request is being withdrawn. The team's relay is read-only until it is renewed, so it takes the withdrawal then, and until that the team leader may still see the request. If the relay clears the team's copy first, the request goes with it.";
-  const HELD_PL = "Prośba jest wycofywana. Przekaźnik zespołu do czasu odnowienia działa tylko do odczytu, więc odnotuje wycofanie dopiero wtedy, a do tego czasu lider zespołu może ją jeszcze widzieć. Jeśli przekaźnik wcześniej usunie kopię zespołu, prośba zniknie razem z nią.";
+  const UNKEPT_EN = "The request could not be withdrawn. The team leader may still see it until it expires. Joining now needs a new invitation from the team leader.";
+  const UNKEPT_PL = "Nie udało się wycofać prośby. Lider zespołu może ją widzieć do czasu jej wygaśnięcia. Dołączenie wymaga teraz nowego zaproszenia od lidera zespołu.";
+  const HELD_EN = "The request is withdrawn once the team's licence is renewed. Until then the team leader may still see it.";
+  const HELD_PL = "Prośba zostanie wycofana po odnowieniu licencji zespołu. Do tego czasu lider zespołu może ją jeszcze widzieć.";
   const unkeptDesk = await relayDesk("c5-unkept-card", { unkept: true });
   const unkeptHtml = await bothLang(unkeptDesk);
   const unkeptSaid = cardSaid(unkeptHtml, UNKEPT_EN, UNKEPT_PL)
@@ -2435,16 +2435,16 @@ try {
      zespołu widzi katalogi, których używa to stanowisko". It is now three lines and the whole statement one press away (the copywriter's
      words); each is held whole, before the Join, in both languages. */
   const DISC = {
-    en: ["Every catalog this desk uses, its content and changes; the team leader may copy them", "This desk by name, with its counts, in the team's totals",
+    en: ["Every catalog this desk uses, with its content and changes, for the team leader to copy", "This desk by name, with its counts, in the team's totals",
       "Nothing of a catalog marked Private, not even that it is used",
       "Lamp lead sees every catalog this desk uses, its content included, and this desk's changes to it: personal catalogs as well as team catalogs.",
-      "The team leader's Studio can take a copy of any of them at any time, without asking here. A copy of a team catalog is sealed for the team; a copy of a personal one is sealed for the team leader alone.",
-      "The team leader's Studio lists this desk by name, unless the organisation turns names off, with the catalog and edition in use (unless it is Private) and the period counted, and goes on listing it if it stops reporting. This desk's counts go to the team leader sealed, none from a Private catalog, and Studio adds them to the team's totals."],
-    pl: ["Każdy katalog używany na tym stanowisku, z treścią i zmianami; lider zespołu może go skopiować", "To stanowisko z imieniem agenta i liczbami, w sumach zespołu",
+      "The team leader's Studio can copy any of them at any time, without asking here. A team catalog's copy is encrypted for the team, a personal catalog's for the team leader alone.",
+      "The team leader's Studio lists this desk by name, unless the organisation hides names, with its catalog, revision and reporting period. A Private catalog is not shown. The desk stays listed after it stops reporting. Its usage counts are encrypted and added to the team's totals, none from a Private catalog."],
+    pl: ["Każdy katalog używany na tym stanowisku wraz z treścią i zmianami, do skopiowania przez lidera zespołu", "To stanowisko z imieniem agenta i liczbami, w sumach zespołu",
       "Nic z katalogu oznaczonego jako Prywatny, nawet tego, że jest używany",
       "Lider zespołu widzi każdy katalog używany na tym stanowisku, razem z treścią, i zmiany wprowadzone w nim tutaj: zarówno katalogi osobiste, jak i zespołowe.",
-      "Studio lidera zespołu może w każdej chwili, bez pytania tutaj, zrobić kopię każdego z nich. Kopia katalogu zespołowego jest zapieczętowana dla zespołu, a kopia osobistego tylko dla lidera zespołu.",
-      "Studio lidera zespołu pokazuje to stanowisko z imieniem agenta, chyba że organizacja wyłączy imiona, z używanym katalogiem i jego wydaniem (jeśli nie jest Prywatny) oraz z okresem liczenia, także wtedy, gdy stanowisko przestanie się zgłaszać. Liczby z tego stanowiska trafiają do lidera zespołu zapieczętowane, żadna z katalogu Prywatnego, a Studio dolicza je do sum zespołu."],
+      "Studio lidera zespołu może w każdej chwili skopiować każdy z nich bez pytania na tym stanowisku. Kopia katalogu zespołowego jest szyfrowana dla zespołu, a osobistego tylko dla lidera zespołu.",
+      "Studio lidera zespołu pokazuje to stanowisko z imieniem agenta, chyba że organizacja ukrywa imiona, wraz z katalogiem, wersją i okresem zliczania. Katalog Prywatny nie jest pokazywany. Stanowisko pozostaje na liście także wtedy, gdy przestaje się zgłaszać. Liczby użycia są szyfrowane i doliczane do sum zespołu, z wyjątkiem katalogu Prywatnego."],
   };
   const discWhole = (html, lang) => { const yes = html.indexOf('data-join="invite"'); return DISC[lang].every(x => { const at = html.indexOf(escPage(x)); return at >= 0 && at < yes; }); };
   const discEn = DISC.en[0];
@@ -2650,10 +2650,10 @@ try {
   const forwardEn = "To join, a new invitation from the team leader is needed.";
   const forwardPl = "Aby dołączyć, potrzebne jest nowe zaproszenie od lidera zespołu.";
 
-  const statusWithdrawingEn = "Its request is being withdrawn; the relay takes the withdrawal shortly, and until then the team leader may still see it.";
-  const statusWithdrawingPl = "Prośba jest wycofywana; przekaźnik wkrótce to odnotuje, a do tego czasu lider zespołu może ją jeszcze widzieć.";
-  const statusReadonlyEn = "Its request is being withdrawn. The team's relay is read-only until it is renewed, so it takes the withdrawal then, and until that the team leader may still see the request; if the relay clears the team's copy first, the request goes with it.";
-  const statusReadonlyPl = "Prośba jest wycofywana. Przekaźnik zespołu do czasu odnowienia działa tylko do odczytu, więc odnotuje wycofanie dopiero wtedy, a do tego czasu lider zespołu może ją jeszcze widzieć; jeśli przekaźnik wcześniej usunie kopię zespołu, prośba zniknie razem z nią.";
+  const statusWithdrawingEn = "Its request is being withdrawn. The team leader may still see it for a short time.";
+  const statusWithdrawingPl = "Prośba jest wycofywana. Lider zespołu może ją jeszcze przez chwilę widzieć.";
+  const statusReadonlyEn = "Its request is withdrawn once the team's licence is renewed. Until then the team leader may still see it.";
+  const statusReadonlyPl = "Prośba zostanie wycofana po odnowieniu licencji zespołu. Do tego czasu lider zespołu może ją jeszcze widzieć.";
   const statusLandedEn = "Its request is withdrawn, and the team leader no longer sees it.";
   const statusLandedPl = "Prośba została wycofana i lider zespołu już jej nie widzi.";
 
@@ -2692,8 +2692,8 @@ try {
 
   // 15do: after Leave or It does not match, a withdrawal the relay refused because it no longer holds the request (a sweep, or
   // past its keep) is said as that, never as withdrawn (the test architect's E5 on leave-while-waiting; Claudette's words, 21:11)
-  const statusUnkeptEn = "The relay no longer holds its request, so it could not be withdrawn there; the team leader may still see it until it expires.";
-  const statusUnkeptPl = "Przekaźnik nie przechowuje już tej prośby, więc nie dało się jej tam wycofać; lider zespołu może ją jeszcze widzieć, dopóki nie wygaśnie.";
+  const statusUnkeptEn = "Its request could not be withdrawn. The team leader may still see it until it expires.";
+  const statusUnkeptPl = "Nie udało się wycofać prośby. Lider zespołu może ją widzieć do czasu jej wygaśnięcia.";
   const deskU1 = await relayDesk("e5-leave-unkept", { unkept: true }, { teamLeft: { [relayTeam]: "2026-09-01T08:30:00.000Z" }, teamBarred: [relayTeam], teamPins: {}, teamShown: {} });
   const htmlU1 = await bothLang(deskU1);
   await pageOn(deskU1);
@@ -2854,8 +2854,8 @@ try {
   const REFUSED_RELAY_PL = "Aby dołączyć, potrzebne jest nowe zaproszenie od lidera zespołu.";
   const REFUSED_FOLDER_EN = "Asking again sends a new request.";
   const REFUSED_FOLDER_PL = "Ponowna prośba trafi do lidera zespołu jako nowa.";
-  const REFUSED_TITLE_EN = "The team leader turned the request down";
-  const REFUSED_TITLE_PL = "Lider zespołu odrzucił prośbę";
+  const REFUSED_TITLE_EN = "Request declined by the team leader";
+  const REFUSED_TITLE_PL = "Prośba odrzucona przez lidera zespołu";
   const refusedRelayDesk = await relayDesk("h35-refused-card", {}, {
     teamJoin: {
       team: relayTeam, file: "", nonce: relayHex.h64, commit: relayHex.h64, asked: 1, held: 0, name: "Nia",
@@ -3146,9 +3146,9 @@ try {
   /* F3: a relay desk waiting on its invitation, through the shell's own state. Before it holds a key it says what it waits for;
      once the invitation's wrap gives it the key, the shell names the team's catalog in the mirror, the page opens it on the empty
      desk with nothing pressed, and only then does the line say the catalogs are open. */
-  const OPEN_EN = "Waiting for the team leader to admit this desk. The team's catalogs are already open to work with.";
-  const WAIT_EN = "Waiting for the team leader to admit this desk. The team's catalog opens here by itself once it is.";
-  const WAIT_PL = "Stanowisko czeka, aż lider zespołu je przyjmie. Katalog zespołu otworzy się tu sam, gdy to nastąpi.";
+  const OPEN_EN = "Waiting for the team leader to accept this desk. The team's catalogs are open meanwhile.";
+  const WAIT_EN = "Waiting for the team leader to accept this desk. The team's catalog then opens automatically.";
+  const WAIT_PL = "Oczekiwanie na przyjęcie stanowiska przez lidera zespołu. Katalog zespołu otworzy się wtedy automatycznie.";
   const openKey = crypto.randomBytes(32);
   async function wrapScene(name, src, M, extra) {
     const box = {};
@@ -3594,7 +3594,7 @@ try {
     const f = { shell: !!shell && shell.removed === true && shell.admitted === true && !!outL.sealed && outL.sealed.file === "lamps.ec",
       restarted: !!restarted && restarted.removed === true,
       told: en.indexOf(NO_LONGER) >= 0 && en.indexOf("is sealed for its team") < 0 && !/data-join="ask"/.test(en) && /data-join="load"/.test(en)
-        && en.indexOf("Once the team leader admits this desk again, the catalog opens here by itself.") >= 0,
+        && en.indexOf("The catalog opens automatically once the team leader accepts this desk again.") >= 0,
       polish: pl.indexOf("To stanowisko nie należy już do zespołu osoby Lamp lead") >= 0 && pl.indexOf("no longer includes") < 0,
       onTeam: htmlOnTeam.indexOf("no longer includes") < 0,
       never: never.indexOf("lamps.ec is sealed for its team") >= 0 && never.indexOf("no longer includes") < 0 };
@@ -4338,7 +4338,7 @@ try {
   await pageOn(Drf);
   ST.lsSet("eUiLang", "en");
   const cardHtml = TJ.teamJoinEmptyHtml();
-  const saysWords = cardHtml.indexOf("The team leader turned the request down") >= 0
+  const saysWords = cardHtml.indexOf("Request declined by the team leader") >= 0
     && cardHtml.indexOf("To join, a new invitation from the team leader is needed.") >= 0
     && cardHtml.indexOf('data-join="cancel"') >= 0 && cardHtml.indexOf('data-join="ask"') < 0;
 

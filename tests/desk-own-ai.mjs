@@ -431,7 +431,7 @@ try {
       await new Promise(r => setTimeout(r, 300));
       return { toast: (document.getElementById("toast") || {}).textContent || "", placeholder: (document.getElementById("omKey") || {}).placeholder || "" };
     });
-    if (!/forgotten rather than sent to this one/.test(dropped.toast) || /A key is kept/.test(dropped.placeholder)) problems.push("a key dropped by a move, said " + JSON.stringify(dropped));
+    if (!/belonged to the previous service or address and was removed/.test(dropped.toast) || /A key is saved/.test(dropped.placeholder)) problems.push("a key dropped by a move, said " + JSON.stringify(dropped));
     check(!problems.length, "db1 the row's two states: built-in alone, the organisation's with service, model, key and the test, the address only where "
       + "the service has none of its own; a move that forgets the key says to give it again: " + (problems.join("; ") || "four states"));
   }
@@ -508,20 +508,20 @@ try {
     const LOCAL_PL = /tym komputerze|tego komputera|twoim komputerze|nie opuszcza|nie jest wysyłan|niewysyłan|nie wysyła|nie trafia|zostaje|pozostaje|przechowywan|lokaln/i;
     const SUBJECT = /model|message|search|selected words|words selected/i, SUBJECT_PL = /model|wiadomoś|wyszuk|zaznaczony tekst na tym|tekście zaznaczonym/i;
     /* The AI page's lede was "The model built into Etiuda, which works on this computer alone."; it is now the first of the two new claims below, the card's Runs line the second. */
-    const CLAIMS = ["Reads the selected message on this computer", "The model ranks the suggestions; nothing leaves this computer",
+    const CLAIMS = ["Reads the selected message on this computer", "The model ranks the suggestions on this computer",
       "The model that suggests intents and searches by meaning, and what it does on this computer.", "The model runs on this computer's processor.", "From the third letter typed, the main search adds the cards and intents closest in meaning after those that match the words, ranked by the model on this computer.",
-      "The model ranks the search beside word matches; nothing leaves this computer", "When Quick replies opens with a customer's message selected in another program"];
+      "The model ranks the search beside word matches, on this computer", "When Quick replies opens with a customer's message selected in another program"];
     /* True whenever they are drawn, and not drawn while the organisation's model ranks with both switches on: the built-in
        choice's hint, the pause's line, the too-slow line ("the built-in model's order stands"), the incomplete setting's line,
        both switches off. */
-    const TRUE_WHEN_DRAWN = ["The built-in model sends nothing anywhere.", "The built-in model is not available on this computer.", "{HOST} has not answered three times in a row, so the built-in model ranks on this computer",
-      "{HOST} usually takes more than 4 seconds to answer", "Until the service, its address, the model and the key are all filled in",
+    const TRUE_WHEN_DRAWN = ["The built-in model works on this computer only.", "The built-in model is not available on this computer.", "{HOST} has not answered three times in a row, so the built-in model ranks on this computer",
+      "{HOST} usually takes more than 4 seconds to answer", "Until the service, its address, the model and the key are filled in",
       "The organisation's model at {HOST} is set, and with both switches and Rewording off"];
     /* True while the organisation's model ranks too, so they may be drawn then: the suggestion switch's off line (off, nothing
        goes to either model for suggestions), and the connection test's hover (the test sends its fixed prompt alone). */
     /* The person's own switch for rewording says only that, turned off, nothing is sent by Reword or Your own words?; it is drawn only
        where the organisation's model is in force (db9). */
-    const TRUE_WITH_ORG = ["Suggestions come from matching words, and the model stays unloaded", "Asks the model for a one-word answer.",
+    const TRUE_WITH_ORG = ["Not sent. No model is named for the AI service.", "Asks the model for a one-word answer.",
       "Reword on cards and Your own words? in Quick replies send the card's words"];
     const found = fs.readFileSync(path.join(ROOT, "src", "modules", "ui-lang.js"), "utf8").split("\n")
       .map(l => /^\s*"((?:[^"\\]|\\.)*)":"((?:[^"\\]|\\.)*)",?\s*$/.exec(l)).filter(Boolean)
@@ -765,7 +765,7 @@ try {
         noneOff: "The organisation's model at api.openai.com is set, and with both switches and Rewording off, nothing is sent to it.",
         noneOn: "The organisation's model at api.openai.com is set. With both switches off, only the words or the card you ask it to reword are sent to it, at your press.",
         rowOff: "The search text, the selected message the suggestions are made from and up to 12 short pieces of the cards being ranked are sent to api.openai.com, and nowhere else.",
-        rowOn: "The search text, the selected message the suggestions are made from and up to 12 short pieces of the cards being ranked are sent to api.openai.com, and nowhere else; so, at your press, are the words or the card you ask it to reword.",
+        rowOn: "The search text, the selected message the suggestions come from, and up to 12 short pieces of the cards being ranked are sent to api.openai.com and nowhere else. So are the words or card to reword, when pressed.",
       },
       pl: {
         both: "Model organizacji pod adresem api.openai.com ustala kolejność wyszukiwania i propozycji. Trafia tam tekst wyszukiwania, zaznaczona wiadomość, z której powstają propozycje, i najwyżej 12 krótkich fragmentów porządkowanych kart.",
@@ -775,7 +775,7 @@ try {
         noneOff: "Model organizacji pod adresem api.openai.com jest ustawiony, a przy wyłączonych obu przełącznikach i Przeredagowaniu nic do niego nie trafia.",
         noneOn: "Model organizacji pod adresem api.openai.com jest ustawiony. Przy wyłączonych obu przełącznikach trafia do niego tylko, po kliknięciu, tekst albo karta do przeredagowania.",
         rowOff: "Tekst wyszukiwania, zaznaczona wiadomość, z której powstają propozycje, i najwyżej 12 krótkich fragmentów porządkowanych kart trafiają do api.openai.com i nigdzie indziej.",
-        rowOn: "Tekst wyszukiwania, zaznaczona wiadomość, z której powstają propozycje, i najwyżej 12 krótkich fragmentów porządkowanych kart trafiają do api.openai.com i nigdzie indziej; po kliknięciu trafia tam też tekst albo karta do przeredagowania.",
+        rowOn: "Tekst wyszukiwania, zaznaczona wiadomość, z której powstają propozycje, i najwyżej 12 krótkich fragmentów porządkowanych kart trafiają do api.openai.com i nigdzie indziej. Po kliknięciu trafia tam też tekst albo karta do przeredagowania.",
       },
     };
     /* The shell's state as each case has it: rewordOn true or false with an address, true with no address (no organisation's model to send to),
@@ -823,8 +823,8 @@ try {
       keyAway: true, keyNoService: true, managed: Object.assign({}, FREE, { choice: true, model: true, key: true }),
     });
     const wantSettings = {
-      en: "Your organisation has set a key for an AI service without naming the service, so nothing is sent. Its IT department can name it.",
-      pl: "Organizacja ustawiła klucz do usługi AI, ale nie wskazała tej usługi, więc nic nie jest wysyłane. Może ją wskazać dział IT organizacji.",
+      en: "The organisation has set an AI service key without naming the service, so it cannot be used. Its IT department can name it.",
+      pl: "Organizacja ustawiła klucz usługi AI bez wskazania usługi, więc nie można z niej korzystać. Może ją wskazać dział IT organizacji.",
     };
     const wantTest = {
       en: "Not sent: the organisation set a key without naming its service.",
@@ -910,8 +910,8 @@ try {
      copywriter's words (section 4 of her file) in both languages, no quotation marks in them, off hiding Reword on every card and
      telling the shell, and the ordering's two switches left as they were. */
   const RW_LABEL = { en: "Rewording", pl: "Przeredagowanie" };
-  const RW_HINT = { en: "Reword on cards and Your own words? in Quick replies send the card's words or the selected words to the organisation's model at {ADDRESS}, only when pressed. Turned off, both are gone and nothing is sent; the choice is yours, on this computer.",
-    pl: "Przycisk Przeredaguj na kartach i Własne słowa? w Szybkich odpowiedziach wysyłają treść karty albo zaznaczony tekst do modelu organizacji pod adresem {ADDRESS}, tylko po kliknięciu. Po wyłączeniu oba znikają i nic nie jest wysyłane; to osobisty wybór na tym komputerze." };
+  const RW_HINT = { en: "Reword on cards and Your own words? in Quick replies send the card's words or the selected words to the organisation's model at {ADDRESS}, only when pressed. Turned off, both buttons are hidden and nothing is sent.",
+    pl: "Przyciski Przeredaguj na kartach i Własne słowa? w Szybkich odpowiedziach wysyłają treść karty albo zaznaczony tekst do modelu organizacji pod adresem {ADDRESS}, tylko po kliknięciu. Po wyłączeniu oba przyciski są ukryte i nic nie jest wysyłane." };
   const wireRw = (pg, at) => pg.evaluate(a => {
     window.__rw = { at: a, on: true, calls: [] };
     window.E_HOST.aiState = () => ({ model: true, org: !!window.__rw.at, reword: window.__rw.on ? window.__rw.at : "", rewordAt: window.__rw.at, rewordOn: window.__rw.on });
@@ -1017,7 +1017,7 @@ try {
     await pg.evaluate(() => { try { closeScreenTab("settings"); } catch (e) {} });
     await pg.evaluate(() => openSettings("all")); await sleep(150);
     const rowSaid = () => pg.evaluate(() => (document.querySelector('[data-row="orgmodel"] .set-label small') || {}).textContent || "");
-    const ROW_SAID = "so, at your press, are the words or the card you ask it to reword";
+    const ROW_SAID = "So are the words or card to reword, when pressed.";
     if ((await rowSaid()).indexOf(ROW_SAID) < 0) ledeProblems.push("model row on at the start");
     await press("off");
     if ((await rowSaid()).indexOf(ROW_SAID) >= 0) ledeProblems.push("off: the model row's line still says it");
@@ -1112,11 +1112,11 @@ try {
    says them (the English in a t() call), so a changed word on either side fails here. */
 {
   const ROWS = [
-    ["Until the service, its address, the model and the key are all filled in, the built-in model ranks and nothing is sent.", "Dopóki usługa, jej adres, model i klucz nie są uzupełnione, kolejność ustala model wbudowany i nic nie jest wysyłane."],
+    ["Until the service, its address, the model and the key are filled in, the built-in model ranks on this computer.", "Dopóki usługa, jej adres, model i klucz nie są uzupełnione, kolejność ustala model wbudowany na tym komputerze."],
     ["That model name could not be kept, so the one before stands.", "Tej nazwy modelu nie udało się zachować, więc obowiązuje poprzednia."],
-    ["That key could not be kept, so the one before stands.", "Tego klucza nie udało się zachować, więc obowiązuje poprzedni."],
-    ["The setting could not be saved just now.", "Tego ustawienia nie udało się teraz zapisać."],
-    ["The key kept here was given for the previous service or address, so it was forgotten rather than sent to this one. The key for this one goes in the Key field.", "Zachowany klucz podano dla poprzedniej usługi lub adresu, więc został usunięty, zamiast trafić pod ten adres. Klucz dla tego adresu wpisuje się w polu Klucz."],
+    ["The new key could not be saved. The previous key is still in use.", "Nie udało się zapisać nowego klucza. Nadal obowiązuje poprzedni."],
+    ["The setting could not be saved.", "Nie udało się zapisać ustawienia."],
+    ["The saved key belonged to the previous service or address and was removed. Enter a key for this one in the Key field.", "Zapisany klucz należał do poprzedniej usługi lub adresu i został usunięty. Klucz dla nowego adresu należy wpisać w polu Klucz."],
     ["{HOST} could not be reached, so the connection is not confirmed.", "Nie udało się połączyć z {HOST}, więc połączenie nie zostało potwierdzone."],
     ["{HOST} answered with an error, so the connection is not confirmed.", "{HOST} odpowiedział błędem, więc połączenie nie zostało potwierdzone."]
   ];

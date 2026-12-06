@@ -30,12 +30,12 @@ const EXPECTED = 148 + 4 + 2 + 7 - 1 - 9; /* fold 129: 148 at the merge base + 4
 /* Moved: the joining words were one paragraph (JOIN_EN_WAS, JOIN_PL_WAS). The confirm now says them as three lines and the whole
    statement one press away (the copywriter's words), {LEAD} filled with the lead's name, and the old paragraph has left the table. */
 const JOIN_TABLE = [
-  ["Every catalog this desk uses, its content and changes; the team leader may copy them", "Każdy katalog używany na tym stanowisku, z treścią i zmianami; lider zespołu może go skopiować"],
+  ["Every catalog this desk uses, with its content and changes, for the team leader to copy", "Każdy katalog używany na tym stanowisku wraz z treścią i zmianami, do skopiowania przez lidera zespołu"],
   ["This desk by name, with its counts, in the team's totals", "To stanowisko z imieniem agenta i liczbami, w sumach zespołu"],
   ["Nothing of a catalog marked Private, not even that it is used", "Nic z katalogu oznaczonego jako Prywatny, nawet tego, że jest używany"],
   ["{LEAD} sees every catalog this desk uses, its content included, and this desk's changes to it: personal catalogs as well as team catalogs.", "Lider zespołu widzi każdy katalog używany na tym stanowisku, razem z treścią, i zmiany wprowadzone w nim tutaj: zarówno katalogi osobiste, jak i zespołowe."],
-  ["The team leader's Studio can take a copy of any of them at any time, without asking here. A copy of a team catalog is sealed for the team; a copy of a personal one is sealed for the team leader alone.", "Studio lidera zespołu może w każdej chwili, bez pytania tutaj, zrobić kopię każdego z nich. Kopia katalogu zespołowego jest zapieczętowana dla zespołu, a kopia osobistego tylko dla lidera zespołu."],
-  ["The team leader's Studio lists this desk by name, unless the organisation turns names off, with the catalog and edition in use (unless it is Private) and the period counted, and goes on listing it if it stops reporting. This desk's counts go to the team leader sealed, none from a Private catalog, and Studio adds them to the team's totals.", "Studio lidera zespołu pokazuje to stanowisko z imieniem agenta, chyba że organizacja wyłączy imiona, z używanym katalogiem i jego wydaniem (jeśli nie jest Prywatny) oraz z okresem liczenia, także wtedy, gdy stanowisko przestanie się zgłaszać. Liczby z tego stanowiska trafiają do lidera zespołu zapieczętowane, żadna z katalogu Prywatnego, a Studio dolicza je do sum zespołu."],
+  ["The team leader's Studio can copy any of them at any time, without asking here. A team catalog's copy is encrypted for the team, a personal catalog's for the team leader alone.", "Studio lidera zespołu może w każdej chwili skopiować każdy z nich bez pytania na tym stanowisku. Kopia katalogu zespołowego jest szyfrowana dla zespołu, a osobistego tylko dla lidera zespołu."],
+  ["The team leader's Studio lists this desk by name, unless the organisation hides names, with its catalog, revision and reporting period. A Private catalog is not shown. The desk stays listed after it stops reporting. Its usage counts are encrypted and added to the team's totals, none from a Private catalog.", "Studio lidera zespołu pokazuje to stanowisko z imieniem agenta, chyba że organizacja ukrywa imiona, wraz z katalogiem, wersją i okresem zliczania. Katalog Prywatny nie jest pokazywany. Stanowisko pozostaje na liście także wtedy, gdy przestaje się zgłaszać. Liczby użycia są szyfrowane i doliczane do sum zespołu, z wyjątkiem katalogu Prywatnego."],
 ];
 const JOIN_EN = JOIN_TABLE.map(p => p[0].split("{LEAD}").join("North lead")), JOIN_PL = JOIN_TABLE.map(p => p[1]);
 const holdsAll = (h, list) => list.every(x => h.indexOf(x) >= 0), holdsNone = (h, list) => list.every(x => h.indexOf(x) < 0);
@@ -1255,7 +1255,7 @@ try {
     const shown = s => String(s).replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
     /* P2: 890x held "the joining sentence is on the paste, the confirm and the sealed ask, and the ask's own sentence stays"; the paste and the ask are gone, so it holds the link's confirm, and the sealed screen says the lead invites. */
     check(holdsAll(shown(confirm), JOIN_EN) && holdsNone(shown(sealed), JOIN_EN)
-        && shown(sealed).indexOf("Once the team leader has invited this desk and it has joined") >= 0,
+        && shown(sealed).indexOf("It opens here automatically once this desk joins at the team leader's invitation") >= 0,
       "890x the joining sentence is on the link's confirm, and the sealed screen names the lead's invitation and asks nothing");
 
     mem.eUiLang = "pl";
@@ -3017,8 +3017,8 @@ try {
     const downPl = await click(quietName);
     ST.lsSet("eUiLang", "en");
     w8.api.setDown("");
-    const disk = "could not be read from the disk,";
-    const diskPl = "nie udało się odczytać z dysku,";
+    const disk = "could not be read from the disk.";
+    const diskPl = "z dysku.";
     const held = sealedEn.said.indexOf(disk) >= 0 && !sealedEn.edition
       && downEn.said.indexOf(disk) >= 0 && downPl.said.indexOf(diskPl) >= 0;
     check(held,
@@ -3120,14 +3120,14 @@ try {
       fs.readFileSync = origRead;
       bomb.code = "";
     }
-    const coded = access.indexOf("may not read") >= 0 && perm.indexOf("may not read") >= 0
-      && gone.indexOf("no longer where it was") >= 0 && busy.indexOf("Another program holds") >= 0
+    const coded = access.indexOf("has no permission to read") >= 0 && perm.indexOf("has no permission to read") >= 0
+      && gone.indexOf("no longer where it was") >= 0 && busy.indexOf("is open in another program") >= 0
       && other.indexOf("(EIO)") >= 0 && blank.indexOf("is empty") >= 0
       && busyPl.indexOf("otwarty w innym programie") >= 0;
     check(coded,
-      "15w8 one line per reason the read gave: access " + (access.indexOf("may not read") >= 0)
-      + ", perm " + (perm.indexOf("may not read") >= 0) + ", gone " + (gone.indexOf("no longer where it was") >= 0)
-      + ", held " + (busy.indexOf("Another program holds") >= 0) + ", other " + (other.indexOf("(EIO)") >= 0)
+      "15w8 one line per reason the read gave: access " + (access.indexOf("has no permission to read") >= 0)
+      + ", perm " + (perm.indexOf("has no permission to read") >= 0) + ", gone " + (gone.indexOf("no longer where it was") >= 0)
+      + ", held " + (busy.indexOf("is open in another program") >= 0) + ", other " + (other.indexOf("(EIO)") >= 0)
       + ", empty " + (blank.indexOf("is empty") >= 0) + ", polish " + (busyPl.indexOf("otwarty w innym programie") >= 0)
       + (coded ? "" : " access-said " + access.slice(0, 120) + " blank-said " + blank.slice(0, 80)));
 

@@ -148,7 +148,7 @@ try {
     const head = card.querySelector(".chead");
     const badge = document.createElement("span");
     badge.className = "cbadge fav";
-    badge.title = "In Favourites";
+    badge.title = "Favourite";
     badge.textContent = "fav";
     head.appendChild(badge);
 

@@ -327,7 +327,7 @@ try {
        the three steps, "No licence key to keep", "Signing in", the providers and the short privacy line present, "Sign in to Etiuda" and
        "Your seat belongs to your account, ..." absent. */
     const hasDesigned = ["Sign in to Etiuda",
-      "Sign in with a work or personal account: it brings the licence the account holds, or else starts a fourteen-day trial.",
+      "Sign in with a work or personal account to use its licence or start a 14-day trial.",
       "One person, on up to three computers.", "What signing in does", "Sign in with Microsoft", "Sign in with Google",
       "A work, school or personal account."].every(s => ui.txt.includes(s))
       && ui.rawTxt.includes("The sign-in is checked at etiuda.dev.") && !ui.txt.includes("The sign-in is checked at etiuda.dev")
@@ -338,7 +338,7 @@ try {
     const hasAllEn = [
       "Etiuda starts with a sign-in.",
       /* Board 1017 moved this line (the copywriter, 09:13): once "where its lead has admitted this account". */
-      "Signing in with Microsoft or Google gives this computer a seat: the team's, where this account is already admitted, or else a trial of fourteen days. A team leader's invitation then appears here with one Join. Catalogs open once the seat is here.",
+      "Sign in with Microsoft or Google to use the team's seat, if this account is already accepted, or to start a 14-day trial. A team leader's invitation appears here.",
       "The browser opens the sign-in page",
       "You choose your account there",
       "Etiuda carries on here by itself",
@@ -346,7 +346,7 @@ try {
       "Signing in",
       "Sign in with Microsoft",
       "Sign in with Google",
-      "This desk signs in with a Microsoft or Google account to hold its seat, and has the sign-in checked at etiuda.dev. The team leaders and administrator of the licence it joins see the account's name and address."
+      "This desk signs in with a Microsoft or Google account to hold its seat. The sign-in is checked at etiuda.dev. The team leaders and administrator of the licence it joins see the account's name and address."
     ].every(s => ui.txt.includes(s)) && ui.rawTxt.includes("What happens") && !ui.txt.includes("HELD")
       && ["Sign in to Etiuda",
         "Your seat belongs to your account, so it comes with you to any computer you sign in on, up to three.",
@@ -387,7 +387,7 @@ try {
     const isPl = cfg.desk.eUiLang === "pl";
     /* As designed; was: the old heading, steps, foot and privacy line present, "Logowanie do Etiudy" absent (PL), "Etiuda starts with a sign-in." present (EN). */
     const designed = isPl
-      ? ["Logowanie do Etiudy", "Logowanie kontem służbowym lub osobistym daje dostęp do licencji tego konta, a jeśli jej nie ma, rozpoczyna czternastodniowy okres próbny.",
+      ? ["Logowanie do Etiudy", "Logowanie kontem służbowym lub osobistym daje dostęp do jego licencji albo rozpoczyna 14-dniowy okres próbny.",
          "Jedna osoba, najwyżej na trzech komputerach.", "Co daje logowanie", "Zaloguj się kontem Microsoft", "Zaloguj się kontem Google", "Konto służbowe, szkolne lub osobiste."].every(s => res.txt.includes(s))
          && !res.txt.includes("Nie teraz") && !res.rawTxt.includes("Co się stanie")
       : res.txt.includes("Sign in to Etiuda") && res.txt.includes("What signing in does") && !res.txt.includes("Not now")
@@ -396,7 +396,7 @@ try {
       ? ["Etiuda zaczyna się od zalogowania.", "W przeglądarce otwiera się strona logowania",
          "Tam wybiera się konto", "Etiuda sama przechodzi dalej", "Bez klucza licencji do pilnowania",
          "Logowanie",
-         "To stanowisko loguje się kontem Microsoft lub Google, aby zajmować swoje miejsce w licencji, i zleca sprawdzenie logowania na etiuda.dev. Liderzy zespołów i administrator licencji, do której dołącza, widzą imię i nazwisko oraz adres e-mail z tego konta."].every(s => res.txt.includes(s))
+         "To stanowisko loguje się kontem Microsoft lub Google, aby zajmować miejsce w licencji. Logowanie jest sprawdzane na etiuda.dev. Imię, nazwisko i adres e-mail z tego konta widzą liderzy zespołów i administrator licencji, do której stanowisko dołącza."].every(s => res.txt.includes(s))
          && res.rawTxt.includes("Co się stanie")
          && ["Logowanie do Etiudy", "Nie teraz",
            "Stanowisko otworzy się bez zmian, a przycisk Zaloguj się zostaje na pasku u góry na później.",

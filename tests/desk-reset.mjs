@@ -39,9 +39,9 @@ function skip(line) {
 
 /* What goes, the copywriter's: with no account held; and with one, which the reset signs out first (4e). Was, for both: "...Catalog files
    in any other folder stay, and so does the licence." */
-const GOES = "Reset removes every catalog file in Etiuda's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in any other folder stay.";
-const GOES_SIGNED = "Reset removes every catalog file in Etiuda's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in any other folder stay. Before the reset, this computer is signed out and its place on the licence is freed, so it needs to sign in again afterwards.";
-const WARN = "There is no Undo. Joining the team again takes a new invitation from its team leader.";
+const GOES = "Reset removes every catalog file in Etiuda's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in other folders are kept.";
+const GOES_SIGNED = "Reset removes every catalog file in Etiuda's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in other folders are kept. This computer is signed out first and its place on the licence freed.";
+const WARN = "This cannot be undone. Joining the team again needs a new invitation from its team leader.";
 const ASK = "Type RESET to confirm.";
 /* Reset's row; was "Returns this desk to a fresh install, keeping only the licence." */
 const ROW = "Returns this desk to a fresh install. It signs this computer out first, so it will need to sign in again.";
@@ -63,9 +63,9 @@ const UNFINISHED_PL = {
 const PL = {
   [ROW]: "Przywraca stanowisko do stanu po świeżej instalacji. Najpierw wylogowuje ten komputer, więc potem trzeba będzie zalogować się ponownie.",
   "Reset Etiuda?": "Zresetować Etiudę?",
-  [GOES]: "Reset usuwa każdy plik katalogu z własnego folderu Etiudy, zespół, imię agenta, ustawienia, otwarte rozmowy i wszystkie zmiany lokalne. Pliki katalogów w każdym innym folderze zostają.",
-  [GOES_SIGNED]: "Reset usuwa każdy plik katalogu z własnego folderu Etiudy, zespół, imię agenta, ustawienia, otwarte rozmowy i wszystkie zmiany lokalne. Pliki katalogów w każdym innym folderze zostają. Przed resetem komputer zostanie wylogowany, a jego miejsce w licencji zwolnione, więc potem trzeba będzie zalogować się ponownie.",
-  [WARN]: "Tego nie da się cofnąć. Ponowne dołączenie do zespołu wymaga nowego zaproszenia od lidera zespołu.",
+  [GOES]: "Reset usuwa każdy plik katalogu z własnego folderu Etiudy, zespół, imię agenta, ustawienia, otwarte rozmowy i wszystkie zmiany lokalne. Pliki katalogów w innych folderach zostaną zachowane.",
+  [GOES_SIGNED]: "Reset usuwa każdy plik katalogu z własnego folderu Etiudy, zespół, imię agenta, ustawienia, otwarte rozmowy i wszystkie zmiany lokalne. Pliki katalogów w innych folderach zostaną zachowane. Najpierw komputer zostanie wylogowany, a jego miejsce w licencji zwolnione.",
+  [WARN]: "Tego nie można cofnąć. Ponowne dołączenie do zespołu wymaga nowego zaproszenia od lidera zespołu.",
   [ASK]: "Do potwierdzenia trzeba wpisać RESET.",
   [AGAIN]: "Etiuda uruchamia się ponownie jak po świeżej instalacji."
 };
