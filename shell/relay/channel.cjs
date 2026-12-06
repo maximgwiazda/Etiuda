@@ -2728,10 +2728,13 @@ function createChannel(opts) {
       return second;
     };
     /* A refused knock: its answer where the join ends or the refusal is not the door's, null where its certificate may be the cause.
-       A door full for the moment (its slots, the person's or the address's, or the hour's knocks) is told, and asked again (doorWaits). */
+       A door full for the moment (its slots, the person's or the address's, or the hour's knocks), which the relay answers door-full
+       and nothing else, is told and asked again; a rate is the door's refused hellos, which a turned-away desk also meets. */
     const judged = x => {
       const t = refusalOf(x);
-      if (t.reason === "team-size" || t.reason === "rate") { t.doorFull = true; doorFullTell(true); return t; }
+      let full = t.reason === "door-full" || t.reason === "rate";
+      full = t.reason === "door-full"; /* plant:door-full-own */
+      if (full) { t.doorFull = true; doorFullTell(true); return t; }
       if (t.reason === "removed") { inviteEnd("removed"); return t; }
       if (t.reason !== "not-enrolled") return t;
       if (refusedHere(door)) { inviteEnd("turned"); return t; } /* plant:door-turned */

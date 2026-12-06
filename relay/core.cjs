@@ -1948,10 +1948,10 @@ function createCore(deps) {
     const lapsedDoor = lapseGate(true);
     if (lapsedDoor) return lapsedDoor; /* plant:door-lapse */
     const now = clock(), mark = personMark(team, b.door.person), addr = addressMark(team, from);
-    const full = doorFull(now, mark, addr, null);
-    if (full) return full;
+    /* A door full for the moment has its own reason, door-full, apart from the refusals above that a desk cannot tell from a stranger's. */
+    if (doorFull(now, mark, addr, null)) return no("door-full");
     const stamps = doorStamps(now);
-    if (stamps.length >= DOOR_RATE_MAX) return no("rate"); /* plant:door-rate */
+    if (stamps.length >= DOOR_RATE_MAX) return no("door-full"); /* plant:door-rate */
     const id = random(16);
     return issue(b.challenge, seated({ key: null, inv: id, bound: b.key, person: mark }, knocked), () => {
       const ord = (store.get("ord") || 0) + 1;

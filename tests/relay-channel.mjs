@@ -64,7 +64,7 @@ const nodeRequire = createRequire(import.meta.url);
 /* Machine policy is none. */
 const regOpts = { policy: null };
 const regStand = nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), regOpts);
-const EXPECTED = 578 - 18 + 3 - 2 + 1 + 23 - 3 - 4 + 2; /* the door full for the moment: + 2 (a4fu and its plant a4fv);  pre-admission team/wrap reads: - 4 (945b, 965b, 965c, 995i); the key step: - 3 (987u, 939t, 939y, each retired with what it held); the removals piece: + 23; fold 129: 533 at the merge base + 45 (fold 128's join link key, and the channel's no older replace, same and cross epoch) - 18 retired with the folder team + 3 asserted again on a relay team (P4's own count, its line in d8d8a5ae) - 2 retired with the check code and the folder invitation (P2: 964b, 923e) + 1 asserted again on a relay team (P1: 939f, the lead's folder-channel team file refused; 939g keeps its place) */
+const EXPECTED = 578 - 18 + 3 - 2 + 1 + 23 - 3 - 4 + 2 + 2; /* a rate is not a full door: + 2 (a4fr and its plant a4fs); the door full for the moment: + 2 (a4fu and its plant a4fv);  pre-admission team/wrap reads: - 4 (945b, 965b, 965c, 995i); the key step: - 3 (987u, 939t, 939y, each retired with what it held); the removals piece: + 23; fold 129: 533 at the merge base + 45 (fold 128's join link key, and the channel's no older replace, same and cross epoch) - 18 retired with the folder team + 3 asserted again on a relay team (P4's own count, its line in d8d8a5ae) - 2 retired with the check code and the folder invitation (P2: 964b, 923e) + 1 asserted again on a relay team (P1: 939f, the lead's folder-channel team file refused; 939g keeps its place) */
 
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 let asserted = 0, failed = 0, skipped = 0;
@@ -12703,7 +12703,7 @@ async function sceneA4(mod, atDoor) {
     answers, ok: made.status === 200 && opened.status === 200 && /^[0-9a-f]{32}$/.test(askedAt) && reached === want && named && text.indexOf(marker) < 0
       && !!wrote.ok && answers.length === 1 && answers[0] === "joined" };
 }
-/* A door full for the moment: every slot held by requests sent up, a desk knocking is refused team-size. The desk is told the door
+/* A door full for the moment: every slot held by requests sent up, a desk knocking is refused door-full. The desk is told the door
    is full, asks again by itself on its own backoff with nothing pressed and no poll, and once a slot frees its knock is taken, the
    relay names its request, and the desk is told the door is full no more. */
 async function sceneA4Full(mod) {
@@ -12747,6 +12747,45 @@ async function sceneA4Full(mod) {
   const toldFree = fulls.length >= 2 && fulls[fulls.length - 1] === false;
   const ok = made.status === 200 && opened.status === 200 && toldFull && again && joined && toldFree;
   return { made: made.status, opened: opened.status, toldFull, retried: again, joined, toldFree, fulls, knocks, ok };
+}
+/* A rate at the door is not a full door: a desk certified on a licence the door does not name, knocking while the team's refused door
+   hellos already hold their share, is refused rate. It is not told the door is full and does not knock again by itself. */
+async function sceneA4Busy(mod) {
+  const rt = hex(16), pinTeam = "t-" + hex(8), ref = hex(16), who = keyPair(true), leadBox = xPair(), deskBox = xPair();
+  R.clock.now += 1;
+  const made = await admin("POST", "/relay/v1/teams", createBody(rt, R.clock.now));
+  R.clock.now += 1;
+  const t = R.clock.now;
+  const opened = await admin("POST", "/relay/v1/t/" + rt + "/door", { refs: [ref], t, sig: signHex(LEAD, core.doorBytes(rt, t, [ref])) });
+  const st = relayStore(rt);
+  for (let i = 0; i < core.DOOR_TRY_SHARE; i++) st.put("chu:" + hex(16), { at: R.clock.now, inv: null, door: true });
+  const pinOf = () => ({ teamId: pinTeam, rt, lead: { keyId: LEAD.keyId, public: LEAD.pub } });
+  const door = { door: certA4(who.pub, hex(16), R.clock.now), box: leadBox.pub, inv: "" }, fulls = [], ends = [];
+  const tD = transport("a4busy-desk"), mirror = path.join(LAB, "a4busy-desk-" + rt);
+  let knocks = 0, rated = 0;
+  const plain = tD.request;
+  tD.request = async (method, url, headers, body) => {
+    const knock = method === "POST" && /\/session$/.test(String(url)) && body && /"door":\{/.test(Buffer.from(body).toString("utf8"));
+    if (knock) knocks++;
+    const res = await plain(method, url, headers, body);
+    if (knock && res && res.status === 429 && /"rate"/.test(Buffer.from(res.bytes || []).toString("utf8"))) rated++;
+    return res;
+  };
+  const desk = mod.createChannel({ rt, url: URLV1, mirror, stateFile: mirror + ".json", pin: pinOf,
+    me: () => ({ keyId: who.keyId, public: who.pub, privateKey: who.privateKey, place: "desk:" + who.keyId, box: deskBox.pub }),
+    agree: peer => xAgree(deskBox, peer), keyFor: () => null, sealEpoch: () => null, invite: () => door, seat: () => door.door,
+    onDoor: id => { door.inv = id; }, onDoorFull: v => fulls.push(v), onInviteEnd: kind => ends.push(kind),
+    request: tD.request, connect: tD.connect, pollMs: 1e9, watch: false, say: () => {} });
+  desk.start();
+  desk.kick();
+  await desk.idle();
+  const firstKnocks = knocks;
+  /* a full door's retry would have knocked again by now (RETRY_MIN_MS, then twice that) */
+  const again = await until(() => knocks > firstKnocks, 7000);
+  await desk.idle();
+  try { await desk.stop(); } catch { /* already stopped */ }
+  const ok = made.status === 200 && opened.status === 200 && firstKnocks >= 1 && rated >= 1 && fulls.length === 0 && !again && !door.inv;
+  return { made: made.status, opened: opened.status, knocks, rated, fulls, retried: again, ends, ok };
 }
 /* A door request turned away (board 980, the door-finding's words): a desk knocking at a door shut to its licence is told "turned"
    once a renewed certificate is refused there too, in the same round, and so is one whose request the lead dropped, at its next round;
@@ -12879,6 +12918,15 @@ if (partOn("pA4")) {
     else {
       const p = await liftChannel("plant:door-full-retry", async mod => !(await sceneA4Full(mod)).ok);
       check(full.ok && p.turned && p.back, "a4fv lifting plant:door-full-retry, a desk at a full door does not ask again by itself, and a4fu goes red: "
+        + p.detail.split("\n")[0] + ", sha " + (p.back ? "restored" : "differs"));
+    }
+    const busy = await sceneA4Busy(C);
+    check(busy.ok, "a4fr a desk refused rate at the door, its certificate one the door does not take while the team's refused hellos hold"
+      + " their share, is not told the door is full and does not knock again by itself: " + JSON.stringify(busy));
+    if (PLANTS_OFF) skip("a4fs lifting plant:door-full-own, a desk refused rate is told the door is full and knocks again, and a4fr goes red");
+    else {
+      const p = await liftChannel("plant:door-full-own", async mod => !(await sceneA4Busy(mod)).ok);
+      check(busy.ok && p.turned && p.back, "a4fs lifting plant:door-full-own, a desk refused rate is told the door is full and knocks again, and a4fr goes red: "
         + p.detail.split("\n")[0] + ", sha " + (p.back ? "restored" : "differs"));
     }
     const h = await sceneA4Turned(C);
