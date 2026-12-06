@@ -4868,7 +4868,8 @@ try {
     if (!document.body) document.body = { classList: { contains: () => false, toggle: noop, add: noop, remove: noop }, appendChild: el => el };
     let bad = "", good = "";
     try { bad = await settingsAt(Dbad, "en"); good = await settingsAt(Dgood, "en"); } finally { document.body = bodyR8; }
-    const LEAD_WORDS = "The team leader's key set in Group Policy is not written as 64 lowercase hexadecimal characters, so this desk does not trust it.";
+    const LEAD_WORDS = (() => { const t = shellText(ROOT), at = t.indexOf("const POLICY_WORDS = {"), b = t.slice(at, t.indexOf("\n};", at));
+      return JSON.parse(b.split("\n").filter(l => l.startsWith("    lead: \""))[0].slice(10, -1)); })(); /* the shell's English, read from POLICY_WORDS */
     const BESIDE_WORDS = "The other value set beside it is not used either: the two are taken together or not at all.";
     const row = (bad.match(/<div class="set-row" data-row="teampolicy">[\s\S]*?<\/div><\/div>/) || [""])[0];
     const f = { row: row.indexOf("<small>" + escPage(LEAD_WORDS) + "</small>") >= 0 && row.indexOf(escPage(BESIDE_WORDS)) < 0,

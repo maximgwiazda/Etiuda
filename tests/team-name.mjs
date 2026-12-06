@@ -325,8 +325,9 @@ try {
   const RELAY_ELSEWHERE = { channel: { kind: "relay", rt: relayChannelOf(TEAM).rt, url: "https://relay.example.org/relay/v1" } };
   const away = await deskScene(null, [[1, "Sales desk"], [2, "Sales desk", null, RELAY_ELSEWHERE]]);
   const awayNone = await deskScene(null, [[1, undefined], [2, undefined, null, RELAY_ELSEWHERE]]);
-  const awaySaid = s => s.said.filter(l => /names a relay this Etiuda does not use/.test(l));
-  check(awaySaid(away).some(l => l.indexOf("The team file of Sales desk names") >= 0) && awaySaid(awayNone).some(l => l.indexOf("The team file of Ada's team names") >= 0),
+  const ELSEWHERE_EN = (() => { const l = shellText(ROOT).split("\n").find(x => x.startsWith("        relayElsewhere: \"")); return l ? JSON.parse(l.slice(24, -1)) : ""; })(), ELSEWHERE_TAIL = ELSEWHERE_EN.split("{TEAM}")[1] || "(relayElsewhere unread)";
+  const awaySaid = s => s.said.filter(l => l.indexOf(ELSEWHERE_TAIL) >= 0);
+  check(awaySaid(away).some(l => l.indexOf(ELSEWHERE_EN.split("{TEAM}").join("Sales desk")) >= 0) && awaySaid(awayNone).some(l => l.indexOf(ELSEWHERE_EN.split("{TEAM}").join("Ada's team")) >= 0),
     "tn15 the shell says a relay this desk does not use under the team's name, and under \"{LEAD}'s team\" where it has none: " + JSON.stringify([awaySaid(away)[0], awaySaid(awayNone)[0]]));
 
   /* tn16 and tn17: the row's note for a relay elsewhere, and the join card once the roster leaves the desk off. MOVED: tn16 also held the row's note for a shared folder, "{TEAM} worked through a shared folder, which Etiuda no longer follows", gone with the folder-held team. */

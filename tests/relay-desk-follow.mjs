@@ -605,7 +605,9 @@ async function main() {
      team file to the built-in relay and never to another host on a customer's start; a harness start still follows a leg's
      stand-in (ks1 to ks16). */
   const ELSEWHERE = "https://elsewhere.example/relay/v1", ELSEWHERE_HOST = "elsewhere.example", STAND_IN = "https://stand-in.test/relay/v1";
-  const SAID_ELSEWHERE = "names a relay this Etiuda does not use";
+  /* The shell's English for a relay elsewhere, read from its words; what follows {TEAM} marks the line. */
+  const ELSEWHERE_EN = (() => { const l = shellText(ROOT).split("\n").find(x => x.startsWith("        relayElsewhere: \"")); return l ? JSON.parse(l.slice(24, -1)) : ""; })();
+  const SAID_ELSEWHERE = ELSEWHERE_EN.split("{TEAM}")[1] || "(relayElsewhere unread)";
   /* The known-address scenes start a desk already on the team over the relay (movedPlan's relayStart), its team file in the relay's mirror. */
   const knownPlan = (kind, extra, customer) => Object.assign(movedPlan(kind, Object.assign({ relayStart: true }, extra)), customer ? { customer: true, recordNet: true } : { recordNet: true });
   /* Not followed: the file's channel is not heeded, so the desk's own channel stays where its invitation put it (the built-in relay, started or
@@ -613,7 +615,7 @@ async function main() {
      would have followed to the relay: no channel opened at all. */
   const heldBack = r => r.openedDir !== "" && !r.channelUrl.includes(ELSEWHERE_HOST)
     && !r.fetched.some(u => u.includes(ELSEWHERE_HOST)) && !r.said.some(l => l.includes(ELSEWHERE_HOST))
-    && r.said.filter(l => l.includes(SAID_ELSEWHERE)).length === 1 && r.said.some(l => l.includes("The team file of Lamp lead's team " + SAID_ELSEWHERE));
+    && r.said.filter(l => l.includes(SAID_ELSEWHERE)).length === 1 && r.said.some(l => l.includes(ELSEWHERE_EN.split("{TEAM}").join("Lamp lead's team")));
   const heldBrief = (r, p) => JSON.stringify({ created: r.channelCreated, url: r.channelUrl, folderKept: r.openedDir === p.mirrorFolder,
     fetchedThere: r.fetched.filter(u => u.includes(ELSEWHERE_HOST)).length, saidHost: r.said.some(l => l.includes(ELSEWHERE_HOST)),
     saidWhy: r.said.filter(l => l.includes(SAID_ELSEWHERE)).length });

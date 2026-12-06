@@ -382,17 +382,17 @@ function ecFromArgv(argv) {
    base64url, handed to inviteRead as etiuda-join: and the same text. A page
    address, a link wrapped twice and anything longer than 8192 characters are said and dropped,
    and a refusal reads nothing from disk. Nothing joins: the confirm is still the person's yes. */
-const LINK_FORM = "Etiuda cannot read this link, so nothing was opened or sent. The team leader can send a new link, or an invitation to this account's email address.";
-const LINK_FORM_PL = "Etiuda nie potrafi odczytać tego odnośnika, więc niczego nie otwarto ani nie wysłano. Lider zespołu może wysłać nowy odnośnik albo zaproszenie na adres e-mail tego konta.";
-const LINK_NO_TEAM = "This invitation names no team this desk can join, so nothing was sent. Ask your team leader for a new one.";
-const LINK_NO_TEAM_PL = "To zaproszenie nie wskazuje zespołu, do którego to stanowisko mogłoby dołączyć, więc niczego nie wysłano. Nowe wystawi lider zespołu.";
-const LINK_STAYS = "The organisation's IT sets this desk's team, so this desk stays on it. The invitation was not used, and nothing changed.";
-const LINK_STAYS_PL = "Zespół tego stanowiska ustawia dział IT organizacji, więc stanowisko w nim zostaje. Zaproszenia nie użyto i nic się nie zmieniło.";
-const LINK_LONG = "This invitation is longer than Etiuda opens, so it was not opened. Ask your team leader for a new one.";
-const LINK_LONG_PL = "To zaproszenie jest dłuższe, niż Etiuda może otworzyć, więc go nie otwarto. Nowe wystawi lider zespołu.";
+const LINK_FORM = "Etiuda cannot read this link. Ask the team leader for a new link, or an invitation to this account's email address.";
+const LINK_FORM_PL = "Etiuda nie może odczytać tego linku. Należy poprosić lidera zespołu o nowy link albo zaproszenie na adres e-mail tego konta.";
+const LINK_NO_TEAM = "This invitation names no team this desk can join. Ask the team leader for a new one.";
+const LINK_NO_TEAM_PL = "To zaproszenie nie wskazuje zespołu, do którego to stanowisko może dołączyć. Należy poprosić lidera zespołu o nowe.";
+const LINK_STAYS = "The organisation's IT department sets this desk's team. The invitation was not used.";
+const LINK_STAYS_PL = "Zespół tego stanowiska ustawia dział IT organizacji. Zaproszenia nie użyto.";
+const LINK_LONG = "This invitation is too long to open. Ask the team leader for a new one.";
+const LINK_LONG_PL = "To zaproszenie jest zbyt długie, aby je otworzyć. Należy poprosić lidera zespołu o nowe.";
 /* The copywriter's words; the relay's lead-other refusal is said in them too (joinLeadOther). */
-const LINK_KEY = "This invitation link does not match its team leader: it may be damaged or altered, or the team may have a new team leader since it was sent. Nothing was used or sent. A new link from the team leader, or an invitation to this account's email address, works.";
-const LINK_KEY_PL = "Ten link z zaproszeniem nie zgadza się z liderem zespołu: mógł zostać uszkodzony albo zmieniony, albo zespół ma już innego lidera zespołu niż w chwili wysłania. Niczego nie użyto ani nie wysłano. Zadziała nowy link od lidera zespołu albo zaproszenie na adres e-mail tego konta.";
+const LINK_KEY = "This invitation link does not match its team leader. It may be damaged, or the team may have a new team leader. Ask the team leader for a new link, or an invitation to this account's email address.";
+const LINK_KEY_PL = "Ten link z zaproszeniem nie zgadza się z liderem zespołu. Mógł zostać uszkodzony albo zespół ma nowego lidera zespołu. Należy poprosić lidera zespołu o nowy link albo zaproszenie na adres e-mail tego konta.";
 function linkRefusal(en, pl) { return { refused: en, saidEn: en, saidPl: pl }; }
 function linkLooks(s) {
   const head = s.slice(0, 12).toLowerCase();
@@ -4367,11 +4367,11 @@ const POLICY_KEY = "HKLM\\SOFTWARE\\Policies\\Etiuda";
 const POLICY_LEAD_RE = /^[0-9a-f]{64}$/;
 const POLICY_WORDS = {
   en: {
-    lead: "The team leader's key set in Group Policy is not written as 64 lowercase hexadecimal characters, so this desk does not trust it.",
+    lead: "The team leader's key in Group Policy is not 64 lowercase hexadecimal characters. This desk does not use it.",
     unread: "The organisation's settings could not be read just now. Etiuda will try again.",
   },
   pl: {
-    lead: "Klucz lidera zespołu ustawiony w zasadach grupy nie ma postaci 64 małych znaków szesnastkowych, więc stanowisko go nie przyjmuje.",
+    lead: "Klucz lidera zespołu w zasadach grupy nie składa się z 64 małych znaków szesnastkowych. Stanowisko go nie używa.",
     unread: "Nie udało się teraz odczytać ustawień organizacji. Etiuda spróbuje ponownie.",
   },
 };
@@ -13534,7 +13534,7 @@ const SHELL_WORDS = {
   en: { lang: "en", undo: "Undo", cut: "Cut", copy: "Copy", paste: "Paste", selectAll: "Select all",
         addWord: "Add to dictionary", gone: "Etiuda stopped unexpectedly.", hung: "Etiuda is not responding.",
         restart: "Restart", close: "Close Etiuda", wait: "Wait",
-        relayElsewhere: "The team file of {TEAM} names a relay this Etiuda does not use, so this desk does not follow it: it keeps its team, its catalog and its connection as they were, and sends nothing there. Unless the team moves back, a new invitation from the team leader is needed.",
+        relayElsewhere: "{TEAM} uses a service this Etiuda does not support, so this desk no longer receives its updates. Ask the team leader for a new invitation.",
         teamOfLead: "{LEAD}'s team", teamUnnamed: "Team",
         trayOpen: "Open Etiuda",
         trayReplies: "Quick replies",
@@ -13556,7 +13556,7 @@ const SHELL_WORDS = {
   pl: { lang: "pl", undo: "Cofnij", cut: "Wytnij", copy: "Kopiuj", paste: "Wklej", selectAll: "Zaznacz wszystko",
         addWord: "Dodaj do słownika", gone: "Etiuda niespodziewanie się zatrzymała.",
         hung: "Etiuda nie odpowiada.", restart: "Uruchom ponownie", close: "Zamknij Etiudę", wait: "Czekaj",
-        relayElsewhere: "{TEAM} wskazuje w swoim pliku przekaźnik, z którego ta Etiuda nie korzysta, więc to stanowisko za nim nie podąża: zachowuje zespół, katalog i połączenie bez zmian i niczego tam nie wysyła. Jeśli zespół nie wróci na poprzedni przekaźnik, potrzebne jest nowe zaproszenie od lidera zespołu.",
+        relayElsewhere: "Zespół {TEAM} korzysta z usługi, której ta Etiuda nie obsługuje, więc stanowisko nie otrzymuje już jego aktualizacji. Należy poprosić lidera zespołu o nowe zaproszenie.",
         teamOfLead: "Zespół osoby {LEAD}", teamUnnamed: "Zespół",
         trayOpen: "Otwórz Etiudę",
         trayReplies: "Szybkie odpowiedzi",
