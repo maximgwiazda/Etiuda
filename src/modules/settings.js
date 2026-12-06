@@ -70,11 +70,11 @@ function hotkeyFromEvent(e){
 }
 function hotkeyWhy(why,accel){
   const k=hotkeyLabel(accel);
-  const says=why==="taken" ? t("{KEYS} already belongs to another program; a different combination will do.")
-    : why==="used" ? t("Browsers and chat tools already answer most combinations like {KEYS}; Ctrl+Shift with Space or a function key stays free.")
-    : why==="altgr" ? t("{KEYS} types accented letters on many keyboards; Ctrl+Shift with Space or a function key stays free.")
-    : why==="bare" ? t("{KEYS} alone would stop that key typing; with Ctrl or Alt it will do.")
-    : why==="system" ? t("Windows keeps {KEYS} for itself; Ctrl+Shift with Space or a function key stays free.")
+  const says=why==="taken" ? t("{KEYS} is used by another program. Choose another combination.")
+    : why==="used" ? t("Browsers and chat tools use most combinations like {KEYS}. Ctrl+Shift with Space or a function key is free.")
+    : why==="altgr" ? t("{KEYS} types accented letters on many keyboards. Ctrl+Shift with Space or a function key is free.")
+    : why==="bare" ? t("{KEYS} alone is needed for typing. Add Ctrl or Alt.")
+    : why==="system" ? t("Windows reserves {KEYS}. Ctrl+Shift with Space or a function key is free.")
     : t("Etiuda takes a letter, a digit, Space or a function key, with Ctrl, Alt or Shift.");
   return says.split("{KEYS}").join(k);
 }
@@ -95,12 +95,12 @@ function hotkeyRowHtml(){
   return '<div class="sc-list"><div class="sc-row" id="setHotkeyRow"><div class="sc-label">'
     +esc(t("Quick replies"))
     +'<small id="setHotkeyNote">'+esc(st.taken
-      ? t("Another program uses this combination just now; a different one will do.")
+      ? t("Another program uses this combination. Choose another.")
       : t("Works from any program; Enter copies a reply and pastes it into the window you were in, wherever Windows allows."))+'</small>'
     +'<small id="setSuggestNote">'+esc(suggestNoteText())+'</small>'
     +'<small id="setSuggestCounts">'+esc(suggestCountLine())+'</small>'
     +'</div><div class="sc-binds"><button type="button" class="sc-bind sc-long'+(st.accel?"":" sc-empty")+'" id="setHotkey"'
-    +' style="flex-basis:100%" title="'+esc(t("Click, then press the new key combo"))+'">'
+    +' style="flex-basis:100%" title="'+esc(t("Click, then press the new combination"))+'">'
     +esc(hotkeyLabel(st.accel))+'</button></div></div></div>';
 }
 /* `now` is a combination just held, which the desk may not have finished storing yet. */
@@ -113,7 +113,7 @@ function syncHotkeyRow(box,now){
   b.classList.toggle("sc-empty",!hkListening && !st.accel);
   b.textContent=hkListening ? t("Press keys…") : hotkeyLabel(st.accel);
   if(note) note.textContent=st.taken
-    ? t("Another program uses this combination just now; a different one will do.")
+    ? t("Another program uses this combination. Choose another.")
     : t("Works from any program; Enter copies a reply and pastes it into the window you were in, wherever Windows allows.");
   const help=box.querySelector("#setSuggestNote"), counts=box.querySelector("#setSuggestCounts");
   if(help) help.textContent=suggestNoteText();
@@ -171,13 +171,13 @@ function headAgeWords(at){
   return fileStamp(at);
 }
 function teamHeadNote(h){
-  const said=t("Newest edition {E}, published {WHEN}. The team's news: {AGE}.")
+  const said=t("Newest revision {E}, published {WHEN}. Team message: {AGE}.")
     .split("{E}").join(h.edition).split("{WHEN}").join(h.published).split("{AGE}").join(headAgeWords(h.t));
   let others=(h.editions||[]).filter(e=>e.catalog!==h.catalog);
   others=others.filter(e=>e.newer); /* plant:head-newer */
   if(!others.length) return said;
   /* The copywriter's words: one other in a sentence of its own, more after a colon, so Polish needs no plural forms. */
-  return said+" "+(others.length===1?t("Another catalog of the team has a newer edition."):t("Other catalogs of the team with a newer edition: {N}.").split("{N}").join(String(others.length)));
+  return said+" "+(others.length===1?t("Another catalog of the team has a newer revision."):t("Other catalogs of the team with a newer revision: {N}.").split("{N}").join(String(others.length)));
 }
 /* A team as Settings shows it: the lead's name and Leave this team.
    Machine policy would undo a leave, so the button is not offered where it names the lead. `bar` says the way
@@ -195,12 +195,12 @@ function teamRowHtml(l,status,bar){
     l.otherLead?teamOtherLeadNote() /* plant:other-lead-words */
     :l.policy?t("The organisation's IT sets this desk's team."):bar?t("After leaving a team, this desk can join it again with a new invitation from its team leader."):""];
   if(l.head) notes.push(teamHeadNote(l.head)); /* plant:head-show */
-  if(l.awaitsEdition) notes.push(t("Nothing is published for this team yet. The team leader's first edition arrives here by itself."));
+  if(l.awaitsEdition) notes.push(t("No revision is published for this team yet. The first opens here automatically."));
   if(l.lapse) notes.push(lapseNote(l.lapse)); /* plant:lapse-row */
   notes.push(...keptApartNotes(l)); /* plant:kept-apart-shown */
   /* The shell's push socket is down on this network while its asks are answered. */
   if(l.asking) notes.push({text:t("On this network the team's updates arrive about once a minute, not live."),
-    tip:t("This network does not let the live connection to the relay through, so Etiuda asks the relay about once a minute instead.")});
+    tip:t("This network blocks the live connection. Etiuda checks for updates about once a minute instead.")});
   if(l.relayElsewhere) notes.push(relayElsewhereNote(l)); /* plant:elsewhere-row */
   /* A team with its own name carries its lead beside it, where "{LEAD}'s team" said the lead before. */
   const named=teamNameOf(l);
@@ -279,8 +279,8 @@ function accountManagedHtml(v, inCard){
   if(inCard && !shared) return "";
   const closed=!v.signedIn && !v.offered.length; /* plant:managed-closed-line */
   const line=[held ? t("Your organisation gave this account its seat on this desk. Its IT department decides who uses Etiuda here, and with which account.") : "",
-    closed ? (c ? t("No sign-in is offered on this computer just now. To ask about it: {CONTACT}.").split("{CONTACT}").join(c)
-      : t("No sign-in is offered on this computer just now; the organisation's IT department decides it.")) : "",
+    closed ? (c ? t("Sign-in is not available on this computer. Contact: {CONTACT}.").split("{CONTACT}").join(c)
+      : t("Sign-in is not available on this computer. The organisation's IT department decides this.")) : "",
     shared ? t("A shared computer: another person may sign in here, with an account of your organisation.") : ""].filter(Boolean).join(" ");
   return '<p class="sgn-say" data-signin-managed><b>'+esc(t("Managed by your organisation."))+'</b>'+(line?'<span>'+esc(line)+'</span>':'')+'</p>';
 }
@@ -320,7 +320,7 @@ function accountCardHtml(v, you){
   if(v.busy){
     const prov=SIGNIN_NAMES[v.busy]||"Microsoft";
     h+=signinIdentHtml({initial:"", name:t("Finish signing in in the browser"),
-      sub:t("The browser has opened {PROVIDER}'s sign-in page. Etiuda waits here and carries on by itself when you come back.").split("{PROVIDER}").join(prov)})
+      sub:t("The {PROVIDER} sign-in page is open in the browser. Etiuda completes the sign-in once the account is chosen there.").split("{PROVIDER}").join(prov)})
       +'<span class="sgn-acts">'
       +(v.link ? '<button type="button" class="btn" data-signin-act="again">'+esc(t("Open the browser again"))+'</button>' : '') /* plant:card-waiting-again */
       +'<button type="button" class="btn" data-signin-act="stop">'+esc(t("Cancel"))+'</button></span>'+signinPreviewHtml(v)+signinLinkHtml(v.link);
@@ -334,7 +334,7 @@ function accountCardHtml(v, you){
     : t("Signed out."))+'</p>';
   if(v.offered.length) h+='<div>'+(v.said==="signin-preview" ? "" : signinPreviewHtml(v))+signinProvidersHtml(v.offered, true)
     +(signinCapHolds(v) ? '<p class="sgn-cap">'+esc(t("Microsoft: a work, school or personal account. Google: a Workspace or personal account."))+'</p>' : '') /* plant:card-cap */
-    +'<p class="sgn-cap">'+esc(t("This desk signs in with a Microsoft or Google account to hold its seat, and has the sign-in checked at etiuda.dev. The licence service keeps the account's name and address, and shows them only to the team leaders and administrator of the licence it asks to join."))+'</p></div>'; /* plant:account-privacy-full */
+    +'<p class="sgn-cap">'+esc(t("This desk signs in with a Microsoft or Google account to hold its seat. The sign-in is checked at etiuda.dev. The licence service keeps the account's name and address and shows them only to the team leaders and administrator of the licence it asks to join."))+'</p></div>'; /* plant:account-privacy-full */
   if(choosing && v.signedIn) h+='<span class="sgn-acts"><button type="button" class="btn" data-signin-act="keep">'+esc(t("Cancel"))+'</button></span>';
   return h+'</div>';
 }
@@ -348,7 +348,7 @@ function payDay(at){ return new Date(at).toLocaleDateString(uiLang()==="pl" ? "p
 function buyPaysRow(v){
   const p=v.buy.pays, who=payName(p.provider);
   return p.portal
-    ? row("buy","forward",t("Licence for one person"),t("This account already pays for its licence, so this opens its subscription at {PROVIDER} instead of a second order; seats are added there.").split("{PROVIDER}").join(who), /* words: Claudette, 2026-11-22 */
+    ? row("buy","forward",t("Licence for one person"),t("This account already has a paid licence, so this opens its subscription at {PROVIDER}. Seats are added there.").split("{PROVIDER}").join(who), /* words: Claudette, 2026-11-22 */
       '<button type="button" class="btn" data-e-open="buy">'+esc(t("Add seats…"))+'</button>')
     : row("buy","forward",t("Licence for one person"),t("This account already pays for its licence, and a licence holds one subscription, so no second order is taken."),"");
 }
@@ -367,7 +367,7 @@ function payHeldRow(h){
 function buyRow(v){
   if(buyPays(v)) return buyPaysRow(v);
   return row("buy","forward",t("Licence for one person"),v.signedIn ? t("The order page opens in the browser, and the licence bought there is this account's.")
-    : t("A licence is bought for the account signed in here, so signing in comes first."),
+    : t("A licence is bought for the signed-in account. Sign in first."),
     '<button type="button" class="btn" data-e-open="buy">'+esc(t("Buy"))+'</button>');
 }
 const acctFill=(s,k,v)=>String(s).split(k).join(v);
@@ -378,8 +378,8 @@ function accountGivesTile(v, ds){
   const label=t("Etiuda on this computer");
   const managed=signinManaged(v) || v.licenceManaged;
   if(signinNoSeat(v)) return row("seat","app",label,managed
-    ? t("Signed in, but your organisation's licence has no free place right now. This account comes in by itself as soon as one is free.")
-    : t("Signed in. This account comes in by itself as soon as a place on the licence is free."),"");
+    ? t("Signed in. No seat is free on the organisation's licence. Access begins automatically when one is free.")
+    : t("Signed in. Access begins automatically when a seat on the licence is free."),"");
   if(ds.state==="ended"){ const r=row("seat","app",label,join(deskDoorLines(ds)),""); r.dot=true; return r; } /* plant:account-seat-dot */
   if(ds.state==="working"){ /* plant:account-seat-state */
     if(managed) return row("seat","app",label,t("Your organisation gave this account its licence and decides who uses Etiuda on this computer."),""); /* plant:gives-managed */
@@ -407,11 +407,11 @@ function accountTeamTile(v, p){
   if(p.team) return row("team","people",t("Team"),doorSaid,
     p.team.name ? '<span class="sgn-val">'+(p.team.lead ? t("{TEAM}, led by {LEAD}") : "{TEAM}").split("{TEAM}").map(x=>esc(acctFill(x,"{LEAD}",p.team.lead))).join('<span data-i18n-skip>'+esc(p.teamName)+'</span>')+'</span>' /* plant:account-name-skip */
       : val(p.teamName));
-  if(v.doors.length && v.seat==="held") return row("team","people",t("Team"),doorSaid||t("This licence has a team on the relay. If the team leader has admitted this account before, asking to join admits this computer once the team leader's Studio sees the request; otherwise the team leader can send an invitation."),signinDoorsHtml(v.doors));
+  if(v.doors.length && v.seat==="held") return row("team","people",t("Team"),doorSaid||t("This licence has a team. If the team leader has accepted this account before, a request to join adds this computer as soon as the team leader's Studio receives it. Otherwise the team leader can send an invitation."),signinDoorsHtml(v.doors));
   if(v.joinWait) return row("team","people",t("Team"),signinJoinWaitWords(v).join(" "),"");
-  if(v.deskOnly && v.seat==="held") return row("team","people",t("Team"),doorSaid||t("This computer has its seat, and Etiuda works with its own catalog."),""); /* plant:account-desk-only */
-  return row("team","people",t("Team"),doorSaid||(signinManaged(v) ? t("No team has admitted this account yet. Once a team leader admits it, the catalog arrives by itself.") /* plant:no-team-managed */
-    : t("A team leader can invite this account by its email address. The invitation shows here.")),"");
+  if(v.deskOnly && v.seat==="held") return row("team","people",t("Team"),doorSaid||t("This computer holds a seat. Etiuda works with its own catalog."),""); /* plant:account-desk-only */
+  return row("team","people",t("Team"),doorSaid||(signinManaged(v) ? t("No team has accepted this account yet. The catalog opens automatically once a team leader accepts it.") /* plant:no-team-managed */
+    : t("A team leader can invite this account by its email address. The invitation appears here.")),"");
 }
 function accountGroups(){
   /* NO LINE UNDER THE NAME: the placeholder names the field and the cards show what the name does. */
@@ -428,9 +428,9 @@ function accountGroups(){
     && !v.licenceManaged; /* plant:account-buy-managed */
   /* A managed tenant's account on a computer of its own: nothing to buy, and who holds the licence instead (the copywriter's placeholder words).
      A managed computer draws no Buying at all. */
-  const held=!stranded && v.licenceManaged && !signinManaged(v) ? row("buy","forward",t("Licence for one person"),t("Your organisation holds the Etiuda licence for this account, so there is nothing to buy here."),"") : null;
+  const held=!stranded && v.licenceManaged && !signinManaged(v) ? row("buy","forward",t("Licence for one person"),t("The organisation holds the Etiuda licence for this account."),"") : null;
   const cause=v.cause==="own-licence" ? t("Your organisation's licence follows the roles its IT department assigns, and this account has none, so it keeps its seat on the licence bought before.")
-    : v.cause==="assigned" ? t("Your organisation has given this account a role, so it uses the organisation's licence; its seat on the licence bought before is not used meanwhile.") : "";
+    : v.cause==="assigned" ? t("The organisation has given this account a role, so it uses the organisation's licence. The licence bought before is not used meanwhile.") : "";
   if(!stranded && v.signedIn && !signinChoosingNow()){ /* plant:account-stranded-rows */
     const p=signinParts(v), val=x=>'<span class="sgn-val">'+esc(x)+'</span>';
     const ds=deskDoorState(v);
@@ -446,7 +446,7 @@ function accountGroups(){
     else if(held) buying.push(held);
     const payHeld=v.buy && v.buy.held ? payHeldRow(v.buy.held) : null;
     if(payHeld) buying.push(payHeld);
-    checked=row("checked","clock",t("Last checked"),v.reached ? "" : t("The sign-in service cannot be reached just now. Etiuda keeps working with the catalog it has."),
+    checked=row("checked","clock",t("Last checked"),v.reached ? "" : t("Cannot reach the sign-in service."),
       (v.at ? val(signinWhen(v.at)) : "")+'<button type="button" class="btn" data-signin-act="check">'+esc(signinCheckWords("check", t("Check now")))+'</button>');
   } else if(buy && !v.signedIn) rows.push(buyRow(v));
   else if(held && !v.signedIn) rows.push(held);
@@ -455,7 +455,7 @@ function accountGroups(){
   if(s && s.shown) more.push(syncRow(s, v.signedIn));
   if(checked) more.push(checked);
   /* Sync and Last checked follow the tiles as rows of one card. */
-  const statusHead=t("What this account gives"); /* plant:account-status */
+  const statusHead=t("This account's licence"); /* plant:account-status */
   if(status.length) groups.push({head:statusHead, rows:status, cls:"sx-tri", more:more});
   else if(more.length) groups.push({rows:more});
   if(buying.length) groups.push({head:t("Buying"), rows:buying});
@@ -592,8 +592,8 @@ function generalGroups(){
 function sizeRow(){
   const st=eSizeState();
   if(!st) return null;
-  return row("size","expand",t("Size"),t("The size of everything in Etiuda. Ctrl with the mouse wheel, or Ctrl with + and -, changes it anywhere; Ctrl with 0 puts it back."),
-    seg("size",st.steps.map(p=>({v:String(p),t:p+"%",cls:p===100?"sz-def":"",tip:p===100?t("As Etiuda ships; Ctrl+0"):""})),String(st.percent)));
+  return row("size","expand",t("Size"),t("The size of everything in Etiuda."),
+    seg("size",st.steps.map(p=>({v:String(p),t:p+"%",cls:p===100?"sz-def":"",tip:p===100?t("Default (Ctrl+0)"):""})),String(st.percent)));
 }
 function appearanceGroups(){
   return [{rows:[
@@ -606,14 +606,14 @@ function appearanceGroups(){
     row("glass","expand",t("Blur effects"),
       t("Blurred panel backgrounds and the blur behind dialogs. Turn off if text reads less clearly, or the machine struggles."),
       onoff("glass", !document.body.classList.contains("glass-off"),
-        t("Panels and the dialog backdrop stay blurred"),
-        t("Panels go flat and opaque, and a dialog only darkens what is behind it"))),
+        t("Panels and the dialog backdrop are blurred"),
+        t("Panels are flat and opaque, and a dialog only darkens what is behind it"))),
     /* Reads as what it GIVES; the stored key still reads as what it takes away, so an existing choice survives. */
     row("motion","refresh",t("Animations"),
       t("Transitions, slides, and the cards re-sorting themselves. Switches itself off when your system asks for reduced motion."),
       onoff("motion", lsGet("eMotionOff")!=="1",
         t("All animations"),
-        t("No animations; every change appears at once")))
+        t("Every change appears at once, without animation")))
   ].filter(Boolean)}];
 }
 function layoutGroups(){
@@ -634,19 +634,19 @@ function layoutGroups(){
       row("raillock","intents",t("Lock the intent panel"),
         t("Keep it docked even when the window is narrow, instead of letting it hide itself."),
         onoff("raillock", railLocked(),
-          t("The panel stays docked at any window width"),
+          t("The panel is docked at any window width"),
           t("The panel hides itself when the window gets narrow"))),
       row("pillslock","categories",t("Lock the category bar"),
         t("Keep every category row visible, instead of collapsing to two lines."),
         onoff("pillslock", pillsLocked(),
-          t("Every category row stays visible"),
+          t("Every category row is visible"),
           t("The bar keeps two rows, and Ctrl shows the others")))
     ]},
     {head:t("Cards"), rows:[
       row("notehover","note",t("Notes on hover"),
         t("Open a card's internal note when the pointer rests on the card."),
         onoff("notehover", document.body.classList.contains("note-hover"),
-          t("The note opens by itself, and the card shows no i"),
+          t("The note opens automatically, and the card shows no i"),
           t("The i on the card opens the note"))),
       row("deck","cards",t("Stack a card's replies"),
         t("A card holding several replies shows the first, with the others behind it until the pointer rests on the card or the arrow keys reach it."),
@@ -661,7 +661,7 @@ function keysGroups(){
   return [
     hk ? {head:t("From any program"), rows:[{key:"hotkey", html:hk}]} : null,
     {rows:[{key:"shortcuts", html:'<div class="sc-list sc-groups" id="scListInline"></div>'}]},
-    {after:'<div class="sx-note"><span>'+esc(t("A shortcut can be changed to an F key or a combination with Ctrl or Alt, since keys needed for typing stay with typing; the keys Etiuda itself needs are shown as fixed."))+'</span></div>', rows:[]}
+    {after:'<div class="sx-note"><span>'+esc(t("A shortcut can be an F key or a combination with Ctrl or Alt. Keys used for typing cannot be shortcuts, and the keys Etiuda needs are marked as fixed."))+'</span></div>', rows:[]}
   ].filter(Boolean);
 }
 /* Whether this desk is on a team now: a lead row that is not removed. What only works on a team is drawn greyed without one. */
@@ -739,7 +739,7 @@ function aiCardHtml(st){
       +part(t("Size"), t("{SIZE}, inside the installer").split("{SIZE}").join(Math.round(f.bytes/1e6)+" MB"))
       +part(t("Languages"), t("{N}+ languages, English and Polish among them").split("{N}").join(parseInt(f.languages, 10)||""))
       +part(t("Licence"), String(f.licence||""))
-      +part(t("Does"), t("Ranks by meaning; writes no text."));
+      +part(t("Does"), t("Ranks by meaning. Writes no text."));
   }
   return '<div class="ai-model" data-row="aimodel"><span class="ai-mark">'+sxIcon("ai")+'</span><div class="ai-name">'+esc(name)+'<small>'+esc(small)+'</small></div>'
     +'<span class="ai-state'+(aiSwitchedOff(st)?' off':'')+'">'+esc(state)+'</span>'+(by?'<div class="ai-by">'+esc(by)+'</div>':'')+'</div>'
@@ -757,8 +757,8 @@ function aiGroups(){
       aiWords(st,t("Reads the selected message on this computer and suggests the intents it is closest to. Off, suggestions come from matching words."),
         t("Sends the selected message, with up to 12 short pieces of the cards being ranked, to the organisation's model at {HOST} and suggests the intents it is closest to. Off, suggestions come from matching words.")),
       onoff("aisuggest", eAiOn(),
-        aiWords(st,t("The model ranks the suggestions; nothing leaves this computer"),t("The organisation's model ranks the suggestions; the selected message and up to 12 short pieces of the cards are sent to {HOST}.")),
-        t("Suggestions come from matching words, and the model stays unloaded"))),
+        aiWords(st,t("The model ranks the suggestions on this computer"),t("The organisation's model ranks the suggestions. The selected message and up to 12 short pieces of the cards are sent to {HOST}.")),
+        t("Suggestions come from matching words, without the model"))),
     row("aisearch","ai",t("Search by meaning"),
       aiWords(st,t("From the third letter typed, the main search adds the cards and intents closest in meaning after those that match the words, ranked by the model on this computer. Off, it matches words only."),
         t("From the third letter typed, the main search adds the cards and intents closest in meaning after those that match the words, ranked by the organisation's model at {HOST}, to which the search text is sent with up to 12 short pieces of the cards being ranked. Off, it matches words only.")),
@@ -769,28 +769,28 @@ function aiGroups(){
     /* The person's own switch for rewording: a row only where the organisation's model is in force, since it would turn nothing on or off
        elsewhere; its sentence names the address a reword goes to, the shell's one reading of it. */
     row("aireword","ai",t("Rewording"),
-      t("Reword on cards and Your own words? in Quick replies send the card's words or the selected words to the organisation's model at {ADDRESS}, only when pressed. Turned off, both are gone and nothing is sent; the choice is yours, on this computer.").split("{ADDRESS}").join(rw.at),
+      t("Reword on cards and Your own words? in Quick replies send the card's words or the selected words to the organisation's model at {ADDRESS}, only when pressed. Turned off, both buttons are hidden and nothing is sent.").split("{ADDRESS}").join(rw.at),
       onoff("aireword", rw.on))
   ] : [])}]);
 }
 function aiSearchOnLine(st){
-  return aiWords(st, t("The model ranks the search beside word matches; nothing leaves this computer"),
-    t("The organisation's model ranks the search beside word matches; the search text and up to 12 short pieces of the cards are sent to {HOST}."));
+  return aiWords(st, t("The model ranks the search beside word matches, on this computer"),
+    t("The organisation's model ranks the search beside word matches. The search text and up to 12 short pieces of the cards are sent to {HOST}."));
 }
 /* THE MODEL THAT RANKS SEARCH AND SUGGESTIONS, where the host can say: built-in, or the organisation's own service, whose
    fields open under the row. What machine policy set is shown as set and takes no change. The key is never drawn back. */
 function orgModelSentLine(st){
-  return (rewordSent() ? t("The search text, the selected message the suggestions are made from and up to 12 short pieces of the cards being ranked are sent to {HOST}, and nowhere else; so, at your press, are the words or the card you ask it to reword.") : t("The search text, the selected message the suggestions are made from and up to 12 short pieces of the cards being ranked are sent to {HOST}, and nowhere else.")).split("{HOST}").join(String(st.host||""));
+  return (rewordSent() ? t("The search text, the selected message the suggestions come from, and up to 12 short pieces of the cards being ranked are sent to {HOST} and nowhere else. So are the words or card to reword, when pressed.") : t("The search text, the selected message the suggestions are made from and up to 12 short pieces of the cards being ranked are sent to {HOST}, and nowhere else.")).split("{HOST}").join(String(st.host||""));
 }
 function orgModelRows(){
   const st=orgModel();
   if(!st) return [];
   const m=st.managed||{}, org=st.choice==="organisation", set=t("Set by the organisation");
   const lines=[];
-  if(!org) lines.push(t("The built-in model sends nothing anywhere."));
+  if(!org) lines.push(t("The built-in model works on this computer only."));
   else if(orgRanks(st)) lines.push(orgModelSentLine(st));
-  else if(!st.keyNoService) lines.push(t("Until the service, its address, the model and the key are all filled in, the built-in model ranks and nothing is sent."));
-  if(st.keyNoService) lines.push(t("Your organisation has set a key for an AI service without naming the service, so nothing is sent. Its IT department can name it."));
+  else if(!st.keyNoService) lines.push(t("Until the service, its address, the model and the key are filled in, the built-in model ranks on this computer."));
+  if(st.keyNoService) lines.push(t("The organisation has set an AI service key without naming the service, so it cannot be used. Its IT department can name it."));
   if(m.choice) lines.push(set, t("Whoever manages Etiuda for the organisation can change this."));
   (st.ignored||[]).forEach(n=>lines.push(t("Group Policy names an AI service setting Etiuda cannot use, so it is ignored: {NAME}").split("{NAME}").join(String(n))));
   const choice=seg("orgmodel",[{v:"builtin",t:t("Built-in, on this computer")},{v:"organisation",t:t("The organisation's")}], org?"organisation":"builtin", !!m.choice);
@@ -818,7 +818,7 @@ function orgModelFieldsHtml(st, set){
     +tip(m.model, t("The model's name exactly as the service lists it."))+'>');
   h+=field("omKey",t("Key"),'<input type="password" id="omKey" autocomplete="off" spellcheck="false" value=""'
     +tip(m.key, t("Kept on this computer, sealed by the system for this account, and never written to a log."))
-    +(m.key ? ' placeholder="'+esc(set)+'"' : st.keyKept ? ' placeholder="'+esc(t("A key is kept. Typing a new one replaces it."))+'"' : "")+'>');
+    +(m.key ? ' placeholder="'+esc(set)+'"' : st.keyKept ? ' placeholder="'+esc(t("A key is saved. A new one replaces it."))+'"' : "")+'>');
   h+='<div class="om-test"><button type="button" class="btn" id="omTest" title="'+esc(t("Asks the model for a one-word answer. Nothing from the catalog or a conversation is sent."))+'">'
     +esc(t("Test the connection"))+'</button><span id="omTestLine" role="status"></span></div></div>';
   return h;
@@ -827,12 +827,12 @@ function orgModelFieldsHtml(st, set){
 function orgModelWhy(why, fields){
   const f=fields||{};
   return why==="managed" ? t("The AI service is set by the organisation's Group Policy, so this setting cannot be changed here.")
-    : why==="provider" ? t("The AI service named in the settings is not one Etiuda knows, so nothing was sent: {NAME}").split("{NAME}").join(String(f.provider||""))
-    : why==="endpoint" ? t("The AI service's address must be a full https address with no user name, query or fragment, so nothing was sent: {URL}").split("{URL}").join(String(f.endpoint||""))
-    : why==="unsealed" ? t("This computer cannot keep the AI service's key for this account: no keyring is open to seal it, so the key was not kept.")
+    : why==="provider" ? t("Not sent. Etiuda does not know the AI service named in the settings: {NAME}").split("{NAME}").join(String(f.provider||""))
+    : why==="endpoint" ? t("Not sent. The AI service's address must be a full https address with no user name, query or fragment: {URL}").split("{URL}").join(String(f.endpoint||""))
+    : why==="unsealed" ? t("The key was not saved. This computer has no open keyring to store it for this account.")
     : why==="model" ? t("That model name could not be kept, so the one before stands.")
-    : why==="key" ? t("That key could not be kept, so the one before stands.")
-    : t("The setting could not be saved just now.");
+    : why==="key" ? t("The new key could not be saved. The previous key is still in use.")
+    : t("The setting could not be saved.");
 }
 /* What the connection test came back with, in words: what is missing before anything was sent, or what the service said. */
 function orgTestLine(r){
@@ -844,13 +844,13 @@ function orgTestLine(r){
   if(r && r.ok) return at(t("Connected: {HOST} answered, model {MODEL}."));
   return why==="provider" ? t("No AI service is set up yet. One is chosen from the Menu, under Settings, then AI.")
     : why==="endpoint" ? t("Needed for this service: the full https address the organisation gives for it.")
-    : why==="model" ? t("No model is named for the AI service, so nothing was sent. The model is named from the Menu, under Settings, then AI.")
-    : why==="key" ? t("No key is kept for this address, so nothing was sent.")
+    : why==="model" ? t("Not sent. No model is named for the AI service. Name it in Settings, under AI.")
+    : why==="key" ? t("Not sent. No key is saved for this address.")
     : why==="keyNoService" ? t("Not sent: the organisation set a key without naming its service.")
     : why==="waiting" ? t("Not sent: Etiuda could not yet read what the organisation's IT set for this computer.")
-    : why==="keyAway" ? t("The organisation's Group Policy sets the AI service's key, and that key goes only to the address the policy sets or to the service's own, never to an address typed here, so nothing was sent.")
+    : why==="keyAway" ? t("Not sent. The key set in Group Policy is used only with the address the policy sets or the service's own, not an address typed here.")
     : why==="late" ? t("The AI service did not answer in time, so the request was given up.")
-    : why==="busy" ? t("The AI service is busy and asked Etiuda to wait; a later try may go through.")
+    : why==="busy" ? t("The AI service is busy. Try again later.")
     : why==="unreached" ? at(t("{HOST} could not be reached, so the connection is not confirmed."))
     : at(t("{HOST} answered with an error, so the connection is not confirmed."));
 }
@@ -866,7 +866,7 @@ function orgModelSave(fields){
   Promise.resolve().then(()=>h.deskAiSave(fields)).then(r=>{
     if(!r || r.ok!==true) toastRefusal(orgModelWhy(r && r.why, fields));
     /* A key never follows a changed address: the shell forgot the one kept for the old one, so the key is asked for again. */
-    else if(r.keyDropped===true) toast(t("The key kept here was given for the previous service or address, so it was forgotten rather than sent to this one. The key for this one goes in the Key field."));
+    else if(r.keyDropped===true) toast(t("The saved key belonged to the previous service or address and was removed. Enter a key for this one in the Key field."));
     paintSettings();
     syncOrgMark();
     const host=settingsHost(), back=was && host && host.querySelector("#"+was);
@@ -891,7 +891,7 @@ function wireOrgModelRow(box){
 }
 function resetGroups(){
   return [{rows:[
-    row("reset","refresh",t("Reset defaults"),t("Puts every setting back as it ships. Cards and your edits are not touched."),
+    row("reset","refresh",t("Reset defaults"),t("Restores every setting to its default."),
       '<button type="button" class="btn" id="setReset">'+esc(t("Reset defaults"))+'</button>')
   ]}];
 }
@@ -920,7 +920,7 @@ function notificationsGroups(){
 function settingsSections(){
   const teamsG=teamsGroups();
   return [
-    {id:"account", icon:"user", name:t("Account"), lede:t("Who is signed in here, and what that gives."), groups:accountGroups()},
+    {id:"account", icon:"user", name:t("Account"), lede:t("The signed-in account and its licence."), groups:accountGroups()},
     {id:"general", icon:"general", name:t("General"), lede:t("The language, and how Etiuda starts and closes."), groups:generalGroups()},
     {id:"appearance", icon:"appearance", name:t("Appearance"), lede:t("How the app looks and moves."), groups:appearanceGroups()},
     {id:"layout", icon:"layout", name:t("Layout"), lede:t("How the screen is laid out."), groups:layoutGroups()},
@@ -928,7 +928,7 @@ function settingsSections(){
     {id:"notifications", icon:"notifications", name:t("Notifications"), lede:t("What the app tells you, also while its window is closed."), groups:notificationsGroups()},
     {id:"ai", icon:"ai", name:t("AI"), lede:aiLede(), groups:aiGroups()},
     {id:"teams", icon:"teams", name:t("Teams"), lede:t("The team this desk is on, and how its changes reach the team."), groups:teamsG, off:!teamsG.some(g=>g.rows.length) /* plant:team-off-section */},
-    {id:"reset", icon:"data", name:t("Reset defaults"), lede:t("Every setting back as it ships."), groups:resetGroups()},
+    {id:"reset", icon:"data", name:t("Reset defaults"), lede:t("Every setting at its default."), groups:resetGroups()},
     {id:"about", icon:"about", name:t("About"), lede:t("The version, what is new in it, and the licence."), groups:aboutGroups()}
   ].filter(s=>s.off || s.groups.some(g=>g.rows.length));
 }

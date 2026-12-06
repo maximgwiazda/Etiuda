@@ -141,14 +141,14 @@ function fileReadCode(got){
 function fileReadLine(name, code){
   const c=String(code||"");
   const en=c==="EACCES"||c==="EPERM"
-    ? t("This computer may not read {FILE}, so nothing was loaded. A copy saved where it may read, such as Documents, can be picked instead.")
+    ? t("This computer has no permission to read {FILE}. A copy in a readable folder, such as Documents, can be chosen instead.")
     : c==="ENOENT"
-    ? t("{FILE} is no longer where it was, so nothing was loaded. Pick it again from where it is now.")
+    ? t("{FILE} is no longer where it was. Choose it again from its new place.")
     : c==="EBUSY"
-    ? t("Another program holds {FILE} open, so nothing was loaded. Once it is closed there, pick it again.")
+    ? t("{FILE} is open in another program. Close it there, then choose it again.")
     : c==="empty"
     ? t("{FILE} is empty, so nothing was loaded.")
-    : t("{FILE} could not be read from the disk ({CODE}), so nothing was loaded. Try again once the disk answers, or pick a copy from elsewhere.");
+    : t("{FILE} could not be read from the disk ({CODE}). Try again when the disk is available, or choose a copy from elsewhere.");
   const said=(c && c!=="EACCES" && c!=="EPERM" && c!=="ENOENT" && c!=="EBUSY" && c!=="empty")
     ? en.split("{CODE}").join(c) : en.split(" ({CODE})").join("");
   return said.split("{FILE}").join(String(name||""));

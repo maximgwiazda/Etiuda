@@ -338,7 +338,7 @@ function stampNoteHtml(on,base){
   if(!base || on===cardCommits(base)) return "";
   return on
     ? "<b>"+esc(t("Yours, not the catalog's."))+"</b> "+esc(t("The catalog does not stamp this card; your desk and your exports will."))
-    : "<b>"+esc(t("The catalog stamps this card."))+"</b> "+esc(t("You took the stamp off on this desk. Reset puts it back."));
+    : "<b>"+esc(t("The catalog stamps this card."))+"</b> "+esc(t("The stamp is hidden on this desk. Reset shows it again."));
 }
 function wireStampToggle(base){
   const box=modalCard && modalCard.querySelector("#meCommits");

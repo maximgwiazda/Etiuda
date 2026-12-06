@@ -568,7 +568,7 @@ function openResetConfirm(){
     '<h3 id="eResetAskT">'+esc(t("Reset Etiuda?"))+'</h3>'
     +'<p>'+esc(signinNow().signedIn ? t("Reset removes every catalog file in Etiuda's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in any other folder stay. Before the reset, this computer is signed out and its place on the licence is freed, so it needs to sign in again afterwards.")
       : t("Reset removes every catalog file in Etiuda's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in any other folder stay."))+'</p>'
-    +'<p class="mt-reset-warn">'+esc(t("There is no Undo. Joining the team again takes a new invitation from its team leader."))+'</p>'
+    +'<p class="mt-reset-warn">'+esc(t("This cannot be undone. Joining the team again needs a new invitation from its team leader."))+'</p>'
     +'<label>'+esc(t("Type RESET to confirm."))
     +'<input type="text" class="e-reset-inp" id="mtResetWord" autocomplete="off" spellcheck="false"></label>'
     +'<div class="tour-actions"><button type="button" class="btn" id="mtResetCancel">'+esc(t("Cancel"))+'</button>'
