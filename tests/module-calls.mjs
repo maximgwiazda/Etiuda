@@ -208,8 +208,11 @@ const eq = (got, want) => got === want ? true
     () => eq(["Grzesiek", "Monika", "Kamila", "Maja", "Patrycja", "Jaś", "Jerzy", "Antoni", "Marceli", "Bruno", "Iwo"].map(P.plGenitive).join("|"),
       "Grześka|Moniki|Kamili|Mai|Patrycji|Jasia|Jerzego|Antoniego|Marcelego|Brunona|Iwona"));
   check("polish.js", "genitive leaves unsafe endings and exempt placeholders untouched",
-    () => eq(["Max", "Joe", "Alejandro", "Noemi", "Emily", "Ingrid", "Guest", "Klient"].map(P.plGenitive).join("|"),
-      "Max|Joe|Alejandro|Noemi|Emily|Ingrid|Guest|Klient"));
+    () => eq(["Joe", "Alejandro", "Noemi", "Emily", "Ingrid", "Guest", "Klient", "Yoko", "Luca", "Mary", "Wendy", "Sandy", "Cindy", "Kerry"].map(P.plGenitive).join("|"),
+      "Joe|Alejandro|Noemi|Emily|Ingrid|Guest|Klient|Yoko|Luca|Mary|Wendy|Sandy|Cindy|Kerry"));
+  check("polish.js", "genitive declines masculine -ry/-cy/-dy/-ni, -x, -ea and consonant+ko names",
+    () => eq(["Walery", "Zachary", "Max", "Felix", "Alex", "Lew", "Andrea", "Bolko", "Zbyszko"].map(P.plGenitive).join("|"),
+      "Walerego|Zacharego|Maxa|Felixa|Alexa|Lwa|Andrei|Bolka|Zbyszka"));
 }
 
 /* ------------------------------------------------------------------ greeting.js

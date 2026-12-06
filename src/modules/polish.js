@@ -52,13 +52,15 @@ const PL_GEN_PAIRS = [
 "Mania:Mani Frania:Frani Bronia:Broni Genia:Geni Dunia:Duni Monia:Moni Zenia:Zeni Ksenia:Kseni",
 "Melania:Melanii Stefania:Stefanii Eugenia:Eugenii Apolonia:Apolonii Antonia:Antonii Leonia:Leonii Wirginia:Wirginii Pelagia:Pelagii Lea:Lei",
 // Male fleeting e, -iec, and -o (including the traditional -n- stems).
-"Paweł:Pawła Gaweł:Gawła Aleksander:Aleksandra Kacper:Kacpra Kasper:Kaspra Sylwester:Sylwestra",
+"Paweł:Pawła Gaweł:Gawła Lew:Lwa Aleksander:Aleksandra Kacper:Kacpra Kasper:Kaspra Sylwester:Sylwestra",
 "Mieszko:Mieszka Wawrzyniec:Wawrzyńca Bruno:Brunona Iwo:Iwona Hugo:Hugona Otto:Ottona",
 // Male -y and -i (adjectival declension: -ego / -iego; Marceli and -y take -ego).
 "Jerzy:Jerzego Antoni:Antoniego Ignacy:Ignacego Cezary:Cezarego Ksawery:Ksawerego",
 "Maurycy:Maurycego Wincenty:Wincentego Hilary:Hilarego Alojzy:Alojzego Ambroży:Ambrożego Dionizy:Dionizego",
 "Jeremi:Jeremiego Marceli:Marcelego Walenty:Walentego",
 "Aleksy:Aleksego Bazyli:Bazylego Bonifacy:Bonifacego Eustachy:Eustachego Horacy:Horacego Konstanty:Konstantego Pankracy:Pankracego Atanazy:Atanazego",
+// Foreign names the -acy/-ery rule below would take for Polish masculine ones.
+"Stacy:Stacy Tracy:Tracy Macy:Macy Lacy:Lacy Avery:Avery Emery:Emery",
 // Male -io diminutives (listed here so foreign -io names stay untouched).
 "Henio:Henia Józio:Józia Kazio:Kazia Stasio:Stasia Zbysio:Zbysia Rysio:Rysia Zdzisio:Zdzisia Edzio:Edzia Franio:Frania Władzio:Władzia Tadzio:Tadzia Grzesio:Grzesia Jasio:Jasia Lesio:Lesia Gucio:Gucia",
 // Female consonant-ending names (invariant in Polish; kept out of the masculine -a rule).
@@ -140,14 +142,23 @@ function plGenitive(name){
   if(/[aąeęioóuy]ja$/i.test(n)) return n.slice(0,-2)+"i";
   if(/ja$/i.test(n) && n.length>3) return n.slice(0,-1)+"i";
   if(n.length>2 && /[kgl]a$/i.test(n)) return n.slice(0,-1)+"i";
+  if(/ea$/i.test(n) && n.length>3) return n.slice(0,-1)+"i";
+  if(/uca$/i.test(n)) return n;                              // Luca: a man's name, not Lucy
   if(n.length>2 && /a$/i.test(n)) return n.slice(0,-1)+"y";
+
+  /* Polish masculine adjectival shapes outside the table (Walery, Cezary, Ignacy, Bazyli,
+     Antoni). Narrow on purpose: a bare -y or -ni would decline Mary, Wendy and Toni. */
+  if(n.length>4 && /(ary|ery|acy|icy|yli)$/i.test(n)) return n.slice(0,-1)+"ego";
+  if(n.length>4 && /oni$/i.test(n)) return n+"ego";
+  // Consonant + -ko is masculine (Bolko, Marko); vowel + -ko is Japanese and female (Yoko, Keiko).
+  if(n.length>3 && /[^aeiouyąęó]ko$/i.test(n)) return n.slice(0,-1)+"a";
 
   if(n.length>2 && /[^aąeęioóuy]$/i.test(n)){
     if(/ś$/i.test(n)) return n.slice(0,-1)+"sia";
     if(/ć$/i.test(n)) return n.slice(0,-1)+"cia";
     if(/ń$/i.test(n)) return n.slice(0,-1)+"nia";
     if(/ź$/i.test(n)) return n.slice(0,-1)+"zia";
-    if(/(cz|sz|rz|dz|ch|[cjlżkghbfmnpswzdtrł])$/i.test(n)) return n+"a";
+    if(/(cz|sz|rz|dz|ch|[cjlżkghbfmnpswzdtrłx])$/i.test(n)) return n+"a";
   }
   return n;
 }

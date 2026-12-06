@@ -476,7 +476,13 @@ function runUnitTests() {
     ["Dawid", "Dawida"], ["Michał", "Michała"], ["Maciej", "Macieja"], ["Eryk", "Eryka"],
     ["John", "Johna"], ["Brian", "Briana"], ["Dennis", "Dennisa"],
     ["Brzeczyszczykiewicz", "Brzeczyszczykiewicza"], ["Jaś", "Jasia"],
-    ["Alejandro", "Alejandro"], ["Joe", "Joe"], ["Max", "Max"], ["Noemi", "Noemi"], ["Emily", "Emily"]
+    ["Alejandro", "Alejandro"], ["Joe", "Joe"], ["Noemi", "Noemi"], ["Emily", "Emily"],
+    ["Walery", "Walerego"], ["Bazyli", "Bazylego"], ["Hilary", "Hilarego"], ["Zachary", "Zacharego"],
+    ["Max", "Maxa"], ["Felix", "Felixa"], ["Alex", "Alexa"], ["Lew", "Lwa"], ["Andrea", "Andrei"],
+    ["Bolko", "Bolka"], ["Zbyszko", "Zbyszka"], ["Marko", "Marka"], ["Luca", "Luca"],
+    ["Yoko", "Yoko"], ["Keiko", "Keiko"], ["Mariko", "Mariko"], ["Kuba", "Kuby"], ["Hanka", "Hanki"],
+    ["Mary", "Mary"], ["Wendy", "Wendy"], ["Sandy", "Sandy"], ["Cindy", "Cindy"], ["Kerry", "Kerry"], ["Lucy", "Lucy"], ["Nancy", "Nancy"],
+    ["Henry", "Henry"], ["Stacy", "Stacy"], ["Avery", "Avery"], ["Toni", "Toni"], ["Bonifacy", "Bonifacego"], ["Ignacy", "Ignacego"]
   ].forEach(([n, want]) => eq("plGenitive " + n, F.plGenitive(n), want));
   eq("a title or a placeholder in the name box is left as typed by plGenitive too",
      EXEMPT.concat(["mrs", "GUEST", "GOŚĆ", "Anna", "Mrozek", "Sirena"]).map(w => F.plGenitive(w)),
