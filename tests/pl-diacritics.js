@@ -46,8 +46,8 @@
  * until somebody adds it. The census line every run prints says how far behind it is, and
  * --census names the words, so the staleness is visible rather than silent.
  *
- * WHAT IT READS. Every .js, .mjs, .css and .html under src/ and shell/, whole - not only string
- * literals. A Polish comment can drop a tail as easily as a label, this needs no parser, and by
+ * WHAT IT READS. Every .js, .mjs, .css and .html under src/ and shell/, and every part shell/main.js requires
+ * beside itself (tests/shell-code.cjs), whole - not only string literals. A Polish comment can drop a tail as easily as a label, this needs no parser, and by
  * construction the list has no hit anywhere in the tree today, so there is nothing to be noisy
  * about. HTML entities and JavaScript escapes are decoded first, because "Etiud&#281;" is the
  * spelling the refusal page actually uses and it is correct.
@@ -58,6 +58,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const E = require("./engine.js");
+const { shellParts } = require("./shell-code.cjs");
 
 const CENSUS = process.argv.indexOf("--census") > -1;
 let fails = 0, cases = 0;
@@ -153,6 +154,8 @@ const ALLOWED_IN = [
     within: "Wszystko działa jak zwykle; lider zespołu może je zastąpić wydaniem objętym licencją." },
   /* 2026-11-22. The copywriter's empty desk (words-empty-desk-2026-11-22) says "każda kolejna aktualizacja", the nominative, not "kolejną". */
   { fold: "kolejna", since: "2026-11-22", within: "a z nim każda kolejna aktualizacja" },
+  /* shell/clip-suggest.cjs lists the words a customer types without their letters, and this is one of them on purpose. */
+  { fold: "mozna", within: '"mozna",' },
   /* 2026-11-22. The copywriter's Quick replies lines say "zaznaczona wiadomość", the nominative ("the selected message is"), not "zaznaczoną". */
   { fold: "zaznaczona", since: "2026-11-22", within: "zaznaczona wiadomość" },
   /* The same words begin the organisation's model line in Settings: "Zaznaczona wiadomość i najwyżej 12". */
@@ -231,6 +234,7 @@ function sourceFiles() {
       else if (/\.(js|mjs|css|html)$/.test(name)) out.push(p);
     }
   })(path.join(E.ROOT, "shell"));
+  for (const name of shellParts(E.ROOT)) out.push(path.join(E.ROOT, "shell", name));
   return out;
 }
 
