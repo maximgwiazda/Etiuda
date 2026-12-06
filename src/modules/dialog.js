@@ -1168,6 +1168,14 @@ function edWinClear(){
   edSubject=null; edSubjectSig=null; edGone=false; edGoneLayer=false; edEntry=null; edRefresh=null; edEdFocus=null;
   modalNameFn=null; modalResetFn=null;
 }
+/* What names an id goes aside with the ids, else a shell's label or ARIA reference reaches the editor in hand's control of the same id. */
+const ED_ID_REFS=["for","aria-controls","aria-labelledby","aria-describedby","aria-activedescendant"];
+function edShelveRefs(sh, away){
+  ED_ID_REFS.forEach(a=>{
+    const from=away ? a : "data-ed-"+a, to=away ? "data-ed-"+a : a;
+    sh.querySelectorAll("["+from+"]").forEach(el=>{ el.setAttribute(to, el.getAttribute(from)); el.removeAttribute(from); });
+  });
+}
 function edShelve(){
   const rec=edActiveWin;
   if(!rec || !edPlaceKind) return null;
@@ -1184,6 +1192,7 @@ function edShelve(){
     el.setAttribute("data-ed-id",el.id);
     el.removeAttribute("id");
   });
+  edShelveRefs(sh, true);
   modalEl.insertBefore(sh, modalCard);
   kept.forEach(k=>{ k[0].scrollTop=k[1]; });
   /* A press or the keyboard reaching a shell brings its editor forward, and the press is then acted on there; in the showcase
@@ -1213,6 +1222,7 @@ function edUnshelve(rec){
   modalCard.innerHTML="";
   modalCard.className=st.cls;
   sh.querySelectorAll("[data-ed-id]").forEach(el=>{ el.id=el.getAttribute("data-ed-id"); el.removeAttribute("data-ed-id"); });
+  edShelveRefs(sh, false);
   Array.from(sh.childNodes||[]).forEach(k=>modalCard.appendChild(k));
   sh.remove();
   rec.shell=null; rec.state=null;

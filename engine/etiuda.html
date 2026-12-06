@@ -23372,6 +23372,16 @@ What is typed here stays in this browser.`;
     modalNameFn = null;
     modalResetFn = null;
   }
+  var ED_ID_REFS = ["for", "aria-controls", "aria-labelledby", "aria-describedby", "aria-activedescendant"];
+  function edShelveRefs(sh, away) {
+    ED_ID_REFS.forEach((a) => {
+      const from = away ? a : "data-ed-" + a, to = away ? "data-ed-" + a : a;
+      sh.querySelectorAll("[" + from + "]").forEach((el) => {
+        el.setAttribute(to, el.getAttribute(from));
+        el.removeAttribute(from);
+      });
+    });
+  }
   function edShelve() {
     const rec = edActiveWin;
     if (!rec || !edPlaceKind) return null;
@@ -23391,6 +23401,7 @@ What is typed here stays in this browser.`;
       el.setAttribute("data-ed-id", el.id);
       el.removeAttribute("id");
     });
+    edShelveRefs(sh, true);
     modalEl.insertBefore(sh, modalCard);
     kept.forEach((k) => {
       k[0].scrollTop = k[1];
@@ -23426,6 +23437,7 @@ What is typed here stays in this browser.`;
       el.id = el.getAttribute("data-ed-id");
       el.removeAttribute("data-ed-id");
     });
+    edShelveRefs(sh, false);
     Array.from(sh.childNodes || []).forEach((k) => modalCard.appendChild(k));
     sh.remove();
     rec.shell = null;

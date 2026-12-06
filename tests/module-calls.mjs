@@ -9338,6 +9338,43 @@ const CARD_B = {
         const grown = [fab.title === wide, fab.attrs["aria-label"] === wide].join("|");
         return eq([wide !== narrow, shrunk, grown].join(" || "), "true || true|true || true|true");
       });
+
+    check("dialog.js", "ed16 two editors of one kind side by side: no label or ARIA reference in the one standing aside reaches the other's control of the same id; brought forward, its references and ids are its own again",
+      () => {
+        const ce1 = globalThis.document.createElement, qsa1 = modalCard.querySelectorAll;
+        /* Elements with attributes on each render's node, and the attribute selectors the shelving asks for. */
+        const mkEl = attrs => ({ attrs: Object.assign({}, attrs), get id() { return this.attrs.id || ""; }, set id(v) { this.attrs.id = String(v); },
+          getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }, setAttribute(k, v) { this.attrs[k] = String(v); }, removeAttribute(k) { delete this.attrs[k]; } });
+        const byAttr = (kids, sel) => { const m = /^\[([a-z-]+)\]$/.exec(sel); return m ? kids.flatMap(k => (k.nodes || []).filter(n => n.getAttribute(m[1]) != null)) : null; };
+        const REFS = ["for", "aria-controls", "aria-labelledby", "aria-describedby", "aria-activedescendant"];
+        const form = () => [mkEl({ id: "meNextQ", role: "combobox", "aria-controls": "meNextHits", "aria-activedescendant": "meNextHit0" }),
+          mkEl({ id: "meNextHits" }), mkEl({ id: "meNextHit0" }), mkEl({ id: "meLab" }), mkEl({ for: "meName" }),
+          mkEl({ id: "meName", "aria-labelledby": "meLab meNextQ", "aria-describedby": "meNextHits" })];
+        const boxes = () => [modalCard].concat(modalEl.shells);
+        /* A reference reaching out: an id it names is found only in another box. */
+        const leaks = box => box.kids.flatMap(k => k.nodes || []).flatMap(n => REFS.flatMap(a => String(n.getAttribute(a) || "").split(" ").filter(Boolean)))
+          .filter(v => boxes().some(b => b !== box && b.kids.some(k => (k.nodes || []).some(n => n.id === v)))).length;
+        const sig = box => box.kids.flatMap(k => k.nodes || []).map(n => Object.keys(n.attrs).sort().map(k => k + "=" + n.attrs[k]).join(",")).join(";");
+        try {
+          globalThis.document.createElement = tag => {
+            const el = ce1(tag);
+            if (tag === "div") { const q = el.querySelectorAll; el.querySelectorAll = function (sel) { return byAttr(this.kids, sel) || q.call(this, sel); }; }
+            return el;
+          };
+          modalCard.querySelectorAll = function (sel) { return byAttr(this.kids, sel) || qsa1.call(this, sel); };
+          fresh();
+          const withForm = entry => openK("card", entry, { wire: () => { const k = modalCard.kids[0]; k.title = "Edit card"; k.fields = [mkField(entry)]; k.nodes = form(); } });
+          withForm("c1");
+          const own = sig(modalCard);
+          withForm("c2");
+          const aside = [modalEl.shells.length, leaks(modalEl.shells[0]), leaks(modalCard)].join("|");
+          pressShell(modalEl.shells[0]);
+          const back = [modalCard.fields()[0].value, sig(modalCard) === own, leaks(modalEl.shells[0]), leaks(modalCard)].join("|");
+          return eq([aside, back].join(" || "), "1|0|0 || c1|true|0|0");
+        } finally {
+          globalThis.document.createElement = ce1; modalCard.querySelectorAll = qsa1;
+        }
+      });
   } finally {
     Date.now = hadNow;
     globalThis.getComputedStyle = hadGcs;
