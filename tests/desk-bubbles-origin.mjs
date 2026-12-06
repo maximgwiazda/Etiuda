@@ -22,6 +22,7 @@
  *       the rows below it uncovered, the room it reports what it takes; the desk's bubble stands aside meanwhile, and
  *       the window's Next moves the desk's tour on; and at 600 px the foot's three key hints stand whole, the opening's
  *       count giving way; English light and Polish dark
+ *   b11 another card opened over the typing: its editor stands beside the first, which keeps its typing, and no Undo is drawn
  *   b1 and b5 include the account button's panel, a bubble hung from the button (was: a box under it, with no pointer)
  *   bp1 the account's check has teeth: the bubble hung from another control in a scratch copy of the built page turns it red
  *   b8  the tour's steps that hang from a tab: the Library's tab, its section rail and the first row of its list,
@@ -51,7 +52,7 @@ const check = (ok, what, detail) => {
 };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 18 + (PLANTS_OFF ? 0 : 1);
+const EXPECTED = 19 + (PLANTS_OFF ? 0 : 1);
 
 const lab = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-bubbles-"));
 fs.copyFileSync(E.ENGINE_PATH, path.join(lab, "etiuda.html"));
@@ -310,13 +311,8 @@ const UNDOS = [
     dismissModal();
     return { name: "moved-closed", bub: "#eUndo", ctl: "#settingsBtn" };
   }],
-  ["Moved on without saving, another card opened over the typing", () => {
-    const ids = [...document.querySelectorAll("#list .card[data-id]")].map(e => e.dataset.id);
-    openCardEditor(ids[0]);
-    window.__typeIn();
-    openCardEditor(ids[1]);
-    return { name: "moved-over", bub: "#eUndo", ctl: "#modalTitle .modal-t" };
-  }],
+  /* MOVED OUT: "Moved on without saving, another card opened over the typing". A second card's editor now opens beside the
+     first, which keeps its typing, so nothing is left to undo; b11 below measures that. */
   ["Moved on without saving, every editor closed at once", () => {
     openCardEditor(document.querySelector("#list .card[data-id]").dataset.id);
     window.__typeIn();
@@ -393,6 +389,30 @@ async function runTabCloses(page, label) {
     await tidy(page);
   }
   check(!bad.length, label.replace("{N}", TAB_CLOSES.length), bad);
+}
+/* ANOTHER CARD OVER THE TYPING: the second card's editor stands beside the first, both on screen, the first keeping what
+   was typed into it, and no Undo is drawn. */
+async function runBeside(page, label) {
+  await page.evaluate(MEASURE);
+  const r = await page.evaluate(async () => {
+    const ids = [...document.querySelectorAll("#list .card[data-id]")].map(e => e.dataset.id);
+    if (ids.length < 2) return { why: "fewer than two cards" };
+    openCardEditor(ids[0]);
+    window.__typeIn();
+    openCardEditor(ids[1]);
+    await new Promise(res => setTimeout(res, 450));
+    const shells = [...document.querySelectorAll("#modal .ed-shell")].filter(x => x.getClientRects().length);
+    const hand = document.getElementById("modalCard");
+    const typed = shells.some(sh => [...sh.querySelectorAll("input[type=text], textarea")].some(f => / more$/.test(f.value)));
+    const bad = [];
+    if (shells.length !== 1) bad.push("editors beside the one in hand: " + shells.length);
+    if (!hand || !hand.getClientRects().length) bad.push("the second card's editor is not on screen");
+    if (!typed) bad.push("the first editor lost its typing");
+    if (document.getElementById("eUndo")) bad.push("an Undo stands");
+    return { bad };
+  });
+  await tidy(page);
+  check(!r.why && !r.bad.length, label, r.why || r.bad);
 }
 async function runUndoClose(page, label) {
   const bad = [];
@@ -706,6 +726,9 @@ try {
   const p11 = await boot({ lang: "pl" });
   await runUndoClose(p11, "pl b10 every Undo's close control reads Zamknij ({N})");
   await p11.close();
+  const p12 = await boot();
+  await runBeside(p12, "b11 another card opened over the typing stands beside the first, which keeps its typing, and draws no Undo");
+  await p12.close();
   const p3 = await boot();
   await runNotices(p3, "b3 the notices hang from the control of what they concern (" + NOTICES.length + ", and a second from one control)");
   await p3.close();
