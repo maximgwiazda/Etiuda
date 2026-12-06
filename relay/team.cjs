@@ -11,7 +11,7 @@ const JSON_MAX = 256 * 1024;
 const STATUS = {
   "no-hello": 401, "hello-replay": 401, "nonce-stale": 401, "not-enrolled": 403, "bad-signature": 403, "removed": 403,
   "outside-place": 403, "token-spent": 403, "invite-ended": 403, "lead-other": 403, "token-tries": 403, "team-size": 403, "recipient-full": 403, "team-count": 403, "epoch": 409, "replay-counter": 409,
-  "replay-rev": 409, "taken-off": 403, "capped": 403, "bad-grant": 403, "swept-other-lead": 403, "revoked": 403, "team-lapsed": 403, "withdrawn": 403, "seat-lapsed": 403, "missing": 404, "superseded": 410, "expired": 410, "blob-size": 413, "rate": 429,
+  "replay-rev": 409, "taken-off": 403, "capped": 403, "bad-grant": 403, "swept-other-lead": 403, "revoked": 403, "team-lapsed": 403, "withdrawn": 403, "seat-lapsed": 403, "door-full": 429, "missing": 404, "superseded": 410, "expired": 410, "blob-size": 413, "rate": 429,
 };
 const CLOSE = { "no-hello": 4401, "removed": 4403, "handed-over": 4403 };
 const DEFAULT_PREFIX = "/relay/v1/";
@@ -139,6 +139,21 @@ function heldRequest(leadKey) {
 function bearer(request) {
   const m = /^Bearer ([0-9a-f]{64})$/.exec(request.headers.get("authorization") || "");
   return m ? m[1] : null;
+}
+
+/* The address a request came from, as the platform's edge names it (a client cannot set that header there): an IPv4 address whole,
+   IPv6 by its /64, which one subscriber commonly holds whole, an IPv4-mapped one as IPv4. Null where none or not an address. */
+function addressOf(request) {
+  const raw = String(request.headers.get("cf-connecting-ip") || "").trim().toLowerCase();
+  const v4 = /^(?:::ffff:)?((?:\d{1,3}\.){3}\d{1,3})$/.exec(raw);
+  if (v4) return v4[1].split(".").every(n => Number(n) <= 255) ? v4[1] : null;
+  if (!/^[0-9a-f:]+$/.test(raw) || raw.split("::").length > 2) return null;
+  const [head, tail] = raw.indexOf("::") >= 0 ? raw.split("::") : [raw, null];
+  const a = head ? head.split(":") : [], b = tail ? tail.split(":") : [];
+  if (tail !== null && a.length + b.length > 7) return null;
+  const groups = tail === null ? a : a.concat(Array(8 - a.length - b.length).fill("0"), b);
+  if (groups.length !== 8 || !groups.every(g => /^[0-9a-f]{1,4}$/.test(g))) return null;
+  return groups.slice(0, 4).map(g => parseInt(g, 16).toString(16)).join(":") + "::/64";
 }
 
 function attachmentOf(ws) {
@@ -405,7 +420,7 @@ function teamObject(deps) {
       return method === "PUT" ? putBlob(request, rt, bearer(request), m[4]) : missing();
     }
     if (what === "wrap") return method === "GET" ? answer(c.wrapFor(bearer(request)), r => ({ ok: true, wrap: r.wrap })) : missing();
-    if (what === "states") return method === "GET" ? answer(c.statesFor(rt, bearer(request)), r => ({ ok: true, states: r.states })) : missing();
+    if (what === "states") return method === "GET" ? answer(c.statesFor(rt, bearer(request)), r => ({ ok: true, states: r.states, doors: r.doors })) : missing();
     if (method !== "POST") return missing();
     if (what === "hello") return answer(c.challenge(rt), r => ({ challenge: r.challenge, until: r.until }));
     /* A body is awaited for a team that exists, or for the create that makes one; for any other id nothing is read. */
@@ -442,7 +457,7 @@ function teamObject(deps) {
       return refused(moved);
     }
     if (what === "session") {
-      const s = c.session(rt, body);
+      const s = c.session(rt, body, addressOf(request));
       if (s.ok && alarm && (await alarm.get()) == null) await arm(); /* plant:arm-session */
       return answer(s, r => Object.assign(r.invite ? { session: r.session, until: r.until, invite: true, lapse: r.lapse } : { session: r.session, until: r.until, lapse: r.lapse },
         r.made ? { made: r.made } : {}, r.door ? { door: r.door } : {}));
