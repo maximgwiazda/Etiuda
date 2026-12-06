@@ -333,7 +333,8 @@ function pickPage() {
     + ' stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10.2 12.5l.6-4.2a2.6 2.6 0 1 1 3.4 0l.6 4.2"/>'
     + '<path d="M5 17v-2.5a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2V17z" fill="currentColor"/><path d="M6 20.5h13"/></svg>';
   const ICON_SPARK = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="currentColor"><path d="M8 1.5l1.4 3.9 3.9 1.4-3.9 1.4L8 12.1 6.6 8.2 2.7 6.8l3.9-1.4zM12.8 10.6l.6 1.6 1.6.6-1.6.6-.6 1.6-.6-1.6-1.6-.6 1.6-.6z"/></svg>';
-  const ICON_FAV = '<svg class="fv" viewBox="0 0 20 20" width="13" height="13" aria-hidden="true" focusable="false" fill="currentColor">'
+  const favMark = () => '<svg class="fv" ' + (words.fav ? 'role="img" aria-label="' + esc(words.fav) + '"' : 'aria-hidden="true"')
+    + ' viewBox="0 0 20 20" width="13" height="13" focusable="false" fill="currentColor">'
     + '<path d="M10 3.3l2.1 4.2 4.7.7-3.4 3.3.8 4.6L10 13.9l-4.2 2.2.8-4.6L3.2 8.2l4.7-.7z"/></svg>';
   const stamp = () => '<span class="st" title="' + esc(words.stamp) + '">' + ICON_STAMP + '</span>';
   /* THE TOUR'S STEP FOR THIS WINDOW, while the desk's tour stands on it: the family's bubble above the search box, its
@@ -591,7 +592,7 @@ function pickPage() {
     const html = all.map((r, i) => {
       const grouped = same(all[i - 1], r) || same(r, all[i + 1]);
       const head = grouped && !same(all[i - 1], r)
-        ? '<li class="grp" role="presentation"><span class="t">' + (r.fav ? ICON_FAV : '') + esc(r.t) + '</span>' + (r.commits ? stamp() : '') + '</li>' : '';
+        ? '<li class="grp" role="presentation"><span class="t">' + (r.fav ? favMark() : '') + esc(r.t) + '</span>' + (r.commits ? stamp() : '') + '</li>' : '';
       const key = r.again ? "0" : (++n <= 9 ? String(n) : "");
       const replyOn = sgAt < 0 && i === at;
       const cls = (grouped ? ["in"] : []).concat(replyOn ? ["on"] : []);
@@ -600,7 +601,7 @@ function pickPage() {
         + (r.again ? ' title="' + esc(words.again) + '"' : '') + '>'
         + '<span class="n">' + (key ? '<kbd>' + key + '</kbd>' : '') + '</span>'
         + (grouped ? (r.tag ? '<span class="g">' + esc(r.tag) + '</span>' : '') + '<span class="x">' + esc(r.x) + '</span>'
-          : '<span class="t">' + (r.fav ? ICON_FAV : '') + (r.again ? ICON_AGAIN : '') + esc(r.t) + '</span>' + (r.commits ? stamp() : '')
+          : '<span class="t">' + (r.fav ? favMark() : '') + (r.again ? ICON_AGAIN : '') + esc(r.t) + '</span>' + (r.commits ? stamp() : '')
             + '<span class="x">' + esc(r.x) + '</span>' + (r.tag ? '<span class="g">' + esc(r.tag) + '</span>' : ''))
         + '</li>';
     }).join("");

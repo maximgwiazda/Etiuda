@@ -1443,7 +1443,7 @@ UI_STRINGS.pl={
   "A desk belongs to one team at a time. This desk leaves its current team first, then joins {LEAD}'s team.":"Stanowisko może należeć tylko do jednego zespołu. Najpierw opuści obecny zespół, a potem dołączy do zespołu, który prowadzi {LEAD}.",
   "Confirm":"Potwierdź",
   "This desk is on another team, and keeps to one team at a time. The invitation was not used, and nothing changed.":"To stanowisko jest w innym zespole i należy do jednego zespołu naraz. Zaproszenia nie użyto i nic się nie zmieniło.",
-  "The organisation's IT sets this desk's team, so this desk stays on it. The invitation was not used, and nothing changed.":"Zespół tego stanowiska ustawia dział IT organizacji, więc stanowisko w nim zostaje. Zaproszenia nie użyto i nic się nie zmieniło.",
+  "The organisation's IT department sets this desk's team. The invitation was not used.":"Zespół tego stanowiska ustawia dział IT organizacji. Zaproszenia nie użyto.",
   "This desk's request to its current team is still being taken back at the relay. Once it is, open this invitation again.":"Prośba tego stanowiska do obecnego zespołu jest jeszcze cofana w przekaźniku. Gdy to się skończy, proszę otworzyć to zaproszenie ponownie.",
   "This desk has a request open to join {LEAD}'s team. Cancel it in Settings, then open this invitation again.":"Z tego stanowiska wysłano prośbę o dołączenie do zespołu, który prowadzi {LEAD}. Należy ją anulować w Ustawieniach, a potem ponownie otworzyć to zaproszenie.",
   // The sign-in (board 980): the copywriter's words.
@@ -1738,8 +1738,8 @@ UI_STRINGS.pl={
   "On this network the team's updates arrive about once a minute, not live.":"W tej sieci aktualizacje zespołu docierają mniej więcej co minutę, a nie na bieżąco.",
   "This network blocks the live connection. Etiuda checks for updates about once a minute instead.":"Ta sieć blokuje połączenie na żywo. Etiuda sprawdza aktualizacje mniej więcej co minutę.",
   /* Claudette's words, 2026-11-17, a team file naming a relay this build does not use: one sentence and the next, on the row whole. */
-  "The team file of {TEAM} names a relay this Etiuda does not use, so this desk does not follow it: it keeps its team, its catalog and its connection as they were, and sends nothing there.":"{TEAM} wskazuje w swoim pliku przekaźnik, z którego ta Etiuda nie korzysta, więc to stanowisko za nim nie podąża: zachowuje zespół, katalog i połączenie bez zmian i niczego tam nie wysyła.",
-  "A new invitation from the team leader is needed.":"Potrzebne jest nowe zaproszenie od lidera zespołu.",
+  "{TEAM} uses a service this Etiuda does not support, so this desk no longer receives its updates.":"Zespół {TEAM} korzysta z usługi, której ta Etiuda nie obsługuje, więc stanowisko nie otrzymuje już jego aktualizacji.",
+  "Ask the team leader for a new invitation.":"Należy poprosić lidera zespołu o nowe zaproszenie.",
   "Another catalog of the team has a newer revision.":"Inny katalog zespołu ma nowszą wersję.",
   "Other catalogs of the team with a newer revision: {N}.":"Inne katalogi zespołu z nowszą wersją: {N}.",
   "At the request of the team leader's Studio, a copy of the catalog in use here was sent to the team.":"Na prośbę Studia lidera zespołu przesłano zespołowi kopię katalogu używanego na tym stanowisku.",

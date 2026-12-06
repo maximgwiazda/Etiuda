@@ -1602,7 +1602,7 @@ try {
     act: oneTeamT("Confirm"), untitled: oneTeamT("Leave this desk's team and join this one?"),
     unline: oneTeamFill(oneTeamT("A desk belongs to one team at a time. This desk leaves its current team first, then joins {LEAD}'s team."), { "{LEAD}": "Nia Pell" }),
     "on-team": oneTeamT("This desk is on another team, and keeps to one team at a time. The invitation was not used, and nothing changed."),
-    "team-policy": oneTeamT("The organisation's IT sets this desk's team, so this desk stays on it. The invitation was not used, and nothing changed."),
+    "team-policy": oneTeamT("The organisation's IT department sets this desk's team. The invitation was not used."),
     leaving: oneTeamT("This desk's request to its current team is still being taken back at the relay. Once it is, open this invitation again."),
     asking: oneTeamFill(oneTeamT("This desk has a request open to join {LEAD}'s team. Cancel it in Settings, then open this invitation again."), { "{LEAD}": "Ada Quay" }),
   });

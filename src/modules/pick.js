@@ -223,7 +223,7 @@ function pickLook(){
 function pickWords(){
   const other=CONTENT_LANGS.length>1 ? String(nextContentLang(lang)).toUpperCase() : "";
   return {lang:uiLang(), search:t("Type a word to find a reply"), whoHint:t("customer's name"), list:t("Replies"), again:t("The reply copied last"),
-          none:t("A different word may do better."), stamp:t("Commits the firm"),
+          none:t("A different word may do better."), stamp:t("Commits the firm"), fav:t("Favourite"),
           empty:wholeThingEmpty() ? t("Etiuda is ready for its first replies.") : t("Nothing here yet."),
           who:t("Etiuda fills the reply in for this conversation"),
           langTitle:t("Click to switch replies to the next language"),

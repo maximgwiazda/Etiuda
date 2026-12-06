@@ -365,7 +365,7 @@ function syncRelayRemoved(){
 /* The team's file names a relay this build does not use: the copywriter's two sentences, {TEAM} as the row names the team. */
 function relayElsewhereWords(l){
   const team=teamTitle(l); /* plant:elsewhere-words-name */
-  return {lead:t("The team file of {TEAM} names a relay this Etiuda does not use, so this desk does not follow it: it keeps its team, its catalog and its connection as they were, and sends nothing there.").split("{TEAM}").join(team), body:t("A new invitation from the team leader is needed.")};
+  return {lead:t("{TEAM} uses a service this Etiuda does not support, so this desk no longer receives its updates.").split("{TEAM}").join(team), body:t("Ask the team leader for a new invitation.")};
 }
 /* The team's row in Settings says both, for as long as the file names that relay. */
 function relayElsewhereNote(l){ const w=relayElsewhereWords(l); return w.lead+" "+w.body; }
@@ -601,7 +601,7 @@ function joinInviteParts(){
       :joinWhy==="silent"?t("This folder could not be reached, so nothing was written.")
       :joinWhy==="pinned"?t("This invitation names a team this desk already knows, from a different team leader, and was not used. Notify the team leader.")
       :joinWhy==="policy"?t("The organisation's IT sets this desk's team, so invitations are turned off.")
-      :joinWhy==="team-policy"?t("The organisation's IT sets this desk's team, so this desk stays on it. The invitation was not used, and nothing changed.")
+      :joinWhy==="team-policy"?t("The organisation's IT department sets this desk's team. The invitation was not used.")
       :joinWhy==="on-team"?t("This desk is on another team, and keeps to one team at a time. The invitation was not used, and nothing changed.")
       :joinWhy==="leaving"?t("This desk's request to its current team is still being taken back at the relay. Once it is, open this invitation again.")
       :joinWhy==="asking"?t("This desk has a request open to join {LEAD}'s team. Cancel it in Settings, then open this invitation again.").split("{LEAD}").join(joinWhyLead||t("the team leader"))

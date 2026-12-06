@@ -40,7 +40,7 @@ const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
 const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 /* The floor: every check below runs, or the file says it did not complete. */
-const EXPECTED = 184 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 17);
+const EXPECTED = 186 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 17);
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -1772,8 +1772,11 @@ try {
      no favourite wears none. The head's title is drawn as large and as strong as a single reply's. */
   const starred = Object.assign(R("f"), { fav: 1 });
   const twin = vi => Object.assign(R("g"), { vi: vi, tag: (vi + 1) + "/2", fav: 1 });
-  pcalls.length = 0; qEl.value = ""; pOpen(JSON.stringify({ rows: [starred, R("p"), twin(0), twin(1)], words: {} }));
+  pcalls.length = 0; qEl.value = ""; pOpen(JSON.stringify({ rows: [starred, R("p"), twin(0), twin(1)], words: { fav: "Fav label" } }));
   const favLis = boxHtml.split("</li>").filter(x => x.indexOf("<li") > -1);
+  const heard = favLis.filter(li => /<svg class="fv" role="img" aria-label="Fav label"/.test(li)).length;
+  check(heard === 2 && !/<svg class="fv"[^>]*aria-hidden/.test(boxHtml),
+    "4fav3 the star is heard: each one an image named by the desk's words for a favourite, none hidden from a screen reader: " + heard + " named");
   const starAt = li => (li || "").indexOf('<span class="t"><svg class="fv"');
   const favShape = favLis.map(li => (/class="grp"/.test(li) ? "head" : "row") + (starAt(li) > -1 ? "+star" : "")
     + ((li.match(/class="fv"/g) || []).length > 1 ? "+MORE" : "")).join(" | ");
@@ -2623,6 +2626,13 @@ try {
     && /"--fav"/.test(fs.readFileSync(path.join(ROOT, "src", "modules", "pick.js"), "utf8").split("const PICK_LOOK=")[1].split(";")[0]),
     "6fav7 every row of a favourited card is marked a favourite, at rest and in what is found, a card that is none unmarked, and the page is sent"
     + " the desk's favourite colour: " + favMarkRest + " | " + favMarkFound);
+  /* The star's label is the table's key "Favourite", in English as it stands and in Polish as the table gives it. */
+  const favPlLine = fs.readFileSync(path.join(ROOT, "src", "modules", "ui-lang.js"), "utf8").split("\n").find(l => l.startsWith('  "Favourite":'));
+  const favPl = favPlLine ? JSON.parse(favPlLine.slice('  "Favourite":'.length).replace(/,\s*$/, "")) : "(not in the table)";
+  const favWord = pl => { document.getElementById("pax").value = ""; SYSTEM[0] = pl ? "pl-PL" : "en-US"; const o = pickAnswer("open", { profiles: 1 }); SYSTEM[0] = "en-US"; return o && o.words && o.words.fav; };
+  const favEn = favWord(false), favPlSaid = favWord(true);
+  check(favEn === "Favourite" && favPlSaid === favPl && favPl !== "Favourite",
+    "6fav8 the page is given the star's label under the key \"Favourite\", the Polish read from the table: " + JSON.stringify([favEn, favPlSaid]));
   /* 6fav6: each deciding line of the favourites list, changed in a copy of the module, turns its own check red. */
   if (process.env.ETIUDA_PLANTS === "off") console.log("  SKIP  6fav6 the favourites list's two plants (ETIUDA_PLANTS=off)");
   else {

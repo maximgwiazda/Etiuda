@@ -9690,7 +9690,7 @@ What is typed here stays in this browser.`;
     "A desk belongs to one team at a time. This desk leaves its current team first, then joins {LEAD}'s team.": "Stanowisko może należeć tylko do jednego zespołu. Najpierw opuści obecny zespół, a potem dołączy do zespołu, który prowadzi {LEAD}.",
     "Confirm": "Potwierdź",
     "This desk is on another team, and keeps to one team at a time. The invitation was not used, and nothing changed.": "To stanowisko jest w innym zespole i należy do jednego zespołu naraz. Zaproszenia nie użyto i nic się nie zmieniło.",
-    "The organisation's IT sets this desk's team, so this desk stays on it. The invitation was not used, and nothing changed.": "Zespół tego stanowiska ustawia dział IT organizacji, więc stanowisko w nim zostaje. Zaproszenia nie użyto i nic się nie zmieniło.",
+    "The organisation's IT department sets this desk's team. The invitation was not used.": "Zespół tego stanowiska ustawia dział IT organizacji. Zaproszenia nie użyto.",
     "This desk's request to its current team is still being taken back at the relay. Once it is, open this invitation again.": "Prośba tego stanowiska do obecnego zespołu jest jeszcze cofana w przekaźniku. Gdy to się skończy, proszę otworzyć to zaproszenie ponownie.",
     "This desk has a request open to join {LEAD}'s team. Cancel it in Settings, then open this invitation again.": "Z tego stanowiska wysłano prośbę o dołączenie do zespołu, który prowadzi {LEAD}. Należy ją anulować w Ustawieniach, a potem ponownie otworzyć to zaproszenie.",
     // The sign-in (board 980): the copywriter's words.
@@ -9986,8 +9986,8 @@ What is typed here stays in this browser.`;
     "On this network the team's updates arrive about once a minute, not live.": "W tej sieci aktualizacje zespołu docierają mniej więcej co minutę, a nie na bieżąco.",
     "This network blocks the live connection. Etiuda checks for updates about once a minute instead.": "Ta sieć blokuje połączenie na żywo. Etiuda sprawdza aktualizacje mniej więcej co minutę.",
     /* Claudette's words, 2026-11-17, a team file naming a relay this build does not use: one sentence and the next, on the row whole. */
-    "The team file of {TEAM} names a relay this Etiuda does not use, so this desk does not follow it: it keeps its team, its catalog and its connection as they were, and sends nothing there.": "{TEAM} wskazuje w swoim pliku przekaźnik, z którego ta Etiuda nie korzysta, więc to stanowisko za nim nie podąża: zachowuje zespół, katalog i połączenie bez zmian i niczego tam nie wysyła.",
-    "A new invitation from the team leader is needed.": "Potrzebne jest nowe zaproszenie od lidera zespołu.",
+    "{TEAM} uses a service this Etiuda does not support, so this desk no longer receives its updates.": "Zespół {TEAM} korzysta z usługi, której ta Etiuda nie obsługuje, więc stanowisko nie otrzymuje już jego aktualizacji.",
+    "Ask the team leader for a new invitation.": "Należy poprosić lidera zespołu o nowe zaproszenie.",
     "Another catalog of the team has a newer revision.": "Inny katalog zespołu ma nowszą wersję.",
     "Other catalogs of the team with a newer revision: {N}.": "Inne katalogi zespołu z nowszą wersją: {N}.",
     "At the request of the team leader's Studio, a copy of the catalog in use here was sent to the team.": "Na prośbę Studia lidera zespołu przesłano zespołowi kopię katalogu używanego na tym stanowisku.",
@@ -18923,7 +18923,7 @@ What is typed here stays in this browser.`;
   }
   function relayElsewhereWords(l) {
     const team = teamTitle(l);
-    return { lead: t("The team file of {TEAM} names a relay this Etiuda does not use, so this desk does not follow it: it keeps its team, its catalog and its connection as they were, and sends nothing there.").split("{TEAM}").join(team), body: t("A new invitation from the team leader is needed.") };
+    return { lead: t("{TEAM} uses a service this Etiuda does not support, so this desk no longer receives its updates.").split("{TEAM}").join(team), body: t("Ask the team leader for a new invitation.") };
   }
   function relayElsewhereNote(l) {
     const w = relayElsewhereWords(l);
@@ -19193,7 +19193,7 @@ What is typed here stays in this browser.`;
     }
     if (joinMode === "refused") return {
       title: t("Join a team"),
-      line: joinWhy === "relay-mirror" ? t("Etiuda could not save the team's files on this computer. Free disk space or allow Etiuda to write in its folder, then select Join again.") : joinWhy === "silent" ? t("This folder could not be reached, so nothing was written.") : joinWhy === "pinned" ? t("This invitation names a team this desk already knows, from a different team leader, and was not used. Notify the team leader.") : joinWhy === "policy" ? t("The organisation's IT sets this desk's team, so invitations are turned off.") : joinWhy === "team-policy" ? t("The organisation's IT sets this desk's team, so this desk stays on it. The invitation was not used, and nothing changed.") : joinWhy === "on-team" ? t("This desk is on another team, and keeps to one team at a time. The invitation was not used, and nothing changed.") : joinWhy === "leaving" ? t("This desk's request to its current team is still being taken back at the relay. Once it is, open this invitation again.") : joinWhy === "asking" ? t("This desk has a request open to join {LEAD}'s team. Cancel it in Settings, then open this invitation again.").split("{LEAD}").join(joinWhyLead || t("the team leader")) : joinWhy === "waiting" ? t("Invitation pending until organisation settings are loaded.") : t("This invitation cannot be read, so nothing was changed."),
+      line: joinWhy === "relay-mirror" ? t("Etiuda could not save the team's files on this computer. Free disk space or allow Etiuda to write in its folder, then select Join again.") : joinWhy === "silent" ? t("This folder could not be reached, so nothing was written.") : joinWhy === "pinned" ? t("This invitation names a team this desk already knows, from a different team leader, and was not used. Notify the team leader.") : joinWhy === "policy" ? t("The organisation's IT sets this desk's team, so invitations are turned off.") : joinWhy === "team-policy" ? t("The organisation's IT department sets this desk's team. The invitation was not used.") : joinWhy === "on-team" ? t("This desk is on another team, and keeps to one team at a time. The invitation was not used, and nothing changed.") : joinWhy === "leaving" ? t("This desk's request to its current team is still being taken back at the relay. Once it is, open this invitation again.") : joinWhy === "asking" ? t("This desk has a request open to join {LEAD}'s team. Cancel it in Settings, then open this invitation again.").split("{LEAD}").join(joinWhyLead || t("the team leader")) : joinWhy === "waiting" ? t("Invitation pending until organisation settings are loaded.") : t("This invitation cannot be read, so nothing was changed."),
       body: "",
       acts: [["back", t("Cancel")]]
     };
@@ -31745,11 +31745,7 @@ What is typed here stays in this browser.`;
     return (invited || []).map((x) => '<div class="sgn-code sgn-invite" data-signin-invite-row><span>' + esc(signinInvitedLine(x)) + '</span><button type="button" class="btn primary" data-signin-act="join" data-signin-invite="' + esc(String(x.n)) + '">' + esc(t("Join")) + "</button></div>").join("") + (refused ? signinJoinRefusedHtml() : "");
   }
   function signinInvitedLine(x) {
-    if (!x.lead && !x.team) return [
-      t("This account is invited to join a team."),
-      x.until ? named(t("Open until {DATE}."), "{DATE}", doorDay(x.until, Date.now())) : "",
-      t("The team and its team leader are shown once the team leader confirms this account's address.")
-    ].filter(Boolean).join(" ");
+    if (!x.lead && !x.team) return x.until ? t("This account is invited to join a team.") + " " + named(t("Open until {DATE}."), "{DATE}", doorDay(x.until, Date.now())) : t("This account is invited to join a team.");
     const line = named(x.lead ? named(t("{LEAD} invites this account to join {TEAM}."), "{LEAD}", x.lead) : t("This account is invited to join {TEAM} by its team leader."), "{TEAM}", x.team || t("Team"));
     return x.until ? line + " " + named(t("Open until {DATE}."), "{DATE}", doorDay(x.until, Date.now())) : line;
   }
@@ -46814,6 +46810,7 @@ What is typed here stays in this browser.`;
       again: t("The reply copied last"),
       none: t("A different word may do better."),
       stamp: t("Commits the firm"),
+      fav: t("Favourite"),
       empty: wholeThingEmpty() ? t("Etiuda is ready for its first replies.") : t("Nothing here yet."),
       who: t("Etiuda fills the reply in for this conversation"),
       langTitle: t("Click to switch replies to the next language"),

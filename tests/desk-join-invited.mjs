@@ -426,11 +426,11 @@ CASES.nameless = (pg) => {
   const inv = [{ n: 0, lead: "", team: "Front desk", until: UNTIL }];
   const en = drawn(Object.assign({}, VIEWS.noteam, { invited: inv }), "en", pg), pl = drawn(Object.assign({}, VIEWS.none, { invited: inv }), "pl", pg);
   const enRow = "This account is invited to join Front desk by its team leader.", plRow = "Lider zespołu zaprasza to konto do zespołu. Zespół: Front desk.";
-  /* No names at all, as for an address not yet confirmed: the nameless line, then when the names appear. */
+  /* No names at all, as for an address not yet confirmed: the nameless line alone; the confirm says when the names appear. */
   const inv0 = [{ n: 0, lead: "", team: "", until: UNTIL }];
   const en0 = drawn(Object.assign({}, VIEWS.noteam, { invited: inv0 }), "en", pg), pl0 = drawn(Object.assign({}, VIEWS.none, { invited: inv0 }), "pl", pg);
-  const noNames = has(words(en0.acct), "This account is invited to join a team.") && has(words(en0.acct), NAMES_LATER)
-    && has(words(pl0.acct), tablePl("This account is invited to join a team.")) && has(words(pl0.acct), tablePl(NAMES_LATER))
+  const noNames = has(words(en0.acct), "This account is invited to join a team.") && !has(words(en0.acct), NAMES_LATER)
+    && has(words(pl0.acct), tablePl("This account is invited to join a team.")) && !has(words(pl0.acct), tablePl(NAMES_LATER))
     && !has(words(en.acct), NAMES_LATER);
   const rowOk = noNames && has(words(en.door), enRow) && has(words(en.acct), enRow) && has(words(pl.full), plRow) && has(words(pl.acct), plRow)
     && !/ invites this account to join /.test(words(en.door + en.acct)) && !has(words(en.door + en.acct), "The team leader invites");
