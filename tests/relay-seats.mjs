@@ -2192,7 +2192,8 @@ async function main() {
     const unchanged = dumpOf(w) === before;
     const withHeir = await handWith(w, w.lead, k2, certFor(k2.pub, lic, t, DAY, { lead: true }), release);
     const handed = storeOf(w).get("team").lead.pub === k2.pub;
-    const tr = await team({}), T = hex(16), L = hex(16);
+    /* Begun on a trial: a trial's grant over the kit's default paid grant would meet trial-over-paid. */
+    const tr = await team({ paid: false }), T = hex(16), L = hex(16);
     tr.R.clock.now += MIN;
     const onTrial = await renew(tr, grantAt(tr.lead.pub, tr.R.clock.now, undefined, { fields: { licence: T, paid: false } }));
     tr.R.clock.now += MIN;
