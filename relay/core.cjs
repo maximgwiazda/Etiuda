@@ -904,7 +904,8 @@ function createCore(deps) {
     let since = false;
     since = !!named && plain(cert) && Number.isSafeInteger(cert.issued) && cert.issued >= named.at; /* plant:freed-issued */
     const lic = teamLicence();
-    if (since && plain(cert) && (cert.deskOnly === true || (lic !== null && cert.licence !== lic))) since = false; /* plant:freed-licence */
+    /* Only a certificate of the team's own licence clears a name; where no grant has named the licence, nothing clears one before it lapses. */
+    if (since && plain(cert) && (cert.deskOnly === true || lic === null || cert.licence !== lic)) since = false; /* plant:freed-licence */
     return !!named && !since;
   }
 
@@ -987,6 +988,71 @@ function createCore(deps) {
     if (!Array.isArray(list) || list.indexOf(key) < 0) return null;
     return no("revoked"); /* plant:revoked-hold */
   }
+  /* A TEAM WHOSE ONLY LEAD IS FREED is not taken over: no other key may move its lead, so a new lead makes a new team. A lead the freed
+     list names has one act left, a handover (/lead) to another key holding a current certificate of the team's own licence that no freed
+     name holds back (heirHolds); never devices, invites, door, a grant or a create, and once handed over its key leads nothing. Until the
+     freeing reaches the relay, the departing lead keeps its calls while its certificate runs (7 days on a licence that follows Entra, 30 on
+     another), may hand the team to a seated colleague then or after it has run out, and keeps the allowances below. */
+  /* THE LEAD'S CERTIFICATE. On a team that holds a licence, each signed call that changes the team (devices, invites, door, a handover)
+     carries `seat`, a current certificate for the lead's key of that licence, so a lead's control ends with its seat. Any certificate of
+     the licence counts, a desk seat's as well as a lead seat's, since certificates carry no seat kind; a desk-only one is refused on its
+     shape (certWhy), and the service gives a lead none, a desk-only licence holding no lead seat. Two allowances take one that has run
+     out: past the team's grant, a take-away (`takeAway`: a list that only removes, a call that only drops, the door closed), on to the
+     team's sweep, 90 days past a paid end and 30 past a trial's; and while a paid team works past its paid end, any call but a handover,
+     on a certificate that ran to that end (leadPastPaid). Any other call is told the lapse where the lapse refuses it, and the seat
+     otherwise. A handover may carry the certificate of the key it moves to (`toPub`) in place of the old key's (heirHolds), for a person
+     who has just changed keys or a colleague taking the team over. On a team holding no licence only a named key is asked, and nothing
+     clears it (freedBefore). A store's lead is never asked. */
+  function leadSeat(team, seat, takeAway, toPub) {
+    const pub = team.lead.pub, lic = teamLicence(), now = clock();
+    if (team.store) return null;
+    const named = freedBefore(undefined, pub);
+    let asked = true;
+    asked = lic !== null || named; /* plant:lead-seat-asked */
+    if (!asked) return null;
+    let runOut = false;
+    runOut = takeAway === true && now >= team.until; /* plant:lead-seat-lapse */
+    let pastPaid = false;
+    pastPaid = toPub === undefined && !named && leadPastPaid(seat, pub); /* plant:lead-past-paid */
+    let own = true;
+    own = lic !== null && is(HEX64, pub) && certWhy(seat, pub, [lic], now, roots, revokedNow(), runOut || pastPaid) === null; /* plant:lead-freed-cert */
+    if (own && !freedBefore(seat, pub)) return null;
+    let heir = true;
+    heir = toPub !== undefined && heirHolds(seat, toPub); /* plant:lead-heir */
+    if (heir) return null;
+    let told = null;
+    told = takeAway === true ? null : lapseGate(true); /* plant:lead-seat-told */
+    return told || no("seat-lapsed");
+  }
+  /* Whether `seat` is a current certificate of the team's licence for `toPub`, the key a handover moves the lead to, that no freed name
+     holds back: the one condition on which a lead may hand its team over without a current certificate of its own. */
+  function heirHolds(seat, toPub) {
+    const lic = teamLicence();
+    if (lic === null || !is(HEX64, toPub) || certWhy(seat, toPub, [lic], clock(), roots, revokedNow(), false) !== null) return false;
+    let free = true;
+    free = !freedBefore(seat, toPub); /* plant:heir-not-freed */
+    return free;
+  }
+  /* Whether `cert` is the lead's last certificate of the team's licence, run out with a paid team's paid end while the team still works:
+     it ran to that end, so its holder kept the seat as long as the licence ran. The lead of a team in that working time is taken as before
+     the certificate rule; one whose certificate ended earlier, and one the freed list names, are not. */
+  function leadPastPaid(cert, pub) {
+    const team = store.get("team"), lic = teamLicence(), now = clock();
+    if (!team || lic === null || !plain(cert) || !Number.isSafeInteger(cert.until) || now < cert.until) return false;
+    const p = paidEnd(team);
+    let ranOn = false;
+    ranOn = p !== null && cert.until >= p; /* plant:lead-ran-to-paid */
+    if (!ranOn || lapseOf(team, now).state !== "working") return false;
+    return certWhy(cert, pub, [lic], now, roots, revokedNow(), true) === null && !freedBefore(cert, pub);
+  }
+  /* Whether the team's lead is one the freed list names and no certificate of its own, issued since, takes back: such a lead posts no
+     grant and no create (renew, create). */
+  function leadNamedFreed(team, seat) {
+    const pub = team.lead.pub, lic = teamLicence();
+    if (team.store || !freedBefore(undefined, pub)) return false;
+    const back = lic !== null && certWhy(seat, pub, [lic], clock(), roots, revokedNow(), false) === null && !freedBefore(seat, pub);
+    return !back;
+  }
 
   /* The grant is judged first, and the object judges it again after the Worker did. The team keeps the grant's until and paid and
      nothing else of it, by keptGrant. A swept id keeps only the lead's public key, and a create under another key is refused. */
@@ -998,6 +1064,8 @@ function createCore(deps) {
     const team = store.get("team");
     if (team && (team.lead.keyId !== lead.keyId || team.lead.pub !== lead.pub)) return no("not-enrolled"); /* plant:create-taken */
     if (team && !grantFits(team, b.grant)) return no("bad-grant"); /* plant:store-create-fits */
+    /* A repeat create by a lead the freed list names is refused as its grant route is: it would move the team to another licence. */
+    if (team && leadNamedFreed(team, b.seat)) return no("bad-grant"); /* plant:create-freed */
     const swept = team ? undefined : store.get("swept");
     if (swept === "ended") return no("swept-other-lead"); /* plant:store-ended-create */
     const marked = is(HEX64, swept); /* plant:swept-new */
@@ -1053,6 +1121,10 @@ function createCore(deps) {
     if (why === "revoked") return no("revoked"); /* plant:renew-revoked */
     if (why !== null) return no("bad-grant"); /* plant:renew-grant */
     if (!grantFits(team, b.grant)) return no("bad-grant"); /* plant:store-renew-fits */
+    /* A lead the team's freed list names posts no grant, unless a certificate of its own issued since takes it back: the service gives
+       a freed key none, and one naming another licence, or a trial's, would move the team off its own. A lead not named is never asked,
+       so a renewal, a purchase or a new licence after an ended one goes on. */
+    if (leadNamedFreed(team, b.seat)) return no("bad-grant"); /* plant:renew-freed-licence */
     const next = keptGrant(team, b.grant);
     /* A grant that does not move the team on is taken only where it would change nothing, or where the grant in force was
        signed by a key now revoked; otherwise it is refused, and nothing is cleared for it. */
@@ -1090,6 +1162,8 @@ function createCore(deps) {
     /* The signature before anything that reads the team's rows, so a caller with the rt learns nothing of the handover
        time or the desks (the test architect's C1 on e700ebb4). */
     if (!verified(team.lead.pub, leadBytes(rt, to.keyId, to.pub, b.t), b.sig)) return no("bad-signature"); /* plant:lead-move-sig */
+    const freedMove = leadSeat(team, b.seat, false, to.pub);
+    if (freedMove) return freedMove; /* plant:lead-move-freed */
     if (Number.isSafeInteger(team.handoverT) && b.t <= team.handoverT) return no("replay-rev"); /* plant:lead-handover-order */
     if (to.pub === team.lead.pub) return no("bad-signature"); /* plant:lead-same-key */
     if (store.get("dev:" + deskIdOf(to.pub)) || store.get("gone:" + deskIdOf(to.pub))) return no("not-enrolled"); /* plant:lead-desk-refusal */
@@ -1177,6 +1251,8 @@ function createCore(deps) {
     if (!fresh(b.t)) return no("nonce-stale"); /* plant:devices-fresh */
     if (b.keys.length > KEYS_MAX) return no("team-size"); /* plant:devices-cap */
     if (!verified(team.lead.pub, devicesBytes(rt, b.rev, b.t, b.keys, from), b.sig)) return no("bad-signature"); /* plant:devices-sig */ /* plant:devices-unsigned */
+    const freedList = leadSeat(team, b.seat, onlyRemoves(b.keys));
+    if (freedList) return freedList; /* plant:devices-lead-freed */
     /* On a store S alone is not enough, since the person's folder holds it: the list also carries a store certificate for the store's
        person and the signature of the computer it names. */
     if (team.store && !storeListed(team, b)) return no("seat-lapsed"); /* plant:store-devices */
@@ -1452,6 +1528,8 @@ function createCore(deps) {
     coveredDoor = b.dropDoor; /* plant:door-drop-signed */
     const bytes = invitesBytes(rt, b.t, b.add, b.drop, covered, coveredDoor);
     if (!verified(team.lead.pub, bytes, b.sig)) return no("bad-signature"); /* plant:invites-sig */ /* plant:invites-unsigned */
+    const freedInvites = leadSeat(team, b.seat, onlyDrops(b.add, b.drop, wrapRows, dropDoorRows));
+    if (freedInvites) return freedInvites; /* plant:invites-lead-freed */
     const seen = "seen:" + sha256(bytes);
     if (store.get(seen) !== undefined) return no("replay-counter"); /* plant:invites-replay */
     /* A team past its grant still lets its lead drop invitations; nothing is added and no wrap is replaced.
@@ -1713,10 +1791,15 @@ function createCore(deps) {
       /* Every computer of a store holds its lead key S, and the folder holds it too, so S signs lists and opens no session. */
       if (team.store) return no("not-enrolled"); /* plant:store-lead-hello */
       /* A Studio is judged as a desk is, by its person: on a team whose grant carries seats the lead's session carries the certificate
-         of its person's lead seat. What takes access away is a signed call, never a session, so a lapsed seat still lets the lead go.
-         On a team without seats the lead's key is not asked: its grant is its seat. */
+         of its person's lead seat, as its signed calls do (leadSeat). On a team without seats the lead's key is asked a certificate as a
+         desk's key is, lapse first, where the team holds a licence or the grant's freed list names it; otherwise its grant is its seat. */
       let seat = { ok: true };
       if (plain(store.get("seats"))) seat = seatGate(b.seat, b.pub); /* plant:seat-lead */
+      let leadAsked = freedBefore(undefined, b.pub);
+      leadAsked = leadAsked || teamLicence() !== null; /* plant:lead-licence-hello */
+      if (!plain(store.get("seats")) && leadAsked) seat = ordinaryLapse() || anySeat(b.seat, b.pub, teamLicence()); /* plant:lead-freed-hello */
+      /* A paid team working past its paid end opens its lead's session on the certificate that ran to that end, to the working end. */
+      if (!seat.ok && !plain(store.get("seats")) && leadPastPaid(b.seat, b.pub)) seat = { ok: true, note: null, end: paidEnd(team) + WORK_AFTER_MS }; /* plant:lead-hello-past-paid */
       if (!seat.ok) return seat;
       return issue(b.challenge, seated({ key: b.key, inv: null }, seat), seat.note);
     }
@@ -1927,6 +2010,8 @@ function createCore(deps) {
     if (!b.refs.every(r => is(HEX32, r)) || new Set(b.refs).size !== b.refs.length) return no("bad-signature");
     if (!fresh(b.t)) return no("nonce-stale");
     if (!verified(team.lead.pub, doorBytes(rt, b.t, b.refs), b.sig)) return no("bad-signature"); /* plant:door-lead-sig */
+    const freedDoor = leadSeat(team, b.seat, b.refs.length === 0);
+    if (freedDoor) return freedDoor; /* plant:door-lead-freed */
     const was = store.get("door");
     if (plain(was) && Number.isSafeInteger(was.t) && b.t <= was.t) return no("replay-rev"); /* plant:door-replay */
     const lapsed = lapseGate(true);
