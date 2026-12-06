@@ -10655,9 +10655,10 @@ function signinJoinSettle(held, n, said) {
   if ((said === "waiting" || said === "accepted") && inv.team && inv.lead.key) out.joinKnock = { team: inv.team, lead: inv.lead.key }; /* plant:join-knock */
   else if (said === "accepted") delete out.joinKnock; /* plant:knock-accepted */
   /* An invitation naming no team and no key (one the provider does not vouch) owes its knock only once a later answer names the door its
-     confirmation seated (signinConfirmedOf): until then the Join is a request waiting for the lead, and knocks nothing. */
+     confirmation seated (signinConfirmedOf): until then the Join is a request waiting for the lead, and knocks nothing. A press answered
+     accepted on it completes a lead's Accept that waited for the person (offered), and owes the same. */
   if (said === "waiting" || said === "accepted") delete out.joinConfirm;
-  if (said === "waiting" && !inv.team && !inv.lead.key) out.joinConfirm = { licence: inv.licence }; /* plant:join-confirm */
+  if ((said === "waiting" || said === "accepted") && !inv.team && !inv.lead.key) out.joinConfirm = { licence: inv.licence }; /* plant:join-confirm */
   return out;
 }
 /* THE CONFIRMED REQUEST'S DOOR beside a seated answer (`confirmed`, the licence service's confirmedOf): {licence, team, key} on the licence

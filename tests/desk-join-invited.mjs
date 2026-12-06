@@ -44,8 +44,8 @@ const MANAGE = fs.readFileSync(path.join(ROOT, "src", "modules", "manage.js"), "
 const MENUS = fs.readFileSync(path.join(ROOT, "src", "modules", "header-menus.js"), "utf8");
 const TEMPLATE = fs.readFileSync(path.join(ROOT, "src", "template.html"), "utf8");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const SHELL_PLANTS = 23, PAGE_PLANTS = 12;
-const EXPECTED = 19 + (PLANTS_OFF ? 0 : SHELL_PLANTS + PAGE_PLANTS);
+const SHELL_PLANTS = 24, PAGE_PLANTS = 12;
+const EXPECTED = 20 + (PLANTS_OFF ? 0 : SHELL_PLANTS + PAGE_PLANTS);
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -272,6 +272,26 @@ CASES.knockConfirmed = () => {
     && S.signinConfirmedOf(null, cert) === null && JSON.stringify(S.signinConfirmedOf(Object.assign({ extra: 1 }, confirmed), cert)) === JSON.stringify(confirmed);
   return !!body && !("team" in body) && owedNone && !("joinConfirm" in vouched) && owes(vouched, TEAM) && waited
     && knocked.join() === "false,false,true,false" && io.joins.join() === "1" && !("joinKnock" in io.held) && !("joinConfirm" in io.held) && shape;
+};
+/* dji17: a Join of such an invitation answered accepted (the lead's Accept waited for the person's own press, "offered") owes its knock
+   the same way: none until the seated answer names the door its confirmation seated, then that door once. A vouched invitation's accepted
+   Join owes its own knock and no confirmation. */
+CASES.knockOffered = () => {
+  const io = { held: null, joins: [], saved: 0, told: 0 }, S = shellOf(undefined, io);
+  if (!S.signinJoinKnockNow) return false;
+  const inv = S.signinInvitedOf(ANSWER_INVITED), F = "f".repeat(32), knocked = [];
+  io.held = S.signinJoinSettle({ invited: inv, asked: [], cert: null, doors: [] }, 1, "accepted");
+  const owedNone = !("joinKnock" in io.held) && !!io.held.joinConfirm && io.held.joinConfirm.licence === F;
+  const vouched = S.signinJoinSettle({ invited: inv, asked: [] }, 0, "accepted");
+  const renew = (i, c) => {
+    const cert = { licence: F, issued: NOW + i + 1, until: UNTIL, sig: { value: "o" + i } };
+    io.held = S.signinSettleSeat(io.held, Object.assign({ ok: true, code: "", cert, doors: [doorFor(OTHER_TEAM), doorFor(TEAM)], doorsSig: "x", asked: [] }, c ? { confirmed: c } : {}), NOW + i, NOW + i, 0);
+    knocked.push(S.signinJoinKnockNow());
+  };
+  renew(0);
+  renew(1, { licence: F, team: TEAM, key: LEAD_KEY });
+  renew(2, { licence: F, team: TEAM, key: LEAD_KEY });
+  return owedNone && !("joinConfirm" in vouched) && owes(vouched, TEAM) && knocked.join() === "false,true,false" && io.joins.join() === "1" && !("joinConfirm" in io.held);
 };
 /* dji6: the order page's handoff is the fragment the shell builds from its own view, unchanged: the same value the old screens showed. */
 CASES.handoff = () => {
@@ -612,6 +632,7 @@ check(await run("knockNoMore"), "dji11 the renewals after the knock knock no mor
 check(await run("knockAccepted"), "dji13 an accepted Join sets joinKnock so the knock survives a failed renewal after Join and fires once a later renewal hands the door");
 check(await run("knockOwnLead"), "dji15 the knock is owed by team and the inviting lead's key: another lead's door under the same team id, handed first, is not knocked; an invitation naming no key owes none");
 check(await run("knockConfirmed"), "dji16 an invitation naming no team and no key is joined by the ask alone and knocks nothing while it waits; the seated answer naming the door its confirmation seated, on that licence, knocks it once; a vouched Join's knock is as before");
+check(await run("knockOffered"), "dji17 a Join of an invitation naming no team and no key answered accepted (an Accept that waited for the person) knocks nothing until the seated answer names the door its confirmation seated, then that door once");
 check(await run("pageFull"), "dji14 a Join refused full keeps the invitation and says truthfully that no desk seat is free, English and Polish");
 check(await run("noPaste"), "dji7 no paste field outside the empty desk: Settings, the Library and the Menu draw no Join a team, and no request card offers the paste");
 
@@ -652,7 +673,8 @@ if (!PLANTS_OFF && !sliced) {
   await plantShell("djp25", ["else if (said === \"accepted\") delete out.joinKnock; /* plant:knock-accepted */", ""], "knockNoMore", "knock-accepted cut: an accepted Join without a team would still owe another team's knock");
   await plantShell("djp23", ["if ((said === \"waiting\" || said === \"accepted\") && inv.team && inv.lead.key) out.joinKnock = { team: inv.team, lead: inv.lead.key }; /* plant:join-knock */", ""], "knockOnce", "join-knock cut: a waiting Join would owe no knock");
   await plantShell("djp31", ["if ((said === \"waiting\" || said === \"accepted\") && inv.team && inv.lead.key) out.joinKnock = { team: inv.team, lead: inv.lead.key }; /* plant:join-knock */", "if (said === \"waiting\" && inv.team && inv.lead.key) out.joinKnock = { team: inv.team, lead: inv.lead.key };"], "knockAccepted", "join-knock without accepted: a failed renewal after Join would lose its knock");
-  await plantShell("djp32", ["if (said === \"waiting\" && !inv.team && !inv.lead.key) out.joinConfirm = { licence: inv.licence }; /* plant:join-confirm */", ""], "knockConfirmed", "join-confirm cut: a confirmed request would never knock");
+  await plantShell("djp32", ["if ((said === \"waiting\" || said === \"accepted\") && !inv.team && !inv.lead.key) out.joinConfirm = { licence: inv.licence }; /* plant:join-confirm */", ""], "knockConfirmed", "join-confirm cut: a confirmed request would never knock");
+  await plantShell("djp36", ["if ((said === \"waiting\" || said === \"accepted\") && !inv.team && !inv.lead.key) out.joinConfirm = { licence: inv.licence }; /* plant:join-confirm */", "if (said === \"waiting\" && !inv.team && !inv.lead.key) out.joinConfirm = { licence: inv.licence };"], "knockOffered", "join-confirm only on waiting: a press completing an offered Accept would never knock");
   await plantShell("djp33", ["if (ans.cert) signinConfirmKnock(out, ans.confirmed); /* plant:confirm-settle */", ""], "knockConfirmed", "confirm-settle cut: the answer naming the door would knock nothing");
   await plantShell("djp34", ["if (!c || !confirmed || confirmed.licence !== c.licence) return; /* plant:confirm-licence */", "if (!c || !confirmed) return;"], "knockConfirmed", "confirm-licence loosened: a door on another licence would be knocked");
   await plantShell("djp35", ["if (!/^t-[0-9a-f]{16}$/.test(String(v.team)) || !/^[0-9a-f]{64}$/.test(String(v.key))) return null; /* plant:confirmed-shape */", ""], "knockConfirmed", "confirmed-shape cut: a door out of shape would be kept");
