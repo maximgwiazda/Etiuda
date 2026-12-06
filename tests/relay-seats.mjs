@@ -15,7 +15,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "relay-seats-plants-"));
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 282;
+const EXPECTED = 294; /* + 3 legs (the lead seat's mark at a handover, a desk seat's certificate is no lead's, the heir is another person) + 9 plants */
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 /* ETIUDA_PLANT_ONLY, a comma list of plant tags or planted names: only those plants run, every other is skipped, so one plant is proved
    alone without the whole sweep. */
@@ -106,7 +106,7 @@ async function team(o) {
 function leadSeatOf(w) {
   const st = w.R.stores.get(w.rt), seats = st && st.get("seats"), tl = st && st.get("teamLicence");
   const lic = seats && seats.licence ? seats.licence : tl && tl.licence ? tl.licence : null;
-  return lic ? certFor(w.lead.pub, lic, w.R.clock.now, DAY) : undefined;
+  return lic ? certFor(w.lead.pub, lic, w.R.clock.now, DAY, { lead: true }) : undefined;
 }
 const withLeadSeat = (w, body) => { const seat = leadSeatOf(w); return seat ? Object.assign(body, { seat }) : body; };
 function devicesOf(w, names) {
@@ -393,7 +393,7 @@ async function main() {
     const toldRemoved = await sessionAs(w, "a");
     const ro = await team({ seats: true, paid: false });
     ro.R.clock.now = T0 + 31 * DAY;
-    const lapse = await session(ro, ro.lead, certFor(ro.lead.pub, ro.licence, T0, span));
+    const lapse = await session(ro, ro.lead, certFor(ro.lead.pub, ro.licence, T0, span, { lead: true }));
     const roRemoved = await devicesOf(ro, ["a"]);
     /* A door request up, then taken back after its certificate ran out with evidence past it. */
     const dw = await team({ seats: true, desks: ["b"] });
@@ -674,12 +674,12 @@ async function main() {
     const w = await team({ seats: true });
     const t = w.R.clock.now, other = keyPair(false);
     const none = await session(w, w.lead);
-    const own = await session(w, w.lead, certFor(w.lead.pub, w.licence, t, span));
-    const otherKey = await session(w, w.lead, certFor(other.pub, w.licence, t, span));
+    const own = await session(w, w.lead, certFor(w.lead.pub, w.licence, t, span, { lead: true }));
+    const otherKey = await session(w, w.lead, certFor(other.pub, w.licence, t, span, { lead: true }));
     /* The author loses the role at once and never proves again; colleagues do. Past its end and M the lead's session is refused, and so
        is every call that changes the team on its run-out certificate (the team still working): a desk taken off, an invitation dropped,
        the door closed, the team handed over. Once its person proves again, each goes. */
-    const inv = hex(16), lic = w.licence, ownCert = certFor(w.lead.pub, lic, t, span);
+    const inv = hex(16), lic = w.licence, ownCert = certFor(w.lead.pub, lic, t, span, { lead: true });
     const addRow = [{ id: inv, hash: sha(hex(32)) }];
     const added = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/invites", { json: { add: addRow, drop: [], t, seat: ownCert, sig: signHex(w.lead, C.invitesBytes(w.rt, t, addRow, [])) } });
     w.R.clock.now = t + span + M;
@@ -699,8 +699,8 @@ async function main() {
     };
     const ran = await takeAways(ownCert);
     w.R.clock.now += MIN;
-    const back = await takeAways(certFor(w.lead.pub, lic, w.R.clock.now, span));
-    const newLead = await session(w, back.next, certFor(back.next.pub, lic, w.R.clock.now, span));
+    const back = await takeAways(certFor(w.lead.pub, lic, w.R.clock.now, span, { lead: true }));
+    const newLead = await session(w, back.next, certFor(back.next.pub, lic, w.R.clock.now, span, { lead: true }));
     const four = r => ({ removes: said(r.removed), drops: said(r.dropped), closesDoor: said(r.closed), handsOver: said(r.handed) });
     const ok = refused(none, "seat-lapsed") && opened(own) && refused(otherKey, "seat-lapsed") && added.status === 200 && refused(former, "seat-lapsed")
       && ["removed", "dropped", "closed", "handed"].every(k => refused(ran[k], "seat-lapsed")) && ["removed", "dropped", "closed", "handed"].every(k => back[k].status === 200)
@@ -1134,7 +1134,7 @@ async function main() {
       c = certFor(k.pub, L, w.R.clock.now, 7 * DAY);
       checked("doorRequest", await knockWith(w, k, c), c, k);
       checked("doorResume", await knockWith(w, k, c), c, k);
-      const lead = await session(w, w.lead, kind === "entra" ? certFor(w.lead.pub, L, w.R.clock.now, 7 * DAY) : undefined);
+      const lead = await session(w, w.lead, kind === "entra" ? certFor(w.lead.pub, L, w.R.clock.now, 7 * DAY, { lead: true }) : undefined);
       got.lead = opened(lead) ? (rowOf(w, lead).seat ? "seat" : "none") : said(lead);
       rows[kind] = got;
     }
@@ -1146,8 +1146,9 @@ async function main() {
   async function leadOrdinaryScene() {
     const w = await team({}), st = await team({ seats: true });
     const none = await session(w, w.lead), strictNone = await session(st, st.lead);
-    const ok = opened(none) && !(rowOf(w, none) || {}).seat && refused(strictNone, "seat-lapsed");
-    return { ok, detail: brief({ ordinaryLeadNone: said(none), entraLeadNone: said(strictNone) }) };
+    const strictOther = await session(st, st.lead, certFor(st.lead.pub, hex(16), st.R.clock.now, DAY, { lead: true }));
+    const ok = opened(none) && !(rowOf(w, none) || {}).seat && refused(strictNone, "seat-lapsed") && refused(strictOther, "seat-lapsed");
+    return { ok, detail: brief({ ordinaryLeadNone: said(none), entraLeadNone: said(strictNone), entraLeadOtherLicence: said(strictOther) }) };
   }
   /* The invitation stage: an unseated token hello is refused, the token unspent, no try counted and the challenge good, so the same
      challenge then opens with a current certificate and spends the token; both resumes ask the seat again; on an Entra team a certificate
@@ -1224,7 +1225,7 @@ async function main() {
   await leg("s24c", doorUntouchedScene, "the door is untouched: on an ordinary team a stranger's certificate of a licence the door does not name, or a desk-only one of a licence it names, knocks not-enrolled, a current one of its licence asks, an empty or missing list is still door, and an enrolled desk's knock opens on the ordinary arm");
   await leg("s24d", midSessionScene, "mid-session: a desk's session ends at its certificate's end (its until that end, a list a millisecond before it read, at it and after it no-hello, a hello then seat-lapsed); a longer certificate leaves the thirty minutes, the lead's session keeps none; a session the strict arm opened on a run-out certificate is ended no-hello once the team is released");
   await leg("s24e", sessionSeatScene, "no hello issues a session for a desk's key without a seat: the enrolled hello and knock, the token hello, both resumes of a bound invitation and the door's request and resume, on an ordinary and an Entra team, each keep the certificate's seat and end no later than it; the lead's on an ordinary team keeps none");
-  await leg("s24f", leadOrdinaryScene, "the lead's key opens with no certificate on an ordinary team, its session keeping no seat, and is refused with none on an Entra team");
+  await leg("s24f", leadOrdinaryScene, "the lead's key opens with no certificate on an ordinary team, its session keeping no seat, and is refused with none, or a lead seat's of another licence, on an Entra team");
   await leg("s24g", inviteStageScene, "the invitation stage on every team: an unseated token hello is refused seat-lapsed, its token unspent, no try counted and its challenge good, which then opens with a current certificate and spends the token; both resumes ask the seat again; on an Entra team another licence's certificate opens it and none is refused");
   await leg("s24h", lapseFirstScene, "lapse first: a lapsed ordinary team's desk is told team-lapsed seated or not, and so is the lead; a read-only team's desk meets the seat, refused with none and open with one");
   /* ---- A freed key at the invitation stage (the relay-admission review's class A): the grant's freed list is the seat rule's at every
@@ -1511,12 +1512,12 @@ async function main() {
     const before = dumpOf(w);
     const bare = await leadCalls(w, undefined, { keep: ["a"], drop: inv.inv, grant: same });
     w.R.clock.now += MIN;
-    const early = await leadCalls(w, certFor(w.lead.pub, w.licence, T0, DAY), { keep: ["a"], drop: inv.inv, grant: same });
+    const early = await leadCalls(w, certFor(w.lead.pub, w.licence, T0, DAY, { lead: true }), { keep: ["a"], drop: inv.inv, grant: same });
     w.R.clock.now += MIN;
-    const otherKey = await leadCalls(w, certFor(keyPair(false).pub, w.licence, w.R.clock.now, DAY), { keep: ["a"], drop: inv.inv, grant: same });
+    const otherKey = await leadCalls(w, certFor(keyPair(false).pub, w.licence, w.R.clock.now, DAY, { lead: true }), { keep: ["a"], drop: inv.inv, grant: same });
     const unchanged = dumpOf(w) === before;
     w.R.clock.now += MIN;
-    const back = await leadCalls(w, certFor(w.lead.pub, w.licence, w.R.clock.now, DAY), { keep: ["a"], drop: inv.inv, grant: same });
+    const back = await leadCalls(w, certFor(w.lead.pub, w.licence, w.R.clock.now, DAY, { lead: true }), { keep: ["a"], drop: inv.inv, grant: same });
     const ok = opened0.status === 200 && allTaken(twinCalls) && named.status === 200 && allRefused(bare, "seat-lapsed") && allRefused(early, "seat-lapsed")
       && allRefused(otherKey, "seat-lapsed") && unchanged && allTaken(back);
     return { ok, detail: brief({ twin: callsSaid(twinCalls), named: said(named), bare: callsSaid(bare), certBeforeFreeing: callsSaid(early),
@@ -1531,12 +1532,12 @@ async function main() {
     const named = await renew(w, grantAt(w.lead.pub, freedAt, undefined, { fields: { licence: L, freed: [{ key: w.lead.pub, at: freedAt }] } }));
     w.R.clock.now += MIN;
     const before = dumpOf(w);
-    const helloNone = await session(w, w.lead), helloEarly = await session(w, w.lead, certFor(w.lead.pub, L, T0, DAY));
-    const helloOther = await session(w, w.lead, certFor(w.lead.pub, hex(16), w.R.clock.now, DAY));
+    const helloNone = await session(w, w.lead), helloEarly = await session(w, w.lead, certFor(w.lead.pub, L, T0, DAY, { lead: true }));
+    const helloOther = await session(w, w.lead, certFor(w.lead.pub, hex(16), w.R.clock.now, DAY, { lead: true }));
     const bare = await leadCalls(w, undefined, { keep: ["a"], drop: inv.inv, grant: same });
     const unchanged = dumpOf(w) === before;
     w.R.clock.now += MIN;
-    const since = certFor(w.lead.pub, L, w.R.clock.now, DAY);
+    const since = certFor(w.lead.pub, L, w.R.clock.now, DAY, { lead: true });
     const helloSince = await session(w, w.lead, since);
     const back = await leadCalls(w, since, { keep: ["a"], drop: inv.inv, grant: same });
     const ok = opened(helloBefore) && named.status === 200 && refused(helloNone, "seat-lapsed") && refused(helloEarly, "seat-lapsed")
@@ -1544,8 +1545,9 @@ async function main() {
     return { ok, detail: brief({ helloBefore: said(helloBefore), named: said(named), helloNone: said(helloNone), helloCertBefore: said(helloEarly),
       helloOtherLicence: said(helloOther), bare: callsSaid(bare), storeUnchanged: unchanged, helloCertSince: said(helloSince), certSince: callsSaid(back) }) };
   }
-  /* A HANDOVER ONTO ANOTHER LICENCE: a lead not freed hands its team on another licence's grant, another seat-counted licence's or a
-     trial's (which names none), as before; a lead the team's freed list names hands it on none, refused before its grant is read. */
+  /* A HANDOVER ONTO ANOTHER LICENCE: a team holding a licence is handed on no other licence's grant, another seat-counted licence's or a
+     trial's (which names none), refused bad-grant even from a lead not freed; a lead the team's freed list names hands it on none, refused
+     before its grant is read. */
   /* A handover carrying `seat`: by default the lead's current certificate (leadSeatOf), none where null. */
   const handTo = async (w, grantOf, seatGiven) => {
     const next = keyPair(false), to = { keyId: next.keyId, pub: next.pub }, t = w.R.clock.now, seat = seatGiven === undefined ? leadSeatOf(w) : seatGiven;
@@ -1564,12 +1566,13 @@ async function main() {
   const trialGrant = (pub, t) => grantAt(pub, t, undefined, { fields: { paid: false } });
   const licenceRow = w => (storeOf(w).get("teamLicence") || {}).licence || null;
   async function handoverLicenceScene() {
-    const h = await licensedOf();
+    const h = await licensedOf(), hBefore = dumpOf(h);
     const handedOther = await handTo(h, (pub, t) => ordinaryGrant(pub, t, hex(16)));
-    const hs = await team({ seats: true });
+    const hs = await team({ seats: true }), hsBefore = dumpOf(hs);
     const handedSeats = await handTo(hs, (pub, t) => grantAt(pub, t, { licence: hex(16), live: t }));
-    const ht = await licensedOf();
+    const ht = await licensedOf(), htBefore = dumpOf(ht);
     const handedTrial = await handTo(ht, trialGrant);
+    const unmoved = dumpOf(h) === hBefore && dumpOf(hs) === hsBefore && dumpOf(ht) === htBefore;
     const u = await team({});
     const handedNever = await handTo(u, (pub, t) => ordinaryGrant(pub, t, hex(16)));
     const f = await licensedOf(), freedAt = f.R.clock.now + MIN;
@@ -1577,11 +1580,11 @@ async function main() {
     const named = await renew(f, grantAt(f.lead.pub, freedAt, undefined, { fields: { licence: f.licence, freed: [{ key: f.lead.pub, at: freedAt }] } }));
     f.R.clock.now += MIN;
     const fBefore = dumpOf(f);
-    const freedHands = await handTo(f, (pub, t) => ordinaryGrant(pub, t, hex(16)), certFor(f.lead.pub, f.licence, T0, DAY));
+    const freedHands = await handTo(f, (pub, t) => ordinaryGrant(pub, t, hex(16)), certFor(f.lead.pub, f.licence, T0, DAY, { lead: true }));
     const fUnchanged = dumpOf(f) === fBefore;
-    const ok = handedOther.status === 200 && handedSeats.status === 200 && handedTrial.status === 200 && handedNever.status === 200
+    const ok = refused(handedOther, "bad-grant") && refused(handedSeats, "bad-grant") && refused(handedTrial, "bad-grant") && unmoved && handedNever.status === 200
       && named.status === 200 && refused(freedHands, "seat-lapsed") && fUnchanged;
-    return { ok, detail: brief({ otherLicence: said(handedOther), otherSeats: said(handedSeats), trial: said(handedTrial), neverLicensed: said(handedNever),
+    return { ok, detail: brief({ otherLicence: said(handedOther), otherSeats: said(handedSeats), trial: said(handedTrial), unmoved, neverLicensed: said(handedNever),
       named: said(named), freedHands: said(freedHands), freedUnchanged: fUnchanged }) };
   }
   /* THE GRANT ROUTE OFF A LICENCE: a lead not named freed is never blocked (a renewal, a trial bought, an upgrade, a new licence after an
@@ -1610,9 +1613,9 @@ async function main() {
     const toSame = await renew(f, ordinaryGrant(f.lead.pub, f.R.clock.now, f.licence));
     const fUnchanged = dumpOf(f) === fBefore;
     f.R.clock.now += MIN;
-    const otherSince = await leadCalls(f, certFor(f.lead.pub, otherL, f.R.clock.now, DAY), { keep: ["a"], grant: (pub, t) => ordinaryGrant(pub, t, otherL) });
+    const otherSince = await leadCalls(f, certFor(f.lead.pub, otherL, f.R.clock.now, DAY, { lead: true }), { keep: ["a"], grant: (pub, t) => ordinaryGrant(pub, t, otherL) });
     f.R.clock.now += MIN;
-    const takenBack = await call(f.R, "POST", "/relay/v1/t/" + f.rt + "/grant", { json: { grant: ordinaryGrant(f.lead.pub, f.R.clock.now, f.licence), seat: certFor(f.lead.pub, f.licence, f.R.clock.now, DAY) } });
+    const takenBack = await call(f.R, "POST", "/relay/v1/t/" + f.rt + "/grant", { json: { grant: ordinaryGrant(f.lead.pub, f.R.clock.now, f.licence), seat: certFor(f.lead.pub, f.licence, f.R.clock.now, DAY, { lead: true }) } });
     const fs2 = await team({ seats: true }), sAt = T0 + HOUR;
     fs2.R.clock.now = sAt;
     const sNamed = await renew(fs2, grantAt(fs2.lead.pub, sAt, { licence: fs2.licence, live: sAt, freed: [{ key: fs2.lead.pub, at: sAt }] }));
@@ -1641,12 +1644,12 @@ async function main() {
     const deskOwn = await sessionAs(w, "a"), deskOther = await session(w, w.desks.b, certFor(w.desks.b.pub, hex(16), w.R.clock.now, DAY));
     const h = await licensedOf();
     const viaLead = await handTo(h, trialGrant);
-    const keptAfterLead = licenceRow(h) === h.licence;
+    const keptAfterLead = licenceRow(h) === h.licence && (storeOf(h).get("team") || {}).lead.pub === h.lead.pub;
     const s = await team({ seats: true });
     s.R.clock.now += MIN;
     const seatsGrant = await renew(s, trialGrant(s.lead.pub, s.R.clock.now));
     const seatsKept = ((storeOf(s).get("seats") || {}).licence || null) === s.licence;
-    const ok = viaGrant.status === 200 && keptAfterGrant && opened(deskOwn) && refused(deskOther, "seat-lapsed") && viaLead.status === 200 && keptAfterLead
+    const ok = viaGrant.status === 200 && keptAfterGrant && opened(deskOwn) && refused(deskOther, "seat-lapsed") && refused(viaLead, "bad-grant") && keptAfterLead
       && seatsGrant.status === 200 && seatsKept;
     return { ok, detail: brief({ grantRoute: said(viaGrant), licenceKept: keptAfterGrant, paid: paidAfterGrant, deskOwnLicence: said(deskOwn), deskOtherLicence: said(deskOther),
       handover: said(viaLead), licenceKeptAfterHandover: keptAfterLead, seatsTeamGrantRoute: said(seatsGrant), seatsKept }) };
@@ -1672,8 +1675,8 @@ async function main() {
     const freedHands = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/lead", { json: handBody(null) });
     const stillLead = (storeOf(w).get("team") || {}).lead || {};
     w.R.clock.now += MIN;
-    const reseated = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/lead", { json: handBody(certFor(w.lead.pub, w.licence, w.R.clock.now, DAY)) });
-    const heirSession = await session(w, heir, certFor(heir.pub, w.licence, w.R.clock.now, DAY));
+    const reseated = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/lead", { json: handBody(certFor(w.lead.pub, w.licence, w.R.clock.now, DAY, { lead: true })) });
+    const heirSession = await session(w, heir, certFor(heir.pub, w.licence, w.R.clock.now, DAY, { lead: true }));
     const deskAfter = await sessionAs(w, "a");
     const ok = named.status === 200 && opened(desk) && refused(viaGrant, "bad-grant") && refused(viaCreate, "not-enrolled") && refused(freedHands, "seat-lapsed")
       && stillLead.pub === w.lead.pub && reseated.status === 200 && opened(heirSession) && opened(deskAfter);
@@ -1690,12 +1693,12 @@ async function main() {
       w.R.clock.now += MIN;
       const before = dumpOf(w);
       const bare = await leadCalls(w, undefined, { keep: ["a"], drop: inv.inv, grant });
-      const ended = await leadCalls(w, certFor(w.lead.pub, lic, w.R.clock.now - 2 * DAY, DAY), { keep: ["a"], drop: inv.inv, grant });
-      const other = await leadCalls(w, certFor(w.lead.pub, hex(16), w.R.clock.now, DAY), { keep: ["a"], drop: inv.inv, grant });
+      const ended = await leadCalls(w, certFor(w.lead.pub, lic, w.R.clock.now - 2 * DAY, DAY, { lead: true }), { keep: ["a"], drop: inv.inv, grant });
+      const other = await leadCalls(w, certFor(w.lead.pub, hex(16), w.R.clock.now, DAY, { lead: true }), { keep: ["a"], drop: inv.inv, grant });
       const unchanged = dumpOf(w) === before;
-      const helloNone = await session(w, w.lead), helloOwn = await session(w, w.lead, certFor(w.lead.pub, lic, w.R.clock.now, DAY));
+      const helloNone = await session(w, w.lead), helloOwn = await session(w, w.lead, certFor(w.lead.pub, lic, w.R.clock.now, DAY, { lead: true }));
       w.R.clock.now += MIN;
-      const own = await leadCalls(w, certFor(w.lead.pub, lic, w.R.clock.now, DAY), { keep: ["a"], drop: inv.inv, grant });
+      const own = await leadCalls(w, certFor(w.lead.pub, lic, w.R.clock.now, DAY, { lead: true }), { keep: ["a"], drop: inv.inv, grant });
       out[kind] = { bare: callsSaid(bare), ended: callsSaid(ended), otherLicence: callsSaid(other), unchanged, helloNone: said(helloNone), helloOwn: said(helloOwn), own: callsSaid(own) };
       okOf.push(allRefused(bare, "seat-lapsed") && allRefused(ended, "seat-lapsed") && allRefused(other, "seat-lapsed") && unchanged
         && refused(helloNone, "seat-lapsed") && opened(helloOwn) && allTaken(own));
@@ -1715,7 +1718,7 @@ async function main() {
     for (const [kind, span] of [["ordinary", 30 * DAY], ["entra", 7 * DAY]]) {
       const w = kind === "entra" ? await team({ seats: true, until: T0 + 45 * DAY }) : await team({ until: T0 + 45 * DAY });
       if (kind === "ordinary") await renew(w, grantAt(w.lead.pub, T0, undefined, { fields: { licence: w.licence, until: T0 + 45 * DAY } }));
-      const lic = w.licence, last = certFor(w.lead.pub, lic, T0, span), inv = await inviteOn(w);
+      const lic = w.licence, last = certFor(w.lead.pub, lic, T0, span, { lead: true }), inv = await inviteOn(w);
       const grant = (pub, t) => grantAt(pub, t, kind === "entra" ? { licence: lic, live: t } : undefined, kind === "entra" ? undefined : { fields: { licence: lic } });
       w.R.clock.now = T0 + span + HOUR;
       const before = dumpOf(w);
@@ -1726,7 +1729,7 @@ async function main() {
       const working = (storeOf(w).get("team") || {}).until > w.R.clock.now;
       w.R.clock.now += MIN;
       const renewed = await renew(w, grant(w.lead.pub, w.R.clock.now));
-      const fresh = certFor(w.lead.pub, lic, w.R.clock.now, span);
+      const fresh = certFor(w.lead.pub, lic, w.R.clock.now, span, { lead: true });
       const helloBack = await session(w, w.lead, fresh);
       const back = await leadCalls(w, fresh, { keep: ["a"], drop: inv.inv, grant });
       out[kind] = { teamWorking: working, away: callsSaid(away), helloAway: said(helloAway), unchanged, renewed: said(renewed), helloBack: said(helloBack), back: callsSaid(back) };
@@ -1743,7 +1746,7 @@ async function main() {
       const end = T0 + 30 * DAY;
       const w = kind === "entra" ? await team({ seats: true, until: end }) : await team({ until: end });
       if (kind === "ordinary") await renew(w, grantAt(w.lead.pub, T0 + MIN, undefined, { fields: { licence: w.licence, until: end } }));
-      const lic = w.licence, last = certFor(w.lead.pub, lic, T0 + MIN, end - T0 - MIN), inv = await inviteOn(w), inv2 = await inviteOn(w);
+      const lic = w.licence, last = certFor(w.lead.pub, lic, T0 + MIN, end - T0 - MIN, { lead: true }), inv = await inviteOn(w), inv2 = await inviteOn(w);
       await doorOf(w, [lic]);
       const grant = (pub, t) => grantAt(pub, t, kind === "entra" ? { licence: lic, live: t } : undefined, kind === "entra" ? undefined : { fields: { licence: lic } });
       const results = {};
@@ -1764,7 +1767,7 @@ async function main() {
       }
       w.R.clock.now += MIN;
       const paid = await renew(w, grantAt(w.lead.pub, w.R.clock.now, kind === "entra" ? { licence: lic, live: w.R.clock.now } : undefined, kind === "entra" ? undefined : { fields: { licence: lic } }));
-      const fresh = certFor(w.lead.pub, lic, w.R.clock.now, DAY), add = [{ id: hex(16), hash: sha(hex(32)) }], t = w.R.clock.now;
+      const fresh = certFor(w.lead.pub, lic, w.R.clock.now, DAY, { lead: true }), add = [{ id: hex(16), hash: sha(hex(32)) }], t = w.R.clock.now;
       const addsPaid = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/invites", { json: { add, drop: [], t, seat: fresh, sig: signHex(w.lead, C.invitesBytes(w.rt, t, add, [])) } });
       const opens = await doorOf(w, [lic]);
       out[kind] = Object.assign(results, { paid: said(paid), addsAfterPaying: said(addsPaid), opensDoorAfterPaying: said(opens) });
@@ -1782,9 +1785,9 @@ async function main() {
       const grant = (pub, t) => grantAt(pub, t, kind === "entra" ? { licence: lic, live: t } : undefined, kind === "entra" ? undefined : { fields: { licence: lic } });
       const t = w.R.clock.now, next = keyPair(false), to = { keyId: next.keyId, pub: next.pub };
       const body = seat => ({ json: { to, t, seat, sig: signHex(w.lead, C.leadBytes(w.rt, to.keyId, to.pub, t)), grant: grant(next.pub, t) } });
-      const other = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/lead", body(certFor(next.pub, hex(16), t, DAY)));
-      const third = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/lead", body(certFor(keyPair(false).pub, lic, t, DAY)));
-      const newKey = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/lead", body(certFor(next.pub, lic, t, DAY)));
+      const other = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/lead", body(certFor(next.pub, hex(16), t, DAY, { lead: true })));
+      const third = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/lead", body(certFor(keyPair(false).pub, lic, t, DAY, { lead: true })));
+      const newKey = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/lead", body(certFor(next.pub, lic, t, DAY, { lead: true })));
       out[kind] = { newKeyOtherLicence: said(other), thirdKey: said(third), newKey: said(newKey) };
       okOf.push(refused(other, "seat-lapsed") && refused(third, "seat-lapsed") && newKey.status === 200);
     }
@@ -1798,7 +1801,7 @@ async function main() {
     for (const kind of ["ordinary", "entra"]) {
       const w = kind === "entra" ? await team({ seats: true }) : await licensedOf(), lic = w.licence;
       const grant = (pub, t, extra) => grantAt(pub, t, kind === "entra" ? Object.assign({ licence: lic, live: t }, extra || {}) : undefined, kind === "entra" ? undefined : { fields: Object.assign({ licence: lic }, extra || {}) });
-      const own = certFor(w.lead.pub, lic, w.R.clock.now, DAY), freedAt = w.R.clock.now + MIN;
+      const own = certFor(w.lead.pub, lic, w.R.clock.now, DAY, { lead: true }), freedAt = w.R.clock.now + MIN;
       w.R.clock.now = freedAt;
       const named = await renew(w, grant(w.lead.pub, freedAt, { freed: [{ key: w.lead.pub, at: freedAt }] }));
       w.R.clock.now += MIN;
@@ -1808,7 +1811,7 @@ async function main() {
       const viaHeir = await toSelf(own);
       const unchanged = dumpOf(w) === before;
       w.R.clock.now += MIN;
-      const takenBack = await toSelf(certFor(w.lead.pub, lic, w.R.clock.now, DAY));
+      const takenBack = await toSelf(certFor(w.lead.pub, lic, w.R.clock.now, DAY, { lead: true }));
       out[kind] = { named: said(named), ownKeyAsHeir: said(viaHeir), unchanged, takenBackToSelf: said(takenBack) };
       okOf.push(named.status === 200 && refused(viaHeir, "seat-lapsed") && unchanged && refused(takenBack, "bad-signature"));
     }
@@ -1832,7 +1835,7 @@ async function main() {
     out.otherSeats = said(await createBy(f, f.lead, grantAt(f.lead.pub, f.R.clock.now, { licence: hex(16), live: f.R.clock.now })));
     out.unchanged = dumpOf(f) === fBefore && licenceRow(f) === f.licence;
     f.R.clock.now += MIN;
-    out.takenBack = said(await createBy(f, f.lead, ordinaryGrant(f.lead.pub, f.R.clock.now, f.licence), certFor(f.lead.pub, f.licence, f.R.clock.now, DAY)));
+    out.takenBack = said(await createBy(f, f.lead, ordinaryGrant(f.lead.pub, f.R.clock.now, f.licence), certFor(f.lead.pub, f.licence, f.R.clock.now, DAY, { lead: true })));
     const s = await team({ seats: true }), sAt = T0 + HOUR;
     s.R.clock.now = sAt;
     out.seatsNamed = said(await renew(s, grantAt(s.lead.pub, sAt, { licence: s.licence, live: sAt, freed: [{ key: s.lead.pub, at: sAt }] })));
@@ -1859,25 +1862,25 @@ async function main() {
          that a freed name holds back though it was issued since the lead's freeing. */
       const named = await renew(w, grant(w.lead.pub, freedAt, { freed: [{ key: other.pub, at: freedAt }, { key: w.lead.pub, at: freedAt - 10 * MIN }] }));
       w.R.clock.now += MIN;
-      const heirCert = certFor(heir.pub, lic, w.R.clock.now, DAY), before = dumpOf(w);
+      const heirCert = certFor(heir.pub, lic, w.R.clock.now, DAY, { lead: true }), before = dumpOf(w);
       const calls = await leadCalls(w, heirCert, { keep: ["a"], drop: inv.inv, grant });
       const viaGrant = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/grant", { json: { grant: grant(w.lead.pub, w.R.clock.now), seat: heirCert } });
       const viaCreate = await createBy(w, w.lead, grant(w.lead.pub, w.R.clock.now), heirCert);
       const handOn = (to, seat) => call(w.R, "POST", "/relay/v1/t/" + w.rt + "/lead", { json: { to: { keyId: to.keyId, pub: to.pub }, t: w.R.clock.now, seat,
         sig: signHex(w.lead, C.leadBytes(w.rt, to.keyId, to.pub, w.R.clock.now)), grant: grant(to.pub, w.R.clock.now) } });
-      const toFreed = await handOn(other, certFor(other.pub, lic, freedAt - 5 * MIN, DAY));
-      const ranOut = await handOn(heir, certFor(heir.pub, lic, w.R.clock.now - 2 * DAY, DAY));
-      const otherLic = await handOn(heir, certFor(heir.pub, hex(16), w.R.clock.now, DAY));
+      const toFreed = await handOn(other, certFor(other.pub, lic, freedAt - 5 * MIN, DAY, { lead: true }));
+      const ranOut = await handOn(heir, certFor(heir.pub, lic, w.R.clock.now - 2 * DAY, DAY, { lead: true }));
+      const otherLic = await handOn(heir, certFor(heir.pub, hex(16), w.R.clock.now, DAY, { lead: true }));
       const unchanged = dumpOf(w) === before;
       w.R.clock.now += MIN;
       /* A live heir's certificate issued before the lead's freeing is taken: the heir's own seat is what counts. */
-      const handed = await handOn(heir, certFor(heir.pub, lic, freedAt - 20 * MIN, DAY));
+      const handed = await handOn(heir, certFor(heir.pub, lic, freedAt - 20 * MIN, DAY, { lead: true }));
       const leadNow = ((storeOf(w).get("team") || {}).lead || {}).pub;
       w.R.clock.now += MIN;
       const afterBefore = dumpOf(w);
-      const after = await leadCalls(w, certFor(w.lead.pub, lic, w.R.clock.now, DAY), { keep: ["a"], drop: inv.inv, grant });
+      const after = await leadCalls(w, certFor(w.lead.pub, lic, w.R.clock.now, DAY, { lead: true }), { keep: ["a"], drop: inv.inv, grant });
       const afterUnchanged = dumpOf(w) === afterBefore;
-      const heirOpens = await session(w, heir, certFor(heir.pub, lic, w.R.clock.now, DAY));
+      const heirOpens = await session(w, heir, certFor(heir.pub, lic, w.R.clock.now, DAY, { lead: true }));
       out[kind] = { named: said(named), heirCertCalls: callsSaid(calls), grantRoute: said(viaGrant), create: said(viaCreate), toFreedHeir: said(toFreed), heirRunOut: said(ranOut),
         heirOtherLicence: said(otherLic), unchanged, handed: said(handed), leadIsHeir: leadNow === heir.pub, freedKeyAfter: callsSaid(after), afterUnchanged, heirOpens: said(heirOpens) };
       okOf.push(named.status === 200 && allRefused(calls, "seat-lapsed") && refused(viaGrant, "bad-grant") && refused(viaCreate, "bad-grant") && refused(toFreed, "seat-lapsed")
@@ -1893,7 +1896,7 @@ async function main() {
     for (const kind of ["ordinary", "entra"]) {
       const end = T0 + 45 * DAY, w = kind === "entra" ? await team({ seats: true, until: end }) : await team({ until: end });
       if (kind === "ordinary") await renew(w, grantAt(w.lead.pub, T0, undefined, { fields: { licence: w.licence, until: end } }));
-      const lic = w.licence, last = certFor(w.lead.pub, lic, T0, 7 * DAY), inv = await inviteOn(w);
+      const lic = w.licence, last = certFor(w.lead.pub, lic, T0, 7 * DAY, { lead: true }), inv = await inviteOn(w);
       const grant = (pub, t) => grantAt(pub, t, kind === "entra" ? { licence: lic, live: t } : undefined, kind === "entra" ? undefined : { fields: { licence: lic } });
       w.R.clock.now = T0 + 8 * DAY;
       const before = dumpOf(w);
@@ -1907,10 +1910,10 @@ async function main() {
       const naming = await renew(w, kind === "entra" ? grantAt(w.lead.pub, fAt, { licence: lic, live: fAt, freed: [{ key: freedKey.pub, at: fAt }] }, { fields: { until: end } })
         : grantAt(w.lead.pub, fAt, undefined, { fields: { licence: lic, until: end, freed: [{ key: freedKey.pub, at: fAt }] } }));
       w.R.clock.now += MIN;
-      const toFreed = await handOn(freedKey, certFor(freedKey.pub, lic, fAt - HOUR, DAY));
+      const toFreed = await handOn(freedKey, certFor(freedKey.pub, lic, fAt - HOUR, DAY, { lead: true }));
       w.R.clock.now += MIN;
       const heir = keyPair(false);
-      const handed = await handOn(heir, certFor(heir.pub, lic, w.R.clock.now, DAY));
+      const handed = await handOn(heir, certFor(heir.pub, lic, w.R.clock.now, DAY, { lead: true }));
       out[kind] = { ownRunOut: callsSaid(away), unchanged, naming: said(naming), toFreedColleague: said(toFreed), handedToHeir: said(handed) };
       okOf.push(allRefused(away, "seat-lapsed") && unchanged && naming.status === 200 && refused(toFreed, "seat-lapsed") && handed.status === 200
         && ((storeOf(w).get("team") || {}).lead || {}).pub === heir.pub);
@@ -1925,7 +1928,7 @@ async function main() {
     for (const kind of ["ordinary", "entra"]) {
       const end = T0 + 30 * DAY, w = kind === "entra" ? await team({ seats: true, until: end }) : await team({ until: end });
       if (kind === "ordinary") await renew(w, grantAt(w.lead.pub, T0 + MIN, undefined, { fields: { licence: w.licence, until: end } }));
-      const lic = w.licence, last = certFor(w.lead.pub, lic, end - 10 * DAY, 10 * DAY), early = certFor(w.lead.pub, lic, end - 20 * DAY, 9 * DAY);
+      const lic = w.licence, last = certFor(w.lead.pub, lic, end - 10 * DAY, 10 * DAY, { lead: true }), early = certFor(w.lead.pub, lic, end - 20 * DAY, 9 * DAY, { lead: true });
       w.R.clock.now = end + DAY;
       const add = [{ id: hex(16), hash: sha(hex(32)) }];
       const addOn = seat => call(w.R, "POST", "/relay/v1/t/" + w.rt + "/invites", { json: { add, drop: [], t: w.R.clock.now, seat, sig: signHex(w.lead, C.invitesBytes(w.rt, w.R.clock.now, add, [])) } });
@@ -1951,7 +1954,7 @@ async function main() {
     f.R.clock.now = T0 + HOUR;
     await renew(f, grantAt(f.lead.pub, T0 + HOUR, undefined, { fields: { licence: f.licence, until: end, freed: [{ key: f.lead.pub, at: T0 + HOUR }] } }));
     f.R.clock.now = end + DAY;
-    const fLast = certFor(f.lead.pub, f.licence, T0 + MIN, end - T0 - MIN), add = [{ id: hex(16), hash: sha(hex(32)) }];
+    const fLast = certFor(f.lead.pub, f.licence, T0 + MIN, end - T0 - MIN, { lead: true }), add = [{ id: hex(16), hash: sha(hex(32)) }];
     const freedAdd = await call(f.R, "POST", "/relay/v1/t/" + f.rt + "/invites", { json: { add, drop: [], t: f.R.clock.now, seat: fLast, sig: signHex(f.lead, C.invitesBytes(f.rt, f.R.clock.now, add, [])) } });
     const freedHello = await session(f, f.lead, fLast);
     out.freed = { add: said(freedAdd), hello: said(freedHello) };
@@ -1960,10 +1963,10 @@ async function main() {
   }
   await leg("s34a", freedLeadEntraScene, "an Entra team's lead key its grant names as freed: devices, invites, door and lead are each refused seat-lapsed with the store unchanged, bare, on a certificate issued before the freeing, or on another key's issued since; on one for its key issued since all four are taken, as a lead not freed takes them");
   await leg("s34b", freedLeadOrdinaryScene, "an ordinary team's lead key its grant's top-level freed list names: its hello is refused seat-lapsed with none, an earlier certificate or another licence's, and its four calls are refused with the store unchanged; on a certificate of the team's licence issued since its hello opens and the four calls are taken");
-  await leg("s34c", handoverLicenceScene, "a lead not freed hands a team holding a licence on another licence's grant, another seat-counted licence's or a trial's, and a team never licensed on any; a lead its team's freed list names is refused seat-lapsed on another licence's, the store unchanged");
+  await leg("s34c", handoverLicenceScene, "a handover of a team holding a licence on another licence's grant, another seat-counted licence's or a trial's is refused bad-grant, the store unchanged, even from a lead not freed; a team never licensed is handed on any; a lead its team's freed list names is refused seat-lapsed on another licence's, the store unchanged");
   await leg("s34d", onlyLeadFreedScene, "a team whose only lead is freed: its desk opens; a newer grant of the same licence for another key is refused bad-grant at the grant route and not-enrolled at a create; the freed key's handover is refused seat-lapsed and the lead kept; once that key carries a certificate issued since the freeing, its handover to the new lead on the new lead's grant is taken and the new lead opens; the freed key's one act left is a handover to another key holding a current certificate of the team's licence that no freed name holds back (s34f), never devices, invites, door, a grant or a create");
   await leg("s34e", grantMoveScene, "at the grant route a lead not freed is never blocked: a renewal, a trial bought, an upgrade and a new licence after an ended one are taken; a lead its team's freed list names posting its own licence's grant, another licence's grant or a trial's is refused bad-grant, the store and licence unchanged, and a certificate of that other licence issued since clears none of its four calls; on an Entra team another licence's seats grant and a trial's are refused the same; one a certificate of its own issued since takes back posts its grant");
-  await leg("s32a", trialOntoLicensedScene, "a team holding a licence, from a lead not freed, takes a trial's grant at the grant route and by a handover and keeps its licence: a desk of that licence opens and one of another is refused seat-lapsed; on an Entra team the trial's grant is taken and the seats kept");
+  await leg("s32a", trialOntoLicensedScene, "a team holding a licence, from a lead not freed, takes a trial's grant at the grant route and keeps its licence: a desk of that licence opens and one of another is refused seat-lapsed; a handover on a trial's grant is refused bad-grant, the lead and licence kept; on an Entra team the trial's grant is taken at the grant route and the seats kept");
   await leg("s33a", leadCertScene, "on a team holding a licence, ordinary and Entra, the lead's devices, invites, door and lead are each refused seat-lapsed with no certificate, a run-out one or another licence's, the store unchanged, its hello refused with none, and all taken on a current one of the team's licence; a team never licensed asks nothing, as before");
   await leg("s33b", leadOfflineScene, "a paying lead whose Studio was offline past its certificate's life (30 days ordinary, 7 Entra), the team still working: its four calls on the run-out certificate are refused seat-lapsed with the store unchanged, and so is its hello on the ordinary licence (on Entra the hello keeps seatGate's outage rule and opens), and the renewal and certificate its Studio takes on return open all of them with no other act");
   await leg("s33c", leadLapsedScene, "a licence lapsed for payment, ordinary and Entra: past the grant, at a day and in read-only, the lead's run-out certificate takes a desk off, drops an invitation and closes the door; an added invitation is taken while the team still works (the certificate ran to the paid end) and refused team-lapsed read-only, and a handover on it is refused; once paid, a fresh certificate adds and opens the door again");
@@ -1973,6 +1976,121 @@ async function main() {
   await leg("s34g", runOutHandoverScene, "a lead not freed whose own certificate has run out, ordinary and Entra, the team working: its devices, invites, door and a handover of its own are refused, and so is a handover to a colleague the freed list names; its handover to a seated colleague on the colleague's current certificate is taken");
   await leg("s33e", pastPaidScene, "a paid team working past its paid end, ordinary and Entra: on the lead's certificate that ran to that end its hello, invitations, list and door are taken and a handover is refused; one that ended earlier is refused, read-only the lapse refuses, and a lead the freed list names is refused");
   await leg("s34i", heirOwnKeyScene, "a lead the freed list names, ordinary and Entra, handing its team to its own key on its own certificate issued before the freeing is refused seat-lapsed with the store unchanged: the heir is another key; once taken back, a handover to the same key is refused bad-signature");
+  /* THE LEAD SEAT'S MARK AT A HANDOVER: a lead the freed list names, ordinary and Entra, hands its team to a fresh key holding a desk seat's
+     certificate of the team's licence (unmarked, as every certificate was before the mark) and a trial's grant naming another licence:
+     refused, the team, its lead and its licence unchanged; on the team's own grant it is refused the same, and so is a mark added outside
+     the signature. A lead seat's certificate with the trial's grant is refused bad-grant on the grant alone, the licence kept. A lead seat's
+     certificate of the team's licence with the team's own grant is taken, and the team stays on its licence. */
+  const teamLicenceOf = w => { const st = storeOf(w), s = st.get("seats"), tl = st.get("teamLicence"); return s && s.licence ? s.licence : tl && tl.licence ? tl.licence : null; };
+  const freedOf = async kind => {
+    const w = kind === "entra" ? await team({ seats: true }) : await licensedOf(), lic = w.licence;
+    const grant = (pub, t, extra) => grantAt(pub, t, kind === "entra" ? Object.assign({ licence: lic, live: t }, extra || {}) : undefined, kind === "entra" ? undefined : { fields: Object.assign({ licence: lic }, extra || {}) });
+    w.grantOf = grant;
+    w.R.clock.now += MIN;
+    const at = w.R.clock.now, lead = w.lead.pub;
+    w.named = await renew(w, grant(lead, at, { freed: [{ key: lead, at }] }));
+    w.R.clock.now += MIN;
+    return w;
+  };
+  /* A handover signed by `signer` (the lead in force) to `to`, carrying `seat` and `grant`. */
+  const handWith = (w, signer, to, seat, grant) => { const t = w.R.clock.now;
+    return call(w.R, "POST", "/relay/v1/t/" + w.rt + "/lead", { json: Object.assign({ to: { keyId: to.keyId, pub: to.pub }, t, sig: signHex(signer, C.leadBytes(w.rt, to.keyId, to.pub, t)), grant },
+      seat === undefined ? {} : { seat }) }); };
+  async function heirMarkScene() {
+    const out = {}, okOf = [];
+    for (const kind of ["ordinary", "entra"]) {
+      const w = await freedOf(kind), lic = w.licence, k2 = keyPair(false), now = w.R.clock.now;
+      const trial = grantAt(k2.pub, now, undefined, { fields: { licence: hex(16), paid: false } });
+      const deskCert = certFor(k2.pub, lic, now, DAY), leadCert = certFor(k2.pub, lic, now, DAY, { lead: true });
+      const before = dumpOf(w);
+      const attack = await handWith(w, w.lead, k2, deskCert, trial);
+      const deskOwnGrant = await handWith(w, w.lead, k2, deskCert, w.grantOf(k2.pub, now));
+      const markAdded = await handWith(w, w.lead, k2, Object.assign(certFor(k2.pub, lic, now, DAY), { lead: true }), w.grantOf(k2.pub, now));
+      const leadTrial = await handWith(w, w.lead, k2, leadCert, trial);
+      const unchanged = dumpOf(w) === before, leadKept = storeOf(w).get("team").lead.pub === w.lead.pub, licenceKept = teamLicenceOf(w) === lic;
+      w.R.clock.now += MIN;
+      const honest = await handWith(w, w.lead, k2, certFor(k2.pub, lic, w.R.clock.now, DAY, { lead: true }), w.grantOf(k2.pub, w.R.clock.now));
+      const handed = storeOf(w).get("team").lead.pub === k2.pub, licenceAfter = teamLicenceOf(w) === lic;
+      out[kind] = { named: said(w.named), attack: said(attack), deskOwnGrant: said(deskOwnGrant), markAdded: said(markAdded), leadCertTrialGrant: said(leadTrial), unchanged, leadKept, licenceKept,
+        honest: said(honest), handed, licenceAfter };
+      okOf.push(w.named.status === 200 && refused(attack, "seat-lapsed") && refused(deskOwnGrant, "seat-lapsed") && refused(markAdded, "seat-lapsed") && refused(leadTrial, "bad-grant")
+        && unchanged && leadKept && licenceKept && honest.status === 200 && handed && licenceAfter);
+    }
+    return { ok: okOf.every(Boolean), detail: brief(out) };
+  }
+  /* A DESK SEAT'S CERTIFICATE IS NO LEAD'S, ordinary and Entra: the lead's own certificate of the team's licence without the mark (a desk
+     seat's, or a lead's a service gave before the mark) is refused on its devices, invites, door and handover, the store unchanged, and at
+     its hello; the marked one takes all of them. A freed lead taken back posts no grant and makes no repeat create on an unmarked
+     certificate issued since, and does on a marked one; past a paid end, the lead's last certificate unmarked opens no hello. */
+  async function deskNotLeadScene() {
+    const out = {}, okOf = [];
+    for (const kind of ["ordinary", "entra"]) {
+      const w = kind === "entra" ? await team({ seats: true }) : await licensedOf(), lic = w.licence, inv = await inviteOn(w);
+      const grant = (pub, t) => grantAt(pub, t, kind === "entra" ? { licence: lic, live: t } : undefined, kind === "entra" ? undefined : { fields: { licence: lic } });
+      w.R.clock.now += MIN;
+      const before = dumpOf(w), unmarked = certFor(w.lead.pub, lic, w.R.clock.now, DAY);
+      const calls = await leadCalls(w, unmarked, { keep: ["a", "b", "c"], drop: inv.inv, grant });
+      const unchanged = dumpOf(w) === before;
+      const hello = await session(w, w.lead, unmarked);
+      const marked = certFor(w.lead.pub, lic, w.R.clock.now, DAY, { lead: true });
+      const helloMarked = await session(w, w.lead, marked);
+      const callsMarked = await leadCalls(w, marked, { keep: ["a", "b", "c"], drop: inv.inv, grant });
+      /* Freed, then a certificate of its own issued since: unmarked it takes nothing back. */
+      const f = await freedOf(kind), at = f.R.clock.now;
+      const backUnmarked = certFor(f.lead.pub, f.licence, at, DAY), backMarked = certFor(f.lead.pub, f.licence, at, DAY, { lead: true });
+      const fBefore = dumpOf(f);
+      const grantUnmarked = await call(f.R, "POST", "/relay/v1/t/" + f.rt + "/grant", { json: { grant: f.grantOf(f.lead.pub, at), seat: backUnmarked } });
+      const createUnmarked = await createBy(f, f.lead, f.grantOf(f.lead.pub, at), backUnmarked);
+      const fUnchanged = dumpOf(f) === fBefore;
+      const grantMarked = await call(f.R, "POST", "/relay/v1/t/" + f.rt + "/grant", { json: { grant: f.grantOf(f.lead.pub, f.R.clock.now), seat: backMarked } });
+      out[kind] = { calls: callsSaid(calls), unchanged, hello: said(hello), helloMarked: said(helloMarked), callsMarked: callsSaid(callsMarked),
+        freedGrantUnmarked: said(grantUnmarked), freedCreateUnmarked: said(createUnmarked), freedUnchanged: fUnchanged, freedGrantMarked: said(grantMarked) };
+      okOf.push(allRefused(calls, "seat-lapsed") && unchanged && refused(hello, "seat-lapsed") && opened(helloMarked) && allTaken(callsMarked)
+        && refused(grantUnmarked, "bad-grant") && refused(createUnmarked, "bad-grant") && fUnchanged && grantMarked.status === 200);
+    }
+    /* Past the paid end, ordinary: the last certificate run to that end opens the hello marked, and not unmarked. */
+    const end = T0 + 30 * DAY, p = await team({ until: end });
+    await renew(p, grantAt(p.lead.pub, T0 + MIN, undefined, { fields: { licence: p.licence, until: end } }));
+    p.R.clock.now = end + DAY;
+    const pastUnmarked = await session(p, p.lead, certFor(p.lead.pub, p.licence, end - 10 * DAY, 10 * DAY));
+    const pastMarked = await session(p, p.lead, certFor(p.lead.pub, p.licence, end - 10 * DAY, 10 * DAY, { lead: true }));
+    out.pastPaid = { unmarked: said(pastUnmarked), marked: said(pastMarked) };
+    okOf.push(refused(pastUnmarked, "seat-lapsed") && opened(pastMarked));
+    return { ok: okOf.every(Boolean), detail: brief(out) };
+  }
+  /* THE HEIR IS ANOTHER PERSON where the relay can tell, ordinary and Entra: the lead's hello on its lead seat's certificate keeps that
+     person; freed, the lead hands its team to no fresh key whose lead seat's certificate names the same person, and does to another
+     person's. The heir's person is kept in turn: freed, that lead hands the team to no key of its own person. */
+  async function heirPersonScene() {
+    const out = {}, okOf = [];
+    for (const kind of ["ordinary", "entra"]) {
+      const w = kind === "entra" ? await team({ seats: true }) : await licensedOf(), lic = w.licence, P = hex(32), Q = hex(32), R = hex(32);
+      const grant = (pub, t, extra) => grantAt(pub, t, kind === "entra" ? Object.assign({ licence: lic, live: t }, extra || {}) : undefined, kind === "entra" ? undefined : { fields: Object.assign({ licence: lic }, extra || {}) });
+      w.R.clock.now += MIN;
+      const hello = await session(w, w.lead, certFor(w.lead.pub, lic, w.R.clock.now, DAY, { lead: true, person: P }));
+      w.R.clock.now += MIN;
+      const named = await renew(w, grant(w.lead.pub, w.R.clock.now, { freed: [{ key: w.lead.pub, at: w.R.clock.now }] }));
+      w.R.clock.now += MIN;
+      const k2 = keyPair(false), before = dumpOf(w), now = w.R.clock.now;
+      const samePerson = await handWith(w, w.lead, k2, certFor(k2.pub, lic, now, DAY, { lead: true, person: P }), grant(k2.pub, now));
+      const unchanged = dumpOf(w) === before;
+      const otherPerson = await handWith(w, w.lead, k2, certFor(k2.pub, lic, now, DAY, { lead: true, person: Q }), grant(k2.pub, now));
+      w.R.clock.now += MIN;
+      const named2 = await renew(w, grant(k2.pub, w.R.clock.now, { freed: [{ key: k2.pub, at: w.R.clock.now }] }));
+      w.R.clock.now += MIN;
+      const k3 = keyPair(false), t3 = w.R.clock.now;
+      const heirSame = await handWith(w, k2, k3, certFor(k3.pub, lic, t3, DAY, { lead: true, person: Q }), grant(k3.pub, t3));
+      const heirOther = await handWith(w, k2, k3, certFor(k3.pub, lic, t3, DAY, { lead: true, person: R }), grant(k3.pub, t3));
+      out[kind] = { hello: said(hello), named: said(named), samePerson: said(samePerson), unchanged, otherPerson: said(otherPerson), named2: said(named2),
+        heirsOwnPerson: said(heirSame), heirsOtherPerson: said(heirOther) };
+      okOf.push(opened(hello) && named.status === 200 && refused(samePerson, "seat-lapsed") && unchanged && otherPerson.status === 200 && named2.status === 200
+        && refused(heirSame, "seat-lapsed") && heirOther.status === 200 && storeOf(w).get("team").lead.pub === k3.pub);
+    }
+    return { ok: okOf.every(Boolean), detail: brief(out) };
+  }
+  await leg("s35a", heirMarkScene, "a lead the freed list names, ordinary and Entra: a handover to a fresh key on a desk seat's certificate of the team's licence and a trial's grant is refused, as is one on the team's own grant or a mark added outside the signature, the team, its lead and its licence unchanged; a lead seat's certificate with the trial's grant is refused bad-grant on the grant; a lead seat's certificate with the team's own grant is taken and the licence kept");
+  await leg("s35b", deskNotLeadScene, "a lead's certificate without the lead seat's mark, ordinary and Entra, is refused on its devices, invites, door, handover and hello, the store unchanged, and the marked one takes them; a freed lead's unmarked certificate issued since takes back no grant or create; past the paid end an unmarked last certificate opens no hello");
+  await leg("s35c", heirPersonScene, "a freed lead, ordinary and Entra, hands its team to no key whose lead seat's certificate names the person its own hello proved, and does to another person's; the heir's person is then kept, so freed in turn it hands to no key of its own person");
   /* No folder arm: a working team's lead writing its team file with a channel keeps no team file or move row, and a
      read-only team's lead moving it to a folder is refused team-lapsed, as every write there is. */
   async function folderGoneScene() {
@@ -2056,7 +2174,7 @@ async function main() {
         path: "desks/" + place + "/join.json", body: JSON.stringify({ ask: 1 }), counter: 1, place: "desk:" + place, kind: "file" });
       const up = await putBlob(w, knock.json && knock.json.session, ask, { pub: k.pub });
       /* The lead answers it, so there is something of the lead's for the request's session to try to read. */
-      const ls = await session(w, w.lead, kind === "entra" ? certFor(w.lead.pub, L, w.R.clock.now, 7 * DAY) : undefined);
+      const ls = await session(w, w.lead, kind === "entra" ? certFor(w.lead.pub, L, w.R.clock.now, 7 * DAY, { lead: true }) : undefined);
       const answer = B.seal({ relayTeamId: w.rt, epoch: 1, teamKey: sealKey, id, writer: { keyId: w.lead.keyId, privateKey: w.lead.privateKey },
         path: "answer.json", body: "joined", counter: 1, place: "root", kind: "file" });
       answer.place = "answer:" + id;
@@ -2154,7 +2272,7 @@ async function main() {
       const viaSvc = K.delegationFor(now, { fields: { may: ["licence"], key: { id: svc.id, pub: svc.pub } } });
       a.cert = certFor(a.pub, w.licence, now, 7 * DAY, { signer: svc, via: viaSvc });
       b.cert = certFor(b.pub, w.licence, now, 7 * DAY);
-      const leadCert = kind === "entra" ? certFor(w.lead.pub, w.licence, now, 7 * DAY) : undefined;
+      const leadCert = kind === "entra" ? certFor(w.lead.pub, w.licence, now, 7 * DAY, { lead: true }) : undefined;
       const sa = await sessionAs(w, "a"), sb = await sessionAs(w, "b"), sl = await session(w, w.lead, leadCert);
       const tokA = opened(sa) ? sa.json.session : "", tokB = opened(sb) ? sb.json.session : "", tokL = opened(sl) ? sl.json.session : "";
       const openWs = async token => {
@@ -2376,6 +2494,15 @@ async function main() {
     ["lead-ran-to-paid", "s33e", pastPaidScene, "past the paid end a certificate that ended earlier is taken"],
     ["lead-hello-past-paid", "s33e", pastPaidScene, "past the paid end the lead's hello refuses its last certificate"],
     ["lead-seat-told", "s33c", leadLapsedScene, "a read-only team's added invitation is told the seat, not the lapse"],
+    ["heir-lead-marked", "s35a", heirMarkScene, "a handover's heir on a desk seat's certificate is taken"],
+    ["lead-grant-licence", "s35a", heirMarkScene, "a handover on a trial's grant moves the team off its licence"],
+    ["lead-seat-marked", "s35b", deskNotLeadScene, "the lead's unmarked certificate takes its devices, invites, door and handover"],
+    ["lead-hello-marked", "s35b", deskNotLeadScene, "the lead's hello opens on its unmarked certificate"],
+    ["named-freed-marked", "s35b", deskNotLeadScene, "a freed lead's unmarked certificate takes it back at the grant route and a create"],
+    ["past-paid-marked", "s35b", deskNotLeadScene, "past the paid end an unmarked last certificate opens the lead's hello"],
+    ["heir-other-person", "s35c", heirPersonScene, "a freed lead hands its team to a key of its own person"],
+    ["lead-person-kept", "s35c", heirPersonScene, "the lead's hello keeps no person, so a key of its own person is taken"],
+    ["heir-person-kept", "s35c", heirPersonScene, "a handover keeps no heir's person, so the next freed lead hands to its own person"],
   ];
   for (const [tag, id, scene, what] of PLANTS) {
     const line = "p " + id + (typeof tag === "object" ? " planting " + tag.name + " in a copy" : " lifting plant:" + tag) + " turns " + id + " red (" + what + "), and the product file is never written";
@@ -2817,7 +2944,7 @@ async function main() {
   }
   /* The lead's answer to request `id` from desk `d`, written on the lead's own session (carrying its seat on an Entra team). */
   async function leadAnswers(w, d, id, answer) {
-    const ls = await session(w, w.lead, w.seated ? certFor(w.lead.pub, w.licence, w.R.clock.now, 7 * DAY) : undefined);
+    const ls = await session(w, w.lead, w.seated ? certFor(w.lead.pub, w.licence, w.R.clock.now, 7 * DAY, { lead: true }) : undefined);
     const key = CH.answerKey(w.leadBox.agree(d.box), { rt: w.rt, inv: id, deskId: d.keyId, deskBox: d.box, leadBox: w.leadBox.pub });
     const body = JSON.stringify({ v: 1, kind: "etiuda-join-answer", answer, inv: id, desk: d.keyId });
     const blob = B.seal({ relayTeamId: w.rt, epoch: 1, teamKey: key, id, writer: { keyId: w.lead.keyId, privateKey: w.lead.privateKey },
