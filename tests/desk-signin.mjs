@@ -53,7 +53,7 @@ const PLANTS = 372; /* 368 + dsrp7 to dsrp10 (replaced door/panel/button); befor
 /* The floor: every check below runs, or the file says it did not complete. */
 /* The trace and the declined consent (dt): their legs and plants, counted apart. */
 const TRACE_CHECKS = 6, TRACE_PLANTS = 6;
-const EXPECTED = 230 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control */
+const EXPECTED = 231 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control */
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -104,7 +104,7 @@ NAMES.push("signinAccessFor", "signinClaims", "signinPinOk");
 NAMES.push("signinJoinOf", "signinJoinSettle");
 NAMES.push("signinWorks", "signinViewOf", "signinClockObserve", "signinClockRead", "signinClockText", "signinClockBytes", "signinVerified");
 NAMES.push("signinBuyOf", "signinBuyKept");
-NAMES.push("signinClockStart", "signinWorksOf", "signinSaidOf", "signinHoldingOf", "signinTrialsOf", "signinWordsOf", "SIGNIN_LEAD_MAX");
+NAMES.push("signinClockStart", "signinWorksOf", "signinSaidOf", "signinHoldingOf", "signinTrialsOf", "signinWordsOf", "SIGNIN_LEAD_MAX", "signinMachineId");
 /* The section, evaluated: `swap` is [from, to], put in place of the one line that holds `from`, for a plant; `invSwap` the same in the
    invitation's slice as well. */
 function load(swap, where, invSwap, needs) {
@@ -343,6 +343,33 @@ CASES.flow = async s => {
   const c = got.ok ? JSON.parse(Buffer.from(got.idToken.split(".")[1], "base64").toString()) : {};
   return got.ok === true && c.nonce === serviceNonce(DESK_KEY, got.seed) && !!asked && asked.url === "https://oauth2.googleapis.com/token"
     && asked.form.get("grant_type") === "authorization_code" && asked.form.get("client_secret") === null && got.refreshToken === "rt-1";
+};
+/* The machine id seam: Windows queries HKLM\SOFTWARE\Microsoft\Cryptography /v MachineGuid through REG_TOOL and regOpts (read only);
+   Linux reads /etc/machine-id; any failure or empty value is null; signinIo hands the seam to signin/desk. */
+CASES.machineId = s => {
+  if (typeof s.signinMachineId !== "function") return false;
+  let keyDecl = "", fnDecl = "", ioDecl = "";
+  try { keyDecl = decl(MAIN, "const SIGNIN_MACHINE_KEY ="); fnDecl = decl(MAIN, "function signinMachineId("); ioDecl = decl(MAIN, "function signinIo("); }
+  catch { return false; }
+  const REG_TOOL = "C:\\Windows\\System32\\reg.exe", calls = [];
+  const regOpts = (fn, opts) => { calls.push({ guarded: fn, opts }); return opts; };
+  const runAs = (platform, execFn, readFn) => new Function("process", "REG_TOOL", "regOpts", "execFileSync", "fs",
+    keyDecl + "\n" + fnDecl + "\nreturn signinMachineId();")({ platform }, REG_TOOL, regOpts, execFn, { readFileSync: readFn });
+  const winGuid = "11111111-2222-3333-4444-555555555555";
+  const winExec = (tool, args) => {
+    calls.push({ tool, args });
+    return "\r\nHKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Cryptography\r\n    MachineGuid    REG_SZ    " + winGuid + "  \r\n\r\n";
+  };
+  const winOk = runAs("win32", winExec, () => { throw new Error("no linux read"); }) === winGuid
+    && calls.length === 2 && calls[0].guarded === winExec && calls[1].tool === REG_TOOL
+    && calls[1].args.join("\0") === "query\0HKLM\\SOFTWARE\\Microsoft\\Cryptography\0/v\0MachineGuid";
+  const winEmpty = runAs("win32", () => "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Cryptography\r\n    MachineGuid    REG_SZ    \r\n", () => "") === null;
+  const winFail = runAs("win32", () => { throw new Error("missing"); }, () => "") === null;
+  const linuxOk = runAs("linux", () => { throw new Error("no reg on linux"); }, p => (p === "/etc/machine-id" ? "fedcba9876543210fedcba9876543210\n" : "")) === "fedcba9876543210fedcba9876543210";
+  const linuxEmpty = runAs("linux", () => "", () => "   \n") === null;
+  const linuxFail = runAs("linux", () => "", () => { throw new Error("ENOENT"); }) === null;
+  const otherNull = runAs("darwin", () => winGuid, () => "fedcba9876543210fedcba9876543210") === null;
+  return winOk && winEmpty && winFail && linuxOk && linuxEmpty && linuxFail && otherNull && /machineId:\s*\(\)\s*=>\s*signinMachineId\(\)/.test(ioDecl);
 };
 /* The request's body has the interface's names and no others, its signature verifies over the service's own bytes with this desk's
    key alone, and a first sign-in sends the seed where a renewal sends none. */
@@ -5899,6 +5926,7 @@ const LEGS = [
   ["dso", "storeOffer", "the store offered only by storeOffer true beside a seating answer, absent, null and every other value none; said afresh by each seating answer, kept where one does not reach"],
   ["dsb", "buyWords", "what the person pays and what is held, beside a seating answer: pays by deskOnly alone, the portal only where Stripe's own link, the first readable held entry; said afresh, kept where an answer does not reach, kept in signin.json and read typed; the page's view carries the portal as a yes or no"],
   ["ds3a", "deskBody", "signin/desk's body has the interface's names alone, signed by this desk's key over the service's bytes; the seed on a first sign-in only"],
+  ["ds3h", "machineId", "the machine id seam reads MachineGuid on Windows through REG_TOOL and regOpts (read only) and /etc/machine-id on Linux, returning null on failure or empty, and signinIo wires it"],
   ["ds3b", "serviceDoor", "the service's door posts JSON to signin/desk alone, no redirect, nothing cached, no cookie, nothing over 8 KiB"],
   ["ds3c", "answers", "the service's answers read as the interface names them; a certificate for another desk or code is not taken"],
   ["ds3g", "managedRead", "a managed tenant: the service's word that it is managed, and why, read from a seat and a no-role refusal and kept; an ordinary answer clears it"],

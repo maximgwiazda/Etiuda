@@ -10320,6 +10320,26 @@ function signinKept(storage, sealed) {
    ID token's characters, the desk's public half and t, one a line. A first sign-in sends the seed its token's nonce was made
    of, and signs it as the bytes' last line, "seed:" and its hex (requests.mjs seedLine), so a copy with the seed taken out or
    swapped fails the signature rather than reading as a renewal; a renewal sends none and signs the lines before it alone. */
+/* MACHINE MARK (item 39): one seam reads the computer's OS machine identifier (Windows MachineGuid under
+   HKLM\SOFTWARE\Microsoft\Cryptography, read only; Linux /etc/machine-id; any failure or empty value is null).
+   Tests replace it; the real value never enters a test, log or fixture. */
+const SIGNIN_MACHINE_KEY = "HKLM\\SOFTWARE\\Microsoft\\Cryptography";
+function signinMachineId() {
+  try {
+    if (process.platform === "win32") {
+      const out = execFileSync(REG_TOOL, ["query", SIGNIN_MACHINE_KEY, "/v", "MachineGuid"],
+        regOpts(execFileSync, { encoding: "utf8", windowsHide: true, timeout: 5000 }));
+      const m = /^[ \t]+MachineGuid[ \t]+REG_SZ[ \t]+(.+?)[ \t\r]*$/m.exec(String(out || ""));
+      const id = m && m[1] ? m[1].trim() : "";
+      return id || null;
+    }
+    if (process.platform === "linux") {
+      const id = String(fs.readFileSync("/etc/machine-id", "utf8") || "").trim();
+      return id || null;
+    }
+  } catch { return null; }
+  return null;
+}
 let SIGNIN_SERVICE = "https://etiuda.dev/licence/v1/signin/desk";
 const SIGNIN_BODY_MAX = 8 * 1024, SIGNIN_SERVICE_MAX = 32 * 1024;
 const SIGNIN_DESK_LINE = "etiuda-licence-signin-desk";
@@ -11562,6 +11582,7 @@ function signinIo(run) {
     tokenAsk: (url, form) => signinRequest((u, init) => deskFetch(u, init), url, form),
     serviceAsk: (url, body) => signinServiceAsk((u, init) => deskFetch(u, init), url, body),
     sign: signinSign,
+    machineId: () => signinMachineId(),
     keep: text => signinKeep(safeStorage, process.platform, text), kept: sealed => signinKept(safeStorage, sealed),
     page: kind => signinPageHtml(kind),
     trace: SIGNIN_TRACE_ASKED ? line => console.error(line) : null, /* plant:trace-wired */
