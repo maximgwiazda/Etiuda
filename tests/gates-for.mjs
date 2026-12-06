@@ -649,23 +649,25 @@ try {
     ];
     const DUMP = [
       "import { pathToFileURL } from \"node:url\";",
-      "const gf = await import(pathToFileURL(process.argv[1]).href);",
-      "const t = gf.analyzeTree(process.argv[2]);",
+      "const gf = await import(pathToFileURL(process.env.GF_LAB_TOOL).href);",
+      "const t = gf.analyzeTree(process.env.GF_LAB_ROOT);",
       "const answer = t.gates.map(g => [g.rel, g.kind, g.vias, g.command, [...g.files], [...g.dirs], [...g.refer].map(([k, v]) => [k, [...v]])]);",
       "process.stdout.write(JSON.stringify({ answer, stats: gf.gatesForCacheStats ? gf.gatesForCacheStats() : null }));",
     ].join("\n");
-    const dumpArgs = () => ["--input-type=module", "-e", DUMP, path.join(cl, "tools", "gates-for.mjs"), cl];
+    /* The tool and the root go by the environment: a path in argv[1] would make the tool run its own command line. */
+    const dumpArgs = () => ["--input-type=module", "-e", DUMP];
+    const dumpEnv = () => ({ ...labEnv(), ETIUDA_RUNS: home, GF_LAB_TOOL: path.join(cl, "tools", "gates-for.mjs"), GF_LAB_ROOT: cl });
     const parse = (code, stdout, stderr) => {
       let out = null;
       try { out = JSON.parse(String(stdout || "")); } catch (e) { out = null; }
       return { code, answer: out ? JSON.stringify(out.answer) : null, stats: out && out.stats || {}, err: String(stderr || "").slice(0, 300) };
     };
     const run = (extra) => {
-      const res = spawnSync(process.execPath, dumpArgs(), { cwd: cl, encoding: "utf8", env: { ...labEnv(), ETIUDA_RUNS: home, ...(extra || {}) } });
+      const res = spawnSync(process.execPath, dumpArgs(), { cwd: cl, encoding: "utf8", env: { ...dumpEnv(), ...(extra || {}) } });
       return parse(res.status, res.stdout, res.stderr);
     };
     const runLater = () => new Promise(resolve => {
-      const child = spawn(process.execPath, dumpArgs(), { cwd: cl, env: { ...labEnv(), ETIUDA_RUNS: home } });
+      const child = spawn(process.execPath, dumpArgs(), { cwd: cl, env: dumpEnv() });
       let stdout = "", stderr = "";
       child.stdout.on("data", b => { stdout += b; });
       child.stderr.on("data", b => { stderr += b; });
@@ -752,7 +754,7 @@ try {
       const whole = fs.readFileSync(cold.s.file, "utf8");
       fs.writeFileSync(cold.s.file, whole.slice(0, Math.floor(whole.length / 2)));
       const half = pair();
-      check(half.same && half.s.hits === 0 && parses(cold.s.file) && run().s.misses === 0,
+      check(half.same && half.s.hits === 0 && parses(cold.s.file) && run().stats.misses === 0,
         "gfc11 a half-written cache file is ignored and rewritten, and the next run takes everything from it: " + tell(half));
 
       fs.writeFileSync(cold.s.file, "");
