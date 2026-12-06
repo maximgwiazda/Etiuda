@@ -15,7 +15,7 @@ import crypto from "node:crypto";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { createLab } from "./lab-owner.mjs";
-import { shellText, shellMain, shellRequire, shellWrite, fileOf } from "./shell-code.cjs";
+import { shellText, shellMain, shellRequire, fileOf } from "./shell-code.cjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const nodeRequire = createRequire(import.meta.url);

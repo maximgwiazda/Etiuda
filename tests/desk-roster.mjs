@@ -48,7 +48,7 @@ const regStand = nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child
 /* A desk that pins a team is put on the team's relay mirror (tests/relay-mirror-desk.mjs): the share a leg names stands for the relay's
    copy of the team, carried to a desk's mirror and back by the stand-in. It was the desk's folder-mirror and the folder syncer. */
 import { relayizeDesk, relayMirrorOf, relayMirrorProgram, relayChannelOf } from "./relay-mirror-desk.mjs";
-import { shellText, shellMain, shellRequire, shellWrite, fileOf } from "./shell-code.cjs";
+import { shellText, shellMain, shellRequire } from "./shell-code.cjs";
 let LEAD_PIN = null;
 const carry = (d, store, team) => {
   if (!d.relayProgram || d.relayStore !== store) { d.relayStore = store; d.relayProgram = relayMirrorProgram({ store: store, mirror: relayMirrorOf(d.ud, team) }); }

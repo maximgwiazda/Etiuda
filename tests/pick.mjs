@@ -33,7 +33,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import { createSeatLab, createSigninGuard } from "./seat-lab.mjs";
-import { shellText, shellMain, shellRequire, shellWrite, fileOf } from "./shell-code.cjs";
+import { shellText, shellMain, shellRequire, fileOf } from "./shell-code.cjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;

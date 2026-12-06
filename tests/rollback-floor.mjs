@@ -65,7 +65,7 @@ const eventFor = () => ({ sender: { id: 1, once: noop }, senderFrame: ENGINE_FRA
 /* Every desk below that pins a team is put on the team's relay mirror (tests/relay-mirror-desk.mjs): the folder a leg calls the share
    stands for the relay's copy of the team, and carrying it to a desk's mirror, and the desk's own files back, is the stand-in's. */
 import { relayizeDesk, carryDesks, relayMirrorOf, relayChannelOf } from "./relay-mirror-desk.mjs";
-import { shellText, shellMain, shellRequire, shellWrite, fileOf } from "./shell-code.cjs";
+import { shellText, shellMain, shellRequire, fileOf } from "./shell-code.cjs";
 const allDesks = [];
 const knownTeamKeys = new Map();
 function syncFolder(dir) {

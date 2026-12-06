@@ -23,7 +23,7 @@ import { createRequire } from "node:module";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import { writeRelayDesk, relayChannelOf } from "./relay-mirror-desk.mjs";
 import { createLab } from "./lab-owner.mjs";
-import { shellText, shellMain, shellRequire, shellWrite, fileOf } from "./shell-code.cjs";
+import { shellText, shellMain, shellRequire } from "./shell-code.cjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const MODS = path.join(ROOT, "src", "modules");
