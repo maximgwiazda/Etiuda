@@ -706,7 +706,7 @@ async function lookingScene(src) {
    or more the dated pause, its date the certificate's end. */
 async function pausesScene(src) {
   const r = await renewScene(src), T = r.shell.T, w = r.world;
-  w.seatRefused = "no-role";
+  w.seatRefused = "token";
   await T.signinRenewNow();
   const refusedOn = T.storeView().line, said = T.signinState().held ? T.signinState().held.said : "";
   const until = T.storeState().until;
@@ -717,7 +717,7 @@ async function pausesScene(src) {
   const at = Date.now() - 4 * DAY;
   T.storeState().until = at;
   const dated = T.storeView();
-  const ok = said === "no-role" && until > Date.now() && refusedOn === "on" && refusedEnded === "signin-refused" && lapsed === "lapsed" && dated.line === "paused" && dated.since === at;
+  const ok = said === "token" && until > Date.now() && refusedOn === "on" && refusedEnded === "signin-refused" && lapsed === "lapsed" && dated.line === "paused" && dated.since === at;
   return { ok, detail: brief({ said, refusedOn, refusedEnded, lapsed, dated: dated.line, since: dated.since === at }) };
 }
 
