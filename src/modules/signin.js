@@ -594,7 +594,7 @@ function doorBare(heading, line){
 /* THE DOOR'S LEFT COLUMN: the heading and one line in ink. At a first sign-in the rule follows, then the press that opens what
    signing in does in place (doorMoreOpen, kept across repaints); a later run says its moment in the line and has neither. */
 let doorMoreOpen=false;
-const DOOR_COMPUTERS_GLYPH='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="2.5" y="5" width="12" height="8.5" rx="1.2"/><path d="M6 17h5M8.5 13.5V17"/><rect x="16.5" y="8" width="5" height="10" rx="1"/></svg>';
+const DOOR_COMPUTERS_GLYPH='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="2.5" y="5" width="12" height="8.5" rx="1.2"/><path d="M6 17h5M8.5 13.5V17"/><rect class="tt-a" stroke-width="2.1" x="16.5" y="8" width="5" height="10" rx="1"/></svg>';
 const DOOR_MORE_GLYPH='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 10l5 5 5-5"/></svg>';
 const DOOR_LESS_GLYPH='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 14l5-5 5 5"/></svg>';
 /* A managed computer has no trial, no owner and no invitation with one Join, so its list says what holds there. */
@@ -637,7 +637,7 @@ function doorProvidersHtml(v){
     +(signinCapHolds(v) ? '<p class="sgn-cap">'+esc(t("A work, school or personal account."))+'</p>' : "")
     +(v.keeps===false ? '<p class="sgn-cap" data-door-keeps>'+esc(t("This computer cannot keep a sign-in, so Etiuda asks for one again when the seat renews, at most every thirty days."))+'</p>' : ""); /* plant:door-keeps-line */
 }
-const DOOR_OFF_GLYPH='<svg class="door-off-glyph" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" focusable="false"><path d="M2 8.8a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16.1a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1" fill="currentColor" stroke="none"/><path d="M3 3l18 18"/></svg>';
+const DOOR_OFF_GLYPH='<svg class="door-off-glyph" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" focusable="false"><path d="M9.42 5.2A15 15 0 0 1 22 8.8M14.07 9.86A10 10 0 0 1 19 12.5M8.5 16.1A5 5 0 0 1 10.64 14.86"/><circle cx="12" cy="19.5" r="1" fill="currentColor" stroke="none"/><path class="tt-a" stroke-width="2.16" d="M3 3l18 18"/></svg>';
 function doorNoteHtml(text, glyph){
   return '<div class="door-off">'+(glyph||"")+'<span>'+esc(text)+'</span></div>';
 }

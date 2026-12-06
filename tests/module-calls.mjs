@@ -1254,6 +1254,65 @@ const CARD_B = {
     });
   check("icons.js", "the retired hue is not in the cycle, which is what cat-identity says too",
     () => eq(I.E_HUE_CYCLE.indexOf(5), -1));
+
+  /* THE TWO-TONE GLYPHS. The oracle is the designer's parts file, mirrored without its notes in
+     tests/fixtures/desk-two-tone-parts.json: each glyph's parts in painting order, a part flagged a taking
+     class="tt-a" and g class="tt-g". A glyph's drawing must be exactly its parts joined in that order, so a
+     reorder, a merge or a rounded coordinate reddens it. Built here from the flags, never read back from the source. */
+  const fsT = await import("node:fs");
+  const SRC = join(MODDIR, "..");
+  const PARTS = JSON.parse(fsT.readFileSync(join(HERE, "fixtures", "desk-two-tone-parts.json"), "utf8"));
+  const SX = await import(MOD("sx-icons.js")), LM = await import(MOD("lm-icon.js"));
+  const text = f => fsT.readFileSync(join(SRC, f), "utf8");
+  const TPL = text("template.html");
+  const want = k => PARTS[k].parts.map(([m, f]) => PARTS[k].whole ? m
+    : f.includes("a") ? m.replace(/^<(\w+)/, '<$1 class="tt-a"') : f.includes("g") ? m.replace(/^<(\w+)/, '<$1 class="tt-g"') : m).join("");
+  /* A single-quoted literal in a module's source, for the drawings a module keeps to itself. */
+  const lit = (f, anchor) => { const s = text(f), a = s.indexOf(anchor); return a < 0 ? "" : s.slice(a + anchor.length, s.indexOf("'", a + anchor.length)); };
+  /* The svg after the anchor on the template line that carries it, or the line's first where none follows. */
+  const tplSvg = anchor => { const l = TPL.split("\n").find(x => x.includes(anchor)) || "", n = l.indexOf("<svg", l.indexOf(anchor)), a = n < 0 ? l.indexOf("<svg") : n;
+    return a < 0 ? "" : l.slice(a, l.indexOf("</svg>", a) + 6); };
+  const TPL_AT = { "inline:pax-clear": 'id="paxClear"', "inline:intent-clear": 'id="intentClear"', "inline:org-mark": 'id="orgMark"',
+    "inline:facts-btn": 'id="factsBtn"', "inline:facts-head": "Quick facts</h3>", "inline:facts-edit": 'id="factsEditBtn"',
+    "inline:theme-btn": 'id="theme" type', "inline:more-facts": 'id="moreFacts"', "inline:more-theme": 'id="moreTheme"',
+    "inline:rail-pin": 'title="Keep the panel docked even on a narrow window"', "inline:intent-rail-clear": 'id="intentRailClear"',
+    "inline:ed-fab": 'id="edFab"', "inline:clear-intents-fab": 'id="clearIntentsFab"' };
+  const drawn = k => {
+    const [set, name] = k.split(":");
+    if (set === "sx") return SX.sxIcon(name);
+    if (set === "lm") return LM.lmIcon(name);
+    if (k === "icon:note") return I._NOTE;
+    if (k === "icon:all") return I.ICON_ALL;
+    if (set === "icon") return I["ICON_" + name.toUpperCase().replace(/-/g, "_")] || "";
+    if (TPL_AT[k]) return tplSvg(TPL_AT[k]);
+    if (k === "inline:settings-lock") return lit("modules/settings.js", "const ICON_LOCK='");
+    if (k === "inline:door-computers") return lit("modules/signin.js", "const DOOR_COMPUTERS_GLYPH='");
+    if (k === "inline:door-off") return lit("modules/signin.js", "const DOOR_OFF_GLYPH='");
+    if (name.startsWith("gender-")) return lit("modules/gender-drum.js", "  " + name.slice(7) + ":'");
+    return null;
+  };
+  /* The drawing inside the svg, less the theme glyph's bare group, which the light theme turns. */
+  const inner = s => { if (!s.startsWith("<svg")) return s; const b = s.slice(s.indexOf(">") + 1, s.lastIndexOf("</svg>"));
+    return /^<g>[\s\S]*<\/g>$/.test(b) ? b.slice(3, -4) : b; };
+  check("icons.js", "every two-tone glyph in the designer's parts file is drawn with exactly its parts, in the file's painting order, each coloured part carrying its tone",
+    () => {
+      const bad = [];
+      for (const k of Object.keys(PARTS)) {
+        if (k === "icon:team") continue;
+        if (k === "inline:fav-sep-star") {
+          /* Gold whole: the Favourites heading draws the shared star, and its svg takes the favourite's gold. */
+          if (I._STAR !== want(k) || !/<svg class="e-favstar"[^>]*>'\+_STAR\+'<\/svg>/.test(text("modules/render.js"))
+            || !/\.e-favsep \.e-favstar\{[^}]*color:var\(--fav\)/.test(TPL)) bad.push(k);
+          continue;
+        }
+        const s = drawn(k);
+        if (s == null) { bad.push(k + " (no place)"); continue; }
+        if (inner(s) !== want(k)) bad.push(k);
+        else if (s.startsWith("<svg") && !s.includes('viewBox="0 0 ' + PARTS[k].grid + " " + PARTS[k].grid + '"')) bad.push(k + " (grid)");
+      }
+      if (!/\.tt-a\{color:var\(--accent\)\}/.test(TPL) || !/\.tt-g\{color:var\(--fav\)\}/.test(TPL)) bad.push("the tone classes' colours");
+      return bad.length ? "not as the parts file draws them: " + bad.join(", ") : true;
+    });
 }
 
 /* ------------------------------------------------------------------ catalog-v2.js

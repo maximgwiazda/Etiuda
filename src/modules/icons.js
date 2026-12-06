@@ -2,9 +2,7 @@
    icon reports state, the tooltip the action. Inline SVG, not the emoji, which renders in
    colour on Windows where `color` cannot reach. Stroked currentColor so every existing
    hover rule keeps working untouched. */
-const ICON_EYE_OPEN='<svg class="ic-eye" viewBox="0 0 20 20" aria-hidden="true" focusable="false">'
-  +'<path d="M1.9 10S5 5.1 10 5.1 18.1 10 18.1 10 15 14.9 10 14.9 1.9 10 1.9 10Z"/>'
-  +'<circle cx="10" cy="10" r="2.5"/></svg>';
+const ICON_EYE_OPEN='<svg class="ic-eye" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M1.9 10S5 5.1 10 5.1 18.1 10 18.1 10 15 14.9 10 14.9 1.9 10 1.9 10Z"/><circle class="tt-a" stroke-width="1.8" cx="10" cy="10" r="2.5"/></svg>';
 const ICON_EYE_SHUT='<svg class="ic-eye" viewBox="0 0 20 20" aria-hidden="true" focusable="false">'
   +'<path d="M2.2 8.1c1.9 2.7 4.6 4.2 7.8 4.2s5.9-1.5 7.8-4.2"/>'
   +'<path d="M3.5 11.3 2.1 13.2"/><path d="M7.2 13 6.5 15.3"/>'
@@ -19,7 +17,7 @@ const ICON_ROLE_ALWAYS='<svg class="ic-role" viewBox="0 0 20 20" aria-hidden="tr
    and gold rules reach them with no extra CSS. The star is one path used twice - outlined
    off, filled on (ic-fill) - so the two states cannot drift out of alignment. */
 const _svg=(cls,d)=>'<svg class="'+cls+'" viewBox="0 0 20 20" aria-hidden="true" focusable="false">'+d+'</svg>';
-const ICON_EDIT=_svg("ic",'<path d="M4 16l.9-3.4 8.7-8.7a1.7 1.7 0 0 1 2.4 2.4l-8.7 8.7z"/><path d="M12.4 5.2l2.4 2.4"/>');
+const ICON_EDIT='<svg class="ic ic-24" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="tt-a" stroke-width="2.1" fill="currentColor" d="M6.34 16.08L5.3 19.7l3.62-1.03"/><path d="M6.5 15.5L16.5 5.5l3 3-10 10z"/><path d="M13.5 8.5l3 3"/></svg>';
 /* ONE rib - two merge into a filled block at device size, and none reads as a bucket.
    Straight walls, rounded foot; a sub-pixel taper is path complexity buying no ink. */
 const ICON_TRASH=_svg("ic",
@@ -27,7 +25,7 @@ const ICON_TRASH=_svg("ic",
   +'<path d="M6.4 6.3v8.4a1.7 1.7 0 0 0 1.7 1.7h3.8a1.7 1.7 0 0 0 1.7-1.7V6.3"/>'
   +'<path d="M10 9.2v4.4"/>');
 const _STAR='<path d="M10 3.3l2.1 4.2 4.7.7-3.4 3.3.8 4.6L10 13.9l-4.2 2.2.8-4.6L3.2 8.2l4.7-.7z"/>';
-const _NOTE='<circle cx="10.5" cy="4.3" r="1.2"/><path d="M8 8.7h2.6v5.8M8.2 14.5h4.6"/>';
+const _NOTE='<circle class="tt-a" stroke-width="1.92" cx="10.5" cy="4.3" r="1.5"/><path d="M8 8.7h2.6v5.8M8.2 14.5h4.6"/>';
 /* ---- Category icons: the engine ships the DRAWINGS and nothing else - which icon a
    category wears is the user's choice in pack.catIcons. No catalog carries markup (a
    catalog is data, never executed) and no category id is known to this file. MUSIC is the
@@ -36,7 +34,7 @@ const _NOTE='<circle cx="10.5" cy="4.3" r="1.2"/><path d="M8 8.7h2.6v5.8M8.2 14.
 /* A card with two shorter cards receding - the empty states' own stack, existing
    vocabulary rather than a new shape. Deliberately NOT in CAT_ICONS: that pool is what the
    picker offers, and "everything" is not something one category may wear. */
-const ICON_ALL='<rect x="2.5" y="7.9" width="15" height="9.2" rx="2"/><path d="M5 5.4h10M7.1 2.9h5.8"/>';
+const ICON_ALL='<rect x="2.5" y="7.9" width="15" height="9.2" rx="2"/><path class="tt-a" stroke-width="2.04" d="M5 5.4h10M7.1 2.9h5.8"/>';
 /* Optical centring for the dot, applied as a wrapping transform so the drawings stay untouched.
    RE-DERIVED for the family below, with getBBox in a real renderer and no eye correction at all:
    the figure's box is put in the middle of the 20 grid, which is what the old table's baseline
@@ -206,8 +204,7 @@ const ICON_FLAG=_svg("ic ic-flag",'<path d="M5 17V4"/><path d="M5 4.5h8.5l-1.6 3
    MINE, this says CONNECTED TO WHAT I SELECTED. A link because "linked" is the product's
    own word (Linked intents; cardLinksIntent) - no new metaphor. Wears .cat-ic, so the
    stroke weight and 13px sizing ride the existing rule. */
-const ICON_INTENT_LINK='<svg class="cat-ic" viewBox="0 0 20 20" aria-hidden="true" focusable="false">'
-  +'<path d="M8.75 10.63a3.13 3.13 0 0 0 4.71 0.34l1.88 -1.88a3.13 3.13 0 0 0 -4.43 -4.43l-1.08 1.07"/><path d="M11.25 9.37a3.13 3.13 0 0 0 -4.71 -0.34l-1.88 1.88a3.13 3.13 0 0 0 4.43 4.43l1.08 -1.07"/></svg>';
+const ICON_INTENT_LINK='<svg class="cat-ic" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M8.75 10.63a3.13 3.13 0 0 0 4.71 0.34l1.88 -1.88a3.13 3.13 0 0 0 -4.43 -4.43l-1.08 1.07"/><path class="tt-a" stroke-width="2.04" d="M11.25 9.37a3.13 3.13 0 0 0 -4.71 -0.34l-1.88 1.88a3.13 3.13 0 0 0 4.43 4.43l1.08 -1.07"/></svg>';
 const ICON_PLUS=_svg("ic",'<path d="M10 5v10M5 10h10"/>');
 /* ---- icons in PROSE: the glyph is CLONED OFF THE BUTTON, so the button is the single
    source and a redraw follows into every sentence naming it. Tooltips are plain-text
@@ -246,13 +243,9 @@ const ICON_MIN=_svg("ic ic-sm",'<path d="M5 10h10"/>');
    ring's walls fill in - verified by rasterising; unit arithmetic cannot answer this. NOT
    added to CAT_ICONS.lock, which draws inside a dot where a keyhole is noise. */
 const ICON_LOCK=_svg("ic",
-  '<rect x="5.2" y="8.8" width="9.6" height="7.6" rx="1.7"/>'+
-  '<path d="M6.8 8.8V6.4a3.2 3.2 0 0 1 6.4 0v2.4"/>'+
-  '<circle cx="10" cy="12.4" r="1.05" fill="currentColor" stroke="none"/><path d="M10 13.3v1.2"/>');
+  '<path class="tt-a" stroke-width="1.92" d="M6.8 8.4V6.4a3.2 3.2 0 0 1 6.4 0v2"/><rect x="5.2" y="8.8" width="9.6" height="7.6" rx="1.7"/><circle cx="10" cy="12.4" r="1.05" fill="currentColor" stroke="none"/><path d="M10 13.3v1.2"/>');
 const ICON_LOCK_OPEN=_svg("ic",
-  '<rect x="5.2" y="8.8" width="9.6" height="7.6" rx="1.7"/>'+
-  '<path d="M6.8 8.8V6.4a3.2 3.2 0 0 1 6.3-.9"/>'+
-  '<circle cx="10" cy="12.4" r="1.05" fill="currentColor" stroke="none"/><path d="M10 13.3v1.2"/>');
+  '<path class="tt-a" stroke-width="1.92" d="M6.8 8.4V6.4a3.2 3.2 0 0 1 6.3-.9"/><rect x="5.2" y="8.8" width="9.6" height="7.6" rx="1.7"/><circle cx="10" cy="12.4" r="1.05" fill="currentColor" stroke="none"/><path d="M10 13.3v1.2"/>');
 /* Drawn, not typed: a glyph is placed by its BASELINE - Segoe's metrics in a 16px line
    box land the ink centre 2.5px below the chip's middle, and no font choice fixes what
    centring a line box does. A viewBox has no baseline: both paths are symmetric about
@@ -266,27 +259,24 @@ const ICON_TAB_ADD=_svg("ic","<path d=\"M10 4.8v10.4M4.8 10h10.4\"/>");
    arrow drawn inline at #intentRailClear in the template: it is an interface icon and stays
    as it is, ruled 2026-09-18, while the category named `undo` took the new family's arrow.
    Deliberately NOT the app's Reset: that has no icon, and if it grows one it must not be this. */
-const ICON_CLEAR_TEXT='<svg class="ic-x" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M5.8 17.5l-3.6-3.6c-.8-.8-.8-2 0-2.8l8-8c.8-.8 2-.8 2.8 0l4.7 4.7c.8.8.8 2 0 2.8l-6.9 6.9"/><path d="M18.3 17.5H5.8"/><path d="M4.2 9.2l7.5 7.5"/></svg>';
+const ICON_CLEAR_TEXT='<svg class="ic-x" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path class="tt-a" stroke-width="1.92" d="M13.6 17.5H18.3"/><path d="M5.8 17.5l-3.6-3.6c-.8-.8-.8-2 0-2.8l8-8c.8-.8 2-.8 2.8 0l4.7 4.7c.8.8.8 2 0 2.8l-6.9 6.9"/><path d="M5.8 17.5h5"/><path d="M4.2 9.2l7.5 7.5"/></svg>';
 /* Three 14 px pill marks, 24-grid. Not in CAT_ICONS: that pool is what a category may wear. Awaiting is Settings' own clock
    (sx-icons.js "clock"), so the mark beside cards awaiting a translation reads as waiting. */
-const ICON_AWAITING='<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false">'
-  +'<circle cx="12.5" cy="12.5" r="8"/><path d="M12.5 7.5v5l3.3 2.4"/></svg>';
+const ICON_AWAITING='<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12.5" cy="12.5" r="8"/><path class="tt-a" stroke-width="1.92" d="M12.5 7.5v5l3.3 2.4"/></svg>';
 const ICON_LINT_WARNING='<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false">'
   +'<path d="M12.5 3.5l8.5 17h-17z"/><circle cx="12.5" cy="15.25" r="1.5" fill="currentColor" stroke="none"/></svg>';
 const ICON_SUCCESS='<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false">'
   +'<path d="M4.5 13.5l5 5 11-11"/></svg>';
 /* A catalog's acts in the Library: an arrow into a tray, the same arrow out of it for Export, and the eject mark. */
-const ICON_LOAD=_svg("ic",'<path d="M10 3.6v8.6"/><path d="M6.5 8.9l3.5 3.5 3.5-3.5"/>'
-  +'<path d="M3.6 12.6v2.1a1.7 1.7 0 0 0 1.7 1.7h9.4a1.7 1.7 0 0 0 1.7-1.7v-2.1"/>');
-const ICON_EXPORT=_svg("ic",'<path d="M10 12.2V3.6"/><path d="M6.5 6.9L10 3.4l3.5 3.5"/>'
-  +'<path d="M3.6 12.6v2.1a1.7 1.7 0 0 0 1.7 1.7h9.4a1.7 1.7 0 0 0 1.7-1.7v-2.1"/>');
+const ICON_LOAD=_svg("ic",'<path class="tt-a" stroke-width="1.92" d="M10 3.6v8.6"/><path class="tt-a" stroke-width="1.92" d="M6.5 8.9l3.5 3.5 3.5-3.5"/><path d="M3.6 12.6v2.1a1.7 1.7 0 0 0 1.7 1.7h9.4a1.7 1.7 0 0 0 1.7-1.7v-2.1"/>');
+const ICON_EXPORT=_svg("ic",'<path class="tt-a" stroke-width="1.92" d="M10 12.2V3.6"/><path class="tt-a" stroke-width="1.92" d="M6.5 6.9L10 3.4l3.5 3.5"/><path d="M3.6 12.6v2.1a1.7 1.7 0 0 0 1.7 1.7h9.4a1.7 1.7 0 0 0 1.7-1.7v-2.1"/>');
 /* The folder the catalogs are read from, in the Library's Catalog folder row. */
-const ICON_FOLDER=_svg("ic",'<path d="M3.4 6.3a1.6 1.6 0 0 1 1.6-1.6h3l1.6 1.8H15a1.6 1.6 0 0 1 1.6 1.6v6.1a1.6 1.6 0 0 1-1.6 1.6H5a1.6 1.6 0 0 1-1.6-1.6z"/>');
+const ICON_FOLDER=_svg("ic",'<path d="M3.4 6.3a1.6 1.6 0 0 1 1.6-1.6h3l1.6 1.8H15a1.6 1.6 0 0 1 1.6 1.6v6.1a1.6 1.6 0 0 1-1.6 1.6H5a1.6 1.6 0 0 1-1.6-1.6z"/><path class="tt-a" stroke-width="1.92" d="M6.4 10.3h7.2"/>');
 const ICON_EJECT=_svg("ic",'<path d="M10 4.2l5.6 6.6H4.4z"/><path d="M4.6 15.4h10.8"/>');
 /* A colleague's desk file in the Library: the desk that wrote it, Studio's desks drawing on this grid, and the eye that
    looks at it, the hide eye's drawing at the acts' size. */
-const ICON_DESK=_svg("ic",'<rect x="3.2" y="7.4" width="10" height="6.6" rx="1.6"/><path d="M8.2 14v3.2M5.8 17.2h4.8M7.2 7.4V5.6a1.6 1.6 0 0 1 1.6-1.6h6.6a1.6 1.6 0 0 1 1.6 1.6v5a1.6 1.6 0 0 1-1.6 1.6h-2.2"/>');
-const ICON_LOOK=_svg("ic",'<path d="M1.9 10S5 5.1 10 5.1 18.1 10 18.1 10 15 14.9 10 14.9 1.9 10 1.9 10Z"/><circle cx="10" cy="10" r="2.5"/>');
+const ICON_DESK=_svg("ic",'<path class="tt-a" stroke-width="1.92" d="M7.2 7V5.6a1.6 1.6 0 0 1 1.6-1.6h6.6a1.6 1.6 0 0 1 1.6 1.6v4.5a1.6 1.6 0 0 1-1.6 1.6h-1.8"/><rect x="3.2" y="7.4" width="10" height="6.6" rx="1.6"/><path d="M8.2 14v3.2M5.8 17.2h4.8"/>');
+const ICON_LOOK=_svg("ic",'<path d="M1.9 10S5 5.1 10 5.1 18.1 10 18.1 10 15 14.9 10 14.9 1.9 10 1.9 10Z"/><circle class="tt-a" stroke-width="1.92" cx="10" cy="10" r="2.5"/>');
 // A catalog's signature: the category family's own shield, a tick in it when signed, dashed when not, crossed when changed since.
 const ICON_SHIELD_SIGNED=_svg("ic",catIconInner("shield")+'<path d="M7.3 9.9l1.9 1.9 3.6-4"/>');
 const ICON_SHIELD_NONE=_svg("ic",catIconInner("shield").replace("/>",' stroke-dasharray="2.2 2"/>'));
@@ -295,12 +285,10 @@ const ICON_SHIELD_CHANGED=_svg("ic",catIconInner("shield")+'<path d="M8 8l4 4M12
 const ICON_PERSON=_svg("ic",catIconInner("person"));
 // The team's news and the team's hand in a catalog: the category family's people.
 const ICON_TEAM=_svg("ic",catIconInner("people"));
-// A catalog file where the Library holds none yet: the category family's document.
-const ICON_DOC=_svg("ic",catIconInner("doc"));
+// A catalog file where the Library holds none yet: the category family's document, its lines in the accent.
+const ICON_DOC=_svg("ic",'<path d="M6.48 3.35H11.56L15.08 6.87V15.86A0.78 0.78 0 0 1 14.3 16.65H6.48A0.78 0.78 0 0 1 5.7 15.86V4.14A0.78 0.78 0 0 1 6.48 3.35Z" transform="translate(-0.39 0)"/><path d="M11.56 3.35V6.87H15.08" transform="translate(-0.39 0)"/><path class="tt-a" stroke-width="1.92" d="M8 10.2h4.6M8 13.1h3" transform="translate(-0.39 0)"/>');
 /* A card that commits the firm wears the firm's rubber stamp, 24-grid; its pad is filled. */
-const ICON_STAMP='<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false">'
-  +'<path d="M10.2 12.5l.6-4.2a2.6 2.6 0 1 1 3.4 0l.6 4.2"/><path d="M5 17v-2.5a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2V17z" fill="currentColor"/>'
-  +'<path d="M6 20.5h13"/></svg>';
+const ICON_STAMP='<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.2 12.5l.6-4.2a2.6 2.6 0 1 1 3.4 0l.6 4.2"/><path d="M5 17v-2.5a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2V17z" fill="currentColor"/><path class="tt-a" stroke-width="1.92" d="M6 20.5h13"/></svg>';
 /* Forward arrow for sharing a card with a teammate (board 1013). */
 const ICON_SHARE=_svg("ic",'<path d="M12.2 4.5l5.3 5-5.3 5"/><path d="M17.5 9.5H8.8a4.6 4.6 0 0 0-4.6 4.6v1.7"/>');
 

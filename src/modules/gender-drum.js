@@ -25,9 +25,9 @@ function putHandGender(h){
   handGender=(h && VAR_GENDERS.indexOf(h.v)>-1) ? {v:h.v, first:String(h.first==null?"":h.first)} : null;
 }
 const GENDER_GLYPH={
-  m:'<path d="M11.3 8.7 16 4"/><path d="M12 4h4v4"/><circle cx="8.2" cy="11.8" r="4.4"/>',
-  f:'<circle cx="10" cy="7.6" r="4.4"/><path d="M10 12v6.2"/><path d="M7.2 15.3h5.6"/>',
-  n:'<circle cx="10" cy="13.4" r="4.4"/><path d="M10 9V2"/><path d="M7.4 3.6l5.2 3.2"/><path d="M12.6 3.6 7.4 6.8"/>'
+  m:'<path class="tt-a" stroke-width="1.98" d="M11.59 8.41 16 4"/><path class="tt-a" stroke-width="1.98" d="M12 4h4v4"/><circle cx="8.2" cy="11.8" r="4.4"/>',
+  f:'<path class="tt-a" stroke-width="1.98" d="M10 12.4v5.8"/><path class="tt-a" stroke-width="1.98" d="M7.2 15.3h5.6"/><circle cx="10" cy="7.6" r="4.4"/>',
+  n:'<path class="tt-a" stroke-width="1.98" d="M10 8.6V2"/><path class="tt-a" stroke-width="1.98" d="M7.4 3.6l5.2 3.2"/><path class="tt-a" stroke-width="1.98" d="M12.6 3.6 7.4 6.8"/><circle cx="10" cy="13.4" r="4.4"/>'
 };
 function genderSvg(g,cls){
   return '<svg class="'+cls+'" viewBox="0 0 20 20" aria-hidden="true" focusable="false">'+GENDER_GLYPH[g]+'</svg>';
