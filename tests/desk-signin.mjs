@@ -401,19 +401,18 @@ CASES.deskMark = async s => {
   const wiredFirst = /signinSeat\(io,\s*p\.id,\s*me\.key,\s*got\.idToken,\s*got\.seed,\s*Date\.now,\s*got\.accessToken,\s*got\.sub\)/.test(WIRING);
   const consentFn = decl(MAIN, "async function storeConsentSignin(");
   const wiredConsent = /signinSeat\(io,\s*p\.id,\s*me\.key,\s*got\.idToken,\s*got\.seed,\s*Date\.now,\s*undefined,\s*got\.sub\)/.test(consentFn);
-  /* Service request-vector.json parity (plain marked & unmarked). */
-  const vecTok = "eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ0ZXN0In0.bm90LWEtc2lnbmF0dXJl";
-  const vecDesk = "c6822637c7d310ec57627be00ba259d253749f4aaf644470cffbe53a35f73242";
-  const vecPub = crypto.createPublicKey({ key: Buffer.concat([Buffer.from("302a300506032b6570032100", "hex"), Buffer.from(vecDesk, "hex")]), format: "der", type: "spki" });
-  const vecSeed = "7".repeat(64), vecMark = "8".repeat(64), vecT = 1793610000000;
-  const vecText = "etiuda-licence-signin-desk\nmicrosoft\n9cd2c40d48941240d78f67c06e195d051f14269007ae3ca874beb996a20b0351\n"
-    + vecDesk + "\n" + vecT + "\nseed:" + vecSeed + "\nmark " + vecMark;
-  const vecSig = "41add6fbf4970570aefdae20fe73d01e19d10cf198fa3eb96491d65e9824b453075fa26d43180fc7711d2fc079138db661e2c1cd8e6776ba7aa1275da831550f";
-  const vecBytes = s.signinDeskBytes({ provider: "microsoft", tokenHash: crypto.createHash("sha256").update(vecTok).digest("hex"), desk: vecDesk, t: vecT, seed: vecSeed, mark: vecMark });
-  const vecPlainBytes = s.signinDeskBytes({ provider: "microsoft", tokenHash: crypto.createHash("sha256").update(vecTok).digest("hex"), desk: vecDesk, t: vecT, seed: vecSeed });
-  const vecOk = Buffer.from(vecText, "utf8").equals(vecBytes)
-    && crypto.verify(null, vecBytes, vecPub, Buffer.from(vecSig, "hex"))
-    && Buffer.from("etiuda-licence-signin-desk\nmicrosoft\n9cd2c40d48941240d78f67c06e195d051f14269007ae3ca874beb996a20b0351\n" + vecDesk + "\n" + vecT + "\nseed:" + vecSeed, "utf8").equals(vecPlainBytes);
+  /* Service request-vector.json parity (plain marked & unmarked), read from the one shared fixture. */
+  const V = JSON.parse(fs.readFileSync(path.join(ROOT, "tests", "signin-mark-vectors.json"), "utf8"));
+  const vecDeskConst = "c6822637" + "c7d310ec57627be00ba259d253749f4aaf644470cffbe53a35f73242";
+  const singleCopy = ["desk-signin.mjs", "desk-access.mjs", "desk-pooled.mjs"].every(
+    f => fs.readFileSync(path.join(ROOT, "tests", f), "utf8").indexOf(vecDeskConst) < 0);
+  const vecPub = crypto.createPublicKey({ key: Buffer.concat([Buffer.from("302a300506032b6570032100", "hex"), Buffer.from(V.desk, "hex")]), format: "der", type: "spki" });
+  const vecBytes = s.signinDeskBytes({ provider: V.provider, tokenHash: crypto.createHash("sha256").update(V.token).digest("hex"), desk: V.desk, t: V.t, seed: V.seed, mark: V.mark });
+  const vecPlainBytes = s.signinDeskBytes({ provider: V.provider, tokenHash: crypto.createHash("sha256").update(V.token).digest("hex"), desk: V.desk, t: V.t, seed: V.seed });
+  const vecOk = typeof V.comment === "string" && V.comment.indexOf("Studio") >= 0 && singleCopy
+    && Buffer.from(V.plainMarked.bytes, "utf8").equals(vecBytes)
+    && crypto.verify(null, vecBytes, vecPub, Buffer.from(V.plainMarked.sig, "hex"))
+    && Buffer.from(V.plainUnmarked.bytes, "utf8").equals(vecPlainBytes);
   const sigFirstOk = crypto.verify(null, serviceBytes("microsoft", token, DESK_KEY, firstMarked.t, seed, want), signKey.publicKey, Buffer.from(firstMarked.sig, "hex"))
     && !crypto.verify(null, serviceBytes("microsoft", token, DESK_KEY, firstMarked.t, seed), signKey.publicKey, Buffer.from(firstMarked.sig, "hex"))
     && crypto.verify(null, serviceBytes("microsoft", token, DESK_KEY, firstNull.t, seed), signKey.publicKey, Buffer.from(firstNull.sig, "hex"));

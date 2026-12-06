@@ -177,20 +177,13 @@ CASES.pooled = s => {
   const pmMarked = s.signinDeskBody("microsoft", ID, DESK, SEED, T, sign, ACC, true, "8".repeat(64));
   const pmMarkedRenew = s.signinDeskBody("microsoft", ID, DESK, "", T, sign, ACC, true, "8".repeat(64));
   const M8 = "8".repeat(64);
-  /* Service request-vector.json parity (pooled and managed pooled, marked & unmarked). */
-  const vecDesk = "c6822637c7d310ec57627be00ba259d253749f4aaf644470cffbe53a35f73242";
-  const vecPub = crypto.createPublicKey({ key: Buffer.concat([Buffer.from("302a300506032b6570032100", "hex"), Buffer.from(vecDesk, "hex")]), format: "der", type: "spki" });
-  const vecTH = "9cd2c40d48941240d78f67c06e195d051f14269007ae3ca874beb996a20b0351";
-  const vecAH = "352628385ab340a5ba0cceef33cb05f542908e099944a7bec7f8689756c5568d";
-  const vecSeed = "7".repeat(64), vecT = 1793610000000;
-  const vecPooledBytes = s.signinDeskPooledBytes({ provider: "microsoft", tokenHash: vecTH, desk: vecDesk, t: vecT, seed: vecSeed, mark: M8 });
-  const vecPooledText = "etiuda-licence-signin-desk-pooled\nmicrosoft\n" + vecTH + "\n" + vecDesk + "\n" + vecT + "\nseed:" + vecSeed + "\nmark " + M8;
-  const vecPooledSig = "fe595186d827bc8405f91b8c80120a692e3541c91abcca0b6dd6e661a511494a34685929327bf0da2579cc49b16202500f5eff7e326d110ea15d63eab1e12b07";
-  const vecMpBytes = s.signinDeskPooledBytes({ provider: "microsoft", tokenHash: vecTH, accessHash: vecAH, desk: vecDesk, t: vecT, seed: vecSeed, mark: M8 });
-  const vecMpText = "etiuda-licence-signin-desk-managed-pooled\nmicrosoft\n" + vecTH + "\n" + vecAH + "\n" + vecDesk + "\n" + vecT + "\nseed:" + vecSeed + "\nmark " + M8;
-  const vecMpSig = "cfa35b3af9e9be5f3bfccde4668226c577da0f33270b13dd45793d33cabf81c9b4297b0f5da69ba547bbe75d09c35742d425e07d0a4bdf1f97751f905714d309";
-  const vecOk = Buffer.from(vecPooledText, "utf8").equals(vecPooledBytes) && crypto.verify(null, vecPooledBytes, vecPub, Buffer.from(vecPooledSig, "hex"))
-    && Buffer.from(vecMpText, "utf8").equals(vecMpBytes) && crypto.verify(null, vecMpBytes, vecPub, Buffer.from(vecMpSig, "hex"));
+  /* Service request-vector.json parity (pooled and managed pooled, marked & unmarked), read from the one shared fixture. */
+  const V = JSON.parse(fs.readFileSync(path.join(ROOT, "tests", "signin-mark-vectors.json"), "utf8"));
+  const vecPub = crypto.createPublicKey({ key: Buffer.concat([Buffer.from("302a300506032b6570032100", "hex"), Buffer.from(V.desk, "hex")]), format: "der", type: "spki" });
+  const vecPooledBytes = s.signinDeskPooledBytes({ provider: V.provider, tokenHash: V.tokenHash, desk: V.desk, t: V.t, seed: V.seed, mark: V.mark });
+  const vecMpBytes = s.signinDeskPooledBytes({ provider: V.provider, tokenHash: V.tokenHash, accessHash: V.accessHash, desk: V.desk, t: V.t, seed: V.seed, mark: V.mark });
+  const vecOk = Buffer.from(V.pooledMarked.bytes, "utf8").equals(vecPooledBytes) && crypto.verify(null, vecPooledBytes, vecPub, Buffer.from(V.pooledMarked.sig, "hex"))
+    && Buffer.from(V.managedPooledMarked.bytes, "utf8").equals(vecMpBytes) && crypto.verify(null, vecMpBytes, vecPub, Buffer.from(V.managedPooledMarked.sig, "hex"));
   return !!p && Object.keys(p).join() === "provider,idToken,desk,pooled,seed,t,sig" && p.pooled === true
     && !!pMarked && pMarked.mark === M8 && !("mark" in p)
     && verifies(lines("etiuda-licence-signin-desk-pooled", ["microsoft", sha(ID), DESK, T, "seed:" + SEED, "mark " + M8]), pMarked.sig)

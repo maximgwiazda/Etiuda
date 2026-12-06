@@ -226,15 +226,12 @@ CASES.mark = async s => {
   const held = { provider: "microsoft", refresh: keep("r1"), sub: keep(SUB), seed: SEED, code: "", cert: null };
   await s.signinRenewHeld(rIo(() => standId), MS, DESK, held, () => NOW);
   await s.signinRenewHeld(rIo(() => null), MS, DESK, held, () => NOW);
-  /* Service request-vector.json parity (managed marked). */
-  const vecDesk = "c6822637c7d310ec57627be00ba259d253749f4aaf644470cffbe53a35f73242";
-  const vecPub = crypto.createPublicKey({ key: Buffer.concat([Buffer.from("302a300506032b6570032100", "hex"), Buffer.from(vecDesk, "hex")]), format: "der", type: "spki" });
-  const vecText = "etiuda-licence-signin-desk-managed\nmicrosoft\n9cd2c40d48941240d78f67c06e195d051f14269007ae3ca874beb996a20b0351\n"
-    + "352628385ab340a5ba0cceef33cb05f542908e099944a7bec7f8689756c5568d\n" + vecDesk + "\n1793610000000\nseed:" + "7".repeat(64) + "\nmark " + "8".repeat(64);
-  const vecSig = "aa86b1e97eae12379c4c7985824ab9a3148b7bc91ba70e47300b24877698f81d1012fc639a3eb5fb7fcffc42ad6895522543f3f86f58627677fb995131907804";
-  const vecBytes = s.signinDeskManagedBytes({ provider: "microsoft", tokenHash: "9cd2c40d48941240d78f67c06e195d051f14269007ae3ca874beb996a20b0351",
-    accessHash: "352628385ab340a5ba0cceef33cb05f542908e099944a7bec7f8689756c5568d", desk: vecDesk, t: 1793610000000, seed: "7".repeat(64), mark: "8".repeat(64) });
-  const vecOk = Buffer.from(vecText, "utf8").equals(vecBytes) && crypto.verify(null, vecBytes, vecPub, Buffer.from(vecSig, "hex"));
+  /* Service request-vector.json parity (managed marked), read from the one shared fixture. */
+  const V = JSON.parse(fs.readFileSync(path.join(ROOT, "tests", "signin-mark-vectors.json"), "utf8"));
+  const vecPub = crypto.createPublicKey({ key: Buffer.concat([Buffer.from("302a300506032b6570032100", "hex"), Buffer.from(V.desk, "hex")]), format: "der", type: "spki" });
+  const vecBytes = s.signinDeskManagedBytes({ provider: V.provider, tokenHash: V.tokenHash,
+    accessHash: V.accessHash, desk: V.desk, t: V.t, seed: V.seed, mark: V.mark });
+  const vecOk = Buffer.from(V.managedMarked.bytes, "utf8").equals(vecBytes) && crypto.verify(null, vecBytes, vecPub, Buffer.from(V.managedMarked.sig, "hex"));
   return a1.st.asked[0] && a1.st.asked[0].mark === want
     && verifies(today.managed("microsoft", a1.st.asked[0].idToken, ACCESS, DESK, NOW, SEED, want), a1.st.asked[0].sig)
     && !verifies(today.managed("microsoft", a1.st.asked[0].idToken, ACCESS, DESK, NOW, SEED), a1.st.asked[0].sig)
