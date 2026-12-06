@@ -1833,6 +1833,15 @@ function createCore(deps) {
       if (!spendDoorTry(b.challenge)) return no("rate");
       return no("not-enrolled");
     }
+    /* Where the team holds a licence, a knock on another licence the door names is refused as a stranger's, new or bound, as the key's hello
+       would refuse it. */
+    const knockLicence = teamLicence();
+    let foreignLicence = false;
+    foreignLicence = knockLicence !== null && b.door.licence !== knockLicence; /* plant:door-team-licence */
+    if (foreignLicence) {
+      if (!spendDoorTry(b.challenge)) return no("rate");
+      return no("not-enrolled");
+    }
     /* A freed key opens no door session, fresh or bound, on a certificate issued before the freeing. */
     if (freedBefore(b.door, b.pub)) return no("seat-lapsed"); /* plant:door-freed */
     /* A key already bound to a request, by the door or by a token, opens that request's session again and asks nothing new. A request's
