@@ -54,7 +54,7 @@ const PLANTS = 375; /* 372 + dscfp1 to dscfp3; 368 + dsrp7 to dsrp10 (replaced d
 /* The floor: every check below runs, or the file says it did not complete. */
 /* The trace and the declined consent (dt): their legs and plants, counted apart. */
 const TRACE_CHECKS = 6, TRACE_PLANTS = 6;
-const EXPECTED = 233 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control */
+const EXPECTED = 234 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control; +1: dscf1, the confirmed join */
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
