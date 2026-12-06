@@ -15,7 +15,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "relay-seats-plants-"));
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 311; /* an unsent request's brief hold: + 1 (its plant); the team's unsent requests capped: + 2 (s31d and its plant); the door's own licence past the hourly rate: + 2 (s31c and its plant)+ the heirFreedAny plant; + s35e and its plant (a lead not freed moves to its own new key); + s35d and its plant (a release stands in for no heir's proof); + 3 legs (the lead seat's mark at a handover, a desk seat's certificate is no lead's, the heir is another person) + 9 plants; a trial's grant over a running paid end: + 1 (s32t) + 6 plants */
+const EXPECTED = 313; /* a release toward the lead's trial: + 1 (s32u) + 1 plant; an unsent request's brief hold: + 1 (its plant); the team's unsent requests capped: + 2 (s31d and its plant); the door's own licence past the hourly rate: + 2 (s31c and its plant)+ the heirFreedAny plant; + s35e and its plant (a lead not freed moves to its own new key); + s35d and its plant (a release stands in for no heir's proof); + 3 legs (the lead seat's mark at a handover, a desk seat's certificate is no lead's, the heir is another person) + 9 plants; a trial's grant over a running paid end: + 1 (s32t) + 6 plants */
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 /* ETIUDA_PLANT_ONLY, a comma list of plant tags or planted names: only those plants run, every other is skipped, so one plant is proved
    alone without the whole sweep. */
@@ -2007,6 +2007,19 @@ async function main() {
   await leg("s34d", onlyLeadFreedScene, "a team whose only lead is freed: its desk opens; a newer grant of the same licence for another key is refused bad-grant at the grant route and not-enrolled at a create; the freed key's handover is refused seat-lapsed and the lead kept; once that key carries a certificate issued since the freeing, its handover to the new lead on the new lead's grant is taken and the new lead opens; the freed key's one act left is a handover to another key holding a current certificate of the team's licence that no freed name holds back (s34f), never devices, invites, door, a grant or a create");
   await leg("s34e", grantMoveScene, "at the grant route a lead not freed is never blocked: a renewal, a trial bought, an upgrade and a new licence after an ended one are taken; a lead its team's freed list names posting its own licence's grant, another licence's grant or a trial's is refused bad-grant, the store and licence unchanged, and a certificate of that other licence issued since clears none of its four calls; on an Entra team another licence's seats grant and a trial's are refused the same; one a certificate of its own issued since takes back posts its grant");
   await leg("s32a", trialOntoLicensedScene, "a team holding a running paid licence, from a lead not freed, refuses a trial's grant naming the trial's licence trial-over-paid at the grant route, the store unchanged: a desk of the team's licence opens and one of the trial's is refused seat-lapsed; a handover on such a grant is refused bad-grant, the lead and licence kept; on an Entra team the grant route refuses it trial-over-paid, the seats kept");
+  /* A company licence released toward its lead's trial: the service's signed release carries the trial's paid false and still lifts the
+     gate, the team ordinary again, its desk and lead opening; the hold on a trial's grant never holds a release. */
+  async function releaseTrialScene() {
+    const w = await team({ seats: true });
+    const t1 = w.R.clock.now + HOUR;
+    w.R.clock.now = t1;
+    const release = await renew(w, grantAt(w.lead.pub, t1, { licence: w.licence, release: true }, { fields: { paid: false, until: t1 + 30 * DAY } }));
+    const free = await session(w, w.desks.a, certFor(w.desks.a.pub, hex(16), t1, 7 * DAY));
+    const freeLead = await session(w, w.lead);
+    const ok = release.status === 200 && opened(free) && opened(freeLead) && !storeOf(w).get("seats");
+    return { ok, detail: brief({ release: said(release), desk: said(free), lead: said(freeLead) }) };
+  }
+  await leg("s32u", releaseTrialScene, "a company licence's signed release whose grant is a trial's (paid false) is taken while the paid end runs, the gate lifted, its desk and lead opening");
   await leg("s32t", trialOverPaidScene, "on an ordinary team holding a running paid licence a trial's grant carrying its own licence is refused trial-over-paid at the grant route and a repeat create, and on a paid team holding no licence at a handover, the store unchanged, and an honest renewal of the same licence is taken; a trial over a trial, and a new licence or a trial once the paid end has passed, are taken");
   await leg("s33a", leadCertScene, "on a team holding a licence, ordinary and Entra, the lead's devices, invites, door and lead are each refused seat-lapsed with no certificate, a run-out one or another licence's, the store unchanged, its hello refused with none, and all taken on a current one of the team's licence; a team never licensed asks nothing, as before");
   await leg("s33b", leadOfflineScene, "a paying lead whose Studio was offline past its certificate's life (30 days ordinary, 7 Entra), the team still working: its four calls on the run-out certificate are refused seat-lapsed with the store unchanged, and so is its hello on the ordinary licence (on Entra the hello keeps seatGate's outage rule and opens), and the renewal and certificate its Studio takes on return open all of them with no other act");
@@ -2700,6 +2713,7 @@ async function main() {
     ["create-trial-paid", "s32t", trialOverPaidScene, "a repeat create takes a trial's grant over a running paid licence"],
     ["lead-trial-paid", "s32t", trialOverPaidScene, "a handover takes a trial's grant over a running paid end on a team holding no licence"],
     ["trial-paid-kind", "s32t", trialOverPaidScene, "any grant over a running paid licence is refused, an honest renewal included"],
+    ["trial-paid-release", "s32u", releaseTrialScene, "a release whose grant is a trial's is refused trial-over-paid while the paid end runs"],
     [PLANTED.trialEndedHeld, "s32t", trialOverPaidScene, "a trial's grant is refused over a paid end already passed"],
     ["lead-heir", "s34f", heirScene, "a freed lead hands its team to nobody, a live heir included"],
     ["heir-not-freed", "s34f", heirScene, "a freed lead hands its team to an heir the freed list names"],

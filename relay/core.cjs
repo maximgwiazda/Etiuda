@@ -1098,9 +1098,12 @@ function createCore(deps) {
   }
   /* A trial's grant (paid false) moves no team whose paid end is still to come: the grant route, a repeat create and a handover refuse it
      "trial-over-paid", the team, its lead and its licence unchanged. A trial over a trial, and any grant once the paid end has passed,
-     are taken as before. */
+     are taken as before. The wall lasts only until the last paid grant's until, at most GRANT_MAX_MS, since paidEnd reads the grant and
+     not the licence; the service's hold is the lasting one. The service's signed release is never held: it lifts a company licence's
+     gate whatever the lead's next licence is. */
   function trialOverPaid(team, grant) {
     if (!team || !plain(grant) || grant.paid !== false) return false; /* plant:trial-paid-kind */
+    if (plain(grant.seats) && grant.seats.release === true) return false; /* plant:trial-paid-release */
     const p = paidEnd(team);
     return p !== null && p > clock(); /* plant:trial-paid-running */
   }
