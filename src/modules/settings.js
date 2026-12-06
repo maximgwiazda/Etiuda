@@ -525,7 +525,7 @@ function askSyncDelete(){
   el.setAttribute("aria-labelledby","eSyncDeleteT");
   el.innerHTML='<h3 id="eSyncDeleteT">'+esc(t("Delete the synced copy?"))+'</h3>'
     +'<p>'+esc(t("The copy in your account is deleted. Each computer keeps what it has. A computer signed in later starts without it, unless another computer still syncs."))+'</p>'
-    +'<div class="tour-actions"><button type="button" class="btn" id="eSyncDel">'+esc(t("Delete"))+'</button>'
+    +'<div class="tour-actions"><button type="button" class="btn" id="eSyncDel">'+esc(t("Confirm"))+'</button>'
     +'<button type="button" class="btn primary" id="eSyncStay">'+esc(t("Cancel"))+'</button></div>';
   document.body.appendChild(el);
   hangBubble(el, ()=>document.querySelector('#setBody [data-sync-act="delete"]'));

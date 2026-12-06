@@ -544,7 +544,7 @@ function leaveFirstWords(o,team){
   const oldName=row ? teamNameOf(row) : "";
   const title=oldName && team ? t("Leave {OLD} and join {TEAM}?").split("{OLD}").join(oldName).split("{TEAM}").join(team)
     : old ? t("Leave {NAME}'s team and join this team?").split("{NAME}").join(old) : t("Leave this desk's team and join this one?");
-  const line=oldName ? t("This desk is on {OLD}, and is on one team at a time, so it leaves {OLD} first.").split("{OLD}").join(oldName)
+  const line=oldName ? t("A desk is on one team at a time, so this desk leaves {OLD} first.").split("{OLD}").join(oldName)
     : old ? t("This desk is on {NAME}'s team, and keeps to one team at a time. It leaves that team first, then joins {LEAD}'s team.").split("{NAME}").join(old).split("{LEAD}").join(o.lead||t("the team leader"))
     : t("This desk is on another team, and keeps to one team at a time. It leaves that team first, then joins {LEAD}'s team.").split("{LEAD}").join(o.lead||t("the team leader"));
   return {title:title, line:line};
@@ -554,8 +554,8 @@ function joinConfirmParts(o){
   const lead=String(o.lead||"").trim(), team=confirmTeamName(o), email=o.email===true;
   let title=team ? t("Join {TEAM}?").split("{TEAM}").join(team) : t("Join this team?");
   if(o.left) title=(team ? t("This desk left {TEAM} on {DATE}. Join it again?").split("{TEAM}").join(team) : t("This desk left this team on {DATE}. Join it again?")).split("{DATE}").join(leftDay(o.left));
-  let line="", acts=[["back",t("Cancel")],["invite",t("Join this team"),false,"primary"]];
-  if(o.onTeam){ const lf=leaveFirstWords(o,team); title=lf.title; line=lf.line; acts=[["back",t("Cancel")],["invite-leave",t("Leave and join"),false,"primary"]]; } /* plant:one-team-confirm */
+  let line="", acts=[["back",t("Cancel")],["invite",t("Confirm"),false,"primary"]];
+  if(o.onTeam){ const lf=leaveFirstWords(o,team); title=lf.title; line=lf.line; acts=[["back",t("Cancel")],["invite-leave",t("Confirm"),false,"primary"]]; } /* plant:one-team-confirm */
   return {confirm:true, title:title, line:line, initial:lead ? Array.from(lead)[0].toUpperCase() : "",
     who:lead ? t("{LEAD} invites this account.").split("{LEAD}").join(lead) : t("The team leader invites this account."),
     sub:email && o.until ? t("Open until {DATE}.").split("{DATE}").join(o.until) : "",
