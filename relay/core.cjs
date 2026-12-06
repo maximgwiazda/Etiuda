@@ -1768,13 +1768,17 @@ function createCore(deps) {
   /* A bound invitation's session again, by its key's hello: lapse first, as issue would judge it, and the seat as the token hello asked
      it. A DESK ALWAYS TAKES BACK ITS OWN REQUEST: where the request is up (letGo) and no current seat comes, the session opens marked
      `withdraw`, which reads nothing (sessionOf) and writes only that request's withdrawal (admitInvite), so no seat is asked for it.
-     Only a hello asking for it (`withdraw: true`) opens one; any other is refused seat-lapsed, its challenge unspent for the renewal. */
+     Only a hello asking for it (`withdraw: true`) opens one; any other is refused seat-lapsed, its challenge unspent for the renewal.
+     A request the door made takes only the team's own licence where the team holds one, as the desk's own hello does; a token's takes any,
+     as its token hello did. */
   function resumeBound(b, held) {
     if (entriesShut()) return later();
     const letGo = held.inv.uploaded === true;
     const lapsed = lapseGate(false);
     if (lapsed && !letGo) return lapsed;
-    const seat = anySeat(b.seat, b.pub);
+    let licence;
+    licence = held.inv.door === true ? teamLicence() : undefined; /* plant:resume-licence */
+    const seat = anySeat(b.seat, b.pub, licence);
     let exempt = false;
     exempt = letGo && !seat.ok; /* plant:withdraw-exempt */
     if (b.withdraw !== true) exempt = false; /* plant:withdraw-asked */
