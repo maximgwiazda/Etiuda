@@ -1024,11 +1024,12 @@ function createCore(deps) {
     told = takeAway === true ? null : lapseGate(true); /* plant:lead-seat-told */
     return told || no("seat-lapsed");
   }
-  /* Whether `seat` is a current certificate of the team's licence for `toPub`, the key a handover moves the lead to, that no freed name
-     holds back: the one condition on which a lead may hand its team over without a current certificate of its own. */
+  /* Whether `seat` is a current certificate of the team's licence for `toPub`, the key a handover moves the lead to, another than the
+     lead's own, that no freed name holds back: the one condition on which a lead may hand its team over without a current certificate
+     of its own. */
   function heirHolds(seat, toPub) {
-    const lic = teamLicence();
-    if (lic === null || !is(HEX64, toPub) || certWhy(seat, toPub, [lic], clock(), roots, revokedNow(), false) !== null) return false;
+    const lic = teamLicence(), team = store.get("team");
+    if ((team && toPub === team.lead.pub) || lic === null || !is(HEX64, toPub) || certWhy(seat, toPub, [lic], clock(), roots, revokedNow(), false) !== null) return false;
     let free = true;
     free = !freedBefore(seat, toPub); /* plant:heir-not-freed */
     return free;
