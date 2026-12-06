@@ -987,6 +987,17 @@ function createCore(deps) {
     if (!Array.isArray(list) || list.indexOf(key) < 0) return null;
     return no("revoked"); /* plant:revoked-hold */
   }
+  /* A lead key the team's grant names as freed changes nothing on the team: each signed call that does (devices, invites, door, a
+     handover) is refused unless it carries `seat`, a current certificate for that key issued since the freeing, judged as the lead's hello
+     judges it. A lead not named is not asked. A store's lead is never named. */
+  function leadFreed(team, seat) {
+    const pub = team.lead.pub;
+    if (team.store || !freedBefore(undefined, pub)) return null;
+    const seats = store.get("seats"), now = clock();
+    let held = true;
+    held = plain(seats) ? certWhy(seat, pub, [seats.licence], now, roots, revokedNow()) === null : seatCertWhy(seat, pub, now, roots, revokedNow(), teamLicence()) === null; /* plant:lead-freed-cert */
+    return held && !freedBefore(seat, pub) ? null : no("seat-lapsed");
+  }
 
   /* The grant is judged first, and the object judges it again after the Worker did. The team keeps the grant's until and paid and
      nothing else of it, by keptGrant. A swept id keeps only the lead's public key, and a create under another key is refused. */
@@ -1090,6 +1101,8 @@ function createCore(deps) {
     /* The signature before anything that reads the team's rows, so a caller with the rt learns nothing of the handover
        time or the desks (the test architect's C1 on e700ebb4). */
     if (!verified(team.lead.pub, leadBytes(rt, to.keyId, to.pub, b.t), b.sig)) return no("bad-signature"); /* plant:lead-move-sig */
+    const freedMove = leadFreed(team, b.seat);
+    if (freedMove) return freedMove; /* plant:lead-move-freed */
     if (Number.isSafeInteger(team.handoverT) && b.t <= team.handoverT) return no("replay-rev"); /* plant:lead-handover-order */
     if (to.pub === team.lead.pub) return no("bad-signature"); /* plant:lead-same-key */
     if (store.get("dev:" + deskIdOf(to.pub)) || store.get("gone:" + deskIdOf(to.pub))) return no("not-enrolled"); /* plant:lead-desk-refusal */
@@ -1177,6 +1190,8 @@ function createCore(deps) {
     if (!fresh(b.t)) return no("nonce-stale"); /* plant:devices-fresh */
     if (b.keys.length > KEYS_MAX) return no("team-size"); /* plant:devices-cap */
     if (!verified(team.lead.pub, devicesBytes(rt, b.rev, b.t, b.keys, from), b.sig)) return no("bad-signature"); /* plant:devices-sig */ /* plant:devices-unsigned */
+    const freedList = leadFreed(team, b.seat);
+    if (freedList) return freedList; /* plant:devices-lead-freed */
     /* On a store S alone is not enough, since the person's folder holds it: the list also carries a store certificate for the store's
        person and the signature of the computer it names. */
     if (team.store && !storeListed(team, b)) return no("seat-lapsed"); /* plant:store-devices */
@@ -1452,6 +1467,8 @@ function createCore(deps) {
     coveredDoor = b.dropDoor; /* plant:door-drop-signed */
     const bytes = invitesBytes(rt, b.t, b.add, b.drop, covered, coveredDoor);
     if (!verified(team.lead.pub, bytes, b.sig)) return no("bad-signature"); /* plant:invites-sig */ /* plant:invites-unsigned */
+    const freedInvites = leadFreed(team, b.seat);
+    if (freedInvites) return freedInvites; /* plant:invites-lead-freed */
     const seen = "seen:" + sha256(bytes);
     if (store.get(seen) !== undefined) return no("replay-counter"); /* plant:invites-replay */
     /* A team past its grant still lets its lead drop invitations; nothing is added and no wrap is replaced.
@@ -1709,8 +1726,8 @@ function createCore(deps) {
       /* Every computer of a store holds its lead key S, and the folder holds it too, so S signs lists and opens no session. */
       if (team.store) return no("not-enrolled"); /* plant:store-lead-hello */
       /* A Studio is judged as a desk is, by its person: on a team whose grant carries seats the lead's session carries the certificate
-         of its person's lead seat. What takes access away is a signed call, never a session, so a lapsed seat still lets the lead go.
-         On a team without seats the lead's key is not asked: its grant is its seat. */
+         of its person's lead seat. What takes access away is a signed call, never a session, so a lapsed seat still lets the lead go;
+         a freed one does not (leadFreed). On a team without seats the lead's key is not asked: its grant is its seat. */
       let seat = { ok: true };
       if (plain(store.get("seats"))) seat = seatGate(b.seat, b.pub); /* plant:seat-lead */
       if (!seat.ok) return seat;
@@ -1908,6 +1925,8 @@ function createCore(deps) {
     if (!b.refs.every(r => is(HEX32, r)) || new Set(b.refs).size !== b.refs.length) return no("bad-signature");
     if (!fresh(b.t)) return no("nonce-stale");
     if (!verified(team.lead.pub, doorBytes(rt, b.t, b.refs), b.sig)) return no("bad-signature"); /* plant:door-lead-sig */
+    const freedDoor = leadFreed(team, b.seat);
+    if (freedDoor) return freedDoor; /* plant:door-lead-freed */
     const was = store.get("door");
     if (plain(was) && Number.isSafeInteger(was.t) && b.t <= was.t) return no("replay-rev"); /* plant:door-replay */
     const lapsed = lapseGate(true);
