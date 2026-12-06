@@ -1309,7 +1309,7 @@ body.pills-off.pills-peek .pills-slot{display:block}
 .sgn-bub h4{font:700 15.5px var(--sans-display);letter-spacing:-.2px;margin:0 0 6px}
 .sgn-bub .btn{background:rgba(0,0,0,.14);color:#fff;border-color:transparent;font-weight:600}
 .sgn-bub .btn:not([disabled]):hover,.sgn-bub .btn:not([disabled]):focus-visible{background:rgba(0,0,0,.26);color:#fff;border-color:transparent}
-.sgn-bub .btn.primary,.sgn-bub .btn.primary:not([disabled]):hover,.sgn-bub .btn.primary:not([disabled]):focus-visible{background:#fff;border-color:#fff;color:var(--bub)}
+.sgn-bub .btn.primary,.sgn-bub .btn.primary:not([disabled]):hover,.sgn-bub .btn.primary:not([disabled]):focus-visible{background:var(--bub-main,#fff);border-color:var(--bub-main,#fff);color:var(--bub-main-ink,var(--bub))}
 .sgn-bub .btn.primary:not([disabled]):hover,.sgn-bub .btn.primary:not([disabled]):focus-visible{filter:brightness(.94)}
 .sgn-bub .btn:focus,.sgn-bub .btn:focus-visible{box-shadow:none}
 .sgn-bub .sgn-av:not(.pic){background:rgba(255,255,255,.2);color:#fff}
@@ -4897,7 +4897,7 @@ body.e-take-drag .modal-card.ed-modal{translate:0 28px;scale:.985}
   border-radius:4px;font:11px var(--mono);font-weight:400}
 /* THE UNDO AS A TOAST (offerUndo): the toast's own green pill and place at the foot of the window, with Undo and the
    close control inside it; white on the green, the same in both themes, as the toast's words are. */
-.e-undo.e-undo-toast{position:fixed;bottom:26px;z-index:300;gap:12px;padding:6px 6px 6px 18px;border-radius:999px;
+.e-undo.e-undo-toast{--bub-main:#fff;position:fixed;bottom:26px;z-index:300;gap:12px;padding:6px 6px 6px 18px;border-radius:999px;
   max-width:min(560px,calc(100vw - 24px));background:var(--ok);color:#fff;font-size:14px;font-weight:600;
   animation:e-launch-in var(--m-surface) var(--m-ease) both}
 .e-undo.e-undo-toast p{color:#fff;text-wrap:balance}
@@ -4929,6 +4929,18 @@ body.e-take-drag .modal-card.ed-modal{translate:0 28px;scale:.985}
 .rw-ans{display:flex;justify-content:flex-end;gap:8px;margin:-4px 0 10px}
 .bub .e-proxy-inp+.e-proxy-inp{margin-top:8px}
 .bub .e-proxy-inp:last-of-type{margin-bottom:10px}
+/* THE DARK DESK'S BUBBLE TAKES THE THEME'S OWN FIELD AND A PALE MAIN BUTTON, as every bubble in the dark theme does:
+   the main button a pale tint of the bubble's blue with a deep ink of the same hue,
+   every text field on the fill the theme's own field with a hairline and a dim placeholder. The second button, the fill, the words and the light
+   theme stay as built; the undo toast keeps its white button on its green. The tokens are read where the main button is white in the light theme
+   (their fallbacks); the field's three are resolved here, on the root, because the account bubble rebinds --ink and --dim for its own lines. */
+:root:not([data-theme=light]){--bub-main:#d6e6ff;--bub-main-ink:#0a2f6b;--bub-field-ink:var(--ink);--bub-field-dim:var(--dim);
+  --bub-field-line:color-mix(in srgb,#fff 16%,var(--field))}
+:root:not([data-theme=light]) :is(.bub .e-name-inp,.bub .e-proxy-inp,.bub .e-reset-inp,.bub .rw-how,.e-flag-bub .e-flag-note,
+  .e-share-bub .e-share-find,.e-share-bub .e-share-note,.sgn-bub .sgn-link input.sgn-link-f){
+  background:var(--field);color:var(--bub-field-ink);border:1px solid var(--bub-field-line)}
+:root:not([data-theme=light]) :is(.bub .e-name-inp,.bub .e-proxy-inp,.bub .e-reset-inp,.bub .rw-how,.e-flag-bub .e-flag-note,
+  .e-share-bub .e-share-find,.e-share-bub .e-share-note)::placeholder{color:var(--bub-field-dim);opacity:1}
 .bub .e-greet{color:var(--bub-ink);margin:8px 0 10px}
 .tour-field{margin:0 0 4px}
 .bub .e-greet .e-name-ph{color:var(--bub-dim);opacity:.8}
@@ -4998,7 +5010,7 @@ body.e-take-drag .modal-card.ed-modal{translate:0 28px;scale:.985}
 .tour-actions .btn.tour-sel{background:rgba(0,0,0,.26);color:#fff;border-color:transparent}
 .tour-actions .btn.primary,.tour-actions .btn.primary:hover,
 .tour-actions .btn.primary:focus-visible,.tour-actions .btn.primary.tour-sel{
-  background:#fff;border-color:#fff;color:var(--bub);font-weight:600}
+  background:var(--bub-main,#fff);border-color:var(--bub-main,#fff);color:var(--bub-main-ink,var(--bub));font-weight:600}
 .tour-actions .btn.primary:not([disabled]):hover,.tour-actions .btn.primary:not([disabled]):focus-visible,
 .tour-actions .btn.primary.tour-sel{filter:brightness(.94)}
 .tour-actions .tour-skip{margin-right:auto}

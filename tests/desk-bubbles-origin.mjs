@@ -15,13 +15,18 @@
  *   b4  the rescue the boot guard draws at a start whose storage refuses, from Etiuda's name
  *   b5  the questions and three Undos in Polish light, English dark and Polish dark
  *   b6  the confirmations' buttons in the family's order, light and dark: the acting choice first, on the fill's dark,
- *       and the way out filled (white) and last: Close Etiuda?, loading over one's own cards, Clear local changes?, the
+ *       and the way out filled (white; the pale tint of the fill in the dark) and last: Close Etiuda?, loading over one's own cards, Clear local changes?, the
  *       reset left unfinished
  *   b7  the tour's step for the Quick replies window, carried by that window's own page (the shell's pickerDoc, its
  *       host stood in for and answered by the desk page's own "open"): above the search box, the pointer on the box,
  *       the rows below it uncovered, the room it reports what it takes; the desk's bubble stands aside meanwhile, and
  *       the window's Next moves the desk's tour on; and at 600 px the foot's three key hints stand whole, the opening's
  *       count giving way; English light and Polish dark
+ *   b12 the dark theme's bubbles wear one treatment: in each family that holds a main button or a text field (the tour card, the
+ *       account bubble, the Undo that asks, the name, proxy, reset, reword, flag and share fields, the account link) the main
+ *       button is the pale tint #d6e6ff with the ink #0a2f6b, the field is the theme's own with its hairline and dim
+ *       placeholder, the second button is as built, the undo toast keeps its white button on the green; the light theme is
+ *       white on the fill and white fields, as built
  *   b11 another card opened over the typing: its editor stands beside the first, which keeps its typing, and no Undo is drawn
  *   b1 and b5 include the account button's panel, a bubble hung from the button (was: a box under it, with no pointer)
  *   bp1 the account's check has teeth: the bubble hung from another control in a scratch copy of the built page turns it red
@@ -52,7 +57,7 @@ const check = (ok, what, detail) => {
 };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 19 + (PLANTS_OFF ? 0 : 1);
+const EXPECTED = 20 + (PLANTS_OFF ? 0 : 1);
 
 const lab = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-bubbles-"));
 fs.copyFileSync(E.ENGINE_PATH, path.join(lab, "etiuda.html"));
@@ -508,13 +513,14 @@ async function runShapes(page, theme, bad) {
     let sel;
     try { sel = await page.evaluate(act); } catch (e) { bad.push({ what, theme, why: "act threw" }); continue; }
     await sleep(300);
-    const r = await page.evaluate(sel => {
+    const r = await page.evaluate((sel, theme) => {
       const bub = document.querySelector(sel.bub);
       const btns = bub ? [...bub.querySelectorAll(".tour-actions .btn")].filter(b => b.getClientRects().length) : [];
       const white = b => { const m = getComputedStyle(b).backgroundColor.match(/[\d.]+/g) || [];
-        return +m[0] > 240 && +m[1] > 240 && +m[2] > 240 && (m[3] === undefined || +m[3] > 0.9); };
+        return theme === "dark" ? +m[0] === 214 && +m[1] === 230 && +m[2] === 255
+          : +m[0] > 240 && +m[1] > 240 && +m[2] > 240 && (m[3] === undefined || +m[3] > 0.9); };
       return { ids: btns.map(b => b.id), filled: btns.filter(white).map(b => b.id) };
-    }, sel);
+    }, sel, theme);
     const ok = r.ids.length >= 2 && r.ids[r.ids.length - 1] === sel.out && r.filled.length === 1 && r.filled[0] === sel.out;
     if (!ok) bad.push({ what, theme, ...r });
     await tidy(page);
@@ -756,6 +762,66 @@ try {
   await runTourTabs("en", "light");
   await runTourTabs("pl", "dark");
   if (!PLANTS_OFF) await runAccountPlant("bp1 the account's panel hung from the Theme button instead of the account button reads red");
+  const treatBad = [];
+  for (const theme of ["light", "dark"]) {
+    const p = await boot({ theme });
+    const got = await p.evaluate(() => {
+      const BTNS = '<div class="tour-actions"><button class="btn">A</button><button class="btn primary">B</button></div>';
+      const FAMILIES = {
+        tour: '<div class="bub tour-card">' + BTNS + '</div>',
+        account: '<div class="bub sgn-bub">' + BTNS + '<div class="sgn-link"><input class="sgn-link-f" type="text" readonly value="x"></div></div>',
+        undoAsk: '<div class="bub e-undo e-clear-ask">' + BTNS + '</div>',
+        undoToast: '<div class="bub e-undo e-undo-toast"><p>x</p><div class="tour-actions"><button class="btn primary">U</button></div></div>',
+        name: '<div class="bub"><input class="e-name-inp" type="text" placeholder="p"></div>',
+        proxy: '<div class="bub"><input class="e-proxy-inp" type="text" placeholder="p"></div>',
+        reset: '<div class="bub"><input class="e-reset-inp" type="text" placeholder="p"></div>',
+        reword: '<div class="bub"><input class="rw-how" type="text" placeholder="p"></div>',
+        flag: '<div class="bub e-flag-bub"><input class="e-flag-note" type="text" placeholder="p"></div>',
+        share: '<div class="bub e-share-bub"><input class="e-share-find" type="text" placeholder="p"><input class="e-share-note" type="text" placeholder="p"></div>',
+      };
+      const host = document.createElement("div");
+      host.id = "b12host";
+      host.innerHTML = Object.keys(FAMILIES).map(k => '<div data-fam="' + k + '">' + FAMILIES[k] + "</div>").join("");
+      document.body.appendChild(host);
+      const probe = document.createElement("span");
+      probe.style.color = "color-mix(in srgb,#fff 16%,#23262c)";
+      host.appendChild(probe);
+      const out = { hair: getComputedStyle(probe).color };
+      const cs = e => getComputedStyle(e);
+      for (const k of Object.keys(FAMILIES)) {
+        const root = host.querySelector('[data-fam="' + k + '"]');
+        const main = root.querySelector(".btn.primary"), second = root.querySelector(".btn:not(.primary)");
+        out[k] = {
+          main: main ? [cs(main).backgroundColor, cs(main).borderTopColor, cs(main).color] : null,
+          second: second ? [cs(second).backgroundColor, cs(second).color] : null,
+          fields: [...root.querySelectorAll("input")].map(f => [cs(f).backgroundColor, cs(f).color, cs(f).borderTopColor, cs(f).borderTopWidth, getComputedStyle(f, "::placeholder").color]),
+        };
+      }
+      return out;
+    });
+    const D = theme === "dark";
+    const mainWant = D ? ["rgb(214, 230, 255)", "rgb(214, 230, 255)", "rgb(10, 47, 107)"] : ["rgb(255, 255, 255)", "rgb(255, 255, 255)", "rgb(14, 103, 216)"];
+    const toastWant = ["rgb(255, 255, 255)", "rgb(255, 255, 255)", "rgb(10, 125, 74)"];
+    const secWant = ["rgba(0, 0, 0, 0.14)", "rgb(255, 255, 255)"];
+    const same = (a, b) => !!a && !!b && a.length === b.length && a.every((x, i) => x === b[i]);
+    for (const k of ["tour", "account", "undoAsk", "undoToast"]) {
+      const g = got[k];
+      if (!same(g.main, k === "undoToast" ? toastWant : mainWant)) treatBad.push({ theme, fam: k, part: "main", got: g.main });
+      if (g.second && !same(g.second, secWant)) treatBad.push({ theme, fam: k, part: "second", got: g.second });
+    }
+    for (const k of ["name", "proxy", "reset", "reword", "flag", "share", "account"]) {
+      for (const f of got[k].fields) {
+        if (k === "account") {
+          const ok = D ? f[0] === "rgb(35, 38, 44)" && f[1] === "rgb(227, 230, 234)" && f[2] === got.hair && f[3] === "1px" : f[0] === "rgba(0, 0, 0, 0.18)";
+          if (!ok) treatBad.push({ theme, fam: k, part: "link", got: f });
+        } else if (D) {
+          if (!(f[0] === "rgb(35, 38, 44)" && f[1] === "rgb(227, 230, 234)" && f[2] === got.hair && f[3] === "1px" && f[4] === "rgb(143, 152, 166)")) treatBad.push({ theme, fam: k, part: "field", got: f });
+        } else if (f[0] !== "rgb(255, 255, 255)" || f[1] !== "rgb(15, 23, 42)") treatBad.push({ theme, fam: k, part: "field", got: f });
+      }
+    }
+    await p.close();
+  }
+  check(!treatBad.length, "b12 the dark theme's bubbles wear the pale main button and the dark field in every family, the second button as built, the undo toast white on its green, and the light theme is unchanged", treatBad);
   check(!shapeBad.length, "b6 the confirmations' way out is filled and last, the acting choice first on the fill's dark (" + SHAPES.length + ", light and dark)", shapeBad);
 } catch (e) {
   check(false, "run crashed: " + (e && e.stack ? e.stack.split("\n").slice(0, 3).join(" | ") : e));
