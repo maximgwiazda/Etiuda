@@ -12,11 +12,12 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { shellText, fileOf } from "./shell-code.cjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const TS = require(path.join(ROOT, "tools", "test-service.cjs"));
-const MAIN = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
+const MAIN = shellText(ROOT);
 const PRELOAD = fs.readFileSync(path.join(ROOT, "shell", "preload.js"), "utf8");
 const TEMPLATE = fs.readFileSync(path.join(ROOT, "src", "template.html"), "utf8");
 const HOST = fs.readFileSync(path.join(ROOT, "src", "modules", "host.js"), "utf8");
@@ -161,8 +162,9 @@ try {
     "ts3c the package step reads the fields back from the asar @electron/asar packed, a loose file beside it counting for nothing, and refuses a package that disagrees with the variable");
 
   /* ---- ts4, the shell: the asar's fields, installed alone, whole or not at all; a file beside the asar never read ----------- */
-  const from = MAIN.indexOf("/* THE TEST SERVICE BUILD (tools/test-service.cjs)"), to = MAIN.indexOf("/* plant:door-packed */", from);
-  const block = from < 0 || to < 0 ? "" : MAIN.slice(from, MAIN.indexOf("\n", to));
+  const TSB = fileOf(MAIN, "/* THE TEST SERVICE BUILD (tools/test-service.cjs)");
+  const from = TSB.indexOf("/* THE TEST SERVICE BUILD (tools/test-service.cjs)"), to = TSB.indexOf("/* plant:door-packed */", from);
+  const block = from < 0 || to < 0 ? "" : TSB.slice(from, TSB.indexOf("\n", to));
   const layout = (name, pkgFields) => {
     const res = path.join(TMP, "lay-" + name, "resources"), shell = path.join(res, "app.asar", "shell");
     fs.mkdirSync(shell, { recursive: true });
@@ -203,8 +205,9 @@ try {
     .every(p => / red$/.test(p)), "ts4d each guard line put in another form turns its case red: ts-installed, ts-asar (reading the loose file), ts-take, door-packed");
 
   /* ---- ts5, the page is told, and the band is drawn only then ---------------------------------------------------------- */
-  const hostAt = MAIN.indexOf('ipcMain.on("etiuda:host"'), hostEnd = MAIN.indexOf("\n});", hostAt);
-  check(/\n    \.\.\.\(testServiceOn \? \{ testService: true \} : \{\}\), \/\* plant:ts-host \*\//.test(MAIN.slice(hostAt, hostEnd))
+  const HOST_AT = fileOf(MAIN, 'ipcMain.on("etiuda:host"');
+  const hostAt = HOST_AT.indexOf('ipcMain.on("etiuda:host"'), hostEnd = HOST_AT.indexOf("\n});", hostAt);
+  check(/\n    \.\.\.\(testServiceOn \? \{ testService: true \} : \{\}\), \/\* plant:ts-host \*\//.test(HOST_AT.slice(hostAt, hostEnd))
     && /\n  testService: host\.testService === true,/.test(PRELOAD) && /\n  if\(h\.testService===true\) testServiceBand\(document\); \/\* plant:ts-band \*\//.test(HOST)
     && (MAIN.match(/testService: true/g) || []).length === 1,
     "ts5a the shell tells the engine's own page testService only in a test service build, the preload passes a boolean, and wireHost draws the band only on true");

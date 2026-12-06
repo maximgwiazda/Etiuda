@@ -10,6 +10,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { shellText } from "./shell-code.cjs";
 
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -62,7 +63,7 @@ const tpl = rd("src", "template.html").toString("utf8"), built = rd("engine", "e
 const favOf = (s) => decodeURIComponent((/<link rel="icon" type="image\/svg\+xml" href="data:image\/svg\+xml,([^"]+)"/.exec(s) || [])[1] || "");
 check(sha(favOf(tpl)) === FAV_SHA && sha(favOf(built)) === FAV_SHA, "ol3 the tab icon, in the source and in the built page, is the set's favicon with its leading comment removed");
 
-const about = rd("src", "modules", "about.js").toString("utf8"), main = rd("shell", "main.js").toString("utf8");
+const about = rd("src", "modules", "about.js").toString("utf8"), main = shellText(ROOT);
 const asAbout = (m) => m.split('"depth"').join('"depth-about"').split("#depth)").join("#depth-about)");
 const MARK = (() => {
   const m = /<span class="brand-tile"[^>]*><svg viewBox="[^"]+"[^>]*>([\s\S]*?)<\/svg><\/span>/.exec(tpl);

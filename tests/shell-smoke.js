@@ -63,6 +63,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const E = require("./engine.js");
+const { shellText, shellWrite } = require("./shell-code.cjs");
 const LW = require("./launch-wait.js");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -789,7 +790,7 @@ const placeEc = (dir, from, as, minutesOld) => {
   const READY_SHOW = '  win.once("ready-to-show", showWhenReady);';
   await variant(w => {
     const f = path.join(w, "shell", "main.js");
-    const src = fs.readFileSync(f, "utf8");
+    const src = shellText(f);
     const hits = src.split(READY_SHOW).length - 1;
     if (hits !== 1) throw new Error("the ready-to-show line matched " + hits + " times in the asar's shell/main.js, expected 1");
     const probe = READY_SHOW + "\n"
@@ -800,7 +801,7 @@ const placeEc = (dir, from, as, minutesOld) => {
       + '    const after = win.getSize();\n'
       + '    console.log("etiuda-resized " + after[0] + "x" + after[1]);\n'
       + '  });\n';
-    fs.writeFileSync(f, src.split(READY_SHOW).join(probe), "utf8");
+    shellWrite(f, src.split(READY_SHOW).join(probe));
   });
   const udMin = newUserData("minw");
   s = await launch(udMin);
@@ -3045,11 +3046,11 @@ const placeEc = (dir, from, as, minutesOld) => {
   const udD = newUserData("d");
   await variant(w => {
     const f = path.join(w, "shell", "main.js");
-    const src = fs.readFileSync(f, "utf8");
+    const src = shellText(f);
     const was = "const framed = !!readPin().why;";
     const hits = src.split(was).length - 1;
     if (hits !== 1) throw new Error(was + " matched " + hits + " times in the asar's shell/main.js, expected 1");
-    fs.writeFileSync(f, src.split(was).join("const framed = true;"), "utf8");
+    shellWrite(f, src.split(was).join("const framed = true;"));
   });
   /* SHOWN AND ON NO DISPLAY, the flag's third value: 1c's control reads the caption's depth,
      and a window nobody showed has no rectangle to read. */
@@ -3230,7 +3231,7 @@ const placeEc = (dir, from, as, minutesOld) => {
   await variant(w => {
     fs.writeFileSync(path.join(w, "engine", "etiuda.csp.json"), "{ this is not json", "utf8");
     const f = path.join(w, "shell", "main.js");
-    const src = fs.readFileSync(f, "utf8");
+    const src = shellText(f);
     const was = '  win.once("ready-to-show", showWhenReady);';
     const hits = src.split(was).length - 1;
     if (hits !== 1) throw new Error("the ready-to-show line matched " + hits + " times in the asar's shell/main.js, expected 1");
@@ -3242,7 +3243,7 @@ const placeEc = (dir, from, as, minutesOld) => {
       + ' frame: false, show: true },\n'
       + '    PLACED_ASIDE ? Object.assign({ focusable: false }, offscreenAt()) : {}));\n'
       + '  decoyWindow.loadURL("about:blank");\n';
-    fs.writeFileSync(f, src.split(was).join(decoy), "utf8");
+    shellWrite(f, src.split(was).join(decoy));
   });
   /* SHOWN AND ON NO DISPLAY: this control's whole subject is which of two windows is measured,
      and it is the only launch here that puts two windows up. */
@@ -3329,10 +3330,10 @@ const placeEc = (dir, from, as, minutesOld) => {
   let edited = 0;
   await variant(w => {
     const f = path.join(w, "shell", "main.js");
-    const text = fs.readFileSync(f, "utf8");
+    const text = shellText(f);
     const from = 'const TEST_DOOR = !INSTALLED || process.env.ETIUDA_TEST_DEVTOOLS === "1";';
     edited = text.split(from).length - 1;
-    if (edited === 1) fs.writeFileSync(f, text.replace(from, () => "const TEST_DOOR = true;"), "utf8");
+    if (edited === 1) shellWrite(f, text.replace(from, () => "const TEST_DOOR = true;"));
   });
   const openRun = await withSwitch(newUserData("closed-open"), false);
   check(edited === 1 && openRun.alive && openRun.port > 0 && openRun.listening && !openRun.line,

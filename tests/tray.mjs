@@ -9,6 +9,7 @@ import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
+import { shellText, fileOf } from "./shell-code.cjs";
 
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -349,7 +350,7 @@ async function run() {
 
   /* 1110tr1. Quit's toast and the first-close notice name what actually quits. */
   {
-    const mainSrc = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
+    const mainSrc = shellText(ROOT);
     const settingsSrc = fs.readFileSync(path.join(ROOT, "src", "modules", "settings.js"), "utf8");
     const langSrc = fs.readFileSync(path.join(ROOT, "src", "modules", "ui-lang.js"), "utf8");
     const bodies = [...mainSrc.matchAll(/trayKeepsBody:\s*"([^"]*)"/g)].map(m => m[1]);
@@ -397,9 +398,11 @@ async function run() {
      one line per attempt naming each outcome, and the same calls reaching Electron as the untraced close makes. Each outcome's
      line carrying a plant tag is cut in memory and the same reading made again. */
   {
-    const mainText = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
+    const mainText = shellText(ROOT);
     const fnOf = (src, name) => {
-      const at = src.search(new RegExp("^function " + name + "\\(", "m"));
+      const head = new RegExp("^function " + name + "\\(", "m");
+      src = fileOf(src, t => head.test(t), "function " + name);
+      const at = src.search(head);
       const end = at < 0 ? -1 : src.indexOf("\n}", at);
       return end < 0 ? "" : src.slice(at, end + 2);
     };
@@ -529,9 +532,11 @@ async function run() {
       "tb3 bounds empty, zero, unreadable or in the hidden overflow: the bubble stands at the bottom corner by the notification area, with no pointer: "
       + JSON.stringify(none));
 
-    const mainText = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
+    const mainText = shellText(ROOT);
     const fnOf = (src, name) => {
-      const at2 = src.search(new RegExp("^function " + name + "\\(", "m"));
+      const head = new RegExp("^function " + name + "\\(", "m");
+      src = fileOf(src, t => head.test(t), "function " + name);
+      const at2 = src.search(head);
       const end = at2 < 0 ? -1 : src.indexOf("\n}", at2);
       return end < 0 ? "" : src.slice(at2, end + 2);
     };

@@ -17,6 +17,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { createRequire } from "node:module";
 import { pathToFileURL, fileURLToPath } from "node:url";
+import { shellText, shellMain, shellRequire, shellWrite } from "./shell-code.cjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
@@ -24,7 +25,7 @@ const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"));
 const EXPECTED = 12;
 const WORK = path.join(ROOT, "shell", "main.js");
-const GOOD = fs.readFileSync(WORK);
+const GOOD = shellText(WORK);
 const GOOD_HASH = crypto.createHash("sha256").update(GOOD).digest("hex");
 const SHARE_WANT = 30000;
 
@@ -59,7 +60,7 @@ global.setInterval = (fn, ms, ...rest) => {
 };
 
 function loadDesk(ud) {
-  const src = fs.readFileSync(COPY, "utf8");
+  const src = shellText(COPY);
   const said = [];
   const quiet = { log: s => said.push(String(s)), error: s => said.push("ERR " + String(s)), warn: noop, info: noop };
   const electron = {
@@ -74,8 +75,8 @@ function loadDesk(ud) {
   const tail = src.includes("function shareStatTick(")
     ? "return { watchCatalog, shareStatTick, catalogChanged, SHARE_STAT_MS, folderHost, shareDropsWatch, spyHost(f) { const was = folderHost; folderHost = function () { f(); return was.apply(this, arguments); }; }, get shareStatPrime() { return shareStatPrime; }, get folderDown() { return folderDown; }, liftDown() { folderDown = \"\"; folderSaidDown = \"\"; } };"
     : "return { watchCatalog, catalogChanged, folderHost, shareDropsWatch };";
-  const api = new Function("require", "__dirname", "__filename", "module", "exports", "console", src + "\n" + tail)(
-    n => (n === "electron" ? electron : nodeRequire(n)),
+  const api = new Function("require", "__dirname", "__filename", "module", "exports", "console", shellMain(src) + "\n" + tail)(
+    shellRequire(n => (n === "electron" ? electron : nodeRequire(n)), APP, src, { console: quiet }),
     APP, COPY, { exports: {} }, {}, quiet);
   const sent = [];
   const win = { isDestroyed: () => false, webContents: { send: (...a) => sent.push(a) } };
@@ -153,13 +154,13 @@ try {
   async function prove(name, needle, repl, run) {
     const planted = GOOD.toString("utf8").replace(needle, repl);
     if (planted === GOOD.toString("utf8")) return { ok: false, why: "plant missed", red: false };
-    fs.writeFileSync(COPY, planted);
+    shellWrite(COPY, planted);
     let red = false, redWhy = "";
     try { red = !(await run()); }
     catch (e) { red = true; redWhy = e.message; }
-    finally { fs.writeFileSync(COPY, GOOD); }
-    const back = crypto.createHash("sha256").update(fs.readFileSync(COPY)).digest("hex");
-    const tree = crypto.createHash("sha256").update(fs.readFileSync(WORK)).digest("hex");
+    finally { shellWrite(COPY, GOOD); }
+    const back = crypto.createHash("sha256").update(shellText(COPY)).digest("hex");
+    const tree = crypto.createHash("sha256").update(shellText(WORK)).digest("hex");
     if (back !== GOOD_HASH || tree !== GOOD_HASH) throw new Error("sha256 restore failed: " + name);
     console.log("  red  " + name + (red ? " failed under the plant" : " STILL PASSED under the plant")
       + (redWhy ? " (" + redWhy + ")" : ""));
@@ -418,7 +419,7 @@ try {
       + (g.why ? ": " + g.why.split("\n")[0] : "") + (g.red === false ? " (plant did not fail)" : ""));
   }
 
-  const tree = crypto.createHash("sha256").update(fs.readFileSync(WORK)).digest("hex");
+  const tree = crypto.createHash("sha256").update(shellText(WORK)).digest("hex");
   check(tree === GOOD_HASH, "f2e the worktree shell was not written (" + tree.slice(0, 12) + ")");
 } catch (e) {
   console.log("  FAIL the leg did not finish: " + (e && e.stack || e));
@@ -427,7 +428,7 @@ try {
   fsMod.watch = realWatch;
   global.setInterval = realSetInterval;
   armed.forEach(a => { try { clearInterval(a.id); } catch { /* already cleared */ } });
-  try { fs.writeFileSync(COPY, GOOD); } catch { /* the copy is disposable */ }
+  try { shellWrite(COPY, GOOD); } catch { /* the copy is disposable */ }
   try { fs.rmSync(LAB, { recursive: true, force: true }); } catch { /* the temp folder's own to clear */ }
 }
 console.log("#counts checks=" + asserted + " failed=" + failed + " expected=" + EXPECTED);

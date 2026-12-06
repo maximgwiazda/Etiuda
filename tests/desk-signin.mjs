@@ -41,9 +41,10 @@ import os from "node:os";
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { shellText, fileOf } from "./shell-code.cjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const MAIN = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
+const MAIN = shellText(ROOT);
 const SETTINGS = fs.readFileSync(path.join(ROOT, "src", "modules", "settings.js"), "utf8");
 const PRELOAD = fs.readFileSync(path.join(ROOT, "shell", "preload.js"), "utf8");
 const PAGE = (() => { try { return fs.readFileSync(path.join(ROOT, "src", "modules", "signin.js"), "utf8"); } catch { return ""; } })();
@@ -65,7 +66,9 @@ function check(ok, line) {
 const HEAD = "/* ---- the desk's sign-in (board 980";
 const WIRE = "\n/* The sign-in's wiring:";
 const TAIL = "\n/* An IPC message is answered only for the engine's own top frame.";
+/* A slice is cut from the one file of the shell's code that holds its head (tests/shell-code.cjs). */
 function between(src, a, b) {
+  src = fileOf(src, a);
   const at = src.indexOf(a), end = src.indexOf(b, at);
   if (at < 0 || end < 0 || src.indexOf(a, at + 1) >= 0) throw new Error("not in shell/main.js once: " + a.slice(0, 60));
   return src.slice(at, end);
@@ -74,6 +77,7 @@ let SECTION = "", WIRING = "";
 try { SECTION = between(MAIN, HEAD, WIRE); WIRING = between(MAIN, WIRE, TAIL); } catch { /* the cases say what is missing */ }
 /* A top-level declaration, from its first line to its closing brace at column 0, or its one line. */
 function decl(src, start) {
+  src = fileOf(src, "\n" + start);
   const at = src.indexOf("\n" + start);
   if (at < 0 || src.indexOf("\n" + start, at + 1) >= 0) throw new Error("not in shell/main.js once: " + start);
   if (/^const /.test(start)) return src.slice(at + 1, src.indexOf("\n", at + 1));

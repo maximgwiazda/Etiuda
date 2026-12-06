@@ -18,6 +18,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { shellText } from "./shell-code.cjs";
 process.removeAllListeners("warning");
 process.on("warning", () => {});
 
@@ -169,7 +170,7 @@ try {
     && notice.includes("on " + Number(f.converted.slice(8)) + " November " + f.converted.slice(0, 4))
     && f.parameters === "270M" && f.languages === "100+" && f.maker === "Google DeepMind" && f.licence === "Apache 2.0" && f.name === "EmbeddingGemma 2"
     && nodeRequire(path.join(EMBED, "suggest.cjs")).modelFacts === core.MODEL_FACTS
-    && /embedLib \? embedLib\.modelFacts : null/.test(fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8"));
+    && /embedLib \? embedLib\.modelFacts : null/.test(shellText(ROOT));
   check(factsRight(core.MODEL_FACTS, core.MODEL_PIN), "ai10a the model's facts for Settings: " + JSON.stringify(core.MODEL_FACTS) + ", the size the pinned files' sum, the name, maker, licence and date those of the notice, and the shell's answer carries them");
   const typedBytes = loadFrom("core.cjs", s => s.replace("bytes: MODEL_PIN.files.reduce((n, f) => n + f.size, 0),", "bytes: 207850497,").replace('size: 1827764', 'size: 1827765'));
   check(!factsRight(typedBytes.MODEL_FACTS, typedBytes.MODEL_PIN), "ai10p with the size typed beside a pin that moved, the leg above fails");
@@ -317,7 +318,7 @@ try {
     "e5c a worker that reports a failure is stopped and started again at the next warm: " + failedOnce + ", forks " + failMsg.made.length);
 
   /* ---- e6 no auto-pick ----------------------------------------------------------------------------------------- */
-  const MAIN = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
+  const MAIN = shellText(ROOT);
   const pickRoutes = src => {
     const calls = [...src.matchAll(/(?<!function |[.\w])takeSuggest\(/g)].map(m => m.index);
     const byAgent = calls.every(i => {

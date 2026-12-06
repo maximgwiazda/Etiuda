@@ -9,6 +9,7 @@
 "use strict";
 const fs = require("fs"), path = require("path"), crypto = require("crypto");
 const E = require("./engine.js");
+const { shellText, fileOf } = require("./shell-code.cjs");
 
 let fails = 0, n = 0;
 const ok = (good, what) => {
@@ -18,6 +19,8 @@ const ok = (good, what) => {
 };
 
 function extractDecl(src, marker) {
+  /* In the shell's code (tests/shell-code.cjs) a declaration is cut from the one file holding it. */
+  if (src.indexOf(marker) >= 0) src = fileOf(src, marker);
   const at = src.indexOf(marker);
   if (at < 0) throw new Error("extractDecl: marker not found in engine: " + marker);
   const isFn = /^function\b/.test(marker);
@@ -70,7 +73,7 @@ function v2Fns() {
 const SEAL_DECLS = ["const SEALED_KIND =", "const SEALED_TEAM_RE =", "function sealedAad(", "function sealCatalog(",
   "function openSealed("];
 function shellSeal() {
-  const src = fs.readFileSync(path.join(__dirname, "..", "shell", "main.js"), "utf8");
+  const src = shellText(path.join(__dirname, ".."));
   return new Function("crypto", "Buffer", SEAL_DECLS.map(m => extractDecl(src, m)).join("\n")
     + "\nreturn { sealCatalog, openSealed };")(crypto, Buffer);
 }

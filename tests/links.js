@@ -42,6 +42,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const E = require("./engine.js");
+const { shellText, shellWrite } = require("./shell-code.cjs");
 const { openShellSeat } = require("./seat-shell.mjs");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -52,7 +53,8 @@ const OUT = /\bopenExternal\b/g;
  *  openExternal the three hold between them. The lab is counted too: a call spelt any other way survives the stub, and must
  *  stop the run before a click reaches the real browser. */
 function shellOutCalls() {
-  const main = fs.readFileSync(path.join(E.ROOT, "shell", "main.js"), "utf8");
+  /* The shell's code, main.js and the parts it requires (tests/shell-code.cjs): a call in a part is stubbed too. */
+  const main = shellText(E.ROOT);
   const pre = fs.readFileSync(path.join(E.ROOT, "shell", "preload.js"), "utf8");
   const lab = main.split("shell.openExternal(")
     .join("((u) => console.log(" + JSON.stringify(HANDED) + " + JSON.stringify(String(u))))(");
@@ -93,7 +95,7 @@ function buildApp() {
   E.copyShellApp(APP); /* the release's shell, as tools/release.mjs lists it; main.js and preload.js are the lab's, below */
   const { pre, lab, count } = shellOutCalls();
   outCalls = count;
-  fs.writeFileSync(path.join(APP, "shell", "main.js"), lab, "utf8");
+  shellWrite(path.join(APP, "shell", "main.js"), lab);
   fs.writeFileSync(path.join(APP, "shell", "preload.js"), pre, "utf8");
   fs.writeFileSync(path.join(APP, "package.json"),
     JSON.stringify({ name: "etiuda-links-probe", version: "0.0.0", main: "shell/main.js" }), "utf8");
@@ -113,7 +115,7 @@ function buildApp() {
   check(outCalls === 1, "the shell holds exactly one call of openExternal, so the stub in the lab is the only way out: " + outCalls);
   if (outCalls !== 1) return;
   seat = await openShellSeat({ dir: path.join(APP, "signin-lab") });
-  const LINK_MS = +((/const LINK_CLICK_MS = (\d+);/.exec(fs.readFileSync(path.join(E.ROOT, "shell", "main.js"), "utf8")) || [])[1] || 2000);
+  const LINK_MS = +((/const LINK_CLICK_MS = (\d+);/.exec(shellText(E.ROOT)) || [])[1] || 2000);
 
   child = E.shellLaunch("tests/links.js", electronExe(),
     [APP, "--remote-debugging-port=" + PORT, "--user-data-dir=" + UD],

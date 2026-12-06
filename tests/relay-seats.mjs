@@ -9,6 +9,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { shellText, fileOf } from "./shell-code.cjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
@@ -2468,8 +2469,9 @@ async function main() {
      own seat glue (signinRelaySeatTold, signinRelaySeatClear, signinSeatRenew, signinRenewNow, signinSeatCert, signinDoorInvite) is
      sliced from shell/main.js and run beside the channel over this relay, its neighbours stood in. ---- */
   const MAIN_FILE = path.join(ROOT, "shell", "main.js");
-  const MAIN_NOW = fs.readFileSync(MAIN_FILE, "utf8");
-  const mainSlice = (src, name) => {
+  const MAIN_NOW = shellText(MAIN_FILE);
+  const mainSlice = (whole, name) => {
+    const src = fileOf(whole, t => t.indexOf("\nfunction " + name + "(") >= 0 || t.indexOf("\nasync function " + name + "(") >= 0, "function " + name);
     let at = src.indexOf("\nfunction " + name + "(");
     if (at < 0) at = src.indexOf("\nasync function " + name + "(");
     const end = at < 0 ? -1 : src.indexOf("\n}\n", at);
@@ -3079,7 +3081,7 @@ async function main() {
     const lines = MAIN_NOW.split(/\n/), at = lines.findIndex(l => l.indexOf("/* plant:" + tag + " */") >= 0);
     let turned = false, detail = "plant line absent";
     if (at >= 0) { lines.splice(at, 1); const r = await safe(() => scene(undefined, lines.join("\n"))); turned = r.ok !== true; detail = turned ? "the check lifted" : "the check still held"; }
-    const back = fs.readFileSync(MAIN_FILE, "utf8") === MAIN_NOW;
+    const back = shellText(MAIN_FILE) === MAIN_NOW;
     check(results[id] && results[id].ok === true && turned && back, line + ": " + detail + ", sha " + (back ? "unchanged" : "CHANGED"));
   }
   for (const [tag, what] of [["press-reaches", "relayRun kicks or starts the channel and never presses it"], ["ask-again-press", "Ask again wakes the relay without a press"]]) {
@@ -3088,7 +3090,7 @@ async function main() {
     const lines = MAIN_NOW.split(/\n/), at = lines.findIndex(l => l.indexOf("/* plant:" + tag + " */") >= 0);
     let turned = false;
     if (at >= 0) { lines.splice(at, 1); try { const p = pressWiring(lines.join("\n")); turned = !(p.reaches && p.askPresses); } catch { turned = true; } }
-    check(results.d31a && results.d31a.ok === true && turned && fs.readFileSync(MAIN_FILE, "utf8") === MAIN_NOW, line + ": turned=" + turned);
+    check(results.d31a && results.d31a.ok === true && turned && shellText(MAIN_FILE) === MAIN_NOW, line + ": turned=" + turned);
   }
   /* The relay's half of finding 2, judged at the desk: a resume asking no withdrawal opens the withdrawal's session again. */
   {

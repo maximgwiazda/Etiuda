@@ -54,7 +54,7 @@ function skip(line) {
 const LAB = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-rollback-floor-"));
 const APP = path.join(LAB, "app");
 fs.cpSync(path.join(ROOT, "shell"), path.join(APP, "shell"), { recursive: true });
-const SRC = fs.readFileSync(path.join(APP, "shell", "main.js"), "utf8");
+const SRC = shellText(APP);
 const EXPOSE = ["sealCatalog", "openSealed", "wrapTeamKey", "readCatalog", "catalogChanged", "offerFile", "keepCatalogRev", "keepReadRev",
   "catalogSigValid"];
 const noop = () => {};
@@ -65,6 +65,7 @@ const eventFor = () => ({ sender: { id: 1, once: noop }, senderFrame: ENGINE_FRA
 /* Every desk below that pins a team is put on the team's relay mirror (tests/relay-mirror-desk.mjs): the folder a leg calls the share
    stands for the relay's copy of the team, and carrying it to a desk's mirror, and the desk's own files back, is the stand-in's. */
 import { relayizeDesk, carryDesks, relayMirrorOf, relayChannelOf } from "./relay-mirror-desk.mjs";
+import { shellText, shellMain, shellRequire, fileOf } from "./shell-code.cjs";
 const allDesks = [];
 const knownTeamKeys = new Map();
 function syncFolder(dir) {
@@ -89,8 +90,8 @@ function loadDesk(ud, src = SRC) {
   };
   process.env.XDG_CURRENT_DESKTOP = "GNOME";
   const api = new Function("require", "__dirname", "__filename", "module", "exports", "console",
-    src + "\nreturn { " + EXPOSE.join(", ") + " };")(
-    n => (n === "electron" ? electron : nodeRequire(n)),
+    shellMain(src + "\nreturn { " + EXPOSE.join(", ") + " };"))(
+    shellRequire(n => (n === "electron" ? electron : nodeRequire(n)), path.join(APP, "shell"), src, { console: quiet }),
     path.join(APP, "shell"), path.join(APP, "shell", "main.js"), { exports: {} }, {}, quiet);
   const ask = async (ch, ...args) => {
     const res = await Promise.resolve(invoke[ch](eventFor(), ...args));
@@ -1845,7 +1846,7 @@ try {
       skip("900p lifting plant:epoch-rev lets a lower epoch through, the same-epoch floor still refuses, and the file is put back");
     } else {
       const src = path.join(ROOT, "shell", "main.js");
-      const before = fs.readFileSync(src);
+      const before = shellText(src);
       const digest = crypto.createHash("sha256").update(before).digest("hex");
       let turned = false, detail = "plant line absent";
       try {
@@ -1853,7 +1854,7 @@ try {
         const at = lines.findIndex(l => l.indexOf("plant:epoch-rev") >= 0);
         if (at >= 0) {
           lines.splice(at, 1);
-          const text = lines.join("\n");
+          const text = fileOf(lines.join("\n"), "function teamRevRefused");
           const start = text.indexOf("function teamRevRefused");
           const end = text.indexOf("function rosterIdsOf");
           const fn = new Function(text.slice(start, end) + "\nreturn teamRevRefused;")();
@@ -1865,7 +1866,7 @@ try {
       } catch (e) {
         detail = e && e.message ? e.message : String(e);
       }
-      const restored = crypto.createHash("sha256").update(fs.readFileSync(src)).digest("hex") === digest;
+      const restored = crypto.createHash("sha256").update(shellText(src)).digest("hex") === digest;
       check(turned && restored,
         "900p lifting plant:epoch-rev lets a lower epoch through, the same-epoch floor still refuses, and the file is put back: "
         + detail + ", sha " + (restored ? "restored" : "differs"));
@@ -1940,7 +1941,7 @@ try {
       skip("931p lifting plant:floor-raise deletes the floor again, so the epoch 1 file is no longer refused at it, and the file is put back");
     } else {
       const src = path.join(ROOT, "shell", "main.js");
-      const before = fs.readFileSync(src);
+      const before = shellText(src);
       const digest = crypto.createHash("sha256").update(before).digest("hex");
       let turned = false, detail = "plant line absent";
       try {
@@ -1956,7 +1957,7 @@ try {
       } catch (e) {
         detail = e && e.message ? e.message : String(e);
       }
-      const restored = crypto.createHash("sha256").update(fs.readFileSync(src)).digest("hex") === digest;
+      const restored = crypto.createHash("sha256").update(shellText(src)).digest("hex") === digest;
       check(turned && restored,
         "931p lifting plant:floor-raise deletes the floor again, so the epoch 1 file is no longer refused at it, and the file is put back: "
         + detail + ", sha " + (restored ? "restored" : "differs"));

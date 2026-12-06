@@ -57,6 +57,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createLab } from "./lab-owner.mjs";
 import { createSeatLab, createSigninGuard } from "./seat-lab.mjs";
+import { shellText, shellParts, shellMain, shellRequire } from "./shell-code.cjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const nodeRequire = createRequire(import.meta.url);
@@ -141,6 +142,7 @@ function filesUnder(dir) {
 const trackedProductFiles = [
   ...filesUnder(path.join(ROOT, "shell", "relay")),
   path.join(ROOT, "shell", "main.js"),
+  ...shellParts(ROOT).map(n => path.join(ROOT, "shell", n)),
   path.join(ROOT, "src", "modules", "settings.js"),
 ];
 const initialDigests = new Map();
@@ -1711,7 +1713,7 @@ if (deskOn()) try {
   if (!W) throw new Error("no relay to drive");
   const APP = path.join(LAB, "app");
   fs.cpSync(path.join(ROOT, "shell"), path.join(APP, "shell"), { recursive: true });
-  const SRC = fs.readFileSync(path.join(APP, "shell", "main.js"), "utf8");
+  const SRC = shellText(APP);
   const EXPOSE = ["sealCatalog", "wrapTeamKey", "readCatalog", "catalogFolder", "relayRun", "relayHere", "heedTeam", "relayProbe", "relayProbeNext",
     "readSpanText", "spanDocument", "spanGenuine", "pinnedLead", "createWindow",
     "signedSha", "catalogDocIn", "noteHanded", "writeInUse", "inUseCatalogId", "pickEdition", "catalogRead", "acceptLink"];
@@ -1776,8 +1778,8 @@ if (deskOn()) try {
     };
     process.env.XDG_CURRENT_DESKTOP = "GNOME";
     const api = seatLab.withSigninLab(() => new Function("require", "__dirname", "__filename", "module", "exports", "console",
-      source + "\nreturn { " + EXPOSE.join(", ") + " };")(
-      n => (n === "electron" ? electron : (n === "node:fs" || n === "fs") ? signinGuard.shellFs : nodeRequire(n)),
+      shellMain(source + "\nreturn { " + EXPOSE.join(", ") + " };"))(
+      shellRequire(n => (n === "electron" ? electron : (n === "node:fs" || n === "fs") ? signinGuard.shellFs : nodeRequire(n)), shellDir, source, { console: quiet }),
       shellDir, path.join(shellDir, "main.js"), { exports: {} }, {}, quiet));
     const ask = (ch, ...args) => Promise.resolve(invoke[ch](eventFor(), ...args));
     const sync = (ch, ...args) => { const ev = eventFor(); if (on[ch]) on[ch](ev, ...args); return ev.returnValue; };
@@ -1893,15 +1895,15 @@ if (deskOn()) try {
       screen: inert, systemPreferences: inert, nativeTheme: { themeSource: "system" }, safeStorage, powerMonitor: inert,
     };
     const api = new Function("require", "__dirname", "__filename", "module", "exports", "console",
-      text + "\nreturn { " + EXPOSE.join(", ") + " };")(
-      n => (n === "electron" ? electron : (n === "node:fs" || n === "fs") ? signinGuard.shellFs : nodeRequire(n)),
+      shellMain(text + "\nreturn { " + EXPOSE.join(", ") + " };"))(
+      shellRequire(n => (n === "electron" ? electron : (n === "node:fs" || n === "fs") ? signinGuard.shellFs : nodeRequire(n)), path.join(APP, "shell"), text, { console: quiet }),
       path.join(APP, "shell"), path.join(APP, "shell", "main.js"), { exports: {} }, {}, quiet);
     const ask = (ch, ...args) => Promise.resolve(invoke[ch](eventFor(), ...args));
     return { api, ask, said, ud, envelope: () => JSON.parse(fs.readFileSync(path.join(ud, "desk.json"), "utf8")) };
   }
   async function liftDesk(tag, fn) {
     const src = path.join(ROOT, "shell", "main.js");
-    const beforeBytes = fs.readFileSync(src);
+    const beforeBytes = shellText(src);
     const digest = sha(beforeBytes);
     let turned = false, detail = "plant line absent";
     try {
@@ -1916,7 +1918,7 @@ if (deskOn()) try {
     } catch (e) {
       detail = e && e.stack ? e.stack : String(e);
     }
-    return { turned, back: sha(fs.readFileSync(src)) === digest, detail };
+    return { turned, back: sha(shellText(src)) === digest, detail };
   }
   let RTW, TEAMW, KW, URLW, teamDocW, studioWMirror, invitesW, studioW;
   if (partOn("pDesk")) {
@@ -3912,8 +3914,8 @@ if (deskOn()) try {
         };
         process.env.XDG_CURRENT_DESKTOP = "GNOME";
         const api = seatLab.withSigninLab(() => new Function("require", "__dirname", "__filename", "module", "exports", "console",
-          src + "\nreturn { " + EXPOSE.join(", ") + " };")(
-          n => (n === "electron" ? electron : (n === "node:fs" || n === "fs") ? signinGuard.shellFs : nodeRequire(n)),
+          shellMain(src + "\nreturn { " + EXPOSE.join(", ") + " };"))(
+          shellRequire(n => (n === "electron" ? electron : (n === "node:fs" || n === "fs") ? signinGuard.shellFs : nodeRequire(n)), path.join(APP, "shell"), src, { console: quiet }),
           path.join(APP, "shell"), path.join(APP, "shell", "main.js"), { exports: {} }, {}, quiet));
         const ask = (ch, ...args) => Promise.resolve(invoke[ch](eventFor(), ...args));
         const sync = (ch, ...args) => { const ev = eventFor(); if (on[ch]) on[ch](ev, ...args); return ev.returnValue; };
@@ -4036,7 +4038,7 @@ if (deskOn()) try {
         return { pre, here, folder, share, stopped, still: !!still, refused: taken && taken.refused, said, team, after,
           file: read(mirror, C.TEAM_NAME) !== null, named: !!(env.teamJoin && env.teamJoin.team === team) };
       }
-      const got = await cancelScene(fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8"), "leg");
+      const got = await cancelScene(shellText(ROOT), "leg");
       const gotStays = !!(got.after && got.after.teamJoin && got.after.teamJoin.invite && got.after.teamJoin.invite.relay
         && got.after.teamJoin.invite.relay.withdrawn === true);
       check(got.pre && got.here !== null && got.folder !== got.share && got.stopped === false && gotStays,
@@ -4049,7 +4051,7 @@ if (deskOn()) try {
         + (got.said ? "; " + got.said : ""));
       /* plant:h35-keep. Deleting that line puts the folder back and stops the channel, which is what Cancel did before a relay acceptance was kept. */
       const mainFile = path.join(ROOT, "shell", "main.js");
-      const beforeBytes = fs.readFileSync(mainFile);
+      const beforeBytes = shellText(mainFile);
       const digest = sha(beforeBytes);
       let turned = false, detail = "plant line absent";
       try {
@@ -4067,7 +4069,7 @@ if (deskOn()) try {
       } catch (e) {
         detail = e && e.message ? e.message : String(e);
       }
-      const back = sha(fs.readFileSync(mainFile)) === digest;
+      const back = sha(shellText(mainFile)) === digest;
       check(turned && back, "921b lifting plant:h35-keep puts the folder back and stops the channel after a relay the relay has accepted, and the product file is never written: "
         + detail + ", sha " + (back ? "restored" : "differs"));
 
@@ -4151,7 +4153,7 @@ if (deskOn()) try {
         + ", join " + (g.after.teamJoin === undefined ? "gone" : "standing")
         + ", withdrawn " + (relayStays(g) ? "yes" : "no");
       const scenes = {};
-      for (const name of Object.keys(asked)) scenes[name] = await runScene(fs.readFileSync(mainFile, "utf8"), name, name);
+      for (const name of Object.keys(asked)) scenes[name] = await runScene(shellText(mainFile), name, name);
       check(scenes.pin.pre && verdict.pin(scenes.pin),
         "921c a desk that held the lead's pin before a relay invitation the relay has accepted, and cancels, withdraws the request and stays on the relay: "
         + told(scenes.pin));
@@ -4191,7 +4193,7 @@ if (deskOn()) try {
 
       /* The plants. Each leg above is red where the line it guards is lifted, the file is read back from disk and put back byte for byte. */
       async function planted(edit, names) {
-        const bytes = fs.readFileSync(mainFile), sum = sha(bytes), got = {};
+        const bytes = shellText(mainFile), sum = sha(bytes), got = {};
         let said = "plant line absent";
         try {
           const text = edit(bytes.toString("utf8"));
@@ -4202,7 +4204,7 @@ if (deskOn()) try {
         } catch (e) {
           said = e && e.message ? e.message : String(e);
         }
-        return { got, said, back: sha(fs.readFileSync(mainFile)) === sum };
+        return { got, said, back: sha(shellText(mainFile)) === sum };
       }
       const red = (r, names) => names.every(n => r.got[n] && r.got[n].pre && !verdict[n](r.got[n]));
       const redTold = (r, names) => r.said || names.map(n => n + " " + (r.got[n] ? (r.got[n].pre ? (verdict[n](r.got[n]) ? "green" : "red") : "not reached") : "not run")).join(", ");
@@ -4249,7 +4251,7 @@ if (deskOn()) try {
       /* Holds 3 and 4. A desk the lead has taken off the relay is told and stops asking. An invitation registered before that
          removal is refused without being spent, and the card says a new one is needed. Cancelling after the relay has accepted
          withdraws the request and keeps the key. */
-      const mainNow = fs.readFileSync(mainFile, "utf8");
+      const mainNow = shellText(mainFile);
       const enrolDesk = async (rt, rev, list) => {
         R.clock.now += 1;
         const t = R.clock.now;
@@ -4334,7 +4336,7 @@ if (deskOn()) try {
           const live = D.api.relayRun();
           if (live) { try { await live.stop(); } catch { /* already stopped */ } }
         }
-        const back = sha(fs.readFileSync(mainFile)) === sha(Buffer.from(mainNow));
+        const back = sha(shellText(mainFile)) === sha(Buffer.from(mainNow));
         check(turned && back, "993c lifting plant:h35-gone, the desk still follows: the window stays untold, relayHere answers, and the transport grows (FAIL 993c the desk does not follow after the removal: transport quiet): "
           + detail + ", sha " + (back ? "restored" : "differs"));
       } catch (e) {
@@ -4421,7 +4423,7 @@ if (deskOn()) try {
           turned = g.first && g.hushed && g.back === 200 && !g.here && g.rev !== 2;
           detail = "here " + (g.here ? "answers" : "null") + ", rev " + g.rev + ", first " + g.first;
         }
-        const back = sha(fs.readFileSync(mainFile)) === sha(Buffer.from(mainNow));
+        const back = sha(shellText(mainFile)) === sha(Buffer.from(mainNow));
         check(turned && back, "993k lifting plant:h35-return leaves the desk hushed after a fresh hello, so the next edition does not land (FAIL 993j a desk the lead removed and then enrols again follows on the relay's own evidence, keeps no removed session, and the next edition lands: relayHere null, rev not 2): "
           + detail + ", sha " + (back ? "restored" : "differs"));
       } catch (e) {
@@ -4490,7 +4492,7 @@ if (deskOn()) try {
             + ", channel " + (lifted.stopped ? "stopped" : "running")
             + ", key " + (keyKept ? "kept" : "gone");
         }
-        const back = sha(fs.readFileSync(mainFile)) === sha(Buffer.from(mainNow));
+        const back = sha(shellText(mainFile)) === sha(Buffer.from(mainNow));
         check(turned && back, "993g lifting plant:h35-keep forgets the key and stops the channel (FAIL 993f cancelling a join the relay has already accepted withdraws the request and keeps the key the invitation gave: relayHere null, channel stopped, key gone, withdrawn no): "
           + detail + ", sha " + (back ? "restored" : "differs"));
       } catch (e) {
@@ -4656,7 +4658,7 @@ if (deskOn()) try {
           turned = withdrawA(g) && !g.back && !g.joined;
           detail = "asked back " + g.back + ", joined " + g.joined;
         }
-        const backSha = sha(fs.readFileSync(mainFile)) === sha(Buffer.from(mainNow));
+        const backSha = sha(shellText(mainFile)) === sha(Buffer.from(mainNow));
         check(turned && backSha, "995j lifting plant:e4-ask-again-desk leaves Ask again unsent after a withdrawal, so the lead never sees the request again (FAIL 995h: not asked back): "
           + detail + ", sha " + (backSha ? "restored" : "differs"));
       } catch (e) {
@@ -4713,7 +4715,7 @@ if (deskOn()) try {
           turned = g.first && g.gone && !g.takenView;
           detail = "lead's mirror " + (g.gone ? "lost the request" : "kept it") + ", card withdrawn " + g.takenView;
         }
-        const backSha = sha(fs.readFileSync(mainFile)) === sha(Buffer.from(mainNow));
+        const backSha = sha(shellText(mainFile)) === sha(Buffer.from(mainNow));
         check(turned && backSha, "995s lifting plant:g2-taken never says the withdrawal was taken, though the relay took it (FAIL 995r: the card does not say withdrawn): "
           + detail + ", sha " + (backSha ? "restored" : "differs"));
       } catch (e) {
@@ -4736,7 +4738,7 @@ if (deskOn()) try {
           turned = g.first && g.standing && g.owes > 0;
           detail = "owes " + g.owes;
         }
-        const backSha = sha(fs.readFileSync(mainFile)) === sha(Buffer.from(mainNow));
+        const backSha = sha(shellText(mainFile)) === sha(Buffer.from(mainNow));
         check(turned && backSha, "995u lifting plant:n1-same-request writes a new request the invitation's session will not send, so it stays owed (FAIL 995t: owed): "
           + detail + ", sha " + (backSha ? "restored" : "differs"));
       } catch (e) {
@@ -5107,7 +5109,7 @@ if (deskOn()) try {
           turned = g.online && g.hushed && g.waits.every(w => w === MINUTE);
           detail = "waits " + JSON.stringify(g.waits);
         }
-        const backSha = sha(fs.readFileSync(mainFile)) === sha(Buffer.from(mainNow));
+        const backSha = sha(shellText(mainFile)) === sha(Buffer.from(mainNow));
         check(turned && backSha, "995m lifting plant:c1-backoff keeps every probe a minute apart (FAIL 995l: the waits do not grow): " + detail + ", sha " + (backSha ? "restored" : "differs"));
       } catch (e) {
         check(false, "995m threw: " + (e && e.stack ? e.stack : e));
@@ -5120,7 +5122,7 @@ if (deskOn()) try {
           turned = g.online && g.hushed && !g.quiet;
           detail = "quiet " + g.quiet;
         }
-        const backSha = sha(fs.readFileSync(mainFile)) === sha(Buffer.from(mainNow));
+        const backSha = sha(shellText(mainFile)) === sha(Buffer.from(mainNow));
         check(turned && backSha, "995v lifting plant:n2-hush-wait restarts the halted channel at every call while hushed (FAIL 995l: not quiet): "
           + detail + ", sha " + (backSha ? "restored" : "differs"));
       } catch (e) {
@@ -5241,7 +5243,7 @@ if (deskOn()) try {
   
   {
       const src = path.join(APP, "shell", "main.js");
-      const beforeBytes = fs.readFileSync(src);
+      const beforeBytes = shellText(src);
       const digest = sha(beforeBytes);
       let turned = false, detail = "plant line absent";
       try {
@@ -5263,7 +5265,7 @@ if (deskOn()) try {
       } catch (e) {
         detail = e && e.message ? e.message : String(e);
       }
-      const back = sha(fs.readFileSync(src)) === digest;
+      const back = sha(shellText(src)) === digest;
       check(turned && back, "961g lifting plant:leave-aside leaves the old team file in the mirror, and the product file is never written: "
         + detail + ", sha " + (back ? "restored" : "differs"));
     }

@@ -13,6 +13,7 @@ import crypto from "node:crypto";
 import { createRequire } from "node:module";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import { createLab } from "./lab-owner.mjs";
+import { shellText, shellMain, shellRequire } from "./shell-code.cjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
@@ -64,9 +65,9 @@ function loadDesk(ud) {
     }
   };
   process.env.XDG_CURRENT_DESKTOP = "GNOME";
-  const src = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
-  const api = new Function("require", "__dirname", "__filename", "module", "exports", "console", src)(
-    n => (n === "electron" ? electron : nodeRequire(n)),
+  const src = shellText(ROOT);
+  const api = new Function("require", "__dirname", "__filename", "module", "exports", "console", shellMain(src))(
+    shellRequire(n => (n === "electron" ? electron : nodeRequire(n)), path.join(ROOT, "shell"), src, { console: quiet }),
     path.join(ROOT, "shell"), path.join(ROOT, "shell", "main.js"), { exports: {} }, {}, quiet);
   const ask = (ch, ...args) => Promise.resolve(invoke[ch](eventFor(), ...args));
   /* The lock stands aside in this lab, so the boot's own read does not run. The desk channel is that read. */

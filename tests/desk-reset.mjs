@@ -20,6 +20,7 @@ import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { pathToFileURL, fileURLToPath } from "node:url";
+import { shellText, shellMain, shellRequire, fileOf } from "./shell-code.cjs";
 
 const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -439,7 +440,7 @@ function shellLeg(mod) {
     fs.rmSync(lab, { recursive: true, force: true });
   }
 
-  const main = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
+  const main = shellText(ROOT);
   const pre = fs.readFileSync(path.join(ROOT, "shell", "preload.js"), "utf8");
   const honourAt = main.indexOf("honourPendingReset(");
   const lockAt = main.indexOf("app.requestSingleInstanceLock(");
@@ -751,7 +752,7 @@ async function unfinishedLeg(mod) {
       const doc = JSON.parse(fs.readFileSync(path.join(dir, mod.MARKER_NAME), "utf8"));
       unheld = doc.held === false;
     } catch (e) { unheld = false; }
-    const mainSrc = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
+    const mainSrc = shellText(ROOT);
     const retryRelaunches = /ipcMain\.handle\(\s*"etiuda:reset-retry"[\s\S]{0,300}relaunchAfterReset/.test(mainSrc);
     const liveKept = fs.existsSync(stuckPath) && fs.existsSync(elsewhere);
     check(!!retried && retried.ok === true && retried.changed === false && liveKept && unheld && retryRelaunches,
@@ -787,7 +788,7 @@ async function unfinishedLeg(mod) {
 async function noticePage(mod) {
   let maint = null;
   try { maint = await import(MOD("maintenance.js")); } catch (e) { maint = null; }
-  const mainTxt = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
+  const mainTxt = shellText(ROOT);
   const preTxt = fs.readFileSync(path.join(ROOT, "shell", "preload.js"), "utf8");
   const lang = fs.readFileSync(path.join(ROOT, "src", "modules", "ui-lang.js"), "utf8");
   const plOk = Object.keys(UNFINISHED_PL).every(en => lang.indexOf(JSON.stringify(en) + ":" + JSON.stringify(UNFINISHED_PL[en])) >= 0);
@@ -980,9 +981,11 @@ async function lockHeldLeg(src, lab, name) {
     safeStorage: { isEncryptionAvailable: () => false, encryptString: () => { throw new Error("no"); }, decryptString: () => { throw new Error("no"); } },
   };
   process.env.XDG_CURRENT_DESKTOP = "GNOME";
-  new Function("require", "__dirname", "__filename", "module", "exports", "console", src)(
-    n => (n === "electron" ? electron : require(n)), path.join(ROOT, "shell"), path.join(ROOT, "shell", "main.js"), { exports: {} }, {},
-    { log: noop, error: noop, warn: noop });
+  /* The parts main.js requires beside it run through the same stand-ins (tests/shell-code.cjs). */
+  const quiet = { log: noop, error: noop, warn: noop };
+  new Function("require", "__dirname", "__filename", "module", "exports", "console", shellMain(src))(
+    shellRequire(n => (n === "electron" ? electron : require(n)), path.join(ROOT, "shell"), src, { console: quiet }), path.join(ROOT, "shell"),
+    path.join(ROOT, "shell", "main.js"), { exports: {} }, {}, quiet);
   events.length = 0;
   const ev = { sender: { id: 1, once: noop }, senderFrame: { parent: null, url: "file:///C:/lab/engine/etiuda.html" } };
   const staged = await Promise.resolve(handle["etiuda:desk-reset"](ev));
@@ -996,7 +999,7 @@ async function lockHeldLeg(src, lab, name) {
 async function lockLegs() {
   const lab = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-desk-reset-lock-held-"));
   try {
-    const src = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
+    const src = shellText(ROOT);
     let r = null;
     try { r = await lockHeldLeg(src, lab, "now"); } catch (e) { r = { error: String(e && e.message || e) }; }
     const ok = !!r && r.staged && r.asked.indexOf("relaunch") >= 0 && r.asked.indexOf("quit") >= 0 && r.atBeforeQuit.indexOf("release") < 0
@@ -1073,6 +1076,7 @@ function unlistedLegs(mod) {
    keeps, with the old key still sealed, and sent after the reset under that key; the file goes once both are taken. The shell's functions
    are read from main.js and run over stand-ins: a sealing that is visible, the service's door and the relay's, the real reset. */
 function mainDecl(src, start) {
+  src = fileOf(src, "\n" + start);
   const at = src.indexOf("\n" + start);
   if (at < 0 || src.indexOf("\n" + start, at + 1) >= 0) throw new Error("not in shell/main.js once: " + start);
   if (/^(const|let) /.test(start)) return src.slice(at + 1, src.indexOf("\n", at + 1));
@@ -1146,11 +1150,12 @@ async function leaveScene(main, M, swap) {
 }
 async function leaveLeg(mod) {
   if (!mod || typeof mod.commitReset !== "function" || !mod.LEAVE_NAME) { check(false, "4e1 shell/desk-reset.cjs keeps no file of what a reset owes"); return; }
-  const main = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
+  const main = shellText(ROOT);
   let r = null;
   try { r = await leaveScene(main, mod); } catch (e) { r = { ok: false, detail: "threw " + (e && e.message) }; }
   check(r.ok, "4e1 reset signs out first: offline, the key's signout/desk and the store's leave are kept through the reset and sent after it under the old key, the file then gone; online, both go at once; a desk holding nothing owes nothing: " + r.detail);
-  const at = main.indexOf("ipcMain.handle(\"etiuda:desk-reset\""), stage = main.indexOf("stageReset({", at), body = at >= 0 && stage > at ? main.slice(at, stage) : "";
+  const H = fileOf(main, "ipcMain.handle(\"etiuda:desk-reset\"");
+  const at = H.indexOf("ipcMain.handle(\"etiuda:desk-reset\""), stage = H.indexOf("stageReset({", at), body = at >= 0 && stage > at ? H.slice(at, stage) : "";
   check(/resetLeaveOwed\(\)/.test(body) && /resetLeaveAdd\(/.test(body) && /await Promise\.race\(\[resetLeaveAgain\(\)/.test(body) && /async function signinRenewNow\([^)]*\) \{[\s\S]{0,200}resetLeaveAgain\(\)/.test(main),
     "4e2 the reset handler settles what the key owes before it stages the reset, and each renewal turn sends what a reset left owed");
   if (!PLANTS) { skip("4e3 plants on the reset's leave"); return; }

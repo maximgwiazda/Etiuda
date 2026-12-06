@@ -15,6 +15,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import * as esbuild from "esbuild";
 import { OPTIONS } from "../tools/bundler-probe/build.mjs";
 import puppeteer from "puppeteer-core";
+import { shellText, fileOf } from "./shell-code.cjs";
 
 const require = createRequire(import.meta.url);
 const E = require("./engine.js");
@@ -22,7 +23,7 @@ const { seatedView } = require("./seat-page.js");
 E.ensureOutputs();
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const MAIN = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
+const MAIN = shellText(ROOT);
 const UI_LANG = fs.readFileSync(path.join(ROOT, "src", "modules", "ui-lang.js"), "utf8");
 const SETTINGS_SRC = fs.readFileSync(path.join(ROOT, "src", "modules", "settings.js"), "utf8");
 const ENGINE_URL = "file:///" + path.join(ROOT, "engine", "etiuda.html").replace(/\\/g, "/");
@@ -63,6 +64,7 @@ const jwt = claims => b64url({ alg: "RS256", typ: "JWT" }) + "." + b64url(claims
 
 /* ---- Shell slices --------------------------------------------------------------------------- */
 function decl(src, start) {
+  src = fileOf(src, "\n" + start);
   const at = src.indexOf("\n" + start);
   if (at < 0 || src.indexOf("\n" + start, at + 1) >= 0) throw new Error("not in shell/main.js once: " + start);
   if (/^const /.test(start)) return src.slice(at + 1, src.indexOf("\n", at + 1));

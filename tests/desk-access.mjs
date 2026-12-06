@@ -25,9 +25,10 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
+import { shellText, fileOf } from "./shell-code.cjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const MAIN = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
+const MAIN = shellText(ROOT);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const CHECKS = 8, PLANTS = 12;
 const EXPECTED = CHECKS + (PLANTS_OFF ? 0 : PLANTS);
@@ -45,9 +46,10 @@ function once(src, a) {
   if (at < 0 || src.indexOf(a, at + 1) >= 0) throw new Error("not in shell/main.js once: " + a.slice(0, 60));
   return at;
 }
-const lineOf = start => { const at = once(MAIN, "\n" + start) + 1; return MAIN.slice(at, MAIN.indexOf("\n", at)); };
-const fnOf = start => { const at = once(MAIN, "\n" + start) + 1; return MAIN.slice(at, MAIN.indexOf("\n}", at) + 2); };
-const tableOf = () => { const at = once(MAIN, "\nlet SIGNIN_PROVIDERS = Object.freeze({") + 1; return MAIN.slice(at, MAIN.indexOf("\n});", at) + 4); };
+/* A slice is cut from the one file of the shell's code that holds it (tests/shell-code.cjs). */
+const lineOf = start => { const src = fileOf(MAIN, "\n" + start), at = once(src, "\n" + start) + 1; return src.slice(at, src.indexOf("\n", at)); };
+const fnOf = start => { const src = fileOf(MAIN, "\n" + start), at = once(src, "\n" + start) + 1; return src.slice(at, src.indexOf("\n}", at) + 2); };
+const tableOf = () => { const head = "\nlet SIGNIN_PROVIDERS = Object.freeze({", src = fileOf(MAIN, head), at = once(src, head) + 1; return src.slice(at, src.indexOf("\n});", at) + 4); };
 let TEXT = "", sliced = "";
 try {
   TEXT = [tableOf(), lineOf("const SIGNIN_TENANT ="), lineOf("const SIGNIN_SKEW_MS ="),

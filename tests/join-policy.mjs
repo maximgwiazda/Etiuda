@@ -30,6 +30,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
+import { shellText, shellMain, shellRequire, fileOf } from "./shell-code.cjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const nodeRequire = createRequire(import.meta.url);
@@ -57,6 +58,7 @@ function liftPlant(src, name, line) {
 
 /* The same cut the member core uses: a function by its braces, a const by the semicolon outside them. */
 function sliceDecl(src, marker) {
+  src = fileOf(src, marker);
   const at = src.indexOf(marker);
   if (at < 0) throw new Error("no " + JSON.stringify(marker) + " in shell/main.js");
   if (src.indexOf(marker, at + 1) >= 0) throw new Error(JSON.stringify(marker) + " is in shell/main.js twice");
@@ -102,7 +104,7 @@ const MEMBER_DECLS = ["const HPKE_KEM =", "const HPKE_SUITE =", "const SPKI_X255
   "function memberStateCopy(", "function memberRequestDoc(", "function memberHeed(", "function hpkeSeal(",
   "function wrapTeamKey(", "function branchIdOf(", "function memberHeedUnderPolicy("];
 
-const SRC = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
+const SRC = shellText(ROOT);
 const HEX = "ab".repeat(32);
 const OTHER = "cd".repeat(32);
 /* Was the pair's four sentences, folder, lead, beside and unread. Now a team works over the relay only and TeamFolder is not read,
@@ -656,7 +658,7 @@ let templateDocs = null;
     PersonalStore: { list: ["off", "on", "company"], desk: true },
   };
   let deskText = "";
-  try { deskText = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8").toLowerCase(); } catch (e) { problems.push("shell/main.js unread"); }
+  try { deskText = shellText(ROOT).toLowerCase(); } catch (e) { problems.push("shell/main.js unread"); }
   const refs = { string: [], presentation: [] }, boxOf = {};
   if (doc.admx) {
     if (doc.admx.name !== "policyDefinitions") problems.push("admx root " + doc.admx.name);
@@ -807,7 +809,7 @@ let templateDocs = null;
 const LAB = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-join-policy-"));
 const APP = path.join(LAB, "app");
 fs.cpSync(path.join(ROOT, "shell"), path.join(APP, "shell"), { recursive: true });
-const SHELL = fs.readFileSync(path.join(APP, "shell", "main.js"), "utf8");
+const SHELL = shellText(APP);
 const noop = () => {};
 const inert = new Proxy(function () {}, { get: () => inert, set: () => true, apply: () => undefined });
 /* What the console carries of the two letters POLISH holds: 852 has them, 437 fits each to its plain letter. */
@@ -894,10 +896,10 @@ function loadDesk(name, desk, reg, shell) {
   };
   process.env.XDG_CURRENT_DESKTOP = "GNOME";
   const api = new Function("require", "__dirname", "__filename", "module", "exports", "console",
-    (shell || SHELL) + "\nreturn { catalogFolder, heedTeam, teamCovering, joinView,"
+    shellMain((shell || SHELL) + "\nreturn { catalogFolder, heedTeam, teamCovering, joinView,"
     + " setLang: l => { if (deskKeys === undefined) deskKeys = readDesk(); deskKeys = Object.assign({}, deskKeys, { eUiLang: l }); },"
-    + " peek: function (expr) { return eval(expr); } };")(
-    req, path.join(APP, "shell"), path.join(APP, "shell", "main.js"), { exports: {} }, {}, quiet);
+    + " peek: function (expr) { return eval(expr); } };"))(
+    shellRequire(req, path.join(APP, "shell"), (shell || SHELL), { console: quiet }), path.join(APP, "shell"), path.join(APP, "shell", "main.js"), { exports: {} }, {}, quiet);
   return { api, said, ud, envelope: () => JSON.parse(fs.readFileSync(path.join(ud, "desk.json"), "utf8")) };
 }
 const POLICY_SENTENCES = Object.values(EN).concat(Object.values(PL));
@@ -1679,6 +1681,7 @@ function pinReaders(src) {
   for (const l of lines) {
     const m = /^(?:async )?function ([A-Za-z0-9_$]+)\(/.exec(l) || /^ipcMain\.(?:handle|on)\("([^"]+)"/.exec(l);
     if (m) name = m[1];
+    if (/^\/\/@shell-(?:file|end)/.test(l)) name = "";
     if (/\bteamPins\b/.test(l.replace(/\/\/.*$/, ""))) {
       const at = name || (/^let teamPins = \{\};/.test(l) ? "" : "(outside any function)");
       if (at) out.set(at, (out.get(at) || 0) + 1);
@@ -1693,7 +1696,8 @@ function onePlace(src) {
   for (const fn of Object.keys(PIN_KEEPERS)) if (!readers.has(fn)) problems.push(fn + " is named as keeping the pins and names none, so this list is stale");
   for (const fn of PIN_PLACE.concat(PIN_LISTERS)) if (!readers.has(fn)) problems.push(fn + " names no teamPins, so this list is stale");
   for (const fn of PIN_LISTERS) {
-    const at = src.indexOf("\nfunction " + fn + "("), body = at < 0 ? "" : src.slice(at, src.indexOf("\n}", at));
+    const own = fileOf(src, "\nfunction " + fn + "(");
+    const at = own.indexOf("\nfunction " + fn + "("), body = at < 0 ? "" : own.slice(at, own.indexOf("\n}", at));
     if (body.indexOf("pinTrusted(") < 0) problems.push(fn + " lists the pins without pinTrusted");
   }
   return problems;

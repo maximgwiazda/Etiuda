@@ -32,6 +32,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const E = require("./engine.js");
+const { shellText, shellWrite } = require("./shell-code.cjs");
 
 const WHO = "tests/linux-keyring.js";
 const EXPECTED = 8;
@@ -212,10 +213,10 @@ async function redCopy(dir) {
   if (spawnSync("cp", ["-a", from, to]).status !== 0) return { why: "cp -a of " + from + " failed" };
   const pack = path.join(to, "resources", "app.asar"), open = path.join(dir, "red-asar");
   asar.extractAll(pack, open);
-  const main = path.join(open, "shell", "main.js"), src = fs.readFileSync(main, "utf8");
+  const main = path.join(open, "shell", "main.js"), src = shellText(main);
   const LINE = "  app.commandLine.appendSwitch(...KEYRING_SWITCH);\n";
   if (src.split(LINE).length !== 2) return { why: "the switch line stands " + (src.split(LINE).length - 1) + " times in the shell, not once" };
-  fs.writeFileSync(main, src.split(LINE).join(""));
+  shellWrite(main, src.split(LINE).join(""));
   await asar.createPackage(open, pack);
   return { program: path.join(to, path.basename(PROGRAM)) };
 }

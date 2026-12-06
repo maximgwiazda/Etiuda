@@ -23,6 +23,7 @@ const nodeRequire = createRequire(import.meta.url);
 /* A desk that pins a team is put on the team's relay mirror (tests/relay-mirror-desk.mjs): the share a box names stands for the relay's
    copy of the team, carried to the desk's mirror and back by the stand-in. It was the desk's folder-mirror and the folder syncer. */
 import { relayizeDesk, relayMirrorOf, relayMirrorProgram, relayChannelOf } from "./relay-mirror-desk.mjs";
+import { shellText, shellMain, shellRequire, shellWrite } from "./shell-code.cjs";
 let LEAD_PIN = null;
 const regStand = nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"));
 const EXPECTED = 148 + 4 + 2 + 7 - 1 - 9; /* fold 129: 148 at the merge base + 4 (P4's harness: 890v counted again, r16n, 890aq to 890as) + 2 (the in-use mend: 890v2, 890v3) */
@@ -65,7 +66,7 @@ function skip(line) {
 const LAB = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-catalog-in-use-"));
 const APP = path.join(LAB, "app");
 fs.cpSync(path.join(ROOT, "shell"), path.join(APP, "shell"), { recursive: true });
-const SRC = fs.readFileSync(path.join(APP, "shell", "main.js"), "utf8");
+const SRC = shellText(APP);
 const EXPOSE = ["sealCatalog", "openSealed", "wrapTeamKey", "offerFile", "catalogChanged", "readCatalog",
   "tryCatalogAsk", "asksWatching", "catalogCopyNote", "watchCatalog", "askSignedBytes", "deskFileGenuine", "signedSha", "teamUse", "clearInUseFile", "deskTrustChecks", "teamKeyAt", "openAnswerLead", "answerLeadGenuine",
   "writeAnswer", "openBranchLead", "branchLeadGenuine", "tryHeldBranches"];
@@ -93,8 +94,8 @@ function loadDesk(ud, src) {
   };
   process.env.XDG_CURRENT_DESKTOP = "GNOME";
   const api = new Function("require", "__dirname", "__filename", "module", "exports", "console",
-    (src || SRC) + "\nreturn { setDown: d => { folderDown = d; }, " + EXPOSE.map(n => n + ": typeof " + n + " === 'undefined' ? undefined : " + n).join(", ") + " };")(
-    n => (n === "electron" ? electron : nodeRequire(n)),
+    shellMain(src || SRC) + "\nreturn { setDown: d => { folderDown = d; }, " + EXPOSE.map(n => n + ": typeof " + n + " === 'undefined' ? undefined : " + n).join(", ") + " };")(
+    shellRequire(n => (n === "electron" ? electron : nodeRequire(n)), path.join(APP, "shell"), src || SRC, { console: quiet }),
     path.join(APP, "shell"), path.join(APP, "shell", "main.js"), { exports: {} }, {}, quiet);
   const ask = (ch, ...args) => Promise.resolve(invoke[ch](eventFor(), ...args));
   const sync = (ch, ...args) => { const ev = eventFor(); if (on[ch]) on[ch](ev, ...args); return ev.returnValue; };
@@ -2736,13 +2737,13 @@ try {
     // 890ap: lifting plant:f9-ask-withdrawn answers the resurrected ask
     {
       const mainPath = path.join(APP, "shell", "main.js");
-      const before = fs.readFileSync(mainPath);
+      const before = shellText(mainPath);
       const lines = before.toString("utf8").split(/\n/);
       const at = lines.findIndex(l => l.indexOf("plant:f9-ask-withdrawn") >= 0);
       let turned = false;
       if (at >= 0) {
         lines[at] = "    /* plant:f9-ask-withdrawn */";
-        fs.writeFileSync(mainPath, lines.join("\n"));
+        shellWrite(mainPath, lines.join("\n"));
         // Remove answer, clear catalogAsks in envelope, reload desk and re-run ask
         try { fs.unlinkSync(ans); } catch {}
         const deskJsonPath = path.join(box.D.ud, "desk.json");
@@ -2754,8 +2755,8 @@ try {
         pDesk.api.tryCatalogAsk(pDesk.win);
         turned = fs.existsSync(ans);
       }
-      fs.writeFileSync(mainPath, before);
-      const same = fs.readFileSync(mainPath).equals(before);
+      shellWrite(mainPath, before);
+      const same = (shellText(mainPath) === before);
       check(turned && same,
         "890ap lifting plant:f9-ask-withdrawn answers the resurrected ask (FAIL 890ao withdrawn ask ignored): "
         + (turned ? "turned" : "did not turn") + ", sha " + (same ? "restored" : "differs"));
@@ -3132,7 +3133,7 @@ try {
       + (coded ? "" : " access-said " + access.slice(0, 120) + " blank-said " + blank.slice(0, 80)));
 
     const mainPath = path.join(ROOT, "shell", "main.js");
-    const before = fs.readFileSync(mainPath);
+    const before = shellText(mainPath);
     const lines = before.toString("utf8").split(/\n/);
     const at = lines.findIndex(l => l.indexOf("plant:catalog-read-why") >= 0);
     let turned = false, detail = "plant line absent";
@@ -3150,7 +3151,7 @@ try {
       turned = again.said.indexOf("could not be read from the disk") < 0;
       detail = turned ? "the line was gone" : "the line was still said";
     }
-    const same = fs.readFileSync(mainPath).equals(before);
+    const same = (shellText(mainPath) === before);
     check(turned && same, "15wc lifting plant:catalog-read-why turns 15w8 red (a Load that failed says nothing of the folder): "
       + detail + ", sha " + (same ? "restored" : "differs"));
   }

@@ -10,6 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import * as Desk from "../src/modules/desk-stats.js";
+import { shellText, fileOf } from "./shell-code.cjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const EXPECTED = 11;
@@ -23,6 +24,7 @@ function check(ok, line) {
 }
 
 function sliceDecl(src, marker) {
+  src = fileOf(src, marker);
   const at = src.indexOf(marker);
   if (at < 0) throw new Error("no " + JSON.stringify(marker));
   if (src.indexOf(marker, at + 1) >= 0) throw new Error(JSON.stringify(marker) + " is twice");
@@ -116,7 +118,7 @@ check(!!keptCard && JSON.stringify(keptCard.langs) === JSON.stringify({ pl: 2, e
 check(!!doc && strayText(doc).length === 0, "the document holds counts, ids and codes, and no phrase: "
   + (doc ? strayText(doc).join(" ") : recorded));
 
-const shell = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
+const shell = shellText(ROOT);
 const pointer = fs.readFileSync(path.join(ROOT, "src", "modules", "list-pointer.js"), "utf8");
 check(shell.indexOf("cards: cardCounts(data.cards)") >= 0 && /bumpCardLang\(pack,\s*id,\s*lang\)/.test(pointer),
   "a copy records the card's language and the statistics file is written through that count");

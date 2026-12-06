@@ -39,6 +39,7 @@ import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import { relayizeDesk, relayMirrorOf, relayMirrorProgram, relayChannelOf } from "./relay-mirror-desk.mjs";
+import { shellText, shellMain, shellRequire, shellWrite, shellParts } from "./shell-code.cjs";
 
 const SELF = fileURLToPath(import.meta.url);
 const ROOT = path.resolve(path.dirname(SELF), "..");
@@ -315,12 +316,14 @@ async function launch(plan) {
     })
   } : null;
   const shellModule = { exports: {} };
-  new Function("require", "__dirname", "__filename", "module", "exports", "console", shellSrc("main.js") + "\nif (typeof deskTrustChecks === 'function') module.exports.deskTrustChecks = deskTrustChecks;")(
-    n => {
+  /* The lab's planted shell where it holds one (main.js and its parts, tests/shell-code.cjs), else the tree's. */
+  const shellCode = shellText(fs.existsSync(path.join(SHELL, "main.js")) ? SHELL : path.join(ROOT, "shell"));
+  new Function("require", "__dirname", "__filename", "module", "exports", "console", shellMain(shellCode) + "\nif (typeof deskTrustChecks === 'function') module.exports.deskTrustChecks = deskTrustChecks;")(
+    shellRequire(n => {
       if (n === "electron") return electron;
       if (mockRelay && n.endsWith(path.join("relay", "channel.cjs"))) return mockRelay;
       return nodeRequire(beside(n));
-    }, SHELL, path.join(SHELL, "main.js"), shellModule, shellModule.exports, quiet);
+    }, SHELL, shellCode, { console: quiet }), SHELL, path.join(SHELL, "main.js"), shellModule, shellModule.exports, quiet);
   if (typeof shellModule.exports.deskTrustChecks === "function") {
     latestChecks = shellModule.exports.deskTrustChecks();
   }
@@ -1335,7 +1338,7 @@ async function parent() {
     /* 75w3: lifting plant:w1-folder-reached turns 75w1 red */
     {
       const mainPath = path.join(ROOT, "shell", "main.js");
-      const before = fs.readFileSync(mainPath);
+      const before = shellText(mainPath);
       const lines = before.toString("utf8").split(/\n/);
       const at = lines.findIndex(l => l.indexOf("plant:w1-folder-reached") >= 0);
       let turned = false, detail = "plant line absent";
@@ -1345,7 +1348,7 @@ async function parent() {
         try {
           fs.cpSync(lab75, labScratch, { recursive: true });
           const tmpMain = path.join(labScratch, "shell", "main.js");
-          fs.writeFileSync(tmpMain, lines.join("\n"), "utf8");
+          shellWrite(tmpMain, lines.join("\n"));
           const L_p = run(labScratch, ["holdbranch:" + stem75, "rows"], true, { ownDeskId: ownDesk.id });
           const rows_p = L_p.rows[0] || [];
           turned = same((rows_p[0] || {}).mine, ["Your edits are with the team"]);
@@ -1354,7 +1357,7 @@ async function parent() {
           try { fs.rmSync(labScratch, { recursive: true, force: true }); } catch {}
         }
       }
-      const sameFile = fs.readFileSync(mainPath).equals(before);
+      const sameFile = (shellText(mainPath) === before);
       check(turned && sameFile, "75w3 lifting plant:w1-folder-reached turns 75w1 red (FAIL 75w1: folder held not recognized): "
         + detail + ", sha " + (sameFile ? "restored" : "differs"));
     }
@@ -1362,7 +1365,7 @@ async function parent() {
     /* 75w4: lifting plant:w1-relay-reached turns 75w2 red */
     {
       const mainPath = path.join(ROOT, "shell", "main.js");
-      const before = fs.readFileSync(mainPath);
+      const before = shellText(mainPath);
       const lines = before.toString("utf8").split(/\n/);
       const at = lines.findIndex(l => l.indexOf("plant:w1-relay-reached") >= 0);
       let turned = false, detail = "plant line absent";
@@ -1372,7 +1375,7 @@ async function parent() {
         try {
           fs.cpSync(lab75w2, labScratch, { recursive: true });
           const tmpMain = path.join(labScratch, "shell", "main.js");
-          fs.writeFileSync(tmpMain, lines.join("\n"), "utf8");
+          shellWrite(tmpMain, lines.join("\n"));
           const L_p = run(labScratch, ["window", "rows"], true, { mockRelay: { sent: { [relKey]: { sha: mirrorSha, owe: true } } } });
           const rows_p = L_p.rows[0] || [];
           turned = same((rows_p[0] || {}).mine, ["Your edits are with the team"]);
@@ -1381,7 +1384,7 @@ async function parent() {
           try { fs.rmSync(labScratch, { recursive: true, force: true }); } catch {}
         }
       }
-      const sameFile = fs.readFileSync(mainPath).equals(before);
+      const sameFile = (shellText(mainPath) === before);
       check(turned && sameFile, "75w4 lifting plant:w1-relay-reached turns 75w2 red (FAIL 75w2: relay owe/refusal not recognized): "
         + detail + ", sha " + (sameFile ? "restored" : "differs"));
     }
@@ -1396,7 +1399,7 @@ async function parent() {
     /* 75w7: lifting plant:w1-early-hold turns 75w6 red */
     {
       const mainPath = path.join(ROOT, "shell", "main.js");
-      const before = fs.readFileSync(mainPath);
+      const before = shellText(mainPath);
       const lines = before.toString("utf8").split(/\n/);
       let replaced = 0;
       lines.forEach((l, i) => {
@@ -1411,7 +1414,7 @@ async function parent() {
         try {
           fs.cpSync(lab75, labScratch, { recursive: true });
           const tmpMain = path.join(labScratch, "shell", "main.js");
-          fs.writeFileSync(tmpMain, lines.join("\n"), "utf8");
+          shellWrite(tmpMain, lines.join("\n"));
           const L_p = run(labScratch, ["baddoc:" + stem75, "rows"], true, { ownDeskId: ownDesk.id });
           const rows_p = L_p.rows[0] || [];
           turned = same((rows_p[0] || {}).mine, ["Your edits are with the team"]);
@@ -1420,7 +1423,7 @@ async function parent() {
           try { fs.rmSync(labScratch, { recursive: true, force: true }); } catch {}
         }
       }
-      const sameFile = fs.readFileSync(mainPath).equals(before);
+      const sameFile = (shellText(mainPath) === before);
       check(turned && sameFile, "75w7 lifting plant:w1-early-hold turns 75w6 red (FAIL 75w6: early failure said reached): "
         + detail + ", sha " + (sameFile ? "restored" : "differs"));
     }
@@ -2237,13 +2240,13 @@ async function parent() {
     if (PLANTS_OFF) console.log("  SKIP  r17e lifting plant:folder-publics-trusted binds the signature to every pinned lead in team B's mirror (ETIUDA_PLANTS=off)");
     else {
       const labR17e = twoTeamsR17(bothFilesR17);
-      fs.copyFileSync(path.join(ROOT, "shell", "main.js"), path.join(labR17e, "shell", "main.js"));
-      const mainLabR17 = path.join(labR17e, "shell", "main.js"), linesR17 = fs.readFileSync(mainLabR17, "utf8").split("\n");
+      shellWrite(path.join(labR17e, "shell", "main.js"), shellText(ROOT));
+      const mainLabR17 = path.join(labR17e, "shell", "main.js"), linesR17 = shellText(mainLabR17).split("\n");
       const at = linesR17.findIndex(l => l.indexOf("plant:folder-publics-trusted") >= 0);
       let bootR17e = null;
       if (at >= 0) {
         linesR17[at] = "  return all; /* plant:folder-publics-trusted */";
-        fs.writeFileSync(mainLabR17, linesR17.join("\n"), "utf8");
+        shellWrite(mainLabR17, linesR17.join("\n"));
         bootR17e = run(labR17e, ["boot", "settle", "offer", "yes", "settle"]);
       }
       /* The boot is what the line decides (the shell chooses by catalogLeadOk); the Library's word reads the page's own check, which this line does not reach. */
@@ -2351,20 +2354,23 @@ async function parent() {
       "1151c THE CONTROL: an edition asking for 2.0.0, which this engine's line is, is offered as before: " + JSON.stringify({ shown: o4.shown, files: o4.files || null, errors: errsU(n4) }));
     /* plant:catalog-needs-newer lifted from a copy of shell/main.js in the lab, and plant:catalog-min-engine from a copy of
        src/ in the lab: the first brings back the boot's offer of the waiting edition, the second the import's. */
+    /* A shell main.js is lifted as the shell's code, main.js and its parts (tests/shell-code.cjs). */
     const liftInto = (file, tag) => {
-      const lines = fs.readFileSync(file, "utf8").split("\n"), at = lines.findIndex(l => l.indexOf(tag) >= 0);
+      const shell = path.basename(file) === "main.js";
+      const lines = (shell ? shellText(file) : fs.readFileSync(file, "utf8")).split("\n"), at = lines.findIndex(l => l.indexOf(tag) >= 0);
       if (at < 0) return false;
       lines.splice(at, 1);
-      fs.writeFileSync(file, lines.join("\n"), "utf8");
+      if (shell) shellWrite(file, lines.join("\n"));
+      else fs.writeFileSync(file, lines.join("\n"), "utf8");
       return true;
     };
     const lab1151d = withEngine(scenario([["catalogs/lamp-1.ec", edition(1)], ["catalogs/etiuda-ring.json", ring]]));
     run(lab1151d, ["boot", "settle", "offer", "yes", "settle"]);
     putFile(lab1151d, "catalogs/lamp-2.ec", edition(2, "99.0.0"));
-    fs.copyFileSync(path.join(ROOT, "shell", "main.js"), path.join(lab1151d, "shell", "main.js"));
+    shellWrite(path.join(lab1151d, "shell", "main.js"), shellText(ROOT));
     const liftedShell = liftInto(path.join(lab1151d, "shell", "main.js"), "plant:catalog-needs-newer");
     const p1 = run(lab1151d, ["boot", "settle", "offer", "wait"]);
-    fs.unlinkSync(path.join(lab1151d, "shell", "main.js"));
+    for (const n of ["main.js"].concat(shellParts(ROOT))) fs.unlinkSync(path.join(lab1151d, "shell", n));
     fs.cpSync(path.join(ROOT, "src"), path.join(lab1151d, "src"), { recursive: true });
     const liftedPage = liftInto(path.join(lab1151d, "src", "modules", "catalog.js"), "plant:catalog-min-engine");
     const p2 = run(lab1151d, ["dom", "import:catalogs/lamp-2.ec", "said"], false, { modRoot: lab1151d });

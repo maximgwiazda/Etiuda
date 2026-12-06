@@ -268,7 +268,7 @@ function accountManagedHtml(v, inCard){
     shared ? t("A shared computer: another person may sign in here, with an account of your organisation.") : ""].filter(Boolean).join(" ");
   return '<p class="sgn-say" data-signin-managed><b>'+esc(t("Managed by your organisation."))+'</b>'+(line?'<span>'+esc(line)+'</span>':'')+'</p>';
 }
-const ICON_LOCK='<svg class="ic" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M7.26 8.83V6.09A2.74 2.74 0 0 1 12.74 6.09V8.83"/><rect x="4.14" y="8.83" width="11.73" height="7.82" rx="1.17"/></svg>';
+const ICON_LOCK='<svg class="ic" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path class="tt-a" stroke-width="1.92" d="M7.26 8.43V6.09A2.74 2.74 0 0 1 12.74 6.09V8.43"/><rect x="4.14" y="8.83" width="11.73" height="7.82" rx="1.17"/></svg>';
 /* Whose accounts the pinned provider takes, one of three that hold: the tenant's, any work account, or those the organisation allows. */
 function signinHeldTo(m){
   const line=m.tenant ? t("{PROVIDER} · work accounts of the organisation") : !m.personal ? t("{PROVIDER} · work accounts") /* plant:held-to */

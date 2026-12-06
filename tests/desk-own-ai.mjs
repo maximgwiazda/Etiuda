@@ -39,6 +39,7 @@ import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
+import { shellText, shellFiles, shellJoin, fileOf } from "./shell-code.cjs";
 
 const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -59,6 +60,7 @@ function skipPlant(line) { notRun++; console.log("  NOT RUN " + line); }
    The shell's part.
    ============================================================================================================================ */
 function sliceDecl(src, marker) {
+  src = fileOf(src, marker);
   const at = src.indexOf(marker);
   if (at < 0) throw new Error("no " + JSON.stringify(marker) + " in shell/main.js");
   if (src.indexOf(marker, at + 1) >= 0) throw new Error(JSON.stringify(marker) + " is in shell/main.js twice");
@@ -76,7 +78,7 @@ function sliceDecl(src, marker) {
   }
   throw new Error("an unterminated declaration: " + marker);
 }
-const SRC = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
+const SRC = shellText(ROOT);
 /* The adapter module, the one table of the services' published addresses, as the shell requires it; or a copy with one edit. */
 const DESK_AI_SRC = fs.readFileSync(path.join(ROOT, "shell", "desk-ai.cjs"), "utf8");
 function deskAiModule(src) {
@@ -316,8 +318,10 @@ try { shell(""); } catch (e) { loadError = (e && e.message) || String(e); }
       const c = S.deskAiConfig();
       if (!c || c.endpoint !== PLANTED) problems.push("deskAiConfig's Google address " + JSON.stringify(c && c.endpoint));
     }
+    /* The shell's code but desk-ai.cjs, the table's own file (tests/shell-code.cjs). */
+    const notTable = shellJoin(shellFiles(SRC).filter(([n]) => n !== "desk-ai.cjs"));
     for (const host of ["api.openai.com", "api.anthropic.com", "generativelanguage.googleapis.com"]) {
-      if (SRC.indexOf(host) > -1) problems.push("shell/main.js names " + host);
+      if (notTable.indexOf(host) > -1) problems.push("shell/main.js names " + host);
     }
   }
   check(!problems.length, "da6 the services' published addresses are one table, the adapter module's, and Settings and deskAiConfig read "

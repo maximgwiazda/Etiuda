@@ -10,6 +10,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { shellText, fileOf } from "./shell-code.cjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
@@ -75,14 +76,16 @@ const signWith = (privateKey, bytes) => crypto.sign(null, bytes, privateKey).toS
 const SLICED = ["canonJson", "teamChannelOf", "signinDoorAddressOk", "relayRequest", "relayConnect", "relaySocket", "storeLeadSign", "storeCreateBytes",
   "storeRelayAt", "storeRelayPost", "storeRelayCreate", "storeRelayRenew", "storeRelayEnrol", "storeRelayLeave"];
 const CONSTS = ["STORE_PKCS8", "DOOR_RELAYS"];
-function sliceMain(src) {
+function sliceMain(whole) {
   const parts = [];
   for (const name of CONSTS) {
-    const m = new RegExp("\\nconst " + name + " = [^\\n]*\\n").exec(src);
+    const head = new RegExp("\\nconst " + name + " = [^\\n]*\\n");
+    const m = head.exec(fileOf(whole, t => head.test(t), "const " + name));
     if (!m) throw new Error("shell/main.js names no const " + name);
     parts.push(m[0].slice(1));
   }
   for (const name of SLICED) {
+    const src = fileOf(whole, t => t.indexOf("\nfunction " + name + "(") >= 0 || t.indexOf("\nasync function " + name + "(") >= 0, "function " + name);
     let at = src.indexOf("\nfunction " + name + "(");
     if (at < 0) at = src.indexOf("\nasync function " + name + "(");
     const end = at < 0 ? -1 : src.indexOf("\n}\n", at);
@@ -614,7 +617,8 @@ const PLANTS = [
   ["untrusted", "a request to an untrusted relay address", "main", "return signinDoorAddressOk({ rt: keys.rt, url: keys.url }, SIGNIN_DESK_PACKED) ?", "return true ?"],
 ];
 async function plants(product) {
-  const digests = [MAIN_FILE, CHANNEL_FILE, BLOB_FILE].map(f => sha(fs.readFileSync(f)));
+  const bytesOf = f => (f === MAIN_FILE ? shellText(MAIN_FILE) : fs.readFileSync(f));
+  const digests = [MAIN_FILE, CHANNEL_FILE, BLOB_FILE].map(f => sha(bytesOf(f)));
   let n = 0;
   for (const [id, what, where, from, to] of PLANTS) {
     const line = "plant: " + what + " turns (" + id + ") red, and no product file is written";
@@ -639,7 +643,7 @@ async function plants(product) {
       red = !r.ok;
       detail = r.detail;
     } catch (e) { detail = "threw " + (e && e.stack ? e.stack.split("\n").slice(0, 2).join(" | ") : e); }
-    const same = [MAIN_FILE, CHANNEL_FILE, BLOB_FILE].every((f, i) => sha(fs.readFileSync(f)) === digests[i]);
+    const same = [MAIN_FILE, CHANNEL_FILE, BLOB_FILE].every((f, i) => sha(bytesOf(f)) === digests[i]);
     check(red && same, line + ": " + detail.slice(0, 400));
   }
 }
@@ -656,7 +660,7 @@ async function main() {
     S = require(path.join(ROOT, "relay", "test", "stand-ins.cjs"));
     K = require(path.join(ROOT, "relay", "test", "grant-kit.cjs"));
     W = (await import(pathToFileURL(path.join(ROOT, "relay", "worker.mjs")).href)).routeWith(K.ROOTS, env => env.NOW());
-    const mainSource = fs.readFileSync(MAIN_FILE, "utf8");
+    const mainSource = shellText(MAIN_FILE);
     product = { mainSource, mainText: sliceMain(mainSource), CH: CH0 };
   } catch (e) { check(false, "harness: the modules and the shell's slice load - " + (e && e.message)); return; }
   const t0 = Date.now();

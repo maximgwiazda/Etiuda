@@ -27,6 +27,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import { createSeatLab, createSigninGuard } from "./seat-lab.mjs";
+import { shellText, shellMain, shellRequire, fileOf } from "./shell-code.cjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const MOD = (n, q) => pathToFileURL(path.join(ROOT, "src", "modules", n)).href + "?" + q;
@@ -172,9 +173,11 @@ const desktopWas = process.env.XDG_CURRENT_DESKTOP;
 process.env.XDG_CURRENT_DESKTOP = "GNOME";
 /* What the test reads from main.js, appended to its source; a second boot over the same folders appends it again. */
 const MAIN_TAIL = "\n__test.tryHeldBranches = tryHeldBranches; __test.catalogChanged = catalogChanged; __test.sealsForReal = sealsForReal; __test.closeHeld = closeHeld; __test.closeAnswered = closeAnswered; __test.wireHold = wireHold; __test.closeFromRefusal = closeFromRefusal; __test.createWindow = createWindow; __test.CLOSE_WAIT_MS = CLOSE_WAIT_MS; if (typeof tabsFile === 'function') __test.tabsFile = tabsFile; if (typeof writeSavedTabs === 'function') __test.writeSavedTabs = writeSavedTabs; if (typeof readSavedTabs === 'function') __test.readSavedTabs = readSavedTabs; if (typeof sessionHeld !== 'undefined') __test.sessionHeld = sessionHeld; if (typeof handleUpdateClose === 'function') __test.handleUpdateClose = handleUpdateClose; __test.setQuitting = v => { quitting = !!v; }; __test.windowFile = windowFile; if (typeof setQuitOnClose === 'function') __test.setQuitOnClose = setQuitOnClose; if (typeof trayQuit === 'function') __test.trayQuit = trayQuit; if (typeof ensureTray === 'function') __test.ensureTray = ensureTray; if (typeof onSecondInstance === 'function') __test.onSecondInstance = onSecondInstance; if (typeof launchHidden === 'function') __test.launchHidden = launchHidden; if (typeof syncJumpList === 'function') __test.syncJumpList = syncJumpList; if (typeof syncLoginItemPath === 'function') __test.syncLoginItemPath = syncLoginItemPath; if (typeof catalogFolder === 'function') __test.catalogFolder = catalogFolder; if (typeof offerFile === 'function') __test.offerFile = offerFile; if (typeof recordRecentCatalog === 'function') __test.recordRecentCatalog = recordRecentCatalog; if (typeof rebuildTrayMenu === 'function') __test.rebuildTrayMenu = rebuildTrayMenu; if (typeof dispatchColdStartArgs === 'function') __test.dispatchColdStartArgs = dispatchColdStartArgs; if (typeof trayIcon === 'function') __test.trayIcon = trayIcon; if (typeof deskTray !== 'undefined') __test.resetTray = () => { deskTray = null; };";
+/* The shell's code, main.js and the parts it requires through the same stand-ins (tests/shell-code.cjs). */
+const SHELL_CODE = shellText(ROOT);
 seatLab.withSigninLab(() => new Function("require", "__dirname", "__filename", "module", "exports", "console", "__test",
-  shellSrc("main.js") + MAIN_TAIL)(
-  fakeRequire, path.join(ROOT, "shell"), path.join(ROOT, "shell", "main.js"), { exports: {} }, {}, quiet, mainTest));
+  shellMain(SHELL_CODE) + MAIN_TAIL)(
+  shellRequire(fakeRequire, path.join(ROOT, "shell"), SHELL_CODE, { console: quiet }), path.join(ROOT, "shell"), path.join(ROOT, "shell", "main.js"), { exports: {} }, {}, quiet, mainTest));
 const quitsAtBoot = appQuits;
 if (desktopWas === undefined) delete process.env.XDG_CURRENT_DESKTOP; else process.env.XDG_CURRENT_DESKTOP = desktopWas;
 
@@ -779,7 +782,7 @@ try {
 
   /* ---- the retry, the name of the file, and a key pair that can never open again. The host is back. */
   window.E_HOST = REAL_HOST;
-  const mainText = shellSrc("main.js");
+  const mainText = shellText(ROOT);
   const bodyOf = (text, name) => {
     const at = text.indexOf("function " + name + "(");
     let i = text.indexOf("\x7b", at), depth = 0;
@@ -888,7 +891,7 @@ try {
     };
     const kept = sealPair(), now = sealPair();
     fs.writeFileSync(path.join(ud, "desk.json"), JSON.stringify({ kind: "etiuda-desk", schema: 1, keys: {}, branch: now, branchOld: [kept] }), "utf8");
-    let src = shellSrc("main.js");
+    let src = shellText(ROOT);
     if (mark) {
       const lines = src.split("\n"), at = lines.map((l, i) => (l.includes("/* plant:" + mark + " */") ? i : -1)).filter(i => i >= 0);
       if (at.length !== 1) return { error: "plant:" + mark + " is on " + at.length + " line(s)" };
@@ -905,7 +908,7 @@ try {
     decryptFails = now.sign.priv;
     try {
       new Function("require", "__dirname", "__filename", "module", "exports", "console", "__test",
-        src + "\n__test.branchIdentity = branchIdentity;")(isolatedReq, path.join(ROOT, "shell"), path.join(ROOT, "shell", "main.js"), { exports: {} }, {}, hush, out);
+        shellMain(src) + "\n__test.branchIdentity = branchIdentity;")(shellRequire(isolatedReq, path.join(ROOT, "shell"), src, { console: hush }), path.join(ROOT, "shell"), path.join(ROOT, "shell", "main.js"), { exports: {} }, {}, hush, out);
       const me = out.branchIdentity(true);
       const env = JSON.parse(fs.readFileSync(path.join(ud, "desk.json"), "utf8"));
       const idOf = p => "k-" + crypto.createHash("sha256").update(Buffer.from(p.sign.pub, "hex")).digest("hex").slice(0, 16);
@@ -1514,7 +1517,7 @@ try {
   const back = winFor();
   back.webContents.etiudaLost = { reason: "crashed", back: true };
   const backHeld = H(back);
-  const MAIN_CODE = shellSrc("main.js").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+  const MAIN_CODE = fileOf(shellText(ROOT), "function createWindow(").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
   const inCreate = MAIN_CODE.slice(MAIN_CODE.indexOf("function createWindow("), MAIN_CODE.indexOf("function createWindow(") + 20000);
   /* The hold is driven, not matched. A dead `if (false) wireHold(win, ` still matches the old
      regex and registers nothing; the window this stand-in built has no close that asks. The
@@ -1653,7 +1656,7 @@ try {
 
   let plantDraft = false;
   try {
-    const MAIN_SRC = shellSrc("main.js");
+    const MAIN_SRC = shellText(ROOT);
     plantDraft = MAIN_SRC.indexOf("plant:installer-keeps-draft") >= 0;
   } catch (e) { plantDraft = false; }
   check(plantDraft,
@@ -1764,8 +1767,8 @@ try {
       const desk = process.env.XDG_CURRENT_DESKTOP;
       process.env.XDG_CURRENT_DESKTOP = "GNOME";
       try {
-        new Function("require", "__dirname", "__filename", "module", "exports", "console", "__test", shellSrc("main.js") + MAIN_TAIL)(
-          n => (n === "electron" ? nextElectron : nodeRequire(n)), path.join(ROOT, "shell"), path.join(ROOT, "shell", "main.js"), { exports: {} }, {}, quiet, next);
+        new Function("require", "__dirname", "__filename", "module", "exports", "console", "__test", shellMain(SHELL_CODE) + MAIN_TAIL)(
+          shellRequire(n => (n === "electron" ? nextElectron : nodeRequire(n)), path.join(ROOT, "shell"), SHELL_CODE, { console: quiet }), path.join(ROOT, "shell"), path.join(ROOT, "shell", "main.js"), { exports: {} }, {}, quiet, next);
       } finally { if (desk === undefined) delete process.env.XDG_CURRENT_DESKTOP; else process.env.XDG_CURRENT_DESKTOP = desk; }
       if (typeof next.setQuitOnClose === "function") next.setQuitOnClose(false);
       const e3 = closeEv();
@@ -2138,7 +2141,7 @@ try {
   } else {
     let plantRed = false;
     try {
-      const origSrc = shellSrc("main.js");
+      const origSrc = shellText(ROOT);
       const marker = "/* plant:tray-platform */";
       if (origSrc.includes(marker)) {
         const lines = origSrc.split("\n");
@@ -2153,8 +2156,8 @@ try {
         });
         const isolatedReq = n => (n === "electron" ? isolatedElectron : nodeRequire(n));
         new Function("require", "__dirname", "__filename", "module", "exports", "console", "__test",
-          mutatedSrc + "\nif (typeof ensureTray === 'function') __test.ensureTray = ensureTray; if (typeof trayIcon === 'function') __test.trayIcon = trayIcon;")(
-          isolatedReq, path.join(ROOT, "shell"), path.join(ROOT, "shell", "main.js"), { exports: {} }, {}, quiet, plantTest);
+          shellMain(mutatedSrc) + "\nif (typeof ensureTray === 'function') __test.ensureTray = ensureTray; if (typeof trayIcon === 'function') __test.trayIcon = trayIcon;")(
+          shellRequire(isolatedReq, path.join(ROOT, "shell"), mutatedSrc, { console: quiet }), path.join(ROOT, "shell"), path.join(ROOT, "shell", "main.js"), { exports: {} }, {}, quiet, plantTest);
         Object.defineProperty(process, "platform", { value: "linux", configurable: true });
         try {
           const tray = plantTest.ensureTray();
@@ -3206,7 +3209,7 @@ try {
       finally { fs.rmSync(sc, { recursive: true, force: true }); }
     };
     const runMainPlant = async (mark, fn) => {
-      let src = shellSrc("main.js");
+      let src = shellText(ROOT);
       const lines = src.split("\n"), i = lines.findIndex(l => l.includes("/* plant:" + mark + " */"));
       if (i < 0) return { err: "absent:" + mark };
       lines.splice(i, 1);
@@ -3216,8 +3219,8 @@ try {
         app: Object.assign({}, electron.app, { on: noop, whenReady: () => new Promise(noop) }),
         ipcMain: { on: noop, handle: (ch, h) => { inv[ch] = h; } },
       });
-      new Function("require", "__dirname", "__filename", "module", "exports", "console", "__test", src)(
-        n => (n === "electron" ? isoEl : nodeRequire(n)),
+      new Function("require", "__dirname", "__filename", "module", "exports", "console", "__test", shellMain(src))(
+        shellRequire(n => (n === "electron" ? isoEl : nodeRequire(n)), path.join(ROOT, "shell"), src, { console: quiet }),
         path.join(ROOT, "shell"), path.join(ROOT, "shell", "main.js"), { exports: {} }, {}, quiet, {});
       return fn(inv);
     };
@@ -3357,7 +3360,7 @@ if (asserted + skipped < EXPECTED) {
     });
   check(unanswered('sendSync("a"); sendSync("b");', 'ipcMain.on("a", (e) => {\n  e.returnValue = 1;\n});\nipcMain.on("b", (e) => {\n  go();\n});\n')
     .join() === "b", "1153a the reading finds a handler that never answers, in planted text");
-  const left = unanswered(shellSrc("preload.js"), shellSrc("main.js"));
+  const left = unanswered(shellSrc("preload.js"), shellText(ROOT));
   const channels = (shellSrc("preload.js").match(/sendSync\(\s*"/g) || []).length;
   check(channels >= 11 && left.length === 0,
     "1153b every sync channel of the preload has a handler that answers: " + channels + " send(s), unanswered " + JSON.stringify(left));

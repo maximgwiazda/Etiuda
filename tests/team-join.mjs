@@ -24,6 +24,7 @@ import crypto from "node:crypto";
 import { createRequire } from "node:module";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import { relayizeDesk, carryDesks, relayMirrorOf, relayChannelOf } from "./relay-mirror-desk.mjs";
+import { shellText, shellMain, shellRequire, shellWrite, fileOf } from "./shell-code.cjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
@@ -62,7 +63,7 @@ const retiredSkip = skip;
 const LAB = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-team-join-"));
 const APP = path.join(LAB, "app");
 fs.cpSync(path.join(ROOT, "shell"), path.join(APP, "shell"), { recursive: true });
-const SRC = fs.readFileSync(path.join(APP, "shell", "main.js"), "utf8");
+const SRC = shellText(APP);
 const EXPOSE = ["sealCatalog", "wrapTeamKey", "joinCommit", "joinGenuine", "joinOpening", "joinsSignedBytes", "joinSignedBytes",
   "branchSignedBytes", "deskFileGenuine", "readCatalog", "catalogLeadOk", "catalogChanged", "isCatalogName", "JOINS_NAME",
   "memberProof", "inviteIdOf", "inviteRead", "folderHost", "signedSha", "relayRun", "acceptLink", "askSignedBytes", "rawCatalogFolder",
@@ -125,13 +126,13 @@ function loadDesk(ud, src, opts) {
   };
   process.env.XDG_CURRENT_DESKTOP = "GNOME"; /* so the shell's Linux keyring switch (tests/shell-office.mjs 14) stays out, on any machine */
   const api = new Function("require", "__dirname", "__filename", "module", "exports", "console",
-    (src || SRC) + "\nreturn { " + EXPOSE.join(", ")
-      + ", setDown: d => { folderDown = d; }, setFolder: v => { if (deskKeys === undefined) deskKeys = readDesk(); deskKeys[CATALOG_FOLDER_KEY] = v; teamStamp = ''; try { const p = path.join(ud, 'desk.json'); const doc = JSON.parse(fs.readFileSync(p, 'utf8')); doc.keys = doc.keys || {}; doc.keys[CATALOG_FOLDER_KEY] = v; fs.writeFileSync(p, JSON.stringify(doc), 'utf8'); } catch {} } };")(
-    n => {
+    shellMain((src || SRC) + "\nreturn { " + EXPOSE.join(", ")
+      + ", setDown: d => { folderDown = d; }, setFolder: v => { if (deskKeys === undefined) deskKeys = readDesk(); deskKeys[CATALOG_FOLDER_KEY] = v; teamStamp = ''; try { const p = path.join(ud, 'desk.json'); const doc = JSON.parse(fs.readFileSync(p, 'utf8')); doc.keys = doc.keys || {}; doc.keys[CATALOG_FOLDER_KEY] = v; fs.writeFileSync(p, JSON.stringify(doc), 'utf8'); } catch {} } };"))(
+    shellRequire(n => {
       if (n === "electron") return electron;
       if (opts && opts.relayChannel && n.endsWith(path.join("relay", "channel.cjs"))) return opts.relayChannel;
       return nodeRequire(n);
-    },
+    }, path.join(APP, "shell"), (src || SRC), { console: quiet }),
     path.join(APP, "shell"), path.join(APP, "shell", "main.js"), { exports: {} }, {}, quiet);
   const origSeal = api.sealCatalog;
   if (origSeal) {
@@ -537,7 +538,7 @@ try {
       + ", file " + JSON.stringify(two.file) + ", opens " + JSON.stringify(two.opens));
     if (PLANTS_OFF) retiredSkip("962s5i2 lifting plant:joined-many-none names one of the two catalogs at admission");
     else {
-      const lines = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8").split(/\n/);
+      const lines = shellText(ROOT).split(/\n/);
       const at = lines.findIndex(l => l.indexOf("plant:joined-many-none") >= 0);
       let w = null;
       if (at >= 0) { lines.splice(at, 1); w = await twoAdmitted("s5i-folder-plant", lines.join("\n")); }
@@ -1880,13 +1881,13 @@ try {
       skip("15ed lifting plant:f9-team-pause leaves the waiting line bare while paused");
     } else {
       const mainPath = path.join(ROOT, "shell", "main.js");
-      const before = fs.readFileSync(mainPath);
+      const before = shellText(mainPath);
       const lines = before.toString("utf8").split(/\n/);
       const at = lines.findIndex(l => l.indexOf("plant:f9-team-pause") >= 0);
       let turned = false;
       if (at >= 0) {
         lines[at] = "      if (false) { /* plant:f9-team-pause */";
-        fs.writeFileSync(mainPath, lines.join("\n"));
+        shellWrite(mainPath, lines.join("\n"));
         const Dplanted = await deskWith("door-wait-plant", folder("invite-own-plant"), null, lines.join("\n"));
         const plantBlob = relayBlobOf({ team: TEAM, lead: lampLead, secret: newSecret() });
         const plantYard = path.join(Dplanted.ud, "relay", relayRtOf(plantBlob));
@@ -1896,8 +1897,8 @@ try {
         const st = await Dplanted.join("state");
         turned = !st.join || !st.join.paused;
       }
-      fs.writeFileSync(mainPath, before);
-      const same = fs.readFileSync(mainPath).equals(before);
+      shellWrite(mainPath, before);
+      const same = (shellText(mainPath) === before);
       check(turned && same, "15ed lifting plant:f9-team-pause leaves the waiting line bare while paused (FAIL 15ea pause file ignored): "
         + (turned ? "turned" : "did not turn") + ", sha " + (same ? "restored" : "differs"));
     }
@@ -2105,7 +2106,7 @@ try {
       skip("15cr lifting plant:h35-keeps leaves the card saying the desk still keeps what the invitation gave, or not the leave sentence");
     } else {
       const mainPath = path.join(ROOT, "shell", "main.js");
-      const before = fs.readFileSync(mainPath);
+      const before = shellText(mainPath);
       const lines = before.toString("utf8").split(/\n/);
       const at = lines.findIndex(l => l.indexOf("plant:h35-keeps") >= 0);
       let turned = false, detail = "plant line absent";
@@ -2123,7 +2124,7 @@ try {
         turned = html.en.indexOf(escPage(LEFT_EN)) < 0;
         detail = turned ? "the leave sentence was absent" : "the leave sentence was still said";
       }
-      const same = fs.readFileSync(mainPath).equals(before);
+      const same = (shellText(mainPath) === before);
       if (langWas == null) ST.lsDel("eUiLang"); else ST.lsSet("eUiLang", langWas);
       check(turned && same, "15cr lifting plant:h35-keeps leaves the card saying the desk still keeps what the invitation gave, or not the leave sentence (FAIL 15cq after Leave, the card says this desk no longer keeps what the invitation gave it: not said): "
         + detail + ", sha " + (same ? "restored" : "differs"));
@@ -2177,7 +2178,7 @@ try {
       skip("15cu lifting plant:h35-relay-state leaves the removed sentence unsaid");
     } else {
       const mainPath = path.join(ROOT, "shell", "main.js");
-      const before = fs.readFileSync(mainPath);
+      const before = shellText(mainPath);
       const lines = before.toString("utf8").split(/\n/);
       const at = lines.findIndex(l => l.indexOf("plant:h35-relay-state") >= 0);
       let turned = false, detail = "plant line absent";
@@ -2192,7 +2193,7 @@ try {
         turned = html.en.indexOf(escPage(REMOVED_EN)) < 0;
         detail = turned ? "the removed sentence was absent" : "the removed sentence was still said";
       }
-      const same = fs.readFileSync(mainPath).equals(before);
+      const same = (shellText(mainPath) === before);
       if (langWas == null) ST.lsDel("eUiLang"); else ST.lsSet("eUiLang", langWas);
       check(turned && same, "15cu lifting plant:h35-relay-state leaves the removed sentence unsaid (FAIL 15co a relay invitation the relay refused because the team's lead removed this desk says a new invitation is needed: not said): "
         + detail + ", sha " + (same ? "restored" : "differs"));
@@ -2203,7 +2204,7 @@ try {
       skip("15cv lifting plant:h35-keep undoes a cancel the relay has already accepted, so the withdrawn sentence is absent");
     } else {
       const mainPath = path.join(ROOT, "shell", "main.js");
-      const before = fs.readFileSync(mainPath);
+      const before = shellText(mainPath);
       const lines = before.toString("utf8").split(/\n/);
       const at = lines.findIndex(l => l.indexOf("plant:h35-keep") >= 0);
       let turned = false, detail = "plant line absent";
@@ -2221,7 +2222,7 @@ try {
         turned = html.indexOf(escPage(STAYS_EN)) < 0;
         detail = turned ? "the withdrawn sentence was absent" : "the withdrawn sentence was still said";
       }
-      const same = fs.readFileSync(mainPath).equals(before);
+      const same = (shellText(mainPath) === before);
       if (langWas == null) ST.lsDel("eUiLang"); else ST.lsSet("eUiLang", langWas);
       check(turned && same, "15cv lifting plant:h35-keep undoes a cancel the relay has already accepted, so the withdrawn sentence is absent (FAIL 15cp cancelling a join the relay has already accepted, through the shell, says the request is withdrawn: not said): "
         + detail + ", sha " + (same ? "restored" : "differs"));
@@ -2460,7 +2461,7 @@ try {
       skip("15dg lifting plant:forget-withdraw leaves the request not withdrawn after Leave this team");
     } else {
       const mainPath = path.join(ROOT, "shell", "main.js");
-      const before = fs.readFileSync(mainPath);
+      const before = shellText(mainPath);
       const lines = before.toString("utf8").split(/\n/);
       const at = lines.findIndex(l => l.indexOf("plant:forget-withdraw") >= 0);
       let turned = false, detail = "plant line absent";
@@ -2488,7 +2489,7 @@ try {
         turned = !(penv.teamJoin && penv.teamJoin.invite && penv.teamJoin.invite.relay && penv.teamJoin.invite.relay.withdrawing === true);
         detail = turned ? "request was not withdrawn" : "request was still withdrawn";
       }
-      const same = fs.readFileSync(mainPath).equals(before);
+      const same = (shellText(mainPath) === before);
       check(turned && same, "15dg lifting plant:forget-withdraw leaves the request not withdrawn after Leave this team (FAIL 15dd a desk with a relay request waiting presses Leave this team: request not withdrawn): "
         + detail + ", sha " + (same ? "restored" : "differs"));
     }
@@ -2744,7 +2745,7 @@ try {
       skip("15dn lifting plant:withdraw-arrivals keeps arrivals while withdrawing");
     } else {
       const mainPath = path.join(ROOT, "shell", "main.js");
-      const before = fs.readFileSync(mainPath);
+      const before = shellText(mainPath);
       const lines = before.toString("utf8").split(/\n/);
       const at = lines.findIndex(l => l.indexOf("plant:withdraw-arrivals") >= 0);
       let turned = false, detail = "plant line absent";
@@ -2771,7 +2772,7 @@ try {
         turned = !!(env.teamKeys && env.teamKeys[relayTeam] && env.teamKeys[relayTeam][2]);
         detail = turned ? "team key was kept while withdrawing" : "team key was not kept";
       }
-      const same = fs.readFileSync(mainPath).equals(before);
+      const same = (shellText(mainPath) === before);
       check(turned && same, "15dn lifting plant:withdraw-arrivals keeps arrivals while withdrawing (FAIL 15dm while withdrawing after a forget or a leave, nothing that arrives is kept: arrivals ignored): "
         + detail + ", sha " + (same ? "restored" : "differs"));
     }
@@ -2809,7 +2810,7 @@ try {
   // 15dr: lifting plant:invite-spent-kept ignores mirror state and drops the request without withdrawal
   {
     const mainPath = path.join(ROOT, "shell", "main.js");
-    const before = fs.readFileSync(mainPath);
+    const before = shellText(mainPath);
     const lines = before.toString("utf8").split(/\n/);
     const at = lines.findIndex(l => l.indexOf("plant:invite-spent-kept") >= 0);
     let turned = false, detail = "plant line absent";
@@ -2841,7 +2842,7 @@ try {
       turned = !penv.teamJoin;
       detail = turned ? "teamJoin was absent (not withdrawn)" : "teamJoin was still withdrawn";
     }
-    const same = fs.readFileSync(mainPath).equals(before);
+    const same = (shellText(mainPath) === before);
     check(turned && same, "15dr lifting plant:invite-spent-kept leaves the request not withdrawn when no channel is live (FAIL 15dq spent token in mirror withdraws request): "
       + detail + ", sha " + (same ? "restored" : "differs"));
   }
@@ -3002,7 +3003,7 @@ try {
       skip("15dx lifting plant:refused-cancel-ends leaves a refused relay request in place after Cancel, the relay having taken the withdrawal");
     } else {
       const mainPath = path.join(ROOT, "shell", "main.js");
-      const before = fs.readFileSync(mainPath);
+      const before = shellText(mainPath);
       const lines = before.toString("utf8").split(/\n/);
       const at = lines.findIndex(l => l.indexOf("plant:refused-cancel-ends") >= 0);
       let turned = false, detail = "plant line absent";
@@ -3018,7 +3019,7 @@ try {
         turned = !!(env.teamJoin && env.teamPins && env.teamPins[relayTeam]);
         detail = turned ? "the request and the pin stayed" : "the request ended with the plant line lifted";
       }
-      const same = fs.readFileSync(mainPath).equals(before);
+      const same = (shellText(mainPath) === before);
       check(turned && same, "15dx lifting plant:refused-cancel-ends leaves a refused relay request in place after Cancel, the relay having taken the withdrawal (FAIL 15dw: taken still there): "
         + detail + ", sha " + (same ? "restored" : "differs"));
     }
@@ -3203,7 +3204,7 @@ try {
     + JSON.stringify(twoRelay.loads) + ", one " + JSON.stringify(newest.loads));
   if (PLANTS_OFF) skip("962s5i4 lifting plant:open-many-none opens one of the two catalogs by itself");
   else {
-    const lines = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8").split(/\n/);
+    const lines = shellText(ROOT).split(/\n/);
     const at = lines.findIndex(l => l.indexOf("plant:open-many-none") >= 0);
     let w = null;
     if (at >= 0) { lines.splice(at, 1); w = await wrapScene("s5i-relay-plant", lines.join("\n"), TJ, [["annex.ec", annexA1]]); }
@@ -3220,7 +3221,7 @@ try {
     + JSON.stringify(leadOnly.loads));
   if (PLANTS_OFF) skip("987u lifting plant:sealed-lead-only opens a member's higher rev");
   else {
-    const lines = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8").split(/\n/);
+    const lines = shellText(ROOT).split(/\n/);
     const at = lines.findIndex(l => l.indexOf("plant:sealed-lead-only") >= 0);
     let w = null;
     if (at >= 0) { lines.splice(at, 1); w = await wrapScene("f3-plant-lead-only", lines.join("\n"), TJ, memberRows); }
@@ -3228,7 +3229,7 @@ try {
   }
   if (PLANTS_OFF) skip("987s lifting plant:relay-open-newest names no catalog");
   else {
-    const lines = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8").split(/\n/);
+    const lines = shellText(ROOT).split(/\n/);
     const at = lines.findIndex(l => l.indexOf("plant:relay-open-newest") >= 0);
     let w = null;
     if (at >= 0) { lines.splice(at, 1); w = await wrapScene("f3-plant-newest", lines.join("\n"), TJ, [["a-older.ec", olderA1]]); }
@@ -3239,7 +3240,7 @@ try {
     skip("987g lifting plant:opens-load leaves the named catalog unopened on the empty desk");
     skip("987h lifting plant:wait-not-open says the catalogs are open before they are");
   } else {
-    const shellLines = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8").split(/\n/);
+    const shellLines = shellText(ROOT).split(/\n/);
     const at = shellLines.findIndex(l => l.indexOf("plant:relay-opens") >= 0);
     let w = null;
     if (at >= 0) { shellLines.splice(at, 1); w = await wrapScene("f3-plant-shell", shellLines.join("\n"), TJ); }
@@ -4100,7 +4101,7 @@ try {
 
   /* A pin kept for one team does not make that lead's catalog lead-signed in another team's folder. */
   {
-    const mainSrc = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
+    const mainSrc = fileOf(shellText(ROOT), "function policyLetsInviteGo");
     const pol = mainSrc.slice(mainSrc.indexOf("function policyLetsInviteGo"), mainSrc.indexOf("function memberHeedUnderPolicy"));
     const policyWrites = pol.indexOf('teamPins["policy"]') >= 0 || pol.indexOf("teamPins.policy") >= 0;
     check(!policyWrites, "15by policyLetsInviteGo does not write a policy pin");
@@ -4378,7 +4379,7 @@ try {
       retiredSkip("15eh lifting plant:refuse-forget turns 15ef red");
     } else {
       const mainPath = path.join(ROOT, "shell", "main.js");
-      const before = fs.readFileSync(mainPath);
+      const before = shellText(mainPath);
       const lines = before.toString("utf8").split(/\n/);
       const at = lines.findIndex(l => l.indexOf("plant:refuse-forget") >= 0);
       let turned = false, detail = "plant line absent";
@@ -4394,7 +4395,7 @@ try {
         turned = stillHoldsKey;
         detail = turned ? "planted desk retained key after refusal" : "desk still forgot key";
       }
-      const same = fs.readFileSync(mainPath).equals(before);
+      const same = (shellText(mainPath) === before);
       check(turned && same, "15eh lifting plant:refuse-forget retains key after refusal (FAIL 15ef: key forgotten without forgetWrapped): "
         + detail + ", sha " + (same ? "restored" : "differs"));
     }
@@ -4544,7 +4545,7 @@ try {
       retiredSkip("15en lifting plant:w2-no-identity turns 15ek red");
     } else {
       const mainPath = path.join(ROOT, "shell", "main.js");
-      const before = fs.readFileSync(mainPath);
+      const before = shellText(mainPath);
       const lines = before.toString("utf8").split(/\n/);
       const at = lines.findIndex(l => l.indexOf("plant:w2-no-identity") >= 0);
       let turned = false, detail = "plant line absent";
@@ -4558,7 +4559,7 @@ try {
         turned = !res || res.askRefused !== "no-identity";
         detail = turned ? "planted ask omitted no-identity reason" : "still returned no-identity";
       }
-      const same = fs.readFileSync(mainPath).equals(before);
+      const same = (shellText(mainPath) === before);
       check(turned && same, "15en lifting plant:w2-no-identity turns 15ek red (FAIL 15ek: no-identity reason absent): "
         + detail + ", sha " + (same ? "restored" : "differs"));
     }
@@ -4570,7 +4571,7 @@ try {
       retiredSkip("15eo lifting plant:w2-folder-not-answering turns 15el red");
     } else {
       const mainPath = path.join(ROOT, "shell", "main.js");
-      const before = fs.readFileSync(mainPath);
+      const before = shellText(mainPath);
       const lines = before.toString("utf8").split(/\n/);
       const at = lines.findIndex(l => l.indexOf("plant:w2-folder-not-answering") >= 0);
       let turned = false, detail = "plant line absent";
@@ -4585,7 +4586,7 @@ try {
         turned = !res || res.askRefused !== "folder-not-answering";
         detail = turned ? "planted ask omitted folder-not-answering reason" : "still returned folder-not-answering";
       }
-      const same = fs.readFileSync(mainPath).equals(before);
+      const same = (shellText(mainPath) === before);
       check(turned && same, "15eo lifting plant:w2-folder-not-answering turns 15el red (FAIL 15el: folder-not-answering reason absent): "
         + detail + ", sha " + (same ? "restored" : "differs"));
     }
@@ -4599,7 +4600,7 @@ try {
       skip(ASIDE["15ep"]);
     } else {
       const mainPath = path.join(ROOT, "shell", "main.js");
-      const before = fs.readFileSync(mainPath);
+      const before = shellText(mainPath);
       const lines = before.toString("utf8").split(/\n/);
       const at = lines.findIndex(l => l.indexOf("plant:w2-folder-not-writable") >= 0);
       let turned = false, detail = "plant line absent";
@@ -4618,7 +4619,7 @@ try {
         turned = !res || res.askRefused !== "folder-not-writable";
         detail = turned ? "planted ask omitted folder-not-writable reason" : "still returned folder-not-writable";
       }
-      const same = fs.readFileSync(mainPath).equals(before);
+      const same = (shellText(mainPath) === before);
       check(turned && same, "15ep lifting plant:w2-folder-not-writable turns 15em red (FAIL 15em: folder-not-writable reason absent): "
         + detail + ", sha " + (same ? "restored" : "differs"));
     }
@@ -4646,7 +4647,7 @@ try {
       retiredSkip("15et lifting plant:w2-not-writable-codes turns 15es red");
     } else {
       const mainPath = path.join(ROOT, "shell", "main.js");
-      const before = fs.readFileSync(mainPath);
+      const before = shellText(mainPath);
       const lines = before.toString("utf8").split(/\n/);
       const at = lines.findIndex(l => l.indexOf("plant:w2-not-writable-codes") >= 0);
       let turned = false, detail = "plant line absent";
@@ -4664,7 +4665,7 @@ try {
         turned = !res || res.askRefused !== "folder-not-answering";
         detail = turned ? "planted ask returned " + (res && res.askRefused) : "still returned folder-not-answering";
       }
-      const same = fs.readFileSync(mainPath).equals(before);
+      const same = (shellText(mainPath) === before);
       check(turned && same, "15et lifting plant:w2-not-writable-codes turns 15es red (FAIL 15es: ENOENT write failure not folder-not-answering): "
         + detail + ", sha " + (same ? "restored" : "differs"));
     }
@@ -4721,7 +4722,7 @@ try {
       retiredSkip("15wd lifting plant:relay-mirror-why turns 15w9 red");
     } else {
       const mainPath = path.join(ROOT, "shell", "main.js");
-      const before = fs.readFileSync(mainPath);
+      const before = shellText(mainPath);
       const lines = before.toString("utf8").split(/\n/);
       const at = lines.findIndex(l => l.indexOf("plant:relay-mirror-why") >= 0);
       let turned = false, detail = "plant line absent";
@@ -4732,7 +4733,7 @@ try {
         turned = again.en.indexOf(EN_MIRROR) < 0;
         detail = turned ? "the line was gone" : "the line was still said";
       }
-      const same = fs.readFileSync(mainPath).equals(before);
+      const same = (shellText(mainPath) === before);
       check(turned && same, "15wd lifting plant:relay-mirror-why turns 15w9 red (the card blames a folder): "
         + detail + ", sha " + (same ? "restored" : "differs"));
     }
@@ -4836,7 +4837,7 @@ try {
       retiredSkip("15ev lifting plant:invite-folder-not-writable turns 15eu red");
     } else {
       const mainPath = path.join(ROOT, "shell", "main.js");
-      const before = fs.readFileSync(mainPath);
+      const before = shellText(mainPath);
       const lines = before.toString("utf8").split(/\n/);
       const at = lines.findIndex(l => l.indexOf("plant:invite-folder-not-writable") >= 0);
       let turned = false, detail = "plant line absent";
@@ -4847,7 +4848,7 @@ try {
         turned = again.res && (again.res.refused !== "folder-not-writable" && again.res.askRefused !== "folder-not-writable") && again.en.indexOf(EN_NOWRITE_ROLE) < 0;
         detail = turned ? "the line was gone and refused was silent" : "still returned folder-not-writable";
       }
-      const same = fs.readFileSync(mainPath).equals(before);
+      const same = (shellText(mainPath) === before);
       check(turned && same, "15ev lifting plant:invite-folder-not-writable turns 15eu red (the card blames a folder): "
         + detail + ", sha " + (same ? "restored" : "differs"));
     }

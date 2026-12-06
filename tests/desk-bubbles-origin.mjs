@@ -34,6 +34,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
+import { shellText, fileOf } from "./shell-code.cjs";
 const require = createRequire(import.meta.url);
 const E = require("./engine.js");
 const { seatPage } = require("./seat-page.js");
@@ -498,12 +499,13 @@ async function runShapes(page, theme, bad) {
 }
 
 /* THE QUICK REPLIES WINDOW'S OWN PAGE, as the shell builds it: pickPage's source inlined into pickerDoc, the policy left out. */
-const MAIN_SRC = fs.readFileSync(path.join(E.ROOT, "shell", "main.js"), "utf8");
+const MAIN_SRC = shellText(E.ROOT);
 function pickerDocFile() {
-  const a = MAIN_SRC.indexOf("function pickPage() {"), z = MAIN_SRC.indexOf("\nconst PICK_SCRIPT", a);
-  const d0 = MAIN_SRC.indexOf("function pickerDoc() {"), d1 = MAIN_SRC.indexOf("\n}\n", d0) + 3;
+  const P = fileOf(MAIN_SRC, "function pickPage() {"), D = fileOf(MAIN_SRC, "function pickerDoc() {");
+  const a = P.indexOf("function pickPage() {"), z = P.indexOf("\nconst PICK_SCRIPT", a);
+  const d0 = D.indexOf("function pickerDoc() {"), d1 = D.indexOf("\n}\n", d0) + 3;
   if (a < 0 || z < 0 || d0 < 0) throw new Error("pickPage or pickerDoc not found in shell/main.js");
-  const doc = new Function("policyFor", "PICK_HASH", "PICK_SCRIPT", MAIN_SRC.slice(d0, d1) + "\nreturn pickerDoc();")(() => "", "", "(" + MAIN_SRC.slice(a, z) + ")();");
+  const doc = new Function("policyFor", "PICK_HASH", "PICK_SCRIPT", D.slice(d0, d1) + "\nreturn pickerDoc();")(() => "", "", "(" + P.slice(a, z) + ")();");
   const at = path.join(lab, "quick-replies.html");
   fs.writeFileSync(at, doc);
   return "file:///" + at.replace(/\\/g, "/");

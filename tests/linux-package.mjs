@@ -26,6 +26,7 @@ import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { debTreeProblems, linuxAsk } from '../tools/package-linux.mjs';
 import { FILES, NOTICE_FILE, SOURCE, fetchDictionaries, sourcesOf } from '../tools/dictionaries.mjs';
+import { shellText } from './shell-code.cjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
@@ -146,7 +147,7 @@ try {
     '5a the Linux block copies the output folder\'s .dictionaries into resources/dictionaries and its .embed into resources/embed,'
     + ' the Windows block the caret helper, the Group Policy template and the same embed folder (tests/join-policy.mjs 19i),'
     + ' and nothing above them copies a resource: ' + J(fresh.linux.extraResources) + ' ' + J(fresh.win.extraResources));
-  const shellFiles = (/files: (\[[^\]]*\])/.exec(fs.readFileSync(path.join(ROOT, 'shell', 'main.js'), 'utf8')) || [])[1] || '';
+  const shellFiles = (/files: (\[[^\]]*\])/.exec(shellText(ROOT)) || [])[1] || '';
   check(real.dictionaries === FILES && J(FILES.map(f => f.name)) === J(['en-US-10-1.bdic', 'pl-PL-3-0.bdic', 'README_en_US.txt', 'README_pl_PL.txt', 'COPYING.MPL'])
       && shellFiles === '["en-US-10-1.bdic", "pl-PL-3-0.bdic"]'
       && FILES.every(f => /^[0-9a-f]{64}$/.test(f.sha256)) && real.notice.equals(fs.readFileSync(NOTICE_FILE))

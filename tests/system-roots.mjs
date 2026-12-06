@@ -23,6 +23,7 @@ import https from "node:https";
 import { createRequire } from "node:module";
 import { spawnSync, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { shellText, shellMain, shellRequire } from "./shell-code.cjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SELF = fileURLToPath(import.meta.url);
@@ -67,8 +68,8 @@ async function child() {
   };
   const source = fs.readFileSync(path.join(lab, process.env.SYSTEM_ROOTS_SOURCE), "utf8");
   try {
-    new Function("require", "__dirname", "__filename", "module", "exports", "console", source)(
-      n => (n === "electron" ? electron : n === "node:tls" || n === "tls" ? tlsStand : nodeRequire(n)),
+    new Function("require", "__dirname", "__filename", "module", "exports", "console", shellMain(source))(
+      shellRequire(n => (n === "electron" ? electron : n === "node:tls" || n === "tls" ? tlsStand : nodeRequire(n)), path.join(ROOT, "shell"), source, { console: { log: noop, error: noop, warn: noop, info: noop } }),
       path.join(ROOT, "shell"), path.join(ROOT, "shell", "main.js"), { exports: {} }, {},
       { log: noop, error: noop, warn: noop, info: noop });
     out.loaded = true;
@@ -138,7 +139,7 @@ async function main() {
       "-out", "leaf-" + n + ".pem", "-days", "1", "-extfile", "leaf.ext");
   }
 
-  const shellSrc = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
+  const shellSrc = shellText(ROOT);
   fs.writeFileSync(path.join(lab, "main.js"), shellSrc);
   const marked = shellSrc.split("\n").filter(l => l.indexOf(MARK) >= 0).length;
   fs.writeFileSync(path.join(lab, "main-lifted.js"), shellSrc.split("\n").filter(l => l.indexOf(MARK) < 0).join("\n"));

@@ -15,6 +15,7 @@ import crypto from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { shellText, shellMain, shellRequire, fileOf } from "./shell-code.cjs";
 
 const SELF = fileURLToPath(import.meta.url);
 const ROOT = path.resolve(path.dirname(SELF), "..");
@@ -209,7 +210,7 @@ async function launch(plan) {
   };
 
   process.env.XDG_CURRENT_DESKTOP = "GNOME";
-  const mainSrc = plan.scratchMainSource || fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
+  const mainSrc = plan.scratchMainSource || shellText(ROOT);
 
   /* reg.exe stood in whole: every reg call answered as a key that is not there, so
      no read reaches this machine's registry (it passed them through until the test architect's measurement of 2026-11-15).
@@ -245,14 +246,14 @@ async function launch(plan) {
     return n;
   };
 
-  new Function("require", "__dirname", "__filename", "module", "exports", "console", mainSrc)(
-    n => {
+  new Function("require", "__dirname", "__filename", "module", "exports", "console", shellMain(mainSrc))(
+    shellRequire(n => {
       if (n === "electron") return electron;
       if (n === "node:fs" || n === "fs") return watchedFs;
       if (n === "node:child_process" || n === "child_process") return mockCp;
       if (typeof n === "string" && n.endsWith(path.join("relay", "channel.cjs"))) return mockRelay;
       return nodeRequire(beside(n));
-    },
+    }, SHELL, mainSrc, { console: quiet }),
     SHELL,
     path.join(SHELL, "main.js"),
     { exports: {} },
@@ -544,7 +545,7 @@ async function main() {
 
   /* The plants are lifted in a scratch copy of shell/main.js, never in the file itself. */
   const mainPath = path.join(ROOT, "shell", "main.js");
-  const origMain = fs.readFileSync(mainPath, "utf8");
+  const origMain = shellText(mainPath);
 
   function testPlant(plantTag, mutator, customScenario) {
     const lines = origMain.split(/\n/);
@@ -556,7 +557,7 @@ async function main() {
     const plan = Object.assign({}, sc, { scratchMainSource: scratchSrc });
     const res = runScenario(plan);
     try { fs.rmSync(sc.lab, { recursive: true, force: true }); } catch {}
-    const shaSame = fs.readFileSync(mainPath, "utf8") === origMain;
+    const shaSame = shellText(mainPath) === origMain;
     return { found: true, res, shaSame, plan };
   }
 
@@ -798,7 +799,7 @@ async function main() {
      relay's holds the seat and the door's certificate. Judged at the hand-over rather than on the traffic, so it holds whether or not
      the desk follows the team file to that host at all. */
   const seatWallSays = src => {
-    const sliceFn = name => { const at = src.indexOf("\nfunction " + name + "("), end = src.indexOf("\n}\n", at); return at < 0 || end < 0 ? "" : src.slice(at + 1, end + 2); };
+    const sliceFn = name => { const own = fileOf(src, "\nfunction " + name + "("), at = own.indexOf("\nfunction " + name + "("), end = own.indexOf("\n}\n", at); return at < 0 || end < 0 ? "" : own.slice(at + 1, end + 2); };
     const wall = new Function("const BUILTIN_RELAY_URL = " + JSON.stringify(BUILTIN_RELAY) + ", STAGING_RELAY_URL = " + JSON.stringify(STAGING_RELAY) + ";\n"
       + "const harnessLaunch = () => false;\n" + sliceFn("knownRelayAddress") + "\n" + sliceFn("signinSeatWall") + "\nreturn signinSeatWall;")();
     const cert = { sig: { value: "ab" } }, OTHER = "https://other.test/relay/v1";
@@ -809,7 +810,7 @@ async function main() {
       otherSeat: other.seat !== undefined || other.seatRenew !== undefined || other.onSeat !== undefined, otherDoor: other.invite() !== null,
       withdrawalGoes: !!withdrawal && withdrawal.inv === "i", tokenGoes: !!token && token.token === "t" };
   };
-  const mainNow = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
+  const mainNow = shellText(ROOT);
   const wallOk = w => w.builtinSeat && !w.otherSeat && !w.otherDoor && w.withdrawalGoes && w.tokenGoes;
   let sw = null;
   try { sw = seatWallSays(mainNow); } catch (e) { sw = { threw: String(e && e.message || e) }; }
@@ -821,7 +822,7 @@ async function main() {
     const lines = mainNow.split(/\n/), at = lines.findIndex(l => l.includes("/* " + tag + " */"));
     let turned = false;
     if (at >= 0) { lines.splice(at, 1); try { turned = !wallOk(seatWallSays(lines.join("\n"))); } catch { turned = true; } }
-    const shaSame = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8") === mainNow;
+    const shaSame = shellText(ROOT) === mainNow;
     check(wallOk(sw) && turned && shaSame, id + " lifting " + tag + " turns 945s25 red (" + what + "): turned=" + turned + ", shaSame=" + shaSame);
   }
 
@@ -837,7 +838,7 @@ async function main() {
      names, made at the relay a door may name (STORE_RELAY), never a team file's. It is not walled, for it carries no desk seat and no
      team file's address. A createChannel( that is neither is red. */
   const seatIoSays = src => {
-    const sliceFn = name => { const at = src.indexOf("\nfunction " + name + "("), end = src.indexOf("\n}\n", at); return at < 0 || end < 0 ? "" : src.slice(at + 1, end + 2); };
+    const sliceFn = name => { const own = fileOf(src, "\nfunction " + name + "("), at = own.indexOf("\nfunction " + name + "("), end = own.indexOf("\n}\n", at); return at < 0 || end < 0 ? "" : own.slice(at + 1, end + 2); };
     const CERT = { sig: { value: "ab" } };
     const io = new Function("const BUILTIN_RELAY_URL = " + JSON.stringify(BUILTIN_RELAY) + ", STAGING_RELAY_URL = " + JSON.stringify(STAGING_RELAY) + ";\n"
       + "const harnessLaunch = () => false;\n"
@@ -859,7 +860,7 @@ async function main() {
     const lines = mainNow.split(/\n/), at = lines.findIndex(l => l.includes("/* plant:seat-wall-hand */"));
     let turned = false;
     if (at >= 0) { lines.splice(at, 1); try { turned = !seatIoOk(seatIoSays(lines.join("\n"))); } catch { turned = true; } }
-    const shaSame = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8") === mainNow;
+    const shaSame = shellText(ROOT) === mainNow;
     check(seatIoOk(si) && turned && shaSame, "945s29 lifting plant:seat-wall-hand, the line that walls the options signinRelaySeatIo hands back, turns 945s28 red (the"
       + " other host's channel is handed the seat): turned=" + turned + ", shaSame=" + shaSame);
   }
@@ -887,7 +888,7 @@ async function main() {
       const planted = mainNow.slice(0, at) + "createChannel({" + mainNow.slice(at + "createChannel(signinRelaySeatIo(team, want.url, {".length);
       turned = !wiringOk(channelWiring(planted));
     }
-    const shaSame = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8") === mainNow;
+    const shaSame = shellText(ROOT) === mainNow;
     check(wiringOk(wiring) && turned && shaSame, "945s31 the bare options put back at the team's relay channel's createChannel( turn 945s30 red: turned=" + turned + ", shaSame=" + shaSame);
   }
 
@@ -908,7 +909,7 @@ async function main() {
     r => r.channelCreated && r.channelUrl === STAGING_RELAY, "lifting plant:staging-known turns 945s32 red: an ordinary build follows its team to staging's relay");
   try { fs.rmSync(kps.lab, { recursive: true, force: true }); } catch {}
   const keptSays = src => {
-    const sliceFn = name => { const at = src.indexOf("\nfunction " + name + "("), end = src.indexOf("\n}\n", at); return at < 0 || end < 0 ? "" : src.slice(at + 1, end + 2); };
+    const sliceFn = name => { const own = fileOf(src, "\nfunction " + name + "("), at = own.indexOf("\nfunction " + name + "("), end = own.indexOf("\n}\n", at); return at < 0 || end < 0 ? "" : own.slice(at + 1, end + 2); };
     const lib = (harness, ts) => new Function("const BUILTIN_RELAY_URL = " + JSON.stringify(BUILTIN_RELAY) + ", STAGING_RELAY_URL = " + JSON.stringify(STAGING_RELAY) + ";\n"
       + "const harnessLaunch = () => " + harness + ", testServiceOn = " + ts + ";\n"
       + ["teamChannelOf", "knownRelayAddress", "relayKept"].map(sliceFn).join("\n") + "\nreturn { knownRelayAddress, relayKept };")();
@@ -933,7 +934,7 @@ async function main() {
     const lines = mainNow.split(/\n/), at = lines.findIndex(l => l.includes("/* " + tag + " */"));
     let turned = false;
     if (at >= 0) { lines.splice(at, 1); try { turned = !keptOk(keptSays(lines.join("\n"))); } catch { turned = true; } }
-    const shaSame = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8") === mainNow;
+    const shaSame = shellText(ROOT) === mainNow;
     check(keptOk(kk2) && turned && shaSame, id + " lifting " + tag + " turns 945s34 red (" + what + "): turned=" + turned + ", shaSame=" + shaSame);
   }
 

@@ -22,9 +22,10 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { shellText, fileOf } from "./shell-code.cjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const MAIN = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
+const MAIN = shellText(ROOT);
 const SIGNIN = fs.readFileSync(path.join(ROOT, "src", "modules", "signin.js"), "utf8");
 const SETTINGS = fs.readFileSync(path.join(ROOT, "src", "modules", "settings.js"), "utf8");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
@@ -44,21 +45,22 @@ function once(src, a) {
   if (at < 0 || src.indexOf(a, at + 1) >= 0) throw new Error("not in shell/main.js once: " + a.slice(0, 60));
   return at;
 }
-const lineOf = start => { const at = once(MAIN, "\n" + start) + 1; return MAIN.slice(at, MAIN.indexOf("\n", at)); };
-const fnOf = start => { const at = once(MAIN, "\n" + start) + 1; return MAIN.slice(at, MAIN.indexOf("\n}", at) + 2); };
-const tableOf = () => { const at = once(MAIN, "\nlet SIGNIN_PROVIDERS = Object.freeze({") + 1; return MAIN.slice(at, MAIN.indexOf("\n});", at) + 4); };
+/* A slice is cut from the one file of the shell's code that holds it (tests/shell-code.cjs). */
+const lineOf = start => { const src = fileOf(MAIN, "\n" + start), at = once(src, "\n" + start) + 1; return src.slice(at, src.indexOf("\n", at)); };
+const fnOf = start => { const src = fileOf(MAIN, "\n" + start), at = once(src, "\n" + start) + 1; return src.slice(at, src.indexOf("\n}", at) + 2); };
+const tableOf = () => { const head = "\nlet SIGNIN_PROVIDERS = Object.freeze({", src = fileOf(MAIN, head), at = once(src, head) + 1; return src.slice(at, src.indexOf("\n});", at) + 4); };
 let SHELL = "", sliced = "";
 try {
   SHELL = [lineOf("const POLICY_KEY ="), lineOf("const POLICY_HEAD ="), lineOf("const POLICY_EXPORT_LINE ="), fnOf("function policyValues("),
     lineOf("const MANAGED_TENANT_ID ="), lineOf("const MANAGED_TENANT_DOMAIN ="), lineOf("const MANAGED_CONTACT_MAX ="),
-    MAIN.slice(once(MAIN, "\nconst MANAGED_NAMES =") + 1, MAIN.indexOf("]);", once(MAIN, "\nconst MANAGED_NAMES =")) + 3),
+    (R => R.slice(once(R, "\nconst MANAGED_NAMES =") + 1, R.indexOf("]);", once(R, "\nconst MANAGED_NAMES =")) + 3))(fileOf(MAIN, "\nconst MANAGED_NAMES =")),
     fnOf("function managedPolicyFrom("), tableOf(), lineOf("const SIGNIN_TENANT ="), lineOf("const SIGNIN_CLIENT ="),
     lineOf("const SIGNIN_SKEW_MS ="), lineOf("function signinKnown("), lineOf("const SIGNIN_PERSONAL_TENANT ="), fnOf("function signinPinTable("),
     fnOf("function signinPinOk("), lineOf("let signinPacked ="), fnOf("function signinOffered("), lineOf("const SIGNIN_NONCE_LINE ="),
     fnOf("function signinNonce("), lineOf("function signinB64url("), fnOf("function signinSame("), fnOf("function signinAuthorize("),
     fnOf("function signinPageOk("), fnOf("function signinRefusedWhy("), fnOf("function signinClaims("), fnOf("function signinIssuerOk("),
     fnOf("function signinTokens("), fnOf("function signinLanding("), lineOf("const SIGNIN_LOST ="), fnOf("function signinPolicyRefuses("), fnOf("function signinAccountKept("), fnOf("function signinOtherHeld("),
-    MAIN.slice(once(MAIN, "\nconst MANAGED_WAITING =") + 1, MAIN.indexOf("});", once(MAIN, "\nconst MANAGED_WAITING =")) + 3),
+    (R => R.slice(once(R, "\nconst MANAGED_WAITING =") + 1, R.indexOf("});", once(R, "\nconst MANAGED_WAITING =")) + 3))(fileOf(MAIN, "\nconst MANAGED_WAITING =")),
     lineOf("function buyManaged(")].join("\n");
 } catch (e) { sliced = e.message; }
 const NAMES = ["managedPolicyFrom", "policyValues", "signinPinTable", "signinPinOk", "signinOffered", "signinAuthorize", "signinPageOk",

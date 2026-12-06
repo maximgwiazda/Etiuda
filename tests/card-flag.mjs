@@ -21,6 +21,7 @@ import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { pathToFileURL, fileURLToPath } from "node:url";
+import { shellText, shellMain, shellRequire } from "./shell-code.cjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const nodeRequire = createRequire(import.meta.url);
@@ -115,8 +116,9 @@ function bootShell(name, src) {
     safeStorage, Notification: inert, Tray: inert, nativeImage: inert, clipboard: inert,
   };
   process.env.XDG_CURRENT_DESKTOP = "GNOME";
-  new Function("require", "__dirname", "__filename", "module", "exports", "console", "__test", src)(
-    (n) => (n === "electron" ? electron : nodeRequire(n)), path.join(ROOT, "shell"), path.join(ROOT, "shell", "main.js"),
+  new Function("require", "__dirname", "__filename", "module", "exports", "console", "__test", shellMain(src))(
+    shellRequire((n) => (n === "electron" ? electron : nodeRequire(n)), path.join(ROOT, "shell"), src, { console: quiet }),
+    path.join(ROOT, "shell"), path.join(ROOT, "shell", "main.js"),
     { exports: {} }, {}, quiet, {});
   const frame = { parent: null, url: "file:///C:/lab/engine/etiuda.html" };
   const ev = { sender: { id: 1, once: noop }, senderFrame: frame };
@@ -129,7 +131,7 @@ function bootShell(name, src) {
 }
 
 let shell = null, shellErr = "";
-try { shell = bootShell("desk", fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8")); }
+try { shell = bootShell("desk", shellText(ROOT)); }
 catch (e) { shellErr = e && e.stack ? e.stack : String(e); }
 
 let reachStub = false, writes = 0, sharedAsked = 0;
@@ -349,7 +351,7 @@ async function runPlants() {
   const ansOut = Answered.catalogToV2(Object.assign({}, V2.catalogFromV2(mini), { flags: mini.flags, answered: mini.answered }));
   check(!!(ansOut.answered && ansOut.answered[0] && ansOut.answered[0].o === "kept"), "plant:flag-no-answered the desk file would write answered");
 
-  const mainLines = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8").split(/\n/);
+  const mainLines = shellText(ROOT).split(/\n/);
   const reachAt = mainLines.findIndex((l) => l.indexOf("plant:flag-reach") >= 0);
   mainLines[reachAt] = mainLines[reachAt].replace("branchReach()", "true");
   let planted = null, reachErr = "";

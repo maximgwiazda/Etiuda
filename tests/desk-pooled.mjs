@@ -26,9 +26,10 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { shellText, fileOf } from "./shell-code.cjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const MAIN = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
+const MAIN = shellText(ROOT);
 const SIGNIN = fs.readFileSync(path.join(ROOT, "src", "modules", "signin.js"), "utf8");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const CHECKS = 8, PLANTS = 19;
@@ -47,14 +48,15 @@ function once(src, a) {
   if (at < 0 || src.indexOf(a, at + 1) >= 0) throw new Error("not in shell/main.js once: " + a.slice(0, 60));
   return at;
 }
-const lineOf = start => { const at = once(MAIN, "\n" + start) + 1; return MAIN.slice(at, MAIN.indexOf("\n", at)); };
-const fnOf = start => { const at = once(MAIN, "\n" + start) + 1; return MAIN.slice(at, MAIN.indexOf("\n}", at) + 2); };
-const tableOf = () => { const at = once(MAIN, "\nlet SIGNIN_PROVIDERS = Object.freeze({") + 1; return MAIN.slice(at, MAIN.indexOf("\n});", at) + 4); };
+/* A slice is cut from the one file of the shell's code that holds it (tests/shell-code.cjs). */
+const lineOf = start => { const src = fileOf(MAIN, "\n" + start), at = once(src, "\n" + start) + 1; return src.slice(at, src.indexOf("\n", at)); };
+const fnOf = start => { const src = fileOf(MAIN, "\n" + start), at = once(src, "\n" + start) + 1; return src.slice(at, src.indexOf("\n}", at) + 2); };
+const tableOf = () => { const head = "\nlet SIGNIN_PROVIDERS = Object.freeze({", src = fileOf(MAIN, head), at = once(src, head) + 1; return src.slice(at, src.indexOf("\n});", at) + 4); };
 let TEXT = "", sliced = "";
 try {
   TEXT = [lineOf("const POLICY_KEY ="), lineOf("const POLICY_HEAD ="), lineOf("const POLICY_EXPORT_LINE ="), fnOf("function policyValues("),
     lineOf("const MANAGED_TENANT_ID ="), lineOf("const MANAGED_TENANT_DOMAIN ="), lineOf("const MANAGED_CONTACT_MAX ="),
-    MAIN.slice(once(MAIN, "\nconst MANAGED_NAMES =") + 1, MAIN.indexOf("]);", once(MAIN, "\nconst MANAGED_NAMES =")) + 3),
+    (R => R.slice(once(R, "\nconst MANAGED_NAMES =") + 1, R.indexOf("]);", once(R, "\nconst MANAGED_NAMES =")) + 3))(fileOf(MAIN, "\nconst MANAGED_NAMES =")),
     fnOf("function managedPolicyFrom("), lineOf("function managedStrands("), lineOf("function rawPublic("), fnOf("function branchIdOf("),
     fnOf("function branchIdentity("), tableOf(), lineOf("function signinKnown("),
     lineOf("const SIGNIN_ACCESS_MAX ="), lineOf("const SIGNIN_DESK_LINE ="), lineOf("function signinTokenHash("), fnOf("function signinDeskBytes("),
@@ -87,20 +89,20 @@ function viewShellOf(swap) {
     if (src.split(swap[0]).length !== 2) throw new Error("plant anchor not in shell/main.js once: " + swap[0]);
     src = src.replace(swap[0], swap[1]);
   }
-  const fnIn = start => { const at = once(src, "\n" + start) + 1; return src.slice(at, src.indexOf("\n}", at) + 2); };
+  const fnIn = start => { const f = fileOf(src, "\n" + start), at = once(f, "\n" + start) + 1; return f.slice(at, f.indexOf("\n}", at) + 2); };
   const body = "let deskKeys = {}, deskBranch = null, deskBranchOld = [], deskNewer = null, deskWritten = false, deskStranded = false, deskStrandedFor = \"\";\n"
     + "let signinBusy = null, signinSaid = \"\";\n"
-    + [src.slice(once(src, "\nconst MANAGED_NAMES =") + 1, src.indexOf("]);", once(src, "\nconst MANAGED_NAMES =")) + 3),
-      src.slice(once(src, "\nconst POLICY_KEY =") + 1, src.indexOf("\n", once(src, "\nconst POLICY_KEY =") + 1)),
-      src.slice(once(src, "\nconst POLICY_HEAD =") + 1, src.indexOf("\n", once(src, "\nconst POLICY_HEAD =") + 1)),
-      src.slice(once(src, "\nconst POLICY_EXPORT_LINE =") + 1, src.indexOf("\n", once(src, "\nconst POLICY_EXPORT_LINE =") + 1)),
+    + [(R => R.slice(once(R, "\nconst MANAGED_NAMES =") + 1, R.indexOf("]);", once(R, "\nconst MANAGED_NAMES =")) + 3))(fileOf(src, "\nconst MANAGED_NAMES =")),
+      (R => R.slice(once(R, "\nconst POLICY_KEY =") + 1, R.indexOf("\n", once(R, "\nconst POLICY_KEY =") + 1)))(fileOf(src, "\nconst POLICY_KEY =")),
+      (R => R.slice(once(R, "\nconst POLICY_HEAD =") + 1, R.indexOf("\n", once(R, "\nconst POLICY_HEAD =") + 1)))(fileOf(src, "\nconst POLICY_HEAD =")),
+      (R => R.slice(once(R, "\nconst POLICY_EXPORT_LINE =") + 1, R.indexOf("\n", once(R, "\nconst POLICY_EXPORT_LINE =") + 1)))(fileOf(src, "\nconst POLICY_EXPORT_LINE =")),
       fnIn("function policyValues("),
-      src.slice(once(src, "\nconst MANAGED_TENANT_ID =") + 1, src.indexOf("\n", once(src, "\nconst MANAGED_TENANT_ID =") + 1)),
-      src.slice(once(src, "\nconst MANAGED_TENANT_DOMAIN =") + 1, src.indexOf("\n", once(src, "\nconst MANAGED_TENANT_DOMAIN =") + 1)),
-      src.slice(once(src, "\nconst MANAGED_CONTACT_MAX =") + 1, src.indexOf("\n", once(src, "\nconst MANAGED_CONTACT_MAX =") + 1)),
+      (R => R.slice(once(R, "\nconst MANAGED_TENANT_ID =") + 1, R.indexOf("\n", once(R, "\nconst MANAGED_TENANT_ID =") + 1)))(fileOf(src, "\nconst MANAGED_TENANT_ID =")),
+      (R => R.slice(once(R, "\nconst MANAGED_TENANT_DOMAIN =") + 1, R.indexOf("\n", once(R, "\nconst MANAGED_TENANT_DOMAIN =") + 1)))(fileOf(src, "\nconst MANAGED_TENANT_DOMAIN =")),
+      (R => R.slice(once(R, "\nconst MANAGED_CONTACT_MAX =") + 1, R.indexOf("\n", once(R, "\nconst MANAGED_CONTACT_MAX =") + 1)))(fileOf(src, "\nconst MANAGED_CONTACT_MAX =")),
       fnIn("function managedPolicyFrom("),
-      src.slice(once(src, "\nfunction managedStrands(") + 1, src.indexOf("\n", once(src, "\nfunction managedStrands(") + 1)),
-      src.slice(once(src, "\nfunction rawPublic(") + 1, src.indexOf("\n", once(src, "\nfunction rawPublic(") + 1)),
+      (R => R.slice(once(R, "\nfunction managedStrands(") + 1, R.indexOf("\n", once(R, "\nfunction managedStrands(") + 1)))(fileOf(src, "\nfunction managedStrands(")),
+      (R => R.slice(once(R, "\nfunction rawPublic(") + 1, R.indexOf("\n", once(R, "\nfunction rawPublic(") + 1)))(fileOf(src, "\nfunction rawPublic(")),
       fnIn("function branchIdOf("), fnIn("function branchIdentity("),
       fnIn("function deskKeyStranded("), fnIn("function signinView("), fnIn("function signinViewOf("), fnIn("function signinWorks("),
       fnIn("function signinWorksOf("), fnIn("function signinSaidOf(")].join("\n")

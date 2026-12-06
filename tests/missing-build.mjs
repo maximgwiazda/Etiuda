@@ -13,6 +13,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { shellText } from './shell-code.cjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const nodeRequire = createRequire(import.meta.url);
@@ -53,7 +54,7 @@ function git(cwd, args) {
 }
 
 function sourceCases() {
-  const src = fs.readFileSync(path.join(ROOT, 'shell', 'main.js'), 'utf8');
+  const src = shellText(ROOT);
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   check('the framed line is the one the shell smoke reads',
     src.split('const framed = !!readPin().why;').length - 1 === 1);

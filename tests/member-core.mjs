@@ -14,6 +14,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
+import { shellText, fileOf } from "./shell-code.cjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const EXPECTED = 30; /* 37 less 16s, retired with the check code (P2), less 16n, 17b, 17c, 17h and the two 17i, retired with the folder invitation (P2) */
@@ -27,6 +28,7 @@ function check(ok, line) {
 
 /* The same cut Studio's rulesFrom uses: a function by its braces, a const by the semicolon outside them. */
 function sliceDecl(src, marker) {
+  src = fileOf(src, marker);
   const at = src.indexOf(marker);
   if (at < 0) throw new Error("no " + JSON.stringify(marker) + " in shell/main.js");
   if (src.indexOf(marker, at + 1) >= 0) throw new Error(JSON.stringify(marker) + " is in shell/main.js twice");
@@ -73,7 +75,7 @@ const JOIN_DECLS = ["const SPKI_ED25519 =", "function branchIdOf(", "function ca
   "const SEALED_TEAM_RE =", "const JOIN_PREFIX =", "const JOIN_KIND =", "const JOIN_HEX_RE =", "function joinHash(",
   "function joinCommit(", "function joinSignedBytes(", "function joinGenuine(", "function joinOpening("];
 
-const SRC = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
+const SRC = shellText(ROOT);
 let M = null, J = null;
 try {
   M = load(SRC, MEMBER_DECLS.concat(BUILD_DECLS),
@@ -497,11 +499,9 @@ if (M && J) {
       + ", remote " + remoteAsked);
   }
 
-  const shellPath = path.join(ROOT, "shell", "main.js");
-  const beforeBytes = fs.readFileSync(shellPath);
-  const hashOf = buf => crypto.createHash("sha256").update(buf).digest("hex");
-  const beforeHash = hashOf(beforeBytes);
-  const shellLines = beforeBytes.toString("utf8").split("\n");
+  /* The shell's code, main.js and the parts it requires (tests/shell-code.cjs): the plant follows its mark. */
+  const beforeText = shellText(ROOT);
+  const shellLines = beforeText.split("\n");
   const plantAt = shellLines.findIndex(line => line.indexOf("plant:f4-place") >= 0);
   let turned = false;
   if (plantAt >= 0 && P) {
@@ -516,8 +516,7 @@ if (M && J) {
       turned = !!back && back.path === annaFolder && back.how === "absolute" && back.why === "missing";
     } catch (e) { turned = false; }
   }
-  const afterBytes = fs.readFileSync(shellPath);
-  const sameBytes = hashOf(afterBytes) === beforeHash && afterBytes.equals(beforeBytes);
+  const sameBytes = shellText(ROOT) === beforeText;
   check(plantAt >= 0 && turned && sameBytes,
     "17a lifting plant:f4-place leaves the OneDrive folder on the writer's absolute path (why missing), and the checkout's bytes are unchanged: "
     + "line " + plantAt + ", turned " + turned + ", same " + sameBytes);

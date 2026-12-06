@@ -1852,6 +1852,20 @@ function analyzeTreeWith(root, tracked, d) {
           if (!refer.has(r)) refer.set(r, new Set());
           refer.get(r).add(reader);
         }
+        /* READ-PARTS: a script read as text is run by its reader with the .cjs parts it loads from its own folder
+         * (shell/main.js and its require(path.join(__dirname, "<part>.cjs"))), so those parts are loads of the read. */
+        if (!isJs(path.join(root, r))) continue; /* plant:read-parts */
+        const dirOf = path.dirname(path.resolve(root, r));
+        for (const load of get(path.join(root, r)).loads) {
+          if (path.extname(load) !== ".cjs" || path.dirname(path.resolve(load)) !== dirOf) continue;
+          const lr = relAt(load);
+          if (lr) {
+            files.add(lr);
+            if (!refer.has(lr)) refer.set(lr, new Set());
+            refer.get(lr).add(r);
+          }
+          queue.push(load);
+        }
       }
       for (const d of info.dirs) {
         dirs.add(d);
@@ -1936,11 +1950,14 @@ function covers(gate, file) {
   return false;
 }
 
-/* No subject: the trace decides. A subject drops a file the trace reached that the leg does not judge. */
-function subjectAllows(gateRel, rel) {
-  const list = SUBJECT[gateRel];
+/* No subject: the trace decides. A subject drops a file the trace reached that the leg does not judge. A .cjs part a listed
+   script loads from its own folder (READ-PARTS) is that script's, so the ceiling holds it too. */
+function subjectAllows(gate, rel) {
+  const list = SUBJECT[gate.rel];
   if (!list) return true;
-  return rel === gateRel || list.includes(rel);
+  if (rel === gate.rel || list.includes(rel)) return true;
+  if (path.extname(rel) !== ".cjs") return false;
+  return [...(gate.refer.get(rel) || [])].some(r => list.includes(r) && path.posix.dirname(r) === path.posix.dirname(rel)); /* plant:subject-parts */
 }
 
 /* A CHANGE TO WHAT THE PAGE IS BUILT FROM IS A CHANGE TO THE PAGE. The built outputs are made by tools/build.mjs from its
@@ -1993,9 +2010,9 @@ export function gatesFor(root, files, ready) {
     const chains = [];
     for (const f of files) {
       const rel = path.isAbsolute(f) ? (relOf(root, f) || f) : f.split(path.sep).join("/");
-      if (covers(g, rel) && subjectAllows(g.rel, rel)) { chains.push({ file: rel, chain: chainFor(g, rel) }); continue; }
+      if (covers(g, rel) && subjectAllows(g, rel)) { chains.push({ file: rel, chain: chainFor(g, rel) }); continue; }
       if (!isBuildInput(root, rel)) continue;
-      const out = builtFrom(root).outputs.find(o => covers(g, o) && subjectAllows(g.rel, o)); /* plant:built-chain */
+      const out = builtFrom(root).outputs.find(o => covers(g, o) && subjectAllows(g, o)); /* plant:built-chain */
       if (out) chains.push({ file: rel, chain: [rel].concat(chainFor(g, out) || [out, g.rel]) });
     }
     if (!chains.length) continue;

@@ -13,6 +13,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
+import { shellText, fileOf } from "./shell-code.cjs";
 const require = createRequire(import.meta.url);
 const LAYERS = require("./css-layers.js");
 
@@ -134,6 +135,8 @@ function paxDecls() {
   return extractDecl(pax, "function formatPaxName(") + "\n" + extractDecl(pax, "function paxFirstName(") + "\n";
 }
 function extractDecl(src, marker) {
+  /* In the shell's code (tests/shell-code.cjs) a declaration is cut from the one file holding it. */
+  if (src.indexOf(marker) >= 0) src = fileOf(src, marker);
   const at = src.indexOf(marker);
   if (at < 0) throw new Error("missing " + marker);
   let par = 0, brk = 0, brc = 0, saw = false;
@@ -544,12 +547,13 @@ check("tabs.js", "901t1 a middle click on a conversation's tab closes that conve
 
 check("shell/main.js", "810tf7 the shell forwards Ctrl+Tab and Ctrl+Shift+Tab to the page and leaves every other chord alone",
   () => {
-    const src = read("shell/main.js");
+    const src = shellText(ROOT);
     const route = new Function(extractDecl(src, "function routeTabChord(") + "\nreturn routeTabChord;")();
     const pre = read("shell/preload.js");
     const host = read("src/modules/host.js");
-    const on = src.indexOf('win.webContents.on("before-input-event"');
-    const block = src.slice(on, src.indexOf("theWindow = win", on));
+    const W = fileOf(src, 'win.webContents.on("before-input-event"');
+    const on = W.indexOf('win.webContents.on("before-input-event"');
+    const block = W.slice(on, W.indexOf("theWindow = win", on));
     const cases = [
       route({ type: "keyDown", control: true, alt: false, meta: false, shift: false, key: "Tab", code: "Tab" }),
       route({ type: "keyDown", control: true, alt: false, meta: false, shift: true, key: "Tab", code: "Tab", isAutoRepeat: true }),

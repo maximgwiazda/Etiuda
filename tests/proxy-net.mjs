@@ -36,6 +36,7 @@ import crypto from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
+import { shellText, fileOf } from "./shell-code.cjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SELF = fileURLToPath(import.meta.url);
@@ -493,6 +494,7 @@ async function tlsCase() {
 
 /* The text of one top-level function of shell/main.js, by brace depth from its declaration. */
 function slice(src, name) {
+  src = fileOf(src, t => t.indexOf("\nfunction " + name + "(") >= 0 || t.indexOf("\nasync function " + name + "(") >= 0, "function " + name);
   let at = src.indexOf("\nfunction " + name + "(");
   if (at < 0) at = src.indexOf("\nasync function " + name + "(");
   if (at < 0) return "";
@@ -502,7 +504,8 @@ function slice(src, name) {
 }
 
 async function p7() {
-  const src = fs.readFileSync(MAIN_FILE, "utf8");
+  /* The shell's code (tests/shell-code.cjs); a planted copy is that text already. */
+  const src = process.env.PROXY_MAIN_FILE ? fs.readFileSync(MAIN_FILE, "utf8") : shellText(MAIN_FILE);
   const fetches = (src.split(slice(src, "deskFetch")).join("").match(/\bnet\.fetch\(/g) || []).length;
   const kept = (src.match(/net\.fetch\(request\.url, \{ bypassCustomProtocolHandlers: true \}\)/g) || []).length;
   check(fetches === 1 && kept === 1, "p7a no call goes out by net.fetch outside deskFetch but the page's own protocol handler: " + fetches + " net.fetch call(s)");
@@ -563,7 +566,7 @@ async function p8() {
   const lab = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-proxy-net-"));
   try {
     for (const [file, mark, part, from, to] of PLANTS) {
-      const text = fs.readFileSync(path.join(ROOT, file), "utf8");
+      const text = file === "shell/main.js" ? shellText(ROOT) : fs.readFileSync(path.join(ROOT, file), "utf8");
       const lines = text.split("\n"), marked = lines.filter(l => l.indexOf(mark) >= 0);
       const hit = from ? marked.filter(l => l.split(from).length === 2).length : marked.length;
       const copy = path.join(lab, path.basename(file).replace(/(\.\w+)$/, "-" + mark.slice(6) + "$1"));

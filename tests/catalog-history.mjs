@@ -17,6 +17,7 @@ import path from "node:path";
 import zlib from "node:zlib";
 import { createRequire } from "node:module";
 import { pathToFileURL, fileURLToPath } from "node:url";
+import { shellText, shellMain, shellRequire } from "./shell-code.cjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const nodeRequire = createRequire(import.meta.url);
@@ -64,8 +65,9 @@ function boot(src) {
     screen: inert, shell: inert, systemPreferences: inert, nativeTheme: { themeSource: "system" }, safeStorage: safeStorage,
   };
   process.env.XDG_CURRENT_DESKTOP = "GNOME"; /* so the shell's Linux keyring switch (tests/shell-office.mjs 14) stays out, on any machine */
+  const base = src || shellText(ROOT);
   new Function("require", "__dirname", "__filename", "module", "exports", "console", "__test",
-    (src || fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8"))
+    shellMain(base)
     + "\n__test.catalogChanged = catalogChanged; __test.teamKeys = teamKeys;"
     + " __test.historyKept = typeof historyKept === \"function\" ? historyKept : null;"
     + " __test.relayHere = function() { return relayHere(); };"
@@ -79,7 +81,8 @@ function boot(src) {
     + " };"
     + " __test.setFolder = v => { if (deskKeys === undefined) deskKeys = readDesk(); deskKeys[CATALOG_FOLDER_KEY] = v; };"
     + " __test.keepHist = function(file, text, wrote) { return historyKeep(file, text, !!wrote); };")(
-    n => (n === "electron" ? electron : nodeRequire(n)), path.join(ROOT, "shell"), path.join(ROOT, "shell", "main.js"),
+    shellRequire(n => (n === "electron" ? electron : nodeRequire(n)), path.join(ROOT, "shell"), base, { console: quiet }),
+    path.join(ROOT, "shell"), path.join(ROOT, "shell", "main.js"),
     { exports: {} }, {}, quiet, test);
   const ev = { sender: { id: 1, once: noop }, senderFrame: { parent: null, url: "file:///C:/lab/engine/etiuda.html" } };
   return {
@@ -210,7 +213,7 @@ try {
     /* The plants, lifted in a second run of a copy over the same folders: each write goes through again with the history broken. */
     if (process.env.ETIUDA_PLANTS === "off") { console.log("  SKIP 1i lifting plant:export-keeps-first and plant:branch-keeps-first (ETIUDA_PLANTS=off)"); }
     else {
-      const MAIN = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8").split("\n");
+      const MAIN = shellText(ROOT).split("\n");
       const lift = (tag, line) => { const at = MAIN.map((l, i) => (l.indexOf(tag) >= 0 ? i : -1)).filter(i => i >= 0); if (at.length !== 1) return null; const c = MAIN.slice(); c[at[0]] = line; return c.join("\n"); };
       const liftedSrc = lift("plant:export-keeps-first", "    if (false) {");
       let turned = null;
@@ -344,7 +347,7 @@ try {
     "4d past the cap with only the newest of each file left, the longest unseen of those go too (" + pinCapped + "); THE CONTROL, under the cap, every one stays (" + roomy + ")");
   if (process.env.ETIUDA_PLANTS === "off") console.log("  SKIP 4d lifting plant:history-cap-pinned (ETIUDA_PLANTS=off)");
   else {
-    const MAIN4 = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8").split("\n");
+    const MAIN4 = shellText(ROOT).split("\n");
     const at4 = MAIN4.map((l, i) => (l.indexOf("plant:history-cap-pinned") >= 0 ? i : -1)).filter(i => i >= 0);
     let liftedCap = null;
     if (at4.length === 1) {
@@ -428,7 +431,7 @@ try {
       "2q23 an index row saying a signed copy is free puts nothing back: the stored bytes are judged before they are written: " + JSON.stringify(forged));
     if (process.env.ETIUDA_PLANTS === "off") console.log("  SKIP 2r23 lifting plant:put-back-bytes (ETIUDA_PLANTS=off)");
     else {
-      const MAIN = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8").split("\n");
+      const MAIN = shellText(ROOT).split("\n");
       const lifted = (tag, line) => { const at = MAIN.map((l, i) => (l.indexOf(tag) >= 0 ? i : -1)).filter(i => i >= 0); if (at.length !== 1) return null; const c = MAIN.slice(); c[at[0]] = line; return c.join("\n"); };
       const noBytes = lifted("plant:put-back-bytes", "");
       let turned = null;
