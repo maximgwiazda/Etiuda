@@ -462,9 +462,12 @@ function teamObject(deps) {
       return answer(s, r => Object.assign(r.invite ? { session: r.session, until: r.until, invite: true, lapse: r.lapse } : { session: r.session, until: r.until, lapse: r.lapse },
         r.made ? { made: r.made } : {}, r.door ? { door: r.door } : {}));
     }
-    /* The service's notice: a store-end taken is swept here, before the answer, so the store is gone when the service hears ok. */
+    /* The service's notice: a store-end taken is swept here, before the answer, so the store is gone when the service hears ok; a freed
+       key's sockets go with the sessions the notice ended. */
     if (what === "notice") {
       const n = c.notice(rt, body);
+      if (n.ok && n.what === "freed") closeWhere(a => !!a.key && !c.sessionByHash(a.ses).ok, "no-hello"); /* plant:notice-freed-sockets */
+      if (n.ok && n.what === "freed") closeWhere(a => !a.key && !!a.inv && !c.sessionByHash(a.ses).ok, "no-hello");
       if (n.ok) await sweepIfDue(); /* plant:notice-sweep-now */
       return answer(n, r => ({ ok: true, what: r.what }));
     }

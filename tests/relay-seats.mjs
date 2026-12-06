@@ -15,7 +15,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "relay-seats-plants-"));
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 313; /* a release toward the lead's trial: + 1 (s32u) + 1 plant; an unsent request's brief hold: + 1 (its plant); the team's unsent requests capped: + 2 (s31d and its plant); the door's own licence past the hourly rate: + 2 (s31c and its plant)+ the heirFreedAny plant; + s35e and its plant (a lead not freed moves to its own new key); + s35d and its plant (a release stands in for no heir's proof); + 3 legs (the lead seat's mark at a handover, a desk seat's certificate is no lead's, the heir is another person) + 9 plants; a trial's grant over a running paid end: + 1 (s32t) + 6 plants */
+const EXPECTED = 325; /* the service's freed notice: + 4 legs (s36a to s36d) + 8 plants; a release toward the lead's trial: + 1 (s32u) + 1 plant; an unsent request's brief hold: + 1 (its plant); the team's unsent requests capped: + 2 (s31d and its plant); the door's own licence past the hourly rate: + 2 (s31c and its plant)+ the heirFreedAny plant; + s35e and its plant (a lead not freed moves to its own new key); + s35d and its plant (a release stands in for no heir's proof); + 3 legs (the lead seat's mark at a handover, a desk seat's certificate is no lead's, the heir is another person) + 9 plants; a trial's grant over a running paid end: + 1 (s32t) + 6 plants */
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 /* ETIUDA_PLANT_ONLY, a comma list of plant tags or planted names: only those plants run, every other is skipped, so one plant is proved
    alone without the whole sweep. */
@@ -2526,6 +2526,142 @@ async function main() {
   }
   await leg("s28a", revokedSignerSessionScene, "revoking a seat certificate's delegated signing key refuses open sessions and closes open WebSockets under it at the next request or announce (ordinary and Entra teams), while sessions under unrevoked keys stay open");
 
+  /* ---- THE SERVICE'S FREED NOTICE: the service names keys it freed straight to the team, so the relay refuses them at once, with no
+     grant carried by a lead's Studio. ---- */
+  const freedNoticeOf = (w, keys, issued, o) => {
+    const opts = o || {}, signer = opts.signer || K.DELEGATE;
+    const via = opts.via || K.delegationFor(issued, { fields: Object.assign({ may: opts.may || ["licence", "relay-grant"] }, opts.signer ? { key: { id: signer.id, pub: signer.pub } } : {}) });
+    const n = Object.assign({ kind: "etiuda-service-notice", format: 1, what: "freed", rt: opts.rt || w.rt, keys, issued, via }, opts.fields || {});
+    for (const k of opts.omit || []) delete n[k];
+    n.sig = { alg: "ed25519", keyId: signer.id, value: "" };
+    n.sig.value = signHex(opts.forger || signer, C.noticeBytes(n));
+    return n;
+  };
+  const postFreed = (w, n) => call(w.R, "POST", "/relay/v1/t/" + w.rt + "/notice", { json: { notice: n } });
+  const sealFor = (w, key, name, place) => B.seal({ relayTeamId: w.rt, epoch: 1, teamKey: crypto.randomBytes(32), writer: { keyId: key.keyId, privateKey: key.privateKey },
+    path: name + ".ec", body: name, counter: 1, place, kind: "file" });
+  /* A desk on a directory team: a valid notice ends its session and socket at once and refuses its next hello and publish; a colleague
+     stays; a newer grant naming no one leaves it refused; a certificate issued since the freeing opens it. */
+  async function noticeFreedScene() {
+    const w = await team({ seats: true }), a = w.desks.a;
+    prove(w, "a", DAY); prove(w, "b", DAY);
+    const sa = await sessionAs(w, "a"), sb = await sessionAs(w, "b"), tokA = opened(sa) ? sa.json.session : "";
+    const up = await W.fetch(new Request("https://relay.test/relay/v1/t/" + w.rt + "/socket", { method: "GET", headers: { authorization: "Bearer " + tokA, upgrade: "websocket" } }), w.R.env);
+    const sockId = up.headers.get("x-stand-in-socket");
+    const ws = [...w.R.hubs.values()].map(h => h.open.find(x => x.id === sockId)).find(Boolean) || null;
+    w.R.clock.now = T0 + 5 * MIN;
+    const T = w.R.clock.now, told = await postFreed(w, freedNoticeOf(w, [{ key: a.pub, at: T }], T));
+    const shut = !!ws && !!ws.closed && ws.closed.code === 4401, shutHow = ws ? JSON.stringify(ws.closed) : "none";
+    const listA = await listWith(w, sa), putA = await putBlob(w, tokA, sealFor(w, a, "a", "desk:" + a.place));
+    const helloA = await sessionAs(w, "a"), listB = await listWith(w, sb);
+    w.R.clock.now += MIN;
+    const grant = await renew(w, grantAt(w.lead.pub, w.R.clock.now, { licence: w.licence, live: w.R.clock.now }));
+    const afterGrant = await sessionAs(w, "a");
+    w.R.clock.now += MIN;
+    const listed = await renew(w, grantAt(w.lead.pub, w.R.clock.now, { licence: w.licence, live: w.R.clock.now, freed: [{ key: w.desks.c.pub, at: w.R.clock.now }] }));
+    const afterListed = await sessionAs(w, "a");
+    prove(w, "a", DAY);
+    const back = await sessionAs(w, "a");
+    const ended = r => r.status === 401 && !!r.json && r.json.error === "no-hello";
+    const ok = opened(sa) && opened(sb) && told.status === 200 && ended(listA) && ended(putA) && shut && refused(helloA, "seat-lapsed") && listB.status === 200
+      && grant.status === 200 && refused(afterGrant, "seat-lapsed") && listed.status === 200 && refused(afterListed, "seat-lapsed") && opened(back);
+    return { ok, detail: brief({ told: said(told), listA: said(listA), putA: said(putA), socketAtNotice: shutHow, helloA: said(helloA), colleague: said(listB),
+      grantWithout: said(grant), helloAfterGrant: said(afterGrant), grantListingAnother: said(listed), helloAfterListed: said(afterListed), certSince: said(back) }) };
+  }
+  await leg("s36a", noticeFreedScene, "a valid freed notice ends a directory team's desk session and socket at once and refuses its next hello and publish, a colleague stays; a newer grant naming no one, or naming another key, leaves it refused; a certificate issued since the freeing opens it");
+  /* The lead's key named by a notice: its hello and its four acts are refused on a certificate issued before the freeing, on a directory
+     team and an ordinary one, and taken on one issued since. */
+  async function noticeFreedLeadScene() {
+    const w = await team({ seats: true }), inv = await inviteOn(w), same = (pub, t) => grantAt(pub, t, { licence: w.licence, live: t });
+    await doorOf(w, [w.licence]);
+    const helloBefore = await session(w, w.lead, certFor(w.lead.pub, w.licence, T0, DAY, { lead: true }));
+    w.R.clock.now = T0 + HOUR;
+    const told = await postFreed(w, freedNoticeOf(w, [{ key: w.lead.pub, at: w.R.clock.now }], w.R.clock.now));
+    w.R.clock.now += MIN;
+    const early = certFor(w.lead.pub, w.licence, T0, DAY, { lead: true });
+    const helloEarly = await session(w, w.lead, early), acts = await leadCalls(w, early, { keep: ["a"], drop: inv.inv, grant: same });
+    w.R.clock.now += MIN;
+    const since = certFor(w.lead.pub, w.licence, w.R.clock.now, DAY, { lead: true });
+    const helloSince = await session(w, w.lead, since), back = await leadCalls(w, since, { keep: ["a"], drop: inv.inv, grant: same });
+    const o = await team({}), L = o.licence;
+    o.R.clock.now = T0 + MIN;
+    await renew(o, grantAt(o.lead.pub, o.R.clock.now, undefined, { fields: { licence: L } }));
+    const oBefore = await session(o, o.lead, certFor(o.lead.pub, L, o.R.clock.now, DAY, { lead: true }));
+    o.R.clock.now += MIN;
+    const oTold = await postFreed(o, freedNoticeOf(o, [{ key: o.lead.pub, at: o.R.clock.now }], o.R.clock.now));
+    const oEarly = await session(o, o.lead, certFor(o.lead.pub, L, T0 + MIN, DAY, { lead: true }));
+    o.R.clock.now += MIN;
+    const oSince = await session(o, o.lead, certFor(o.lead.pub, L, o.R.clock.now, DAY, { lead: true }));
+    const ok = opened(helloBefore) && told.status === 200 && refused(helloEarly, "seat-lapsed") && allRefused(acts, "seat-lapsed") && opened(helloSince) && allTaken(back)
+      && opened(oBefore) && oTold.status === 200 && refused(oEarly, "seat-lapsed") && opened(oSince);
+    return { ok, detail: brief({ helloBefore: said(helloBefore), told: said(told), helloEarly: said(helloEarly), acts: callsSaid(acts), helloSince: said(helloSince), certSince: callsSaid(back),
+      ordinary: { before: said(oBefore), told: said(oTold), early: said(oEarly), since: said(oSince) } }) };
+  }
+  await leg("s36b", noticeFreedLeadScene, "a freed notice naming the lead's key refuses its hello and its devices, invites, door and handover on a certificate issued before the freeing, on a directory team and an ordinary one, and takes them on one issued since");
+  /* A notice that must change nothing: forged, stale, for another team, under a delegation that may not grant, from a revoked key, of
+     no shape (keys oldest first, none, a store-end's code in their place), or for a person's store; each refused bad-grant with desk a's
+     session standing; a good notice naming another key is taken and leaves desk a open. */
+  async function noticeFreedRefusedScene() {
+    const w = await team({ seats: true }), a = w.desks.a, now = T0 + 5 * MIN, svc = serviceKey();
+    prove(w, "a", DAY);
+    const sa = await sessionAs(w, "a");
+    w.R.clock.now = now;
+    const named = [{ key: a.pub, at: now }], two = [{ key: a.pub, at: now - MIN }, { key: hex(32), at: now }];
+    w.R.env.REVOKED = revokedText([svc.pub]);
+    const tries = {
+      forged: await postFreed(w, freedNoticeOf(w, named, now, { forger: keyPair(false) })),
+      stale: await postFreed(w, freedNoticeOf(w, [{ key: a.pub, at: now - 10 * MIN }], now - 10 * MIN)),
+      rt: await postFreed(w, freedNoticeOf(w, named, now, { rt: hex(16) })),
+      mayNot: await postFreed(w, freedNoticeOf(w, named, now, { may: ["licence"] })),
+      revoked: await postFreed(w, freedNoticeOf(w, named, now, { signer: svc })),
+      oldestFirst: await postFreed(w, freedNoticeOf(w, two, now)),
+      none: await postFreed(w, freedNoticeOf(w, [], now)),
+      afterIssue: await postFreed(w, freedNoticeOf(w, [{ key: a.pub, at: now + MIN }], now)),
+      code: await postFreed(w, freedNoticeOf(w, undefined, now, { omit: ["keys"], fields: { code: "AAAA-BBBB-CCCC" } })),
+    };
+    const listA = await listWith(w, sa), keptNone = storeOf(w).get("freedNotice") === undefined;
+    const other = await postFreed(w, freedNoticeOf(w, [{ key: w.desks.b.pub, at: now }], now));
+    const helloA = await sessionAs(w, "a");
+    const ok = opened(sa) && Object.values(tries).every(r => refused(r, "bad-grant")) && listA.status === 200 && keptNone && other.status === 200 && opened(helloA);
+    const out = {};
+    for (const [k, r] of Object.entries(tries)) out[k] = said(r);
+    return { ok, detail: brief({ tries: out, listA: said(listA), keptNone, otherKey: said(other), helloA: said(helloA) }) };
+  }
+  await leg("s36c", noticeFreedRefusedScene, "a freed notice forged, stale, for another team, under a delegation that may not grant, from a revoked key, with its keys oldest first, none, one after its issue, or a code in their place is refused bad-grant and changes nothing; a notice naming another key leaves the desk open");
+  /* A repeat and an older notice change nothing: a session opened since the freeing survives the same notice posted again, and a notice
+     naming the key from an earlier instant keeps the later one. On a team whose grants name no licence, nothing clears a name before it
+     lapses at its instant plus the longest certificate span; past that the desk opens. */
+  async function noticeFreedRepeatScene() {
+    const w = await team({}), a = w.desks.a, T1 = T0 + 5 * MIN, T2 = T0 + 20 * MIN;
+    w.R.clock.now = T2;
+    const n2 = freedNoticeOf(w, [{ key: a.pub, at: T2 }], T2), first = await postFreed(w, n2);
+    w.R.clock.now += MIN;
+    const ordinaryRefused = await session(w, a, certFor(a.pub, hex(16), w.R.clock.now, DAY));
+    const older = await postFreed(w, freedNoticeOf(w, [{ key: a.pub, at: T1 }], w.R.clock.now));
+    const stillT2 = ((storeOf(w).get("freedNotice") || {}).freed || []).find(x => x.key === a.pub);
+    const d = await team({ seats: true }), da = d.desks.a;
+    d.R.clock.now = T2;
+    const dn = freedNoticeOf(d, [{ key: da.pub, at: T1 }], T2), dFirst = await postFreed(d, dn);
+    d.R.clock.now += MIN;
+    const dBetween = await session(d, da, certFor(da.pub, d.licence, T1 + MIN, DAY));
+    const dLater = await postFreed(d, freedNoticeOf(d, [{ key: da.pub, at: T1 + 2 * MIN }], d.R.clock.now));
+    const dLaterHello = await session(d, da, certFor(da.pub, d.licence, T1 + MIN, DAY));
+    const dBack = await session(d, da, certFor(da.pub, d.licence, d.R.clock.now, DAY)), dTok = opened(dBack) ? dBack.json.session : "";
+    const dOlder = await postFreed(d, freedNoticeOf(d, [{ key: da.pub, at: T1 }], d.R.clock.now));
+    const dRepeat = await postFreed(d, dn);
+    const dList = await call(d.R, "GET", "/relay/v1/t/" + d.rt + "/since/0", { token: dTok });
+    w.R.clock.now = T2 + 30 * DAY + MIN;
+    const renewed = await renew(w, grantAt(w.lead.pub, w.R.clock.now));
+    const lapsed = await session(w, a, certFor(a.pub, hex(16), w.R.clock.now, DAY));
+    const ok = first.status === 200 && refused(ordinaryRefused, "seat-lapsed") && older.status === 200 && !!stillT2 && stillT2.at === T2
+      && dFirst.status === 200 && opened(dBetween) && dLater.status === 200 && refused(dLaterHello, "seat-lapsed")
+      && opened(dBack) && dOlder.status === 200 && dRepeat.status === 200 && dList.status === 200 && renewed.status === 200 && opened(lapsed);
+    return { ok, detail: brief({ first: said(first), ordinaryRefused: said(ordinaryRefused), older: said(older), keptAt: stillT2 ? stillT2.at - T0 : null,
+      directory: { first: said(dFirst), certAfterFirst: said(dBetween), later: said(dLater), certBetween: said(dLaterHello), back: said(dBack), older: said(dOlder), repeat: said(dRepeat), list: said(dList) },
+      lapsed: said(lapsed) }) };
+  }
+  await leg("s36d", noticeFreedRepeatScene, "freed notices merge by the later instant: an older notice keeps the later one, a certificate issued between the two stays refused, and a session opened since survives an older notice and a repeat; on a team whose grants name no licence a freed key opens again only once its name lapses, past its instant plus the longest certificate span");
+
   /* ---- the plants: each guard lifted in a copy of relay/core.cjs turns its named leg red, and the product file is never written ---- */
   const ADOPTED = ["createCore", "judgeCreate", "grantWhy", "grantOk", "judgeLead", "certWhy"];
   /* A plant line lifted in a copy of relay/core.cjs, or of relay/team.cjs where the core carries no such line (the team's objects then
@@ -2734,6 +2870,14 @@ async function main() {
     ["lead-person-kept", "s35c", heirPersonScene, "the lead's hello keeps no person, so a key of its own person is taken"],
     ["heir-person-kept", "s35c", heirPersonScene, "a handover keeps no heir's person, so the next freed lead hands to its own person"],
     ["lead-release-heir", "s35d", releaseHeirScene, "a handover on the heir's release goes through on the outgoing lead's own certificate alone"],
+    ["notice-freed-read", "s36a", noticeFreedScene, "a notice's freed key is never read at a hello"],
+    ["notice-freed-kept", "s36a", noticeFreedScene, "a freed notice is answered and kept nowhere"],
+    ["notice-freed-sessions", "s36a", noticeFreedScene, "a freed key's session lives on after the notice"],
+    ["notice-freed-sockets", "s36a", noticeFreedScene, "a freed key's socket stays open after the notice"],
+    ["notice-freed-read", "s36b", noticeFreedLeadScene, "a notice's freed lead key keeps its hello and its acts"],
+    ["notice-freed-shape", "s36c", noticeFreedRefusedScene, "a freed notice of no shape is taken"],
+    ["notice-freed-later", "s36d", noticeFreedRepeatScene, "an older freed notice replaces a later instant"],
+    ["notice-freed-lapse", "s36d", noticeFreedRepeatScene, "a notice's freed name never lapses"],
   ];
   for (const [tag, id, scene, what] of PLANTS) {
     const line = "p " + id + (typeof tag === "object" ? " planting " + tag.name + " in a copy" : " lifting plant:" + tag) + " turns " + id + " red (" + what + "), and the product file is never written";
