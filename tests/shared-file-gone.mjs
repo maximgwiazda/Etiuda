@@ -1,7 +1,7 @@
-/* No desk writes into a catalog file on a share, in bare node: shell/main.js under a stubbed electron over a catalog folder,
- * and shell/preload.js over a stub of the bridge. A desk reads the catalog folder, works from its own copy, and holds no lock
- * beside a catalog, no shared read or write for the page, a put-back only over a file it wrote, and no setting to turn any of them on. The page's half (the Settings row) is held in
- * tests/module-calls.mjs, and the desk's own file under a setting left on from an older build in tests/card-flag.mjs (nsfe7).
+/* A put-back writes only over a catalog file this desk wrote, in bare node: shell/main.js under a stubbed electron over a catalog
+ * folder, and shell/preload.js over a stub of the bridge. Over bytes another desk wrote it answers no and leaves the file byte for
+ * byte, with a lock file beside it or none; over bytes this desk wrote it goes in place, with its Undo. The shared catalog file's
+ * absence (its lock, its shared read and write, its setting) is held by tests/folder-removed-sweep.mjs.
  *
  *   node tests/shared-file-gone.mjs      exit code is the number of failed checks, capped at 63
  */
@@ -18,7 +18,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"));
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 12;
+const EXPECTED = 9;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -58,7 +58,7 @@ function boot(src) {
     { exports: {} }, {}, quiet, test);
   const ev = { sender: { id: 1, once: noop }, senderFrame: { parent: null, url: "file:///C:/lab/engine/etiuda.html" } };
   return {
-    test: test, handles: ch => typeof handle[ch] === "function",
+    test: test,
     ask: (ch, ...a) => (handle[ch] ? Promise.resolve(handle[ch](ev, ...a)) : Promise.resolve(undefined)),
   };
 }
@@ -76,14 +76,6 @@ try {
   const older = catalog("shop", 5, "Older one"), current = catalog("shop", 6, "Current one");
   fs.writeFileSync(SHOP, current);
   const A = boot();
-
-  /* nsfe1 and nsfe2: the shell answers no shared read and no shared write, whoever asks and whatever the file. */
-  const read = await A.ask("etiuda:shared-read", "shop.ec", "");
-  const wrote = await A.ask("etiuda:shared-write", "shop.ec", catalog("shop", 7, "Edited"), sha(Buffer.from(current)), false);
-  check(!A.handles("etiuda:shared-read") && !A.handles("etiuda:shared-write") && read === undefined && wrote === undefined
-    && fs.readFileSync(SHOP, "utf8") === current && listing(FOLDER).join() === "shop.ec",
-    "nsfe1 the shell has no shared read and no shared write: neither channel is handled, the catalog's bytes are as they were and nothing sits beside it ("
-    + JSON.stringify({ read: read, wrote: wrote, folder: listing(FOLDER) }) + ")");
 
   /* nsfe2: the page's bridge offers neither verb, so a page that still asked would find nothing to ask. */
   const exposed = {};
@@ -187,16 +179,6 @@ try {
     }
     check(!!red && !!red.put && red.put.ok === true && red.kept === false, "nsfe3q lifting plant:put-back-own turns nsfe3d red: the other's bytes are written over (" + JSON.stringify(red) + ")");
   }
-
-  /* nsfe5: no source of the shell takes a lock beside a catalog, by the name the lock was kept under. */
-  const main = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
-  check(main.indexOf("etiuda-lock") < 0 && main.indexOf('file + ".lock"') < 0 && main.indexOf("sharedLock") < 0,
-    "nsfe5 shell/main.js names no lock kept beside a catalog and takes none");
-
-  /* nsfe6: no channel of the shell writes a catalog into the catalog folder on the page's asking. */
-  const preload = fs.readFileSync(path.join(ROOT, "shell", "preload.js"), "utf8");
-  check(preload.indexOf("etiuda:shared-") < 0 && main.indexOf("etiuda:shared-") < 0 && preload.indexOf("etiuda:history-put") >= 0 && main.indexOf("etiuda:history-put") >= 0,
-    "nsfe6 neither shell file names a shared-read or shared-write channel, and both name the history's put-back");
 } catch (e) {
   failed++;
   console.log("  FAIL the run stopped: " + (e && e.stack || e));
