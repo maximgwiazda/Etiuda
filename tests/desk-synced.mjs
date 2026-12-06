@@ -27,6 +27,7 @@ import path from "node:path";
 import vm from "node:vm";
 import crypto from "node:crypto";
 import { createRequire } from "node:module";
+import { shellText, fileOf } from "./shell-code.cjs";
 const require = createRequire(import.meta.url);
 const E = require("./engine.js");
 const { seatPage } = require("./seat-page.js");
@@ -46,7 +47,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const EXPECTED = 22;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const MAIN = path.join(E.ROOT, "shell", "main.js");
-const sha = f => crypto.createHash("sha256").update(fs.readFileSync(f)).digest("hex");
+/* MAIN is hashed as the shell's code, main.js and the parts it requires (tests/shell-code.cjs). */
+const sha = f => crypto.createHash("sha256").update(f === MAIN ? shellText(MAIN) : fs.readFileSync(f)).digest("hex");
 
 const lab = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-desk-synced-"));
 const PAGE = fs.readFileSync(E.ENGINE_PATH, "utf8");
@@ -357,11 +359,12 @@ async function main() {
   /* ds7: the shell's half, storeSyncApply and the tell, lifted from shell/main.js into a sandbox. */
   const shellTells = (text) => {
     const slice = name => {
-      const at = text.indexOf("function " + name + "(");
+      const own = fileOf(text, "function " + name + "(");
+      const at = own.indexOf("function " + name + "(");
       if (at < 0) throw new Error("no " + name);
-      let i = text.indexOf("{", at), depth = 0;
-      for (; i < text.length; i++) { if (text[i] === "{") depth++; else if (text[i] === "}" && --depth === 0) break; }
-      return text.slice(at, i + 1);
+      let i = own.indexOf("{", at), depth = 0;
+      for (; i < own.length; i++) { if (own[i] === "{") depth++; else if (own[i] === "}" && --depth === 0) break; }
+      return own.slice(at, i + 1);
     };
     const sent = [], patched = [], written = [], answers = [];
     const ctx = { sent, patched, written, answers, theWindow: { isDestroyed: () => false, webContents: { send: (ch, v) => sent.push([ch, v]) } }, JSON,
@@ -379,7 +382,7 @@ async function main() {
   {
     let r = "";
     try {
-      const { sent, patched } = shellTells(fs.readFileSync(MAIN, "utf8"));
+      const { sent, patched } = shellTells(shellText(MAIN));
       const ok = sent.length === 1 && sent[0][0] === "etiuda:desk-synced" && sent[0][1] === JSON.stringify({ eTheme: "dark", "eabc~Pack": "{}" })
         && patched.length === 2;
       if (!ok) r = JSON.stringify({ sent, patched });
@@ -389,7 +392,7 @@ async function main() {
   {
     let r = "";
     try {
-      const { written } = shellTells(fs.readFileSync(MAIN, "utf8"));
+      const { written } = shellTells(shellText(MAIN));
       const w = written[0];
       if (written.length !== 1 || w[0] !== "kept/k-0123456789abcdef-7-removed.txt" || JSON.parse(w[1]).value !== null) r = JSON.stringify(written);
     } catch (e) { r = e.message; }
@@ -400,7 +403,7 @@ async function main() {
   const answeredOk = a => JSON.stringify(a) === JSON.stringify([[], ["k:eUiLang"], ["f:b.ec"]]);
   {
     let r = "";
-    try { const { answers } = shellTells(fs.readFileSync(MAIN, "utf8")); if (!answeredOk(answers)) r = JSON.stringify(answers); } catch (e) { r = e.message; }
+    try { const { answers } = shellTells(shellText(MAIN)); if (!answeredOk(answers)) r = JSON.stringify(answers); } catch (e) { r = e.message; }
     check(!r, "ds9 the shell answers the sync the items it could not put in place: a patch the desk refused, a catalog file not written", r || undefined);
   }
 
@@ -443,7 +446,7 @@ async function main() {
     const line = "p ds7 the tell taken out of a copy of shell/main.js turns ds7 red, and the product file is never written";
     if (PLANTS_OFF) skip(line);
     else {
-      const before = sha(MAIN), text = fs.readFileSync(MAIN, "utf8");
+      const before = sha(MAIN), text = shellText(MAIN);
       const from = "if (win && !win.isDestroyed()) try { win.webContents.send(\"etiuda:desk-synced\", JSON.stringify(keys), n); }";
       let red = false, detail = "the plant's anchor is absent";
       if (text.split(from).length === 2) {
@@ -458,7 +461,7 @@ async function main() {
     const line = "p ds9 a refused patch not answered, in a copy of shell/main.js, turns ds9 red, and the product file is never written";
     if (PLANTS_OFF) skip(line);
     else {
-      const before = sha(MAIN), text = fs.readFileSync(MAIN, "utf8");
+      const before = sha(MAIN), text = shellText(MAIN);
       const from = "else failed.push(...Object.keys(keys).map(k => \"k:\" + k)); } /* plant:apply-desk-failed */";
       let red = false, detail = "the plant's anchor is absent";
       if (text.split(from).length === 2) {

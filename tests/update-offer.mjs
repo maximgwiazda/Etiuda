@@ -24,10 +24,11 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
+import { shellText, fileOf } from "./shell-code.cjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 createRequire(import.meta.url)("./engine.js").ensureOutputs(); /* the outputs are this source's first (tests/engine.js ensureOutputs) */
-const MAIN = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
+const MAIN = shellText(ROOT);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const PLANTS = 20;
 /* The floor: every check below runs, or the file says it did not complete. */
@@ -45,7 +46,9 @@ function check(ok, line) {
 const FROM = "/* A WEB ADDRESS LEAVES ONLY FOR A CLICK ON IT.";
 const HEAD = "/* ---- the version note (board 991)";
 const TAIL = "\n/* THE HARNESS'S OWN WINDOW";
+/* A slice is cut from the one file of the shell's code that holds its head (tests/shell-code.cjs). */
 function section(src) {
+  src = fileOf(src, HEAD);
   const from = src.indexOf(FROM), at = src.indexOf(HEAD), end = src.indexOf(TAIL, at);
   if (from < 0 || at < from || src.indexOf(HEAD, at + 1) >= 0 || src.indexOf(FROM, from + 1) >= 0 || end < 0)
     throw new Error("the link rule and the version note's section are not in shell/main.js once, in that order");
@@ -54,6 +57,7 @@ function section(src) {
 const META_FROM = "let engineVersionRead = null;";
 const META_TAIL = "\n/* AN EDITION FOR A NEWER ENGINE";
 function metaSection(src) {
+  src = fileOf(src, META_FROM);
   const from = src.indexOf(META_FROM), end = src.indexOf(META_TAIL, from);
   if (from < 0 || src.indexOf(META_FROM, from + 1) >= 0 || end < 0)
     throw new Error("engineVersion is not in shell/main.js once before catalogWaitNewer");

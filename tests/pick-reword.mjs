@@ -28,6 +28,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
+import { shellText, fileOf } from "./shell-code.cjs";
 const require = createRequire(import.meta.url);
 const E = require("./engine.js");
 const { seatPage } = require("./seat-page.js");
@@ -51,12 +52,13 @@ const lab = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-pick-reword-"));
 fs.copyFileSync(E.ENGINE_PATH, path.join(lab, "etiuda.html"));
 const SEED_CATALOG = fs.readFileSync(path.join(E.ROOT, "shell", "sample-catalog.ec"), "utf8");
 const deskUrl = "file:///" + path.join(lab, "etiuda.html").replace(/\\/g, "/");
-const MAIN_SRC = fs.readFileSync(path.join(E.ROOT, "shell", "main.js"), "utf8");
-function pickerDocFile(src, name) {
+const MAIN_SRC = shellText(E.ROOT);
+function pickerDocFile(whole, name) {
+  const src = fileOf(whole, "function pickPage() {"), doc0 = fileOf(whole, "function pickerDoc() {");
   const a = src.indexOf("function pickPage() {"), z = src.indexOf("\nconst PICK_SCRIPT", a);
-  const d0 = src.indexOf("function pickerDoc() {"), d1 = src.indexOf("\n}\n", d0) + 3;
+  const d0 = doc0.indexOf("function pickerDoc() {"), d1 = doc0.indexOf("\n}\n", d0) + 3;
   if (a < 0 || z < 0 || d0 < 0) throw new Error("pickPage or pickerDoc not found in shell/main.js");
-  const doc = new Function("policyFor", "PICK_HASH", "PICK_SCRIPT", src.slice(d0, d1) + "\nreturn pickerDoc();")(() => "", "", "(" + src.slice(a, z) + ")();");
+  const doc = new Function("policyFor", "PICK_HASH", "PICK_SCRIPT", doc0.slice(d0, d1) + "\nreturn pickerDoc();")(() => "", "", "(" + src.slice(a, z) + ")();");
   const at = path.join(lab, name || "quick-replies.html");
   fs.writeFileSync(at, doc);
   return "file:///" + at.replace(/\\/g, "/");

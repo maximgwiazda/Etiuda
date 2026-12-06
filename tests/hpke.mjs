@@ -27,6 +27,7 @@ import fs from "node:fs";
 import crypto from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { shellText, fileOf } from "./shell-code.cjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 /* The floor: every leg below runs, or the file says it did not complete. */
@@ -44,6 +45,7 @@ const HPKE_DECLS = ["const HPKE_KEM =", "const HPKE_SUITE =", "const SPKI_X25519
   "function hpkeSeal(", "function hpkeOpen("];
 
 function sliceDecl(src, marker) {
+  src = fileOf(src, marker);
   const at = src.indexOf(marker);
   if (at < 0) throw new Error("no " + JSON.stringify(marker) + " in shell/main.js");
   if (src.indexOf(marker, at + 1) >= 0) throw new Error(JSON.stringify(marker) + " is in shell/main.js twice");
@@ -113,7 +115,7 @@ const rawPublicOf = key => crypto.createPublicKey(key).export({ type: "spki", fo
 const flip = (buf, i) => { const b = Buffer.from(buf); b[i] ^= 1; return b; };
 
 function main() {
-  const SRC = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
+  const SRC = shellText(ROOT);
   let H = null;
   try { H = hpkeFrom(SRC); } catch (e) { check(false, "12a the HPKE declarations slice and evaluate - " + e.message); }
   if (H) check(true, "12a the " + HPKE_DECLS.length + " HPKE declarations slice out of shell/main.js and evaluate with crypto and Buffer alone");

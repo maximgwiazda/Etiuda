@@ -15,6 +15,7 @@ import { fileURLToPath } from "node:url";
 import * as esbuild from "esbuild";
 import { OPTIONS } from "../tools/bundler-probe/build.mjs";
 import puppeteer from "puppeteer-core";
+import { shellText, fileOf } from "./shell-code.cjs";
 
 const require = createRequire(import.meta.url);
 const E = require("./engine.js");
@@ -65,10 +66,12 @@ async function buildLiftedHtml(relMod, tag, outPath) {
 }
 
 /* ---- the shell's half, read from shell/main.js as text and run with stand-ins for what it leans on ---- */
-const mainText = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
+const mainText = shellText(ROOT);
 const preloadText = fs.readFileSync(path.join(ROOT, "shell", "preload.js"), "utf8");
 const fnOf = (src, name) => {
-  const at = src.search(new RegExp("^function " + name + "\\(", "m"));
+  const head = new RegExp("^function " + name + "\\(", "m");
+  src = fileOf(src, t => head.test(t), "function " + name);
+  const at = src.search(head);
   const end = at < 0 ? -1 : src.indexOf("\n}", at);
   return end < 0 ? "" : src.slice(at, end + 2);
 };

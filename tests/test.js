@@ -32,6 +32,7 @@
 "use strict";
 const fs = require("fs"), path = require("path"), crypto = require("crypto");
 const E = require("./engine.js");
+const { shellText, shellFiles, fileOf } = require("./shell-code.cjs");
 const ENGINE_PATH = E.ENGINE_PATH;
 const HAVE_FIXTURES = !!E.fixturesDir();
 /* Resolved lazily: asking for a fixture is what makes engine.js refuse, and sections 1 to 3
@@ -118,6 +119,8 @@ function checkDarkPalettes(src) {
    are known to keep their brackets balanced inside strings and comments, and a violation
    surfaces as a syntax error in the very next step rather than passing silently. */
 function extractDecl(src, marker) {
+  /* In the shell's code (tests/shell-code.cjs) a declaration is cut from the one file holding it. */
+  if (src.indexOf(marker) >= 0) src = fileOf(src, marker);
   const at = src.indexOf(marker);
   if (at < 0) throw new Error("extractDecl: marker not found in engine: " + marker);
   const isFn = /^function\b/.test(marker);
@@ -1795,7 +1798,7 @@ function v2ValidationTests() {
   eq("and the desk reads two labelled alternatives, each with its text",
      [deskParts.map(V.v2PartText), deskParts.map(V.v2AltLabel)], [["One.", "Two."], ["by post", "by phone"]]);
   {
-    const shellSrc = fs.readFileSync(path.join(E.ROOT, "shell", "main.js"), "utf8");
+    const shellSrc = shellText(E.ROOT);
     const markerLine = shellSrc.split("\n").filter(l => l.indexOf("const EC_MARKER =") === 0);
     const ecBlocks = markerLine.length === 1
       ? new Function(markerLine[0] + "\n" + extractDecl(shellSrc, "function ecBlocks(") + "\nreturn ecBlocks;")()
@@ -2988,13 +2991,13 @@ function langSegWiringTests() {
    for a day after the engine stopped, and the failure was silent: the shell printed a card count
    and the engine booted empty. */
 function shellBridgeFns() {
-  const src = fs.readFileSync(path.join(E.ROOT, "shell", "main.js"), "utf8");
+  const src = shellText(E.ROOT);
   const decls = ["function catalogPayload(", "function isV2("]
     .map(m => extractDecl(src, m)).join("\n");
   return new Function(decls + "\nreturn {catalogPayload,isV2};")();
 }
 function isSafeDeskIdFn() {
-  const src = fs.readFileSync(path.join(E.ROOT, "shell", "main.js"), "utf8");
+  const src = shellText(E.ROOT);
   const pathMod = { basename: s => { const t = String(s); const i = Math.max(t.lastIndexOf("/"), t.lastIndexOf("\\")); return i < 0 ? t : t.slice(i + 1); } };
   const decls = ["const DESK_ID_RE =", "const DESK_ID_RESERVED =", "function isSafeDeskId("]
     .map(m => extractDecl(src, m)).join("\n");
@@ -3046,7 +3049,7 @@ function shellBridgeTests() {
    from what the last run saved and the displays there are now. The round trip through a real
    window is driven outside the suite, since a restored window is one on a display. */
 function windowPlaceTests() {
-  const src = fs.readFileSync(path.join(E.ROOT, "shell", "main.js"), "utf8");
+  const src = shellText(E.ROOT);
   const place = new Function(extractDecl(src, "function windowPlace(") + "\nreturn windowPlace;")();
   const SIZE = { width: 1280, height: 880 };
   const main = { x: 0, y: 0, width: 1920, height: 1032 }, left = { x: -1600, y: 100, width: 1600, height: 860 };
@@ -3081,7 +3084,7 @@ function windowPlaceTests() {
    hands the page no folder for a file it ships, and the page says in words where the file came
    from, in the offer and in About alike. */
 function shippedFileTests() {
-  const shell = fs.readFileSync(path.join(E.ROOT, "shell", "main.js"), "utf8");
+  const shell = shellText(E.ROOT);
   const inAsar = "C:\\Users\\someone\\AppData\\Local\\Programs\\Etiuda\\resources\\app.asar\\shell";
   const own = "C:\\Users\\someone\\Documents\\Etiuda";
   let S = null;
@@ -3142,7 +3145,8 @@ function railPlacementTests() {
    holds the first frame until boot has ended, as for a reload the page asks for itself. The guard is
    run here as it stands in the template, on stubs; the frames are the verifier's capture. */
 function recoveryTests() {
-  const shell = fs.readFileSync(path.join(E.ROOT, "shell", "main.js"), "utf8");
+  /* The shell's code but the watch, whose reloads are counted apart (tests/shell-code.cjs). */
+  const shell = shellFiles(shellText(E.ROOT)).filter(([n]) => n !== "page-watch.cjs").map(([, t]) => t).join("\n");
   let watch = "";
   try { watch = fs.readFileSync(path.join(E.ROOT, "shell", "page-watch.cjs"), "utf8"); } catch (e) { watch = ""; }
   const reloads = t => (t.match(/\.reload\(\)/g) || []).length;
@@ -5001,7 +5005,7 @@ function deskWatchOptions(shell, win, s) {
    once it has gone, marked like every reload after a stop. The watch runs as the desk wires it, on a
    window model whose recovery window answers as it loads; the recovery itself is the verifier's. */
 function pageWatchTests() {
-  const shell = fs.readFileSync(path.join(E.ROOT, "shell", "main.js"), "utf8");
+  const shell = shellText(E.ROOT);
   let watchText = "";
   try { watchText = fs.readFileSync(path.join(E.ROOT, "shell", "page-watch.cjs"), "utf8"); } catch (e) { watchText = ""; }
   const recovering = new Set(), log = [], answers = [], wcOn = {}, winOn = {};
@@ -5065,7 +5069,7 @@ function pageWatchTests() {
    shell/page-watch.cjs with what the desk hands it, on a window model over a scratch folder; how it
    looks is Maxim's to see. */
 function recoveryWindowTests() {
-  const shell = fs.readFileSync(path.join(E.ROOT, "shell", "main.js"), "utf8");
+  const shell = shellText(E.ROOT);
   const made = [], tmp = fs.mkdtempSync(path.join(require("os").tmpdir(), "etiuda-recovery-legs-"));
   class FakeWin {
     constructor(o) {
@@ -5221,7 +5225,7 @@ function leavingCopyTests(H) {
 /* THE SHIPPED FILE'S FLAG, end to end in node: the host answer computes it, the preload hands it to
    the page, and About and the offer read it. Each half is run, not read. */
 function shippedFlagTests() {
-  const shell = fs.readFileSync(path.join(E.ROOT, "shell", "main.js"), "utf8");
+  const shell = shellText(E.ROOT);
   const B = String.fromCharCode(92);
   const inAsar = ["C:", "Users", "someone", "AppData", "Local", "Programs", "Etiuda", "resources", "app.asar", "shell"].join(B);
   const own = ["C:", "Users", "someone", "Documents", "Etiuda"].join(B);
@@ -6134,7 +6138,7 @@ function motionJudgeTests() {
     got, ["s", "m", null, null, null, "p"]);
 }
 function requestFns() {
-  const src = fs.readFileSync(path.join(E.ROOT, "shell", "main.js"), "utf8");
+  const src = shellText(E.ROOT);
   const decls = ["const SPAN_DAYS_KEPT =", "function ymdReal(", "function spanShape(", "function spanDocument("]
     .map(m => extractDecl(src, m)).join("\n");
   const said = [];
@@ -6150,7 +6154,7 @@ function requestFns() {
    it is there to refuse. A pin that has drifted from the artefact is a window that will not
    start, and nothing but this says so before Electron is launched. */
 function policyFns() {
-  const src = fs.readFileSync(path.join(E.ROOT, "shell", "main.js"), "utf8");
+  const src = shellText(E.ROOT);
   return new Function(extractDecl(src, "function policyFor(") + "\nreturn {policyFor};")();
 }
 function policyTests() {
@@ -7484,7 +7488,7 @@ function libraryAwaitingTests() {
      off the file, and the row about the catalog in use is counted in the page, off the desk: one
      list, two implementations, and the rule is only kept by measuring them against each other and
      against the linter. Sliced out of shell/main.js the way shellBridgeTests slices the reader. */
-  const shellSrc = fs.readFileSync(path.join(E.ROOT, "shell", "main.js"), "utf8");
+  const shellSrc = shellText(E.ROOT);
   /* The block counter is SUPPLIED, not sliced: what is under test here is the awaiting class, the
      macro count has legs of its own, and EC_MARKER cannot be sliced at all - extractDecl counts
      brackets, and that declaration is a regex whose brackets are escaped rather than paired. */
@@ -8209,7 +8213,7 @@ if (require.main === module) {
     /* Each denial below stands against a fact read from the code, and a fact not found where this reads it refuses
        rather than passes. While the relay exists, both pages also name it, its sealing and the EU. */
     const root = path.join(__dirname, "..");
-    const main = fs.readFileSync(path.join(root, "shell", "main.js"), "utf8");
+    const main = shellText(root);
     const cfg = fs.readFileSync(path.join(root, "electron-builder.js"), "utf8");
     const facts = {
       relay: /const BUILTIN_RELAY_URL = "https:\/\/etiuda\.dev\/relay\/v1"/.test(main),

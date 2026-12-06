@@ -22,9 +22,10 @@ process.on("warning", () => {});
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { shellText, fileOf } from "./shell-code.cjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const MAIN = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
+const MAIN = shellText(ROOT);
 const PRELOAD = fs.readFileSync(path.join(ROOT, "shell", "preload.js"), "utf8");
 const SETTINGS = fs.readFileSync(path.join(ROOT, "src", "modules", "settings.js"), "utf8");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
@@ -45,17 +46,19 @@ function once(src, a) {
   if (at < 0 || src.indexOf(a, at + 1) >= 0) throw new Error("not in shell/main.js once: " + a.slice(0, 60));
   return at;
 }
-const lineOf = start => { const at = once(MAIN, "\n" + start) + 1; return MAIN.slice(at, MAIN.indexOf("\n", at)); };
-const fnOf = start => { const at = once(MAIN, "\n" + start) + 1; return MAIN.slice(at, MAIN.indexOf("\n}", at) + 2); };
+/* A slice is cut from the one file of the shell's code that holds it (tests/shell-code.cjs). */
+const lineOf = start => { const src = fileOf(MAIN, "\n" + start), at = once(src, "\n" + start) + 1; return src.slice(at, src.indexOf("\n", at)); };
+const fnOf = start => { const src = fileOf(MAIN, "\n" + start), at = once(src, "\n" + start) + 1; return src.slice(at, src.indexOf("\n}", at) + 2); };
+const between = (a, b) => { const src = fileOf(MAIN, a); return src.slice(once(src, a), once(src, b)); };
 const ORDER_HEAD = "/* ---- the order page (the desk-only licence)";
 const LINK_HEAD = "/* A WEB ADDRESS LEAVES ONLY FOR A CLICK ON IT.";
 const NOTE_HEAD = "/* ---- the version note (board 991)";
 let TEXT = "", BUY = "", sliced = "";
 try {
-  BUY = MAIN.slice(once(MAIN, ORDER_HEAD), once(MAIN, LINK_HEAD));
+  BUY = between(ORDER_HEAD, LINK_HEAD);
   TEXT = [lineOf("let ORDER_PAGE ="), lineOf("const ORDER_PAGE_SHAPE ="), lineOf("const ORDER_ORIGIN_SHAPE ="), lineOf("const SIGNIN_CLIENT ="), lineOf("const SIGNIN_SECRET_SHAPE ="),
     fnOf("function signinLabAt("), fnOf("function signinLabService("), fnOf("function signinLabRead("), lineOf("let signinLabOn ="),
-    fnOf("function signinLabUse("), BUY, MAIN.slice(once(MAIN, LINK_HEAD), once(MAIN, NOTE_HEAD))].join("\n");
+    fnOf("function signinLabUse("), BUY, between(LINK_HEAD, NOTE_HEAD)].join("\n");
 } catch (e) { sliced = e.message; }
 
 /* One shell: the slices evaluated, the standing plant's [from, to] put in place of the one line holding `from`; `code` the sign-in
