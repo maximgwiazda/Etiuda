@@ -1991,20 +1991,25 @@ function createCore(deps) {
     return (Array.isArray(store.get("doorAt")) ? store.get("doorAt") : []).filter(at => Number.isSafeInteger(at) && now - at < DOOR_RATE_MS);
   }
   /* Whether a new door request would pass the door's caps of held requests: the team's, the person's (its dropped requests inside
-     their window included, so a drop makes no room for that person) and the address's unsent ones. `besides` is a held request's id
-     not counted; `addr` null counts no address. */
+     their window included, so a drop makes no room for that person), the address's unsent ones, and, for a new knock (`besides` null),
+     the team's unsent ones at DOOR_RATE_MAX, which knocks on the team's own licence also meet, so requests the lead is not served hold
+     at most that many of DOOR_LIVE_MAX. `besides` is a held request's id not counted; `addr` null counts no address. */
   function doorFull(now, mark, addr, besides) {
-    let live = 0, own = 0, near = 0;
+    let live = 0, own = 0, near = 0, unsent = 0;
     for (const [k, v] of store.list("inv:")) {
       if (k === "inv:" + besides || !doorLive(v, now)) continue;
       live++;
       if (v.person === mark) own++; /* plant:door-own */
       if (addr && v.addr === addr && v.uploaded !== true) near++; /* plant:door-address-unsent */
+      if (v.uploaded !== true) unsent++;
     }
     for (const [, v] of store.list("dd:")) if (doorDropLive(v, now) && v.person === mark) own++; /* plant:door-drop-person */
     if (live >= DOOR_LIVE_MAX) return no("team-size"); /* plant:door-live */
     if (own >= DOOR_PER_PERSON) return no("team-size"); /* plant:door-person */
     if (near >= DOOR_PER_ADDRESS) return no("team-size"); /* plant:door-address */
+    let unsentFull = false;
+    unsentFull = besides === null && unsent >= DOOR_RATE_MAX; /* plant:door-unsent-cap */
+    if (unsentFull) return no("team-size");
     return null;
   }
   /* The address a door knock came from, as a keyed hash under the team's secret like the person; null where none was named. */

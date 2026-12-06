@@ -15,7 +15,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "relay-seats-plants-"));
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 284; /* the door's own licence past the hourly rate: + 2 (s31c and its plant) */
+const EXPECTED = 286; /* the team's unsent requests capped: + 2 (s31d and its plant); the door's own licence past the hourly rate: + 2 (s31c and its plant) */
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 /* ETIUDA_PLANT_ONLY, a comma list of plant tags or planted names: only those plants run, every other is skipped, so one plant is proved
    alone without the whole sweep. */
@@ -52,6 +52,7 @@ async function call(R, method, p, o) {
   const opts = o || {};
   const headers = {};
   if (opts.token) headers.authorization = "Bearer " + opts.token;
+  if (opts.from) headers["cf-connecting-ip"] = opts.from;
   const init = { method, headers };
   if (opts.json !== undefined && method !== "GET") { init.body = JSON.stringify(opts.json); init.duplex = "half"; }
   const res = await W.fetch(new Request("https://relay.test" + p, init), R.env);
@@ -1006,10 +1007,10 @@ async function main() {
     const body = Object.assign({ challenge: n, key: key.keyId, pub: key.pub, sig: signHex(key, C.helloBytes(w.rt, n, key.keyId)) }, extra || {});
     return Object.assign(await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/session", { json: body }), { challenge: n });
   }
-  async function knockWith(w, key, cert) {
+  async function knockWith(w, key, cert, from) {
     const box = key.box || (key.box = hex(32)), ch = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/hello", { json: {} });
     return call(w.R, "POST", "/relay/v1/t/" + w.rt + "/session", { json: { challenge: ch.json.challenge, door: cert, key: key.keyId, pub: key.pub, box,
-      sig: signHex(key, C.doorHelloBytes(w.rt, ch.json.challenge, key.keyId, box)) } });
+      sig: signHex(key, C.doorHelloBytes(w.rt, ch.json.challenge, key.keyId, box)) }, from });
   }
   const doorOf = (w, refs) => call(w.R, "POST", "/relay/v1/t/" + w.rt + "/door", { json: withLeadSeat(w, { refs, t: w.R.clock.now, sig: signHex(w.lead, C.doorBytes(w.rt, w.R.clock.now, refs)) }) });
   const rowOf = (w, r) => (opened(r) ? storeOf(w).get("ses:" + sha(r.json.session)) : null);
@@ -2144,9 +2145,10 @@ async function main() {
   }
   await leg("s31b", doorKnockLicenceScene, "a knock on a team that holds a licence asks that licence: a desk certified on another licence the door names is refused not-enrolled at a new knock and at a bound key's knock again, no request made, the team's own certificate asks and reopens; a team naming no licence takes either");
   /* A knock on a certificate of the licence the team's current grant names is not counted against the door's hourly rate, on an ordinary
-     team whose grant names its licence and on an Entra team: DOOR_RATE_MAX + 4 such knocks inside one hour are all taken and stamp nothing,
-     one person's DOOR_PER_PERSON + 1st is still refused door-full, and the door's DOOR_LIVE_MAX still refuses the knock past it door-full.
-     A team naming no licence counts the same knocks as strangers': the DOOR_RATE_MAX + 1st in the hour is refused door-full. */
+     team whose grant names its licence and on an Entra team: DOOR_RATE_MAX + 4 such knocks inside one hour, each sending its request up,
+     are all taken and stamp nothing, one person's DOOR_PER_PERSON + 1st is still refused door-full, and the door's DOOR_LIVE_MAX still
+     refuses the knock past it door-full. A team naming no licence counts the same knocks as strangers': the DOOR_RATE_MAX + 1st in the
+     hour is refused door-full. */
   async function doorOwnRateScene() {
     const rows = {}, full = r => !!r && r.status === 429 && !!r.json && r.json.error === "door-full" && r.json.said === B.REASONS["door-full"];
     for (const [kind, o] of [["ordinary", {}], ["entra", { seats: true }], ["none", {}]]) {
@@ -2155,7 +2157,16 @@ async function main() {
       w.R.clock.now = now + 2 * MIN;
       const at = w.R.clock.now;
       await doorOf(w, [A]);
-      const knock = person => { const k = keyPair(true); return knockWith(w, k, certFor(k.pub, A, at, DAY, person ? { person } : undefined)); };
+      /* A knock whose request is sent up at once, as an honest desk's is. */
+      const knock = async person => {
+        const k = keyPair(true), r = await knockWith(w, k, certFor(k.pub, A, at, DAY, person ? { person } : undefined));
+        if (!opened(r)) return r;
+        const place = "k-" + hex(8);
+        const ask = B.seal({ relayTeamId: w.rt, epoch: 1, teamKey: crypto.randomBytes(32), writer: { keyId: k.keyId, privateKey: k.privateKey },
+          path: "desks/" + place + "/join.json", body: JSON.stringify({ ask: 1 }), counter: 1, place: "desk:" + place, kind: "file" });
+        const up = await putBlob(w, r.json.session, ask, { pub: k.pub });
+        return up.status === 200 ? r : { status: 0, json: { error: "sent " + up.status } };
+      };
       const got = [];
       for (let i = 0; i < C.DOOR_RATE_MAX + 4; i++) got.push(await knock());
       const takenInHour = got.filter(opened).length;
@@ -2177,7 +2188,32 @@ async function main() {
     }
     return { ok: Object.values(rows).every(r => r.ok), detail: brief(rows) };
   }
-  await leg("s31c", doorOwnRateScene, "a knock on the licence the team's current grant names is not counted against the door's hourly rate, on an ordinary team naming it and on an Entra team: twenty knocks in the hour are all taken, one person's fourth and the door's sixty-fifth are still refused door-full; a team naming no licence refuses the seventeenth door-full");
+  await leg("s31c", doorOwnRateScene, "a knock on the licence the team's current grant names, its request sent up, is not counted against the door's hourly rate, on an ordinary team naming it and on an Entra team: twenty in the hour are all taken, one person's fourth and the door's sixty-fifth are still refused door-full; a team naming no licence refuses the seventeenth door-full");
+  /* Knocks on the team's own licence that never send hold at most DOOR_RATE_MAX of the door: twenty-two people on the licence, three desk
+     certificates each, knocking from eight /64s at once and sending nothing, have that many taken and the rest refused door-full, so the
+     door's other slots stay for requests sent up; once their window has passed, an honest desk's knock is taken. On an Entra team. */
+  async function doorUnsentFloodScene() {
+    const full = r => !!r && r.status === 429 && !!r.json && r.json.error === "door-full";
+    const w = await team({ seats: true }), A = w.licence;
+    await doorOf(w, [A]);
+    const at = w.R.clock.now, got = [];
+    for (let p = 0; p < 22; p++) {
+      const person = hex(32);
+      for (let i = 0; i < 3; i++) {
+        const k = keyPair(true), n = p * 3 + i;
+        got.push(await knockWith(w, k, certFor(k.pub, A, at, DAY, { person }), "2001:db8:" + (n % 8 + 1).toString(16) + "::" + (n + 1).toString(16)));
+      }
+    }
+    const taken = got.filter(opened).length, refusedFull = got.filter(full).length;
+    const held = storeOf(w).list("inv:").filter(([, v]) => v && v.door === true && v.uploaded !== true).length;
+    const k1 = keyPair(true), inside = await knockWith(w, k1, certFor(k1.pub, A, w.R.clock.now, DAY), "198.51.100.7");
+    w.R.clock.now += C.DOOR_RATE_MS + 1;
+    const k2 = keyPair(true), past = await knockWith(w, k2, certFor(k2.pub, A, w.R.clock.now, DAY), "198.51.100.7");
+    const r = { knocked: got.length, taken, refusedFull, held, inside: said(inside), past: said(past) };
+    r.ok = got.length === 66 && taken === C.DOOR_RATE_MAX && refusedFull === 66 - C.DOOR_RATE_MAX && held === C.DOOR_RATE_MAX && full(inside) && opened(past);
+    return { ok: r.ok, detail: brief(r) };
+  }
+  await leg("s31d", doorUnsentFloodScene, "twenty-two people on the team's own licence, three certificates each, knocking from eight /64s at once and sending nothing, have sixteen taken and the other fifty refused door-full, so at most sixteen of the door's sixty-four are held unseen; a knock inside their hour is refused door-full and one past it is taken");
   await leg("s24i", storeScene, "a person's store: a session opens on its store certificate alone, a seat certificate or none is refused, and a store session, carrying no seat, still reads twenty minutes on");
   /* Revoking a seat certificate's delegated signing key ends sessions and WebSockets already open under it, on ordinary and Entra teams;
      a desk and the lead under keys not revoked stay open and still receive announcements. */
@@ -2368,6 +2404,7 @@ async function main() {
     ["resume-licence", "s31a", doorResumeLicenceScene, "a door request's key resumes on another licence's certificate or a desk-only trial where the team holds a licence"],
     ["door-team-licence", "s31b", doorKnockLicenceScene, "a knock on a licence other than the team's, new or bound, asks and opens"],
     ["door-own-licence", "s31c", doorOwnRateScene, "a knock on the team's own licence is counted against the door's hourly rate"],
+    ["door-unsent-cap", "s31d", doorUnsentFloodScene, "knocks on the team's own licence that never send fill the door"],
     ["invite-freed", "s30a", freedTokenScene, "a freed key's token hello opens an invitation session"],
     ["invite-freed", "s30b", freedResumeScene, "a freed key resumes its invitation"],
     ["freed-invite-sessions", "s30c", freedInviteSessionScene, "a freed key's invitation session lives out its thirty minutes"],
