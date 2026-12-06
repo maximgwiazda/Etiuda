@@ -28,6 +28,8 @@
  *       at 546 px in Polish the same choices still stand under their words
  *   s13p lifting plant:settings-row-top in a scratch copy turns s13 red (skipped under ETIUDA_PLANTS=off)
  *   s14 Keyboard shortcuts form columns as the width allows (2 at 1024 and 1280, 3 at 1600) and Quick replies matches their row width
+ *   s15 with a section open, Escape on the focused Undo toast puts the toast away and the section stays (the section's own
+ *       Escape, taken first on the document, leaves the toast its key)
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -41,7 +43,7 @@ const puppeteer = require("puppeteer-core");
 const PRIO = E.belowNormal();
 console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " + PRIO.priority) + " priority");
 
-const EXPECTED = 15;
+const EXPECTED = 16;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 let fails = 0, checks = 0, skipped = 0;
 const check = (ok, what, detail) => {
@@ -740,6 +742,24 @@ try {
   }
   check(s14.every(r => r.scCols === r.wantCols && r.sameW && r.hkW > 0),
     "s14 Keyboard shortcuts form 1/2/3/4 columns as width allows and Quick replies has the same row width as other shortcuts", s14);
+
+  /* s15. Reset defaults offers its Undo at once; with the focus on the toast's close control, Escape is the toast's. */
+  const up = await boot({ width: 1280, height: 900 }, [["eUiLang", "en"], ["eTheme", "light"]]);
+  await up.evaluate(() => openSettings("reset"));
+  await sleep(80);
+  const s15before = await up.evaluate(() => {
+    const b = document.getElementById("setReset");
+    if (b) b.click();
+    const x = document.getElementById("eUndoX");
+    if (x) x.focus();
+    return { toast: !!document.getElementById("eUndo"), focused: document.activeElement === x, h2: ((document.querySelector("#setBody h2") || {}).textContent || "").trim() };
+  });
+  await up.keyboard.press("Escape");
+  await sleep(120);
+  const s15after = await up.evaluate(() => ({ toast: !!document.getElementById("eUndo"), h2: ((document.querySelector("#setBody h2") || {}).textContent || "").trim() }));
+  await up.close();
+  check(s15before.toast && s15before.focused && s15before.h2 !== "Settings" && !s15after.toast && s15after.h2 === s15before.h2,
+    "s15 with a section open, Escape on the focused Undo toast puts the toast away and the section stays", { before: s15before, after: s15after });
 
 } catch (e) {
   check(false, "run crashed: " + (e && e.message ? e.message : e));

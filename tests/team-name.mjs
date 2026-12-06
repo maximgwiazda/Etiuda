@@ -325,16 +325,26 @@ try {
   const RELAY_ELSEWHERE = { channel: { kind: "relay", rt: relayChannelOf(TEAM).rt, url: "https://relay.example.org/relay/v1" } };
   const away = await deskScene(null, [[1, "Sales desk"], [2, "Sales desk", null, RELAY_ELSEWHERE]]);
   const awayNone = await deskScene(null, [[1, undefined], [2, undefined, null, RELAY_ELSEWHERE]]);
-  const awaySaid = s => s.said.filter(l => /names a relay this Etiuda does not use/.test(l));
-  check(awaySaid(away).some(l => l.indexOf("The team file of Sales desk names") >= 0) && awaySaid(awayNone).some(l => l.indexOf("The team file of Ada's team names") >= 0),
+  const ELSEWHERE_EN = (() => { const l = shellText(ROOT).split("\n").find(x => x.startsWith("        relayElsewhere: \"")); return l ? JSON.parse(l.slice(24, -1)) : ""; })(), ELSEWHERE_TAIL = ELSEWHERE_EN.split("{TEAM}")[1] || "(relayElsewhere unread)";
+  const awaySaid = s => s.said.filter(l => l.indexOf(ELSEWHERE_TAIL) >= 0);
+  check(awaySaid(away).some(l => l.indexOf(ELSEWHERE_EN.split("{TEAM}").join("Sales desk")) >= 0) && awaySaid(awayNone).some(l => l.indexOf(ELSEWHERE_EN.split("{TEAM}").join("Ada's team")) >= 0),
     "tn15 the shell says a relay this desk does not use under the team's name, and under \"{LEAD}'s team\" where it has none: " + JSON.stringify([awaySaid(away)[0], awaySaid(awayNone)[0]]));
 
   /* tn16 and tn17: the row's note for a relay elsewhere, and the join card once the roster leaves the desk off. MOVED: tn16 also held the row's note for a shared folder, "{TEAM} worked through a shared folder, which Etiuda no longer follows", gone with the folder-held team. */
+  /* The relay-elsewhere note is read from the page's own keys and the string table, never copied here. */
+  const TABLE = fs.readFileSync(path.join(ROOT, "src", "modules", "ui-lang.js"), "utf8").split("\n");
+  const inLang = (en, lang) => {
+    if (lang === "en") return en;
+    const k = "  " + JSON.stringify(en) + ":", l = TABLE.find(x => x.startsWith(k));
+    return l ? JSON.parse(l.slice(k.length).replace(/,\s*$/, "")) : "(" + en + " not in the table)";
+  };
+  const ELSE_KEYS = (fs.readFileSync(path.join(ROOT, "src", "modules", "team-join.js"), "utf8").match(/function relayElsewhereWords\(l\)\{[\s\S]*?\bt\("([^"]+)"\)[\s\S]*?\bt\("([^"]+)"\)/) || []).slice(1);
+  const elsewhereNote = (team, lang) => ELSE_KEYS.length === 2 ? inLang(ELSE_KEYS[0], lang).split("{TEAM}").join(team) + " " + inLang(ELSE_KEYS[1], lang) : "(relayElsewhereWords unread)";
   const NOTES = {
-    en: { away: "The team file of Sales desk names a relay", gone: "Sales desk no longer includes this desk",
-      awayNone: "The team file of Ada's team names a relay", goneNone: "Ada's team no longer includes this desk" },
-    pl: { away: "Sales desk wskazuje w swoim pliku przekaźnik", gone: "To stanowisko nie należy już do zespołu Sales desk",
-      awayNone: "Zespół osoby Ada wskazuje w swoim pliku przekaźnik", goneNone: "To stanowisko nie należy już do zespołu osoby Ada" },
+    en: { away: elsewhereNote("Sales desk", "en"), gone: "Sales desk no longer includes this desk",
+      awayNone: elsewhereNote(inLang("{LEAD}'s team", "en").split("{LEAD}").join("Ada"), "en"), goneNone: "Ada's team no longer includes this desk" },
+    pl: { away: elsewhereNote("Sales desk", "pl"), gone: "To stanowisko nie należy już do zespołu Sales desk",
+      awayNone: elsewhereNote(inLang("{LEAD}'s team", "pl").split("{LEAD}").join("Ada"), "pl"), goneNone: "To stanowisko nie należy już do zespołu osoby Ada" },
   };
   async function noteVerdicts(mods) {
     const out = {};
@@ -346,6 +356,7 @@ try {
       const cardNone = words((await pageScene({ lead: "Ada", removed: true }, lang, mods)).join);
       out[lang] = { away: row.indexOf(w.away) >= 0 && rowNone.indexOf(w.awayNone) >= 0,
         gone: card.indexOf(w.gone) >= 0 && cardNone.indexOf(w.goneNone) >= 0 };
+      if (!out[lang].away) out[lang].seen = [w.away, row.trim(), w.awayNone, rowNone.trim()];
     }
     return out;
   }

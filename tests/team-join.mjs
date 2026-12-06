@@ -28,6 +28,9 @@ import { shellText, shellMain, shellRequire, shellWrite, fileOf } from "./shell-
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
+/* A Polish line read from the page's string table (src/modules/ui-lang.js), keyed by its English. */
+const tablePl = en => { const k = "  " + JSON.stringify(en) + ":"; const l = fs.readFileSync(path.join(ROOT, "src", "modules", "ui-lang.js"), "utf8").split("\n").find(x => x.startsWith(k)); return l ? JSON.parse(l.slice(k.length).replace(/,\s*$/, "")) : "(not in the table)"; };
+const NAMES_LATER = "The team and its team leader are shown once the team leader confirms this account's address.";
 const nodeRequire = createRequire(import.meta.url);
 /* Every reg call answers from a stand-in, never from this machine's registry (tests/reg-stand.cjs): until 2026-10-13
    this leg passed only because no machine policy and no proxy were set on the machine that ran it. Before the shell loads. */
@@ -1485,9 +1488,12 @@ try {
         && actsOf(en) === "back,invite*" && en.indexOf('data-join="hide"') < 0;
       await pressIn("back");
       M.joinTook({ leads: [], offer: { link: true, lead: "", team: newTeam(), relay: "relay.test" } });
-      const blank = M.teamJoinEmptyHtml();
-      r.blank = h3(blank) === "Join this team?" && before(blank, "The team leader invites this account.") && before(blank, "What the team leader will see")
-        && before(blank, "The team leader sees every catalog this desk uses, its content included, and this desk's changes to it: personal catalogs as well as team catalogs.");
+      const blank = M.teamJoinEmptyHtml(); lang("pl"); const blankPl = M.teamJoinEmptyHtml(); lang("en");
+      /* No names, as for an address not yet confirmed: the nameless lines, and the one line saying when the names appear. */
+      r.blank = h3(blank) === "Join this team?" && before(blank, "This account is invited.") && before(blank, NAMES_LATER) && before(blank, "What the team leader will see")
+        && before(blank, "The team leader sees every catalog this desk uses, its content included, and this desk's changes to it: personal catalogs as well as team catalogs.")
+        && h3(blankPl) === tablePl("Join this team?") && before(blankPl, tablePl("This account is invited.")) && before(blankPl, tablePl(NAMES_LATER))
+        && before(blankPl, tablePl("What the team leader will see")) && en.indexOf(escJ(NAMES_LATER)) < 0;
       await pressIn("back");
       /* An invitation to the account's address: its row's Join opens the confirm, which joins only at its own Join. */
       const joins = [], cancels = [], team2 = newTeam();
@@ -1596,7 +1602,7 @@ try {
     act: oneTeamT("Confirm"), untitled: oneTeamT("Leave this desk's team and join this one?"),
     unline: oneTeamFill(oneTeamT("A desk belongs to one team at a time. This desk leaves its current team first, then joins {LEAD}'s team."), { "{LEAD}": "Nia Pell" }),
     "on-team": oneTeamT("This desk is on another team, and keeps to one team at a time. The invitation was not used, and nothing changed."),
-    "team-policy": oneTeamT("The organisation's IT sets this desk's team, so this desk stays on it. The invitation was not used, and nothing changed."),
+    "team-policy": oneTeamT("The organisation's IT department sets this desk's team. The invitation was not used."),
     leaving: oneTeamT("This desk's request to its current team is still being taken back at the relay. Once it is, open this invitation again."),
     asking: oneTeamFill(oneTeamT("This desk has a request open to join {LEAD}'s team. Cancel it in Settings, then open this invitation again."), { "{LEAD}": "Ada Quay" }),
   });
@@ -1774,7 +1780,7 @@ try {
   const paint = view => { if (tookFn) tookFn(view); return TJ.teamJoinEmptyHtml(); };
   const blank = paint({ join: { file: "a.ec", state: "waiting", asked: 1, name: "Nia", invite: { lead: "" } }, leads: [] });
   const namedLead = blank.indexOf("the team leader") >= 0 && blank.indexOf("Joining &#39;s") < 0 && blank.indexOf("e-join-code") < 0
-    && blank.indexOf("asked at") >= 0 && blank.indexOf("Nia") >= 0;
+    && blank.indexOf("asked at") >= 0 && blank.indexOf("Nia") >= 0 && blank.indexOf("Joining the team<") >= 0 && blank.indexOf("Joining the team leader") < 0;
   /* A request with no invitation, and a view still naming the retired code state with digits in it, wait under the same plain line and draw no code. */
   const PLAIN_EN = "Waiting for the team leader to accept this desk.";
   const requestWait = paint({ join: { file: "a.ec", state: "waiting", asked: 1, name: "Nia" }, leads: [] });
@@ -1784,7 +1790,9 @@ try {
     && h.indexOf("Read this code") < 0);
   ST.lsSet("eUiLang", "pl");
   const plHtml = paint({ join: { file: "a.ec", state: "waiting", asked: 1, name: "Nia", invite: { lead: "Lamp lead" } }, leads: [] });
-  const plInvite = plHtml.indexOf("Dołączanie do zespołu osoby Lamp lead") >= 0
+  const plBlank = paint({ join: { file: "a.ec", state: "waiting", asked: 1, name: "Nia", invite: { lead: "" } }, leads: [] });
+  const plInvite = plHtml.indexOf("Dołączanie do zespołu osoby Lamp lead") >= 0 && plBlank.indexOf(tablePl("Joining the team") + "<") >= 0
+    && plBlank.indexOf("osoby") < 0
     && plHtml.indexOf("Oczekiwanie na przyjęcie stanowiska przez lidera zespołu.") >= 0
     && plHtml.indexOf("e-join-code") < 0;
   if (langWas == null) ST.lsDel("eUiLang"); else ST.lsSet("eUiLang", langWas);
@@ -4868,7 +4876,8 @@ try {
     if (!document.body) document.body = { classList: { contains: () => false, toggle: noop, add: noop, remove: noop }, appendChild: el => el };
     let bad = "", good = "";
     try { bad = await settingsAt(Dbad, "en"); good = await settingsAt(Dgood, "en"); } finally { document.body = bodyR8; }
-    const LEAD_WORDS = "The team leader's key set in Group Policy is not written as 64 lowercase hexadecimal characters, so this desk does not trust it.";
+    const LEAD_WORDS = (() => { const t = shellText(ROOT), at = t.indexOf("const POLICY_WORDS = {"), b = t.slice(at, t.indexOf("\n};", at));
+      return JSON.parse(b.split("\n").filter(l => l.startsWith("    lead: \""))[0].slice(10, -1)); })(); /* the shell's English, read from POLICY_WORDS */
     const BESIDE_WORDS = "The other value set beside it is not used either: the two are taken together or not at all.";
     const row = (bad.match(/<div class="set-row" data-row="teampolicy">[\s\S]*?<\/div><\/div>/) || [""])[0];
     const f = { row: row.indexOf("<small>" + escPage(LEAD_WORDS) + "</small>") >= 0 && row.indexOf(escPage(BESIDE_WORDS)) < 0,

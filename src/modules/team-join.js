@@ -365,7 +365,7 @@ function syncRelayRemoved(){
 /* The team's file names a relay this build does not use: the copywriter's two sentences, {TEAM} as the row names the team. */
 function relayElsewhereWords(l){
   const team=teamTitle(l); /* plant:elsewhere-words-name */
-  return {lead:t("The team file of {TEAM} names a relay this Etiuda does not use, so this desk does not follow it: it keeps its team, its catalog and its connection as they were, and sends nothing there.").split("{TEAM}").join(team), body:t("A new invitation from the team leader is needed.")};
+  return {lead:t("{TEAM} uses a service this Etiuda does not support, so this desk no longer receives its updates.").split("{TEAM}").join(team), body:t("Ask the team leader for a new invitation.")};
 }
 /* The team's row in Settings says both, for as long as the file names that relay. */
 function relayElsewhereNote(l){ const w=relayElsewhereWords(l); return w.lead+" "+w.body; }
@@ -557,7 +557,8 @@ function joinConfirmParts(o){
   let line="", acts=[["back",t("Cancel")],["invite",t("Confirm"),false,"primary"]];
   if(o.onTeam){ const lf=leaveFirstWords(o,team); title=lf.title; line=lf.line; acts=[["back",t("Cancel")],["invite-leave",t("Confirm"),false,"primary"]]; } /* plant:one-team-confirm */
   return {confirm:true, title:title, line:line, initial:lead ? Array.from(lead)[0].toUpperCase() : "",
-    who:lead ? t("{LEAD} invites this account.").split("{LEAD}").join(lead) : t("The team leader invites this account."),
+    who:lead ? t("{LEAD} invites this account.").split("{LEAD}").join(lead) : t("This account is invited."),
+    later:!lead && !team ? t("The team and its team leader are shown once the team leader confirms this account's address.") : "",
     sub:email && o.until ? t("Open until {DATE}.").split("{DATE}").join(o.until) : "",
     head:lead ? t("What {LEAD} will see").split("{LEAD}").join(lead) : t("What the team leader will see"),
     see:joinSeeLines(), full:joinFullStatement(lead), acts:acts};
@@ -569,6 +570,7 @@ function joinConfirmHtml(p,titleId,panel){
   return '<h3'+(titleId?' id="'+titleId+'"':'')+' class="jx-t" tabindex="-1">'+esc(p.title)+'</h3>'
     +'<div class="jx-who"><span class="jx-disc" aria-hidden="true">'+(p.initial?esc(p.initial):ICON_TEAM)+'</span><p>'+esc(p.who)+(p.sub?'<small>'+esc(p.sub)+'</small>':'')+'</p></div>'
     +(p.line?'<p class="jx-line">'+esc(p.line)+'</p>':'')
+    +(p.later?'<p class="jx-line">'+esc(p.later)+'</p>':'')
     +'<div class="jx-sep"></div><p class="jx-head">'+esc(p.head)+'</p>'
     +'<ul class="jx-see">'+p.see.map((s,i)=>'<li>'+[ICON_LOOK,ICON_DESK,ICON_LOCK][i]+'<span>'+esc(s)+'</span></li>').join("")+'</ul>' /* plant:relay-confirm-disclosure */
     +'<button type="button" class="jx-more" aria-expanded="false" aria-controls="'+fullId+'"><span>'+esc(more)+'</span>'+ICON_CHEVRON_R+'</button>'
@@ -599,7 +601,7 @@ function joinInviteParts(){
       :joinWhy==="silent"?t("This folder could not be reached, so nothing was written.")
       :joinWhy==="pinned"?t("This invitation names a team this desk already knows, from a different team leader, and was not used. Notify the team leader.")
       :joinWhy==="policy"?t("The organisation's IT sets this desk's team, so invitations are turned off.")
-      :joinWhy==="team-policy"?t("The organisation's IT sets this desk's team, so this desk stays on it. The invitation was not used, and nothing changed.")
+      :joinWhy==="team-policy"?t("The organisation's IT department sets this desk's team. The invitation was not used.")
       :joinWhy==="on-team"?t("This desk is on another team, and keeps to one team at a time. The invitation was not used, and nothing changed.")
       :joinWhy==="leaving"?t("This desk's request to its current team is still being taken back at the relay. Once it is, open this invitation again.")
       :joinWhy==="asking"?t("This desk has a request open to join {LEAD}'s team. Cancel it in Settings, then open this invitation again.").split("{LEAD}").join(joinWhyLead||t("the team leader"))
@@ -626,6 +628,7 @@ function joinParts(){
   /* An invitation waits under its lead's name until the lead lets the desk in. */
   if(j && j.invite && j.state==="waiting"){
     const lead=String(j.invite.lead||"").trim()||t("the team leader");
+    const joiningTitle=String(j.invite.lead||"").trim() ? t("Joining {LEAD}'s team").split("{LEAD}").join(lead) : t("Joining the team");
     /* Cause, status and way forward, joined: Claudette's words, 2026-10-27 20:05, and the unkept status 21:11. */
     if(j.left===true){
       const cause=t("This desk has left the team and keeps nothing the invitation gave it.");
@@ -637,19 +640,19 @@ function joinParts(){
         ? t("Its request could not be withdrawn. The team leader may still see it until it expires.")
         : t("Its request is withdrawn, and the team leader no longer sees it.");
       const forward=t("To join, a new invitation from the team leader is needed.");
-      return {title:t("Joining {LEAD}'s team").split("{LEAD}").join(lead),
+      return {title:joiningTitle,
         line:cause+" "+status+" "+forward,
         body:meta, acts:[["load",t("Load another catalog file")]]};
     }
     /* A request at a team's door, while it is taken back, is titled by that act: the copywriter's words. */
-    let backTitle=t("Joining {LEAD}'s team").split("{LEAD}").join(lead);
+    let backTitle=joiningTitle;
     if(j.invite.door===true) backTitle=t("Withdrawing the request to join"); /* plant:door-withdraw-title */
     /* Claudette's words, 2026-10-27. */
-    if(j.withdrawn===true) return {title:t("Joining {LEAD}'s team").split("{LEAD}").join(lead), /* plant:e4-card */
+    if(j.withdrawn===true) return {title:joiningTitle, /* plant:e4-card */
       line:t("Request withdrawn. Ask again sends it again without a new link."),
       body:meta, acts:[["ask",t("Ask again")]]};
     /* Claudette's words, 2026-10-27 20:37. */
-    if(j.unkept===true) return {title:t("Joining {LEAD}'s team").split("{LEAD}").join(lead),
+    if(j.unkept===true) return {title:joiningTitle,
       line:t("The request could not be withdrawn. The team leader may still see it until it expires. Joining now needs a new invitation from the team leader."),
       body:meta, acts:[["load",t("Load another catalog file")]]}; /* plant:c5-card-unkept */
     /* Claudette's words, 2026-10-27. */
@@ -664,7 +667,7 @@ function joinParts(){
        waits for, the copywriter's words. */
     let relayWait=t("Waiting for the team leader to accept this desk. The team's catalogs are open meanwhile.");
     if(j.invite.open!==true) relayWait=t("Waiting for the team leader to accept this desk. The team's catalog then opens automatically."); /* plant:wait-not-open */
-    return {title:t("Joining {LEAD}'s team").split("{LEAD}").join(lead),
+    return {title:joiningTitle,
       line:j.paused?t("The team leader's licence is paused, so no one can be accepted for now. This desk is accepted automatically once it is active again.") /* copywriter, 2026-10-30 00:20 */
         :(j.invite.relay || j.invite.wrapped)?relayWait
         :t("Waiting for the team leader to accept this desk."),

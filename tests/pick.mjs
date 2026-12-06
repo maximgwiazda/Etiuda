@@ -40,7 +40,7 @@ const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
 const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 /* The floor: every check below runs, or the file says it did not complete. */
-const EXPECTED = 181 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 17);
+const EXPECTED = 186 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 17);
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -1759,6 +1759,8 @@ try {
   /* A row marked as committing is drawn with the stamp after its title, the words for it its tooltip; a row not marked is
      drawn without one. */
   const sworn = Object.assign(R("s"), { commits: 1 });
+  const sheetOf4 = (d, sel) => { const i = d.indexOf("\n" + sel + "{"); return i < 0 ? "" : d.slice(i + sel.length + 2, d.indexOf("}", i)); };
+  const prop4 = (r, name) => { const m = new RegExp("(?:^|;)" + name + ":([^;]*)").exec(r); return m ? m[1].trim() : ""; };
   pcalls.length = 0; qEl.value = ""; pOpen(JSON.stringify({ rows: [sworn, R("p")], words: { stamp: "Commits the firm" } }));
   const lis = boxHtml.split("</li>").filter(x => x.indexOf("<li") > -1);
   const stampAfterTitle = (lis[0] || "").indexOf('<span class="t">T s</span><span class="st" title="Commits the firm"><svg') > -1;
@@ -1766,6 +1768,29 @@ try {
     "4o a row of a reply that commits the firm wears the stamp straight after its title, the desk's words as its tooltip: " + JSON.stringify((lis[0] || "").slice(0, 160)));
   check(lis.length === 2 && lis[1].indexOf('class="st"') < 0,
     "4p control: the row beside it, not marked, wears none: " + lis.length + " row(s), " + (lis[1] || "").indexOf('class="st"'));
+  /* A FAVOURITE IS MARKED AS SUCH: the star opens its title, on a reply of its own and on a group's head alike; a reply that is
+     no favourite wears none. The head's title is drawn as large and as strong as a single reply's.
+     4fav2 reads the sheet's declarations only: this section runs the page's script over stand-ins, with no layout and no
+     getComputedStyle, so what the eye sees of the head and the star is the window leg's (tests/pick-desk.js). */
+  const starred = Object.assign(R("f"), { fav: 1 });
+  const twin = vi => Object.assign(R("g"), { vi: vi, tag: (vi + 1) + "/2", fav: 1 });
+  pcalls.length = 0; qEl.value = ""; pOpen(JSON.stringify({ rows: [starred, R("p"), twin(0), twin(1)], words: { fav: "Fav label" } }));
+  const favLis = boxHtml.split("</li>").filter(x => x.indexOf("<li") > -1);
+  const heard = favLis.filter(li => /<svg class="fv" role="img" aria-label="Fav label"/.test(li)).length;
+  check(heard === 2 && !/<svg class="fv"[^>]*aria-hidden/.test(boxHtml),
+    "4fav3 the star is heard: each one an image named by the desk's words for a favourite, none hidden from a screen reader: " + heard + " named");
+  const starAt = li => (li || "").indexOf('<span class="t"><svg class="fv"');
+  const favShape = favLis.map(li => (/class="grp"/.test(li) ? "head" : "row") + (starAt(li) > -1 ? "+star" : "")
+    + ((li.match(/class="fv"/g) || []).length > 1 ? "+MORE" : "")).join(" | ");
+  check(favShape === "row+star | row | head+star | row | row",
+    "4fav1 a favourite's title opens with the star, as a reply of its own and as the head of a card of several replies; the reply beside it, no"
+    + " favourite, and the replies under the head wear none: " + favShape);
+  const grpR = sheetOf4(doc, "#rows li.grp"), grpT = sheetOf4(doc, "#rows li.grp .t"), fvR = sheetOf4(doc, ".fv");
+  check(prop4(grpR, "font-size") === "" && prop4(grpT, "color") === "" && prop4(sheetOf4(doc, ".t"), "font-weight") === "600"
+    && prop4(fvR, "color") === "var(--fav)" && /--fav:#[0-9a-f]{6}/.test(sheetOf4(doc, ":root"))
+    && /--fav:#[0-9a-f]{6}/.test(sheetOf4(doc, ":root[data-theme=dark]")) && prop4(sheetOf4(doc, ":root[data-theme=dark]"), "--fav") !== prop4(sheetOf4(doc, ":root"), "--fav"),
+    "4fav2 the head of a card of several replies keeps the size and colour of a single reply's title (was: 12.5 px and dimmed), and the star wears"
+    + " the desk's favourite gold, with a gold of its own for the first frame in either theme: " + JSON.stringify({ grp: grpR, t: grpT, fv: fvR, dark: sheetOf4(doc, ":root[data-theme=dark]") }));
   const sgHost = { el: null, insertBefore(el) { this.el = el; } };
   boxEl.parentNode = sgHost;
   pDoc.createElement = tag => {
@@ -2205,19 +2230,28 @@ try {
      compile, and a read that names only the focused element, its password flag, the text pattern, the selection and its
      text, and nothing that sets, selects, scrolls, moves or invokes; a password field is refused before any text is read.
      WIDENED again the same day for whether those words can be edited: the range's IsReadOnly attribute, the Value pattern's
-     IsReadOnly (not its value), and the control type. Twenty names where there were nine. Nothing that changes a control. */
+     IsReadOnly (not its value), and the control type. Twenty names where there were nine. Nothing that changes a control.
+     WIDENED for Quick replies on a web page's selection: where the focused element has no text pattern, the nearest
+     ancestor that has one, found by a walker that sees only such elements and stopping at the desktop, holds the selection.
+     That adds the walker, its condition, GetParent and the desktop element; still no search of the tree, nothing changed. */
   const uiaRead = cs => {
-    const uiaNames = [...new Set(cs.match(/\b(?:AutomationElement|TextPattern|TextPatternRange|ValuePattern|ControlType)\b(?:\.\w+)?|\.(?:FocusedElement|TryGetCurrentPattern|GetSelection|GetText|GetAttributeValue|IsPassword|IsReadOnly)\b/g) || [])].sort();
-    const uiaWrites = cs.match(/\b(?:SetValue|InvokePattern|SelectionItemPattern|SelectionPattern|AddToSelection|RemoveFromSelection|SetFocus|ScrollIntoView|ExpandCollapsePattern|TogglePattern|Invoke|Move\w*|ExpandToEnclosingUnit|RangeFromPoint|FromPoint|FromHandle|TreeWalker|FindAll|FindFirst|GetVisibleRanges|DocumentRange|Select)\b\s*\(?/g) || [];
+    const uiaNames = [...new Set(cs.match(/\b(?:AutomationElement|TextPattern|TextPatternRange|ValuePattern|ControlType|TreeWalker|PropertyCondition)\b(?:\.\w+)?|\.(?:FocusedElement|TryGetCurrentPattern|GetSelection|GetText|GetAttributeValue|IsPassword|IsReadOnly|GetParent)\b/g) || [])].sort();
+    const uiaWrites = cs.match(/\b(?:SetValue|InvokePattern|SelectionItemPattern|SelectionPattern|AddToSelection|RemoveFromSelection|SetFocus|ScrollIntoView|ExpandCollapsePattern|TogglePattern|Invoke|Move\w*|ExpandToEnclosingUnit|RangeFromPoint|FromPoint|FromHandle|RawViewWalker|ControlViewWalker|ContentViewWalker|GetFirstChild|GetLastChild|GetNextSibling|GetPreviousSibling|FindAll|FindFirst|GetVisibleRanges|DocumentRange|Select)\b\s*\(?/g) || [];
     const valueRead = /\.Current\.Value\b|\bSetValue\b|\bValueProperty\b/.test(cs);
-    const passwordFirst = /if \(e\.Current\.IsPassword\) return 6;\s*object found;\s*if \(!e\.TryGetCurrentPattern\(TextPattern\.Pattern, out found\)\) return 3;/.test(cs);
-    return { uiaNames, uiaWrites, valueRead, passwordFirst, ok: J(uiaNames) === J(UIA_NAMES) && uiaWrites.length === 0 && !valueRead && passwordFirst };
+    const passwordFirst = /if \(e\.Current\.IsPassword\) return 6;\s*object found;\s*e = Holder\(e, out found\);\s*if \(e == null\) return 3;/.test(cs);
+    /* The holder: the focused element where it has the text pattern, else its nearest ancestor that has one, never the desktop. */
+    const holder = /static AutomationElement Holder\(AutomationElement focused, out object found\) \{\s*if \(focused\.TryGetCurrentPattern\(TextPattern\.Pattern, out found\)\) return focused;\s*AutomationElement up = new TreeWalker\(new PropertyCondition\(AutomationElement\.IsTextPatternAvailableProperty, true\)\)\.GetParent\(focused\);\s*if \(up == null \|\| AutomationElement\.RootElement\.Equals\(up\)\) \{ found = null; return null; \}\s*return up\.TryGetCurrentPattern\(TextPattern\.Pattern, out found\) \? up : null;\s*\}/.test(cs);
+    /* The names are a set, so the walk is counted as well: one walker made and one step up, in the holder alone. */
+    const walkers = (cs.match(/\bnew TreeWalker\(/g) || []).length, parents = (cs.match(/\.GetParent\(/g) || []).length;
+    return { uiaNames, uiaWrites, valueRead, passwordFirst, holder, walkers, parents,
+      ok: J(uiaNames) === J(UIA_NAMES) && uiaWrites.length === 0 && !valueRead && passwordFirst && holder && walkers === 1 && parents === 1 };
   };
-  const UIA_NAMES = [".GetAttributeValue", ".GetSelection", ".GetText", ".IsPassword", ".IsReadOnly", ".TryGetCurrentPattern",
-    "AutomationElement", "AutomationElement.FocusedElement", "AutomationElement.NotSupported", "ControlType", "ControlType.Document",
+  const UIA_NAMES = [".GetAttributeValue", ".GetParent", ".GetSelection", ".GetText", ".IsPassword", ".IsReadOnly", ".TryGetCurrentPattern",
+    "AutomationElement", "AutomationElement.FocusedElement", "AutomationElement.IsTextPatternAvailableProperty", "AutomationElement.NotSupported",
+    "AutomationElement.RootElement", "PropertyCondition", "TreeWalker", "ControlType", "ControlType.Document",
     "ControlType.Edit", "ControlType.Text", "TextPattern", "TextPattern.IsReadOnlyAttribute", "TextPattern.MixedAttributeValue",
     "TextPattern.Pattern", "TextPatternRange", "ValuePattern", "ValuePattern.Pattern"].sort();
-  const { uiaNames, uiaWrites, valueRead, passwordFirst } = uiaRead(CS);
+  const { uiaNames, uiaWrites, valueRead, passwordFirst, holder } = uiaRead(CS);
   check(J(imports) === J(["GetAsyncKeyState", "GetForegroundWindow", "GetWindowThreadProcessId", "IsWindow", "MapVirtualKey", "SendInput",
       "SetForegroundWindow"]) && dllCount === imports.length && attrs.length === imports.length && attrsOk
     && J(usings) === J(["using System.Diagnostics;", "using System.Runtime.InteropServices;", "using System.Threading;", "using System;",
@@ -2230,6 +2264,8 @@ try {
     + (uiaWrites.length ? " ALSO " + uiaWrites.join(", ") : " nothing that changes a control")
     + (valueRead ? ", READS the value" : ", the value unread")
     + (passwordFirst ? ", a password field refused first," : ", NO password refusal first,")
+    + (holder ? " the nearest ancestor with the text pattern read where the focus has none," : " NOT the nearest ancestor with the text pattern where the focus has none,")
+    + " " + uiaRead(CS).walkers + " walker(s) made and " + uiaRead(CS).parents + " step(s) up,"
     + " and presses the keys 0x" + pressedValues.map(v => (v || 0).toString(16)).join(" and 0x")
     + " (Control, V) in " + pressed.length + " presses" + (csForbid.length ? "; also names " + csForbid.join(", ") : ""));
   /* Two plants on copies of the helper's text: the password refusal lifted, and the focus set before the read. */
@@ -2587,6 +2623,22 @@ try {
   AS.setCats([]); B.c = "orders";
   check(favCat === "c-a/0",
     "6fav5 a favourite outside the categories chosen is left out, as the desk's own list leaves it: " + favCat);
+  deskOf([A, B, TWO, GONE]); favs(["c-two"]);
+  const marks = rows => rows.map(r => r.id + "/" + r.vi + (r.fav === 1 ? "*" : "")).join(" ");
+  const favMarkRest = marks(pickAnswer("open").rows), favMarkFound = marks(pickAnswer("find", { q: "twofold" }).rows.filter(r => r.id === "c-two"))
+    + " " + marks(pickAnswer("find", { q: "alpha" }).rows.filter(r => r.id === "c-a"));
+  favs([]);
+  check(favMarkRest === "c-two/0* c-two/1*" && favMarkFound === "c-two/0* c-two/1* c-a/0"
+    && /"--fav"/.test(fs.readFileSync(path.join(ROOT, "src", "modules", "pick.js"), "utf8").split("const PICK_LOOK=")[1].split(";")[0]),
+    "6fav7 every row of a favourited card is marked a favourite, at rest and in what is found, a card that is none unmarked, and the page is sent"
+    + " the desk's favourite colour: " + favMarkRest + " | " + favMarkFound);
+  /* The star's label is the table's key "Favourite", in English as it stands and in Polish as the table gives it. */
+  const favPlLine = fs.readFileSync(path.join(ROOT, "src", "modules", "ui-lang.js"), "utf8").split("\n").find(l => l.startsWith('  "Favourite":'));
+  const favPl = favPlLine ? JSON.parse(favPlLine.slice('  "Favourite":'.length).replace(/,\s*$/, "")) : "(not in the table)";
+  const favWord = pl => { document.getElementById("pax").value = ""; SYSTEM[0] = pl ? "pl-PL" : "en-US"; const o = pickAnswer("open", { profiles: 1 }); SYSTEM[0] = "en-US"; return o && o.words && o.words.fav; };
+  const favEn = favWord(false), favPlSaid = favWord(true);
+  check(favEn === "Favourite" && favPlSaid === favPl && favPl !== "Favourite",
+    "6fav8 the page is given the star's label under the key \"Favourite\", the Polish read from the table: " + JSON.stringify([favEn, favPlSaid]));
   /* 6fav6: each deciding line of the favourites list, changed in a copy of the module, turns its own check red. */
   if (process.env.ETIUDA_PLANTS === "off") console.log("  SKIP  6fav6 the favourites list's two plants (ETIUDA_PLANTS=off)");
   else {
