@@ -8190,8 +8190,9 @@ async function main() {
        became the copywriter's, true after a lead handover too. A person's store listing its computers itself moved it: the enrol and leave routes, their byte
        forms, and two refusals, taken-off and capped (403), each with its reason word and its STATUS row. The words of three refusals, invite-ended, swept-other-lead and lead-other,
        name the team leader, and moved it again. Adding optional dropDoor to invitesBytes moved it for separate door-request drops.
-       lead-other's words took the shell's LINK_KEY and moved it again; the deployed relay sends the new words from its next deploy. */
-    const WIRE_SHA = "175f6dbd569c620fa725f04aaf9883a15fd6aa9e1ac28e07c888ad309702a8a9";
+       lead-other's words took the shell's LINK_KEY and moved it again; the deployed relay sends the new words from its next deploy.
+       A lead seat's certificate mark, the "lead" line signed from CERT_MARKS, moved it again: the service signs it before this relay runs. */
+    const WIRE_SHA = "0687ff0a71e4265b5949bad04730212fa266e9569a7506b84d1e1e5411c154fa";
     check(sha(wire) === WIRE_SHA && forms.length > 200,
       "1013w the relay's wire is as it was: its routes, methods, refusals and their words, socket closes and signed byte forms digest to "
       + WIRE_SHA.slice(0, 12) + ": " + sha(wire).slice(0, 12));
