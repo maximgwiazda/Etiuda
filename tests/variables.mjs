@@ -505,7 +505,7 @@ try {
     let a = [], b = [], c = [];
     /* The missing-name tag reads in words now ("customer's name"), in either language: the old tree's
        "PAX" mark is read as the same tag, and nothing else is normalised. */
-    const NP = s => typeof s === "string" ? s.replace(/(?:PAX|customer's name|imię klienta)/g, "PAX") : s;
+    const NP = s => typeof s === "string" ? s.replace(new RegExp(String.fromCharCode(3) + "(?:PAX|customer's name|imię klienta)" + String.fromCharCode(4), "g"), String.fromCharCode(3) + "PAX" + String.fromCharCode(4)) : s;
     try { a = JSON.parse(was.stdout).map(NP); b = JSON.parse(now.stdout).map(NP); c = JSON.parse(team.stdout).map(NP); } catch (e) { /* counted below */ }
     const diff = a.findIndex((x, i) => x !== b[i]);
     check(a.length > 1000 && a.length === b.length && diff < 0,

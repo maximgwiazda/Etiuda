@@ -223,7 +223,7 @@ eq("fc19", [tryFill("{GREET}, {NAME_VOCATIVE}.", card("{GREET}, {NAME_VOCATIVE}.
     let a = {}, b = {}, c = {};
     /* The missing-name tag reads in words now ("customer's name"), in either language: the old tree's
        "PAX" mark is read as the same tag, and nothing else is normalised. */
-    const NP = s => typeof s === "string" ? s.replace(/(?:PAX|customer's name|imię klienta)/g, "PAX") : s;
+    const NP = s => typeof s === "string" ? s.replace(new RegExp(String.fromCharCode(3) + "(?:PAX|customer's name|imię klienta)" + String.fromCharCode(4), "g"), String.fromCharCode(3) + "PAX" + String.fromCharCode(4)) : s;
     const norm = o => (o.out = (o.out || []).map(NP), o.twin = (o.twin || []).map(NP), o);
     try { a = norm(JSON.parse(was.stdout)); b = norm(JSON.parse(now.stdout)); c = norm(JSON.parse(ctl.stdout)); } catch (e) { /* counted below */ }
     const diff = (a.out || []).findIndex((x, i) => x !== (b.out || [])[i]);
