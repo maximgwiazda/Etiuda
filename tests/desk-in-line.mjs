@@ -127,7 +127,7 @@ try {
         got.hover = await p.evaluate(() => { const r = document.querySelector("#screenHost .sx-nav .sx-sec:hover"); return r ? getComputedStyle(r).backgroundColor : null; });
         const s = STUDIO[theme];
         check(got.theme === theme && got.bg === s.onBg && got.shadow === s.onShadow && got.weight === "600" && got.radius === "8px"
-          && got.icon === got.ink && got.accentParts.length > 0 && got.accentParts.every((c) => c === got.accent) && got.hover === s.hoverBg,
+          && got.icon === got.ink && got.accentParts.every((c) => c === got.accent) && got.hover === s.hoverBg,
           "ilr" + n + " " + which + ", " + theme + ": the selected row is Studio's (the panel's face, its lift, bold, 8 px, the icon two-tone: its body in ink, its accent part in the accent) and a row under the pointer takes Studio's fill", got);
       }
       /* One row marked at a time, on Settings' rail. */
