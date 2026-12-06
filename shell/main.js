@@ -10592,6 +10592,7 @@ const signinAskedWords = names => names.length ? { asked: names } : {};
    the team by id and name, its end, and `confirm` where the provider does not vouch the address. Kept for the Join; the page is handed
    the names and the team id, by place (signinInvitedView), the id so a Join it confirmed is told for its team. */
 const SIGNIN_INVITED_MAX = 8;
+const SIGNIN_CONFIRM_MS = 30 * 86400000; /* the service's ASK_DAYS: a request unanswered so long is gone */
 function signinInvitedOf(v) {
   const out = [];
   if (!Array.isArray(v)) return out;
@@ -10644,7 +10645,7 @@ function signinJoinOf(res) {
 /* `held` after the Join of invitation `n` was answered `said`: the invitation leaves the list unless nothing came back, clock was stale, or the licence was full;
    a "waiting" keeps whom it waits on, beside the leads the last answer named; an "accepted" or "waiting" Join with a team owes its knock until joined,
    at the inviting lead's own door, so an invitation naming no key owes none. */
-function signinJoinSettle(held, n, said) {
+function signinJoinSettle(held, n, said, now) {
   const list = Array.isArray(held.invited) ? held.invited : [], inv = list[n];
   if (!inv || said === "unreached" || said === "stale" || said === "full") return held; /* plant:join-stale-kept */
   const out = Object.assign({}, held, { invited: list.filter((x, i) => i !== n) }), lead = inv.lead.name || "-", asked = Array.isArray(held.asked) ? held.asked : [];
@@ -10656,9 +10657,10 @@ function signinJoinSettle(held, n, said) {
   else if (said === "accepted") delete out.joinKnock; /* plant:knock-accepted */
   /* An invitation naming no team and no key (one the provider does not vouch) owes its knock only once a later answer names the door its
      confirmation seated (signinConfirmedOf): until then the Join is a request waiting for the lead, and knocks nothing. A press answered
-     accepted on it completes a lead's Accept that waited for the person (offered), and owes the same. */
+     accepted on it completes a lead's Accept that waited for the person (offered), and owes the same. The wait is kept with its time `now`
+     (Date.now() where none is given), and lapses with the request (SIGNIN_CONFIRM_MS). */
   if (said === "waiting" || said === "accepted") delete out.joinConfirm;
-  if ((said === "waiting" || said === "accepted") && !inv.team && !inv.lead.key) out.joinConfirm = { licence: inv.licence }; /* plant:join-confirm */
+  if ((said === "waiting" || said === "accepted") && !inv.team && !inv.lead.key) out.joinConfirm = { licence: inv.licence, at: Number.isSafeInteger(now) ? now : Date.now() }; /* plant:join-confirm */
   return out;
 }
 /* THE CONFIRMED REQUEST'S DOOR beside a seated answer (`confirmed`, the licence service's confirmedOf): {licence, team, key} on the licence
@@ -10970,6 +10972,7 @@ function signinSettleSeat(held, ans, now, deskNow, clockIssued) {
     delete out.freed; /* plant:freed-clear */
     const joinWait = signinJoinWaitKept(held, ans);
     if (ans.buy) out.buy = ans.buy; /* plant:buy-settle */
+    if (out.joinConfirm && !(now - out.joinConfirm.at <= SIGNIN_CONFIRM_MS)) delete out.joinConfirm; /* plant:confirm-ends */
     if (ans.cert) signinConfirmKnock(out, ans.confirmed); /* plant:confirm-settle */
     return Object.assign(out, ended ? { ended: ended } : {}, signinWordsOf(ans.cert ? ans.holding : keep ? held.holding : null, ans.trials || (held && held.trials)), signinAskedWords(signinAskedOf((ans.asked || []).map(n => ({ lead: { name: n } })))), /* plant:words-settle */
       signinInvitedWords(signinInvitedOf(ans.invited)), joinWait ? { joinWait: joinWait } : {});
@@ -11072,7 +11075,7 @@ function signinFileRead(text, packed) {
   if (out.held && h.buy && typeof h.buy === "object") { const b = signinBuyKept(h.buy.pays, h.buy.held); if (b) out.held.buy = b; } /* plant:buy-file */
   if (out.held) Object.assign(out.held, signinAskedWords(signinAskedOf(Array.isArray(h.asked) ? h.asked.map(n => ({ lead: { name: n } })) : null))); /* plant:asked-file */
   if (out.held) Object.assign(out.held, signinInvitedWords(signinInvitedOf(h.invited)), signinJoinWaitKept(h, out.held) ? { joinWait: h.joinWait } : {});
-  if (out.held && h.joinConfirm && /^[0-9a-f]{32}$/.test(String(h.joinConfirm.licence))) out.held.joinConfirm = { licence: String(h.joinConfirm.licence) }; /* plant:confirm-file */
+  if (out.held && h.joinConfirm && /^[0-9a-f]{32}$/.test(String(h.joinConfirm.licence)) && Number.isSafeInteger(h.joinConfirm.at) && h.joinConfirm.at > 0) out.held.joinConfirm = { licence: String(h.joinConfirm.licence), at: h.joinConfirm.at }; /* plant:confirm-file */
   if (out.held && h.joinKnock && /^t-[0-9a-f]{16}$/.test(String(h.joinKnock.team)) && /^[0-9a-f]{64}$/.test(String(h.joinKnock.lead))) out.held.joinKnock = { team: String(h.joinKnock.team), lead: String(h.joinKnock.lead) }; /* plant:knock-file */
   if (out.held && h.org && typeof h.org === "object") out.held.org = { tid: SIGNIN_TENANT.test(String(h.org.tid)) ? String(h.org.tid).toLowerCase() : "", /* plant:org-file */
     hd: typeof h.org.hd === "string" && h.org.hd.length <= 253 ? h.org.hd.toLowerCase() : "" };
