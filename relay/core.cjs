@@ -1205,6 +1205,10 @@ function createCore(deps) {
     if (!grantFits(team, b.grant)) return no("bad-grant"); /* plant:store-lead-fits */
     /* The heir brings a grant of the team's own licence, so a handover never moves the team off it: a trial's or another licence's is refused. */
     if (!team.store && !grantOfTeam(b.grant)) return no("bad-grant"); /* plant:lead-grant-licence */
+    /* A release of the team's licence lets the team leave it and proves nothing of the heir's seat: the heir carries its own lead seat's
+       certificate of the licence (heirHolds), whatever the outgoing lead holds. */
+    const releasing = plain(b.grant.seats) && b.grant.seats.release === true;
+    if (releasing && !(plain(b.seat) && b.seat.desk === to.pub && heirHolds(b.seat, to.pub))) return no("seat-lapsed"); /* plant:lead-release-heir */
     const oldLead = team.lead, lic = teamLicence();
     const heirSeat = lic !== null && leadMarked(b.seat) && certWhy(b.seat, to.pub, [lic], clock(), roots, revokedNow(), false) === null;
     const next = keptGrant(team, b.grant);
