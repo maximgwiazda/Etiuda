@@ -4189,6 +4189,7 @@ let catalogRoots = {};                         // catalog id -> the root it stat
 let answerKept = null;                         // the answer on the share: {ids: its catalog's lineage, lead: sealed to the lead's box}
 const catalogPrivate = new Set();              // catalog ids the agent marked private: never answered to a lead, and kept on this desk alone
 let teamRelayGone = {};                        // team id -> true: the relay refused this desk as removed, so the desk stops asking and says so
+const teamDoorFull = new Set();                // team ids whose standing door was full for this desk's last knock; the channel asks again by itself
 let teamWas = {};                              // team id -> [{keyId, public}]: the leads this desk followed before its pin, oldest first
 let teamForks = {};                            // team id -> {said, last, seen}: the forks of its lead key this desk has said, the latest, and the one the agent dismissed
 let teamPauseSeen = {};                        // team id -> {t: number, paused: boolean}
@@ -6305,6 +6306,7 @@ function joinView() {
        and "turned" where it or the lead turned a door request away. A join at the door says so, since it came by no invitation. */
     if (j.invite && j.invite.relay) { try { view.join.invite.relay = new URL(String(j.invite.relay.url)).host; } catch { view.join.invite.relay = ""; } }
     if (j.invite && j.invite.relay && j.invite.relay.door === true) view.join.invite.door = true;
+    if (j.invite && j.invite.relay && j.invite.relay.door === true && teamDoorFull.has(j.team)) view.join.full = true;
     if (j.invite && j.invite.relay && relayCatalogNamed.has(j.team)) view.join.invite.open = true;
     const left = !!(j.invite && j.invite.relay && teamLeft[j.team] && !(teamKeys[j.team] && Object.keys(teamKeys[j.team]).length));
     if (j.invite && j.invite.relay) {
@@ -7198,6 +7200,11 @@ function relayRun() {
     onFork: () => sendJoin(theWindow),
     /* This desk was left behind by a handover and the key change after it, so the page is told now. */
     onStranded: () => sendJoin(theWindow),
+    /* The team's door was full for this desk's knock, or is no longer: the page says so, and the channel knocks again by itself. */
+    onDoorFull: full => {
+      if (full) teamDoorFull.add(team); else teamDoorFull.delete(team); /* plant:door-full-told */
+      sendJoin(theWindow);
+    },
     /* The relay refused this invitation's token, as spent or past its end, or turned a door request away. Kept with the request,
        and the page told now. */
     onInviteEnd: kind => {
