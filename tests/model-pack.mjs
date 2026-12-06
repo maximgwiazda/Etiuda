@@ -15,6 +15,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import * as MODEL from "../tools/model.mjs";
+import { shellText } from "./shell-code.cjs";
 const { prepareEmbed, packsInstaller } = MODEL;
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -367,7 +368,7 @@ if (linPairAbsent) {
     + " so=" + soHash.slice(0, 12));
 }
 
-const shellMain = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
+const shellMain = shellText(ROOT);
 const aiState = shellMain.indexOf('ipcMain.on("etiuda:ai-state"');
 const aiBody = aiState < 0 ? "" : shellMain.slice(aiState, aiState + 280);
 const readsEmbed = /const base = INSTALLED \? path\.join\(String\(process\.resourcesPath \|\| ""\), "embed"\) : "";/.test(shellMain);

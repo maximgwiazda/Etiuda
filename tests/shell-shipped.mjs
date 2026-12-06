@@ -5,6 +5,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { shellText } from "./shell-code.cjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -48,7 +49,7 @@ if (process.env.SHELL_SHIPPED_PLANT === "1") {
   process.exit(2);
 }
 
-const mainSrc = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
+const mainSrc = shellText(ROOT);
 const releaseSrc = fs.readFileSync(path.join(ROOT, "tools", "release.mjs"), "utf8");
 const missing = missingFromRelease(mainSrc, releaseSrc);
 const plant = spawnSync(process.execPath, [fileURLToPath(import.meta.url)], {

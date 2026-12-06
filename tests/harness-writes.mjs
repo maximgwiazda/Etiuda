@@ -8,6 +8,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { shellText, shellParts, shellFiles, shellJoin, fileOf } from "./shell-code.cjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const MAIN = path.join(ROOT, "shell", "main.js");
@@ -22,8 +23,10 @@ const ok = (cond, what) => { checks++; console.log((cond ? "  ok   " : "  FAIL "
 const code = src => src.replace(/\/\*[\s\S]*?\*\//g, m => m.replace(/[^\n]/g, " ")).replace(/(^|[^:"'\\])\/\/[^\n]*/g, "$1");
 /* A top-level function's text, from its `function` keyword to its closing brace at column 0. */
 function fnText(src, name) {
-  const at = src.search(new RegExp("^function " + name + "\\(", "m"));
-  if (at < 0) return "";
+  const head = new RegExp("^function " + name + "\\(", "m");
+  if (!head.test(src)) return "";
+  src = fileOf(src, t => head.test(t), "function " + name);
+  const at = src.search(head);
   const end = src.indexOf("\n}", at);
   return end < 0 ? "" : src.slice(at, end + 2);
 }
@@ -113,7 +116,8 @@ function regVerbs(srcRaw) {
   return verbs;
 }
 
-const mainSrc = fs.readFileSync(MAIN, "utf8");
+/* The shell's code (tests/shell-code.cjs) but tray.cjs, whose writes are the ones the wrappers above guard. */
+const mainSrc = shellJoin(shellFiles(shellText(MAIN)).filter(([n]) => n !== "tray.cjs"));
 const now = judge(mainSrc);
 const m = now.marker || {};
 ok(m.plain === false && m.udd === true && m.offscreen === true && m.docs === true && m.devtools === true && m.lookalike === false
@@ -128,7 +132,8 @@ ok(now.stray.length === 0, "hw4 no Electron write and no notification reaches Wi
   + (now.stray.length ? ": " + now.stray.join("; ") : " (" + ELECTRON_WRITES.length + " write APIs and new Notification searched)"));
 
 const verbs = [];
-for (const rel of SHELL_FILES) {
+/* The list, and any other part shell/main.js requires beside it (tests/shell-code.cjs). */
+for (const rel of [...new Set(SHELL_FILES.concat(shellParts(MAIN).map(n => "shell/" + n)))]) {
   const at = path.join(ROOT, rel);
   if (!fs.existsSync(at)) continue;
   const text = fs.readFileSync(at, "utf8");

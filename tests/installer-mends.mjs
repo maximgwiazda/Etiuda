@@ -43,6 +43,7 @@ import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
+import { shellText } from "./shell-code.cjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
@@ -54,7 +55,7 @@ function check(ok, line, detail) {
 }
 const read = rel => { try { return fs.readFileSync(path.join(ROOT, rel), "utf8").replace(/\r\n/g, "\n"); } catch (e) { return ""; } };
 const NSH = read("shell/installer.nsh"), FOLDER = read("shell/installer/allusers-folder.nsh");
-const MAIN = read("shell/main.js"), CFG = read("electron-builder.js"), README = read("README.md");
+const MAIN = shellText(ROOT).replace(/\r\n/g, "\n"), CFG = read("electron-builder.js"), README = read("README.md");
 let IF = null;
 try { IF = require(path.join(ROOT, "shell", "install-files.cjs")); } catch (e) { IF = null; }
 

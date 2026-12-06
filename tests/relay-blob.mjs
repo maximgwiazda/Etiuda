@@ -11,6 +11,7 @@ import crypto from "node:crypto";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
+import { shellText } from "./shell-code.cjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 if (process.env.ETIUDA_PLANTS_COPY !== "1") {
@@ -215,7 +216,7 @@ function main() {
     "3a an upload signature holds under its key and not under another, nor over a changed associated data, nor empty, in"
     + " capitals or with a trailing z, nor over associated data or a ciphertext whose prototype read throws");
 
-  const SRC = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
+  const SRC = shellText(ROOT);
   const branch = (SRC.match(/^const BRANCH_PREFIX = "([a-z-]+)\\n";/m) || [])[1];
   const BRANCH = branch ? branch + "\n" : "";
   const asDesk = crypto.verify(null, Buffer.concat([Buffer.from(BRANCH, "utf8"), a3, ct3]), pubKey(desk.public), Buffer.from(sig3, "hex"));

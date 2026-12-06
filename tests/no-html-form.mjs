@@ -13,6 +13,7 @@ import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import { fileURLToPath } from "node:url";
+import { shellText } from "./shell-code.cjs";
 
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -41,7 +42,7 @@ function walkTree() {
 const read = () => ({
   template: rd("src", "template.html"),
   built: rd("engine", "etiuda.html"),
-  shell: rd("shell", "main.js"),
+  shell: shellText(ROOT),
   reset: rd("shell", "desk-reset.cjs"),
   modules: modules.map((f) => rd("src", "modules", f)).join("\n"),
   main: rd("src", "main.js"),
