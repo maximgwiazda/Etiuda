@@ -104,7 +104,7 @@ function nextReplies(card,base,ov){
   let rows=st.rows.slice(), touched=false, drag=null, marked=0, hits=[];
   const own=()=>!!catalog && !nextSameIds(nextIdsOf(rows),catIds);
   const changed=()=>st.changed && own() && !touched;
-  const el=id=>modalCard && modalCard.querySelector("#"+id);
+  const el=(id,root)=>{ const r=root||modalCard; return r && (r.querySelector("#"+id) || r.querySelector('[data-ed-id="'+id+'"]')); };
   const entryFor=id=>rows.concat(catalog||[],st.rows).find(e=>e.to===id)||{to:id};
 
   function sum(){
@@ -155,14 +155,14 @@ function nextReplies(card,base,ov){
   }
   /* Everything the list decides, redrawn from `rows`. The hidden field is what the dialog's own
      change tracking and its Undo of a walk away read, so it moves with every change. */
-  function sync(focus){
-    const list=el("meNextList");
+  function sync(focus, root){
+    const list=el("meNextList", root);
     if(!list) return;
     list.innerHTML=rows.map(rowHtml).join("");
-    const ids=el("meNextIds"); if(ids) ids.value=JSON.stringify(nextIdsOf(rows));
-    const src=el("meNextSrc"); if(src) src.innerHTML=srcHtml();
-    const was=el("meNextWas"); if(was){ was.textContent=wasText(); was.hidden=!own(); }
-    const s=el("meNextSum"); if(s) s.textContent=sum();
+    const ids=el("meNextIds", root); if(ids) ids.value=JSON.stringify(nextIdsOf(rows));
+    const src=el("meNextSrc", root); if(src) src.innerHTML=srcHtml();
+    const was=el("meNextWas", root); if(was){ was.textContent=wasText(); was.hidden=!own(); }
+    const s=el("meNextSum", root); if(s) s.textContent=sum();
     markCutText(list);
     drawn=drawSig();
     if(focus) focus();
@@ -170,16 +170,16 @@ function nextReplies(card,base,ov){
   function drawSig(){ return rows.map(rowHtml).join("")+srcHtml()+wasText()+sum(); }
   /* Another card renamed or removed: the rows read the live cards again, as the fold would open now. A list the person
      changed keeps their order and loses only a card that is gone; nothing is drawn where nothing differs. */
-  function refresh(){
-    if(drag || !el("meNextList")) return;
+  function refresh(root){
+    if(drag || !el("meNextList", root)) return;
     live.clear();
     (cards||[]).forEach(m=>{ if(m&&m.id) live.set(m.id,m); });
     st=nextFoldState(card,base,ov,new Set(live.keys()));
     catalog=st.catalog; catIds=catalog ? nextIdsOf(catalog) : [];
     rows=touched ? rows.filter(e=>live.has(e.to)) : st.rows.slice(); /* plant:nx-refresh-rows */
     if(drawSig()===drawn) return;
-    const list=el("meNextList"), at=document.activeElement, key=(at && list.contains && list.contains(at)) ? focusKey(at, list) : null;
-    sync(key ? ()=>focusSame(list, key) : null);
+    const list=el("meNextList", root), at=document.activeElement, key=(at && list.contains && list.contains(at)) ? focusKey(at, list) : null;
+    sync(key ? ()=>focusSame(list, key) : null, root);
   }
   function change(mutate,focus){
     touched=true;

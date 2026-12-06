@@ -9268,6 +9268,7 @@ What is typed here stays in this browser.`;
     "Close this screen": "Zamknij ten ekran",
     "Minimise this editor": "Zminimalizuj ten edytor",
     "Bring back the minimised editor": "Przywróć zminimalizowany edytor",
+    "Bring back the minimised editors": "Przywróć zminimalizowane edytory",
     "Choose a minimised editor": "Wybierz zminimalizowany edytor",
     "Its unsaved changes are kept": "Jego niezapisane zmiany są zachowane",
     "Unsaved changes in them are kept": "Niezapisane zmiany w nich są zachowane",
@@ -22016,6 +22017,8 @@ What is typed here stays in this browser.`;
     edMinimise: () => edMinimise,
     edNavHtml: () => edNavHtml,
     edOpenNow: () => edOpenNow,
+    edReopen: () => edReopen,
+    edReopenHere: () => edReopenHere,
     edResting: () => edResting,
     edShowing: () => edShowing,
     edStepLang: () => edStepLang,
@@ -22217,7 +22220,7 @@ What is typed here stays in this browser.`;
   }
   function openDialog(cfg) {
     if (!modalEl || !modalCard) return;
-    const leaving = edBeforeOpen(cfg);
+    edBeforeOpen(cfg);
     edBaseline = null;
     edReturn = null;
     cutLeaves();
@@ -22242,7 +22245,7 @@ What is typed here stays in this browser.`;
     translateTree(modalCard);
     dressDialogInputs(modalCard);
     markCutText(modalCard);
-    edAfterOpen(cfg, leaving);
+    edAfterOpen(cfg);
     const at = document.activeElement;
     if (!modalCard.contains(at) && !openCover() && !edResting() && !(at && at.closest && at.closest("#tourCard")))
       try {
@@ -22291,7 +22294,8 @@ What is typed here stays in this browser.`;
     edBaseTyped = edTyped();
   }
   function edKeyOf(el) {
-    if (el.id) return String(el.id);
+    const id = el.id || el.getAttribute && el.getAttribute("data-ed-id");
+    if (id) return String(id);
     return el.type === "checkbox" || el.type === "radio" ? String(el.name || "") + "=" + String(el.value) : String(el.name || "");
   }
   function edTyped(root) {
@@ -22362,8 +22366,9 @@ What is typed here stays in this browser.`;
       if (i < 0 || j < 0 || j >= list2.length) return;
       const was = edDirty() ? edTyped() : null;
       const from = originOf($(d < 0 ? "#edPrev" : "#edNext"));
+      const prevWin = edActiveWin;
       edGo(() => go(list2[j]));
-      if (was) offerUndo("Moved on without saving the changes", () => edGo(() => {
+      if (was && edActiveWin === prevWin) offerUndo("Moved on without saving the changes", () => edGo(() => {
         go(cur);
         edRetype(was);
       }), null, from);
@@ -22564,7 +22569,7 @@ What is typed here stays in this browser.`;
   function edUnstand() {
     if (!modalEl || !modalEl.classList.contains("ed-placed")) return;
     modalEl.classList.remove("ed-placed", "ed-stack");
-    ["top", "left", "--ed-room", "transform-origin"].forEach((k) => modalCard.style.removeProperty(k));
+    ["top", "left", "--ed-room", "transform-origin", "z-index"].forEach((k) => modalCard.style.removeProperty(k));
   }
   function edPutShell(sh, left, top, w, room, back) {
     sh.style.left = Math.round(left) + "px";
@@ -22607,6 +22612,7 @@ What is typed here stays in this browser.`;
     const row2 = up.length * w + (up.length - 1) * ED_GAP;
     if (row2 <= W - 2 * ED_EDGE) {
       modalEl.classList.remove("ed-stack");
+      modalCard.style.removeProperty("z-index");
       up.forEach((r) => {
         if (r.shell) r.shell.style.maxHeight = Math.max(0, foot - floor) + "px";
       });
@@ -22620,17 +22626,21 @@ What is typed here stays in this browser.`;
       return;
     }
     const behind = edHist.filter((r) => !r.min && r !== edActiveWin).reverse();
-    const top = floor + behind.length * ED_HEAD, left = Math.round((W - w) / 2);
+    const maxRise = Math.max(ED_HEAD, foot - floor - 320);
+    const head = behind.length && behind.length * ED_HEAD > maxRise ? Math.max(8, Math.floor(maxRise / behind.length)) : ED_HEAD;
+    const top = floor + behind.length * head, left = Math.round((W - w) / 2);
     modalEl.classList.add("ed-stack");
+    if (behind.length >= 9) modalCard.style.setProperty("z-index", String(behind.length + 1));
+    else modalCard.style.removeProperty("z-index");
     edPutCard(left, top, foot - top);
     const h = modalCard.offsetHeight;
     behind.forEach((r, i) => edPutShell(
       r.shell,
       left,
-      top - (i + 1) * ED_HEAD,
+      top - (i + 1) * head,
       w,
-      h + (i + 1) * ED_HEAD,
-      { z: behind.length - i, s: Math.round((1 - 0.03 * (i + 1)) * 100) / 100 }
+      h + (i + 1) * head,
+      { z: behind.length - i, s: Math.max(0.7, Math.round((1 - 0.03 * (i + 1)) * 100) / 100) }
     ));
   }
   function wireEditorPlace() {
@@ -22647,6 +22657,7 @@ What is typed here stays in this browser.`;
   var edHeld = null;
   var edAgain = null;
   var edStepping = false;
+  var edInPlace = false;
   var edShow = false;
   var edShowAt = 0;
   function edResting() {
@@ -22674,6 +22685,7 @@ What is typed here stays in this browser.`;
     modalEl.classList.remove("ed-rest");
     modalCard.setAttribute("aria-modal", "true");
     edPlaceSync();
+    edReopenDue();
   }
   function edRestStart() {
     edRest = true;
@@ -22698,6 +22710,12 @@ What is typed here stays in this browser.`;
     return true;
   }
   var ED_RING_PX = 6;
+  function edFlyPose(b, target) {
+    const s = Math.min(target.width / b.width, target.height / b.height);
+    const dx = target.left + (target.width - b.width * s) / 2 - b.left;
+    const dy = target.top + (target.height - b.height * s) / 2 - b.top;
+    return "translate(" + dx + "px," + dy + "px) scale(" + s + ")";
+  }
   function edFabRect() {
     const fab = document.getElementById("edFab");
     const b = fab && !fab.hidden && typeof fab.getBoundingClientRect === "function" ? fab.getBoundingClientRect() : null;
@@ -22755,12 +22773,9 @@ What is typed here stays in this browser.`;
       let run;
       if (still) run = g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: M_MS.reveal, easing: E_EASE, fill: "forwards" });
       else {
-        const sx = to.width / b.width, sy = to.height / b.height;
-        const pose = "translate(" + (to.left - b.left) + "px," + (to.top - b.top) + "px) scale(" + sx + "," + sy + ")";
-        const was = getComputedStyle(g).borderRadius;
-        const round = to.width / 2 / sx + "px / " + to.height / 2 / sy + "px";
+        const pose = edFlyPose(b, to);
         run = g.animate(
-          [{ transform: "none", opacity: 1, borderRadius: was }, { opacity: 1, offset: 0.55 }, { transform: pose, opacity: 0, borderRadius: round }],
+          [{ transform: "none", opacity: 1 }, { opacity: 1, offset: 0.55 }, { transform: pose, opacity: 0 }],
           { duration: M_MS.fly, easing: E_FLY, fill: "forwards" }
         );
       }
@@ -22779,12 +22794,9 @@ What is typed here stays in this browser.`;
       el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: M_MS.reveal, easing: E_EASE, fill: "backwards" });
       return;
     }
-    const sx = from.width / b.width, sy = from.height / b.height;
-    const pose = "translate(" + (from.left - b.left) + "px," + (from.top - b.top) + "px) scale(" + sx + "," + sy + ")";
-    const was = getComputedStyle(el).borderRadius;
-    const round = from.width / 2 / sx + "px / " + from.height / 2 / sy + "px";
+    const pose = edFlyPose(b, from);
     el.animate(
-      [{ transform: pose, opacity: 0, borderRadius: round, transformOrigin: "0 0" }, { opacity: 1, offset: 0.45 }, { transform: "none", opacity: 1, borderRadius: was, transformOrigin: "0 0" }],
+      [{ transform: pose, opacity: 0, transformOrigin: "0 0" }, { opacity: 1, offset: 0.45 }, { transform: "none", opacity: 1, transformOrigin: "0 0" }],
       { duration: M_MS.fly, easing: E_EASE, fill: "backwards" }
     );
   }
@@ -22823,6 +22835,37 @@ What is typed here stays in this browser.`;
     edPlaceSync();
     return true;
   }
+  function edCardWidth(W) {
+    if (modalCard && modalCard.offsetWidth > 0) return modalCard.offsetWidth;
+    const mw = modalCard && typeof getComputedStyle === "function" ? parseFloat(getComputedStyle(modalCard).maxWidth) : 0;
+    return Math.min(mw > 0 ? mw : 560, Math.max(0, W - 32));
+  }
+  function edCanFitAll() {
+    const n = edWins.length;
+    if (n < 2 || !modalEl) return false;
+    const W = modalEl.clientWidth, w = edCardWidth(W);
+    return w > 0 && n * w + (n - 1) * ED_GAP <= W - 2 * ED_EDGE;
+  }
+  function edBringAllUp(list2) {
+    if (!list2.length) return false;
+    const from = edFabRect();
+    const at = document.activeElement;
+    if (edRest && at && at !== document.body && !modalEl.contains(at)) edDeskFocus = at;
+    const last = edHist.filter((r) => r.min).pop() || list2[list2.length - 1];
+    list2.forEach((r) => {
+      r.min = false;
+    });
+    if (last && last !== edActiveWin) {
+      edActivate(last, true);
+    } else {
+      edRestEnd();
+      edRefreshNow();
+      edPlaceSync();
+      edFocusOn(edEdFocus && modalCard.contains(edEdFocus) ? edEdFocus : modalCard);
+    }
+    list2.forEach((r) => edFlyIn(edElOf(r), from));
+    return true;
+  }
   function edMinList() {
     return edWins.filter((r) => r.min).sort((a, b) => a.seq - b.seq);
   }
@@ -22831,6 +22874,7 @@ What is typed here stays in this browser.`;
     const list2 = edMinList();
     if (!list2.length) return false;
     if (list2.length === 1) return edBringUp(list2[0]);
+    if (edCanFitAll()) return edBringAllUp(list2);
     return edShowOpen();
   }
   function edWinDirty(r) {
@@ -22860,7 +22904,7 @@ What is typed here stays in this browser.`;
       fab.classList.toggle("unsaved", up && unsaved);
       const b = fab.querySelector(".fab-badge");
       if (b) b.textContent = up ? String(n) : "";
-      const say = t(n === 1 ? "Bring back the minimised editor" : "Choose a minimised editor") + (unsaved ? ". " + t(n === 1 ? "Its unsaved changes are kept" : "Unsaved changes in them are kept") : "");
+      const say = t(n === 1 ? "Bring back the minimised editor" : edCanFitAll() ? "Bring back the minimised editors" : "Choose a minimised editor") + (unsaved ? ". " + t(n === 1 ? "Its unsaved changes are kept" : "Unsaved changes in them are kept") : "");
       fab.title = say;
       fab.setAttribute("aria-label", say);
     }
@@ -22915,6 +22959,7 @@ What is typed here stays in this browser.`;
       });
     });
     edPlaceSync();
+    edReopenDue();
     return true;
   }
   function edShowPick(rec) {
@@ -22966,43 +23011,35 @@ What is typed here stays in this browser.`;
     const place = ED_PLACE_KINDS.indexOf(cfg.place) >= 0;
     const edition = edEditionReset;
     edEditionReset = false;
-    if (place && edHeld) {
-      const h = edHeld;
-      edHeld = null;
-      modalEl.classList.remove("ed-held");
-      return h.dirty && h.again ? { was: h.typed, again: h.again } : null;
-    }
+    if (place && edHeld) edRestore(true);
     if (place && !modalEl.hidden && edPlaceKind) {
-      const w = edWinOf(cfg.place);
+      const entry = cfg.entry == null ? null : cfg.entry;
+      const w = edWinOf(cfg.place, entry);
       if (w && w !== edActiveWin) edActivate(w, true);
-      else if (!w) {
-        edShelve();
-        return null;
-      }
+      else if (!w && !edInPlace) edShelve();
+      return;
     }
-    if (modalEl.hidden || !edPlaceKind) return null;
-    if (!place) {
-      if (!edHeld) {
-        edHold();
-        edHeld.editionReset = edition;
-        modalEl.classList.add("ed-held");
-      }
-      return null;
+    if (modalEl.hidden || !edPlaceKind) return;
+    if (!place && !edHeld) {
+      edHold();
+      edHeld.editionReset = edition;
+      modalEl.classList.add("ed-held");
     }
-    return !edStepping && edAgain && edDirty() ? { was: edTyped(), again: edAgain } : null;
   }
-  function edAfterOpen(cfg, leaving) {
+  function edAfterOpen(cfg) {
     const place = ED_PLACE_KINDS.indexOf(cfg.place) >= 0;
     if (place && modalEl.hidden === false && !edPlaceKind) edDeskFocus = modalOpener;
     edAgain = place && typeof cfg.again === "function" ? cfg.again : null;
     if (place) {
+      const entry = cfg.entry == null ? null : cfg.entry;
       if (!edActiveWin) {
-        edActiveWin = { kind: cfg.place, seq: ++edSeq, shell: null, state: null, cause: "", min: false };
+        edActiveWin = { kind: cfg.place, entry, seq: ++edSeq, shell: null, state: null, cause: "", min: false };
         edWins.push(edActiveWin);
       }
       edActiveWin.kind = cfg.place;
+      edActiveWin.entry = entry;
       edFrontHist(edActiveWin);
-      edEntry = cfg.entry == null ? null : cfg.entry;
+      edEntry = entry;
       edRefresh = typeof cfg.refresh === "function" ? cfg.refresh : null;
       edMulti();
     }
@@ -23010,23 +23047,44 @@ What is typed here stays in this browser.`;
     placeDialog(cfg.place);
     if (edPlaceKind && edBaseline === null) edMarkClean();
     edSubjectOpen(cfg);
-    if (leaving) offerUndo(
-      "Moved on without saving the changes",
-      () => edGo(() => {
-        leaving.again();
-        edRetype(leaving.was);
-      }),
-      null,
-      () => document.querySelector("#modalTitle .modal-t") || document.getElementById("modalTitle")
-    );
+  }
+  function edReopen(fn) {
+    const was = edInPlace;
+    edInPlace = true;
+    try {
+      return fn();
+    } finally {
+      edInPlace = was;
+    }
+  }
+  function edReopenHere() {
+    const win = edActiveWin;
+    return (fn) => {
+      if (!win || edWins.indexOf(win) < 0 || modalEl.hidden) return;
+      win.reopen = fn;
+      edReopenDue();
+    };
+  }
+  function edReopenDue() {
+    const r = edActiveWin;
+    if (!r || !r.reopen || edRest || r.min || edHeld || edShow || modalEl.hidden) return;
+    const fn = r.reopen;
+    r.reopen = null;
+    edReopen(fn);
+  }
+  function edSelfRedraw(fn) {
+    const step = edStepping, place = edInPlace;
+    edStepping = true;
+    edInPlace = true;
+    try {
+      return fn();
+    } finally {
+      edStepping = step;
+      edInPlace = place;
+    }
   }
   function edGo(run) {
-    edStepping = true;
-    try {
-      edNavTo(run);
-    } finally {
-      edStepping = false;
-    }
+    edSelfRedraw(() => edNavTo(run));
   }
   function edHold() {
     let at = document.activeElement;
@@ -23047,7 +23105,7 @@ What is typed here stays in this browser.`;
     edUnstand();
     edMarks();
   }
-  function edRestore() {
+  function edRestore(quiet) {
     const h = edHeld;
     edHeld = null;
     modalCard.innerHTML = "";
@@ -23065,9 +23123,11 @@ What is typed here stays in this browser.`;
       modalEl.classList.add("ed-rest");
       modalCard.removeAttribute("aria-modal");
     }
+    if (quiet) return;
     edPlaceSync();
     if (edRest) edFocusOn(h.desk && document.contains(h.desk) ? h.desk : null);
     else edFocusOn(h.focus && modalCard.contains(h.focus) ? h.focus : modalCard);
+    edReopenDue();
   }
   function wireFabArrival() {
     const stack = document.getElementById("fabStack");
@@ -23121,12 +23181,7 @@ What is typed here stays in this browser.`;
       if (edEditionReset && edAgain && !(modalResetFn && modalResetFn()) && e.target.closest && e.target.closest(".mf-reset")) {
         e.preventDefault();
         e.stopPropagation();
-        edStepping = true;
-        try {
-          edAgain();
-        } finally {
-          edStepping = false;
-        }
+        edSelfRedraw(edAgain);
       }
     }, true);
   }
@@ -23202,12 +23257,7 @@ What is typed here stays in this browser.`;
       return;
     }
     if (!edDirty() && edAgain) {
-      edStepping = true;
-      try {
-        edAgain();
-      } finally {
-        edStepping = false;
-      }
+      edSelfRedraw(edAgain);
       return;
     }
     edUnGone();
@@ -23223,12 +23273,7 @@ What is typed here stays in this browser.`;
     const same = (a, b) => !!(a && b && a.fields.length === b.fields.length && a.segs.length === b.segs.length && String(a.keys) === String(b.keys));
     if (!same(base, was)) return null;
     const tf = was.fields.map((v, i) => v !== base.fields[i]), ts = was.segs.map((v, i) => v !== base.segs[i]);
-    edStepping = true;
-    try {
-      edAgain();
-    } finally {
-      edStepping = false;
-    }
+    edSelfRedraw(edAgain);
     const now = edTyped();
     if (!same(now, was)) {
       edRetype(was, { f: (i) => tf[i], s: (i) => ts[i] });
@@ -23267,15 +23312,18 @@ What is typed here stays in this browser.`;
     h.after(p);
     translateTree(p);
   }
-  var ED_CHROME_IDS = ["modalTitle", "modalMin", "modalX", "edPrev", "edNext"];
   var edWins = [];
   var edHist = [];
   var edActiveWin = null;
   var edSeq = 0;
   var edEntry = null;
   var edRefresh = null;
-  function edWinOf(kind) {
-    return edWins.filter((r) => r.kind === kind)[0] || null;
+  function edWinEntry(r) {
+    return r === edActiveWin ? edEntry : r.state ? r.state.entry : r.entry;
+  }
+  function edWinOf(kind, entry) {
+    if (entry == null) return null;
+    return edWins.filter((r) => r.kind === kind && edWinEntry(r) === entry)[0] || null;
   }
   function edFrontHist(rec) {
     edHist = edHist.filter((r) => r !== rec);
@@ -23350,6 +23398,16 @@ What is typed here stays in this browser.`;
     modalNameFn = null;
     modalResetFn = null;
   }
+  var ED_ID_REFS = ["for", "aria-controls", "aria-labelledby", "aria-describedby", "aria-activedescendant"];
+  function edShelveRefs(sh, away) {
+    ED_ID_REFS.forEach((a) => {
+      const from = away ? a : "data-ed-" + a, to = away ? "data-ed-" + a : a;
+      sh.querySelectorAll("[" + from + "]").forEach((el) => {
+        el.setAttribute(to, el.getAttribute(from));
+        el.removeAttribute(from);
+      });
+    });
+  }
   function edShelve() {
     const rec = edActiveWin;
     if (!rec || !edPlaceKind) return null;
@@ -23366,10 +23424,10 @@ What is typed here stays in this browser.`;
     sh.style.maxHeight = box.height + "px";
     Array.from(modalCard.childNodes || []).forEach((k) => sh.appendChild(k));
     sh.querySelectorAll("[id]").forEach((el) => {
-      if (ED_CHROME_IDS.indexOf(el.id) < 0) return;
       el.setAttribute("data-ed-id", el.id);
       el.removeAttribute("id");
     });
+    edShelveRefs(sh, true);
     modalEl.insertBefore(sh, modalCard);
     kept.forEach((k) => {
       k[0].scrollTop = k[1];
@@ -23405,6 +23463,7 @@ What is typed here stays in this browser.`;
       el.id = el.getAttribute("data-ed-id");
       el.removeAttribute("data-ed-id");
     });
+    edShelveRefs(sh, false);
     Array.from(sh.childNodes || []).forEach((k) => modalCard.appendChild(k));
     sh.remove();
     rec.shell = null;
@@ -23420,6 +23479,7 @@ What is typed here stays in this browser.`;
     edCause = rec.cause || "";
     rec.cause = "";
     edSubjectCheck();
+    edReopenDue();
   }
   function edActivate(rec, keys) {
     if (!rec || rec === edActiveWin || !rec.shell) return;
@@ -23459,7 +23519,7 @@ What is typed here stays in this browser.`;
       if (!r.shell || !r.state || !r.state.refresh) return;
       const clean = r.state.baseline === null || edFormState(r.shell) === r.state.baseline;
       try {
-        r.state.refresh();
+        r.state.refresh(r.shell);
       } catch (e) {
       }
       if (clean && r.state.baseline !== null) {
@@ -23469,16 +23529,17 @@ What is typed here stays in this browser.`;
     });
   }
   function edAlreadyOpen(kind, entry) {
-    if (entry == null || edStepping || modalEl.hidden) return false;
-    const w = edWinOf(kind);
+    if (entry == null || modalEl.hidden) return false;
+    const w = edWinOf(kind, entry);
     if (!w) return false;
+    if (edStepping && w === edActiveWin) return false;
+    if (edHeld) edRestore(true);
     if (w === edActiveWin) {
-      if (edEntry !== entry || !edRest) return false;
+      if (!edRest) return false;
       edShowEnd();
       edToFront();
       return true;
     }
-    if (w.state.entry !== entry) return false;
     edShowEnd();
     edActivate(w, true);
     return true;
@@ -23488,6 +23549,10 @@ What is typed here stays in this browser.`;
     if (edShow) {
       edShow = false;
       modalEl.classList.remove("ed-show");
+    }
+    if (edHeld) {
+      edHeld = null;
+      modalEl.classList.remove("ed-held");
     }
     edWins.forEach((r) => {
       if (r.shell) r.shell.remove();
@@ -23499,13 +23564,15 @@ What is typed here stays in this browser.`;
     if (!modalEl.hidden) closeModal();
     if (!kept.length) return;
     offerUndo("Moved on without saving the changes", () => edBringBack(kept), null, () => document.getElementById("catNow"));
-    const u = document.getElementById("eUndo");
-    if (u) u.classList.add("e-undo-top");
   }
   function edDirtyWins() {
     const out = [];
     edWins.forEach((r) => {
       if (r === edActiveWin) {
+        if (edHeld) {
+          if (edHeld.again && edHeld.dirty) out.push({ seq: r.seq, again: edHeld.again, typed: edHeld.typed, front: 1 });
+          return;
+        }
         if (edAgain && edDirty()) out.push({ seq: r.seq, again: edAgain, typed: edTyped(), front: 1 });
         return;
       }
@@ -23518,11 +23585,12 @@ What is typed here stays in this browser.`;
   function edBringBack(kept) {
     if (hooks.tourActive && hooks.tourActive() && hooks.endTour) hooks.endTour(false);
     kept.forEach((k) => {
+      const step = edStepping;
       edStepping = true;
       try {
         k.again();
       } finally {
-        edStepping = false;
+        edStepping = step;
       }
       edRetype(k.typed);
     });
@@ -24187,7 +24255,10 @@ What is typed here stays in this browser.`;
     let rows = st.rows.slice(), touched = false, drag = null, marked = 0, hits = [];
     const own = () => !!catalog && !nextSameIds(nextIdsOf(rows), catIds);
     const changed = () => st.changed && own() && !touched;
-    const el = (id) => modalCard && modalCard.querySelector("#" + id);
+    const el = (id, root) => {
+      const r = root || modalCard;
+      return r && (r.querySelector("#" + id) || r.querySelector('[data-ed-id="' + id + '"]'));
+    };
     const entryFor = (id) => rows.concat(catalog || [], st.rows).find((e) => e.to === id) || { to: id };
     function sum() {
       const n = rows.length ? String(rows.length) : t("none");
@@ -24215,20 +24286,20 @@ What is typed here stays in this browser.`;
     function body() {
       return '<div class="nx" data-i18n-skip><input type="hidden" id="meNextIds" value="' + esc(JSON.stringify(nextIdsOf(rows))) + '">' + (catalog ? '<div class="nx-src" id="meNextSrc">' + srcHtml() + "</div>" : "") + '<ol class="nx-list" id="meNextList">' + rows.map(rowHtml2).join("") + '</ol><div class="nx-add"><button type="button" class="btn nx-add-btn" id="meNextAdd">' + ICON_PLUS + "<span>" + esc(t("Add a reply")) + '</span></button></div><div class="nx-find" id="meNextFindBox" hidden><input type="text" id="meNextFind" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="meNextHits" aria-label="' + esc(t("Find a card to add")) + '" placeholder="' + esc(t("a card's title")) + '"><div class="nx-hits" id="meNextHits" role="listbox"></div></div>' + (catalog ? '<p class="nx-was" id="meNextWas" hidden>' + esc(wasText()) + "</p>" : "") + "</div>";
     }
-    function sync(focus) {
-      const list2 = el("meNextList");
+    function sync(focus, root) {
+      const list2 = el("meNextList", root);
       if (!list2) return;
       list2.innerHTML = rows.map(rowHtml2).join("");
-      const ids = el("meNextIds");
+      const ids = el("meNextIds", root);
       if (ids) ids.value = JSON.stringify(nextIdsOf(rows));
-      const src = el("meNextSrc");
+      const src = el("meNextSrc", root);
       if (src) src.innerHTML = srcHtml();
-      const was = el("meNextWas");
+      const was = el("meNextWas", root);
       if (was) {
         was.textContent = wasText();
         was.hidden = !own();
       }
-      const s = el("meNextSum");
+      const s = el("meNextSum", root);
       if (s) s.textContent = sum();
       markCutText(list2);
       drawn = drawSig();
@@ -24237,8 +24308,8 @@ What is typed here stays in this browser.`;
     function drawSig() {
       return rows.map(rowHtml2).join("") + srcHtml() + wasText() + sum();
     }
-    function refresh() {
-      if (drag || !el("meNextList")) return;
+    function refresh(root) {
+      if (drag || !el("meNextList", root)) return;
       live.clear();
       (cards || []).forEach((m) => {
         if (m && m.id) live.set(m.id, m);
@@ -24248,8 +24319,8 @@ What is typed here stays in this browser.`;
       catIds = catalog ? nextIdsOf(catalog) : [];
       rows = touched ? rows.filter((e) => live.has(e.to)) : st.rows.slice();
       if (drawSig() === drawn) return;
-      const list2 = el("meNextList"), at = document.activeElement, key = at && list2.contains && list2.contains(at) ? focusKey(at, list2) : null;
-      sync(key ? () => focusSame(list2, key) : null);
+      const list2 = el("meNextList", root), at = document.activeElement, key = at && list2.contains && list2.contains(at) ? focusKey(at, list2) : null;
+      sync(key ? () => focusSame(list2, key) : null, root);
     }
     function change(mutate, focus) {
       touched = true;
@@ -36900,7 +36971,7 @@ What is typed here stays in this browser.`;
       toast(isNew ? "Intent added" : "Intent saved");
       if (isNew) {
         const at = intentIdxOfId(newId);
-        if (at > -1) openIntentEditor(at);
+        if (at > -1) edReopen(() => openIntentEditor(at));
         else doneIntentEditor();
       } else {
         edMarkClean();
@@ -37461,19 +37532,22 @@ What is typed here stays in this browser.`;
     if (key) focusSame(root, key);
     return true;
   }
-  function cardEditorRefresh(nx) {
-    const box = $("#meCatPick");
-    if (box && !box.querySelector(".cat-chip-new")) redrawPick(box, cardCatPickHtml(readCardCatPick()));
-    const k = readCardCatPick(), sum = $("#meCatSum"), said = k ? catIconSvg(k, "cat-ic") + esc(CATS[k] || k) : "";
+  function edScopeEl(root, id) {
+    return root ? root.querySelector("#" + id) || root.querySelector('[data-ed-id="' + id + '"]') : $("#" + id);
+  }
+  function cardEditorRefresh(nx, root) {
+    const box = edScopeEl(root, "meCatPick");
+    if (box && !box.querySelector(".cat-chip-new")) redrawPick(box, cardCatPickHtml(readCardCatPick(root)));
+    const k = readCardCatPick(root), sum = edScopeEl(root, "meCatSum"), said = k ? catIconSvg(k, "cat-ic") + esc(CATS[k] || k) : "";
     if (sum && said && sum._drawn !== said) {
       sum.innerHTML = said;
       sum._drawn = said;
     }
-    if ($("#meIntents")) refreshMeIntentList(readMeIntentIds(), true);
-    if (nx && typeof nx.refresh === "function") nx.refresh();
+    if (edScopeEl(root, "meIntents")) refreshMeIntentList(readMeIntentIds(root), true, root);
+    if (nx && typeof nx.refresh === "function") nx.refresh(root);
   }
-  function readCardCatPick() {
-    const on = $("#meCatPick") && $("#meCatPick").querySelector(".cat-chip.on[data-k]");
+  function readCardCatPick(root) {
+    const box = edScopeEl(root, "meCatPick"), on = box && box.querySelector(".cat-chip.on[data-k]");
     return on ? on.getAttribute("data-k") : "";
   }
   function bindCatPick(box, single) {
@@ -37568,18 +37642,19 @@ What is typed here stays in this browser.`;
     }).join("");
     return rows || '<div class="manage-empty">' + esc(t("No intents available.")) + "</div>";
   }
-  function readMeIntentIds() {
-    return Array.from(document.querySelectorAll("#meIntents input[type=checkbox]:checked")).map((el) => el.value).filter(Boolean);
+  function readMeIntentIds(root) {
+    const box = edScopeEl(root, "meIntents");
+    return Array.from((box || document).querySelectorAll((box ? "" : "#meIntents ") + "input[type=checkbox]:checked")).map((el) => el.value).filter(Boolean);
   }
-  function syncMeIntentPick() {
-    const box = $("#meIntents");
+  function syncMeIntentPick(root) {
+    const box = edScopeEl(root, "meIntents");
     if (!box) return;
     box.querySelectorAll("label").forEach((lab) => {
       const cb = lab.querySelector("input");
       lab.classList.toggle("on", !!(cb && cb.checked));
     });
-    const ids = readMeIntentIds();
-    const sum = $("#meIntentSum");
+    const ids = readMeIntentIds(root);
+    const sum = edScopeEl(root, "meIntentSum");
     if (sum) {
       const count = counted(ids.length, "{N} intent", "{N} intents");
       let txt = t("none");
@@ -37593,18 +37668,18 @@ What is typed here stays in this browser.`;
       sum.textContent = txt;
     }
   }
-  function refreshMeIntentList(keepChecked, follow) {
-    const box = $("#meIntents");
+  function refreshMeIntentList(keepChecked, follow, root) {
+    const box = edScopeEl(root, "meIntents");
     if (!box) return;
-    const selected = keepChecked || readMeIntentIds();
-    const c = readCardCatPick(), html = intentPickHtml(selected, c);
+    const selected = keepChecked || readMeIntentIds(root);
+    const c = readCardCatPick(root), html = intentPickHtml(selected, c);
     if (follow) {
-      if (redrawPick(box, html)) syncMeIntentPick();
+      if (redrawPick(box, html)) syncMeIntentPick(root);
       return;
     }
     box.innerHTML = html;
     box._drawn = html;
-    syncMeIntentPick();
+    syncMeIntentPick(root);
   }
   function storeIntentIds(ids) {
     return (ids || []).map((id) => {
@@ -37746,7 +37821,7 @@ What is typed here stays in this browser.`;
       place: "card",
       entry: savedId,
       /* What another editor saved shows here: the category chips and the linked intents, the picks kept. */
-      refresh: () => cardEditorRefresh(nx),
+      refresh: (root) => cardEditorRefresh(nx, root),
       again: () => openCardEditor(savedId, presetCat, fromManage),
       /* The card as stored, its own fields only: a star, putting it away or moving it is not an edit. */
       subject: () => {
@@ -38103,11 +38178,12 @@ What is typed here stays in this browser.`;
         putOverride(id, overrideAgainstBase(baseCard(id), full));
       }
       if (!isNew) edMarkClean();
+      const reopen = isNew ? edReopenHere() : null;
       afterPaint(() => {
         savePack([savedId]);
         rebuildCards();
         toast(isNew ? "Card added" : "Card saved");
-        if (isNew) openCardEditor(savedId, null, fromManage);
+        if (reopen) reopen(() => openCardEditor(savedId, null, fromManage));
         else refreshDialogChrome();
       });
     };
