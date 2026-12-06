@@ -33,6 +33,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import { createSeatLab, createSigninGuard } from "./seat-lab.mjs";
+import { shellText, shellMain, shellRequire, shellWrite, fileOf } from "./shell-code.cjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
@@ -357,7 +358,7 @@ try {
   };
   const said = [];
   const quiet = { log: s => said.push(String(s)), error: s => said.push("ERR " + String(s)), warn() {} };
-  const SRC = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
+  const SRC = shellText(ROOT);
   const listed = [];
   const written = [];
   const noteWrite = data => { try { written.push(Buffer.isBuffer(data) ? data.toString("utf8") : String(data == null ? "" : data)); } catch (e) { written.push(""); } };
@@ -373,9 +374,9 @@ try {
   const EXPOSE = ["hotkeyRefusal", "pickerPlace", "pickerGrow", "pickClipText", "PICK_SIZE", "HOTKEY_DEFAULT"];
   process.env.XDG_CURRENT_DESKTOP = "GNOME"; /* so the shell's Linux keyring switch (tests/shell-office.mjs 14) stays out, on any machine */
   const SH = seatLab.withSigninLab(() => new Function("require", "__dirname", "__filename", "module", "exports", "console",
-    SRC + "\nreturn { " + EXPOSE.map(n => n + ": " + n).join(", ")
-    + ", __rw: { config: f => { deskAiConfig = f; }, result: t => { pickReworded = t; } } };")(
-    n => (n === "electron" ? electron : (n === "node:fs" || n === "fs") ? shellFs : n === "node:child_process" ? cpStub : nodeRequire(n)),
+    shellMain(SRC + "\nreturn { " + EXPOSE.map(n => n + ": " + n).join(", ")
+    + ", __rw: { config: f => { deskAiConfig = f; }, result: t => { pickReworded = t; } } };"))(
+    shellRequire(n => (n === "electron" ? electron : (n === "node:fs" || n === "fs") ? shellFs : n === "node:child_process" ? cpStub : nodeRequire(n)), path.join(APP, "shell"), SRC, { console: quiet }),
     path.join(APP, "shell"), path.join(APP, "shell", "main.js"),
     { exports: {} }, {}, quiet));
 
@@ -483,8 +484,8 @@ try {
         globalShortcut: { register: (a, fn) => { held2.set(a, fn); return true; }, unregister: a => held2.delete(a), unregisterAll: () => held2.clear(), setSuspended() {} },
         shell: seatLab.labShell(),
       });
-      seatLab.withSigninLab(() => new Function("require", "__dirname", "__filename", "module", "exports", "console", srcText)(
-        n => (n === "electron" ? el2 : (n === "node:fs" || n === "fs") ? signinGuard.shellFs : n === "node:child_process" ? cpStub : nodeRequire(n)),
+      seatLab.withSigninLab(() => new Function("require", "__dirname", "__filename", "module", "exports", "console", shellMain(srcText))(
+        shellRequire(n => (n === "electron" ? el2 : (n === "node:fs" || n === "fs") ? signinGuard.shellFs : n === "node:child_process" ? cpStub : nodeRequire(n)), path.join(APP, "shell"), srcText, { console: quiet }),
         path.join(APP, "shell"), path.join(APP, "shell", "main.js"), { exports: {} }, {}, quiet));
       await until(() => wins2.length > 0 && held2.has("Control+Shift+Space"), 5000);
       const d = wins2[0];
@@ -512,13 +513,13 @@ try {
     if (process.env.ETIUDA_PLANTS === "off") console.log("  SKIP  2g0p lifting plant:pick-works opens a picker on an unseated desk (ETIUDA_PLANTS=off)");
     else {
       const mainPath = path.join(ROOT, "shell", "main.js");
-      const mainBytes = fs.readFileSync(mainPath);
+      const mainBytes = shellText(mainPath);
       const lines = SRC.split("\n");
       const hits = lines.filter(l => l.indexOf("plant:pick-works") >= 0);
       const lifted = lines.filter(l => l.indexOf("plant:pick-works") < 0).join("\n");
       const ctrl = await runUnseated(SRC, "ctrl");
       const planted = hits.length === 1 ? await runUnseated(lifted, "plant") : null;
-      const sameFile = fs.readFileSync(mainPath).equals(mainBytes);
+      const sameFile = (shellText(mainPath) === mainBytes);
       check(hits.length === 1 && ctrl.wins === 1 && ctrl.focused && !ctrl.askedPick
         && !!planted && !planted.focused && (planted.wins > 1 || planted.askedPick) && sameFile,
         "2g0p lifting plant:pick-works lets the hotkey open a picker on a desk with no seat instead of focusing the desk: "
@@ -933,7 +934,7 @@ try {
       console.log("  SKIP  2g2p1 lifting plant:stop-hide-picker leaves a visible picker open after stop (ETIUDA_PLANTS=off)");
     } else {
       const mainPath = path.join(ROOT, "shell", "main.js");
-      const mainBytes = fs.readFileSync(mainPath);
+      const mainBytes = shellText(mainPath);
       const mainLines = SRC.split("\n");
       const pIdx = mainLines.findIndex(l => l.indexOf("plant:picker-ipc-works") >= 0);
       let ipcTurned = false;
@@ -969,8 +970,8 @@ try {
           globalShortcut: { register: (a, fn) => { heldP.set(a, fn); return true; }, unregister: a => heldP.delete(a), unregisterAll: () => heldP.clear(), setSuspended() {} },
           shell: seatLab.labShell(),
         });
-        seatLab.withSigninLab(() => new Function("require", "__dirname", "__filename", "module", "exports", "console", plantedLines.join("\n"))(
-          n => (n === "electron" ? elP : (n === "node:fs" || n === "fs") ? signinGuard.shellFs : n === "node:child_process" ? cpStub : nodeRequire(n)),
+        seatLab.withSigninLab(() => new Function("require", "__dirname", "__filename", "module", "exports", "console", shellMain(plantedLines.join("\n")))(
+          shellRequire(n => (n === "electron" ? elP : (n === "node:fs" || n === "fs") ? signinGuard.shellFs : n === "node:child_process" ? cpStub : nodeRequire(n)), path.join(APP, "shell"), plantedLines.join("\n"), { console: quiet }),
           path.join(APP, "shell"), path.join(APP, "shell", "main.js"), { exports: {} }, {}, quiet));
         await until(() => winsP.length > 0 && heldP.has("Control+Shift+Space"), 5000);
         const dP = winsP[0];
@@ -989,7 +990,7 @@ try {
         const leakedCopy = await invP["etiuda:pick-copy"](pEvP(), JSON.stringify({ id: "c-lamp", vi: 0 }));
         ipcTurned = leakedCopy === true && clipP.length === 1;
       }
-      check(pIdx >= 0 && ipcTurned && fs.readFileSync(mainPath).equals(mainBytes),
+      check(pIdx >= 0 && ipcTurned && (shellText(mainPath) === mainBytes),
         "2g1p1 lifting plant:picker-ipc-works lets a stopped picker copy through etiuda:pick-copy: " + JSON.stringify({ hit: pIdx >= 0, ipcTurned }));
 
       const pickPath = path.join(ROOT, "src", "modules", "pick.js");
@@ -1044,8 +1045,8 @@ try {
           globalShortcut: { register: (a, fn) => { heldH.set(a, fn); return true; }, unregister: a => heldH.delete(a), unregisterAll: () => heldH.clear(), setSuspended() {} },
           shell: seatLab.labShell(),
         });
-        seatLab.withSigninLab(() => new Function("require", "__dirname", "__filename", "module", "exports", "console", plantedLines.join("\n"))(
-          n => (n === "electron" ? elH : (n === "node:fs" || n === "fs") ? signinGuard.shellFs : n === "node:child_process" ? cpStub : nodeRequire(n)),
+        seatLab.withSigninLab(() => new Function("require", "__dirname", "__filename", "module", "exports", "console", shellMain(plantedLines.join("\n")))(
+          shellRequire(n => (n === "electron" ? elH : (n === "node:fs" || n === "fs") ? signinGuard.shellFs : n === "node:child_process" ? cpStub : nodeRequire(n)), path.join(APP, "shell"), plantedLines.join("\n"), { console: quiet }),
           path.join(APP, "shell"), path.join(APP, "shell", "main.js"), { exports: {} }, {}, quiet));
         await until(() => winsH.length > 0 && heldH.has("Control+Shift+Space"), 5000);
         const dH = winsH[0];
@@ -1061,7 +1062,7 @@ try {
         await adH.ask("etiuda:signin-out");
         hideTurned = winsH[1].visible === true;
       }
-      check(hIdx >= 0 && hideTurned && fs.readFileSync(mainPath).equals(mainBytes),
+      check(hIdx >= 0 && hideTurned && (shellText(mainPath) === mainBytes),
         "2g2p1 lifting plant:stop-hide-picker leaves a visible picker open after stop: " + JSON.stringify({ hit: hIdx >= 0, hideTurned }));
     }
   }
@@ -1170,7 +1171,7 @@ try {
        waiting on a helper that never answers, and the selection's branch rewritten never uses the words. */
     if (process.env.ETIUDA_PLANTS === "off") console.log("  SKIP  2s4 the selection's two plants (ETIUDA_PLANTS=off)");
     else {
-      const decl = (src, name) => { const at = src.indexOf("function " + name + "("); let i = src.indexOf("{", at), d = 0;
+      const decl = (src, name) => { src = fileOf(src, "function " + name + "("); const at = src.indexOf("function " + name + "("); let i = src.indexOf("{", at), d = 0;
         for (; i < src.length; i++) { if (src[i] === "{") d++; else if (src[i] === "}" && --d === 0) break; } return at < 0 ? "" : src.slice(at, i + 1); };
       const SELSRC = decl(SRC, "caretSelection"), TOGGLE = decl(SRC, "pickToggle");
       const waitLine = SELSRC.split("\n").filter(l => l.indexOf("plant:selection-wait") >= 0);
@@ -1269,7 +1270,7 @@ try {
     caret.sel = null;
     if (process.env.ETIUDA_PLANTS === "off") console.log("  NOT RUN  2e5 the editability field's two plants (ETIUDA_PLANTS=off)");
     else {
-      const decl = (src, name) => { const at = src.indexOf("function " + name + "("); let i = src.indexOf("{", at), d = 0;
+      const decl = (src, name) => { src = fileOf(src, "function " + name + "("); const at = src.indexOf("function " + name + "("); let i = src.indexOf("{", at), d = 0;
         for (; i < src.length; i++) { if (src[i] === "{") d++; else if (src[i] === "}" && --d === 0) break; } return at < 0 ? "" : src.slice(at, i + 1); };
       const FACT = decl(SRC, "readSelectionFact"), LINEF = decl(SRC, "pickFactLine");
       const fieldHits = FACT.split("\n").filter(l => l.indexOf("plant:editable-field") >= 0);
@@ -1448,8 +1449,9 @@ try {
     if (process.env.ETIUDA_PLANTS === "off") console.log("  SKIP  7rw5 plant:reword-put-same (ETIUDA_PLANTS=off)");
     else {
       /* The handler alone, sliced from shell/main.js and run on stand-ins, with the same-words test rewritten to always. */
-      const at = SRC.indexOf('ipcMain.handle("etiuda:pick-put", (e) => {'), end = SRC.indexOf("\n});\n", at);
-      const body = at < 0 || end < 0 ? "" : SRC.slice(SRC.indexOf("{", at) + 1, end);
+      const PUT = fileOf(SRC, 'ipcMain.handle("etiuda:pick-put", (e) => {');
+      const at = PUT.indexOf('ipcMain.handle("etiuda:pick-put", (e) => {'), end = PUT.indexOf("\n});\n", at);
+      const body = at < 0 || end < 0 ? "" : PUT.slice(PUT.indexOf("{", at) + 1, end);
       const runPut = async src => {
         const ran = [];
         const fn = new Function("e", "fromPicker", "pickerWorks", "pickReworded", "pickClipText", "pickSelectedNow", "pickTarget", "clipboard", "hidePicker",
@@ -1867,7 +1869,7 @@ try {
       "4col1 the suggested intents are a column beside the replies: a split holds both, the column 168 px with a hairline on its right, each intent a"
       + " full-width row, no band cap and no third-of-the-band chip width (was: a wrapping band, 4chips3): "
       + J4c({ sp: sheetOf(doc, "#sp"), sg: sheetOf(doc, "#sg"), btn: sheetOf(doc, "#sg button") }));
-    const mainSrc = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
+    const mainSrc = shellText(ROOT);
     const size = /const PICK_SIZE = \{ width: (\d+), height: (\d+) \}/.exec(mainSrc);
     const sgR = sheetOf(doc, "#sg"), bodyR = sheetOf(doc, "body"), spR = sheetOf(doc, "#sp"),
       topR = sheetOf(doc, "#top"), rowR = sheetOf(doc, "#rows li"), footR = sheetOf(doc, "footer");
@@ -2021,14 +2023,16 @@ try {
   const blank = s => ESB.transformSync(s, { loader: "js", legalComments: "none", charset: "utf8", minifyWhitespace: true }).code;
   const PRE = fs.readFileSync(path.join(ROOT, "shell", "preload.js"), "utf8");
   /* The shell is main.js, the preload and every file main.js requires from beside itself, read as one text. */
-  const BESIDE = [...SRC.matchAll(/require\(path\.join\(__dirname, ((?:"[\w.-]+", )*"[\w.-]+")\)\)/g)]
+  /* main.js's own text here: the parts are added by name below, each once. */
+  const MAIN_ALONE = shellMain(SRC);
+  const BESIDE = [...MAIN_ALONE.matchAll(/require\(path\.join\(__dirname, ((?:"[\w.-]+", )*"[\w.-]+")\)\)/g)]
     .map(m => m[1].replace(/"/g, "").split(", ").join("/"));
   /* And what those require from beside themselves: the relay's channel layer takes its blob rules from shell/relay/. */
   for (const n of BESIDE.slice()) for (const m of fs.readFileSync(path.join(ROOT, "shell", n), "utf8").matchAll(/require\("\.\/([\w.-]+)"\)/g)) {
     const near = path.posix.join(path.posix.dirname(n), m[1]);
     if (BESIDE.indexOf(near) < 0) BESIDE.push(near);
   }
-  const shellCode = [SRC, PRE].concat(BESIDE.map(n => fs.readFileSync(path.join(ROOT, "shell", n), "utf8"))).map(blank).join("\n");
+  const shellCode = [MAIN_ALONE, PRE].concat(BESIDE.map(n => fs.readFileSync(path.join(ROOT, "shell", n), "utf8"))).map(blank).join("\n");
   const shellBare = mask(shellCode);
   const modDir = path.join(ROOT, "src", "modules");
   const engineCode = fs.readdirSync(modDir).filter(f => f.endsWith(".js")).map(f => blank(fs.readFileSync(path.join(modDir, f), "utf8")))
@@ -2360,7 +2364,7 @@ try {
     + " the same " + sortedFiles.length + " files");
   /* 5i. A picture the shell reads beside itself at run time (the tray's, by a file name held in a variable, which 5h's
      require walk cannot see) is in the builder's files too: the desk shipped without its tray picture on 2026-11-09. */
-  const mainText = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
+  const mainText = shellText(ROOT);
   const pictures = [...new Set([...mainText.matchAll(/"([\w.-]+\.(?:ico|png))"/g)].map(m => "shell/" + m[1]))];
   /* A picture main.js names that is not under shell/ at all (renamed or deleted) would fail only at run time. */
   const picturesAbsent = pictures.filter(rel => !fs.existsSync(path.join(ROOT, rel)));
@@ -3127,7 +3131,7 @@ try {
     };
 
     const mainPath = path.join(ROOT, "shell", "main.js");
-    const shellBytes = fs.readFileSync(mainPath);
+    const shellBytes = shellText(mainPath);
     const shellSrc = shellBytes.toString("utf8");
     const wordsSrc = fs.readFileSync(path.join(ROOT, "src", "modules", "words.js"), "utf8");
     const scoringSrc = fs.readFileSync(path.join(ROOT, "src", "modules", "scoring.js"), "utf8");
@@ -3153,7 +3157,7 @@ try {
       try { fs.rmSync(scratchDir, { recursive: true, force: true }); } catch {}
     }
 
-    const sameFile = fs.readFileSync(mainPath).equals(shellBytes);
+    const sameFile = (shellText(mainPath) === shellBytes);
     check(realDiffs.length === 0 && plantTurned && sameFile,
       "7x ranking constants in shell/main.js match src/modules (and lifting plant:pick-weight turns red): "
       + (realDiffs.length ? realDiffs.join("; ") : "matched") + ", plant " + (plantTurned ? "turned" : "missed") + ", sha " + (sameFile ? "restored" : "differs"));

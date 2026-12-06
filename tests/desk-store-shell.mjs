@@ -17,11 +17,12 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { shellText, shellMain, shellRequire, shellWrite, fileOf } from "./shell-code.cjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
-const MAIN = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
+const MAIN = shellText(ROOT);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const EXPECTED = 268; /* x6o, x6r, x6l, x6a and their 6 plants retired after etiuda:open-set-aside was removed (278 before) */
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-store-shell-"));
@@ -320,8 +321,8 @@ function boot(src, o) {
   const holder = {};
   const fsMod = opt.fsWrap ? opt.fsWrap(nodeRequire("node:fs")) : null;
   try {
-    new Function("require", "__dirname", "__filename", "module", "exports", "console", "__test", "setTimeout", "clearTimeout", src + TAIL)(
-      n => (n === "electron" ? electron : (fsMod && (n === "fs" || n === "node:fs")) ? fsMod : nodeRequire(n)),
+    new Function("require", "__dirname", "__filename", "module", "exports", "console", "__test", "setTimeout", "clearTimeout", shellMain(src + TAIL))(
+      shellRequire(n => (n === "electron" ? electron : (fsMod && (n === "fs" || n === "node:fs")) ? fsMod : nodeRequire(n)), path.join(ROOT, "shell"), src, { console: quiet }),
       path.join(ROOT, "shell"), path.join(ROOT, "shell", "main.js"), { exports: {} }, {}, quiet, holder,
       opt.timers ? opt.timers.set : setTimeout, opt.timers ? opt.timers.clear : clearTimeout);
   } finally {

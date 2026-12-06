@@ -25,6 +25,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { shellText, shellMain, shellRequire, shellWrite, fileOf } from "./shell-code.cjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 if (process.env.ETIUDA_PLANTS_COPY !== "1") {
@@ -64,7 +65,10 @@ fs.mkdirSync(path.join(LAB, "documents"), { recursive: true });
 process.env.ETIUDA_TEST_DOCUMENTS = path.join(LAB, "documents");
 process.env.XDG_CURRENT_DESKTOP = "GNOME";
 const MAIN = path.join(ROOT, "shell", "main.js");
-const pristine = fs.readFileSync(MAIN);
+/* MAIN is read and written as the shell's code, main.js and the parts it requires (tests/shell-code.cjs). */
+const readCode = (file) => (file === MAIN ? Buffer.from(shellText(MAIN)) : fs.readFileSync(file));
+const writeCode = (file, bytes) => (file === MAIN ? shellWrite(MAIN, Buffer.from(bytes).toString("utf8")) : fs.writeFileSync(file, bytes));
+const pristine = readCode(MAIN);
 const pristineSha = crypto.createHash("sha256").update(pristine).digest("hex");
 
 const noop = () => {};
@@ -125,9 +129,9 @@ function loadShell(opts) {
     log: s => said.push(String(s)), error: s => said.push("ERR " + String(s)), warn: s => said.push("WARN " + String(s)),
     info: s => said.push("INFO " + String(s)), debug: s => said.push("DEBUG " + String(s)),
   };
-  const src = typeof o.src === "string" ? o.src : fs.readFileSync(MAIN, "utf8");
-  const api = new Function("require", "__dirname", "__filename", "module", "exports", "console", src + TAIL)(
-    n => (n === "electron" ? electron : nodeRequire(n)),
+  const src = typeof o.src === "string" ? o.src : shellText(MAIN);
+  const api = new Function("require", "__dirname", "__filename", "module", "exports", "console", shellMain(src + TAIL))(
+    shellRequire(n => (n === "electron" ? electron : nodeRequire(n)), path.join(APP, "shell"), src, { console: quiet }),
     path.join(APP, "shell"), path.join(APP, "shell", "main.js"), { exports: {} }, {}, quiet);
   /* The page's side of the channel the shell answers on: an event from the engine's own frame, as fromEngine reads it. */
   const ask = (ch, ...args) => Promise.resolve(invoke[ch]({ sender: { id: 1, once: noop }, senderFrame: ENGINE_FRAME }, ...args));
@@ -182,7 +186,7 @@ function withEnv(name, value, fn) {
 }
 function lift(tag, fn, file, replacement) {
   const target = file || MAIN;
-  const beforeBytes = fs.readFileSync(target);
+  const beforeBytes = readCode(target);
   const digest = crypto.createHash("sha256").update(beforeBytes).digest("hex");
   let turned = false, detail = "plant line absent";
   try {
@@ -191,21 +195,21 @@ function lift(tag, fn, file, replacement) {
     if (at >= 0) {
       if (typeof replacement === "string") lines.splice(at, 1, replacement);
       else lines.splice(at, 1);
-      fs.writeFileSync(target, lines.join("\n"));
-      turned = fn(fs.readFileSync(target, "utf8")) === true;
+      writeCode(target, lines.join("\n"));
+      turned = fn(readCode(target).toString("utf8")) === true;
       detail = turned ? "the check lifted" : "the check still held";
     }
   } catch (e) {
     detail = e && e.message ? e.message : String(e);
   } finally {
-    fs.writeFileSync(target, beforeBytes);
+    writeCode(target, beforeBytes);
   }
-  const back = crypto.createHash("sha256").update(fs.readFileSync(target)).digest("hex") === digest;
+  const back = crypto.createHash("sha256").update(readCode(target)).digest("hex") === digest;
   return { turned, back, detail };
 }
 async function liftAsync(tag, fn, file, replacement) {
   const target = file || MAIN;
-  const beforeBytes = fs.readFileSync(target);
+  const beforeBytes = readCode(target);
   const digest = crypto.createHash("sha256").update(beforeBytes).digest("hex");
   let turned = false, detail = "plant line absent";
   try {
@@ -214,16 +218,16 @@ async function liftAsync(tag, fn, file, replacement) {
     if (at >= 0) {
       if (typeof replacement === "string") lines.splice(at, 1, replacement);
       else lines.splice(at, 1);
-      fs.writeFileSync(target, lines.join("\n"));
-      turned = (await fn(fs.readFileSync(target, "utf8"))) === true;
+      writeCode(target, lines.join("\n"));
+      turned = (await fn(readCode(target).toString("utf8"))) === true;
       detail = turned ? "the check lifted" : "the check still held";
     }
   } catch (e) {
     detail = e && e.message ? e.message : String(e);
   } finally {
-    fs.writeFileSync(target, beforeBytes);
+    writeCode(target, beforeBytes);
   }
-  const back = crypto.createHash("sha256").update(fs.readFileSync(target)).digest("hex") === digest;
+  const back = crypto.createHash("sha256").update(readCode(target)).digest("hex") === digest;
   return { turned, back, detail };
 }
 
@@ -490,12 +494,13 @@ try {
     + beforeHold + ", after " + heldOffers.length + ", " + holdPlant.detail + ", sha " + (holdPlant.back ? "restored" : "differs"));
 
   function createRegisters(src) {
+    src = fileOf(src, "function createWindow(");
     const at = src.indexOf("function createWindow(");
     const end = src.indexOf("function routeTabChord(");
     if (at < 0 || end < at) return false;
     return src.slice(at, end).indexOf('on("did-finish-load", () => { handHeldLink(win); })') >= 0;
   }
-  const registeredNow = createRegisters(fs.readFileSync(MAIN, "utf8"));
+  const registeredNow = createRegisters(shellText(MAIN));
   const loadPlant = lift("plant:link-load", src => !createRegisters(src));
   check(registeredNow && loadPlant.turned && loadPlant.back,
     "3hk createWindow registers the load handler that hands the held link, and lifting plant:link-load drops it: "
@@ -577,12 +582,12 @@ try {
       sameAsDesk: /app\.setAsDefaultProtocolClient\("etiuda"\)/.test(mainSrc),
     };
   }
-  const nshNow = linkInNsh(fs.readFileSync(NSH, "utf8"), fs.readFileSync(MAIN, "utf8"));
+  const nshNow = linkInNsh(fs.readFileSync(NSH, "utf8"), shellText(MAIN));
   check(nshNow.install && nshNow.uninstall && nshNow.hkcu && nshNow.sameAsDesk,
     "987p the desk's installer writes etiuda: where the install mode writes, the three values registerEtiudaLink's call writes, and takes the"
     + " key at uninstall from there and from HKCU only while it opens this desk, no line of it naming HKLM, in the desk's build alone: " + JSON.stringify(nshNow));
   const nshPlants = ["plant:f6-link-name", "plant:f6-link-flag", "plant:f6-link-open", "plant:f6-link-gone"].map(tag => {
-    const r = lift(tag, src => { const v = linkInNsh(src, fs.readFileSync(MAIN, "utf8")); return !(v.install && v.uninstall); }, NSH);
+    const r = lift(tag, src => { const v = linkInNsh(src, shellText(MAIN)); return !(v.install && v.uninstall); }, NSH);
     return tag + " " + (r.turned ? "turned" : r.detail) + (r.back ? "" : ", sha differs");
   });
   check(nshPlants.every(p => / turned$/.test(p)),
@@ -1262,7 +1267,8 @@ try {
   }
   /* Nothing after the leave waits, for a desk with no stranded lead: from the checks that decide the yes to the join there is no await, so no policy answer or other press can
      turn the decision between the leave and the join, and the desk is never left on no team by a refusal. The await belongs to the stranded join alone. */
-  const awaitFree = text => {
+  const awaitFree = whole => {
+    const text = fileOf(whole, "async function takeInvite");
     const from = text.indexOf("held.forEach(t => forgetLead(t));"), to = text.indexOf("return takeRelayInvite(parsed, name, me, ask);");
     if (from < 0 || to < from) return false;
     const tail = text.slice(from, to), strandedAt = tail.indexOf("if (stranded) {");
@@ -1270,7 +1276,7 @@ try {
     for (let i = tail.indexOf("await "); i >= 0; i = tail.indexOf("await ", i + 1)) awaits.push(i);
     return strandedAt >= 0 && awaits.length > 0 && awaits.every(i => i > strandedAt) && text.slice(text.indexOf("async function takeInvite"), from).indexOf("await ") < 0;
   };
-  const srcNow = fs.readFileSync(MAIN, "utf8");
+  const srcNow = shellText(MAIN);
   const mutated = srcNow.replace("held.forEach(t => forgetLead(t));", "held.forEach(t => forgetLead(t)); await 0;");
   check(awaitFree(srcNow) && !awaitFree(mutated) && mutated !== srcNow,
     "ot7 a yes that leaves another team has no await between its decisions and the join, the await after the leave belonging to the stranded join alone, and the check sees one put between: "
@@ -1278,7 +1284,7 @@ try {
 
   check(regStand.held(), "3h0 every reg call was answered by the stand-in (" + regStand.said() + ")");
 } finally {
-  if (crypto.createHash("sha256").update(fs.readFileSync(MAIN)).digest("hex") !== pristineSha) fs.writeFileSync(MAIN, pristine);
+  if (crypto.createHash("sha256").update(readCode(MAIN)).digest("hex") !== pristineSha) writeCode(MAIN, pristine);
 }
 
 const code = asserted === EXPECTED ? Math.min(failed, 63) : 78;

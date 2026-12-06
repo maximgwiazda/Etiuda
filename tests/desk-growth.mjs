@@ -17,6 +17,7 @@ import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { pathToFileURL, fileURLToPath } from "node:url";
+import { shellText, shellMain, shellRequire } from "./shell-code.cjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
@@ -103,8 +104,9 @@ const said = [];
 const quiet = { log: s => said.push(String(s)), error: s => said.push("ERR " + String(s)), warn: noop };
 const shellSrc = f => fs.readFileSync(path.join(ROOT, "shell", f), "utf8");
 process.env.XDG_CURRENT_DESKTOP = "GNOME"; /* so the shell's Linux keyring switch (tests/shell-office.mjs 14) stays out, on any machine */
-new Function("require", "__dirname", "__filename", "module", "exports", "console", shellSrc("main.js"))(
-  n => (n === "electron" ? electron : nodeRequire(n)), path.join(ROOT, "shell"), path.join(ROOT, "shell", "main.js"),
+const SHELL_CODE = shellText(ROOT);
+new Function("require", "__dirname", "__filename", "module", "exports", "console", shellMain(SHELL_CODE))(
+  shellRequire(n => (n === "electron" ? electron : nodeRequire(n)), path.join(ROOT, "shell"), SHELL_CODE, { console: quiet }), path.join(ROOT, "shell"), path.join(ROOT, "shell", "main.js"),
   { exports: {} }, {}, quiet);
 
 const FRAME = { parent: null, url: "file:///C:/lab/engine/etiuda.html" };

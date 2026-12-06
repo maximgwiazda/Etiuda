@@ -16,6 +16,7 @@ import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { shellText, shellFiles, shellJoin, shellMain } from "./shell-code.cjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const nodeRequire = createRequire(import.meta.url);
@@ -44,7 +45,7 @@ function notRun(line) {
 }
 
 const LAB = realFs.mkdtempSync(path.join(os.tmpdir(), "etiuda-shell-office-"));
-const SRC = realFs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
+const SRC = shellText(ROOT);
 /* The shell reads a catalog from the folder above itself, so it is loaded beside copies of the two
    folders it needs and never above the checkout: an ignored file at a checkout's root is then not
    in this world. */
@@ -227,8 +228,11 @@ function loadShell(opts) {
   /* A file of the shell's own that main.js requires from beside itself is evaluated here too, so the
      stand-ins above reach its own requires: the planted reg tool is the proxy reader's. */
   const own = {};
+  /* A part main.js requires beside it is taken from the shell's code given (tests/shell-code.cjs), so a plant there reaches it. */
+  const shellAt = path.join(o.app || APP, "shell"), given = new Map(shellFiles(o.src || SRC).slice(1));
   const ownModule = n => { const m = { exports: {} };
-    new Function("require", "module", "exports", "__dirname", "__filename", (o.ownSrc && o.ownSrc[path.basename(n)]) || realFs.readFileSync(n, "utf8"))(fakeRequire, m, m.exports, path.dirname(n), n);
+    const part = path.dirname(n) === shellAt && given.get(path.basename(n));
+    new Function("require", "module", "exports", "__dirname", "__filename", (o.ownSrc && o.ownSrc[path.basename(n)]) || part || realFs.readFileSync(n, "utf8"))(fakeRequire, m, m.exports, path.dirname(n), n);
     return m.exports; };
   const fakeRequire = n => (n === "electron" ? electron : (n === "node:fs" || n === "fs") ? fs : n === "node:child_process" ? cp
     : (o.relay && typeof n === "string" && (n.endsWith(path.join("relay", "channel.cjs")) || n.endsWith("relay/channel.cjs"))) ? o.relay
@@ -238,7 +242,7 @@ function loadShell(opts) {
   let api;
   try {
   api = new Function("require", "__dirname", "__filename", "module", "exports", "console", "setTimeout", "clearTimeout",
-    (o.src || SRC) + "\nreturn { " + EXPOSE.map(n => n + ": typeof " + n + " === 'undefined' ? undefined : " + n).join(", ") + " };")(
+    shellMain(o.src || SRC) + "\nreturn { " + EXPOSE.map(n => n + ": typeof " + n + " === 'undefined' ? undefined : " + n).join(", ") + " };")(
     fakeRequire, path.join(o.app || APP, "shell"), path.join(o.app || APP, "shell", "main.js"), { exports: {} }, {}, quiet,
     clock.setTimeout, clock.clearTimeout);
   } finally {
@@ -314,7 +318,8 @@ try {
       "1e the window's place is asked again the same way: " + placeRenames + " rename(s), width " + (place && place.width));
     /* Every other rename in the shell: the export's is the same writeReplacing, and the one left
        is rotateDesk's slot shift, whose failure is an empty slot by design. */
-    const direct = SRC.split("\n").filter(l => /\bfs\.renameSync\(/.test(l) && !/^\s*(\/\/|\*)/.test(l)).length;
+    /* main.js's own lines: a part's renames are its own (tests/shell-code.cjs). */
+    const direct = shellMain(SRC).split("\n").filter(l => /\bfs\.renameSync\(/.test(l) && !/^\s*(\/\/|\*)/.test(l)).length;
     check(direct === 2,
       "1f fs.renameSync is called at two lines of shell/main.js, renamePatiently's and rotateDesk's: " + direct);
 
@@ -406,7 +411,7 @@ try {
 
     // 1k: lifting plant:unique-temp causes concurrent writes to clash on .tmp (ENOENT)
     const mainPath = path.join(ROOT, "shell", "main.js");
-    const beforeBytes = realFs.readFileSync(mainPath);
+    const beforeBytes = shellText(mainPath);
     const beforeSrc = beforeBytes.toString("utf8");
     {
       const lines = beforeSrc.split("\n");
@@ -433,7 +438,7 @@ try {
         }
         turned = crashed;
       }
-      const same = realFs.readFileSync(mainPath).equals(beforeBytes);
+      const same = (shellText(mainPath) === beforeBytes);
       check(turned && same, "1k lifting plant:unique-temp causes concurrent writes to clash on .tmp (ENOENT): turned "
         + turned + ", sha " + (same ? "restored" : "differs"));
     }
@@ -452,7 +457,7 @@ try {
         Splant.api.writeReplacing(targetP, "data\n");
         turned = (fsyncs === 0);
       }
-      const same = realFs.readFileSync(mainPath).equals(beforeBytes);
+      const same = (shellText(mainPath) === beforeBytes);
       check(turned && same, "1l lifting plant:write-fsync skips fsync on temporary file before rename: turned "
         + turned + ", sha " + (same ? "restored" : "differs"));
     }
@@ -481,7 +486,7 @@ try {
         }
         turned = (failed && asks === 10);
       }
-      const same = realFs.readFileSync(mainPath).equals(beforeBytes);
+      const same = (shellText(mainPath) === beforeBytes);
       check(turned && same, "1m lifting plant:rename-retries limits renames to 10 and fails on 15 retries: turned "
         + turned + ", sha " + (same ? "restored" : "differs"));
     }
@@ -1106,7 +1111,8 @@ try {
         && out("") === NONE && out(undefined) === NONE,
         "6k the reader on its own: a script outranks a server, a per-scheme server list passes whole, an address that is not http, https"
         + " or file is none, and no text at all is none");
-      const ownReader = /function (?:proxySwitchesFrom|windowsProxySwitches)\(/.test(SRC);
+      /* The shell's code but win-proxy.cjs, the reader's own file (tests/shell-code.cjs). */
+      const ownReader = /function (?:proxySwitchesFrom|windowsProxySwitches)\(/.test(shellJoin(shellFiles(SRC).filter(([n]) => n !== "win-proxy.cjs")));
       check(!!rd && typeof P.windowsProxySwitches === "function" && typeof P.windowsProxyChange === "function" && !ownReader
         && SRC.split('const { windowsProxySwitches, windowsProxyChange, regOpts } = require(path.join(__dirname, "win-proxy.cjs"));').length === 2,
         "6m the shell holds no reader of its own and takes windowsProxySwitches from shell/win-proxy.cjs beside it, the file 6j and 6k"

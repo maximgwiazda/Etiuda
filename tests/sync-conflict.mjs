@@ -24,6 +24,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const nodeRequire = createRequire(import.meta.url);
 const V2 = await import(pathToFileURL(path.join(ROOT, "src", "modules", "catalog-v2.js")).href);
 import { relayizeDesk, relayMirrorOf, relayMirrorProgram, relayChannelOf } from "./relay-mirror-desk.mjs";
+import { shellText, shellMain, shellRequire, shellWrite, fileOf } from "./shell-code.cjs";
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"));
 
 const EXPECTED = 21;
@@ -72,9 +73,9 @@ function boot(ud, source) {
     clipboard: inert, globalShortcut: inert,
   };
   process.env.XDG_CURRENT_DESKTOP = "GNOME";
-  const src = source == null ? fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8") : source;
+  const src = source == null ? shellText(ROOT) : source;
   new Function("require", "__dirname", "__filename", "module", "exports", "console", "__test",
-    src + "\n__test.isCatalogName = isCatalogName; __test.heed = heedTeam; __test.teamDoc = folderTeamDoc;"
+    shellMain(src + "\n__test.isCatalogName = isCatalogName; __test.heed = heedTeam; __test.teamDoc = folderTeamDoc;"
     + " __test.conflictSiblingName = typeof conflictSiblingName === \"function\" ? conflictSiblingName : null;"
     + " __test.isConflictName = typeof isConflictName === \"function\" ? isConflictName : null;"
     + " __test.deskTrustChecks = typeof deskTrustChecks === \"function\" ? deskTrustChecks : null;"
@@ -83,8 +84,8 @@ function boot(ud, source) {
     + "   const out = JSON.parse(JSON.stringify(doc));"
     + "   out.desk = { id: me.id, key: me.key, box: me.box, name: \"Ada\" };"
     + "   delete out.sig; out.sig = { alg: \"Ed25519\", keyId: me.id };"
-    + "   out.sig.value = branchSign(out); return out; };")(
-    n => (n === "electron" ? electron : nodeRequire(n)),
+    + "   out.sig.value = branchSign(out); return out; };"))(
+    shellRequire(n => (n === "electron" ? electron : nodeRequire(n)), path.join(ROOT, "shell"), src, { console: quiet }),
     path.join(ROOT, "shell"), path.join(ROOT, "shell", "main.js"),
     { exports: {} }, {}, quiet, test);
   const ev = { sender: { id: 1, once: noop }, senderFrame: { parent: null, url: "file:///C:/lab/engine/etiuda.html" } };
@@ -131,7 +132,7 @@ const sameSnap = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 function rowsOf(rows, id) { return (rows || []).filter(r => r && r.id === id); }
 function scratchSource(tag) {
   const at = path.join(ROOT, "shell", "main.js");
-  const before = fs.readFileSync(at);
+  const before = shellText(at);
   const digest = sha(before);
   const text = before.toString("utf8");
   const nl = text.indexOf("\r\n") >= 0 ? "\r\n" : "\n";
@@ -142,12 +143,12 @@ function scratchSource(tag) {
   if (next.length !== lines.length) fs.writeFileSync(scratch, next.join(nl));
   return {
     found: next.length !== lines.length, scratch, digest,
-    same: sha(fs.readFileSync(at)) === digest
+    same: sha(shellText(at)) === digest
   };
 }
 
 try {
-  const homeSrc = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
+  const homeSrc = shellText(ROOT);
 
   /* ---- the Library: both editions of one catalog stay listed ---------------------------------- */
   {
@@ -435,7 +436,7 @@ try {
       const lamp = rowsOf(await A.ask("etiuda:catalog-files"), "lamp-board");
       red = lamp.length === 2;
     }
-    check(one.found && one.same && red && sha(fs.readFileSync(path.join(ROOT, "shell", "main.js"))) === one.digest,
+    check(one.found && one.same && red && sha(shellText(ROOT)) === one.digest,
       "f3n removing plant:f3-one-row in a scratch copy lists both files again, and the checkout is unchanged");
   }
   /* f3o RETIRED. It said: removing plant:f3-team-sibling in a scratch copy heeds the canonical rev, and the checkout is unchanged. The
@@ -452,7 +453,7 @@ try {
       const lamp = rowsOf(await A.ask("etiuda:catalog-files"), "lamp-shop");
       red = lamp.length === 1;
     }
-    check(conf.found && conf.same && red && sha(fs.readFileSync(path.join(ROOT, "shell", "main.js"))) === conf.digest,
+    check(conf.found && conf.same && red && sha(shellText(ROOT)) === conf.digest,
       "f3q removing plant:f3-conflict-only in a scratch copy collapses non-conflict editions, and the checkout is unchanged");
   }
   if (PLANTS_OFF) skip("f3u lifting plant:editions-both lists one edition again: NOT RUN");
@@ -467,7 +468,7 @@ try {
       const lamp = rowsOf(await A.ask("etiuda:catalog-files"), "lamp-board");
       red = lamp.length === 1;
     }
-    check(src.found && src.same && red && sha(fs.readFileSync(path.join(ROOT, "shell", "main.js"))) === src.digest,
+    check(src.found && src.same && red && sha(shellText(ROOT)) === src.digest,
       "f3u lifting plant:editions-both lists one edition again, and the checkout is unchanged");
   }
 

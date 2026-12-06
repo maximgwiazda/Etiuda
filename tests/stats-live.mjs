@@ -23,9 +23,10 @@ const nodeRequire = createRequire(import.meta.url);
 const REG = { policy: null };
 const regStand = nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), REG);
 import { relayMirrorOf, relayMirrorProgram, writeRelayDesk, relayChannelOf } from "./relay-mirror-desk.mjs";
+import { shellText, shellMain, shellRequire, shellWrite } from "./shell-code.cjs";
 const EXPECTED = 32;
 const WORK = path.join(ROOT, "shell", "main.js");
-const GOOD = fs.readFileSync(WORK);
+const GOOD = shellText(WORK);
 const GOOD_HASH = crypto.createHash("sha256").update(GOOD).digest("hex");
 const CLOCK = new Date(2026, 3, 15, 12, 0, 0, 0).getTime();
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
@@ -52,7 +53,7 @@ const eventFor = () => ({ sender: { id: 1, once: noop }, senderFrame: ENGINE_FRA
 let seq = 0;
 
 function loadDesk(ud) {
-  const src = fs.readFileSync(COPY, "utf8");
+  const src = shellText(COPY);
   const said = [];
   const on = {}, invoke = {};
   const quiet = { log: s => said.push(String(s)), error: s => said.push("ERR " + String(s)), warn: noop, info: noop };
@@ -70,8 +71,8 @@ function loadDesk(ud) {
   };
   process.env.XDG_CURRENT_DESKTOP = "GNOME";
   const api = new Function("require", "__dirname", "__filename", "module", "exports", "console",
-    src + "\nreturn { " + EXPOSE.join(", ") + " };")(
-    n => (n === "electron" ? electron : nodeRequire(n)),
+    shellMain(src) + "\nreturn { " + EXPOSE.join(", ") + " };")(
+    shellRequire(n => (n === "electron" ? electron : nodeRequire(n)), APP, src, { console: quiet }),
     APP, COPY, { exports: {} }, {}, quiet);
   const ask = (ch, ...args) => Promise.resolve(invoke[ch](eventFor(), ...args));
   const sent = [];
@@ -207,12 +208,12 @@ try {
   async function prove(name, needle, repl, run) {
     const planted = GOOD.toString("utf8").replace(needle, repl);
     if (planted === GOOD.toString("utf8")) throw new Error("plant missed: " + name);
-    fs.writeFileSync(COPY, planted);
+    shellWrite(COPY, planted);
     let red = false, redWhy = "";
     try { red = !(await run()); }
     catch (e) { red = true; redWhy = e.message; }
-    finally { fs.writeFileSync(COPY, GOOD); }
-    const back = crypto.createHash("sha256").update(fs.readFileSync(COPY)).digest("hex");
+    finally { shellWrite(COPY, GOOD); }
+    const back = crypto.createHash("sha256").update(shellText(COPY)).digest("hex");
     if (back !== GOOD_HASH) throw new Error("sha256 restore failed: " + name);
     console.log("  red  " + name + (red ? " failed under the plant" : " STILL PASSED under the plant")
       + (redWhy ? " (" + redWhy + ")" : ""));
@@ -1061,13 +1062,13 @@ try {
       + (g.why ? ": " + g.why.split("\n")[0] : ""));
   }
 
-  const tree = crypto.createHash("sha256").update(fs.readFileSync(WORK)).digest("hex");
-  const copy = crypto.createHash("sha256").update(fs.readFileSync(COPY)).digest("hex");
+  const tree = crypto.createHash("sha256").update(shellText(WORK)).digest("hex");
+  const copy = crypto.createHash("sha256").update(shellText(COPY)).digest("hex");
   check(tree === GOOD_HASH && copy === GOOD_HASH,
     "891k the worktree source and the copy were restored to " + GOOD_HASH.slice(0, 16));
 } catch (e) {
   console.log("  FAIL the leg did not finish: " + (e && e.stack || e));
-  try { fs.writeFileSync(COPY, GOOD); } catch { /* the copy is disposable */ }
+  try { shellWrite(COPY, GOOD); } catch { /* the copy is disposable */ }
   failed++;
 } finally {
   try { fs.rmSync(LAB, { recursive: true, force: true }); } catch { /* the temp folder's own to clear */ }

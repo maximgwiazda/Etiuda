@@ -31,6 +31,7 @@ import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { shellText, shellMain, shellRequire, fileOf } from "./shell-code.cjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SHELL = path.join(ROOT, "shell");
@@ -90,7 +91,7 @@ function fetchOf(answer) {
 const chatSaying = text => JSON.stringify({ choices: [{ message: { role: "assistant", content: text }, finish_reason: "stop" }] });
 
 /* ---- the shell, electron stubbed, a desk window and a picker made here --------------------------------------------- */
-const MAIN_SRC = fs.readFileSync(path.join(SHELL, "main.js"), "utf8");
+const MAIN_SRC = shellText(SHELL);
 /* Each name of the stage is read only where main.js has it, so a tree without it says which legs fail rather than stopping. */
 /* The desk gate (a desk without a seat does not work) is not this leg's subject, so the shell is loaded as a seated desk: signinWorksNow answers true, as pick.mjs's slices are given it. */
 const MAIN_TAIL = "\nif (typeof signinWorksNow === 'function') signinWorksNow = () => true;\n__test.setWindow = w => { theWindow = w; }; __test.embedSuggest = embedSuggest; __test.pickWithClip = pickWithClip;"
@@ -150,11 +151,15 @@ function loadMain(opts) {
   const aiCopy = o.aiSrc ? aiFrom(o.aiSrc) : null;
   /* A leg's own child_process is a stand-in, marked so the shell's guard lets its reg calls through (tests/reg-stand.cjs). */
   if (o.childProcess) nodeRequire("./reg-stand.cjs").markStand(o.childProcess.execFileSync, o.childProcess.execFile);
-  const fakeRequire = n => (n === "electron" ? electron : aiCopy && /desk-ai\.cjs$/.test(String(n)) ? aiCopy
-    : o.fs && n === "node:fs" ? o.fs : o.childProcess && n === "node:child_process" ? o.childProcess : nodeRequire(n));
   const T = { policyText: o.policyText || "", useRealPolicyReader: !!o.childProcess };
   const quiet = { log: () => {}, error: () => {}, warn: () => {}, info: () => {} };
-  new Function("require", "__dirname", "__filename", "module", "exports", "console", "__test", (o.mainSrc || MAIN_SRC) + MAIN_TAIL)(
+  /* The parts main.js requires beside it run through the same stand-ins (tests/shell-code.cjs); a leg's own desk-ai.cjs comes first.
+     win-proxy.cjs keeps Node's own child_process, so a leg's stand-in counts the policy reads alone. */
+  const code = (o.mainSrc || MAIN_SRC) + MAIN_TAIL;
+  const parts = shellRequire(n => (n === "electron" ? electron
+    : o.fs && n === "node:fs" ? o.fs : o.childProcess && n === "node:child_process" ? o.childProcess : nodeRequire(n)), SHELL, code, { console: quiet, native: ["win-proxy.cjs"] });
+  const fakeRequire = n => (aiCopy && /desk-ai\.cjs$/.test(String(n)) ? aiCopy : parts(n));
+  new Function("require", "__dirname", "__filename", "module", "exports", "console", "__test", shellMain(code))(
     fakeRequire, SHELL, path.join(SHELL, "main.js"), { exports: {} }, {}, quiet, T);
   /* The desk's window: it answers the shell's questions as the page would, through main's own answer handler. */
   const asked = [];
@@ -965,7 +970,7 @@ await block(async () => {
 });
 /* da19 (finding 5, the pointer's half): the organisation's order repaints the strip alone, so the reply under the pointer keeps its mark. */
 function pickerRun() {
-  const s = MAIN_SRC.indexOf("function pickPage() {"), e = MAIN_SRC.indexOf("\nconst PICK_SCRIPT", s);
+  const PS = fileOf(MAIN_SRC, "function pickPage() {"), s = PS.indexOf("function pickPage() {"), e = PS.indexOf("\nconst PICK_SCRIPT", s);
   const L = {};
   let html = "", opened = null;
   const q = { value: "", placeholder: "", focus() {}, setAttribute() {}, addEventListener: (t, fn) => { L["q:" + t] = fn; } };
@@ -974,7 +979,7 @@ function pickerRun() {
   const win = { E_PICK: { find: () => Promise.resolve("{}"), copy() {}, close() {}, ready() {}, onOpen: fn => { opened = fn; } } };
   const doc = { getElementById: id => (id === "q" ? q : id === "rows" ? box : null),
     documentElement: { style: { setProperty() {} }, dataset: {}, classList: { toggle() {} }, lang: "" } };
-  new Function("window", "document", "(" + MAIN_SRC.slice(s, e) + ")();")(win, doc);
+  new Function("window", "document", "(" + PS.slice(s, e) + ")();")(win, doc);
   return { open: t => opened(t), hover: i => L["box:mousemove"]({ target: { closest: () => ({ dataset: { i: String(i) } }) } }),
     marked: () => { const m = /<li[^>]*id="r(\d+)"[^>]*class="[^"]*\bon\b/.exec(html); return m ? +m[1] : -1; }, box };
 }

@@ -15,6 +15,7 @@ import crypto from "node:crypto";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { createLab } from "./lab-owner.mjs";
+import { shellText, shellMain, shellRequire, shellWrite, fileOf } from "./shell-code.cjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const nodeRequire = createRequire(import.meta.url);
@@ -40,13 +41,14 @@ const ASIDE = { "955c": offWindows("955c", NO_DRIVE), "955d": offWindows("955d",
 const LAB = createLab("etiuda-drive-join-");
 const APP = path.join(LAB, "app");
 fs.cpSync(path.join(ROOT, "shell"), path.join(APP, "shell"), { recursive: true });
-const SRC = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
+const SRC = shellText(ROOT);
 /* Drive's Polish names for My Drive and Shared drives, by code point. */
 const POLISH_MINE = "M" + String.fromCharCode(0xf3) + "j dysk";
 const POLISH_SHARED = "Dyski wsp" + String.fromCharCode(0xf3, 0x142) + "dzielone";
 const SHORT_ID = "ab12cd34ef56";
 
 function sliceDecl(src, marker) {
+  src = fileOf(src, marker);
   const at = src.indexOf(marker);
   if (at < 0) throw new Error("no " + JSON.stringify(marker));
   if (src.indexOf(marker, at + 1) >= 0) throw new Error(JSON.stringify(marker) + " twice");
@@ -149,8 +151,8 @@ function loadDesk(ud, mapped, picks, src) {
     }
   };
   process.env.XDG_CURRENT_DESKTOP = "GNOME";
-  new Function("require", "__dirname", "__filename", "module", "exports", "console", src)(
-    n => (n === "electron" ? electron : (n === "node:fs" || n === "fs") ? mapped : nodeRequire(n)),
+  new Function("require", "__dirname", "__filename", "module", "exports", "console", shellMain(src))(
+    shellRequire(n => (n === "electron" ? electron : (n === "node:fs" || n === "fs") ? mapped : nodeRequire(n)), path.join(APP, "shell"), src, { console: quiet }),
     path.join(APP, "shell"), path.join(APP, "shell", "main.js"), { exports: {} }, {}, quiet);
   const event = () => ({ sender: { id: 1, once: noop }, senderFrame: ENGINE_FRAME, returnValue: undefined });
   return { ask: (ch, ...args) => Promise.resolve(invoke[ch](event(), ...args)) };

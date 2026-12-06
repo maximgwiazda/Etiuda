@@ -48,6 +48,7 @@ const regStand = nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child
 /* A desk that pins a team is put on the team's relay mirror (tests/relay-mirror-desk.mjs): the share a leg names stands for the relay's
    copy of the team, carried to a desk's mirror and back by the stand-in. It was the desk's folder-mirror and the folder syncer. */
 import { relayizeDesk, relayMirrorOf, relayMirrorProgram, relayChannelOf } from "./relay-mirror-desk.mjs";
+import { shellText, shellMain, shellRequire, shellWrite, fileOf } from "./shell-code.cjs";
 let LEAD_PIN = null;
 const carry = (d, store, team) => {
   if (!d.relayProgram || d.relayStore !== store) { d.relayStore = store; d.relayProgram = relayMirrorProgram({ store: store, mirror: relayMirrorOf(d.ud, team) }); }
@@ -75,7 +76,7 @@ const LAB = createLab("etiuda-desk-roster-", {
 });
 const APP = path.join(LAB, "app");
 fs.cpSync(path.join(ROOT, "shell"), path.join(APP, "shell"), { recursive: true });
-const SRC = fs.readFileSync(path.join(APP, "shell", "main.js"), "utf8");
+const SRC = shellText(APP);
 const EXPOSE = ["sealCatalog", "openSealed", "wrapTeamKey", "catalogChanged", "branchSignedBytes", "branchIdOf", "branchSign", "channelHash", "offerFile", "handOpenedOffRoster"];
 const noop = () => {};
 const inert = new Proxy(function () {}, { get: () => inert, set: () => true, apply: () => undefined });
@@ -111,8 +112,8 @@ function loadDesk(ud, opened, srcText) {
   let api;
   try {
     api = new Function("require", "__dirname", "__filename", "module", "exports", "console",
-      (srcText || SRC) + "\nreturn { " + EXPOSE.join(", ") + ", rosterOf: t => teamRoster[t] };")(
-      n => (n === "electron" ? electron : nodeRequire(n)),
+      shellMain((srcText || SRC) + "\nreturn { " + EXPOSE.join(", ") + ", rosterOf: t => teamRoster[t] };"))(
+      shellRequire(n => (n === "electron" ? electron : nodeRequire(n)), path.join(APP, "shell"), (srcText || SRC), { console: quiet }),
       path.join(APP, "shell"), path.join(APP, "shell", "main.js"), { exports: {} }, {}, quiet);
   } finally { if (opened) process.argv = argv; }
   const ask = async (ch, ...args) => {

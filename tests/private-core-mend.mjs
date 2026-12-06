@@ -30,6 +30,7 @@ const nodeRequire = createRequire(import.meta.url);
 /* A desk that pins a team is put on the team's relay mirror (tests/relay-mirror-desk.mjs): the share a box names stands for the relay's
    copy of the team, carried to the desk's mirror and back by the stand-in. It was the desk's folder-mirror and the folder syncer. */
 import { relayizeDesk, relayMirrorOf, relayMirrorProgram, relayChannelOf } from "./relay-mirror-desk.mjs";
+import { shellText, shellMain, shellRequire, shellWrite, fileOf } from "./shell-code.cjs";
 let LEAD_PIN = null;
 const regStand = nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"));
 const EXPECTED = 38;
@@ -51,7 +52,7 @@ function skip(line) {
 const LAB = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-private-core-"));
 const APP = path.join(LAB, "app");
 fs.cpSync(path.join(ROOT, "shell"), path.join(APP, "shell"), { recursive: true });
-const SRC = fs.readFileSync(path.join(APP, "shell", "main.js"), "utf8");
+const SRC = shellText(APP);
 const EXPOSE = ["sealCatalog", "openSealed", "wrapTeamKey", "offerFile", "catalogChanged", "tryCatalogAsk", "askSignedBytes",
   "signedSha", "deskTrustChecks", "teamKeyAt", "openAnswerLead", "openBranchLead", "tryHeldBranches", "openStatsSealed",
   "writeStatsAnswer"];
@@ -79,10 +80,10 @@ function loadDesk(ud, src) {
   };
   process.env.XDG_CURRENT_DESKTOP = "GNOME";
   const api = new Function("require", "__dirname", "__filename", "module", "exports", "console",
-    (src || SRC) + "\nreturn { setDown: d => { folderDown = d; }, setStats: (s, p) => { statsSpan = s; statsPeriod = p; }, "
+    shellMain((src || SRC) + "\nreturn { setDown: d => { folderDown = d; }, setStats: (s, p) => { statsSpan = s; statsPeriod = p; }, "
       + "forgetStatsNamed: () => { statsWroteNamed = null; if (typeof statsNamedKept !== 'undefined') statsNamedKept = null; }, noteSharedWrote: (file, text) => historyKeep(file, text, true), "
-      + EXPOSE.map(n => n + ": typeof " + n + " === 'undefined' ? undefined : " + n).join(", ") + " };")(
-    n => (n === "electron" ? electron : nodeRequire(n)),
+      + EXPOSE.map(n => n + ": typeof " + n + " === 'undefined' ? undefined : " + n).join(", ") + " };"))(
+    shellRequire(n => (n === "electron" ? electron : nodeRequire(n)), path.join(APP, "shell"), (src || SRC), { console: quiet }),
     path.join(APP, "shell"), path.join(APP, "shell", "main.js"), { exports: {} }, {}, quiet);
   const ask = (ch, ...args) => Promise.resolve(invoke[ch](eventFor(), ...args));
   const sync = (ch, ...args) => { const ev = eventFor(); if (on[ch]) on[ch](ev, ...args); return ev.returnValue; };

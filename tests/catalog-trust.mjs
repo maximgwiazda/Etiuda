@@ -15,6 +15,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { createRequire } from "node:module";
 import { pathToFileURL, fileURLToPath } from "node:url";
+import { shellText, shellMain, shellRequire } from "./shell-code.cjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
@@ -68,9 +69,10 @@ const electron = {
 const fakeRequire = n => (n === "electron" ? electron : nodeRequire(n));
 const shellSrc = f => fs.readFileSync(path.join(ROOT, "shell", f), "utf8");
 process.env.XDG_CURRENT_DESKTOP = "GNOME"; /* so the shell's Linux keyring switch (tests/shell-office.mjs 14) stays out, on any machine */
+const SHELL_CODE = shellText(ROOT);
 const shellApi = new Function("require", "__dirname", "__filename", "module", "exports", "console",
-  shellSrc("main.js") + "\nreturn { setDown: d => { folderDown = d; } };")(
-  fakeRequire, path.join(ROOT, "shell"), path.join(ROOT, "shell", "main.js"), { exports: {} }, {}, quiet);
+  shellMain(SHELL_CODE) + "\nreturn { setDown: d => { folderDown = d; } };")(
+  shellRequire(fakeRequire, path.join(ROOT, "shell"), SHELL_CODE, { console: quiet }), path.join(ROOT, "shell"), path.join(ROOT, "shell", "main.js"), { exports: {} }, {}, quiet);
 
 const ENGINE_FRAME = { parent: null, url: "file:///C:/lab/engine/etiuda.html" };
 const eventFor = frame => ({ sender: { id: 1, once: noop }, senderFrame: frame, returnValue: undefined });
@@ -329,22 +331,22 @@ try {
 
   {
     const mainPath = path.join(ROOT, "shell", "main.js");
-    const before = fs.readFileSync(mainPath);
-    const lines = before.toString("utf8").split(/\n/);
+    const before = shellText(mainPath);
+    const lines = before.split(/\n/);
     const at = lines.findIndex(l => l.indexOf("plant:open-folder-why") >= 0);
     let turned = false, detail = "plant line absent";
     if (at >= 0) {
       lines[at] = "    return false; /* plant:open-folder-why */";
       const planted = new Function("require", "__dirname", "__filename", "module", "exports", "console",
-        lines.join("\n") + "\nreturn { setDown: d => { folderDown = d; } };")(
-        fakeRequire, path.join(ROOT, "shell"), path.join(ROOT, "shell", "main.js"), { exports: {} }, {}, quiet);
+        shellMain(lines.join("\n")) + "\nreturn { setDown: d => { folderDown = d; } };")(
+        shellRequire(fakeRequire, path.join(ROOT, "shell"), lines.join("\n"), { console: quiet }), path.join(ROOT, "shell"), path.join(ROOT, "shell", "main.js"), { exports: {} }, {}, quiet);
       planted.setDown(CF);
       const again = await shown();
       planted.setDown("");
       turned = again.indexOf("cannot be reached from this computer") < 0;
       detail = turned ? "the line was gone" : "the line was still said";
     }
-    const same = fs.readFileSync(mainPath).equals(before);
+    const same = (shellText(mainPath) === before);
     check(turned && same, "15wa lifting plant:open-folder-why turns 15w7 red (the folder link says nothing): "
       + detail + ", sha " + (same ? "restored" : "differs"));
   }
@@ -423,7 +425,7 @@ try {
         teamShown: { [teamR]: { folder: mir, relay: "relay.test" } }
       }), "utf8");
       fs.mkdirSync(path.join(ud, "share"), { recursive: true });
-      let src = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
+      let src = shellText(ROOT);
       if (marker) {
         const lines = src.split("\n");
         const at = lines.findIndex(l => l.indexOf("plant:" + marker) >= 0);
@@ -449,8 +451,8 @@ try {
         nativeTheme: { themeSource: "system" }, safeStorage, powerMonitor: inert,
       };
       const api = new Function("require", "__dirname", "__filename", "module", "exports", "console",
-        src + "\nreturn { relayRun };")(
-        n => (n === "electron" ? electronR : nodeRequire(n)), path.join(ROOT, "shell"), path.join(ROOT, "shell", "main.js"), { exports: {} }, {}, quiet);
+        shellMain(src) + "\nreturn { relayRun };")(
+        shellRequire(n => (n === "electron" ? electronR : nodeRequire(n)), path.join(ROOT, "shell"), src, { console: quiet }), path.join(ROOT, "shell"), path.join(ROOT, "shell", "main.js"), { exports: {} }, {}, quiet);
       /* A relay address is known to a harness start (knownRelayAddress), so the desk reads the channel its record names. */
       const offscreenWas = process.env.ETIUDA_TEST_OFFSCREEN;
       process.env.ETIUDA_TEST_OFFSCREEN = "1";

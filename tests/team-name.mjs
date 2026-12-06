@@ -23,6 +23,7 @@ import { createRequire } from "node:module";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import { writeRelayDesk, relayChannelOf } from "./relay-mirror-desk.mjs";
 import { createLab } from "./lab-owner.mjs";
+import { shellText, shellMain, shellRequire, shellWrite, fileOf } from "./shell-code.cjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const MODS = path.join(ROOT, "src", "modules");
@@ -42,7 +43,7 @@ function check(ok, line) {
 }
 function skip(line) { skipped++; console.log("  SKIP  " + line); }
 
-const SRC = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
+const SRC = shellText(ROOT);
 const TEXT = n => fs.readFileSync(path.join(MODS, n), "utf8");
 /* Taken back when the run ends, as every lab of tests/lab-owner.mjs is. */
 const LAB = createLab("etiuda-team-name-");
@@ -81,8 +82,8 @@ function loadDesk(ud, src) {
   };
   process.env.XDG_CURRENT_DESKTOP = "GNOME";
   const ret = "\nreturn { " + EXPOSE.map(n => n + ": typeof " + n + " === 'undefined' ? null : " + n).join(", ") + " };";
-  const api = new Function("require", "__dirname", "__filename", "module", "exports", "console", (src || SRC) + ret)(
-    n => (n === "electron" ? electron : nodeRequire(n)),
+  const api = new Function("require", "__dirname", "__filename", "module", "exports", "console", shellMain((src || SRC) + ret))(
+    shellRequire(n => (n === "electron" ? electron : nodeRequire(n)), path.join(ROOT, "shell"), (src || SRC), { console: quiet }),
     path.join(ROOT, "shell"), path.join(ROOT, "shell", "main.js"), { exports: {} }, {}, quiet);
   if (typeof on["etiuda:desk"] === "function") on["etiuda:desk"](eventFor());
   const ask = (ch, ...args) => Promise.resolve(invoke[ch](eventFor(), ...args));
