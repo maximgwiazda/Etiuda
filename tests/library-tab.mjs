@@ -1409,33 +1409,43 @@ await checkAsync("L25 the catalog rows read across in columns, each act a word, 
   }
 });
 
-/* Item 2: with no catalog loaded, Library categories except Catalog & data stay greyed out and
-   inaccessible (like Teams in Settings), and Catalog & data sits at the top of the categories. */
-await checkAsync("L27 with no catalog loaded, Catalog & data sits first and the other Library categories are greyed out and inaccessible", async () => {
+/* The rail as the desk drew it: each button's section, read from its name by the string table's own word for each section,
+   whether it is greyed and inaccessible, and which one is the page. */
+const LIB_SECS = { all: "All sections", data: "Catalog & data", catmac: "Categories & cards", intents: "Intents", who: "ROLE suggestions" };
+async function libRail() {
+  const UL = await import(MOD("ui-lang.js"));
+  const byName = new Map(Object.entries(LIB_SECS).map(([k, w]) => [UL.t(w), k]));
+  return [...host().querySelectorAll("#libSecs .sx-sec")].map(b => ({
+    key: byName.get(b.textContent.trim()) || "?" + b.textContent.trim(), lm: b.getAttribute("data-lm"),
+    off: b.classList.contains("team-off") && b.getAttribute("aria-disabled") === "true" && b.getAttribute("tabindex") === "-1" && b.getAttribute("data-lm") === null,
+    page: b.getAttribute("aria-current") === "page",
+  }));
+}
+const libShown = () => [...host().querySelectorAll(".sx.lm-lib details.manage-sec")].filter(d => !d.hasAttribute("hidden")).map(d => d.getAttribute("data-mg"));
+
+/* With no catalog loaded, every section but Catalog & data is greyed out and inaccessible (like Teams in Settings), and
+   Catalog & data comes first, so the Library opens on it, even where All sections was the page before. */
+await checkAsync("L27 with no catalog loaded, Catalog & data comes first, every other section is greyed out and inaccessible, and the Library opens on Catalog & data", async () => {
   if (wired) return wired;
   const CB = await import(MOD("catalog-boot.js"));
   const ST = await import(MOD("storage.js"));
   const key = ST.nsKey("Catalog");
   const had = ST.lsGet(key);
   try {
+    MG.openManage();
+    await settle();
+    const all = host().querySelector('#libSecs .sx-sec[data-lm="all"]');
+    if (all) { all.click(); await settle(); }
     ST.lsDel(key);
     CB.applyBootCatalog();
     MG.openManage();
     await settle();
-    const btns = [...host().querySelectorAll("#libSecs .sx-sec")];
-    const names = btns.map(b => b.textContent.trim());
-    const dataIdx = names.indexOf("Catalog & data");
-    const catIdx = names.indexOf("Categories & cards");
-    const intIdx = names.indexOf("Intents");
-    const whoIdx = names.indexOf("ROLE suggestions");
-    const orderOk = dataIdx >= 0 && catIdx === dataIdx + 1 && intIdx === dataIdx + 2 && whoIdx === dataIdx + 3;
-    const dataBtn = dataIdx >= 0 ? btns[dataIdx] : null;
-    const offBtns = [catIdx, intIdx, whoIdx].map(i => i >= 0 ? btns[i] : null);
-    const dataOk = !!dataBtn && dataBtn.getAttribute("data-lm") === "data" && !dataBtn.classList.contains("team-off");
-    const offOk = offBtns.every(b => !!b && b.classList.contains("team-off")
-      && b.getAttribute("aria-disabled") === "true" && b.getAttribute("tabindex") === "-1" && b.getAttribute("data-lm") === null);
-    return (orderOk && dataOk && offOk)
-      || JSON.stringify({ names, dataOk, off: offBtns.map(b => b && [b.className, b.getAttribute("aria-disabled"), b.getAttribute("tabindex"), b.getAttribute("data-lm")]) });
+    const rail = await libRail(), shown = libShown();
+    const ok = rail.map(r => r.key).join(",") === "data,all,catmac,intents,who"
+      && rail[0].lm === "data" && !rail[0].off && rail[0].page
+      && rail.slice(1).every(r => r.off && !r.page)
+      && shown.join(",") === "data";
+    return ok || JSON.stringify({ rail, shown });
   } finally {
     if (had == null) ST.lsDel(key); else ST.lsSet(key, had);
     CB.applyBootCatalog();
@@ -1444,29 +1454,55 @@ await checkAsync("L27 with no catalog loaded, Catalog & data sits first and the 
   }
 });
 
-/* Item 3: "All sections" stands first in the Library rail and shows every section together. */
+/* "All sections" stands first in the Library rail while a catalog is loaded and shows every section together. */
 await checkAsync("L28 All sections is first in Library, opens showing every section together, and each section stays reachable alone", async () => {
   if (wired) return wired;
   MG.openManage();
   await settle();
-  const btns = [...host().querySelectorAll("#libSecs .sx-sec")];
-  const keys = btns.map(b => b.getAttribute("data-lm"));
-  const names = btns.map(b => b.textContent.trim());
+  const rail = await libRail();
   const allBtn = host().querySelector('#libSecs .sx-sec[data-lm="all"]');
-  if (!allBtn) return "no All sections button: " + JSON.stringify({ keys, names });
+  if (!allBtn) return "no All sections button: " + JSON.stringify(rail);
   allBtn.click();
   await settle();
   const shown = [...host().querySelectorAll(".sx.lm-lib details.manage-sec")].filter(d => !d.hasAttribute("hidden") && d.open);
   const catBtn = host().querySelector('#libSecs .sx-sec[data-lm="catmac"]');
   if (catBtn) catBtn.click();
   await settle();
-  const alone = [...host().querySelectorAll(".sx.lm-lib details.manage-sec")].filter(d => !d.hasAttribute("hidden"));
+  const alone = libShown();
   allBtn.click();
   await settle();
-  return (keys.join(",") === "all,data,catmac,intents,who" && names[0] === "All sections"
+  return (rail.map(r => r.key).join(",") === "all,data,catmac,intents,who" && rail.map(r => r.lm).join(",") === "all,data,catmac,intents,who"
     && shown.map(d => d.getAttribute("data-mg")).join(",") === "data,catmac,intents,who"
-    && alone.length === 1 && alone[0].getAttribute("data-mg") === "catmac")
-    || JSON.stringify({ keys, names, shown: shown.map(d => d.getAttribute("data-mg")), alone: alone.map(d => d.getAttribute("data-mg")) });
+    && alone.join(",") === "catmac")
+    || JSON.stringify({ rail, shown: shown.map(d => d.getAttribute("data-mg")), alone });
+});
+
+/* When a catalog arrives on a desk that had none, the greyed sections come back, All sections first again. */
+await checkAsync("L29 when a catalog arrives, the greyed sections come back, each reachable, All sections first", async () => {
+  if (wired) return wired;
+  const CB = await import(MOD("catalog-boot.js"));
+  const ST = await import(MOD("storage.js"));
+  const key = ST.nsKey("Catalog");
+  const had = ST.lsGet(key);
+  if (had == null) return "no catalog to put back";
+  let before = [], after = [];
+  try {
+    ST.lsDel(key);
+    CB.applyBootCatalog();
+    MG.openManage();
+    await settle();
+    before = await libRail();
+  } finally {
+    ST.lsSet(key, had);
+    CB.applyBootCatalog();
+    MG.openManage();
+    await settle();
+  }
+  after = await libRail();
+  return (before.filter(r => r.off).length === 4
+    && after.map(r => r.key).join(",") === "all,data,catmac,intents,who"
+    && after.every(r => !r.off && r.lm === r.key))
+    || JSON.stringify({ before, after });
 });
 
 /* ================================================================================================

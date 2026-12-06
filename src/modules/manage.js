@@ -1032,20 +1032,23 @@ function libraryRelayLead(){
   if(relay.length===1 && !normCatalogFolder(relay[0].folder)) return relay[0]
   return null
 }
-/* The page starts on All sections (or whichever section a person opened), so a redraw stays put. */
+/* The page starts on All sections (or whichever section a person opened), so a redraw stays put; on Catalog & data while no catalog is in use. */
 let libOn="all";
 let libQuery="";
 /* Built when asked, as Settings' sections are, so each name and lede is a literal t() call the
    strings legs count and the desk's language reaches. */
 const libFind=()=>t("Search the library");
-/* With no catalog in use, the catalog categories stay greyed and inaccessible like Teams in Settings. */
+/* With no catalog in use, every section but Catalog & data stays greyed and inaccessible like Teams in Settings, and
+   Catalog & data comes first, so the page opens on it. */
 const libHasCatalog=()=>catalogLoaded() || !!storedCatalog();
 function libOffTitle(){ return ' title="'+esc(t("Needs a catalog"))+'"'; }
 const libSections=()=>{
   const noCat=!libHasCatalog();
+  const all={key:"all", icon:"all", name:t("All sections"), lede:t("Every section of the Library, on one page."), off:noCat};
+  const data={key:"data", icon:"cards", name:t("Catalog & data"), lede:t("The catalog in use on this desk, and loading another catalog file.")};
   return [
-  {key:"all", icon:"all", name:t("All sections"), lede:t("Every section of the Library, on one page.")},
-  {key:"data", icon:"cards", name:t("Catalog & data"), lede:t("The catalog in use on this desk, and loading another catalog file.")},
+  noCat ? data : all,
+  noCat ? all : data,
   {key:"catmac", icon:"categories", name:t("Categories & cards"), lede:t("Each category with its cards, its place in the order, and whether it supports every intent."), off:noCat},
   {key:"intents", icon:"intents", name:t("Intents"), lede:t("Favourites first, hidden intents at the foot.")+" "+t("Beside each, the cards linked to it."), off:noCat},
   {key:"who", icon:"user", name:t("ROLE suggestions"), lede:t("The names the ROLE wheel offers, in the order it offers them. Dragging a name moves it."), off:noCat}
@@ -1055,7 +1058,7 @@ function libFold(s){
   return foldAccents(s).trim();
 }
 function rememberedLib(){
-  if(!libHasCatalog()) return libOn==="all" ? "all" : "data";
+  if(!libHasCatalog()) return "data";
   const order=["all","data","catmac","intents","who"];
   const open=order.filter(k=>mgOpen.has(k));
   if(open.length===1) return open[0];
