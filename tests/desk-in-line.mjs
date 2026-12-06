@@ -127,7 +127,7 @@ try {
         got.hover = await p.evaluate(() => { const r = document.querySelector("#screenHost .sx-nav .sx-sec:hover"); return r ? getComputedStyle(r).backgroundColor : null; });
         const s = STUDIO[theme];
         check(got.theme === theme && got.bg === s.onBg && got.shadow === s.onShadow && got.weight === "600" && got.radius === "8px"
-          && got.icon === got.ink && got.accentParts.every((c) => c === got.accent) && got.hover === s.hoverBg,
+          && got.icon === got.ink && (which === "library" || got.accentParts.length > 0) && got.accentParts.every((c) => c === got.accent) && got.hover === s.hoverBg,
           "ilr" + n + " " + which + ", " + theme + ": the selected row is Studio's (the panel's face, its lift, bold, 8 px, the icon two-tone: its body in ink, its accent part in the accent) and a row under the pointer takes Studio's fill", got);
       }
       /* One row marked at a time, on Settings' rail. */
@@ -307,7 +307,11 @@ try {
         await openScreen(p, which);
         /* The Library opens on All sections, every section on one page, which fills the page to its foot; Catalog & data,
            the page it opened on before, leaves the page's ground bare below its card. */
-        if (which === "library") { await p.evaluate(() => { const b = document.querySelector('#screenHost .sx-sec[data-lm="data"]'); if (b) b.click(); }); await sleep(300); }
+        if (which === "library") {
+          const pressed = await p.evaluate(() => { const b = document.querySelector('#screenHost .sx-sec[data-lm="data"]'); if (!b) return false; b.click(); return true; });
+          if (!pressed) throw new Error("ild: the Library rail has no Catalog & data row to press");
+          await sleep(300);
+        }
         const spot = await p.evaluate(() => {
           const page = document.querySelector("#screenHost .sx-page"); if (!page) return null;
           const r = page.getBoundingClientRect(), S = 48;
