@@ -226,9 +226,11 @@ const STORE_CERT_KIND = "etiuda-store-certificate";
 const STORE_CERT_FIELDS = ["kind", "format", "desk", "code", "issued", "until", "via", "sig"];
 const STORE_CERT_SPAN_MS = 24 * 60 * 60 * 1000;
 /* THE SERVICE'S NOTICE: one signed route by which the licence service tells the relay something about a
-   team, under the delegation's "relay-grant". Each kind names its fields; a kind the relay does not know is refused, never ignored. */
+   team, under the delegation's "relay-grant". Each kind names its fields; a kind the relay does not know is refused, never ignored.
+   A freed notice names keys the service freed, {key, at} newest first as a grant's freed list, so the team refuses them at once
+   without waiting for a lead's Studio to carry a grant; kept apart from any grant's list (freedNotice), so no grant lifts it. */
 const NOTICE_KIND = "etiuda-service-notice";
-const NOTICE_FIELDS = { "store-end": ["kind", "format", "what", "rt", "code", "issued", "via", "sig"] };
+const NOTICE_FIELDS = { "store-end": ["kind", "format", "what", "rt", "code", "issued", "via", "sig"], "freed": ["kind", "format", "what", "rt", "keys", "issued", "via", "sig"] };
 const NOTICE_MAX = 4096;
 const DELEGATION_FIELDS = ["kind", "format", "key", "may", "from", "until", "sig"];
 const SIG_FIELDS = ["alg", "keyId", "value"];
@@ -563,7 +565,9 @@ function noticeWhy(n, rt, now, roots, revoked) {
   if (n.kind !== NOTICE_KIND) return "kind"; /* plant:notice-kind */
   const fields = typeof n.what === "string" && Object.prototype.hasOwnProperty.call(NOTICE_FIELDS, n.what) ? NOTICE_FIELDS[n.what] : null;
   if (!fields) return "what"; /* plant:notice-what */
-  if (!exactly(n, fields) || n.format !== 1 || !is(HEX32, n.rt) || !is(CODE_RE, n.code) || !Number.isSafeInteger(n.issued) || !sigShaped(n.sig)) return "shape";
+  if (!exactly(n, fields) || n.format !== 1 || !is(HEX32, n.rt) || !Number.isSafeInteger(n.issued) || !sigShaped(n.sig)) return "shape";
+  if (n.what === "store-end" && !is(CODE_RE, n.code)) return "shape";
+  if (n.what === "freed" && !freedShaped(n.keys, n.issued)) return "shape"; /* plant:notice-freed-shape */
   if (n.rt !== rt) return "rt"; /* plant:notice-rt */
   if (!isFresh(n.issued, now)) return "stale"; /* plant:notice-fresh */
   const via = delegationWhy(n.via, { issued: n.issued, until: n.issued + 1 }, rs);
@@ -911,9 +915,13 @@ function createCore(deps) {
      licence's list (freedAll) names keys the same way. The one rule for every hello that reads the team (seatGate, anySeat, the
      door's reopening of a token's request) and for a key's session. */
   function freedBefore(cert, deskPub) {
-    const seats = store.get("seats"), all = store.get("freedAll");
+    const seats = store.get("seats"), all = store.get("freedAll"), told = store.get("freedNotice");
     let named = plain(seats) && Array.isArray(seats.freed) ? seats.freed.find(f => plain(f) && f.key === deskPub) : undefined;
     if (!named && plain(all) && Array.isArray(all.freed)) named = all.freed.find(f => plain(f) && f.key === deskPub); /* plant:freed-ordinary-read */
+    /* The service's freed notice names a key as a grant does; the later instant of the two decides. */
+    let noticed = plain(told) && Array.isArray(told.freed) ? told.freed.find(f => plain(f) && f.key === deskPub && Number.isSafeInteger(f.at)) : undefined;
+    noticed = noticed && noticed.at + CERT_SPAN_MS > clock() ? noticed : undefined; /* plant:notice-freed-lapse */
+    if (noticed && (!named || noticed.at > named.at)) named = noticed; /* plant:notice-freed-read */
     let since = false;
     since = !!named && plain(cert) && Number.isSafeInteger(cert.issued) && cert.issued >= named.at; /* plant:freed-issued */
     const lic = teamLicence();
@@ -1263,12 +1271,30 @@ function createCore(deps) {
   }
 
   /* The service's notice. A store-end ends only a store, for the person it was made for, by a notice not older than the store: the team
-     is marked ended here and swept by its object at once, and its id is then never made again. */
+     is marked ended here and swept by its object at once, and its id is then never made again. A freed notice names keys of a relay
+     team: each is kept from the later instant any notice gave it, until that instant plus the longest certificate span, at most
+     FREED_MAX, and a key newly named loses its sessions now. A repeat or a replay inside the skew changes nothing; a person signed in
+     again holds a certificate issued since, which freedBefore accepts. */
   function notice(rt, body) {
     const team = teamOf(rt);
     if (!team) return no("not-enrolled");
     const n = bodyOf(body).notice;
     if (noticeWhy(n, rt, clock(), roots, revokedNow()) !== null) return no("bad-grant"); /* plant:notice-judged */
+    if (n.what === "freed") {
+      if (team.store) return no("bad-grant"); /* plant:notice-freed-store */
+      const now = clock(), live = list => (Array.isArray(list) ? list : []).filter(x => plain(x) && is(HEX64, x.key) && Number.isSafeInteger(x.at) && x.at + CERT_SPAN_MS > now);
+      const was = store.get("freedNotice"), held = new Map(live(plain(was) ? was.freed : null).map(x => [x.key, x.at])), newly = [];
+      for (const x of live(n.keys)) {
+        const had = held.get(x.key);
+        let later = had === undefined || x.at !== had;
+        later = had === undefined || x.at > had; /* plant:notice-freed-later */
+        if (later) { held.set(x.key, x.at); newly.push(x.key); }
+      }
+      const next = [...held].map(([key, at]) => ({ key, at })).sort((p, q) => q.at - p.at).slice(0, FREED_MAX);
+      store.atomic(() => store.put("freedNotice", { freed: next })); /* plant:notice-freed-kept */
+      endFreed(newly); /* plant:notice-freed-sessions */
+      return { ok: true, what: n.what };
+    }
     if (!team.store || storeMark(team.secret, n.code) !== team.store) return no("bad-grant"); /* plant:notice-code */
     if (!(Number.isSafeInteger(team.storeAt) && n.issued >= team.storeAt - CALL_SKEW_MS)) return no("bad-grant"); /* plant:notice-after-store */
     store.atomic(() => store.put("team", Object.assign({}, team, { ended: clock() })));

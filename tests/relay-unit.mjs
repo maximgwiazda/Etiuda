@@ -8381,7 +8381,8 @@ async function main() {
     const between = (text, from, to) => { const a = text.indexOf(from), b = a < 0 ? -1 : text.indexOf(to, a); return a < 0 || b < 0 ? "ABSENT " + from : text.slice(a, b + to.length); };
     const forms = [...coreText.matchAll(/^function \w*Bytes\([\s\S]*?^}$/gm)].map(m => m[0]).concat(coreText.split("\n").filter(l => /^const \w*Bytes = /.test(l))).join("\n");
     const wire = [between(teamText, "const STATUS = {", "};"), between(teamText, "const CLOSE = {", "};"), between(teamText, "const ROUTE_TAIL = ", ";"),
-      between(teamText, "const METHODS = {", "};"), JSON.stringify(B.REASONS), forms, between(coreText, "const CERT_MARKS = [", "];")].join("\n");
+      between(teamText, "const METHODS = {", "};"), JSON.stringify(B.REASONS), forms, between(coreText, "const CERT_MARKS = [", "];"),
+      between(coreText, "const NOTICE_FIELDS = {", "};"), between(coreText, "function freedShaped(", "\n}\n")].join("\n");
     /* Where this half met the relay seats (integration, Held for decision 49), the digest is the relay seats branch's wire: its seats grant
        and its status; this half changes neither. A person's store moved it: the notice route, and the store grant, store certificate,
        notice and store computer list byte forms. A seat certificate's signed marks moved it: the "desk-only" and "member" lines, signed
@@ -8393,8 +8394,10 @@ async function main() {
        lead-other's words took the shell's LINK_KEY and moved it again; the deployed relay sends the new words from its next deploy.
        A lead seat's certificate mark, the "lead" line signed from CERT_MARKS, moved it again: the service signs it before this relay runs.
        A door full for the moment took its own refusal, door-full (429), apart from the rate a turned-away desk also meets.
-       A trial's grant over a running paid end added one refusal, trial-over-paid (403): its reason word and its STATUS row. */
-    const WIRE_SHA = "db9a715b34ebcf5d7fe68d535a221cdd47eb274dd120ef59052992b9a23f3e7a";
+       A trial's grant over a running paid end added one refusal, trial-over-paid (403): its reason word and its STATUS row.
+       The service's freed notice moved it: noticeWhy, which the digest reads after noticeBytes, takes the freed kind's keys.
+       The notice kinds' fields and the freed list's shape, which the byte forms' pattern stops short of, joined the digest and moved it. */
+    const WIRE_SHA = "695da595d02098bdd0c3ca3a6c90de52da218ea6cff9f86852179600bf8e08a7";
     check(sha(wire) === WIRE_SHA && forms.length > 200,
       "1013w the relay's wire is as it was: its routes, methods, refusals and their words, socket closes and signed byte forms digest to "
       + WIRE_SHA.slice(0, 12) + ": " + sha(wire).slice(0, 12));
