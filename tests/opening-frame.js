@@ -30,6 +30,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const E = require("./engine.js");
+const { shellText, shellWrite } = require("./shell-code.cjs");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 if (process.platform !== "win32") E.refuse("tests/opening-frame.js measures the Windows desk's first frame, so it runs on Windows only");
@@ -74,10 +75,10 @@ async function launch(theme, quiet) {
   fs.writeFileSync(path.join(APP, "package.json"), JSON.stringify({ name: "etiuda-opening-frame", version: "0.0.0", main: "shell/main.js" }), "utf8");
   E.ensureOutputs(); /* the outputs are this source's first (tests/engine.js ensureOutputs) */
   for (const f of ["etiuda.html", "etiuda.csp.json"]) fs.copyFileSync(path.join(E.ROOT, "engine", f), path.join(APP, "engine", f));
-  const main = path.join(APP, "shell", "main.js"), src = fs.readFileSync(main, "utf8");
+  const main = path.join(APP, "shell", "main.js"), src = shellText(main);
   const hits = src.split(READY_SHOW).length - 1;
   if (hits !== 1) throw new Error("the ready-to-show line matched " + hits + " times in shell/main.js, expected 1");
-  fs.writeFileSync(main, src.split(READY_SHOW).join(PROBE), "utf8");
+  shellWrite(main, src.split(READY_SHOW).join(PROBE));
   const UD = path.join(APP, "userdata");
   const keys = { eTourDone_v3: "1", eTourInvite_v3: "1", eFirstSigninSeen: "1", eNameAsked: "1", eAgent: "Probe", eTheme: theme };
   if (quiet) keys.eMotionOff = "1";

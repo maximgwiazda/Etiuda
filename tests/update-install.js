@@ -50,6 +50,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const E = require("./engine.js");
+const { shellText } = require("./shell-code.cjs");
 const P = require("./install-plan.js");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -59,7 +60,7 @@ const KEEP = ARGV.includes("--keep");
 
 if (ARGV.includes("U0d")) {
   const rename = src => /\bapp\.(setName|setPath\(\s*["']userData)/.test(String(src || "").replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|\s)\/\/.*$/gm, ""));
-  const treeMainRenames = rename(fs.readFileSync(path.join(E.ROOT, "shell", "main.js"), "utf8"));
+  const treeMainRenames = rename(shellText(E.ROOT));
   const pkg = JSON.parse(fs.readFileSync(path.join(E.ROOT, "package.json"), "utf8"));
   const ok = !!P.userDataName(pkg) && !treeMainRenames;
   console.log((ok ? "  ok   " : "  FAIL ") + "U0d package name " + JSON.stringify(P.userDataName(pkg))
@@ -370,7 +371,7 @@ async function updateLeg(newer) {
   const oldPkg = JSON.parse(asarText(PROG, "package.json") || "{}");
   const rename = src => /\bapp\.(setName|setPath\(\s*["']userData)/.test(String(src || "").replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|\s)\/\/.*$/gm, ""));
   const oldMainRenames = rename(asarText(PROG, "shell/main.js"));
-  const treeMainRenames = rename(fs.readFileSync(path.join(E.ROOT, "shell", "main.js"), "utf8"));
+  const treeMainRenames = rename(shellText(E.ROOT));
   check(P.userDataName(oldPkg) === T.packageName && !oldMainRenames && !treeMainRenames,
     "U0d both builds keep the desk in the same folder by Electron's rule: the older asar names " + JSON.stringify(P.userDataName(oldPkg))
     + " and the test build " + JSON.stringify(T.packageName) + ", and neither main.js renames the app or moves userData ("

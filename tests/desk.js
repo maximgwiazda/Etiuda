@@ -53,6 +53,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const E = require("./engine.js");
+const { shellText, shellWrite, fileOf } = require("./shell-code.cjs");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 /* IN THE MERGE GATES SINCE BOARD 820 (2026-09-29), so it keeps the house's two rules for a run that
@@ -97,6 +98,8 @@ function electronExe() {
 /* Sliced by counting braces from the marker, the way tests/test.js slices the shell's catalog
    reader. Its own copy rather than test.js's, because that one is not exported. */
 function sliceDecl(src, marker) {
+  /* In the shell's code (tests/shell-code.cjs) a declaration is cut from the one file holding it. */
+  if (src.indexOf(marker) >= 0) src = fileOf(src, marker);
   const at = src.indexOf(marker);
   if (at < 0) throw new Error(marker + " is not in shell/main.js");
   let depth = 0, i = src.indexOf("{", at);
@@ -108,13 +111,13 @@ function sliceDecl(src, marker) {
 }
 
 function migrateDeskFn() {
-  const src = fs.readFileSync(path.join(E.ROOT, "shell", "main.js"), "utf8");
+  const src = shellText(E.ROOT);
   const decls = 'const DESK_KIND = "etiuda-desk";\n' + sliceDecl(src, "function migrateDesk(");
   return new Function(decls + "\nreturn migrateDesk;")();
 }
 
 function mergeDeskFn() {
-  const src = fs.readFileSync(path.join(E.ROOT, "shell", "main.js"), "utf8");
+  const src = shellText(E.ROOT);
   return new Function(sliceDecl(src, "function mergeDesk(") + "\nreturn mergeDesk;")();
 }
 
@@ -560,13 +563,13 @@ async function startOn(appDir, ud) {
   const DROP = "dropSessionStorage(); hardenSession();";
   const TABS_CONTROL = buildApp(path.join(APP, "control-tabs"));
   const cPre = path.join(TABS_CONTROL, "shell", "preload.js"), cMain = path.join(TABS_CONTROL, "shell", "main.js");
-  const cPreSrc = fs.readFileSync(cPre, "utf8"), cMainSrc = fs.readFileSync(cMain, "utf8");
+  const cPreSrc = fs.readFileSync(cPre, "utf8"), cMainSrc = shellText(cMain);
   const verbCuts = cPreSrc.split(VERB).length - 1, dropCuts = cMainSrc.split(DROP).length - 1;
   check(verbCuts === 1 && dropCuts === 1,
     "the shell holds its session verb once and its launch-time sweep of Session Storage once, so the control copy can cut them: "
     + verbCuts + " and " + dropCuts);
   fs.writeFileSync(cPre, cPreSrc.split(VERB).join(VERB_OFF), "utf8");
-  fs.writeFileSync(cMain, cMainSrc.split(DROP).join("hardenSession();"), "utf8");
+  shellWrite(cMain, cMainSrc.split(DROP).join("hardenSession();"));
 
   /* The scan's own control: a needle in each encoding, one of them in a folder below, must be found. */
   const SCAN_LAB = path.join(APP, "scan-lab");
@@ -653,10 +656,10 @@ async function startOn(appDir, ud) {
   const SWITCH = "for (const s of windowsProxySwitches()) app.commandLine.appendSwitch(...s);";
   const CONTROL_APP = buildApp(path.join(APP, "control"));
   const controlMain = path.join(CONTROL_APP, "shell", "main.js");
-  const controlSrc = fs.readFileSync(controlMain, "utf8");
+  const controlSrc = shellText(controlMain);
   const cuts = controlSrc.split(SWITCH).length - 1;
   check(cuts === 1, "the shell holds its proxy switch line exactly once, so the control copy can cut it: " + cuts);
-  fs.writeFileSync(controlMain, controlSrc.split(SWITCH).join(""), "utf8");
+  shellWrite(controlMain, controlSrc.split(SWITCH).join(""));
   const control = await netLogArm(CONTROL_APP, path.join(CONTROL_APP, "userdata"), path.join(APP, "netlog-control.json"));
   const shipped = await netLogArm(APP, path.join(APP, "ud-netlog"), path.join(APP, "netlog.json"));
   const mainLog = shipped.log, controlLog = control.log;
