@@ -8674,7 +8674,7 @@ const CARD_B = {
       });
 
     /* moved, board 1018 (fold 125), old and new: 983w4 "a press ... brings it forward where it stood; F6 walks the desk, then each editor" -> "brings it forward, nothing moving; F6 walks the editors showing, then the desk, and from the desk does what the button does; closing the last one showing leaves the desk in front". */
-    check("dialog.js", "983w4 a press on an editor standing aside brings it forward, nothing moving; F6 walks the editors showing in the order opened, then the desk, and from the desk does what the action button does; closing the last one showing leaves the desk in front (board 1018)",
+    check("dialog.js", "983w4 a press on an editor standing aside brings it forward, nothing moving; F6 walks the editors showing in the order opened, then the desk, and from the desk does what the action button does: all back side by side where they fit, else the showcase, where Enter brings back the ringed one alone; closing the last one showing leaves the desk in front (board 1018)",
       () => {
         fresh(); view.W = 1800; openK("card", "c1"); openK("category", "k1");
         const sh = modalEl.shells[0];
@@ -8682,10 +8682,18 @@ const CARD_B = {
         const pressed = [titleOf(modalCard), at().join(","), shellAt()].join(" ");
         const walk = [];
         const step = () => { DL.edF6(); walk.push(DL.edShowing() ? "showcase" : DL.edResting() ? "desk" : titleOf(modalCard) + "@" + at().join(",")); };
+        const closed = () => { DL.closeModal(); return [titleOf(modalCard), modalEl.shells.length, modalEl.classList.contains("ed-multi"), DL.edResting()].join("|"); };
+        const mins = () => [modalCard].concat(modalEl.shells).filter(el => el.classList.contains("ed-min")).length;
         step(); step(); step();
-        DL.closeModal();
-        const closed = [titleOf(modalCard), modalEl.shells.length, modalEl.classList.contains("ed-multi"), DL.edResting()].join("|");
-        return eq([pressed, walk.join(","), closed].join(" || "), "Edit card 328,150 Edit category 912 150 || Edit category@912,150,desk,Edit category@912,150 || Edit card|0|false|false");
+        const fit = closed();
+        /* Two at 1000 px do not fit side by side, so F6 from the desk opens the showcase, its ring on the one last in hand. */
+        fresh(); view.W = 1000; openK("card", "c1"); openK("category", "k1");
+        walk.push("/");
+        step(); step();
+        DL.edKeys({ key: "Enter", preventDefault() {} });
+        walk.push([DL.edShowing() ? "showcase" : titleOf(modalCard), mins()].join("+"));
+        return eq([pressed, walk.join(","), fit, closed()].join(" || "),
+          "Edit card 328,150 Edit category 912 150 || Edit category@912,150,desk,Edit category@912,150,/,desk,showcase,Edit category+1 || Edit card|0|false|false || Edit card|0|false|true");
       });
 
     check("dialog.js", "983w5 asked for an entry already open, its window comes forward untouched, from the desk too; another entry of an open kind opens a new window beside the others with no Undo",
