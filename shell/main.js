@@ -10673,7 +10673,7 @@ function signinJoinOf(res) {
   try { j = JSON.parse(Buffer.from(res.bytes || []).toString("utf8")); } catch { j = null; }
   if (res.status === 200 && j && j.ok === true && (j.state === "accepted" || j.state === "waiting")) return j.state; /* plant:join-answer */
   if (res.status === 403 && j && j.reason === "stale") return "stale"; /* plant:join-stale */
-  if (res.status === 403 && j && j.reason === "signin") return "signin";
+  if (res.status === 403 && j && j.reason === "signin") return "signin"; /* plant:join-signin */
   if (res.status === 409 && j && j.reason === "full") return "full"; /* plant:join-full */
   return "refused";
 }

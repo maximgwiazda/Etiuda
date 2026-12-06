@@ -44,7 +44,7 @@ const MANAGE = fs.readFileSync(path.join(ROOT, "src", "modules", "manage.js"), "
 const MENUS = fs.readFileSync(path.join(ROOT, "src", "modules", "header-menus.js"), "utf8");
 const TEMPLATE = fs.readFileSync(path.join(ROOT, "src", "template.html"), "utf8");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const SHELL_PLANTS = 25, PAGE_PLANTS = 12;
+const SHELL_PLANTS = 26, PAGE_PLANTS = 12;
 const EXPECTED = 22 + (PLANTS_OFF ? 0 : SHELL_PLANTS + PAGE_PLANTS);
 
 let asserted = 0, failed = 0;
@@ -719,6 +719,7 @@ if (!PLANTS_OFF && !sliced) {
   await plantShell("djp33", ["if (ans.cert) signinConfirmKnock(out, ans.confirmed); /* plant:confirm-settle */", ""], "knockConfirmed", "confirm-settle cut: the answer naming the door would knock nothing");
   await plantShell("djp34", ["if (!c || !confirmed || confirmed.licence !== c.licence) return; /* plant:confirm-licence */", "if (!c || !confirmed) return;"], "knockConfirmed", "confirm-licence loosened: a door on another licence would be knocked");
   await plantShell("djp35", ["if (!/^t-[0-9a-f]{16}$/.test(String(v.team)) || !/^[0-9a-f]{64}$/.test(String(v.key))) return null; /* plant:confirmed-shape */", ""], "knockConfirmed", "confirmed-shape cut: a door out of shape would be kept");
+  await plantShell("djp38", ["if (res.status === 403 && j && j.reason === \"signin\") return \"signin\"; /* plant:join-signin */", ""], "join", "join-signin cut: a 403 signin answer would read as refused");
   await plantShell("djp28", ["if (res.status === 409 && j && j.reason === \"full\") return \"full\"; /* plant:join-full */", ""], "join", "join-full cut: a 409 full answer would read as refused");
   await plantShell("djp29", ["if (!inv || said === \"unreached\" || said === \"stale\" || said === \"full\" || said === \"signin\") return held; /* plant:join-stale-kept */", "if (!inv || said === \"unreached\" || said === \"stale\" || said === \"signin\") return held;"], "settle", "join-full-kept cut: a full answer would drop the invitation");
   {
