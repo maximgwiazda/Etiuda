@@ -15,7 +15,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "relay-seats-plants-"));
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 296; /* + s35d and its plant (a release stands in for no heir's proof); + 3 legs (the lead seat's mark at a handover, a desk seat's certificate is no lead's, the heir is another person) + 9 plants */
+const EXPECTED = 298; /* + s35e and its plant (a lead not freed moves to its own new key); + s35d and its plant (a release stands in for no heir's proof); + 3 legs (the lead seat's mark at a handover, a desk seat's certificate is no lead's, the heir is another person) + 9 plants */
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 /* ETIUDA_PLANT_ONLY, a comma list of plant tags or planted names: only those plants run, every other is skipped, so one plant is proved
    alone without the whole sweep. */
@@ -1633,26 +1633,29 @@ async function main() {
       takenBackPosts: said(takenBack),
       seatsNamed: said(sNamed), seatsFreedToOther: said(sOther), seatsFreedToTrial: said(sTrial), seatsUnchanged: sUnchanged }) };
   }
-  /* A TEAM THAT HOLDS A LICENCE AND A TRIAL'S GRANT (which names none), from a lead not freed: the grant route and a handover take it,
-     and the team keeps its licence: its desks still need that licence's certificates. */
+  /* A TEAM THAT HOLDS A LICENCE AND A TRIAL'S GRANT, the trial's own licence named in it as the service's grantFor names every grant's,
+     from a lead not freed. At the grant route it is taken and, issued later, its licence becomes the team's (takeSeats keeps the newest
+     grant's licence): a desk of the trial's licence then opens and one of the licence the team held is refused seat-lapsed. A handover on
+     it is refused bad-grant, the lead and licence kept. On an Entra team the grant route takes it and the seats stay. */
+  const realTrialGrant = (pub, t, lic) => grantAt(pub, t, undefined, { fields: { paid: false, licence: lic } });
   async function trialOntoLicensedScene() {
-    const w = await licensedOf();
+    const w = await licensedOf(), T = hex(16);
     w.R.clock.now += MIN;
-    const viaGrant = await renew(w, trialGrant(w.lead.pub, w.R.clock.now));
-    const keptAfterGrant = licenceRow(w) === w.licence, paidAfterGrant = (storeOf(w).get("team") || {}).paid;
-    prove(w, "a", DAY);
-    const deskOwn = await sessionAs(w, "a"), deskOther = await session(w, w.desks.b, certFor(w.desks.b.pub, hex(16), w.R.clock.now, DAY));
+    const viaGrant = await renew(w, realTrialGrant(w.lead.pub, w.R.clock.now, T));
+    const movedToTrial = licenceRow(w) === T, paidAfterGrant = (storeOf(w).get("team") || {}).paid;
+    const deskTrial = await session(w, w.desks.a, certFor(w.desks.a.pub, T, w.R.clock.now, DAY));
+    const deskHeld = await session(w, w.desks.b, certFor(w.desks.b.pub, w.licence, w.R.clock.now, DAY));
     const h = await licensedOf();
-    const viaLead = await handTo(h, trialGrant);
+    const viaLead = await handTo(h, (pub, t) => realTrialGrant(pub, t, hex(16)));
     const keptAfterLead = licenceRow(h) === h.licence && (storeOf(h).get("team") || {}).lead.pub === h.lead.pub;
     const s = await team({ seats: true });
     s.R.clock.now += MIN;
-    const seatsGrant = await renew(s, trialGrant(s.lead.pub, s.R.clock.now));
+    const seatsGrant = await renew(s, realTrialGrant(s.lead.pub, s.R.clock.now, hex(16)));
     const seatsKept = ((storeOf(s).get("seats") || {}).licence || null) === s.licence;
-    const ok = viaGrant.status === 200 && keptAfterGrant && opened(deskOwn) && refused(deskOther, "seat-lapsed") && refused(viaLead, "bad-grant") && keptAfterLead
-      && seatsGrant.status === 200 && seatsKept;
-    return { ok, detail: brief({ grantRoute: said(viaGrant), licenceKept: keptAfterGrant, paid: paidAfterGrant, deskOwnLicence: said(deskOwn), deskOtherLicence: said(deskOther),
-      handover: said(viaLead), licenceKeptAfterHandover: keptAfterLead, seatsTeamGrantRoute: said(seatsGrant), seatsKept }) };
+    const ok = viaGrant.status === 200 && movedToTrial && paidAfterGrant === false && opened(deskTrial) && refused(deskHeld, "seat-lapsed")
+      && refused(viaLead, "bad-grant") && keptAfterLead && seatsGrant.status === 200 && seatsKept;
+    return { ok, detail: brief({ grantRoute: said(viaGrant), licenceMovedToTrial: movedToTrial, paid: paidAfterGrant, deskTrialLicence: said(deskTrial),
+      deskHeldLicence: said(deskHeld), handover: said(viaLead), licenceKeptAfterHandover: keptAfterLead, seatsTeamGrantRoute: said(seatsGrant), seatsKept }) };
   }
   /* A team whose only lead is freed, as the relay keeps it: its desks work on their own seats; no other key takes it, by a newer grant
      of the same licence at the grant route or at a create; the freed key hands it to nobody; once its person holds a lead seat again (a
@@ -1966,7 +1969,7 @@ async function main() {
   await leg("s34c", handoverLicenceScene, "a handover of a team holding a licence on another licence's grant, another seat-counted licence's or a trial's is refused bad-grant, the store unchanged, even from a lead not freed; a team never licensed is handed on any; a lead its team's freed list names is refused seat-lapsed on another licence's, the store unchanged");
   await leg("s34d", onlyLeadFreedScene, "a team whose only lead is freed: its desk opens; a newer grant of the same licence for another key is refused bad-grant at the grant route and not-enrolled at a create; the freed key's handover is refused seat-lapsed and the lead kept; once that key carries a certificate issued since the freeing, its handover to the new lead on the new lead's grant is taken and the new lead opens; the freed key's one act left is a handover to another key holding a current certificate of the team's licence that no freed name holds back (s34f), never devices, invites, door, a grant or a create");
   await leg("s34e", grantMoveScene, "at the grant route a lead not freed is never blocked: a renewal, a trial bought, an upgrade and a new licence after an ended one are taken; a lead its team's freed list names posting its own licence's grant, another licence's grant or a trial's is refused bad-grant, the store and licence unchanged, and a certificate of that other licence issued since clears none of its four calls; on an Entra team another licence's seats grant and a trial's are refused the same; one a certificate of its own issued since takes back posts its grant");
-  await leg("s32a", trialOntoLicensedScene, "a team holding a licence, from a lead not freed, takes a trial's grant at the grant route and keeps its licence: a desk of that licence opens and one of another is refused seat-lapsed; a handover on a trial's grant is refused bad-grant, the lead and licence kept; on an Entra team the trial's grant is taken at the grant route and the seats kept");
+  await leg("s32a", trialOntoLicensedScene, "a team holding a licence, from a lead not freed, takes at the grant route a trial's grant naming the trial's licence, and the team's licence becomes the trial's: a desk of the trial's licence opens and one of the licence it held is refused seat-lapsed; a handover on such a grant is refused bad-grant, the lead and licence kept; on an Entra team the grant route takes it and the seats stay");
   await leg("s33a", leadCertScene, "on a team holding a licence, ordinary and Entra, the lead's devices, invites, door and lead are each refused seat-lapsed with no certificate, a run-out one or another licence's, the store unchanged, its hello refused with none, and all taken on a current one of the team's licence; a team never licensed asks nothing, as before");
   await leg("s33b", leadOfflineScene, "a paying lead whose Studio was offline past its certificate's life (30 days ordinary, 7 Entra), the team still working: its four calls on the run-out certificate are refused seat-lapsed with the store unchanged, and so is its hello on the ordinary licence (on Entra the hello keeps seatGate's outage rule and opens), and the renewal and certificate its Studio takes on return open all of them with no other act");
   await leg("s33c", leadLapsedScene, "a licence lapsed for payment, ordinary and Entra: past the grant, at a day and in read-only, the lead's run-out certificate takes a desk off, drops an invitation and closes the door; an added invitation is taken while the team still works (the certificate ran to the paid end) and refused team-lapsed read-only, and a handover on it is refused; once paid, a fresh certificate adds and opens the door again");
@@ -2088,6 +2091,40 @@ async function main() {
     }
     return { ok: okOf.every(Boolean), detail: brief(out) };
   }
+  /* A LEAD'S OWN NEW KEY, ordinary and Entra: a lead the freed list does not name, its hello proved on its lead seat's certificate for a
+     person, hands its team to a new key of the same person (a new computer, a reinstall) on that key's lead seat's certificate and the
+     team's grant, and on Entra on the key's release; the same move by a lead the freed list names is refused, the store unchanged. */
+  async function ownKeyScene() {
+    const out = {}, okOf = [];
+    const world = async (kind) => {
+      const w = kind === "entra" ? await team({ seats: true }) : await licensedOf(), lic = w.licence, P = hex(32);
+      const grant = (pub, t, extra) => grantAt(pub, t, kind === "entra" ? Object.assign({ licence: lic, live: t }, extra || {}) : undefined, kind === "entra" ? undefined : { fields: Object.assign({ licence: lic }, extra || {}) });
+      w.R.clock.now += MIN;
+      const hello = await session(w, w.lead, certFor(w.lead.pub, lic, w.R.clock.now, DAY, { lead: true, person: P }));
+      w.R.clock.now += MIN;
+      return { w, lic, P, grant, hello };
+    };
+    for (const kind of ["ordinary", "entra"]) {
+      const a = await world(kind), k2 = keyPair(false), t = a.w.R.clock.now;
+      const moved = await handWith(a.w, a.w.lead, k2, certFor(k2.pub, a.lic, t, DAY, { lead: true, person: a.P }), a.grant(k2.pub, t));
+      const handed = storeOf(a.w).get("team").lead.pub === k2.pub;
+      const f = await world(kind);
+      const named = await renew(f.w, f.grant(f.w.lead.pub, f.w.R.clock.now, { freed: [{ key: f.w.lead.pub, at: f.w.R.clock.now }] }));
+      f.w.R.clock.now += MIN;
+      const f2 = keyPair(false), tf = f.w.R.clock.now, before = dumpOf(f.w);
+      const freedMove = await handWith(f.w, f.w.lead, f2, certFor(f2.pub, f.lic, tf, DAY, { lead: true, person: f.P }), f.grant(f2.pub, tf));
+      const unchanged = dumpOf(f.w) === before;
+      out[kind] = { hello: said(a.hello), ownNewKey: said(moved), handed, freedHello: said(f.hello), named: said(named), freedOwnNewKey: said(freedMove), unchanged };
+      okOf.push(opened(a.hello) && moved.status === 200 && handed && opened(f.hello) && named.status === 200 && refused(freedMove, "seat-lapsed") && unchanged);
+    }
+    /* Entra, on the new key's release of the team's licence. */
+    const r = await world("entra"), k3 = keyPair(false), tr = r.w.R.clock.now;
+    const released = await handWith(r.w, r.w.lead, k3, certFor(k3.pub, r.lic, tr, DAY, { lead: true, person: r.P }), grantAt(k3.pub, tr, { licence: r.lic, release: true }));
+    const releasedHanded = storeOf(r.w).get("team").lead.pub === k3.pub;
+    out.entraRelease = { hello: said(r.hello), ownNewKey: said(released), handed: releasedHanded };
+    okOf.push(opened(r.hello) && released.status === 200 && releasedHanded);
+    return { ok: okOf.every(Boolean), detail: brief(out) };
+  }
   /* THE SERVICE'S RELEASE AT A HANDOVER, and a bought licence's move: on an Entra team the signed release of the team's licence stands in
      for no heir's proof, so a lead not freed, on its own lead seat's certificate, hands the team to no key on that key's release alone; it
      does with the heir's lead seat's certificate of the licence carried. A team begun on a trial, whose licence another person bought, moves
@@ -2118,6 +2155,7 @@ async function main() {
   await leg("s35d", releaseHeirScene, "on an Entra team a handover on the heir's release of the team's licence is refused seat-lapsed on the outgoing lead's own certificate alone, the store unchanged, and taken with the heir's lead seat's certificate; a team begun on a trial moves onto a licence another bought when its lead renews on its lead seat there, and its hello and calls go on");
   await leg("s35a", heirMarkScene, "a lead the freed list names, ordinary and Entra: a handover to a fresh key on a desk seat's certificate of the team's licence and a trial's grant is refused, as is one on the team's own grant or a mark added outside the signature, the team, its lead and its licence unchanged; a lead seat's certificate with the trial's grant is refused bad-grant on the grant; a lead seat's certificate with the team's own grant is taken and the licence kept");
   await leg("s35b", deskNotLeadScene, "a lead's certificate without the lead seat's mark, ordinary and Entra, is refused on its devices, invites, door, handover and hello, the store unchanged, and the marked one takes them; a freed lead's unmarked certificate issued since takes back no grant or create; past the paid end an unmarked last certificate opens no hello");
+  await leg("s35e", ownKeyScene, "a lead the freed list does not name, ordinary and Entra, its hello proved on its lead seat's certificate, hands its team to its own person's new key on that key's lead seat's certificate and the team's grant, and on Entra on the key's release; a freed lead's same move is refused, the store unchanged");
   await leg("s35c", heirPersonScene, "a freed lead, ordinary and Entra, hands its team to no key whose lead seat's certificate names the person its own hello proved, and does to another person's; the heir's person is then kept, so freed in turn it hands to no key of its own person");
   /* No folder arm: a working team's lead writing its team file with a channel keeps no team file or move row, and a
      read-only team's lead moving it to a folder is refused team-lapsed, as every write there is. */
@@ -2528,6 +2566,7 @@ async function main() {
     ["lead-hello-marked", "s35b", deskNotLeadScene, "the lead's hello opens on its unmarked certificate"],
     ["named-freed-marked", "s35b", deskNotLeadScene, "a freed lead's unmarked certificate takes it back at the grant route and a create"],
     ["past-paid-marked", "s35b", deskNotLeadScene, "past the paid end an unmarked last certificate opens the lead's hello"],
+    ["heir-person-freed-only", "s35e", ownKeyScene, "a lead not freed hands its team to no new key of its own person"],
     ["heir-other-person", "s35c", heirPersonScene, "a freed lead hands its team to a key of its own person"],
     ["lead-person-kept", "s35c", heirPersonScene, "the lead's hello keeps no person, so a key of its own person is taken"],
     ["heir-person-kept", "s35c", heirPersonScene, "a handover keeps no heir's person, so the next freed lead hands to its own person"],
