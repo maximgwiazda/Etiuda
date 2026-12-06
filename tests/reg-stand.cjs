@@ -162,7 +162,7 @@ function regStand(real, opts) {
      where the shell reads no policy, no reg call at all. Either way no reg call reached the machine. */
   const held = () => (process.platform === "win32"
     ? policyReads() >= 1 && calls.machine === 0 && calls.reached === 0
-    : policyReads() + calls.machine + calls.proxy + calls.user + calls.reached === 0);
+    : policyReads() + calls.machine + calls.proxy + calls.user + calls.drive + calls.machineId + calls.reached === 0);
   const said = () => calls.export + " export, " + calls.query + " query, " + calls.other + " other of the policy key, "
     + calls.drive + " DriveFS query, " + calls.machineId + " MachineGuid query, " + calls.machine + " elsewhere in HKLM, " + calls.proxy + " proxy, " + calls.user + " outside it, "
     + calls.reached + " past the stand-in";

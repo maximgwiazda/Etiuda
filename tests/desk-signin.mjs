@@ -54,7 +54,7 @@ const PLANTS = 375; /* 372 + dsp3m1..dsp3m3 (machine mark HMAC and signed mark l
 /* The floor: every check below runs, or the file says it did not complete. */
 /* The trace and the declined consent (dt): their legs and plants, counted apart. */
 const TRACE_CHECKS = 6, TRACE_PLANTS = 6;
-const EXPECTED = 235 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control; +2: ds3h, ds3m (the machine mark) */
+const EXPECTED = 236 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control; +2: ds3h, ds3m; +1: ds3n (explicit machineId on every io) */
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -123,9 +123,12 @@ function load(swap, where, invSwap, needs) {
   }
   /* A name the slice lacks comes back undefined, so a case reaching for it fails alone rather than the whole file. */
   /* Every answer the section reads from the licence service passes the observer (ds23d), planted or not. */
-  const body = (needs || NEEDS) + "\n" + sec + "\n" + inv + "\nif (typeof signinAnswer === \"function\") { const signinAnswerRead = signinAnswer;"
+  const body = (needs || NEEDS) + "\n" + sec + "\n" + inv + "\nlet machineIdFallbacks = 0;"
+    + "\nif (typeof signinMachineId === \"function\") { const signinMachineIdReal = signinMachineId; signinMachineId = function () { machineIdFallbacks++; return signinMachineIdReal.apply(this, arguments); }; }"
+    + "\nif (typeof signinAnswer === \"function\") { const signinAnswerRead = signinAnswer;"
     + " signinAnswer = function (res, deskKey, packed) { const r = signinAnswerRead(res, deskKey, packed); answerSeen(res, r); return r; }; }"
     + "\nreturn {" + NAMES.map(n => n + ": typeof " + n + " === \"undefined\" ? undefined : " + n).join(", ")
+    + ", machineIdFallbacks: () => machineIdFallbacks"
     + ", live: () => ({ providers: SIGNIN_PROVIDERS, signin: SIGNIN_SERVICE, signout: SIGNOUT_SERVICE, on: typeof signinLabOn === \"undefined\" ? undefined : signinLabOn,"
     + " packed: signinPacked }), setPacked: v => { signinPacked = v; } };";
   /* inviteRead's own readers stand in: a folder is taken as written and no place is kept; a relay's address is the desk's own rule. */
@@ -638,7 +641,7 @@ CASES.scopes = s => {
 const SEED = "6".repeat(64);
 /* The keyring stood in as a visible wrapper, the provider's door as `reply`, the service's as `serve`. */
 const renewIo = (reply, serve) => {
-  const io = { asked: [], posted: [], keep: t => t ? "sealed:" + t : "", kept: x => String(x || "").replace(/^sealed:/, ""), sign: signWith(signKey),
+  const io = { asked: [], posted: [], keep: t => t ? "sealed:" + t : "", kept: x => String(x || "").replace(/^sealed:/, ""), sign: signWith(signKey), machineId: () => null,
     tokenAsk: async (url, form) => { io.asked.push({ url, form: new URLSearchParams(form.toString()) }); if (reply instanceof Error) throw reply; return reply; },
     serviceAsk: async (url, body) => { io.posted.push({ url, body }); if (serve instanceof Error) throw serve; return serve; } };
   return io;
@@ -730,7 +733,7 @@ function wireStand(s, reply, serve) {
   Object.assign(st, {
     harnessLaunch: () => false, PLACED_ASIDE: false, signinLabHeld: () => false,
     signinState: () => st.store, signinOffered: () => { st.offeredAsked++; return [MS]; }, branchIdentity: () => ({ id: DESK_ID, key: DESK_KEY }),
-    signinIo: () => ({ keep: t => t ? "sealed:" + t : "", kept: x => String(x || "").replace(/^sealed:/, ""), sign: signWith(signKey),
+    signinIo: () => ({ keep: t => t ? "sealed:" + t : "", kept: x => String(x || "").replace(/^sealed:/, ""), sign: signWith(signKey), machineId: () => null,
       tokenAsk: async () => { st.asked++; return reply ? reply() : answer({}); }, serviceAsk: async () => { st.posted++; return serve ? serve() : answer({}); } }),
     net: { fetch: () => { throw new Error("no network in a leg"); } },
     signinRenewHeld: s.signinRenewHeld, signinSave: () => { st.saves++; }, tellSignin: () => { st.tells++; },
@@ -1237,7 +1240,7 @@ CASES.doorAddress = async (s, swap) => {
   const served = url => strayAnswer({ ok: true, code: CODE, certificate: cert(), doors: [doorOf({ url })] });
   const kept = async (t, url, packed) => t.signinAnswer(served(url), DESK_KEY, packed).doors.length === 1;
   const seated = async (t, url, packed) => {
-    const r = await t.signinSeat({ serviceAsk: async () => served(url), sign: signWith(signKey), packed }, "google", DESK_KEY, jwt(gClaims("n")), "3".repeat(64), () => NOW);
+    const r = await t.signinSeat({ serviceAsk: async () => served(url), sign: signWith(signKey), packed, machineId: () => null }, "google", DESK_KEY, jwt(gClaims("n")), "3".repeat(64), () => NOW);
     return r.ok === true && r.doors.length === 1;
   };
   const filed = async (t, url, packed) => { const h = t.signinFileRead(t.signinFileText({ held: heldOf({ doors: [doorOf({ url })] }) }), packed).held; return !!h && h.doors.length === 1; };
@@ -1655,7 +1658,7 @@ CASES.secretNever = async s => {
       openPage: async url => { const q = new URL(url).searchParams; io.loopQ = "state=" + encodeURIComponent(q.get("state")) + "&code=abc"; io.nonce = q.get("nonce"); return true; },
       tokenAsk: async (url, form) => { urls.push(url); forms.push(form.toString()); return answer({ id_token: jwt(Object.assign(gClaims(io.nonce), { sub: "s-1" })), refresh_token: "rt-1" }); },
       serviceAsk: async (url, body) => { posted.push(JSON.stringify(body)); return answer({ ok: true, certificate: cert(), code: CODE, doors: [] }); },
-      sign: signWith(signKey), keep: t => t ? "sealed:" + t : "", kept: x => String(x || "").replace(/^sealed:/, ""), page: () => "",
+      sign: signWith(signKey), machineId: () => null, keep: t => t ? "sealed:" + t : "", kept: x => String(x || "").replace(/^sealed:/, ""), page: () => "",
     };
     first = await s.signinRun(io, G_SECRET, DESK_KEY, () => NOW);
     const seat = first.ok ? await s.signinSeat(io, "google", DESK_KEY, first.idToken, first.seed, () => NOW) : null;
@@ -2240,7 +2243,7 @@ CASES.labPath = async () => {
     let followed = 0, following = null, loop = null;
     const io = { listen: (pageFor, takes) => s.signinListen(http, pageFor, 10000, takes).then(l => (loop = l)),
       openPage: async url => { following = fetch(url, { redirect: "follow" }).then(r => r.status); return true; },
-      tokenAsk: (u, f) => s.signinRequest(fetch, u, f), serviceAsk: (u, b) => s.signinServiceAsk(fetch, u, b), sign: signWith(signKey), page: ok => ok ? "ok" : "no" };
+      tokenAsk: (u, f) => s.signinRequest(fetch, u, f), serviceAsk: (u, b) => s.signinServiceAsk(fetch, u, b), sign: signWith(signKey), machineId: () => null, page: ok => ok ? "ok" : "no" };
     const got = await s.signinRun(io, p, DESK_KEY, Date.now);
     const ans = got.ok ? await s.signinSeat(io, "lab", DESK_KEY, got.idToken, got.seed, Date.now) : { ok: false };
     if (loop) loop.land(s.signinLanding(got, ans));
@@ -2254,6 +2257,7 @@ CASES.labPath = async () => {
     try { await s.signinRequest(fetch, "http://127.0.0.1:" + (d.port + 1) + "/token", Buffer.from("a=1")); } catch { elsewhere++; }
     const code = d.forms[0] || new URLSearchParams(), again = d.forms[1] || new URLSearchParams();
     return got.ok && followed === 200 && got.sub === "lab-user" && ans.ok && !!ans.cert && ans.code === CODE && renewed.ok && out === true
+      && s.machineIdFallbacks() === 0
       && code.get("grant_type") === "authorization_code" && code.get("client_id") === LAB_CLIENT && code.get("code") === "lab-code"
       && !!code.get("code_verifier") && !code.has("client_secret") && again.get("grant_type") === "refresh_token" && again.get("refresh_token") === "lab-rt"
       && !again.has("scope") && d.forms.length === 2 && d.posts.map(x => x.path).join() === "/licence/v1/signin/desk,/licence/v1/signout/desk"
@@ -2664,7 +2668,7 @@ CASES.signoutAfterRenew = async (s, swap) => {
   const gate = new Promise(r => { release = r; }), order = [];
   const st = wireStand(s);
   st.store.held = heldOf();
-  st.signinIo = () => ({ keep: t => t ? "sealed:" + t : "", kept: x => String(x || "").replace(/^sealed:/, ""), sign: signWith(signKey),
+  st.signinIo = () => ({ keep: t => t ? "sealed:" + t : "", kept: x => String(x || "").replace(/^sealed:/, ""), sign: signWith(signKey), machineId: () => null,
     tokenAsk: async () => answer({ id_token: jwt(msClaims(undefined, Date.now())), refresh_token: "rt-2" }),
     serviceAsk: async url => {
       if (url === s.SIGNOUT_SERVICE) { order.push("out"); return answer({ ok: true }); }
@@ -3325,7 +3329,7 @@ const viewWith = (s, held) => new Function("signinOffered", "signinState", "sign
 /* Taken at a first sign-in and at the renewal, from a refusal as well, and kept in signin.json. */
 CASES.revokedTaken = async s => {
   const list = revokedList(1, [STRANGER_PUB]), later = revokedList(2, [STRANGER_PUB, "aa".repeat(32)]);
-  const io = { serviceAsk: async () => answer({ ok: true, certificate: cert(), code: CODE, doors: [], revoked: list }), sign: signWith(signKey), packed: true };
+  const io = { serviceAsk: async () => answer({ ok: true, certificate: cert(), code: CODE, doors: [], revoked: list }), sign: signWith(signKey), packed: true, machineId: () => null };
   const ans = await s.signinSeat(io, "microsoft", DESK_KEY, jwt(msClaims(undefined)), SEED, () => NOW);
   const first = s.signinSettle(heldOf({ cert: null, code: "" }), ans, NOW);
   const rio = renewIo(answer({ id_token: jwt(msClaims(undefined)), refresh_token: "rt-2" }),
@@ -3750,13 +3754,14 @@ CASES.landAddress = async () => {
     let loop = null, followed = null;
     const io = { listen: (pageFor, takes) => s.signinListen(http, pageFor, 10000, takes, 5000).then(l => (loop = l)),
       openPage: async url => { followed = fetch(url, { redirect: "follow" }).then(async r => ({ status: r.status, url: r.url, redirected: r.redirected, body: await r.text() })); return true; },
-      tokenAsk: (u, f) => s.signinRequest(fetch, u, f), serviceAsk: (u, b) => s.signinServiceAsk(fetch, u, b), sign: signWith(signKey), page: landPage(s) };
+      tokenAsk: (u, f) => s.signinRequest(fetch, u, f), serviceAsk: (u, b) => s.signinServiceAsk(fetch, u, b), sign: signWith(signKey), machineId: () => null, page: landPage(s) };
     const got = await s.signinRun(io, p, DESK_KEY, Date.now);
     const ans = got.ok ? await s.signinSeat(io, "lab", DESK_KEY, got.idToken, got.seed, Date.now) : { ok: false };
     loop.land(s.signinLanding(got, ans));
     const f = await followed;
     const u = new URL(f.url);
     return got.ok && ans.ok && f.status === 200 && f.redirected && u.hostname === "127.0.0.1" && u.search === "" && /^\/[0-9a-f]{16}$/.test(u.pathname)
+      && s.machineIdFallbacks() === 0
       && f.url.indexOf("lab-code") < 0 && f.url.indexOf("state") < 0 && landIs(f.body, "seat", "en") && f.body.indexOf("lab-code") < 0;
   } finally { await d.close(); }
 };
@@ -6367,7 +6372,7 @@ CASES.traceRenew = async s => {
 /* The licence service's answer: its status and its own reason where it refuses, the ID token hidden; a failed connection's message. */
 CASES.traceService = async s => {
   const lines = [], idTok = jwt(gClaims("n")), seed = "3".repeat(64);
-  const io = serve => ({ serviceAsk: serve, sign: signWith(signKey), trace: line => { lines.push(line); } });
+  const io = serve => ({ serviceAsk: serve, sign: signWith(signKey), machineId: () => null, trace: line => { lines.push(line); } });
   /* Hand-written on purpose (stray): the service's stale with the ID token echoed, which the trace must hide. */
   const stale = await s.signinSeat(io(async () => Object.assign(answer({ ok: false, reason: "stale", echo: idTok }, 403), { stray: true })), "google", DESK_KEY, idTok, seed, () => NOW);
   const gone = await s.signinSeat(io(async () => { throw new Error("no answer in time"); }), "google", DESK_KEY, idTok, seed, () => NOW);
@@ -6603,6 +6608,8 @@ check(SERVED.size > 0 && ANSWERS_READ.length >= 20 && invented.length === 0,
   "ds23d every answer the legs hand the desk is one the service gives, by the record's shapes, or is read as not reached: " + ANSWERS_READ.length + " read, "
   + answersStray + " handed as stray on purpose"
   + (invented.length ? "; hand-written and read as meaning something: " + Array.from(new Set(invented)).join(" | ") : ""));
+check(!!S && S.machineIdFallbacks() === 0,
+  "ds3n every io in desk-signin passes machineId explicitly rather than falling back to signinMachineId (" + (S ? S.machineIdFallbacks() : "no slice") + " fallback(s))");
 
 /* ---- the plants --------------------------------------------------------------------------------------------------------- */
 if (!PLANTS_OFF) {
