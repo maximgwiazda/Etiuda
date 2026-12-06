@@ -33,6 +33,7 @@ import path from 'node:path';
 import { spawnSync, execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { shellParts } from './shell-code.cjs';
 import { customerVersion, versionProblems, placeholders, licencePages, licenceProblems,
          signingConfigured, signatureProblems, readAuthenticode, signatureVerdict, beforeBuild, SIGNING_VARS,
          customerReleaseProfileVerdict, readReleaseSummaries, testServiceProblems, TEST_SERVICE_VAR } from '../tools/sellable.mjs';
@@ -400,7 +401,8 @@ try {
     const runs = path.join(root, 'runs');
     fs.mkdirSync(runs, { recursive: true });
     for (const d of ['tools', 'tests', 'shell', path.join('src', 'modules')]) fs.mkdirSync(path.join(dir, d), { recursive: true });
-    for (const f of ['tools/release.mjs', 'tools/sellable.mjs', 'tools/sbom.mjs', 'tests/engine.js', 'electron-builder.js', 'tools/signin-secret.cjs', 'tools/test-service.cjs', 'tools/seller-address.cjs', 'tools/esigner.cjs', 'package.json', 'shell/main.js'])
+    for (const f of ['tools/release.mjs', 'tools/sellable.mjs', 'tools/sbom.mjs', 'tests/engine.js', 'electron-builder.js', 'tools/signin-secret.cjs', 'tools/test-service.cjs', 'tools/seller-address.cjs', 'tools/esigner.cjs', 'package.json', 'shell/main.js']
+      .concat(shellParts(ROOT).map(n => 'shell/' + n))) /* the parts main.js requires, as the build reads the shell (tests/shell-code.cjs) */
       fs.copyFileSync(path.join(ROOT, f), path.join(dir, f));
     fs.writeFileSync(path.join(dir, 'src', 'modules', 'env.js'), 'const E_VERSION="' + version + '";\n');
     fs.writeFileSync(path.join(dir, 'shell', 'license_en.txt'), licence);
