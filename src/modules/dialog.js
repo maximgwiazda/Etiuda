@@ -1311,8 +1311,6 @@ function closeAllDialogs(){
   if(!modalEl.hidden) closeModal();
   if(!kept.length) return;
   offerUndo("Moved on without saving the changes", ()=>edBringBack(kept), null, ()=>document.getElementById("catNow"));
-  const u=document.getElementById("eUndo");
-  if(u) u.classList.add("e-undo-top");
 }
 function edDirtyWins(){
   const out=[];
