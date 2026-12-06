@@ -419,7 +419,7 @@ CASES.noPaste = () => {
    addendum of 08:14): the wait's second line takes the no-lead line, the invitation and the confirm their nameless lines; nothing is put
    in the name's place, no sentence says "the team's lead" twice, and the shell keeps the nameless wait without writing it among the
    leads an answer named, until a seat comes. English and Polish. */
-CASES.nameless = (pg) => {
+CASES.nameless = async (pg) => {
   const P = pg || PG, S = shellOf();
   const sentences = h => words(h).split(/(?<=.)s+/);
   const twice = h => sentences(h).some(x => (x.toLowerCase().split("the team leader").length > 2) || (x.toLowerCase().split("lider zespołu").length > 2));
@@ -445,7 +445,19 @@ CASES.nameless = (pg) => {
   const w = S.signinJoinSettle(held, 0, "waiting");
   const shellOk = w.joinWait === "-" && (w.asked || []).indexOf("-") < 0 && S.signinJoinWaitKept(w, { asked: [] }) === "-"
     && S.signinJoinWaitKept(w, { asked: [], holding: { on: "trial" } }) === "-" && S.signinJoinWaitKept(w, { asked: [], holding: { on: "team" } }) === "";
-  return rowOk && waitOk && sayOk && shellOk && ![en.door, en.acct, pl.full, pl.acct, we.door, we.acct, wp.door].some(twice);
+  /* Its Join opens the confirm, which takes the nameless lines and closes on when the names appear. */
+  const vc = Object.assign({}, VIEWS.noteam, { invited: [{ n: 0, lead: "", team: "", id: "", until: UNTIL }] });
+  let cEn = "", cPl = "";
+  hostOn(vc, { signinJoin: () => Promise.resolve({ joined: "accepted" }) });
+  try {
+    storage.lsSet("eUiLang", "en");
+    P.signinChanged(vc, false);
+    await P.signinAct("join", { getAttribute: k => (k === "data-signin-invite" ? "0" : null) });
+    cEn = words(TJM.teamJoinEmptyHtml()); storage.lsSet("eUiLang", "pl"); cPl = words(TJM.teamJoinEmptyHtml()); storage.lsSet("eUiLang", "en");
+    await joinPress("back");
+  } finally { hostOff(); storage.lsDel("eJoinToldOwed"); }
+  const confirmOk = has(cEn, "This account is invited.") && has(cEn, NAMES_LATER) && has(cPl, tablePl("This account is invited.")) && has(cPl, tablePl(NAMES_LATER));
+  return rowOk && waitOk && sayOk && shellOk && confirmOk && ![en.door, en.acct, pl.full, pl.acct, we.door, we.acct, wp.door].some(twice);
 };
 
 /* ---- the built page, in headless Chrome ----------------------------------------------------------------------------------- */

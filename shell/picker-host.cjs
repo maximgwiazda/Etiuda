@@ -975,7 +975,7 @@ function pickerDoc() {
     + '--accent:#0e67d8;--field:#fdfdfd;--field-line:#e0e4ea;--field-edge:#aab3c0;--radius-sm:8px;'
     + '--intent-type:16.5px;--warn:#c2410c;--fav:#c69a2a;--mono:ui-monospace,Consolas,monospace;'
     + '--sans:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}\n'
-    + ':root[data-theme=dark]{color-scheme:dark}\n'
+    + ':root[data-theme=dark]{color-scheme:dark;--fav:#e0b84a}\n'
     + 'html,body{margin:0;height:100%;overflow:hidden;background:var(--panel-raised)}\n'
     + ':root.glass,:root.glass body{background:transparent}\n'
     + ':root.glass body{background:color-mix(in srgb,var(--panel-raised) 78%,transparent)}\n'
