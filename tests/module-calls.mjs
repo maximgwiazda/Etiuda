@@ -218,6 +218,8 @@ const eq = (got, want) => got === want ? true
       "Zachary|Rosemary|Ellery|Gracy|Leoni|Inés|Nel|Kosti|Kosti|Coco"));
   check("polish.js", "genitive declines men's names in -co like -ko",
     () => eq(["Marco", "Paco", "Franco", "Rocco"].map(P.plGenitive).join("|"), "Marca|Paca|Franca|Rocca"));
+  check("polish.js", "genitive -ya after a vowel is written -yi",
+    () => eq(["Maya", "Freya", "Soraya"].map(P.plGenitive).join("|"), "Mayi|Freyi|Sorayi"));
   check("polish.js", "genitive -ia: the listed exceptions (Kostia, Mitia, Petia, Kostya, Anastasia)",
     () => eq(["Kostia", "Mitia", "Petia", "Kostya", "Anastasia"].map(P.plGenitive).join("|"), "Kosti|Miti|Peti|Kosti|Anastasii"));
   check("polish.js", "genitive -ia: -sia, -zia, -dzia take -i",

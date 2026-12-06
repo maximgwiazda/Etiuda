@@ -156,6 +156,8 @@ function plGenitive(name){
   if(ia) return ia;
   if(/[aąeęioóuy]ja$/i.test(n)) return n.slice(0,-2)+"i";
   if(/ja$/i.test(n) && n.length>3) return n.slice(0,-1)+"i";
+  // A vowel + -ya is a foreign j-sound, written -yi (Maya, Freya, Soraya).
+  if(/[aąeęioóuy]ya$/i.test(n)) return n.slice(0,-1)+"i";
   if(n.length>2 && /[kgl]a$/i.test(n)) return n.slice(0,-1)+"i";
   if(/ea$/i.test(n) && n.length>3) return n.slice(0,-1)+"i";
   if(/uca$/i.test(n)) return n;                              // Luca: a man's name, not Lucy

@@ -6153,6 +6153,7 @@ What is typed here stays in this browser.`;
     if (ia) return ia;
     if (/[aąeęioóuy]ja$/i.test(n)) return n.slice(0, -2) + "i";
     if (/ja$/i.test(n) && n.length > 3) return n.slice(0, -1) + "i";
+    if (/[aąeęioóuy]ya$/i.test(n)) return n.slice(0, -1) + "i";
     if (n.length > 2 && /[kgl]a$/i.test(n)) return n.slice(0, -1) + "i";
     if (/ea$/i.test(n) && n.length > 3) return n.slice(0, -1) + "i";
     if (/uca$/i.test(n)) return n;
