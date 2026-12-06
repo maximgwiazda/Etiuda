@@ -3427,19 +3427,21 @@ async function main() {
       "964e a create under a grant signed by the root makes the team through the Worker with two object fetches, the lead's and the team's, and the team keeps the grant's until and paid and nothing else of it");
     check(keptFor(byDelegate) && byDelegate.kept.paid === false,
       "964f a create under a grant signed by a delegated key, with the root's delegation inside it, makes the team the same way, keeping that grant's paid: false");
-    /* The same lead creating again keeps the later until, and the paid of the grant that gave it. */
+    /* The same lead creating again keeps the later until, and the paid of the grant that gave it; a trial's over a running paid end is refused. */
     const repeatHolds = async () => {
       const ctx = ctxOf(), R = fresh();
       const g = (days, paid) => K.grantFor(ctx.lead.pub, ctx.now, { fields: { until: ctx.now + days * GD, paid } });
       const make = async grant => { const w = await viaWorker(W, R, bodyFor(ctx, { grant })); return w.r.status === 200 ? teamOf(R, ctx.rt) : null; };
-      const g1 = g(20, true), g2 = g(40, false), g3 = g(10, true), g4 = g(40, true);
-      const a = await make(g1), b = await make(g2), c = await make(g3), d = await make(g4);
-      return !!a && !!b && !!c && !!d && a.until === g1.until && a.paid === true && b.until === g2.until && b.paid === false
-        && c.until === g2.until && c.paid === false && d.until === g2.until && d.paid === true;
+      const g1 = g(20, false), g2 = g(40, false), g3 = g(10, true), g4 = g(40, true), g5 = g(50, false);
+      const a = await make(g1), b = await make(g2), c = await make(g3), d = await make(g4), e = await make(g5), after = teamOf(R, ctx.rt);
+      return !!a && !!b && !!c && !!d && a.until === g1.until && a.paid === false && b.until === g2.until && b.paid === false
+        && c.until === g2.until && c.paid === false && d.until === g2.until && d.paid === true
+        && e === null && !!after && after.until === g2.until && after.paid === true;
     };
     const baseG = await repeatHolds();
     check(baseG,
-      "964g a repeat create by the same lead keeps the later until with the paid of the grant that gave it: an earlier grant changes neither, an equal one makes paid true if either says so");
+      "964g a repeat create by the same lead keeps the later until with the paid of the grant that gave it: an earlier grant changes neither, an equal one makes paid true if either says so,"
+      + " and a later trial's over the running paid end is refused, the team unchanged");
 
     /* ---- 965: each way a create fails its grant is refused in the Worker before any object, and again by the object ---- */
     const letter = i => String.fromCharCode(97 + i);
@@ -3679,30 +3681,37 @@ async function main() {
 
     /* ---- 974: a repeat create whose grant ends as the team's does keeps the paid of either (the test architect's F3, board 935) ---- */
     /* The same lead makes a team under a grant that is `firstPaid` and then again under one of the same until that is `secondPaid`; what the team holds after each. */
+    /* `second` null where the repeat create was refused, `refusal` its reason and `after` what the team then holds. */
     async function sameUntil(firstPaid, secondPaid) {
       const ctx = ctxOf(), R = fresh(), until = ctx.now + 20 * GD;
       const g = paid => K.grantFor(ctx.lead.pub, ctx.now, { fields: { until, paid } });
-      const make = async grant => { const w = await viaWorker(W, R, bodyFor(ctx, { grant })); const t = w.r.status === 200 ? teamOf(R, ctx.rt) : null; return t && { paid: t.paid, until: t.until }; };
-      const a = await make(g(firstPaid)), b = await make(g(secondPaid));
-      return a && b ? { first: a, second: b, until } : null;
+      let refusal = null;
+      const make = async grant => {
+        const w = await viaWorker(W, R, bodyFor(ctx, { grant })), t = w.r.status === 200 ? teamOf(R, ctx.rt) : null;
+        if (!t) refusal = w.r.json && w.r.json.error;
+        return t && { paid: t.paid, until: t.until };
+      };
+      const a = await make(g(firstPaid)), b = await make(g(secondPaid)), t = teamOf(R, ctx.rt);
+      return a ? { first: a, second: b, refusal, after: t && { paid: t.paid, until: t.until }, until } : null;
     }
-    const trialThenPaid = async () => { const r = await sameUntil(false, true); return !!r && r.first.paid === false && r.second.paid === true && r.second.until === r.until; };
-    const paidThenTrial = async () => { const r = await sameUntil(true, false); return !!r && r.first.paid === true && r.second.paid === true && r.second.until === r.until; };
+    const trialThenPaid = async () => { const r = await sameUntil(false, true); return !!r && !!r.second && r.first.paid === false && r.second.paid === true && r.second.until === r.until; };
+    const paidThenTrial = async () => { const r = await sameUntil(true, false);
+      return !!r && r.first.paid === true && r.second === null && r.refusal === "trial-over-paid" && !!r.after && r.after.paid === true && r.after.until === r.until; };
     const equalSame = async () => {
       const u = await sameUntil(false, false), p = await sameUntil(true, true);
-      return !!u && !!p && u.first.paid === false && u.second.paid === false && p.first.paid === true && p.second.paid === true;
+      return !!u && !!p && !!u.second && !!p.second && u.first.paid === false && u.second.paid === false && p.first.paid === true && p.second.paid === true;
     };
     const eqA = await trialThenPaid();
     check(eqA, "974a a team made under a trial grant (paid false) and then by a repeat create of the same lead under a paid grant of the same until ends paid true, with that until");
     const eqB = await paidThenTrial();
-    check(eqB, "974b a team made under a paid grant and then by a repeat create of the same lead under an unpaid grant of the same until stays paid true, with that until");
+    check(eqB, "974b a team made under a paid grant and then by a repeat create of the same lead under an unpaid grant of the same until refuses it trial-over-paid and stays paid true, with that until");
     const eqC = await equalSame();
     check(eqC, "974c two grants of one until that are both unpaid leave the team unpaid, and two that are both paid leave it paid");
     const eqPlant = await liftCore("plant:until-equal-paid", async () => !(await trialThenPaid()));
     check(eqA && eqB && eqC && eqPlant.turned && eqPlant.back, "974d lifting plant:until-equal-paid leaves a trial team unpaid under a paid grant of the same until, and the product file is never written: "
       + eqPlant.detail + ", sha " + (eqPlant.back ? "unchanged" : "CHANGED"));
-    const eqKeep = await liftCore("plant:paid-kept", async () => !(await paidThenTrial()));
-    check(eqA && eqB && eqC && eqKeep.turned && eqKeep.back, "974e lifting plant:paid-kept lets an unpaid grant of the same until clear a paid team's paid, and the product file is never written: "
+    const eqKeep = await liftCore("plant:create-trial-paid", async () => !(await paidThenTrial()));
+    check(eqA && eqB && eqC && eqKeep.turned && eqKeep.back, "974e lifting plant:create-trial-paid lets a repeat create take an unpaid grant over a running paid team, and the product file is never written: "
       + eqKeep.detail + ", sha " + (eqKeep.back ? "unchanged" : "CHANGED"));
 
     /* ---- 975: a delegation runs one year, 366 days, and no longer (the test architect's F2, board 935; Maxim's word of 2026-10-20 11:51) ---- */
@@ -3978,7 +3987,7 @@ async function main() {
       const seen = [];
       for (const body of bad) { const x = await renewWith(w, body, worker); seen.push({ refused: refused(x.r, "bad-grant"), gets: x.gets, until: st().until }); }
       const o = await renewWith(w, { grant: K.grantFor(keyPair(false).pub, now) }, worker);
-      const e = await renewWith(w, { grant: grantNow(w, { fields: { until: now + DAY, paid: false } }) }, worker);
+      const e = await renewWith(w, { grant: grantNow(w, { fields: { until: now + DAY } }) }, worker);
       const nrt = hex(16);
       const n = await countedCall(worker, w.R, "POST", "/relay/v1/t/" + nrt + "/grant", { json: { grant: K.grantFor(keyPair(false).pub, now) } });
       return {
@@ -4085,16 +4094,21 @@ async function main() {
         && C.WORK_AFTER_MS === WORK && C.READ_AFTER_MS === READ && C.TRIAL_KEEP_MS === TRIAL;
     };
 
-    /* A paid team presented a trial's grant ending 5 days after its own: the trial's later until is kept and told, and the paid
-       schedule still stands, working to the paid end and 30 days, read-only to 90, swept then (E2 of the test architect's verdict). */
+    /* A paid team presented a trial's grant ending 5 days after its own: refused trial-over-paid while the paid end is still to come, the
+       row unchanged; a day past it, the trial's later until is kept and told, and the paid schedule still stands, working to the paid end
+       and 30 days, read-only to 90, swept then (E2 of the test architect's verdict). */
     async function paidThenTrialScene(T) {
       const w = await lapseWorld(true, { T });
       at(w, -29 * DAY);
+      const rowBefore = JSON.stringify(w.R.stores.get(w.rt).get("team"));
+      const early = await renewWith(w, { grant: grantNow(w, { fields: { paid: false, until: w.until + 5 * DAY } }) });
+      const earlyRefused = refused(early.r, "trial-over-paid") && JSON.stringify(w.R.stores.get(w.rt).get("team")) === rowBefore;
+      at(w, DAY);
       const g = grantNow(w, { fields: { paid: false, until: w.until + 5 * DAY } });
       const rn = await renewWith(w, { grant: g });
       const row = w.R.stores.get(w.rt).get("team");
       const want = state => ({ state, until: w.until + 5 * DAY, readOnly: w.until + WORK, swept: w.until + READ });
-      const out = { renewal: [rn.r.status, rn.r.json && rn.r.json.lapse], row: [row.until, row.paid, row.paidUntil], alarm: w.R.alarms.get(w.rt) };
+      const out = { earlyRefused, renewal: [rn.r.status, rn.r.json && rn.r.json.lapse], row: [row.until, row.paid, row.paidUntil], alarm: w.R.alarms.get(w.rt) };
       const stand = async (offset, counter) => {
         at(w, offset);
         const s = await helloAs(w, w.desk), token = s.json && s.json.session;
@@ -4108,7 +4122,7 @@ async function main() {
       at(w, 91 * DAY);
       out.rang = await w.R.ring(w.rt);
       out.gone = [inBucket(w).length, w.R.stores.get(w.rt).dump().length];
-      const ok = sameJ(out, { renewal: [200, want("working")], row: [w.until + 5 * DAY, false, w.until], alarm: w.until + READ, at29: [200, "working", 200],
+      const ok = sameJ(out, { earlyRefused: true, renewal: [200, want("working")], row: [w.until + 5 * DAY, false, w.until], alarm: w.until + READ, at29: [200, "working", 200],
         at31: [200, "read-only", "team-lapsed"], at89: [200, "read-only"], rang: true, gone: [0, 2] });
       return { ok, detail: JSON.stringify(out) };
     }
@@ -4344,7 +4358,8 @@ async function main() {
     const withdraw = await held(() => withdrawScene());
     check(edges, "977o the edges: paid working to the end and 30 days less a millisecond, read-only from that instant to the end and 90 days, a trial working to"
       + " its until and swept 30 days on; a team row with no until reads lapsed and is never swept; the three spans exported");
-    check(paidTrial.ok === true, "977p a paid team with until T presented a trial's grant to T + 5 d keeps T as its paid end beside the new until: it is told"
+    check(paidTrial.ok === true, "977p a paid team with until T presented a trial's grant to T + 5 d refuses it trial-over-paid at T - 29 d, the row unchanged, and at"
+      + " T + 1 d keeps T as its paid end beside the new until: it is told"
       + " { working, until: T + 5 d, readOnly: T + 30 d, swept: T + 90 d }, works and takes an upload at T + 29 d, reads and refuses an upload at T + 31 d, reads at"
       + " T + 89 d, and at T + 91 d its alarm has swept it: " + (paidTrial.detail || paidTrial.failed));
     check(withdraw.ok === true, "977q a read-only team's lead takes a desk off with a devices call that only removes it: the call is taken, the key is gone and its"
@@ -8377,8 +8392,9 @@ async function main() {
        name the team leader, and moved it again. Adding optional dropDoor to invitesBytes moved it for separate door-request drops.
        lead-other's words took the shell's LINK_KEY and moved it again; the deployed relay sends the new words from its next deploy.
        A lead seat's certificate mark, the "lead" line signed from CERT_MARKS, moved it again: the service signs it before this relay runs.
-       A door full for the moment took its own refusal, door-full (429), apart from the rate a turned-away desk also meets. */
-    const WIRE_SHA = "e8592823580ac354c4a8af5011d8c039c20761b4d92f28269c5bfc9690bd581f";
+       A door full for the moment took its own refusal, door-full (429), apart from the rate a turned-away desk also meets.
+       A trial's grant over a running paid end added one refusal, trial-over-paid (403): its reason word and its STATUS row. */
+    const WIRE_SHA = "db9a715b34ebcf5d7fe68d535a221cdd47eb274dd120ef59052992b9a23f3e7a";
     check(sha(wire) === WIRE_SHA && forms.length > 200,
       "1013w the relay's wire is as it was: its routes, methods, refusals and their words, socket closes and signed byte forms digest to "
       + WIRE_SHA.slice(0, 12) + ": " + sha(wire).slice(0, 12));
