@@ -236,8 +236,25 @@ export const VISUAL_LEGS = [
   "tests/theme-continuity.mjs",
   "tests/rail-ground.mjs",
   "tests/pills-toggle.mjs",
+  "tests/fade-off.mjs",
+  "tests/desk-dots-hug.mjs",
+  "tests/desk-dots-ground-only.mjs",
+  "tests/desk-bubbles-origin.mjs",
+  "tests/desk-one-line.mjs",
 ];
 const VISUAL_SET = new Set(VISUAL_LEGS);
+
+/* THE HARNESS'S OWN LEGS RUN WHEN THE HARNESS CHANGES. A leg that tests the gate tools themselves judges the runner, not the
+   product, so a merge or an area runs it only when a gate tool (GATE_TOOLS) or the leg itself is in the diff. A visual leg runs
+   there only when the leg itself is in the diff. Both stay in the release profile. The plant guard is not one of them: it runs
+   first in every area. */
+export const HARNESS_LEGS = ["tests/gate-run.mjs", "tests/gates-for.mjs", "tests/area-shard.mjs", "tests/result-line.mjs"];
+export function leftToRelease(g, changed, gateTools) {
+  if (changed.includes(g)) return "";
+  if (VISUAL_SET.has(g)) return "visual leg";
+  if (HARNESS_LEGS.includes(g) && !changed.some(f => gateTools.includes(f))) return "harness leg";
+  return "";
+}
 
 /* PACKAGING AND RELEASE TOOLS ARE NEVER MERGE GATES (the test architect, 2026-11-08): npm scripts make gates-for name them,
    but they build installers or release, and package-linux cannot build on Windows. The installer test covers packaging. */
@@ -440,6 +457,8 @@ export function appendChainLine(record, chainsPath = CHAINS_PATH) {
   if (Array.isArray(record.flakes) && record.flakes.length) line.flakes = record.flakes.map(f => ({ gate: f.gate, cmd: f.cmd, exit: f.exit, rerunExit: f.rerunExit }));
   /* An area run's mark of what its floor, hygiene and argument gates read from outside the tree (outsideMark). */
   if (record.gate === "area" && typeof record.outside === "string") line.outside = record.outside;
+  /* Every run says whether its gates ran their plants: "off", or "on" where ETIUDA_PLANTS was anything else. */
+  if (typeof record.plants === "string") line.plants = record.plants;
   /* A local area records where it stopped, or null where it ran to its end past its reds (THE LOCAL AREA GOES ON PAST A RED);
      planAreaResume reads it. A shard, and every other run, records none. */
   if (record.gate === "area" && record.stop !== undefined) line.stop = record.stop;
@@ -1045,9 +1064,9 @@ function appendTextScans(steps, addedFiles, windowGates, root, changed, gf) {
    changed files to join the chain here, by the same rules as a mapped plan: a window gate stays walled, a visual leg and a
    release-only leg stay with the release profile, and the runner is never its own leg. */
 function closePlan(root, wholeChain, changed, gf, reason, extra, mapped) {
-  const visualOut = wholeChain.filter(s => VISUAL_SET.has(normRel(s.file)));
-  if (visualOut.length) console.log("gate-run area: " + visualOut.length + " visual leg(s) left to the release profile");
-  const steps = withFloor(root, wholeChain.filter(s => !VISUAL_SET.has(normRel(s.file))));
+  const out = wholeChain.filter(s => leftToRelease(normRel(s.file), changed, gf.GATE_TOOLS));
+  if (out.length) console.log("gate-run area: " + out.length + " visual or harness leg(s) left to the release profile");
+  const steps = withFloor(root, wholeChain.filter(s => !leftToRelease(normRel(s.file), changed, gf.GATE_TOOLS)));
   const added = new Set(steps.map(s => normRel(s.file)));
   const walled = [];
   const releaseOnly = new Set(RELEASE_ONLY_LEGS);
@@ -1055,7 +1074,7 @@ function closePlan(root, wholeChain, changed, gf, reason, extra, mapped) {
     const g = normRel(row.gate || "");
     if (!g || added.has(g)) continue;
     if (row.kind === "window") { if (!walled.includes(g)) walled.push(g); continue; }
-    if (VISUAL_SET.has(g) || releaseOnly.has(g) || g === "tools/gate-run.mjs") continue;
+    if (leftToRelease(g, changed, gf.GATE_TOOLS) || releaseOnly.has(g) || g === "tools/gate-run.mjs") continue;
     /* A packaging tool is no merge gate here either, as on the mapped plan (the test architect, 2026-11-11): fold 37's
        shared-diff plan ran package-linux on Windows, which failed and left a Linux dist that turned four legs red. */
     if (NOT_MERGE_SET.has(g)) { console.log("gate-run area: " + g + " is a packaging tool, not a merge gate"); continue; }
@@ -1331,7 +1350,7 @@ export async function planAreaRun(root, changed, pkg, base = "main", ready) {
     }
     if (GENERIC_SCANNERS.has(g) && !changed.includes(g)) continue;
     if (NOT_MERGE_SET.has(g)) { console.log("gate-run area: " + g + " is a packaging tool, not a merge gate"); continue; }
-    if (VISUAL_SET.has(g)) { console.log("gate-run area: visual leg " + g + " left to the release profile"); continue; }
+    { const why = leftToRelease(g, changed, gf.GATE_TOOLS); if (why) { console.log("gate-run area: " + why + " " + g + " left to the release profile"); continue; } }
     if (!addedFiles.has(g)) {
       steps.push({ script: "area", cmd: "node " + g, file: g, args: [] });
       addedFiles.add(g);
@@ -1776,12 +1795,18 @@ async function main() {
   let initialProfileSteps = [];
   let isHeavy = process.env.ETIUDA_HEAVY === "1";
   let customEnv = {};
+  /* PLANTS RUN WHERE THEY EARN THEIR COST. A planted fault proves a check can still see its fault; that is worth its minutes in the
+     release and nightly profiles, and not in a builder's proving run, a merge or an area. Every other mode sets ETIUDA_PLANTS=off;
+     --plants on the command line, or ETIUDA_PLANTS=on in the environment, runs them anywhere. Each gate reads only "off". */
+  const wantsPlants = asked.includes("--plants") || process.env.ETIUDA_PLANTS === "on";
+  if (wantsPlants) customEnv.ETIUDA_PLANTS = "on";
+  else if (!inProfile) customEnv.ETIUDA_PLANTS = "off"; /* plant:plants-default-off */
   let gateLabel = asked.join(" ");
   let walled = [];
   let areaPlan = "";
 
   if (mode === "area") {
-    const base = asked[1] || "main...HEAD";
+    const base = asked.slice(1).find(a => !a.startsWith("--")) || "main...HEAD";
     const gf = await loadGatesFor();
     const changed = gf ? gf.changedFiles(ROOT, base) : [];
     console.log("gate-run area: base " + base + ", " + changed.length + " changed file(s)");
@@ -1795,7 +1820,6 @@ async function main() {
     const capStep = childCapStep(ROOT, base);
     if (capStep) steps.splice(steps.length && steps[0].file === "tests/plant-hold.mjs" ? 1 : 0, 0, capStep);
     walled = plan.walled || [];
-    customEnv.ETIUDA_PLANTS = "off";
     gateLabel = "area";
     /* An area run takes a lane of the machine lock like any heavy run (Claude alpha's bound of 2026-11-12 19:35: at most four gate
        runs alive at once, two while Max uses the laptop, area runs counted); nine ran at once that evening because area took none. */
@@ -1982,7 +2006,7 @@ async function main() {
   let carried = [], carriedQuiet = [];
   recordListed = mode === "area" && process.env.ETIUDA_LISTED !== "off";
   if (mode === "area" && process.env.ETIUDA_AREA_RESUME !== "off") {
-    const plan = planAreaResume(ROOT, steps, tree);
+    const plan = planAreaResume(ROOT, steps, tree, CHAINS_PATH, outsideMark(Object.assign({}, process.env, customEnv)));
     if (plan.base && plan.carried.length) {
       inherits = plan.base.gitTree;
       carried = plan.carried;
@@ -2341,7 +2365,8 @@ async function main() {
     ran: ranFiles,
     repo,
     plan: areaPlan,
-    outside: gateLabel === "area" ? outsideMark() : undefined,
+    outside: gateLabel === "area" ? outsideMark(Object.assign({}, process.env, customEnv)) : undefined,
+    plants: String(Object.assign({}, process.env, customEnv).ETIUDA_PLANTS || "on"),
     stop: pastRed ? stop : undefined,
     quiet: gateLabel === "area" ? gatesList.filter(g => g.reads === "none").map(g => g.gate).concat(carriedQuiet) : undefined,
   }, CHAINS_PATH);

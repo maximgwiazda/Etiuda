@@ -407,6 +407,7 @@ export function checkPlantMarkers(root) {
   const buf = catRes.stdout;
   let offset = 0;
   const violations = [];
+  const headTotals = { test: new Map(), other: new Map() };
 
   for (const rel of filesAtHead) {
     const newlineIdx = buf.indexOf(10, offset);
@@ -424,6 +425,8 @@ export function checkPlantMarkers(root) {
     offset = contentEnd + 1;
 
     const headCounts = countPlantMarkers(headText);
+    const headInto = headTotals[plantKind(rel)];
+    for (const [tag, n] of headCounts) headInto.set(tag, (headInto.get(tag) || 0) + n);
 
     let diskText = "";
     try {
@@ -445,7 +448,42 @@ export function checkPlantMarkers(root) {
     }
   }
 
-  return violations;
+  return excuseMovedOrRetired(root, violations, headTotals);
+}
+
+/* A MARKER MAY MOVE, OR RETIRE WITH ITS TEST. A tag a file holds fewer of than at HEAD is a lift, and refused, unless the whole
+   tree says otherwise in one of two ways. It moved: the tracked files of its own kind (under tests/, or not) hold at least as
+   many of it on disk as at HEAD, so splitting one file into two keeps every marker. It retired: no file under tests/ but this
+   guard names the tag at all, so nothing plants it any more. A crashed in-place plant run, or a careless lift, leaves the test
+   that plants the tag in place, and is refused as before. A marker moved into a file git does not track is not counted. */
+const plantKind = rel => (rel.startsWith("tests/") ? "test" : "other");
+export function excuseMovedOrRetired(root, violations, headTotals) {
+  if (!violations.length) return violations;
+  const diskTotals = { test: new Map(), other: new Map() };
+  const testTexts = [];
+  for (const rel of listTracked(root).paths) {
+    let text = "";
+    try { text = fs.readFileSync(path.join(root, rel), "utf8"); } catch { continue; }
+    if (plantKind(rel) === "test" && rel !== "tests/plant-hold.mjs") testTexts.push(text);
+    if (!text.includes("plant:")) continue;
+    const into = diskTotals[plantKind(rel)];
+    for (const [tag, n] of countPlantMarkers(text)) into.set(tag, (into.get(tag) || 0) + n);
+  }
+  const namedInTests = tag => {
+    const re = new RegExp("(^|[^A-Za-z0-9_-])" + tag.replace(/-/g, "\\-") + "(?![A-Za-z0-9_-])");
+    return testTexts.some(t => re.test(t));
+  };
+  const out = [];
+  for (const v of violations) {
+    const kind = plantKind(v.file);
+    const missing = v.missing.filter(raw => {
+      const tag = raw.slice("plant:".length);
+      if ((diskTotals[kind].get(tag) || 0) >= (headTotals[kind].get(tag) || 0)) return false;
+      return namedInTests(tag);
+    });
+    if (missing.length) out.push({ file: v.file, missing });
+  }
+  return out;
 }
 
 export function plantMarkerReport(violations) {
@@ -492,7 +530,11 @@ export function runSelftest() {
     const sampleAbs = path.join(lab, sampleRel);
     const originalContent = "// plant:test-marker\nconst x = 1;\n";
     fs.writeFileSync(sampleAbs, originalContent);
-    spawnSync("git", ["add", sampleRel], { cwd: lab, windowsHide: true });
+    /* The test that plants the marker: while it names the tag, a lift is refused (A MARKER MAY MOVE, OR RETIRE WITH ITS TEST). */
+    const planterRel = "tests/planter.mjs";
+    fs.mkdirSync(path.join(lab, "tests"), { recursive: true });
+    fs.writeFileSync(path.join(lab, planterRel), "const TAG = \"test-marker\";\n");
+    spawnSync("git", ["add", sampleRel, planterRel], { cwd: lab, windowsHide: true });
     spawnSync("git", ["commit", "-m", "init"], { cwd: lab, windowsHide: true });
 
     // Check 1: clean HEAD has no violations
@@ -580,7 +622,7 @@ export function runSelftest() {
 
     // Check 9: recordTree and compareTree lifecycle in lab
     const recCount = recordTree(lab);
-    check(recCount === 1, "recordTree records 1 tracked file in lab repo");
+    check(recCount === 2, "recordTree records the lab repo's 2 tracked files");
     const cmpClean = compareTree(lab);
     check(cmpClean.ok === true, "compareTree on unchanged tree reports ok");
 
@@ -614,6 +656,37 @@ export function runSelftest() {
     } finally {
       fs.rmSync(noCommit, { recursive: true, force: true });
     }
+
+    // Check 12: A MARKER MAY MOVE, OR RETIRE WITH ITS TEST
+    const movedRel = "moved.js";
+    const movedAbs = path.join(lab, movedRel);
+    const planterAbs = path.join(lab, planterRel);
+    const reset = () => {
+      spawnSync("git", ["reset", "-q", "--hard", "HEAD"], { cwd: lab, windowsHide: true });
+      try { fs.rmSync(movedAbs, { force: true }); } catch { /* not made */ }
+    };
+    reset();
+    fs.writeFileSync(sampleAbs, "const x = 1;\n");
+    fs.writeFileSync(movedAbs, "// plant:test-marker\n");
+    spawnSync("git", ["add", movedRel], { cwd: lab, windowsHide: true });
+    const v12a = checkPlantMarkers(lab);
+    check(v12a.length === 0, "12a a marker moved to another tracked file passes: " + JSON.stringify(v12a));
+    reset();
+    fs.writeFileSync(sampleAbs, "const x = 1;\n");
+    fs.writeFileSync(movedAbs, "// plant:test-marker\n");
+    const v12b = checkPlantMarkers(lab);
+    check(v12b.length === 1 && v12b[0].file === sampleRel, "12b a marker moved into a file git does not track is refused: " + JSON.stringify(v12b));
+    reset();
+    fs.writeFileSync(sampleAbs, "const x = 1;\n");
+    fs.writeFileSync(planterAbs, "const TAG = \"other\";\n");
+    const v12c = checkPlantMarkers(lab);
+    check(v12c.length === 0, "12c a marker lifted with the test that planted it (retired) passes: " + JSON.stringify(v12c));
+    reset();
+    fs.writeFileSync(sampleAbs, "const x = 1;\n");
+    const v12d = checkPlantMarkers(lab);
+    check(v12d.length === 1 && v12d[0].missing.includes("plant:test-marker"),
+      "12d a marker lifted while a test still names it is refused: " + JSON.stringify(v12d));
+    reset();
 
   } finally {
     fs.rmSync(lab, { recursive: true, force: true });

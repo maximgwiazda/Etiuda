@@ -35,7 +35,7 @@ const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const E = createRequire(import.meta.url)("./engine.js");
 
 /* The floor: every leg below runs or is skipped by name, or the tally says so rather than reading as a short green. */
-const EXPECTED = 35;  /* +1 a shard whose only red is a flake (18g); +6 the local area going on past a red (18a to 18f); 14, +2 each step's own scratch (15a, 15b), +2 a customer's roots (15c, 15d), +4 the gate wall and the area lane (16a to 16d), +1 a walled gate's node arm (16e), +1 a zombie read as gone (16f), +4 which AppData the run sees (17a to 17d) */
+const EXPECTED = 40;  /* +2 visual and harness legs left to the release profile (20a, 20b); +3 plants run where they earn their cost (19a to 19c); +1 a shard whose only red is a flake (18g); +6 the local area going on past a red (18a to 18f); 14, +2 each step's own scratch (15a, 15b), +2 a customer's roots (15c, 15d), +4 the gate wall and the area lane (16a to 16d), +1 a walled gate's node arm (16e), +1 a zombie read as gone (16f), +4 which AppData the run sees (17a to 17d) */
 let asserted = 0, failed = 0, skipped = 0;
 function check(cond, line) {
   asserted++;
@@ -122,6 +122,7 @@ function setupLab() {
     '  fs.mkdirSync(p, { recursive: true });',
     '  fs.writeFileSync(path.join(p, "window.json"), "touched\\n", "utf8");',
     '}',
+    'if (process.env.ETIUDA_PLANT_PROBE) fs.writeFileSync(process.env.ETIUDA_PLANT_PROBE, String(process.env.ETIUDA_PLANTS ?? "(unset)"), "utf8");',
     'console.log("  ok   leg a");',
     'process.exit(0);',
     '',
@@ -152,6 +153,50 @@ function setupLab() {
 
 function cleanLab(lab) {
   try { fs.rmSync(lab.root, { recursive: true, force: true }); } catch {}
+}
+
+/* 19 (a to c). PLANTS RUN WHERE THEY EARN THEIR COST. The lab's tests/a.mjs writes the ETIUDA_PLANTS it was given to a probe file.
+   19a with nothing set, a file run and a script run each hand the gate ETIUDA_PLANTS=off, and each chain line says plants "off".
+   19b --plants, and ETIUDA_PLANTS=on in the environment, each hand it "on", and the chain line says "on". 19c the default lifted
+   (plant:plants-default-off): a file run with nothing set hands the gate something other than "off", so 19a's measure sees it. */
+function plantsDefaultLegs() {
+  const lab = setupLab();
+  const probe = path.join(lab.root, "plants-probe.txt");
+  const run = (args, plants) => {
+    try { fs.unlinkSync(probe); } catch { /* none yet */ }
+    const lines = () => fs.existsSync(lab.chainsPath) ? fs.readFileSync(lab.chainsPath, "utf8").split("\n").filter(Boolean) : [];
+    const had = lines().length;
+    const r = runTool(lab, args, { ETIUDA_PLANT_PROBE: probe, ETIUDA_PLANTS: plants });
+    const seen = fs.existsSync(probe) ? fs.readFileSync(probe, "utf8").trim() : "(the gate did not run)";
+    const now = lines();
+    let recorded = "(no chain line)";
+    if (now.length > had) { try { recorded = String(JSON.parse(now[now.length - 1]).plants); } catch { recorded = "(unreadable chain line)"; } }
+    return { exit: r.exit, seen, recorded, say: args.join(" ") + " gave " + seen + ", recorded " + recorded + ", exit " + r.exit };
+  };
+  try {
+    const f0 = run(["file", "tests/a.mjs"], "");
+    const s0 = run(["a"], "");
+    check([f0, s0].every(x => x.exit === 0 && x.seen === "off" && x.recorded === "off"),
+      "19a with nothing set a file run and a script run hand the gate ETIUDA_PLANTS=off and the chain line says so: " + f0.say + "; " + s0.say);
+    const f1 = run(["file", "tests/a.mjs", "--plants"], "");
+    const e1 = run(["file", "tests/a.mjs"], "on");
+    check([f1, e1].every(x => x.exit === 0 && x.seen === "on" && x.recorded === "on"),
+      "19b --plants, or ETIUDA_PLANTS=on, hands the gate plants on and the chain line says so: " + f1.say + "; ETIUDA_PLANTS=on " + e1.say);
+    if (PLANTS_OFF) {
+      skip("19c lifting plant:plants-default-off runs plants in a file run with nothing set (ETIUDA_PLANTS=off)");
+    } else {
+      const toolFile = path.join(lab.lab, "tools", "gate-run.mjs");
+      const src = fs.readFileSync(toolFile, "utf8");
+      const planted = src.replace(/^[^\n]*\/\*\s*plant:plants-default-off\s*\*\/[^\n]*$/m,"/* plant:plants-default-off removed */");
+      fs.writeFileSync(toolFile, planted);
+      const p0 = run(["file", "tests/a.mjs"], "");
+      fs.writeFileSync(toolFile, src);
+      check(planted !== src && p0.exit === 0 && p0.seen !== "off",
+        "19c lifting plant:plants-default-off runs plants in a file run with nothing set, which 19a's measure sees: " + p0.say);
+    }
+  } finally {
+    cleanLab(lab);
+  }
 }
 
 /* 18 (a to f). THE LOCAL AREA GOES ON PAST A RED. A lab repository whose second commit touches the
@@ -804,6 +849,22 @@ function main() {
 
   /* 18. THE LOCAL AREA GOES ON PAST A RED (see pastRedLegs) */
   pastRedLegs();
+
+  /* 19. PLANTS RUN WHERE THEY EARN THEIR COST (see plantsDefaultLegs) */
+  plantsDefaultLegs();
+
+  /* 20. VISUAL AND HARNESS LEGS ARE LEFT TO THE RELEASE PROFILE, unless their own subject is in the diff (leftToRelease). */
+  {
+    const { leftToRelease, VISUAL_LEGS, HARNESS_LEGS } = ARM_PLAN.gr;
+    const tools = ARM_PLAN.gfa.GATE_TOOLS;
+    const v = VISUAL_LEGS[0], h = HARNESS_LEGS[0];
+    const a = [leftToRelease(v, ["src/x.js"], tools), leftToRelease(v, [v], tools), leftToRelease("tests/product.mjs", ["src/x.js"], tools)];
+    check(a[0] === "visual leg" && a[1] === "" && a[2] === "",
+      "20a a visual leg is left to the release profile unless the leg itself changed, and a product leg is kept: " + JSON.stringify(a));
+    const b = [leftToRelease(h, ["src/x.js"], tools), leftToRelease(h, ["tools/gate-run.mjs"], tools), leftToRelease(h, ["src/x.js", h], tools)];
+    check(b[0] === "harness leg" && b[1] === "" && b[2] === "",
+      "20b a harness leg runs only when a gate tool or the leg itself changed: " + JSON.stringify(b));
+  }
 
   process.stdout.write("#counts checks=" + asserted + " skipped=" + skipped + " failures=" + failed + " expected=" + EXPECTED + "\n");
   if (asserted + skipped !== EXPECTED) {
