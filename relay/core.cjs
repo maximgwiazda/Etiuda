@@ -1056,6 +1056,14 @@ function createCore(deps) {
     const back = lic !== null && certWhy(seat, pub, [lic], clock(), roots, revokedNow(), false) === null && !freedBefore(seat, pub);
     return !back;
   }
+  /* A trial's grant (paid false) moves no team whose paid end is still to come: the grant route, a repeat create and a handover refuse it
+     "trial-over-paid", the team, its lead and its licence unchanged. A trial over a trial, and any grant once the paid end has passed,
+     are taken as before. */
+  function trialOverPaid(team, grant) {
+    if (!team || !plain(grant) || grant.paid !== false) return false; /* plant:trial-paid-kind */
+    const p = paidEnd(team);
+    return p !== null && p > clock(); /* plant:trial-paid-running */
+  }
 
   /* The grant is judged first, and the object judges it again after the Worker did. The team keeps the grant's until and paid and
      nothing else of it, by keptGrant. A swept id keeps only the lead's public key, and a create under another key is refused. */
@@ -1069,6 +1077,7 @@ function createCore(deps) {
     if (team && !grantFits(team, b.grant)) return no("bad-grant"); /* plant:store-create-fits */
     /* A repeat create by a lead the freed list names is refused as its grant route is: it would move the team to another licence. */
     if (team && leadNamedFreed(team, b.seat)) return no("bad-grant"); /* plant:create-freed */
+    if (trialOverPaid(team, b.grant)) return no("trial-over-paid"); /* plant:create-trial-paid */
     const swept = team ? undefined : store.get("swept");
     if (swept === "ended") return no("swept-other-lead"); /* plant:store-ended-create */
     const marked = is(HEX64, swept); /* plant:swept-new */
@@ -1128,6 +1137,7 @@ function createCore(deps) {
        a freed key none, and one naming another licence, or a trial's, would move the team off its own. A lead not named is never asked,
        so a renewal, a purchase or a new licence after an ended one goes on. */
     if (leadNamedFreed(team, b.seat)) return no("bad-grant"); /* plant:renew-freed-licence */
+    if (trialOverPaid(team, b.grant)) return no("trial-over-paid"); /* plant:renew-trial-paid */
     const next = keptGrant(team, b.grant);
     /* A grant that does not move the team on is taken only where it would change nothing, or where the grant in force was
        signed by a key now revoked; otherwise it is refused, and nothing is cleared for it. */
@@ -1174,6 +1184,7 @@ function createCore(deps) {
     if (why === "revoked") return no("revoked"); /* plant:lead-grant-revoked */
     if (why !== null) return no("bad-grant"); /* plant:lead-grant-why */
     if (!grantFits(team, b.grant)) return no("bad-grant"); /* plant:store-lead-fits */
+    if (trialOverPaid(team, b.grant)) return no("trial-over-paid"); /* plant:lead-trial-paid */
     const oldLead = team.lead;
     const next = keptGrant(team, b.grant);
     const needsMade = typeof team.made !== "string" || !team.made;

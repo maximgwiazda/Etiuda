@@ -57,6 +57,7 @@ const REASONS = Object.freeze({
   "capped": "That computer was taken off this account's list, which holds 64 at most, as the one longest without use.",
   "seat-lapsed": "This desk's seat needs a current certificate, so the relay did not open a session.",
   "lead-other": "This invitation link does not match its team leader. It may be damaged, or the team may have a new team leader. Ask the team leader for a new link, or an invitation to this account's email address.",
+  "trial-over-paid": "This team's licence is paid and has not ended, so a trial's grant was not taken.",
 });
 
 function refusal(reason) {
