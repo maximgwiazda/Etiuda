@@ -46606,6 +46606,7 @@ What is typed here stays in this browser.`;
     "--accent",
     "--accent-soft",
     "--warn",
+    "--fav",
     "--field",
     "--field-line",
     "--field-edge",
@@ -46634,6 +46635,7 @@ What is typed here stays in this browser.`;
     const tag = n < 2 ? "" : m.seq ? t("step") + " " + (vi + 1) + "/" + n : altLabelAt(m, l, vi) || vi + 1 + "/" + n;
     const row2 = { id: String(m.id), vi, t: cardTitle(m), x: pickExcerpt(ps[vi], fill(ps[vi], m, 0, l)), tag };
     if (cardCommits(m)) row2.commits = 1;
+    if (isFavourite(m.id)) row2.fav = 1;
     return row2;
   }
   function pickByUse(hits) {

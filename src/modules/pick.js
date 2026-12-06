@@ -37,7 +37,7 @@ const PICK_ROWS=50;
 /* The desk's colours as its sheet computed them, sent at every opening so the picker wears the
    theme on screen now. */
 const PICK_LOOK=["--panel","--panel-raised","--ink","--dim","--line","--line-strong","--accent",
-  "--accent-soft","--warn","--field","--field-line","--field-edge","--sans","--mono","--radius-sm","--intent-type",
+  "--accent-soft","--warn","--fav","--field","--field-line","--field-edge","--sans","--mono","--radius-sm","--intent-type",
   "--bub","--bub-ink","--bub-dim","--bub-shadow","--sans-display"];
 
 /* A put-away card is never offered, whatever is chosen: the list offers it at the foot of its own
@@ -60,6 +60,7 @@ function pickRow(m,l,ps,vi){
   const tag=n<2 ? "" : m.seq ? t("step")+" "+(vi+1)+"/"+n : (altLabelAt(m,l,vi)||((vi+1)+"/"+n));
   const row={id:String(m.id), vi:vi, t:cardTitle(m), x:pickExcerpt(ps[vi],fill(ps[vi],m,0,l)), tag:tag};
   if(cardCommits(m)) row.commits=1;
+  if(isFavourite(m.id)) row.fav=1;
   return row;
 }
 /* AT REST THE REPLIES THIS DESK COPIES LATELY COME FIRST, most copied first, the rest in the desk's

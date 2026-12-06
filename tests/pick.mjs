@@ -40,7 +40,7 @@ const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
 const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 /* The floor: every check below runs, or the file says it did not complete. */
-const EXPECTED = 181 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 17);
+const EXPECTED = 184 + (process.env.ETIUDA_PLANTS === "off" ? 0 : 17);
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -1759,6 +1759,8 @@ try {
   /* A row marked as committing is drawn with the stamp after its title, the words for it its tooltip; a row not marked is
      drawn without one. */
   const sworn = Object.assign(R("s"), { commits: 1 });
+  const sheetOf4 = (d, sel) => { const i = d.indexOf("\n" + sel + "{"); return i < 0 ? "" : d.slice(i + sel.length + 2, d.indexOf("}", i)); };
+  const prop4 = (r, name) => { const m = new RegExp("(?:^|;)" + name + ":([^;]*)").exec(r); return m ? m[1].trim() : ""; };
   pcalls.length = 0; qEl.value = ""; pOpen(JSON.stringify({ rows: [sworn, R("p")], words: { stamp: "Commits the firm" } }));
   const lis = boxHtml.split("</li>").filter(x => x.indexOf("<li") > -1);
   const stampAfterTitle = (lis[0] || "").indexOf('<span class="t">T s</span><span class="st" title="Commits the firm"><svg') > -1;
@@ -1766,6 +1768,23 @@ try {
     "4o a row of a reply that commits the firm wears the stamp straight after its title, the desk's words as its tooltip: " + JSON.stringify((lis[0] || "").slice(0, 160)));
   check(lis.length === 2 && lis[1].indexOf('class="st"') < 0,
     "4p control: the row beside it, not marked, wears none: " + lis.length + " row(s), " + (lis[1] || "").indexOf('class="st"'));
+  /* A FAVOURITE IS MARKED AS SUCH: the star opens its title, on a reply of its own and on a group's head alike; a reply that is
+     no favourite wears none. The head's title is drawn as large and as strong as a single reply's. */
+  const starred = Object.assign(R("f"), { fav: 1 });
+  const twin = vi => Object.assign(R("g"), { vi: vi, tag: (vi + 1) + "/2", fav: 1 });
+  pcalls.length = 0; qEl.value = ""; pOpen(JSON.stringify({ rows: [starred, R("p"), twin(0), twin(1)], words: {} }));
+  const favLis = boxHtml.split("</li>").filter(x => x.indexOf("<li") > -1);
+  const starAt = li => (li || "").indexOf('<span class="t"><svg class="fv"');
+  const favShape = favLis.map(li => (/class="grp"/.test(li) ? "head" : "row") + (starAt(li) > -1 ? "+star" : "")
+    + ((li.match(/class="fv"/g) || []).length > 1 ? "+MORE" : "")).join(" | ");
+  check(favShape === "row+star | row | head+star | row | row",
+    "4fav1 a favourite's title opens with the star, as a reply of its own and as the head of a card of several replies; the reply beside it, no"
+    + " favourite, and the replies under the head wear none: " + favShape);
+  const grpR = sheetOf4(doc, "#rows li.grp"), grpT = sheetOf4(doc, "#rows li.grp .t"), fvR = sheetOf4(doc, ".fv");
+  check(prop4(grpR, "font-size") === "" && prop4(grpT, "color") === "" && prop4(sheetOf4(doc, ".t"), "font-weight") === "600"
+    && prop4(fvR, "color") === "var(--fav)" && /--fav:#[0-9a-f]{6}/.test(sheetOf4(doc, ":root")),
+    "4fav2 the head of a card of several replies keeps the size and colour of a single reply's title (was: 12.5 px and dimmed), and the star wears"
+    + " the desk's favourite gold, with a gold of its own for the first frame: " + JSON.stringify({ grp: grpR, t: grpT, fv: fvR }));
   const sgHost = { el: null, insertBefore(el) { this.el = el; } };
   boxEl.parentNode = sgHost;
   pDoc.createElement = tag => {
@@ -2595,6 +2614,15 @@ try {
   AS.setCats([]); B.c = "orders";
   check(favCat === "c-a/0",
     "6fav5 a favourite outside the categories chosen is left out, as the desk's own list leaves it: " + favCat);
+  deskOf([A, B, TWO, GONE]); favs(["c-two"]);
+  const marks = rows => rows.map(r => r.id + "/" + r.vi + (r.fav === 1 ? "*" : "")).join(" ");
+  const favMarkRest = marks(pickAnswer("open").rows), favMarkFound = marks(pickAnswer("find", { q: "twofold" }).rows.filter(r => r.id === "c-two"))
+    + " " + marks(pickAnswer("find", { q: "alpha" }).rows.filter(r => r.id === "c-a"));
+  favs([]);
+  check(favMarkRest === "c-two/0* c-two/1*" && favMarkFound === "c-two/0* c-two/1* c-a/0"
+    && /"--fav"/.test(fs.readFileSync(path.join(ROOT, "src", "modules", "pick.js"), "utf8").split("const PICK_LOOK=")[1].split(";")[0]),
+    "6fav7 every row of a favourited card is marked a favourite, at rest and in what is found, a card that is none unmarked, and the page is sent"
+    + " the desk's favourite colour: " + favMarkRest + " | " + favMarkFound);
   /* 6fav6: each deciding line of the favourites list, changed in a copy of the module, turns its own check red. */
   if (process.env.ETIUDA_PLANTS === "off") console.log("  SKIP  6fav6 the favourites list's two plants (ETIUDA_PLANTS=off)");
   else {

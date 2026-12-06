@@ -333,6 +333,8 @@ function pickPage() {
     + ' stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10.2 12.5l.6-4.2a2.6 2.6 0 1 1 3.4 0l.6 4.2"/>'
     + '<path d="M5 17v-2.5a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2V17z" fill="currentColor"/><path d="M6 20.5h13"/></svg>';
   const ICON_SPARK = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="currentColor"><path d="M8 1.5l1.4 3.9 3.9 1.4-3.9 1.4L8 12.1 6.6 8.2 2.7 6.8l3.9-1.4zM12.8 10.6l.6 1.6 1.6.6-1.6.6-.6 1.6-.6-1.6-1.6-.6 1.6-.6z"/></svg>';
+  const ICON_FAV = '<svg class="fv" viewBox="0 0 20 20" width="13" height="13" aria-hidden="true" focusable="false" fill="currentColor">'
+    + '<path d="M10 3.3l2.1 4.2 4.7.7-3.4 3.3.8 4.6L10 13.9l-4.2 2.2.8-4.6L3.2 8.2l4.7-.7z"/></svg>';
   const stamp = () => '<span class="st" title="' + esc(words.stamp) + '">' + ICON_STAMP + '</span>';
   /* THE TOUR'S STEP FOR THIS WINDOW, while the desk's tour stands on it: the family's bubble above the search box, its
      pointer on the box's centre, and the room it takes, which the shell adds above the rows. Its words are the desk's;
@@ -589,7 +591,7 @@ function pickPage() {
     const html = all.map((r, i) => {
       const grouped = same(all[i - 1], r) || same(r, all[i + 1]);
       const head = grouped && !same(all[i - 1], r)
-        ? '<li class="grp" role="presentation"><span class="t">' + esc(r.t) + '</span>' + (r.commits ? stamp() : '') + '</li>' : '';
+        ? '<li class="grp" role="presentation"><span class="t">' + (r.fav ? ICON_FAV : '') + esc(r.t) + '</span>' + (r.commits ? stamp() : '') + '</li>' : '';
       const key = r.again ? "0" : (++n <= 9 ? String(n) : "");
       const replyOn = sgAt < 0 && i === at;
       const cls = (grouped ? ["in"] : []).concat(replyOn ? ["on"] : []);
@@ -598,7 +600,7 @@ function pickPage() {
         + (r.again ? ' title="' + esc(words.again) + '"' : '') + '>'
         + '<span class="n">' + (key ? '<kbd>' + key + '</kbd>' : '') + '</span>'
         + (grouped ? (r.tag ? '<span class="g">' + esc(r.tag) + '</span>' : '') + '<span class="x">' + esc(r.x) + '</span>'
-          : '<span class="t">' + (r.again ? ICON_AGAIN : '') + esc(r.t) + '</span>' + (r.commits ? stamp() : '')
+          : '<span class="t">' + (r.fav ? ICON_FAV : '') + (r.again ? ICON_AGAIN : '') + esc(r.t) + '</span>' + (r.commits ? stamp() : '')
             + '<span class="x">' + esc(r.x) + '</span>' + (r.tag ? '<span class="g">' + esc(r.tag) + '</span>' : ''))
         + '</li>';
     }).join("");
@@ -970,7 +972,7 @@ function pickerDoc() {
     + '<title>Etiuda</title>\n<style>\n'
     + ':root{color-scheme:light;--panel:#fff;--panel-raised:#fff;--ink:#0f172a;--dim:#475569;--line:#e4e8ee;--line-strong:#cbd2dc;'
     + '--accent:#0e67d8;--field:#fdfdfd;--field-line:#e0e4ea;--field-edge:#aab3c0;--radius-sm:8px;'
-    + '--intent-type:16.5px;--warn:#c2410c;--mono:ui-monospace,Consolas,monospace;'
+    + '--intent-type:16.5px;--warn:#c2410c;--fav:#c69a2a;--mono:ui-monospace,Consolas,monospace;'
     + '--sans:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}\n'
     + ':root[data-theme=dark]{color-scheme:dark}\n'
     + 'html,body{margin:0;height:100%;overflow:hidden;background:var(--panel-raised)}\n'
@@ -1033,8 +1035,8 @@ function pickerDoc() {
     + 'white-space:nowrap;transition:background-color .1s}\n'
     + '#rows li.on{background:color-mix(in srgb,var(--accent) 20%,transparent)}\n'
     + '#rows li.on .t,#rows li.on .n,#rows li.on .g{color:var(--accent)}\n'
-    + '#rows li.grp{height:24px;align-items:flex-end;padding-bottom:2px;font-size:12.5px}\n'
-    + '#rows li.grp .t{max-width:none;color:var(--dim)}\n'
+    + '#rows li.grp{height:24px;align-items:flex-end;padding-bottom:2px}\n'
+    + '#rows li.grp .t{max-width:none}\n'
     + '#rows li.in{padding-left:24px}\n'
     + '.n{display:none;font:10.5px var(--mono);color:var(--dim)}\n' /* plant:pick-ctrl-hide */
     + ':root.ctrl .n{display:flex;position:absolute;left:0;top:50%;transform:translateY(-50%);z-index:1}\n' /* plant:pick-ctrl-over */
@@ -1042,6 +1044,7 @@ function pickerDoc() {
     + 'kbd{font:10.5px var(--mono);padding:0 4px;border:1px solid var(--line-strong);border-radius:4px}\n'
     + '.t{flex:0 1 auto;max-width:45%;display:flex;align-items:center;gap:6px;overflow:hidden;font-weight:600}\n'
     + '.t svg{flex:0 0 auto}\n'
+    + '.fv{color:var(--fav)}\n'
     + '.x{flex:1 1 0;min-width:0;overflow:hidden;color:var(--dim);font-size:13px}\n'
     + '.cut{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent);'
     + 'mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent)}\n'
