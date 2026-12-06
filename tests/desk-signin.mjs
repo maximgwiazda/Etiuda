@@ -406,13 +406,14 @@ CASES.deskMark = async s => {
   const wiredConsent = /signinSeat\(io,\s*p\.id,\s*me\.key,\s*got\.idToken,\s*got\.seed,\s*Date\.now,\s*undefined,\s*got\.sub\)/.test(consentFn);
   /* Service request-vector.json parity (plain marked & unmarked), read from the one shared fixture. */
   const V = JSON.parse(fs.readFileSync(path.join(ROOT, "tests", "signin-mark-vectors.json"), "utf8"));
-  const vecDeskConst = "c6822637" + "c7d310ec57627be00ba259d253749f4aaf644470cffbe53a35f73242";
-  const singleCopy = ["desk-signin.mjs", "desk-access.mjs", "desk-pooled.mjs"].every(
-    f => fs.readFileSync(path.join(ROOT, "tests", f), "utf8").indexOf(vecDeskConst) < 0);
+  /* No leg holds a whole 64-hex value of the vector file as a literal (a copy split across lines is not caught). */
+  const vecHex = Array.from(new Set(fs.readFileSync(path.join(ROOT, "tests", "signin-mark-vectors.json"), "utf8").match(/[0-9a-f]{64}/g) || []));
+  const noVectorLiteral = vecHex.length > 0 && ["desk-signin.mjs", "desk-access.mjs", "desk-pooled.mjs"].every(
+    f => { const t = fs.readFileSync(path.join(ROOT, "tests", f), "utf8"); return vecHex.every(h => t.indexOf(h) < 0); });
   const vecPub = crypto.createPublicKey({ key: Buffer.concat([Buffer.from("302a300506032b6570032100", "hex"), Buffer.from(V.desk, "hex")]), format: "der", type: "spki" });
   const vecBytes = s.signinDeskBytes({ provider: V.provider, tokenHash: crypto.createHash("sha256").update(V.token).digest("hex"), desk: V.desk, t: V.t, seed: V.seed, mark: V.mark });
   const vecPlainBytes = s.signinDeskBytes({ provider: V.provider, tokenHash: crypto.createHash("sha256").update(V.token).digest("hex"), desk: V.desk, t: V.t, seed: V.seed });
-  const vecOk = typeof V.comment === "string" && V.comment.indexOf("Studio") >= 0 && singleCopy
+  const vecOk = typeof V.comment === "string" && V.comment.indexOf("Studio") >= 0 && noVectorLiteral
     && Buffer.from(V.plainMarked.bytes, "utf8").equals(vecBytes)
     && crypto.verify(null, vecBytes, vecPub, Buffer.from(V.plainMarked.sig, "hex"))
     && Buffer.from(V.plainUnmarked.bytes, "utf8").equals(vecPlainBytes);
