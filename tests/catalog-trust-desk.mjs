@@ -722,7 +722,7 @@ if (process.argv[2] === "--launch") {
    ================================================================================================ */
 async function parent() {
   const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-  const EXPECTED = 144 + 5 + (PLANTS_OFF ? 0 : 7); /* r17a to r17d and r17f, and r17e (a plant) with plants on */
+  const EXPECTED = 145 + 5 + (PLANTS_OFF ? 0 : 7); /* 78e; r17a to r17d and r17f, and r17e (a plant) with plants on */
   let asserted = 0, failed = 0;
   const check = (ok, line) => { asserted++; if (ok) console.log("  ok   " + line); else { failed++; console.log("  FAIL " + line); } };
 
@@ -2185,6 +2185,15 @@ async function parent() {
       && !errs78(open78d).length,
       "78d a file naming the pinned lead's key that the lead's key does not verify, with no ring beside it, is offered as changed since it was signed: "
       + JSON.stringify({ shown: o78d.shown, trust: o78d.trust || null, signer: o78d.signer || null, errors: errs78(open78d) }));
+
+    /* An unsigned file opened on that desk, with nothing loaded, is offered with the team leader's unsigned line, read from the string table's English. */
+    const lab78e = scenario([["catalogs/lamp.ec", payload("2026-09-01")]]);
+    pinAs(lab78e, pubHex(pair.publicKey), KEY_ID);
+    const open78e = run(lab78e, ["wire", "click:catalogs/lamp.ec", "settle", "offer"]);
+    const o78e = open78e.offers[0] || {};
+    check(o78e.shown === true && same(o78e.trust, ["Not signed by the team leader. Ask the team leader for a signed revision."]) && !errs78(open78e).length,
+      "78e an unsigned file opened on a desk with a team leader pinned, nothing loaded, is offered saying the team leader did not sign it: "
+      + JSON.stringify({ shown: o78e.shown, trust: o78e.trust || null, errors: errs78(open78e) }));
 
     /* R17 (r17a to r17e): ONE TEAM'S PINNED LEAD DOES NOT MAKE A CATALOG LEAD-SIGNED IN ANOTHER TEAM'S PLACE, on a desk pinned to two relay teams.
        MOVED, P4. team-join's 15cd and 15cg held it for one folder a desk was pointed at in turn, team A's then team B's (a folder joined and read as a team), and were retired

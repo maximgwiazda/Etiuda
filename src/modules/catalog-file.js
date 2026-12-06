@@ -7,7 +7,7 @@ import { catalogLoaded } from "./catalog-boot.js";
 import { agentName } from "./agent.js";
 import { catalogToV2, v2SignedBytes, v2CatKey } from "./catalog-v2.js";
 import { STARTER_CATS, CATS, intentArr, intentFieldKey, intentCount, catalogLangs, CONTENT_LANGS, tagChangedAt } from "./content-model.js";
-import { eHost, eCatalogTaken, eHasCatalogPicker, ePickCatalogFile, eHasCatalogSaver, eSaveCatalogFile, eHasOwnSaver, eSaveOwnFiles, eLoadedCatalogFile, eHasBranch, eBranchIdentity, eWriteBranch } from "./host.js";
+import { eHost, eCatalogTaken, eCatalogDeclined, eHasCatalogPicker, ePickCatalogFile, eHasCatalogSaver, eSaveCatalogFile, eHasOwnSaver, eSaveOwnFiles, eLoadedCatalogFile, eHasBranch, eBranchIdentity, eWriteBranch } from "./host.js";
 import { CAT_LABELS_PL, CAT_LABELS_BY_LANG } from "./icons.js";
 import { fill } from "./intent-text.js";
 import { cardToExportPlain } from "./macros-json.js";
@@ -318,6 +318,12 @@ function tellTaken(c){
   try{ text=JSON.stringify(doc); }catch(e){ eCatalogTaken(pin); return false; }
   eCatalogTaken(pin, text);
   return true;
+}
+/* The catalog an offer was declined for, named to the shell by its pin. */
+function tellDeclined(c){
+  let pin="";
+  try{ pin=String((pinned(c)||{}).pin||""); }catch(e){ pin=""; }
+  if(pin) eCatalogDeclined(pin);
 }
 /* At boot the catalog in use is already stored, and the offer stays quiet when the folder still
    holds that same catalog. The pin and the document go to the shell, so a restart can name it. */
@@ -1190,6 +1196,7 @@ export {
   sha256Hex,
   pinStoredFrom,
   tellTaken,
+  tellDeclined,
   nameHeldCatalog,
   followRenamedFile,
   branchFileId,

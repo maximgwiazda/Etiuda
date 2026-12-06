@@ -123,6 +123,8 @@ if (!PICKER) contextBridge.exposeInMainWorld("E_HOST", {
     !!asked, !!offer),
   /* The pin of the catalog the agent just took, and the catalog text when the page sends it with the pin. */
   catalogTaken: (pin, text) => ipcRenderer.send("etiuda:catalog-taken", String(pin || ""), text == null ? "" : String(text)),
+  /* The pin of a catalog whose offer the agent declined. */
+  catalogDeclined: (pin) => ipcRenderer.send("etiuda:catalog-declined", String(pin || "")),
   /* The page put the catalog down. Synchronous, because the page restarts as soon as this returns
      and the shell has to have dropped the copy before that restart reads it back. */
   catalogEject: () => ipcRenderer.sendSync("etiuda:catalog-eject"),

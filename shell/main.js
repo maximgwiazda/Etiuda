@@ -1598,6 +1598,14 @@ ipcMain.on("etiuda:catalog-taken", (e, pin, text) => {
   writeInUse(key, win);
   noteOpenedTaken(key, backed, win);
 });
+/* The agent declined the offer of the catalog pinned `pin`: where that is the file this launch was opened with, it is let go,
+   so the folder's own catalog is read again and the team's editions reach the page unasked. */
+ipcMain.on("etiuda:catalog-declined", (e, pin) => {
+  if (!fromEngine(e) || !openedWith || catalogFrom !== openedWith) return;
+  let mine = "";
+  try { const doc = catalogDocIn(catalogJson || ""); mine = doc ? signedSha(doc) : ""; } catch { mine = ""; }
+  if (mine && String(pin || "") === mine) releaseOpened();
+});
 /* The page put the catalog down. The lead, the team pin and the desk's key stay. */
 /* A SYNC SEND WAITS FOR ITS ANSWER FOR EVER, so this answers on every path: without one the page's thread stops inside the
    click and the window never comes back (Max, 2026-11-04 11:44). Answered last, so the shell has dropped its copy first. */

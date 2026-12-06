@@ -61,8 +61,8 @@ function catalogTrust(c){
   if(had) return had.wait;
   let snap=null;
   try{ snap=JSON.parse(JSON.stringify(doc)); }catch(e){ snap=null; }
-  const entry={done:false, state:"", pub:"", print:""};
-  entry.wait=(snap ? eCatalogLeads().then(leads=>deskSigState(snap,leads)) : Promise.resolve({state:"", pub:""}))
+  const entry={done:false, state:"", pub:"", print:"", led:false};
+  entry.wait=(snap ? eCatalogLeads().then(leads=>{ entry.led=leads.length>0; return deskSigState(snap,leads); }) : Promise.resolve({state:"", pub:""}))
     .then(r=>keyPrintOf(r.pub).then(print=>({state:r.state, pub:r.pub, print:print})))
     .catch(()=>({state:"", pub:"", print:""}))
     .then(r=>{
@@ -80,6 +80,8 @@ function trustEntry(c){
 function trustSettled(c){ const e=trustEntry(c); return e ? e.state : ""; }
 /* The print of the public that verified this catalog, once its check has answered valid; "" otherwise. */
 function trustPrint(c){ const e=trustEntry(c); return e ? e.print : ""; }
+/* Whether a team leader was pinned when this catalog's check answered. */
+function trustLed(c){ const e=trustEntry(c); return !!(e && e.led); }
 /* Settles with the state, or with "" once the wait is over: loading never hangs on a signature. */
 function whenTrusted(c){
   return new Promise(done=>{
@@ -162,12 +164,13 @@ function trustMarkHtml(state,team,who){
   return '<span class="ec-key '+cls+'" role="img" data-trust="'+esc(state)+'" aria-label="'+esc(label)+'" tabindex="0" data-tip="'+esc(tip)+'"'
     +(state===V2_SIG_VALID?' data-tip-disc="1"':'')+'>'+icon+'</span>';
 }
-/* The offer's line. Unsigned is said there only where it undoes a signature the desk now has. */
-function trustOfferLine(state,updating){
+/* The offer's line. Unsigned is said there where it undoes a signature the desk now has, and wherever a team leader is pinned (`led`). */
+function trustOfferLine(state,updating,led){
   if(state===V2_SIG_INVALID) return t("This file has changed since it was signed.");
   if(state===V2_SIG_UNKNOWN) return t("This file is signed with a key this computer does not know.");
   if(state===V2_SIG_NONE && updating && heldCatalogTrust()===V2_SIG_VALID)
     return t("The catalog loaded now is signed, and this edition is not.");
+  if(state===V2_SIG_NONE && led) return t("Not signed by the team leader. Ask the team leader for a signed revision.");
   return "";
 }
 
@@ -176,6 +179,7 @@ export {
   trustSettled,
   whenTrusted,
   trustPrint,
+  trustLed,
   keyPrintOf,
   recordCatalogTrust,
   heldCatalogTrust,
