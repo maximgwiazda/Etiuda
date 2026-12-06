@@ -9313,6 +9313,19 @@ const CARD_B = {
         return eq([after, back, same, inHand, bound].join(" || "),
           "Edit intent|typed in the intent|1|Edit card|new card || Edit card|saved card|1|typed in the intent || true|Edit card|1 || saved card|0 || true|false");
       });
+
+    check("dialog.js", "ed14 Prev or Next inside a reopen gives back the reopen's in-place state as it was, so what the reopen draws after it stays in the same window; outside, a new entry opens beside",
+      () => {
+        fresh();
+        const list = [1, 2];
+        const go = i => render("intent", "i" + i, "v" + i, { nav: DL.edNavHtml(), again: () => go(i),
+          wire: () => { modalCard.kids[0].title = "Edit intent"; modalCard.kids[0].fields = [mkField("v" + i)]; DL.edWireNav(list, i, go); } });
+        go(1);
+        DL.edReopen(() => { next.onclick(); render("intent", "i9", "v9"); });
+        const nested = [modalCard.fields()[0].value, modalEl.shells.length].join("|");
+        render("intent", "i8", "v8");
+        return eq([nested, modalEl.shells.length].join(" || "), "v9|0 || 1");
+      });
   } finally {
     Date.now = hadNow;
     globalThis.getComputedStyle = hadGcs;

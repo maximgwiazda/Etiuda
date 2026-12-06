@@ -937,10 +937,13 @@ function edReopenDue(){
   r.reopen=null;
   edReopen(fn);
 }
-function edGo(run){
+/* The editor redrawing itself, in place and as a step; both flags are given back as they were, since one redraw may run inside another. */
+function edSelfRedraw(fn){
+  const step=edStepping, place=edInPlace;
   edStepping=true; edInPlace=true;
-  try{ edNavTo(run); }finally{ edStepping=false; edInPlace=false; }
+  try{ return fn(); }finally{ edStepping=step; edInPlace=place; }
 }
+function edGo(run){ edSelfRedraw(()=>edNavTo(run)); }
 function edHold(){
   let at=document.activeElement;
   const wrap=(at && at.closest) ? at.closest(".menu-wrap") : null;
@@ -1025,8 +1028,7 @@ function wireEditorRest(){
     /* Only typing to drop: Reset shows the entry as the edition has it, the editor open. A saved change's Reset is the editor's own. */
     if(edEditionReset && edAgain && !(modalResetFn && modalResetFn()) && e.target.closest && e.target.closest(".mf-reset")){
       e.preventDefault(); e.stopPropagation();
-      edStepping=true; edInPlace=true;
-      try{ edAgain(); }finally{ edStepping=false; edInPlace=false; }
+      edSelfRedraw(edAgain);
     }
   },true);
 }
@@ -1081,8 +1083,7 @@ function edSubjectCheck(){
   if(now===undefined || now===edSubjectSig) return;
   if(now===null){ edMarkGone(); return; }
   if(!edDirty() && edAgain){
-    edStepping=true; edInPlace=true;
-    try{ edAgain(); }finally{ edStepping=false; edInPlace=false; }
+    edSelfRedraw(edAgain);
     return;
   }
   edUnGone();
@@ -1101,8 +1102,7 @@ function edMergeUnder(){
   const same=(a,b)=>!!(a && b && a.fields.length===b.fields.length && a.segs.length===b.segs.length && String(a.keys)===String(b.keys));
   if(!same(base,was)) return null;
   const tf=was.fields.map((v,i)=>v!==base.fields[i]), ts=was.segs.map((v,i)=>v!==base.segs[i]);
-  edStepping=true; edInPlace=true;
-  try{ edAgain(); }finally{ edStepping=false; edInPlace=false; }
+  edSelfRedraw(edAgain);
   const now=edTyped();
   if(!same(now,was)){ edRetype(was, {f:i=>tf[i], s:i=>ts[i]}); return null; }
   const under=now.fields.some((v,i)=>tf[i] && v!==base.fields[i] && v!==was.fields[i]) || now.segs.some((v,i)=>ts[i] && v!==base.segs[i] && v!==was.segs[i]);

@@ -23046,15 +23046,19 @@ What is typed here stays in this browser.`;
     r.reopen = null;
     edReopen(fn);
   }
-  function edGo(run) {
+  function edSelfRedraw(fn) {
+    const step = edStepping, place = edInPlace;
     edStepping = true;
     edInPlace = true;
     try {
-      edNavTo(run);
+      return fn();
     } finally {
-      edStepping = false;
-      edInPlace = false;
+      edStepping = step;
+      edInPlace = place;
     }
+  }
+  function edGo(run) {
+    edSelfRedraw(() => edNavTo(run));
   }
   function edHold() {
     let at = document.activeElement;
@@ -23151,14 +23155,7 @@ What is typed here stays in this browser.`;
       if (edEditionReset && edAgain && !(modalResetFn && modalResetFn()) && e.target.closest && e.target.closest(".mf-reset")) {
         e.preventDefault();
         e.stopPropagation();
-        edStepping = true;
-        edInPlace = true;
-        try {
-          edAgain();
-        } finally {
-          edStepping = false;
-          edInPlace = false;
-        }
+        edSelfRedraw(edAgain);
       }
     }, true);
   }
@@ -23234,14 +23231,7 @@ What is typed here stays in this browser.`;
       return;
     }
     if (!edDirty() && edAgain) {
-      edStepping = true;
-      edInPlace = true;
-      try {
-        edAgain();
-      } finally {
-        edStepping = false;
-        edInPlace = false;
-      }
+      edSelfRedraw(edAgain);
       return;
     }
     edUnGone();
@@ -23257,14 +23247,7 @@ What is typed here stays in this browser.`;
     const same = (a, b) => !!(a && b && a.fields.length === b.fields.length && a.segs.length === b.segs.length && String(a.keys) === String(b.keys));
     if (!same(base, was)) return null;
     const tf = was.fields.map((v, i) => v !== base.fields[i]), ts = was.segs.map((v, i) => v !== base.segs[i]);
-    edStepping = true;
-    edInPlace = true;
-    try {
-      edAgain();
-    } finally {
-      edStepping = false;
-      edInPlace = false;
-    }
+    edSelfRedraw(edAgain);
     const now = edTyped();
     if (!same(now, was)) {
       edRetype(was, { f: (i) => tf[i], s: (i) => ts[i] });
