@@ -50,11 +50,11 @@ const SETTINGS = fs.readFileSync(path.join(ROOT, "src", "modules", "settings.js"
 const PRELOAD = fs.readFileSync(path.join(ROOT, "shell", "preload.js"), "utf8");
 const PAGE = (() => { try { return fs.readFileSync(path.join(ROOT, "src", "modules", "signin.js"), "utf8"); } catch { return ""; } })();
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const PLANTS = 375; /* 372 + dsp3m1..dsp3m3 (machine mark HMAC and signed mark line) */
+const PLANTS = 379; /* 372 + dsp3m1..dsp3m3 (machine mark HMAC and signed mark line) + dscfp1 to dscfp4; 368 + dsrp7 to dsrp10 (replaced door/panel/button); before that 362 + dsrp1 to dsrp6 */
 /* The floor: every check below runs, or the file says it did not complete. */
 /* The trace and the declined consent (dt): their legs and plants, counted apart. */
 const TRACE_CHECKS = 6, TRACE_PLANTS = 6;
-const EXPECTED = 236 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control; +2: ds3h, ds3m; +1: ds3n (explicit machineId on every io) */
+const EXPECTED = 237 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control; +2: ds3h, ds3m; +1: ds3n (explicit machineId on every io); +1: dscf1, the confirmed join */
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -4266,6 +4266,24 @@ CASES.answerWords = s => {
     && !("holding" in plain) && !("trials" in plain) && !("holding" in plainNone) && !("trials" in plainNone) && plain.ok === true && !!plain.cert;
 };
 const SIGNIN_OK_WORDS = ["trial", "studio-trial", "own", "team", "org"];
+/* THE CONFIRMED REQUEST'S DOOR (an invitation the provider does not vouch, joined and then confirmed by its lead): read only beside a
+   certificate, whole, on the certificate's licence; a desk whose Join waits on that licence's confirmation then owes its knock at that
+   door, and one waiting on no confirmation owes none; signin.json keeps the wait. */
+CASES.confirmedRead = s => {
+  const lic = cert().licence, team = "t-0123456789abcdef", key = "ab".repeat(32), c = { licence: lic, team, key };
+  const r = x => readOk(s, { confirmed: x }).confirmed, same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+  const read = same(r(c), c) && r(Object.assign({}, c, { licence: "e".repeat(32) })) === undefined && r(Object.assign({}, c, { team: "x" })) === undefined
+    && r(Object.assign({}, c, { key: "AB".repeat(32) })) === undefined && readOk(s, { confirmed: c }, false).confirmed === undefined && !("confirmed" in readOk(s, {}));
+  const waiting = s.signinSettle(heldOf({ cert: null, joinConfirm: { licence: lic, at: NOW } }), readOk(s, { confirmed: c }), NOW);
+  const other = s.signinSettle(heldOf({ cert: null, joinConfirm: { licence: "e".repeat(32), at: NOW } }), readOk(s, { confirmed: c }), NOW);
+  const lapsed = s.signinSettle(heldOf({ cert: null, joinConfirm: { licence: lic, at: NOW - 31 * DAY_MS } }), readOk(s, { confirmed: c }), NOW);
+  const none = s.signinSettle(heldOf({ cert: null }), readOk(s, { confirmed: c }), NOW);
+  const early = s.signinSettle(heldOf({ cert: null, joinConfirm: { licence: lic, at: NOW } }), readOk(s, {}), NOW);
+  const back = h => s.signinFileRead(s.signinFileText({ held: h })).held;
+  return read && same(waiting.joinKnock, { team, lead: key }) && !("joinConfirm" in waiting) && !("joinKnock" in other) && same(other.joinConfirm, { licence: "e".repeat(32), at: NOW }) && !("joinKnock" in lapsed) && !("joinConfirm" in lapsed)
+    && !("joinKnock" in none) && !("joinKnock" in early) && same(back(early).joinConfirm, { licence: lic, at: NOW }) && !("joinConfirm" in back(Object.assign({}, early, { joinConfirm: { licence: lic } })))
+    && !("joinConfirm" in back(Object.assign({}, early, { joinConfirm: { licence: "x" } })));
+};
 /* THE ACCOUNT'S COMPUTERS beside a seated answer (Account's "{N} of 3"): read only as whole numbers, held at most of, and only beside a
    certificate; kept with the certificate through an answer of none and gone with a new certificate's answer that names none; signin.json
    keeps it, typed, only with a certificate; the view carries it for a signed-in desk that holds one. */
@@ -6212,6 +6230,7 @@ const LEGS = [
   ["dsw12", "clockReplay", "an old answer replayed rewinds the desk's clock neither in the run nor in the next, and its certificate stands ended on it"],
   ["dsw13", "clockTick", "the tick is armed once by the first ask and unref'd, keeps the clock at its first turn and then hourly, writes nothing before an anchor, and tells the page once each time the network comes or goes"],
   ["dsk1","answerWords","B-2b: the answer's seat is read as {on, ends, lead?}, on one of the five words or no seat, a team's lead plain text of at most 120 characters with no markup, control or bidirectional character, each trial an end; an answer without them reads as before; the service's record reads as it says"],
+  ["dscf1","confirmedRead","an unvouched Join confirmed: the door the service names is read beside a certificate only, whole and on its licence; a Join waiting on that licence's confirmation owes its knock there, none otherwise; signin.json keeps the wait"],
   ["dscn1","computersKept","the computers count: read beside a certificate only as whole numbers held at most of, kept with the certificate through an answer of none and gone with one that names none, kept in signin.json with a certificate, and carried by the view for a signed-in desk holding one"],
   ["dsk2","wordsKept","B-2b: the seat is kept with the certificate it came with, through an answer of none, and goes with the next certificate's; the trials until an answer names others; signin.json keeps them, typed; the view carries them for a signed-in desk; the same account signed in again keeps them, another account does not"],
   ["dsk3","olderReaders","B-2b: today's desk and B-2a's (signinFileRead at engine main 158d1826, which B-2a left as it was) read a file of this desk with its seat, trials and ended exactly as the same file without them, the seat whole"],
@@ -7017,6 +7036,10 @@ if (!PLANTS_OFF) {
   await plant("dskp7", ["    return Object.assign(out, ended ? { ended: ended } : {}, signinWordsOf(ans.cert ? ans.holding : keep ? held.holding : null, ans.trials || (held && held.trials)), signinAskedWords(signinAskedOf((ans.asked || []).map(n => ({ lead: { name: n } })))), /* plant:words-settle */","    return Object.assign(out, ended ? { ended: ended } : {}, signinWordsOf(ans.holding, ans.trials), /* plant:words-settle */"], "wordsKept");
   await plant("dskp8", ["  return Object.assign({ held: signinSettle(fresh, said, now(), io && typeof io.deskNow === \"function\" ? io.deskNow() : 0, io && typeof io.deskIssued === \"function\" ? io.deskIssued() : 0), said: said.ok ? \"renewed\" : said.reason }, said.ok ? { idToken: m ? m.got.idToken : got.idToken } : {}); /* plant:renew-desk-now */","  return Object.assign({ held: signinSettle(fresh, said, now()), said: said.ok ? \"renewed\" : said.reason }, said.ok ? { idToken: m ? m.got.idToken : got.idToken } : {}); /* plant:renew-desk-now */"], "keepNone");
   await plantWire("dskp9", ["    if (was.cert) Object.assign(base, { code: was.code, cert: was.cert }, was.ended > 0 ? { ended: was.ended } : {}, was.holding ? { holding: was.holding } : {}, was.computers ? { computers: was.computers } : {}); /* plant:take-keeps-cert */\n",""], "wordsKept"); /* was: the line ended at holding; the computers count is kept beside it */
+  await plant("dscfp1", ["      if (confirmed) words.confirmed = confirmed; /* plant:confirmed-read */", ""], "confirmedRead");
+  await plant("dscfp2", ["    if (ans.cert) signinConfirmKnock(out, ans.confirmed); /* plant:confirm-settle */", ""], "confirmedRead");
+  await plant("dscfp3", ["  if (out.held && h.joinConfirm && /^[0-9a-f]{32}$/.test(String(h.joinConfirm.licence)) && Number.isSafeInteger(h.joinConfirm.at) && h.joinConfirm.at > 0) out.held.joinConfirm = { licence: String(h.joinConfirm.licence), at: h.joinConfirm.at }; /* plant:confirm-file */", ""], "confirmedRead");
+  await plant("dscfp4", ["    if (out.joinConfirm && !(now - out.joinConfirm.at <= SIGNIN_CONFIRM_MS)) delete out.joinConfirm; /* plant:confirm-ends */", ""], "confirmedRead");
   await plant("dscnp1", ["  return v.held >= 0 && v.of >= 1 && v.of <= SIGNIN_COMPUTERS_MAX && v.held <= v.of ? { held: v.held, of: v.of } : null; /* plant:computers-read */", "  return { held: v.held, of: v.of };"], "computersKept");
   await plant("dscnp2", ["      const computers = signinComputersOf(j.computers); /* plant:computers-answer */", "      const computers = null;"], "computersKept");
   await plant("dscnp3", ["    const computers = ans.cert ? ans.computers : keep ? held.computers : null; /* plant:computers-settle */", "    const computers = ans.computers;"], "computersKept");
