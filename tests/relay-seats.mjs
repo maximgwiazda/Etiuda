@@ -15,7 +15,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "relay-seats-plants-"));
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 243;
+const EXPECTED = 248;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 /* ETIUDA_PLANT_ONLY, a comma list of plant tags or planted names: only those plants run, every other is skipped, so one plant is proved
    alone without the whole sweep. */
@@ -1568,7 +1568,7 @@ async function main() {
         resume: said(await session(w, k, cert)),
         resumeAsking: said(await session(w, k, cert, { withdraw: true })),
       };
-      const seated = await session(w, k, certFor(k.pub, hex(16), w.R.clock.now, 7 * DAY));
+      const seated = await session(w, k, certFor(k.pub, L, w.R.clock.now, 7 * DAY));
       const r = { knock: said(knock), up: up.status, answered: answered.status, plainResume: said(plainResume), withdrawSession: said(s), marked: row.withdraw === true && !row.seat, tried,
         withdrawn: withdrawn.status, requestGone: storeOf(w).get("blob:" + ask.id) === undefined && inv.withdrawn === true && inv.uploaded === false, after, seated: said(seated) };
       r.ok = knock.status === 200 && up.status === 200 && answered.status === 200 && refused(plainResume, "seat-lapsed") && opened(s) && r.marked
@@ -1579,6 +1579,54 @@ async function main() {
     return { ok: rows.ordinary.ok && rows.entra.ok, detail: brief(rows) };
   }
   await leg("s26a", withdrawScene, "a desk always takes back its own request: its certificate run out, its key's hello asking for it (withdraw) opens a session that withdraws the door request, the same hello asking nothing refused seat-lapsed on the challenge it then opens on, the request's row then gone, and that session lists, reads the lead's answer or a wrap, opens a socket or sends another request no more than the desk can then knock, ask again or resume, asking a withdrawal or not; a current certificate's session is opened as built; on an ordinary and an Entra team");
+  /* A door request's key resumes only on a certificate of the team's own licence where the team holds one (an ordinary team's grant
+     naming it, or an Entra team's seats): another licence's, and a desk-only trial of any, are refused seat-lapsed with the challenge
+     kept, and the team's own opens. A team naming no licence takes any, as an invitation's resume does. */
+  async function doorResumeLicenceScene() {
+    const rows = {};
+    for (const [kind, o] of [["ordinary", {}], ["entra", { seats: true }], ["none", {}]]) {
+      const w = await team(o), L = w.licence, otherL = hex(16), k = keyPair(true), now = w.R.clock.now;
+      await doorOf(w, [L]);
+      const knock = await knockWith(w, k, certFor(k.pub, L, now, 7 * DAY));
+      let named = { status: 200 };
+      if (kind === "ordinary") named = await renew(w, grantAt(w.lead.pub, now + MIN, undefined, { fields: { licence: L } }));
+      w.R.clock.now = now + 2 * MIN;
+      const at = w.R.clock.now, cert = (lic, more) => certFor(k.pub, lic, at, DAY, more);
+      const other = await session(w, k, cert(otherL)), trial = await session(w, k, cert(otherL, { deskOnly: true })), ownTrial = await session(w, k, cert(L, { deskOnly: true }));
+      const none = await session(w, k), own = await session(w, k, cert(L));
+      const r = { knock: said(knock), named: said(named), other: said(other), trial: said(trial), ownTrial: said(ownTrial), none: said(none), own: said(own) };
+      const held = kind === "none" ? opened(other) && opened(trial) : refused(other, "seat-lapsed") && refused(trial, "seat-lapsed") && refused(ownTrial, "seat-lapsed");
+      r.ok = knock.status === 200 && named.status === 200 && held && refused(none, "seat-lapsed") && opened(own) && rowOf(w, own).inv !== undefined;
+      rows[kind] = r;
+    }
+    return { ok: Object.values(rows).every(r => r.ok), detail: brief(rows) };
+  }
+  await leg("s31a", doorResumeLicenceScene, "a door request's key resumes on a certificate of the team's own licence alone where the team holds one, on an ordinary team whose grant names it and on an Entra team: another licence's, a desk-only trial and none are refused seat-lapsed and the team's own opens; a team naming no licence takes any");
+  /* The door asks the team's licence at the knock as the key's hello does: where the team holds a licence and the door also names
+     another, a desk certified on the other is refused not-enrolled at a new knock and at a bound key's knock again, no request made,
+     and the team's own still asks and reopens; a team naming no licence takes whichever the door names. */
+  async function doorKnockLicenceScene() {
+    const rows = {};
+    for (const [kind, o] of [["ordinary", {}], ["entra", { seats: true }], ["none", {}]]) {
+      const w = await team(o), A = w.licence, B = hex(16), now = w.R.clock.now, mine = keyPair(true), other = keyPair(true), only = keyPair(true);
+      if (kind === "ordinary") await renew(w, grantAt(w.lead.pub, now + MIN, undefined, { fields: { licence: A } }));
+      w.R.clock.now = now + 2 * MIN;
+      const at = w.R.clock.now, cert = (k, lic) => certFor(k.pub, lic, at, DAY), rowsOf = () => storeOf(w).list("inv:").length;
+      await doorOf(w, [A, B]);
+      const own = await knockWith(w, mine, cert(mine, A)), ownAgain = await knockWith(w, mine, cert(mine, A));
+      const before = rowsOf();
+      const foreign = await knockWith(w, other, cert(other, B)), made = rowsOf() - before;
+      const boundForeign = await knockWith(w, mine, cert(mine, B));
+      await doorOf(w, [B]);
+      const onlyForeign = await knockWith(w, only, cert(only, B));
+      const r = { own: said(own), ownAgain: said(ownAgain), foreign: said(foreign), made, boundForeign: said(boundForeign), onlyForeign: said(onlyForeign) };
+      r.ok = opened(own) && opened(ownAgain) && made === (kind === "none" ? 1 : 0)
+        && (kind === "none" ? opened(foreign) && opened(boundForeign) && opened(onlyForeign) : refused(foreign, "not-enrolled") && refused(boundForeign, "not-enrolled") && refused(onlyForeign, "not-enrolled"));
+      rows[kind] = r;
+    }
+    return { ok: Object.values(rows).every(r => r.ok), detail: brief(rows) };
+  }
+  await leg("s31b", doorKnockLicenceScene, "a knock on a team that holds a licence asks that licence: a desk certified on another licence the door names is refused not-enrolled at a new knock and at a bound key's knock again, no request made, the team's own certificate asks and reopens; a team naming no licence takes either");
   await leg("s24i", storeScene, "a person's store: a session opens on its store certificate alone, a seat certificate or none is refused, and a store session, carrying no seat, still reads twenty minutes on");
   /* Revoking a seat certificate's delegated signing key ends sessions and WebSockets already open under it, on ordinary and Entra teams;
      a desk and the lead under keys not revoked stay open and still receive announcements. */
@@ -1766,6 +1814,8 @@ async function main() {
     ["withdraw-only", "s26a", withdrawScene, "a withdrawal's session sends another request"],
     [PLANTED.withdrawAny, "s26a", withdrawScene, "the exemption widened to any resume, so a resume that is not a withdrawal opens"],
     [PLANTED.withdrawAny, "s24g", inviteStageScene, "the exemption widened to any resume, so an unseated resume opens"],
+    ["resume-licence", "s31a", doorResumeLicenceScene, "a door request's key resumes on another licence's certificate or a desk-only trial where the team holds a licence"],
+    ["door-team-licence", "s31b", doorKnockLicenceScene, "a knock on a licence other than the team's, new or bound, asks and opens"],
     ["invite-freed", "s30a", freedTokenScene, "a freed key's token hello opens an invitation session"],
     ["invite-freed", "s30b", freedResumeScene, "a freed key resumes its invitation"],
     ["freed-invite-sessions", "s30c", freedInviteSessionScene, "a freed key's invitation session lives out its thirty minutes"],
