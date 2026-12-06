@@ -9223,6 +9223,58 @@ const CARD_B = {
         return eq([twoFit, twoSmall, threeNarrow, threeWide, partialNoFit, partialFit].join(" || "),
           "false|false|0|false|true|card 68 150, intent 652 150 || true|true|2 || true|3 || false|0|false|card 96 150, category 1264 150, intent 680 150 || true|2 || false|0|false");
       });
+
+    check("dialog.js", "ed12 minimising and restoring keep the editor's aspect ratio without deforming border-radius into a circle, and honour motion tiers and reduced motion",
+      () => {
+        const hadEl = globalThis.Element, hadSt = globalThis.setTimeout, hadGcs2 = globalThis.getComputedStyle;
+        const hadApp = modalEl.appendChild, hadRects = modalCard.getClientRects, hadClone = modalCard.cloneNode, hadFabRect = fab.getBoundingClientRect;
+        const ghostRuns = [];
+        const scaleOf = tr => {
+          const m = /scale\(\s*([^,\s)]+)(?:\s*,\s*([^)\s]+))?\s*\)/.exec(String(tr || ""));
+          if (!m) return null;
+          const sx = parseFloat(m[1]), sy = m[2] == null ? sx : parseFloat(m[2]);
+          return [sx, sy];
+        };
+        try {
+          globalThis.Element = { prototype: { animate() { return {}; } } };
+          globalThis.setTimeout = () => 0;
+          globalThis.getComputedStyle = el => (el === modalCard ? { maxWidth: "560px", borderRadius: "16px" } : { borderRadius: "16px" });
+          modalEl.appendChild = n => n;
+          modalCard.getClientRects = () => [{}];
+          modalCard.cloneNode = () => ({ style: {}, classList: classes(), removeAttribute() {}, setAttribute() {}, querySelectorAll: () => [], remove() {},
+            animate(frames, opts) { ghostRuns.push([frames, opts]); return {}; } });
+          fab.getBoundingClientRect = () => ({ left: 1210, top: 730, width: 44, height: 44 });
+          fresh(); view.W = 1280; view.H = 800; view.ch = 500;
+          ST.lsDel("eMotionOff");
+          openK("card", "c1");
+          minPress();
+          const [outF, outO] = ghostRuns[ghostRuns.length - 1] || [[], {}];
+          const outS = scaleOf((outF[outF.length - 1] || {}).transform);
+          const outOk = [outO.duration, !!outS && outS[0] > 0 && outS[0] < 1 && Math.abs(outS[0] - outS[1]) < 1e-6, !outF.some(f => "borderRadius" in f)].join("|");
+          animated.length = 0;
+          fabPress();
+          const [inF, inO] = animated[animated.length - 1] || [[], {}];
+          const inS = scaleOf((inF[0] || {}).transform);
+          const inOk = [inO.duration, !!inS && inS[0] > 0 && inS[0] < 1 && Math.abs(inS[0] - inS[1]) < 1e-6, !inF.some(f => "borderRadius" in f)].join("|");
+          ST.lsSet("eMotionOff", "1");
+          ghostRuns.length = 0; animated.length = 0;
+          minPress();
+          const [qOutF, qOutO] = ghostRuns[ghostRuns.length - 1] || [[], {}];
+          fabPress();
+          const [qInF, qInO] = animated[animated.length - 1] || [[], {}];
+          const quietOk = [qOutO.duration, qOutF.some(f => "transform" in f), qInO.duration, qInF.some(f => "transform" in f)].join("|");
+          return eq([outOk, inOk, quietOk].join(" || "), "240|true|true || 240|true|true || 120|false|120|false");
+        } finally {
+          if (hadEl === undefined) delete globalThis.Element; else globalThis.Element = hadEl;
+          globalThis.setTimeout = hadSt;
+          globalThis.getComputedStyle = hadGcs2;
+          if (hadApp === undefined) delete modalEl.appendChild; else modalEl.appendChild = hadApp;
+          if (hadRects === undefined) delete modalCard.getClientRects; else modalCard.getClientRects = hadRects;
+          if (hadClone === undefined) delete modalCard.cloneNode; else modalCard.cloneNode = hadClone;
+          if (hadFabRect === undefined) delete fab.getBoundingClientRect; else fab.getBoundingClientRect = hadFabRect;
+          ST.lsSet("eMotionOff", "1");
+        }
+      });
   } finally {
     Date.now = hadNow;
     globalThis.getComputedStyle = hadGcs;

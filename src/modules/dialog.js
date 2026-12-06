@@ -623,11 +623,17 @@ function edToDesk(){
   edFlyOut(flying); /* plant:fly-out */
   return true;
 }
-/* THE FLIGHT. A minimising editor shrinks to its button's size and travels to its place on M_MS.fly, accelerating (E_FLY), its corners
-   rounding and its body fading over the last 45% of the way; the button rings once on arrival. Bringing it back is the same path
-   reversed on E_EASE. What flies is a copy standing where the editor stood, since the editor itself is out of sight the moment it is
-   minimised. Under quiet motion there is no flight: the copy fades on the reveal tier and the button rings. */
+/* THE FLIGHT. A minimising editor shrinks uniformly, keeping its own shape, and travels to its button's centre on M_MS.fly,
+   accelerating (E_FLY), its body fading over the last 45% of the way; the button rings once on arrival. Bringing it back is the
+   same path reversed on E_EASE. What flies is a copy standing where the editor stood, since the editor itself is out of sight the
+   moment it is minimised. Under quiet motion there is no flight: the copy fades on the reveal tier and the button rings. */
 const ED_RING_PX=6;
+function edFlyPose(b, target){
+  const s=Math.min(target.width/b.width, target.height/b.height);
+  const dx=target.left+(target.width-b.width*s)/2-b.left;
+  const dy=target.top+(target.height-b.height*s)/2-b.top;
+  return "translate("+dx+"px,"+dy+"px) scale("+s+")";
+}
 function edFabRect(){
   const fab=document.getElementById("edFab");
   const b=fab && !fab.hidden && typeof fab.getBoundingClientRect==="function" ? fab.getBoundingClientRect() : null;
@@ -670,11 +676,8 @@ function edFlyOut(ghosts){
     let run;
     if(still) run=g.animate([{opacity:1},{opacity:0}],{duration:M_MS.reveal, easing:E_EASE, fill:"forwards"});
     else{
-      const sx=to.width/b.width, sy=to.height/b.height;
-      const pose="translate("+(to.left-b.left)+"px,"+(to.top-b.top)+"px) scale("+sx+","+sy+")";
-      const was=getComputedStyle(g).borderRadius;
-      const round=(to.width/2/sx)+"px / "+(to.height/2/sy)+"px";
-      run=g.animate([{transform:"none", opacity:1, borderRadius:was},{opacity:1, offset:.55},{transform:pose, opacity:0, borderRadius:round}],
+      const pose=edFlyPose(b, to);
+      run=g.animate([{transform:"none", opacity:1},{opacity:1, offset:.55},{transform:pose, opacity:0}],
         {duration:M_MS.fly, easing:E_FLY, fill:"forwards"});
     }
     run.onfinish=done; run.oncancel=done;
@@ -688,11 +691,8 @@ function edFlyIn(el, from){
   const b=el.getBoundingClientRect();
   if(!(b.width>0)) return;
   if(mgReduceMotion()){ el.animate([{opacity:0},{opacity:1}],{duration:M_MS.reveal, easing:E_EASE, fill:"backwards"}); return; }
-  const sx=from.width/b.width, sy=from.height/b.height;
-  const pose="translate("+(from.left-b.left)+"px,"+(from.top-b.top)+"px) scale("+sx+","+sy+")";
-  const was=getComputedStyle(el).borderRadius;
-  const round=(from.width/2/sx)+"px / "+(from.height/2/sy)+"px";
-  el.animate([{transform:pose, opacity:0, borderRadius:round, transformOrigin:"0 0"},{opacity:1, offset:.45},{transform:"none", opacity:1, borderRadius:was, transformOrigin:"0 0"}],
+  const pose=edFlyPose(b, from);
+  el.animate([{transform:pose, opacity:0, transformOrigin:"0 0"},{opacity:1, offset:.45},{transform:"none", opacity:1, transformOrigin:"0 0"}],
     {duration:M_MS.fly, easing:E_EASE, fill:"backwards"});
 }
 /* The editor in hand to the button; the most recent still showing comes forward, else the desk does. */
