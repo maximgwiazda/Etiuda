@@ -998,6 +998,11 @@ function createCore(deps) {
     held = plain(seats) ? certWhy(seat, pub, [seats.licence], now, roots, revokedNow()) === null : seatCertWhy(seat, pub, now, roots, revokedNow(), teamLicence()) === null; /* plant:lead-freed-cert */
     return held && !freedBefore(seat, pub) ? null : no("seat-lapsed");
   }
+  /* The licence a relay grant is for: its seats' licence, or an ordinary grant's licence; null where it names none. */
+  function licenceOf(grant) {
+    if (plain(grant) && plain(grant.seats) && is(HEX32, grant.seats.licence)) return grant.seats.licence;
+    return plain(grant) && is(HEX32, grant.licence) ? grant.licence : null;
+  }
 
   /* The grant is judged first, and the object judges it again after the Worker did. The team keeps the grant's until and paid and
      nothing else of it, by keptGrant. A swept id keeps only the lead's public key, and a create under another key is refused. */
@@ -1110,6 +1115,9 @@ function createCore(deps) {
     if (why === "revoked") return no("revoked"); /* plant:lead-grant-revoked */
     if (why !== null) return no("bad-grant"); /* plant:lead-grant-why */
     if (!grantFits(team, b.grant)) return no("bad-grant"); /* plant:store-lead-fits */
+    /* A team holding a licence passes only to a lead of that licence, so no handover moves it onto another licence's grant. */
+    const held = team.store ? null : teamLicence();
+    if (held !== null && licenceOf(b.grant) !== held) return no("bad-grant"); /* plant:lead-grant-licence */
     const oldLead = team.lead;
     const next = keptGrant(team, b.grant);
     const needsMade = typeof team.made !== "string" || !team.made;
