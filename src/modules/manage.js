@@ -1044,7 +1044,7 @@ function libOffTitle(){ return ' title="'+esc(t("Needs a catalog"))+'"'; }
 const libSections=()=>{
   const noCat=!libHasCatalog();
   return [
-  {key:"all", icon:"all", name:t("All sections"), lede:t("Every section of the library, on one page.")},
+  {key:"all", icon:"all", name:t("All sections"), lede:t("Every section of the Library, on one page.")},
   {key:"data", icon:"cards", name:t("Catalog & data"), lede:t("The catalog in use on this desk, and loading another catalog file.")},
   {key:"catmac", icon:"categories", name:t("Categories & cards"), lede:t("Each category with its cards, its place in the order, and whether it supports every intent."), off:noCat},
   {key:"intents", icon:"intents", name:t("Intents"), lede:t("Favourites first, hidden intents at the foot.")+" "+t("Beside each, the cards linked to it."), off:noCat},

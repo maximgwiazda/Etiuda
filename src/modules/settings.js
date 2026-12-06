@@ -85,7 +85,7 @@ function hotkeyRowHtml(){
     +esc(t("Quick replies"))
     +'<small id="setHotkeyNote">'+esc(st.taken
       ? t("Another program uses this combination just now; a different one will do.")
-      : t("Open Quick replies over any window and paste a reply"))+'</small>'
+      : t("Opens Quick replies over any program"))+'</small>'
     +'</div><div class="sc-binds"><button type="button" class="sc-bind sc-long'+(st.accel?"":" sc-empty")+'" id="setHotkey"'
     +' style="flex-basis:100%" title="'+esc(t("Click, then press the new key combo"))+'">'
     +esc(hotkeyLabel(st.accel))+'</button></div></div></div>';
@@ -101,7 +101,7 @@ function syncHotkeyRow(box,now){
   b.textContent=hkListening ? t("Press keys…") : hotkeyLabel(st.accel);
   if(note) note.textContent=st.taken
     ? t("Another program uses this combination just now; a different one will do.")
-    : t("Open Quick replies over any window and paste a reply");
+    : t("Opens Quick replies over any program");
   hugDottedGround(box);
 }
 function hotkeyListen(box,on,now){

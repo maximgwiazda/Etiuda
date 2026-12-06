@@ -9420,7 +9420,7 @@ What is typed here stays in this browser.`;
     "All settings": "Wszystkie ustawienia",
     "Every setting Etiuda has, on one page.": "Wszystkie ustawienia Etiudy na jednej stronie.",
     "All sections": "Wszystkie sekcje",
-    "Every section of the library, on one page.": "Wszystkie sekcje biblioteki na jednej stronie.",
+    "Every section of the Library, on one page.": "Wszystkie sekcje Biblioteki na jednej stronie.",
     "As the desk will look": "Tak będzie wyglądać stanowisko",
     "A drawing that follows these settings as they change.": "Rysunek zmienia się razem z tymi ustawieniami.",
     "Opens this section alone": "Otwiera tylko tę sekcję",
@@ -9503,7 +9503,7 @@ What is typed here stays in this browser.`;
     "{KEY}: numbers": "{KEY}: numery",
     "Alt+1 to Alt+5 show an intent's replies": "Alt+1 do Alt+5 pokazują odpowiedzi danej intencji",
     "Intents suggested from the text selected before Quick replies opened. None is chosen until one is clicked.": "Intencje zaproponowane na podstawie tekstu zaznaczonego przed otwarciem Szybkich odpowiedzi. Żadna nie jest wybrana, dopóki się jej nie kliknie.",
-    "Open Quick replies over any window and paste a reply": "Otwiera Szybkie odpowiedzi nad dowolnym oknem i wkleja odpowiedź",
+    "Opens Quick replies over any program": "Otwiera Szybkie odpowiedzi nad dowolnym programem",
     "Another program uses this combination just now; a different one will do.": "Tej kombinacji używa teraz inny program; wybór innej to rozwiąże.",
     "{KEYS} already belongs to another program; a different combination will do.": "{KEYS} należy już do innego programu; wybór innej kombinacji to rozwiąże.",
     "Browsers and chat tools already answer most combinations like {KEYS}; Ctrl+Shift with Space or a function key stays free.": "Przeglądarki i czaty same reagują na większość kombinacji takich jak {KEYS}; Ctrl+Shift ze spacją lub klawiszem funkcyjnym pozostaje wolne.",
@@ -41067,7 +41067,7 @@ What is typed here stays in this browser.`;
   var libSections = () => {
     const noCat = !libHasCatalog();
     return [
-      { key: "all", icon: "all", name: t("All sections"), lede: t("Every section of the library, on one page.") },
+      { key: "all", icon: "all", name: t("All sections"), lede: t("Every section of the Library, on one page.") },
       { key: "data", icon: "cards", name: t("Catalog & data"), lede: t("The catalog in use on this desk, and loading another catalog file.") },
       { key: "catmac", icon: "categories", name: t("Categories & cards"), lede: t("Each category with its cards, its place in the order, and whether it supports every intent."), off: noCat },
       { key: "intents", icon: "intents", name: t("Intents"), lede: t("Favourites first, hidden intents at the foot.") + " " + t("Beside each, the cards linked to it."), off: noCat },
@@ -42137,7 +42137,7 @@ What is typed here stays in this browser.`;
   function hotkeyRowHtml() {
     if (!hotkeyHost()) return "";
     const st = hotkeyState();
-    return '<div class="sc-list sc-two"><div class="sc-row" id="setHotkeyRow"><div class="sc-label">' + esc(t("Quick replies")) + '<small id="setHotkeyNote">' + esc(st.taken ? t("Another program uses this combination just now; a different one will do.") : t("Open Quick replies over any window and paste a reply")) + '</small></div><div class="sc-binds"><button type="button" class="sc-bind sc-long' + (st.accel ? "" : " sc-empty") + '" id="setHotkey" style="flex-basis:100%" title="' + esc(t("Click, then press the new key combo")) + '">' + esc(hotkeyLabel(st.accel)) + "</button></div></div></div>";
+    return '<div class="sc-list sc-two"><div class="sc-row" id="setHotkeyRow"><div class="sc-label">' + esc(t("Quick replies")) + '<small id="setHotkeyNote">' + esc(st.taken ? t("Another program uses this combination just now; a different one will do.") : t("Opens Quick replies over any program")) + '</small></div><div class="sc-binds"><button type="button" class="sc-bind sc-long' + (st.accel ? "" : " sc-empty") + '" id="setHotkey" style="flex-basis:100%" title="' + esc(t("Click, then press the new key combo")) + '">' + esc(hotkeyLabel(st.accel)) + "</button></div></div></div>";
   }
   function syncHotkeyRow(box, now) {
     if (!box) return;
@@ -42147,7 +42147,7 @@ What is typed here stays in this browser.`;
     b.classList.toggle("listening", hkListening);
     b.classList.toggle("sc-empty", !hkListening && !st.accel);
     b.textContent = hkListening ? t("Press keys…") : hotkeyLabel(st.accel);
-    if (note) note.textContent = st.taken ? t("Another program uses this combination just now; a different one will do.") : t("Open Quick replies over any window and paste a reply");
+    if (note) note.textContent = st.taken ? t("Another program uses this combination just now; a different one will do.") : t("Opens Quick replies over any program");
     hugDottedGround(box);
   }
   function hotkeyListen(box, on, now) {
