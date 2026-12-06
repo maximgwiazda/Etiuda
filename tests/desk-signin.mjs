@@ -53,7 +53,7 @@ const PLANTS = 372; /* 368 + dsrp7 to dsrp10 (replaced door/panel/button); befor
 /* The floor: every check below runs, or the file says it did not complete. */
 /* The trace and the declined consent (dt): their legs and plants, counted apart. */
 const TRACE_CHECKS = 6, TRACE_PLANTS = 6;
-const EXPECTED = 229 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control */
+const EXPECTED = 230 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control */
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -5792,6 +5792,18 @@ CASES.noRoleFreed = s => {
     && settled.ask === true && settled.said === "no-role" && settled.managed === true && s.signinWorks(settled, DESK_KEY, NOW + 8) === false
     && noCert.cert === null && !("freed" in noCert) && noCert.refresh === "";
 };
+/* A seat freed by "no-role" is not told as a lead's taking back: the door's state is the stop's, the panel's moment is the renewal's
+   refusal, and the full screen carries no freed press. */
+CASES.noRoleDoor = async (s, page) => {
+  const pg = page || P;
+  if (!pg) return false;
+  const h = s.signinSettle(heldOf({ seated: true, holding: FREED_TEAM }), { ok: false, reason: "no-role", managed: true }, NOW, NOW + 7);
+  const v = pg.signinRead(s.signinViewOf(h, viewFacts({ last: NOW + 30 * DAY_MS })));
+  const f = pg.signinRead(s.signinViewOf(s.signinSettle(heldOf({ seated: true, holding: FREED_TEAM }), { ok: false, reason: "signin" }, NOW, NOW + 7), viewFacts({ last: NOW + 30 * DAY_MS })));
+  const ds = pg.deskDoorState(v), panel = pg.signinDoor(v), html = pg.firstSigninHtml(v);
+  return v.freed === NOW + 7 && v.refused === "no-role" && ds.state === "stopped" && !!panel && panel.moment === "renewal" && Array.isArray(panel.say)
+    && panel.say[0] === pg.signinSay("no-role", v)[0] && html.indexOf('data-signin-act="another"') >= 0 && pg.deskDoorState(f).state === "freed";
+};
 /* NEWEST SIGN-IN WINS (dsr1): 403 "replaced" clears cert, doors and refresh token, sets ask true and said "replaced", does not stamp freed,
    stops works, persists across restart, and offline ("unreached") leaves cert, doors and refresh untouched. */
 CASES.replacedSettle = s => {
@@ -6094,6 +6106,7 @@ const LEGS = [
   ["dsfe3", "freedDoor", "a freed desk's door says this account's seat on the team has been taken back and how a lead brings it back, EN and PL, screen and panel, with Sign in again; another stop is told as before"],
   ["dsfe4", "freedOthers", "every other refusal, the wait, the service's none (ended as before) and a provider's refusal keep the certificate working and stamp nothing"],
   ["dsfe5", "noRoleFreed", "a no-role answer frees the seat as a lead's act does: certificate and doors set aside, freed stamped with the desk's time, refresh token dropped, a sign-in asked, said no-role; with no certificate held nothing is stamped"],
+  ["dsfe6", "noRoleDoor", "a seat freed by no-role has the stop's door state and the renewal moment saying the no-role refusal, never the freed state; a lead's freed seat keeps the freed state"],
   ["dsr1", "replacedSettle", "newest sign-in wins: 403 replaced clears cert, doors and refresh, sets ask true and said replaced without freed, persists across restart, and offline changes nothing"],
   ["dsr2", "renewResume", "short check at start (<= 10 s) and throttled quiet check on wake from sleep; offline keeps held seat; replaced desk with no refresh asks nothing on wake"],
   ["dsr3", "replacedDoor", "a replaced desk's door says another computer took this one's place (EN and PL) with Sign in again, Sign out and way out, no Check now or Buy; panel and Account agree; desks refusals are gone"],

@@ -457,7 +457,7 @@ function deskDoorState(v){
   }
   let state="none";
   if(works && v.ended>0) state="ended"; /* plant:door-state-ended */
-  else if(!works && v.signedIn && v.freed>0) state="freed"; /* plant:door-state-freed */
+  else if(!works && v.signedIn && v.freed>0 && v.refused!=="no-role") state="freed"; /* plant:door-state-freed */
   else if(!works && v.signedIn && v.refused==="replaced") state="replaced"; /* plant:door-state-replaced */
   else if(!works && v.signedIn && waitingOnLead && (trialOver || (!seatOn && !(v.stoppedAt>0)))) state="waiting"; /* plant:door-state-waiting */
   else if(!works && v.signedIn && trialOpen && orgLicence) state="trial-over-org";
@@ -690,6 +690,7 @@ function buyOffered(){
 }
 /* A later run's one line: the moment the desk stopped in, said from what it kept. */
 function doorLaterLine(v, ds){
+  if(v.freed>0 && v.refused==="no-role") return signinNoRoleWords(v).filter(Boolean).join(" ");
   const day=at=>at ? doorDay(at, ds.now) : "";
   if(signinNoSeat(v) && (signinManaged(v) || v.licenceManaged)) /* plant:door-managed-full */
     return t("Signed in. No seat is free on the organisation's licence. Access begins automatically when one is free.");
@@ -810,6 +811,8 @@ function signinDoorOf(v){
   /* The relay refused this desk's seat: what that means to the person, never a fault of the team or its lead. */
   if(v.relaySeat) return {moment:"relayseat", ident, say:signinSay(v.relaySeat==="removed" ? "seat-removed" : "seat-renew", v), /* plant:relay-seat-moment */
     providers:v.relaySeat==="renew" ? v.offered : undefined, acts:[acct]};
+  /* A seat freed because the organisation gave the account no role: its refusal, never a lead's taking back. */
+  if(v.freed>0 && v.refused==="no-role") return {moment:"renewal", ident, say:signinSay("no-role", v), providers:v.offered, acts:[acct]};
   if(v.ask) return {moment:"ask", ident, say:signinSay("ask", v), providers:v.offered, acts:[acct]};
   if(told) return toldDoor();
   if(signinNoSeat(v)) return {moment:"noseat", ident, say:signinSay(v.refused, v, p), acts:[{act:"check", label:t("Check now"), solid:true}, acct]};

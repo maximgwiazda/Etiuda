@@ -31246,7 +31246,7 @@ What is typed here stays in this browser.`;
     }
     let state = "none";
     if (works && v.ended > 0) state = "ended";
-    else if (!works && v.signedIn && v.freed > 0) state = "freed";
+    else if (!works && v.signedIn && v.freed > 0 && v.refused !== "no-role") state = "freed";
     else if (!works && v.signedIn && v.refused === "replaced") state = "replaced";
     else if (!works && v.signedIn && waitingOnLead && (trialOver || !seatOn && !(v.stoppedAt > 0))) state = "waiting";
     else if (!works && v.signedIn && trialOpen && orgLicence) state = "trial-over-org";
@@ -31508,6 +31508,7 @@ What is typed here stays in this browser.`;
     }
   }
   function doorLaterLine(v, ds) {
+    if (v.freed > 0 && v.refused === "no-role") return signinNoRoleWords(v).filter(Boolean).join(" ");
     const day = (at) => at ? doorDay(at, ds.now) : "";
     if (signinNoSeat(v) && (signinManaged(v) || v.licenceManaged))
       return t("Signed in. No seat is free on the organisation's licence. Access begins automatically when one is free.");
@@ -31646,6 +31647,7 @@ What is typed here stays in this browser.`;
       providers: v.relaySeat === "renew" ? v.offered : void 0,
       acts: [acct]
     };
+    if (v.freed > 0 && v.refused === "no-role") return { moment: "renewal", ident, say: signinSay("no-role", v), providers: v.offered, acts: [acct] };
     if (v.ask) return { moment: "ask", ident, say: signinSay("ask", v), providers: v.offered, acts: [acct] };
     if (told) return toldDoor();
     if (signinNoSeat(v)) return { moment: "noseat", ident, say: signinSay(v.refused, v, p), acts: [{ act: "check", label: t("Check now"), solid: true }, acct] };
