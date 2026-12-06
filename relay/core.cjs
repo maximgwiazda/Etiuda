@@ -988,6 +988,9 @@ function createCore(deps) {
     if (!Array.isArray(list) || list.indexOf(key) < 0) return null;
     return no("revoked"); /* plant:revoked-hold */
   }
+  /* A TEAM WHOSE ONLY LEAD IS FREED is not taken over: no other key may move its lead, so a new lead makes a new team. Until the freeing
+     reaches the relay, the freed lead's control runs to its certificate's end, 7 days on a licence that follows Entra and 30 on another,
+     and past the team's grant only to take things away. */
   /* THE LEAD'S CERTIFICATE. On a team that holds a licence, each signed call that changes the team (devices, invites, door, a handover)
      carries `seat`, a current certificate for the lead's key of that licence, so a lead's control ends with its seat; a key the freed
      list names needs one issued since its freeing. Past the team's grant (a licence lapsed for payment), a take-away (`takeAway`: a list
