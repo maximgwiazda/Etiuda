@@ -13556,7 +13556,7 @@ const SHELL_WORDS = {
   pl: { lang: "pl", undo: "Cofnij", cut: "Wytnij", copy: "Kopiuj", paste: "Wklej", selectAll: "Zaznacz wszystko",
         addWord: "Dodaj do słownika", gone: "Etiuda niespodziewanie się zatrzymała.",
         hung: "Etiuda nie odpowiada.", restart: "Uruchom ponownie", close: "Zamknij Etiudę", wait: "Czekaj",
-        relayElsewhere: "Zespół {TEAM} korzysta z usługi, której ta Etiuda nie obsługuje, więc stanowisko nie otrzymuje już jego aktualizacji. Należy poprosić lidera zespołu o nowe zaproszenie.",
+        relayElsewhere: "{TEAM} korzysta z usługi, której ta Etiuda nie obsługuje, więc stanowisko nie otrzymuje już aktualizacji zespołu. Należy poprosić lidera zespołu o nowe zaproszenie.",
         teamOfLead: "Zespół osoby {LEAD}", teamUnnamed: "Zespół",
         trayOpen: "Otwórz Etiudę",
         trayReplies: "Szybkie odpowiedzi",
