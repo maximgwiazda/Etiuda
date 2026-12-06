@@ -11364,7 +11364,10 @@ function signinDoorKept(team, mirror, id) {
   if (!doc) return false;
   try { writeJoin(doc, file); }
   catch (e) { console.error("etiuda: the request at the team's door could not be written - " + e.message); return false; }
-  signinDoorLeaves(team).forEach(t => forgetLead(t));
+  /* Leaving a team can throw (setting its relay aside, a rename); the others are still left and the request stands. */
+  for (const t of signinDoorLeaves(team)) {
+    try { forgetLead(t); } catch (e) { console.error("etiuda: a team this desk was taken off could not be left - " + e.message); }
+  }
   return true;
 }
 /* The teams a join at the door of `team` leaves once its request is written, as an invitation's yes leaves the teams held (takeInvite):

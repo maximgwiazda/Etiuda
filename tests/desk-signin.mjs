@@ -53,7 +53,7 @@ const PLANTS = 372; /* 368 + dsrp7 to dsrp10 (replaced door/panel/button); befor
 /* The floor: every check below runs, or the file says it did not complete. */
 /* The trace and the declined consent (dt): their legs and plants, counted apart. */
 const TRACE_CHECKS = 6, TRACE_PLANTS = 6;
-const EXPECTED = 232 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control */
+const EXPECTED = 233 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control */
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -796,7 +796,8 @@ const DOOR_STANDS = ["teamJoin", "signinState", "branchIdentity", "signinCertOk"
   "writeJoin", "fs", "path", "Date", "console", "signinDoorAddressOk", "SIGNIN_DESK_PACKED", "signinRevokedHas", "signinCertEarly", "signinSeatRenew",
   "teamPins", "teamRoster", "newestEpoch", "deskBranch", "branchIdOf", "SEALED_TEAM_RE", "forgetLead"];
 /* `st`: {join, held, files (a Map of path to text), writes, persists, pins, roster, epochs, forgot}; the door's two wiring functions with
-   stand-ins, the request signed by this desk's key as writeJoin signs it; `forgot` the teams forgetLead was asked to leave. */
+   stand-ins, the request signed by this desk's key as writeJoin signs it; `forgot` the teams forgetLead left. `writeThrows` makes the
+   write fail, and `forgetThrows` (a Set) the teams whose leaving throws. */
 function loadDoor(s, st, swap) {
   let text = DOOR_DECLS.map(d => tryDeclText(d)).filter(Boolean).join("\n");
   if (swap) {
@@ -807,6 +808,7 @@ function loadDoor(s, st, swap) {
     signinCertOk: s.signinCertOk, signinDoorRequest: s.signinDoorRequest, persistDeskEnvelope: () => { st.persists++; },
     memberRequestDoc: JOIN_LIB.memberRequestDoc,
     writeJoin: (doc, at) => {
+      if (st.writeThrows) throw new Error("EACCES");
       doc.sig = { alg: "Ed25519", keyId: DESK_ID };
       doc.sig.value = crypto.sign(null, JOIN_LIB.joinSignedBytes(doc), signKey.privateKey).toString("hex");
       const t = JSON.stringify(doc, null, 1) + "\n";
@@ -818,7 +820,7 @@ function loadDoor(s, st, swap) {
     Date: { now: () => NOW }, console: { error() {} }, signinDoorAddressOk: st.addressOk || s.signinDoorAddressOk, signinRevokedHas: s.signinRevokedHas,
     signinCertEarly: s.signinCertEarly, SIGNIN_DESK_PACKED: st.packed === undefined ? true : st.packed, signinSeatRenew: st.renew,
     teamPins: st.pins || {}, teamRoster: st.roster || {}, newestEpoch: t => (st.epochs && st.epochs[t]) || 0, deskBranch: { sign: { pub: DESK_KEY } },
-    branchIdOf: () => DESK_ID, SEALED_TEAM_RE: /^t-[0-9a-f]{16}$/, forgetLead: t => { (st.forgot = st.forgot || []).push(t); if (st.pins) delete st.pins[t]; } };
+    branchIdOf: () => DESK_ID, SEALED_TEAM_RE: /^t-[0-9a-f]{16}$/, forgetLead: t => { if (st.forgetThrows && st.forgetThrows.has(t)) throw new Error("EBUSY"); (st.forgot = st.forgot || []).push(t); if (st.pins) delete st.pins[t]; } };
   return new Function(...DOOR_STANDS, text + "\nreturn { signinDoorInvite, signinDoorKept };")(...DOOR_STANDS.map(n => vals[n]));
 }
 const doorJoin = over => ({ team: TEAM, nonce: "4".repeat(64), commit: "1".repeat(64), asked: NOW, held: 0, name: "Desk",
@@ -1006,7 +1008,17 @@ CASES.doorKeptLeaves = (s, swap) => {
   const st = stand(), wrote = loadDoor(s, st, swap).signinDoorKept(TEAM, path.join("/relay", RT), DOOR_ID);
   const left = wrote === true && st.writes.length === 1 && st.forgot.join() === GONE_TEAM && !!st.pins[RELAY_GONE_TEAM] && !!st.pins[TEAM];
   const late = stand(heldOf({ ended: NOW })), none = loadDoor(s, late, swap).signinDoorKept(TEAM, path.join("/relay", RT), DOOR_ID);
-  return left && none === false && late.writes.length === 0 && late.forgot.length === 0;
+  const fail = Object.assign(stand(), { writeThrows: true }), failed = loadDoor(s, fail, swap).signinDoorKept(TEAM, path.join("/relay", RT), DOOR_ID);
+  return left && none === false && late.writes.length === 0 && late.forgot.length === 0 && failed === false && fail.forgot.length === 0 && !!fail.pins[GONE_TEAM];
+};
+/* One team's leaving that throws stops none of the others: each other team the roster took this desk off is still left, and the
+   request written stands. */
+const GONE_TEAM_2 = "t-" + "b2".repeat(8);
+CASES.doorLeavesEach = (s, swap) => {
+  const st = Object.assign(doorStand(doorJoin(), heldOf()), { pins: { [TEAM]: { keyId: DOOR_KEY_ID, public: DOOR_LEAD }, [GONE_TEAM]: GONE_LEAD, [GONE_TEAM_2]: GONE_LEAD },
+    epochs: { [GONE_TEAM]: 2, [GONE_TEAM_2]: 3 }, roster: { [GONE_TEAM]: { desks: [] }, [GONE_TEAM_2]: { desks: [] } }, forgot: [], forgetThrows: new Set([GONE_TEAM]) });
+  const wrote = loadDoor(s, st, swap).signinDoorKept(TEAM, path.join("/relay", RT), DOOR_ID);
+  return wrote === true && st.writes.length === 1 && st.forgot.join() === GONE_TEAM_2 && !st.pins[GONE_TEAM_2] && !!st.pins[TEAM];
 };
 /* The envelope keeps a join at the door, which names no invitation: its relay part with door true, the lead's box and the relay's
    id once named, and no token, seal or wrap; without the box, or carrying a token, it is no join kept. */
@@ -6003,7 +6015,8 @@ const LEGS = [
   ["ds17b", "doorsKept", "the doors are kept with the certificate and in the file, dropped with it, kept through a refusal, and a door out of shape in the file is no list"],
   ["ds17c", "doorJoin", "signed in with no team the doors are offered by host and lead print; a press makes the door's join, the lead and the box from the door and no invitation, the lead pinned; a door not offered changes nothing"],
   ["ds17m", "doorForgets", "a press at a door pins the door's lead and changes no other team's pin, a team the relay alone refused or one its roster took the desk off, so Cancel puts every pin back as it was; where machine policy holds another team the press is refused and nothing changes"],
-  ["ds17n", "doorKeptLeaves", "once the request at the door is written the desk leaves each other team whose roster took it off, as an invitation's yes leaves the teams held, and keeps the pin of a team the relay alone refused; nothing is left where no request is written"],
+  ["ds17n", "doorKeptLeaves", "once the request at the door is written the desk leaves each other team whose roster took it off, as an invitation's yes leaves the teams held, and keeps the pin of a team the relay alone refused; nothing is left where no request is written, the write failing included"],
+  ["ds17o", "doorLeavesEach", "a team whose leaving throws after the request at the door is written stops none of the others: each is still left and the request stands"],
   ["ds17d", "doorEnvelope", "the envelope keeps a join at the door, its box and the relay's id, and not one without the box or carrying a token; an invitation's join is kept as before"],
   ["ds17e", "doorPage", "the door's panel and Account draw each door by host and print with one Ask to join under the copywriter's heading and line, Polish too, no placeholder left, and a press asks the shell by the door's place"],
   ["ds17f", "doorRefusedSaid", "a press the shell refused at the door is said where it was pressed, the panel and Account's team row, in the copywriter's sentence, Polish too; a press taken says nothing, and the next act clears it"],
