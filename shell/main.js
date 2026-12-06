@@ -868,16 +868,24 @@ function folderLeadPublics() {
   }
   return all;
 }
+/* folderLeadPublics as the pinned keys, key id and public: where this folder's team is known, a key of its lead's public counts only
+   under that team's pin's key id, so one key leading two teams under two key ids signs for each only under its own. */
+function folderLeadKeys() {
+  const bound = folderLeadPublics();
+  if (bound === null) return null;
+  const doc = bound.length ? folderTeamDoc() : null, pin = doc ? pinTrusted(doc.id) : null;
+  return pinnedLeadKeys().filter(k => bound.indexOf(String(k.public)) >= 0 && !(pin && k.public === pin.public && k.keyId !== pin.keyId));
+}
 /* The public a catalog may be chosen under without the agent asking. With no lead pinned, any key the ring verifies.
    Where this folder's team is known, only the key pinned for that team, team file or none: a key pinned for another
    team verifies nothing here. With no team known and no whole team file, any pinned lead's key, since the ring is the share's to write. */
 function catalogLeadOk(data) {
-  const bound = folderLeadPublics();
+  const bound = folderLeadKeys();
   if (bound === null) return catalogSigValid(data);
   const sig = data && data.sig;
   if (!bound.length || !data || !sig || sig.alg !== "Ed25519" || !/^[0-9a-fA-F]{128}$/.test(String(sig.value || ""))) return ""; /* plant:lead-hex-case */
-  for (const k of pinnedLeadKeys()) {
-    if (bound.indexOf(String(k.public)) >= 0 && catalogSigValid(data, k.public, k.keyId)) return String(k.public);
+  for (const k of bound) {
+    if (catalogSigValid(data, k.public, k.keyId)) return String(k.public);
   }
   return "";
 }
@@ -3776,16 +3784,16 @@ function chainListed(doc, catalogs) {
    its chain's first hop, from one (grew.sha). Unknown is not listed. */
 function teamListedDoc(doc, use) {
   if (!chainListed(doc, use.catalogs)) return false;
-  const pub = String(use.seal && use.seal.lead && use.seal.lead.public || "");
+  const pub = String(use.seal && use.seal.lead && use.seal.lead.public || ""), kid = String(use.seal && use.seal.lead && use.seal.lead.keyId || "");
   if (use.catalogs.indexOf(String(doc.id)) >= 0) {
     let own = true;
-    own = catalogSigValid(doc, pub) === true; /* plant:s5-listed-lead */
+    own = catalogSigValid(doc, pub, kid) === true; /* plant:s5-listed-lead */
     return own;
   }
   const ids = lineageOf(doc);
   const hop = ids.length === 2 ? String(doc.grew && doc.grew.sha || "") : ids.length > 2 ? firstHopSha(ids[ids.length - 2], ids[ids.length - 1]) : "";
   let first = true;
-  first = leadSignedPin(hop, pub); /* plant:s5-first-hop */
+  first = leadSignedPin(hop, pub, kid); /* plant:s5-first-hop */
   return first;
 }
 /* The grew.sha of the copy `id` that grew from `root`: as seen this run, else read from the catalog folder's root or from this
@@ -3816,9 +3824,9 @@ function hopShaOnDisk(id, root) {
 /* True where `pin` is the signed hash of an edition `leadPublic` signed, found among what this desk was handed or holds in its
    catalog folder, envelopes it can open included. Kept once found; anything not found is false. */
 const leadPinsSeen = new Set();
-function leadSignedPin(pin, leadPublic) {
+function leadSignedPin(pin, leadPublic, leadKeyId) {
   if (!PIN_RE.test(pin) || !/^[0-9a-f]{64}$/.test(leadPublic)) return false;
-  const key = pin + "|" + leadPublic;
+  const key = pin + "|" + leadPublic + "|" + String(leadKeyId || "");
   if (leadPinsSeen.has(key)) return true;
   const texts = [loadedText];
   for (const m of [handedUse, handedAsked]) { const got = m.get(pin); if (got && typeof got.text === "string") texts.push(got.text); }
@@ -3829,7 +3837,7 @@ function leadSignedPin(pin, leadPublic) {
     const d = t ? catalogDocIn(t) : null;
     let sha = "";
     try { sha = d ? signedSha(d) : ""; } catch { sha = ""; }
-    if (sha === pin && catalogSigValid(d, leadPublic) === true) { leadPinsSeen.add(key); return true; }
+    if (sha === pin && catalogSigValid(d, leadPublic, leadKeyId) === true) { leadPinsSeen.add(key); return true; }
   }
   return false;
 }
