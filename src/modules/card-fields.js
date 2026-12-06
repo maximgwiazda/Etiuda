@@ -65,9 +65,12 @@ function paxAddressOf(m,L){
   const v=(k && m && m[k]!=null) ? String(m[k]) : "";
   return (k && PAX_ADDRESS_FORMS[L].indexOf(v)>-1) ? v : "";
 }
-/* What the editor's switch shows: a derived override only where the card's text uses {PAX}. */
+/* What the editor's switch shows: a derived override only where the card's text uses {PAX} or {NAME_VOCATIVE}. */
 function cardUsesPax(m){
-  return !!m && cardFieldKeys("body").concat(cardFieldKeys("note")).some(k=>String(m[k]==null?"":m[k]).indexOf("{PAX}")>-1);
+  return !!m && cardFieldKeys("body").concat(cardFieldKeys("note")).some(k=>{
+    const s=String(m[k]==null?"":m[k]);
+    return s.indexOf("{PAX}")>-1 || s.indexOf("{NAME_VOCATIVE}")>-1;
+  });
 }
 function paxOwnShown(m){
   if(m && m.paxOwn!=null) return !!(+m.paxOwn);

@@ -201,6 +201,38 @@ const eq = (got, want) => got === want ? true
     () => eq(P.plVocative("Adam"), "Adamie"));
   check("polish.js", "an invariant name is left as typed",
     () => eq(P.plVocative("Jerzy"), "Jerzy"));
+  check("polish.js", "genitive declines regular female, male, -ia, -a, and fleeting-e names",
+    () => eq(["Anna", "Piotr", "Maria", "Kuba", "Paweł"].map(P.plGenitive).join("|"),
+      "Anny|Piotra|Marii|Kuby|Pawła"));
+  check("polish.js", "genitive softens -ek, handles -ka/-la/-ja and soft -ś, and declines -y/-i/-o list entries",
+    () => eq(["Grzesiek", "Monika", "Kamila", "Maja", "Patrycja", "Jaś", "Jerzy", "Antoni", "Marceli", "Bruno", "Iwo"].map(P.plGenitive).join("|"),
+      "Grześka|Moniki|Kamili|Mai|Patrycji|Jasia|Jerzego|Antoniego|Marcelego|Brunona|Iwona"));
+  check("polish.js", "genitive leaves unsafe endings and exempt placeholders untouched",
+    () => eq(["Joe", "Alejandro", "Noemi", "Emily", "Ingrid", "Guest", "Klient", "Yoko", "Luca", "Mary", "Wendy", "Sandy", "Cindy", "Kerry"].map(P.plGenitive).join("|"),
+      "Joe|Alejandro|Noemi|Emily|Ingrid|Guest|Klient|Yoko|Luca|Mary|Wendy|Sandy|Cindy|Kerry"));
+  check("polish.js", "genitive declines masculine -ry/-cy/-dy/-ni, -x, -ea and consonant+ko names",
+    () => eq(["Walery", "Makary", "Max", "Felix", "Alex", "Lew", "Andrea", "Bolko", "Zbyszko"].map(P.plGenitive).join("|"),
+      "Walerego|Makarego|Maxa|Felixa|Alexa|Lwa|Andrei|Bolka|Zbyszka"));
+  check("polish.js", "genitive leaves foreign names in -ary/-ery/-acy/-oni and Inés, Nel as typed, and softens -ia/-ya after a consonant",
+    () => eq(["Zachary", "Rosemary", "Ellery", "Gracy", "Leoni", "Inés", "Nel", "Kostia", "Kostya", "Coco"].map(P.plGenitive).join("|"),
+      "Zachary|Rosemary|Ellery|Gracy|Leoni|Inés|Nel|Kosti|Kosti|Coco"));
+  check("polish.js", "genitive declines men's names in -co like -ko",
+    () => eq(["Marco", "Paco", "Franco", "Rocco"].map(P.plGenitive).join("|"), "Marca|Paca|Franca|Rocca"));
+  check("polish.js", "genitive -ya after a vowel is written -yi",
+    () => eq(["Maya", "Freya", "Soraya"].map(P.plGenitive).join("|"), "Mayi|Freyi|Sorayi"));
+  check("polish.js", "genitive -ia: the listed exceptions (Kostia, Mitia, Petia, Kostya, Anastasia)",
+    () => eq(["Kostia", "Mitia", "Petia", "Kostya", "Anastasia", "Katia", "Katya", "Mitya", "Petya"].map(P.plGenitive).join("|"),
+      "Kosti|Miti|Peti|Kosti|Anastasii|Kati|Kati|Miti|Peti"));
+  check("polish.js", "genitive -ia: -sia, -zia, -dzia take -i",
+    () => eq(["Kasia", "Marysia", "Zuzia", "Madzia"].map(P.plGenitive).join("|"), "Kasi|Marysi|Zuzi|Madzi"));
+  check("polish.js", "genitive -ia: -nia takes -i in a two-syllable name and -ii in a longer one",
+    () => eq(["Ania", "Hania", "Sonia", "Sonya", "Kinia", "Ksenia", "Stefania", "Melania", "Antonia", "Eugenia"].map(P.plGenitive).join("|"),
+      "Ani|Hani|Soni|Soni|Kini|Kseni|Stefanii|Melanii|Antonii|Eugenii"));
+  check("polish.js", "genitive -ia: -cia takes -i after a consonant and -ii after a vowel",
+    () => eq(["Ewcia", "Lucia", "Alicia", "Patricia", "Felicia"].map(P.plGenitive).join("|"), "Ewci|Lucii|Alicii|Patricii|Felicii"));
+  check("polish.js", "genitive -ia: -tia and every other consonant take -ii",
+    () => eq(["Tia", "Natia", "Letitia", "Maria", "Julia", "Olivia", "Nadia", "Lidia", "Mia", "Pia"].map(P.plGenitive).join("|"),
+      "Tii|Natii|Letitii|Marii|Julii|Olivii|Nadii|Lidii|Mii|Pii"));
 }
 
 /* ------------------------------------------------------------------ greeting.js
@@ -278,6 +310,9 @@ const eq = (got, want) => got === want ? true
     () => eq(F.paxVocOn({ firstOnly: 1 }), true));
   check("card-fields.js", "paxVoc set to 0 overrides firstOnly, the case with no other spelling",
     () => eq(F.paxVocOn({ firstOnly: 1, paxVoc: 0 }), false));
+  check("card-fields.js", "cardUsesPax recognises {NAME_VOCATIVE} beside {PAX} and leaves {NAME_GENITIVE} alone",
+    () => eq([F.cardUsesPax({ en: "Hi {PAX}" }), F.cardUsesPax({ pl: "Cześć {NAME_VOCATIVE}" }), F.cardUsesPax({ pl: "Od {NAME_GENITIVE}" })].join(","),
+      "true,true,false"));
   check("card-fields.js", "the boolean flag list excludes paxVoc, keeps the rest of the boxed flags and adds the unboxed ones",
     () => eq(F.CARD_BOOL_FLAGS.indexOf("paxVoc") === -1
       && F.CARD_BOOL_FLAGS.length === F.CARD_FLAGS.length - 1 + F.CARD_UNBOXED_FLAGS.length
@@ -871,6 +906,11 @@ const CARD_B = {
     });
   check("shortcuts.js", "the default table is not empty",
     () => eq(Object.keys(S.SC_DEFS || {}).length > 0, true));
+  check("shortcuts.js", "focusPax shortcut label reads in words, with no token name",
+    () => {
+      const def = (S.SC_DEFS || []).find(d => d.id === "focusPax");
+      return eq(!!def && def.label === "Go to the customer's name" && !/NAME_|PAX/.test(def.label), true);
+    });
 }
 
 /* ------------------------------------------------------------------ ui-lang.js */
@@ -1210,6 +1250,8 @@ const CARD_B = {
     });
   check("intent-text.js", "the other tokens are stripped so they cannot block a match",
     () => eq(/\{PAX\}|\{INTENT\}/.test(T.expandSearchPlaceholders("{PAX} {INTENT} x")), false));
+  check("intent-text.js", "the new name tokens are stripped for search alongside {PAX}",
+    () => eq(/\{NAME_VOCATIVE\}|\{NAME_GENITIVE\}/.test(T.expandSearchPlaceholders("{NAME_VOCATIVE} {NAME_GENITIVE} x")), false));
   check("intent-text.js", "escFilled escapes before it fences, so markup cannot ride in",
     () => eq(T.escFilled("<b>x</b>"), "&lt;b&gt;x&lt;/b&gt;"));
   check("intent-text.js", "the fence markers become spans rather than being shown",
@@ -3564,10 +3606,11 @@ const CARD_B = {
       LN.toggleLanes(true);
       const warnHtml = lanesBox.innerHTML;
       LN.toggleLanes(false);
+      const nameChip = /<span class="fillmiss">customer(?:'|&#39;)s name<\/span>/;
       check("lanes.js", "1008w1 the lanes render unresolved tokens as fillmiss chips in the reply now and in the next replies",
-        () => eq([/<span class="fillmiss">PAX<\/span>/.test(warnHtml), /<span class="fillmiss">INTENT<\/span>/.test(warnHtml),
-          warnHtml.split('<div class="card ln-now"')[1].indexOf('<span class="fillmiss">PAX</span>') > -1,
-          warnHtml.split('<div class="ln-next"')[1].indexOf('<span class="fillmiss">PAX</span>') > -1].join(","),
+        () => eq([nameChip.test(warnHtml), /<span class="fillmiss">INTENT<\/span>/.test(warnHtml),
+          nameChip.test(warnHtml.split('<div class="card ln-now"')[1]),
+          nameChip.test(warnHtml.split('<div class="ln-next"')[1])].join(","),
           "true,true,true,true"));
 
       /* 1008w2: with nothing marked, Enter in the lanes copies nothing and marks row 0 */
@@ -3946,6 +3989,9 @@ const CARD_B = {
         const re = /<\/?div\b/g; re.lastIndex = h.lastIndexOf("<div", at("meOwnRow")); let d = 0, m, end = -1;
         while ((m = re.exec(h))) { d += m[0] === "<div" ? 1 : -1; if (!d) { end = h.indexOf(">", m.index) + 1; break; } }
         return eq([ids.every((v, i) => v > -1 && (!i || v > ids[i - 1])), h.startsWith('<div class="mf-own-body"', end)].join(","), "true,true"); });
+    check("card-editor.js", "editor name switches read in words, with no token name painted",
+      () => { const h = R().on.drawn;
+        return eq(h.indexOf("NAME_VOCATIVE") < 0 && h.indexOf("Own form of the customer") > -1, true); });
   } finally {
     AS.setCards(hadCards);
     if (hadDoc === undefined) delete globalThis.document; else globalThis.document = hadDoc;
@@ -3963,9 +4009,9 @@ const CARD_B = {
   const fillSrc = fs.readFileSync(join(MODDIR, "intent-text.js"), "utf8");
   const body = fillSrc.slice(fillSrc.indexOf("function fill("), fillSrc.indexOf("function escFilled("));
   const zLine = (fillSrc.match(/const Z_TOKEN=.*$/m) || [""])[0];
-  const bare = [...new Set([...(body + zLine).matchAll(/\\\{([A-Z]+)\\\}/g)].map(m => m[1]))].sort().join(",");
-  const inline = (fillSrc.match(/const VAR_INLINE_BUILTIN=\/\^\(([A-Z|]+)\)\$\//) || ["", ""])[1].split("|");
-  const args = [...new Set(inline.concat([...body.matchAll(/\\\{([A-Z]+):/g)].map(m => m[1])))].sort().join(",");
+  const bare = [...new Set([...(body + zLine).matchAll(/\\\{([A-Z_]+)\\\}/g)].map(m => m[1]))].sort().join(",");
+  const inline = (fillSrc.match(/const VAR_INLINE_BUILTIN=\/\^\(([A-Z_|]+)\)\$\//) || ["", ""])[1].split("|");
+  const args = [...new Set(inline.concat([...body.matchAll(/\\\{([A-Z_]+):/g)].map(m => m[1])))].sort().join(",");
   check("card-margin.js", "1007mg1 the margin knows exactly the fields fill() writes, bare and with words of their own",
     () => eq([MG.MARGIN_BARE.slice().sort().join(","), MG.MARGIN_ARGS.slice().sort().join(",")].join("|"),
       [bare, args].join("|")));
@@ -3981,6 +4027,14 @@ const CARD_B = {
   check("card-margin.js", "1007mg3 a field the catalog fills is a chip, a catalog's own included, and nothing else is",
     () => eq([...MG.marginHtml("{GREET}, {PAX} {PAXX} {CITY} {city}", known).matchAll(/class="me-chip"[^>]*>(.*?)<\/span><\/span>/g)]
       .map(m => plain(m[1])).join("|"), "{GREET}|{PAX}|{CITY}"));
+  check("card-margin.js", "margin recognises {NAME_VOCATIVE} and {NAME_GENITIVE} as chips and suggests them",
+    () => {
+      const m1 = [...MG.marginHtml("{NAME_VOCATIVE} {NAME_GENITIVE}", known).matchAll(/class="me-chip"[^>]*>(.*?)<\/span><\/span>/g)]
+        .map(m => plain(m[1])).join("|");
+      const s1 = MG.marginFindings({ text: "{NAME_VOCATIV} {NAME_GENITIV}", base: "", others: [], known })
+        .map(f => f.raw + ">" + f.sug).join(" ");
+      return eq(m1 + " / " + s1, "{NAME_VOCATIVE}|{NAME_GENITIVE} / {NAME_VOCATIV}>{NAME_VOCATIVE} {NAME_GENITIV}>{NAME_GENITIVE}");
+    });
 
   const fieldsOf = fs2 => fs2.map(f => f.kind === "field" ? f.raw + ">" + (f.sug || "-") : "lang:" + f.l).join(" ");
   const one = (text, base, more) => MG.marginFindings(Object.assign({ text, base, others: [], known }, more || {}));

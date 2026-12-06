@@ -154,7 +154,11 @@ function pureFns() {
     "function zForm(",
     "const PL_VOC_PAIRS",
     "const PL_VOC_EXEMPT",
+    "function softEkStem(",
     "function plVocative(",
+    "const PL_GEN_PAIRS",
+    "function genitiveIa(",
+    "function plGenitive(",
     "function agentParts(",
     "function formatPaxName(",
     "function catalogFileStem(",
@@ -184,10 +188,12 @@ function pureFns() {
     const FOLD_RE=new RegExp("["+Object.keys(FOLD).join("")+"]","g");
     const PL_VOC={};
     PL_VOC_PAIRS.split(/\\s+/).forEach(p=>{ const i=p.indexOf(":"); if(i>0) PL_VOC[p.slice(0,i).toLowerCase()]=p.slice(i+1); });
+    const PL_GEN={};
+    PL_GEN_PAIRS.split(/\\s+/).forEach(p=>{ const i=p.indexOf(":"); if(i>0) PL_GEN[p.slice(0,i).toLowerCase()]=p.slice(i+1); });
     let navigator={userAgent:""};
     const browserFrom=ua=>{ navigator={userAgent:ua}; return mtBrowser(); };
     return {browserFrom,
-            foldDiacritics,wordMatchesTerm,splitWords,sharedPrefixLen,zForm,plVocative,
+            foldDiacritics,wordMatchesTerm,splitWords,sharedPrefixLen,zForm,plVocative,plGenitive,PL_VOC,PL_GEN,
             agentParts,formatPaxName,catalogFileStem,catalogNameOfFile,catalogCardId,normWhoList,esc,
             splitPartsRaw,catalogMacroCount,reverseBlockIndex,colPlan,joinTopics};
   `;
@@ -448,6 +454,47 @@ function runUnitTests() {
   eq("a title or a placeholder in the name box is left as typed, and a name is still declined",
      EXEMPT.concat(["mrs", "GUEST", "GOŚĆ", "Anna", "Mrozek", "Sirena"]).map(w => F.plVocative(w)),
      EXEMPT.concat(["mrs", "GUEST", "GOŚĆ", "Anno", "Mrozku", "Sireno"]));
+
+  // Genitive - list coverage against vocative, regular rules, and leave-alone cases
+  eq("genitive list covers every name in the vocative list",
+     Object.keys(F.PL_VOC).every(k => Object.prototype.hasOwnProperty.call(F.PL_GEN, k))
+       && Object.keys(F.PL_GEN).length >= Object.keys(F.PL_VOC).length,
+     true);
+  [
+    ["Anna", "Anny"], ["Piotr", "Piotra"], ["Maria", "Marii"], ["Kuba", "Kuby"], ["Paweł", "Pawła"],
+    ["Ania", "Ani"], ["Ola", "Oli"], ["Aleksander", "Aleksandra"], ["Kacper", "Kacpra"],
+    ["Sylwester", "Sylwestra"], ["Mieszko", "Mieszka"], ["Wawrzyniec", "Wawrzyńca"],
+    ["Jerzy", "Jerzego"], ["Antoni", "Antoniego"], ["Ignacy", "Ignacego"], ["Cezary", "Cezarego"],
+    ["Ksawery", "Ksawerego"], ["Bruno", "Brunona"], ["Iwo", "Iwona"], ["Maurycy", "Maurycego"],
+    ["Wincenty", "Wincentego"], ["Marceli", "Marcelego"], ["Walenty", "Walentego"],
+    ["Gaweł", "Gawła"], ["Hugo", "Hugona"], ["Melania", "Melanii"], ["Ksenia", "Kseni"],
+    ["Henio", "Henia"], ["Ingrid", "Ingrid"], ["Karen", "Karen"], ["Miriam", "Miriam"],
+    ["Kasia", "Kasi"], ["Zuzia", "Zuzi"], ["Madzia", "Madzi"], ["Julia", "Julii"],
+    ["Patrycja", "Patrycji"], ["Maja", "Mai"], ["Monika", "Moniki"], ["Olga", "Olgi"],
+    ["Kamila", "Kamili"], ["Marzena", "Marzeny"], ["Emma", "Emmy"],
+    ["Marek", "Marka"], ["Grzesiek", "Grześka"], ["Maciek", "Maćka"],
+    ["Tytus", "Tytusa"], ["Jan", "Jana"], ["Albert", "Alberta"], ["Orest", "Oresta"],
+    ["Dawid", "Dawida"], ["Michał", "Michała"], ["Maciej", "Macieja"], ["Eryk", "Eryka"],
+    ["John", "Johna"], ["Brian", "Briana"], ["Dennis", "Dennisa"],
+    ["Brzeczyszczykiewicz", "Brzeczyszczykiewicza"], ["Jaś", "Jasia"],
+    ["Alejandro", "Alejandro"], ["Joe", "Joe"], ["Noemi", "Noemi"], ["Emily", "Emily"],
+    ["Walery", "Walerego"], ["Bazyli", "Bazylego"], ["Hilary", "Hilarego"], ["Makary", "Makarego"], ["Zachary", "Zachary"],
+    ["Rosemary", "Rosemary"], ["Ellery", "Ellery"], ["Gracy", "Gracy"], ["Leoni", "Leoni"],
+    ["Kostia", "Kosti"], ["Kostya", "Kosti"], ["Sonia", "Soni"], ["Olivia", "Olivii"], ["Tia", "Tii"], ["Mia", "Mii"], ["Pia", "Pii"],
+    ["Maya", "Mayi"], ["Freya", "Freyi"], ["Soraya", "Sorayi"], ["Mitia", "Miti"], ["Katia", "Kati"], ["Katya", "Kati"], ["Mitya", "Miti"], ["Petya", "Peti"], ["Petia", "Peti"], ["Anastasia", "Anastasii"], ["Kasia", "Kasi"], ["Madzia", "Madzi"], ["Kinia", "Kini"],
+    ["Stefania", "Stefanii"], ["Ewcia", "Ewci"], ["Lucia", "Lucii"], ["Alicia", "Alicii"], ["Patricia", "Patricii"],
+    ["Natia", "Natii"], ["Letitia", "Letitii"], ["Nadia", "Nadii"], ["Lidia", "Lidii"], ["Sonya", "Soni"], ["Inés", "Inés"], ["Nel", "Nel"],
+    ["Marco", "Marca"], ["Paco", "Paca"], ["Franco", "Franca"], ["Rocco", "Rocca"], ["Coco", "Coco"],
+    ["Stacy", "Stacy"], ["Tracy", "Tracy"], ["Avery", "Avery"],
+    ["Max", "Maxa"], ["Felix", "Felixa"], ["Alex", "Alexa"], ["Lew", "Lwa"], ["Andrea", "Andrei"],
+    ["Bolko", "Bolka"], ["Zbyszko", "Zbyszka"], ["Marko", "Marka"], ["Luca", "Luca"],
+    ["Yoko", "Yoko"], ["Keiko", "Keiko"], ["Mariko", "Mariko"], ["Kuba", "Kuby"], ["Hanka", "Hanki"],
+    ["Mary", "Mary"], ["Wendy", "Wendy"], ["Sandy", "Sandy"], ["Cindy", "Cindy"], ["Kerry", "Kerry"], ["Lucy", "Lucy"], ["Nancy", "Nancy"],
+    ["Henry", "Henry"], ["Toni", "Toni"], ["Bonifacy", "Bonifacego"], ["Ignacy", "Ignacego"]
+  ].forEach(([n, want]) => eq("plGenitive " + n, F.plGenitive(n), want));
+  eq("a title or a placeholder in the name box is left as typed by plGenitive too",
+     EXEMPT.concat(["mrs", "GUEST", "GOŚĆ", "Anna", "Mrozek", "Sirena"]).map(w => F.plGenitive(w)),
+     EXEMPT.concat(["mrs", "GUEST", "GOŚĆ", "Anny", "Mrozka", "Sireny"]));
 
   // Diacritic folding
   eq("fold bagaż", F.foldDiacritics("bagaż"), "bagaz");
@@ -7786,7 +7833,7 @@ function lintCatalog(c, at) {
   const VR = varRules();
   const varList = (c.variables && Array.isArray(c.variables.list)) ? c.variables.list : [];
   const catVar = name => varList.find(d => d && d.name === name) || null;
-  const INLINE = /^(GENDER|GREET|PAX|NAME|INTENT|TOPIC|AGENT|ROLE)$/;
+  const INLINE = /^(GENDER|GREET|PAX|NAME_VOCATIVE|NAME_GENITIVE|NAME|INTENT|TOPIC|AGENT|ROLE)$/;
   const rulesOf = name => { const d = catVar(name) || (INLINE.test(name) ? VR.varBuiltin(name) : null);
     return d && Array.isArray(d.rules) ? d.rules.length : 0; };
   const lacking = Object.create(null);
