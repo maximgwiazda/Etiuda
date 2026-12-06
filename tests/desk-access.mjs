@@ -30,7 +30,7 @@ import { shellText, fileOf } from "./shell-code.cjs";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const MAIN = shellText(ROOT);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const CHECKS = 8, PLANTS = 12;
+const CHECKS = 9, PLANTS = 14;
 const EXPECTED = CHECKS + (PLANTS_OFF ? 0 : PLANTS);
 
 let asserted = 0, failed = 0;
@@ -60,12 +60,12 @@ try {
     fnOf("function signinTokens("), fnOf("function signinTraceSaid("), fnOf("function signinTrace("), fnOf("async function signinRenew("),
     lineOf("const SIGNIN_DESK_LINE ="), lineOf("function signinTokenHash("), fnOf("function signinDeskBytes("),
     lineOf("const SIGNIN_DESK_MANAGED_LINE ="), fnOf("function signinDeskManagedBytes("), fnOf("function signinDeskManagedBody("),
-    fnOf("function signinDeskBody("), lineOf("let SIGNIN_SERVICE ="), fnOf("async function signinSeat("), fnOf("async function signinSeatAccess("),
+    fnOf("function signinDeskBody("), fnOf("function signinMark("), lineOf("let SIGNIN_SERVICE ="), fnOf("async function signinSeat("), fnOf("async function signinSeatAccess("),
     lineOf("const SIGNIN_LOST ="), fnOf("async function signinRenewHeld("), fnOf("async function signinRenewHeldAccess("),
   ].join("\n");
 } catch (e) { sliced = e.message; }
-const NAMES = ["signinServiceScope", "signinAccessFor", "signinAuthorize", "signinRefreshForm", "signinTokens", "signinRenew", "signinDeskBody",
-  "signinSeat", "signinSeatAccess", "signinKnown", "signinRenewHeld"];
+  const NAMES = ["signinServiceScope", "signinAccessFor", "signinAuthorize", "signinRefreshForm", "signinTokens", "signinRenew", "signinDeskBody",
+  "signinDeskManagedBytes", "signinSeat", "signinSeatAccess", "signinKnown", "signinRenewHeld"];
 /* The service's answer read as the shell's signinAnswer reads it, for what these cases need: a seat, or a refusal by its reason. */
 const answerOf = res => { const j = JSON.parse(String(res.body)); return j.ok ? { ok: true, code: "ABCD2345EFGH6789", cert: null } : { ok: false, reason: j.reason }; };
 function shellOf(swap) {
@@ -101,8 +101,8 @@ function tableOn(s, service) {
   s.setTable(Object.freeze(out));
 }
 const MS = { id: "microsoft", clientId: MS_ID, clientSecret: "" }, G = { id: "google", clientId: G_ID, clientSecret: "" };
-const today = { desk: (provider, idToken, desk, t, seed) => Buffer.from("etiuda-licence-signin-desk\n" + [provider, sha(idToken), desk, t].concat(seed ? ["seed:" + seed] : []).join("\n"), "utf8"),
-  managed: (provider, idToken, access, desk, t, seed) => Buffer.from("etiuda-licence-signin-desk-managed\n" + [provider, sha(idToken), sha(access), desk, t].concat(seed ? ["seed:" + seed] : []).join("\n"), "utf8") };
+const today = { desk: (provider, idToken, desk, t, seed, mark) => Buffer.from("etiuda-licence-signin-desk\n" + [provider, sha(idToken), desk, t].concat(seed ? ["seed:" + seed] : [], mark ? ["mark " + mark] : []).join("\n"), "utf8"),
+  managed: (provider, idToken, access, desk, t, seed, mark) => Buffer.from("etiuda-licence-signin-desk-managed\n" + [provider, sha(idToken), sha(access), desk, t].concat(seed ? ["seed:" + seed] : [], mark ? ["mark " + mark] : []).join("\n"), "utf8") };
 const scopeOf = url => new URL(url).searchParams.get("scope");
 const formOf = buf => new URLSearchParams(Buffer.from(buf).toString("utf8"));
 
@@ -208,6 +208,42 @@ CASES.renewal = async s => {
     && met.said === "renewed" && met.held.access === true && met.held.refresh === keep("r3") && b.st.forms.length === 2
     && String(b.st.forms[1].get("scope")).indexOf(SCOPE) >= 0 && b.st.asked[1].accessToken === ACCESS;
 };
+/* da9: managed sign-in and managed renewal send mark = HMAC-SHA256(sub, machineId) when seam returns id, and omit it when null. */
+CASES.mark = async s => {
+  tableOn(s, SERVICE_ID);
+  const standId = "stand-in-managed-id";
+  const want = crypto.createHmac("sha256", Buffer.from(SUB, "utf8")).update(Buffer.from(standId, "utf8")).digest("hex");
+  const got = { ok: true, idToken: jwt(idClaims({ nonce: "n" })), refreshToken: "r1", sub: SUB, seed: SEED };
+  const a1 = stand(s); a1.io.machineId = () => standId;
+  await s.signinSeatAccess(a1.io, MS, DESK, got, SEED, () => NOW);
+  const a0 = stand(s); a0.io.machineId = () => null;
+  await s.signinSeatAccess(a0.io, MS, DESK, got, SEED, () => NOW);
+  const keep = t => "sealed:" + t, kept = t => String(t).replace(/^sealed:/, "");
+  const rAsked = [];
+  const rIo = idFn => ({ sign, packed: true, trace: null, managed: true, keep, kept, machineId: idFn,
+    tokenAsk: async () => ({ status: 200, bytes: Buffer.from(JSON.stringify({ id_token: jwt(idClaims()), refresh_token: "r2", access_token: ACCESS })) }),
+    serviceAsk: async (url, body) => { rAsked.push(body); return { status: 200, body: JSON.stringify({ ok: true }) }; } });
+  const held = { provider: "microsoft", refresh: keep("r1"), sub: keep(SUB), seed: SEED, code: "", cert: null };
+  await s.signinRenewHeld(rIo(() => standId), MS, DESK, held, () => NOW);
+  await s.signinRenewHeld(rIo(() => null), MS, DESK, held, () => NOW);
+  /* Service request-vector.json parity (managed marked), read from the one shared fixture. */
+  const V = JSON.parse(fs.readFileSync(path.join(ROOT, "tests", "signin-mark-vectors.json"), "utf8"));
+  const vecPub = crypto.createPublicKey({ key: Buffer.concat([Buffer.from("302a300506032b6570032100", "hex"), Buffer.from(V.desk, "hex")]), format: "der", type: "spki" });
+  const vecBytes = s.signinDeskManagedBytes({ provider: V.provider, tokenHash: V.tokenHash,
+    accessHash: V.accessHash, desk: V.desk, t: V.t, seed: V.seed, mark: V.mark });
+  const vecOk = Buffer.from(V.managedMarked.bytes, "utf8").equals(vecBytes) && crypto.verify(null, vecBytes, vecPub, Buffer.from(V.managedMarked.sig, "hex"));
+  return a1.st.asked[0] && a1.st.asked[0].mark === want
+    && verifies(today.managed("microsoft", a1.st.asked[0].idToken, ACCESS, DESK, NOW, SEED, want), a1.st.asked[0].sig)
+    && !verifies(today.managed("microsoft", a1.st.asked[0].idToken, ACCESS, DESK, NOW, SEED), a1.st.asked[0].sig)
+    && a0.st.asked[0] && !("mark" in a0.st.asked[0])
+    && verifies(today.managed("microsoft", a0.st.asked[0].idToken, ACCESS, DESK, NOW, SEED), a0.st.asked[0].sig)
+    && rAsked[0] && rAsked[0].mark === want
+    && verifies(today.managed("microsoft", rAsked[0].idToken, ACCESS, DESK, NOW, "", want), rAsked[0].sig)
+    && !verifies(today.managed("microsoft", rAsked[0].idToken, ACCESS, DESK, NOW), rAsked[0].sig)
+    && rAsked[1] && !("mark" in rAsked[1])
+    && verifies(today.managed("microsoft", rAsked[1].idToken, ACCESS, DESK, NOW), rAsked[1].sig)
+    && vecOk;
+};
 
 /* ---- the run ------------------------------------------------------------------------------------------------------------- */
 let S = null;
@@ -222,6 +258,7 @@ for (const [id, name, what] of [
   ["da5", "kept", "the access token is kept only where asked and within 4096 characters, and never into the sign-in's state"],
   ["da6", "refused", "AADSTS50105 at the redemption is the not-assigned refusal; any other, the sign-in not finished; nothing sent, nothing opened"],
   ["da8", "renewal", "a remembered path renews ordinary first and is forgotten on an ordinary answer; \"access-token\" redeems once and keeps the rotated refresh token"],
+  ["da9", "mark", "managed first sign-in and renewal carry mark = HMAC-SHA256(sub, machineId) when seam returns id, and omit it when null"],
 ]) check(!!S && await run(name, S), id + " " + what);
 check(fnOf("async function signinRenewHeld(").indexOf("if (access) return signinRenewHeldAccess(io, p, deskKey, held, now, access);") >= 0
   && MAIN.indexOf("    let got = await signinRun(io, p, me.key, Date.now, access || undefined);") >= 0
@@ -238,22 +275,26 @@ if (!PLANTS_OFF && S) {
   await plant("dap2", ["return managed === true || (!!held && held.access === true) ? signinServiceScope(p) : \"\"; /* plant:access-path */", "return signinServiceScope(p);"], "personal");
   await plant("dap3", ["  const r = await signinRenew(io, p, deskKey, got.refreshToken, got.seed || seed || \"0\".repeat(64), got.sub, now, scope); /* plant:access-silent */",
     "  io.openPage(\"https://login.microsoftonline.com/common/oauth2/v2.0/authorize?prompt=consent\"); const r = await signinRenew(io, p, deskKey, got.refreshToken, got.seed || seed || \"0\".repeat(64), got.sub, now, scope);"], "silent");
-  await plant("dap4", ["[o.provider, o.tokenHash, o.accessHash, o.desk, o.t].concat(o.seed ? [\"seed:\" + o.seed] : []).map(String).join(\"\\n\"), \"utf8\"); /* plant:access-signed */",
-    "[o.provider, o.tokenHash, o.desk, o.t].concat(o.seed ? [\"seed:\" + o.seed] : []).map(String).join(\"\\n\"), \"utf8\");"], "managed");
+  await plant("dap4", ["[o.provider, o.tokenHash, o.accessHash, o.desk, o.t].concat(o.seed ? [\"seed:\" + o.seed] : [], o.mark ? [\"mark \" + o.mark] : []).map(String).join(\"\\n\"), \"utf8\"); /* plant:access-signed */",
+    "[o.provider, o.tokenHash, o.desk, o.t].concat(o.seed ? [\"seed:\" + o.seed] : [], o.mark ? [\"mark \" + o.mark] : []).map(String).join(\"\\n\"), \"utf8\");"], "managed");
   await plant("dap5", ["  if (access) out.accessToken = typeof json.access_token === \"string\" && json.access_token.length <= SIGNIN_ACCESS_MAX ? json.access_token : \"\"; /* plant:access-kept */",
     "  if (access) out.accessToken = typeof json.access_token === \"string\" ? json.access_token : \"\";"], "kept");
   await plant("dap6", ["  if (!got.ok && access && /\\bAADSTS50105\\b/.test(signinTraceSaid(res, hide).error_description || \"\")) return { ok: false, reason: \"signin-notassigned\" }; /* plant:access-50105 */",
     ""], "refused");
-  await plant("dap7", ["  if (accessToken !== undefined) return signinDeskManagedBody(provider, idToken, desk, seed, t, sign, accessToken); /* plant:access-body */", ""], "managed");
+  await plant("dap7", ["  if (accessToken !== undefined) return signinDeskManagedBody(provider, idToken, desk, seed, t, sign, accessToken, mark); /* plant:access-body */", ""], "managed");
   await plant("dap8", ["  if (access) out.accessToken = typeof json.access_token === \"string\" && json.access_token.length <= SIGNIN_ACCESS_MAX ? json.access_token : \"\"; /* plant:access-kept */",
     "  out.accessToken = typeof json.access_token === \"string\" && json.access_token.length <= SIGNIN_ACCESS_MAX ? json.access_token : \"\";"], "ordinary");
   await plant("dap9", ["  if (m && m.access) { fresh.access = true; fresh.refresh = io.keep(m.got.refreshToken) || fresh.refresh; } /* plant:access-rotated */",
     "  if (m && m.access) { fresh.access = true; }"], "renewal");
   await plant("dap10", ["  else if (!m && ans.reason !== \"unreached\" && fresh.access) delete fresh.access; /* plant:access-clear */", ""], "renewal");
-  await plant("dap11", ["const sig = String(sign(signinDeskManagedBytes({ provider: provider, tokenHash: signinTokenHash(idToken), accessHash: signinTokenHash(accessToken), desk: desk, t: t, seed: seed || \"\" })) || \"\"); /* plant:access-seed */",
-    "const sig = String(sign(signinDeskManagedBytes({ provider: provider, tokenHash: signinTokenHash(idToken), accessHash: signinTokenHash(accessToken), desk: desk, t: t })) || \"\");"], "managed");
-  await plant("dap12", ["[o.provider, o.tokenHash, o.accessHash, o.desk, o.t].concat(o.seed ? [\"seed:\" + o.seed] : []).map(String).join(\"\\n\"), \"utf8\"); /* plant:access-signed */",
+  await plant("dap11", ["const sig = String(sign(signinDeskManagedBytes({ provider: provider, tokenHash: signinTokenHash(idToken), accessHash: signinTokenHash(accessToken), desk: desk, t: t, seed: seed || \"\", mark: mark || \"\" })) || \"\"); /* plant:access-seed */",
+    "const sig = String(sign(signinDeskManagedBytes({ provider: provider, tokenHash: signinTokenHash(idToken), accessHash: signinTokenHash(accessToken), desk: desk, t: t, mark: mark || \"\" })) || \"\");"], "managed");
+  await plant("dap12", ["[o.provider, o.tokenHash, o.accessHash, o.desk, o.t].concat(o.seed ? [\"seed:\" + o.seed] : [], o.mark ? [\"mark \" + o.mark] : []).map(String).join(\"\\n\"), \"utf8\"); /* plant:access-signed */",
     "[o.provider, o.tokenHash, o.accessHash, o.desk, o.t].map(String).join(\"\\n\"), \"utf8\");"], "managed");
+  await plant("dap13", ["[o.provider, o.tokenHash, o.accessHash, o.desk, o.t].concat(o.seed ? [\"seed:\" + o.seed] : [], o.mark ? [\"mark \" + o.mark] : []).map(String).join(\"\\n\"), \"utf8\"); /* plant:access-signed */",
+    "[o.provider, o.tokenHash, o.accessHash, o.desk, o.t].concat(o.seed ? [\"seed:\" + o.seed] : []).map(String).join(\"\\n\"), \"utf8\");"], "mark");
+  await plant("dap14", ["const sig = String(sign(signinDeskManagedBytes({ provider: provider, tokenHash: signinTokenHash(idToken), accessHash: signinTokenHash(accessToken), desk: desk, t: t, seed: seed || \"\", mark: mark || \"\" })) || \"\"); /* plant:access-seed */",
+    "const sig = String(sign(signinDeskManagedBytes({ provider: provider, tokenHash: signinTokenHash(idToken), accessHash: signinTokenHash(accessToken), desk: desk, t: t, seed: seed || \"\" })) || \"\");"], "mark");
 }
 
 const done = asserted === EXPECTED;

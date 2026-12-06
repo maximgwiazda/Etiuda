@@ -50,11 +50,11 @@ const SETTINGS = fs.readFileSync(path.join(ROOT, "src", "modules", "settings.js"
 const PRELOAD = fs.readFileSync(path.join(ROOT, "shell", "preload.js"), "utf8");
 const PAGE = (() => { try { return fs.readFileSync(path.join(ROOT, "src", "modules", "signin.js"), "utf8"); } catch { return ""; } })();
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const PLANTS = 376; /* 372 + dscfp1 to dscfp4; 368 + dsrp7 to dsrp10 (replaced door/panel/button); before that 362 + dsrp1 to dsrp6 */
+const PLANTS = 379; /* 372 + dsp3m1..dsp3m3 (machine mark HMAC and signed mark line) + dscfp1 to dscfp4; 368 + dsrp7 to dsrp10 (replaced door/panel/button); before that 362 + dsrp1 to dsrp6 */
 /* The floor: every check below runs, or the file says it did not complete. */
 /* The trace and the declined consent (dt): their legs and plants, counted apart. */
 const TRACE_CHECKS = 6, TRACE_PLANTS = 6;
-const EXPECTED = 234 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control; +1: dscf1, the confirmed join */
+const EXPECTED = 237 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control; +2: ds3h, ds3m; +1: ds3n (explicit machineId on every io); +1: dscf1, the confirmed join */
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -106,7 +106,7 @@ NAMES.push("signinAccessFor", "signinClaims", "signinPinOk");
 NAMES.push("signinJoinOf", "signinJoinSettle");
 NAMES.push("signinWorks", "signinViewOf", "signinClockObserve", "signinClockRead", "signinClockText", "signinClockBytes", "signinVerified");
 NAMES.push("signinBuyOf", "signinBuyKept");
-NAMES.push("signinClockStart", "signinWorksOf", "signinSaidOf", "signinHoldingOf", "signinTrialsOf", "signinWordsOf", "SIGNIN_LEAD_MAX");
+NAMES.push("signinClockStart", "signinWorksOf", "signinSaidOf", "signinHoldingOf", "signinTrialsOf", "signinWordsOf", "SIGNIN_LEAD_MAX", "signinMachineId");
 /* The section, evaluated: `swap` is [from, to], put in place of the one line that holds `from`, for a plant; `invSwap` the same in the
    invitation's slice as well. */
 function load(swap, where, invSwap, needs) {
@@ -123,9 +123,12 @@ function load(swap, where, invSwap, needs) {
   }
   /* A name the slice lacks comes back undefined, so a case reaching for it fails alone rather than the whole file. */
   /* Every answer the section reads from the licence service passes the observer (ds23d), planted or not. */
-  const body = (needs || NEEDS) + "\n" + sec + "\n" + inv + "\nif (typeof signinAnswer === \"function\") { const signinAnswerRead = signinAnswer;"
+  const body = (needs || NEEDS) + "\n" + sec + "\n" + inv + "\nlet machineIdFallbacks = 0;"
+    + "\nif (typeof signinMachineId === \"function\") { const signinMachineIdReal = signinMachineId; signinMachineId = function () { machineIdFallbacks++; return signinMachineIdReal.apply(this, arguments); }; }"
+    + "\nif (typeof signinAnswer === \"function\") { const signinAnswerRead = signinAnswer;"
     + " signinAnswer = function (res, deskKey, packed) { const r = signinAnswerRead(res, deskKey, packed); answerSeen(res, r); return r; }; }"
     + "\nreturn {" + NAMES.map(n => n + ": typeof " + n + " === \"undefined\" ? undefined : " + n).join(", ")
+    + ", machineIdFallbacks: () => machineIdFallbacks"
     + ", live: () => ({ providers: SIGNIN_PROVIDERS, signin: SIGNIN_SERVICE, signout: SIGNOUT_SERVICE, on: typeof signinLabOn === \"undefined\" ? undefined : signinLabOn,"
     + " packed: signinPacked }), setPacked: v => { signinPacked = v; } };";
   /* inviteRead's own readers stand in: a folder is taken as written and no place is kept; a relay's address is the desk's own rule. */
@@ -233,8 +236,8 @@ const strayAnswer = (obj, status) => Object.assign(answer(obj, status), { stray:
 const serviceNonce = (key, seed) => crypto.createHash("sha256").update("etiuda-licence-signin-nonce\n" + key + "\n" + seed).digest("hex");
 /* A first sign-in's seed is the bytes' last line, "seed:" and its hex, where the body carries one (the service's requests.mjs seedLine,
    since review 2's finding 12); a renewal, which sends no seed, signs the lines before it alone. */
-const serviceBytes = (provider, idToken, desk, t, seed) => Buffer.from("etiuda-licence-signin-desk\n" + [provider,
-  crypto.createHash("sha256").update(idToken).digest("hex"), desk, t].concat(seed ? ["seed:" + seed] : []).join("\n"), "utf8");
+const serviceBytes = (provider, idToken, desk, t, seed, mark) => Buffer.from("etiuda-licence-signin-desk\n" + [provider,
+  crypto.createHash("sha256").update(idToken).digest("hex"), desk, t].concat(seed ? ["seed:" + seed] : [], mark ? ["mark " + mark] : []).join("\n"), "utf8");
 const signWith = k => bytes => crypto.sign(null, bytes, k.privateKey).toString("hex");
 /* The service's bytes for the desk's sign-out, written here from the interface: its line `etiuda-licence-signout-desk`, then the
    desk's public half and t, one a line. */
@@ -345,6 +348,85 @@ CASES.flow = async s => {
   const c = got.ok ? JSON.parse(Buffer.from(got.idToken.split(".")[1], "base64").toString()) : {};
   return got.ok === true && c.nonce === serviceNonce(DESK_KEY, got.seed) && !!asked && asked.url === "https://oauth2.googleapis.com/token"
     && asked.form.get("grant_type") === "authorization_code" && asked.form.get("client_secret") === null && got.refreshToken === "rt-1";
+};
+/* The machine id seam: Windows queries HKLM\SOFTWARE\Microsoft\Cryptography /v MachineGuid through REG_TOOL and regOpts (read only);
+   Linux reads /etc/machine-id; any failure or empty value is null; signinIo hands the seam to signin/desk. */
+CASES.machineId = s => {
+  if (typeof s.signinMachineId !== "function") return false;
+  let keyDecl = "", fnDecl = "", ioDecl = "";
+  try { keyDecl = decl(MAIN, "const SIGNIN_MACHINE_KEY ="); fnDecl = decl(MAIN, "function signinMachineId("); ioDecl = decl(MAIN, "function signinIo("); }
+  catch { return false; }
+  const REG_TOOL = "C:\\Windows\\System32\\reg.exe", calls = [];
+  const regOpts = (fn, opts) => { calls.push({ guarded: fn, opts }); return opts; };
+  const runAs = (platform, execFn, readFn) => new Function("process", "REG_TOOL", "regOpts", "execFileSync", "fs",
+    keyDecl + "\n" + fnDecl + "\nreturn signinMachineId();")({ platform }, REG_TOOL, regOpts, execFn, { readFileSync: readFn });
+  const winGuid = "11111111-2222-3333-4444-555555555555";
+  const winExec = (tool, args) => {
+    calls.push({ tool, args });
+    return "\r\nHKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Cryptography\r\n    MachineGuid    REG_SZ    " + winGuid + "  \r\n\r\n";
+  };
+  const winOk = runAs("win32", winExec, () => { throw new Error("no linux read"); }) === winGuid
+    && calls.length === 2 && calls[0].guarded === winExec && calls[1].tool === REG_TOOL
+    && calls[1].args.join("\0") === "query\0HKLM\\SOFTWARE\\Microsoft\\Cryptography\0/v\0MachineGuid";
+  const winEmpty = runAs("win32", () => "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Cryptography\r\n    MachineGuid    REG_SZ    \r\n", () => "") === null;
+  const winFail = runAs("win32", () => { throw new Error("missing"); }, () => "") === null;
+  const linuxOk = runAs("linux", () => { throw new Error("no reg on linux"); }, p => (p === "/etc/machine-id" ? "fedcba9876543210fedcba9876543210\n" : "")) === "fedcba9876543210fedcba9876543210";
+  const linuxEmpty = runAs("linux", () => "", () => "   \n") === null;
+  const linuxFail = runAs("linux", () => "", () => { throw new Error("ENOENT"); }) === null;
+  const otherNull = runAs("darwin", () => winGuid, () => "fedcba9876543210fedcba9876543210") === null;
+  const noItemNum = !/\bitem\s+\d+\b/i.test(SECTION);
+  return winOk && winEmpty && winFail && linuxOk && linuxEmpty && linuxFail && otherNull && noItemNum && /machineId:\s*\(\)\s*=>\s*signinMachineId\(\)/.test(ioDecl);
+};
+/* The machine mark on signin/desk: HMAC-SHA256(key = sub, message = machineId) as 64 lower-case hex on first sign-in, renewal,
+   managed and consent calls alike; absent when the seam returns null or empty. */
+CASES.deskMark = async s => {
+  const standId = "stand-in-machine-id-01", sub = "s-1", token = jwt(msClaims("n")), seed = "2".repeat(64);
+  const want = crypto.createHmac("sha256", Buffer.from(sub, "utf8")).update(Buffer.from(standId, "utf8")).digest("hex");
+  const seen = [];
+  const ioFor = idFn => ({
+    sign: signWith(signKey), packed: true, machineId: idFn,
+    serviceAsk: async (url, body) => { seen.push(body); return answer({ ok: true, certificate: cert(), code: CODE, doors: [] }); },
+  });
+  await s.signinSeat(ioFor(() => standId), "microsoft", DESK_KEY, token, seed, () => NOW, undefined, sub);
+  await s.signinSeat(ioFor(() => null), "microsoft", DESK_KEY, token, seed, () => NOW, undefined, sub);
+  await s.signinSeat(ioFor(() => ""), "microsoft", DESK_KEY, token, seed, () => NOW, undefined, sub);
+  const plain = jwt(msClaims(undefined));
+  const rMarked = renewIo(answer({ id_token: plain, refresh_token: "rt-2" }), answer({ ok: true, certificate: cert(), code: CODE, doors: [] }));
+  rMarked.machineId = () => standId;
+  await s.signinRenewHeld(rMarked, MS, DESK_KEY, heldOf(), () => NOW);
+  const rNull = renewIo(answer({ id_token: plain, refresh_token: "rt-2" }), answer({ ok: true, certificate: cert(), code: CODE, doors: [] }));
+  rNull.machineId = () => null;
+  await s.signinRenewHeld(rNull, MS, DESK_KEY, heldOf(), () => NOW);
+  const firstMarked = seen[0] || {}, firstNull = seen[1] || {}, firstEmpty = seen[2] || {};
+  const renewMarked = rMarked.posted[0] ? rMarked.posted[0].body : {}, renewNull = rNull.posted[0] ? rNull.posted[0].body : {};
+  const badMarks = [want.toUpperCase(), want.slice(0, 63), want + "0", "z".repeat(64), 123, null]
+    .every(bad => s.signinDeskBody("microsoft", token, DESK_KEY, seed, NOW, signWith(signKey), undefined, false, bad) === null);
+  const wiredFirst = /signinSeat\(io,\s*p\.id,\s*me\.key,\s*got\.idToken,\s*got\.seed,\s*Date\.now,\s*got\.accessToken,\s*got\.sub\)/.test(WIRING);
+  const consentFn = decl(MAIN, "async function storeConsentSignin(");
+  const wiredConsent = /signinSeat\(io,\s*p\.id,\s*me\.key,\s*got\.idToken,\s*got\.seed,\s*Date\.now,\s*undefined,\s*got\.sub\)/.test(consentFn);
+  /* Service request-vector.json parity (plain marked & unmarked), read from the one shared fixture. */
+  const V = JSON.parse(fs.readFileSync(path.join(ROOT, "tests", "signin-mark-vectors.json"), "utf8"));
+  /* No leg holds a whole 64-hex value of the vector file as a literal (a copy split across lines is not caught). */
+  const vecHex = Array.from(new Set(fs.readFileSync(path.join(ROOT, "tests", "signin-mark-vectors.json"), "utf8").match(/[0-9a-f]{64}/g) || []));
+  const noVectorLiteral = vecHex.length > 0 && ["desk-signin.mjs", "desk-access.mjs", "desk-pooled.mjs"].every(
+    f => { const t = fs.readFileSync(path.join(ROOT, "tests", f), "utf8"); return vecHex.every(h => t.indexOf(h) < 0); });
+  const vecPub = crypto.createPublicKey({ key: Buffer.concat([Buffer.from("302a300506032b6570032100", "hex"), Buffer.from(V.desk, "hex")]), format: "der", type: "spki" });
+  const vecBytes = s.signinDeskBytes({ provider: V.provider, tokenHash: crypto.createHash("sha256").update(V.token).digest("hex"), desk: V.desk, t: V.t, seed: V.seed, mark: V.mark });
+  const vecPlainBytes = s.signinDeskBytes({ provider: V.provider, tokenHash: crypto.createHash("sha256").update(V.token).digest("hex"), desk: V.desk, t: V.t, seed: V.seed });
+  const vecOk = typeof V.comment === "string" && V.comment.indexOf("Studio") >= 0 && noVectorLiteral
+    && Buffer.from(V.plainMarked.bytes, "utf8").equals(vecBytes)
+    && crypto.verify(null, vecBytes, vecPub, Buffer.from(V.plainMarked.sig, "hex"))
+    && Buffer.from(V.plainUnmarked.bytes, "utf8").equals(vecPlainBytes);
+  const sigFirstOk = crypto.verify(null, serviceBytes("microsoft", token, DESK_KEY, firstMarked.t, seed, want), signKey.publicKey, Buffer.from(firstMarked.sig, "hex"))
+    && !crypto.verify(null, serviceBytes("microsoft", token, DESK_KEY, firstMarked.t, seed), signKey.publicKey, Buffer.from(firstMarked.sig, "hex"))
+    && crypto.verify(null, serviceBytes("microsoft", token, DESK_KEY, firstNull.t, seed), signKey.publicKey, Buffer.from(firstNull.sig, "hex"));
+  const sigRenewOk = crypto.verify(null, serviceBytes("microsoft", plain, DESK_KEY, renewMarked.t, "", want), signKey.publicKey, Buffer.from(renewMarked.sig, "hex"))
+    && !crypto.verify(null, serviceBytes("microsoft", plain, DESK_KEY, renewMarked.t), signKey.publicKey, Buffer.from(renewMarked.sig, "hex"))
+    && crypto.verify(null, serviceBytes("microsoft", plain, DESK_KEY, renewNull.t), signKey.publicKey, Buffer.from(renewNull.sig, "hex"));
+  return firstMarked.mark === want && /^[0-9a-f]{64}$/.test(firstMarked.mark)
+    && !("mark" in firstNull) && !("mark" in firstEmpty)
+    && renewMarked.mark === want && !("mark" in renewNull)
+    && badMarks && wiredFirst && wiredConsent && vecOk && sigFirstOk && sigRenewOk;
 };
 /* The request's body has the interface's names and no others, its signature verifies over the service's own bytes with this desk's
    key alone, and a first sign-in sends the seed where a renewal sends none. */
@@ -560,7 +642,7 @@ CASES.scopes = s => {
 const SEED = "6".repeat(64);
 /* The keyring stood in as a visible wrapper, the provider's door as `reply`, the service's as `serve`. */
 const renewIo = (reply, serve) => {
-  const io = { asked: [], posted: [], keep: t => t ? "sealed:" + t : "", kept: x => String(x || "").replace(/^sealed:/, ""), sign: signWith(signKey),
+  const io = { asked: [], posted: [], keep: t => t ? "sealed:" + t : "", kept: x => String(x || "").replace(/^sealed:/, ""), sign: signWith(signKey), machineId: () => null,
     tokenAsk: async (url, form) => { io.asked.push({ url, form: new URLSearchParams(form.toString()) }); if (reply instanceof Error) throw reply; return reply; },
     serviceAsk: async (url, body) => { io.posted.push({ url, body }); if (serve instanceof Error) throw serve; return serve; } };
   return io;
@@ -652,7 +734,7 @@ function wireStand(s, reply, serve) {
   Object.assign(st, {
     harnessLaunch: () => false, PLACED_ASIDE: false, signinLabHeld: () => false,
     signinState: () => st.store, signinOffered: () => { st.offeredAsked++; return [MS]; }, branchIdentity: () => ({ id: DESK_ID, key: DESK_KEY }),
-    signinIo: () => ({ keep: t => t ? "sealed:" + t : "", kept: x => String(x || "").replace(/^sealed:/, ""), sign: signWith(signKey),
+    signinIo: () => ({ keep: t => t ? "sealed:" + t : "", kept: x => String(x || "").replace(/^sealed:/, ""), sign: signWith(signKey), machineId: () => null,
       tokenAsk: async () => { st.asked++; return reply ? reply() : answer({}); }, serviceAsk: async () => { st.posted++; return serve ? serve() : answer({}); } }),
     net: { fetch: () => { throw new Error("no network in a leg"); } },
     signinRenewHeld: s.signinRenewHeld, signinSave: () => { st.saves++; }, tellSignin: () => { st.tells++; },
@@ -1159,7 +1241,7 @@ CASES.doorAddress = async (s, swap) => {
   const served = url => strayAnswer({ ok: true, code: CODE, certificate: cert(), doors: [doorOf({ url })] });
   const kept = async (t, url, packed) => t.signinAnswer(served(url), DESK_KEY, packed).doors.length === 1;
   const seated = async (t, url, packed) => {
-    const r = await t.signinSeat({ serviceAsk: async () => served(url), sign: signWith(signKey), packed }, "google", DESK_KEY, jwt(gClaims("n")), "3".repeat(64), () => NOW);
+    const r = await t.signinSeat({ serviceAsk: async () => served(url), sign: signWith(signKey), packed, machineId: () => null }, "google", DESK_KEY, jwt(gClaims("n")), "3".repeat(64), () => NOW);
     return r.ok === true && r.doors.length === 1;
   };
   const filed = async (t, url, packed) => { const h = t.signinFileRead(t.signinFileText({ held: heldOf({ doors: [doorOf({ url })] }) }), packed).held; return !!h && h.doors.length === 1; };
@@ -1577,7 +1659,7 @@ CASES.secretNever = async s => {
       openPage: async url => { const q = new URL(url).searchParams; io.loopQ = "state=" + encodeURIComponent(q.get("state")) + "&code=abc"; io.nonce = q.get("nonce"); return true; },
       tokenAsk: async (url, form) => { urls.push(url); forms.push(form.toString()); return answer({ id_token: jwt(Object.assign(gClaims(io.nonce), { sub: "s-1" })), refresh_token: "rt-1" }); },
       serviceAsk: async (url, body) => { posted.push(JSON.stringify(body)); return answer({ ok: true, certificate: cert(), code: CODE, doors: [] }); },
-      sign: signWith(signKey), keep: t => t ? "sealed:" + t : "", kept: x => String(x || "").replace(/^sealed:/, ""), page: () => "",
+      sign: signWith(signKey), machineId: () => null, keep: t => t ? "sealed:" + t : "", kept: x => String(x || "").replace(/^sealed:/, ""), page: () => "",
     };
     first = await s.signinRun(io, G_SECRET, DESK_KEY, () => NOW);
     const seat = first.ok ? await s.signinSeat(io, "google", DESK_KEY, first.idToken, first.seed, () => NOW) : null;
@@ -2162,7 +2244,7 @@ CASES.labPath = async () => {
     let followed = 0, following = null, loop = null;
     const io = { listen: (pageFor, takes) => s.signinListen(http, pageFor, 10000, takes).then(l => (loop = l)),
       openPage: async url => { following = fetch(url, { redirect: "follow" }).then(r => r.status); return true; },
-      tokenAsk: (u, f) => s.signinRequest(fetch, u, f), serviceAsk: (u, b) => s.signinServiceAsk(fetch, u, b), sign: signWith(signKey), page: ok => ok ? "ok" : "no" };
+      tokenAsk: (u, f) => s.signinRequest(fetch, u, f), serviceAsk: (u, b) => s.signinServiceAsk(fetch, u, b), sign: signWith(signKey), machineId: () => null, page: ok => ok ? "ok" : "no" };
     const got = await s.signinRun(io, p, DESK_KEY, Date.now);
     const ans = got.ok ? await s.signinSeat(io, "lab", DESK_KEY, got.idToken, got.seed, Date.now) : { ok: false };
     if (loop) loop.land(s.signinLanding(got, ans));
@@ -2176,6 +2258,7 @@ CASES.labPath = async () => {
     try { await s.signinRequest(fetch, "http://127.0.0.1:" + (d.port + 1) + "/token", Buffer.from("a=1")); } catch { elsewhere++; }
     const code = d.forms[0] || new URLSearchParams(), again = d.forms[1] || new URLSearchParams();
     return got.ok && followed === 200 && got.sub === "lab-user" && ans.ok && !!ans.cert && ans.code === CODE && renewed.ok && out === true
+      && s.machineIdFallbacks() === 0
       && code.get("grant_type") === "authorization_code" && code.get("client_id") === LAB_CLIENT && code.get("code") === "lab-code"
       && !!code.get("code_verifier") && !code.has("client_secret") && again.get("grant_type") === "refresh_token" && again.get("refresh_token") === "lab-rt"
       && !again.has("scope") && d.forms.length === 2 && d.posts.map(x => x.path).join() === "/licence/v1/signin/desk,/licence/v1/signout/desk"
@@ -2586,7 +2669,7 @@ CASES.signoutAfterRenew = async (s, swap) => {
   const gate = new Promise(r => { release = r; }), order = [];
   const st = wireStand(s);
   st.store.held = heldOf();
-  st.signinIo = () => ({ keep: t => t ? "sealed:" + t : "", kept: x => String(x || "").replace(/^sealed:/, ""), sign: signWith(signKey),
+  st.signinIo = () => ({ keep: t => t ? "sealed:" + t : "", kept: x => String(x || "").replace(/^sealed:/, ""), sign: signWith(signKey), machineId: () => null,
     tokenAsk: async () => answer({ id_token: jwt(msClaims(undefined, Date.now())), refresh_token: "rt-2" }),
     serviceAsk: async url => {
       if (url === s.SIGNOUT_SERVICE) { order.push("out"); return answer({ ok: true }); }
@@ -3247,7 +3330,7 @@ const viewWith = (s, held) => new Function("signinOffered", "signinState", "sign
 /* Taken at a first sign-in and at the renewal, from a refusal as well, and kept in signin.json. */
 CASES.revokedTaken = async s => {
   const list = revokedList(1, [STRANGER_PUB]), later = revokedList(2, [STRANGER_PUB, "aa".repeat(32)]);
-  const io = { serviceAsk: async () => answer({ ok: true, certificate: cert(), code: CODE, doors: [], revoked: list }), sign: signWith(signKey), packed: true };
+  const io = { serviceAsk: async () => answer({ ok: true, certificate: cert(), code: CODE, doors: [], revoked: list }), sign: signWith(signKey), packed: true, machineId: () => null };
   const ans = await s.signinSeat(io, "microsoft", DESK_KEY, jwt(msClaims(undefined)), SEED, () => NOW);
   const first = s.signinSettle(heldOf({ cert: null, code: "" }), ans, NOW);
   const rio = renewIo(answer({ id_token: jwt(msClaims(undefined)), refresh_token: "rt-2" }),
@@ -3672,13 +3755,14 @@ CASES.landAddress = async () => {
     let loop = null, followed = null;
     const io = { listen: (pageFor, takes) => s.signinListen(http, pageFor, 10000, takes, 5000).then(l => (loop = l)),
       openPage: async url => { followed = fetch(url, { redirect: "follow" }).then(async r => ({ status: r.status, url: r.url, redirected: r.redirected, body: await r.text() })); return true; },
-      tokenAsk: (u, f) => s.signinRequest(fetch, u, f), serviceAsk: (u, b) => s.signinServiceAsk(fetch, u, b), sign: signWith(signKey), page: landPage(s) };
+      tokenAsk: (u, f) => s.signinRequest(fetch, u, f), serviceAsk: (u, b) => s.signinServiceAsk(fetch, u, b), sign: signWith(signKey), machineId: () => null, page: landPage(s) };
     const got = await s.signinRun(io, p, DESK_KEY, Date.now);
     const ans = got.ok ? await s.signinSeat(io, "lab", DESK_KEY, got.idToken, got.seed, Date.now) : { ok: false };
     loop.land(s.signinLanding(got, ans));
     const f = await followed;
     const u = new URL(f.url);
     return got.ok && ans.ok && f.status === 200 && f.redirected && u.hostname === "127.0.0.1" && u.search === "" && /^\/[0-9a-f]{16}$/.test(u.pathname)
+      && s.machineIdFallbacks() === 0
       && f.url.indexOf("lab-code") < 0 && f.url.indexOf("state") < 0 && landIs(f.body, "seat", "en") && f.body.indexOf("lab-code") < 0;
   } finally { await d.close(); }
 };
@@ -5969,6 +6053,8 @@ const LEGS = [
   ["dso", "storeOffer", "the store offered only by storeOffer true beside a seating answer, absent, null and every other value none; said afresh by each seating answer, kept where one does not reach"],
   ["dsb", "buyWords", "what the person pays and what is held, beside a seating answer: pays by deskOnly alone, the portal only where Stripe's own link, the first readable held entry; said afresh, kept where an answer does not reach, kept in signin.json and read typed; the page's view carries the portal as a yes or no"],
   ["ds3a", "deskBody", "signin/desk's body has the interface's names alone, signed by this desk's key over the service's bytes; the seed on a first sign-in only"],
+  ["ds3h", "machineId", "the machine id seam reads MachineGuid on Windows through REG_TOOL and regOpts (read only) and /etc/machine-id on Linux, returning null on failure or empty, and signinIo wires it"],
+  ["ds3m", "deskMark", "signin/desk sends mark = HMAC-SHA256(sub, machineId) on first sign-in and renewal, omits mark when the seam returns null or empty, and refuses malformed marks"],
   ["ds3b", "serviceDoor", "the service's door posts JSON to signin/desk alone, no redirect, nothing cached, no cookie, nothing over 8 KiB"],
   ["ds3c", "answers", "the service's answers read as the interface names them; a certificate for another desk or code is not taken"],
   ["ds3g", "managedRead", "a managed tenant: the service's word that it is managed, and why, read from a seat and a no-role refusal and kept; an ordinary answer clears it"],
@@ -6306,7 +6392,7 @@ CASES.traceRenew = async s => {
 /* The licence service's answer: its status and its own reason where it refuses, the ID token hidden; a failed connection's message. */
 CASES.traceService = async s => {
   const lines = [], idTok = jwt(gClaims("n")), seed = "3".repeat(64);
-  const io = serve => ({ serviceAsk: serve, sign: signWith(signKey), trace: line => { lines.push(line); } });
+  const io = serve => ({ serviceAsk: serve, sign: signWith(signKey), machineId: () => null, trace: line => { lines.push(line); } });
   /* Hand-written on purpose (stray): the service's stale with the ID token echoed, which the trace must hide. */
   const stale = await s.signinSeat(io(async () => Object.assign(answer({ ok: false, reason: "stale", echo: idTok }, 403), { stray: true })), "google", DESK_KEY, idTok, seed, () => NOW);
   const gone = await s.signinSeat(io(async () => { throw new Error("no answer in time"); }), "google", DESK_KEY, idTok, seed, () => NOW);
@@ -6542,6 +6628,8 @@ check(SERVED.size > 0 && ANSWERS_READ.length >= 20 && invented.length === 0,
   "ds23d every answer the legs hand the desk is one the service gives, by the record's shapes, or is read as not reached: " + ANSWERS_READ.length + " read, "
   + answersStray + " handed as stray on purpose"
   + (invented.length ? "; hand-written and read as meaning something: " + Array.from(new Set(invented)).join(" | ") : ""));
+check(!!S && S.machineIdFallbacks() === 0,
+  "ds3n every io in desk-signin passes machineId explicitly rather than falling back to signinMachineId (" + (S ? S.machineIdFallbacks() : "no slice") + " fallback(s))");
 
 /* ---- the plants --------------------------------------------------------------------------------------------------------- */
 if (!PLANTS_OFF) {
@@ -6576,15 +6664,21 @@ if (!PLANTS_OFF) {
   await plant("dspb5", ["    if (ans.buy) out.buy = ans.buy; /* plant:buy-settle */", ""], "buyWords");
   await plant("dspb6", ["if (b) out.held.buy = b; } /* plant:buy-file */", "} "], "buyWords");
   await plant("dspb7", ["if (signedIn && held && held.buy) view.buy = ", "if (false) view.buy = "], "buyWords");
-  await plant("dsp9", ["const sig = String(sign(signinDeskBytes({ provider: provider, tokenHash: signinTokenHash(idToken), desk: desk, t: t, seed: seed || \"\" })) || \"\"); /* plant:desk-signed */",
-    "const sig = String(sign(signinDeskBytes({ provider: provider, tokenHash: signinTokenHash(idToken), desk: desk, t: t + 1, seed: seed || \"\" })) || \"\");"], "deskBody");
+  await plant("dsp9", ["const sig = String(sign(signinDeskBytes({ provider: provider, tokenHash: signinTokenHash(idToken), desk: desk, t: t, seed: seed || \"\", mark: mark || \"\" })) || \"\"); /* plant:desk-signed */",
+    "const sig = String(sign(signinDeskBytes({ provider: provider, tokenHash: signinTokenHash(idToken), desk: desk, t: t + 1, seed: seed || \"\", mark: mark || \"\" })) || \"\");"], "deskBody");
   /* Review 2's finding 12, its residual: the seed signed as the bytes' last line. Planted out, the first sign-in's signature is over a
      renewal's bytes, which ds3a refuses. */
-  await plant("dsp9s", ["const sig = String(sign(signinDeskBytes({ provider: provider, tokenHash: signinTokenHash(idToken), desk: desk, t: t, seed: seed || \"\" })) || \"\"); /* plant:desk-signed */",
-    "const sig = String(sign(signinDeskBytes({ provider: provider, tokenHash: signinTokenHash(idToken), desk: desk, t: t })) || \"\");"], "deskBody");
+  await plant("dsp9s", ["const sig = String(sign(signinDeskBytes({ provider: provider, tokenHash: signinTokenHash(idToken), desk: desk, t: t, seed: seed || \"\", mark: mark || \"\" })) || \"\"); /* plant:desk-signed */",
+    "const sig = String(sign(signinDeskBytes({ provider: provider, tokenHash: signinTokenHash(idToken), desk: desk, t: t, mark: mark || \"\" })) || \"\");"], "deskBody");
   /* The seed line itself left out of the desk's byte form (plant:desk-seed-line), the same red from the bytes' side. */
-  await plant("dsp9t", ["  return Buffer.from(SIGNIN_DESK_LINE + \"\\n\" + [o.provider, o.tokenHash, o.desk, o.t].concat(o.seed ? [\"seed:\" + o.seed] : []).map(String).join(\"\\n\"), \"utf8\"); /* plant:desk-seed-line */",
+  await plant("dsp9t", ["  return Buffer.from(SIGNIN_DESK_LINE + \"\\n\" + [o.provider, o.tokenHash, o.desk, o.t].concat(o.seed ? [\"seed:\" + o.seed] : [], o.mark ? [\"mark \" + o.mark] : []).map(String).join(\"\\n\"), \"utf8\"); /* plant:desk-seed-line */",
     "  return Buffer.from(SIGNIN_DESK_LINE + \"\\n\" + [o.provider, o.tokenHash, o.desk, o.t].map(String).join(\"\\n\"), \"utf8\");"], "deskBody");
+  await plant("dsp3m1", ["  return crypto.createHmac(\"sha256\", Buffer.from(sub, \"utf8\")).update(Buffer.from(id, \"utf8\")).digest(\"hex\"); /* plant:desk-mark-hmac */",
+    "  return id;"], "deskMark");
+  await plant("dsp3m2", ["  return Buffer.from(SIGNIN_DESK_LINE + \"\\n\" + [o.provider, o.tokenHash, o.desk, o.t].concat(o.seed ? [\"seed:\" + o.seed] : [], o.mark ? [\"mark \" + o.mark] : []).map(String).join(\"\\n\"), \"utf8\"); /* plant:desk-seed-line */",
+    "  return Buffer.from(SIGNIN_DESK_LINE + \"\\n\" + [o.provider, o.tokenHash, o.desk, o.t].concat(o.seed ? [\"seed:\" + o.seed] : []).map(String).join(\"\\n\"), \"utf8\");"], "deskMark");
+  await plant("dsp3m3", ["const sig = String(sign(signinDeskBytes({ provider: provider, tokenHash: signinTokenHash(idToken), desk: desk, t: t, seed: seed || \"\", mark: mark || \"\" })) || \"\"); /* plant:desk-signed */",
+    "const sig = String(sign(signinDeskBytes({ provider: provider, tokenHash: signinTokenHash(idToken), desk: desk, t: t, seed: seed || \"\" })) || \"\");"], "deskMark");
   await plant("dsp10", ["if (seed) body.seed = String(seed); /* plant:seed-first */", "body.seed = String(seed);"], "deskBody");
   await plant("dsp11", ["if ([SIGNIN_SERVICE, SIGNOUT_SERVICE, storeServiceAt(\"store/grant\"), storeServiceAt(\"store/end\"), storeServiceAt(\"ask\")].indexOf(String(url)) < 0) throw new Error(\"the licence service's door takes signin/desk, signout/desk, store/grant, store/end and ask only\"); /* plant:service-host */", ""], "serviceDoor");
   await plant("dsp27", ["if ([SIGNIN_SERVICE, SIGNOUT_SERVICE, storeServiceAt(\"store/grant\"), storeServiceAt(\"store/end\"), storeServiceAt(\"ask\")].indexOf(String(url)) < 0) throw new Error(\"the licence service's door takes signin/desk, signout/desk, store/grant, store/end and ask only\"); /* plant:service-host */", ""], "signoutDoor");
@@ -6603,8 +6697,8 @@ if (!PLANTS_OFF) {
   await plant("dsp21", ["scope: \"openid profile email offline_access\", refreshScope: \"openid profile email offline_access\", /* plant:scope-ms-email */", "scope: \"openid profile offline_access\", refreshScope: \"openid profile email offline_access\","], "scopes");
   await plant("dsp301", ["scope: \"openid profile email offline_access\", refreshScope: \"openid profile email offline_access\", /* plant:scope-ms-email */", "scope: \"openid profile email offline_access\", refreshScope: \"openid profile offline_access\","], "scopes");
   await plant("dsp300", ["scope: \"openid email profile\", refreshScope: \"\" /* plant:scope-google-email */", "scope: \"openid\", refreshScope: \"\""], "scopes");
-  await plant("dsp22", ["const ans = await signinSeat(io, p.id, deskKey, got.idToken, \"\", now); /* plant:renew-seedless */",
-    "const ans = await signinSeat(io, p.id, deskKey, got.idToken, held.seed, now);"], "renewWrite");
+  await plant("dsp22", ["const ans = await signinSeat(io, p.id, deskKey, got.idToken, \"\", now, undefined, sub); /* plant:renew-seedless */",
+    "const ans = await signinSeat(io, p.id, deskKey, got.idToken, held.seed, now, undefined, sub);"], "renewWrite");
   await plant("dsp6g", ["if (!got.ok && got.reason === \"signin-refused\" && res.status >= 400 && res.status < 500 && res.status !== 429) got = { ok: false, reason: \"signin-expired\" }; /* plant:refresh-4xx-lost */", ""], "renewProviderLost");
   await plant("dsp5k1", ["  const said = { 403: [\"token\", \"signin\", \"no-role\", \"stale\", \"replaced\"], 409:", "  const said = { 403: [\"token\", \"signin\", \"no-role\", \"replaced\"], 409:"], "clockStale");
   await plant("dsp5k2", ["  if (!inv || said === \"unreached\" || said === \"stale\" || said === \"full\") return held; /* plant:join-stale-kept */", "  if (!inv || said === \"unreached\" || said === \"full\") return held;"], "clockStale");

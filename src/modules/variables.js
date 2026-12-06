@@ -3,7 +3,7 @@
    always holds. IMPORTS NOTHING: Studio's Variables page reads this same file for what a rule writes,
    so the program that sets a rule and the one that carries it out cannot disagree. */
 
-const VAR_NAME_RE=/^[A-Z][A-Z0-9]*$/;
+const VAR_NAME_RE=/^[A-Z][A-Z0-9_]*$/;
 /* What a condition can ask about, and how: the kind decides the comparisons and the shape of a value. */
 const VAR_FACTS={
   time:"time", weekday:"weekday", date:"date", daypart:"daypart",
@@ -28,7 +28,7 @@ const VAR_OPS={
 const VAR_DAYPARTS=["morning","afternoon","evening"];
 const VAR_GENDERS=["m","f","n"];
 /* The words a desk supplies inside a rule's text, written {@key}; the value is the facts' field. */
-const VAR_WORD_FACT={"first-voc":"firstVoc", first:"first", surname:"surnameOr", name:"name",
+const VAR_WORD_FACT={"first-voc":"firstVoc", "first-gen":"firstGen", first:"first", surname:"surnameOr", name:"name",
   intent:"intentWords", intents:"intentsWords", topic:"topic", agent:"agentDisplay", role:"role",
   init:"init", action:"action"};
 const VAR_WORD_RE=/\{@([a-z][a-z-]*)\}/g;
@@ -181,7 +181,7 @@ function varWordsOf(rule,L,primary){
 }
 function varFillWords(s,F){
   return varText(s).replace(VAR_WORD_RE,(raw,k)=>{
-    if(k==="first-voc" && nameGender(F&&F.first, F&&F.lang)==="n") return varText(F&&F.first);
+    if((k==="first-voc" || k==="first-gen") && nameGender(F&&F.first, F&&F.lang)==="n") return varText(F&&F.first);
     const f=Object.prototype.hasOwnProperty.call(VAR_WORD_FACT,k) ? VAR_WORD_FACT[k] : null;
     return f ? varText(F[f]) : raw;
   });
@@ -206,8 +206,8 @@ function varInlinePick(name,def,parts,F){
 /* ---- ETIUDA'S OWN, as rules. The desk fills a built-in by its own code until a catalog sets rules
    for it; these are what Studio shows as Etiuda's own and starts a change from, and the index an
    inline form reads. VAR_BUILTIN_EDITABLE are the ones a catalog may set rules for. */
-const VAR_BUILTIN_NAMES=["GREET","PAX","NAME","GENDER","DAYPART","INTENT","TOPIC","AGENT","INIT","ROLE","ACTION"];
-const VAR_BUILTIN_EDITABLE=["GREET","PAX","NAME","INTENT","TOPIC","AGENT","ROLE"];
+const VAR_BUILTIN_NAMES=["GREET","PAX","NAME_VOCATIVE","NAME_GENITIVE","NAME","GENDER","DAYPART","INTENT","TOPIC","AGENT","INIT","ROLE","ACTION"];
+const VAR_BUILTIN_EDITABLE=["GREET","PAX","NAME_VOCATIVE","NAME_GENITIVE","NAME","INTENT","TOPIC","AGENT","ROLE"];
 const VAR_INLINE_ONLY=["GENDER","DAYPART"];
 function varIs(fact,op,value){ return value===undefined ? {fact,op} : {fact,op,value}; }
 function varBuiltin(name,greet){
@@ -221,7 +221,9 @@ function varBuiltin(name,greet){
   switch(name){
     case "GREET": return {name, rules:parts(byPart)};
     case "DAYPART": return {name, rules:parts(()=>({}))};
-    case "PAX": return {name, rules:one({en:"{@first}", pl:"{@first-voc}"})};
+    case "PAX":
+    case "NAME_VOCATIVE": return {name, rules:one({en:"{@first}", pl:"{@first-voc}"})};
+    case "NAME_GENITIVE": return {name, rules:one({en:"{@first}", pl:"{@first-gen}"})};
     case "NAME": return {name, rules:one({en:"{@name}", pl:"{@name}"})};
     case "GENDER": return {name, rules:[
       {key:"male", when:[varIs("gender","is","m")], write:{}},
@@ -290,7 +292,7 @@ function varAddressOf(def){
 }
 
 /* ---- WHAT A CARD ASKS FOR. Every token in a text, bare or inline, in order of first use. */
-const VAR_TOKEN_RE=/\{([A-Z][A-Z0-9]*)(?::([^{}]*))?\}/g;
+const VAR_TOKEN_RE=/\{([A-Z][A-Z0-9_]*)(?::([^{}]*))?\}/g;
 function varTokensIn(text){
   const out=[], seen={};
   varText(text).replace(VAR_TOKEN_RE,(raw,name,arg)=>{

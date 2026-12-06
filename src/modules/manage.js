@@ -106,7 +106,7 @@ function mgDay(ms){
 
 function stripLeadingGreetingAndPax(s){
   let str = String(s || "").trim();
-  return str.replace(/^(?:\{(?:GREET|PAX)(?::[^{}]*)?\}[,\s.!?\-\u2013\u2014]*\s*)+/i, "");
+  return str.replace(/^(?:\{(?:GREET|PAX|NAME_VOCATIVE|NAME_GENITIVE)(?::[^{}]*)?\}[,\s.!?\-\u2013\u2014]*\s*)+/i, "");
 }
 
 function mgCardOpensWithText(m){
@@ -115,7 +115,7 @@ function mgCardOpensWithText(m){
   const raw = (ps && ps[0]) || "";
   if(!raw) return "";
   const stripped = stripLeadingGreetingAndPax(raw);
-  return stripped.replace(/\s+/g, " ").replace(/\{([A-Z][A-Z0-9]*)(?::([^{}]*))?\}/g, "$1").trim();
+  return stripped.replace(/\s+/g, " ").replace(/\{([A-Z][A-Z0-9_]*)(?::([^{}]*))?\}/g, "$1").trim();
 }
 
 function mgCardOpensWithHtml(m){
@@ -1304,7 +1304,7 @@ function roleUsesCards(){
    desk draws a {PAX} it has no name for, so the page shows the ROLE and nothing the agent set elsewhere. */
 function fillCardReply(m, markedName){
   const raw = cardText(m, "body", cardLang(m));
-  return esc(raw).replace(/\{([A-Z]+)(?::[^{}]*)?\}/g, (all, k) => k === "ROLE"
+  return esc(raw).replace(/\{([A-Z_]+)(?::[^{}]*)?\}/g, (all, k) => k === "ROLE"
     ? '<span class="fillx">' + esc(markedName) + '</span>'
     : '<span class="fillmiss">' + esc(t(k)) + '</span>');
 }

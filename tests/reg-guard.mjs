@@ -18,7 +18,7 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SHELL = path.join(ROOT, "shell");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 12;
+const EXPECTED = 13;
 let checks = 0, skipped = 0, failed = 0;
 const check = (ok, what) => { checks++; console.log((ok ? "  ok   " : "  FAIL ") + what); if (!ok) failed++; };
 const skip = (what) => { skipped++; console.log("  NOT RUN " + what); };
@@ -230,6 +230,40 @@ else {
     got = guardRun(path.join(copyDir, "tests", "install-guard.cjs"));
   }
   check(got.reached >= 1, "g12 lifting plant:guard-desk-first reads the desk's registry before refusing: " + JSON.stringify(got));
+}
+{
+  const MID_PROBE = String.raw`
+"use strict";
+const { regStand } = require(process.env.REG_STAND);
+const REG = "C:\\Windows\\System32\\reg.exe";
+const KEY = "HKLM\\SOFTWARE\\Microsoft\\Cryptography";
+const mkCp = () => ({ execFileSync() { throw new Error("unexpected pass"); }, execFile() {}, exec() {}, execSync() {}, spawn() {}, spawnSync() {} });
+const cp1 = mkCp(), s1 = regStand(cp1, { machineId: "stand-in-guid" });
+const out1 = cp1.execFileSync(REG, ["query", KEY, "/v", "MachineGuid"], { encoding: "utf8" });
+const cp2 = mkCp(), s2 = regStand(cp2, {});
+let threwMissing = false;
+try { cp2.execFileSync(REG, ["query", KEY, "/v", "MachineGuid"], { encoding: "utf8" }); } catch { threwMissing = true; }
+try { cp2.execFileSync(REG, ["query", KEY, "/v", "OtherVal"], { encoding: "utf8" }); } catch {}
+try { cp2.execFileSync(REG, ["export", KEY, "out.reg"], { encoding: "utf8" }); } catch {}
+Object.defineProperty(process, "platform", { value: "linux" });
+const cp3 = mkCp(), s3 = regStand(cp3, {});
+try { cp3.execFileSync(REG, ["query", KEY, "/v", "MachineGuid"], { encoding: "utf8" }); } catch {}
+process.stdout.write(JSON.stringify({
+  out1HasGuid: out1.includes("stand-in-guid"),
+  s1MachineId: s1.calls.machineId, s1Machine: s1.calls.machine, s1Reached: s1.calls.reached,
+  s1Said: s1.said(),
+  threwMissing, s2MachineId: s2.calls.machineId, s2Machine: s2.calls.machine,
+  s3MachineId: s3.calls.machineId, s3HeldOffWin: s3.held(),
+}));
+`;
+  const midProbe = path.join(lab, "mid-probe.cjs");
+  fs.writeFileSync(midProbe, MID_PROBE);
+  const mid = nodeChild([midProbe], { REG_STAND: path.join(ROOT, "tests", "reg-stand.cjs") });
+  check(mid.out1HasGuid === true && mid.s1MachineId === 1 && mid.s1Machine === 0 && mid.s1Reached === 0
+    && typeof mid.s1Said === "string" && mid.s1Said.includes("1 MachineGuid query")
+    && mid.threwMissing === true && mid.s2MachineId === 1 && mid.s2Machine === 2
+    && mid.s3MachineId === 1 && mid.s3HeldOffWin === false,
+    "g13 reg-stand answers MachineGuid queries and counts them under calls.machineId alone: " + JSON.stringify(mid));
 }
 try { fs.rmSync(lab, { recursive: true, force: true }); } catch { /* the temp folder's own clean-up */ }
 
