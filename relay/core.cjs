@@ -60,12 +60,14 @@ const STORE_KEEP_PAID_MS = 90 * 24 * 60 * 60 * 1000;
 const STORE_KEEP_TRIAL_MS = 30 * 24 * 60 * 60 * 1000;
 /* THE STANDING DOOR's own bounds. Anyone can obtain a seat certificate for some licence, so beside the relay's caps the door
    holds: the licence references one team names, a certificate's size before anything reads it, the requests a team holds from
-   keys it has not enrolled, those of one person (the licence service's three desks a person), the new ones in an hour, and the
-   challenges refused door hellos may hold of CHALLENGES_MAX. A certificate runs no longer than the service's PROOF_DAYS. */
+   keys it has not enrolled, those of one person (the licence service's three desks a person), those knocked from one address (half
+   the team's, so one network leaves the rest open), the new ones in an hour, and the challenges refused door hellos may hold of
+   CHALLENGES_MAX. A certificate runs no longer than the service's PROOF_DAYS. */
 const DOOR_REFS_MAX = 4;
 const DOOR_CERT_MAX = 4096;
 const DOOR_LIVE_MAX = 64;
 const DOOR_PER_PERSON = 3;
+const DOOR_PER_ADDRESS = 32;
 const DOOR_RATE_MAX = 16;
 const DOOR_RATE_MS = 60 * 60 * 1000;
 const DOOR_TRY_SHARE = 32;
@@ -1634,7 +1636,8 @@ function createCore(deps) {
 
   /* A session for a live challenge, signed by an enrolled key or the lead's, or holding an invitation's token. The
      challenge is spent only on success, and a removed key's hello is verified before it is told so. */
-  function session(rt, body) {
+  /* `from` is the address the request came from (relay/team.cjs addressOf), or null where the platform names none. */
+  function session(rt, body, from) {
     const team = teamOf(rt);
     if (!team) return no("not-enrolled");
     const blocked = grantRefused();
@@ -1648,7 +1651,7 @@ function createCore(deps) {
     const at = timeAt(tBuf, clock());
     if (clock() - at > CHALLENGE_MS || at - clock() > CHALLENGE_MS) return no("nonce-stale"); /* plant:challenge-window */
     if (store.get("chu:" + b.challenge) !== undefined) return no("hello-replay"); /* plant:challenge-used */
-    return b.invite !== undefined ? byToken(rt, b) : b.door !== undefined ? byDoor(team, rt, b) : byKey(team, rt, b);
+    return b.invite !== undefined ? byToken(rt, b) : b.door !== undefined ? byDoor(team, rt, b, from) : byKey(team, rt, b);
   }
 
   function tryRow(inv, key) { return "tf:" + inv + ":" + key; }
@@ -1880,10 +1883,11 @@ function createCore(deps) {
   /* THE STANDING DOOR (board 980, A4): a desk whose person signed in to the licence service asks to join with no invitation, its
      seat certificate for a licence the lead registered (door) standing in for the token. What it opens is what a token hello opens
      for a bound key: a request of the relay's own making, `door: true`, spent at once and bound to the key, kept like an
-     invitation's (one sealed upload at a desk place nobody holds, the lead's answer, a withdrawal), and listed in no state. Its
+     invitation's (one sealed upload at a desk place nobody holds, the lead's answer, a withdrawal), and told to the lead apart from the
+     invitations' states (statesFor) while it holds a slot. Its
      session reads the lead's answer alone from the start, so a stranger holding a certificate learns nothing of the team. A key
      the lead removed is never let back in by it: only an invitation registered after the removal takes such a key. */
-  function byDoor(team, rt, b) {
+  function byDoor(team, rt, b, from) {
     if (entriesShut()) return later();
     if (plain(b.door) && b.door.member === true) return no("not-enrolled"); /* plant:door-member */
     /* The key's id in its k- form alone, as every desk entry takes it (deskKeyMatches) and doorSealKey binds it. */
@@ -1942,25 +1946,18 @@ function createCore(deps) {
     }
     const lapsedDoor = lapseGate(true);
     if (lapsedDoor) return lapsedDoor; /* plant:door-lapse */
-    const now = clock(), mark = personMark(team, b.door.person);
-    let live = 0, own = 0;
-    for (const [, v] of store.list("inv:")) {
-      if (!doorLive(v, now)) continue;
-      live++;
-      if (v.person === mark && doorOwn(v, now)) own++; /* plant:door-own */
-    }
-    /* And the person's requests the lead dropped, inside their keep: a drop does not make room for that person. */
-    for (const [, v] of dropped) if (v.person === mark) own++; /* plant:door-drop-person */
-    if (live >= DOOR_LIVE_MAX) return no("team-size"); /* plant:door-live */
-    if (own >= DOOR_PER_PERSON) return no("team-size"); /* plant:door-person */
+    const now = clock(), mark = personMark(team, b.door.person), addr = addressMark(team, from);
+    const full = doorFull(now, mark, addr, null);
+    if (full) return full;
     const stamps = (Array.isArray(store.get("doorAt")) ? store.get("doorAt") : []).filter(at => Number.isSafeInteger(at) && now - at < DOOR_RATE_MS);
     if (stamps.length >= DOOR_RATE_MAX) return no("rate"); /* plant:door-rate */
     const id = random(16);
     return issue(b.challenge, seated({ key: null, inv: id, bound: b.key, person: mark }, knocked), () => {
       const ord = (store.get("ord") || 0) + 1;
       store.put("ord", ord);
-      store.put("inv:" + id, { door: true, spent: true, spentAt: now, uploaded: false, fails: 0, key: b.key, pub: b.pub, box: b.box,
-        person: mark, at: now, ord });
+      const row = { door: true, spent: true, spentAt: now, uploaded: false, fails: 0, key: b.key, pub: b.pub, box: b.box, person: mark, at: now, ord };
+      if (addr) row.addr = addr;
+      store.put("inv:" + id, row);
       store.put("doorAt", stamps.concat([now]));
       indexBinding(b.key, id);
     });
@@ -1972,17 +1969,37 @@ function createCore(deps) {
     return !!v && Number.isSafeInteger(v.at) && now - v.at <= DOOR_RATE_MS; /* plant:door-drop-window */
   }
   /* A door request still held against the door's caps: inside its keep, its key neither enrolled nor removed, and not withdrawn by its
-     desk, whose knock counted against the hourly rate alone; its row and the deletion's record stay for their keep, outside the caps. */
+     desk, whose knock counted against the hourly rate alone; its row and the deletion's record stay for their keep, outside the caps.
+     One never sent up holds its slot for the door's rate window from its knock, the window the hourly rate counts knocks over, so
+     requests the lead is not served hold at most DOOR_RATE_MAX of DOOR_LIVE_MAX at once. */
   function doorLive(v, now) {
     if (!!v && v.withdrawn === true) return false; /* plant:door-withdrawn-live */
+    let unsentPast = false;
+    unsentPast = !!v && v.uploaded !== true && Number.isSafeInteger(v.spentAt) && now - v.spentAt >= DOOR_RATE_MS; /* plant:door-unsent-live */
+    if (unsentPast) return false;
     return !!v && v.door === true && Number.isSafeInteger(v.spentAt) && now - v.spentAt <= KEEP_MS
       && !store.get("dev:" + v.key) && !store.get("gone:" + v.key);
   }
-  /* What a held door request (doorLive) costs its person: asking, up at the lead's, for its keep; never sent up, the door's rate window
-     from its knock, as one the lead dropped. */
-  function doorOwn(v, now) {
-    if (v.uploaded !== true) return now - v.spentAt <= DOOR_RATE_MS; /* plant:door-unsent-own */
-    return true;
+  /* Whether a new door request would pass the door's caps of held requests: the team's, the person's (its dropped requests inside
+     their window included, so a drop makes no room for that person) and the address's. `besides` is a held request's id not counted. */
+  function doorFull(now, mark, addr, besides) {
+    let live = 0, own = 0, near = 0;
+    for (const [k, v] of store.list("inv:")) {
+      if (k === "inv:" + besides || !doorLive(v, now)) continue;
+      live++;
+      if (v.person === mark) own++; /* plant:door-own */
+      if (addr && v.addr === addr) near++;
+    }
+    for (const [, v] of store.list("dd:")) if (doorDropLive(v, now) && v.person === mark) own++; /* plant:door-drop-person */
+    if (live >= DOOR_LIVE_MAX) return no("team-size"); /* plant:door-live */
+    if (own >= DOOR_PER_PERSON) return no("team-size"); /* plant:door-person */
+    if (near >= DOOR_PER_ADDRESS) return no("team-size"); /* plant:door-address */
+    return null;
+  }
+  /* The address a door knock came from, as a keyed hash under the team's secret like the person; null where none was named. */
+  function addressMark(team, from) {
+    if (typeof from !== "string" || !from) return null;
+    return crypto.createHmac("sha256", Buffer.from(secretOf(team), "hex")).update("etiuda-relay-door-address\n" + from, "utf8").digest("hex").slice(0, 32);
   }
   /* The person a certificate names, kept only as a keyed hash under the team's secret, so the store holds no pseudonym. */
   function personMark(team, person) {
@@ -2117,9 +2134,11 @@ function createCore(deps) {
     if (s.inv || s.key !== team.lead.keyId) return no("not-enrolled");
     const lapsedStates = lapseGate(false);
     if (lapsedStates) return lapsedStates; /* plant:lapse-states */
-    const states = [];
+    const states = [], doors = [], now = clock();
     for (const [k, v] of store.list("inv:")) {
       const id = k.slice(4);
+      /* Each door request holding a slot is told apart from the invitations, so the lead sees, and may drop, all the cap counts. */
+      if (v.door === true && doorLive(v, now)) doors.push({ id, state: v.uploaded === true ? "asked" : "used", usedAt: v.spentAt }); /* plant:door-listed */
       if (v.door === true) continue; /* plant:door-states */
       if (!v.spent) {
         states.push({ id: id, state: "unused", usedAt: null });
@@ -2129,7 +2148,7 @@ function createCore(deps) {
       keepTime = true; /* plant:S3-states */
       states.push({ id: id, state: v.uploaded ? "asked" : "used", usedAt: keepTime && v.spentAt !== undefined ? v.spentAt : null });
     }
-    return { ok: true, states: states };
+    return { ok: true, states: states, doors };
   }
 
   function sessionByHash(h) {
@@ -2383,6 +2402,11 @@ function createCore(deps) {
     if (inv.uploaded) return no("token-spent"); /* plant:invite-once */
     if (inv.spentAt === undefined) return no("token-spent"); /* plant:invite-pruned */
     if (clock() - inv.spentAt > KEEP_MS) return no("token-spent"); /* plant:invite-keep */
+    /* A door request not sent up inside its window has held no slot since (doorLive); sent up now it takes one again only where a
+       new knock by its person from its address would, so one person cannot gather slots by knocking hour after hour. */
+    let late = null;
+    late = inv.door === true && !doorLive(inv, clock()) ? doorFull(clock(), inv.person, inv.addr || null, s.inv) : null; /* plant:door-late-upload */
+    if (late) return late;
     if (s.bound && m.writer !== s.bound) return no("no-hello"); /* plant:invite-bound */
     /* The writer's one spelling before any row is read under it (finding 4 of the fourth Grok review of 3cc09cb5). */
     const pub = m.pub !== null ? m.pub : m.writer;
@@ -2830,7 +2854,7 @@ module.exports = {
   ADDRESSED_MAX, ADDRESSED_BYTES, CHALLENGE_MS, CHALLENGE_SHARE, SESSION_MS, CALL_SKEW_MS, DELEGATION_MAX_MS, KEEP_MS, REMOVED_KEEP_MS, GONE_KEEP_MS, SWEPT_KEEP_MS, TOKEN_TRIES, INVITES_MAX, INVITE_UPLOAD_MAX, BLOB_MIN, BLOBS_MAX,
   SESSIONS_MAX, SESSION_SHARE, KEYS_MAX, SINCE_MAX, SINCE_ROWS_MAX, ROOT_PUB, GRANT_MAX_MS, WORK_AFTER_MS, READ_AFTER_MS, TRIAL_KEEP_MS, STORE_KEEP_PAID_MS, STORE_KEEP_TRIAL_MS, lapseOf, keptGrant, canon, createBytes, create2Bytes, devicesBytes, invitesBytes, helloBytes,
   LEAD_PREFIX, leadBytes, judgeLead,
-  DOOR_REFS_MAX, DOOR_CERT_MAX, DOOR_LIVE_MAX, DOOR_PER_PERSON, DOOR_RATE_MAX, DOOR_RATE_MS, DOOR_TRY_SHARE, CERT_SPAN_MS, SEAT_MARGIN_MS, POOLED_GRACE_MS, SEAT_QUIET_MS, FREED_MAX,
+  DOOR_REFS_MAX, DOOR_CERT_MAX, DOOR_LIVE_MAX, DOOR_PER_PERSON, DOOR_PER_ADDRESS, DOOR_RATE_MAX, DOOR_RATE_MS, DOOR_TRY_SHARE, CERT_SPAN_MS, SEAT_MARGIN_MS, POOLED_GRACE_MS, SEAT_QUIET_MS, FREED_MAX,
   doorBytes, doorHelloBytes, certBytes, certWhy, storeDevicesBytes, enrolBytes, leaveBytes, STORE_DEVICES_MAX,
   STORE_GRANT_KIND, STORE_CERT_KIND, STORE_CERT_SPAN_MS, NOTICE_KIND, storeCertBytes, storeCertWhy, noticeBytes, noticeWhy,
   grantBytes, delegationBytes, revocationBytes, revokedKeysOf, acceptRevocations, grantWhy, grantOk, judgeCreate, isFresh, keyMatches, deskKeyMatches, deskIdOf, migrateDeskIds, MIGRATED, leadKeyMatches, parseMeta,

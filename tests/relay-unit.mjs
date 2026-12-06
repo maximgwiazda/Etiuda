@@ -20,7 +20,7 @@ const require = createRequire(import.meta.url);
 /* Where the plants make their copies of relay files (see "the plants" in main): outside the repository, so no product file is ever written. */
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "relay-unit-plants-"));
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 659; /* fold 128: 648 + 3 (relay admission) + 2 (the join link key) + 3 (door person challenge cap) + 3 (the door request id) */
+const EXPECTED = 667; /* fold 128: 648 + 3 (relay admission) + 2 (the join link key) + 3 (door person challenge cap) + 3 (the door request id); + 4 (door slots: unsent, one person, one address, the lead told) + 4 plants */
 
 /* The sha256 of every file under relay/ and shell/relay/, by path: the plants edit copies, so the run ends with these as it began. */
 function productShas() {
@@ -78,6 +78,7 @@ async function call(R, method, p, o) {
   if (opts.meta) headers["etiuda-blob"] = typeof opts.meta === "string" ? opts.meta : b64url(JSON.stringify(opts.meta));
   if (opts.upgrade !== false && /\/socket$/.test(p)) headers.upgrade = "websocket";
   if (opts.length != null) headers["content-length"] = String(opts.length);
+  if (opts.from) headers["cf-connecting-ip"] = opts.from;
   const body = opts.json !== undefined ? JSON.stringify(opts.json) : opts.body;
   const init = { method, headers };
   if (body !== undefined && method !== "GET") { init.body = body; init.duplex = "half"; }
@@ -7249,7 +7250,7 @@ async function main() {
       const box = opts.box || hex(32);
       const bytes = opts.plain ? C.helloBytes(w.rt, n, key.keyId) : C.doorHelloBytes(w.rt, n, key.keyId, box);
       return call(w.R, "POST", "/relay/v1/t/" + w.rt + "/session", { json: { challenge: n, door: cert, key: key.keyId, pub: key.pub, box,
-        sig: signHex(opts.signer || key, bytes) } });
+        sig: signHex(opts.signer || key, bytes) }, from: opts.from });
     }
     const doorRows = w => w.R.stores.get(w.rt).list("inv:").filter(([, v]) => v && v.door === true);
     /* A scene that throws, on a tree without the door, is that leg red and the run goes on. */
@@ -7361,17 +7362,78 @@ async function main() {
       const ok = got.slice(0, C.DOOR_RATE_MAX).every(r => r.status === 200) && refused(got[C.DOOR_RATE_MAX], "rate") && later.status === 200;
       return { ok, detail: "the " + (C.DOOR_RATE_MAX + 1) + "th " + said(got[C.DOOR_RATE_MAX]) + ", an hour on " + said(later) };
     }
+    /* The cap holds requests sent up, which the lead is served: sixty-four over four hours fill it and the next knock is refused. */
     async function liveScene() {
       const w = await doorWorld();
-      let taken = 0, last = null;
-      for (let i = 0; i < C.DOOR_LIVE_MAX + 1; i++) {
+      let taken = 0;
+      for (let i = 0; i < C.DOOR_LIVE_MAX; i++) {
+        if (i > 0 && i % C.DOOR_RATE_MAX === 0) w.R.clock.now += C.DOOR_RATE_MS;
+        if ((await upAtDoor(w)).ok) taken++;
+      }
+      w.R.clock.now += C.DOOR_RATE_MS;
+      const k = keyPair(true), last = await doorHello(w, k, certFor(k.pub, w.ref, w.R.clock.now));
+      const ok = taken === C.DOOR_LIVE_MAX && refused(last, "team-size");
+      return { ok, detail: "sent up " + taken + ", then " + said(last) };
+    }
+    /* Knocks that never send their request up hold no slot past the door's rate window from the knock: sixty-four certified keys
+       knocking over four hours, none sending, leave the next person's knock taken once the window has passed. */
+    async function unsentSlotsScene() {
+      const w = await doorWorld();
+      let taken = 0;
+      for (let i = 0; i < C.DOOR_LIVE_MAX; i++) {
         if (i > 0 && i % C.DOOR_RATE_MAX === 0) w.R.clock.now += C.DOOR_RATE_MS;
         const k = keyPair(true);
-        last = await doorHello(w, k, certFor(k.pub, w.ref, w.R.clock.now));
-        if (last.status === 200) taken++;
+        if ((await doorHello(w, k, certFor(k.pub, w.ref, w.R.clock.now))).status === 200) taken++;
       }
-      const ok = taken === C.DOOR_LIVE_MAX && refused(last, "team-size");
-      return { ok, detail: "taken " + taken + ", then " + said(last) };
+      w.R.clock.now += C.DOOR_RATE_MS;
+      const k = keyPair(true), next = await doorHello(w, k, certFor(k.pub, w.ref, w.R.clock.now));
+      const ok = taken === C.DOOR_LIVE_MAX && next.status === 200;
+      return { ok, detail: "knocked " + taken + ", none sent up, the next " + said(next) };
+    }
+    /* One person cannot fill the door through freshly certified keys: knocking from three new keys each hour for eight hours and
+       sending nothing, then sending every request up late on the session each key's knock resumes, has three taken and the rest
+       refused team-size, as a fresh knock past the person's three would be; another person still knocks. */
+    async function personKeysScene() {
+      const w = await doorWorld();
+      const person = hex(32), knocks = [];
+      for (let h = 0; h < 8; h++) {
+        for (let i = 0; i < C.DOOR_PER_PERSON; i++) {
+          const k = keyPair(true), deskBox = boxPair(), leadBox = boxPair();
+          const r = await doorHello(w, k, certFor(k.pub, w.ref, w.R.clock.now, { person }), { box: deskBox.pub });
+          if (r.status === 200) knocks.push({ k, deskBox, leadBox, place: deskOf(w) });
+        }
+        w.R.clock.now += C.DOOR_RATE_MS + 1;
+      }
+      const sent = [];
+      for (const a of knocks) {
+        const again = await doorHello(w, a.k, certFor(a.k.pub, w.ref, w.R.clock.now, { person }), { box: a.deskBox.pub });
+        const sealKey = CH.doorSealKey(agree(a.deskBox, a.leadBox.pub), { rt: w.rt, leadKeyId: w.lead.keyId, leadBox: a.leadBox.pub, deskKeyId: a.k.keyId, deskBox: a.deskBox.pub });
+        const ask = B.seal({ relayTeamId: w.rt, epoch: 1, teamKey: sealKey, writer: { keyId: a.k.keyId, privateKey: a.k.privateKey },
+          path: "desks/" + a.place + "/join.json", body: JSON.stringify({ marker: "Late" + hex(4) }), counter: 1, place: "desk:" + a.place, kind: "file" });
+        sent.push(again.status === 200 ? await put(w, again.json.session, ask, { extra: { pub: a.k.pub } }) : again);
+      }
+      const k = keyPair(true), other = await doorHello(w, k, certFor(k.pub, w.ref, w.R.clock.now));
+      const taken = sent.filter(r => r.status === 200).length;
+      const ok = knocks.length === 8 * C.DOOR_PER_PERSON && taken === C.DOOR_PER_PERSON
+        && sent.filter(r => r.status !== 200).every(r => refused(r, "team-size")) && other.status === 200;
+      return { ok, detail: JSON.stringify({ knocked: knocks.length, sentUp: taken, refused: sent.filter(r => refused(r, "team-size")).length, other: said(other) }) };
+    }
+    /* One address cannot fill the door: sixty-four people knocking from one network over four hours, from two IPv6 addresses of one
+       /64, each sending its request up, have DOOR_PER_ADDRESS taken and the rest refused team-size, and a knock from another address
+       is still taken. */
+    async function addressScene() {
+      const w = await doorWorld();
+      const here = ["2001:db8:1:2::a", "2001:DB8:1:2:ffff::1"];
+      let taken = 0, refusedSize = 0;
+      for (let i = 0; i < C.DOOR_LIVE_MAX; i++) {
+        if (i > 0 && i % C.DOOR_RATE_MAX === 0) w.R.clock.now += C.DOOR_RATE_MS;
+        const a = await upAtDoor(w, undefined, here[i % 2]);
+        if (a.ok) taken++;
+        else if (refused(a.hello, "team-size")) refusedSize++;
+      }
+      const k = keyPair(true), other = await doorHello(w, k, certFor(k.pub, w.ref, w.R.clock.now), { from: "198.51.100.9" });
+      const ok = taken === C.DOOR_PER_ADDRESS && refusedSize === C.DOOR_LIVE_MAX - C.DOOR_PER_ADDRESS && other.status === 200;
+      return { ok, detail: JSON.stringify({ taken, refused: refusedSize, other: said(other) }) };
     }
     async function tryScene() {
       const w = await doorWorld();
@@ -7388,6 +7450,13 @@ async function main() {
       + " later is taken: " + rated.detail);
     check(live.ok, "a4g a team holds at most " + C.DOOR_LIVE_MAX + " door requests from keys it has not enrolled, the next refused"
       + " team-size: " + live.detail);
+    const unsentSlots = await safe(unsentSlotsScene), personKeys = await safe(personKeysScene), oneAddress = await safe(addressScene);
+    check(unsentSlots.ok, "a4g2 " + C.DOOR_LIVE_MAX + " knocks over four hours that never send their request up hold no slot past the door's"
+      + " rate window, so the next person's knock is taken: " + unsentSlots.detail);
+    check(personKeys.ok, "a4g3 one person knocking from fresh keys hour after hour and sending every request up late has " + C.DOOR_PER_PERSON
+      + " taken and the rest refused team-size, and another person still knocks: " + personKeys.detail);
+    check(oneAddress.ok, "a4g4 one address, IPv6 counted by its /64, holds at most " + C.DOOR_PER_ADDRESS + " of the door's " + C.DOOR_LIVE_MAX
+      + " requests, the rest refused team-size, and another address is still taken: " + oneAddress.detail);
     check(tries.ok, "a4h refused door hellos hold at most " + C.DOOR_TRY_SHARE + " of the team's challenges, the next refused rate, while"
       + " an enrolled desk still opens its session: " + tries.detail);
 
@@ -7527,6 +7596,40 @@ async function main() {
     check(invs.ok, "a4k beside an open door an invitation's token hello is answered as before, with no door id, and the lead's states name"
       + " the invitation alone: " + invs.detail);
 
+    /* Every door request the cap counts is one the lead is told, apart from the invitations' states: one sent up as asked, one not yet
+       sent as used, each with its knock's time. The lead drops the unsent one by that id as it drops a sent one, its key and person
+       held; past the rate window an unsent request is no longer told, as it no longer counts, and the sent one still is. */
+    async function doorListScene() {
+      const w = await doorWorld();
+      const store = w.R.stores.get(w.rt), inv = hex(16);
+      await invites(w, [{ id: inv, hash: sha(hex(32)) }], []);
+      const a = await upAtDoor(w);
+      const k1 = keyPair(true), k2 = keyPair(true);
+      const u1 = await doorHello(w, k1, certFor(k1.pub, w.ref, w.R.clock.now));
+      const u2 = await doorHello(w, k2, certFor(k2.pub, w.ref, w.R.clock.now));
+      const id1 = u1.json && u1.json.door, id2 = u2.json && u2.json.door;
+      const told = async () => {
+        const r = await call(w.R, "GET", "/relay/v1/t/" + w.rt + "/states", { token: await sessionOf(w, w.lead) });
+        return { states: r.json && Array.isArray(r.json.states) ? r.json.states : [], doors: r.json && Array.isArray(r.json.doors) ? r.json.doors : null };
+      };
+      const first = await told();
+      const byId = id => (first.doors || []).find(d => d.id === id) || {};
+      const listed = !!first.doors && first.doors.length === 3 && byId(a.id).state === "asked" && byId(id1).state === "used" && byId(id2).state === "used"
+        && Number.isSafeInteger(byId(id1).usedAt) && first.states.length === 1 && first.states[0].id === inv;
+      w.R.clock.now += 1000;
+      const drop = await invites(w, [], [], { dropDoor: [id1] });
+      const dropped = drop.status === 200 && !store.get("inv:" + id1) && !!store.get("dd:" + id1) && store.get("dd:" + id1).key === k1.keyId;
+      w.R.clock.now += C.DOOR_RATE_MS;
+      const later = await told();
+      const after = !!later.doors && later.doors.length === 1 && later.doors[0].id === a.id && later.doors[0].state === "asked";
+      const ok = a.ok && u1.status === 200 && u2.status === 200 && listed && dropped && after;
+      return { ok, detail: JSON.stringify({ listed, first: first.doors && first.doors.map(d => d.state), dropped, after, later: later.doors && later.doors.map(d => d.state) }) };
+    }
+    const doorList = await safe(doorListScene);
+    check(doorList.ok, "a4k2 the lead's states tell, apart from the invitations, each door request the cap counts, sent up or not yet, with"
+      + " its time; the lead drops an unsent one by that id as a sent one, its key held; past the rate window an unsent request is told no"
+      + " more and a sent one still is: " + doorList.detail);
+
     /* A lapsed team lets no one in at the door; a lead handover closes it until the new lead names its licences. */
     async function lapseScene() {
       const w = await doorWorld();
@@ -7555,16 +7658,16 @@ async function main() {
 
     /* A DOOR REQUEST TAKEN BACK (decision 33; the second branch of the review of the desk's sign-in). The desk's request is up, and
        its desk withdraws it with a deletion of that request on the session its key's hello resumes, sealed under the door's key. */
-    async function upAtDoor(w, person) {
+    async function upAtDoor(w, person, from) {
       const leadBox = boxPair(), deskBox = boxPair(), k = keyPair(true), place = deskOf(w);
-      const hello = await doorHello(w, k, certFor(k.pub, w.ref, w.R.clock.now, person ? { person } : undefined), { box: deskBox.pub });
+      const hello = await doorHello(w, k, certFor(k.pub, w.ref, w.R.clock.now, person ? { person } : undefined), { box: deskBox.pub, from });
       const s = hello.json && hello.json.session, id = hello.json && hello.json.door;
       const f = { rt: w.rt, leadKeyId: w.lead.keyId, leadBox: leadBox.pub, deskKeyId: k.keyId, deskBox: deskBox.pub };
       const sealKey = CH.doorSealKey(agree(deskBox, leadBox.pub), f);
       const ask = B.seal({ relayTeamId: w.rt, epoch: 1, teamKey: sealKey, writer: { keyId: k.keyId, privateKey: k.privateKey },
         path: "desks/" + place + "/join.json", body: JSON.stringify({ marker: "DoorAsk" + hex(6) }), counter: 1, place: "desk:" + place, kind: "file" });
       const up = await put(w, s, ask, { extra: { pub: k.pub } });
-      return { k, place, id, ask, sealKey, leadBox, deskBox, f, ok: hello.status === 200 && up.status === 200 };
+      return { k, place, id, ask, sealKey, leadBox, deskBox, f, hello, ok: hello.status === 200 && up.status === 200 };
     }
     async function withdrawAtDoor(w, a) {
       const again = await helloAs(w, a.k);
@@ -7820,14 +7923,18 @@ async function main() {
       ["door-id-kept", async () => !(await doorIdScene()).ok, "a4z (a door request is served to the lead with no id of its own)"],
       ["door-id-served", async () => !(await doorIdScene()).ok, "a4z (the lead is served no door request's id)"],
       ["door-withdraw-box", async () => !(await withdrawSeenScene()).ok, "a4r (a lead holding a door request cannot open its deletion)"],
-      ["door-unsent-own", async () => !(await unsentCostScene()).ok, "a4t (a request never sent up holds its person for the keep)"],
+      ["door-unsent-live", async () => !(await unsentCostScene()).ok, "a4t (a request never sent up holds its person for the keep)"],
+      ["door-unsent-live", async () => !(await unsentSlotsScene()).ok, "a4g2 (knocks never sent up hold the door's slots for the keep)"],
+      ["door-late-upload", async () => !(await personKeysScene()).ok, "a4g3 (one person gathers slots by sending late requests up)"],
+      ["door-address", async () => !(await addressScene()).ok, "a4g4 (one address fills the door)"],
+      ["door-listed", async () => !(await doorListScene()).ok, "a4k2 (the lead is not told the door requests the cap counts)"],
       ["door-own", async () => !(await personScene()).ok, "a4e (no request counts against its person)"],
       ["door-withdrawn-live", async () => !(await withdrawnCapScene()).ok, "a4u (withdrawn requests jam the team's door)"],
       ["door-withdrawn-live", async () => !(await withdrawCostScene()).ok, "a4s (a request taken back still holds its person)"],
       ["challenge-person-share", async () => !(await personChallengeCapScene()).ok, "a4x (one door person with four bound keys fills the team's challenges)"],
     ];
     const base = taken.ok && refusesAll.ok && closed.ok && register.ok && person.ok && rated.ok && live.ok && tries.ok && request.ok && removed.ok
-      && invs.ok && lapsed.ok && handed.ok && rawId.ok && drops.ok && idBack.ok && seenBack.ok && costBack.ok && unsent.ok && capBack.ok && personCap.ok;
+      && unsentSlots.ok && personKeys.ok && oneAddress.ok && doorList.ok && invs.ok && lapsed.ok && handed.ok && rawId.ok && drops.ok && idBack.ok && seenBack.ok && costBack.ok && unsent.ok && capBack.ok && personCap.ok;
     for (const [tag, turns, what] of DOOR_PLANTS) {
       const line = "a4p lifting plant:" + tag + " turns " + what + " red, and the product file is never written";
       if (PLANTS_OFF) { skip(line); continue; }
