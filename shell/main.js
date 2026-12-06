@@ -10654,7 +10654,26 @@ function signinJoinSettle(held, n, said) {
   /* The knock a Join owes at its team's door under its lead's key, kept past an accepted or waiting Join until a renewal hands that door (signinJoinKnockOf). */
   if ((said === "waiting" || said === "accepted") && inv.team && inv.lead.key) out.joinKnock = { team: inv.team, lead: inv.lead.key }; /* plant:join-knock */
   else if (said === "accepted") delete out.joinKnock; /* plant:knock-accepted */
+  /* An invitation naming no team and no key (one the provider does not vouch) owes its knock only once a later answer names the door its
+     confirmation seated (signinConfirmedOf): until then the Join is a request waiting for the lead, and knocks nothing. */
+  if (said === "waiting" || said === "accepted") delete out.joinConfirm;
+  if (said === "waiting" && !inv.team && !inv.lead.key) out.joinConfirm = { licence: inv.licence }; /* plant:join-confirm */
   return out;
+}
+/* THE CONFIRMED REQUEST'S DOOR beside a seated answer (`confirmed`, the licence service's confirmedOf): {licence, team, key} on the licence
+   the certificate names, kept whole or not at all; null otherwise. */
+function signinConfirmedOf(v, cert) {
+  if (!v || typeof v !== "object" || Array.isArray(v) || !cert || v.licence !== cert.licence || !/^[0-9a-f]{32}$/.test(String(v.licence))) return null;
+  if (!/^t-[0-9a-f]{16}$/.test(String(v.team)) || !/^[0-9a-f]{64}$/.test(String(v.key))) return null; /* plant:confirmed-shape */
+  return { licence: String(v.licence), team: String(v.team), key: String(v.key) };
+}
+/* `out`, a seated answer's settle, changed in place: a Join waiting on its confirmation (joinConfirm) owes its knock at the door the answer
+   names on that licence, as a vouched Join owes one at its invitation's (joinKnock). */
+function signinConfirmKnock(out, confirmed) {
+  const c = out.joinConfirm && typeof out.joinConfirm === "object" ? out.joinConfirm : null;
+  if (!c || !confirmed || confirmed.licence !== c.licence) return; /* plant:confirm-licence */
+  out.joinKnock = { team: confirmed.team, lead: confirmed.key };
+  delete out.joinConfirm;
 }
 /* The door a Join left waiting is owed, once the seat it waited for hands it: its place among the doors `shown`, and `held` without the
    debt, so it is knocked once; -1 and `held` as it was where no door of that team under the inviting lead's key is shown. Two leads'
@@ -10710,7 +10729,7 @@ function signinBuyOf(j) {
   const b = signinBuyKept(p, h);
   return b ? { buy: b } : {};
 }
-/* The service's answer read: {ok, code, cert, doors, doorsSig, askLead, holding?, trials?} (the doors only under signinDoorsSigned; cert null where no
+/* The service's answer read: {ok, code, cert, doors, doorsSig, askLead, holding?, trials?, confirmed?} (the doors only under signinDoorsSigned; cert null where no
    licence admits the person yet, and then no doors; `waiting` where a licence admits them and has no free seat, so a quiet renewal seats
    the desk once one frees; `askLead` where their organisation's licence seats only the people its leads add, beside their own trial's
    certificate or none), or {ok: false, reason}, the reason "token", "signin", "full" or "desks" as the service says it, else
@@ -10737,6 +10756,8 @@ function signinAnswerBody(res, deskKey, packed) {
     if (signinCertOk(j.certificate, deskKey) && j.certificate.code === j.code) {
       const doors = signinDoorsOk(j.doors, packed), signed = signinDoorsSigned(doors, j.doorsSig, j.certificate); /* plant:door-signed-read */
       const computers = signinComputersOf(j.computers); /* plant:computers-answer */
+      const confirmed = signinConfirmedOf(j.confirmed, j.certificate);
+      if (confirmed) words.confirmed = confirmed; /* plant:confirmed-read */
       return Object.assign({ ok: true, code: String(j.code), cert: j.certificate, doors: signed ? doors : [], doorsSig: signed ? String(j.doorsSig) : "", askLead, storeOffer }, signinManagedOf(j), words, computers ? { computers } : {}); /* plant:door-read */
     }
     return { ok: false, reason: "unreached" };
@@ -10948,6 +10969,7 @@ function signinSettleSeat(held, ans, now, deskNow, clockIssued) {
     delete out.freed; /* plant:freed-clear */
     const joinWait = signinJoinWaitKept(held, ans);
     if (ans.buy) out.buy = ans.buy; /* plant:buy-settle */
+    if (ans.cert) signinConfirmKnock(out, ans.confirmed); /* plant:confirm-settle */
     return Object.assign(out, ended ? { ended: ended } : {}, signinWordsOf(ans.cert ? ans.holding : keep ? held.holding : null, ans.trials || (held && held.trials)), signinAskedWords(signinAskedOf((ans.asked || []).map(n => ({ lead: { name: n } })))), /* plant:words-settle */
       signinInvitedWords(signinInvitedOf(ans.invited)), joinWait ? { joinWait: joinWait } : {});
   }
@@ -11049,6 +11071,7 @@ function signinFileRead(text, packed) {
   if (out.held && h.buy && typeof h.buy === "object") { const b = signinBuyKept(h.buy.pays, h.buy.held); if (b) out.held.buy = b; } /* plant:buy-file */
   if (out.held) Object.assign(out.held, signinAskedWords(signinAskedOf(Array.isArray(h.asked) ? h.asked.map(n => ({ lead: { name: n } })) : null))); /* plant:asked-file */
   if (out.held) Object.assign(out.held, signinInvitedWords(signinInvitedOf(h.invited)), signinJoinWaitKept(h, out.held) ? { joinWait: h.joinWait } : {});
+  if (out.held && h.joinConfirm && /^[0-9a-f]{32}$/.test(String(h.joinConfirm.licence))) out.held.joinConfirm = { licence: String(h.joinConfirm.licence) }; /* plant:confirm-file */
   if (out.held && h.joinKnock && /^t-[0-9a-f]{16}$/.test(String(h.joinKnock.team)) && /^[0-9a-f]{64}$/.test(String(h.joinKnock.lead))) out.held.joinKnock = { team: String(h.joinKnock.team), lead: String(h.joinKnock.lead) }; /* plant:knock-file */
   if (out.held && h.org && typeof h.org === "object") out.held.org = { tid: SIGNIN_TENANT.test(String(h.org.tid)) ? String(h.org.tid).toLowerCase() : "", /* plant:org-file */
     hd: typeof h.org.hd === "string" && h.org.hd.length <= 253 ? h.org.hd.toLowerCase() : "" };
