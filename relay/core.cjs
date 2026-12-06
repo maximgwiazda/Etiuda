@@ -2413,15 +2413,15 @@ function createCore(deps) {
     if (inv.uploaded) return no("token-spent"); /* plant:invite-once */
     if (inv.spentAt === undefined) return no("token-spent"); /* plant:invite-pruned */
     if (clock() - inv.spentAt > KEEP_MS) return no("token-spent"); /* plant:invite-keep */
-    /* A door request not sent up inside its window has held no slot since (doorLive); sent up now it takes one again only where a
-       new knock by its person would, so one person cannot gather slots by knocking hour after hour, and, past a withdrawal, only where
-       the door's hourly rate has room, counted as a knock, so unsent requests cannot be kept and sent in a burst. Sent, it is not
-       counted by address. */
+    /* A door request not sent up inside its window, or withdrawn, has held no slot since (doorLive); sent up now it takes one again
+       only where a new knock by its person would, so one person cannot gather slots by knocking hour after hour, and only where the
+       door's hourly rate has room, counted as a knock, so unsent or withdrawn requests cannot be kept and sent in a burst. Sent, it is
+       not counted by address. */
     const lateRow = inv.door === true && !doorLive(inv, clock());
     let late = null;
     late = lateRow ? doorFull(clock(), inv.person, null, s.inv) : null; /* plant:door-late-upload */
     if (late) return late;
-    const lateKnock = lateRow && inv.withdrawn !== true;
+    const lateKnock = lateRow;
     let lateRated = false;
     lateRated = lateKnock && doorStamps(clock()).length >= DOOR_RATE_MAX; /* plant:door-late-rate */
     if (lateRated) return no("rate");
