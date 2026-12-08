@@ -228,10 +228,21 @@ const STORE_CERT_SPAN_MS = 24 * 60 * 60 * 1000;
 /* THE SERVICE'S NOTICE: one signed route by which the licence service tells the relay something about a
    team, under the delegation's "relay-grant". Each kind names its fields; a kind the relay does not know is refused, never ignored.
    A freed notice names keys the service freed, {key, at} newest first as a grant's freed list, so the team refuses them at once
-   without waiting for a lead's Studio to carry a grant; kept apart from any grant's list (freedNotice), so no grant lifts it. */
+   without waiting for a lead's Studio to carry a grant; kept apart from any grant's list (freedNotice), so no grant lifts it.
+   A team-end ends a relay team for every key on it, its lead's included, as a store-end ends a store: its members were moved. */
 const NOTICE_KIND = "etiuda-service-notice";
-const NOTICE_FIELDS = { "store-end": ["kind", "format", "what", "rt", "code", "issued", "via", "sig"], "freed": ["kind", "format", "what", "rt", "keys", "issued", "via", "sig"] };
+const NOTICE_FIELDS = { "store-end": ["kind", "format", "what", "rt", "code", "issued", "via", "sig"], "freed": ["kind", "format", "what", "rt", "keys", "issued", "via", "sig"],
+  "team-end": ["kind", "format", "what", "rt", "issued", "via", "sig"] };
 const NOTICE_MAX = 4096;
+/* THE MOVE DOOR the licence service hands a desk beside its seat certificate when its team's members are moved to another team leader:
+   the door of the team it joins (team, rt, url, keyId, lead, box, as the doors handed beside a certificate), the relay team it leaves
+   (`from`), the order (`move`), and whether this desk hands the left team's current edition up (`handUp`). It is bound to the certificate
+   it was handed beside (`cert`, that certificate's signature value) and signed by the key that signed that certificate. */
+const MOVE_KIND = "etiuda-move-door";
+const MOVE_FIELDS = ["kind", "format", "move", "cert", "from", "team", "rt", "url", "keyId", "lead", "box", "handUp", "issued", "sig"];
+const MOVE_MAX = 4096;
+const MOVE_TEAM_RE = /^t-[0-9a-f]{16}$/;
+const MOVE_URL_MAX = 256;
 const DELEGATION_FIELDS = ["kind", "format", "key", "may", "from", "until", "sig"];
 const SIG_FIELDS = ["alg", "keyId", "value"];
 const MAY_MAX = 16;
@@ -575,6 +586,25 @@ function noticeWhy(n, rt, now, roots, revoked) {
   if (n.sig.keyId !== n.via.key.id) return "via-key";
   if (!verified(n.via.key.pub, noticeBytes(n), n.sig.value)) return "signature"; /* plant:notice-sig */
   if (Array.isArray(revoked) && revoked.indexOf(n.via.key.pub) > -1) return "revoked"; /* plant:notice-revoked */
+  return null;
+}
+function moveBytes(m) { return Buffer.from(MOVE_KIND + "\n" + canon(unsigned(m)), "utf8"); }
+/* Why a move door does not hold beside certificate `cert` for relay team `rt` (undefined: any), or null: its size and shape, the lead's
+   canonical key id, a team left other than the one joined, the team, the binding to `cert`, then the signature of the key that signed
+   `cert`. The certificate itself is judged by the caller, by certWhy at a door and as the desk takes a seat. */
+function moveWhy(m, cert, rt) {
+  if (!plain(m) || canonBytesWithin(m, MOVE_MAX) > MOVE_MAX) return "size";
+  if (m.kind !== MOVE_KIND) return "kind"; /* plant:move-kind */
+  if (!exactly(m, MOVE_FIELDS) || m.format !== 1 || !is(HEX32, m.move) || !is(HEX128, m.cert) || !is(HEX32, m.from) || !is(MOVE_TEAM_RE, m.team)
+    || !is(HEX32, m.rt) || typeof m.url !== "string" || m.url.length > MOVE_URL_MAX || !is(HEX64, m.lead) || !is(HEX64, m.box)
+    || typeof m.handUp !== "boolean" || !Number.isSafeInteger(m.issued) || !sigShaped(m.sig)) return "shape";
+  if (m.keyId !== "studio-" + sha256(Buffer.from(m.lead, "hex")).slice(0, 16)) return "key-id"; /* plant:move-key-id */
+  if (m.from === m.rt) return "from"; /* plant:move-from */
+  if (rt !== undefined && m.rt !== rt) return "rt"; /* plant:move-rt */
+  const via = plain(cert) && plain(cert.via) && plain(cert.via.key) ? cert.via.key : null;
+  if (!via || !plain(cert.sig) || m.cert !== cert.sig.value) return "cert"; /* plant:move-cert */
+  if (m.sig.keyId !== via.id) return "via-key"; /* plant:move-via-key */
+  if (!verified(via.pub, moveBytes(m), m.sig.value)) return "signature"; /* plant:move-sig */
   return null;
 }
 
@@ -2983,6 +3013,7 @@ module.exports = {
   DOOR_REFS_MAX, DOOR_CERT_MAX, DOOR_LIVE_MAX, DOOR_PER_PERSON, DOOR_PER_ADDRESS, DOOR_RATE_MAX, DOOR_RATE_MS, DOOR_UNSENT_MS, DOOR_TRY_SHARE, CERT_SPAN_MS, SEAT_MARGIN_MS, POOLED_GRACE_MS, SEAT_QUIET_MS, FREED_MAX,
   doorBytes, doorHelloBytes, certBytes, certWhy, storeDevicesBytes, enrolBytes, leaveBytes, STORE_DEVICES_MAX,
   STORE_GRANT_KIND, STORE_CERT_KIND, STORE_CERT_SPAN_MS, NOTICE_KIND, storeCertBytes, storeCertWhy, noticeBytes, noticeWhy,
+  MOVE_KIND, MOVE_FIELDS, moveBytes, moveWhy,
   grantBytes, delegationBytes, revocationBytes, revokedKeysOf, acceptRevocations, grantWhy, grantOk, judgeCreate, isFresh, keyMatches, deskKeyMatches, deskIdOf, migrateDeskIds, MIGRATED, leadKeyMatches, parseMeta,
   createCore,
 };

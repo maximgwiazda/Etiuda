@@ -15,7 +15,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "relay-seats-plants-"));
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 328; /* the service's freed notice: + 5 legs (s36a to s36e) + 10 plants; a release toward the lead's trial: + 1 (s32u) + 1 plant; an unsent request's brief hold: + 1 (its plant); the team's unsent requests capped: + 2 (s31d and its plant); the door's own licence past the hourly rate: + 2 (s31c and its plant)+ the heirFreedAny plant; + s35e and its plant (a lead not freed moves to its own new key); + s35d and its plant (a release stands in for no heir's proof); + 3 legs (the lead seat's mark at a handover, a desk seat's certificate is no lead's, the heir is another person) + 9 plants; a trial's grant over a running paid end: + 1 (s32t) + 6 plants */
+const EXPECTED = 337; /* the move door and the team-end notice's fields: + 2 legs (s37a, s37b) + 7 plants; the service's freed notice: + 5 legs (s36a to s36e) + 10 plants; a release toward the lead's trial: + 1 (s32u) + 1 plant; an unsent request's brief hold: + 1 (its plant); the team's unsent requests capped: + 2 (s31d and its plant); the door's own licence past the hourly rate: + 2 (s31c and its plant)+ the heirFreedAny plant; + s35e and its plant (a lead not freed moves to its own new key); + s35d and its plant (a release stands in for no heir's proof); + 3 legs (the lead seat's mark at a handover, a desk seat's certificate is no lead's, the heir is another person) + 9 plants; a trial's grant over a running paid end: + 1 (s32t) + 6 plants */
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 /* ETIUDA_PLANT_ONLY, a comma list of plant tags or planted names: only those plants run, every other is skipped, so one plant is proved
    alone without the whole sweep. */
@@ -2678,8 +2678,61 @@ async function main() {
   }
   await leg("s36e", noticeFreedInviteScene, "a freed notice naming a key ends the invitation session open on it and closes that session's socket at once");
 
+  /* ---- THE MOVE OF THE MEMBERS: the move door the service hands a desk beside its certificate, and the team-end notice. ---- */
+  const moveOf = (cert, o) => {
+    const opts = o || {}, signer = opts.signer || K.DELEGATE, lead = opts.lead || keyPair(false), rt = opts.rt || hex(16);
+    const m = Object.assign({ kind: "etiuda-move-door", format: 1, move: hex(16), cert: cert.sig.value, from: opts.from || hex(16), team: "t-" + hex(8), rt,
+      url: "https://etiuda.dev/relay/v1", keyId: "studio-" + sha(Buffer.from(lead.pub, "hex")).slice(0, 16), lead: lead.pub, box: hex(32), handUp: false, issued: cert.issued }, opts.fields || {});
+    for (const k of opts.omit || []) delete m[k];
+    m.sig = { alg: "ed25519", keyId: signer.id, value: "" };
+    m.sig.value = signHex(opts.forger || signer, C.moveBytes(m));
+    return m;
+  };
+  /* The move door judged as the relay and the desk judge it: a good one beside its certificate holds, for its team or any; each other
+     answer names its fault. */
+  async function moveDoorScene() {
+    const desk = keyPair(true), L = hex(16), cert = certFor(desk.pub, L, T0, DAY), later = certFor(desk.pub, L, T0 + HOUR, DAY), svc = serviceKey();
+    const good = moveOf(cert), rt = good.rt;
+    const why = {
+      good: C.moveWhy(good, cert, rt), anyTeam: C.moveWhy(good, cert, undefined), bytes: C.moveBytes(good).toString("utf8").startsWith("etiuda-move-door\n{"),
+      laterCert: C.moveWhy(good, later, rt), otherTeam: C.moveWhy(good, cert, hex(16)),
+      forged: C.moveWhy(moveOf(cert, { forger: keyPair(false), rt }), cert, rt),
+      otherSigner: C.moveWhy(moveOf(cert, { signer: svc, rt }), cert, rt),
+      sameTeam: C.moveWhy(moveOf(cert, { rt, from: rt }), cert, rt),
+      keyId: C.moveWhy(moveOf(cert, { rt, fields: { keyId: "studio-" + hex(8) } }), cert, rt),
+      kind: C.moveWhy(moveOf(cert, { rt, fields: { kind: "etiuda-door" } }), cert, rt),
+      noHandUp: C.moveWhy(moveOf(cert, { rt, omit: ["handUp"] }), cert, rt),
+      extra: C.moveWhy(moveOf(cert, { rt, fields: { until: T0 + DAY } }), cert, rt),
+      team: C.moveWhy(moveOf(cert, { rt, fields: { team: "team-1" } }), cert, rt),
+    };
+    const want = { good: null, anyTeam: null, bytes: true, laterCert: "cert", otherTeam: "rt", forged: "signature", otherSigner: "via-key", sameTeam: "from",
+      keyId: "key-id", kind: "kind", noHandUp: "shape", extra: "shape", team: "shape" };
+    const ok = Object.keys(want).every(k => why[k] === want[k]);
+    return { ok, detail: brief(why) };
+  }
+  await leg("s37a", moveDoorScene, "a move door holds beside the certificate it is bound to, for its team; one beside a later certificate, for another team, forged, signed by another service key, leaving the team it joins, with a key id not its lead's, of another kind, or of another shape is refused by name");
+  /* The team-end notice's fields: the relay's kind, team, time and delegation, nothing else. */
+  async function teamEndShapeScene() {
+    const rt = hex(16), now = T0 + HOUR;
+    const endOf = o => {
+      const opts = o || {}, signer = K.DELEGATE;
+      const n = Object.assign({ kind: "etiuda-service-notice", format: 1, what: "team-end", rt, issued: opts.issued || now, via: K.delegationFor(opts.issued || now, { fields: { may: ["licence", "relay-grant"] } }) }, opts.fields || {});
+      n.sig = { alg: "ed25519", keyId: signer.id, value: "" };
+      n.sig.value = signHex(opts.forger || signer, C.noticeBytes(n));
+      return n;
+    };
+    const why = {
+      good: C.noticeWhy(endOf(), rt, now, K.ROOTS, []), keys: C.noticeWhy(endOf({ fields: { keys: [{ key: hex(32), at: now }] } }), rt, now, K.ROOTS, []),
+      code: C.noticeWhy(endOf({ fields: { code: "AAAA-BBBB-CCCC" } }), rt, now, K.ROOTS, []), otherTeam: C.noticeWhy(endOf(), hex(16), now, K.ROOTS, []),
+      stale: C.noticeWhy(endOf({ issued: now - 10 * MIN }), rt, now, K.ROOTS, []), forged: C.noticeWhy(endOf({ forger: keyPair(false) }), rt, now, K.ROOTS, []),
+    };
+    const want = { good: null, keys: "shape", code: "shape", otherTeam: "rt", stale: "stale", forged: "signature" };
+    return { ok: Object.keys(want).every(k => why[k] === want[k]), detail: brief(why) };
+  }
+  await leg("s37b", teamEndShapeScene, "a team-end notice of the relay's kind, team, time and delegation holds; one carrying keys or a code, for another team, stale or forged is refused by name");
+
   /* ---- the plants: each guard lifted in a copy of relay/core.cjs turns its named leg red, and the product file is never written ---- */
-  const ADOPTED = ["createCore", "judgeCreate", "grantWhy", "grantOk", "judgeLead", "certWhy"];
+  const ADOPTED = ["createCore", "judgeCreate", "grantWhy", "grantOk", "judgeLead", "certWhy", "moveWhy"];
   /* A plant line lifted in a copy of relay/core.cjs, or of relay/team.cjs where the core carries no such line (the team's objects then
      run over the copy, beside the live core). */
   /* `edits`, a planted fault no plant line can lift ({name, edits: [[from, to], ...]}): each `from` found once in relay/core.cjs and
@@ -2896,6 +2949,13 @@ async function main() {
     ["notice-freed-lapse", "s36d", noticeFreedRepeatScene, "a notice's freed name never lapses"],
     ["notice-freed-invite-sockets", "s36e", noticeFreedInviteScene, "an invitation's socket on a freed key stays open after the notice"],
     ["freed-invite-sessions", "s36e", noticeFreedInviteScene, "an invitation's session on a freed key lives on after the notice"],
+    ["move-kind", "s37a", moveDoorScene, "a move door of another kind is judged on"],
+    ["move-key-id", "s37a", moveDoorScene, "a move door's key id is not its lead's"],
+    ["move-from", "s37a", moveDoorScene, "a move door leaving the team it joins is taken"],
+    ["move-rt", "s37a", moveDoorScene, "a move door for another team is taken"],
+    ["move-cert", "s37a", moveDoorScene, "a move door beside another certificate is taken"],
+    ["move-via-key", "s37a", moveDoorScene, "a move door's signer is not the certificate's"],
+    ["move-sig", "s37a", moveDoorScene, "a forged move door is taken"],
   ];
   for (const [tag, id, scene, what] of PLANTS) {
     const line = "p " + id + (typeof tag === "object" ? " planting " + tag.name + " in a copy" : " lifting plant:" + tag) + " turns " + id + " red (" + what + "), and the product file is never written";
