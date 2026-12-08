@@ -1381,6 +1381,7 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
       else if (op === "!insertmacro" && t[1] === "etiudaRemoveTree") removeTree(val(t[2]));
       else if (op === "RMDir") rmdir(t);
       else if (op === "ClearErrors" || op === "DetailPrint") { /* no flag held, nothing shown */ }
+      else if (op === "!insertmacro" && t[1] === "etiudaFailLog") { /* the failure log: none read here (installer-mends im12) */ }
       else throw new Error("the replay does not know " + l);
     }
     if (stack.length || V.$0 !== "kept") throw new Error("the stack or $0 was not left as found");
@@ -1630,7 +1631,7 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
       else if (op === "nsExec::Exec") { const c = val(t[t.length - 1]); out.exec.push(c); out.runs.push({ cmd: c, asUser: asUser > 0 }); stack.push("0"); }
       else if (op === "SetErrorLevel") out.level = t[1];
       else if (op === "Quit") { out.quit = true; return out; }
-      else if (op === "DetailPrint" || (op === "!insertmacro" && t[1] === "etiudaFailBox")) { /* nothing shown here */ }
+      else if (op === "DetailPrint" || (op === "!insertmacro" && /^etiuda(FailBox|FailLog|ProbeMake)$/.test(t[1]))) { /* nothing shown here */ }
       else throw new Error("the reader does not know " + l);
     }
     return out;
@@ -1686,7 +1687,7 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
     "16m control: 9cb2a8ff's lines put back, the move back only into a folder wholly absent and the copy aside then removed regardless, reads red");
   ok(!restoresAside(NSH.replace("      !insertmacro etiudaRenameRetry \"$etiudaAside\" \"$etiudaBase\"\n", "      Rename \"$etiudaAside\" \"$etiudaBase\"\n")),
     "16m control: one plain Rename in place of the retry, a brief lock then ending the run, reads red");
-  ok(!restoresAside(NSH.replace(/\n  \$\{If\} \$\{FileExists\} "\$etiudaAside\\\$\{APP_EXECUTABLE_FILENAME\}"\n  \$\{AndIfNot\} \$\{FileExists\} "\$etiudaBase\\\$\{APP_EXECUTABLE_FILENAME\}"\n    DetailPrint[\s\S]*?\n    Quit\n  \$\{EndIf\}/, "")),
+  ok(!restoresAside(NSH.replace(/\n  \$\{If\} \$\{FileExists\} "\$etiudaAside\\\$\{APP_EXECUTABLE_FILENAME\}"\n  \$\{AndIfNot\} \$\{FileExists\} "\$etiudaBase\\\$\{APP_EXECUTABLE_FILENAME\}"\n    (?:!insertmacro etiudaFailLog [^\n]*\n    )?DetailPrint[\s\S]*?\n    Quit\n  \$\{EndIf\}/, "")),
     "16m control: the refusal taken out, the only copy then removed with the copy aside, reads red");
 
   /* 16n. The running desk is asked to close through a copy of the program the run can reach, and no program a non-administrator

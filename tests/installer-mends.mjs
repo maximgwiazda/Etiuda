@@ -621,7 +621,7 @@ const stepsHaveCodes = nsh => {
   const plain = lines => lines.map(l => l.replace(/\s+# plant:\S+$/, "")).join("\n");
   const b = plain(code(macro(nsh, "etiudaStageBegin"))), sw = plain(code(macro(nsh, "etiudaSwap"))), fail = code(macro(nsh, "etiudaFailBox"));
   const drive = ("\n" + b + "\n").includes("\n!insertmacro etiudaFailBox 20\nSetErrorLevel 20\nQuit\n");
-  const makes = /StrCpy \$etiudaMakeTries 0\n\$\{Do\}\nClearErrors\nCreateDirectory "\$etiudaStage"\n\$\{IfNot\} \$\{Errors\}\n\$\{AndIf\} \$\{FileExists\} "\$etiudaStage\\\*\.\*"\n\$\{ExitDo\}\n\$\{EndIf\}\nIntOp \$etiudaMakeTries \$etiudaMakeTries \+ 1\n\$\{If\} \$etiudaMakeTries >= 30\nDetailPrint [^\n]*\n!insertmacro etiudaStageAbort\n!insertmacro etiudaFailBox 21\nSetErrorLevel 21\nQuit\n\$\{EndIf\}\nDetailPrint [^\n]*\nSleep 2000\n\$\{Loop\}/.test(b);
+  const makes = /StrCpy \$etiudaMakeTries 0\n\$\{Do\}\nClearErrors\nCreateDirectory "\$etiudaStage"\n\$\{IfNot\} \$\{Errors\}\n\$\{AndIf\} \$\{FileExists\} "\$etiudaStage\\\*\.\*"\n\$\{ExitDo\}\n\$\{EndIf\}\nIntOp \$etiudaMakeTries \$etiudaMakeTries \+ 1\n\$\{If\} \$etiudaMakeTries >= 30\n!insertmacro etiudaProbeMake "\$etiudaStage"\n!insertmacro etiudaFailLog 21 [^\n]*\nDetailPrint [^\n]*\n!insertmacro etiudaStageAbort\n!insertmacro etiudaFailBox 21\nSetErrorLevel 21\nQuit\n\$\{EndIf\}\nDetailPrint [^\n]*\nSleep 2000\n\$\{Loop\}/.test(b);
   const back = /DetailPrint [^\n]*could not be moved back[^\n]*\n!insertmacro etiudaStageAbort\n!insertmacro etiudaFailBox 26\nSetErrorLevel 26\nQuit/.test(sw);
   const says = fail[0] === "DetailPrint `Setup stopped with code ${CODE}.`";
   const own = !/etiudaFailBox 2\n/.test(b + "\n") && !/etiudaFailBox 2\n/.test(sw + "\n");
@@ -630,7 +630,7 @@ const stepsHaveCodes = nsh => {
 const sc1 = stepsHaveCodes(NSH);
 check(sc1.ok, "im11b the drive root ends 20, the stage folder (tried 30 times 2 s apart, naming it) 21, the older copy that could not be moved"
   + " back 26, and the box's own line says the code in the detail log; none of them is the generic 2", JSON.stringify(sc1));
-check(!stepsHaveCodes(NSH.replace("    ${If} $etiudaMakeTries >= 30\n      DetailPrint", "    ${If} $etiudaMakeTries >= 1\n      DetailPrint")).ok, "im11b control: the stage folder given up after one try reads red");
+check(!stepsHaveCodes(NSH.replace("    ${If} $etiudaMakeTries >= 30\n      !insertmacro etiudaProbeMake", "    ${If} $etiudaMakeTries >= 1\n      !insertmacro etiudaProbeMake")).ok, "im11b control: the stage folder given up after one try reads red");
 check(!stepsHaveCodes(NSH.replace("    Sleep 2000 # plant:stage-make-waits\n", "")).ok, "im11b control: the stage folder tried again with no wait between reads red");
 check(!stepsHaveCodes(NSH.replace("SetErrorLevel 21 # plant:code-stage-folder", "SetErrorLevel 2")).ok, "im11b control: the stage folder's code back at 2 reads red");
 check(!stepsHaveCodes(NSH.replace("SetErrorLevel 26 # plant:code-moved-back", "SetErrorLevel 2")).ok, "im11b control: the move back's code back at 2 reads red");
@@ -712,6 +712,113 @@ check(cl1.ok, "im11d a stage folder an earlier run left is removed again, 30 tri
 check(!clearsLeftover(NSH.replace("    ${If} $etiudaMakeTries >= 30\n      ${ExitDo}\n", "    ${If} $etiudaMakeTries >= 1\n      ${ExitDo}\n")).ok, "im11d control: the removal tried once reads red");
 check(!clearsLeftover(NSH.replace("    Sleep 2000 # plant:stage-clear-waits\n", "")).ok, "im11d control: the removal tried again with no wait between reads red");
 check(!clearsLeftover(NSH.replace("    !insertmacro etiudaRemoveTree \"$etiudaStage\"\n    ${IfNot}", "    ${IfNot}")).ok, "im11d control: the survivor never removed, only waited for, reads red");
+
+/* ---- im12: A FAILED RUN WRITES A FEW LINES TO THE TEMP FOLDER, A CLEAN ONE WRITES NONE ----
+   etiudaFailLog (shell/installer.nsh) sits at every failure path of the install, immediately before the code is set and the run quits,
+   and nowhere else; it appends to the temp folder's file and to nothing beside the installer. The macro is run line by line with the
+   system calls stood in for, and the sites are read as text. */
+const FAIL_MACROS = ["customCheckAppRunning", "etiudaStageBegin", "etiudaStageEnd", "etiudaSwap", "etiudaOneSetup"];
+const failSites = nsh => {
+  const rows = [];
+  for (const name of FAIL_MACROS) {
+    const m = code(macro(nsh, name)).map(l => l.replace(/\s+[#;] ?plant:\S+$/, ""));
+    m.forEach((l, i) => {
+      const lv = /^SetErrorLevel (\S+)$/.exec(l);
+      if (lv && lv[1] !== "0") {
+        let at = -1;
+        for (let k = i - 1; k >= Math.max(0, i - 16); k--) if (/^!insertmacro etiudaFailLog /.test(m[k])) { at = k; break; }
+        const used = at > -1 ? /^!insertmacro etiudaFailLog (\S+) /.exec(m[at]) : null;
+        const quits = m.slice(i + 1, i + 3).some(x => x === "Quit" || x === "Abort");
+        rows.push({ name, code: lv[1], logged: !!used && used[1] === lv[1], quits });
+      }
+    });
+    m.forEach((l, i) => {
+      if (/^!insertmacro etiudaFailLog /.test(l)) {
+        const c = /^!insertmacro etiudaFailLog (\S+) /.exec(l)[1];
+        const next = m.slice(i + 1, i + 17).find(x => /^SetErrorLevel /.test(x));
+        if (next !== "SetErrorLevel " + c) rows.push({ name, code: c, stray: true });
+      }
+    });
+  }
+  return rows;
+};
+/* The macro body, run: Push and Pop, the struct read of GetLocalTime (2026-12-08 14:05:09), IntFmt, and the file calls over a map. */
+function runFailLog(nsh, args, files, temp) {
+  const lines = code(macro(nsh, "etiudaFailLog")).map(l => l.replace(/\s+[#;] ?plant:\S+$/, ""));
+  const V = { $TEMP: temp }, stack = [], handles = [];
+  let errors = false;
+  const DEF = { ETIUDA_FAIL_LOG: "etiuda-setup-failure.log", PRODUCT_NAME: "Etiuda Test Service", CODE: args[0], WHAT: args[1], WIN: args[2] };
+  const val = s => String(s).replace(/^"(.*)"$/, "$1").replace(/\$\{(\w+)\}/g, (m, d) => DEF[d] !== undefined ? DEF[d] : m)
+    .replace(/\$\\r/g, "\r").replace(/\$\\n/g, "\n").replace(/\$(R\d|TEMP)/g, (m, v) => V["$" + v] !== undefined ? V["$" + v] : m);
+  const open = [];
+  for (const raw of lines) {
+    const ifm = /^\$\{(If|IfNot)\} (.*)$/.exec(raw);
+    if (ifm) { if (ifm[2] !== "${Errors}") throw new Error("the log's reader does not know " + raw); open.push(ifm[1] === "If" ? errors : !errors); continue; }
+    if (raw === "${EndIf}") { open.pop(); continue; }
+    if (!open.every(Boolean)) continue;
+    const tk = raw.match(/"[^"]*"|'[^']*'|\S+/g), op = tk[0];
+    if (op === "Push") stack.push(V[tk[1]]);
+    else if (op === "Pop") V[tk[1]] = stack.pop();
+    else if (op === "System::Alloc") stack.push("mem");
+    else if (op === "System::Call") {
+      const body = tk.slice(1).join(" ");
+      if (/^'\*\$R0\(/.test(body)) Object.assign(V, { $R1: "2026", $R2: "12", $R3: "8", $R4: "14", $R5: "5", $R6: "9" });
+      else if (!/^'kernel32::GetLocalTime\(p R0\)'$/.test(body)) throw new Error("the log's reader does not know " + raw);
+    }
+    else if (op === "System::Free") { /* nothing held */ }
+    else if (op === "IntFmt") V[tk[1]] = String(Number(val(tk[3]))).padStart(2, "0");
+    else if (op === "ClearErrors") errors = false;
+    else if (op === "FileOpen") {
+      const p = val(tk[2]), mode = tk[3];
+      if (!/^(a)$/.test(mode)) throw new Error("the log opens with " + mode);
+      if (files.locked) { errors = true; continue; }
+      if (!files.map.has(p)) files.map.set(p, "");
+      handles.push(p); V[tk[1]] = "h" + (handles.length - 1);
+    }
+    else if (op === "FileSeek") { /* append: the end */ }
+    else if (op === "FileWrite") { const p = handles[+V[tk[1]].slice(1)]; files.map.set(p, files.map.get(p) + val(tk[2])); }
+    else if (op === "FileClose") { /* nothing held */ }
+    else throw new Error("the log's reader does not know " + raw);
+  }
+  return { stack, V };
+}
+const failLog = nsh => {
+  const sites = failSites(nsh);
+  const bad = sites.filter(s => s.stray || !s.logged || !s.quits);
+  const eachLogged = sites.length >= 13 && bad.length === 0;
+  const files = { map: new Map() };
+  const r1 = tryOr(() => runFailLog(nsh, ["24", "stage\\Etiuda.exe stays open elsewhere", "32"], files, "T"), null);
+  const r2 = tryOr(() => runFailLog(nsh, ["21", "cannot make S", "5"], files, "T"), null);
+  const text = files.map.get("T\\etiuda-setup-failure.log") || "";
+  const body = "Etiuda Test Service setup stopped\r\ntime: 2026-12-08 14:05:09\r\ncode: 24\r\nstep: stage\\Etiuda.exe stays open elsewhere\r\nwindows: 32\r\n\r\n";
+  const wrote = !!r1 && !!r2 && text.startsWith(body) && text.includes("code: 21\r\nstep: cannot make S\r\nwindows: 5\r\n") && files.map.size === 1
+    && r1.stack.length === 0;
+  const held = { map: new Map(), locked: true };
+  const quiet = !!tryOr(() => runFailLog(nsh, ["24", "x", "none"], held, "T"), null) && held.map.size === 0;
+  const m = macro(nsh, "etiudaFailLog") + macro(nsh, "etiudaProbeMake") + macro(nsh, "etiudaProbeOpen");
+  const place = !/\$EXEDIR|\$EXEPATH|\$INSTDIR|\$CMDLINE|\$PLUGINSDIR/.test(m) && /FileOpen \$R0 "\$TEMP\\\$\{ETIUDA_FAIL_LOG\}" a\b/.test(m);
+  const noOther = (nsh.match(/FileOpen \$\w+ [^\n]* [wa]\n/g) || []).length === 1;
+  const probes = /CreateDirectoryW\(w "\$\{PATH\}"/.test(m) && /CreateFileW\(w "\$\{PATH\}", i 0x80000000, i 1,/.test(m)
+    && code(macro(nsh, "etiudaStageEnd")).join("\n").includes("${If} $etiudaWholeCode == \"24\"\n!insertmacro etiudaProbeOpen")
+    && code(macro(nsh, "etiudaStageBegin")).join("\n").includes("!insertmacro etiudaProbeMake \"$etiudaStage\"");
+  return { ok: eachLogged && wrote && quiet && place && noOther && probes, eachLogged, sites: sites.length, bad, wrote, quiet, place, noOther, probes, text };
+};
+const fl1 = failLog(NSH);
+check(fl1.ok, "im12a every failure path of the install writes the failure log (the code, what it could not open or make, Windows' code where the"
+  + " step has one, the time) in the temp folder, appended and nowhere beside the installer, immediately before it sets its code and quits;"
+  + " nothing else writes it, and a log that cannot be opened ends nothing", JSON.stringify(Object.assign({}, fl1, { text: undefined })));
+{
+  const dropOne = NSH.replace("    !insertmacro etiudaFailLog 20 \"$INSTDIR is a drive root\" \"none\"\n", "");
+  check(dropOne !== NSH && !failLog(dropOne).ok, "im12 control: the drive root's failure not logged reads red");
+  const cleanLogs = NSH.replace("  ${If} $1 == \"1\" # plant:walk-after-22\n", "  !insertmacro etiudaFailLog 22 \"x\" \"none\"\n  ${If} $1 == \"1\" # plant:walk-after-22\n");
+  check(cleanLogs !== NSH && !failLog(cleanLogs).ok, "im12 control: a log written on the path of a stage that is whole reads red");
+  const beside = NSH.replace("FileOpen $R0 \"$TEMP\\${ETIUDA_FAIL_LOG}\" a", "FileOpen $R0 \"$EXEDIR\\${ETIUDA_FAIL_LOG}\" a");
+  check(beside !== NSH && !failLog(beside).ok, "im12 control: the log beside the installer instead of in the temp folder reads red");
+  const trunc = NSH.replace("FileOpen $R0 \"$TEMP\\${ETIUDA_FAIL_LOG}\" a", "FileOpen $R0 \"$TEMP\\${ETIUDA_FAIL_LOG}\" w");
+  check(trunc !== NSH && !failLog(trunc).ok, "im12 control: the log opened for writing over, losing an earlier failure's lines, reads red");
+  const noWin = NSH.replace("    FileWrite $R0 \"windows: ${WIN}$\\r$\\n$\\r$\\n\"\n", "");
+  check(noWin !== NSH && !failLog(noWin).ok, "im12 control: the log without Windows' code reads red");
+}
 
 console.log("\n#counts checks=" + asserted + " failed=" + failed + " notRun=" + notRun);
 console.log("installer-mends " + (failed ? failed + " failure(s)" : "passed " + asserted + " check(s)"));

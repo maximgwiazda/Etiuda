@@ -100,7 +100,7 @@ An all-users install started already elevated, with no person's own instance to 
 per-user copy to its own uninstaller, run silently as that account the next time it signs in, keeping its data.
 
 1618 and 740 are the codes Windows itself uses for these cases; the deployment tool still needs them mapped, 1618 to a
-retry and 740, 2 and 20 to 26 to a failure.
+retry and 740, 2 and 20 to 26 to a failure. A run that ends on one of these codes also appends a few lines to `etiuda-setup-failure.log` in the temp folder of the account that ran it (the code, the file or folder it could not open or make, Windows' own code where the step has one, and the time); a run that finishes writes nothing.
 
 ### Detecting it, and packaging it
 

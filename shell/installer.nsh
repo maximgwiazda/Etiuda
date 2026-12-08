@@ -602,6 +602,9 @@
       ${If} ${Cmd} `MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "$R9" /SD IDCANCEL IDRETRY`
         StrCpy $R7 0
       ${Else}
+        !ifmacrodef etiudaFailLog
+          !insertmacro etiudaFailLog 1618 "${APP_EXECUTABLE_FILENAME} was still running" "none"
+        !endif
         # The installer's files staged beside the install go with it (etiudaStageAbort, below; Studio has none).
         !ifmacrodef etiudaStageAbort
           !insertmacro etiudaStageAbort
@@ -874,6 +877,8 @@ Var etiudaDropRoot
 Var etiudaDropList
 Var etiudaRenameTries
 Var etiudaMakeTries
+Var etiudaWholeFile
+Var etiudaFailWin
 Var etiudaWholeCode
 Var etiudaWholeWhy
 # Every folder below is removed by the walk that never enters a link (customHeader's ${ETIUDA_REMOVE_TREE}, through
@@ -958,6 +963,65 @@ Var etiudaWholeWhy
   ${EndIf}
 !macroend
 
+# A FAILED RUN LEAVES A FEW LINES in the temp folder, never beside the installer (which may sit on a read-only share), and a
+# run that finishes writes none: the code, what could not be opened or made, Windows' own code where the step has one (a probe of
+# the same call; a rename has none to read), and the time.
+!define ETIUDA_FAIL_LOG "etiuda-setup-failure.log"
+!macro etiudaProbeMake PATH
+  Push $R0
+  System::Call 'kernel32::CreateDirectoryW(w "${PATH}", p 0) i .R0 ?e'
+  Pop $etiudaFailWin
+  Pop $R0
+!macroend
+# Read-only with the share mode FileOpen uses, so it meets the refusal FileOpen met.
+!macro etiudaProbeOpen PATH
+  Push $R0
+  System::Call 'kernel32::CreateFileW(w "${PATH}", i 0x80000000, i 1, p 0, i 3, i 0, p 0) i .R0 ?e'
+  Pop $etiudaFailWin
+  ${If} $etiudaFailWin == 0
+    System::Call 'kernel32::CloseHandle(i R0)'
+  ${EndIf}
+  Pop $R0
+!macroend
+!macro etiudaFailLog CODE WHAT WIN
+  Push $R0
+  Push $R1
+  Push $R2
+  Push $R3
+  Push $R4
+  Push $R5
+  Push $R6
+  System::Alloc 16
+  Pop $R0
+  System::Call 'kernel32::GetLocalTime(p R0)'
+  System::Call '*$R0(&i2 .R1, &i2 .R2, &i2, &i2 .R3, &i2 .R4, &i2 .R5, &i2 .R6)'
+  System::Free $R0
+  IntFmt $R2 "%02d" $R2
+  IntFmt $R3 "%02d" $R3
+  IntFmt $R4 "%02d" $R4
+  IntFmt $R5 "%02d" $R5
+  IntFmt $R6 "%02d" $R6
+  ClearErrors
+  FileOpen $R0 "$TEMP\${ETIUDA_FAIL_LOG}" a
+  ${IfNot} ${Errors}
+    FileSeek $R0 0 END
+    FileWrite $R0 "${PRODUCT_NAME} setup stopped$\r$\n"
+    FileWrite $R0 "time: $R1-$R2-$R3 $R4:$R5:$R6$\r$\n"
+    FileWrite $R0 "code: ${CODE}$\r$\n"
+    FileWrite $R0 "step: ${WHAT}$\r$\n"
+    FileWrite $R0 "windows: ${WIN}$\r$\n$\r$\n"
+    FileClose $R0
+  ${EndIf}
+  ClearErrors
+  Pop $R6
+  Pop $R5
+  Pop $R4
+  Pop $R3
+  Pop $R2
+  Pop $R1
+  Pop $R0
+!macroend
+
 # A run that ends before the swap takes back what it wrote: the staged folder, and the setup copy installApplicationFiles
 # left for an updater this product does not have (customInstall takes it back on success). The installed copy is untouched.
 !macro etiudaStageAbort
@@ -1005,6 +1069,7 @@ Var etiudaWholeWhy
   # A drive root has no folder beside it, and its uninstall would empty the drive.
   StrLen $0 $etiudaBase
   ${If} $0 < 4
+    !insertmacro etiudaFailLog 20 "$INSTDIR is a drive root" "none"
     DetailPrint `Not installing into "$INSTDIR", a drive root.`
     !insertmacro etiudaFailBox 20
     SetErrorLevel 20 # plant:code-drive-root
@@ -1026,6 +1091,7 @@ Var etiudaWholeWhy
   ${EndIf}
   ${If} ${FileExists} "$etiudaAside\${APP_EXECUTABLE_FILENAME}"
   ${AndIfNot} ${FileExists} "$etiudaBase\${APP_EXECUTABLE_FILENAME}"
+    !insertmacro etiudaFailLog 1618 "$etiudaAside could not be moved back to $etiudaBase" "none"
     DetailPrint `The installed copy is in "$etiudaAside" and could not be moved back; it stays there as it was.`
     !insertmacro etiudaFailBox 1618
     SetErrorLevel 1618
@@ -1050,6 +1116,7 @@ Var etiudaWholeWhy
     ${Loop}
     FindClose $0
     ${If} $2 == "theirs"
+      !insertmacro etiudaFailLog 2 "$etiudaBase holds other files" "none"
       DetailPrint `Not installing into "$etiudaBase", which holds other files.`
       ${IfNot} ${Silent}
         MessageBox MB_OK|MB_ICONSTOP "$(etiudaFolderNotOurs)" /SD IDOK
@@ -1077,6 +1144,7 @@ Var etiudaWholeWhy
   # is never reused and renamed into place with that account's rights. Nothing of this run's is written yet; retry later.
   ${If} ${FileExists} "$etiudaStage\*.*"
   ${OrIf} ${FileExists} "$etiudaStage"
+    !insertmacro etiudaFailLog 1618 "$etiudaStage is still there after its removal" "none"
     DetailPrint `"$etiudaStage" is still there after its removal; the installed copy stays as it was.`
     !insertmacro etiudaFailBox 1618
     SetErrorLevel 1618
@@ -1093,6 +1161,8 @@ Var etiudaWholeWhy
     ${EndIf}
     IntOp $etiudaMakeTries $etiudaMakeTries + 1 # plant:stage-make-own-count
     ${If} $etiudaMakeTries >= 30
+      !insertmacro etiudaProbeMake "$etiudaStage"
+      !insertmacro etiudaFailLog 21 "cannot make $etiudaStage" "$etiudaFailWin"
       DetailPrint `Cannot write "$etiudaStage" beside the install.`
       !insertmacro etiudaStageAbort
       !insertmacro etiudaFailBox 21
@@ -1134,6 +1204,11 @@ Var etiudaWholeWhy
     ${EndIf}
   ${EndIf}
   ${If} $1 != "1"
+    StrCpy $etiudaFailWin "none"
+    ${If} $etiudaWholeCode == "24"
+      !insertmacro etiudaProbeOpen "$etiudaStage\$etiudaWholeFile"
+    ${EndIf}
+    !insertmacro etiudaFailLog $etiudaWholeCode "$etiudaWholeWhy" "$etiudaFailWin"
     DetailPrint `The files staged in "$etiudaStage" are not complete: $etiudaWholeWhy.`
     !insertmacro etiudaStageAbort
     !insertmacro etiudaFailBox $etiudaWholeCode
@@ -1191,6 +1266,7 @@ Var etiudaWholeWhy
     ${DoWhile} ${FileExists} "$etiudaAside\*.*"
       IntOp $0 $0 + 1
       ${If} $0 > 9
+        !insertmacro etiudaFailLog 1618 "$etiudaAside is still there and could not be kept under another name" "none"
         DetailPrint `"$etiudaAside" is still there and could not be kept under another name; the installed copy stays as it was.`
         !insertmacro etiudaStageAbort
         SetErrorLevel 1618
@@ -1204,6 +1280,7 @@ Var etiudaWholeWhy
   ${If} ${FileExists} "$etiudaBase\${APP_EXECUTABLE_FILENAME}"
     !insertmacro etiudaRenameRetry "$etiudaBase" "$etiudaAside"
     ${If} $0 != "moved"
+      !insertmacro etiudaFailLog 1618 "$etiudaBase is locked" "none"
       DetailPrint `"$etiudaBase" is locked; the installed copy stays as it was.`
       !insertmacro etiudaStageAbort
       SetErrorLevel 1618
@@ -1219,6 +1296,7 @@ Var etiudaWholeWhy
     ${If} ${Errors}
       # A copy cut short is taken back by the staged names, the walk the older folder's clean-up uses (etiudaDropOldFiles),
       # so the folder keeps what it held besides: never set aside, whose removal would take a person's files with it.
+      !insertmacro etiudaFailLog 1618 "cannot copy the staged files into $etiudaBase" "none"
       DetailPrint `Cannot copy the staged files into "$etiudaBase"; what was copied is taken back.`
       StrCpy $etiudaDropList $etiudaStage
       StrCpy $etiudaDropRoot $etiudaBase
@@ -1236,6 +1314,7 @@ Var etiudaWholeWhy
       ${If} $etiudaAsideMade == "1"
         !insertmacro etiudaRenameRetry "$etiudaAside" "$etiudaBase"
         ${If} $0 != "moved"
+          !insertmacro etiudaFailLog 26 "$etiudaAside could not be moved back to $etiudaBase" "none"
           DetailPrint `The installed copy is in "$etiudaAside" and could not be moved back; the next run moves it back first.`
           !insertmacro etiudaStageAbort
           !insertmacro etiudaFailBox 26
@@ -1244,6 +1323,7 @@ Var etiudaWholeWhy
         ${EndIf}
         StrCpy $etiudaAsideMade "0"
       ${EndIf}
+      !insertmacro etiudaFailLog 1618 "the staged folder could not take the name $etiudaBase" "none"
       DetailPrint `The staged folder could not take the name "$etiudaBase"; the installed copy stays as it was.`
       !insertmacro etiudaStageAbort
       SetErrorLevel 1618
@@ -1525,6 +1605,7 @@ Function etiudaStageWhole
   etiudaWholeHeld:
     StrCpy $etiudaWholeCode "24" # plant:code-held
     StrCpy $etiudaWholeWhy "$R3 stays open elsewhere"
+    StrCpy $etiudaWholeFile "$R3"
     Goto etiudaWholeOut
   etiudaWholeSize:
     StrCpy $etiudaWholeCode "25"
@@ -1736,6 +1817,7 @@ FunctionEnd
           ${ExitDo}
         ${EndIf}
       ${Loop}
+      !insertmacro etiudaFailLog 1618 "another Setup of this product is already running" "none"
       SetErrorLevel 1618
       Quit # plant:one-setup-quits
     ${EndIf}
