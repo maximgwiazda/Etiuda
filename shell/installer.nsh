@@ -1060,7 +1060,19 @@ Var etiudaWholeWhy
     Pop $2
     Pop $1
   ${EndIf}
-  !insertmacro etiudaRemoveTree "$etiudaStage"
+  # A stage an earlier run left, with a file a scanner still holds, is removed again for up to a minute, 30 tries 2 s apart.
+  StrCpy $etiudaMakeTries 0
+  ${Do}
+    !insertmacro etiudaRemoveTree "$etiudaStage"
+    ${IfNot} ${FileExists} "$etiudaStage"
+      ${ExitDo}
+    ${EndIf}
+    IntOp $etiudaMakeTries $etiudaMakeTries + 1 # plant:stage-clear-own-count
+    ${If} $etiudaMakeTries >= 30
+      ${ExitDo}
+    ${EndIf}
+    Sleep 2000 # plant:stage-clear-waits
+  ${Loop}
   # A stage folder that outlives its removal is another account's, made under a parent anyone may write to and held open: it
   # is never reused and renamed into place with that account's rights. Nothing of this run's is written yet; retry later.
   ${If} ${FileExists} "$etiudaStage\*.*"

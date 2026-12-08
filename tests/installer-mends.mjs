@@ -630,7 +630,7 @@ const stepsHaveCodes = nsh => {
 const sc1 = stepsHaveCodes(NSH);
 check(sc1.ok, "im11b the drive root ends 20, the stage folder (tried 30 times 2 s apart, naming it) 21, the older copy that could not be moved"
   + " back 26, and the box's own line says the code in the detail log; none of them is the generic 2", JSON.stringify(sc1));
-check(!stepsHaveCodes(NSH.replace("    ${If} $etiudaMakeTries >= 30\n", "    ${If} $etiudaMakeTries >= 1\n")).ok, "im11b control: the stage folder given up after one try reads red");
+check(!stepsHaveCodes(NSH.replace("    ${If} $etiudaMakeTries >= 30\n      DetailPrint", "    ${If} $etiudaMakeTries >= 1\n      DetailPrint")).ok, "im11b control: the stage folder given up after one try reads red");
 check(!stepsHaveCodes(NSH.replace("    Sleep 2000 # plant:stage-make-waits\n", "")).ok, "im11b control: the stage folder tried again with no wait between reads red");
 check(!stepsHaveCodes(NSH.replace("SetErrorLevel 21 # plant:code-stage-folder", "SetErrorLevel 2")).ok, "im11b control: the stage folder's code back at 2 reads red");
 check(!stepsHaveCodes(NSH.replace("SetErrorLevel 26 # plant:code-moved-back", "SetErrorLevel 2")).ok, "im11b control: the move back's code back at 2 reads red");
@@ -698,6 +698,20 @@ check(!ends(NSH.replace("  ${If} $1 == \"1\" # plant:walk-after-22\n    Call eti
   "  Call etiudaStageWhole\n  Pop $0\n  ${If} $0 != \"1\"\n    StrCpy $1 \"0\"\n  ${EndIf}\n")).ok,
   "im11c control: the walk run over a stage that has no program, which names it 23, reads red");
 check(!ends(NSH.replace("  StrCpy $etiudaWholeCode \"22\"\n", "")).ok, "im11c control: no code set for a missing program reads red");
+
+/* im11d: A STAGE AN EARLIER RUN LEFT is removed again for up to a minute (30 tries 2 s apart) before the survivor check, which stays
+   as it was (install-plan-selftest 16k): the check itself neither removes nor waits. */
+const clearsLeftover = nsh => {
+  const b = code(macro(nsh, "etiudaStageBegin")).map(l => l.replace(/\s+# plant:\S+$/, "")).join("\n");
+  const loop = /StrCpy \$etiudaMakeTries 0\n\$\{Do\}\n!insertmacro etiudaRemoveTree "\$etiudaStage"\n\$\{IfNot\} \$\{FileExists\} "\$etiudaStage"\n\$\{ExitDo\}\n\$\{EndIf\}\nIntOp \$etiudaMakeTries \$etiudaMakeTries \+ 1\n\$\{If\} \$etiudaMakeTries >= 30\n\$\{ExitDo\}\n\$\{EndIf\}\nSleep 2000\n\$\{Loop\}\n\$\{If\} \$\{FileExists\} "\$etiudaStage\\\*\.\*"\n\$\{OrIf\} \$\{FileExists\} "\$etiudaStage"\n/.test(b);
+  const once = (b.match(/!insertmacro etiudaRemoveTree "\$etiudaStage"/g) || []).length === 1;
+  return { ok: loop && once, loop, once };
+};
+const cl1 = clearsLeftover(NSH);
+check(cl1.ok, "im11d a stage folder an earlier run left is removed again, 30 tries 2 s apart, and only then is a survivor refused", JSON.stringify(cl1));
+check(!clearsLeftover(NSH.replace("    ${If} $etiudaMakeTries >= 30\n      ${ExitDo}\n", "    ${If} $etiudaMakeTries >= 1\n      ${ExitDo}\n")).ok, "im11d control: the removal tried once reads red");
+check(!clearsLeftover(NSH.replace("    Sleep 2000 # plant:stage-clear-waits\n", "")).ok, "im11d control: the removal tried again with no wait between reads red");
+check(!clearsLeftover(NSH.replace("    !insertmacro etiudaRemoveTree \"$etiudaStage\"\n    ${IfNot}", "    ${IfNot}")).ok, "im11d control: the survivor never removed, only waited for, reads red");
 
 console.log("\n#counts checks=" + asserted + " failed=" + failed + " notRun=" + notRun);
 console.log("installer-mends " + (failed ? failed + " failure(s)" : "passed " + asserted + " check(s)"));

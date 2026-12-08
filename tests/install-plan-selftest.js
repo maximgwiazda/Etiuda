@@ -1468,7 +1468,7 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
      it was; the survivor is not the run's to remove again. */
   const refusesSurvivor = nsh => {
     const b = code(macro(nsh, "etiudaStageBegin"));
-    const m = /\n\s*!insertmacro etiudaRemoveTree "\$etiudaStage"\n\s*\$\{If\} \$\{FileExists\} "\$etiudaStage\\\*\.\*"\n\s*\$\{OrIf\} \$\{FileExists\} "\$etiudaStage"\n([\s\S]*?)\n\s*\$\{EndIf\}\n\s*StrCpy \$etiudaMakeTries 0\n\s*\$\{Do\}\n\s*ClearErrors\n\s*CreateDirectory "\$etiudaStage"\n/.exec(b);
+    const m = /\n\s*\$\{Loop\}\n\s*\$\{If\} \$\{FileExists\} "\$etiudaStage\\\*\.\*"\n\s*\$\{OrIf\} \$\{FileExists\} "\$etiudaStage"\n([\s\S]*?)\n\s*\$\{EndIf\}\n\s*StrCpy \$etiudaMakeTries 0\n\s*\$\{Do\}\n\s*ClearErrors\n\s*CreateDirectory "\$etiudaStage"\n/.exec(b);
     if (!m) return false;
     const block = m[1];
     return /!insertmacro etiudaFailBox 1618\n\s*SetErrorLevel 1618\n\s*Quit$/.test(block.trim())
@@ -1477,7 +1477,7 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
   };
   ok(refusesSurvivor(NSH), "16k a stage folder still there after its removal is refused before CreateDirectory: the run ends 1618, writes"
     + " nothing, and never renames another account's folder into place");
-  ok(!refusesSurvivor(NSH.replace(/(\n  !insertmacro etiudaRemoveTree "\$etiudaStage"\n)(?:  #[^\n]*\n)*  \$\{If\} \$\{FileExists\} "\$etiudaStage\\\*\.\*"\n[\s\S]*?\n  \$\{EndIf\}\n/, "$1")),
+  ok(!refusesSurvivor(NSH.replace(/(\n  \$\{Loop\}\n)(?:  #[^\n]*\n)*  \$\{If\} \$\{FileExists\} "\$etiudaStage\\\*\.\*"\n[\s\S]*?\n  \$\{EndIf\}\n/, "$1")),
     "16k control: the surviving folder reused, as at 5bff2b4d, reads red");
   ok(!refusesSurvivor(NSH.replace(/(is still there after its removal[^\n]*\n    !insertmacro etiudaFailBox 1618\n)    SetErrorLevel 1618\n    Quit\n/, "$1")),
     "16k control: the refusal noted and the run going on into that folder reads red");
