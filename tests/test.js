@@ -5649,7 +5649,7 @@ function activeStateTests() {
   eq("the edition's pill is labelled by its rev, its title and its read-aloud label carrying the dated edition after it; with no date the rev alone, with no rev the date",
     got, [["Changes in rev 7 2", "Only the cards rev 7 (2026-09-20) changed or added", "Only the cards rev 7 (2026-09-20) changed or added"],
           ["Changes in rev 7 2", "Only the cards rev 7 changed or added", "Only the cards rev 7 changed or added"],
-          ["Changes in 2026-09-20 2", "Only the cards revision 2026-09-20 changed or added", "Only the cards revision 2026-09-20 changed or added"]]);
+          ["Changes in 2026-09-20 2", "Only the cards changed or added in revision 2026-09-20", "Only the cards changed or added in revision 2026-09-20"]]);
   try {
     const [nameOf, label, stamp, said] = new Function("t", "fileStamp", ["function catalogVersionLabel(", "function editionNameOf(",
       "function editionRevText(", "function editionLabel(", "function editionSaid(", "function catalogStamp("].map(m => slice("catalog.js", m)).join("\n")
@@ -7506,11 +7506,11 @@ function libraryRowsTests() {
     const at = (ver, rev) => new Function("mtCatalogPlace", "eSaveTrouble", "pack", "eDeskRefused", "E_CATALOG_VERSION", "E_CATALOG_REV", "editionNameOf",
       extractDecl(mt, "function mtSafe(") + "\n" + extractDecl(mt, "function mtReadings(") + "\nreturn mtReadings;")(
       () => ({ file: "team.ec", copy: "Documents", folder: "-" }), () => null, {}, () => [], ver, rev, named)()
-      .filter(x => x.k === "rev" || x.k === "revision").map(x => x.k + ": " + x.v).join(" | ");
+      .filter(x => x.k === "rev" || x.k === "date").map(x => x.k + ": " + x.v).join(" | ");
     mtEdition = [at("15", 3), at("2026-09-20a", 3), at(null, 3), at("2026-09-20a", null), at(null, null)];
   } catch (e) { mtEdition = "mtReadings did not run: " + e.message; }
   eq("Maintenance gives a catalog's rev a row of its own and its dated edition the row after it, and the word edition stands only over a dated edition",
-    mtEdition, ["rev: 3", "rev: 3 | revision: 2026-09-20a", "rev: 3", "revision: 2026-09-20a", "revision: -"]);
+    mtEdition, ["rev: 3", "rev: 3 | date: 2026-09-20a", "rev: 3", "date: 2026-09-20a", "date: -"]);
   const lists = extractDecl(manageSrc, "function openManage(");
   eq("the copied report carries where the catalog lies and never its file's own name, which the panel alone shows",
     [/\nfile: /.test(report), /\ncopy: Documents\n/.test(report), /team\.ec/.test(wired), /\ncopy: Documents\n/.test(wired),

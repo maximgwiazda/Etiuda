@@ -2350,8 +2350,8 @@ async function parent() {
     /* ---- updates 3: an edition for a newer Etiuda is kept and not used. The lab's engine is the tree's built file, so the
        shell reads minEngine against the version the build wrote. The edition in use stays, nothing offers the waiting one,
        and the agent is told in the copywriter's words which release it waits for, on every route a person reaches it by. */
-    const NEWER_LINE = "This revision needs Etiuda 99.0.0 or newer, so it is kept but not used yet, and the revision in use stays as it is."
-      + " Once a newer Etiuda is installed, the new revision is offered here.";
+    const NEWER_LINE = "This revision needs Etiuda 99.0.0 or newer, so it is kept but not used yet, and the one in use stays as it is."
+      + " Once a newer Etiuda is installed, it is offered here.";
     nodeRequire("./engine.js").ensureOutputs(); /* the outputs are this source's first (tests/engine.js ensureOutputs) */
     const withEngine = lab => { fs.mkdirSync(path.join(lab, "engine"), { recursive: true });
       fs.copyFileSync(path.join(ROOT, "engine", "etiuda.html"), path.join(lab, "engine", "etiuda.html")); return lab; };

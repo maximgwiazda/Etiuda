@@ -839,7 +839,7 @@ function eOfferCatalogDialog(c,src){
   if(src.asked || src.reopened){ const yes=wrap.querySelector("#ecYes"); if(yes) yes.focus(); }
   // The offer takes no focus, so the ear is told where it is.
   if(arriving) editionSay(editionSaid(ed,t("Rev {R} is waiting to be loaded; the offer is under the catalog's name."),
-    t("Revision {E} is waiting to be loaded; the offer is under the catalog's name.")));
+    t("Revision {E} is waiting to be loaded. The offer is under the catalog's name.")));
   return true;
 }
 /* AN EDITION LOADED: its marks are written into the catalog's layer before the desk starts again, so the first
