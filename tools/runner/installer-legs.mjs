@@ -1452,19 +1452,52 @@ function shortSetup(rec) {
   if (!stillListed || !left) throw new NoVerdict("the short build is not short as meant: listed " + yes(stillListed) + ", absent " + yes(left));
   return exe;
 }
+/* The installer's failure log (shell/installer.nsh etiudaFailLog) in the temp folder of the account that ran it: blocks of "<product>
+   setup stopped" and its time, code, step and windows lines, each ended by a blank line, only ever appended. */
+const FAIL_LOG = "etiuda-setup-failure.log";
+/* The temp folder Windows gives this account's processes (GetTempPath: TMP, then TEMP), which the installer started here inherits. */
+const tempOfAccount = () => process.env.TMP || process.env.TEMP || os.tmpdir();
+const sizeOr0 = (f) => { try { return fs.statSync(f).size; } catch (e) { return 0; } };
+function failLogBlocks(text) {
+  const out = [];
+  for (const chunk of String(text).split(/\r?\n\r?\n/)) {
+    const lines = chunk.split(/\r?\n/).filter((l) => l.length);
+    const head = /^(.*) setup stopped$/.exec(lines[0] || "");
+    if (!head) continue;
+    const b = { product: head[1], time: "", code: "", step: "", windows: "" };
+    for (const l of lines.slice(1)) { const m = /^(time|code|step|windows): (.*)$/.exec(l); if (m) b[m[1]] = m[2]; }
+    out.push(b);
+  }
+  return out;
+}
+/* What the log says of one run: its last block among those appended past `from`, the file's size in bytes before the run (the text read
+   as latin1, one character a byte), so a block an earlier run left never stands in; ok where that block carries `code`. */
+function failLogSays(text, from, code) {
+  const blocks = failLogBlocks(String(text).slice(from)); /* plant:fail-log-since */
+  const block = blocks.length ? blocks[blocks.length - 1] : null;
+  return { block, ok: !!block && block.code === String(code) }; /* plant:fail-log-code */
+}
 async function shortStage(rec) {
   const short = shortSetup(rec);
   const dir = await installMachine(rec, NEWER, "n");
   const before = manifest(dir), dv = valueOf(regKey(KM.uninstall), "DisplayVersion");
+  const log = path.join(tempOfAccount(), FAIL_LOG), logFrom = sizeOr0(log);
   const r = await runExe(short, ["/S"], 600000);
   const d = manifestDiff(before, manifest(dir));
+  let logText = "";
+  try { logText = fs.readFileSync(log, "latin1"); } catch (e) { logText = ""; }
+  const said = failLogSays(logText, logFrom, 23), block = said.block;
   const facts = { exit: r.timedOut ? "timeout" : r.code, same: !d.changed.length && !d.gone.length && !d.added.length,
     dv: valueOf(regKey(KM.uninstall), "DisplayVersion") === dv && !!dv, staged: fs.existsSync(dir + STAGED) };
   rec.f("exit", facts.exit); rec.f("files-as-they-were", yes(facts.same)); rec.f("changed", few(d.changed.concat(d.gone, d.added)) || 0);
   rec.f("displayversion-kept", yes(facts.dv)); rec.f("staging-left", yes(facts.staged));
-  const ok = facts.exit === 23 && facts.same && facts.dv && !facts.staged;
-  rec.end(ok, ok ? "a package one listed file short was refused with 23: the installed copy, its files and its DisplayVersion as they were, no staging folder left"
-    : "the short package: exit " + facts.exit + " (23 wanted), files as they were " + yes(facts.same) + ", DisplayVersion kept " + yes(facts.dv) + ", staging left " + yes(facts.staged));
+  rec.f("log-bytes-before", logFrom); rec.f("log-block", yes(!!block));
+  if (block) { rec.f("log-code", block.code); rec.f("log-step", block.step); rec.f("log-windows", block.windows); rec.f("log-time", block.time); }
+  const ok = facts.exit === 23 && facts.same && facts.dv && !facts.staged && said.ok;
+  rec.end(ok, ok ? "a package one listed file short was refused with 23: the installed copy, its files and its DisplayVersion as they were, no staging folder left,"
+    + " and the failure log in the account's temp folder gained a block with code 23 (step " + block.step + ")"
+    : "the short package: exit " + facts.exit + " (23 wanted), files as they were " + yes(facts.same) + ", DisplayVersion kept " + yes(facts.dv) + ", staging left " + yes(facts.staged)
+      + ", " + (block ? "the failure log's last new block has code " + block.code + " (23 wanted)" : "no block appended to " + log + " by this run"));
 }
 
 /* pre-own-survives (B1): "an install or an update never removes what it did not put there". N for all users into an empty folder;

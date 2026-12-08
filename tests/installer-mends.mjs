@@ -39,6 +39,7 @@
  *       a  the uninstall's end counts only samples after the spawn and wants a window of the uninstaller first
  *       b  one pattern names the uninstaller's processes, its temporary copy Un.exe among them
  *       c  a leg named on the command line that gives no verdict turns the run red
+ *       d  short-stage reads the block its refused install appended to the failure log
  * Each check is followed by its controls: one deciding line changed in memory, which must read red alone.
  */
 import { spawnSync } from "node:child_process";
@@ -904,6 +905,44 @@ check(ex.ok, "im13c the legs' exit: a leg named on the command line that ends wi
 {
   const lifted = liftLine(LEGS, "named-no-verdict", "  const unheld = 0;");
   check(!!lifted && !exitRule(lifted).ok, "im13c control: a named leg with no verdict passing over reads red");
+}
+
+/* im13d: short-stage's reading of the failure log, over the log the installer's own macro writes (runFailLog above): this run's
+   block is the last one past the size recorded before the run, and the leg wants its code 23. */
+const logRule = (src, nsh) => {
+  let says = null;
+  try { says = new Function(fnText(src, "failLogBlocks") + fnText(src, "failLogSays") + "\nreturn failLogSays;")(); } catch (e) { return { ok: false, why: "unread: " + e.message }; }
+  const write = (files, codeArgs) => runFailLog(nsh, codeArgs, files, "T");
+  const text = files => files.map.get("T\\etiuda-setup-failure.log") || "";
+  const cases = {};
+  const a = { map: new Map() };
+  write(a, ["24", "stage\\Etiuda.exe stays open elsewhere", "32"]);
+  const fromA = text(a).length;
+  write(a, ["23", "stage\\LICENSE.electron.txt is missing", "none"]);
+  const got = says(text(a), fromA, 23);
+  cases.thisRuns = got.ok && got.block.code === "23" && got.block.step === "stage\\LICENSE.electron.txt is missing" && got.block.windows === "none"
+    && got.block.time === "1999-03-04 05:06:07" && got.block.product === "Etiuda Test Service";
+  const b = { map: new Map() };
+  write(b, ["23", "an earlier run", "none"]);
+  const quiet = says(text(b), text(b).length, 23);
+  cases.olderOnly = !quiet.ok && quiet.block === null;
+  const c = { map: new Map() };
+  write(c, ["23", "an earlier run", "none"]);
+  const fromC = text(c).length;
+  write(c, ["24", "stage\\x held", "32"]);
+  cases.otherCode = !says(text(c), fromC, 23).ok && says(text(c), fromC, 23).block.code === "24";
+  cases.nothing = !says("", 0, 23).ok;
+  const off = Object.keys(cases).filter(k => !cases[k]);
+  return { ok: !off.length, why: off.join(",") };
+};
+const lg = tryOr(() => logRule(LEGS, NSH), { ok: false, why: "threw" });
+check(lg.ok, "im13d short-stage reads the failure log the installer writes: the last block past the size before the run, its code, step,"
+  + " windows and time; an earlier run's block alone is no block, and a new block with another code is not 23", lg.why);
+{
+  const since = liftLine(LEGS, "fail-log-since", "  const blocks = failLogBlocks(String(text));");
+  check(!!since && !tryOr(() => logRule(since, NSH), { ok: false }).ok, "im13d control: the whole log read, so an earlier run's block stands in, reads red");
+  const anyCode = liftLine(LEGS, "fail-log-code", "  return { block, ok: !!block };");
+  check(!!anyCode && !tryOr(() => logRule(anyCode, NSH), { ok: false }).ok, "im13d control: a block of any code taken reads red");
 }
 
 console.log("\n#counts checks=" + asserted + " failed=" + failed + " notRun=" + notRun);
