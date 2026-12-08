@@ -6,7 +6,10 @@
  *
  * THE CLAIMS. (mr1) A settle lets go only teams that are really gone: where forgetLead keeps the team left (machine policy holds it),
  * the move stays and nothing is cleared; machine policy that comes to name the old lead after the take holds the move and lets the
- * new team go; policy unread waits with both kept.
+ * new team go; policy unread waits with both kept. (mr2) A second order before the first settles keeps every team not yet let go:
+ * a chained order (the new team moved on before its first catalog) and a corrected one (another new team while the first join
+ * waits) each let go every team they superseded once the last new team's catalog has come, and the desk shows the team it showed
+ * before.
  *
  * WHAT IS STOOD IN. Electron, the registry (tests/reg-stand.cjs, machine policy as a .reg export), and four shell functions put in
  * another form inside the loaded shell: signinState (the held seat, so the certificate and move door are this run's), relayRun and
@@ -34,7 +37,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const C = nodeRequire(path.join(ROOT, "relay", "core.cjs"));
 const K = nodeRequire(path.join(ROOT, "relay", "test", "grant-kit.cjs"));
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const LEGS = 1, PLANTS = 2;
+const LEGS = 2, PLANTS = 5;
 const EXPECTED = LEGS + (PLANTS_OFF ? 0 : PLANTS);
 
 const SHIPPED = shellText(ROOT);
@@ -194,7 +197,7 @@ function secondRun(src) {
     seatWith(D, T.rt, B);
     const took1 = D.peek("signinMoveNow()");
     /* Chained: let into B, whose lead has signed nothing yet, then B's members are moved on. Corrected: the join to B still waits. */
-    if (kind === "chained") D.peek("teamJoin = null; 0");
+    if (kind === "chained") D.peek("teamJoin = null; teamChannel[" + JSON.stringify(B.id) + "] = { kind: 'relay', rt: " + JSON.stringify(B.rt) + ", url: " + JSON.stringify(URL_RELAY) + " }; 0");
     seatWith(D, kind === "chained" ? B.rt : T.rt, Cn);
     const took2 = D.peek("signinMoveNow()");
     const shownMoving = D.peek("catalogFolder()");
@@ -228,7 +231,7 @@ function staleRun(src) {
 
 const CASES = {
   mr1: [leaveRun, "a settle lets go only teams really gone: forgetLead keeping the team left keeps the move; policy naming the old lead after the take holds the move and lets the new team go; policy unread waits with both kept"],
-  /* mr2: [secondRun, "a second order before the first settles, chained or corrected, shows the team shown before and lets go every team it superseded once the last new team's catalog has come"], */
+  mr2: [secondRun, "a second order before the first settles, chained or corrected, shows the team shown before and lets go every team it superseded once the last new team's catalog has come"],
   /* mr3: [staleRun, "a join not yet done elsewhere does not hold a move: it is taken, and the join's team goes with the team left at the settle"], */
 };
 const results = {};
@@ -240,8 +243,13 @@ for (const [id, [fn, line]] of Object.entries(CASES)) {
 }
 /* ---- the plants ---------------------------------------------------------------------------------------------------------------- */
 const PLANTED = [
-  ["mr1", "  if (teamPins[t.from]) return false; /* plant:move-left-gone */", "", "a settle whose leave forgetLead kept still ends the move"],
+  ["mr1", "  if (leaves.some(x => !!teamPins[x])) return false; /* plant:move-left-gone */", "", "a settle whose leave forgetLead kept still ends the move"],
   ["mr1", "  if (p.lead && p.lead !== t.move.lead) return moveHeldBack(t); /* plant:move-policy-after */", "", "policy naming the old lead after the take neither holds the move nor lets the new team go"],
+  ["mr2", "  if (teamJoin && !(teamMove && !teamMove.held && teamJoin.team === teamMove.move.team)) return \"wait\"; /* plant:move-supersedes-own */",
+    "  if (teamJoin) return \"wait\";", "a corrected order waits behind the join the first move began"],
+  ["mr2", "  const also = prior ? [prior.from, prior.move.team].concat(prior.also || []).filter((x, i, a) => x !== m.team && x !== from && a.indexOf(x) === i) : []; /* plant:move-also */",
+    "  const also = [];", "a superseded move's teams are never let go"],
+  ["mr2", "  const shown = t && (t.shows || t.from); /* plant:move-shows */", "  const shown = t && t.from;", "a chained order shows the empty mirror of the team it leaves"],
 ];
 for (const [id, from, to, what] of PLANTED) {
   const line = "p " + id + " " + what + " turns " + id + " red";

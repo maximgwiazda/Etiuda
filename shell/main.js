@@ -11590,7 +11590,9 @@ function moveKept(v) {
     && SEALED_TEAM_RE.test(String(v.move.team)) && /^[0-9a-f]{32}$/.test(String(v.move.move)) && /^[0-9a-f]{32}$/.test(String(v.move.from))
     && /^[0-9a-f]{32}$/.test(String(v.move.rt)) && typeof v.move.url === "string" && /^[0-9a-f]{64}$/.test(String(v.move.lead))
     && /^[0-9a-f]{64}$/.test(String(v.move.box)) && typeof v.move.keyId === "string" && Number.isSafeInteger(v.at)
-    && (v.held === undefined || v.held === "policy") && (v.handed === undefined || v.handed === true);
+    && (v.held === undefined || v.held === "policy") && (v.handed === undefined || v.handed === true)
+    && (v.also === undefined || (Array.isArray(v.also) && v.also.length <= 16 && v.also.every(x => SEALED_TEAM_RE.test(String(x)))))
+    && (v.shows === undefined || SEALED_TEAM_RE.test(String(v.shows)));
   return ok ? v : null;
 }
 /* The pinned team whose relay is the one a move door leaves, or "". */
@@ -11609,7 +11611,8 @@ function signinMoveDue(held, now) {
   const shut = inviteDoor({ lead: { public: m.lead } });
   if (shut === "waiting") return "wait";
   if (shut) return teamMove && teamMove.held && teamMove.move.move === m.move ? "" : "policy"; /* plant:move-policy */
-  if (teamJoin) return "wait";
+  /* A newer order supersedes the join an unsettled move began (signinMoveNow keeps its team to let go); any other join waits. */
+  if (teamJoin && !(teamMove && !teamMove.held && teamJoin.team === teamMove.move.team)) return "wait"; /* plant:move-supersedes-own */
   return "take";
 }
 /* The renewal's step for a move door: held by policy, said and kept; taken, the join begun with the team left kept; else nothing. */
@@ -11626,6 +11629,10 @@ function signinMoveNow() {
   }
   const me = branchIdentity(true);
   if (!me) return false;
+  /* A move not yet settled is superseded, never dropped: every team it would have let go, and its own new team, is let go at this
+     move's settle, and the desk goes on showing the team it showed. */
+  const prior = teamMove && !teamMove.held ? teamMove : null, shows = prior ? (prior.shows || prior.from) : from;
+  const also = prior ? [prior.from, prior.move.team].concat(prior.also || []).filter((x, i, a) => x !== m.team && x !== from && a.indexOf(x) === i) : []; /* plant:move-also */
   const nonce = crypto.randomBytes(32).toString("hex");
   teamJoin = { team: m.team, file: "", nonce: nonce, commit: joinCommit(m.team, me.key, me.box, nonce), asked: Date.now(), held: newestEpoch(m.team),
     name: "", invite: { lead: { keyId: m.keyId, public: m.lead, name: "" }, pinned: !teamPins[m.team], before: inviteBeforeFor(m.team, null),
@@ -11638,8 +11645,8 @@ function signinMoveNow() {
   teamShown[m.team] = Object.assign({ folder: relayMirrorOf(m.rt) }, host ? { relay: host } : {});
   delete teamRelayGone[m.team];
   relayCatalogNamed.delete(m.team);
-  teamMove = { move: m, from: from, at: Date.now() };
-  if (m.handUp === true && moveHandUp(m, from, me)) teamMove.handed = true; /* plant:move-hand-up */
+  teamMove = Object.assign({ move: m, from: from, at: Date.now() }, also.length ? { also: also } : {}, shows !== from ? { shows: shows } : {});
+  if (m.handUp === true && moveHandUp(m, shows, me)) teamMove.handed = true; /* plant:move-hand-up */
   teamStamp = "";
   joinTold = false;
   persistDeskEnvelope();
@@ -11650,8 +11657,9 @@ function signinMoveNow() {
 /* The relay team whose mirror the desk shows while a move waits on the new team's first catalog: the team left, still pinned; "" else. */
 function moveShownRt() {
   const t = teamMove;
-  if (!t || t.held || !pinTrusted(t.from) || !teamChannel[t.from] || teamChannel[t.from].kind !== "relay") return "";
-  return moveArrived(t) ? "" : String(teamChannel[t.from].rt); /* plant:move-shown */
+  const shown = t && (t.shows || t.from); /* plant:move-shows */
+  if (!t || t.held || !pinTrusted(shown) || !teamChannel[shown] || teamChannel[shown].kind !== "relay") return "";
+  return moveArrived(t) ? "" : String(teamChannel[shown].rt); /* plant:move-shown */
 }
 /* Whether the new team's own mirror holds a catalog its lead signed. */
 function moveArrived(t) {
@@ -11672,11 +11680,14 @@ function moveSettle(team) {
   const p = leadPolicyNow();
   if (p.waits) return false;
   if (p.lead && p.lead !== t.move.lead) return moveHeldBack(t); /* plant:move-policy-after */
-  if (t.move.team !== team || !pinTrusted(t.from) || !moveArrived(t)) return false;
-  const owed = moveCarried(t); /* plant:move-carry */
-  try { forgetLead(t.from); } catch (e) { console.error("etiuda: the team this desk was moved from could not be left - " + e.message); return false; } /* plant:move-forget */
-  /* forgetLead keeps a team machine policy holds or waits on, and says nothing: the move ends only once the team left is gone. */
-  if (teamPins[t.from]) return false; /* plant:move-left-gone */
+  if (t.move.team !== team || !moveArrived(t)) return false;
+  const owed = pinTrusted(t.shows || t.from) ? moveCarried(t) : []; /* plant:move-carry */
+  const leaves = [t.from].concat(t.also || []).filter(x => x !== team);
+  for (const x of leaves) {
+    try { forgetLead(x); } catch (e) { console.error("etiuda: a team this desk was moved from could not be left - " + e.message); } /* plant:move-forget */
+  }
+  /* forgetLead keeps a team machine policy holds or waits on, and says nothing: the move ends only once every team it lets go is gone. */
+  if (leaves.some(x => !!teamPins[x])) return false; /* plant:move-left-gone */
   teamMove = null;
   persistDeskEnvelope();
   /* Written where the folder now is, the new team's mirror, under its rules; one that cannot be written yet is held as any write is. */
@@ -11698,7 +11709,7 @@ function moveHeldBack(t) {
 /* This desk's own working copies in the team left's mirror, as [stem, text], read before that team is let go: a team envelope opened
    with the keys still held, a copy sealed to the old lead's box from the history this desk kept of it. Answers and notes stay. */
 function moveCarried(t) {
-  const ch = teamChannel[t.from], me = deskBranch ? branchIdOf(deskBranch.sign.pub) : "", out = [];
+  const ch = teamChannel[t.shows || t.from], me = deskBranch ? branchIdOf(deskBranch.sign.pub) : "", out = [];
   if (!ch || ch.kind !== "relay" || !me) return out;
   const dir = path.join(relayMirrorOf(ch.rt), "desks", me);
   let names = [];
