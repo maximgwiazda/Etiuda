@@ -96,7 +96,7 @@ function signinInvitedRead(v){
   if(!Array.isArray(v)) return [];
   const name=s=>typeof s==="string" && s.length<=120 ? s : "";
   return v.filter(x=>x && Number.isInteger(x.n) && x.n>=0 && x.n<8).slice(0,8)
-    .map(x=>({n:x.n, lead:name(x.lead), team:name(x.team), id:/^t-[0-9a-f]{16}$/.test(String(x.id)) ? String(x.id) : "", until:signinTimeRead(x.until), confirm:x.confirm===true}));
+    .map(x=>({n:x.n, lead:name(x.lead), team:name(x.team), id:/^t-[0-9a-f]{16}$/.test(String(x.id)) ? String(x.id) : "", until:signinTimeRead(x.until), confirm:x.confirm===true, offered:x.offered===true, passed:x.offered===true && x.passed===true, ended:x.offered===true && x.ended===true})); /* plant:read-offered */
 }
 function signinTimeRead(v){ return Number.isSafeInteger(v) && v>0 && v<=8.64e15 ? v : 0; } /* plant:read-time */
 const SIGNIN_HOLDING_ON=["trial", "studio-trial", "own", "team", "org"];
@@ -889,10 +889,33 @@ function signinCopyHtml(act){
    refusal's one line where the last Join was refused. In the row's own form, as the doors are drawn. */
 function signinInvitedHtml(invited, refused){
   return (invited||[]).map(x=>'<div class="sgn-code sgn-invite" data-signin-invite-row><span>'+esc(signinInvitedLine(x))+'</span>'
-    +'<button type="button" class="btn primary" data-signin-act="join" data-signin-invite="'+esc(String(x.n))+'">'+esc(t("Join"))+'</button></div>').join("")
+    +signinInviteJoinHtml(x)+'</div>').join("")
     +(refused ? signinJoinRefusedHtml() : "");
 }
+/* A row's Join, or none where the lead's Accept it offers has ended (the shell's `ended`): the service would no longer take it. */
+function signinInviteJoinHtml(x){
+  if(x.ended) return ""; /* plant:offered-no-join */
+  return '<button type="button" class="btn primary" data-signin-act="join" data-signin-invite="'+esc(String(x.n))+'">'+esc(t("Join"))+'</button>';
+}
+/* A LEAD'S ACCEPT THAT WAITS FOR THIS ACCOUNT'S PRESS: who accepted and which team, and its end; once ended, that it ended. One passed to
+   the licence's owner (`passed`) names the owner and no end; one on no team names none. Nothing stands in for a missing team. */
+function signinOfferedLine(x){
+  const day=x.until ? doorDay(x.until, Date.now()) : "";
+  if(x.ended) return named(x.team ? named(t("The time to join {TEAM} ended on {DATE}."),"{TEAM}",x.team) : t("The time to join ended on {DATE}."),"{DATE}",day); /* plant:offered-ended-line */
+  if(x.passed) return x.lead ? named(t("The request to join now waits for the licence owner: {OWNER}."),"{OWNER}",x.lead) : t("The request to join now waits for the licence owner."); /* plant:offered-passed-line */
+  const line=x.team ? named(x.lead ? named(t("{LEAD} has accepted the request to join {TEAM}."),"{LEAD}",x.lead) : t("The team leader has accepted the request to join {TEAM}."),"{TEAM}",x.team)
+    : x.lead ? named(t("{LEAD} has accepted this account's request."),"{LEAD}",x.lead) : t("The team leader has accepted this account's request."); /* plant:offered-teamless */
+  return day ? line+" "+named(t("Join by {DATE}."),"{DATE}",day) : line;
+}
+/* The heading over invitation rows: "Request accepted" where every row is a lead's Accept that stands (not passed on, not ended), "Request
+   to join" where every row is a lead's Accept but not all stand, else "Invitation". */
+function signinInviteHeading(rows){
+  const r=rows||[];
+  if(r.length && r.every(x=>x.offered && !x.passed && !x.ended)) return t("Request accepted"); /* plant:offered-heading */
+  return r.length && r.every(x=>x.offered) ? t("Request to join") : t("Invitation"); /* plant:offered-heading-request */
+}
 function signinInvitedLine(x){
+  if(x.offered) return signinOfferedLine(x); /* plant:offered-line */
   /* An address not yet confirmed brings neither name: the nameless line. */
   if(!x.lead && !x.team) return x.until ? t("This account is invited to join a team.")+" "+named(t("Open until {DATE}."),"{DATE}",doorDay(x.until, Date.now())) : t("This account is invited to join a team.");
   /* A lead with no name has the line's own nameless form; nothing stands in for the name. */
@@ -905,6 +928,11 @@ function signinJoinRefusedHtml(kind){
   if(k==="stale") return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("This computer's clock is more than five minutes out, so the sign-in service did not take the request.")+" "+t("Nothing changed. Once the clock is right, try again."))+'</p>'; /* plant:join-stale-said */
   if(k==="signin") return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("Sign in again, then select Join."))+'</p>';
   if(k==="full") return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("No seat is free on this licence. Select Join again when one is free."))+'</p>'; /* plant:join-full-said */
+  /* An offered row's Join that took no seat (the shell's signinOfferSaid). */
+  if(k==="offer-ended") return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("The time to join has ended. Ask the team leader for an invitation."))+'</p>'; /* plant:offer-ended-said */
+  if(k==="offer-waiting") return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("This request is no longer accepted and waits for an answer again."))+'</p>'; /* plant:offer-waiting-said */
+  if(k==="offer-refused") return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("The team leader refused the join. Ask the team leader for an invitation."))+'</p>'; /* plant:offer-refused-said */
+  if(k==="unreached") return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("The sign-in service could not be reached."))+'</p>'; /* plant:offer-unreached-said */
   return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("This invitation could not be accepted. Ask the team leader for a new one."))+'</p>';
 }
 /* The request a Join left waiting for the lead's confirm: the drawn head, and the line naming the provider and the lead. */
@@ -1108,7 +1136,7 @@ function signinAct(act, btn){
     if(inBub && signinOpen) closeSigninPanel();
     const onDoor=!!(btn && typeof btn.closest==="function" && btn.closest("#firstSignin"));
     openInviteConfirm({n:n, lead:x.lead, name:x.team, team:x.id, until:x.until ? doorDay(x.until, Date.now()) : "", origin:inBub ? null : btn,
-      fromSel:onDoor ? '#firstSignin [data-signin-act="join"][data-signin-invite="'+n+'"]' : "",
+      offered:x.offered===true, passed:x.passed===true, fromSel:onDoor ? '#firstSignin [data-signin-act="join"][data-signin-invite="'+n+'"]' : "", /* plant:confirm-offered-pass */
       onJoin:k=>signinJoinYes(k).then(r=>{ if(inBub && r && r.refused) openSigninPanel(); return r; })}); /* plant:join-confirm-first */
     return Promise.resolve(null);
   }
@@ -1161,7 +1189,7 @@ function syncInviteAsk(){
   el.id="eInviteAsk";
   el.setAttribute("role","dialog");
   el.setAttribute("aria-labelledby","eInviteAskT");
-  el.innerHTML='<h3 id="eInviteAskT">'+esc(t("Invitation"))+'</h3>'+signinInvitedHtml(v.invited, signinJoinRefused)
+  el.innerHTML='<h3 id="eInviteAskT">'+esc(signinInviteHeading(v.invited))+'</h3>'+signinInvitedHtml(v.invited, signinJoinRefused)
     +'<div class="tour-actions"><button type="button" class="btn" data-invite-shut>'+esc(t("Not now"))+'</button></div>';
   const key=inviteKey(v);
   const close=()=>{ removeEventListener("keydown", onEsc, true); if(inviteClose===close) inviteClose=null; if(dropHang) dropHang(); el.remove(); };
@@ -1409,6 +1437,8 @@ export {
   signinClicks,
   signinInvitedHtml,
   signinInvitedLine,
+  signinInviteJoinHtml,
+  signinInviteHeading,
   signinJoinRefusedHtml,
   signinJoinRefusedNow,
   signinJoinWaitWords,
