@@ -1929,6 +1929,8 @@ async function pfDotdot() {
    a Setup or Uninstall window that stops responding (IsHungAppWindow, or a wizard that does not answer WM_NULL within 5 s, SMTO_ABORTIFHUNG); a Setup that ends with an exception (an exit code of
    0xC0000000 or above, such as c000041d), with any other non-zero exit code, or that shows the did-not-finish box (its code is
    the installer's own step code, shell/installer.nsh), or that Windows Error Reporting logs as crashed or hung (Application log, 1000 and 1002);
+   in any phase, a box of a Setup process or of the uninstaller's family on or after the Finish page, one box enough, its text quoted
+   (Finish is pressed as every page is, the Run box left ticked as the page sets it);
    more than one visible Setup window in one process; more than one Setup process (by the setup file's path or name) or
    more than one visible top-level window with "Setup" in its title at any sample, one sample a second; and, before the second
    install, anything the uninstall left: a running process of the program, the install folder, the uninstall entry (either scope),
@@ -2111,10 +2113,18 @@ function rnrRead(file) {
   for (const line of text.split(/\r?\n/)) { if (!line.trim()) continue; try { out.push(JSON.parse(line.replace(/^﻿/, ""))); } catch (e) { /* a line cut by the stop */ } }
   return out;
 }
+/* The Finish page, in either language: its header on the watcher's page line (MUI's finish title, which the page keeps), or the
+   watcher's line for a press of its Finish, read with the label's ampersand taken out. */
+const RNR_FINISH = { page: /^(Installation Complete|Uninstallation Complete|Zako.czono (de)?instalacj)/i, press: /^wizard (Finish|Zako.cz) \(/i };
 function rnrJudge(samples, opts) {
   const o = opts || {};
-  let maxSetup = 0, maxWins = 0, maxWpp = 0, hungSamples = 0;
-  const series = [], boxes = [], pressed = [], hungTitles = [], pages = [], notFinished = [];
+  let maxSetup = 0, maxWins = 0, maxWpp = 0, hungSamples = 0, finish = false;
+  const series = [], boxes = [], pressed = [], hungTitles = [], pages = [], notFinished = [], afterFinish = [], procs = {};
+  /* The phase's own processes: those the watcher counts (a Setup process, the uninstaller's family), or every window where the phase
+     owns its windows. From the first sample that shows the Finish page or presses its Finish, a box of theirs first seen in that sample
+     or later fails the phase, one box enough: a box on the Finish page is as wrong as one after the press. A sample lists every window
+     before it presses anything, so a box new in the sample of the press was already up when Finish was pressed. */
+  const ours = (nw) => !!o.ownWindows || procs[nw.pid] === true; /* plant:after-finish-ours */
   for (const s of samples) {
     const sp = s.setup | 0, w = s.wins | 0;
     if (sp > maxSetup) maxSetup = sp;
@@ -2129,6 +2139,9 @@ function rnrJudge(samples, opts) {
       const m = /(\d+)\.?$/.exec(String(nw.text).trim());
       notFinished.push({ code: m ? m[1] : "", text: String(nw.text).slice(0, 160) });
     }
+    for (const p of s.procs || []) procs[p.pid] = true;
+    if ((s.page || []).some((p) => RNR_FINISH.page.test(String(p))) || (s.pressed || []).some((p) => RNR_FINISH.press.test(String(p).replace(/&/g, "")))) finish = true; /* plant:finish-from-page */
+    if (finish) for (const nw of s.new || []) if (nw && nw.kind === "box" && ours(nw)) afterFinish.push(nw.text ? "\"" + String(nw.text).slice(0, 160) + "\"" : "one titled \"" + nw.title + "\""); /* plant:after-finish-box */
     for (const p of s.pressed || []) pressed.push(p);
     for (const p of s.page || []) pages.push(p);
   }
@@ -2139,8 +2152,9 @@ function rnrJudge(samples, opts) {
     if (maxWpp > 1) faults.push(maxWpp + " Setup windows in one process");
     for (const nf of notFinished) faults.push("the did-not-finish box" + (nf.code ? " with code " + nf.code : "") + ": " + nf.text);
   }
+  if (afterFinish.length) faults.push((afterFinish.length === 1 ? "a box" : afterFinish.length + " boxes") + " on or after the Finish page: " + afterFinish.filter((t, i) => afterFinish.indexOf(t) === i).join(", "));
   if (hungSamples && (o.setupRules || o.hungRule)) faults.push("a window stopped responding in " + hungSamples + " sample(s): " + hungTitles.slice(0, 3).join(", "));
-  return { n: samples.length, pages, maxSetup, maxWins, maxWpp, hungSamples, notFinished, series: series.map(([k, n]) => k + "x" + n).join(",") || "none", boxes, pressed, faults };
+  return { n: samples.length, pages, maxSetup, maxWins, maxWpp, hungSamples, notFinished, afterFinish, series: series.map(([k, n]) => k + "x" + n).join(",") || "none", boxes, pressed, faults };
 }
 /* The extra processes a phase saw, as "name<-parent name" for each pid that was not the first Setup: who started the second one. */
 function rnrSpawners(samples, firstPid) {
@@ -2218,7 +2232,7 @@ async function rnrRun(rec, leg, tag, exe, args, o) {
   for (const s of samples) for (const p of s.procs || []) if (unCopy.test(p.name)) ran[p.pid] = true;
   for (const pid of Object.keys(ran)) E.killTree(Number(pid));
   try { fs.copyFileSync(out, path.join(OUT, path.basename(out))); } catch (e) { /* no samples written */ }
-  const j = rnrJudge(samples, { setupRules: o.setupRules, hungRule: o.hungRule });
+  const j = rnrJudge(samples, { setupRules: o.setupRules, hungRule: o.hungRule, ownWindows: o.ownWindows });
   rec.f(tag + "-s", seconds); rec.f(tag + "-exit", exited ? code : "running"); rec.f(tag + "-samples", j.n);
   rec.f(tag + "-max", j.maxSetup + "/" + j.maxWins); rec.f(tag + "-series", j.series);
   if (j.boxes.length) rec.f(tag + "-boxes", j.boxes.join(" | "));
@@ -2232,6 +2246,7 @@ async function rnrRun(rec, leg, tag, exe, args, o) {
   /* A Setup ends 0; any other code is a step of the installer that did not finish (README.md lists them), the box above says which. */
   else if (o.setupRules && exited && code !== 0) faults.push(o.what + " ended with exit code " + code);
   if (j.notFinished.length) rec.f(tag + "-not-finished", j.notFinished.map((n) => n.code || "?").join(","));
+  if (j.afterFinish.length) rec.f(tag + "-after-finish", j.afterFinish.length);
   const names = [path.basename(exe)].concat(o.procExe ? [path.basename(o.procExe)] : []);
   const wer = rnrWer(since, names, UN_COPY).filter((w) => w.id === 1000 || w.id === 1002 || /^0x[cC]/.test(w.code || ""));
   if (wer.length) { rec.f(tag + "-wer", wer.map((w) => w.id + ":" + w.name + (w.code ? ":" + w.code : "")).join(",")); faults.push("Windows Error Reporting logged " + wer.map((w) => (w.id === 1002 ? "a hang of " : "a crash of ") + w.name + (w.code ? " (" + w.code + ")" : "")).join(", ")); }
@@ -2346,7 +2361,7 @@ async function reinstallNoReboot(rec, ask, other) {
   }
   rec.f("cycles", cycles + "/" + RNR_CYCLES);
   rec.end(!faults.length, faults.length ? faults.join("; ")
-    : "installed through its pages, then " + RNR_CYCLES + " times " + (ask ? "uninstalled with the program running in its tray" : "quit and uninstalled") + " from the Apps entry and " + (other ? "installed the other build" : "installed again") + " through its pages without a reboot: one Setup process and one Setup window at every sample, no window stopped responding, no exception, every Setup ended 0 with no did-not-finish box, each phase within " + RNR_BOUND_S + " s, nothing left between");
+    : "installed through its pages, then " + RNR_CYCLES + " times " + (ask ? "uninstalled with the program running in its tray" : "quit and uninstalled") + " from the Apps entry and " + (other ? "installed the other build" : "installed again") + " through its pages without a reboot: one Setup process and one Setup window at every sample, no window stopped responding, no exception, every Setup ended 0 with no did-not-finish box, no box on or after the Finish page, each phase within " + RNR_BOUND_S + " s, nothing left between");
 }
 
 /* ---- the run ------------------------------------------------------------------------------------------------------- */
