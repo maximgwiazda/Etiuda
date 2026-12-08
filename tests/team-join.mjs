@@ -46,7 +46,7 @@ const ASIDE = {
   "15ep": offWindows("15ep", "15em stands aside off Windows, so lifting plant:w2-folder-not-writable has no green leg there to turn"),
 };
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 225 - 76 - 2 - 14 + 2 + 5 - 5 + 1; /* the door full for the moment: + 1 (15fd);  the key step went: - 5 (15aj, 15de, 15dl, 987j and its plant 987k);  the Join confirm as designed: + 5 (jxc1 to jxc4 and their plants jxc5); one team at a time: + 2 (otp1 and its plants otp2); fold 129: 223 at the merge base + 2 (fold 128: the join link's hide scene, jlk5 and jlk6) - 76 retired with the folder join (FOLDER_JOIN_RETIRED, P4) - 2 (P2: 15a, 15b, the six-digit code) - 14 (P2: the paste box and the check code: 15ac, 15ah, 15ap, 15aq, 15at, 15al, 15an, 15av, 15aw, 15ax, 15bb, 15bc, b3a2-2 and its plant b3a2-p2) */
+const EXPECTED = 109; /* 136 less the legs retired with the invitation link (see the commit that removed it); before that: 225 - 76 - 2 - 14 + 2 + 5 - 5 + 1:  the door full for the moment: + 1 (15fd);  the key step went: - 5 (15aj, 15de, 15dl, 987j and its plant 987k);  the Join confirm as designed: + 5 (jxc1 to jxc4 and their plants jxc5); one team at a time: + 2 (otp1 and its plants otp2); fold 129: 223 at the merge base + 2 (fold 128: the join link's hide scene, jlk5 and jlk6) - 76 retired with the folder join (FOLDER_JOIN_RETIRED, P4) - 2 (P2: 15a, 15b, the six-digit code) - 14 (P2: the paste box and the check code: 15ac, 15ah, 15ap, 15aq, 15at, 15al, 15an, 15av, 15aw, 15ax, 15bb, 15bc, b3a2-2 and its plant b3a2-p2) */
 
 let asserted = 0, failed = 0, skipped = 0;
 function check(ok, line) {
@@ -69,7 +69,7 @@ fs.cpSync(path.join(ROOT, "shell"), path.join(APP, "shell"), { recursive: true }
 const SRC = shellText(APP);
 const EXPOSE = ["sealCatalog", "wrapTeamKey", "joinCommit", "joinGenuine", "joinOpening", "joinsSignedBytes", "joinSignedBytes",
   "branchSignedBytes", "deskFileGenuine", "readCatalog", "catalogLeadOk", "catalogChanged", "isCatalogName", "JOINS_NAME",
-  "memberProof", "inviteIdOf", "inviteRead", "folderHost", "signedSha", "relayRun", "acceptLink", "askSignedBytes", "rawCatalogFolder",
+  "folderHost", "signedSha", "relayRun", "askSignedBytes", "rawCatalogFolder",
   "sealCardTo", "openCardFrom", "relayChannel", "relayMirrorOf"];
 const noop = () => {};
 const inert = new Proxy(function () {}, { get: () => inert, set: () => true, apply: () => undefined });
@@ -130,6 +130,8 @@ function loadDesk(ud, src, opts) {
   process.env.XDG_CURRENT_DESKTOP = "GNOME"; /* so the shell's Linux keyring switch (tests/shell-office.mjs 14) stays out, on any machine */
   const api = new Function("require", "__dirname", "__filename", "module", "exports", "console",
     shellMain((src || SRC) + "\nreturn { " + EXPOSE.join(", ")
+      + ", doorYes: d => { const keepS = signinState, keepD = signinDoorsShown; signinState = () => ({ held: { doors: [d] } }); signinDoorsShown = () => [{ n: 0 }]; try { return signinDoorJoin(0); } finally { signinState = keepS; signinDoorsShown = keepD; } }"
+      + ", keepKey: (team, epoch, key) => { const kept = teamKeys[team] || {}; kept[epoch] = safeStorage.encryptString(key.toString('base64')).toString('base64'); teamKeys[team] = kept; ecFactsRead.clear(); teamStamp = ''; persistDeskEnvelope(); heedTeam(); }"
       + ", setDown: d => { folderDown = d; }, setFolder: v => { if (deskKeys === undefined) deskKeys = readDesk(); deskKeys[CATALOG_FOLDER_KEY] = v; teamStamp = ''; try { const p = path.join(ud, 'desk.json'); const doc = JSON.parse(fs.readFileSync(p, 'utf8')); doc.keys = doc.keys || {}; doc.keys[CATALOG_FOLDER_KEY] = v; fs.writeFileSync(p, JSON.stringify(doc), 'utf8'); } catch {} } };"))(
     shellRequire(n => {
       if (n === "electron") return electron;
@@ -203,7 +205,15 @@ function loadDesk(ud, src, opts) {
     } catch {}
     return origReadCatalog.apply(this, args);
   };
-  const desk = { api, ask, said, ud, envelope, win, sent, sync, electron, relay, join: (op, file, name, check) => ask("etiuda:team-join", op, file, name, check) };
+  /* The press at a door, as the shell takes it (signinDoorJoin), for a team the legs name by an invitation's fields: the sign-in's two answers it asks are the door's. */
+  const pressDoor = text => {
+    let o = null;
+    try { o = JSON.parse(Buffer.from(String(text).slice("etiuda-join:".length), "base64url").toString("utf8")); } catch { o = null; }
+    if (!o || !o.relay || !o.lead) return ask("etiuda:team-join", "state");
+    api.doorYes({ team: o.team, rt: o.relay.rt, url: o.relay.url, keyId: o.lead.keyId, lead: o.lead.public, box: o.lead.box || "ab".repeat(32) });
+    return ask("etiuda:team-join", "state");
+  };
+  const desk = { api, ask, said, ud, envelope, win, sent, sync, electron, relay, join: (op, file, name, check) => (op === "invite" ? pressDoor(file) : ask("etiuda:team-join", op, file, name, check)) };
   DESKS.push(desk);
   /* What the store already holds reaches this desk's mirror before it reads, as the relay brings a team's files to a desk. */
   carryDesks([desk]);
@@ -670,73 +680,18 @@ try {
   };
   const wrongFor = blob => String((+codeFor(blob) + 1) % 100000).padStart(5, "0");
   const WIN = process.platform === "win32";
-  const beforeQuiet = fs.readdirSync(quiet).slice().sort().join("|");
-  const badPreview = await Du.join("read", "etiuda-join:not-valid");
-  check(badPreview && badPreview.refused === "unread" && !badPreview.offer
-      && fs.readdirSync(quiet).slice().sort().join("|") === beforeQuiet
-      && !Du.envelope().teamJoin && !Du.envelope().teamPins,
-    "15ab a malformed invitation is refused and nothing is written: " + (badPreview && badPreview.refused));
-  /* RETIRED, P2 (the folder invitation is gone): 15ac, "an invitation for a folder on another computer names that computer and the folder as Windows reaches it before anything is opened, or is refused where that path is no place, and writes nothing". The reader now returns null for an invitation that names a folder (fjg4 holds it). */
-  if (!FOLDER_JOIN_RETIRED) {
-  /* A share's path is a place on Windows alone; elsewhere the same text is no place at all, and is refused. */
-  const uncBlob = inviteBlob({ team: TEAM, folder: "\\\\quay-host\\catalogs\\", lead: lampLead, secret: secretU });
-  const uncAt = Date.now();
-  const uncPreview = await Du.join("read", uncBlob);
-  const uncMs = Date.now() - uncAt;
-  check((WIN ? uncPreview && uncPreview.offer && uncPreview.offer.host === "quay-host" && uncPreview.offer.lead === "Lamp lead"
-        && uncPreview.offer.folder === "\\\\quay-host\\catalogs" && uncPreview.refused === undefined
-      : uncPreview && uncPreview.refused === "unread" && !uncPreview.offer)
-      && uncMs < 1000 && fs.readdirSync(quiet).slice().sort().join("|") === beforeQuiet,
-    "15ac an invitation for a folder on another computer names that computer and the folder as Windows reaches it before anything"
-    + " is opened, or is refused where that path is no place, and writes nothing: " + uncMs + "ms, "
-    + (WIN ? "host " + (uncPreview && uncPreview.offer && uncPreview.offer.host) : "refused " + (uncPreview && uncPreview.refused)));
-  }
-  /* RETIRED, P4 (the folder join): 15ad, "a request made with no invitation is unchanged: no invite and no kind on the member", held what a desk's request through the shared folder carried; no such request is made now. */
-  if (!FOLDER_JOIN_RETIRED) {
-  check(r1 && r1.invite === undefined && r1.desk.kind === undefined && bytes1.indexOf('"invite"') < 0 && bytes1.indexOf('"kind": "desk"') < 0,
-    "15ad a request made with no invitation is unchanged: no invite and no kind on the member");
-  }
-
-  /* P2: 15ae, 15af and 15ag held a yes to a folder invitation (the request written under the share's desks/, the share named as the catalog folder, the check code
-     typed). The facts they held are the invitation's, and a relay invitation has them: the yes pins the lead it names, writes a request whose proof is the commitment's
-     (in the relay's mirror on this desk, where the share was), keeps the secret nowhere and asks for no code. They stand on a relay invitation. */
-  const Dy = newDesk("yard", folder("yard-old"));
-  const mey = await Dy.ask("etiuda:branch-identity", true);
-  const secretY = crypto.randomBytes(16).toString("hex");
-  SECRETS.push(secretY);
-  const yardBlob = relayBlobOf({ team: TEAM, lead: lampLead, secret: secretY });
-  const yardMirror = path.join(Dy.ud, "relay", relayRtOf(yardBlob));
-  const took = await Dy.join("invite", yardBlob, "Nia");
-  /* Read only where the yes took, so a yes refused fails here and the legs after it still run. */
-  const yardFile = path.join(yardMirror, "desks", mey.id, "join.json");
-  const ry = took && took.join && fs.existsSync(yardFile) ? JSON.parse(fs.readFileSync(yardFile, "utf8")) : {};
-  const envY = Dy.envelope();
-  check(took && took.join && took.join.state === "waiting" && ry.desk && ry.desk.kind === "desk" && ry.desk.name === "Nia"
-      && ry.invite.id === P.inviteIdOf(secretY) && ry.invite.proof === P.memberProof(secretY, ry.commit)
-      && envY.teamJoin && ry.commit === P.joinCommit(TEAM, mey.key, mey.box, envY.teamJoin.nonce)
-      && envY.teamPins && envY.teamPins[TEAM].public === LEAD.public && envY.teamPins[TEAM].keyId === LEAD.keyId,
-    "15ae yes to a relay invitation pins the lead from the invitation and writes a desk request, in the relay's mirror, whose proof is that commitment's (P2: was a folder invitation, the request under the share): "
-    + (took && took.join && took.join.state));
-  const yardText = filesUnder(yardMirror).map(p => fs.readFileSync(p, "utf8")).join("\n");
-  const restarted = loadDesk(Dy.ud);
-  const envR = restarted.envelope();
-  check(JSON.stringify(envY).indexOf(secretY) < 0 && yardText.indexOf(secretY) < 0 && JSON.stringify(envR).indexOf(secretY) < 0
-      && envR.teamJoin && envR.teamJoin.invite && envR.teamJoin.invite.id === ry.invite.id
-      && envR.teamJoin.invite.proof === ry.invite.proof && envR.teamJoin.invite.secret === undefined
-      && envR.teamPins[TEAM].public === LEAD.public,
-    "15af the secret is in nothing written to the relay's mirror or the desk, and a restart still has the proof and the pin (P2: was the share)");
-  const otherCommit = P.joinCommit(TEAM, mey.key, crypto.randomBytes(32).toString("hex"), envY.teamJoin ? envY.teamJoin.nonce : "");
-  const proofY = ry.invite ? ry.invite.proof : undefined;
-  check(!!proofY && P.memberProof(crypto.randomBytes(16).toString("hex"), ry.commit) !== proofY
-      && P.memberProof(secretY, otherCommit) !== proofY && otherCommit !== ry.commit,
-    "15ag a proof made under another secret or another commitment does not match the request");
-
   /* ---- what an invitation may not move: a lead this desk already trusts, or one it was told does not match ------- */
   const deskWith = async (name, own, extra, src, opts) => {
     const ud = path.join(LAB, name);
     fs.mkdirSync(ud, { recursive: true });
     fs.writeFileSync(path.join(ud, "desk.json"), JSON.stringify(Object.assign({ kind: "etiuda-desk", schema: 1,
       keys: { eCatalogFolder: own, eUiLang: "en" } }, extra || {})), "utf8");
+    /* A join at the door the relay has named (its id kept) is one the relay has taken: the channel's record says so. */
+    const named = extra && extra.teamJoin && extra.teamJoin.invite && extra.teamJoin.invite.relay;
+    if (named && named.door === true && /^[0-9a-f]{32}$/.test(String(named.inv)) && /^[0-9a-f]{32}$/.test(String(named.rt))) {
+      fs.mkdirSync(path.join(ud, "relay"), { recursive: true });
+      fs.writeFileSync(path.join(ud, "relay", named.rt + ".json"), JSON.stringify({ tokenUsedIds: { [named.inv]: true } }), "utf8");
+    }
     const D = loadDesk(ud, src, opts);
     if (own) syncFolder(own);
     if (extra && extra.teamShown) {
@@ -767,93 +722,6 @@ try {
     finally { untap.forEach(u => u()); }
     return touched;
   };
-  /* RETIRED, P4 (the folder join): j14b, "review 14.2 refuted: after Leave, a new invitation from the same lead, taken by the person's yes, makes the desk a member again by the roster that still names it, the leave lifted only by that yes", ran on a folder team's roster and a folder invitation; a relay team's leave and later invitation are tests/relay-channel.mjs 987. */
-  if (!FOLDER_JOIN_RETIRED) {
-  /* ---- review 14, finding 2, refuted: Leave is this desk's own act and tells the lead nothing, so the lead's roster still names
-     it, and the lead's Studio takes a desk with the same keys on its roster as admitted and lists no request for it. A new
-     invitation from that lead, accepted by the person's yes, makes it a member again by that roster's key; held until a new
-     opening, it would wait for one the lead is never shown. ---- */
-  {
-    const share = folder("j14b-share");
-    const Dj = await deskWith("j14b", share);
-    const mej = await Dj.ask("etiuda:branch-identity", true);
-    put(share, "etiuda-team.json", teamFile([entry(mej, K1, 1)]));
-    put(share, "lamps.ec", P.sealCatalog(K1, TEAM, 1, A1));
-    await Dj.join("state");
-    const inBefore = Dj.api.readCatalog() === A1.trim();
-    await Dj.join("leave", TEAM);
-    const leftNow = !!(Dj.envelope().teamLeft && Dj.envelope().teamLeft[TEAM]) && Dj.api.readCatalog() === null;
-    const blob = inviteBlob({ team: TEAM, folder: share, lead: lampLead, secret: newSecret() });
-    const offered = await Dj.join("read", blob);
-    const took = await Dj.join("invite", blob, "Kai", codeFor(blob));
-    const after = await Dj.join("state"), e = Dj.envelope();
-    check(inBefore && leftNow && offered && !offered.refused && took && !took.refused
-      && !!(e.teamPins && e.teamPins[TEAM] && e.teamPins[TEAM].public === LEAD.public) && !(e.teamLeft && e.teamLeft[TEAM])
-      && Dj.api.readCatalog() === A1.trim() && !e.teamJoin && !!(after && (after.joined || after.join === null)),
-      "j14b review 14.2 refuted: after Leave, a new invitation from the same lead, taken by the person's yes, makes the desk a member"
-      + " again by the roster that still names it, the leave lifted only by that yes: member before " + inBefore + ", left " + leftNow
-      + ", offered " + !!(offered && !offered.refused) + ", taken " + !!(took && !took.refused) + ", request ended " + !e.teamJoin);
-  }
-  }
-  /* The forger names its own key by the id Studio makes of it, as the relay requires of a lead (leadKeyMatches); an id that is not the key's is refused as unread before the pin is asked. */
-  const forgedLead = { keyId: "studio-" + printOf(FORGED.public), public: FORGED.public, name: "Lamp lead" };
-  const Dp = await deskWith("pinned", folder("pinned-own"),
-    { teamPins: { [TEAM]: LEAD }, teamSeen: [TEAM], teamKeys: { [TEAM]: { "1": Buffer.from("kept").toString("base64") } } });
-  const secretP = newSecret();
-  /* P2: 15ai to 15ak and 15ao held the invitation's trust rules on a folder invitation, with the folder watched for any call. They are the shell's rules for any invitation, and
-     a relay invitation is the one left: its mirror, user data/relay/<id>, stands where the folder did, and nothing asked or written there is what "touched" counts. */
-  const relayP = relayOf(), mirrorP = path.join(Dp.ud, "relay", relayP.rt);
-  const forgedBlob = relayBlobOf({ team: TEAM, relay: relayP, lead: forgedLead, secret: secretP });
-  const relabelled = relayBlobOf({ team: TEAM, relay: relayP, lead: { keyId: "lamp-other", public: LEAD.public, name: "Lamp lead" }, secret: secretP });
-  const trustP = trustOf(Dp);
-  let readP = null, takeP = null, readRelabelled = null, takeRelabelled = null;
-  const touchedP = await watching(mirrorP, async () => {
-    readP = await Dp.join("read", forgedBlob);
-    takeP = await Dp.join("invite", forgedBlob, "Ola");
-    readRelabelled = await Dp.join("read", relabelled);
-    takeRelabelled = await Dp.join("invite", relabelled, "Ola");
-  });
-  const keptP = trustOf(Dp) === trustP && !fs.existsSync(mirrorP) && touchedP.length === 0;
-  const sameLead = await Dp.join("read", relayBlobOf({ team: TEAM, relay: relayP, lead: lampLead, secret: secretP }));
-  /* A key id the key does not name is refused before the pin is asked (the relay's own rule for a lead, inviteKeyHolds), so the relabelled invitation is "unread"
-     where a folder invitation's was "pinned"; either way it moves nothing. */
-  check(readP && readP.refused === "pinned" && !readP.offer && takeP && takeP.refused === "pinned" && readRelabelled
-      && readRelabelled.refused === "unread" && takeRelabelled && takeRelabelled.refused === "unread" && keptP
-      && sameLead && !!sameLead.offer && sameLead.refused === undefined,
-    "15ai a relay invitation for a team this desk already pins under another key is refused at read and at yes (one with the same key and another keyId, as unread), and nothing changes:"
-    + " the pin, the kept keys, the key already shown, the folder, and nothing asked or written in the invitation's mirror; THE CONTROL, the lead it pins, is offered: "
-    + (readP && readP.refused) + ", " + (takeP && takeP.refused) + ", " + (readRelabelled && readRelabelled.refused) + ", touched " + JSON.stringify(touchedP));
-
-  /* RETIRED, the key step's removal: 15aj, "a relay invitation for a team whose lead this desk was told does not match is refused at read and at yes, under any lead, and nothing changes or is asked: the bar lifts only by an answered request". Nothing tells a desk a key does not match, so no team is barred without a leave, and the refusal named barred is gone with it. */
-
-  const Ds = await deskWith("shown", folder("shown-own"), { teamSeen: [TEAM] });
-  const shownBlob = relayBlobOf({ team: TEAM, lead: lampLead, secret: newSecret() });
-  const takeS = await Ds.join("invite", shownBlob, "Ola");
-  const envS = Ds.envelope();
-  check(takeS && takeS.join && envS.teamPins && envS.teamPins[TEAM].public === LEAD.public && (envS.teamSeen || []).indexOf(TEAM) < 0
-      && leadsOf(takeS) === JSON.stringify([{ team: TEAM, print: printOf(LEAD.public), admitted: false }]),
-    "15ak a pin an invitation sets names the lead and keeps no record of the key having been shown, whatever the desk held (MOVED: a key not yet shown, so the comparison after admission came): "
-    + leadsOf(takeS));
-
-  /* RETIRED, P2 (no check code is asked, typed or kept): 15al, "yes is taken only with this invitation's check code as the lead reads it, spaces aside: none, or another code, change nothing and ask or write nothing". A yes to an invitation asks for no code, and the shell has no refusal named "check" (fjg2). */
-
-  /* RETIRED, P4 (the folder join, P2's folder invitations): 15am, "a folder whose team file is under another lead, for another team, not whole under its lead, or under the lead's key with another keyId takes no request, and the folder is put back as it was". */
-  /* RETIRED, P2 (an invitation names no folder): 15an, "reading an invitation states, opens and watches nothing at the folder it names, and the desk's own folder stays as it was", and 15av, "at yes, a folder that does not answer is asked and nothing more: no call that could wait on it with the window behind it, the desk's folder put back, nothing pinned or written", and the scene that took a team file the desk cannot read for neither none nor another team's. Their scenes opened, stated and watched the folder a folder invitation named; no invitation names one now, and 15ai and 15aj above hold that a relay invitation is judged without touching its mirror. */
-
-  /* RETIRED, P4 (the folder join, P2's folder invitations): 15cl, "a chosen copy of the shared folder is accepted only where it holds that team's own team file under the invited lead, and refused otherwise, a ring there vouching for another key included (review 14.5)", and j14e. */
-
-  const Dk = await deskWith("kept", folder("kept-own"));
-  const secretK = newSecret();
-  const keptBlob = relayBlobOf({ team: TEAM, lead: lampLead, secret: secretK });
-  await Dk.join("invite", keptBlob, "Ola");
-  const envK = Dk.envelope();
-  const hadK = !!(envK.teamJoin && envK.teamJoin.invite);
-  if (hadK) envK.teamJoin.invite.secret = secretK;
-  fs.writeFileSync(path.join(Dk.ud, "desk.json"), JSON.stringify(envK), "utf8");
-  const viewK = await loadDesk(Dk.ud).join("state");
-  check(hadK && viewK && viewK.join === null,
-    "15ao a kept request whose invitation holds a secret is not read back: the desk drops the request rather than carry it");
-
   /* ---- the page: the engine's own team-join.js over this desk's shell ------------------------------------------- */
   globalThis.window = { addEventListener: noop, removeEventListener: noop };
   globalThis.document = { addEventListener: noop, removeEventListener: noop, getElementById: () => null, querySelector: () => null, querySelectorAll: () => [] };
@@ -883,111 +751,9 @@ try {
   const held = () => (typeof TJ.inviteHeld === "function" ? TJ.inviteHeld() : null);
   const yesOf = html => (/<button[^>]*data-join="invite"[^>]*>/.exec(html) || [""])[0];
   const missOf = html => (/<div[^>]*data-join-miss[^>]*>/.exec(html) || [""])[0];
-  /* P2: the page has no paste box, no check field and no check code. An invitation reaches it as the shell's link offer (the link, or the invitation to the person's address), which
-     is what the legs below hand it: `viaLink` gives the desk's shell the invitation as a link and the page what the shell sends of it, the offer the confirm is drawn from. */
   let pasted = null;
-  const viaLink = (D, blob) => {
-    const got = D.api.acceptLink("etiuda:join#" + blob.slice("etiuda-join:".length));
-    if (got && got.offer) TJ.joinTook({ offer: got.offer });
-    return got;
-  };
-  const letGo = h => !!h && h.mode === "" && h.read === "" && h.offer === null;
+  const letGo = h => !!h && h.mode === "" && h.offer === null;
   /* RETIRED, P2 (no paste box, no check field, no check code): 15ah, "the confirm names the folder as the desk will use it and the lead, asks for the code the lead reads out, shows neither the key nor the code, and its yes waits for it", and 15ap, "the yes opens only once the code typed is this invitation's check code, all five digits; another code is said not to match, four of the five are not yet said wrong, and the shut yes sends nothing". The confirm left is the link's, which asks for no code (15ci below, and link-handler 3hn). */
-
-  const Dci = await deskWith("relay-confirm", folder("relay-confirm-own"));
-  await pageOn(Dci);
-  const relayTeamId = "t-" + crypto.randomBytes(8).toString("hex");
-  const relayBlob = relayBlobOf({ team: relayTeamId, lead: lampLead, secret: crypto.randomBytes(16).toString("hex") });
-  viaLink(Dci, relayBlob);
-  const relayHtml = TJ.teamJoinEmptyHtml();
-  const thisTeam = h => /<h3[^>]*>(Join this team\?|Dołączyć do tego zespołu\?)<\/h3>/.test(h);
-  const relayYes = yesOf(relayHtml);
-  /* Moved: it said "shows the lead, the team and the relay's host", the team being its id. The confirm names a team by its name and
-     never by its id (the first-hour review, finding 4), so a team this desk does not know by name is "this team". */
-  check(relayHtml.indexOf("data-join-check") < 0 && relayHtml.indexOf("Lamp lead") >= 0 && relayHtml.indexOf(relayTeamId) < 0 && thisTeam(relayHtml)
-      && relayHtml.indexOf("relay.test") < 0 && relayHtml.indexOf("Folder:") < 0 && !!relayYes && !/ disabled/.test(relayYes),
-    "15ci a relay invitation's confirm asks for no check code and shows the lead and not the relay's host (MOVED: and the relay's host), and the team as \"this team\" where its name is not known, never its id (P2: opened by the link, where it was pasted): "
-    + (relayHtml.indexOf("data-join-check") < 0 ? "no code box" : "a code box")
-    + ", lead " + (relayHtml.indexOf("Lamp lead") >= 0 ? "shown" : "absent")
-    + ", team id " + (relayHtml.indexOf(relayTeamId) >= 0 ? "shown" : "absent") + ", title " + (thisTeam(relayHtml) ? "this team" : "other: " + (/<h3[^>]*>([^<]*)/.exec(relayHtml) || ["", "none"])[1])
-    + ", host " + (relayHtml.indexOf("relay.test") >= 0 ? "shown" : "absent"));
-  await press("back");
-
-  /* RETIRED, P2 (no paste box): 15aq, "a second paste while the first is read changes nothing: the confirm shows the first, and yes sends the very text that was read, never the box". */
-
-  const blobA = relayBlobOf({ team: TEAM, lead: lampLead, secret: newSecret() });
-  const Dz = await deskWith("refused", folder("refused-own"));
-  await pageOn(Dz);
-  viaLink(Dz, blobA);
-  const heldConfirm = held();
-  failOp = "link";
-  await press("invite");
-  const afterYesFail = held(), yesFailHtml = TJ.teamJoinEmptyHtml();
-  failOp = "";
-  check(!!heldConfirm && heldConfirm.mode === "confirm" && letGo(afterYesFail) && !/data-join="invite"/.test(yesFailHtml),
-    "15ar a call to the shell that fails lets the invitation go, the confirm with it, after a yes (P2: the read, and the paste box it opened from, are gone)");
-
-  const secretK2 = newSecret();
-  const Dt = await deskWith("answered", folder("answered-own"));
-  await pageOn(Dt);
-  viaLink(Dt, relayBlobOf({ team: TEAM, lead: lampLead, secret: secretK2 }));
-  await press("invite");
-  const heldAfterYes = held();
-  const Dcn = await deskWith("cancelled", folder("cancelled-own"));
-  await pageOn(Dcn);
-  viaLink(Dcn, relayBlobOf({ team: TEAM, lead: lampLead, secret: newSecret() }));
-  await press("back");
-  const heldAfterBack = held();
-  /* A refusal the shell gives at yes, as it gives one for a pinned or barred team: the page keeps only its sentence. */
-  window.E_HOST = { onTeamJoin: noop, teamJoin: op => Promise.resolve(op === "link" ? { sealed: null, join: null, leads: [], refused: "pinned" } : { sealed: null, join: null, leads: [] }) };
-  TJ.wireTeamJoin();
-  await new Promise(r => setTimeout(r, 30));
-  viaLink(Dcn, relayBlobOf({ team: TEAM, lead: lampLead, secret: secretK2 }));
-  await press("invite");
-  const heldAfterRefusal = held(), refusedHtml = TJ.teamJoinEmptyHtml();
-  await press("back");
-  check(letGo(heldAfterYes) && letGo(heldAfterBack) && !!heldAfterRefusal && heldAfterRefusal.mode === "refused"
-      && heldAfterRefusal.read === "" && heldAfterRefusal.offer === null && refusedHtml.indexOf(secretK2) < 0 && refusedHtml.indexOf(secretK) < 0,
-    "15as the page lets an invitation go once it is answered: after a yes that took and after Cancel on the confirm, and after a refusal, which keeps only its sentence (P2: the paste box's Cancel is gone)");
-
-  /* RETIRED, P2 (the confirm names no folder): 15at, "the confirm says which computer the folder is on, in the line under its title". */
-
-  /* RETIRED, P4 (the folder join, P2's folder invitations): 15ei, "cancelling the folder picker keeps the confirmation card with the invitation and the typed check code in place, and says nothing; pressing Join again with nothing re-typed takes the invitation"; the picker chooses a copy of the invited folder, which a relay invitation has none of. */
-  if (!FOLDER_JOIN_RETIRED) {
-  let pickCount = 0;
-  const cancelYard = folder("cancel-yard");
-  put(cancelYard, "etiuda-team.json", teamFile([], { lead: lampLead, signer: lead.privateKey }));
-  const Dcancel = await deskWith("cancel-picker", folder("cancel-picker-own"), null, null, {
-    dialog: {
-      showOpenDialog: async () => {
-        pickCount++;
-        if (pickCount === 1) return { canceled: true, filePaths: [] };
-        return { canceled: false, filePaths: [cancelYard] };
-      }
-    }
-  });
-  const missingYard = path.join(LAB, "gone-cancel-" + crypto.randomBytes(4).toString("hex"), "team");
-  const cancelBlob = inviteBlob({ team: TEAM, folder: missingYard, lead: lampLead, secret: newSecret() });
-  await pageOn(Dcancel);
-  TJ.openJoinPaste();
-  pasted = elOf({ "data-join-paste": "" }, cancelBlob);
-  await press("read");
-  typeFour(codeFor(cancelBlob));
-  await press("invite");
-  const heldAfterCancel = held(), cancelHtml = TJ.teamJoinEmptyHtml();
-  await press("invite");
-  const heldAfterSecondPress = held();
-  check(pickCount === 2
-      && heldAfterCancel && heldAfterCancel.mode === "confirm" && heldAfterCancel.typed === codeFor(cancelBlob)
-      && heldAfterCancel.offer !== null
-      && cancelHtml.indexOf("data-join-check") >= 0
-      && !/ disabled/.test(yesOf(cancelHtml))
-      && cancelHtml.indexOf("could not be reached") < 0
-      && cancelHtml.indexOf("Lamp lead") >= 0
-      && heldAfterSecondPress && heldAfterSecondPress.mode === ""
-      && fs.existsSync(path.join(cancelYard, "desks")),
-    "15ei cancelling the folder picker keeps the confirmation card with the invitation and the typed check code in place, and says nothing; pressing Join again with nothing re-typed takes the invitation");
-  }
 
   window.E_HOST = hostOver(fresh7);
   TJ.wireTeamJoin();
@@ -1005,7 +771,7 @@ try {
 
   /* RETIRED, P2 (no check code is made, typed or kept): 15aw, "a forged invitation, its own code right for its own secret and key and its print opening like the real lead's, fails against the real lead's code at the confirm and at yes, and so does the print's first group; THE CONTROL, the real invitation with that code, is taken", and 15ax, "the check code is written nowhere: not in the share, not in the desk's file or its envelope, not in the log, not in the yes reply, across a read, a yes and a restart". The shell makes no code (tests/folder-removed-sweep.mjs holds that the shell and the page name none), so there is none to forge or to leave written. */
 
-  /* ---- machine policy names the team's folder or its lead: the invitation door is closed --------------------- */
+  /* ---- machine policy: the policy key as the shell reads it ------------------------------------------------------ */
   /* The policy key as reg export writes it, each value a string with its two escapes. Off Windows the shell reads no
      machine policy at all, so there the door stands as it does with none. */
   const regText = rows => "Windows Registry Editor Version 5.00\n\n[HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Etiuda]\n"
@@ -1017,303 +783,15 @@ try {
     finally { REG.policy = null; }
   };
   const writtenUnder = dir => filesUnder(dir).filter(f => f.indexOf(path.join(dir, "desks")) === 0).length;
-  /* One desk under the policy `rows` makes of its named folder, which holds the team's file, and a valid invitation from
-     `from` into a folder of its own, or into the named folder where `intoNamed`: read, then yes with its right code. */
-  let policyCases = 0;
-  const policyCase = async (label, rows, from, intoNamed) => {
-    const n = policyCases++;
-    const named = folder("policy-" + n), invited = intoNamed ? named : folder("policy-invited-" + n);
-    put(named, "etiuda-team.json", teamFile([]));
-    const Dm = await underPolicy(rows(named), "policy-desk-" + n, folder("policy-own-" + n));
-    const blob = inviteBlob({ team: TEAM, folder: invited, lead: from, secret: newSecret() });
-    const trust = trustOf(Dm);
-    let readM = null, takeM = null;
-    const asks = async () => { readM = await Dm.join("read", blob); takeM = await Dm.join("invite", blob, "Ola", codeFor(blob)); };
-    /* The named folder is this desk's catalog folder, so its own reads of it are not the invitation's doing. */
-    const touchedM = intoNamed ? (await asks(), []) : await watching(invited, asks);
-    const kept = trustOf(Dm) === trust, inNamed = writtenUnder(named), inInvited = intoNamed ? 0 : writtenUnder(invited);
-    const still = kept && inNamed === 0 && inInvited === 0 && touchedM.length === 0;
-    const ok = WIN ? Dm.policyRead && readM && readM.refused === "policy" && !readM.offer && takeM && takeM.refused === "policy" && still
-      : !Dm.policyRead && readM && !!readM.offer && readM.refused === undefined;
-    return label + ": " + (ok ? "ok" : "read " + (readM && (readM.refused || (readM.offer ? "offered" : "nothing")))
-      + ", yes " + (takeM && (takeM.refused || (takeM.join ? takeM.join.state : "nothing"))) + (kept ? "" : ", trust or folder moved")
-      + ", requests " + inNamed + " in the policy's folder and " + inInvited + " in the invitation's, touched " + touchedM.length);
-  };
-  const policyAcceptCase = async (label, rows, from, intoNamed, cased) => {
-    const n = policyCases++;
-    const named = folder("policy-" + n);
-    const invited = intoNamed ? (cased && WIN ? (named.toLowerCase() === named ? named.toUpperCase() : named.toLowerCase()) : named) : folder("policy-invited-" + n);
-    put(named, "etiuda-team.json", teamFile([]));
-    const Dm = await underPolicy(rows(named), "policy-desk-" + n, folder("policy-own-" + n));
-    const blob = inviteBlob({ team: TEAM, folder: invited, lead: from, secret: newSecret() });
-    const readM = await Dm.join("read", blob);
-    const takeM = await Dm.join("invite", blob, "Ola", codeFor(blob));
-    const inNamed = writtenUnder(named);
-    const ok = WIN ? Dm.policyRead && readM && !!readM.offer && readM.refused === undefined
-      && takeM && takeM.join && takeM.join.state === "waiting" && inNamed === 1
-      : !Dm.policyRead && readM && !!readM.offer && readM.refused === undefined;
-    return label + ": " + (ok ? "ok" : "read " + (readM && (readM.refused || (readM.offer ? "offered" : "nothing")))
-      + ", yes " + (takeM && (takeM.refused || (takeM.join ? takeM.join.state : "nothing")))
-      + ", requests " + inNamed);
-  };
-  /* The page's refusal sentence below reads the control invitation (it is offered to a desk with no policy). */
-  const controlBlob = relayBlobOf({ team: TEAM, lead: lampLead, secret: newSecret() });
-  /* RETIRED, P4 (machine policy's TeamFolder is not read): 15ay, "while machine policy names the team's folder and lead, an invitation whose lead key matches the policy's lead is accepted at read and at yes, a folder differing only in case included; an invitation from another lead, or under folder policy alone, is refused at read and at yes with the policy's word, and nothing changes; THE CONTROL, a desk with no policy, is offered it". The lead-alone cases that follow stand. */
-  if (!FOLDER_JOIN_RETIRED) {
-  const folderLead = f => [["TeamFolder", f], ["LeadKey", LEAD.public]];
-  const byFolder = [
-    await policyCase("folder and lead, invitation from another lead", folderLead, forgedLead, false),
-    await policyCase("folder alone", f => [["TeamFolder", f]], lampLead, false),
-    await policyAcceptCase("folder and lead, the invitation naming both", folderLead, lampLead, true),
-    await policyAcceptCase("folder and lead, a folder differing only in case", folderLead, lampLead, true, true),
-  ];
-  const Dnp = await deskWith("policy-control", folder("policy-control-own"));
-  const readNp = await Dnp.join("read", controlBlob);
-  check(byFolder.every(x => / ok$/.test(x)) && readNp && !!readNp.offer && readNp.refused === undefined,
-    "15ay while machine policy names the team's folder and lead, an invitation whose lead key matches the policy's lead is accepted"
-    + " at read and at yes, a folder differing only in case included; an invitation from another lead, or under folder policy alone, is refused at read and at yes with the"
-    + " policy's word, and nothing changes; THE CONTROL, a desk with no policy, is offered it; off Windows no machine policy is"
-    + " read and the door stands as before: " + byFolder.join("; "));
-  }
-
-  /* P2: 15az held the policy's door on a folder invitation, with the desk's own folder watched and the request counted under the share. The door is the shell's, ahead of how
-     the invitation names its place, so it stands on a relay invitation: the same two desks, the invitation's mirror (user data/relay/<id>) in the folder's place. */
-  const policyRelayCase = async (label, rows, from, accept) => {
-    const n = policyCases++;
-    const Dm = await underPolicy(rows(), "policy-desk-" + n, folder("policy-own-" + n));
-    const relay = relayOf(), mirror = path.join(Dm.ud, "relay", relay.rt);
-    const blob = relayBlobOf({ team: TEAM, relay: relay, lead: from, secret: newSecret() });
-    const trust = trustOf(Dm);
-    let readM = null, takeM = null;
-    const touchedM = accept ? (readM = await Dm.join("read", blob), takeM = await Dm.join("invite", blob, "Ola"), []) : await watching(mirror, async () => {
-      readM = await Dm.join("read", blob);
-      takeM = await Dm.join("invite", blob, "Ola");
-    });
-    const kept = trustOf(Dm) === trust, wrote = fs.existsSync(mirror) ? writtenUnder(mirror) : 0;
-    const ok = accept
-      ? (WIN ? Dm.policyRead && readM && !!readM.offer && readM.refused === undefined && takeM && takeM.join && takeM.join.state === "waiting" && wrote === 1
-        : !Dm.policyRead && readM && !!readM.offer && readM.refused === undefined)
-      : (WIN ? Dm.policyRead && readM && readM.refused === "policy" && !readM.offer && takeM && takeM.refused === "policy" && kept && wrote === 0 && touchedM.length === 0
-        : !Dm.policyRead && readM && !!readM.offer && readM.refused === undefined);
-    return label + ": " + (ok ? "ok" : "read " + (readM && (readM.refused || (readM.offer ? "offered" : "nothing")))
-      + ", yes " + (takeM && (takeM.refused || (takeM.join ? takeM.join.state : "nothing"))) + (kept ? "" : ", trust or folder moved")
-      + ", requests " + wrote + " in the invitation's mirror, touched " + touchedM.length);
-  };
-  const leadAlone = () => [["LeadKey", LEAD.public]];
-  const byLead = [
-    await policyRelayCase("lead alone, the invitation from that lead", leadAlone, lampLead, true),
-    await policyRelayCase("lead alone, the invitation from another", leadAlone, forgedLead, false),
-  ];
-  check(byLead.every(x => / ok$/.test(x)),
-    "15az a policy naming only the lead's key accepts a relay invitation whose lead matches and refuses another lead's at read and at yes"
-    + " with the policy's word, and nothing changes; off Windows no machine policy is read and the door stands as before: " + byLead.join("; "));
-
-  /* A join kept from an invitation is let go when machine policy arrives in a later run: the pin it set and the folder it
-     set go, and what the desk held before stays. The same desk restarted with no policy keeps it all. */
   const restartUnder = async (rows, ud) => {
     const before = regStand.calls.export;
     REG.policy = rows ? regText(rows) : null;
     try { const D = loadDesk(ud); await D.join("state"); D.policyRead = regStand.calls.export > before; return D; }
     finally { REG.policy = null; }
   };
-  /* RETIRED, P4 (the folder join, P2's folder invitations): 15bf, "a join kept from an invitation is let go once machine policy arrives in a later run: the pin the invitation set and the folder it set go, the desk's own folder comes back, its request stays where it was written, and the invited lead's file is refused under the policy, and the desk says once that the request is let go, with no secret, proof or check code in that sentence, the rest of its log or its file, while a pin, a key and a key shown that the desk held before stay; THE CONTROL, the same desk restarted with no policy, keeps the join, the pin and the folder and says no let-go". It ran on invitations that set the desk's catalog folder (the invitation named a folder) and on a team file in that folder. Finding: no leg holds a relay invitation's let-go under a policy that arrives later (policyLetsInviteGo). Another, in the run that retired it: with a kept invitation and a policy newly arrived, a first etiuda:team-join state asks leadsView, whose readJoinPolicy lets the invitation's pin go inside its own map, and teamPins[t].public is then read of nothing (shell/main.js, leadsView). */
-  if (!FOLDER_JOIN_RETIRED) {
-  const T2 = "t-" + crypto.randomBytes(8).toString("hex");
-  const keptT2 = { [T2]: { "1": Buffer.from("kept").toString("base64") } };
-  const letGoOutcome = [];
-  const bothNamed = f => [["TeamFolder", f], ["LeadKey", LEAD.public]];
-  const LET_GO_LINE = "the request to join team " + TEAM + " made from an invitation is let go, since machine policy names this desk's team";
-  for (const [label, priorPins, rows] of [["folder and lead, no pin before", { [T2]: LEAD }, bothNamed],
-    ["folder and lead, the invited lead pinned before", { [T2]: LEAD, [TEAM]: FORGED }, bothNamed],
-    ["lead alone, no pin before", { [T2]: LEAD }, null]]) {
-    const n = letGoOutcome.length, priorFolder = folder("letgo-own-" + n), invitedYard = folder("letgo-yard-" + n);
-    const policyFolder = folder("letgo-policy-" + n);
-    const Di = await deskWith("letgo-" + n, priorFolder, { teamPins: priorPins, teamSeen: [T2], teamKeys: keptT2 });
-    const meI = await Di.ask("etiuda:branch-identity", true);
-    const inviteI = inviteBlob({ team: TEAM, folder: invitedYard, lead: forgedLead, secret: newSecret() });
-    const tookI = await Di.join("invite", inviteI, "Ola", codeFor(inviteI));
-    const afterYes = Di.envelope();
-    const Dn = await restartUnder(null, Di.ud);
-    const plain = Dn.envelope();
-    const keptPlain = !!plain.teamJoin && !!plain.teamJoin.invite && plain.teamPins[TEAM].public === FORGED.public
-      && plain.keys.eCatalogFolder === invitedYard;
-    /* The invited lead's file, the desk on its roster, in the folder the desk reads under the policy: its own where the policy
-       names only the lead. Under the policy it is not trusted. */
-    put(rows ? policyFolder : priorFolder, "etiuda-team.json", teamFile([entry(meI, K1, 1)], { lead: FORGED, signer: forger.privateKey }));
-    const Dq = await restartUnder(rows ? rows(policyFolder) : [["LeadKey", LEAD.public]], Di.ud);
-    const env = Dq.envelope(), pins = env.teamPins || {};
-    const refusedFile = Dq.said.some(l => l.indexOf("is signed by a key other than the lead's this desk trusts for team " + TEAM) >= 0);
-    const priorStays = pins[T2] && pins[T2].public === LEAD.public && (env.teamSeen || []).indexOf(T2) >= 0
-      && JSON.stringify((env.teamKeys || {})[T2]) === JSON.stringify(keptT2[T2]);
-    const invitedPin = priorPins[TEAM] ? !!pins[TEAM] && pins[TEAM].public === FORGED.public : !pins[TEAM];
-    /* The let-go is said once, in these words, and neither it, the rest of that run's log nor the desk's file after it holds
-       the invitation's secret, the proof its request carried or its check code. */
-    const proofI = afterYes.teamJoin && afterYes.teamJoin.invite ? String(afterYes.teamJoin.invite.proof) : "";
-    const letGoSaid = Dq.said.filter(l => l === "ERR etiuda: " + LET_GO_LINE).length;
-    const holding = [Dq.said.join("\n"), fs.readFileSync(path.join(Di.ud, "desk.json"), "latin1")]
-      .filter(text => text.indexOf(secretOf(inviteI)) >= 0 || (!!proofI && text.indexOf(proofI) >= 0) || asToken(codeFor(inviteI)).test(text)).length;
-    const quietPlain = !Dn.said.some(l => l.indexOf(LET_GO_LINE) >= 0);
-    const ok = WIN
-      ? Dq.policyRead && !env.teamJoin && invitedPin && env.keys.eCatalogFolder === priorFolder && priorStays && refusedFile
-        && !(env.teamKeys || {})[TEAM] && fs.existsSync(path.join(invitedYard, "desks", meI.id, "join.json"))
-        && letGoSaid === 1 && /^[0-9a-f]{64}$/.test(proofI) && holding === 0 && quietPlain
-      : !!env.teamJoin && env.keys.eCatalogFolder === invitedYard && priorStays && letGoSaid === 0 && quietPlain;
-    letGoOutcome.push(label + ": " + (tookI && tookI.join && afterYes.keys.eCatalogFolder === invitedYard && keptPlain && ok ? "ok"
-      : "yes " + (tookI && (tookI.refused || (tookI.join && tookI.join.state))) + ", kept with no policy " + keptPlain
-        + ", the let-go said " + letGoSaid + " time(s) under policy and " + (quietPlain ? "not" : "also") + " with none, "
-        + holding + " text(s) holding the secret, the proof or the code"
-        + ", under policy: join " + (env.teamJoin ? "kept" : "gone") + ", invited pin " + (pins[TEAM] ? pins[TEAM].keyId + (pins[TEAM].public === FORGED.public ? " (the invitation's)" : "") : "none")
-        + ", folder " + (env.keys.eCatalogFolder === priorFolder ? "the desk's own" : env.keys.eCatalogFolder === invitedYard ? "the invitation's" : "other")
-        + ", earlier trust " + (priorStays ? "kept" : "lost") + ", the invited lead's file " + (refusedFile ? "refused" : "not refused")));
-  }
-  check(letGoOutcome.every(x => / ok$/.test(x)),
-    "15bf a join kept from an invitation is let go once machine policy arrives in a later run: the pin the invitation set and"
-    + " the folder it set go, the desk's own folder comes back, its request stays where it was written, and the invited lead's"
-    + " file is refused under the policy, and the desk says once that the request is let go, with no secret, proof or check code in"
-    + " that sentence, the rest of its log or its file, while a pin, a key and a key shown that the desk held before stay; THE"
-    + " CONTROL, the same desk restarted with no policy, keeps the join, the pin and the folder and says no let-go; off Windows no"
-    + " machine policy is read and all of it stays: " + letGoOutcome.join("; "));
-  }
 
-  /* RETIRED, P4 (the folder join): 15bg, "a join made from the folder's own request, with no invitation, is kept when machine policy arrives in a later run, under a policy naming the folder and the lead, the folder alone or the lead alone: the request in the desk's file and on the share, its six-digit code, the folder and what the desk held before all stay, and no let-go is said, while in that same run an invitation is refused with the policy's word". The request was the folder join's own. */
-  if (!FOLDER_JOIN_RETIRED) {
-  /* A join made from the folder's own request, with no invitation, is not policy's to let go: restarted under each policy, the
-     request, its code and what the desk held before stay, and no let-go is said. In the same run an invitation is refused with
-     the policy's word, so the policy was in force. */
-  const plainShare = folder("plain-share");
-  put(plainShare, "etiuda-team.json", teamFile([]));
-  put(plainShare, "lamps.ec", P.sealCatalog(K1, TEAM, 1, A1));
-  const Dg = await deskWith("plain-join", plainShare, { teamPins: { [T2]: LEAD }, teamSeen: [T2], teamKeys: keptT2 });
-  const meG = await Dg.ask("etiuda:branch-identity", true);
-  await Dg.join("ask", "lamps.ec", "Ola");
-  const reqG = path.join(plainShare, "desks", meG.id, "join.json");
-  const commitG = fs.existsSync(reqG) ? JSON.parse(fs.readFileSync(reqG, "utf8")).commit : "";
-  put(plainShare, P.JOINS_NAME, joins([{ desk: meG.id, commit: commitG, nonce: nonce() }]));
-  const viewG = v => (v && v.join ? v.join.state + " " + v.join.code : "no join");
-  const codeG = viewG(await Dg.join("state"));
-  const joinG = JSON.stringify(Dg.envelope().teamJoin || null), bytesG = fs.existsSync(reqG) ? fs.readFileSync(reqG, "utf8") : "";
-  const plainBlob = inviteBlob({ team: TEAM, folder: folder("plain-yard"), lead: lampLead, secret: newSecret() });
-  /* Under a policy naming the lead alone, that lead's invitation is taken (15az), so the proof the policy is in force is another lead's. */
-  const otherBlob = inviteBlob({ team: TEAM, folder: folder("plain-yard"), lead: FORGED, secret: newSecret() });
-  const plainKept = [];
-  for (const [label, rows] of [["no policy", null], ["folder and lead", bothNamed(plainShare)], ["folder alone", [["TeamFolder", plainShare]]],
-    ["lead alone", [["LeadKey", LEAD.public]]]]) {
-    const Dgr = await restartUnder(rows, Dg.ud);
-    const v = await Dgr.join("state"), door = await Dgr.join("read", label === "lead alone" && WIN ? otherBlob : plainBlob);
-    const env = Dgr.envelope(), pins = env.teamPins || {};
-    const stays = JSON.stringify(env.teamJoin || null) === joinG && !(env.teamJoin || {}).invite && viewG(v) === codeG
-      && fs.readFileSync(reqG, "utf8") === bytesG && env.keys.eCatalogFolder === plainShare
-      && !!pins[T2] && pins[T2].public === LEAD.public && (env.teamSeen || []).indexOf(T2) >= 0
-      && JSON.stringify((env.teamKeys || {})[T2]) === JSON.stringify(keptT2[T2]);
-    const unsaid = !Dgr.said.some(l => l.indexOf("made from an invitation is let go") >= 0);
-    const inForce = rows && WIN ? Dgr.policyRead && door && door.refused === "policy" : door && !!door.offer && door.refused === undefined;
-    plainKept.push(label + ": " + (stays && unsaid && inForce ? "ok" : (stays ? "kept" : "join " + viewG(v) + (env.teamJoin ? "" : ", gone from the file"))
-      + (unsaid ? "" : ", let-go said") + ", the invitation " + (door && (door.refused || (door.offer ? "offered" : "nothing")))));
-  }
-  check(/^code [0-9]{6}$/.test(codeG) && plainKept.every(x => / ok$/.test(x)),
-    "15bg a join made from the folder's own request, with no invitation, is kept when machine policy arrives in a later run, under a"
-    + " policy naming the folder and the lead, the folder alone or the lead alone: the request in the desk's file and on the share,"
-    + " its six-digit code, the folder and what the desk held before all stay, and no let-go is said, while in that same run an"
-    + " invitation is refused with the policy's word; THE CONTROL, a restart with no policy, keeps it too and the invitation is"
-    + " offered; off Windows no machine policy is read and all of it stays: " + codeG.split(" ")[0] + "; " + plainKept.join("; "));
-  }
-
-  /* RETIRED, P2 (an invitation names no folder): 15bb, "where a folder sits is asked only of the folder the invitation reader returned, once at read, never at yes, and never of a text it refused (8 forms)". The reader returns no folder now, so the shell asks nothing of one (folderHost stays for the watch on a share, which the invitation never reaches). */
-
-  /* The page shows the policy's refusal in its own sentence, in either language (P2: at the yes to a link's confirm, where it was at the read of a paste). */
   const ST = await import(MOD("storage.js"));
   const langWas = ST.lsGet("eUiLang");
-  window.E_HOST = { onTeamJoin: noop, teamJoin: op => Promise.resolve(op === "link"
-    ? { sealed: null, join: null, leads: [], refused: "policy" } : { sealed: null, join: null, leads: [] }) };
-  TJ.wireTeamJoin();
-  await new Promise(r => setTimeout(r, 30));
-  const policyPage = {};
-  for (const lang of ["en", "pl"]) {
-    ST.lsSet("eUiLang", lang);
-    viaLink(await deskWith("policy-page-" + lang, folder("policy-page-own-" + lang)), controlBlob);
-    await press("invite");
-    policyPage[lang] = TJ.teamJoinEmptyHtml();
-    await press("back");
-  }
-  if (langWas == null) ST.lsDel("eUiLang"); else ST.lsSet("eUiLang", langWas);
-  const POLICY_LINE = { en: "The organisation's IT sets this desk's team, so invitations are turned off.",
-    pl: "Zespół tego stanowiska ustawia dział IT organizacji, więc zaproszenia są wyłączone." };
-  const pageSaid = lang => (/<p>([^<]*)<\/p>/.exec(policyPage[lang] || "") || ["", ""])[1];
-  const escHtml = s => s.replace(/&/g, "&amp;").replace(/'/g, "&#39;");
-  check(pageSaid("en") === escHtml(POLICY_LINE.en) && pageSaid("pl") === escHtml(POLICY_LINE.pl) && policyPage.en.indexOf(secretOf(controlBlob)) < 0,
-    "15ba the policy's refusal reaches the page as its own sentence, in English and in Polish: " + pageSaid("en") + " / " + pageSaid("pl"));
-
-  /* RETIRED, P4 (the folder join, P2's folder invitations): 15be, "a folder whose team file cannot be read, a folder standing where the file would or a file that is not JSON, takes no request and puts the desk's folder back, refused with a word of its own that the page says in its own sentence, in English and in Polish". */
-  if (!FOLDER_JOIN_RETIRED) {
-  const UNREADABLE_LINE = { en: "The team file in this folder could not be read, so this desk did not join and nothing was written. Let the team's lead know, so they can check the folder.",
-    pl: "Nie udało się odczytać pliku zespołu w tym folderze, więc stanowisko nie dołączyło i nic nie zapisano. Proszę dać znać liderowi zespołu: może sprawdzić ten folder." };
-  window.E_HOST = { onTeamJoin: noop, teamJoin: op => Promise.resolve(op === "read" || op === "invite"
-    ? { sealed: null, join: null, leads: [], refused: "unreadable" } : { sealed: null, join: null, leads: [] }) };
-  TJ.wireTeamJoin();
-  await new Promise(r => setTimeout(r, 30));
-  const unreadableSaid = {};
-  for (const lang of ["en", "pl"]) {
-    ST.lsSet("eUiLang", lang);
-    TJ.openJoinPaste();
-    pasted = elOf({ "data-join-paste": "" }, controlBlob);
-    await press("read");
-    unreadableSaid[lang] = (/<p>([^<]*)<\/p>/.exec(TJ.teamJoinEmptyHtml()) || ["", ""])[1];
-    await press("back");
-  }
-  if (langWas == null) ST.lsDel("eUiLang"); else ST.lsSet("eUiLang", langWas);
-  check(tookE.every(x => x === "unreadable") && keptE
-      && unreadableSaid.en === escHtml(UNREADABLE_LINE.en) && unreadableSaid.pl === escHtml(UNREADABLE_LINE.pl),
-    "15be a folder whose team file cannot be read, a folder standing where the file would or a file that is not JSON, takes no"
-    + " request and puts the desk's folder back, refused with a word of its own that the page says in its own sentence, in"
-    + " English and in Polish: " + JSON.stringify(tookE) + ", " + unreadableSaid.en);
-  }
-
-  /* RETIRED, P4 (the folder join, P2's folder invitations): 15bh, "a team file one byte larger than 1 MiB, whole under the invited lead otherwise, is one the desk cannot read: refused at yes as unreadable, nothing written or pinned and the desk's folder put back, and the page over this desk's shell says the team file could not be read, in English and in Polish; THE CONTROL, the same file at exactly 1 MiB, is read and taken". */
-  if (!FOLDER_JOIN_RETIRED) {
-  /* A team file larger than the shell reads (TEAM_MAX in shell/main.js, 1 MiB) is one it cannot read, however whole: refused
-     at yes with that word, and the page over this desk's own shell says that sentence. THE CONTROL is the same file at
-     exactly 1 MiB, read and taken. */
-  const MIB = 1024 * 1024;
-  const padTeam = (dir, size) => {
-    const text = JSON.stringify(teamFile([])), at = path.join(dir, "etiuda-team.json");
-    fs.writeFileSync(at, text + " ".repeat(size - Buffer.byteLength(text)), "utf8");
-    return fs.statSync(at).size;
-  };
-  const overYard = folder("files-oversized"), atYard = folder("files-at-limit");
-  const sizes = [padTeam(overYard, MIB + 1), padTeam(atYard, MIB)];
-  const Do = await deskWith("oversized", folder("oversized-own"));
-  const trustO = trustOf(Do);
-  const overBlob = inviteBlob({ team: TEAM, folder: overYard, lead: lampLead, secret: newSecret() });
-  const overWord = await Do.join("invite", overBlob, "Ola", codeFor(overBlob));
-  await pageOn(Do);
-  const overSaid = {};
-  for (const lang of ["en", "pl"]) {
-    ST.lsSet("eUiLang", lang);
-    TJ.openJoinPaste();
-    pasted = elOf({ "data-join-paste": "" }, overBlob);
-    await press("read");
-    typeFour(codeFor(overBlob));
-    await press("invite");
-    overSaid[lang] = (/<p>([^<]*)<\/p>/.exec(TJ.teamJoinEmptyHtml()) || ["", ""])[1];
-    await press("back");
-  }
-  if (langWas == null) ST.lsDel("eUiLang"); else ST.lsSet("eUiLang", langWas);
-  const keptO = trustOf(Do) === trustO && writtenUnder(overYard) === 0;
-  const atBlob = inviteBlob({ team: TEAM, folder: atYard, lead: lampLead, secret: newSecret() });
-  const atWord = await Do.join("invite", atBlob, "Ola", codeFor(atBlob));
-  check(sizes[0] === MIB + 1 && sizes[1] === MIB && overWord && overWord.refused === "unreadable" && keptO
-      && overSaid.en === escHtml(UNREADABLE_LINE.en) && overSaid.pl === escHtml(UNREADABLE_LINE.pl)
-      && atWord && atWord.join && atWord.join.state === "waiting" && writtenUnder(atYard) === 1,
-    "15bh a team file one byte larger than 1 MiB, whole under the invited lead otherwise, is one the desk cannot read: refused at"
-    + " yes as unreadable, nothing written or pinned and the desk's folder put back, and the page over this desk's shell says the"
-    + " team file could not be read, in English and in Polish; THE CONTROL, the same file at exactly 1 MiB, is read and taken: "
-    + sizes.join(" and ") + " bytes, " + (overWord && (overWord.refused || (overWord.join ? overWord.join.state : "nothing"))) + ", then "
-    + (atWord && (atWord.refused || (atWord.join ? atWord.join.state : "nothing"))) + "; " + overSaid.en);
-  }
-
-  /* RETIRED, P2 (no paste box, no read): 15bc, "a read the page let go is answered to nobody: one landing while another invitation's paste box is open leaves that box as it was and the next read shows its own, and one left by Cancel shows nothing when it lands". */
-
-  /* Hide on the bubble, where a catalog is open, lets the invitation go as Cancel does. The bubble is drawn on stand-ins. */
   const AS = await import(MOD("app-state.js"));
   const bubbles = [];
   const stubNode = () => ({ className: "", id: "", style: {}, attrs: {}, listeners: {}, isConnected: false, innerHTML: "",
@@ -1334,7 +812,7 @@ try {
     TJ.wireTeamJoin();
     await new Promise(r => setTimeout(r, 30));
     AS.setCards([{ id: "c-hide" }]);
-    viaLink(Dhd, relayBlobOf({ team: TEAM, lead: lampLead, secret: newSecret() }));
+    TJ.openInviteConfirm({ n: 0, lead: "Lamp lead", name: "", team: "", until: "", onJoin: noop, onCancel: noop });
     heldShown = held();
     const top = bubbles[bubbles.length - 1];
     hideActs = top ? (String(top.innerHTML).match(/data-join="[a-z-]+"/g) || []).join(",") : "";
@@ -1350,458 +828,20 @@ try {
   }
   /* Moved: it said "Hide on the bubble, pressed while it holds an invitation's confirm, lets the invitation go as Cancel does". Hide is
      gone from the confirm (the first-hour review, finding 32): its acts are Cancel and the primary Join, and Escape is Cancel. */
-  check(!!heldShown && heldShown.mode === "confirm" && heldShown.read !== "" && escaped && letGo(heldHidden) && hideActs === 'data-join="back",data-join="invite"' && hidePrimary,
-    "15bd the bubble holding an invitation's confirm has no Hide, only Cancel and the primary Join this team, and Escape on it lets the invitation go as Cancel does (P2: the link's, where it was a pasted invitation's): "
+  check(!!heldShown && heldShown.mode === "confirm" && escaped && letGo(heldHidden) && hideActs === 'data-join="back",data-join="invite"' && hidePrimary,
+    "15bd the bubble holding an invitation's confirm has no Hide, only Cancel and the primary Join this team, and Escape on it lets the invitation go as Cancel does (an invitation to the account's address): "
     + (heldShown && heldShown.mode) + ", then " + (heldHidden && (heldHidden.mode || "nothing held")) + ", acts [" + hideActs + "], primary " + hidePrimary + ", " + bubbles.length + " bubble(s) drawn");
 
-  /* Hide, or Escape, on the bubble while it holds a link's confirm lets the link go in the shell as Cancel does (link-no), so a link
-     waiting behind it is offered (link-handler 3ht); the held answer then names no offer, and the next link the shell hands over opens
-     the bubble again though nothing else on the page changed (jlk5). Lifting either page line turns it red (jlk6). On stand-ins. */
-  let hideLinkRuns = 0;
-  async function hideLinkScene(M) {
-    const shells = [];
-    const node = () => ({ className: "", id: "", style: {}, attrs: {}, listeners: {}, isConnected: false, innerHTML: "",
-      offsetWidth: 340, offsetHeight: 200, classList: { contains: () => false, add: noop, remove: noop },
-      setAttribute(k, v) { this.attrs[k] = String(v); }, removeAttribute(k) { delete this.attrs[k]; }, appendChild(c) { return c; },
-      addEventListener(t, fn) { (this.listeners[t] = this.listeners[t] || []).push(fn); }, removeEventListener: noop,
-      querySelector: () => null, querySelectorAll: () => [], remove() { this.removed = true; } });
-    const was = { createElement: document.createElement, body: document.body };
-    const gWas = {};
-    for (const k of ["innerWidth", "innerHeight", "addEventListener", "removeEventListener"]) gWas[k] = globalThis[k];
-    const out = { shown: false, escaped: false, sent: false, released: false, next: false };
-    try {
-      document.createElement = () => node();
-      document.body = { appendChild: el => { shells.push(el); return el; } };
-      Object.assign(globalThis, { innerWidth: 1280, innerHeight: 800, addEventListener: noop, removeEventListener: noop });
-      const n = hideLinkRuns++;
-      const Dl = await deskWith("hide-link-" + n, folder("hide-link-own-" + n));
-      let took = null;
-      window.E_HOST = Object.assign(hostOver(Dl), { onTeamJoin: fn => { took = fn; } });
-      const team = "t-" + crypto.randomBytes(8).toString("hex");
-      const blob = inviteBlob({ team, relay: { rt: crypto.randomBytes(16).toString("hex"), url: "https://relay.test/relay/v1",
-        token: crypto.randomBytes(32).toString("hex"), inv: crypto.randomBytes(16).toString("hex") }, lead: lampLead, secret: newSecret() });
-      const got = Dl.api.acceptLink("etiuda:join#" + blob.slice("etiuda-join:".length));
-      AS.setCards([{ id: "c-hide-link" }]);
-      M.wireTeamJoin();
-      await new Promise(r => setTimeout(r, 30));
-      const h = M.inviteHeld();
-      out.shown = !!(got && got.confirm === true) && !!h && h.mode === "confirm" && !!h.offer && h.offer.link === true;
-      const from = calls.length;
-      const top = shells[shells.length - 1];
-      const onKey = top && (top.listeners.keydown || [])[0];
-      if (onKey) { onKey({ key: "Escape", preventDefault: noop, stopPropagation: noop }); out.escaped = true; }
-      await new Promise(r => setTimeout(r, 30));
-      out.sent = calls.slice(from).some(c => c[0] === "link-no");
-      const after = await Dl.join("held");
-      out.released = !!after && !after.offer;
-      const teamB = "t-" + crypto.randomBytes(8).toString("hex");
-      const blobB = inviteBlob({ team: teamB, relay: { rt: crypto.randomBytes(16).toString("hex"), url: "https://relay.test/relay/v1",
-        token: crypto.randomBytes(32).toString("hex"), inv: crypto.randomBytes(16).toString("hex") }, lead: lampLead, secret: newSecret() });
-      const gotB = Dl.api.acceptLink("etiuda:join#" + blobB.slice("etiuda-join:".length));
-      const drawn = shells.length;
-      if (took) await took(await Dl.join("held"));
-      await new Promise(r => setTimeout(r, 30));
-      const hB = M.inviteHeld();
-      out.next = !!(gotB && gotB.confirm === true) && shells.length > drawn && !!hB && hB.mode === "confirm" && !!hB.offer && hB.offer.team === teamB;
-    } finally {
-      AS.setCards([]);
-      document.createElement = was.createElement;
-      document.body = was.body;
-      for (const k of Object.keys(gWas)) { if (gWas[k] === undefined) delete globalThis[k]; else globalThis[k] = gWas[k]; }
-    }
-    return out;
-  }
-  const sayHide = r => (r.shown ? "link confirm shown" : "no link confirm") + ", " + (r.escaped ? "Escape pressed" : "no bubble to press")
-    + ", " + (r.sent ? "link-no sent" : "no link-no") + ", " + (r.released ? "the shell holds no offer" : "the shell still holds the offer")
-    + ", " + (r.next ? "the next link opens the bubble" : "the next link draws no bubble");
-  const hideNow = await hideLinkScene(TJ);
-  const hideOk = r => r.shown && r.escaped && r.sent && r.released && r.next;
-  check(hideOk(hideNow), "jlk5 Escape on the bubble holding a link's confirm lets the link go in the shell as Cancel does, and the next link "
-    + "opens the bubble again: " + sayHide(hideNow));
-  /* Moved: it lifted plant:hide-link-no, Hide's own link-no. Hide is gone from a link's confirm, and Escape is Cancel (plant:escape-cancels). */
-  if (PLANTS_OFF) skip("jlk6 lifting plant:escape-cancels or plant:link-unshut, each alone, turns jlk5 red");
-  else {
-    const at = path.join(ROOT, "src", "modules", "team-join.js"), before = fs.readFileSync(at);
-    const notes = [];
-    let turned = true;
-    for (const tag of ["plant:escape-cancels", "plant:link-unshut"]) {
-      const lines = before.toString("utf8").split(/\n/), i = lines.findIndex(l => l.indexOf(tag) >= 0);
-      let r = null;
-      if (i >= 0) {
-        lines.splice(i, 1);
-        const dir = fs.mkdtempSync(path.join(LAB, "hide-link-plant-"));
-        const modulesUrl = pathToFileURL(path.join(ROOT, "src", "modules")).href;
-        fs.writeFileSync(path.join(dir, "team-join.js"), lines.join("\n").replace(/from "\.\//g, 'from "' + modulesUrl + "/"), "utf8");
-        r = await hideLinkScene(await import(pathToFileURL(path.join(dir, "team-join.js")).href));
-      }
-      turned = turned && !!r && r.shown && !hideOk(r);
-      notes.push(tag + " " + (r ? sayHide(r) : "plant line absent"));
-    }
-    const same = fs.readFileSync(at).equals(before);
-    check(turned && same, "jlk6 lifting plant:escape-cancels or plant:link-unshut, each alone, turns jlk5 red: " + notes.join("; ")
-      + ", tree " + (same ? "untouched" : "changed"));
-  }
 
-  /* THE CONFIRM, as designed (the first-hour review, findings 4, 14, 15 and 32): the team by its name and never its id, who invites this
-     account, three lines and the whole statement before the Join, Cancel and the primary Join with no Hide; an invitation to the
-     account's address opens the same confirm first; no notice of what the team leader sees follows a Join, since nobody is told beforehand
-     (the Private sentence and "Nothing of this desk's personal catalogs has been sent yet." left the statement with it); the key step names the team and whom to ask. */
-  const SJ = await import(MOD("storage.js"));
-  const escJ = (await import(MOD("esc.js"))).esc;
-  const newTeam = () => "t-" + crypto.randomBytes(8).toString("hex");
-  const SEE_EN = ["Every catalog this desk uses, with its content and changes, for the team leader to copy", "This desk by name, with its counts, in the team's totals",
-    "Nothing of a catalog marked Private, not even that it is used",
-    "Lena Lead sees every catalog this desk uses, its content included, and this desk's changes to it: personal catalogs as well as team catalogs.",
-    "The team leader's Studio can copy any of them at any time, without asking here. A team catalog's copy is encrypted for the team, a personal catalog's for the team leader alone.",
-    "The team leader's Studio lists this desk by name, unless the organisation hides names, with its catalog, revision and reporting period. A Private catalog is not shown. The desk stays listed after it stops reporting. Its usage counts are encrypted and added to the team's totals, none from a Private catalog."];
-  const SENT_EN = "Nothing of this desk's personal catalogs has been sent yet.";
-  async function confirmScene(M) {
-    const r = {}, asked = [], bubs = [];
-    let content = null;
-    const tick = () => new Promise(res => setTimeout(res, 20));
-    const h3 = h => (/<h3[^>]*>([^<]*)<\/h3>/.exec(h) || ["", ""])[1];
-    const actsOf = h => (String(h).match(/class="btn(?: primary)?" data-join="[a-z-]+"/g) || []).map(x => /data-join="([a-z-]+)"/.exec(x)[1] + (/ primary/.test(x) ? "*" : "")).join(",");
-    const pressIn = async act => { const b = elOf({ "data-join": act }); M.wireTeamJoinEmpty({ querySelectorAll: () => [b] }); await Promise.resolve(b.onclick && b.onclick()); await tick(); };
-    const before = (h, s) => { const yes = h.indexOf('data-join="invite"'), at = h.indexOf(escJ(s)); return at >= 0 && at < yes; };
-    const lang = l => SJ.lsSet("eUiLang", l);
-    const langWas = SJ.lsGet("eUiLang");
-    const known = newTeam();
-    const row = () => ({ team: known, print: "ab".repeat(32), admitted: true, lead: "Lena Lead", name: "North quay", folder: "", removed: false, policy: false });
-    const was = { createElement: document.createElement, body: document.body };
-    const gWas = {};
-    for (const k of ["innerWidth", "innerHeight", "addEventListener", "removeEventListener"]) gWas[k] = globalThis[k];
-    window.E_HOST = { onTeamJoin: noop, teamJoin: (op, a) => { asked.push(op + ":" + String(a || ""));
-      if (op === "content") return Promise.resolve(content);
-      return Promise.resolve({ sealed: null, join: null, leads: [] }); } };
-    try {
-      document.createElement = () => stubNode();
-      document.body = { appendChild: el => { bubs.push(el); return el; } };
-      Object.assign(globalThis, { innerWidth: 1280, innerHeight: 800, addEventListener: noop, removeEventListener: noop });
-      /* The link, on the empty desk, of a team this desk knows by name; then a lead with no name. */
-      lang("en");
-      M.joinTook({ leads: [row()], offer: { link: true, lead: "Lena Lead", team: known, relay: "relay.test" } });
-      const en = M.teamJoinEmptyHtml(); lang("pl"); const pl = M.teamJoinEmptyHtml(); lang("en");
-      r.link = h3(en) === "Join North quay?" && h3(pl) === "Dołączyć do zespołu North quay?" && en.indexOf(known) < 0 && pl.indexOf(known) < 0
-        && before(en, "Lena Lead invites this account.") && en.indexOf("relay.test") < 0 && before(en, "What Lena Lead will see") && SEE_EN.every(s => before(en, s))
-        && before(pl, "Lena Lead zaprasza to konto.") && pl.indexOf("relay.test") < 0 && before(pl, "Co zobaczy lider zespołu") && en.indexOf(escJ(SENT_EN)) < 0
-        && /<button type="button" class="jx-more" aria-expanded="false" aria-controls="(ejFull\d+)">[\s\S]*?id="\1" role="region"[^>]*hidden>/.test(en)
-        && actsOf(en) === "back,invite*" && en.indexOf('data-join="hide"') < 0;
-      await pressIn("back");
-      M.joinTook({ leads: [], offer: { link: true, lead: "", team: newTeam(), relay: "relay.test" } });
-      const blank = M.teamJoinEmptyHtml(); lang("pl"); const blankPl = M.teamJoinEmptyHtml(); lang("en");
-      /* No names, as for an address not yet confirmed: the nameless lines, and the one line saying when the names appear. */
-      r.blank = h3(blank) === "Join this team?" && before(blank, "This account is invited.") && before(blank, NAMES_LATER) && before(blank, "What the team leader will see")
-        && before(blank, "The team leader sees every catalog this desk uses, its content included, and this desk's changes to it: personal catalogs as well as team catalogs.")
-        && h3(blankPl) === tablePl("Join this team?") && before(blankPl, tablePl("This account is invited.")) && before(blankPl, tablePl(NAMES_LATER))
-        && before(blankPl, tablePl("What the team leader will see")) && en.indexOf(escJ(NAMES_LATER)) < 0;
-      await pressIn("back");
-      /* An invitation to the account's address: its row's Join opens the confirm, which joins only at its own Join. */
-      const joins = [], cancels = [], team2 = newTeam();
-      const onJoin = n => { joins.push(n); return Promise.resolve({ joined: "accepted" }); };
-      const openIt = x => (typeof M.openInviteConfirm === "function" ? M.openInviteConfirm(x) : false);
-      const opened = openIt({ n: 2, lead: "Lena Lead", name: "North quay", team: team2, until: "14 December", onJoin, onCancel: () => { cancels.push(1); } });
-      const held1 = M.inviteHeld();
-      const eh = M.teamJoinEmptyHtml(); lang("pl"); const ep = M.teamJoinEmptyHtml(); lang("en");
-      r.email = opened === true && !!held1 && held1.mode === "confirm" && !!held1.offer && held1.offer.email === true && joins.length === 0
-        && h3(eh) === "Join North quay?" && before(eh, "Lena Lead invites this account.") && before(eh, "Open until 14 December.")
-        && SEE_EN.every(s => before(eh, s)) && eh.indexOf(escJ(SENT_EN)) < 0 && eh.indexOf("relay.test") < 0
-        && ep.indexOf("Zaproszenie ważne do 14 December.") >= 0 && ep.indexOf("Z katalogów osobistych tego stanowiska nic jeszcze nie zostało wysłane.") < 0
-        && actsOf(eh) === "back,invite*";
-      asked.length = 0;
-      await pressIn("invite");
-      const owed = SJ.lsGet("eJoinToldOwed") || "";
-      content = { team: team2, private: [], listed: [] };
-      await M.teamContent(); await tick();
-      const said = asked.filter(x => x.indexOf("content-said") === 0).length;
-      r.told = joins.join() === "2" && letGo(M.inviteHeld()) && owed === "" && said === 0;
-      r.toldNote = "joined " + joins.join() + ", owed " + JSON.stringify(owed) + ", content-said sent " + said;
-      content = null;
-      /* Cancel lets it go and joins nothing; an invitation naming its team by id is "this team". */
-      asked.length = 0;
-      openIt({ n: 1, lead: "Lena Lead", name: "t-0123456789abcdef", team: newTeam(), until: "", onJoin, onCancel: () => { cancels.push(1); } });
-      const idName = M.teamJoinEmptyHtml();
-      await pressIn("back");
-      r.cancel = h3(idName) === "Join this team?" && idName.indexOf("t-0123456789abcdef") < 0 && idName.indexOf("Open until") < 0 && cancels.length === 1
-        && joins.join() === "2" && letGo(M.inviteHeld()) && !asked.some(x => x.indexOf("link-no") === 0);
-      /* No key step: an admitted lead is shown no bubble and no card, where a catalog is open and on the empty desk, in both languages. The confirm
-         of a link, in the bubble where a catalog is open, has Cancel and the primary Join and no Hide. */
-      AS.setCards([{ id: "c-jx" }]);
-      const shownBefore = bubs.length;
-      M.joinTook({ leads: [row()] });
-      lang("pl"); const kp = M.teamJoinEmptyHtml(); lang("en");
-      const noStep = bubs.length === shownBefore && M.teamJoinEmptyHtml() === "" && kp === "" && !M.teamJoinShown();
-      M.joinTook({ leads: [], offer: { link: true, lead: "Lena Lead", team: known, relay: "relay.test" } });
-      const top = bubs[bubs.length - 1], kh = top ? String(top.innerHTML) : "";
-      await pressIn("back");
-      /* A refusal in the bubble, where Cancel is the way out, offers no Hide either (plant:confirm-no-hide). */
-      M.joinTook({ leads: [], linkRefusal: { en: "This link cannot be used.", pl: "Tego odnośnika nie można użyć." } });
-      const ref = bubs[bubs.length - 1], rh = ref && ref !== top ? String(ref.innerHTML) : "";
-      AS.setCards([]);
-      r.keyNote = JSON.stringify({ noStep, joinTitle: kh.indexOf("Join this team?") >= 0, acts: actsOf(kh), hide: kh.indexOf('data-join="hide"') >= 0, refusal: rh.indexOf("This link cannot be used.") >= 0, refusalActs: actsOf(rh), refusalHide: rh.indexOf('data-join="hide"') >= 0 });
-      r.key = noStep && kh.indexOf("Join this team?") >= 0 && actsOf(kh) === "back,invite*" && kh.indexOf('data-join="hide"') < 0
-        && rh.indexOf("This link cannot be used.") >= 0 && rh.indexOf('data-join="hide"') < 0;
-      await pressIn("back");
-      M.joinTook({ leads: [] });
-    } finally {
-      AS.setCards([]);
-      document.createElement = was.createElement;
-      document.body = was.body;
-      for (const k of Object.keys(gWas)) { if (gWas[k] === undefined) delete globalThis[k]; else globalThis[k] = gWas[k]; }
-      if (langWas == null) SJ.lsDel("eUiLang"); else SJ.lsSet("eUiLang", langWas);
-      SJ.lsDel("eJoinToldOwed");
-    }
-    return r;
-  }
-  const jxNow = await confirmScene(TJ);
-  check(jxNow.link === true && jxNow.blank === true, "jxc1 the link's confirm names the team by its name and never its id, says who invites this account and through which host, "
-    + "and holds the three lines and the whole statement before the Join, the statement closed under its button, with Cancel and the primary Join and no Hide; "
-    + "a lead with no name takes the nameless forms; EN and PL: link " + jxNow.link + ", nameless " + jxNow.blank);
-  check(jxNow.email === true && jxNow.cancel === true, "jxc2 an invitation to the account's address opens the same confirm first and joins nothing until its own Join, "
-    + "with the invitation's end, Cancel letting it go with nothing joined, and a team named by its id read as this team; EN and PL: confirm "
-    + jxNow.email + ", cancel " + jxNow.cancel);
-  /* MOVED: jxc3 held "a Join made from that confirm owes its team the told stamp, sent once the shell names the team, so the told notice does not follow it; a team owed none is not stamped unasked". Nobody is told: a Join owes nothing and sends no content-said. */
-  check(jxNow.told === true, "jxc3 a Join made from that confirm owes its team nothing and sends no content-said, however the shell then names the team: " + jxNow.toldNote);
-  check(jxNow.key === true, "jxc4 an admitted lead is shown no key step, in the bubble or on the empty desk, EN and PL, and the link's confirm in the bubble has Cancel and the primary Join and no Hide, nor has a refusal there "
-    + "(MOVED: the key step named the team, asked the member to have the lead, by name, read the key from their Studio's Settings, and had It matches as its primary and no Hide): " + jxNow.key + " " + jxNow.keyNote);
-  if (PLANTS_OFF) skip("jxc5 lifting each deciding line of the confirm alone turns jxc1 to jxc4 red");
-  else {
-    const at = path.join(ROOT, "src", "modules", "team-join.js"), before = fs.readFileSync(at);
-    const LIFT = { "plant:email-confirm-first": "email", "plant:confirm-no-hide": "key" };
-    const notes = [];
-    let turned = true;
-    for (const tag of Object.keys(LIFT)) {
-      const lines = before.toString("utf8").split(/\n/), i = lines.findIndex(l => l.indexOf(tag) >= 0);
-      let r = null;
-      if (i >= 0) {
-        lines.splice(i, 1);
-        const dir = fs.mkdtempSync(path.join(LAB, "jx-plant-"));
-        const modulesUrl = pathToFileURL(path.join(ROOT, "src", "modules")).href;
-        fs.writeFileSync(path.join(dir, "team-join.js"), lines.join("\n").replace(/from "\.\//g, 'from "' + modulesUrl + "/"), "utf8");
-        try { r = await confirmScene(await import(pathToFileURL(path.join(dir, "team-join.js")).href)); } catch (e) { r = { threw: e.message }; }
-      }
-      const red = !!r && r[LIFT[tag]] !== true;
-      turned = turned && red;
-      notes.push(tag + (r ? (red ? " red" : " still green") : " absent"));
-    }
-    const same = fs.readFileSync(at).equals(before);
-    check(turned && same, "jxc5 lifting each deciding line of the confirm alone turns jxc1 to jxc4 red: " + notes.join("; ") + ", tree " + (same ? "untouched" : "changed"));
-  }
-
-  /* ONE TEAM AT A TIME, the page. An offer the shell marks onTeam (the desk is on another team) is confirmed with the team named and
-     the one act that leaves it first, which sends link-leave and never link; an offer that is not marked keeps its Join this team and
-     link. The shell's refusals (on-team, team-policy, leaving) are each said in their own sentence, in both languages. The shell's side
-     is link-handler ot1 to ot6 and join-policy 19x; here the shell is a stand-in that records what the page asks. */
-  const oneTeamLang = await import(MOD("storage.js"));
-  const oneTeamEsc = s => s.replace(/&/g, "&amp;").replace(/'/g, "&#39;");
-  /* The sentences are read from the string table in the language under test. */
-  const oneTeamT = (await import(MOD("ui-lang.js"))).t;
-  const oneTeamFill = (s, m) => Object.keys(m).reduce((a, k) => a.split(k).join(m[k]), s);
-  const oneTeamWords = () => ({
-    title: oneTeamFill(oneTeamT("Leave {NAME}'s team and join this team?"), { "{NAME}": "Ada Quay" }),
-    line: oneTeamFill(oneTeamT("A desk belongs to one team at a time. This desk leaves {NAME}'s team first, then joins {LEAD}'s team."), { "{NAME}": "Ada Quay", "{LEAD}": "Nia Pell" }),
-    act: oneTeamT("Confirm"), untitled: oneTeamT("Leave this desk's team and join this one?"),
-    unline: oneTeamFill(oneTeamT("A desk belongs to one team at a time. This desk leaves its current team first, then joins {LEAD}'s team."), { "{LEAD}": "Nia Pell" }),
-    "on-team": oneTeamT("This desk is on another team, and keeps to one team at a time. The invitation was not used, and nothing changed."),
-    "team-policy": oneTeamT("The organisation's IT department sets this desk's team. The invitation was not used."),
-    leaving: oneTeamT("This desk's request to its current team is still being taken back at the relay. Once it is, open this invitation again."),
-    asking: oneTeamFill(oneTeamT("This desk has a request open to join {LEAD}'s team. Cancel it in Settings, then open this invitation again."), { "{LEAD}": "Ada Quay" }),
-  });
-  async function oneTeamPage(M) {
-    const out = { note: [], ok: true };
-    const asked = [];
-    let answer = null;
-    const held = { sealed: null, join: null, leads: [] };
-    const langWas2 = oneTeamLang.lsGet("eUiLang");
-    const offerOf = onTeam => Object.assign({ lead: "Nia Pell", team: "t-" + crypto.randomBytes(8).toString("hex"), relay: "relay.test", link: true }, onTeam === undefined ? {} : { onTeam: onTeam });
-    const html = () => M.teamJoinEmptyHtml();
-    const tag = (h, act) => new RegExp('<button[^>]*data-join="' + act + '"[^>]*>').test(h);
-    const pressOne = async act => { const b = elOf({ "data-join": act }); M.wireTeamJoinEmpty({ querySelectorAll: () => [b] }); await Promise.resolve(b.onclick && b.onclick()); await new Promise(r => setTimeout(r, 20)); };
-    /* The confirm's title is its h3 and the leave-first line its own paragraph; a refusal keeps the card's title and line. */
-    const said = h => (/<p class="jx-line">([^<]*)<\/p>/.exec(h) || /<p>([^<]*)<\/p>/.exec(h) || ["", ""])[1];
-    const titled = h => (/<h3[^>]*class="jx-t"[^>]*>([^<]*)<\/h3>/.exec(h) || /<div class="e-join-t">(?:<svg[\s\S]*?<\/svg>)?([^<]*)<\/div>/.exec(h) || ["", ""])[1];
-    window.E_HOST = { onTeamJoin: noop, teamJoin: op => { asked.push(op); return Promise.resolve(answer && answer.op === op ? Object.assign({}, held, { refused: answer.refused }, answer.refused === "asking" ? { join: { team: "t-old", invite: { lead: "Ada Quay" } } } : {}) : held); } };
-    M.wireTeamJoin();
-    await new Promise(r => setTimeout(r, 30));
-    try {
-      for (const lang of ["en", "pl"]) {
-        oneTeamLang.lsSet("eUiLang", lang);
-        const W = oneTeamWords();
-        M.joinTook({ offer: offerOf({ lead: "Ada Quay" }) });
-        let h = html();
-        const named = titled(h) === oneTeamEsc(W.title) && said(h) === oneTeamEsc(W.line) && tag(h, "invite-leave") && !tag(h, "invite") && tag(h, "back") && h.indexOf(">" + oneTeamEsc(W.act) + "<") >= 0;
-        out.note.push(lang + " named " + (named ? "ok" : "off [" + titled(h) + " | " + said(h) + " | " + (tag(h, "invite-leave") ? "leave act" : "no leave act") + (tag(h, "invite") ? ", plain act" : "") + "]"));
-        out.ok = out.ok && named;
-        asked.length = 0;
-        await pressOne("invite-leave");
-        const sent = asked.filter(o => o === "link-leave" || o === "link");
-        out.ok = out.ok && sent.length === 1 && sent[0] === "link-leave";
-        out.note.push(lang + " yes sent " + (sent.join(",") || "nothing"));
-        M.joinTook({ offer: offerOf({ lead: "" }) });
-        h = html();
-        const unnamed = titled(h) === oneTeamEsc(W.untitled) && said(h) === oneTeamEsc(W.unline) && tag(h, "invite-leave") && !tag(h, "invite");
-        out.ok = out.ok && unnamed;
-        out.note.push(lang + " unnamed " + (unnamed ? "ok" : "off"));
-        M.joinTook({ offer: offerOf() });
-        h = html();
-        const plain = tag(h, "invite") && !tag(h, "invite-leave") && h.indexOf("Leave") < 0 && h.indexOf("Opuść") < 0 && h.indexOf("Opuścić") < 0;
-        out.ok = out.ok && plain;
-        out.note.push(lang + " not on a team " + (plain ? "unchanged" : "changed"));
-        asked.length = 0;
-        await pressOne("invite");
-        const plainSent = asked.filter(o => o === "link-leave" || o === "link");
-        out.ok = out.ok && plainSent.length === 1 && plainSent[0] === "link";
-        for (const why of ["on-team", "team-policy", "leaving", "asking"]) {
-          M.joinTook({ offer: offerOf(why === "on-team" ? undefined : { lead: "Ada Quay" }) });
-          answer = { op: why === "on-team" ? "link" : "link-leave", refused: why };
-          await pressOne(why === "on-team" ? "invite" : "invite-leave");
-          h = html();
-          const sentence = said(h) === oneTeamEsc(W[why]);
-          out.ok = out.ok && sentence;
-          out.note.push(lang + " " + why + " " + (sentence ? "said" : "off [" + said(h) + "]"));
-          answer = null;
-          await pressOne("back");
-        }
-      }
-    } finally {
-      if (langWas2 == null) oneTeamLang.lsDel("eUiLang"); else oneTeamLang.lsSet("eUiLang", langWas2);
-    }
-    return out;
-  }
-  const oneTeamNow = await oneTeamPage(TJ);
-  check(oneTeamNow.ok, "otp1 an offer marked onTeam is confirmed with the team named and one act that leaves it first, which sends link-leave and never link, and an unmarked offer keeps its Join this team; the shell's three refusals are each said in their own sentence, EN and PL: "
-    + oneTeamNow.note.join("; "));
-  if (PLANTS_OFF) skip("otp2 lifting plant:one-team-confirm, plant:one-team-act or plant:one-team-lead, each alone, turns otp1 red");
-  else {
-    const at = path.join(ROOT, "src", "modules", "team-join.js"), before = fs.readFileSync(at);
-    const notes = [];
-    let turned = true;
-    for (const tagName of ["plant:one-team-confirm", "plant:one-team-act", "plant:one-team-lead"]) {
-      const lines = before.toString("utf8").split(/\n/), i = lines.findIndex(l => l.indexOf(tagName) >= 0);
-      let r = null;
-      if (i >= 0) {
-        lines.splice(i, 1);
-        const dir = fs.mkdtempSync(path.join(LAB, "one-team-plant-"));
-        const modulesUrl = pathToFileURL(path.join(ROOT, "src", "modules")).href;
-        fs.writeFileSync(path.join(dir, "team-join.js"), lines.join("\n").replace(/from "\.\//g, 'from "' + modulesUrl + "/"), "utf8");
-        try { r = await oneTeamPage(await import(pathToFileURL(path.join(dir, "team-join.js")).href)); } catch (e) { r = { ok: false, note: ["threw " + (e && e.message)] }; }
-      }
-      turned = turned && !!r && !r.ok;
-      notes.push(tagName + " " + (r ? (r.ok ? "still green" : "red (" + r.note.filter(n => / off| sent | changed/.test(n)).slice(0, 2).join("; ") + ")") : "plant line absent"));
-    }
-    const same = fs.readFileSync(at).equals(before);
-    check(turned && same, "otp2 lifting plant:one-team-confirm, plant:one-team-act or plant:one-team-lead, each alone, turns otp1 red: " + notes.join("; ") + ", tree " + (same ? "untouched" : "changed"));
-  }
-
-  /* RETIRED, P4 (the folder join): 15bi, "a desk that took an invitation, opened afterwards, reveals with that invitation and its kind intact, and its view names the lead and shows its code, while a request with no invitation reveals with only the opening added and shows its code", on the request file in the shared folder. */
-  if (!FOLDER_JOIN_RETIRED) {
-  /* A lead may open an invitation's request for the six-digit code. The reveal rewrites the file. The bytes written
-     at yes stay, and only the reveal and the opening are added. A request that never carried an invitation gains the
-     same two fields and nothing else, which is the file this desk has always written on a reveal. */
-  const codeYard = folder("code-yard");
-  put(codeYard, "etiuda-team.json", teamFile([entry(me2, K1, 1)]));
-  put(codeYard, "lamps.ec", P.sealCatalog(K1, TEAM, 1, A1));
-  const Dplain = newDesk("code-plain", codeYard);
-  const mePlain = await Dplain.ask("etiuda:branch-identity", true);
-  const askedPlain = await Dplain.join("ask", "lamps.ec", "Bram");
-  const plainPath = path.join(codeYard, "desks", mePlain.id, "join.json");
-  const plainWait = fs.existsSync(plainPath) ? fs.readFileSync(plainPath, "utf8") : "";
-  const Dinv = newDesk("code-inv", folder("code-old"));
-  const meInv = await Dinv.ask("etiuda:branch-identity", true);
-  const secretBi = newSecret();
-  const biBlob = inviteBlob({ team: TEAM, folder: codeYard, lead: lampLead, secret: secretBi });
-  const tookBi = await Dinv.join("invite", biBlob, "Nils", codeFor(biBlob));
-  const invPath = path.join(codeYard, "desks", meInv.id, "join.json");
-  const invWait = fs.existsSync(invPath) ? fs.readFileSync(invPath, "utf8") : "";
-  const readReq = (text) => { try { return JSON.parse(text); } catch { return null; } };
-  const plainDoc = readReq(plainWait), invDoc = readReq(invWait);
-  const nPlain = nonce(), nInv = nonce();
-  const joinPlain = Dplain.envelope().teamJoin || {}, joinInv = Dinv.envelope().teamJoin || {};
-  put(codeYard, P.JOINS_NAME, joins([
-    { desk: mePlain.id, commit: plainDoc && plainDoc.commit, nonce: nPlain },
-    { desk: meInv.id, commit: invDoc && invDoc.commit, nonce: nInv },
-  ]));
-  const seenPlain = await Dplain.join("state");
-  const seenInv = await Dinv.join("state");
-  const plainNow = fs.existsSync(plainPath) ? fs.readFileSync(plainPath, "utf8") : "";
-  const invNow = fs.existsSync(invPath) ? fs.readFileSync(invPath, "utf8") : "";
-  const plainGot = readReq(plainNow), invGot = readReq(invNow);
-  const beforeSig = (text) => { const at = text.indexOf("\n \"sig\":"); return at < 0 ? "" : text.slice(0, at); };
-  /* The bytes a reveal adds, built by the same stringify the shell uses, so a drifted field or a drifted order fails. */
-  const revealTail = (deskNonce, leadNonce) => {
-    const text = JSON.stringify({ reveal: deskNonce,
-      opened: { lead: { keyId: LEAD.keyId, public: LEAD.public }, nonce: leadNonce }, sig: 0 }, null, 1);
-    const at = text.indexOf("\n \"sig\":");
-    return at < 0 ? "" : text.slice(1, at);
-  };
-  const plainHead = beforeSig(plainWait), invHead = beforeSig(invWait);
-  const plainGrew = beforeSig(plainNow) === plainHead + revealTail(joinPlain.nonce, nPlain);
-  const invGrew = beforeSig(invNow) === invHead + revealTail(joinInv.nonce, nInv);
-  const codePlain = P.joinCode(TEAM, mePlain.key, mePlain.box, LEAD.public, joinPlain.nonce, nPlain);
-  const codeInv = P.joinCode(TEAM, meInv.key, meInv.box, LEAD.public, joinInv.nonce, nInv);
-  const codeShown = (seen) => !!(seen && seen.join && seen.join.state === "code" && seen.join.code);
-  const invLead = !!(seenInv && seenInv.join && seenInv.join.invite && seenInv.join.invite.lead === "Lamp lead");
-  const plainOk = !!(askedPlain && askedPlain.join && askedPlain.join.state === "waiting" && plainDoc && plainGot
-    && plainDoc.invite === undefined && plainDoc.desk && plainDoc.desk.kind === undefined
-    && plainGrew && plainGot.invite === undefined && plainGot.desk && plainGot.desk.kind === undefined
-    && plainGot.commit === plainDoc.commit && plainGot.reveal === joinPlain.nonce
-    && codeShown(seenPlain) && seenPlain.join.code === codePlain && P.joinGenuine(plainGot, mePlain.id));
-  const invOk = !!(tookBi && tookBi.join && tookBi.join.state === "waiting" && invDoc && invGot
-    && invDoc.desk && invDoc.desk.kind === "desk" && invDoc.invite && invGrew
-    && invGot.desk && invGot.desk.kind === invDoc.desk.kind
-    && JSON.stringify(invGot.invite) === JSON.stringify(invDoc.invite)
-    && invGot.commit === invDoc.commit && invGot.reveal === joinInv.nonce
-    && codeShown(seenInv) && seenInv.join.code === codeInv && invLead && P.joinGenuine(invGot, meInv.id));
-  check(plainOk && invOk,
-    "15bi a desk that took an invitation, opened afterwards, reveals with that invitation and its kind intact, and its view names the lead and shows its code,"
-    + " while a request with no invitation reveals with only the opening added and shows its code: invite " + (invOk ? "kept" : "dropped")
-    + ", plain " + (plainOk ? "unchanged" : "moved"));
-  }
-
-  /* An invitation's wait names the lead and never draws a code. (P2: a request's wait, with its empty places and then its digits, went with the code: a request waits under the same plain line.) */
+  /* A waiting join at the door: the invitation's fields name the lead, the team and the relay, and the press is the door's. */
   let tookFn = null;
   const Dwait = await deskWith("door-wait", folder("invite-own"));
+  const waitBlob = relayBlobOf({ team: TEAM, lead: lampLead, secret: newSecret() });
   window.E_HOST = { onTeamJoin: fn => { tookFn = fn; }, teamJoin: (op, file, name) => Dwait.join(op, file, name) };
   TJ.wireTeamJoin();
   await new Promise(r => setTimeout(r, 30));
-  ST.lsSet("eUiLang", "en");
-  const waitBlob = relayBlobOf({ team: TEAM, lead: lampLead, secret: newSecret() });
-  viaLink(Dwait, waitBlob);
-  await press("invite");
-  const waitHtml = TJ.teamJoinEmptyHtml();
-  const shellWait = await Dwait.join("state");
-  const quietInvite = !!(shellWait && shellWait.join && shellWait.join.code === undefined && shellWait.join.state === "waiting"
-    && shellWait.join.invite && shellWait.join.invite.lead === "Lamp lead");
-  const enInvite = waitHtml.indexOf("Joining Lamp lead&#39;s team") >= 0
-    && waitHtml.indexOf("Waiting for the team leader to accept this desk. The team&#39;s catalog then opens automatically.") >= 0
-    && waitHtml.indexOf("asked at") >= 0
-    && waitHtml.indexOf("e-join-code") < 0 && waitHtml.indexOf("e-join-wait") < 0
-    && waitHtml.indexOf("Waiting for the lead to open the request") < 0
-    && waitHtml.indexOf('data-join="cancel"') >= 0;
+  await Dwait.join("invite", waitBlob, "Nia");
   const paint = view => { if (tookFn) tookFn(view); return TJ.teamJoinEmptyHtml(); };
-  const blank = paint({ join: { file: "a.ec", state: "waiting", asked: 1, name: "Nia", invite: { lead: "" } }, leads: [] });
-  const namedLead = blank.indexOf("the team leader") >= 0 && blank.indexOf("Joining &#39;s") < 0 && blank.indexOf("e-join-code") < 0
-    && blank.indexOf("asked at") >= 0 && blank.indexOf("Nia") >= 0 && blank.indexOf("Joining the team<") >= 0 && blank.indexOf("Joining the team leader") < 0;
-  /* A request with no invitation, and a view still naming the retired code state with digits in it, wait under the same plain line and draw no code. */
-  const PLAIN_EN = "Waiting for the team leader to accept this desk.";
-  const requestWait = paint({ join: { file: "a.ec", state: "waiting", asked: 1, name: "Nia" }, leads: [] });
-  const requestCode = paint({ join: { file: "a.ec", state: "code", code: "120034", asked: 1, name: "Nia" }, leads: [] });
-  const requestPlain = [requestWait, requestCode].every(h => h.indexOf(PLAIN_EN) >= 0 && h.indexOf("e-join-code") < 0 && h.indexOf("e-join-wait") < 0
-    && h.indexOf(">120<") < 0 && h.indexOf(">034<") < 0 && h.indexOf("Waiting for the lead to open the request") < 0 && h.indexOf("The code to read to them") < 0
-    && h.indexOf("Read this code") < 0);
-  ST.lsSet("eUiLang", "pl");
-  const plHtml = paint({ join: { file: "a.ec", state: "waiting", asked: 1, name: "Nia", invite: { lead: "Lamp lead" } }, leads: [] });
-  const plBlank = paint({ join: { file: "a.ec", state: "waiting", asked: 1, name: "Nia", invite: { lead: "" } }, leads: [] });
-  const plInvite = plHtml.indexOf("Dołączanie do zespołu osoby Lamp lead") >= 0 && plBlank.indexOf(tablePl("Joining the team") + "<") >= 0
-    && plBlank.indexOf("osoby") < 0
-    && plHtml.indexOf("Oczekiwanie na przyjęcie stanowiska przez lidera zespołu.") >= 0
-    && plHtml.indexOf("e-join-code") < 0;
-  if (langWas == null) ST.lsDel("eUiLang"); else ST.lsSet("eUiLang", langWas);
-  check(!!tookFn && quietInvite && enInvite && namedLead && requestPlain && plInvite,
-    "15bk an invitation's wait names the lead and says the lead's Studio admits the desk, with no code places and no digits, in English and in Polish;"
-    + " a request with no invitation, or one in the retired code state, waits under the same plain line and draws no code (P2: the code door is gone): view "
-    + (shellWait && shellWait.join ? shellWait.join.state + "/" + String(shellWait.join.code) : "none")
-    + (quietInvite ? " lead named" : " lead missing")
-    + " parts " + [!!quietInvite, !!enInvite, !!namedLead, !!requestPlain, !!plInvite].join("/"));
 
   /* The waiting desk's team folder is its relay mirror now (P2: it was the share the invitation named), where the lead's pause file reaches it. */
   const waitYard = path.join(Dwait.ud, "relay", relayRtOf(waitBlob));
@@ -1936,26 +976,9 @@ try {
   check(!!tookFn && relayWaits && folderKept,
     "15cj a relay join that waits shows the copywriter's waiting line on its card in English and in Polish, and a join that names no relay shows the plain line, with no word of a code (P2: it kept the line that told a person to read a code to the lead):"
     + " relay " + (relayWaits ? "worded" : "not worded") + ", plain " + (folderKept ? "worded" : "changed"));
-  const cards = {
-    usedEn: cardIn("en", relayJoin("used")), usedPl: cardIn("pl", relayJoin("used")),
-    endedEn: cardIn("en", relayJoin("ended")), endedPl: cardIn("pl", relayJoin("ended")) };
-  const sayingUsed = cards.usedEn.indexOf(escPage(COPY.usedEn)) >= 0 && cards.usedPl.indexOf(COPY.usedPl) >= 0
-    && cards.usedEn.indexOf(escPage(COPY.endedEn)) < 0 && cards.usedPl.indexOf(COPY.endedPl) < 0;
-  const sayingEnded = cards.endedEn.indexOf(escPage(COPY.endedEn)) >= 0 && cards.endedPl.indexOf(COPY.endedPl) >= 0
-    && cards.endedEn.indexOf(escPage(COPY.usedEn)) < 0 && cards.endedPl.indexOf(COPY.usedPl) < 0;
-  const offered = Object.values(cards).every(h => h.indexOf('data-join="cancel"') >= 0 && h.indexOf('data-join="load"') >= 0
-    && h.indexOf("e-join-code") < 0 && h.indexOf(RELAY_TEAM) >= 0 && h.indexOf("relay.test") < 0 && h.indexOf("Waiting for the team") < 0);
-  await press("cancel");
-  const cleared = !TJ.teamJoinShown();
-  if (langWas == null) ST.lsDel("eUiLang"); else ST.lsSet("eUiLang", langWas);
-  check(!!tookFn && sayingUsed && sayingEnded && offered && cleared,
-    "15ck a relay invitation answered already used, or expired, is said on the join's card in English and in Polish, naming the team and not the relay (MOVED: and the relay),"
-    + " with Cancel the request and Load another catalog file, and Cancel the request clears it: used " + (sayingUsed ? "said" : "not said")
-    + ", expired " + (sayingEnded ? "said" : "not said") + ", acts " + (offered ? "offered" : "missing") + ", card " + (cleared ? "cleared" : "still there"));
-
   /* The shell's own state, painted by the page. A constructed view is not this card. */
-  const REMOVED_EN = "This invitation predates this desk's removal from the team and no longer works. The team leader can send a new one.";
-  const REMOVED_PL = "To zaproszenie powstało przed usunięciem stanowiska z zespołu i już nie działa. Nowe może wysłać lider zespołu.";
+  const REMOVED_EN = "The team did not admit this computer. Its team leader can send an invitation instead.";
+  const REMOVED_PL = "Zespół nie przyjął tego komputera. Jego lider zespołu może zamiast tego wysłać zaproszenie.";
   const STAYS_EN = "Request withdrawn. Ask again sends it again without a new link.";
   const STAYS_PL = "Prośbę wycofano. Poproś ponownie wyśle ją jeszcze raz bez nowego linku.";
   const LEFT_EN = "This desk has left the team and keeps nothing the invitation gave it. Its request is withdrawn, and the team leader no longer sees it. To join, a new invitation from the team leader is needed.";
@@ -1979,9 +1002,8 @@ try {
   const relayDesk = (name, relayExtra, more, src, opts) => {
     const own = folder(name + "-own");
     const join = { team: relayTeam, file: "", nonce: relayHex.h64, commit: relayHex.h64, asked: 1, held: 0, name: "Nia",
-      invite: { id: relayHex.id, proof: relayHex.h64, lead: { keyId: LEAD.keyId, public: LEAD.public, name: "Lamp lead" },
-        relay: Object.assign({ rt: relayHex.h32, url: "https://relay.test/relay/v1", inv: relayHex.h32,
-          token: sealText("token"), seal: sealText(seal32) }, relayExtra || {}) } };
+      invite: { lead: { keyId: LEAD.keyId, public: LEAD.public, name: "Lamp lead" },
+        relay: Object.assign({ rt: relayHex.h32, url: "https://relay.test/relay/v1", door: true, box: relayHex.h64, inv: relayHex.h32 }, relayExtra || {}) } };
     return deskWith(name, own, Object.assign({ teamJoin: join,
       teamPins: { [relayTeam]: { keyId: LEAD.keyId, public: LEAD.public } },
       teamPinFrom: { [relayTeam]: "invite" },
@@ -1996,7 +1018,7 @@ try {
     && removedHtml.en.indexOf("this desk left") < 0;
   if (langWas == null) ST.lsDel("eUiLang"); else ST.lsSet("eUiLang", langWas);
   check(removedSaid,
-    "15co a relay invitation the relay refused because the team's lead removed this desk says a new invitation is needed, in English and in Polish, from the shell's own state: "
+    "15co a join at the door the relay refused because the team's lead removed this desk says the team did not admit this computer and the team leader can send an invitation, in English and in Polish, from the shell's own state: "
     + (removedSaid ? "said" : "not said"));
   /* Board 980, the door-finding: a join at the team's standing door that the relay or the lead turned away ("turned"), or the relay
      refused as removed, is kept by the envelope and said on its card in the copywriter's words, never as an invitation's. */
@@ -2014,7 +1036,7 @@ try {
   const doorRemovedHtml = await bothLang(await doorDesk("door-removed-card", "removed"));
   const turnedSaid = [turnedHtml, doorRemovedHtml].every(h => cardSaid(h, TURNED_EN, TURNED_PL)
     && h.en.indexOf('data-join="cancel"') >= 0 && h.en.indexOf('data-join="load"') >= 0 && h.en.indexOf("relay.test") < 0
-    && h.en.indexOf(escPage(REMOVED_EN)) < 0 && h.en.indexOf(escPage(COPY.waitEn)) < 0 && h.en.indexOf("invitation was made") < 0);
+    && h.en.indexOf(escPage(COPY.waitEn)) < 0 && h.en.indexOf("invitation was made") < 0);
   if (langWas == null) ST.lsDel("eUiLang"); else ST.lsSet("eUiLang", langWas);
   check(turnedSaid,
     "15fa a join at the team's standing door the relay or the lead turned away, or refused as removed, says the team did not let this computer in and its lead can send an invitation, in English and in Polish, from the shell's own state, with Cancel the request and Load another catalog, and no relay host (MOVED: the host shown): "
@@ -2098,7 +1120,7 @@ try {
       + (fullSaid ? "said" : "not said (channel told " + wired + "): " + JSON.stringify(fullHtml.en.replace(/<svg[\s\S]*?<\/svg>/g, "").slice(0, 240))));
   }
   const keptKey = sealText(crypto.randomBytes(32).toString("base64"));
-  const cancelDesk = await relayDesk("h35-cancel-card", { wrapped: [1] },
+  const cancelDesk = await relayDesk("h35-cancel-card", {},
     { teamKeys: { [relayTeam]: { 1: keptKey } }, teamSeen: [relayTeam] });
   /* The channel's own record shows this invitation's request went up, as it does for any join the relay has accepted. */
   fs.mkdirSync(path.join(cancelDesk.ud, "relay"), { recursive: true });
@@ -2122,7 +1144,7 @@ try {
     && pendingHtml.en.indexOf(escPage(COPY.waitEn)) < 0 && pendingHtml.pl.indexOf(COPY.waitPl) < 0
     && pendingHtml.en.indexOf('data-join="cancel"') < 0 && pendingHtml.en.indexOf('data-join="ask"') < 0;
   /* The shell's own state once the relay has taken the withdrawal. */
-  const takenDesk = await relayDesk("g2-taken-card", { wrapped: [1], withdrawn: true },
+  const takenDesk = await relayDesk("g2-taken-card", { withdrawn: true },
     { teamKeys: { [relayTeam]: { 1: keptKey } }, teamSeen: [relayTeam] });
   const staysHtml = await bothLang(takenDesk);
   const staysSaid = cardSaid(staysHtml, STAYS_EN, STAYS_PL)
@@ -2418,9 +1440,8 @@ try {
     teamJoin: {
       team: relayTeam, file: "", nonce: relayHex.h64, commit: relayHex.h64, asked: 1, held: 0, name: "Nia",
       invite: {
-        id: relayHex.id, proof: relayHex.h64,
         lead: { keyId: LEAD.keyId, public: LEAD.public, name: "Lamp lead" },
-        relay: { rt: relayHex.h32, url: "https://relay.test/relay/v1", inv: relayHex.h32, token: sealText("token"), seal: sealText("seal"), wrapped: [1] }
+        relay: { rt: relayHex.h32, url: "https://relay.test/relay/v1", inv: relayHex.h32, door: true, box: relayHex.h64 }
       }
     },
     teamPins: { [relayTeam]: { keyId: LEAD.keyId, public: LEAD.public } },
@@ -2447,20 +1468,9 @@ try {
     teamPins: {},
     teamShown: {}
   });
-  const relayBlob15df = inviteBlob({
-    team: relayTeam,
-    relay: { rt: relayHex.h32, url: "https://relay.test/relay/v1", token: relayHex.h64, inv: relayHex.h32 },
-    lead: { keyId: LEAD.keyId, public: LEAD.public, name: "Lamp lead" },
-    secret: newSecret()
-  });
-  const linkArg15df = "etiuda:join#" + relayBlob15df.slice("etiuda-join:".length);
-
-  /* P2: the confirm of a pasted relay invitation is gone with the paste box; the link's is the one left. */
+  /* The confirm of an invitation to the account's address is the one left (the paste box and the link are gone). */
   await pageOn(leftDesk15df);
-
-  // Shell's reading of link relay invitation
-  const linkGot = leftDesk15df.api.acceptLink(linkArg15df);
-  if (tookFn && linkGot && linkGot.offer) tookFn({ offer: linkGot.offer });
+  TJ.openInviteConfirm({ n: 0, lead: "Lamp lead", name: "", team: "", until: "", onJoin: noop, onCancel: noop });
   ST.lsSet("eUiLang", "en");
   const relayConfirmHtml = TJ.teamJoinEmptyHtml();
   ST.lsSet("eUiLang", "pl");
@@ -2485,16 +1495,12 @@ try {
   };
   const discWhole = (html, lang) => { const yes = html.indexOf('data-join="invite"'); return DISC[lang].every(x => { const at = html.indexOf(escPage(x)); return at >= 0 && at < yes; }); };
   const discEn = DISC.en[0];
-  const leftHeadEn = "This desk left this team on 1 September 2026. Join it again?";
-  const leftHeadPl = "To stanowisko opuściło ten zespół 1 września 2026. Dołączyć do niego ponownie?";
 
   const linkHasDisc = discWhole(relayConfirmHtml, "en") && discWhole(relayConfirmPl, "pl");
-  const linkHasLeft = relayConfirmHtml.indexOf(leftHeadEn) >= 0 && relayConfirmPl.indexOf(leftHeadPl) >= 0;
 
-  check(linkHasDisc && linkHasLeft,
-    "15df the relay link's confirm card shows the disclosure, its three lines and every paragraph of the whole statement before the Join, and the left heading for a desk that left, in English and in Polish (P2: the pasted invitation's confirm, which this also held, is gone): disclosure "
-    + linkHasDisc + ", left heading en " + (relayConfirmHtml.indexOf(leftHeadEn) >= 0)
-    + ", pl " + (relayConfirmPl.indexOf(leftHeadPl) >= 0));
+  check(linkHasDisc,
+    "15df the confirm card of an invitation to the account's address shows the disclosure, its three lines and every paragraph of the whole statement before the Join, in English and in Polish: disclosure "
+    + linkHasDisc);
   {
     if (PLANTS_OFF) {
       skip("15dg lifting plant:forget-withdraw leaves the request not withdrawn after Leave this team");
@@ -2515,9 +1521,8 @@ try {
         doc.teamJoin = {
           team: relayTeam, file: "", nonce: relayHex.h64, commit: relayHex.h64, asked: 1, held: 0, name: "Nia",
           invite: {
-            id: relayHex.id, proof: relayHex.h64,
             lead: { keyId: LEAD.keyId, public: LEAD.public, name: "Lamp lead" },
-            relay: { rt: relayHex.h32, url: "https://relay.test/relay/v1", inv: relayHex.h32, token: sealText("token"), seal: sealText("seal"), wrapped: [1] }
+            relay: { rt: relayHex.h32, url: "https://relay.test/relay/v1", inv: relayHex.h32, door: true, box: relayHex.h64 }
           }
         };
         fs.writeFileSync(path.join(ud, "desk.json"), JSON.stringify(doc), "utf8");
@@ -2552,7 +1557,7 @@ try {
         window.E_HOST = { onTeamJoin: fn => { pTook = fn; }, teamJoin: () => Promise.resolve({ sealed: null, join: null, leads: [] }) };
         planted.wireTeamJoin();
         await new Promise(r => setTimeout(r, 30));
-        pTook({ offer: { link: true, lead: "Lamp lead", team: relayTeam, relay: "relay.test", left: "2026-09-01T08:30:00.000Z" } });
+        planted.openInviteConfirm({ n: 0, lead: "Lamp lead", name: "", team: "", until: "", onJoin: noop, onCancel: noop });
         const html = planted.teamJoinEmptyHtml();
         turned = html.indexOf(escPage(discEn)) < 0;
         detail = turned ? "the disclosure was absent" : "the disclosure was still said";
@@ -2586,9 +1591,8 @@ try {
     teamJoin: {
       team: relayTeam, file: "", nonce: relayHex.h64, commit: relayHex.h64, asked: 1, held: 0, name: "Nia",
       invite: {
-        id: relayHex.id, proof: relayHex.h64,
         lead: { keyId: LEAD.keyId, public: LEAD.public, name: "Lamp lead" },
-        relay: { rt: relayHex.h32, url: "https://relay.test/relay/v1", inv: relayHex.h32, token: sealText("token"), seal: sealText(seal32), wrapped: [1] }
+        relay: { rt: relayHex.h32, url: "https://etiuda.dev/relay/v1", inv: relayHex.h32, door: true, box: relayHex.h64 }
       }
     },
     teamPins: { [relayTeam]: { keyId: LEAD.keyId, public: LEAD.public } },
@@ -2602,7 +1606,7 @@ try {
   fs.mkdirSync(relayDirLeave, { recursive: true });
   fs.writeFileSync(path.join(relayDirLeave, relayHex.h32 + ".json"), JSON.stringify({
     kind: "etiuda-relay-channel", v: 1, seq: 1, own: 1, bytes: 100, leadEpoch: 1,
-    invitedIds: { [relayHex.h32]: true },
+    invitedIds: { [relayHex.h32]: true }, tokenUsedIds: { [relayHex.h32]: true },
     sent: {
       ["desks/" + meLeaveStand.id + "/join.json"]: {
         id: crypto.randomBytes(16).toString("hex"), epoch: 1, counter: 1, size: 100, del: false, sha: crypto.randomBytes(32).toString("hex")
@@ -2612,14 +1616,14 @@ try {
   await leaveStandDesk.join("leave", relayTeam);
   for (let i = 0; i < 1500; i++) {
     const e = leaveStandDesk.envelope();
-    if (e.teamJoin && e.teamJoin.invite && e.teamJoin.invite.relay && e.teamJoin.invite.relay.withdrawn === true) break;
+    if (!e.teamJoin) break;
     await new Promise(r => setTimeout(r, 20));
   }
   const leaveStandEnv = leaveStandDesk.envelope();
-  const leaveStandWithdrawn = !!(leaveStandEnv.teamJoin && leaveStandEnv.teamJoin.invite && leaveStandEnv.teamJoin.invite.relay && leaveStandEnv.teamJoin.invite.relay.withdrawn === true);
+  const leaveStandWithdrawn = !leaveStandEnv.teamJoin;
   const leaveDelReached = leaveStandCalls.some(c => c.del === true);
   check(leaveDelReached && leaveStandWithdrawn,
-    "15di after Leave this team, the deletion reaches the relay stand-in and marks the request withdrawn: reached "
+    "15di after Leave this team, the deletion of a join at the door reaches the relay stand-in and the join ends: reached "
     + leaveDelReached + ", withdrawn " + leaveStandWithdrawn);
 
   // 15dj: after It does not match, the deletion actually reaches the relay stand-in
@@ -2645,9 +1649,8 @@ try {
     teamJoin: {
       team: relayTeam, file: "", nonce: relayHex.h64, commit: relayHex.h64, asked: 1, held: 0, name: "Nia",
       invite: {
-        id: relayHex.id, proof: relayHex.h64,
         lead: { keyId: LEAD.keyId, public: LEAD.public, name: "Lamp lead" },
-        relay: { rt: relayHex.h32, url: "https://relay.test/relay/v1", inv: relayHex.h32, token: sealText("token"), seal: sealText(seal32), wrapped: [1] }
+        relay: { rt: relayHex.h32, url: "https://etiuda.dev/relay/v1", inv: relayHex.h32, door: true, box: relayHex.h64 }
       }
     },
     teamPins: { [relayTeam]: { keyId: LEAD.keyId, public: LEAD.public } },
@@ -2661,7 +1664,7 @@ try {
   fs.mkdirSync(relayDirMatch, { recursive: true });
   fs.writeFileSync(path.join(relayDirMatch, relayHex.h32 + ".json"), JSON.stringify({
     kind: "etiuda-relay-channel", v: 1, seq: 1, own: 1, bytes: 100, leadEpoch: 1,
-    invitedIds: { [relayHex.h32]: true },
+    invitedIds: { [relayHex.h32]: true }, tokenUsedIds: { [relayHex.h32]: true },
     sent: {
       ["desks/" + meMatchStand.id + "/join.json"]: {
         id: crypto.randomBytes(16).toString("hex"), epoch: 1, counter: 1, size: 100, del: false, sha: crypto.randomBytes(32).toString("hex")
@@ -2671,14 +1674,14 @@ try {
   await matchStandDesk.join("leave", relayTeam);
   for (let i = 0; i < 1500; i++) {
     const e = matchStandDesk.envelope();
-    if (e.teamJoin && e.teamJoin.invite && e.teamJoin.invite.relay && e.teamJoin.invite.relay.withdrawn === true) break;
+    if (!e.teamJoin) break;
     await new Promise(r => setTimeout(r, 20));
   }
   const matchStandEnv = matchStandDesk.envelope();
-  const matchStandWithdrawn = !!(matchStandEnv.teamJoin && matchStandEnv.teamJoin.invite && matchStandEnv.teamJoin.invite.relay && matchStandEnv.teamJoin.invite.relay.withdrawn === true);
+  const matchStandWithdrawn = !matchStandEnv.teamJoin;
   const matchDelReached = matchStandCalls.some(c => c.del === true);
   check(matchDelReached && matchStandWithdrawn,
-    "15dj after It does not match, the deletion reaches the relay stand-in and marks the request withdrawn: reached "
+    "15dj the same through a second desk: the deletion of a join at the door reaches the relay stand-in and the join ends: reached "
     + matchDelReached + ", withdrawn " + matchStandWithdrawn);
 
   // 15dk: after Leave this team, cards say what is true across withdrawing, read-only and landed, buttons work
@@ -2752,9 +1755,8 @@ try {
     teamJoin: {
       team: relayTeam, file: "", nonce: relayHex.h64, commit: relayHex.h64, asked: 1, held: 0, name: "Nia",
       invite: {
-        id: relayHex.id, proof: relayHex.h64,
         lead: { keyId: LEAD.keyId, public: LEAD.public, name: "Lamp lead" },
-        relay: { rt: relayHex.h32, url: "https://relay.test/relay/v1", inv: relayHex.h32, token: sealText("token"), seal: sealText(seal32), wrap: sealText("wrap"), wrapped: [1] }
+        relay: { rt: relayHex.h32, url: "https://relay.test/relay/v1", inv: relayHex.h32, door: true, box: relayHex.h64 }
       }
     },
     teamPins: { [relayTeam]: { keyId: LEAD.keyId, public: LEAD.public } },
@@ -2824,9 +1826,8 @@ try {
     teamJoin: {
       team: relayTeam, file: "", nonce: relayHex.h64, commit: relayHex.h64, asked: 1, held: 0, name: "Nia",
       invite: {
-        id: relayHex.id, proof: relayHex.h64,
         lead: { keyId: LEAD.keyId, public: LEAD.public, name: "Lamp lead" },
-        relay: { rt: mirrorSpentRt, url: "https://relay.test/relay/v1", inv: mirrorSpentInv, token: sealText("token"), seal: sealText("seal") }
+        relay: { rt: mirrorSpentRt, url: "https://relay.test/relay/v1", inv: mirrorSpentInv, door: true, box: relayHex.h64 }
       }
     },
     teamPins: { [relayTeam]: { keyId: LEAD.keyId, public: LEAD.public } },
@@ -2868,9 +1869,8 @@ try {
       doc.teamJoin = {
         team: relayTeam, file: "", nonce: relayHex.h64, commit: relayHex.h64, asked: 1, held: 0, name: "Nia",
         invite: {
-          id: relayHex.id, proof: relayHex.h64,
           lead: { keyId: LEAD.keyId, public: LEAD.public, name: "Lamp lead" },
-          relay: { rt: mirrorSpentRt, url: "https://relay.test/relay/v1", inv: mirrorSpentInv, token: sealText("token"), seal: sealText("seal") }
+          relay: { rt: mirrorSpentRt, url: "https://relay.test/relay/v1", inv: mirrorSpentInv, door: true, box: relayHex.h64 }
         }
       };
       fs.writeFileSync(path.join(ud, "desk.json"), JSON.stringify(doc), "utf8");
@@ -2898,9 +1898,8 @@ try {
       team: relayTeam, file: "", nonce: relayHex.h64, commit: relayHex.h64, asked: 1, held: 0, name: "Nia",
       refused: true,
       invite: {
-        id: relayHex.id, proof: relayHex.h64,
         lead: { keyId: LEAD.keyId, public: LEAD.public, name: "Lamp lead" },
-        relay: { rt: relayHex.h32, url: "https://relay.test/relay/v1", inv: relayHex.h32, token: sealText("token"), seal: sealText(seal32) }
+        relay: { rt: relayHex.h32, url: "https://relay.test/relay/v1", inv: relayHex.h32, door: true, box: relayHex.h64 }
       }
     }
   });
@@ -2970,18 +1969,16 @@ try {
       team: relayTeam, file: "", nonce: relayHex.h64, commit: relayHex.h64, asked: 1, held: 0, name: "Nia",
       refused: true,
       invite: {
-        id: relayHex.id, proof: relayHex.h64,
         lead: { keyId: LEAD.keyId, public: LEAD.public, name: "Lamp lead" },
         before: { barred: false, epoch: 0 },
         relay: { rt: relayHex.h32, url: "https://relay.test/relay/v1", inv: relayHex.h32,
-          token: sealText("token"), seal: sealText(seal32), wrapped: [1] }
+          door: true, box: relayHex.h64 }
       }
     },
     teamPins: { [relayTeam]: { keyId: LEAD.keyId, public: LEAD.public } },
     teamPinFrom: { [relayTeam]: "invite" },
     teamShown: { [relayTeam]: { lead: "Lamp lead", folder: folder(name + "-mirror"), relay: "relay.test" } },
-    teamChannel: { [relayTeam]: { kind: "relay", rt: relayHex.h32, url: "https://relay.test/relay/v1" } },
-    teamKeys: { [relayTeam]: { 1: keptKey } }
+    teamChannel: { [relayTeam]: { kind: "relay", rt: relayHex.h32, url: "https://relay.test/relay/v1" } }
   }, null, { relayChannel: stand.channel });
   const invitationBack = env => {
     const pins = env.teamPins || {}, keys = env.teamKeys || {}, from = env.teamPinFrom || {};
@@ -3010,18 +2007,16 @@ try {
     teamJoin: {
       team: relayTeam, file: "", nonce: relayHex.h64, commit: relayHex.h64, asked: 1, held: 0, name: "Nia",
       invite: {
-        id: relayHex.id, proof: relayHex.h64,
         lead: { keyId: LEAD.keyId, public: LEAD.public, name: "Lamp lead" },
         before: { barred: false, epoch: 0 },
         relay: { rt: relayHex.h32, url: "https://relay.test/relay/v1", inv: relayHex.h32,
-          token: sealText("token"), seal: sealText(seal32), wrapped: [1] }
+          door: true, box: relayHex.h64 }
       }
     },
     teamPins: { [relayTeam]: { keyId: LEAD.keyId, public: LEAD.public } },
     teamPinFrom: { [relayTeam]: "invite" },
     teamShown: { [relayTeam]: { lead: "Lamp lead", folder: folder("h35-refused-end-waiting-mirror"), relay: "relay.test" } },
-    teamChannel: { [relayTeam]: { kind: "relay", rt: relayHex.h32, url: "https://relay.test/relay/v1" } },
-    teamKeys: { [relayTeam]: { 1: keptKey } }
+    teamChannel: { [relayTeam]: { kind: "relay", rt: relayHex.h32, url: "https://relay.test/relay/v1" } }
   }, null, { relayChannel: waitingStand.channel });
   const takenEnv = await answerWithdrawal(takenDeskE, takenStand, "onWithdrawn");
   const takenAgain = takenEnv && !takenEnv.teamJoin ? await takenDeskE.join("invite", freshRelayBlob(), "Nia") : null;
@@ -3030,11 +2025,11 @@ try {
   const waitingEnv = await answerWithdrawal(waitingDeskE, waitingStand, "onWithdrawn");
   const takenEnded = invitationBack(takenEnv) && !!(takenAgain && takenAgain.join && takenAgain.join.state === "waiting" && takenAgain.join.state !== "refused");
   const unkeptEnded = invitationBack(unkeptEnv) && !!(unkeptAgain && unkeptAgain.join && unkeptAgain.join.state === "waiting" && unkeptAgain.join.state !== "refused");
-  const waitingKept = !!(waitingEnv.teamJoin && waitingEnv.teamJoin.invite && waitingEnv.teamJoin.invite.relay
-    && waitingEnv.teamJoin.invite.relay.withdrawn === true && waitingEnv.teamPins && waitingEnv.teamPins[relayTeam]);
+  const waitingKept = invitationBack(waitingEnv);
   check(takenEnded && unkeptEnded && waitingKept,
     "15dw after Cancel on a refused relay request the relay had taken, the request ends whether the relay takes the withdrawal or refuses it for good, what the invitation changed is put back, and a new invitation for that team is taken; a waiting request stays withdrawn with its pin: taken "
-    + (takenEnded ? "ended" : "still there") + ", unkept " + (unkeptEnded ? "ended" : "still there") + ", waiting " + (waitingKept ? "kept" : "lost"));
+    + (takenEnded ? "ended" : "still there") + ", unkept " + (unkeptEnded ? "ended" : "still there") + ", waiting " + (waitingKept ? "ended" : "still there")
+);
 
   // 15dx: lifting plant:refused-cancel-ends leaves the refused request in place after the relay takes the withdrawal
   {
@@ -3128,19 +2123,14 @@ try {
     try {
       ST.lsDel("eTourDone_v3"); ST.lsDel("eTourInvite_v3"); ST.ssDel("eTourAt");
       AS.setCards([]);
-      window.E_HOST = { onTeamJoin: noop, teamJoin: op => Promise.resolve(op === "held"
-        ? { sealed: null, join: null, leads: [], offer: { link: true, lead: "Lamp lead", team: relayTeam, relay: "relay.test" } }
-        : { sealed: null, join: null, leads: [] }) };
+      window.E_HOST = { onTeamJoin: noop, teamJoin: () => Promise.resolve({ sealed: null, join: null, leads: [] }) };
       T.wireTourUi();
       TJ.wireTeamJoin();
       await sleep(30);
       T.maybeStartTour();
       await sleep(1700);
-      out.held = { mode: TJ.inviteHeld().mode, running: T.tourActive(), shown: root.hidden === false };
-      await press("back");
-      await sleep(30);
       out.after = { running: T.tourActive(), shown: root.hidden === false };
-      TJ.joinTook({ offer: { link: true, lead: "Lamp lead", team: relayTeam, relay: "relay.test" } }); /* P2: a link's confirm opens the join, where the paste box did */
+      TJ.openInviteConfirm({ n: 0, lead: "Lamp lead", name: "", team: "", until: "", onJoin: noop, onCancel: noop }); /* an invitation to the account's address opens the join */
       out.awayOn = root.cls.has("away");
       await press("back");
       out.awayOff = !root.cls.has("away");
@@ -3157,22 +2147,12 @@ try {
   }
   const tourSaid = s => JSON.stringify(s);
   const toured = await tourScene(TOUR);
-  check(!!toured.held && toured.held.mode === "confirm" && !toured.held.running && !toured.held.shown
-    && !!toured.after && toured.after.running && toured.after.shown,
-    "987a an invitation link at the desk's first launch shows no tour card while the invitation is held, and the tour comes once it is answered: "
-    + tourSaid(toured));
-  check(toured.awayOn && toured.awayOff,
-    "987b a join opened while the tour runs takes the tour's place (P2: a link's confirm, where it was the paste box), and the tour is back once the join is gone: away "
+  check(toured.awayOn && toured.awayOff && !!toured.after && toured.after.running && toured.after.shown,
+    "987b a join opened while the tour runs (an invitation to the account's address) takes the tour's place, and the tour is back once the join is gone: away "
     + toured.awayOn + ", back " + toured.awayOff);
   if (PLANTS_OFF) {
-    skip("987c lifting plant:tour-waits-join shows the tour card over a held invitation");
     skip("987d lifting plant:tour-away-join leaves the tour over a join opened while it runs");
   } else {
-    const waits = await plantedModule("tour.js", "plant:tour-waits-join");
-    const w = waits.mod ? await tourScene(waits.mod) : null;
-    check(!!w && !!w.held && w.held.mode === "confirm" && w.held.running && waits.same,
-      "987c lifting plant:tour-waits-join shows the tour card over a held invitation (FAIL 987a): " + (w ? tourSaid(w.held) : "plant line absent")
-      + ", tree " + (waits.same ? "untouched" : "changed"));
     const away = await plantedModule("tour.js", "plant:tour-away-join");
     const a = away.mod ? await tourScene(away.mod) : null;
     check(!!a && !!a.after && a.after.running && !a.awayOn && away.same,
@@ -3181,7 +2161,7 @@ try {
   }
 
   /* F3: a relay desk waiting on its invitation, through the shell's own state. Before it holds a key it says what it waits for;
-     once the invitation's wrap gives it the key, the shell names the team's catalog in the mirror, the page opens it on the empty
+     once it holds the key, the shell names the team's catalog in the mirror, the page opens it on the empty
      desk with nothing pressed, and only then does the line say the catalogs are open. */
   const OPEN_EN = "Waiting for the team leader to accept this desk. The team's catalogs are open meanwhile.";
   const WAIT_EN = "Waiting for the team leader to accept this desk. The team's catalog then opens automatically.";
@@ -3209,8 +2189,8 @@ try {
       const beforePl = M.teamJoinEmptyHtml();
       ST.lsSet("eUiLang", "en");
       const loadsBefore = loads.slice();
-      if (box.opts && typeof box.opts.onTeamKey === "function") box.opts.onTeamKey(1, openKey);
-      /* The next view, as the mirror's watch sends one; the key the wrap gave is compared first, as at admission. */
+      D.api.keepKey(relayTeam, 1, openKey);
+      /* The next view, as the mirror's watch sends one. */
       M.wireTeamJoin();
       await sleep(30);
       const compared = M.teamJoinEmptyHtml().indexOf("You are on the team") < 0;
@@ -3227,8 +2207,8 @@ try {
   check(wrapped.keyed && wrapped.before.indexOf(escPage(WAIT_EN)) >= 0 && wrapped.before.indexOf(escPage(OPEN_EN)) < 0
     && wrapped.beforePl.indexOf(WAIT_PL) >= 0 && wrapped.loadsBefore.length === 0
     && JSON.stringify(wrapped.loads) === JSON.stringify(["board.ec"]) && wrapped.compared && wrapped.after.indexOf(escPage(OPEN_EN)) >= 0,
-    "987e a relay desk waiting on its invitation says what it waits for, in English and in Polish, and once the wrap gives it the key the team's"
-    + " catalog opens on the empty desk with nothing pressed, the catalogs said open only then, and no key step shown (MOVED: the key compared first, and pressed It matches): " + wrapSaid(wrapped));
+    "987e a relay desk waiting at the door says what it waits for, in English and in Polish, and once it holds the key the team's"
+    + " catalog opens on the empty desk with nothing pressed, the catalogs said open only then, and no key step shown: " + wrapSaid(wrapped));
   /* 987r: with an older edition of the team's catalog in the mirror under a name listed first, the shell names the newest (the
      test architect's C1 to the desk pilot: relayOpenFile took the first it found). */
   const olderA1 = JSON.stringify(sign(Object.assign(JSON.parse(A1), { rev: 0 }), lead.privateKey, LEAD.keyId));
@@ -3489,7 +2469,7 @@ try {
     (await import(MOD("screen-tabs.js"))).closeScreenTab("library");
     const offerEl = new DoorEl("div", { id: "eCatalogOffer", class: "bub bub-ask e-offer" });
     doc.body.appendChild(offerEl);
-    TJ.joinTook({ offer: { link: true, lead: "Lamp lead", team: relayTeam, relay: "relay.test" } }); /* P2: a link's confirm is the bubble's one road in, where the paste box was */
+    TJ.openInviteConfirm({ n: 0, lead: "Lamp lead", name: "", team: "", until: "", onJoin: noop, onCancel: noop }); /* an invitation to the account's address is the bubble's one road in */
     var joinShownOverOffer = !!doc.getElementById("eTeamJoin") && !doc.getElementById("eCatalogOffer");
     await press("back"); /* the link's confirm let go, so the legs after it meet a page that holds none */
   } catch (e) {
@@ -5055,16 +4035,6 @@ try {
         await sleep(15);
         joinCalls.length = 0;
 
-        /* 1. Two etiuda:join# links while door stands: neither shows confirm, latest wins on lower, still requires person's yes. */
-        mod.joinTook({ offer: { link: true, lead: "First Lead", team: "t-1", relay: "https://r1.example" } });
-        mod.joinTook({ offer: { link: true, lead: "Second Lead", team: "t-2", relay: "https://r2.example" } });
-        const linkHeldWhileStanding = mod.inviteHeld().mode === "" && !joinCalls.some(x => x.op === "link" || x.op === "invite");
-        cur = seated; SGN.signinChanged(seated, false);
-        await sleep(15);
-        const hLink = mod.inviteHeld();
-        const linkPlayedLatest = hLink.mode === "confirm" && !!hLink.offer && hLink.offer.lead === "Second Lead"
-          && hLink.offer.team === "t-2" && !joinCalls.some(x => x.op === "link" || x.op === "invite");
-
         /* 2. RETIRED, P2 (no paste box): "two pasted invitations while door stands: no read/join sent; joinAct("invite") blocked; latest paste reads to confirm on lower" (b3a2-2). The step's back and its return to the unseated view stay, for the steps after it. */
         const clickAct = act => {
           const btn = { hasAttribute: () => false, getAttribute: a => (a === "data-join" ? act : null) };
@@ -5092,12 +4062,7 @@ try {
         await sleep(15);
         const opensPlayed = loaded.join(",") === "opens.ec";
 
-        /* Control: while seated, joinTook opens link and loads s.opens immediately. */
-        loaded.length = 0;
-        mod.joinTook({ opens: { file: "now.ec" }, offer: { link: true, lead: "Live Lead", team: "t-live", relay: "https://live.example" } });
-        const liveOk = loaded.join(",") === "now.ec" && mod.inviteHeld().mode === "confirm" && mod.inviteHeld().offer.lead === "Live Lead";
-
-        return { linkHeldWhileStanding, linkPlayedLatest, admitHeld, admitPlayed, opensHeld, opensPlayed, liveOk };
+        return { admitHeld, admitPlayed, opensHeld, opensPlayed };
       } finally {
         mod.wireTeamJoin(null);
         AS.setCards(cardsWas);
@@ -5109,16 +4074,12 @@ try {
     };
 
     const base = await runDoorJoin(TJ);
-    check(mainWired && base.linkHeldWhileStanding && base.linkPlayedLatest && base.liveOk,
-      "b3a2-1 etiuda:join# links wait behind the door (latest only), put confirm once deskWorks() is true without joining, and main.js wires the gate: "
-      + JSON.stringify({ mainWired, held: base.linkHeldWhileStanding, played: base.linkPlayedLatest, live: base.liveOk }));
     /* RETIRED, P2 (no paste box): b3a2-2, "pasted invitations wait behind the door (latest only), invite/ask blocked while standing, and confirm shows once deskWorks() is true"; and its plant b3a2-p2, "lifting plant:join-paste-door turns red (pasted invitation calls read while door stands)". The link's confirm waits behind the door (b3a2-1, plant b3a2-p1), and the yes and the ask stay blocked while it stands (b3a2-p3). */
-    check(base.admitHeld && base.admitPlayed && base.opensHeld && base.opensPlayed,
-      "b3a2-3 admission auto-load (s.joined and s.opens) waits while the door stands and loads once deskWorks() is true: "
-      + JSON.stringify({ admitHeld: base.admitHeld, admitPlayed: base.admitPlayed, opensHeld: base.opensHeld, opensPlayed: base.opensPlayed }));
+    check(mainWired && base.admitHeld && base.admitPlayed && base.opensHeld && base.opensPlayed,
+      "b3a2-3 admission auto-load (s.joined and s.opens) waits while the door stands and loads once deskWorks() is true, and main.js wires the gate: "
+      + JSON.stringify({ mainWired, admitHeld: base.admitHeld, admitPlayed: base.admitPlayed, opensHeld: base.opensHeld, opensPlayed: base.opensPlayed }));
 
     const plants = [
-      ["b3a2-p1", "plant:join-link-door", r => !r.linkHeldWhileStanding, "etiuda:join# link opens confirm while door stands"],
       ["b3a2-p3", "plant:join-act-door", async () => {
         const pm = await plantedModule("team-join.js", "plant:join-act-door");
         if (!pm.mod) return { red: false, same: pm.same };
@@ -5735,12 +4696,6 @@ try {
     for (const d of [dA, dB, dC]) for (const c of d.chans) await c.stop().catch(() => {});
   }
 
-  /* Last, over every desk above: the log of each holds none of the secrets any invitation carried. */
-  const leaked = [];
-  DESKS.forEach(D => D.said.forEach(line => SECRETS.forEach(s => { if (line.indexOf(s) >= 0) leaked.push(line.slice(0, 48)); })));
-  check(SECRETS.length >= 10 && leaked.length === 0,
-    "15au no invitation's secret reaches the shell's log, through every read, yes and refusal above (" + SECRETS.length + " secrets, "
-    + DESKS.length + " desks): leaked " + leaked.length);
 } catch (e) {
   check(false, "harness: " + (e && e.stack ? e.stack : e));
 }
