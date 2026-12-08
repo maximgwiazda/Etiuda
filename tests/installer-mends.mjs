@@ -872,6 +872,32 @@ check(ue.ok, "im13a the uninstall's end counts only samples after the spawn: ten
   check(!!early && !unEnd(early).ok, "im13a control: samples from before the spawn counted reads red");
 }
 
+/* im13g: a silent uninstall (/S) shows no window, so it ends on the quiet rule alone, still counted from the spawn, and never meets the
+   no-window fault; the reinstall legs' uninstall passes /S to it only where its arguments carry it (the entry's UninstallString does not). */
+const unSilent = src => {
+  let fn = null;
+  try { fn = new Function(constLine(src, "UN_END") + fnText(src, "uninstallEnd") + "\nreturn uninstallEnd;")(); } catch (e) { return { ok: false, why: "unread: " + e.message }; }
+  const pre = run(-2.5, -0.5, () => smp(0));
+  const cases = {
+    tenEmpty: fn(pre.concat(run(0.5, 9.5, s => smp(s))), SPAWN, true) === true,
+    quietBeforeMinimum: fn(pre.concat(run(0.5, 3.5, s => smp(s))), SPAWN, true) === false,
+    beforeSpawnOnly: fn(run(-5.5, -0.5, () => smp(0)), SPAWN, true) === false,
+    processLeft: fn(pre.concat(run(0.5, 9.5, s => smp(s, 0, 1, 0))), SPAWN, true) === false,
+    noWindowFault: fn(pre.concat(run(0.5, 61.5, s => smp(s, 0, 1, 0))), SPAWN, true) === false,
+    drivenUnchanged: fn(pre.concat(run(0.5, 9.5, s => smp(s))), SPAWN, false) === false,
+    wired: /const silent = unArgs\.indexOf\("\/S"\) >= 0;/.test(src) && /=> uninstallEnd\(smp, spawnMs, silent\)/.test(src),
+  };
+  const off = Object.keys(cases).filter(k => !cases[k]);
+  return { ok: !off.length, why: off.join(",") };
+};
+const us = unSilent(LEGS);
+check(us.ok, "im13g a silent uninstall ends on three empty samples from 5 s after the spawn with no window wanted and no no-window fault;"
+  + " a driven one still wants its window; the reinstall legs pass silent only where the uninstaller's arguments carry /S", us.why);
+{
+  const lifted = liftLine(LEGS, "un-end-silent", "  const driven = true;");
+  check(!!lifted && !unSilent(lifted).ok, "im13g control: a silent uninstall held to the window rule reads red");
+}
+
 /* im13b: the uninstaller's processes, one pattern read by the watcher, the stop after a phase and the temporary copy's helper. */
 const unNames = src => {
   let re = null;

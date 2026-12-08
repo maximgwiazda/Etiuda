@@ -2078,12 +2078,14 @@ function rnrSpawners(samples, firstPid) {
 
 /* THE UNINSTALL'S END, off the samples by the wall clock this process and the watcher share, so only samples taken after the spawn
    count. Done once a window of the uninstaller was seen and then UN_END.quiet samples in a row, the first at least UN_END.minS after
-   the spawn, show no window and none of its processes; no window within UN_END.firstWindowS ends the phase as a fault, never as done. */
+   the spawn, show no window and none of its processes; no window within UN_END.firstWindowS ends the phase as a fault, never as done.
+   A silent uninstall (/S) shows no window, so it wants none: the quiet samples alone end it, still counted from the spawn. */
 const UN_END = { minS: 5, quiet: 3, firstWindowS: 60 };
-function uninstallEnd(samples, spawnMs) {
+function uninstallEnd(samples, spawnMs, silent) {
   const after = samples.filter((x) => Number(x.w) >= spawnMs); /* plant:un-end-after-spawn */
-  const seen = after.findIndex((x) => (x.wins | 0) > 0); /* plant:un-end-window-seen */
-  if (seen < 0) {
+  const driven = !silent; /* plant:un-end-silent */
+  const seen = driven ? after.findIndex((x) => (x.wins | 0) > 0) : -1; /* plant:un-end-window-seen */
+  if (driven && seen < 0) {
     const last = after[after.length - 1];
     return !!last && Number(last.w) - spawnMs >= UN_END.firstWindowS * 1000 ? "no window of the uninstaller within " + UN_END.firstWindowS + " s of its start" : false;
   }
@@ -2238,7 +2240,8 @@ async function reinstallNoReboot(rec, ask, other) {
     const un = exeOf(entry);
     if (!un || !fs.existsSync(un)) { faults.push("cycle " + c + ": no uninstaller named by the Apps entry (" + oneLine(entry) + ")"); break; }
     const unArgs = entry.slice(entry.indexOf(un) + un.length + 1).trim().split(/\s+/).filter(Boolean);
-    const unDone = (smp, exited, spawnMs) => uninstallEnd(smp, spawnMs);
+    const silent = unArgs.indexOf("/S") >= 0;
+    const unDone = (smp, exited, spawnMs) => uninstallEnd(smp, spawnMs, silent);
     const u = await rnrRun(rec, leg, p + "uninstall", un, unArgs, { title: "Uninstall", product: productOf(builds[cur]), drive: "uninstall", procExe: un, app: prog, setupRules: false, hungRule: true, ownWindows: true, what: "the uninstall", finished: unDone });
     faults.push(...u.faults.map((f) => "cycle " + c + " uninstall: " + f));
     await sleep(3000);
