@@ -47,7 +47,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const C = nodeRequire(path.join(ROOT, "relay", "core.cjs"));
 const K = nodeRequire(path.join(ROOT, "relay", "test", "grant-kit.cjs"));
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const LEGS = 7, PLANTS = 16;
+const LEGS = 7, PLANTS = 18;
 const EXPECTED = LEGS + (PLANTS_OFF ? 0 : PLANTS);
 
 const SHIPPED = shellText(ROOT);
@@ -313,10 +313,20 @@ function answerRun(src) {
   leadCatalog(D, B);
   const settled = D.peek("moveSettle(" + JSON.stringify(B.id) + ")");
   const owed = D.peek("JSON.parse(JSON.stringify(moveOwed))").filter(o => o.kind === "answer");
+  const kept = name => { try { return fs.readFileSync(path.join(D.ud, "answers-kept", name + ".json"), "utf8"); } catch { return ""; } };
   let inner = null;
-  try { inner = owed.length === 1 ? JSON.parse(D.peek("historyText(" + JSON.stringify(owed[0].sha) + ")")) : null; } catch { inner = null; }
-  const row = { wrote, took, settled, owed: owed.length, ask: !!inner && inner.ask === ask, team: inner && inner.team === T.id, desk: !!inner && inner.sig.keyId === D.me.id };
-  row.ok = wrote === true && took === true && settled === true && owed.length === 1 && row.ask && row.team && row.desk;
+  try { inner = owed.length === 1 ? JSON.parse(kept("owed-" + owed[0].sha)) : null; } catch { inner = null; }
+  /* The answer's text is in no history, and the team left keeps none of it. */
+  const inHistory = D.peek("historyRead().versions.filter(v => /catalog-answer\\.ec$/.test(v.path)).length");
+  const row = { wrote, took, settled, owed: owed.length, ask: !!inner && inner.ask === ask, team: inner && inner.team === T.id, desk: !!inner && inner.sig.keyId === D.me.id,
+    inHistory, teamLeftKeeps: !!kept("team-" + T.id) };
+  /* Once resent, the owed text goes. */
+  D.peek("relayHere = () => ({ team: " + JSON.stringify(B.id) + " }); catalogFolder = () => " + JSON.stringify(D.mirror(B.rt)) + "; folderAnswers = () => true;"
+    + " moveAnswerOwed = () => ({ ok: true }); tryMoveOwed(); 0");
+  row.owedAfter = D.peek("moveOwed.length");
+  row.resentKeeps = owed.length === 1 && !!kept("owed-" + owed[0].sha);
+  row.ok = wrote === true && took === true && settled === true && owed.length === 1 && row.ask && row.team && row.desk && inHistory === 0 && !row.teamLeftKeeps
+    && row.owedAfter === 0 && !row.resentKeeps;
   return { ok: row.ok, detail: brief(row) };
 }
 /* mr6: the team ended on its relay renews the sign-in once, at an instant spread inside the minute and at most hourly; a renewal that
@@ -392,7 +402,7 @@ const CASES = {
   mr1: [leaveRun, "a settle lets go only teams really gone: forgetLead keeping the team left keeps the move; policy naming the old lead after the take holds the move and lets the new team go; policy unread waits with both kept; policy naming the new lead keeps a superseded team of that lead and the settle completes"],
   mr2: [secondRun, "a second order before the first settles, chained or corrected, shows the team shown before and lets go every team it superseded once the last new team's catalog has come"],
   mr3: [staleRun, "a join not yet done elsewhere does not hold a move: it is taken, and the join's team goes with the team left at the settle; the move's own join turned away is said to the page"],
-  mr5: [answerRun, "an answer sealed to the old lead's box by the shell's own writeAnswer keeps its text, and the settle owes it to the new team as it is, ask and team the old ones"],
+  mr5: [answerRun, "an answer sealed to the old lead's box by the shell's own writeAnswer keeps its text apart from the history while its team stands, the settle owes it to the new team as it is, ask and team the old ones, and the text goes once the team is left and once resent"],
   mr6: [endedRun, "the team ended on its relay renews the sign-in once, at an instant drawn inside the minute and at most hourly; a renewal that fails leaves the daily path as it was, shows nothing new, and the next renewal still takes the move"],
   mr7: [capRun, "orders chained past the bound before any settles keep the newest sixteen teams to let go, and a restart still holds the move"],
   mr4: [restartRun, "a working copy the settle owes the new team and cannot write yet is still owed after a restart, its text read back from the history"],
@@ -414,7 +424,9 @@ const PLANTED = [
     "a move whose own join was turned away says nothing to the page"],
   ["mr2", "    .filter((x, i, a) => SEALED_TEAM_RE.test(x) && x !== m.team && x !== from && a.lastIndexOf(x) === i); /* plant:move-also */",
     "    .filter(() => false);", "a superseded move's teams are never let go"],
-  ["mr5", "  if (toLead) historyKeep(at.dest, inner, true); /* plant:answer-kept */", "", "an answer sealed to the old lead's box keeps no text, so a move cannot resend it"],
+  ["mr5", "  if (toLead) answerKeepPut(\"team-\" + seal.team, inner); else answerKeepDrop(\"team-\" + seal.team); /* plant:answer-kept */", "", "an answer sealed to the old lead's box keeps no text, so a move cannot resend it"],
+  ["mr5", "  answerKeepDrop(\"team-\" + team); /* plant:answer-left */", "", "a team left keeps the text of the answer given there"],
+  ["mr5", "    if (o.kind === \"answer\" && !(r && r.held)) answerKeepDrop(\"owed-\" + o.sha); /* plant:answer-resent */", "", "an answer resent keeps its text"],
   ["mr1", "    if (held) row.moveHeld = held; /* plant:move-held-row */", "", "the team's row never says policy holds the move"],
   ["mr6", "  if (v && v.step === \"ended\") signinTeamEnded(); /* plant:ended-renews */", "", "the team ended on its relay renews nothing until the daily renewal"],
   ["mr6", "  if (signinEndedAt && now >= signinEndedAt && now - signinEndedAt < SIGNIN_ENDED_GAP_MS) return false; /* plant:ended-gap */", "",

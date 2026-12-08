@@ -4017,6 +4017,23 @@ function answerPrivateNow(use) {
   }
   return !doc || privateHere(doc, use);
 }
+/* THE TEXT OF AN ANSWER SEALED TO THE LEAD'S BOX, kept only while a move may need to resend it, never in the history: one per team this
+   desk is on ("team-<id>", the answer it last gave there) and one per answer a move owes ("owed-<sha>"). The first goes when the team
+   is left or the answer replaced, the second once written or its team left. */
+function answerKeepDir() { return path.join(app.getPath("userData"), "answers-kept"); }
+function answerKeepFile(name) { return path.join(answerKeepDir(), String(name) + ".json"); }
+function answerKeepPut(name, text) {
+  try {
+    fs.mkdirSync(answerKeepDir(), { recursive: true });
+    writeReplacing(answerKeepFile(name), text);
+    return true;
+  } catch (e) {
+    console.error("etiuda: an answer's text could not be kept for a move - " + e.message);
+    return false;
+  }
+}
+function answerKeepGet(name) { try { return fs.readFileSync(answerKeepFile(name), "utf8"); } catch { return ""; } }
+function answerKeepDrop(name) { try { fs.unlinkSync(answerKeepFile(name)); } catch { /* not kept */ } }
 function writeAnswer(use, pin, catalogDoc, toLead, askId) {
   const me = branchIdentity(true);
   const seal = use && use.seal;
@@ -4034,8 +4051,8 @@ function writeAnswer(use, pin, catalogDoc, toLead, askId) {
   let env = null;
   if (toLead) env = sealAnswerLead(seal.box, seal.team, String(seal.lead.keyId), me.id, inner); /* plant:s0-answer-lead */
   if (!env) env = sealCatalog(seal.key, seal.team, seal.epoch, inner);
-  /* An answer sealed to the lead's box this desk cannot open again: its text is kept, as a box copy's is, so a move can resend it. */
-  if (toLead) historyKeep(at.dest, inner, true); /* plant:answer-kept */
+  /* An answer sealed to the lead's box this desk cannot open again: its text is kept apart (answerKeepPut) so a move can resend it. */
+  if (toLead) answerKeepPut("team-" + seal.team, inner); else answerKeepDrop("team-" + seal.team); /* plant:answer-kept */
   writeReplacing(at.dest, JSON.stringify(env, null, 1) + "\n");
   answerKept = { ids: lineageOf(catalogDoc), lead: !!toLead, sha: pin };
   persistDeskEnvelope();
@@ -6937,6 +6954,7 @@ function forgetLead(team) {
   if (relayCatalogOwed === team) relayCatalogOwed = "";
   teamBarred.add(team);
   teamLeft[team] = new Date().toISOString(); /* plant:leave-remembers */
+  answerKeepDrop("team-" + team); /* plant:answer-left */
   // A request already withdrawn waits nowhere, so it goes with the keys; a waiting relay request is withdrawn.
   if (teamJoin && teamJoin.team === team) {
     if (teamJoin.invite && teamJoin.invite.relay) {
@@ -11759,22 +11777,20 @@ function moveCarried(t) {
     if (!d || d.kind !== "etiuda-catalog" || !d.desk || d.desk.id !== me || d.id !== me + "-" + stem.slice(-8)) continue; /* plant:move-carry-mine */
     out.push(["copy", stem, text, path.resolve(path.join(dir, name))]);
   }
-  const answer = moveAnswerText(path.join(dir, ANSWER_NAME), me);
+  const answer = moveAnswerText(path.join(dir, ANSWER_NAME), me, t.shows || t.from);
   if (answer) out.push(["answer", ANSWER_STEM, answer, path.resolve(path.join(dir, ANSWER_NAME))]); /* plant:move-carry-answer */
   return out;
 }
-/* The answer this desk gave the old lead's ask, in plain: a team envelope opened with the keys still held, one sealed to the old
-   lead's box from the history. The in-use note is not carried: it says what the desk has open now, and the desk writes its own at
+/* The answer this desk gave the old lead's ask on `team`, in plain: a team envelope opened with the keys still held, one sealed to the
+   old lead's box from the text kept apart for it (answerKeepGet). The in-use note is not carried: it says what the desk has open now, and the desk writes its own at
    the new team. A card sent to one desk is not either: its text is not kept once sent, and it was addressed on the old team. */
 const ANSWER_STEM = "catalog-answer";
-function moveAnswerText(file, me) {
+function moveAnswerText(file, me, team) {
   let d = null, text = "";
   try {
     d = JSON.parse(fs.readFileSync(file, "utf8"));
-    if (d && d.kind === ANSWER_LEAD_KIND) {
-      const at = path.resolve(file), v = historyRead().versions.filter(x => x.path === at).sort((x, y) => y.last - x.last)[0];
-      text = v ? historyText(v.sha) : "";
-    } else if (d && d.kind === SEALED_KIND) text = teamOpen(d) || "";
+    if (d && d.kind === ANSWER_LEAD_KIND) text = answerKeepGet("team-" + team);
+    else if (d && d.kind === SEALED_KIND) text = teamOpen(d) || "";
     d = text ? JSON.parse(text) : null;
   } catch { d = null; }
   return d && d.kind === ANSWER_KIND && d.sig && d.sig.keyId === me ? text : ""; /* plant:move-answer-mine */
@@ -11793,9 +11809,15 @@ function moveAnswerOwed(inner) {
   writeReplacing(at.dest, JSON.stringify(sealAnswerLead(use.seal.box, use.seal.team, String(use.seal.lead.keyId), me.id, inner), null, 1) + "\n");
   return { ok: true };
 }
-/* What a move owes the team moved to is owed until written, across a restart: the text kept in the history (under the file it was
-   read from), the owing in the desk's envelope. Where the history cannot keep it, it is held for this run as any write is. */
+/* What a move owes the team moved to is owed until written, across a restart: a copy's text kept in the history (under the file it was
+   read from), an answer's kept apart (answerKeepPut), the owing in the desk's envelope. A copy the history cannot keep is held for this
+   run as any write is. */
 function moveOwe(to, kind, stem, text, file) {
+  if (kind === "answer") {
+    const sha = sha256Hex(Buffer.from(text, "utf8"));
+    if (answerKeepPut("owed-" + sha, text)) moveOwed.push({ to: to, kind: kind, stem: stem, sha: sha });
+    return;
+  }
   const e = historyKeep(file, text, false);
   if (e && HISTORY_SHA_RE.test(String(e.sha))) moveOwed.push({ to: to, kind: kind, stem: stem, sha: e.sha }); /* plant:move-owed-kept */
   else if (kind === "copy") heldBranch.set(stem, text);
@@ -11812,13 +11834,18 @@ function tryMoveOwed() {
   const here = relayHere(), left = [];
   const working = !!here && !here.joining && folderAnswers(catalogFolder());
   for (const o of moveOwed) {
-    if (!working || o.to !== here.team) { if (teamPins[o.to]) left.push(o); continue; }
+    if (!working || o.to !== here.team) {
+      if (teamPins[o.to]) left.push(o);
+      else if (o.kind === "answer") answerKeepDrop("owed-" + o.sha);
+      continue;
+    }
     let text = "";
-    try { text = historyText(o.sha); } catch { text = ""; }
+    try { text = o.kind === "answer" ? answerKeepGet("owed-" + o.sha) : historyText(o.sha); } catch { text = ""; }
     if (!text) continue;
     let r = null;
     try { r = o.kind === "answer" ? moveAnswerOwed(text) : writeBranch(o.stem, text); } catch { r = { held: true }; }
     if (r && r.held) { heldBranch.delete(o.stem); left.push(o); } /* plant:move-owed-held */
+    if (o.kind === "answer" && !(r && r.held)) answerKeepDrop("owed-" + o.sha); /* plant:answer-resent */
   }
   if (left.length === moveOwed.length) return;
   moveOwed = left;

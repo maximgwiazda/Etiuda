@@ -115,6 +115,8 @@ function load(st, swap) {
     "const sealAnswerLead = (box, team, keyId, deskId, text) => ({ answerTo: box, team, keyId, deskId, inner: JSON.parse(text) });",
     "const historyRead = () => ({ versions: st.history });",
     "const historyText = sha => st.blobs[sha];",
+    "const sha256Hex = buf => crypto.createHash(\"sha256\").update(buf).digest(\"hex\");",
+    "const answerKeepPut = (name, text) => { st.answers[name] = text; return true; }, answerKeepGet = name => st.answers[name] || \"\", answerKeepDrop = name => { delete st.answers[name]; };",
     "const teamOpen = d => d.team === T_TEAM && st.teamKeys[d.team] ? d.inner : null;",
     "const T_TEAM = " + JSON.stringify(T) + ";",
     "const sealBranchLead = (box, team, keyId, deskId, text) => ({ sealedTo: box, team, keyId, deskId, inner: JSON.parse(text) });",
@@ -164,7 +166,7 @@ function desk(o) {
   const own = keyPair(), me = { id: "k-" + sha(Buffer.from(own.pub, "hex")).slice(0, 16), key: own.pub, box: hex(32) }, opts = o || {};
   const cert = K.certFor(me.key, hex(16), opts.issued || NOW - 60000, opts.span || DAY);
   const leadA = keyPair(), dir = fs.mkdtempSync(path.join(WORK, "d-"));
-  const st = { me, signKey: own.privateKey, held2: new Map(), wrote: [], writeHeld: new Set(), history: [], blobs: {}, stamp: new Date(NOW).toISOString(), root: ROOT_PUB, dir, raw: path.join(dir, "own"), persisted: 0, ran: 0, folderChanged: 0, forgot: [], wroteJoin: [], named: new Set(),
+  const st = { me, signKey: own.privateKey, held2: new Map(), wrote: [], writeHeld: new Set(), history: [], blobs: {}, answers: {}, stamp: new Date(NOW).toISOString(), root: ROOT_PUB, dir, raw: path.join(dir, "own"), persisted: 0, ran: 0, folderChanged: 0, forgot: [], wroteJoin: [], named: new Set(),
     teamPins: { [T]: { keyId: "studio-" + sha(Buffer.from(leadA.pub, "hex")).slice(0, 16), public: leadA.pub } }, teamChannel: { [T]: { kind: "relay", rt: T_RT, url: "https://etiuda.dev/relay/v1" } },
     teamKeys: { [T]: { 1: "sealed" } }, teamPinFrom: { [T]: "invite" }, teamLeft: {}, teamBarred: new Set(), teamShown: {}, teamRelayGone: {}, teamRoster: {}, policy: "" };
   if (opts.two) {
@@ -380,8 +382,7 @@ function answerRun(swap) {
     if (kind === "team") fs.writeFileSync(file, JSON.stringify({ format: 1, kind: "etiuda-sealed", team: T, epoch: 1, inner }));
     else {
       fs.writeFileSync(file, JSON.stringify({ format: 1, kind: "etiuda-answer-sealed", team: T, keyId: "studio-a", enc: "0".repeat(64), ct: "00" }));
-      st.blobs.a1 = inner;
-      st.history.push({ sha: "a1", path: path.resolve(file), last: 3 });
+      st.answers["team-" + T] = inner;
     }
     const bDir = path.join(st.dir, st.held.move.rt, "desks", st.me.id), bFile = path.join(bDir, "catalog-answer.ec");
     if (kind === "own") { fs.mkdirSync(bDir, { recursive: true }); fs.writeFileSync(bFile, "own"); }
@@ -411,7 +412,7 @@ const CASES = {
   dm9: [offlineRun, "a desk off for days with a lapsed certificate asks nothing of the door it held and shows the old team's catalog; the renewal's door bound to its new certificate is taken, and the old team is still shown"],
   dm10: [twoTeamsRun, "a desk on two teams: the move takes and lets go the one it names, and the other's pin, keys and channel are untouched"],
   dm11: [carryRun, "untaken desk files are resent: at the settling, this desk's own working copies in the old mirror, plain, in the team's envelope and sealed to the old lead's box from the kept history, are written again at the new team; its notes and other desks' files are not"],
-  dm13: [answerRun, "the answer to the old lead's ask is resent as it is to the new lead's box, from the history or the team envelope; another desk's is not, and this desk's own answer at the new team stands"],
+  dm13: [answerRun, "the answer to the old lead's ask is resent as it is to the new lead's box, from the text kept for it or the team envelope; another desk's is not, and this desk's own answer at the new team stands"],
   dm12: [owedRun, "a copy the new team cannot take yet stays owed across a restart, from the history and the envelope, and is written once it can; one owed to a team left goes"],
 };
 const results = {};
