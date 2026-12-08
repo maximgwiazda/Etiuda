@@ -349,7 +349,7 @@ function mtTeamLine(leads){
   const parts=[];
   let warn=false;
   if(relay.length){
-    const out=relay.every(l=>l.relayRemoved===true || (l.lapse && /^(unknown|lapsed|gone)$/.test(String(l.lapse.step||""))));
+    const out=relay.every(l=>l.relayRemoved===true || (l.lapse && /^(unknown|lapsed|gone|ended)$/.test(String(l.lapse.step||""))));
     parts.push({en: out ? "relay out of reach" : "relay reachable"});
     if(out) warn=true;
   }

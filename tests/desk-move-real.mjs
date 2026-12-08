@@ -1,0 +1,550 @@
+/* The move of the members on the real shell: shell/main.js loaded whole under a stubbed electron, its own moveSettle, forgetLead,
+ * signinMoveDue and signinMoveNow driven, never a slice. Where tests/desk-move.mjs proves each step over stand-ins, this proves the
+ * steps meet: what a settle lets go is really gone, and what the shell keeps across a second order or a stale join.
+ *
+ *     node tests/desk-move-real.mjs        exit code is the number of failed checks, capped at 63
+ *
+ * THE CLAIMS. (mr1) A settle lets go only teams that are really gone: where forgetLead keeps the team left (machine policy holds it),
+ * the move stays and nothing is cleared; machine policy that comes to name the old lead after the take holds the move and lets the
+ * new team go; policy unread waits with both kept; policy that comes to name the new lead keeps a superseded team of that lead,
+ * and the settle completes. (mr2) A second order before the first settles keeps every team not yet let go:
+ * a chained order (the new team moved on before its first catalog) and a corrected one (another new team while the first join
+ * waits) each let go every team they superseded once the last new team's catalog has come, and the desk shows the team it showed
+ * before. (mr3) A join not yet done elsewhere does not hold a move: the move is taken and the join's team goes with the team left;
+ * the move's own join turned away by the new team's door is said to the page (moveHeld "turned"). (mr4) A working copy the settle
+ * owes the new team and cannot write yet is still owed after a restart: the owing in the envelope, the text in the history; a write
+ * the folder holds back stays owed, and one that lands is owed no more. (mr5)
+ * An answer the desk sealed to the old lead's box keeps its text apart from the history while its team stands, the settle owes it
+ * to the new team as it is, and the text goes once the team is left and once the owed answer is written.
+ * (mr6) The team ended on its relay renews the sign-in once, at an instant drawn inside the minute, at most hourly; a renewal that
+ * fails leaves the daily path's state as it was, shows the member nothing new, and the next renewal still takes the move door.
+ * (mr8) A real admission into the new team, as its lead's Studio writes it (the team file naming this desk with its key wrapped, the
+ * lead's catalog sealed), delivered through the onTeam and onHere the shell's own relayRun gives the channel, finishes the join by the
+ * desk's own code, keeps the key, opens the catalog and settles. The legs before it cleared the join by hand and wrote the catalog
+ * unsealed, so they could not see a team file heeded in the wrong mirror.
+ * (mr9) A desk the new team already admitted takes a move into it with no join left waiting: the channel follows the new team as a
+ * member's, the settle completes, and the copy it owes is written.
+ * (mr7) Orders chained past the bound before any settles keep the newest sixteen teams to let go, and a restart still reads the move.
+ *
+ * WHAT IS STOOD IN. Electron, the registry (tests/reg-stand.cjs, machine policy as a .reg export), and shell functions put in
+ * another form inside the loaded shell: signinState (the held seat, so the certificate and move door are this run's), relayRun and
+ * relaySoon (no relay is reached), and, in mr1's first case alone, policyHoldsTeam, standing for a policy read that changes between
+ * the settle's look and its leave; in mr4 after the restart, relayHere, catalogFolder, folderAnswers and writeBranch (the new team's folder
+ * answering, the write held back, then taken); in mr6, signinRenewNow (no provider is asked), sendJoin (counted) and the global setTimeout (the
+ * timer's delay read, its call made by the leg); in mr8, the relay channel layer (relayLayer), whose createChannel keeps the options the
+ * shell's real relayRun builds and answers a channel that does nothing, so the leg calls onTeam and onHere as the channel would. The certificate root is this run's own (relay/test/grant-kit.cjs) in NOTE_ROOT's place.
+ *
+ * EVERY GUARD IS SHOWN RED (mr-plants): the line carrying its plant tag is put in another form in the loaded text and the same case
+ * is run again; nothing on disk is touched. Skipped under ETIUDA_PLANTS=off.
+ */
+process.removeAllListeners("warning");
+process.on("warning", () => {});
+
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import crypto from "node:crypto";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+import { shellText, shellMain, shellRequire } from "./shell-code.cjs";
+
+const nodeRequire = createRequire(import.meta.url);
+const REG = { policy: null };
+const regStand = nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), REG);
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const C = nodeRequire(path.join(ROOT, "relay", "core.cjs"));
+const K = nodeRequire(path.join(ROOT, "relay", "test", "grant-kit.cjs"));
+const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
+const LEGS = 9, PLANTS = 20;
+const EXPECTED = LEGS + (PLANTS_OFF ? 0 : PLANTS);
+
+const SHIPPED = shellText(ROOT);
+const ROOT_LINE = /const NOTE_ROOT = "[0-9a-f]{64}";/;
+if (!ROOT_LINE.test(SHIPPED)) throw new Error("NOTE_ROOT is not in shell/main.js as one line");
+const SRC = SHIPPED.replace(ROOT_LINE, () => "const NOTE_ROOT = \"" + K.ROOT.pub + "\";");
+
+let asserted = 0, failed = 0;
+function check(ok, line) {
+  asserted++;
+  if (ok) console.log("  ok   " + line);
+  else { failed++; console.log("  FAIL " + line); }
+}
+const brief = o => JSON.stringify(o);
+const noop = () => {};
+const inert = new Proxy(function () {}, { get: () => inert, set: () => true, apply: () => undefined });
+const hex = n => crypto.randomBytes(n).toString("hex");
+const sha = b => crypto.createHash("sha256").update(b).digest("hex");
+const SPKI = Buffer.from("302a300506032b6570032100", "hex");
+function keyPair() {
+  const p = crypto.generateKeyPairSync("ed25519");
+  return { pub: p.publicKey.export({ type: "spki", format: "der" }).subarray(SPKI.length).toString("hex"), privateKey: p.privateKey };
+}
+function asWindows(fn) {
+  const was = Object.getOwnPropertyDescriptor(process, "platform");
+  Object.defineProperty(process, "platform", { value: "win32" });
+  try { return fn(); } finally { Object.defineProperty(process, "platform", was); }
+}
+const regText = rows => "Windows Registry Editor Version 5.00\n\n[HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Etiuda]\n"
+  + rows.map(([k, v]) => '"' + k + '"="' + v + '"\n').join("") + "\n";
+
+const LAB = fs.mkdtempSync(path.join(os.tmpdir(), "desk-move-real-"));
+const NOW = Date.now(), DAY = 86400000, URL_RELAY = "https://etiuda.dev/relay/v1";
+
+/* One desk: the real shell over its own user-data folder, every call made as Windows so machine policy is read. */
+function loadDesk(name, src, again) {
+  const ud = path.join(LAB, name);
+  fs.mkdirSync(ud, { recursive: true });
+  if (!again) fs.writeFileSync(path.join(ud, "desk.json"), JSON.stringify({ kind: "etiuda-desk", schema: 1, keys: { eUiLang: "en" } }), "utf8");
+  const said = [];
+  const quiet = { log: s => said.push(String(s)), error: s => said.push("ERR " + String(s)), warn: noop, info: noop, debug: noop };
+  const safeStorage = {
+    isEncryptionAvailable: () => true,
+    encryptString: s => Buffer.from(Buffer.from(String(s), "utf8").map(b => b ^ 0x5a)),
+    decryptString: b => Buffer.from(Buffer.from(b).map(x => x ^ 0x5a)).toString("utf8"),
+  };
+  const electron = {
+    app: { getPath: () => ud, setPath: noop, requestSingleInstanceLock: () => false, quit: noop, on: noop, getVersion: () => "0.0.0",
+      whenReady: () => new Promise(noop), commandLine: { appendSwitch: noop, hasSwitch: () => false }, getLocale: () => "en-US",
+      getPreferredSystemLanguages: () => ["en-US"] },
+    ipcMain: { on: noop, handle: noop },
+    BrowserWindow: inert, Menu: inert, dialog: inert, net: inert, protocol: inert, session: inert, shell: inert,
+    screen: inert, systemPreferences: inert, nativeTheme: { themeSource: "system" }, safeStorage,
+  };
+  process.env.XDG_CURRENT_DESKTOP = "GNOME";
+  const text = src || SRC;
+  const api = asWindows(() => new Function("require", "__dirname", "__filename", "module", "exports", "console",
+    shellMain(text + "\nreturn { peek: function (expr) { return eval(expr); } };"))(
+    shellRequire(n => (n === "electron" ? electron : nodeRequire(n)), path.join(ROOT, "shell"), text, { console: quiet }),
+    path.join(ROOT, "shell"), path.join(ROOT, "shell", "main.js"), { exports: {} }, {}, quiet));
+  const peek = expr => asWindows(() => api.peek(expr));
+  peek("const realRelayRun = relayRun; relayRun = () => {}; relayRun.real = realRelayRun; relaySoon = () => {}; signinState = () => ({ held: globalThis.__held || null }); 0");
+  const me = peek("branchIdentity(true)");
+  return { peek, me, ud, said, mirror: rt => path.join(ud, "relay", rt) };
+}
+/* A team: its id, relay id and lead, pinned on desk D as a team it was let into. */
+function teamOn(D, lead) {
+  const t = { id: "t-" + hex(8), rt: hex(16), lead: lead || keyPair() };
+  t.keyId = "studio-" + sha(Buffer.from(t.lead.pub, "hex")).slice(0, 16);
+  D.peek("teamPins[" + JSON.stringify(t.id) + "] = { keyId: " + JSON.stringify(t.keyId) + ", public: " + JSON.stringify(t.lead.pub) + " };"
+    + " teamChannel[" + JSON.stringify(t.id) + "] = { kind: 'relay', rt: " + JSON.stringify(t.rt) + ", url: " + JSON.stringify(URL_RELAY) + " };"
+    + " teamPinFrom[" + JSON.stringify(t.id) + "] = 'invite'; teamShown[" + JSON.stringify(t.id) + "] = { folder: relayMirrorOf(" + JSON.stringify(t.rt) + ") }; 0");
+  fs.mkdirSync(D.mirror(t.rt), { recursive: true });
+  return t;
+}
+/* A team not yet pinned, as a move door names it. */
+function teamAhead() {
+  const t = { id: "t-" + hex(8), rt: hex(16), lead: keyPair() };
+  t.keyId = "studio-" + sha(Buffer.from(t.lead.pub, "hex")).slice(0, 16);
+  return t;
+}
+/* A catalog team `t`'s lead signed, written into its mirror on desk D, as the shell's own signedBytesOf reads it. */
+function leadCatalog(D, t) {
+  const doc = { kind: "etiuda-catalog", format: 2, id: "cat-" + hex(4), rev: 1, cards: [], sig: { alg: "Ed25519", keyId: t.keyId } };
+  const bytes = Buffer.from(D.peek("signedBytesOf(" + JSON.stringify(doc) + ").toString('base64')"), "base64");
+  doc.sig.value = crypto.sign(null, bytes, t.lead.privateKey).toString("hex");
+  fs.mkdirSync(D.mirror(t.rt), { recursive: true });
+  fs.writeFileSync(path.join(D.mirror(t.rt), doc.id + ".ec"), JSON.stringify(doc));
+  return doc;
+}
+/* The held seat: a certificate for this desk under this run's root, and a move door from relay `fromRt` to team `to`. */
+function seatWith(D, fromRt, to, cert, box) {
+  const c = cert || K.certFor(D.me.key, hex(16), NOW - 60000, DAY);
+  const m = { kind: "etiuda-move-door", format: 1, move: hex(16), cert: c.sig.value, from: fromRt, team: to.id, rt: to.rt, url: URL_RELAY,
+    keyId: to.keyId, lead: to.lead.pub, box: box || hex(32), handUp: false, issued: c.issued };
+  m.sig = { alg: "ed25519", keyId: K.DELEGATE.id, value: "" };
+  m.sig.value = crypto.sign(null, C.moveBytes(m), K.DELEGATE.privateKey).toString("hex");
+  D.peek("globalThis.__held = " + JSON.stringify({ cert: c, move: m }) + "; 0");
+  return { cert: c, move: m };
+}
+const pinned = (D, t) => !!D.peek("teamPins[" + JSON.stringify(t.id) + "]");
+const moveNow = D => D.peek("teamMove ? JSON.parse(JSON.stringify(teamMove)) : null");
+/* The team's row as the shell hands it to the page. */
+const rowOn = (D, t) => JSON.parse(D.peek("JSON.stringify(leadsView().filter(r => r.team === " + JSON.stringify(t.id) + ")[0] || null)"));
+
+/* ---- the legs ---------------------------------------------------------------------------------------------------------------- */
+/* mr1: a settle lets go only teams really gone; policy after the take holds the move; policy unread waits. */
+function leaveRun(src) {
+  const rows = {};
+  /* forgetLead keeps the team left at the settle's leave (policy read anew between the look and the leave). */
+  {
+    REG.policy = null;
+    const D = loadDesk("mr1a-" + hex(3), src), T = teamOn(D), B = teamAhead();
+    seatWith(D, T.rt, B);
+    const took = D.peek("signinMoveNow()");
+    D.peek("teamJoin = null; 0");
+    leadCatalog(D, B);
+    D.peek("policyHoldsTeam = t => t === " + JSON.stringify(T.id) + "; 0");
+    const settled = D.peek("moveSettle(" + JSON.stringify(B.id) + ")"), mv = moveNow(D);
+    rows.kept = { took, settled, tPinned: pinned(D, T), moveKept: !!mv };
+    rows.kept.ok = took === true && settled === false && rows.kept.tPinned && rows.kept.moveKept;
+  }
+  /* Machine policy comes to name the old lead after the take: the move is held and the new team let go. */
+  {
+    REG.policy = null;
+    const D = loadDesk("mr1b-" + hex(3), src), T = teamOn(D), B = teamAhead();
+    seatWith(D, T.rt, B);
+    const took = D.peek("signinMoveNow()");
+    D.peek("teamJoin = null; 0");
+    leadCatalog(D, B);
+    D.peek("joinPolicyRead = null; joinPolicyGood = null; 0");
+    REG.policy = regText([["LeadKey", T.lead.pub]]);
+    const settled = D.peek("moveSettle(" + JSON.stringify(B.id) + ")"), mv = moveNow(D);
+    REG.policy = null;
+    const tRow = rowOn(D, T);
+    rows.policy = { took, settled, tPinned: pinned(D, T), bPinned: pinned(D, B), held: mv && mv.held, rowSays: tRow && tRow.moveHeld };
+    rows.policy.ok = took === true && settled === false && rows.policy.tPinned && !rows.policy.bPinned && rows.policy.held === "policy" && rows.policy.rowSays === "policy";
+  }
+  /* Policy unread: the settle waits, both teams kept and the move standing. */
+  {
+    REG.policy = null;
+    const D = loadDesk("mr1c-" + hex(3), src), T = teamOn(D), B = teamAhead();
+    seatWith(D, T.rt, B);
+    const took = D.peek("signinMoveNow()");
+    D.peek("teamJoin = null; 0");
+    leadCatalog(D, B);
+    D.peek("joinPolicyRead = null; joinPolicyGood = null; policyTake('', true); 0");
+    const settled = D.peek("moveSettle(" + JSON.stringify(B.id) + ")"), mv = moveNow(D);
+    rows.unread = { took, settled, tPinned: pinned(D, T), bPinned: pinned(D, B), standing: !!mv && !mv.held };
+    rows.unread.ok = took === true && settled === false && rows.unread.tPinned && rows.unread.bPinned && rows.unread.standing;
+  }
+  /* Machine policy comes to name the new lead after the take, while a join superseded by the move pinned a team of that same lead:
+     the policy keeps that team, and the settle still completes. */
+  {
+    REG.policy = null;
+    const D = loadDesk("mr1d-" + hex(3), src), T = teamOn(D), B = teamAhead(), X = teamOn(D, B.lead);
+    D.peek("teamJoin = { team: " + JSON.stringify(X.id) + ", file: '', nonce: '" + hex(32) + "', asked: Date.now(), held: 0, name: '',"
+      + " invite: { lead: { keyId: " + JSON.stringify(X.keyId) + ", public: " + JSON.stringify(X.lead.pub) + ", name: '' }, pinned: true,"
+      + " relay: { rt: " + JSON.stringify(X.rt) + ", url: " + JSON.stringify(URL_RELAY) + " } } }; 0");
+    seatWith(D, T.rt, B);
+    const took = D.peek("signinMoveNow()"), also = (moveNow(D) || {}).also || [];
+    D.peek("teamJoin = null; 0");
+    leadCatalog(D, B);
+    D.peek("joinPolicyRead = null; joinPolicyGood = null; 0");
+    REG.policy = regText([["LeadKey", B.lead.pub]]);
+    const settled = D.peek("moveSettle(" + JSON.stringify(B.id) + ")"), mv = moveNow(D);
+    REG.policy = null;
+    rows.policyNew = { took, xAlso: also.indexOf(X.id) >= 0, settled, move: !!mv, tPinned: pinned(D, T), xPinned: pinned(D, X), bPinned: pinned(D, B) };
+    rows.policyNew.ok = took === true && rows.policyNew.xAlso && settled === true && !mv && !rows.policyNew.tPinned && rows.policyNew.xPinned && rows.policyNew.bPinned;
+  }
+  return { ok: Object.values(rows).every(r => r.ok), detail: brief(rows) };
+}
+/* mr2: a second order before the first settles keeps every team not yet let go. */
+function secondRun(src) {
+  const rows = {};
+  for (const kind of ["chained", "corrected"]) {
+    REG.policy = null;
+    const D = loadDesk("mr2-" + kind + "-" + hex(3), src), T = teamOn(D), B = teamAhead(), Cn = teamAhead();
+    seatWith(D, T.rt, B);
+    const took1 = D.peek("signinMoveNow()");
+    /* Chained: let into B, whose lead has signed nothing yet, then B's members are moved on. Corrected: the join to B still waits. */
+    if (kind === "chained") D.peek("teamJoin = null; teamChannel[" + JSON.stringify(B.id) + "] = { kind: 'relay', rt: " + JSON.stringify(B.rt) + ", url: " + JSON.stringify(URL_RELAY) + " }; 0");
+    seatWith(D, kind === "chained" ? B.rt : T.rt, Cn);
+    const took2 = D.peek("signinMoveNow()");
+    const shownMoving = D.peek("catalogFolder()");
+    D.peek("teamJoin = null; 0");
+    leadCatalog(D, Cn);
+    const settled = D.peek("moveSettle(" + JSON.stringify(Cn.id) + ")");
+    const row = { took1, took2, shownT: shownMoving === D.mirror(T.rt), settled, tPinned: pinned(D, T), bPinned: pinned(D, B), cPinned: pinned(D, Cn), move: !!moveNow(D) };
+    row.ok = took1 === true && took2 === true && row.shownT && settled === true && !row.tPinned && !row.bPinned && row.cPinned && !row.move;
+    rows[kind] = row;
+  }
+  return { ok: Object.values(rows).every(r => r.ok), detail: brief(rows) };
+}
+/* mr3: a join not yet done does not hold a move; its team goes with the team left. */
+function staleRun(src) {
+  REG.policy = null;
+  const D = loadDesk("mr3-" + hex(3), src), T = teamOn(D), X = teamOn(D), B = teamAhead();
+  /* A join to X asked and never answered: X pinned from its invitation, the request waiting. */
+  D.peek("teamJoin = { team: " + JSON.stringify(X.id) + ", file: '', nonce: '" + hex(32) + "', asked: Date.now(), held: 0, name: '',"
+    + " invite: { lead: { keyId: " + JSON.stringify(X.keyId) + ", public: " + JSON.stringify(X.lead.pub) + ", name: '' }, pinned: true,"
+    + " relay: { rt: " + JSON.stringify(X.rt) + ", url: " + JSON.stringify(URL_RELAY) + " } } }; 0");
+  seatWith(D, T.rt, B);
+  const due = D.peek("signinMoveDue(globalThis.__held, Date.now())"), took = D.peek("signinMoveNow()");
+  const joinB = D.peek("teamJoin ? teamJoin.team : ''") === B.id;
+  D.peek("teamJoin = null; 0");
+  leadCatalog(D, B);
+  const settled = D.peek("moveSettle(" + JSON.stringify(B.id) + ")");
+  const row = { due, took, joinB, settled, tPinned: pinned(D, T), xPinned: pinned(D, X), bPinned: pinned(D, B) };
+  row.ok = due === "take" && took === true && joinB && settled === true && !row.tPinned && !row.xPinned && row.bPinned;
+  /* The move's own join turned away at the new team's door: said to the page, the team left still shown. */
+  const E = loadDesk("mr3t-" + hex(3), src), T2 = teamOn(E), B2 = teamAhead();
+  seatWith(E, T2.rt, B2);
+  const took2 = E.peek("signinMoveNow()");
+  const before = E.peek("signinView().moveHeld || ''");
+  E.peek("teamJoin.invite.relay.end = 'turned'; 0");
+  const tRow = rowOn(E, T2);
+  const turned = { took: took2, before, after: E.peek("signinView().moveHeld || ''"), shownT: E.peek("catalogFolder()") === E.mirror(T2.rt), rowSays: tRow && tRow.moveHeld };
+  turned.ok = took2 === true && before === "" && turned.after === "turned" && turned.shownT && turned.rowSays === "turned";
+  return { ok: row.ok && turned.ok, detail: brief({ stale: row, turned }) };
+}
+/* mr4: a copy owed to the new team and not yet written survives a restart. */
+function restartRun(src) {
+  REG.policy = null;
+  const name = "mr4-" + hex(3), D = loadDesk(name, src), T = teamOn(D), B = teamAhead();
+  seatWith(D, T.rt, B);
+  const took = D.peek("signinMoveNow()");
+  const text = JSON.stringify({ kind: "etiuda-catalog", format: 2, id: D.me.id + "-0000000a", rev: 2, desk: { id: D.me.id, key: D.me.key, box: D.me.box } });
+  const dir = path.join(D.mirror(T.rt), "desks", D.me.id);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, "notes-0000000a.ec"), text);
+  D.peek("teamJoin = null; 0");
+  leadCatalog(D, B);
+  const settled = D.peek("moveSettle(" + JSON.stringify(B.id) + ")");
+  const kept = (JSON.parse(fs.readFileSync(path.join(D.ud, "desk.json"), "utf8")).moveOwed || []).length;
+  /* The restart: the same profile, the shell loaded afresh. */
+  const E = loadDesk(name, src, true);
+  const owed = E.peek("JSON.parse(JSON.stringify(moveOwed))");
+  const back = owed.length === 1 ? E.peek("historyText(" + JSON.stringify(owed[0].sha) + ")") : "";
+  /* On the new team, a write the folder holds back stays owed; the next that lands is no longer owed, on disk too. */
+  E.peek("relayHere = () => ({ team: " + JSON.stringify(B.id) + " }); catalogFolder = () => " + JSON.stringify(E.mirror(B.rt)) + "; folderAnswers = () => true; writeBranch = () => ({ held: true }); tryMoveOwed(); 0");
+  const heldStays = E.peek("moveOwed.length");
+  E.peek("globalThis.__wrote = null; writeBranch = (stem, t) => { globalThis.__wrote = [stem, t]; return { ok: true }; }; tryMoveOwed(); 0");
+  const wrote = E.peek("globalThis.__wrote"), after = (JSON.parse(fs.readFileSync(path.join(E.ud, "desk.json"), "utf8")).moveOwed || []).length;
+  const row = { took, settled, kept, owed: owed.length, stem: owed[0] && owed[0].stem, textBack: back === text, sameDesk: E.me.id === D.me.id,
+    heldStays, written: !!wrote && wrote[0] === "notes-0000000a" && wrote[1] === text, owedAfter: E.peek("moveOwed.length"), keptAfter: after };
+  row.ok = took === true && settled === true && kept === 1 && owed.length === 1 && row.stem === "notes-0000000a" && row.textBack && row.sameDesk
+    && heldStays === 1 && row.written && row.owedAfter === 0 && after === 0;
+  return { ok: row.ok, detail: brief(row) };
+}
+/* mr5: an answer sealed to the old lead's box, written by the shell's own writeAnswer, is owed to the new team as it is. */
+function answerRun(src) {
+  REG.policy = null;
+  const D = loadDesk("mr5-" + hex(3), src), T = teamOn(D), B = teamAhead(), ask = "ask-" + hex(6);
+  const box = crypto.generateKeyPairSync("x25519").publicKey.export({ type: "spki", format: "der" }).subarray(-32).toString("hex");
+  const doc = { kind: "etiuda-catalog", format: 2, id: D.me.id + "-0000000b", rev: 1, cards: [] };
+  D.peek("globalThis.__use = { member: true, catalogs: [], seal: { team: " + JSON.stringify(T.id) + ", epoch: 1, key: Buffer.alloc(32, 7),"
+    + " lead: teamPins[" + JSON.stringify(T.id) + "], box: " + JSON.stringify(box) + ", stats: '' } }; 0");
+  const wrote = D.peek("writeAnswer(globalThis.__use, " + JSON.stringify(hex(32)) + ", " + JSON.stringify(doc) + ", true, " + JSON.stringify(ask) + ")");
+  seatWith(D, T.rt, B);
+  const took = D.peek("signinMoveNow()");
+  D.peek("teamJoin = null; 0");
+  leadCatalog(D, B);
+  const settled = D.peek("moveSettle(" + JSON.stringify(B.id) + ")");
+  const owed = D.peek("JSON.parse(JSON.stringify(moveOwed))").filter(o => o.kind === "answer");
+  const kept = name => { try { return fs.readFileSync(path.join(D.ud, "answers-kept", name + ".json"), "utf8"); } catch { return ""; } };
+  let inner = null;
+  try { inner = owed.length === 1 ? JSON.parse(kept("owed-" + owed[0].sha)) : null; } catch { inner = null; }
+  /* The answer's text is in no history, and the team left keeps none of it. */
+  const inHistory = D.peek("historyRead().versions.filter(v => /catalog-answer\\.ec$/.test(v.path)).length");
+  const row = { wrote, took, settled, owed: owed.length, ask: !!inner && inner.ask === ask, team: inner && inner.team === T.id, desk: !!inner && inner.sig.keyId === D.me.id,
+    inHistory, teamLeftKeeps: !!kept("team-" + T.id) };
+  /* Once resent, the owed text goes. */
+  D.peek("relayHere = () => ({ team: " + JSON.stringify(B.id) + " }); catalogFolder = () => " + JSON.stringify(D.mirror(B.rt)) + "; folderAnswers = () => true;"
+    + " moveAnswerOwed = () => ({ ok: true }); tryMoveOwed(); 0");
+  row.owedAfter = D.peek("moveOwed.length");
+  row.resentKeeps = owed.length === 1 && !!kept("owed-" + owed[0].sha);
+  row.ok = wrote === true && took === true && settled === true && owed.length === 1 && row.ask && row.team && row.desk && inHistory === 0 && !row.teamLeftKeeps
+    && row.owedAfter === 0 && !row.resentKeeps;
+  return { ok: row.ok, detail: brief(row) };
+}
+/* mr6: the team ended on its relay renews the sign-in once, at an instant spread inside the minute and at most hourly; a renewal that
+   fails leaves the daily path as it was, shows the member nothing new, and the next renewal still takes the move. */
+async function endedRun(src) {
+  REG.policy = null;
+  const D = loadDesk("mr6-" + hex(3), src), T = teamOn(D), B = teamAhead();
+  D.peek("globalThis.__renews = 0; globalThis.__joins = 0; sendJoin = () => { globalThis.__joins++; };"
+    + " signinRenewNow = () => { globalThis.__renews++; return Promise.reject(new Error('unreached')); }; 0");
+  const ended = "relayLapseTold({ step: 'ended', until: 1, readOnly: null, swept: null })";
+  const daily = () => D.peek("JSON.stringify([signinTimer, signinResumeAt, signinSeatRenewAt, signinEndAsked, signinPressAt, signinSaid])");
+  const viewBefore = D.peek("JSON.stringify(signinView())"), dailyBefore = daily();
+  const timers = [], realSet = globalThis.setTimeout;
+  globalThis.setTimeout = (fn, ms) => { timers.push({ fn, ms }); return { unref() {} }; };
+  const row = {};
+  try {
+    D.peek("relayLapseTold({ step: 'lapsed', until: 1, readOnly: null, swept: null }); 0");
+    row.lapsedArms = timers.length;
+    D.peek(ended);
+    const first = timers.slice(row.lapsedArms);
+    row.endedArms = first.length;
+    row.inMinute = first.every(t => Number.isFinite(t.ms) && t.ms >= 0 && t.ms < 60000);
+    D.peek(ended);
+    row.whileArmed = timers.length - row.lapsedArms - first.length;
+    first.forEach(t => t.fn());
+    await new Promise(r => realSet(r, 20));
+    row.renews = D.peek("globalThis.__renews");
+    let n = timers.length;
+    D.peek(ended);
+    row.insideHour = timers.length - n;
+    n = timers.length;
+    D.peek("signinEndedAt -= 60 * 60 * 1000 + 1; " + ended);
+    row.afterHour = timers.length - n;
+    /* Each desk of a team draws its own instant: sixty draws, every one inside the minute, spread over it. */
+    const delays = [];
+    for (let i = 0; i < 60; i++) { n = timers.length; D.peek("signinEndedAt = 0; signinEndedTimer = null; " + ended); if (timers.length > n) delays.push(timers[timers.length - 1].ms); }
+    row.spread = delays.length === 60 && delays.every(ms => ms >= 0 && ms < 60000) && Math.min(...delays) < 15000 && Math.max(...delays) >= 45000;
+    row.joins = D.peek("globalThis.__joins");
+  } finally {
+    globalThis.setTimeout = realSet;
+  }
+  D.peek("signinEndedTimer = null; 0");
+  row.daily = daily() === dailyBefore;
+  row.shown = D.peek("JSON.stringify(signinView())") === viewBefore;
+  /* The daily renewal that reaches the service runs signinMoveNow (plant:move-renew): the door it brings is still taken. */
+  seatWith(D, T.rt, B);
+  row.takenLater = D.peek("signinMoveNow()");
+  row.ok = row.lapsedArms === 0 && row.endedArms === 1 && row.inMinute && row.whileArmed === 0 && row.renews === 1 && row.insideHour === 0
+    && row.afterHour === 1 && row.spread && row.joins === 65 && row.daily && row.shown && row.takenLater === true;
+  return { ok: row.ok, detail: brief(row) };
+}
+/* mr7: orders chained past the bound before any settles: the move keeps the newest teams to let go, and a restart still holds it. */
+function capRun(src) {
+  REG.policy = null;
+  const name = "mr7-" + hex(3), D = loadDesk(name, src), teams = [teamOn(D)];
+  let took = 0;
+  for (let i = 0; i < 18; i++) {
+    const cur = teams[teams.length - 1], next = teamAhead();
+    seatWith(D, cur.rt, next);
+    if (D.peek("signinMoveNow()") === true) took++;
+    D.peek("teamJoin = null; teamChannel[" + JSON.stringify(next.id) + "] = { kind: 'relay', rt: " + JSON.stringify(next.rt) + ", url: " + JSON.stringify(URL_RELAY) + " }; 0");
+    teams.push(next);
+  }
+  const mv = moveNow(D), also = (mv && mv.also) || [];
+  const E = loadDesk(name, src, true), back = moveNow(E);
+  const row = { took, also: also.length, newest: also.indexOf(teams[16].id) >= 0, oldestDropped: also.indexOf(teams[0].id) < 0,
+    kept: !!back && back.move.team === teams[18].id && JSON.stringify(back.also) === JSON.stringify(also) };
+  row.ok = took === 18 && row.also === 16 && row.newest && row.oldestDropped && row.kept;
+  return { ok: row.ok, detail: brief(row) };
+}
+/* The new team as its lead's Studio writes it once this desk is admitted: team.ec naming this desk on its roster with its key wrapped
+   by the shell's own wrapTeamKey, signed by the new lead, as etiuda-team.json, and the lead's catalog sealed under that key, both in the new team's mirror. */
+function admitInto(D, t, box, deskKey) {
+  const key = crypto.randomBytes(32);
+  const wrap = D.peek("wrapTeamKey(Buffer.from(" + JSON.stringify(key.toString("hex")) + ", 'hex'), " + JSON.stringify(D.me.box) + ", "
+    + JSON.stringify(t.id) + ", 1, " + JSON.stringify(D.me.id) + ")");
+  const cat = { kind: "etiuda-catalog", format: 2, id: "cat-" + hex(4), rev: 1, cards: [], sig: { alg: "Ed25519", keyId: t.keyId } };
+  cat.sig.value = crypto.sign(null, Buffer.from(D.peek("signedBytesOf(" + JSON.stringify(cat) + ").toString('base64')"), "base64"), t.lead.privateKey).toString("hex");
+  const team = { format: 1, kind: "etiuda-team", id: t.id, catalogs: [cat.id], lead: { keyId: t.keyId, public: t.lead.pub, box }, sealed: true,
+    exportsSealed: false, epoch: 1, rev: 1, channel: { kind: "relay", rt: t.rt, url: URL_RELAY },
+    roster: [{ desk: { id: D.me.id, key: deskKey || D.me.key, box: D.me.box }, wrap }], sig: { alg: "Ed25519", keyId: t.keyId } };
+  team.sig.value = crypto.sign(null, Buffer.from(D.peek("signedBytesOf(" + JSON.stringify(team) + ").toString('base64')"), "base64"), t.lead.privateKey).toString("hex");
+  const sealed = D.peek("sealCatalog(Buffer.from(" + JSON.stringify(key.toString("hex")) + ", 'hex'), " + JSON.stringify(t.id) + ", 1, " + JSON.stringify(JSON.stringify(cat)) + ")");
+  fs.mkdirSync(D.mirror(t.rt), { recursive: true });
+  fs.writeFileSync(path.join(D.mirror(t.rt), "etiuda-team.json"), JSON.stringify(team, null, 1) + "\n");
+  fs.writeFileSync(path.join(D.mirror(t.rt), cat.id + ".ec"), JSON.stringify(sealed));
+  return { key, cat };
+}
+/* The relay channel layer, stood in where the shell asks it for a channel (relayLayer): the shell's own relayRun builds the options,
+   onTeam and onHere among them, and the leg calls them as the channel calls them when a team file lands and a hello is answered. */
+const channelStand = new Proxy({}, { get: (o, k) => (k === "program" ? { pinned: () => null } : k === "stop" ? () => Promise.resolve() : k === "then" ? undefined : () => undefined) });
+function channelOn(D) {
+  globalThis.__channelStand = channelStand;
+  D.peek("globalThis.__chOpts = null; relayLayer = { createChannel: o => { globalThis.__chOpts = o; return globalThis.__channelStand; } };"
+    + " relayRun = relayRun.real || relayRun; 0");
+  return () => globalThis.__chOpts;
+}
+/* mr8: a real admission into the new team, its team file and catalog sealed, and nothing of the join cleared by hand: the team file
+   landing in the new team's mirror is heeded, the join finishes, the key is kept, and the settle completes. */
+function sealedRun(src) {
+  REG.policy = null;
+  const D = loadDesk("mr8-" + hex(3), src), T = teamOn(D), B = teamAhead();
+  const { move } = seatWith(D, T.rt, B);
+  const opts = channelOn(D);
+  const took = D.peek("signinMoveNow()");
+  const o = opts(), forB = !!o && o.mirror === D.mirror(B.rt);
+  admitInto(D, B, move.box);
+  if (o) o.onTeam();
+  const row = { took, forB, keyB: D.peek("newestEpoch(" + JSON.stringify(B.id) + ")"), joinDone: D.peek("teamJoin === null"),
+    arrived: D.peek("teamMove ? moveArrived(teamMove) : null") };
+  if (o) o.onHere();
+  row.moveDone = D.peek("teamMove === null");
+  row.tPinned = pinned(D, T);
+  row.shownB = D.peek("catalogFolder()") === D.mirror(B.rt);
+  row.ok = took === true && forB && row.keyB === 1 && row.joinDone && row.arrived === true && row.moveDone && !row.tPinned && row.shownB;
+  return { ok: row.ok, detail: brief(row) };
+}
+/* mr9: a desk already admitted to the new team takes a move into it: no join is left waiting, the channel follows the new team as a
+   member's, and a copy the settle owes is written. */
+function memberRun(src) {
+  REG.policy = null;
+  const D = loadDesk("mr9-" + hex(3), src), B = teamOn(D), box = hex(32);
+  const opts = channelOn(D);
+  admitInto(D, B, box);
+  D.peek("teamStamp = ''; heedTeam(); 0");
+  const keyBefore = D.peek("newestEpoch(" + JSON.stringify(B.id) + ")");
+  const T = teamOn(D);
+  const { move } = seatWith(D, T.rt, B, null, box);
+  const dir = path.join(D.mirror(T.rt), "desks", D.me.id), text = JSON.stringify({ kind: "etiuda-catalog", format: 2, id: D.me.id + "-0000000c", rev: 1,
+    desk: { id: D.me.id, key: D.me.key, box: D.me.box } });
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, "notes-0000000c.ec"), text);
+  const took = D.peek("signinMoveNow()");
+  const o = opts();
+  if (o) { o.onTeam(); o.onHere(); }
+  const here = D.peek("JSON.stringify(relayHere())");
+  D.peek("tryMoveOwed(); 0");
+  const inB = path.join(D.mirror(B.rt), "desks", D.me.id);
+  const row = { keyBefore, took, moved: move.team === B.id, joinLeft: D.peek("teamJoin ? teamJoin.team : ''"), here: JSON.parse(here),
+    moveDone: D.peek("teamMove === null"), tPinned: pinned(D, T), wrote: fs.existsSync(inB) ? fs.readdirSync(inB).filter(n => /^notes-/.test(n)).join() : "", owed: D.peek("moveOwed.length") };
+  row.ok = keyBefore === 1 && took === true && row.moved && row.joinLeft === "" && !!row.here && row.here.team === B.id && row.here.joining === false
+    && row.moveDone && !row.tPinned && row.wrote === "notes-0000000c.ec" && row.owed === 0;
+  if (row.here) row.here = row.here.team === B.id ? "B" + (row.here.joining ? " joining" : "") : "other";
+  return { ok: row.ok, detail: brief(row) };
+}
+
+const CASES = {
+  mr1: [leaveRun, "a settle lets go only teams really gone: forgetLead keeping the team left keeps the move; policy naming the old lead after the take holds the move and lets the new team go; policy unread waits with both kept; policy naming the new lead keeps a superseded team of that lead and the settle completes"],
+  mr2: [secondRun, "a second order before the first settles, chained or corrected, shows the team shown before and lets go every team it superseded once the last new team's catalog has come"],
+  mr3: [staleRun, "a join not yet done elsewhere does not hold a move: it is taken, and the join's team goes with the team left at the settle; the move's own join turned away is said to the page"],
+  mr5: [answerRun, "an answer sealed to the old lead's box by the shell's own writeAnswer keeps its text apart from the history while its team stands, the settle owes it to the new team as it is, ask and team the old ones, and the text goes once the team is left and once resent"],
+  mr6: [endedRun, "the team ended on its relay renews the sign-in once, at an instant drawn inside the minute and at most hourly; a renewal that fails leaves the daily path as it was, shows nothing new, and the next renewal still takes the move"],
+  mr7: [capRun, "orders chained past the bound before any settles keep the newest sixteen teams to let go, and a restart still holds the move"],
+  mr8: [sealedRun, "a real admission into the new team, its team file and catalog sealed and the join left to the shell, finishes the join, keeps the key, opens the catalog and settles"],
+  mr9: [memberRun, "a desk already admitted to the new team takes a move into it without a join left waiting: the channel follows the new team as a member's, the settle completes, and the copy it owes is written"],
+  mr4: [restartRun, "a working copy the settle owes the new team and cannot write yet is still owed after a restart, its text read back from the history"],
+};
+const results = {};
+for (const [id, [fn, line]] of Object.entries(CASES)) {
+  let r;
+  try { r = await fn(null); } catch (e) { r = { ok: false, detail: "threw " + (e && e.stack ? e.stack.split("\n").slice(0, 3).join(" ") : e) }; }
+  results[id] = r.ok === true;
+  check(r.ok === true, id + " " + line + ": " + r.detail);
+}
+/* ---- the plants ---------------------------------------------------------------------------------------------------------------- */
+const PLANTED = [
+  ["mr1", "  if (leaves.some(x => !!teamPins[x] && !policyKeeps(x))) return false; /* plant:move-left-gone */", "", "a settle whose leave forgetLead kept still ends the move"],
+  ["mr1", "  if (p.lead && p.lead !== t.move.lead) return moveHeldBack(t); /* plant:move-policy-after */", "", "policy naming the old lead after the take neither holds the move nor lets the new team go"],
+  ["mr3", "  const joined = teamJoin && teamJoin.invite && teamJoin.invite.pinned === true ? [String(teamJoin.team)] : []; /* plant:move-join-superseded */",
+    "  const joined = [];", "the team of a join a move superseded is never let go"],
+  ["mr3", "    typeof moveTurned === \"function\" && moveTurned() ? { moveHeld: \"turned\" } : {}); /* plant:move-turned-view */", "    {});",
+    "a move whose own join was turned away says nothing to the page"],
+  ["mr2", "    .filter((x, i, a) => SEALED_TEAM_RE.test(x) && x !== m.team && x !== from && a.lastIndexOf(x) === i); /* plant:move-also */",
+    "    .filter(() => false);", "a superseded move's teams are never let go"],
+  ["mr5", "  if (toLead) answerKeepPut(\"team-\" + seal.team, inner); else answerKeepDrop(\"team-\" + seal.team); /* plant:answer-kept */", "", "an answer sealed to the old lead's box keeps no text, so a move cannot resend it"],
+  ["mr5", "  answerKeepDrop(\"team-\" + team); /* plant:answer-left */", "", "a team left keeps the text of the answer given there"],
+  ["mr5", "    if (o.kind === \"answer\" && !(r && r.held)) answerKeepDrop(\"owed-\" + o.sha); /* plant:answer-resent */", "", "an answer resent keeps its text"],
+  ["mr1", "    if (held) row.moveHeld = held; /* plant:move-held-row */", "", "the team's row never says policy holds the move"],
+  ["mr6", "  if (v && v.step === \"ended\") signinTeamEnded(); /* plant:ended-renews */", "", "the team ended on its relay renews nothing until the daily renewal"],
+  ["mr6", "  if (signinEndedAt && now >= signinEndedAt && now - signinEndedAt < SIGNIN_ENDED_GAP_MS) return false; /* plant:ended-gap */", "",
+    "the team ended renews at every telling, however often"],
+  ["mr6", "  wait = Math.floor(Math.random() * SIGNIN_ENDED_SPREAD_MS); /* plant:ended-spread */", "", "every desk of an ended team renews at the same instant"],
+  ["mr3", "  return \"take\"; /* plant:move-join-gives-way */", "  if (teamJoin) return \"wait\";\n  return \"take\";", "a join not yet done holds the move again"],
+  ["mr4", "  if (e && HISTORY_SHA_RE.test(String(e.sha))) moveOwed.push({ to: to, kind: kind, stem: stem, sha: e.sha }); /* plant:move-owed-kept */",
+    "  if (false) moveOwed.push(null);", "an owed copy is held in memory alone, so a restart forgets it"],
+  ["mr1", "  const policyKeeps = x => !!p.lead && !!teamPins[x] && teamPins[x].public === p.lead; /* plant:move-policy-keeps */",
+    "  const policyKeeps = () => false;", "a team machine policy keeps for the new lead holds the settle for ever"],
+  ["mr7", "  also = also.slice(-MOVE_ALSO_MAX); /* plant:move-also-cap */", "", "a move chained past the bound is dropped whole at a restart"],
+  ["mr8", "  const root = here ? relayMirrorOf(here.rt) : catalogFolder(); /* plant:heed-relay-mirror */", "  const root = catalogFolder();",
+    "the team file heeded while a move shows the team left is the team left's, so the admission is never read"],
+  ["mr9", "    && roster.desks.indexOf(me.id) >= 0; /* plant:move-member */", "    && false;", "a desk the new team already admitted is left joining it for ever"],
+  ["mr4", "    if (r && r.held) { heldBranch.delete(o.stem); left.push(o); } /* plant:move-owed-held */", "", "a write the folder holds back is no longer owed"],
+  ["mr2", "  const shown = t && (t.shows || t.from); /* plant:move-shows */", "  const shown = t && t.from;", "a chained order shows the empty mirror of the team it leaves"],
+];
+for (const [id, from, to, what] of PLANTED) {
+  const line = "p " + id + " " + what + " turns " + id + " red";
+  if (PLANTS_OFF) { console.log("  skip " + line); continue; }
+  if (SRC.split(from).length !== 2) { check(false, line + ": plant anchor not in the shell once"); continue; }
+  /* A plant whose text no longer parses proves nothing: it is a failure, never a red. */
+  const planted = SRC.replace(from, () => to);
+  let parses = true;
+  try { new Function("require", "__dirname", "__filename", "module", "exports", "console", shellMain(planted + "\nreturn 0;")); } catch (e) { parses = !(e instanceof SyntaxError); }
+  if (!parses) { check(false, line + ": the planted shell does not parse"); continue; }
+  let r;
+  try { r = await CASES[id][0](planted); } catch (e) { r = { ok: false }; }
+  check(results[id] === true && r.ok !== true, line);
+}
+check(regStand.held(), "no reg call reached the machine: " + regStand.said());
+try { fs.rmSync(LAB, { recursive: true, force: true }); } catch { /* a handle still open; the temp folder keeps it */ }
+const expectedAll = EXPECTED + 1;
+if (asserted !== expectedAll) { failed++; console.log("  FAIL ran " + asserted + " checks, expected " + expectedAll); }
+console.log((failed ? "FAIL" : "ok") + " desk-move-real: " + (asserted - failed) + "/" + asserted + " checks");
+process.exit(Math.min(failed, 63));
