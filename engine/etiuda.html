@@ -9846,12 +9846,19 @@ What is typed here stays in this browser.`;
     "This account is invited to join a team.": "To konto otrzymało zaproszenie do zespołu.",
     "Open until {DATE}.": "Zaproszenie ważne do {DATE}.",
     "Request accepted": "Prośba przyjęta",
+    "Request to join": "Prośba o dołączenie",
+    "{LEAD} has accepted this account's request.": "Prośba tego konta została przyjęta. Prowadzi: {LEAD}.",
+    "The team leader has accepted this account's request.": "Prośba tego konta została przyjęta przez lidera zespołu.",
+    "The request to join now waits for the licence owner: {OWNER}.": "Prośba o dołączenie czeka teraz na odpowiedź właściciela licencji: {OWNER}.",
+    "The request to join now waits for the licence owner.": "Prośba o dołączenie czeka teraz na odpowiedź właściciela licencji.",
+    "The time to join ended on {DATE}.": "Czas na dołączenie minął dnia {DATE}.",
     "{LEAD} has accepted the request to join {TEAM}.": "Prośba o dołączenie została przyjęta. Zespół: {TEAM}, prowadzi: {LEAD}.",
     "The team leader has accepted the request to join {TEAM}.": "Prośba o dołączenie została przyjęta przez lidera zespołu. Zespół: {TEAM}.",
     "Join by {DATE}.": "Dołączyć można do {DATE}.",
     "The time to join {TEAM} ended on {DATE}.": "Czas na dołączenie minął dnia {DATE}. Zespół: {TEAM}.",
     "The time to join has ended. Ask the team leader for an invitation.": "Czas na dołączenie minął. Należy poprosić lidera zespołu o zaproszenie.",
-    "The time to join has ended. The request waits for the team leader again.": "Czas na dołączenie minął. Prośba ponownie czeka na odpowiedź lidera zespołu.",
+    "This request is no longer accepted and waits for an answer again.": "Ta prośba nie jest już przyjęta i ponownie czeka na odpowiedź.",
+    "This request could not be completed. Ask the team leader for an invitation.": "Tej prośby nie udało się dokończyć. Należy poprosić lidera zespołu o zaproszenie.",
     "This invitation could not be accepted. Ask the team leader for a new one.": "Nie udało się przyjąć zaproszenia. Należy poprosić lidera zespołu o nowe.",
     "Sign in again, then select Join.": "Należy zalogować się ponownie, a potem wybrać Dołącz.",
     "No seat is free on this licence. Select Join again when one is free.": "W tej licencji nie ma wolnego miejsca. Należy ponownie wybrać Dołącz, gdy miejsce się zwolni.",
@@ -19266,8 +19273,10 @@ What is typed here stays in this browser.`;
     const line = oldName ? t("A desk is on one team at a time, so this desk leaves {OLD} first.").split("{OLD}").join(oldName) : old ? t("A desk belongs to one team at a time. This desk leaves {NAME}'s team first, then joins {LEAD}'s team.").split("{NAME}").join(old).split("{LEAD}").join(o.lead || t("the team leader")) : t("A desk belongs to one team at a time. This desk leaves its current team first, then joins {LEAD}'s team.").split("{LEAD}").join(o.lead || t("the team leader"));
     return { title, line };
   }
-  function offeredWho(lead, team) {
-    return (lead ? t("{LEAD} has accepted the request to join {TEAM}.").split("{LEAD}").join(lead) : t("The team leader has accepted the request to join {TEAM}.")).split("{TEAM}").join(team || t("Team"));
+  function offeredWho(lead, team, passed) {
+    if (passed) return lead ? t("The request to join now waits for the licence owner: {OWNER}.").split("{OWNER}").join(lead) : t("The request to join now waits for the licence owner.");
+    if (!team) return lead ? t("{LEAD} has accepted this account's request.").split("{LEAD}").join(lead) : t("The team leader has accepted this account's request.");
+    return (lead ? t("{LEAD} has accepted the request to join {TEAM}.").split("{LEAD}").join(lead) : t("The team leader has accepted the request to join {TEAM}.")).split("{TEAM}").join(team);
   }
   function joinConfirmParts(o) {
     const lead = String(o.lead || "").trim(), team = confirmTeamName(o), email = o.email === true;
@@ -19285,10 +19294,10 @@ What is typed here stays in this browser.`;
       title,
       line,
       initial: lead ? Array.from(lead)[0].toUpperCase() : "",
-      who: o.offered ? offeredWho(lead, team) : lead ? t("{LEAD} invites this account.").split("{LEAD}").join(lead) : t("This account is invited."),
+      who: o.offered ? offeredWho(lead, team, o.passed === true) : lead ? t("{LEAD} invites this account.").split("{LEAD}").join(lead) : t("This account is invited."),
       /* plant:confirm-offered */
       later: !lead && !team && !o.offered ? t("The team and its team leader are shown once the team leader confirms this account's address.") : "",
-      sub: email && o.until ? t(o.offered ? "Join by {DATE}." : "Open until {DATE}.").split("{DATE}").join(o.until) : "",
+      sub: email && o.until && !o.passed ? t(o.offered ? "Join by {DATE}." : "Open until {DATE}.").split("{DATE}").join(o.until) : "",
       head: lead ? t("What {LEAD} will see").split("{LEAD}").join(lead) : t("What the team leader will see"),
       see: joinSeeLines(),
       full: joinFullStatement(lead),
@@ -19605,6 +19614,7 @@ What is typed here stays in this browser.`;
       team: SEALED_ID_RE.test(String(x.team || "")) ? String(x.team) : "",
       until: String(x.until || ""),
       offered: x.offered === true,
+      passed: x.offered === true && x.passed === true,
       origin: x.origin || null,
       fromSel: String(x.fromSel || ""),
       onJoin: x.onJoin,
@@ -30974,7 +30984,7 @@ What is typed here stays in this browser.`;
   function signinInvitedRead(v) {
     if (!Array.isArray(v)) return [];
     const name = (s) => typeof s === "string" && s.length <= 120 ? s : "";
-    return v.filter((x) => x && Number.isInteger(x.n) && x.n >= 0 && x.n < 8).slice(0, 8).map((x) => ({ n: x.n, lead: name(x.lead), team: name(x.team), id: /^t-[0-9a-f]{16}$/.test(String(x.id)) ? String(x.id) : "", until: signinTimeRead(x.until), confirm: x.confirm === true, offered: x.offered === true, ended: x.offered === true && x.ended === true }));
+    return v.filter((x) => x && Number.isInteger(x.n) && x.n >= 0 && x.n < 8).slice(0, 8).map((x) => ({ n: x.n, lead: name(x.lead), team: name(x.team), id: /^t-[0-9a-f]{16}$/.test(String(x.id)) ? String(x.id) : "", until: signinTimeRead(x.until), confirm: x.confirm === true, offered: x.offered === true, passed: x.offered === true && x.passed === true, ended: x.offered === true && x.ended === true }));
   }
   function signinTimeRead(v) {
     return Number.isSafeInteger(v) && v > 0 && v <= 864e13 ? v : 0;
@@ -31893,12 +31903,15 @@ What is typed here stays in this browser.`;
   }
   function signinOfferedLine(x) {
     const day = x.until ? doorDay(x.until, Date.now()) : "";
-    if (x.ended) return named(named(t("The time to join {TEAM} ended on {DATE}."), "{TEAM}", x.team || t("Team")), "{DATE}", day);
-    const line = named(x.lead ? named(t("{LEAD} has accepted the request to join {TEAM}."), "{LEAD}", x.lead) : t("The team leader has accepted the request to join {TEAM}."), "{TEAM}", x.team || t("Team"));
+    if (x.ended) return named(x.team ? named(t("The time to join {TEAM} ended on {DATE}."), "{TEAM}", x.team) : t("The time to join ended on {DATE}."), "{DATE}", day);
+    if (x.passed) return x.lead ? named(t("The request to join now waits for the licence owner: {OWNER}."), "{OWNER}", x.lead) : t("The request to join now waits for the licence owner.");
+    const line = x.team ? named(x.lead ? named(t("{LEAD} has accepted the request to join {TEAM}."), "{LEAD}", x.lead) : t("The team leader has accepted the request to join {TEAM}."), "{TEAM}", x.team) : x.lead ? named(t("{LEAD} has accepted this account's request."), "{LEAD}", x.lead) : t("The team leader has accepted this account's request.");
     return day ? line + " " + named(t("Join by {DATE}."), "{DATE}", day) : line;
   }
   function signinInviteHeading(rows) {
-    return (rows || []).length && rows.every((x) => x.offered) ? t("Request accepted") : t("Invitation");
+    const r = rows || [];
+    if (r.length && r.every((x) => x.offered && !x.passed && !x.ended)) return t("Request accepted");
+    return r.length && r.every((x) => x.offered) ? t("Request to join") : t("Invitation");
   }
   function signinInvitedLine(x) {
     if (x.offered) return signinOfferedLine(x);
@@ -31912,7 +31925,9 @@ What is typed here stays in this browser.`;
     if (k === "signin") return '<p class="sgn-cap sgn-join-no" role="status">' + esc(t("Sign in again, then select Join.")) + "</p>";
     if (k === "full") return '<p class="sgn-cap sgn-join-no" role="status">' + esc(t("No seat is free on this licence. Select Join again when one is free.")) + "</p>";
     if (k === "offer-ended") return '<p class="sgn-cap sgn-join-no" role="status">' + esc(t("The time to join has ended. Ask the team leader for an invitation.")) + "</p>";
-    if (k === "offer-waiting") return '<p class="sgn-cap sgn-join-no" role="status">' + esc(t("The time to join has ended. The request waits for the team leader again.")) + "</p>";
+    if (k === "offer-waiting") return '<p class="sgn-cap sgn-join-no" role="status">' + esc(t("This request is no longer accepted and waits for an answer again.")) + "</p>";
+    if (k === "offer-refused") return '<p class="sgn-cap sgn-join-no" role="status">' + esc(t("This request could not be completed. Ask the team leader for an invitation.")) + "</p>";
+    if (k === "unreached") return '<p class="sgn-cap sgn-join-no" role="status">' + esc(t("The sign-in service could not be reached.")) + "</p>";
     return '<p class="sgn-cap sgn-join-no" role="status">' + esc(t("This invitation could not be accepted. Ask the team leader for a new one.")) + "</p>";
   }
   function signinJoinWaitWords(v) {
@@ -32173,6 +32188,7 @@ What is typed here stays in this browser.`;
         until: x.until ? doorDay(x.until, Date.now()) : "",
         origin: inBub ? null : btn,
         offered: x.offered === true,
+        passed: x.passed === true,
         fromSel: onDoor ? '#firstSignin [data-signin-act="join"][data-signin-invite="' + n + '"]' : "",
         /* plant:confirm-offered-pass */
         onJoin: (k) => signinJoinYes(k).then((r) => {

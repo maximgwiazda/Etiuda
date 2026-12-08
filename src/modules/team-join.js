@@ -550,10 +550,12 @@ function leaveFirstWords(o,team){
     : t("A desk belongs to one team at a time. This desk leaves its current team first, then joins {LEAD}'s team.").split("{LEAD}").join(o.lead||t("the team leader"));
   return {title:title, line:line};
 }
-/* A lead's Accept that waits for this account's press: who accepted and which team, the row's own sentence. */
-function offeredWho(lead, team){
-  return (lead ? t("{LEAD} has accepted the request to join {TEAM}.").split("{LEAD}").join(lead) : t("The team leader has accepted the request to join {TEAM}."))
-    .split("{TEAM}").join(team||t("Team"));
+/* A lead's Accept that waits for this account's press, the row's own sentence: who accepted and which team; one passed to the licence's
+   owner names the owner; one on no team names none, nothing standing in for it. */
+function offeredWho(lead, team, passed){
+  if(passed) return lead ? t("The request to join now waits for the licence owner: {OWNER}.").split("{OWNER}").join(lead) : t("The request to join now waits for the licence owner."); /* plant:confirm-passed */
+  if(!team) return lead ? t("{LEAD} has accepted this account's request.").split("{LEAD}").join(lead) : t("The team leader has accepted this account's request.");
+  return (lead ? t("{LEAD} has accepted the request to join {TEAM}.").split("{LEAD}").join(lead) : t("The team leader has accepted the request to join {TEAM}.")).split("{TEAM}").join(team);
 }
 /* The confirm's parts for a link (`relay`, the host) or an invitation to the account's address (`email`, `until` as the row says it). */
 function joinConfirmParts(o){
@@ -563,9 +565,9 @@ function joinConfirmParts(o){
   let line="", acts=[["back",t("Cancel")],["invite",t("Confirm"),false,"primary"]];
   if(o.onTeam){ const lf=leaveFirstWords(o,team); title=lf.title; line=lf.line; acts=[["back",t("Cancel")],["invite-leave",t("Confirm"),false,"primary"]]; } /* plant:one-team-confirm */
   return {confirm:true, title:title, line:line, initial:lead ? Array.from(lead)[0].toUpperCase() : "",
-    who:o.offered ? offeredWho(lead, team) : lead ? t("{LEAD} invites this account.").split("{LEAD}").join(lead) : t("This account is invited."), /* plant:confirm-offered */
+    who:o.offered ? offeredWho(lead, team, o.passed===true) : lead ? t("{LEAD} invites this account.").split("{LEAD}").join(lead) : t("This account is invited."), /* plant:confirm-offered */
     later:!lead && !team && !o.offered ? t("The team and its team leader are shown once the team leader confirms this account's address.") : "",
-    sub:email && o.until ? t(o.offered ? "Join by {DATE}." : "Open until {DATE}.").split("{DATE}").join(o.until) : "",
+    sub:email && o.until && !o.passed /* plant:confirm-passed-sub */ ? t(o.offered ? "Join by {DATE}." : "Open until {DATE}.").split("{DATE}").join(o.until) : "",
     head:lead ? t("What {LEAD} will see").split("{LEAD}").join(lead) : t("What the team leader will see"),
     see:joinSeeLines(), full:joinFullStatement(lead), acts:acts};
 }
@@ -872,7 +874,7 @@ function inviteConfirmFrom(){
 function openInviteConfirm(x){
   if(!x || !Number.isInteger(x.n) || typeof x.onJoin!=="function") return false;
   joinOffer={email:true, n:x.n, lead:String(x.lead||""), name:String(x.name||""), team:SEALED_ID_RE.test(String(x.team||"")) ? String(x.team) : "",
-    until:String(x.until||""), offered:x.offered===true, origin:x.origin||null, fromSel:String(x.fromSel||""), onJoin:x.onJoin, onCancel:x.onCancel};
+    until:String(x.until||""), offered:x.offered===true, passed:x.offered===true && x.passed===true, origin:x.origin||null, fromSel:String(x.fromSel||""), onJoin:x.onJoin, onCancel:x.onCancel};
   joinRead=""; joinWhy=""; joinLinkSaid=null; joinShut="";
   joinMode="confirm"; /* plant:email-confirm-first */
   paintJoin();

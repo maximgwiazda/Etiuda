@@ -10645,16 +10645,17 @@ function signinInvitedOf(v) {
     if (e.team !== null && e.team !== undefined && !/^t-[0-9a-f]{16}$/.test(String(e.team))) continue;
     out.push(Object.assign({ licence: String(e.licence), lead: Object.assign({ person: String(lead.person), name: plain(lead.name) },
       /^[0-9a-f]{64}$/.test(String(lead.key)) ? { key: String(lead.key) } : {}), team: e.team ? String(e.team) : null,
-      label: plain(e.label) || null, until: e.until }, e.confirm === true ? { confirm: true } : {}, e.offered === true && e.confirm !== true ? { offered: true } : {})); /* plant:invited-offered */
+      label: plain(e.label) || null, until: e.until }, e.confirm === true ? { confirm: true } : {}, e.offered === true && e.confirm !== true ? Object.assign({ offered: true }, e.passed === true ? { passed: true } : {}) : {})); /* plant:invited-offered */
     if (out.length >= SIGNIN_INVITED_MAX) break;
   }
   return out;
 }
 const signinInvitedWords = list => Array.isArray(list) && list.length ? { invited: list } : {};
 /* A LEAD'S ACCEPT THAT WAITS FOR THIS PERSON'S PRESS (the service's `offered`), in the page's view by place: marked offered, and ended once
-   the desk's clock `now` reaches its end, so the page draws no Join on one the service would no longer take. */
+   the desk's clock `now` reaches its end, so the page draws no Join on one the service would no longer take; `passed` where the service
+   passed it to the licence's owner, whom the page then names. */
 function signinOfferedView(view, list, now) {
-  return view.map((v, i) => list[i] && list[i].offered ? Object.assign({}, v, { offered: true }, now >= list[i].until ? { ended: true } : {}) : v); /* plant:offered-view */
+  return view.map((v, i) => list[i] && list[i].offered ? Object.assign({}, v, { offered: true }, list[i].passed ? { passed: true } : {}, now >= list[i].until ? { ended: true } : {}) : v); /* plant:offered-view */
 }
 function signinInvitedView(list) {
   return list.map((x, n) => Object.assign({ n: n, lead: x.lead.name, team: x.label || x.team || "", id: x.team || "", until: x.until }, x.confirm ? { confirm: true } : {})); /* plant:invited-view */
@@ -10718,11 +10719,12 @@ function signinOfferSettle(held, n, said, now) {
   const out = signinJoinSettle(held, n, "refused", now), lead = inv.lead.name, asked = Array.isArray(out.asked) ? out.asked : [];
   return lead && asked.indexOf(lead) < 0 ? Object.assign(out, { asked: asked.concat([lead]).slice(0, SIGNIN_ASKED_MAX) }) : out; /* plant:offer-asked */
 }
-/* What the page is told of an offered row's Join that took no seat: "offer-waiting" where it became a request again, "offer-ended" where it
-   was refused; null otherwise, the invitation's own words then standing. */
+/* What the page is told of an offered row's Join that took no seat: "offer-waiting" where it became a request again, "offer-refused" where
+   it was refused, "unreached" where nothing came back; null otherwise, the invitation's own words then standing. */
 function signinOfferSaid(inv, said) {
   if (!inv || !inv.offered) return null;
-  return said === "waiting" ? { refused: "offer-waiting" } : said === "refused" ? { refused: "offer-ended" } : null; /* plant:offer-said */
+  if (said === "unreached") return { refused: "unreached" }; /* plant:offer-unreached */
+  return said === "waiting" ? { refused: "offer-waiting" } : said === "refused" ? { refused: "offer-refused" } : null; /* plant:offer-said */
 }
 /* THE CONFIRMED REQUEST'S DOOR beside a seated answer (`confirmed`, the licence service's confirmedOf): {licence, team, key} on the licence
    the certificate names, kept whole or not at all; null otherwise. */
