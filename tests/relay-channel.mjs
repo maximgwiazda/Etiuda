@@ -5598,13 +5598,13 @@ if (deskOn()) try {
 
         /* (e) the team ended on its relay, this desk not moved: the team has no leader to be notified, so the line's first sentence alone, on
            the row and once as a notice. */
-        const ENDED_EN = "The team is paused.", ENDED_PL = "Zespół jest wstrzymany.";
+        const ENDED_EN = "This team has ended. Its members were moved to another team leader.", ENDED_PL = "Ten zespół został zakończony. Jego członków przeniesiono do innego lidera zespołu.";
         const madeE = lapseMade;
         await hand(await viewWith(paid, { moveHeld: undefined, lapse: { step: "ended", until: null, readOnly: null, swept: null, seen: false } }));
         const endedNotice = notice(), endedEn = settings("en"), endedPl = settings("pl");
         const alone = (h, first, line) => h.indexOf(first) >= 0 && h.indexOf(line) < 0;
         check(lapseMade - madeE === 1 && endedNotice === ENDED_EN && alone(endedEn, ENDED_EN, LINE_EN) && alone(endedPl, ENDED_PL, LINE_PL),
-          "978m a team ended on its relay and this desk not moved says only that the team is paused, on its row in English and Polish and once as a notice: notices "
+          "978m a team ended on its relay and this desk not moved says only that the team has ended and its members were moved, on its row in English and Polish and once as a notice: notices "
           + (lapseMade - madeE) + ", text " + JSON.stringify(endedNotice) + ", settings en " + alone(endedEn, ENDED_EN, LINE_EN) + ", pl " + alone(endedPl, ENDED_PL, LINE_PL));
         await dismiss();
       } catch (e) {
