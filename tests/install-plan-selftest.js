@@ -2095,7 +2095,7 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
    uninstaller, or the LEAVE of the last page those macros insert), nothing a section runs creates one, and the "already installed"
    question is asked at most once per run (a variable of its own, not a register, tested at its first use and set before the MessageBox). Restarting on the Finish page (customFinishPage,
    customUninstallPage) is read and reported. Comment lines are skipped; ${TURN_PFX} is read as "" and "un.", as TurnEmit inserts it. */
-function turnHazard(src) {
+function turnParse(src) {
   const lines = String(src).split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !/^[#;]/.test(l));
   const macros = {}, funcs = {}, sections = [];
   for (let i = 0; i < lines.length; i++) {
@@ -2129,8 +2129,6 @@ function turnHazard(src) {
     }
     return out;
   };
-  const kills = (name) => !!funcs[name] && reach(funcs[name]).some((l) => /nsDialogs::KillTimer\b/.test(l));
-  const creates = (body) => reach(body).some((l) => /nsDialogs::CreateTimer\b|user32::SetTimer\b/i.test(l));
   /* The pages a hook macro inserts, in order, each with its callbacks, and the defines left after the last one (they go to the next page). */
   const pagesOf = (macro) => {
     const pages = [];
@@ -2144,6 +2142,12 @@ function turnHazard(src) {
     }
     return { pages, trailing: pend };
   };
+  return { lines, macros, funcs, sections, reach, pagesOf };
+}
+function turnHazard(src) {
+  const { lines, macros, funcs, sections, reach, pagesOf } = turnParse(src);
+  const kills = (name) => !!funcs[name] && reach(funcs[name]).some((l) => /nsDialogs::KillTimer\b/.test(l));
+  const creates = (body) => reach(body).some((l) => /nsDialogs::CreateTimer\b|user32::SetTimer\b/i.test(l));
   const killersBefore = (macro) => {
     const p = pagesOf(macro), cands = [p.trailing.pre, p.trailing.show];
     if (p.pages.length) cands.push(p.pages[p.pages.length - 1].leave);
@@ -2245,6 +2249,105 @@ const T18_FILE = path.join(__dirname, "..", "shell", "installer.nsh"), T18_NAME 
   ok(!cut("uninstaller").ok && cut("uninstaller").faults.length === 1, "18a control: the uninstaller's kill taken out of it (" + b.uninstallerKill.join(",") + "), red in that row alone");
   ok(!cut("guard").ok && cut("guard").faults.length === 1, "18a control: the once-per-run guard taken out of it (" + (b.guardVar || "-") + "), red in that row alone");
   ok(!turnHazard(base + "\n!macro customInstall\nGetFunctionAddress $0 TurnTick\nnsDialogs::CreateTimer $0 33\n!macroend\n").ok, "18a control: a timer started from customInstall reads red");
+}
+
+/* ---- 18b. no turning tick once the pages are left ------------------------------------------------------------------
+   A tick re-enters the script from whatever pumps messages: an Exec, nsExec, ExecShell, a MessageBox, a plug-in that waits. Held by
+   reading, timing-free: on every way out of the installer's and the uninstaller's pages, the timer is killed, unconditionally, before
+   the first such call. Finish: the page's LEAVE, which MUI's finish page runs before its Run step (MUI_FUNCTION_FINISHPAGE in
+   Finish.nsh), so one kill serves Finish with Run ticked and without; the installer's page is the template's own otherwise, line for
+   line. Cancel: MUI_CUSTOMFUNCTION_ABORT and _UNABORT, which MUI's .onUserAbort calls last, after any abort warning box, so no such box
+   may be defined. The close-ask is asked inside the sections only (the templates are read for it), where 18a's kill already holds.
+   Each kill carries a plant, and lifting one reddens its own row alone. */
+const PUMP_LINE = (l) => /^(Exec|ExecWait|ExecShell|ExecShellWait|MessageBox)\b/.test(l) || /`MessageBox\b/.test(l) || /\$\{StdUtils\./.test(l)
+  || /^!insertmacro\s+UAC_/.test(l) || (/\b\w+::\w+/.test(l) && !/^\S*\b(System::\w+|nsDialogs::(KillTimer|CreateTimer))\b/.test(l.replace(/^\$\{\w+\}\s*/, "")));
+const BRANCH_LINE = (l) => /^\$\{(If|IfNot|Unless|Select|Switch|Do|DoWhile|DoUntil|While|For|ForEach)\}/.test(l) || /^(StrCmp|StrCmpS|IntCmp|IntCmpU|Goto|Return|Abort|IfErrors|IfFileExists)\b/.test(l);
+function turnExits(src, tpl) {
+  const P = turnParse(src), t = tpl || {};
+  const killsFirst = (name) => {
+    if (!name || !P.funcs[name]) return { ok: false, fn: name || "-", why: "no such function" };
+    const r = P.reach(P.funcs[name]);
+    const k = r.findIndex((l) => /nsDialogs::KillTimer\b/.test(l)), p = r.findIndex(PUMP_LINE), b = r.findIndex(BRANCH_LINE);
+    const ok = k > -1 && (p < 0 || k < p) && (b < 0 || k < b);
+    return { ok, fn: name, why: ok ? "" : k < 0 ? "no KillTimer" : p > -1 && p < k ? "pumps first: " + r[p] : "branches first: " + r[b] };
+  };
+  const defined = (name) => { for (const l of P.lines) { const m = new RegExp("^!define\\s+" + name + "\\s+(\\S+)").exec(l); if (m) return m[1]; } return ""; };
+  const fin = P.pagesOf("customFinishPage"), finPage = fin.pages[fin.pages.length - 1] || {};
+  const rows = {
+    finish: killsFirst(P.macros.customFinishPage ? finPage.leave : ""),
+    unfinish: killsFirst(P.pagesOf("customUninstallPage").trailing.leave),
+    abort: killsFirst(defined("MUI_CUSTOMFUNCTION_ABORT")),
+    unabort: killsFirst(defined("MUI_CUSTOMFUNCTION_UNABORT")),
+  };
+  /* The installer's Finish page as the template draws it when no customFinishPage is defined, against ours less its callback defines. */
+  const norm = (text) => String(text).split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !/^[#;]/.test(l));
+  const theirs = (/!ifmacrodef customFinishPage\s*\n\s*!insertmacro customFinishPage\s*\n\s*!else\s*\n([\s\S]*?\n\s*!insertmacro MUI_PAGE_FINISH)\b/.exec(String(t.assisted || "")) || [])[1];
+  const ours = (P.macros.customFinishPage || []).filter((l) => !/^!define\s+MUI_PAGE_CUSTOMFUNCTION_/.test(l));
+  rows.same = { ok: !!theirs && ours.length > 0 && JSON.stringify(norm(theirs)) === JSON.stringify(ours), why: theirs ? "" : "the template's finish page not found" };
+  /* A box MUI would show before the abort kill, defined here or in the templates. */
+  const boxDefs = [["shell/installer.nsh", src]].concat(Object.entries(t.files || {})).filter(([, x]) => /^\s*!define\s+MUI_(UN)?(ABORTWARNING|FINISHPAGE_CANCEL_ENABLED)\b/m.test(String(x))).map(([n]) => n);
+  rows.nobox = { ok: boxDefs.length === 0 && !!t.files && Object.keys(t.files).length > 0, why: boxDefs.length ? "defined in " + boxDefs.join(", ") : t.files ? "" : "no templates read" };
+  /* The close-ask, CHECK_APP_RUNNING, inserted only by installSection.nsh, which installer.nsi includes inside its install Section, and
+     by un.checkAppRunning, called from the uninstall Section or, outside it, only under ${Silent} or ONE_CLICK (no pages, no timer). */
+  const f = t.files || {}, inserts = [], unCalls = [];
+  for (const [name, text] of Object.entries(f)) {
+    const ls = String(text).split(/\r?\n/).map((l) => l.trim());
+    let fn = "", sec = false, oneClick = 0, prev = "";
+    ls.forEach((l) => {
+      if (/^Function\s+(\S+)/.test(l)) fn = /^Function\s+(\S+)/.exec(l)[1]; else if (/^FunctionEnd\b/.test(l)) fn = "";
+      if (/^Section\b/.test(l)) sec = true; else if (/^SectionEnd\b/.test(l)) sec = false;
+      if (/^!ifdef\s+ONE_CLICK\b/.test(l)) oneClick++; else if (oneClick && /^!endif\b/.test(l)) oneClick--;
+      if (/^!insertmacro\s+CHECK_APP_RUNNING\b/.test(l)) inserts.push(name + (fn ? ":" + fn : ""));
+      if (/^call\s+un\.checkAppRunning\b/i.test(l)) unCalls.push({ name, ok: sec || oneClick > 0 || /^\$\{If\}\s+\$\{Silent\}$/.test(prev) });
+      if (l && !/^[#;]/.test(l)) prev = l;
+    });
+  }
+  const nsi = String(f["installer.nsi"] || ""), sAt = nsi.search(/^\s*Section\s+"install"/m), incAt = nsi.search(/^\s*!include\s+"installSection\.nsh"/m);
+  const sEnd = sAt > -1 ? nsi.indexOf("SectionEnd", sAt) : -1;
+  const h = turnHazard(src);
+  const askOk = inserts.length > 0 && inserts.every((n) => n === "installSection.nsh" || n === "uninstaller.nsh:un.checkAppRunning")
+    && sAt > -1 && incAt > sAt && incAt < sEnd && unCalls.length > 0 && unCalls.every((c) => c.ok) && h.installerKill.length > 0 && h.uninstallerKill.length > 0
+    && !/!insertmacro\s+customCheckAppRunning\b/.test(src);
+  rows.closeask = { ok: askOk, why: askOk ? "" : JSON.stringify({ inserts, unCalls, inSection: incAt > sAt && incAt < sEnd, installerKill: h.installerKill, uninstallerKill: h.uninstallerKill }) };
+  const red = Object.keys(rows).filter((k) => !rows[k].ok);
+  return { rows, red, ok: red.length === 0 };
+}
+function turnTemplates() {
+  const out = { assisted: "", files: {} };
+  try {
+    const dir = path.join(path.dirname(require.resolve("app-builder-lib/package.json", { paths: [path.join(__dirname, "..")] })), "templates", "nsis");
+    const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else if (/\.(nsh|nsi)$/i.test(e.name)) out.files[e.name] = fs.readFileSync(p, "utf8"); } };
+    walk(dir);
+    out.assisted = out.files["assistedInstaller.nsh"] || "";
+  } catch (e) { out.files = {}; }
+  return out;
+}
+{
+  const T = fs.readFileSync(T18_FILE, "utf8"), TPL = turnTemplates();
+  const r = turnExits(T, TPL);
+  const say = (k) => r.rows[k].ok ? "ok" : (r.rows[k].fn ? r.rows[k].fn + ": " : "") + r.rows[k].why;
+  ok(r.rows.finish.ok, "18b Finish, Run ticked or not: the page's LEAVE kills the timer before anything that pumps (" + say("finish") + ")");
+  ok(r.rows.same.ok, "18b the installer's Finish page is the template's own, StartApp and the Run box line for line, with only that LEAVE added (" + say("same") + ")");
+  ok(r.rows.abort.ok, "18b Cancel in the installer: MUI_CUSTOMFUNCTION_ABORT kills the timer before anything that pumps (" + say("abort") + ")");
+  ok(r.rows.unabort.ok, "18b Cancel in the uninstaller: MUI_CUSTOMFUNCTION_UNABORT kills the timer before anything that pumps (" + say("unabort") + ")");
+  ok(r.rows.unfinish.ok, "18b the uninstaller's Finish page: its LEAVE kills the timer, which its SHOW restarted (" + say("unfinish") + ")");
+  ok(r.rows.nobox.ok, "18b no abort warning box is defined, which MUI would show before the Cancel kill (" + say("nobox") + ")");
+  ok(r.rows.closeask.ok, "18b the close-ask runs inside the install and uninstall sections only, after 18a's kill (" + say("closeask") + ")");
+  /* Each kill lifted from the script under test, by its plant mark: that row alone reads red. */
+  const lift = (mark) => { const ls = T.split("\n"), i = ls.findIndex((l) => l.indexOf("plant:" + mark) > -1); return i < 0 || ls.filter((l) => l.indexOf("plant:" + mark) > -1).length !== 1 ? null : ls.filter((_, j) => j !== i).join("\n"); };
+  for (const [mark, row] of [["turn-finish-still", "finish"], ["turn-abort-still", "abort"], ["turn-unabort-still", "unabort"], ["turn-unfinish-still", "unfinish"]]) {
+    const cut = lift(mark), c = cut === null ? null : turnExits(cut, TPL);
+    ok(!!c && c.red.join() === row, "18b control: plant:" + mark + " lifted reads red in the " + row + " row alone: " + (c ? JSON.stringify(c.red) : "mark not found once"));
+  }
+  const boxed = T.replace('StrCpy $TurnReady "0"', 'MessageBox MB_OK "x"');
+  ok(boxed !== T && turnExits(boxed, TPL).red.join() === "finish,unfinish,abort,unabort", "18b control: a MessageBox before TurnStill's kill reads red in every row that kill serves: "
+    + JSON.stringify(turnExits(boxed, TPL).red));
+  ok(turnExits(T + "\n!define MUI_ABORTWARNING\n", TPL).red.join() === "nobox", "18b control: MUI_ABORTWARNING defined reads red in the box row alone");
+  const drift = Object.assign({}, TPL, { assisted: TPL.assisted.replace('StrCpy $1 "--updated"', 'StrCpy $1 "--updated --x"') });
+  ok(drift.assisted !== TPL.assisted && turnExits(T, drift).red.join() === "same", "18b control: the template's StartApp changed reads red in the copy row alone");
+  const unSilent = String(TPL.files["uninstaller.nsh"] || "").replace(/\$\{If\} \$\{Silent\}(\r?\n\s*call un\.checkAppRunning)/, "${If} 1 = 1$1");
+  const loose = Object.assign({}, TPL, { files: Object.assign({}, TPL.files, { "uninstaller.nsh": unSilent }) });
+  ok(unSilent !== String(TPL.files["uninstaller.nsh"] || "") && turnExits(T, loose).red.join() === "closeask", "18b control: un.checkAppRunning called outside the section without ${Silent} reads red in the close-ask row alone");
 }
 
 console.log("\n#counts checks=" + checks + " failed=" + fails + " notRun=" + notRun.length);

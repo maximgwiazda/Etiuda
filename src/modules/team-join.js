@@ -226,7 +226,7 @@ const LAPSE_LINE="The team is paused. The team leader has been notified.";
 /* The team's row in Settings says it, for as long as the lapse lasts. A team ended on its relay has no team leader to be notified,
    so it says the first sentence alone. */
 function lapseNote(lapse){
-  if(lapse && lapse.step==="ended") return t("The team is paused."); /* plant:lapse-ended-words */
+  if(lapse && lapse.step==="ended") return t("This team has ended. Its members were moved to another team leader."); /* plant:lapse-ended-words */
   return t(LAPSE_LINE);
 }
 /* Why a move of this team's members left this desk on it: machine policy holds it here, or the new team leader did not let it in. */
@@ -490,6 +490,13 @@ function confirmTeamName(o){
   const known=teamLeads().filter(l=>l.team===o.team)[0];
   return known ? teamNameOf(known) : "";
 }
+/* A lead's Accept that waits for this account's press, the row's own sentence: who accepted and which team; one passed to the licence's
+   owner says Join sends the request to the owner; one on no team names none, nothing standing in for it. */
+function offeredWho(lead, team, passed){
+  if(passed) return lead ? t("The request to join now goes to the licence owner: {OWNER}. Select Join to send it.").split("{OWNER}").join(lead) : t("The request to join now goes to the licence owner. Select Join to send it."); /* plant:confirm-passed */
+  if(!team) return lead ? t("{LEAD} has accepted this account's request.").split("{LEAD}").join(lead) : t("The team leader has accepted this account's request.");
+  return (lead ? t("{LEAD} has accepted the request to join {TEAM}.").split("{LEAD}").join(lead) : t("The team leader has accepted the request to join {TEAM}.")).split("{TEAM}").join(team);
+}
 /* The confirm's parts for an invitation to the account's address (`until` as the row says it). */
 function joinConfirmParts(o){
   const lead=String(o.lead||"").trim(), team=confirmTeamName(o), email=o.email===true;
@@ -497,9 +504,9 @@ function joinConfirmParts(o){
   if(o.left) title=(team ? t("This desk left {TEAM} on {DATE}. Join it again?").split("{TEAM}").join(team) : t("This desk left this team on {DATE}. Join it again?")).split("{DATE}").join(leftDay(o.left));
   const line="", acts=[["back",t("Cancel")],["invite",t("Confirm"),false,"primary"]];
   return {confirm:true, title:title, line:line, initial:lead ? Array.from(lead)[0].toUpperCase() : "",
-    who:lead ? t("{LEAD} invites this account.").split("{LEAD}").join(lead) : t("This account is invited."),
-    later:!lead && !team ? t("The team and its team leader are shown once the team leader confirms this account's address.") : "",
-    sub:email && o.until ? t("Open until {DATE}.").split("{DATE}").join(o.until) : "",
+    who:o.offered ? offeredWho(lead, team, o.passed===true) : lead ? t("{LEAD} invites this account.").split("{LEAD}").join(lead) : t("This account is invited."), /* plant:confirm-offered */
+    later:!lead && !team && !o.offered ? t("The team and its team leader are shown once the team leader confirms this account's address.") : "",
+    sub:email && o.until && !o.passed /* plant:confirm-passed-sub */ ? t(o.offered ? "Join by {DATE}." : "Open until {DATE}.").split("{DATE}").join(o.until) : "",
     head:lead ? t("What {LEAD} will see").split("{LEAD}").join(lead) : t("What the team leader will see"),
     see:joinSeeLines(), full:joinFullStatement(lead), acts:acts};
 }
@@ -757,7 +764,7 @@ function inviteConfirmFrom(){
 function openInviteConfirm(x){
   if(!x || !Number.isInteger(x.n) || typeof x.onJoin!=="function") return false;
   joinOffer={email:true, n:x.n, lead:String(x.lead||""), name:String(x.name||""), team:SEALED_ID_RE.test(String(x.team||"")) ? String(x.team) : "",
-    until:String(x.until||""), origin:x.origin||null, fromSel:String(x.fromSel||""), onJoin:x.onJoin, onCancel:x.onCancel};
+    until:String(x.until||""), offered:x.offered===true, passed:x.offered===true && x.passed===true, origin:x.origin||null, fromSel:String(x.fromSel||""), onJoin:x.onJoin, onCancel:x.onCancel};
   joinShut="";
   joinMode="confirm"; /* plant:email-confirm-first */
   paintJoin();

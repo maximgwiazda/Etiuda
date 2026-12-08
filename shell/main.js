@@ -10211,12 +10211,18 @@ function signinInvitedOf(v) {
     if (e.team !== null && e.team !== undefined && !/^t-[0-9a-f]{16}$/.test(String(e.team))) continue;
     out.push(Object.assign({ licence: String(e.licence), lead: Object.assign({ person: String(lead.person), name: plain(lead.name) },
       /^[0-9a-f]{64}$/.test(String(lead.key)) ? { key: String(lead.key) } : {}), team: e.team ? String(e.team) : null,
-      label: plain(e.label) || null, until: e.until }, e.confirm === true ? { confirm: true } : {}));
+      label: plain(e.label) || null, until: e.until }, e.confirm === true ? { confirm: true } : {}, e.offered === true && e.confirm !== true ? Object.assign({ offered: true }, e.passed === true ? { passed: true } : {}) : {})); /* plant:invited-offered */
     if (out.length >= SIGNIN_INVITED_MAX) break;
   }
   return out;
 }
 const signinInvitedWords = list => Array.isArray(list) && list.length ? { invited: list } : {};
+/* A LEAD'S ACCEPT THAT WAITS FOR THIS PERSON'S PRESS (the service's `offered`), in the page's view by place: marked offered, and ended once
+   the desk's clock `now` reaches its end, so the page draws no Join on one the service would no longer take; `passed` where the service
+   passed it to the licence's owner, whom the page then names. */
+function signinOfferedView(view, list, now) {
+  return view.map((v, i) => list[i] && list[i].offered ? Object.assign({}, v, { offered: true }, list[i].passed ? { passed: true } : {}, now >= list[i].until ? { ended: true } : {}) : v); /* plant:offered-view */
+}
 function signinInvitedView(list) {
   return list.map((x, n) => Object.assign({ n: n, lead: x.lead.name, team: x.label || x.team || "", id: x.team || "", until: x.until }, x.confirm ? { confirm: true } : {})); /* plant:invited-view */
 }
@@ -10270,6 +10276,23 @@ function signinJoinSettle(held, n, said, now) {
   if (said === "waiting" || said === "accepted") delete out.joinConfirm;
   if ((said === "waiting" || said === "accepted") && !inv.team && !inv.lead.key) out.joinConfirm = { licence: inv.licence, at: Number.isSafeInteger(now) ? now : Date.now() }; /* plant:join-confirm */
   return out;
+}
+/* An offered row's Join answered "waiting": the Accept no longer stood (its end passed, refused, or its lead's door gone) and the press is a
+   request again, so the row goes as a refused one's does, the lead joins `asked`, and nothing is owed: no wait on a confirm, no knock. */
+function signinOfferSettle(held, n, said, now) {
+  const inv = Array.isArray(held.invited) ? held.invited[n] : null;
+  if (!inv || !inv.offered || said !== "waiting") return signinJoinSettle(held, n, said, now); /* plant:offer-settle */
+  const out = signinJoinSettle(held, n, "refused", now), lead = inv.lead.name, asked = Array.isArray(out.asked) ? out.asked : [];
+  return lead && asked.indexOf(lead) < 0 ? Object.assign(out, { asked: asked.concat([lead]).slice(0, SIGNIN_ASKED_MAX) }) : out; /* plant:offer-asked */
+}
+/* What the page is told of an offered row's Join that took no seat: "offer-waiting" where it became a request again, "offer-passed" where
+   the row was passed to the licence's owner and the press sent it there, "offer-refused" where it was refused, "unreached" where nothing came
+   back; null otherwise, the invitation's own words then standing. */
+function signinOfferSaid(inv, said) {
+  if (!inv || !inv.offered) return null;
+  if (said === "unreached") return { refused: "unreached" }; /* plant:offer-unreached */
+  if (inv.passed && said === "waiting") return { refused: "offer-passed" }; /* plant:offer-passed */
+  return said === "waiting" ? { refused: "offer-waiting" } : said === "refused" ? { refused: "offer-refused" } : null; /* plant:offer-said */
 }
 /* THE CONFIRMED REQUEST'S DOOR beside a seated answer (`confirmed`, the licence service's confirmedOf): {licence, team, key} on the licence
    the certificate names, kept whole or not at all; null otherwise. */
@@ -10536,7 +10559,7 @@ function signinViewOf(kept, o) {
   /* The leads an open join request waits on, as the last answer named them: only where it named any, so a view without is the same object as before. */
   if (signedIn && held && Array.isArray(held.asked) && held.asked.length) view.asked = held.asked.slice(); /* plant:view-asked */
   /* The invitations waiting, by place, and the lead a Join waits on: only where any, as `asked`. */
-  if (signedIn && held && Array.isArray(held.invited) && held.invited.length) view.invited = signinInvitedView(held.invited);
+  if (signedIn && held && Array.isArray(held.invited) && held.invited.length) view.invited = signinOfferedView(signinInvitedView(held.invited), held.invited, now); /* plant:view-offered */
   if (signedIn && held && typeof held.joinWait === "string" && held.joinWait) view.joinWait = held.joinWait;
   /* What the person pays and what is held, for the page: the portal as a yes or no, never its address (the shell builds the address, buyAddress). */
   if (signedIn && held && held.buy) view.buy = Object.assign({}, held.buy.pays ? { pays: { provider: held.buy.pays.provider, portal: !!held.buy.pays.portal } } : {}, held.buy.held ? { held: Object.assign({}, held.buy.held) } : {}); /* plant:view-buy */
@@ -11092,12 +11115,13 @@ async function signinJoinNow(n) {
   const st = signinState(), held = st.held, inv = held && Array.isArray(held.invited) && Number.isInteger(n) ? held.invited[n] : null;
   const me = inv ? branchIdentity(false) : null;
   if (!inv || !me || signinBusy || (harnessLaunch() && !signinLabHeld()) || !net || typeof net.fetch !== "function") return { refused: "join" };
+  if (inv.offered && Date.now() >= inv.until) return { refused: "offer-ended" }; /* plant:offer-ended-press */
   const body = signinJoinBody(inv, me.key, Date.now(), signinSign);
   let res = null;
   try { res = body ? await signinIo({ loop: null }).serviceAsk(storeServiceAt("ask"), body) : null; } catch { res = null; }
   const said = signinJoinOf(res);
   if (signinState().held !== held) return { refused: "join" };
-  st.held = signinJoinSettle(held, n, said);
+  st.held = signinOfferSettle(held, n, said);
   signinSave();
   if (said === "accepted") {
     try { await signinRenewNow({ person: true }); } catch { /* the seat arrives at the next renewal */ }
@@ -11105,7 +11129,7 @@ async function signinJoinNow(n) {
     signinJoinKnockNow();
   }
   tellSignin();
-  return said === "accepted" || said === "waiting" ? { joined: said } : { refused: said === "stale" || said === "full" || said === "signin" ? said : "join" };
+  return signinOfferSaid(inv, said) || (said === "accepted" || said === "waiting" ? { joined: said } : { refused: said === "stale" || said === "full" || said === "signin" ? said : "join" });
 }
 /* After a renewal: the knock a waiting Join owes, at the door of its team the renewal handed, as an accepted Join knocks; the debt is
    written gone before the knock, so no later renewal knocks again. True where it knocked. */
