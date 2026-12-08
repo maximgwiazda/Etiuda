@@ -10777,11 +10777,13 @@ function signinOfferSettle(held, n, said, now) {
   const out = signinJoinSettle(held, n, "refused", now), lead = inv.lead.name, asked = Array.isArray(out.asked) ? out.asked : [];
   return lead && asked.indexOf(lead) < 0 ? Object.assign(out, { asked: asked.concat([lead]).slice(0, SIGNIN_ASKED_MAX) }) : out; /* plant:offer-asked */
 }
-/* What the page is told of an offered row's Join that took no seat: "offer-waiting" where it became a request again, "offer-refused" where
-   it was refused, "unreached" where nothing came back; null otherwise, the invitation's own words then standing. */
+/* What the page is told of an offered row's Join that took no seat: "offer-waiting" where it became a request again, "offer-passed" where
+   the row was passed to the licence's owner and the press sent it there, "offer-refused" where it was refused, "unreached" where nothing came
+   back; null otherwise, the invitation's own words then standing. */
 function signinOfferSaid(inv, said) {
   if (!inv || !inv.offered) return null;
   if (said === "unreached") return { refused: "unreached" }; /* plant:offer-unreached */
+  if (inv.passed && said === "waiting") return { refused: "offer-passed" }; /* plant:offer-passed */
   return said === "waiting" ? { refused: "offer-waiting" } : said === "refused" ? { refused: "offer-refused" } : null; /* plant:offer-said */
 }
 /* THE CONFIRMED REQUEST'S DOOR beside a seated answer (`confirmed`, the licence service's confirmedOf): {licence, team, key} on the licence

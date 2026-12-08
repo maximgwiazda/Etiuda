@@ -19,7 +19,8 @@
  * and ended once the desk's clock reaches its end; its Join is the invitation's ask. (dji21) Such a Join answered "waiting" is a request again:
  * the row goes, nothing is owed, and the page is told; one refused is told as ended. (dji22) The page draws it with its own line and a Join,
  * and once ended, that it ended and no Join. (dji23) Those two answers are said in one line each. (dji24) Its confirm names the acceptance.
- * (dji25) One passed to the owner says the request now waits for the owner, headed as a request; one on no team names none; neither puts a
+ * (dji25) One passed to the owner says its Join sends the request to the owner, headed as a request, and once pressed that it now waits
+ * there; one on no team names none; neither puts a
  * stand-in where the team would be, English and Polish; the heading follows the rows. (dji26) An offered Join not reached says so plainly.
  *
  * THE SHELL'S HALF IS SLICED from shell/main.js, as tests/desk-buy.mjs slices it; the page's half is imported, and drawn again by the
@@ -50,7 +51,7 @@ const MANAGE = fs.readFileSync(path.join(ROOT, "src", "modules", "manage.js"), "
 const MENUS = fs.readFileSync(path.join(ROOT, "src", "modules", "header-menus.js"), "utf8");
 const TEMPLATE = fs.readFileSync(path.join(ROOT, "src", "template.html"), "utf8");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const SHELL_PLANTS = 37, PAGE_PLANTS = 32;
+const SHELL_PLANTS = 38, PAGE_PLANTS = 33;
 const EXPECTED = 29 + (PLANTS_OFF ? 0 : SHELL_PLANTS + PAGE_PLANTS);
 
 let asserted = 0, failed = 0;
@@ -615,6 +616,7 @@ CASES.offerSettle = () => {
     && r.invited.length === 2 && !r.asked.length && r.joinKnock.team === OTHER_TEAM && a.joinKnock.team === OFFER_TEAM && a.joinKnock.lead === OFFER_KEY
     && f.invited.length === 3 && inv.joinWait === "Bruno" && held.invited.length === 3
     && said === '{"refused":"offer-waiting"},{"refused":"offer-refused"},null,null,null,null,{"refused":"unreached"}' && S.signinOfferSaid(list[2], "waiting") === null
+    && JSON.stringify([S.signinOfferSaid(S.signinInvitedOf([ANSWER_PASSED])[0], "waiting"), S.signinOfferSaid(S.signinInvitedOf([ANSWER_PASSED])[0], "refused")]) === '[{"refused":"offer-passed"},{"refused":"offer-refused"}]'
     && pre > 0 && body > pre && join.indexOf("st.held = signinOfferSettle(held, n, said);") > 0 && join.indexOf("return signinOfferSaid(inv, said) || (") > 0;
 };
 /* dji22, the page: an offered row is drawn with its own line, its end and a Join, beside an invitation as before, in the panel, Account and
@@ -645,7 +647,8 @@ CASES.pageOfferSaid = async (pg) => {
   const P = pg || PG, v = Object.assign({}, VIEWS.noteam, { invited: PAGE_OFFERED }), out = [];
   const lines = { "offer-ended": "The time to join has ended. Ask the team leader for an invitation.",
     "offer-waiting": "This request is no longer accepted and waits for an answer again.",
-    "offer-refused": "The team leader refused the join. Ask the team leader for an invitation." };
+    "offer-refused": "The team leader refused the join. Ask the team leader for an invitation.",
+    "offer-passed": "The request to join now waits for the licence owner." };
   let answer = null;
   hostOn(v, { signinJoin: () => Promise.resolve(answer) });
   storage.lsSet("eUiLang", "en");
@@ -661,7 +664,7 @@ CASES.pageOfferSaid = async (pg) => {
       storage.lsSet("eUiLang", "en");
       out.push(has(en, lines[k]) && en.split(lines[k]).length === 2 && !has(en, "This invitation could not be accepted") && has(pl, tablePl(lines[k])));
     }
-    return out.length === 3 && out.every(Boolean);
+    return out.length === 4 && out.every(Boolean);
   } finally { storage.lsSet("eUiLang", "en"); hostOff(); }
 };
 /* dji24: an offered row's Join opens the confirm first, which says the row's own sentence, the team named, and its end, not an invitation;
@@ -682,10 +685,10 @@ CASES.confirmOffered = async (pg, tj) => {
   } finally { hostOff(); storage.lsDel("eJoinToldOwed"); }
 };
 
-/* dji25: a row passed to the owner says the request now waits for the owner, by name, with its Join and no end, headed "Request to join";
+/* dji25: a row passed to the owner says its Join sends the request to the owner, by name, with no end, headed "Request to join";
    one accepted onto no team names no team; an ended one on no team says it ended; none puts "Team" where the team would be, English and
    Polish. The heading: "Request accepted" only where every row is a standing acceptance, "Request to join" where every row is a lead's
-   Accept, else "Invitation". The confirm of a passed row says it waits for the owner. */
+   Accept, else "Invitation". The confirm of a passed row says the same; neither says it waits before the press. */
 CASES.pageOfferedKinds = async (pg, tj) => {
   const P = pg || PG, T = tj || TJM;
   const joins = h => (String(h).match(/data-signin-act="join" data-signin-invite="(\d+)"/g) || []).map(s => s.replace(/\D+/g, "")).join();
@@ -693,14 +696,14 @@ CASES.pageOfferedKinds = async (pg, tj) => {
   const v = rows => Object.assign({}, VIEWS.noteam, { invited: rows });
   const pe = drawn(v(PAGE_PASSED), "en", pg), pp = drawn(v(PAGE_PASSED), "pl", pg), te = drawn(v(PAGE_TEAMLESS), "en", pg), tp = drawn(v(PAGE_TEAMLESS), "pl", pg);
   const ended = [Object.assign({}, PAGE_TEAMLESS[0], { ended: true })], ee = drawn(v(ended), "en", pg), ep = drawn(v(ended), "pl", pg);
-  const passedEn = "The request to join now waits for the licence owner: Olga.", passedPl = fill(tablePl("The request to join now waits for the licence owner: {OWNER}."), { "{OWNER}": "Olga" });
+  const passedEn = "The request to join now goes to the licence owner: Olga. Select Join to send it.", passedPl = fill(tablePl("The request to join now goes to the licence owner: {OWNER}. Select Join to send it."), { "{OWNER}": "Olga" });
   const teamlessEn = "Cleo has accepted this account's request.", teamlessPl = fill(tablePl("{LEAD} has accepted this account's request."), { "{LEAD}": "Cleo" });
   const endedPl = tablePl("The time to join ended on {DATE}.").split("{DATE}")[0];
   const noStandIn = h => !/ join Team\b|Zespół: Zespół|Team ended/.test(words(h));
   const H = P.signinInviteHeading, std = PAGE_OFFERED[0], inv = PAGE_OFFERED[1];
   const heads = H([std]) === "Request accepted" && H([std, PAGE_TEAMLESS[0]]) === "Request accepted" && H(PAGE_PASSED) === "Request to join"
     && H(ended) === "Request to join" && H([std, PAGE_PASSED[0]]) === "Request to join" && H([std, inv]) === "Invitation" && H([PAGE_PASSED[0], inv]) === "Invitation";
-  const rows = has(words(pe.door), passedEn) && has(words(pe.acct), passedEn) && has(words(pp.acct), passedPl) && !has(words(pe.acct), "has accepted") && !has(words(pe.door), "Join by")
+  const rows = has(words(pe.door), passedEn) && has(words(pe.acct), passedEn) && has(words(pp.acct), passedPl) && !has(words(pe.acct), "has accepted") && !has(words(pe.door), "Join by") && !has(words(pe.door) + words(pe.acct), "now waits")
     && joins(pe.door) === "0" && has(words(pe.acct), "Request to join") && !has(words(pe.acct), "Request accepted") && has(words(pp.acct), tablePl("Request to join"))
     && has(words(te.door), teamlessEn) && has(words(te.door), "Join by ") && has(words(tp.acct), teamlessPl) && has(words(te.acct), "Request accepted")
     && has(words(ee.door), "The time to join ended on ") && has(words(ep.acct), endedPl) && joins(ee.door) === ""
@@ -712,7 +715,7 @@ CASES.pageOfferedKinds = async (pg, tj) => {
     P.signinChanged(v(PAGE_PASSED), false);
     await P.signinAct("join", { getAttribute: k => (k === "data-signin-invite" ? "0" : null) });
     const h = T.inviteHeld(), html = words(T.teamJoinEmptyHtml());
-    confirm = h.mode === "confirm" && !!h.offer && h.offer.passed === true && has(html, passedEn) && !has(html, "has accepted") && !has(html, "Join by");
+    confirm = h.mode === "confirm" && !!h.offer && h.offer.passed === true && has(html, passedEn) && !has(html, "has accepted") && !has(html, "Join by") && !has(html, "now waits");
     const b = { getAttribute: a => (a === "data-join" ? "back" : null) };
     T.wireTeamJoinEmpty({ querySelectorAll: () => [b] }); await Promise.resolve(b.onclick && b.onclick()); await new Promise(r => setTimeout(r, 10));
   } finally { hostOff(); storage.lsDel("eJoinToldOwed"); }
@@ -846,7 +849,7 @@ check(await run("offerSettle"), "dji21 an offered row's Join answered waiting is
 check(await run("pageOffered"), "dji22 an offered row is drawn with its own line, its end and a Join, in the panel, Account and the full door, Polish too; once ended, the line says so and no Join is drawn");
 check(await run("pageOfferSaid"), "dji23 an offered row's Join that became a request again, or was refused, is said in one line where it was pressed, English and Polish, never as the invitation's refusal");
 check(await run("confirmOffered"), "dji24 an offered row's Join opens the confirm first, naming the acceptance and its end, and its Join asks once");
-check(await run("pageOfferedKinds"), "dji25 a row passed to the owner says the request now waits for the owner, headed as a request, and its confirm says the same; one on no team names none; no stand-in for the team, English and Polish; the heading follows the rows");
+check(await run("pageOfferedKinds"), "dji25 a row passed to the owner says its Join sends the request to the owner, headed as a request, and its confirm says the same; one on no team names none; no stand-in for the team, English and Polish; the heading follows the rows");
 check(await run("pageOfferUnreached"), "dji26 an offered row's Join that reached nobody keeps the row and says the service was not reached");
 check(await run("noPaste"), "dji7 no paste field outside the empty desk: Settings, the Library and the Menu draw no Join a team, and no request card offers the paste");
 
@@ -904,6 +907,7 @@ if (!PLANTS_OFF && !sliced) {
   await plantShell("djp44", ["return said === \"waiting\" ? { refused: \"offer-waiting\" } : said === \"refused\" ? { refused: \"offer-refused\" } : null; /* plant:offer-said */", "return null;"], "offerSettle", "offer-said cut: the page would say the invitation's words");
   await plantShell("djp56", ["Object.assign({ offered: true }, e.passed === true ? { passed: true } : {})", "{ offered: true }"], "shellOffered", "invited-offered without its passed mark: a row passed to the owner would read as the lead's");
   await plantShell("djp57", ["list[i].passed ? { passed: true } : {}, ", ""], "shellOffered", "offered-view without its passed mark: the page would not be told the row passed to the owner");
+  await plantShell("djp70", ["  if (inv.passed && said === \"waiting\") return { refused: \"offer-passed\" }; /* plant:offer-passed */\n", ""], "offerSettle", "offer-passed cut: a passed row's press would be said as a request waiting again, not as now with the owner");
   await plantShell("djp58", ["  if (said === \"unreached\") return { refused: \"unreached\" }; /* plant:offer-unreached */\n", ""], "offerSettle", "offer-unreached cut: an offered Join that reached nobody would be told to ask for a new invitation");
   for (const [id, k, from, to, line] of [["djp45", "join", "  if (inv.offered && Date.now() >= inv.until) return { refused: \"offer-ended\" }; /* plant:offer-ended-press */\n", "", "offer-ended-press cut: an ended Accept would be pressed"],
     ["djp46", "view", "signinOfferedView(signinInvitedView(held.invited), held.invited, now)", "signinInvitedView(held.invited)", "view-offered cut: the page's view would carry no offered mark"]]) {
@@ -926,6 +930,7 @@ if (!PLANTS_OFF && !sliced) {
   await plantPage("djp62", ["x.team ? named(t(\"The time to join {TEAM} ended on {DATE}.\"),\"{TEAM}\",x.team) : t(\"The time to join ended on {DATE}.\")",
     "named(t(\"The time to join {TEAM} ended on {DATE}.\"),\"{TEAM}\",x.team||t(\"Team\"))"], "pageOfferedKinds", "offered-ended-line with its stand-in: an ended row on no team would name Team");
   await plantPage("djp63", ["return r.length && r.every(x=>x.offered) ? t(\"Request to join\") : t(\"Invitation\"); /* plant:offered-heading-request */", "return t(\"Invitation\");"], "pageOfferedKinds", "offered-heading-request cut: rows no longer standing would be headed Invitation");
+  await plantPage("djp71", ["if(k===\"offer-passed\") return", "if(0) return"], "pageOfferSaid", "offer-passed-said cut: a passed row's press would read as a refused invitation");
   await plantPage("djp64", ["if(k===\"offer-refused\") return", "if(0) return"], "pageOfferSaid", "offer-refused-said cut: a refused Accept would read as a refused invitation");
   await plantPage("djp65", ["if(k===\"unreached\") return", "if(0) return"], "pageOfferUnreached", "offer-unreached-said cut: an offered Join that reached nobody would be told to ask for a new invitation");
   await plantPage("djp66", ["passed:x.passed===true, fromSel:", "fromSel:"], "pageOfferedKinds", "confirm-passed-pass cut: the confirm of a passed row would say the lead accepted");

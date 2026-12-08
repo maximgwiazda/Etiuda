@@ -898,11 +898,12 @@ function signinInviteJoinHtml(x){
   return '<button type="button" class="btn primary" data-signin-act="join" data-signin-invite="'+esc(String(x.n))+'">'+esc(t("Join"))+'</button>';
 }
 /* A LEAD'S ACCEPT THAT WAITS FOR THIS ACCOUNT'S PRESS: who accepted and which team, and its end; once ended, that it ended. One passed to
-   the licence's owner (`passed`) names the owner and no end; one on no team names none. Nothing stands in for a missing team. */
+   the licence's owner (`passed`) says its Join sends the request to the owner, whom it names, and no end: the press is what sends it. One on
+   no team names none. Nothing stands in for a missing team. */
 function signinOfferedLine(x){
   const day=x.until ? doorDay(x.until, Date.now()) : "";
   if(x.ended) return named(x.team ? named(t("The time to join {TEAM} ended on {DATE}."),"{TEAM}",x.team) : t("The time to join ended on {DATE}."),"{DATE}",day); /* plant:offered-ended-line */
-  if(x.passed) return x.lead ? named(t("The request to join now waits for the licence owner: {OWNER}."),"{OWNER}",x.lead) : t("The request to join now waits for the licence owner."); /* plant:offered-passed-line */
+  if(x.passed) return x.lead ? named(t("The request to join now goes to the licence owner: {OWNER}. Select Join to send it."),"{OWNER}",x.lead) : t("The request to join now goes to the licence owner. Select Join to send it."); /* plant:offered-passed-line */
   const line=x.team ? named(x.lead ? named(t("{LEAD} has accepted the request to join {TEAM}."),"{LEAD}",x.lead) : t("The team leader has accepted the request to join {TEAM}."),"{TEAM}",x.team)
     : x.lead ? named(t("{LEAD} has accepted this account's request."),"{LEAD}",x.lead) : t("The team leader has accepted this account's request."); /* plant:offered-teamless */
   return day ? line+" "+named(t("Join by {DATE}."),"{DATE}",day) : line;
@@ -931,6 +932,7 @@ function signinJoinRefusedHtml(kind){
   /* An offered row's Join that took no seat (the shell's signinOfferSaid). */
   if(k==="offer-ended") return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("The time to join has ended. Ask the team leader for an invitation."))+'</p>'; /* plant:offer-ended-said */
   if(k==="offer-waiting") return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("This request is no longer accepted and waits for an answer again."))+'</p>'; /* plant:offer-waiting-said */
+  if(k==="offer-passed") return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("The request to join now waits for the licence owner."))+'</p>'; /* plant:offer-passed-said */
   if(k==="offer-refused") return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("The team leader refused the join. Ask the team leader for an invitation."))+'</p>'; /* plant:offer-refused-said */
   if(k==="unreached") return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("The sign-in service could not be reached."))+'</p>'; /* plant:offer-unreached-said */
   return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("This invitation could not be accepted. Ask the team leader for a new one."))+'</p>';
