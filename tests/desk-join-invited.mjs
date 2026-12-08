@@ -15,6 +15,10 @@
  * accepted Join does. (dji10) A seat with no door for that team knocks nothing and keeps what is owed. (dji11) No renewal after knocks again.
  * (dji15) The knock is owed at the inviting lead's own door, by team and key: another lead's door under the same team id is not knocked,
  * and an invitation naming no key owes no knock.
+ * (dji20) A lead's Accept that waits for this person's press (the service's `offered`) is kept by the shell, handed by place marked offered,
+ * and ended once the desk's clock reaches its end; its Join is the invitation's ask. (dji21) Such a Join answered "waiting" is a request again:
+ * the row goes, nothing is owed, and the page is told; one refused is told as ended. (dji22) The page draws it with its own line and a Join,
+ * and once ended, that it ended and no Join. (dji23) Those two answers are said in one line each. (dji24) Its confirm names the acceptance.
  *
  * THE SHELL'S HALF IS SLICED from shell/main.js, as tests/desk-buy.mjs slices it; the page's half is imported, and drawn again by the
  * built page (engine/etiuda.html) in headless Chrome for dji1 and the bubble. No window, no provider, no service reached.
@@ -44,8 +48,8 @@ const MANAGE = fs.readFileSync(path.join(ROOT, "src", "modules", "manage.js"), "
 const MENUS = fs.readFileSync(path.join(ROOT, "src", "modules", "header-menus.js"), "utf8");
 const TEMPLATE = fs.readFileSync(path.join(ROOT, "src", "template.html"), "utf8");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const SHELL_PLANTS = 26, PAGE_PLANTS = 12;
-const EXPECTED = 22 + (PLANTS_OFF ? 0 : SHELL_PLANTS + PAGE_PLANTS);
+const SHELL_PLANTS = 34, PAGE_PLANTS = 20;
+const EXPECTED = 27 + (PLANTS_OFF ? 0 : SHELL_PLANTS + PAGE_PLANTS);
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -65,6 +69,11 @@ const ANSWER_INVITED = [
 /* The page's view of the same two, as the shell hands it. */
 /* The team's id rides beside its name, so a Join made from the confirm is told for its team (an invitation naming none hands ""). */
 const PAGE_INVITED = [{ n: 0, lead: "Ada", team: "Front desk", id: TEAM, until: UNTIL }, { n: 1, lead: "Bruno", team: "", id: "", until: UNTIL, confirm: true }];
+/* A lead's Accept waiting for the person's press, as the service lists it beside the invitations, and the page's view of it. */
+const OFFER_TEAM = "t-00112233445566ff", OFFER_KEY = "7b".repeat(32), OFFER_P = "9a".repeat(32);
+const ANSWER_OFFERED = { licence: "e".repeat(32), lead: { person: OFFER_P, name: "Cleo", key: OFFER_KEY }, team: OFFER_TEAM, label: "Back office", until: UNTIL, offered: true };
+const PAGE_OFFERED = [{ n: 0, lead: "Cleo", team: "Back office", id: OFFER_TEAM, until: UNTIL, offered: true }, { n: 1, lead: "Ada", team: "Front desk", id: TEAM, until: UNTIL }];
+const PAGE_ENDED = [Object.assign({}, PAGE_OFFERED[0], { ended: true })];
 const has = (h, s) => String(h).indexOf(s) >= 0;
 const codeFree = h => !has(h, CODE) && !has(h, CODE_FOURS);
 const words = h => String(h).replace(/<[^>]*>/g, " ").replace(/&#39;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ");
@@ -83,6 +92,7 @@ try {
   SHELL = [lineOf("const SIGNIN_HOLDING_ON ="), lineOf("const SIGNIN_INVITED_MAX ="), fnOf("function signinInvitedOf("), lineOf("const signinInvitedWords ="),
     fnOf("function signinInvitedView("), fnOf("function signinJoinWaitKept("), lineOf("const SIGNIN_ASK_LINE ="), fnOf("function signinJoinBytes("),
     fnOf("function signinJoinBody("), fnOf("function signinJoinOf("), fnOf("function signinJoinSettle("),
+    fnOf("function signinOfferedView("), fnOf("function signinOfferSettle("), fnOf("function signinOfferSaid("),
     lineOf("let SIGNIN_SERVICE ="), lineOf("let SIGNOUT_SERVICE ="), lineOf("function storeServiceAt("), fnOf("async function signinServiceAsk("),
     lineOf("const SIGNIN_BODY_MAX ="), fnOf("function orderAddress("), lineOf("const ORDER_PAGE_SHAPE ="), lineOf("const ORDER_ORIGIN_SHAPE ="), lineOf("const ORDER_PATHS ="),
     fnOf("function orderPageFor("), fnOf("function buyAddress(")].join("\n");
@@ -95,7 +105,11 @@ try {
     fnOf("function signinJoinKnockNow(")].join("\n");
 } catch (e) { knockSliced = e.message; }
 const RENEW_NOW = (() => { try { return fnOf("async function signinRenewNow("); } catch { return ""; } })();
-let SHELL_SWAP = null, RENEW_SWAP = null;
+/* Where the shell uses the offered row's helpers (dji20, dji21): the Join and the page's view, each read by its own text. */
+const WIRE = { join: (() => { try { return fnOf("async function signinJoinNow("); } catch { return ""; } })(),
+  view: (() => { try { return lineOf("  if (signedIn && held && Array.isArray(held.invited) && held.invited.length) view.invited ="); } catch { return ""; } })() };
+let SHELL_SWAP = null, RENEW_SWAP = null, WIRE_SWAP = null;
+const wired = k => (WIRE_SWAP && WIRE_SWAP[0] === k ? WIRE[k].replace(WIRE_SWAP[1], WIRE_SWAP[2]) : WIRE[k]);
 function shellOf(view, io) {
   let text = SHELL + (KNOCK ? "\n" + KNOCK : "");
   if (SHELL_SWAP) {
@@ -110,7 +124,7 @@ function shellOf(view, io) {
     signinDoorJoin: n => { if (io) io.joins.push(n); }, sendJoin: () => { if (io) io.told++; }, theWindow: null };
   const names = Object.keys(env);
   const api = new Function(...names, text + "\nreturn { signinInvitedOf, signinInvitedWords, signinInvitedView, signinJoinWaitKept, signinJoinBytes, signinJoinBody, signinJoinOf,"
-    + " signinJoinSettle, signinServiceAsk, storeServiceAt, orderAddress, buyAddress" + (KNOCK ? ", signinSettleSeat, signinConfirmedOf, signinJoinKnockOf, signinJoinKnockNow" : "") + " };")(...names.map(n => env[n]));
+    + " signinJoinSettle, signinOfferedView, signinOfferSettle, signinOfferSaid, signinServiceAsk, storeServiceAt, orderAddress, buyAddress" + (KNOCK ? ", signinSettleSeat, signinConfirmedOf, signinJoinKnockOf, signinJoinKnockNow" : "") + " };")(...names.map(n => env[n]));
   return Object.assign(api, { posted });
 }
 const keys = crypto.generateKeyPairSync("ed25519");
@@ -566,6 +580,94 @@ CASES.nameless = async (pg) => {
   return rowOk && waitOk && sayOk && shellOk && confirmOk && ![en.door, en.acct, pl.full, pl.acct, we.door, we.acct, wp.door].some(twice);
 };
 
+/* dji20: the service's `offered` kept only on a row it marks and not with `confirm`; the page's view marks it by place, ended once the desk's
+   clock reaches its end, and hands no key or pseudonym; rows never offered are handed as before; its Join is the invitation's ask; and the
+   page's view is built through signinOfferedView. */
+CASES.shellOffered = () => {
+  const S = shellOf(), list = S.signinInvitedOf([ANSWER_OFFERED].concat(ANSWER_INVITED)), both = S.signinInvitedOf([Object.assign({}, ANSWER_OFFERED, { confirm: true })]);
+  const view = S.signinOfferedView(S.signinInvitedView(list), list, NOW), late = S.signinOfferedView(S.signinInvitedView(list), list, UNTIL);
+  const plain = S.signinInvitedOf(ANSWER_INVITED), b = S.signinJoinBody(list[0], DESK, NOW, sign);
+  return list.length === 3 && list[0].offered === true && !("offered" in list[1]) && !("offered" in list[2]) && !("offered" in both[0]) && both[0].confirm === true
+    && view[0].offered === true && !("ended" in view[0]) && late[0].ended === true && !("offered" in view[1]) && !("ended" in late[1])
+    && JSON.stringify(S.signinOfferedView(S.signinInvitedView(plain), plain, NOW)) === JSON.stringify(PAGE_INVITED)
+    && !has(JSON.stringify(view), OFFER_KEY) && !has(JSON.stringify(view), OFFER_P) && !!b && b.team === OFFER_TEAM && b.lead === OFFER_P && b.licence === ANSWER_OFFERED.licence
+    && wired("view").indexOf("view.invited = signinOfferedView(signinInvitedView(held.invited), held.invited, now);") >= 0;
+};
+/* dji21: an offered row's Join answered "waiting" takes the row off, waits on nobody, owes no knock and keeps an older one, and names the lead
+   among the asked; refused takes it off as an invitation's; accepted owes the knock at its team's door; full keeps it. The page is told
+   "offer-waiting" and "offer-ended" for those two, and nothing else; an invitation's answers are as before. The Join refuses an ended row
+   before it sends, settles through signinOfferSettle and answers through signinOfferSaid. */
+CASES.offerSettle = () => {
+  const S = shellOf(), list = S.signinInvitedOf([ANSWER_OFFERED].concat(ANSWER_INVITED)), held = { invited: list, asked: [], joinKnock: { team: OTHER_TEAM, lead: LEAD_KEY } };
+  const w = S.signinOfferSettle(held, 0, "waiting", NOW), r = S.signinOfferSettle(held, 0, "refused", NOW), a = S.signinOfferSettle(held, 0, "accepted", NOW);
+  const f = S.signinOfferSettle(held, 0, "full", NOW), inv = S.signinOfferSettle(held, 2, "waiting", NOW);
+  const said = ["waiting", "refused", "accepted", "full", "signin", "stale", "unreached"].map(x => JSON.stringify(S.signinOfferSaid(list[0], x))).join();
+  const join = wired("join"), pre = join.indexOf("if (inv.offered && Date.now() >= inv.until) return { refused: \"offer-ended\" };"), body = join.indexOf("const body = signinJoinBody(");
+  return w.invited.length === 2 && !w.joinWait && !("joinConfirm" in w) && w.joinKnock.team === OTHER_TEAM && w.asked.join() === "Cleo"
+    && r.invited.length === 2 && !r.asked.length && r.joinKnock.team === OTHER_TEAM && a.joinKnock.team === OFFER_TEAM && a.joinKnock.lead === OFFER_KEY
+    && f.invited.length === 3 && inv.joinWait === "Bruno" && held.invited.length === 3
+    && said === '{"refused":"offer-waiting"},{"refused":"offer-ended"},null,null,null,null,null' && S.signinOfferSaid(list[2], "waiting") === null
+    && pre > 0 && body > pre && join.indexOf("st.held = signinOfferSettle(held, n, said);") > 0 && join.indexOf("return signinOfferSaid(inv, said) || (") > 0;
+};
+/* dji22, the page: an offered row is drawn with its own line, its end and a Join, beside an invitation as before, in the panel, Account and
+   the full door, Polish too; once ended, the line says it ended and no Join is drawn. A row marked ended but not offered is read as not ended. */
+CASES.pageOffered = (pg) => {
+  const P = pg || PG;
+  const read = P.signinRead(Object.assign({}, VIEWS.noteam, { invited: PAGE_OFFERED.concat([{ n: 2, lead: "X", team: "Y", ended: true }]) }));
+  if (!read.invited || read.invited.length !== 3 || read.invited[0].offered !== true || read.invited[1].offered || read.invited[2].ended) return false;
+  const en = drawn(Object.assign({}, VIEWS.noteam, { invited: PAGE_OFFERED }), "en", pg), pl = drawn(Object.assign({}, VIEWS.none, { invited: PAGE_OFFERED }), "pl", pg);
+  const ended = drawn(Object.assign({}, VIEWS.noteam, { invited: PAGE_ENDED }), "en", pg), endedPl = drawn(Object.assign({}, VIEWS.none, { invited: PAGE_ENDED }), "pl", pg);
+  const joins = h => (String(h).match(/data-signin-act="join" data-signin-invite="(\d+)"/g) || []).map(s => s.replace(/\D+/g, "")).join();
+  const fill = (en, map) => Object.keys(map).reduce((a, k) => a.split(k).join(map[k]), en);
+  const enLine = "Cleo has accepted this account's request to join Back office.", plLine = fill(tablePl("{LEAD} has accepted this account's request to join {TEAM}."), { "{LEAD}": "Cleo", "{TEAM}": "Back office" });
+  const endLine = "The acceptance of this account's request to join Back office ended on ";
+  const endPl = fill(tablePl("The acceptance of this account's request to join {TEAM} ended on {DATE}."), { "{TEAM}": "Back office" }).split("{DATE}")[0];
+  return joins(en.door) === "0,1" && joins(en.acct) === "0,1" && joins(pl.full) === "0,1" && has(words(en.door), enLine) && has(words(en.acct), enLine)
+    && has(words(en.door), "This acceptance stands until") && has(words(en.door), "Ada invites this account to join Front desk.") && has(words(pl.full), plLine) && has(words(pl.acct), plLine)
+    && joins(ended.door) === "" && joins(ended.acct) === "" && joins(endedPl.full) === "" && has(words(ended.door), endLine) && has(words(ended.acct), endLine)
+    && has(words(endedPl.acct), endPl) && !has(words(ended.door), enLine);
+};
+/* dji23: an offered row's Join that became a request again, or was refused, is said in one line where it was pressed, English and Polish,
+   and never as the invitation's refusal. */
+CASES.pageOfferSaid = async (pg) => {
+  const P = pg || PG, v = Object.assign({}, VIEWS.noteam, { invited: PAGE_OFFERED }), out = [];
+  const lines = { "offer-ended": "The team leader's acceptance has ended. Ask the team leader for an invitation.",
+    "offer-waiting": "The acceptance has ended, and the request to join waits for the team leader again." };
+  let answer = null;
+  hostOn(v, { signinJoin: () => Promise.resolve(answer) });
+  storage.lsSet("eUiLang", "en");
+  try {
+    P.signinChanged(v, false);
+    for (const k of Object.keys(lines)) {
+      answer = { refused: k };
+      await P.signinJoinYes(0);
+      storage.lsSet("eUiLang", "en");
+      const en = words(P.signinPanelHtml(P.signinDoor(P.signinNow())));
+      storage.lsSet("eUiLang", "pl");
+      const pl = words(P.signinPanelHtml(P.signinDoor(P.signinNow())));
+      storage.lsSet("eUiLang", "en");
+      out.push(has(en, lines[k]) && en.split(lines[k]).length === 2 && !has(en, "This invitation could not be accepted") && has(pl, tablePl(lines[k])));
+    }
+    return out.length === 2 && out.every(Boolean);
+  } finally { storage.lsSet("eUiLang", "en"); hostOff(); }
+};
+/* dji24: an offered row's Join opens the confirm first, which names the acceptance and its end, not an invitation; its Join asks once. */
+CASES.confirmOffered = async (pg, tj) => {
+  const P = pg || PG, T = tj || TJM, asked = [];
+  const press = async act => { const b = { getAttribute: a => (a === "data-join" ? act : null) }; T.wireTeamJoinEmpty({ querySelectorAll: () => [b] }); await Promise.resolve(b.onclick && b.onclick()); await new Promise(r => setTimeout(r, 10)); };
+  hostOn(Object.assign({}, VIEWS.noteam, { invited: PAGE_OFFERED }), { signinJoin: n => { asked.push(n); return Promise.resolve({ joined: "accepted" }); } });
+  storage.lsSet("eUiLang", "en");
+  try {
+    P.signinChanged(Object.assign({}, VIEWS.noteam, { invited: PAGE_OFFERED }), false);
+    await P.signinAct("join", { getAttribute: k => (k === "data-signin-invite" ? "0" : null) });
+    const h = T.inviteHeld(), html = words(T.teamJoinEmptyHtml());
+    const first = asked.length === 0 && h.mode === "confirm" && !!h.offer && h.offer.offered === true && has(html, "Cleo has accepted this account's request.")
+      && !has(html, "invites this account") && has(html, "This acceptance stands until");
+    await press("invite");
+    return first && asked.join() === "0";
+  } finally { hostOff(); storage.lsDel("eJoinToldOwed"); }
+};
+
 /* ---- the built page, in headless Chrome ----------------------------------------------------------------------------------- */
 async function builtPage() {
   const E = require("./engine.js");
@@ -646,7 +748,7 @@ async function builtPage() {
 /* ---- the run -------------------------------------------------------------------------------------------------------------- */
 if (sliced) console.log("  (the slices did not load: " + sliced + ")");
 if (knockSliced) console.log("  (the knock's slice did not load: " + knockSliced + ")");
-const run = async (name, arg) => { try { return !sliced && (await CASES[name](arg)) === true; } catch (e) { console.log("    (" + name + " threw: " + e.message + ")"); return false; } };
+const run = async (name, arg, arg2) => { try { return !sliced && (await CASES[name](arg, arg2)) === true; } catch (e) { console.log("    (" + name + " threw: " + e.message + ")"); return false; } };
 let built = null;
 try { built = sliced ? null : await builtPage(); } catch (e) { console.log("    (the built page threw: " + e.message + ")"); }
 check(!!built && built.free.length === 4 && built.free.every(Boolean) && await run("pageCodeFree") && await run("preload"),
@@ -674,6 +776,11 @@ check(await run("knockOffered"), "dji17 a Join of an invitation naming no team a
 check(await run("knockConfirmLapse"), "dji18 the wait on a confirmation lapses with the request: kept within its days, gone at a renewal past them, and a door named after knocks nothing");
 check(await run("pageFull"), "dji14 a Join refused full keeps the invitation and says truthfully that no desk seat is free, English and Polish");
 check(await run("pageSignin"), "dji19 a Join answered signin keeps the invitation and says one sentence, English and Polish: sign in again, then Join");
+check(await run("shellOffered"), "dji20 a lead's Accept waiting for this person's press is kept as offered, handed to the page by place marked offered and ended at its end by the desk's clock, with no key or pseudonym; rows never offered as before; its Join is the invitation's ask");
+check(await run("offerSettle"), "dji21 an offered row's Join answered waiting is a request again: the row goes, nothing is owed, the lead is among the asked, and the page is told; refused is told as ended; accepted owes its knock; full keeps the row; the Join refuses an ended row before it sends");
+check(await run("pageOffered"), "dji22 an offered row is drawn with its own line, its end and a Join, in the panel, Account and the full door, Polish too; once ended, the line says so and no Join is drawn");
+check(await run("pageOfferSaid"), "dji23 an offered row's Join that became a request again, or was refused, is said in one line where it was pressed, English and Polish, never as the invitation's refusal");
+check(await run("confirmOffered"), "dji24 an offered row's Join opens the confirm first, naming the acceptance and its end, and its Join asks once");
 check(await run("noPaste"), "dji7 no paste field outside the empty desk: Settings, the Library and the Menu draw no Join a team, and no request card offers the paste");
 
 /* ---- the plants ----------------------------------------------------------------------------------------------------------- */
@@ -722,6 +829,38 @@ if (!PLANTS_OFF && !sliced) {
   await plantShell("djp38", ["if (res.status === 403 && j && j.reason === \"signin\") return \"signin\"; /* plant:join-signin */", ""], "join", "join-signin cut: a 403 signin answer would read as refused");
   await plantShell("djp28", ["if (res.status === 409 && j && j.reason === \"full\") return \"full\"; /* plant:join-full */", ""], "join", "join-full cut: a 409 full answer would read as refused");
   await plantShell("djp29", ["if (!inv || said === \"unreached\" || said === \"stale\" || said === \"full\" || said === \"signin\") return held; /* plant:join-stale-kept */", "if (!inv || said === \"unreached\" || said === \"stale\" || said === \"signin\") return held;"], "settle", "join-full-kept cut: a full answer would drop the invitation");
+  await plantShell("djp39", [", e.offered === true && e.confirm !== true ? { offered: true } : {})); /* plant:invited-offered */", "));"], "shellOffered", "invited-offered cut: the Accept would read as an invitation");
+  await plantShell("djp40", ["list[i] && list[i].offered ? ", "false ? "], "shellOffered", "offered-view cut: the page would not be told the row is an Accept");
+  await plantShell("djp41", ["now >= list[i].until ? { ended: true } : {}", "{}"], "shellOffered", "offered-view without its end: an ended Accept would still be drawn with a Join");
+  await plantShell("djp42", ["if (!inv || !inv.offered || said !== \"waiting\") return signinJoinSettle(held, n, said, now); /* plant:offer-settle */", "return signinJoinSettle(held, n, said, now);"], "offerSettle", "offer-settle cut: a request again would wait on a confirm and owe a knock");
+  await plantShell("djp43", ["return lead && asked.indexOf(lead) < 0 ? Object.assign(out, { asked: asked.concat([lead]).slice(0, SIGNIN_ASKED_MAX) }) : out; /* plant:offer-asked */", "return out;"], "offerSettle", "offer-asked cut: the request again would name no lead");
+  await plantShell("djp44", ["return said === \"waiting\" ? { refused: \"offer-waiting\" } : said === \"refused\" ? { refused: \"offer-ended\" } : null; /* plant:offer-said */", "return null;"], "offerSettle", "offer-said cut: the page would say the invitation's words");
+  for (const [id, k, from, to, line] of [["djp45", "join", "  if (inv.offered && Date.now() >= inv.until) return { refused: \"offer-ended\" }; /* plant:offer-ended-press */\n", "", "offer-ended-press cut: an ended Accept would be pressed"],
+    ["djp46", "view", "signinOfferedView(signinInvitedView(held.invited), held.invited, now)", "signinInvitedView(held.invited)", "view-offered cut: the page's view would carry no offered mark"]]) {
+    let red = false;
+    WIRE_SWAP = [k, from, to];
+    try { red = WIRE[k].split(from).length === 2 && !(await run(k === "join" ? "offerSettle" : "shellOffered")); } finally { WIRE_SWAP = null; }
+    check(red, id + " " + line);
+  }
+  await plantPage("djp47", [", offered:x.offered===true, ended:x.offered===true && x.ended===true})); /* plant:read-offered */", "}));"], "pageOffered", "read-offered cut: an Accept would be drawn as an invitation");
+  await plantPage("djp48", ["if(x.offered) return signinOfferedLine(x); /* plant:offered-line */", ""], "pageOffered", "offered-line cut: an Accept would say it invites");
+  await plantPage("djp49", ["if(x.ended) return \"\"; /* plant:offered-no-join */", ""], "pageOffered", "offered-no-join cut: an ended Accept would be drawn with a Join");
+  await plantPage("djp50", ["if(x.ended) return named(", "if(0) return named("], "pageOffered", "offered-ended-line cut: an ended Accept would not say it ended");
+  await plantPage("djp51", ["if(k===\"offer-ended\") return", "if(0) return"], "pageOfferSaid", "offer-ended-said cut: a refused Accept would read as a refused invitation");
+  await plantPage("djp52", ["if(k===\"offer-waiting\") return", "if(0) return"], "pageOfferSaid", "offer-waiting-said cut: a request again would read as a refused invitation");
+  await plantPage("djp53", ["offered:x.offered===true, fromSel:", "fromSel:"], "confirmOffered", "confirm-offered-pass cut: the confirm would name an invitation");
+  {
+    let red = false, why = "";
+    const swap = ["who:o.offered ? offeredWho(lead) : ", "who:"];
+    try {
+      if (TEAMJOIN.split(swap[0]).length !== 2) throw new Error("plant anchor not in team-join.js once");
+      const tjUrl = "data:text/javascript;base64," + Buffer.from(TEAMJOIN.replace(swap[0], swap[1]).replace(/from "\.\//g, 'from "' + DIR)).toString("base64");
+      const tj = await import(tjUrl);
+      const pg = await import("data:text/javascript;base64," + Buffer.from(SIGNIN.replace('from "./team-join.js"', 'from "' + tjUrl + '"').replace(/from "\.\//g, 'from "' + DIR)).toString("base64"));
+      red = !(await run("confirmOffered", pg, tj));
+    } catch (e) { why = e.message; }
+    check(red, "djp54 confirm-offered cut in team-join.js: the confirm would say the lead invites" + (why ? " (" + why + ")" : ""));
+  }
   {
     let red = false;
     RENEW_SWAP = ["  if (typeof signinJoinKnockNow === \"function\") signinJoinKnockNow(); /* plant:knock-renew */\n", ""];

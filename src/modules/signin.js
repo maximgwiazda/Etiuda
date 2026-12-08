@@ -96,7 +96,7 @@ function signinInvitedRead(v){
   if(!Array.isArray(v)) return [];
   const name=s=>typeof s==="string" && s.length<=120 ? s : "";
   return v.filter(x=>x && Number.isInteger(x.n) && x.n>=0 && x.n<8).slice(0,8)
-    .map(x=>({n:x.n, lead:name(x.lead), team:name(x.team), id:/^t-[0-9a-f]{16}$/.test(String(x.id)) ? String(x.id) : "", until:signinTimeRead(x.until), confirm:x.confirm===true}));
+    .map(x=>({n:x.n, lead:name(x.lead), team:name(x.team), id:/^t-[0-9a-f]{16}$/.test(String(x.id)) ? String(x.id) : "", until:signinTimeRead(x.until), confirm:x.confirm===true, offered:x.offered===true, ended:x.offered===true && x.ended===true})); /* plant:read-offered */
 }
 function signinTimeRead(v){ return Number.isSafeInteger(v) && v>0 && v<=8.64e15 ? v : 0; } /* plant:read-time */
 const SIGNIN_HOLDING_ON=["trial", "studio-trial", "own", "team", "org"];
@@ -889,10 +889,24 @@ function signinCopyHtml(act){
    refusal's one line where the last Join was refused. In the row's own form, as the doors are drawn. */
 function signinInvitedHtml(invited, refused){
   return (invited||[]).map(x=>'<div class="sgn-code sgn-invite" data-signin-invite-row><span>'+esc(signinInvitedLine(x))+'</span>'
-    +'<button type="button" class="btn primary" data-signin-act="join" data-signin-invite="'+esc(String(x.n))+'">'+esc(t("Join"))+'</button></div>').join("")
+    +signinInviteJoinHtml(x)+'</div>').join("")
     +(refused ? signinJoinRefusedHtml() : "");
 }
+/* A row's Join, or none where the lead's Accept it offers has ended (the shell's `ended`): the service would no longer take it. */
+function signinInviteJoinHtml(x){
+  if(x.ended) return ""; /* plant:offered-no-join */
+  return '<button type="button" class="btn primary" data-signin-act="join" data-signin-invite="'+esc(String(x.n))+'">'+esc(t("Join"))+'</button>';
+}
+/* A LEAD'S ACCEPT THAT WAITS FOR THIS ACCOUNT'S PRESS: who accepted and which team, and its end; once ended, that it ended. Placeholder
+   words, awaiting the copywriter's. */
+function signinOfferedLine(x){
+  const day=x.until ? doorDay(x.until, Date.now()) : "";
+  if(x.ended) return named(named(t("The acceptance of this account's request to join {TEAM} ended on {DATE}."),"{TEAM}",x.team||t("Team")),"{DATE}",day); /* plant:offered-ended-line */
+  const line=named(x.lead ? named(t("{LEAD} has accepted this account's request to join {TEAM}."),"{LEAD}",x.lead) : t("The team leader has accepted this account's request to join {TEAM}."),"{TEAM}",x.team||t("Team"));
+  return day ? line+" "+named(t("This acceptance stands until {DATE}."),"{DATE}",day) : line;
+}
 function signinInvitedLine(x){
+  if(x.offered) return signinOfferedLine(x); /* plant:offered-line */
   /* An address not yet confirmed brings neither name: the nameless line. */
   if(!x.lead && !x.team) return x.until ? t("This account is invited to join a team.")+" "+named(t("Open until {DATE}."),"{DATE}",doorDay(x.until, Date.now())) : t("This account is invited to join a team.");
   /* A lead with no name has the line's own nameless form; nothing stands in for the name. */
@@ -905,6 +919,9 @@ function signinJoinRefusedHtml(kind){
   if(k==="stale") return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("This computer's clock is more than five minutes out, so the sign-in service did not take the request.")+" "+t("Nothing changed. Once the clock is right, try again."))+'</p>'; /* plant:join-stale-said */
   if(k==="signin") return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("Sign in again, then select Join."))+'</p>';
   if(k==="full") return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("No seat is free on this licence. Select Join again when one is free."))+'</p>'; /* plant:join-full-said */
+  /* An offered row's Join that took no seat (the shell's signinOfferSaid). Placeholder words, awaiting the copywriter's. */
+  if(k==="offer-ended") return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("The team leader's acceptance has ended. Ask the team leader for an invitation."))+'</p>'; /* plant:offer-ended-said */
+  if(k==="offer-waiting") return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("The acceptance has ended, and the request to join waits for the team leader again."))+'</p>'; /* plant:offer-waiting-said */
   return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("This invitation could not be accepted. Ask the team leader for a new one."))+'</p>';
 }
 /* The request a Join left waiting for the lead's confirm: the drawn head, and the line naming the provider and the lead. */
@@ -1108,7 +1125,7 @@ function signinAct(act, btn){
     if(inBub && signinOpen) closeSigninPanel();
     const onDoor=!!(btn && typeof btn.closest==="function" && btn.closest("#firstSignin"));
     openInviteConfirm({n:n, lead:x.lead, name:x.team, team:x.id, until:x.until ? doorDay(x.until, Date.now()) : "", origin:inBub ? null : btn,
-      fromSel:onDoor ? '#firstSignin [data-signin-act="join"][data-signin-invite="'+n+'"]' : "",
+      offered:x.offered===true, fromSel:onDoor ? '#firstSignin [data-signin-act="join"][data-signin-invite="'+n+'"]' : "", /* plant:confirm-offered-pass */
       onJoin:k=>signinJoinYes(k).then(r=>{ if(inBub && r && r.refused) openSigninPanel(); return r; })}); /* plant:join-confirm-first */
     return Promise.resolve(null);
   }
@@ -1409,6 +1426,7 @@ export {
   signinClicks,
   signinInvitedHtml,
   signinInvitedLine,
+  signinInviteJoinHtml,
   signinJoinRefusedHtml,
   signinJoinRefusedNow,
   signinJoinWaitWords,
