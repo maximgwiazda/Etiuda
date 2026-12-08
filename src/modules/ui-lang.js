@@ -186,6 +186,7 @@ UI_STRINGS.pl={
   "Not signed":"Bez podpisu",
   "Teams":"Zespoły",
   "The team is paused. The team leader has been notified.":"Zespół jest wstrzymany. Powiadomiono lidera zespołu.",
+  "The team is paused.":"Zespół jest wstrzymany.",
   "This team has moved to another team leader. The organisation's IT keeps this computer on this team.":"Ten zespół przeniesiono do innego lidera zespołu. Dział IT organizacji pozostawia ten komputer w tym zespole.",
   "This team has moved to another team leader, who has not admitted this computer.":"Ten zespół przeniesiono do innego lidera zespołu, który nie przyjął tego komputera.",
   "Signed by {DESK}. Only that team member can change this file.":"Podpis: {DESK}. Ten plik może zmienić tylko ten członek zespołu.",

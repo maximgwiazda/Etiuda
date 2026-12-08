@@ -8512,6 +8512,7 @@ What is typed here stays in this browser.`;
     "Not signed": "Bez podpisu",
     "Teams": "Zespoły",
     "The team is paused. The team leader has been notified.": "Zespół jest wstrzymany. Powiadomiono lidera zespołu.",
+    "The team is paused.": "Zespół jest wstrzymany.",
     "This team has moved to another team leader. The organisation's IT keeps this computer on this team.": "Ten zespół przeniesiono do innego lidera zespołu. Dział IT organizacji pozostawia ten komputer w tym zespole.",
     "This team has moved to another team leader, who has not admitted this computer.": "Ten zespół przeniesiono do innego lidera zespołu, który nie przyjął tego komputera.",
     "Signed by {DESK}. Only that team member can change this file.": "Podpis: {DESK}. Ten plik może zmienić tylko ten członek zespołu.",
@@ -18934,7 +18935,8 @@ What is typed here stays in this browser.`;
     return { step: v.step, until: v.until, readOnly: v.readOnly, swept: v.swept, seen: v.seen === true };
   }
   var LAPSE_LINE = "The team is paused. The team leader has been notified.";
-  function lapseNote() {
+  function lapseNote(lapse) {
+    if (lapse && lapse.step === "ended") return t("The team is paused.");
     return t(LAPSE_LINE);
   }
   function moveHeldNote(why) {
@@ -18957,7 +18959,7 @@ What is typed here stays in this browser.`;
     lapseUp = want;
     if (!l) return;
     const team = l.team, step = l.lapse.step;
-    eNotice("eTeamLapse", lapseNote(), "", () => {
+    eNotice("eTeamLapse", lapseNote(l.lapse), "", () => {
       lapseDismissed.add(want);
       if (lapseUp === want) lapseUp = "";
       joinAsk("lapse-seen", team, step);

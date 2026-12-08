@@ -256,10 +256,14 @@ function lapseKept(v){
   if(v.step==="grace" && (v.until===null || v.readOnly===null)) return null;
   return {step:v.step, until:v.until, readOnly:v.readOnly, swept:v.swept, seen:v.seen===true};
 }
-/* The one line a team member is told of a lapse, whatever its step (the team leader's own notices are Studio's). */
+/* The one line a team member is told of a lapse, at every step but "ended" (lapseNote); the team leader's own notices are Studio's. */
 const LAPSE_LINE="The team is paused. The team leader has been notified.";
-/* The team's row in Settings says it, for as long as the lapse lasts. */
-function lapseNote(){ return t(LAPSE_LINE); }
+/* The team's row in Settings says it, for as long as the lapse lasts. A team ended on its relay has no team leader to be notified,
+   so it says the first sentence alone. */
+function lapseNote(lapse){
+  if(lapse && lapse.step==="ended") return t("The team is paused."); /* plant:lapse-ended-words */
+  return t(LAPSE_LINE);
+}
 /* Why a move of this team's members left this desk on it: machine policy holds it here, or the new team leader did not let it in. */
 function moveHeldNote(why){
   if(why==="policy") return t("This team has moved to another team leader. The organisation's IT keeps this computer on this team.");
@@ -285,7 +289,7 @@ function syncLapseNotice(){
   lapseUp=want;
   if(!l) return;
   const team=l.team, step=l.lapse.step;
-  eNotice("eTeamLapse", lapseNote(), "", ()=>{
+  eNotice("eTeamLapse", lapseNote(l.lapse), "", ()=>{
     lapseDismissed.add(want);
     if(lapseUp===want) lapseUp="";
     joinAsk("lapse-seen", team, step);

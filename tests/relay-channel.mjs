@@ -5596,13 +5596,16 @@ if (deskOn()) try {
           "978l a team whose members moved without this desk says why on its row in English and Polish, machine policy or the new team leader's door, and nothing for a reason the page does not know: "
           + JSON.stringify(heldSaid));
 
-        /* (e) the team ended by its team leader, this desk not moved: the lapse's one line, on the row and once as a notice. */
+        /* (e) the team ended on its relay, this desk not moved: the team has no leader to be notified, so the line's first sentence alone, on
+           the row and once as a notice. */
+        const ENDED_EN = "The team is paused.", ENDED_PL = "Zespół jest wstrzymany.";
         const madeE = lapseMade;
         await hand(await viewWith(paid, { moveHeld: undefined, lapse: { step: "ended", until: null, readOnly: null, swept: null, seen: false } }));
         const endedNotice = notice(), endedEn = settings("en"), endedPl = settings("pl");
-        check(lapseMade - madeE === 1 && endedNotice === LINE_EN && endedEn.indexOf(LINE_EN) >= 0 && endedPl.indexOf(LINE_PL) >= 0,
-          "978m a team ended by its team leader and this desk not moved says the one line on its row in English and Polish and once as a notice: notices "
-          + (lapseMade - madeE) + ", text " + JSON.stringify(endedNotice) + ", settings en " + (endedEn.indexOf(LINE_EN) >= 0) + ", pl " + (endedPl.indexOf(LINE_PL) >= 0));
+        const alone = (h, first, line) => h.indexOf(first) >= 0 && h.indexOf(line) < 0;
+        check(lapseMade - madeE === 1 && endedNotice === ENDED_EN && alone(endedEn, ENDED_EN, LINE_EN) && alone(endedPl, ENDED_PL, LINE_PL),
+          "978m a team ended on its relay and this desk not moved says only that the team is paused, on its row in English and Polish and once as a notice: notices "
+          + (lapseMade - madeE) + ", text " + JSON.stringify(endedNotice) + ", settings en " + alone(endedEn, ENDED_EN, LINE_EN) + ", pl " + alone(endedPl, ENDED_PL, LINE_PL));
         await dismiss();
       } catch (e) {
         check(false, "978 the lapse at the desk: " + (e && e.stack ? e.stack : e));
