@@ -28,6 +28,9 @@ function marginKnown(vars){
 function marginTokens(text,known){
   const out=[], s=String(text==null?"":text);
   s.replace(MARGIN_TOKEN,(raw,inner,at)=>{
+    /* A name in a pair of braces is another platform's placeholder, not a variable, and the margin says nothing of it;
+       a name with one stray brace beside it is a token with a stray brace and is read as one. */
+    if(s.charAt(at-1)==="{" && s.charAt(at+raw.length)==="}") return raw; // plant:margin-double
     const m=MARGIN_NAME.exec(inner);
     const ok=!!m && (m[2]==null ? known.bare.has(m[1]) : known.args.has(m[1]));
     out.push({at:at, end:at+raw.length, raw:raw, inner:inner, known:ok});
