@@ -5670,18 +5670,39 @@ body.e-host .row .win-btn:focus-visible{outline-offset:-2px}
     tip.style.top = ty == null ? "" : ty - BUB.tip / 2 + "px";
     return { side, top, left, tip: tx == null ? ty : tx, width: w, height: h };
   }
+  var BUB_HOSTS = "#screenHost,#modal,#list";
+  var BUB_LOST_MS = 350;
+  var BUB_HUNG = /* @__PURE__ */ new WeakMap();
+  function bubViewKey(host) {
+    if (host === "modal") {
+      const m = document.getElementById("modal");
+      return m && !m.hidden ? "open" : "shut";
+    }
+    const on = document.querySelector("#tabsBar .tab.on");
+    const tab = on ? on.getAttribute("data-sid") ? "s:" + on.getAttribute("data-sid") : "t:" + (on.getAttribute("data-tid") || "") : "";
+    if (host !== "screenHost") return tab;
+    const sec = document.querySelector("#screenHost .sx-sec.on");
+    return tab + "|" + (sec ? sec.textContent.trim() : "");
+  }
   function hangBubble(el, origin, opts) {
     if (!el || !el.isConnected) return () => {
     };
-    let raf = 0, placed = false;
-    const box = () => {
+    const was = BUB_HUNG.get(el);
+    if (was) was();
+    const leave = opts && typeof opts.leave === "function" ? opts.leave : null;
+    let raf = 0, placed = false, home = null, lostAt = 0, timer = 0;
+    const find = () => {
       let o = null;
       try {
         o = typeof origin === "function" ? origin() : origin;
       } catch (e) {
         o = null;
       }
-      if (!o || !o.isConnected) return null;
+      return o && o.isConnected ? o : null;
+    };
+    const box = () => {
+      const o = find();
+      if (!o) return null;
       const r = o.getBoundingClientRect();
       return r.width || r.height ? r : null;
     };
@@ -5692,11 +5713,42 @@ body.e-host .row .win-btn:focus-visible{outline-offset:-2px}
       if (on) ENDS.forEach((n) => removeEventListener(n, again, { capture: true }));
       if (raf) cancelAnimationFrame(raf);
       raf = 0;
+      if (timer) clearTimeout(timer);
+      timer = 0;
+      if (BUB_HUNG.get(el) === drop) BUB_HUNG.delete(el);
+    };
+    const gone = () => {
+      const o = find();
+      if (!home) {
+        if (!o) return false;
+        const h = o.closest ? o.closest(BUB_HOSTS) : null;
+        home = h ? { host: h.id, key: bubViewKey(h.id) } : { host: "", key: "" };
+      }
+      if (!home.host) return false;
+      if (bubViewKey(home.host) !== home.key) return true;
+      const r = o ? o.getBoundingClientRect() : null;
+      if (r && (r.width || r.height)) {
+        lostAt = 0;
+        return false;
+      }
+      const now = Date.now();
+      if (!lostAt) lostAt = now;
+      if (now - lostAt >= BUB_LOST_MS) return true;
+      if (!timer && typeof setTimeout === "function") timer = setTimeout(() => {
+        timer = 0;
+        again();
+      }, BUB_LOST_MS - (now - lostAt) + 30);
+      return false;
     };
     const place = () => {
       raf = 0;
       if (!el.isConnected) {
         drop();
+        return;
+      }
+      if (leave && gone()) {
+        drop();
+        leave();
         return;
       }
       const r = box();
@@ -5725,6 +5777,7 @@ body.e-host .row .win-btn:focus-visible{outline-offset:-2px}
     });
     if (document.body) mo.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["hidden", "open", "class", "style"] });
     if (on) ENDS.forEach((n) => addEventListener(n, again, { passive: true, capture: true }));
+    BUB_HUNG.set(el, drop);
     place();
     return drop;
   }
@@ -18439,7 +18492,7 @@ What is typed here stays in this browser.`;
     el.innerHTML = html;
     cutLeaves();
     document.body.appendChild(el);
-    hangBubble(el, origin, { width });
+    hangBubble(el, origin, { width, leave: () => close() });
     const outside = (e) => {
       if (!el.contains(e.target) && !pressOnOwn(id, e.target)) close(true);
     };
@@ -19567,7 +19620,7 @@ What is typed here stays in this browser.`;
     const dropHang = opts.hang && wrap.isConnected && typeof opts.origin === "function" ? hangBubble(wrap, () => {
       const r = originRect();
       return r ? opts.origin() : null;
-    }, { width: opts.width || 340, prefer: opts.prefer || "below" }) : null;
+    }, { width: opts.width || 340, prefer: opts.prefer || "below", leave: () => close() }) : null;
     if (typeof addEventListener === "function") addEventListener("resize", place);
     let closed = false;
     const onOutside = (e) => {
@@ -20792,7 +20845,7 @@ What is typed here stays in this browser.`;
         } catch (e) {
         }
       }
-      hangBubble(el, originFn, { width: 360 });
+      hangBubble(el, originFn, { width: 360, leave: () => close() });
     };
     const originFn = () => shareBtnOf(id) || fallbackOrigin || document.querySelector(cardSel2(id));
     const outside = (e) => {
@@ -20919,7 +20972,7 @@ What is typed here stays in this browser.`;
     cutLeaves();
     document.body.appendChild(el);
     renderPicker();
-    hangBubble(el, originFn, { width: 360 });
+    hangBubble(el, originFn, { width: 360, leave: () => close() });
     document.addEventListener("pointerdown", outside, true);
     el.addEventListener("keydown", (e) => {
       if (e.key !== "Escape") return;
@@ -20974,7 +21027,7 @@ What is typed here stays in this browser.`;
       const noteHtml = cur.note ? '<p class="e-share-in-note" data-i18n-skip>' + esc(cur.note) + "</p>" : "";
       el.innerHTML = '<h3 id="eShareInT">' + esc(t("{NAME} shared a card with you").replace("{NAME}", cur.fromName || cur.from)) + "</h3>" + noteHtml + previewCardHtml(cur.card || {}) + '<p class="e-share-in-sub">' + esc(t("Keep adds it to this desk as a card of its own: a copy that stays as it is, whatever happens to the original.")) + '</p><p class="e-share-in-why" role="alert" hidden></p><div class="tour-actions"><button type="button" class="btn" data-share-in="later">' + esc(t("Later")) + '</button><button type="button" class="btn" data-share-in="decline">' + esc(t("Decline")) + '</button><button type="button" class="btn primary" data-share-in="keep">' + esc(t("Keep")) + "</button></div>";
       wireItemEvents(cur);
-      hangBubble(el, originFn, { width: 380 });
+      hangBubble(el, originFn, { width: 380, leave: () => close() });
     };
     const originFn = () => document.getElementById("eShareShow") || document.getElementById("eShareRow");
     const outside = (e) => {
@@ -27863,7 +27916,7 @@ What is typed here stays in this browser.`;
       line.textContent = String(s || "").split("{ADDRESS}").join(host);
     };
     say(t("Sends this card's words to {ADDRESS}. The card itself changes only if you approve the result."));
-    const drop = hangBubble(el, () => rwButtonOf(id), { prefer: "above", width: 340 });
+    const drop = hangBubble(el, () => rwButtonOf(id), { prefer: "above", width: 340, leave: closeRewordMenu });
     const outside = (e) => {
       if (!el.contains(e.target) && !(e.target.closest && e.target.closest('[data-act="reword"]'))) closeRewordMenu();
     };
@@ -35344,7 +35397,7 @@ What is typed here stays in this browser.`;
     el.innerHTML = "<p>" + esc(t("Loading a catalog file erases the cards you made with no catalog loaded. Export them as a catalog file of their own first?")) + '</p><div class="tour-actions"><button type="button" class="btn" id="eLooseLoad">' + esc(t("Load anyway")) + '</button><button type="button" class="btn primary" id="eLooseExport">' + esc(t("Export…")) + "</button></div>";
     cutLeaves();
     document.body.appendChild(el);
-    hangBubble(el, from);
+    hangBubble(el, from, { leave: () => close() });
     const close = () => dismissNode(el);
     el.querySelector("#eLooseLoad").onclick = () => {
       close();
@@ -36657,7 +36710,7 @@ What is typed here stays in this browser.`;
   function mtResetRow() {
     return '<div class="set-row mt-reset" id="mtResetRow"><div class="set-label">' + esc(t("Reset Etiuda")) + "<small>" + esc(t("Returns this desk to a fresh install. It signs this computer out first, so it will need to sign in again.")) + '</small></div><div class="set-ctl"><button type="button" class="btn danger" id="mtReset">' + esc(t("Reset Etiuda")) + "</button></div></div>";
   }
-  function resetAsk(cls, html, first) {
+  function resetAsk(cls, html, first, stay) {
     const was = document.getElementById("eResetAsk");
     if (was) was.remove();
     const el = document.createElement("div");
@@ -36668,13 +36721,19 @@ What is typed here stays in this browser.`;
     el.innerHTML = html;
     cutLeaves();
     document.body.appendChild(el);
-    hangBubble(el, () => document.getElementById("mtReset"), { prefer: "above" });
+    const answer = () => {
+      const b = el.querySelector("#" + first);
+      if (b) b.click();
+    };
+    hangBubble(el, () => {
+      const b = document.getElementById("mtReset");
+      return stay && !(b && b.getClientRects().length) ? document.getElementById("settingsBtn") : b;
+    }, stay ? { prefer: "above" } : { prefer: "above", leave: answer });
     el.addEventListener("keydown", (e) => {
       if (e.key !== "Escape") return;
       e.preventDefault();
       e.stopPropagation();
-      const b = el.querySelector("#" + first);
-      if (b) b.click();
+      answer();
     });
     return el;
   }
@@ -36733,7 +36792,8 @@ What is typed here stays in this browser.`;
     const el = resetAsk(
       "mt-reset-unfinished",
       '<h3 id="eResetAskT" data-i18n-skip></h3><p>' + esc(t(RESET_NEXT)) + '</p><div class="tour-actions"><button type="button" class="btn danger" id="mtResetAgain">' + esc(t("Try again")) + '</button><button type="button" class="btn primary" id="mtResetStop">' + esc(t("Stop the reset")) + "</button></div>",
-      "mtResetStop"
+      "mtResetStop",
+      true
     );
     el.querySelector("#eResetAskT").textContent = line;
     const done = () => dismissNode(el);
@@ -37454,7 +37514,7 @@ What is typed here stays in this browser.`;
     if (!boxes.length) return;
     const known = marginKnown(catalogVariables());
     const sil = { fields: {}, langs: {} };
-    let bub = null, box = null, cur = null, folded = false, spoken = /* @__PURE__ */ new Set(), pauseT = 0, acting = false, dead = false;
+    let bub = null, box = null, cur = null, folded = false, spoken = /* @__PURE__ */ new Set(), pauseT = 0, acting = false, dead = false, away = false;
     let moveAt = null, moveRaf = 0;
     const active = () => boxes.find((b) => b.ta.closest && b.ta.closest(".lang-pane.on")) || null;
     const findings = (b) => marginFindings({
@@ -37543,6 +37603,7 @@ What is typed here stays in this browser.`;
       }
       cur = null;
       folded = false;
+      away = false;
       unmarkTabs();
     };
     const show = (b, fl, i, viaKey) => {
@@ -37558,6 +37619,7 @@ What is typed here stays in this browser.`;
       box = b;
       cur = f;
       folded = false;
+      away = false;
       unmarkTabs();
       if (f.kind === "lang") {
         const tab = tabFor(b, f.l);
@@ -37671,6 +37733,26 @@ What is typed here stays in this browser.`;
       const at = bub && !folded && box === b && cur ? fl.findIndex((x) => marginSame(x, cur)) : -1;
       show(b, fl, at < 0 ? 0 : (at + 1) % fl.length, true);
     };
+    const onAway = (e) => {
+      if (!bub) return;
+      if (e && e.target && e.target.nodeType && (bub.contains(e.target) || box && box.ta === e.target)) return;
+      hide();
+      away = true;
+    };
+    const onCaret = (e) => {
+      if (!away || bub || acting) return;
+      const b = boxes.find((x) => x.ta === e.target);
+      if (!b || !b.ta.isConnected) return;
+      const fl = findings(b), p = b.ta.selectionStart;
+      const i = b.ta.selectionStart !== b.ta.selectionEnd ? -1 : fl.findIndex((f) => f.kind === "field" && p >= f.at && p <= f.end);
+      if (i > -1) show(b, fl, i, false);
+    };
+    const onCaretKey = (e) => {
+      if (/^(Arrow|Home$|End$|Page)/.test(e.key)) onCaret(e);
+    };
+    const onFocus = (e) => {
+      setTimeout(() => onCaret(e), 0);
+    };
     const onBubKey = (e) => {
       if (e.key !== "Escape") return;
       e.preventDefault();
@@ -37750,8 +37832,13 @@ What is typed here stays in this browser.`;
         b.ta.removeEventListener("input", onInput);
         b.ta.removeEventListener("scroll", onScroll);
         b.ta.removeEventListener("mousemove", onMove);
+        b.ta.removeEventListener("click", onCaret);
+        b.ta.removeEventListener("keyup", onCaretKey);
+        b.ta.removeEventListener("focus", onFocus);
       });
       document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onAway, true);
+      removeEventListener("blur", onAway);
       removeEventListener("resize", onResize);
       if (modalCard) {
         modalCard.removeEventListener("click", onTabs);
@@ -37764,11 +37851,16 @@ What is typed here stays in this browser.`;
       b.ta.addEventListener("input", onInput);
       b.ta.addEventListener("scroll", onScroll);
       b.ta.addEventListener("mousemove", onMove);
+      b.ta.addEventListener("click", onCaret);
+      b.ta.addEventListener("keyup", onCaretKey);
+      b.ta.addEventListener("focus", onFocus);
       if (ro) ro.observe(b.ta);
       if (b.ta.offsetWidth) metrics(b);
       paint(b);
     });
     document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onAway, true);
+    addEventListener("blur", onAway);
     addEventListener("resize", onResize);
     if (modalCard) {
       modalCard.addEventListener("click", onTabs);
@@ -38646,7 +38738,7 @@ What is typed here stays in this browser.`;
     el.setAttribute("aria-labelledby", "eClearAskT");
     el.innerHTML = '<h3 id="eClearAskT">' + esc(t("Clear local changes?")) + "</h3><p>" + esc(t("Every change made to the content on this computer is removed: your edits to cards, your own cards and intents, changes to categories, roles and variables, and stars, hidden cards and the order of cards. The catalog returns to its delivered state.")) + "</p>" + (eHasBranch() ? "<p>" + esc(t("In a team, the changes this desk shared with the team leader are removed too, including any not yet reviewed.")) + "</p>" : "") + "<p>" + esc(t("The catalog file, team, licence, folder setting and agent's name are kept. Undo restores the changes until Etiuda closes. After a restart, they cannot be restored.")) + '</p><div class="tour-actions"><button type="button" class="btn" id="eClearGo">' + esc(t("Confirm")) + '</button><button type="button" class="btn primary" id="eClearStay">' + esc(t("Cancel")) + "</button></div>";
     document.body.appendChild(el);
-    hangBubble(el, () => document.getElementById("mgWipe"));
+    hangBubble(el, () => document.getElementById("mgWipe"), { leave: () => dismissNode(el) });
     el.querySelector("#eClearGo").onclick = () => {
       dismissNode(el);
       clearLocalMemory();
@@ -42864,7 +42956,7 @@ What is typed here stays in this browser.`;
     el.appendChild(p);
     document.body.appendChild(el);
     btn.setAttribute("aria-expanded", "true");
-    const drop = hangBubble(el, () => document.querySelector('#setBody [data-sync-act="why"]'));
+    const drop = hangBubble(el, () => document.querySelector('#setBody [data-sync-act="why"]'), { leave: syncWhyClose });
     const onDown = (e) => {
       if (!el.contains(e.target) && !(e.target.closest && e.target.closest('[data-sync-act="why"]'))) syncWhyClose();
     };
@@ -42897,7 +42989,7 @@ What is typed here stays in this browser.`;
     el.setAttribute("aria-labelledby", "eSyncDeleteT");
     el.innerHTML = '<h3 id="eSyncDeleteT">' + esc(t("Delete the synced copy?")) + "</h3><p>" + esc(t("The copy in your account is deleted. Each computer keeps what it has. A computer signed in later starts without it, unless another computer still syncs.")) + '</p><div class="tour-actions"><button type="button" class="btn" id="eSyncDel">' + esc(t("Confirm")) + '</button><button type="button" class="btn primary" id="eSyncStay">' + esc(t("Cancel")) + "</button></div>";
     document.body.appendChild(el);
-    hangBubble(el, () => document.querySelector('#setBody [data-sync-act="delete"]'));
+    hangBubble(el, () => document.querySelector('#setBody [data-sync-act="delete"]'), { leave: () => shut() });
     const shut = () => {
       el.remove();
       removeEventListener("keydown", onEsc, true);

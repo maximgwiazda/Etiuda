@@ -831,7 +831,7 @@ function openTeamBubble(opts){
   };
   place();
   const dropHang=(opts.hang && wrap.isConnected && typeof opts.origin==="function")
-    ? hangBubble(wrap, ()=>{ const r=originRect(); return r ? opts.origin() : null; }, {width:opts.width||340, prefer:opts.prefer||"below"})
+    ? hangBubble(wrap, ()=>{ const r=originRect(); return r ? opts.origin() : null; }, {width:opts.width||340, prefer:opts.prefer||"below", leave:()=>close()})
     : null;
   if(typeof addEventListener==="function") addEventListener("resize",place);
   let closed=false;

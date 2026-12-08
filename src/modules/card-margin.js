@@ -183,7 +183,7 @@ function wireCardMargin(base){
   if(!boxes.length) return;
   const known=marginKnown(catalogVariables());
   const sil={fields:{}, langs:{}};
-  let bub=null, box=null, cur=null, folded=false, spoken=new Set(), pauseT=0, acting=false, dead=false;
+  let bub=null, box=null, cur=null, folded=false, spoken=new Set(), pauseT=0, acting=false, dead=false, away=false;
   let moveAt=null, moveRaf=0;
   const active=()=>boxes.find(b=>b.ta.closest && b.ta.closest(".lang-pane.on"))||null;
   const findings=b=>marginFindings({text:b.ta.value, base:b.base, known:known, silenced:sil,
@@ -234,7 +234,7 @@ function wireCardMargin(base){
   };
   const hide=()=>{
     if(bub){ const b=bub; bub=null; dismissNode(b); }
-    cur=null; folded=false;
+    cur=null; folded=false; away=false;
     unmarkTabs();
   };
   const show=(b,fl,i,viaKey)=>{
@@ -247,7 +247,7 @@ function wireCardMargin(base){
       bub.innerHTML=marginBubbleHtml(f,i+1,fl.length,known);
       document.body.appendChild(bub);
     } else bub.innerHTML=marginBubbleHtml(f,i+1,fl.length,known);
-    box=b; cur=f; folded=false;
+    box=b; cur=f; folded=false; away=false;
     unmarkTabs();
     if(f.kind==="lang"){ const tab=tabFor(b,f.l); if(tab) tab.classList.add("me-stale"); }
     paint(b,fl);
@@ -344,6 +344,24 @@ function wireCardMargin(base){
     const at=(bub && !folded && box===b && cur) ? fl.findIndex(x=>marginSame(x,cur)) : -1;
     show(b,fl,at<0 ? 0 : (at+1)%fl.length,true);
   };
+  /* A press anywhere but the bubble and the box it speaks of, or the window losing the focus, puts the bubble away and nothing else:
+     the wave, the count and F8 keep every finding, and the caret coming back to the marked word brings the bubble back. */
+  const onAway=e=>{
+    if(!bub) return;
+    if(e && e.target && e.target.nodeType && (bub.contains(e.target) || (box && box.ta===e.target))) return; /* plant:margin-away-inside */
+    hide(); /* plant:margin-away-hides */
+    away=true; /* plant:margin-away-keeps */
+  };
+  const onCaret=e=>{
+    if(!away || bub || acting) return;
+    const b=boxes.find(x=>x.ta===e.target);
+    if(!b || !b.ta.isConnected) return;
+    const fl=findings(b), p=b.ta.selectionStart;
+    const i=b.ta.selectionStart!==b.ta.selectionEnd ? -1 : fl.findIndex(f=>f.kind==="field" && p>=f.at && p<=f.end);
+    if(i>-1) show(b,fl,i,false); /* plant:margin-caret-back */
+  };
+  const onCaretKey=e=>{ if(/^(Arrow|Home$|End$|Page)/.test(e.key)) onCaret(e); };
+  const onFocus=e=>{ setTimeout(()=>onCaret(e),0); };
   const onBubKey=e=>{
     if(e.key!=="Escape") return;
     e.preventDefault(); e.stopPropagation();
@@ -402,8 +420,13 @@ function wireCardMargin(base){
       b.ta.removeEventListener("input",onInput);
       b.ta.removeEventListener("scroll",onScroll);
       b.ta.removeEventListener("mousemove",onMove);
+      b.ta.removeEventListener("click",onCaret);
+      b.ta.removeEventListener("keyup",onCaretKey);
+      b.ta.removeEventListener("focus",onFocus);
     });
     document.removeEventListener("keydown",onKey);
+    document.removeEventListener("pointerdown",onAway,true);
+    removeEventListener("blur",onAway);
     removeEventListener("resize",onResize);
     if(modalCard){ modalCard.removeEventListener("click",onTabs); modalCard.removeEventListener("scroll",place,true); }
     if(ro) ro.disconnect();
@@ -413,11 +436,16 @@ function wireCardMargin(base){
     b.ta.addEventListener("input",onInput);
     b.ta.addEventListener("scroll",onScroll);
     b.ta.addEventListener("mousemove",onMove);
+    b.ta.addEventListener("click",onCaret);
+    b.ta.addEventListener("keyup",onCaretKey);
+    b.ta.addEventListener("focus",onFocus);
     if(ro) ro.observe(b.ta);
     if(b.ta.offsetWidth) metrics(b);
     paint(b);
   });
   document.addEventListener("keydown",onKey);
+  document.addEventListener("pointerdown",onAway,true);
+  addEventListener("blur",onAway);
   addEventListener("resize",onResize);
   if(modalCard){ modalCard.addEventListener("click",onTabs); modalCard.addEventListener("scroll",place,true); }
   if(mo) mo.observe(modalCard,{childList:true});

@@ -81,7 +81,7 @@ function flagBubble(id, html, origin, width, after){
   el.innerHTML=html;
   cutLeaves();
   document.body.appendChild(el);
-  hangBubble(el, origin, {width:width});
+  hangBubble(el, origin, {width:width, leave:()=>close()});
   const outside=e=>{ if(!el.contains(e.target) && !pressOnOwn(id, e.target)) close(true); };
   /* Closed from inside, the focus goes back to the card's own button. */
   const close=how=>{

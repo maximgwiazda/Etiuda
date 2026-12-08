@@ -483,7 +483,7 @@ function syncWhyOpen(btn){
   el.appendChild(p);
   document.body.appendChild(el);
   btn.setAttribute("aria-expanded","true");
-  const drop=hangBubble(el, ()=>document.querySelector('#setBody [data-sync-act="why"]'));
+  const drop=hangBubble(el, ()=>document.querySelector('#setBody [data-sync-act="why"]'), {leave:syncWhyClose});
   /* A press elsewhere or Escape takes it away; the press on the button itself toggles it. */
   const onDown=e=>{ if(!el.contains(e.target) && !(e.target.closest && e.target.closest('[data-sync-act="why"]'))) syncWhyClose(); };
   const onEsc=e=>{ if(e.key==="Escape" && el.isConnected){ e.preventDefault(); e.stopPropagation(); syncWhyClose(); } };
@@ -512,7 +512,7 @@ function askSyncDelete(){
     +'<div class="tour-actions"><button type="button" class="btn" id="eSyncDel">'+esc(t("Confirm"))+'</button>'
     +'<button type="button" class="btn primary" id="eSyncStay">'+esc(t("Cancel"))+'</button></div>';
   document.body.appendChild(el);
-  hangBubble(el, ()=>document.querySelector('#setBody [data-sync-act="delete"]'));
+  hangBubble(el, ()=>document.querySelector('#setBody [data-sync-act="delete"]'), {leave:()=>shut()});
   /* Escape is taken on the window, ahead of the section's own Escape on the document, while the question stands. */
   const shut=()=>{ el.remove(); removeEventListener("keydown", onEsc, true); };
   const onEsc=e=>{

@@ -15037,7 +15037,7 @@ function firstCloseTraced(win) {
 }
 /* THE TRAY BUBBLE: at the first close of a start the desk's own blue bubble stands over the tray icon, in place of Windows's
    notification. Once a start; Don't show again writes trayBubble false to the place file, which Settings reads and writes too. */
-const BUBBLE_W = 360, BUBBLE_PAD = 20, BUBBLE_MS = 9000;
+const BUBBLE_W = 360, BUBBLE_MIN = 240, BUBBLE_PAD = 20, BUBBLE_MS = 9000;
 let bubbleWin = null, bubbleTimer = null, bubbleSized = null, bubbleDesk = null;
 function bubbleOn() {
   return readWindowMeta().trayBubble !== false; /* plant:bubble-key */
@@ -15093,8 +15093,33 @@ function bubbleDoc(w, side, tip) {
     + '<i class="bub-tip" aria-hidden="true" style="left:' + (tip == null ? 0 : tip) + 'px"></i></div>\n'
     + '\n';
 }
+/* RUN IN THE BUBBLE'S PAGE, as source (lo and hi are its floor and ceiling): the bubble closes on the widest line its text came to or on
+   its row of buttons if that is wider, as the desk's bubbles do (--bub-fit), and answers {w, h} in the page's pixels. A width that
+   does not hold the shape (a line more) keeps the ceiling. */
+function bubbleMeasure(lo, hi) {
+  var e = document.querySelector(".bub");
+  e.style.width = hi + "px";
+  var cs = getComputedStyle(e), edge = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight), tall = e.offsetHeight;
+  var blocks = new Map(), walk = document.createTreeWalker(e, 4), n, widest = 0;
+  while ((n = walk.nextNode())) {
+    if (!n.nodeValue.trim() || n.parentNode.closest(".acts")) continue;
+    var owner = n.parentNode.closest("h3,p"), r = document.createRange();
+    r.selectNodeContents(n);
+    if (!blocks.has(owner)) blocks.set(owner, new Map());
+    var lines = blocks.get(owner), rects = r.getClientRects();
+    for (var i = 0; i < rects.length; i++) { var top = Math.round(rects[i].top); lines.set(top, (lines.get(top) || 0) + rects[i].width); }
+  }
+  blocks.forEach(function (lines) { lines.forEach(function (w) { widest = Math.max(widest, w); }); });
+  var acts = e.querySelector(".acts"), btns = acts ? acts.querySelectorAll(".btn") : [], row = 0;
+  for (var j = 0; j < btns.length; j++) row += btns[j].offsetWidth;
+  if (btns.length > 1) row += (parseFloat(getComputedStyle(acts).columnGap) || 0) * (btns.length - 1);
+  var w = Math.max(lo, Math.min(hi, Math.ceil(Math.max(widest, row) + edge) + 1)); /* plant:bubble-fit */
+  e.style.width = w + "px";
+  if (e.offsetHeight > tall || e.scrollWidth > e.clientWidth + 1) { w = hi; e.style.width = hi + "px"; }
+  return { w: w, h: Math.ceil(e.getBoundingClientRect().height) };
+}
 /* Made only here, shown without focus: the chat under it keeps both the focus and the keyboard. No global shortcut is held, so Esc stays
-   with the program in front. Returns whether a window was made; the placing waits for the page's height (etiuda:bubble-size). */
+   with the program in front. Returns whether a window was made; the placing waits for the page's width and height. */
 function showTrayBubble(win) {
   if (typeof BrowserWindow !== "function" || !screen) return false;
   hideTrayBubble();
@@ -15105,11 +15130,11 @@ function showTrayBubble(win) {
   let d;
   try { d = real ? screen.getDisplayNearestPoint({ x: Math.round(bounds.x + bounds.width / 2), y: Math.round(bounds.y + bounds.height / 2) }) : screen.getPrimaryDisplay(); }
   catch { d = screen.getPrimaryDisplay(); }
-  const bwid = sizePx(BUBBLE_W), pad = sizePx(BUBBLE_PAD);
-  const place = (h) => bubblePlace({ bounds: bounds, display: { bounds: d.bounds, workArea: d.workArea }, size: { width: bwid, height: sizePx(h) } });
-  const first = place(160);
+  const pad = sizePx(BUBBLE_PAD);
+  const place = (w, h) => bubblePlace({ bounds: bounds, display: { bounds: d.bounds, workArea: d.workArea }, size: { width: sizePx(w), height: sizePx(h) } });
+  const first = place(BUBBLE_W, 160);
   const bw = new BrowserWindow({
-    width: bwid + 2 * pad, height: sizePx(160) + 2 * pad, show: false, frame: false, resizable: false, focusable: false,
+    width: sizePx(BUBBLE_W) + 2 * pad, height: sizePx(160) + 2 * pad, show: false, frame: false, resizable: false, focusable: false,
     transparent: true, alwaysOnTop: true, skipTaskbar: true, minimizable: false, maximizable: false, fullscreenable: false, hasShadow: false,
     title: "Etiuda", webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, webviewTag: false, webSecurity: true, spellcheck: false },
   });
@@ -15117,24 +15142,32 @@ function showTrayBubble(win) {
   bw.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   bw.webContents.on("will-navigate", (e, url) => { e.preventDefault(); bubbleAct(bubbleGo(url || e.url)); });
   bw.on("closed", () => { if (bubbleWin === bw) hideTrayBubble(); });
-  bubbleSized = (h) => {
+  bubbleSized = (w, h) => {
     bubbleSized = null;
     if (bw.isDestroyed() || bubbleWin !== bw) return;
+    const ww = Math.max(BUBBLE_MIN, Math.min(BUBBLE_W, Math.round(Number(w) || BUBBLE_W)));
     const hh = Math.max(60, Math.min(400, Math.round(Number(h) || 160)));
-    const at = place(hh);
-    bw.setBounds({ x: at.x - pad, y: at.y - pad, width: bwid + 2 * pad, height: sizePx(hh) + 2 * pad });
-    bw.setAlwaysOnTop(true, "pop-up-menu");
-    bw.showInactive();
-    const desk = liveWin(win) ? win : null;
-    if (desk) { bubbleDesk = { win: desk, fn: hideTrayBubble }; desk.once("show", hideTrayBubble); }
-    bubbleTimer = setTimeout(hideTrayBubble, BUBBLE_MS);
+    const at = place(ww, hh);
+    bw.setBounds({ x: at.x - pad, y: at.y - pad, width: sizePx(ww) + 2 * pad, height: sizePx(hh) + 2 * pad });
+    /* The page was drawn at the ceiling with its pointer for that width; it takes the width and the pointer's place before it shows. */
+    const reveal = () => {
+      if (bw.isDestroyed() || bubbleWin !== bw) return;
+      bw.setAlwaysOnTop(true, "pop-up-menu");
+      bw.showInactive();
+      const desk = liveWin(win) ? win : null;
+      if (desk) { bubbleDesk = { win: desk, fn: hideTrayBubble }; desk.once("show", hideTrayBubble); }
+      bubbleTimer = setTimeout(hideTrayBubble, BUBBLE_MS);
+    };
+    const tipAt = at.tip == null ? 0 : Math.round(at.tip * 100 / sizeNow());
+    bw.webContents.executeJavaScript("(function(){var e=document.querySelector('.bub'),t=e&&e.querySelector('.bub-tip');if(e)e.style.width='" + ww
+      + "px';if(t)t.style.left='" + tipAt + "px'})()").then(reveal, reveal);
   };
-  setTimeout(() => { if (bubbleSized && bubbleWin === bw) bubbleSized(160); }, 800);
+  setTimeout(() => { if (bubbleSized && bubbleWin === bw) bubbleSized(BUBBLE_W, 160); }, 800);
   bw.webContents.on("dom-ready", () => { sizeApply(bw); }); /* plant:size-bubble */
   bw.webContents.once("did-finish-load", () => {
     sizeApply(bw);
-    bw.webContents.executeJavaScript("(function(){var e=document.querySelector('.bub');return e?Math.ceil(e.getBoundingClientRect().height):0})()")
-      .then((h) => { if (bubbleSized && bubbleWin === bw) bubbleSized(h); }, () => {});
+    bw.webContents.executeJavaScript("(" + bubbleMeasure.toString() + ")(" + BUBBLE_MIN + "," + BUBBLE_W + ")")
+      .then((m) => { if (bubbleSized && bubbleWin === bw) bubbleSized(m && m.w, m && m.h); }, () => {});
   });
   bw.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(bubbleDoc(w, first.side, first.tip == null ? first.tip : Math.round(first.tip * 100 / sizeNow()))));
   return true;
