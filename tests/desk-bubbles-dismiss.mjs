@@ -40,7 +40,7 @@ E.ensureOutputs();
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ENGINE_URL = "file:///" + path.join(ROOT, "engine", "etiuda.html").replace(/\\/g, "/");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 14 + 11;
+const EXPECTED = 16 + 12;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -193,7 +193,7 @@ const m7 = r => !r.blur.bub && r.typed.bub && r.typed.waves === r.blur.waves;
 const here = (page, sel) => page.evaluate(sel => !!document.querySelector(sel), sel);
 const hangRun = async url => {
   const { ctx, page } = await deskPage(browser, url);
-  const out = { unfinished: { stays: false } };
+  const out = { unfinished: { stays: false }, invHeld: null };
   const step = stepOf(out);
   const first = await page.evaluate(() => document.querySelector("#list .card[data-id]").dataset.id);
   const card = '#list .card[data-id="' + first + '"]';
@@ -267,12 +267,34 @@ const hangRun = async url => {
       return { stays: true, side: b.getAttribute("data-side"), gap: Math.round(Math.min(Math.abs(r.top - c.bottom), Math.abs(c.top - r.bottom))), over: r.left < c.right && r.right > c.left };
     });
   });
+  /* h6: an invitation's confirm, its Join pressed in Settings, then another view: it goes as Cancel, the page lets go of the invitation */
+  await step(async () => {
+    await p.evaluate(() => { try { closeModal(); } catch (e) {} });
+    await shut();
+    await p.evaluate(() => openSettings());
+    await sleep(500);
+    await p.evaluate(() => {
+      window.__cancelled = 0;
+      const btn = document.querySelector("#screenHost .sx-sec");
+      openInviteConfirm({ n: 1, lead: "Ada", name: "Bench team", team: "", until: "", origin: btn, fromSel: "", onJoin() {}, onCancel() { window.__cancelled++; } });
+    });
+    await sleep(500);
+    out.invOpen = await here(p, "#eTeamJoin");
+    await p.evaluate(() => openManage());
+    await sleep(800);
+    out.invGone = !(await here(p, "#eTeamJoin"));
+    out.invHeld = await p.evaluate(() => ({ mode: inviteHeld().mode, stands: joinStands(), cancelled: window.__cancelled }));
+    await p.evaluate(() => paintJoin());
+    await sleep(600);
+    out.invBack = await here(p, "#eTeamJoin");
+  });
   await s.ctx.close();
   return out;
 };
 const h1 = r => r.rwOpen && !r.rwScreen && !r.rwBack && r.rwAgain;
 const h1c = r => r.rwAgain && !r.rwCard;
 const h2 = r => r.clearOpen && r.clearGone && r.looseOpen && r.looseGone && r.resetOpen && r.resetGone;
+const h6 = r => r.invOpen && r.invGone && !!r.invHeld && r.invHeld.mode === "" && r.invHeld.stands === false && r.invHeld.cancelled === 1 && !r.invBack;
 const h3 = r => r.closeStays && r.proxyStays && r.unfinished.stays && r.unfinished.side !== "none" && r.unfinished.gap <= 16 && r.unfinished.over;
 
 /* h4: each call of hangBubble outside its own module, read from the source: it passes `leave`, or it is a window-level one named here. */
@@ -323,14 +345,30 @@ try {
   check(h1c(hr), "h1b and goes when its card leaves the list", { again: hr.rwAgain, afterCard: hr.rwCard });
   check(h2(hr), "h2 Clear local changes?, the catalog load's question and Reset Etiuda? go when another screen comes in front", hr);
   check(h3(hr), "h3 Close Etiuda?, the proxy's sign-in and the reset the shell waits on stay, the last pointing at the Menu once Maintenance is gone", { close: hr.closeStays, proxy: hr.proxyStays, unfinished: hr.unfinished });
+  check(h6(hr), "h6 an invitation's confirm goes as Cancel when another view comes in front: the page lets go of the invitation (nothing held, the tour not kept waiting), its Cancel is told, and no confirm comes back with the next paint", { open: hr.invOpen, gone: hr.invGone, held: hr.invHeld, back: hr.invBack });
   const calls = callsOf();
   const unnamed = calls.filter(c => !c.leaves && !STAYS[c.file]);
   const named = Object.keys(STAYS).filter(f => !calls.some(c => c.file === f));
   check(calls.length === 17 && !unnamed.length && !named.length, "h4 every call of hangBubble passes leave or is in a file named window-level here, and each name is a file that calls it", { calls: calls.length, unnamed, named });
   const lines = (f, leaves) => calls.filter(c => c.file === f && c.leaves === leaves).length;
+  const teamCalls = [];
+  for (const f of fs.readdirSync(MODS).filter(n => n.endsWith(".js"))) {
+    const text = fs.readFileSync(path.join(MODS, f), "utf8");
+    for (const m of text.matchAll(/openTeamBubble\(\{/g)) {
+      let depth = 0, end = m.index + "openTeamBubble".length;
+      for (; end < text.length; end++) {
+        if (text[end] === "(") depth++;
+        else if (text[end] === ")" && --depth === 0) break;
+      }
+      const call = text.slice(m.index, end);
+      teamCalls.push(f + (/leave\s*:/.test(call) ? (/leave\s*:\s*\(\)\s*=>\s*escape\(\)/.test(call) ? "+escape" : "+other") : "-"));
+    }
+  }
   check(lines("card-share.js", true) === 3 && lines("card-reword.js", true) === 1 && lines("card-flag-desk.js", true) === 1 && lines("catalog-file.js", true) === 1
     && lines("local-memory.js", true) === 1 && lines("team-join.js", true) === 1 && lines("maintenance.js", true) === 1 && lines("settings.js", true) === 2,
   "h4b the callers that hang from a card, the Library, Maintenance or Settings' sync rows each pass leave", calls.map(c => c.file + ":" + c.line + (c.leaves ? "+" : "-")));
+  check(teamCalls.slice().sort().join() === ["catalog-offer.js-", "signin.js-", "team-join.js+escape"].join(),
+    "h4c openTeamBubble's three users: the sign-in panel and the Private notice take its default, the invitation's confirm passes leave as its own Cancel (escape)", teamCalls);
   check(typeof mr.shown.said === "string" && hr.rwOpen === true, "h5 the legs drove the real margin and the real Reword menu: both were standing before anything was done to them");
 
   /* the plants */
@@ -355,6 +393,7 @@ try {
   await run("p9 the Clear local changes question hung with no leave turns h2 red", "src/modules/local-memory.js", swap(", {leave:()=>dismissNode(el)}", ""), hangRun, h2);
   await run("p10 the catalog load's question hung with no leave turns h2 red", "src/modules/catalog-file.js", swap("hangBubble(el, from, {leave:()=>close()});", "hangBubble(el, from);"), hangRun, h2);
   await run("p11 the reset question that the shell waits on hung to leave turns h3 red", "src/modules/maintenance.js", swap("stay ? {prefer:\"above\"} : {prefer:\"above\", leave:answer}", "{prefer:\"above\", leave:answer}"), hangRun, h3);
+  await run("p12 lifting plant:join-leave-cancels (the confirm closing as a bare close) turns h6 red", "src/modules/team-join.js", lift("join-leave-cancels"), hangRun, h6);
 } catch (e) {
   check(false, "run crashed: " + (e && e.stack ? e.stack.split("\n").slice(0, 3).join(" | ") : e));
 } finally {

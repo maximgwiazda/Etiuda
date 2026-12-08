@@ -19448,7 +19448,7 @@ What is typed here stays in this browser.`;
     const dropHang = opts.hang && wrap.isConnected && typeof opts.origin === "function" ? hangBubble(wrap, () => {
       const r = originRect();
       return r ? opts.origin() : null;
-    }, { width: opts.width || 340, prefer: opts.prefer || "below", leave: () => close() }) : null;
+    }, { width: opts.width || 340, prefer: opts.prefer || "below", leave: typeof opts.leave === "function" ? opts.leave : () => close() }) : null;
     if (typeof addEventListener === "function") addEventListener("resize", place);
     let closed = false;
     const onOutside = (e) => {
@@ -19533,7 +19533,9 @@ What is typed here stays in this browser.`;
       onClose: () => {
         if (joinBubbleClose === close) joinBubbleClose = null;
       },
-      onEscape: () => escape()
+      onEscape: () => escape(),
+      leave: () => escape()
+      /* plant:join-leave-cancels */
     });
     const escape = () => {
       if (!p.acts.some((a) => a[0] === "back")) return hide();
