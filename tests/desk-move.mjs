@@ -60,7 +60,7 @@ function decl(start) {
   if (/^const /.test(start)) return src.slice(at + 1, src.indexOf("\n", at + 1));
   return src.slice(at + 1, src.indexOf("\n}", at + 1) + 2);
 }
-const SLICES = ["const SPKI_ED25519 =", "const SIGNIN_KEY_ID =", "const SEALED_TEAM_RE =", "function canonJson(", "function signinVerified(",
+const SLICES = ["const SPKI_ED25519 =", "const SIGNIN_KEY_ID =", "const SEALED_TEAM_RE =", "const MOVE_ALSO_MAX =", "function canonJson(", "function signinVerified(",
   "const SIGNIN_MOVE_FIELDS =", "function signinMoveOk(", "function moveKept(", "function moveFromTeam(", "function signinMoveDue(",
   "function signinMoveNow(", "function moveShownRt(", "function moveArrived(", "function moveSettle(", "function moveHeldBack(", "const HAND_UP_STEM =",
   "function moveHandUp(", "function moveCarried(", "function moveOwe(", "function moveOwedKept(", "function tryMoveOwed(", "const HISTORY_SHA_RE =", "const ANSWER_KIND =", "const ANSWER_LEAD_KIND =",

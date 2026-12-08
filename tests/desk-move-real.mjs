@@ -45,7 +45,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const C = nodeRequire(path.join(ROOT, "relay", "core.cjs"));
 const K = nodeRequire(path.join(ROOT, "relay", "test", "grant-kit.cjs"));
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const LEGS = 6, PLANTS = 14;
+const LEGS = 7, PLANTS = 15;
 const EXPECTED = LEGS + (PLANTS_OFF ? 0 : PLANTS);
 
 const SHIPPED = shellText(ROOT);
@@ -347,6 +347,25 @@ async function endedRun(src) {
     && row.afterHour === 1 && row.spread && row.joins === 65 && row.daily && row.shown && row.takenLater === true;
   return { ok: row.ok, detail: brief(row) };
 }
+/* mr7: orders chained past the bound before any settles: the move keeps the newest teams to let go, and a restart still holds it. */
+function capRun(src) {
+  REG.policy = null;
+  const name = "mr7-" + hex(3), D = loadDesk(name, src), teams = [teamOn(D)];
+  let took = 0;
+  for (let i = 0; i < 18; i++) {
+    const cur = teams[teams.length - 1], next = teamAhead();
+    seatWith(D, cur.rt, next);
+    if (D.peek("signinMoveNow()") === true) took++;
+    D.peek("teamJoin = null; teamChannel[" + JSON.stringify(next.id) + "] = { kind: 'relay', rt: " + JSON.stringify(next.rt) + ", url: " + JSON.stringify(URL_RELAY) + " }; 0");
+    teams.push(next);
+  }
+  const mv = moveNow(D), also = (mv && mv.also) || [];
+  const E = loadDesk(name, src, true), back = moveNow(E);
+  const row = { took, also: also.length, newest: also.indexOf(teams[16].id) >= 0, oldestDropped: also.indexOf(teams[0].id) < 0,
+    kept: !!back && back.move.team === teams[18].id && JSON.stringify(back.also) === JSON.stringify(also) };
+  row.ok = took === 18 && row.also === 16 && row.newest && row.oldestDropped && row.kept;
+  return { ok: row.ok, detail: brief(row) };
+}
 
 const CASES = {
   mr1: [leaveRun, "a settle lets go only teams really gone: forgetLead keeping the team left keeps the move; policy naming the old lead after the take holds the move and lets the new team go; policy unread waits with both kept"],
@@ -354,6 +373,7 @@ const CASES = {
   mr3: [staleRun, "a join not yet done elsewhere does not hold a move: it is taken, and the join's team goes with the team left at the settle; the move's own join turned away is said to the page"],
   mr5: [answerRun, "an answer sealed to the old lead's box by the shell's own writeAnswer keeps its text, and the settle owes it to the new team as it is, ask and team the old ones"],
   mr6: [endedRun, "the team ended on its relay renews the sign-in once, at an instant drawn inside the minute and at most hourly; a renewal that fails leaves the daily path as it was, shows nothing new, and the next renewal still takes the move"],
+  mr7: [capRun, "orders chained past the bound before any settles keep the newest sixteen teams to let go, and a restart still holds the move"],
   mr4: [restartRun, "a working copy the settle owes the new team and cannot write yet is still owed after a restart, its text read back from the history"],
 };
 const results = {};
@@ -371,7 +391,7 @@ const PLANTED = [
     "  const joined = [];", "the team of a join a move superseded is never let go"],
   ["mr3", "    typeof moveTurned === \"function\" && moveTurned() ? { moveHeld: \"turned\" } : {}); /* plant:move-turned-view */", "    {});",
     "a move whose own join was turned away says nothing to the page"],
-  ["mr2", "    .filter((x, i, a) => SEALED_TEAM_RE.test(x) && x !== m.team && x !== from && a.indexOf(x) === i); /* plant:move-also */",
+  ["mr2", "    .filter((x, i, a) => SEALED_TEAM_RE.test(x) && x !== m.team && x !== from && a.lastIndexOf(x) === i); /* plant:move-also */",
     "    .filter(() => false);", "a superseded move's teams are never let go"],
   ["mr5", "  if (toLead) historyKeep(at.dest, inner, true); /* plant:answer-kept */", "", "an answer sealed to the old lead's box keeps no text, so a move cannot resend it"],
   ["mr1", "    if (held) row.moveHeld = held; /* plant:move-held-row */", "", "the team's row never says policy holds the move"],
@@ -382,6 +402,7 @@ const PLANTED = [
   ["mr3", "  return \"take\"; /* plant:move-join-gives-way */", "  if (teamJoin) return \"wait\";\n  return \"take\";", "a join not yet done holds the move again"],
   ["mr4", "  if (e && HISTORY_SHA_RE.test(String(e.sha))) moveOwed.push({ to: to, kind: kind, stem: stem, sha: e.sha }); /* plant:move-owed-kept */",
     "  if (false) moveOwed.push(null);", "an owed copy is held in memory alone, so a restart forgets it"],
+  ["mr7", "  also = also.slice(-MOVE_ALSO_MAX); /* plant:move-also-cap */", "", "a move chained past the bound is dropped whole at a restart"],
   ["mr4", "    if (r && r.held) { heldBranch.delete(o.stem); left.push(o); } /* plant:move-owed-held */", "", "a write the folder holds back is no longer owed"],
   ["mr2", "  const shown = t && (t.shows || t.from); /* plant:move-shows */", "  const shown = t && t.from;", "a chained order shows the empty mirror of the team it leaves"],
 ];

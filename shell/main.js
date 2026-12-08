@@ -11593,13 +11593,15 @@ function signinJoinKnockNow() {
    taken with no press, a join at the door of the team it names, knocking with the move door. The team left stays pinned, and its
    mirror is what the desk shows (moveShownRt), until the new team's lead has signed a catalog into its own mirror; then it is left
    (moveSettle). Machine policy that names another lead holds the desk where it is, and the move says so (`held`). */
+/* The most teams a move keeps to let go (`also`): what moveKept reads back, and what signinMoveNow writes, the newest kept. */
+const MOVE_ALSO_MAX = 16;
 function moveKept(v) {
   const ok = !!v && typeof v === "object" && !Array.isArray(v) && !!v.move && typeof v.move === "object" && SEALED_TEAM_RE.test(String(v.from))
     && SEALED_TEAM_RE.test(String(v.move.team)) && /^[0-9a-f]{32}$/.test(String(v.move.move)) && /^[0-9a-f]{32}$/.test(String(v.move.from))
     && /^[0-9a-f]{32}$/.test(String(v.move.rt)) && typeof v.move.url === "string" && /^[0-9a-f]{64}$/.test(String(v.move.lead))
     && /^[0-9a-f]{64}$/.test(String(v.move.box)) && typeof v.move.keyId === "string" && Number.isSafeInteger(v.at)
     && (v.held === undefined || v.held === "policy") && (v.handed === undefined || v.handed === true)
-    && (v.also === undefined || (Array.isArray(v.also) && v.also.length <= 16 && v.also.every(x => SEALED_TEAM_RE.test(String(x)))))
+    && (v.also === undefined || (Array.isArray(v.also) && v.also.length <= MOVE_ALSO_MAX && v.also.every(x => SEALED_TEAM_RE.test(String(x)))))
     && (v.shows === undefined || SEALED_TEAM_RE.test(String(v.shows)));
   return ok ? v : null;
 }
@@ -11640,8 +11642,9 @@ function signinMoveNow() {
      move's settle, and the desk goes on showing the team it showed. */
   const prior = teamMove && !teamMove.held ? teamMove : null, shows = prior ? (prior.shows || prior.from) : from;
   const joined = teamJoin && teamJoin.invite && teamJoin.invite.pinned === true ? [String(teamJoin.team)] : []; /* plant:move-join-superseded */
-  const also = (prior ? [prior.from, prior.move.team].concat(prior.also || []) : []).concat(joined)
-    .filter((x, i, a) => SEALED_TEAM_RE.test(x) && x !== m.team && x !== from && a.indexOf(x) === i); /* plant:move-also */
+  let also = (prior ? (prior.also || []).concat([prior.from, prior.move.team]) : []).concat(joined)
+    .filter((x, i, a) => SEALED_TEAM_RE.test(x) && x !== m.team && x !== from && a.lastIndexOf(x) === i); /* plant:move-also */
+  also = also.slice(-MOVE_ALSO_MAX); /* plant:move-also-cap */
   const nonce = crypto.randomBytes(32).toString("hex");
   teamJoin = { team: m.team, file: "", nonce: nonce, commit: joinCommit(m.team, me.key, me.box, nonce), asked: Date.now(), held: newestEpoch(m.team),
     name: "", invite: { lead: { keyId: m.keyId, public: m.lead, name: "" }, pinned: !teamPins[m.team], before: inviteBeforeFor(m.team, null),
