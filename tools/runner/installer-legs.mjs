@@ -1454,7 +1454,7 @@ function shortSetup(rec) {
   const left = !fs.existsSync(path.join(out, "win-unpacked", pick.rel));
   rec.f("left-out", pick.rel); rec.f("left-out-bytes", pick.size); rec.f("short-still-listed", yes(stillListed)); rec.f("short-file-absent", yes(left));
   if (!stillListed || !left) throw new NoVerdict("the short build is not short as meant: listed " + yes(stillListed) + ", absent " + yes(left));
-  return exe;
+  return { exe, rel: pick.rel };
 }
 /* The installer's failure log (shell/installer.nsh etiudaFailLog) in the temp folder of the account that ran it: blocks of "<product>
    setup stopped" and its time, code, step and windows lines, each ended by a blank line, only ever appended. */
@@ -1475,14 +1475,19 @@ function failLogBlocks(text) {
   return out;
 }
 /* What the log says of one run: its last block among those appended past `from`, the file's size in bytes before the run (the text read
-   as latin1, one character a byte), so a block an earlier run left never stands in; ok where that block carries `code`. */
-function failLogSays(text, from, code) {
+   as latin1, one character a byte), so a block an earlier run left never stands in. ok where that block carries want.code, names
+   want.product, and its step names want.file as missing, as etiudaStageWhole words it: "<the staged path> is not there". */
+function failLogSays(text, from, want) {
   const blocks = failLogBlocks(String(text).slice(from)); /* plant:fail-log-since */
   const block = blocks.length ? blocks[blocks.length - 1] : null;
-  return { block, ok: !!block && block.code === String(code) }; /* plant:fail-log-code */
+  if (!block) return { block, ok: false, code: false, product: false, step: false };
+  const code = block.code === String(want.code); /* plant:fail-log-code */
+  const product = block.product === want.product; /* plant:fail-log-product */
+  const step = block.step.toLowerCase().endsWith("\\" + String(want.file).toLowerCase() + " is not there"); /* plant:fail-log-step */
+  return { block, ok: code && product && step, code, product, step };
 }
 async function shortStage(rec) {
-  const short = shortSetup(rec);
+  const { exe: short, rel: leftOut } = shortSetup(rec);
   const dir = await installMachine(rec, NEWER, "n");
   const before = manifest(dir), dv = valueOf(regKey(KM.uninstall), "DisplayVersion");
   const log = path.join(tempOfAccount(), FAIL_LOG), logFrom = sizeOr0(log);
@@ -1490,18 +1495,19 @@ async function shortStage(rec) {
   const d = manifestDiff(before, manifest(dir));
   let logText = "";
   try { logText = fs.readFileSync(log, "latin1"); } catch (e) { logText = ""; }
-  const said = failLogSays(logText, logFrom, 23), block = said.block;
+  const said = failLogSays(logText, logFrom, { code: 23, product: PRODUCT, file: leftOut }), block = said.block;
   const facts = { exit: r.timedOut ? "timeout" : r.code, same: !d.changed.length && !d.gone.length && !d.added.length,
     dv: valueOf(regKey(KM.uninstall), "DisplayVersion") === dv && !!dv, staged: fs.existsSync(dir + STAGED) };
   rec.f("exit", facts.exit); rec.f("files-as-they-were", yes(facts.same)); rec.f("changed", few(d.changed.concat(d.gone, d.added)) || 0);
   rec.f("displayversion-kept", yes(facts.dv)); rec.f("staging-left", yes(facts.staged));
   rec.f("log-bytes-before", logFrom); rec.f("log-block", yes(!!block));
-  if (block) { rec.f("log-code", block.code); rec.f("log-step", block.step); rec.f("log-windows", block.windows); rec.f("log-time", block.time); }
+  if (block) { rec.f("log-code", block.code); rec.f("log-product", block.product); rec.f("log-step", block.step); rec.f("log-windows", block.windows); rec.f("log-time", block.time); }
   const ok = facts.exit === 23 && facts.same && facts.dv && !facts.staged && said.ok;
   rec.end(ok, ok ? "a package one listed file short was refused with 23: the installed copy, its files and its DisplayVersion as they were, no staging folder left,"
-    + " and the failure log in the account's temp folder gained a block with code 23 (step " + block.step + ")"
+    + " and the failure log in the account's temp folder gained this product's block with code 23, naming " + leftOut + " as not there"
     : "the short package: exit " + facts.exit + " (23 wanted), files as they were " + yes(facts.same) + ", DisplayVersion kept " + yes(facts.dv) + ", staging left " + yes(facts.staged)
-      + ", " + (block ? "the failure log's last new block has code " + block.code + " (23 wanted)" : "no block appended to " + log + " by this run"));
+      + ", " + (block ? "the failure log's last new block: code " + block.code + " (23 wanted), product " + block.product + " (" + PRODUCT + " wanted), step "
+        + block.step + " (" + leftOut + " is not there wanted)" : "no block appended to " + log + " by this run"));
 }
 
 /* pre-own-survives (B1): "an install or an update never removes what it did not put there". N for all users into an empty folder;
