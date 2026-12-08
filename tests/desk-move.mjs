@@ -19,7 +19,9 @@
  * team are resent to the new one: at the settling, this desk's own working copies in the old mirror, plain, in a team envelope or
  * sealed to the old lead's box, are written again where the folder now is; its notes, answers and other desks' files stay. (dm12) What
  * cannot be written yet stays owed across a restart, kept in the history and the envelope, and goes once it can; owed to a team this
- * desk has left, it goes.
+ * desk has left, it goes. (dm13) The answer this desk gave the old lead's ask is resent as it is, its ask and team the old ones,
+ * sealed to the new lead's box, whether it was sealed to the old lead's box (read from the history) or under the team key; one
+ * another desk signed is not, and an answer of this desk's own already at the new team stands.
  *
  * THE SHELL'S HALF IS SLICED from shell/main.js, as tests/desk-join-invited.mjs slices it, and run over stand-ins; relay/core.cjs is
  * required for dm1. No window, no relay, no service reached.
@@ -41,7 +43,7 @@ const MAIN = shellText(ROOT);
 const C = require(path.join(ROOT, "relay", "core.cjs"));
 const K = require(path.join(ROOT, "relay", "test", "grant-kit.cjs"));
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const LEGS = 12, PLANTS = 23;
+const LEGS = 13, PLANTS = 26;
 const EXPECTED = LEGS + (PLANTS_OFF ? 0 : PLANTS);
 
 let asserted = 0, failed = 0;
@@ -61,7 +63,8 @@ function decl(start) {
 const SLICES = ["const SPKI_ED25519 =", "const SIGNIN_KEY_ID =", "const SEALED_TEAM_RE =", "function canonJson(", "function signinVerified(",
   "const SIGNIN_MOVE_FIELDS =", "function signinMoveOk(", "function moveKept(", "function moveFromTeam(", "function signinMoveDue(",
   "function signinMoveNow(", "function moveShownRt(", "function moveArrived(", "function moveSettle(", "function moveHeldBack(", "const HAND_UP_STEM =",
-  "function moveHandUp(", "function moveCarried(", "function moveOwe(", "function moveOwedKept(", "function tryMoveOwed(", "const HISTORY_SHA_RE =",
+  "function moveHandUp(", "function moveCarried(", "function moveOwe(", "function moveOwedKept(", "function tryMoveOwed(", "const HISTORY_SHA_RE =", "const ANSWER_KIND =", "const ANSWER_LEAD_KIND =",
+  "const ANSWER_STEM =", "function moveAnswerText(", "function moveAnswerOwed(",
   "const SEALED_KIND =", "const BRANCH_LEAD_KIND =", "const BRANCH_LEAD_INNER =", "const BRANCH_LEAD_PREFIX =", "function signedBytesOf(", "function branchLeadSignedBytes(",
   "function branchSign(", "function branchIdOf(", "function branchLeadGenuine(", "function signinDoorInvite(", "function signinDoorKept(", "function relayHere(", "function catalogFolder("];
 const TEXT = SLICES.map(decl).join("\n");
@@ -107,6 +110,9 @@ function load(st, swap) {
     "const writeBranch = (stem, text) => { st.wrote.push([stem, text]); return st.writeHeld.has(stem) ? { ok: false, held: true } : { ok: true }; };",
     "const historyKeep = (file, text) => { const sha = crypto.createHash(\"sha256\").update(text).digest(\"hex\"); st.blobs[sha] = text; st.history.push({ sha, path: file, last: 9 }); return { sha }; };",
     "const folderAnswers = () => true;",
+    "const teamUse = () => st.use || { member: false };",
+    "const branchDest = stem => { const root = catalogFolder(), dir = path.join(root, \"desks\", st.me.id); return { root, dir, dest: path.join(dir, stem + \".ec\") }; };",
+    "const sealAnswerLead = (box, team, keyId, deskId, text) => ({ answerTo: box, team, keyId, deskId, inner: JSON.parse(text) });",
     "const historyRead = () => ({ versions: st.history });",
     "const historyText = sha => st.blobs[sha];",
     "const teamOpen = d => d.team === T_TEAM && st.teamKeys[d.team] ? d.inner : null;",
@@ -357,6 +363,41 @@ function owedRun(swap) {
   const ok = settled && owedAfter === 1 && !heldInMemory && kept.length === 1 && written && owedEnd === 0 && leftGoes;
   return { ok, detail: brief({ settled, owedAfter, heldInMemory, kept: kept.length, written, owedEnd, leftGoes }) };
 }
+/* dm13: the answer to the old lead's ask resent to the new lead's box as it is. */
+function answerRun(swap) {
+  const rows = {};
+  for (const kind of ["box", "team", "other", "own"]) {
+    const st = desk(), s = load(st, swap);
+    st.held.move = moveOf(st.held.cert);
+    s.signinMoveNow();
+    const mv = s.state().teamMove;
+    st.teamChannel[B] = { kind: "relay", rt: st.held.move.rt, url: st.held.move.url };
+    const s2 = load(Object.assign(st, { join: null, move: mv }), swap);
+    const inner = JSON.stringify({ format: 1, kind: "etiuda-catalog-answer", ask: "ask-" + hex(4), team: T, sha256: hex(32), catalog: {},
+      sig: { alg: "Ed25519", keyId: kind === "other" ? "k-" + "9".repeat(16) : st.me.id, value: hex(64) } });
+    const dir = path.join(st.dir, T_RT, "desks", st.me.id), file = path.join(dir, "catalog-answer.ec");
+    fs.mkdirSync(dir, { recursive: true });
+    if (kind === "team") fs.writeFileSync(file, JSON.stringify({ format: 1, kind: "etiuda-sealed", team: T, epoch: 1, inner }));
+    else {
+      fs.writeFileSync(file, JSON.stringify({ format: 1, kind: "etiuda-answer-sealed", team: T, keyId: "studio-a", enc: "0".repeat(64), ct: "00" }));
+      st.blobs.a1 = inner;
+      st.history.push({ sha: "a1", path: path.resolve(file), last: 3 });
+    }
+    const bDir = path.join(st.dir, st.held.move.rt, "desks", st.me.id), bFile = path.join(bDir, "catalog-answer.ec");
+    if (kind === "own") { fs.mkdirSync(bDir, { recursive: true }); fs.writeFileSync(bFile, "own"); }
+    catalogIn(st, st.held.move.rt, st.teamPins[B], 1, "cat-b");
+    st.use = { member: true, seal: { team: B, box: "b".repeat(64), lead: { keyId: "studio-b" } } };
+    const settled = s2.moveSettle(B);
+    let got = null;
+    try { got = fs.readFileSync(bFile, "utf8"); } catch { got = null; }
+    const env = got && got !== "own" ? JSON.parse(got) : null;
+    const row = { settled, owed: s2.state().moveOwed.length, written: !!env, kept: got === "own" };
+    row.asIs = !!env && env.answerTo === "b".repeat(64) && env.team === B && env.deskId === st.me.id && JSON.stringify(env.inner) === inner;
+    row.ok = settled && row.owed === 0 && (kind === "other" ? got === null : kind === "own" ? row.kept : row.asIs);
+    rows[kind] = row;
+  }
+  return { ok: Object.values(rows).every(r => r.ok), detail: brief(rows) };
+}
 
 const CASES = {
   dm1: [judgedAlike, "the desk judges a move door as the relay's moveWhy does: a good one beside its certificate holds; one beside a later certificate, forged, of another signer, leaving the team it joins, with a key id not its lead's, of another kind or another shape is refused by both"],
@@ -369,7 +410,8 @@ const CASES = {
   dm8: [handUpRun, "the hand-up is the old team's newest edition its lead signed, in a box copy naming the order, signed by this desk's key, sealed to the new lead's box and written in the new team's mirror, from the pin this desk holds and nothing of the old lead's computer"],
   dm9: [offlineRun, "a desk off for days with a lapsed certificate asks nothing of the door it held and shows the old team's catalog; the renewal's door bound to its new certificate is taken, and the old team is still shown"],
   dm10: [twoTeamsRun, "a desk on two teams: the move takes and lets go the one it names, and the other's pin, keys and channel are untouched"],
-  dm11: [carryRun, "untaken desk files are resent: at the settling, this desk's own working copies in the old mirror, plain, in the team's envelope and sealed to the old lead's box from the kept history, are written again at the new team; its notes, answers and other desks' files are not"],
+  dm11: [carryRun, "untaken desk files are resent: at the settling, this desk's own working copies in the old mirror, plain, in the team's envelope and sealed to the old lead's box from the kept history, are written again at the new team; its notes and other desks' files are not"],
+  dm13: [answerRun, "the answer to the old lead's ask is resent as it is to the new lead's box, from the history or the team envelope; another desk's is not, and this desk's own answer at the new team stands"],
   dm12: [owedRun, "a copy the new team cannot take yet stays owed across a restart, from the history and the envelope, and is written once it can; one owed to a team left goes"],
 };
 const results = {};
@@ -408,6 +450,11 @@ const PLANTED = [
     "    if (!d) continue;", "another desk's file is resent as this desk's"],
   ["dm12", "  if (e && HISTORY_SHA_RE.test(String(e.sha))) moveOwed.push({ to: to, kind: kind, stem: stem, sha: e.sha }); /* plant:move-owed-kept */",
     "  if (false) moveOwed.push(0);", "the owing is kept in memory only, so a restart forgets it"],
+  ["dm13", "  if (answer) out.push([\"answer\", ANSWER_STEM, answer, path.resolve(path.join(dir, ANSWER_NAME))]); /* plant:move-carry-answer */", "",
+    "the answer to the old lead's ask is not resent"],
+  ["dm13", "  return d && d.kind === ANSWER_KIND && d.sig && d.sig.keyId === me ? text : \"\"; /* plant:move-answer-mine */", "  return text;",
+    "an answer another desk signed is resent as this desk's"],
+  ["dm13", "  if (fs.existsSync(at.dest)) return { ok: true }; /* plant:move-answer-own-stands */", "", "the old answer replaces this desk's own answer at the new team"],
   ["dm12", "    if (r && r.held) { heldBranch.delete(o.stem); left.push(o); } /* plant:move-owed-held */", "", "a copy the new team could not take yet is no longer owed"],
 ];
 if (PLANTED.length !== PLANTS) check(false, "the plants counted " + PLANTED.length + ", declared " + PLANTS);

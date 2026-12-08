@@ -11,7 +11,8 @@
  * waits) each let go every team they superseded once the last new team's catalog has come, and the desk shows the team it showed
  * before. (mr3) A join not yet done elsewhere does not hold a move: the move is taken and the join's team goes with the team left;
  * the move's own join turned away by the new team's door is said to the page (moveHeld "turned"). (mr4) A working copy the settle
- * owes the new team and cannot write yet is still owed after a restart: the owing in the envelope, the text in the history.
+ * owes the new team and cannot write yet is still owed after a restart: the owing in the envelope, the text in the history. (mr5)
+ * An answer the desk sealed to the old lead's box keeps its text in the history, and the settle owes it to the new team as it is.
  *
  * WHAT IS STOOD IN. Electron, the registry (tests/reg-stand.cjs, machine policy as a .reg export), and four shell functions put in
  * another form inside the loaded shell: signinState (the held seat, so the certificate and move door are this run's), relayRun and
@@ -39,7 +40,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const C = nodeRequire(path.join(ROOT, "relay", "core.cjs"));
 const K = nodeRequire(path.join(ROOT, "relay", "test", "grant-kit.cjs"));
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const LEGS = 4, PLANTS = 6;
+const LEGS = 5, PLANTS = 7;
 const EXPECTED = LEGS + (PLANTS_OFF ? 0 : PLANTS);
 
 const SHIPPED = shellText(ROOT);
@@ -260,11 +261,33 @@ function restartRun(src) {
   row.ok = took === true && settled === true && kept === 1 && owed.length === 1 && row.stem === "notes-0000000a" && row.textBack && row.sameDesk;
   return { ok: row.ok, detail: brief(row) };
 }
+/* mr5: an answer sealed to the old lead's box, written by the shell's own writeAnswer, is owed to the new team as it is. */
+function answerRun(src) {
+  REG.policy = null;
+  const D = loadDesk("mr5-" + hex(3), src), T = teamOn(D), B = teamAhead(), ask = "ask-" + hex(6);
+  const box = crypto.generateKeyPairSync("x25519").publicKey.export({ type: "spki", format: "der" }).subarray(-32).toString("hex");
+  const doc = { kind: "etiuda-catalog", format: 2, id: D.me.id + "-0000000b", rev: 1, cards: [] };
+  D.peek("globalThis.__use = { member: true, catalogs: [], seal: { team: " + JSON.stringify(T.id) + ", epoch: 1, key: Buffer.alloc(32, 7),"
+    + " lead: teamPins[" + JSON.stringify(T.id) + "], box: " + JSON.stringify(box) + ", stats: '' } }; 0");
+  const wrote = D.peek("writeAnswer(globalThis.__use, " + JSON.stringify(hex(32)) + ", " + JSON.stringify(doc) + ", true, " + JSON.stringify(ask) + ")");
+  seatWith(D, T.rt, B);
+  const took = D.peek("signinMoveNow()");
+  D.peek("teamJoin = null; 0");
+  leadCatalog(D, B);
+  const settled = D.peek("moveSettle(" + JSON.stringify(B.id) + ")");
+  const owed = D.peek("JSON.parse(JSON.stringify(moveOwed))").filter(o => o.kind === "answer");
+  let inner = null;
+  try { inner = owed.length === 1 ? JSON.parse(D.peek("historyText(" + JSON.stringify(owed[0].sha) + ")")) : null; } catch { inner = null; }
+  const row = { wrote, took, settled, owed: owed.length, ask: !!inner && inner.ask === ask, team: inner && inner.team === T.id, desk: !!inner && inner.sig.keyId === D.me.id };
+  row.ok = wrote === true && took === true && settled === true && owed.length === 1 && row.ask && row.team && row.desk;
+  return { ok: row.ok, detail: brief(row) };
+}
 
 const CASES = {
   mr1: [leaveRun, "a settle lets go only teams really gone: forgetLead keeping the team left keeps the move; policy naming the old lead after the take holds the move and lets the new team go; policy unread waits with both kept"],
   mr2: [secondRun, "a second order before the first settles, chained or corrected, shows the team shown before and lets go every team it superseded once the last new team's catalog has come"],
   mr3: [staleRun, "a join not yet done elsewhere does not hold a move: it is taken, and the join's team goes with the team left at the settle; the move's own join turned away is said to the page"],
+  mr5: [answerRun, "an answer sealed to the old lead's box by the shell's own writeAnswer keeps its text, and the settle owes it to the new team as it is, ask and team the old ones"],
   mr4: [restartRun, "a working copy the settle owes the new team and cannot write yet is still owed after a restart, its text read back from the history"],
 };
 const results = {};
@@ -284,6 +307,7 @@ const PLANTED = [
     "a move whose own join was turned away says nothing to the page"],
   ["mr2", "    .filter((x, i, a) => SEALED_TEAM_RE.test(x) && x !== m.team && x !== from && a.indexOf(x) === i); /* plant:move-also */",
     "    .filter(() => false);", "a superseded move's teams are never let go"],
+  ["mr5", "  if (toLead) historyKeep(at.dest, inner, true); /* plant:answer-kept */", "", "an answer sealed to the old lead's box keeps no text, so a move cannot resend it"],
   ["mr2", "  const shown = t && (t.shows || t.from); /* plant:move-shows */", "  const shown = t && t.from;", "a chained order shows the empty mirror of the team it leaves"],
 ];
 for (const [id, from, to, what] of PLANTED) {

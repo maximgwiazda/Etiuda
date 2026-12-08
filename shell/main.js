@@ -4034,6 +4034,8 @@ function writeAnswer(use, pin, catalogDoc, toLead, askId) {
   let env = null;
   if (toLead) env = sealAnswerLead(seal.box, seal.team, String(seal.lead.keyId), me.id, inner); /* plant:s0-answer-lead */
   if (!env) env = sealCatalog(seal.key, seal.team, seal.epoch, inner);
+  /* An answer sealed to the lead's box this desk cannot open again: its text is kept, as a box copy's is, so a move can resend it. */
+  if (toLead) historyKeep(at.dest, inner, true); /* plant:answer-kept */
   writeReplacing(at.dest, JSON.stringify(env, null, 1) + "\n");
   answerKept = { ids: lineageOf(catalogDoc), lead: !!toLead, sha: pin };
   persistDeskEnvelope();
@@ -11742,7 +11744,39 @@ function moveCarried(t) {
     if (!d || d.kind !== "etiuda-catalog" || !d.desk || d.desk.id !== me || d.id !== me + "-" + stem.slice(-8)) continue; /* plant:move-carry-mine */
     out.push(["copy", stem, text, path.resolve(path.join(dir, name))]);
   }
+  const answer = moveAnswerText(path.join(dir, ANSWER_NAME), me);
+  if (answer) out.push(["answer", ANSWER_STEM, answer, path.resolve(path.join(dir, ANSWER_NAME))]); /* plant:move-carry-answer */
   return out;
+}
+/* The answer this desk gave the old lead's ask, in plain: a team envelope opened with the keys still held, one sealed to the old
+   lead's box from the history. The in-use note is not carried: it says what the desk has open now, and the desk writes its own at
+   the new team. A card sent to one desk is not either: its text is not kept once sent, and it was addressed on the old team. */
+const ANSWER_STEM = "catalog-answer";
+function moveAnswerText(file, me) {
+  let d = null, text = "";
+  try {
+    d = JSON.parse(fs.readFileSync(file, "utf8"));
+    if (d && d.kind === ANSWER_LEAD_KIND) {
+      const at = path.resolve(file), v = historyRead().versions.filter(x => x.path === at).sort((x, y) => y.last - x.last)[0];
+      text = v ? historyText(v.sha) : "";
+    } else if (d && d.kind === SEALED_KIND) text = teamOpen(d) || "";
+    d = text ? JSON.parse(text) : null;
+  } catch { d = null; }
+  return d && d.kind === ANSWER_KIND && d.sig && d.sig.keyId === me ? text : ""; /* plant:move-answer-mine */
+}
+/* An answer owed to the new team goes as it is, its ask and team the old lead's, sealed to the new lead's box. Once the new team has an
+   answer of this desk's own there, that one stands and this one goes unwritten. */
+function moveAnswerOwed(inner) {
+  const use = teamUse(), me = branchIdentity(false);
+  if (use.away || !use.member || !use.seal || use.stale || !me || !/^[0-9a-f]{64}$/.test(String(use.seal.box || ""))) return { held: true };
+  const at = branchDest(ANSWER_STEM);
+  if (!at) return { held: true };
+  if (fs.existsSync(at.dest)) return { ok: true }; /* plant:move-answer-own-stands */
+  for (const dir of [path.join(at.root, "desks"), at.dir]) {
+    try { fs.mkdirSync(dir); } catch (e) { if (e.code !== "EEXIST") throw e; }
+  }
+  writeReplacing(at.dest, JSON.stringify(sealAnswerLead(use.seal.box, use.seal.team, String(use.seal.lead.keyId), me.id, inner), null, 1) + "\n");
+  return { ok: true };
 }
 /* What a move owes the team moved to is owed until written, across a restart: the text kept in the history (under the file it was
    read from), the owing in the desk's envelope. Where the history cannot keep it, it is held for this run as any write is. */
@@ -11752,8 +11786,9 @@ function moveOwe(to, kind, stem, text, file) {
   else if (kind === "copy") heldBranch.set(stem, text);
 }
 function moveOwedKept(v) {
-  return (Array.isArray(v) ? v : []).filter(o => !!o && typeof o === "object" && SEALED_TEAM_RE.test(String(o.to)) && o.kind === "copy"
-    && typeof o.stem === "string" && /-[0-9a-f]{8}$/.test(o.stem) && branchStemOk(o.stem) && HISTORY_SHA_RE.test(String(o.sha))).slice(0, 1000);
+  return (Array.isArray(v) ? v : []).filter(o => !!o && typeof o === "object" && SEALED_TEAM_RE.test(String(o.to)) && HISTORY_SHA_RE.test(String(o.sha))
+    && ((o.kind === "copy" && typeof o.stem === "string" && /-[0-9a-f]{8}$/.test(o.stem) && branchStemOk(o.stem))
+      || (o.kind === "answer" && o.stem === ANSWER_STEM))).slice(0, 1000);
 }
 /* Each owed write goes once the desk works for the team it is owed to, under that team's rules: one written or refused for good is
    no longer owed, one held stays owed. Owed to a team this desk is no longer on, it goes. */
@@ -11767,7 +11802,7 @@ function tryMoveOwed() {
     try { text = historyText(o.sha); } catch { text = ""; }
     if (!text) continue;
     let r = null;
-    try { r = writeBranch(o.stem, text); } catch { r = { held: true }; }
+    try { r = o.kind === "answer" ? moveAnswerOwed(text) : writeBranch(o.stem, text); } catch { r = { held: true }; }
     if (r && r.held) { heldBranch.delete(o.stem); left.push(o); } /* plant:move-owed-held */
   }
   if (left.length === moveOwed.length) return;
