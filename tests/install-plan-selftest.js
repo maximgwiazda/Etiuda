@@ -2258,7 +2258,10 @@ const T18_FILE = path.join(__dirname, "..", "shell", "installer.nsh"), T18_NAME 
    Finish.nsh), so one kill serves Finish with Run ticked and without; the installer's page is the template's own otherwise, line for
    line. Cancel: MUI_CUSTOMFUNCTION_ABORT and _UNABORT, which MUI's .onUserAbort calls last, after any abort warning box, so no such box
    may be defined. The close-ask is asked inside the sections only (the templates are read for it), where 18a's kill already holds.
-   Each kill carries a plant, and lifting one reddens its own row alone. */
+   The hand-off to the elevated copy, which the outer copy waits on, is the same: every UAC_RunElevated a window can reach is
+   straight-line behind a call to TurnStill (the templates are read as tools/patch-nsis.cjs leaves them, on a copy), and the
+   install-mode page's LEAVE restarts the turning where the page is kept. The one outside that rule runs under ${Silent}, where
+   no timer exists. Each kill carries a plant, and lifting one reddens its own row alone. */
 const PUMP_LINE = (l) => /^(Exec|ExecWait|ExecShell|ExecShellWait|MessageBox)\b/.test(l) || /`MessageBox\b/.test(l) || /\$\{StdUtils\./.test(l)
   || /^!insertmacro\s+UAC_/.test(l) || (/\b\w+::\w+/.test(l) && !/^\S*\b(System::\w+|nsDialogs::(KillTimer|CreateTimer))\b/.test(l.replace(/^\$\{\w+\}\s*/, "")));
 const BRANCH_LINE = (l) => /^\$\{(If|IfNot|Unless|Select|Switch|Do|DoWhile|DoUntil|While|For|ForEach)\}/.test(l) || /^(StrCmp|StrCmpS|IntCmp|IntCmpU|Goto|Return|Abort|IfErrors|IfFileExists)\b/.test(l);
@@ -2309,18 +2312,75 @@ function turnExits(src, tpl) {
     && sAt > -1 && incAt > sAt && incAt < sEnd && unCalls.length > 0 && unCalls.every((c) => c.ok) && h.installerKill.length > 0 && h.uninstallerKill.length > 0
     && !/!insertmacro\s+customCheckAppRunning\b/.test(src);
   rows.closeask = { ok: askOk, why: askOk ? "" : JSON.stringify({ inserts, unCalls, inSection: incAt > sAt && incAt < sEnd, installerKill: h.installerKill, uninstallerKill: h.uninstallerKill }) };
+  /* The hand-off to the elevated copy: the define the templates' calls sit under, and both functions kill first. */
+  const defd = P.lines.some((l) => /^!define\s+ETIUDA_TURN_STILL\b/.test(l));
+  const stillFn = killsFirst("TurnStill"), unStillFn = killsFirst("un.TurnStill");
+  rows.define = { ok: defd && stillFn.ok && unStillFn.ok, why: !defd ? "ETIUDA_TURN_STILL is not defined" : !stillFn.ok ? "TurnStill: " + stillFn.why : unStillFn.ok ? "" : "un.TurnStill: " + unStillFn.why };
+  /* Each UAC_RunElevated outside ${Silent}: walking back over the lines that cannot branch or pump (a ShowWindow, the define's
+     own !ifdef and !endif), the first other line must be the call that stops the turning. */
+  const STOP = /^Call\s+(\$\{UNINSTALLER_FUNCPREFIX\}|un\.)TurnStill$/, RESUME = /^Call\s+(\$\{UNINSTALLER_FUNCPREFIX\}|un\.)TurnResume$/;
+  const behind = (ls, i, want) => {
+    for (let k = i - 1; k >= 0; k--) {
+      const l = ls[k];
+      if (!l || /^[#;]/.test(l)) continue;
+      if (want.test(l)) return "";
+      if (l === "!endif" || l === "!ifdef ETIUDA_TURN_STILL" || /^ShowWindow\b/.test(l)) continue;
+      return "behind: " + l;
+    }
+    return "nothing before it";
+  };
+  const hand = [], silent = [];
+  let keepBad = "no install-mode page LEAVE read", keepSeen = 0;
+  for (const [name, text] of Object.entries(f)) {
+    const ls = String(text).split(/\r?\n/).map((l) => l.trim());
+    ls.forEach((l, i) => {
+      if (/^!insertmacro\s+UAC_RunElevated\b/.test(l)) {
+        let under = false;
+        for (let k = i - 1; k >= 0 && !/^(Function|Section|!macro)\b/.test(ls[k]); k--) if (/^\$\{(if|andif)\}\s+\$\{Silent\}$/i.test(ls[k])) under = true;
+        (under ? silent : hand).push({ at: name + ":" + (i + 1), why: under ? "" : behind(ls, i, STOP) });
+      }
+      /* The page is kept (the elevated run refused, failed, or ended otherwise than by Quit) at the SW_SHOW line of the LEAVE function. */
+      if (/^ShowWindow\s+\$HWNDPARENT\s+\$\{SW_SHOW\}$/.test(l) && /\$\{LEAVE\}/.test(ls.slice(0, i).reverse().find((x) => /^Function\b/.test(x)) || "")) {
+        keepSeen++;
+        keepBad = behind(ls, i, RESUME);
+      }
+    });
+  }
+  const handBad = hand.filter((h) => h.why), strayed = silent.filter((x) => x.at.indexOf("installer.nsi") !== 0);
+  rows.handoff = { ok: hand.length > 0 && handBad.length === 0 && strayed.length === 0 && Object.keys(f).length > 0,
+    why: !Object.keys(f).length ? "no templates read" : !hand.length ? "no hand-off read" : handBad.map((h) => h.at + " " + h.why).concat(strayed.map((x) => x.at + " under Silent outside installer.nsi")).join("; ") };
+  rows.keep = { ok: keepSeen === 1 && keepBad === "", why: keepSeen !== 1 ? "the LEAVE's SW_SHOW line read " + keepSeen + " times" : keepBad };
   const red = Object.keys(rows).filter((k) => !rows[k].ok);
-  return { rows, red, ok: red.length === 0 };
+  return { rows, red, ok: red.length === 0, hand: hand.map((h) => h.at), silent: silent.map((h) => h.at) };
 }
-function turnTemplates() {
+/* The templates as tools/patch-nsis.cjs leaves them, on a copy, so this leg neither depends on whether node_modules was patched
+   nor writes into it; `tool` is the patch tool's exports (a controls' variant of it, or the tree's own). */
+function turnTemplates(tool) {
   const out = { assisted: "", files: {} };
+  let lab = "";
   try {
+    const patchTool = tool || require("../tools/patch-nsis.cjs");
     const dir = path.join(path.dirname(require.resolve("app-builder-lib/package.json", { paths: [path.join(__dirname, "..")] })), "templates", "nsis");
+    lab = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "etiuda-nsis-turn-"));
+    const to = path.dirname(patchTool.getPaths(lab).multiUserUi);
+    fs.cpSync(dir, to, { recursive: true });
+    patchTool.applyNsisPatches(lab);
     const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else if (/\.(nsh|nsi)$/i.test(e.name)) out.files[e.name] = fs.readFileSync(p, "utf8"); } };
-    walk(dir);
+    walk(to);
     out.assisted = out.files["assistedInstaller.nsh"] || "";
   } catch (e) { out.files = {}; }
+  if (lab) fs.rmSync(lab, { recursive: true, force: true });
   return out;
+}
+/* The patch tool less the one line carrying a plant mark, loaded as a module of its own. */
+function turnToolLifted(mark) {
+  const file = path.join(__dirname, "..", "tools", "patch-nsis.cjs"), ls = fs.readFileSync(file, "utf8").split("\n");
+  const hits = ls.map((l, i) => (l.indexOf("plant:" + mark) > -1 ? i : -1)).filter((i) => i > -1);
+  if (hits.length !== 1) return null;
+  const Mod = require("node:module"), m = new Mod(file, module);
+  m.filename = file; m.paths = Mod._nodeModulePaths(path.dirname(file));
+  m._compile(ls.filter((_, i) => i !== hits[0]).join("\n"), file);
+  return m.exports;
 }
 {
   const T = fs.readFileSync(T18_FILE, "utf8"), TPL = turnTemplates();
@@ -2333,6 +2393,9 @@ function turnTemplates() {
   ok(r.rows.unfinish.ok, "18b the uninstaller's Finish page: its LEAVE kills the timer, which its SHOW restarted (" + say("unfinish") + ")");
   ok(r.rows.nobox.ok, "18b no abort warning box is defined, which MUI would show before the Cancel kill (" + say("nobox") + ")");
   ok(r.rows.closeask.ok, "18b the close-ask runs inside the install and uninstall sections only, after 18a's kill (" + say("closeask") + ")");
+  ok(r.rows.define.ok, "18b the hand-off's stop is switched on (ETIUDA_TURN_STILL) and both TurnStill functions kill before anything that pumps (" + say("define") + ")");
+  ok(r.rows.handoff.ok, "18b the outer copy's timer is killed before every UAC_RunElevated a window can reach, " + r.hand.join(", ") + "; outside the rule, under ${Silent}: " + r.silent.join(", ") + " (" + say("handoff") + ")");
+  ok(r.rows.keep.ok, "18b where the install-mode page is kept after a refused or failed elevation, the turning starts again (" + say("keep") + ")");
   /* Each kill lifted from the script under test, by its plant mark: that row alone reads red. */
   const lift = (mark) => { const ls = T.split("\n"), i = ls.findIndex((l) => l.indexOf("plant:" + mark) > -1); return i < 0 || ls.filter((l) => l.indexOf("plant:" + mark) > -1).length !== 1 ? null : ls.filter((_, j) => j !== i).join("\n"); };
   for (const [mark, row] of [["turn-finish-still", "finish"], ["turn-abort-still", "abort"], ["turn-unabort-still", "unabort"], ["turn-unfinish-still", "unfinish"]]) {
@@ -2340,11 +2403,35 @@ function turnTemplates() {
     ok(!!c && c.red.join() === row, "18b control: plant:" + mark + " lifted reads red in the " + row + " row alone: " + (c ? JSON.stringify(c.red) : "mark not found once"));
   }
   const boxed = T.replace('StrCpy $TurnReady "0"', 'MessageBox MB_OK "x"');
-  ok(boxed !== T && turnExits(boxed, TPL).red.join() === "finish,unfinish,abort,unabort", "18b control: a MessageBox before TurnStill's kill reads red in every row that kill serves: "
+  ok(boxed !== T && turnExits(boxed, TPL).red.join() === "finish,unfinish,abort,unabort,define", "18b control: a MessageBox before TurnStill's kill reads red in every row that kill serves: "
     + JSON.stringify(turnExits(boxed, TPL).red));
   ok(turnExits(T + "\n!define MUI_ABORTWARNING\n", TPL).red.join() === "nobox", "18b control: MUI_ABORTWARNING defined reads red in the box row alone");
   const drift = Object.assign({}, TPL, { assisted: TPL.assisted.replace('StrCpy $1 "--updated"', 'StrCpy $1 "--updated --x"') });
   ok(drift.assisted !== TPL.assisted && turnExits(T, drift).red.join() === "same", "18b control: the template's StartApp changed reads red in the copy row alone");
+  /* The hand-off's kills: the define lifted from the script, each tool row lifted from the patch tool, and each call cut from the
+     templates in turn, every one reading red in its own row alone. */
+  const lifted = lift("turn-handoff-define"), liftedRed = lifted === null ? null : turnExits(lifted, TPL).red.join();
+  ok(liftedRed === "define", "18b control: plant:turn-handoff-define lifted reads red in the define row alone: " + liftedRed);
+  for (const [mark, row] of [["turn-handoff-ui", "handoff"], ["turn-handoff-un", "handoff"], ["turn-handoff-keep", "keep"]]) {
+    const tool = turnToolLifted(mark), c = tool === null ? null : turnExits(T, turnTemplates(tool));
+    ok(!!c && c.red.join() === row, "18b control: plant:" + mark + " lifted from tools/patch-nsis.cjs reads red in the " + row + " row alone: " + (c ? JSON.stringify(c.red) : "mark not found once"));
+  }
+  const cutCall = (file, which, re) => {
+    const text = String(TPL.files[file] || "").split("\n"), at = text.map((l, i) => (re.test(l.trim()) ? i : -1)).filter((i) => i > -1)[which];
+    if (at === undefined) return null;
+    const files = Object.assign({}, TPL.files, { [file]: text.filter((_, i) => i !== at).join("\n") });
+    return Object.assign({}, TPL, { files });
+  };
+  const STOPRE = /^Call (\$\{UNINSTALLER_FUNCPREFIX\}|un\.)TurnStill$/, RESUMERE = /^Call (\$\{UNINSTALLER_FUNCPREFIX\}|un\.)TurnResume$/;
+  for (const [file, n] of [["multiUserUi.nsh", 0], ["multiUserUi.nsh", 1], ["multiUserUi.nsh", 2], ["multiUser.nsh", 0]]) {
+    const cut = cutCall(file, n, STOPRE), c = cut === null ? null : turnExits(T, cut);
+    ok(!!c && c.red.join() === "handoff", "18b control: the stop before " + file + "'s hand-off " + (n + 1) + " cut reads red in the hand-off row alone: " + (c ? JSON.stringify(c.red) : "call not found"));
+  }
+  const noResume = cutCall("multiUserUi.nsh", 0, RESUMERE);
+  ok(noResume !== null && turnExits(T, noResume).red.join() === "keep", "18b control: the restart where the page is kept cut reads red in the keep row alone");
+  const late = { "multiUserUi.nsh": String(TPL.files["multiUserUi.nsh"]).replace(/(Call \$\{UNINSTALLER_FUNCPREFIX\}TurnStill\r?\n!endif\r?\n\s*ShowWindow \$HWNDPARENT \$\{SW_HIDE\})/, "${If} 1 = 1\n$1\n${EndIf}") };
+  ok(late["multiUserUi.nsh"] !== TPL.files["multiUserUi.nsh"] && turnExits(T, Object.assign({}, TPL, { files: Object.assign({}, TPL.files, late) })).red.join() === "handoff",
+    "18b control: a stop that only a branch reaches reads red in the hand-off row alone");
   const unSilent = String(TPL.files["uninstaller.nsh"] || "").replace(/\$\{If\} \$\{Silent\}(\r?\n\s*call un\.checkAppRunning)/, "${If} 1 = 1$1");
   const loose = Object.assign({}, TPL, { files: Object.assign({}, TPL.files, { "uninstaller.nsh": unSilent }) });
   ok(unSilent !== String(TPL.files["uninstaller.nsh"] || "") && turnExits(T, loose).red.join() === "closeask", "18b control: un.checkAppRunning called outside the section without ${Silent} reads red in the close-ask row alone");

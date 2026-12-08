@@ -19,6 +19,10 @@
 !else
   !define MUI_CUSTOMFUNCTION_ABORT TurnStill # plant:turn-abort-still
 !endif
+# THE HAND-OFF TO THE ELEVATED COPY STOPS THE TURNING. The outer copy waits on the elevated one, and the elevated copy's work
+# (every call it makes as the person who started it) runs in that wait. tools/patch-nsis.cjs (fix 8) puts a call to TurnStill
+# before each UAC_RunElevated a window can reach, and to TurnResume where the install-mode page is kept; both sit under this define.
+!define ETIUDA_TURN_STILL # plant:turn-handoff-define
 !macro customHeader
   Function skipLicenseIfInner
     ${If} ${UAC_IsInnerInstance}
