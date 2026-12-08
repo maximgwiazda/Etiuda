@@ -208,7 +208,7 @@ try {
   const downgrade = TR.trustOfferLine(V2.V2_SIG_NONE, true), fresh = TR.trustOfferLine(V2.V2_SIG_NONE, false);
   ST.nsSet("CatalogTrust", V2.V2_SIG_NONE);
   const stillNone = TR.trustOfferLine(V2.V2_SIG_NONE, true);
-  check(/is signed, and this edition is not/.test(downgrade) && fresh === "" && stillNone === ""
+  check(/is signed, and this revision is not/.test(downgrade) && fresh === "" && stillNone === ""
     && /changed since/.test(TR.trustOfferLine(V2.V2_SIG_INVALID, false))
     && TR.trustOfferLine(V2.V2_SIG_VALID, true) === "",
     "2c the offer says unsigned only where an edition would undo the signature the desk holds, and always says invalid");
