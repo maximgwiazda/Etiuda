@@ -789,7 +789,7 @@ UI_STRINGS.pl={
   "Reply":"Odpowiedź",
   "the greeting for the time of day":"powitanie dobrane do pory dnia",
   "the customer's name":"imię klienta",
-  "the customer's first name":"imię klienta w mianowniku",
+  "the customer's first name, as written":"imię klienta bez odmiany",
   "the customer's full name":"imię i nazwisko klienta",
   "the name customers see":"nazwa, którą widzą klienci",
   "the initials of the name customers see":"inicjały nazwy, którą widzą klienci",

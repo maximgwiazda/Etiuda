@@ -118,7 +118,7 @@ function marginWhat(name,known){
     case "PAX":
     case "NAME_VOCATIVE":
     case "NAME_GENITIVE": return t("the customer's name");
-    case "NAME_NOMINATIVE": return t("the customer's first name");
+    case "NAME_NOMINATIVE": return t("the customer's first name, as written");
     case "NAME": return t("the customer's full name");
     case "AGENT": return t("the name customers see");
     case "INIT": return t("the initials of the name customers see");
