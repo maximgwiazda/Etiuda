@@ -9,7 +9,8 @@
  * new team go; policy unread waits with both kept. (mr2) A second order before the first settles keeps every team not yet let go:
  * a chained order (the new team moved on before its first catalog) and a corrected one (another new team while the first join
  * waits) each let go every team they superseded once the last new team's catalog has come, and the desk shows the team it showed
- * before.
+ * before. (mr3) A join not yet done elsewhere does not hold a move: the move is taken and the join's team goes with the team left;
+ * the move's own join turned away by the new team's door is said to the page (moveHeld "turned").
  *
  * WHAT IS STOOD IN. Electron, the registry (tests/reg-stand.cjs, machine policy as a .reg export), and four shell functions put in
  * another form inside the loaded shell: signinState (the held seat, so the certificate and move door are this run's), relayRun and
@@ -37,7 +38,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const C = nodeRequire(path.join(ROOT, "relay", "core.cjs"));
 const K = nodeRequire(path.join(ROOT, "relay", "test", "grant-kit.cjs"));
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const LEGS = 2, PLANTS = 5;
+const LEGS = 3, PLANTS = 6;
 const EXPECTED = LEGS + (PLANTS_OFF ? 0 : PLANTS);
 
 const SHIPPED = shellText(ROOT);
@@ -226,13 +227,21 @@ function staleRun(src) {
   const settled = D.peek("moveSettle(" + JSON.stringify(B.id) + ")");
   const row = { due, took, joinB, settled, tPinned: pinned(D, T), xPinned: pinned(D, X), bPinned: pinned(D, B) };
   row.ok = due === "take" && took === true && joinB && settled === true && !row.tPinned && !row.xPinned && row.bPinned;
-  return { ok: row.ok, detail: brief(row) };
+  /* The move's own join turned away at the new team's door: said to the page, the team left still shown. */
+  const E = loadDesk("mr3t-" + hex(3), src), T2 = teamOn(E), B2 = teamAhead();
+  seatWith(E, T2.rt, B2);
+  const took2 = E.peek("signinMoveNow()");
+  const before = E.peek("signinView().moveHeld || ''");
+  E.peek("teamJoin.invite.relay.end = 'turned'; 0");
+  const turned = { took: took2, before, after: E.peek("signinView().moveHeld || ''"), shownT: E.peek("catalogFolder()") === E.mirror(T2.rt) };
+  turned.ok = took2 === true && before === "" && turned.after === "turned" && turned.shownT;
+  return { ok: row.ok && turned.ok, detail: brief({ stale: row, turned }) };
 }
 
 const CASES = {
   mr1: [leaveRun, "a settle lets go only teams really gone: forgetLead keeping the team left keeps the move; policy naming the old lead after the take holds the move and lets the new team go; policy unread waits with both kept"],
   mr2: [secondRun, "a second order before the first settles, chained or corrected, shows the team shown before and lets go every team it superseded once the last new team's catalog has come"],
-  /* mr3: [staleRun, "a join not yet done elsewhere does not hold a move: it is taken, and the join's team goes with the team left at the settle"], */
+  mr3: [staleRun, "a join not yet done elsewhere does not hold a move: it is taken, and the join's team goes with the team left at the settle; the move's own join turned away is said to the page"],
 };
 const results = {};
 for (const [id, [fn, line]] of Object.entries(CASES)) {
@@ -245,10 +254,12 @@ for (const [id, [fn, line]] of Object.entries(CASES)) {
 const PLANTED = [
   ["mr1", "  if (leaves.some(x => !!teamPins[x])) return false; /* plant:move-left-gone */", "", "a settle whose leave forgetLead kept still ends the move"],
   ["mr1", "  if (p.lead && p.lead !== t.move.lead) return moveHeldBack(t); /* plant:move-policy-after */", "", "policy naming the old lead after the take neither holds the move nor lets the new team go"],
-  ["mr2", "  if (teamJoin && !(teamMove && !teamMove.held && teamJoin.team === teamMove.move.team)) return \"wait\"; /* plant:move-supersedes-own */",
-    "  if (teamJoin) return \"wait\";", "a corrected order waits behind the join the first move began"],
-  ["mr2", "  const also = prior ? [prior.from, prior.move.team].concat(prior.also || []).filter((x, i, a) => x !== m.team && x !== from && a.indexOf(x) === i) : []; /* plant:move-also */",
-    "  const also = [];", "a superseded move's teams are never let go"],
+  ["mr3", "  const joined = teamJoin && teamJoin.invite && teamJoin.invite.pinned === true ? [String(teamJoin.team)] : []; /* plant:move-join-superseded */",
+    "  const joined = [];", "the team of a join a move superseded is never let go"],
+  ["mr3", "    typeof moveTurned === \"function\" && moveTurned() ? { moveHeld: \"turned\" } : {}); /* plant:move-turned-view */", "    {});",
+    "a move whose own join was turned away says nothing to the page"],
+  ["mr2", "    .filter((x, i, a) => SEALED_TEAM_RE.test(x) && x !== m.team && x !== from && a.indexOf(x) === i); /* plant:move-also */",
+    "    .filter(() => false);", "a superseded move's teams are never let go"],
   ["mr2", "  const shown = t && (t.shows || t.from); /* plant:move-shows */", "  const shown = t && t.from;", "a chained order shows the empty mirror of the team it leaves"],
 ];
 for (const [id, from, to, what] of PLANTED) {

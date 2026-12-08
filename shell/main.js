@@ -11611,8 +11611,7 @@ function signinMoveDue(held, now) {
   const shut = inviteDoor({ lead: { public: m.lead } });
   if (shut === "waiting") return "wait";
   if (shut) return teamMove && teamMove.held && teamMove.move.move === m.move ? "" : "policy"; /* plant:move-policy */
-  /* A newer order supersedes the join an unsettled move began (signinMoveNow keeps its team to let go); any other join waits. */
-  if (teamJoin && !(teamMove && !teamMove.held && teamJoin.team === teamMove.move.team)) return "wait"; /* plant:move-supersedes-own */
+  /* An order from above supersedes any join not yet done, an unsettled move's own among them: signinMoveNow keeps its team to let go. */
   return "take";
 }
 /* The renewal's step for a move door: held by policy, said and kept; taken, the join begun with the team left kept; else nothing. */
@@ -11632,7 +11631,9 @@ function signinMoveNow() {
   /* A move not yet settled is superseded, never dropped: every team it would have let go, and its own new team, is let go at this
      move's settle, and the desk goes on showing the team it showed. */
   const prior = teamMove && !teamMove.held ? teamMove : null, shows = prior ? (prior.shows || prior.from) : from;
-  const also = prior ? [prior.from, prior.move.team].concat(prior.also || []).filter((x, i, a) => x !== m.team && x !== from && a.indexOf(x) === i) : []; /* plant:move-also */
+  const joined = teamJoin && teamJoin.invite && teamJoin.invite.pinned === true ? [String(teamJoin.team)] : []; /* plant:move-join-superseded */
+  const also = (prior ? [prior.from, prior.move.team].concat(prior.also || []) : []).concat(joined)
+    .filter((x, i, a) => SEALED_TEAM_RE.test(x) && x !== m.team && x !== from && a.indexOf(x) === i); /* plant:move-also */
   const nonce = crypto.randomBytes(32).toString("hex");
   teamJoin = { team: m.team, file: "", nonce: nonce, commit: joinCommit(m.team, me.key, me.box, nonce), asked: Date.now(), held: newestEpoch(m.team),
     name: "", invite: { lead: { keyId: m.keyId, public: m.lead, name: "" }, pinned: !teamPins[m.team], before: inviteBeforeFor(m.team, null),
@@ -11695,6 +11696,12 @@ function moveSettle(team) {
   catalogFolderChanged();
   sendJoin(theWindow);
   return true;
+}
+/* The new team's door turned the move's own join away (the relay's word, kept with the request): the move cannot go on until a new
+   order comes, and the page says so. */
+function moveTurned() {
+  const t = teamMove, j = teamJoin, inv = j && j.invite && j.invite.relay;
+  return !!t && !t.held && !!j && j.team === t.move.team && !!inv && typeof inv.end === "string" && !!inv.end;
 }
 /* Machine policy names a lead other than the move's new one, read after the take: the desk stays where policy holds it, the new team
    is let go and the move is held, as one held at its take. False, as no settle. */
@@ -11780,7 +11787,8 @@ function signinView() {
     licenceManaged: st.licenceManaged === true, keeps: sealsForReal(safeStorage, process.platform), managed: m,
     stranded: m && m.any ? deskKeyStranded(m) : false, accountKept: m && m.any ? signinAccountKept(st) : false,
     deskKey: at.key, deskNow: at.desk, last: at.last, online: at.online, registered: st.registered === true }), picture ? { picture: picture } : {}, /* plant:view-clock */ /* plant:view-picture */
-    typeof teamMove !== "undefined" && teamMove && teamMove.held === "policy" ? { moveHeld: "policy" } : {}); /* plant:move-held-view */
+    typeof teamMove !== "undefined" && teamMove && teamMove.held === "policy" ? { moveHeld: "policy" } : {}, /* plant:move-held-view */
+    typeof moveTurned === "function" && moveTurned() ? { moveHeld: "turned" } : {}); /* plant:move-turned-view */
 }
 /* The held seat's own account of what it pays (board 1020), the portal's address included, which the view hands the page as a yes or no. */
 function signinPaysNow() {

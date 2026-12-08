@@ -7,8 +7,8 @@
  *
  * THE CLAIMS. (dm1) The desk judges a move door as the relay's moveWhy judges it, case by case. (dm2) A held door is taken only where
  * this desk is on the team it leaves, its certificate stands and the order is new; policy naming another lead holds it, policy naming
- * the new lead lets it go, another join waits. (dm3) Taking it begins a join at the new team's door with the old team still pinned,
- * its keys kept; a held one begins nothing. (dm4) The desk shows the old team's mirror until the new lead's catalog is in the new
+ * the new lead lets it go, policy unanswered waits, and a join not yet done gives way. (dm3) Taking it begins a join at the new
+ * team's door with the old team still pinned, its keys kept; a held one begins nothing. (dm4) The desk shows the old team's mirror until the new lead's catalog is in the new
  * mirror, then the new one; the relay works for the new team. (dm5) The old team is let go only then. (dm6) The request written for a
  * move's join leaves no team. (dm7) The knock carries the move door bound to the certificate it knocks with, and never one bound to
  * another. (dm8) The hand-up is the old team's newest edition its lead signed, in a box copy for the new team that names the order
@@ -207,7 +207,7 @@ function dueCases(swap) {
     heldAgain: run({}, st => { st.held.move = moveOf(st.held.cert); st.policy = st.leadA.pub; st.move = { move: st.held.move, from: T, at: NOW, held: "policy" }; }),
     released: run({}, st => { st.held.move = moveOf(st.held.cert); st.move = { move: st.held.move, from: T, at: NOW, held: "policy" }; }),
   };
-  const want = { take: "take", notOnTeam: "", otherCert: "", taken: "", policyA: "policy", policyB: "take", policyWaits: "wait", joining: "wait", heldAgain: "", released: "take" };
+  const want = { take: "take", notOnTeam: "", otherCert: "", taken: "", policyA: "policy", policyB: "take", policyWaits: "wait", joining: "take", heldAgain: "", released: "take" };
   return { ok: Object.keys(want).every(k => got[k] === want[k]), detail: brief(got) };
 }
 /* dm3, dm4, dm5, dm6, dm7: a move taken, shown, knocked, written and settled. */
@@ -326,7 +326,7 @@ function carryRun(swap) {
 
 const CASES = {
   dm1: [judgedAlike, "the desk judges a move door as the relay's moveWhy does: a good one beside its certificate holds; one beside a later certificate, forged, of another signer, leaving the team it joins, with a key id not its lead's, of another kind or another shape is refused by both"],
-  dm2: [dueCases, "a held move door is taken where this desk is on the team it leaves, its certificate stands and the order is new; another team's, another certificate's or a taken order asks nothing; policy naming the old lead holds it once, policy naming the new lead or none lets it go, policy unanswered and another join wait"],
+  dm2: [dueCases, "a held move door is taken where this desk is on the team it leaves, its certificate stands and the order is new; another team's, another certificate's or a taken order asks nothing; policy naming the old lead holds it once, policy naming the new lead or none lets it go, policy unanswered waits, and a join not yet done gives way"],
   dm3: [s => { const r = moveRun(s); return { ok: r.ok && r.took && r.joined && r.kept, detail: brief(r) }; }, "a move door is taken with no press: a join at the new team's door, its lead and box from the door, with the old team still pinned and its keys kept"],
   dm4: [s => { const r = moveRun(s); return { ok: r.ok && r.here === B && /[\\/]a{32}$/.test(r.shownBefore), detail: brief(r) }; }, "while the new team's lead has signed no catalog into its mirror the relay works for the new team and the desk shows the old team's mirror; once it has, the new one"],
   dm5: [s => { const r = moveRun(s); return { ok: r.ok && r.settledEarly === false && r.settled === true, detail: brief(r) }; }, "the old team is let go only once the new lead's catalog is in the new mirror, and the move is then done"],
