@@ -8,6 +8,11 @@ import { CARD_MAP, REQUEST_MAP, CARD_FLAGS } from "./v1-to-v2.mjs";
 function str(v) { return String(v == null ? "" : v); }
 function unprefix(id) { return str(id).replace(/^[tc]-/, ""); }
 
+/* A format 1 desk fills {PAX} and no other name, shaped by the card's firstOnly and paxVoc. The
+   vocative and the nominative first name go back to {PAX}, which writes the same words wherever
+   the card's two flags agree with the name chosen; {NAME_GENITIVE} has no format 1 form and stays. */
+function v1Names(text) { return text.replace(/\{NAME_(VOCATIVE|NOMINATIVE)\}/g, "{PAX}"); } /* plant:v1-names */
+
 /* The inverse of bodyToMarkers: a marker line opens a block and the next one closes it, so
    dropping the markers and rejoining on blank lines is the whole of it. */
 function markersToBody(text) {
@@ -65,7 +70,7 @@ function toV1(v2) {
     for (const f of Object.keys(CARD_MAP)) {
       for (const code of codes) {
         const key = CARD_MAP[f][code];
-        const v = str((c[f] || {})[code]);
+        const v = v1Names(str((c[f] || {})[code]));
         if (!v) continue;
         m[key] = (f === "body" && c.bodyShape !== "plain") ? markersToBody(v) : v;
       }
