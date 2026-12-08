@@ -1113,10 +1113,13 @@ Var etiudaWholeWhy
     StrCpy $1 "0"
     StrCpy $etiudaWholeWhy "${UNINSTALL_FILENAME} is not there"
   ${EndIf}
-  Call etiudaStageWhole
-  Pop $0
-  ${If} $0 != "1"
-    StrCpy $1 "0"
+  # The walk judges only a stage that has its program and uninstaller: it would name a missing program 23 over the 22 set above.
+  ${If} $1 == "1" # plant:walk-after-22
+    Call etiudaStageWhole
+    Pop $0
+    ${If} $0 != "1"
+      StrCpy $1 "0"
+    ${EndIf}
   ${EndIf}
   ${If} $1 != "1"
     DetailPrint `The files staged in "$etiudaStage" are not complete: $etiudaWholeWhy.`

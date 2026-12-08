@@ -635,6 +635,70 @@ check(!stepsHaveCodes(NSH.replace("    Sleep 2000 # plant:stage-make-waits\n", "
 check(!stepsHaveCodes(NSH.replace("SetErrorLevel 21 # plant:code-stage-folder", "SetErrorLevel 2")).ok, "im11b control: the stage folder's code back at 2 reads red");
 check(!stepsHaveCodes(NSH.replace("SetErrorLevel 26 # plant:code-moved-back", "SetErrorLevel 2")).ok, "im11b control: the move back's code back at 2 reads red");
 
+/* im11c: THE STAGE'S END, run line by line over a stage in memory (etiudaStageEnd, with etiudaStageWhole replayed for its walk): a
+   stage without its program ends 22 and is not walked over into 23; a listed file missing 23, held to the end 24, at another size
+   25; a whole stage goes on to record what the installer wrote, with no code. */
+function endRun(nsh, t) {
+  const lines = code(macro(nsh, "etiudaStageEnd")).map(l => l.replace(/\s+[#;] ?plant:\S+$/, ""));
+  const V = { $etiudaStage: "S", $0: "", $1: "", $etiudaWholeCode: "", $etiudaWholeWhy: "" };
+  const DEF = { APP_EXECUTABLE_FILENAME: "Etiuda.exe", UNINSTALL_FILENAME: "Uninstall Etiuda.exe", ETIUDA_FILES: "etiuda-files.ini" };
+  const val = s => String(s).replace(/^"(.*)"$/, "$1").replace(/^`(.*)`$/, "$1").replace(/\$\{(\w+)\}/g, (m, d) => DEF[d] !== undefined ? DEF[d] : m)
+    .replace(/\$(etiuda\w+|\d)/g, (m, v) => V["$" + v] !== undefined ? V["$" + v] : m);
+  const has = p => t.files.has(p);
+  const out = { level: null, quit: false, wrote: false };
+  const open = [];
+  let result = null;
+  for (const raw of lines) {
+    const m = /^\$\{(If|IfNot)\} (.*)$/.exec(raw);
+    const live = open.every(o => o);
+    if (m) {
+      let c;
+      const fe = /^\$\{FileExists\} (".*")$/.exec(m[2]), cmp = /^(\S+) (==|!=) (".*")$/.exec(m[2]);
+      if (fe) c = has(val(fe[1]));
+      else if (cmp) c = (val(cmp[1]) === val(cmp[3])) === (cmp[2] === "==");
+      else throw new Error("the end's reader does not know " + raw);
+      open.push(live ? (m[1] === "If" ? c : !c) : false);
+      continue;
+    }
+    if (raw === "${EndIf}") { open.pop(); continue; }
+    if (/^\$\{(Else|ElseIf|AndIf|OrIf)/.test(raw)) throw new Error("the end's reader does not know " + raw);
+    if (!live) continue;
+    const tk = raw.match(/"[^"]*"|`[^`]*`|\S+/g), op = tk[0];
+    if (op === "StrCpy") V[tk[1]] = val(tk[2]);
+    else if (op === "Call" && tk[1] === "etiudaStageWhole") {
+      const r = replay(nsh, "etiudaStageWhole", t, { $etiudaStage: "S", $etiudaWholeCode: V.$etiudaWholeCode, $etiudaWholeWhy: V.$etiudaWholeWhy }, []);
+      result = r.stack[r.stack.length - 1]; V.$etiudaWholeCode = r.V.$etiudaWholeCode; V.$etiudaWholeWhy = r.V.$etiudaWholeWhy;
+    }
+    else if (op === "Pop" && tk[1] === "$0" && result !== null) { V.$0 = result; result = null; }
+    else if (op === "SetErrorLevel") out.level = val(tk[1]);
+    else if (op === "Quit") { out.quit = true; break; }
+    else if (op === "WriteINIStr") out.wrote = true;
+    else if (["Push", "Pop", "SetOutPath", "RMDir", "DetailPrint", "!insertmacro"].includes(op)) { /* nothing held here */ }
+    else throw new Error("the end's reader does not know " + raw);
+  }
+  out.code = V.$etiudaWholeCode; out.why = V.$etiudaWholeWhy;
+  return out;
+}
+const endStage = (held, mutate) => stage(t => { t.held = new Map(held); t.files.set("S\\Uninstall Etiuda.exe", F(1)); if (mutate) mutate(t); });
+const ends = nsh => {
+  const run = (held, mutate) => tryOr(() => endRun(nsh, endStage(held, mutate)), null);
+  const noExe = run([], t => t.files.delete("S\\Etiuda.exe")), noUn = run([], t => t.files.delete("S\\Uninstall Etiuda.exe"));
+  const gone = run([], t => t.files.delete("S\\locales\\pl.pak")), stuck = run([["S\\resources\\app.asar", Infinity]]);
+  const short = run([], t => t.files.set("S\\resources\\app.asar", F(5))), whole = run([]);
+  const ok = !!noExe && noExe.level === "22" && /Etiuda\.exe is not there/.test(noExe.why)
+    && !!noUn && noUn.level === "22" && /Uninstall Etiuda\.exe is not there/.test(noUn.why)
+    && !!gone && gone.level === "23" && !!stuck && stuck.level === "24" && !!short && short.level === "25"
+    && !!whole && whole.level === null && !whole.quit && whole.wrote;
+  return { ok, noExe, noUn, gone, stuck, short, whole };
+};
+const en1 = ends(NSH);
+check(en1.ok, "im11c etiudaStageEnd run over a stage: no program or no uninstaller ends 22 and is not walked into 23, a listed file missing 23,"
+  + " held to the end 24, at another size 25, and a whole stage ends with no code and goes on to write the list", JSON.stringify(en1));
+check(!ends(NSH.replace("  ${If} $1 == \"1\" # plant:walk-after-22\n    Call etiudaStageWhole\n    Pop $0\n    ${If} $0 != \"1\"\n      StrCpy $1 \"0\"\n    ${EndIf}\n  ${EndIf}\n",
+  "  Call etiudaStageWhole\n  Pop $0\n  ${If} $0 != \"1\"\n    StrCpy $1 \"0\"\n  ${EndIf}\n")).ok,
+  "im11c control: the walk run over a stage that has no program, which names it 23, reads red");
+check(!ends(NSH.replace("  StrCpy $etiudaWholeCode \"22\"\n", "")).ok, "im11c control: no code set for a missing program reads red");
+
 console.log("\n#counts checks=" + asserted + " failed=" + failed + " notRun=" + notRun);
 console.log("installer-mends " + (failed ? failed + " failure(s)" : "passed " + asserted + " check(s)"));
 process.exit(Math.min(failed, 63));
