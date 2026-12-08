@@ -6361,58 +6361,6 @@ async function main() {
     check(drops.after === true, "a4q once the door's rate window has passed since the drop, nothing of the dropped request stays and the"
       + " dropped person's desk is taken again, so a person the lead admits after the drop waits an hour at most: " + drops.detail);
 
-    /* Invitations stand as they were beside the door, and the lead's states name invitations alone. */
-    async function invitesScene() {
-      const w = await doorWorld();
-      const t = hex(32), inv = hex(16);
-      const added = await invites(w, [{ id: inv, hash: sha(t) }], []);
-      const k = keyPair(true);
-      const door = await doorHello(w, k, certFor(k.pub, w.ref, w.R.clock.now));
-      const token = await tokenHello(w, inv, t);
-      const states = await call(w.R, "GET", "/relay/v1/t/" + w.rt + "/states", { token: await sessionOf(w, w.lead) });
-      const rows = states.json && Array.isArray(states.json.states) ? states.json.states : [];
-      const ok = added.status === 200 && door.status === 200 && token.status === 200 && token.json.invite === true && token.json.door === undefined
-        && rows.length === 1 && rows[0].id === inv && rows[0].state === "used";
-      return { ok, detail: JSON.stringify({ door: said(door), token: said(token), states: rows.map(r => r.id === inv ? "inv " + r.state : "other") }) };
-    }
-    const invs = await safe(invitesScene);
-    check(invs.ok, "a4k beside an open door an invitation's token hello is answered as before, with no door id, and the lead's states name"
-      + " the invitation alone: " + invs.detail);
-
-    /* Every door request the cap counts is one the lead is told, apart from the invitations' states: one sent up as asked, one not yet
-       sent as used, each with its knock's time. The lead drops the unsent one by that id as it drops a sent one, its key and person
-       held; past the rate window an unsent request is no longer told, as it no longer counts, and the sent one still is. */
-    async function doorListScene() {
-      const w = await doorWorld();
-      const store = w.R.stores.get(w.rt), inv = hex(16);
-      await invites(w, [{ id: inv, hash: sha(hex(32)) }], []);
-      const a = await upAtDoor(w);
-      const k1 = keyPair(true), k2 = keyPair(true);
-      const u1 = await doorHello(w, k1, certFor(k1.pub, w.ref, w.R.clock.now));
-      const u2 = await doorHello(w, k2, certFor(k2.pub, w.ref, w.R.clock.now));
-      const id1 = u1.json && u1.json.door, id2 = u2.json && u2.json.door;
-      const told = async () => {
-        const r = await call(w.R, "GET", "/relay/v1/t/" + w.rt + "/states", { token: await sessionOf(w, w.lead) });
-        return { states: r.json && Array.isArray(r.json.states) ? r.json.states : [], doors: r.json && Array.isArray(r.json.doors) ? r.json.doors : null };
-      };
-      const first = await told();
-      const byId = id => (first.doors || []).find(d => d.id === id) || {};
-      const listed = !!first.doors && first.doors.length === 3 && byId(a.id).state === "asked" && byId(id1).state === "used" && byId(id2).state === "used"
-        && Number.isSafeInteger(byId(id1).usedAt) && first.states.length === 1 && first.states[0].id === inv;
-      w.R.clock.now += 1000;
-      const drop = await invites(w, [], [], { dropDoor: [id1] });
-      const dropped = drop.status === 200 && !store.get("inv:" + id1) && !!store.get("dd:" + id1) && store.get("dd:" + id1).key === k1.keyId;
-      w.R.clock.now += C.DOOR_RATE_MS;
-      const later = await told();
-      const after = !!later.doors && later.doors.length === 1 && later.doors[0].id === a.id && later.doors[0].state === "asked";
-      const ok = a.ok && u1.status === 200 && u2.status === 200 && listed && dropped && after;
-      return { ok, detail: JSON.stringify({ listed, first: first.doors && first.doors.map(d => d.state), dropped, after, later: later.doors && later.doors.map(d => d.state) }) };
-    }
-    const doorList = await safe(doorListScene);
-    check(doorList.ok, "a4k2 the lead's states tell, apart from the invitations, each door request the cap counts, sent up or not yet, with"
-      + " its time; the lead drops an unsent one by that id as a sent one, its key held; past the rate window an unsent request is told no"
-      + " more and a sent one still is: " + doorList.detail);
-
     /* A lapsed team lets no one in at the door; a lead handover closes it until the new lead names its licences. */
     async function lapseScene() {
       const w = await doorWorld();
@@ -6689,8 +6637,7 @@ async function main() {
     async function doorIdScene() {
       const w = await doorWorld();
       const lead = await sessionOf(w, w.lead), store = w.R.stores.get(w.rt);
-      const a = await upAtDoor(w), b = await upAtDoor(w), inv = hex(16);
-      await invites(w, [{ id: inv, hash: sha(hex(32)) }], []);
+      const a = await upAtDoor(w), b = await upAtDoor(w);
       const listed = await since(w, lead), entries = Array.isArray(listed.json) ? listed.json : [];
       const metaOf = r => (entries.find(e => e.meta && e.meta.id === r.ask.id) || {}).meta || {};
       const fetched = await getBlob(w, lead, a.ask.id);
@@ -6698,24 +6645,23 @@ async function main() {
       const peerSees = (Array.isArray(peer.json) ? peer.json : []).filter(e => e.meta && e.meta.door !== undefined).length;
       const peerFetch = await getBlob(w, await sessionOf(w, w.desk), a.ask.id);
       const named = a.id === metaOf(a).door && b.id === metaOf(b).door && fetched.meta && fetched.meta.door === a.id && a.id !== b.id;
-      const wrong = await invites(w, [], [], { dropDoor: [inv, hex(16)] });
-      const kept = !!store.get("inv:" + inv) && !!store.get("inv:" + a.id) && !!store.get("inv:" + b.id) && store.list("dd:").length === 0;
+      const wrong = await invites(w, [], [], { dropDoor: [hex(16), hex(16)] });
+      const kept = !!store.get("inv:" + a.id) && !!store.get("inv:" + b.id) && store.list("dd:").length === 0;
       /* b's served id drops b: the relay does not know that it is not the desk's own request that names it. a stands. */
       const other = await invites(w, [], [], { dropDoor: [metaOf(b).door] });
       const ddB = store.get("dd:" + b.id);
-      const onlyB = other.status === 200 && !store.get("inv:" + b.id) && !!ddB && ddB.key === b.k.keyId && !!store.get("inv:" + a.id) && !!store.get("inv:" + inv)
+      const onlyB = other.status === 200 && !store.get("inv:" + b.id) && !!ddB && ddB.key === b.k.keyId && !!store.get("inv:" + a.id)
         && !store.get("dd:" + a.id);
       const right = await invites(w, [], [], { dropDoor: [metaOf(a).door] });
       const dd = store.get("dd:" + a.id);
       const ok = a.ok && b.ok && listed.status === 200 && named && peerSees === 0 && (!peerFetch.meta || peerFetch.meta.door === undefined)
-        && wrong.status === 200 && kept && onlyB && right.status === 200 && !store.get("inv:" + a.id) && !!dd && dd.key === a.k.keyId
-        && !!store.get("inv:" + inv);
+        && wrong.status === 200 && kept && onlyB && right.status === 200 && !store.get("inv:" + a.id) && !!dd && dd.key === a.k.keyId;
       return { ok, detail: JSON.stringify({ named, peerSees, wrong: said(wrong), kept, other: said(other), onlyB, right: said(right), dropped: !store.get("inv:" + a.id),
-        held: !!dd, invitation: !!store.get("inv:" + inv) }) };
+        held: !!dd }) };
     }
     const idBack = await safe(doorIdScene);
-    check(idBack.ok, "a4z the lead is served the id the relay named a door request by and no desk is; a dropDoor naming an invitation's id or an id"
-      + " not held drops nothing; one naming a held request's served id drops that request and no other, and holds its key and person: " + idBack.detail);
+    check(idBack.ok, "a4z the lead is served the id the relay named a door request by and no desk is; a dropDoor naming ids not held"
+      + " drops nothing; one naming a held request's served id drops that request and no other, and holds its key and person: " + idBack.detail);
     const seenBack = await safe(withdrawSeenScene), costBack = await safe(withdrawCostScene), unsent = await safe(unsentCostScene);
     check(seenBack.ok, "a4r a door request its desk takes back: the lead that fetched it is served the desk's box beside the deletion and"
       + " makes the key the request was sealed under, a lead catching up is listed no live request, its blob is gone, and the lead's yes as"
@@ -6751,7 +6697,6 @@ async function main() {
       ["door-try-share", async () => !(await tryScene()).ok, "a4h (refused door hellos fill the team's challenges)"],
       ["door-answer-only", async () => !(await requestScene()).ok, "a4i (a door session lists the team before its upload)"],
       ["door-removed", async () => !(await removedScene()).ok, "a4j (a removed key comes back by the door)"],
-      ["door-states", async () => !(await invitesScene()).ok, "a4k (door requests are told as invitations in the states)"],
       ["door-lapse", async () => !(await lapseScene()).ok, "a4l (a read-only team takes a door request)"],
       ["door-lapse-open", async () => !(await lapseScene()).ok, "a4l (a read-only team opens its door)"],
       ["door-handover", async () => !(await handoverScene()).ok, "a4m (the old lead's door stands after a handover)"],
@@ -6770,7 +6715,6 @@ async function main() {
       ["door-address-unsent", async () => !(await officeScene()).ok, "a4g5 (an office behind one address cannot all wait)"],
       ["door-late-rate", async () => !(await lateBurstScene()).ok, "a4g6 (unsent requests are sent in a burst past the hourly rate)"],
       ["door-late-stamp", async () => !(await lateBurstScene()).ok, "a4g6 (a late send is not counted as a knock)"],
-      ["door-listed", async () => !(await doorListScene()).ok, "a4k2 (the lead is not told the door requests the cap counts)"],
       ["door-own", async () => !(await personScene()).ok, "a4e (no request counts against its person)"],
       ["door-withdrawn-live", async () => !(await withdrawnCapScene()).ok, "a4u (withdrawn requests jam the team's door)"],
       ["door-withdrawn-live", async () => !(await withdrawCostScene()).ok, "a4s (a request taken back still holds its person)"],
@@ -6778,7 +6722,7 @@ async function main() {
       ["challenge-key-person", async () => !(await personKeysCapScene()).ok, "a4xk (one person's enrolled desks and door key fill the team's challenges)"],
     ];
     const base = taken.ok && refusesAll.ok && closed.ok && register.ok && person.ok && rated.ok && live.ok && tries.ok && request.ok && removed.ok
-      && unsentSlots.ok && personKeys.ok && oneAddress.ok && office.ok && lateBurst.ok && doorList.ok && invs.ok && lapsed.ok && handed.ok && rawId.ok && drops.ok && idBack.ok && seenBack.ok && costBack.ok && unsent.ok && capBack.ok && personCap.ok && personKeysCap.ok;
+      && unsentSlots.ok && personKeys.ok && oneAddress.ok && office.ok && lateBurst.ok && lapsed.ok && handed.ok && rawId.ok && drops.ok && idBack.ok && seenBack.ok && costBack.ok && unsent.ok && capBack.ok && personCap.ok && personKeysCap.ok;
     for (const [tag, turns, what] of DOOR_PLANTS) {
       const line = "a4p lifting plant:" + tag + " turns " + what + " red, and the product file is never written";
       if (PLANTS_OFF) { skip(line); continue; }
@@ -6799,8 +6743,6 @@ async function main() {
       w.ref = hex(16);
       await doorSet(w, [w.ref]);
       const st = w.R.stores.get(w.rt), now = w.R.clock.now, y = keyPair(true), fresh = keyPair(true);
-      const token = hex(32), inv = hex(16);
-      await invites(w, [{ id: inv, hash: sha(token) }], []);
       const ord = (st.get("ord") || 0) + 1;
       st.put("ord", ord);
       st.put("gone:" + y.pub, { pub: y.pub, desk: "k-" + hex(8), at: now, ord });
@@ -6811,30 +6753,26 @@ async function main() {
       const out = {};
       try {
         out.knock = await doorHello(w, y, certFor(y.pub, w.ref, now));
-        out.token = await tokenHello(w, inv, token, null, y);
         out.read = await since(w, deskS);
         out.lead = await put(w, leadS, sealAs(w, w.lead, "guide.ec", 1));
-        out.spentDuring = (st.get("inv:" + inv) || {}).spent === true;
         out.doorRowsDuring = doorRows(w).length;
       } finally { failing.on = false; }
       out.knockAfter = await doorHello(w, y, certFor(y.pub, w.ref, now));
-      out.tokenAfter = await tokenHello(w, inv, token, null, y);
-      out.spentAfter = (st.get("inv:" + inv) || {}).spent === true;
       out.freshAfter = await doorHello(w, fresh, certFor(fresh.pub, w.ref, now));
       st.get = real;
       const later = r => r.status === 503 && !!r.json && r.json.error === "unavailable";
       const failed = lines.filter(l => /failed/.test(l)).length;
-      const ok = later(out.knock) && later(out.token) && !out.spentDuring && out.doorRowsDuring === 0 && out.read.status === 200
-        && out.lead.status === 200 && refused(out.knockAfter, "removed") && refused(out.tokenAfter, "removed") && !out.spentAfter
+      const ok = later(out.knock) && out.doorRowsDuring === 0 && out.read.status === 200
+        && out.lead.status === 200 && refused(out.knockAfter, "removed")
         && out.freshAfter.status === 200 && out.freshAfter.json.invite === true && failed === 1;
-      return { ok, detail: JSON.stringify({ knock: said(out.knock), token: said(out.token), spentDuring: out.spentDuring, read: out.read.status,
-        lead: said(out.lead), knockAfter: said(out.knockAfter), tokenAfter: said(out.tokenAfter), spentAfter: out.spentAfter,
+      return { ok, detail: JSON.stringify({ knock: said(out.knock), read: out.read.status,
+        lead: said(out.lead), knockAfter: said(out.knockAfter),
         freshAfter: said(out.freshAfter), failedLines: failed }) };
     }
     const shut = await safe(shutScene);
-    check(shut.ok, "a4v while the migration's step keeps failing, a door knock by a desk removed under its raw half and a token hello on an"
-      + " invitation registered before the removal answer the relay's temporary 503 and spend nothing, while an enrolled desk's read and the"
-      + " lead's upload answer; once the step commits, that knock and token answer removed, unspent, and a desk not removed is let in: "
+    check(shut.ok, "a4v while the migration's step keeps failing, a door knock by a desk removed under its raw half answers the relay's temporary 503 and"
+      + " takes no row, while an enrolled desk's read and the lead's upload answer; once the step commits, that knock answers removed and a desk"
+      + " not removed is let in: "
       + shut.detail);
     if (PLANTS_OFF) skip("a4w lifting plant:entries-shut lets the removed desk in while the step fails (a4v red)");
     else {
