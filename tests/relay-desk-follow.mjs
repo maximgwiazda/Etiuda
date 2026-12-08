@@ -900,7 +900,7 @@ async function main() {
   /* FINDING 10 (Argon 45), on Claude alpha's rule of 2026-11-18 02:02: staging's relay is known only to a test service build; an ordinary
      build knows the live relay alone, and a harness start keeps its stand-in. 945s32 follows the team file on a customer's start of the
      ordinary build: a lead's signed file naming staging's relay is not heeded, as another host's is not (ks1). 945s34 judges the two
-     readers that ask it as text: knownRelayAddress, and relayKept, the envelope's reader of a kept invitation or door join, which kept any
+     readers that ask it as text: knownRelayAddress, and relayKept, the envelope's reader of a kept door join, which kept any
      https host before. */
   const kps = knownPlan("known-plain-staging", { url: STAGING_RELAY, pinFrom: "invite" }, true);
   const rps = runScenario(kps);
@@ -919,8 +919,8 @@ async function main() {
       + "const harnessLaunch = () => " + harness + ", testServiceOn = " + ts + ";\n"
       + ["teamChannelOf", "knownRelayAddress", "relayKept"].map(sliceFn).join("\n") + "\nreturn { knownRelayAddress, relayKept };")();
     const rt = "a".repeat(32), box = "b".repeat(64), OTHER = "https://other.test/relay/v1";
-    const invite = url => ({ rt, url, inv: "c".repeat(32), token: "t", seal: "s" }), door = url => ({ rt, url, door: true, box });
-    const both = (l, url) => [l.relayKept(invite(url)), l.relayKept(door(url))];
+    const door = url => ({ rt, url, door: true, box });
+    const both = (l, url) => [l.relayKept(door(url))];
     const plain = lib(false, false), ts = lib(false, true), harness = lib(true, false);
     return {
       plainStaging: [plain.knownRelayAddress(STAGING_RELAY)].concat(both(plain, STAGING_RELAY)), plainOther: both(plain, OTHER), plainBuiltin: both(plain, BUILTIN_RELAY),
@@ -932,7 +932,7 @@ async function main() {
     && k.tsStaging.every(x => x === true) && k.tsOther.every(x => x === false) && k.harnessStandIn.every(x => x === true);
   let kk2 = null;
   try { kk2 = keptSays(mainNow); } catch (e) { kk2 = { threw: String(e && e.message || e) }; }
-  check(keptOk(kk2), "945s34 knownRelayAddress and relayKept: on a customer's start of the ordinary build staging's relay is not known and an invitation or a door join"
+  check(keptOk(kk2), "945s34 knownRelayAddress and relayKept: on a customer's start of the ordinary build staging's relay is not known and a door join"
     + " kept at it or at another host is not kept, one at the live relay is; a test service build knows staging's and keeps a join there, never another host's;"
     + " a harness start knows a leg's stand-in and keeps a join there: " + JSON.stringify(kk2));
   for (const [id, tag, what] of [["945s35", "plant:relay-kept-known", "a join kept at another host is kept"], ["945s36", "plant:staging-known", "an ordinary build knows staging's relay and keeps a join there"]]) {

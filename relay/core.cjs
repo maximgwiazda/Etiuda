@@ -18,21 +18,17 @@ const KEEP_MS = 30 * 24 * 60 * 60 * 1000;
 /* How long a desk taken off leaves its blobs readable by the lead alone, counted toward nothing, before they are deleted. Only time the
    team can read counts toward it. */
 const REMOVED_KEEP_MS = 7 * 24 * 60 * 60 * 1000;
-/* What the relay keeps of a desk taken off, its key, its desk id and the instant, goes GONE_KEEP_MS after the removal; while an
-   invitation registered before the removal is still open it stays, being what keeps that invitation from letting the desk back in.
+/* What the relay keeps of a desk taken off, its key, its desk id and the instant, goes GONE_KEEP_MS after the removal; while the
+   standing door holds licence refs it stays, being what keeps the door from letting the desk back in.
    A swept team's mark goes SWEPT_KEEP_MS after the sweep (relay/team.cjs). Section 13 of the licence design; decision 50. */
 const GONE_KEEP_MS = KEEP_MS;
 const SWEPT_KEEP_MS = 365 * 24 * 60 * 60 * 1000;
 const GONE_RECHECK_MS = 24 * 60 * 60 * 1000;
-const TOKEN_TRIES = 20;
-/* Wrong tokens are counted per key, and a team keeps at most this many keys' counts for one invitation. */
-const TRY_KEYS_MAX = 64;
 /* Spent challenges held at once. 256 is the cap the stored challenges had. A live row is never dropped, because dropping it would let that challenge be used again. Past the cap the hello is refused rate. */
 const CHALLENGES_MAX = 256;
-/* Spent challenges one holder holds of the cap above: an invitation's wrong tokens, or one key's hellos. Past this share that
+/* Spent challenges one holder holds of the cap above: a door request's hellos, or one key's hellos. Past this share that
    hello is refused rate, so no one holder fills the team's. */
 const CHALLENGE_SHARE = 64;
-const INVITES_MAX = 200;
 const INVITE_UPLOAD_MAX = 64 * 1024;
 /* The shortest ciphertext a padded seal can be, and the most live blobs one team may hold. */
 const BLOB_MIN = B.PAD_FLOOR + B.TAG_BYTES;
@@ -47,7 +43,6 @@ const SINCE_MAX = 1000;
 /* The most sequence rows one since reads: above every row a team can hold (each row is a live blob's, BLOBS_MAX at most) and a
    page more, so it ends a page early only where the store breaks that bound. */
 const SINCE_ROWS_MAX = BLOBS_MAX + SINCE_MAX;
-const TOKEN_MAX = 256;
 const META_MAX = 4096;
 /* After a paid grant's until: working for WORK_AFTER_MS, read-only to READ_AFTER_MS, then swept. A trial's grant (paid false)
    stops the team at its until, and its copy is swept TRIAL_KEEP_MS later. */
@@ -117,8 +112,6 @@ const sha256 = v => crypto.createHash("sha256").update(v).digest("hex");
 const pad = n => String(Math.max(0, Math.min(Math.floor(n), Number.MAX_SAFE_INTEGER))).padStart(16, "0");
 const expiryKey = (t, id) => "kx:" + pad(t) + ":" + id;
 const no = B.refusal;
-/* What the relay keeps of a spent invitation past its keep, under its id: that it was spent, and no hash, try or time. */
-const SPENT = Object.freeze({ spent: true });
 
 /* The canonical JSON shell/main.js signs with (canonJson): keys sorted, an undefined value left out. It walks all it is given, and a value
    nested past the stack throws, so it is handed only rows whose every property a shape check has named or canonBytesWithin has measured. */
@@ -151,10 +144,9 @@ const create2Bytes = (rt, keyId, t, grant) => Buffer.from("etiuda-relay-create-2
 /* `from` left out when the caller does not pass it, so a list signed without the team file it was read from still matches. */
 const devicesBytes = (rt, rev, t, keys, from) => Buffer.from("etiuda-relay-devices\n" + rt + "\n" + rev + "\n" + t + "\n" + canon(keys)
   + (from === undefined ? "" : "\n" + canon({ from })), "utf8");
-/* `wraps` and `dropDoor` left out when the caller does not pass them, so earlier signatures still match. */
-function invitesBytes(rt, t, add, drop, wraps, dropDoor) {
+/* `dropDoor` left out when the caller does not pass it, so earlier signatures still match. */
+function invitesBytes(rt, t, add, drop, dropDoor) {
   const o = { add, drop };
-  if (wraps !== undefined) o.wraps = wraps;
   if (dropDoor !== undefined) o.dropDoor = dropDoor;
   return Buffer.from("etiuda-relay-invites\n" + rt + "\n" + t + "\n" + canon(o), "utf8");
 }
@@ -261,7 +253,7 @@ const plain = v => !!v && typeof v === "object" && !Array.isArray(v);
    wrote. Where two rows meet under one branch id: a removal beats an enrolment of the same key (the older relay's devices() left
    gone: on the spelling a list dropped and dev: on the one it added; Claude alpha's ruling on the fifth Grok review: the removal
    wins, and the lead's next list names the desk again), the later of two removals stands, a row already under the branch id keeps
-   its place against a raw one, the newer binding wins as indexBinding keeps it, and two try counts add. A session held by a raw half
+   its place against a raw one, the newer binding wins as indexBinding keeps it. A session held by a raw half
    is dropped: its desk says hello again under its branch id, and no removal can miss it. The lead's own session keeps its id, raw or
    not. A desk the rename leaves removed loses, in the same step, any door request bound to it and the sessions its own key holds.
    A spent challenge's key (chu:) is left to expire with it. Answers what changed, by family and as counts, with the removed branch
@@ -273,7 +265,7 @@ const plain = v => !!v && typeof v === "object" && !Array.isArray(v);
    the fault the one-spelling rule ends. */
 const MIGRATED = "mig:desk-id";
 function migrateDeskIds(store) {
-  const n = { dev: 0, gone: 0, bk: 0, inv: 0, dd: 0, tf: 0, devDropped: 0, ses: 0, door: 0, conflicts: 0, ended: 0, removedKeys: [], droppedInvs: [] };
+  const n = { dev: 0, gone: 0, bk: 0, inv: 0, dd: 0, devDropped: 0, ses: 0, door: 0, conflicts: 0, ended: 0, removedKeys: [], droppedInvs: [] };
   if (store.get(MIGRATED) !== undefined) return n;
   const team = store.get("team");
   if (team === undefined) return n;
@@ -321,14 +313,6 @@ function migrateDeskIds(store) {
       store.put(k, Object.assign({}, v, { key: deskIdOf(v.key) }));
       n.dd++;
     }
-    for (const [k, v] of store.list("tf:")) {
-      const cut = k.lastIndexOf(":"), half = k.slice(cut + 1);
-      if (!raw(half)) continue;
-      const to = k.slice(0, cut + 1) + deskIdOf(half), cur = store.get(to);
-      store.put(to, (typeof cur === "number" ? cur : 0) + (typeof v === "number" ? v : 0));
-      store.del(k);
-      n.tf++;
-    }
     for (const [k, s] of store.list("ses:")) {
       if (!plain(s) || s.key === leadId) continue;
       if (raw(s.key) || raw(s.bound)) { store.del(k); n.ses++; }
@@ -346,7 +330,6 @@ function migrateDeskIds(store) {
         const inv = k.slice(4);
         store.del(k);
         if (store.get("bk:" + id) === inv) store.del("bk:" + id);
-        for (const [t] of store.list("tf:" + inv + ":")) store.del(t);
         for (const [sk, x] of store.list("ses:")) if (plain(x) && x.inv === inv) { store.del(sk); n.ses++; }
         n.door++;
         n.droppedInvs.push(inv);
@@ -814,10 +797,9 @@ function createCore(deps) {
   const revokedNow = typeof deps.revoked === "function" ? deps.revoked : () => [];
   const random = n => crypto.randomBytes(n).toString("hex");
   /* WHILE THE ONE-SPELLING MIGRATION HAS NOT COMMITTED (team.cjs's flag; Claude alpha's ruling on the hole it leaves), no desk that is
-     not yet in becomes in: a removal kept only under a raw half is invisible until then. The entries are the token hello (an
-     invitation's spend), the door knock, the key hello's resume of a bound invitation, and an invitation's upload (its admission,
-     a withdrawal included). Each answers the relay's temporary refusal before anything is spent or counted, so the invitation is
-     still good once the step commits. The lead's calls and an enrolled desk's hellos, reads and writes go on. */
+     not yet in becomes in: a removal kept only under a raw half is invisible until then. The entries are the door knock, the key
+     hello's resume of a bound request, and a request's upload (its admission, a withdrawal included). Each answers the relay's
+     temporary refusal before anything is spent or counted, so the request is still good once the step commits. The lead's calls and an enrolled desk's hellos, reads and writes go on. */
   const entriesOpen = typeof deps.entriesOpen === "function" ? deps.entriesOpen : () => true;
   function entriesShut() {
     let shut = false;
@@ -947,7 +929,7 @@ function createCore(deps) {
   /* A pooled desk the service freed (its person's place taken by another pooled desk) is refused outright while the grant names it,
      on a certificate issued before it was freed; one issued since (its person came back to it) is judged as any other. An ordinary
      licence's list (freedAll) names keys the same way. The one rule for every hello that reads the team (seatGate, anySeat, the
-     door's reopening of a token's request) and for a key's session. */
+     door's reopening of a bound request) and for a key's session. */
   function freedBefore(cert, deskPub) {
     const seats = store.get("seats"), all = store.get("freedAll"), told = store.get("freedNotice");
     let named = plain(seats) && Array.isArray(seats.freed) ? seats.freed.find(f => plain(f) && f.key === deskPub) : undefined;
@@ -1582,7 +1564,7 @@ function createCore(deps) {
     return a.epoch < b.epoch || (a.epoch === b.epoch && a.rev < b.rev);
   }
 
-  /* Whether the request a token hello bound to this key was withdrawn by its desk and not asked again. */
+  /* Whether the request bound to this key was withdrawn by its desk and not asked again. */
   function withdrawnBy(key) {
     return store.list("inv:").some(([, v]) => v.withdrawn === true && v.key === key);
   }
@@ -1594,32 +1576,14 @@ function createCore(deps) {
     return keys.every(k => !!k && typeof k === "object" && held.has(k.id) && held.get(k.id).pub === k.pub && held.get(k.id).desk === k.desk); /* plant:withdraw-same */
   }
 
-  /* A call that drops at least one invitation or door request the relay holds, adds none and replaces no wrap. */
-  function onlyDrops(add, drop, wraps, dropDoor) {
-    if (add.length !== 0 || wraps.length !== 0) return false;
+  /* A call that drops at least one door request the relay holds. */
+  function onlyDrops(drop, dropDoor) {
     const held = new Map(store.list("inv:").map(([k, v]) => [k.slice(4), v]));
     return drop.some(id => held.has(id)) || (dropDoor || []).some(id => { const v = held.get(id); return !!v && v.door === true; });
   }
 
-/* A wrap is {epoch, ct}. The relay keeps at most 1 KiB of its canonical JSON and cannot open it, so anything else on the
-     object, a team key among it, is not stored. */
-  function takeWrap(wrap) {
-    if (!wrap || typeof wrap !== "object" || Array.isArray(wrap)) return no("bad-signature");
-    if (!Number.isSafeInteger(wrap.epoch) || wrap.epoch < 1 || typeof wrap.ct !== "string" || wrap.ct.length < 1) return no("bad-signature");
-    const size = canonBytesWithin(wrap, 1024);
-    let over = size > 1025;
-    over = size > 1024; /* plant:S3-wrap-cap */
-    if (over) return no("blob-size");
-    let kept = wrap;
-    kept = { epoch: wrap.epoch, ct: wrap.ct }; /* plant:S3-wrap-blind */
-    return { ok: true, wrap: kept };
-  }
-
-  /* Invitations by their token's sha256 alone. The same call twice is refused while its time still holds. A spent
-     invitation is never live again (F9 of the slice 1 review): once its keep is over, or the lead drops it, the relay keeps
-     of it its id and that it was spent, and nothing else, so its token is token-spent for as long as the team lives and the
-     lead sending its id again adds nothing. An add may carry one wrap for a new id. `wraps` replaces an invitation's one
-     wrap. A drop keeps its meaning, and an id dropped in the same call is not given a wrap. */
+  /* The lead drops the door requests the relay holds, by id. `add` stays in the signed bytes and is empty: the relay takes no
+     invitation from a lead. A dropped door request keeps nothing but its key and its person, held against the door for its rate window. */
   function invites(rt, body) {
     const team = teamOf(rt);
     if (!team) return no("not-enrolled");
@@ -1628,47 +1592,25 @@ function createCore(deps) {
     if (team.store) return no("not-enrolled"); /* plant:store-no-invites */
     const b = bodyOf(body);
     if (!Array.isArray(b.add) || !Array.isArray(b.drop) || !Number.isSafeInteger(b.t)) return no("bad-signature");
-    if (b.wraps !== undefined && !Array.isArray(b.wraps)) return no("bad-signature");
     if (b.dropDoor !== undefined && !Array.isArray(b.dropDoor)) return no("bad-signature");
-    const wrapRows = b.wraps || [], dropDoorRows = b.dropDoor || [];
-    const shaped = b.add.every(a => plain(a) && only(a, ["id", "hash", "until", "wrap"]) && is(HEX32, a.id) && is(HEX64, a.hash)
-      && (a.until === undefined || Number.isSafeInteger(a.until)))
-      && b.drop.every(d => is(HEX32, d))
-      && dropDoorRows.every(d => is(HEX32, d))
-      && wrapRows.every(w => plain(w) && only(w, ["id", "wrap"]) && is(HEX32, w.id));
+    const dropDoorRows = b.dropDoor || [];
+    let nothingAdded = true;
+    nothingAdded = b.add.length === 0 && b.wraps === undefined; /* plant:invites-add-none */
+    const shaped = nothingAdded && b.drop.every(d => is(HEX32, d)) && dropDoorRows.every(d => is(HEX32, d));
     if (!shaped) return no("bad-signature"); /* plant:invites-shape */
     if (!fresh(b.t)) return no("nonce-stale"); /* plant:invites-fresh */
-    const prepared = [];
-    for (const a of b.add) {
-      let kept = null;
-      if (a.wrap !== undefined) {
-        const taken = takeWrap(a.wrap);
-        if (!taken.ok) return taken;
-        kept = taken.wrap;
-      }
-      prepared.push({ id: a.id, hash: a.hash, until: a.until, wrap: kept });
-    }
-    const replacing = [];
-    for (const w of wrapRows) {
-      const taken = takeWrap(w.wrap);
-      if (!taken.ok) return taken;
-      replacing.push({ id: w.id, wrap: taken.wrap });
-    }
-    let covered = undefined;
-    covered = b.wraps; /* plant:S3-wrap-signed */
     let coveredDoor = undefined;
     coveredDoor = b.dropDoor; /* plant:door-drop-signed */
-    const bytes = invitesBytes(rt, b.t, b.add, b.drop, covered, coveredDoor);
+    const bytes = invitesBytes(rt, b.t, b.add, b.drop, coveredDoor);
     if (!verified(team.lead.pub, bytes, b.sig)) return no("bad-signature"); /* plant:invites-sig */ /* plant:invites-unsigned */
-    const freedInvites = leadSeat(team, b.seat, onlyDrops(b.add, b.drop, wrapRows, dropDoorRows));
+    const freedInvites = leadSeat(team, b.seat, onlyDrops(b.drop, dropDoorRows));
     if (freedInvites) return freedInvites; /* plant:invites-lead-freed */
     const seen = "seen:" + sha256(bytes);
     if (store.get(seen) !== undefined) return no("replay-counter"); /* plant:invites-replay */
-    /* A team past its grant still lets its lead drop invitations; nothing is added and no wrap is replaced.
-       The lapse is asked after the signature, as on the devices route. */
+    /* A team past its grant still lets its lead drop door requests; the lapse is asked after the signature, as on the devices route. */
     const lapsedInvites = lapseGate(true);
     let dropping = false;
-    dropping = onlyDrops(b.add, b.drop, wrapRows, dropDoorRows); /* plant:lapse-drop-invites */
+    dropping = onlyDrops(b.drop, dropDoorRows); /* plant:lapse-drop-invites */
     if (lapsedInvites && !dropping) return lapsedInvites; /* plant:lapse-invites */
     const drop = new Set(b.drop);
     const held = new Map(store.list("inv:").map(([k, v]) => [k.slice(4), v]));
@@ -1680,15 +1622,9 @@ function createCore(deps) {
       if (allow) doorDrops.add(id);
     }
     const droppedIds = new Set([...drop, ...doorDrops]);
-    const revived = new Set(prepared.filter(a => store.get("sp:" + a.id)).map(a => a.id));
-    const added = new Map(prepared.filter(a => !held.has(a.id) && !drop.has(a.id) && !revived.has(a.id)).map(a => [a.id, a]));
-    const live = [...held].filter(([id, v]) => !v.spent && !droppedIds.has(id)).length + added.size;
-    if (live > INVITES_MAX) return no("team-size"); /* plant:invites-cap */
     const now = clock();
     const used = [];
     store.atomic(() => {
-      const ord = (store.get("ord") || 0) + 1;
-      if (added.size) store.put("ord", ord); /* plant:order-invite */
       for (const [k, until] of store.list("seen:")) if (until < now) store.del(k);
       store.put(seen, b.t + CALL_SKEW_MS);
       for (const id of droppedIds) {
@@ -1697,34 +1633,13 @@ function createCore(deps) {
         let nameUsed = false;
         nameUsed = !!(was && was.spent); /* plant:S3-cancel */
         if (nameUsed) used.push(id);
-        /* A door request's id was the relay's own and no token names it, so it leaves no spent marker; what is kept is that its
-           key and its person were dropped, held against the door for the door's rate window from the drop, so a drop frees neither
-           to knock again at once, and a person the lead admits after the drop waits at most that window. */
+        /* A door request's id was the relay's own, so it leaves no marker; what is kept is that its key and its person were dropped,
+           held against the door for the door's rate window from the drop, so a drop frees neither to knock again at once, and a
+           person the lead admits after the drop waits at most that window. */
         const doorDrop = !!(was && was.door === true);
         if (doorDrop) store.put("dd:" + id, { key: was.key, person: was.person, at: now }); /* plant:door-drop-kept */
-        if (was && was.spent && !doorDrop) store.put("sp:" + id, SPENT); /* plant:spent-drop */
-        for (const [t] of store.list("tf:" + id + ":")) store.del(t);
       }
       for (const [k, s] of store.list("ses:")) if (s.inv && droppedIds.has(s.inv)) store.del(k); /* plant:drop-sessions */
-      for (const [id, row] of added) {
-        const rec = { hash: row.hash, fails: 0, spent: false, uploaded: false, at: now, ord };
-        if (row.until !== undefined) rec.until = row.until;
-        if (row.wrap) rec.wrap = row.wrap;
-        store.put("inv:" + id, rec);
-      }
-      for (const entry of replacing) {
-        if (droppedIds.has(entry.id)) continue;
-        const cur = store.get("inv:" + entry.id);
-        /* Opened, so spent, and not yet admitted: the new wrap replaces the old. An admitted invitation, or one kept only as spent, is left. */
-        if (!cur || cur.uploaded || !cur.hash) continue;
-        let replace = false;
-        replace = true; /* plant:S3-reseal */
-        const next = Object.assign({}, cur);
-        if (replace) delete next.oldWrap;
-        else next.oldWrap = cur.wrap;
-        next.wrap = entry.wrap;
-        store.put("inv:" + entry.id, next);
-      }
     });
     return { ok: true, dropped: [...droppedIds], used };
   }
@@ -1761,7 +1676,7 @@ function createCore(deps) {
     return { ok: true, challenge: nonce, until: now + CHALLENGE_MS };
   }
 
-  /* A session for a live challenge, signed by an enrolled key or the lead's, or holding an invitation's token. The
+  /* A session for a live challenge, signed by an enrolled key or the lead's, or knocking at the door. The
      challenge is spent only on success, and a removed key's hello is verified before it is told so. */
   /* `from` is the address the request came from (relay/team.cjs addressOf), or null where the platform names none. */
   function session(rt, body, from) {
@@ -1778,17 +1693,9 @@ function createCore(deps) {
     const at = timeAt(tBuf, clock());
     if (clock() - at > CHALLENGE_MS || at - clock() > CHALLENGE_MS) return no("nonce-stale"); /* plant:challenge-window */
     if (store.get("chu:" + b.challenge) !== undefined) return no("hello-replay"); /* plant:challenge-used */
-    return b.invite !== undefined ? byToken(rt, b) : b.door !== undefined ? byDoor(team, rt, b, from) : byKey(team, rt, b);
+    return b.door !== undefined ? byDoor(team, rt, b, from) : byKey(team, rt, b);
   }
 
-  function tryRow(inv, key) { return "tf:" + inv + ":" + key; }
-  /* Past 64 keys noteTry counts nothing. The try is still refused, and the missing count is harmless only with the 256-bit token. */
-  function noteTry(inv, key) {
-    const row = tryRow(inv, key), held = store.get(row);
-    if (typeof held === "number") { store.put(row, held + 1); return; }
-    if (store.list("tf:" + inv + ":").length >= TRY_KEYS_MAX) return; /* plant:try-cap */
-    store.put(row, 1);
-  }
   /* The spent time is the row itself, from before a row was tagged, or the at of a tagged row. Anything else is not live. */
   function spentAt(row) {
     if (typeof row === "number") return row;
@@ -1817,13 +1724,6 @@ function createCore(deps) {
     }
     return n;
   }
-  function spendChallenge(nonce, inv) {
-    const now = clock();
-    if (!roomForChallenge(now)) return false;
-    if (is(HEX32, inv) && challengeShare(inv, null) >= CHALLENGE_SHARE) return false; /* plant:challenge-share */
-    store.put("chu:" + nonce, { at: now, inv }); /* plant:try-spend */
-    return true;
-  }
   /* The newest binding wins. Lifting the comparison keeps the binding already indexed. */
   function indexBinding(key, id) {
     const cur = store.get("bk:" + key);
@@ -1832,79 +1732,9 @@ function createCore(deps) {
     if (prev && clock() > (prev.spentAt || 0)) take = true; /* plant:e5-newest */
     if (take) store.put("bk:" + key, id);
   }
-  /* A pruned or dropped spent invitation is kept under sp:, out of every inv: scan. */
-  function spentMarker(id) {
-    let marked = false;
-    marked = is(HEX32, id) && store.get("sp:" + id) !== undefined; /* plant:spent-mark */
-    return marked;
-  }
-  function byToken(rt, b) {
-    if (entriesShut()) return later();
-    /* The binding is judged before the token, so a hello that does not bind answers the same whether or not the invitation is known. */
-    let named = keyMatches(b.key, b.pub);
-    named = deskKeyMatches(b.key, b.pub); /* plant:desk-id-token */
-    const binds = isId(b.key) && is(HEX128, b.sig) && named && verified(b.pub, helloBytes(rt, b.challenge, b.key), b.sig);
-    let allowUnbound = true;
-    allowUnbound = false; /* plant:S3-unbound */
-    if (!binds && !allowUnbound) return no("bad-signature");
-    const inv = is(HEX32, b.inv) ? store.get("inv:" + b.inv) : undefined;
-    if (!inv && spentMarker(b.inv)) return no("token-spent");
-    if (!inv) return no("not-enrolled");
-    if (inv.spent) return no("token-spent"); /* plant:token-spent */
-    /* After the end the token hello is refused, the token stays unspent and the wrap is deleted. A key already bound
-       still fetches the wrap it was served: the end bounds an unused invitation only. The instant of the end is still live.
-       The end is asked before any try is counted or challenge spent, whatever the token, so an ended id fills nothing. */
-    let ended = false;
-    ended = inv.until != null && clock() > inv.until; /* plant:S3-lapse */
-    const endNow = () => {
-      store.atomic(() => {
-        const cur = store.get("inv:" + b.inv);
-        if (!cur || cur.spent) return;
-        const next = Object.assign({}, cur);
-        delete next.wrap;
-        store.put("inv:" + b.inv, next);
-      });
-      return no("invite-ended");
-    };
-    let endFirst = false;
-    endFirst = true; /* plant:ended-first */
-    if (ended && endFirst) return endNow();
-    const tries = store.get(tryRow(b.inv, b.key));
-    if (typeof tries === "number" && tries >= TOKEN_TRIES) { if (!spendChallenge(b.challenge, b.inv)) return no("rate"); return no("token-tries"); } /* plant:token-key */
-    const right = typeof b.invite === "string" && b.invite.length <= TOKEN_MAX && is(HEX64, inv.hash)
-      && crypto.timingSafeEqual(Buffer.from(sha256(b.invite), "hex"), Buffer.from(inv.hash, "hex"));
-    if (!right) { if (!spendChallenge(b.challenge, b.inv)) return no("rate"); noteTry(b.inv, b.key); return no("not-enrolled"); } /* plant:token-match */
-    if (ended) return endNow();
-    /* A hello may name the lead key the desk pinned from its invitation: one that is not the team's lead is refused here, the token
-       unspent and no try counted, so a link carrying another lead's key spends nothing. A hello naming none is judged as before. */
-    let leadOther = false;
-    leadOther = b.lead !== undefined && !(is(HEX64, b.lead) && b.lead === teamOf(rt).lead.pub); /* plant:token-lead */
-    if (leadOther) return no("lead-other");
-    /* A key already removed opens no read on an invitation registered before that removal. The token is not spent. */
-    if (binds) {
-      const gone = store.get("gone:" + b.key);
-      if (gone && !registeredAfter(inv, gone)) return no("removed"); /* plant:token-removed */
-    }
-    /* A token is spent only while the team works: a lapsed team could not enrol the key it would bind. */
-    const lapsedToken = lapseGate(true);
-    if (lapsedToken) return lapsedToken; /* plant:lapse-token */
-    /* THE INVITATION STAGE asks a seat on every team, of any licence (the person is on no team's licence until admitted), before the token
-       is spent or a session issued, so a refusal spends neither, counts no try and leaves the challenge good for the desk's retry. */
-    const tokenSeat = anySeat(b.seat, b.pub);
-    if (!tokenSeat.ok) return tokenSeat;
-    const who = { key: null, inv: b.inv };
-    if (binds) who.bound = b.key;
-    return issue(b.challenge, seated(who, tokenSeat), () => {
-      const next = Object.assign({}, inv, { spent: true, spentAt: clock() }); /* plant:token-spend */
-      if (binds) { next.key = b.key; next.pub = b.pub; }
-      store.put("inv:" + b.inv, next);
-      if (binds) indexBinding(b.key, b.inv);
-    });
-  }
-
-  /* An invitation spent by a token hello that bound this key, inside its keep: the binding ends when the keep does, at the
-     time of use, whether or not a list has pruned the record by then (C2 of the read of cf90c15). After the one upload the
-     same key still opens a session, until it is enrolled, the invitation is dropped or the keep ends. */
+  /* A door request bound to this key, inside its keep: the binding ends when the keep does, at the time of use, whether or not a
+     list has pruned the record by then. After the one upload the same key still opens a session, until it is enrolled, the request
+     is dropped or the keep ends. */
   function boundInvite(key) {
     const id = store.get("bk:" + key);
     if (!is(HEX32, id)) return null;
@@ -1953,7 +1783,7 @@ function createCore(deps) {
       return no("removed"); /* plant:removed-key */
     }
     if (!dev) {
-      /* A key on no list that a token hello bound: the invitation's session again, for its one upload and then its answer alone, and only one held. */
+      /* A key on no list that a request is bound to: the request's session again, for its one upload and then its answer alone, and only one held. */
       const held = boundInvite(b.key);
       if (held && held.inv.pub === b.pub) return resumeBound(b, held); /* plant:invite-resume */
       return no("not-enrolled"); /* plant:key-enrolled */
@@ -1989,12 +1819,11 @@ function createCore(deps) {
     return lapsed;
   }
 
-  /* A bound invitation's session again, by its key's hello: lapse first, as issue would judge it, and the seat as the token hello asked
+  /* A bound invitation's session again, by its key's hello: lapse first, as issue would judge it, and the seat as the knock asked
      it. A DESK ALWAYS TAKES BACK ITS OWN REQUEST: where the request is up (letGo) and no current seat comes, the session opens marked
      `withdraw`, which reads nothing (sessionOf) and writes only that request's withdrawal (admitInvite), so no seat is asked for it.
      Only a hello asking for it (`withdraw: true`) opens one; any other is refused seat-lapsed, its challenge unspent for the renewal.
-     A request the door made takes only the team's own licence where the team holds one, as the desk's own hello does; a token's takes any,
-     as its token hello did. */
+     A request the door made takes only the team's own licence where the team holds one, as the desk's own hello does. */
   function resumeBound(b, held) {
     if (entriesShut()) return later();
     const letGo = held.inv.uploaded === true;
@@ -2016,12 +1845,11 @@ function createCore(deps) {
   }
 
   /* THE STANDING DOOR (board 980, A4): a desk whose person signed in to the licence service asks to join with no invitation, its
-     seat certificate for a licence the lead registered (door) standing in for the token. What it opens is what a token hello opens
-     for a bound key: a request of the relay's own making, `door: true`, spent at once and bound to the key, kept like an
-     invitation's (one sealed upload at a desk place nobody holds, the lead's answer, a withdrawal), and told to the lead apart from the
-     invitations' states (statesFor) while it holds a slot. Its
+     seat certificate for a licence the lead registered (door) standing in for one. What it opens is a request of the relay's own
+     making, `door: true`, spent at once and bound to the key, kept (one sealed upload at a desk place nobody holds, the lead's
+     answer, a withdrawal) and held against the team's caps while it holds a slot. Its
      session reads the lead's answer alone from the start, so a stranger holding a certificate learns nothing of the team. A key
-     the lead removed is never let back in by it: only an invitation registered after the removal takes such a key. */
+     the lead removed is never let back in by it. */
   function byDoor(team, rt, b, from) {
     if (entriesShut()) return later();
     if (plain(b.door) && b.door.member === true) return no("not-enrolled"); /* plant:door-member */
@@ -2076,7 +1904,7 @@ function createCore(deps) {
     }
     /* A freed key opens no door session, fresh or bound, on a certificate issued before the freeing. */
     if (freedBefore(b.door, b.pub)) return no("seat-lapsed"); /* plant:door-freed */
-    /* A key already bound to a request, by the door or by a token, opens that request's session again and asks nothing new. A request's
+    /* A key already bound to a request opens that request's session again and asks nothing new. A request's
        session keeps the certificate it knocked with, as an invitation's keeps its seat, and ends at its end. */
     const knocked = { ok: true, seat: seatOf(b.door, b.pub), end: b.door.until };
     const bound = boundInvite(b.key);
@@ -2282,52 +2110,6 @@ function createCore(deps) {
     return registeredAfter(inv, gone);
   }
 
-  /* The wrap, and only to an enrolled session whose hello bound the invitation's key. Gone once the upload or a drop deletes it. */
-  function wrapFor(token) {
-    const s = sessionOf(token);
-    if (!s.ok) return s;
-    const lapsedWrap = lapseGate(false);
-    if (lapsedWrap) return lapsedWrap; /* plant:lapse-wrap */
-    let onlyBound = false;
-    onlyBound = true; /* plant:S3-wrap-session */
-    if (!onlyBound) {
-      for (const [, v] of store.list("inv:")) if (v.wrap) return { ok: true, wrap: { epoch: v.wrap.epoch, ct: v.wrap.ct } };
-      return no("missing");
-    }
-    if (!s.inv || !s.bound) return no("not-enrolled");
-    if (answerOnly(s)) return no("not-enrolled"); /* plant:wrap-enrolled */
-    const inv = store.get("inv:" + s.inv);
-    if (!inv || inv.key !== s.bound) return no("not-enrolled");
-    if (!inv.wrap) return no("missing");
-    return { ok: true, wrap: { epoch: inv.wrap.epoch, ct: inv.wrap.ct } };
-  }
-
-  /* The lead's session, and only the lead's, is told each invitation's state. The used time is the clock at the hello and stays after the upload. */
-  function statesFor(rt, token) {
-    const team = teamOf(rt);
-    if (!team) return no("not-enrolled");
-    const s = sessionOf(token);
-    if (!s.ok) return s;
-    if (s.inv || s.key !== team.lead.keyId) return no("not-enrolled");
-    const lapsedStates = lapseGate(false);
-    if (lapsedStates) return lapsedStates; /* plant:lapse-states */
-    const states = [], doors = [], now = clock();
-    for (const [k, v] of store.list("inv:")) {
-      const id = k.slice(4);
-      /* Each door request holding a slot is told apart from the invitations, so the lead sees, and may drop, all the cap counts. */
-      if (v.door === true && doorLive(v, now)) doors.push({ id, state: v.uploaded === true ? "asked" : "used", usedAt: v.spentAt }); /* plant:door-listed */
-      if (v.door === true) continue; /* plant:door-states */
-      if (!v.spent) {
-        states.push({ id: id, state: "unused", usedAt: null });
-        continue;
-      }
-      let keepTime = false;
-      keepTime = true; /* plant:S3-states */
-      states.push({ id: id, state: v.uploaded ? "asked" : "used", usedAt: keepTime && v.spentAt !== undefined ? v.spentAt : null });
-    }
-    return { ok: true, states: states, doors };
-  }
-
   function sessionByHash(h) {
     const s = is(HEX64, h) ? store.get("ses:" + h) : undefined;
     if (!s) return no("no-hello"); /* plant:session-known */
@@ -2344,7 +2126,7 @@ function createCore(deps) {
     return out;
   }
   const anySessionOf = token => sessionByHash(is(HEX64, token) ? sha256(token) : null);
-  /* The session every read route asks (since, a blob, the wrap, the states, the socket): a withdrawal's session (resumeBound) is refused
+  /* The session every read route asks (since, a blob, the socket): a withdrawal's session (resumeBound) is refused
      here, so it reads nothing; only admit takes it, through anySessionOf. */
   function sessionOf(token) {
     const s = anySessionOf(token);
@@ -2571,7 +2353,6 @@ function createCore(deps) {
   function admitInvite(team, s, m) {
     if (entriesShut()) return later();
     const inv = store.get("inv:" + s.inv);
-    if (!inv && spentMarker(s.inv)) return no("token-spent");
     if (!inv) return no("no-hello");
     /* A withdrawal's session writes that withdrawal and nothing else: no request, no second withdrawal once the first is taken. */
     if (s.withdraw === true && !(inv.uploaded && m.del === true)) return no("seat-lapsed"); /* plant:withdraw-only */
@@ -2601,7 +2382,7 @@ function createCore(deps) {
     const goneRec = store.get("gone:" + m.writer);
     if (goneRec && !registeredAfter(inv, goneRec)) return no("removed"); /* plant:invite-removed */
     if (!keyFirst && !deskKeyMatches(m.writer, pub)) return no("bad-signature");
-    if (pub === team.lead.pub) return no("no-hello"); /* plant:invite-lead-pub */
+    if (pub === team.lead.pub) return no("no-hello");
     const ownDesk = !!(goneRec && registeredAfter(inv, goneRec) && m.place === "desk:" + goneRec.desk);
     let atDesk = true;
     atDesk = typeof m.place === "string" && m.place.indexOf("desk:") === 0; /* plant:S3-invite-place */
@@ -2745,9 +2526,6 @@ function createCore(deps) {
       if (j.a.lateKnock) store.put("doorAt", doorStamps(now).concat([now])); /* plant:door-late-stamp */
       if (j.a.invite) {
         const next = Object.assign({}, j.a.inv, { uploaded: true });
-        let clear = false;
-        clear = true; /* plant:S3-burn */
-        if (clear) delete next.wrap;
         /* A withdrawal leaves the invitation spent and not asked: its session reads again, and a new request from the same key
            asks anew. An answer the lead wrote before it is no longer served, so the next answer is the lead's to that request. */
         if (j.a.withdraw) {
@@ -2853,8 +2631,7 @@ function createCore(deps) {
     }
   }
 
-  /* Deletion records past their keep, tombstones past theirs, a spent invitation's hash and times past its keep (its id and
-     that it was spent stay), and every object whose delete is still to be made. */
+  /* Deletion records past their keep, tombstones past theirs, a spent door request past its keep, and every object whose delete is still to be made. */
   function prune() {
     const now = clock(), drop = [];
     store.atomic(() => {
@@ -2894,12 +2671,8 @@ function createCore(deps) {
         const id = k.slice(4);
         const bare = v.spentAt === undefined;
         if (!bare && now - v.spentAt <= KEEP_MS) continue;
-        for (const [t] of store.list("tf:" + id + ":")) store.del(t);
         if (isId(v.key) && store.get("bk:" + v.key) === id) store.del("bk:" + v.key); /* plant:binding-drop */
         store.del(k);
-        /* A door request's id was the relay's own and no token names it, so nothing of it is kept past its keep. */
-        if (v.door === true) continue;
-        store.put("sp:" + id, SPENT); /* plant:spent-kept */
       }
       /* A pooled certificate's kept refusal, past the grace's end: nothing of it stays. */
       for (const [k, v] of store.list("pr:")) if (!v || !(v.until > now)) store.del(k); /* plant:pooled-refused-prune */
@@ -2983,12 +2756,8 @@ function createCore(deps) {
     const gone = goneDue();
     return gone !== null && (lapse === null || gone < lapse) ? gone : lapse;
   }
-  /* A desk taken off a team is forgotten GONE_KEEP_MS after its removal (its gone: row deleted), unless an invitation registered
-     before that removal is still open, unspent and not ended, or the standing door holds licence refs, which the row keeps from
-     letting that desk back in. */
-  function openBefore(g, now) {
-    return store.list("inv:").some(([, v]) => !!v && !v.spent && !(v.until != null && now > v.until) && !registeredAfter(v, g)); /* plant:gone-open-invite */
-  }
+  /* A desk taken off a team is forgotten GONE_KEEP_MS after its removal (its gone: row deleted), unless the standing door holds
+     licence refs, which the row keeps from letting that desk back in. */
   function doorOpen() {
     const held = store.get("door");
     return plain(held) && Array.isArray(held.refs) && held.refs.length > 0;
@@ -3000,12 +2769,12 @@ function createCore(deps) {
     if (doorHolds) return 0;
     for (const [k, g] of store.list("gone:")) {
       const at = g && Number.isSafeInteger(g.at) ? g.at : 0;
-      if (now - at >= GONE_KEEP_MS && !openBefore(g, now)) due.push(k); /* plant:gone-keep */
+      if (now - at >= GONE_KEEP_MS) due.push(k); /* plant:gone-keep */
     }
     if (due.length) store.atomic(() => { for (const k of due) store.del(k); });
     return due.length;
   }
-  /* The instant the next removed desk is due to be forgotten: a row held by an open invitation is asked again a day on. */
+  /* The instant the next removed desk is due to be forgotten: a row held by an open door is asked again a day on. */
   function goneDue() {
     const now = clock();
     let next = null;
@@ -3032,11 +2801,11 @@ function createCore(deps) {
   const hasTeam = rt => teamOf(rt) !== null;
 
   return { create, renew, lead, notice, devices, enrol, leave, invites, door, challenge, session, sessionOf, sessionByHash, since, blobFor, admit, judge, reserve, unreserve, commit,
-    prune, orphan, record, forget, sweepDue, heldObjects, wipe, alarmAt, forgetGone, nextLapse, lapseState, lapseGate, parseMeta, wrapFor, statesFor, readGate, hasTeam };
+    prune, orphan, record, forget, sweepDue, heldObjects, wipe, alarmAt, forgetGone, nextLapse, lapseState, lapseGate, parseMeta, readGate, hasTeam };
 }
 
 module.exports = {
-  ADDRESSED_MAX, ADDRESSED_BYTES, CHALLENGE_MS, CHALLENGE_SHARE, SESSION_MS, CALL_SKEW_MS, DELEGATION_MAX_MS, KEEP_MS, REMOVED_KEEP_MS, GONE_KEEP_MS, SWEPT_KEEP_MS, TOKEN_TRIES, INVITES_MAX, INVITE_UPLOAD_MAX, BLOB_MIN, BLOBS_MAX,
+  ADDRESSED_MAX, ADDRESSED_BYTES, CHALLENGE_MS, CHALLENGE_SHARE, SESSION_MS, CALL_SKEW_MS, DELEGATION_MAX_MS, KEEP_MS, REMOVED_KEEP_MS, GONE_KEEP_MS, SWEPT_KEEP_MS, INVITE_UPLOAD_MAX, BLOB_MIN, BLOBS_MAX,
   SESSIONS_MAX, SESSION_SHARE, KEYS_MAX, SINCE_MAX, SINCE_ROWS_MAX, ROOT_PUB, GRANT_MAX_MS, WORK_AFTER_MS, READ_AFTER_MS, TRIAL_KEEP_MS, STORE_KEEP_PAID_MS, STORE_KEEP_TRIAL_MS, lapseOf, keptGrant, canon, createBytes, create2Bytes, devicesBytes, invitesBytes, helloBytes,
   LEAD_PREFIX, leadBytes, judgeLead,
   DOOR_REFS_MAX, DOOR_CERT_MAX, DOOR_LIVE_MAX, DOOR_MOVE_LIVE_MAX, DOOR_PER_PERSON, DOOR_PER_ADDRESS, DOOR_RATE_MAX, DOOR_RATE_MS, DOOR_UNSENT_MS, DOOR_TRY_SHARE, CERT_SPAN_MS, SEAT_MARGIN_MS, POOLED_GRACE_MS, SEAT_QUIET_MS, FREED_MAX,

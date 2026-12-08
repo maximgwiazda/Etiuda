@@ -508,14 +508,18 @@
   ${EndIf}
   !endif
 
-  # THE etiuda: LINK, so an invitation opened before the desk's first start still reaches it: the three values
-  # app.setAsDefaultProtocolClient("etiuda") writes at that start (registerEtiudaLink in shell/main.js), where the .ec
-  # type goes: HKLM for an all-users install, so every account has it, HKCU for a per-user one. The desk is the build
-  # that registers the .ec type.
+  # THE OLD etiuda: LINK, which earlier builds registered, goes at install and upgrade, and only while it still opens this desk:
+  # another program's is left as it is. From where an earlier install wrote it, then from the installing account's HKCU, where the
+  # desk's own start wrote it. Nothing opens an invitation by link now.
   !ifmacrodef registerFileAssociations
-  WriteRegStr SHELL_CONTEXT "Software\Classes\etiuda" "" "URL:etiuda" # plant:f6-link-name
-  WriteRegStr SHELL_CONTEXT "Software\Classes\etiuda" "URL Protocol" "" # plant:f6-link-flag
-  WriteRegStr SHELL_CONTEXT "Software\Classes\etiuda\shell\open\command" "" `"$INSTDIR\${APP_EXECUTABLE_FILENAME}" "%1"` # plant:f6-link-open
+  ReadRegStr $0 SHELL_CONTEXT "Software\Classes\etiuda\shell\open\command" ""
+  ${If} $0 == `"$INSTDIR\${APP_EXECUTABLE_FILENAME}" "%1"`
+    DeleteRegKey SHELL_CONTEXT "Software\Classes\etiuda" # plant:link-old-key
+  ${EndIf}
+  ReadRegStr $0 HKCU "Software\Classes\etiuda\shell\open\command" ""
+  ${If} $0 == `"$INSTDIR\${APP_EXECUTABLE_FILENAME}" "%1"`
+    DeleteRegKey HKCU "Software\Classes\etiuda"
+  ${EndIf}
   !endif
 
   # THE UPDATER'S CACHE, which nothing here will ever spend: installApplicationFiles copies the

@@ -832,6 +832,34 @@ check(fl1.ok, "im12a every failure path of the install writes the failure log (t
   check(noWin !== NSH && !failLog(noWin).ok, "im12 control: the log without Windows' code reads red");
 }
 
+/* ---- THE OLD etiuda: LINK: no build registers the scheme, and an install or upgrade takes an earlier build's key away while it still
+   opens this desk, read from the script and never from a registry ---- */
+const linkScript = nsh => {
+  const writes = (nsh.match(/WriteRegStr [A-Z_]+ "Software\\Classes\\etiuda[\\"]/g) || []).length;
+  const guard = ctx => "  ReadRegStr $0 " + ctx + " \"Software\\Classes\\etiuda\\shell\\open\\command\" \"\"\n"
+    + "  ${If} $0 == `\"$INSTDIR\\${APP_EXECUTABLE_FILENAME}\" \"%1\"`\n    DeleteRegKey " + ctx + " \"Software\\Classes\\etiuda\"";
+  const at = nsh.indexOf("!ifmacrodef registerFileAssociations\n" + guard("SHELL_CONTEXT"));
+  const both = at >= 0 && nsh.indexOf(guard("HKCU"), at) > at;
+  return { ok: writes === 0 && both, writes, guarded: both };
+};
+const lk = linkScript(NSH);
+check(lk.ok, "im14a the install writes no etiuda: scheme, and removes an earlier build's key from the machine and from the installing account only"
+  + " while it still opens this desk's program: writes " + lk.writes + ", guarded removal " + (lk.guarded ? "present" : "absent"), JSON.stringify(lk));
+{
+  const written = NSH.replace("  ReadRegStr $0 SHELL_CONTEXT \"Software\\Classes\\etiuda\\shell\\open\\command\" \"\"\n",
+    "  WriteRegStr SHELL_CONTEXT \"Software\\Classes\\etiuda\" \"\" \"URL:etiuda\"\n  ReadRegStr $0 SHELL_CONTEXT \"Software\\Classes\\etiuda\\shell\\open\\command\" \"\"\n");
+  check(written !== NSH && !linkScript(written).ok, "im14 control: the install writing the scheme again reads red");
+  const bare = NSH.replace("  ${If} $0 == `\"$INSTDIR\\${APP_EXECUTABLE_FILENAME}\" \"%1\"`\n    DeleteRegKey SHELL_CONTEXT \"Software\\Classes\\etiuda\"",
+    "  ${If} 1 == 1\n    DeleteRegKey SHELL_CONTEXT \"Software\\Classes\\etiuda\"");
+  check(bare !== NSH && !linkScript(bare).ok, "im14 control: the removal made with no look at whose key it is reads red");
+}
+{
+  const builder = read("electron-builder.js");
+  check(!/\bprotocols\s*:/.test(builder) && !/x-scheme-handler\/etiuda/.test(builder), "im14b electron-builder.js declares no URL scheme for the desk");
+  const again = builder.replace("  win: {", "  protocols: [{ name: \"Etiuda\", schemes: [\"etiuda\"] }],\n  win: {");
+  check(again !== builder && /\bprotocols\s*:/.test(again), "im14 control: a scheme declared again reads as a protocols entry");
+}
+
 /* ---- im13: the hosted runner's own rules, sliced out of tools/runner/installer-legs.mjs (which refuses to run off a runner) ---- */
 const LEGS = read("tools/runner/installer-legs.mjs");
 const fnText = (src, name) => (new RegExp("\\nfunction " + name + "\\([\\s\\S]*?\\n\\}\\n").exec(src) || [])[0] || "";

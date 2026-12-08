@@ -53,11 +53,6 @@ function createTarget() {
     return { ok: true };
   }
 
-  function invite() {
-    const token = wire.randomId() + wire.randomId();
-    return { token: token, invitationId: wire.randomId() };
-  }
-
   function challenge() {
     return { nonce: wire.randomId() };
   }
@@ -253,7 +248,7 @@ function createTarget() {
 
   start();
   return {
-    start, pin, createTeam, addEpoch, enrol, removeDesk, invite, challenge, hello, helloMessage,
+    start, pin, createTeam, addEpoch, enrol, removeDesk, challenge, hello, helloMessage,
     list, fetch, subscribe, upload, fetchDeletion, epochMove, inspect, seal, acceptBlob, acceptDeskFile,
     loadTeamFile, showFreshness, syncMirror, considerOutgoing, readRing,
     verifyDeskSignature, verifyUploadSignature, programAllowUpload, restart,

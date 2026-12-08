@@ -51,7 +51,7 @@ const MANAGE = fs.readFileSync(path.join(ROOT, "src", "modules", "manage.js"), "
 const MENUS = fs.readFileSync(path.join(ROOT, "src", "modules", "header-menus.js"), "utf8");
 const TEMPLATE = fs.readFileSync(path.join(ROOT, "src", "template.html"), "utf8");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const SHELL_PLANTS = 38, PAGE_PLANTS = 33;
+const SHELL_PLANTS = 38, PAGE_PLANTS = 34;
 const EXPECTED = 29 + (PLANTS_OFF ? 0 : SHELL_PLANTS + PAGE_PLANTS);
 
 let asserted = 0, failed = 0;
@@ -525,9 +525,9 @@ CASES.pageWords = (pg) => {
     try { const P = pg || PG, d = P.signinDoor(P.signinRead(VIEWS.none)); return P.signinPanelHtml(d); } finally { hostOff(); } })();
   const ask = drawn(VIEWS.asklead, "en", pg), full = drawn(VIEWS.full, "en", pg), out = drawn({ offered: ["microsoft", "google"] }, "en", pg);
   const team = drawn(Object.assign({}, VIEWS.noteam), "en", pg);
-  return has(words(none.door), "A seat needs a team leader's invitation, by email or link, or a purchase.")
-    && has(words(noBuy), "A seat needs a team leader's invitation, by email or link. Another account")
-    && has(words(ask.door), "The team leader invites this account by its email address, or with a link opened on this computer. The invitation appears here.")
+  return has(words(none.door), "A seat needs a team leader's invitation by email, or a purchase.")
+    && has(words(noBuy), "A seat needs a team leader's invitation by email. Another account")
+    && has(words(ask.door), "The team leader invites this account by its email address. The invitation appears here.")
     && has(words(full.door), "This computer takes a seat automatically when one is free.")
     /* Account's opening as designed, the Team tile alone: was "No team has accepted this account yet. A team leader can invite it by email address or with a link. The invitation appears here." */
     && has(words(team.acct), "A team leader can invite this account by its email address. The invitation appears here.")
@@ -831,7 +831,7 @@ check(await run("settle") && await run("pageWait"), "dji4 a Join answered waitin
 check(await run("pagePress"), "dji5 a refused Join says so in one line, where it was pressed, until the next act");
 check(await run("confirmFirst"), "dji12 the row's Join opens the confirm first and asks the shell nothing: the confirm names the team by the invitation's name and holds its id, Cancel asks nothing, and only the confirm's Join asks, once, with the invitation's place");
 check(await run("handoff"), "dji6 Buy's handoff to the order page is unchanged in shape: the fragment the shell builds from its own view");
-check(await run("pageWords"), "dji6b the door's and Account's words say how a seat comes now: a lead's invitation to the address, a link, or a purchase where Buy is shown; signed out, Buy says signing in comes first");
+check(await run("pageWords"), "dji6b the door's and Account's words say how a seat comes now: a lead's invitation to the address, or a purchase where Buy is shown; signed out, Buy says signing in comes first");
 check(await run("nameless"), "dji8 a lead with no name: the wait, the invitation and the confirm take their nameless forms, nothing stands in for the name, no sentence repeats the team's lead, English and Polish");
 check(await run("knockOnce"), "dji9 a Join left waiting, then the renewal that brings the seat and that team's door, knocks that door exactly once, as the accepted Join does; the renewal asks it");
 check(await run("knockNone"), "dji10 a renewal whose seat brings no door for that team knocks nothing and leaves the owed knock as it was; the door arriving later knocks then");
@@ -937,7 +937,8 @@ if (!PLANTS_OFF && !sliced) {
   for (const [id, swap, k, line] of [["djp54", ["who:o.offered ? offeredWho(lead, team, o.passed===true) : ", "who:"], "confirmOffered", "confirm-offered cut in team-join.js: the confirm would say the lead invites"],
     ["djp67", ["if(passed) return lead ?", "if(0) return lead ?"], "pageOfferedKinds", "confirm-passed cut in team-join.js: the confirm of a passed row would say the lead accepted"],
     ["djp68", [" && !o.passed /* plant:confirm-passed-sub */", ""], "pageOfferedKinds", "confirm-passed-sub cut in team-join.js: the confirm of a passed row would give a time to join"],
-    ["djp69", ["passed:x.offered===true && x.passed===true, origin:", "origin:"], "pageOfferedKinds", "confirm-passed kept cut in team-join.js: the confirm would not know the row passed to the owner"]]) {
+    ["djp69", ["passed:x.offered===true && x.passed===true, origin:", "origin:"], "pageOfferedKinds", "confirm-passed kept cut in team-join.js: the confirm would not know the row passed to the owner"],
+    ["djp72", ["  joinMode=\"confirm\"; /* plant:email-confirm-first */\n", "  joinMode=\"\";\n"], "confirmFirst", "email-confirm-first cut in team-join.js: the row's Join would open no confirm"]]) {
     let red = false, why = "";
     try {
       if (TEAMJOIN.split(swap[0]).length !== 2) throw new Error("plant anchor not in team-join.js once");
@@ -970,8 +971,8 @@ if (!PLANTS_OFF && !sliced) {
     "const waitingOnLead=!!(v.askLead || signinNoSeat(v)); /* B-3a feeds this */ /* plant:door-waiting-noseat */"], "pageWait", "door-waiting without the Join's wait: the door would not wait on the lead");
   await plantPage("djp14", ["if(v.joinWait && !signinSeatTaken(ds)) return {moment:\"joinwait\", ident, say:signinJoinWaitWords(v), acts:[{act:\"check\", label:t(\"Check now\")}, acct]}; /* plant:joinwait-moment */", ""],
     "pageWait", "joinwait-moment cut: the panel would not say the request waits for the lead's confirm");
-  await plantPage("djp15", ["return [t(\"No Etiuda licence has a seat for this account.\"), buyOffered() ? t(\"Signed in. A seat needs a team leader's invitation, by email or link, or a purchase. Another account can be used instead.\")",
-    "return [t(\"No Etiuda licence has a seat for this account.\"), false ? t(\"Signed in. A seat needs a team leader's invitation, by email or link, or a purchase. Another account can be used instead.\")"],
+  await plantPage("djp15", ["return [t(\"No Etiuda licence has a seat for this account.\"), buyOffered() ? t(\"Signed in. A seat needs a team leader's invitation by email, or a purchase. Another account can be used instead.\")",
+    "return [t(\"No Etiuda licence has a seat for this account.\"), false ? t(\"Signed in. A seat needs a team leader's invitation by email, or a purchase. Another account can be used instead.\")"],
     "pageWords", "the purchase named where Buy is not shown, or not where it is: the words would not follow Buy");
   await plantPage("djp18", ["const line=named(x.lead ? named(t(\"{LEAD} invites this account to join {TEAM}.\"),\"{LEAD}\",x.lead) : t(\"This account is invited to join {TEAM} by its team leader.\"),\"{TEAM}\",x.team||t(\"Team\")); /* plant:invite-nameless */",
     "const line=named(named(t(\"{LEAD} invites this account to join {TEAM}.\"),\"{LEAD}\",x.lead||t(\"The team leader\")),\"{TEAM}\",x.team||t(\"Team\"));"], "nameless", "invite-nameless: a stand-in in the name's place");

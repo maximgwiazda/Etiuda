@@ -329,7 +329,6 @@ export function hygieneFloorClash(list = HYGIENE, floor = FLOOR) {
 export const PRODUCT_CORE = [
   { step: "test", file: "tests/test.js", cmd: "node tests/test.js", args: [] },
   { step: "team-join", file: "tests/team-join.mjs", cmd: "node tests/team-join.mjs", args: [] },
-  { step: "link-handler", file: "tests/link-handler.mjs", cmd: "node tests/link-handler.mjs", args: [] },
   { step: "rollback-floor", file: "tests/rollback-floor.mjs", cmd: "node tests/rollback-floor.mjs", args: [] },
   { step: "catalog-trust", file: "tests/catalog-trust.mjs", cmd: "node tests/catalog-trust.mjs", args: [] },
   { step: "sellable", file: "tests/sellable.mjs", cmd: "node tests/sellable.mjs", args: [] },

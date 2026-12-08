@@ -37,7 +37,7 @@ const { decideClose, showNotification: showNotificationOf, notifyFirstClose: not
   createTray, buildTrayMenuTemplate, setJumpList: setJumpListOf, bubblePlace, APP_IDS } = require(path.join(__dirname, "tray.cjs"));
 /* The test build is a harness build for everything but a toast: harnessLaunch(true) reads it as a person's start, so a Test Service
    desk shows the first-close note and the desk's toasts, under its own app id (deskAppId), never the shipped one. */
-/* A HARNESS LAUNCH WRITES NOTHING THE ACCOUNT KEEPS OUTSIDE ITS LAB: no etiuda: handler, login item, jump list or toast.
+/* A HARNESS LAUNCH WRITES NOTHING THE ACCOUNT KEEPS OUTSIDE ITS LAB: no login item, jump list or toast.
    Every harness launch carries a user-data folder of its own (the door refuses one without) or a test variable, and the
    installer legs' build is one by what it is, whoever starts it; a customer's start is none of these. */
 function harnessLaunch(toast) {
@@ -375,154 +375,10 @@ function ecFromArgv(argv) {
   const candidates = list.length === 1 ? list : list.slice(1);
   for (const a of candidates) {
     const s = String(a).replace(/^"|"$/g, "");
-    if (s.slice(0, 7).toLowerCase() === "etiuda:") continue; /* plant:link-file */
     if (s.charAt(0) === "-" || !/\.ec$/i.test(s)) continue;
     try { if (fs.statSync(s).isFile()) return path.resolve(s); } catch { /* not a file from here */ }
   }
   return "";
-}
-/* AN etiuda: LINK IS NOT A FILE. The only argument that is an invitation is etiuda:join# and
-   base64url, handed to inviteRead as etiuda-join: and the same text. A page
-   address, a link wrapped twice and anything longer than 8192 characters are said and dropped,
-   and a refusal reads nothing from disk. Nothing joins: the confirm is still the person's yes. */
-const LINK_FORM = "Etiuda cannot read this link. Ask the team leader for a new link, or an invitation to this account's email address.";
-const LINK_FORM_PL = "Etiuda nie może odczytać tego linku. Należy poprosić lidera zespołu o nowy link albo zaproszenie na adres e-mail tego konta.";
-const LINK_NO_TEAM = "This invitation names no team this desk can join. Ask the team leader for a new one.";
-const LINK_NO_TEAM_PL = "To zaproszenie nie wskazuje zespołu, do którego to stanowisko może dołączyć. Należy poprosić lidera zespołu o nowe.";
-const LINK_STAYS = "The organisation's IT department sets this desk's team. The invitation was not used.";
-const LINK_STAYS_PL = "Zespół tego stanowiska ustawia dział IT organizacji. Zaproszenia nie użyto.";
-const LINK_LONG = "This invitation is too long to open. Ask the team leader for a new one.";
-const LINK_LONG_PL = "To zaproszenie jest zbyt długie, aby je otworzyć. Należy poprosić lidera zespołu o nowe.";
-/* The copywriter's words; the relay's lead-other refusal is said in them too (joinLeadOther). */
-const LINK_KEY = "This invitation link does not match its team leader. It may be damaged, or the team may have a new team leader. Ask the team leader for a new link, or an invitation to this account's email address.";
-const LINK_KEY_PL = "Ten link z zaproszeniem nie zgadza się z liderem zespołu. Mógł zostać uszkodzony albo zespół ma nowego lidera zespołu. Należy poprosić lidera zespołu o nowy link albo zaproszenie na adres e-mail tego konta.";
-function linkRefusal(en, pl) { return { refused: en, saidEn: en, saidPl: pl }; }
-function linkLooks(s) {
-  const head = s.slice(0, 12).toLowerCase();
-  if (head === "etiuda-join:") return true; /* plant:link-paste */
-  return head.slice(0, 7) === "etiuda:" || s.slice(0, 8).toLowerCase() === "https://" || s.slice(0, 7).toLowerCase() === "http://";
-}
-function linkFromArg(arg) {
-  const s = typeof arg === "string" ? arg : "";
-  if (!linkLooks(s)) return null;
-  if (s.length > 8192) return linkRefusal(LINK_LONG, LINK_LONG_PL); /* plant:link-cap */
-  const hash = s.lastIndexOf("#");
-  const payload = hash >= 0 ? s.slice(hash + 1) : "";
-  if (s !== "etiuda:join#" + payload) return linkRefusal(LINK_FORM, LINK_FORM_PL); /* plant:link-form */
-  if (!/^[A-Za-z0-9_-]+$/.test(payload)) return linkRefusal(LINK_FORM, LINK_FORM_PL); /* plant:link-b64 */
-  const handed = "etiuda-join:" + payload;
-  const parsed = inviteRead(handed, process.platform !== "win32");
-  if (!parsed) return linkRefusal(LINK_FORM, LINK_FORM_PL); /* a document that names a folder is read as null (inviteRead), so it is this refusal */
-  if (!inviteKeyHolds(parsed)) return linkRefusal(LINK_KEY, LINK_KEY_PL); /* plant:link-key */
-  return { text: handed, parsed: parsed };
-}
-function linkArgFrom(argv) {
-  for (const a of (argv || []).slice(1)) { if (linkFromArg(a)) return String(a); }
-  return "";
-}
-let pendingLink = null, pendingLinkArg = "";
-let heldLinkText = "", heldLinkView = null;
-/* Links a second launch hands over while the start's own link waits for the first window, and any after them: each is offered in
-   turn once the one before is answered, by Cancel or by a yes, and a repeat of one already waiting is not offered twice. */
-const linkQueue = [];
-function queueLink(arg) {
-  if (!pendingLinkArg && !linkQueue.length) return false;
-  if (arg !== pendingLinkArg && linkQueue.indexOf(arg) < 0) linkQueue.push(arg);
-  return true;
-}
-/* On the shell's next turn, so the answer to the press reaches the page before the next confirm does. */
-function offerNextLink() {
-  if (!linkQueue.length) return;
-  setTimeout(() => {
-    const next = linkQueue.shift();
-    try { if (next) acceptLink(next); }
-    catch (e) { console.error("etiuda: a waiting link could not be offered - " + (e && e.message || e)); }
-  }, 0);
-}
-/* What the page may see of a link: the lead's name, the team and the relay's host. The invitation
-   text stays here, so a yes can name it and the secret never enters the renderer. */
-function linkOfferView(view, parsed) {
-  const base = view && typeof view === "object" ? Object.assign({}, view) : {};
-  base.offer = {
-    lead: String(view && view.offer && view.offer.lead || ""),
-    team: String(parsed && parsed.team || ""),
-    relay: String(view && view.offer && view.offer.relay || ""),
-    link: true,
-  };
-  if (view && view.offer && view.offer.left) base.offer.left = view.offer.left;
-  if (view && view.offer && view.offer.onTeam) base.offer.onTeam = { lead: String(view.offer.onTeam.lead || "") };
-  return base;
-}
-function handLinkView(view) {
-  heldLinkView = view;
-  const win = theWindow;
-  if (win && !win.isDestroyed() && win.webContents && typeof win.webContents.send === "function") {
-    try { win.webContents.send("etiuda:team-join", view); pendingLink = null; return; }
-    catch (e) { /* the page is not there yet */ }
-  }
-  pendingLink = view; /* plant:link-pending */
-}
-function handPendingLink(win) {
-  const view = pendingLink;
-  if (!view) return;
-  pendingLink = null;
-  if (!win || win.isDestroyed() || !win.webContents || typeof win.webContents.send !== "function") { pendingLink = view; return; }
-  try { win.webContents.send("etiuda:team-join", view); }
-  catch (e) { pendingLink = view; }
-}
-function sayLinkRefusal(got) {
-  console.error("etiuda: " + got.saidEn + " " + got.saidPl);
-  heldLinkText = "";
-  handLinkView({ linkRefusal: { en: got.saidEn, pl: got.saidPl } });
-  return { refused: got.refused, said: got.saidEn };
-}
-function acceptLink(arg) {
-  const got = linkFromArg(arg);
-  if (!got) return null;
-  if (got.refused) return sayLinkRefusal(got);
-  const view = readInvite(got.text);
-  if (view && view.refused === "team-policy") return sayLinkRefusal(linkRefusal(LINK_STAYS, LINK_STAYS_PL)); /* plant:link-stays */
-  if (!view || !view.offer) return sayLinkRefusal(linkRefusal(LINK_NO_TEAM, LINK_NO_TEAM_PL)); /* plant:link-offer */
-  const clean = linkOfferView(view, got.parsed);
-  heldLinkText = got.text;
-  handLinkView(clean);
-  return { confirm: true, text: got.text, offer: clean.offer };
-}
-function heldLinkAnswer() {
-  if (heldLinkView) return heldLinkView;
-  return joinView();
-}
-function declineHeldLink() {
-  heldLinkText = ""; /* plant:link-decline */
-  heldLinkView = null;
-  pendingLink = null;
-  pendingLinkArg = "";
-  offerNextLink(); /* plant:link-next-no */
-  return joinView();
-}
-async function takeHeldLink(name, leave) {
-  const text = heldLinkText;
-  if (!text) return Object.assign({}, joinView(), { refused: "unread" });
-  const parsed = inviteParse(text);
-  if (!parsed || !parsed.relay) return Object.assign({}, joinView(), { refused: "unread" });
-  const ans = await takeInvite(text, name, leave === true);
-  if (!ans || !ans.refused) {
-    heldLinkText = "";
-    heldLinkView = null;
-    pendingLink = null;
-    pendingLinkArg = "";
-    offerNextLink(); /* plant:link-next-yes */
-  }
-  return ans;
-}
-function handHeldLink(win) {
-  if (pendingLinkArg) {
-    const arg = pendingLinkArg;
-    pendingLinkArg = "";
-    acceptLink(arg);
-    return;
-  }
-  handPendingLink(win);
 }
 /* The installer legs' build (tools/test-identity.cjs) marks its package.json; harnessLaunch reads it, once a run. */
 var testIdentityBuilt = null, testIdentityId = "";
@@ -540,19 +396,6 @@ function testIdentityBuild() {
     } catch (e) { testIdentityBuilt = false; testIdentityId = ""; }
   }
   return testIdentityBuilt;
-}
-/* An installed desk registers etiuda: on Windows. A dev start and a harness start leave the
-   machine's registration as they found it, and a start that cannot take the scheme still opens.
-   The Ubuntu line is written from electron-builder.js. */
-function registerEtiudaLink() {
-  if (process.platform !== "win32" || typeof app.setAsDefaultProtocolClient !== "function") return;
-  if (!app.isPackaged || process.env.ETIUDA_TEST_DOCUMENTS) return; /* plant:link-pack */
-  if (harnessLaunch()) return; /* plant:harness-link */
-  let ok = false;
-  try {
-    ok = app.setAsDefaultProtocolClient("etiuda") === true;
-  } catch (e) { ok = false; }
-  if (!ok) console.error("etiuda: Windows did not make this desk the program that opens an etiuda: link");
 }
 /* THE COPY AN UPDATE SET ASIDE ("<folder>.setup-previous", shell/installer.nsh etiudaSwap) loses, once this copy has started,
    the files its own list names (shell/install-files.cjs) and the folders they leave empty; never a link, never anything else.
@@ -5089,8 +4932,7 @@ function heedTeam() {
   if (!folderAnswers(root)) return;
   const file = path.join(root, TEAM_NAME);
   const stamp = [file, fileStamp(file), fileStamp(path.join(root, RING_NAME)), deskBranch ? deskBranch.box.pub : "",
-    teamJoin && teamJoin.opened ? teamJoin.team + ":" + teamJoin.opened.lead.public : "", teamJoin ? teamJoin.commit : "",
-    teamJoin && teamJoin.invite ? fileStamp(path.join(root, "invites", teamJoin.invite.id + ".wrap.json")) + ":" + fileStamp(path.join(root, "invites", teamJoin.invite.id + ".refused.json")) : ""].join("|");
+    teamJoin && teamJoin.opened ? teamJoin.team + ":" + teamJoin.opened.lead.public : "", teamJoin ? teamJoin.commit : ""].join("|");
   if (stamp === teamStamp) return;
   /* The stamp is a verdict on the text, so a read that fails or a key that is not kept leaves it unset and the next
      call reads again. */
@@ -5300,7 +5142,7 @@ let moveOwed = [];                              // writes a settled move owes th
 let joinSent = "";
 let joinDone = null;                            // {team, file}: a request admitted, for the next joinView to say once
 let joinTold = false;                           // the lead's answer already queued joined, so a later admission does not say it again
-/* A RELAY TEAM'S CATALOG OPENS BY ITSELF once this desk holds a key for it, from the invitation's wrap or at admission: a view
+/* A RELAY TEAM'S CATALOG OPENS BY ITSELF once this desk holds a key for it, at admission: a view
    names the newest file in the catalog folder sealed for the team at an epoch whose key is kept, once a run, and the page
    loads it where nothing else is open. */
 let relayCatalogOwed = "";                      // a relay team admitted, whose catalog no view has named yet
@@ -5368,8 +5210,7 @@ function finishJoin(admitted) {
   let named = false;
   named = admitted === j.team && mine && roster.epoch === newestEpoch(j.team); /* plant:c6-named */
   if (!named && !(newestEpoch(j.team) > j.held)) return false;
-  /* A key opened from the invitation's wrap lets this desk read before it is admitted. The request stays until the
-     roster of the epoch accepted names this desk, which is still what lets the request go. */
+  /* The request stays until the roster of the epoch accepted names this desk, which is still what lets the request go. */
   if (j.invite && !mine) return false;
   /* A request withdrawn, or on its way to being withdrawn, is not admitted by a roster that names this desk, unless the relay
      has enrolled its key. */
@@ -5429,24 +5270,6 @@ function writeJoin(doc, at) {
   const text = JSON.stringify(doc, null, 1) + "\n";
   writeReplacing(file, text);
   return text;
-}
-/* Whether a request written ahead still stands where it was written, word for word. */
-function askKept(ask) {
-  if (!ask || !ask.written) return false;
-  try { return fs.readFileSync(ask.file, "utf8") === ask.text; } catch { return false; }
-}
-/* HMAC-SHA256 of the commitment under the invitation's secret, in hex, or "" where either is not the
-   shape a request carries. The secret is 128 bits, the commitment the hex joinCommit already made. */
-function memberProof(secret, commit) {
-  const sec = String(secret || ""), com = String(commit || "");
-  if (!/^[0-9a-f]{32}$/.test(sec) || !/^[0-9a-f]{64}$/.test(com)) return "";
-  return crypto.createHmac("sha256", Buffer.from(sec, "hex")).update(com, "utf8").digest("hex");
-}
-/* The first 16 hex of the secret's own SHA-256, which is all of it a request carries. */
-function inviteIdOf(secret) {
-  const sec = String(secret || "");
-  if (!/^[0-9a-f]{32}$/.test(sec)) return "";
-  return crypto.createHash("sha256").update(Buffer.from(sec, "hex")).digest("hex").slice(0, 16);
 }
 /* Characters that turn or hide text without showing themselves: the Arabic letter mark, the zero widths and directional
    marks, the line and paragraph separators with the embeddings and overrides, the word joiner, the invisible operators
@@ -5928,58 +5751,6 @@ async function driveSeen(records, readdir, ms) {
   clearTimeout(timer);
   return found;
 }
-/* The invitation a lead hands over: "etiuda-join:" and base64url of the team, the lead, a 128-bit secret and the relay it
-   goes through, or the same base64url after Studio's relay invitation link, exactly https://etiuda.dev/join#, read as the
-   same invitation. Null where it is not that shape: a team is joined over the relay alone (board 1017). */
-function inviteRead(text) {
-  let raw = String(text == null ? "" : text).trim();
-  const page = "https://etiuda.dev/join#";
-  if (raw.length <= 8192 && raw.slice(0, page.length) === page && /^[A-Za-z0-9_-]+$/.test(raw.slice(page.length))) raw = "etiuda-join:" + raw.slice(page.length); /* plant:paste-https */
-  if (raw.length < 16 || raw.length > 8192 || raw.slice(0, 12) !== "etiuda-join:") return null;
-  let b64 = raw.slice(12).replace(/-/g, "+").replace(/_/g, "/");
-  if (!/^[A-Za-z0-9+/]+=*$/.test(b64)) return null;
-  while (b64.length % 4) b64 += "=";
-  let doc = null;
-  try { doc = JSON.parse(Buffer.from(b64, "base64").toString("utf8")); } catch (e) { return null; }
-  if (!doc || typeof doc !== "object" || Array.isArray(doc)) return null;
-  const lead = doc.lead;
-  const secret = String(doc.secret || "").toLowerCase();
-  const pub = lead && typeof lead.public === "string" ? lead.public.toLowerCase() : "";
-  const keyId = lead && typeof lead.keyId === "string" ? lead.keyId : "";
-  const name = lead && typeof lead.name === "string" ? lead.name : null;
-  /* The lead's box, as its team file names it, where the invitation carries one: a desk joining through the relay finds its
-     own copy of the team file by it before it holds any team file (relay F6). */
-  const box = lead && lead.box !== undefined ? String(lead.box) : "";
-  /* On the relay the invitation names the relay team id, the relay's https address, the token whose sha256 the lead
-     registered and the relay's id for the invitation, in place of the folder (the protocol's section 7). */
-  const relay = doc.relay === undefined ? null : inviteRelay(doc.relay);
-  if (!relay || doc.folder !== undefined) return null; /* plant:invite-relay-only */
-  const shown = s => !/[\u0000-\u001f\u007f]/.test(s) && !INVITE_HIDDEN_RE.test(s);
-  const nameOk = name !== null && name.length <= 120 && shown(name);
-  const keyOk = keyId.length >= 1 && keyId.length <= 80 && shown(keyId);
-  if (!SEALED_TEAM_RE.test(String(doc.team)) || !/^[0-9a-f]{32}$/.test(secret) || !/^[0-9a-f]{64}$/.test(pub) || !keyOk || !nameOk) return null;
-  if (box !== "" && !/^[0-9a-f]{64}$/.test(box)) return null; /* plant:f6-box-shape */
-  const out = { team: String(doc.team), lead: { keyId: keyId, public: pub, name: name }, secret: secret, relay: relay };
-  if (box) out.lead.box = box; /* plant:f6-box-read */
-  return out;
-}
-/* Whether a relay invitation's lead key is the one its key id names, by any form the relay takes for a lead (relay/core.cjs
-   leadKeyMatches), so the key a yes pins is never a claim beside the id. */
-function inviteKeyHolds(parsed) {
-  if (!parsed || !parsed.relay) return false;
-  const pub = String(parsed.lead && parsed.lead.public || ""), id = String(parsed.lead && parsed.lead.keyId || "");
-  if (!/^[0-9a-f]{64}$/.test(pub)) return false;
-  const print = crypto.createHash("sha256").update(Buffer.from(pub, "hex")).digest("hex").slice(0, 16);
-  return id === pub || id === "k-" + print || id === "studio-" + print;
-}
-/* An invitation's relay as {rt, url, token, inv}, or null where any field is not that shape: the address as a team file's
-   channel takes it (https, a host, a path), the token 32 bytes and the invitation's id 16, in lower-case hex. */
-function inviteRelay(r) {
-  if (!r || typeof r !== "object" || Array.isArray(r)) return null;
-  const c = teamChannelOf({ channel: { kind: "relay", rt: r.rt, url: r.url } });
-  if (!c || c.kind !== "relay" || !/^[0-9a-f]{64}$/.test(String(r.token)) || !/^[0-9a-f]{32}$/.test(String(r.inv))) return null;
-  return { rt: c.rt, url: c.url, token: String(r.token), inv: String(r.inv) };
-}
 /* Filesystems on this computer's own disks. A network type, any FUSE mount (fuse.*, fuseblk), autofs and a folder shared in
    from a host (9p, virtiofs) are not, so a folder on one is watched as a share is. */
 const LINUX_DISK_FS = new Set(["ext2", "ext3", "ext4", "xfs", "btrfs", "f2fs", "zfs", "jfs", "reiserfs", "bcachefs", "nilfs2",
@@ -6060,28 +5831,20 @@ function folderHost(folder, env, opts) {
   if (!host && !cloud && raw.charAt(0) === "/" && plat === "linux") local = linuxDiskLocal(raw, opts);
   return { host: host, local: local, cloud: cloud };
 }
-/* The request a member writes. `me` is {id, key, box}, `j` the join this desk keeps, `reveal` the lead's
-   opening or null. `invite` is {id, proof} from an invitation, or absent, and absent is the document this
-   desk has always written: no kind on the member and no invite field. A secret on `invite` is not copied. */
-function memberRequestDoc(j, reveal, me, invite) {
+/* The request a member writes. `me` is {id, key, box}, `j` the join this desk keeps, `reveal` the lead's opening or null. */
+function memberRequestDoc(j, reveal, me) {
   const desk = { id: me.id, key: me.key, box: me.box };
   if (j.name) desk.name = j.name;
-  const got = invite && typeof invite === "object" && /^[0-9a-f]{16}$/.test(String(invite.id)) && /^[0-9a-f]{64}$/.test(String(invite.proof))
-    ? { id: String(invite.id), proof: String(invite.proof) } : null;
-  if (got) desk.kind = "desk";
   const doc = { format: 1, kind: JOIN_KIND, team: j.team, desk: desk, date: new Date(j.asked).toISOString(), commit: j.commit };
-  if (got) doc.invite = got;
   if (reveal) { doc.reveal = j.nonce; doc.opened = reveal; }
   return doc;
 }
-/* A reveal rewrites the whole request. The invitation's id and proof stay as yes wrote them, and the
-   member's kind with them. With no invitation the request is the one this desk has always written. */
+/* A reveal rewrites the whole request. */
 function joinRequestDoc(j, reveal) {
-  return memberRequestDoc(j, reveal, branchIdentity(false), j && j.invite);
+  return memberRequestDoc(j, reveal, branchIdentity(false));
 }
 /* Ask again, the one request a desk still makes of its own accord: a join the relay's withdrawal ended. A desk no longer asks to join
-   a team by a request of its own: a team is joined by a link or by an invitation to the person's address (board 1017), so a sealed
-   catalog this desk holds no key for makes none. */
+   a team by a request of its own, so a sealed catalog this desk holds no key for makes none. */
 function askJoin(file, name) {
   if (deskKeys === undefined) deskKeys = readDesk();
   const w = teamJoin;
@@ -6089,14 +5852,10 @@ function askJoin(file, name) {
   if (w && w.invite && w.invite.relay && (w.invite.relay.withdrawn === true || w.invite.relay.withdrawing === true)) return askAgain(w); /* plant:e4-ask-again-desk */
   return joinView();
 }
-/* The relay has already accepted this invitation: it spent the token, or the invitation's wrap has given this desk a key.
-   Cancel then withdraws the request at the relay and keeps both. */
+/* The relay has already accepted this request: it named it. Cancel then withdraws the request at the relay and keeps both. */
 function inviteAccepted(j) {
   const inv = j && j.invite && j.invite.relay;
   if (!inv || inv.end) return false;
-  const wrapped = Array.isArray(inv.wrapped) && inv.wrapped.some(n => Number.isInteger(n) && n >= 1);
-  if (wrapped) return true;
-  if (inv.tokenSpent === true) return true;
   const channelProgram = relayChannel && relayChannel.program;
   if (channelProgram && typeof channelProgram.tokenSpent === "function" && channelProgram.tokenSpent(inv.inv) === true) return true;
   if (inv.rt && inv.inv) { /* plant:invite-spent-kept */
@@ -6109,13 +5868,12 @@ function inviteAccepted(j) {
   }
   return false;
 }
-/* Whether this invitation's one request went up to the relay, or its reply was lost: the channel's mark by the invitation's id, else
-   the mirror's state. Cancel takes a request back through the relay only where this is true. A join the marks cannot speak for, a
-   wrap held, or a state that cannot be read counts as sent. */
+/* Whether this request went up to the relay, or its reply was lost: the channel's mark by the request's id, else
+   the mirror's state. Cancel takes a request back through the relay only where this is true. A join the marks cannot speak for,
+   or a state that cannot be read counts as sent. */
 function requestSent(j) {
   const inv = j && j.invite && j.invite.relay;
   if (!inv || !/^[0-9a-f]{32}$/.test(String(inv.inv))) return true;
-  if (Array.isArray(inv.wrapped) && inv.wrapped.some(n => Number.isInteger(n) && n >= 1)) return true;
   const channelProgram = relayChannel && relayChannel.program;
   const known = channelProgram && typeof channelProgram.inviteSent === "function";
   if (known && (channelProgram.inviteSent(inv.inv) === true || channelProgram.replyLost(inv.inv) === true)) return true;
@@ -6127,9 +5885,9 @@ function requestSent(j) {
   }
   return !known;
 }
-/* The request leaves the mirror, so the channel sends its signed deletion on the invitation's session and the lead no longer
-   sees it. The join says withdrawing until the relay has taken that deletion (onWithdrawn). The token, the pin and the keys
-   stay, so Ask again sends the same request anew with no new link. */
+/* The request leaves the mirror, so the channel sends its signed deletion on the request's session and the lead no longer
+   sees it. The join says withdrawing until the relay has taken that deletion (onWithdrawn). The pin and the keys
+   stay. */
 function withdrawJoin(j) {
   if (deskBranch) { try { unlinkOwn(joinFile()); } catch { /* gone already */ } }
   j.invite.relay.withdrawing = true; /* plant:g2-withdrawing */
@@ -6139,7 +5897,7 @@ function withdrawJoin(j) {
   relaySoon();
   return joinView();
 }
-/* Ask again after a withdrawal: the same request, signed anew, which the channel sends on the invitation's session as before.
+/* Ask again after a withdrawal: the same request, signed anew, which the channel sends on the request's session as before.
    The mark of the key held moves to now, so only a team file heeded after this, naming this desk, admits it. */
 function askAgain(j) {
   const was = j.asked, held = j.held;
@@ -6162,36 +5920,19 @@ function cancelJoin() {
   /* A door request the relay named may be up at the lead's, so it is taken back there too; the join ends once the relay has taken
      the withdrawal (refusedWithdrawEnds). One the relay turned away, or never named, stands nowhere and simply goes. */
   if (j && j.invite && j.invite.relay && j.invite.relay.door === true && j.invite.relay.end === undefined && /^[0-9a-f]{32}$/.test(String(j.invite.relay.inv)) && requestSent(j)) return withdrawJoin(j); /* plant:door-cancel-withdraw */
-  if (!(j && j.invite && j.invite.relay && j.invite.relay.door === true) && inviteAccepted(j) && requestSent(j)) return withdrawJoin(j); /* plant:h35-keep */
   if (j && deskBranch) { try { unlinkOwn(joinFile()); } catch { /* gone already, or the share is away */ } }
   teamJoin = null;
   joinTold = false;
-  /* An invitation changed this team's pin, where it came from, the folder it showed, the channel and the
+  /* A join at the door changed this team's pin, where it came from, the folder it showed, the channel and the
      leave record, and kept what each was in `before`, with the newest
      key the desk held then (`epoch`). Cancelling puts each back as it was while the desk keeps no newer key than that mark: a
      desk that held none goes back off the team, and a member that held the key goes back to the folder and the shown team it
-     had, with its pin and its key (921e). A key this invitation's own wrap opened before the lead admitted the desk (marked in
-     the join as `wrapped`) was not there before and does not hold the restore back: it is forgotten with the rest (921u). A
-     newer key from elsewhere, one the roster's wrap gave, means the desk is admitted, and Cancel leaves what it set (921n). */
-  const b = j && j.invite && j.invite.before, wrapped = (j && j.invite && ((j.invite.relay && j.invite.relay.wrapped) || j.invite.wrapped)) || [];
-  if (b && newestEpoch(j.team, wrapped) === (b.epoch || 0)) undoInvite(j.team, b, j.invite); /* plant:c7-cancel */
+     had, with its pin and its key (921e). A newer key, one the roster's wrap gave, means the desk is admitted, and Cancel leaves
+     what it set (921n). */
+  const b = j && j.invite && j.invite.before;
+  if (b && newestEpoch(j.team) === (b.epoch || 0)) undoInvite(j.team, b); /* plant:c7-cancel */
   persistDeskEnvelope();
   return joinView();
-}
-/* The relay refused this join's token hello because the lead key this desk pinned from the invitation is not the team's lead.
-   Nothing was spent and nothing reached the lead, so the request and all the invitation set go back as Cancel puts them, the
-   pin included, and the person is told in the link's own sentence. */
-function joinLeadOther(team) {
-  const j = teamJoin;
-  if (!j || j.team !== team || !j.invite || !j.invite.relay || j.invite.relay.door === true) return;
-  if (deskBranch) { try { unlinkOwn(joinFile()); } catch { /* gone already */ } }
-  teamJoin = null;
-  joinTold = false;
-  if (j.invite.before) undoInvite(team, j.invite.before, j.invite); /* plant:lead-other-undo */
-  persistDeskEnvelope();
-  console.error("etiuda: " + LINK_KEY + " " + LINK_KEY_PL);
-  heldLinkText = "";
-  handLinkView(Object.assign({}, joinView(), { linkRefusal: { en: LINK_KEY, pl: LINK_KEY_PL } }));
 }
 /* What an invitation changes for `team`, as this desk holds it before: an entry the desk did not hold is left out, and `epoch`
    is the newest key it held, the mark Cancel compares the key it holds then with. */
@@ -6205,19 +5946,9 @@ function inviteBeforeFor(team, keptJoin) {
   const kept = keptJoin && keptJoin.team === team && keptJoin.invite && keptJoin.invite.before;
   return kept || inviteBefore(team); /* plant:c7-chain */
 }
-/* The keys this invitation's wrap gave the desk, which it did not hold before the invitation: forgotten, as the wrap's own key was.
-   A key the desk held before, at an epoch the wrap opened again, was never marked and stays. */
-function forgetWrapped(team, inv) {
-  const wrapped = (inv && inv.relay && inv.relay.wrapped) || (inv && inv.wrapped), kept = teamKeys[team];
-  if (!Array.isArray(wrapped) || !kept) return;
-  wrapped.forEach(n => { delete kept[n]; });
-  if (!Object.keys(kept).length) delete teamKeys[team];
-  ecFactsRead.clear();
-}
-/* An invitation let go before the lead admitted this desk puts back each thing it changed for `team`, deleting where the desk
-   held none, and the watch is told the folder changed. `b` is inviteBefore's, kept in the join, and `inv` the join's invitation. */
-function undoInvite(team, b, inv) {
-  forgetWrapped(team, inv); /* plant:e4-forget */
+/* A join let go before the lead admitted this desk puts back each thing it changed for `team`, deleting where the desk
+   held none, and the watch is told the folder changed. `b` is inviteBefore's, kept in the join. */
+function undoInvite(team, b) {
   if (b.pin) teamPins[team] = b.pin; else delete teamPins[team];
   if (b.from) teamPinFrom[team] = b.from; else delete teamPinFrom[team];
   if (b.shown) teamShown[team] = b.shown; else delete teamShown[team];
@@ -6229,17 +5960,17 @@ function undoInvite(team, b, inv) {
   relaySoon();
   catalogFolderChanged();
 }
-/* A refused request whose invitation the relay had already taken is withdrawn like a waiting one, and then it ends:
-   the request is let go and what the invitation changed is put back, whether the relay takes the withdrawal or
-   refuses it for good. A waiting request is left as it was, so Ask again still has what the invitation gave. */
+/* A refused request the relay had already taken is withdrawn like a waiting one, and then it ends:
+   the request is let go and what the join changed is put back, whether the relay takes the withdrawal or
+   refuses it for good. A waiting request is left as it was. */
 function endRefusedRelay(j) {
   if (deskBranch) { try { unlinkOwn(joinFile()); } catch { /* gone already */ } }
-  const team = j.team, inv = j.invite, b = inv && inv.before, wrapped = (inv && ((inv.relay && inv.relay.wrapped) || inv.wrapped)) || [];
-  const putBack = !!(b && newestEpoch(team, wrapped) === (b.epoch || 0));
+  const team = j.team, inv = j.invite, b = inv && inv.before;
+  const putBack = !!(b && newestEpoch(team) === (b.epoch || 0));
   teamJoin = null;
   joinTold = false;
   joinDone = null;
-  if (putBack) undoInvite(team, b, inv);
+  if (putBack) undoInvite(team, b);
   persistDeskEnvelope();
   sendJoin(theWindow);
 }
@@ -6331,9 +6062,9 @@ function joinView() {
     view.join = { team: j.team, file: j.file, asked: j.asked, name: j.name,
                   state: j.refused ? "refused" : relayEnd };
     if (paused) view.join.paused = true;
-    if (j.invite) view.join.invite = Object.assign({ lead: String(j.invite.lead && j.invite.lead.name || "") }, (j.invite.wrapped && j.invite.wrapped.length) ? { wrapped: true } : {});
-    /* A relay join names its relay's host, so the page words it as one; the state is "used", "ended" or "removed" where the relay refused the token,
-       and "turned" where it or the lead turned a door request away. A join at the door says so, since it came by no invitation. */
+    if (j.invite) view.join.invite = { lead: String(j.invite.lead && j.invite.lead.name || "") };
+    /* A relay join names its relay's host, so the page words it as one; the state is "removed" where the relay refused the key,
+       and "turned" where it or the lead turned a door request away. */
     if (j.invite && j.invite.relay) { try { view.join.invite.relay = new URL(String(j.invite.relay.url)).host; } catch { view.join.invite.relay = ""; } }
     if (j.invite && j.invite.relay && j.invite.relay.door === true) view.join.invite.door = true;
     if (j.invite && j.invite.relay && j.invite.relay.door === true && teamDoorFull.has(j.team)) view.join.full = true;
@@ -6388,7 +6119,7 @@ function joinKept(j) {
   const inv = j.invite, who = inv && inv.lead;
   const atDoor = !!inv && typeof inv === "object" && !!inv.relay && typeof inv.relay === "object" && inv.relay.door === true
     && inv.id === undefined && inv.proof === undefined; /* plant:door-envelope */
-  const inviteOk = !!inv && typeof inv === "object" && (atDoor || (/^[0-9a-f]{16}$/.test(String(inv.id)) && JOIN_HEX_RE.test(String(inv.proof))))
+  const inviteOk = !!inv && typeof inv === "object" && atDoor
     && !Object.prototype.hasOwnProperty.call(inv, "secret")
     && !!who && typeof who === "object" && typeof who.keyId === "string" && who.keyId.length > 0 && who.keyId.length <= 80
     && JOIN_HEX_RE.test(String(who.public)) && typeof who.name === "string" && who.name.length <= 120
@@ -6396,7 +6127,7 @@ function joinKept(j) {
     && (inv.before === undefined || beforeKept(inv.before)); /* plant:c7-kept */
   return inviteOk ? j : null;
 }
-/* An invitation's snapshot as the envelope keeps it, the shapes inviteBefore writes and the reader of each table accepts; `epoch`
+/* A join's snapshot as the envelope keeps it, the shapes inviteBefore writes and the reader of each table accepts; `epoch`
    is a count of the epochs a key is held for, absent in an envelope written before the mark was taken. */
 function beforeKept(b) {
   const table = v => !!v && typeof v === "object" && !Array.isArray(v);
@@ -6410,30 +6141,18 @@ function beforeKept(b) {
     && (b.left === undefined || (typeof b.left === "string" && /^\d{4}-\d\d-\d\dT[0-9:.]+Z$/.test(b.left)))
     && (b.epoch === undefined || (Number.isInteger(b.epoch) && b.epoch >= 0)); /* plant:c7-epoch */
 }
-/* A relay invitation as the envelope keeps it: the relay team id, the address and the invitation's id in the open, the
-   token and the seal key sealed by safeStorage, and `wrapped`, the epochs the invitation's wrap gave a key for (whole numbers
-   from 1), which Cancel forgets. */
+/* A join at the door as the envelope keeps it: the relay team id, the address, the lead's box from the door and the relay's id for
+   the request once named. */
 function relayKept(r) {
   let c = r && typeof r === "object" && !Array.isArray(r) ? teamChannelOf({ channel: { kind: "relay", rt: r.rt, url: r.url } }) : null;
-  /* Kept only at an address an invitation may name now (knownRelayAddress), the rule every other way in keeps. */
+  /* Kept only at an address a join may name now (knownRelayAddress), the rule every other way in keeps. */
   if (c && c.kind === "relay" && !knownRelayAddress(c.url)) c = null; /* plant:relay-kept-known */
-  /* A join at a team's standing door (the door-finding) holds no invitation's token, seal or wrap: its address, the lead's box from
+  /* A join at a team's standing door (the door-finding) holds no token, seal or wrap: its address, the lead's box from
      the door, and the relay's id for its request once named. Without the box it is no door join. */
-  if (r && r.door !== undefined) {
-    return !!c && c.kind === "relay" && r.door === true && /^[0-9a-f]{64}$/.test(String(r.box)) /* plant:door-kept-box */
-      && (r.inv === undefined || /^[0-9a-f]{32}$/.test(String(r.inv))) && r.token === undefined && r.seal === undefined && r.wrap === undefined
-      && (r.withdrawn === undefined || r.withdrawn === true) && (r.withdrawing === undefined || r.withdrawing === true)
-      && (r.end === undefined || r.end === "used" || r.end === "ended" || r.end === "removed" || r.end === "turned");
-  }
-  return !!c && c.kind === "relay" && /^[0-9a-f]{32}$/.test(String(r.inv)) && typeof r.token === "string" && r.token !== ""
-    && typeof r.seal === "string" && r.seal !== ""
-    && (r.wrap === undefined || (typeof r.wrap === "string" && r.wrap !== ""))
-    && (r.wrapped === undefined || (Array.isArray(r.wrapped) && r.wrapped.length <= 64 && r.wrapped.every(n => Number.isInteger(n) && n >= 1))) /* plant:e4-wrapped */
-    && (r.end === undefined || r.end === "used" || r.end === "ended" || r.end === "removed")
+  return !!r && !!c && c.kind === "relay" && r.door === true && /^[0-9a-f]{64}$/.test(String(r.box)) /* plant:door-kept-box */
+    && (r.inv === undefined || /^[0-9a-f]{32}$/.test(String(r.inv))) && r.token === undefined && r.seal === undefined && r.wrap === undefined
     && (r.withdrawn === undefined || r.withdrawn === true) && (r.withdrawing === undefined || r.withdrawing === true)
-    && (r.unkept === undefined || r.unkept === true) && (r.readonly === undefined || r.readonly === true)
-    && (r.tokenSpent === undefined || r.tokenSpent === true)
-    && (r.box === undefined || /^[0-9a-f]{64}$/.test(String(r.box)));
+    && (r.end === undefined || r.end === "removed" || r.end === "turned");
 }
 /* Whether this desk takes invitations: "" where it does, else the refusal every invitation gets, at read and at yes.
    "waiting" while machine policy has not answered (policyWaits).
@@ -6445,21 +6164,11 @@ function inviteDoor(parsed) {
   if (!parsed || !parsed.lead || parsed.lead.public !== named.lead) return "policy";
   return "";
 }
-/* An invitation, its folder read as this system reaches it. */
-function inviteParse(text) {
-  return inviteRead(text, process.platform !== "win32");
-}
 /* Why an invitation for `team` under `lead` is not taken here, or "": the team is pinned under another key, which only a signed
    handover moves. A team this desk left is no refusal: the confirm asks whether to join it again, and yes lifts the leave. */
 function inviteSettled(team, lead) {
   const pin = teamPins[team];
   return pin && (pin.keyId !== lead.keyId || pin.public !== lead.public) ? "pinned" : "";
-}
-/* A relay invitation from another lead for the team this desk's channel holds as left behind (strandedShown) is not refused as
-   "pinned": the yes leaves the team as Leave this team does and then takes it, so the lead's key is shown to compare once
-   admitted. Every other pinned team refuses it. */
-function inviteStranded(parsed) {
-  return !!parsed.relay && inviteSettled(parsed.team, parsed.lead) === "pinned" && !!strandedShown(parsed.team); /* plant:stranded-invite */
 }
 /* The teams this desk holds that an invitation for `team` would sit beside: a desk keeps to one team at a time, so each is left
    first, on the person's yes. A pinned lead is a team held, a join waiting on its lead's answer included. */
@@ -6472,164 +6181,6 @@ function inviteStays(team) {
   if (!held.length) return "";
   const named = readJoinPolicy("en");
   return held.some(t => policyHoldsTeam(t, named)) ? "team-policy" : ""; /* plant:one-team-policy */
-}
-/* What an invitation says, and nothing written: the folder it names is not opened, stated or watched. */
-function readInvite(text, io) {
-  const parsed = inviteParse(text);
-  const view = joinView();
-  const shut = inviteDoor(parsed);
-  if (shut) return Object.assign({}, view, { refused: shut });
-  if (!parsed) return Object.assign({}, view, { refused: "unread" });
-  if (!inviteKeyHolds(parsed)) return Object.assign({}, view, { refused: "unread" }); /* plant:read-key */
-  const settled = inviteSettled(parsed.team, parsed.lead);
-  if (settled && !inviteStranded(parsed)) return Object.assign({}, view, { refused: settled });
-  /* An invitation is judged by what it is and not by how it arrived: the lead, the team and the relay's host, as the link's confirm offers it. */
-  const offer = { lead: parsed.lead.name, team: parsed.team, relay: new URL(parsed.relay.url).host };
-  if (teamBarred.has(parsed.team) && teamLeft[parsed.team]) offer.left = teamLeft[parsed.team];
-  const held = otherTeamsHeld(parsed.team);
-  const stays = inviteStays(parsed.team);
-  if (stays) return Object.assign({}, view, { refused: stays }); /* plant:one-team-read-stays */
-  if (held.length) offer.onTeam = { lead: String(teamShown[held[0]] && teamShown[held[0]].lead || "") }; /* plant:one-team-offer */
-  return Object.assign({}, view, { offer: offer }); /* plant:relay-offer */
-}
-/* The link's own entry to the same read, with no Drive look: a pasted invitation is no longer read from a box, so this serves the harness alone. */
-async function readInviteLooked(text) {
-  return readInvite(text);
-}
-/* The person's yes to a relay invitation, which asks for no code: the link, or the invitation to the person's address, is the lead's
-   word. A pin the invitation sets is a key not yet shown; the request carries the proof, never the secret. */
-async function takeInvite(text, name, leave) {
-  if (deskKeys === undefined) deskKeys = readDesk();
-  const parsed = inviteParse(text);
-  const shut = inviteDoor(parsed);
-  if (shut) return Object.assign({}, joinView(), { refused: shut });
-  if (!parsed) return Object.assign({}, joinView(), { refused: "unread" });
-  if (!inviteKeyHolds(parsed)) return Object.assign({}, joinView(), { refused: "unread" }); /* plant:take-key */
-  const settled = inviteSettled(parsed.team, parsed.lead);
-  const stranded = !!settled && inviteStranded(parsed);
-  if (settled && !stranded) return Object.assign({}, joinView(), { refused: settled });
-  /* A desk on another team is asked to leave it first: only a yes that says so does, and where policy holds that team nothing is written. */
-  const held = otherTeamsHeld(parsed.team);
-  const stays = inviteStays(parsed.team);
-  if (stays) return Object.assign({}, joinView(), { refused: stays });
-  if (held.length && leave !== true) return Object.assign({}, joinView(), { refused: "on-team" }); /* plant:one-team-refuse */
-  /* A request to a team held that the relay has accepted is withdrawn by the leave, and the join record carries that withdrawal, which this join would replace: refused first, the desk still on its team.
-     "leaving" where the withdrawal is under way (the relay takes it back by itself), "asking" where the request still waits on its lead (only Cancel, Leave or the lead's admission ends it). */
-  const owing = held.length > 0 && !!teamJoin && held.indexOf(teamJoin.team) >= 0 && !!(teamJoin.invite && teamJoin.invite.relay) && teamJoin.invite.relay.withdrawn !== true ? teamJoin.invite.relay : null;
-  if (owing && owing.withdrawing === true) return Object.assign({}, joinView(), { refused: "leaving" }); /* plant:one-team-wait */
-  if (owing && inviteAccepted(teamJoin)) return Object.assign({}, joinView(), { refused: "asking" }); /* plant:one-team-asking */
-  const me = branchIdentity();
-  if (!me) return Object.assign({}, joinView(), { refused: "unread" });
-  let ask = null;
-  if (!knownRelayAddress(parsed.relay.url))
-    return Object.assign({}, joinView(), { refused: "unread" });
-  if (stranded || held.length) {
-    if (!branchSealable()) return Object.assign({}, joinView(), { refused: "unread" });
-    /* The request is written before the old lead is let go, so a write that fails leaves this desk as it was: left behind, with
-       its notice, and the page told nothing was written (the test architect, 2026-11-01 11:51). */
-    ask = relayAsk(parsed, name, me);
-    if (ask.refused) return Object.assign({}, joinView(), { refused: ask.refused });
-    if (!askWritten(ask)) return Object.assign({}, joinView(), { refused: "silent" }); /* plant:stranded-ask-first */
-    ask.stranded = stranded;
-    const old = relayChannel;
-    held.forEach(t => forgetLead(t)); /* plant:one-team-leave */
-    /* Only the left-behind lead of this very team shares its mirror with the old channel, so only its leave waits; another team's leave awaits nothing, and nothing can turn between the leave and the join. */
-    if (stranded) {
-      forgetLead(parsed.team);
-      /* The leave stops its channel on the shell's next turn (relaySoon); the request waits for that, and for the old channel's last cycle. */
-      await new Promise(r => setTimeout(r, 0));
-      if (old && old !== relayChannel) await old.stop().catch(() => {});
-      const now = inviteDoor(parsed) || inviteSettled(parsed.team, parsed.lead);
-      if (now) {
-        if (askKept(ask)) { try { unlinkOwn(ask.file); } catch { /* gone */ } }
-        return Object.assign({}, joinView(), { refused: now });
-      }
-    }
-  }
-  return takeRelayInvite(parsed, name, me, ask);
-}
-/* Everything a yes to a relay invitation makes before it changes anything, so whatever can fail fails first: the request's nonce,
-   commitment and proof, the time it is dated, the token and the two keys sealed by safeStorage, the invitation's mirror made, and
-   the signed request to be written in that mirror, where it is kept once the invitation is taken. {refused} where one fails. */
-function relayAsk(parsed, name, me) {
-  const nonce = crypto.randomBytes(32).toString("hex");
-  const commit = joinCommit(parsed.team, me.key, me.box, nonce);
-  const proof = memberProof(parsed.secret, commit);
-  const incomingId = inviteIdOf(parsed.secret);
-  const sealKey = RelayChannel().inviteSealKey(parsed.secret);
-  const wrapKey = RelayChannel().inviteWrapKey(parsed.secret);
-  if (!proof || !incomingId || !sealKey || !wrapKey || !deskBranch) return { refused: "unread" };
-  let token = "", seal = "", wrap = "";
-  try {
-    /* The link's token, as the lead registered its hash, and the two keys derived from the secret. The secret itself is not kept. */
-    token = safeStorage.encryptString(parsed.relay.token).toString("base64");
-    seal = safeStorage.encryptString(sealKey.toString("base64")).toString("base64");
-    wrap = safeStorage.encryptString(wrapKey.toString("base64")).toString("base64");
-  } catch { return { refused: "unread" }; }
-  try { fs.mkdirSync(relayMirrorOf(parsed.relay.rt), { recursive: true }); }
-  catch (e) { console.error("etiuda: the relay's mirror could not be made - " + e.message); return { refused: "relay-mirror" }; } /* plant:relay-mirror-why */
-  const asked = Date.now(), cut = String(name || "").trim().slice(0, 120);
-  const doc = memberRequestDoc({ team: parsed.team, name: cut, asked: asked, commit: commit }, null, me, { id: incomingId, proof: proof });
-  const file = path.join(relayMirrorOf(parsed.relay.rt), "desks", branchIdOf(deskBranch.sign.pub), "join.json");
-  return { nonce: nonce, commit: commit, proof: proof, id: incomingId, token: token, seal: seal, wrap: wrap, asked: asked, doc: doc, file: file,
-    text: "", written: false };
-}
-/* Writes the request made ahead and keeps its text, or says why it could not be written and returns false. */
-function askWritten(ask) {
-  try { ask.text = writeJoin(ask.doc, ask.file); ask.written = true; return true; }
-  catch (e) { console.error("etiuda: the request to join could not be written - " + e.message); return false; }
-}
-/* Yes to a relay invitation: no folder is asked, since the team folder is the mirror the channel layer keeps. The token
-   and the key the request is sealed under are kept sealed by safeStorage until the lead admits this desk; the pin the
-   invitation sets is the one board 907 lets the desk follow a relay address under. */
-/* `ahead`: a left-behind desk's yes, its request made and written before it let the old lead go (relayAsk, askWritten). */
-function takeRelayInvite(parsed, name, me, ahead) {
-  if (!parsed || !parsed.relay || !knownRelayAddress(parsed.relay.url))
-    return Object.assign({}, joinView(), { refused: "unread" });
-  if (!branchSealable()) return Object.assign({}, joinView(), { refused: "unread" });
-  const ask = ahead || relayAsk(parsed, name, me);
-  if (ask.refused) return Object.assign({}, joinView(), { refused: ask.refused });
-  const nonce = ask.nonce, commit = ask.commit, proof = ask.proof, incomingId = ask.id, token = ask.token, seal = ask.seal, wrap = ask.wrap;
-  const keptJoin = teamJoin, previous = catalogFolder();
-  const was = { join: teamJoin, pin: teamPins[parsed.team], from: teamPinFrom[parsed.team], shown: teamShown[parsed.team] };
-  const pinned = !teamPins[parsed.team] || (!!(keptJoin && keptJoin.invite) && keptJoin.team === parsed.team && keptJoin.invite.pinned === true);
-  const before = inviteBeforeFor(parsed.team, keptJoin);
-  const j = { team: parsed.team, file: "", nonce: nonce, commit: commit, asked: ask.asked, held: newestEpoch(parsed.team),
-    name: String(name || "").trim().slice(0, 120),
-    invite: { id: incomingId, proof: proof, lead: { keyId: parsed.lead.keyId, public: parsed.lead.public, name: parsed.lead.name },
-      pinned: pinned, before: before, relay: { rt: parsed.relay.rt, url: parsed.relay.url, inv: parsed.relay.inv, token: token, seal: seal, wrap: wrap } } };
-  if (parsed.lead.box) j.invite.relay.box = parsed.lead.box; /* plant:f6-box-kept */
-  /* An invitation taken over a pending one for the same team keeps the epochs the first's wrap gave a key for, as it keeps the first's snapshot. */
-  const gave = keptJoin && keptJoin.team === parsed.team && keptJoin.invite && keptJoin.invite.relay && keptJoin.invite.relay.wrapped;
-  if (gave && gave.length) j.invite.relay.wrapped = gave.slice(); /* plant:e4-chain */
-  teamJoin = j;
-  if (!teamPins[parsed.team]) { teamPins[parsed.team] = { keyId: parsed.lead.keyId, public: parsed.lead.public }; }
-  teamPinFrom[parsed.team] = "invite";
-  let relayHost = "";
-  try { relayHost = new URL(parsed.relay.url).host; } catch { relayHost = ""; }
-  teamShown[parsed.team] = Object.assign({ folder: relayMirrorOf(parsed.relay.rt) }, relayHost ? { relay: relayHost } : {}, shownName(parsed.lead.name) ? { lead: parsed.lead.name } : {});
-  /* A request written ahead (a left-behind desk's) is written again only where the leave took it from the mirror. */
-  try { if (!askKept(ahead)) writeJoin(memberRequestDoc(j, null, me, { id: incomingId, proof: proof })); }
-  catch (e) {
-    console.error("etiuda: the request to join could not be written - " + e.message);
-    teamJoin = was.join;
-    if (was.pin) teamPins[parsed.team] = was.pin; else delete teamPins[parsed.team];
-    if (was.from) teamPinFrom[parsed.team] = was.from; else delete teamPinFrom[parsed.team];
-    if (was.shown) teamShown[parsed.team] = was.shown; else delete teamShown[parsed.team];
-    return Object.assign({}, joinView(), { refused: "silent" });
-  }
-  if (keptJoin && previous !== catalogFolder() && deskBranch && folderAnswers(previous)) {
-    try { fs.unlinkSync(path.join(previous, "desks", branchIdOf(deskBranch.sign.pub), "join.json")); } catch (e) { /* already gone */ }
-  }
-  if (teamLeft[parsed.team]) { delete teamLeft[parsed.team]; teamBarred.delete(parsed.team); }
-  delete teamRelayGone[parsed.team];
-  relayCatalogNamed.delete(parsed.team);
-  teamStamp = "";
-  joinTold = false;
-  persistDeskEnvelope();
-  relayRun();
-  catalogFolderChanged(); /* plant:invite-folder-changed */
-  return joinView();
 }
 /* The lead key as Studio's Settings show it, the 16 hex after "studio-" (sign.mjs keyIdFor), made from the public half and
    never from the file's keyId, which any writer of the share chooses. */
@@ -6900,7 +6451,7 @@ function leadsView() {
     return row;
   }).filter(Boolean);
 }
-/* A lead's name as an invitation carries it, as inviteRead takes one: text, at most 120 characters, nothing hidden. */
+/* A lead's name as a door names it: text, at most 120 characters, nothing hidden. */
 function shownName(name) {
   return typeof name === "string" && name.length > 0 && name.length <= 120 && !/[\u0000-\u001f\u007f]/.test(name) && !INVITE_HIDDEN_RE.test(name);
 }
@@ -7198,23 +6749,9 @@ function relayRun() {
     keyFor: e => teamKeyAt(team, e),
     sealEpoch: () => newestEpoch(team) || null,
     invite: () => {
-      /* A join at the team's standing door knocks with this desk's certificate, not an invitation's token. */
+      /* A join at the team's standing door knocks with this desk's certificate. */
       const door = signinDoorInvite(team, want.rt); /* plant:door-invite */
-      if (door !== undefined) return door;
-      const j = teamJoin, inv = j && j.team === team && j.invite && j.invite.relay;
-      if (!inv || inv.rt !== want.rt) return null;
-      const token = relayOpened(inv.token), seal = relayOpened(inv.seal);
-      if (!token || !seal) return null;
-      const out = { inv: inv.inv, token: token, seal: Buffer.from(seal, "base64") };
-      const wrapText = inv.wrap ? relayOpened(inv.wrap) : null;
-      const wrapKey = wrapText ? Buffer.from(wrapText, "base64") : null;
-      if (wrapKey && wrapKey.length === 32) out.wrapKey = wrapKey;
-      /* The lead's box the invitation named, so this desk finds its own copy of the team file before it holds one (F6). */
-      if (/^[0-9a-f]{64}$/.test(String(inv.box))) out.box = inv.box; /* plant:f6-box-lent */
-      /* The lead key this desk pinned, which the token hello names so the relay refuses it, unspent, where it is not the team's lead. */
-      const pinNow = pinTrusted(team); /* the one place decides (join-policy 19u): a pin machine policy does not trust names no lead */
-      if (pinNow && /^[0-9a-f]{64}$/.test(String(pinNow.public))) out.lead = pinNow.public; /* plant:token-lead-pin */
-      return out;
+      return door !== undefined ? door : null;
     },
     /* The relay named this desk's request at the standing door: kept, and the request written with its seat and that id. */
     onDoor: id => { signinDoorKept(team, mirror, id); }, /* plant:door-on */
@@ -7240,12 +6777,11 @@ function relayRun() {
       if (full) teamDoorFull.add(team); else teamDoorFull.delete(team); /* plant:door-full-told */
       sendJoin(theWindow);
     },
-    /* The relay refused this invitation's token, as spent or past its end, or turned a door request away. Kept with the request,
+    /* The relay refused this door request as made before this desk was removed, or turned it away. Kept with the request,
        and the page told now. */
     onInviteEnd: kind => {
-      if (kind === "other") { joinLeadOther(team); return; } /* plant:lead-other-join */
       const j = teamJoin, inv = j && j.team === team && j.invite && j.invite.relay;
-      const known = kind === "used" || kind === "ended" || kind === "removed" || (kind === "turned" && !!inv && inv.door === true);
+      const known = kind === "removed" || (kind === "turned" && !!inv && inv.door === true);
       if (!known || !inv || inv.end === kind) return;
       inv.end = kind;
       persistDeskEnvelope();
@@ -7305,13 +6841,6 @@ function relayRun() {
       persistDeskEnvelope();
       sendJoin(theWindow);
     },
-    /* The invitation's one upload has gone, so its wrap is not asked for again and the key that opens it is forgotten. */
-    onWrapGone: () => {
-      const j = teamJoin, inv = j && j.team === team && j.invite && j.invite.relay;
-      if (!inv || !inv.wrap) return;
-      delete inv.wrap;
-      persistDeskEnvelope();
-    },
     /* The lead's answer to this request. Refused is said on the request. Joined is said once, and the request stays
        until the roster names this desk, which is still what lets it go. */
     onAnswer: answer => {
@@ -7325,27 +6854,6 @@ function relayRun() {
         joinTold = true;
         joinDone = { team: j.team, file: joinedFile(j) };
       }
-    },
-    /* The team key from the invitation's wrap, kept as a roster wrap is kept, and the wrap key forgotten. Not admission. The
-       epoch is marked in the join as the invitation's (`wrapped`) unless the desk held a key at it before, so that Cancel
-       before admission forgets what the wrap gave and keeps what the desk had. */
-    onTeamKey: (epoch, key) => {
-      const j = teamJoin;
-      if (j && j.team === team && j.invite && j.invite.relay && (j.invite.relay.withdrawing === true || j.invite.relay.withdrawn === true)) return; /* plant:withdraw-arrivals */
-      if (!Number.isInteger(epoch) || epoch < 1 || !Buffer.isBuffer(key) || key.length !== 32) return;
-      try {
-        if (!branchSealable()) throw new Error("safeStorage is not available");
-        const kept = teamKeys[team] || {}, had = !!kept[epoch];
-        kept[epoch] = safeStorage.encryptString(key.toString("base64")).toString("base64");
-        teamKeys[team] = kept;
-        const j = teamJoin;
-        if (j && j.team === team && j.invite && j.invite.relay) delete j.invite.relay.wrap;
-        if (j && j.team === team && j.invite && j.invite.relay && !had) j.invite.relay.wrapped = (j.invite.relay.wrapped || []).concat(epoch); /* plant:e4-mark */
-        ecFactsRead.clear();
-        teamStamp = "";
-        persistDeskEnvelope();
-        heedTeam();
-      } catch (e) { teamSay("the team key for " + team + " could not be kept - " + e.message); }
     },
     request: relayRequest, connect: relayConnect,
     say: line => teamSay("relay of team " + team + ": " + line),
@@ -9271,8 +8779,7 @@ ipcMain.handle("etiuda:team-join", (e, op, file, name, note) => (!fromEngine(e) 
   : op === "content" ? contentView() : op === "private" ? markPrivate(file, name === "on") : op === "library" ? libraryTell(file)
   : op === "ask" ? askJoin(file, name) : op === "cancel" ? cancelJoin()
   : op === "lapse-seen" ? lapseSeen(file, name) : op === "fork-seen" ? forkDismissed(file) : op === "stranded-seen" ? strandedDismissed(file)
-  : op === "leave" ? forgetLead(file) : op === "read" ? readInviteLooked(file) : op === "invite" ? takeInvite(file, name)
-  : op === "held" ? heldLinkAnswer() : op === "link" ? takeHeldLink(name) : op === "link-leave" ? takeHeldLink(name, true) : op === "link-no" ? declineHeldLink() : joinView())); /* plant:link-no */
+  : op === "leave" ? forgetLead(file) : joinView()));
 
 /* The engine calls no OS API, so the folder picker is the shell's. The CAPTION comes from the
    page: the shell has no t(), and a dialog captioned in two languages at once is captioned in
@@ -11519,7 +11026,7 @@ function signinDoorKept(team, mirror, id) {
   if (had && had.door === id) return false; /* plant:door-once */
   if (held && signinRevokedHas(held.revoked, held.cert)) return false; /* plant:revoked-request */
   if (held && held.ended > 0) return false; /* plant:ended-request */
-  const doc = signinDoorRequest(memberRequestDoc(j, null, me, null), me.id, me.key, held && held.cert, id, Date.now());
+  const doc = signinDoorRequest(memberRequestDoc(j, null, me), me.id, me.key, held && held.cert, id, Date.now());
   if (!doc) return false;
   try { writeJoin(doc, file); }
   catch (e) { console.error("etiuda: the request at the team's door could not be written - " + e.message); return false; }
@@ -11532,7 +11039,7 @@ function signinDoorKept(team, mirror, id) {
   }
   return true;
 }
-/* The teams a join at the door of `team` leaves once its request is written, as an invitation's yes leaves the teams held (takeInvite):
+/* The teams a join at the door of `team` leaves once its request is written:
    each other team pinned that this desk was taken off, by its roster or by the relay's refusal, by the rule the doors are offered on
    (teamPinStands), so no lead of a team left is still trusted. */
 function signinDoorLeaves(team) {
@@ -11591,7 +11098,7 @@ function signinDoorJoin(n) {
   joinTold = false;
   persistDeskEnvelope();
   relayRun();
-  catalogFolderChanged();
+  catalogFolderChanged(); /* plant:door-join-folder-changed */
   return joinView();
 }
 ipcMain.handle("etiuda:signin-door", (e, n) => {
@@ -14814,7 +14321,6 @@ function createWindow() {
   win.webContents.on("did-finish-load", () => { sizeApply(win); });
   win.webContents.on("did-finish-load", () => { const lost = win.webContents.etiudaLost; if (lost) lost.back = true; });
   win.webContents.on("did-finish-load", () => { setTimeout(() => { tryLiveStats(win); tryHeldBranches(); sendListing(win, true); handOpenedOffRoster(win); }, 0); });
-  win.webContents.on("did-finish-load", () => { handHeldLink(win); }); /* plant:link-load */
   win.webContents.on("did-finish-load", () => { proxyAskShow(); });
   win.webContents.on("did-finish-load", () => { setTimeout(warmSuggestSoon, EMBED_WARM_DELAY_MS); });
   win.webContents.once("did-finish-load", () => { dispatchColdStartArgs(win); });
@@ -15386,8 +14892,6 @@ function onSecondInstance(argv) {
     try { pickToggle(); } catch { /* the picker can wait */ }
     return;
   }
-  const link = linkArgFrom(args);
-  if (link && !queueLink(link)) acceptLink(link); /* plant:link-queue */
   const file = ecFromArgv(args);
   if (args.indexOf("--hidden") > -1) {
     if (file) offerFile(theWindow, file);
@@ -15460,15 +14964,8 @@ if (!theOnlyOne || (Array.isArray(process.argv) && process.argv.includes("--upda
       resetNotice = { paths: honoured.paths.slice() };
   }
   catch (e) { console.error("etiuda: a pending reset could not be finished - " + (e && e.message)); }
-  registerEtiudaLink();
   syncLoginItemPath();
   app.on("second-instance", (e, argv) => { onSecondInstance(argv); });
-  const link = linkArgFrom(process.argv);
-  if (link) {
-    const got = linkFromArg(link);
-    if (got && got.refused) acceptLink(link); /* plant:link-early */
-    if (got && got.text) pendingLinkArg = link; /* plant:link-hold */
-  }
   openedWith = ecFromArgv(process.argv);
   /* The window waits on the folder's first answer, FOLDER_ASK_MS at most, rather than on a synchronous read of a share
      that is not there. */

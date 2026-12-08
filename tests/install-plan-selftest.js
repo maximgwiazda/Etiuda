@@ -723,24 +723,24 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
       "13i control: the look moved after the close reads red");
   }
 
-  /* Stage 3. The link follows the mode as the .ec type does: SHELL_CONTEXT is HKLM for all users and HKCU for one. */
+  /* Stage 3. The old link's key is taken away where the mode wrote it: SHELL_CONTEXT is HKLM for all users and HKCU for one. */
   const OPEN = '`"$INSTDIR\\${APP_EXECUTABLE_FILENAME}" "%1"`';
   const linkScope = text => {
     const ins = macro(text, "customInstall"), un = macro(text, "customUnInstall");
     const w = ins.split(/\r?\n/).map(l => l.trim()).filter(l => /^WriteReg\w+ \w+ "Software\\Classes\\etiuda/.test(l));
-    const del = hive => {
-      const r = un.indexOf('ReadRegStr $0 ' + hive + ' "Software\\Classes\\etiuda\\shell\\open\\command" ""');
-      const c = un.indexOf("${If} $0 == " + OPEN, r), d = un.indexOf('DeleteRegKey ' + hive + ' "Software\\Classes\\etiuda"', c);
-      return r > -1 && c > r && d > c && un.indexOf("${EndIf}", c) > d;
+    const del = (body, hive) => {
+      const r = body.indexOf('ReadRegStr $0 ' + hive + ' "Software\\Classes\\etiuda\\shell\\open\\command" ""');
+      const c = body.indexOf("${If} $0 == " + OPEN, r), d = body.indexOf('DeleteRegKey ' + hive + ' "Software\\Classes\\etiuda"', c);
+      return r > -1 && c > r && d > c && body.indexOf("${EndIf}", c) > d;
     };
     const code = (ins + "\n" + un).split(/\r?\n/).filter(l => !/^\s*[#;]/.test(l)).join("\n");
-    return w.length === 3 && w.every(l => l.startsWith("WriteRegStr SHELL_CONTEXT ")) && del("SHELL_CONTEXT") && del("HKCU") && !/HKLM/.test(code);
+    return w.length === 0 && del(ins, "SHELL_CONTEXT") && del(ins, "HKCU") && del(un, "SHELL_CONTEXT") && del(un, "HKCU") && !/HKLM/.test(code);
   };
-  ok(linkScope(NSH), "13d the etiuda: link is written where the mode writes (HKLM for all users, HKCU for one), and the uninstall takes it"
-    + " from there and from the uninstalling account's HKCU, each only while it still opens this desk");
-  ok(!linkScope(NSH.replace('WriteRegStr SHELL_CONTEXT "Software\\Classes\\etiuda" "URL Protocol"', 'WriteRegStr HKCU "Software\\Classes\\etiuda" "URL Protocol"')),
-    "13d control: one of the three values left in HKCU reads red");
-  ok(!linkScope(NSH.replace('DeleteRegKey SHELL_CONTEXT "Software\\Classes\\etiuda"', "Nop")), "13d control: the all-users uninstall leaving the machine's link reads red");
+  ok(linkScope(NSH), "13d the install writes no etiuda: link, and the install and the uninstall each take the old one from where the mode wrote it"
+    + " (HKLM for all users, HKCU for one) and from the account's HKCU, each only while it still opens this desk");
+  ok(!linkScope(NSH.replace('  ReadRegStr $0 HKCU "Software\\Classes\\etiuda\\shell\\open\\command" ""', '  WriteRegStr HKCU "Software\\Classes\\etiuda" "URL Protocol" ""\n  ReadRegStr $0 HKCU "Software\\Classes\\etiuda\\shell\\open\\command" ""')),
+    "13d control: the install writing a value of the link again reads red");
+  ok(!linkScope(NSH.replace('DeleteRegKey SHELL_CONTEXT "Software\\Classes\\etiuda"', "Nop")), "13d control: the machine's old link left in place reads red");
   const assoc = text => ["APP_ASSOCIATE", "APP_UNASSOCIATE"].every(n => {
     const regs = macro(text, n).split(/\r?\n/).map(l => l.trim()).filter(l => /^(Write|Delete)Reg/.test(l));
     return regs.length >= 2 && regs.every(l => /^\w+ SHELL_CONTEXT /.test(l));
@@ -1451,13 +1451,13 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
       .test(code(macro(nsh, "etiudaTrimSlashes")));
     /* The two strings that must meet: what customInstall writes, from the installer's $INSTDIR, and what customUnInstall
        compares, from the uninstaller's. With the trim the first is the second. */
-    const wrote = (/WriteRegStr SHELL_CONTEXT "Software\\Classes\\etiuda\\shell\\open\\command" "" `([^`]*)`/.exec(code(macro(nsh, "customInstall"))) || [])[1];
+    const wrote = (/\$\{If\} \$0 == `([^`]*)`/.exec(code(macro(nsh, "customInstall"))) || [])[1];
     const asks = (code(macro(nsh, "customUnInstall")).match(/\$\{If\} \$0 == `([^`]*)`/g) || []).map(l => l.slice(l.indexOf("`") + 1, -1));
     const meet = !!wrote && asks.length === 2 && asks.every(a => a === wrote);
     return first && order && loop && meet;
   };
   ok(trimsInit(NSH, T), "16j $INSTDIR loses a trailing backslash once, as customInit's first line, in .onInit after initMultiUser has read"
-    + " /D and before the install section sets $appExe, so the etiuda: command written and the one the uninstaller compares are one string");
+    + " /D and before the install section sets $appExe, so the etiuda: command the install looks for and the one the uninstaller compares are one string");
   ok(!trimsInit(NSH.replace("  !insertmacro etiudaTrimSlashes $INSTDIR\n", ""), T),
     "16j control: the trim taken out, \"/D=C:\\Apps\\Etiuda\\\" kept whole into $appExe, reads red");
   ok(!trimsInit(NSH.replace("  !insertmacro etiudaTrimSlashes $INSTDIR\n  ${IfNot} ${Silent}\n", "  ${IfNot} ${Silent}\n  !insertmacro etiudaTrimSlashes $INSTDIR\n"), T),

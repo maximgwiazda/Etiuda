@@ -10,7 +10,7 @@ const core = require("./core.cjs");
 const JSON_MAX = 256 * 1024;
 const STATUS = {
   "no-hello": 401, "hello-replay": 401, "nonce-stale": 401, "not-enrolled": 403, "bad-signature": 403, "removed": 403,
-  "outside-place": 403, "token-spent": 403, "invite-ended": 403, "lead-other": 403, "token-tries": 403, "team-size": 403, "recipient-full": 403, "team-count": 403, "epoch": 409, "replay-counter": 409,
+  "outside-place": 403, "token-spent": 403, "team-size": 403, "recipient-full": 403, "team-count": 403, "epoch": 409, "replay-counter": 409,
   "replay-rev": 409, "taken-off": 403, "capped": 403, "bad-grant": 403, "swept-other-lead": 403, "revoked": 403, "team-lapsed": 403, "withdrawn": 403, "seat-lapsed": 403, "door-full": 429, "trial-over-paid": 403, "missing": 404, "superseded": 410, "expired": 410, "blob-size": 413, "rate": 429,
 };
 const CLOSE = { "no-hello": 4401, "removed": 4403, "handed-over": 4403 };
@@ -31,12 +31,12 @@ const HELD_PATH = "/etiuda/held";
 const HELD_MARK = "etiuda-held";
 /* One leading slash, one segment, then /v1/ and a trailing slash. A ".." cannot occur in that shape. */
 const PREFIX_RE = /^\/[a-z][a-z0-9-]{0,40}\/v1\/$/;
-const ROUTE_TAIL = "(?:teams|t/([0-9a-f]{32})/(devices|enrol|leave|invites|door|hello|session|grant|lead|notice|socket|wrap|states|since/(\\d{1,16})|b/([0-9a-f]{32})))$";
+const ROUTE_TAIL = "(?:teams|t/([0-9a-f]{32})/(devices|enrol|leave|invites|door|hello|session|grant|lead|notice|socket|since/(\\d{1,16})|b/([0-9a-f]{32})))$";
 const HEADERS = { "content-type": "application/json", "cache-control": "no-store" };
 /* The methods each route answers, in one table the Worker and the object both ask, so that a path or a method no route answers
    is missing before any object is woken to say so. `since` and `b` are the two routes whose names carry an argument. */
 const METHODS = { teams: ["POST"], devices: ["POST"], enrol: ["POST"], leave: ["POST"], invites: ["POST"], door: ["POST"], hello: ["POST"], session: ["POST"], grant: ["POST"], lead: ["POST"], notice: ["POST"], socket: ["GET"],
-  wrap: ["GET"], states: ["GET"], since: ["GET"], b: ["GET", "PUT"] };
+  since: ["GET"], b: ["GET", "PUT"] };
 /* The one path this Worker answers under. API_PREFIX names it where set; with none, the path is /relay/v1/. A value of any
    other shape is not a prefix, and the Worker answers unavailable rather than /relay/v1/. */
 function apiPrefixOf(env) {
@@ -170,10 +170,10 @@ const SWEEP_RETRY_MS = 60 * 60 * 1000;
 /* The one log line of a wake that renamed or dropped rows: the counts by family, and nothing that names a key, a desk or a team.
    Null where nothing changed. */
 function migrationLine(n) {
-  const renamed = n.dev + n.gone + n.bk + n.inv + n.dd + n.tf, dropped = n.devDropped + n.ses + n.door;
+  const renamed = n.dev + n.gone + n.bk + n.inv + n.dd, dropped = n.devDropped + n.ses + n.door;
   if (renamed + dropped + n.ended === 0) return null;
   return "relay one-spelling migration: renamed " + renamed + " (dev " + n.dev + ", gone " + n.gone + ", bk " + n.bk + ", inv " + n.inv
-    + ", dd " + n.dd + ", tf " + n.tf + "); dropped " + dropped + " (dev " + n.devDropped + ", ses " + n.ses + ", door " + n.door
+    + ", dd " + n.dd + "); dropped " + dropped + " (dev " + n.devDropped + ", ses " + n.ses + ", door " + n.door
     + "); conflicts " + n.conflicts + "; sessions ended " + n.ended;
 }
 /* The one line of a migration step that threw, written once while the object keeps trying. */
@@ -419,8 +419,6 @@ function teamObject(deps) {
       if (method === "GET") return getBlob(bearer(request), m[4]);
       return method === "PUT" ? putBlob(request, rt, bearer(request), m[4]) : missing();
     }
-    if (what === "wrap") return method === "GET" ? answer(c.wrapFor(bearer(request)), r => ({ ok: true, wrap: r.wrap })) : missing();
-    if (what === "states") return method === "GET" ? answer(c.statesFor(rt, bearer(request)), r => ({ ok: true, states: r.states, doors: r.doors })) : missing();
     if (method !== "POST") return missing();
     if (what === "hello") return answer(c.challenge(rt), r => ({ challenge: r.challenge, until: r.until }));
     /* A body is awaited for a team that exists, or for the create that makes one; for any other id nothing is read. */

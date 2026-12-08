@@ -72,12 +72,9 @@ function judge(srcRaw) {
     }
     out.wrappers[name] = r;
   }
-  /* registerEtiudaLink: the scheme is asked for only after the marker returned */
-  const reg = fnText(src, "registerEtiudaLink");
-  const iGuard = reg.search(/if \(harnessLaunch\(\)\) return;/), iCall = reg.indexOf("setAsDefaultProtocolClient(\"etiuda\")");
-  out.link = iGuard > -1 && iCall > iGuard ? "guarded" : "UNGUARDED";
-  /* no write reaches Electron except through a guarded place: the wrappers' imports are called only inside them, and an
-     Electron write API is called only inside registerEtiudaLink */
+  /* the desk takes no protocol of its own: no source of the shell asks for one */
+  out.link = /setAsDefaultProtocolClient\s*\(/.test(src) ? "REGISTERED" : "none";
+  /* no write reaches Electron except through a guarded place: the wrappers' imports are called only inside them */
   const stray = [];
   for (const api of ELECTRON_WRITES) {
     const re = new RegExp("\\b" + api + "\\s*\\(", "g");
@@ -85,9 +82,8 @@ function judge(srcRaw) {
       const line = src.slice(0, m.index).split("\n").length;
       const lineText = src.split("\n")[line - 1];
       if (/^\s*function /.test(lineText)) continue;
-      const inLink = reg && m.index >= src.indexOf(reg) && m.index < src.indexOf(reg) + reg.length && api === "setAsDefaultProtocolClient";
       const viaWrapper = WRAPPERS[api] && !/\.\s*$/.test(src.slice(Math.max(0, m.index - 2), m.index));
-      if (!inLink && !viaWrapper) stray.push(api + " at line " + line);
+      if (!viaWrapper) stray.push(api + " at line " + line);
     }
   }
   if (/\bnew\s+Notification\s*\(/.test(src)) stray.push("new Notification");
@@ -127,7 +123,7 @@ ok(m.plain === false && m.udd === true && m.offscreen === true && m.docs === tru
 ok(Object.values(now.wrappers).every(v => v === "guarded"),
   "hw2 the login item (Start with Windows), the jump list, a toast and the first-close toast write nothing under the marker and once without: "
   + JSON.stringify(now.wrappers));
-ok(now.link === "guarded", "hw3 the etiuda: handler is asked for only after the marker returns: " + now.link);
+ok(now.link === "none", "hw3 the desk registers no protocol handler: setAsDefaultProtocolClient is called nowhere in the shell: " + now.link);
 ok(now.stray.length === 0, "hw4 no Electron write and no notification reaches Windows except through those guards"
   + (now.stray.length ? ": " + now.stray.join("; ") : " (" + ELECTRON_WRITES.length + " write APIs and new Notification searched)"));
 
@@ -153,8 +149,9 @@ for (const [i, [name, tag]] of Object.entries(WRAPPERS).entries()) {
   ok(mainSrc.indexOf("plant:" + tag) > -1 && lifted.wrappers[name] !== "guarded",
     "hw6" + "abcd"[i] + " control: cutting plant:" + tag + " leaves " + name + " " + lifted.wrappers[name]);
 }
-const linkLifted = judge(cut("harness-link"));
-ok(mainSrc.indexOf("plant:harness-link") > -1 && linkLifted.link !== "guarded", "hw7 control: cutting plant:harness-link leaves the handler " + linkLifted.link);
+const linkPlanted = judge(mainSrc.replace("function syncJumpList() {", "function syncJumpList() {\n  app.setAsDefaultProtocolClient(\"etiuda\");"));
+ok(linkPlanted.link === "REGISTERED" && linkPlanted.stray.some(x => /setAsDefaultProtocolClient at line/.test(x)),
+  "hw7 control: a protocol handler planted in the jump list is named: " + linkPlanted.link + ", " + linkPlanted.stray.join("; "));
 const planted = judge(mainSrc.replace("function syncJumpList() {", "function syncJumpList() {\n  app.setLoginItemSettings({ openAtLogin: true });"));
 ok(planted.stray.length === 1 && /setLoginItemSettings at line/.test(planted.stray[0]),
   "hw8 control: a direct app.setLoginItemSettings planted in the jump list is named: " + planted.stray.join("; "));
@@ -168,7 +165,7 @@ ok(mainSrc.indexOf("plant:harness-test-build") > -1 && testBuildLifted.marker &&
   "hw11 control: cutting plant:harness-test-build lets the installer legs' build, started with no switch or variable, read as a customer's start");
 
 /* THE TEST SERVICE BUILD'S TOASTS (board 1019 (1)): the installer legs' build is a harness build for the login item, the jump
-   list and the link, but a person running it as the app is shown the first-close note and the desk's toasts, under the
+   list, but a person running it as the app is shown the first-close note and the desk's toasts, under the
    build's own app id, so the shipped app's id is never written. A start with a switch or variable shows none. */
 {
   const hlSrc = fnText(code(mainSrc), "harnessLaunch");
