@@ -3247,12 +3247,12 @@ details.mf-fold.mf-missing[open]>summary .mf-lab{color:#c44}
 /* The card editor's flags: one grid, filled column-first (grid-auto-flow:column with an explicit
    row count), so reading down a column keeps related toggles together. Collapses to a single
    column on a narrow dialog, which is the width the modal actually reaches on a small laptop. */
-/* COLUMN flow. Left column: what the text does, with the language pin as its last member.
-   Right column: how the card behaves among intents. */
-.mf-cols{display:grid;grid-auto-flow:column;grid-template-columns:1fr 1fr;gap:8px 18px;
-  margin:2px 0 12px}
+/* COLUMN flow over three rows. Left column: the reply's shape. Right column: how the card behaves
+   among intents. The language pin is the third row, across both, so no cell is empty. */
+.mf-cols{display:grid;grid-auto-flow:column;grid-template-columns:1fr 1fr;grid-template-rows:repeat(3,auto);
+  gap:8px 18px;margin:2px 0 12px}
 @media (max-width:560px){
-  .mf-cols{grid-auto-flow:row;grid-template-columns:1fr;grid-template-rows:none!important}
+  .mf-cols{grid-auto-flow:row;grid-template-columns:1fr;grid-template-rows:none}
 }
 .mf-cols label{display:flex;gap:7px;align-items:flex-start;font:13px var(--sans);color:var(--ink);
   cursor:default;line-height:1.35;min-width:0}
@@ -3793,11 +3793,13 @@ details.acc[open]>summary .acc-tw{transform:rotate(90deg)}
 /* The language pin, under the Advanced flags. Dimmed rather than hidden while off, for the
    same reason the narrowest-column slider is. */
 .mf-pin{display:flex;align-items:center;gap:10px;margin-top:8px}
-/* A cell like the others, so it drops the standalone spacing - AND IT SPANS THE EMPTY CELL
-   BELOW IT. A row is as tall as its tallest cell across BOTH columns, so a switcher taller
-   than a checkbox pushed the next row down; spanning takes room this column already had.
-   align-self:start, not centre - it belongs to the row it begins in. */
-.mf-cols .mf-pin{margin-top:0;grid-row:span 2;align-self:start}
+/* A cell like the others, so it drops the standalone spacing: the third row, across both columns,
+   its segment straight after the label at the label's own gap. Too narrow for one line, the
+   segment wraps under the label, left-aligned. */
+.mf-cols .mf-pin{margin-top:0;grid-row:3;grid-column:1/-1;flex-wrap:wrap;justify-content:flex-start}
+@media (max-width:560px){
+  .mf-cols .mf-pin{grid-row:auto}
+}
 /* Narrower than the app's other segs because it sits in a denser place, at the same
    proportion - the shared rule fixes button WIDTH, so padding cannot do this. */
 .mf-cols .mf-pin .mf-pin-seg button{width:34px}
@@ -37923,8 +37925,7 @@ What is typed here stays in this browser.`;
             );
             const pinned2 = CONTENT_LANGS.indexOf(m.lockLang) > -1 ? m.lockLang : "";
             const pin = '<div class="mf-pin' + (pinned2 ? "" : " off") + '" id="meLockRow"><label title="' + esc(t("The card keeps this language whatever the EN|PL toggle says, tokens included")) + '"><input type="checkbox" id="meLockLang"' + (pinned2 ? " checked" : "") + "> " + esc(t("Always one language")) + '</label><div class="seg mf-pin-seg" id="meLockSeg" data-n="' + CONTENT_LANGS.length + '">' + CONTENT_LANGS.map((l) => '<button type="button" data-v="' + esc(l) + '"' + ((pinned2 || CONTENT_LANGS[0]) === l ? ' class="on"' : "") + ">" + esc(l.toUpperCase()) + "</button>").join("") + "</div></div>";
-            const left = [rows[0], rows[1], pin], right = [rows[2], rows[3]];
-            return '<div class="mf-cols" style="grid-template-rows:repeat(4,auto)">' + left.concat(right).join("") + "</div>";
+            return '<div class="mf-cols">' + rows.concat(pin).join("") + "</div>";
           })()
         })
       ),

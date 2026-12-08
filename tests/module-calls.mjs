@@ -3973,10 +3973,13 @@ const CARD_B = {
     check("card-editor.js", "1007pl1 the editor draws no switch, no forms of address and no name boxes on a card that carries them",
       () => { const h = run().drawn;
         return eq([h.length > 0, /id="me(Own|OwnRow|OwnBody|First|Voc)"|mf-own|mf-addr|mf-switch|meAddr_/.test(h)].join(","), "true,false"); });
-    check("card-editor.js", "1007pl2 the flags are drawn alternatives, steps and the pin, then the two intent boxes",
+    check("card-editor.js", "1007pl2 the flags are drawn alternatives and steps, then the two intent boxes, then the pin, and the sheet lays them in three rows with the pin across both columns",
       () => { const h = run().drawn, at = id => h.indexOf('id="' + id + '"');
-        const ids = ["meAlt", "meSeq", "meLockRow", "meAllIntents", "meIntentTop"].map(at);
-        return eq(ids.every((v, i) => v > -1 && (!i || v > ids[i - 1])), true); });
+        const ids = ["meAlt", "meSeq", "meAllIntents", "meIntentTop", "meLockRow"].map(at);
+        const css = fs.readFileSync(join(MODDIR, "..", "template.html"), "utf8");
+        const grid = (css.match(/\.mf-cols\{display:grid[^}]*\}/) || [""])[0], pin = (css.match(/\.mf-cols \.mf-pin\{[^}]*\}/) || [""])[0];
+        return eq([ids.every((v, i) => v > -1 && (!i || v > ids[i - 1])), /class="mf-cols"[^>]*style=/.test(h),
+          /grid-template-rows:repeat\(3,auto\)/.test(grid), /grid-row:3/.test(pin) && /grid-column:1\/-1/.test(pin)].join(","), "true,false,true,true"); });
     check("card-editor.js", "1007pl3 an own card with the switch set saves without error and keeps its name fields as it held them",
       () => { const r = run(), e = (PK.pack.custom || []).find(x => x && x.id === "u:name-a") || {};
         return eq([r.err || "saved", JSON.stringify(Object.keys(NAMED).map(k => e[k]))].join(" | "), "saved | " + JSON.stringify(Object.keys(NAMED).map(k => NAMED[k]))); });

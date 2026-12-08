@@ -437,9 +437,8 @@ function openCardEditor(id, presetCat, fromManage){
           +CONTENT_LANGS.map(l=>'<button type="button" data-v="'+esc(l)+'"'
             +((pinned||CONTENT_LANGS[0])===l?' class="on"':'')+'>'+esc(l.toUpperCase())+'</button>').join("")
           +'</div></div>';
-        /* Alternatives, steps and the pin (two rows tall) down the left; the two intent boxes down the right. */
-        const left=[rows[0],rows[1],pin], right=[rows[2],rows[3]];
-        return '<div class="mf-cols" style="grid-template-rows:repeat(4,auto)">'+left.concat(right).join("")+'</div>';
+        /* Alternatives over steps on the left, the two intent boxes on the right, the pin across beneath both. */
+        return '<div class="mf-cols">'+rows.concat(pin).join("")+'</div>';
       })()})
     ,actions:
       // Pushed to the far left by .mf-del, away from Save - a destructive action should not sit
