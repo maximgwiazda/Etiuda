@@ -50,7 +50,7 @@ const MANAGE = fs.readFileSync(path.join(ROOT, "src", "modules", "manage.js"), "
 const MENUS = fs.readFileSync(path.join(ROOT, "src", "modules", "header-menus.js"), "utf8");
 const TEMPLATE = fs.readFileSync(path.join(ROOT, "src", "template.html"), "utf8");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const SHELL_PLANTS = 36, PAGE_PLANTS = 29;
+const SHELL_PLANTS = 37, PAGE_PLANTS = 32;
 const EXPECTED = 29 + (PLANTS_OFF ? 0 : SHELL_PLANTS + PAGE_PLANTS);
 
 let asserted = 0, failed = 0;
@@ -896,12 +896,15 @@ if (!PLANTS_OFF && !sliced) {
   await plantShell("djp38", ["if (res.status === 403 && j && j.reason === \"signin\") return \"signin\"; /* plant:join-signin */", ""], "join", "join-signin cut: a 403 signin answer would read as refused");
   await plantShell("djp28", ["if (res.status === 409 && j && j.reason === \"full\") return \"full\"; /* plant:join-full */", ""], "join", "join-full cut: a 409 full answer would read as refused");
   await plantShell("djp29", ["if (!inv || said === \"unreached\" || said === \"stale\" || said === \"full\" || said === \"signin\") return held; /* plant:join-stale-kept */", "if (!inv || said === \"unreached\" || said === \"stale\" || said === \"signin\") return held;"], "settle", "join-full-kept cut: a full answer would drop the invitation");
-  await plantShell("djp39", [", e.offered === true && e.confirm !== true ? { offered: true } : {})); /* plant:invited-offered */", "));"], "shellOffered", "invited-offered cut: the Accept would read as an invitation");
+  await plantShell("djp39", [", e.offered === true && e.confirm !== true ? Object.assign({ offered: true }, e.passed === true ? { passed: true } : {}) : {})); /* plant:invited-offered */", "));"], "shellOffered", "invited-offered cut: the Accept would read as an invitation");
   await plantShell("djp40", ["list[i] && list[i].offered ? ", "false ? "], "shellOffered", "offered-view cut: the page would not be told the row is an Accept");
   await plantShell("djp41", ["now >= list[i].until ? { ended: true } : {}", "{}"], "shellOffered", "offered-view without its end: an ended Accept would still be drawn with a Join");
   await plantShell("djp42", ["if (!inv || !inv.offered || said !== \"waiting\") return signinJoinSettle(held, n, said, now); /* plant:offer-settle */", "return signinJoinSettle(held, n, said, now);"], "offerSettle", "offer-settle cut: a request again would wait on a confirm and owe a knock");
   await plantShell("djp43", ["return lead && asked.indexOf(lead) < 0 ? Object.assign(out, { asked: asked.concat([lead]).slice(0, SIGNIN_ASKED_MAX) }) : out; /* plant:offer-asked */", "return out;"], "offerSettle", "offer-asked cut: the request again would name no lead");
-  await plantShell("djp44", ["return said === \"waiting\" ? { refused: \"offer-waiting\" } : said === \"refused\" ? { refused: \"offer-ended\" } : null; /* plant:offer-said */", "return null;"], "offerSettle", "offer-said cut: the page would say the invitation's words");
+  await plantShell("djp44", ["return said === \"waiting\" ? { refused: \"offer-waiting\" } : said === \"refused\" ? { refused: \"offer-refused\" } : null; /* plant:offer-said */", "return null;"], "offerSettle", "offer-said cut: the page would say the invitation's words");
+  await plantShell("djp56", ["Object.assign({ offered: true }, e.passed === true ? { passed: true } : {})", "{ offered: true }"], "shellOffered", "invited-offered without its passed mark: a row passed to the owner would read as the lead's");
+  await plantShell("djp57", ["list[i].passed ? { passed: true } : {}, ", ""], "shellOffered", "offered-view without its passed mark: the page would not be told the row passed to the owner");
+  await plantShell("djp58", ["  if (said === \"unreached\") return { refused: \"unreached\" }; /* plant:offer-unreached */\n", ""], "offerSettle", "offer-unreached cut: an offered Join that reached nobody would be told to ask for a new invitation");
   for (const [id, k, from, to, line] of [["djp45", "join", "  if (inv.offered && Date.now() >= inv.until) return { refused: \"offer-ended\" }; /* plant:offer-ended-press */\n", "", "offer-ended-press cut: an ended Accept would be pressed"],
     ["djp46", "view", "signinOfferedView(signinInvitedView(held.invited), held.invited, now)", "signinInvitedView(held.invited)", "view-offered cut: the page's view would carry no offered mark"]]) {
     let red = false;
@@ -909,25 +912,36 @@ if (!PLANTS_OFF && !sliced) {
     try { red = WIRE[k].split(from).length === 2 && !(await run(k === "join" ? "offerSettle" : "shellOffered")); } finally { WIRE_SWAP = null; }
     check(red, id + " " + line);
   }
-  await plantPage("djp47", [", offered:x.offered===true, ended:x.offered===true && x.ended===true})); /* plant:read-offered */", "}));"], "pageOffered", "read-offered cut: an Accept would be drawn as an invitation");
+  await plantPage("djp47", [", offered:x.offered===true, passed:x.offered===true && x.passed===true, ended:x.offered===true && x.ended===true})); /* plant:read-offered */", "}));"], "pageOffered", "read-offered cut: an Accept would be drawn as an invitation");
   await plantPage("djp48", ["if(x.offered) return signinOfferedLine(x); /* plant:offered-line */", ""], "pageOffered", "offered-line cut: an Accept would say it invites");
   await plantPage("djp49", ["if(x.ended) return \"\"; /* plant:offered-no-join */", ""], "pageOffered", "offered-no-join cut: an ended Accept would be drawn with a Join");
   await plantPage("djp50", ["if(x.ended) return named(", "if(0) return named("], "pageOffered", "offered-ended-line cut: an ended Accept would not say it ended");
   await plantPage("djp51", ["if(k===\"offer-ended\") return", "if(0) return"], "pageOfferSaid", "offer-ended-said cut: a refused Accept would read as a refused invitation");
   await plantPage("djp52", ["if(k===\"offer-waiting\") return", "if(0) return"], "pageOfferSaid", "offer-waiting-said cut: a request again would read as a refused invitation");
-  await plantPage("djp55", ["return (rows||[]).length && rows.every(x=>x.offered) ? t(\"Request accepted\") : t(\"Invitation\"); /* plant:offered-heading */", "return t(\"Invitation\");"], "pageOffered", "offered-heading cut: an Accept would be headed Invitation");
-  await plantPage("djp53", ["offered:x.offered===true, fromSel:", "fromSel:"], "confirmOffered", "confirm-offered-pass cut: the confirm would name an invitation");
-  {
+  await plantPage("djp55", ["if(r.length && r.every(x=>x.offered && !x.passed && !x.ended)) return t(\"Request accepted\"); /* plant:offered-heading */", ""], "pageOffered", "offered-heading cut: an Accept would be headed Invitation");
+  await plantPage("djp53", ["offered:x.offered===true, passed:x.passed===true, fromSel:", "fromSel:"], "confirmOffered", "confirm-offered-pass cut: the confirm would name an invitation");
+  await plantPage("djp59", [", passed:x.offered===true && x.passed===true", ""], "pageOfferedKinds", "read-offered without passed: a row passed to the owner would read as the lead's acceptance");
+  await plantPage("djp60", ["if(x.passed) return x.lead ?", "if(0) return x.lead ?"], "pageOfferedKinds", "offered-passed-line cut: a row passed to the owner would say the lead accepted");
+  await plantPage("djp61", ["const line=x.team ? named(", "const line=1 ? named("], "pageOfferedKinds", "offered-teamless cut: a row on no team would name an empty team");
+  await plantPage("djp62", ["x.team ? named(t(\"The time to join {TEAM} ended on {DATE}.\"),\"{TEAM}\",x.team) : t(\"The time to join ended on {DATE}.\")",
+    "named(t(\"The time to join {TEAM} ended on {DATE}.\"),\"{TEAM}\",x.team||t(\"Team\"))"], "pageOfferedKinds", "offered-ended-line with its stand-in: an ended row on no team would name Team");
+  await plantPage("djp63", ["return r.length && r.every(x=>x.offered) ? t(\"Request to join\") : t(\"Invitation\"); /* plant:offered-heading-request */", "return t(\"Invitation\");"], "pageOfferedKinds", "offered-heading-request cut: rows no longer standing would be headed Invitation");
+  await plantPage("djp64", ["if(k===\"offer-refused\") return", "if(0) return"], "pageOfferSaid", "offer-refused-said cut: a refused Accept would read as a refused invitation");
+  await plantPage("djp65", ["if(k===\"unreached\") return", "if(0) return"], "pageOfferUnreached", "offer-unreached-said cut: an offered Join that reached nobody would be told to ask for a new invitation");
+  await plantPage("djp66", ["passed:x.passed===true, fromSel:", "fromSel:"], "pageOfferedKinds", "confirm-passed-pass cut: the confirm of a passed row would say the lead accepted");
+  for (const [id, swap, k, line] of [["djp54", ["who:o.offered ? offeredWho(lead, team, o.passed===true) : ", "who:"], "confirmOffered", "confirm-offered cut in team-join.js: the confirm would say the lead invites"],
+    ["djp67", ["if(passed) return lead ?", "if(0) return lead ?"], "pageOfferedKinds", "confirm-passed cut in team-join.js: the confirm of a passed row would say the lead accepted"],
+    ["djp68", [" && !o.passed /* plant:confirm-passed-sub */", ""], "pageOfferedKinds", "confirm-passed-sub cut in team-join.js: the confirm of a passed row would give a time to join"],
+    ["djp69", ["passed:x.offered===true && x.passed===true, origin:", "origin:"], "pageOfferedKinds", "confirm-passed kept cut in team-join.js: the confirm would not know the row passed to the owner"]]) {
     let red = false, why = "";
-    const swap = ["who:o.offered ? offeredWho(lead, team) : ", "who:"];
     try {
       if (TEAMJOIN.split(swap[0]).length !== 2) throw new Error("plant anchor not in team-join.js once");
       const tjUrl = "data:text/javascript;base64," + Buffer.from(TEAMJOIN.replace(swap[0], swap[1]).replace(/from "\.\//g, 'from "' + DIR)).toString("base64");
       const tj = await import(tjUrl);
       const pg = await import("data:text/javascript;base64," + Buffer.from(SIGNIN.replace('from "./team-join.js"', 'from "' + tjUrl + '"').replace(/from "\.\//g, 'from "' + DIR)).toString("base64"));
-      red = !(await run("confirmOffered", pg, tj));
+      red = !(await run(k, pg, tj));
     } catch (e) { why = e.message; }
-    check(red, "djp54 confirm-offered cut in team-join.js: the confirm would say the lead invites" + (why ? " (" + why + ")" : ""));
+    check(red, id + " " + line + (why ? " (" + why + ")" : ""));
   }
   {
     let red = false;
