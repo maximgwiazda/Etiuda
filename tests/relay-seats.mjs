@@ -15,7 +15,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "relay-seats-plants-"));
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 348; /* the team-end notice and a move's knocks: + 4 legs (s37c to s37f) + 7 plants; the move door and the team-end notice's fields: + 2 legs (s37a, s37b) + 7 plants; the service's freed notice: + 5 legs (s36a to s36e) + 10 plants; a release toward the lead's trial: + 1 (s32u) + 1 plant; an unsent request's brief hold: + 1 (its plant); the team's unsent requests capped: + 2 (s31d and its plant); the door's own licence past the hourly rate: + 2 (s31c and its plant)+ the heirFreedAny plant; + s35e and its plant (a lead not freed moves to its own new key); + s35d and its plant (a release stands in for no heir's proof); + 3 legs (the lead seat's mark at a handover, a desk seat's certificate is no lead's, the heir is another person) + 9 plants; a trial's grant over a running paid end: + 1 (s32t) + 6 plants */
+const EXPECTED = 350; /* a move's knock from the desk's channel: + 1 leg (d15b) + 1 plant; the team-end notice and a move's knocks: + 4 legs (s37c to s37f) + 7 plants; the move door and the team-end notice's fields: + 2 legs (s37a, s37b) + 7 plants; the service's freed notice: + 5 legs (s36a to s36e) + 10 plants; a release toward the lead's trial: + 1 (s32u) + 1 plant; an unsent request's brief hold: + 1 (its plant); the team's unsent requests capped: + 2 (s31d and its plant); the door's own licence past the hourly rate: + 2 (s31c and its plant)+ the heirFreedAny plant; + s35e and its plant (a lead not freed moves to its own new key); + s35d and its plant (a release stands in for no heir's proof); + 3 legs (the lead seat's mark at a handover, a desk seat's certificate is no lead's, the heir is another person) + 9 plants; a trial's grant over a running paid end: + 1 (s32t) + 6 plants */
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 /* ETIUDA_PLANT_ONLY, a comma list of plant tags or planted names: only those plants run, every other is skipped, so one plant is proved
    alone without the whole sweep. */
@@ -3696,6 +3696,24 @@ async function main() {
     }
     return { ok: Object.values(rows).every(r => r.ok), detail: brief(rows) };
   }
+  /* A desk a move began a join for knocks at a door that names no licence with the move door its invitation carries, and the relay
+     opens its request; the same desk with no move door is a stranger there. */
+  async function doorMoveScene(mod) {
+    const rows = {};
+    for (const kind of ["move", "none"]) {
+      const w = await team({}), d = named(w, "k"), seat = { cert: certFor(d.pub, w.licence, w.R.clock.now, 7 * DAY) };
+      seat.renew = () => seat.cert;
+      const move = moveOf(seat.cert, { rt: w.rt });
+      const c = deskChannel(w, "k", seat, mod, { invite: () => Object.assign({ door: seat.cert, box: w.leadBox.pub }, kind === "move" ? { move } : {}) });
+      await cycleOf(c);
+      const k = knocks(c).map(l => l.split(" ")[2]);
+      const row = { knocks: k, doors: c.doors.length };
+      row.ok = kind === "move" ? k.join() === "200" && row.doors === 1 : k[0] === "403:not-enrolled" && row.doors === 0;
+      await c.ch.stop();
+      rows[kind] = row;
+    }
+    return { ok: Object.values(rows).every(r => r.ok), detail: brief(rows) };
+  }
   /* A waiting desk whose session the relay stops taking at the answer's fetch (401, or 403 seat-lapsed) lets the session go and is not said to
      wait; the next cycle says hello again and waits as before; an answer not yet written (404) is the wait, said. */
   async function answerGoneScene(mod) {
@@ -3784,6 +3802,7 @@ async function main() {
   await leg("d13a", () => reopenScene(), "finding 6: a session the relay stops taking for its seat is opened again in the same cycle: an ordinary team gated mid-session with the new certificate in hand reads on, with none new the desk is told refused at once, and an Entra desk's run-out session past the margin reads on with its renewed certificate");
   await leg("d14a", () => noneSeatScene(), "finding 5: a desk holding no certificate, refused for it, asks the renewal once and goes again on the same challenge and opens, on an ordinary team, at an invitation's hello and on an Entra team; where the renewal brings none it is told refused after one renewal");
   await leg("d15a", () => doorSeatScene(), "finding 4 and the door's refusal: a certificate ending while the session opens is renewed and the one knock carries the renewed one; a knock refused while its service key is revoked renews once and knocks again, and the request opens; a stranger to the door is turned away once a renewed certificate is refused too, and one whose renewal brings the same certificate is neither turned away nor knocks again with it the next cycle");
+  await leg("d15b", () => doorMoveScene(), "a move's join knocks with the move door its invitation carries and opens a request at a door that names no licence; with none it is a stranger there");
   await leg("d16a", () => answerGoneScene(), "a waiting desk whose session the relay stops taking at the answer's fetch (401, 403 seat-lapsed) lets it go and is not said to wait, and waits again the next cycle; an answer not yet written is the wait, said");
   await leg("d32a", () => withdrawLostTwiceScene(), "Argon 49 finding 4: a withdrawal the relay committed whose reply was lost settles at the desk's next try, on an expired certificate and on a renewed one, the join no longer withdrawing and nothing sent again");
   await leg("d33a", () => unsentWithdrawScene(), "Argon 50 finding 4: a withdrawal owed where no request went up (a token bound or a door knocked, no join.json uploaded) settles in the next cycle with the certificate run out, the join no longer withdrawing");
@@ -4374,6 +4393,7 @@ async function main() {
     ["door-second", "d20a", doorTransientScene, "a knock refused once turns the join away, the renewal slow, failed or its hello refused"],
     ["door-refused-kept", "d15a", doorSeatScene, "a certificate the door refused is knocked with again at every cycle"],
     ["door-turned", "d15a", doorSeatScene, "a stranger whose renewed certificate is refused too is never turned away"],
+    ["door-move-sent", "d15b", doorMoveScene, "the knock leaves the move door behind, so a moved desk is a stranger at the new team's door"],
     ["door-seat-awaited", "d18a", doorGlueScene, "a door join with no certificate is never waited for, so it knocks a poll late or never"],
     ["invite-reread", "d21a", rereadScene, "a resumed door request is read from the invitation before the hello, so it is never kept or sent"],
     ["fresh-reread", "d21a", rereadScene, "an invitation arriving during the key hello is judged by the invitation before it, so a removed desk is told removed"],

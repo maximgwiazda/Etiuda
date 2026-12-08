@@ -2714,8 +2714,13 @@ function createChannel(opts) {
      join as it ends an invitation's. */
   async function doorSession(ch, who, inv, why) {
     if (!who || !who.privateKey || !HEX64.test(String(who.public)) || !HEX64.test(String(who.box)) || !table(inv.door)) return why;
-    const knock = (c, door) => call("POST", "session", { json: { challenge: c, door, key: who.keyId, pub: who.public, box: who.box,
-      sig: crypto.sign(null, doorHelloBytes(o.rt, c, who.keyId, who.box), who.privateKey).toString("hex") } });
+    /* A join a move began knocks with the move door beside the certificate (relay/core.cjs moveWhy). */
+    const knock = (c, door, move) => {
+      const body = { challenge: c, door, key: who.keyId, pub: who.public, box: who.box,
+        sig: crypto.sign(null, doorHelloBytes(o.rt, c, who.keyId, who.box), who.privateKey).toString("hex") };
+      if (table(move)) body.move = move; /* plant:door-move-sent */
+      return call("POST", "session", { json: body });
+    };
     const taken = x => x.status === 200 && !!x.json && HEX64.test(String(x.json.session)) && HEX32.test(String(x.json.door));
     /* The relay answers a door shut to this licence, a certificate it does not take and a request the lead dropped alike, and the desk
        cannot tell which. So the join is turned away only once a second certificate of this desk's is refused here, the first renewed:
@@ -2745,7 +2750,7 @@ function createChannel(opts) {
     fresh = !sameSeat(door, doorRefused); /* plant:door-refused-kept */
     if (pressNow) fresh = true; /* plant:door-press */
     if (fresh) {
-      r = await knock(ch.json.challenge, door);
+      r = await knock(ch.json.challenge, door, inv.move);
       if (!taken(r)) { const t = judged(r); if (t) return t; }
     }
     if (!r || !taken(r)) {
@@ -2755,7 +2760,7 @@ function createChannel(opts) {
       const next = await hello();
       if (next.status !== 200 || !next.json || !HEX32.test(String(next.json.challenge))) return refusalOf(next);
       door = again.door;
-      r = await knock(next.json.challenge, door);
+      r = await knock(next.json.challenge, door, again.move);
       if (!taken(r)) return judged(r) || refusalOf(r);
     }
     doorRefused = null;

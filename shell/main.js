@@ -242,6 +242,9 @@ function catalogFolder() {
   if (deskKeys === undefined) deskKeys = readDesk();
   /* On the relay the team folder is the mirror the channel layer keeps, beside the desk's own file (shell/relay/channel.cjs). */
   const relay = relayHere();
+  /* While a move waits on the new team's first catalog, the desk shows the team it was moved from (moveShownRt). */
+  const shown = relay && typeof moveShownRt === "function" ? moveShownRt() : "";
+  if (shown) return relayMirrorOf(shown); /* plant:move-folder */
   if (relay) return relayMirrorOf(relay.rt);
   return rawCatalogFolder();
 }
@@ -1772,6 +1775,7 @@ function deskEnvelopeBody(keysText) {
     + (Object.keys(teamWas).length ? ',"teamWas":' + JSON.stringify(teamWas) : "")
     + (Object.keys(teamForks).length ? ',"teamForks":' + JSON.stringify(teamForks) : "")
     + (teamJoin ? ',"teamJoin":' + JSON.stringify(teamJoin) : "")
+    + (teamMove ? ',"teamMove":' + JSON.stringify(teamMove) : "")
     + (inUseKept ? ',"inUse":' + JSON.stringify(inUseKept) : "")
     + (ejectOwed ? ',"ejectOwed":' + JSON.stringify(ejectOwed) : "")
     + (catalogAskIds.length ? ',"catalogAsks":' + JSON.stringify(catalogAskIds) : "")
@@ -5267,6 +5271,7 @@ function teamOpen(data) {
    is kept: a later opening is never answered, and the lead it names is the one a first admission must carry. While the
    request waits or stands refused, no first admission is taken for its team. */
 let teamJoin = null;                            // {team, file, nonce, commit, asked, held, name, opened?, refused?, invite?}
+let teamMove = null;                            // a move door taken or held: {move, from, at, held?: "policy", handed?: true}
 let joinSent = "";
 let joinDone = null;                            // {team, file}: a request admitted, for the next joinView to say once
 let joinTold = false;                           // the lead's answer already queued joined, so a later admission does not say it again
@@ -7009,6 +7014,8 @@ function relayHere() {
     return { team: j.team, rt: inv.rt, url: inv.url, joining: true };
   const teams = Object.keys(teamChannel).filter(t => relayFollowed(t) && teamRelayGone[t] !== true).sort();
   if (!teams.length) return null;
+  /* While a move waits on the new team's catalog, the channel works for the new team and not the one left. */
+  if (typeof teamMove !== "undefined" && teamMove && !teamMove.held && teams.indexOf(teamMove.move.team) >= 0) teams.unshift(teamMove.move.team); /* plant:move-relay-here */
   return { team: teams[0], rt: teamChannel[teams[0]].rt, url: teamChannel[teams[0]].url, joining: false };
 }
 /* A team this desk would follow, which the relay has refused. relayHere stays null until a fresh hello on it succeeds. */
@@ -7218,6 +7225,7 @@ function relayRun() {
     },
     /* A fresh hello succeeded. If this desk had stopped after a removal, it follows again: the relay has the key. */
     onHere: () => {
+      if (typeof moveSettle === "function" && moveSettle(team)) return; /* plant:move-settle-here */
       if (teamRelayGone[team] !== true) return;
       delete teamRelayGone[team]; /* plant:h35-return */
       clearTimeout(relayProbeTimer);
@@ -7809,6 +7817,7 @@ function readDesk() {
     });
     if (doc && Array.isArray(doc.teamBarred)) doc.teamBarred.forEach(t => { if (SEALED_TEAM_RE.test(String(t))) teamBarred.add(String(t)); });
     teamJoin = joinKept(doc && doc.teamJoin);
+    teamMove = moveKept(doc && doc.teamMove); /* plant:move-envelope */
     if (doc && doc.ejectOwed && typeof doc.ejectOwed === "object" && !Array.isArray(doc.ejectOwed)) {
       const o = doc.ejectOwed;
       const next = {};
@@ -10573,6 +10582,26 @@ function signinDoorsSigned(doors, sig, cert) {
   const fields = [cert.sig.value, doors.length].concat(...doors.map(d => [d.team, d.rt, d.url, d.keyId, d.lead, d.box]));
   return signinVerified(cert.via.key.pub, Buffer.from("etiuda-seat-doors\n" + fields.map(String).join("\n"), "utf8"), sig); /* plant:doors-sig */
 }
+/* THE MOVE DOOR (relay/core.cjs moveWhy, judged here as there): beside a certificate, the door of the team this desk's members were
+   moved to, the relay team it leaves (`from`), the order (`move`) and whether this desk hands that team's edition up (`handUp`), bound
+   to the certificate (`cert`, its signature value) and signed by the key that signed it, over "etiuda-move-door" and the canonical JSON
+   without the signature's value. Its relay is held to signinDoorAddressOk where it is kept. */
+const SIGNIN_MOVE_FIELDS = ["kind", "format", "move", "cert", "from", "team", "rt", "url", "keyId", "lead", "box", "handUp", "issued", "sig"];
+function signinMoveOk(m, cert) {
+  const plainObj = v => !!v && typeof v === "object" && !Array.isArray(v);
+  const exactly = (o, names) => Object.keys(o).length === names.length && names.every(k => Object.prototype.hasOwnProperty.call(o, k));
+  if (!plainObj(m) || !exactly(m, SIGNIN_MOVE_FIELDS) || m.kind !== "etiuda-move-door" || m.format !== 1 || !/^[0-9a-f]{32}$/.test(String(m.move))
+    || !/^[0-9a-f]{128}$/.test(String(m.cert)) || !/^[0-9a-f]{32}$/.test(String(m.from)) || !SEALED_TEAM_RE.test(String(m.team))
+    || !/^[0-9a-f]{32}$/.test(String(m.rt)) || typeof m.url !== "string" || m.url.length > 256 || !/^[0-9a-f]{64}$/.test(String(m.lead))
+    || !/^[0-9a-f]{64}$/.test(String(m.box)) || typeof m.handUp !== "boolean" || !Number.isSafeInteger(m.issued)
+    || !plainObj(m.sig) || !exactly(m.sig, ["alg", "keyId", "value"]) || m.sig.alg !== "ed25519" || !SIGNIN_KEY_ID.test(String(m.sig.keyId))
+    || !/^[0-9a-f]{128}$/.test(String(m.sig.value))) return false;
+  if (m.keyId !== "studio-" + crypto.createHash("sha256").update(Buffer.from(m.lead, "hex")).digest("hex").slice(0, 16)) return false; /* plant:desk-move-key-id */
+  if (m.from === m.rt) return false; /* plant:desk-move-from */
+  if (!cert || !cert.sig || !cert.via || !cert.via.key || m.cert !== cert.sig.value || m.sig.keyId !== cert.via.key.id) return false; /* plant:desk-move-cert */
+  const bytes = Buffer.from("etiuda-move-door\n" + canonJson(Object.assign({}, m, { sig: { alg: m.sig.alg, keyId: m.sig.keyId } })), "utf8");
+  return signinVerified(cert.via.key.pub, bytes, m.sig.value); /* plant:desk-move-sig */
+}
 /* THE REVOKED KEYS' LIST, as Studio's licence and the relay take it (relay/core.cjs revocationsHold and laterList): kind
    "etiuda-revocations", format 1, a serial, at most SIGNIN_REVOKED_MAX sorted 64-hex keys, Ed25519 by NOTE_ROOT (or a lab's
    signinLabRoot) over the kind's line, the serial and the keys joined by commas. The service hands it on signin/desk as REVOKED
@@ -10803,7 +10832,8 @@ function signinAnswerBody(res, deskKey, packed) {
       const computers = signinComputersOf(j.computers); /* plant:computers-answer */
       const confirmed = signinConfirmedOf(j.confirmed, j.certificate);
       if (confirmed) words.confirmed = confirmed; /* plant:confirmed-read */
-      return Object.assign({ ok: true, code: String(j.code), cert: j.certificate, doors: signed ? doors : [], doorsSig: signed ? String(j.doorsSig) : "", askLead, storeOffer }, signinManagedOf(j), words, computers ? { computers } : {}); /* plant:door-read */
+      const move = signinMoveOk(j.move, j.certificate) && signinDoorAddressOk(j.move, packed) ? { move: j.move } : {}; /* plant:move-read */
+      return Object.assign({ ok: true, code: String(j.code), cert: j.certificate, doors: signed ? doors : [], doorsSig: signed ? String(j.doorsSig) : "", askLead, storeOffer }, signinManagedOf(j), words, computers ? { computers } : {}, move); /* plant:door-read */
     }
     return { ok: false, reason: "unreached" };
   }
@@ -11009,6 +11039,9 @@ function signinSettleSeat(held, ans, now, deskNow, clockIssued) {
       storeOffer: ans.storeOffer === true }); /* plant:wait-settle */
     delete out.ended; delete out.holding; delete out.trials; delete out.asked; delete out.invited; delete out.joinWait; delete out.buy;
     delete out.computers;
+    /* A move door goes with the certificate it came beside, and only a newer answer's certificate brings one. */
+    delete out.move;
+    if (ans.cert && ans.move) out.move = ans.move; /* plant:move-settle */
     /* The count goes with the certificate it came beside, and stays with one kept (signinSettle's keep). */
     const computers = ans.cert ? ans.computers : keep ? held.computers : null; /* plant:computers-settle */
     if (computers) out.computers = computers;
@@ -11125,6 +11158,7 @@ function signinFileRead(text, packed) {
   if (out.held && out.held.cert) {
     const doors = signinDoorsOk(h.doors, packed), sig = typeof h.doorsSig === "string" ? h.doorsSig : "";
     if (signinDoorsSigned(doors, sig, out.held.cert)) Object.assign(out.held, { doors: doors, doorsSig: sig }); /* plant:file-doors-signed */
+    if (signinMoveOk(h.move, out.held.cert) && signinDoorAddressOk(h.move, packed)) out.held.move = h.move; /* plant:file-move */
   }
   /* The desk key whose sign out the service has not taken yet: asked again at the renewal's next turn (signinOutAgain). */
   if (/^[0-9a-f]{64}$/.test(String(d.out))) out.out = String(d.out); /* plant:out-kept */
@@ -11166,7 +11200,7 @@ function signinFileHeld(store, text, deskKey) {
   let current = true;
   current = !h.cert || !clock || !(clock.issued > 0) || h.cert.issued >= clock.issued; /* plant:file-clock-issued */
   if (marked && mine && current) return store;
-  return Object.assign({}, store, { held: Object.assign({}, h, { cert: null, code: "", doors: [], doorsSig: "" }) });
+  return Object.assign({}, store, { held: Object.assign({}, h, { cert: null, code: "", doors: [], doorsSig: "", move: undefined }) });
 }
 function signinFileText(s) {
   const revoked = signinRevokedNext(s.revoked || null, s.held ? s.held.revoked : null);
@@ -11412,6 +11446,9 @@ function signinDoorInvite(team, rt) {
   if (held.ended > 0) return null; /* plant:ended-knock */
   const out = { door: cert, box: inv.box };
   if (/^[0-9a-f]{32}$/.test(String(inv.inv))) out.inv = inv.inv;
+  /* A join a move began knocks with the move door handed beside the certificate it knocks with. */
+  const m = held.move;
+  if (m && m.team === team && m.rt === rt && signinMoveOk(m, cert)) out.move = m; /* plant:move-knock */
   return out;
 }
 /* The relay named this desk's door request (the channel's onDoor), before the request's one upload: the id is kept with the join,
@@ -11434,8 +11471,11 @@ function signinDoorKept(team, mirror, id) {
   if (!doc) return false;
   try { writeJoin(doc, file); }
   catch (e) { console.error("etiuda: the request at the team's door could not be written - " + e.message); return false; }
+  /* A join a move began leaves the team it was moved from only once the new team's catalog has come (moveSettle). */
+  let leaves = signinDoorLeaves(team);
+  if (typeof teamMove !== "undefined" && teamMove && !teamMove.held && teamMove.move.team === team) leaves = []; /* plant:move-join-first */
   /* Leaving a team can throw (setting its relay aside, a rename); the others are still left and the request stands. */
-  for (const t of signinDoorLeaves(team)) {
+  for (const t of leaves) {
     try { forgetLead(t); } catch (e) { console.error("etiuda: a team this desk was taken off could not be left - " + e.message); }
   }
   return true;
@@ -11541,6 +11581,133 @@ function signinJoinKnockNow() {
   sendJoin(theWindow);
   return true;
 }
+/* THE MOVE OF THE MEMBERS, from the desk's side: a move door the renewal handed (signinMoveOk) for the relay team this desk is on is
+   taken with no press, a join at the door of the team it names, knocking with the move door. The team left stays pinned, and its
+   mirror is what the desk shows (moveShownRt), until the new team's lead has signed a catalog into its own mirror; then it is left
+   (moveSettle). Machine policy that names another lead holds the desk where it is, and the move says so (`held`). */
+function moveKept(v) {
+  const ok = !!v && typeof v === "object" && !Array.isArray(v) && !!v.move && typeof v.move === "object" && SEALED_TEAM_RE.test(String(v.from))
+    && SEALED_TEAM_RE.test(String(v.move.team)) && /^[0-9a-f]{32}$/.test(String(v.move.move)) && /^[0-9a-f]{32}$/.test(String(v.move.from))
+    && /^[0-9a-f]{32}$/.test(String(v.move.rt)) && typeof v.move.url === "string" && /^[0-9a-f]{64}$/.test(String(v.move.lead))
+    && /^[0-9a-f]{64}$/.test(String(v.move.box)) && typeof v.move.keyId === "string" && Number.isSafeInteger(v.at)
+    && (v.held === undefined || v.held === "policy") && (v.handed === undefined || v.handed === true);
+  return ok ? v : null;
+}
+/* The pinned team whose relay is the one a move door leaves, or "". */
+function moveFromTeam(m) {
+  return Object.keys(teamChannel).find(t => SEALED_TEAM_RE.test(t) && !!pinTrusted(t) && teamChannel[t].kind === "relay" && teamChannel[t].rt === m.from) || "";
+}
+/* What the held move door asks now: "" where there is none, it names no team this desk is on, or this order is already taken; "wait"
+   while another join is under way or machine policy has not answered; "policy" where machine policy names a lead other than the door's;
+   else "take". */
+function signinMoveDue(held, now) {
+  const m = held && held.move, me = branchIdentity(false);
+  if (!m || !held.cert || !me || !signinCertOk(held.cert, me.key) || !(held.cert.until > now) || !signinMoveOk(m, held.cert)) return ""; /* plant:move-due-cert */
+  if (signinRevokedHas(held.revoked, held.cert) || held.ended > 0) return ""; /* plant:move-due-revoked */
+  if (teamMove && !teamMove.held && teamMove.move.move === m.move) return ""; /* plant:move-once */
+  if (!moveFromTeam(m)) return ""; /* plant:move-on-team */
+  const shut = inviteDoor({ lead: { public: m.lead } });
+  if (shut === "waiting") return "wait";
+  if (shut) return teamMove && teamMove.held && teamMove.move.move === m.move ? "" : "policy"; /* plant:move-policy */
+  if (teamJoin) return "wait";
+  return "take";
+}
+/* The renewal's step for a move door: held by policy, said and kept; taken, the join begun with the team left kept; else nothing. */
+function signinMoveNow() {
+  if (deskKeys === undefined) deskKeys = readDesk();
+  const held = signinState().held, due = signinMoveDue(held, Date.now());
+  if (due !== "take" && due !== "policy") return false;
+  const m = held.move, from = moveFromTeam(m);
+  if (due === "policy") {
+    teamMove = { move: m, from: from, at: Date.now(), held: "policy" };
+    persistDeskEnvelope();
+    console.error("etiuda: team " + from + " was moved to another team leader, and machine policy names this desk's team leader, so it stays");
+    return true;
+  }
+  const me = branchIdentity(true);
+  if (!me) return false;
+  const nonce = crypto.randomBytes(32).toString("hex");
+  teamJoin = { team: m.team, file: "", nonce: nonce, commit: joinCommit(m.team, me.key, me.box, nonce), asked: Date.now(), held: newestEpoch(m.team),
+    name: "", invite: { lead: { keyId: m.keyId, public: m.lead, name: "" }, pinned: !teamPins[m.team], before: inviteBeforeFor(m.team, null),
+      relay: { rt: m.rt, url: m.url, door: true, box: m.box } } }; /* plant:move-join */
+  if (!teamPins[m.team]) teamPins[m.team] = { keyId: m.keyId, public: m.lead };
+  teamPinFrom[m.team] = "invite";
+  delete teamLeft[m.team]; teamBarred.delete(m.team);
+  let host = "";
+  try { host = new URL(m.url).host; } catch { host = ""; }
+  teamShown[m.team] = Object.assign({ folder: relayMirrorOf(m.rt) }, host ? { relay: host } : {});
+  delete teamRelayGone[m.team];
+  relayCatalogNamed.delete(m.team);
+  teamMove = { move: m, from: from, at: Date.now() };
+  if (m.handUp === true && moveHandUp(m, from, me)) teamMove.handed = true; /* plant:move-hand-up */
+  teamStamp = "";
+  joinTold = false;
+  persistDeskEnvelope();
+  relayRun();
+  catalogFolderChanged();
+  return true;
+}
+/* The relay team whose mirror the desk shows while a move waits on the new team's first catalog: the team left, still pinned; "" else. */
+function moveShownRt() {
+  const t = teamMove;
+  if (!t || t.held || !pinTrusted(t.from) || !teamChannel[t.from] || teamChannel[t.from].kind !== "relay") return "";
+  return moveArrived(t) ? "" : String(teamChannel[t.from].rt); /* plant:move-shown */
+}
+/* Whether the new team's own mirror holds a catalog its lead signed. */
+function moveArrived(t) {
+  const pin = pinTrusted(t.move.team);
+  if (!pin || pin.public !== t.move.lead) return false;
+  for (const file of ecFilesIn(relayMirrorOf(t.move.rt))) {
+    let peeked = null;
+    try { peeked = catalogPeek(fs.readFileSync(file, "utf8")); } catch { peeked = null; }
+    if (peeked && isV2(peeked.data) && catalogSigValid(peeked.data, pin.public, pin.keyId)) return true; /* plant:move-arrived */
+  }
+  return false;
+}
+/* A cycle of the new team's channel answered: once its lead's catalog is in its mirror, the team left is let go, and the desk shows the
+   new one. True where it was let go. */
+function moveSettle(team) {
+  const t = teamMove;
+  if (!t || t.held || t.move.team !== team || !pinTrusted(t.from) || !moveArrived(t)) return false;
+  try { forgetLead(t.from); } catch (e) { console.error("etiuda: the team this desk was moved from could not be left - " + e.message); return false; } /* plant:move-forget */
+  teamMove = null;
+  persistDeskEnvelope();
+  catalogFolderChanged();
+  sendJoin(theWindow);
+  return true;
+}
+/* THE HAND-UP: the team left's newest catalog its lead signed, as this desk holds it, in a box copy for the new team whose statement
+   names the order it answers (`handup`), sealed to the new lead's box and written as desks/<id>/catalog-handup.ec in the new
+   team's mirror, which the channel sends once the desk is admitted. True where it was written. */
+const HAND_UP_STEM = "catalog-handup";
+function moveHandUp(m, from, me) {
+  const pin = pinTrusted(from), ch = teamChannel[from];
+  if (!pin || !ch || ch.kind !== "relay") return false;
+  let best = null;
+  for (const file of ecFilesIn(relayMirrorOf(ch.rt))) {
+    let peeked = null;
+    try { peeked = catalogPeek(fs.readFileSync(file, "utf8")); } catch { peeked = null; }
+    if (!peeked || !isV2(peeked.data) || !catalogSigValid(peeked.data, pin.public, pin.keyId)) continue; /* plant:hand-up-signed */
+    if (!best || editionRev(peeked.data) > editionRev(best)) best = peeked.data;
+  }
+  if (!best) return false;
+  try {
+    const at = contentStamp(m.team);
+    if (!at) return false;
+    const said = { format: 1, kind: BRANCH_LEAD_INNER, team: String(m.team), content: at, chain: lineageOf(best), file: best,
+      handup: { move: String(m.move) }, sig: { alg: "Ed25519", keyId: me.id } }; /* plant:hand-up-names */
+    said.sig.value = branchSign(said, branchLeadSignedBytes);
+    if (!/^[0-9a-f]{128}$/.test(String(said.sig.value))) return false;
+    const env = sealBranchLead(m.box, m.team, String(m.keyId), me.id, JSON.stringify(said));
+    const dir = path.join(relayMirrorOf(m.rt), "desks", me.id);
+    fs.mkdirSync(dir, { recursive: true });
+    writeReplacing(path.join(dir, HAND_UP_STEM + ".ec"), JSON.stringify(env, null, 1) + "\n");
+    return true;
+  } catch (e) {
+    console.error("etiuda: the team's catalog could not be handed up - " + e.message);
+    return false;
+  }
+}
 ipcMain.handle("etiuda:signin-join", (e, n) => {
   if (!fromEngine(e)) return null;
   return signinJoinNow(Number(n));
@@ -11555,7 +11722,8 @@ function signinView() {
     outOwed: !!st.out && !signinOutFlight, outStale: !!st.out && st.outWhy === "stale",
     licenceManaged: st.licenceManaged === true, keeps: sealsForReal(safeStorage, process.platform), managed: m,
     stranded: m && m.any ? deskKeyStranded(m) : false, accountKept: m && m.any ? signinAccountKept(st) : false,
-    deskKey: at.key, deskNow: at.desk, last: at.last, online: at.online, registered: st.registered === true }), picture ? { picture: picture } : {}); /* plant:view-clock */ /* plant:view-picture */
+    deskKey: at.key, deskNow: at.desk, last: at.last, online: at.online, registered: st.registered === true }), picture ? { picture: picture } : {}, /* plant:view-clock */ /* plant:view-picture */
+    typeof teamMove !== "undefined" && teamMove && teamMove.held === "policy" ? { moveHeld: "policy" } : {}); /* plant:move-held-view */
 }
 /* The held seat's own account of what it pays (board 1020), the portal's address included, which the view hands the page as a yes or no. */
 function signinPaysNow() {
@@ -12014,6 +12182,7 @@ async function signinRenewNow(o) {
   signinFlush();
   if (r.idToken && typeof signinNameTake === "function") signinNameTake(r.idToken);
   if (r.idToken && s.held && typeof signinPictureTake === "function") signinPictureTake(s.held.provider, { idToken: r.idToken }).catch(() => false); /* plant:picture-renew */
+  if (typeof signinMoveNow === "function") signinMoveNow(); /* plant:move-renew */
   if (typeof signinJoinKnockNow === "function") signinJoinKnockNow(); /* plant:knock-renew */
   tellSignin();
   if (o && o.look === false) return r.said; /* a look's own renewal (storeSigninFresh) starts no look */

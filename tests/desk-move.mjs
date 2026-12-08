@@ -1,0 +1,344 @@
+/* The move of the members, from the desk's side: a move door the licence service hands beside a seat certificate is taken with no
+ * press, the desk joins the new team first and lets the team it was moved from go only once the new team's lead has signed a catalog
+ * into its mirror, showing the old team's catalog until then; machine policy naming another lead holds the desk where it is; the
+ * first desk asked hands the old team's newest edition up to the new lead's box.
+ *
+ *     node tests/desk-move.mjs        exit code is the number of failed checks, capped at 63
+ *
+ * THE CLAIMS. (dm1) The desk judges a move door as the relay's moveWhy judges it, case by case. (dm2) A held door is taken only where
+ * this desk is on the team it leaves, its certificate stands and the order is new; policy naming another lead holds it, policy naming
+ * the new lead lets it go, another join waits. (dm3) Taking it begins a join at the new team's door with the old team still pinned,
+ * its keys kept; a held one begins nothing. (dm4) The desk shows the old team's mirror until the new lead's catalog is in the new
+ * mirror, then the new one; the relay works for the new team. (dm5) The old team is let go only then. (dm6) The request written for a
+ * move's join leaves no team. (dm7) The knock carries the move door bound to the certificate it knocks with, and never one bound to
+ * another. (dm8) The hand-up is the old team's newest edition its lead signed, in a box copy for the new team that names the order
+ * and is signed by this desk's key as a Studio checks one, sealed to the new lead's box, needing nothing of the old lead but the pin.
+ * THE HONEST CASES. (dm9) A desk off for days, its certificate lapsed: its held door asks nothing, the old team's catalog stays shown,
+ * and the renewal's door bound to the new certificate is taken. (dm10) A desk pinned to two teams: the move takes the one it names, and
+ * the other's pin, keys and channel are untouched through the move and its settling.
+ *
+ * THE SHELL'S HALF IS SLICED from shell/main.js, as tests/desk-join-invited.mjs slices it, and run over stand-ins; relay/core.cjs is
+ * required for dm1. No window, no relay, no service reached.
+ *
+ * EVERY GUARD IS SHOWN RED (dm-plants): the line carrying its plant tag is put in another form in memory and the same case is read
+ * again; nothing on disk is touched. Skipped under ETIUDA_PLANTS=off.
+ */
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import crypto from "node:crypto";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+import { shellText, fileOf } from "./shell-code.cjs";
+
+const require = createRequire(import.meta.url);
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const MAIN = shellText(ROOT);
+const C = require(path.join(ROOT, "relay", "core.cjs"));
+const K = require(path.join(ROOT, "relay", "test", "grant-kit.cjs"));
+const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
+const LEGS = 10, PLANTS = 18;
+const EXPECTED = LEGS + (PLANTS_OFF ? 0 : PLANTS);
+
+let asserted = 0, failed = 0;
+function check(ok, line) {
+  asserted++;
+  if (ok) console.log("  ok   " + line);
+  else { failed++; console.log("  FAIL " + line); }
+}
+
+/* ---- the shell's slices ---------------------------------------------------------------------------------------------------- */
+function decl(start) {
+  const src = fileOf(MAIN, "\n" + start), at = src.indexOf("\n" + start);
+  if (at < 0 || src.indexOf("\n" + start, at + 1) >= 0) throw new Error("not in shell/main.js once: " + start);
+  if (/^const /.test(start)) return src.slice(at + 1, src.indexOf("\n", at + 1));
+  return src.slice(at + 1, src.indexOf("\n}", at + 1) + 2);
+}
+const SLICES = ["const SPKI_ED25519 =", "const SIGNIN_KEY_ID =", "const SEALED_TEAM_RE =", "function canonJson(", "function signinVerified(",
+  "const SIGNIN_MOVE_FIELDS =", "function signinMoveOk(", "function moveKept(", "function moveFromTeam(", "function signinMoveDue(",
+  "function signinMoveNow(", "function moveShownRt(", "function moveArrived(", "function moveSettle(", "const HAND_UP_STEM =",
+  "function moveHandUp(", "const BRANCH_LEAD_INNER =", "const BRANCH_LEAD_PREFIX =", "function signedBytesOf(", "function branchLeadSignedBytes(",
+  "function branchSign(", "function branchIdOf(", "function branchLeadGenuine(", "function signinDoorInvite(", "function signinDoorKept(", "function relayHere(", "function catalogFolder("];
+const TEXT = SLICES.map(decl).join("\n");
+/* The stand-ins the slices reach, by name: each run hands its own. */
+const STANDS = ["fs", "path", "crypto", "Buffer", "console", "URL", "st", "teamPins", "teamChannel", "teamKeys", "teamPinFrom", "teamLeft", "teamBarred",
+  "teamShown", "teamRelayGone", "relayCatalogNamed", "teamRoster"];
+/* The slices over `st`: the desk's state and its calls, recorded. `swap` [from, to] puts one line in another form, for a plant. */
+function load(st, swap) {
+  let text = TEXT;
+  if (swap) {
+    if (text.split(swap[0]).length !== 2) throw new Error("plant anchor not in the slices once: " + swap[0]);
+    text = text.replace(swap[0], swap[1]);
+  }
+  const head = [
+    "let deskKeys = {}, teamJoin = st.join || null, teamMove = st.move || null, teamStamp = \"\", joinTold = false;",
+    "const NOTE_ROOT = st.root, signinLabRoot = \"\", SIGNIN_DESK_PACKED = true, theWindow = null;",
+    "const readDesk = () => ({});",
+    "const branchIdentity = () => st.me;",
+    "const signinState = () => ({ held: st.held });",
+    "const signinCertOk = c => !!c && c.desk === st.me.key;",
+    "const signinCertEarly = () => false;",
+    "const signinRevokedHas = () => false;",
+    "const signinDoorAddressOk = d => !!d && /^https:\\/\\/etiuda\\.dev\\/relay\\/v1$/.test(String(d.url));",
+    "const inviteDoor = parsed => st.policy === \"waiting\" ? \"waiting\" : st.policy && (!parsed || !parsed.lead || parsed.lead.public !== st.policy) ? \"policy\" : \"\";",
+    "const joinCommit = () => \"c\".repeat(64);",
+    "const newestEpoch = () => 0;",
+    "const inviteBeforeFor = () => null;",
+    "const relayMirrorOf = rt => path.join(st.dir, rt);",
+    "const persistDeskEnvelope = () => { st.persisted++; };",
+    "const relayRun = () => { st.ran++; };",
+    "const catalogFolderChanged = () => { st.folderChanged++; };",
+    "const sendJoin = () => {};",
+    "const ecFilesIn = dir => { try { return fs.readdirSync(dir).filter(n => /\\.ec$/.test(n)).map(n => path.join(dir, n)); } catch { return []; } };",
+    "const catalogPeek = text => ({ data: JSON.parse(text) });",
+    "const isV2 = d => !!d && d.kind === \"etiuda-catalog\" && d.format === 2;",
+    "const catalogSigValid = (d, pub, keyId) => !!d && !!d.sig && d.sig.by === pub && d.sig.keyId === keyId;",
+    "const editionRev = d => +d.rev || 0;",
+    "const lineageOf = d => [String(d.id)];",
+    "const contentStamp = () => st.stamp;",
+    "const deskBranch = { sign: { priv: \"sealed\" } }, openPrivate = () => st.signKey;",
+    "const sealBranchLead = (box, team, keyId, deskId, text) => ({ sealedTo: box, team, keyId, deskId, inner: JSON.parse(text) });",
+    "const writeReplacing = (file, text) => fs.writeFileSync(file, text);",
+    "const forgetLead = t => { st.forgot.push(t); delete teamPins[t]; delete teamKeys[t]; delete teamChannel[t]; };",
+    "const memberRequestDoc = () => ({ kind: \"request\" });",
+    "const signinDoorRequest = (doc, id, key, cert, door) => Object.assign({}, doc, { door });",
+    "const writeJoin = (doc, file) => { st.wroteJoin.push(file); };",
+    "const signinDoorLeaves = team => Object.keys(teamPins).filter(t => t !== team);",
+    "const pinTrusted = t => teamPins[t] || null;",
+    "const relayFollowed = t => !!teamPins[t];",
+    "const rawCatalogFolder = () => st.raw;",
+  ].join("\n");
+  const body = head + "\n" + text + "\nreturn { signinMoveOk, moveKept, signinMoveDue, signinMoveNow, moveShownRt, moveSettle, moveHandUp, signinDoorInvite,"
+    + " signinDoorKept, relayHere, catalogFolder, branchLeadGenuine, state: () => ({ teamJoin, teamMove }) };";
+  return new Function(...STANDS, body)(...STANDS.map(n => n === "fs" ? fs : n === "path" ? path : n === "crypto" ? crypto : n === "Buffer" ? Buffer
+    : n === "console" ? { error: () => {}, log: () => {} } : n === "URL" ? URL : n === "st" ? st : n === "relayCatalogNamed" ? st.named : st[n]));
+}
+
+/* ---- the stand-ins: illustrations, of the service's shapes ------------------------------------------------------------------ */
+const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-move-"));
+const SPKI = Buffer.from("302a300506032b6570032100", "hex");
+const hex = n => crypto.randomBytes(n).toString("hex");
+const sha = b => crypto.createHash("sha256").update(b).digest("hex");
+function keyPair() {
+  const p = crypto.generateKeyPairSync("ed25519");
+  const pub = p.publicKey.export({ type: "spki", format: "der" }).subarray(SPKI.length).toString("hex");
+  return { pub, privateKey: p.privateKey };
+}
+const ROOT_PUB = K.ROOT.pub, NOW = Date.now(), DAY = 86400000;
+const T = "t-" + "1".repeat(16), U = "t-" + "2".repeat(16), B = "t-" + "3".repeat(16);
+const T_RT = "a".repeat(32), U_RT = "b".repeat(32);
+/* A move door as the service signs one, for team B, beside `cert`; `o` overrides fields before the signing, or signs it otherwise. */
+function moveOf(cert, o) {
+  const opts = o || {}, lead = opts.lead || keyPair(), signer = opts.signer || K.DELEGATE;
+  const m = Object.assign({ kind: "etiuda-move-door", format: 1, move: opts.id || hex(16), cert: cert.sig.value, from: T_RT, team: B, rt: opts.rt || "c".repeat(32),
+    url: "https://etiuda.dev/relay/v1", keyId: "studio-" + sha(Buffer.from(lead.pub, "hex")).slice(0, 16), lead: lead.pub, box: hex(32), handUp: opts.handUp === true,
+    issued: cert.issued }, opts.fields || {});
+  for (const k of opts.omit || []) delete m[k];
+  m.sig = { alg: "ed25519", keyId: signer.id, value: "" };
+  m.sig.value = crypto.sign(null, C.moveBytes(m), (opts.forger || signer).privateKey).toString("hex");
+  return m;
+}
+/* A desk on team T (and U where `two`), signed in with a current certificate, its mirrors under a fresh folder. */
+function desk(o) {
+  const own = keyPair(), me = { id: "k-" + sha(Buffer.from(own.pub, "hex")).slice(0, 16), key: own.pub, box: hex(32) }, opts = o || {};
+  const cert = K.certFor(me.key, hex(16), opts.issued || NOW - 60000, opts.span || DAY);
+  const leadA = keyPair(), dir = fs.mkdtempSync(path.join(WORK, "d-"));
+  const st = { me, signKey: own.privateKey, stamp: new Date(NOW).toISOString(), root: ROOT_PUB, dir, raw: path.join(dir, "own"), persisted: 0, ran: 0, folderChanged: 0, forgot: [], wroteJoin: [], named: new Set(),
+    teamPins: { [T]: { keyId: "studio-" + sha(Buffer.from(leadA.pub, "hex")).slice(0, 16), public: leadA.pub } }, teamChannel: { [T]: { kind: "relay", rt: T_RT, url: "https://etiuda.dev/relay/v1" } },
+    teamKeys: { [T]: { 1: "sealed" } }, teamPinFrom: { [T]: "invite" }, teamLeft: {}, teamBarred: new Set(), teamShown: {}, teamRelayGone: {}, teamRoster: {}, policy: "" };
+  if (opts.two) {
+    const leadU = keyPair();
+    st.teamPins[U] = { keyId: "studio-" + sha(Buffer.from(leadU.pub, "hex")).slice(0, 16), public: leadU.pub };
+    st.teamChannel[U] = { kind: "relay", rt: U_RT, url: "https://etiuda.dev/relay/v1" };
+    st.teamKeys[U] = { 1: "sealed-u" }; st.teamPinFrom[U] = "invite";
+  }
+  st.held = { cert };
+  st.leadA = leadA;
+  return st;
+}
+/* A catalog its lead "signed" as the stand-in catalogSigValid reads it, written into a mirror. */
+function catalogIn(st, rt, pin, rev, id) {
+  const dir = path.join(st.dir, rt);
+  fs.mkdirSync(dir, { recursive: true });
+  const doc = { kind: "etiuda-catalog", format: 2, id: id || "cat-1", rev, sig: { by: pin.public, keyId: pin.keyId } };
+  fs.writeFileSync(path.join(dir, (id || "cat-1") + "-" + rev + ".ec"), JSON.stringify(doc));
+  return doc;
+}
+const brief = o => JSON.stringify(o);
+
+/* ---- the legs -------------------------------------------------------------------------------------------------------------- */
+/* dm1: the desk and the relay judge a move door alike. */
+function judgedAlike(swap) {
+  const s = load(desk(), swap), deskKey = keyPair(), cert = K.certFor(deskKey.pub, hex(16), NOW, DAY), later = K.certFor(deskKey.pub, hex(16), NOW + 1000, DAY);
+  const other = { id: "svc-" + hex(6), pub: keyPair().pub };
+  const cases = {
+    good: [moveOf(cert), cert], laterCert: [moveOf(cert), later], forged: [moveOf(cert, { forger: keyPair() }), cert],
+    otherSigner: [moveOf(cert, { signer: Object.assign(keyPair(), { id: other.id }) }), cert], sameTeam: [moveOf(cert, { fields: { rt: T_RT } }), cert],
+    keyId: [moveOf(cert, { fields: { keyId: "studio-" + hex(8) } }), cert], kind: [moveOf(cert, { fields: { kind: "etiuda-door" } }), cert],
+    extra: [moveOf(cert, { fields: { until: NOW } }), cert], noHandUp: [moveOf(cert, { omit: ["handUp"] }), cert], team: [moveOf(cert, { fields: { team: "team-1" } }), cert],
+  };
+  const got = {};
+  for (const [k, [m, c]] of Object.entries(cases)) got[k] = { desk: s.signinMoveOk(m, c), relay: C.moveWhy(m, c) === null };
+  const ok = Object.values(got).every(x => x.desk === x.relay) && got.good.desk === true && Object.keys(got).filter(k => k !== "good").every(k => got[k].desk === false);
+  return { ok, detail: brief(got) };
+}
+/* dm2: when a held door is taken. */
+function dueCases(swap) {
+  const run = (o, fn) => { const st = desk(o); if (fn) fn(st); return load(st, swap).signinMoveDue(st.held, NOW); };
+  const got = {
+    take: run({}, st => { st.held.move = moveOf(st.held.cert); }),
+    notOnTeam: run({}, st => { st.held.move = moveOf(st.held.cert, { fields: { from: "d".repeat(32) } }); }),
+    otherCert: run({}, st => { st.held.move = moveOf(K.certFor(st.me.key, hex(16), NOW, DAY)); }),
+    taken: run({}, st => { st.held.move = moveOf(st.held.cert); st.move = { move: st.held.move, from: T, at: NOW }; }),
+    policyA: run({}, st => { st.held.move = moveOf(st.held.cert); st.policy = st.leadA.pub; }),
+    policyB: run({}, st => { const lead = keyPair(); st.held.move = moveOf(st.held.cert, { lead }); st.policy = lead.pub; }),
+    policyWaits: run({}, st => { st.held.move = moveOf(st.held.cert); st.policy = "waiting"; }),
+    joining: run({}, st => { st.held.move = moveOf(st.held.cert); st.join = { team: U }; }),
+    heldAgain: run({}, st => { st.held.move = moveOf(st.held.cert); st.policy = st.leadA.pub; st.move = { move: st.held.move, from: T, at: NOW, held: "policy" }; }),
+    released: run({}, st => { st.held.move = moveOf(st.held.cert); st.move = { move: st.held.move, from: T, at: NOW, held: "policy" }; }),
+  };
+  const want = { take: "take", notOnTeam: "", otherCert: "", taken: "", policyA: "policy", policyB: "take", policyWaits: "wait", joining: "wait", heldAgain: "", released: "take" };
+  return { ok: Object.keys(want).every(k => got[k] === want[k]), detail: brief(got) };
+}
+/* dm3, dm4, dm5, dm6, dm7: a move taken, shown, knocked, written and settled. */
+function moveRun(swap) {
+  const st = desk(), s = load(st, swap), leadB = keyPair();
+  st.held.move = moveOf(st.held.cert, { lead: leadB });
+  const pinA = st.teamPins[T];
+  catalogIn(st, T_RT, pinA, 3);
+  const took = s.signinMoveNow(), after = s.state();
+  const joined = !!after.teamJoin && after.teamJoin.team === B && after.teamJoin.invite.relay.door === true && after.teamJoin.invite.relay.box === st.held.move.box;
+  const kept = !!st.teamPins[T] && !!st.teamKeys[T] && !!st.teamChannel[T];
+  /* The new team admitted: its pin and channel stand; the relay works for it, the desk shows the old team's mirror. */
+  st.teamChannel[B] = { kind: "relay", rt: st.held.move.rt, url: st.held.move.url };
+  const s2 = load(Object.assign(st, { join: null, move: after.teamMove }), swap);
+  const here = s2.relayHere(), shownBefore = s2.catalogFolder();
+  const knock = s2.signinDoorInvite(B, st.held.move.rt);
+  /* The knock as a join at B's door would make it, the join restored. */
+  const s3 = load(Object.assign(st, { join: after.teamJoin, move: after.teamMove }), swap);
+  const knockJoin = s3.signinDoorInvite(B, st.held.move.rt);
+  const staleSt = Object.assign({}, st, { held: { cert: K.certFor(st.me.key, hex(16), NOW, DAY), move: st.held.move } });
+  const knockStale = load(staleSt, swap).signinDoorInvite(B, st.held.move.rt);
+  const mirror = path.join(st.dir, st.held.move.rt);
+  fs.mkdirSync(mirror, { recursive: true });
+  const leaves = st.forgot.length, written = s3.signinDoorKept(B, mirror, hex(16)), leftOnRequest = st.forgot.length - leaves;
+  /* A file in the new mirror its lead did not sign is no catalog of the new team's. */
+  catalogIn(st, st.held.move.rt, { public: hex(32), keyId: "studio-other" }, 7, "cat-other");
+  const settledEarly = s2.moveSettle(B);
+  catalogIn(st, st.held.move.rt, st.teamPins[B], 1, "cat-b");
+  const shownAfter = s2.catalogFolder(), settled = s2.moveSettle(B), end = s2.state();
+  const ok = took && joined && kept && here && here.team === B && shownBefore === path.join(st.dir, T_RT) && !!knockJoin && knockJoin.move === st.held.move
+    && !!knockStale && knockStale.move === undefined && written === true && leftOnRequest === 0 && settledEarly === false
+    && shownAfter === mirror && settled === true && st.forgot.indexOf(T) >= 0 && end.teamMove === null;
+  return { ok, took, joined, kept, here: here && here.team, shownBefore, shownAfter, knock: !!knock, knockJoinMove: !!knockJoin && !!knockJoin.move,
+    knockStaleMove: !!knockStale && !!knockStale.move, written, leftOnRequest, settledEarly, settled, forgot: st.forgot, moveAfter: end.teamMove };
+}
+/* dm8: the hand-up, with nothing of the old lead's but the pin. */
+function handUpRun(swap) {
+  const st = desk(), s = load(st, swap);
+  st.held.move = moveOf(st.held.cert, { handUp: true });
+  const pinA = st.teamPins[T];
+  catalogIn(st, T_RT, pinA, 2); catalogIn(st, T_RT, pinA, 5); catalogIn(st, T_RT, { public: hex(32), keyId: "studio-x" }, 9);
+  s.signinMoveNow();
+  let env = null;
+  try { env = JSON.parse(fs.readFileSync(path.join(st.dir, st.held.move.rt, "desks", st.me.id, "catalog-handup.ec"), "utf8")); } catch { env = null; }
+  const m = st.held.move, st2 = s.state();
+  const said = env && env.inner, genuine = !!said && s.branchLeadGenuine(said, st.me.id, st.me.key);
+  const forged = !!said && s.branchLeadGenuine(Object.assign({}, said, { handup: { move: hex(16) } }), st.me.id, st.me.key);
+  const ok = !!env && env.sealedTo === m.box && env.team === B && env.keyId === m.keyId && env.deskId === st.me.id && said.kind === "etiuda-branch-lead"
+    && said.team === B && !!said.handup && said.handup.move === m.move && said.content === st.stamp && said.file.rev === 5 && said.file.sig.by === pinA.public
+    && genuine && !forged && st2.teamMove.handed === true;
+  return { ok, detail: brief({ sealedTo: env && env.sealedTo === m.box, team: env && env.team, move: !!said && !!said.handup && said.handup.move === m.move,
+    rev: said && said.file.rev, genuine, forged, handed: st2.teamMove && st2.teamMove.handed }) };
+}
+/* dm3's held case: policy naming the old lead begins nothing and keeps the old team. */
+function heldRun(swap) {
+  const st = desk(), s = load(st, swap);
+  st.held.move = moveOf(st.held.cert);
+  st.policy = st.leadA.pub;
+  const took = s.signinMoveNow(), after = s.state();
+  const ok = took === true && after.teamJoin === null && !!after.teamMove && after.teamMove.held === "policy" && !!st.teamPins[T] && !!st.teamKeys[T]
+    && s.catalogFolder() === path.join(st.dir, T_RT);
+  return { ok, detail: brief({ took, join: after.teamJoin, held: after.teamMove && after.teamMove.held, folder: path.basename(s.catalogFolder()) }) };
+}
+/* dm9: a desk off for days, its certificate lapsed: nothing asked, the old team shown; the renewal's door bound to the new one is taken. */
+function offlineRun(swap) {
+  const st = desk({ issued: NOW - 9 * DAY, span: 7 * DAY });
+  st.held.move = moveOf(st.held.cert);
+  const s = load(st, swap), lapsed = s.signinMoveDue(st.held, NOW), shown = s.catalogFolder();
+  st.held = { cert: K.certFor(st.me.key, hex(16), NOW, DAY) };
+  st.held.move = moveOf(st.held.cert);
+  const s2 = load(st, swap), renewed = s2.signinMoveDue(st.held, NOW), took = s2.signinMoveNow();
+  st.teamChannel[B] = { kind: "relay", rt: st.held.move.rt, url: st.held.move.url };
+  const shownMoving = load(Object.assign(st, { join: null, move: s2.state().teamMove }), swap).catalogFolder();
+  const ok = lapsed === "" && shown === path.join(st.dir, T_RT) && renewed === "take" && took === true && shownMoving === path.join(st.dir, T_RT);
+  return { ok, detail: brief({ lapsed, shown: path.basename(shown), renewed, took, shownMoving: path.basename(shownMoving) }) };
+}
+/* dm10: a desk on two teams: the move touches the one it names. */
+function twoTeamsRun(swap) {
+  const st = desk({ two: true }), s = load(st, swap), leadB = keyPair();
+  st.held.move = moveOf(st.held.cert, { lead: leadB });
+  const pinU = st.teamPins[U], keysU = st.teamKeys[U], chU = st.teamChannel[U];
+  const took = s.signinMoveNow(), mv = s.state().teamMove;
+  st.teamChannel[B] = { kind: "relay", rt: st.held.move.rt, url: st.held.move.url };
+  const s2 = load(Object.assign(st, { join: null, move: mv }), swap);
+  catalogIn(st, st.held.move.rt, st.teamPins[B], 1, "cat-b");
+  const settled = s2.moveSettle(B);
+  const ok = took && mv.from === T && settled && st.forgot.length === 1 && st.forgot[0] === T && st.teamPins[U] === pinU && st.teamKeys[U] === keysU && st.teamChannel[U] === chU;
+  return { ok, detail: brief({ took, from: mv && mv.from, settled, forgot: st.forgot, uKept: st.teamPins[U] === pinU && st.teamKeys[U] === keysU }) };
+}
+
+const CASES = {
+  dm1: [judgedAlike, "the desk judges a move door as the relay's moveWhy does: a good one beside its certificate holds; one beside a later certificate, forged, of another signer, leaving the team it joins, with a key id not its lead's, of another kind or another shape is refused by both"],
+  dm2: [dueCases, "a held move door is taken where this desk is on the team it leaves, its certificate stands and the order is new; another team's, another certificate's or a taken order asks nothing; policy naming the old lead holds it once, policy naming the new lead or none lets it go, policy unanswered and another join wait"],
+  dm3: [s => { const r = moveRun(s); return { ok: r.ok && r.took && r.joined && r.kept, detail: brief(r) }; }, "a move door is taken with no press: a join at the new team's door, its lead and box from the door, with the old team still pinned and its keys kept"],
+  dm4: [s => { const r = moveRun(s); return { ok: r.ok && r.here === B && /[\\/]a{32}$/.test(r.shownBefore), detail: brief(r) }; }, "while the new team's lead has signed no catalog into its mirror the relay works for the new team and the desk shows the old team's mirror; once it has, the new one"],
+  dm5: [s => { const r = moveRun(s); return { ok: r.ok && r.settledEarly === false && r.settled === true, detail: brief(r) }; }, "the old team is let go only once the new lead's catalog is in the new mirror, and the move is then done"],
+  dm6: [s => { const r = moveRun(s); return { ok: r.ok && r.written && r.leftOnRequest === 0, detail: brief(r) }; }, "the request a move's join writes leaves no team"],
+  dm7: [s => { const r = moveRun(s); return { ok: r.ok && r.knockJoinMove && !r.knockStaleMove, detail: brief(r) }; }, "the knock carries the move door bound to the certificate it knocks with, and none bound to another"],
+  dm8: [handUpRun, "the hand-up is the old team's newest edition its lead signed, in a box copy naming the order, signed by this desk's key, sealed to the new lead's box and written in the new team's mirror, from the pin this desk holds and nothing of the old lead's computer"],
+  dm9: [offlineRun, "a desk off for days with a lapsed certificate asks nothing of the door it held and shows the old team's catalog; the renewal's door bound to its new certificate is taken, and the old team is still shown"],
+  dm10: [twoTeamsRun, "a desk on two teams: the move takes and lets go the one it names, and the other's pin, keys and channel are untouched"],
+};
+const results = {};
+for (const [id, [fn, line]] of Object.entries(CASES)) {
+  let r;
+  try { r = fn(null); } catch (e) { r = { ok: false, detail: "threw " + (e && e.stack ? e.stack.split("\n").slice(0, 2).join(" ") : e) }; }
+  results[id] = r.ok === true;
+  check(r.ok === true, id + " " + line + ": " + r.detail);
+}
+/* ---- the plants: each guard's line put in another form turns its leg red --------------------------------------------------- */
+const PLANTED = [
+  ["dm1", "  if (m.from === m.rt) return false; /* plant:desk-move-from */", "", "a move door leaving the team it joins is taken"],
+  ["dm1", "  if (!cert || !cert.sig || !cert.via || !cert.via.key || m.cert !== cert.sig.value || m.sig.keyId !== cert.via.key.id) return false; /* plant:desk-move-cert */", "", "a move door beside another certificate is taken"],
+  ["dm1", "  return signinVerified(cert.via.key.pub, bytes, m.sig.value); /* plant:desk-move-sig */", "  return true;", "a forged move door is taken"],
+  ["dm1", "return false; /* plant:desk-move-key-id */", "{}", "a move door's key id is not read"],
+  ["dm2", "  if (teamMove && !teamMove.held && teamMove.move.move === m.move) return \"\"; /* plant:move-once */", "", "an order taken is taken again"],
+  ["dm2", "  if (!moveFromTeam(m)) return \"\"; /* plant:move-on-team */", "", "a door for a team this desk is not on is taken"],
+  ["dm2", "  if (shut) return teamMove && teamMove.held && teamMove.move.move === m.move ? \"\" : \"policy\"; /* plant:move-policy */", "", "policy naming the old lead does not hold the desk"],
+  ["dm2", "  if (!m || !held.cert || !me || !signinCertOk(held.cert, me.key) || !(held.cert.until > now) || !signinMoveOk(m, held.cert)) return \"\"; /* plant:move-due-cert */",
+    "  if (!m || !held.cert || !me) return \"\";", "a door beside a lapsed or another certificate is taken"],
+  ["dm3", "      relay: { rt: m.rt, url: m.url, door: true, box: m.box } } }; /* plant:move-join */", "      relay: { rt: m.rt, url: m.url, door: true, box: hex } } };".replace("hex", "\"0\".repeat(64)"), "the join's box is not the door's"],
+  ["dm4", "  return moveArrived(t) ? \"\" : String(teamChannel[t.from].rt); /* plant:move-shown */", "  return \"\";", "the desk shows the new team's empty mirror while the move waits"],
+  ["dm4", "  if (teamMove && !teamMove.held && teams.indexOf(teamMove.move.team) >= 0) teams.unshift(teamMove.move.team); /* plant:move-relay-here */", "", "the relay works for the old team during a move"],
+  ["dm5", "    if (peeked && isV2(peeked.data) && catalogSigValid(peeked.data, pin.public, pin.keyId)) return true; /* plant:move-arrived */", "    if (peeked) return true;", "any file in the new mirror counts as the new lead's catalog"],
+  ["dm5", "  try { forgetLead(t.from); } catch (e) { console.error(\"etiuda: the team this desk was moved from could not be left - \" + e.message); return false; } /* plant:move-forget */", "", "the old team is never let go"],
+  ["dm6", "  if (teamMove && !teamMove.held && teamMove.move.team === team) leaves = []; /* plant:move-join-first */", "", "the move's request leaves the old team at once"],
+  ["dm7", "  if (m && m.team === team && m.rt === rt && signinMoveOk(m, cert)) out.move = m; /* plant:move-knock */", "  if (m && m.team === team) out.move = m;", "a move door bound to another certificate is knocked with"],
+  ["dm8", "    if (!peeked || !isV2(peeked.data) || !catalogSigValid(peeked.data, pin.public, pin.keyId)) continue; /* plant:hand-up-signed */", "    if (!peeked) continue;", "a catalog the old lead did not sign is handed up"],
+  ["dm8", "  if (m.handUp === true && moveHandUp(m, from, me)) teamMove.handed = true; /* plant:move-hand-up */", "", "the hand-up asked of this desk is never written"],
+  ["dm8", "      handup: { move: String(m.move) }, sig: { alg: \"Ed25519\", keyId: me.id } }; /* plant:hand-up-names */",
+    "      sig: { alg: \"Ed25519\", keyId: me.id } };", "the hand-up names no order, so a Studio cannot tell which move it answers"],
+];
+if (PLANTED.length !== PLANTS) check(false, "the plants counted " + PLANTED.length + ", declared " + PLANTS);
+if (!PLANTS_OFF) {
+  for (const [id, from, to, what] of PLANTED) {
+    let r;
+    try { r = CASES[id][0]([from, to]); } catch (e) { r = { ok: false, detail: "threw " + e.message }; }
+    check(results[id] && r.ok !== true, "p " + id + " " + what + " turns " + id + " red");
+  }
+}
+try { fs.rmSync(WORK, { recursive: true, force: true }); } catch { /* the system's temporary folder takes it */ }
+console.log((failed ? "FAIL" : "ok") + " desk-move: " + (asserted - failed) + "/" + asserted + " checks"
+  + (asserted !== EXPECTED ? " (expected " + EXPECTED + ": the run did not complete)" : ""));
+process.exit(asserted !== EXPECTED ? Math.max(1, Math.min(failed, 63)) : Math.min(failed, 63));
