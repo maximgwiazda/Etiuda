@@ -3931,6 +3931,7 @@ const CARD_B = {
   const Dom = await import(MOD("dom.js"));
   const AS = await import(MOD("app-state.js"));
   const CE = await import(MOD("card-editor.js"));
+  const fs = await import("node:fs");
   const CM = await import(MOD("content-model.js"));
   const PK = await import(MOD("pack.js"));
   const MD = await import(MOD("card-model.js"));
@@ -4190,6 +4191,7 @@ const CARD_B = {
    other key leave it, and a turn is not passed on to the role drum's own keydown. The drum is a stand-in holding
    its listeners; the tab save's timer is held so nothing fires after the check. */
 {
+  const fs = await import("node:fs");
   const GT = await import(MOD("gender-turn.js")), GD = await import(MOD("gender-drum.js")), GHK = await import(MOD("hooks.js"));
   const GV = await import(MOD("variables.js")), GTabs = await import(MOD("tabs.js")), GDom = await import(MOD("dom.js"));
   const drive = (wire) => {
