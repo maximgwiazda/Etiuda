@@ -6,7 +6,8 @@
  *
  * THE CLAIMS. (mr1) A settle lets go only teams that are really gone: where forgetLead keeps the team left (machine policy holds it),
  * the move stays and nothing is cleared; machine policy that comes to name the old lead after the take holds the move and lets the
- * new team go; policy unread waits with both kept. (mr2) A second order before the first settles keeps every team not yet let go:
+ * new team go; policy unread waits with both kept; policy that comes to name the new lead keeps a superseded team of that lead,
+ * and the settle completes. (mr2) A second order before the first settles keeps every team not yet let go:
  * a chained order (the new team moved on before its first catalog) and a corrected one (another new team while the first join
  * waits) each let go every team they superseded once the last new team's catalog has come, and the desk shows the team it showed
  * before. (mr3) A join not yet done elsewhere does not hold a move: the move is taken and the join's team goes with the team left;
@@ -16,6 +17,7 @@
  * An answer the desk sealed to the old lead's box keeps its text in the history, and the settle owes it to the new team as it is.
  * (mr6) The team ended on its relay renews the sign-in once, at an instant drawn inside the minute, at most hourly; a renewal that
  * fails leaves the daily path's state as it was, shows the member nothing new, and the next renewal still takes the move door.
+ * (mr7) Orders chained past the bound before any settles keep the newest sixteen teams to let go, and a restart still reads the move.
  *
  * WHAT IS STOOD IN. Electron, the registry (tests/reg-stand.cjs, machine policy as a .reg export), and shell functions put in
  * another form inside the loaded shell: signinState (the held seat, so the certificate and move door are this run's), relayRun and
@@ -45,7 +47,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const C = nodeRequire(path.join(ROOT, "relay", "core.cjs"));
 const K = nodeRequire(path.join(ROOT, "relay", "test", "grant-kit.cjs"));
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const LEGS = 7, PLANTS = 15;
+const LEGS = 7, PLANTS = 16;
 const EXPECTED = LEGS + (PLANTS_OFF ? 0 : PLANTS);
 
 const SHIPPED = shellText(ROOT);
@@ -196,6 +198,25 @@ function leaveRun(src) {
     const settled = D.peek("moveSettle(" + JSON.stringify(B.id) + ")"), mv = moveNow(D);
     rows.unread = { took, settled, tPinned: pinned(D, T), bPinned: pinned(D, B), standing: !!mv && !mv.held };
     rows.unread.ok = took === true && settled === false && rows.unread.tPinned && rows.unread.bPinned && rows.unread.standing;
+  }
+  /* Machine policy comes to name the new lead after the take, while a join superseded by the move pinned a team of that same lead:
+     the policy keeps that team, and the settle still completes. */
+  {
+    REG.policy = null;
+    const D = loadDesk("mr1d-" + hex(3), src), T = teamOn(D), B = teamAhead(), X = teamOn(D, B.lead);
+    D.peek("teamJoin = { team: " + JSON.stringify(X.id) + ", file: '', nonce: '" + hex(32) + "', asked: Date.now(), held: 0, name: '',"
+      + " invite: { lead: { keyId: " + JSON.stringify(X.keyId) + ", public: " + JSON.stringify(X.lead.pub) + ", name: '' }, pinned: true,"
+      + " relay: { rt: " + JSON.stringify(X.rt) + ", url: " + JSON.stringify(URL_RELAY) + " } } }; 0");
+    seatWith(D, T.rt, B);
+    const took = D.peek("signinMoveNow()"), also = (moveNow(D) || {}).also || [];
+    D.peek("teamJoin = null; 0");
+    leadCatalog(D, B);
+    D.peek("joinPolicyRead = null; joinPolicyGood = null; 0");
+    REG.policy = regText([["LeadKey", B.lead.pub]]);
+    const settled = D.peek("moveSettle(" + JSON.stringify(B.id) + ")"), mv = moveNow(D);
+    REG.policy = null;
+    rows.policyNew = { took, xAlso: also.indexOf(X.id) >= 0, settled, move: !!mv, tPinned: pinned(D, T), xPinned: pinned(D, X), bPinned: pinned(D, B) };
+    rows.policyNew.ok = took === true && rows.policyNew.xAlso && settled === true && !mv && !rows.policyNew.tPinned && rows.policyNew.xPinned && rows.policyNew.bPinned;
   }
   return { ok: Object.values(rows).every(r => r.ok), detail: brief(rows) };
 }
@@ -368,7 +389,7 @@ function capRun(src) {
 }
 
 const CASES = {
-  mr1: [leaveRun, "a settle lets go only teams really gone: forgetLead keeping the team left keeps the move; policy naming the old lead after the take holds the move and lets the new team go; policy unread waits with both kept"],
+  mr1: [leaveRun, "a settle lets go only teams really gone: forgetLead keeping the team left keeps the move; policy naming the old lead after the take holds the move and lets the new team go; policy unread waits with both kept; policy naming the new lead keeps a superseded team of that lead and the settle completes"],
   mr2: [secondRun, "a second order before the first settles, chained or corrected, shows the team shown before and lets go every team it superseded once the last new team's catalog has come"],
   mr3: [staleRun, "a join not yet done elsewhere does not hold a move: it is taken, and the join's team goes with the team left at the settle; the move's own join turned away is said to the page"],
   mr5: [answerRun, "an answer sealed to the old lead's box by the shell's own writeAnswer keeps its text, and the settle owes it to the new team as it is, ask and team the old ones"],
@@ -385,7 +406,7 @@ for (const [id, [fn, line]] of Object.entries(CASES)) {
 }
 /* ---- the plants ---------------------------------------------------------------------------------------------------------------- */
 const PLANTED = [
-  ["mr1", "  if (leaves.some(x => !!teamPins[x])) return false; /* plant:move-left-gone */", "", "a settle whose leave forgetLead kept still ends the move"],
+  ["mr1", "  if (leaves.some(x => !!teamPins[x] && !policyKeeps(x))) return false; /* plant:move-left-gone */", "", "a settle whose leave forgetLead kept still ends the move"],
   ["mr1", "  if (p.lead && p.lead !== t.move.lead) return moveHeldBack(t); /* plant:move-policy-after */", "", "policy naming the old lead after the take neither holds the move nor lets the new team go"],
   ["mr3", "  const joined = teamJoin && teamJoin.invite && teamJoin.invite.pinned === true ? [String(teamJoin.team)] : []; /* plant:move-join-superseded */",
     "  const joined = [];", "the team of a join a move superseded is never let go"],
@@ -402,6 +423,8 @@ const PLANTED = [
   ["mr3", "  return \"take\"; /* plant:move-join-gives-way */", "  if (teamJoin) return \"wait\";\n  return \"take\";", "a join not yet done holds the move again"],
   ["mr4", "  if (e && HISTORY_SHA_RE.test(String(e.sha))) moveOwed.push({ to: to, kind: kind, stem: stem, sha: e.sha }); /* plant:move-owed-kept */",
     "  if (false) moveOwed.push(null);", "an owed copy is held in memory alone, so a restart forgets it"],
+  ["mr1", "  const policyKeeps = x => !!p.lead && !!teamPins[x] && teamPins[x].public === p.lead; /* plant:move-policy-keeps */",
+    "  const policyKeeps = () => false;", "a team machine policy keeps for the new lead holds the settle for ever"],
   ["mr7", "  also = also.slice(-MOVE_ALSO_MAX); /* plant:move-also-cap */", "", "a move chained past the bound is dropped whole at a restart"],
   ["mr4", "    if (r && r.held) { heldBranch.delete(o.stem); left.push(o); } /* plant:move-owed-held */", "", "a write the folder holds back is no longer owed"],
   ["mr2", "  const shown = t && (t.shows || t.from); /* plant:move-shows */", "  const shown = t && t.from;", "a chained order shows the empty mirror of the team it leaves"],

@@ -11699,7 +11699,9 @@ function moveSettle(team) {
     try { forgetLead(x); } catch (e) { console.error("etiuda: a team this desk was moved from could not be left - " + e.message); } /* plant:move-forget */
   }
   /* forgetLead keeps a team machine policy holds or waits on, and says nothing: the move ends only once every team it lets go is gone. */
-  if (leaves.some(x => !!teamPins[x])) return false; /* plant:move-left-gone */
+  /* A team pinned to the lead machine policy names (the new team's, by the check above) is the policy's to keep, not the settle's. */
+  const policyKeeps = x => !!p.lead && !!teamPins[x] && teamPins[x].public === p.lead; /* plant:move-policy-keeps */
+  if (leaves.some(x => !!teamPins[x] && !policyKeeps(x))) return false; /* plant:move-left-gone */
   teamMove = null;
   for (const [kind, stem, text, file] of owed) moveOwe(team, kind, stem, text, file);
   persistDeskEnvelope();
