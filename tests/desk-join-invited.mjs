@@ -51,7 +51,7 @@ const MANAGE = fs.readFileSync(path.join(ROOT, "src", "modules", "manage.js"), "
 const MENUS = fs.readFileSync(path.join(ROOT, "src", "modules", "header-menus.js"), "utf8");
 const TEMPLATE = fs.readFileSync(path.join(ROOT, "src", "template.html"), "utf8");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const SHELL_PLANTS = 38, PAGE_PLANTS = 33;
+const SHELL_PLANTS = 38, PAGE_PLANTS = 34;
 const EXPECTED = 29 + (PLANTS_OFF ? 0 : SHELL_PLANTS + PAGE_PLANTS);
 
 let asserted = 0, failed = 0;
@@ -937,7 +937,8 @@ if (!PLANTS_OFF && !sliced) {
   for (const [id, swap, k, line] of [["djp54", ["who:o.offered ? offeredWho(lead, team, o.passed===true) : ", "who:"], "confirmOffered", "confirm-offered cut in team-join.js: the confirm would say the lead invites"],
     ["djp67", ["if(passed) return lead ?", "if(0) return lead ?"], "pageOfferedKinds", "confirm-passed cut in team-join.js: the confirm of a passed row would say the lead accepted"],
     ["djp68", [" && !o.passed /* plant:confirm-passed-sub */", ""], "pageOfferedKinds", "confirm-passed-sub cut in team-join.js: the confirm of a passed row would give a time to join"],
-    ["djp69", ["passed:x.offered===true && x.passed===true, origin:", "origin:"], "pageOfferedKinds", "confirm-passed kept cut in team-join.js: the confirm would not know the row passed to the owner"]]) {
+    ["djp69", ["passed:x.offered===true && x.passed===true, origin:", "origin:"], "pageOfferedKinds", "confirm-passed kept cut in team-join.js: the confirm would not know the row passed to the owner"],
+    ["djp72", ["  joinMode=\"confirm\"; /* plant:email-confirm-first */\n", "  joinMode=\"\";\n"], "confirmFirst", "email-confirm-first cut in team-join.js: the row's Join would open no confirm"]]) {
     let red = false, why = "";
     try {
       if (TEAMJOIN.split(swap[0]).length !== 2) throw new Error("plant anchor not in team-join.js once");

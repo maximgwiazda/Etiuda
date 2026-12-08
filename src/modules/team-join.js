@@ -572,14 +572,6 @@ function joinParts(){
     let backTitle=joiningTitle;
     if(j.invite.door===true) backTitle=t("Withdrawing the request to join"); /* plant:door-withdraw-title */
     /* Claudette's words, 2026-10-27. */
-    if(j.withdrawn===true) return {title:joiningTitle, /* plant:e4-card */
-      line:t("Request withdrawn. Ask again sends it again without a new link."),
-      body:meta, acts:[["ask",t("Ask again")]]};
-    /* Claudette's words, 2026-10-27 20:37. */
-    if(j.unkept===true) return {title:joiningTitle,
-      line:t("The request could not be withdrawn. The team leader may still see it until it expires. Joining now needs a new invitation from the team leader."),
-      body:meta, acts:[["load",t("Load another catalog file")]]}; /* plant:c5-card-unkept */
-    /* Claudette's words, 2026-10-27. */
     if(j.withdrawing===true && j.readonly===true) return {title:backTitle,
       line:t("The request is withdrawn once the team's licence is renewed. Until then the team leader may still see it."),
       body:meta, acts:[]}; /* plant:c5-card-held */
@@ -775,9 +767,7 @@ function openJoinBubble(){
   const offer=document.getElementById("eCatalogOffer");
   if(offer) dismissNode(offer);
   const p=joinParts();
-  /* No Hide where Cancel is the way out (a confirm, a refusal). */
-  let noHide=false;
-  noHide=!!(p.confirm || p.acts.some(a=>a[0]==="back")); /* plant:confirm-no-hide */
+  /* The confirm, whose Cancel is the way out, draws no Hide (joinConfirmHtml); every other card has one. */
   const from=inviteConfirmFrom();
   const b=openTeamBubble({
     id:"eTeamJoin",
@@ -785,7 +775,7 @@ function openJoinBubble(){
     cls:p.confirm?"jx":"",
     origin:from||undefined, hang:!!from,
     html:p.confirm ? joinConfirmHtml(p,"ejTitle") : '<h3 id="ejTitle">'+esc(p.title)+'</h3><p class="ec-sub">'+esc(p.line)+'</p>'+p.body
-      +'<div class="tour-actions">'+(noHide?'':'<button type="button" class="btn" data-join="hide">'+esc(t("Hide"))+'</button>')
+      +'<div class="tour-actions"><button type="button" class="btn" data-join="hide">'+esc(t("Hide"))+'</button>'
       +p.acts.map((a,i)=>'<button type="button" class="btn'+(a[3]?' '+a[3]:i?'':' primary')+'" data-join="'+a[0]+'"'+(a[2]?' disabled':'')+'>'
         +esc(a[1])+'</button>').join("")
       +'</div>',

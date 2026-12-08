@@ -46,7 +46,7 @@ const ASIDE = {
   "15ep": offWindows("15ep", "15em stands aside off Windows, so lifting plant:w2-folder-not-writable has no green leg there to turn"),
 };
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 109; /* 136 less the legs retired with the invitation link (see the commit that removed it); before that: 225 - 76 - 2 - 14 + 2 + 5 - 5 + 1:  the door full for the moment: + 1 (15fd);  the key step went: - 5 (15aj, 15de, 15dl, 987j and its plant 987k);  the Join confirm as designed: + 5 (jxc1 to jxc4 and their plants jxc5); one team at a time: + 2 (otp1 and its plants otp2); fold 129: 223 at the merge base + 2 (fold 128: the join link's hide scene, jlk5 and jlk6) - 76 retired with the folder join (FOLDER_JOIN_RETIRED, P4) - 2 (P2: 15a, 15b, the six-digit code) - 14 (P2: the paste box and the check code: 15ac, 15ah, 15ap, 15aq, 15at, 15al, 15an, 15av, 15aw, 15ax, 15bb, 15bc, b3a2-2 and its plant b3a2-p2) */
+const EXPECTED = 104; /* 109 less 15cv, 15cw, 15cy, 15da and 15db, gone with the withdrawn and unkept cards; then 136 less the legs retired with the invitation link (see the commit that removed it); before that: 225 - 76 - 2 - 14 + 2 + 5 - 5 + 1:  the door full for the moment: + 1 (15fd);  the key step went: - 5 (15aj, 15de, 15dl, 987j and its plant 987k);  the Join confirm as designed: + 5 (jxc1 to jxc4 and their plants jxc5); one team at a time: + 2 (otp1 and its plants otp2); fold 129: 223 at the merge base + 2 (fold 128: the join link's hide scene, jlk5 and jlk6) - 76 retired with the folder join (FOLDER_JOIN_RETIRED, P4) - 2 (P2: 15a, 15b, the six-digit code) - 14 (P2: the paste box and the check code: 15ac, 15ah, 15ap, 15aq, 15at, 15al, 15an, 15av, 15aw, 15ax, 15bb, 15bc, b3a2-2 and its plant b3a2-p2) */
 
 let asserted = 0, failed = 0, skipped = 0;
 function check(ok, line) {
@@ -1143,18 +1143,13 @@ try {
   const pendingSaid = cardSaid(pendingHtml, PENDING_EN, PENDING_PL) && pendingKept && pendingHtml.en.indexOf(escPage(STAYS_EN)) < 0
     && pendingHtml.en.indexOf(escPage(COPY.waitEn)) < 0 && pendingHtml.pl.indexOf(COPY.waitPl) < 0
     && pendingHtml.en.indexOf('data-join="cancel"') < 0 && pendingHtml.en.indexOf('data-join="ask"') < 0;
-  /* The shell's own state once the relay has taken the withdrawal. */
-  const takenDesk = await relayDesk("g2-taken-card", { withdrawn: true },
-    { teamKeys: { [relayTeam]: { 1: keptKey } }, teamSeen: [relayTeam] });
-  const staysHtml = await bothLang(takenDesk);
-  const staysSaid = cardSaid(staysHtml, STAYS_EN, STAYS_PL)
-    && staysHtml.en.indexOf('data-join="cancel"') < 0 && staysHtml.en.indexOf('data-join="ask"') >= 0
-    && staysHtml.en.indexOf(escPage(COPY.waitEn)) < 0 && staysHtml.pl.indexOf(COPY.waitPl) < 0 && staysHtml.en.indexOf(escPage(LEFT_EN)) < 0;
+  /* MOVED: 15cp also held the card once the relay took the withdrawal ("Request withdrawn", with Ask again); a door join's withdrawal,
+     taken or refused for good, ends the join (refusedWithdrawEnds), so that card and the unkept one are gone, and with them 15cv,
+     15cw, 15cy, 15da and 15db. */
   if (langWas == null) ST.lsDel("eUiLang"); else ST.lsSet("eUiLang", langWas);
-  check(pendingSaid && staysSaid,
+  check(pendingSaid,
     "15cp cancelling a join the relay has already accepted, through the shell, says the request is being withdrawn, with nothing to press, until the relay takes the"
-    + " withdrawal, and then says it is withdrawn and this desk keeps what the invitation gave it, in English and in Polish, offering Ask again with no second Cancel: pending "
-    + (pendingSaid ? "said" : "not said") + ", withdrawing and key " + (pendingKept ? "kept" : "not kept") + ", taken " + (staysSaid ? "said" : "not said"));
+    + " withdrawal, in English and in Polish: pending " + (pendingSaid ? "said" : "not said") + ", withdrawing and key " + (pendingKept ? "kept" : "not kept"));
   const leftDesk = await relayDesk("h35-left-card", { withdrawn: true }, { teamLeft: { [relayTeam]: "2026-09-01T08:30:00.000Z" }, teamBarred: [relayTeam], teamPins: {}, teamShown: {} });
   const leftHtml = await bothLang(leftDesk);
   const leftSaid = cardSaid(leftHtml, LEFT_EN, LEFT_PL) && leftHtml.en.indexOf(escPage(STAYS_EN)) < 0 && leftHtml.pl.indexOf(STAYS_PL) < 0;
@@ -1262,63 +1257,6 @@ try {
   }
   {
     if (PLANTS_OFF) {
-      skip("15cv lifting plant:h35-keep undoes a cancel the relay has already accepted, so the withdrawn sentence is absent");
-    } else {
-      const mainPath = path.join(ROOT, "shell", "main.js");
-      const before = shellText(mainPath);
-      const lines = before.toString("utf8").split(/\n/);
-      const at = lines.findIndex(l => l.indexOf("plant:h35-keep") >= 0);
-      let turned = false, detail = "plant line absent";
-      if (at >= 0) {
-        lines.splice(at, 1);
-        const ud = path.join(LAB, "h35-cancel-plant");
-        fs.mkdirSync(ud, { recursive: true });
-        fs.writeFileSync(path.join(ud, "desk.json"), cancelSeed, "utf8");
-        const planted = loadDesk(ud, lines.join("\n"));
-        await planted.ask("etiuda:branch-identity", true);
-        ST.lsSet("eUiLang", "en");
-        await pageOn(planted);
-        await press("cancel");
-        const html = TJ.teamJoinEmptyHtml();
-        turned = html.indexOf(escPage(STAYS_EN)) < 0;
-        detail = turned ? "the withdrawn sentence was absent" : "the withdrawn sentence was still said";
-      }
-      const same = (shellText(mainPath) === before);
-      if (langWas == null) ST.lsDel("eUiLang"); else ST.lsSet("eUiLang", langWas);
-      check(turned && same, "15cv lifting plant:h35-keep undoes a cancel the relay has already accepted, so the withdrawn sentence is absent (FAIL 15cp cancelling a join the relay has already accepted, through the shell, says the request is withdrawn: not said): "
-        + detail + ", sha " + (same ? "restored" : "differs"));
-    }
-  }
-  {
-    if (PLANTS_OFF) {
-      skip("15cw lifting plant:e4-card, the card after a withdrawal says no withdrawn sentence and offers no Ask again");
-    } else {
-      const joinPath = path.join(ROOT, "src", "modules", "team-join.js");
-      const before = fs.readFileSync(joinPath);
-      const lines = before.toString("utf8").split(/\n/);
-      const at = lines.findIndex(l => l.indexOf("plant:e4-card") >= 0);
-      let turned = false, detail = "plant line absent";
-      if (at >= 0) {
-        lines.splice(at, 3);
-        const dir = fs.mkdtempSync(path.join(LAB, "join-plant-"));
-        const modulesUrl = pathToFileURL(path.join(ROOT, "src", "modules")).href;
-        fs.writeFileSync(path.join(dir, "team-join.js"), lines.join("\n").replace(/from "\.\//g, 'from "' + modulesUrl + "/"), "utf8");
-        const planted = await import(pathToFileURL(path.join(dir, "team-join.js")).href);
-        window.E_HOST = hostOver(takenDesk);
-        planted.wireTeamJoin();
-        await new Promise(r => setTimeout(r, 30));
-        ST.lsSet("eUiLang", "en");
-        const html = planted.teamJoinEmptyHtml();
-        turned = html.indexOf(escPage(STAYS_EN)) < 0 && html.indexOf('data-join="ask"') < 0;
-        detail = turned ? "neither the withdrawn sentence nor Ask again" : JSON.stringify(html.replace(/<svg[\s\S]*?<\/svg>/g, "").slice(0, 180));
-      }
-      const same = fs.readFileSync(joinPath).equals(before);
-      if (langWas == null) ST.lsDel("eUiLang"); else ST.lsSet("eUiLang", langWas);
-      check(turned && same, "15cw lifting plant:e4-card, the card after a withdrawal says no withdrawn sentence and offers no Ask again (FAIL 15cp cancelling a join the relay has already accepted, through the shell, says the request is withdrawn: not said): "
-        + detail + ", sha " + (same ? "restored" : "differs"));
-    }
-  }  {
-    if (PLANTS_OFF) {
       skip("15cx lifting plant:g2-card, a withdrawal the relay has not taken shows the plain waiting card with Cancel");
     } else {
       const joinPath = path.join(ROOT, "src", "modules", "team-join.js");
@@ -1350,18 +1288,6 @@ try {
   const UNKEPT_PL = "Nie udało się wycofać prośby. Lider zespołu może ją widzieć do czasu jej wygaśnięcia. Dołączenie wymaga teraz nowego zaproszenia od lidera zespołu.";
   const HELD_EN = "The request is withdrawn once the team's licence is renewed. Until then the team leader may still see it.";
   const HELD_PL = "Prośba zostanie wycofana po odnowieniu licencji zespołu. Do tego czasu lider zespołu może ją jeszcze widzieć.";
-  const unkeptDesk = await relayDesk("c5-unkept-card", { unkept: true });
-  const unkeptHtml = await bothLang(unkeptDesk);
-  const unkeptSaid = cardSaid(unkeptHtml, UNKEPT_EN, UNKEPT_PL)
-    && unkeptHtml.en.indexOf('data-join="ask"') < 0 && unkeptHtml.en.indexOf('data-join="cancel"') < 0
-    /* Board 1017 moved this: the card once offered Join a team, the paste; it offers Load another catalog file alone now. */
-    && unkeptHtml.en.indexOf('data-join="load"') >= 0 && unkeptHtml.en.indexOf('data-join="join"') < 0
-    && unkeptHtml.en.indexOf(escPage(PENDING_EN)) < 0 && unkeptHtml.pl.indexOf(PENDING_PL) < 0
-    && unkeptHtml.en.indexOf(escPage(STAYS_EN)) < 0;
-  if (langWas == null) ST.lsDel("eUiLang"); else ST.lsSet("eUiLang", langWas);
-  check(unkeptSaid,
-    "15cy a withdrawal the relay refuses for good ends the waiting and the card says the invitation is past its keep, in English and in Polish, with Load another catalog file, no Join a team (board 1017: the paste is gone) and no Ask again: "
-    + (unkeptSaid ? "said" : "not said"));
   const heldDesk = await relayDesk("c5-held-card", { withdrawing: true, readonly: true });
   const heldHtml = await bothLang(heldDesk);
   const heldSaid = cardSaid(heldHtml, HELD_EN, HELD_PL)
@@ -1372,38 +1298,6 @@ try {
   check(heldSaid,
     "15cz a withdrawal while the team's relay is read-only says it takes the withdrawal when the relay is renewed, in English and in Polish, with nothing to press: "
     + (heldSaid ? "said" : "not said"));
-  check(pendingSaid && staysSaid,
-    "15da the plain path still says the pending sentence and then the withdrawn one, in English and in Polish: pending "
-    + (pendingSaid ? "said" : "not said") + ", withdrawn " + (staysSaid ? "said" : "not said"));
-  {
-    if (PLANTS_OFF) {
-      skip("15db lifting plant:c5-card-unkept leaves the past-keep sentence unsaid");
-    } else {
-      const joinPath = path.join(ROOT, "src", "modules", "team-join.js");
-      const before = fs.readFileSync(joinPath);
-      const lines = before.toString("utf8").split(/\n/);
-      const at = lines.findIndex(l => l.indexOf("plant:c5-card-unkept") >= 0);
-      let turned = false, detail = "plant line absent";
-      if (at >= 0) {
-        lines.splice(at - 2, 3);
-        const dir = fs.mkdtempSync(path.join(LAB, "join-plant-"));
-        const modulesUrl = pathToFileURL(path.join(ROOT, "src", "modules")).href;
-        fs.writeFileSync(path.join(dir, "team-join.js"), lines.join("\n").replace(/from "\.\//g, 'from "' + modulesUrl + "/"), "utf8");
-        const planted = await import(pathToFileURL(path.join(dir, "team-join.js")).href);
-        window.E_HOST = hostOver(unkeptDesk);
-        planted.wireTeamJoin();
-        await new Promise(r => setTimeout(r, 30));
-        ST.lsSet("eUiLang", "en");
-        const html = planted.teamJoinEmptyHtml();
-        turned = html.indexOf(escPage(UNKEPT_EN)) < 0;
-        detail = turned ? "the past-keep sentence was absent" : "the past-keep sentence was still said";
-      }
-      const same = fs.readFileSync(joinPath).equals(before);
-      if (langWas == null) ST.lsDel("eUiLang"); else ST.lsSet("eUiLang", langWas);
-      check(turned && same, "15db lifting plant:c5-card-unkept leaves the past-keep sentence unsaid (FAIL 15cy a withdrawal the relay refuses for good ends the waiting: not said): "
-        + detail + ", sha " + (same ? "restored" : "differs"));
-    }
-  }
   {
     if (PLANTS_OFF) {
       skip("15dc lifting plant:c5-card-held leaves the read-only sentence unsaid");

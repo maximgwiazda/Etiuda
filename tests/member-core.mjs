@@ -17,7 +17,7 @@ import { createRequire } from "node:module";
 import { shellText, fileOf } from "./shell-code.cjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const EXPECTED = 33; /* + 3 (lg1 to lg3, the link gone); 37 less 16s, retired with the check code (P2), less 16n, 17b, 17c, 17h and the two 17i, retired with the folder invitation (P2) */
+const EXPECTED = 34; /* + 1 (lg4, the words of the link gone); + 3 (lg1 to lg3, the link gone); 37 less 16s, retired with the check code (P2), less 16n, 17b, 17c, 17h and the two 17i, retired with the folder invitation (P2) */
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -587,6 +587,17 @@ if (M && J) {
   const nsh = fs.readFileSync(path.join(ROOT, "shell", "installer.nsh"), "utf8"), eb = fs.readFileSync(path.join(ROOT, "electron-builder.js"), "utf8");
   check(!/WriteRegStr \w+ "Software\\Classes\\etiuda[\\"]/.test(nsh) && !/\bprotocols\s*:/.test(eb),
     "lg3 the installer writes no etiuda: scheme and the build declares none");
+  /* The words a person reads: a string of the table, either language, or one a module asks t() for, never pairs a link with joining. */
+  const LINK = /\blink(s|u|iem|i|a|ów)?\b|odnośnik/i, JOINING = /invit|zapros|zaprosz|\bjoin|dołącz|ask again|poproś ponownie|request|prośb|\bteam|zesp/i;
+  const said = [];
+  for (const f of fs.readdirSync(path.join(ROOT, "src", "modules")).filter(f => f.endsWith(".js"))) {
+    const text = fs.readFileSync(path.join(ROOT, "src", "modules", f), "utf8");
+    const re = f === "ui-lang.js" ? /"((?:[^"\\\n]|\\.)*)"/g : /\bt\("((?:[^"\\\n]|\\.)*)"\)/g;
+    let m;
+    while ((m = re.exec(text))) if (LINK.test(m[1]) && JOINING.test(m[1])) said.push(f + ": " + m[1].slice(0, 90));
+  }
+  check(said.length === 0, "lg4 no interface string, English or Polish, words joining a team by a link (a new link, a link opened here, Ask again without one): "
+    + (said.length ? said.slice(0, 3).join("; ") : "none"));
 }
 
 console.log("#counts checks=" + asserted + " failed=" + failed + " expected=" + EXPECTED);

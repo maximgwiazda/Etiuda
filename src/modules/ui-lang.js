@@ -1712,10 +1712,8 @@ UI_STRINGS.pl={
   /* Claudette's words, 2026-10-27. */
   "Withdrawing the request. The team leader may still see it for a short time.":"Trwa wycofywanie prośby. Lider zespołu może ją jeszcze przez chwilę widzieć.",
   /* Claudette's words, 2026-10-27. */
-  "The request could not be withdrawn. The team leader may still see it until it expires. Joining now needs a new invitation from the team leader.":"Nie udało się wycofać prośby. Lider zespołu może ją widzieć do czasu jej wygaśnięcia. Dołączenie wymaga teraz nowego zaproszenia od lidera zespołu.",
   /* Claudette's words, 2026-10-27. */
   "The request is withdrawn once the team's licence is renewed. Until then the team leader may still see it.":"Prośba zostanie wycofana po odnowieniu licencji zespołu. Do tego czasu lider zespołu może ją jeszcze widzieć.",
-  "Request withdrawn. Ask again sends it again without a new link.":"Prośbę wycofano. Poproś ponownie wyśle ją jeszcze raz bez nowego linku.",
   /* Claudette's words, 2026-10-27. */
   "This desk has left the team and keeps nothing the invitation gave it.":"To stanowisko opuściło zespół i nie ma już niczego, co dało mu zaproszenie.",
   "Its request is being withdrawn. The team leader may still see it for a short time.":"Prośba jest wycofywana. Lider zespołu może ją jeszcze przez chwilę widzieć.",

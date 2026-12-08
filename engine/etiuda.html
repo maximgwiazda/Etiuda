@@ -10044,10 +10044,8 @@ What is typed here stays in this browser.`;
     /* Claudette's words, 2026-10-27. */
     "Withdrawing the request. The team leader may still see it for a short time.": "Trwa wycofywanie prośby. Lider zespołu może ją jeszcze przez chwilę widzieć.",
     /* Claudette's words, 2026-10-27. */
-    "The request could not be withdrawn. The team leader may still see it until it expires. Joining now needs a new invitation from the team leader.": "Nie udało się wycofać prośby. Lider zespołu może ją widzieć do czasu jej wygaśnięcia. Dołączenie wymaga teraz nowego zaproszenia od lidera zespołu.",
     /* Claudette's words, 2026-10-27. */
     "The request is withdrawn once the team's licence is renewed. Until then the team leader may still see it.": "Prośba zostanie wycofana po odnowieniu licencji zespołu. Do tego czasu lider zespołu może ją jeszcze widzieć.",
-    "Request withdrawn. Ask again sends it again without a new link.": "Prośbę wycofano. Poproś ponownie wyśle ją jeszcze raz bez nowego linku.",
     /* Claudette's words, 2026-10-27. */
     "This desk has left the team and keeps nothing the invitation gave it.": "To stanowisko opuściło zespół i nie ma już niczego, co dało mu zaproszenie.",
     "Its request is being withdrawn. The team leader may still see it for a short time.": "Prośba jest wycofywana. Lider zespołu może ją jeszcze przez chwilę widzieć.",
@@ -19248,19 +19246,6 @@ What is typed here stays in this browser.`;
       }
       let backTitle = joiningTitle;
       if (j.invite.door === true) backTitle = t("Withdrawing the request to join");
-      if (j.withdrawn === true) return {
-        title: joiningTitle,
-        /* plant:e4-card */
-        line: t("Request withdrawn. Ask again sends it again without a new link."),
-        body: meta,
-        acts: [["ask", t("Ask again")]]
-      };
-      if (j.unkept === true) return {
-        title: joiningTitle,
-        line: t("The request could not be withdrawn. The team leader may still see it until it expires. Joining now needs a new invitation from the team leader."),
-        body: meta,
-        acts: [["load", t("Load another catalog file")]]
-      };
       if (j.withdrawing === true && j.readonly === true) return {
         title: backTitle,
         line: t("The request is withdrawn once the team's licence is renewed. Until then the team leader may still see it."),
@@ -19484,8 +19469,6 @@ What is typed here stays in this browser.`;
     const offer = document.getElementById("eCatalogOffer");
     if (offer) dismissNode(offer);
     const p = joinParts();
-    let noHide = false;
-    noHide = !!(p.confirm || p.acts.some((a) => a[0] === "back"));
     const from = inviteConfirmFrom();
     const b = openTeamBubble({
       id: "eTeamJoin",
@@ -19493,7 +19476,7 @@ What is typed here stays in this browser.`;
       cls: p.confirm ? "jx" : "",
       origin: from || void 0,
       hang: !!from,
-      html: p.confirm ? joinConfirmHtml(p, "ejTitle") : '<h3 id="ejTitle">' + esc(p.title) + '</h3><p class="ec-sub">' + esc(p.line) + "</p>" + p.body + '<div class="tour-actions">' + (noHide ? "" : '<button type="button" class="btn" data-join="hide">' + esc(t("Hide")) + "</button>") + p.acts.map((a, i) => '<button type="button" class="btn' + (a[3] ? " " + a[3] : i ? "" : " primary") + '" data-join="' + a[0] + '"' + (a[2] ? " disabled" : "") + ">" + esc(a[1]) + "</button>").join("") + "</div>",
+      html: p.confirm ? joinConfirmHtml(p, "ejTitle") : '<h3 id="ejTitle">' + esc(p.title) + '</h3><p class="ec-sub">' + esc(p.line) + "</p>" + p.body + '<div class="tour-actions"><button type="button" class="btn" data-join="hide">' + esc(t("Hide")) + "</button>" + p.acts.map((a, i) => '<button type="button" class="btn' + (a[3] ? " " + a[3] : i ? "" : " primary") + '" data-join="' + a[0] + '"' + (a[2] ? " disabled" : "") + ">" + esc(a[1]) + "</button>").join("") + "</div>",
       onClose: () => {
         if (joinBubbleClose === close) joinBubbleClose = null;
       },
