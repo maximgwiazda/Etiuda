@@ -1026,52 +1026,55 @@ check(ex.ok, "im13c the legs' exit: a leg named on the command line that ends wi
 
 /* im13d: short-stage's reading of the failure log, over the log the installer's own macro writes (runFailLog above): this run's
    block is the last one past the size recorded before the run, and the leg wants its code 23, this product, and a step naming the file
-   left out as etiudaStageWhole words it ("<the staged path> is not there"). */
+   left out as missing. The step is the one etiudaStageWhole itself gives for a stage short of that file (judged above, replayed), and the
+   line a hosted run logged; a path before the name is taken too. */
 const logRule = (src, nsh) => {
   let says = null;
   try { says = new Function(fnText(src, "failLogBlocks") + fnText(src, "failLogSays") + "\nreturn failLogSays;")(); } catch (e) { return { ok: false, why: "unread: " + e.message }; }
   const write = (files, codeArgs) => runFailLog(nsh, codeArgs, files, "T");
   const text = files => files.map.get("T\\etiuda-setup-failure.log") || "";
-  const want = { code: 23, product: "Etiuda Test Service", file: "LICENSE.electron.txt" };
+  const product = "Etiuda Test Service";
+  /* The installer's own step for a stage missing `rel`, with its code. */
+  const realStep = rel => { const j = judged(nsh, [], t => t.files.delete("S\\" + rel)); return j && j.code === "23" ? j.why : ""; };
+  const rootStep = realStep("Etiuda.exe"), deepStep = realStep("locales\\pl.pak");
+  const said = (step, file, code) => { const x = { map: new Map() }; write(x, [code || "23", step, "none"]); return says(text(x), 0, { code: 23, product, file }); };
   const cases = {};
+  cases.replayed = !!rootStep && !!deepStep;
   const a = { map: new Map() };
-  write(a, ["24", "stage\\Etiuda.exe stays open elsewhere", "32"]);
+  write(a, ["24", "Etiuda.exe stays open elsewhere", "32"]);
   const fromA = text(a).length;
-  write(a, ["23", "C:\\Lab\\app.etiuda-staged\\LICENSE.electron.txt is not there", "none"]);
-  const got = says(text(a), fromA, want);
-  cases.thisRuns = got.ok && got.block.code === "23" && got.block.step === "C:\\Lab\\app.etiuda-staged\\LICENSE.electron.txt is not there"
-    && got.block.windows === "none" && got.block.time === "1999-03-04 05:06:07" && got.block.product === "Etiuda Test Service";
-  cases.caseOfName = says(text(a).replace("LICENSE.electron.txt", "license.electron.txt"), fromA, want).ok;
+  write(a, ["23", rootStep, "none"]);
+  const got = says(text(a), fromA, { code: 23, product, file: "Etiuda.exe" });
+  cases.thisRuns = got.ok && got.block.code === "23" && got.block.step === rootStep && got.block.windows === "none"
+    && got.block.time === "1999-03-04 05:06:07" && got.block.product === product;
+  cases.deeper = said(deepStep, "locales\\pl.pak").ok;
+  cases.hostedLine = said("LICENSE.electron.txt is not there", "LICENSE.electron.txt").ok;
+  cases.caseOfName = said("license.electron.txt is not there", "LICENSE.electron.txt").ok;
+  cases.underAPath = said("C:\\Lab\\app.etiuda-staged\\LICENSE.electron.txt is not there", "LICENSE.electron.txt").ok;
   const b = { map: new Map() };
-  write(b, ["23", "C:\\Lab\\app.etiuda-staged\\LICENSE.electron.txt is not there", "none"]);
-  const quiet = says(text(b), text(b).length, want);
+  write(b, ["23", "LICENSE.electron.txt is not there", "none"]);
+  const quiet = says(text(b), text(b).length, { code: 23, product, file: "LICENSE.electron.txt" });
   cases.olderOnly = !quiet.ok && quiet.block === null;
-  const c = { map: new Map() };
-  write(c, ["23", "an earlier run", "none"]);
-  const fromC = text(c).length;
-  write(c, ["24", "C:\\Lab\\app.etiuda-staged\\LICENSE.electron.txt is not there", "none"]);
-  cases.otherCode = !says(text(c), fromC, want).ok && says(text(c), fromC, want).block.code === "24";
+  const otherCode = said("LICENSE.electron.txt is not there", "LICENSE.electron.txt", "24");
+  cases.otherCode = !otherCode.ok && otherCode.block.code === "24";
   const d = { map: new Map() };
-  write(d, ["23", "C:\\Lab\\app.etiuda-staged\\LICENSE.electron.txt is not there", "none"]);
-  const otherProduct = text(d).replace("Etiuda Test Service setup stopped", "Etiuda Studio setup stopped");
-  cases.otherProduct = !says(otherProduct, 0, want).ok && says(otherProduct, 0, want).block.product === "Etiuda Studio";
-  const e = { map: new Map() };
-  write(e, ["23", "C:\\Lab\\app.etiuda-staged\\ffmpeg.dll is not there", "none"]);
-  cases.otherFile = !says(text(e), 0, want).ok;
-  const f = { map: new Map() };
-  write(f, ["23", "C:\\Lab\\app.etiuda-staged\\xLICENSE.electron.txt is not there", "none"]);
-  cases.longerName = !says(text(f), 0, want).ok;
-  const g = { map: new Map() };
-  write(g, ["23", "C:\\Lab\\app.etiuda-staged\\etiuda-files.ini names no file at entry 3", "none"]);
-  cases.otherStep = !says(text(g), 0, want).ok;
-  cases.nothing = !says("", 0, want).ok;
+  write(d, ["23", "LICENSE.electron.txt is not there", "none"]);
+  const otherProduct = text(d).replace(product + " setup stopped", "Etiuda Studio setup stopped");
+  cases.otherProduct = !says(otherProduct, 0, { code: 23, product, file: "LICENSE.electron.txt" }).ok;
+  cases.otherFile = !said("ffmpeg.dll is not there", "LICENSE.electron.txt").ok;
+  cases.longerName = !said("xLICENSE.electron.txt is not there", "LICENSE.electron.txt").ok
+    && !said("C:\\Lab\\xLICENSE.electron.txt is not there", "LICENSE.electron.txt").ok;
+  const listStep = (() => { const j = judged(nsh, [], t => t.files.set("S\\etiuda-files.ini", F(1, STAGE_LIST.replace("2=locales\\pl.pak\r\n", "")))); return j ? j.why : ""; })();
+  cases.otherStep = !!listStep && !said(listStep, "locales\\pl.pak").ok;
+  cases.nothing = !says("", 0, { code: 23, product, file: "LICENSE.electron.txt" }).ok;
   const off = Object.keys(cases).filter(k => !cases[k]);
-  return { ok: !off.length, why: off.join(",") };
+  return { ok: !off.length, why: off.join(",") + (off.length ? " (the installer's step: " + JSON.stringify(rootStep) + ")" : "") };
 };
 const lg = tryOr(() => logRule(LEGS, NSH), { ok: false, why: "threw" });
 check(lg.ok, "im13d short-stage reads the failure log the installer writes: the last block past the size before the run, its code, step,"
-  + " windows and time; it wants code 23, this product and a step naming the file left out as missing; an earlier run's block alone is no"
-  + " block, and another code, another product, another file or another step is refused", lg.why);
+  + " windows and time; it wants code 23, this product and the step etiudaStageWhole gives for the file left out (\"<file> is not there\","
+  + " as a hosted run logged it, or under a path); an earlier run's block alone is no block, and another code, another product, another"
+  + " file or another step is refused", lg.why);
 {
   const since = liftLine(LEGS, "fail-log-since", "  const blocks = failLogBlocks(String(text));");
   check(!!since && !tryOr(() => logRule(since, NSH), { ok: false }).ok, "im13d control: the whole log read, so an earlier run's block stands in, reads red");

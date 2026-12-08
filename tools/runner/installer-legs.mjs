@@ -1476,14 +1476,16 @@ function failLogBlocks(text) {
 }
 /* What the log says of one run: its last block among those appended past `from`, the file's size in bytes before the run (the text read
    as latin1, one character a byte), so a block an earlier run left never stands in. ok where that block carries want.code, names
-   want.product, and its step names want.file as missing, as etiudaStageWhole words it: "<the staged path> is not there". */
+   want.product, and its step names want.file as missing, as etiudaStageWhole words it: "<the list's entry> is not there", or the
+   same under a path. */
 function failLogSays(text, from, want) {
   const blocks = failLogBlocks(String(text).slice(from)); /* plant:fail-log-since */
   const block = blocks.length ? blocks[blocks.length - 1] : null;
   if (!block) return { block, ok: false, code: false, product: false, step: false };
   const code = block.code === String(want.code); /* plant:fail-log-code */
   const product = block.product === want.product; /* plant:fail-log-product */
-  const step = block.step.toLowerCase().endsWith("\\" + String(want.file).toLowerCase() + " is not there"); /* plant:fail-log-step */
+  const gone = String(want.file).toLowerCase() + " is not there", said = block.step.toLowerCase();
+  const step = said === gone || said.endsWith("\\" + gone); /* plant:fail-log-step */
   return { block, ok: code && product && step, code, product, step };
 }
 async function shortStage(rec) {
