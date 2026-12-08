@@ -39,7 +39,11 @@
  *       a  the uninstall's end counts only samples after the spawn and wants a window of the uninstaller first
  *       b  one pattern names the uninstaller's processes, its temporary copy Un.exe among them
  *       c  a leg named on the command line that gives no verdict turns the run red
- *       d  short-stage reads the block its refused install appended to the failure log
+ *       d  short-stage reads the block its refused install appended to the failure log: code 23, its product, the file left out
+ *       e  a process of the uninstaller's name counts only among the descendants of the stub the phase started
+ *       f  the uninstall phase counts and presses only its own windows
+ *       g  a silent uninstall ends without wanting a window
+ *       h  the runner's call sites use the helpers above
  * Each check is followed by its controls: one deciding line changed in memory, which must read red alone.
  */
 import { spawnSync } from "node:child_process";
