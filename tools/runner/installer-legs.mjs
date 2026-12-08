@@ -2129,9 +2129,10 @@ function rnrSpawners(samples, firstPid) {
 /* THE UNINSTALL'S END, off the samples by the wall clock this process and the watcher share, so only samples taken after the spawn
    count. Done once a window of the uninstaller was seen and then UN_END.quiet samples in a row, the first at least UN_END.minS after
    the spawn, show no window and none of its processes; no window within UN_END.firstWindowS ends the phase as a fault, never as done.
-   A silent uninstall (/S) shows no window, so it wants none: the quiet samples alone end it, still counted from the spawn. */
+   A silent uninstall (/S) shows no window, so it wants none: the quiet samples end it, still counted from the spawn, once a sample after
+   the spawn saw it running or its stub ended 0 (exit, as rnrRun saw it); a stub that ended otherwise with nothing seen is a fault. */
 const UN_END = { minS: 5, quiet: 3, firstWindowS: 60 };
-function uninstallEnd(samples, spawnMs, silent) {
+function uninstallEnd(samples, spawnMs, silent, exit) {
   const after = samples.filter((x) => Number(x.w) >= spawnMs); /* plant:un-end-after-spawn */
   const driven = !silent; /* plant:un-end-silent */
   const seen = driven ? after.findIndex((x) => (x.wins | 0) > 0) : -1; /* plant:un-end-window-seen */
@@ -2139,12 +2140,17 @@ function uninstallEnd(samples, spawnMs, silent) {
     const last = after[after.length - 1];
     return !!last && Number(last.w) - spawnMs >= UN_END.firstWindowS * 1000 ? "no window of the uninstaller within " + UN_END.firstWindowS + " s of its start" : false;
   }
+  if (!driven) {
+    const ex = exit || {};
+    const ran = after.some((x) => (x.setup | 0) > 0 || (x.others | 0) > 0) || (ex.exited && ex.code === 0); /* plant:un-end-silent-ran */
+    if (!ran) return ex.exited ? "the uninstaller ended with code " + ex.code + " before anything of it was seen" : false;
+  }
   const tail = after.slice(seen + 1).slice(-UN_END.quiet);
   return tail.length === UN_END.quiet && Number(tail[0].w) - spawnMs >= UN_END.minS * 1000
     && tail.every((x) => (x.wins | 0) === 0 && (x.others | 0) === 0 && (x.setup | 0) === 0);
 }
 
-/** One phase: `exe` started with `args` beside the watcher; ends where `finished(samples, exited, spawnMs)` is true, where it gives a
+/** One phase: `exe` started with `args` beside the watcher; ends where `finished(samples, exited, spawnMs, code)` is true, where it gives a
     reason (a fault), at the bound, or at a storm. */
 async function rnrRun(rec, leg, tag, exe, args, o) {
   const out = path.join(LAB, "rnr-" + leg + "-" + tag + ".jsonl"), stop = out + ".stop", pidFile = out + ".pid";
@@ -2164,7 +2170,7 @@ async function rnrRun(rec, leg, tag, exe, args, o) {
     await sleep(1000);
     const s = rnrRead(out), j = rnrJudge(s);
     if (o.setupRules && (j.maxSetup >= RNR_STORM_CAP || j.maxWins >= RNR_STORM_CAP)) { storm = true; break; }
-    const end = o.finished(s, exited, t0);
+    const end = o.finished(s, exited, t0, code);
     if (end === true) { finished = true; break; }
     if (typeof end === "string" && end) { stopped = end; break; }
   }
@@ -2291,7 +2297,7 @@ async function reinstallNoReboot(rec, ask, other) {
     if (!un || !fs.existsSync(un)) { faults.push("cycle " + c + ": no uninstaller named by the Apps entry (" + oneLine(entry) + ")"); break; }
     const unArgs = entry.slice(entry.indexOf(un) + un.length + 1).trim().split(/\s+/).filter(Boolean);
     const silent = unArgs.indexOf("/S") >= 0;
-    const unDone = (smp, exited, spawnMs) => uninstallEnd(smp, spawnMs, silent);
+    const unDone = (smp, exited, spawnMs, code) => uninstallEnd(smp, spawnMs, silent, { exited, code });
     const u = await rnrRun(rec, leg, p + "uninstall", un, unArgs, { title: "Uninstall", product: productOf(builds[cur]), drive: "uninstall", procExe: un, app: prog, setupRules: false, hungRule: true, ownWindows: true, what: "the uninstall", finished: unDone });
     faults.push(...u.faults.map((f) => "cycle " + c + " uninstall: " + f));
     await sleep(3000);

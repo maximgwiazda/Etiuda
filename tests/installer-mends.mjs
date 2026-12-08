@@ -40,10 +40,11 @@
  *       b  one pattern names the uninstaller's processes, its temporary copy Un.exe among them
  *       c  a leg named on the command line that gives no verdict turns the run red
  *       d  short-stage reads the block its refused install appended to the failure log: code 23, its product, the file left out
- *       e  a process of the uninstaller's name counts only among the descendants of the stub the phase started
+ *       e  a process of the uninstaller's name counts only within the stub's tree, kept by creation time across samples
  *       f  the uninstall phase counts and presses only its own windows
- *       g  a silent uninstall ends without wanting a window
+ *       g  a silent uninstall ends without wanting a window, once it was seen running or its stub ended 0
  *       h  the runner's call sites use the helpers above
+ *       i  the small readings: the programs an event names, the watcher's clock, the log's bytes, the temp folder
  * Each check is followed by its controls: one deciding line changed in memory, which must read red alone.
  */
 import { spawnSync } from "node:child_process";
@@ -877,29 +878,41 @@ check(ue.ok, "im13a the uninstall's end counts only samples after the spawn: ten
 }
 
 /* im13g: a silent uninstall (/S) shows no window, so it ends on the quiet rule alone, still counted from the spawn, and never meets the
-   no-window fault; the reinstall legs' uninstall passes /S to it only where its arguments carry it (the entry's UninstallString does not). */
+   no-window fault; but only once it was seen running, in a sample after the spawn, or its stub ended 0. A stub that ended with another
+   code before anything of it was seen is a fault naming the code. The reinstall legs' uninstall passes /S to it only where its arguments
+   carry it (the entry's UninstallString does not), and the exit as rnrRun saw it. */
 const unSilent = src => {
   let fn = null;
   try { fn = new Function(constLine(src, "UN_END") + fnText(src, "uninstallEnd") + "\nreturn uninstallEnd;")(); } catch (e) { return { ok: false, why: "unread: " + e.message }; }
   const pre = run(-2.5, -0.5, () => smp(0));
+  const running = { exited: false, code: null }, clean = { exited: true, code: 0 }, refused = { exited: true, code: 2 };
+  const ten = pre.concat(run(0.5, 9.5, s => smp(s)));
   const cases = {
-    tenEmpty: fn(pre.concat(run(0.5, 9.5, s => smp(s))), SPAWN, true) === true,
-    quietBeforeMinimum: fn(pre.concat(run(0.5, 3.5, s => smp(s))), SPAWN, true) === false,
-    beforeSpawnOnly: fn(run(-5.5, -0.5, () => smp(0)), SPAWN, true) === false,
-    processLeft: fn(pre.concat(run(0.5, 9.5, s => smp(s, 0, 1, 0))), SPAWN, true) === false,
-    noWindowFault: fn(pre.concat(run(0.5, 61.5, s => smp(s, 0, 1, 0))), SPAWN, true) === false,
-    drivenUnchanged: fn(pre.concat(run(0.5, 9.5, s => smp(s))), SPAWN, false) === false,
-    wired: /const silent = unArgs\.indexOf\("\/S"\) >= 0;/.test(src) && /=> uninstallEnd\(smp, spawnMs, silent\)/.test(src),
+    nothingSeen: fn(ten, SPAWN, true, running) === false,
+    cleanExit: fn(ten, SPAWN, true, clean) === true,
+    seenRunning: fn(pre.concat([smp(0.5, 0, 0, 1)], run(1.5, 9.5, s => smp(s))), SPAWN, true, running) === true,
+    seenOnlyBeforeSpawn: fn([smp(-2.5, 0, 1, 1)].concat(run(0.5, 9.5, s => smp(s))), SPAWN, true, running) === false,
+    refusedUnseen: /code 2/.test(String(fn(ten, SPAWN, true, refused))),
+    quietBeforeMinimum: fn(pre.concat(run(0.5, 3.5, s => smp(s))), SPAWN, true, clean) === false,
+    beforeSpawnOnly: fn(run(-5.5, -0.5, () => smp(0)), SPAWN, true, running) === false,
+    processLeft: fn(pre.concat(run(0.5, 9.5, s => smp(s, 0, 1, 0))), SPAWN, true, running) === false,
+    noWindowFault: fn(pre.concat(run(0.5, 61.5, s => smp(s, 0, 1, 0))), SPAWN, true, running) === false,
+    drivenUnchanged: fn(ten, SPAWN, false, clean) === false,
+    wired: /const silent = unArgs\.indexOf\("\/S"\) >= 0;/.test(src) && /=> uninstallEnd\(smp, spawnMs, silent, \{ exited, code \}\)/.test(src)
+      && /o\.finished\(s, exited, t0, code\)/.test(src),
   };
   const off = Object.keys(cases).filter(k => !cases[k]);
   return { ok: !off.length, why: off.join(",") };
 };
 const us = unSilent(LEGS);
-check(us.ok, "im13g a silent uninstall ends on three empty samples from 5 s after the spawn with no window wanted and no no-window fault;"
-  + " a driven one still wants its window; the reinstall legs pass silent only where the uninstaller's arguments carry /S", us.why);
+check(us.ok, "im13g a silent uninstall ends on three empty samples from 5 s after the spawn with no window wanted and no no-window fault,"
+  + " once it was seen running after the spawn or its stub ended 0; a stub ending otherwise unseen is a fault naming its code; a driven one"
+  + " still wants its window; the reinstall legs pass silent only where the uninstaller's arguments carry /S", us.why);
 {
   const lifted = liftLine(LEGS, "un-end-silent", "  const driven = true;");
   check(!!lifted && !unSilent(lifted).ok, "im13g control: a silent uninstall held to the window rule reads red");
+  const unseen = liftLine(LEGS, "un-end-silent-ran", "  const ran = true;");
+  check(!!unseen && !unSilent(unseen).ok, "im13g control: a silent uninstall ended though nothing of it ran reads red");
 }
 
 /* im13b: the uninstaller's processes, one pattern read by the watcher, the stop after a phase and the temporary copy's helper. */
@@ -1027,7 +1040,7 @@ const wiring = src => {
   const leg = (/\nasync function shortStage\([\s\S]*?\n\}\n/.exec(src) || [])[0] || "";
   const wer = (/\nconst RNR_WER_PS = String\.raw`([\s\S]*?)\n`;\n/.exec(src) || [])[1] || "";
   const cases = {
-    clockAtSpawn: /\n  const t0 = Date\.now\(\)[^\n]*\n  const child = spawn\(exe, args/.test(body) && /o\.finished\(s, exited, t0\)/.test(body),
+    clockAtSpawn: /\n  const t0 = Date\.now\(\)[^\n]*\n  const child = spawn\(exe, args/.test(body) && /o\.finished\(s, exited, t0, code\)/.test(body),
     legUsesSaid: /failLogSays\(logText, logFrom, \{ code: 23, product: PRODUCT, file: leftOut \}\)/.test(leg) && /\n  const ok = [^\n;]*&& said\.ok;/.test(leg),
     werByPattern: /rnrWer\(since, [^\n]*, UN_COPY\)/.test(body) && !/"Un_A\.exe"|"Au_\.exe"|"Un\.exe"/.test(body)
       && /\[string\]\$Pattern/.test(wer) && /-match \$Pattern/.test(wer) && /function rnrWer\(since, names, pattern\)/.test(src) && /"-Pattern", pattern/.test(src),
@@ -1039,7 +1052,7 @@ const wr = wiring(LEGS);
 check(wr.ok, "im13h the runner's wiring: rnrRun's clock is taken at the spawn and handed to the end rule, short-stage's verdict holds"
   + " failLogSays's for this build's product and the file it left out, and Windows Error Reporting is asked by UN_COPY", wr.why);
 {
-  const late = LEGS.replace("o.finished(s, exited, t0)", "o.finished(s, exited, 0)");
+  const late = LEGS.replace("o.finished(s, exited, t0, code)", "o.finished(s, exited, 0, code)");
   check(late !== LEGS && !wiring(late).ok, "im13h control: the end rule handed another clock reads red");
   const unsaid = LEGS.replace("!facts.staged && said.ok;", "!facts.staged;");
   check(unsaid !== LEGS && !wiring(unsaid).ok, "im13h control: short-stage's verdict without the log's reads red");
