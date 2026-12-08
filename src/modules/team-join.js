@@ -703,7 +703,7 @@ function openTeamBubble(opts){
   };
   place();
   const dropHang=(opts.hang && wrap.isConnected && typeof opts.origin==="function")
-    ? hangBubble(wrap, ()=>{ const r=originRect(); return r ? opts.origin() : null; }, {width:opts.width||340, prefer:opts.prefer||"below"})
+    ? hangBubble(wrap, ()=>{ const r=originRect(); return r ? opts.origin() : null; }, {width:opts.width||340, prefer:opts.prefer||"below", leave:typeof opts.leave==="function" ? opts.leave : ()=>close()})
     : null;
   if(typeof addEventListener==="function") addEventListener("resize",place);
   let closed=false;
@@ -780,7 +780,8 @@ function openJoinBubble(){
         +esc(a[1])+'</button>').join("")
       +'</div>',
     onClose:()=>{ if(joinBubbleClose===close) joinBubbleClose=null; },
-    onEscape:()=>escape()
+    onEscape:()=>escape(),
+    leave:()=>escape() /* plant:join-leave-cancels */
   });
   /* Escape is Cancel where Cancel is the way out. */
   const escape=()=>{

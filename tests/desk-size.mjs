@@ -186,9 +186,10 @@ try {
   check(windowsOk(r), "ds15 a change of size reaches the Quick replies window and its note as it does the desk, and their dimensions follow the factor (600 by 424 is 750 by 530 at 125)", { others: r.after125.log.others, scaled: r.scaled125 });
   check(pickerOk(mainText), "ds16 the Quick replies window and its note take the kept size when they load, and the picker's place, growth for a tour step and tall reword all use the scaled dimensions");
   const bubbleOk = t => {
-    const at = t.indexOf("function showTrayBubble("), body = at < 0 ? "" : t.slice(at, at + 4200);
+    const at = t.indexOf("function showTrayBubble("), body = at < 0 ? "" : t.slice(at, at + 6000);
     return body.includes('bw.webContents.on("dom-ready", () => { sizeApply(bw); })') && body.includes("sizePx(BUBBLE_W)") && body.includes("sizePx(BUBBLE_PAD)")
-      && body.includes("size: { width: bwid, height: sizePx(h) }") && body.includes("height: sizePx(hh) + 2 * pad") && body.includes("first.tip * 100 / sizeNow()");
+      && body.includes("size: { width: sizePx(w), height: sizePx(h) }") && body.includes("width: sizePx(ww) + 2 * pad") && body.includes("height: sizePx(hh) + 2 * pad")
+      && body.includes("first.tip * 100 / sizeNow()") && body.includes("at.tip * 100 / sizeNow()");
   };
   check(bubbleOk(mainText), "ds19 the tray bubble takes the kept size at its load, and its width, padding, height and the tip's place are the scaled ones");
   domPlants.push(["ds20 lifting plant:size-bubble turns ds19 red", async () => !bubbleOk(cutOf("size-bubble"))]);

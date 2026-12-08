@@ -179,7 +179,7 @@ function sharePressed(id, fallbackOrigin){
       done.onclick=()=>close("back");
       try{ done.focus({preventScroll:true}); }catch(e){}
     }
-    hangBubble(el, originFn, {width:360});
+    hangBubble(el, originFn, {width:360, leave:()=>close()});
   };
 
   const originFn=()=>shareBtnOf(id) || fallbackOrigin || document.querySelector(cardSel(id));
@@ -287,7 +287,7 @@ function sharePressed(id, fallbackOrigin){
   cutLeaves();
   document.body.appendChild(el);
   renderPicker();
-  hangBubble(el, originFn, {width:360});
+  hangBubble(el, originFn, {width:360, leave:()=>close()});
   document.addEventListener("pointerdown", outside, true);
   el.addEventListener("keydown", e=>{
     if(e.key!=="Escape") return;
@@ -356,7 +356,7 @@ function openInboxBubble(){
       +'<button type="button" class="btn primary" data-share-in="keep">'+esc(t("Keep"))+'</button>'
       +'</div>';
     wireItemEvents(cur);
-    hangBubble(el, originFn, {width:380});
+    hangBubble(el, originFn, {width:380, leave:()=>close()});
   };
 
   const originFn=()=>document.getElementById("eShareShow") || document.getElementById("eShareRow");

@@ -111,18 +111,39 @@ function placeBubble(el, target, opts){
   tip.style.top  = ty==null ? "" : (ty-BUB.tip/2)+"px";
   return {side:side, top:top, left:left, tip:tx==null?ty:tx, width:w, height:h};
 }
+/* A BUBBLE BELONGS TO THE VIEW ITS CONTROL IS IN: the screen in front (and its section), the conversation whose cards the list shows,
+   or the open editor. A control in the window's own chrome belongs to the window and its bubbles stay. */
+const BUB_HOSTS="#screenHost,#modal,#list";
+const BUB_LOST_MS=350;
+const BUB_HUNG=new WeakMap();
+function bubViewKey(host){
+  if(host==="modal"){ const m=document.getElementById("modal"); return m && !m.hidden ? "open" : "shut"; }
+  const on=document.querySelector("#tabsBar .tab.on");
+  const tab=on ? (on.getAttribute("data-sid") ? "s:"+on.getAttribute("data-sid") : "t:"+(on.getAttribute("data-tid")||"")) : "";
+  if(host!=="screenHost") return tab;
+  const sec=document.querySelector("#screenHost .sx-sec.on");
+  return tab+"|"+(sec ? sec.textContent.trim() : "");
+}
 /* HUNG FROM ITS ORIGIN FOR AS LONG AS IT STANDS: `origin` (an element, or a function answering one) is asked again
    at every placing, since a repaint replaces the control. Where it answers nothing the bubble stays where it last
    stood, or at its own resting place if it never stood anywhere; while the control is scrolled out of the window it
    rests there too, so it is never hung off screen, and hangs again when the control comes back. Call it once `el` is
-   in the document. */
+   in the document; a second call for the same `el` takes the first one's place. */
 function hangBubble(el, origin, opts){
   if(!el || !el.isConnected) return ()=>{};
-  let raf=0, placed=false;
-  const box=()=>{
+  const was=BUB_HUNG.get(el);
+  if(was) was();
+  /* `opts.leave` is the bubble's own Cancel, called once when its view changes or its control stays gone past a repaint. */
+  const leave=opts && typeof opts.leave==="function" ? opts.leave : null;
+  let raf=0, placed=false, home=null, lostAt=0, timer=0;
+  const find=()=>{
     let o=null;
     try{ o=typeof origin==="function" ? origin() : origin; }catch(e){ o=null; }
-    if(!o || !o.isConnected) return null;
+    return o && o.isConnected ? o : null;
+  };
+  const box=()=>{
+    const o=find();
+    if(!o) return null;
     const r=o.getBoundingClientRect();
     return (r.width || r.height) ? r : null;
   };
@@ -133,10 +154,30 @@ function hangBubble(el, origin, opts){
     mo.disconnect();
     if(on) ENDS.forEach(n=>removeEventListener(n, again, {capture:true}));
     if(raf) cancelAnimationFrame(raf); raf=0;
+    if(timer) clearTimeout(timer); timer=0;
+    if(BUB_HUNG.get(el)===drop) BUB_HUNG.delete(el);
+  };
+  const gone=()=>{
+    const o=find();
+    if(!home){
+      if(!o) return false;
+      const h=o.closest ? o.closest(BUB_HOSTS) : null;
+      home=h ? {host:h.id, key:bubViewKey(h.id)} : {host:"", key:""};
+    }
+    if(!home.host) return false;
+    if(bubViewKey(home.host)!==home.key) return true; /* plant:bubble-view-left */
+    const r=o ? o.getBoundingClientRect() : null;
+    if(r && (r.width || r.height)){ lostAt=0; return false; }
+    const now=Date.now();
+    if(!lostAt) lostAt=now;
+    if(now-lostAt>=BUB_LOST_MS) return true; /* plant:bubble-control-lost */
+    if(!timer && typeof setTimeout==="function") timer=setTimeout(()=>{ timer=0; again(); }, BUB_LOST_MS-(now-lostAt)+30);
+    return false;
   };
   const place=()=>{
     raf=0;
     if(!el.isConnected){ drop(); return; }
+    if(leave && gone()){ drop(); leave(); return; }
     const r=box();
     const away=!!r && (r.bottom<=0 || r.right<=0 || r.top>=innerHeight || r.left>=innerWidth);
     if(!r && placed) return;
@@ -156,6 +197,7 @@ function hangBubble(el, origin, opts){
   });
   if(document.body) mo.observe(document.body, {subtree:true, childList:true, attributes:true, attributeFilter:["hidden","open","class","style"]});
   if(on) ENDS.forEach(n=>addEventListener(n, again, {passive:true, capture:true}));
+  BUB_HUNG.set(el, drop);
   place();
   return drop;
 }

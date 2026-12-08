@@ -541,8 +541,9 @@ function mtResetRow(){
     +'<div class="set-ctl"><button type="button" class="btn danger" id="mtReset">'+esc(t("Reset Etiuda"))+'</button></div></div>';
 }
 /* THE RESET'S QUESTIONS HANG FROM ITS RED BUTTON, one at a time; Escape answers as the first button does. Above it where
-   they fit, over the page's figures: below, they cover Maintenance's own buttons at the foot. */
-function resetAsk(cls, html, first){
+   they fit, over the page's figures: below, they cover Maintenance's own buttons at the foot. The confirm goes, as Escape
+   would take it, when Maintenance does; `stay` is the question the shell is waiting on, which goes on hanging from the Menu. */
+function resetAsk(cls, html, first, stay){
   const was=document.getElementById("eResetAsk");
   if(was) was.remove();
   const el=document.createElement("div");
@@ -553,12 +554,15 @@ function resetAsk(cls, html, first){
   el.innerHTML=html;
   cutLeaves();
   document.body.appendChild(el);
-  hangBubble(el, ()=>document.getElementById("mtReset"), {prefer:"above"});
+  const answer=()=>{ const b=el.querySelector("#"+first); if(b) b.click(); };
+  hangBubble(el, ()=>{
+    const b=document.getElementById("mtReset");
+    return stay && !(b && b.getClientRects().length) ? document.getElementById("settingsBtn") : b;
+  }, stay ? {prefer:"above"} : {prefer:"above", leave:answer});
   el.addEventListener("keydown",e=>{
     if(e.key!=="Escape") return;
     e.preventDefault(); e.stopPropagation();
-    const b=el.querySelector("#"+first);
-    if(b) b.click();
+    answer();
   });
   return el;
 }
@@ -610,7 +614,7 @@ function openUnfinishedReset(info){
     +'<p>'+esc(t(RESET_NEXT))+'</p>'
     +'<div class="tour-actions"><button type="button" class="btn danger" id="mtResetAgain">'+esc(t("Try again"))+'</button>'
     +'<button type="button" class="btn primary" id="mtResetStop">'+esc(t("Stop the reset"))+'</button></div>',
-    "mtResetStop");
+    "mtResetStop", true);
   el.querySelector("#eResetAskT").textContent=line;
   const done=()=>dismissNode(el);
   el.querySelector("#mtResetStop").onclick=()=>{

@@ -109,7 +109,7 @@ function askClearLocal(){
     +'<div class="tour-actions"><button type="button" class="btn" id="eClearGo">'+esc(t("Confirm"))+'</button>'
     +'<button type="button" class="btn primary" id="eClearStay">'+esc(t("Cancel"))+'</button></div>';
   document.body.appendChild(el);
-  hangBubble(el, ()=>document.getElementById("mgWipe"));
+  hangBubble(el, ()=>document.getElementById("mgWipe"), {leave:()=>dismissNode(el)});
   el.querySelector("#eClearGo").onclick=()=>{ dismissNode(el); clearLocalMemory(); };
   el.querySelector("#eClearStay").onclick=()=>dismissNode(el);
   el.addEventListener("keydown",e=>{

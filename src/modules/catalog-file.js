@@ -490,7 +490,7 @@ function askLoose(go){
     +'<button type="button" class="btn primary" id="eLooseExport">'+esc(t("Export…"))+'</button></div>';
   cutLeaves();
   document.body.appendChild(el);
-  hangBubble(el, from);
+  hangBubble(el, from, {leave:()=>close()});
   const close=()=>dismissNode(el);
   el.querySelector("#eLooseLoad").onclick=()=>{ close(); go(); };
   el.querySelector("#eLooseExport").onclick=()=>{ close(); exportCatalog().then(saved=>{ if(saved) go(); }); };
