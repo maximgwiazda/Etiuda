@@ -1876,7 +1876,7 @@ async function pfDotdot() {
                             other, as an upgrade of the test service over an ordinary build and back is met by a person. */
 const RNR_BOUND_S = 300, RNR_STORM_CAP = 6;
 const RNR_CYCLES = Math.max(1, Math.min(20, parseInt(process.env.ETIUDA_RNR_CYCLES || "5", 10) || 5));
-const RNR_PS = String.raw`param([string]$Exe, [string]$Title, [string]$Product, [string]$Out, [string]$Stop, [string]$Drive, [string]$App, [int]$Seconds = 400, [string]$PidFile = "")
+const RNR_PS = String.raw`param([string]$Exe, [string]$Title, [string]$Product, [string]$Out, [string]$Stop, [string]$Drive, [string]$App, [int]$Seconds = 400, [string]$PidFile = "", [string]$Own = "")
 $ErrorActionPreference = "Continue"
 ${UN_FAMILY_PS}
 Add-Type -TypeDefinition @"
@@ -1935,6 +1935,9 @@ while (-not (Test-Path -LiteralPath $Stop) -and ((Get-Date) - $t0).TotalSeconds 
     $t = [RW]::Text($h)
     if (-not $t.Contains($Title)) { continue }
     [uint32]$wp = 0; [void][RW]::GetWindowThreadProcessId($h, [ref]$wp)
+    # A window of another process is neither counted nor pressed where the phase owns its windows: the uninstall; the Setup phases count
+    # every Setup window by its title, which is how a second Setup is seen.
+    if ($Own -eq "family" -and -not $fam.ContainsKey([int]$wp)) { continue } # plant:un-own-windows
     $isWizard = $false; $msg = ""; $btn = @{}
     foreach ($k in [RW]::Kids($h)) {
       $c = [RW]::Class($k)
@@ -2094,7 +2097,7 @@ function uninstallEnd(samples, spawnMs) {
 async function rnrRun(rec, leg, tag, exe, args, o) {
   const out = path.join(LAB, "rnr-" + leg + "-" + tag + ".jsonl"), stop = out + ".stop", pidFile = out + ".pid";
   const watcher = spawn("powershell.exe", PS_HEAD.concat([RNR_FILE(), "-Exe", o.procExe || "", "-Title", o.title, "-Product", o.product, "-Out", out,
-    "-Stop", stop, "-Drive", o.drive, "-App", o.app || "", "-Seconds", String(RNR_BOUND_S + 90), "-PidFile", pidFile]), { windowsHide: true, stdio: "ignore" });
+    "-Stop", stop, "-Drive", o.drive, "-App", o.app || "", "-Seconds", String(RNR_BOUND_S + 90), "-PidFile", pidFile, "-Own", o.ownWindows ? "family" : ""]), { windowsHide: true, stdio: "ignore" });
   let watcherGone = false;
   watcher.on("exit", () => { watcherGone = true; });
   for (let i = 0; i < 20 && !fs.existsSync(out); i++) await sleep(500);
@@ -2236,7 +2239,7 @@ async function reinstallNoReboot(rec, ask, other) {
     if (!un || !fs.existsSync(un)) { faults.push("cycle " + c + ": no uninstaller named by the Apps entry (" + oneLine(entry) + ")"); break; }
     const unArgs = entry.slice(entry.indexOf(un) + un.length + 1).trim().split(/\s+/).filter(Boolean);
     const unDone = (smp, exited, spawnMs) => uninstallEnd(smp, spawnMs);
-    const u = await rnrRun(rec, leg, p + "uninstall", un, unArgs, { title: "Uninstall", product: productOf(builds[cur]), drive: "uninstall", procExe: un, app: prog, setupRules: false, hungRule: true, what: "the uninstall", finished: unDone });
+    const u = await rnrRun(rec, leg, p + "uninstall", un, unArgs, { title: "Uninstall", product: productOf(builds[cur]), drive: "uninstall", procExe: un, app: prog, setupRules: false, hungRule: true, ownWindows: true, what: "the uninstall", finished: unDone });
     faults.push(...u.faults.map((f) => "cycle " + c + " uninstall: " + f));
     await sleep(3000);
     const left = rnrLeft(dir, prog, productOf(builds[cur]));

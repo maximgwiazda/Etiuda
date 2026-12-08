@@ -924,6 +924,31 @@ check(famWired.ok && (process.platform !== "win32" || famRun === "100,101,102||3
   check(loose !== LEGS && !famRule(loose).ok, "im13e control: the watcher taking any process of the name reads red");
 }
 
+/* im13f: in the uninstall phase a window titled Uninstall counts, and is pressed, only where its process is the stub or a descendant of
+   it (Get-Family above); the Setup phases keep every Setup window by title, which is how a second Setup is seen. */
+const ownWins = src => {
+  const watch = (/\nconst RNR_PS = String\.raw`([\s\S]*?)\n`;\n/.exec(src) || [])[1] || "";
+  const at = watch.indexOf("[void][RW]::GetWindowThreadProcessId($h, [ref]$wp)");
+  const skip = watch.indexOf("if ($Own -eq \"family\" -and -not $fam.ContainsKey([int]$wp)) { continue }", at);
+  const counted = watch.indexOf("$wins += $w", at);
+  const wired = {
+    param: /\[string\]\$Own = ""/.test(watch),
+    skipBeforeCount: at > 0 && skip > at && counted > skip,
+    passed: /"-Own", o\.ownWindows \? "family" : ""/.test(src),
+    uninstall: /p \+ "uninstall", un, unArgs, \{[^\n]*ownWindows: true/.test(src),
+    setupByTitle: !/setupOpts = \(b\) => \(\{[^\n]*ownWindows/.test(src),
+  };
+  const off = Object.keys(wired).filter(k => !wired[k]);
+  return { ok: !off.length, why: off.join(",") };
+};
+const ow = ownWins(LEGS);
+check(ow.ok, "im13f the uninstall phase counts and presses only windows of the stub's own process tree; the Setup phases count every Setup"
+  + " window by title", ow.why);
+{
+  const lifted = liftLine(LEGS, "un-own-windows", "");
+  check(!!lifted && !ownWins(lifted).ok, "im13f control: a window of any process titled Uninstall counted reads red");
+}
+
 /* im13c: the exit code. A leg named on the command line that gives no verdict makes the run red; 78 only where no leg gave one. */
 const exitRule = src => {
   let fn = null;
