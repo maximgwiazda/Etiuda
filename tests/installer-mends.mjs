@@ -994,6 +994,10 @@ const FAMILY_TICKS = {
     [[711, 710, 1000800], [712, 710, 1005500]]] },
   /* pid 410 first seen held, with no child, by a process made before the spawn; then it has a child within the window and ends */
   J: { root: 410, since: 1000000, want: "|", ticks: [[[410, 1, 500]], [[412, 410, 1000900]]] },
+  /* a hosted uninstall on the real clock (milliseconds past an Int32): stub 4388 ended before the first sample, its copy Un.exe 5168 runs */
+  K: { root: 4388, since: 1796743969100, want: "5168|5168", ticks: [
+    [[5168, 4388, 1796743969600, "Un.exe", "C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\~nsu1.tmp\\Un.exe"]],
+    [[5168, 4388, 1796743969600, "Un.exe", "C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\~nsu1.tmp\\Un.exe"]]] },
   /* the same copy with no spawn time to measure it from does not count */
   H: { root: 900, since: 0, temp: "C:\\T\\", want: "", ticks: [[[902, 901, 1000900, "Un_A.exe", "C:\\T\\~nsuA.tmp\\Un_A.exe"]]] },
 };
@@ -1010,7 +1014,10 @@ const familyRun = fam => {
     + "  $out -join '|' }\n"
     + "$r = @(); foreach ($asDate in @($false, $true)) { foreach ($k in @(" + Object.keys(FAMILY_TICKS).map(k => "'" + k + "'").join(", ") + ")) { $r += ($k + '=' + (Run-Case $d.$k $asDate)) } }; $r -join ';'";
   const r = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(script, "utf16le").toString("base64")], { encoding: "utf8", windowsHide: true, timeout: 60000 });
-  return String(r.stdout || "").trim() || "no answer: " + String(r.stderr || "").trim().slice(0, 300);
+  /* Any error PowerShell wrote reads red; its progress records, in the same stream, do not. */
+  const err = String(r.stderr || "").trim();
+  const said = /^#< CLIXML/.test(err) ? (err.match(/<S S="Error">[^<]*/g) || []).join(" ") : err;
+  return said ? "an error: " + said.slice(0, 300) : String(r.stdout || "").trim() || "no answer";
 };
 const FAMILY_WANT = [0, 1].map(() => Object.entries(FAMILY_TICKS).map(([k, v]) => k + "=" + v.want).join(";")).join(";");
 const famRule = src => {
@@ -1037,7 +1044,8 @@ check(famWired.ok, "im13e the uninstaller's processes are UN_COPY's names within
   + " the stub's pid and spawn time from the file rnrRun writes at the spawn; the helper from its caller): admitted pids are kept with their"
   + " creation times, so a stranger on a reused pid and its children stay out, a child outlives its dead parent, a stub never seen alive"
   + " keeps only the copy it made at once, a stranger once seen on a pid admits no later child of that pid even after it ends, and a pid"
-  + " held from before the spawn is no stub; a copy run from under the temp folder after the spawn counts though its parent ended unseen: " + famWired.ran, famWired.why);
+  + " held from before the spawn is no stub; a copy run from under the temp folder after the spawn counts though its parent ended unseen;"
+  + " on the real millisecond clock a stub never seen keeps the copy it made at once: " + famWired.ran, famWired.why);
 {
   const loose = LEGS.replace("($_.Name -match '${UN_COPY}' -and $fam.ContainsKey([int]$_.ProcessId))", "($_.Name -match '${UN_COPY}')");
   check(loose !== LEGS && !famRule(loose).ok, "im13e control: the watcher taking any process of the name reads red");
@@ -1054,7 +1062,11 @@ check(famWired.ok, "im13e the uninstaller's processes are UN_COPY's names within
     check(!!orphan && !famRule(orphan).ok, "im13e control: a copy under the temp folder whose parent ended unseen left out reads red");
     const prefix = LEGS.replace("(Get-FullPath $Temp).TrimEnd('\\') + '\\'", "(Get-FullPath $Temp).TrimEnd('\\')");
     check(prefix !== LEGS && !famRule(prefix).ok, "im13e control: a folder that only begins with the temp folder's name taken for it reads red");
-  } else { notRun += 6; console.log("  --   im13e's controls not run: PowerShell is Windows's"); }
+    const int32 = liftLine(LEGS, "family-seed-long", "  if ($Root -gt 0 -and -not $State.rootSet) { $State.rootSet = $true; $State.virtual = $true; $known[$Root] = [long][Math]::Max(0, $Since - 2000) }");
+    const int32Run = int32 ? famRule(int32) : { ok: true, why: "" };
+    check(!!int32 && !int32Run.ok && /an error: [\s\S]*Int32/.test(int32Run.why), "im13e control: the stub's seed taken by Max(0, ...), which throws on a real"
+      + " clock, reads red and names the error");
+  } else { notRun += 7; console.log("  --   im13e's controls not run: PowerShell is Windows's"); }
 }
 
 /* im13f: in the uninstall phase a window titled Uninstall counts, and is pressed, only where its process is the stub or a descendant of

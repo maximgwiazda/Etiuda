@@ -87,7 +87,8 @@ function Get-FullPath($x) { try { return (Get-Item -LiteralPath $x -ErrorAction 
 function Update-Family($Procs, [int]$Root, [long]$Since, $State, [string]$Temp = "") {
   $known = $State.known; $taken = $State.taken; $by = @{}
   foreach ($p in $Procs) { $by[[int]$p.ProcessId] = $p }
-  if ($Root -gt 0 -and -not $State.rootSet) { $State.rootSet = $true; $State.virtual = $true; $known[$Root] = [long][Math]::Max(0, $Since - 2000) }
+  # The seed is long arithmetic: a millisecond clock is past an Int32, and Max(0, ...) would pick the Int32 overload and throw.
+  if ($Root -gt 0 -and -not $State.rootSet) { $State.rootSet = $true; $State.virtual = $true; $seed = $Since - 2000; if ($seed -lt 0) { $seed = [long]0 }; $known[$Root] = [long]$seed } # plant:family-seed-long
   if ($State.virtual -and $by.ContainsKey($Root)) {
     $b = Get-BornMs $by[$Root]; $State.virtual = $false
     if ($Since -le 0 -or ($b -ge $Since - 2000 -and $b -le $Since + 15000)) { $known[$Root] = $b; $State.rootConfirmed = $true } # plant:family-root-window
