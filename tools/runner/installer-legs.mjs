@@ -2145,7 +2145,8 @@ function rnrSpawners(samples, firstPid) {
    count. Done once a window of the uninstaller was seen and then UN_END.quiet samples in a row, the first at least UN_END.minS after
    the spawn, show no window and none of its processes; no window within UN_END.firstWindowS ends the phase as a fault, never as done.
    A silent uninstall (/S) shows no window, so it wants none: the quiet samples end it, still counted from the spawn, once a sample after
-   the spawn saw it running or its stub ended 0 (exit, as rnrRun saw it); a stub that ended otherwise with nothing seen is a fault. */
+   the spawn saw it running or its stub ended 0 (exit, as rnrRun saw it); a stub that ended with another code is a fault, seen or not,
+   save an exception code, which rnrRun names. */
 const UN_END = { minS: 5, quiet: 3, firstWindowS: 60 };
 function uninstallEnd(samples, spawnMs, silent, exit) {
   const after = samples.filter((x) => Number(x.w) >= spawnMs); /* plant:un-end-after-spawn */
@@ -2159,6 +2160,8 @@ function uninstallEnd(samples, spawnMs, silent, exit) {
     const ex = exit || {};
     const ran = after.some((x) => (x.setup | 0) > 0 || (x.others | 0) > 0) || (ex.exited && ex.code === 0); /* plant:un-end-silent-ran */
     if (!ran) return ex.exited ? "the uninstaller ended with code " + ex.code + " before anything of it was seen" : false;
+    const failed = ex.exited && typeof ex.code === "number" && ex.code !== 0 && !rnrCrashCode(ex.code); /* plant:un-end-silent-code */
+    if (failed) return "the uninstaller ended with code " + ex.code;
   }
   const tail = after.slice(seen + 1).slice(-UN_END.quiet);
   return tail.length === UN_END.quiet && Number(tail[0].w) - spawnMs >= UN_END.minS * 1000

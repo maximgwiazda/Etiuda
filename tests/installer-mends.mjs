@@ -880,13 +880,15 @@ check(ue.ok, "im13a the uninstall's end counts only samples after the spawn: ten
 
 /* im13g: a silent uninstall (/S) shows no window, so it ends on the quiet rule alone, still counted from the spawn, and never meets the
    no-window fault; but only once it was seen running, in a sample after the spawn, or its stub ended 0. A stub that ended with another
-   code before anything of it was seen is a fault naming the code. The reinstall legs' uninstall passes /S to it only where its arguments
+   code before anything of it was seen is a fault naming the code, and so is a stub that ended with a code other than 0 once it was
+   seen; an exception code is left to the phase, which names it. The reinstall legs' uninstall passes /S to it only where its arguments
    carry it (the entry's UninstallString does not), and the exit as rnrRun saw it. */
 const unSilent = src => {
   let fn = null;
-  try { fn = new Function(constLine(src, "UN_END") + fnText(src, "uninstallEnd") + "\nreturn uninstallEnd;")(); } catch (e) { return { ok: false, why: "unread: " + e.message }; }
+  try { fn = new Function(constLine(src, "UN_END") + constLine(src, "rnrCrashCode") + fnText(src, "uninstallEnd") + "\nreturn uninstallEnd;")(); } catch (e) { return { ok: false, why: "unread: " + e.message }; }
   const pre = run(-2.5, -0.5, () => smp(0));
-  const running = { exited: false, code: null }, clean = { exited: true, code: 0 }, refused = { exited: true, code: 2 };
+  const running = { exited: false, code: null }, clean = { exited: true, code: 0 }, refused = { exited: true, code: 2 }, crashed = { exited: true, code: 0xC0000005 };
+  const seen = pre.concat([smp(0.5, 0, 0, 1)], run(1.5, 9.5, s => smp(s)));
   const ten = pre.concat(run(0.5, 9.5, s => smp(s)));
   const cases = {
     nothingSeen: fn(ten, SPAWN, true, running) === false,
@@ -894,6 +896,9 @@ const unSilent = src => {
     seenRunning: fn(pre.concat([smp(0.5, 0, 0, 1)], run(1.5, 9.5, s => smp(s))), SPAWN, true, running) === true,
     seenOnlyBeforeSpawn: fn([smp(-2.5, 0, 1, 1)].concat(run(0.5, 9.5, s => smp(s))), SPAWN, true, running) === false,
     refusedUnseen: /code 2/.test(String(fn(ten, SPAWN, true, refused))),
+    refusedSeen: /^the uninstaller ended with code 2$/.test(String(fn(seen, SPAWN, true, refused))),
+    refusedSeenEarly: /code 2/.test(String(fn(pre.concat([smp(0.5, 0, 0, 1), smp(1.5, 0, 0, 1)]), SPAWN, true, refused))),
+    crashedSeen: fn(seen, SPAWN, true, crashed) === true,
     quietBeforeMinimum: fn(pre.concat(run(0.5, 3.5, s => smp(s))), SPAWN, true, clean) === false,
     beforeSpawnOnly: fn(run(-5.5, -0.5, () => smp(0)), SPAWN, true, running) === false,
     processLeft: fn(pre.concat(run(0.5, 9.5, s => smp(s, 0, 1, 0))), SPAWN, true, running) === false,
@@ -907,13 +912,16 @@ const unSilent = src => {
 };
 const us = unSilent(LEGS);
 check(us.ok, "im13g a silent uninstall ends on three empty samples from 5 s after the spawn with no window wanted and no no-window fault,"
-  + " once it was seen running after the spawn or its stub ended 0; a stub ending otherwise unseen is a fault naming its code; a driven one"
+  + " once it was seen running after the spawn or its stub ended 0; a stub ending with another code is a fault naming it, seen or not, an"
+  + " exception left to the phase; a driven one"
   + " still wants its window; the reinstall legs pass silent only where the uninstaller's arguments carry /S", us.why);
 {
   const lifted = liftLine(LEGS, "un-end-silent", "  const driven = true;");
   check(!!lifted && !unSilent(lifted).ok, "im13g control: a silent uninstall held to the window rule reads red");
   const unseen = liftLine(LEGS, "un-end-silent-ran", "  const ran = true;");
   check(!!unseen && !unSilent(unseen).ok, "im13g control: a silent uninstall ended though nothing of it ran reads red");
+  const code = liftLine(LEGS, "un-end-silent-code", "    const failed = false;");
+  check(!!code && !unSilent(code).ok, "im13g control: a silent stub ending with code 2 after it was seen taken as done reads red");
 }
 
 /* im13b: the uninstaller's processes, one pattern read by the watcher, the stop after a phase and the temporary copy's helper. */
