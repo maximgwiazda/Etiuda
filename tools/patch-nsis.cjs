@@ -13,6 +13,8 @@
  *    into a folder ordinary users can change asks first (MACHINE_WIDE).
  * 6. Nothing a non-administrator can write is run, or removed by a walk that follows a link, elevated (AS_ITS_OWNER).
  * 7. An upgrade stages the new files beside the install and swaps the folders, all or nothing (SWAP_*, STAGE_EXTRACT).
+ * 8. The turning timer stops before the hand-off to the elevated copy, which the outer copy waits on, and starts again where
+ *    the page is kept (TURN_STILL).
  */
 "use strict";
 const fs = require("node:fs");
@@ -326,6 +328,68 @@ function wrapRowsMissing(nsisDir, rows = AS_ITS_OWNER) {
   }).map(([file, own]) => file + ": " + own[0]);
 }
 
+/* 8. THE OUTER COPY WAITS ON THE ELEVATED ONE, and everything the elevated copy does runs in that wait, so a turning tick
+ *    would come into the script engine from inside the plug-in's message loop, or from inside the box shown after it. Before
+ *    each UAC_RunElevated that a window can reach, the timer is stopped (TurnStill, shell/installer.nsh, which keeps the still
+ *    image); where the install-mode page is kept (elevation declined or failed) it starts again (TurnResume). Both calls sit
+ *    under ETIUDA_TURN_STILL, which only a hook file that defines both functions defines. installer.nsi's hand-off runs only
+ *    under ${Silent}, where no timer exists. Each TURN_STILL row is [template, the function prefix the call takes, the
+ *    hand-offs in that file]; each TURN_KEEP row [template, the prefix, the line the page is kept at, once in that file]. */
+const TURN_STILL = [
+  ["multiUserUi.nsh", "${UNINSTALLER_FUNCPREFIX}", 3], /* plant:turn-handoff-ui */
+  ["multiUser.nsh", "un.", 1], /* plant:turn-handoff-un */
+];
+const TURN_KEEP = [
+  ["multiUserUi.nsh", "${UNINSTALLER_FUNCPREFIX}", "ShowWindow $HWNDPARENT ${SW_SHOW}"], /* plant:turn-handoff-keep */
+];
+const turnLines = (call) => ["!ifdef ETIUDA_TURN_STILL", "  Call " + call, "!endif"];
+const HIDE_LINE = "ShowWindow $HWNDPARENT ${SW_HIDE}", RUN_LINE = "!insertmacro UAC_RunElevated";
+
+/* The index of each ShowWindow line that leads straight into a hand-off. */
+function handOffsAt(lines) {
+  const t = lines.map(l => l.trim()), out = [];
+  t.forEach((l, i) => { if (l === HIDE_LINE && t[i + 1] === RUN_LINE) out.push(i); });
+  return out;
+}
+const linesBefore = (lines, at, want) => at - want.length >= 0
+  && want.every((w, k) => lines[at - want.length + k].trim() === w.trim());
+const onceAt = (lines, text) => { const h = lines.map((l, i) => (l.trim() === text ? i : -1)).filter(i => i > -1); return h.length === 1 ? h[0] : -1; };
+
+function applyTurnStill(nsisDir) {
+  const files = new Set(TURN_STILL.map(r => r[0]).concat(TURN_KEEP.map(r => r[0])));
+  for (const file of files) {
+    const p = path.join(nsisDir, file);
+    if (!fs.existsSync(p)) continue;
+    const lines = fs.readFileSync(p, "utf8").split("\n");
+    const put = (at, call) => {
+      const want = turnLines(call);
+      if (linesBefore(lines, at, want)) return;
+      const indent = /^\s*/.exec(lines[at])[0], cr = lines[at].endsWith("\r") ? "\r" : "";
+      lines.splice(at, 0, ...want.map(w => (w.startsWith("!") ? "" : indent) + w + cr));
+    };
+    for (const [f, prefix] of TURN_STILL) if (f === file) for (const at of handOffsAt(lines).reverse()) put(at, prefix + "TurnStill");
+    for (const [f, prefix, keep] of TURN_KEEP) if (f === file && onceAt(lines, keep) > -1) put(onceAt(lines, keep), prefix + "TurnResume");
+    fs.writeFileSync(p, lines.join("\n"), "utf8");
+  }
+}
+
+/* What is not as fix 8 leaves it, as "file: what". */
+function turnStillMissing(nsisDir) {
+  const out = [], read = file => { const p = path.join(nsisDir, file); return fs.existsSync(p) ? fs.readFileSync(p, "utf8").split("\n") : null; };
+  for (const [file, prefix, count] of TURN_STILL) {
+    const lines = read(file);
+    if (!lines) { out.push(file + ": no file"); continue; }
+    const at = handOffsAt(lines);
+    if (at.length !== count) out.push(file + ": " + at.length + " hand-offs, " + count + " expected");
+    at.forEach(i => { if (!linesBefore(lines, i, turnLines(prefix + "TurnStill"))) out.push(file + ":" + (i + 1) + " no stop before the hand-off"); });
+  }
+  for (const [file, prefix, keep] of TURN_KEEP) {
+    const lines = read(file), at = lines ? onceAt(lines, keep) : -1;
+    if (at < 0 || !linesBefore(lines, at, turnLines(prefix + "TurnResume"))) out.push(file + ": no restart where the page is kept");
+  }
+  return out;
+}
+
 /* The row's anchor as a line index, or why not: its trimmed line must occur exactly once. */
 function exitRowAt(lines, anchor) {
   const hits = lines.map((l, i) => (l.trim() === anchor ? i : -1)).filter(i => i > -1);
@@ -376,6 +440,7 @@ function verifyNsisPatches(rootDir) {
   const retryMissing = retryWindowMissing(nsisDir);
   const ownerMissing = wrapRowsMissing(nsisDir);
   const swapMissing = swapSectionMissing(nsisDir).concat(exitCodesMissing(nsisDir, STAGE_EXTRACT));
+  const turnMissing = turnStillMissing(nsisDir);
   return {
     multiUserUiPatched: !!multiUserUiPatched,
     installSectionPatched: !!installSectionPatched,
@@ -392,9 +457,11 @@ function verifyNsisPatches(rootDir) {
     ownerMissing,
     swapPatched: swapMissing.length === 0,
     swapMissing,
+    turnStillPatched: turnMissing.length === 0,
+    turnMissing,
     applied: !!(multiUserUiPatched && installSectionPatched) && silentMissing.length === 0 && unanswered.length === 0
       && exitMissing.length === 0 && machineWideMissing.length === 0 && retryMissing.length === 0 && ownerMissing.length === 0
-      && swapMissing.length === 0,
+      && swapMissing.length === 0 && turnMissing.length === 0,
   };
 }
 
@@ -460,6 +527,7 @@ function applyNsisPatches(rootDir) {
   applyWrapRows(path.dirname(uiPath));
   applySwapSection(path.dirname(uiPath));
   applyExitCodes(path.dirname(uiPath), STAGE_EXTRACT);
+  applyTurnStill(path.dirname(uiPath));
   return verifyNsisPatches(rootDir);
 }
 
