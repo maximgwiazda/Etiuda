@@ -17,7 +17,7 @@ import { createRequire } from "node:module";
 import { shellText, fileOf } from "./shell-code.cjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const EXPECTED = 30; /* 37 less 16s, retired with the check code (P2), less 16n, 17b, 17c, 17h and the two 17i, retired with the folder invitation (P2) */
+const EXPECTED = 33; /* + 3 (lg1 to lg3, the link gone); 37 less 16s, retired with the check code (P2), less 16n, 17b, 17c, 17h and the two 17i, retired with the folder invitation (P2) */
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -562,6 +562,31 @@ if (M && J) {
   }
 
   /* RETIRED, P2 (no paste, no folder choice for an invitation): 17h, "one paste and one folder choice for a place on Drive each read the records once", and its two plants, 17i, "lifting plant:one-ask-paste (and plant:one-ask-choose) reads the records a second time in that act, and 17h turns red". The act was a pasted invitation's confirm and a folder choice for an invitation's place (readInviteLooked's Drive look, chooseInviteFolder); both left the shell. */
+}
+
+/* ---- THE INVITATION LINK IS GONE: the names it carried are in no source the program is built from, read by the search a person would run ---- */
+{
+  const NAMES = /etiuda:join|acceptLink|etiuda-join:|inviteSealKey|openWrap|sealInviteWrap|TOKEN_TRIES|INVITES_MAX|token-tries|invite-ended|registerEtiudaLink|setAsDefaultProtocolClient|open-url|"invite"\s*:\s*\{[^}]*token/;
+  const found = [];
+  const walk = dir => {
+    for (const e of fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true })) {
+      const rel = dir + "/" + e.name;
+      if (e.isDirectory()) { if (e.name !== "node_modules") walk(rel); continue; }
+      if (!/\.(js|cjs|mjs|html|json|nsh)$/.test(e.name)) continue;
+      if (rel === "engine/etiuda.html" || rel === "engine/etiuda.csp.json") continue;
+      const text = fs.readFileSync(path.join(ROOT, rel), "utf8");
+      const m = NAMES.exec(text);
+      if (m) found.push(rel + ": " + m[0]);
+    }
+  };
+  for (const d of ["shell", "src", "relay"]) walk(d);
+  check(found.length === 0, "lg1 no source under shell/, src/ or relay/ carries the invitation link's names (etiuda:join, acceptLink, the invitation seal, the token tries, the protocol registration): "
+    + (found.length ? found.slice(0, 4).join("; ") : "none"));
+  const built = fs.readFileSync(path.join(ROOT, "engine", "etiuda.html"), "utf8");
+  check(!NAMES.test(built), "lg2 the built page carries none of them either");
+  const nsh = fs.readFileSync(path.join(ROOT, "shell", "installer.nsh"), "utf8"), eb = fs.readFileSync(path.join(ROOT, "electron-builder.js"), "utf8");
+  check(!/WriteRegStr \w+ "Software\\Classes\\etiuda[\\"]/.test(nsh) && !/\bprotocols\s*:/.test(eb),
+    "lg3 the installer writes no etiuda: scheme and the build declares none");
 }
 
 console.log("#counts checks=" + asserted + " failed=" + failed + " expected=" + EXPECTED);
