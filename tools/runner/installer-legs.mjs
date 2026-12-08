@@ -2013,19 +2013,28 @@ while (-not (Test-Path -LiteralPath $Stop) -and ((Get-Date) - $t0).TotalSeconds 
   Start-Sleep -Milliseconds 700
 }
 `;
-const RNR_WER_PS = String.raw`param([string]$Since, [string]$Names)
+/* An event is ours where its message names one of $Names, or where a program it names (the application field of 1000 and 1002, and every
+   .exe in the message) matches $Pattern, UN_COPY, the uninstaller's temporary copy by any of its names. */
+const RNR_WER_PS = String.raw`param([string]$Since, [string]$Names, [string]$Pattern = "")
 $names = $Names.Split(",") | Where-Object { $_ }
 $rows = @()
 try { $ev = Get-WinEvent -FilterHashtable @{ LogName = "Application"; StartTime = [datetime]::Parse($Since).ToLocalTime(); Id = 1000, 1001, 1002 } -ErrorAction Stop } catch { $ev = @() }
-foreach ($e in $ev) { $m = [string]$e.Message; foreach ($n in $names) { if ($m.IndexOf($n, [StringComparison]::OrdinalIgnoreCase) -ge 0) {
-  $code = ""; $x = [regex]::Match($m, "0x[cC][0-9a-fA-F]{7}"); if ($x.Success) { $code = $x.Value }
-  $rows += [pscustomobject]@{ id = $e.Id; name = $n; code = $code; msg = $m.Substring(0, [Math]::Min(160, $m.Length)) }; break } } }
+foreach ($e in $ev) { $m = [string]$e.Message; $hit = ""
+  foreach ($n in $names) { if ($m.IndexOf($n, [StringComparison]::OrdinalIgnoreCase) -ge 0) { $hit = $n; break } }
+  if (-not $hit -and $Pattern) {
+    $named = @(); if (($e.Id -eq 1000 -or $e.Id -eq 1002) -and $e.Properties.Count) { $named += [string]$e.Properties[0].Value }
+    foreach ($x in [regex]::Matches($m, '[^\s\\/,:"]+\.exe')) { $named += $x.Value }
+    foreach ($n in $named) { if ($n -match $Pattern) { $hit = $n; break } }
+  }
+  if ($hit) {
+    $code = ""; $x = [regex]::Match($m, "0x[cC][0-9a-fA-F]{7}"); if ($x.Success) { $code = $x.Value }
+    $rows += [pscustomobject]@{ id = $e.Id; name = $hit; code = $code; msg = $m.Substring(0, [Math]::Min(160, $m.Length)) } } }
 ConvertTo-Json -InputObject @($rows) -Compress
 `;
-function rnrWer(since, names) {
+function rnrWer(since, names, pattern) {
   const f = path.join(LAB, "q-rnr-wer.ps1");
   if (!fs.existsSync(f)) fs.writeFileSync(f, RNR_WER_PS.replace(/\r?\n/g, "\r\n"), "utf8");
-  const r = spawnSync("powershell.exe", PS_HEAD.concat([f, "-Since", since, "-Names", names.join(",")]), { encoding: "utf8", windowsHide: true, timeout: 120000 });
+  const r = spawnSync("powershell.exe", PS_HEAD.concat([f, "-Since", since, "-Names", names.join(","), "-Pattern", pattern || ""]), { encoding: "utf8", windowsHide: true, timeout: 120000 });
   try { const v = JSON.parse(String(r.stdout || "").trim() || "[]"); return Array.isArray(v) ? v : [v]; } catch (e) { return [{ id: 0, name: "-", code: "", msg: "the Application log could not be read: " + oneLine(r.stderr) }]; }
 }
 const rnrCrashCode = (code) => (typeof code === "number" && (code >>> 0) >= 0xC0000000 ? "0x" + (code >>> 0).toString(16) : "");
@@ -2150,8 +2159,8 @@ async function rnrRun(rec, leg, tag, exe, args, o) {
   /* A Setup ends 0; any other code is a step of the installer that did not finish (README.md lists them), the box above says which. */
   else if (o.setupRules && exited && code !== 0) faults.push(o.what + " ended with exit code " + code);
   if (j.notFinished.length) rec.f(tag + "-not-finished", j.notFinished.map((n) => n.code || "?").join(","));
-  const names = [path.basename(exe), "Un.exe", "Un_A.exe", "Au_.exe", "old-uninstaller.exe"].concat(o.procExe ? [path.basename(o.procExe)] : []);
-  const wer = rnrWer(since, names).filter((w) => w.id === 1000 || w.id === 1002 || /^0x[cC]/.test(w.code || ""));
+  const names = [path.basename(exe)].concat(o.procExe ? [path.basename(o.procExe)] : []);
+  const wer = rnrWer(since, names, UN_COPY).filter((w) => w.id === 1000 || w.id === 1002 || /^0x[cC]/.test(w.code || ""));
   if (wer.length) { rec.f(tag + "-wer", wer.map((w) => w.id + ":" + w.name + (w.code ? ":" + w.code : "")).join(",")); faults.push("Windows Error Reporting logged " + wer.map((w) => (w.id === 1002 ? "a hang of " : "a crash of ") + w.name + (w.code ? " (" + w.code + ")" : "")).join(", ")); }
   if (j.maxWpp > 1) rec.f(tag + "-per-process", j.maxWpp);
   if (j.hungSamples) rec.f(tag + "-hung", j.hungSamples);

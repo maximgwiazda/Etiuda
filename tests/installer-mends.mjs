@@ -975,6 +975,33 @@ check(ow.ok, "im13f the uninstall phase counts and presses only windows of the s
   check(!!lifted && !ownWins(lifted).ok, "im13f control: a window of any process titled Uninstall counted reads red");
 }
 
+/* im13h: the runner's wiring reaches the helpers above. rnrRun takes its clock on the line before the spawn and hands it to the end rule;
+   short-stage's verdict holds failLogSays's; Windows Error Reporting is asked by the shared pattern, not a list of names of its own. */
+const wiring = src => {
+  const body = (/\nasync function rnrRun\([\s\S]*?\n\}\n/.exec(src) || [])[0] || "";
+  const leg = (/\nasync function shortStage\([\s\S]*?\n\}\n/.exec(src) || [])[0] || "";
+  const wer = (/\nconst RNR_WER_PS = String\.raw`([\s\S]*?)\n`;\n/.exec(src) || [])[1] || "";
+  const cases = {
+    clockAtSpawn: /\n  const t0 = Date\.now\(\)[^\n]*\n  const child = spawn\(exe, args/.test(body) && /o\.finished\(s, exited, t0\)/.test(body),
+    legUsesSaid: /failLogSays\(logText, logFrom, \{ code: 23, product: PRODUCT, file: leftOut \}\)/.test(leg) && /\n  const ok = [^\n;]*&& said\.ok;/.test(leg),
+    werByPattern: /rnrWer\(since, [^\n]*, UN_COPY\)/.test(body) && !/"Un_A\.exe"|"Au_\.exe"|"Un\.exe"/.test(body)
+      && /\[string\]\$Pattern/.test(wer) && /-match \$Pattern/.test(wer) && /function rnrWer\(since, names, pattern\)/.test(src) && /"-Pattern", pattern/.test(src),
+  };
+  const off = Object.keys(cases).filter(k => !cases[k]);
+  return { ok: !off.length, why: off.join(",") };
+};
+const wr = wiring(LEGS);
+check(wr.ok, "im13h the runner's wiring: rnrRun's clock is taken at the spawn and handed to the end rule, short-stage's verdict holds"
+  + " failLogSays's for this build's product and the file it left out, and Windows Error Reporting is asked by UN_COPY", wr.why);
+{
+  const late = LEGS.replace("o.finished(s, exited, t0)", "o.finished(s, exited, 0)");
+  check(late !== LEGS && !wiring(late).ok, "im13h control: the end rule handed another clock reads red");
+  const unsaid = LEGS.replace("!facts.staged && said.ok;", "!facts.staged;");
+  check(unsaid !== LEGS && !wiring(unsaid).ok, "im13h control: short-stage's verdict without the log's reads red");
+  const listed = LEGS.replace(", UN_COPY)", ")");
+  check(listed !== LEGS && !wiring(listed).ok, "im13h control: Windows Error Reporting asked without the pattern reads red");
+}
+
 /* im13c: the exit code. A leg named on the command line that gives no verdict makes the run red; 78 only where no leg gave one. */
 const exitRule = src => {
   let fn = null;
