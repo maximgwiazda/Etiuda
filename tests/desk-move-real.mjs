@@ -14,7 +14,8 @@
  * the move's own join turned away by the new team's door is said to the page (moveHeld "turned"). (mr4) A working copy the settle
  * owes the new team and cannot write yet is still owed after a restart: the owing in the envelope, the text in the history; a write
  * the folder holds back stays owed, and one that lands is owed no more. (mr5)
- * An answer the desk sealed to the old lead's box keeps its text in the history, and the settle owes it to the new team as it is.
+ * An answer the desk sealed to the old lead's box keeps its text apart from the history while its team stands, the settle owes it
+ * to the new team as it is, and the text goes once the team is left and once the owed answer is written.
  * (mr6) The team ended on its relay renews the sign-in once, at an instant drawn inside the minute, at most hourly; a renewal that
  * fails leaves the daily path's state as it was, shows the member nothing new, and the next renewal still takes the move door.
  * (mr7) Orders chained past the bound before any settles keep the newest sixteen teams to let go, and a restart still reads the move.
