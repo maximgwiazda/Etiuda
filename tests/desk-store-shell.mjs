@@ -477,19 +477,25 @@ async function syncScene(src) {
 
 /* (jp) THE SAMPLE UNTOUCHED: the store's sync names the shipped sample in the person's folder as untouched, judged by its bytes as
    isTheSample judges it, so a computer joining a store takes the store's word on it (shell/sync/sync.cjs); a copy with one byte changed,
-   whatever its name, is the person's own. */
+   whatever its name, is the person's own. The edition before this one, which named the customer by {PAX} alone, stays the sample too:
+   it is this one with the explicit first names written as {PAX}, so a person's untouched copy of it is not taken as their catalog. */
 async function pristineScene(src) {
   const { T } = boot(src);
   const dir = T.storeSyncFolder(), shipped = fs.readFileSync(path.join(ROOT, "shell", "sample-catalog.ec"));
+  const earlier = Buffer.from(shipped.toString("utf8").replace(/\{NAME_(VOCATIVE|NOMINATIVE)\}/g, "{PAX}"), "utf8");
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, "sample-catalog.ec"), shipped);
+  fs.writeFileSync(path.join(dir, "sample-catalog-earlier.ec"), earlier);
   const edited = Buffer.from(shipped);
   edited[edited.length - 2] = edited[edited.length - 2] === 0x20 ? 0x0a : 0x20;
   fs.writeFileSync(path.join(dir, "sample-catalog-copy.ec"), edited);
   const local = T.storeSyncLocal(), pristine = T.get().storeSyncPristine;
   const ok = !!local && typeof local["f:sample-catalog.ec"] === "string" && typeof local["f:sample-catalog-copy.ec"] === "string"
-    && Array.isArray(pristine) && pristine.join() === "f:sample-catalog.ec";
-  return { ok, detail: brief({ read: local ? Object.keys(local).filter(k => k.startsWith("f:")) : null, pristine }) };
+    && typeof local["f:sample-catalog-earlier.ec"] === "string" && !earlier.equals(shipped)
+    && Array.isArray(pristine) && pristine.slice().sort().join() === "f:sample-catalog-earlier.ec,f:sample-catalog.ec";
+  const sha = b => crypto.createHash("sha256").update(b).digest("hex").slice(0, 12);
+  return { ok, detail: brief({ read: local ? Object.keys(local).filter(k => k.startsWith("f:")) : null, pristine,
+    shipped: shipped.length + " " + sha(shipped), earlier: earlier.length + " " + sha(earlier) }) };
 }
 
 /* (rv) A REMOVAL ACROSS VOLUMES: a catalog another computer removed, where the catalog folder sits on another volume than the
@@ -3341,7 +3347,7 @@ const LEGS = [
   ["gs", switchStopScene, "This computer and Everywhere stop the store's sync at once, the relay unreached, not at the next look"],
   ["gr", roomWireScene, "a write the store's relay refuses for its room turns the row full, and the next write it takes turns it on"],
   ["grr", roomRestartScene, "a full store survives a restart, is cleared by a write taken, a sign out or an account change, is never shown to another account, and an unreadable or corrupt store.json does not claim full or crash"],
-  ["jp", pristineScene, "the store's sync names the shipped sample untouched in the person's folder by its bytes, and a copy with one byte changed as the person's own"],
+  ["jp", pristineScene, "the store's sync names the shipped sample untouched in the person's folder by its bytes, this edition and the one before it, and a copy with one byte changed as the person's own"],
   ["rv", removalVolumeScene, "a catalog another computer removed, the catalog folder on another volume than the profile: copied aside and unlinked; an unlink that fails leaves it where it was, the copy gone, the removal not taken as applied"],
   ["k7", keepFirstScene, "a merge's copy is kept before what it copies is replaced: a copy that cannot be kept leaves the catalog and the layer as they were, answered not applied, a key with no copy put in place; a catalog write failing after its copy is kept leaves the file as it was; both succeeding, the later is in place and the earlier kept"],
   ["t7", againScene, "a look the licence service did not answer is tried again by itself at 1, 2, 4, 8, 16, 32 and 64 minutes, then no more, until a look from outside; back, it is on and nothing waits; a refusal is not tried again, and the switch turned off, a sign out and a quit leave no timer"],
