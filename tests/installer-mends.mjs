@@ -935,7 +935,7 @@ check(un.ok, "im13b the uninstaller's temporary copy is found by one pattern, Un
 
 /* im13e: a process of the uninstaller's name counts only within the tree of the stub this phase started, so an unrelated Un.exe is
    neither waited for nor stopped. Update-Family keeps the pids it admitted with their creation times across snapshots; it is run here,
-   tick by tick, over the cases a reused pid makes: the stub ending and a stranger taking its pid with a child of its own, a dead parent
+   tick by tick, over the cases a reused pid makes: the stub ending and a stranger taking its pid with a child that outlives it, a dead parent
    whose child lives on, a stub never seen alive, a pid held from before the spawn, and the helper's single snapshot with no spawn time;
    once with creation times as numbers and once as the DateTime values CIM gives. The watcher and the helper both read it beside UN_COPY. */
 const familyText = src => (/\nconst UN_FAMILY_PS = String\.raw`([\s\S]*?)`;\n/.exec(src) || [])[1] || "";
@@ -956,18 +956,28 @@ const FAMILY_TICKS = {
   C: { root: 400, since: 1000000, want: "|", ticks: [[[400, 1, 500], [401, 400, 600]], [[400, 1, 500], [402, 400, 1000900]]] },
   /* the helper's single snapshot, no spawn time */
   D: { root: 500, since: 0, want: "500,501", ticks: [[[500, 1, 123], [501, 500, 200], [502, 1, 300]]] },
+  /* stub 600 never seen alive, its pid first seen held by a stranger made 30 s after the spawn: the copy made at once counts; the
+     stranger's child does not, nor once the stranger has ended, nor a child of that pid made after the window and first seen late */
+  E: { root: 600, since: 1000000, want: "602|602", ticks: [
+    [[600, 1, 1030000], [601, 600, 1031000], [602, 600, 1000500]],
+    [[601, 600, 1031000], [602, 600, 1000500], [603, 600, 1032000], [604, 600, 1020000]]] },
+  /* stub 700 seen alive with its copy; then a stranger takes pid 700 and has a child; then the stranger ends and its child lives on */
+  F: { root: 700, since: 1000000, want: "700,701|701|701", ticks: [
+    [[700, 1, 1000500], [701, 700, 1000800]],
+    [[700, 1, 1005000], [701, 700, 1000800], [702, 700, 1005500]],
+    [[701, 700, 1000800], [702, 700, 1005500]]] },
 };
 const familyRun = fam => {
   if (process.platform !== "win32") return "not run";
   const data = JSON.stringify(Object.fromEntries(Object.entries(FAMILY_TICKS).map(([k, v]) => [k, { root: v.root, since: v.since,
     ticks: v.ticks.map(t => t.map(([id, parent, born]) => ({ ProcessId: id, ParentProcessId: parent, CreationDate: born }))) }])));
   const script = fam + "\n$d = '" + data + "' | ConvertFrom-Json\n"
-    + "function Run-Case($c, [bool]$AsDate) { $st = @{ known = @{}; rootSet = $false; virtual = $false }; $out = @()\n"
+    + "function Run-Case($c, [bool]$AsDate) { $st = @{ known = @{}; taken = @{}; rootSet = $false; virtual = $false; rootConfirmed = $false }; $out = @()\n"
     + "  foreach ($t in $c.ticks) { $procs = @($t | ForEach-Object { $b = $_.CreationDate; if ($AsDate) { $b = [DateTimeOffset]::FromUnixTimeMilliseconds([long]$b).LocalDateTime }\n"
     + "    [pscustomobject]@{ ProcessId = $_.ProcessId; ParentProcessId = $_.ParentProcessId; CreationDate = $b } })\n"
     + "    $m = Update-Family $procs ([int]$c.root) ([long]$c.since) $st; $out += (@($m.Keys | Sort-Object) -join ',') }\n"
     + "  $out -join '|' }\n"
-    + "$r = @(); foreach ($asDate in @($false, $true)) { foreach ($k in @('A', 'B', 'C', 'D')) { $r += ($k + '=' + (Run-Case $d.$k $asDate)) } }; $r -join ';'";
+    + "$r = @(); foreach ($asDate in @($false, $true)) { foreach ($k in @(" + Object.keys(FAMILY_TICKS).map(k => "'" + k + "'").join(", ") + ")) { $r += ($k + '=' + (Run-Case $d.$k $asDate)) } }; $r -join ';'";
   const r = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(script, "utf16le").toString("base64")], { encoding: "utf8", windowsHide: true, timeout: 60000 });
   return String(r.stdout || "").trim() || "no answer: " + String(r.stderr || "").trim().slice(0, 300);
 };
@@ -977,9 +987,9 @@ const famRule = src => {
   if (!fam) return { ok: false, why: "no UN_FAMILY_PS" };
   const wired = {
     watcher: src.indexOf("${UN_FAMILY_PS}") > 0 && src.indexOf("($_.Name -match '${UN_COPY}' -and $fam.ContainsKey([int]$_.ProcessId))") > 0
-      && /\$fstate = @\{ known = @\{\}; rootSet = \$false; virtual = \$false \}/.test(src) && /\$fam = Update-Family \$all \$stub \$since \$fstate/.test(src),
+      && /\$fstate = @\{ known = @\{\}; taken = @\{\}; rootSet = \$false; virtual = \$false; rootConfirmed = \$false \}/.test(src) && /\$fam = Update-Family \$all \$stub \$since \$fstate/.test(src),
     helper: /tempun: \["param\(\[int\]\$Parent, \[int\]\$Win, \[long\]\$Since\)", UN_FAMILY_PS,/.test(src)
-      && /\$fam = Update-Family \$all \$Parent \$Since @\{ known = @\{\}; rootSet = \$false; virtual = \$false \}/.test(src)
+      && /\$fam = Update-Family \$all \$Parent \$Since @\{ known = @\{\}; taken = @\{\}; rootSet = \$false; virtual = \$false; rootConfirmed = \$false \}/.test(src)
       && src.indexOf("$_.Name -match '\" + UN_COPY + \"' -and ($fam.ContainsKey([int]$_.ProcessId) -or") > 0
       && /"-Since", String\(since \|\| 0\)/.test(src) && /stopTempUninstaller\(child\.pid, d && d\.pid, spawnedAt\)/.test(src),
     pidFile: /const child = spawn\(exe, args[^\n]*\n\s*fs\.writeFileSync\(pidFile, child\.pid \+ " " \+ t0\)/.test(src) && /"-PidFile", pidFile/.test(src),
@@ -994,7 +1004,8 @@ const famWired = famRule(LEGS);
 check(famWired.ok, "im13e the uninstaller's processes are UN_COPY's names within the tree of the stub this phase started (the watcher reads"
   + " the stub's pid and spawn time from the file rnrRun writes at the spawn; the helper from its caller): admitted pids are kept with their"
   + " creation times, so a stranger on a reused pid and its children stay out, a child outlives its dead parent, a stub never seen alive"
-  + " keeps only the copy it made at once, and a pid held from before the spawn is no stub: " + famWired.ran, famWired.why);
+  + " keeps only the copy it made at once, a stranger once seen on a pid admits no later child of that pid even after it ends, and a pid"
+  + " held from before the spawn is no stub: " + famWired.ran, famWired.why);
 {
   const loose = LEGS.replace("($_.Name -match '${UN_COPY}' -and $fam.ContainsKey([int]$_.ProcessId))", "($_.Name -match '${UN_COPY}')");
   check(loose !== LEGS && !famRule(loose).ok, "im13e control: the watcher taking any process of the name reads red");
@@ -1003,9 +1014,11 @@ check(famWired.ok, "im13e the uninstaller's processes are UN_COPY's names within
     check(!!stranger && !famRule(stranger).ok, "im13e control: a child of a stranger on a reused pid admitted reads red");
     const born = liftLine(LEGS, "family-born", "  foreach ($id in @($known.Keys)) { if ($by[[int]$id]) { $members[[int]$id] = 1 } }");
     check(!!born && !famRule(born).ok, "im13e control: a pid counted whoever holds it now reads red");
-    const window = liftLine(LEGS, "family-root-window", "    $known[$Root] = $b");
+    const window = liftLine(LEGS, "family-root-window", "    $known[$Root] = $b; $State.rootConfirmed = $true");
     check(!!window && !famRule(window).ok, "im13e control: a stub's pid taken whenever its holder was made reads red");
-  } else { notRun += 3; console.log("  --   im13e's controls not run: PowerShell is Windows's"); }
+    const late = liftLine(LEGS, "family-root-late", "      if ($q -eq $Root -and $State.virtual -and $Since -gt 0 -and $b -gt $Since + 15000) { continue }");
+    check(!!late && !famRule(late).ok, "im13e control: the window on the stub's children dropped once its pid is seen held by a stranger reads red");
+  } else { notRun += 4; console.log("  --   im13e's controls not run: PowerShell is Windows's"); }
 }
 
 /* im13f: in the uninstall phase a window titled Uninstall counts, and is pressed, only where its process is the stub or a descendant of

@@ -78,16 +78,17 @@ const NAMED_ONLY = ["short-stage", "old-copy-kept", "pre-own-survives", "foreign
 const UN_COPY = "^(old-uninstaller|Au_|Un_[A-Z]|Un\\.exe$)"; /* plant:un-copy-names */
 /* The uninstaller's processes are UN_COPY's names within the stub's tree, so an unrelated one is never waited for or stopped (PowerShell,
    shared by the watcher and the helper). $State keeps each admitted pid with its creation time across snapshots: a pid is a member only
-   while its holder has that time, a child outlives its parent, and a child made before its parent, or after a stranger took the parent's
-   pid, stays out. The stub counts only where made within 15 s of $Since, the spawn; $Since 0 takes it as it stands. */
+   while its holder has that time, a child outlives its parent, and a child made before its parent, or at or after the birth of a stranger
+   once seen on the parent's pid, stays out, even after that stranger ends. The stub counts only where made within 15 s of $Since, the
+   spawn, and until it is seen so, only children made within that window count; $Since 0 takes it as it stands. */
 const UN_FAMILY_PS = String.raw`function Get-BornMs($p) { $c = $p.CreationDate; if ($c -is [datetime]) { return ([DateTimeOffset]$c).ToUnixTimeMilliseconds() }; if ($c) { return [long]$c }; return [long]0 }
 function Update-Family($Procs, [int]$Root, [long]$Since, $State) {
-  $known = $State.known; $by = @{}
+  $known = $State.known; $taken = $State.taken; $by = @{}
   foreach ($p in $Procs) { $by[[int]$p.ProcessId] = $p }
   if ($Root -gt 0 -and -not $State.rootSet) { $State.rootSet = $true; $State.virtual = $true; $known[$Root] = [long][Math]::Max(0, $Since - 2000) }
   if ($State.virtual -and $by.ContainsKey($Root)) {
     $b = Get-BornMs $by[$Root]; $State.virtual = $false
-    if ($Since -le 0 -or ($b -ge $Since - 2000 -and $b -le $Since + 15000)) { $known[$Root] = $b } # plant:family-root-window
+    if ($Since -le 0 -or ($b -ge $Since - 2000 -and $b -le $Since + 15000)) { $known[$Root] = $b; $State.rootConfirmed = $true } # plant:family-root-window
   }
   do {
     $grew = $false
@@ -96,8 +97,9 @@ function Update-Family($Procs, [int]$Root, [long]$Since, $State) {
       if ($id -eq $q -or $known.ContainsKey($id) -or -not $known.ContainsKey($q)) { continue }
       $b = Get-BornMs $p
       if ($b -lt $known[$q]) { continue }
-      if ($q -eq $Root -and $State.virtual -and $Since -gt 0 -and $b -gt $Since + 15000) { continue }
-      $h = $by[$q]; if ($h) { $hb = Get-BornMs $h; if ($hb -ne $known[$q] -and $hb -le $b) { continue } } # plant:family-stranger
+      if ($q -eq $Root -and -not $State.rootConfirmed -and $Since -gt 0 -and $b -gt $Since + 15000) { continue } # plant:family-root-late
+      $h = $by[$q]; if ($h) { $hb = Get-BornMs $h; if ($hb -ne $known[$q] -and -not ($taken.ContainsKey($q) -and $taken[$q] -le $hb)) { $taken[$q] = $hb } } # plant:family-stranger
+      if ($taken.ContainsKey($q) -and $b -ge $taken[$q]) { continue }
       $known[$id] = $b; $grew = $true
     }
   } while ($grew)
@@ -171,7 +173,7 @@ const PS = {
      started has ended and taskkill /T no longer reaches it): only a copy by that name descended from the stub, or whose pid owns
      the window the driver drove, never every process of that name. */
   tempun: ["param([int]$Parent, [int]$Win, [long]$Since)", UN_FAMILY_PS, "$rows = @()", "$all = @(Get-CimInstance Win32_Process)",
-    "$fam = Update-Family $all $Parent $Since @{ known = @{}; rootSet = $false; virtual = $false }",
+    "$fam = Update-Family $all $Parent $Since @{ known = @{}; taken = @{}; rootSet = $false; virtual = $false; rootConfirmed = $false }",
     "$all | Where-Object { $_.Name -match '" + UN_COPY + "' -and ($fam.ContainsKey([int]$_.ProcessId) -or ($Win -gt 0 -and $_.ProcessId -eq $Win)) } | ForEach-Object {",
     "  $rows += [pscustomobject]@{ pid = [int]$_.ProcessId; parent = [int]$_.ParentProcessId; path = [string]$_.ExecutablePath } }",
     "ConvertTo-Json -InputObject @($rows) -Compress"],
@@ -1959,7 +1961,7 @@ function PageOf($h) {
   [pscustomobject]@{ sig = ($hdr -join " / "); controls = ($ctl -join "; "); buttons = $radios }
 }
 $leaf = ""; if ($Exe) { $leaf = [IO.Path]::GetFileName($Exe) }
-$pageSeen = @{}; $pagePress = @{}; $answeredSame = 0; $retries = 0; $lastPress = @{}; $seen = @{}; $lastPids = "-"; $t0 = Get-Date; $stub = 0; $since = [long]0; $fstate = @{ known = @{}; rootSet = $false; virtual = $false }
+$pageSeen = @{}; $pagePress = @{}; $answeredSame = 0; $retries = 0; $lastPress = @{}; $seen = @{}; $lastPids = "-"; $t0 = Get-Date; $stub = 0; $since = [long]0; $fstate = @{ known = @{}; taken = @{}; rootSet = $false; virtual = $false; rootConfirmed = $false }
 while (-not (Test-Path -LiteralPath $Stop) -and ((Get-Date) - $t0).TotalSeconds -lt $Seconds) {
   if (-not $stub -and $PidFile -and (Test-Path -LiteralPath $PidFile)) {
     try { $pf = (Get-Content -LiteralPath $PidFile -Raw).Trim().Split(" "); $stub = [int]$pf[0]; $since = [long]$pf[1] } catch { $stub = 0; $since = [long]0 } }
