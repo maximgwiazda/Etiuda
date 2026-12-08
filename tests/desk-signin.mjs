@@ -50,7 +50,7 @@ const SETTINGS = fs.readFileSync(path.join(ROOT, "src", "modules", "settings.js"
 const PRELOAD = fs.readFileSync(path.join(ROOT, "shell", "preload.js"), "utf8");
 const PAGE = (() => { try { return fs.readFileSync(path.join(ROOT, "src", "modules", "signin.js"), "utf8"); } catch { return ""; } })();
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const PLANTS = 378; /* 372 + dsp3m1..dsp3m3 (machine mark HMAC and signed mark line) + dscfp1 to dscfp4; 368 + dsrp7 to dsrp10 (replaced door/panel/button); before that 362 + dsrp1 to dsrp6 */
+const PLANTS = 377; /* less dsp97b, its line gone with the token join's Cancel; 372 + dsp3m1..dsp3m3 (machine mark HMAC and signed mark line) + dscfp1 to dscfp4; 368 + dsrp7 to dsrp10 (replaced door/panel/button); before that 362 + dsrp1 to dsrp6 */
 /* The floor: every check below runs, or the file says it did not complete. */
 /* The trace and the declined consent (dt): their legs and plants, counted apart. */
 const TRACE_CHECKS = 6, TRACE_PLANTS = 6;
@@ -2616,16 +2616,14 @@ const doorAsked = over => { const j = doorJoin(over); j.invite.before = { barred
 const relayAsked = over => ({ team: TEAM, nonce: "4".repeat(64), commit: "1".repeat(64), asked: NOW, held: 0, name: "Desk",
   invite: { id: "2".repeat(16), proof: "3".repeat(64), lead: { keyId: DOOR_KEY_ID, public: DOOR_LEAD, name: "Ada" }, before: { barred: false, epoch: 0 },
     relay: Object.assign({ rt: RT, url: "https://etiuda.dev/relay/v1", inv: "5".repeat(32), token: "x", seal: "y" }, over) } });
-/* Cancel at a door the relay named takes the request back there as an invitation's is, the join kept until the relay has taken it;
-   a door request never named, or one the relay turned away, goes at once as before; an accepted invitation is withdrawn as before. */
+/* Cancel at a door the relay named takes the request back there, the join kept until the relay has taken it; a door request never
+   named, or one the relay turned away, goes at once as before. */
 CASES.doorCancel = (s, swap) => {
   const run = (join, accepted) => { const st = cancelStand(join, accepted), x = loadCancel(st, swap), r = x.cancelJoin(); return { st, r, j: x.join(), join }; };
   const named = run(doorAsked({ inv: DOOR_ID }), true), unnamed = run(doorAsked(), false), turned = run(doorAsked({ inv: DOOR_ID, end: "turned" }), true);
-  const invited = run(relayAsked(), true);
   return named.st.withdrawn.length === 1 && named.st.withdrawn[0] === named.join && named.j === named.join && named.r.view === "withdrawing" && named.st.unlinked.length === 0
     && unnamed.st.withdrawn.length === 0 && unnamed.j === null && unnamed.st.unlinked.length === 1 && unnamed.st.undone === 1
-    && turned.st.withdrawn.length === 0 && turned.j === null && turned.st.undone === 1
-    && invited.st.withdrawn.length === 1 && invited.j === invited.join;
+    && turned.st.withdrawn.length === 0 && turned.j === null && turned.st.undone === 1;
 };
 /* The relay having taken a door request's withdrawal, or holding none to take, the join ends and what it changed is put back: a door
    request has no Ask again. An invitation's waits withdrawn as before; a refused one ends as before. */
@@ -2722,9 +2720,8 @@ CASES.cancelUnsent = (s, swap) => {
   };
   const goes = o => o.st.withdrawn.length === 0 && o.j === null && o.st.undone === 1 && o.st.unlinked.length === 1;
   const stays = o => o.st.withdrawn.length === 1 && o.st.withdrawn[0] === o.had && o.j === o.had && o.st.undone === 0;
-  const door = () => doorAsked({ inv: DOOR_ID }), token = () => relayAsked();
-  return goes(run(door(), false, false)) && stays(run(door(), true, false)) && goes(run(token(), false, false)) && stays(run(token(), true, false))
-    && goes(run(door(), false, true)) && stays(run(door(), true, true));
+  const door = () => doorAsked({ inv: DOOR_ID });
+  return goes(run(door(), false, false)) && stays(run(door(), true, false)) && goes(run(door(), false, true)) && stays(run(door(), true, true));
 };
 
 /* ---- leaving an account by signing in as another (review 2026-11-16, findings 11, 8, 1 and 2) ------------------------------- */
@@ -6138,14 +6135,14 @@ const LEGS = [
   ["ds21a", "doorPolicy", "machine policy binds a door as an invitation: only the named lead's where it names a lead, a folder it names binding nothing; a press at a door not offered changes nothing"],
   ["ds21b", "doorPins", "no door while a pinned team stands; a team the roster or the relay took off leaves the doors; a door of a team pinned under another lead is not offered, under the same lead it is"],
   ["ds21c", "doorUnbar", "a team left, or whose key did not match, is offered at its door, and the press lifts the leave and the doubt after Cancel's snapshot has taken them"],
-  ["ds21d", "doorCancel", "Cancel at a door the relay named withdraws the request there and keeps the join until the relay takes it; a door request never named or turned away goes at once; an accepted invitation as before"],
+  ["ds21d", "doorCancel", "Cancel at a door the relay named withdraws the request there and keeps the join until the relay takes it; a door request never named or turned away goes at once"],
   ["ds21e", "doorWithdrawnEnds", "a door request's withdrawal taken, or nothing left to take, ends the join and puts back what it changed; an invitation's waits withdrawn as before"],
   ["ds21f", "doorWithdrawInvite", "a door request being withdrawn gives the channel its id and the lead's box and never the certificate, signed in or out, so it resumes and never knocks again; unnamed or turned away, nothing"],
   ["ds21g", "signoutUnlinkOwn", "Sign out on a folder team takes seat.json out through the desk's own removal, owed to the share, never a bare unlink"],
   ["ds21h", "signoutAfterRenew", "Sign out during a renewal sends signout/desk only once the renewal has its answer, so the service takes the sign out last, and the renewal's answer is not kept"],
   ["ds21i", "signoutOwed", "a sign out the service did not take is owed in the file with the desk key, asked again at the renewal's next turn while signed out, and cleared once taken"],
   ["ds21j", "signoutDoorJoin", "Sign out lets go of a request made at a team's door through Cancel; an invitation's request, or none, is left alone"],
-  ["ds21m", "cancelUnsent", "Cancel at a door or by a token, and Sign out at a door, take the request back through the relay only where one went up or its reply was lost; where none did the join goes at once and what it changed is put back"],
+  ["ds21m", "cancelUnsent", "Cancel at a door, and Sign out at a door, take the request back through the relay only where one went up or its reply was lost; where none did the join goes at once and what it changed is put back"],
   ["ds21k", "outOwedView", "the page is told a sign out is owed only while nobody is signed in and none is out"],
   ["ds21l", "outOwedPage", "the page keeps an owed sign out only while signed out, and Account says so under Not signed in in the copywriter's words, Polish too, and nothing otherwise"],
   ["ds18c", "waitPage", "the door and Account tell the wait in the copywriter's words, the licence form and the team form, English and Polish, Check now first; an older service's \"full\" the same; no licence its own moment; today's words gone"],
@@ -6801,7 +6798,6 @@ if (!PLANTS_OFF) {
   await plantWire("dsp96", ["  delete teamLeft[d.team]; teamBarred.delete(d.team); /* plant:door-join-unbar */\n", ""], "doorUnbar");
   await plantWire("dsp97", ["return withdrawJoin(j); /* plant:door-cancel-withdraw */", "return null;"], "doorCancel");
   await plantWire("dsp97a", ["&& requestSent(j)) return withdrawJoin(j); /* plant:door-cancel-withdraw */", ") return withdrawJoin(j); /* plant:door-cancel-withdraw */"], "cancelUnsent");
-  await plantWire("dsp97b", ["inviteAccepted(j) && requestSent(j)) return withdrawJoin(j); /* plant:h35-keep */", "inviteAccepted(j)) return withdrawJoin(j); /* plant:h35-keep */"], "cancelUnsent");
   await plantWire("dsp98", ["  if (j.refused !== true && j.invite.relay.door !== true) return false; /* plant:door-withdrawn-ends */", "  if (j.refused !== true) return false;"], "doorWithdrawnEnds");
   await plantWire("dsp99", ["  if (inv.withdrawing === true) return inv.rt === rt &&", "  if (false) return inv.rt === rt &&"], "doorWithdrawInvite");
   await plantWire("dsp99a", ["try { unlinkOwn(path.join(catalogFolder(), \"desks\", me.id, SEAT_NAME)); }", "try { fs.unlinkSync(path.join(catalogFolder(), \"desks\", me.id, SEAT_NAME)); }"], "signoutUnlinkOwn");

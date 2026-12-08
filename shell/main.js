@@ -5920,7 +5920,6 @@ function cancelJoin() {
   /* A door request the relay named may be up at the lead's, so it is taken back there too; the join ends once the relay has taken
      the withdrawal (refusedWithdrawEnds). One the relay turned away, or never named, stands nowhere and simply goes. */
   if (j && j.invite && j.invite.relay && j.invite.relay.door === true && j.invite.relay.end === undefined && /^[0-9a-f]{32}$/.test(String(j.invite.relay.inv)) && requestSent(j)) return withdrawJoin(j); /* plant:door-cancel-withdraw */
-  if (!(j && j.invite && j.invite.relay && j.invite.relay.door === true) && inviteAccepted(j) && requestSent(j)) return withdrawJoin(j); /* plant:h35-keep */
   if (j && deskBranch) { try { unlinkOwn(joinFile()); } catch { /* gone already, or the share is away */ } }
   teamJoin = null;
   joinTold = false;
