@@ -1047,6 +1047,71 @@ check(wr.ok, "im13h the runner's wiring: rnrRun's clock is taken at the spawn an
   check(listed !== LEGS && !wiring(listed).ok, "im13h control: Windows Error Reporting asked without the pattern reads red");
 }
 
+/* im13i: the small readings the legs stand on. The programs an event names are whole names in any case, never a bracket with them, read
+   by WER_EXE in JavaScript and, on Windows, by .NET as the event script reads it; the watcher's wall clock is this process's; the failure
+   log is read a byte a character, so the size taken before the run cuts it at a block's edge whatever an earlier block holds; the temp
+   folder is the one Windows gives a child (TMP, then TEMP). */
+const WER_MESSAGES = [
+  ["Faulting application name: Au_.exe, version: 3.0.0.0, time stamp: 0x5f000000", "Au_.exe"],
+  ["The program (Au_.exe) version 3.0.0.0 stopped interacting with Windows and was closed.", "Au_.exe"],
+  ["Faulting module path: C:\\Users\\a\\AppData\\Local\\Temp\\~nsu.tmp\\UN_A.EXE", "UN_A.EXE"],
+  ["a.exe1 and b.exes are no programs", ""],
+  ["\"C:\\Program Files\\Etiuda\\Uninstall Etiuda Test Service.exe\" /currentuser", "Service.exe"],
+];
+const readings = src => {
+  const exe = tryOr(() => new Function(constLine(src, "WER_EXE") + "\nreturn WER_EXE;")(), "");
+  const unCopy = tryOr(() => new RegExp(new Function(constLine(src, "UN_COPY") + "\nreturn UN_COPY;")(), "i"), null);
+  const wer = (/\nconst RNR_WER_PS = String\.raw`([\s\S]*?)\n`;\n/.exec(src) || [])[1] || "";
+  const watch = (/\nconst RNR_PS = String\.raw`([\s\S]*?)\n`;\n/.exec(src) || [])[1] || "";
+  const names = m => (exe ? String(m).match(new RegExp(exe, "gi")) || [] : []).join(",");
+  const cases = {};
+  cases.werNames = !!exe && WER_MESSAGES.every(([m, want]) => names(m) === want);
+  cases.copyFound = !!unCopy && unCopy.test(names(WER_MESSAGES[1][0])) && unCopy.test(names(WER_MESSAGES[2][0]));
+  cases.werScript = wer.indexOf("[regex]::Matches($m, '${WER_EXE}', 'IgnoreCase')") > 0;
+  if (process.platform === "win32" && exe) {
+    const ps = "$p = '" + exe.replace(/'/g, "''") + "'\n" + WER_MESSAGES.map(([m]) => "(@([regex]::Matches('" + m.replace(/'/g, "''") + "', $p, 'IgnoreCase') | ForEach-Object { $_.Value }) -join ',')").join("\n")
+      + "\n[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()";
+    const before = Date.now();
+    const r = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(ps, "utf16le").toString("base64")], { encoding: "utf8", windowsHide: true, timeout: 60000 });
+    const lines = String(r.stdout || "").split(/\r?\n/);
+    cases.dotNetNames = WER_MESSAGES.every(([, want], i) => (lines[i] || "").trim() === want);
+    const psNow = Number(lines[WER_MESSAGES.length]);
+    cases.watchClock = /w = \[DateTimeOffset\]::UtcNow\.ToUnixTimeMilliseconds\(\)/.test(watch) && psNow >= before - 1000 && psNow <= Date.now() + 1000;
+  } else cases.watchClock = /w = \[DateTimeOffset\]::UtcNow\.ToUnixTimeMilliseconds\(\)/.test(watch);
+  const readText = tryOr(() => new Function("fs", fnText(src, "failLogText") + "\nreturn failLogText;")(fs), null);
+  const says = tryOr(() => new Function(fnText(src, "failLogBlocks") + fnText(src, "failLogSays") + "\nreturn failLogSays;")(), null);
+  if (readText && says) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-im13i-"));
+    try {
+      const older = Buffer.concat([Buffer.from("Etiuda Test Service setup stopped\r\ntime: 1999-03-04 05:06:07\r\ncode: 24\r\nstep: C:\\U"),
+        Buffer.from("\u017c\u00f3\u0142w", "utf8"), Buffer.from(" stays open elsewhere\r\nwindows: 32\r\n\r\n")]);
+      const mine = Buffer.from("Etiuda Test Service setup stopped\r\ntime: 1999-03-04 05:06:08\r\ncode: 23\r\nstep: Etiuda.exe is not there\r\nwindows: none\r\n\r\n");
+      const file = path.join(dir, "etiuda-setup-failure.log");
+      fs.writeFileSync(file, Buffer.concat([older, mine]));
+      cases.byteEdge = says(readText(file), older.length, { code: 23, product: "Etiuda Test Service", file: "Etiuda.exe" }).ok;
+      cases.noFile = readText(path.join(dir, "absent.log")) === "";
+      cases.legReads = /\n  const logText = failLogText\(log\);/.test(src);
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  } else cases.byteEdge = false;
+  const temp = tryOr(() => new Function("process", "os", constLine(src, "tempOfAccount") + "\nreturn tempOfAccount;"), null);
+  const tempOf = env => tryOr(() => temp({ env }, { tmpdir: () => "D" })(), "threw");
+  cases.tempFolder = !!temp && tempOf({ TMP: "A", TEMP: "B" }) === "A" && tempOf({ TEMP: "B" }) === "B" && tempOf({}) === "D";
+  const off = Object.keys(cases).filter(k => !cases[k]);
+  return { ok: !off.length, why: off.join(",") };
+};
+const rd = readings(LEGS);
+check(rd.ok, "im13i the legs' small readings: an event's programs are whole names in any case and never a bracket with them, in JavaScript"
+  + " and in .NET, so (Au_.exe) is the copy; the watcher's wall clock is this process's; the failure log is read a byte a character, so"
+  + " this run's block is found past an earlier one holding letters outside ASCII; the temp folder is TMP, then TEMP", rd.why);
+{
+  const bracket = LEGS.replace(constLine(LEGS, "WER_EXE"), "\nconst WER_EXE = String.raw`[^\\s\\\\/,:\"]+\\.exe`;\n");
+  check(bracket !== LEGS && !readings(bracket).ok, "im13i control: the name read with its bracket reads red");
+  const utf8 = LEGS.replace("return fs.readFileSync(file, \"latin1\");", "return fs.readFileSync(file, \"utf8\");");
+  check(utf8 !== LEGS && !readings(utf8).ok, "im13i control: the log read as UTF-8 reads red");
+  const tempFirst = LEGS.replace("process.env.TMP || process.env.TEMP", "process.env.TEMP || process.env.TMP");
+  check(tempFirst !== LEGS && !readings(tempFirst).ok, "im13i control: TEMP read before TMP reads red");
+}
+
 /* im13c: the exit code. A leg named on the command line that gives no verdict makes the run red; 78 only where no leg gave one. */
 const exitRule = src => {
   let fn = null;

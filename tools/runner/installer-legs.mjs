@@ -1488,6 +1488,10 @@ const FAIL_LOG = "etiuda-setup-failure.log";
 /* The temp folder Windows gives this account's processes (GetTempPath: TMP, then TEMP), which the installer started here inherits. */
 const tempOfAccount = () => process.env.TMP || process.env.TEMP || os.tmpdir();
 const sizeOr0 = (f) => { try { return fs.statSync(f).size; } catch (e) { return 0; } };
+/* The log a byte a character (latin1), so a size in bytes cuts it at a block's edge whatever an earlier block's letters are; "" where absent. */
+function failLogText(file) {
+  try { return fs.readFileSync(file, "latin1"); } catch (e) { return ""; }
+}
 function failLogBlocks(text) {
   const out = [];
   for (const chunk of String(text).split(/\r?\n\r?\n/)) {
@@ -1521,8 +1525,7 @@ async function shortStage(rec) {
   const log = path.join(tempOfAccount(), FAIL_LOG), logFrom = sizeOr0(log);
   const r = await runExe(short, ["/S"], 600000);
   const d = manifestDiff(before, manifest(dir));
-  let logText = "";
-  try { logText = fs.readFileSync(log, "latin1"); } catch (e) { logText = ""; }
+  const logText = failLogText(log);
   const said = failLogSays(logText, logFrom, { code: 23, product: PRODUCT, file: leftOut }), block = said.block;
   const facts = { exit: r.timedOut ? "timeout" : r.code, same: !d.changed.length && !d.gone.length && !d.added.length,
     dv: valueOf(regKey(KM.uninstall), "DisplayVersion") === dv && !!dv, staged: fs.existsSync(dir + STAGED) };
@@ -2044,7 +2047,9 @@ while (-not (Test-Path -LiteralPath $Stop) -and ((Get-Date) - $t0).TotalSeconds 
 }
 `;
 /* An event is ours where its message names one of $Names, or where a program it names (the application field of 1000 and 1002, and every
-   .exe in the message) matches $Pattern, UN_COPY, the uninstaller's temporary copy by any of its names. */
+   .exe in the message) matches $Pattern, UN_COPY, the uninstaller's temporary copy by any of its names. WER_EXE reads a program's whole name,
+   in any case, without the bracket or quote around it. */
+const WER_EXE = String.raw`[^\s\\/,:"()\[\]]+\.exe\b`;
 const RNR_WER_PS = String.raw`param([string]$Since, [string]$Names, [string]$Pattern = "")
 $names = $Names.Split(",") | Where-Object { $_ }
 $rows = @()
@@ -2053,7 +2058,7 @@ foreach ($e in $ev) { $m = [string]$e.Message; $hit = ""
   foreach ($n in $names) { if ($m.IndexOf($n, [StringComparison]::OrdinalIgnoreCase) -ge 0) { $hit = $n; break } }
   if (-not $hit -and $Pattern) {
     $named = @(); if (($e.Id -eq 1000 -or $e.Id -eq 1002) -and $e.Properties.Count) { $named += [string]$e.Properties[0].Value }
-    foreach ($x in [regex]::Matches($m, '[^\s\\/,:"]+\.exe')) { $named += $x.Value }
+    foreach ($x in [regex]::Matches($m, '${WER_EXE}', 'IgnoreCase')) { $named += $x.Value }
     foreach ($n in $named) { if ($n -match $Pattern) { $hit = $n; break } }
   }
   if ($hit) {
