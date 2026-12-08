@@ -211,8 +211,11 @@ if (ready) {
     /* ---- 4. the build's own day ------------------------------------------------------------ */
     const iso = String(builtIso || ""), m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(iso);
     const real = !!m && new Date(Date.UTC(+m[1], m[2] - 1, +m[3])).toISOString().slice(0, 10) === iso;
-    const now = new Date(), today = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0") + "-" + String(now.getDate()).padStart(2, "0");
-    check(real && iso <= today, "4a the program carries the day it was built, " + JSON.stringify(iso) + ", a calendar day not after today (" + today + ")");
+    /* The build stamps the builder's own local day, and the machine reading it may stand in another zone: a page built just after
+       midnight east of here is read where it is still yesterday. So "today" is the latest calendar day anywhere, fourteen hours
+       ahead of UTC; a day after that is a day no clock has reached. */
+    const today = new Date(Date.now() + 14 * 3600 * 1000).toISOString().slice(0, 10);
+    check(real && iso <= today, "4a the program carries the day it was built, " + JSON.stringify(iso) + ", a calendar day no clock has passed yet (" + today + ")");
     check(HTML.split('"' + iso + '"').length - 1 === 1 && !/@E_BUILT@|@EULA_[A-Z]+@/.test(HTML),
       "4b once, and no placeholder of the build's is left in the artefact");
     {
