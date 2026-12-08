@@ -2787,7 +2787,7 @@ try {
     }
   }
 
-  /* 15w8: Load of a file says the reason the read gave. A sealed file this desk cannot open is not left on Load the new edition.
+  /* 15w8: Load of a file says the reason the read gave. A sealed file this desk cannot open is not left on Load the new revision.
      The same #ecYes reads that absence, and a newer edition that is not sealed, which paints the button. */
   {
     const ST = await import(MOD("storage.js"));
@@ -3047,7 +3047,7 @@ try {
     const held = sealedEn.said.indexOf(disk) >= 0 && !sealedEn.edition
       && downEn.said.indexOf(disk) >= 0 && downPl.said.indexOf(diskPl) >= 0;
     check(held,
-      "15w8 a Load says why the file was not read, in the desk's language, and a sealed file this desk cannot open is not left on Load the new edition: "
+      "15w8 a Load says why the file was not read, in the desk's language, and a sealed file this desk cannot open is not left on Load the new revision: "
       + "sealed " + (sealedEn.said.indexOf(disk) >= 0) + ", edition " + (sealedEn.edition ? "shown" : "absent")
       + ", down " + (downEn.said.indexOf(disk) >= 0) + ", polish " + (downPl.said.indexOf(diskPl) >= 0)
       + ", " + painted + (sealedEn.wired ? ", painted button" : ", direct Load")
@@ -3086,12 +3086,12 @@ try {
     } catch (e) {
       openErr = String(e && e.message ? e.message : e).slice(0, 180);
     }
-    const oldMissed = !(made.some(n => n.id === "ecYes") || String(toastEl.innerHTML || "").indexOf("Load the new edition") >= 0);
-    const sameSel = openEn.edition === "Load the new edition" && stayed === "Load the new edition" && sealedEn.edition !== "Load the new edition";
+    const oldMissed = !(made.some(n => n.id === "ecYes") || String(toastEl.innerHTML || "").indexOf("Load the new revision") >= 0);
+    const sameSel = openEn.edition === "Load the new revision" && stayed === "Load the new revision" && sealedEn.edition !== "Load the new revision";
     const titleEl = document.querySelector("#ecTitle");
     const trustEl = document.querySelector(".ec-trust");
     check(sameSel && openEn.wired && oldMissed && !openErr,
-      "15w8 a newer edition that is not sealed paints Load the new edition, read by the same #ecYes the sealed file left empty: "
+      "15w8 a newer edition that is not sealed paints Load the new revision, read by the same #ecYes the sealed file left empty: "
       + "open " + JSON.stringify(openEn.edition) + ", stayed " + JSON.stringify(stayed)
       + ", sealed " + JSON.stringify(sealedEn.edition)
       + ", selector #ecYes"

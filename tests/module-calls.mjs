@@ -8784,7 +8784,7 @@ const CARD_B = {
         reset(); stored = null; subj = "E"; openS("category", ["c"]); modalCard.fields()[0].value = "typed"; stored = ["renamed"]; subj = "F"; desk();
         stored = null;
         return eq([clean, untouched, typedChanged, edition, said()].join(" || "),
-          "1| || 2||typed || This intent changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there.|typed || A newer edition changed this intent while it was open. Save keeps what is written here; Reset takes the new edition's. || This category changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there.");
+          "1| || 2||typed || This intent changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there.|typed || A newer revision changed this intent while it was open. Save keeps what is written here; Reset takes the new revision's. || This category changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there.");
       });
 
     check("dialog.js", "983s8 a field the person has not typed in takes the entry's new value, the one typed in keeps the typing, and nothing is said",

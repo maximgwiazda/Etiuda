@@ -34,11 +34,11 @@ const ENGINE = at >= 0 ? path.resolve(argv[at + 1]) : E.ENGINE_PATH;
 
 const WORDS = {
   en: {
-    tip: "Share with a teammate…",
+    tip: "Share with a team member…",
     menu: "Share with…",
     heading: "Share this card",
     sub: "Each person chosen gets a copy to keep or decline; this card stays as it is.",
-    find: "Find a teammate",
+    find: "Find a team member",
     noteHint: "Add a line for them (optional)",
     cancel: "Cancel",
     send: "Send (2)",

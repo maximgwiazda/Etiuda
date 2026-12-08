@@ -57,8 +57,8 @@ function cardBodyHtml(m,i,ctx){
     cardH+=shareFromBadgeHtml(m)+shareKeptBadgeHtml(m);
     // What the loaded edition brought, worn until the card is next copied (edition-marks.js).
     const edMark=editionMarkOf(m.id);
-    if(edMark) cardH+='<span class="cbadge edn" title="'+esc(edMark.k==="new" ? editionSaid(edMark,t("New in rev {R}"),t("New in edition {E}"))
-        : editionSaid(edMark,t("Changed in rev {R}"),t("Changed in edition {E}")))+'">'
+    if(edMark) cardH+='<span class="cbadge edn" title="'+esc(edMark.k==="new" ? editionSaid(edMark,t("New in rev {R}"),t("New in revision {E}"))
+        : editionSaid(edMark,t("Changed in rev {R}"),t("Changed in revision {E}")))+'">'
       +esc(edMark.k==="new"?t("new"):t("changed"))+'</span>';
     const favTip=t(fav?"Remove from Favourites":"Add to Favourites");
     /* Hide is a toggle now that hidden entries stay on the list - the card itself is where you

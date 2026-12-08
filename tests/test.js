@@ -7506,11 +7506,11 @@ function libraryRowsTests() {
     const at = (ver, rev) => new Function("mtCatalogPlace", "eSaveTrouble", "pack", "eDeskRefused", "E_CATALOG_VERSION", "E_CATALOG_REV", "editionNameOf",
       extractDecl(mt, "function mtSafe(") + "\n" + extractDecl(mt, "function mtReadings(") + "\nreturn mtReadings;")(
       () => ({ file: "team.ec", copy: "Documents", folder: "-" }), () => null, {}, () => [], ver, rev, named)()
-      .filter(x => x.k === "rev" || x.k === "edition").map(x => x.k + ": " + x.v).join(" | ");
+      .filter(x => x.k === "rev" || x.k === "revision").map(x => x.k + ": " + x.v).join(" | ");
     mtEdition = [at("15", 3), at("2026-09-20a", 3), at(null, 3), at("2026-09-20a", null), at(null, null)];
   } catch (e) { mtEdition = "mtReadings did not run: " + e.message; }
   eq("Maintenance gives a catalog's rev a row of its own and its dated edition the row after it, and the word edition stands only over a dated edition",
-    mtEdition, ["rev: 3", "rev: 3 | edition: 2026-09-20a", "rev: 3", "edition: 2026-09-20a", "edition: -"]);
+    mtEdition, ["rev: 3", "rev: 3 | revision: 2026-09-20a", "rev: 3", "revision: 2026-09-20a", "revision: -"]);
   const lists = extractDecl(manageSrc, "function openManage(");
   eq("the copied report carries where the catalog lies and never its file's own name, which the panel alone shows",
     [/\nfile: /.test(report), /\ncopy: Documents\n/.test(report), /team\.ec/.test(wired), /\ncopy: Documents\n/.test(wired),

@@ -362,10 +362,10 @@ function signinSay(reason, v, p){
     case "seat-removed": /* plant:seat-removed-contact */
       { const c=v && v.managed ? v.managed.contact : "";
         return [t("Your organisation no longer gives this account access to Etiuda."),
-          c ? named(t("This desk keeps its catalog and works with it as before, but new editions from the team no longer reach it. To ask for access: {CONTACT}."),"{CONTACT}",c)
-            : t("This desk keeps its catalog and works with it as before, but new editions from the team no longer reach it. The organisation's IT department can give access again.")]; }
+          c ? named(t("This desk keeps its catalog and works with it as before, but new revisions from the team no longer reach it. To ask for access: {CONTACT}."),"{CONTACT}",c)
+            : t("This desk keeps its catalog and works with it as before, but new revisions from the team no longer reach it. The organisation's IT department can give access again.")]; }
     case "seat-renew":
-      return [t("This account's sign-in needs renewing."), t("This desk keeps its catalog and works with it as before. Signing in again, under Account, brings the team's new editions back.")];
+      return [t("This account's sign-in needs renewing."), t("This desk keeps its catalog and works with it as before. Signing in again, under Account, brings the team's new revisions back.")];
     case "replaced":
       return [t("Signed out by a newer sign-in"), t("This account signed in on another computer. Sign in again to use Etiuda here.")];
     case "waiting": case "full": /* plant:wait-say */

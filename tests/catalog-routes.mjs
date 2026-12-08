@@ -923,8 +923,8 @@ check("982d4 control: a catalog with no date gives the runtime none, on a card o
   const old15 = oldMark("v15"), oldDated = oldMark("2026-09-20"), both = oldMark({ r: 5, e: "2026-09-20" });
   check("53g a mark kept as {v} before the split reads its rev as a rev, \"v15\" on the badge and the pill as rev 15, and a dated one by its date, in the language on screen",
     old15 === '{"k":"changed","e":"","r":15} | ' + T("Changed in rev {R}").split("{R}").join("15") + " | " + T("Only the cards rev {R} changed or added").split("{R}").join("15")
-    && oldDated === '{"k":"changed","e":"2026-09-20","r":null} | ' + T("Changed in edition {E}").split("{E}").join("2026-09-20") + " | "
-      + T("Only the cards edition {E} changed or added").split("{E}").join("2026-09-20"),
+    && oldDated === '{"k":"changed","e":"2026-09-20","r":null} | ' + T("Changed in revision {E}").split("{E}").join("2026-09-20") + " | "
+      + T("Only the cards revision {E} changed or added").split("{E}").join("2026-09-20"),
     old15 + " || " + oldDated);
   check("53h a mark of an edition with a rev and a date names both on the badge and the pill's title, the rev first and the date after it",
     both === '{"k":"changed","e":"2026-09-20","r":5} | ' + T("Changed in rev {R}").split("{R}").join("5 (2026-09-20)") + " | "
