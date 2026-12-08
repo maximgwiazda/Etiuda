@@ -12,6 +12,13 @@
 !ifdef BUILD_UNINSTALLER
   !define MUI_CUSTOMFUNCTION_UNGUIINIT un.TurnGuiInit
 !endif
+# CANCEL STOPS THE TURNING. MUI calls these last in .onUserAbort, after any abort warning box, so none is defined
+# (MUI_ABORTWARNING, MUI_UNABORTWARNING, MUI_FINISHPAGE_CANCEL_ENABLED): the box would run with the timer live.
+!ifdef BUILD_UNINSTALLER
+  !define MUI_CUSTOMFUNCTION_UNABORT un.TurnStill # plant:turn-unabort-still
+!else
+  !define MUI_CUSTOMFUNCTION_ABORT TurnStill # plant:turn-abort-still
+!endif
 !macro customHeader
   Function skipLicenseIfInner
     ${If} ${UAC_IsInnerInstance}
@@ -1786,6 +1793,8 @@ FunctionEnd
 # NSIS's own, swaps whichever image is on the page: the sidebar on Welcome and Finish, the header
 # on an inner page. Leaving a page changes that key, so the count returns to frame 0 and the
 # previous page's sequence stops. A page with no image is left on the still. .onGUIEnd removes the timer.
+# NO TICK ONCE THE PAGES ARE LEFT: a tick re-enters the script from whatever pumps messages, so every way out stops the timer
+# before the first such call: Finish's LEAVE (customFinishPage, customUninstallPage) and Cancel (MUI_CUSTOMFUNCTION_ABORT).
 !ifndef BUILD_RESOURCES_DIR
   !define BUILD_RESOURCES_DIR "shell"
 !endif
@@ -2260,6 +2269,26 @@ Var RemoveDataBox
 !macroend
 !macro customUninstallPage
   !define MUI_PAGE_CUSTOMFUNCTION_SHOW un.TurnResume # plant:turn-unfinish-resume
+  !define MUI_PAGE_CUSTOMFUNCTION_LEAVE un.TurnStill # plant:turn-unfinish-still
+!macroend
+# THE INSTALLER'S FINISH PAGE IS THE TEMPLATE'S OWN, line for line (tests/install-plan-selftest.js 18b holds the copy), with a
+# LEAVE that stops the turning: MUI calls the LEAVE before the Run step, StartApp.
+!macro customFinishPage
+  !ifndef HIDE_RUN_AFTER_FINISH
+    Function StartApp
+      ${if} ${isUpdated}
+        StrCpy $1 "--updated"
+      ${else}
+        StrCpy $1 ""
+      ${endif}
+      ${StdUtils.ExecShellAsUser} $0 "$launchLink" "open" "$1"
+    FunctionEnd
+
+    !define MUI_FINISHPAGE_RUN
+    !define MUI_FINISHPAGE_RUN_FUNCTION "StartApp"
+  !endif
+  !define MUI_PAGE_CUSTOMFUNCTION_LEAVE TurnStill # plant:turn-finish-still
+  !insertmacro MUI_PAGE_FINISH
 !macroend
 
 # The folder page's warning for an all-users install into a folder ordinary users can change: its macros only, which
