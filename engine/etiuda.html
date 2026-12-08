@@ -9845,14 +9845,13 @@ What is typed here stays in this browser.`;
     "{LEAD} invites this account to join {TEAM}.": "{LEAD} zaprasza to konto do zespołu. Zespół: {TEAM}.",
     "This account is invited to join a team.": "To konto otrzymało zaproszenie do zespołu.",
     "Open until {DATE}.": "Zaproszenie ważne do {DATE}.",
-    "{LEAD} has accepted this account's request to join {TEAM}.": "{LEAD} przyjmuje prośbę tego konta o dołączenie do zespołu. Zespół: {TEAM}.",
-    "The team leader has accepted this account's request to join {TEAM}.": "Lider zespołu przyjmuje prośbę tego konta o dołączenie do zespołu. Zespół: {TEAM}.",
-    "This acceptance stands until {DATE}.": "Przyjęcie prośby jest ważne do {DATE}.",
-    "The acceptance of this account's request to join {TEAM} ended on {DATE}.": "Przyjęcie prośby tego konta o dołączenie do zespołu wygasło {DATE}. Zespół: {TEAM}.",
-    "{LEAD} has accepted this account's request.": "{LEAD} przyjmuje prośbę tego konta.",
-    "The team leader has accepted this account's request.": "Lider zespołu przyjmuje prośbę tego konta.",
-    "The team leader's acceptance has ended. Ask the team leader for an invitation.": "Przyjęcie prośby przez lidera zespołu wygasło. Należy poprosić lidera zespołu o zaproszenie.",
-    "The acceptance has ended, and the request to join waits for the team leader again.": "Przyjęcie prośby wygasło, a prośba o dołączenie ponownie czeka na odpowiedź lidera zespołu.",
+    "Request accepted": "Prośba przyjęta",
+    "{LEAD} has accepted the request to join {TEAM}.": "Prośba o dołączenie została przyjęta. Zespół: {TEAM}, prowadzi: {LEAD}.",
+    "The team leader has accepted the request to join {TEAM}.": "Prośba o dołączenie została przyjęta przez lidera zespołu. Zespół: {TEAM}.",
+    "Join by {DATE}.": "Dołączyć można do {DATE}.",
+    "The time to join {TEAM} ended on {DATE}.": "Czas na dołączenie minął dnia {DATE}. Zespół: {TEAM}.",
+    "The time to join has ended. Ask the team leader for an invitation.": "Czas na dołączenie minął. Należy poprosić lidera zespołu o zaproszenie.",
+    "The time to join has ended. The request waits for the team leader again.": "Czas na dołączenie minął. Prośba ponownie czeka na odpowiedź lidera zespołu.",
     "This invitation could not be accepted. Ask the team leader for a new one.": "Nie udało się przyjąć zaproszenia. Należy poprosić lidera zespołu o nowe.",
     "Sign in again, then select Join.": "Należy zalogować się ponownie, a potem wybrać Dołącz.",
     "No seat is free on this licence. Select Join again when one is free.": "W tej licencji nie ma wolnego miejsca. Należy ponownie wybrać Dołącz, gdy miejsce się zwolni.",
@@ -19267,8 +19266,8 @@ What is typed here stays in this browser.`;
     const line = oldName ? t("A desk is on one team at a time, so this desk leaves {OLD} first.").split("{OLD}").join(oldName) : old ? t("A desk belongs to one team at a time. This desk leaves {NAME}'s team first, then joins {LEAD}'s team.").split("{NAME}").join(old).split("{LEAD}").join(o.lead || t("the team leader")) : t("A desk belongs to one team at a time. This desk leaves its current team first, then joins {LEAD}'s team.").split("{LEAD}").join(o.lead || t("the team leader"));
     return { title, line };
   }
-  function offeredWho(lead) {
-    return lead ? t("{LEAD} has accepted this account's request.").split("{LEAD}").join(lead) : t("The team leader has accepted this account's request.");
+  function offeredWho(lead, team) {
+    return (lead ? t("{LEAD} has accepted the request to join {TEAM}.").split("{LEAD}").join(lead) : t("The team leader has accepted the request to join {TEAM}.")).split("{TEAM}").join(team || t("Team"));
   }
   function joinConfirmParts(o) {
     const lead = String(o.lead || "").trim(), team = confirmTeamName(o), email = o.email === true;
@@ -19286,10 +19285,10 @@ What is typed here stays in this browser.`;
       title,
       line,
       initial: lead ? Array.from(lead)[0].toUpperCase() : "",
-      who: o.offered ? offeredWho(lead) : lead ? t("{LEAD} invites this account.").split("{LEAD}").join(lead) : t("This account is invited."),
+      who: o.offered ? offeredWho(lead, team) : lead ? t("{LEAD} invites this account.").split("{LEAD}").join(lead) : t("This account is invited."),
       /* plant:confirm-offered */
       later: !lead && !team && !o.offered ? t("The team and its team leader are shown once the team leader confirms this account's address.") : "",
-      sub: email && o.until ? t(o.offered ? "This acceptance stands until {DATE}." : "Open until {DATE}.").split("{DATE}").join(o.until) : "",
+      sub: email && o.until ? t(o.offered ? "Join by {DATE}." : "Open until {DATE}.").split("{DATE}").join(o.until) : "",
       head: lead ? t("What {LEAD} will see").split("{LEAD}").join(lead) : t("What the team leader will see"),
       see: joinSeeLines(),
       full: joinFullStatement(lead),
@@ -31894,9 +31893,12 @@ What is typed here stays in this browser.`;
   }
   function signinOfferedLine(x) {
     const day = x.until ? doorDay(x.until, Date.now()) : "";
-    if (x.ended) return named(named(t("The acceptance of this account's request to join {TEAM} ended on {DATE}."), "{TEAM}", x.team || t("Team")), "{DATE}", day);
-    const line = named(x.lead ? named(t("{LEAD} has accepted this account's request to join {TEAM}."), "{LEAD}", x.lead) : t("The team leader has accepted this account's request to join {TEAM}."), "{TEAM}", x.team || t("Team"));
-    return day ? line + " " + named(t("This acceptance stands until {DATE}."), "{DATE}", day) : line;
+    if (x.ended) return named(named(t("The time to join {TEAM} ended on {DATE}."), "{TEAM}", x.team || t("Team")), "{DATE}", day);
+    const line = named(x.lead ? named(t("{LEAD} has accepted the request to join {TEAM}."), "{LEAD}", x.lead) : t("The team leader has accepted the request to join {TEAM}."), "{TEAM}", x.team || t("Team"));
+    return day ? line + " " + named(t("Join by {DATE}."), "{DATE}", day) : line;
+  }
+  function signinInviteHeading(rows) {
+    return (rows || []).length && rows.every((x) => x.offered) ? t("Request accepted") : t("Invitation");
   }
   function signinInvitedLine(x) {
     if (x.offered) return signinOfferedLine(x);
@@ -31909,8 +31911,8 @@ What is typed here stays in this browser.`;
     if (k === "stale") return '<p class="sgn-cap sgn-join-no" role="status">' + esc(t("This computer's clock is more than five minutes out, so the sign-in service did not take the request.") + " " + t("Nothing changed. Once the clock is right, try again.")) + "</p>";
     if (k === "signin") return '<p class="sgn-cap sgn-join-no" role="status">' + esc(t("Sign in again, then select Join.")) + "</p>";
     if (k === "full") return '<p class="sgn-cap sgn-join-no" role="status">' + esc(t("No seat is free on this licence. Select Join again when one is free.")) + "</p>";
-    if (k === "offer-ended") return '<p class="sgn-cap sgn-join-no" role="status">' + esc(t("The team leader's acceptance has ended. Ask the team leader for an invitation.")) + "</p>";
-    if (k === "offer-waiting") return '<p class="sgn-cap sgn-join-no" role="status">' + esc(t("The acceptance has ended, and the request to join waits for the team leader again.")) + "</p>";
+    if (k === "offer-ended") return '<p class="sgn-cap sgn-join-no" role="status">' + esc(t("The time to join has ended. Ask the team leader for an invitation.")) + "</p>";
+    if (k === "offer-waiting") return '<p class="sgn-cap sgn-join-no" role="status">' + esc(t("The time to join has ended. The request waits for the team leader again.")) + "</p>";
     return '<p class="sgn-cap sgn-join-no" role="status">' + esc(t("This invitation could not be accepted. Ask the team leader for a new one.")) + "</p>";
   }
   function signinJoinWaitWords(v) {
@@ -32267,7 +32269,7 @@ What is typed here stays in this browser.`;
     el.id = "eInviteAsk";
     el.setAttribute("role", "dialog");
     el.setAttribute("aria-labelledby", "eInviteAskT");
-    el.innerHTML = '<h3 id="eInviteAskT">' + esc(t("Invitation")) + "</h3>" + signinInvitedHtml(v.invited, signinJoinRefused) + '<div class="tour-actions"><button type="button" class="btn" data-invite-shut>' + esc(t("Not now")) + "</button></div>";
+    el.innerHTML = '<h3 id="eInviteAskT">' + esc(signinInviteHeading(v.invited)) + "</h3>" + signinInvitedHtml(v.invited, signinJoinRefused) + '<div class="tour-actions"><button type="button" class="btn" data-invite-shut>' + esc(t("Not now")) + "</button></div>";
     const key = inviteKey(v);
     const close = () => {
       removeEventListener("keydown", onEsc, true);
@@ -42775,7 +42777,7 @@ What is typed here stays in this browser.`;
       const ds = deskDoorState(v);
       status.push(accountGivesTile(v, ds), accountComputersTile(v), accountTeamTile(v, p));
       if (v.managed && v.managed.provider) status.push(row("signin", "user", t("Sign-in"), "", lockedHtml(signinHeldTo(v.managed))));
-      v.invited.forEach((x) => status.push(row("invited", "people", t("Invitation"), signinInvitedLine(x), signinInviteJoinHtml(x))));
+      v.invited.forEach((x) => status.push(row("invited", "people", signinInviteHeading([x]), signinInvitedLine(x), signinInviteJoinHtml(x))));
       if (signinJoinRefusedNow()) status.push({ key: "joinno", html: signinJoinRefusedHtml() });
       if (cause) status.push(row("cause", "check", t("Licence"), cause, ""));
       if (buy) buying.push(buyRow(v));

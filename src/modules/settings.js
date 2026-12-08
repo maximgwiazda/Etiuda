@@ -31,7 +31,7 @@ import { sxIcon } from "./sx-icons.js";
 import { focusKey, focusSame, originOf } from "./dom.js";
 import { orgModel, orgRanks, orgSaid, rewordSent, syncOrgMark } from "./org-model.js";
 import { rewordState, rewordSwitchSet } from "./card-reword.js";
-import { SIGNIN_NAMES, signinCheckWords, signinNow, signinShown, signinParts, signinSay, signinNoSeat, signinTold, signinActsHtml, signinWhen, signinProvidersHtml, signinIdentHtml, signinInvitedLine, signinInviteJoinHtml, signinJoinRefusedNow, signinJoinRefusedHtml, signinJoinWaitWords, signinChoosingNow, signinDoorsHtml, signinDoorRefusedNow,
+import { SIGNIN_NAMES, signinCheckWords, signinNow, signinShown, signinParts, signinSay, signinNoSeat, signinTold, signinActsHtml, signinWhen, signinProvidersHtml, signinIdentHtml, signinInvitedLine, signinInviteJoinHtml, signinInviteHeading, signinJoinRefusedNow, signinJoinRefusedHtml, signinJoinWaitWords, signinChoosingNow, signinDoorsHtml, signinDoorRefusedNow,
   signinAct, signinStart, signinOnChange, signinPreviewHtml, signinLinkHtml, signinLinkSelect, signinManaged, signinKeepsAccount,
   signinCapHolds, signinStranded, signinStrandedWords, signinWaiting, signinWaitingWords, syncNow, syncLine, syncState, syncStateWords, syncSet, syncOnChange, syncOpened, syncConsent,
   deskDoorState, deskDoorLines, deskSeatShort, buyOffered, doorDay } from "./signin.js";
@@ -422,7 +422,7 @@ function accountGroups(){
     /* A managed computer shows the provider it is held to. */
     if(v.managed && v.managed.provider) status.push(row("signin","user",t("Sign-in"),"",lockedHtml(signinHeldTo(v.managed))));
     /* The invitations waiting, each with its Join (board 1017). */
-    v.invited.forEach(x=>status.push(row("invited","people",t("Invitation"),signinInvitedLine(x),signinInviteJoinHtml(x))));
+    v.invited.forEach(x=>status.push(row("invited","people",signinInviteHeading([x]),signinInvitedLine(x),signinInviteJoinHtml(x))));
     if(signinJoinRefusedNow()) status.push({key:"joinno", html:signinJoinRefusedHtml()});
     if(cause) status.push(row("cause","check",t("Licence"),cause,""));
     if(buy) buying.push(buyRow(v));

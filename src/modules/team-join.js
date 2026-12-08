@@ -550,9 +550,10 @@ function leaveFirstWords(o,team){
     : t("A desk belongs to one team at a time. This desk leaves its current team first, then joins {LEAD}'s team.").split("{LEAD}").join(o.lead||t("the team leader"));
   return {title:title, line:line};
 }
-/* A lead's Accept that waits for this account's press: who accepted. Placeholder words, awaiting the copywriter's. */
-function offeredWho(lead){
-  return lead ? t("{LEAD} has accepted this account's request.").split("{LEAD}").join(lead) : t("The team leader has accepted this account's request.");
+/* A lead's Accept that waits for this account's press: who accepted and which team, the row's own sentence. */
+function offeredWho(lead, team){
+  return (lead ? t("{LEAD} has accepted the request to join {TEAM}.").split("{LEAD}").join(lead) : t("The team leader has accepted the request to join {TEAM}."))
+    .split("{TEAM}").join(team||t("Team"));
 }
 /* The confirm's parts for a link (`relay`, the host) or an invitation to the account's address (`email`, `until` as the row says it). */
 function joinConfirmParts(o){
@@ -562,9 +563,9 @@ function joinConfirmParts(o){
   let line="", acts=[["back",t("Cancel")],["invite",t("Confirm"),false,"primary"]];
   if(o.onTeam){ const lf=leaveFirstWords(o,team); title=lf.title; line=lf.line; acts=[["back",t("Cancel")],["invite-leave",t("Confirm"),false,"primary"]]; } /* plant:one-team-confirm */
   return {confirm:true, title:title, line:line, initial:lead ? Array.from(lead)[0].toUpperCase() : "",
-    who:o.offered ? offeredWho(lead) : lead ? t("{LEAD} invites this account.").split("{LEAD}").join(lead) : t("This account is invited."), /* plant:confirm-offered */
+    who:o.offered ? offeredWho(lead, team) : lead ? t("{LEAD} invites this account.").split("{LEAD}").join(lead) : t("This account is invited."), /* plant:confirm-offered */
     later:!lead && !team && !o.offered ? t("The team and its team leader are shown once the team leader confirms this account's address.") : "",
-    sub:email && o.until ? t(o.offered ? "This acceptance stands until {DATE}." : "Open until {DATE}.").split("{DATE}").join(o.until) : "",
+    sub:email && o.until ? t(o.offered ? "Join by {DATE}." : "Open until {DATE}.").split("{DATE}").join(o.until) : "",
     head:lead ? t("What {LEAD} will see").split("{LEAD}").join(lead) : t("What the team leader will see"),
     see:joinSeeLines(), full:joinFullStatement(lead), acts:acts};
 }

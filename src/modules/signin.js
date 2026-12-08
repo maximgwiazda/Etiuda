@@ -897,13 +897,16 @@ function signinInviteJoinHtml(x){
   if(x.ended) return ""; /* plant:offered-no-join */
   return '<button type="button" class="btn primary" data-signin-act="join" data-signin-invite="'+esc(String(x.n))+'">'+esc(t("Join"))+'</button>';
 }
-/* A LEAD'S ACCEPT THAT WAITS FOR THIS ACCOUNT'S PRESS: who accepted and which team, and its end; once ended, that it ended. Placeholder
-   words, awaiting the copywriter's. */
+/* A LEAD'S ACCEPT THAT WAITS FOR THIS ACCOUNT'S PRESS: who accepted and which team, and its end; once ended, that it ended. */
 function signinOfferedLine(x){
   const day=x.until ? doorDay(x.until, Date.now()) : "";
-  if(x.ended) return named(named(t("The acceptance of this account's request to join {TEAM} ended on {DATE}."),"{TEAM}",x.team||t("Team")),"{DATE}",day); /* plant:offered-ended-line */
-  const line=named(x.lead ? named(t("{LEAD} has accepted this account's request to join {TEAM}."),"{LEAD}",x.lead) : t("The team leader has accepted this account's request to join {TEAM}."),"{TEAM}",x.team||t("Team"));
-  return day ? line+" "+named(t("This acceptance stands until {DATE}."),"{DATE}",day) : line;
+  if(x.ended) return named(named(t("The time to join {TEAM} ended on {DATE}."),"{TEAM}",x.team||t("Team")),"{DATE}",day); /* plant:offered-ended-line */
+  const line=named(x.lead ? named(t("{LEAD} has accepted the request to join {TEAM}."),"{LEAD}",x.lead) : t("The team leader has accepted the request to join {TEAM}."),"{TEAM}",x.team||t("Team"));
+  return day ? line+" "+named(t("Join by {DATE}."),"{DATE}",day) : line;
+}
+/* The heading over invitation rows: "Request accepted" where every row is a lead's Accept, else "Invitation". */
+function signinInviteHeading(rows){
+  return (rows||[]).length && rows.every(x=>x.offered) ? t("Request accepted") : t("Invitation"); /* plant:offered-heading */
 }
 function signinInvitedLine(x){
   if(x.offered) return signinOfferedLine(x); /* plant:offered-line */
@@ -919,9 +922,9 @@ function signinJoinRefusedHtml(kind){
   if(k==="stale") return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("This computer's clock is more than five minutes out, so the sign-in service did not take the request.")+" "+t("Nothing changed. Once the clock is right, try again."))+'</p>'; /* plant:join-stale-said */
   if(k==="signin") return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("Sign in again, then select Join."))+'</p>';
   if(k==="full") return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("No seat is free on this licence. Select Join again when one is free."))+'</p>'; /* plant:join-full-said */
-  /* An offered row's Join that took no seat (the shell's signinOfferSaid). Placeholder words, awaiting the copywriter's. */
-  if(k==="offer-ended") return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("The team leader's acceptance has ended. Ask the team leader for an invitation."))+'</p>'; /* plant:offer-ended-said */
-  if(k==="offer-waiting") return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("The acceptance has ended, and the request to join waits for the team leader again."))+'</p>'; /* plant:offer-waiting-said */
+  /* An offered row's Join that took no seat (the shell's signinOfferSaid). */
+  if(k==="offer-ended") return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("The time to join has ended. Ask the team leader for an invitation."))+'</p>'; /* plant:offer-ended-said */
+  if(k==="offer-waiting") return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("The time to join has ended. The request waits for the team leader again."))+'</p>'; /* plant:offer-waiting-said */
   return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("This invitation could not be accepted. Ask the team leader for a new one."))+'</p>';
 }
 /* The request a Join left waiting for the lead's confirm: the drawn head, and the line naming the provider and the lead. */
@@ -1178,7 +1181,7 @@ function syncInviteAsk(){
   el.id="eInviteAsk";
   el.setAttribute("role","dialog");
   el.setAttribute("aria-labelledby","eInviteAskT");
-  el.innerHTML='<h3 id="eInviteAskT">'+esc(t("Invitation"))+'</h3>'+signinInvitedHtml(v.invited, signinJoinRefused)
+  el.innerHTML='<h3 id="eInviteAskT">'+esc(signinInviteHeading(v.invited))+'</h3>'+signinInvitedHtml(v.invited, signinJoinRefused)
     +'<div class="tour-actions"><button type="button" class="btn" data-invite-shut>'+esc(t("Not now"))+'</button></div>';
   const key=inviteKey(v);
   const close=()=>{ removeEventListener("keydown", onEsc, true); if(inviteClose===close) inviteClose=null; if(dropHang) dropHang(); el.remove(); };
@@ -1427,6 +1430,7 @@ export {
   signinInvitedHtml,
   signinInvitedLine,
   signinInviteJoinHtml,
+  signinInviteHeading,
   signinJoinRefusedHtml,
   signinJoinRefusedNow,
   signinJoinWaitWords,

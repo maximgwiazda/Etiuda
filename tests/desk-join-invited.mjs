@@ -48,7 +48,7 @@ const MANAGE = fs.readFileSync(path.join(ROOT, "src", "modules", "manage.js"), "
 const MENUS = fs.readFileSync(path.join(ROOT, "src", "modules", "header-menus.js"), "utf8");
 const TEMPLATE = fs.readFileSync(path.join(ROOT, "src", "template.html"), "utf8");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const SHELL_PLANTS = 34, PAGE_PLANTS = 20;
+const SHELL_PLANTS = 34, PAGE_PLANTS = 21;
 const EXPECTED = 27 + (PLANTS_OFF ? 0 : SHELL_PLANTS + PAGE_PLANTS);
 
 let asserted = 0, failed = 0;
@@ -610,7 +610,8 @@ CASES.offerSettle = () => {
     && pre > 0 && body > pre && join.indexOf("st.held = signinOfferSettle(held, n, said);") > 0 && join.indexOf("return signinOfferSaid(inv, said) || (") > 0;
 };
 /* dji22, the page: an offered row is drawn with its own line, its end and a Join, beside an invitation as before, in the panel, Account and
-   the full door, Polish too; once ended, the line says it ended and no Join is drawn. A row marked ended but not offered is read as not ended. */
+   the full door, Polish too, headed "Request accepted" in Account where an invitation is headed "Invitation", and in the bubble where every row is
+   an Accept; once ended, the line says it ended and no Join is drawn. A row marked ended but not offered is read as not ended. */
 CASES.pageOffered = (pg) => {
   const P = pg || PG;
   const read = P.signinRead(Object.assign({}, VIEWS.noteam, { invited: PAGE_OFFERED.concat([{ n: 2, lead: "X", team: "Y", ended: true }]) }));
@@ -619,11 +620,14 @@ CASES.pageOffered = (pg) => {
   const ended = drawn(Object.assign({}, VIEWS.noteam, { invited: PAGE_ENDED }), "en", pg), endedPl = drawn(Object.assign({}, VIEWS.none, { invited: PAGE_ENDED }), "pl", pg);
   const joins = h => (String(h).match(/data-signin-act="join" data-signin-invite="(\d+)"/g) || []).map(s => s.replace(/\D+/g, "")).join();
   const fill = (en, map) => Object.keys(map).reduce((a, k) => a.split(k).join(map[k]), en);
-  const enLine = "Cleo has accepted this account's request to join Back office.", plLine = fill(tablePl("{LEAD} has accepted this account's request to join {TEAM}."), { "{LEAD}": "Cleo", "{TEAM}": "Back office" });
-  const endLine = "The acceptance of this account's request to join Back office ended on ";
-  const endPl = fill(tablePl("The acceptance of this account's request to join {TEAM} ended on {DATE}."), { "{TEAM}": "Back office" }).split("{DATE}")[0];
+  const enLine = "Cleo has accepted the request to join Back office.", plLine = fill(tablePl("{LEAD} has accepted the request to join {TEAM}."), { "{LEAD}": "Cleo", "{TEAM}": "Back office" });
+  const endLine = "The time to join Back office ended on ";
+  const endPl = fill(tablePl("The time to join {TEAM} ended on {DATE}."), { "{TEAM}": "Back office" }).split("{DATE}")[0];
+  const heads = h => (String(h).match(/Request accepted|Invitation/g) || []).join();
+  const heading = P.signinInviteHeading(PAGE_ENDED) === "Request accepted" && P.signinInviteHeading(PAGE_OFFERED) === "Invitation" && P.signinInviteHeading([]) === "Invitation";
   return joins(en.door) === "0,1" && joins(en.acct) === "0,1" && joins(pl.full) === "0,1" && has(words(en.door), enLine) && has(words(en.acct), enLine)
-    && has(words(en.door), "This acceptance stands until") && has(words(en.door), "Ada invites this account to join Front desk.") && has(words(pl.full), plLine) && has(words(pl.acct), plLine)
+    && has(words(en.door), "Join by ") && has(words(en.door), "Ada invites this account to join Front desk.") && has(words(pl.full), plLine) && has(words(pl.acct), plLine)
+    && heading && heads(en.acct).indexOf("Request accepted,Invitation") >= 0 && has(words(pl.acct), tablePl("Request accepted"))
     && joins(ended.door) === "" && joins(ended.acct) === "" && joins(endedPl.full) === "" && has(words(ended.door), endLine) && has(words(ended.acct), endLine)
     && has(words(endedPl.acct), endPl) && !has(words(ended.door), enLine);
 };
@@ -631,8 +635,8 @@ CASES.pageOffered = (pg) => {
    and never as the invitation's refusal. */
 CASES.pageOfferSaid = async (pg) => {
   const P = pg || PG, v = Object.assign({}, VIEWS.noteam, { invited: PAGE_OFFERED }), out = [];
-  const lines = { "offer-ended": "The team leader's acceptance has ended. Ask the team leader for an invitation.",
-    "offer-waiting": "The acceptance has ended, and the request to join waits for the team leader again." };
+  const lines = { "offer-ended": "The time to join has ended. Ask the team leader for an invitation.",
+    "offer-waiting": "The time to join has ended. The request waits for the team leader again." };
   let answer = null;
   hostOn(v, { signinJoin: () => Promise.resolve(answer) });
   storage.lsSet("eUiLang", "en");
@@ -651,7 +655,8 @@ CASES.pageOfferSaid = async (pg) => {
     return out.length === 2 && out.every(Boolean);
   } finally { storage.lsSet("eUiLang", "en"); hostOff(); }
 };
-/* dji24: an offered row's Join opens the confirm first, which names the acceptance and its end, not an invitation; its Join asks once. */
+/* dji24: an offered row's Join opens the confirm first, which says the row's own sentence, the team named, and its end, not an invitation;
+   its Join asks once. */
 CASES.confirmOffered = async (pg, tj) => {
   const P = pg || PG, T = tj || TJM, asked = [];
   const press = async act => { const b = { getAttribute: a => (a === "data-join" ? act : null) }; T.wireTeamJoinEmpty({ querySelectorAll: () => [b] }); await Promise.resolve(b.onclick && b.onclick()); await new Promise(r => setTimeout(r, 10)); };
@@ -661,8 +666,8 @@ CASES.confirmOffered = async (pg, tj) => {
     P.signinChanged(Object.assign({}, VIEWS.noteam, { invited: PAGE_OFFERED }), false);
     await P.signinAct("join", { getAttribute: k => (k === "data-signin-invite" ? "0" : null) });
     const h = T.inviteHeld(), html = words(T.teamJoinEmptyHtml());
-    const first = asked.length === 0 && h.mode === "confirm" && !!h.offer && h.offer.offered === true && has(html, "Cleo has accepted this account's request.")
-      && !has(html, "invites this account") && has(html, "This acceptance stands until");
+    const first = asked.length === 0 && h.mode === "confirm" && !!h.offer && h.offer.offered === true && has(html, "Cleo has accepted the request to join Back office.")
+      && !has(html, "invites this account") && has(html, "Join by ");
     await press("invite");
     return first && asked.join() === "0";
   } finally { hostOff(); storage.lsDel("eJoinToldOwed"); }
@@ -848,6 +853,7 @@ if (!PLANTS_OFF && !sliced) {
   await plantPage("djp50", ["if(x.ended) return named(", "if(0) return named("], "pageOffered", "offered-ended-line cut: an ended Accept would not say it ended");
   await plantPage("djp51", ["if(k===\"offer-ended\") return", "if(0) return"], "pageOfferSaid", "offer-ended-said cut: a refused Accept would read as a refused invitation");
   await plantPage("djp52", ["if(k===\"offer-waiting\") return", "if(0) return"], "pageOfferSaid", "offer-waiting-said cut: a request again would read as a refused invitation");
+  await plantPage("djp55", ["return (rows||[]).length && rows.every(x=>x.offered) ? t(\"Request accepted\") : t(\"Invitation\"); /* plant:offered-heading */", "return t(\"Invitation\");"], "pageOffered", "offered-heading cut: an Accept would be headed Invitation");
   await plantPage("djp53", ["offered:x.offered===true, fromSel:", "fromSel:"], "confirmOffered", "confirm-offered-pass cut: the confirm would name an invitation");
   {
     let red = false, why = "";
