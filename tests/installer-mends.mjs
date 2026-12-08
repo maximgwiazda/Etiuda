@@ -1226,7 +1226,7 @@ check(ex.ok, "im13c the legs' exit: a leg named on the command line that ends wi
 /* im13d: short-stage's reading of the failure log, over the log the installer's own macro writes (runFailLog above): this run's
    block is the last one past the size recorded before the run, and the leg wants its code 23, this product, and a step naming the file
    left out as missing. The step is the one etiudaStageWhole itself gives for a stage short of that file (judged above, replayed), and the
-   line a hosted run logged; a path before the name is taken too. */
+   line a hosted run logged; a path before the name is taken too. etiudaStageEnd logs the walk's own code and step, before the abort. */
 const logRule = (src, nsh) => {
   let says = null;
   try { says = new Function(fnText(src, "failLogBlocks") + fnText(src, "failLogSays") + "\nreturn failLogSays;")(); } catch (e) { return { ok: false, why: "unread: " + e.message }; }
@@ -1266,6 +1266,8 @@ const logRule = (src, nsh) => {
   const listStep = (() => { const j = judged(nsh, [], t => t.files.set("S\\etiuda-files.ini", F(1, STAGE_LIST.replace("2=locales\\pl.pak\r\n", "")))); return j ? j.why : ""; })();
   cases.otherStep = !!listStep && !said(listStep, "locales\\pl.pak").ok;
   cases.nothing = !says("", 0, { code: 23, product, file: "LICENSE.electron.txt" }).ok;
+  cases.stageEndLogs = /\n\s*!insertmacro etiudaFailLog \$etiudaWholeCode "\$etiudaWholeWhy" "\$etiudaFailWin"\n[\s\S]*\n\s*!insertmacro etiudaStageAbort\n/
+    .test(macro(nsh, "etiudaStageEnd"));
   const off = Object.keys(cases).filter(k => !cases[k]);
   return { ok: !off.length, why: off.join(",") + (off.length ? " (the installer's step: " + JSON.stringify(rootStep) + ")" : "") };
 };
@@ -1273,7 +1275,7 @@ const lg = tryOr(() => logRule(LEGS, NSH), { ok: false, why: "threw" });
 check(lg.ok, "im13d short-stage reads the failure log the installer writes: the last block past the size before the run, its code, step,"
   + " windows and time; it wants code 23, this product and the step etiudaStageWhole gives for the file left out (\"<file> is not there\","
   + " as a hosted run logged it, or under a path); an earlier run's block alone is no block, and another code, another product, another"
-  + " file or another step is refused", lg.why);
+  + " file or another step is refused; etiudaStageEnd logs the walk's code and step before the abort", lg.why);
 {
   const since = liftLine(LEGS, "fail-log-since", "  const blocks = failLogBlocks(String(text));");
   check(!!since && !tryOr(() => logRule(since, NSH), { ok: false }).ok, "im13d control: the whole log read, so an earlier run's block stands in, reads red");
@@ -1283,6 +1285,9 @@ check(lg.ok, "im13d short-stage reads the failure log the installer writes: the 
   check(!!anyProduct && !tryOr(() => logRule(anyProduct, NSH), { ok: false }).ok, "im13d control: a block of any product taken reads red");
   const anyStep = liftLine(LEGS, "fail-log-step", "  const step = true;");
   check(!!anyStep && !tryOr(() => logRule(anyStep, NSH), { ok: false }).ok, "im13d control: a block of any step taken reads red");
+  const fileLogged = NSH.replace('!insertmacro etiudaFailLog $etiudaWholeCode "$etiudaWholeWhy" "$etiudaFailWin"',
+    '!insertmacro etiudaFailLog $etiudaWholeCode "$etiudaWholeFile" "$etiudaFailWin"');
+  check(fileLogged !== NSH && !tryOr(() => logRule(LEGS, fileLogged), { ok: false }).ok, "im13d control: etiudaStageEnd logging another step reads red");
 }
 
 console.log("\n#counts checks=" + asserted + " failed=" + failed + " notRun=" + notRun);
