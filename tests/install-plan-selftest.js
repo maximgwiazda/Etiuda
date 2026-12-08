@@ -1462,10 +1462,10 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
   ok(!trimsInit(NSH.replace("  !insertmacro etiudaTrimSlashes $INSTDIR\n  ${IfNot} ${Silent}\n", "  ${IfNot} ${Silent}\n  !insertmacro etiudaTrimSlashes $INSTDIR\n"), T),
     "16j control: the trim made for an interactive run alone, a silent /D left untrimmed, reads red");
 
-  /* 16k. A stage that survives its removal is refused (Argon's review 5, 7): RMDir /r leaves a folder another account made and
+  /* 16k. A stage that survives its removal is refused: RMDir /r leaves a folder another account made and
      holds open, CreateDirectory then succeeds on it, and the swap would rename it into place with that account's rights. Checked
      after the removal and before the folder is made, the run ends 1618 with nothing of its own written and the installed copy as
-     it was; the survivor is not the run's to remove again. */
+     it was; the removal is tried again for up to a minute first (installer-mends im11d), but a survivor is never reused. */
   const refusesSurvivor = nsh => {
     const b = code(macro(nsh, "etiudaStageBegin"));
     const m = /\n\s*\$\{Loop\}\n\s*\$\{If\} \$\{FileExists\} "\$etiudaStage\\\*\.\*"\n\s*\$\{OrIf\} \$\{FileExists\} "\$etiudaStage"\n([\s\S]*?)\n\s*\$\{EndIf\}\n\s*StrCpy \$etiudaMakeTries 0\n\s*\$\{Do\}\n\s*ClearErrors\n\s*CreateDirectory "\$etiudaStage"\n/.exec(b);

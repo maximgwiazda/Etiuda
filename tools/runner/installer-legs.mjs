@@ -27,8 +27,8 @@
  *   ext-claimed   the other half of the extension key's rule (Claude α's yes, 2026-11-13 09:33): the all-users uninstall deletes
  *                 .<ext> where its default still names our class, and leaves it where another program's claim stands.
  *   ts-uninstall  the ordinary build, the Test Service build over it, then the uninstall from the entry: no shortcut of either
- *                 name is left for this account, with the registration's ShortcutName as installed and with it deleted (the
- *                 test architect, 2026-11-17, with the mend of shell/installer.nsh's customUnInstall).
+ *                 name is left for this account, with the registration's ShortcutName as installed and with it deleted
+ *                 (shell/installer.nsh's customUnInstall removes the shortcuts of its own build's name).
  *   reinstall-no-reboot, reinstall-no-reboot-ask: uninstall, then install again without a reboot, as a person does it, through the
  *                 pages; red on a hang, on a second Setup process or window, on a Setup that ends with a non-zero exit code or shows
  *                 the did-not-finish box, or on anything the uninstall left (its block, below).
