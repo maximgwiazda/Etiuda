@@ -8512,6 +8512,8 @@ What is typed here stays in this browser.`;
     "Not signed": "Bez podpisu",
     "Teams": "Zespoły",
     "The team is paused. The team leader has been notified.": "Zespół jest wstrzymany. Powiadomiono lidera zespołu.",
+    "This team has moved to another team leader. The organisation's IT keeps this computer on this team.": "Ten zespół przeniesiono do innego lidera zespołu. Dział IT organizacji pozostawia ten komputer w tym zespole.",
+    "This team has moved to another team leader, who has not admitted this computer.": "Ten zespół przeniesiono do innego lidera zespołu, który nie przyjął tego komputera.",
     "Signed by {DESK}. Only that team member can change this file.": "Podpis: {DESK}. Ten plik może zmienić tylko ten członek zespołu.",
     "This file is not signed by the team leader.": "Ten plik nie jest podpisany przez lidera zespołu.",
     "Catalog files in {FOLDER} appear here.": "Tu pojawiają się pliki katalogów z folderu {FOLDER}.",
@@ -13111,7 +13113,7 @@ What is typed here stays in this browser.`;
     E_VERSION: () => E_VERSION
   });
   var E_VERSION = "2.0.0-dev";
-  var E_BUILT = "2026-12-06";
+  var E_BUILT = "2026-12-08";
 
   // src/modules/affinity.js
   var affinity_exports = {};
@@ -18611,6 +18613,7 @@ What is typed here stays in this browser.`;
     leadKeyText: () => leadKeyText,
     leadsNow: () => leadsNow,
     markCatalogPrivate: () => markCatalogPrivate,
+    moveHeldNote: () => moveHeldNote,
     noteCatalogCopy: () => noteCatalogCopy,
     onContentChanged: () => onContentChanged,
     onJoinPainted: () => onJoinPainted,
@@ -18923,7 +18926,7 @@ What is typed here stays in this browser.`;
     }
     return pick;
   }
-  var LAPSE_STEPS = ["grace", "read-only", "lapsed", "gone", "unknown"];
+  var LAPSE_STEPS = ["grace", "read-only", "lapsed", "gone", "unknown", "ended"];
   var instantOk = (v) => v === null || Number.isSafeInteger(v);
   function lapseKept(v) {
     if (!v || typeof v !== "object" || LAPSE_STEPS.indexOf(v.step) < 0 || !instantOk(v.until) || !instantOk(v.readOnly) || !instantOk(v.swept)) return null;
@@ -18933,6 +18936,10 @@ What is typed here stays in this browser.`;
   var LAPSE_LINE = "The team is paused. The team leader has been notified.";
   function lapseNote() {
     return t(LAPSE_LINE);
+  }
+  function moveHeldNote(why) {
+    if (why === "policy") return t("This team has moved to another team leader. The organisation's IT keeps this computer on this team.");
+    return t("This team has moved to another team leader, who has not admitted this computer.");
   }
   function keptApartNotes(l) {
     const out = (Array.isArray(l && l.keptApart) ? l.keptApart : []).filter((f) => typeof f === "string" && f).map((f) => t("{FILE} was not sent to the team: the team's edition had changed in the meantime, from another computer or from an earlier send of this one. It is kept beside the catalog in the team's folder on this computer, and can be opened and published again if it is the edition wanted.").split("{FILE}").join(f));
@@ -19088,6 +19095,7 @@ What is typed here stays in this browser.`;
         if (head) row2.head = head;
         const lapse = lapseKept(l.lapse);
         if (lapse) row2.lapse = lapse;
+        if (l.moveHeld === "policy" || l.moveHeld === "turned") row2.moveHeld = l.moveHeld;
         if (l.asking === true) row2.asking = true;
         const fork = forkKept(l.fork);
         if (fork) row2.fork = fork;
@@ -36430,7 +36438,7 @@ What is typed here stays in this browser.`;
     const parts2 = [];
     let warn = false;
     if (relay.length) {
-      const out = relay.every((l) => l.relayRemoved === true || l.lapse && /^(unknown|lapsed|gone)$/.test(String(l.lapse.step || "")));
+      const out = relay.every((l) => l.relayRemoved === true || l.lapse && /^(unknown|lapsed|gone|ended)$/.test(String(l.lapse.step || "")));
       parts2.push({ en: out ? "relay out of reach" : "relay reachable" });
       if (out) warn = true;
     }
@@ -42528,6 +42536,7 @@ What is typed here stays in this browser.`;
     if (l.head) notes.push(teamHeadNote(l.head));
     if (l.awaitsEdition) notes.push(t("No revision is published for this team yet. The first opens here automatically."));
     if (l.lapse) notes.push(lapseNote(l.lapse));
+    if (l.moveHeld) notes.push(moveHeldNote(l.moveHeld));
     notes.push(...keptApartNotes(l));
     if (l.asking) notes.push({
       text: t("On this network the team's updates arrive about once a minute, not live."),

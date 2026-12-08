@@ -249,7 +249,7 @@ function headNamed(list, edition, published){
   return pick;
 }
 /* The lapse the shell judged for a relay team past its grant, or nothing: a team inside its grant sends none. */
-const LAPSE_STEPS=["grace","read-only","lapsed","gone","unknown"];
+const LAPSE_STEPS=["grace","read-only","lapsed","gone","unknown","ended"];
 const instantOk=v=>v===null || Number.isSafeInteger(v);
 function lapseKept(v){
   if(!v || typeof v!=="object" || LAPSE_STEPS.indexOf(v.step)<0 || !instantOk(v.until) || !instantOk(v.readOnly) || !instantOk(v.swept)) return null;
@@ -260,6 +260,11 @@ function lapseKept(v){
 const LAPSE_LINE="The team is paused. The team leader has been notified.";
 /* The team's row in Settings says it, for as long as the lapse lasts. */
 function lapseNote(){ return t(LAPSE_LINE); }
+/* Why a move of this team's members left this desk on it: machine policy holds it here, or the new team leader did not let it in. */
+function moveHeldNote(why){
+  if(why==="policy") return t("This team has moved to another team leader. The organisation's IT keeps this computer on this team.");
+  return t("This team has moved to another team leader, who has not admitted this computer.");
+}
 /* A conflict copy the relay channel kept on this computer beside the team's edition, never sent: one sentence a copy, by its file name,
    for the three the shell names, then one sentence counting the rest. */
 function keptApartNotes(l){
@@ -408,6 +413,7 @@ function joinTook(v,changed){
              if(head) row.head=head;
              const lapse=lapseKept(l.lapse);
              if(lapse) row.lapse=lapse;
+             if(l.moveHeld==="policy"||l.moveHeld==="turned") row.moveHeld=l.moveHeld; /* plant:move-held-kept */
              if(l.asking===true) row.asking=true;
              const fork=forkKept(l.fork);
              if(fork) row.fork=fork;
@@ -951,4 +957,4 @@ function shareDropItem(blobId){
   catch(e){ return Promise.resolve({ok:false}); }
 }
 
-export { openInviteConfirm, lapseNote, keptApartNotes, relayElsewhereNote, wireTeamJoin, teamJoinShown, joinStands, onJoinPainted, teamJoinEmptyHtml, wireTeamJoinEmpty, closeJoinBubble, teamLeads, teamNameOf, teamTitle, teamPolicySaid, relayDesk, leadsNow, leadKeyText, forgetTeamLead, paintJoin, teamCanJoin, inviteHeld, noteCatalogCopy, joinTook, teamContent, teamContentNow, markCatalogPrivate, tellLibrary, onContentChanged, openTeamBubble, closeTeamBubble, teamShareState, shareToTeammate, shareInboxList, shareKeepCard, shareKeptNote, shareDropItem };
+export { openInviteConfirm, lapseNote, moveHeldNote, keptApartNotes, relayElsewhereNote, wireTeamJoin, teamJoinShown, joinStands, onJoinPainted, teamJoinEmptyHtml, wireTeamJoinEmpty, closeJoinBubble, teamLeads, teamNameOf, teamTitle, teamPolicySaid, relayDesk, leadsNow, leadKeyText, forgetTeamLead, paintJoin, teamCanJoin, inviteHeld, noteCatalogCopy, joinTook, teamContent, teamContentNow, markCatalogPrivate, tellLibrary, onContentChanged, openTeamBubble, closeTeamBubble, teamShareState, shareToTeammate, shareInboxList, shareKeepCard, shareKeptNote, shareDropItem };

@@ -4202,7 +4202,7 @@ let teamWas = {};                              // team id -> [{keyId, public}]: 
 let teamForks = {};                            // team id -> {said, last, seen}: the forks of its lead key this desk has said, the latest, and the one the agent dismissed
 let teamPauseSeen = {};                        // team id -> {t: number, paused: boolean}
 let inUseN = 0;                                // monotonic counter for in-use.ec
-const LAPSE_SEEN_RE = /^(grace|read-only|lapsed|gone|unknown):(-?[0-9]+|null)$/;
+const LAPSE_SEEN_RE = /^(grace|read-only|lapsed|gone|unknown|ended):(-?[0-9]+|null)$/;
 const editionTeam = new Map();                 // an opened edition's pin -> the first team whose envelope held it; this run only
 const editionTeams = new Map();                // pin -> every team whose envelope held it; this run only
 /* A later envelope of the same pin joins editionTeams and leaves the first team in place. */
@@ -6865,6 +6865,8 @@ function leadsView() {
     if (head) row.head = head;
     const lapse = lapseShown(t);
     if (lapse) row.lapse = lapse;
+    const held = typeof moveHeldOn === "function" ? moveHeldOn(t) : "";
+    if (held) row.moveHeld = held; /* plant:move-held-row */
     if (askingShown(t)) row.asking = true; /* plant:asking-row */
     if (teamElsewhere.has(t)) row.relayElsewhere = true; /* plant:elsewhere-row-fact */
     const fork = forkShown(t);
@@ -11702,6 +11704,14 @@ function moveSettle(team) {
   catalogFolderChanged();
   sendJoin(theWindow);
   return true;
+}
+/* Why a move leaves this desk on team `t`, for its row: "policy" where machine policy holds it there, "turned" where the new team's
+   door turned the move's join away; "" else. */
+function moveHeldOn(t) {
+  const m = teamMove;
+  if (!m) return "";
+  if ((m.shows || m.from) !== t) return "";
+  return m.held === "policy" ? "policy" : moveTurned() ? "turned" : "";
 }
 /* The new team's door turned the move's own join away (the relay's word, kept with the request): the move cannot go on until a new
    order comes, and the page says so. */

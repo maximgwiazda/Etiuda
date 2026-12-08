@@ -201,8 +201,9 @@ function envelopeOf(it) {
 
 /* THE LAPSE. A session's reply and since's etiuda-lapse header tell where the team stands by its grants: {state, until,
    readOnly, swept}, state one of LAPSE_STATES (relay/core.cjs lapseOf). A hello's until less RELAY_CHALLENGE_MS is the
-   relay's own time when it answered, so the step is judged by the relay's clock and not this computer's. */
-const LAPSE_STATES = ["working", "read-only", "lapsed", "gone", "unknown"];
+   relay's own time when it answered, so the step is judged by the relay's clock and not this computer's. "ended" is this program's
+   own reading, never the relay's word: the relay knows no team at a hello before the sweep it last told (the service ended it). */
+const LAPSE_STATES = ["working", "read-only", "lapsed", "gone", "unknown", "ended"];
 const RELAY_CHALLENGE_MS = 5 * 60 * 1000;
 const instantOrNull = v => v === null || Number.isSafeInteger(v);
 /* The lapse as told, or null where it is not that shape. */
@@ -2513,9 +2514,12 @@ function createChannel(opts) {
     prog.tellLapse(l);
     noteStep();
   }
-  /* Every session starts here, a refused one included, so the relay's time is read even once the team has stopped. */
+  /* Every session starts here, a refused one included, so the relay's time is read even once the team has stopped. A hello refused
+     not-enrolled is the relay knowing no team at all, before any key is asked (relay/core.cjs challenge). */
+  let helloNoTeam = false;
   async function hello() {
     const ch = await call("POST", "hello", { json: {} });
+    helloNoTeam = ch.status !== 200 && refusalOf(ch).reason === "not-enrolled";
     if (ch.status === 200 && ch.json && Number.isSafeInteger(ch.json.until)) prog.setSkew(ch.json.until - RELAY_CHALLENGE_MS - clock()); /* plant:lapse-clock */
     return ch;
   }
@@ -2528,6 +2532,7 @@ function createChannel(opts) {
     stopped = why.reason === "team-lapsed"; /* plant:lapse-refused */
     if (stopped) told(Object.assign({ until: null, readOnly: null, swept: null }, last, { state: past ? "gone" : "lapsed" }));
     else if (why.reason === "not-enrolled" && past) told(Object.assign({}, last, { state: "gone" })); /* plant:lapse-swept */
+    else if (why.reason === "not-enrolled" && helloNoTeam && !!last && last.state !== "unknown") told(Object.assign({}, last, { state: "ended" })); /* plant:lapse-ended */
     else if (why.reason === "not-enrolled" && (!last || last.state === "unknown")) told({ state: "unknown", until: null, readOnly: null, swept: null }); /* plant:lapse-unknown */
   }
   /* A session opened for a team the relay last said was swept, or whose sweep day has passed by the relay's clock, may meet

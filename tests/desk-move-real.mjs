@@ -40,7 +40,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const C = nodeRequire(path.join(ROOT, "relay", "core.cjs"));
 const K = nodeRequire(path.join(ROOT, "relay", "test", "grant-kit.cjs"));
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const LEGS = 5, PLANTS = 7;
+const LEGS = 5, PLANTS = 8;
 const EXPECTED = LEGS + (PLANTS_OFF ? 0 : PLANTS);
 
 const SHIPPED = shellText(ROOT);
@@ -143,6 +143,8 @@ function seatWith(D, fromRt, to, cert) {
 }
 const pinned = (D, t) => !!D.peek("teamPins[" + JSON.stringify(t.id) + "]");
 const moveNow = D => D.peek("teamMove ? JSON.parse(JSON.stringify(teamMove)) : null");
+/* The team's row as the shell hands it to the page. */
+const rowOn = (D, t) => JSON.parse(D.peek("JSON.stringify(leadsView().filter(r => r.team === " + JSON.stringify(t.id) + ")[0] || null)"));
 
 /* ---- the legs ---------------------------------------------------------------------------------------------------------------- */
 /* mr1: a settle lets go only teams really gone; policy after the take holds the move; policy unread waits. */
@@ -173,8 +175,9 @@ function leaveRun(src) {
     REG.policy = regText([["LeadKey", T.lead.pub]]);
     const settled = D.peek("moveSettle(" + JSON.stringify(B.id) + ")"), mv = moveNow(D);
     REG.policy = null;
-    rows.policy = { took, settled, tPinned: pinned(D, T), bPinned: pinned(D, B), held: mv && mv.held };
-    rows.policy.ok = took === true && settled === false && rows.policy.tPinned && !rows.policy.bPinned && rows.policy.held === "policy";
+    const tRow = rowOn(D, T);
+    rows.policy = { took, settled, tPinned: pinned(D, T), bPinned: pinned(D, B), held: mv && mv.held, rowSays: tRow && tRow.moveHeld };
+    rows.policy.ok = took === true && settled === false && rows.policy.tPinned && !rows.policy.bPinned && rows.policy.held === "policy" && rows.policy.rowSays === "policy";
   }
   /* Policy unread: the settle waits, both teams kept and the move standing. */
   {
@@ -235,8 +238,9 @@ function staleRun(src) {
   const took2 = E.peek("signinMoveNow()");
   const before = E.peek("signinView().moveHeld || ''");
   E.peek("teamJoin.invite.relay.end = 'turned'; 0");
-  const turned = { took: took2, before, after: E.peek("signinView().moveHeld || ''"), shownT: E.peek("catalogFolder()") === E.mirror(T2.rt) };
-  turned.ok = took2 === true && before === "" && turned.after === "turned" && turned.shownT;
+  const tRow = rowOn(E, T2);
+  const turned = { took: took2, before, after: E.peek("signinView().moveHeld || ''"), shownT: E.peek("catalogFolder()") === E.mirror(T2.rt), rowSays: tRow && tRow.moveHeld };
+  turned.ok = took2 === true && before === "" && turned.after === "turned" && turned.shownT && turned.rowSays === "turned";
   return { ok: row.ok && turned.ok, detail: brief({ stale: row, turned }) };
 }
 /* mr4: a copy owed to the new team and not yet written survives a restart. */
@@ -308,6 +312,7 @@ const PLANTED = [
   ["mr2", "    .filter((x, i, a) => SEALED_TEAM_RE.test(x) && x !== m.team && x !== from && a.indexOf(x) === i); /* plant:move-also */",
     "    .filter(() => false);", "a superseded move's teams are never let go"],
   ["mr5", "  if (toLead) historyKeep(at.dest, inner, true); /* plant:answer-kept */", "", "an answer sealed to the old lead's box keeps no text, so a move cannot resend it"],
+  ["mr1", "    if (held) row.moveHeld = held; /* plant:move-held-row */", "", "the team's row never says policy holds the move"],
   ["mr2", "  const shown = t && (t.shows || t.from); /* plant:move-shows */", "  const shown = t && t.from;", "a chained order shows the empty mirror of the team it leaves"],
 ];
 for (const [id, from, to, what] of PLANTED) {
