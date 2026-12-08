@@ -944,10 +944,10 @@ check(un.ok, "im13b the uninstaller's temporary copy is found by one pattern, Un
 
 /* im13e: a process of the uninstaller's name counts only within the tree of the stub this phase started, so an unrelated Un.exe is
    neither waited for nor stopped. Update-Family keeps the pids it admitted with their creation times across snapshots; it is run here,
-   tick by tick, over the cases a reused pid makes: the stub ending and a stranger taking its pid with a child that outlives it, a dead parent
-   whose child lives on, a stub never seen alive, a pid held from before the spawn, a copy run from the temp folder whose parent ended
-   unseen, and the helper's single snapshot with no spawn time;
-   once with creation times as numbers and once as the DateTime values CIM gives. The watcher and the helper both read it beside UN_COPY. */
+   tick by tick, over the cases a reused pid makes: the stub ending and a stranger taking its pid, first seen with or without a child,
+   whose child outlives it; a dead parent whose child lives on; a stub never seen alive; a pid held from before the spawn, with or without
+   a child; a copy run from the temp folder, an 8.3 name on either side, whose parent ended unseen; and the helper's single snapshot with
+   no spawn time; once with creation times as numbers and once as the DateTime values CIM gives. The watcher and the helper both read it beside UN_COPY. */
 /* Built as the runner builds it, UN_COPY's pattern written in. */
 const familyText = src => {
   const raw = (/\nconst UN_FAMILY_PS = String\.raw`([\s\S]*?)`;\n/.exec(src) || [])[1] || "";
@@ -987,6 +987,13 @@ const FAMILY_TICKS = {
     [[802, 801, 1000900, "Un_A.exe", "c:\\t\\~nsuA.tmp\\Un_A.exe"], [803, 802, 1001000, "helper.exe", "C:\\T\\x\\helper.exe"],
       [804, 1, 1000950, "Un_A.exe", "C:\\Other\\Un_A.exe"], [805, 1, 997000, "Au_.exe", "C:\\T\\~nsuB.tmp\\Au_.exe"],
       [806, 1, 1000500, "Un_A.exe", "C:\\Temp2\\Un_A.exe"]]] },
+  /* stub 710 seen alive with its copy; then a stranger takes pid 710 and is seen with no child; then it has a child and ends */
+  I: { root: 710, since: 1000000, want: "710,711|711|711", ticks: [
+    [[710, 1, 1000500], [711, 710, 1000800]],
+    [[710, 1, 1005000], [711, 710, 1000800]],
+    [[711, 710, 1000800], [712, 710, 1005500]]] },
+  /* pid 410 first seen held, with no child, by a process made before the spawn; then it has a child within the window and ends */
+  J: { root: 410, since: 1000000, want: "|", ticks: [[[410, 1, 500]], [[412, 410, 1000900]]] },
   /* the same copy with no spawn time to measure it from does not count */
   H: { root: 900, since: 0, temp: "C:\\T\\", want: "", ticks: [[[902, 901, 1000900, "Un_A.exe", "C:\\T\\~nsuA.tmp\\Un_A.exe"]]] },
 };

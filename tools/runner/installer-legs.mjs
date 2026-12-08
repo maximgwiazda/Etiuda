@@ -79,7 +79,7 @@ const UN_COPY = "^(old-uninstaller|Au_|Un_[A-Z]|Un\\.exe$)"; /* plant:un-copy-na
 /* The uninstaller's processes are UN_COPY's names within the stub's tree, so an unrelated one is never waited for or stopped (PowerShell,
    shared by the watcher and the helper). $State keeps each admitted pid with its creation time across snapshots: a pid is a member only
    while its holder has that time, a child outlives its parent, and a child made before its parent, or at or after the birth of a stranger
-   once seen on the parent's pid, stays out, even after that stranger ends. The stub counts only where made within 15 s of $Since, the
+   seen on the parent's pid in any snapshot, stays out, even after that stranger ends. The stub counts only where made within 15 s of $Since, the
    spawn, and until it is seen so, only children made within that window count; $Since 0 takes it as it stands. A copy of UN_COPY's name
    run from under $Temp, the account's temp folder, and made at or after the spawn counts with its tree though its parent ended unseen. */
 const UN_FAMILY_PS = String.raw`function Get-BornMs($p) { $c = $p.CreationDate; if ($c -is [datetime]) { return ([DateTimeOffset]$c).ToUnixTimeMilliseconds() }; if ($c) { return [long]$c }; return [long]0 }
@@ -92,6 +92,7 @@ function Update-Family($Procs, [int]$Root, [long]$Since, $State, [string]$Temp =
     $b = Get-BornMs $by[$Root]; $State.virtual = $false
     if ($Since -le 0 -or ($b -ge $Since - 2000 -and $b -le $Since + 15000)) { $known[$Root] = $b; $State.rootConfirmed = $true } # plant:family-root-window
   }
+  foreach ($k in @($known.Keys)) { $h = $by[[int]$k]; if ($h) { $hb = Get-BornMs $h; if ($hb -ne $known[$k] -and -not ($taken.ContainsKey($k) -and $taken[$k] -le $hb)) { $taken[$k] = $hb } } } # plant:family-stranger
   if ($Temp -and $Since -gt 0) {
     $under = $null
     foreach ($p in $Procs) {
@@ -110,7 +111,6 @@ function Update-Family($Procs, [int]$Root, [long]$Since, $State, [string]$Temp =
       $b = Get-BornMs $p
       if ($b -lt $known[$q]) { continue }
       if ($q -eq $Root -and -not $State.rootConfirmed -and $Since -gt 0 -and $b -gt $Since + 15000) { continue } # plant:family-root-late
-      $h = $by[$q]; if ($h) { $hb = Get-BornMs $h; if ($hb -ne $known[$q] -and -not ($taken.ContainsKey($q) -and $taken[$q] -le $hb)) { $taken[$q] = $hb } } # plant:family-stranger
       if ($taken.ContainsKey($q) -and $b -ge $taken[$q]) { continue }
       $known[$id] = $b; $grew = $true
     }
