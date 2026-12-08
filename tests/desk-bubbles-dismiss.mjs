@@ -312,7 +312,7 @@ const callsOf = () => {
     const text = fs.readFileSync(path.join(MODS, f), "utf8");
     for (const m of text.matchAll(/hangBubble\(/g)) {
       const lineStart = text.lastIndexOf("\n", m.index) + 1;
-      if (/^\s*import/.test(text.slice(lineStart, m.index))) continue;
+      if (/^\s*import\b/.test(text.slice(lineStart, m.index))) continue;
       let depth = 0, end = m.index + "hangBubble".length;
       for (; end < text.length; end++) {
         if (text[end] === "(") depth++;
