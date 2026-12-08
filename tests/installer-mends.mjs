@@ -45,6 +45,7 @@
  *       g  a silent uninstall ends without wanting a window, once it was seen running or its stub ended 0
  *       h  the runner's call sites use the helpers above
  *       i  the small readings: the programs an event names, the watcher's clock, the log's bytes, the temp folder
+ *       j  the watcher reads the stub's pid file only once it is whole
  * Each check is followed by its controls: one deciding line changed in memory, which must read red alone.
  */
 import { spawnSync } from "node:child_process";
@@ -992,7 +993,7 @@ const famRule = src => {
       && /\$fam = Update-Family \$all \$Parent \$Since @\{ known = @\{\}; taken = @\{\}; rootSet = \$false; virtual = \$false; rootConfirmed = \$false \}/.test(src)
       && src.indexOf("$_.Name -match '\" + UN_COPY + \"' -and ($fam.ContainsKey([int]$_.ProcessId) -or") > 0
       && /"-Since", String\(since \|\| 0\)/.test(src) && /stopTempUninstaller\(child\.pid, d && d\.pid, spawnedAt\)/.test(src),
-    pidFile: /const child = spawn\(exe, args[^\n]*\n\s*fs\.writeFileSync\(pidFile, child\.pid \+ " " \+ t0\)/.test(src) && /"-PidFile", pidFile/.test(src),
+    pidFile: /const child = spawn\(exe, args[^\n]*\n(\s*\/\*[^\n]*\*\/\n)?\s*fs\.writeFileSync\(pidFile, child\.pid \+ " " \+ t0 \+ "\\n"\)/.test(src) && /"-PidFile", pidFile/.test(src),
   };
   const off = Object.keys(wired).filter(k => !wired[k]);
   const ran = off.length ? "" : familyRun(fam);
@@ -1137,6 +1138,44 @@ check(rd.ok, "im13i the legs' small readings: an event's programs are whole name
   const tempFirst = LEGS.replace("process.env.TMP || process.env.TEMP", "process.env.TEMP || process.env.TMP");
   check(tempFirst !== LEGS && !readings(tempFirst).ok, "im13i control: TEMP read before TMP reads red");
 }
+
+/* im13j: the watcher reads the stub's pid and spawn time from the file rnrRun writes at the spawn, only once the file is whole: both
+   fields and the line's end. A file caught half written is read as not yet there, never as a stub with no spawn time. */
+const pidRead = src => {
+  const watch = (/\nconst RNR_PS = String\.raw`([\s\S]*?)\n`;\n/.exec(src) || [])[1] || "";
+  const at = watch.indexOf("\n  if (-not $stub -and $PidFile");
+  if (at < 0) return { ok: false, why: "no pid file read", ran: "" };
+  let end = at + 1, depth = 0;
+  do {
+    const nl = watch.indexOf("\n", end), stop = nl < 0 ? watch.length : nl, ln = watch.slice(end, stop);
+    depth += (ln.match(/\{/g) || []).length - (ln.match(/\}/g) || []).length; end = stop + 1;
+  } while (depth > 0 && end < watch.length);
+  const reader = watch.slice(at + 1, end);
+  const writes = src.indexOf("fs.writeFileSync(pidFile, child.pid + \" \" + t0 + \"\\n\");") > 0;
+  if (process.platform !== "win32") return { ok: writes, why: writes ? "" : "writer", ran: "not run" };
+  const cases = { whole: "1234 1765000000000\n", noEnd: "1234 1765000000000", pidOnly: "1234", pidSpace: "1234 ", cutTime: "1234 17", empty: "", words: "abc def\n" };
+  const want = "whole=1234,1765000000000;noEnd=0,0;pidOnly=0,0;pidSpace=0,0;cutTime=0,0;empty=0,0;words=0,0";
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-im13j-"));
+  try {
+    let script = "$r = @()\n";
+    for (const [k, v] of Object.entries(cases)) {
+      const file = path.join(dir, k + ".pid"); fs.writeFileSync(file, v);
+      script += "$stub = 0; $since = [long]0; $PidFile = '" + file.replace(/'/g, "''") + "'\n" + reader + "\n$r += '" + k + "=' + $stub + ',' + $since\n";
+    }
+    script += "$r -join ';'";
+    const r = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(script, "utf16le").toString("base64")], { encoding: "utf8", windowsHide: true, timeout: 60000 });
+    const ran = String(r.stdout || "").trim() || "no answer: " + String(r.stderr || "").trim().slice(0, 300);
+    return { ok: writes && ran === want, why: (writes ? "" : "writer ") + ran, ran };
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+};
+if (process.platform !== "win32") { notRun += 1; console.log("  --   im13j's pid file read not run: PowerShell is Windows's"); }
+const pr = pidRead(LEGS);
+check(pr.ok, "im13j the watcher takes the stub's pid and spawn time only from a whole pid file, both fields and the line's end; a file caught"
+  + " half written is not yet there, never a stub with spawn time 0: " + pr.ran, pr.why);
+if (process.platform === "win32") {
+  const half = liftLine(LEGS, "pid-file-whole", "    $stub = [int]$pf[0]; $since = [long]$pf[1] }");
+  check(!!half && !pidRead(half).ok, "im13j control: a pid file read whatever it holds reads red");
+} else { notRun += 1; console.log("  --   im13j's control not run: PowerShell is Windows's"); }
 
 /* im13c: the exit code. A leg named on the command line that gives no verdict makes the run red; 78 only where no leg gave one. */
 const exitRule = src => {

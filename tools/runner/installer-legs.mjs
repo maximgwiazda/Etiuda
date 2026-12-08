@@ -1964,7 +1964,8 @@ $leaf = ""; if ($Exe) { $leaf = [IO.Path]::GetFileName($Exe) }
 $pageSeen = @{}; $pagePress = @{}; $answeredSame = 0; $retries = 0; $lastPress = @{}; $seen = @{}; $lastPids = "-"; $t0 = Get-Date; $stub = 0; $since = [long]0; $fstate = @{ known = @{}; taken = @{}; rootSet = $false; virtual = $false; rootConfirmed = $false }
 while (-not (Test-Path -LiteralPath $Stop) -and ((Get-Date) - $t0).TotalSeconds -lt $Seconds) {
   if (-not $stub -and $PidFile -and (Test-Path -LiteralPath $PidFile)) {
-    try { $pf = (Get-Content -LiteralPath $PidFile -Raw).Trim().Split(" "); $stub = [int]$pf[0]; $since = [long]$pf[1] } catch { $stub = 0; $since = [long]0 } }
+    try { $raw = [string](Get-Content -LiteralPath $PidFile -Raw) } catch { $raw = "" }; $pf = @($raw.Trim() -split '\s+'); $pfPid = 0; $pfT0 = [long]0
+    if ($raw.EndsWith([string][char]10) -and $pf.Count -eq 2 -and [int]::TryParse($pf[0], [ref]$pfPid) -and [long]::TryParse($pf[1], [ref]$pfT0) -and $pfPid -gt 0 -and $pfT0 -gt 0) { $stub = $pfPid; $since = $pfT0 } } # plant:pid-file-whole
   $all = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue)
   $fam = Update-Family $all $stub $since $fstate
   $rows = @($all | Where-Object {
@@ -2163,7 +2164,8 @@ async function rnrRun(rec, leg, tag, exe, args, o) {
   for (let i = 0; i < 20 && !fs.existsSync(out); i++) await sleep(500);
   const t0 = Date.now(), since = new Date(t0 - 2000).toISOString();
   const child = spawn(exe, args, { windowsHide: false, stdio: "ignore" });
-  fs.writeFileSync(pidFile, child.pid + " " + t0);
+  /* The line's end marks the file whole: the watcher reads nothing from it before both fields and the end are there. */
+  fs.writeFileSync(pidFile, child.pid + " " + t0 + "\n");
   let code = null, exited = false;
   child.on("exit", (c) => { code = c; exited = true; });
   child.on("error", () => { exited = true; });
