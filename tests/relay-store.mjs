@@ -13,7 +13,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "relay-store-plants-"));
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 82;
+const EXPECTED = 83;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -538,7 +538,7 @@ async function main() {
   }
   /* A notice the relay must not take, each refused bad-grant and leaving the store whole (its row, its object, desk a's session): of
      another kind, a kind it does not know, for another id, stale, issued before the store was made (the relay's clock stepped back),
-     under a delegation that may not grant, forged, from a revoked key, for another person, a freed notice; and a good notice for a lead's
+     under a delegation that may not grant, forged, from a revoked key, for another person, a freed notice, a team-end; and a good notice for a lead's
      own team. */
   async function noticeRefusedScene() {
     const w = await storeTeam(), made = w.R.clock.now, tries = {};
@@ -561,6 +561,10 @@ async function main() {
     const freed = { kind: "etiuda-service-notice", format: 1, what: "freed", rt: w.rt, keys: [{ key: w.desks.a.pub, at: now }], issued: now, via: viaAt(now), sig: { alg: "ed25519", keyId: K.DELEGATE.id, value: "" } };
     freed.sig.value = signHex(K.DELEGATE, C.noticeBytes(freed));
     tries.freed = await postNotice(w, freed);
+    /* A team-end ends a relay team; a person's store ends only by its store-end. */
+    const teamEnd = { kind: "etiuda-service-notice", format: 1, what: "team-end", rt: w.rt, issued: now, via: viaAt(now), sig: { alg: "ed25519", keyId: K.DELEGATE.id, value: "" } };
+    teamEnd.sig.value = signHex(K.DELEGATE, C.noticeBytes(teamEnd));
+    tries.teamEnd = await postNotice(w, teamEnd);
     w.R.clock.now = made - 2 * MIN;
     tries.beforeStore = await postNotice(w, noticeOf(w.rt, w.code, made - 6 * MIN));
     w.R.clock.now = now;
@@ -633,7 +637,7 @@ async function main() {
     ["st3b", grantShapeScene, "a store grant without its code, with a code out of shape, with seats, or signed over the relay grant's label is refused at the create"],
     ["st4a", endScene, "the service's store-end deletes every object before it answers, leaves only the ended mark, and the id is never made again"],
     ["st4c", endKeptScene, "a store the service ended keeps its ended mark a year on and past the alarm, and its id is made again by neither its lead nor another"],
-    ["st4b", noticeRefusedScene, "a notice of another kind, an unknown kind, another id, stale, older than the store, under a delegation that may not grant, forged, revoked, for another person, a freed notice, or for a lead's team, is refused and the store stays whole"],
+    ["st4b", noticeRefusedScene, "a notice of another kind, an unknown kind, another id, stale, older than the store, under a delegation that may not grant, forged, revoked, for another person, a freed notice, a team-end, or for a lead's team, is refused and the store stays whole"],
     ["st5t", schedule(L => ({ trialEnds: L }), 29), "a trial that ends: the store is swept 30 days after its last grant was issued, the day before, so 29 days on"],
     ["st5u", schedule(L => ({ trialEnds: L + 40 * DAY }), 40), "a trial seat freed 40 days before the trial would end: swept at its last grant's end, 40 days on, the one case past 30 days after the last grant"],
     ["st5p", schedule(L => ({ paidUntil: L }), 89), "a paid licence that ends: swept 90 days after the last grant was issued, 89 days on"],
@@ -733,6 +737,7 @@ async function main() {
     ["core", "notice-code", "st4b", "a notice for another person ends the store, or one ends a lead's team"],
     ["core", "notice-after-store", "st4b", "a notice older than the store ends it"],
     ["core", "notice-freed-store", "st4b", "a freed notice is taken by a person's store"],
+    ["core", "team-end-store", "st4b", "a team-end is taken by a person's store"],
     ["core", "store-schedule", "st5f", "a store swept by the team rule, 90 days after its last grant's end"],
     ["core", "store-issue-renew", "st5p", "a renewal that moves nothing else keeps the first issue, so the store goes sooner than 90 days after the last"],
   ];

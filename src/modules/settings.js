@@ -20,7 +20,7 @@ import { agentName, accountAddress, typeAgentName, agentNameNote, markAgentNameN
 import { eHost, eSizeState, eSizeSet, eSizeShow, E_AI_OFF_KEY, eAiOn, eAiModel, eAiFacts, eAiBroken, eTellAi, E_SEARCH_AI_OFF_KEY, eSearchOn, eTellSearch } from "./host.js";
 import { armSearch, clearSearchMeaning } from "./search-meaning.js";
 import { hooks } from "./hooks.js";
-import { lapseNote, keptApartNotes, relayElsewhereNote, teamLeads, teamNameOf, teamTitle, teamPolicySaid, relayDesk, forgetTeamLead, onJoinPainted } from "./team-join.js";
+import { lapseNote, moveHeldNote, keptApartNotes, relayElsewhereNote, teamLeads, teamNameOf, teamTitle, teamPolicySaid, relayDesk, forgetTeamLead, onJoinPainted } from "./team-join.js";
 import { pack } from "./pack.js";
 import { openScreenTab, registerScreen, screenOn } from "./screen-tabs.js";
 import { aboutPageHtml } from "./about.js";
@@ -181,6 +181,7 @@ function teamRowHtml(l,status,bar){
   if(l.head) notes.push(teamHeadNote(l.head)); /* plant:head-show */
   if(l.awaitsEdition) notes.push(t("No revision is published for this team yet. The first opens here automatically."));
   if(l.lapse) notes.push(lapseNote(l.lapse)); /* plant:lapse-row */
+  if(l.moveHeld) notes.push(moveHeldNote(l.moveHeld)); /* plant:move-held-words */
   notes.push(...keptApartNotes(l)); /* plant:kept-apart-shown */
   /* The shell's push socket is down on this network while its asks are answered. */
   if(l.asking) notes.push({text:t("On this network the team's updates arrive about once a minute, not live."),

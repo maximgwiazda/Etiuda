@@ -27,10 +27,13 @@
  *   ext-claimed   the other half of the extension key's rule (Claude α's yes, 2026-11-13 09:33): the all-users uninstall deletes
  *                 .<ext> where its default still names our class, and leaves it where another program's claim stands.
  *   ts-uninstall  the ordinary build, the Test Service build over it, then the uninstall from the entry: no shortcut of either
- *                 name is left for this account, with the registration's ShortcutName as installed and with it deleted (the
- *                 test architect, 2026-11-17, with the mend of shell/installer.nsh's customUnInstall).
+ *                 name is left for this account, with the registration's ShortcutName as installed and with it deleted
+ *                 (shell/installer.nsh's customUnInstall removes the shortcuts of its own build's name).
  *   reinstall-no-reboot, reinstall-no-reboot-ask: uninstall, then install again without a reboot, as a person does it, through the
- *                 pages; red on a hang, on a second Setup process or window, or on anything the uninstall left (its block, below).
+ *                 pages; red on a hang, on a second Setup process or window, on a Setup that ends with a non-zero exit code or shows
+ *                 the did-not-finish box, or on anything the uninstall left (its block, below).
+ *   reinstall-other-build: the same, uninstalling one build and installing a different one at once (the older ordinary test build where
+ *                 ETIUDA_OLD_SETUP_EXE names one, else the ordinary test build, and the Test Service build), the two taking turns.
  *   short-stage, old-copy-kept, pre-own-survives, foreign-folder-refused, per-user-at-sign-in, pf-dotdot: the installer mends'
  *                 legs (B1, B4, B5 and the Program Files ".."), each criterion above its function. Run only where named.
  *
@@ -66,9 +69,9 @@ const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const NO_VERDICT = 78;
 const LEG_NAMES = ["all-upgrade", "running-1618", "system-bare", "locked-1618", "all-move", "all-space-d", "system-push", "ext-claimed", "ts-cycle", "ts-uninstall", "shipped-detect", "nonpersistent", "net-hosts",
-  "short-stage", "old-copy-kept", "pre-own-survives", "foreign-folder-refused", "per-user-at-sign-in", "pf-dotdot", "uninstall-data", "reinstall-no-reboot", "reinstall-no-reboot-ask"];
+  "short-stage", "old-copy-kept", "pre-own-survives", "foreign-folder-refused", "per-user-at-sign-in", "pf-dotdot", "uninstall-data", "reinstall-no-reboot", "reinstall-no-reboot-ask", "reinstall-other-build"];
 /* Run only where named: the installer mends' legs (below), kept out of a run that names no leg. */
-const NAMED_ONLY = ["short-stage", "old-copy-kept", "pre-own-survives", "foreign-folder-refused", "per-user-at-sign-in", "pf-dotdot", "uninstall-data", "reinstall-no-reboot", "reinstall-no-reboot-ask"];
+const NAMED_ONLY = ["short-stage", "old-copy-kept", "pre-own-survives", "foreign-folder-refused", "per-user-at-sign-in", "pf-dotdot", "uninstall-data", "reinstall-no-reboot", "reinstall-no-reboot-ask", "reinstall-other-build"];
 let OUT = "";
 const say = (l) => { process.stdout.write(l + "\n"); if (OUT) fs.appendFileSync(path.join(OUT, "legs.txt"), l + "\n"); };
 const refuse = (why) => { say("#legs refused: " + why); process.exit(NO_VERDICT); };
@@ -1407,7 +1410,7 @@ async function startDesk(rec, prog, tag, seconds, done) {
 }
 
 /* short-stage (B5): "an update is swapped in only when every packaged file is present at its exact size". A second build of this
-   tree whose package lacks one listed file (its list still naming it) is run over a whole install: exit 2, the installed copy's
+   tree whose package lacks one listed file (its list still naming it) is run over a whole install: exit 23, the installed copy's
    files and DisplayVersion as they were, and no staging folder left beside it. */
 const SHORT_DIST = () => path.join(LAB, "dist-short");
 function shortSetup(rec) {
@@ -1455,9 +1458,9 @@ async function shortStage(rec) {
     dv: valueOf(regKey(KM.uninstall), "DisplayVersion") === dv && !!dv, staged: fs.existsSync(dir + STAGED) };
   rec.f("exit", facts.exit); rec.f("files-as-they-were", yes(facts.same)); rec.f("changed", few(d.changed.concat(d.gone, d.added)) || 0);
   rec.f("displayversion-kept", yes(facts.dv)); rec.f("staging-left", yes(facts.staged));
-  const ok = facts.exit === 2 && facts.same && facts.dv && !facts.staged;
-  rec.end(ok, ok ? "a package one listed file short was refused with 2: the installed copy, its files and its DisplayVersion as they were, no staging folder left"
-    : "the short package: exit " + facts.exit + " (2 wanted), files as they were " + yes(facts.same) + ", DisplayVersion kept " + yes(facts.dv) + ", staging left " + yes(facts.staged));
+  const ok = facts.exit === 23 && facts.same && facts.dv && !facts.staged;
+  rec.end(ok, ok ? "a package one listed file short was refused with 23: the installed copy, its files and its DisplayVersion as they were, no staging folder left"
+    : "the short package: exit " + facts.exit + " (23 wanted), files as they were " + yes(facts.same) + ", DisplayVersion kept " + yes(facts.dv) + ", staging left " + yes(facts.staged));
 }
 
 /* pre-own-survives (B1): "an install or an update never removes what it did not put there". N for all users into an empty folder;
@@ -1818,7 +1821,8 @@ async function pfDotdot() {
    turning animation running, never /S, since the fault is a race; the first cycle with a fault is the last.
    IT FAILS ON: a Setup not finished within RNR_BOUND_S (a hang); a Setup or Uninstall window that stops responding (IsHungAppWindow,
    or a wizard that does not answer WM_NULL within 5 s, SMTO_ABORTIFHUNG); a Setup that ends with an exception (an exit code of
-   0xC0000000 or above, such as c000041d) or that Windows Error Reporting logs as crashed or hung (Application log, 1000 and 1002);
+   0xC0000000 or above, such as c000041d), with any other non-zero exit code, or that shows the did-not-finish box (its code is
+   the installer's own step code, shell/installer.nsh), or that Windows Error Reporting logs as crashed or hung (Application log, 1000 and 1002);
    more than one visible Setup window in one process; more than one Setup process (by the setup file's path or name) or
    more than one visible top-level window with "Setup" in its title at any sample, one sample a second; and, before the second
    install, anything the uninstall left: a running process of the program, the install folder, the uninstall entry (either scope),
@@ -1826,7 +1830,9 @@ async function pfDotdot() {
    bounds. Each phase's samples print in the #leg line as setup/windows counts run-length coded ("1/1x40" is forty samples of one
    Setup process and one window); every sample, with each process's parent and command line and each new window's text, is kept
    as rnr-<leg>-<phase>.jsonl beside legs.txt, which is where the program that started an extra Setup is read. A storm is cut short
-   at RNR_STORM_CAP of either count, so the runner survives it; the leg stops by pid what the setup file and the uninstaller ran. */
+   at RNR_STORM_CAP of either count, so the runner survives it; the leg stops by pid what the setup file and the uninstaller ran.
+     reinstall-other-build  the same cycles with two builds taking turns: each uninstall is of the build installed, each install of the
+                            other, as an upgrade of the test service over an ordinary build and back is met by a person. */
 const RNR_BOUND_S = 300, RNR_STORM_CAP = 6;
 const RNR_CYCLES = Math.max(1, Math.min(20, parseInt(process.env.ETIUDA_RNR_CYCLES || "5", 10) || 5));
 const RNR_PS = String.raw`param([string]$Exe, [string]$Title, [string]$Product, [string]$Out, [string]$Stop, [string]$Drive, [string]$App, [int]$Seconds = 400)
@@ -1892,7 +1898,7 @@ while (-not (Test-Path -LiteralPath $Stop) -and ((Get-Date) - $t0).TotalSeconds 
       if ($c -eq "Button" -and [RW]::GetParent($k) -eq $h) { $btn[[RW]::GetDlgCtrlID($k)] = $k }
     }
     $key = [string][int64]$h
-    $short = $msg; if ($short.Length -gt 160) { $short = $short.Substring(0, 160) }
+    $short = $msg; if ($short.Length -gt 300) { $short = $short.Substring(0, 300) }
     $hung = [RW]::IsHungAppWindow($h)
     if (-not $hung -and $isWizard) { $hung = -not [RW]::Answers($h, 5000) }
     $w = [ordered]@{ hwnd = [int64]$h; pid = [int]$wp; title = $t; kind = $(if ($isWizard) { "wizard" } else { "box" }); text = $short; hung = [bool]$hung }
@@ -1982,7 +1988,7 @@ function rnrRead(file) {
 function rnrJudge(samples, opts) {
   const o = opts || {};
   let maxSetup = 0, maxWins = 0, maxWpp = 0, hungSamples = 0;
-  const series = [], boxes = [], pressed = [], hungTitles = [], pages = [];
+  const series = [], boxes = [], pressed = [], hungTitles = [], pages = [], notFinished = [];
   for (const s of samples) {
     const sp = s.setup | 0, w = s.wins | 0;
     if (sp > maxSetup) maxSetup = sp;
@@ -1992,6 +1998,11 @@ function rnrJudge(samples, opts) {
     const k = sp + "/" + w, last = series[series.length - 1];
     if (last && last[0] === k) last[1]++; else series.push([k, 1]);
     for (const nw of s.new || []) if (nw && nw.kind === "box" && nw.text && boxes.indexOf(nw.text.slice(0, 70)) < 0) boxes.push(nw.text.slice(0, 70));
+    /* The installer's did-not-finish box, in either language; its number is the step code (shell/installer.nsh etiudaFailBox). */
+    for (const nw of s.new || []) if (nw && nw.kind === "box" && /did not finish|nie zosta.a uko.czona/i.test(nw.text || "")) {
+      const m = /(\d+)\.?$/.exec(String(nw.text).trim());
+      notFinished.push({ code: m ? m[1] : "", text: String(nw.text).slice(0, 160) });
+    }
     for (const p of s.pressed || []) pressed.push(p);
     for (const p of s.page || []) pages.push(p);
   }
@@ -2000,9 +2011,10 @@ function rnrJudge(samples, opts) {
     if (maxSetup > 1) faults.push(maxSetup + " Setup processes at once");
     if (maxWins > 1) faults.push(maxWins + " Setup windows at once");
     if (maxWpp > 1) faults.push(maxWpp + " Setup windows in one process");
+    for (const nf of notFinished) faults.push("the did-not-finish box" + (nf.code ? " with code " + nf.code : "") + ": " + nf.text);
   }
   if (hungSamples && (o.setupRules || o.hungRule)) faults.push("a window stopped responding in " + hungSamples + " sample(s): " + hungTitles.slice(0, 3).join(", "));
-  return { n: samples.length, pages, maxSetup, maxWins, maxWpp, hungSamples, series: series.map(([k, n]) => k + "x" + n).join(",") || "none", boxes, pressed, faults };
+  return { n: samples.length, pages, maxSetup, maxWins, maxWpp, hungSamples, notFinished, series: series.map(([k, n]) => k + "x" + n).join(",") || "none", boxes, pressed, faults };
 }
 /* The extra processes a phase saw, as "name<-parent name" for each pid that was not the first Setup: who started the second one. */
 function rnrSpawners(samples, firstPid) {
@@ -2059,6 +2071,9 @@ async function rnrRun(rec, leg, tag, exe, args, o) {
   const faults = j.faults.slice();
   const crash = exited ? rnrCrashCode(code) : "";
   if (crash) faults.push(o.what + " ended with exception " + crash);
+  /* A Setup ends 0; any other code is a step of the installer that did not finish (README.md lists them), the box above says which. */
+  else if (o.setupRules && exited && code !== 0) faults.push(o.what + " ended with exit code " + code);
+  if (j.notFinished.length) rec.f(tag + "-not-finished", j.notFinished.map((n) => n.code || "?").join(","));
   const names = [path.basename(exe), "Un_A.exe", "Au_.exe", "old-uninstaller.exe"].concat(o.procExe ? [path.basename(o.procExe)] : []);
   const wer = rnrWer(since, names).filter((w) => w.id === 1000 || w.id === 1002 || /^0x[cC]/.test(w.code || ""));
   if (wer.length) { rec.f(tag + "-wer", wer.map((w) => w.id + ":" + w.name + (w.code ? ":" + w.code : "")).join(",")); faults.push("Windows Error Reporting logged " + wer.map((w) => (w.id === 1002 ? "a hang of " : "a crash of ") + w.name + (w.code ? " (" + w.code + ")" : "")).join(", ")); }
@@ -2103,24 +2118,34 @@ async function rnrSettle(prog) {
   return procsOf(prog).length;
 }
 
-async function reinstallNoReboot(rec, ask) {
-  const leg = ask ? "reinstall-no-reboot-ask" : "reinstall-no-reboot";
+async function reinstallNoReboot(rec, ask, other) {
+  const leg = other ? "reinstall-other-build" : ask ? "reinstall-no-reboot-ask" : "reinstall-no-reboot";
   const wall = E.windowWallRefusal(WHO);
   if (wall) throw new NoVerdict("the leg opens the installer's, the uninstaller's and the program's windows and the window wall refuses: " + wall[0]);
   let exe;
-  try { exe = tsSetup(rec); rec.f("build", "test-service"); } catch (e) { if (!(e instanceof NoVerdict)) throw e; exe = NEWER; rec.f("build", "ordinary"); rec.f("ts-why", oneLine(e.message)); }
-  const product = G.setupIdentity(exe).productName || PRODUCT;
+  try { exe = tsSetup(rec); rec.f("build", "test-service"); } catch (e) { if (!(e instanceof NoVerdict) || other) throw e; exe = NEWER; rec.f("build", "ordinary"); rec.f("ts-why", oneLine(e.message)); }
+  /* The builds that take turns: one where the same Setup goes on again and again, two where each uninstall is of the one installed
+     and each install of the other. The first is the older ordinary test build where the workflow made one, else the ordinary one. */
+  const builds = [exe];
+  if (other) {
+    let first = NEWER;
+    try { first = olderSetup(rec); rec.f("first-build", "older"); } catch (e) { if (!(e instanceof NoVerdict)) throw e; rec.f("first-build", "ordinary"); rec.f("older-why", oneLine(e.message)); }
+    if (E.sha256(first) === E.sha256(exe)) throw new NoVerdict("the two builds are the same bytes, so there is no other build to install");
+    builds.unshift(first);
+  }
+  const productOf = (b) => G.setupIdentity(b).productName || PRODUCT;
   let prog = "";
   rec.after("uninstall", async () => oneLine(await uninstallUser()) + (machineDir() ? "; " + oneLine(await uninstallMachine()) : ""));
   rec.after("program", async () => { const ps2 = prog ? procsOf(prog) : []; for (const p of ps2) E.killTree(p.pid); return "stopped " + ps2.length; });
   const faults = [];
   const setupDone = (s, exited) => { const last = s.slice(-2); return exited && last.length === 2 && last.every((x) => (x.setup | 0) === 0 && (x.wins | 0) === 0); };
-  const setupOpts = { title: "Setup", product, drive: "setup", procExe: exe, setupRules: true, what: "the Setup", finished: setupDone };
+  const setupOpts = (b) => ({ title: "Setup", product: productOf(b), drive: "setup", procExe: b, setupRules: true, what: "the Setup", finished: setupDone });
 
   /* 1. the first install, through its pages */
-  const i1 = await rnrRun(rec, leg, "install1", exe, [], setupOpts);
+  let cur = 0;
+  const i1 = await rnrRun(rec, leg, "install1", builds[cur], [], setupOpts(builds[cur]));
   faults.push(...i1.faults.map((f) => "first install: " + f));
-  const dir = userDir() || machineDir();
+  let dir = userDir() || machineDir();
   rec.f("scope", userDir() ? "user" : machineDir() ? "machine" : "-");
   prog = dir ? path.join(dir, PRODUCT + ".exe") : "";
   if (!prog || !fs.existsSync(prog)) {
@@ -2128,8 +2153,8 @@ async function reinstallNoReboot(rec, ask) {
     throw new NoVerdict("the first install, driven through its pages, left no program (exit " + i1.code + "); the pages pressed are in rnr-" + leg + "-install1.jsonl");
   }
   /* 2. then, RNR_CYCLES times (a race wants repeats): the program as the Finish page left it, quit (main) or left running (ask), the
-     uninstall from the Apps entry through its pages, what it left, and the same Setup again through its pages. The first cycle with a
-     fault is the last, so its records are the clean evidence. */
+     uninstall from the Apps entry through its pages, what it left, and the next Setup again through its pages (the other build, where
+     two take turns). The first cycle with a fault is the last, so its records are the clean evidence. */
   let cycles = 0;
   for (let c = 1; c <= RNR_CYCLES && !faults.length; c++) {
     cycles = c;
@@ -2145,19 +2170,23 @@ async function reinstallNoReboot(rec, ask) {
     if (!un || !fs.existsSync(un)) { faults.push("cycle " + c + ": no uninstaller named by the Apps entry (" + oneLine(entry) + ")"); break; }
     const unArgs = entry.slice(entry.indexOf(un) + un.length + 1).trim().split(/\s+/).filter(Boolean);
     const unDone = (smp) => { const last = smp.slice(-3); return last.length === 3 && (last[0].t | 0) >= 5 && last.every((x) => (x.wins | 0) === 0 && (x.others | 0) === 0 && (x.setup | 0) === 0); };
-    const u = await rnrRun(rec, leg, p + "uninstall", un, unArgs, { title: "Uninstall", product, drive: "uninstall", procExe: un, app: prog, setupRules: false, hungRule: true, what: "the uninstall", finished: unDone });
+    const u = await rnrRun(rec, leg, p + "uninstall", un, unArgs, { title: "Uninstall", product: productOf(builds[cur]), drive: "uninstall", procExe: un, app: prog, setupRules: false, hungRule: true, what: "the uninstall", finished: unDone });
     faults.push(...u.faults.map((f) => "cycle " + c + " uninstall: " + f));
     await sleep(3000);
-    const left = rnrLeft(dir, prog, product);
+    const left = rnrLeft(dir, prog, productOf(builds[cur]));
     rec.f(p + "left", left.left.length); rec.f(p + "pending-renames", left.pending); rec.f(p + "install-keys-left", left.installKeys.length);
     faults.push(...left.left.map((f) => "cycle " + c + " left by the uninstall: " + f));
-    const i2 = await rnrRun(rec, leg, p + "install", exe, [], setupOpts);
+    cur = (cur + 1) % builds.length;
+    if (other) rec.f(p + "build", cur === 0 ? "first" : "second");
+    const i2 = await rnrRun(rec, leg, p + "install", builds[cur], [], setupOpts(builds[cur]));
     faults.push(...i2.faults.map((f) => "cycle " + c + " reinstall: " + f));
+    dir = userDir() || machineDir() || dir;
+    prog = dir ? path.join(dir, PRODUCT + ".exe") : prog;
     if (!fs.existsSync(prog) && !faults.length) faults.push("cycle " + c + " reinstall: no program at " + prog);
   }
   rec.f("cycles", cycles + "/" + RNR_CYCLES);
   rec.end(!faults.length, faults.length ? faults.join("; ")
-    : "installed through its pages, then " + RNR_CYCLES + " times " + (ask ? "uninstalled with the program running in its tray" : "quit and uninstalled") + " from the Apps entry and installed again through its pages without a reboot: one Setup process and one Setup window at every sample, no window stopped responding, no exception, each phase within " + RNR_BOUND_S + " s, nothing left between");
+    : "installed through its pages, then " + RNR_CYCLES + " times " + (ask ? "uninstalled with the program running in its tray" : "quit and uninstalled") + " from the Apps entry and " + (other ? "installed the other build" : "installed again") + " through its pages without a reboot: one Setup process and one Setup window at every sample, no window stopped responding, no exception, every Setup ended 0 with no did-not-finish box, each phase within " + RNR_BOUND_S + " s, nothing left between");
 }
 
 /* ---- the run ------------------------------------------------------------------------------------------------------- */
@@ -2173,7 +2202,8 @@ const LEGS = { "all-upgrade": allUpgrade, "running-1618": running1618, "system-b
   "system-push": systemPush, "ext-claimed": extClaimed, "ts-cycle": tsCycle, "ts-uninstall": tsUninstall, "shipped-detect": shippedDetect, "nonpersistent": nonPersistent, "net-hosts": netHosts,
   "short-stage": shortStage, "old-copy-kept": oldCopyKept, "pre-own-survives": preOwnSurvives, "foreign-folder-refused": foreignFolderRefused,
   "per-user-at-sign-in": perUserAtSignIn, "pf-dotdot": pfDotdot, "uninstall-data": uninstallData,
-  "reinstall-no-reboot": (rec) => reinstallNoReboot(rec, false), "reinstall-no-reboot-ask": (rec) => reinstallNoReboot(rec, true) };
+  "reinstall-no-reboot": (rec) => reinstallNoReboot(rec, false), "reinstall-no-reboot-ask": (rec) => reinstallNoReboot(rec, true),
+  "reinstall-other-build": (rec) => reinstallNoReboot(rec, false, true) };
 
 /* The newer setup, built once from this tree under the test identity, as the marker builds it. */
 const early = legPreflight();

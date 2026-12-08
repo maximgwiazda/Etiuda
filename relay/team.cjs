@@ -462,7 +462,7 @@ function teamObject(deps) {
       return answer(s, r => Object.assign(r.invite ? { session: r.session, until: r.until, invite: true, lapse: r.lapse } : { session: r.session, until: r.until, lapse: r.lapse },
         r.made ? { made: r.made } : {}, r.door ? { door: r.door } : {}));
     }
-    /* The service's notice: a store-end taken is swept here, before the answer, so the store is gone when the service hears ok; a freed
+    /* The service's notice: a store-end or team-end taken is swept here, before the answer, so the team is gone when the service hears ok; a freed
        key's sockets go with the sessions the notice ended. */
     if (what === "notice") {
       const n = c.notice(rt, body);
@@ -593,7 +593,7 @@ function teamObject(deps) {
   }
 
   /* The instant a swept id's mark ends, or null where it holds none or no instant. */
-  /* A store the service ended keeps its mark for good (notice: its id is never made again); every other swept mark ends. */
+  /* A store or team the service ended keeps its mark for good (notice: its id is never made again); every other swept mark ends. */
   function sweptEnd() {
     if (deps.store.get("swept") === "ended") return null; /* plant:ended-kept */
     const at = deps.store.get("sweptAt");

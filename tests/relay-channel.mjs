@@ -64,7 +64,7 @@ const nodeRequire = createRequire(import.meta.url);
 /* Machine policy is none. */
 const regOpts = { policy: null };
 const regStand = nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), regOpts);
-const EXPECTED = 578 - 18 + 3 - 2 + 1 + 23 - 3 - 4 + 2 + 2; /* a rate is not a full door: + 2 (a4fr and its plant a4fs); the door full for the moment: + 2 (a4fu and its plant a4fv);  pre-admission team/wrap reads: - 4 (945b, 965b, 965c, 995i); the key step: - 3 (987u, 939t, 939y, each retired with what it held); the removals piece: + 23; fold 129: 533 at the merge base + 45 (fold 128's join link key, and the channel's no older replace, same and cross epoch) - 18 retired with the folder team + 3 asserted again on a relay team (P4's own count, its line in d8d8a5ae) - 2 retired with the check code and the folder invitation (P2: 964b, 923e) + 1 asserted again on a relay team (P1: 939f, the lead's folder-channel team file refused; 939g keeps its place) */
+const EXPECTED = 578 - 18 + 3 - 2 + 1 + 23 - 3 - 4 + 2 + 2 + 2; /* a move that left the desk behind, and the team ended: + 2 (978l, 978m); a rate is not a full door: + 2 (a4fr and its plant a4fs); the door full for the moment: + 2 (a4fu and its plant a4fv);  pre-admission team/wrap reads: - 4 (945b, 965b, 965c, 995i); the key step: - 3 (987u, 939t, 939y, each retired with what it held); the removals piece: + 23; fold 129: 533 at the merge base + 45 (fold 128's join link key, and the channel's no older replace, same and cross epoch) - 18 retired with the folder team + 3 asserted again on a relay team (P4's own count, its line in d8d8a5ae) - 2 retired with the check code and the folder invitation (P2: 964b, 923e) + 1 asserted again on a relay team (P1: 939f, the lead's folder-channel team file refused; 939g keeps its place) */
 
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 let asserted = 0, failed = 0, skipped = 0;
@@ -5573,6 +5573,40 @@ if (deskOn()) try {
           "978k a session the relay accepts afterwards clears the new step: row "
           + JSON.stringify(clearedRow && clearedRow.lapse) + ", notice " + (notice() ? "shown" : "gone")
           + ", settings " + (settings("en").indexOf(LINE_EN) >= 0 ? "says lapse" : "clear"));
+
+        /* (d) a move of the team's members that left this desk behind: the team's row says why, in both languages. The shell's view is
+           handed to the page with the row the shell would send (desk-move-real proves the shell sends it). */
+        const viewWith = async (d, extra) => {
+          const v = JSON.parse(JSON.stringify(await d.desk.ask("etiuda:team-join", "state")));
+          v.leads = (v.leads || []).map(l => (l && l.team === d.team ? Object.assign({}, l, extra) : l));
+          return v;
+        };
+        const hand = async v => { took(v); await wait(10); };
+        const HELD = {
+          policy: ["This team now has another team leader, but the organisation's IT policy keeps this computer with the previous one. The organisation's IT department can change that.", "Zespół ma teraz innego lidera zespołu, ale zasady IT organizacji zatrzymują ten komputer przy poprzednim. Zmienić to może dział IT organizacji."],
+          turned: ["This team now has another team leader, who has not admitted this computer yet. Ask the new team leader to admit it.", "Zespół ma teraz innego lidera zespołu, a ten komputer nie został jeszcze przyjęty. Należy poprosić nowego lidera zespołu o przyjęcie."],
+        };
+        const heldSaid = {};
+        for (const why of ["policy", "turned", "stray"]) {
+          await hand(await viewWith(paid, { lapse: null, moveHeld: why }));
+          const en = settings("en"), pl = settings("pl");
+          heldSaid[why] = Object.keys(HELD).filter(k => en.indexOf(HELD[k][0]) >= 0 && pl.indexOf(HELD[k][1]) >= 0).join("+") || "none";
+        }
+        check(heldSaid.policy === "policy" && heldSaid.turned === "turned" && heldSaid.stray === "none",
+          "978l a team whose members moved without this desk says why on its row in English and Polish, machine policy or the new team leader's door, and nothing for a reason the page does not know: "
+          + JSON.stringify(heldSaid));
+
+        /* (e) the team ended on its relay, this desk not moved: the team has no leader to be notified, so the line's first sentence alone, on
+           the row and once as a notice. */
+        const ENDED_EN = "The team is paused.", ENDED_PL = "Zespół jest wstrzymany.";
+        const madeE = lapseMade;
+        await hand(await viewWith(paid, { moveHeld: undefined, lapse: { step: "ended", until: null, readOnly: null, swept: null, seen: false } }));
+        const endedNotice = notice(), endedEn = settings("en"), endedPl = settings("pl");
+        const alone = (h, first, line) => h.indexOf(first) >= 0 && h.indexOf(line) < 0;
+        check(lapseMade - madeE === 1 && endedNotice === ENDED_EN && alone(endedEn, ENDED_EN, LINE_EN) && alone(endedPl, ENDED_PL, LINE_PL),
+          "978m a team ended on its relay and this desk not moved says only that the team is paused, on its row in English and Polish and once as a notice: notices "
+          + (lapseMade - madeE) + ", text " + JSON.stringify(endedNotice) + ", settings en " + alone(endedEn, ENDED_EN, LINE_EN) + ", pl " + alone(endedPl, ENDED_PL, LINE_PL));
+        await dismiss();
       } catch (e) {
         check(false, "978 the lapse at the desk: " + (e && e.stack ? e.stack : e));
       } finally {

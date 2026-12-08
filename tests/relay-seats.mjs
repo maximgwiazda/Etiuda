@@ -15,7 +15,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "relay-seats-plants-"));
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 328; /* the service's freed notice: + 5 legs (s36a to s36e) + 10 plants; a release toward the lead's trial: + 1 (s32u) + 1 plant; an unsent request's brief hold: + 1 (its plant); the team's unsent requests capped: + 2 (s31d and its plant); the door's own licence past the hourly rate: + 2 (s31c and its plant)+ the heirFreedAny plant; + s35e and its plant (a lead not freed moves to its own new key); + s35d and its plant (a release stands in for no heir's proof); + 3 legs (the lead seat's mark at a handover, a desk seat's certificate is no lead's, the heir is another person) + 9 plants; a trial's grant over a running paid end: + 1 (s32t) + 6 plants */
+const EXPECTED = 352; /* a team ended read by the desk's channel: + 1 leg (d15c) + 1 plant; a move's knock from the desk's channel: + 1 leg (d15b) + 1 plant; the team-end notice and a move's knocks: + 4 legs (s37c to s37f) + 7 plants; the move door and the team-end notice's fields: + 2 legs (s37a, s37b) + 7 plants; the service's freed notice: + 5 legs (s36a to s36e) + 10 plants; a release toward the lead's trial: + 1 (s32u) + 1 plant; an unsent request's brief hold: + 1 (its plant); the team's unsent requests capped: + 2 (s31d and its plant); the door's own licence past the hourly rate: + 2 (s31c and its plant)+ the heirFreedAny plant; + s35e and its plant (a lead not freed moves to its own new key); + s35d and its plant (a release stands in for no heir's proof); + 3 legs (the lead seat's mark at a handover, a desk seat's certificate is no lead's, the heir is another person) + 9 plants; a trial's grant over a running paid end: + 1 (s32t) + 6 plants */
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 /* ETIUDA_PLANT_ONLY, a comma list of plant tags or planted names: only those plants run, every other is skipped, so one plant is proved
    alone without the whole sweep. */
@@ -2678,8 +2678,171 @@ async function main() {
   }
   await leg("s36e", noticeFreedInviteScene, "a freed notice naming a key ends the invitation session open on it and closes that session's socket at once");
 
+  /* ---- THE MOVE OF THE MEMBERS: the move door the service hands a desk beside its certificate, and the team-end notice. ---- */
+  const moveOf = (cert, o) => {
+    const opts = o || {}, signer = opts.signer || K.DELEGATE, lead = opts.lead || keyPair(false), rt = opts.rt || hex(16);
+    const m = Object.assign({ kind: "etiuda-move-door", format: 1, move: hex(16), cert: cert.sig.value, from: opts.from || hex(16), team: "t-" + hex(8), rt,
+      url: "https://etiuda.dev/relay/v1", keyId: "studio-" + sha(Buffer.from(lead.pub, "hex")).slice(0, 16), lead: lead.pub, box: hex(32), handUp: false, issued: cert.issued }, opts.fields || {});
+    for (const k of opts.omit || []) delete m[k];
+    m.sig = { alg: "ed25519", keyId: signer.id, value: "" };
+    m.sig.value = signHex(opts.forger || signer, C.moveBytes(m));
+    return m;
+  };
+  /* The move door judged as the relay and the desk judge it: a good one beside its certificate holds, for its team or any; each other
+     answer names its fault. */
+  async function moveDoorScene() {
+    const desk = keyPair(true), L = hex(16), cert = certFor(desk.pub, L, T0, DAY), later = certFor(desk.pub, L, T0 + HOUR, DAY), svc = serviceKey();
+    const good = moveOf(cert), rt = good.rt;
+    const why = {
+      good: C.moveWhy(good, cert, rt), anyTeam: C.moveWhy(good, cert, undefined), bytes: C.moveBytes(good).toString("utf8").startsWith("etiuda-move-door\n{"),
+      laterCert: C.moveWhy(good, later, rt), otherTeam: C.moveWhy(good, cert, hex(16)),
+      forged: C.moveWhy(moveOf(cert, { forger: keyPair(false), rt }), cert, rt),
+      otherSigner: C.moveWhy(moveOf(cert, { signer: svc, rt }), cert, rt),
+      sameTeam: C.moveWhy(moveOf(cert, { rt, from: rt }), cert, rt),
+      keyId: C.moveWhy(moveOf(cert, { rt, fields: { keyId: "studio-" + hex(8) } }), cert, rt),
+      kind: C.moveWhy(moveOf(cert, { rt, fields: { kind: "etiuda-door" } }), cert, rt),
+      noHandUp: C.moveWhy(moveOf(cert, { rt, omit: ["handUp"] }), cert, rt),
+      extra: C.moveWhy(moveOf(cert, { rt, fields: { until: T0 + DAY } }), cert, rt),
+      team: C.moveWhy(moveOf(cert, { rt, fields: { team: "team-1" } }), cert, rt),
+    };
+    const want = { good: null, anyTeam: null, bytes: true, laterCert: "cert", otherTeam: "rt", forged: "signature", otherSigner: "via-key", sameTeam: "from",
+      keyId: "key-id", kind: "kind", noHandUp: "shape", extra: "shape", team: "shape" };
+    const ok = Object.keys(want).every(k => why[k] === want[k]);
+    return { ok, detail: brief(why) };
+  }
+  await leg("s37a", moveDoorScene, "a move door holds beside the certificate it is bound to, for its team; one beside a later certificate, for another team, forged, signed by another service key, leaving the team it joins, with a key id not its lead's, of another kind, or of another shape is refused by name");
+  /* The team-end notice's fields: the relay's kind, team, time and delegation, nothing else. */
+  async function teamEndShapeScene() {
+    const rt = hex(16), now = T0 + HOUR;
+    const endOf = o => {
+      const opts = o || {}, signer = K.DELEGATE;
+      const n = Object.assign({ kind: "etiuda-service-notice", format: 1, what: "team-end", rt, issued: opts.issued || now, via: K.delegationFor(opts.issued || now, { fields: { may: ["licence", "relay-grant"] } }) }, opts.fields || {});
+      n.sig = { alg: "ed25519", keyId: signer.id, value: "" };
+      n.sig.value = signHex(opts.forger || signer, C.noticeBytes(n));
+      return n;
+    };
+    const why = {
+      good: C.noticeWhy(endOf(), rt, now, K.ROOTS, []), keys: C.noticeWhy(endOf({ fields: { keys: [{ key: hex(32), at: now }] } }), rt, now, K.ROOTS, []),
+      code: C.noticeWhy(endOf({ fields: { code: "AAAA-BBBB-CCCC" } }), rt, now, K.ROOTS, []), otherTeam: C.noticeWhy(endOf(), hex(16), now, K.ROOTS, []),
+      stale: C.noticeWhy(endOf({ issued: now - 10 * MIN }), rt, now, K.ROOTS, []), forged: C.noticeWhy(endOf({ forger: keyPair(false) }), rt, now, K.ROOTS, []),
+    };
+    const want = { good: null, keys: "shape", code: "shape", otherTeam: "rt", stale: "stale", forged: "signature" };
+    return { ok: Object.keys(want).every(k => why[k] === want[k]), detail: brief(why) };
+  }
+  const teamEndOf = (w, issued, o) => {
+    const opts = o || {}, signer = opts.signer || K.DELEGATE;
+    const via = K.delegationFor(issued, { fields: Object.assign({ may: opts.may || ["licence", "relay-grant"] }, opts.signer ? { key: { id: signer.id, pub: signer.pub } } : {}) });
+    const n = { kind: "etiuda-service-notice", format: 1, what: "team-end", rt: opts.rt || w.rt, issued, via };
+    n.sig = { alg: "ed25519", keyId: signer.id, value: "" };
+    n.sig.value = signHex(opts.forger || signer, C.noticeBytes(n));
+    return n;
+  };
+  /* A team-end ends the team for every key on it at once: the lead's and a desk's sessions and sockets, their next hellos, and the id,
+     which its lead cannot make again; a repeat finds no team and changes nothing. */
+  async function teamEndScene() {
+    const w = await team({}), a = w.desks.a;
+    prove(w, "a", DAY);
+    const sa = await sessionAs(w, "a"), sl = await session(w, w.lead), tokA = opened(sa) ? sa.json.session : "";
+    const up = await W.fetch(new Request("https://relay.test/relay/v1/t/" + w.rt + "/socket", { method: "GET", headers: { authorization: "Bearer " + tokA, upgrade: "websocket" } }), w.R.env);
+    const sockId = up.headers.get("x-stand-in-socket");
+    const ws = [...w.R.hubs.values()].map(h => h.open.find(x => x.id === sockId)).find(Boolean) || null;
+    w.R.clock.now = T0 + 5 * MIN;
+    const n = teamEndOf(w, w.R.clock.now), told = await postFreed(w, n);
+    const shut = !!ws && !!ws.closed, listA = await listWith(w, sa), helloA = await sessionAs(w, "a"), helloLead = await session(w, w.lead);
+    const remake = await call(w.R, "POST", "/relay/v1/teams", { json: K.createBody(w.rt, w.lead, w.R.clock.now, b => signHex(w.lead, b)) });
+    const repeat = await postFreed(w, n), mark = storeOf(w).get("swept");
+    const ok = opened(sa) && opened(sl) && told.status === 200 && shut && listA.status === 401 && refused(helloA, "not-enrolled") && refused(helloLead, "not-enrolled")
+      && refused(remake, "swept-other-lead") && refused(repeat, "not-enrolled") && mark === "ended";
+    return { ok, detail: brief({ desk: said(sa), lead: said(sl), told: said(told), socket: ws ? JSON.stringify(ws.closed) : "none", listA: said(listA), helloA: said(helloA),
+      helloLead: said(helloLead), remake: said(remake), repeat: said(repeat), mark }) };
+  }
+  await leg("s37c", teamEndScene, "a team-end ends a team at once for its lead and its desks, sessions and sockets alike, refuses their next hellos, and its id is never made again; a repeat changes nothing");
+  /* A team-end that must change nothing: forged, stale, for another team, under a delegation that may not grant, or from a revoked key;
+     each refused bad-grant with the team, its lead's session and its desk's standing. */
+  async function teamEndRefusedScene() {
+    const w = await team({}), now = T0 + 5 * MIN, svc = serviceKey();
+    prove(w, "a", DAY);
+    const sa = await sessionAs(w, "a");
+    w.R.clock.now = now;
+    w.R.env.REVOKED = revokedText([svc.pub]);
+    const tries = {
+      forged: await postFreed(w, teamEndOf(w, now, { forger: keyPair(false) })), stale: await postFreed(w, teamEndOf(w, now - 10 * MIN)),
+      rt: await postFreed(w, teamEndOf(w, now, { rt: hex(16) })), mayNot: await postFreed(w, teamEndOf(w, now, { may: ["licence"] })),
+      revoked: await postFreed(w, teamEndOf(w, now, { signer: svc })),
+    };
+    const listA = await listWith(w, sa), helloA = await sessionAs(w, "a"), lead = await session(w, w.lead), row = storeOf(w).get("team");
+    const ok = opened(sa) && Object.values(tries).every(r => refused(r, "bad-grant")) && listA.status === 200 && opened(helloA) && opened(lead)
+      && !!row && row.ended === undefined;
+    const out = {};
+    for (const [k, r] of Object.entries(tries)) out[k] = said(r);
+    return { ok, detail: brief({ tries: out, listA: said(listA), helloA: said(helloA), lead: said(lead), ended: row ? row.ended : "no team" }) };
+  }
+  await leg("s37d", teamEndRefusedScene, "a team-end forged, stale, for another team, under a delegation that may not grant, or from a revoked key is refused bad-grant and the team stands");
+  /* A move's knocks: on a team whose door names no licence, desks each carrying a move door for this team knock from one address,
+     more than the door's live, hourly, unsent and address caps would take, and every one opens a request; an ordinary knock then opens as
+     the door's own caps allow; a move door for another team, beside another certificate or forged is a stranger's knock. */
+  async function moveKnockScene() {
+    const w = await team({}), L = w.licence, many = C.DOOR_LIVE_MAX + 6;
+    const knockMove = async (key, cert, move, from) => {
+      const box = key.box || (key.box = hex(32)), ch = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/hello", { json: {} });
+      return call(w.R, "POST", "/relay/v1/t/" + w.rt + "/session", { json: Object.assign({ challenge: ch.json.challenge, door: cert, key: key.keyId, pub: key.pub, box,
+        sig: signHex(key, C.doorHelloBytes(w.rt, ch.json.challenge, key.keyId, box)) }, move ? { move } : {}), from });
+    };
+    let moved = 0;
+    for (let i = 0; i < many; i++) {
+      const k = keyPair(true), cert = certFor(k.pub, L, w.R.clock.now, DAY);
+      if (opened(await knockMove(k, cert, moveOf(cert, { rt: w.rt }), "203.0.113.9"))) moved++;
+    }
+    const rows = storeOf(w).list("inv:").filter(([, v]) => v && v.move === true).length;
+    const s = keyPair(true), sc = certFor(s.pub, L, w.R.clock.now, DAY), closed = await knockMove(s, sc, null, "203.0.113.9");
+    await doorOf(w, [L]);
+    const ordinary = await knockMove(s, sc, null, "203.0.113.9");
+    const x = keyPair(true), xc = certFor(x.pub, L, w.R.clock.now, DAY), other = certFor(x.pub, L, w.R.clock.now - MIN, DAY);
+    const wrong = {
+      otherTeam: await knockMove(x, xc, moveOf(xc, { rt: hex(16) })), otherCert: await knockMove(x, xc, moveOf(other, { rt: w.rt })),
+      forged: await knockMove(x, xc, moveOf(xc, { rt: w.rt, forger: keyPair(false) })),
+    };
+    const stamps = (storeOf(w).get("doorAt") || []).length;
+    const ok = moved === many && rows === many && refused(closed, "not-enrolled") && opened(ordinary) && stamps === 1
+      && Object.values(wrong).every(r => refused(r, "not-enrolled"));
+    return { ok, detail: brief({ many, moved, rows, closedDoor: said(closed), ordinary: said(ordinary), stamps, wrong: Object.fromEntries(Object.entries(wrong).map(([k, r]) => [k, said(r)])) }) };
+  }
+  await leg("s37e", moveKnockScene, "desks carrying a move door for this team open requests at a door that names no licence, past the door's live, hourly, unsent and address caps, and an ordinary knock still opens under the door's own caps; a move door for another team, beside another certificate or forged is a stranger's knock");
+  /* A move's requests are counted apart: once the moves' own cap is full a further move knock is refused, and ordinary knocks meet the door's
+     caps as though no move were held. */
+  async function moveCapScene() {
+    const w = await team({}), L = w.licence;
+    await renew(w, grantAt(w.lead.pub, w.R.clock.now, undefined, { fields: { licence: L } }));
+    await doorOf(w, [L]);
+    const st = storeOf(w), now = w.R.clock.now;
+    st.atomic(() => { for (let i = 0; i < C.DOOR_LIVE_MAX; i++) st.put("inv:" + hex(16), { door: true, spent: true, spentAt: now, uploaded: true, fails: 0, key: "k-" + hex(8), pub: hex(32), box: hex(32), person: hex(16), at: now, ord: i + 1, move: true }); });
+    const knock = async (key, cert, move) => {
+      const box = key.box || (key.box = hex(32)), ch = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/hello", { json: {} });
+      return call(w.R, "POST", "/relay/v1/t/" + w.rt + "/session", { json: Object.assign({ challenge: ch.json.challenge, door: cert, key: key.keyId, pub: key.pub, box,
+        sig: signHex(key, C.doorHelloBytes(w.rt, ch.json.challenge, key.keyId, box)) }, move ? { move } : {}) });
+    };
+    const o = keyPair(true), ordinary = await knock(o, certFor(o.pub, L, now, DAY));
+    const m = keyPair(true), mc = certFor(m.pub, L, now, DAY), moveUnder = await knock(m, mc, moveOf(mc, { rt: w.rt }));
+    st.atomic(() => { for (let i = 0; i < C.DOOR_MOVE_LIVE_MAX; i++) st.put("inv:" + hex(16), { door: true, spent: true, spentAt: now, uploaded: true, fails: 0, key: "k-" + hex(8), pub: hex(32), box: hex(32), person: hex(16), at: now, ord: 100 + i, move: true }); });
+    const f = keyPair(true), fc = certFor(f.pub, L, now, DAY), moveFull = await knock(f, fc, moveOf(fc, { rt: w.rt }));
+    /* One person's desks: three moves held, a fourth refused, as the door holds one person's requests. */
+    const p = await team({}), pst = storeOf(p), person = hex(32), mine = [];
+    await renew(p, grantAt(p.lead.pub, p.R.clock.now, undefined, { fields: { licence: L } }));
+    for (let i = 0; i < C.DOOR_PER_PERSON + 1; i++) {
+      const k = keyPair(true), kc = certFor(k.pub, L, now, DAY, { person }), box = hex(32), ch = await call(p.R, "POST", "/relay/v1/t/" + p.rt + "/hello", { json: {} });
+      mine.push(await call(p.R, "POST", "/relay/v1/t/" + p.rt + "/session", { json: { challenge: ch.json.challenge, door: kc, key: k.keyId, pub: k.pub, box,
+        sig: signHex(k, C.doorHelloBytes(p.rt, ch.json.challenge, k.keyId, box)), move: moveOf(kc, { rt: p.rt }) } }));
+    }
+    const full = r => !!r && r.status === 429 && !!r.json && r.json.error === "door-full";
+    const personOk = mine.slice(0, -1).every(opened) && full(mine[mine.length - 1]) && pst.list("inv:").length === C.DOOR_PER_PERSON;
+    const ok = opened(ordinary) && opened(moveUnder) && full(moveFull) && C.DOOR_MOVE_LIVE_MAX >= 200 && personOk;
+    return { ok, detail: brief({ ordinaryBesideMoves: said(ordinary), moveUnderCap: said(moveUnder), moveFull: said(moveFull), cap: C.DOOR_MOVE_LIVE_MAX, onePerson: mine.map(said), rows: pst.list("inv:").length }) };
+  }
+  await leg("s37f", moveCapScene, "a move's requests are counted apart from the door's: an ordinary knock opens beside a door's worth of move requests, a move knock opens under the moves' cap, sized for a team of two hundred and more, and is refused door-full past it; one person's fourth move request is refused as the door refuses a fourth of theirs");
+  await leg("s37b", teamEndShapeScene,"a team-end notice of the relay's kind, team, time and delegation holds; one carrying keys or a code, for another team, stale or forged is refused by name");
+
   /* ---- the plants: each guard lifted in a copy of relay/core.cjs turns its named leg red, and the product file is never written ---- */
-  const ADOPTED = ["createCore", "judgeCreate", "grantWhy", "grantOk", "judgeLead", "certWhy"];
+  const ADOPTED = ["createCore", "judgeCreate", "grantWhy", "grantOk", "judgeLead", "certWhy", "moveWhy"];
   /* A plant line lifted in a copy of relay/core.cjs, or of relay/team.cjs where the core carries no such line (the team's objects then
      run over the copy, beside the live core). */
   /* `edits`, a planted fault no plant line can lift ({name, edits: [[from, to], ...]}): each `from` found once in relay/core.cjs and
@@ -2896,6 +3059,20 @@ async function main() {
     ["notice-freed-lapse", "s36d", noticeFreedRepeatScene, "a notice's freed name never lapses"],
     ["notice-freed-invite-sockets", "s36e", noticeFreedInviteScene, "an invitation's socket on a freed key stays open after the notice"],
     ["freed-invite-sessions", "s36e", noticeFreedInviteScene, "an invitation's session on a freed key lives on after the notice"],
+    ["move-kind", "s37a", moveDoorScene, "a move door of another kind is judged on"],
+    ["move-key-id", "s37a", moveDoorScene, "a move door's key id is not its lead's"],
+    ["move-from", "s37a", moveDoorScene, "a move door leaving the team it joins is taken"],
+    ["move-rt", "s37a", moveDoorScene, "a move door for another team is taken"],
+    ["move-cert", "s37a", moveDoorScene, "a move door beside another certificate is taken"],
+    ["move-via-key", "s37a", moveDoorScene, "a move door's signer is not the certificate's"],
+    ["move-sig", "s37a", moveDoorScene, "a forged move door is taken"],
+    ["team-end-marks", "s37c", teamEndScene, "a team-end is answered and ends nothing"],
+    ["door-move-judged", "s37e", moveKnockScene, "a move door is never read at the door"],
+    ["door-move-rate", "s37e", moveKnockScene, "a move's knocks are counted against the hourly rate"],
+    ["door-move-row", "s37e", moveKnockScene, "a move's request is kept as an ordinary one"],
+    ["door-move-apart", "s37f", moveCapScene, "a move's requests are counted with the door's own"],
+    ["door-move-live", "s37f", moveCapScene, "a move's requests have no cap"],
+    ["door-move-person", "s37f", moveCapScene, "one person's move requests have no cap"],
   ];
   for (const [tag, id, scene, what] of PLANTS) {
     const line = "p " + id + (typeof tag === "object" ? " planting " + tag.name + " in a copy" : " lifting plant:" + tag) + " turns " + id + " red (" + what + "), and the product file is never written";
@@ -3519,6 +3696,44 @@ async function main() {
     }
     return { ok: Object.values(rows).every(r => r.ok), detail: brief(rows) };
   }
+  /* A desk a move began a join for knocks at a door that names no licence with the move door its invitation carries, and the relay
+     opens its request; the same desk with no move door is a stranger there. */
+  async function doorMoveScene(mod) {
+    const rows = {};
+    for (const kind of ["move", "none"]) {
+      const w = await team({}), d = named(w, "k"), seat = { cert: certFor(d.pub, w.licence, w.R.clock.now, 7 * DAY) };
+      seat.renew = () => seat.cert;
+      const move = moveOf(seat.cert, { rt: w.rt });
+      const c = deskChannel(w, "k", seat, mod, { invite: () => Object.assign({ door: seat.cert, box: w.leadBox.pub }, kind === "move" ? { move } : {}) });
+      await cycleOf(c);
+      const k = knocks(c).map(l => l.split(" ")[2]);
+      const row = { knocks: k, doors: c.doors.length };
+      row.ok = kind === "move" ? k.join() === "200" && row.doors === 1 : k[0] === "403:not-enrolled" && row.doors === 0;
+      await c.ch.stop();
+      rows[kind] = row;
+    }
+    return { ok: Object.values(rows).every(r => r.ok), detail: brief(rows) };
+  }
+  /* A desk working on a team the service then ends (team-end) reads its next refused hello as the team ended, not as a lapse or this
+     key's removal; a desk whose own key the relay does not know, on a team that stands, never reads it so. */
+  async function teamEndedScene(mod) {
+    const w = await team({});
+    const c = deskChannel(w, "a", { cert: prove(w, "a", 7 * DAY) }, mod);
+    await cycleOf(c);
+    const before = c.ch.lapse(), online = c.ch.online();
+    const told = await postFreed(w, teamEndOf(w, w.R.clock.now));
+    w.R.clock.now += MIN;
+    await kickOf(c);
+    const after = c.ch.lapse();
+    await c.ch.stop();
+    const o = await team({});
+    const nc = deskChannel(o, "b", { cert: prove(o, "b", 7 * DAY) }, mod);
+    await cycleOf(nc);
+    const stranger = nc.ch.lapse();
+    await nc.ch.stop();
+    const ok = online && before === null && told.status === 200 && !!after && after.step === "ended" && !(stranger && stranger.step === "ended");
+    return { ok, detail: brief({ online, before, told: told.status, after: after && after.step, stranger: stranger && stranger.step }) };
+  }
   /* A waiting desk whose session the relay stops taking at the answer's fetch (401, or 403 seat-lapsed) lets the session go and is not said to
      wait; the next cycle says hello again and waits as before; an answer not yet written (404) is the wait, said. */
   async function answerGoneScene(mod) {
@@ -3607,6 +3822,8 @@ async function main() {
   await leg("d13a", () => reopenScene(), "finding 6: a session the relay stops taking for its seat is opened again in the same cycle: an ordinary team gated mid-session with the new certificate in hand reads on, with none new the desk is told refused at once, and an Entra desk's run-out session past the margin reads on with its renewed certificate");
   await leg("d14a", () => noneSeatScene(), "finding 5: a desk holding no certificate, refused for it, asks the renewal once and goes again on the same challenge and opens, on an ordinary team, at an invitation's hello and on an Entra team; where the renewal brings none it is told refused after one renewal");
   await leg("d15a", () => doorSeatScene(), "finding 4 and the door's refusal: a certificate ending while the session opens is renewed and the one knock carries the renewed one; a knock refused while its service key is revoked renews once and knocks again, and the request opens; a stranger to the door is turned away once a renewed certificate is refused too, and one whose renewal brings the same certificate is neither turned away nor knocks again with it the next cycle");
+  await leg("d15b", () => doorMoveScene(), "a move's join knocks with the move door its invitation carries and opens a request at a door that names no licence; with none it is a stranger there");
+  await leg("d15c", () => teamEndedScene(), "a desk working on a team the service ends reads its next refused hello as the team ended; a desk whose key a standing team does not know never does");
   await leg("d16a", () => answerGoneScene(), "a waiting desk whose session the relay stops taking at the answer's fetch (401, 403 seat-lapsed) lets it go and is not said to wait, and waits again the next cycle; an answer not yet written is the wait, said");
   await leg("d32a", () => withdrawLostTwiceScene(), "Argon 49 finding 4: a withdrawal the relay committed whose reply was lost settles at the desk's next try, on an expired certificate and on a renewed one, the join no longer withdrawing and nothing sent again");
   await leg("d33a", () => unsentWithdrawScene(), "Argon 50 finding 4: a withdrawal owed where no request went up (a token bound or a door knocked, no join.json uploaded) settles in the next cycle with the certificate run out, the join no longer withdrawing");
@@ -4197,6 +4414,8 @@ async function main() {
     ["door-second", "d20a", doorTransientScene, "a knock refused once turns the join away, the renewal slow, failed or its hello refused"],
     ["door-refused-kept", "d15a", doorSeatScene, "a certificate the door refused is knocked with again at every cycle"],
     ["door-turned", "d15a", doorSeatScene, "a stranger whose renewed certificate is refused too is never turned away"],
+    ["lapse-ended", "d15c", teamEndedScene, "a team the service ended reads as nothing at all, so the desk says nothing"],
+    ["door-move-sent", "d15b", doorMoveScene, "the knock leaves the move door behind, so a moved desk is a stranger at the new team's door"],
     ["door-seat-awaited", "d18a", doorGlueScene, "a door join with no certificate is never waited for, so it knocks a poll late or never"],
     ["invite-reread", "d21a", rereadScene, "a resumed door request is read from the invitation before the hello, so it is never kept or sent"],
     ["fresh-reread", "d21a", rereadScene, "an invitation arriving during the key hello is judged by the invitation before it, so a removed desk is told removed"],
