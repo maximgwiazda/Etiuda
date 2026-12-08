@@ -261,7 +261,7 @@ const LAPSE_LINE="The team is paused. The team leader has been notified.";
 /* The team's row in Settings says it, for as long as the lapse lasts. A team ended on its relay has no team leader to be notified,
    so it says the first sentence alone. */
 function lapseNote(lapse){
-  if(lapse && lapse.step==="ended") return t("The team is paused."); /* plant:lapse-ended-words */
+  if(lapse && lapse.step==="ended") return t("This team has ended. Its members were moved to another team leader."); /* plant:lapse-ended-words */
   return t(LAPSE_LINE);
 }
 /* Why a move of this team's members left this desk on it: machine policy holds it here, or the new team leader did not let it in. */
