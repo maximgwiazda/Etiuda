@@ -857,7 +857,7 @@ if (!PLANTS_OFF && !sliced) {
   await plantPage("djp53", ["offered:x.offered===true, fromSel:", "fromSel:"], "confirmOffered", "confirm-offered-pass cut: the confirm would name an invitation");
   {
     let red = false, why = "";
-    const swap = ["who:o.offered ? offeredWho(lead) : ", "who:"];
+    const swap = ["who:o.offered ? offeredWho(lead, team) : ", "who:"];
     try {
       if (TEAMJOIN.split(swap[0]).length !== 2) throw new Error("plant anchor not in team-join.js once");
       const tjUrl = "data:text/javascript;base64," + Buffer.from(TEAMJOIN.replace(swap[0], swap[1]).replace(/from "\.\//g, 'from "' + DIR)).toString("base64");
