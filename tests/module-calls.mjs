@@ -4182,6 +4182,62 @@ const CARD_B = {
   }
 }
 
+/* ------------------------------------------------------------------ gender-turn.js, the gender drum's keys
+   Up and Down on the focused drum turn it a notch each way, as the role drum's keys do; a modified press and any
+   other key leave it, and a turn is not passed on to the role drum's own keydown. The drum is a stand-in holding
+   its listeners; the tab save's timer is held so nothing fires after the check. */
+{
+  const GT = await import(MOD("gender-turn.js")), GD = await import(MOD("gender-drum.js")), GHK = await import(MOD("hooks.js"));
+  const GV = await import(MOD("variables.js")), GTabs = await import(MOD("tabs.js")), GDom = await import(MOD("dom.js"));
+  const drive = (wire) => {
+    const hadDoc = globalThis.document, hadTimer = globalThis.setTimeout, hadRender = GHK.hooks.render, hadHand = GD.getHandGender();
+    const drum = { listeners: {}, dataset: {}, attrs: {}, title: "", classList: { toggle() {}, add() {}, remove() {} },
+      addEventListener(k, f) { this.listeners[k] = f; }, querySelector() { return null; }, setAttribute(k, v) { this.attrs[k] = String(v); } };
+    let renders = 0;
+    try {
+      globalThis.document = { querySelector: s => (s === "#genderDrum" ? drum : null), querySelectorAll: () => [] };
+      globalThis.setTimeout = () => 0;
+      GHK.hooks.render = () => { renders++; };
+      wire();
+      GD.setHandGender("m");
+      const press = (key, mod) => {
+        const e = Object.assign({ key, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, held: 0, stopped: 0,
+          preventDefault() { this.held++; }, stopPropagation() { this.stopped++; } }, mod || {});
+        if (drum.listeners.keydown) drum.listeners.keydown(e);
+        return GD.custGender().v + (e.held ? "h" : "") + (e.stopped ? "s" : "");
+      };
+      return [press("ArrowDown"), press("ArrowUp"), press("ArrowUp"), press("ArrowDown", { shiftKey: true }), press("ArrowUp", { ctrlKey: true }),
+        press("Enter"), press(" ")].join(",") + " renders=" + renders;
+    } finally {
+      GD.putHandGender(hadHand);
+      GHK.hooks.render = hadRender;
+      globalThis.setTimeout = hadTimer;
+      if (hadDoc === undefined) delete globalThis.document; else globalThis.document = hadDoc;
+    }
+  };
+  const TURNS = "fhs,mhs,nhs,n,n,n,n renders=3";
+  check("gender-turn.js", "1208gk1 ArrowDown on the gender drum turns it male to female and ArrowUp back and on to nonbinary, each turn held from the page and from the role drum; a modified arrow, Enter and Space leave it",
+    () => eq(drive(GT.wireGenderDrum), TURNS));
+  if (process.env.ETIUDA_PLANTS === "off") {
+    skipped++;
+    console.log("  SKIP gender-turn.js: lifting plant:gender-keys turns 1208gk1 red (ETIUDA_PLANTS=off)");
+  } else {
+    check("gender-turn.js", "1208gk2 lifting plant:gender-keys in a scratch copy leaves the drum where it was under the arrows, so 1208gk1 would go red",
+      () => {
+        const lines = fs.readFileSync(join(MODDIR, "gender-turn.js"), "utf8").split("\n");
+        const at = lines.findIndex(l => l.indexOf("plant:gender-keys") >= 0);
+        if (at < 0) return "plant:gender-keys is absent from gender-turn.js";
+        lines.splice(at, 1);
+        const body = lines.filter(l => !/^import /.test(l)).join("\n").replace(/export\s*\{[^}]*\};?\s*$/, "");
+        const deps = { custGender: GD.custGender, setHandGender: GD.setHandGender, syncGenderGlyph: GD.syncGenderGlyph,
+          VAR_GENDERS: GV.VAR_GENDERS, scheduleTabSave: GTabs.scheduleTabSave, $: GDom.$, hooks: GHK.hooks };
+        const wire = new Function(...Object.keys(deps), body + "\nreturn wireGenderDrum;")(...Object.values(deps));
+        const got = drive(wire);
+        return (got !== TURNS && got.startsWith("m")) || "the lifted handler still turned the drum: " + got;
+      });
+  }
+}
+
 /* ------------------------------------------------------------------ deck.js, the Deck
    A card of two or more replies rests as its first with the rest tucked behind, and what an open deck reaches over
    fades back (decisions 2026-10-07 21:30 and 22:28: the fade must be consistent, the same card always faded or
