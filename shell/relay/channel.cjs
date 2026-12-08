@@ -654,7 +654,7 @@ function createProgram(opts) {
   const relistOn = o.relist === true;
   let st = stateOf(typeof o.load === "function" ? o.load() : null, clock());
   let pin = pinOf((st && st.pin) || o.pin);
-  if (st.stranded && (!pin || pin.lead.keyId !== st.stranded.lead)) { st.stranded = null; st.behind = {}; } /* plant:stranded-out-invite */
+  if (st.stranded && (!pin || pin.lead.keyId !== st.stranded.lead)) { st.stranded = null; st.behind = {}; }
   const rates = new Map();
   /* What waits on a refusal that lifts, by path or copy, with the reason last said for it, so a wait is said once. */
   const waiting = new Map();
@@ -1282,7 +1282,7 @@ function createProgram(opts) {
     if (!landed.ok || landed.stale) return landed;
     st.revs = lr.revs;
     keepTrust(t);
-    if (st.stranded && t.epoch >= st.stranded.above) { st.stranded = null; st.behind = {}; } /* plant:stranded-out-invite */ /* plant:stranded-out-recopy */
+    if (st.stranded && t.epoch >= st.stranded.above) { st.stranded = null; st.behind = {}; } /* plant:stranded-out-recopy */
     persist();
     headAgain(); /* plant:head-again-team */
     if (ctx && typeof ctx.onTeam === "function") {
