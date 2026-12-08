@@ -937,9 +937,14 @@ check(un.ok, "im13b the uninstaller's temporary copy is found by one pattern, Un
 /* im13e: a process of the uninstaller's name counts only within the tree of the stub this phase started, so an unrelated Un.exe is
    neither waited for nor stopped. Update-Family keeps the pids it admitted with their creation times across snapshots; it is run here,
    tick by tick, over the cases a reused pid makes: the stub ending and a stranger taking its pid with a child that outlives it, a dead parent
-   whose child lives on, a stub never seen alive, a pid held from before the spawn, and the helper's single snapshot with no spawn time;
+   whose child lives on, a stub never seen alive, a pid held from before the spawn, a copy run from the temp folder whose parent ended
+   unseen, and the helper's single snapshot with no spawn time;
    once with creation times as numbers and once as the DateTime values CIM gives. The watcher and the helper both read it beside UN_COPY. */
-const familyText = src => (/\nconst UN_FAMILY_PS = String\.raw`([\s\S]*?)`;\n/.exec(src) || [])[1] || "";
+/* Built as the runner builds it, UN_COPY's pattern written in. */
+const familyText = src => {
+  const raw = (/\nconst UN_FAMILY_PS = String\.raw`([\s\S]*?)`;\n/.exec(src) || [])[1] || "";
+  return raw ? tryOr(() => new Function(constLine(src, "UN_COPY") + "\nreturn String.raw`" + raw + "`;")(), "") : "";
+};
 const FAMILY_TICKS = {
   /* stub 100 spawned at 1000000: its copy 101, an older 102 naming it, an unrelated 200; then 100 ends and 101 has a child; then a stranger
      takes pid 100 and has a child, 101 ends and its child has one; then a stranger takes pid 101 and has a child, while a child 101 made
@@ -967,16 +972,26 @@ const FAMILY_TICKS = {
     [[700, 1, 1000500], [701, 700, 1000800]],
     [[700, 1, 1005000], [701, 700, 1000800], [702, 700, 1005500]],
     [[701, 700, 1000800], [702, 700, 1005500]]] },
+  /* stub 800 and its copy Au_.exe both ended before the first sample: the copy's copy under the temp folder, made after the spawn, counts
+     with its child, whatever the case of its path; one elsewhere, one made 3 s before the spawn, and one in a folder that only begins with
+     the temp folder's name do not */
+  G: { root: 800, since: 1000000, temp: "C:\\T\\", want: "802,803", ticks: [
+    [[802, 801, 1000900, "Un_A.exe", "c:\\t\\~nsuA.tmp\\Un_A.exe"], [803, 802, 1001000, "helper.exe", "C:\\T\\x\\helper.exe"],
+      [804, 1, 1000950, "Un_A.exe", "C:\\Other\\Un_A.exe"], [805, 1, 997000, "Au_.exe", "C:\\T\\~nsuB.tmp\\Au_.exe"],
+      [806, 1, 1000500, "Un_A.exe", "C:\\Temp2\\Un_A.exe"]]] },
+  /* the same copy with no spawn time to measure it from does not count */
+  H: { root: 900, since: 0, temp: "C:\\T\\", want: "", ticks: [[[902, 901, 1000900, "Un_A.exe", "C:\\T\\~nsuA.tmp\\Un_A.exe"]]] },
 };
 const familyRun = fam => {
   if (process.platform !== "win32") return "not run";
   const data = JSON.stringify(Object.fromEntries(Object.entries(FAMILY_TICKS).map(([k, v]) => [k, { root: v.root, since: v.since,
-    ticks: v.ticks.map(t => t.map(([id, parent, born]) => ({ ProcessId: id, ParentProcessId: parent, CreationDate: born }))) }])));
+    temp: v.temp || "", ticks: v.ticks.map(t => t.map(([id, parent, born, name, exe]) => ({ ProcessId: id, ParentProcessId: parent, CreationDate: born,
+      Name: name || "", ExecutablePath: exe || "" }))) }])));
   const script = fam + "\n$d = '" + data + "' | ConvertFrom-Json\n"
     + "function Run-Case($c, [bool]$AsDate) { $st = @{ known = @{}; taken = @{}; rootSet = $false; virtual = $false; rootConfirmed = $false }; $out = @()\n"
     + "  foreach ($t in $c.ticks) { $procs = @($t | ForEach-Object { $b = $_.CreationDate; if ($AsDate) { $b = [DateTimeOffset]::FromUnixTimeMilliseconds([long]$b).LocalDateTime }\n"
-    + "    [pscustomobject]@{ ProcessId = $_.ProcessId; ParentProcessId = $_.ParentProcessId; CreationDate = $b } })\n"
-    + "    $m = Update-Family $procs ([int]$c.root) ([long]$c.since) $st; $out += (@($m.Keys | Sort-Object) -join ',') }\n"
+    + "    [pscustomobject]@{ ProcessId = $_.ProcessId; ParentProcessId = $_.ParentProcessId; CreationDate = $b; Name = $_.Name; ExecutablePath = $_.ExecutablePath } })\n"
+    + "    $m = Update-Family $procs ([int]$c.root) ([long]$c.since) $st ([string]$c.temp); $out += (@($m.Keys | Sort-Object) -join ',') }\n"
     + "  $out -join '|' }\n"
     + "$r = @(); foreach ($asDate in @($false, $true)) { foreach ($k in @(" + Object.keys(FAMILY_TICKS).map(k => "'" + k + "'").join(", ") + ")) { $r += ($k + '=' + (Run-Case $d.$k $asDate)) } }; $r -join ';'";
   const r = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(script, "utf16le").toString("base64")], { encoding: "utf8", windowsHide: true, timeout: 60000 });
@@ -988,9 +1003,10 @@ const famRule = src => {
   if (!fam) return { ok: false, why: "no UN_FAMILY_PS" };
   const wired = {
     watcher: src.indexOf("${UN_FAMILY_PS}") > 0 && src.indexOf("($_.Name -match '${UN_COPY}' -and $fam.ContainsKey([int]$_.ProcessId))") > 0
-      && /\$fstate = @\{ known = @\{\}; taken = @\{\}; rootSet = \$false; virtual = \$false; rootConfirmed = \$false \}/.test(src) && /\$fam = Update-Family \$all \$stub \$since \$fstate/.test(src),
+      && /\$fstate = @\{ known = @\{\}; taken = @\{\}; rootSet = \$false; virtual = \$false; rootConfirmed = \$false \}/.test(src)
+      && /\$fam = Update-Family \$all \$stub \$since \$fstate \(\[IO\.Path\]::GetTempPath\(\)\)/.test(src),
     helper: /tempun: \["param\(\[int\]\$Parent, \[int\]\$Win, \[long\]\$Since\)", UN_FAMILY_PS,/.test(src)
-      && /\$fam = Update-Family \$all \$Parent \$Since @\{ known = @\{\}; taken = @\{\}; rootSet = \$false; virtual = \$false; rootConfirmed = \$false \}/.test(src)
+      && /\$fam = Update-Family \$all \$Parent \$Since @\{ known = @\{\}; taken = @\{\}; rootSet = \$false; virtual = \$false; rootConfirmed = \$false \} \(\[IO\.Path\]::GetTempPath\(\)\)/.test(src)
       && src.indexOf("$_.Name -match '\" + UN_COPY + \"' -and ($fam.ContainsKey([int]$_.ProcessId) -or") > 0
       && /"-Since", String\(since \|\| 0\)/.test(src) && /stopTempUninstaller\(child\.pid, d && d\.pid, spawnedAt\)/.test(src),
     pidFile: /const child = spawn\(exe, args[^\n]*\n(\s*\/\*[^\n]*\*\/\n)?\s*fs\.writeFileSync\(pidFile, child\.pid \+ " " \+ t0 \+ "\\n"\)/.test(src) && /"-PidFile", pidFile/.test(src),
@@ -1006,7 +1022,7 @@ check(famWired.ok, "im13e the uninstaller's processes are UN_COPY's names within
   + " the stub's pid and spawn time from the file rnrRun writes at the spawn; the helper from its caller): admitted pids are kept with their"
   + " creation times, so a stranger on a reused pid and its children stay out, a child outlives its dead parent, a stub never seen alive"
   + " keeps only the copy it made at once, a stranger once seen on a pid admits no later child of that pid even after it ends, and a pid"
-  + " held from before the spawn is no stub: " + famWired.ran, famWired.why);
+  + " held from before the spawn is no stub; a copy run from under the temp folder after the spawn counts though its parent ended unseen: " + famWired.ran, famWired.why);
 {
   const loose = LEGS.replace("($_.Name -match '${UN_COPY}' -and $fam.ContainsKey([int]$_.ProcessId))", "($_.Name -match '${UN_COPY}')");
   check(loose !== LEGS && !famRule(loose).ok, "im13e control: the watcher taking any process of the name reads red");
@@ -1019,7 +1035,11 @@ check(famWired.ok, "im13e the uninstaller's processes are UN_COPY's names within
     check(!!window && !famRule(window).ok, "im13e control: a stub's pid taken whenever its holder was made reads red");
     const late = liftLine(LEGS, "family-root-late", "      if ($q -eq $Root -and $State.virtual -and $Since -gt 0 -and $b -gt $Since + 15000) { continue }");
     check(!!late && !famRule(late).ok, "im13e control: the window on the stub's children dropped once its pid is seen held by a stranger reads red");
-  } else { notRun += 4; console.log("  --   im13e's controls not run: PowerShell is Windows's"); }
+    const orphan = liftLine(LEGS, "family-temp-copy", "");
+    check(!!orphan && !famRule(orphan).ok, "im13e control: a copy under the temp folder whose parent ended unseen left out reads red");
+    const prefix = LEGS.replace("(Get-FullPath $Temp).TrimEnd('\\') + '\\'", "(Get-FullPath $Temp).TrimEnd('\\')");
+    check(prefix !== LEGS && !famRule(prefix).ok, "im13e control: a folder that only begins with the temp folder's name taken for it reads red");
+  } else { notRun += 6; console.log("  --   im13e's controls not run: PowerShell is Windows's"); }
 }
 
 /* im13f: in the uninstall phase a window titled Uninstall counts, and is pressed, only where its process is the stub or a descendant of

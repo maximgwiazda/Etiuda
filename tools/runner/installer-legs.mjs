@@ -80,15 +80,27 @@ const UN_COPY = "^(old-uninstaller|Au_|Un_[A-Z]|Un\\.exe$)"; /* plant:un-copy-na
    shared by the watcher and the helper). $State keeps each admitted pid with its creation time across snapshots: a pid is a member only
    while its holder has that time, a child outlives its parent, and a child made before its parent, or at or after the birth of a stranger
    once seen on the parent's pid, stays out, even after that stranger ends. The stub counts only where made within 15 s of $Since, the
-   spawn, and until it is seen so, only children made within that window count; $Since 0 takes it as it stands. */
+   spawn, and until it is seen so, only children made within that window count; $Since 0 takes it as it stands. A copy of UN_COPY's name
+   run from under $Temp, the account's temp folder, and made at or after the spawn counts with its tree though its parent ended unseen. */
 const UN_FAMILY_PS = String.raw`function Get-BornMs($p) { $c = $p.CreationDate; if ($c -is [datetime]) { return ([DateTimeOffset]$c).ToUnixTimeMilliseconds() }; if ($c) { return [long]$c }; return [long]0 }
-function Update-Family($Procs, [int]$Root, [long]$Since, $State) {
+function Get-FullPath($x) { try { return (Get-Item -LiteralPath $x -ErrorAction Stop).FullName } catch { return [string]$x } }
+function Update-Family($Procs, [int]$Root, [long]$Since, $State, [string]$Temp = "") {
   $known = $State.known; $taken = $State.taken; $by = @{}
   foreach ($p in $Procs) { $by[[int]$p.ProcessId] = $p }
   if ($Root -gt 0 -and -not $State.rootSet) { $State.rootSet = $true; $State.virtual = $true; $known[$Root] = [long][Math]::Max(0, $Since - 2000) }
   if ($State.virtual -and $by.ContainsKey($Root)) {
     $b = Get-BornMs $by[$Root]; $State.virtual = $false
     if ($Since -le 0 -or ($b -ge $Since - 2000 -and $b -le $Since + 15000)) { $known[$Root] = $b; $State.rootConfirmed = $true } # plant:family-root-window
+  }
+  if ($Temp -and $Since -gt 0) {
+    $under = $null
+    foreach ($p in $Procs) {
+      $id = [int]$p.ProcessId
+      if ($known.ContainsKey($id) -or [string]$p.Name -notmatch '${UN_COPY}' -or -not $p.ExecutablePath) { continue }
+      $b = Get-BornMs $p; if ($b -lt $Since - 2000) { continue }
+      if ($null -eq $under) { $under = (Get-FullPath $Temp).TrimEnd('\') + '\' }
+      if ((Get-FullPath $p.ExecutablePath).StartsWith($under, [StringComparison]::OrdinalIgnoreCase)) { $known[$id] = $b } # plant:family-temp-copy
+    }
   }
   do {
     $grew = $false
@@ -170,10 +182,10 @@ const PS = {
     "  $rows += [pscustomobject]@{ pid = [int]$_.ProcessId; parent = [int]$_.ParentProcessId; user = [string]$o.User } }",
     "ConvertTo-Json -InputObject @($rows) -Compress"],
   /* The uninstaller's temporary copy (NSIS copies the uninstaller into the temp folder and runs it from there, so the stub the leg
-     started has ended and taskkill /T no longer reaches it): only a copy by that name descended from the stub, or whose pid owns
-     the window the driver drove, never every process of that name. */
+     started has ended and taskkill /T no longer reaches it): only a copy by that name in the stub's family (Update-Family), or whose
+     pid owns the window the driver drove, never every process of that name. */
   tempun: ["param([int]$Parent, [int]$Win, [long]$Since)", UN_FAMILY_PS, "$rows = @()", "$all = @(Get-CimInstance Win32_Process)",
-    "$fam = Update-Family $all $Parent $Since @{ known = @{}; taken = @{}; rootSet = $false; virtual = $false; rootConfirmed = $false }",
+    "$fam = Update-Family $all $Parent $Since @{ known = @{}; taken = @{}; rootSet = $false; virtual = $false; rootConfirmed = $false } ([IO.Path]::GetTempPath())",
     "$all | Where-Object { $_.Name -match '" + UN_COPY + "' -and ($fam.ContainsKey([int]$_.ProcessId) -or ($Win -gt 0 -and $_.ProcessId -eq $Win)) } | ForEach-Object {",
     "  $rows += [pscustomobject]@{ pid = [int]$_.ProcessId; parent = [int]$_.ParentProcessId; path = [string]$_.ExecutablePath } }",
     "ConvertTo-Json -InputObject @($rows) -Compress"],
@@ -1967,7 +1979,7 @@ while (-not (Test-Path -LiteralPath $Stop) -and ((Get-Date) - $t0).TotalSeconds 
     try { $raw = [string](Get-Content -LiteralPath $PidFile -Raw) } catch { $raw = "" }; $pf = @($raw.Trim() -split '\s+'); $pfPid = 0; $pfT0 = [long]0
     if ($raw.EndsWith([string][char]10) -and $pf.Count -eq 2 -and [int]::TryParse($pf[0], [ref]$pfPid) -and [long]::TryParse($pf[1], [ref]$pfT0) -and $pfPid -gt 0 -and $pfT0 -gt 0) { $stub = $pfPid; $since = $pfT0 } } # plant:pid-file-whole
   $all = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue)
-  $fam = Update-Family $all $stub $since $fstate
+  $fam = Update-Family $all $stub $since $fstate ([IO.Path]::GetTempPath())
   $rows = @($all | Where-Object {
     ($_.ExecutablePath -and $Exe -and $_.ExecutablePath -ieq $Exe) -or ($leaf -and $_.Name -ieq $leaf) -or ($_.Name -match '${UN_COPY}' -and $fam.ContainsKey([int]$_.ProcessId)) })
   $setup = @($rows | Where-Object { ($_.ExecutablePath -and $Exe -and $_.ExecutablePath -ieq $Exe) -or ($leaf -and $_.Name -ieq $leaf) })
