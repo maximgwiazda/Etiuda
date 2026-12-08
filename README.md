@@ -71,7 +71,14 @@ written out in full for a tool that does not expand variables. The exit code say
 | 0 | Installed, or uninstalled. A Windows older than 7, or a 32-bit Windows, is refused and can also end with 0 | Nothing, on a supported machine |
 | 1618 | Etiuda was still open after being asked to close for about 20 seconds, or open in another person's session, or its folder or one of its files stayed locked, or a folder left beside it could not be removed or moved back, or another Etiuda installer was running | Retry later |
 | 740 | An all-users run could not get administrator rights | Run it elevated, or install per account with `/currentuser` |
-| 2 | The new files could not all be written beside the install, the folder is a drive root or already holds other files and no earlier Etiuda, the old version could not be moved back after a failed swap, or another failure the installer caught | Look at that machine |
+| 2 | The folder already holds other files and no earlier Etiuda, an uninstall could not remove its folder, or another failure the installer caught | Look at that machine |
+| 20 | The install folder is a drive root | Name a folder inside it |
+| 21 | The folder beside the install for the new files could not be made in about a minute | Look at that machine |
+| 22 | The program or its uninstaller was not among the files written beside the install | Look at that machine |
+| 23 | A file the package lists was not there, or the list itself could not be read | Look at that machine |
+| 24 | A file the package lists stayed open in another program for about a minute | Look at that machine |
+| 25 | A file the package lists was written at another size than the list gives | Look at that machine |
+| 26 | The old version could not be moved back after a failed swap | Look at that machine |
 
 An upgrade writes the new version into a folder beside the installed one, `<folder>.setup-staging`, while the old
 version stays installed, registered and startable. Only once every file the package lists is there, at its size, does it
@@ -93,7 +100,7 @@ An all-users install started already elevated, with no person's own instance to 
 per-user copy to its own uninstaller, run silently as that account the next time it signs in, keeping its data.
 
 1618 and 740 are the codes Windows itself uses for these cases; the deployment tool still needs them mapped, 1618 to a
-retry and 740 and 2 to a failure.
+retry and 740, 2 and 20 to 26 to a failure. A run that ends on one of these codes also appends a few lines to `etiuda-setup-failure.log` in the temp folder of the account that ran it (the code, the file or folder it could not open or make, Windows' own code where the step has one, and the time); a run that finishes writes nothing.
 
 ### Detecting it, and packaging it
 
