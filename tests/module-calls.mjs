@@ -4124,6 +4124,59 @@ const CARD_B = {
   check("card-margin.js", "1007mg9 the card editor's Macro box carries the mirror, hidden from the ear and the translation sweep, and wires the margin",
     () => eq([/<div class="me-macro"><textarea id="'\+id\("body"\)\+'"[^\n]*\n[^\n]*<\/textarea><div class="me-mirror" aria-hidden="true" data-i18n-skip><\/div><\/div>/.test(ed),
       /^[ \t]*wireCardMargin\(base\);[ \t]*$/m.test(ed)].join(","), "true,true"));
+
+  /* A pair of braces round a name is another platform's placeholder to the import's field hints (they read a single-brace
+     token only), so the margin says nothing of it: it is no chip, no finding and no bubble. A name with one stray brace
+     beside it is still a token. The reference below is that rule written here, apart from the module. */
+  const refDouble = (text, kn) => [...text.matchAll(/\{([^{}\r\n]{1,40})\}/g)]
+    .filter(m => !(text.charAt(m.index - 1) === "{" && text.charAt(m.index + m[0].length) === "}"))
+    .map(m => m[0]);
+  const rawsOf = text => MG.marginTokens(text, known).map(x => x.raw);
+  check("card-margin.js", "1007mg13a a double-braced known name is not read as known, and not read as a token at all",
+    () => eq(JSON.stringify([
+      MG.marginTokens("{{PAX}} {{CITY}} {{GREET:x}} {{customer.name}}", known).map(x => x.raw + ":" + x.known),
+      [...MG.marginHtml("{{PAX}} {{CITY}}", known).matchAll(/class="me-chip"/g)].length,
+      fieldsOf(one("{{PXA}} {{customer.name}} {{PAX}}", "")),
+    ]), JSON.stringify([[], 0, ""])));
+  check("card-margin.js", "1007mg13b a single-braced name is read exactly as before: known where filled, found where not, a stray brace beside it is no cover",
+    () => eq([
+      MG.marginTokens("{PAX} {CITY} {GREET:x} {PXA}", known).map(x => x.raw + ":" + x.known).join(" "),
+      [...MG.marginHtml("{PAX} {CITY} {PXA}", known).matchAll(/class="me-chip"/g)].length,
+      fieldsOf(one("{PXA} {PAX}} {{PXB} {PXC}", "")),
+    ].join(" / "), "{PAX}:true {CITY}:true {GREET:x}:true {PXA}:false / 2 / {PXA}>{PAX} {PXB}>- {PXC}>-"));
+  check("card-margin.js", "1007mg13c the margin and the import's field hints read one token list from any text, a double-braced one never told as a field",
+    () => {
+      const texts = ["{{PAX}} {{PXA}} {PXA} {PAX} {PAX}} {{PXB}", "{{{PAX}}} {{ PAX }} {{customer.name}} {{ticket.id}}", "{PAX}{PAX}", "{{PAX}}{PXA}", "{{PAX} {PAX}}",
+        "a {{GREET}}, {GREET}\n{{NAME_VOCATIVE}}", "{{", "}}{{}}", ""];
+      const bad = texts.filter(t => JSON.stringify(rawsOf(t)) !== JSON.stringify(refDouble(t)));
+      const said = texts.filter(t => /\{\{[^{}\r\n]*\}\}/.test(t) && !/\{[^{}\r\n]*\}/.test(t.replace(/\{\{[^{}\r\n]*\}\}/g, "")))
+        .map(t => MG.marginFindings({ text: t, base: "", others: [], known }).length);
+      return (!bad.length && said.every(n => n === 0)) || JSON.stringify({ bad, said });
+    });
+  check("card-margin.js", "1007mg13d a text with a double-braced name draws as typed, braces and all, with no chip for it",
+    () => {
+      const t = "{{PAX}} and {{PXA}} but {PAX}";
+      const html = MG.marginHtml(t, known, new Set());
+      return eq([plain(html) === t, [...html.matchAll(/class="me-chip"/g)].length, html.indexOf("me-bad")].join(","), "true,1,-1");
+    });
+  if (process.env.ETIUDA_PLANTS === "off") {
+    skipped++;
+    console.log("  SKIP card-margin.js: lifting plant:margin-double turns 1007mg13a red (ETIUDA_PLANTS=off)");
+  } else {
+    check("card-margin.js", "1007mg13e lifting plant:margin-double in a scratch copy reads {{PAX}} as a known name again, so 1007mg13a would go red",
+      () => {
+        const src = fs.readFileSync(join(MODDIR, "card-margin.js"), "utf8");
+        const lines = src.split("\n");
+        const at = lines.findIndex(l => l.indexOf("plant:margin-double") >= 0);
+        if (at < 0) return "plant:margin-double is absent from card-margin.js";
+        lines.splice(at, 1);
+        const lifted = lines.join("\n");
+        const from = lifted.indexOf("function marginTokens("), to = lifted.indexOf("// Optimal string alignment");
+        const cut = k => (lifted.match(new RegExp("^const " + k + "=.*$", "m")) || [""])[0];
+        const f = new Function(["MARGIN_TOKEN", "MARGIN_NAME"].map(cut).join("\n") + "\n" + lifted.slice(from, to) + "\nreturn marginTokens;")();
+        return eq(f("{{PAX}}", MG.marginKnown(null)).map(x => x.raw + ":" + x.known).join(" "), "{PAX}:true");
+      });
+  }
 }
 
 /* ------------------------------------------------------------------ deck.js, the Deck

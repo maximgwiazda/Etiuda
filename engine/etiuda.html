@@ -37291,6 +37291,7 @@ What is typed here stays in this browser.`;
   function marginTokens(text, known) {
     const out = [], s = String(text == null ? "" : text);
     s.replace(MARGIN_TOKEN, (raw, inner, at) => {
+      if (s.charAt(at - 1) === "{" && s.charAt(at + raw.length) === "}") return raw;
       const m = MARGIN_NAME.exec(inner);
       const ok = !!m && (m[2] == null ? known.bare.has(m[1]) : known.args.has(m[1]));
       out.push({ at, end: at + raw.length, raw, inner, known: ok });
