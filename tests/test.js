@@ -1122,10 +1122,10 @@ function emptyDeskTests() {
    The block is drawn over a model of each host, in both languages, and its text read in order. */
 const EMPTY_DESK_WORDS = {
   en: { head: "Etiuda is ready for its first replies.", lede: "Most people answer from their team's catalog. Joining the team brings it to this desk, with every update after.",
-    panel: "Join your team", line: "The team leader invites this account by its email address, or with a link opened on this computer. The invitation appears here.",
+    panel: "Join your team", line: "The team leader invites this account by its email address. The invitation appears here.",
     hint: "No invitation yet? The team leader sends one.", quiet: "Working on your own?", load: "Load catalog file" },
   pl: { head: "Etiuda czeka na pierwsze odpowiedzi.", lede: "Większość osób odpowiada z katalogu swojego zespołu. Po dołączeniu do zespołu katalog trafia na to stanowisko, a z nim każda kolejna aktualizacja.",
-    panel: "Dołącz do zespołu", line: "Lider zespołu zaprasza to konto na jego adres e-mail albo linkiem otwartym na tym komputerze. Zaproszenie pojawi się tutaj.",
+    panel: "Dołącz do zespołu", line: "Lider zespołu zaprasza to konto na jego adres e-mail. Zaproszenie pojawi się tutaj.",
     hint: "Nie ma jeszcze zaproszenia? Wysyła je lider zespołu.", quiet: "Praca bez zespołu?", load: "Wczytaj plik katalogu" }
 };
 function emptyDeskWordsTests() {
@@ -4764,15 +4764,18 @@ function ecTypeNameTests() {
      Polish, and a build that declares no type, which is how Studio includes this file, writes
      nothing under Classes in any language while customInstall's other work still runs. */
   const cfgNow = require(path.join(root, "electron-builder.js"));
-  const own = new Set([].concat(...(cfgNow.fileAssociations || []).map(a => [].concat(a.ext).map(x => "." + x).concat([a.name])),
-    ...(cfgNow.protocols || []).map(p => [].concat(p.schemes))));
+  const own = new Set([].concat(...(cfgNow.fileAssociations || []).map(a => [].concat(a.ext).map(x => "." + x).concat([a.name]))));
   const classes = r => r.writes.filter(w => /^Software\\Classes(\\|$)/i.test(w.key) || /^(HKCR|HKEY_CLASSES_ROOT)(32|64)?$/i.test(w.root));
+  const written = r => classes(r).filter(w => /^Write/.test(w.op));
+  /* The one key it takes away under Classes is an earlier build's etiuda: link, and only where that link still opens this desk. */
+  const OPENS_DESK = "$0==\"$INSTDIR\\${APP_EXECUTABLE_FILENAME}\" \"%1\"";
   const desk = nsisInstallWrites(root, cfgNow);
-  got = typeof desk === "string" ? desk : [classes(desk).filter(w => w.when).map(w => [w.key, w.value, w.when]),
-    classes(desk).every(w => own.has(w.key.split("\\")[2]))];
-  eq("makensis reads the desk's installer writing only its own type's and its own link's keys, and in Polish the name and the open verb",
+  got = typeof desk === "string" ? desk : [written(desk).filter(w => w.when).map(w => [w.key, w.value, w.when]),
+    written(desk).every(w => own.has(w.key.split("\\")[2])), classes(desk).filter(w => /^Delete/.test(w.op)).map(w => [w.op, w.root, w.key, w.when])];
+  eq("makensis reads the desk's installer writing only its own type's keys, and in Polish the name and the open verb; under Classes it takes away only an earlier build's etiuda: link, and only where it opens this desk",
     got, [[["Software\\Classes\\Etiuda catalog", "Plik katalogu Etiudy", "$LANGUAGE==1045"],
-      ["Software\\Classes\\Etiuda catalog\\shell\\open", "Otwórz w Etiudzie", "$LANGUAGE==1045"]], true]);
+      ["Software\\Classes\\Etiuda catalog\\shell\\open", "Otwórz w Etiudzie", "$LANGUAGE==1045"]], true,
+      [["DeleteRegKey", "SHELL_CONTEXT", "Software\\Classes\\etiuda", OPENS_DESK], ["DeleteRegKey", "HKCU", "Software\\Classes\\etiuda", OPENS_DESK]]]);
   const bare = nsisInstallWrites(root, Object.assign({}, cfgNow, { fileAssociations: [] }));
   got = typeof bare === "string" ? bare : [bare.assoc, classes(bare).map(w => [w.key, w.value, w.when]),
     bare.writes.some(w => w.name === "InstallLocation" && w.value === "$INSTDIR")];
