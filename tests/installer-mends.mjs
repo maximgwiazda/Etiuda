@@ -38,6 +38,7 @@
  *   im13 THE HOSTED RUNNER'S OWN RULES, sliced out of tools/runner/installer-legs.mjs
  *       a  the uninstall's end counts only samples after the spawn and wants a window of the uninstaller first
  *       b  one pattern names the uninstaller's processes, its temporary copy Un.exe among them
+ *       c  a leg named on the command line that gives no verdict turns the run red
  * Each check is followed by its controls: one deciding line changed in memory, which must read red alone.
  */
 import { spawnSync } from "node:child_process";
@@ -885,6 +886,24 @@ check(un.ok, "im13b the uninstaller's temporary copy is found by one pattern, Un
 {
   const old = liftLine(LEGS, "un-copy-names", "const UN_COPY = \"^(old-uninstaller|Au_|Un_[A-Z])\";");
   check(!!old && !unNames(old).ok, "im13b control: the pattern without Un.exe reads red");
+}
+
+/* im13c: the exit code. A leg named on the command line that gives no verdict makes the run red; 78 only where no leg gave one. */
+const exitRule = src => {
+  let fn = null;
+  try { fn = new Function("NO_VERDICT", fnText(src, "legsExit") + "\nreturn legsExit;")(78); } catch (e) { return { ok: false, why: "unread: " + e.message }; }
+  const exitOf = n => (n > 0 ? Math.min(n, 63) : 0);
+  const cases = [[["ok", "no-verdict"], true, 1], [["no-verdict", "no-verdict"], true, 78], [["fail", "no-verdict"], true, 2], [["ok"], true, 0],
+    [["ok", "no-verdict"], false, 0], [["fail", "no-verdict"], false, 1], [["no-verdict"], false, 78], [[], false, 78]];
+  const off = cases.filter(([v, byName, want]) => fn(v, byName, exitOf) !== want).map(([v, byName, want]) => v.join("+") + (byName ? " named" : "") + " gave " + fn(v, byName, exitOf) + ", " + want + " wanted");
+  return { ok: !off.length, why: off.join("; ") };
+};
+const ex = exitRule(LEGS);
+check(ex.ok, "im13c the legs' exit: a leg named on the command line that ends with no verdict counts as failed, a run that names none passes"
+  + " over a no-verdict leg, and 78 is kept for a run where no leg gave a verdict", ex.why);
+{
+  const lifted = liftLine(LEGS, "named-no-verdict", "  const unheld = 0;");
+  check(!!lifted && !exitRule(lifted).ok, "im13c control: a named leg with no verdict passing over reads red");
 }
 
 console.log("\n#counts checks=" + asserted + " failed=" + failed + " notRun=" + notRun);

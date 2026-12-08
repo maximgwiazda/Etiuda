@@ -47,7 +47,8 @@
  * WHAT EACH LEG PRINTS: "  ok   <leg> ...", "  FAIL <leg> ..." or "  --   <leg> no verdict: ...", then one line
  * "#leg <name> <ok|fail|no-verdict> <facts>", and the same lines go to <dir>/legs.txt. Every leg cleans up in finally:
  * it uninstalls what it installed, deletes the keys, tasks and accounts it made, and stops by pid what it started.
- * Exit: the number of failed legs; 78 where nothing ran or no leg reached a verdict.
+ * Exit: the number of failed legs; where legs are named on the command line, each named leg that ends with no verdict counts as a
+ * failed one, so a leg asked for by name cannot pass by not reaching its verdict; 78 only where nothing ran or no leg reached a verdict.
  *
  * THE WALL. It refuses (exit 78, nothing written) where the file .etiuda-no-installers stands in the home folder, which a desk
  * that must never run an installer creates once for itself; and unless GITHUB_ACTIONS is "true", RUNNER_ENVIRONMENT is
@@ -2214,6 +2215,16 @@ async function reinstallNoReboot(rec, ask, other) {
 
 /* ---- the run ------------------------------------------------------------------------------------------------------- */
 
+/* The exit code (the header's Exit): NO_VERDICT where no leg reached a verdict; else the failed legs, with each no-verdict leg counted as
+   failed where the legs were named on the command line. */
+function legsExit(verdicts, byName, exitOf) {
+  const given = verdicts.filter((v) => v !== "no-verdict").length;
+  if (!given) return NO_VERDICT;
+  const failed = verdicts.filter((v) => v === "fail").length;
+  const unheld = byName ? verdicts.length - given : 0; /* plant:named-no-verdict */
+  return exitOf(failed + unheld);
+}
+
 function record(name) {
   const rec = { name, facts: [], cleanups: [], verdict: "", why: "" };
   rec.f = (k, v) => { rec.facts.push(fmt(k, v)); return v; };
@@ -2247,7 +2258,7 @@ const notTest = G.setupRefusal(G.setupIdentity(NEWER), "desk");
 if (notTest) refuse("the built setup is not the test build: " + notTest);
 say("#legs newer " + setups[0] + " sha256 " + E.sha256(NEWER).slice(0, 16) + ", legs " + CHOSEN.join(" "));
 
-let failed = 0, verdicts = 0;
+const verdicts = [];
 for (const name of CHOSEN) {
   const rec = record(name);
   try {
@@ -2266,9 +2277,10 @@ for (const name of CHOSEN) {
   const head = rec.verdict === "ok" ? "  ok   " : rec.verdict === "fail" ? "  FAIL " : "  --   ";
   say(head + name + " " + (rec.verdict === "no-verdict" ? "no verdict: " : "") + oneLine(rec.why));
   say("#leg " + name + " " + rec.verdict + " " + rec.facts.join(" "));
-  if (rec.verdict === "fail") failed++;
-  if (rec.verdict !== "no-verdict") verdicts++;
+  verdicts.push(rec.verdict);
 }
 const diffs = G.guardEnd(GUARD).diffs;
 say("#guard " + (diffs.length ? "changed " + diffs.map(G.diffLine).join("; ") : "unchanged: what the shipped apps own reads as before"));
-process.exit(failed ? E.exitOf(failed) : verdicts ? 0 : NO_VERDICT);
+const unheld = named.length ? CHOSEN.filter((n, i) => verdicts[i] === "no-verdict") : [];
+if (unheld.length && verdicts.some((v) => v !== "no-verdict")) say("#legs named and given no verdict, counted as failed: " + unheld.join(" "));
+process.exit(legsExit(verdicts, named.length > 0, E.exitOf));
