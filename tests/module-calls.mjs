@@ -310,15 +310,15 @@ const eq = (got, want) => got === want ? true
     () => eq(F.paxVocOn({ firstOnly: 1 }), true));
   check("card-fields.js", "paxVoc set to 0 overrides firstOnly, the case with no other spelling",
     () => eq(F.paxVocOn({ firstOnly: 1, paxVoc: 0 }), false));
-  check("card-fields.js", "cardUsesPax recognises {NAME_VOCATIVE} beside {PAX} and leaves {NAME_GENITIVE} alone",
-    () => eq([F.cardUsesPax({ en: "Hi {PAX}" }), F.cardUsesPax({ pl: "Cześć {NAME_VOCATIVE}" }), F.cardUsesPax({ pl: "Od {NAME_GENITIVE}" })].join(","),
-      "true,true,false"));
-  check("card-fields.js", "the boolean flag list excludes paxVoc, keeps the rest of the boxed flags and adds the unboxed ones",
+  check("card-fields.js", "the boolean flag list is the boxed flags and the unboxed ones, and holds no paxVoc",
     () => eq(F.CARD_BOOL_FLAGS.indexOf("paxVoc") === -1
-      && F.CARD_BOOL_FLAGS.length === F.CARD_FLAGS.length - 1 + F.CARD_UNBOXED_FLAGS.length
+      && F.CARD_BOOL_FLAGS.length === F.CARD_FLAGS.length + F.CARD_UNBOXED_FLAGS.length
       && F.CARD_UNBOXED_FLAGS.every(f => F.CARD_BOOL_FLAGS.indexOf(f) > -1 && !(f in F.CARD_FLAG_BOX)), true));
-  check("card-fields.js", "commits is a flag with no box in Advanced, so a caller that does not hold it has not unticked it",
-    () => eq(F.CARD_UNBOXED_FLAGS.join(","), "commits"));
+  check("card-fields.js", "commits and firstOnly are flags with no box in Advanced, so a caller that does not hold one has not unticked it",
+    () => eq(F.CARD_UNBOXED_FLAGS.join(","), "commits,firstOnly"));
+  check("card-fields.js", "no name field has a box in Advanced, and the editor's switch has no helper left",
+    () => eq([F.CARD_NAME_FIELDS.some(f => f in F.CARD_FLAG_BOX), typeof F.paxOwnShown, typeof F.cardUsesPax, typeof F.paxAddressOf].join(","),
+      "false,undefined,undefined,undefined"));
 }
 
 /* ------------------------------------------------------------------ storage.js
@@ -3044,13 +3044,12 @@ const CARD_B = {
     () => {
       const ed = src("card-editor.js"), carry = ed.indexOf("carryUnwritten(entry,"), put = ed.indexOf("if(own&&own.length) entry.next=own; else delete entry.next;");
       return eq([carry > -1 && put > carry, ed.indexOf("intentTop,lockLang,commits,intents:intentsStored}") > -1,
-        ed.indexOf("lockLang, commits}, nx.fields());") > -1].join(","), "true,true,true");
+        ed.indexOf("lockLang, commits}, nx.fields())") > -1].join(","), "true,true,true");
     });
-  check("card-editor.js", "1007pa1 a save writes the forms the radios hold: read once, into a custom entry and through the override for a catalog card",
+  check("card-editor.js", "1007pa1 a save reads no form of address: the name fields are carried as the card holds them, into a custom entry and through the override",
     () => {
       const ed = src("card-editor.js");
-      return eq([ed.split("const addr=readMeAddress(m);").length - 1, ed.split("},text,addr,").length - 1,
-        ed.split("out[key]=group ? (el?el.value:\"\")").length - 1].join(","), "1,2,1");
+      return eq([ed.indexOf("readMeAddress"), ed.indexOf("#meOwn"), ed.split("carryNameFields(").length - 1].join(","), "-1,-1,2");
     });
   /* The desk starting again in place is where what Look kept of the agent's earlier edits is let go: a catalog loaded,
      or local memory cleared, must not leave an edit behind for a take to give back. restartDesk is not callable in node. */
@@ -3923,76 +3922,71 @@ const CARD_B = {
   }
 }
 
-/* ------------------------------------------------------------------ card-editor.js, the override's examples
-   Beside each form of address the override shows what it writes for two placeholder customers. The oracle is fill():
-   a card given that form and those boxes, filled for each customer, whose gender the desk reads from the name. The
-   markup is the real openCardEditor's on a stand-in document; the live pass is the editor's own sync, which runs at
-   open, here against boxes that say something other than the card. An invented card only; every global set is put back. */
+/* ------------------------------------------------------------------ card-editor.js, a card's own form of the name, retired
+   The editor draws no switch, no forms of address and no name boxes, and a card that carries them opens and saves: an own
+   card keeps them as it held them, and an edit of a catalog's card writes none of them into the override. The markup is the
+   real openCardEditor's on a stand-in document, and the save is its own Save, run there. An invented card only; every
+   global set is put back. */
 {
   const Dom = await import(MOD("dom.js"));
   const AS = await import(MOD("app-state.js"));
   const CE = await import(MOD("card-editor.js"));
-  const IT = await import(MOD("intent-text.js"));
-  const CF = await import(MOD("card-fields.js"));
-  const hadDoc = globalThis.document, hadCards = AS.cards;
+  const CM = await import(MOD("content-model.js"));
+  const PK = await import(MOD("pack.js"));
+  const MD = await import(MOD("card-model.js"));
+  const hadDoc = globalThis.document, hadCards = AS.cards, hadCat = CM.CATS["k-name"];
+  const hadCustom = PK.pack.custom, hadOver = PK.pack.overrides;
   const quiet = { toggle() {}, add() {}, remove() {}, contains() { return false; } };
   const stub = () => ({ hidden: true, style: {}, classList: quiet, dataset: {}, setAttribute() {}, getAttribute() { return null; },
     removeAttribute() {}, addEventListener() {}, querySelector() { return null; }, querySelectorAll() { return []; }, contains() { return false; },
     getBoundingClientRect() { return { left: 0, top: 0, width: 0, height: 0 }; }, appendChild() {}, focus() {}, getContext() { return {}; },
     value: "" });
-  const DOT = " " + String.fromCharCode(0xb7) + " ", NAMES = ["Jan Nowak", "Kasia Nowak"];
-  const ORDER = L => CF.PAX_ADDRESS_FORMS[L].filter(k => k !== "none").concat([""], CF.PAX_ADDRESS_FORMS[L].filter(k => k === "none"));
-  const card = { id: "c-px-a", c: "gen", t: "Invented", en: "Hello, {PAX}.", pl: "Dzień dobry, {PAX}.", paxOwn: 1, firstOnly: 1, paxVoc: 1 };
-  /* What the card itself says in L under form k with these boxes, for each customer, joined as the editor joins them. */
-  const says = (L, k, b) => NAMES.map(n => { Dom.pax.value = n;
-    return IT.fill("{PAX}", Object.assign({}, card, b, { [CF.PAX_ADDRESS_KEY[L]]: k }), false, L); }).filter(Boolean).join(DOT);
-  /* Opens the editor with the two boxes on screen ticked or not, and returns its markup's examples and the live ones. */
-  const open = (ticked) => {
-    let drawn = "";
-    const live = ["pl", "en"].flatMap(L => ORDER(L).map(k => ({ dataset: { l: L, k }, textContent: "unset" })));
-    const els = { "#modalCard": Object.defineProperty(stub(), "innerHTML", { get() { return drawn; }, set(v) { drawn = String(v); } }),
-      "#meFirst": Object.assign(stub(), { checked: ticked }), "#meVoc": Object.assign(stub(), { checked: ticked }), "#pax": { value: "" } };
-    globalThis.document = { querySelector: s => els[s] || (els[s] = stub()), getElementById: id => els["#" + id] || null,
-      querySelectorAll: s => s === "#meOwnBody .mf-ex" ? live : [],
-      createElement: () => stub(), createRange: () => stub(), addEventListener() {}, activeElement: null,
+  const NAMED = { paxOwn: 1, firstOnly: 1, paxVoc: 0, addressPl: "titleSurname", addressEn: "titleSurname" };
+  const own = Object.assign({ id: "u:name-a", c: "k-name", t: "Invented", en: "Hello, {PAX}.", pl: "Dzień dobry, {PAX}.", _custom: 1 }, NAMED);
+  /* Opens the editor on id with a stand-in document, presses Save, and returns the markup and what threw, if anything. */
+  const openSave = id => {
+    let drawn = "", err = "";
+    const els = { "#modalCard": Object.defineProperty(stub(), "innerHTML", { get() { return drawn; }, set(v) { drawn = String(v); } }) };
+    globalThis.document = { querySelector: s => els[s] || (els[s] = stub()), getElementById: id2 => els["#" + id2] || null,
+      querySelectorAll: () => [], createElement: () => stub(), createRange: () => stub(), addEventListener() {}, activeElement: null,
       body: { classList: quiet }, documentElement: { style: { setProperty() {} }, classList: quiet } };
     Dom.grabDom();
-    CE.openCardEditor("c-px-a");
-    const marked = {};
-    [...drawn.matchAll(/<span class="mf-ex"[^>]*data-l="([a-z]+)" data-k="([A-Za-z]*)">([^<]*)<\/span>/g)].forEach(m => { marked[m[1] + ":" + m[2]] = m[3]; });
-    return { drawn, marked, live: Object.fromEntries(live.map(e => [e.dataset.l + ":" + e.dataset.k, e.textContent])) };
+    try {
+      CE.openCardEditor(id);
+      const val = (k, v) => { const sel = drawn.match(new RegExp('id="(' + k + ')"')); if (sel) els["#" + sel[1]] = Object.assign(stub(), { value: v }); };
+      val("me_t_" + CM.CONTENT_LANGS[0], "Invented"); val("me_body_" + CM.CONTENT_LANGS[0], "Hello, {PAX}.");
+      els["#meCatPick"] = Object.assign(stub(), { querySelector: () => ({ getAttribute: () => "k-name" }) });
+      /* The save's paint is dropped: what it writes to disk and redraws is no part of this claim. */
+      const save = els["#meSave"], hadRaf = globalThis.requestAnimationFrame;
+      globalThis.requestAnimationFrame = () => 0;
+      try { if (save && typeof save.onclick === "function") save.onclick(); else err = "no Save"; }
+      finally { if (hadRaf === undefined) delete globalThis.requestAnimationFrame; else globalThis.requestAnimationFrame = hadRaf; }
+    } catch (e) { err = String(e && e.message || e).split("\n")[0]; }
+    return { drawn, err };
   };
   try {
-    AS.setCards([card]);
-    /* Read once, inside the first check, so a throw is a red leg rather than the end of the file. */
+    CM.CATS["k-name"] = { en: "Names", pl: "Imiona" };
+    PK.pack.custom = [Object.assign({}, own)]; PK.pack.overrides = {};
+    AS.setCards([own]);
     let got = null;
-    const run = () => { if (got) return got;
-      const want = b => Object.fromEntries(["pl", "en"].flatMap(L => ORDER(L).map(k => [L + ":" + k, says(L, k, b)])));
-      return (got = { off: open(false), on: open(true), ticked: want({ firstOnly: 1, paxVoc: 1 }), unticked: want({ firstOnly: 0, paxVoc: 0 }) }); };
-    const R = run;
-    check("card-editor.js", "1007pl1 each form of the override is drawn beside what the card then says for Jan Nowak and Kasia Nowak, in both languages",
-      () => eq(JSON.stringify(R().off.marked), JSON.stringify(R().ticked)));
-    check("card-editor.js", "1007pl2 the words are fill()'s own: the titled forms follow each name's gender, the name is declined, no name writes nothing",
-      () => { const w = R().ticked;
-        return eq([w["pl:titleFirst"], w["pl:titleSurname"], w["pl:"], w["pl:none"], w["en:titleSurname"], w["en:"]].join("|"),
-          ["Panie Janie", "Pani Kasiu"].join(DOT) + "|" + ["Panie Nowak", "Pani Nowak"].join(DOT) + "|" + ["Janie", "Kasiu"].join(DOT)
-          + "||" + ["Mr Nowak", "Ms Nowak"].join(DOT) + "|" + ["Jan", "Kasia"].join(DOT)); });
-    check("card-editor.js", "1007pl3 the examples follow the two boxes as they stand on screen, not as the card was saved",
-      () => eq(JSON.stringify(R().off.live), JSON.stringify(R().unticked)));
-    check("card-editor.js", "1007pl4 CONTROL: with the boxes as the card holds them, the live pass writes what the markup drew, and the two box states differ",
-      () => eq([JSON.stringify(R().on.live) === JSON.stringify(R().on.marked), JSON.stringify(R().ticked) !== JSON.stringify(R().unticked)].join(","), "true,true"));
-    /* The flags fill column-first over four rows, the pin and the override each two tall, so this order is the
-       ruled arrangement; the forms must follow the override's row, or .mf-own.on+.mf-own-body never shows them. */
-    check("card-editor.js", "1007pl5 the flags are drawn alternatives, steps and the pin, then the two intent boxes and the override last, its forms straight after it",
-      () => { const h = R().on.drawn, at = id => h.indexOf('id="' + id + '"');
-        const ids = ["meAlt", "meSeq", "meLockRow", "meAllIntents", "meIntentTop", "meOwnRow", "meOwnBody"].map(at);
-        const re = /<\/?div\b/g; re.lastIndex = h.lastIndexOf("<div", at("meOwnRow")); let d = 0, m, end = -1;
-        while ((m = re.exec(h))) { d += m[0] === "<div" ? 1 : -1; if (!d) { end = h.indexOf(">", m.index) + 1; break; } }
-        return eq([ids.every((v, i) => v > -1 && (!i || v > ids[i - 1])), h.startsWith('<div class="mf-own-body"', end)].join(","), "true,true"); });
-    check("card-editor.js", "editor name switches read in words, with no token name painted",
-      () => { const h = R().on.drawn;
-        return eq(h.indexOf("NAME_VOCATIVE") < 0 && h.indexOf("Own form of the customer") > -1, true); });
+    const run = () => got || (got = openSave("u:name-a"));
+    check("card-editor.js", "1007pl1 the editor draws no switch, no forms of address and no name boxes on a card that carries them",
+      () => { const h = run().drawn;
+        return eq([h.length > 0, /id="me(Own|OwnRow|OwnBody|First|Voc)"|mf-own|mf-addr|mf-switch|meAddr_/.test(h)].join(","), "true,false"); });
+    check("card-editor.js", "1007pl2 the flags are drawn alternatives, steps and the pin, then the two intent boxes",
+      () => { const h = run().drawn, at = id => h.indexOf('id="' + id + '"');
+        const ids = ["meAlt", "meSeq", "meLockRow", "meAllIntents", "meIntentTop"].map(at);
+        return eq(ids.every((v, i) => v > -1 && (!i || v > ids[i - 1])), true); });
+    check("card-editor.js", "1007pl3 an own card with the switch set saves without error and keeps its name fields as it held them",
+      () => { const r = run(), e = (PK.pack.custom || []).find(x => x && x.id === "u:name-a") || {};
+        return eq([r.err || "saved", JSON.stringify(Object.keys(NAMED).map(k => e[k]))].join(" | "), "saved | " + JSON.stringify(Object.keys(NAMED).map(k => NAMED[k]))); });
+    check("card-editor.js", "1007pl4 an edit of a catalog's card that carries them leaves each as the catalog has it",
+      () => { const base = Object.assign({ id: "c-name-b", c: "k-name", t: "Base", en: "Hello, {PAX}." }, NAMED);
+        const o = MD.overrideAgainstBase(base, Object.assign({}, base, { en: "Hi, {PAX}." })), merged = Object.assign({}, base, o);
+        return eq([o.en, JSON.stringify(Object.keys(NAMED).map(k => merged[k]))].join(" | "), "Hi, {PAX}. | " + JSON.stringify(Object.keys(NAMED).map(k => NAMED[k]))); });
   } finally {
+    PK.pack.custom = hadCustom; PK.pack.overrides = hadOver;
+    if (hadCat === undefined) delete CM.CATS["k-name"]; else CM.CATS["k-name"] = hadCat;
     AS.setCards(hadCards);
     if (hadDoc === undefined) delete globalThis.document; else globalThis.document = hadDoc;
     if (hadDoc !== undefined) Dom.grabDom();
@@ -4012,9 +4006,18 @@ const CARD_B = {
   const bare = [...new Set([...(body + zLine).matchAll(/\\\{([A-Z_]+)\\\}/g)].map(m => m[1]))].sort().join(",");
   const inline = (fillSrc.match(/const VAR_INLINE_BUILTIN=\/\^\(([A-Z_|]+)\)\$\//) || ["", ""])[1].split("|");
   const args = [...new Set(inline.concat([...body.matchAll(/\\\{([A-Z_]+):/g)].map(m => m[1])))].sort().join(",");
-  check("card-margin.js", "1007mg1 the margin knows exactly the fields fill() writes, bare and with words of their own",
-    () => eq([MG.MARGIN_BARE.slice().sort().join(","), MG.MARGIN_ARGS.slice().sort().join(",")].join("|"),
+  check("card-margin.js", "1007mg1 the margin knows exactly the fields fill() writes, bare and with words of their own, the kept ones included",
+    () => eq([MG.MARGIN_BARE.concat(MG.MARGIN_KEPT).sort().join(","), MG.MARGIN_ARGS.concat(MG.MARGIN_KEPT).sort().join(",")].join("|"),
       [bare, args].join("|")));
+  check("card-margin.js", "1007mg1b {PAX} is in no list the margin offers and is never suggested, yet an edition's {PAX} is a chip; {NAME_NOMINATIVE} is offered",
+    () => {
+      const known0 = MG.marginKnown(null);
+      const sug = ["{PAXX}", "{PXA}", "{pax}", "{PAX:a|b}".replace("PAX", "PAXX")].map(t => (MG.marginFindings({ text: t, base: "", others: [], known: known0 })[0] || {}).sug || "-");
+      const chips = [...MG.marginHtml("{PAX} {PAX:a|b} {NAME_NOMINATIVE}", known0).matchAll(/class="me-chip"/g)].length;
+      const near = (MG.marginFindings({ text: "{NAME_NOMINATIV}", base: "", others: [], known: known0 })[0] || {}).sug;
+      return eq([MG.MARGIN_BARE.indexOf("PAX"), MG.MARGIN_ARGS.indexOf("PAX"), sug.join(" "), chips, near].join(" | "),
+        "-1 | -1 | - - - - | 3 | {NAME_NOMINATIVE}");
+    });
 
   const ZW = String.fromCharCode(0x200b);
   const plain = html => html.replace(/<[^>]*>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
@@ -4042,10 +4045,10 @@ const CARD_B = {
     () => eq([
       fieldsOf(one("Hi {PAXX}, {GRET} and {pax}.", "Hi {PAX}.")),
       fieldsOf(one("{X} and {ORDERREF}", "")),
-      fieldsOf(MG.marginFindings({ text: "{PAZ}", base: "", others: [], known: MG.marginKnown({ list: [{ name: "PAY" }] }) })),
+      fieldsOf(MG.marginFindings({ text: "{PAZ}", base: "", others: [], known: MG.marginKnown({ list: [{ name: "PAY" }, { name: "PAW" }] }) })),
       fieldsOf(one("Mine: {ORDERREF}", "The catalog's: {ORDERREF}")),
       fieldsOf(one("{GENDR:a|b} {PXA} {DYPRT:a|b} {GRT}", "")),
-    ].join(" / "), "{PAXX}>{PAX} {GRET}>{GREET} {pax}>{PAX} / {X}>- {ORDERREF}>- / {PAZ}>- /  / {GENDR:a|b}>- {PXA}>{PAX} {DYPRT:a|b}>{DAYPART:a|b} {GRT}>-"));
+    ].join(" / "), "{PAXX}>- {GRET}>{GREET} {pax}>- / {X}>- {ORDERREF}>- / {PAZ}>- /  / {GENDR:a|b}>- {PXA}>- {DYPRT:a|b}>{DAYPART:a|b} {GRT}>-"));
   const pl = (text, base) => ({ l: "pl", text, base });
   check("card-margin.js", "1007mg5 one language edited and the other not, measured against the catalog's card",
     () => eq([
@@ -4058,29 +4061,29 @@ const CARD_B = {
     ].join(" / "), "lang:pl" + " / ".repeat(5)));
   check("card-margin.js", "1007mg6 Leave it as it is silences a finding while what it is about stays as it was",
     () => {
-      const silenced = { fields: { "{PAXX}": 1 }, langs: { pl: "Katalog." } };
+      const silenced = { fields: { "{AGENTT}": 1 }, langs: { pl: "Katalog." } };
       return eq([
-        fieldsOf(one("Hi {PAXX}.", "", { silenced })),
-        fieldsOf(one("Hi {PAXX} and {PAXX}.", "", { silenced })),
+        fieldsOf(one("Hi {AGENTT}.", "", { silenced })),
+        fieldsOf(one("Hi {AGENTT} and {AGENTT}.", "", { silenced })),
         fieldsOf(one("Edited.", "Catalog.", { silenced, others: [pl("Katalog.", "Katalog.")] })),
-      ].join(" / "), " / {PAXX}>{PAX} {PAXX}>{PAX} / ");
+      ].join(" / "), " / {AGENTT}>{AGENT} {AGENTT}>{AGENT} / ");
     });
   check("card-margin.js", "1007mg7 Change it replaces that one occurrence and nothing else",
     () => {
-      const text = "a {PAXX} b {PAXX}", f = one(text, "")[1];
-      return eq(MG.marginReplace(text, f, f.sug), "a {PAXX} b {PAX}");
+      const text = "a {AGENTT} b {AGENTT}", f = one(text, "")[1];
+      return eq(MG.marginReplace(text, f, f.sug), "a {AGENTT} b {AGENT}");
     });
   check("card-margin.js", "1007mg8 the bubble speaks Claudette's words in both languages, a tab named by its label in straight quotes",
     () => {
-      const f = { kind: "lang", l: "pl" }, g = { kind: "field", raw: "{PAXX}", sug: "{PAX}" };
+      const f = { kind: "lang", l: "pl" }, g = { kind: "field", raw: "{NAME_VOCATIV}", sug: "{NAME_VOCATIVE}" };
       const en = [MG.marginHeading(f), MG.marginHeading(g)].join(" | ");
       const had = UILANG_STORE.lsGet("eUiLang");
       UILANG_STORE.lsSet("eUiLang", "pl");
       let pl2 = "";
       try { pl2 = [MG.marginHeading(f), MG.marginHeading(g)].join(" | "); }
       finally { if (had == null) UILANG_STORE.lsDel("eUiLang"); else UILANG_STORE.lsSet("eUiLang", had); }
-      return eq(en + " || " + pl2, '"Polski" still has the earlier text | Perhaps {PAX}, the customer\'s name?'
-        + ' || W zakładce "Polski" jest jeszcze dawny tekst | Może chodzi o {PAX}, czyli imię klienta?');
+      return eq(en + " || " + pl2, '"Polski" still has the earlier text | Perhaps {NAME_VOCATIVE}, the customer\'s name?'
+        + ' || W zakładce "Polski" jest jeszcze dawny tekst | Może chodzi o {NAME_VOCATIVE}, czyli imię klienta?');
     });
   check("card-margin.js", "1007mg11 a catalog's variable named like a place in the sentence is shown as typed: the heading and the bubble fill each place once, in both languages",
     () => {
@@ -4098,7 +4101,7 @@ const CARD_B = {
     });
   check("card-margin.js", "1007mg10 two slips in the same words are two findings, each still itself after an edit before it, so F8 walks on",
     () => {
-      const [a, b] = one("{PAXX} and {PAXX}", ""), [, b2] = one("Hi, {PAXX} and {PAXX}", "");
+      const [a, b] = one("{AGENTT} and {AGENTT}", ""), [, b2] = one("Hi, {AGENTT} and {AGENTT}", "");
       return eq([MG.marginSame(a, b), MG.marginSame(b, b2), MG.marginSame(a, b2)].join(","), "false,true,false");
     });
   /* The fold after Change it or Leave it as it is, read from the source and run with stubs: nothing left to answer shows no line and the bubble
@@ -4143,7 +4146,7 @@ const CARD_B = {
       MG.marginTokens("{PAX} {CITY} {GREET:x} {PXA}", known).map(x => x.raw + ":" + x.known).join(" "),
       [...MG.marginHtml("{PAX} {CITY} {PXA}", known).matchAll(/class="me-chip"/g)].length,
       fieldsOf(one("{PXA} {PAX}} {{PXB} {PXC}", "")),
-    ].join(" / "), "{PAX}:true {CITY}:true {GREET:x}:true {PXA}:false / 2 / {PXA}>{PAX} {PXB}>- {PXC}>-"));
+    ].join(" / "), "{PAX}:true {CITY}:true {GREET:x}:true {PXA}:false / 2 / {PXA}>- {PXB}>- {PXC}>-"));
   check("card-margin.js", "1007mg13c the margin and the import's field hints read one token list from any text, a double-braced one never told as a field",
     () => {
       const texts = ["{{PAX}} {{PXA}} {PXA} {PAX} {PAX}} {{PXB}", "{{{PAX}}} {{ PAX }} {{customer.name}} {{ticket.id}}", "{PAX}{PAX}", "{{PAX}}{PXA}", "{{PAX} {PAX}}",

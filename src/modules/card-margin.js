@@ -14,16 +14,18 @@ import { modalCard } from "./dom.js";
    other was not. It speaks after a pause in typing, never takes focus, and F8 walks its findings. */
 
 /* THE FIELDS fill() WRITES (intent-text.js), bare and with words of their own; a catalog's variables join
-   both. tests/module-calls.mjs 1007mg1 reads fill() as text and holds these equal to it. */
-const MARGIN_BARE=["GREET","PAX","NAME_VOCATIVE","NAME_GENITIVE","NAME","AGENT","INIT","ROLE","INTENT","ACTION","TOPIC","Z"];
-const MARGIN_ARGS=["GENDER","GREET","PAX","NAME_VOCATIVE","NAME_GENITIVE","NAME","INTENT","TOPIC","AGENT","ROLE","DAYPART"];
+   both. tests/module-calls.mjs 1007mg1 reads fill() as text and holds these and MARGIN_KEPT equal to it. */
+const MARGIN_BARE=["GREET","NAME_VOCATIVE","NAME_GENITIVE","NAME_NOMINATIVE","NAME","AGENT","INIT","ROLE","INTENT","ACTION","TOPIC","Z"];
+const MARGIN_ARGS=["GENDER","GREET","NAME_VOCATIVE","NAME_GENITIVE","NAME_NOMINATIVE","NAME","INTENT","TOPIC","AGENT","ROLE","DAYPART"];
+/* Filled where an older edition carries it, so a chip, and never offered as a near field. */
+const MARGIN_KEPT=["PAX"];
 const MARGIN_NAME=/^([A-Z][A-Z0-9_]*)(?::([^{}]*))?$/;
 const MARGIN_TOKEN=/\{([^{}\r\n]{1,40})\}/g;
 const MARGIN_PAUSE_MS=1000;
 
 function marginKnown(vars){
   const own=((vars&&Array.isArray(vars.list))?vars.list:[]).map(v=>v&&v.name).filter(Boolean);
-  return {bare:new Set(MARGIN_BARE.concat(own)), args:new Set(MARGIN_ARGS.concat(own)), own:new Set(own)};
+  return {bare:new Set(MARGIN_BARE.concat(MARGIN_KEPT,own)), args:new Set(MARGIN_ARGS.concat(MARGIN_KEPT,own)), own:new Set(own)};
 }
 function marginTokens(text,known){
   const out=[], s=String(text==null?"":text);
@@ -51,13 +53,13 @@ function marginDist(a,b){
 }
 /* NEAR is one edit, two where the longer name has six letters or more, and none where either has two or
    fewer, so {X} is never offered {Z}; case never counts. Offered only where exactly one field is near, and
-   never GENDER, which the words give nothing to say about. */
+   never GENDER, which the words give nothing to say about, or a kept field. */
 function marginNear(inner,known){
   const m=/^([^:]*)(:[^]*)?$/.exec(String(inner==null?"":inner));
   const name=m[1].toUpperCase(), rest=m[2]||"";
   if(!name) return "";
   const hits=Array.from(rest?known.args:known.bare).filter(k=>{
-    if(k==="GENDER") return false;
+    if(k==="GENDER" || MARGIN_KEPT.indexOf(k)>-1) return false;
     const limit=(k.length<=2||name.length<=2) ? 0 : (Math.max(k.length,name.length)>=6 ? 2 : 1);
     return marginDist(name,k)<=limit;
   });
@@ -116,6 +118,7 @@ function marginWhat(name,known){
     case "PAX":
     case "NAME_VOCATIVE":
     case "NAME_GENITIVE": return t("the customer's name");
+    case "NAME_NOMINATIVE": return t("the customer's first name");
     case "NAME": return t("the customer's full name");
     case "AGENT": return t("the name customers see");
     case "INIT": return t("the initials of the name customers see");
@@ -427,6 +430,7 @@ function wireCardMargin(base){
 export {
   MARGIN_BARE,
   MARGIN_ARGS,
+  MARGIN_KEPT,
   marginKnown,
   marginTokens,
   marginNear,

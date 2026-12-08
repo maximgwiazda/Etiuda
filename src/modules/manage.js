@@ -106,7 +106,7 @@ function mgDay(ms){
 
 function stripLeadingGreetingAndPax(s){
   let str = String(s || "").trim();
-  return str.replace(/^(?:\{(?:GREET|PAX|NAME_VOCATIVE|NAME_GENITIVE)(?::[^{}]*)?\}[,\s.!?\-\u2013\u2014]*\s*)+/i, "");
+  return str.replace(/^(?:\{(?:GREET|PAX|NAME_VOCATIVE|NAME_GENITIVE|NAME_NOMINATIVE)(?::[^{}]*)?\}[,\s.!?\-\u2013\u2014]*\s*)+/i, "");
 }
 
 function mgCardOpensWithText(m){
