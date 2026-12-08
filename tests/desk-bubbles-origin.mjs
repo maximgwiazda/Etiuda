@@ -10,7 +10,7 @@
  *   b1  the questions: Close Etiuda?, loading a catalog over one's own cards (from the Load pressed, and from the
  *       catalog's name when nothing was pressed), Clear local changes?, Reset Etiuda?, the reset left unfinished,
  *       the proxy's sign-in, the agent's name with no reply to hang from
- *   b2  every Undo, as the toast at the window's foot: the toast's own green, no pointer, centred above the footer
+ *   b2  every Undo, as the toast at the window's foot: the toast's own green, no pointer, centred above the footer, one green and white in both themes, Undo white in light and mint in dark
  *   b3  the notices, from the control of the thing they concern, and a second from one control from the first
  *   b4  the rescue the boot guard draws at a start whose storage refuses, from Etiuda's name
  *   b5  the questions and three Undos in Polish light, English dark and Polish dark
@@ -25,7 +25,7 @@
  *   b12 the dark theme's bubbles wear one treatment: in each family that holds a main button or a text field (the tour card, the
  *       account bubble, the Undo that asks, the name, proxy, reset, reword, flag and share fields, the account link) the main
  *       button is the pale tint #d6e6ff with the ink #0a2f6b, the field is the theme's own with its hairline and dim
- *       placeholder, the second button is as built, the undo toast keeps its white button on the green; the light theme is
+ *       placeholder, the second button is as built, the undo toast's button is mint #d1fae5 with the ink #065f46 on its green; the light theme is
  *       white on the fill and white fields, as built
  *   b11 another card opened over the typing: its editor stands beside the first, which keeps its typing, and no Undo is drawn
  *   b1 and b5 include the account button's panel, a bubble hung from the button (was: a box under it, with no pointer)
@@ -117,8 +117,14 @@ window.__toastAt = function(bub){
   const fill=getComputedStyle(bub).backgroundColor, toastFill=toast ? getComputedStyle(toast).backgroundColor : "?";
   const centred=Math.abs(b.left-(innerWidth-b.right))<=1, atFoot=b.bottom<=floor+0.5 && floor-b.bottom<=40;
   const inside=!!btn && btn.getClientRects().length>0 && bub.contains(btn);
-  const ok=!tip && fill===toastFill && centred && atFoot && b.top>=0 && inside;
-  return {ok:ok, pointer:!!tip, fill:fill, toastFill:toastFill, centred:centred, atFoot:atFoot, gap:Math.round(floor-b.bottom), button:inside};
+  /* One green in both themes, white on it; Undo white with the green's ink in light, mint with a deep green ink in dark. */
+  const dark=matchMedia("(prefers-color-scheme: dark)").matches ? document.documentElement.dataset.theme!=="light" : document.documentElement.dataset.theme==="dark";
+  const bs=btn ? getComputedStyle(btn) : null, green="rgb(10, 125, 74)";
+  const colours=fill===green && getComputedStyle(bub).color==="rgb(255, 255, 255)" && !!bs
+    && bs.backgroundColor===(dark ? "rgb(209, 250, 229)" : "rgb(255, 255, 255)") && bs.color===(dark ? "rgb(6, 95, 70)" : green);
+  const ok=!tip && fill===toastFill && colours && centred && atFoot && b.top>=0 && inside;
+  return {ok:ok, pointer:!!tip, fill:fill, toastFill:toastFill, dark:dark, button_fill:bs && bs.backgroundColor, button_ink:bs && bs.color,
+    centred:centred, atFoot:atFoot, gap:Math.round(floor-b.bottom), button:inside};
 };`;
 
 /* One case: `act` runs in the page and answers {bub, ctl} as selectors or a note; the measure runs a few frames later. */
@@ -801,7 +807,7 @@ try {
     });
     const D = theme === "dark";
     const mainWant = D ? ["rgb(214, 230, 255)", "rgb(214, 230, 255)", "rgb(10, 47, 107)"] : ["rgb(255, 255, 255)", "rgb(255, 255, 255)", "rgb(14, 103, 216)"];
-    const toastWant = ["rgb(255, 255, 255)", "rgb(255, 255, 255)", "rgb(10, 125, 74)"];
+    const toastWant = D ? ["rgb(209, 250, 229)", "rgb(209, 250, 229)", "rgb(6, 95, 70)"] : ["rgb(255, 255, 255)", "rgb(255, 255, 255)", "rgb(10, 125, 74)"];
     const secWant = ["rgba(0, 0, 0, 0.14)", "rgb(255, 255, 255)"];
     const same = (a, b) => !!a && !!b && a.length === b.length && a.every((x, i) => x === b[i]);
     for (const k of ["tour", "account", "undoAsk", "undoToast"]) {

@@ -279,7 +279,7 @@ button,a,label,select,summary,[role="button"]{cursor:default}
      --line separates passively (dividers), --line-strong marks a real edge (fields, tabs,
      dashed add-affordances). One token doing both reads as a lattice of equally loud lines. */
   --bg:#f7f8fa; --panel:#ffffff; --ink:#0f172a; --dim:#475569; --line:#e4e8ee; --line-strong:#cfd6e0;
-  --accent:#0e67d8; --accent-fill:#0e67d8; --accent-soft:#dde9fc; --ok:#0a7d4a; --warn:#c2410c; --warn-bg:#fff4e8; --mark-ink:#0e67d8;
+  --accent:#0e67d8; --accent-fill:#0e67d8; --accent-soft:#dde9fc; --ok:#0a7d4a; --toast-btn:#fff; --toast-btn-ink:#0a7d4a; --warn:#c2410c; --warn-bg:#fff4e8; --mark-ink:#0e67d8;
   /* TWO STEPS OF ONE BLUE IN THE DARK THEMES, ONE STEP IN LIGHT. --accent is what a mark, a line, a link
      or a focus ring wears; --accent-fill carries white words: a solid button, a selected pill, a switch's
      thumb. tests/kin-contrast.mjs holds both ratios. */
@@ -418,7 +418,7 @@ button,a,label,select,summary,[role="button"]{cursor:default}
   --band:#0f4c9d; --header-bg:#191b20;
   /* #68707c lifts Studio's #646c78 four steps so the edge clears 3:1 against Desk's --field (#23262c) too. */
   --field:#23262c; --field-line:#343941; --field-edge:rgba(255,255,255,.30); --edge:#68707c;
-  --accent:#409afc; --accent-fill:#136adc; --accent-soft:#16233a; --ok:#4ec98a; --warn:#ff9f43; --warn-bg:rgba(255,159,67,.14); --mark-ink:#fff;
+  --accent:#409afc; --accent-fill:#136adc; --accent-soft:#16233a; --ok:#4ec98a; --toast-btn:#d1fae5; --toast-btn-ink:#065f46; --warn:#ff9f43; --warn-bg:rgba(255,159,67,.14); --mark-ink:#fff;
   --fav:#e0b84a; --fav-soft:rgba(224,184,74,.28);
   --flag:#d98a1f; --flag-ink:#f2b45c;
   --ed:#409afc; --ed-soft:rgba(64,154,252,.16);
@@ -461,7 +461,7 @@ button,a,label,select,summary,[role="button"]{cursor:default}
   --band:#0f4c9d; --header-bg:#191b20;
   /* #68707c lifts Studio's #646c78 four steps so the edge clears 3:1 against Desk's --field (#23262c) too. */
   --field:#23262c; --field-line:#343941; --field-edge:rgba(255,255,255,.30); --edge:#68707c;
-  --accent:#409afc; --accent-fill:#136adc; --accent-soft:#16233a; --ok:#4ec98a; --warn:#ff9f43; --warn-bg:rgba(255,159,67,.14); --mark-ink:#fff;
+  --accent:#409afc; --accent-fill:#136adc; --accent-soft:#16233a; --ok:#4ec98a; --toast-btn:#d1fae5; --toast-btn-ink:#065f46; --warn:#ff9f43; --warn-bg:rgba(255,159,67,.14); --mark-ink:#fff;
   --fav:#e0b84a; --fav-soft:rgba(224,184,74,.28);
   --flag:#d98a1f; --flag-ink:#f2b45c;
   --ed:#409afc; --ed-soft:rgba(64,154,252,.16);
@@ -502,7 +502,7 @@ button,a,label,select,summary,[role="button"]{cursor:default}
   /* Field edge at least 3:1 against every ground it meets (--bg, --panel, --header-bg, and --field),
      matching Studio's --edge rule (WCAG 1.4.11). */
   --field:#fdfdfd; --field-line:#e0e4ea; --field-edge:#aab3c0; --edge:#838c9a;
-  --accent:#0e67d8; --accent-fill:#0e67d8; --accent-soft:#dde9fc; --ok:#0a7d4a; --warn:#c2410c; --warn-bg:#fff4e8; --mark-ink:#0e67d8;
+  --accent:#0e67d8; --accent-fill:#0e67d8; --accent-soft:#dde9fc; --ok:#0a7d4a; --toast-btn:#fff; --toast-btn-ink:#0a7d4a; --warn:#c2410c; --warn-bg:#fff4e8; --mark-ink:#0e67d8;
   /* The star is a mark you scan for, not text you read - its ~2.6:1 on white is spent
      deliberately, and the badge, the filled star and the intent panel's gold edge always say
      it too. DARK IS NOT SYNCED to this hue and must not be. */
@@ -2779,7 +2779,7 @@ html.raildrag, html.raildrag .rail-item, html.raildrag *{cursor:default!importan
 /* Centred by its margins, so only translateY moves and nothing rests on half a pixel. A long
    message wraps rather than fading out mid-sentence. */
 #toast{position:fixed;left:0;right:0;margin:0 auto;width:fit-content;bottom:26px;transform:translateY(20px);
-  background:var(--ok);color:#fff;padding:10px 18px;border-radius:999px;font-size:14px;font-weight:600;
+  background:#0a7d4a;color:#fff;padding:10px 18px;border-radius:999px;font-size:14px;font-weight:600;
   opacity:0;pointer-events:none;z-index:300;max-width:min(560px,calc(100vw - 24px));
   text-align:center;text-wrap:balance;
   transition:opacity var(--m-surface) var(--m-ease),transform var(--m-surface) var(--m-ease)}
@@ -4896,12 +4896,13 @@ body.e-take-drag .modal-card.ed-modal{translate:0 28px;scale:.985}
 .e-undo .btn kbd{margin-left:8px;padding:0 5px;border:1px solid color-mix(in srgb,currentColor 40%,transparent);
   border-radius:4px;font:11px var(--mono);font-weight:400}
 /* THE UNDO AS A TOAST (offerUndo): the toast's own green pill and place at the foot of the window, with Undo and the
-   close control inside it; white on the green, the same in both themes, as the toast's words are. */
-.e-undo.e-undo-toast{--bub-main:#fff;position:fixed;bottom:26px;z-index:300;gap:12px;padding:6px 6px 6px 18px;border-radius:999px;
-  max-width:min(560px,calc(100vw - 24px));background:var(--ok);color:#fff;font-size:14px;font-weight:600;
+   close control inside it; white on one green in both themes, as the refusal keeps one orange. --ok brightens in dark for
+   marks on dark surfaces, so the toast never takes it. */
+.e-undo.e-undo-toast{--bub-main:var(--toast-btn);position:fixed;bottom:26px;z-index:300;gap:12px;padding:6px 6px 6px 18px;border-radius:999px;
+  max-width:min(560px,calc(100vw - 24px));background:#0a7d4a;color:#fff;font-size:14px;font-weight:600;
   animation:e-launch-in var(--m-surface) var(--m-ease) both}
 .e-undo.e-undo-toast p{color:#fff;text-wrap:balance}
-.e-undo.e-undo-toast .tour-actions .btn.primary{padding:4px 12px;border-radius:999px;color:#0a7d4a;font-size:13.5px}
+.e-undo.e-undo-toast .tour-actions .btn.primary{padding:4px 12px;border-radius:999px;color:var(--toast-btn-ink);font-size:13.5px}
 .e-undo.e-undo-toast .tour-actions .btn.primary:focus-visible{outline:2px solid #fff;outline-offset:2px}
 .e-undo.e-undo-toast .e-undo-x{color:#fff}
 .e-undo.e-undo-toast .e-undo-x:focus-visible{outline-color:#fff}
