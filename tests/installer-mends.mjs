@@ -35,6 +35,9 @@
  *       hands whoami's output to findstr (Windows alone, else not run)
  *   im9 AN UNINSTALL THAT LEAVES ITS FOLDER NEVER ENDS AS A SUCCESS: a plain uninstall whose folder outlives the removal says so,
  *       naming the folder, and stops with exit 2 before electron-builder's section removes the registration
+ *   im13 THE HOSTED RUNNER'S OWN RULES, sliced out of tools/runner/installer-legs.mjs
+ *       a  the uninstall's end counts only samples after the spawn and wants a window of the uninstaller first
+ *       b  one pattern names the uninstaller's processes, its temporary copy Un.exe among them
  * Each check is followed by its controls: one deciding line changed in memory, which must read red alone.
  */
 import { spawnSync } from "node:child_process";
@@ -818,6 +821,70 @@ check(fl1.ok, "im12a every failure path of the install writes the failure log (t
   check(trunc !== NSH && !failLog(trunc).ok, "im12 control: the log opened for writing over, losing an earlier failure's lines, reads red");
   const noWin = NSH.replace("    FileWrite $R0 \"windows: ${WIN}$\\r$\\n$\\r$\\n\"\n", "");
   check(noWin !== NSH && !failLog(noWin).ok, "im12 control: the log without Windows' code reads red");
+}
+
+/* ---- im13: the hosted runner's own rules, sliced out of tools/runner/installer-legs.mjs (which refuses to run off a runner) ---- */
+const LEGS = read("tools/runner/installer-legs.mjs");
+const fnText = (src, name) => (new RegExp("\\nfunction " + name + "\\([\\s\\S]*?\\n\\}\\n").exec(src) || [])[0] || "";
+const constLine = (src, name) => (new RegExp("\\nconst " + name + " = [^\\n]*\\n").exec(src) || [])[0] || "";
+/* `src` with the one line holding plant:<mark> replaced by `line`, or null where the mark is not on exactly one line. */
+const liftLine = (src, mark, line) => {
+  const ls = src.split("\n"), at = ls.map((l, i) => (l.indexOf("plant:" + mark + " ") >= 0 ? i : -1)).filter(i => i >= 0);
+  if (at.length !== 1) return null;
+  ls[at[0]] = line;
+  return ls.join("\n");
+};
+
+/* im13a: the uninstall's end. The watcher starts 3 s before the spawn, as rnrRun starts it, one sample a second; t is the watcher's
+   own clock, w the wall clock. Ten empty samples with no window are not an end, nor is a window seen only before the spawn, nor three
+   empty samples that begin before the minimum; a window and then three empty samples past it are; no window within the bound is a fault. */
+const SPAWN = 1700000000000;
+const smp = (atS, wins, others, setup) => ({ t: Math.round((atS + 3) * 10) / 10, w: SPAWN + Math.round(atS * 1000), setup: setup || 0, others: others || 0, wins: wins || 0, wpp: wins ? 1 : 0, hung: 0 });
+const run = (from, to, f) => { const out = []; for (let s = from; s <= to + 1e-9; s += 1) out.push(f(s)); return out; };
+const unEnd = src => {
+  let fn = null;
+  try { fn = new Function(constLine(src, "UN_END") + fnText(src, "uninstallEnd") + "\nreturn uninstallEnd;")(); } catch (e) { return { ok: false, why: "unread: " + e.message }; }
+  const pre = run(-2.5, -0.5, () => smp(0));
+  const cases = {
+    noWindowTen: fn(pre.concat(run(0.5, 9.5, s => smp(s))), SPAWN) === false,
+    slowFirstWindowEarly: fn(pre.concat(run(0.5, 5.5, s => smp(s))), SPAWN) === false,
+    slowFirstWindowDone: fn(pre.concat(run(0.5, 5.5, s => smp(s)), run(6.5, 8.5, s => smp(s, 1, 1, 0)), run(9.5, 11.5, s => smp(s))), SPAWN) === true,
+    quietBeforeMinimum: fn(pre.concat([smp(0.5, 1, 1, 1)], run(1.5, 3.5, s => smp(s))), SPAWN) === false,
+    quietPastMinimum: fn(pre.concat([smp(0.5, 1, 1, 1)], run(1.5, 7.5, s => smp(s))), SPAWN) === true,
+    windowOnlyBeforeSpawn: fn([smp(-2.5, 1), smp(-1.5, 1)].concat(run(0.5, 9.5, s => smp(s))), SPAWN) === false,
+    processLeft: fn(pre.concat([smp(0.5, 1, 1, 1)], run(1.5, 9.5, s => smp(s, 0, 1, 0))), SPAWN) === false,
+    noWindowBound: /no window/.test(String(fn(pre.concat(run(0.5, 61.5, s => smp(s, 0, 1, 0))), SPAWN))),
+  };
+  const off = Object.keys(cases).filter(k => !cases[k]);
+  return { ok: !off.length, why: off.join(",") };
+};
+const ue = unEnd(LEGS);
+check(ue.ok, "im13a the uninstall's end counts only samples after the spawn: ten empty samples with no window are not an end, nor a window seen"
+  + " only before the spawn, nor three empty samples beginning before the minimum; a window seen, then three empty samples past it, are; a"
+  + " first window slower than 4 s is waited for; no window within the bound ends it as a fault", ue.why);
+{
+  const lifted = liftLine(LEGS, "un-end-window-seen", "  const seen = 0;");
+  check(!!lifted && !unEnd(lifted).ok, "im13a control: an end with no window ever seen reads red");
+  const early = liftLine(LEGS, "un-end-after-spawn", "  const after = samples;");
+  check(!!early && !unEnd(early).ok, "im13a control: samples from before the spawn counted reads red");
+}
+
+/* im13b: the uninstaller's processes, one pattern read by the watcher, the stop after a phase and the temporary copy's helper. */
+const unNames = src => {
+  let re = null;
+  try { re = new RegExp(new Function(constLine(src, "UN_COPY") + "\nreturn UN_COPY;")(), "i"); } catch (e) { return { ok: false, why: "unread: " + e.message }; }
+  const takes = ["Un.exe", "Un_A.exe", "Au_.exe", "old-uninstaller.exe"].filter(n => !re.test(n));
+  const leaves = ["Uninstall Etiuda Test Service.exe", "Etiuda.exe", "powershell.exe", "Unrelated.exe"].filter(n => re.test(n));
+  const sites = [/\$_\.Name -match '" \+ UN_COPY \+ "'/, /\$_\.Name -match '\$\{UN_COPY\}'/, /new RegExp\(UN_COPY, "i"\)/].filter(r => !r.test(src));
+  const stray = /Un_\[A-Z\]\)/.test(src.replace(constLine(src, "UN_COPY"), "")) || /\(Un\|Un_/.test(src);
+  return { ok: !takes.length && !leaves.length && !sites.length && !stray, why: "missed " + takes.join(",") + "; taken " + leaves.join(",") + "; sites " + sites.length + "; stray " + stray };
+};
+const un = unNames(LEGS);
+check(un.ok, "im13b the uninstaller's temporary copy is found by one pattern, Un.exe with Un_A.exe, Au_.exe and old-uninstaller.exe, and never the"
+  + " uninstaller the entry names: the watcher, the stop after a phase and the copy's helper all read it", un.why);
+{
+  const old = liftLine(LEGS, "un-copy-names", "const UN_COPY = \"^(old-uninstaller|Au_|Un_[A-Z])\";");
+  check(!!old && !unNames(old).ok, "im13b control: the pattern without Un.exe reads red");
 }
 
 console.log("\n#counts checks=" + asserted + " failed=" + failed + " notRun=" + notRun);

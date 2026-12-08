@@ -72,6 +72,9 @@ const LEG_NAMES = ["all-upgrade", "running-1618", "system-bare", "locked-1618", 
   "short-stage", "old-copy-kept", "pre-own-survives", "foreign-folder-refused", "per-user-at-sign-in", "pf-dotdot", "uninstall-data", "reinstall-no-reboot", "reinstall-no-reboot-ask", "reinstall-other-build"];
 /* Run only where named: the installer mends' legs (below), kept out of a run that names no leg. */
 const NAMED_ONLY = ["short-stage", "old-copy-kept", "pre-own-survives", "foreign-folder-refused", "per-user-at-sign-in", "pf-dotdot", "uninstall-data", "reinstall-no-reboot", "reinstall-no-reboot-ask", "reinstall-other-build"];
+/* The uninstaller's own processes by name, read case-insensitively: its temporary copy (Un.exe, Un_A.exe and the like, Au_.exe) and an
+   older build's old-uninstaller. The watcher, the stop after a phase and the temporary copy's helper all read this one pattern. */
+const UN_COPY = "^(old-uninstaller|Au_|Un_[A-Z]|Un\\.exe$)"; /* plant:un-copy-names */
 let OUT = "";
 const say = (l) => { process.stdout.write(l + "\n"); if (OUT) fs.appendFileSync(path.join(OUT, "legs.txt"), l + "\n"); };
 const refuse = (why) => { say("#legs refused: " + why); process.exit(NO_VERDICT); };
@@ -138,7 +141,7 @@ const PS = {
      started has ended and taskkill /T no longer reaches it): only a copy by that name whose parent is the stub or whose pid owns the
      window the driver drove, never every process of that name. */
   tempun: ["param([int]$Parent, [int]$Win)", "$rows = @()",
-    "Get-CimInstance Win32_Process | Where-Object { $_.Name -match '^(Un|Un_[A-Z]|Au_)\\.exe$' -and (($Parent -gt 0 -and $_.ParentProcessId -eq $Parent) -or ($Win -gt 0 -and $_.ProcessId -eq $Win)) } | ForEach-Object {",
+    "Get-CimInstance Win32_Process | Where-Object { $_.Name -match '" + UN_COPY + "' -and (($Parent -gt 0 -and $_.ParentProcessId -eq $Parent) -or ($Win -gt 0 -and $_.ProcessId -eq $Win)) } | ForEach-Object {",
     "  $rows += [pscustomobject]@{ pid = [int]$_.ProcessId; parent = [int]$_.ParentProcessId; path = [string]$_.ExecutablePath } }",
     "ConvertTo-Json -InputObject @($rows) -Compress"],
   mkuser: ["param([string]$Name)",
@@ -1819,8 +1822,8 @@ async function pfDotdot() {
                               it is answered as a person would (the program quit, then Retry; an OK box, OK).
    The uninstall and the second install are repeated RNR_CYCLES times (ETIUDA_RNR_CYCLES, 5 unless set), every install interactive with the
    turning animation running, never /S, since the fault is a race; the first cycle with a fault is the last.
-   IT FAILS ON: a Setup not finished within RNR_BOUND_S (a hang); a Setup or Uninstall window that stops responding (IsHungAppWindow,
-   or a wizard that does not answer WM_NULL within 5 s, SMTO_ABORTIFHUNG); a Setup that ends with an exception (an exit code of
+   IT FAILS ON: a Setup not finished within RNR_BOUND_S (a hang); an uninstall that shows no window within UN_END.firstWindowS;
+   a Setup or Uninstall window that stops responding (IsHungAppWindow, or a wizard that does not answer WM_NULL within 5 s, SMTO_ABORTIFHUNG); a Setup that ends with an exception (an exit code of
    0xC0000000 or above, such as c000041d), with any other non-zero exit code, or that shows the did-not-finish box (its code is
    the installer's own step code, shell/installer.nsh), or that Windows Error Reporting logs as crashed or hung (Application log, 1000 and 1002);
    more than one visible Setup window in one process; more than one Setup process (by the setup file's path or name) or
@@ -1882,7 +1885,7 @@ $leaf = ""; if ($Exe) { $leaf = [IO.Path]::GetFileName($Exe) }
 $pageSeen = @{}; $pagePress = @{}; $answeredSame = 0; $retries = 0; $lastPress = @{}; $seen = @{}; $lastPids = "-"; $t0 = Get-Date
 while (-not (Test-Path -LiteralPath $Stop) -and ((Get-Date) - $t0).TotalSeconds -lt $Seconds) {
   $rows = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
-    ($_.ExecutablePath -and $Exe -and $_.ExecutablePath -ieq $Exe) -or ($leaf -and $_.Name -ieq $leaf) -or ($_.Name -match '^(old-uninstaller|Au_|Un_[A-Z])') })
+    ($_.ExecutablePath -and $Exe -and $_.ExecutablePath -ieq $Exe) -or ($leaf -and $_.Name -ieq $leaf) -or ($_.Name -match '${UN_COPY}') })
   $setup = @($rows | Where-Object { ($_.ExecutablePath -and $Exe -and $_.ExecutablePath -ieq $Exe) -or ($leaf -and $_.Name -ieq $leaf) })
   $wins = @(); $press = @(); $new = @(); $hungNow = @(); $o2page = @()
   foreach ($h in [RW]::Tops()) {
@@ -1945,7 +1948,7 @@ while (-not (Test-Path -LiteralPath $Stop) -and ((Get-Date) - $t0).TotalSeconds 
   }
   $pids = (@($rows | ForEach-Object { [string]$_.ProcessId }) | Sort-Object) -join ","
   $wpp = 0; foreach ($g in @($wins | Group-Object -Property { $_.pid })) { if ($g.Count -gt $wpp) { $wpp = $g.Count } }
-  $o = [ordered]@{ t = [math]::Round(((Get-Date) - $t0).TotalSeconds, 1); setup = $setup.Count; others = $rows.Count - $setup.Count; wins = $wins.Count; wpp = $wpp; hung = $hungNow.Count }
+  $o = [ordered]@{ t = [math]::Round(((Get-Date) - $t0).TotalSeconds, 1); w = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds(); setup = $setup.Count; others = $rows.Count - $setup.Count; wins = $wins.Count; wpp = $wpp; hung = $hungNow.Count }
   if ($hungNow.Count) { $o.hungTitles = @($wins | Where-Object { $_.hung } | ForEach-Object { $_.title + " (" + $_.pid + ")" }) }
   if ($pids -ne $lastPids) {
     $o.procs = @($rows | ForEach-Object { $cl = [string]$_.CommandLine; if ($cl.Length -gt 220) { $cl = $cl.Substring(0, 220) }
@@ -2028,7 +2031,24 @@ function rnrSpawners(samples, firstPid) {
   return seen;
 }
 
-/** One phase: `exe` started with `args` beside the watcher; ends where `finished` holds, at the bound, or at a storm. */
+/* THE UNINSTALL'S END, off the samples by the wall clock this process and the watcher share, so only samples taken after the spawn
+   count. Done once a window of the uninstaller was seen and then UN_END.quiet samples in a row, the first at least UN_END.minS after
+   the spawn, show no window and none of its processes; no window within UN_END.firstWindowS ends the phase as a fault, never as done. */
+const UN_END = { minS: 5, quiet: 3, firstWindowS: 60 };
+function uninstallEnd(samples, spawnMs) {
+  const after = samples.filter((x) => Number(x.w) >= spawnMs); /* plant:un-end-after-spawn */
+  const seen = after.findIndex((x) => (x.wins | 0) > 0); /* plant:un-end-window-seen */
+  if (seen < 0) {
+    const last = after[after.length - 1];
+    return !!last && Number(last.w) - spawnMs >= UN_END.firstWindowS * 1000 ? "no window of the uninstaller within " + UN_END.firstWindowS + " s of its start" : false;
+  }
+  const tail = after.slice(seen + 1).slice(-UN_END.quiet);
+  return tail.length === UN_END.quiet && Number(tail[0].w) - spawnMs >= UN_END.minS * 1000
+    && tail.every((x) => (x.wins | 0) === 0 && (x.others | 0) === 0 && (x.setup | 0) === 0);
+}
+
+/** One phase: `exe` started with `args` beside the watcher; ends where `finished(samples, exited, spawnMs)` is true, where it gives a
+    reason (a fault), at the bound, or at a storm. */
 async function rnrRun(rec, leg, tag, exe, args, o) {
   const out = path.join(LAB, "rnr-" + leg + "-" + tag + ".jsonl"), stop = out + ".stop";
   const watcher = spawn("powershell.exe", PS_HEAD.concat([RNR_FILE(), "-Exe", o.procExe || "", "-Title", o.title, "-Product", o.product, "-Out", out,
@@ -2041,12 +2061,14 @@ async function rnrRun(rec, leg, tag, exe, args, o) {
   let code = null, exited = false;
   child.on("exit", (c) => { code = c; exited = true; });
   child.on("error", () => { exited = true; });
-  let storm = false, finished = false;
+  let storm = false, finished = false, stopped = "";
   while (Date.now() - t0 < RNR_BOUND_S * 1000) {
     await sleep(1000);
     const s = rnrRead(out), j = rnrJudge(s);
     if (o.setupRules && (j.maxSetup >= RNR_STORM_CAP || j.maxWins >= RNR_STORM_CAP)) { storm = true; break; }
-    if (o.finished(s, exited)) { finished = true; break; }
+    const end = o.finished(s, exited, t0);
+    if (end === true) { finished = true; break; }
+    if (typeof end === "string" && end) { stopped = end; break; }
   }
   const seconds = Math.round((Date.now() - t0) / 1000);
   fs.writeFileSync(stop, "stop");
@@ -2056,8 +2078,8 @@ async function rnrRun(rec, leg, tag, exe, args, o) {
   /* What is left of this phase goes by pid: the start, every process of the setup file, and the uninstaller's copies the samples saw. */
   E.killTree(child.pid);
   if (o.procExe) for (const p of procsOf(o.procExe)) E.killTree(p.pid);
-  const ran = {};
-  for (const s of samples) for (const p of s.procs || []) if (/^(old-uninstaller|Au_|Un_[A-Z])/i.test(p.name)) ran[p.pid] = true;
+  const ran = {}, unCopy = new RegExp(UN_COPY, "i");
+  for (const s of samples) for (const p of s.procs || []) if (unCopy.test(p.name)) ran[p.pid] = true;
   for (const pid of Object.keys(ran)) E.killTree(Number(pid));
   try { fs.copyFileSync(out, path.join(OUT, path.basename(out))); } catch (e) { /* no samples written */ }
   const j = rnrJudge(samples, { setupRules: o.setupRules, hungRule: o.hungRule });
@@ -2074,12 +2096,13 @@ async function rnrRun(rec, leg, tag, exe, args, o) {
   /* A Setup ends 0; any other code is a step of the installer that did not finish (README.md lists them), the box above says which. */
   else if (o.setupRules && exited && code !== 0) faults.push(o.what + " ended with exit code " + code);
   if (j.notFinished.length) rec.f(tag + "-not-finished", j.notFinished.map((n) => n.code || "?").join(","));
-  const names = [path.basename(exe), "Un_A.exe", "Au_.exe", "old-uninstaller.exe"].concat(o.procExe ? [path.basename(o.procExe)] : []);
+  const names = [path.basename(exe), "Un.exe", "Un_A.exe", "Au_.exe", "old-uninstaller.exe"].concat(o.procExe ? [path.basename(o.procExe)] : []);
   const wer = rnrWer(since, names).filter((w) => w.id === 1000 || w.id === 1002 || /^0x[cC]/.test(w.code || ""));
   if (wer.length) { rec.f(tag + "-wer", wer.map((w) => w.id + ":" + w.name + (w.code ? ":" + w.code : "")).join(",")); faults.push("Windows Error Reporting logged " + wer.map((w) => (w.id === 1002 ? "a hang of " : "a crash of ") + w.name + (w.code ? " (" + w.code + ")" : "")).join(", ")); }
   if (j.maxWpp > 1) rec.f(tag + "-per-process", j.maxWpp);
   if (j.hungSamples) rec.f(tag + "-hung", j.hungSamples);
   if (storm) faults.push("a storm, cut short at " + RNR_STORM_CAP + " after " + seconds + " s");
+  else if (stopped) faults.push(o.what + ": " + stopped);
   else if (!finished) faults.push(o.what + " had not finished after " + RNR_BOUND_S + " s");
   return { faults, finished, storm, code, exited, samples };
 }
@@ -2169,7 +2192,7 @@ async function reinstallNoReboot(rec, ask, other) {
     const un = exeOf(entry);
     if (!un || !fs.existsSync(un)) { faults.push("cycle " + c + ": no uninstaller named by the Apps entry (" + oneLine(entry) + ")"); break; }
     const unArgs = entry.slice(entry.indexOf(un) + un.length + 1).trim().split(/\s+/).filter(Boolean);
-    const unDone = (smp) => { const last = smp.slice(-3); return last.length === 3 && (last[0].t | 0) >= 5 && last.every((x) => (x.wins | 0) === 0 && (x.others | 0) === 0 && (x.setup | 0) === 0); };
+    const unDone = (smp, exited, spawnMs) => uninstallEnd(smp, spawnMs);
     const u = await rnrRun(rec, leg, p + "uninstall", un, unArgs, { title: "Uninstall", product: productOf(builds[cur]), drive: "uninstall", procExe: un, app: prog, setupRules: false, hungRule: true, what: "the uninstall", finished: unDone });
     faults.push(...u.faults.map((f) => "cycle " + c + " uninstall: " + f));
     await sleep(3000);
