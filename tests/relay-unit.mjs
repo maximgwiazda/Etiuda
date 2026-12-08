@@ -20,7 +20,7 @@ const require = createRequire(import.meta.url);
 /* Where the plants make their copies of relay files (see "the plants" in main): outside the repository, so no product file is ever written. */
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "relay-unit-plants-"));
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 674; /* a4xk and its plant: + 2; a4g2's plant retired, its hold now two lines deep (doorLive and doorHeld): - 1; the withdrawn burst: + 1 (a4g7); fold 128: 648 + 3 (relay admission) + 2 (the join link key) + 3 (door person challenge cap) + 3 (the door request id); + 6 (door slots: unsent, one person, one address, an office, a late burst, the lead told) + 7 plants */
+const EXPECTED = 562; /* 674 less the legs that proved the invitation by token, retired or rebuilt on the door; 490 checks and 72 skipped with plants off */
 
 /* The sha256 of every file under relay/ and shell/relay/, by path: the plants edit copies, so the run ends with these as it began. */
 function productShas() {
@@ -136,7 +136,7 @@ function devices(w, keys, o) {
 function invites(w, add, drop, o) {
   const opts = o || {};
   const t = opts.t != null ? opts.t : w.R.clock.now;
-  const sig = signHex(opts.signer || w.lead, C.invitesBytes(w.rt, t, add, drop, undefined, opts.dropDoor));
+  const sig = signHex(opts.signer || w.lead, C.invitesBytes(w.rt, t, add, drop, opts.dropDoor));
   const json = { add, drop, t, sig };
   if (opts.dropDoor !== undefined) json.dropDoor = opts.dropDoor;
   return call(w.R, "POST", "/relay/v1/t/" + w.rt + "/invites", { json });
@@ -167,6 +167,27 @@ async function tokenHello(w, inv, token, nonce, key, o) {
   if (body.seat === null) delete body.seat;
   if (opts.lead !== undefined) body.lead = opts.lead;
   return call(w.R, "POST", "/relay/v1/t/" + w.rt + "/session", { json: body });
+}
+/* A team whose lead has opened its door for one licence, and a certified desk's knock at it. */
+async function doorWorldTop() {
+  const R = relayEnv();
+  R.clock.now = 1800000000000;
+  const w = await world({ R });
+  w.ref = hex(16);
+  const t = R.clock.now;
+  const opened = await call(R, "POST", "/relay/v1/t/" + w.rt + "/door", { json: { refs: [w.ref], t, sig: signHex(w.lead, C.doorBytes(w.rt, t, [w.ref])) } });
+  if (opened.status !== 200) throw new Error("the door was not opened: " + JSON.stringify(opened.json));
+  return w;
+}
+async function knockAt(w, key, o) {
+  const opts = o || {};
+  const n = await challenge(w), box = hex(32), now = w.R.clock.now;
+  const cert = Object.assign({ kind: "etiuda-seat-certificate", format: 1, licence: w.ref, desk: key.pub, person: hex(32),
+    code: "ABCDEFGHJKMNPQRS", issued: now - K.HOUR, until: now + 20 * K.DAY, via: K.delegationFor(now, { fields: { may: ["licence"] } }) });
+  cert.sig = { alg: "Ed25519", keyId: K.DELEGATE.id, value: "" };
+  cert.sig.value = crypto.sign(null, C.certBytes(cert), K.DELEGATE.privateKey).toString("hex");
+  return call(w.R, "POST", "/relay/v1/t/" + w.rt + "/session", { json: { challenge: n, door: cert, key: key.keyId, pub: key.pub, box,
+    sig: signHex(opts.signer || key, C.doorHelloBytes(w.rt, n, key.keyId, box)) } });
 }
 async function sessionOf(w, key) {
   const r = await helloAs(w, key);
@@ -434,59 +455,40 @@ async function main() {
       "3i a key enrolled again opens a new session, and the session it held when withdrawn does not stay");
   }
 
-  /* ---- 4: invites ---- */
+  /* ---- 4: invites: the call drops door requests, and names nothing to add ---- */
   {
     const w = await world();
-    const token = hex(32), id = hex(16);
-    const added = await invites(w, [{ id, hash: sha(token) }], []);
-    const opened = await tokenHello(w, id, token);
-    check(added.status === 200 && opened.status === 200 && /^[0-9a-f]{64}$/.test(opened.json.session) && dumpText(w).indexOf(token) < 0,
-      "4a the lead adds an invitation by its token's sha256, the token opens a session, and the token itself is kept nowhere");
-    const forged = await invites(w, [{ id: hex(16), hash: sha(hex(32)) }], [], { signer: w.desk });
+    const added = await invites(w, [], []);
+    check(added.status === 200, "4a the lead's invitations call with nothing to add or drop is taken");
+    const named = await invites(w, [{ id: hex(16), hash: sha(hex(32)) }], []);
+    check(refused(named, "bad-signature"), "4i an invitations call that names an invitation to add is refused: nothing is added by a token");
+    const forged = await invites(w, [], [], { signer: w.desk });
     check(refused(forged, "bad-signature"), "4b invitations signed by a desk are refused");
-    const stale = await invites(w, [{ id: hex(16), hash: sha(hex(32)) }], [], { t: w.R.clock.now - 5 * MIN - 1 });
+    const stale = await invites(w, [], [], { t: w.R.clock.now - 5 * MIN - 1 });
     check(refused(stale, "nonce-stale"), "4c invitations more than 5 minutes old are refused");
     const invStale = await withVerifyCount(() => call(w.R, "POST", "/relay/v1/t/" + w.rt + "/invites", { json: {
-      add: [{ id: hex(16), hash: sha(hex(32)) }], drop: [], t: w.R.clock.now - 5 * MIN - 1, sig: "ab".repeat(64) } }));
+      add: [], drop: [], t: w.R.clock.now - 5 * MIN - 1, sig: "ab".repeat(64) } }));
     check(refused(invStale.r, "nonce-stale") && invStale.n === 0,
       "934i an invitations call more than 5 minutes old, signed with garbage, is refused nonce-stale and the signature is not checked: "
       + (invStale.r.json && invStale.r.json.error) + ", verify " + invStale.n);
     const unsignedW = await world();
-    const addUnsigned = [{ id: hex(16), hash: sha(hex(32)) }];
     const tUnsigned = unsignedW.R.clock.now;
-    const storedUnsigned = await invites(unsignedW, addUnsigned, [], { t: tUnsigned });
+    const storedUnsigned = await invites(unsignedW, [], [], { t: tUnsigned });
     const replayUnsigned = await call(unsignedW.R, "POST", "/relay/v1/t/" + unsignedW.rt + "/invites", { json: {
-      add: addUnsigned, drop: [], t: tUnsigned, sig: "ab".repeat(64) } });
+      add: [], drop: [], t: tUnsigned, sig: "ab".repeat(64) } });
     check(storedUnsigned.status === 200 && refused(replayUnsigned, "bad-signature"),
       "936e an invitations call already stored, sent again with a garbage signature, is a bad signature: "
       + (replayUnsigned.json && replayUnsigned.json.error));
-    const add2 = [{ id: hex(16), hash: sha(hex(32)) }];
-    const first = await invites(w, add2, []);
-    const replayed = await invites(w, add2, []);
-    const sameMs = await invites(w, [{ id: hex(16), hash: sha(hex(32)) }], []);
-    check(first.status === 200 && refused(replayed, "replay-counter") && sameMs.status === 200,
-      "4d the same invitations call sent twice is refused the second time, and another call in the same millisecond is taken");
+    const first = await invites(w, [], [], { t: w.R.clock.now + 1 });
+    const replayed = await invites(w, [], [], { t: w.R.clock.now + 1 });
+    check(first.status === 200 && refused(replayed, "replay-counter"),
+      "4d the same invitations call sent twice is refused the second time");
     w.R.clock.now += 6 * MIN;
-    const late = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/invites", { json: { add: add2, drop: [], t: 0,
-      sig: signHex(w.lead, C.invitesBytes(w.rt, 0, add2, [])) } });
+    const late = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/invites", { json: { add: [], drop: [], t: 0,
+      sig: signHex(w.lead, C.invitesBytes(w.rt, 0, [], [])) } });
     check(refused(late, "nonce-stale"), "4e that call replayed once its 5 minutes have passed is still refused");
-    const lots = [];
-    for (let i = 0; i < 198; i++) lots.push({ id: hex(16), hash: sha(hex(32)) });
-    const to200 = await invites(w, lots, []);
-    const over = await invites(w, [{ id: hex(16), hash: sha(hex(32)) }], []);
-    check(to200.status === 200 && refused(over, "team-size"), "4f two hundred live invitations are kept and the next is refused");
-    const t2 = hex(32), id2 = hex(16);
-    await invites(w, [{ id: id2, hash: sha(t2) }], lots.slice(0, 1).map(x => x.id));
-    const s2 = await tokenHello(w, id2, t2);
-    const sub = await socket(w, s2.json.session);
-    const dropped = await invites(w, [], [id2]);
-    const after = await since(w, s2.json.session);
-    const reopen = await tokenHello(w, id2, t2);
-    check(dropped.status === 200 && refused(sub, "not-enrolled") && refused(after, "no-hello") && refused(reopen, "token-spent"),
-      "4g a dropped invitation's session ends, no socket opened before admission, and its token opens nothing, refused as spent since it was used (F9)");
-    const shapes = await Promise.all([invites(w, [{ id: hex(16), hash: "abc" }], []), invites(w, [{ id: "x", hash: sha("a") }], []),
-      invites(w, [], ["nothex"])]);
-    check(shapes.every(r => refused(r, "bad-signature")), "4h an invitation or a drop out of shape is refused");
+    const shapes = await Promise.all([invites(w, [], ["nothex"]), invites(w, [], ["x"])]);
+    check(shapes.every(r => refused(r, "bad-signature")), "4h a drop out of shape is refused");
   }
 
   /* ---- 934 sockets, a paged prune and spent markers kept out of the scans ---- */
@@ -655,196 +657,6 @@ async function main() {
     check(refused(goneOk, "removed"), "6n a removed key whose signature holds is removed: " + (goneOk.json && goneOk.json.error));
   }
 
-  /* ---- 7: a session by invitation ---- */
-  {
-    const w = await world();
-    const token = hex(32), id = hex(16);
-    await invites(w, [{ id, hash: sha(token) }], []);
-    const first = await tokenHello(w, id, token), second = await tokenHello(w, id, token);
-    check(first.status === 200 && refused(second, "token-spent"), "7a an invitation's token opens one session and is then spent");
-    const t2 = hex(32), id2 = hex(16);
-    await invites(w, [{ id: id2, hash: sha(t2) }], []);
-    const wrong = await tokenHello(w, id2, hex(32)), hashed = await tokenHello(w, id2, sha(t2));
-    const right = await tokenHello(w, id2, t2);
-    check(refused(wrong, "not-enrolled") && refused(hashed, "not-enrolled") && right.status === 200,
-      "7b a wrong token, or the stored hash presented as the token, is refused, and the right token still opens");
-    const t3 = hex(32), id3 = hex(16);
-    await invites(w, [{ id: id3, hash: sha(t3) }], []);
-    const attacker = keyPair(true);
-    let twentieth = null;
-    for (let i = 1; i <= 20; i++) twentieth = await tokenHello(w, id3, "wrong-" + i, null, attacker);
-    const locked = await tokenHello(w, id3, "wrong-21", null, attacker);
-    const otherKey = await tokenHello(w, id3, t3);
-    check(refused(twentieth, "not-enrolled") && refused(locked, "token-tries") && otherKey.status === 200,
-      "7c twenty wrong tokens from one key are still a wrong token, the twenty-first locks that key only, and another key's right token still binds: "
-      + (twentieth.json && twentieth.json.error) + ", " + (locked.json && locked.json.error) + ", other " + otherKey.status);
-    const stray = await tokenHello(w, hex(16), t3);
-    check(refused(stray, "not-enrolled"), "7d an invitation the relay does not hold opens nothing");
-    const tTry = hex(32), idTry = hex(16), whoTry = keyPair(true);
-    await invites(w, [{ id: idTry, hash: sha(tTry) }], []);
-    const nonceTry = await challenge(w);
-    const wrongTry = await tokenHello(w, idTry, "nope", nonceTry, whoTry);
-    const reused = await tokenHello(w, idTry, tTry, nonceTry, whoTry);
-    check(refused(wrongTry, "not-enrolled") && refused(reused, "hello-replay"),
-      "7g a wrong token spends its challenge, so the same challenge cannot then bind: "
-      + (wrongTry.json && wrongTry.json.error) + ", " + (reused.json && reused.json.error));
-    const tMany = hex(32), idMany = hex(16);
-    await invites(w, [{ id: idMany, hash: sha(tMany) }], []);
-    for (let i = 0; i < 65; i++) await tokenHello(w, idMany, "nope-" + i);
-    const manyRows = w.R.stores.get(w.rt).list("tf:" + idMany + ":").length;
-    w.R.clock.now += C.CHALLENGE_MS + 1;
-    await tokenHello(w, idMany, "nope-after");
-    const afterRows = w.R.stores.get(w.rt).list("tf:" + idMany + ":").length;
-    const sixtySixth = await tokenHello(w, idMany, tMany);
-    const droppedMany = await invites(w, [], [idMany]);
-    const leftMany = w.R.stores.get(w.rt).list("tf:" + idMany + ":").length;
-    check(manyRows === 64 && afterRows === 64 && sixtySixth.status === 200 && droppedMany.status === 200 && leftMany === 0,
-      "7h sixty-five keys' wrong tries leave 64 rows, one more after those spent challenges have expired still leaves 64, the next key's right token still binds, and dropping the invitation leaves no try row: "
-      + manyRows + " then " + afterRows + ", bind " + sixtySixth.status + ", left " + leftMany);
-    const capW = await world();
-    const shares = [];
-    for (let n = 0; n < 4; n++) shares.push({ id: hex(16), hash: sha(hex(32)) });
-    await invites(capW, shares, []);
-    const nonceCap = await challenge(capW);
-    let lastCap = await tokenHello(capW, shares[0].id, "nope-0", nonceCap);
-    for (let n = 0; n < 4; n++) {
-      for (let i = n === 0 ? 1 : 0; i < 64; i++) lastCap = await tokenHello(capW, shares[n].id, "nope-" + n + "-" + i);
-    }
-    const boxCap = capW.R.stores.get(capW.rt);
-    const atCap = boxCap.list("chu:").length;
-    const over = { id: hex(16), hash: sha(hex(32)) };
-    await invites(capW, [over], []);
-    const overCap = await tokenHello(capW, over.id, "nope-over");
-    const heldCap = boxCap.list("chu:").length;
-    const stillCap = await tokenHello(capW, shares[0].id, "nope-0", nonceCap);
-    const keptCap = boxCap.get("chu:" + nonceCap) !== undefined;
-    capW.R.clock.now += C.CHALLENGE_MS + 1;
-    const laterCap = await tokenHello(capW, over.id, "nope-later");
-    const laterRows = boxCap.list("chu:").length;
-    check(refused(lastCap, "not-enrolled") && atCap === 256 && refused(overCap, "rate") && heldCap === 256
-      && refused(stillCap, "hello-replay") && keptCap
-      && refused(laterCap, "not-enrolled") && laterRows === 1,
-      "936a four invitations' wrong tries, and no list, keep spent challenges at 256, the next invitation's hello is rate, and the first spent challenge is still held; past five minutes the next wrong try is the only row: "
-      + atCap + " then " + heldCap + ", last " + (lastCap.json && lastCap.json.error) + ", over " + (overCap.json && overCap.json.error)
-      + ", replay " + (stillCap.json && stillCap.json.error) + ", later " + laterRows + " " + (laterCap.json && laterCap.json.error));
-    const shareW = await world();
-    const shareToken = hex(32), shareId = hex(16);
-    await invites(shareW, [{ id: shareId, hash: sha(shareToken) }], []);
-    const shareNonce = await challenge(shareW);
-    const shareBox = shareW.R.stores.get(shareW.rt);
-    const legacyNonce = "ab".repeat(16), junkNonce = "cd".repeat(16), legacyAt = shareW.R.clock.now;
-    shareBox.put("chu:" + legacyNonce, legacyAt);
-    shareBox.put("chu:" + junkNonce, "stale");
-    const tagged = () => shareBox.list("chu:").filter(([, row]) => row && row.inv === shareId);
-    let shareSpent = 0, shareRate = 0, shareMax = 0;
-    const firstShare = await tokenHello(shareW, shareId, "nope-0", shareNonce);
-    if (refused(firstShare, "not-enrolled")) shareSpent++;
-    else if (refused(firstShare, "rate")) shareRate++;
-    shareMax = tagged().length;
-    for (let i = 1; i < 256; i++) {
-      const answer = await tokenHello(shareW, shareId, "nope-" + i);
-      if (refused(answer, "not-enrolled")) shareSpent++;
-      else if (refused(answer, "rate")) shareRate++;
-      const n = tagged().length;
-      if (n > shareMax) shareMax = n;
-    }
-    const shareRows = tagged();
-    const shareReplay = await tokenHello(shareW, shareId, "nope-0", shareNonce);
-    const shareKept = shareBox.get("chu:" + shareNonce);
-    const shareHello = await helloAs(shareW, shareW.desk);
-    const shareKeptAfter = shareBox.get("chu:" + shareNonce) !== undefined;
-    const shareOtherId = hex(16);
-    await invites(shareW, [{ id: shareOtherId, hash: sha(hex(32)) }], []);
-    const shareOther = await tokenHello(shareW, shareOtherId, "nope-other");
-    const shareBound = await tokenHello(shareW, shareId, shareToken);
-    const shareTotal = shareBox.list("chu:").length;
-    check(C.CHALLENGE_SHARE === 64 && shareSpent === 64 && shareRate === 192 && shareMax === 64
-      && shareRows.length === 64 && shareRows.every(([, row]) => typeof row.at === "number" && row.inv === shareId)
-      && refused(shareReplay, "hello-replay") && !!shareKept && shareKept.inv === shareId
-      && shareHello.status === 200 && /^[0-9a-f]{64}$/.test(shareHello.json && shareHello.json.session)
-      && shareKeptAfter && refused(shareOther, "not-enrolled") && shareBound.status === 200
-      && shareBox.get("chu:" + legacyNonce) === legacyAt && shareBox.get("chu:" + junkNonce) === undefined
-      && shareTotal <= 256,
-      "936i 256 wrong tries on one invitation keep 64 spent challenges tagged with it, the rest are rate, and an enrolled key's hello is still issued: "
-      + shareSpent + " spent, " + shareRate + " rate, max " + shareMax + ", hello " + shareHello.status
-      + ", other " + (shareOther.json && shareOther.json.error) + ", bind " + shareBound.status
-      + ", replay " + (shareReplay.json && shareReplay.json.error) + ", rows " + shareTotal);
-    const scan = await world();
-    const scanBox = scan.R.stores.get(scan.rt);
-    for (let i = 0; i < 1000; i++) scanBox.put("inv:" + hex(16), { spent: true, spentAt: 1, key: hex(32), pub: hex(32), hash: hex(32) });
-    let scanLists = 0;
-    const scanList = scanBox.list.bind(scanBox);
-    scanBox.list = (prefix, opts) => { if (prefix === "inv:") scanLists++; return scanList(prefix, opts); };
-    const scanHello = await helloAs(scan, keyPair(true));
-    check(refused(scanHello, "not-enrolled") && scanLists === 0,
-      "7i a key hello beside a thousand invitations reads none of them: lists " + scanLists + ", " + (scanHello.json && scanHello.json.error));
-    const indexed = await world();
-    const indexedWho = keyPair(true), indexedId = hex(16);
-    indexed.R.stores.get(indexed.rt).put("inv:" + indexedId, { hash: hex(32), fails: 0, spent: true, uploaded: false, at: 1,
-      spentAt: indexed.R.clock.now, ord: 5, key: indexedWho.keyId, pub: indexedWho.pub });
-    const indexedBefore = await helloAs(indexed, indexedWho);
-    await since(indexed, await sessionOf(indexed, indexed.lead));
-    const indexedAfter = await helloAs(indexed, indexedWho);
-    check(refused(indexedBefore, "not-enrolled") && indexedAfter.status === 200 && indexedAfter.json && indexedAfter.json.invite === true,
-      "7p a binding kept before the index existed is not resumed until the next prune, and then it is: "
-      + (indexedBefore.json && indexedBefore.json.error) + ", after " + indexedAfter.status);
-    const boundW = await world();
-    const whoOld = keyPair(true), whoNew = keyPair(true);
-    const tokenOld = hex(32), idOld = hex(16), tokenKeep = hex(32), idKeep = hex(16), tokenNew = hex(32), idNew = hex(16);
-    await invites(boundW, [{ id: idOld, hash: sha(tokenOld) }, { id: idKeep, hash: sha(tokenKeep) }], []);
-    const helloOld = await tokenHello(boundW, idOld, tokenOld, null, whoOld);
-    const helloKeep = await tokenHello(boundW, idKeep, tokenKeep, null, whoNew);
-    const boxBound = boundW.R.stores.get(boundW.rt);
-    const spentOld = (boxBound.get("inv:" + idOld) || {}).spentAt;
-    boundW.R.clock.now = spentOld + C.KEEP_MS;
-    await invites(boundW, [{ id: idNew, hash: sha(tokenNew) }], []);
-    const helloNew = await tokenHello(boundW, idNew, tokenNew, null, whoNew);
-    boundW.R.clock.now += 1;
-    const prunedBound = await since(boundW, await sessionOf(boundW, boundW.lead));
-    const oldBk = boxBound.get("bk:" + whoOld.keyId), newBk = boxBound.get("bk:" + whoNew.keyId);
-    check(helloOld.status === 200 && helloKeep.status === 200 && helloNew.status === 200 && prunedBound.status === 200
-      && boxBound.get("inv:" + idOld) === undefined && JSON.stringify(boxBound.get("sp:" + idOld)) === "{\"spent\":true}"
-      && oldBk === undefined && boxBound.get("inv:" + idKeep) === undefined
-      && boxBound.get("inv:" + idNew) !== undefined && newBk === idNew,
-      "936g a pruned invitation takes its bk row with it, and a newer binding of a key whose older invitation is pruned in the same pass stays: "
-      + "old " + (oldBk === undefined ? "gone" : oldBk) + ", newer " + newBk);
-
-    /* F9 of the slice 1 review: a spent invitation stays spent past the 30-day keep, whether the lead sends its id again or
-       not, and the relay keeps of it only that it was spent. The test architect's f9 reproduction is 7e, its control 7E. */
-    const t5 = hex(32), id5 = hex(16);
-    await invites(w, [{ id: id5, hash: sha(t5) }], []);
-    const used = await tokenHello(w, id5, t5);
-    w.R.clock.now += 1000;
-    const again = await invites(w, [{ id: id5, hash: sha(t5) }], []);
-    const early = await tokenHello(w, id5, t5);
-    check(used.status === 200 && again.status === 200 && refused(early, "token-spent"),
-      "7E f9-control: before the keep is over a spent invitation's token is refused as spent, the lead sending its id again included");
-    w.R.clock.now += C.KEEP_MS + 1;
-    const pruned = await since(w, await sessionOf(w, w.lead));
-    const late = await tokenHello(w, id5, t5);
-    w.R.clock.now += 1000;
-    const revive = await invites(w, [{ id: id5, hash: sha(t5) }], []);
-    const after = await tokenHello(w, id5, t5);
-    const kept = w.R.stores.get(w.rt).get("sp:" + id5);
-    check(pruned.status === 200 && refused(late, "token-spent") && revive.status === 200 && refused(after, "token-spent")
-      && w.R.stores.get(w.rt).get("inv:" + id5) === undefined && JSON.stringify(kept) === "{\"spent\":true}",
-      "7e f9: past the 30-day keep, its prune run, a spent invitation's token is still refused as spent, the lead sending its id again makes"
-      + " it live in no way, and the relay keeps of it only that it was spent: " + (late.json && late.json.error) + ", then "
-      + (after.json && after.json.error || "a session") + ", kept " + JSON.stringify(kept));
-    const t6 = hex(32), id6 = hex(16), t7 = hex(32), id7 = hex(16);
-    await invites(w, [{ id: id6, hash: sha(t6) }, { id: id7, hash: sha(t7) }], []);
-    const used6 = await tokenHello(w, id6, t6);
-    w.R.clock.now += 1000;
-    await invites(w, [], [id6, id7]);
-    w.R.clock.now += 1000;
-    const back = await invites(w, [{ id: id6, hash: sha(t6) }, { id: id7, hash: sha(t7) }], []);
-    const spent6 = await tokenHello(w, id6, t6), fresh7 = await tokenHello(w, id7, t7);
-    check(used6.status === 200 && back.status === 200 && refused(spent6, "token-spent") && fresh7.status === 200
-      && w.R.stores.get(w.rt).get("inv:" + id6) === undefined && JSON.stringify(w.R.stores.get(w.rt).get("sp:" + id6)) === "{\"spent\":true}",
-      "7f a spent invitation the lead drops and then sends again stays spent, kept as only that it was spent, while one dropped unused may"
-      + " be sent again and opens: " + (spent6.json && spent6.json.error || "a session") + ", the unused " + fresh7.status);
-  }
-
   /* ---- 8: reads are gated, and a session ends ---- */
   {
     const w = await world();
@@ -1009,12 +821,11 @@ async function main() {
       + (high.status === 200 ? "accepted" : (high.json && high.json.error)) + ", at the team's epoch " + atOne.status);
   }
 
-  /* ---- 10: the one invitation upload ---- */
+  /* ---- 10: the door request's one upload ---- */
   {
-    const w = await world();
-    const token = hex(32), id = hex(16), joiner = keyPair(true), newDesk = "k-" + hex(8);
-    await invites(w, [{ id, hash: sha(token) }], []);
-    const s = (await tokenHello(w, id, token, null, joiner)).json.session;
+    const w = await doorWorldTop();
+    const joiner = keyPair(true), newDesk = "k-" + hex(8);
+    const s = (await knockAt(w, joiner)).json.session;
     const sealJoin = (who, counter, extra) => B.seal(Object.assign({ relayTeamId: w.rt, epoch: 1, teamKey: crypto.randomBytes(32),
       writer: { keyId: who.keyId, privateKey: who.privateKey }, path: "desks/" + newDesk + "/join.json", body: "ask", counter,
       place: "desk:" + newDesk, kind: "file" }, extra || {}));
@@ -1029,140 +840,17 @@ async function main() {
     const join = sealJoin(joiner, 1);
     const ok = await put(w, s, join, { extra: { pub: joiner.pub } });
     const second = await put(w, s, sealJoin(joiner, 2), { extra: { pub: joiner.pub } });
-    check(ok.status === 200 && refused(second, "token-spent"), "10a an invitation's session makes one upload, by a writer not enrolled at a desk place nobody holds, and no second");
+    check(ok.status === 200 && refused(second, "token-spent"), "10a a door request's session makes one upload, by a writer not enrolled at a desk place nobody holds, and no second");
     check(refused(tooBig, "blob-size") && refused(rootJoin, "outside-place") && refused(taken, "outside-place"),
-      "10b an invitation's upload over 64 KB, at the root or at an enrolled desk's place is refused");
+      "10b a door request's upload over 64 KB, at the root or at an enrolled desk's place is refused");
     check(refused(enrolledVia, "no-hello") && refused(mismatch, "bad-signature"),
       "10c an enrolled key uploads only under its own hello, and a writer whose id does not come from its public key is refused");
     const lead = await sessionOf(w, w.lead);
     const read = await getBlob(w, lead, join.id);
     check(read.status === 200 && read.meta.pub === joiner.pub && read.meta.writer === joiner.keyId, "10d the lead reads the join file with the public key it was signed under");
-    const t2 = hex(32), id2 = hex(16);
-    await invites(w, [{ id: id2, hash: sha(t2) }], []);
-    const s2 = (await tokenHello(w, id2, t2, null, w.desk)).json.session;
     await devices(w, w.devs.slice(1));
-    const removedVia = await put(w, s2, B.seal({ relayTeamId: w.rt, epoch: 1, teamKey: crypto.randomBytes(32),
-      writer: { keyId: w.desk.keyId, privateKey: w.desk.privateKey }, path: "desks/k-new/x.json", body: "x", counter: 3,
-      place: "desk:k-" + hex(8), kind: "file" }), { extra: { pub: w.desk.pub } });
-    check(refused(removedVia, "removed"), "10e a withdrawn key cannot come back through an invitation's session");
-
-    /* N4: the token's one session binds the desk's key where the hello names it and is signed by it. Until the one upload, that
-       key's own hello opens the invitation's session again, the session before it let go; the token stays spent. */
-    const t3 = hex(32), id3 = hex(16), asker = keyPair(true), askDesk = "k-" + hex(8);
-    await invites(w, [{ id: id3, hash: sha(t3) }], []);
-    const n3 = await challenge(w);
-    const bound = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/session", { json: { challenge: n3, invite: t3, inv: id3,
-      key: asker.keyId, pub: asker.pub, sig: signHex(asker, C.helloBytes(w.rt, n3, asker.keyId)), seat: seatOf(w, asker.pub) } });
-    const tokenAgain = await tokenHello(w, id3, t3);
-    const resumed = await helloAs(w, asker);
-    const strangerKey = await helloAs(w, keyPair(true));
-    const firstGone = await since(w, bound.json && bound.json.session);
-    check(bound.status === 200 && bound.json.invite === true && refused(tokenAgain, "token-spent") && resumed.status === 200
-      && resumed.json.invite === true && refused(strangerKey, "not-enrolled") && refused(firstGone, "no-hello"),
-      "10f a token hello signed by the desk's key binds it: that key's own hello opens the invitation's session again, marked as the"
-      + " invitation's, and lets the one before it go, while the token stays spent and another key opens nothing: "
-      + (resumed.json && resumed.json.error || "resumed") + ", the token " + (tokenAgain.json && tokenAgain.json.error));
-    const sealAsk = (who, counter) => B.seal({ relayTeamId: w.rt, epoch: 1, teamKey: crypto.randomBytes(32),
-      writer: { keyId: who.keyId, privateKey: who.privateKey }, path: "desks/" + askDesk + "/join.json", body: "ask", counter,
-      place: "desk:" + askDesk, kind: "file" });
-    const usurper = keyPair(true);
-    const rs = resumed.json && resumed.json.session;
-    const byUsurper = await put(w, rs, sealAsk(usurper, 1), { extra: { pub: usurper.pub } });
-    const askBlob = sealAsk(asker, 1);
-    const askUp = await put(w, rs, askBlob, { extra: { pub: asker.pub } });
-    const askSecond = await put(w, rs, sealAsk(asker, 2), { extra: { pub: asker.pub } });
-    const afterUp = await helloAs(w, asker);
-    const afterToken = afterUp.json && afterUp.json.session;
-    const listed = await since(w, afterToken);
-    const fetched = await getBlob(w, afterToken, askBlob.id);
-    const heard = await socket(w, afterToken);
-    const answer = B.seal({ relayTeamId: w.rt, epoch: 1, teamKey: crypto.randomBytes(32),
-      writer: { keyId: w.lead.keyId, privateKey: w.lead.privateKey }, path: "join-answer.json", body: "joined", counter: 1,
-      place: null, kind: "file", id: id3 });
-    answer.place = "answer:" + id3;
-    const posted = await put(w, lead, answer);
-    const opened = await getBlob(w, afterToken, id3);
-    const leadSees = await getBlob(w, lead, id3);
-    const leadList = await since(w, lead);
-    const onList = leadList.status === 200 && Array.isArray(leadList.json) && leadList.json.some(e => e.meta && e.meta.id === id3);
-    check(refused(byUsurper, "no-hello") && askUp.status === 200 && refused(askSecond, "token-spent")
-      && afterUp.status === 200 && afterUp.json.invite === true
-      && refused(listed, "not-enrolled") && refused(fetched, "not-enrolled") && refused(heard, "not-enrolled")
-      && posted.status === 200 && opened.status === 200 && opened.meta && opened.meta.place === "answer:" + id3
-      && refused(leadSees, "missing") && leadList.status === 200 && !onList,
-      "10g the session a bound key opens again makes the invitation's one upload, by that key alone, and once it is made that key"
-      + " reads only the answer and a second upload is refused: another writer " + (byUsurper.json && byUsurper.json.error) + ", a second upload "
-      + (askSecond.json && askSecond.json.error) + ", the key's hello after " + afterUp.status + ", the list " + listed.status
-      + ", the join fetch " + fetched.status + ", the answer " + (opened.status) + (opened.json && opened.json.error ? " " + opened.json.error : ""));
-    const t4 = hex(32), id4 = hex(16), unsigned = keyPair(true);
-    await invites(w, [{ id: id4, hash: sha(t4) }], []);
-    const n4 = await challenge(w);
-    const loose = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/session", { json: { challenge: n4, invite: t4, inv: id4,
-      key: unsigned.keyId, pub: unsigned.pub, sig: signHex(keyPair(true), C.helloBytes(w.rt, n4, unsigned.keyId)), seat: seatOf(w, unsigned.pub) } });
-    const looseKey = await helloAs(w, unsigned);
-    const held4 = w.R.stores.get(w.rt).get("inv:" + id4) || {};
-    const n4b = await challenge(w);
-    const later = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/session", { json: { challenge: n4b, invite: t4, inv: id4,
-      key: unsigned.keyId, pub: unsigned.pub, sig: signHex(unsigned, C.helloBytes(w.rt, n4b, unsigned.keyId)), seat: seatOf(w, unsigned.pub) } });
-    check(refused(loose, "bad-signature") && refused(looseKey, "not-enrolled") && held4.spent !== true && !("key" in held4)
-      && later.status === 200 && later.json.invite === true,
-      "10h a token hello naming a key it is not signed by is refused and spends nothing, and a later hello signed by that key opens");
-
-    /* The resume's own signature (C1 of the test architect's read of cf90c15): a hello naming a bound key, signed by another
-       key or by none, opens nothing and lets no session go, so the desk's resumed session still lists. Were the resume to stop
-       verifying its hello under the bound key, anyone who knew that key's id would open the invitation's session and knock the
-       desk's out, and 10i goes red. */
-    const t5 = hex(32), id5 = hex(16), binder = keyPair(true);
-    await invites(w, [{ id: id5, hash: sha(t5) }], []);
-    const n5 = await challenge(w);
-    const bind5 = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/session", { json: { challenge: n5, invite: t5, inv: id5,
-      key: binder.keyId, pub: binder.pub, sig: signHex(binder, C.helloBytes(w.rt, n5, binder.keyId)), seat: seatOf(w, binder.pub) } });
-    const own = await helloAs(w, binder);
-    const forged = await helloAs(w, binder, { signer: keyPair(true) });
-    const bare = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/session", { json: { challenge: await challenge(w), key: binder.keyId } });
-    const stillAlive = await getBlob(w, own.json && own.json.session, id5);
-    check(bind5.status === 200 && own.status === 200 && own.json.invite === true && refused(forged, "bad-signature")
-      && refused(bare, "bad-signature") && refused(stillAlive, "missing"),
-      "10i a hello naming a bound key, signed by another key or by none, opens nothing and lets no session go: the forged one "
-      + (forged.json && forged.json.error || "OPENED A SESSION") + ", the unsigned one " + (bare.json && bare.json.error || "OPENED A SESSION")
-      + ", the desk's resumed session then checking its own answer " + stillAlive.status);
-  }
-
-  /* A bound key's resume ends when the invitation's 30-day keep does, whether or not a list has pruned the record by then (C2
-     of the test architect's read of cf90c15): two keys bound at the same moment; one resumes a minute inside the keep, the
-     other a minute past it with no list between; the session opened inside the keep then tries the one upload past the keep,
-     before a list prunes the record and after. */
-  {
-    const w = await world();
-    async function bindTo(who) {
-      const token = hex(32), id = hex(16);
-      await invites(w, [{ id, hash: sha(token) }], []);
-      const n = await challenge(w);
-      const r = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/session", { json: { challenge: n, invite: token, inv: id,
-        key: who.keyId, pub: who.pub, sig: signHex(who, C.helloBytes(w.rt, n, who.keyId)), seat: seatOf(w, who.pub) } });
-      return { id, ok: r.status === 200 && r.json.invite === true };
-    }
-    const early = keyPair(true), late = keyPair(true), earlyDesk = "k-" + hex(8);
-    const a = await bindTo(early), b = await bindTo(late);
-    w.R.clock.now += C.KEEP_MS - MIN;
-    const inside = await helloAs(w, early);
-    w.R.clock.now += 2 * MIN;
-    const past = await helloAs(w, late);
-    const ask = counter => B.seal({ relayTeamId: w.rt, epoch: 1, teamKey: crypto.randomBytes(32),
-      writer: { keyId: early.keyId, privateKey: early.privateKey }, path: "desks/" + earlyDesk + "/join.json", body: "ask", counter,
-      place: "desk:" + earlyDesk, kind: "file" });
-    const s = inside.json && inside.json.session;
-    const unpruned = await put(w, s, ask(1), { extra: { pub: early.pub } });
-    const listed = await since(w, await sessionOf(w, w.lead));
-    const kept = w.R.stores.get(w.rt).get("sp:" + a.id);
-    const pruned = await put(w, s, ask(2), { extra: { pub: early.pub } });
-    const said = r => (r.json && r.json.error) || String(r.status);
-    check(a.ok && b.ok && inside.status === 200 && inside.json.invite === true && refused(past, "not-enrolled")
-      && refused(unpruned, "token-spent") && listed.status === 200 && w.R.stores.get(w.rt).get("inv:" + a.id) === undefined && JSON.stringify(kept) === "{\"spent\":true}"
-      && refused(pruned, "token-spent"),
-      "10j a bound key's resume ends when the invitation's 30-day keep does, a list between or not: a minute inside the keep "
-      + said(inside) + ", a minute past it with no list between " + said(past) + "; the session opened inside the keep uploads past"
-      + " it " + said(unpruned) + " before a list and " + said(pruned) + " after the list kept " + JSON.stringify(kept));
+    const removedKnock = await knockAt(w, w.desk);
+    check(refused(removedKnock, "removed"), "10e a withdrawn key cannot come back by knocking at the door");
   }
 
   /* ---- 11: chains and deletions ---- */
@@ -1324,16 +1012,32 @@ async function main() {
     const w = await world();
     const lead = await sessionOf(w, w.lead);
     await put(w, lead, sealAs(w, w.lead, "guide.ec", 2));
-    const token = hex(32), id = hex(16);
-    await invites(w, [{ id, hash: sha(token) }], []);
-    await tokenHello(w, id, token);
     w.R.restart();
     const replay = await put(w, lead, sealAs(w, w.lead, "guide.ec", 2));
     const next = await put(w, lead, sealAs(w, w.lead, "guide.ec", 3));
     const oldRev = await devices(w, w.devs, { rev: w.rev });
-    const spent = await tokenHello(w, id, token);
-    check(refused(replay, "replay-counter") && next.status === 200 && refused(oldRev, "replay-rev") && refused(spent, "token-spent"),
-      "15a after a restart the counter and rev floors and a spent invitation hold, and the session still serves until its time");
+    check(refused(replay, "replay-counter") && next.status === 200 && refused(oldRev, "replay-rev"),
+      "15a after a restart the counter and rev floors hold, and the session still serves until its time");
+  }
+
+  /* ---- the spent challenges are capped at 256, and a pruned door request takes its binding with it ---- */
+  {
+    const w = await world();
+    const box = w.R.stores.get(w.rt);
+    for (let i = 0; i < 256; i++) box.put("chu:" + hex(16), { at: w.R.clock.now });
+    const capped = await helloAs(w, w.desk);
+    check(refused(capped, "rate"), "936a with 256 spent challenges held, a hello for a session is refused rate: " + (capped.json && capped.json.error));
+    const p = await doorWorldTop();
+    const who = keyPair(true), deskN = "k-" + hex(8);
+    const hello = await knockAt(p, who);
+    const up = await put(p, hello.json && hello.json.session, B.seal({ relayTeamId: p.rt, epoch: 1, teamKey: crypto.randomBytes(32),
+      writer: { keyId: who.keyId, privateKey: who.privateKey }, path: "desks/" + deskN + "/join.json", body: "ask", counter: 1,
+      place: "desk:" + deskN, kind: "file" }), { extra: { pub: who.pub } });
+    const before = p.R.stores.get(p.rt).get("bk:" + who.keyId) !== undefined;
+    p.R.clock.now += C.KEEP_MS + 1;
+    await since(p, await sessionOf(p, p.lead));
+    check(hello.status === 200 && up.status === 200 && before && p.R.stores.get(p.rt).get("bk:" + who.keyId) === undefined,
+      "936g a door request pruned past its keep takes its bk row with it: bound " + before);
   }
 
   /* ---- a reserved device name is not enrolled. writerOf would refuse it, so the relay refuses it too. ---- */
@@ -1497,64 +1201,15 @@ async function main() {
     });
     check(shapeLift.turned && shapeLift.back, "6o lifting plant:hello-shape lets a hello with a bad signature open a session, and the product file is never written: "
       + shapeLift.detail + ", sha " + (shapeLift.back ? "restored" : "differs"));
-    const keyLift = await liftCore("plant:token-key", async () => {
-      const p = await world();
-      const token = hex(32), id = hex(16), who = keyPair(true);
-      await invites(p, [{ id, hash: sha(token) }], []);
-      for (let i = 1; i <= 20; i++) await tokenHello(p, id, "wrong-" + i, null, who);
-      const right = await tokenHello(p, id, token, null, who);
-      return right.status === 200;
-    });
-    check(keyLift.turned && keyLift.back, "7j lifting plant:token-key lets a key past its twenty wrong tokens bind with the right one, and the product file is never written: "
-      + keyLift.detail + ", sha " + (keyLift.back ? "restored" : "differs"));
-    const capLift = await liftCore("plant:try-cap", async () => {
-      const p = await world();
-      const token = hex(32), id = hex(16);
-      await invites(p, [{ id, hash: sha(token) }], []);
-      for (let i = 0; i < 64; i++) await tokenHello(p, id, "nope-" + i);
-      p.R.clock.now += C.CHALLENGE_MS + 1;
-      await tokenHello(p, id, "nope-64");
-      return p.R.stores.get(p.rt).list("tf:" + id + ":").length === 65;
-    });
-    check(capLift.turned && capLift.back, "7k lifting plant:try-cap keeps a sixty-fifth key's wrong try once the spent challenges have expired, and the product file is never written: "
-      + capLift.detail + ", sha " + (capLift.back ? "restored" : "differs"));
-    const spendTry = await liftCore("plant:try-spend", async () => {
-      const p = await world();
-      const token = hex(32), id = hex(16), who = keyPair(true);
-      await invites(p, [{ id, hash: sha(token) }], []);
-      const nonce = await challenge(p);
-      await tokenHello(p, id, "nope", nonce, who);
-      const again = await tokenHello(p, id, token, nonce, who);
-      return again.status === 200;
-    });
-    check(spendTry.turned && spendTry.back, "7l lifting plant:try-spend lets a wrong token's challenge bind on the retry, and the product file is never written: "
-      + spendTry.detail + ", sha " + (spendTry.back ? "restored" : "differs"));
     const challengeCap = await liftCore("plant:challenge-cap", async () => {
       const p = await world();
-      const ids = [];
-      for (let n = 0; n < 4; n++) {
-        const id = hex(16);
-        ids.push(id);
-        await invites(p, [{ id, hash: sha(hex(32)) }], []);
-      }
-      for (let n = 0; n < 4; n++) for (let i = 0; i < 64; i++) await tokenHello(p, ids[n], "nope-" + n + "-" + i);
-      const overId = hex(16);
-      await invites(p, [{ id: overId, hash: sha(hex(32)) }], []);
-      const last = await tokenHello(p, overId, "nope-over");
-      return p.R.stores.get(p.rt).list("chu:").length > 256 || !refused(last, "rate");
+      const box = p.R.stores.get(p.rt);
+      for (let i = 0; i < 256; i++) box.put("chu:" + hex(16), { at: p.R.clock.now });
+      const got = await helloAs(p, p.desk);
+      return got.status === 200;
     });
-    check(challengeCap.turned && challengeCap.back, "936b lifting plant:challenge-cap lets a fifth invitation's wrong try keep a 257th spent challenge, and the product file is never written: "
+    check(challengeCap.turned && challengeCap.back, "936b lifting plant:challenge-cap lets a 257th spent challenge be kept, so a hello is taken where it is refused rate, and the product file is never written: "
       + challengeCap.detail + ", sha " + (challengeCap.back ? "restored" : "differs"));
-    const shareLift = await liftCore("plant:challenge-share", async () => {
-      const p = await world();
-      const id = hex(16);
-      await invites(p, [{ id, hash: sha(hex(32)) }], []);
-      for (let i = 0; i < 256; i++) await tokenHello(p, id, "nope-" + i);
-      const hello = await helloAs(p, p.desk);
-      return hello.status !== 200;
-    });
-    check(shareLift.turned && shareLift.back, "936j lifting plant:challenge-share lets one invitation's wrong tries fill the spent challenges, so an enrolled key's hello is refused, and the product file is never written: "
-      + shareLift.detail + ", sha " + (shareLift.back ? "restored" : "differs"));
     const devFreshLift = await liftCore("plant:devices-fresh", async () => {
       const w = await world();
       const got = await withVerifyCount(() => call(w.R, "POST", "/relay/v1/t/" + w.rt + "/devices", { json: {
@@ -1566,7 +1221,7 @@ async function main() {
     const invFreshLift = await liftCore("plant:invites-fresh", async () => {
       const w = await world();
       const got = await withVerifyCount(() => call(w.R, "POST", "/relay/v1/t/" + w.rt + "/invites", { json: {
-        add: [{ id: hex(16), hash: sha(hex(32)) }], drop: [], t: w.R.clock.now - 5 * MIN - 1, sig: "ab".repeat(64) } }));
+        add: [], drop: [], t: w.R.clock.now - 5 * MIN - 1, sig: "ab".repeat(64) } }));
       return !refused(got.r, "nonce-stale") && got.n > 0;
     });
     check(invFreshLift.turned && invFreshLift.back, "934k lifting plant:invites-fresh checks that garbage signature, and the product file is never written: "
@@ -1581,26 +1236,26 @@ async function main() {
       + devUnsigned.detail + ", sha " + (devUnsigned.back ? "restored" : "differs"));
     const invUnsigned = await liftCore("plant:invites-unsigned", async () => {
       const w = await world();
-      const add = [{ id: hex(16), hash: sha(hex(32)) }];
       const t = w.R.clock.now;
-      const first = await invites(w, add, [], { t });
+      const first = await invites(w, [], [], { t });
       const again = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/invites", { json: {
-        add, drop: [], t, sig: "ab".repeat(64) } });
+        add: [], drop: [], t, sig: "ab".repeat(64) } });
       return first.status === 200 && !refused(again, "bad-signature");
     });
     check(invUnsigned.turned && invUnsigned.back, "936f lifting plant:invites-unsigned tells an unsigned repeat that the body was stored, and the product file is never written: "
       + invUnsigned.detail + ", sha " + (invUnsigned.back ? "restored" : "differs"));
     const bindingDrop = await liftCore("plant:binding-drop", async () => {
-      const p = await world();
-      const who = keyPair(true);
-      const token = hex(32), id = hex(16);
-      await invites(p, [{ id, hash: sha(token) }], []);
-      const hello = await tokenHello(p, id, token, null, who);
+      const p = await doorWorldTop();
+      const who = keyPair(true), deskN = "k-" + hex(8);
+      const hello = await knockAt(p, who);
+      const up = await put(p, hello.json && hello.json.session, B.seal({ relayTeamId: p.rt, epoch: 1, teamKey: crypto.randomBytes(32),
+        writer: { keyId: who.keyId, privateKey: who.privateKey }, path: "desks/" + deskN + "/join.json", body: "ask", counter: 1,
+        place: "desk:" + deskN, kind: "file" }), { extra: { pub: who.pub } });
       p.R.clock.now += C.KEEP_MS + 1;
       await since(p, await sessionOf(p, p.lead));
-      return hello.status === 200 && p.R.stores.get(p.rt).get("bk:" + who.keyId) !== undefined;
+      return hello.status === 200 && up.status === 200 && p.R.stores.get(p.rt).get("bk:" + who.keyId) !== undefined;
     });
-    check(bindingDrop.turned && bindingDrop.back, "936h lifting plant:binding-drop leaves a bk row after its invitation is pruned, and the product file is never written: "
+    check(bindingDrop.turned && bindingDrop.back, "936h lifting plant:binding-drop leaves a bk row after its door request is pruned, and the product file is never written: "
       + bindingDrop.detail + ", sha " + (bindingDrop.back ? "restored" : "differs"));
     const pageLift = await liftCore("plant:kx-page", async () => {
       const p = await world();
@@ -1619,18 +1274,6 @@ async function main() {
     });
     check(pageLift.turned && pageLift.back, "934p lifting plant:kx-page reads every future kx row, and the product file is never written: "
       + pageLift.detail + ", sha " + (pageLift.back ? "restored" : "differs"));
-    const markLift = await liftCore("plant:spent-mark", async () => {
-      const p = await world();
-      const token = hex(32), id = hex(16);
-      await invites(p, [{ id, hash: sha(token) }], []);
-      await tokenHello(p, id, token);
-      p.R.clock.now += C.KEEP_MS + 1;
-      await since(p, await sessionOf(p, p.lead));
-      const late = await tokenHello(p, id, token);
-      return !refused(late, "token-spent");
-    });
-    check(markLift.turned && markLift.back, "934r lifting plant:spent-mark lets a pruned token hello answer as anything but spent, and the product file is never written: "
-      + markLift.detail + ", sha " + (markLift.back ? "restored" : "differs"));
   }
   /* A re-enrol deletes the session marked removed. Lifting that line leaves the old bearer removed, and the row standing. */
   {
@@ -1649,253 +1292,6 @@ async function main() {
   }
   /* E4: once the relay has accepted an invitation's request, the desk that asked withdraws it with a deletion of that request on the
      invitation's session. The lead no longer reads it, a yes on its way does not enrol the key, and a request sent again asks anew. */
-  {
-    const inviteRow = (w, id) => w.R.stores.get(w.rt).get("inv:" + id) || {};
-    const deletionOf = (w, who, place, supersedes, counter, signer) => {
-      const b = B.seal({ relayTeamId: w.rt, epoch: 1, teamKey: crypto.randomBytes(32), writer: { keyId: who.keyId, privateKey: (signer || who).privateKey },
-        path: "desks/" + place.slice(5) + "/join.json", body: "", counter, place, kind: "delete", supersedes });
-      return b;
-    };
-    const answerOf = (w, id, counter) => {
-      const b = B.seal({ relayTeamId: w.rt, epoch: 1, teamKey: crypto.randomBytes(32), writer: { keyId: w.lead.keyId, privateKey: w.lead.privateKey },
-        path: "join-answer.json", body: "{}", counter, kind: "file", id });
-      b.place = "answer:" + id;
-      return b;
-    };
-    /* A desk asks by invitation and its request is up: the relay has accepted it. */
-    async function asked(w) {
-      const token = hex(32), id = hex(16), who = keyPair(true), place = "desk:k-" + hex(8);
-      w.R.clock.now += 1;
-      await invites(w, [{ id, hash: sha(token) }], []);
-      const hello = await boundHello(w, who, id, token);
-      const s = hello.json && hello.json.session;
-      const ask = sealJoin(w, who, 1, place);
-      const up = await put(w, s, ask, { extra: { pub: who.pub } });
-      return { id, who, place, s, ask, ok: hello.status === 200 && up.status === 200 };
-    }
-    /* Withdraw, then the lead's yes on its way: the key in a new set, and the answer joined. */
-    async function withdrawnYes() {
-      const w = await world();
-      const a = await asked(w);
-      const lead = await sessionOf(w, w.lead);
-      const gone = await put(w, a.s, deletionOf(w, a.who, a.place, a.ask.id, 2));
-      const old = await getBlob(w, lead, a.ask.id);
-      const listed = await since(w, lead);
-      const del = (listed.json || []).filter(e => e.meta && e.meta.writer === a.who.keyId && e.meta.del === true).length;
-      const yes = await devices(w, w.devs.concat([{ id: a.who.keyId, pub: a.who.pub, desk: a.place.slice(5) }]));
-      const answered = await put(w, lead, answerOf(w, a.id, 9));
-      const row = inviteRow(w, a.id);
-      const enrolled = w.R.stores.get(w.rt).get("dev:" + a.who.keyId) !== undefined;
-      const again = await helloAs(w, a.who);
-      return { w, a, ok: a.ok, gone: gone.status, old: old.status, del, yes: yes.json && yes.json.error || yes.status,
-        answered: answered.json && answered.json.error || answered.status, withdrawn: row.withdrawn === true, uploaded: row.uploaded === true,
-        enrolled, invite: !!(again.json && again.json.invite === true) };
-    }
-    const withdrawnOk = g => g.ok && g.gone === 200 && g.old === 410 && g.del === 1 && g.yes === "withdrawn" && g.answered === "withdrawn"
-      && g.withdrawn && !g.uploaded && !g.enrolled && g.invite;
-    const told = g => JSON.stringify(Object.assign({}, g, { w: undefined, a: undefined }));
-    const g = await withdrawnYes();
-    check(withdrawnOk(g), "995a a desk withdraws the request the relay has accepted: the lead no longer reads it and is listed its deletion, and the lead's yes on its way"
-      + " neither enrols the key nor takes the answer joined: " + told(g));
-    /* Ask again: the same key sends its request anew on the same invitation's session, and the lead's yes then enrols it. */
-    async function askedAgain() {
-      const r = await withdrawnYes();
-      const { w, a } = r;
-      const lead = await sessionOf(w, w.lead);
-      const s = (await helloAs(w, a.who)).json.session;
-      const prior = (w.R.stores.get(w.rt).list("blob:").map(([, m]) => m).find(m => m.writer === a.who.keyId && m.del) || {}).id;
-      const anew = B.seal({ relayTeamId: w.rt, epoch: 1, teamKey: crypto.randomBytes(32), writer: { keyId: a.who.keyId, privateKey: a.who.privateKey },
-        path: "desks/" + a.place.slice(5) + "/join.json", body: "ask 3", counter: 3, place: a.place, kind: "file", supersedes: prior });
-      const re = await put(w, s, anew, { extra: { pub: a.who.pub } });
-      const listed = (await since(w, lead)).json || [];
-      const seen = listed.some(e => e.meta && e.meta.id === anew.id && e.meta.del === false && e.meta.pub === a.who.pub);
-      const row = inviteRow(w, a.id);
-      const yes = await devices(w, w.devs.concat([{ id: a.who.keyId, pub: a.who.pub, desk: a.place.slice(5) }]));
-      const after = await helloAs(w, a.who);
-      const device = after.status === 200 && after.json.invite !== true;
-      const reads = device ? (await since(w, after.json.session)).status : 0;
-      return { first: withdrawnOk(r), re: re.status, seen, withdrawn: row.withdrawn === true, uploaded: row.uploaded === true, yes: yes.status, device, reads };
-    }
-    const againOk = b => b.first && b.re === 200 && b.seen && !b.withdrawn && b.uploaded && b.yes === 200 && b.device && b.reads === 200;
-    const b = await askedAgain();
-    check(againOk(b), "995b after a withdrawal the desk asks again on the same invitation: the lead reads the request anew, and its yes enrols the key with no new invitation: "
-      + JSON.stringify(b));
-    /* A withdrawal not from the desk that asked: an enrolled desk on its own session, another invitation's desk on its own, a call with the
-       team's id and no session, and a deletion on the asking desk's session signed by another key. Each is refused and the request stays. */
-    async function forged() {
-      const w = await world();
-      const a = await asked(w), x = await asked(w);
-      const deskS = await sessionOf(w, w.desk);
-      const byDesk = await put(w, deskS, deletionOf(w, w.desk, "desk:" + w.deskId, a.ask.id, 5));
-      const byOther = await put(w, x.s, deletionOf(w, x.who, x.place, a.ask.id, 5));
-      const byNobody = await put(w, null, deletionOf(w, a.who, a.place, a.ask.id, 5));
-      const bySigner = await put(w, a.s, deletionOf(w, a.who, a.place, a.ask.id, 6, x.who));
-      const lead = await sessionOf(w, w.lead);
-      const still = await getBlob(w, lead, a.ask.id);
-      const row = inviteRow(w, a.id);
-      return { ok: a.ok && x.ok, desk: byDesk.json && byDesk.json.error, other: byOther.json && byOther.json.error, nobody: byNobody.status,
-        signer: bySigner.json && bySigner.json.error, still: still.status, withdrawn: row.withdrawn === true };
-    }
-    const forgedOk = f => f.ok && f.desk === "outside-place" && f.other === "outside-place" && f.nobody === 401 && f.signer === "bad-signature"
-      && f.still === 200 && !f.withdrawn;
-    const f = await forged();
-    check(forgedOk(f), "995c a withdrawal from an enrolled desk, from another invitation's desk, with no session, or signed by another key is refused, and the request stays: "
-      + JSON.stringify(f));
-    const devLift = await liftCore("plant:e4-devices", async () => !withdrawnOk(await withdrawnYes()));
-    check(devLift.turned && devLift.back, "995d lifting plant:e4-devices lets the lead's yes on its way enrol a key whose request was withdrawn (FAIL 995a: the yes enrols the key): "
-      + devLift.detail + ", sha " + (devLift.back ? "restored" : "differs"));
-    const againLift = await liftCore("plant:e4-ask-again", async () => { const x = await askedAgain(); return x.first && x.re === 200 && !againOk(x); });
-    check(againLift.turned && againLift.back, "995e lifting plant:e4-ask-again leaves the request withdrawn after it is sent anew, so the lead's yes is refused (FAIL 995b: the yes does not enrol): "
-      + againLift.detail + ", sha " + (againLift.back ? "restored" : "differs"));
-    const chainLift = await liftCore("plant:put-chain", async () => { const x = await forged(); return x.ok && x.still !== 200; });
-    check(chainLift.turned && chainLift.back, "995f lifting plant:put-chain lets an enrolled desk's deletion take the request away (FAIL 995c: the request is no longer served): "
-      + chainLift.detail + ", sha " + (chainLift.back ? "restored" : "differs"));
-    /* E5: one key, two invitations. The desk withdraws its request on the first, then takes a new link: a token hello and a request
-       on the second. That request is the key's current one, so the lead's yes enrols it; and before the yes, the key's own hello
-       resumes the second invitation's session, so the desk reads the answer the lead wrote to the request it answers. The first
-       invitation's id sorts before the second's, so a hello that took the first row in the store's order would land on the first. */
-    async function secondLink() {
-      const w = await world();
-      const who = keyPair(true), place = "desk:k-" + hex(8);
-      const id1 = "00" + hex(15), id2 = "ff" + hex(15), tok1 = hex(32), tok2 = hex(32);
-      w.R.clock.now += 1;
-      await invites(w, [{ id: id1, hash: sha(tok1) }], []);
-      const s1 = (await boundHello(w, who, id1, tok1)).json.session;
-      const ask1 = sealJoin(w, who, 1, place);
-      const up1 = await put(w, s1, ask1, { extra: { pub: who.pub } });
-      const del = deletionOf(w, who, place, ask1.id, 2);
-      const gone = await put(w, s1, del);
-      w.R.clock.now += 1;
-      await invites(w, [{ id: id2, hash: sha(tok2) }], []);
-      w.R.clock.now += 1;
-      const hello2 = await boundHello(w, who, id2, tok2);
-      const ask2 = B.seal({ relayTeamId: w.rt, epoch: 1, teamKey: crypto.randomBytes(32), writer: { keyId: who.keyId, privateKey: who.privateKey },
-        path: "desks/" + place.slice(5) + "/join.json", body: "ask 3", counter: 3, place, kind: "file", supersedes: del.id });
-      const up2 = await put(w, hello2.json && hello2.json.session, ask2, { extra: { pub: who.pub } });
-      const lead = await sessionOf(w, w.lead);
-      const answered = await put(w, lead, answerOf(w, id2, 9));
-      const resumed = await helloAs(w, who);
-      const read = await getBlob(w, resumed.json && resumed.json.session, id2);
-      const yes = await devices(w, w.devs.concat([{ id: who.keyId, pub: who.pub, desk: place.slice(5) }]));
-      const after = await helloAs(w, who);
-      return { up1: up1.status, gone: gone.status, up2: up2.status, answered: answered.status, read: read.status,
-        yes: yes.json && yes.json.error || yes.status, device: after.status === 200 && after.json.invite !== true,
-        first: !!inviteRow(w, id1).withdrawn };
-    }
-    const secondOk = x => x.up1 === 200 && x.gone === 200 && x.up2 === 200 && x.answered === 200 && x.read === 200 && x.yes === 200 && x.device && !x.first;
-    const second = await secondLink();
-    check(secondOk(second), "995o a desk that withdrew its request on one invitation asks on a new one: that request ends the withdrawal, the key's hello resumes the new"
-      + " invitation's session and reads the lead's answer to it, and the lead's yes enrols the key: " + JSON.stringify(second));
-    const clearLift = await liftCore("plant:e5-clear", async () => { const x = await secondLink(); return x.up2 === 200 && x.yes === "withdrawn"; });
-    check(clearLift.turned && clearLift.back, "995p lifting plant:e5-clear leaves the first invitation's withdrawal standing, so the lead's yes on the second is refused (FAIL 995o: yes withdrawn): "
-      + clearLift.detail + ", sha " + (clearLift.back ? "restored" : "differs"));
-    const newestLift = await liftCore("plant:e5-newest", async () => { const x = await secondLink(); return x.up2 === 200 && x.answered === 200 && x.read !== 200; });
-    check(newestLift.turned && newestLift.back, "995q lifting plant:e5-newest resumes the first invitation's session, which is not served the answer to the second (FAIL 995o: read not 200): "
-      + newestLift.detail + ", sha " + (newestLift.back ? "restored" : "differs"));
-    /* G2: the lead moves the team to epoch 2 after the request, and the desk's withdrawal, sealed at the request's epoch 1, is taken. */
-    async function movedWithdraw() {
-      const w = await world();
-      const a = await asked(w);
-      const lead = await sessionOf(w, w.lead);
-      const move = await put(w, lead, sealAs(w, w.lead, "etiuda-team.json", 7, { epoch: 2 }));
-      const team = w.R.stores.get(w.rt).get("team") || {};
-      const gone = await put(w, a.s, deletionOf(w, a.who, a.place, a.ask.id, 8));
-      const old = await getBlob(w, lead, a.ask.id);
-      const yes = await devices(w, w.devs.concat([{ id: a.who.keyId, pub: a.who.pub, desk: a.place.slice(5) }]));
-      return { ok: a.ok, move: move.status, epoch: team.epoch, gone: gone.json && gone.json.error || gone.status, old: old.status,
-        withdrawn: inviteRow(w, a.id).withdrawn === true, yes: yes.json && yes.json.error || yes.status };
-    }
-    const movedOk = x => x.ok && x.move === 200 && x.epoch === 2 && x.gone === 200 && x.old === 410 && x.withdrawn && x.yes === "withdrawn";
-    const mv = await movedWithdraw();
-    check(movedOk(mv), "995w after the lead moves the team to a new epoch, the desk's withdrawal sealed at the request's epoch is taken, the request is no longer"
-      + " served, and the lead's yes is refused: " + JSON.stringify(mv));
-    const epochLift = await liftCore("plant:g2-withdraw-epoch", async () => { const x = await movedWithdraw(); return x.ok && x.epoch === 2 && x.gone === "epoch" && x.old === 200; });
-    check(epochLift.turned && epochLift.back, "995x lifting plant:g2-withdraw-epoch refuses that withdrawal as epoch, and the request stays (FAIL 995w: gone epoch): "
-      + epochLift.detail + ", sha " + (epochLift.back ? "restored" : "differs"));
-    /* A session stands on the service key of the grant in force. Once that key is revoked, the withdrawal's session is refused
-       before its own checks, and a yes enrols nothing. The request stays, because the deletion was not taken. */
-    async function revokedWithdraw() {
-      const R = relayEnv();
-      R.clock.now = 1700000000000;
-      const w = { R, rt: hex(16), lead: keyPair(false), desk: keyPair(true), other: keyPair(true), rev: 0, devs: [] };
-      w.deskId = "k-" + hex(8);
-      w.otherId = "k-" + hex(8);
-      const made = await call(R, "POST", "/relay/v1/teams", { json: createBody(w.rt, w.lead, R.clock.now,
-        { grant: K.delegatedGrantFor(w.lead.pub, R.clock.now) }) });
-      w.devs = [{ id: w.desk.keyId, pub: w.desk.pub, desk: w.deskId }, { id: w.other.keyId, pub: w.other.pub, desk: w.otherId }];
-      const enrolled = made.status === 200 ? await devices(w, w.devs) : { status: 0 };
-      const a = made.status === 200 && enrolled.status === 200 ? await asked(w) : { ok: false };
-      const doc = { kind: "etiuda-revocations", format: 1, serial: 1, keys: [K.DELEGATE.pub],
-        sig: { alg: "ed25519", keyId: K.ROOT.id, value: "" } };
-      doc.sig.value = crypto.sign(null, Buffer.from("etiuda-revocations\n1\n" + K.DELEGATE.pub, "utf8"), K.ROOT.privateKey).toString("hex");
-      R.env.REVOKED = JSON.stringify(doc);
-      const gone = a.ok ? await put(w, a.s, deletionOf(w, a.who, a.place, a.ask.id, 2)) : { status: 0, json: null };
-      const yes = a.ok ? await devices(w, w.devs.concat([{ id: a.who.keyId, pub: a.who.pub, desk: a.place.slice(5) }])) : { status: 0, json: null };
-      const st = R.stores.get(w.rt);
-      const still = st && st.get("blob:" + a.ask.id);
-      const row = a.ok ? inviteRow(w, a.id) : {};
-      return { made: made.status, enrolled: enrolled.status, ok: a.ok === true, grantKey: st && st.get("grantKey") === K.DELEGATE.pub,
-        gone: gone.json && gone.json.error || gone.status, yes: yes.json && yes.json.error || yes.status,
-        still: !!still && still.del !== true, withdrawn: row.withdrawn === true,
-        joined: st && st.get("dev:" + (a.who && a.who.keyId)) !== undefined };
-    }
-    const revokedOk = x => x.made === 200 && x.enrolled === 200 && x.ok && x.grantKey && x.gone === "revoked" && x.yes === "revoked"
-      && x.still && !x.withdrawn && !x.joined;
-    const rv = await revokedWithdraw();
-    check(revokedOk(rv), "995y a withdrawal on a team whose service key is revoked is refused revoked, the request stays, and a yes enrols nothing: "
-      + JSON.stringify(rv));
-    /* A sweep keeps the lead's public key and nothing of the request. The same lead making the team again starts a new copy,
-       and the withdrawal of the request the sweep removed is not taken on it. */
-    async function sweptWithdraw() {
-      const w = await world();
-      const a = await asked(w);
-      w.R.clock.now = 120 * DAY;
-      const rang = await w.R.ring(w.rt);
-      const st = w.R.stores.get(w.rt);
-      const marked = !!st && st.dump().length === 2 && st.get("swept") === w.lead.pub && Number.isSafeInteger(st.get("sweptAt")) && st.get("team") === undefined;
-      const whileSwept = await put(w, a.s, deletionOf(w, a.who, a.place, a.ask.id, 2));
-      const again = await create(w, w.lead, w.R.clock.now);
-      const after = await put(w, a.s, deletionOf(w, a.who, a.place, a.ask.id, 3));
-      const team = st.get("team") || {};
-      const withdrawn = st.list("inv:").some(([, v]) => v && v.withdrawn === true);
-      return { ok: a.ok, rang, marked, whileSwept: whileSwept.json && whileSwept.json.error || whileSwept.status,
-        again: again.status, after: after.json && after.json.error || after.status,
-        epoch: team.epoch, swept: st.get("swept"), withdrawn };
-    }
-    const sweptOk = x => x.ok && x.rang === true && x.marked && x.whileSwept === "not-enrolled"
-      && x.again === 200 && x.after === "no-hello" && x.epoch === 0 && x.swept === undefined && !x.withdrawn;
-    const sw = await sweptWithdraw();
-    check(sweptOk(sw), "995z a withdrawal after a sweep is not-enrolled, and after that lead makes the team again it is no-hello and the team carries no withdrawal: "
-      + JSON.stringify(sw));
-    /* A withdrawal lets its desk go, so a lapse never holds it: once the team is read-only the deletion is taken, the lead reads the
-       request as superseded, and after a renewal the lead's yes enrols nothing. The session is opened while the team still works. */
-    async function lapsedWithdraw() {
-      const w = await world();
-      w.R.clock.now = 60 * DAY - MIN;
-      const a = await asked(w);
-      const opened = w.R.clock.now;
-      w.R.clock.now = 60 * DAY;
-      const gone = a.ok ? await put(w, a.s, deletionOf(w, a.who, a.place, a.ask.id, 2)) : { status: 0, json: null };
-      const st = w.R.stores.get(w.rt);
-      const still = a.ok && st.get("blob:" + a.ask.id);
-      const row = a.ok ? inviteRow(w, a.id) : {};
-      const team = st.get("team") || {};
-      const state = C.lapseOf(team, w.R.clock.now).state;
-      const old = a.ok ? (await getBlob(w, await sessionOf(w, w.lead), a.ask.id)).status : 0;
-      const renewed = (await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/grant", { json: { grant: K.grantFor(w.lead.pub, w.R.clock.now) } })).status;
-      const yes = a.ok ? await devices(w, w.devs.concat([{ id: a.who.keyId, pub: a.who.pub, desk: a.place.slice(5) }])) : { status: 0, json: null };
-      return { ok: a.ok, opened, gone: gone.json && gone.json.error || gone.status,
-        still: !!still && still.del !== true, withdrawn: row.withdrawn === true, state, old, renewed, yes: yes.json && yes.json.error || yes.status };
-    }
-    const lapsedOk = x => x.ok && x.opened < 60 * DAY && x.state === "read-only" && x.gone === 200 && !x.still && x.withdrawn && x.old === 410
-      && x.renewed === 200 && x.yes === "withdrawn";
-    const lw = await lapsedWithdraw();
-    check(lapsedOk(lw), "996a a withdrawal once the team is read-only is taken: the lead reads the request as superseded, the invitation reads withdrawn,"
-      + " and after a renewal the lead's yes is refused withdrawn: " + JSON.stringify(lw));
-    const roLift = await liftCore("plant:let-go-withdraw", async () => !lapsedOk(await lapsedWithdraw()));
-    check(lapsedOk(lw) && roLift.turned && roLift.back, "996i lifting plant:let-go-withdraw refuses a read-only team's withdrawal team-lapsed (FAIL 996a: the request"
-      + " stays): " + roLift.detail + ", sha " + (roLift.back ? "restored" : "differs"));
-  }
   /* R's env with every object lookup the Worker makes counted: gets.n is the number of teams.get calls. */
   function counted(R) {
     const gets = { n: 0 };
@@ -1951,277 +1347,6 @@ async function main() {
       detail = e && e.stack ? e.stack : String(e);
     }
     return { turned, back: sha(fs.readFileSync(PRODUCT.team)) === digest, detail };
-  }
-  {
-    const x = await removedThen(true);
-    const session = x.hello.json && x.hello.json.session;
-    const resumed = await helloAs(x.w, x.w.desk);
-    const quiet = await since(x.w, resumed.json && resumed.json.session);
-    const blob = sealJoin(x.w, x.w.desk, 1, "desk:" + x.w.deskId);
-    const rs = resumed.json && resumed.json.session;
-    const up = await put(x.w, rs, blob, { extra: { pub: x.w.desk.pub } });
-    const fetched = await getBlob(x.w, rs, blob.id);
-    const sock = await socket(x.w, rs);
-    const second = await put(x.w, rs, sealJoin(x.w, x.w.desk, 2, "desk:" + x.w.deskId), { extra: { pub: x.w.desk.pub } });
-    /* Since board 922 the key's hello after the upload reopens the invitation's session, for the lead's answer alone: it is no
-       key session, and it reads nothing of the team. */
-    const later = await helloAs(x.w, x.w.desk);
-    const laterSession = later.json && later.json.session;
-    const laterList = laterSession ? await since(x.w, laterSession) : null;
-    const said = r => (r && r.json && r.json.error) || (r && r.status);
-    check(x.hello.status === 200 && x.hello.json.invite === true && resumed.status === 200 && resumed.json.invite === true
-      && up.status === 200 && refused(quiet, "removed") && refused(fetched, "removed") && refused(sock, "removed")
-      && refused(second, "token-spent") && later.status === 200 && later.json.invite === true && refused(laterList, "removed"),
-      "962a a key removed earlier uploads one join through an invitation registered after its removal, and neither reads, nor uploads"
-      + " again, nor opens a key session after: token " + said(x.hello) + ", resume " + said(resumed) + ", upload " + said(up)
-      + ", list " + said(quiet) + ", fetch " + said(fetched) + ", socket " + said(sock) + ", second " + said(second)
-      + ", key after " + said(later) + (later.json && later.json.invite === true ? " (the invitation's session)" : "") + ", its list " + said(laterList) + ", first session " + (session ? "open" : "none"));
-    /* A quiet session hears removed for a deletion past its keep, never expired: whether a blob it knew has expired is not
-       its to learn (the test architect's hold of 934, 2026-11-10). */
-    {
-      const qs = laterSession || rs;
-      const leadS = await sessionOf(x.w, x.w.lead);
-      const del = sealAs(x.w, x.w.lead, "gone.ec", 50, { kind: "delete" });
-      const upDel = await put(x.w, leadS, del);
-      const store = x.w.R.stores.get(x.w.rt);
-      const row = store.get("blob:" + del.id);
-      if (row) { row.at = x.w.R.clock.now - C.KEEP_MS - 1; store.put("blob:" + del.id, row); }
-      const qHeard = await getBlob(x.w, qs, del.id);
-      const leadHeard = await getBlob(x.w, leadS, del.id);
-      check(upDel.status === 200 && !!row && refused(qHeard, "removed") && refused(leadHeard, "expired"),
-        "934x a quiet session asking for a deletion past its keep hears removed, not expired, while the lead is told expired: "
-        + said(qHeard) + ", lead " + said(leadHeard) + ", upload " + said(upDel));
-    }
-    const early = await removedThen(false);
-    const earlyBlob = sealJoin(early.w, early.w.desk, 1, "desk:" + early.w.deskId);
-    const earlyUp = await put(early.w, early.hello.json && early.hello.json.session, earlyBlob, { extra: { pub: early.w.desk.pub } });
-    check(early.hello.status === 200 && refused(earlyUp, "removed"),
-      "962b the same key presenting an invitation registered before its removal is refused: upload " + said(earlyUp));
-    /* Two guards stand on this upload since 962m: the removal marks the bound session removed, and the upload's own check
-       refuses an invitation registered before the removal. Either alone holds, so both are lifted here. */
-    const planted = await liftCore("plant:invite-removed", async () => {
-      const inner = await liftCore("plant:withdraw-invite-sessions", async () => {
-        const y = await removedThen(false);
-        const place = "desk:k-" + hex(8);
-        const yBlob = sealJoin(y.w, y.w.desk, 1, place);
-        const yUp = await put(y.w, y.hello.json && y.hello.json.session, yBlob, { extra: { pub: y.w.desk.pub } });
-        return y.hello.status === 200 && yUp.status === 200;
-      });
-      return inner.turned && inner.back;
-    });
-    check(planted.turned && planted.back, "962c lifting plant:invite-removed with plant:withdraw-invite-sessions accepts that earlier invitation's upload, and the product file is never written: "
-      + planted.detail + ", sha " + (planted.back ? "unchanged" : "CHANGED"));
-    const quietPlant = await liftCore("plant:rejoin-quiet", async () => {
-      const y = await removedThen(true);
-      const listed = await since(y.w, y.hello.json && y.hello.json.session);
-      return y.hello.status === 200 && !refused(listed, "removed");
-    });
-    check(quietPlant.turned && quietPlant.back, "962d lifting plant:rejoin-quiet drops the removed refusal on that session, and the product file is never written: "
-      + quietPlant.detail + ", sha " + (quietPlant.back ? "unchanged" : "CHANGED"));
-
-    /* A key removed after an invitation was registered, the token not yet used: its bound token hello is answered
-       removed and spends nothing (edit 2 of the read of ae3b1c5). */
-    const unusedFirst = async () => {
-      const y = await world();
-      const token = hex(32), id = hex(16);
-      await invites(y, [{ id, hash: sha(token) }], []);
-      y.R.clock.now += 1;
-      await devices(y, y.devs.slice(1));
-      const hello = await boundHello(y, y.desk, id, token);
-      const inv = y.R.stores.get(y.rt).get("inv:" + id);
-      return { hello, spent: !!(inv && inv.spent) };
-    };
-    const unused = await unusedFirst();
-    check(refused(unused.hello, "removed") && !unused.spent,
-      "962e a removed key's bound token hello on an invitation registered before the removal is answered removed, the token unspent: "
-      + said(unused.hello) + ", spent " + unused.spent);
-    const unusedPlant = await liftCore("plant:token-removed", async () => {
-      const y = await unusedFirst();
-      return y.hello.status === 200 || y.spent;
-    });
-    check(unusedPlant.turned && unusedPlant.back, "962f lifting plant:token-removed opens that hello or spends its token, and the product file is never written: "
-      + unusedPlant.detail + ", sha " + (unusedPlant.back ? "unchanged" : "CHANGED"));
-
-    /* A token hello naming the lead key the desk pinned from its invitation: another key, or one not of that shape, is lead-other
-       and spends nothing; the team's own lead key opens the session and spends the token; a hello naming none is judged as before. */
-    const leadFirst = async () => {
-      const y = await world();
-      const token = hex(32), id = hex(16);
-      await invites(y, [{ id, hash: sha(token) }], []);
-      const other = await tokenHello(y, id, token, null, null, { lead: keyPair(false).pub });
-      const shape = await tokenHello(y, id, token, null, null, { lead: "ab" });
-      const kept = y.R.stores.get(y.rt).get("inv:" + id);
-      const right = await tokenHello(y, id, token, null, null, { lead: y.lead.pub });
-      const after = y.R.stores.get(y.rt).get("inv:" + id);
-      const token2 = hex(32), id2 = hex(16);
-      await invites(y, [{ id: id2, hash: sha(token2) }], []);
-      const none = await tokenHello(y, id2, token2);
-      return { other, shape, unspent: !!kept && !kept.spent, right, spent: !!(after && after.spent), none };
-    };
-    const lf = await leadFirst();
-    check(refused(lf.other, "lead-other") && refused(lf.shape, "lead-other") && lf.unspent && lf.right.status === 200 && lf.spent
-      && lf.none.status === 200,
-      "jlk1 a token hello naming a lead key that is not the team's lead, or not a key at all, is lead-other and spends nothing; the lead's own key "
-      + "opens the session and spends it; a hello naming none opens as before: " + said(lf.other) + ", " + said(lf.shape) + ", unspent " + lf.unspent
-      + ", lead's key " + lf.right.status + ", spent " + lf.spent + ", none " + lf.none.status);
-    const leadPlant = await liftCore("plant:token-lead", async () => {
-      const y = await leadFirst();
-      return y.other.status === 200 || !y.unspent;
-    });
-    check(leadPlant.turned && leadPlant.back, "jlk2 lifting plant:token-lead opens the hello naming another lead key and spends its token, and the product file is never written: "
-      + leadPlant.detail + ", sha " + (leadPlant.back ? "unchanged" : "CHANGED"));
-
-    /* A key removed while holding a bound, unuploaded invitation registered before the removal: its key hello is answered
-       removed, never the invitation's session again (edit 3). */
-    const heldFirst = async () => {
-      const y = await removedThen(false);
-      return helloAs(y.w, y.w.desk);
-    };
-    const heldHello = await heldFirst();
-    check(refused(heldHello, "removed"),
-      "962g a removed key holding a bound invitation registered before its removal is answered removed on a key hello: " + said(heldHello));
-    const heldPlant = await swapCore("registeredAfter(held.inv, gone) && ", "", async () => {
-      const r = await heldFirst();
-      return r.status === 200 && !!r.json && r.json.invite === true;
-    });
-    check(heldPlant.turned && heldPlant.back, "962h dropping registeredAfter from the removed key's resume reopens that invitation's session, and the product file is never written: "
-      + heldPlant.detail + ", sha " + (heldPlant.back ? "unchanged" : "CHANGED"));
-
-    /* ONE SPELLING FOR A DESK (Argon's review 1 finding 1, and the two Grok reviews of its mend): a desk naming itself any way but its
-       branch id is refused at every entry, so no row or session inside holds another spelling. The door's is a4n; an invitation's
-       upload is held to the key its hello bound (invite-bound). */
-    const rawOf = k => ({ keyId: k.pub, pub: k.pub, privateKey: k.privateKey });
-    const spelling = {
-      /* The lead's list naming a desk by its raw half is refused whole, and nothing moves. */
-      async devices() {
-        const y = await world(), p = keyPair(true), rev = y.rev;
-        const r = await devices(y, y.devs.concat([{ id: p.pub, pub: p.pub, desk: "k-" + hex(8) }]));
-        const st = y.R.stores.get(y.rt);
-        return { ok: refused(r, "bad-signature") && y.rev === rev && st.get("dev:" + p.pub) === undefined && st.get("dev:" + p.keyId) === undefined,
-          detail: JSON.stringify({ list: said(r), rev: [rev, y.rev] }) };
-      },
-      /* A token hello by the raw half, from a key enrolled and from the same key once removed, is refused and spends nothing. */
-      async token() {
-        const y = await world(), token = hex(32), id = hex(16);
-        await invites(y, [{ id, hash: sha(token) }], []);
-        const enrolled = await boundHello(y, rawOf(y.desk), id, token);
-        y.R.clock.now += 1;
-        await devices(y, y.devs.slice(1));
-        const removed = await boundHello(y, rawOf(y.desk), id, token);
-        const inv = y.R.stores.get(y.rt).get("inv:" + id);
-        return { ok: refused(enrolled, "bad-signature") && refused(removed, "bad-signature") && !(inv && inv.spent),
-          detail: JSON.stringify({ enrolled: said(enrolled), removed: said(removed), spent: !!(inv && inv.spent) }) };
-      },
-      /* A key hello by the raw half is answered as a key on no list, enrolled or removed, and opens nothing even where a row under the
-         raw half stands (as a relay before this rule could have kept one); the branch id still opens. */
-      async hello() {
-        const y = await world();
-        const enrolled = await helloAs(y, rawOf(y.desk));
-        y.R.stores.get(y.rt).put("dev:" + y.other.pub, { pub: y.other.pub, desk: y.otherId });
-        const rowRaw = await helloAs(y, rawOf(y.other));
-        await devices(y, y.devs.slice(1));
-        const removed = await helloAs(y, rawOf(y.desk));
-        const own = await helloAs(y, y.other);
-        return { ok: refused(enrolled, "not-enrolled") && refused(rowRaw, "not-enrolled") && refused(removed, "not-enrolled") && own.status === 200,
-          detail: JSON.stringify({ enrolled: said(enrolled), rawRow: said(rowRaw), removed: said(removed), ownSpelling: said(own) }) };
-      },
-    };
-    for (const [id, name, line] of [["r2a", "devices", "a lead's list naming a desk by its raw public half is refused whole, and nothing moves"],
-      ["r2b", "token", "a token hello by a desk's raw public half, enrolled or removed, is refused and spends no token"],
-      ["r2c", "hello", "a key hello by a desk's raw public half is refused as a key on no list, enrolled, removed or with a raw row standing, and the branch id still opens"]]) {
-      const r = await spelling[name]();
-      check(r.ok, id + " " + line + ": " + r.detail);
-    }
-    /* A signed list is taken whole or not at all (the test architect's ruling): one malformed entry, a desk named by its raw half,
-       enrols nobody, the well-named desk beside it included, and the rev does not move. */
-    async function wholeListScene() {
-      const y = await world(), good = keyPair(true), bad = keyPair(true), rev = y.rev;
-      const r = await devices(y, y.devs.concat([{ id: good.keyId, pub: good.pub, desk: "k-" + hex(8) }, { id: bad.pub, pub: bad.pub, desk: "k-" + hex(8) }]));
-      const st = y.R.stores.get(y.rt);
-      return { ok: refused(r, "bad-signature") && y.rev === rev && st.get("dev:" + good.keyId) === undefined && st.get("dev:" + bad.pub) === undefined
-        && st.get("dev:" + bad.keyId) === undefined, detail: JSON.stringify({ list: said(r), rev: [rev, y.rev], goodEnrolled: st.get("dev:" + good.keyId) !== undefined }) };
-    }
-    const wholeList = await wholeListScene();
-    check(wholeList.ok, "r2g a list with one malformed entry enrols nobody, the well-named desk beside it included, and the rev does not move: " + wholeList.detail);
-    if (PLANTS_OFF) skip("r2h lifting plant:devices-shape takes the malformed list (r2g red)");
-    else {
-      const wl = await liftCore("plant:devices-shape", async () => !(await wholeListScene()).ok);
-      check(wl.turned && wl.back, "r2h lifting plant:devices-shape takes the malformed list (r2g red), and the product file is never written: " + wl.detail.split("\n")[0] + ", sha " + (wl.back ? "unchanged" : "CHANGED"));
-    }
-    for (const [id, tag, name] of [["r2d", "desk-id-devices", "devices"], ["r2e", "desk-id-token", "token"], ["r2f", "desk-id-hello", "hello"]]) {
-      const line = id + " lifting plant:" + tag + " lets the raw half in at that entry (its leg red)";
-      if (PLANTS_OFF) { skip(line); continue; }
-      const p = await liftCore("plant:" + tag, async () => !(await spelling[name]()).ok);
-      check(p.turned && p.back, line + ", and the product file is never written: " + p.detail.split("\n")[0] + ", sha " + (p.back ? "unchanged" : "CHANGED"));
-    }
-
-    /* The two moments are ordered by the relay's own counter, not its clock (edit 4): a clock stepping back between a
-       registration and a removal changes neither answer. */
-    const stepBack = async before => {
-      const y = await world();
-      const token = hex(32), id = hex(16);
-      if (before) {
-        await invites(y, [{ id, hash: sha(token) }], []);
-        y.R.clock.now -= MIN;
-        await devices(y, y.devs.slice(1));
-      } else {
-        await devices(y, y.devs.slice(1));
-        y.R.clock.now -= MIN;
-        await invites(y, [{ id, hash: sha(token) }], []);
-      }
-      const hello = await boundHello(y, y.desk, id, token);
-      const s = hello.json && hello.json.session;
-      const up = s ? await put(y, s, sealJoin(y, y.desk, 1, "desk:" + y.deskId), { extra: { pub: y.desk.pub } }) : null;
-      const inv = y.R.stores.get(y.rt).get("inv:" + id);
-      return { hello, up, spent: !!(inv && inv.spent) };
-    };
-    const early2 = await stepBack(true);
-    check(refused(early2.hello, "removed") && !early2.spent,
-      "962i with the relay's clock stepped back a minute between an invitation and a removal, the removed key's token hello is answered removed, the token unspent: "
-      + said(early2.hello) + ", spent " + early2.spent);
-    const late2 = await stepBack(false);
-    check(late2.hello.status === 200 && late2.hello.json.invite === true && !!late2.up && late2.up.status === 200,
-      "962j with the clock stepped back a minute between a removal and a later invitation, that invitation opens and takes the one join: hello "
-      + said(late2.hello) + ", upload " + said(late2.up));
-    const clockPlant = await swapCore("Number.isSafeInteger(inv.ord) && Number.isSafeInteger(gone.ord) && inv.ord > gone.ord",
-      "Number.isSafeInteger(inv.at) && Number.isSafeInteger(gone.at) && inv.at > gone.at", async () => {
-        const r = await stepBack(true);
-        return r.hello.status === 200 || r.spent;
-      });
-    check(clockPlant.turned && clockPlant.back, "962k ordering by the clock again opens that earlier invitation to the removed key, and the product file is never written: "
-      + clockPlant.detail + ", sha " + (clockPlant.back ? "unchanged" : "CHANGED"));
-    const gonePlant = await liftCore("plant:order-gone", async () => {
-      const r = await stepBack(false);
-      return refused(r.hello, "removed");
-    });
-    check(gonePlant.turned && gonePlant.back, "962l lifting plant:order-gone leaves a later invitation unordered after the removal, so it is refused, and the product file is never written: "
-      + gonePlant.detail + ", sha " + (gonePlant.back ? "unchanged" : "CHANGED"));
-
-    /* A desk enrolled as D binds an invitation's session, and the lead then withdraws D: that session reads nothing more,
-       since, a blob and the socket each refused removed, as D's own hello is (Claude alpha's edit to 918, 2026-10-20). */
-    const boundThenGone = async () => {
-      const y = await world();
-      const token = hex(32), id = hex(16);
-      await invites(y, [{ id, hash: sha(token) }], []);
-      const hello = await boundHello(y, y.desk, id, token);
-      const s = hello.json && hello.json.session;
-      const before = await since(y, s);
-      await devices(y, y.devs.slice(1));
-      return { hello, before, list: await since(y, s), fetched: await getBlob(y, s, hex(16)), sock: await socket(y, s),
-        again: await helloAs(y, y.desk) };
-    };
-    const cut = await boundThenGone();
-    check(cut.hello.status === 200 && cut.before.status === 200 && refused(cut.list, "removed") && refused(cut.fetched, "removed")
-      && refused(cut.sock, "removed") && refused(cut.again, "removed"),
-      "962m an invitation's session bound to a key the lead then withdraws reads nothing: list " + said(cut.list) + ", fetch "
-      + said(cut.fetched) + ", socket " + said(cut.sock) + ", the key's own hello " + said(cut.again) + " (before the removal, list "
-      + said(cut.before) + ")");
-    const cutPlant = await liftCore("plant:withdraw-invite-sessions", async () => {
-      const r = await boundThenGone();
-      return !refused(r.list, "removed");
-    });
-    check(cutPlant.turned && cutPlant.back, "962n lifting plant:withdraw-invite-sessions drops the removed refusal on that session, and the product file is never written: "
-      + cutPlant.detail + ", sha " + (cutPlant.back ? "unchanged" : "CHANGED"));
   }
 
   /* ---- 963: the code that runs on Cloudflare: sqlStore over real SQLite, RelayTeam's constructor, hibernating sockets ----
@@ -2356,22 +1481,7 @@ async function main() {
     /* ---- the core's paths that read through list, over RelayTeam on real SQLite and over the memory object ---- */
     async function trace(w) {
       const out = {}, tail = r => r.json && r.json.error ? r.json.error : r.status;
-      const ids = [4, 2, 5, 1, 3].map(idN), toks = {};
-      for (const id of ids) toks[id] = hex(32);
-      const added = await invites(w, ids.map(id => ({ id, hash: sha(toks[id]) })), []);
-      const h2 = await tokenHello(w, idN(2), toks[idN(2)]), h4 = await tokenHello(w, idN(4), toks[idN(4)]);
       const lead = await sessionOf(w, w.lead), deskS = await sessionOf(w, w.desk);
-      const states = async () => (await call(w.R, "GET", "/relay/v1/t/" + w.rt + "/states", { token: lead })).json.states;
-      const last = id => id.slice(-1);
-      const before = await states();
-      out.added = [added.status, h2.status, h4.status];
-      out.states = before.map(s => last(s.id) + ":" + s.state);
-      out.usedAt = before.filter(s => s.state === "used").map(s => typeof s.usedAt);
-      const dropped = await invites(w, [], [idN(1), idN(2)]);
-      out.dropped = [dropped.status, dropped.json.dropped.map(last), dropped.json.used.map(last)];
-      const wrap = token => call(w.R, "GET", "/relay/v1/t/" + w.rt + "/wrap", { token });
-      out.wraps = [tail(await wrap(h2.json.session)), tail(await wrap(h4.json.session))];
-      out.states2 = (await states()).map(s => last(s.id) + ":" + s.state);
       const read = await since(w, deskS, 0);
       const gone = await devices(w, w.devs.slice(1));
       out.desk = [read.status, gone.status, tail(await since(w, deskS, 0))];
@@ -2381,8 +1491,6 @@ async function main() {
       return out;
     }
     const WANT_TRACE = {
-      added: [200, 200, 200], states: ["1:unused", "2:used", "3:unused", "4:used", "5:unused"], usedAt: ["number", "number"],
-      dropped: [200, ["1", "2"], ["2"]], wraps: ["no-hello", "not-enrolled"], states2: ["3:unused", "4:used", "5:unused"],
       desk: [200, 200, "removed"], since: [[1, 2, 3], [2, 3], []],
     };
     async function pruneProbe(w, store, at) {
@@ -2398,16 +1506,16 @@ async function main() {
       const lead = await sessionOf(w, w.lead);
       const r = await since(w, lead, 0);
       return { status: r.status, kx: store.list("kx:").map(([k]) => k.slice(20)), tombs: [A, B, Cc].map(id => store.get("tomb:" + id) !== undefined),
-        spentOld: store.get("sp:" + D), spentNew: (store.get("inv:" + E) || {}).hash === sha(E), orphan: store.get("orphan:objects/x") === undefined,
+        spentNew: (store.get("inv:" + E) || {}).hash === sha(E), orphan: store.get("orphan:objects/x") === undefined,
         team: store.get("team") !== undefined };
     }
-    const wantPrune = { status: 200, kx: [idN(0xc)], tombs: [false, false, true], spentOld: { spent: true }, spentNew: true, orphan: true, team: true };
+    const wantPrune = { status: 200, kx: [idN(0xc)], tombs: [false, false, true], spentNew: true, orphan: true, team: true };
     const traceSql = async T => trace(await world({ R: sqlRelay(T) }));
     const pruneSql = async T => { const R = sqlRelay(T), w = await world({ R }); return pruneProbe(w, R.teams.get(w.rt).store, Date.now()); };
     const traceMem = await trace(await world({ R: memoryRelay() }));
     const traceReal = await traceSql(T0);
     check(same(traceMem, WANT_TRACE) && same(traceReal, WANT_TRACE),
-      "963g the invitation scans, the states, a withdrawal's sweep of sessions and since read through list over RelayTeam on real SQLite as over memory,"
+      "963g a withdrawal's sweep of sessions and since read through list over RelayTeam on real SQLite as over memory,"
       + " in key order: " + JSON.stringify(traceReal));
     const wm = await world({ R: memoryRelay() });
     const pm = await pruneProbe(wm, wm.R.stores.get(wm.rt), wm.R.clock.now), ps = await pruneSql(T0);
@@ -2808,469 +1916,57 @@ async function main() {
 
     /* The wrap an invitation is added with is a plain object with a whole epoch of 1 or more and a text ct, or the add is refused as a
        signature that does not hold and nothing is stored; of a good one the relay keeps the epoch and the ct and nothing else. */
-    {
-      const w = await world();
-      const addOf = wrap => [{ id: hex(16), hash: sha(hex(32)), wrap }];
-      const bad = [null, "text", 7, [], [goodWrap()], { epoch: 0, ct: "aa" }, { epoch: -1, ct: "aa" }, { epoch: 1.5, ct: "aa" }, { epoch: "1", ct: "aa" },
-        { epoch: 1 }, { epoch: 1, ct: 5 }, { epoch: 1, ct: "" }, { ct: "aa" }];
-      const answers = [];
-      for (const wrap of bad) answers.push(await invitesW(w, addOf(wrap), []));
-      const sent = { epoch: 1, ct: hex(24), key: hex(32), note: "extra" };
-      const row = addOf(sent), ok = await invitesW(w, row, []);
-      const kept = rowOf(w, row[0].id);
-      check(answers.every(r => refused(r, "bad-signature")) && answers.length === 13 && ok.status === 200 && heldCount(w) === 1
-        && eq(kept && kept.wrap, { epoch: sent.epoch, ct: sent.ct }),
-      "970a an invitation added with a wrap that is not an object with a whole epoch of 1 or more and a text ct (null, text, a number, a list, a zero or"
-        + " negative or fractional or text epoch, no ct, a number or empty ct) is refused as a signature that does not hold and keeps nothing, and of a good wrap only its"
-        + " epoch and ct are kept: " + answers.map(r => r.status).join(",") + ", kept " + JSON.stringify(kept && kept.wrap));
-    }
 
     /* What a call's rows must be, signed or not: an add is an object with a 32-hex id, a 64-hex hash and an until that is left out
        or a whole number. */
-    {
-      const w = await world();
-      const row = o => Object.assign({ id: hex(16), hash: sha(hex(32)) }, o);
-      const bad = [[null], [0], ["x"], [[]], [{}], [{ id: hex(16) }], [{ hash: sha("a") }], [row({ until: 1.5 })], [row({ until: "soon" })], [row({ until: null })],
-        [row({ until: 2 ** 53 })], [row({ until: true })]];
-      const answers = [];
-      for (const add of bad) answers.push(await invitesW(w, add, []));
-      const withUntil = row({ until: w.R.clock.now + 10 * MIN }), plain = row();
-      const ok = await invitesW(w, [withUntil, plain], []);
-      check(answers.every(r => refused(r, "bad-signature")) && answers.length === 12 && ok.status === 200 && heldCount(w) === 2
-        && rowOf(w, withUntil.id).until === withUntil.until && rowOf(w, plain.id).until === undefined,
-      "970b an add that is no object, has no id or no hash, or carries an until that is not a whole number (a fraction, text, null, past the safe integers,"
-        + " true) is refused as a signature that does not hold and keeps nothing, and an until that is a whole number or left out is kept as sent: " + answers.map(r => r.status).join(","));
-    }
 
     /* The re-seals a call carries are a list of rows, each with a 32-hex id and a wrap that takeWrap takes. */
-    {
-      const w = await world();
-      const bad = [null, false, 0, "text", 7, {}, { id: hex(16) }];
-      const badRows = [[null], [0], [[]], ["x"], [{}], [{ id: "nothex", wrap: goodWrap() }], [{ id: hex(16) }], [{ id: hex(16), wrap: null }],
-        [{ id: hex(16), wrap: { epoch: 0, ct: "aa" } }]];
-      const answers = [];
-      for (const wraps of bad.concat(badRows)) answers.push(await invitesW(w, [], [], wraps));
-      const none = await invitesW(w, [], [], []), omitted = await invitesW(w, [], [], undefined, { t: w.R.clock.now + 1 });
-      check(answers.every(r => refused(r, "bad-signature")) && answers.length === 16 && none.status === 200 && omitted.status === 200,
-      "970c a re-seal list that is no list (null, false, zero, text, a number, an object) or has a row that is no object, has no 32-hex id, or whose wrap is not a wrap,"
-        + " each signed as sent, is refused as a signature that does not hold, and an empty list or none is taken: " + answers.map(r => r.status).join(","));
-    }
 
     /* An id added and dropped in the one call is dropped and kept by nobody, and the invitation added beside it is kept. */
-    {
-      const w = await world();
-      const x = { id: hex(16), hash: sha(hex(32)) }, y = { id: hex(16), hash: sha(hex(32)) };
-      const both = await invitesW(w, [x, y], [x.id]);
-      check(both.status === 200 && rowOf(w, x.id) === undefined && !!rowOf(w, y.id) && heldCount(w) === 1 && eq(both.json.dropped, [x.id]),
-      "970d an invitation added and dropped in the same call is dropped and kept by nobody, and the invitation added beside it is kept: "
-        + both.status + ", kept " + heldCount(w));
-    }
 
     /* The bytes the lead signs for an invitations call carry its re-seals (the protocol's bytes), and a signature made over the call
        without them does not cover them: the call is refused and the stored wrap is unchanged. */
-    {
-      const w = await world();
-      const bytes = C.invitesBytes(w.rt, 9, [{ id: "x", hash: "y" }], ["z"], [{ id: "w1", wrap: { epoch: 1, ct: "c1" } }]).toString("utf8");
-      const first = goodWrap(), o = await opened(w, first);
-      const t = w.R.clock.now, swap = goodWrap(), rows = [{ id: o.id, wrap: swap }];
-      const bare = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/invites", { json: { add: [], drop: [], wraps: rows, t,
-        sig: signHex(w.lead, C.invitesBytes(w.rt, t, [], [])) } });
-      const unchanged = eq(rowOf(w, o.id).wrap, first);
-      const covered = await invitesW(w, [], [], rows, { t: t + 1 });
-      check(bytes === "etiuda-relay-invites\n" + w.rt + "\n9\n" + "{\"add\":[{\"hash\":\"y\",\"id\":\"x\"}],\"drop\":[\"z\"],\"wraps\":[{\"id\":\"w1\",\"wrap\":{\"ct\":\"c1\",\"epoch\":1}}]}"
-        && o.ok && refused(bare, "bad-signature") && unchanged && covered.status === 200 && eq(rowOf(w, o.id).wrap, swap),
-      "970e the bytes of an invitations call carry its re-seals in canonical JSON after the add and the drop, and a re-seal call signed over the add and the drop alone is refused"
-        + " as a signature that does not hold and changes no wrap, where the same call signed over its re-seals is taken: " + bare.status + ", then " + covered.status);
-    }
 
     /* A re-seal: the new wrap replaces the old of an invitation opened and not yet admitted, and an admitted one, one the relay keeps
        only as spent, an id it does not hold and an id dropped in the same call are left as they were; a wrap the relay refuses changes nothing. */
-    {
-      const w = await world();
-      const c = await opened(w, goodWrap());
-      w.R.clock.now += C.KEEP_MS + 1;
-      await since(w, await sessionOf(w, w.lead));
-      const prunedAtFirst = JSON.stringify(markOf(w, c.id));
-      const a = await opened(w, goodWrap()), b = await opened(w, goodWrap());
-      const joined = await put(w, b.session, sealJoin(w, b.who, 1, "desk:k-" + hex(8)), { extra: { pub: b.who.pub } });
-      const d = await opened(w, goodWrap());
-      const e = hex(16), eToken = hex(32);
-      await invitesW(w, [{ id: e, hash: sha(eToken), wrap: goodWrap() }], []);
-      const fresh = goodWrap(), later = goodWrap(), unknown = hex(16);
-      const re = await invitesW(w, [], [d.id, e], [{ id: a.id, wrap: fresh }, { id: b.id, wrap: fresh }, { id: c.id, wrap: fresh }, { id: unknown, wrap: fresh },
-        { id: d.id, wrap: later }, { id: e, wrap: later }]);
-      const rowA = rowOf(w, a.id), rowB = rowOf(w, b.id), served = await wrapOf(w, a.session);
-      check(prunedAtFirst === "{\"spent\":true}" && a.ok && b.ok && d.ok && joined.status === 200 && re.status === 200 && eq(rowA.wrap, fresh) && !("oldWrap" in rowA)
-        && rowB.uploaded === true && rowB.wrap === undefined && rowOf(w, c.id) === undefined && JSON.stringify(markOf(w, c.id)) === "{\"spent\":true}" && rowOf(w, unknown) === undefined
-        && rowOf(w, d.id) === undefined && JSON.stringify(markOf(w, d.id)) === "{\"spent\":true}" && rowOf(w, e) === undefined && refused(served, "not-enrolled"),
-      "970f a re-seal replaces the wrap of an invitation opened and not yet admitted (while /wrap is refused before admission), and leaves as it was an admitted invitation (no wrap),"
-        + " one kept only as spent, an id the relay does not hold, and ids dropped in the same call: " + re.status + ", opened " + JSON.stringify(rowA && rowA.wrap)
-        + ", admitted " + JSON.stringify(rowB && rowB.wrap) + ", spent " + JSON.stringify(markOf(w, c.id)));
-      const big = { epoch: 1, ct: "ab".repeat(600) };
-      const refusedBig = await invitesW(w, [], [], [{ id: a.id, wrap: big }]);
-      const refusedShape = await invitesW(w, [], [], [{ id: a.id, wrap: { epoch: 0, ct: "aa" } }]);
-      const refusedLater = await invitesW(w, [], [], [{ id: a.id, wrap: later }, { id: a.id, wrap: null }]);
-      check(refused(refusedBig, "blob-size") && refused(refusedShape, "bad-signature") && refused(refusedLater, "bad-signature") && eq(rowOf(w, a.id).wrap, fresh),
-      "970g a re-seal with a wrap over 1024 bytes, one that is no wrap, or a good one beside one that is no wrap is refused whole and the stored wrap is unchanged: "
-        + refusedBig.status + "," + refusedShape.status + "," + refusedLater.status);
-    }
 
     /* A wrap over the cap is refused on its size before the relay writes any canonical JSON (board 934 (10)). A copy of the core counts
        its canon calls: an unsigned re-seal with a wrap one byte over, and one whose extra key nests deeper than canon's recursion can go,
        are each refused blob-size with no call made, and a signed re-seal under the same copy makes some, which is the counter's teeth. */
-    {
-      const overhead = Buffer.byteLength(C.canon({ ct: "", epoch: 1 }), "utf8");
-      const junkSig = "00".repeat(64), DEPTH = 100000;
-      const deepBody = (t, id) => "{\"add\":[],\"drop\":[],\"t\":" + t + ",\"sig\":\"" + junkSig + "\",\"wraps\":[{\"id\":\"" + id
-        + "\",\"wrap\":{\"ct\":\"aa\",\"epoch\":1,\"x\":" + "[".repeat(DEPTH) + "]".repeat(DEPTH) + "}}]}";
-      const seen = {};
-      /* The world is made inside the copy, because a team's object keeps the core it was made with. */
-      const spy = await swapCore("function canon(v) {", "function canon(v) { globalThis.__relayCanonCalls = (globalThis.__relayCanonCalls || 0) + 1;", async () => {
-        const w = await world();
-        const o = await opened(w, goodWrap());
-        const route = "/relay/v1/t/" + w.rt + "/invites", t = w.R.clock.now;
-        globalThis.__relayCanonCalls = 0;
-        seen.over = await call(w.R, "POST", route, { json: { add: [], drop: [], t, sig: junkSig, wraps: [{ id: o.id, wrap: { epoch: 1, ct: "a".repeat(1025 - overhead) } }] } });
-        seen.overCalls = globalThis.__relayCanonCalls;
-        globalThis.__relayCanonCalls = 0;
-        seen.deep = await call(w.R, "POST", route, { body: deepBody(t, o.id) });
-        seen.deepCalls = globalThis.__relayCanonCalls;
-        globalThis.__relayCanonCalls = 0;
-        seen.signedWrap = goodWrap();
-        seen.signed = await invitesW(w, [], [], [{ id: o.id, wrap: seen.signedWrap }]);
-        seen.signedCalls = globalThis.__relayCanonCalls;
-        seen.kept = o.ok && eq(rowOf(w, o.id).wrap, seen.signedWrap);
-        return true;
-      });
-      delete globalThis.__relayCanonCalls;
-      check(spy.turned && spy.back && refused(seen.over, "blob-size") && seen.overCalls === 0 && refused(seen.deep, "blob-size") && seen.deepCalls === 0
-        && seen.signed && seen.signed.status === 200 && seen.signedCalls > 0 && seen.kept,
-      "934y an unsigned re-seal with a wrap one byte over 1024, or with an extra key nested " + DEPTH + " deep, is refused blob-size before any canonical JSON is"
-        + " written (canon calls " + seen.overCalls + " and " + seen.deepCalls + "), where a signed re-seal under the same counting copy makes " + seen.signedCalls + ": "
-        + (seen.over && seen.over.status) + " " + (seen.over && seen.over.json && seen.over.json.error) + ", " + (seen.deep && seen.deep.status) + " "
-        + (seen.deep && seen.deep.json && seen.deep.json.error) + ", " + (spy.turned ? "counted on a copy" : spy.detail.split("\n")[0]) + ", product sha " + (spy.back ? "unchanged" : "CHANGED"));
-    }
 
     /* Board 986: no unsigned input makes the relay answer 500 or write canonical JSON before it is refused. Each row the signature's canonical
        JSON walks (a devices key, an invitation added, a re-seal) is refused bad-signature on a property it does not name. If a row's shape
        check lets an extra property through again, its leg goes red: an unsigned call carrying one nested past canon's recursion answers 500,
        one 200 KB wide is canonicalised before the signature fails, and the same row signed is taken. The row as the program sends it, signed,
        under the same counting copy, makes canon calls, which is the counter's teeth. */
-    {
-      const junkSig = "00".repeat(64), DEPTH = 100000, WIDE = 200000;
-      const deepX = "[".repeat(DEPTH) + "]".repeat(DEPTH), wideX = JSON.stringify("a".repeat(WIDE));
-      const counted = async f => { globalThis.__relayCanonCalls = 0; const r = await f(); return { r, n: globalThis.__relayCanonCalls }; };
-      const said = x => (x && x.r ? x.r.status + " " + ((x.r.json && x.r.json.error) || "") + " canon " + x.n : String(x && x.status));
-      const seen = {};
-      const spy = await swapCore("function canon(v) {", "function canon(v) { globalThis.__relayCanonCalls = (globalThis.__relayCanonCalls || 0) + 1;", async () => {
-        const w = await world();
-        const route = name => "/relay/v1/t/" + w.rt + "/" + name;
-        const t = w.R.clock.now;
-        /* A key row as the program sends it, with one property more, written as text so a value deeper than JSON.stringify can go rides in it. */
-        const keyText = x => JSON.stringify(w.devs[0]).slice(0, -1) + ",\"x\":" + x + "}";
-        const devBody = x => "{\"keys\":[" + keyText(x) + "," + JSON.stringify(w.devs[1]) + "],\"rev\":" + (w.rev + 1) + ",\"t\":" + t + ",\"sig\":\"" + junkSig + "\"}";
-        seen.devDeep = await counted(() => call(w.R, "POST", route("devices"), { body: devBody(deepX) }));
-        seen.devWide = await counted(() => call(w.R, "POST", route("devices"), { body: devBody(wideX) }));
-        const revBefore = w.R.stores.get(w.rt).get("devrev");
-        seen.devSigned = await devices(w, [Object.assign({}, w.devs[0], { x: 1 }), w.devs[1]]);
-        seen.devKept = w.R.stores.get(w.rt).get("devrev") === revBefore;
-        seen.devOk = await counted(() => devices(w, w.devs));
-        const addBody = x => "{\"add\":[{\"id\":\"" + hex(16) + "\",\"hash\":\"" + sha(hex(32)) + "\",\"x\":" + x + "}],\"drop\":[],\"t\":" + t + ",\"sig\":\"" + junkSig + "\"}";
-        seen.addDeep = await counted(() => call(w.R, "POST", route("invites"), { body: addBody(deepX) }));
-        seen.addWide = await counted(() => call(w.R, "POST", route("invites"), { body: addBody(wideX) }));
-        const extraId = hex(16), okId = hex(16);
-        seen.addSigned = await invitesW(w, [{ id: extraId, hash: sha(hex(32)), x: 1 }], []);
-        seen.addKept = rowOf(w, extraId) === undefined;
-        seen.addOk = await counted(() => invitesW(w, [{ id: okId, hash: sha(hex(32)), until: t + DAY, wrap: goodWrap() }], [], undefined, { t: t + 1 }));
-        seen.addTaken = !!rowOf(w, okId);
-        const o = await opened(w, goodWrap()), before = o.ok ? rowOf(w, o.id).wrap : null;
-        const wrapBody = x => "{\"add\":[],\"drop\":[],\"t\":" + t + ",\"sig\":\"" + junkSig + "\",\"wraps\":[{\"id\":\"" + o.id
-          + "\",\"wrap\":{\"ct\":\"aa\",\"epoch\":1},\"x\":" + x + "}]}";
-        seen.wrapDeep = await counted(() => call(w.R, "POST", route("invites"), { body: wrapBody(deepX) }));
-        seen.wrapWide = await counted(() => call(w.R, "POST", route("invites"), { body: wrapBody(wideX) }));
-        seen.wrapSigned = await invitesW(w, [], [], [{ id: o.id, wrap: goodWrap(), x: 1 }], { t: t + 2 });
-        seen.wrapKept = o.ok && eq(rowOf(w, o.id).wrap, before);
-        const fresh = goodWrap();
-        seen.wrapOk = await counted(() => invitesW(w, [], [], [{ id: o.id, wrap: fresh }], { t: t + 3 }));
-        seen.wrapTaken = o.ok && eq(rowOf(w, o.id).wrap, fresh);
-        return true;
-      });
-      delete globalThis.__relayCanonCalls;
-      const quiet = x => !!x && refused(x.r, "bad-signature") && x.n === 0;
-      const how = spy.turned ? "counted on a copy" : spy.detail.split("\n")[0];
-      const shaSaid = ", product sha " + (spy.back ? "unchanged" : "CHANGED");
-      check(spy.turned && spy.back && quiet(seen.devDeep) && quiet(seen.devWide) && refused(seen.devSigned, "bad-signature") && seen.devKept
-        && seen.devOk && seen.devOk.r.status === 200 && seen.devOk.n > 0,
-      "986a an unsigned devices call whose key row carries a property it does not name, nested " + DEPTH + " deep or " + WIDE + " characters wide, is refused"
-        + " bad-signature with no canonical JSON written, and the same row signed is refused and changes nothing, where the row as the program sends it is taken: "
-        + [seen.devDeep, seen.devWide].map(said).join(", ") + ", signed " + said(seen.devSigned) + ", program's " + said(seen.devOk) + ", " + how + shaSaid);
-      check(spy.turned && spy.back && quiet(seen.addDeep) && quiet(seen.addWide) && refused(seen.addSigned, "bad-signature") && seen.addKept
-        && seen.addOk && seen.addOk.r.status === 200 && seen.addOk.n > 0 && seen.addTaken,
-      "986b an unsigned invitations call whose added invitation carries a property it does not name, nested " + DEPTH + " deep or " + WIDE + " characters wide,"
-        + " is refused bad-signature with no canonical JSON written, and the same row signed is refused and stores nothing, where an invitation as the program"
-        + " sends it (id, hash, until and wrap) is taken: " + [seen.addDeep, seen.addWide].map(said).join(", ") + ", signed " + said(seen.addSigned)
-        + ", program's " + said(seen.addOk) + ", " + how + shaSaid);
-      check(spy.turned && spy.back && quiet(seen.wrapDeep) && quiet(seen.wrapWide) && refused(seen.wrapSigned, "bad-signature") && seen.wrapKept
-        && seen.wrapOk && seen.wrapOk.r.status === 200 && seen.wrapOk.n > 0 && seen.wrapTaken,
-      "986c an unsigned re-seal whose row carries a property beside its id and wrap, nested " + DEPTH + " deep or " + WIDE + " characters wide, is refused"
-        + " bad-signature with no canonical JSON written, and the same row signed is refused and keeps the stored wrap, where a re-seal as the program sends it"
-        + " is taken: " + [seen.wrapDeep, seen.wrapWide].map(said).join(", ") + ", signed " + said(seen.wrapSigned) + ", program's " + said(seen.wrapOk) + ", " + how + shaSaid);
-    }
 
     /* A wrap at the cap's edge is judged exactly as before: each of these, ASCII, two-byte, four-byte, escaped, a lone surrogate, extra keys
        and nested ones, sized from 1018 to 1030 canonical bytes, is taken where its canonical JSON is at most 1024 bytes and refused blob-size
        where it is over, and a taken one is kept as its epoch and ct alone. */
-    {
-      const w = await world();
-      const o = await opened(w, goodWrap());
-      const bytesOf = v => Buffer.byteLength(C.canon(v), "utf8");
-      const ch = n => String.fromCharCode(n);
-      const pieces = ["\u00e9", "\u{1F600}", "\"", "\\", ch(10), ch(1), ch(0xd800), "a"];
-      /* A seeded draw (mulberry32), so every run judges the same wraps and a misjudged size can be found again. */
-      let seed = 934;
-      const rnd = n => {
-        seed = (seed + 0x6d2b79f5) >>> 0;
-        let z = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-        z = (z + Math.imul(z ^ (z >>> 7), 61 | z)) ^ z;
-        return Math.floor((((z ^ (z >>> 14)) >>> 0) / 4294967296) * n);
-      };
-      const word = () => Array.from({ length: 1 + rnd(6) }, () => pieces[rnd(pieces.length)]).join("");
-      const value = depth => {
-        const k = rnd(depth > 2 ? 4 : 6);
-        if (k === 0) return word();
-        if (k === 1) return rnd(2) ? rnd(100000) : -rnd(1000) / 8;
-        if (k === 2) return rnd(2) === 0 ? null : rnd(2) === 1;
-        if (k === 3) return word();
-        if (k === 4) return Array.from({ length: rnd(4) }, () => value(depth + 1));
-        const out = {};
-        for (let i = rnd(4); i > 0; i--) out[word()] = value(depth + 1);
-        return out;
-      };
-      const cases = [];
-      for (let i = 0; i < 48; i++) {
-        const wrap = { epoch: 1 + rnd(9), ct: i % 3 === 0 ? "" : word() };
-        if (i % 4 !== 0) for (let j = rnd(3) + 1; j > 0; j--) wrap["x" + j + word()] = value(0);
-        const target = 1018 + (i % 13);
-        const short = target - bytesOf(wrap);
-        if (short < 1) continue;
-        wrap.ct = "a".repeat(short) + wrap.ct;
-        cases.push(wrap);
-      }
-      const misjudged = [];
-      let taken = 0, over = 0;
-      for (const wrap of cases) {
-        w.R.clock.now += 1;
-        const r = await invitesW(w, [], [], [{ id: o.id, wrap }]);
-        const fits = bytesOf(wrap) <= 1024;
-        const right = fits ? r.status === 200 && eq(rowOf(w, o.id).wrap, { epoch: wrap.epoch, ct: wrap.ct }) : refused(r, "blob-size");
-        if (fits) taken++; else over++;
-        if (!right) misjudged.push(bytesOf(wrap) + ":" + r.status);
-      }
-      check(cases.length >= 40 && taken >= 10 && over >= 10 && misjudged.length === 0,
-      "934z a wrap at the cap's edge is taken where its canonical JSON is at most 1024 bytes and refused blob-size where it is over, as before, kept as its epoch and"
-        + " ct alone: " + cases.length + " wraps, " + taken + " taken, " + over + " over, misjudged " + (misjudged.join(" ") || "none"));
-    }
 
     /* The end of an invitation: after its until a token hello is refused invite-ended, the token stays unspent, and the wrap is gone;
        an invitation already used keeps the wrap its key was served. */
-    {
-      const w = await world();
-      const id = hex(16), token = hex(32), wrap = goodWrap(), until = w.R.clock.now + 10 * MIN;
-      const added = await invitesW(w, [{ id, hash: sha(token), until, wrap }], []);
-      const usedWrap = goodWrap();
-      const used = await opened(w, usedWrap, { until });
-      const held = rowOf(w, id);
-      w.R.clock.now = until + 1;
-      const late = await tokenHello(w, id, token), again = await tokenHello(w, id, token);
-      const gone = rowOf(w, id), kept = rowOf(w, used.id), served = await wrapOf(w, used.session);
-      check(added.status === 200 && used.ok && eq(held.wrap, wrap) && refused(late, "invite-ended") && refused(again, "invite-ended") && !!gone
-        && gone.wrap === undefined && gone.spent === false && gone.hash === sha(token) && gone.fails === 0
-        && eq(kept.wrap, usedWrap) && refused(served, "not-enrolled"),
-      "970h a token hello after the invitation's until is refused invite-ended, twice, spends nothing and counts no try, and deletes the wrap, while an invitation used"
-        + " before its end keeps its stored wrap and refuses /wrap before admission: " + (late.json && late.json.error) + ", wrap left " + JSON.stringify(gone && gone.wrap));
-    }
 
     /* The states are the lead's alone and say what each invitation is: unused, used (with the time of the hello, null where the relay
        keeps only that it was spent) or asked (the upload made, the time of the hello kept). */
-    {
-      const w = await world();
-      const never = hex(16);
-      const noTeam = await call(w.R, "GET", "/relay/v1/t/" + never + "/states", { token: hex(32) });
-      const p = await opened(w, goodWrap());
-      w.R.clock.now += C.KEEP_MS + 1;
-      const lead = await sessionOf(w, w.lead);
-      await since(w, lead);
-      const u = hex(16);
-      await invitesW(w, [{ id: u, hash: sha(hex(32)) }], []);
-      w.R.clock.now += 1000;
-      const o = await opened(w, goodWrap());
-      const openedAt = w.R.clock.now;
-      w.R.clock.now += 1000;
-      const q = await opened(w, goodWrap());
-      const q0 = w.R.clock.now;
-      w.R.clock.now += 1000;
-      const asked = await put(w, q.session, sealJoin(w, q.who, 1, "desk:k-" + hex(8)), { extra: { pub: q.who.pub } });
-      const states = await statesOf(w, lead);
-      const byId = id => (states.json && states.json.states || []).find(s => s.id === id);
-      const bare = await call(w.R, "GET", "/relay/v1/t/" + w.rt + "/states", {});
-      const outs = [bare, await statesOf(w, hex(32)), await statesOf(w, "short")];
-      const nonLead = [await statesOf(w, await sessionOf(w, w.desk)), await statesOf(w, o.session)];
-      check(refused(noTeam, "not-enrolled") && outs.every(r => refused(r, "no-hello")) && nonLead.every(r => refused(r, "not-enrolled"))
-        && states.status === 200 && Array.isArray(states.json.states) && states.json.states.length === 3 && asked.status === 200 && p.ok
-        && byId(p.id) === undefined && eq(byId(u), { id: u, state: "unused", usedAt: null })
-        && eq(byId(o.id), { id: o.id, state: "used", usedAt: openedAt }) && eq(byId(q.id), { id: q.id, state: "asked", usedAt: q0 }),
-      "970i the states are told to the lead alone (a team never made, no session, a session never issued and a desk's or an invitation's are each refused) and give each"
-        + " invitation as unused, used with the time of its hello, or asked with the time of the hello kept after the upload, and a pruned spent id is not in the list: "
-        + JSON.stringify(states.json && states.json.states));
-    }
 
     /* The read gate, asked of the core itself: no session says no-hello, a desk's or the lead's gives nothing back (null), and an uploaded
        invitation's session, while its key is not enrolled, is not enrolled. */
-    {
-      const w = await world();
-      const core = C.createCore({ store: w.R.stores.get(w.rt), clock: () => w.R.clock.now, roots: K.ROOTS });
-      const lead = await sessionOf(w, w.lead), desk = await sessionOf(w, w.desk), only = await answerOnly(w);
-      const said = r => (r && r.ok === false ? r.reason : r);
-      check(only.ok && said(core.readGate("nothex")) === "no-hello" && said(core.readGate(hex(32))) === "no-hello"
-        && core.readGate(lead) === null && core.readGate(desk) === null && said(core.readGate(only.token)) === "not-enrolled",
-      "970j the read gate says no-hello to a token that is no session, null to the lead's and a desk's, and not-enrolled to the session an uploaded invitation's key opens: "
-        + [core.readGate("nothex"), core.readGate(lead), core.readGate(only.token)].map(r => r === null ? "null" : r && r.reason).join(","));
-    }
 
     /* An uploaded invitation's session, while its key is not enrolled, reads nothing of the team: a blob that stands is not enrolled, an id
        the relay holds as a tombstone is told for what it is, and an id it knows nothing of is missing. */
-    {
-      const w = await world();
-      const only = await answerOnly(w);
-      const lead = await sessionOf(w, w.lead);
-      const b1 = sealAs(w, w.lead, "a.ec", 1), b2 = sealAs(w, w.lead, "b.ec", 2, { supersedes: b1.id });
-      await put(w, lead, b1);
-      await put(w, lead, b2);
-      const tomb = await getBlob(w, only.token, b1.id), standing = await getBlob(w, only.token, b2.id), unknown = await getBlob(w, only.token, hex(16));
-      check(only.ok && refused(tomb, "not-enrolled") && refused(standing, "not-enrolled") && refused(unknown, "not-enrolled"),
-      "970k an uploaded invitation's session is told the same refusal for a superseded id, a blob that stands and an id the relay never held: "
-        + [tomb, standing, unknown].map(r => r.json && r.json.error).join(","));
-      const sameLift = await liftCore("plant:answer-same", async () => {
-        const y = await world();
-        const yOnly = await answerOnly(y);
-        const yLead = await sessionOf(y, y.lead);
-        const y1 = sealAs(y, y.lead, "a.ec", 1), y2 = sealAs(y, y.lead, "b.ec", 2, { supersedes: y1.id });
-        await put(y, yLead, y1);
-        await put(y, yLead, y2);
-        const a = await getBlob(y, yOnly.token, y1.id), b = await getBlob(y, yOnly.token, y2.id), c = await getBlob(y, yOnly.token, hex(16));
-        const errs = [a, b, c].map(r => r.json && r.json.error);
-        return errs[0] !== "not-enrolled" || errs[1] !== "not-enrolled" || errs[2] !== "not-enrolled";
-      });
-      check(sameLift.turned && sameLift.back, "970l lifting plant:answer-same lets that session tell those three ids apart, and the product file is never written: "
-        + sameLift.detail + ", sha " + (sameLift.back ? "restored" : "differs"));
-    }
 
     /* The lead's answer is served to the session of the invitation it answers once that invitation's upload is made, and to no other session:
        not to another uploaded invitation's, not to the same invitation's session before its upload, and a blob that only sits at an invitation
        place under the same id is no answer, but is listed and fetched as any blob. */
-    {
-      const w = await world();
-      const one = await answerOnly(w), two = await answerOnly(w), before = await opened(w, goodWrap());
-      const lead = await sessionOf(w, w.lead);
-      const answerFor = (id, counter) => {
-        const a = B.seal({ relayTeamId: w.rt, epoch: 1, teamKey: crypto.randomBytes(32), writer: { keyId: w.lead.keyId, privateKey: w.lead.privateKey },
-          path: "join-answer.json", body: "joined", counter, place: null, kind: "file", id });
-        a.place = "answer:" + id;
-        return a;
-      };
-      const lid = hex(16);
-      const look = B.seal({ relayTeamId: w.rt, epoch: 1, teamKey: crypto.randomBytes(32), writer: { keyId: w.lead.keyId, privateKey: w.lead.privateKey },
-        path: "k.ec", body: "plain", counter: 3, place: null, kind: "file", id: lid });
-      look.place = "invite:" + lid;
-      const posts = [await put(w, lead, answerFor(one.id, 1)), await put(w, lead, answerFor(before.id, 2)), await put(w, lead, look)];
-      const own = await getBlob(w, one.token, one.id), other = await getBlob(w, two.token, one.id), early = await getBlob(w, before.session, before.id);
-      const listed = await since(w, lead), seen = await getBlob(w, lead, lid);
-      const ids = (listed.json || []).map(e => e.meta && e.meta.id);
-      check(one.ok && two.ok && before.ok && posts.every(p => p.status === 200) && own.status === 200 && !!own.meta && own.meta.place === "answer:" + one.id
-        && refused(other, "not-enrolled") && early.status === 200 && !!early.meta && early.meta.place === "answer:" + before.id && ids.indexOf(one.id) < 0 && ids.indexOf(before.id) < 0 && ids.indexOf(lid) > -1
-        && seen.status === 200 && seen.meta.place === "invite:" + lid,
-      "970l an answer is served only to the session of the invitation it answers (before or after upload) and to no other, an answer is on no list, and a blob at an invitation place under the same id is listed and fetched: own " + own.status
-        + ", another's " + (other.json && other.json.error) + ", before the upload " + early.status + ", the lookalike " + seen.status);
-    }
 
     /* A deletion past its keep is still a blob until a list prunes it. The invitation's session must not be told that it expired. */
-    {
-      const w = await world();
-      const only = await answerOnly(w);
-      const lead = await sessionOf(w, w.lead);
-      const del = sealAs(w, w.lead, "old.ec", 1, { kind: "delete" });
-      const up = await put(w, lead, del);
-      const store = w.R.stores.get(w.rt);
-      const row = store.get("blob:" + del.id);
-      row.at = w.R.clock.now - C.KEEP_MS - 1;
-      store.put("blob:" + del.id, row);
-      const heard = await getBlob(w, only.token, del.id);
-      const leadHeard = await getBlob(w, lead, del.id);
-      check(only.ok && up.status === 200 && row.del === true && refused(heard, "not-enrolled") && refused(leadHeard, "expired"),
-        "934w an uploaded invitation's session is told not-enrolled for a deletion past its keep that no list has pruned, and the lead is still told it has expired: "
-        + (heard.json && heard.json.error) + ", lead " + (leadHeard.json && leadHeard.json.error));
-    }
 
     /* A guard that stands behind another, shown with the one in front lifted in a copy of the core: the session of a dropped invitation, were the
        drop to leave it standing (plant:drop-sessions lifted), is told not-enrolled by the wrap route and not served what the invitation's record
        no longer says. */
-    {
-      const droppedWrap = async () => {
-        const y = await world(), o = await opened(y, goodWrap());
-        const dropped = await invitesW(y, [], [o.id]);
-        const got = await wrapOf(y, o.session);
-        return { ok: o.ok && dropped.status === 200, got };
-      };
-      const front = await droppedWrap();
-      const lifted = await liftCore("plant:drop-sessions", async () => {
-        const r = await droppedWrap();
-        return r.ok && refused(r.got, "not-enrolled");
-      });
-      check(front.ok && refused(front.got, "no-hello") && lifted.turned && lifted.back,
-      "970m with the drop's end of the invitation's sessions lifted, the session of a dropped invitation is told not-enrolled by the wrap route, and the product file is never written: "
-        + lifted.detail + ", sha " + (lifted.back ? "unchanged" : "CHANGED"));
-    }
 
     /* An invitation's socket is shut once that invitation's upload is made: announced to for no later upload. */
-    {
-      const teamRelay = T => {
-        const clock = { now: 0 };
-        const stores = new Map(), hubs = new Map(), live = new Map();
-        const bucket = S.memoryBucket();
-        function objectFor(name) {
-          if (live.has(name)) return live.get(name);
-          if (!stores.has(name)) stores.set(name, S.memoryStore());
-          const hub = S.socketHub();
-          hubs.set(name, hub);
-          const obj = (T || require(PRODUCT.team)).teamObject({ store: stores.get(name), r2: bucket, clock: () => clock.now, sockets: hub, roots: K.ROOTS });
-          live.set(name, obj);
-          return obj;
-        }
-        const scoped = {
-          idFromName(name) { return { name: String(name) }; },
-          get(id) { return { fetch: request => objectFor(id.name).fetch(request) }; },
-        };
-        const env = {
-          TEAMS: { jurisdiction(j) { return j === "eu" ? scoped : null; } },
-          BLOBS: bucket,
-          NOW: () => clock.now,
-        };
-        return { env, clock, bucket, stores, hubs, object: objectFor };
-      };
-      const probe = async () => {
-        const R = teamRelay();
-        const w = await world({ R });
-        const o = await opened(w, goodWrap());
-        const sub = await socket(w, o.session);
-        const up = await put(w, o.session, sealJoin(w, o.who, 1, "desk:k-" + hex(8)), { extra: { pub: o.who.pub } });
-        const subAfter = await socket(w, o.session);
-        return { ok: o.ok && up.status === 200, sub, subAfter };
-      };
-      const front = await probe();
-      check(front.ok && refused(front.sub, "not-enrolled") && refused(front.subAfter, "not-enrolled"),
-      "970n an unenrolled invitation session opens no socket before or after its upload: before " + (front.sub.json && front.sub.json.error)
-        + ", after " + (front.subAfter.json && front.subAfter.json.error));
-    }
   }
 
   /* ---- 17: a team is made only under a grant, judged in the Worker before any object wakes (board 935, slice G1) ---- */
@@ -3573,31 +2269,6 @@ async function main() {
     check(idD, "971d a devices call enrolling the lead's public key under the id form the lead did not take, its branch id or its public key, is refused bad-signature, like the lead's own id, and nothing"
       + " is kept; an ordinary desk key is still enrolled");
 
-    /* The same key through an invitation: its token hello binds it, and its one upload is refused. */
-    async function leadInviteScene() {
-      for (const form of ["pub", "branch"]) {
-        const w = await leadWorld(form), as = asForm(w.lead, otherForm(form));
-        const token = hex(32), id = hex(16), place = "desk:k-" + hex(8);
-        await invites(w, [{ id, hash: sha(token) }], []);
-        const hello = await tokenHello(w, id, token, null, as);
-        /* The raw form is no desk at all: its token hello is refused before anything binds (one spelling for a desk). */
-        if (otherForm(form) === "pub") { if (!refused(hello, "bad-signature")) return false; continue; }
-        const sealFor = (who, p) => B.seal({ relayTeamId: w.rt, epoch: 1, teamKey: crypto.randomBytes(32),
-          writer: { keyId: who.keyId, privateKey: who.privateKey }, path: "desks/" + p.slice(5) + "/join.json", body: "ask", counter: 1, place: p, kind: "file" });
-        const up = hello.status === 200 ? await put(w, hello.json.session, sealFor(as, place), { extra: { pub: as.pub } }) : null;
-        if (hello.status !== 200 || !refused(up, "no-hello")) return false;
-        const t2 = hex(32), id2 = hex(16), who = keyPair(true), place2 = "desk:k-" + hex(8);
-        await invites(w, [{ id: id2, hash: sha(t2) }], []);
-        const h2 = await tokenHello(w, id2, t2, null, who);
-        const up2 = h2.status === 200 ? await put(w, h2.json.session, sealFor(who, place2), { extra: { pub: who.pub } }) : null;
-        if (!up2 || up2.status !== 200) return false;
-      }
-      return true;
-    }
-    const idE = await leadInviteScene();
-    check(idE, "971e an invitation's one upload by the lead's public key under the id form the lead did not take, its branch id or its public key, is refused no-hello, like the lead's own id;"
-      + " another key's invitation still uploads");
-
     /* ---- 972: the line each one guards, lifted in a copy, and the old vector id put back ---- */
     const pCreate = await liftCore("plant:create-keyid", async () => !(await wrongIdScene(W)));
     check(idA && idB && pCreate.turned && pCreate.back, "972a lifting plant:create-keyid lets a create under a key id that is not the lead's through, and the product file is never written: "
@@ -3609,9 +2280,6 @@ async function main() {
     const pDevices = await liftCore("plant:devices-lead-pub", async () => !(await leadDeskScene()));
     check(idD && pDevices.turned && pDevices.back, "972c lifting plant:devices-lead-pub lets the lead's public key be enrolled as a desk under its other id form, and the product file is never written: "
       + pDevices.detail + ", sha " + (pDevices.back ? "unchanged" : "CHANGED"));
-    const pInvite = await liftCore("plant:invite-lead-pub", async () => !(await leadInviteScene()));
-    check(idE && pInvite.turned && pInvite.back, "972d lifting plant:invite-lead-pub lets the lead's public key upload through an invitation under its other id form, and the product file is never written: "
-      + pInvite.detail + ", sha " + (pInvite.back ? "unchanged" : "CHANGED"));
     /* Etiuda Studio names its lead's key "studio-" and the first 16 hex of the sha256 of the pub: the create takes that form too, of the lead's own pub alone. */
     const studioOf = pub => "studio-" + sha(Buffer.from(pub, "hex")).slice(0, 16);
     async function studioScene() {
@@ -3743,74 +2411,6 @@ async function main() {
   }
 
   /* ---- 976: an upload is read only to the cap its session is granted (the test architect's K2) ---- */
-  {
-    /* A body that counts the bytes pulled from it: `n` is what the relay took of `bytes`, a chunk at a time. */
-    const CHUNK = 16 * 1024;
-    const counting = bytes => {
-      const c = { n: 0 };
-      c.stream = new ReadableStream({ pull(ctl) {
-        if (c.n >= bytes.length) { ctl.close(); return; }
-        const piece = new Uint8Array(bytes.subarray(c.n, c.n + CHUNK));
-        c.n += piece.length;
-        ctl.enqueue(piece);
-      } }, { highWaterMark: 0 });
-      return c;
-    };
-    /* The Worker's env with each team's object made by team.cjs, the product's or a plant's copy `T`. */
-    const teamRelay = T => {
-      const clock = { now: 0 };
-      const stores = new Map(), hubs = new Map(), live = new Map();
-      const bucket = S.memoryBucket();
-      function objectFor(name) {
-        if (live.has(name)) return live.get(name);
-        if (!stores.has(name)) stores.set(name, S.memoryStore());
-        const hub = S.socketHub();
-        hubs.set(name, hub);
-        const obj = (T || require(PRODUCT.team)).teamObject({ store: stores.get(name), r2: bucket, clock: () => clock.now, sockets: hub, roots: K.ROOTS });
-        live.set(name, obj);
-        return obj;
-      }
-      const scoped = {
-        idFromName(name) { return { name: String(name) }; },
-        get(id) { return { fetch: request => objectFor(id.name).fetch(request) }; },
-      };
-      const env = { TEAMS: { jurisdiction(j) { return j === "eu" ? scoped : null; } }, BLOBS: bucket, NOW: () => clock.now };
-      return { env, clock, bucket, stores, hubs, object: objectFor };
-    };
-    const flood = Buffer.alloc(4 * 1024 * 1024, 7);
-    const scene = async T => {
-      const w = await world({ R: teamRelay(T) });
-      const token = hex(32), id = hex(16), joiner = keyPair(true), newDesk = "k-" + hex(8);
-      await invites(w, [{ id, hash: sha(token) }], []);
-      const s = (await tokenHello(w, id, token, null, joiner)).json.session;
-      const sealJoin = (counter, extra) => B.seal(Object.assign({ relayTeamId: w.rt, epoch: 1, teamKey: crypto.randomBytes(32),
-        writer: { keyId: joiner.keyId, privateKey: joiner.privateKey }, path: "desks/" + newDesk + "/join.json", body: "ask", counter,
-        place: "desk:" + newDesk, kind: "file" }, extra || {}));
-      const over = counting(flood);
-      const refusedOver = await put(w, s, sealJoin(1), { extra: { pub: joiner.pub }, body: over.stream });
-      const within = await put(w, s, sealJoin(1), { extra: { pub: joiner.pub } });
-      const lead = await sessionOf(w, w.lead);
-      const big = sealAs(w, w.lead, "guide.ec", 1, { body: "x".repeat(70 * 1024) });
-      const leadBody = counting(big.ciphertext);
-      const leadPut = await put(w, lead, big, { body: leadBody.stream });
-      return { refusedOver, pulled: over.n, within, leadPut, leadPulled: leadBody.n, leadSize: big.ciphertext.length };
-    };
-    const cap = C.INVITE_UPLOAD_MAX;
-    const live = await scene();
-    const kept = live.pulled <= cap + CHUNK;
-    check(refused(live.refusedOver, "blob-size") && kept,
-      "976a an invitation's PUT over INVITE_UPLOAD_MAX of " + cap + " is refused blob-size, read no further than the cap and one chunk of " + CHUNK + ": " + live.pulled + " of " + flood.length + " bytes pulled");
-    check(live.within.status === 200 && live.leadPut.status === 200 && live.leadSize > cap && live.leadSize < B.BLOB_MAX && live.leadPulled === live.leadSize,
-      "976b the same session's PUT within the cap is accepted, and a lead's PUT of " + live.leadSize + " bytes, between INVITE_UPLOAD_MAX and BLOB_MAX, is accepted and read whole: "
-      + live.within.status + ", " + live.leadPut.status + ", " + live.leadPulled + " bytes pulled");
-    const planted = await swapTeam("readCapped(request, a.max)", "readCapped(request, B.BLOB_MAX)", async T => {
-      const r = await scene(T);
-      return refused(r.refusedOver, "blob-size") && r.pulled > cap + CHUNK && r.within.status === 200 && r.leadPut.status === 200;
-    });
-    check(kept && planted.turned && planted.back,
-      "976c putting B.BLOB_MAX back as the read cap, in a copy, turns the count of 976a red: the invitation's PUT is still refused but the whole body is pulled, and the product file is never written: "
-      + planted.detail + ", sha " + (planted.back ? "unchanged" : "CHANGED"));
-  }
 
   /* ---- 977: a team's grant lapses (board 935, slice G2, with the test architect's read of the plan): a paid team works to 30 days
      past its grant's until, reads to 90 and is then swept by its alarm; a trial's team stops at its until and is swept 30 days on; a
@@ -3836,7 +2436,7 @@ async function main() {
     const held = async f => { try { return await f(); } catch (e) { return { failed: String(e && e.message) }; } };
 
     /* A team made at T0L under a grant ending END later, paid or a trial, through the Worker, with its two desks, a blob of the
-       lead's and two unused invitations (the first carrying a wrap); the alarm as the create left it is kept. `o.T` is a copy of
+       lead's and the lead's door open for one licence; the alarm as the create left it is kept. `o.T` is a copy of
        relay/team.cjs to run in place of the product's, `o.R` a relay a leg brings. */
     async function lapseWorld(paid, o) {
       const opts = o || {};
@@ -3853,15 +2453,15 @@ async function main() {
       if ((await devices(w, w.devs)).status !== 200) throw new Error("the desks were not enrolled");
       w.blob = sealAs(w, w.lead, "guide.ec", 1);
       if ((await put(w, await sessionOf(w, w.lead), w.blob)).status !== 200) throw new Error("the lead's blob was not taken");
-      w.inv = { id: hex(16), token: hex(32) };
-      w.inv2 = { id: hex(16), token: hex(32) };
-      const added = await invites(w, [{ id: w.inv.id, hash: sha(w.inv.token), wrap: { epoch: 1, ct: "sealed" } }, { id: w.inv2.id, hash: sha(w.inv2.token) }], []);
-      if (added.status !== 200) throw new Error("the invitations were not added");
+      w.ref = hex(16);
+      const doorAt = R.clock.now;
+      const opened = await call(R, "POST", "/relay/v1/t/" + w.rt + "/door", { json: { refs: [w.ref], t: doorAt, sig: signHex(w.lead, C.doorBytes(w.rt, doorAt, [w.ref])) } });
+      if (opened.status !== 200) throw new Error("the door was not opened");
       return w;
     }
 
     /* What each route answers at the relay's now: hello, fresh sessions of the lead and a desk and what they are told, since and
-       its header, a fetch, a socket, the states, and the four writes, the token hello of the invitation `inv` among them. */
+       its header, a fetch, a socket, and the four writes, a knock at the door among them. */
     async function routesNow(w, inv) {
       const out = { hello: await helloKeys(w) };
       const ls = await helloAs(w, w.lead), ds = await helloAs(w, w.desk);
@@ -3873,17 +2473,17 @@ async function main() {
       out.header = list.lapse;
       out.fetch = tail(await getBlob(w, desk, w.blob.id));
       out.socket = tail(await socket(w, desk));
-      out.states = tail(await statesOf(w, lead));
       w.counter = (w.counter || 0) + 1;
       out.upload = tail(await put(w, desk, sealAs(w, w.desk, "desks/" + w.deskId + "/n" + w.counter + ".ec", w.counter)));
       out.devices = tail(await devices(w, w.devs));
-      out.invites = tail(await invites(w, [{ id: hex(16), hash: sha(hex(32)) }], []));
-      out.token = tail(await tokenHello(w, inv.id, inv.token, null, keyPair(true)));
-      out.spent = !!(w.R.stores.get(w.rt).get("inv:" + inv.id) || {}).spent;
+      out.invites = tail(await invites(w, [], []));
+      const rowsBefore = w.R.stores.get(w.rt).list("inv:").length;
+      out.token = tail(await knockAt(w, keyPair(true)));
+      out.spent = w.R.stores.get(w.rt).list("inv:").length > rowsBefore;
       return out;
     }
     const wantRoutes = (t, working) => ({ hello: "challenge,until", sessions: [200, 200], told: [t, t], since: 200, header: t, fetch: 200, socket: 200,
-      states: 200, upload: working ? 200 : "team-lapsed", devices: working ? 200 : "team-lapsed", invites: working ? 200 : "team-lapsed",
+      upload: working ? 200 : "team-lapsed", devices: working ? 200 : "team-lapsed", invites: working ? 200 : "team-lapsed",
       token: working ? 200 : "team-lapsed", spent: working });
 
     /* A paid team: working at end+29 d, read-only at end+31 d, still read-only at end+89 d, and swept by its alarm at end+91 d. */
@@ -3920,7 +2520,7 @@ async function main() {
       const rn = await renewWith(w, { grant: g });
       const ds = await helloAs(w, w.desk), desk = ds.json && ds.json.session;
       const after = [tail(await put(w, desk, sealAs(w, w.desk, "desks/" + w.deskId + "/again.ec", 1))), tail(await devices(w, w.devs)),
-        tail(await invites(w, [{ id: hex(16), hash: sha(hex(32)) }], [])), tail(await tokenHello(w, w.inv.id, w.inv.token, null, keyPair(true)))];
+        tail(await invites(w, [], [])), tail(await knockAt(w, keyPair(true)))];
       const kept = w.R.stores.get(w.rt).get("team");
       const ok = rn.r.status === 200 && rn.gets === 1 && sameJ(rn.r.json, { ok: true, lapse: told(g.until, true, "working") })
         && sameJ(ds.json && ds.json.lapse, told(g.until, true, "working")) && sameJ(after, [200, 200, 200, 200])
@@ -3934,27 +2534,27 @@ async function main() {
       const w = await lapseWorld(false, { T });
       at(w, -2 * MIN);
       const L = await sessionOf(w, w.lead), D = await sessionOf(w, w.desk);
-      const J = (await tokenHello(w, w.inv.id, w.inv.token, null, keyPair(true))).json.session;
+      const J = (await knockAt(w, keyPair(true))).json.session;
       const openedDesk = await socket(w, D);
       const ws1 = wsOf(w, openedDesk.socket);
       const openedLead = await socket(w, L);
       const ws2 = wsOf(w, openedLead.socket);
-      const out = { before: [tail(await since(w, D)), tail(await wrapOf(w, J)), tail(await statesOf(w, L))] };
+      const out = { before: [tail(await since(w, D))] };
       at(w, 0);
       out.hello = await helloKeys(w);
       out.sessions = [tail(await helloAs(w, w.lead)), tail(await helloAs(w, w.desk))];
-      out.reads = [tail(await since(w, D)), tail(await getBlob(w, D, w.blob.id)), tail(await socket(w, D)), tail(await statesOf(w, L)), tail(await wrapOf(w, J))];
+      out.reads = [tail(await since(w, D)), tail(await getBlob(w, D, w.blob.id)), tail(await socket(w, D))];
       out.writes = [tail(await put(w, D, sealAs(w, w.desk, "desks/" + w.deskId + "/late.ec", 1))), tail(await devices(w, w.devs)),
-        tail(await invites(w, [{ id: hex(16), hash: sha(hex(32)) }], [])), tail(await tokenHello(w, w.inv2.id, w.inv2.token, null, keyPair(true)))];
+        tail(await invites(w, [], [])), tail(await knockAt(w, keyPair(true)))];
       await w.R.object(w.rt).webSocketMessage(ws1, JSON.stringify({ type: "ping" }));
       out.ping = closedBy(ws1);
       out.open = !!ws2 && !ws2.closed;
       out.rang = await w.R.ring(w.rt);
       out.rung = closedBy(ws2);
       out.next = w.R.alarms.get(w.rt) === w.until + TRIAL;
-      const lapsed = Array(5).fill("team-lapsed");
-      const e = w.armedAtCreate === w.until && sameJ(out, { before: [200, "not-enrolled", 200], hello: "challenge,until", sessions: ["team-lapsed", "team-lapsed"],
-        reads: lapsed, writes: lapsed.slice(1), ping: [4400, true], open: true, rang: true, rung: [4400, true], next: true });
+      const lapsed = Array(3).fill("team-lapsed");
+      const e = w.armedAtCreate === w.until && sameJ(out, { before: [200], hello: "challenge,until", sessions: ["team-lapsed", "team-lapsed"],
+        reads: lapsed, writes: Array(4).fill("team-lapsed"), ping: [4400, true], open: true, rang: true, rung: [4400, true], next: true });
 
       at(w, 10 * DAY);
       const g = grantNow(w, { fields: { paid: true } });
@@ -4004,11 +2604,11 @@ async function main() {
     async function silentScene() {
       const w = await lapseWorld(true);
       at(w, 31 * DAY);
-      const a = [await helloKeys(w), tail(await devices(w, w.devs, { signer: keyPair(false), rev: 99 })), tail(await tokenHello(w, w.inv.id, hex(32)))];
+      const a = [await helloKeys(w), tail(await devices(w, w.devs, { signer: keyPair(false), rev: 99 })), tail(await knockAt(w, keyPair(true), { signer: keyPair(true) }))];
       const v = await lapseWorld(false);
       at(v, 0);
       const b = [await helloKeys(v), tail(await helloAs(v, v.lead, { sig: "00".repeat(64) }))];
-      return { ok: sameJ(a, ["challenge,until", "bad-signature", "not-enrolled"]) && sameJ(b, ["challenge,until", "bad-signature"]), detail: JSON.stringify({ a, b }) };
+      return { ok: sameJ(a, ["challenge,until", "bad-signature", "bad-signature"]) && sameJ(b, ["challenge,until", "bad-signature"]), detail: JSON.stringify({ a, b }) };
     }
 
     /* An object written by a request that died with its object before its commit has its row from before the put, and the sweep
@@ -4146,42 +2746,23 @@ async function main() {
       return { ok, detail: JSON.stringify({ asked, kept, after }) };
     }
 
-    /* A read-only team's lead cancels an invitation: a drop of one the relay holds, with nothing added and no wrap replaced, is taken
-       and that row is gone. A call that adds, replaces a wrap, or drops nothing held is refused team-lapsed. A drop once a trial has
-       lapsed is taken too. */
+    /* A read-only team's lead drops a door request: a drop of one the relay holds, with nothing added, is taken and that row is gone.
+       A call that drops nothing held is refused team-lapsed. A drop once a trial has lapsed is taken too. */
     async function cancelScene(T) {
       const w = await lapseWorld(true, { T });
+      const hello = await knockAt(w, keyPair(true)), id = hello.json && hello.json.door;
       at(w, 31 * DAY);
       const st = w.R.stores.get(w.rt);
-      const wrapBefore = JSON.stringify((st.get("inv:" + w.inv.id) || {}).wrap);
-      const added = { id: hex(16), hash: sha(hex(32)) };
-      const beside = { id: hex(16), hash: sha(hex(32)) };
-      const resealWrap = { epoch: 2, ct: "aa" };
-      const t0 = w.R.clock.now;
-      const reseal = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/invites", { json: {
-        add: [], drop: [], wraps: [{ id: w.inv.id, wrap: resealWrap }], t: t0,
-        sig: signHex(w.lead, C.invitesBytes(w.rt, t0, [], [], [{ id: w.inv.id, wrap: resealWrap }])),
-      } });
-      const wrapHeld = JSON.stringify((st.get("inv:" + w.inv.id) || {}).wrap) === wrapBefore;
-      const addOnly = await invites(w, [added], []);
-      const both = await invites(w, [beside], [w.inv2.id]);
-      const unknown = await invites(w, [], [hex(16)]);
       const empty = await invites(w, [], []);
-      const dropped = await invites(w, [], [w.inv.id]);
+      const unknown = await invites(w, [], [], { dropDoor: [hex(16)] });
+      const dropped = await invites(w, [], [], { dropDoor: [id] });
       const v = await lapseWorld(false, { T });
+      const vh = await knockAt(v, keyPair(true));
       at(v, 0);
-      const trialDrop = await invites(v, [], [v.inv.id]);
-      const asked = [reseal, addOnly, both, unknown, empty, dropped, trialDrop].map(tail);
-      const kept = [
-        wrapHeld,
-        st.get("inv:" + added.id) === undefined,
-        !!st.get("inv:" + w.inv2.id),
-        st.get("inv:" + beside.id) === undefined,
-        st.get("inv:" + w.inv.id) === undefined,
-        !!v.R.stores.get(v.rt).get("inv:" + v.inv.id),
-      ];
-      const ok = sameJ(asked, ["team-lapsed", "team-lapsed", "team-lapsed", "team-lapsed", "team-lapsed", 200, 200])
-        && sameJ(kept, [true, true, true, true, true, false]);
+      const trialDrop = await invites(v, [], [], { dropDoor: [vh.json && vh.json.door] });
+      const asked = [empty, unknown, dropped, trialDrop].map(tail);
+      const kept = [!!id, st.get("inv:" + id) === undefined, v.R.stores.get(v.rt).get("inv:" + (vh.json && vh.json.door)) === undefined];
+      const ok = sameJ(asked, ["team-lapsed", "team-lapsed", 200, 200]) && sameJ(kept, [true, true, true]);
       return { ok, detail: JSON.stringify({ asked, kept }) };
     }
 
@@ -4206,42 +2787,19 @@ async function main() {
       return { ok, detail: JSON.stringify({ asked, rows, held: held1, renewal: rn.r.status, after }) };
     }
 
-    /* A lapsed trial's lead withdraws its invitations: a call that adds, alone or beside a drop, is refused team-lapsed; a drop-only call
-       is taken, both rows go, the session the used invitation held is gone, and once the team is renewed the used token is refused spent
-       and the unused one is not enrolled. */
-    async function letGoInvitesScene(T) {
-      const w = await lapseWorld(false, { T });
-      at(w, -2 * MIN);
-      const J = ((await tokenHello(w, w.inv.id, w.inv.token, null, keyPair(true))).json || {}).session;
-      at(w, 0);
-      const asked = [tail(await invites(w, [{ id: hex(16), hash: sha(hex(32)) }], [])), tail(await invites(w, [{ id: hex(16), hash: sha(hex(32)) }], [w.inv2.id])),
-        tail(await invites(w, [], [w.inv.id, w.inv2.id]))];
-      const st = w.R.stores.get(w.rt);
-      const rows = [st.get("inv:" + w.inv.id) === undefined, st.get("inv:" + w.inv2.id) === undefined, st.get("sp:" + w.inv.id) !== undefined,
-        !st.list("ses:").some(([, s]) => s && s.inv === w.inv.id)];
-      const wrapped = tail(await wrapOf(w, J));
-      at(w, 10 * DAY);
-      const rn = await renewWith(w, { grant: grantNow(w, { fields: { paid: true } }) });
-      const after = [tail(await tokenHello(w, w.inv.id, w.inv.token, null, keyPair(true))), tail(await tokenHello(w, w.inv2.id, w.inv2.token, null, keyPair(true)))];
-      const ok = !!J && sameJ(asked, ["team-lapsed", "team-lapsed", 200]) && sameJ(rows, [true, true, true, true]) && wrapped === "no-hello" && rn.r.status === 200
-        && sameJ(after, ["token-spent", "not-enrolled"]);
-      return { ok, detail: JSON.stringify({ asked, rows, wrapped, renewal: rn.r.status, after }) };
-    }
-
     /* A lapsed trial's desk takes back the request it sent while the trial worked: a fresh hello opens its invitation's session, which
-       reads nothing (since answers it not-enrolled, a fetch and the wrap team-lapsed) and takes the withdrawal; the invitation reads withdrawn and
+       reads nothing (since answers it not-enrolled, a fetch team-lapsed) and takes the withdrawal; the invitation reads withdrawn and
        the request is gone, the next hello is refused team-lapsed, and once the team is renewed the lead's yes is refused withdrawn. */
     async function letGoWithdrawScene(T) {
       const w = await lapseWorld(false, { T });
       at(w, -2 * DAY);
-      const token = hex(32), id = hex(16), who = keyPair(true), place = "desk:k-" + hex(8);
-      const listed = tail(await invites(w, [{ id, hash: sha(token) }], []));
-      const hello = await boundHello(w, who, id, token);
+      const who = keyPair(true), place = "desk:k-" + hex(8);
+      const hello = await knockAt(w, who), listed = tail(hello), id = hello.json && hello.json.door;
       const ask = sealJoin(w, who, 1, place);
       const up = tail(await put(w, hello.json && hello.json.session, ask, { extra: { pub: who.pub } }));
       at(w, DAY);
       const s = await helloAs(w, who), S = s.json && s.json.session;
-      const reads = [tail(await since(w, S)), tail(await getBlob(w, S, id)), tail(await wrapOf(w, S))];
+      const reads = [tail(await since(w, S)), tail(await getBlob(w, S, id))];
       const del = B.seal({ relayTeamId: w.rt, epoch: 1, teamKey: crypto.randomBytes(32), writer: { keyId: who.keyId, privateKey: who.privateKey },
         path: "desks/" + place.slice(5) + "/join.json", body: "", counter: 2, place, kind: "delete", supersedes: ask.id });
       const gone = tail(await put(w, S, del));
@@ -4251,7 +2809,7 @@ async function main() {
       at(w, 10 * DAY);
       const rn = await renewWith(w, { grant: grantNow(w, { fields: { paid: true } }) });
       const yes = tail(await devices(w, w.devs.concat([{ id: who.keyId, pub: who.pub, desk: place.slice(5) }])));
-      const ok = listed === 200 && up === 200 && tail(s) === 200 && sameJ(reads, ["not-enrolled", "team-lapsed", "team-lapsed"]) && gone === 200
+      const ok = listed === 200 && up === 200 && tail(s) === 200 && sameJ(reads, ["not-enrolled", "team-lapsed"]) && gone === 200
         && sameJ(rows, [true, true, true]) && again === "team-lapsed" && rn.r.status === 200 && yes === "withdrawn";
       return { ok, detail: JSON.stringify({ listed, up, session: tail(s), reads, gone, rows, again, renewal: rn.r.status, yes }) };
     }
@@ -4269,11 +2827,10 @@ async function main() {
       let ask = null, who = null, place = null;
       if (o.prune) {
         at(w, -2 * DAY);
-        const token = hex(32), id = hex(16);
         who = keyPair(true);
         place = "desk:k-" + hex(8);
-        steps.push(tail(await invites(w, [{ id, hash: sha(token) }], [])));
-        const hello = await boundHello(w, who, id, token);
+        const hello = await knockAt(w, who);
+        steps.push(tail(hello));
         ask = sealJoin(w, who, 1, place);
         steps.push(tail(await put(w, hello.json && hello.json.session, ask, { extra: { pub: who.pub } })));
       }
@@ -4339,7 +2896,7 @@ async function main() {
       + " a renewal of a team never made is not-enrolled and leaves its storage empty: " + (renewal.detail || renewal.failed));
     const silent = await held(() => silentScene());
     check(silent.ok === true, "977i hello is answered with its challenge alone at a read-only team and at a lapsed trial's, and a devices call another key signed, a"
-      + " wrong token and a forged hello hear their own refusals, not the lapse: " + (silent.detail || silent.failed));
+      + " door knock another key signed and a forged hello hear their own refusals, not the lapse: " + (silent.detail || silent.failed));
     const recorded = await held(() => recordScene());
     check(recorded.a === true, "977j an object the bucket wrote for a request that died with its object before its commit has a put row from before its put, every"
       + " object of the team is named by a row, and the sweep deletes the lost one with the rest: " + (recorded.detail || recorded.failed));
@@ -4366,17 +2923,12 @@ async function main() {
       + " session refused removed, the other desk still reads; a call that adds a key, moves a kept key to another desk or replaces a key is refused team-lapsed: "
       + (withdraw.detail || withdraw.failed));
     const cancel = await held(() => cancelScene());
-    check(cancel.ok === true, "977r a read-only team's lead cancels an invitation with a drop-only call: the call is taken and that invitation's row is gone,"
-      + " the other invitation stays; a call that adds, replaces a wrap, drops an id the relay does not hold or drops nothing is refused team-lapsed,"
-      + " and a drop once a trial has lapsed is taken too: " + (cancel.detail || cancel.failed));
+    check(cancel.ok === true, "977r a read-only team's lead drops a door request with a drop-only call: the call is taken and that request's row is gone;"
+      + " a call that drops nothing held is refused team-lapsed, and a drop once a trial has lapsed is taken too: " + (cancel.detail || cancel.failed));
     const goDevices = await held(() => letGoDevicesScene());
     check(goDevices.ok === true, "977s a lapsed trial's lead takes a desk off with a devices call that only removes it: the call is taken, the key's row is gone and"
       + " its session held from before refused removed; a call that adds a key is refused team-lapsed; once renewed, the removed key's hello is refused removed"
       + " and the kept desk reads: " + (goDevices.detail || goDevices.failed));
-    const goInvites = await held(() => letGoInvitesScene());
-    check(goInvites.ok === true, "977t a lapsed trial's lead withdraws its invitations with a drop-only call: the call is taken, both rows are gone and the used"
-      + " invitation's session with them; a call that adds an invitation, alone or beside a drop, is refused team-lapsed; once renewed, the used token is refused"
-      + " spent and the unused one not enrolled: " + (goInvites.detail || goInvites.failed));
     const goWithdraw = await held(() => letGoWithdrawScene());
     check(goWithdraw.ok === true, "977u a lapsed trial's desk takes its request back: a fresh hello opens the asked invitation's session, which reads nothing and"
       + " takes the withdrawal; the request is gone, the next hello is refused team-lapsed, and once renewed the lead's yes is refused withdrawn: "
@@ -4426,13 +2978,10 @@ async function main() {
       ["lapse-upload", "977b", "a read-only team takes an upload", async () => red(await held(() => paidScene()), "b")],
       ["lapse-devices", "977b", "a read-only team takes a devices call", async () => red(await held(() => paidScene()), "b")],
       ["lapse-invites", "977b", "a read-only team takes an invites call", async () => red(await held(() => paidScene()), "b")],
-      ["lapse-token", "977b", "a read-only team spends a token", async () => red(await held(() => paidScene()), "b")],
       ["lapse-session", "977e", "a lapsed trial issues a session", async () => red(await held(() => trialScene()), "e")],
       ["lapse-since", "977e", "a lapsed trial lists", async () => red(await held(() => trialScene()), "e")],
       ["lapse-blob", "977e", "a lapsed trial serves a blob", async () => red(await held(() => trialScene()), "e")],
       ["lapse-socket", "977e", "a lapsed trial opens a socket", async () => red(await held(() => trialScene()), "e")],
-      ["lapse-wrap", "977e", "a lapsed trial serves a wrap", async () => red(await held(() => trialScene()), "e")],
-      ["lapse-states", "977e", "a lapsed trial tells the states", async () => red(await held(() => trialScene()), "e")],
       ["renew-grant", "977h", "another lead's grant renews the team", async () => red(await held(() => renewScene(W)), "other")],
       ["until-later", "977h", "an earlier grant's renewal lowers the team's until", async () => red(await held(() => renewScene(W)), "earlier")],
     ];
@@ -4485,7 +3034,7 @@ async function main() {
     const E_LIFTS = [
       ["paid-kept", "977p", "a trial's grant takes the paid end with it", async () => red(await held(() => paidThenTrialScene()), "ok")],
       ["lapse-withdraw", "977q", "a read-only team refuses a call that only removes a key", async () => red(await held(() => withdrawScene()), "ok")],
-      ["lapse-drop-invites", "977r", "a read-only team refuses a call that only drops an invitation", async () => red(await held(() => cancelScene()), "ok")],
+      ["lapse-drop-invites", "977r", "a read-only team refuses a call that only drops a door request", async () => red(await held(() => cancelScene()), "ok")],
     ];
     for (const [tag, leg, say, turns] of E_LIFTS) {
       const p = await liftCore("plant:" + tag, turns);
@@ -4497,9 +3046,6 @@ async function main() {
     const sameKey = await swapCore("held.get(k.id).pub === k.pub && held.get(k.id).desk === k.desk", "true", async () => red(await held(() => withdrawScene()), "ok"));
     check(base["977q"] && sameKey.turned && sameKey.back, label() + " judging a removal by key ids alone lets a read-only team's call move a kept key to another desk,"
       + " which turns 977q red, and the product file is never written: " + how2(sameKey));
-    const openAdd = await swapCore("if (add.length !== 0 || wraps.length !== 0) return false;", "if (false) return false;", async () => red(await held(() => cancelScene()), "ok"));
-    check(base["977r"] && openAdd.turned && openAdd.back, label() + " treating every invitations call as a drop lets a read-only team add an invitation beside a drop,"
-      + " which turns 977r red, and the product file is never written: " + how2(openAdd));
     const goSession = await liftCore("plant:let-go-session", async () => red(await held(() => letGoWithdrawScene()), "ok"));
     check(goWithdraw.ok === true && goSession.turned && goSession.back, "977v lifting plant:let-go-session refuses a lapsed trial's asked invitation its session,"
       + " so its desk cannot take its request back, which turns 977u red, and the product file is never written: " + how2(goSession));
@@ -5441,33 +3987,13 @@ async function main() {
     const ls2 = await sessionOf(life, life.lead);
     await since(life, ls2);
     note("expiry", census(life).ok && census(life).rows === 0);
-    const token = hex(32), inv = hex(16), who = keyPair(true), place = "desk:k-" + hex(8);
-    life.R.clock.now += 1;
-    const added = await invites(life, [{ id: inv, hash: sha(token) }], []);
-    const hello = await boundHello(life, who, inv, token);
-    const ask = sealJoin(life, who, 1, place);
-    const asked = await put(life, hello.json && hello.json.session, ask, { extra: { pub: who.pub } });
-    const answer = B.seal({ relayTeamId: life.rt, epoch: 1, teamKey: crypto.randomBytes(32),
-      writer: { keyId: life.lead.keyId, privateKey: life.lead.privateKey }, path: "join-answer.json", body: "{}", counter: 4, kind: "file", id: inv });
-    answer.place = "answer:" + inv;
-    const posted = await put(life, ls2, answer);
-    const beforeWithdraw = census(life);
-    await devices(life, life.devs.slice(1));
-    const removed = census(life);
-    note("removal", removed.ok && removed.rows === beforeWithdraw.rows && removed.rows === 2 && asked.status === 200 && posted.status === 200);
-    const withdrawal = B.seal({ relayTeamId: life.rt, epoch: 1, teamKey: crypto.randomBytes(32),
-      writer: { keyId: who.keyId, privateKey: who.privateKey }, path: "desks/" + place.slice(5) + "/join.json", body: "",
-      counter: 2, place, kind: "delete", supersedes: ask.id });
-    const withdrew = await put(life, hello.json && hello.json.session, withdrawal);
-    const afterWithdraw = census(life);
-    note("withdrawal", withdrew.status === 200 && afterWithdraw.ok && afterWithdraw.rows === beforeWithdraw.rows - 1);
     life.R.clock.now += 100 * DAY;
     const rang = await life.R.ring(life.rt);
     const left = life.R.stores.get(life.rt);
     const sweptRows = left.list("blob:").length;
-    note("sweep", rang === true && sweptRows === 0 && left.get("blobs") === undefined && added.status === 200 && hello.status === 200);
-    check(steps.length === 0, "934c the live count equals the blob rows after an upload, a supersede, a deletion, its expiry, a removal, a withdrawal and a sweep: "
-      + (steps.length ? steps.join(", ") : "each held") + "; withdrawal " + withdrew.status + " " + said(withdrew));
+    note("sweep", rang === true && sweptRows === 0 && left.get("blobs") === undefined);
+    check(steps.length === 0, "934c the live count equals the blob rows after an upload, a supersede, a deletion, its expiry and a sweep: "
+      + (steps.length ? steps.join(", ") : "each held"));
 
     const minLift = await liftCore("plant:blob-min", async () => {
       const p = await world();
@@ -5863,7 +4389,7 @@ async function main() {
       const line = first[0] || "";
       const leaked = seeded.secrets.filter(sx => line.indexOf(sx) >= 0 || line.indexOf(sx.slice(0, 8)) >= 0).length;
       const hexRun = /[0-9a-f]{8,}/.test(line);
-      const WANT = "relay one-spelling migration: renamed 5 (dev 1, gone 2, bk 1, inv 1, dd 0, tf 0); dropped 2 (dev 1, ses 1, door 0); conflicts 1; sessions ended 0";
+      const WANT = "relay one-spelling migration: renamed 5 (dev 1, gone 2, bk 1, inv 1, dd 0); dropped 2 (dev 1, ses 1, door 0); conflicts 1; sessions ended 0";
       return { ok: first.length === 1 && line === WANT && afterSecond === 1 && plainLines.length === 0 && leaked === 0 && !hexRun,
         line, detail: JSON.stringify({ first: first.length, line, afterSecondWake: afterSecond, nothingToRename: plainLines.length,
           seededFound: leaked, hexRun }) };
@@ -5878,34 +4404,6 @@ async function main() {
         + " nothing (r1q red), and the product file is never written: " + how(migLift));
     }
 
-    /* An invitation's upload is judged on its writer's spelling before any row is read under that writer (finding 4): a writer whose
-       id does not come from the public half the upload brings is refused bad-signature with no dev: or gone: row looked up. */
-    async function inviteOrderScene() {
-      const w = await world();
-      const token = hex(32), id = hex(16), joiner = keyPair(true), liar = keyPair(true), place = "desk:k-" + hex(8);
-      await invites(w, [{ id, hash: sha(token) }], []);
-      const s = (await tokenHello(w, id, token, null, joiner)).json.session;
-      const blob = B.seal({ relayTeamId: w.rt, epoch: 1, teamKey: crypto.randomBytes(32), writer: { keyId: joiner.keyId, privateKey: joiner.privateKey },
-        path: "desks/" + place.slice(5) + "/join.json", body: "ask", counter: 1, place, kind: "file" });
-      const st = w.R.stores.get(w.rt), real = st.get, read = [];
-      st.get = k => { read.push(k); return real.call(st, k); };
-      let r = null;
-      try { r = await put(w, s, blob, { extra: { pub: liar.pub } }); } finally { st.get = real; }
-      /* From admitInvite's own read of the invitation on: quietSession reads the session's bound key's gone: row before, keyed by
-         the session's hello, not by the upload. */
-      const from = read.lastIndexOf("inv:" + id);
-      const rowsRead = read.slice(from + 1).filter(k => k === "dev:" + joiner.keyId || k === "gone:" + joiner.keyId).map(k => k.split(":")[0]);
-      return { ok: refused(r, "bad-signature") && rowsRead.length === 0, detail: JSON.stringify({ answer: answer(r), rowsRead }) };
-    }
-    const inviteOrder = await inviteOrderScene();
-    check(inviteOrder.ok, "r1s an invitation's upload whose writer does not come from its public half is refused bad-signature before its judgement reads"
-      + " any dev: or gone: row under that writer: " + inviteOrder.detail);
-    if (PLANTS_OFF) skip("r1t lifting plant:rows-after-key reads those rows first (r1s red)");
-    else {
-      const orderLift = await liftCore("plant:rows-after-key", async () => !(await inviteOrderScene()).ok);
-      check(inviteOrder.ok && orderLift.turned && orderLift.back, "r1t lifting plant:rows-after-key reads those rows first (r1s red), and the product"
-        + " file is never written: " + how(orderLift));
-    }
 
     /* Two reserves at the bound, interleaved (finding 5): each asks every listed team whether it still holds, through a stand-in that
        answers after a delay, while the other asks too. Each rt a reserve took is on the list after both, or the second is refused. */
@@ -6155,7 +4653,7 @@ async function main() {
     const devDeskId = "k-" + hex(8);
     const newDevs = [{ id: w.desk.keyId, pub: w.desk.pub, desk: devDeskId }];
     const devRes = await devices(w, newDevs, { signer: newLead });
-    const invRes = await invites(w, [{ id: hex(16), hash: hex(32) }], [], { signer: newLead });
+    const invRes = await invites(w, [], [], { signer: newLead });
     const newSes = newHello.json && newHello.json.session;
     const blob1 = B.seal({ relayTeamId: w.rt, epoch: 1, teamKey: w.teamKey || (w.teamKey = crypto.randomBytes(32)),
       writer: { keyId: newLead.keyId, privateKey: newLead.privateKey }, path: "lead-new.txt", body: "new lead blob", counter: 1, place: "root", kind: "file" });
@@ -6532,24 +5030,6 @@ async function main() {
     const stOf = w => w.R.stores.get(w.rt);
     const said = r => (r && r.json && r.json.error) || (r && r.status);
     const guard = async f => { try { return await f(); } catch (e) { return { failed: String(e && e.stack || e) }; } };
-    /* Five invitations past their end, each sent 64 wrong tokens: four of them would once have filled the 256 spent challenges. */
-    async function endedScene() {
-      const R = relayEnv();
-      R.clock.now = T0R;
-      const w = await world({ R });
-      const ids = [];
-      for (let n = 0; n < 5; n++) ids.push(hex(16));
-      const added = await invites(w, ids.map(id => ({ id, hash: sha(hex(32)), until: T0R + 10 * MIN })), []);
-      R.clock.now = T0R + 11 * MIN;
-      const answers = {};
-      for (const id of ids) for (let i = 0; i < 64; i++) { const a = said(await tokenHello(w, id, "nope-" + i)); answers[a] = (answers[a] || 0) + 1; }
-      const spent = stOf(w).list("chu:").length, tries = stOf(w).list("tf:").length;
-      const lead = await helloAs(w, w.lead), desk = await helloAs(w, w.desk);
-      return {
-        ok: added.status === 200 && answers["invite-ended"] === 320 && spent === 0 && tries === 0 && lead.status === 200 && desk.status === 200,
-        detail: JSON.stringify({ added: said(added), answers, spent, tries, lead: said(lead), desk: said(desk) }),
-      };
-    }
     /* The lead and the other desk hold a session each; the noisy desk then asks 300 hellos in each of five windows of five minutes. */
     async function noisyScene() {
       const R = relayEnv();
@@ -6600,9 +5080,6 @@ async function main() {
       };
     }
 
-    const ended = await guard(endedScene);
-    check(ended.ok === true, "1160a five invitations past their end, sent 64 wrong tokens each, are refused invite-ended every time, spend no challenge and"
-      + " count no try, and the lead's and a desk's hellos are still issued: " + (ended.detail || ended.failed));
     const noisy = await guard(noisyScene);
     check(noisy.share === true && noisy.sessions === true, "1160b one desk asking 300 hellos in each of five windows of five minutes is issued 64 a window,"
       + " the lead's hello in the first window is issued, the desk keeps its 16 newest sessions, and the lead's, the other desk's and its own newest still"
@@ -6614,12 +5091,11 @@ async function main() {
       + " was kept: " + (freed.detail || freed.failed));
 
     const LIFTS = [
-      ["ended-first", "1160a", "an ended invitation's wrong token spends a challenge and counts a try", async () => (await guard(endedScene)).ok !== true],
       ["challenge-key-share", "1160b", "one desk's hellos fill the spent challenges and the lead's hello is refused", async () => (await guard(noisyScene)).share !== true],
       ["session-share", "1160b", "one desk keeps every session it opens", async () => (await guard(noisyScene)).sessions !== true],
       ["devices-free", "1161a", "a desk taken off keeps its blobs, and the lead's upload stays refused", async () => (await guard(freedScene)).freed !== true],
     ];
-    const base = { "1160a": ended.ok === true, "1160b": noisy.share === true && noisy.sessions === true, "1161a": freed.freed === true };
+    const base = { "1160b": noisy.share === true && noisy.sessions === true, "1161a": freed.freed === true };
     let n = 0;
     for (const [tag, leg, say, turns] of LIFTS) {
       const p = await liftCore("plant:" + tag, turns);
@@ -6758,180 +5234,6 @@ async function main() {
   /* ---- rv3 and rv7: the relay core's part of Argon's relay review of 2026-11-16, its findings 3 and 7 as the test architect
      reproduced them. rv3: nothing a removed desk sends through an invitation lets go of what the hold keeps for the lead. rv7: an
      invitation holds at most one live row of its own at a time, a new request burying that invitation's earlier withdrawal. ---- */
-  {
-    const T0V = 1800000000000;
-    const stOf = w => w.R.stores.get(w.rt);
-    const said = r => (r && r.json && r.json.error) || (r && r.status);
-    const guard = async f => { try { return await f(); } catch (e) { return { failed: String(e && e.stack || e) }; } };
-    const how = p => p.detail.split("\n")[0] + ", sha " + (p.back ? "unchanged" : "CHANGED");
-    const idsOf = r => (Array.isArray(r && r.json) ? r.json.map(e => e.meta.id) : []);
-    const askAs = (w, who, place, counter, supersedes) => B.seal({ relayTeamId: w.rt, epoch: 1, teamKey: crypto.randomBytes(32),
-      writer: { keyId: who.keyId, privateKey: who.privateKey }, path: "desks/" + place.slice(5) + "/join.json", body: "ask " + counter,
-      counter, place, kind: "file", supersedes: supersedes || null });
-    const takeBack = (w, who, place, counter, supersedes) => B.seal({ relayTeamId: w.rt, epoch: 1, teamKey: crypto.randomBytes(32),
-      writer: { keyId: who.keyId, privateKey: who.privateKey }, path: "desks/" + place.slice(5) + "/join.json", body: "", counter, place,
-      kind: "delete", supersedes });
-    /* The desk writes two files and is taken off; a minute on the lead registers an invitation and the desk's key takes it. */
-    async function removedInvited() {
-      const R = relayEnv();
-      R.clock.now = T0V;
-      const w = await world({ R });
-      const deskSes = await sessionOf(w, w.desk), place = "desk:" + w.deskId;
-      const f1 = sealAs(w, w.desk, "desks/" + w.deskId + "/f1.ec", 1), f2 = sealAs(w, w.desk, "desks/" + w.deskId + "/f2.ec", 2);
-      const ups = [said(await put(w, deskSes, f1)), said(await put(w, deskSes, f2))];
-      const objs = [f1, f2].map(b => (stOf(w).get("blob:" + b.id) || {}).obj);
-      R.clock.now += MIN;
-      const off = await devices(w, [w.devs[1]]);
-      R.clock.now += MIN;
-      const token = hex(32), id = hex(16);
-      const inv = await invites(w, [{ id, hash: sha(token) }], []);
-      const hello = await boundHello(w, w.desk, id, token);
-      const s = hello.json && hello.json.session;
-      if (!ups.every(u => u === 200) || off.status !== 200 || inv.status !== 200 || !s)
-        throw new Error("the scene was not set: " + JSON.stringify({ ups, off: said(off), inv: said(inv), hello: said(hello) }));
-      return { w, s, place, f1, f2, objs, id };
-    }
-    /* What the lead holds of the two files: listed, fetched with their bytes, their held rows and objects. */
-    async function leadHolds(h) {
-      const leadSes = await sessionOf(h.w, h.w.lead);
-      const listed = idsOf(await since(h.w, leadSes));
-      const got = [];
-      for (const b of [h.f1, h.f2]) {
-        const g = await getBlob(h.w, leadSes, b.id);
-        got.push(g.status === 200 && Buffer.from(g.bytes).equals(Buffer.from(b.ciphertext)) ? "bytes" : said(g));
-      }
-      const rows = [h.f1, h.f2].map(b => stOf(h.w).get("held:" + b.id) !== undefined);
-      const objs = h.objs.map(o => h.w.R.bucket.objects.has(o));
-      const all = [h.f1, h.f2].every(b => listed.indexOf(b.id) > -1) && got.every(x => x === "bytes") && rows.every(Boolean) && objs.every(Boolean);
-      return { all, listed: [h.f1, h.f2].map(b => listed.indexOf(b.id) > -1), got, rows, objs };
-    }
-    /* The route the test architect reproduced: a request naming the first held file, its withdrawal, a request naming the second. */
-    async function heldScene() {
-      const h = await removedInvited(), w = h.w;
-      const j1 = askAs(w, w.desk, h.place, 10, h.f1.id);
-      const a1 = said(await put(w, h.s, j1, { extra: { pub: w.desk.pub } }));
-      w.R.clock.now += 2000;
-      const w1 = said(await put(w, h.s, takeBack(w, w.desk, h.place, 11, j1.id)));
-      w.R.clock.now += 2000;
-      const j2 = askAs(w, w.desk, h.place, 12, h.f2.id);
-      const a2 = said(await put(w, h.s, j2, { extra: { pub: w.desk.pub } }));
-      const kept = await leadHolds(h);
-      return { ok: a1 === 200 && w1 === 200 && a2 === 200 && kept.all, detail: JSON.stringify({ answers: [a1, w1, a2], kept }) };
-    }
-    /* An honest round on the same invitation names no held file: a request, its withdrawal, a request naming that withdrawal. */
-    async function honestScene() {
-      const h = await removedInvited(), w = h.w;
-      const r1 = askAs(w, w.desk, h.place, 10, null);
-      const a1 = said(await put(w, h.s, r1, { extra: { pub: w.desk.pub } }));
-      w.R.clock.now += 2000;
-      const d1 = takeBack(w, w.desk, h.place, 11, r1.id);
-      const b1 = said(await put(w, h.s, d1));
-      w.R.clock.now += 2000;
-      const r2 = askAs(w, w.desk, h.place, 12, d1.id);
-      const a2 = said(await put(w, h.s, r2, { extra: { pub: w.desk.pub } }));
-      const leadSes = await sessionOf(w, w.lead);
-      const listed = idsOf(await since(w, leadSes));
-      const row = stOf(w).get("inv:" + h.id) || {};
-      const kept = await leadHolds(h);
-      return { ok: a1 === 200 && b1 === 200 && a2 === 200 && listed.indexOf(r2.id) > -1 && row.uploaded === true && kept.all,
-        detail: JSON.stringify({ answers: [a1, b1, a2], listed: listed.indexOf(r2.id) > -1, uploaded: row.uploaded === true, kept: kept.all }) };
-    }
-
-    const held = await guard(heldScene);
-    check(held.ok === true, "rv3a a removed desk's requests through an invitation registered after its removal, naming its held files (and the withdrawal"
-      + " between them), are answered as before, and the lead still lists and fetches both held files with their bytes, their rows and objects"
-      + " kept: " + (held.detail || held.failed));
-    /* The one route left beside the supersedes: an upload through that invitation under the held file's own id. */
-    async function sameIdScene() {
-      const h = await removedInvited(), w = h.w;
-      const again = B.seal({ relayTeamId: w.rt, epoch: 1, teamKey: crypto.randomBytes(32), writer: { keyId: w.desk.keyId, privateKey: w.desk.privateKey },
-        path: "desks/" + w.deskId + "/join.json", body: "ask 10", counter: 10, place: h.place, kind: "file", id: h.f1.id });
-      const up = await put(w, h.s, again, { extra: { pub: w.desk.pub } });
-      const kept = await leadHolds(h);
-      return { ok: again.id === h.f1.id && refused(up, "replay-counter") && kept.all, detail: JSON.stringify({ sameId: again.id === h.f1.id, up: said(up), kept: kept.all }) };
-    }
-    const sameId = await guard(sameIdScene);
-    check(sameId.ok === true, "rv3d an upload through that invitation under a held file's own id is refused replay-counter, and the lead still lists and"
-      + " fetches both held files: " + (sameId.detail || sameId.failed));
-    const honest = await guard(honestScene);
-    check(honest.ok === true, "rv3b on that invitation the removed desk's honest round (a request, its withdrawal, a request naming that withdrawal) is"
-      + " answered as before, the lead lists the second request, and both held files stay the lead's: " + (honest.detail || honest.failed));
-
-    /* One invitation's key asks and takes back, round after round, each request naming nothing, as only a modified client sends. */
-    const ROUNDS = 40;
-    async function roundsScene(final) {
-      const R = relayEnv();
-      R.clock.now = T0V;
-      const w = await world({ R });
-      const who = keyPair(true), place = "desk:k-" + hex(8), token = hex(32), id = hex(16);
-      R.clock.now += 1;
-      await invites(w, [{ id, hash: sha(token) }], []);
-      const hello = await boundHello(w, who, id, token);
-      const s = hello.json && hello.json.session;
-      if (!s) throw new Error("no invitation session: " + said(hello));
-      const mine = () => stOf(w).list("blob:").filter(([, m]) => m.writer === who.keyId).map(([, m]) => m);
-      const before = stOf(w).list("blob:").length;
-      let c = 0, answers = new Set(), lastW = null, firstW = null;
-      for (let i = 0; i < ROUNDS; i++) {
-        const r = askAs(w, who, place, ++c, null);
-        answers.add(said(await put(w, s, r, { extra: { pub: who.pub } })));
-        R.clock.now += 2000;
-        const d = takeBack(w, who, place, ++c, r.id);
-        answers.add(said(await put(w, s, d)));
-        R.clock.now += 2000;
-        if (!firstW) firstW = d.id;
-        lastW = d.id;
-      }
-      let tail = null;
-      if (final) {
-        const r = askAs(w, who, place, ++c, null);
-        answers.add(said(await put(w, s, r, { extra: { pub: who.pub } })));
-        tail = r.id;
-      }
-      const live = mine();
-      const leadSes = await sessionOf(w, w.lead);
-      const listed = (await since(w, leadSes)).json || [];
-      const theirs = listed.filter(e => e.meta && e.meta.writer === who.keyId).map(e => e.meta.id);
-      const early = await getBlob(w, leadSes, firstW);
-      return { w, who, live: live.length, liveIds: live.map(m => m.id), dels: live.filter(m => m.del).length, added: stOf(w).list("blob:").length - before, counted: stOf(w).get("blobs") === stOf(w).list("blob:").length,
-        answers: [...answers], lastW, firstW, tail, theirs, early: said(early) };
-    }
-    async function roundsOk() {
-      const a = await roundsScene(false), b = await roundsScene(true);
-      const ok = a.answers.length === 1 && a.answers[0] === 200 && a.live === 1 && a.dels === 1 && a.liveIds[0] === a.lastW && a.added === 1 && a.counted
-        && b.answers.length === 1 && b.answers[0] === 200 && b.live === 1 && b.dels === 0 && b.liveIds[0] === b.tail && b.added === 1 && b.counted;
-      return { ok, a, b, detail: JSON.stringify({ rounds: ROUNDS, afterRounds: { answers: a.answers, live: a.live, deletions: a.dels, added: a.added, counted: a.counted },
-        afterAnotherRequest: { answers: b.answers, live: b.live, deletions: b.dels, added: b.added, counted: b.counted } }) };
-    }
-    const rounds = await guard(roundsOk);
-    check(rounds.ok === true, "rv7a " + ROUNDS + " rounds of a request naming nothing and its withdrawal on one invitation, each answered as before, leave"
-      + " that invitation one live row (the last withdrawal), and one more request leaves it one (that request), the team's blob count up by"
-      + " one each time: " + (rounds.detail || rounds.failed));
-    /* What the lead reads: the same as after an honest client's request naming the withdrawal, which the relay has always buried. */
-    async function leadReads() {
-      const r = rounds.ok === true ? rounds : await roundsOk();
-      const b = r.b;
-      const ok = b.theirs.length === 1 && b.theirs[0] === b.tail && b.early === "superseded";
-      return { ok, detail: JSON.stringify({ listed: b.theirs.length, isTheRequest: b.theirs[0] === b.tail, earlierWithdrawal: b.early }) };
-    }
-    const reads = await guard(leadReads);
-    check(reads.ok === true, "rv7b after those rounds and a request the lead lists that invitation's request alone, and a fetch of a withdrawal it never"
-      + " listed answers superseded, as after an honest request naming its withdrawal: " + (reads.detail || reads.failed));
-
-    const LIFTS = [
-      ["rv3c", "invite-held", "rv3a", "a request through an invitation lets go of the removed desk's held file it names", heldScene],
-      ["rv7c", "e7-bury-withdrawal", "rv7a", "each withdrawal stays live beside the next request", roundsOk],
-    ];
-    const base = { rv3a: held.ok === true, rv7a: rounds.ok === true };
-    for (const [at, tag, leg, say, scene] of LIFTS) {
-      const p = await liftCore("plant:" + tag, async () => (await guard(scene)).ok !== true);
-      check(base[leg] && p.turned && p.back, at + " lifting plant:" + tag + " turns " + leg + " red (" + say
-        + "), and the product file is never written: " + how(p));
-    }
-    const heldId = await swapCore(' || store.get("held:" + m.id) !== undefined', "", async () => (await guard(sameIdScene)).ok !== true);
-    check(sameId.ok === true && heldId.turned && heldId.back, "rv3e taking the held row out of the upload's id check turns rv3d red (the upload under the"
-      + " held id is taken and the lead is served it in place of the held file), and the product file is never written: " + how(heldId));
-  }
 
   /* ---- 1153: the previous release's requests, kept frozen in relay/test/previous/, cut off at the seat rule (the version policy's
      point 2, re-seated for the seat certificate rule). Every step before the hello and every later non-session/lead step answers as
@@ -6964,7 +5266,7 @@ async function main() {
       const leadIds = new Set([fx.keys && fx.keys.lead && fx.keys.lead.keyId, fx.keys && fx.keys.next && fx.keys.next.keyId].filter(Boolean));
       const firstHello = fx.steps.findIndex(st => isHelloStep(st) && st.res && st.res.status === 200 && st.req.body && st.req.body.json && !leadIds.has(st.req.body.json.key));
       const ex = EXEMPT[file];
-      const differ = [], refused = [], refusedDiffer = [], notRun = [], beforeMatched = [], afterMatched = [];
+      const differ = [], refused = [], refusedDiffer = [], notRun = [], beforeMatched = [], afterMatched = [], removedWithLink = [];
       let exemptAtOk = !ex, exemptAfterCount = 0;
       for (let i = 0; i < fx.steps.length; i++) {
         const step = fx.steps[i];
@@ -6983,6 +5285,15 @@ async function main() {
         const exemptAt = ex && i === ex.at;
         const exemptFrom = ex && i >= ex.from;
         const cutOffHello = isHelloStep(step) && step.res && step.res.status === 200 && step.req.body && step.req.body.json && !leadIds.has(step.req.body.json.key);
+        /* A step the link carried, which this relay no longer takes: a lead adding an invitation, or a hello with a token. */
+        const bodyOf = step.req && step.req.body && step.req.body.json;
+        const linkStep = !!bodyOf && ((step.req.method === "POST" && /\/invites$/.test(step.req.path) && Array.isArray(bodyOf.add) && bodyOf.add.length > 0)
+          || (isHelloStep(step) && bodyOf.invite !== undefined));
+        if (linkStep) {
+          if (got.status === 403 && same(said, {})) removedWithLink.push(i);
+          else differ.push({ step: i, what: step.what, got: got.status + " " + JSON.stringify(got.json) });
+          continue;
+        }
         if (exemptAt) {
           exemptAtOk = got.status === ex.status && !!got.json && got.json.error === ex.error && same(said, {});
           if (!exemptAtOk) differ.push({ step: i, what: step.what, got: got.status });
@@ -7002,8 +5313,8 @@ async function main() {
         else afterMatched.push(i);
       }
       return {
-        ok: differ.length === 0 && refusedDiffer.length === 0 && exemptAtOk && refused.length >= 1 && notRun.length === fx.steps.filter(isSessionStep).length,
-        steps: fx.steps.length, firstHello, beforeMatched, afterMatched, refused, refusedDiffer, notRun,
+        ok: differ.length === 0 && refusedDiffer.length === 0 && exemptAtOk && (refused.length >= 1 || removedWithLink.length >= 1) && notRun.length === fx.steps.filter(isSessionStep).length,
+        steps: fx.steps.length, firstHello, beforeMatched, afterMatched, refused, refusedDiffer, notRun, removedWithLink,
         exemptAtOk, exemptAfterCount, differ,
       };
     }
@@ -7014,8 +5325,8 @@ async function main() {
       const hit = /^\/relay\/v1\//.test(st.req.path) ? require(path.join(ROOT, "relay", "team.cjs")).routeOf(st.req.method, st.req.path) : null;
       if (hit) asked.add(hit.what + " " + st.req.method);
     }
-    const table = ["teams POST", "devices POST", "invites POST", "hello POST", "session POST", "grant POST", "lead POST", "socket GET", "wrap GET",
-      "states GET", "since GET", "b GET", "b PUT"];
+    const table = ["teams POST", "devices POST", "invites POST", "hello POST", "session POST", "grant POST", "lead POST", "socket GET",
+      "since GET", "b GET", "b PUT"];
     const unasked = table.filter(r => !asked.has(r));
     const steps = results.reduce((n, r) => n + r.steps, 0);
     const allOk = results.every(r => r.ok);
@@ -7641,58 +5952,6 @@ async function main() {
     check(drops.after === true, "a4q once the door's rate window has passed since the drop, nothing of the dropped request stays and the"
       + " dropped person's desk is taken again, so a person the lead admits after the drop waits an hour at most: " + drops.detail);
 
-    /* Invitations stand as they were beside the door, and the lead's states name invitations alone. */
-    async function invitesScene() {
-      const w = await doorWorld();
-      const t = hex(32), inv = hex(16);
-      const added = await invites(w, [{ id: inv, hash: sha(t) }], []);
-      const k = keyPair(true);
-      const door = await doorHello(w, k, certFor(k.pub, w.ref, w.R.clock.now));
-      const token = await tokenHello(w, inv, t);
-      const states = await call(w.R, "GET", "/relay/v1/t/" + w.rt + "/states", { token: await sessionOf(w, w.lead) });
-      const rows = states.json && Array.isArray(states.json.states) ? states.json.states : [];
-      const ok = added.status === 200 && door.status === 200 && token.status === 200 && token.json.invite === true && token.json.door === undefined
-        && rows.length === 1 && rows[0].id === inv && rows[0].state === "used";
-      return { ok, detail: JSON.stringify({ door: said(door), token: said(token), states: rows.map(r => r.id === inv ? "inv " + r.state : "other") }) };
-    }
-    const invs = await safe(invitesScene);
-    check(invs.ok, "a4k beside an open door an invitation's token hello is answered as before, with no door id, and the lead's states name"
-      + " the invitation alone: " + invs.detail);
-
-    /* Every door request the cap counts is one the lead is told, apart from the invitations' states: one sent up as asked, one not yet
-       sent as used, each with its knock's time. The lead drops the unsent one by that id as it drops a sent one, its key and person
-       held; past the rate window an unsent request is no longer told, as it no longer counts, and the sent one still is. */
-    async function doorListScene() {
-      const w = await doorWorld();
-      const store = w.R.stores.get(w.rt), inv = hex(16);
-      await invites(w, [{ id: inv, hash: sha(hex(32)) }], []);
-      const a = await upAtDoor(w);
-      const k1 = keyPair(true), k2 = keyPair(true);
-      const u1 = await doorHello(w, k1, certFor(k1.pub, w.ref, w.R.clock.now));
-      const u2 = await doorHello(w, k2, certFor(k2.pub, w.ref, w.R.clock.now));
-      const id1 = u1.json && u1.json.door, id2 = u2.json && u2.json.door;
-      const told = async () => {
-        const r = await call(w.R, "GET", "/relay/v1/t/" + w.rt + "/states", { token: await sessionOf(w, w.lead) });
-        return { states: r.json && Array.isArray(r.json.states) ? r.json.states : [], doors: r.json && Array.isArray(r.json.doors) ? r.json.doors : null };
-      };
-      const first = await told();
-      const byId = id => (first.doors || []).find(d => d.id === id) || {};
-      const listed = !!first.doors && first.doors.length === 3 && byId(a.id).state === "asked" && byId(id1).state === "used" && byId(id2).state === "used"
-        && Number.isSafeInteger(byId(id1).usedAt) && first.states.length === 1 && first.states[0].id === inv;
-      w.R.clock.now += 1000;
-      const drop = await invites(w, [], [], { dropDoor: [id1] });
-      const dropped = drop.status === 200 && !store.get("inv:" + id1) && !!store.get("dd:" + id1) && store.get("dd:" + id1).key === k1.keyId;
-      w.R.clock.now += C.DOOR_RATE_MS;
-      const later = await told();
-      const after = !!later.doors && later.doors.length === 1 && later.doors[0].id === a.id && later.doors[0].state === "asked";
-      const ok = a.ok && u1.status === 200 && u2.status === 200 && listed && dropped && after;
-      return { ok, detail: JSON.stringify({ listed, first: first.doors && first.doors.map(d => d.state), dropped, after, later: later.doors && later.doors.map(d => d.state) }) };
-    }
-    const doorList = await safe(doorListScene);
-    check(doorList.ok, "a4k2 the lead's states tell, apart from the invitations, each door request the cap counts, sent up or not yet, with"
-      + " its time; the lead drops an unsent one by that id as a sent one, its key held; past the rate window an unsent request is told no"
-      + " more and a sent one still is: " + doorList.detail);
-
     /* A lapsed team lets no one in at the door; a lead handover closes it until the new lead names its licences. */
     async function lapseScene() {
       const w = await doorWorld();
@@ -7969,8 +6228,7 @@ async function main() {
     async function doorIdScene() {
       const w = await doorWorld();
       const lead = await sessionOf(w, w.lead), store = w.R.stores.get(w.rt);
-      const a = await upAtDoor(w), b = await upAtDoor(w), inv = hex(16);
-      await invites(w, [{ id: inv, hash: sha(hex(32)) }], []);
+      const a = await upAtDoor(w), b = await upAtDoor(w);
       const listed = await since(w, lead), entries = Array.isArray(listed.json) ? listed.json : [];
       const metaOf = r => (entries.find(e => e.meta && e.meta.id === r.ask.id) || {}).meta || {};
       const fetched = await getBlob(w, lead, a.ask.id);
@@ -7978,24 +6236,23 @@ async function main() {
       const peerSees = (Array.isArray(peer.json) ? peer.json : []).filter(e => e.meta && e.meta.door !== undefined).length;
       const peerFetch = await getBlob(w, await sessionOf(w, w.desk), a.ask.id);
       const named = a.id === metaOf(a).door && b.id === metaOf(b).door && fetched.meta && fetched.meta.door === a.id && a.id !== b.id;
-      const wrong = await invites(w, [], [], { dropDoor: [inv, hex(16)] });
-      const kept = !!store.get("inv:" + inv) && !!store.get("inv:" + a.id) && !!store.get("inv:" + b.id) && store.list("dd:").length === 0;
+      const wrong = await invites(w, [], [], { dropDoor: [hex(16), hex(16)] });
+      const kept = !!store.get("inv:" + a.id) && !!store.get("inv:" + b.id) && store.list("dd:").length === 0;
       /* b's served id drops b: the relay does not know that it is not the desk's own request that names it. a stands. */
       const other = await invites(w, [], [], { dropDoor: [metaOf(b).door] });
       const ddB = store.get("dd:" + b.id);
-      const onlyB = other.status === 200 && !store.get("inv:" + b.id) && !!ddB && ddB.key === b.k.keyId && !!store.get("inv:" + a.id) && !!store.get("inv:" + inv)
+      const onlyB = other.status === 200 && !store.get("inv:" + b.id) && !!ddB && ddB.key === b.k.keyId && !!store.get("inv:" + a.id)
         && !store.get("dd:" + a.id);
       const right = await invites(w, [], [], { dropDoor: [metaOf(a).door] });
       const dd = store.get("dd:" + a.id);
       const ok = a.ok && b.ok && listed.status === 200 && named && peerSees === 0 && (!peerFetch.meta || peerFetch.meta.door === undefined)
-        && wrong.status === 200 && kept && onlyB && right.status === 200 && !store.get("inv:" + a.id) && !!dd && dd.key === a.k.keyId
-        && !!store.get("inv:" + inv);
+        && wrong.status === 200 && kept && onlyB && right.status === 200 && !store.get("inv:" + a.id) && !!dd && dd.key === a.k.keyId;
       return { ok, detail: JSON.stringify({ named, peerSees, wrong: said(wrong), kept, other: said(other), onlyB, right: said(right), dropped: !store.get("inv:" + a.id),
-        held: !!dd, invitation: !!store.get("inv:" + inv) }) };
+        held: !!dd }) };
     }
     const idBack = await safe(doorIdScene);
-    check(idBack.ok, "a4z the lead is served the id the relay named a door request by and no desk is; a dropDoor naming an invitation's id or an id"
-      + " not held drops nothing; one naming a held request's served id drops that request and no other, and holds its key and person: " + idBack.detail);
+    check(idBack.ok, "a4z the lead is served the id the relay named a door request by and no desk is; a dropDoor naming ids not held"
+      + " drops nothing; one naming a held request's served id drops that request and no other, and holds its key and person: " + idBack.detail);
     const seenBack = await safe(withdrawSeenScene), costBack = await safe(withdrawCostScene), unsent = await safe(unsentCostScene);
     check(seenBack.ok, "a4r a door request its desk takes back: the lead that fetched it is served the desk's box beside the deletion and"
       + " makes the key the request was sealed under, a lead catching up is listed no live request, its blob is gone, and the lead's yes as"
@@ -8031,7 +6288,6 @@ async function main() {
       ["door-try-share", async () => !(await tryScene()).ok, "a4h (refused door hellos fill the team's challenges)"],
       ["door-answer-only", async () => !(await requestScene()).ok, "a4i (a door session lists the team before its upload)"],
       ["door-removed", async () => !(await removedScene()).ok, "a4j (a removed key comes back by the door)"],
-      ["door-states", async () => !(await invitesScene()).ok, "a4k (door requests are told as invitations in the states)"],
       ["door-lapse", async () => !(await lapseScene()).ok, "a4l (a read-only team takes a door request)"],
       ["door-lapse-open", async () => !(await lapseScene()).ok, "a4l (a read-only team opens its door)"],
       ["door-handover", async () => !(await handoverScene()).ok, "a4m (the old lead's door stands after a handover)"],
@@ -8050,7 +6306,6 @@ async function main() {
       ["door-address-unsent", async () => !(await officeScene()).ok, "a4g5 (an office behind one address cannot all wait)"],
       ["door-late-rate", async () => !(await lateBurstScene()).ok, "a4g6 (unsent requests are sent in a burst past the hourly rate)"],
       ["door-late-stamp", async () => !(await lateBurstScene()).ok, "a4g6 (a late send is not counted as a knock)"],
-      ["door-listed", async () => !(await doorListScene()).ok, "a4k2 (the lead is not told the door requests the cap counts)"],
       ["door-own", async () => !(await personScene()).ok, "a4e (no request counts against its person)"],
       ["door-withdrawn-live", async () => !(await withdrawnCapScene()).ok, "a4u (withdrawn requests jam the team's door)"],
       ["door-withdrawn-live", async () => !(await withdrawCostScene()).ok, "a4s (a request taken back still holds its person)"],
@@ -8058,7 +6313,7 @@ async function main() {
       ["challenge-key-person", async () => !(await personKeysCapScene()).ok, "a4xk (one person's enrolled desks and door key fill the team's challenges)"],
     ];
     const base = taken.ok && refusesAll.ok && closed.ok && register.ok && person.ok && rated.ok && live.ok && tries.ok && request.ok && removed.ok
-      && unsentSlots.ok && personKeys.ok && oneAddress.ok && office.ok && lateBurst.ok && doorList.ok && invs.ok && lapsed.ok && handed.ok && rawId.ok && drops.ok && idBack.ok && seenBack.ok && costBack.ok && unsent.ok && capBack.ok && personCap.ok && personKeysCap.ok;
+      && unsentSlots.ok && personKeys.ok && oneAddress.ok && office.ok && lateBurst.ok && lapsed.ok && handed.ok && rawId.ok && drops.ok && idBack.ok && seenBack.ok && costBack.ok && unsent.ok && capBack.ok && personCap.ok && personKeysCap.ok;
     for (const [tag, turns, what] of DOOR_PLANTS) {
       const line = "a4p lifting plant:" + tag + " turns " + what + " red, and the product file is never written";
       if (PLANTS_OFF) { skip(line); continue; }
@@ -8079,8 +6334,6 @@ async function main() {
       w.ref = hex(16);
       await doorSet(w, [w.ref]);
       const st = w.R.stores.get(w.rt), now = w.R.clock.now, y = keyPair(true), fresh = keyPair(true);
-      const token = hex(32), inv = hex(16);
-      await invites(w, [{ id: inv, hash: sha(token) }], []);
       const ord = (st.get("ord") || 0) + 1;
       st.put("ord", ord);
       st.put("gone:" + y.pub, { pub: y.pub, desk: "k-" + hex(8), at: now, ord });
@@ -8091,30 +6344,26 @@ async function main() {
       const out = {};
       try {
         out.knock = await doorHello(w, y, certFor(y.pub, w.ref, now));
-        out.token = await tokenHello(w, inv, token, null, y);
         out.read = await since(w, deskS);
         out.lead = await put(w, leadS, sealAs(w, w.lead, "guide.ec", 1));
-        out.spentDuring = (st.get("inv:" + inv) || {}).spent === true;
         out.doorRowsDuring = doorRows(w).length;
       } finally { failing.on = false; }
       out.knockAfter = await doorHello(w, y, certFor(y.pub, w.ref, now));
-      out.tokenAfter = await tokenHello(w, inv, token, null, y);
-      out.spentAfter = (st.get("inv:" + inv) || {}).spent === true;
       out.freshAfter = await doorHello(w, fresh, certFor(fresh.pub, w.ref, now));
       st.get = real;
       const later = r => r.status === 503 && !!r.json && r.json.error === "unavailable";
       const failed = lines.filter(l => /failed/.test(l)).length;
-      const ok = later(out.knock) && later(out.token) && !out.spentDuring && out.doorRowsDuring === 0 && out.read.status === 200
-        && out.lead.status === 200 && refused(out.knockAfter, "removed") && refused(out.tokenAfter, "removed") && !out.spentAfter
+      const ok = later(out.knock) && out.doorRowsDuring === 0 && out.read.status === 200
+        && out.lead.status === 200 && refused(out.knockAfter, "removed")
         && out.freshAfter.status === 200 && out.freshAfter.json.invite === true && failed === 1;
-      return { ok, detail: JSON.stringify({ knock: said(out.knock), token: said(out.token), spentDuring: out.spentDuring, read: out.read.status,
-        lead: said(out.lead), knockAfter: said(out.knockAfter), tokenAfter: said(out.tokenAfter), spentAfter: out.spentAfter,
+      return { ok, detail: JSON.stringify({ knock: said(out.knock), read: out.read.status,
+        lead: said(out.lead), knockAfter: said(out.knockAfter),
         freshAfter: said(out.freshAfter), failedLines: failed }) };
     }
     const shut = await safe(shutScene);
-    check(shut.ok, "a4v while the migration's step keeps failing, a door knock by a desk removed under its raw half and a token hello on an"
-      + " invitation registered before the removal answer the relay's temporary 503 and spend nothing, while an enrolled desk's read and the"
-      + " lead's upload answer; once the step commits, that knock and token answer removed, unspent, and a desk not removed is let in: "
+    check(shut.ok, "a4v while the migration's step keeps failing, a door knock by a desk removed under its raw half answers the relay's temporary 503 and"
+      + " takes no row, while an enrolled desk's read and the lead's upload answer; once the step commits, that knock answers removed and a desk"
+      + " not removed is let in: "
       + shut.detail);
     if (PLANTS_OFF) skip("a4w lifting plant:entries-shut lets the removed desk in while the step fails (a4v red)");
     else {
@@ -8151,7 +6400,7 @@ async function main() {
   }
 
   /* ---- 1013: what the relay keeps of a person has an end (section 13 of the licence design; decision 50). A desk taken off is
-     forgotten thirty days on, unless an invitation from before its removal is still open; a swept team's mark goes a year on; a
+     forgotten thirty days on; a swept team's mark goes a year on; a
      lead's list goes with its last team, or thirty days after its last change once no team it names still holds. The spans here
      are written out, not read from the modules, so a module that shortens one is caught. ---- */
   {
@@ -8161,8 +6410,6 @@ async function main() {
     const envOf = T => (T ? { team: T } : undefined);
     async function goneScene(T, o) {
       const w = await world(envOf(T)), opts = o || {}, t0 = w.R.clock.now;
-      const inv = { id: hex(16), token: hex(32) };
-      if (opts.open) await invites(w, [{ id: inv.id, hash: sha(inv.token) }], []);
       const off = await devices(w, w.devs.slice(0, 1));
       const st = w.R.stores.get(w.rt), row = st.get("gone:" + w.other.keyId);
       const out = { off: off.status, fields: row ? Object.keys(row).sort().join() : "", armed: w.R.alarms.get(w.rt) === t0 + KEEP30 };
@@ -8170,27 +6417,17 @@ async function main() {
       out.early = [await w.R.ring(w.rt), !!st.get("gone:" + w.other.keyId)];
       w.R.clock.now = t0 + KEEP30 + H;
       out.late = [await w.R.ring(w.rt), !!st.get("gone:" + w.other.keyId)];
-      if (opts.open) {
-        out.token = tail13(await tokenHello(w, inv.id, inv.token, null, w.other));
-        await invites(w, [], [inv.id], { t: w.R.clock.now });
-        w.R.clock.now += DAY + H;
-        out.dropped = [await w.R.ring(w.rt), !!st.get("gone:" + w.other.keyId)];
-      }
       out.hello = tail13(await helloAs(w, w.other));
       out.kept = tail13(await since(w, await sessionOf(w, w.desk)));
       return out;
     }
     const goneOk = g => !!g && g.off === 200 && g.fields === "at,desk,ord,pub" && g.armed && sameJ(g.early, [false, true]) && sameJ(g.late, [true, false])
       && g.hello === "not-enrolled" && g.kept === 200;
-    const openOk = g => !!g && g.off === 200 && sameJ(g.late, [true, true]) && g.token === "removed" && sameJ(g.dropped, [true, false]);
-    const r1 = await goneScene(), r1b = await goneScene(null, { open: true });
+    const r1 = await goneScene();
     check(goneOk(r1) && C.GONE_KEEP_MS === KEEP30,
       "1013a a desk taken off keeps at the relay its key, its desk id, the instant and the order alone, no name or label; the team's alarm is"
       + " brought to thirty days on, and the row stands an hour before and is gone an hour after, the desk then a stranger and the kept desk"
       + " still reading: " + JSON.stringify(r1));
-    check(openOk(r1b),
-      "1013b while an invitation registered before the removal is still open, the row stays and still refuses that desk the invitation; once"
-      + " the invitation is withdrawn the row goes at the next day's alarm: " + JSON.stringify(r1b));
 
     async function sweptScene(T) {
       const R = relayEnv(envOf(T)), rt = hex(16), lead = keyPair(false), t0 = R.clock.now, until = t0 + DAY;
@@ -8343,8 +6580,6 @@ async function main() {
       ["1013e", liftCore("plant:gone-keep", async () => !goneOk(await safe(() => goneScene()))), "lifting plant:gone-keep keeps a desk taken off for ever", "1013a"],
       ["1013f", swapCore("const GONE_KEEP_MS = KEEP_MS;", "const GONE_KEEP_MS = KEEP_MS - 2 * 24 * 60 * 60 * 1000;", async () => !goneOk(await safe(() => goneScene()))),
         "forgetting a desk taken off two days early", "1013a"],
-      ["1013g", liftCore("plant:gone-open-invite", async () => !openOk(await safe(() => goneScene(null, { open: true })))),
-        "lifting plant:gone-open-invite forgets the desk while an invitation from before its removal is open", "1013b"],
     ];
     for (const [id, pending, say, leg] of CORE_13) {
       const p = await pending;
@@ -8398,8 +6633,8 @@ async function main() {
        The service's freed notice moved it: noticeWhy, which the digest reads after noticeBytes, takes the freed kind's keys.
        The notice kinds' fields and the freed list's shape, which the byte forms' pattern stops short of, joined the digest and moved it.
        The move of the members moved it: the team-end notice's fields, and the move door's fields, bytes and judgement (moveWhy, read after
-       moveBytes). */
-    const WIRE_SHA = "4a22cdce02db24e571378c46db2117b4698e696f7ffc119d500df0ef1bcc3db3";
+       moveBytes). The removal of the invitation by token moved it: its routes, its reasons, and the wrap and states byte forms. */
+    const WIRE_SHA = "fedfd1c1f5c8b22590599ec6d9f8894d0ec7e9028af67abc60f186adf941d634";
     check(sha(wire) === WIRE_SHA && forms.length > 200,
       "1013w the relay's wire is as it was: its routes, methods, refusals and their words, socket closes and signed byte forms digest to "
       + WIRE_SHA.slice(0, 12) + ": " + sha(wire).slice(0, 12));

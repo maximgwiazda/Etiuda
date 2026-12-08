@@ -2,8 +2,8 @@
    The shell keeps the request and says where it stands; this paints that answer and sends the agent's
    acts back. Joining leaves a catalog the desk already has loaded. Settings lists every team this desk is on with a way
    to leave it. A team is
-   joined over the relay, by a link or by an invitation to the person's address: no code is shown, typed or read out,
-   and no invitation is pasted (board 1017). */
+   joined over the relay, by an invitation to the person's address or at the team's door: no code is shown, typed or read out,
+   and no invitation is pasted. */
 import { eHost, eOnCatalogCopy } from "./host.js";
 import { t, toast, uiLang } from "./ui-lang.js";
 import { esc } from "./esc.js";
@@ -20,16 +20,11 @@ import { v2TeamNameWhy } from "./catalog-v2.js";
 
 let joinNow=null;                 // the shell's last answer: {sealed:{file,team}|null, join:{...}|null, leads:[{team,print,admitted,lead,name?,folder,removed,policy}]}
 let joinShut="";                  // the answer the agent last hid the bubble on
-let joinMode="";                  // "" | "confirm" | "refused": the invitation, held on the page until it is answered
-let joinOffer=null;               // {lead, team, relay, left} for a relay invitation, with link:true where the shell holds the link
-let joinRead="";                  // "link" while the shell holds the link the confirm on screen is for: yes names it
-let joinWhy="";                   // the refusal's word, as the shell said it
-let joinWhyLead="";               // the lead of the team a refusal names, where it names one
-let joinLinkSaid=null;            // {en, pl} when a link was refused: the shell's two sentences, the secret never among them
+let joinMode="";                  // "" | "confirm": the invitation to the account's address, held on the page until it is answered
+let joinOffer=null;               // {email:true, n, lead, name, team, until, origin, fromSel, onJoin, onCancel} for that invitation
 let lapseUp="";                   // "team|step|until" of the lapse notice on screen
 const lapseDismissed=new Set();   // the same keys, dismissed here while the shell's answer is on its way
 let joinGate=null;                // door gate wired from main.js to avoid a signin.js <-> team-join.js import cycle
-let pendingInvite=null;           // latest link or pasted invitation held while the door stands
 let pendingJoinLoad="";           // latest admission/opens catalog file held while the door stands
 function joinDoorHolds(){
   return !!(joinGate && typeof joinGate.holds==="function" && joinGate.holds());
@@ -42,22 +37,6 @@ function replayJoinLoad(){
   if(joinDoorHolds()) return;
   const file=pendingJoinLoad; pendingJoinLoad="";
   if(file && (wholeThingEmpty() || nsGet("Sample")==="1")) hooks.loadCatalogFromFolder(file,0);
-}
-function replayPendingInvite(){
-  if(joinDoorHolds()) return;
-  const inv=pendingInvite; pendingInvite=null;
-  if(!inv) return;
-  if(inv.kind==="link" && inv.offer){
-    joinOffer=Object.assign({}, inv.offer);
-    joinRead="link"; joinWhy=""; joinLinkSaid=null;
-    joinMode="confirm";
-    paintJoin();
-  }else if(inv.kind==="link-refusal" && inv.refusal){
-    dropInvite();
-    joinLinkSaid=Object.assign({}, inv.refusal);
-    joinWhy="link"; joinMode="refused";
-    paintJoin();
-  }
 }
 let contentNow=null;              // {team, private:[ids], listed:[ids], teamCatalogPins:[pins]} from teamJoin("content")
 const contentHeard=[];
@@ -136,11 +115,11 @@ function joinAsk(op,file,name,before){
 }
 /* Lets go of every copy of an invitation the page holds. */
 function dropInvite(){
-  joinMode=""; joinOffer=null; joinRead=""; joinWhy=""; joinWhyLead=""; joinLinkSaid=null;
+  joinMode=""; joinOffer=null;
 }
 /* What the page still holds of an invitation, for the legs that check it lets go. */
 function inviteHeld(){
-  return {mode:joinMode, read:joinRead, offer:joinOffer?Object.assign({},joinOffer):null};
+  return {mode:joinMode, offer:joinOffer?Object.assign({},joinOffer):null};
 }
 /* Whether an invitation is held, or the join stands on screen as the empty desk's form or the bubble: what the tour gives way to. */
 function joinStands(){
@@ -168,7 +147,7 @@ function teamNameOf(l){
   ok=!!l && v2TeamNameWhy(l.name)===""; /* plant:page-team-name */
   return ok ? l.name : "";
 }
-/* How the desk names a team: its own name, else "{LEAD}'s team" from the lead's name an invitation gave, else Team. */
+/* How the desk names a team: its own name, else "{LEAD}'s team" from the lead's name a door or an invitation gave, else Team. */
 function teamTitle(l){
   const name=teamNameOf(l);
   return name || (l&&l.lead?t("{LEAD}'s team").split("{LEAD}").join(l.lead):t("Team"));
@@ -183,26 +162,12 @@ function leadsNow(){
 }
 /* A key in four groups of four, as it is written in a sentence about one. */
 function leadKeyText(print){ return String(print||"").replace(/(.{4})(?=.)/g,"$1 "); }
-/* The shell's answer to a yes: a refusal stays on screen with only its sentence, a cancelled picker keeps the confirmation card as it was, and anything else lets go. */
-function yesTook(v,sent){
-  if(joinRead!==sent) return false;
-  if(v && typeof v==="object" && v.canceled) return false; /* plant:picker-cancel */
-  if(v && typeof v==="object" && v.refused) refuseInvite(v);
-  else dropInvite();
-  return true;
-}
-function refuseInvite(v){
-  const why=v&&typeof v==="object"&&typeof v.refused==="string"&&v.refused?v.refused:"unread";
-  dropInvite();
-  joinWhy=why; joinMode="refused";
-  joinWhyLead=String(v&&v.join&&v.join.invite&&v.join.invite.lead||""); /* plant:one-team-lead */
-}
 /* The request as the page shows it. An invitation names its lead. */
 function joinShown(j){
   if(!j || !(j.file||j.state)) return null;
   const row={file:String(j.file||""),state:String(j.state||""),
     asked:+j.asked||0,name:String(j.name||""),team:String(j.team||"")};
-  if(j.invite && typeof j.invite==="object") row.invite=Object.assign({lead:String(j.invite.lead||""),relay:String(j.invite.relay||"")}, j.invite.wrapped ? {wrapped:true} : {},
+  if(j.invite && typeof j.invite==="object") row.invite=Object.assign({lead:String(j.invite.lead||""),relay:String(j.invite.relay||"")},
     j.invite.open===true ? {open:true} : {}, j.invite.door===true ? {door:true} : {});
   if(j.withdrawn===true) row.withdrawn=true;
   if(j.withdrawing===true) row.withdrawing=true;
@@ -437,7 +402,7 @@ function joinTook(v,changed){
       if(!waitAdmit) hooks.loadCatalogFromFolder(String(s.joined.file),0);
     }
   }
-  /* A relay team's catalog the shell can now open, from the invitation's wrap or at admission, opens the same way. */
+  /* A relay team's catalog the shell can now open, at admission, opens the same way. */
   else if(s.opens && typeof s.opens.file==="string" && s.opens.file && (wholeThingEmpty() || nsGet("Sample")==="1")){
     let waitOpens=false;
     if(joinDoorHolds()){ pendingJoinLoad=String(s.opens.file); whenJoinDoorOpens(replayJoinLoad); waitOpens=true; } /* plant:join-opens-door */
@@ -450,16 +415,6 @@ function joinTook(v,changed){
   syncRelayElsewhere(); /* plant:elsewhere-notice */
   syncForkNotice();
   syncStrandedNotice();
-  const refusal=s.linkRefusal;
-  if(refusal && typeof refusal==="object" && typeof refusal.en==="string" && refusal.en){
-    const heldRefusal={en:String(refusal.en), pl:typeof refusal.pl==="string"?String(refusal.pl):""};
-    if(joinDoorHolds()){ pendingInvite={kind:"link-refusal", refusal:heldRefusal}; whenJoinDoorOpens(replayPendingInvite); return joinNow; }
-    dropInvite();
-    joinLinkSaid=heldRefusal;
-    joinWhy="link"; joinMode="refused";
-    paintJoin();
-    return joinNow;
-  }
   if(s.onRelay===true) joinNow.onRelay=true;
   if(s.share && typeof s.share==="object" && s.share.team){
     joinNow.share={
@@ -479,18 +434,6 @@ function joinTook(v,changed){
     }
     if(s.share.off===true) joinNow.share.off=true;
   }
-  const offer=s.offer;
-  if(offer && offer.link===true && typeof offer.relay==="string" && offer.relay){
-    const heldOffer={lead:String(offer.lead||""), team:String(offer.team||""), relay:String(offer.relay), link:true, left:String(offer.left||"")};
-    if(offer.onTeam && typeof offer.onTeam==="object") heldOffer.onTeam={lead:String(offer.onTeam.lead||"")};
-    if(joinDoorHolds()){ pendingInvite={kind:"link", offer:heldOffer}; whenJoinDoorOpens(replayPendingInvite); return joinNow; } /* plant:join-link-door */
-    joinOffer=heldOffer;
-    joinShut=""; /* plant:link-unshut */ // a link's offer is not in the state a hidden bubble was shut at, so each new link is drawn
-    joinRead="link"; joinWhy=""; joinLinkSaid=null;
-    joinMode="confirm"; /* plant:link-page */
-    paintJoin();
-    return joinNow;
-  }
   if(changed===true || JSON.stringify(joinNow)!==was) paintJoin();
   if(JSON.stringify(joinNow)!==was || (s.joined && s.joined.file)) teamContent();
   return joinNow;
@@ -504,7 +447,6 @@ function wireTeamJoin(gate){
   if(typeof eHost().onTeamJoin==="function") eHost().onTeamJoin(joinTook);
   if(typeof eHost().onCatalogCopy==="function") eOnCatalogCopy(noteCatalogCopy);
   joinAsk("state");
-  joinAsk("held");
   teamContent();
 }
 function paintJoin(){
@@ -548,18 +490,6 @@ function confirmTeamName(o){
   const known=teamLeads().filter(l=>l.team===o.team)[0];
   return known ? teamNameOf(known) : "";
 }
-/* A desk keeps to one team at a time: on another team, the yes leaves it first, so the confirm names it and asks that once. The
-   copywriter's words, by the teams' names where both are known, else by the old team's lead. */
-function leaveFirstWords(o,team){
-  const old=o.onTeam.lead, row=teamLeads().filter(l=>l.team!==o.team && l.admitted && !l.removed && (!old || l.lead===old))[0];
-  const oldName=row ? teamNameOf(row) : "";
-  const title=oldName && team ? t("Leave {OLD} and join {TEAM}?").split("{OLD}").join(oldName).split("{TEAM}").join(team)
-    : old ? t("Leave {NAME}'s team and join this team?").split("{NAME}").join(old) : t("Leave this desk's team and join this one?");
-  const line=oldName ? t("A desk is on one team at a time, so this desk leaves {OLD} first.").split("{OLD}").join(oldName)
-    : old ? t("A desk belongs to one team at a time. This desk leaves {NAME}'s team first, then joins {LEAD}'s team.").split("{NAME}").join(old).split("{LEAD}").join(o.lead||t("the team leader"))
-    : t("A desk belongs to one team at a time. This desk leaves its current team first, then joins {LEAD}'s team.").split("{LEAD}").join(o.lead||t("the team leader"));
-  return {title:title, line:line};
-}
 /* A lead's Accept that waits for this account's press, the row's own sentence: who accepted and which team; one passed to the licence's
    owner says Join sends the request to the owner; one on no team names none, nothing standing in for it. */
 function offeredWho(lead, team, passed){
@@ -567,13 +497,12 @@ function offeredWho(lead, team, passed){
   if(!team) return lead ? t("{LEAD} has accepted this account's request.").split("{LEAD}").join(lead) : t("The team leader has accepted this account's request.");
   return (lead ? t("{LEAD} has accepted the request to join {TEAM}.").split("{LEAD}").join(lead) : t("The team leader has accepted the request to join {TEAM}.")).split("{TEAM}").join(team);
 }
-/* The confirm's parts for a link (`relay`, the host) or an invitation to the account's address (`email`, `until` as the row says it). */
+/* The confirm's parts for an invitation to the account's address (`until` as the row says it). */
 function joinConfirmParts(o){
   const lead=String(o.lead||"").trim(), team=confirmTeamName(o), email=o.email===true;
   let title=team ? t("Join {TEAM}?").split("{TEAM}").join(team) : t("Join this team?");
   if(o.left) title=(team ? t("This desk left {TEAM} on {DATE}. Join it again?").split("{TEAM}").join(team) : t("This desk left this team on {DATE}. Join it again?")).split("{DATE}").join(leftDay(o.left));
-  let line="", acts=[["back",t("Cancel")],["invite",t("Confirm"),false,"primary"]];
-  if(o.onTeam){ const lf=leaveFirstWords(o,team); title=lf.title; line=lf.line; acts=[["back",t("Cancel")],["invite-leave",t("Confirm"),false,"primary"]]; } /* plant:one-team-confirm */
+  const line="", acts=[["back",t("Cancel")],["invite",t("Confirm"),false,"primary"]];
   return {confirm:true, title:title, line:line, initial:lead ? Array.from(lead)[0].toUpperCase() : "",
     who:o.offered ? offeredWho(lead, team, o.passed===true) : lead ? t("{LEAD} invites this account.").split("{LEAD}").join(lead) : t("This account is invited."), /* plant:confirm-offered */
     later:!lead && !team && !o.offered ? t("The team and its team leader are shown once the team leader confirms this account's address.") : "",
@@ -607,27 +536,6 @@ function wireJoinMore(root,moved){
     if(typeof moved==="function") moved();
   };
 }
-function joinInviteParts(){
-  /* A link names the lead, the team and the relay's host; an invitation to the account's address the lead, the team and its end. */
-  if(joinMode==="confirm" && joinOffer && (joinOffer.relay || joinOffer.email)) return joinConfirmParts(joinOffer);
-  if(joinMode==="refused" && joinWhy==="link" && joinLinkSaid){
-    const said=uiLang()==="pl" && joinLinkSaid.pl ? joinLinkSaid.pl : joinLinkSaid.en;
-    return {title:t("Join a team"), line:said, body:"", acts:[["back",t("Cancel")]]};
-  }
-  if(joinMode==="refused") return {title:t("Join a team"),
-    line:joinWhy==="relay-mirror"?t("Etiuda could not save the team's files on this computer. Free disk space or allow Etiuda to write in its folder, then select Join again.")
-      :joinWhy==="silent"?t("This folder could not be reached, so nothing was written.")
-      :joinWhy==="pinned"?t("This invitation names a team this desk already knows, from a different team leader, and was not used. Notify the team leader.")
-      :joinWhy==="policy"?t("The organisation's IT sets this desk's team, so invitations are turned off.")
-      :joinWhy==="team-policy"?t("The organisation's IT department sets this desk's team. The invitation was not used.")
-      :joinWhy==="on-team"?t("This desk is on another team, and keeps to one team at a time. The invitation was not used, and nothing changed.")
-      :joinWhy==="leaving"?t("This desk's request to its current team is still being taken back at the relay. Once it is, open this invitation again.")
-      :joinWhy==="asking"?t("This desk has a request open to join {LEAD}'s team. Cancel it in Settings, then open this invitation again.").split("{LEAD}").join(joinWhyLead||t("the team leader"))
-      :joinWhy==="waiting"?t("Invitation pending until organisation settings are loaded.")
-      :t("This invitation cannot be read, so nothing was changed."),
-    body:"", acts:[["back",t("Cancel")]]};
-  return null;
-}
 /* The day a desk left a team, in the interface's language, as About writes a day; the shell's ISO text where that fails. */
 function leftDay(iso){
   const d=new Date(String(iso||"")), lang=uiLang();
@@ -639,8 +547,6 @@ function leftDay(iso){
 function joinParts(){
   if(joinMode==="confirm" && joinOffer && joinOffer.email) return joinConfirmParts(joinOffer);
   const j=joinNow&&joinNow.join, s=joinNow&&joinNow.sealed, who=agentName()||t("this desk");
-  const invited=joinInviteParts();
-  if(invited) return invited;
   const meta=j?'<div class="e-join-meta">'+esc(t("{NAME}, asked at {TIME}").split("{NAME}").join(j.name||who)
     .split("{TIME}").join(joinTime(j.asked)))+'</div>':'';
   /* An invitation waits under its lead's name until the lead lets the desk in. */
@@ -666,14 +572,6 @@ function joinParts(){
     let backTitle=joiningTitle;
     if(j.invite.door===true) backTitle=t("Withdrawing the request to join"); /* plant:door-withdraw-title */
     /* Claudette's words, 2026-10-27. */
-    if(j.withdrawn===true) return {title:joiningTitle, /* plant:e4-card */
-      line:t("Request withdrawn. Ask again sends it again without a new link."),
-      body:meta, acts:[["ask",t("Ask again")]]};
-    /* Claudette's words, 2026-10-27 20:37. */
-    if(j.unkept===true) return {title:joiningTitle,
-      line:t("The request could not be withdrawn. The team leader may still see it until it expires. Joining now needs a new invitation from the team leader."),
-      body:meta, acts:[["load",t("Load another catalog file")]]}; /* plant:c5-card-unkept */
-    /* Claudette's words, 2026-10-27. */
     if(j.withdrawing===true && j.readonly===true) return {title:backTitle,
       line:t("The request is withdrawn once the team's licence is renewed. Until then the team leader may still see it."),
       body:meta, acts:[]}; /* plant:c5-card-held */
@@ -692,7 +590,7 @@ function joinParts(){
     if(j.invite.open!==true) relayWait=t("Waiting for the team leader to accept this desk. The team's catalog then opens automatically."); /* plant:wait-not-open */
     return {title:joiningTitle,
       line:j.paused?t("The team leader's licence is paused, so no one can be accepted for now. This desk is accepted automatically once it is active again.") /* copywriter, 2026-10-30 00:20 */
-        :(j.invite.relay || j.invite.wrapped)?relayWait
+        :j.invite.relay?relayWait
         :t("Waiting for the team leader to accept this desk."),
       body:meta, acts:[["cancel",t("Cancel the request")]]};
   }
@@ -701,19 +599,6 @@ function joinParts(){
   if(j && j.invite && j.invite.relay && j.invite.door===true && (j.state==="turned" || j.state==="removed")) return {title:t("Join a team"),
     line:t("The team did not admit this computer. Its team leader can send an invitation instead."),
     body:"",
-    acts:[["cancel",t("Cancel the request")],["load",t("Load another catalog file")]]};
-  /* A relay invitation the relay refused: its token was spent by another desk, it ended unused, or it was made before
-     the team's lead removed this desk. Cancel the request clears it. */
-  if(j && j.invite && j.invite.relay && j.state==="removed") return {title:t("Join a team"),
-    /* Claudette's words, 2026-10-27. */
-    line:t("This invitation predates this desk's removal from the team and no longer works. The team leader can send a new one."),
-    body:'<div class="e-join-meta">'+esc(t("Team leader: {NAME}").split("{NAME}").join(String(j.invite.lead||"").trim()||t("the team leader")))+'</div>'
-      +'<div class="e-join-meta">'+esc(t("Team: {TEAM}").split("{TEAM}").join(j.team))+'</div>',
-    acts:[["cancel",t("Cancel the request")],["load",t("Load another catalog file")]]};
-  if(j && j.invite && j.invite.relay && (j.state==="used" || j.state==="ended")) return {title:t("Join a team"),
-    line:j.state==="used"?t("This invitation has already been used. Ask your team leader for a new one."):t("This invitation has expired. Ask your team leader for a new one."),
-    body:'<div class="e-join-meta">'+esc(t("Team leader: {NAME}").split("{NAME}").join(String(j.invite.lead||"").trim()||t("the team leader")))+'</div>'
-      +'<div class="e-join-meta">'+esc(t("Team: {TEAM}").split("{TEAM}").join(j.team))+'</div>',
     acts:[["cancel",t("Cancel the request")],["load",t("Load another catalog file")]]};
   if(j && j.state==="refused"){
     if(j.invite) return {title:t("Request declined by the team leader"), line:t("To join, a new invitation from the team leader is needed."), body:meta, acts:[["cancel",t("Cancel the request")],["load",t("Load another catalog file")]]}; /* plant:relay-refused-card */
@@ -739,7 +624,7 @@ function joinParts(){
       body:"", acts:acts};
     return {title:title, line:t("The catalog opens automatically once the team leader accepts this desk again."), body:"", acts:acts};
   }
-  /* A sealed catalog this desk holds no key for is joined through the team's lead: an invitation to the person's address or a link, never a request of the desk's own. */
+  /* A sealed catalog this desk holds no key for is joined through the team's lead: an invitation to the person's address, never a request of the desk's own. */
   const line=t("This catalog belongs to a team. It opens here automatically once this desk joins at the team leader's invitation.");
   return {title:t("{FILE} is sealed for its team").split("{FILE}").join(s?s.file:""),
     line:line, body:"", acts:acts};
@@ -755,21 +640,8 @@ function joinAct(act){
     if(act==="back"){ if(typeof o.onCancel==="function") o.onCancel(); return Promise.resolve(null); }
     return Promise.resolve(typeof o.onJoin==="function" ? o.onJoin(o.n) : null);
   }
-  if(act==="back"){
-    if((joinOffer&&joinOffer.link) || (joinMode==="refused"&&joinWhy==="link"))
-      return joinAsk("link-no","","",()=>{ dropInvite(); return true; });
-    return Promise.resolve(clearJoinAsk());
-  }
-  if(act==="invite" || act==="invite-leave"){
-    if(joinMode!=="confirm" || !joinOffer) return Promise.resolve(null);
-    const afterJoin=v=>{
-      if(!v || typeof v!=="object" || v.canceled || v.refused) return v;
-      teamContent();
-      return v;
-    };
-    if(joinOffer.link) return joinAsk(act==="invite-leave"?"link-leave":"link","",agentName(),v=>yesTook(v,"link")).then(afterJoin); /* plant:one-team-act */
-    return Promise.resolve(null);
-  }
+  if(act==="back") return Promise.resolve(clearJoinAsk());
+  if(act==="invite" || act==="invite-leave") return Promise.resolve(null);
   if(act==="ask"){
     return joinAsk("ask",(j&&j.file)||(s&&s.file)||"",agentName()).then(v=>{
       if(v && typeof v==="object" && !v.refused) teamContent();
@@ -868,7 +740,7 @@ function openTeamBubble(opts){
 let joinBubbleClose=null;
 function closeJoinBubble(){ if(joinBubbleClose) joinBubbleClose(); }
 /* Where an invitation's confirm hangs: the Join that was pressed, or the same Join drawn again since, else the account button. Null
-   for a link's, which hangs from the catalog's name. */
+   where no confirm is held. */
 function inviteConfirmFrom(){
   const o=joinMode==="confirm" && joinOffer && joinOffer.email ? joinOffer : null;
   if(!o || typeof document==="undefined") return null;
@@ -885,7 +757,7 @@ function openInviteConfirm(x){
   if(!x || !Number.isInteger(x.n) || typeof x.onJoin!=="function") return false;
   joinOffer={email:true, n:x.n, lead:String(x.lead||""), name:String(x.name||""), team:SEALED_ID_RE.test(String(x.team||"")) ? String(x.team) : "",
     until:String(x.until||""), offered:x.offered===true, passed:x.offered===true && x.passed===true, origin:x.origin||null, fromSel:String(x.fromSel||""), onJoin:x.onJoin, onCancel:x.onCancel};
-  joinRead=""; joinWhy=""; joinLinkSaid=null; joinShut="";
+  joinShut="";
   joinMode="confirm"; /* plant:email-confirm-first */
   paintJoin();
   return true;
@@ -895,9 +767,7 @@ function openJoinBubble(){
   const offer=document.getElementById("eCatalogOffer");
   if(offer) dismissNode(offer);
   const p=joinParts();
-  /* No Hide where Cancel is the way out (a confirm, a refusal). */
-  let noHide=false;
-  noHide=!!(p.confirm || p.acts.some(a=>a[0]==="back")); /* plant:confirm-no-hide */
+  /* The confirm, whose Cancel is the way out, draws no Hide (joinConfirmHtml); every other card has one. */
   const from=inviteConfirmFrom();
   const b=openTeamBubble({
     id:"eTeamJoin",
@@ -905,14 +775,14 @@ function openJoinBubble(){
     cls:p.confirm?"jx":"",
     origin:from||undefined, hang:!!from,
     html:p.confirm ? joinConfirmHtml(p,"ejTitle") : '<h3 id="ejTitle">'+esc(p.title)+'</h3><p class="ec-sub">'+esc(p.line)+'</p>'+p.body
-      +'<div class="tour-actions">'+(noHide?'':'<button type="button" class="btn" data-join="hide">'+esc(t("Hide"))+'</button>')
+      +'<div class="tour-actions"><button type="button" class="btn" data-join="hide">'+esc(t("Hide"))+'</button>'
       +p.acts.map((a,i)=>'<button type="button" class="btn'+(a[3]?' '+a[3]:i?'':' primary')+'" data-join="'+a[0]+'"'+(a[2]?' disabled':'')+'>'
         +esc(a[1])+'</button>').join("")
       +'</div>',
     onClose:()=>{ if(joinBubbleClose===close) joinBubbleClose=null; },
     onEscape:()=>escape()
   });
-  /* Escape is Cancel where Cancel is the way out: a link's is let go in the shell too, so a link waiting behind it is offered. */
+  /* Escape is Cancel where Cancel is the way out. */
   const escape=()=>{
     if(!p.acts.some(a=>a[0]==="back")) return hide();
     joinShut=JSON.stringify(joinNow);

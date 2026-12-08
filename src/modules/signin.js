@@ -375,10 +375,10 @@ function signinSay(reason, v, p){
     case "asklead":
       return [t("The organisation's Etiuda licence gives a seat to each person its team leaders add."),
         signinManaged(v) ? t("Signed in. No team has accepted this account yet. The catalog opens automatically once a team leader accepts it.") /* plant:asklead-line-managed */
-          : t("The team leader invites this account by its email address, or with a link opened on this computer. The invitation appears here.")];
+          : t("The team leader invites this account by its email address. The invitation appears here.")];
     case "nolicence":
-      return [t("No Etiuda licence has a seat for this account."), buyOffered() ? t("Signed in. A seat needs a team leader's invitation, by email or link, or a purchase. Another account can be used instead.")
-        : t("Signed in. A seat needs a team leader's invitation, by email or link. Another account can be used instead.")];
+      return [t("No Etiuda licence has a seat for this account."), buyOffered() ? t("Signed in. A seat needs a team leader's invitation by email, or a purchase. Another account can be used instead.")
+        : t("Signed in. A seat needs a team leader's invitation by email. Another account can be used instead.")];
     case "offline":
       return [t("The sign-in service cannot be reached just now."), named(t("Etiuda keeps working with the catalog it has. Last checked {WHEN}."),"{WHEN}",signinWhen(v.at))];
     case "lapsed":
@@ -850,7 +850,7 @@ function signinDoorOf(v){
   /* A desk-only licence has no lead to wait for, so it is not told to wait for one. */
   if(!p.team && v.reached && v.seat==="held") return {moment:"noteam", ident, heading:v.deskOnly ? t("Working without a team") : t("Signed in. No team yet"),
     line:v.deskOnly ? t("This computer holds a seat. Etiuda works with its own catalog.") /* plant:panel-desk-only */
-      : t("No team has accepted this account yet. A team leader can invite it by email address or with a link. The invitation appears here."),
+      : t("No team has accepted this account yet. A team leader can invite it by email address. The invitation appears here."),
     acts:[{act:"check", label:t("Check now")}, acct]};
   const out={moment:"signed", ident, team:p.team ? p.teamName+(p.team.lead ? " · "+named(t("Led by {LEAD}"),"{LEAD}",p.team.lead) : "") : t("No team yet"), acts:[acct]};
   if(!v.reached){ out.moment="offline"; out.say=signinSay("offline", v); out.calm=true; out.acts=[{act:"check", label:t("Check now")}, acct]; }

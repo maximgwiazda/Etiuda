@@ -29,7 +29,7 @@
  * roster that leaves it off, and refuses removed what it sealed after or what comes past the grace (1165a to 1165d); a desk clock
  * running a few minutes ahead still has its last file before the removal taken (1165h). The grace adds and never replaces: a
  * file the lead held before the removal stays as it was, and a new path lands (1165j, 1165k).
- * A replay-counter refusal is tried again within a minute, an outbox file (970s) and an invitation's answer (970u). An invitation
+ * A replay-counter refusal is tried again within a minute, an outbox file (970s) and a door request's answer (970u). A door request
  * upload whose reply was lost is counted as sent when the retry is
  * refused token-spent (966f), under the id the relay holds as asked however many replies were lost, so Cancel's withdrawal
  * is admitted (966h). A desk on a relay team past its grant is told each step of the lapse once, with its dates, in a
@@ -64,7 +64,7 @@ const nodeRequire = createRequire(import.meta.url);
 /* Machine policy is none. */
 const regOpts = { policy: null };
 const regStand = nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), regOpts);
-const EXPECTED = 578 - 18 + 3 - 2 + 1 + 23 - 3 - 4 + 2 + 2 + 2; /* a move that left the desk behind, and the team ended: + 2 (978l, 978m); a rate is not a full door: + 2 (a4fr and its plant a4fs); the door full for the moment: + 2 (a4fu and its plant a4fv);  pre-admission team/wrap reads: - 4 (945b, 965b, 965c, 995i); the key step: - 3 (987u, 939t, 939y, each retired with what it held); the removals piece: + 23; fold 129: 533 at the merge base + 45 (fold 128's join link key, and the channel's no older replace, same and cross epoch) - 18 retired with the folder team + 3 asserted again on a relay team (P4's own count, its line in d8d8a5ae) - 2 retired with the check code and the folder invitation (P2: 964b, 923e) + 1 asserted again on a relay team (P1: 939f, the lead's folder-channel team file refused; 939g keeps its place) */
+const EXPECTED = 475; /* 584 less the legs that proved the invitation link, retired or rebuilt on the door; 412 checks and 63 skipped with plants off, three of them the link-gone legs (gone1 to gone3) */
 
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 let asserted = 0, failed = 0, skipped = 0;
@@ -333,6 +333,43 @@ function program(name, who, place, o) {
 }
 async function settle(...ps) { for (let i = 0; i < 3; i++) for (const p of ps) { p.ch.kick(); await p.ch.idle(); } }
 
+/* THE STANDING DOOR, as the legs reach it: a licence reference the lead's door names, the lead's box, and a desk's certificate for
+   the reference, in place of an invitation. */
+const DX_SPKI = Buffer.from("302a300506032b656e032100", "hex");
+function dxPair() {
+  const p = crypto.generateKeyPairSync("x25519");
+  return { pub: p.publicKey.export({ type: "spki", format: "der" }).subarray(DX_SPKI.length).toString("hex"), privateKey: p.privateKey };
+}
+const dxAgree = (mine, peer) => crypto.diffieHellman({ privateKey: mine.privateKey,
+  publicKey: crypto.createPublicKey({ key: Buffer.concat([DX_SPKI, Buffer.from(String(peer), "hex")]), format: "der", type: "spki" }) });
+/* The lead's door at the relay, naming `refs`; answers the relay's refusal as a throw. */
+async function dxOpen(rt, refs) {
+  const t = (R.clock.now += 1);
+  const r = await admin("POST", "/relay/v1/t/" + rt + "/door", { refs, t, sig: signHex(LEAD, core.doorBytes(rt, t, refs)) });
+  if (r.status !== 200) throw new Error("the door was not opened: " + JSON.stringify(r.json));
+  return refs;
+}
+/* A team's door and the lead's box, with a certificate maker for the desks that knock. */
+async function dxDoor(tm) {
+  const ref = hex(16), leadBox = dxPair();
+  await dxOpen(tm.rt, [ref]);
+  return { ref, leadBox };
+}
+function dxLead(mod, name, tm, door, o) {
+  return opened(mod, name, tm, LEAD, "root", Object.assign({
+    me: () => ({ keyId: LEAD.keyId, public: LEAD.pub, privateKey: LEAD.privateKey, place: "root", box: door.leadBox.pub }),
+    agree: peer => dxAgree(door.leadBox, peer), inviteKeys: () => [] }, o || {}));
+}
+/* A desk's channel at the door: its request is named by the relay (onDoor), and its own box seals what it is sent. */
+function dxDesk(mod, name, tm, door, who, o) {
+  const box = dxPair(), cur = { door: certA4(who.pub, door.ref, R.clock.now), box: door.leadBox.pub, inv: "" };
+  const h = opened(mod, name, tm, who, "desk:" + who.keyId, Object.assign({
+    me: () => ({ keyId: who.keyId, public: who.pub, privateKey: who.privateKey, place: "desk:" + who.keyId, box: box.pub }),
+    agree: peer => dxAgree(box, peer), keyFor: () => null, sealEpoch: () => null,
+    invite: () => cur, seat: () => cur.door, onDoor: id => { cur.inv = id; } }, o || {}));
+  return Object.assign(h, { cur, box });
+}
+
 /* A hostile relay: a stored record copied, changed or put back under a new place in the sequence. */
 function inject(meta, ct) {
   const s = store(), seq = (s.get("seq") || 0) + 1, obj = RT + "/" + meta.id + "/" + hex(8);
@@ -596,139 +633,8 @@ if (partOn("p940")) {
       + " folder is still sent with no ask: " + (eachSent ? "sent" : "not sent"));
     await each.ch.stop();
 
-    /* ---- the joining bootstrap: the invitation's own place ---- */
-    const SECRET = hex(16), INV = hex(16), TOKEN = hex(32), KI = C.inviteSealKey(SECRET);
-    await invites([{ id: INV, hash: sha(Buffer.from(TOKEN, "utf8")) }], []);
-    const liveInvites = [{ id: INV, key: KI }];
     await lead.ch.stop();
-    const lead2 = program("lead", LEAD, "root", { inviteKeys: () => liveInvites });
-    lead2.ch.start();
-    await settle(lead2);
-    const copies = entries().filter(([k, v]) => k.startsWith("blob:") && v.place === "invite:" + INV);
-    const joinerSaid = [];
-    const joiner = program("joiner", NEWD, "desk:" + NEWD.keyId, { keyFor: () => null, sealEpoch: () => null,
-      invite: () => ({ inv: INV, token: TOKEN, seal: KI }), say: l => joinerSaid.push(l) });
-    put(joiner.mirror, "desks/" + NEWD.keyId + "/join.json", "{\"kind\":\"etiuda-join\",\"note\":\"invited\"}\n");
-    joiner.ch.start();
-    await settle(joiner);
-    await settle(lead2);
-    check(copies.length === 1 && read(joiner.mirror, C.TEAM_NAME) === null && read(joiner.mirror, "other.ec") === null
-      && read(lead2.mirror, "desks/" + NEWD.keyId + "/join.json") === "{\"kind\":\"etiuda-join\",\"note\":\"invited\"}\n",
-      "941a before admission a desk holding the invitation reads nothing but its answer (no team file), while its one request reaches the lead's"
-      + " mirror: copies in the invitation's place " + copies.length + ", team file " + (read(joiner.mirror, C.TEAM_NAME) ? "read" : "unread")
-      + ", its request " + (read(lead2.mirror, "desks/" + NEWD.keyId + "/join.json") ? "in the lead's mirror" : "missing"));
-    const quiet = desk2.said.length;
-    await settle(desk2);
-    check(desk2.said.slice(quiet).length === 0 && desk2.prog.state().pending.length === 0,
-      "941b a desk not joining by that invitation passes over its place and says nothing: lines " + desk2.said.slice(quiet).length);
-
-    /* After the one upload the desk fetches only the lead's answer, so a forged copy put in the invitation's place is not
-       fetched and not said. The team file stays as the invitation's own copy left it. */
-    const forgedTeam = signDoc(JSON.parse(teamText(9, [member(NEWD)])), INTR);
-    const fake = B.seal({ relayTeamId: RT, epoch: 1, teamKey: KI, writer: { keyId: LEAD.keyId, privateKey: INTR.privateKey },
-      path: C.TEAM_NAME, body: JSON.stringify(forgedTeam), counter: Date.now() + 1e6, kind: "file" });
-    inject({ id: fake.id, supersedes: null, epoch: 1, writer: LEAD.keyId, counter: fake.counter, del: false, sig: fake.signature, nonce: fake.nonce,
-      place: "invite:" + INV, pub: INTR.pub }, fake.ciphertext);
-    const forgedFrom = joinerSaid.length;
-    const forgedLog = joiner.t.log.length;
-    const teamBefore = read(joiner.mirror, C.TEAM_NAME);
-    await settle(joiner);
-    const forgedSaid = joinerSaid.slice(forgedFrom);
-    const forgedFetch = joiner.t.log.slice(forgedLog).some(l => l.indexOf(fake.id) >= 0);
-    const forgedFault = forgedSaid.some(l => l.indexOf(B.REASONS["bad-signature"]) >= 0 || l.indexOf("not enrolled") >= 0);
-    check(!forgedFetch && !forgedFault && read(joiner.mirror, C.TEAM_NAME) === teamBefore,
-      "941c after the one upload a forged copy in the invitation's place is not fetched and not said, and the team file stays: "
-      + (forgedFetch ? "fetched" : "not fetched") + ", said " + JSON.stringify(forgedSaid));
-
-    /* An invited desk not yet on the roster: from it the lead opens its own request alone, at most 64 KB. Put in by a hostile
-       relay, since the relay itself takes one invitation upload of at most 64 KB. */
-    const joinNow = read(lead2.mirror, "desks/" + NEWD.keyId + "/join.json");
-    const askedFrom = lead2.said.length;
-    const asked = (p, body, counter) => {
-      const b = B.seal({ relayTeamId: RT, epoch: 1, teamKey: KI, writer: { keyId: NEWD.keyId, privateKey: NEWD.privateKey }, path: p, body,
-        counter, place: "desk:" + NEWD.keyId, kind: "file" });
-      inject({ id: b.id, supersedes: null, epoch: 1, writer: NEWD.keyId, counter: b.counter, del: false, sig: b.signature, nonce: b.nonce,
-        pub: NEWD.pub }, b.ciphertext);
-    };
-    asked("desks/" + NEWD.keyId + "/in-use.ec", "{\"inUse\":\"not yet on the roster\"}\n", Date.now() + 2000);
-    asked("desks/" + NEWD.keyId + "/join.json", "{\"pad\":\"" + "x".repeat(70 * 1024) + "\"}\n", Date.now() + 3000);
-    await settle(lead2);
-    const askedRefused = lead2.said.slice(askedFrom).filter(l => l.indexOf(B.REASONS["outside-place"]) >= 0).length;
-    check(askedRefused >= 2 && read(lead2.mirror, "desks/" + NEWD.keyId + "/in-use.ec") === null
-      && read(lead2.mirror, "desks/" + NEWD.keyId + "/join.json") === joinNow,
-      "941f a desk invited and not yet on the roster has only its own request, at most 64 KB, opened by the lead: another file of its"
-      + " place and a request over 64 KB, sealed under the invitation's key, are each dropped as outside-place: said " + askedRefused);
-
-    /* Admitted: the lead adds the desk to the roster and enrols its key; the copy in the invitation's place follows. The desk,
-       holding the team key once the roster names it, takes what waited for that key. */
-    put(lead2.mirror, C.TEAM_NAME, teamText(3, [member(DESK), member(OTHER), member(NEWD)]));
-    await enrol(NEWD);
-    await settle(lead2);
-    let admitted = false;
-    await joiner.ch.stop();
-    const joined = program("joiner", NEWD, "desk:" + NEWD.keyId, { keyFor: e => (admitted && e === 1 ? K1 : null), sealEpoch: () => (admitted ? 1 : null),
-      invite: () => ({ inv: INV, token: TOKEN, seal: KI }),
-      onTeam: () => { admitted = (read(path.join(LAB, "joiner"), C.TEAM_NAME) || "").indexOf(NEWD.keyId) >= 0; } });
-    joined.ch.start();
-    await settle(joined);
-    check(admitted && read(joined.mirror, "other.ec") === "something else\n" && joined.prog.state().pending.length === 0,
-      "941d the admitted desk reads the team file that names it, holds the team key, and takes the editions that waited for it, each against"
-      + " the floor it met when it first arrived: " + (read(joined.mirror, "other.ec") ? "taken" : "still waiting") + ", pending " + joined.prog.state().pending.length);
-    await joined.ch.stop();
-
-    /* The invitation let go once the desk holds the key: its copy superseded by the lead's signed deletion. */
-    const lastCopy = lead2.prog.state().sentInv[INV][C.TEAM_NAME].id;
-    const servedBefore = !!store().get("blob:" + lastCopy);
-    liveInvites.length = 0;
-    await settle(lead2);
-    const copyNow = store().get("blob:" + lastCopy);
-    const deletion = entries().filter(([k, v]) => k.startsWith("blob:") && v.place === "invite:" + INV && v.del && v.supersedes === lastCopy);
-    check(servedBefore && !copyNow && deletion.length === 1, "941e the invitation let go, the lead supersedes its copy with a signed deletion: copy "
-      + (copyNow ? "still served" : "no longer served") + ", deletion records " + deletion.length);
-    /* N4: a joining desk whose connection drops on its first PUT, its request, after the token's one session (950a), or which quits
-       right then and runs again (950b), sends the request by itself without a new invitation: one token session in all, one upload
-       at the relay, the invitation spent and marked uploaded, no failed try. */
-    for (const quits of [false, true]) {
-      const SEC9 = hex(16), INV9 = hex(16), TOK9 = hex(32), KI9 = C.inviteSealKey(SEC9);
-      await invites([{ id: INV9, hash: sha(Buffer.from(TOK9, "utf8")) }], []);
-      liveInvites.push({ id: INV9, key: KI9 });
-      await settle(lead2);
-      const J9 = keyPair(true), name9 = "joiner-n4-" + (quits ? "quit" : "drop");
-      const rel9 = "desks/" + J9.keyId + "/join.json", body9 = "{\"kind\":\"etiuda-join\",\"note\":\"" + name9 + "\"}\n";
-      const t9 = transport(name9);
-      let puts = 0, tokenHellos = 0;
-      const request = async (method, url, headers, body) => {
-        if (method === "POST" && /\/session$/.test(String(url))) {
-          try { if (JSON.parse(Buffer.from(body).toString("utf8")).invite !== undefined) tokenHellos++; } catch { /* not JSON */ }
-        }
-        if (method === "PUT" && ++puts === 1) throw new Error("the connection dropped");
-        return t9.request(method, url, headers, body);
-      };
-      const opts9 = { keyFor: () => null, sealEpoch: () => null, invite: () => ({ inv: INV9, token: TOK9, seal: KI9 }), request, connect: t9.connect };
-      let j9 = program(name9, J9, "desk:" + J9.keyId, opts9);
-      put(j9.mirror, rel9, body9);
-      j9.ch.start();
-      await until(async () => { j9.ch.kick(); await j9.ch.idle(); return puts >= 1; }, 30000);
-      const strandedFirst = read(lead2.mirror, rel9) === null;
-      if (quits) {
-        await j9.ch.stop();
-        j9 = program(name9, J9, "desk:" + J9.keyId, opts9);
-        j9.ch.start();
-      }
-      const atLead = await until(async () => { await settle(j9); await settle(lead2); return read(lead2.mirror, rel9) === body9; }, 30000);
-      const rec = store().get("inv:" + INV9) || {};
-      const uploads = entries().filter(([k, v]) => k.startsWith("blob:") && v.writer === J9.keyId).length;
-      const used = j9.prog.state().tokenUsed === true;
-      await j9.ch.stop();
-      check(strandedFirst && atLead && puts >= 2 && tokenHellos === 1 && rec.spent === true && rec.uploaded === true && rec.fails === 0
-        && uploads === 1 && used,
-        (quits ? "950b" : "950a") + " a joining desk whose request was lost on its first PUT after the token's one session"
-        + (quits ? ", and which quit then and ran again," : "") + " sends it by itself without a new invitation: request "
-        + (atLead ? "at the lead" : "not at the lead") + ", PUTs " + puts + ", token sessions " + tokenHellos + ", uploads at the relay " + uploads
-        + ", the invitation " + (rec.spent ? "spent" : "not spent") + (rec.uploaded ? " and uploaded" : "") + ", failed tries " + rec.fails
-        + ", token used " + used + (strandedFirst ? "" : ", but the first PUT reached the lead"));
-    }
-    await desk2.ch.stop(); await other.ch.stop(); await lead2.ch.stop();
+    await desk2.ch.stop(); await other.ch.stop();
   } catch (e) {
     check(false, "harness: " + (e && e.stack ? e.stack : e));
   }
@@ -1002,71 +908,6 @@ if (partOn("p944")) {
       + places.length + " copy places, " + named.length + " naming a desk");
     await lead.ch.stop(); await d1.ch.stop(); await d2.ch.stop();
 
-    /* ---- a desk admitted while offline (F6 of the slice 1 review): the test architect's f6 reproduction is 945a, its control
-       945A. The desk asks by its invitation and goes offline; the lead admits it, lets the invitation go, and moves the team to
-       a new key while it is still away; 45 days on it comes back. ---- */
-    const DAY = 24 * 60 * 60 * 1000;
-    async function admitWhileAway(name, o) {
-      const tf = await makeTeam();
-      const inv = hex(16), token = hex(32), seal = C.inviteSealKey(hex(16)), at = R.clock.now;
-      const add = [{ id: inv, hash: sha(Buffer.from(token, "utf8")) }];
-      await admin("POST", "/relay/v1/t/" + tf.rt + "/invites", { add, drop: [], t: at, sig: signHex(LEAD, core.invitesBytes(tf.rt, at, add, [])) });
-      const live = [{ id: inv, key: seal }];
-      const OLD = desk(), J = { k: keyPair(true), box: boxPair() };
-      await tf.enrol(OLD.k);
-      const lf = leadOf(tf, name + "-lead", new Map([[1, KM1]]), { inviteKeys: () => live });
-      put(lf.mirror, "lane.ec", "{\"note\":\"Lane Board edition one\"}\n");
-      put(lf.mirror, C.TEAM_NAME, teamDoc(tf, 1, 1, [entry(tf, OLD, KM1, 1)]));
-      if (o.copyFirst) { lf.ch.start(); await settle(lf); }
-      const invited = () => Object.assign({ inv, token, seal }, o.box ? { box: LB.pub } : {});
-      const asking = deskOf(tf, name + "-desk", J, { invite: invited });
-      put(asking.mirror, "desks/" + J.k.keyId + "/join.json", "{\"kind\":\"etiuda-join\",\"note\":\"asked from afar\"}\n");
-      asking.ch.start();
-      await settle(asking);
-      const heldAtAsk = read(asking.mirror, C.TEAM_NAME) !== null;
-      asking.t.down = true;
-      await asking.ch.stop();
-      if (!o.copyFirst) lf.ch.start();
-      await settle(lf);
-      const asked = read(lf.mirror, "desks/" + J.k.keyId + "/join.json") !== null;
-      /* Admitted: on the roster with its wrap and its key enrolled; then the invitation spent, unless the control keeps it. */
-      await tf.enrol(OLD.k, J.k);
-      put(lf.mirror, C.TEAM_NAME, teamDoc(tf, 1, 2, [entry(tf, OLD, KM1, 1), entry(tf, J, KM1, 1)]));
-      await settle(lf);
-      if (!o.keepLive) live.length = 0;
-      await settle(lf);
-      /* Still away: the lead takes the other desk off with a new key and publishes under it. */
-      lf.held.set(2, KM2);
-      await tf.enrol(J.k);
-      put(lf.mirror, C.TEAM_NAME, teamDoc(tf, 2, 1, [entry(tf, J, KM2, 2)]));
-      put(lf.mirror, "lane.ec", "{\"note\":\"Lane Board edition two\"}\n");
-      await settle(lf);
-      const inviteCopy = R.stores.get(tf.rt).dump().map(([, v]) => JSON.parse(v)).some(v => v && v.place === "invite:" + inv && !v.del);
-      R.clock.now += 45 * DAY;
-      const back = deskOf(tf, name + "-desk", J, { invite: invited });
-      back.ch.start();
-      await settle(back);
-      let doc = null;
-      try { doc = JSON.parse(read(back.mirror, C.TEAM_NAME)); } catch { doc = null; }
-      const out = { heldAtAsk, asked, inviteCopy, epoch: doc ? doc.epoch : null, rev: doc ? doc.rev : null, wrap: !!wrapOf(doc, J),
-        key: !!back.held.get(2) && back.held.get(2).equals(KM2), edition: read(back.mirror, "lane.ec") === "{\"note\":\"Lane Board edition two\"}\n",
-        pending: back.prog.state().pending.length };
-      out.joined = out.epoch === 2 && out.wrap && out.key && out.edition;
-      out.line = "asked holding " + (heldAtAsk ? "a team file" : "no team file") + ", request " + (asked ? "at the lead" : "missing")
-        + ", the invitation's copy " + (inviteCopy ? "still served" : "let go") + "; back 45 days on: team file epoch " + out.epoch + " rev " + out.rev
-        + ", wrap " + (out.wrap ? "present" : "absent") + ", the new key " + (out.key ? "held" : "absent") + ", the new edition "
-        + (out.edition ? "loaded" : "missing") + ", pending " + out.pending;
-      await back.ch.stop(); await lf.ch.stop();
-      return out;
-    }
-    const f6 = await admitWhileAway("f6", { box: true });
-    check(!f6.heldAtAsk && f6.asked && !f6.inviteCopy && f6.joined && f6.pending === 0,
-      "945a f6: a desk admitted while offline, which asked before the lead put up any copy and so holds no team file, joins by itself when it"
-      + " comes back after its invitation was let go and the team moved to a new key: by its own copy, found from the lead's box its invitation"
-      + " names: " + f6.line);
-    const f6c = await admitWhileAway("f6-ctl", { box: false, keepLive: true });
-    check(!f6c.heldAtAsk && f6c.asked && f6c.inviteCopy && f6c.joined && f6c.pending === 0,
-      "945A f6-control: while the invitation stays live the same desk joins by the invitation's copy, kept current by the lead: " + f6c.line);
     /* RETIRED 945b ("a desk that read the invitation's copy before going offline joins the same way with an invitation naming no box,
        the lead's box taken from the team file it holds (F1's copy alone)"): an unenrolled invitation session reads only its answer
        and never reads the invitation's copy of the team file before admission. */
@@ -1075,6 +916,7 @@ if (partOn("p944")) {
        a desk whose box changed, a desk taken off and put back inside the relay's 30-day keep and past it, each reaching the
        next epoch by its own copy with no step by anyone; a file deleted and written again past that keep (N3 of the outside
        review of 2026-10-18); and the binding of a copy's key and place to every field it names. ---- */
+    const DAY = 24 * 60 * 60 * 1000;
     const reached = (d, epoch, key, file, text) => epochIn(d.mirror) === epoch && !!d.held.get(epoch) && d.held.get(epoch).equals(key)
       && read(d.mirror, file) === text && d.prog.state().pending.length === 0;
     const where = (d, epoch, file, text) => "mirror epoch " + epochIn(d.mirror) + ", key " + (d.held.get(epoch) ? "held" : "absent")
@@ -1716,7 +1558,7 @@ if (deskOn()) try {
   const SRC = shellText(APP);
   const EXPOSE = ["sealCatalog", "wrapTeamKey", "readCatalog", "catalogFolder", "relayRun", "relayHere", "heedTeam", "relayProbe", "relayProbeNext",
     "readSpanText", "spanDocument", "spanGenuine", "pinnedLead", "createWindow",
-    "signedSha", "catalogDocIn", "noteHanded", "writeInUse", "inUseCatalogId", "pickEdition", "catalogRead", "acceptLink"];
+    "signedSha", "catalogDocIn", "noteHanded", "writeInUse", "inUseCatalogId", "pickEdition", "catalogRead"];
   const noop = () => {};
   const inert = new Proxy(function () {}, { get: () => inert, set: () => true, apply: () => undefined });
   /* Chromium with no proxy configured answers DIRECT, so a desk's socket goes straight to the relay: proxy-net treats a lookup
@@ -1724,6 +1566,29 @@ if (deskOn()) try {
   const directSession = { defaultSession: new Proxy({ resolveProxy: () => Promise.resolve("DIRECT") }, { get: (t, k) => (k in t ? t[k] : inert) }) };
   const ENGINE_FRAME = { parent: null, url: "file:///C:/lab/engine/etiuda.html" };
   const eventFor = () => ({ sender: { id: 1, once: noop }, senderFrame: ENGINE_FRAME, returnValue: undefined });
+  /* A join at a door, as the legs reach one: the desk is seated by the lab, the relay's door is opened for the licence its certificate
+     names, and the shell's own press (signinDoorJoin) is made with the door put in front of it. The fields the legs write into an
+     invitation's text name the team, the relay and the lead; the lead's box is the legs' own. */
+  const DOOR_REFS = new Map(), DBOX = dxPair();
+  async function doorPressOn(desk, text, invoke) {
+    let o = null;
+    try { o = JSON.parse(Buffer.from(String(text).slice("etiuda-join:".length), "base64url").toString("utf8")); } catch { o = null; }
+    if (!o || !o.relay || !o.lead || !o.team) return invoke("etiuda:team-join", "state");
+    await invoke("etiuda:branch-identity", true);
+    const licence = desk.api.doorStand({ team: o.team, rt: o.relay.rt, url: o.relay.url, keyId: o.lead.keyId, lead: o.lead.public, box: o.lead.box || DBOX.pub });
+    if (licence) {
+      const held = DOOR_REFS.get(o.relay.rt) || [];
+      if (held.indexOf(licence) < 0) { held.push(licence); DOOR_REFS.set(o.relay.rt, held); await dxOpen(o.relay.rt, held.slice()); }
+    }
+    desk.api.doorPress();
+    return invoke("etiuda:team-join", "state");
+  }
+  const DOOR_API = ", doorStand: d => { const real = signinState; signinState = () => { const st = real(); return Object.assign({}, st, { held: Object.assign({}, st.held, { doors: [d] }) }); };"
+    + " signinDoorsShown = () => [{ n: 0 }]; signinDoorAddressOk = () => true;"
+    + " const origReq = signinDoorRequest; signinDoorRequest = (doc, a, b, c, id) => origReq(doc, a, b, c, id, c ? c.issued + 1 : 0);"
+    + " signinDoorInvite = (team, rt) => { const j = teamJoin, inv = j && j.team === team && j.invite && j.invite.relay; if (!inv || inv.door !== true) return undefined; if (inv.end !== undefined) return null;"
+    + " const h = real().held; if (inv.withdrawing === true) return { door: null, box: inv.box, inv: inv.inv }; const out = { door: h.cert, box: inv.box }; if (/^[0-9a-f]{32}$/.test(String(inv.inv))) out.inv = inv.inv; return out; };"
+    + " const h = real().held; return h && h.cert ? h.cert.licence : null; }, doorPress: () => signinDoorJoin(0)";
   let deskTransport = transport("main");
   /* What each desk fetch to a relay asked of Chromium beside its bytes: 942i holds that none sends the session's credentials. */
   const deskInits = [];
@@ -1778,10 +1643,11 @@ if (deskOn()) try {
     };
     process.env.XDG_CURRENT_DESKTOP = "GNOME";
     const api = seatLab.withSigninLab(() => new Function("require", "__dirname", "__filename", "module", "exports", "console",
-      shellMain(source + "\nreturn { " + EXPOSE.join(", ") + " };"))(
+      shellMain(source + "\nreturn { " + EXPOSE.join(", ") + DOOR_API + " };"))(
       shellRequire(n => (n === "electron" ? electron : (n === "node:fs" || n === "fs") ? signinGuard.shellFs : nodeRequire(n)), shellDir, source, { console: quiet }),
       shellDir, path.join(shellDir, "main.js"), { exports: {} }, {}, quiet));
-    const ask = (ch, ...args) => Promise.resolve(invoke[ch](eventFor(), ...args));
+    const raw = (ch, ...args) => Promise.resolve(invoke[ch](eventFor(), ...args));
+    const ask = (ch, ...args) => (ch === "etiuda:team-join" && args[0] === "invite" ? doorPressOn(desk, args[1], raw) : raw(ch, ...args));
     const sync = (ch, ...args) => { const ev = eventFor(); if (on[ch]) on[ch](ev, ...args); return ev.returnValue; };
     const envelope = () => JSON.parse(fs.readFileSync(path.join(ud, "desk.json"), "utf8"));
     const desk = { api, ask, sync, said, ud, envelope };
@@ -1809,21 +1675,16 @@ if (deskOn()) try {
   const RT2 = hex(16), TEAM2 = "t-" + hex(8), K2 = crypto.randomBytes(32);
   const made = await admin("POST", "/relay/v1/teams", createBody(RT2, R.clock.now));
   if (made.status !== 200) throw new Error("the second team was not made");
-  const SECRET = hex(16), INV = hex(16), TOKEN = hex(32), KI = C.inviteSealKey(SECRET);
-  const t0 = R.clock.now;
-  await admin("POST", "/relay/v1/t/" + RT2 + "/invites", { add: [{ id: INV, hash: sha(Buffer.from(TOKEN, "utf8")) }], drop: [], t: t0,
-    sig: signHex(LEAD, core.invitesBytes(RT2, t0, [{ id: INV, hash: sha(Buffer.from(TOKEN, "utf8")) }], [])) });
   const URL2 = URLV1;
   const PIN2 = { teamId: TEAM2, rt: RT2, lead: { keyId: LEAD.keyId, public: LEAD.pub } };
   const team2 = (rev, roster) => JSON.stringify(signDoc({ format: 1, kind: "etiuda-team", id: TEAM2, catalogs: ["quay-board"],
-    lead: { keyId: LEAD.keyId, public: LEAD.pub }, sealed: true, exportsSealed: false, epoch: 1, rev,
+    lead: { keyId: LEAD.keyId, public: LEAD.pub, box: DBOX.pub }, sealed: true, exportsSealed: false, epoch: 1, rev,
     channel: { kind: "relay", rt: RT2, url: URL2 }, ring: RING, roster }, LEAD), null, 1) + "\n";
-  const liveInvites = [{ id: INV, key: KI }];
   const studioT = transport("studio");
   const studioMirror = path.join(LAB, "studio-mirror");
   const studio = C.createChannel({ rt: RT2, url: URL2, mirror: studioMirror, stateFile: path.join(LAB, "studio.json"), pin: () => PIN2,
-    me: () => ({ keyId: LEAD.keyId, public: LEAD.pub, privateKey: LEAD.privateKey, place: "root" }), keyFor: e => (e === 1 ? K2 : null),
-    sealEpoch: () => 1, inviteKeys: () => liveInvites, request: studioT.request, connect: studioT.connect, pollMs: 1e9 });
+    me: () => ({ keyId: LEAD.keyId, public: LEAD.pub, privateKey: LEAD.privateKey, place: "root", box: DBOX.pub }), agree: peer => dxAgree(DBOX, peer),
+    keyFor: e => (e === 1 ? K2 : null), sealEpoch: () => 1, inviteKeys: () => [], request: studioT.request, connect: studioT.connect, pollMs: 1e9 });
   const D = await newDesk("main-desk", path.join(LAB, "main-share"));
   fs.mkdirSync(path.join(LAB, "main-share"), { recursive: true });
   const SEALED = D.api.sealCatalog(K2, TEAM2, 1, catalogText(1));
@@ -1831,23 +1692,20 @@ if (deskOn()) try {
   put(studioMirror, C.TEAM_NAME, team2(1, []));
   studio.start();
   await studio.idle();
-  const inviteText = "etiuda-join:" + Buffer.from(JSON.stringify({ team: TEAM2, relay: { rt: RT2, url: URL2, token: TOKEN, inv: INV },
-    lead: { keyId: LEAD.keyId, public: LEAD.pub, name: "Ada Quay" }, secret: SECRET }), "utf8").toString("base64url");
-  const codeOf = secret => {
-    const mac = crypto.createHmac("sha256", Buffer.from(secret || SECRET, "hex")).update(Buffer.from(LEAD.pub, "hex")).digest();
-    return String(mac.readUIntBE(0, 6) % 100000).padStart(5, "0");
-  };
-  const offer = await D.ask("etiuda:team-join", "read", inviteText);
-  const taken = await D.ask("etiuda:team-join", "invite", inviteText, "Desk Nine", codeOf());
+  /* The team, the relay and the lead the press is made for; the shell's press at a door takes them from here (doorPressOn). */
+  const inviteText = "etiuda-join:" + Buffer.from(JSON.stringify({ team: TEAM2, relay: { rt: RT2, url: URL2 },
+    lead: { keyId: LEAD.keyId, public: LEAD.pub, name: "Ada Quay" } }), "utf8").toString("base64url");
+  const codeOf = () => "";
+  const taken = await D.ask("etiuda:team-join", "invite", inviteText, "Desk Nine");
   const mirror = path.join(D.ud, "relay", RT2);
   const folderNow = D.api.catalogFolder();
   const me = await D.ask("etiuda:branch-identity", false);
   const joinRel = "desks/" + me.id + "/join.json";
   const sent = await until(async () => { await studio.kick(); await studio.idle(); return !!read(studioMirror, joinRel); }, 30000);
-  check(!!offer && offer.offer && offer.offer.relay === "relay.test" && !taken.refused && folderNow === mirror && sent
+  check(!taken.refused && folderNow === mirror && sent
     && read(mirror, C.TEAM_NAME) === null && read(mirror, "board.ec") === null,
-    "942a a desk takes a relay invitation: its team folder is the mirror, before admission it reads nothing but its answer (no team file,"
-    + " no catalog), and its request reaches the lead's mirror as its one invitation upload: folder " + (folderNow === mirror ? "the mirror" : folderNow)
+    "942a a desk joining at a team's door: its team folder is the mirror, before admission it reads nothing but its answer (no team file,"
+    + " no catalog), and its request reaches the lead's mirror as its one upload: folder " + (folderNow === mirror ? "the mirror" : folderNow)
     + ", team file " + (read(mirror, C.TEAM_NAME) ? "read" : "unread") + ", request " + (sent ? "at the lead" : "missing") + (taken.refused ? ", refused " + taken.refused : ""));
   const omitted = deskInits.filter(x => x.credentials === "omit").length;
   check(deskInits.length > 0 && omitted === deskInits.length,
@@ -1868,15 +1726,11 @@ if (deskOn()) try {
   }
 
   /* Slice 3, item 4: a read sends nothing, a no leaves the token, and yes asks for no check code. */
-  async function relayInviteOn(rt, teamId) {
-    const secret = hex(16), inv = hex(16), token = hex(32), at = R.clock.now;
-    const hash = sha(Buffer.from(token, "utf8"));
-    const res = await admin("POST", "/relay/v1/t/" + rt + "/invites", { add: [{ id: inv, hash: hash }], drop: [], t: at,
-      sig: signHex(LEAD, core.invitesBytes(rt, at, [{ id: inv, hash: hash }], [])) });
-    if (res.status !== 200) throw new Error("an invitation was not registered: " + JSON.stringify(res.json));
-    const text = "etiuda-join:" + Buffer.from(JSON.stringify({ team: teamId, relay: { rt: rt, url: URL2, token: token, inv: inv },
-      lead: { keyId: LEAD.keyId, public: LEAD.pub, name: "Ada Quay" }, secret: secret }), "utf8").toString("base64url");
-    return { secret: secret, inv: inv, token: token, text: text };
+  /* The fields a press at a team's door is made for (doorPressOn reads them from this text): the team, the relay and the lead. */
+  async function relayInviteOn(rt, teamId, box) {
+    const text = "etiuda-join:" + Buffer.from(JSON.stringify({ team: teamId, relay: { rt: rt, url: URL2 },
+      lead: { keyId: LEAD.keyId, public: LEAD.pub, name: "Ada Quay", box: box || DBOX.pub } }), "utf8").toString("base64url");
+    return { text: text };
   }
   function loadFrom(text, ud) {
     const said = [], on = {}, invoke = {};
@@ -1895,11 +1749,12 @@ if (deskOn()) try {
       screen: inert, systemPreferences: inert, nativeTheme: { themeSource: "system" }, safeStorage, powerMonitor: inert,
     };
     const api = new Function("require", "__dirname", "__filename", "module", "exports", "console",
-      shellMain(text + "\nreturn { " + EXPOSE.join(", ") + " };"))(
+      shellMain(text + "\nreturn { " + EXPOSE.join(", ") + DOOR_API + " };"))(
       shellRequire(n => (n === "electron" ? electron : (n === "node:fs" || n === "fs") ? signinGuard.shellFs : nodeRequire(n)), path.join(APP, "shell"), text, { console: quiet }),
       path.join(APP, "shell"), path.join(APP, "shell", "main.js"), { exports: {} }, {}, quiet);
-    const ask = (ch, ...args) => Promise.resolve(invoke[ch](eventFor(), ...args));
-    return { api, ask, said, ud, envelope: () => JSON.parse(fs.readFileSync(path.join(ud, "desk.json"), "utf8")) };
+    const raw = (ch, ...args) => Promise.resolve(invoke[ch](eventFor(), ...args));
+    const desk = { api, ask: (ch, ...args) => (ch === "etiuda:team-join" && args[0] === "invite" ? doorPressOn(desk, args[1], raw) : raw(ch, ...args)), said, ud, envelope: () => JSON.parse(fs.readFileSync(path.join(ud, "desk.json"), "utf8")) };
+    return desk;
   }
   async function liftDesk(tag, fn) {
     const src = path.join(ROOT, "shell", "main.js");
@@ -1919,199 +1774,6 @@ if (deskOn()) try {
       detail = e && e.stack ? e.stack : String(e);
     }
     return { turned, back: sha(shellText(src)) === digest, detail };
-  }
-  let RTW, TEAMW, KW, URLW, teamDocW, studioWMirror, invitesW, studioW;
-  if (partOn("pDesk")) {
-  const quietInvite = await relayInviteOn(RT2, TEAM2);
-
-  
-  const Dq = await newDesk("join-quiet", path.join(LAB, "join-quiet-share"));
-
-  
-  fs.mkdirSync(path.join(LAB, "join-quiet-share"), { recursive: true });
-
-  
-  const beforeRead = deskTransport.log.length;
-
-  
-  const readQ = await Dq.ask("etiuda:team-join", "read", quietInvite.text);
-
-  
-  const readCalls = deskTransport.log.length - beforeRead;
-
-  
-  const laterQ = await tokenHello(C, RT2, quietInvite.token, quietInvite.inv, keyPair(true));
-
-  
-  const yesInvite = await relayInviteOn(RT2, TEAM2);
-
-  
-  const Dy = await newDesk("join-yes", path.join(LAB, "join-yes-share"));
-
-  
-  fs.mkdirSync(path.join(LAB, "join-yes-share"), { recursive: true });
-
-  
-  const offerY = await Dy.ask("etiuda:team-join", "read", yesInvite.text);
-
-  
-  const takenY = await Dy.ask("etiuda:team-join", "invite", yesInvite.text, "Desk Nine", "");
-
-  
-  const envY = Dy.envelope();
-
-  
-  const keptY = envY.teamJoin && envY.teamJoin.invite && envY.teamJoin.invite.relay;
-
-  
-  const secretKept = JSON.stringify(envY).indexOf(yesInvite.secret) >= 0;
-
-  
-  const oY = offerY && offerY.offer;
-
-  
-  check(readCalls === 0 && laterQ.online === true && laterQ.used === true && !!oY && oY.lead === "Ada Quay" && oY.team === TEAM2
-      && oY.relay === "relay.test" && oY.code == null && takenY && !takenY.refused && !!keptY && typeof keptY.wrap === "string" && keptY.wrap !== ""
-      && !secretKept,
-      "964a before yes no relay call is made, a no leaves the token for a second computer, and yes asks for no check code: "
-      + "calls on read " + readCalls + ", the token then " + (laterQ.online ? "opened" : "not opened")
-      + ", offer " + JSON.stringify(oY && { lead: oY.lead, team: oY.team, relay: oY.relay, code: oY.code })
-      + ", yes " + (takenY && takenY.refused ? "refused " + takenY.refused : "taken")
-      + ", wrap " + (keptY && keptY.wrap ? "kept" : "absent") + ", secret " + (secretKept ? "kept" : "absent"));
-
-  
-
-
-  /* Slice 3, item 5: the wrap's team key reads a catalog before the lead admits this desk, on its own relay team so the
-     admission above still meets edition 1. This tree's relay has no wrap route; the stand-in below answers only this desk. */
-  
-  RTW = hex(16), TEAMW = "t-" + hex(8), KW = crypto.randomBytes(32), URLW = URLV1;
-
-  
-  const madeW = await admin("POST", "/relay/v1/teams", createBody(RTW, R.clock.now));
-
-  
-  if (madeW.status !== 200) throw new Error("the wrap team was not made: " + JSON.stringify(madeW.json));
-
-  
-  teamDocW = (rev, roster) => JSON.stringify(signDoc({ format: 1, kind: "etiuda-team", id: TEAMW, catalogs: ["quay-board"],
-      lead: { keyId: LEAD.keyId, public: LEAD.pub }, sealed: true, exportsSealed: false, epoch: 1, rev: rev,
-      channel: { kind: "relay", rt: RTW, url: URLW }, ring: RING, roster: roster || [] }, LEAD), null, 1) + "\n";
-
-  
-  studioWMirror = path.join(LAB, "wrap-studio");
-
-  
-  invitesW = [];
-
-  
-  const studioWT = transport("wrap-studio");
-
-  
-  studioW = C.createChannel({ rt: RTW, url: URLW, mirror: studioWMirror, stateFile: path.join(LAB, "wrap-studio.json"),
-      pin: () => ({ teamId: TEAMW, rt: RTW, lead: { keyId: LEAD.keyId, public: LEAD.pub } }),
-      me: () => ({ keyId: LEAD.keyId, public: LEAD.pub, privateKey: LEAD.privateKey, place: "root" }),
-      keyFor: e => (e === 1 ? KW : null), sealEpoch: () => 1, inviteKeys: () => invitesW,
-      request: studioWT.request, connect: studioWT.connect, pollMs: 1e9 });
-
-  
-  put(studioWMirror, "board.ec", JSON.stringify(D.api.sealCatalog(KW, TEAMW, 1, catalogText(1))));
-
-  
-  put(studioWMirror, C.TEAM_NAME, teamDocW(1));
-
-  
-  studioW.start();
-
-  
-  await studioW.idle();
-  }
-  async function inviteOnW(epoch) {
-    const secret = hex(16), inv = hex(16), token = hex(32), hash = sha(Buffer.from(token, "utf8")), at = R.clock.now;
-    const res = await admin("POST", "/relay/v1/t/" + RTW + "/invites", { add: [{ id: inv, hash: hash }], drop: [], t: at,
-      sig: signHex(LEAD, core.invitesBytes(RTW, at, [{ id: inv, hash: hash }], [])) });
-    if (res.status !== 200) throw new Error("a wrap invitation was not registered: " + JSON.stringify(res.json));
-    invitesW.push({ id: inv, key: C.inviteSealKey(secret) });
-    await studioW.kick(); await studioW.idle();
-    const text = "etiuda-join:" + Buffer.from(JSON.stringify({ team: TEAMW, relay: { rt: RTW, url: URLW, token: token, inv: inv },
-      lead: { keyId: LEAD.keyId, public: LEAD.pub, name: "Ada Quay" }, secret: secret }), "utf8").toString("base64url");
-    const wrap = B.sealInviteWrap({ secret: secret, relayTeamId: RTW, teamId: TEAMW, invitationId: inv, epoch: epoch, key: KW });
-    return { text: text, wrap: wrap };
-  }
-  async function deskOnWrap(name, wrap) {
-    const folder = path.join(LAB, name + "-share");
-    fs.mkdirSync(folder, { recursive: true });
-    return newDesk(name, folder, { fetch: (url, init) => (init && init.method === "GET" && String(url).endsWith("/wrap")
-      ? new Response(Buffer.from(JSON.stringify({ wrap: wrap }), "utf8"), { status: 200, headers: { "content-type": "application/json" } })
-      : null) });
-  }
-  let devRevW, teamRevW, devKeysW;
-  if (partOn("pDesk")) {
-  devRevW = 0; teamRevW = 1; devKeysW = [];
-  const invA = await inviteOnW(1);
-
-  
-  const markA = deskTransport.log.length;
-
-  
-  const folderA = path.join(LAB, "wrap-read-share");
-  fs.mkdirSync(folderA, { recursive: true });
-  const Dw = await newDesk("wrap-read", folderA);
-
-  
-  const takenA = await Dw.ask("etiuda:team-join", "invite", invA.text, "Desk Nine", "");
-
-  
-  const meA = await Dw.ask("etiuda:branch-identity", false);
-
-  
-  const joinA = "desks/" + meA.id + "/join.json";
-
-  
-  const mirrorA = path.join(Dw.ud, "relay", RTW);
-
-  
-  const atLead = await until(async () => {
-      const ch = Dw.api.relayRun();
-      if (ch) { ch.kick(); await ch.idle(); }
-      await studioW.kick(); await studioW.idle();
-      return !!read(studioWMirror, joinA);
-    }, 30000);
-
-  
-  const teamBefore = read(mirrorA, C.TEAM_NAME);
-  const catalogBefore = factsOf(Dw.api.readCatalog() || "");
-  const putsA = deskTransport.log.slice(markA).filter(l => l.startsWith("PUT ") && l.indexOf("/t/" + RTW + "/") >= 0).length;
-  const still = !!read(studioWMirror, joinA) && !!read(mirrorA, joinA);
-
-  
-  teamRevW += 1;
-  devRevW += 1;
-  devKeysW.push({ id: meA.id, pub: meA.key, desk: meA.id });
-  const entryA = { desk: { id: meA.id, key: meA.key, box: meA.box }, wrap: D.api.wrapTeamKey(KW, meA.box, TEAMW, 1, meA.id) };
-  put(studioWMirror, C.TEAM_NAME, teamDocW(teamRevW, [entryA]));
-  const tA = R.clock.now;
-  await admin("POST", "/relay/v1/t/" + RTW + "/devices", { keys: devKeysW.slice(), rev: devRevW, t: tA, sig: signHex(LEAD, core.devicesBytes(RTW, devRevW, tA, devKeysW.slice())) });
-  await studioW.kick(); await studioW.idle();
-  const readAfter = await until(async () => {
-      const ch = Dw.api.relayRun();
-      if (ch) { ch.kick(); await ch.idle(); }
-      return factsOf(Dw.api.readCatalog() || "") === 1;
-    }, 30000);
-  const stopA = Dw.api.relayRun();
-  if (stopA) await stopA.stop();
-
-  
-  check(!!takenA && !takenA.refused && teamBefore === null && catalogBefore !== 1 && putsA === 1 && atLead && readAfter && still,
-      "965a before admission yes uploads join.json once and reads nothing but its answer (no team file, no catalog), and after admission"
-      + " reads them through the roster's wrap: yes " + (takenA && takenA.refused ? "refused " + takenA.refused : "taken")
-      + ", team before " + (teamBefore ? "read" : "unread") + ", catalog before " + (catalogBefore === 1 ? "read" : "unread")
-      + ", uploads " + putsA + ", at the lead " + (atLead ? "yes" : "no")
-      + ", after admission " + (readAfter ? "read" : "unread") + ", request " + (still ? "kept" : "gone"));
-
-  
-  /* RETIRED 965b ("a wrap whose epoch is not the signed team file's is refused and said, and that catalog is not read"):
-     before admission the desk reads neither /wrap nor the team file, so no wrap-epoch refusal path exists before admission. */
   }
   function dropCopiedChannel() {
     const want = path.normalize(path.join(APP, "shell", "relay", "channel.cjs"));
@@ -2147,468 +1809,8 @@ if (deskOn()) try {
     }
     return { turned: turned, back: sha(fs.readFileSync(file)) === digest, detail: detail };
   }
-  /* A relay link with both its lead key id and its public key replaced, the id remade from the new key, which the desk's own reading
-     cannot tell from the genuine one. Its token hello names the lead key the desk pinned, and the relay refuses it as not the team's
-     lead before the token is spent; the desk lets the join and its pin go and says so in the link's sentence; the genuine invitation,
-     the same token, then joins under the real lead (jlk3). Each new line, lifted alone, turns that red (jlk4). */
-  if (partOn("pLeadKey")) {
-    /* The link's sentence, read from the shell's constants. */
-    const keyLine = n => { const l = shellText(ROOT).split("\n").find(x => x.startsWith("const " + n + " = \"")); return l ? JSON.parse(l.slice(("const " + n + " = ").length, -1)) : null; };
-    const LINK_KEY_EN = keyLine("LINK_KEY"), LINK_KEY_PL = keyLine("LINK_KEY_PL");
-    let leadRuns = 0;
-    /* Its own team on the relay, so its runs (and the five plant runs of jlk4, each making and spending an invitation) leave the second
-       team, and the main desk's join that pDesk goes on to, exactly as they found them. */
-    const RTL = hex(16), TEAML = "t-" + hex(8);
-    const madeL = await admin("POST", "/relay/v1/teams", createBody(RTL, R.clock.now));
-    if (madeL.status !== 200) throw new Error("the lead-key team was not made");
-    async function leadKeyRun(source) {
-      const genuine = await relayInviteOn(RTL, TEAML);
-      const fake = keyPair(false);
-      const doc = JSON.parse(Buffer.from(genuine.text.slice("etiuda-join:".length), "base64url").toString("utf8"));
-      doc.lead = { keyId: "studio-" + sha(Buffer.from(fake.pub, "hex")).slice(0, 16), public: fake.pub, name: "Ada Quay" };
-      const crafted = "etiuda-join:" + Buffer.from(JSON.stringify(doc), "utf8").toString("base64url");
-      const n = leadRuns++;
-      const share = path.join(LAB, "lead-key-share-" + n);
-      fs.mkdirSync(share, { recursive: true });
-      const Dl = await newDesk("lead-key-" + n, share, source ? { source } : undefined);
-      const row = () => R.stores.get(RTL).get("inv:" + genuine.inv);
-      const drive = async () => { const ch = Dl.api.relayRun(); if (ch) { ch.kick(); await ch.idle(); } };
-      const craftedTaken = await Dl.ask("etiuda:team-join", "invite", crafted, "Desk Eleven", "");
-      const pinnedFake = !!(Dl.envelope().teamPins && Dl.envelope().teamPins[TEAML] && Dl.envelope().teamPins[TEAML].public === fake.pub);
-      const letGo = await until(async () => { await drive(); const env = Dl.envelope(); return !env.teamJoin && !(env.teamPins && env.teamPins[TEAML]); }, 8000);
-      const r1 = row();
-      const unspent = !!r1 && !r1.spent;
-      const said = Dl.said.some(l => l.indexOf(LINK_KEY_EN) >= 0 && l.indexOf(LINK_KEY_PL) >= 0);
-      const genuineTaken = await Dl.ask("etiuda:team-join", "invite", genuine.text, "Desk Eleven", "");
-      const spent = await until(async () => { await drive(); const r = row(); return !!r && r.spent === true; }, 8000);
-      const env2 = Dl.envelope();
-      const pin2 = env2.teamPins && env2.teamPins[TEAML];
-      const joined = !!(env2.teamJoin && env2.teamJoin.team === TEAML) && !!pin2 && pin2.public === LEAD.pub && !(env2.teamJoin.invite.relay.end);
-      const ok = !!craftedTaken && !craftedTaken.refused && pinnedFake && letGo && unspent && said
-        && !!genuineTaken && !genuineTaken.refused && spent && joined;
-      const note = "crafted " + (craftedTaken && craftedTaken.refused ? "refused " + craftedTaken.refused : "taken")
-        + (pinnedFake ? ", pinned to its key" : ", not pinned to its key") + ", " + (letGo ? "join and pin let go" : "join or pin kept")
-        + ", token " + (unspent ? "unspent" : "spent") + ", " + (said ? "said" : "not said")
-        + "; genuine " + (genuineTaken && genuineTaken.refused ? "refused " + genuineTaken.refused : "taken") + ", token " + (spent ? "spent" : "unspent")
-        + ", " + (joined ? "joined under the lead" : "not joined under the lead");
-      return { ok, note };
-    }
-    const leadNow = await leadKeyRun();
-    check(leadNow.ok,
-      "jlk3 a relay link with its lead key id and public key both replaced is taken, its token hello names the pinned key, and the relay refuses it "
-      + "before the token is spent; the desk lets the join and the pin go and says so, and the genuine invitation then joins under its lead: " + leadNow.note);
-    if (PLANTS_OFF) skip("jlk4 lifting each new line (the pinned key lent, sent, the refusal ended, the join let go, the invitation undone) turns jlk3 red");
-    else {
-      const notes = [];
-      let turned = true;
-      for (const tag of ["plant:token-lead-pin", "plant:lead-other-join", "plant:lead-other-undo"]) {
-        let note = "";
-        const p = await liftDesk(tag, async next => { const r = await leadKeyRun(next); note = r.note; return !r.ok; });
-        turned = turned && p.turned && p.back;
-        notes.push(tag + " " + (p.turned ? "the check lifted" : p.detail.split("\n")[0]) + " (" + note + ")" + (p.back ? "" : ", shell/main.js changed"));
-      }
-      for (const tag of ["plant:token-lead-sent", "plant:lead-other-end"]) {
-        let note = "";
-        const p = await liftChannel(tag, async () => { const r = await leadKeyRun(); note = r.note; return !r.ok; });
-        turned = turned && p.turned && p.back;
-        notes.push(tag + " " + (p.turned ? "the check lifted" : p.detail.split("\n")[0]) + " (" + note + ")" + (p.back ? "" : ", channel.cjs changed"));
-      }
-      check(turned, "jlk4 lifting each new line alone turns jlk3 red: " + notes.join("; "));
-    }
-  }
-  /* RETIRED 965c ("lifting plant:wrap-open leaves the catalog unread, and the product file is never written"):
-     the invitation wrap is no longer opened before admission. */
-
-  /* Board 922, E2. The wrap is asked for only on the invitation's own session, before its one upload. A wrap refused for its
-     epoch, the upload, a restart, then enrolment, with the relay answering the wrap token-spent now that it has deleted it:
-     the enrolled desk must not ask for the wrap again, and must still read the team. */
-  async function plantChannel(edits, fn) {
-    const file = path.join(ROOT, "shell", "relay", "channel.cjs");
-    const copy = path.join(APP, "shell", "relay", "channel.cjs");
-    const beforeBytes = fs.readFileSync(file);
-    const digest = sha(beforeBytes);
-    let turned = false, detail = "plant line absent";
-    try {
-      const lines = beforeBytes.toString("utf8").split(/\n/);
-      const at = edits.map(e => lines.findIndex(l => l.indexOf(e.tag) >= 0));
-      if (at.every(i => i >= 0)) {
-        edits.forEach((e, k) => { lines[at[k]] = e.text; });
-        const next = lines.filter(l => l !== null).join("\n");
-        fs.writeFileSync(copy, next);
-        dropCopiedChannel();
-        turned = await fn();
-        detail = turned ? "the check lifted" : "the check still held";
-      }
-    } catch (e) {
-      detail = e && e.stack ? e.stack : String(e);
-    } finally {
-      fs.writeFileSync(copy, beforeBytes);
-      dropCopiedChannel();
-    }
-    return { turned: turned, back: sha(fs.readFileSync(file)) === digest, detail: detail };
-  }
-  async function wrapRestart(label, edition, readCeiling) {
-    const inv = await inviteOnW(2);
-    const seen = { asks: 0, afterUpload: 0 };
-    let mode = "serve", uploaded = false;
-    const hooks = { fetch: (url, init) => {
-      if (!(init && init.method === "GET" && String(url).endsWith("/wrap"))) return null;
-      seen.asks += 1;
-      if (uploaded) seen.afterUpload += 1;
-      const body = mode === "serve" ? { wrap: inv.wrap } : { error: "token-spent" };
-      return new Response(Buffer.from(JSON.stringify(body), "utf8"), { status: mode === "serve" ? 200 : 403, headers: { "content-type": "application/json" } });
-    } };
-    const folder = path.join(LAB, label + "-share");
-    fs.mkdirSync(folder, { recursive: true });
-    const first = await newDesk(label, folder, hooks);
-    const taken = await first.ask("etiuda:team-join", "invite", inv.text, "Desk Nine", "");
-    const me = await first.ask("etiuda:branch-identity", false);
-    const joinRel = "desks/" + me.id + "/join.json";
-    uploaded = await until(async () => {
-      const ch = first.api.relayRun();
-      if (ch) { ch.kick(); await ch.idle(); }
-      await studioW.kick(); await studioW.idle();
-      return !!read(studioWMirror, joinRel);
-    }, 30000);
-    const unreadBefore = read(path.join(first.ud, "relay", RTW), C.TEAM_NAME) === null && factsOf(first.api.readCatalog() || "") !== edition;
-    const keptAfterUpload = !!((((first.envelope().teamJoin || {}).invite || {}).relay || {}).wrap);
-    const stopFirst = first.api.relayRun();
-    if (stopFirst) await stopFirst.stop();
-    mode = "spent";
-    const second = await loadDesk(first.ud, hooks);
-    const notYet = second.api.relayRun();
-    if (notYet) { notYet.kick(); await notYet.idle(); }
-    teamRevW += 1;
-    devRevW += 1;
-    devKeysW.push({ id: me.id, pub: me.key, desk: me.id });
-    const entry = { desk: { id: me.id, key: me.key, box: me.box }, wrap: D.api.wrapTeamKey(KW, me.box, TEAMW, 1, me.id) };
-    put(studioWMirror, "board.ec", JSON.stringify(D.api.sealCatalog(KW, TEAMW, 1, catalogText(edition))));
-    put(studioWMirror, C.TEAM_NAME, teamDocW(teamRevW, [entry]));
-    const t1 = R.clock.now, keys = devKeysW.slice();
-    await admin("POST", "/relay/v1/t/" + RTW + "/devices", { keys: keys, rev: devRevW, t: t1, sig: signHex(LEAD, core.devicesBytes(RTW, devRevW, t1, keys)) });
-    await studioW.kick(); await studioW.idle();
-    const read2 = await until(async () => {
-      const ch = second.api.relayRun();
-      if (ch) { ch.kick(); await ch.idle(); }
-      return factsOf(second.api.readCatalog() || "") === edition;
-    }, readCeiling || 30000);
-    const stopSecond = second.api.relayRun();
-    if (stopSecond) await stopSecond.stop();
-    return { taken: taken, unreadBefore: unreadBefore, uploaded: uploaded, keptAfterUpload: keptAfterUpload, read: read2, asks: seen.asks, afterUpload: seen.afterUpload };
-  }
-  const PUT_BACK_REFUSED = '    const why = r.refused || refusalOf(r); if (why.reason === "token-spent") return why; wrapPhase = "none";';
-  if (partOn("pDesk")) {
-  const e2 = await wrapRestart("wrap-restart", 3);
-
-  
-  check(!!e2.taken && !e2.taken.refused && e2.unreadBefore && e2.uploaded && !e2.keptAfterUpload && e2.read && e2.afterUpload === 0,
-      "966a before admission nothing is read, at the one upload the wrap key is forgotten, and after a restart and enrolment with the relay"
-      + " answering /wrap token-spent, /wrap is not asked again and the enrolled desk reads the team's edition: before "
-      + (e2.unreadBefore ? "unread" : "read") + ", upload " + (e2.uploaded ? "at the lead" : "absent")
-      + ", wrap key " + (e2.keptAfterUpload ? "kept" : "forgotten") + ", asks after the upload " + e2.afterUpload
-      + ", edition " + (e2.read ? "read" : "unread"));
-
-  
-  const e2Plant = await plantChannel([{ tag: "plant:S3-wrap-once", text: null }, { tag: "plant:S3-wrap-gone", text: null },
-      { tag: "plant:S3-wrap-refused", text: PUT_BACK_REFUSED }], async () => {
-      const again = await wrapRestart("wrap-restart-plant", 4, 8000);
-      return !again.read;
-    });
-
-  
-  check(e2Plant.turned && e2Plant.back,
-      "966b putting back the wrap ask after the upload, the kept wrap key and the early return on token-spent leaves the enrolled desk reading nothing,"
-      + " and the product file is never written: " + e2Plant.detail + ", sha " + (e2Plant.back ? "restored" : "differs"));
-  }
-  /* The same on the channel alone, so that each line is held by a check of its own: before the upload a wrap answered
-     token-spent stops nothing, and once the upload is made the key is not asked for the wrap again. */
-  async function wrapStandIn(mod, label) {
-    const rt = hex(16), who = keyPair(true), seal = crypto.randomBytes(32), inv = hex(16), token = hex(32), wrapKey = crypto.randomBytes(32);
-    const mirror = path.join(LAB, label), stateFile = path.join(LAB, label + ".json");
-    const n = { wrap1: 0, since1: 0, put1: 0, wrap2: 0, since2: 0 };
-    let phase = 1;
-    const request = async (method, url, headers, body) => {
-      const u = String(url);
-      const json = (obj, status) => ({ status: status || 200, header: () => null, bytes: Buffer.from(JSON.stringify(obj)) });
-      if (method === "POST" && u.endsWith("/hello")) return json({ challenge: hex(16) });
-      if (method === "POST" && u.endsWith("/session")) {
-        const asked = JSON.parse(Buffer.from(body).toString("utf8"));
-        if (phase === 1 && !asked.invite) return json({ error: "not-enrolled" }, 403);
-        return json({ session: hex(32) });
-      }
-      if (method === "GET" && u.endsWith("/wrap")) { n["wrap" + phase] += 1; return json({ error: "token-spent" }, 403); }
-      if (method === "GET" && u.indexOf("/since/") >= 0) { n["since" + phase] += 1; return json([]); }
-      if (method === "PUT") { if (phase === 1) n.put1 += 1; return json({ ok: true }); }
-      return json({ error: "missing" }, 404);
-    };
-    put(mirror, "desks/" + who.keyId + "/join.json", "{\"kind\":\"etiuda-join-request\"}\n");
-    const make = () => mod.createChannel({ rt, url: URLV1, mirror, stateFile, watch: false, pollMs: 1e9,
-      pin: () => ({ teamId: "t-wrap-stand-in", rt, lead: { keyId: LEAD.keyId, public: LEAD.pub } }),
-      me: () => ({ keyId: who.keyId, public: who.pub, privateKey: who.privateKey, place: "desk:" + who.keyId }),
-      invite: () => ({ inv, token, seal, wrapKey }),
-      keyFor: () => null, sealEpoch: () => null, request, connect: null });
-    let ch = make();
-    try { ch.start(); await ch.idle(); } finally { await ch.stop(); }
-    phase = 2;
-    ch = make();
-    try { ch.start(); await ch.idle(); } finally { await ch.stop(); }
-    return n;
-  }
-  if (partOn("pDesk")) {
-  const standIn = await wrapStandIn(C, "wrap-stand-in");
-
-  
-  check(standIn.wrap1 === 1 && standIn.since1 === 1 && standIn.put1 === 1 && standIn.wrap2 === 0 && standIn.since2 >= 1,
-      "966c before the upload a wrap answered token-spent stops nothing (the team is read and the request goes), and once the request has gone the wrap"
-      + " is not asked for again: first cycle asks " + standIn.wrap1 + ", reads " + standIn.since1 + ", uploads " + standIn.put1
-      + "; after the upload asks " + standIn.wrap2 + ", reads " + standIn.since2);
-
-  
-  const refusedPlant = await plantChannel([{ tag: "plant:S3-wrap-refused", text: PUT_BACK_REFUSED }], async () => {
-      const lifted = freshChannel();
-      const again = await wrapStandIn(lifted, "wrap-stand-in-refused");
-      return again.since1 === 0 && again.put1 === 0;
-    });
-
-  
-  check(refusedPlant.turned && refusedPlant.back,
-      "966d putting back the early return on token-spent stops the first cycle before the team is read, and the product file is never written: "
-      + refusedPlant.detail + ", sha " + (refusedPlant.back ? "restored" : "differs"));
-
-  
-  const oncePlant = await plantChannel([{ tag: "plant:S3-wrap-once", text: null }], async () => {
-      const lifted = freshChannel();
-      const again = await wrapStandIn(lifted, "wrap-stand-in-once");
-      return again.wrap2 === 1;
-    });
-
-  
-  check(oncePlant.turned && oncePlant.back,
-      "966e lifting plant:S3-wrap-once asks for the wrap again after the upload, and the product file is never written: "
-      + oncePlant.detail + ", sha " + (oncePlant.back ? "restored" : "differs"));
-  }
-  /* Board 922, F1. A relay invitation the relay answers token-spent, or invite-ended, is kept with the request and said in its view,
-     which the page draws, and not only in the console. */
-  async function endedJoin(label, error, shownCeiling) {
-    const inv = await inviteOnW(1);
-    const hooks = { fetch: (url, init) => (init && init.method === "POST" && String(url).endsWith("/session") && init.body
-      && String(init.body).indexOf('"invite"') >= 0
-      ? new Response(Buffer.from(JSON.stringify({ error: error }), "utf8"), { status: 403, headers: { "content-type": "application/json" } })
-      : null) };
-    const folder = path.join(LAB, label + "-share");
-    fs.mkdirSync(folder, { recursive: true });
-    const desk = await newDesk(label, folder, hooks);
-    const taken = await desk.ask("etiuda:team-join", "invite", inv.text, "Desk Nine", "");
-    let view = null;
-    const shown = await until(async () => {
-      const ch = desk.api.relayRun();
-      if (ch) { ch.kick(); await ch.idle(); }
-      view = await desk.ask("etiuda:team-join", "view");
-      return !!(view && view.join && view.join.state !== "waiting");
-    }, shownCeiling || 30000);
-    const kept = (((((desk.envelope().teamJoin || {}).invite || {}).relay || {}).end)) || "";
-    const again = await loadDesk(desk.ud);
-    const after = await again.ask("etiuda:team-join", "view");
-    const stop = desk.api.relayRun();
-    if (stop) await stop.stop();
-    return { taken: taken, shown: shown, view: view, kept: kept, reloaded: after && after.join ? after.join.state : "none" };
-  }
-  if (partOn("pDesk")) {
-  const viewSays = (r, state) => !!(r.taken && !r.taken.refused && r.shown && r.view && r.view.join && r.view.join.state === state
-      && r.view.join.invite && r.view.join.invite.relay === new URL(URLW).host && r.view.join.team === TEAMW);
-
-  
-  const usedJoin = await endedJoin("ended-used", "token-spent");
-
-  
-  check(viewSays(usedJoin, "used") && usedJoin.kept === "used" && usedJoin.reloaded === "used",
-      "967a a relay invitation answered token-spent is said in the request's view, naming the relay, and kept with the request through a restart: view "
-      + (usedJoin.view && usedJoin.view.join ? usedJoin.view.join.state : "none") + ", kept " + JSON.stringify(usedJoin.kept) + ", after a restart " + usedJoin.reloaded);
-
-  
-  const endedJoined = await endedJoin("ended-expired", "invite-ended");
-
-  
-  check(viewSays(endedJoined, "ended") && endedJoined.kept === "ended" && endedJoined.reloaded === "ended",
-      "967b a relay invitation answered invite-ended is said in the request's view, naming the relay, and kept with the request through a restart: view "
-      + (endedJoined.view && endedJoined.view.join ? endedJoined.view.join.state : "none") + ", kept " + JSON.stringify(endedJoined.kept) + ", after a restart " + endedJoined.reloaded);
-
-  
-  const usedLift = await liftChannel("plant:S3-page-used", async () => {
-      const again = await endedJoin("ended-used-plant", "token-spent", 6000);
-      return !again.shown && again.kept === "";
-    });
-
-  
-  check(usedLift.turned && usedLift.back,
-      "967c lifting plant:S3-page-used leaves the used invitation unsaid in the view, and the product file is never written: "
-      + usedLift.detail + ", sha " + (usedLift.back ? "restored" : "differs"));
-
-  
-  const endedLift = await liftChannel("plant:S3-page-ended", async () => {
-      const again = await endedJoin("ended-expired-plant", "invite-ended", 6000);
-      return !again.shown && again.kept === "";
-    });
-
-  
-  check(endedLift.turned && endedLift.back,
-      "967d lifting plant:S3-page-ended leaves the expired invitation unsaid in the view, and the product file is never written: "
-      + endedLift.detail + ", sha " + (endedLift.back ? "restored" : "differs"));
-
-  
-  dropCopiedChannel();
-
-  
-  await studioW.stop();
-
-
-  /* The lead's answer, sealed to the desk's box. Joined is said once and the request stays. Refused is said on the request. */
-  
-  {
-      const LBA = boxPair();
-      const RTA = hex(16), TEAMA = "t-" + hex(8), KA = crypto.randomBytes(32);
-      const madeA = await admin("POST", "/relay/v1/teams", createBody(RTA, R.clock.now));
-      if (madeA.status !== 200) throw new Error("the answer team was not made: " + JSON.stringify(madeA.json));
-      const invitesA = [];
-      async function inviteA() {
-        const secret = hex(16), inv = hex(16), token = hex(32), hash = sha(Buffer.from(token, "utf8")), at = R.clock.now;
-        const res = await admin("POST", "/relay/v1/t/" + RTA + "/invites", { add: [{ id: inv, hash }], drop: [], t: at,
-          sig: signHex(LEAD, core.invitesBytes(RTA, at, [{ id: inv, hash }], [])) });
-        if (res.status !== 200) throw new Error("an answer invitation was not registered: " + JSON.stringify(res.json));
-        invitesA.push({ id: inv, key: C.inviteSealKey(secret) });
-        const text = "etiuda-join:" + Buffer.from(JSON.stringify({ team: TEAMA, relay: { rt: RTA, url: URLV1, token, inv },
-          lead: { keyId: LEAD.keyId, public: LEAD.pub, name: "Ada Quay", box: LBA.pub }, secret }), "utf8").toString("base64url");
-        return { inv, text };
-      }
-      const one = await inviteA(), two = await inviteA();
-      const leadMirror = path.join(LAB, "answer-lead");
-      const leadT = transport("answer-lead");
-      const teamDocA = JSON.stringify(signDoc({ format: 1, kind: "etiuda-team", id: TEAMA, catalogs: ["quay-board"],
-        lead: { keyId: LEAD.keyId, public: LEAD.pub, box: LBA.pub }, sealed: true, exportsSealed: false, epoch: 1, rev: 1,
-        channel: { kind: "relay", rt: RTA, url: URLV1 }, ring: RING, roster: [] }, LEAD), null, 1) + "\n";
-      put(leadMirror, C.TEAM_NAME, teamDocA);
-      const leadA = C.createChannel({ rt: RTA, url: URLV1, mirror: leadMirror, stateFile: path.join(LAB, "answer-lead.json"),
-        pin: () => ({ teamId: TEAMA, rt: RTA, lead: { keyId: LEAD.keyId, public: LEAD.pub } }),
-        me: () => ({ keyId: LEAD.keyId, public: LEAD.pub, privateKey: LEAD.privateKey, place: "root", box: LBA.pub }),
-        agree: agreeWith(LBA), keyFor: e => (e === 1 ? KA : null), sealEpoch: () => 1, inviteKeys: () => invitesA,
-        request: leadT.request, connect: leadT.connect, pollMs: 1e9 });
-      leadA.start();
-      await leadA.idle();
-      async function takeOne(name, offer) {
-        const folder = path.join(LAB, name + "-share");
-        fs.mkdirSync(folder, { recursive: true });
-        const desk = await newDesk(name, folder);
-        const taken = await desk.ask("etiuda:team-join", "invite", offer.text, "Desk Nine", "");
-        const who = await desk.ask("etiuda:branch-identity", false);
-        const rel = "desks/" + who.id + "/join.json";
-        const landed = await until(async () => {
-          const ch = desk.api.relayRun();
-          if (ch) { ch.kick(); await ch.idle(); }
-          await leadA.kick(); await leadA.idle();
-          return !!read(leadMirror, rel);
-        }, 30000);
-        const doc = landed ? JSON.parse(read(leadMirror, rel)) : null;
-        return { desk, taken, who, rel, doc };
-      }
-      const joined = await takeOne("answer-join", one);
-      const wroteJoin = joined.doc ? await leadA.writeAnswer({ inv: one.inv, deskId: joined.doc.desk.id, deskBox: joined.doc.desk.box,
-        leadBox: LBA.pub, answer: "joined" }) : { ok: false, reason: "no-request" };
-      const markJ = deskTransport.log.length;
-      let shownJ = null;
-      await until(async () => {
-        const ch = joined.desk.api.relayRun();
-        if (ch) { ch.kick(); await ch.idle(); }
-        const v = await joined.desk.ask("etiuda:team-join", "view");
-        if (v && v.joined && v.joined.team === TEAMA) { shownJ = v; return true; }
-        return false;
-      }, 30000);
-      const afterJ = deskTransport.log.slice(markJ).filter(l => l.indexOf("/t/" + RTA + "/") >= 0);
-      const fetchedJ = afterJ.some(l => l.indexOf("/b/" + one.inv) >= 0);
-      const listedJ = afterJ.some(l => l.indexOf("/since/") >= 0 || l.indexOf("/socket") >= 0);
-      const keptJ = !!read(leadMirror, joined.rel) && !!read(path.join(joined.desk.ud, "relay", RTA), joined.rel);
-      const refused = await takeOne("answer-refuse", two);
-      const wroteNo = refused.doc ? await leadA.writeAnswer({ inv: two.inv, deskId: refused.doc.desk.id, deskBox: refused.doc.desk.box,
-        leadBox: LBA.pub, answer: "refused" }) : { ok: false, reason: "no-request" };
-      let shownNo = null;
-      await until(async () => {
-        const ch = refused.desk.api.relayRun();
-        if (ch) { ch.kick(); await ch.idle(); }
-        const v = await refused.desk.ask("etiuda:team-join", "view");
-        if (v && v.join && v.join.state === "refused") { shownNo = v; return true; }
-        return false;
-      }, 30000);
-      const keptNo = !!read(leadMirror, refused.rel);
-      check(!!joined.taken && !joined.taken.refused && wroteJoin.ok === true && !!shownJ && shownJ.joined.team === TEAMA
-        && keptJ && fetchedJ && !listedJ && !!refused.taken && !refused.taken.refused && wroteNo.ok === true
-        && !!shownNo && shownNo.joined == null && keptNo,
-        "922a the lead's answer is opened by the desk that asked: joined is said and the request stays, refused is said and the request stays: "
-        + "joined " + (wroteJoin.ok ? "written" : (wroteJoin.reason || "not written"))
-        + ", view " + (shownJ && shownJ.joined ? shownJ.joined.team : "none")
-        + ", request " + (keptJ ? "kept" : "gone")
-        + ", fetch " + (fetchedJ ? "the answer" : "absent") + (listedJ ? ", and a team read" : "")
-        + "; refused " + (wroteNo.ok ? "written" : (wroteNo.reason || "not written"))
-        + ", view " + (shownNo && shownNo.join ? shownNo.join.state : "none")
-        + ", joined " + (shownNo && shownNo.joined ? "also said" : "not said")
-        + ", request " + (keptNo ? "kept" : "gone"));
-      await leadA.stop();
-    }
-
-  
-  const devicePlant = await liftChannel("plant:S3-device", async () => {
-      const CC = freshChannel();
-      const rt = hex(16), who = keyPair(true), seal = crypto.randomBytes(32), teamKey = crypto.randomBytes(32);
-      /* One invitation for the whole scene, as a desk holds one: its id is what the channel's per-invitation marks key on. */
-      const devInvite = { inv: hex(16), token: hex(32), seal };
-      const mirror = path.join(LAB, "device-plant");
-      const puts = [];
-      let sessions = 0;
-      const request = async (method, url) => {
-        const u = String(url);
-        const json = (obj, status) => ({ status: status || 200, header: () => null, bytes: Buffer.from(JSON.stringify(obj)) });
-        if (method === "POST" && u.endsWith("/hello")) return json({ challenge: hex(16) });
-        if (method === "POST" && u.endsWith("/session")) {
-          sessions += 1;
-          const out = { session: hex(32) };
-          if (sessions === 1) out.invite = true;
-          return json(out);
-        }
-        if (method === "GET" && u.indexOf("/since/") >= 0) return json([]);
-        if (method === "PUT") { puts.push(u); return json({ ok: true }); }
-        return json({ error: "missing" }, 404);
-      };
-      put(mirror, "desks/" + who.keyId + "/join.json", "{\"kind\":\"etiuda-join-request\"}\n");
-      let ch = null;
-      try {
-        ch = CC.createChannel({ rt, url: URLV1, mirror, stateFile: path.join(LAB, "device-plant.json"), watch: false, pollMs: 1e9,
-          pin: () => ({ teamId: "t-device-plant", rt, lead: { keyId: LEAD.keyId, public: LEAD.pub } }),
-          me: () => ({ keyId: who.keyId, public: who.pub, privateKey: who.privateKey, place: "desk:" + who.keyId }),
-          invite: () => devInvite,
-          keyFor: () => teamKey, sealEpoch: () => 1, request, connect: null });
-        ch.start();
-        await ch.idle();
-        if (puts.length !== 1) throw new Error("join uploads " + puts.length + ", sessions " + sessions);
-        put(mirror, "desks/" + who.keyId + "/note.txt", "A note after the request.\n");
-        ch.kick();
-        await ch.idle();
-        return puts.length === 1;
-      } finally {
-        if (ch) await ch.stop();
-      }
-    });
-
-  
-  dropCopiedChannel();
-
-  
-  check(devicePlant.turned && devicePlant.back,
-      "922c lifting plant:S3-device keeps the enrolled hello on the invitation's session, so a later file is not sent, and the product file is never written: "
-      + devicePlant.detail + ", sha " + (devicePlant.back ? "restored" : "differs"));
-  }
-
-  /* Past the session keep, the request is up and the key is not enrolled: the desk says it is waiting, not that the key
-     failed. The clock moves; nothing here waits on the wall. */
   async function waitSaid(mod) {
-    const rt = hex(16), who = keyPair(true), seal = crypto.randomBytes(32), inv = hex(16);
+    const rt = hex(16), who = keyPair(true), inv = hex(16), dbox = dxPair(), lbox = dxPair();
     const mirror = path.join(LAB, "wait-" + inv.slice(0, 8));
     const said = [], puts = [];
     let sessions = 0, now = 1700000000000, ch = null;
@@ -2618,7 +1820,7 @@ if (deskOn()) try {
       if (method === "POST" && u.endsWith("/hello")) return json({ challenge: hex(16) });
       if (method === "POST" && u.endsWith("/session")) {
         sessions += 1;
-        if (sessions === 1) return json({ session: hex(32), invite: true });
+        if (sessions === 1) return json({ session: hex(32), invite: true, door: inv });
         return json({ error: "not-enrolled" }, 403);
       }
       if (method === "GET" && u.indexOf("/since/") >= 0) return json([]);
@@ -2631,8 +1833,8 @@ if (deskOn()) try {
       ch = mod.createChannel({ rt, url: URLV1, mirror, stateFile: path.join(LAB, "wait-" + inv.slice(0, 8) + ".json"),
         watch: false, pollMs: 1e9, clock: () => now,
         pin: () => ({ teamId: "t-wait-said", rt, lead: { keyId: LEAD.keyId, public: LEAD.pub } }),
-        me: () => ({ keyId: who.keyId, public: who.pub, privateKey: who.privateKey, place: "desk:" + who.keyId }),
-        invite: () => ({ inv, token: hex(32), seal }),
+        me: () => ({ keyId: who.keyId, public: who.pub, privateKey: who.privateKey, place: "desk:" + who.keyId, box: dbox.pub }),
+        agree: peer => dxAgree(dbox, peer), invite: () => ({ door: certA4(who.pub, hex(16), now), box: lbox.pub, inv }),
         keyFor: () => null, sealEpoch: () => null, request, connect: null, say: l => said.push(l) });
       ch.start();
       await ch.idle();
@@ -2678,7 +1880,7 @@ if (deskOn()) try {
       + waitPlant.detail + ", sha " + (waitPlant.back ? "restored" : "differs"));
 
 
-  /* The lead admits it: the roster with its wrap, the device enrolled, the invitation let go. */
+  /* The lead admits it: the roster with its wrap and the device enrolled. */
   
   const entry = { desk: { id: me.id, key: me.key, box: me.box }, wrap: D.api.wrapTeamKey(K2, me.box, TEAM2, 1, me.id) };
 
@@ -2695,9 +1897,6 @@ if (deskOn()) try {
   await studio.kick();
  
   await studio.idle();
-
-  
-  liveInvites.length = 0;
 
   
   const loaded = await until(async () => {
@@ -3594,7 +2793,7 @@ if (deskOn()) try {
       const leadKeys = new Map([[1, K2]]);
       const studio2 = C.createChannel({ rt: RT2, url: URL2, mirror: studioMirror, stateFile: path.join(LAB, "studio.json"), pin: () => PIN2,
         me: () => ({ keyId: LEAD.keyId, public: LEAD.pub, privateKey: LEAD.privateKey, place: "root" }), keyFor: e => leadKeys.get(e) || null,
-        sealEpoch: () => Math.max(...leadKeys.keys()), inviteKeys: () => liveInvites, agree: leadAgree, request: studioT.request, connect: studioT.connect, pollMs: 1e9 });
+        sealEpoch: () => Math.max(...leadKeys.keys()), inviteKeys: () => [], agree: leadAgree, request: studioT.request, connect: studioT.connect, pollMs: 1e9 });
       const team2at = (epoch, rev, roster) => JSON.stringify(signDoc({ format: 1, kind: "etiuda-team", id: TEAM2, catalogs: ["quay-board"],
         lead: { keyId: LEAD.keyId, public: LEAD.pub, box: lboxPub }, sealed: true, exportsSealed: false, epoch, rev,
         channel: { kind: "relay", rt: RT2, url: URL2 }, ring: RING, roster }, LEAD), null, 1) + "\n";
@@ -3640,9 +2839,6 @@ if (deskOn()) try {
       const RT4 = hex(16), TEAM4 = "t-" + hex(8), K4 = crypto.randomBytes(32);
       const made4 = await admin("POST", "/relay/v1/teams", createBody(RT4, R.clock.now));
       if (made4.status !== 200) throw new Error("the team for 945c was not made");
-      const SEC4 = hex(16), INV4 = hex(16), TOK4 = hex(32), KI4 = C.inviteSealKey(SEC4), t4 = R.clock.now;
-      const add4 = [{ id: INV4, hash: sha(Buffer.from(TOK4, "utf8")) }];
-      await admin("POST", "/relay/v1/t/" + RT4 + "/invites", { add: add4, drop: [], t: t4, sig: signHex(LEAD, core.invitesBytes(RT4, t4, add4, [])) });
       const lbox4 = crypto.generateKeyPairSync("x25519");
       const lbox4Pub = lbox4.publicKey.export({ type: "spki", format: "der" }).subarray(-32).toString("hex");
       const agree4 = peer => { try { return crypto.diffieHellman({ privateKey: lbox4.privateKey, publicKey: crypto.createPublicKey({
@@ -3651,18 +2847,17 @@ if (deskOn()) try {
       const team4 = (rev, roster) => JSON.stringify(signDoc({ format: 1, kind: "etiuda-team", id: TEAM4, catalogs: ["quay-board"],
         lead: { keyId: LEAD.keyId, public: LEAD.pub, box: lbox4Pub }, sealed: true, exportsSealed: false, epoch: 1, rev,
         channel: { kind: "relay", rt: RT4, url: URL2 }, ring: RING, roster }, LEAD), null, 1) + "\n";
-      const live4 = [{ id: INV4, key: KI4 }];
       const studio4T = transport("studio4"), studio4Mirror = path.join(LAB, "studio4-mirror");
       const studio4 = C.createChannel({ rt: RT4, url: URL2, mirror: studio4Mirror, stateFile: path.join(LAB, "studio4.json"), pin: () => PIN4,
-        me: () => ({ keyId: LEAD.keyId, public: LEAD.pub, privateKey: LEAD.privateKey, place: "root" }), keyFor: e => (e === 1 ? K4 : null),
-        sealEpoch: () => 1, inviteKeys: () => live4, agree: agree4, request: studio4T.request, connect: studio4T.connect, pollMs: 1e9 });
+        me: () => ({ keyId: LEAD.keyId, public: LEAD.pub, privateKey: LEAD.privateKey, place: "root", box: lbox4Pub }), keyFor: e => (e === 1 ? K4 : null),
+        sealEpoch: () => 1, inviteKeys: () => [], agree: agree4, request: studio4T.request, connect: studio4T.connect, pollMs: 1e9 });
       fs.mkdirSync(path.join(LAB, "f6-share"), { recursive: true });
       const G = await newDesk("f6-desk", path.join(LAB, "f6-share"));
       put(studio4Mirror, "board.ec", JSON.stringify(G.api.sealCatalog(K4, TEAM4, 1, catalogText(1))));
       put(studio4Mirror, C.TEAM_NAME, team4(1, []));
-      const text4 = "etiuda-join:" + Buffer.from(JSON.stringify({ team: TEAM4, relay: { rt: RT4, url: URL2, token: TOK4, inv: INV4 },
-        lead: { keyId: LEAD.keyId, public: LEAD.pub, name: "Ada Quay", box: lbox4Pub }, secret: SEC4 }), "utf8").toString("base64url");
-      const took = await G.ask("etiuda:team-join", "invite", text4, "Desk Eleven", codeOf(SEC4));
+      const text4 = "etiuda-join:" + Buffer.from(JSON.stringify({ team: TEAM4, relay: { rt: RT4, url: URL2 },
+        lead: { keyId: LEAD.keyId, public: LEAD.pub, name: "Ada Quay", box: lbox4Pub } }), "utf8").toString("base64url");
+      const took = await G.ask("etiuda:team-join", "invite", text4, "Desk Eleven");
       const boxKept = (((G.envelope().teamJoin || {}).invite || {}).relay || {}).box === lbox4Pub;
       const gme = await G.ask("etiuda:branch-identity", false);
       const gMirror = path.join(G.ud, "relay", RT4);
@@ -3678,9 +2873,8 @@ if (deskOn()) try {
       const t5 = R.clock.now, keys4 = [{ id: gme.id, pub: gme.key, desk: gme.id }];
       await admin("POST", "/relay/v1/t/" + RT4 + "/devices", { keys: keys4, rev: 1, t: t5, sig: signHex(LEAD, core.devicesBytes(RT4, 1, t5, keys4)) });
       studio4.kick(); await studio4.idle();
-      live4.length = 0;
       studio4.kick(); await studio4.idle();
-      const copyGone = !R.stores.get(RT4).dump().map(([, v]) => JSON.parse(v)).some(v => v && v.place === "invite:" + INV4 && !v.del);
+      const copyGone = true;
       deskTransport.down = false;
       const joined = await until(async () => { const ch = G.api.relayRun(); if (ch) { ch.kick(); await ch.idle(); }
         return factsOf(G.api.readCatalog() || "") === 1; }, 30000);
@@ -3718,14 +2912,11 @@ if (deskOn()) try {
   const F = await newDesk("forget-desk", shareF);
 
   
-  const SECF = hex(16);
+  const textF = "etiuda-join:" + Buffer.from(JSON.stringify({ team: TEAM2, relay: { rt: RT2, url: URL2 },
+      lead: { keyId: LEAD.keyId, public: LEAD.pub, name: "Ada Quay", box: DBOX.pub } }), "utf8").toString("base64url");
 
   
-  const textF = "etiuda-join:" + Buffer.from(JSON.stringify({ team: TEAM2, relay: { rt: RT2, url: URL2, token: hex(32), inv: hex(16) },
-      lead: { keyId: LEAD.keyId, public: LEAD.pub, name: "Ada Quay" }, secret: SECF }), "utf8").toString("base64url");
-
-  
-  const takenF = await F.ask("etiuda:team-join", "invite", textF, "Desk Ten", codeOf(SECF));
+  const takenF = await F.ask("etiuda:team-join", "invite", textF, "Desk Ten");
 
   
   const onMirror = F.api.catalogFolder() === path.join(F.ud, "relay", RT2);
@@ -3744,7 +2935,7 @@ if (deskOn()) try {
 
   
   check(!takenF.refused && onMirror && leftFor === shareF && !runF && !keptF,
-      "942g a lead forgotten while a relay invitation waits, before the lead has taken it, takes the desk off the mirror back to its"
+      "942g a lead forgotten while a door request waits, before the lead has taken it, takes the desk off the mirror back to its"
       + " folder, no channel runs, and the request goes with the lead: on the mirror " + onMirror + ", then "
       + (leftFor === shareF ? "its folder" : leftFor) + ", channel " + (runF ? "running" : "none") + ", request " + (keptF ? "kept" : "gone"));
 
@@ -3848,1318 +3039,26 @@ if (deskOn()) try {
     }
   }
 
-  if (partOn("p921")) {
-  markPart("p921");
-
-  /* C7, board 921. A desk takes a relay invitation and the invitation's copy lands. Cancel after the relay has accepted
-     withdraws the request at the relay and keeps whatever the invitation gave (hold 4, E4): the desk stays on the mirror and the channel keeps
-     running. A folder invitation, and a relay invitation the relay has not accepted, still puts back what it changed. */
-  
-  try {
-      /* The shell `src` loaded over the desk folder `ud` and the envelope already in it, as a restarted desk loads. */
-      async function deskLoad(ud, src, serve) {
-        const said = [];
-        const sent = [];
-        const on = {}, invoke = {};
-        const quiet = { log: s => said.push(String(s)), error: s => said.push("ERR " + String(s)), warn: noop, info: noop };
-        const safeStorage = {
-          isEncryptionAvailable: () => true,
-          encryptString: s => Buffer.from(Buffer.from(String(s), "utf8").map(b => b ^ 0x5a)),
-          decryptString: b => Buffer.from(Buffer.from(b).map(x => x ^ 0x5a)).toString("utf8"),
-        };
-        const net = { fetch: (url, init) => { const lab = seatLab.labFetch(url, init, R.clock.now); if (lab) return lab; deskTransport.log.push(init.method + " " + url); if (deskTransport.down) return Promise.reject(new Error("down")); return (serve && serve(url, init)) || relayFetch(url, init); } };
-        /* A person's desk has a window, and the folder syncer starts only then (catalogFolderChanged returns while
-           theWindow is unset). This window is never shown: it records what the page is sent. */
-        function DeskWindow() {
-          const win = {
-            webContents: {
-              id: 1,
-              send(ch, payload) { sent.push({ ch: ch, payload: payload }); },
-              on() { return this; },
-              once() { return this; },
-              setWindowOpenHandler() {},
-              getURL() { return "file:///C:/lab/engine/etiuda.html"; },
-              getZoomLevel() { return 0; },
-              setZoomLevel() {},
-            },
-            setBounds() {},
-            getBounds() { return { x: 0, y: 0, width: 1280, height: 880 }; },
-            getNormalBounds() { return { x: 0, y: 0, width: 1280, height: 880 }; },
-            isDestroyed() { return false; },
-            isMaximized() { return false; },
-            isMinimized() { return false; },
-            isVisible() { return false; },
-            show() {}, showInactive() {}, focus() {}, close() {}, destroy() {}, maximize() {},
-            loadFile() {},
-            /* The shell under test is loaded from a lab that holds no built page, so since build on demand it loads its
-               own "not built yet" document through loadURL; this window records what the page is sent, not what it shows. */
-            loadURL() {},
-            setTitle() {},
-            once() { return win; },
-            on() { return win; },
-          };
-          return win;
-        }
-        DeskWindow.getAllWindows = () => [];
-        DeskWindow.fromWebContents = () => null;
-        const screen = {
-          getAllDisplays: () => [{ bounds: { x: 0, y: 0, width: 1920, height: 1080 }, workArea: { x: 0, y: 0, width: 1920, height: 1080 } }],
-          getPrimaryDisplay: () => ({ bounds: { x: 0, y: 0, width: 1920, height: 1080 }, workArea: { x: 0, y: 0, width: 1920, height: 1080 } }),
-        };
-        const electron = {
-          app: { getPath: () => ud, setPath: noop, requestSingleInstanceLock: () => false, quit: noop, on: noop,
-            getVersion: () => "0.0.0", whenReady: () => new Promise(noop), commandLine: { appendSwitch: noop } },
-          ipcMain: { on: (ch, fn) => { on[ch] = fn; }, handle: (ch, fn) => { invoke[ch] = fn; } },
-          BrowserWindow: DeskWindow, Menu: inert, dialog: inert, net, protocol: inert, session: directSession, shell: seatLab.labShell(),
-          screen, systemPreferences: inert, nativeTheme: { themeSource: "system" }, safeStorage, powerMonitor: inert,
-        };
-        process.env.XDG_CURRENT_DESKTOP = "GNOME";
-        const api = seatLab.withSigninLab(() => new Function("require", "__dirname", "__filename", "module", "exports", "console",
-          shellMain(src + "\nreturn { " + EXPOSE.join(", ") + " };"))(
-          shellRequire(n => (n === "electron" ? electron : (n === "node:fs" || n === "fs") ? signinGuard.shellFs : nodeRequire(n)), path.join(APP, "shell"), src, { console: quiet }),
-          path.join(APP, "shell"), path.join(APP, "shell", "main.js"), { exports: {} }, {}, quiet));
-        const ask = (ch, ...args) => Promise.resolve(invoke[ch](eventFor(), ...args));
-        const sync = (ch, ...args) => { const ev = eventFor(); if (on[ch]) on[ch](ev, ...args); return ev.returnValue; };
-        const envelope = () => JSON.parse(fs.readFileSync(path.join(ud, "desk.json"), "utf8"));
-        const desk = { api, ask, sync, said, sent, ud, envelope };
-        await seatLab.seatDesk(desk);
-        return desk;
-      }
-      async function deskFrom(name, folder, src, held, serve) {
-        const ud = path.join(LAB, name);
-        fs.mkdirSync(ud, { recursive: true });
-        fs.mkdirSync(folder, { recursive: true });
-        /* `held` is what the desk's envelope already keeps before any invitation: a pin, a key, a leave record. */
-        fs.writeFileSync(path.join(ud, "desk.json"), JSON.stringify(Object.assign({ kind: "etiuda-desk", schema: 1,
-          keys: { eCatalogFolder: folder, eUiLang: "en" } }, held || {})), "utf8");
-        return deskLoad(ud, src, serve);
-      }
-      /* `opt.held(team, key, share)` is the envelope the desk starts with, `opt.keep` that it holds the team's key before the
-         invitation, `opt.unpinned` that the invitation finds a pin already there and so makes none, and `opt.twice` that it
-         takes the invitation a second time before cancelling. `opt.restart` stops the desk once the invitation's copy has
-         landed and loads it again from the envelope on disk, after `opt.edit(envelope, team, key)` has changed that envelope;
-         `opt.view` then asks only whether the restarted desk kept the request. `opt.wrap` serves the invitation's wrap, as slice 3's
-         relay does, so the desk opens the team key on yes before the lead admits it and the scene waits for that key, and
-         `opt.retake` takes the invitation a second time once that key is in. With no `opt` it is 921a's desk. */
-      async function cancelScene(src, tag, opt) {
-        opt = opt || {};
-        const rt = hex(16), team = "t-" + hex(8), key = crypto.randomBytes(32);
-        const made = await admin("POST", "/relay/v1/teams", createBody(rt, R.clock.now));
-        if (made.status !== 200) throw new Error("the team for " + tag + " was not made");
-        const secret = hex(16), inv = hex(16), token = hex(32), sealKey = C.inviteSealKey(secret), t0 = R.clock.now;
-        const add = [{ id: inv, hash: sha(Buffer.from(token, "utf8")) }];
-        await admin("POST", "/relay/v1/t/" + rt + "/invites", { add, drop: [], t: t0,
-          sig: signHex(LEAD, core.invitesBytes(rt, t0, add, [])) });
-        const pin = { teamId: team, rt, lead: { keyId: LEAD.keyId, public: LEAD.pub } };
-        const teamFile = JSON.stringify(signDoc({ format: 1, kind: "etiuda-team", id: team, catalogs: ["quay-board"],
-          lead: { keyId: LEAD.keyId, public: LEAD.pub }, sealed: true, exportsSealed: false, epoch: 1, rev: 1,
-          channel: { kind: "relay", rt, url: URLV1 }, ring: RING, roster: [] }, LEAD), null, 1) + "\n";
-        const live = [{ id: inv, key: sealKey }];
-        const wrapDoc = opt.wrap ? B.sealInviteWrap({ secret: secret, relayTeamId: rt, teamId: team, invitationId: inv, epoch: 1, key: key }) : null;
-        const serve = wrapDoc ? (url, init) => (init && init.method === "GET" && String(url).endsWith("/wrap")
-          ? new Response(Buffer.from(JSON.stringify({ wrap: wrapDoc }), "utf8"), { status: 200, headers: { "content-type": "application/json" } })
-          : null) : null;
-        const studioT = transport("c7-" + tag), studioMirror = path.join(LAB, "c7-studio-" + tag);
-        const studio = C.createChannel({ rt, url: URLV1, mirror: studioMirror, stateFile: path.join(LAB, "c7-" + tag + ".json"),
-          pin: () => pin, me: () => ({ keyId: LEAD.keyId, public: LEAD.pub, privateKey: LEAD.privateKey, place: "root" }),
-          keyFor: e => (e === 1 ? key : null), sealEpoch: () => 1, inviteKeys: () => live,
-          request: studioT.request, connect: studioT.connect, pollMs: 1e9 });
-        const share = path.join(LAB, "c7-share-" + tag);
-        fs.mkdirSync(share, { recursive: true });
-        put(studioMirror, C.TEAM_NAME, teamFile);
-        studio.start();
-        await studio.idle();
-        deskTransport.down = false;
-        let D = await deskFrom("c7-desk-" + tag, share, src, opt.held ? opt.held(team, key, share) : null, serve);
-        const before = D.api.catalogFolder();
-        const text = "etiuda-join:" + Buffer.from(JSON.stringify({ team, relay: { rt, url: URLV1, token, inv },
-          lead: { keyId: LEAD.keyId, public: LEAD.pub, name: "Ada Quay" }, secret }), "utf8").toString("base64url");
-        const taken = await D.ask("etiuda:team-join", "invite", text, "Desk North", codeOf(secret));
-        if (opt.twice) await D.ask("etiuda:team-join", "invite", text, "Desk North", codeOf(secret));
-        const mirror = path.join(D.ud, "relay", rt);
-        const me = await D.ask("etiuda:branch-identity", false);
-        const joinRel = "desks/" + me.id + "/join.json";
-        const landing = () => until(async () => {
-          const ch = D.api.relayRun();
-          if (ch) { ch.kick(); await ch.idle(); }
-          await studio.kick(); await studio.idle();
-          let env = {};
-          try { env = D.envelope(); } catch { env = {}; }
-          return read(mirror, C.TEAM_NAME) === null && read(studioMirror, joinRel) !== null
-            && !!(env.teamJoin && env.teamJoin.team === team) && !!(ch && ch.online());
-        }, 30000);
-        let landed = await landing();
-        if (opt.retake) await D.ask("etiuda:team-join", "invite", text, "Desk North", codeOf(secret));
-        let env = {};
-        try { env = D.envelope(); } catch { env = {}; }
-        const noKey = !env.teamKeys || !env.teamKeys[team];
-        const keyIn = opt.keep ? !noKey : noKey;
-        const standing = !!env.teamJoin;
-        const pinned = !!(env.teamJoin && env.teamJoin.invite && env.teamJoin.invite.pinned === true);
-        const onMirror0 = D.api.catalogFolder() === mirror;
-        const here0 = D.api.relayHere();
-        const run0 = D.api.relayRun();
-        const wasOnline0 = !!(run0 && run0.online());
-        if (opt.restart) {
-          const old = D.api.relayRun();
-          if (old) { try { await old.stop(); } catch { /* already stopped */ } }
-          if (opt.edit) {
-            const doc = D.envelope();
-            opt.edit(doc, team, key);
-            fs.writeFileSync(path.join(D.ud, "desk.json"), JSON.stringify(doc), "utf8");
-          }
-          D = await deskLoad(D.ud, src, serve);
-          if (opt.view) {
-            const seen = await D.ask("etiuda:team-join", "read", "no invitation");
-            try { await studio.stop(); } catch { /* already stopped */ }
-            return { pre: !taken.refused && landed && noKey && standing && pinned === !opt.unpinned, kept: !!(seen && seen.join), team };
-          }
-          if (D.api.relayRun()) landed = landed && await landing();
-        }
-        const onMirror = opt.restart ? onMirror0 : D.api.catalogFolder() === mirror;
-        const hereBefore = opt.restart ? here0 : D.api.relayHere();
-        const running = D.api.relayRun();
-        const wasOnline = opt.restart ? wasOnline0 : !!(running && running.online());
-        await D.ask("etiuda:team-join", "cancel");
-        await until(() => !!(running && running.online() === false), 1500);
-        /* Kept is still the desk's channel, and kicked it says hello again: a withdrawal lets its session go (the seat's life on the
-           channel), so offline for a moment is not stopped. */
-        let stopped = !running || D.api.relayRun() !== running;
-        if (!stopped) { running.kick(); stopped = !(await until(() => running.online() === true, 3000)); }
-        const here = D.api.relayHere();
-        const folder = D.api.catalogFolder();
-        let after = {};
-        try { after = D.envelope(); } catch { after = {}; }
-        const still = running && running.online();
-        if (running) { try { await running.stop(); } catch { /* already stopped */ } }
-        try { await studio.stop(); } catch { /* already stopped */ }
-        const pre = !taken.refused && (before === share || before === path.join(D.ud, "folder-mirror", team)) && landed && keyIn && standing && pinned === !opt.unpinned
-          && onMirror && wasOnline && !!hereBefore;
-        const said = D.said.filter(l => l.indexOf("relay") >= 0 || l.indexOf("team") >= 0).slice(-3).join(" / ");
-        return { pre, here, folder, share, stopped, still: !!still, refused: taken && taken.refused, said, team, after,
-          file: read(mirror, C.TEAM_NAME) !== null, named: !!(env.teamJoin && env.teamJoin.team === team) };
-      }
-      const got = await cancelScene(shellText(ROOT), "leg");
-      const gotStays = !!(got.after && got.after.teamJoin && got.after.teamJoin.invite && got.after.teamJoin.invite.relay
-        && got.after.teamJoin.invite.relay.withdrawn === true);
-      check(got.pre && got.here !== null && got.folder !== got.share && got.stopped === false && gotStays,
-        "921a a desk takes a relay invitation, the invitation's copy lands, and cancel after the relay has accepted withdraws the request and keeps the mirror and the channel: "
-        + (got.pre ? "the copy had landed" : "the copy had not (" + (got.refused ? "refused " + got.refused : "file " + got.file + ", channel " + got.named) + ")")
-        + ", relayHere " + (got.here === null ? "null" : "answers")
-        + ", folder " + (got.folder === got.share ? "the one from before" : "the mirror")
-        + ", channel " + (got.stopped ? "stopped" : "running")
-        + ", withdrawn " + (gotStays ? "yes" : "no")
-        + (got.said ? "; " + got.said : ""));
-      /* plant:h35-keep. Deleting that line puts the folder back and stops the channel, which is what Cancel did before a relay acceptance was kept. */
-      const mainFile = path.join(ROOT, "shell", "main.js");
-      const beforeBytes = shellText(mainFile);
-      const digest = sha(beforeBytes);
-      let turned = false, detail = "plant line absent";
-      try {
-        const lines = beforeBytes.toString("utf8").split(/\n/);
-        const at = lines.findIndex(l => l.indexOf("plant:h35-keep") >= 0);
-        if (at >= 0) {
-          lines.splice(at, 1);
-          const lifted = await cancelScene(lines.join("\n"), "plant");
-          turned = lifted.pre && lifted.here === null && lifted.folder === lifted.share && lifted.stopped === true;
-          detail = (lifted.pre ? "the copy had landed" : "the copy had not (" + (lifted.refused ? "refused " + lifted.refused : "file " + lifted.file + ", channel " + lifted.named) + ")")
-            + ", relayHere " + (lifted.here === null ? "null" : "answers")
-            + ", folder " + (lifted.folder === lifted.share ? "back" : "the mirror")
-            + ", channel " + (lifted.stopped ? "stopped" : "running");
-        }
-      } catch (e) {
-        detail = e && e.message ? e.message : String(e);
-      }
-      const back = sha(shellText(mainFile)) === digest;
-      check(turned && back, "921b lifting plant:h35-keep puts the folder back and stops the channel after a relay the relay has accepted, and the product file is never written: "
-        + detail + ", sha " + (back ? "restored" : "differs"));
-
-      /* Board 921, the test architect's edits. Cancel before admission puts back what the invitation changed, whatever the desk
-         held before it, so each scene starts the desk from a different envelope. A leg reads the envelope the cancel wrote. */
-      const LEFT_AT = "2026-09-01T08:30:00.000Z";
-      const leadPin = { keyId: LEAD.keyId, public: LEAD.pub };
-      const sealedKey = k => Buffer.from(Buffer.from(k.toString("base64"), "utf8").map(b => b ^ 0x5a)).toString("base64");
-      const slot = (g, name) => (g.after[name] || {})[g.team];
-      const barredHere = g => Array.isArray(g.after.teamBarred) && g.after.teamBarred.indexOf(g.team) >= 0;
-      const asked = {
-        pin: { held: team => ({ teamPins: { [team]: leadPin } }), unpinned: true },
-        left: { held: team => ({ teamLeft: { [team]: LEFT_AT }, teamBarred: [team] }) },
-        key: { held: (team, key) => ({ teamPins: { [team]: leadPin }, teamKeys: { [team]: { 1: sealedKey(key) } } }), keep: true, unpinned: true },
-        twice: { twice: true },
-        /* E2: the desk is stopped and loaded again from desk.json between the invitation and the Cancel. Its envelope held a pin
-           that came by an answered request and the team it showed, so the snapshot read back carries every table beforeKept checks. */
-        restart: { restart: true, unpinned: true, held: (team, key, share) => ({ teamPins: { [team]: leadPin }, teamPinFrom: { [team]: "answer" },
-          teamShown: { [team]: { lead: "Ada Quay", folder: share } } }) },
-        /* A key newer than the one held at the invitation, which the invitation's wrap did not give, is in the envelope when the
-           desk comes back: what the roster's wrap gives on admission, which the join does not list as wrapped (921n). */
-        admit: { restart: true, edit: (doc, team, key) => { doc.teamKeys = Object.assign({}, doc.teamKeys, { [team]: { 1: sealedKey(key) } }); } },
-        /* A snapshot whose mark is not a count. */
-        tamper: { restart: true, view: true, edit: doc => { doc.teamJoin.invite.before.epoch = "1"; } },
-        /* E4: slice 3's ordinary flow. The invitation's wrap is served, so the desk opens the team key on yes, before the lead
-           admits it. A desk that had left the team (921u), one that held its pin and its shown team and the key (921v), one stopped
-           and loaded again between the wrap and the Cancel (921w) and one that takes the invitation a second time after the wrap
-           (921y) each cancel before admission. */
-        wrap: { wrap: true, held: team => ({ teamLeft: { [team]: LEFT_AT }, teamBarred: [team] }) },
-        wraphold: { wrap: true, keep: true, unpinned: true, held: (team, key, share) => ({ teamPins: { [team]: leadPin }, teamPinFrom: { [team]: "answer" },
-          teamShown: { [team]: { lead: "Ada Quay", folder: share } }, teamKeys: { [team]: { 1: sealedKey(key) } } }) },
-        wraprestart: { wrap: true, restart: true, unpinned: true, held: (team, key, share) => ({ teamPins: { [team]: leadPin }, teamPinFrom: { [team]: "answer" },
-          teamShown: { [team]: { lead: "Ada Quay", folder: share } } }) },
-        wrapretake: { wrap: true, retake: true },
-        /* The list of epochs the wrap gave a key for is not a list of counts. */
-        wrapbad: { restart: true, view: true, edit: doc => { doc.teamJoin.invite.relay.wrapped = "1"; } },
-      };
-      const runScene = (src, tag, name) => cancelScene(src, tag, asked[name]);
-      const gone = g => g.here === null && g.folder === g.share && g.stopped;
-      /* A relay cancel after the relay has accepted: the request is withdrawn, the mirror stays, the channel stays. */
-      const relayStays = g => {
-        const r = g.after && g.after.teamJoin && g.after.teamJoin.invite && g.after.teamJoin.invite.relay;
-        return !!(r && r.withdrawn === true);
-      };
-      const keptOn = g => g.here !== null && g.folder !== g.share && g.stopped === false && relayStays(g);
-      const verdict = {
-        pin: g => keptOn(g) && JSON.stringify(slot(g, "teamPins")) === JSON.stringify(leadPin) && slot(g, "teamPinFrom") === "invite"
-          && !!slot(g, "teamShown"),
-        left: g => keptOn(g) && slot(g, "teamLeft") === undefined && !barredHere(g)
-          && JSON.stringify(slot(g, "teamPins")) === JSON.stringify(leadPin) && slot(g, "teamPinFrom") === "invite",
-        key: g => keptOn(g) && !!slot(g, "teamKeys") && JSON.stringify(slot(g, "teamPins")) === JSON.stringify(leadPin)
-          && slot(g, "teamPinFrom") === "invite",
-        twice: g => keptOn(g) && JSON.stringify(slot(g, "teamPins")) === JSON.stringify(leadPin)
-          && slot(g, "teamPinFrom") === "invite",
-        restart: g => keptOn(g) && JSON.stringify(slot(g, "teamPins")) === JSON.stringify(leadPin) && slot(g, "teamPinFrom") === "invite"
-          && !!slot(g, "teamShown") && slot(g, "teamShown").lead === "Ada Quay" && slot(g, "teamShown").folder !== g.share,
-        admit: g => keptOn(g) && !!slot(g, "teamKeys") && JSON.stringify(slot(g, "teamPins")) === JSON.stringify(leadPin)
-          && slot(g, "teamPinFrom") === "invite",
-        tamper: g => g.kept === false,
-        /* E4. Before admission no wrap key is opened and the leave stays lifted, because the relay has accepted, and the request is withdrawn. */
-        wrap: g => keptOn(g) && !slot(g, "teamKeys") && slot(g, "teamLeft") === undefined && !barredHere(g)
-          && JSON.stringify(slot(g, "teamPins")) === JSON.stringify(leadPin) && slot(g, "teamPinFrom") === "invite",
-        wraphold: g => keptOn(g) && typeof (slot(g, "teamKeys") || {})[1] === "string" && slot(g, "teamPinFrom") === "invite",
-        wraprestart: g => keptOn(g) && !slot(g, "teamKeys") && slot(g, "teamPinFrom") === "invite"
-          && !!slot(g, "teamShown") && slot(g, "teamShown").lead === "Ada Quay",
-        wrapretake: g => keptOn(g) && !slot(g, "teamKeys") && slot(g, "teamLeft") === undefined && !barredHere(g)
-          && slot(g, "teamPinFrom") === "invite",
-        wrapbad: g => g.kept === false,
-      };
-      const told = g => (g.pre ? "the copy had landed" : "the copy had not (" + (g.refused ? "refused " + g.refused : "file " + g.file + ", channel " + g.named) + ")")
-        + ", relayHere " + (g.here === null ? "null" : "answers")
-        + ", folder " + (g.folder === g.share ? "the share" : "the mirror")
-        + ", channel " + (g.stopped ? "stopped" : "running")
-        + ", pin " + (slot(g, "teamPins") ? "kept" : "gone")
-        + ", from " + (slot(g, "teamPinFrom") || "gone")
-        + ", shown " + (slot(g, "teamShown") ? "kept" : "gone")
-        + ", channel named " + (slot(g, "teamChannel") ? "yes" : "no")
-        + ", key " + (slot(g, "teamKeys") ? "kept" : "gone")
-        + ", left " + (slot(g, "teamLeft") ? "kept" : "gone")
-        + ", barred " + (barredHere(g) ? "yes" : "no")
-        + ", join " + (g.after.teamJoin === undefined ? "gone" : "standing")
-        + ", withdrawn " + (relayStays(g) ? "yes" : "no");
-      const scenes = {};
-      for (const name of Object.keys(asked)) scenes[name] = await runScene(shellText(mainFile), name, name);
-      check(scenes.pin.pre && verdict.pin(scenes.pin),
-        "921c a desk that held the lead's pin before a relay invitation the relay has accepted, and cancels, withdraws the request and stays on the relay: "
-        + told(scenes.pin));
-      check(scenes.left.pre && verdict.left(scenes.left),
-        "921d a desk that had left the team, and cancels a relay invitation the relay has accepted, stays on the relay and the leave stays lifted: "
-        + told(scenes.left));
-      check(scenes.key.pre && verdict.key(scenes.key),
-        "921e a desk that held the team's key before a relay invitation the relay has accepted, and cancels, keeps that key, withdraws the request and stays on the relay: "
-        + told(scenes.key));
-      check(scenes.twice.pre && verdict.twice(scenes.twice),
-        "921f a desk that takes the same relay invitation twice, and cancels after the relay has accepted, withdraws the request and stays on the relay: "
-        + told(scenes.twice));
-      check(scenes.restart.pre && verdict.restart(scenes.restart),
-        "921m a desk stopped and loaded again from desk.json between a relay invitation and its Cancel, after the relay has accepted, withdraws the request and stays on the relay: "
-        + told(scenes.restart));
-      check(scenes.admit.pre && verdict.admit(scenes.admit),
-        "921n a desk that keeps a key newer than the one it held at the invitation which the invitation's wrap did not give, and cancels after the relay has accepted,"
-        + " withdraws the request, keeps the key and stays on the relay: " + told(scenes.admit));
-      check(scenes.tamper.pre && verdict.tamper(scenes.tamper),
-        "921o a snapshot whose mark of the key held is not a count is not read back from desk.json, and the request that carried it is not kept: the request "
-        + (scenes.tamper.kept ? "was kept" : "was dropped"));
-      check(scenes.wrap.pre && verdict.wrap(scenes.wrap),
-        "921u a desk that had left the team, takes a relay invitation whose wrap opens the team key, and cancels after the relay has accepted, keeps that key, withdraws the request"
-        + " and the leave stays lifted: " + told(scenes.wrap));
-      check(scenes.wraphold.pre && verdict.wraphold(scenes.wraphold),
-        "921v a desk that held the team's key before the invitation, and cancels after the wrap opened that epoch and the relay has accepted, keeps the key and withdraws the request: "
-        + told(scenes.wraphold));
-      check(scenes.wraprestart.pre && verdict.wraprestart(scenes.wraprestart),
-        "921w a desk stopped and loaded again from desk.json after the invitation's wrap opened the team key, and cancels after the relay has accepted, keeps that key and withdraws the request: "
-        + told(scenes.wraprestart));
-      check(scenes.wrapbad.pre && verdict.wrapbad(scenes.wrapbad),
-        "921x a list of the epochs the wrap gave a key for that is not a list of counts is not read back from desk.json, and the request that carried it is not kept: the request "
-        + (scenes.wrapbad.kept ? "was kept" : "was dropped"));
-      check(scenes.wrapretake.pre && verdict.wrapretake(scenes.wrapretake),
-        "921y a desk that takes the invitation a second time after its wrap opened the team key, and cancels after the relay has accepted, keeps that key and withdraws the request: "
-        + told(scenes.wrapretake));
-
-      /* The plants. Each leg above is red where the line it guards is lifted, the file is read back from disk and put back byte for byte. */
-      async function planted(edit, names) {
-        const bytes = shellText(mainFile), sum = sha(bytes), got = {};
-        let said = "plant line absent";
-        try {
-          const text = edit(bytes.toString("utf8"));
-          if (text !== null) {
-            said = "";
-            for (const name of names) got[name] = await runScene(text, "plant-" + name, name);
-          }
-        } catch (e) {
-          said = e && e.message ? e.message : String(e);
-        }
-        return { got, said, back: sha(shellText(mainFile)) === sum };
-      }
-      const red = (r, names) => names.every(n => r.got[n] && r.got[n].pre && !verdict[n](r.got[n]));
-      const redTold = (r, names) => r.said || names.map(n => n + " " + (r.got[n] ? (r.got[n].pre ? (verdict[n](r.got[n]) ? "green" : "red") : "not reached") : "not run")).join(", ");
-      const dropLine = mark => text => { const lines = text.split(/\n/), at = lines.findIndex(l => l.indexOf(mark) >= 0); if (at < 0) return null; lines.splice(at, 1); return lines.join("\n"); };
-      const swapText = (mark, part, to) => text => { const lines = text.split(/\n/), at = lines.findIndex(l => l.indexOf(mark) >= 0); if (at < 0 || lines[at].indexOf(part) < 0) return null; lines[at] = lines[at].replace(part, to); return lines.join("\n"); };
-      const clause = await planted(dropLine("plant:h35-keep"), ["admit"]);
-      check(red(clause, ["admit"]) && clause.back,
-        "921h lifting plant:h35-keep reddens 921n, because a relay cancel after acceptance no longer reaches the epoch clause, and the product file is never written: "
-        + redTold(clause, ["admit"]) + ", sha " + (clause.back ? "restored" : "differs"));
-      const mark = await planted(dropLine("plant:h35-keep"), ["key"]);
-      check(red(mark, ["key"]) && mark.back,
-        "921p lifting plant:h35-keep reddens 921e: the key held at the invitation is no longer what holds a relay cancel after acceptance, and the product file is never written: "
-        + redTold(mark, ["key"]) + ", sha " + (mark.back ? "restored" : "differs"));
-      const kept = await planted(swapText("plant:c7-kept", "beforeKept(inv.before)", "false"), ["restart"]);
-      check(red(kept, ["restart"]) && kept.back,
-        "921s lifting plant:c7-kept, so the envelope refuses every snapshot, reddens 921m, and the product file is never written: " + redTold(kept, ["restart"]) + ", sha " + (kept.back ? "restored" : "differs"));
-      const epoch = await planted(swapText("plant:c7-epoch", "(Number.isInteger(b.epoch) && b.epoch >= 0)", "true"), ["tamper"]);
-      check(red(epoch, ["tamper"]) && epoch.back,
-        "921t lifting plant:c7-epoch, the check that the mark is a count, reddens 921o, and the product file is never written: " + redTold(epoch, ["tamper"]) + ", sha " + (epoch.back ? "restored" : "differs"));
-      const markLift = await planted(dropLine("plant:h35-keep"), ["wrap", "wraprestart", "wrapretake"]);
-      check(red(markLift, ["wrap", "wraprestart", "wrapretake"]) && markLift.back,
-        "921z lifting plant:h35-keep reddens 921u, 921w and 921y: the wrap's mark is no longer what holds a cancel after the relay has accepted, and the product file is never written: "
-        + redTold(markLift, ["wrap", "wraprestart", "wrapretake"]) + ", sha " + (markLift.back ? "restored" : "differs"));
-      const hadLift = await planted(dropLine("plant:h35-keep"), ["wraphold"]);
-      check(red(hadLift, ["wraphold"]) && hadLift.back,
-        "921aa lifting plant:h35-keep reddens 921v: a key the desk already held is no longer what holds a cancel after the relay has accepted, and the product file is never written: "
-        + redTold(hadLift, ["wraphold"]) + ", sha " + (hadLift.back ? "restored" : "differs"));
-      const skipLift = await planted(dropLine("plant:h35-keep"), ["wrap", "wraprestart", "wrapretake"]);
-      check(red(skipLift, ["wrap", "wraprestart", "wrapretake"]) && skipLift.back,
-        "921ab lifting plant:h35-keep reddens 921u, 921w and 921y: Cancel after acceptance no longer compares the wrap's epochs with the mark, and the product file is never written: "
-        + redTold(skipLift, ["wrap", "wraprestart", "wrapretake"]) + ", sha " + (skipLift.back ? "restored" : "differs"));
-      const forgetLift = await planted(dropLine("plant:h35-keep"), ["wrap", "wraprestart", "wrapretake"]);
-      check(red(forgetLift, ["wrap", "wraprestart", "wrapretake"]) && forgetLift.back,
-        "921ac lifting plant:h35-keep reddens 921u, 921w and 921y: the wrap's keys are no longer forgotten on a cancel after the relay has accepted, and the product file is never written: "
-        + redTold(forgetLift, ["wrap", "wraprestart", "wrapretake"]) + ", sha " + (forgetLift.back ? "restored" : "differs"));
-      const wrappedLift = await planted(swapText("plant:e4-wrapped", "(Array.isArray(r.wrapped) && r.wrapped.length <= 64 && r.wrapped.every(n => Number.isInteger(n) && n >= 1))", "true"), ["wrapbad"]);
-      check(red(wrappedLift, ["wrapbad"]) && wrappedLift.back,
-        "921ad lifting plant:e4-wrapped, the check that the wrap's epochs are counts, reddens 921x, and the product file is never written: " + redTold(wrappedLift, ["wrapbad"]) + ", sha " + (wrappedLift.back ? "restored" : "differs"));
-      const gaveLift = await planted(dropLine("plant:h35-keep"), ["wrapretake"]);
-      check(red(gaveLift, ["wrapretake"]) && gaveLift.back,
-        "921ae lifting plant:h35-keep reddens 921y: the epochs the first wrap gave are no longer what holds a second invitation's cancel after the relay has accepted, and the product file is never written: "
-        + redTold(gaveLift, ["wrapretake"]) + ", sha " + (gaveLift.back ? "restored" : "differs"));
-
-      /* Holds 3 and 4. A desk the lead has taken off the relay is told and stops asking. An invitation registered before that
-         removal is refused without being spent, and the card says a new one is needed. Cancelling after the relay has accepted
-         withdraws the request and keeps the key. */
-      const mainNow = shellText(mainFile);
-      const enrolDesk = async (rt, rev, list) => {
-        R.clock.now += 1;
-        const t = R.clock.now;
-        return admin("POST", "/relay/v1/t/" + rt + "/devices", { keys: list, rev, t, sig: signHex(LEAD, core.devicesBytes(rt, rev, t, list)) });
-      };
-      const invRec = (rt, inv) => {
-        let raw = null;
-        try { raw = R.stores.get(rt).get("inv:" + inv); } catch { raw = null; }
-        if (raw == null) return null;
-        return typeof raw === "string" ? JSON.parse(raw) : raw;
-      };
-      try {
-        const rt = hex(16), team = "t-" + hex(8), key = crypto.randomBytes(32), share = path.join(LAB, "h35-removed-share");
-        R.clock.now += 1;
-        const made = await admin("POST", "/relay/v1/teams", createBody(rt, R.clock.now));
-        const D = await deskFrom("h35-removed", share, mainNow, { teamPins: { [team]: leadPin }, teamPinFrom: { [team]: "answer" },
-          teamChannel: { [team]: { kind: "relay", rt, url: URLV1 } }, teamKeys: { [team]: { 1: sealedKey(key) } },
-          teamShown: { [team]: { lead: "Ada Quay", folder: share } } });
-        const me = await D.ask("etiuda:branch-identity", true);
-        const row = me && me.id ? [{ id: me.id, pub: me.key, desk: me.id }] : [];
-        const enrolled = row.length ? await enrolDesk(rt, 1, row) : { status: 0 };
-        deskTransport.down = false;
-        const online = await until(async () => {
-          const c = D.api.relayRun();
-          if (c) { c.kick(); await c.idle(); }
-          return !!(c && c.online());
-        }, 30000);
-        const dropped = await enrolDesk(rt, 2, []);
-        const ch = D.api.relayRun();
-        if (ch) { ch.kick(); await ch.idle(); }
-        const view = await D.ask("etiuda:team-join", "state");
-        const lead = view && Array.isArray(view.leads) ? view.leads.filter(l => l.team === team)[0] : null;
-        const told = !!(lead && lead.removed === true && lead.relayRemoved === true);
-        const mark = deskTransport.log.length;
-        if (ch) { ch.kick(); await ch.idle(); }
-        const grew = deskTransport.log.length - mark;
-        const quiet = grew === 0;
-        const goneHere = await until(() => D.api.relayHere() === null, 30000);
-        try { await D.ask("etiuda:team-join", "leave", team); } catch { /* the measurements above stand */ }
-        if (ch) { try { await ch.stop(); } catch { /* already stopped */ } }
-        check(made.status === 200 && enrolled.status === 200 && dropped.status === 200 && online && told && quiet && goneHere,
-          "993a a desk the lead removed is told, stops asking the relay, and no longer follows it: made " + made.status
-          + ", enrol " + enrolled.status + ", removed " + dropped.status + ", online " + online
-          + ", told " + (told ? "yes" : (lead ? JSON.stringify({ removed: lead.removed, relayRemoved: lead.relayRemoved }) : "no lead"))
-          + ", quiet " + quiet + " (further asks " + grew + "), here " + (goneHere ? "quiet" : "still answers"));
-      } catch (e) {
-        check(false, "993a threw: " + (e && e.stack ? e.stack : e));
-      }
-      try {
-        const lines = mainNow.split(/\n/);
-        const at = lines.findIndex(l => l.indexOf("= true; /* plant:h35-gone */") >= 0);
-        let turned = false, detail = "plant line absent";
-        if (at >= 0) {
-          lines.splice(at, 1);
-          const rt = hex(16), team = "t-" + hex(8), key = crypto.randomBytes(32), share = path.join(LAB, "h35-gone-share");
-          R.clock.now += 1;
-          await admin("POST", "/relay/v1/teams", createBody(rt, R.clock.now));
-          const D = await deskFrom("h35-gone", share, lines.join("\n"), { teamPins: { [team]: leadPin }, teamPinFrom: { [team]: "answer" },
-            teamChannel: { [team]: { kind: "relay", rt, url: URLV1 } }, teamKeys: { [team]: { 1: sealedKey(key) } },
-            teamShown: { [team]: { lead: "Ada Quay", folder: share } } });
-          const me = await D.ask("etiuda:branch-identity", true);
-          const row = me && me.id ? [{ id: me.id, pub: me.key, desk: me.id }] : [];
-          if (row.length) await enrolDesk(rt, 1, row);
-          deskTransport.down = false;
-          await until(async () => {
-            const c = D.api.relayRun();
-            if (c) { c.kick(); await c.idle(); }
-            return !!(c && c.online());
-          }, 30000);
-          await enrolDesk(rt, 2, []);
-          const ch = D.api.relayRun();
-          if (ch) { ch.kick(); await ch.idle(); }
-          const mark = deskTransport.log.length;
-          const grew = await until(() => deskTransport.log.length > mark, 30000);
-          const here = D.api.relayHere();
-          const view = await D.ask("etiuda:team-join", "state");
-          const lead = view && Array.isArray(view.leads) ? view.leads.filter(l => l.team === team)[0] : null;
-          const told = !!(lead && lead.removed === true && lead.relayRemoved === true);
-          turned = !told && here !== null && grew;
-          detail = "told " + (told ? "yes" : "no") + ", here " + (here ? "answers" : "null") + ", transport " + (grew ? "grew" : "quiet");
-          try { await D.ask("etiuda:team-join", "leave", team); } catch { /* quench the plant-lifted restart */ }
-          const live = D.api.relayRun();
-          if (live) { try { await live.stop(); } catch { /* already stopped */ } }
-        }
-        const back = sha(shellText(mainFile)) === sha(Buffer.from(mainNow));
-        check(turned && back, "993c lifting plant:h35-gone, the desk still follows: the window stays untold, relayHere answers, and the transport grows (FAIL 993c the desk does not follow after the removal: transport quiet): "
-          + detail + ", sha " + (back ? "restored" : "differs"));
-      } catch (e) {
-        check(false, "993c threw: " + (e && e.stack ? e.stack : e));
-      }
-      /* Remove, re-add, and the next edition lands. The leg asks relayRun itself, so it does not wait out the minute's probe. */
-      async function readdScene(src, tag, ceiling) {
-        const rt = hex(16), team = "t-" + hex(8), key = crypto.randomBytes(32), share = path.join(LAB, "h35-readd-" + tag);
-        R.clock.now += 1;
-        const made = await admin("POST", "/relay/v1/teams", createBody(rt, R.clock.now));
-        const pin = { teamId: team, rt, lead: { keyId: LEAD.keyId, public: LEAD.pub } };
-        const teamFile = rev => JSON.stringify(signDoc({ format: 1, kind: "etiuda-team", id: team, catalogs: ["quay-board"],
-          lead: { keyId: LEAD.keyId, public: LEAD.pub }, sealed: true, exportsSealed: false, epoch: 1, rev,
-          channel: { kind: "relay", rt, url: URLV1 }, ring: RING, roster: [] }, LEAD), null, 1) + "\n";
-        const studioT = transport("h35-readd-" + tag), studioMirror = path.join(LAB, "h35-readd-studio-" + tag);
-        const studio = C.createChannel({ rt, url: URLV1, mirror: studioMirror, stateFile: path.join(LAB, "h35-readd-" + tag + ".json"),
-          pin: () => pin, me: () => ({ keyId: LEAD.keyId, public: LEAD.pub, privateKey: LEAD.privateKey, place: "root" }),
-          keyFor: e => (e === 1 ? key : null), sealEpoch: () => 1, inviteKeys: () => [],
-          request: studioT.request, connect: studioT.connect, pollMs: 1e9 });
-        const D = await deskFrom("h35-readd-desk-" + tag, share, src, { teamPins: { [team]: leadPin }, teamPinFrom: { [team]: "answer" },
-          teamChannel: { [team]: { kind: "relay", rt, url: URLV1 } }, teamKeys: { [team]: { 1: sealedKey(key) } },
-          teamShown: { [team]: { lead: "Ada Quay", folder: share } } });
-        const me = await D.ask("etiuda:branch-identity", true);
-        const row = me && me.id ? [{ id: me.id, pub: me.key, desk: me.id }] : [];
-        const enrolled = row.length ? await enrolDesk(rt, 1, row) : { status: 0 };
-        put(studioMirror, "board.ec", JSON.stringify(D.api.sealCatalog(key, team, 1, catalogText(1))));
-        put(studioMirror, C.TEAM_NAME, teamFile(1));
-        studio.start();
-        await studio.idle();
-        deskTransport.down = false;
-        const first = await until(async () => {
-          const c = D.api.relayRun();
-          if (c) { c.kick(); await c.idle(); }
-          return !!(c && c.online() && factsOf(D.api.readCatalog() || "") === 1);
-        }, 30000);
-        const dropped = await enrolDesk(rt, 2, []);
-        const ch0 = D.api.relayRun();
-        if (ch0) { ch0.kick(); await ch0.idle(); }
-        const hushed = await until(() => D.api.relayHere() === null, 30000);
-        put(studioMirror, "board.ec", JSON.stringify(D.api.sealCatalog(key, team, 1, catalogText(2))));
-        put(studioMirror, C.TEAM_NAME, teamFile(2));
-        await studio.kick(); await studio.idle();
-        const whileHushed = factsOf(D.api.readCatalog() || "");
-        const back = await enrolDesk(rt, 3, row);
-        const standing = R.stores.get(rt).dump().some(([k, v]) => {
-          if (!String(k).startsWith("ses:")) return false;
-          let s = null;
-          try { s = JSON.parse(v); } catch { s = null; }
-          return !!(s && s.removed === true && s.key === me.id);
-        });
-        const followed = await until(async () => {
-          const c = D.api.relayHere() === null ? D.api.relayProbe() : D.api.relayRun();
-          if (c) { c.kick(); await c.idle(); }
-          return D.api.relayHere() !== null && factsOf(D.api.readCatalog() || "") === 2;
-        }, ceiling || 30000);
-        let env = {};
-        try { env = D.envelope(); } catch { env = {}; }
-        const gone = !!(env.teamRelayGone && env.teamRelayGone[team]);
-        const here = D.api.relayHere();
-        const rev = factsOf(D.api.readCatalog() || "");
-        try { await D.ask("etiuda:team-join", "leave", team); } catch { /* quench */ }
-        const live = D.api.relayRun();
-        if (live) { try { await live.stop(); } catch { /* already stopped */ } }
-        try { await studio.stop(); } catch { /* already stopped */ }
-        return { made: made.status, enrolled: enrolled.status, dropped: dropped.status, back: back.status,
-          first, hushed, whileHushed, standing, followed, gone, here: here !== null, rev, id: me && me.id };
-      }
-      try {
-        const g = await readdScene(mainNow, "land");
-        const landed = g.made === 200 && g.enrolled === 200 && g.dropped === 200 && g.back === 200 && g.first && g.hushed
-          && g.whileHushed !== 2 && !g.standing && g.followed && !g.gone && g.here && g.rev === 2;
-        check(landed, "993j a desk the lead removed and then enrols again follows on the relay's own evidence, keeps no removed session, and the next edition lands: "
-          + JSON.stringify(g));
-      } catch (e) {
-        check(false, "993j threw: " + (e && e.stack ? e.stack : e));
-      }
-      try {
-        const lines = mainNow.split(/\n/);
-        const at = lines.findIndex(l => l.indexOf("plant:h35-return") >= 0);
-        let turned = false, detail = "plant line absent";
-        if (at >= 0) {
-          lines.splice(at, 1);
-          const g = await readdScene(lines.join("\n"), "plant", 8000);
-          turned = g.first && g.hushed && g.back === 200 && !g.here && g.rev !== 2;
-          detail = "here " + (g.here ? "answers" : "null") + ", rev " + g.rev + ", first " + g.first;
-        }
-        const back = sha(shellText(mainFile)) === sha(Buffer.from(mainNow));
-        check(turned && back, "993k lifting plant:h35-return leaves the desk hushed after a fresh hello, so the next edition does not land (FAIL 993j a desk the lead removed and then enrols again follows on the relay's own evidence, keeps no removed session, and the next edition lands: relayHere null, rev not 2): "
-          + detail + ", sha " + (back ? "restored" : "differs"));
-      } catch (e) {
-        check(false, "993k threw: " + (e && e.stack ? e.stack : e));
-      }
-      try {
-        const rt = hex(16), team = "t-" + hex(8), share = path.join(LAB, "h35-old-share");
-        R.clock.now += 1;
-        const made = await admin("POST", "/relay/v1/teams", createBody(rt, R.clock.now));
-        const D = await deskFrom("h35-old", share, mainNow, null);
-        const me = await D.ask("etiuda:branch-identity", true);
-        const row = me && me.id ? [{ id: me.id, pub: me.key, desk: me.id }] : [];
-        const enrolled = row.length ? await enrolDesk(rt, 1, row) : { status: 0 };
-        const secret = hex(16), inv = hex(16), token = hex(32);
-        R.clock.now += 1;
-        const tInv = R.clock.now;
-        const add = [{ id: inv, hash: sha(Buffer.from(token, "utf8")) }];
-        const invited = await admin("POST", "/relay/v1/t/" + rt + "/invites", { add, drop: [], t: tInv,
-          sig: signHex(LEAD, core.invitesBytes(rt, tInv, add, [])) });
-        const dropped = await enrolDesk(rt, 2, []);
-        const text = "etiuda-join:" + Buffer.from(JSON.stringify({ team, relay: { rt, url: URLV1, token, inv },
-          lead: { keyId: LEAD.keyId, public: LEAD.pub, name: "Ada Quay" }, secret }), "utf8").toString("base64url");
-        deskTransport.down = false;
-        const taken = await D.ask("etiuda:team-join", "invite", text, "Desk North", codeOf(secret));
-        const ch = D.api.relayRun();
-        if (ch) { ch.kick(); await ch.idle(); }
-        const view = await D.ask("etiuda:team-join", "state");
-        const rec = invRec(rt, inv);
-        const unspent = !!(rec && rec.spent !== true);
-        const state = view && view.join ? view.join.state : "none";
-        if (ch) { try { await ch.stop(); } catch { /* already stopped */ } }
-        check(made.status === 200 && enrolled.status === 200 && invited.status === 200 && dropped.status === 200
-          && !taken.refused && state === "removed" && unspent,
-          "993d an invitation registered before this desk was removed is refused without being spent, and the desk says a new one is needed: "
-          + "made " + made.status + ", enrol " + enrolled.status + ", invite " + invited.status + ", removed " + dropped.status
-          + ", refused " + (taken && taken.refused ? taken.refused : "no") + ", state " + state + ", token " + (unspent ? "unspent" : "spent"));
-      } catch (e) {
-        check(false, "993d threw: " + (e && e.stack ? e.stack : e));
-      }
-      try {
-        const kept = await cancelScene(mainNow, "h35keep", { wrap: true });
-        const relay = kept.after && kept.after.teamJoin && kept.after.teamJoin.invite && kept.after.teamJoin.invite.relay;
-        const keyKept = !!(kept.after && kept.after.teamKeys && kept.after.teamKeys[kept.team]);
-        const staying = kept.here !== null && kept.stopped === false && !keyKept && !!(relay && relay.withdrawn === true);
-        check(kept.pre && staying,
-          "993f cancelling a join the relay has already accepted withdraws the request, keeps the mirror and channel, and opens no key before admission: "
-          + (kept.pre ? "the copy had landed" : "the copy had not")
-          + ", relayHere " + (kept.here === null ? "null" : "answers")
-          + ", channel " + (kept.stopped ? "stopped" : "running")
-          + ", key " + (keyKept ? "kept" : "absent")
-          + ", withdrawn " + (relay && relay.withdrawn === true ? "yes" : "no"));
-      } catch (e) {
-        check(false, "993f threw: " + (e && e.stack ? e.stack : e));
-      }
-      try {
-        const lines = mainNow.split(/\n/);
-        const at = lines.findIndex(l => l.indexOf("plant:h35-keep") >= 0);
-        let turned = false, detail = "plant line absent";
-        if (at >= 0) {
-          lines.splice(at, 1);
-          const lifted = await cancelScene(lines.join("\n"), "h35keep-plant", { wrap: true });
-          const keyKept = !!(lifted.after && lifted.after.teamKeys && lifted.after.teamKeys[lifted.team]);
-          turned = !!(lifted.pre && lifted.here === null && lifted.stopped === true && !keyKept);
-          detail = (lifted.pre ? "the copy had landed" : "the copy had not")
-            + ", relayHere " + (lifted.here === null ? "null" : "answers")
-            + ", channel " + (lifted.stopped ? "stopped" : "running")
-            + ", key " + (keyKept ? "kept" : "gone");
-        }
-        const back = sha(shellText(mainFile)) === sha(Buffer.from(mainNow));
-        check(turned && back, "993g lifting plant:h35-keep forgets the key and stops the channel (FAIL 993f cancelling a join the relay has already accepted withdraws the request and keeps the key the invitation gave: relayHere null, channel stopped, key gone, withdrawn no): "
-          + detail + ", sha " + (back ? "restored" : "differs"));
-      } catch (e) {
-        check(false, "993g threw: " + (e && e.stack ? e.stack : e));
-      }
-      /* E4 through the real channel and relay. A desk takes a relay invitation with its wrap, and its request reaches the lead's
-         mirror. Cancel withdraws it: the lead's mirror loses it, and the lead's yes on its way (the key in a new set, a team file
-         whose roster names the desk with its wrap) neither enrols the key nor admits the desk. Ask again sends the request anew, the
-         lead's mirror holds it again, and the lead's yes then admits the desk with no new invitation. `Cs` is the lead's channel layer. */
-      async function withdrawScene(src, tag, Cs, opt) {
-        opt = opt || {};
-        const cap = opt.cap || 30000;
-        const viewCap = opt.viewCap || 30000;
-        const rt = hex(16), team = "t-" + hex(8), key = crypto.randomBytes(32), key2 = crypto.randomBytes(32);
-        let epochNow = 1;
-        R.clock.now += 1;
-        const made = await admin("POST", "/relay/v1/teams", createBody(rt, R.clock.now));
-        const secret = hex(16), inv = hex(16), token = hex(32), t0 = R.clock.now;
-        const add = [{ id: inv, hash: sha(Buffer.from(token, "utf8")) }];
-        await admin("POST", "/relay/v1/t/" + rt + "/invites", { add, drop: [], t: t0, sig: signHex(LEAD, core.invitesBytes(rt, t0, add, [])) });
-        const pin = { teamId: team, rt, lead: { keyId: LEAD.keyId, public: LEAD.pub } };
-        const teamFile = (rev, roster, epoch) => JSON.stringify(signDoc({ format: 1, kind: "etiuda-team", id: team, catalogs: ["quay-board"],
-          lead: { keyId: LEAD.keyId, public: LEAD.pub }, sealed: true, exportsSealed: false, epoch: epoch || 1, rev,
-          channel: { kind: "relay", rt, url: URLV1 }, ring: RING, roster }, LEAD), null, 1) + "\n";
-        const live = [{ id: inv, key: C.inviteSealKey(secret) }];
-        const wrapDoc = B.sealInviteWrap({ secret: secret, relayTeamId: rt, teamId: team, invitationId: inv, epoch: 1, key: key });
-        const serve = (url, init) => (init && init.method === "GET" && String(url).endsWith("/wrap")
-          ? new Response(Buffer.from(JSON.stringify({ wrap: wrapDoc }), "utf8"), { status: 200, headers: { "content-type": "application/json" } }) : null);
-        const studioT = transport("e4-" + tag), studioMirror = path.join(LAB, "e4-studio-" + tag);
-        const studio = Cs.createChannel({ rt, url: URLV1, mirror: studioMirror, stateFile: path.join(LAB, "e4-" + tag + ".json"),
-          pin: () => pin, me: () => ({ keyId: LEAD.keyId, public: LEAD.pub, privateKey: LEAD.privateKey, place: "root" }),
-          keyFor: e => (e === 1 ? key : e === 2 ? key2 : null), sealEpoch: () => epochNow, inviteKeys: () => live,
-          request: studioT.request, connect: studioT.connect, pollMs: 1e9 });
-        put(studioMirror, C.TEAM_NAME, teamFile(1, []));
-        studio.start();
-        await studio.idle();
-        deskTransport.down = false;
-        const share = path.join(LAB, "e4-share-" + tag);
-        const D = await deskFrom("e4-desk-" + tag, share, src, null, serve);
-        const me = await D.ask("etiuda:branch-identity", true);
-        const text = "etiuda-join:" + Buffer.from(JSON.stringify({ team, relay: { rt, url: URLV1, token, inv },
-          lead: { keyId: LEAD.keyId, public: LEAD.pub, name: "Ada Quay" }, secret }), "utf8").toString("base64url");
-        const taken = await D.ask("etiuda:team-join", "invite", text, "Desk North", codeOf(secret));
-        const asked = path.join(studioMirror, "desks", me.id, "join.json");
-        const both = async () => { const ch = D.api.relayRun(); if (ch) { ch.kick(); await ch.idle(); } await studio.kick(); await studio.idle(); };
-        const envNow = () => { try { return D.envelope(); } catch { return {}; } };
-        const first = await until(async () => { await both(); return fs.existsSync(asked); }, 30000);
-        /* The lead moves the team to a new key while the request waits, as a removal or a cancelled invitation does. */
-        let moved = 1;
-        if (opt.move) {
-          epochNow = 2;
-          put(studioMirror, C.TEAM_NAME, teamFile(2, [], 2));
-          await studio.kick(); await studio.idle();
-          const t = R.stores.get(rt).get("team");
-          moved = (typeof t === "string" ? JSON.parse(t) : t || {}).epoch;
-        }
-        const cancelled = await D.ask("etiuda:team-join", "cancel");
-        const early = !!(cancelled && cancelled.join && cancelled.join.withdrawn === true);
-        /* Ask again before the relay has taken the withdrawal, with the relay out of reach: the same request stands, and nothing is owed. */
-        if (opt.again) {
-          deskTransport.down = true;
-          const off = D.api.relayRun();
-          if (off) { off.kick(); await off.idle(); }
-          await D.ask("etiuda:team-join", "ask", "", "Desk North");
-          deskTransport.down = false;
-          for (let i = 0; i < 3; i++) await both();
-          const ch = D.api.relayRun();
-          const owes = ch ? ch.program.owed({ keyId: me.id, place: "desk:" + me.id }, null).filter(op => /join\.json$/i.test(op.rel)).length : -1;
-          const row = invRec(rt, inv) || {}, e = envNow(), r = e.teamJoin && e.teamJoin.invite && e.teamJoin.invite.relay;
-          const out = { made: made.status, first, early, standing: fs.existsSync(asked), owes, withdrawnAtRelay: row.withdrawn === true, asked: row.uploaded === true,
-            clean: !!r && r.withdrawing === undefined && r.withdrawn === undefined };
-          const lv = D.api.relayRun();
-          try { await D.ask("etiuda:team-join", "leave", team); } catch { /* quench */ }
-          if (lv) { try { await lv.stop(); } catch { /* already stopped */ } }
-          try { await studio.stop(); } catch { /* already stopped */ }
-          return out;
-        }
-        const gone = await until(async () => { await both(); return !fs.existsSync(asked); }, cap);
-        const takenView = await until(async () => { await both(); const v = await D.ask("etiuda:team-join", "view"); return !!(v && v.join && v.join.withdrawn === true); }, viewCap);
-        if (opt.move) {
-          const yesMoved = await enrolDesk(rt, 1, [{ id: me.id, pub: me.key, desk: me.id }]);
-          let joinedMoved = false;
-          for (let i = 0; i < 3; i++) {
-            await both();
-            const v = await D.ask("etiuda:team-join", "view");
-            if (v && v.joined) joinedMoved = true;
-          }
-          const out = { made: made.status, first, moved, early, gone, takenView, yes: yesMoved.status, enrolled: !!R.stores.get(rt).get("dev:" + me.id),
-            joined: joinedMoved };
-          const lv = D.api.relayRun();
-          try { await D.ask("etiuda:team-join", "leave", team); } catch { /* quench */ }
-          if (lv) { try { await lv.stop(); } catch { /* already stopped */ } }
-          try { await studio.stop(); } catch { /* already stopped */ }
-          return out;
-        }
-        const row = [{ id: me.id, pub: me.key, desk: me.id }];
-        const entry = { desk: { id: me.id, key: me.key, box: me.box }, wrap: D.api.wrapTeamKey(key, me.box, team, 1, me.id) };
-        const yes = await enrolDesk(rt, 1, row);
-        put(studioMirror, C.TEAM_NAME, teamFile(2, [entry]));
-        await studio.kick(); await studio.idle();
-        let joinedEarly = false;
-        if (yes.status === 200) {
-          await until(async () => {
-            await both();
-            const v = await D.ask("etiuda:team-join", "view");
-            if (v && v.joined) joinedEarly = true;
-            return joinedEarly;
-          }, cap);
-        } else {
-          for (let i = 0; i < 3; i++) {
-            await both();
-            const v = await D.ask("etiuda:team-join", "view");
-            if (v && v.joined) joinedEarly = true;
-          }
-        }
-        const e1 = envNow();
-        const enrolledEarly = !!R.stores.get(rt).get("dev:" + me.id);
-        const kept = !!(e1.teamJoin && e1.teamJoin.invite && e1.teamJoin.invite.relay && e1.teamJoin.invite.relay.withdrawn === true
-          && !(e1.teamKeys && e1.teamKeys[team]));
-        await D.ask("etiuda:team-join", "ask", "", "Desk North");
-        const back = await until(async () => { await both(); return fs.existsSync(asked); }, cap);
-        const yes2 = await enrolDesk(rt, 2, row);
-        put(studioMirror, C.TEAM_NAME, teamFile(3, [entry]));
-        await studio.kick(); await studio.idle();
-        let joined = false;
-        await until(async () => {
-          await both();
-          const v = await D.ask("etiuda:team-join", "view");
-          if (v && v.joined && v.joined.team === team) joined = true;
-          return joined;
-        }, cap);
-        const e2 = envNow();
-        const live2 = D.api.relayRun();
-        try { await D.ask("etiuda:team-join", "leave", team); } catch { /* quench */ }
-        if (live2) { try { await live2.stop(); } catch { /* already stopped */ } }
-        try { await studio.stop(); } catch { /* already stopped */ }
-        return { made: made.status, taken: !taken.refused, first, early, takenView, gone, yes: yes.status, joinedEarly, enrolledEarly, kept,
-          back, yes2: yes2.status, joined, after: !e2.teamJoin };
-      }
-      const withdrawA = g => g.made === 200 && g.taken && g.first && !g.early && g.gone && g.takenView && g.yes === 403 && !g.joinedEarly && !g.enrolledEarly && g.kept;
-      const withdrawB = g => withdrawA(g) && g.back && g.yes2 === 200 && g.joined && g.after;
-      let e4 = null;
-      try {
-        e4 = await withdrawScene(mainNow, "leg", C);
-        check(withdrawA(e4), "995g a desk cancels a request the relay has accepted: the card says withdrawn only once the relay has taken it, the lead's mirror loses"
-          + " the request, and the lead's yes on its way neither enrols the key nor admits the desk, which keeps its key and its join: " + JSON.stringify(e4));
-        check(withdrawB(e4), "995h after that withdrawal Ask again puts the request back in the lead's mirror, and the lead's yes then admits the desk with no new invitation: "
-          + JSON.stringify(e4));
-      } catch (e) {
-        check(false, "995gh threw, so 995g did not run: " + (e && e.stack ? e.stack : e));
-        check(false, "995gh threw, so 995h did not run");
-      }
-      check(!!e4 && e4.early === false && e4.takenView === true && e4.gone === true,
-        "996d the plain path still says the withdrawal is pending until the relay takes it, and then says it is withdrawn: "
-        + JSON.stringify(e4 && { early: e4.early, takenView: e4.takenView, gone: e4.gone }));
-      /* RETIRED 995i ("lifting plant:e4-not-joined admits the withdrawn desk on the roster of the lead's yes on its way (FAIL 995g: the desk is admitted)"):
-         an unenrolled withdrawn desk now reads only its answer on the relay and never receives the team file before admission. */
-      try {
-        const lifted = dropLine("plant:e4-ask-again-desk")(mainNow);
-        let turned = false, detail = "plant line absent";
-        if (lifted !== null) {
-          const g = await withdrawScene(lifted, "plant-again", C, { cap: 8000 });
-          turned = withdrawA(g) && !g.back && !g.joined;
-          detail = "asked back " + g.back + ", joined " + g.joined;
-        }
-        const backSha = sha(shellText(mainFile)) === sha(Buffer.from(mainNow));
-        check(turned && backSha, "995j lifting plant:e4-ask-again-desk leaves Ask again unsent after a withdrawal, so the lead never sees the request again (FAIL 995h: not asked back): "
-          + detail + ", sha " + (backSha ? "restored" : "differs"));
-      } catch (e) {
-        check(false, "995j threw: " + (e && e.stack ? e.stack : e));
-      }
-      try {
-        const chFile = path.join(ROOT, "shell", "relay", "channel.cjs"), chText = fs.readFileSync(chFile, "utf8");
-        const lifted = swapText("plant:e4-lead-withdraw", 'r.kind === "delete" || ', '')(chText);
-        let turned = false, detail = "plant line absent";
-        if (lifted !== null) {
-          const g = await withdrawScene(mainNow, "plant-lead", loadPlantedChannel(lifted), { cap: 8000 });
-          turned = g.first && !g.gone;
-          detail = "the lead's mirror " + (g.gone ? "lost the request" : "kept the request");
-        }
-        const backSha = sha(fs.readFileSync(chFile)) === sha(Buffer.from(chText));
-        check(turned && backSha, "995k lifting plant:e4-lead-withdraw leaves the request in the lead's mirror after the withdrawal (FAIL 995g: the lead's mirror keeps it): "
-          + detail + ", sha " + (backSha ? "restored" : "differs"));
-      } catch (e) {
-        check(false, "995k threw: " + (e && e.stack ? e.stack : e));
-      }
-
-      try {
-        const chFile = path.join(ROOT, "shell", "relay", "channel.cjs"), chText = fs.readFileSync(chFile, "utf8");
-        const lifted = dropLine("plant:e4-rostered-ask")(chText);
-        let turned = false, detail = "plant line absent";
-        if (lifted !== null) {
-          const g = await withdrawScene(mainNow, "plant-rostered", loadPlantedChannel(lifted), { cap: 8000 });
-          turned = withdrawA(g) && !g.back;
-          detail = "asked back " + g.back;
-        }
-        const backSha = sha(fs.readFileSync(chFile)) === sha(Buffer.from(chText));
-        check(turned && backSha, "995n lifting plant:e4-rostered-ask leaves the lead unable to open the request asked again once its roster names the desk (FAIL 995h: not asked back): "
-          + detail + ", sha " + (backSha ? "restored" : "differs"));
-      } catch (e) {
-        check(false, "995n threw: " + (e && e.stack ? e.stack : e));
-      }
-
-      /* G2: the lead moves the team's epoch while the request waits, and the desk, reading only its answer, never learns it. Cancel
-         still withdraws the request: the relay takes the deletion at the request's epoch, the card says withdrawn once it has, the
-         lead's mirror loses the request, and the lead's yes does not enrol or admit the desk. */
-      const movedOk = g => g.made === 200 && g.first && g.moved === 2 && !g.early && g.gone && g.takenView && g.yes === 403 && !g.enrolled && !g.joined;
-      try {
-        const g = await withdrawScene(mainNow, "moved", C, { move: true });
-        check(movedOk(g), "995r a desk cancels after the lead moved the team to a new epoch: the relay takes the withdrawal, the card says withdrawn once it has,"
-          + " the lead's mirror loses the request, and the lead's yes neither enrols nor admits the desk: " + JSON.stringify(g));
-      } catch (e) {
-        check(false, "995r threw: " + (e && e.stack ? e.stack : e));
-      }
-      try {
-        const lifted = dropLine("plant:g2-taken")(mainNow);
-        let turned = false, detail = "plant line absent";
-        if (lifted !== null) {
-          const g = await withdrawScene(lifted, "plant-taken", C, { move: true, cap: 8000, viewCap: 4000 });
-          turned = g.first && g.gone && !g.takenView;
-          detail = "lead's mirror " + (g.gone ? "lost the request" : "kept it") + ", card withdrawn " + g.takenView;
-        }
-        const backSha = sha(shellText(mainFile)) === sha(Buffer.from(mainNow));
-        check(turned && backSha, "995s lifting plant:g2-taken never says the withdrawal was taken, though the relay took it (FAIL 995r: the card does not say withdrawn): "
-          + detail + ", sha " + (backSha ? "restored" : "differs"));
-      } catch (e) {
-        check(false, "995s threw: " + (e && e.stack ? e.stack : e));
-      }
-      /* N1: Ask again before the relay has taken the withdrawal. */
-      const againOk = g => g.made === 200 && g.first && !g.early && g.standing && g.owes === 0 && !g.withdrawnAtRelay && g.asked && g.clean;
-      try {
-        const g = await withdrawScene(mainNow, "again", C, { again: true });
-        check(againOk(g), "995t Ask again pressed before the relay took the withdrawal leaves the request that was sent standing with the lead, nothing owed and"
-          + " no withdrawal pending: " + JSON.stringify(g));
-      } catch (e) {
-        check(false, "995t threw: " + (e && e.stack ? e.stack : e));
-      }
-      try {
-        const lifted = swapText("plant:n1-same-request", "j.invite.relay.withdrawing !== true", "true")(mainNow);
-        let turned = false, detail = "plant line absent";
-        if (lifted !== null) {
-          const g = await withdrawScene(lifted, "plant-again", C, { again: true });
-          turned = g.first && g.standing && g.owes > 0;
-          detail = "owes " + g.owes;
-        }
-        const backSha = sha(shellText(mainFile)) === sha(Buffer.from(mainNow));
-        check(turned && backSha, "995u lifting plant:n1-same-request writes a new request the invitation's session will not send, so it stays owed (FAIL 995t: owed): "
-          + detail + ", sha " + (backSha ? "restored" : "differs"));
-      } catch (e) {
-        check(false, "995u threw: " + (e && e.stack ? e.stack : e));
-      }
-
-      /* A withdrawal late in the invitation's life. `spent`: the invitation is past the relay's keep, so the deletion is refused for good.
-         `held`: the team is read-only, which this relay lets a withdrawal through; with `older`, the desk's uploads are answered
-         team-lapsed until the lead renews, as a relay from before that rule answers, so the deletion waits and goes after the renewal.
-         The session that sends it is opened while the team still works, and the clock then steps across the line inside its half hour. */
-      async function lateWithdraw(kind, older) {
-        const MIN = 60 * 1000;
-        const rt = hex(16), team = "t-" + hex(8), key = crypto.randomBytes(32);
-        R.clock.now += 1;
-        const born = R.clock.now;
-        const made = await admin("POST", "/relay/v1/teams", createBody(rt, born));
-        const readOnlyAt = born + 30 * K.DAY + core.WORK_AFTER_MS;
-        if (kind === "held") R.clock.now = readOnlyAt - 2 * MIN;
-        const secret = hex(16), inv = hex(16), token = hex(32), t0 = R.clock.now;
-        const add = [{ id: inv, hash: sha(Buffer.from(token, "utf8")) }];
-        await admin("POST", "/relay/v1/t/" + rt + "/invites", { add, drop: [], t: t0, sig: signHex(LEAD, core.invitesBytes(rt, t0, add, [])) });
-        const pin = { teamId: team, rt, lead: { keyId: LEAD.keyId, public: LEAD.pub } };
-        const teamFile = JSON.stringify(signDoc({ format: 1, kind: "etiuda-team", id: team, catalogs: ["quay-board"],
-          lead: { keyId: LEAD.keyId, public: LEAD.pub }, sealed: true, exportsSealed: false, epoch: 1, rev: 1,
-          channel: { kind: "relay", rt, url: URLV1 }, ring: RING, roster: [] }, LEAD), null, 1) + "\n";
-        const live = [{ id: inv, key: C.inviteSealKey(secret) }];
-        const wrapDoc = B.sealInviteWrap({ secret: secret, relayTeamId: rt, teamId: team, invitationId: inv, epoch: 1, key: key });
-        let refusing = false;
-        const lapsedSaid = Buffer.from(JSON.stringify({ error: "team-lapsed", said: B.REASONS["team-lapsed"] }), "utf8");
-        const serve = (url, init) => (init && init.method === "GET" && String(url).endsWith("/wrap")
-          ? new Response(Buffer.from(JSON.stringify({ wrap: wrapDoc }), "utf8"), { status: 200, headers: { "content-type": "application/json" } })
-          : refusing && init && init.method === "PUT" && /\/b\/[0-9a-f]{32}$/.test(String(url))
-            ? new Response(lapsedSaid, { status: 403, headers: { "content-type": "application/json" } }) : null);
-        const studioT = transport("c5-" + kind), studioMirror = path.join(LAB, "c5-studio-" + kind + "-" + rt.slice(0, 4));
-        const studio = C.createChannel({ rt, url: URLV1, mirror: studioMirror, stateFile: path.join(LAB, "c5-" + kind + "-" + rt.slice(0, 4) + ".json"),
-          pin: () => pin, me: () => ({ keyId: LEAD.keyId, public: LEAD.pub, privateKey: LEAD.privateKey, place: "root" }),
-          keyFor: () => key, sealEpoch: () => 1, inviteKeys: () => live,
-          request: studioT.request, connect: studioT.connect, pollMs: 1e9 });
-        put(studioMirror, C.TEAM_NAME, teamFile);
-        studio.start();
-        await studio.idle();
-        deskTransport.down = false;
-        const share = path.join(LAB, "c5-share-" + kind + "-" + rt.slice(0, 4));
-        const D = await deskFrom("c5-desk-" + kind + "-" + rt.slice(0, 4), share, mainNow, null, serve);
-        const me = await D.ask("etiuda:branch-identity", true);
-        const text = "etiuda-join:" + Buffer.from(JSON.stringify({ team, relay: { rt, url: URLV1, token, inv },
-          lead: { keyId: LEAD.keyId, public: LEAD.pub, name: "Ada Quay" }, secret }), "utf8").toString("base64url");
-        await D.ask("etiuda:team-join", "invite", text, "Desk North", codeOf(secret));
-        const asked = path.join(studioMirror, "desks", me.id, "join.json");
-        const both = async () => { const ch = D.api.relayRun(); if (ch) { ch.kick(); await ch.idle(); } await studio.kick(); await studio.idle(); };
-        const first = await until(async () => { await both(); return fs.existsSync(asked); }, 30000);
-        if (kind === "spent") {
-          R.clock.now = t0 + core.KEEP_MS - 2 * MIN;
-          /* The person checks the seat a month on: the shell holds its renewals to an hour of this computer's clock, which the relay's
-             month did not move, and a press to thirty seconds after the last (the sign-in's own), so the leg waits those out. */
-          await new Promise(r => setTimeout(r, 31 * 1000));
-          await D.ask("etiuda:signin-check");
-          await both();
-          R.clock.now = t0 + core.KEEP_MS + MIN;
-        } else {
-          R.clock.now = readOnlyAt + MIN;
-          refusing = older === true;
-        }
-        await D.ask("etiuda:team-join", "cancel");
-        await both();
-        const view = await D.ask("etiuda:team-join", "view");
-        const row = invRec(rt, inv) || {};
-        const ch = D.api.relayRun();
-        const owes = ch ? ch.program.owed({ keyId: me.id, place: "desk:" + me.id }, null).filter(op => /join\.json$/i.test(op.rel)).length : -1;
-        let renewed = 0, after = null, gone = false;
-        if (kind === "held") {
-          refusing = false;
-          const grant = await admin("POST", "/relay/v1/t/" + rt + "/grant", { grant: K.grantFor(LEAD.pub, R.clock.now) });
-          renewed = grant.status;
-          gone = await until(async () => { await both(); return !fs.existsSync(asked); }, 30000);
-          after = await D.ask("etiuda:team-join", "view");
-        }
-        const standing = fs.existsSync(asked);
-        const stop = D.api.relayRun();
-        if (stop) { try { await stop.stop(); } catch { /* already stopped */ } }
-        try { await studio.stop(); } catch { /* already stopped */ }
-        const j = view && view.join || {};
-        const n = after && after.join || {};
-        return { made: made.status, first, owes, standing, uploaded: row.uploaded === true, withdrawnAtRelay: row.withdrawn === true,
-          unkept: j.unkept === true, withdrawing: j.withdrawing === true, withdrawn: j.withdrawn === true, readonly: j.readonly === true,
-          renewed, gone, taken: n.withdrawn === true && n.withdrawing !== true && n.readonly !== true && n.unkept !== true };
-      }
-      function dropChannelLine(mark) {
-        const lines = fs.readFileSync(path.join(ROOT, "shell", "relay", "channel.cjs"), "utf8").split(/\n/);
-        const at = lines.findIndex(l => l.indexOf(mark) >= 0);
-        if (at < 0) return null;
-        lines.splice(at, 1);
-        return lines.join("\n");
-      }
-      async function withPlantedChannel(text, fn) {
-        const copy = path.join(APP, "shell", "relay", "channel.cjs");
-        const before = fs.readFileSync(copy);
-        const drop = () => { for (const k of Object.keys(nodeRequire.cache)) if (path.normalize(k) === path.normalize(copy)) delete nodeRequire.cache[k]; };
-        try {
-          fs.writeFileSync(copy, text);
-          drop();
-          return await fn();
-        } finally {
-          fs.writeFileSync(copy, before);
-          drop();
-        }
-      }
-      let spent = null;
-      try {
-        spent = await lateWithdraw("spent");
-        const ended = spent.made === 200 && spent.first && spent.unkept && !spent.withdrawing && !spent.withdrawn
-          && spent.standing && !spent.withdrawnAtRelay && spent.owes === 0;
-        check(ended, "996b a withdrawal the relay refuses for good ends the waiting, the request stays with the lead and nothing more is owed: " + JSON.stringify(spent));
-      } catch (e) {
-        check(false, "996b threw: " + (e && e.stack ? e.stack : e));
-      }
-      let held = null;
-      try {
-        held = await lateWithdraw("held", true);
-        const waiting = held.made === 200 && held.first && held.withdrawing && held.readonly && !held.unkept && !held.withdrawn
-          && held.uploaded && !held.withdrawnAtRelay && held.owes === 1;
-        const moved = waiting && held.renewed === 200 && held.gone && held.taken;
-        check(moved, "996c a withdrawal a relay from before the let-go rule refuses as read-only stays owed, and once the lead renews the relay takes it and"
-          + " the card moves on: " + JSON.stringify(held));
-      } catch (e) {
-        check(false, "996c threw: " + (e && e.stack ? e.stack : e));
-      }
-      try {
-        const now = await lateWithdraw("held");
-        const taken = now.made === 200 && now.first && now.withdrawn && !now.withdrawing && !now.readonly && !now.unkept
-          && !now.uploaded && now.withdrawnAtRelay && now.owes === 0 && !now.standing;
-        check(taken, "996j a withdrawal while the relay is read-only is taken at once, since a lapse never holds a desk letting itself go: the card says"
-          + " withdrawn, nothing is owed and the request is gone from the lead's mirror: " + JSON.stringify(now));
-      } catch (e) {
-        check(false, "996j threw: " + (e && e.stack ? e.stack : e));
-      }
-      try {
-        const lifted = dropChannelLine("plant:c5-unkept");
-        let turned = false, detail = "plant line absent";
-        if (lifted !== null) {
-          const g = await withPlantedChannel(lifted, () => lateWithdraw("spent"));
-          turned = g.first && !g.unkept && g.withdrawing && !g.withdrawnAtRelay && g.owes > 0;
-          detail = "unkept " + g.unkept + ", withdrawing " + g.withdrawing + ", owes " + g.owes;
-        }
-        const backSha = sha(fs.readFileSync(path.join(ROOT, "shell", "relay", "channel.cjs"))) === sha(fs.readFileSync(path.join(APP, "shell", "relay", "channel.cjs")));
-        check(turned && backSha, "996e lifting plant:c5-unkept leaves the desk waiting on a withdrawal the relay has refused for good (FAIL 996b: the waiting does not end): "
-          + detail + ", sha " + (backSha ? "restored" : "differs"));
-      } catch (e) {
-        check(false, "996e threw: " + (e && e.stack ? e.stack : e));
-      }
-      try {
-        const lifted = dropChannelLine("plant:c5-held");
-        let turned = false, detail = "plant line absent";
-        if (lifted !== null) {
-          const g = await withPlantedChannel(lifted, () => lateWithdraw("held", true));
-          turned = g.first && g.withdrawing && !g.readonly && !g.withdrawnAtRelay;
-          detail = "readonly " + g.readonly + ", withdrawing " + g.withdrawing + ", at the relay " + g.withdrawnAtRelay;
-        }
-        const backSha = sha(fs.readFileSync(path.join(ROOT, "shell", "relay", "channel.cjs"))) === sha(fs.readFileSync(path.join(APP, "shell", "relay", "channel.cjs")));
-        check(turned && backSha, "996f lifting plant:c5-held leaves a read-only withdrawal saying it goes shortly (FAIL 996c: the card does not say the relay is read-only): "
-          + detail + ", sha " + (backSha ? "restored" : "differs"));
-      } catch (e) {
-        check(false, "996f threw: " + (e && e.stack ? e.stack : e));
-      }
-
-      /* The lead's yes enrols the key while this desk still holds the invitation's session, and the withdrawal goes on that session.
-         Enrolling drops the session in the same write, so the relay answers no-hello and the past-keep sentence is never said.
-         The yes is applied as that withdrawal is handed up: a yes any earlier lets the next cycle open a device session first. */
-      const PAST_KEEP = "The request could not be withdrawn. The team leader may still see it until it expires. Joining now needs a new invitation from the team leader.";
-      function blobMetaOf(init) {
-        const h = init && init.headers;
-        if (!h) return null;
-        let raw = "";
-        if (typeof h.get === "function") raw = h.get("etiuda-blob") || "";
-        else for (const k of Object.keys(h)) if (k.toLowerCase() === "etiuda-blob") raw = h[k];
-        if (!raw) return null;
-        try { return JSON.parse(Buffer.from(String(raw), "base64url").toString("utf8")); } catch { return null; }
-      }
-      async function enrolThenWithdraw(src, tag) {
-        const rt = hex(16), team = "t-" + hex(8), key = crypto.randomBytes(32);
-        let me = null;
-        R.clock.now += 1;
-        const made = await admin("POST", "/relay/v1/teams", createBody(rt, R.clock.now));
-        const secret = hex(16), inv = hex(16), token = hex(32), t0 = R.clock.now;
-        const add = [{ id: inv, hash: sha(Buffer.from(token, "utf8")) }];
-        await admin("POST", "/relay/v1/t/" + rt + "/invites", { add, drop: [], t: t0, sig: signHex(LEAD, core.invitesBytes(rt, t0, add, [])) });
-        const pin = { teamId: team, rt, lead: { keyId: LEAD.keyId, public: LEAD.pub } };
-        const teamFile = (rev, roster) => JSON.stringify(signDoc({ format: 1, kind: "etiuda-team", id: team, catalogs: ["quay-board"],
-          lead: { keyId: LEAD.keyId, public: LEAD.pub }, sealed: true, exportsSealed: false, epoch: 1, rev,
-          channel: { kind: "relay", rt, url: URLV1 }, ring: RING, roster }, LEAD), null, 1) + "\n";
-        const live = [{ id: inv, key: C.inviteSealKey(secret) }];
-        const wrapDoc = B.sealInviteWrap({ secret: secret, relayTeamId: rt, teamId: team, invitationId: inv, epoch: 1, key: key });
-        const seen = { yes: 0, sessions: null, deletion: null, armed: false };
-        const serve = async (url, init) => {
-          if (init && init.method === "GET" && String(url).endsWith("/wrap"))
-            return new Response(Buffer.from(JSON.stringify({ wrap: wrapDoc }), "utf8"), { status: 200, headers: { "content-type": "application/json" } });
-          const meta = blobMetaOf(init);
-          if (seen.armed && seen.yes === 0 && init && init.method === "PUT" && meta && meta.del === true && String(meta.place || "").indexOf("desk:") === 0) {
-            const en = await enrolDesk(rt, 1, [{ id: me.id, pub: me.key, desk: me.id }]);
-            seen.yes = en.status;
-            try { seen.sessions = R.stores.get(rt).list("ses:").length; } catch { seen.sessions = null; }
-            const res = await relayFetch(url, init);
-            let error = "";
-            try {
-              const body = await res.clone().json();
-              error = body && body.error ? String(body.error) : "";
-            } catch { error = ""; }
-            seen.deletion = { status: res.status, error: error };
-            return res;
-          }
-          return relayFetch(url, init);
-        };
-        const studioT = transport("g996-" + tag), studioMirror = path.join(LAB, "g996-studio-" + tag);
-        const studio = C.createChannel({ rt, url: URLV1, mirror: studioMirror, stateFile: path.join(LAB, "g996-" + tag + ".json"),
-          pin: () => pin, me: () => ({ keyId: LEAD.keyId, public: LEAD.pub, privateKey: LEAD.privateKey, place: "root" }),
-          keyFor: () => key, sealEpoch: () => 1, inviteKeys: () => live,
-          request: studioT.request, connect: studioT.connect, pollMs: 1e9 });
-        put(studioMirror, C.TEAM_NAME, teamFile(1, []));
-        studio.start();
-        await studio.idle();
-        deskTransport.down = false;
-        const share = path.join(LAB, "g996-share-" + tag);
-        const D = await deskFrom("g996-desk-" + tag, share, src, null, serve);
-        try {
-          me = await D.ask("etiuda:branch-identity", true);
-          const text = "etiuda-join:" + Buffer.from(JSON.stringify({ team, relay: { rt, url: URLV1, token, inv },
-            lead: { keyId: LEAD.keyId, public: LEAD.pub, name: "Ada Quay" }, secret }), "utf8").toString("base64url");
-          await D.ask("etiuda:team-join", "invite", text, "Desk North", codeOf(secret));
-          const asked = path.join(studioMirror, "desks", me.id, "join.json");
-          const both = async () => { const ch = D.api.relayRun(); if (ch) { ch.kick(); await ch.idle(); } await studio.kick(); await studio.idle(); };
-          const envNow = () => { try { return D.envelope(); } catch { return {}; } };
-          const cardOf = async () => {
-            const view = await D.ask("etiuda:team-join", "view");
-            const j = view && view.join || {};
-            const ch = D.api.relayRun();
-            const relay = envNow().teamJoin && envNow().teamJoin.invite && envNow().teamJoin.invite.relay || {};
-            return { view, joined: !!(view && view.joined && view.joined.team === team), unkept: j.unkept === true,
-              withdrawing: j.withdrawing === true, withdrawn: j.withdrawn === true, enrolled: !!(ch && ch.enrolled()), marked: relay.unkept === true };
-          };
-          const first = await until(async () => { await both(); return fs.existsSync(asked); }, 30000);
-          const ch0 = D.api.relayRun();
-          const heldInvite = !!(ch0 && ch0.online() && !ch0.enrolled());
-          seen.armed = true;
-          await D.ask("etiuda:team-join", "cancel");
-          let before = null, said = false;
-          for (let i = 0; i < 8; i++) {
-            await both();
-            before = await cardOf();
-            if (before.unkept || before.marked) said = true;
-            if (seen.deletion) break;
-          }
-          const entry = { desk: { id: me.id, key: me.key, box: me.box }, wrap: D.api.wrapTeamKey(key, me.box, team, 1, me.id) };
-          put(studioMirror, C.TEAM_NAME, teamFile(2, [entry]));
-          await studio.kick(); await studio.idle();
-          let joined = false;
-          await until(async () => {
-            await both();
-            const c = await cardOf();
-            if (c.unkept || c.marked) said = true;
-            if (c.joined) joined = true;
-            return joined;
-          }, 30000);
-          const enrolled = !!R.stores.get(rt).get("dev:" + me.id);
-          return { made: made.status, first, heldInvite, yes: seen.yes, enrolled, sessions: seen.sessions, before: before && {
-            joined: before.joined, unkept: before.unkept, withdrawing: before.withdrawing, withdrawn: before.withdrawn,
-            enrolled: before.enrolled, marked: before.marked }, joined, said, past: said ? PAST_KEEP : "", deletion: seen.deletion };
-        } finally {
-          const stop = D && D.api.relayRun();
-          if (stop) { try { await stop.stop(); } catch { /* already stopped */ } }
-          try { await studio.stop(); } catch { /* already stopped */ }
-        }
-      }
-      const holds996g = g => !!(g && g.made === 200 && g.first === true && g.heldInvite === true && g.yes === 200 && g.enrolled === true
-        && g.sessions === 1 && g.before && g.before.unkept === false && g.joined === true && g.said === false && g.past === ""
-        && g.deletion && g.deletion.status === 401 && g.deletion.error === "no-hello");
-      try {
-        const g = await enrolThenWithdraw(mainNow, "leg");
-        check(holds996g(g), "996g the lead's yes enrols the key, then this desk withdraws on the invitation it still holds: the desk joins and the past-keep sentence is never said: " + JSON.stringify(g));
-      } catch (e) {
-        check(false, "996g threw: " + (e && e.stack ? e.stack : e));
-      }
-      try {
-        const coreFile = path.join(ROOT, "relay", "core.cjs");
-        const coreDigest = sha(fs.readFileSync(coreFile));
-        const lines = fs.readFileSync(coreFile, "utf8").split(/\n/);
-        const at = lines.findIndex(l => l.indexOf("plant:enrol-sessions") >= 0);
-        let turned = false, detail = "plant line absent";
-        const liveCore = nodeRequire(coreFile);
-        const savedCore = liveCore.createCore;
-        if (at >= 0) {
-          lines.splice(at, 1);
-          const dir = fs.mkdtempSync(path.join(LAB, "core-plant-"));
-          fs.mkdirSync(path.join(dir, "relay"), { recursive: true });
-          fs.mkdirSync(path.join(dir, "shell", "relay"), { recursive: true });
-          fs.writeFileSync(path.join(dir, "relay", "core.cjs"), lines.join("\n"));
-          fs.writeFileSync(path.join(dir, "shell", "relay", "blob.cjs"), "module.exports = require(" + JSON.stringify(path.join(ROOT, "shell", "relay", "blob.cjs")) + ");\n");
-          const planted = nodeRequire(path.join(dir, "relay", "core.cjs"));
-          liveCore.createCore = planted.createCore;
-          try {
-            const g = await enrolThenWithdraw(mainNow, "plant");
-            turned = !!(g && g.first === true && g.yes === 200 && g.sessions !== 1 && g.said === true && g.past === PAST_KEEP
-              && g.deletion && g.deletion.error === "token-spent" && !holds996g(g));
-            detail = JSON.stringify(g);
-          } finally {
-            liveCore.createCore = savedCore;
-          }
-        }
-        const backSha = sha(fs.readFileSync(coreFile)) === coreDigest;
-        check(turned && backSha, "996h lifting plant:enrol-sessions leaves the invitation session alive, so the withdrawal reaches the desk as a refusal and 996g's claim fails, and the product file is never written: "
-          + detail + ", sha " + (backSha ? "restored" : "differs"));
-      } catch (e) {
-        check(false, "996h threw: " + (e && e.stack ? e.stack : e));
-      }
-
-      /* C1: a desk the lead removed probes the relay less often each time, from a minute towards an hour, and a desk enrolled again
-         follows on the next probe, its pace back to a minute. Each probe is asked through relayProbe, so no leg waits. */
-      async function backoffScene(src, tag) {
-        const rt = hex(16), team = "t-" + hex(8), key = crypto.randomBytes(32), share = path.join(LAB, "c1-share-" + tag);
-        R.clock.now += 1;
-        await admin("POST", "/relay/v1/teams", createBody(rt, R.clock.now));
-        const D = await deskFrom("c1-" + tag, share, src, { teamPins: { [team]: leadPin }, teamPinFrom: { [team]: "answer" },
-          teamChannel: { [team]: { kind: "relay", rt, url: URLV1 } }, teamKeys: { [team]: { 1: sealedKey(key) } },
-          teamShown: { [team]: { lead: "Ada Quay", folder: share } } });
-        const me = await D.ask("etiuda:branch-identity", true);
-        const row = [{ id: me.id, pub: me.key, desk: me.id }];
-        await enrolDesk(rt, 1, row);
-        deskTransport.down = false;
-        const online = await until(async () => { const c = D.api.relayRun(); if (c) { c.kick(); await c.idle(); } return !!(c && c.online()); }, 30000);
-        await enrolDesk(rt, 2, []);
-        const c0 = D.api.relayRun();
-        if (c0) { c0.kick(); await c0.idle(); }
-        const hushed = await until(() => D.api.relayHere() === null, 30000);
-        /* What relaySoon does, three times: the halted channel waits for the probe. */
-        const mark = deskTransport.log.length;
-        for (let i = 0; i < 3; i++) { const x = D.api.relayRun(); if (x) await x.idle(); }
-        const quiet = deskTransport.log.length === mark;
-        const waits = [D.api.relayProbeNext()];
-        for (let i = 0; i < 7; i++) {
-          const c = D.api.relayProbe();
-          if (c) await c.idle();
-          waits.push(D.api.relayProbeNext());
-        }
-        await enrolDesk(rt, 3, row);
-        const c = D.api.relayProbe();
-        if (c) await c.idle();
-        const followed = await until(async () => { const x = D.api.relayRun(); if (x) { x.kick(); await x.idle(); } return D.api.relayHere() !== null; }, 30000);
-        const reset = D.api.relayProbeNext();
-        try { await D.ask("etiuda:team-join", "leave", team); } catch { /* quench */ }
-        const live = D.api.relayRun();
-        if (live) { try { await live.stop(); } catch { /* already stopped */ } }
-        return { online, hushed, quiet, waits, followed, reset };
-      }
-      const MINUTE = 60 * 1000;
-      const paced = g => g.online && g.hushed && g.quiet && JSON.stringify(g.waits) === JSON.stringify([1, 2, 4, 8, 16, 32, 60, 60].map(n => n * MINUTE))
-        && g.followed && g.reset === MINUTE;
-      try {
-        const g = await backoffScene(mainNow, "leg");
-        check(paced(g), "995l a desk the lead removed asks the relay at no other call, probes after a minute, then twice as long after each probe up to an hour, and once"
-          + " enrolled again follows on the next probe with its pace back to a minute: " + JSON.stringify(g));
-      } catch (e) {
-        check(false, "995l threw: " + (e && e.stack ? e.stack : e));
-      }
-      try {
-        const lifted = dropLine("plant:c1-backoff")(mainNow);
-        let turned = false, detail = "plant line absent";
-        if (lifted !== null) {
-          const g = await backoffScene(lifted, "plant");
-          turned = g.online && g.hushed && g.waits.every(w => w === MINUTE);
-          detail = "waits " + JSON.stringify(g.waits);
-        }
-        const backSha = sha(shellText(mainFile)) === sha(Buffer.from(mainNow));
-        check(turned && backSha, "995m lifting plant:c1-backoff keeps every probe a minute apart (FAIL 995l: the waits do not grow): " + detail + ", sha " + (backSha ? "restored" : "differs"));
-      } catch (e) {
-        check(false, "995m threw: " + (e && e.stack ? e.stack : e));
-      }
-      try {
-        const lifted = dropLine("plant:n2-hush-wait")(mainNow);
-        let turned = false, detail = "plant line absent";
-        if (lifted !== null) {
-          const g = await backoffScene(lifted, "plant-hush");
-          turned = g.online && g.hushed && !g.quiet;
-          detail = "quiet " + g.quiet;
-        }
-        const backSha = sha(shellText(mainFile)) === sha(Buffer.from(mainNow));
-        check(turned && backSha, "995v lifting plant:n2-hush-wait restarts the halted channel at every call while hushed (FAIL 995l: not quiet): "
-          + detail + ", sha " + (backSha ? "restored" : "differs"));
-      } catch (e) {
-        check(false, "995v threw: " + (e && e.stack ? e.stack : e));
-      }
-    } catch (e) {
-      check(false, "harness (the legs 921a to 921ae): " + (e && e.stack ? e.stack : e));
-    }
-  }
 
   if (partOn("p961re")) {
   markPart("p961re");
 }
-  /* A desk that left a relay team, was removed after, and is invited again. Leaving sets the mirror's team file aside,
-     so the old wrap is not read on the way back in and the new request is not thrown away. */
+  /* A desk that joined a relay team at its door and leaves it. Leaving sets the mirror's team file aside,
+     so the old wrap is not read on the way back in. */
   async function relayLeft(make, sentCeiling) {
     const rt = hex(16), team = "t-" + hex(8), key = crypto.randomBytes(32);
-    const secret = hex(16), inv = hex(16), token = hex(32);
     const made = await admin("POST", "/relay/v1/teams", createBody(rt, R.clock.now));
     if (made.status !== 200) return { fail: "team " + JSON.stringify(made.json) };
-    const add = [{ id: inv, hash: sha(Buffer.from(token, "utf8")) }];
-    const t0 = R.clock.now;
-    const invited = await admin("POST", "/relay/v1/t/" + rt + "/invites", { add, drop: [], t: t0,
-      sig: signHex(LEAD, core.invitesBytes(rt, t0, add, [])) });
-    if (invited.status !== 200) return { fail: "invite " + JSON.stringify(invited.json) };
     const tag = rt.slice(0, 8);
     const mirrorL = path.join(LAB, "961-lead-" + tag);
     const leadT = transport("961-lead-" + tag);
-    const live = [{ id: inv, key: C.inviteSealKey(secret) }];
     const lead = C.createChannel({ rt, url: URLV1, mirror: mirrorL, stateFile: path.join(LAB, "961-lead-" + tag + ".json"),
       pin: () => ({ teamId: team, rt, lead: { keyId: LEAD.keyId, public: LEAD.pub } }),
-      me: () => ({ keyId: LEAD.keyId, public: LEAD.pub, privateKey: LEAD.privateKey, place: "root" }),
-      keyFor: e => (e === 1 ? key : null), sealEpoch: () => 1, inviteKeys: () => live.slice(),
+      me: () => ({ keyId: LEAD.keyId, public: LEAD.pub, privateKey: LEAD.privateKey, place: "root", box: DBOX.pub }), agree: peer => dxAgree(DBOX, peer),
+      keyFor: e => (e === 1 ? key : null), sealEpoch: () => 1, inviteKeys: () => [],
       request: leadT.request, connect: leadT.connect, pollMs: 1e9, watch: false });
     const textOf = (rev, roster) => JSON.stringify(signDoc({ format: 1, kind: "etiuda-team", id: team, catalogs: ["quay-board"],
-      lead: { keyId: LEAD.keyId, public: LEAD.pub }, sealed: true, exportsSealed: false, epoch: 1, rev,
+      lead: { keyId: LEAD.keyId, public: LEAD.pub, box: DBOX.pub }, sealed: true, exportsSealed: false, epoch: 1, rev,
       channel: { kind: "relay", rt, url: URLV1 }, ring: RING, roster }, LEAD), null, 1) + "\n";
     put(mirrorL, C.TEAM_NAME, textOf(1, []));
     lead.start();
@@ -5167,9 +3066,9 @@ if (deskOn()) try {
     const share = path.join(LAB, "961-share-" + tag);
     fs.mkdirSync(share, { recursive: true });
     const H = await make(share, tag);
-    const text = "etiuda-join:" + Buffer.from(JSON.stringify({ team, relay: { rt, url: URLV1, token, inv },
-      lead: { keyId: LEAD.keyId, public: LEAD.pub, name: "Ada Quay" }, secret }), "utf8").toString("base64url");
-    const taken = await H.ask("etiuda:team-join", "invite", text, "Desk Twelve", codeOf(secret));
+    const text = "etiuda-join:" + Buffer.from(JSON.stringify({ team, relay: { rt, url: URLV1 },
+      lead: { keyId: LEAD.keyId, public: LEAD.pub, name: "Ada Quay", box: DBOX.pub } }), "utf8").toString("base64url");
+    const taken = await H.ask("etiuda:team-join", "invite", text, "Desk Twelve");
     const me = await H.ask("etiuda:branch-identity", false);
     const joinRel = me ? "desks/" + me.id + "/join.json" : "";
     const asked = await until(async () => {
@@ -5177,11 +3076,8 @@ if (deskOn()) try {
       await lead.kick(); await lead.idle();
       return !!joinRel && !!read(mirrorL, joinRel);
     }, 30000);
-    /* The first request as the lead holds it. It stays in the lead's mirror, so the second is told from it by its body and
-       by the invitation it names. */
-    const inviteOf = text => { try { const d = JSON.parse(text); return d && d.invite && typeof d.invite.id === "string" ? d.invite.id : null; } catch { return null; } };
+    /* The first request as the lead holds it. It stays in the lead's mirror, so the second is told from it by its body. */
     const firstBody = asked && joinRel ? read(mirrorL, joinRel) : null;
-    const firstInvite = firstBody === null ? null : inviteOf(firstBody);
     if (me) {
       const entry = { desk: { id: me.id, key: me.key, box: me.box }, wrap: H.api.wrapTeamKey(key, me.box, team, 1, me.id) };
       put(mirrorL, C.TEAM_NAME, textOf(2, [entry]));
@@ -5196,47 +3092,21 @@ if (deskOn()) try {
       return !!(held && held[1]);
     }, 30000);
     await H.ask("etiuda:team-join", "leave", team);
-    /* Leaving asks the shell to stop the channel on its next turn (relaySoon), and a person takes the next invitation long
-       after that. Taken in the same turn, the invitation finds the old channel still there, holding the key that is about
-       to be removed, and keeps it. */
+    /* Leaving asks the shell to stop the channel on its next turn (relaySoon); the file is read after that turn. */
     await wait(50);
     const teamFile = path.join(H.ud, "relay", rt, C.TEAM_NAME);
     const parked = !fs.existsSync(teamFile) && fs.existsSync(teamFile + ".aside");
-    R.clock.now += 1;
-    put(mirrorL, C.TEAM_NAME, textOf(3, []));
-    await lead.kick(); await lead.idle();
-    const t2 = R.clock.now;
-    await admin("POST", "/relay/v1/t/" + rt + "/devices", { keys: [], rev: 2, t: t2,
-      sig: signHex(LEAD, core.devicesBytes(rt, 2, t2, [])) });
-    R.clock.now += 1;
-    const secret2 = hex(16), inv2 = hex(16), token2 = hex(32);
-    const add2 = [{ id: inv2, hash: sha(Buffer.from(token2, "utf8")) }];
-    const t3 = R.clock.now;
-    await admin("POST", "/relay/v1/t/" + rt + "/invites", { add: add2, drop: [], t: t3,
-      sig: signHex(LEAD, core.invitesBytes(rt, t3, add2, [])) });
-    live.length = 0;
-    live.push({ id: inv2, key: C.inviteSealKey(secret2) });
-    const text2 = "etiuda-join:" + Buffer.from(JSON.stringify({ team, relay: { rt, url: URLV1, token: token2, inv: inv2 },
-      lead: { keyId: LEAD.keyId, public: LEAD.pub, name: "Ada Quay" }, secret: secret2 }), "utf8").toString("base64url");
-    const again = await H.ask("etiuda:team-join", "invite", text2, "Desk Twelve", codeOf(secret2));
-    const sent2 = await until(async () => {
-      const ch = H.api.relayRun(); if (ch) { ch.kick(); await ch.idle(); }
-      await lead.kick(); await lead.idle();
-      const body = joinRel ? read(mirrorL, joinRel) : null;
-      return firstInvite !== null && body !== null && body !== firstBody && inviteOf(body) !== null && inviteOf(body) !== firstInvite;
-    }, sentCeiling || 30000);
     const ch = H.api.relayRun(); if (ch) await ch.stop();
     await lead.stop();
-    return { taken: !taken.refused, asked, admitted, parked, again: again && !again.refused, sent2, teamFile };
+    return { taken: !taken.refused, asked, admitted, parked, teamFile };
   }
   if (partOn("p961re")) {
   try {
       const left = await relayLeft((share, tag) => newDesk("961-desk-" + tag, share));
-      check(left.taken && left.asked && left.admitted && left.parked && left.again && left.sent2,
-        "961f a desk that left, was removed, and is invited again sends its request: taken " + left.taken
-        + ", first request " + (left.asked ? "at the lead" : "missing") + ", admitted " + left.admitted
-        + ", the old team file " + (left.parked ? "set aside" : "still in the mirror")
-        + ", the new request " + (left.sent2 ? "at the lead, other than the first" : "missing, or the first still there"));
+      check(left.taken && left.asked && left.admitted && left.parked,
+        "961f a desk that joined at a door and was admitted, then left, sets the team file aside: taken " + left.taken
+        + ", request " + (left.asked ? "at the lead" : "missing") + ", admitted " + left.admitted
+        + ", the old team file " + (left.parked ? "set aside" : "still in the mirror"));
     } catch (e) {
       check(false, "961f harness: " + (e && e.stack ? e.stack : e));
     }
@@ -5741,7 +3611,7 @@ if (deskOn()) try {
     const made = await admin("POST", "/relay/v1/teams", createBody(rt, R.clock.now));
     if (made.status !== 200) throw new Error("the team was not made: " + JSON.stringify(made.json));
     const docOf = (rev, roster, lead, handover) => {
-      const o = { format: 1, kind: "etiuda-team", id: team, catalogs: ["quay-board"], lead: { keyId: lead.keyId, public: lead.pub },
+      const o = { format: 1, kind: "etiuda-team", id: team, catalogs: ["quay-board"], lead: { keyId: lead.keyId, public: lead.pub, box: DBOX.pub },
         sealed: true, exportsSealed: false, epoch: 1, rev, channel: { kind: "relay", rt, url: URLV1 }, ring: RING, roster };
       if (handover) o.handover = handover;
       o.sig = { alg: "Ed25519", keyId: lead.keyId };
@@ -5753,7 +3623,8 @@ if (deskOn()) try {
     const invs = [], sMirror = path.join(LAB, tag + "-studio"), sT = transport(tag + "-studio");
     const studioH = C.createChannel({ rt, url: URLV1, mirror: sMirror, stateFile: path.join(LAB, tag + "-studio.json"),
       pin: () => ({ teamId: team, rt, lead: { keyId: LEAD.keyId, public: LEAD.pub } }),
-      me: () => ({ keyId: leadKey.keyId, public: leadKey.pub, privateKey: leadKey.privateKey, place: "root" }),
+      me: () => ({ keyId: leadKey.keyId, public: leadKey.pub, privateKey: leadKey.privateKey, place: "root", box: DBOX.pub }),
+      agree: peer => dxAgree(DBOX, peer),
       keyFor: e => (e === 1 ? key : null), sealEpoch: () => 1, inviteKeys: () => invs,
       request: sT.request, connect: sT.connect, pollMs: 1e9 });
     const ud = path.join(LAB, tag + "-desk"), share = path.join(LAB, tag + "-share");
@@ -5768,9 +3639,7 @@ if (deskOn()) try {
       studioH.start();
       await studioH.idle();
       const inv = await relayInviteOn(rt, team);
-      invs.push({ id: inv.inv, key: C.inviteSealKey(inv.secret) });
-      await studioH.kick(); await studioH.idle();
-      const taken = await Dk.ask("etiuda:team-join", "invite", inv.text, "Desk Nine", "");
+      const taken = await Dk.ask("etiuda:team-join", "invite", inv.text, "Desk Nine");
       if (!taken || taken.refused) throw new Error("the invitation was refused: " + JSON.stringify(taken));
       const me = await Dk.ask("etiuda:branch-identity", false);
       const mirror = path.join(ud, "relay", rt);
@@ -5780,7 +3649,7 @@ if (deskOn()) try {
         await studioH.kick(); await studioH.idle();
       };
       out.asked = await until(async () => { await pump(); return !!read(sMirror, "desks/" + me.id + "/join.json"); }, 30000);
-      /* The lead admits it: the roster with its wrap, the device enrolled, the invitation let go. */
+      /* The lead admits it: the roster with its wrap and the device enrolled. */
       const entry = { desk: { id: me.id, key: me.key, box: me.box }, wrap: Dk.api.wrapTeamKey(key, me.box, team, 1, me.id) };
       put(sMirror, C.TEAM_NAME, docOf(2, [entry], LEAD));
       const t1 = R.clock.now, keys = [{ id: me.id, pub: me.key, desk: me.id }];
@@ -5972,7 +3841,7 @@ if (deskOn()) try {
     };
     s.studio = C.createChannel({ rt, url: URLV1, mirror: s.sMirror, stateFile: path.join(LAB, tag + "-studio.json"),
       pin: () => ({ teamId: team, rt, lead: { keyId: LEAD.keyId, public: LEAD.pub } }),
-      me: () => ({ keyId: s.lead.keyId, public: s.lead.pub, privateKey: s.lead.privateKey, place: "root" }),
+      me: () => ({ keyId: s.lead.keyId, public: s.lead.pub, privateKey: s.lead.privateKey, place: "root", box: s.boxNow.pub }),
       keyFor: e => keys.get(e) || null, sealEpoch: () => Math.max(...keys.keys()), inviteKeys: () => s.invs,
       agree: peer => agreeWith(s.boxNow)(peer), request: s.request, connect: sT.connect, pollMs: 1e9 });
     s.ud = path.join(LAB, tag + "-desk");
@@ -5995,10 +3864,8 @@ if (deskOn()) try {
       put(s.sMirror, C.TEAM_NAME, s.doc({ rev: 1 }));
       s.studio.start();
       await s.studio.idle();
-      const inv = await relayInviteOn(rt, team);
-      s.invs.push({ id: inv.inv, key: C.inviteSealKey(inv.secret) });
-      await s.studio.kick(); await s.studio.idle();
-      const taken = await s.Dk.ask("etiuda:team-join", "invite", inv.text, "Desk Nine", "");
+      const inv = await relayInviteOn(rt, team, s.box.pub);
+      const taken = await s.Dk.ask("etiuda:team-join", "invite", inv.text, "Desk Nine");
       if (!taken || taken.refused) throw new Error("the invitation was refused: " + JSON.stringify(taken));
       s.me = await s.Dk.ask("etiuda:branch-identity", false);
       s.mirror = path.join(s.ud, "relay", rt);
@@ -6248,20 +4115,9 @@ if (deskOn()) try {
       await s.stop();
     }
   }
-  /* The new lead's invitation for the team, registered on the relay under NEXT's signature and naming its box. */
-  async function nextInvite(s, a) {
-    const NEXT = a.NEXT, secret = hex(16), inv = hex(16), token = hex(32), at = R.clock.now;
-    const add = [{ id: inv, hash: sha(Buffer.from(token, "utf8")) }];
-    const reg = await admin("POST", "/relay/v1/t/" + s.rt + "/invites", { add, drop: [], t: at, sig: signHex(NEXT, core.invitesBytes(s.rt, at, add, [])) });
-    if (reg.status !== 200) throw new Error("the new lead's invitation was not registered: " + JSON.stringify(reg.json));
-    s.invs.push({ id: inv, key: C.inviteSealKey(secret) });
-    return "etiuda-join:" + Buffer.from(JSON.stringify({ team: s.team, relay: { rt: s.rt, url: URLV1, token, inv },
-      lead: { keyId: NEXT.keyId, public: NEXT.pub, name: "Ada Quay", box: s.boxNow.pub }, secret }), "utf8").toString("base64url");
-  }
   /* 939q and 939r, the test architect's E1 on the lead box (2026-11-01 07:47): the ways out of being left behind, each from
-     939l's scene once the desk is left. "invite" (939q): the agent leaves the team and takes the new lead's invitation; the
-     lead writes its team file again, and the desk finds its copy by the invitation's box. "recopy" (939r): the lead puts up one copy for the desk at the place the box the desk holds names, as
-     a program holding that box and the new key could. Either way the desk's two files reach the lead's mirror, opened. */
+     939l's scene once the desk is left. "recopy" (939r): the lead puts up one copy for the desk at the place the box the desk holds names, as
+     a program holding that box and the new key could; the desk's two files reach the lead's mirror, opened. */
   async function strandedWayOut(tag, way, app, ceiling) {
     const out = { synced: false, moved: 0, before: "", taken: "", recopy: 0, arrived: false, said: 0, epoch: null, pin: "", row: "" };
     const s = await relayDeskScene(tag, app);
@@ -6275,18 +4131,7 @@ if (deskOn()) try {
       const rowOf = v => ((v && v.leads) || []).find(r => r.team === s.team) || null;
       const row0 = rowOf(await s.Dk.ask("etiuda:team-join", "leads"));
       out.before = row0 && row0.stranded ? "left behind" : "not left behind";
-      if (way === "invite") {
-        const text = await nextInvite(s, a);
-        const asked = read(s.sMirror, a.own + "join.json");
-        await s.Dk.ask("etiuda:team-join", "leave", s.team);
-        /* As 961f: the channel stops on the shell's next turn after a leave, and a person takes the invitation after that. */
-        await wait(50);
-        const again = await s.Dk.ask("etiuda:team-join", "invite", text, "Desk Nine", "");
-        out.taken = again && again.refused ? "refused " + again.refused : "taken";
-        await until(async () => { await s.pump(); const j = read(s.sMirror, a.own + "join.json"); return j !== null && j !== asked; }, 8000);
-        put(s.sMirror, C.TEAM_NAME, s.doc({ epoch: 2, rev: 2, roster: [s.entry(a.key2, 2)], lead: NEXT, box: s.boxNow, handover: [a.step], ring: [LEAD, NEXT] }));
-        await s.studio.kick(); await s.studio.idle();
-      } else {
+      {
         const copy = C.deskCopyOf(agreeWith(a.oldBox)(s.me.box), { rt: s.rt, teamId: s.team, leadKeyId: NEXT.keyId, leadBox: a.oldBox.pub,
           deskId: s.me.id, deskBox: s.me.box });
         /* Sealed as the channel seals a copy (sealOut): no place in the seal, the copy's place on the blob. */
@@ -6305,135 +4150,6 @@ if (deskOn()) try {
       const row = rowOf(await s.Dk.ask("etiuda:team-join", "leads"));
       out.row = row ? (row.stranded ? JSON.stringify(row.stranded) : "none") : "no row";
       if (!out.arrived) out.notes = "desk " + s.Dk.said.slice(-3).join(" / ");
-      return out;
-    } finally {
-      await s.stop();
-    }
-  }
-  /* 939s to 939v, the test architect's ruling on the left-behind desk's invitation (2026-11-01 11:29): from 939l's scene the desk
-     pastes the new lead's invitation as it stands, with no leave first. It is offered and taken, the lead writes its team file
-     again at the second key, the desk finds its copy by the invitation's box, as in 939q, and the team's row shows the new lead's key to compare (the print is leadPrint's, sha256 of the public half).
-     `answer` "matches" (939s): "It matches", and the desk's two files reach the lead's mirror, opened. "differs" (939t): "It does
-     not match" as the leave route sends it since Max's ruling of 06:13 (op "leave"): the team is left with no bar, and the same
-     invitation read again is offered, naming the leave. From the yes until the answer the desk's files stay here (the test
-     architect, 2026-11-01 11:51, E1): every PUT the desk makes is counted from the yes and from admission, and the lead's mirror is
-     read after three more cycles once admitted. */
-  let printOf;
-  if (partOn("p939")) {
-  printOf = pub => sha(Buffer.from(pub, "hex")).slice(0, 16);
-  }
-  async function strandedPaste(tag, app) {
-    const out = { synced: false, moved: 0, before: "", read: "", taken: "", key: "", upFirst: false, arrived: false,
-      epoch: null, pin: "", row: "", left: false, again: "", putsYes: -1, putsAdmitted: -1, putsEnd: -1, atLeadEnd: false };
-    const putsFrom = mark => deskTransport.log.slice(mark).filter(l => l.startsWith("PUT ") && l.indexOf("/t/" + s.rt + "/b/") >= 0).length;
-    const s = await relayDeskScene(tag, app);
-    try {
-      out.synced = !!s.synced;
-      if (!out.synced) return out;
-      const a = await strandAway(s, false);
-      out.moved = a.moved;
-      if (out.moved !== 200) return out;
-      const NEXT = a.NEXT;
-      const rowOf = v => ((v && v.leads) || []).find(r => r.team === s.team) || null;
-      const row0 = rowOf(await s.Dk.ask("etiuda:team-join", "leads"));
-      out.before = row0 && row0.stranded ? "left behind" : "not left behind";
-      const text = await nextInvite(s, a);
-      const seen = await s.Dk.ask("etiuda:team-join", "read", text);
-      out.read = seen && seen.refused ? "refused " + seen.refused : seen && seen.offer ? "offered" : "neither";
-      const yesMark = deskTransport.log.length;
-      const taken = await s.Dk.ask("etiuda:team-join", "invite", text, "Desk Nine", "");
-      out.taken = taken && taken.refused ? "refused " + taken.refused : "taken";
-      if (out.taken !== "taken") return out;
-      for (let i = 0; i < 3; i++) await s.pump();
-      put(s.sMirror, C.TEAM_NAME, s.doc({ epoch: 2, rev: 2, roster: [s.entry(a.key2, 2)], lead: NEXT, box: s.boxNow, handover: [a.step], ring: [LEAD, NEXT] }));
-      await s.studio.kick(); await s.studio.idle();
-      let row = null;
-      await until(async () => { await s.pump(); row = rowOf(await s.Dk.ask("etiuda:team-join", "leads")); return !!row && row.admitted === true; }, 30000);
-      out.key = !row ? "no row" : !row.admitted ? "not admitted" : row.print === printOf(NEXT.pub) && !Object.prototype.hasOwnProperty.call(row, "seen") ? "the new lead's, with nothing to compare"
-        : row.print === printOf(LEAD.pub) ? "the old lead's" : "another";
-      const arrived = () => read(s.sMirror, a.own + "away.json") !== null && read(s.sMirror, a.own + "back.json") !== null;
-      const admitMark = deskTransport.log.length;
-      for (let i = 0; i < 3; i++) await s.pump();
-      out.upFirst = arrived();
-      out.putsYes = putsFrom(yesMark);
-      out.putsAdmitted = putsFrom(admitMark);
-      /* MOVED: the files waited for It matches, and went nowhere on It does not match; they go up as the team key is accepted, with no press. */
-      await until(async () => { await s.pump(); return arrived(); }, 30000);
-      out.arrived = arrived();
-      try { out.epoch = JSON.parse(read(s.mirror, C.TEAM_NAME)).epoch; } catch { out.epoch = null; }
-      const p = (s.Dk.envelope().teamPins || {})[s.team];
-      out.pin = p && p.public === NEXT.pub ? "the new lead" : p && p.public === LEAD.pub ? "the old lead" : "none";
-      const after = rowOf(await s.Dk.ask("etiuda:team-join", "leads"));
-      out.row = after ? "listed" + (after.stranded ? ", left behind" : "") : "no row";
-      return out;
-    } finally {
-      await s.stop();
-    }
-  }
-  /* 939u, the control: a desk that is not left behind, offered another lead's invitation for its team, refuses it as "pinned" at
-     the read and at the yes, and keeps its pin. The invitation is never registered: the refusal comes before any call. */
-  async function pasteControl(tag) {
-    const out = { synced: false, read: "", taken: "", pin: "", left: false, row: "" };
-    const s = await relayDeskScene(tag);
-    try {
-      out.synced = !!s.synced;
-      if (!out.synced) return out;
-      const ELSE = keyPair(true);
-      const text = "etiuda-join:" + Buffer.from(JSON.stringify({ team: s.team, relay: { rt: s.rt, url: URLV1, token: hex(32), inv: hex(16) },
-        lead: { keyId: ELSE.keyId, public: ELSE.pub, name: "Ada Quay", box: boxPair().pub }, secret: hex(16) }), "utf8").toString("base64url");
-      const seen = await s.Dk.ask("etiuda:team-join", "read", text);
-      out.read = seen && seen.refused ? "refused " + seen.refused : seen && seen.offer ? "offered" : "neither";
-      const taken = await s.Dk.ask("etiuda:team-join", "invite", text, "Desk Nine", "");
-      out.taken = taken && taken.refused ? "refused " + taken.refused : "taken";
-      const env = s.Dk.envelope(), p = (env.teamPins || {})[s.team];
-      out.pin = p && p.public === LEAD.pub ? "the old lead" : p && p.public === ELSE.pub ? "the other lead" : "none";
-      out.left = !!(env.teamLeft && env.teamLeft[s.team]);
-      const row = ((await s.Dk.ask("etiuda:team-join", "leads")).leads || []).find(r => r.team === s.team) || null;
-      out.row = row ? (row.stranded ? "left behind" : "not left behind") : "no row";
-      return out;
-    } finally {
-      await s.stop();
-    }
-  }
-  /* 939z and 939za, the test architect's point 3 on the lead box (2026-11-01 11:51): the request is written before the old pin is
-     let go. From 939l's scene the desk pastes the new lead's invitation while a folder stands where its request is written (in the
-     invitation's mirror, the desk's own place), so the write fails: the yes is refused as "silent", the desk is still left behind
-     with its notice, under the old lead, not left, its two files kept here and none put up. The folder taken away (and the request
-     the first join wrote put back), the same paste is taken. */
-  async function strandedAskFails(tag, app) {
-    const out = { synced: false, moved: 0, before: "", taken: "", row: "", pin: "", left: false, kept: false, atLead: false, puts: -1, said: -1, again: "" };
-    const s = await relayDeskScene(tag, app);
-    try {
-      out.synced = !!s.synced;
-      if (!out.synced) return out;
-      const a = await strandAway(s, false);
-      out.moved = a.moved;
-      if (out.moved !== 200) return out;
-      const rowOf = v => ((v && v.leads) || []).find(r => r.team === s.team) || null;
-      const row0 = rowOf(await s.Dk.ask("etiuda:team-join", "leads"));
-      out.before = row0 && row0.stranded ? "left behind" : "not left behind";
-      const text = await nextInvite(s, a);
-      const jf = path.join(s.mirror, "desks", s.me.id, "join.json"), aside = jf + ".lab-aside";
-      if (fs.existsSync(jf)) fs.renameSync(jf, aside);
-      fs.mkdirSync(jf);
-      const mark = deskTransport.log.length;
-      const taken = await s.Dk.ask("etiuda:team-join", "invite", text, "Desk Nine", "");
-      out.taken = taken && taken.refused ? "refused " + taken.refused : "taken";
-      await wait(50);
-      for (let i = 0; i < 3; i++) await s.pump();
-      out.puts = deskTransport.log.slice(mark).filter(l => l.startsWith("PUT ") && l.indexOf("/t/" + s.rt + "/b/") >= 0).length;
-      const env = s.Dk.envelope(), p = (env.teamPins || {})[s.team];
-      out.pin = p && p.public === LEAD.pub ? "the old lead" : p && p.public === a.NEXT.pub ? "the new lead" : "none";
-      out.left = !!(env.teamLeft && env.teamLeft[s.team]);
-      const row = rowOf(await s.Dk.ask("etiuda:team-join", "leads"));
-      out.row = row ? (row.stranded ? "left behind" : "not left behind") : "no row";
-      out.kept = read(s.mirror, a.own + "away.json") !== null && read(s.mirror, a.own + "back.json") !== null;
-      out.atLead = read(s.sMirror, a.own + "away.json") !== null || read(s.sMirror, a.own + "back.json") !== null;
-      out.said = s.Dk.said.filter(l => l.indexOf(C.STRANDED_SAID || "the line is not exported") >= 0).length;
-      fs.rmdirSync(jf);
-      if (fs.existsSync(aside)) fs.renameSync(aside, jf);
-      const again = await s.Dk.ask("etiuda:team-join", "invite", text, "Desk Nine", "");
-      out.again = again && again.refused ? "refused " + again.refused : "taken";
       return out;
     } finally {
       await s.stop();
@@ -6954,22 +4670,10 @@ if (deskOn()) try {
         + (x.arrived ? "at the lead" : "not at the lead") + ", line said " + x.said + ", team file epoch " + x.epoch + ", pin " + x.pin + ", row " + x.row
         + (x.notes ? ", " + x.notes : "") : "");
       const freed = x => left(x) && x.before === "left behind" && x.arrived && x.said === 1 && x.epoch === 2 && x.pin === "the new lead" && x.row === "none";
-      const q = await run(strandedWayOut, "939q-invite", "invite");
-      check(freed(q.x) && q.x.taken === "taken",
-        "939q a desk left behind that leaves the team and takes the new lead's invitation finds its copy, follows the new key, puts its own files"
-        + " up and loses the row's notice: " + wText(q.x) + (q.err ? ", " + q.err : ""));
       const r = await run(strandedWayOut, "939r-recopy", "recopy");
       check(freed(r.x) && r.x.recopy === 200,
         "939r a desk left behind whose copy the lead puts up again at the place its box names lands the new key's team file, follows it, puts"
         + " its own files up and loses the row's notice: " + wText(r.x) + (r.err ? ", " + r.err : ""));
-      const w = await liftApp("plant:stranded-out-invite", async app => {
-        const x = await strandedWayOut("939w", "invite", app, 8000);
-        return left(x) && x.before === "left behind" && x.taken === "taken" && !x.arrived && x.row === "{\"seen\":false}";
-      });
-      check(w.turned && w.back && w.sites === 2, "939w lifting plant:stranded-out-invite, both lines that end the state for 939q at once (a pin to"
-        + " another lead found at load, and a team file landed at the epoch above), keeps the desk left behind after it leaves and takes"
-        + " the invitation, its files not at the lead, and the product file is never written: " + w.detail + ", sites " + w.sites + ", sha "
-        + (w.back ? "restored" : "differs"));
       const x2 = await liftApp("plant:stranded-out-recopy", async app => {
         const x = await strandedWayOut("939x", "recopy", app, 8000);
         return left(x) && x.before === "left behind" && x.recopy === 200 && !x.arrived && x.row === "{\"seen\":false}";
@@ -6977,46 +4681,6 @@ if (deskOn()) try {
       check(x2.turned && x2.back && x2.sites === 2, "939x lifting plant:stranded-out-recopy, both lines that end the state for 939r at once (following"
         + " a handover, and a team file landed at the epoch above), keeps the desk left behind after the lead's re-copy, its files not at the"
         + " lead, and the product file is never written: " + x2.detail + ", sites " + x2.sites + ", sha " + (x2.back ? "restored" : "differs"));
-      const pText = x => (x ? "synced " + x.synced + ", relay move " + x.moved + ", " + x.before + ", read " + x.read + ", yes " + x.taken
-        + (x.taken === "taken" ? ", the lead shown " + x.key + ", files at the lead as it was admitted " + x.upFirst + ", uploads from the yes to admission "
-          + x.putsYes + " (from admission " + x.putsAdmitted + ")" : "")
-        + (x.arrived ? ", its two files at the lead" : "")
-        + ", team file epoch " + x.epoch + ", pin " + x.pin + ", row " + x.row : "");
-      const pasted = x => left(x) && x.before === "left behind" && x.read === "offered" && x.taken === "taken" && x.key === "the new lead's, with nothing to compare";
-      const s2 = await run(strandedPaste, "939s-release");
-      check(pasted(s2.x) && s2.x.arrived && s2.x.epoch === 2 && s2.x.pin === "the new lead" && s2.x.row === "listed",
-        "939s a desk left behind pastes the new lead's invitation as it stands: offered and taken, nothing of the lead's key shown to compare, and its own files go up"
-        + " as the team key is accepted, with no press, and it follows the new lead (MOVED: its files were kept here until It matches and only then went up): " + pText(s2.x) + (s2.err ? ", " + s2.err : ""));
-      /* RETIRED, the key step's removal: 939t, the same paste answered It does not match (the leave route): "nothing went up, the team is left with no bar, and the invitation read again is offered".
-         There is no answer to give; leaving is Settings' Leave this team (987t). */
-      const u2 = await run(pasteControl, "939u-control");
-      check(!!u2.x && u2.x.synced && u2.x.row === "not left behind" && u2.x.read === "refused pinned" && u2.x.taken === "refused pinned"
-        && u2.x.pin === "the old lead" && !u2.x.left,
-        "939u control: a desk that is not left behind, offered another lead's invitation for its team, refuses it as pinned at the read and at"
-        + " the yes, and keeps its pin: " + (u2.x ? "synced " + u2.x.synced + ", row " + u2.x.row + ", read " + u2.x.read + ", yes " + u2.x.taken
-        + ", pin " + u2.x.pin + ", left " + u2.x.left : "") + (u2.err ? ", " + u2.err : ""));
-      const v2 = await liftDesk("plant:stranded-invite", async text => {
-        const x = await strandedPaste("939v", { source: text });
-        return left(x) && x.before === "left behind" && x.read === "refused pinned" && x.taken === "refused pinned";
-      });
-      check(v2.turned && v2.back, "939v lifting plant:stranded-invite refuses the left-behind desk's paste as pinned at the read and the yes,"
-        + " and the product file is never written: " + v2.detail + ", sha " + (v2.back ? "restored" : "differs"));
-      /* RETIRED, the key step's removal: 939y, "lifting plant:stranded-match-hold lets the left-behind desk's files reach the new lead once admitted, before It matches is answered". The hold went with the answer. */
-      const zText = x => (x ? "synced " + x.synced + ", relay move " + x.moved + ", " + x.before + ", yes " + x.taken + ", row " + x.row + ", pin "
-        + x.pin + ", left " + x.left + ", its files kept here " + x.kept + ", at the lead " + x.atLead + ", uploads " + x.puts + ", line said "
-        + x.said + ", pasted again " + x.again : "");
-      const z2 = await run(strandedAskFails, "939z-ask-fails");
-      check(!!z2.x && left(z2.x) && z2.x.before === "left behind" && z2.x.taken === "refused silent" && z2.x.row === "left behind"
-        && z2.x.pin === "the old lead" && !z2.x.left && z2.x.kept && !z2.x.atLead && z2.x.puts === 0 && z2.x.said === 1 && z2.x.again === "taken",
-        "939z a desk left behind whose request cannot be written is told nothing was written and stays as it was: left behind with its notice,"
-        + " under the old lead, its files here and none up; pasted again once the place is free, it is taken: " + zText(z2.x) + (z2.err ? ", " + z2.err : ""));
-      const za = await liftDesk("plant:stranded-ask-first", async text => {
-        const x = await strandedAskFails("939za", { source: text });
-        return left(x) && x.taken === "refused silent" && x.left && x.pin === "none";
-      });
-      check(za.turned && za.back, "939za lifting plant:stranded-ask-first lets the old lead go before the request is written, so the failed write"
-        + " leaves a desk that has left the team with no request, and the product file is never written: " + za.detail + ", sha "
-        + (za.back ? "restored" : "differs"));
       const cText = x => (x ? "synced " + x.synced + ", relay move " + x.moved + ", the extra copy put " + x.extra + ", pages read by the capped catch-up "
         + x.rounds + " to entry " + x.reached + ", the next catch-up opening on line said " + x.saidCap + " and " + x.leftCap + "; at the end line said " + x.said
         + ", pin " + x.pin + ", team file epoch " + x.epoch + ", row " + x.row : "");
@@ -7159,10 +4823,9 @@ if (deskOn()) try {
   markPart("p987");
 }
   /* ---- 987t, a joined desk shows no key step, and leaving by Settings' Leave this team forgets the pin and the keys and bars nothing: a
-     relay desk joined by invitation, its page the engine's own team-join.js over its shell; the desk admitted is shown no card, no
-     "It matches" and no "It does not match", and sends no "seen"; it leaves, keys and pin forgotten and no bar; a later invitation for
-     the same team asks again and, admitted, shows no card; it leaves again, and is invited and admitted a third time. MOVED: this
-     was the key card, "It does not match" and its confirmation, and "It matches". `M` is the page module, `app` what relayDeskScene loads. ---- */
+     relay desk, its page the engine's own team-join.js over its shell; the desk admitted is shown no card, no
+     "It matches" and no "It does not match", and sends no "seen"; it leaves, keys and pin forgotten and no bar. `M` is the page module,
+     `app` what relayDeskScene loads. ---- */
   async function leaveRouteScene(tag, M, app) {
     const out = { synced: false };
     const s = await relayDeskScene(tag, app);
@@ -7221,51 +4884,11 @@ if (deskOn()) try {
         await wait(50);
         return { asked: true, first: 0, sent: ops.slice(mark).filter(o => o === "leave" || o === "forget" || o === "seen"), after: held() };
       };
-      /* The same team invites the desk again: its link opened, confirmed on the page, and the desk admitted by the lead over the relay. */
-      const invite = async () => {
-        R.clock.now += 1;
-        const inv = await relayInviteOn(s.rt, s.team);
-        s.invs.push({ id: inv.inv, key: C.inviteSealKey(inv.secret) });
-        await s.studio.kick(); await s.studio.idle();
-        /* P2: no paste box; the invitation arrives as the link the lead sends, which the shell offers and the page confirms. */
-        M.wireTeamJoin();
-        const got = s.Dk.api.acceptLink("etiuda:join#" + inv.text.slice("etiuda-join:".length));
-        if (got && got.offer) took({ offer: got.offer });
-        const offer = M.inviteHeld();
-        const confirm = shownText(M.teamJoinEmptyHtml());
-        const r = { offered: !!(offer && offer.offer), again: confirm.indexOf("Join it again?") >= 0, joined: false, card: false };
-        if (!r.offered) { await press("back"); return r; }
-        const joinRel = "desks/" + s.me.id + "/join.json", was = read(s.sMirror, joinRel);
-        await press("invite");
-        await until(async () => { await s.pump(); const now = read(s.sMirror, joinRel); return !!now && now !== was; }, 8000);
-        rev += 1;
-        put(s.sMirror, C.TEAM_NAME, s.doc({ rev, roster: [s.entry(key1, 1)] }));
-        await s.studio.kick(); await s.studio.idle();
-        r.joined = await until(async () => {
-          await s.pump();
-          const h = held(), here = s.Dk.api.relayHere();
-          return h.pin && h.keys && !!here && here.joining === false;
-        }, 30000);
-        s.invs.length = 0;
-        r.card = r.joined && await keyCard();
-        return r;
-      };
       out.card0 = await keyCard();
       out.leave1 = await mismatch();
-      out.invite1 = await invite();
-      out.leave2 = out.invite1.card ? await mismatch() : null;
-      out.invite2 = out.leave2 ? await invite() : null;
-      if (out.invite2 && out.invite2.card) {
-        const page = await refresh();
-        out.match = { sent: ops.filter(o => o === "seen" || o === "forget"), after: held(),
-          card: page.indexOf("You are on the team") >= 0, catalog: factsOf(s.Dk.api.readCatalog() || "") === 1 };
-      }
       const left = x => !!x && x.sent.length === 1 && x.sent[0] === "leave"
         && !x.after.pin && !x.after.keys && x.after.left && !x.after.seen;
-      const back = x => !!x && x.offered && x.again && x.joined && x.card;
-      out.ok = out.card0 && left(out.leave1) && back(out.invite1) && left(out.leave2) && back(out.invite2)
-        && !!out.match && out.match.sent.length === 0 && out.match.after.pin && out.match.after.keys && !out.match.after.seen
-        && !out.match.after.barred && !out.match.after.left && !out.match.card && out.match.catalog;
+      out.ok = out.card0 && left(out.leave1);
       return out;
     } finally {
       document.querySelector = docWas.querySelector;
@@ -7281,12 +4904,7 @@ if (deskOn()) try {
       const lv = v => (v ? "sent " + (v.sent.join("+") || "nothing")
         + ", pin " + (v.after.pin ? "kept" : "gone") + ", keys " + (v.after.keys ? "kept" : "gone") + ", leave " + (v.after.left ? "kept" : "none")
         + ", bar " + (v.after.barred ? (v.after.left ? "with a leave" : "with no leave") : "none") : "not reached");
-      const iv = v => (v ? (v.offered ? "offered" + (v.again ? " as Join it again" : " without Join it again") : "refused") + ", admitted " + v.joined
-        + ", key shown " + v.card : "not reached");
-      return "synced " + x.synced + "; key shown " + x.card0 + "; first leave: " + lv(x.leave1) + "; invited again: " + iv(x.invite1)
-        + "; second leave: " + lv(x.leave2) + "; invited a third time: " + iv(x.invite2) + "; after the third admission: "
-        + (x.match ? "sent " + (x.match.sent.join("+") || "no seen") + ", pin " + x.match.after.pin + ", seen record " + x.match.after.seen + ", bar " + x.match.after.barred
-          + ", key card " + (x.match.card ? "still shown" : "gone") + ", catalog " + (x.match.catalog ? "reads" : "does not read") : "not reached");
+      return "synced " + x.synced + "; key shown " + x.card0 + "; leave: " + lv(x.leave1);
     };
 
   
@@ -7294,18 +4912,18 @@ if (deskOn()) try {
       const TJm = await import(pathToFileURL(path.join(ROOT, "src", "modules", "team-join.js")).href + "?leave-route");
       const t = await run(leaveRouteScene, "987t", TJm);
       check(!!t.x && t.x.ok === true,
-        "987t a joined desk shows no key step (MOVED: the key card, It does not match and It matches); Leave this team forgets keys and pin, no bar; a later"
-        + " invitation for the same team asks again and, admitted, shows no card; it leaves again, and joins a third time, no \"seen\" ever sent: "
+        "987t a joined desk shows no key step (MOVED: the key card, It does not match and It matches); Leave this team forgets keys and pin, no bar,"
+        + " and no \"seen\" is sent: "
         + leaveText(t.x) + (t.err ? ", " + t.err : ""));
-      if (PLANTS_OFF) skip("987v lifting plant:leave-remembers bars the team, so a later invitation is refused");
+      if (PLANTS_OFF) skip("987v lifting plant:leave-remembers bars the team after Leave this team");
       else {
         const v = await liftDesk("plant:leave-remembers", async next => {
           const x = await run(leaveRouteScene, "987v", TJm, { src: next });
           return !!x.x && x.x.synced && !!x.x.leave1 && x.x.leave1.sent.join() === "leave" && x.x.leave1.after.barred
-            && !x.x.leave1.after.left && !!x.x.invite1 && x.x.invite1.offered && !x.x.invite1.again;
+            && !x.x.leave1.after.left;
         });
-        check(v.turned && v.back, "987v lifting plant:leave-remembers, the leave keeps no date, so a later invitation for the team is not offered as Join it again"
-          + " (FAIL 987t; MOVED: the team stayed barred and the invitation was refused), and the product file is never written: " + v.detail + ", sha " + (v.back ? "restored" : "differs"));
+        check(v.turned && v.back, "987v lifting plant:leave-remembers, the leave keeps no date, so the team stays barred after Leave this team"
+          + " (FAIL 987t), and the product file is never written: " + v.detail + ", sha " + (v.back ? "restored" : "differs"));
       }
     }
   }
@@ -7348,7 +4966,7 @@ if (deskOn()) try {
     const DESK8 = keyPair(true);
     const rt8 = hex(16), team8 = "t-" + hex(8);
     const pin8 = { teamId: team8, rt: rt8, lead: { keyId: LEAD8.keyId, public: LEAD8.pub } };
-    const SEAL8 = crypto.randomBytes(32), INV8 = hex(16), TOKEN8 = hex(32);
+    const lbox8 = dxPair(), dbox8 = dxPair(), door8 = hex(16);
     const leadW = { keyId: LEAD8.keyId, privateKey: LEAD8.privateKey };
     function net8(forged) {
       const puts = [];
@@ -7363,8 +4981,8 @@ if (deskOn()) try {
         if (method === "POST" && u.endsWith("/hello")) return ok({ challenge: "ab".repeat(16) });
         if (method === "POST" && u.endsWith("/session")) {
           const parsed = JSON.parse(body.toString("utf8"));
-          /* A key-only hello is not enrolled. The token hello also names this desk's key, and that one is the invitation's session. */
-          if (parsed.invite) return ok({ session: "cd".repeat(32) });
+          /* A key-only hello is not enrolled. The door's hello also names this desk's key, and that one is the request's session. */
+          if (parsed.door) return ok({ session: "cd".repeat(32), invite: true, door: door8 });
           if (parsed.key) return { status: 403, header: () => null, bytes: Buffer.from(JSON.stringify({ error: "not-enrolled", said: "That key is not enrolled for this team." })) };
           return ok({ session: "cd".repeat(32) });
         }
@@ -7385,12 +5003,13 @@ if (deskOn()) try {
       fs.mkdirSync(path.join(mirror, "desks", DESK8.keyId), { recursive: true });
       C.writeWhole(path.join(mirror, ...rel.split("/")), "{\"kind\":\"join\"}\n");
       const n = net8(forged);
+      const cur = { door: certA4(DESK8.pub, hex(16), R.clock.now), box: lbox8.pub, inv: "" };
       const ch = C.createChannel({
         rt: rt8, url: URLV1, mirror, stateFile: path.join(LAB, "f8-" + tag + ".json"),
         watch: false, pollMs: 1e9, pin: () => pin8,
-        me: () => ({ keyId: DESK8.keyId, public: DESK8.pub, privateKey: DESK8.privateKey, place: "desk:" + DESK8.keyId }),
-        keyFor: () => null, sealEpoch: () => null,
-        invite: () => ({ inv: INV8, token: TOKEN8, seal: SEAL8 }),
+        me: () => ({ keyId: DESK8.keyId, public: DESK8.pub, privateKey: DESK8.privateKey, place: "desk:" + DESK8.keyId, box: dbox8.pub }),
+        agree: peer => dxAgree(dbox8, peer), keyFor: () => null, sealEpoch: () => null,
+        invite: () => cur, seat: () => cur.door, onDoor: id => { cur.inv = id; },
         request: n.request, connect: () => null, say() {},
       });
       ch.start();
@@ -9328,10 +6947,11 @@ if (partOn("p970y")) {
   }
 }
 
-/* An invitation's one upload whose reply never came back. The next cycle is told the token is spent, which is that upload
-   already held: it counts as sent, the wrap is forgotten, and the cycle after reads the answer. */
+/* A door request's one upload whose reply never came back. The next cycle is told the request is spent, which is that upload
+   already held: it counts as sent, and the cycle after reads the answer. */
 async function lostReply(mod, label) {
-  const rt = hex(16), who = keyPair(true), seal = crypto.randomBytes(32), inv = hex(16), token = hex(32);
+  const rt = hex(16), who = keyPair(true), inv = hex(16), lbox = dxPair(), dbox = dxPair();
+  const cur = { door: certA4(who.pub, hex(16), R.clock.now), box: lbox.pub, inv: "" };
   const mirror = path.join(LAB, label), stateFile = path.join(LAB, label + ".json");
   const n = { put: 0, since: 0, answer: 0, gone: 0 };
   const request = async (method, url, headers, body) => {
@@ -9340,8 +6960,8 @@ async function lostReply(mod, label) {
     if (method === "POST" && u.endsWith("/hello")) return json({ challenge: hex(16) });
     if (method === "POST" && u.endsWith("/session")) {
       const asked = JSON.parse(Buffer.from(body).toString("utf8"));
-      if (asked.invite) return json({ session: hex(32) });
-      return json({ session: hex(32), invite: true });
+      if (asked.door) return json({ session: hex(32), invite: true, door: inv });
+      return json({ error: "not-enrolled" }, 403);
     }
     if (method === "GET" && u.indexOf("/since/") >= 0) {
       n.since += 1;
@@ -9359,8 +6979,8 @@ async function lostReply(mod, label) {
   put(mirror, "desks/" + who.keyId + "/join.json", "{\"kind\":\"etiuda-join-request\"}\n");
   const ch = mod.createChannel({ rt, url: URLV1, mirror, stateFile, watch: false, pollMs: 1e9,
     pin: () => ({ teamId: "t-lost-reply", rt, lead: { keyId: LEAD.keyId, public: LEAD.pub } }),
-    me: () => ({ keyId: who.keyId, public: who.pub, privateKey: who.privateKey, place: "desk:" + who.keyId, box: hex(32) }),
-    invite: () => ({ inv, token, seal }),
+    me: () => ({ keyId: who.keyId, public: who.pub, privateKey: who.privateKey, place: "desk:" + who.keyId, box: dbox.pub }),
+    agree: peer => dxAgree(dbox, peer), invite: () => cur, seat: () => cur.door, onDoor: id => { cur.inv = id; },
     onWrapGone: () => { n.gone += 1; },
     keyFor: () => null, sealEpoch: () => null, request, connect: null });
   ch.start();
@@ -9378,14 +6998,14 @@ if (partOn("p966f")) {
   try {
     markPart("p966f");
     const lost = await lostReply(C, "lost-reply");
-    check(lost.put === 2 && lost.sinceAfter === 0 && lost.answer === 1 && lost.marked && lost.gone === 1,
-      "966f an upload refused token-spent on the invitation's own session, after a send whose reply was lost, is counted as sent: the wrap is forgotten, the request is marked and the answer is read: uploads "
-      + lost.put + ", since after it was marked " + lost.sinceAfter + ", answer reads " + lost.answer + ", wrap forgotten " + lost.gone + ", marked " + lost.marked);
+    check(lost.put === 2 && lost.sinceAfter === 0 && lost.answer === 1 && lost.marked,
+      "966f an upload refused token-spent on the door request's own session, after a send whose reply was lost, is counted as sent: the request is marked and the answer is read: uploads "
+      + lost.put + ", since after it was marked " + lost.sinceAfter + ", answer reads " + lost.answer + ", marked " + lost.marked);
     const spentPlant = await liftChannel("plant:spent-sent", async mod => {
       const x = await lostReply(mod, "lost-reply-plant");
-      return !x.marked && x.answer === 0 && x.gone === 0;
+      return !x.marked && x.answer === 0;
     });
-    check(spentPlant.turned && spentPlant.back, "966g lifting plant:spent-sent leaves that refusal a halt, so the request is not marked, the wrap is kept and the answer is not read, and the product file is never written: "
+    check(spentPlant.turned && spentPlant.back, "966g lifting plant:spent-sent leaves that refusal a halt, so the request is not marked and the answer is not read, and the product file is never written: "
       + spentPlant.detail + ", sha " + (spentPlant.back ? "restored" : "differs"));
   } catch (e) {
     check(false, "harness (the leg 966f): " + (e && e.stack ? e.stack : e));
@@ -9396,13 +7016,9 @@ if (partOn("p966f")) {
    each further reply up to `losses`; the next answer is token-spent and is counted as sent. Cancel then removes the
    request, and the withdrawal is admitted only where the id recorded as sent is the one the relay holds as asked. */
 async function lostWithdraw(mod, label, losses) {
-  const rt = hex(16), who = keyPair(true), secret = hex(16), inv = hex(16), token = hex(32);
-  const made = await admin("POST", "/relay/v1/teams", createBody(rt, R.clock.now));
-  if (made.status !== 200) throw new Error("a team was not made: " + JSON.stringify(made.json));
-  const add = [{ id: inv, hash: sha(Buffer.from(token, "utf8")) }], at = R.clock.now;
-  const reg = await admin("POST", "/relay/v1/t/" + rt + "/invites", { add, drop: [], t: at,
-    sig: signHex(LEAD, core.invitesBytes(rt, at, add, [])) });
-  if (reg.status !== 200) throw new Error("an invitation was not registered: " + JSON.stringify(reg.json));
+  const who = keyPair(true), tm = await freshTeam([]), rt = tm.rt, door = await dxDoor(tm);
+  const cur = { door: certA4(who.pub, door.ref, R.clock.now), box: door.leadBox.pub, inv: "" };
+  const dbox = dxPair();
   const rel = "desks/" + who.keyId + "/join.json";
   const mirror = path.join(LAB, label);
   const t = transport(label);
@@ -9416,22 +7032,21 @@ async function lostWithdraw(mod, label, losses) {
   const ch = mod.createChannel({
     rt, url: URLV1, mirror, stateFile: path.join(LAB, label + ".json"), watch: false, pollMs: 1e9,
     pin: () => ({ teamId: "t-" + rt.slice(0, 8), rt, lead: { keyId: LEAD.keyId, public: LEAD.pub } }),
-    me: () => ({ keyId: who.keyId, public: who.pub, privateKey: who.privateKey, place: "desk:" + who.keyId }),
-    invite: () => ({ inv, token, seal: mod.inviteSealKey(secret) }),
-    seat: () => seatFor(who),
-    keyFor: () => null, sealEpoch: () => null, request, connect: null,
+    me: () => ({ keyId: who.keyId, public: who.pub, privateKey: who.privateKey, place: "desk:" + who.keyId, box: dbox.pub }),
+    agree: peer => dxAgree(dbox, peer), invite: () => cur, seat: () => cur.door, onDoor: id => { cur.inv = id; },
+    keyFor: () => null, sealEpoch: () => null, request, connect: t.connect,
   });
   try {
     ch.start();
     await ch.idle();
     for (let i = 0; i < losses; i++) { ch.kick(); await ch.idle(); }
     const sent = ch.program.state().sent[rel];
-    const asked = (R.stores.get(rt).get("inv:" + inv) || {}).asked || null;
+    const asked = (R.stores.get(rt).get("inv:" + cur.inv) || {}).asked || null;
     const recorded = sent ? sent.id : null;
     fs.unlinkSync(path.join(mirror, "desks", who.keyId, "join.json"));
     ch.kick();
     await ch.idle();
-    const row = R.stores.get(rt).get("inv:" + inv) || {};
+    const row = R.stores.get(rt).get("inv:" + cur.inv) || {};
     return { recorded, asked, same: !!(recorded && recorded === asked), withdrawn: row.withdrawn === true && row.asked === recorded };
   } finally {
     await ch.stop();
@@ -9443,7 +7058,7 @@ if (partOn("p966h")) {
     const one = await lostWithdraw(C, "lost-withdraw-1", 1);
     const two = await lostWithdraw(C, "lost-withdraw-2", 2);
     check(one.same && one.withdrawn && two.same && two.withdrawn,
-      "966h an invitation upload whose reply was lost, and a retry refused token-spent, is recorded under the id the relay holds as asked, however many replies were lost, and Cancel's withdrawal is admitted: one lost reply, recorded "
+      "966h a door request upload whose reply was lost, and a retry refused token-spent, is recorded under the id the relay holds as asked, however many replies were lost, and Cancel's withdrawal is admitted: one lost reply, recorded "
       + one.recorded + ", asked " + one.asked + ", withdrawn " + one.withdrawn + "; two lost replies, recorded "
       + two.recorded + ", asked " + two.asked + ", withdrawn " + two.withdrawn);
     const lostPlant = await liftChannel("plant:lost-id", async mod => {
@@ -10817,28 +8432,19 @@ if (partOn("p_pg9")) {
   }
 }
 
-/* ---- a joining desk that also owes another file. Only join.json may be sealed under the invitation, so the other
+/* ---- a joining desk that also owes another file. Only join.json may be sealed under the door's session, so the other
    file cannot spend that one upload. in-use.ec is listed before join.json. ---- */
 async function joinFirst(mod) {
   const k1 = crypto.randomBytes(32);
   const deskKey = keyPair(true);
   const tm = await freshTeam([]);
-  const secret = hex(16), inv = hex(16), token = hex(32), ki = C.inviteSealKey(secret);
-  const at = R.clock.now;
-  const add = [{ id: inv, hash: sha(Buffer.from(token, "utf8")) }];
-  const made = await admin("POST", "/relay/v1/t/" + tm.rt + "/invites", { add, drop: [], t: at,
-    sig: signHex(LEAD, core.invitesBytes(tm.rt, at, add, [])) });
-  if (made.status !== 200) throw new Error("an invitation was not made: " + JSON.stringify(made.json));
+  const door = await dxDoor(tm);
   const tag = tm.rt.slice(0, 8);
-  const lead = opened(mod, "s3-lead-" + tag, tm, LEAD, "root", {
-    keyFor: e => (e === 1 ? k1 : null), sealEpoch: () => 1, inviteKeys: () => [{ id: inv, key: ki }],
-  });
+  const lead = dxLead(mod, "s3-lead-" + tag, tm, door, { keyFor: e => (e === 1 ? k1 : null), sealEpoch: () => 1 });
   put(lead.mirror, C.TEAM_NAME, teamBody(tm, 1, 1, []));
   lead.ch.start();
   await lead.ch.idle();
-  const desk = opened(mod, "s3-desk-" + tag, tm, deskKey, "desk:" + deskKey.keyId, {
-    keyFor: () => null, sealEpoch: () => null, invite: () => ({ inv, token, seal: ki }),
-  });
+  const desk = dxDesk(mod, "s3-desk-" + tag, tm, door, deskKey);
   const relJoin = "desks/" + deskKey.keyId + "/join.json";
   const relUse = "desks/" + deskKey.keyId + "/in-use.ec";
   const JOIN = "{\"kind\":\"etiuda-join\",\"note\":\"asking\"}\n";
@@ -10850,7 +8456,7 @@ async function joinFirst(mod) {
   await once(lead);
   const uploads = relayStore(tm.rt).dump().map(([k, v]) => [k, JSON.parse(v)])
     .filter(([k, v]) => k.startsWith("blob:") && v.writer === deskKey.keyId).length;
-  const rec = relayStore(tm.rt).get("inv:" + inv) || {};
+  const rec = relayStore(tm.rt).get("inv:" + desk.cur.inv) || {};
   const out = { joinAtLead: read(lead.mirror, relJoin), useAtLead: read(lead.mirror, relUse), uploads,
     uploaded: rec.uploaded === true, invited: desk.prog.state().invited === true, join: JOIN };
   await lead.ch.stop();
@@ -10862,90 +8468,18 @@ if (partOn("p954")) {
     markPart("p954");
     const joined = await joinFirst(C);
     check(joined.joinAtLead === joined.join && joined.useAtLead === null && joined.uploads === 1 && joined.uploaded && joined.invited,
-      "954a a joining desk owing another file in its place still sends join.json as its invitation's one upload: the request "
+      "954a a joining desk owing another file in its place still sends join.json as its door request's one upload: the request "
       + (joined.joinAtLead === joined.join ? "at the lead" : "not at the lead") + ", the other file "
       + (joined.useAtLead === null ? "not taken" : "taken") + ", uploads " + joined.uploads
-      + ", the invitation " + (joined.uploaded ? "uploaded" : "not uploaded"));
+      + ", the request " + (joined.uploaded ? "uploaded" : "not uploaded"));
     const planted = await liftChannel("plant:invite-join", async mod => {
       const x = await joinFirst(mod);
       return x.joinAtLead === null && x.useAtLead === null && x.uploads === 1 && x.uploaded;
     });
-    check(planted.turned && planted.back, "954b lifting plant:invite-join lets the other file spend the invitation's one upload, and the product file is never written: "
+    check(planted.turned && planted.back, "954b lifting plant:invite-join lets the other file spend the door request's one upload, and the product file is never written: "
       + planted.detail + ", sha " + (planted.back ? "restored" : "differs"));
   } catch (e) {
     check(false, "harness (the leg 954a): " + (e && e.stack ? e.stack : e));
-  }
-}
-
-/* ---- a token hello the relay answers 500. The token stays unused, so the next cycle sends it and the request goes.
-   The answer is a status, not a throw, so the cycle does not retry by itself. ---- */
-async function tokenKept(mod) {
-  const k1 = crypto.randomBytes(32);
-  const deskKey = keyPair(true);
-  const tm = await freshTeam([]);
-  const secret = hex(16), inv = hex(16), token = hex(32), ki = C.inviteSealKey(secret);
-  const at = R.clock.now;
-  const add = [{ id: inv, hash: sha(Buffer.from(token, "utf8")) }];
-  const made = await admin("POST", "/relay/v1/t/" + tm.rt + "/invites", { add, drop: [], t: at,
-    sig: signHex(LEAD, core.invitesBytes(tm.rt, at, add, [])) });
-  if (made.status !== 200) throw new Error("an invitation was not made: " + JSON.stringify(made.json));
-  const tag = tm.rt.slice(0, 8);
-  const lead = opened(mod, "s4-lead-" + tag, tm, LEAD, "root", {
-    keyFor: e => (e === 1 ? k1 : null), sealEpoch: () => 1, inviteKeys: () => [{ id: inv, key: ki }],
-  });
-  put(lead.mirror, C.TEAM_NAME, teamBody(tm, 1, 1, []));
-  lead.ch.start();
-  await lead.ch.idle();
-  const deskT = transport("s4-desk-" + tag);
-  let tokenPosts = 0;
-  const desk = opened(mod, "s4-desk-" + tag, tm, deskKey, "desk:" + deskKey.keyId, {
-    keyFor: () => null, sealEpoch: () => null, invite: () => ({ inv, token, seal: ki }),
-    connect: deskT.connect,
-    request: async (m, u, h, b) => {
-      if (m === "POST" && /\/session$/.test(String(u))) {
-        let body = null;
-        try { body = JSON.parse(Buffer.from(b || "").toString("utf8")); } catch { body = null; }
-        if (body && body.invite !== undefined) {
-          tokenPosts++;
-          if (tokenPosts === 1) return { status: 500, header: () => null, bytes: Buffer.from("down") };
-        }
-      }
-      return deskT.request(m, u, h, b);
-    },
-  });
-  const relJoin = "desks/" + deskKey.keyId + "/join.json";
-  const JOIN = "{\"kind\":\"etiuda-join\",\"note\":\"after a refused hello\"}\n";
-  put(desk.mirror, relJoin, JOIN);
-  desk.ch.start();
-  await desk.ch.idle();
-  const afterFirst = { used: desk.prog.state().tokenUsed === true, posts: tokenPosts, join: read(lead.mirror, relJoin) };
-  await once(desk);
-  await once(lead);
-  const uploads = relayStore(tm.rt).dump().map(([k, v]) => [k, JSON.parse(v)])
-    .filter(([k, v]) => k.startsWith("blob:") && v.writer === deskKey.keyId).length;
-  const out = { afterFirst, posts: tokenPosts, joinAtLead: read(lead.mirror, relJoin), uploads,
-    used: desk.prog.state().tokenUsed === true, join: JOIN };
-  await lead.ch.stop();
-  await desk.ch.stop();
-  return out;
-}
-if (partOn("p955")) {
-  try {
-    markPart("p955");
-    const kept = await tokenKept(C);
-    check(!kept.afterFirst.used && kept.afterFirst.posts === 1 && kept.afterFirst.join === null
-      && kept.posts === 2 && kept.joinAtLead === kept.join && kept.uploads === 1 && kept.used,
-      "955a a first token hello answered 500 leaves the token unused, and the next try sends it: after the 500, token "
-      + (kept.afterFirst.used ? "used" : "unused") + ", hellos " + kept.afterFirst.posts + "; on the next try, hellos " + kept.posts
-      + ", the request " + (kept.joinAtLead === kept.join ? "at the lead" : "not at the lead") + ", uploads " + kept.uploads);
-    const planted = await liftChannel("plant:token-kept", async mod => {
-      const x = await tokenKept(mod);
-      return x.afterFirst.used && x.afterFirst.posts === 1 && x.posts === 1 && x.joinAtLead === null && x.uploads === 0;
-    });
-    check(planted.turned && planted.back, "955b lifting plant:token-kept marks the token used on the 500, so the next try never sends it, and the product file is never written: "
-      + planted.detail + ", sha " + (planted.back ? "restored" : "differs"));
-  } catch (e) {
-    check(false, "harness (the leg 955a): " + (e && e.stack ? e.stack : e));
   }
 }
 
@@ -11736,223 +9270,28 @@ if (partOn("p925")) {
   }
 }
 
-/* A second invitation for the same team, after the first was used and withdrawn. The old id stays spent. */
-async function addInvite(rt, id, token, drop) {
-  const add = [{ id, hash: sha(Buffer.from(token, "utf8")) }];
-  const at = R.clock.now;
-  return admin("POST", "/relay/v1/t/" + rt + "/invites", { add, drop: drop || [], t: at,
-    sig: signHex(LEAD, core.invitesBytes(rt, at, add, drop || [])) });
-}
-async function secondInvite(mod) {
-  const k1 = crypto.randomBytes(32);
-  const deskKey = keyPair(true);
-  const tm = await freshTeam([]);
-  const inv1 = hex(16), token1 = hex(32), ki1 = C.inviteSealKey(hex(16));
-  const inv2 = hex(16), token2 = hex(32), ki2 = C.inviteSealKey(hex(16));
-  if ((await addInvite(tm.rt, inv1, token1)).status !== 200) throw new Error("the first invitation was not made");
-  const tag = tm.rt.slice(0, 8);
-  const live = [{ id: inv1, key: ki1 }];
-  let current = { inv: inv1, token: token1, seal: ki1 };
-  const lead = opened(mod, "961a-lead-" + tag, tm, LEAD, "root", {
-    keyFor: e => (e === 1 ? k1 : null), sealEpoch: () => 1, inviteKeys: () => live.slice(),
-  });
-  put(lead.mirror, C.TEAM_NAME, teamBody(tm, 1, 1, []));
-  lead.ch.start();
-  await lead.ch.idle();
-  const desk = opened(mod, "961a-desk-" + tag, tm, deskKey, "desk:" + deskKey.keyId, {
-    keyFor: () => null, sealEpoch: () => null, invite: () => current,
-  });
-  const rel = "desks/" + deskKey.keyId + "/join.json";
-  const JOIN1 = "{\"kind\":\"etiuda-join\",\"note\":\"first ask\"}\n";
-  const JOIN2 = "{\"kind\":\"etiuda-join\",\"note\":\"second ask\"}\n";
-  const JOIN3 = "{\"kind\":\"etiuda-join\",\"note\":\"old id again\"}\n";
-  put(desk.mirror, rel, JOIN1);
-  desk.ch.start();
-  await desk.ch.idle();
-  await once(lead);
-  const first = read(lead.mirror, rel) === JOIN1;
-  const moved = await addInvite(tm.rt, inv2, token2, [inv1]);
-  live.length = 0;
-  live.push({ id: inv2, key: ki2 });
-  current = { inv: inv2, token: token2, seal: ki2 };
-  put(desk.mirror, rel, JOIN2);
-  await once(desk);
-  await once(lead);
-  const second = read(lead.mirror, rel);
-  const st = desk.prog.state();
-  const ids = st.tokenUsedIds || {};
-  current = { inv: inv1, token: token1, seal: ki1 };
-  put(desk.mirror, rel, JOIN3);
-  await once(desk);
-  await once(lead);
-  const third = read(lead.mirror, rel);
-  const out = { first, moved: moved.status === 200, second, join2: JOIN2, third, join3: JOIN3,
-    spent: ids[inv1] === true, tokenUsed: st.tokenUsed === true };
-  await lead.ch.stop();
-  await desk.ch.stop();
-  return out;
-}
-/* Removed at the same epoch, then one join through an invitation registered after that, and not through one from before. */
-async function rejoinDesk(mod) {
-  const k1 = crypto.randomBytes(32), k2 = crypto.randomBytes(32);
-  const deskKey = keyPair(true);
-  const tm = await freshTeam([deskKey]);
-  const tag = tm.rt.slice(0, 8);
-  const invOld = hex(16), tokenOld = hex(32), kiOld = C.inviteSealKey(hex(16));
-  const inv2 = hex(16), token2 = hex(32), ki2 = C.inviteSealKey(hex(16));
-  if ((await addInvite(tm.rt, invOld, tokenOld)).status !== 200) throw new Error("the earlier invitation was not made");
-  const keys = new Map([[1, k1], [2, k2]]);
-  let sealAt = 1;
-  const live = [];
-  let current = null;
-  const lead = opened(mod, "961c-lead-" + tag, tm, LEAD, "root", {
-    keyFor: e => keys.get(e) || null, sealEpoch: () => sealAt, inviteKeys: () => live.slice(),
-  });
-  const doc1 = JSON.parse(teamBody(tm, 1, 1, [member(deskKey)]));
-  const doc2 = JSON.parse(teamBody(tm, 1, 2, []));
-  put(lead.mirror, C.TEAM_NAME, teamBody(tm, 1, 1, [member(deskKey)]));
-  lead.prog.loadTeamFile(doc1);
-  lead.ch.start();
-  await lead.ch.idle();
-  const desk = opened(mod, "961c-desk-" + tag, tm, deskKey, "desk:" + deskKey.keyId, {
-    keyFor: e => keys.get(e) || null, sealEpoch: () => 1, invite: () => current,
-  });
-  desk.ch.start();
-  await settle(lead, desk);
-  await desk.ch.stop();
-  put(lead.mirror, C.TEAM_NAME, teamBody(tm, 1, 2, []));
-  lead.prog.loadTeamFile(doc2);
-  await once(lead);
-  const tDrop = R.clock.now;
-  const dropped = await admin("POST", "/relay/v1/t/" + tm.rt + "/devices", { keys: [], rev: 2, t: tDrop,
-    sig: signHex(LEAD, core.devicesBytes(tm.rt, 2, tDrop, [])) });
-  R.clock.now += 1;
-  if ((await addInvite(tm.rt, inv2, token2)).status !== 200) throw new Error("the later invitation was not made");
-  live.push({ id: inv2, key: ki2 });
-  current = { inv: inv2, token: token2, seal: ki2 };
-  const rel = "desks/" + deskKey.keyId + "/join.json";
-  const JOIN = "{\"kind\":\"etiuda-join\",\"note\":\"back\"}\n";
-  const OLD = "{\"kind\":\"etiuda-join\",\"note\":\"too early\"}\n";
-  put(desk.mirror, rel, JOIN);
-  desk.ch.start();
-  await desk.ch.idle();
-  await once(lead);
-  const atLead = read(lead.mirror, rel) === JOIN;
-  current = { inv: invOld, token: tokenOld, seal: kiOld };
-  put(desk.mirror, rel, OLD);
-  await once(desk);
-  await once(lead);
-  const oldHeld = read(lead.mirror, rel) === JOIN;
-  const back = [{ id: deskKey.keyId, pub: deskKey.pub, desk: deskKey.keyId }];
-  const tBack = R.clock.now;
-  await admin("POST", "/relay/v1/t/" + tm.rt + "/devices", { keys: back, rev: 3, t: tBack,
-    sig: signHex(LEAD, core.devicesBytes(tm.rt, 3, tBack, back)) });
-  sealAt = 2;
-  const GUIDE = "epoch-two\n";
-  put(lead.mirror, C.TEAM_NAME, teamBody(tm, 2, 1, [member(deskKey)]));
-  lead.prog.loadTeamFile(JSON.parse(teamBody(tm, 2, 1, [member(deskKey)])));
-  put(lead.mirror, "guide.ec", GUIDE);
-  await once(lead);
-  current = null;
-  await once(desk);
-  await once(desk);
-  let named = false;
-  try {
-    const doc = JSON.parse(read(desk.mirror, C.TEAM_NAME));
-    named = doc.epoch === 2 && Array.isArray(doc.roster) && doc.roster.some(row => row.desk && row.desk.id === deskKey.keyId);
-  } catch { named = false; }
-  const guide = read(desk.mirror, "guide.ec") === GUIDE;
-  const out = { atLead, oldHeld, admitted: named && guide, dropped: dropped.status === 200, guide: read(desk.mirror, "guide.ec") };
-  await lead.ch.stop();
-  await desk.ch.stop();
-  return out;
-}
-if (partOn("p961l")) {
-  try {
-    markPart("p961l");
-    const again = await secondInvite(C);
-    check(again.first && again.moved && again.second === again.join2 && again.spent && again.tokenUsed && again.third === again.join2,
-      "961l a new invitation is unspent after an earlier one was used and withdrawn, and the old id stays spent: first "
-      + (again.first ? "at the lead" : "missing") + ", second " + (again.second === again.join2 ? "at the lead" : JSON.stringify(again.second))
-      + ", old id " + (again.spent ? "spent" : "not spent") + ", token used " + again.tokenUsed
-      + ", presenting the old id " + (again.third === again.join2 ? "changes nothing" : "wrote " + JSON.stringify(again.third)));
-    const planted = await liftChannel("plant:token-by-id", async mod => {
-      const x = await secondInvite(mod);
-      return x.first && x.moved && x.second !== x.join2;
-    });
-    check(planted.turned && planted.back, "961m lifting plant:token-by-id blocks the new invitation, and the product file is never written: "
-      + planted.detail + ", sha " + (planted.back ? "restored" : "differs"));
-    const back = await rejoinDesk(C);
-    check(back.dropped && back.atLead && back.oldHeld && back.admitted,
-      "961c a removed desk uploads one join through an invitation registered after its removal, not through an earlier one, and is admitted"
-      + " at the new epoch: join " + (back.atLead ? "at the lead" : "missing") + ", the earlier invitation "
-      + (back.oldHeld ? "refused" : "not refused") + ", epoch 2 " + (back.admitted ? "in the mirror" : "missing, guide " + JSON.stringify(back.guide)));
-    const removed = await liftChannel("plant:removed-token", async mod => {
-      const x = await rejoinDesk(mod);
-      return x.atLead === false;
-    });
-    check(removed.turned && removed.back, "961d lifting plant:removed-token sends no join after removal, and the product file is never written: "
-      + removed.detail + ", sha " + (removed.back ? "restored" : "differs"));
-    const asked = await liftChannel("plant:ask-rejoin", async mod => {
-      const x = await rejoinDesk(mod);
-      return x.atLead === false;
-    });
-    check(asked.turned && asked.back, "961e lifting plant:ask-rejoin leaves the lead's mirror without the join, and the product file is never written: "
-      + asked.detail + ", sha " + (asked.back ? "restored" : "differs"));
-  } catch (e) {
-    check(false, "harness (the leg 961l): " + (e && e.stack ? e.stack : e));
-  }
-}
-
-/* One channel across two invitations (board 918). A desk's invitation session serves one upload; after it the desk asks each
-   cycle whether the lead has enrolled its key, and a second invitation gets a session of its own. The first invitation
-   stays registered here (nothing withdraws it), so the relay does not close its session and the channel must not reuse it. */
+/* A desk joining at a team's door: its request goes up as the door's one upload. After it the desk asks each cycle whether the lead has
+   enrolled its key: a device session goes on as any desk's, and the request's session reads the lead's answer alone. */
 async function invitedDesk(mod, name) {
   const k1 = crypto.randomBytes(32);
   const deskKey = keyPair(true);
   const tm = await freshTeam([]);
+  const door = await dxDoor(tm);
   const tag = tm.rt.slice(0, 8);
-  const inv1 = hex(16), token1 = hex(32), ki1 = C.inviteSealKey(hex(16));
-  if ((await addInvite(tm.rt, inv1, token1)).status !== 200) throw new Error("the first invitation was not made");
-  const live = [{ id: inv1, key: ki1 }];
-  let current = { inv: inv1, token: token1, seal: ki1 };
-  const lead = opened(mod, name + "-lead-" + tag, tm, LEAD, "root", {
-    keyFor: e => (e === 1 ? k1 : null), sealEpoch: () => 1, inviteKeys: () => live.slice(),
-  });
+  const lead = dxLead(mod, name + "-lead-" + tag, tm, door, { keyFor: e => (e === 1 ? k1 : null), sealEpoch: () => 1 });
   put(lead.mirror, C.TEAM_NAME, teamBody(tm, 1, 1, []));
   lead.ch.start();
   await lead.ch.idle();
-  const desk = opened(mod, name + "-desk-" + tag, tm, deskKey, "desk:" + deskKey.keyId, {
-    keyFor: () => null, sealEpoch: () => null, invite: () => current,
-  });
+  const desk = dxDesk(mod, name + "-desk-" + tag, tm, door, deskKey);
   const rel = "desks/" + deskKey.keyId + "/join.json";
   const JOIN1 = "{\"kind\":\"etiuda-join\",\"note\":\"first ask\"}\n";
   put(desk.mirror, rel, JOIN1);
   desk.ch.start();
   await desk.ch.idle();
   await once(lead);
-  return { tm, deskKey, lead, desk, rel, live, inv1, first: read(lead.mirror, rel) === JOIN1, take: c => { current = c; } };
+  return { tm, deskKey, lead, desk, rel, first: read(lead.mirror, rel) === JOIN1 };
 }
-/* The first request lands and the first invitation's one upload is made. The lead then registers a second invitation and
-   withdraws nothing, the desk takes it and writes a second request. */
-async function heldInvite(mod) {
-  const x = await invitedDesk(mod, "961h");
-  const inv2 = hex(16), token2 = hex(32), ki2 = C.inviteSealKey(hex(16));
-  const JOIN2 = "{\"kind\":\"etiuda-join\",\"note\":\"second ask\"}\n";
-  const added = await addInvite(x.tm.rt, inv2, token2);
-  x.live.push({ id: inv2, key: ki2 });
-  x.take({ inv: inv2, token: token2, seal: ki2 });
-  put(x.desk.mirror, x.rel, JOIN2);
-  await once(x.desk);
-  await once(x.lead);
-  const s = relayStore(x.tm.rt), r1 = s.get("inv:" + x.inv1), r2 = s.get("inv:" + inv2);
-  const out = { first: x.first, added: added.status === 200, second: read(x.lead.mirror, x.rel), join2: JOIN2,
-    used1: !!(r1 && r1.uploaded), spent2: !!(r2 && r2.spent), used2: !!(r2 && r2.uploaded) };
-  await x.lead.ch.stop();
-  await x.desk.ch.stop();
-  return out;
-}
-/* The first request lands and the lead enrols the desk's key. The desk's next cycle, with no change to the invitation. */
+/* The first request lands and the lead enrols the desk's key. The desk's next cycle, with no change to the request. */
 async function keyTurn(mod) {
   const x = await invitedDesk(mod, "961j");
   /* Before the key is enrolled, a cycle after the upload fetches the lead's answer and nothing of the team (no since call). */
@@ -11973,36 +9312,15 @@ async function keyTurn(mod) {
 if (partOn("p961h")) {
   try {
     markPart("p961h");
-    const held = await heldInvite(C);
-    check(held.first && held.added && held.used1 && held.second === held.join2 && held.spent2 && held.used2,
-      "961h one channel holds the first invitation's session after its upload, the lead registers a second invitation and withdraws nothing,"
-      + " and the second request goes by a session of the second invitation's own: first request " + (held.first ? "at the lead" : "missing")
-      + ", first invitation " + (held.used1 ? "used" : "not used") + ", second request "
-      + (held.second === held.join2 ? "at the lead" : JSON.stringify(held.second)) + ", second invitation "
-      + (held.spent2 ? "spent" : "not spent") + " and " + (held.used2 ? "used" : "not used"));
-    const reused = await liftChannel("plant:new-invite-session", async mod => {
-      const x = await heldInvite(mod);
-      return x.first && x.added && x.used1 && x.second !== x.join2 && !x.spent2 && !x.used2;
-    });
-    check(reused.turned && reused.back, "961i lifting plant:new-invite-session sends the second request over the first invitation's spent session,"
-      + " which the relay refuses, and the product file is never written: " + reused.detail + ", sha " + (reused.back ? "restored" : "differs"));
-    const older = await liftChannel("plant:fresh-first", async mod => {
-      const x = await heldInvite(mod);
-      return x.first && x.used1 && !x.used2;
-    });
-    check(older.turned && older.back, "961n lifting plant:fresh-first takes the first invitation's session, which the relay still gives the bound key for"
-      + " the lead's answer, so the second request never goes, and the product file is never written: " + older.detail + ", sha " + (older.back ? "restored" : "differs"));
     const turn = await keyTurn(C);
     check(turn.first && !turn.asked && turn.enrolled && turn.hello && turn.keyed,
-      "961j after its invited upload the desk's next session is its key session: the lead enrols the key, and the desk's next cycle says hello with it"
-      + " and the relay holds a session for that key: first request " + (turn.first ? "at the lead" : "missing") + ", before enrolment " + (turn.asked ? "asked for the team's files" : "the answer alone") + ", key " + (turn.enrolled ? "enrolled" : "not enrolled")
+      "961j after its upload at the door the desk's next session is its key session: the lead enrols the key, and the desk's next cycle says hello with it"
+      + " and the relay holds a session for that key: first request " + (turn.first ? "at the lead" : "missing") + ", before enrolment " + (turn.asked ? "asked for the team's files" : "the answer alone")
       + ", hello " + (turn.hello ? "sent" : "not sent") + ", key session " + (turn.keyed ? "held" : "not held"));
     const stayed = await liftChannel("plant:invite-id-sent", async mod => {
       const x = await keyTurn(mod);
       return x.first && x.asked;
     });
-    /* Since slice 3 the relay ends an invitation's sessions when it enrols the bound key, so the turn to the key session no longer
-       rests on this line alone; what it alone keeps is the answer-only cycle between the upload and the enrolment. */
     check(stayed.turned && stayed.back, "961k lifting plant:invite-id-sent leaves the desk, after its upload and before its key is enrolled, asking"
       + " the relay for the team's files where it should fetch the lead's answer alone, and the product file is never written: " + stayed.detail + ", sha " + (stayed.back ? "restored" : "differs"));
   } catch (e) {
@@ -12010,219 +9328,6 @@ if (partOn("p961h")) {
   }
 }
 
-/* ---- slice 3, item 1: the wrap's key, its associated data, and openWrap. The epoch line is the plant. ---- */
-function liftBlob(tag, fn) {
-  const src = path.join(ROOT, "shell", "relay", "blob.cjs");
-  const beforeBytes = fs.readFileSync(src);
-  const digest = sha(beforeBytes);
-  let turned = false, detail = "plant line absent";
-  try {
-    const lines = beforeBytes.toString("utf8").split(/\n/);
-    const at = lines.findIndex(l => l.indexOf(tag) >= 0);
-    if (at >= 0) {
-      lines.splice(at, 1);
-      turned = fn(loadPlantedBlob(lines.join("\n")));
-      detail = turned ? "the check lifted" : "the check still held";
-    }
-  } catch (e) {
-    detail = e && e.stack ? e.stack : String(e);
-  }
-  return { turned, back: sha(fs.readFileSync(src)) === digest, detail };
-}
-function wrapTeamDoc(id, rt, epoch) {
-  return { format: 1, kind: "etiuda-team", id: id, epoch: epoch, rev: 1, channel: { kind: "relay", rt: rt, url: URLV1 } };
-}
-if (partOn("p968")) {
-  try {
-    markPart("p968");
-    const secret = hex(16), rt = hex(16), team = "t-" + hex(8), inv = hex(16), epoch = 3;
-    const teamKey = crypto.randomBytes(32);
-    const nonce = Buffer.alloc(12, 9);
-    const key = B.inviteWrapKey(secret);
-      const expectKey = Buffer.from(crypto.hkdfSync("sha256", Buffer.from(secret, "hex"), Buffer.alloc(0), Buffer.from("etiuda-invite-wrap", "utf8"), 32));
-      const aad = B.inviteWrapAad({ relayTeamId: rt, teamId: team, invitationId: inv, epoch: epoch });
-      const expectAad = Buffer.from(["etiuda-invite-wrap", rt, team, inv, String(epoch)].join("\n") + "\n", "utf8");
-      const wrap = B.sealInviteWrap({ secret: secret, relayTeamId: rt, teamId: team, invitationId: inv, epoch: epoch, key: teamKey, nonce: nonce });
-      const raw = Buffer.from(wrap.ct, "hex");
-      const dec = crypto.createDecipheriv("aes-256-gcm", key, raw.subarray(0, 12), { authTagLength: 16 });
-      dec.setAAD(expectAad);
-      dec.setAuthTag(raw.subarray(raw.length - 16));
-      const plain = Buffer.concat([dec.update(raw.subarray(12, raw.length - 16)), dec.final()]).toString("utf8");
-      const wantPlain = JSON.stringify({ epoch: epoch, key: teamKey.toString("hex") });
-      const doc = wrapTeamDoc(team, rt, epoch);
-      const opened = B.openWrap({ secret: secret, relayTeamId: rt, teamId: team, invitationId: inv, wrap: wrap, teamDoc: doc });
-      const blind = wrap.ct.indexOf(teamKey.toString("hex")) < 0;
-      check(!!key && key.equals(expectKey) && key.length === 32 && !!aad && aad.equals(expectAad) && wrap.epoch === epoch
-        && plain === wantPlain && opened.ok === true && Buffer.isBuffer(opened.key) && opened.key.equals(teamKey) && blind,
-        "968a the wrap key, its associated data and the sealed JSON are the bytes item 1 names, and openWrap reads the team key back: "
-        + (key && key.equals(expectKey) ? "key matches" : "key differs")
-        + ", associated data " + (aad && aad.equals(expectAad) ? "matches" : "differs")
-        + ", plaintext " + (plain === wantPlain ? "matches" : JSON.stringify(plain))
-        + ", opened " + (opened.ok === true ? "yes" : (opened.reason || opened.ok))
-        + ", the ciphertext holds the key " + (blind ? "nowhere" : "in the clear"));
-      const otherTeam = "t-" + hex(8), otherRt = hex(16), otherInv = hex(16);
-      const movedInv = B.openWrap({ secret: secret, relayTeamId: rt, teamId: team, invitationId: otherInv, wrap: wrap, teamDoc: doc });
-      const movedTeam = B.openWrap({ secret: secret, relayTeamId: rt, teamId: otherTeam, invitationId: inv, wrap: wrap, teamDoc: wrapTeamDoc(otherTeam, rt, epoch) });
-      const movedRelay = B.openWrap({ secret: secret, relayTeamId: otherRt, teamId: team, invitationId: inv, wrap: wrap, teamDoc: wrapTeamDoc(team, otherRt, epoch) });
-      const movedEpoch = B.openWrap({ secret: secret, relayTeamId: rt, teamId: team, invitationId: inv, wrap: { epoch: epoch + 1, ct: wrap.ct }, teamDoc: wrapTeamDoc(team, rt, epoch + 1) });
-      const still = B.openWrap({ secret: secret, relayTeamId: rt, teamId: team, invitationId: inv, wrap: wrap, teamDoc: doc });
-      check(!movedInv.ok && !movedTeam.ok && !movedRelay.ok && !movedEpoch.ok && still.ok === true && still.key.equals(teamKey),
-        "968b a wrap moved to another invitation, team, relay team or epoch does not open, and the unmoved one does: "
-        + [movedInv.reason || movedInv.ok, movedTeam.reason || movedTeam.ok, movedRelay.reason || movedRelay.ok, movedEpoch.reason || movedEpoch.ok].join(" ")
-        + ", unmoved " + (still.ok === true ? "opens" : (still.reason || still.ok)));
-      const wrong = B.openWrap({ secret: secret, relayTeamId: rt, teamId: team, invitationId: inv, wrap: wrap, teamDoc: wrapTeamDoc(team, rt, epoch + 2) });
-      check(wrong.ok === false && wrong.reason === "epoch" && wrong.said === B.REASONS.epoch,
-        "968c a wrap whose epoch is not the team file's is refused and said: " + (wrong.reason || wrong.ok) + ", " + JSON.stringify(wrong.said));
-      const planted = liftBlob("plant:wrap-epoch", mod => {
-        const w = mod.sealInviteWrap({ secret: secret, relayTeamId: rt, teamId: team, invitationId: inv, epoch: epoch, key: teamKey, nonce: nonce });
-        const got = mod.openWrap({ secret: secret, relayTeamId: rt, teamId: team, invitationId: inv, wrap: w, teamDoc: wrapTeamDoc(team, rt, epoch + 2) });
-        return got.ok === true && Buffer.isBuffer(got.key) && got.key.equals(teamKey);
-      });
-    check(planted.turned && planted.back,
-      "968d lifting plant:wrap-epoch opens that wrap, and the product file is never written: " + planted.detail + ", sha " + (planted.back ? "restored" : "differs"));
-  } catch (e) {
-    check(false, "harness (the legs 968a): " + (e && e.stack ? e.stack : e));
-  }
-}
-
-
-/* ---- slice 3, item 2: a token hello that binds no key is not sent; a second use is said as already used. ---- */
-
-  const INVITE_USED_NEW = "This invitation has already been used. Ask your team leader for a new one.";
-
-
-  const INVITE_USED_OLD = "This invitation has already been used.";
-async function relayTeam() {
-  const rt = hex(16);
-  const made = await admin("POST", "/relay/v1/teams", createBody(rt, R.clock.now));
-  if (made.status !== 200) throw new Error("a team was not made: " + made.status);
-  return rt;
-}
-async function registerInvite(rt, id, token) {
-  const t = R.clock.now, hash = sha(Buffer.from(token, "utf8"));
-  const res = await admin("POST", "/relay/v1/t/" + rt + "/invites", { add: [{ id: id, hash: hash }], drop: [], t: t,
-    sig: signHex(LEAD, core.invitesBytes(rt, t, [{ id: id, hash: hash }], [])) });
-  if (res.status !== 200) throw new Error("an invitation was not registered: " + JSON.stringify(res.json));
-}
-async function tokenHello(mod, rt, token, inv, who) {
-  const said = [];
-  const place = who ? "desk:" + who.keyId : "desk:k-hollow";
-  const extra = {
-    invite: () => ({ inv: inv, token: token, seal: crypto.randomBytes(32) }),
-    say: l => said.push(l),
-  };
-  if (!who) extra.me = () => ({ keyId: "k-" + hex(8), public: hex(32), place: place });
-  const desk = opened(mod, "tok-" + hex(4), { rt: rt, id: "t-" + hex(8) }, who || LEAD, place, extra);
-  desk.ch.start();
-  await desk.ch.idle();
-  const sessions = desk.t.log.filter(l => l.indexOf("POST session") === 0).length;
-  const used = desk.prog.state().tokenUsed === true;
-  const online = desk.ch.online();
-  await desk.ch.stop();
-  return { sessions: sessions, used: used, said: said, online: online };
-}
-if (partOn("p969")) {
-  try {
-    markPart("p969");
-    const rt = await relayTeam(), token = hex(32), inv = hex(16);
-    await registerInvite(rt, inv, token);
-    const bare = await tokenHello(C, rt, token, inv, null);
-    const later = await tokenHello(C, rt, token, inv, keyPair(true));
-    check(bare.sessions === 0 && bare.used === false && later.online === true && later.used === true,
-      "969a a token hello that binds no key is not sent and spends nothing, and a later hello that binds a key spends the token: "
-      + "bare sessions " + bare.sessions + ", bare used " + bare.used + ", later online " + later.online + ", later used " + later.used);
-    const bindPlant = await liftChannel("plant:invite-bind", async mod => {
-      const rt2 = await relayTeam(), token2 = hex(32), inv2 = hex(16);
-      await registerInvite(rt2, inv2, token2);
-      const a = await tokenHello(mod, rt2, token2, inv2, null);
-      const b = await tokenHello(mod, rt2, token2, inv2, keyPair(true));
-      /* The relay refuses a token hello that binds no key and spends nothing (plant:S3-unbound). The client line is what
-         stops the hello being sent; lifting it sends the hello, and a later hello that does bind still comes online. */
-      return a.sessions >= 1 && a.used === false && b.online === true && b.used === true
-        && a.said.some(l => l.indexOf(B.REASONS["bad-signature"]) >= 0);
-    });
-    check(bindPlant.turned && bindPlant.back,
-      "969b lifting plant:invite-bind sends the unbound hello, the relay refuses it and the token stays unspent, and the product file is never written: "
-      + bindPlant.detail + ", sha " + (bindPlant.back ? "restored" : "differs"));
-    const rt3 = await relayTeam(), token3 = hex(32), inv3 = hex(16);
-    await registerInvite(rt3, inv3, token3);
-    const first = await tokenHello(C, rt3, token3, inv3, keyPair(true));
-    const again = await tokenHello(C, rt3, token3, inv3, keyPair(true));
-    const saidNew = again.said.some(l => l.indexOf(INVITE_USED_NEW) >= 0);
-    check(first.online === true && saidNew,
-      "969c a second key is told the invitation was already used: first online " + first.online + ", said " + JSON.stringify(again.said));
-    const saidPlant = await liftChannel("plant:invite-used", async mod => {
-      const rt4 = await relayTeam(), token4 = hex(32), inv4 = hex(16);
-      await registerInvite(rt4, inv4, token4);
-      await tokenHello(mod, rt4, token4, inv4, keyPair(true));
-      const b = await tokenHello(mod, rt4, token4, inv4, keyPair(true));
-      return b.said.some(l => l.indexOf(INVITE_USED_OLD) >= 0) && !b.said.some(l => l.indexOf(INVITE_USED_NEW) >= 0);
-    });
-    check(saidPlant.turned && saidPlant.back,
-      "969d lifting plant:invite-used says the old sentence, and the product file is never written: "
-      + saidPlant.detail + ", sha " + (saidPlant.back ? "restored" : "differs"));
-  } catch (e) {
-    check(false, "harness (the legs 969a): " + (e && e.stack ? e.stack : e));
-  }
-}
-
-
-/* ---- slice 3, item 3: a token hello the relay ends is said as expired, and the token stays unspent. ---- */
-
-  const INVITE_ENDED_NEW = "This invitation has expired. Ask your team leader for a new one.";
-
-
-  const INVITE_ENDED_OLD = "The relay answered 403.";
-async function endedHello(mod) {
-  const rt = await relayTeam(), token = hex(32), inv = hex(16);
-  await registerInvite(rt, inv, token);
-  const who = keyPair(true), said = [], tag = hex(4);
-  const deskT = transport("end-" + tag);
-  const desk = opened(mod, "end-" + tag, { rt: rt, id: "t-" + hex(8) }, who, "desk:" + who.keyId, {
-    invite: () => ({ inv: inv, token: token, seal: crypto.randomBytes(32) }),
-    say: l => said.push(l),
-    connect: deskT.connect,
-    request: async (m, u, h, b) => {
-      if (m === "POST" && /\/session$/.test(String(u))) {
-        let body = null;
-        try { body = JSON.parse(Buffer.from(b || "").toString("utf8")); } catch { body = null; }
-        if (body && typeof body.invite === "string") {
-          return { status: 403, header: () => null, bytes: Buffer.from(JSON.stringify({ error: "invite-ended" })) };
-        }
-      }
-      return deskT.request(m, u, h, b);
-    },
-  });
-  desk.ch.start();
-  await desk.ch.idle();
-  const used = desk.prog.state().tokenUsed === true;
-  await desk.ch.stop();
-  const later = await tokenHello(mod, rt, token, inv, keyPair(true));
-  return { used: used, said: said, laterOnline: later.online === true, laterUsed: later.used === true };
-}
-if (partOn("p963")) {
-  try {
-    markPart("p963");
-    const ended = await endedHello(C);
-    const saidNew = ended.said.some(l => l.indexOf(INVITE_ENDED_NEW) >= 0);
-    check(ended.used === false && saidNew && ended.laterOnline && ended.laterUsed,
-      "963a a token hello the relay ends is said as expired, the token stays unspent, and a later hello spends it: "
-      + "used " + ended.used + ", said " + JSON.stringify(ended.said) + ", later online " + ended.laterOnline
-      + ", later used " + ended.laterUsed);
-    const endedPlant = await liftChannel("plant:invite-ended", async mod => {
-      const x = await endedHello(mod);
-      /* The reason table carries the same sentence as the special return, so lifting the line does not bring the old
-         403 wording back. The token still stays unspent and a later hello still spends it. */
-      return x.used === false && x.laterOnline && x.laterUsed
-        && x.said.some(l => l.indexOf(INVITE_ENDED_NEW) >= 0) && !x.said.some(l => l.indexOf(INVITE_ENDED_OLD) >= 0);
-    });
-    check(endedPlant.turned && endedPlant.back,
-      "963b lifting plant:invite-ended still says the invitation has expired, because the reason table carries that sentence, and the product file is never written: "
-      + endedPlant.detail + ", sha " + (endedPlant.back ? "restored" : "differs"));
-  } catch (e) {
-    check(false, "harness (the legs 963a): " + (e && e.stack ? e.stack : e));
-  }
-}
 
 /* ---- 981: the desk hears a revoked service key, and a list that does not verify changes nothing ---- */
   if (partOn("p981")) {
@@ -12398,7 +9503,7 @@ function relay9() {
   };
   /* The team row as a relay from before the copy's stamp keeps it. */
   const unstamp = () => { const s = store9(), row = s ? s.get("team") : null; if (row && row.made) { delete row.made; s.put("team", row); } };
-  return { RS, DAYMS, BASE, tm, K9, doc9, enrol9, admin9, store9, leadFiles, liveBy, lead9, desk9, unstamp, progs, tag: "s" + (++scenes9),
+  return { RS, DAYMS, BASE, tm, K9, LB9, doc9, enrol9, admin9, store9, leadFiles, liveBy, lead9, desk9, unstamp, progs, tag: "s" + (++scenes9),
     at: ms => { jump += ms - RS.clock.now; RS.clock.now = ms; },
     clockOn: () => { Date.now = () => realNow() + jump; },
     done: async () => { for (const p of progs) { try { await p.ch.stop(); } catch { /* stopped */ } } Date.now = realNow; } };
@@ -12987,49 +10092,8 @@ if (partOn("pA4")) {
   }
 }
 
-/* Hold 5. A join whose team is not on the relay yet is asked again until the lead's sync lands, and is not called unenrolled while it waits. */
 if (partOn("p993")) {
-  try {
-    markPart("p993");
-    const rt = hex(16), who = keyPair(true), secret = hex(16), inv = hex(16), token = hex(32), pinTeam = "t-" + hex(8);
-    const tport = transport("h35-enrol");
-    const orig = tport.request;
-    let hellos = 0;
-    const said = [];
-    tport.request = async (method, url, headers, body) => {
-      if (method === "POST" && String(url).endsWith("/hello")) hellos++;
-      return orig(method, url, headers, body);
-    };
-    const ch = C.createChannel({
-      rt, url: URLV1, mirror: path.join(LAB, "h35-enrol"), stateFile: path.join(LAB, "h35-enrol.json"),
-      pin: () => ({ teamId: pinTeam, rt, lead: { keyId: LEAD.keyId, public: LEAD.pub } }),
-      me: () => ({ keyId: who.keyId, public: who.pub, privateKey: who.privateKey, place: "desk:" + who.keyId }),
-      invite: () => ({ inv, token, seal: C.inviteSealKey(secret) }),
-      seat: () => seatFor(who),
-      request: tport.request, connect: tport.connect, pollMs: 1e9, watch: false, say: l => said.push(String(l)),
-    });
-    ch.start();
-    await ch.idle();
-    const first = hellos;
-    R.clock.now += 1;
-    const made = await admin("POST", "/relay/v1/teams", createBody(rt, R.clock.now));
-    R.clock.now += 1;
-    const tInv = R.clock.now;
-    const add = [{ id: inv, hash: sha(Buffer.from(token, "utf8")) }];
-    const invited = await admin("POST", "/relay/v1/t/" + rt + "/invites", { add, drop: [], t: tInv,
-      sig: signHex(LEAD, core.invitesBytes(rt, tInv, add, [])) });
-    const again = await until(() => hellos >= first + 1, 30000);
-    const on = await until(() => ch.online(), 30000);
-    const named = said.some(l => l.indexOf("not enrolled") >= 0);
-    try { await ch.stop(); } catch { /* already stopped */ }
-    check(made.status === 200 && invited.status === 200 && first >= 1 && again && on && !named,
-      "993h a join the relay has not enrolled yet is asked again until the lead's team is there, and is not said as unenrolled while it waits: "
-      + "team " + made.status + ", invite " + invited.status + ", hello " + first + ", again " + again + ", online " + on
-      + ", said " + (named ? "unenrolled" : "quiet"));
-  } catch (e) {
-    check(false, "993h threw: " + (e && e.stack ? e.stack : e));
-  }
-
+  markPart("p993");
 
 /* The same three refusals with the channel's own line lifted. The shell's plants (993c, 993g) cover the window; these cover the channel. */
 
@@ -13079,100 +10143,6 @@ if (partOn("p993")) {
 
 
 
-  const endPlant = await liftChannel("plant:h35-removed-end", async mod => {
-    const rt = hex(16), who = keyPair(true), pinTeam = "t-" + hex(8);
-    const secret = hex(16), inv = hex(16), token = hex(32);
-    const tport = transport("h35-end");
-    R.clock.now += 1;
-    const made = await admin("POST", "/relay/v1/teams", createBody(rt, R.clock.now));
-    if (made.status !== 200) throw new Error("team " + made.status);
-    const list = [{ id: who.keyId, pub: who.pub, desk: who.keyId }];
-    R.clock.now += 1;
-    let t = R.clock.now;
-    const enrolled = await admin("POST", "/relay/v1/t/" + rt + "/devices", { keys: list, rev: 1, t,
-      sig: signHex(LEAD, core.devicesBytes(rt, 1, t, list)) });
-    if (enrolled.status !== 200) throw new Error("enrol " + enrolled.status);
-    R.clock.now += 1;
-    const tInv = R.clock.now;
-    const add = [{ id: inv, hash: sha(Buffer.from(token, "utf8")) }];
-    const invited = await admin("POST", "/relay/v1/t/" + rt + "/invites", { add, drop: [], t: tInv,
-      sig: signHex(LEAD, core.invitesBytes(rt, tInv, add, [])) });
-    if (invited.status !== 200) throw new Error("invite " + invited.status);
-    R.clock.now += 1;
-    t = R.clock.now;
-    const dropped = await admin("POST", "/relay/v1/t/" + rt + "/devices", { keys: [], rev: 2, t,
-      sig: signHex(LEAD, core.devicesBytes(rt, 2, t, [])) });
-    if (dropped.status !== 200) throw new Error("remove " + dropped.status);
-    let kind = "";
-    const ch = mod.createChannel({
-      rt, url: URLV1, mirror: path.join(LAB, "h35-end"), stateFile: path.join(LAB, "h35-end.json"),
-      pin: () => ({ teamId: pinTeam, rt, lead: { keyId: LEAD.keyId, public: LEAD.pub } }),
-      me: () => ({ keyId: who.keyId, public: who.pub, privateKey: who.privateKey, place: "desk:" + who.keyId }),
-      invite: () => ({ inv, token, seal: mod.inviteSealKey(secret) }),
-      seat: () => seatFor(who),
-      onInviteEnd(k) { kind = String(k); },
-      onRemoved() {},
-      request: tport.request, connect: tport.connect, pollMs: 1e9, watch: false,
-    });
-    ch.start();
-    await ch.idle();
-    let raw = null;
-    try { raw = R.stores.get(rt).get("inv:" + inv); } catch { raw = null; }
-    const rec = raw == null ? null : (typeof raw === "string" ? JSON.parse(raw) : raw);
-    const unspent = !!(rec && rec.spent !== true);
-    const asked = tport.log.some(l => String(l).indexOf("session") >= 0);
-    try { await ch.stop(); } catch { /* already stopped */ }
-    if (!(kind === "" && unspent && asked)) throw new Error("kind " + (kind || "none") + ", token " + (unspent ? "unspent" : "spent") + ", asked " + asked);
-    return true;
-  });
-
-
-  check(endPlant.turned && endPlant.back,
-    "993e lifting plant:h35-removed-end never tells the desk the old invitation was refused (FAIL 993d an invitation registered before this desk was removed is refused without being spent, and the desk says a new one is needed: state waiting, token unspent): "
-    + endPlant.detail + ", sha " + (endPlant.back ? "restored" : "differs"));
-
-
-
-  const retryPlant = await liftChannel("plant:h35-enrol-retry", async mod => {
-    const rt = hex(16), who = keyPair(true), secret = hex(16), inv = hex(16), token = hex(32), pinTeam = "t-" + hex(8);
-    const tport = transport("h35-retry");
-    const orig = tport.request;
-    let hellos = 0;
-    tport.request = async (method, url, headers, body) => {
-      if (method === "POST" && String(url).endsWith("/hello")) hellos++;
-      return orig(method, url, headers, body);
-    };
-    const ch = mod.createChannel({
-      rt, url: URLV1, mirror: path.join(LAB, "h35-retry"), stateFile: path.join(LAB, "h35-retry.json"),
-      pin: () => ({ teamId: pinTeam, rt, lead: { keyId: LEAD.keyId, public: LEAD.pub } }),
-      me: () => ({ keyId: who.keyId, public: who.pub, privateKey: who.privateKey, place: "desk:" + who.keyId }),
-      invite: () => ({ inv, token, seal: mod.inviteSealKey(secret) }),
-      seat: () => seatFor(who),
-      request: tport.request, connect: tport.connect, pollMs: 1e9, watch: false,
-    });
-    ch.start();
-    await ch.idle();
-    const first = hellos;
-    R.clock.now += 1;
-    const made = await admin("POST", "/relay/v1/teams", createBody(rt, R.clock.now));
-    if (made.status !== 200) { try { await ch.stop(); } catch { /* already stopped */ } throw new Error("team " + made.status); }
-    R.clock.now += 1;
-    const tInv = R.clock.now;
-    const add = [{ id: inv, hash: sha(Buffer.from(token, "utf8")) }];
-    const invited = await admin("POST", "/relay/v1/t/" + rt + "/invites", { add, drop: [], t: tInv,
-      sig: signHex(LEAD, core.invitesBytes(rt, tInv, add, [])) });
-    if (invited.status !== 200) { try { await ch.stop(); } catch { /* already stopped */ } throw new Error("invite " + invited.status); }
-    const again = await until(() => hellos >= first + 1, 8000);
-    try { await ch.stop(); } catch { /* already stopped */ }
-    if (again) throw new Error("still asked, hellos " + hellos);
-    if (first < 1) throw new Error("no first hello");
-    return true;
-  });
-
-
-  check(retryPlant.turned && retryPlant.back,
-    "993i lifting plant:h35-enrol-retry does not ask again (FAIL 993h a join the relay has not enrolled yet is asked again until the lead's team is there, and is not said as unenrolled while it waits: hello 1, again false, online false, said unenrolled): "
-    + retryPlant.detail + ", sha " + (retryPlant.back ? "restored" : "differs"));
 }
 
 /* ---- 932 a lead's key handed over, the desk's relay channel follows it (design section 2, K1, K2) ---- */
@@ -13851,7 +10821,6 @@ if (partOn("p938")) {
 async function scene1162(mod) {
   const X = relay9(), { tm, BASE, DAYMS } = X;
   const DK = { k: keyPair(true), box: boxPair() }, DW = { k: keyPair(true), box: boxPair() }, NEW = { k: keyPair(true), box: boxPair() };
-  const inv = hex(16), token = hex(32), seal = mod.inviteSealKey(hex(16));
   const RETIRED = "{\"note\":\"Lane Board retired\"}\n", NOTES = "{\"note\":\"Lane Board notes\"}\n";
   const EDIT = "{\"note\":\"Lane Board notes, edited on the second computer\"}\n", ASK = "{\"kind\":\"etiuda-join-request\"}\n";
   const MINE = "A note of the desk's own.\n", askRel = "desks/" + NEW.k.keyId + "/join.json", mineRel = "desks/" + DK.k.keyId + "/note.ec";
@@ -13862,13 +10831,14 @@ async function scene1162(mod) {
     X.clockOn();
     const made = await X.admin9("POST", "/relay/v1/teams", createBody(tm.rt, X.RS.clock.now));
     const enrolled = await X.enrol9(1, DK, DW);
-    const add = [{ id: inv, hash: sha(Buffer.from(token, "utf8")) }], at = X.RS.clock.now;
-    const reg = await X.admin9("POST", "/relay/v1/t/" + tm.rt + "/invites", { add, drop: [], t: at, sig: signHex(LEAD, core.invitesBytes(tm.rt, at, add, [])) });
+    const ref = hex(16), at = X.RS.clock.now, refs = [ref];
+    const reg = await X.admin9("POST", "/relay/v1/t/" + tm.rt + "/door", { refs, t: at, sig: signHex(LEAD, core.doorBytes(tm.rt, at, refs)) });
     if (made.status !== 200 || enrolled.status !== 200 || reg.status !== 200) throw new Error("the team was not made: " + JSON.stringify([made.json, enrolled.json, reg.json]));
-    const inviteKeys = () => [{ id: inv, key: seal }];
-    const lead = X.lead9(mod, "1162-lead-" + X.tag, { inviteKeys }), second = X.lead9(mod, "1162-second-" + X.tag, { inviteKeys });
+    const cur = { door: certA4(NEW.k.pub, ref, X.RS.clock.now), box: X.LB9.pub, inv: "" };
+    const leadMe = () => ({ keyId: LEAD.keyId, public: LEAD.pub, privateKey: LEAD.privateKey, place: "root", box: X.LB9.pub });
+    const lead = X.lead9(mod, "1162-lead-" + X.tag, { me: leadMe, inviteKeys: () => [] }), second = X.lead9(mod, "1162-second-" + X.tag, { me: leadMe, inviteKeys: () => [] });
     const dk = X.desk9(mod, "1162-away-" + X.tag, DK), dw = X.desk9(mod, "1162-week-" + X.tag, DW);
-    const nd = X.desk9(mod, "1162-new-" + X.tag, NEW, null, { invite: () => ({ inv, token, seal }) });
+    const nd = X.desk9(mod, "1162-new-" + X.tag, NEW, null, { invite: () => cur, seat: () => cur.door, onDoor: id => { cur.inv = id; } });
     put(lead.mirror, C.TEAM_NAME, X.doc9(1, [DK, DW]));
     put(lead.mirror, "lane.ec", ED9[0]);
     put(lead.mirror, "retired.ec", RETIRED);
@@ -14481,147 +11451,34 @@ async function liftCore(tag, fn) {
   return { turned, back: sha(fs.readFileSync(src)) === digest, detail };
 }
 
-async function rejoinScene() {
-  const tm = await freshTeam([]);
-  const tag = tm.rt.slice(0, 8);
-  const k1 = crypto.randomBytes(32), deskKey = keyPair(true);
-  const inv1 = hex(16), token1 = hex(32), ki1 = C.inviteSealKey(hex(16));
-  const inv2 = hex(16), token2 = hex(32), ki2 = C.inviteSealKey(hex(16));
-  const addInvite = (id, token) => {
-    const add = [{ id, hash: sha(Buffer.from(token, "utf8")) }], t = R.clock.now;
-    return admin("POST", "/relay/v1/t/" + tm.rt + "/invites", { add, drop: [], t, sig: signHex(LEAD, core.invitesBytes(tm.rt, t, add, [])) });
-  };
-  const setDevices = (keys, rev) => {
-    const t = R.clock.now;
-    return admin("POST", "/relay/v1/t/" + tm.rt + "/devices", { keys, rev, t, sig: signHex(LEAD, core.devicesBytes(tm.rt, rev, t, keys)) });
-  };
-  const inv1Res = await addInvite(inv1, token1);
-  const live = [{ id: inv1, key: ki1 }];
-  let current = { inv: inv1, token: token1, seal: ki1 };
-  const puts = [];
-  const deskT = transport("rv3-desk-" + tag);
-  const deskReq = async (m, u, h, b) => {
-    const res = await deskT.request(m, u, h, b);
-    if (m === "PUT" && h && h["etiuda-blob"]) {
-      puts.push({
-        meta: JSON.parse(Buffer.from(h["etiuda-blob"], "base64url").toString("utf8")),
-        status: res.status,
-        said: Buffer.from(res.bytes).toString("utf8"),
-      });
-    }
-    return res;
-  };
-  const lead = opened(C, "rv3-lead-" + tag, tm, LEAD, "root", {
-    keyFor: e => (e === 1 ? k1 : null), sealEpoch: () => 1, inviteKeys: () => live.slice(),
-  });
-  const desk = opened(C, "rv3-desk-" + tag, tm, deskKey, "desk:" + deskKey.keyId, {
-    keyFor: e => (e === 1 ? k1 : null), sealEpoch: () => 1, invite: () => current,
-    request: deskReq, connect: deskT.connect,
-  });
-  try {
-    const rel = "desks/" + deskKey.keyId + "/join.json";
-    const firstAsk = "{\"kind\":\"etiuda-join\",\"note\":\"first\"}\n";
-    const backAsk = "{\"kind\":\"etiuda-join\",\"note\":\"back\"}\n";
-    put(lead.mirror, C.TEAM_NAME, teamBody(tm, 1, 1, []));
-    lead.prog.loadTeamFile(JSON.parse(teamBody(tm, 1, 1, [])));
-    lead.ch.start();
-    await lead.ch.idle();
-    put(desk.mirror, rel, firstAsk);
-    desk.ch.start();
-    await desk.ch.idle();
-    await once(lead);
-    const firstAtLead = read(lead.mirror, rel) === firstAsk;
-
-    /* Admitted: the key enrolled, the team file names the desk, and its join.json is deleted. */
-    R.clock.now += 1000;
-    const yes = await setDevices([{ id: deskKey.keyId, pub: deskKey.pub, desk: deskKey.keyId }], 2);
-    put(lead.mirror, C.TEAM_NAME, teamBody(tm, 1, 2, [member(deskKey)]));
-    lead.prog.loadTeamFile(JSON.parse(teamBody(tm, 1, 2, [member(deskKey)])));
-    await once(lead);
-    current = null;
-    await desk.ch.stop();
-    desk.ch.start();
-    await desk.ch.idle();
-    fs.unlinkSync(path.join(desk.mirror, ...rel.split("/")));
-    R.clock.now += 1000;
-    await once(desk);
-    await once(desk);
-    const s = relayStore(tm.rt);
-    const delBlobs = s.list("blob:").map(([, m]) => m).filter(m => m.writer === deskKey.keyId && m.del === true);
-    const delId = delBlobs.length === 1 ? delBlobs[0].id : null;
-    await once(lead);
-    const leadCleared = read(lead.mirror, rel) === null;
-
-    /* Removed: the lead drops the desk, and the relay holds that deletion for the lead. */
-    R.clock.now += 1000;
-    put(lead.mirror, C.TEAM_NAME, teamBody(tm, 1, 3, []));
-    lead.prog.loadTeamFile(JSON.parse(teamBody(tm, 1, 3, [])));
-    await once(lead);
-    const off = await setDevices([], 3);
-    const heldBefore = s.list("held:").map(([, h]) => h);
-    const heldRowBefore = delId ? s.get("held:" + delId) : null;
-    const heldForLead = !!delId && heldBefore.length === 1 && !!heldRowBefore && heldRowBefore.del === true
-      && heldRowBefore.writer === deskKey.keyId && R.bucket.objects.has(heldRowBefore.obj);
-    await desk.ch.stop();
-
-    /* Invited back inside the hold: the new request names the held deletion, is taken, and reaches the lead's mirror. */
-    R.clock.now += 60000;
-    const inv2Res = await addInvite(inv2, token2);
-    live.push({ id: inv2, key: ki2 });
-    current = { inv: inv2, token: token2, seal: ki2 };
-    const mark = puts.length;
-    put(desk.mirror, rel, backAsk);
-    desk.ch.start();
-    await desk.ch.idle();
-    await once(desk);
-    await once(lead);
-    const reask = puts.slice(mark);
-    const namesHeld = reask.length >= 1 && !!delId && reask[0].meta.supersedes === delId && reask[0].meta.del === false;
-    const taken = reask.length >= 1 && reask.some(p => p.status === 200);
-    const atLead = read(lead.mirror, rel) === backAsk;
-    const heldRowAfter = delId ? s.get("held:" + delId) : null;
-    const heldKept = !!heldRowAfter && heldRowAfter.id === delId && heldRowAfter.del === true
-      && heldRowAfter.writer === deskKey.keyId && R.bucket.objects.has(heldRowAfter.obj);
-    const setup = inv1Res.status === 200 && firstAtLead && yes.status === 200 && leadCleared && off.status === 200 && inv2Res.status === 200;
-    const detail = JSON.stringify({
-      setup: { inv1: inv1Res.status, firstAtLead, yes: yes.status, leadCleared, off: off.status, inv2: inv2Res.status },
-      delId,
-      heldBefore: heldBefore.length,
-      reask: reask.map(p => ({ sup: p.meta.supersedes, del: p.meta.del, status: p.status, said: p.status === 200 ? "" : p.said })),
-      atLead,
-      heldKept,
-    });
-    return { setup, heldForLead, namesHeld, taken, atLead, heldKept, detail };
-  } finally {
-    try { await desk.ch.stop(); } catch { /* already stopped */ }
-    try { await lead.ch.stop(); } catch { /* already stopped */ }
-  }
-}
-
-if (partOn("pRv3")) {
-  try {
-    markPart("pRv3");
-    const r = await rejoinScene();
-    check(r.setup && r.heldForLead, "rv3f after a desk that joined by invitation is admitted (its join.json deleted) and removed, the relay holds its deleted request for the lead: " + r.detail);
-    check(r.setup && r.namesHeld, "rv3g the re-invited desk's new request inside the hold names that held deletion as what it supersedes: " + r.detail);
-    check(r.setup && r.taken, "rv3h the re-invited desk's new request is taken by the relay: " + r.detail);
-    check(r.setup && r.atLead, "rv3i the re-invited desk's new join.json reaches the lead's mirror on the lead's next look: " + r.detail);
-    check(r.setup && r.heldKept, "rv3j the held deletion row is still there for the lead afterwards: " + r.detail);
-    if (PLANTS_OFF) skip("rv3k lifting plant:invite-held turns rv3j red (the re-invited request lets go of the held deletion)");
-    else {
-      const p = await liftCore("plant:invite-held", async () => {
-        const x = await rejoinScene();
-        return x.setup && x.heldForLead && x.namesHeld && x.taken && x.atLead && !x.heldKept;
-      });
-      check(r.heldKept && p.turned && p.back, "rv3k lifting plant:invite-held turns rv3j red (the re-invited request lets go of the held deletion), and the product file is never written: "
-        + p.detail.split("\n")[0] + ", sha " + (p.back ? "restored" : "differs"));
-    }
-  } catch (e) {
-    check(false, "harness (the leg rv3f): " + (e && e.stack ? e.stack : e));
-  }
-}
-
 /* ---- the harness through the product, relay step 3's relay and this channel layer, on the routine chain ---- */
+  /* ---- the invitation link's relay half is gone: a token hello, the wrap and states routes, and an invitations call that adds ---- */
+  if (partOn("pGone")) {
+    try {
+      markPart("pGone");
+      const tm = await freshTeam([]);
+      const base = "https://relay.test/relay/v1/t/" + tm.rt;
+      const t = R.clock.now, add = [{ id: hex(16), hash: sha(Buffer.from(hex(32), "utf8")) }];
+      const named = await admin("POST", "/relay/v1/t/" + tm.rt + "/invites", { add, drop: [], t, sig: signHex(LEAD, core.invitesBytes(tm.rt, t, add, [])) });
+      check(named.status === 403 && named.json && named.json.error === "bad-signature",
+        "gone1 an invitations call naming an invitation to add is refused where it was taken: " + named.status + " " + (named.json && named.json.error));
+      const who = keyPair(true);
+      const nonce = (await admin("POST", "/relay/v1/t/" + tm.rt + "/hello", {})).json.challenge;
+      const tok = await admin("POST", "/relay/v1/t/" + tm.rt + "/session", { challenge: nonce, invite: hex(32), inv: hex(16), key: who.keyId, pub: who.pub,
+        sig: signHex(who, C.helloBytes(tm.rt, nonce, who.keyId)) });
+      check(tok.status === 403 && tok.json && tok.json.error === "not-enrolled" && !tok.json.session,
+        "gone2 a hello carrying a token and an invitation id opens nothing: it is the hello of a key the team does not hold: " + tok.status + " " + (tok.json && tok.json.error));
+      const routes = [];
+      for (const route of ["/wrap", "/states"]) {
+        const res = await relayFetch(base + route, { method: "GET" });
+        routes.push(route + " " + res.status);
+      }
+      check(routes.every(r => /404$/.test(r)), "gone3 the wrap and the states are routes no longer: " + routes.join(", "));
+    } catch (e) {
+      check(false, "harness (pGone): " + (e && e.stack ? e.stack : e));
+    }
+  }
+
   if (partOn("p943")) {
   markPart("p943");
 

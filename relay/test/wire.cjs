@@ -8,7 +8,6 @@ const BLOB_MAX = 50 * 1024 * 1024;
 const TEAM_MAX = 1024 * 1024 * 1024;
 const RATE_MAX = 60;
 const RATE_WINDOW_MS = 60 * 1000;
-const TOKEN_TRIES = 20;
 const DELETE_KEEP_MS = 30 * 24 * 60 * 60 * 1000;
 const NONCE_LIFE_MS = 5 * 60 * 1000;
 const ECHO_MS = 60 * 60 * 1000;
@@ -231,7 +230,7 @@ function pathInPlace(path, role) {
 }
 
 module.exports = {
-  BLOB_MAX, TEAM_MAX, RATE_MAX, RATE_WINDOW_MS, TOKEN_TRIES, DELETE_KEEP_MS, NONCE_LIFE_MS, ECHO_MS, PAD_FLOOR,
+  BLOB_MAX, TEAM_MAX, RATE_MAX, RATE_WINDOW_MS, DELETE_KEEP_MS, NONCE_LIFE_MS, ECHO_MS, PAD_FLOOR,
   UPLOAD_PREFIX, DESK_PREFIX, HEAD_PREFIX, HELLO_LABEL, AAD_LABEL,
   randomId, teamKey, pathId, tokenHash, generateKey, generateDeskKey, branchIdOfKey, rosterEntry,
   sign, verify, canon, signedBytes,

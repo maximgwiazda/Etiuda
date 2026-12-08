@@ -8,7 +8,7 @@
  *
  * THE SHELL'S HALF IS SLICED, as tests/update-offer.mjs slices the version note: the sign-in's section of the shell's code, from
  * its heading to its wiring, in main.js or a part it requires, evaluated with the few declarations it reaches sliced by name.
- * inviteRead is sliced too, to hold that an invitation no longer starts a sign-in. The wiring is evaluated with stand-ins for
+ * teamChannelOf is sliced too, the rule an address is taken under. The wiring is evaluated with stand-ins for
  * the shell around it. The page's half, src/modules/signin.js, is imported: its door's content for each moment, from the view
  * alone.
  *
@@ -50,11 +50,11 @@ const SETTINGS = fs.readFileSync(path.join(ROOT, "src", "modules", "settings.js"
 const PRELOAD = fs.readFileSync(path.join(ROOT, "shell", "preload.js"), "utf8");
 const PAGE = (() => { try { return fs.readFileSync(path.join(ROOT, "src", "modules", "signin.js"), "utf8"); } catch { return ""; } })();
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const PLANTS = 379; /* 372 + dsp3m1..dsp3m3 (machine mark HMAC and signed mark line) + dscfp1 to dscfp4; 368 + dsrp7 to dsrp10 (replaced door/panel/button); before that 362 + dsrp1 to dsrp6 */
+const PLANTS = 377; /* less dsp97b, its line gone with the token join's Cancel; 372 + dsp3m1..dsp3m3 (machine mark HMAC and signed mark line) + dscfp1 to dscfp4; 368 + dsrp7 to dsrp10 (replaced door/panel/button); before that 362 + dsrp1 to dsrp6 */
 /* The floor: every check below runs, or the file says it did not complete. */
 /* The trace and the declined consent (dt): their legs and plants, counted apart. */
 const TRACE_CHECKS = 6, TRACE_PLANTS = 6;
-const EXPECTED = 237 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control; +2: ds3h, ds3m; +1: ds3n (explicit machineId on every io); +1: dscf1, the confirmed join */
+const EXPECTED = 236 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control; +2: ds3h, ds3m; +1: ds3n (explicit machineId on every io); +1: dscf1, the confirmed join */
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -92,11 +92,11 @@ const ROOT_KEY = crypto.generateKeyPairSync("ed25519"), SERVICE_KEY = crypto.gen
 const TEST_ROOT = ROOT_KEY.publicKey.export({ type: "spki", format: "der" }).subarray(-32).toString("hex");
 const NEEDS = ["const BUILTIN_RELAY_URL =", "const SEALED_TEAM_RE =", "const LINUX_KEYRINGS =", "function sealsForReal(", "function branchIdOf(",
   "const SPKI_ED25519 =", "function canonJson("].map(s => decl(MAIN, s)).join("\n") + "\nconst NOTE_ROOT = \"" + TEST_ROOT + "\";";
-const INVITE = ["const INVITE_HIDDEN_RE =", "function inviteRead(", "function inviteRelay(", "function teamChannelOf("].map(s => decl(MAIN, s)).join("\n");
+const INVITE = ["const INVITE_HIDDEN_RE =", "function teamChannelOf("].map(s => decl(MAIN, s)).join("\n");
 const NAMES = ["SIGNIN_PROVIDERS", "signinOffered", "signinNonce", "signinAuthorize", "signinPageOk", "signinBack", "signinRefusedWhy", "signinTokens",
   "signinRequest", "signinListen", "signinRun", "signinRenew", "signinKeep", "signinKept", "signinRefreshForm",
   "SIGNIN_SERVICE", "signinDeskBytes", "signinDeskBody", "signinServiceAsk", "signinCertOk", "signinAnswer", "signinSeat", "signinLapsed",
-  "signinSettle", "signinRenewHeld", "seatFileText", "SEAT_NAME", "signinFileRead", "signinFileText", "branchIdOf", "inviteRead",
+  "signinSettle", "signinRenewHeld", "seatFileText", "SEAT_NAME", "signinFileRead", "signinFileText", "branchIdOf", "teamChannelOf",
   "SIGNOUT_SERVICE", "signoutDeskBytes", "signoutDeskBody", "signoutAsk", "signinDoorRequest", "signinKnown", "signinPreviewing",
   "signinCodeForm", "signinSecretRead", "SIGNIN_SECRET_FILE", "SIGNIN_SECRET_SHAPE", "sealsForReal", "SIGNIN_WAIT_MS", "signinLabAt", "signinLabRead",
   "signinLabUse", "signinDoorAddressOk", "DOOR_RELAYS", "BUILTIN_RELAY_URL", "signinDoorsSigned", "signinRevokedOk", "signinRevokedNext", "signinRevokedHas", "signinCertEarly", "SIGNIN_SKEW_MS", "signinFileMarkText", "signinFileHeld", "signinMarkBytes", "SIGNIN_FILE_MAX"];
@@ -131,7 +131,6 @@ function load(swap, where, invSwap, needs) {
     + ", machineIdFallbacks: () => machineIdFallbacks"
     + ", live: () => ({ providers: SIGNIN_PROVIDERS, signin: SIGNIN_SERVICE, signout: SIGNOUT_SERVICE, on: typeof signinLabOn === \"undefined\" ? undefined : signinLabOn,"
     + " packed: signinPacked }), setPacked: v => { signinPacked = v; } };";
-  /* inviteRead's own readers stand in: a folder is taken as written and no place is kept; a relay's address is the desk's own rule. */
   return new Function("crypto", "Buffer", "URLSearchParams", "AbortController", "setTimeout", "clearTimeout",
     "inviteFolder", "placeKept", "answerSeen", body)(crypto, Buffer, URLSearchParams, AbortController, setTimeout, clearTimeout,
     f => String(f || ""), () => null, answerSeen);
@@ -287,14 +286,6 @@ CASES.offered = s => {
   const odd = s.signinOffered({ elsewhere: { clientId: G_CLIENT }, google: Object.assign({}, s.SIGNIN_PROVIDERS.google, { clientId: "short" }) });
   return Array.isArray(shipped) && shipped.length === 0 && conf.map(p => p.id + ":" + p.clientId).join() === "microsoft:" + MS_CLIENT + ",google:" + G_CLIENT
     && half.map(p => p.id).join() === "microsoft" && odd.length === 0;
-};
-/* An invitation naming providers no longer carries a sign-in hint: the team's start is retired. */
-CASES.noHintStart = s => {
-  /* P2: the invitation names a relay (a folder invitation is no invitation, and reads as null). */
-  const doc = { team: TEAM, relay: { rt: "ab".repeat(16), url: "https://relay.test/relay/v1", token: "cd".repeat(32), inv: "ef".repeat(16) }, secret: "0".repeat(32), lead: { keyId: "studio-1", public: "a".repeat(64), name: "Lead" },
-    signin: { providers: [{ id: "microsoft", clientId: MS_CLIENT }] } };
-  const read = s.inviteRead("etiuda-join:" + b64url(JSON.stringify(doc)), false);
-  return !!read && read.signin === undefined && s.signinOffered().length === 0;
 };
 CASES.pkce = s => {
   const r = s.signinAuthorize(G, 51234, DESK_KEY);
@@ -832,8 +823,8 @@ CASES.flushCallers = () => {
   return /if \(!theWindow \|\| theWindow\.isDestroyed\(\)\) return;\n[^\n]*\n\s*setImmediate\(\(\) => signinFlush\(\)\);\n\s*if \(catalogFolder\(\) === watchedFolder\) return;/.test(changed);
 };
 function tryDeclText(s) { try { return decl(MAIN, s); } catch { return ""; } }
-/* The two ways a desk signed in first comes to a team folder reach catalogFolderChanged, and so the flush: an invitation taken (P2: a
-   relay one, in takeRelayInvite: its join set, then the folder changed) and an admission heeded (finishJoin, its join cleared and the lead now pinned).
+/* The two ways a desk signed in first comes to a team folder reach catalogFolderChanged, and so the flush: a join at the door pressed
+   (signinDoorJoin: its join set, then the folder changed) and an admission heeded (finishJoin, its join cleared and the lead now pinned).
    `swap` is put into the shell's text in memory, as a plant does. */
 CASES.flushJoinReach = (s, swap) => {
   let main = MAIN;
@@ -842,9 +833,9 @@ CASES.flushJoinReach = (s, swap) => {
     main = main.replace(swap[0], swap[1]);
   }
   const text = d => { try { return decl(main, d); } catch { return ""; } };
-  const invite = text("function takeRelayInvite("), finish = text("function finishJoin(");
+  const invite = text("function signinDoorJoin("), finish = text("function finishJoin(");
   const after = (body, set) => { const at = body.lastIndexOf(set); return at >= 0 && /\n\s*catalogFolderChanged\(\);/.test(body.slice(at)); };
-  return after(invite, "\n  teamJoin = j;\n") && /\n\s*catalogFolderChanged\(\);[^\n]*\n\s*return joinView\(\);\n\}$/.test(invite)
+  return after(invite, "\n  teamJoin = {") && /\n\s*catalogFolderChanged\(\);[^\n]*\n\s*return joinView\(\);\n\}$/.test(invite)
     && after(finish, "\n  teamJoin = null;\n") && /\n\s*catalogFolderChanged\(\);[^\n]*\n[^\n]*\n\s*return true;\n\}$/.test(finish);
 };
 
@@ -963,7 +954,7 @@ CASES.doorKept = (s, swap) => {
     && quiet(doorJoin({ withdrawing: true })) && quiet(doorJoin({ withdrawn: true })) && quiet(doorJoin(), null) && quiet(doorJoin(), undefined, "zz")
     && quiet({ team: TEAM, invite: { relay: { rt: RT, inv: "5".repeat(32), token: "x" } } }) && quiet(null);
 };
-/* The relay channel on a desk is given both: the door's invite() ahead of the invitation's reading, and onDoor. */
+/* The relay channel on a desk is given both: the door's invite(), and onDoor. */
 CASES.doorChannel = (s, swap) => {
   let main = MAIN;
   if (swap) {
@@ -972,7 +963,7 @@ CASES.doorChannel = (s, swap) => {
   }
   let run = "";
   try { run = decl(main, "function relayRun("); } catch { run = ""; }
-  return /\n    invite: \(\) => \{\n[^\n]*\n\s*const door = signinDoorInvite\(team, want\.rt\);[^\n]*\n\s*if \(door !== undefined\) return door;\n\s*const j = teamJoin/.test(run)
+  return /\n    invite: \(\) => \{\n[^\n]*\n\s*const door = signinDoorInvite\(team, want\.rt\);[^\n]*\n\s*return door !== undefined \? door : null;\n\s*\},/.test(run)
     && /\n    onDoor: id => \{ signinDoorKept\(team, mirror, id\); \},/.test(run);
 };
 
@@ -1008,7 +999,7 @@ CASES.doorsKept = s => {
     && !!back && JSON.stringify(back.doors) === JSON.stringify(DOORS_TWO()) && !!forged && JSON.stringify(forged.doors) === "[]";
 };
 const DOORJOIN_DECLS = ["function signinDoorsShown(", "function signinDoorJoin(", "function teamPinStands(", "function inviteDoor(", "function otherTeamsHeld(",
-  "function undoInvite(", "function forgetWrapped("];
+  "function undoInvite("];
 const DOORJOIN_STANDS = ["init", "readDesk", "signinState", "branchIdentity", "signinCertOk", "pinnedLead", "joinView", "inviteBeforeFor", "joinCommit",
   "newestEpoch", "teamPins", "teamPinFrom", "relayMirrorOf", "teamShown", "teamRelayGone", "relayCatalogNamed", "persistDeskEnvelope",
   "relayRun", "catalogFolderChanged", "leadPrint", "crypto", "URL", "Date", "signinDoorAddressOk", "SIGNIN_DESK_PACKED",
@@ -1129,7 +1120,7 @@ CASES.doorEnvelope = (s, swap) => {
   return kept(join(door())) && kept(join(door({ inv: DOOR_ID }))) && !kept(join(door({ box: undefined }))) && !kept(join(door({ token: "x" })))
     && !kept(join(door({ door: "yes" }))) && !kept(join(door({ inv: "short" })))
     && !kept(Object.assign(join({ rt: RT, url: "https://relay.example.test", inv: DOOR_ID, token: "x", seal: "y" }), {}))
-    && lib.relayKept({ rt: RT, url: "https://relay.example.test", inv: DOOR_ID, token: "x", seal: "y" }) === true;
+    && lib.relayKept({ rt: RT, url: "https://relay.example.test", inv: DOOR_ID, token: "x", seal: "y" }) === false;
 };
 /* The page: signed in, a seat held and no team, the door shows each door by host and print with one Join; Account's row the same;
    Polish too; a press asks the shell by the door's place. */
@@ -1240,8 +1231,7 @@ CASES.doorAddress = async (s, swap) => {
   const wiring = !doorWire && !joinWire && holds(WIRING) ? WIRING.replace(wire[0], wire[1]) : WIRING;
   if (wire && !doorWire && !joinWire && wiring === WIRING) throw new Error("plant anchor not in the section or the door's wiring once: " + wire[0]);
   const lead = { keyId: "studio-1", public: "a".repeat(64), name: "Lead" };
-  const invited = (t, url) => !!t.inviteRead("etiuda-join:" + b64url(JSON.stringify({ team: TEAM, secret: "0".repeat(32), lead,
-    relay: { rt: RT, url, token: "c".repeat(64), inv: "5".repeat(32) } })), false);
+  const invited = (t, url) => { const c = t.teamChannelOf({ channel: { kind: "relay", rt: RT, url } }); return !!c && c.kind === "relay"; };
   /* A door at each sample address, most of which the service refuses at door/set and so never hands: stray, on purpose (ds23d). */
   const served = url => strayAnswer({ ok: true, code: CODE, certificate: cert(), doors: [doorOf({ url })] });
   const kept = async (t, url, packed) => t.signinAnswer(served(url), DESK_KEY, packed).doors.length === 1;
@@ -2626,16 +2616,14 @@ const doorAsked = over => { const j = doorJoin(over); j.invite.before = { barred
 const relayAsked = over => ({ team: TEAM, nonce: "4".repeat(64), commit: "1".repeat(64), asked: NOW, held: 0, name: "Desk",
   invite: { id: "2".repeat(16), proof: "3".repeat(64), lead: { keyId: DOOR_KEY_ID, public: DOOR_LEAD, name: "Ada" }, before: { barred: false, epoch: 0 },
     relay: Object.assign({ rt: RT, url: "https://etiuda.dev/relay/v1", inv: "5".repeat(32), token: "x", seal: "y" }, over) } });
-/* Cancel at a door the relay named takes the request back there as an invitation's is, the join kept until the relay has taken it;
-   a door request never named, or one the relay turned away, goes at once as before; an accepted invitation is withdrawn as before. */
+/* Cancel at a door the relay named takes the request back there, the join kept until the relay has taken it; a door request never
+   named, or one the relay turned away, goes at once as before. */
 CASES.doorCancel = (s, swap) => {
   const run = (join, accepted) => { const st = cancelStand(join, accepted), x = loadCancel(st, swap), r = x.cancelJoin(); return { st, r, j: x.join(), join }; };
   const named = run(doorAsked({ inv: DOOR_ID }), true), unnamed = run(doorAsked(), false), turned = run(doorAsked({ inv: DOOR_ID, end: "turned" }), true);
-  const invited = run(relayAsked(), true);
   return named.st.withdrawn.length === 1 && named.st.withdrawn[0] === named.join && named.j === named.join && named.r.view === "withdrawing" && named.st.unlinked.length === 0
     && unnamed.st.withdrawn.length === 0 && unnamed.j === null && unnamed.st.unlinked.length === 1 && unnamed.st.undone === 1
-    && turned.st.withdrawn.length === 0 && turned.j === null && turned.st.undone === 1
-    && invited.st.withdrawn.length === 1 && invited.j === invited.join;
+    && turned.st.withdrawn.length === 0 && turned.j === null && turned.st.undone === 1;
 };
 /* The relay having taken a door request's withdrawal, or holding none to take, the join ends and what it changed is put back: a door
    request has no Ask again. An invitation's waits withdrawn as before; a refused one ends as before. */
@@ -2732,9 +2720,8 @@ CASES.cancelUnsent = (s, swap) => {
   };
   const goes = o => o.st.withdrawn.length === 0 && o.j === null && o.st.undone === 1 && o.st.unlinked.length === 1;
   const stays = o => o.st.withdrawn.length === 1 && o.st.withdrawn[0] === o.had && o.j === o.had && o.st.undone === 0;
-  const door = () => doorAsked({ inv: DOOR_ID }), token = () => relayAsked();
-  return goes(run(door(), false, false)) && stays(run(door(), true, false)) && goes(run(token(), false, false)) && stays(run(token(), true, false))
-    && goes(run(door(), false, true)) && stays(run(door(), true, true));
+  const door = () => doorAsked({ inv: DOOR_ID });
+  return goes(run(door(), false, false)) && stays(run(door(), true, false)) && goes(run(door(), false, true)) && stays(run(door(), true, true));
 };
 
 /* ---- leaving an account by signing in as another (review 2026-11-16, findings 11, 8, 1 and 2) ------------------------------- */
@@ -3222,7 +3209,7 @@ CASES.testServiceAsar = async (s0, swap) => {
 const DESK_ONLY_EN = ["Working without a team", "This computer holds a seat. Etiuda works with its own catalog."];
 const DESK_ONLY_PL = ["Praca bez zespołu", "Ten komputer ma miejsce w licencji. Etiuda działa na własnym katalogu."];
 /* Board 1017 moved this line, which once said a lead admits it by the code below. */
-const NO_TEAM_LINE = "No team has accepted this account yet. A team leader can invite it by email address or with a link. The invitation appears here.";
+const NO_TEAM_LINE = "No team has accepted this account yet. A team leader can invite it by email address. The invitation appears here.";
 /* The shell's signinView over `held`, the rest stood in. */
 function viewOver(held, relaySeat) {
   const text = decl(MAIN, "function signinView(");
@@ -6048,7 +6035,6 @@ CASES.replacedDoor = async (s, page) => {
 };
 const LEGS = [
   ["ds1a", "offered", "as shipped no client id is configured and nothing is offered; a configured table offers what it configures, in order"],
-  ["ds1b", "noHintStart", "an invitation naming providers carries no sign-in hint: the team's start is retired"],
   ["ds2a", "pkce", "the authorize URL carries PKCE (S256 over the verifier), the state, the nonce and a 127.0.0.1 loopback, at the provider's own page"],
   ["ds2b", "nonceBound", "the nonce is the service's SHA-256 of its line, this desk's key and the seed, and is not another desk key's"],
   ["ds2c", "tokenNonce", "a token is taken only for this client and issuer, unexpired, carrying this desk's nonce; another key's nonce or none is unbound"],
@@ -6095,12 +6081,12 @@ const LEGS = [
   ["ds10a", "flushJoin", "a desk signed in first writes its seat where its lead is pinned, and again where the file went or the folder changed; a request to join with no lead pinned writes nothing (P2: it wrote one beside a folder team's request)"],
   ["ds10d", "flushOwnKey", "a certificate given to another desk key is never written as this desk's seat; this key's is"],
   ["ds10b", "flushCallers", "the seat is written after a join taken or finished or a folder changed (P2: and no longer when a request to join is written, which none is by the desk)"],
-  ["ds10c", "flushJoinReach", "a relay invitation taken and an admission heeded both reach the folder change, and so the seat's write (P2: it named a folder invitation)"],
+  ["ds10c", "flushJoinReach", "a join at the door pressed and an admission heeded both reach the folder change, and so the seat's write"],
   ["ds11a", "doorRequest", "a request at the relay's door carries the seat as seat.json has it and the relay's id, and names no invitation"],
   ["ds11b", "doorInvite", "the channel knocks at the door with this desk's standing certificate and the lead's box, and with nothing else"],
   ["ds11e", "doorAsksSeat", "signed in with no certificate it may knock with (none yet, another desk key's, one run out, one its own revocation list covers), the door hands the channel a seatless request, marked a door (door false) with the lead's box, the request's id where the relay named one, and no certificate, and asks no renewal itself; signed out, or for another relay team, it hands nothing; a standing certificate knocks"],
   ["ds11c", "doorKept", "the id the relay names is kept and the request written once, with the seat and that id, signed as the desk's own"],
-  ["ds11d", "doorChannel", "the desk's relay channel is given the door's invite() ahead of the invitation's, and onDoor"],
+  ["ds11d", "doorChannel", "the desk's relay channel is given the door's invite(), and onDoor"],
   ["ds12a", "previewOff", "the sign-in preview is off by default: ETIUDA_SIGNIN_PREVIEW absent, \"0\", \"yes\" or \" 1\" offers nothing; \"1\" alone offers both as a preview"],
   ["ds12b", "previewInert", "the preview changes nothing where a provider has a client id: that one offered, no preview, another provider's press the ordinary not offered"],
   ["ds12c", "previewPress", "in the preview a trusted press of either provider is answered signin-preview with no identity, browser, loopback, provider, service, write or request"],
@@ -6128,7 +6114,7 @@ const LEGS = [
   ["ds17m", "doorForgets", "a press at a door pins the door's lead and changes no other team's pin, a team the relay alone refused or one its roster took the desk off, so Cancel puts every pin back as it was; where machine policy holds another team the press is refused and nothing changes"],
   ["ds17n", "doorKeptLeaves", "once the request at the door is written the desk leaves each other team it was taken off, as an invitation's yes leaves the teams held: one whose roster took it off and one the relay refused as removed, so neither lead is trusted; a team it is still on keeps its pin; nothing is left where no request is written, the write failing included"],
   ["ds17o", "doorLeavesEach", "a team whose leaving throws after the request at the door is written stops none of the others: each is still left and the request stands"],
-  ["ds17d", "doorEnvelope", "the envelope keeps a join at the door, its box and the relay's id, and not one without the box or carrying a token; an invitation's join is kept as before"],
+  ["ds17d", "doorEnvelope", "the envelope keeps a join at the door, its box and the relay's id, and not one without the box or carrying a token; a token invitation's join is not kept"],
   ["ds17e", "doorPage", "the door's panel and Account draw each door by host and print with one Ask to join under the copywriter's heading and line, Polish too, no placeholder left, and a press asks the shell by the door's place"],
   ["ds17f", "doorRefusedSaid", "a press the shell refused at the door is said where it was pressed, the panel and Account's team row, in the copywriter's sentence, Polish too; a press taken says nothing, and the next act clears it"],
   ["ds17h", "doorAddress", "a door names a relay this build trusts and is a channel by the desk's own rule: every row of tests/door-relays.json is kept, filed, offered and knocked at as it says, installed and unpackaged, while an invitation to a valid https channel off the list is still read; the installed list is the built-in relay; the desk's flag is installed or packaged and reaches every caller"],
@@ -6149,14 +6135,14 @@ const LEGS = [
   ["ds21a", "doorPolicy", "machine policy binds a door as an invitation: only the named lead's where it names a lead, a folder it names binding nothing; a press at a door not offered changes nothing"],
   ["ds21b", "doorPins", "no door while a pinned team stands; a team the roster or the relay took off leaves the doors; a door of a team pinned under another lead is not offered, under the same lead it is"],
   ["ds21c", "doorUnbar", "a team left, or whose key did not match, is offered at its door, and the press lifts the leave and the doubt after Cancel's snapshot has taken them"],
-  ["ds21d", "doorCancel", "Cancel at a door the relay named withdraws the request there and keeps the join until the relay takes it; a door request never named or turned away goes at once; an accepted invitation as before"],
+  ["ds21d", "doorCancel", "Cancel at a door the relay named withdraws the request there and keeps the join until the relay takes it; a door request never named or turned away goes at once"],
   ["ds21e", "doorWithdrawnEnds", "a door request's withdrawal taken, or nothing left to take, ends the join and puts back what it changed; an invitation's waits withdrawn as before"],
   ["ds21f", "doorWithdrawInvite", "a door request being withdrawn gives the channel its id and the lead's box and never the certificate, signed in or out, so it resumes and never knocks again; unnamed or turned away, nothing"],
   ["ds21g", "signoutUnlinkOwn", "Sign out on a folder team takes seat.json out through the desk's own removal, owed to the share, never a bare unlink"],
   ["ds21h", "signoutAfterRenew", "Sign out during a renewal sends signout/desk only once the renewal has its answer, so the service takes the sign out last, and the renewal's answer is not kept"],
   ["ds21i", "signoutOwed", "a sign out the service did not take is owed in the file with the desk key, asked again at the renewal's next turn while signed out, and cleared once taken"],
   ["ds21j", "signoutDoorJoin", "Sign out lets go of a request made at a team's door through Cancel; an invitation's request, or none, is left alone"],
-  ["ds21m", "cancelUnsent", "Cancel at a door or by a token, and Sign out at a door, take the request back through the relay only where one went up or its reply was lost; where none did the join goes at once and what it changed is put back"],
+  ["ds21m", "cancelUnsent", "Cancel at a door, and Sign out at a door, take the request back through the relay only where one went up or its reply was lost; where none did the join goes at once and what it changed is put back"],
   ["ds21k", "outOwedView", "the page is told a sign out is owed only while nobody is signed in and none is out"],
   ["ds21l", "outOwedPage", "the page keeps an owed sign out only while signed out, and Account says so under Not signed in in the copywriter's words, Polish too, and nothing otherwise"],
   ["ds18c", "waitPage", "the door and Account tell the wait in the copywriter's words, the licence form and the team form, English and Polish, Check now first; an older service's \"full\" the same; no licence its own moment; today's words gone"],
@@ -6654,7 +6640,6 @@ if (!PLANTS_OFF) {
   const ghost = await plantRed(async () => CASES.offered(load(["/* no such anchor anywhere */", ""])));
   check(ghost.red === false && !!ghost.lost, "dspA control: a plant whose anchor is not in the text reads not red and says so" + said(ghost));
   await plant("dsp1", ["SIGNIN_CLIENT.test(t[id].clientId)) /* plant:offered-client */", "true)"], "offered");
-  await plant("dsp2", ["  if (box) out.lead.box = box; /* plant:f6-box-read */", "  if (box) out.lead.box = box;\n  if (doc.signin) out.signin = doc.signin.providers;"], "noHintStart", "invite");
   await plant("dsp4", ["const challenge = signinB64url(crypto.createHash(\"sha256\").update(verifier).digest()); /* plant:pkce */", "const challenge = verifier;"], "pkce");
   await plant("dsp5", ["const nonce = signinNonce(deskKey, seed); /* plant:nonce-bound */", "const nonce = signinB64url(r(32));"], "nonceBound");
   await plant("dsp6", ["if (!renewal && (typeof c.nonce !== \"string\" || !signinSame(c.nonce, nonce))) return { ok: false, reason: \"signin-unbound\" }; /* plant:token-nonce */", ""], "tokenNonce");
@@ -6725,7 +6710,7 @@ if (!PLANTS_OFF) {
   await plantWire("dsp30", ["    && signinOffered().length > 0; /* plant:signout-offered */", "    ; /* plant:signout-offered */"], "signoutNone");
   /* RETIRED, P2: dsp31, "plant return !!teamJoin && !(teamJoin.invite && teamJoin.invite.relay); /* plant:flush-asking *\/ turns flushJoin red"; the arm that wrote a seat beside a request with no invitation left the shell, and ds10a holds that such a request writes none. */
   await plantWire("dsp32", ["if (signinWrote === mark && fs.existsSync(file)) return false; /* plant:flush-mark */", "if (signinWrote === cert.sig.value) return false;"], "flushJoin");
-  await plantWire("dsp33", ["  catalogFolderChanged(); /* plant:invite-folder-changed */\n", ""], "flushJoinReach");
+  await plantWire("dsp33", ["  catalogFolderChanged(); /* plant:door-join-folder-changed */\n", ""], "flushJoinReach");
   await plantWire("dsp34", ["  catalogFolderChanged(); /* plant:finish-join-watched */\n", ""], "flushJoinReach");
   await plant("dsp35", ["if (!signinCertOk(cert, deskKey) || !(cert.until > now)) return null; /* plant:door-cert */", "if (!signinCertOk(cert, deskKey)) return null;"], "doorRequest");
   await plant("dsp36", ["return Object.assign({}, doc, { seat: JSON.parse(seatFileText(deskId, cert)), door: String(door) }); /* plant:door-fields */",
@@ -6813,7 +6798,6 @@ if (!PLANTS_OFF) {
   await plantWire("dsp96", ["  delete teamLeft[d.team]; teamBarred.delete(d.team); /* plant:door-join-unbar */\n", ""], "doorUnbar");
   await plantWire("dsp97", ["return withdrawJoin(j); /* plant:door-cancel-withdraw */", "return null;"], "doorCancel");
   await plantWire("dsp97a", ["&& requestSent(j)) return withdrawJoin(j); /* plant:door-cancel-withdraw */", ") return withdrawJoin(j); /* plant:door-cancel-withdraw */"], "cancelUnsent");
-  await plantWire("dsp97b", ["inviteAccepted(j) && requestSent(j)) return withdrawJoin(j); /* plant:h35-keep */", "inviteAccepted(j)) return withdrawJoin(j); /* plant:h35-keep */"], "cancelUnsent");
   await plantWire("dsp98", ["  if (j.refused !== true && j.invite.relay.door !== true) return false; /* plant:door-withdrawn-ends */", "  if (j.refused !== true) return false;"], "doorWithdrawnEnds");
   await plantWire("dsp99", ["  if (inv.withdrawing === true) return inv.rt === rt &&", "  if (false) return inv.rt === rt &&"], "doorWithdrawInvite");
   await plantWire("dsp99a", ["try { unlinkOwn(path.join(catalogFolder(), \"desks\", me.id, SEAT_NAME)); }", "try { fs.unlinkSync(path.join(catalogFolder(), \"desks\", me.id, SEAT_NAME)); }"], "signoutUnlinkOwn");

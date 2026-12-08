@@ -1241,9 +1241,10 @@ try {
     const TJ = await import(MOD("team-join.js"));
     TJ.wireTeamJoin();
     await new Promise(r => setTimeout(r, 20));
-    /* P2: no paste box; the confirm is the link's, handed to the page as the shell hands it. */
-    const linkOffer = { offer: { link: true, lead: "North lead", team: "t-0123456789abcdef", relay: "relay.example" } };
-    globalThis.window.__took(linkOffer);
+    /* The one confirm left is an invitation's to the account's address, which its row's Join opens (dji12 drives that press). */
+    const inviteConfirm = x => TJ.openInviteConfirm(Object.assign({ n: 0, lead: "North lead", name: "North quay", team: "t-0123456789abcdef", until: "",
+      onJoin: () => Promise.resolve({ joined: "waiting" }) }, x || {}));
+    inviteConfirm();
     const confirm = TJ.teamJoinEmptyHtml();
     const backBtn = { hasAttribute: a => a === "data-join", getAttribute: a => (a === "data-join" ? "back" : null) };
     TJ.wireTeamJoinEmpty({ querySelectorAll: () => [backBtn] });
@@ -1254,14 +1255,19 @@ try {
     const sealed = TJ.teamJoinEmptyHtml();
     /* The page escapes an apostrophe as &#39; before it paints. The words are the sentence. */
     const shown = s => String(s).replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
-    /* P2: 890x held "the joining sentence is on the paste, the confirm and the sealed ask, and the ask's own sentence stays"; the paste and the ask are gone, so it holds the link's confirm, and the sealed screen says the lead invites. */
+    /* MOVED: 890x held the link's confirm, which went with the link; it holds the confirm of an invitation to the account's address. */
     check(holdsAll(shown(confirm), JOIN_EN) && holdsNone(shown(sealed), JOIN_EN)
         && shown(sealed).indexOf("It opens here automatically once this desk joins at the team leader's invitation") >= 0,
-      "890x the joining sentence is on the link's confirm, and the sealed screen names the lead's invitation and asks nothing");
+      "890x the joining sentence is on the invitation's confirm, and the sealed screen names the lead's invitation and asks nothing");
 
     mem.eUiLang = "pl";
-    globalThis.window.__took(linkOffer);
+    showSealed = false;
+    TJ.wireTeamJoin();
+    await new Promise(r => setTimeout(r, 20));
+    inviteConfirm();
     const pastePl = TJ.teamJoinEmptyHtml();
+    TJ.wireTeamJoinEmpty({ querySelectorAll: () => [backBtn] });
+    await Promise.resolve(backBtn.onclick && backBtn.onclick());
     check(holdsAll(shown(pastePl), JOIN_PL) && holdsNone(shown(pastePl), JOIN_EN),
       "890y the joining sentence is the Polish one when the desk's language is Polish");
 
@@ -1308,15 +1314,20 @@ try {
     };
     mem.eUiLang = "en";
     showSealed = false;
-    globalThis.window.__took({ offer: { link: true, lead: "North lead", team: "t-join1014", relay: "relay.example" } });
+    const joined1014 = [];
+    inviteConfirm({ n: 3, team: "t-join1014", onJoin: n => { joined1014.push(n); return Promise.resolve({ joined: "waiting" }); } });
     const confirm1014 = TJ.teamJoinEmptyHtml();
-    const invBtn1014 = { hasAttribute: a => a === "data-join", getAttribute: a => (a === "data-join" ? "invite" : null) }; /* the confirm's press; for a link it sends "link" */
+    const invBtn1014 = { hasAttribute: a => a === "data-join", getAttribute: a => (a === "data-join" ? "invite" : null) }; /* the confirm's own Join */
     TJ.wireTeamJoinEmpty({ querySelectorAll: () => [invBtn1014] });
     await Promise.resolve(invBtn1014.onclick && invBtn1014.onclick());
     await new Promise(r => setTimeout(r, 20));
-    const saidAtJoin = calls1014.some(x => x[0] === "content-said" && x[1] === "t-join1014");
-    /* MOVED: it held "joining confirmation carries the joining words and sends content-said when the desk joins"; nobody is told beforehand, so a join sends no content-said. */
-    check(holdsAll(shown(confirm1014), JOIN_EN) && !saidAtJoin && calls1014.some(x => x[0] === "content"),
+    /* The shell then names the team the desk joined, and the page asks it for the team's content. */
+    calls1014.length = 0;
+    globalThis.window.__took({ sealed: null, join: null, leads: [{ team: "t-join1014", print: "ab".repeat(32), admitted: true, lead: "North lead", name: "North quay", folder: "", removed: false, policy: false }] });
+    await new Promise(r => setTimeout(r, 20));
+    const saidAtJoin = calls1014.some(x => x[0] === "content-said");
+    /* MOVED: it held the link's confirm, which went with the link; the invitation's confirm joins by the sign-in's own Join, once, and nobody is told beforehand, so a join sends no content-said. */
+    check(holdsAll(shown(confirm1014), JOIN_EN) && joined1014.join() === "3" && !saidAtJoin && calls1014.some(x => x[0] === "content"),
       "1014b joining confirmation carries the joining words, and a join sends no content-said and asks the shell for the team's content");
 
     /* One-time told notice as a blue bubble when already on a team, reading told only. */

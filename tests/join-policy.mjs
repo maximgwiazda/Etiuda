@@ -1666,7 +1666,7 @@ const PIN_KEEPERS = {
   deskEnvelopeBody: "writes the pins into desk.json", readDesk: "reads them out of it",
   heedTeam: "judges a team file and writes the pin, policy applied by memberHeedUnderPolicy",
   policyLetsInviteGo: "lets a join go at the policy's read", inviteBefore: "keeps what an invitation replaces", undoInvite: "puts it back",
-  takeRelayInvite: "pins at a relay invitation's yes", signinDoorJoin: "pins at a door's press", signinMoveNow: "pins at a move door, as at a door's press", moveSettle: "checks the pin a move let go is gone", tryMoveOwed: "keeps a move's owed writes while the pin they are owed to stands",
+  signinDoorJoin: "pins at a door's press", signinMoveNow: "pins at a move door, as at a door's press", moveSettle: "checks the pin a move let go is gone", tryMoveOwed: "keeps a move's owed writes while the pin they are owed to stands",
   forgetLead: "forgets a pin", leadsView: "lists the kept pins as Settings' team rows",
   policyHoldsTeam: "the policy's own hold on a kept pin", inviteSettled: "refuses an invitation against any kept pin",
   signinDoorsShown: "offers no door against any kept pin", teamPinStands: "any kept pin hides the doors",
@@ -1826,9 +1826,8 @@ function leadsAfterLetGo(shell) {
   const T1 = "t-" + hex(8), T2 = "t-" + hex(8), rt = hex(16);
   const F = path.join(LAB, "w19-folder");
   fs.mkdirSync(F, { recursive: true });
-  const relayInvite = { id: hex(8), proof: hex(32), lead: { keyId: leadA.keyId, public: leadA.public, name: "Lamp lead" }, pinned: true,
-    relay: { rt: rt, url: "https://etiuda.dev/relay/v1", inv: hex(16), token: "dG9rZW4=", seal: "c2VhbA==", wrapped: [1] } };
-  const folderInvite = { id: hex(8), proof: hex(32), lead: { keyId: leadA.keyId, public: leadA.public, name: "Lamp lead" }, pinned: true, folder: F };
+  const relayInvite = { lead: { keyId: leadA.keyId, public: leadA.public, name: "Lamp lead" }, pinned: true,
+    relay: { rt: rt, url: "https://etiuda.dev/relay/v1", door: true, box: hex(32) } };
   const made = invite => ({ keys: { eCatalogFolder: F, eUiLang: "en" },
     teamJoin: { team: T1, file: "", nonce: hex(32), commit: hex(32), asked: 1, held: 0, name: "Nia", invite: invite },
     /* T2: a team this desk joined earlier under the same lead, so its pin stands and its row is still listed. */
@@ -1851,23 +1850,18 @@ function leadsAfterLetGo(shell) {
   const gone = { rows: T2 + "+other", pins: T2, join: false, again: 1 };
   /* A relay invitation and a folder invitation kept, policy naming another lead: the request is let go with its pin, the other
      team's row stands and says the policy names another lead, and a second ask reads the same. */
-  run("a relay invitation under a policy naming another lead", relayInvite, policy(leadB), gone);
-  run("a folder invitation under a policy naming another lead", folderInvite, policy(leadB), gone);
-  /* MOVED, fold 129. Was: "a folder invitation under a policy naming a folder", let go with its pin (rows T2 alone, pins T2, no request). P4 removed the TeamFolder
-     value from what policy names (a team works over the relay only, so it is not read; 19a, 19b), so a policy naming a folder names no lead and lets nothing go: both teams
-     stand and the request is kept, as in the controls below. */
-  run("a folder invitation under a policy naming a folder, which is not read", folderInvite, { rows: [["TeamFolder", "REG_SZ", path.join(LAB, "w19-other")]] }, { rows: [T1, T2].sort().join(","), pins: [T1, T2].sort().join(","), join: true, again: 2 });
+  run("a join at the door under a policy naming another lead", relayInvite, policy(leadB), gone);
   /* The controls: no policy, and a policy naming the invitation's own lead, keep both teams as they were. */
   const both = { rows: [T1, T2].sort().join(","), pins: [T1, T2].sort().join(","), join: true, again: 2 };
-  run("the control, a relay invitation and no policy", relayInvite, null, both);
-  run("the control, a relay invitation under a policy naming its lead", relayInvite, policy(leadA), both);
+  run("the control, a join at the door and no policy", relayInvite, null, both);
+  run("the control, a join at the door under a policy naming its lead", relayInvite, policy(leadA), both);
   return problems;
 }
 {
   let problems = [];
   try { problems = leadsAfterLetGo(null); } catch (e) { problems.push("harness: " + ((e && e.stack) || e)); }
   check(problems.length === 0, "19w Settings' team rows read no pin the policy let go: the first leads ask after a restart under a policy that lets an invitation go"
-    + " lists the pins that stand, the request and its pin gone, a relay or a folder one, and the controls keep both teams: " + (problems.join("; ") || "no row throws"));
+    + " lists the pins that stand, the request and its pin gone, and the controls keep both teams: " + (problems.join("; ") || "no row throws"));
   if (PLANTS_OFF) skip("19w lifting plant:leads-pin-gone turns 19w red (ETIUDA_PLANTS=off)");
   else {
     const src = liftPlant(SHELL, "leads-pin-gone", "    void 0;");
@@ -1877,40 +1871,24 @@ function leadsAfterLetGo(shell) {
   }
 }
 
-/* 19x: A DESK WHOSE TEAM MACHINE POLICY HOLDS STAYS ON IT. An invitation from the policy's own lead to another team would have the
-   desk leave the first, and a leave policy holds cannot be made (19p's Leave), so the read, the link and the yes refuse in the policy's
-   word before anything is written, and the pin and the desk's file stand. The control, no policy, offers the leave: the invitation names
-   the team the desk is on. Lifting each of the three deciding lines turns it red. */
-/* The shell's own sentences, read from its string constants rather than copied (a copy goes stale when the words change). */
-const shellConst = name => { const line = shellText(ROOT).split("\n").find(l => l.startsWith("const " + name + " = \"")); return line ? JSON.parse(line.slice(("const " + name + " = ").length, -1)) : null; };
-const STAYS = shellConst("LINK_STAYS");
-const STAYS_PL = shellConst("LINK_STAYS_PL");
+/* 19x: A DESK WHOSE TEAM MACHINE POLICY HOLDS STAYS ON IT. A join at another team's door would have the desk leave the first, and a
+   leave policy holds cannot be made (19p's Leave), so the press refuses (inviteStays) before anything is written, and the pin and the
+   desk's file stand. The control, no policy, holds nothing back. Lifting the deciding line turns it red. */
 async function staysOnPolicyTeam(shell) {
   const problems = [];
   const T1 = "t-" + hex(8), T2 = "t-" + hex(8), F = path.join(LAB, "w19x-folder");
   fs.mkdirSync(F, { recursive: true });
-  const doc = { team: T2, secret: hex(16), lead: { keyId: HEX, public: HEX, name: "Lamp lead" },
-    relay: { rt: hex(16), url: "https://etiuda.dev/relay/v1", token: hex(32), inv: hex(16) } };
-  const packed = Buffer.from(JSON.stringify(doc)).toString("base64url"), text = "etiuda-join:" + packed, link = "etiuda:join#" + packed;
   const run = async (what, registry, held) => {
     const name = "w19x-" + (trustDesks++);
     const desk = { keys: { eCatalogFolder: F, eUiLang: "en" }, teamPins: { [T1]: { keyId: "quay", public: HEX } },
       teamPinFrom: { [T1]: "invite" }, teamShown: { [T1]: { lead: "Old lead" } } };
     const L = asWindows(() => loadDesk(name, desk, standInReg(registry, 65001), shell)), D = Object.assign({}, L, L.api);
     try {
-      const read = asWindows(() => D.peek("readInvite(" + JSON.stringify(text) + ")"));
-      const linked = asWindows(() => D.peek("acceptLink(" + JSON.stringify(link) + ")"));
-      const took = await asWindows(() => D.peek("takeInvite(" + JSON.stringify(text) + ", 'Ola', false)"));
+      asWindows(() => D.peek("if (deskKeys === undefined) deskKeys = readDesk(); sayJoinPolicy().lead"));
+      const stays = asWindows(() => D.peek("inviteStays(" + JSON.stringify(T2) + ")"));
       const env = D.envelope();
-      const kept = Object.keys(env.teamPins || {}).join(",") === T1 && !fs.existsSync(path.join(D.ud, "relay", doc.relay.rt));
-      const said = D.said.some(l => l.indexOf(STAYS) >= 0 && l.indexOf(STAYS_PL) >= 0);
-      const got = held
-        ? { read: read.refused || (read.offer ? "offered" : "nothing"), link: linked && linked.refused === STAYS ? "its sentence" : JSON.stringify(linked && (linked.refused || linked.confirm)).slice(0, 40),
-            took: took.refused || "taken", said: said, kept: kept }
-        : { read: read.offer && read.offer.onTeam ? "offered, naming the team" : (read.refused || "nothing"), link: linked && linked.confirm === true ? "its confirm" : "none",
-            took: took.refused || "taken", said: said, kept: kept };
-      const want = held ? { read: "team-policy", link: "its sentence", took: "team-policy", said: true, kept: true }
-        : { read: "offered, naming the team", link: "its confirm", took: "on-team", said: false, kept: true };
+      const kept = Object.keys(env.teamPins || {}).join(",") === T1;
+      const got = { stays: stays, kept: kept }, want = { stays: held ? "team-policy" : "", kept: true };
       const off = Object.keys(want).filter(k => got[k] !== want[k]);
       if (off.length) problems.push(what + ": " + off.map(k => k + " " + JSON.stringify(got[k])).join(", "));
     } catch (e) { problems.push(what + ": " + (e && e.message)); }
@@ -1923,19 +1901,14 @@ async function staysOnPolicyTeam(shell) {
 {
   let problems = [];
   try { problems = await staysOnPolicyTeam(null); } catch (e) { problems.push("harness: " + ((e && e.stack) || e)); }
-  check(problems.length === 0, "19x an invitation from the policy's own lead to another team is refused in the policy's word, at the read, at the link and at the yes,"
-    + " the pin and the desk's file standing, and with no policy it offers the leave, naming the team: " + (problems.join("; ") || "refused three ways, the control offers"));
-  if (PLANTS_OFF) skip("19x lifting each of one-team-policy, one-team-read-stays and link-stays turns 19x red (ETIUDA_PLANTS=off)");
+  check(problems.length === 0, "19x a join at another team's door is refused while machine policy holds the team the desk is on, the pin and the desk's file"
+    + " standing, and with no policy nothing is held back: " + (problems.join("; ") || "refused, the control holds nothing"));
+  if (PLANTS_OFF) skip("19x lifting plant:one-team-policy turns 19x red (ETIUDA_PLANTS=off)");
   else {
-    const lifts = [];
-    for (const [name, line] of [["one-team-policy", "  return \"\";"], ["one-team-read-stays", "  void 0;"], ["link-stays", "  void 0;"]]) {
-      const src = liftPlant(SHELL, name, line);
-      if (!src) { lifts.push(name + " not on exactly one line"); continue; }
-      let p = [];
-      try { p = await staysOnPolicyTeam(src); } catch (e) { p = ["harness: " + e.message]; }
-      if (!p.length) lifts.push(name + " lifted and 19x still green");
-    }
-    check(lifts.length === 0, "19x lifting each of one-team-policy, one-team-read-stays and link-stays, alone, turns 19x red: " + (lifts.join("; ") || "each red"));
+    const src = liftPlant(SHELL, "one-team-policy", "  return \"\";");
+    let p = [];
+    try { p = src ? await staysOnPolicyTeam(src) : ["the plant is not on exactly one line"]; } catch (e) { p = ["harness: " + e.message]; }
+    check(!!src && p.length > 0, "19x lifting plant:one-team-policy turns 19x red: " + (p.join("; ") || "still green"));
   }
 }
 

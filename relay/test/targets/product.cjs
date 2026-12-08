@@ -164,21 +164,9 @@ function createTarget(limits) {
   const seatFor = pub => K.certFor(pub, crypto.randomBytes(16).toString("hex"), Math.max(1, now), core.CERT_SPAN_MS);
 
   function hello(input) {
-    let body;
-    if (input.token !== undefined) {
-      body = { challenge: input.nonce, invite: input.token, inv: input.invitationId };
-      const key = input.key !== undefined ? input.key : input.keyId;
-      const pub = input.pub !== undefined ? input.pub : input.publicKey;
-      const sig = input.sig !== undefined ? input.sig : input.signature;
-      if (key !== undefined) body.key = key;
-      notePub(key, pub);
-      if (pub !== undefined) body.pub = pub;
-      if (sig !== undefined) body.sig = sig;
-    } else {
-      body = { challenge: input.nonce, key: input.keyId, sig: input.signature };
-      if (input.publicKey !== undefined) body.pub = input.publicKey;
-      notePub(input.keyId, input.publicKey);
-    }
+    const body = { challenge: input.nonce, key: input.keyId, sig: input.signature };
+    if (input.publicKey !== undefined) body.pub = input.publicKey;
+    notePub(input.keyId, input.publicKey);
     const team = teams.get(input.relayTeamId);
     if (input.seat !== undefined) { if (input.seat !== null) body.seat = input.seat; }
     else if (/^[0-9a-f]{64}$/.test(String(body.pub || "")) && !(team && team.lead && body.key === team.lead.keyId)) body.seat = seatFor(body.pub);
@@ -186,50 +174,7 @@ function createTarget(limits) {
     if (r.status !== 200) return refusalOf(r);
     const out = { ok: true, session: r.json.session };
     if (r.json.until !== undefined) out.until = r.json.until;
-    if (r.json.invite === true) out.invite = true;
-    const boundKey = input.key !== undefined ? input.key : input.keyId;
-    if (out.invite && boundKey) {
-      sessions.set(input.relayTeamId + ":" + boundKey, {
-        token: r.json.session,
-        until: r.json.until,
-        invite: true,
-      });
-    }
     return out;
-  }
-
-  function postInvites(relayTeamId, add, drop, wraps, opts) {
-    const team = teams.get(relayTeamId);
-    if (!team) return { ok: false, reason: "not-enrolled", said: B.REASONS["not-enrolled"], served: false };
-    const o = opts || {};
-    const signer = o.signer || team.lead;
-    const covered = o.cover === "bare" ? undefined : wraps;
-    let sig = sign(signer.privateKey, core.invitesBytes(relayTeamId, now, add, drop, covered));
-    if (o.signed === false) sig = sig.slice(-1) === "a" ? sig.slice(0, -1) + "b" : sig.slice(0, -1) + "a";
-    const json = { add: add, drop: drop, t: now, sig: sig };
-    if (wraps !== undefined) json.wraps = wraps;
-    return http("POST", teamPath(relayTeamId, "invites"), { json: json });
-  }
-
-  function openWrap(input) {
-    try {
-      const wrap = input && input.wrap;
-      const teamDoc = (input && input.teamDoc) || {};
-      if (!wrap || Number(wrap.epoch) !== Number(teamDoc.epoch)) {
-        return { ok: false, reason: "epoch", said: B.REASONS.epoch, served: false };
-      }
-      const secret = Buffer.isBuffer(input.secret) ? input.secret : Buffer.from(String(input.secret), "hex");
-      const wrapKey = Buffer.from(crypto.hkdfSync("sha256", secret, Buffer.alloc(0), Buffer.from("etiuda-invite-wrap", "utf8"), 32));
-      const ad = Buffer.from(["etiuda-invite-wrap", String(input.relayTeamId), String(input.teamId), String(input.invitationId), String(wrap.epoch), ""].join("\n"), "utf8");
-      const raw = Buffer.from(String(wrap.ct), "hex");
-      const decipher = crypto.createDecipheriv("aes-256-gcm", wrapKey, raw.subarray(0, 12));
-      decipher.setAAD(ad);
-      decipher.setAuthTag(raw.subarray(raw.length - 16));
-      const plain = JSON.parse(Buffer.concat([decipher.update(raw.subarray(12, raw.length - 16)), decipher.final()]).toString("utf8"));
-      return { ok: true, epoch: plain.epoch, key: Buffer.from(plain.key, "hex") };
-    } catch (e) {
-      return { ok: false, reason: "bad-signature", said: B.REASONS["bad-signature"], served: false };
-    }
   }
 
   /* The session a program would hold for its own key, opened with a fresh challenge when it has none or it has ended. */
@@ -313,11 +258,7 @@ function createTarget(limits) {
       const nextDevices = new Map(team.devices);
       notePub(keyId, publicKey);
       nextDevices.set(keyId, { pub: pubOf(keyId), desk: deskId });
-      const posted = postDevices(relayTeamId, team, nextDevices);
-      /* Enrolling the bound key ends its invitation sessions at the relay, so the desk's next call says hello as itself. */
-      const held = sessions.get(relayTeamId + ":" + keyId);
-      if (posted.ok !== false && held && held.invite) sessions.delete(relayTeamId + ":" + keyId);
-      return posted;
+      return postDevices(relayTeamId, team, nextDevices);
     },
     removeDesk({ relayTeamId, deskId }) {
       const team = teams.get(relayTeamId);
@@ -325,43 +266,6 @@ function createTarget(limits) {
       const nextDevices = new Map([...team.devices].filter(([, v]) => v.desk !== deskId));
       return postDevices(relayTeamId, team, nextDevices);
     },
-    invite(input) {
-      const relayTeamId = input.relayTeamId;
-      const token = crypto.randomBytes(32).toString("hex");
-      const invitationId = input.invitationId || crypto.randomBytes(16).toString("hex");
-      const row = { id: invitationId, hash: sha256(token) };
-      if (input.wrap !== undefined) row.wrap = input.wrap;
-      if (input.until !== undefined) row.until = input.until;
-      const r = postInvites(relayTeamId, [row], [], undefined, input);
-      if (r.ok === false) return r;
-      return r.status === 200 ? { token: token, invitationId: invitationId } : refusalOf(r);
-    },
-    reseal(input) {
-      const r = postInvites(input.relayTeamId, [], input.drop || [], input.wraps || [], input);
-      if (r.ok === false) return r;
-      if (r.status !== 200) return refusalOf(r);
-      const body = r.json || {};
-      return { ok: true, dropped: body.dropped || [], used: body.used || [] };
-    },
-    drop(input) {
-      const r = postInvites(input.relayTeamId, [], input.ids || [], undefined, input);
-      if (r.ok === false) return r;
-      if (r.status !== 200) return refusalOf(r);
-      const body = r.json || {};
-      return { ok: true, dropped: body.dropped || [], used: body.used || [] };
-    },
-    fetchWrap({ relayTeamId, session }) {
-      const r = http("GET", teamPath(relayTeamId, "wrap"), { token: session });
-      if (r.status !== 200) return refusalOf(r);
-      if (!r.json || r.json.wrap == null) return { ok: false, reason: "missing", said: B.REASONS.missing, served: false };
-      return { ok: true, served: true, wrap: r.json.wrap };
-    },
-    inviteStates({ relayTeamId, session }) {
-      const r = http("GET", teamPath(relayTeamId, "states"), { token: session });
-      if (r.status !== 200) return refusalOf(r);
-      return { ok: true, served: true, states: r.json && r.json.states };
-    },
-    openWrap,
     challenge,
     hello,
     helloMessage(relayTeamId, nonce, keyId) { return C.helloBytes(relayTeamId, nonce, keyId); },

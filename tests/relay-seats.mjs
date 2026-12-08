@@ -15,7 +15,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "relay-seats-plants-"));
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 352; /* a team ended read by the desk's channel: + 1 leg (d15c) + 1 plant; a move's knock from the desk's channel: + 1 leg (d15b) + 1 plant; the team-end notice and a move's knocks: + 4 legs (s37c to s37f) + 7 plants; the move door and the team-end notice's fields: + 2 legs (s37a, s37b) + 7 plants; the service's freed notice: + 5 legs (s36a to s36e) + 10 plants; a release toward the lead's trial: + 1 (s32u) + 1 plant; an unsent request's brief hold: + 1 (its plant); the team's unsent requests capped: + 2 (s31d and its plant); the door's own licence past the hourly rate: + 2 (s31c and its plant)+ the heirFreedAny plant; + s35e and its plant (a lead not freed moves to its own new key); + s35d and its plant (a release stands in for no heir's proof); + 3 legs (the lead seat's mark at a handover, a desk seat's certificate is no lead's, the heir is another person) + 9 plants; a trial's grant over a running paid end: + 1 (s32t) + 6 plants */
+const EXPECTED = 350; /* a lost withdrawal settled on every certificate and asked again: + 1 leg (d32b) + 4 plants; 352 less the plant rows whose line went with the invitation by token, plus invite-freed at s30g;  a team ended read by the desk's channel: + 1 leg (d15c) + 1 plant; a move's knock from the desk's channel: + 1 leg (d15b) + 1 plant; the team-end notice and a move's knocks: + 4 legs (s37c to s37f) + 7 plants; the move door and the team-end notice's fields: + 2 legs (s37a, s37b) + 7 plants; the service's freed notice: + 5 legs (s36a to s36e) + 10 plants; a release toward the lead's trial: + 1 (s32u) + 1 plant; an unsent request's brief hold: + 1 (its plant); the team's unsent requests capped: + 2 (s31d and its plant); the door's own licence past the hourly rate: + 2 (s31c and its plant)+ the heirFreedAny plant; + s35e and its plant (a lead not freed moves to its own new key); + s35d and its plant (a release stands in for no heir's proof); + 3 legs (the lead seat's mark at a handover, a desk seat's certificate is no lead's, the heir is another person) + 9 plants; a trial's grant over a running paid end: + 1 (s32t) + 6 plants */
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 /* ETIUDA_PLANT_ONLY, a comma list of plant tags or planted names: only those plants run, every other is skipped, so one plant is proved
    alone without the whole sweep. */
@@ -31,6 +31,8 @@ function check(ok, line) {
 function skip(line) { skipped++; console.log("  SKIP  " + line); }
 
 const MIN = 60 * 1000, HOUR = 60 * MIN, DAY = 24 * HOUR;
+/* The keep of a request at the relay (relay/core.cjs KEEP_MS). */
+const KEEP_MS = 30 * DAY;
 /* The certificate span on an Entra licence: seven days until it is ruled, and one day beside it, so the ruling is one line. */
 const WINDOWS = [["W=7d", 7 * DAY], ["W=1d", DAY]];
 const T0 = Date.UTC(2026, 10, 16, 9);
@@ -340,7 +342,7 @@ async function main() {
   /* O7, the order: a grant carrying seats is refused "fields" by the relay before the seats change, so the service may send one only
      once the relay that reads it is deployed; this relay takes it. "The relay before the change" is a fixture: relay/core.cjs of
      engine abc58e9f, captured once, its sha256 held here. It was read from main's ref until main itself carried the change (engine
-     fold 103, 2026-11-16), and a "before" read from a moving ref stopped being one (the test architect). */
+     fold 103), and a "before" read from a moving ref stopped being one. */
   const BEFORE = { file: path.join(ROOT, "tests", "fixtures", "relay-core-before-seats.cjs.txt"), from: "abc58e9f",
     sha256: "a028e4502dae23cd3967d653274351318a5fb55656df588cc8688962c4c7734e" };
   function coreBefore(fixture) {
@@ -652,7 +654,7 @@ async function main() {
     return { ok, detail: brief({ otherLicence: said(otherAsks), issuedBefore: said(olderAsks), released: said(free) + "/" + said(freeLead), ordinaryTeam: said(oRelease), shapes }) };
   }
   await leg("s15c", releaseScene, "only the service's signed release lifts the gate, for the gated licence and issued after it, the team then ordinary (any licence opens a desk, the lead asks none); a release of another licence or issued before the gate changes nothing, nor one on a team never gated, and a release of any other shape is refused");
-  /* Argon's review of the relay, finding 3: the release is kept as a mark, so the seats grant it released, posted again, gates nothing;
+  /* The release is kept as a mark, so the seats grant it released, posted again, gates nothing;
      a seats grant issued after the release gates the team again. */
   async function releaseReplayScene() {
     const w = await team({ seats: true }), t1 = T0 + HOUR, t3 = T0 + 3 * HOUR;
@@ -670,7 +672,7 @@ async function main() {
   }
   await leg("s15d", releaseReplayScene, "a seats grant issued before the team's release, posted again after it, gates nothing, and one issued after the release gates the team again");
   await leg("s16a", doorKnockScene, "an enrolled desk knocking at the door with a current certificate of another of the door's licences than the seats' is refused seat-lapsed, and of the seats' licence opens as a desk");
-  /* A STUDIO IS JUDGED AS A DESK IS, BY ITS PERSON (Claude alpha's ruling of 20:47 on C1): on an Entra team the lead's own Studio and a
+  /* A STUDIO IS JUDGED AS A DESK IS, BY ITS PERSON: on an Entra team the lead's own Studio and a
      Studio following it as a teammate each present the certificate of their person's lead seat, named for that Studio's own key. */
   async function studioLeadScene(span) {
     const w = await team({ seats: true });
@@ -679,11 +681,10 @@ async function main() {
     const own = await session(w, w.lead, certFor(w.lead.pub, w.licence, t, span, { lead: true }));
     const otherKey = await session(w, w.lead, certFor(other.pub, w.licence, t, span, { lead: true }));
     /* The author loses the role at once and never proves again; colleagues do. Past its end and M the lead's session is refused, and so
-       is every call that changes the team on its run-out certificate (the team still working): a desk taken off, an invitation dropped,
+       is every call that changes the team on its run-out certificate (the team still working): a desk taken off, a door request dropped,
        the door closed, the team handed over. Once its person proves again, each goes. */
-    const inv = hex(16), lic = w.licence, ownCert = certFor(w.lead.pub, lic, t, span, { lead: true });
-    const addRow = [{ id: inv, hash: sha(hex(32)) }];
-    const added = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/invites", { json: { add: addRow, drop: [], t, seat: ownCert, sig: signHex(w.lead, C.invitesBytes(w.rt, t, addRow, [])) } });
+    const lic = w.licence, ownCert = certFor(w.lead.pub, lic, t, span, { lead: true });
+    const held = await inviteOn(w), inv = held.inv;
     w.R.clock.now = t + span + M;
     prove(w, "b", span);
     await sessionAs(w, "b");
@@ -692,7 +693,7 @@ async function main() {
       const t2 = w.R.clock.now, keys = ["b", "c"].map(n => ({ id: w.desks[n].keyId, pub: w.desks[n].pub, desk: w.desks[n].place })), rev = w.rev + 1;
       const removed = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/devices", { json: { keys, rev, t: t2, seat, sig: signHex(w.lead, C.devicesBytes(w.rt, rev, t2, keys)) } });
       if (removed.status === 200) w.rev = rev;
-      const dropped = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/invites", { json: { add: [], drop: [inv], t: t2, seat, sig: signHex(w.lead, C.invitesBytes(w.rt, t2, [], [inv])) } });
+      const dropped = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/invites", { json: { add: [], drop: [], dropDoor: [inv], t: t2, seat, sig: signHex(w.lead, C.invitesBytes(w.rt, t2, [], [], [inv])) } });
       const closed = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/door", { json: { refs: [], t: t2, seat, sig: signHex(w.lead, C.doorBytes(w.rt, t2, [])) } });
       const next = keyPair(false), to = { keyId: next.keyId, pub: next.pub };
       const handed = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/lead", { json: { to, t: t2, seat, sig: signHex(w.lead, C.leadBytes(w.rt, to.keyId, to.pub, t2)),
@@ -704,7 +705,7 @@ async function main() {
     const back = await takeAways(certFor(w.lead.pub, lic, w.R.clock.now, span, { lead: true }));
     const newLead = await session(w, back.next, certFor(back.next.pub, lic, w.R.clock.now, span, { lead: true }));
     const four = r => ({ removes: said(r.removed), drops: said(r.dropped), closesDoor: said(r.closed), handsOver: said(r.handed) });
-    const ok = refused(none, "seat-lapsed") && opened(own) && refused(otherKey, "seat-lapsed") && added.status === 200 && refused(former, "seat-lapsed")
+    const ok = refused(none, "seat-lapsed") && opened(own) && refused(otherKey, "seat-lapsed") && !!inv && refused(former, "seat-lapsed")
       && ["removed", "dropped", "closed", "handed"].every(k => refused(ran[k], "seat-lapsed")) && ["removed", "dropped", "closed", "handed"].every(k => back[k].status === 200)
       && opened(newLead);
     return { ok, detail: brief({ none: said(none), ownSeat: said(own), anotherKeysSeat: said(otherKey), formerAuthor: said(former), runOut: four(ran), provedAgain: four(back),
@@ -741,7 +742,7 @@ async function main() {
     await leg("s19a " + name, () => studioLeadScene(span), "a lead's own Studio on an Entra team opens with its person's lead-seat certificate for its own key, none or another key's is refused, a former author is refused past its end and M, and on its run-out certificate a desk taken off, an invitation dropped, the door closed and the team handed over are each refused seat-lapsed on a working team, and each goes once its person proves again");
     await leg("s19b " + name, () => studioFollowScene(span), "a lead's second computer following as a teammate keeps its session while its person proves, a former author's is refused past its end and M, and on an ordinary team the lead's Studio is asked for nothing and a member Studio opens on its member certificate and not without one");
   }
-  /* A POOLED DESK'S GRACE (Claude alpha's ruling of 2026-11-14 01:07): its certificate runs a day, signed "pooled". A colleague proved past
+  /* A POOLED DESK'S GRACE: its certificate runs a day, signed "pooled". A colleague proved past
      its end and the margin, and then the service went quiet for everyone: the pooled desk is refused while that evidence is fresh, opens
      once it is SEAT_QUIET_MS old, and keeps opening to POOLED_GRACE_MS past its end, then is refused; an ordinary desk in the same state
      has no grace. */
@@ -784,7 +785,7 @@ async function main() {
     return { ok, detail: brief({ sessionsAfterEnd: rows.length, refused: rows.filter(r => refused(r, "seat-lapsed")).length }) };
   }
   const SEAT_M = () => C.SEAT_MARGIN_MS;
-  /* The test architect's case: a removed pooled desk refused by day, then a quiet night of seven hours, nobody on the team proving. A
+  /* A removed pooled desk refused by day, then a quiet night of seven hours, nobody on the team proving. A
      refusal sticks: that certificate is never honoured by the grace again; the desk's next certificate, from a later logon, opens. */
   async function pooledNightScene() {
     const w = await team({ seats: true });
@@ -835,9 +836,9 @@ async function main() {
   }
   await leg("s21a", pooledOutageScene, "a pooled desk first tried after its service went quiet, a colleague having proved past its end, opens once that evidence is SEAT_QUIET_MS old and to POOLED_GRACE_MS (72 hours) past its end, then is refused; an ordinary desk in the same state has no grace, fresh or quiet");
   await leg("s21b", pooledTakenScene, "a pooled desk taken over while the service works, colleagues proving every two hours, is refused from its end and the margin all through the grace");
-  /* (d), A FREED POOLED DESK NAMED IN THE GRANT (Claude alpha's ruling): the lead's renewal carries the keys of the pooled desks the
+  /* (d), A FREED POOLED DESK NAMED IN THE GRANT: the lead's renewal carries the keys of the pooled desks the
      service freed, and the relay refuses each outright whatever its certificate or the grace, until a later grant no longer names it.
-     And (a)'s measured limit, the test architect's: a removed pooled desk first tried only at night, never refused while the evidence was
+     And (a)'s measured limit: a removed pooled desk first tried only at night, never refused while the evidence was
      fresh, is honoured to its end and the grace under (a) alone, as expected; where the grant names it, it is refused outright. */
   async function freedScene() {
     const w = await team({ seats: true });
@@ -887,7 +888,7 @@ async function main() {
     const full = C.grantWhy(grantAt(lead.pub, at, { licence: hex(16), live: at, freed: Array.from({ length: C.FREED_MAX }, () => e(hex(32))) }), lead.pub, at, K.ROOTS);
     return { ok: Object.values(got).every(x => x === "shape") && good === null && full === null && C.FREED_MAX === 1000, detail: brief(Object.assign({}, got, { good, full, max: C.FREED_MAX })) };
   }
-  /* The test architect's read of (d): the name holds against a certificate issued before the freeing, never after it, so a desk its
+  /* Of (d): the name holds against a certificate issued before the freeing, never after it, so a desk its
      person comes back to opens under a grant still naming it. */
   async function freedSinceScene() {
     const w = await team({ seats: true });
@@ -903,7 +904,7 @@ async function main() {
     return { ok, detail: brief({ issuedHourBefore: said(before), issuedHourAfter: said(after) }) };
   }
   await leg("s22d", freedSinceScene, "a desk named as freed at T: a certificate on its key issued at T - 1 h is refused, and one issued at T + 1 h opens under the grant still naming it");
-  /* The relay owner's decision on Argon's question (finding 5): a pooled desk the grant newly names as freed loses the sessions it holds
+  /* A pooled desk the grant newly names as freed loses the sessions it holds
      and their sockets at once, as a removed desk does, and a colleague's stay; a renewal naming it again at the same instant leaves the
      session its person came back to with a certificate issued since. */
   async function freedSessionScene() {
@@ -931,7 +932,7 @@ async function main() {
     return { ok, detail: brief({ named: said(named), freedList: said(listA), socket: ws ? ws.closed : "none", colleague: said(listC), cameBack: said(sb), renamed: said(again), cameBackList: said(listB) }) };
   }
   await leg("s22e", freedSessionScene, "a pooled desk newly named as freed loses its session and its socket at once, a colleague's stays, and a renewal naming it again at the same instant leaves the session its person came back to");
-  /* The second house on review 1 (Grok, finding 1): a live bearer is judged again at each use by what its hello's certificate said, so a
+  /* A live bearer is judged again at each use by what its hello's certificate said, so a
      run-out the team's evidence now passes by the margin, or a pooled grace the service ends by proving again, stops that bearer as it
      stops a new hello. */
   const listWith = (w, r) => call(w.R, "GET", "/relay/v1/t/" + w.rt + "/since/0", { token: opened(r) ? r.json.session : "" });
@@ -1013,7 +1014,7 @@ async function main() {
     return call(w.R, "POST", "/relay/v1/t/" + w.rt + "/session", { json: { challenge: ch.json.challenge, door: cert, key: key.keyId, pub: key.pub, box,
       sig: signHex(key, C.doorHelloBytes(w.rt, ch.json.challenge, key.keyId, box)) }, from });
   }
-  const doorOf = (w, refs) => call(w.R, "POST", "/relay/v1/t/" + w.rt + "/door", { json: withLeadSeat(w, { refs, t: w.R.clock.now, sig: signHex(w.lead, C.doorBytes(w.rt, w.R.clock.now, refs)) }) });
+  const doorOf = (w, refs) => setDoor(w, refs);
   const rowOf = (w, r) => (opened(r) ? storeOf(w).get("ses:" + sha(r.json.session)) : null);
   const seatRowsOf = w => storeOf(w).dump().map(([k]) => k).filter(k => /^(seat|pr:)/.test(k));
   /* Each certificate the ordinary arm must refuse, one by one, and the desk's own current one opening. */
@@ -1106,8 +1107,8 @@ async function main() {
     return { ok, detail: brief({ cappedAtEnd: opened(s) && s.json.until === end, lists: at, helloAtEnd: said(again), longUntilIsThirtyMin: opened(long) && long.json.until === now + C.SESSION_MS,
       leadUntil: opened(lead) && lead.json.until === now + C.SESSION_MS, strictRunOut: said(strictS), released: said(released) }) };
   }
-  /* No hello issues a session for a desk's key without a seat: the enrolled hello, the enrolled knock, the token hello, both resumes of a
-     bound invitation, the door's request and its resume, on an ordinary team and an Entra one, each keep the seat of the certificate the
+  /* No hello issues a session for a desk's key without a seat: the enrolled hello, the enrolled knock, a joiner's first knock, the resume of
+     its bound request, the door's request and its resume, on an ordinary team and an Entra one, each keep the seat of the certificate the
      hello carried and end no later than it; only the lead's on an ordinary team keeps none. */
   async function sessionSeatScene() {
     const rows = {};
@@ -1120,19 +1121,14 @@ async function main() {
       await doorOf(w, [L]);
       c = cert(w.desks.b, L);
       checked("knock", await knockWith(w, w.desks.b, c), c, w.desks.b);
-      const j = joiner(w, "j"), inv = await inviteOn(w);
-      c = cert(j, hex(16));
-      checked("token", await helloWith(w, j, { invite: inv.token, inv: inv.inv, seat: c }), c, j);
+      const j = joiner(w, "j");
+      c = cert(j);
+      checked("joinKnock", await knockAs(w, j, c), c, j);
       w.R.clock.now += 40 * MIN;
-      c = certFor(j.pub, hex(16), w.R.clock.now, 7 * DAY);
+      c = certFor(j.pub, kind === "entra" ? L : hex(16), w.R.clock.now, 7 * DAY);
       checked("resume", await helloWith(w, j, { seat: c }), c, j);
-      /* c taken off, invited again after, joins and resumes. */
-      await devicesOf(w, ["a", "b"]);
-      const inv2 = await inviteOn(w), dc = w.desks.c;
-      c = certFor(dc.pub, hex(16), w.R.clock.now, 7 * DAY);
-      checked("tokenAfterRemoval", await helloWith(w, dc, { invite: inv2.token, inv: inv2.inv, seat: c }), c, dc);
-      checked("resumeAfterRemoval", await helloWith(w, dc, { seat: c }), c, dc);
       const k = keyPair(true);
+      await doorOf(w, [L]);
       c = certFor(k.pub, L, w.R.clock.now, 7 * DAY);
       checked("doorRequest", await knockWith(w, k, c), c, k);
       checked("doorResume", await knockWith(w, k, c), c, k);
@@ -1152,33 +1148,29 @@ async function main() {
     const ok = opened(none) && !(rowOf(w, none) || {}).seat && refused(strictNone, "seat-lapsed") && refused(strictOther, "seat-lapsed");
     return { ok, detail: brief({ ordinaryLeadNone: said(none), entraLeadNone: said(strictNone), entraLeadOtherLicence: said(strictOther) }) };
   }
-  /* The invitation stage: an unseated token hello is refused, the token unspent, no try counted and the challenge good, so the same
-     challenge then opens with a current certificate and spends the token; both resumes ask the seat again; on an Entra team a certificate
-     of another licence than the team's opens it, and none is refused. */
+  /* The door stage: a knock on a run-out certificate is refused not-enrolled, as every refused certificate is, takes no request and spends its
+     challenge; a current certificate on a fresh challenge opens the request's session; both resumes ask the seat again; on an Entra team a
+     certificate of another licence than the team's is refused, and a key with none is not enrolled. */
   async function inviteStageScene() {
-    const w = await team({}), j = joiner(w, "j"), inv = await inviteOn(w), now = w.R.clock.now;
-    const ranOut = await helloWith(w, j, { invite: inv.token, inv: inv.inv, seat: certFor(j.pub, hex(16), now - 8 * DAY, 7 * DAY) });
-    const row = storeOf(w).get("inv:" + inv.inv) || {}, tries = storeOf(w).list("tf:").length, spentChallenge = storeOf(w).get("chu:" + ranOut.challenge) !== undefined;
-    const good = certFor(j.pub, hex(16), now, 7 * DAY);
-    const sameChallenge = await helloWith(w, j, { invite: inv.token, inv: inv.inv, seat: good }, ranOut.challenge);
-    const spent = (storeOf(w).get("inv:" + inv.inv) || {}).spent === true;
+    const w = await team({}), j = joiner(w, "j"), now = w.R.clock.now;
+    const ranOut = await knockAs(w, j, certFor(j.pub, w.licence, now - 8 * DAY, 7 * DAY));
+    const rows0 = storeOf(w).list("inv:").length, spentChallenge = storeOf(w).get("chu:" + ranOut.challenge) !== undefined;
+    const good = certFor(j.pub, w.licence, now, 7 * DAY);
+    const sameChallenge = await knockAs(w, j, good, ranOut.challenge);
+    const fresh = await knockAs(w, j, good);
+    const took = opened(fresh) && fresh.json.invite === true && !!fresh.json.door && storeOf(w).list("inv:").length === 1;
     w.R.clock.now += 40 * MIN;
     const resumeNone = await helloWith(w, j, {});
     const resumeGood = await helloWith(w, j, { seat: good });
-    await devicesOf(w, ["a", "b"]);
-    const inv2 = await inviteOn(w), c = w.desks.c, cc = certFor(c.pub, hex(16), w.R.clock.now, 7 * DAY);
-    const rejoin = await helloWith(w, c, { invite: inv2.token, inv: inv2.inv, seat: cc });
-    const rejoinNone = await helloWith(w, c, {}), rejoinGood = await helloWith(w, c, { seat: cc });
-    const st = await team({ seats: true }), sj = joiner(st, "j"), sk = joiner(st, "k"), si = await inviteOn(st), si2 = await inviteOn(st);
-    const strictOther = await helloWith(st, sj, { invite: si.token, inv: si.inv, seat: certFor(sj.pub, hex(16), st.R.clock.now, 7 * DAY) });
-    const strictNone = await helloWith(st, sk, { invite: si2.token, inv: si2.inv });
-    const ok = refused(ranOut, "seat-lapsed") && row.spent === false && tries === 0 && !spentChallenge && opened(sameChallenge) && sameChallenge.json.invite === true && spent
+    const st = await team({ seats: true }), sj = joiner(st, "j"), sk = joiner(st, "k");
+    const strictOther = await knockAs(st, sj, certFor(sj.pub, hex(16), st.R.clock.now, 7 * DAY));
+    const strictNone = await helloWith(st, sk, {});
+    const strictTeam = await knockAs(st, sk, certFor(sk.pub, st.licence, st.R.clock.now, 7 * DAY));
+    const ok = refused(ranOut, "not-enrolled") && rows0 === 0 && spentChallenge && said(sameChallenge) === "hello-replay" && took
       && refused(resumeNone, "seat-lapsed") && opened(resumeGood) && resumeGood.json.invite === true
-      && opened(rejoin) && refused(rejoinNone, "seat-lapsed") && opened(rejoinGood) && opened(strictOther) && refused(strictNone, "seat-lapsed")
-      && (storeOf(st).get("inv:" + si2.inv) || {}).spent === false;
-    return { ok, detail: brief({ ranOut: said(ranOut), tokenSpentAfterRefusal: row.spent, tries, challengeSpent: spentChallenge, sameChallenge: said(sameChallenge), spent,
-      resumeNone: said(resumeNone), resumeGood: said(resumeGood), rejoin: said(rejoin), rejoinNone: said(rejoinNone), rejoinGood: said(rejoinGood),
-      entraOtherLicence: said(strictOther), entraNone: said(strictNone) }) };
+      && refused(strictOther, "not-enrolled") && refused(strictNone, "not-enrolled") && opened(strictTeam);
+    return { ok, detail: brief({ took, resumeInvite: resumeGood.json && resumeGood.json.invite, ranOut: said(ranOut), requestsAfterRefusal: rows0, challengeSpent: spentChallenge, sameChallenge: said(sameChallenge), fresh: said(fresh),
+      resumeNone: said(resumeNone), resumeGood: said(resumeGood), entraOtherLicence: said(strictOther), entraNone: said(strictNone), entraTeamLicence: said(strictTeam) }) };
   }
   /* Lapse first: a lapsed ordinary team's desk is told team-lapsed whatever its seat, and so is the lead; a read-only team still opens
      sessions, so its desk then meets the seat. */
@@ -1226,9 +1218,9 @@ async function main() {
   await leg("s24b", anyLicenceScene, "on a team with no seats a current certificate of any licence opens, a desk-only one (the desk's own trial), a pooled one and one with both marks among them; each session row keeps its seat, and nothing of seats is stored");
   await leg("s24c", doorUntouchedScene, "the door is untouched: on an ordinary team a stranger's certificate of a licence the door does not name, or a desk-only one of a licence it names, knocks not-enrolled, a current one of its licence asks, an empty or missing list is still door, and an enrolled desk's knock opens on the ordinary arm");
   await leg("s24d", midSessionScene, "mid-session: a desk's session ends at its certificate's end (its until that end, a list a millisecond before it read, at it and after it no-hello, a hello then seat-lapsed); a longer certificate leaves the thirty minutes, the lead's session keeps none; a session the strict arm opened on a run-out certificate is ended no-hello once the team is released");
-  await leg("s24e", sessionSeatScene, "no hello issues a session for a desk's key without a seat: the enrolled hello and knock, the token hello, both resumes of a bound invitation and the door's request and resume, on an ordinary and an Entra team, each keep the certificate's seat and end no later than it; the lead's on an ordinary team keeps none");
+  await leg("s24e", sessionSeatScene, "no hello issues a session for a desk's key without a seat: the enrolled hello and knock, a joiner's first knock and its resume, the door's request and resume, on an ordinary and an Entra team, each keep the certificate's seat and end no later than it; the lead's on an ordinary team keeps none");
   await leg("s24f", leadOrdinaryScene, "the lead's key opens with no certificate on an ordinary team, its session keeping no seat, and is refused with none, or a lead seat's of another licence, on an Entra team");
-  await leg("s24g", inviteStageScene, "the invitation stage on every team: an unseated token hello is refused seat-lapsed, its token unspent, no try counted and its challenge good, which then opens with a current certificate and spends the token; both resumes ask the seat again; on an Entra team another licence's certificate opens it and none is refused");
+  await leg("s24g", inviteStageScene, "the door stage on every team: a knock on a run-out certificate is refused not-enrolled, takes no request and spends its challenge; a current certificate on a fresh challenge opens the request's session; both resumes ask the seat again; on an Entra team another licence's certificate is refused and a key with none is not enrolled");
   await leg("s24h", lapseFirstScene, "lapse first: a lapsed ordinary team's desk is told team-lapsed seated or not, and so is the lead; a read-only team's desk meets the seat, refused with none and open with one");
   /* ---- A freed key at the invitation stage (the relay-admission review's class A): the grant's freed list is the seat rule's at every
      hello that reads the team, so a key named as freed on a certificate issued before the freeing opens no invitation session, a token's,
@@ -1236,17 +1228,17 @@ async function main() {
      certificate issued since. ---- */
   const freeGrant = (w, pub, at) => grantAt(w.lead.pub, w.R.clock.now, { licence: w.licence, live: w.R.clock.now, freed: [{ key: pub, at }] });
   async function freedTokenScene() {
-    const w = await team({ seats: true }), j = joiner(w, "j"), inv = await inviteOn(w), early = certFor(j.pub, w.licence, T0, DAY);
+    const w = await team({ seats: true }), j = joiner(w, "j"), early = certFor(j.pub, w.licence, T0, DAY);
     w.R.clock.now = T0 + HOUR;
     const named = await renew(w, freeGrant(w, j.pub, w.R.clock.now));
-    const hello = await helloWith(w, j, { invite: inv.token, inv: inv.inv, seat: early });
-    const row = storeOf(w).get("inv:" + inv.inv) || {};
-    const ok = named.status === 200 && refused(hello, "seat-lapsed") && row.spent === false;
-    return { ok, detail: brief({ named: said(named), tokenHello: said(hello), spent: row.spent }) };
+    const hello = await knockAs(w, j, early);
+    const requests = storeOf(w).list("inv:").length;
+    const ok = named.status === 200 && refused(hello, "seat-lapsed") && requests === 0;
+    return { ok, detail: brief({ named: said(named), knock: said(hello), requests }) };
   }
   async function freedResumeScene() {
-    const w = await team({ seats: true }), j = joiner(w, "j"), inv = await inviteOn(w), early = certFor(j.pub, w.licence, T0, DAY);
-    const first = await helloWith(w, j, { invite: inv.token, inv: inv.inv, seat: early });
+    const w = await team({ seats: true }), j = joiner(w, "j"), early = certFor(j.pub, w.licence, T0, DAY);
+    const first = await knockAs(w, j, early);
     w.R.clock.now = T0 + HOUR;
     const named = await renew(w, freeGrant(w, j.pub, w.R.clock.now));
     const resume = await helloWith(w, j, { seat: early });
@@ -1254,13 +1246,13 @@ async function main() {
     return { ok, detail: brief({ first: said(first), named: said(named), resume: said(resume) }) };
   }
   async function freedInviteSessionScene() {
-    const w = await team({ seats: true }), j = joiner(w, "j"), inv = await inviteOn(w), early = certFor(j.pub, w.licence, T0, DAY);
-    const s = await helloWith(w, j, { invite: inv.token, inv: inv.inv, seat: early });
-    const before = await listWith(w, s), token = opened(s) ? s.json.session : "";
-    const ownBefore = await call(w.R, "GET", "/relay/v1/t/" + w.rt + "/b/" + inv.inv, { token });
+    const w = await team({ seats: true }), j = joiner(w, "j"), early = certFor(j.pub, w.licence, T0, DAY);
+    const s = await knockAs(w, j, early);
+    const before = await listWith(w, s), token = opened(s) ? s.json.session : "", reqId = opened(s) ? s.json.door : "";
+    const ownBefore = await call(w.R, "GET", "/relay/v1/t/" + w.rt + "/b/" + reqId, { token });
     const up = await W.fetch(new Request("https://relay.test/relay/v1/t/" + w.rt + "/socket", { method: "GET", headers: { authorization: "Bearer " + token, upgrade: "websocket" } }), w.R.env);
     /* Simulate a socket held from before the relay upgrade so the renewal's close of freed invitation sockets is still proved. */
-    const held = w.R.hubs.get(w.rt).accept({ ses: sha(token), key: null, inv: inv.inv });
+    const held = w.R.hubs.get(w.rt).accept({ ses: sha(token), key: null, inv: reqId });
     const sockId = held.headers.get("x-stand-in-socket");
     const ws = [...w.R.hubs.values()].map(h => h.open.find(x => x.id === sockId)).find(Boolean) || null;
     w.R.clock.now = T0 + 5 * MIN;
@@ -1271,23 +1263,23 @@ async function main() {
     return { ok, detail: brief({ token: said(s), listedBefore: said(before), ownBefore: said(ownBefore), sock: up.status, named: said(named), listedAfter: said(after), socket: ws ? ws.closed : "none" }) };
   }
   async function freedSinceInviteScene() {
-    const w = await team({ seats: true }), j = joiner(w, "j"), inv = await inviteOn(w);
+    const w = await team({ seats: true }), j = joiner(w, "j");
     w.R.clock.now = T0 + HOUR;
     const named = await renew(w, freeGrant(w, j.pub, w.R.clock.now));
     w.R.clock.now += 5 * MIN;
     const late = certFor(j.pub, w.licence, w.R.clock.now, DAY);
-    const hello = await helloWith(w, j, { invite: inv.token, inv: inv.inv, seat: late });
+    const hello = await knockAs(w, j, late);
     const list = await listWith(w, hello);
-    const own = await call(w.R, "GET", "/relay/v1/t/" + w.rt + "/b/" + inv.inv, { token: opened(hello) ? hello.json.session : "" });
+    const own = await call(w.R, "GET", "/relay/v1/t/" + w.rt + "/b/" + (opened(hello) ? hello.json.door : ""), { token: opened(hello) ? hello.json.session : "" });
     w.R.clock.now += 40 * MIN;
     const resume = await helloWith(w, j, { seat: late });
     const ok = named.status === 200 && opened(hello) && refused(list, "not-enrolled") && own.status === 404 && opened(resume);
-    return { ok, detail: brief({ named: said(named), tokenHello: said(hello), listed: said(list), own: said(own), resume: said(resume) }) };
+    return { ok, detail: brief({ named: said(named), knock: said(hello), listed: said(list), own: said(own), resume: said(resume) }) };
   }
   async function freedDoorScene() {
-    const w = await team({ seats: true }), j = joiner(w, "j"), inv = await inviteOn(w), early = certFor(j.pub, w.licence, T0, DAY);
+    const w = await team({ seats: true }), j = joiner(w, "j"), early = certFor(j.pub, w.licence, T0, DAY);
     const door = await doorOf(w, [w.licence]);
-    const first = await helloWith(w, j, { invite: inv.token, inv: inv.inv, seat: early });
+    const first = await knockAs(w, j, early);
     w.R.clock.now = T0 + HOUR;
     const named = await renew(w, freeGrant(w, j.pub, w.R.clock.now));
     const knock = await knockWith(w, j, early);
@@ -1296,40 +1288,41 @@ async function main() {
     const ok = door.status === 200 && opened(first) && named.status === 200 && refused(knock, "seat-lapsed") && opened(late);
     return { ok, detail: brief({ door: said(door), first: said(first), named: said(named), knockBefore: said(knock), knockSince: said(late) }) };
   }
-  await leg("s30a", freedTokenScene, "a key the grant names as freed, on a current certificate issued before the freeing, is refused seat-lapsed at an invitation's token hello, the token unspent");
+  await leg("s30a", freedTokenScene, "a key the grant names as freed, on a current certificate issued before the freeing, is refused seat-lapsed at the door, no request taken");
   await leg("s30b", freedResumeScene, "a key bound to an invitation and then named as freed is refused seat-lapsed at its resume on the certificate it joined with");
   await leg("s30c", freedInviteSessionScene, "an invitation session open when the grant newly names its key as freed ends at that renewal, its list no-hello and its socket closed");
-  await leg("s30d", freedSinceInviteScene, "a key named as freed and then given a certificate issued since opens an invitation's token hello, lists, and resumes");
-  await leg("s30e", freedDoorScene, "a token-bound key named as freed reopens no invitation session at the door on its earlier certificate, and does on one issued since");
+  await leg("s30d", freedSinceInviteScene, "a key named as freed and then given a certificate issued since knocks at the door, lists, and resumes");
+  await leg("s30e", freedDoorScene, "a door-bound key named as freed reopens no session at the door on its earlier certificate, and does on one issued since");
   /* An enrolled desk the lead frees (the service's freed list for its key): its next device hello and its next invitation hello are
      refused, and the device and invitation sessions it holds end on the renewal that frees it. */
   async function freedEveryPathScene() {
-    const w = await team({ seats: true }), a = w.desks.a, inv = await inviteOn(w), inv2 = await inviteOn(w);
+    const w = await team({ seats: true }), a = w.desks.a, j = joiner(w, "j"), jc = certFor(j.pub, w.licence, T0, DAY);
     prove(w, "a", DAY);
     const dev = await sessionAs(w, "a");
-    const invS = await helloWith(w, a, { invite: inv.token, inv: inv.inv, seat: a.cert });
-    const devBefore = await listWith(w, dev), invBefore = await listWith(w, invS);
+    const reqS = await knockAs(w, j, jc);
+    const devBefore = await listWith(w, dev), reqBefore = await listWith(w, reqS);
     w.R.clock.now = T0 + 5 * MIN;
-    const named = await renew(w, freeGrant(w, a.pub, w.R.clock.now));
-    const devAfter = await listWith(w, dev), invAfter = await listWith(w, invS);
+    const at = w.R.clock.now;
+    const named = await renew(w, grantAt(w.lead.pub, at, { licence: w.licence, live: at, freed: [{ key: a.pub, at }, { key: j.pub, at }] }));
+    const devAfter = await listWith(w, dev), reqAfter = await listWith(w, reqS);
     const devHello = await sessionAs(w, "a");
-    const invHello = await helloWith(w, a, { invite: inv2.token, inv: inv2.inv, seat: a.cert });
+    const reqHello = await knockAs(w, j, jc);
     const ended = r => r.status === 401 && !!r.json && r.json.error === "no-hello";
-    const ok = opened(dev) && opened(invS) && devBefore.status === 200 && invBefore.status === 200 && named.status === 200
-      && ended(devAfter) && ended(invAfter) && refused(devHello, "seat-lapsed") && refused(invHello, "seat-lapsed");
-    return { ok, detail: brief({ device: said(dev), invitation: said(invS), named: said(named), deviceListAfter: said(devAfter), invitationListAfter: said(invAfter),
-      nextDeviceHello: said(devHello), nextInvitationHello: said(invHello) }) };
+    const ok = opened(dev) && opened(reqS) && devBefore.status === 200 && refused(reqBefore, "not-enrolled") && named.status === 200
+      && ended(devAfter) && ended(reqAfter) && refused(devHello, "seat-lapsed") && refused(reqHello, "seat-lapsed");
+    return { ok, detail: brief({ device: said(dev), request: said(reqS), named: said(named), deviceListAfter: said(devAfter), requestListAfter: said(reqAfter),
+      nextDeviceHello: said(devHello), nextKnock: said(reqHello) }) };
   }
-  await leg("s30f", freedEveryPathScene, "an enrolled desk the grant names as freed: its device and invitation sessions end no-hello on that renewal, and its next device hello and next invitation hello are each refused seat-lapsed");
+  await leg("s30f", freedEveryPathScene, "an enrolled desk and a joiner the grant names as freed: the desk's device session and the joiner's request session end no-hello on that renewal, and the desk's next device hello and the joiner's next knock are each refused seat-lapsed");
   /* An ordinary licence's grant carrying the service's freed list, a top-level freed: [{key, at}] on a grant without seats, newest first:
      the team stays ordinary (no seats row, any licence's certificate still opens a desk not named), a named key is refused at once at the
      device hello and on the invitation path and loses the sessions it holds, and with no licence named no certificate issued since
      clears it, nor does a later grant naming nobody. Any other placement, or a list out of shape, is refused shape. */
   async function freedOrdinaryScene() {
-    const w = await team({}), a = w.desks.a, j = joiner(w, "j"), inv = await inviteOn(w), inv2 = await inviteOn(w);
+    const w = await team({}), a = w.desks.a, j = joiner(w, "j");
     a.cert = certFor(a.pub, hex(16), T0, DAY);
     const jc = certFor(j.pub, hex(16), T0, DAY);
-    const dev = await sessionAs(w, "a"), invS = await helloWith(w, j, { invite: inv.token, inv: inv.inv, seat: jc });
+    const dev = await sessionAs(w, "a"), invS = await knockAs(w, j, jc);
     w.R.clock.now = T0 + 5 * MIN;
     const at = w.R.clock.now, freed = [{ key: a.pub, at }, { key: j.pub, at: at - MIN }];
     const top = list => grantAt(w.lead.pub, at, undefined, { fields: { freed: list } });
@@ -1344,7 +1337,7 @@ async function main() {
     const named = await renew(w, top(freed));
     const devAfter = await listWith(w, dev), invAfter = await listWith(w, invS);
     const devHello = await sessionAs(w, "a"), resume = await helloWith(w, j, { seat: jc });
-    const invHello = await helloWith(w, a, { invite: inv2.token, inv: inv2.inv, seat: a.cert });
+    const invHello = await knockAs(w, a, a.cert);
     const other = await session(w, w.desks.b, certFor(w.desks.b.pub, hex(16), w.R.clock.now, DAY));
     const stillOrdinary = storeOf(w).get("seats") === undefined;
     w.R.clock.now += MIN;
@@ -1367,7 +1360,7 @@ async function main() {
       stillOrdinary, certSince: said(since), lifted: said(lifted), earlierCertAfterListlessGrant: said(back), lapsedDropped, keptKeys }) };
   }
   await leg("s30g", freedOrdinaryScene, "an ordinary licence's grant naming keys as freed (a top-level freed list on a grant without seats, newest first): the team stays ordinary, the named desk's device and invitation sessions end no-hello, its next device hello, invitation resume and invitation hello are refused seat-lapsed, a desk not named opens on any licence, a certificate issued since clears nothing while no grant names the team's licence (s30j and s30h clear one that does), a later grant naming nobody lifts nothing; a full list of FREED_MAX is taken, and an empty list, one not a list, oldest first, a key twice, an entry after the grant's issue, an entry with another field, a bare key, an upper-case key, one past FREED_MAX, the list inside seats, or the list beside seats is refused shape");
-  /* The ordinary licence's kept freed names, merged from every grant that lists them (the test architect's read of G1). A name held
+  /* The ordinary licence's kept freed names, merged from every grant that lists them. A name held
      at T and named again by a grant at an earlier instant keeps T: a certificate issued between the two instants is still refused, and
      what the relay stores for the key is T. A later instant replaces it, so the control reads the same key at the later one. */
   async function freedOlderAtScene() {
@@ -1447,7 +1440,7 @@ async function main() {
   }
   await leg("s30l", freedOlderGrantScene, "past FREED_MAX an older grant replayed after a newer one, naming three new keys, leaves the newer grant's list whole and its own new keys out");
   async function ordinaryLicenceScene() {
-    const w = await team({}), a = w.desks.a, b = w.desks.b, j = joiner(w, "j"), inv = await inviteOn(w), inv2 = await inviteOn(w);
+    const w = await team({}), a = w.desks.a, b = w.desks.b, j = joiner(w, "j");
     const L = w.licence, otherL = hex(16), t1 = T0 + 5 * MIN;
     w.R.clock.now = t1;
     const withLic = lic => grantAt(w.lead.pub, t1, undefined, { fields: { licence: lic } });
@@ -1464,20 +1457,21 @@ async function main() {
     w.R.clock.now = t1 + MIN;
     const freedOther = await session(w, a, certFor(a.pub, otherL, w.R.clock.now, DAY));
     const freedDeskOnly = await session(w, a, certFor(a.pub, L, w.R.clock.now, DAY, { deskOnly: true }));
-    const freedInviteOther = await helloWith(w, a, { invite: inv2.token, inv: inv2.inv, seat: certFor(a.pub, otherL, w.R.clock.now, DAY) });
-    const freedInviteDeskOnly = await helloWith(w, a, { invite: inv2.token, inv: inv2.inv, seat: certFor(a.pub, L, w.R.clock.now, DAY, { deskOnly: true }) });
+    const freedInviteOther = await knockAs(w, a, certFor(a.pub, otherL, w.R.clock.now, DAY));
+    const freedInviteDeskOnly = await knockAs(w, a, certFor(a.pub, L, w.R.clock.now, DAY, { deskOnly: true }));
     const freedOwn = await session(w, a, certFor(a.pub, L, w.R.clock.now, DAY));
-    const inviteOther = await helloWith(w, j, { invite: inv.token, inv: inv.inv, seat: certFor(j.pub, otherL, w.R.clock.now, DAY) });
+    const inviteOther = await knockAs(w, j, certFor(j.pub, otherL, w.R.clock.now, DAY));
+    const inviteOwn = await knockAs(w, j, certFor(j.pub, L, w.R.clock.now, DAY));
     const ok = Object.values(bad).every(v => v === "shape") && bound.status === 200
       && opened(ownCert) && refused(otherCert, "seat-lapsed") && refused(deskOnlyCert, "seat-lapsed")
       && refused(freedOther, "seat-lapsed") && refused(freedDeskOnly, "seat-lapsed")
-      && refused(freedInviteOther, "seat-lapsed") && refused(freedInviteDeskOnly, "seat-lapsed")
-      && opened(freedOwn) && opened(inviteOther);
+      && refused(freedInviteOther, "seat-lapsed") && refused(freedInviteDeskOnly, "not-enrolled")
+      && opened(freedOwn) && refused(inviteOther, "not-enrolled") && opened(inviteOwn);
     return { ok, detail: brief({ bad, bound: said(bound), ownCert: said(ownCert), otherCert: said(otherCert), deskOnlyCert: said(deskOnlyCert),
       freedOther: said(freedOther), freedDeskOnly: said(freedDeskOnly), freedInviteOther: said(freedInviteOther),
-      freedInviteDeskOnly: said(freedInviteDeskOnly), freedOwn: said(freedOwn), inviteOther: said(inviteOther) }) };
+      freedInviteDeskOnly: said(freedInviteDeskOnly), freedOwn: said(freedOwn), inviteOther: said(inviteOther), inviteOwn: said(inviteOwn) }) };
   }
-  await leg("s30j", ordinaryLicenceScene, "an ordinary grant carrying licence binds enrolled desks and freed clearance to that licence and refuses deskOnly, while refusing malformed licence fields and still admitting an unfreed invitee of another licence");
+  await leg("s30j", ordinaryLicenceScene, "an ordinary grant carrying licence binds enrolled desks and freed clearance to that licence and refuses deskOnly, while refusing malformed licence fields; at the door a desk-only certificate and a licence the team does not hold are a stranger's, and an unfreed joiner of the team's licence opens");
   /* ---- A FREED LEAD: a lead key the team's held grant names as freed (seats.freed, or an ordinary licence's top-level freed) changes
      nothing on the team. Its signed calls that change the team (devices, invites, door, lead) are refused seat-lapsed with the store
      unchanged, unless they carry a current certificate for that key issued since the freeing; a lead not named is not asked. ---- */
@@ -1489,8 +1483,8 @@ async function main() {
     const keys = (o.keep || []).map(n => ({ id: w.desks[n].keyId, pub: w.desks[n].pub, desk: w.desks[n].place })), rev = w.rev + 1;
     const devices = await call(w.R, "POST", base + "/devices", { json: carry({ keys, rev, t, sig: signHex(w.lead, C.devicesBytes(w.rt, rev, t, keys)) }) });
     if (devices.status === 200) w.rev = rev;
-    const drop = o.drop ? [o.drop] : [];
-    const invites = await call(w.R, "POST", base + "/invites", { json: carry({ add: [], drop, t, sig: signHex(w.lead, C.invitesBytes(w.rt, t, [], drop)) }) });
+    const dropDoor = o.drop ? [o.drop] : undefined;
+    const invites = await call(w.R, "POST", base + "/invites", { json: carry(Object.assign({ add: [], drop: [], t, sig: signHex(w.lead, C.invitesBytes(w.rt, t, [], [], dropDoor)) }, dropDoor ? { dropDoor } : {})) });
     const door = await call(w.R, "POST", base + "/door", { json: carry({ refs: [], t, sig: signHex(w.lead, C.doorBytes(w.rt, t, [])) }) });
     const next = keyPair(false), to = { keyId: next.keyId, pub: next.pub };
     const lead = await call(w.R, "POST", base + "/lead", { json: carry({ to, t, sig: signHex(w.lead, C.leadBytes(w.rt, to.keyId, to.pub, t)), grant: o.grant(next.pub, t) }) });
@@ -1787,7 +1781,6 @@ async function main() {
       const w = kind === "entra" ? await team({ seats: true, until: end }) : await team({ until: end });
       if (kind === "ordinary") await renew(w, grantAt(w.lead.pub, T0 + MIN, undefined, { fields: { licence: w.licence, until: end } }));
       const lic = w.licence, last = certFor(w.lead.pub, lic, T0 + MIN, end - T0 - MIN, { lead: true }), inv = await inviteOn(w), inv2 = await inviteOn(w);
-      await doorOf(w, [lic]);
       const grant = (pub, t) => grantAt(pub, t, kind === "entra" ? { licence: lic, live: t } : undefined, kind === "entra" ? undefined : { fields: { licence: lic } });
       const results = {};
       for (const [phase, at] of [["workAfter", end + DAY], ["readOnly", end + 31 * DAY]]) {
@@ -1796,10 +1789,9 @@ async function main() {
         const removes = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/devices", { json: { keys, rev, t, seat: last, sig: signHex(w.lead, C.devicesBytes(w.rt, rev, t, keys)) } });
         if (removes.status === 200) w.rev = rev;
         const dropId = phase === "workAfter" ? inv.inv : inv2.inv;
-        const drops = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/invites", { json: { add: [], drop: [dropId], t, seat: last, sig: signHex(w.lead, C.invitesBytes(w.rt, t, [], [dropId])) } });
+        const drops = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/invites", { json: { add: [], drop: [], dropDoor: [dropId], t, seat: last, sig: signHex(w.lead, C.invitesBytes(w.rt, t, [], [], [dropId])) } });
         const closes = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/door", { json: { refs: [], t, seat: last, sig: signHex(w.lead, C.doorBytes(w.rt, t, [])) } });
-        const add = [{ id: hex(16), hash: sha(hex(32)) }];
-        const adds = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/invites", { json: { add, drop: [], t, seat: last, sig: signHex(w.lead, C.invitesBytes(w.rt, t, add, [])) } });
+        const adds = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/door", { json: { refs: [lic], t: t + 1, seat: last, sig: signHex(w.lead, C.doorBytes(w.rt, t + 1, [lic])) } });
         const hands = await handTo(w, grant, last);
         results[phase] = { state: told(w), removes: said(removes), drops: said(drops), closes: said(closes), adds: said(adds), hands: said(hands) };
         okOf.push(removes.status === 200 && drops.status === 200 && closes.status === 200 && (phase === "readOnly" ? refused(adds, "team-lapsed") : adds.status === 200)
@@ -1807,11 +1799,9 @@ async function main() {
       }
       w.R.clock.now += MIN;
       const paid = await renew(w, grantAt(w.lead.pub, w.R.clock.now, kind === "entra" ? { licence: lic, live: w.R.clock.now } : undefined, kind === "entra" ? undefined : { fields: { licence: lic } }));
-      const fresh = certFor(w.lead.pub, lic, w.R.clock.now, DAY, { lead: true }), add = [{ id: hex(16), hash: sha(hex(32)) }], t = w.R.clock.now;
-      const addsPaid = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/invites", { json: { add, drop: [], t, seat: fresh, sig: signHex(w.lead, C.invitesBytes(w.rt, t, add, [])) } });
       const opens = await doorOf(w, [lic]);
-      out[kind] = Object.assign(results, { paid: said(paid), addsAfterPaying: said(addsPaid), opensDoorAfterPaying: said(opens) });
-      okOf.push(paid.status === 200 && addsPaid.status === 200 && opens.status === 200);
+      out[kind] = Object.assign(results, { paid: said(paid), opensDoorAfterPaying: said(opens) });
+      okOf.push(paid.status === 200 && opens.status === 200);
     }
     return { ok: okOf.every(Boolean), detail: brief(out) };
   }
@@ -1970,8 +1960,7 @@ async function main() {
       if (kind === "ordinary") await renew(w, grantAt(w.lead.pub, T0 + MIN, undefined, { fields: { licence: w.licence, until: end } }));
       const lic = w.licence, last = certFor(w.lead.pub, lic, end - 10 * DAY, 10 * DAY, { lead: true }), early = certFor(w.lead.pub, lic, end - 20 * DAY, 9 * DAY, { lead: true });
       w.R.clock.now = end + DAY;
-      const add = [{ id: hex(16), hash: sha(hex(32)) }];
-      const addOn = seat => call(w.R, "POST", "/relay/v1/t/" + w.rt + "/invites", { json: { add, drop: [], t: w.R.clock.now, seat, sig: signHex(w.lead, C.invitesBytes(w.rt, w.R.clock.now, add, [])) } });
+      const addOn = seat => call(w.R, "POST", "/relay/v1/t/" + w.rt + "/door", { json: { refs: [lic], t: w.R.clock.now, seat, sig: signHex(w.lead, C.doorBytes(w.rt, w.R.clock.now, [lic])) } });
       const earlyAdd = await addOn(early);
       const hello = kind === "ordinary" ? await session(w, w.lead, last) : null, helloEarly = kind === "ordinary" ? await session(w, w.lead, early) : null;
       const adds = await addOn(last);
@@ -1994,8 +1983,8 @@ async function main() {
     f.R.clock.now = T0 + HOUR;
     await renew(f, grantAt(f.lead.pub, T0 + HOUR, undefined, { fields: { licence: f.licence, until: end, freed: [{ key: f.lead.pub, at: T0 + HOUR }] } }));
     f.R.clock.now = end + DAY;
-    const fLast = certFor(f.lead.pub, f.licence, T0 + MIN, end - T0 - MIN, { lead: true }), add = [{ id: hex(16), hash: sha(hex(32)) }];
-    const freedAdd = await call(f.R, "POST", "/relay/v1/t/" + f.rt + "/invites", { json: { add, drop: [], t: f.R.clock.now, seat: fLast, sig: signHex(f.lead, C.invitesBytes(f.rt, f.R.clock.now, add, [])) } });
+    const fLast = certFor(f.lead.pub, f.licence, T0 + MIN, end - T0 - MIN, { lead: true });
+    const freedAdd = await call(f.R, "POST", "/relay/v1/t/" + f.rt + "/door", { json: { refs: [f.licence], t: f.R.clock.now, seat: fLast, sig: signHex(f.lead, C.doorBytes(f.rt, f.R.clock.now, [f.licence])) } });
     const freedHello = await session(f, f.lead, fLast);
     out.freed = { add: said(freedAdd), hello: said(freedHello) };
     okOf.push(refused(freedAdd, "seat-lapsed") && refused(freedHello, "seat-lapsed"));
@@ -2242,20 +2231,17 @@ async function main() {
   }
   await leg("s24j", folderGoneScene, "the folder arm is gone: a working team's lead file naming a channel keeps no team file or move row, and a read-only team's lead moving its team file to a folder is refused team-lapsed, as its plain write is");
   /* THE MEMBER MARK: a following Studio's certificate for its member key, signed "member" after "pooled" and "desk-only". The relay
-     cannot tell that key from a desk's at a hello, so there it is taken as a desk's would be, on both arms, at a key hello and at the
-     invitation stage, and the session's seat records the mark; this leg says so, so that a later rule changes it on purpose. */
+     cannot tell that key from a desk's at a hello, so there it is taken as a desk's would be, on both arms, at a key hello,
+     and the session's seat records the mark; this leg says so, so that a later rule changes it on purpose. */
   async function memberTakenScene() {
     const o = await team({}), st = await team({ seats: true }), got = {};
     const marked = (k, lic, w) => certFor(k.pub, lic, w.R.clock.now, 7 * DAY, { member: true });
     got.ordinaryHello = await session(o, o.desks.a, marked(o.desks.a, hex(16), o));
     got.strictHello = await session(st, st.desks.a, marked(st.desks.a, st.licence, st));
     got.strictOtherLicence = await session(st, st.desks.b, marked(st.desks.b, hex(16), st));
-    const oj = joiner(o, "j"), oi = await inviteOn(o), sj = joiner(st, "j"), si = await inviteOn(st);
-    got.ordinaryInvite = await helloWith(o, oj, { invite: oi.token, inv: oi.inv, seat: marked(oj, hex(16), o) });
-    got.strictInvite = await helloWith(st, sj, { invite: si.token, inv: si.inv, seat: marked(sj, hex(16), st) });
-    const kept = [[o, got.ordinaryHello], [st, got.strictHello], [o, got.ordinaryInvite], [st, got.strictInvite]].every(([w, r]) => (rowOf(w, r) || {}).seat && rowOf(w, r).seat.member === true);
+    const kept = [[o, got.ordinaryHello], [st, got.strictHello]].every(([w, r]) => (rowOf(w, r) || {}).seat && rowOf(w, r).seat.member === true);
     const plainRow = rowOf(o, await session(o, o.desks.b, certFor(o.desks.b.pub, hex(16), o.R.clock.now, 7 * DAY)));
-    const ok = opened(got.ordinaryHello) && opened(got.strictHello) && refused(got.strictOtherLicence, "seat-lapsed") && opened(got.ordinaryInvite) && opened(got.strictInvite)
+    const ok = opened(got.ordinaryHello) && opened(got.strictHello) && refused(got.strictOtherLicence, "seat-lapsed")
       && kept && !!plainRow && plainRow.seat && plainRow.seat.member === undefined;
     return { ok, detail: brief(Object.assign({}, ...Object.entries(got).map(([n, r]) => ({ [n]: said(r) })), { markKept: kept, unmarkedSeat: plainRow ? Object.keys(plainRow.seat || {}) : null })) };
   }
@@ -2289,7 +2275,7 @@ async function main() {
     }
     return { ok: rows.ordinary.ok && rows.entra.ok, detail: brief(rows) };
   }
-  await leg("s25a", memberTakenScene, "a following Studio's marked certificate is taken at a key hello and at the invitation stage on both arms as a desk's would be (any licence on the ordinary arm, the team's on the strict arm), and the session's seat records the mark, an unmarked one's not");
+  await leg("s25a", memberTakenScene, "a following Studio's marked certificate is taken at a key hello on both arms as a desk's would be (any licence on the ordinary arm, the team's on the strict arm), and the session's seat records the mark, an unmarked one's not");
   await leg("s25b", memberDoorScene, "at the door a marked certificate is refused not-enrolled, a stranger's new request and an enrolled desk's knock alike, on an ordinary and an Entra team, while the same desks' unmarked certificates ask and open");
   await leg("s25c", memberBytesScene, "the member mark is signed: a marked certificate stripped of the field, and an unmarked one given it after its signing, are refused on both arms, and the marked one as signed opens");
   /* A DESK ALWAYS TAKES BACK ITS OWN REQUEST: a stranger's door request up, its certificate then run out, its key's hello opens a session
@@ -2319,7 +2305,6 @@ async function main() {
       const tried = {
         since: said(await call(w.R, "GET", "/relay/v1/t/" + w.rt + "/since/0", { token })),
         answer: said(await call(w.R, "GET", "/relay/v1/t/" + w.rt + "/b/" + id, { token })),
-        wrap: said(await call(w.R, "GET", "/relay/v1/t/" + w.rt + "/wrap", { token })),
         socket: said(await call(w.R, "GET", "/relay/v1/t/" + w.rt + "/socket", { token })),
         otherRequest: said(await putBlob(w, token, B.seal({ relayTeamId: w.rt, epoch: 1, teamKey: sealKey, writer: { keyId: k.keyId, privateKey: k.privateKey },
           path: "desks/" + place + "/join2.json", body: "again", counter: 2, place: "desk:" + place, kind: "file" }), { pub: k.pub })),
@@ -2345,7 +2330,7 @@ async function main() {
     }
     return { ok: rows.ordinary.ok && rows.entra.ok, detail: brief(rows) };
   }
-  await leg("s26a", withdrawScene, "a desk always takes back its own request: its certificate run out, its key's hello asking for it (withdraw) opens a session that withdraws the door request, the same hello asking nothing refused seat-lapsed on the challenge it then opens on, the request's row then gone, and that session lists, reads the lead's answer or a wrap, opens a socket or sends another request no more than the desk can then knock, ask again or resume, asking a withdrawal or not; a current certificate's session is opened as built; on an ordinary and an Entra team");
+  await leg("s26a", withdrawScene, "a desk always takes back its own request: its certificate run out, its key's hello asking for it (withdraw) opens a session that withdraws the door request, the same hello asking nothing refused seat-lapsed on the challenge it then opens on, the request's row then gone, and that session lists, reads the lead's answer, opens a socket or sends another request no more than the desk can then knock, ask again or resume, asking a withdrawal or not; a current certificate's session is opened as built; on an ordinary and an Entra team");
   /* A door request's key resumes only on a certificate of the team's own licence where the team holds one (an ordinary team's grant
      naming it, or an Entra team's seats): another licence's, and a desk-only trial of any, are refused seat-lapsed with the challenge
      kept, and the team's own opens. A team naming no licence takes any, as an invitation's resume does. */
@@ -2663,10 +2648,10 @@ async function main() {
   await leg("s36d", noticeFreedRepeatScene, "freed notices merge by the later instant: an older notice keeps the later one, a certificate issued between the two stays refused, and a session opened since survives an older notice and a repeat; on a team whose grants name no licence a freed key opens again only once its name lapses, past its instant plus the longest certificate span");
   /* An invitation's session open on the key a notice names, and its socket, end with the notice. */
   async function noticeFreedInviteScene() {
-    const w = await team({ seats: true }), j = joiner(w, "j"), inv = await inviteOn(w), early = certFor(j.pub, w.licence, T0, DAY);
-    const s = await helloWith(w, j, { invite: inv.token, inv: inv.inv, seat: early }), token = opened(s) ? s.json.session : "";
+    const w = await team({ seats: true }), j = joiner(w, "j"), early = certFor(j.pub, w.licence, T0, DAY);
+    const s = await knockAs(w, j, early), token = opened(s) ? s.json.session : "";
     /* A socket held on the invitation's session, as the hub keeps one, so the notice's close of invitation sockets is proved. */
-    const held = w.R.hubs.get(w.rt).accept({ ses: sha(token), key: null, inv: inv.inv });
+    const held = w.R.hubs.get(w.rt).accept({ ses: sha(token), key: null, inv: s.json.door });
     const sockId = held.headers.get("x-stand-in-socket");
     const ws = [...w.R.hubs.values()].map(h => h.open.find(x => x.id === sockId)).find(Boolean) || null;
     w.R.clock.now = T0 + 5 * MIN;
@@ -2911,9 +2896,6 @@ async function main() {
     trialEndedHeld: { name: "a trial's grant refused over any paid end", edits: [["return p !== null && p > clock(); /* plant:trial-paid-running */", "return p !== null; /* plant:trial-paid-running */"]] },
     leadAsked: { name: "the lead's key asked a seat on an ordinary team", edits: [["      if (plain(store.get(\"seats\"))) seat = seatGate(b.seat, b.pub); /* plant:seat-lead */",
       "      seat = seatGate(b.seat, b.pub);"]] },
-    tokenSpentFirst: { name: "the invitation's seat judged after the token is spent", edits: [[
-      "    if (!tokenSeat.ok) return tokenSeat;\n",
-      "    if (!tokenSeat.ok) { store.atomic(() => { store.put(\"inv:\" + b.inv, Object.assign({}, inv, { spent: true, spentAt: clock() })); noteTry(b.inv, b.key); store.put(\"chu:\" + b.challenge, { at: clock(), inv: b.inv }); }); return tokenSeat; }\n"]] },
   };
   const PLANTS = [
     ["seat-session", "s2a", noCertScene, "a desk's session asks no seat"],
@@ -2965,7 +2947,6 @@ async function main() {
     ["session-seat-kept", "s24e", sessionSeatScene, "a session keeps no seat"],
     [PLANTED.leadAsked, "s24f", leadOrdinaryScene, "the lead's key is asked a seat on an ordinary team"],
     ["seat-lead", "s24f", leadOrdinaryScene, "the lead's key is exempt on an Entra team too"],
-    [PLANTED.tokenSpentFirst, "s24g", inviteStageScene, "a token hello refused for its seat spends the token, a try and the challenge"],
     ["resume-seat", "s24g", inviteStageScene, "a bound invitation's resume asks no seat"],
     ["lapse-first", "s24h", lapseFirstScene, "a lapsed team's desk is told its seat"],
     [PLANTED.folderBack, "s24j", folderGoneScene, "a read-only team's lead moves its team file to a folder"],
@@ -2986,14 +2967,12 @@ async function main() {
     ["door-own-licence", "s31c", doorOwnRateScene, "a knock on the team's own licence is counted against the door's hourly rate"],
     ["door-unsent-cap", "s31d", doorUnsentFloodScene, "knocks on the team's own licence that never send fill the door"],
     ["door-unsent-brief", "s31d", doorUnsentFloodScene, "an unsent request holds its team's slots for the hour, so knocking again as they expire keeps the door shut"],
-    ["invite-freed", "s30a", freedTokenScene, "a freed key's token hello opens an invitation session"],
     ["invite-freed", "s30b", freedResumeScene, "a freed key resumes its invitation"],
     ["freed-invite-sessions", "s30c", freedInviteSessionScene, "a freed key's invitation session lives out its thirty minutes"],
     ["freed-invite-sockets", "s30c", freedInviteSessionScene, "a freed key's invitation socket stays open"],
     ["freed-issued", "s30d", freedSinceInviteScene, "the issue-time comparison dropped, so a certificate issued after the freeing is refused at the invitation"],
     ["door-freed", "s30e", freedDoorScene, "a freed key reopens its token-bound invitation at the door"],
     ["seat-freed", "s30f", freedEveryPathScene, "a freed key's device hello opens"],
-    ["invite-freed", "s30f", freedEveryPathScene, "a freed key's invitation hello opens"],
     ["freed-sessions", "s30f", freedEveryPathScene, "a freed key's device session lives on"],
     ["freed-invite-sessions", "s30f", freedEveryPathScene, "a freed key's invitation session lives on"],
     ["grant-freed-top", "s30g", freedOrdinaryScene, "an ordinary licence's freed list is taken whatever its shape or placement"],
@@ -3009,7 +2988,8 @@ async function main() {
     ["freed-cap-by-grant", "s30k", freedCapByGrantScene, "past the cap the merged freed list keeps the newest-freed rows, so a row the newest grant still names falls off"],
     ["grant-licence", "s30j", ordinaryLicenceScene, "an ordinary grant's licence field is taken whatever its shape or placement"],
     ["grant-licence-kept", "s30j", ordinaryLicenceScene, "an ordinary grant's licence is not kept"],
-    ["freed-licence", "s30j", ordinaryLicenceScene, "a freed key clears freedBefore with another licence or deskOnly certificate"],
+    ["freed-licence", "s30g", freedOrdinaryScene, "a freed key clears freedBefore with a certificate issued since while no licence is named"],
+    ["invite-freed", "s30g", freedOrdinaryScene, "a freed key's hello on any licence's certificate opens on the ordinary arm"],
     ["store-session", "s24i", storeScene, "a store's session is judged by the seat gate, so its store certificate is refused and a seat certificate opens it"],
     ["devices-lead-freed", "s34a", freedLeadEntraScene, "a freed lead's list is taken"],
     ["invites-lead-freed", "s34a", freedLeadEntraScene, "a freed lead's invitations are taken"],
@@ -3087,7 +3067,7 @@ async function main() {
      `x.invite` an invitation it holds; `x.state` the mirror of an earlier channel, whose record it takes on; `x.strict` refuses any
      session request carrying a seat, as no relay does. */
   function deskChannel(w, name, seat, mod, x) {
-    const d = w.desks[name], opt = x || {}, bodies = [], told = [], ends = [], answers = [], says = [], log = [], got = [], doors = [], withdrawn = [];
+    const d = w.desks[name], opt = x || {}, bodies = [], told = [], ends = [], answers = [], says = [], log = [], got = [], doors = [], withdrawn = [], unkept = [];
     const mirror = opt.state || path.join(WORK, "m" + (++copies));
     const ch = (mod || CH).createChannel({
       rt: w.rt, url: "https://relay.test/relay/v1", mirror, stateFile: mirror + ".json", watch: false, pollMs: 1e9,
@@ -3097,6 +3077,7 @@ async function main() {
       invite: typeof opt.invite === "function" ? opt.invite : opt.invite ? () => opt.invite : undefined,
       onInviteEnd: kind => ends.push(kind),
       onWithdrawn: () => withdrawn.push(1),
+      onWithdrawUnkept: () => unkept.push(1),
       onAnswer: a => got.push(a),
       onDoor: id => { doors.push(id); if (opt.onDoor) opt.onDoor(id, mirror); },
       request: async (method, url, headers, body) => {
@@ -3125,7 +3106,7 @@ async function main() {
       seatRenewMs: seat.renewMs,
       onSeat: s => { told.push(s); if (opt.shell) opt.shell.signinRelaySeatTold("t-" + w.rt.slice(0, 8), s); },
     });
-    return { ch, bodies, told, ends, answers, mirror, says, log, got, doors, withdrawn };
+    return { ch, bodies, told, ends, answers, mirror, says, log, got, doors, withdrawn, unkept };
   }
   /* The relay's own random values (a challenge, a session, a secret) set aside, as O1 sets them aside. */
   const redact = v => JSON.parse(JSON.stringify(v, (k, x) => (typeof x === "string" ? x.replace(/[0-9a-f]{16,}/g, "#") : x)));
@@ -3135,15 +3116,47 @@ async function main() {
     w.desks[name] = Object.assign(keyPair(true), { place: "k-" + hex(8) });
     return w.desks[name];
   }
-  async function inviteOn(w) {
-    const inv = hex(16), token = hex(32), t = w.R.clock.now, add = [{ id: inv, hash: sha(token) }];
-    const r = await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/invites", { json: withLeadSeat(w, { add, drop: [], t, sig: signHex(w.lead, C.invitesBytes(w.rt, t, add, [])) }) });
-    if (r.status !== 200) throw new Error("the invitation was not registered: " + said(r));
-    return { inv, token, seal: crypto.randomBytes(32) };
+  /* The lead's door open for `lic`, and a certified joiner's request held at the relay under it: `inv` is the id the relay named it by. */
+  /* The door set to `refs` at a time after any earlier call of this helper, so a repeat at one clock reading is not a replay. */
+  async function setDoor(w, refs) {
+    const t = Math.max(w.R.clock.now, (w.doorAt || 0) + 1);
+    w.doorAt = t;
+    return call(w.R, "POST", "/relay/v1/t/" + w.rt + "/door", { json: withLeadSeat(w, { refs, t, sig: signHex(w.lead, C.doorBytes(w.rt, t, refs)) }) });
   }
-  const tokenHellos = c => c.bodies.filter(b => b && b.invite !== undefined);
-  const keyHellos = c => c.bodies.filter(b => b && b.invite === undefined && b.door === undefined);
+  async function inviteOn(w, lic) {
+    const open = await setDoor(w, [lic || w.licence]);
+    if (open.status !== 200) throw new Error("the door was not opened: " + said(open));
+    const j = keyPair(true), r = await knockWith(w, j, certFor(j.pub, lic || w.licence, w.R.clock.now, 7 * DAY));
+    if (!opened(r)) throw new Error("the request was not held: " + said(r));
+    return { inv: r.json.door, key: j };
+  }
+  /* A joiner's knock at the door on `cert`, on the challenge given or a fresh one; the door opened for the licence the certificate names. */
+  async function knockAs(w, key, cert, challenge) {
+    const open = await setDoor(w, [cert.licence]);
+    if (open.status !== 200) throw new Error("the door was not opened: " + said(open));
+    const n = challenge || (await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/hello", { json: {} })).json.challenge, box = key.box || (key.box = hex(32));
+    return Object.assign(await call(w.R, "POST", "/relay/v1/t/" + w.rt + "/session", { json: { challenge: n, door: cert, key: key.keyId, pub: key.pub, box,
+      sig: signHex(key, C.doorHelloBytes(w.rt, n, key.keyId, box)) } }), { challenge: n });
+  }
+  const doorBodies = c => c.bodies.filter(b => b && b.door !== undefined);
+  const keyHellos = c => c.bodies.filter(b => b && b.door === undefined);
   const carries = b => (b && b.seat ? "seat" : "none");
+  const carriesDoor = b => (b && b.door ? "seat" : "none");
+  const X_SPKI = Buffer.from("302a300506032b656e032100", "hex");
+  const xPair = () => {
+    const p = crypto.generateKeyPairSync("x25519");
+    return { pub: p.publicKey.export({ type: "spki", format: "der" }).subarray(X_SPKI.length).toString("hex"),
+      agree: peer => crypto.diffieHellman({ privateKey: p.privateKey, publicKey: crypto.createPublicKey({ key: Buffer.concat([X_SPKI, Buffer.from(peer, "hex")]), format: "der", type: "spki" }) }) };
+  };
+  /* A joining desk with a box of its own, so it seals its request and opens the lead's answer; the lead's box beside it. */
+  function boxedJoiner(w, name) {
+    const d = joiner(w, name), x = xPair();
+    d.box = x.pub;
+    d.agree = x.agree;
+    if (!w.leadBox) w.leadBox = xPair();
+    return d;
+  }
+  const named = (w, name) => Object.assign(boxedJoiner(w, name), { name });
   /* The desk sends its certificate from the first hello on every team: on an Entra team its one hello carries it and opens; on an
      ordinary team its first hello carries it and opens; a desk holding none sends none, and the relay refuses it, the shell told. */
   async function deskFirstScene(mod) {
@@ -3231,18 +3244,20 @@ async function main() {
     return { ok, detail: brief({ online, renewals: seat.renewals, sessions: c.bodies.length, sameChallenge: c.bodies.length === 2 && c.bodies[0].challenge === c.bodies[1].challenge,
       sameRenewalSentAgain: sentSame > 1 }) };
   }
-  /* An invitation's hello carries the certificate, on an ordinary team and an Entra team, against the relay as it stands: the joining
-     desk's key hello (not enrolled) and its token hello each carry it, the invitation's session opens and the token is marked spent. */
+  /* A door knock carries the certificate, on an ordinary team and an Entra team, against the relay as it stands: the joining desk's key
+     hello (not enrolled) and its knock each carry it, and the request's session opens. */
   async function deskInviteScene(mod) {
     const rows = {};
     for (const [kind, o] of [["ordinary", {}], ["entra", { seats: true }]]) {
-      const w = await team(o), j = joiner(w, "j"), invite = await inviteOn(w);
-      const c = deskChannel(w, "j", { cert: certFor(j.pub, w.licence, w.R.clock.now, 7 * DAY) }, mod, { invite });
+      const w = await team(o), j = boxedJoiner(w, "j");
+      await doorOf(w, [w.licence]);
+      const seat = { cert: certFor(j.pub, w.licence, w.R.clock.now, 7 * DAY) };
+      const c = deskChannel(w, "j", seat, mod, { invite: () => ({ door: seat.cert, box: w.leadBox.pub }) });
       await cycleOf(c);
-      rows[kind] = { online: c.ch.online(), enrolled: c.ch.enrolled(), spent: c.ch.program.tokenSpent(invite.inv), key: keyHellos(c).map(carries), token: tokenHellos(c).map(carries) };
+      rows[kind] = { online: c.ch.online(), enrolled: c.ch.enrolled(), requests: storeOf(w).list("inv:").length, key: keyHellos(c).map(carries), knock: doorBodies(c).map(carriesDoor) };
       await c.ch.stop();
     }
-    const ok = Object.values(rows).every(r => r.online && !r.enrolled && r.spent && r.token.join() === "seat" && r.key.length >= 1 && r.key.every(k => k === "seat"));
+    const ok = Object.values(rows).every(r => r.online && !r.enrolled && r.requests === 1 && r.knock.join() === "seat" && r.key.every(k => k === "seat"));
     return { ok, detail: brief(rows) };
   }
   /* The relay asking the invitation's hello for a seat: a desk whose certificate it refuses (its service key revoked) renews once and
@@ -3255,30 +3270,31 @@ async function main() {
     return { signer: svc, via: K.delegationFor(w.R.clock.now, { fields: { may: ["licence"], key: { id: svc.id, pub: svc.pub } } }) };
   }
   async function deskInviteRefusedScene(mod) {
-    const w = await team({}), j = joiner(w, "j"), invite = await inviteOn(w);
+    const w = await team({}), j = boxedJoiner(w, "j");
+    await doorOf(w, [w.licence]);
     const seat = { cert: certFor(j.pub, w.licence, w.R.clock.now, 7 * DAY, revokedSigner(w)) };
     seat.renew = () => certFor(j.pub, w.licence, w.R.clock.now, 7 * DAY);
-    const c = deskChannel(w, "j", seat, mod, { invite });
+    const c = deskChannel(w, "j", seat, mod, { invite: () => ({ door: seat.cert, box: w.leadBox.pub }) });
     await cycleOf(c);
-    const t1 = tokenHellos(c), renewed = { online: c.ch.online(), renewals: seat.renewals, token: t1.map(carries), sameChallenge: t1.length === 2 && t1[0].challenge === t1[1].challenge,
-      second: t1.length === 2 && !!t1[1].seat && t1[1].seat.via.key.pub === K.DELEGATE.pub, spent: c.ch.program.tokenSpent(invite.inv), told: c.told.slice() };
+    const t1 = doorBodies(c), renewed = { online: c.ch.online(), renewals: seat.renewals, knock: t1.map(carriesDoor), sameChallenge: t1.length === 2 && t1[0].challenge === t1[1].challenge,
+      second: t1.length === 2 && !!t1[1].door && t1[1].door.via.key.pub === K.DELEGATE.pub, requests: storeOf(w).list("inv:").length, told: c.told.slice() };
     await c.ch.stop();
-    const w2 = await team({}), j2 = joiner(w2, "j"), invite2 = await inviteOn(w2);
+    const w2 = await team({}), j2 = boxedJoiner(w2, "j");
+    await doorOf(w2, [w2.licence]);
     const stuck = { cert: certFor(j2.pub, w2.licence, w2.R.clock.now, 7 * DAY, revokedSigner(w2)) };
     stuck.renew = () => stuck.cert;
-    const c2 = deskChannel(w2, "j", stuck, mod, { invite: invite2 });
+    const c2 = deskChannel(w2, "j", stuck, mod, { invite: () => ({ door: stuck.cert, box: w2.leadBox.pub }) });
     await cycleOf(c2);
-    const relayInv = storeOf(w2).get("inv:" + invite2.inv) || {};
-    const refusedRow = { online: c2.ch.online(), spent: c2.ch.program.tokenSpent(invite2.inv), ends: c2.ends.slice(), told: c2.told.slice(), relaySpent: relayInv.spent === true };
+    const refusedRow = { online: c2.ch.online(), requests: storeOf(w2).list("inv:").length, ends: c2.ends.slice(), told: c2.told.slice() };
     await c2.ch.stop();
     w2.R.clock.now += 10 * MIN;
     stuck.cert = certFor(j2.pub, w2.licence, w2.R.clock.now, 7 * DAY);
     await cycleOf(c2);
-    const back = { online: c2.ch.online(), spent: c2.ch.program.tokenSpent(invite2.inv), told: c2.told.slice(), ends: c2.ends.slice() };
+    const back = { online: c2.ch.online(), requests: storeOf(w2).list("inv:").length, told: c2.told.slice(), ends: c2.ends.slice() };
     await c2.ch.stop();
-    const ok = renewed.online && renewed.renewals === 1 && renewed.token.join() === "seat,seat" && renewed.sameChallenge && renewed.second && renewed.spent && renewed.told.length === 0
-      && !refusedRow.online && !refusedRow.spent && refusedRow.ends.length === 0 && refusedRow.told.join() === "refused" && !refusedRow.relaySpent
-      && back.online && back.spent && back.told.join() === "refused,open" && back.ends.length === 0;
+    const ok = renewed.online && renewed.renewals === 1 && renewed.knock.join() === "seat,seat" && !renewed.sameChallenge && renewed.second && renewed.requests === 1 && renewed.told.length === 0
+      && !refusedRow.online && refusedRow.requests === 0 && refusedRow.ends.length === 0 && refusedRow.told.length === 0
+      && back.online && back.requests === 1 && back.told.length === 0 && back.ends.length === 0;
     return { ok, detail: brief({ renewed, refused: refusedRow, signedInAgain: back }) };
   }
   /* The resume of a bound invitation carries the certificate: a desk that took an invitation and started again resumes the invitation's
@@ -3287,29 +3303,28 @@ async function main() {
   async function deskResumeScene(mod) {
     const rows = {};
     for (const asked of [false, true]) {
-      const w = await team({}), j = joiner(w, "j"), invite = await inviteOn(w);
-      const first = deskChannel(w, "j", { cert: certFor(j.pub, w.licence, w.R.clock.now, 7 * DAY) }, mod, { invite });
-      await cycleOf(first);
-      const took = first.ch.online() && first.ch.program.tokenSpent(invite.inv);
-      await first.ch.stop();
+      const w = await team({}), j = named(w, "j");
+      const first = await joinedUp(w, j, { cert: certFor(j.pub, w.licence, w.R.clock.now, 7 * DAY) }, true, null, mod);
+      const took = first.c.ch.online() && !!first.id;
+      await first.c.ch.stop();
       w.R.clock.now += 40 * MIN;
       const seat = asked ? { cert: certFor(j.pub, w.licence, w.R.clock.now, 7 * DAY, revokedSigner(w)) } : { cert: certFor(j.pub, w.licence, w.R.clock.now, 7 * DAY) };
       if (asked) seat.renew = () => certFor(j.pub, w.licence, w.R.clock.now, 7 * DAY);
-      const again = deskChannel(w, "j", seat, mod, { invite, state: first.mirror });
+      const again = deskChannel(w, "j", seat, mod, { invite: () => ({ door: seat.cert, box: w.leadBox.pub, inv: first.id }), state: first.c.mirror });
       await cycleOf(again);
       const k = keyHellos(again);
-      rows[asked ? "asked" : "asIs"] = { took, online: again.ch.online(), enrolled: again.ch.enrolled(), key: k.map(carries), tokenHellos: tokenHellos(again).length,
+      rows[asked ? "asked" : "asIs"] = { took, online: again.ch.online(), enrolled: again.ch.enrolled(), key: k.map(carries), knocks: doorBodies(again).length,
         sameChallenge: k.length < 2 || k[0].challenge === k[1].challenge, renewals: seat.renewals || 0 };
       await again.ch.stop();
     }
     const a = rows.asIs, s = rows.asked;
-    const ok = a.took && a.online && !a.enrolled && a.key.join() === "seat" && a.tokenHellos === 0
-      && s.took && s.online && !s.enrolled && s.key.join() === "seat,seat" && s.sameChallenge && s.renewals === 1 && s.tokenHellos === 0;
+    const ok = a.took && a.online && !a.enrolled && a.key.join() === "seat" && a.knocks === 0
+      && s.took && s.online && !s.enrolled && s.key.join() === "seat,seat" && s.sameChallenge && s.renewals === 1 && s.knocks === 0;
     return { ok, detail: brief(rows) };
   }
-  /* Harmless to every relay out there: on an ordinary team, a key hello, an invitation's hello, a bound resume and a door request by
+  /* Harmless to every relay out there: on an ordinary team, a key hello, a door request and its resume by
      desks holding certificates give the same answers and leave the same rows as by the same desks holding none, over the relay before
-     the ordinary arm and over the core before seats (both fixtures); over this relay the desks holding certificates open all four; a
+     the ordinary arm and over the core before seats (both fixtures); over this relay the desks holding certificates open all three; a
      stand-in refusing any hello that carries a seat shows the comparison can see a difference. */
   async function harmlessScene() {
     const keys = { lead: keyPair(false), a: keyPair(true), j: keyPair(true), k: keyPair(true), rt: hex(16), pa: "k-" + hex(8), pj: "k-" + hex(8), pk: "k-" + hex(8),
@@ -3328,12 +3343,10 @@ async function main() {
           a: Object.assign({}, keys.a, { place: keys.pa }), j: Object.assign({}, keys.j, { place: keys.pj }), k: Object.assign({}, keys.k, { place: keys.pk, box: keys.box }) } };
         const made = await call(R, "POST", "/relay/v1/teams", { json: K.createBody(w.rt, w.lead, T0, b => signHex(w.lead, b), { grant: g0 }) });
         const enrolled = await devicesOf(w, ["a"]);
-        const add = [{ id: keys.inv, hash: sha(keys.token) }];
-        const invited = await call(R, "POST", "/relay/v1/t/" + w.rt + "/invites", { json: { add, drop: [], t: T0, sig: signHex(w.lead, C.invitesBytes(w.rt, T0, add, [])) } });
         const door = await call(R, "POST", "/relay/v1/t/" + w.rt + "/door", { json: { refs: [keys.licence], t: T0, sig: signHex(w.lead, C.doorBytes(w.rt, T0, [keys.licence])) } });
         const seatOf = n => ({ cert: withSeat ? certs[n] : null });
         const x = strict ? { strict: true } : {};
-        const out = { setup: [made.status, enrolled.status, invited.status, door.status], opened: {}, answers: {} };
+        const out = { setup: [made.status, enrolled.status, door.status], opened: {}, answers: {} };
         const run = async (name, n, more) => {
           const c = deskChannel(w, n, seatOf(n), null, Object.assign({}, x, more || {}));
           await cycleOf(c);
@@ -3343,14 +3356,10 @@ async function main() {
           return c;
         };
         await run("keyHello", "a");
-        const inviteHolder = { inv: keys.inv, token: keys.token, seal: keys.seal };
-        const took = await run("inviteHello", "j", { invite: inviteHolder });
-        R.clock.now += 40 * MIN;
-        await run("boundResume", "j", { invite: inviteHolder, state: took.mirror });
         await run("doorRequest", "k", { invite: { door: certs.k, box: keys.leadBox } });
+        R.clock.now += 40 * MIN;
+        await run("doorResume", "k", { invite: { door: certs.k, box: keys.leadBox } });
         out.built = built;
-        const resumed = out.answers.boundResume.filter(r => r.status === 200 && r.json && r.json.session);
-        out.resumed = resumed.length === 1 && resumed[0].json.invite === true;
         out.rows = storeOf(w).dump().map(([k, v]) => redact(k) + "=" + JSON.stringify(redact(v))).sort();
         return out;
       } finally { if (core) for (const n of Object.keys(kept)) C[n] = kept[n]; }
@@ -3363,19 +3372,19 @@ async function main() {
       const none = await world(core, false), held = await world(core, true);
       const firstDiff = Object.keys(none.answers).find(k => JSON.stringify(none.answers[k]) !== JSON.stringify(held.answers[k]))
         || (JSON.stringify(none.rows) !== JSON.stringify(held.rows) ? "rows" : null);
-      rows[name] = { setup: held.setup, opened: held.opened, resumed: held.resumed && none.resumed, coreBuilt: held.built, same: same(none, held), firstDiff, rows: held.rows.length };
+      rows[name] = { setup: held.setup, opened: held.opened, coreBuilt: held.built, same: same(none, held), firstDiff, rows: held.rows.length };
     }
     const here = await world(null, true);
-    rows.thisRelay = { setup: here.setup, opened: here.opened, resumed: here.resumed };
+    rows.thisRelay = { setup: here.setup, opened: here.opened };
     /* The control: a relay that refused a hello for carrying a seat would answer differently, and the comparison says so. */
     const noneStrict = await world(null, false, true), heldStrict = await world(null, true, true);
     rows.control = { seesTheDifference: !same(noneStrict, heldStrict) };
-    const opensAll = r => r.resumed && r.setup.every(s => s === 200) && Object.values(r.opened).length === 4 && Object.values(r.opened).every(Boolean);
+    const opensAll = r => r.setup.every(s => s === 200) && Object.values(r.opened).length === 3 && Object.values(r.opened).every(Boolean);
     const ok = opensAll(rows.beforeRule) && rows.beforeRule.same && rows.beforeRule.coreBuilt > 0 && opensAll(rows.beforeSeats) && rows.beforeSeats.same
       && rows.beforeSeats.coreBuilt > 0 && opensAll(rows.thisRelay) && rows.control.seesTheDifference;
     return { ok, detail: brief(rows) };
   }
-  /* The test architect's case on C-4: a desk holding a run-out certificate asks its renewal before the hello, and where the renewal fails
+  /* A desk holding a run-out certificate asks its renewal before the hello, and where the renewal fails
      (it throws) the hello still goes, the run-out certificate in hand, and the cycle ends: over the core before seats it opens exactly
      as a desk holding none; over this relay it is refused seat-lapsed, the shell told refused once, and the next cycle tries again. A
      renewal that never answers is d10a's, answering late d10b's and the bound's option d10c's. */
@@ -3491,27 +3500,13 @@ async function main() {
   await leg("d5a", () => deskInviteScene(), "an invitation's hello carries the certificate on an ordinary and an Entra team against the relay as it stands, opens the invitation's session and marks the token spent");
   await leg("d6a", () => deskInviteRefusedScene(), "the relay asking the invitation's hello for a seat: a refused certificate is renewed and sent again on the same challenge, the token marked only once a session opened; a refusal the renewal cannot mend leaves the token unmarked and unspent and the invitation not ended, the shell told refused, then open when the desk joins on the same invitation");
   await leg("d7a", () => deskResumeScene(), "the resume of a bound invitation carries the certificate and opens, and a certificate the relay refuses is renewed and the resume sent again on the same challenge, and opens");
-  await leg("d8a", () => harmlessScene(), "a key hello, an invitation's hello, a bound resume and a door request by desks holding certificates answer and store exactly as by desks holding none, over the relay before the ordinary arm and over the core before seats, and open all four over this relay; a relay refusing the field would be seen");
+  await leg("d8a", () => harmlessScene(), "a key hello, a door request and its resume by desks holding certificates answer and store exactly as by desks holding none, over the relay before the ordinary arm and over the core before seats, and open all three over this relay; a relay refusing the field would be seen");
   await leg("d9a", () => deskRenewFailsScene(), "a desk whose run-out certificate's renewal fails still sends its hello with that certificate and ends its cycle: over the core before seats it opens exactly as a desk holding none; over this relay it is refused seat-lapsed, the shell told refused once, and the next cycle says hello again");
   await leg("d10a", () => deskRenewHangsScene(), "a desk whose renewal never answers waits for it only the bound, then sends its hello with the certificate in hand and ends its cycle, and the next cycle says hello again: the channel is not stuck");
   await leg("d10b", () => deskRenewLateScene(), "a renewal answering after the bound decides nothing already done: the first hello went with the certificate in hand, the late certificate is what the next hello carries and opens with; a renewal answering in time is used, its one hello carrying the new certificate");
   await leg("d10c", () => deskRenewOptionScene(), "the renewal's bound is the option where it is a positive whole number of milliseconds and thirty seconds otherwise, and its timer is cleared where the renewal answered first");
 
-  /* ---- THE SEAT'S LIFE ON THE CHANNEL (Argon 45's 2 to 6): each reviewer's probe and a step to its side, the desk over this relay ---- */
-  const X_SPKI = Buffer.from("302a300506032b656e032100", "hex");
-  const xPair = () => {
-    const p = crypto.generateKeyPairSync("x25519");
-    return { pub: p.publicKey.export({ type: "spki", format: "der" }).subarray(X_SPKI.length).toString("hex"),
-      agree: peer => crypto.diffieHellman({ privateKey: p.privateKey, publicKey: crypto.createPublicKey({ key: Buffer.concat([X_SPKI, Buffer.from(peer, "hex")]), format: "der", type: "spki" }) }) };
-  };
-  /* A joining desk with a box of its own, so it seals its request and opens the lead's answer; the lead's box beside it. */
-  function boxedJoiner(w, name) {
-    const d = joiner(w, name), x = xPair();
-    d.box = x.pub;
-    d.agree = x.agree;
-    if (!w.leadBox) w.leadBox = xPair();
-    return d;
-  }
+  /* ---- THE SEAT'S LIFE ON THE CHANNEL: each probe of a review and a step to its side, the desk over this relay ---- */
   /* The lead's answer to request `id` from desk `d`, written on the lead's own session (carrying its seat on an Entra team). */
   async function leadAnswers(w, d, id, answer) {
     const ls = await session(w, w.lead, w.seated ? certFor(w.lead.pub, w.licence, w.R.clock.now, 7 * DAY, { lead: true }) : undefined);
@@ -3528,26 +3523,18 @@ async function main() {
   const waitingSaid = c => c.says.some(l => l === CH.WAITING_SAID);
   const invRow = (w, id) => storeOf(w).get("inv:" + id) || {};
   const knocks = c => c.log.filter(l => / knock$/.test(l));
-  /* Desk `d` joins team `w` by an invitation, or at the door (opened for the team's licence), and its request goes up in the first cycle.
+  /* Desk `d` joins team `w` at the door (opened for the team's licence), and its request goes up in the first cycle.
      `more` adds options to its channel. */
   async function joinedUp(w, d, seat, door, more, mod) {
-    if (!door) {
-      const invite = Object.assign(await inviteOn(w), { box: w.leadBox.pub });
-      const c = deskChannel(w, d.name, seat, mod, Object.assign({ invite }, more || {}));
-      askOn(c, d);
-      await cycleOf(c);
-      return { c, id: invite.inv };
-    }
     await doorOf(w, [w.licence]);
     const j = { id: null, withdrawing: false };
     j.c = deskChannel(w, d.name, seat, mod, Object.assign({
       invite: () => (j.withdrawing ? { door: null, box: w.leadBox.pub, inv: j.id } : Object.assign({ door: seat.cert, box: w.leadBox.pub }, j.id ? { inv: j.id } : {})),
-      onDoor: (id, mirror) => { j.id = id; fs.mkdirSync(path.join(mirror, "desks", d.place), { recursive: true }); fs.writeFileSync(path.join(mirror, "desks", d.place, "join.json"), JSON.stringify({ door: id })); },
+      onDoor: (id, mirror) => { if (j.withdrawing) return; j.id = id; fs.mkdirSync(path.join(mirror, "desks", d.place), { recursive: true }); fs.writeFileSync(path.join(mirror, "desks", d.place, "join.json"), JSON.stringify({ door: id })); },
     }, more || {}));
     await cycleOf(j.c);
     return j;
   }
-  const named = (w, name) => Object.assign(boxedJoiner(w, name), { name });
   const revokedVia = w => {
     const svc = serviceKey();
     return { svc, signer: svc, via: K.delegationFor(w.R.clock.now, { fields: { may: ["licence"], key: { id: svc.id, pub: svc.pub } } }) };
@@ -3645,20 +3632,20 @@ async function main() {
     return { ok: Object.values(rows).every(r => r.ok), detail: brief(rows) };
   }
   /* Finding 5: a desk holding no certificate, refused for it, asks the renewal once and goes again on the same challenge: on an ordinary
-     team, at an invitation's hello, on an Entra team; and where the renewal brings none it is told refused, one renewal for that hello. */
+     team and on an Entra team; and where the renewal brings none it is told refused, one renewal for that hello. */
   async function noneSeatScene(mod) {
     const rows = {};
-    for (const kind of ["ordinary", "invite", "entra", "none-stays"]) {
+    for (const kind of ["ordinary", "entra", "none-stays"]) {
       const w = await team(kind === "entra" ? { seats: true } : {});
-      const d = kind === "invite" ? joiner(w, "j") : w.desks.a, invite = kind === "invite" ? await inviteOn(w) : null;
+      const d = w.desks.a;
       const seat = { cert: null };
       if (kind !== "none-stays") seat.renew = () => certFor(d.pub, w.licence, w.R.clock.now, 7 * DAY);
-      const c = deskChannel(w, kind === "invite" ? "j" : "a", seat, mod, invite ? { invite } : undefined);
+      const c = deskChannel(w, "a", seat, mod);
       await cycleOf(c);
       const refusedThen = c.answers.filter(x => x.status === 403 && x.json && x.json.error === "seat-lapsed").length;
-      const row = { online: c.ch.online(), renewals: seat.renewals || 0, told: c.told.slice(), refusedThen, spent: invite ? c.ch.program.tokenSpent(invite.inv) : null };
+      const row = { online: c.ch.online(), renewals: seat.renewals || 0, told: c.told.slice(), refusedThen };
       row.ok = kind === "none-stays" ? !row.online && row.renewals === 1 && row.told.join() === "refused"
-        : row.online && row.renewals === 1 && row.told.length === 0 && refusedThen === 1 && (kind !== "invite" || row.spent === true);
+        : row.online && row.renewals === 1 && row.told.length === 0 && refusedThen === 1;
       await c.ch.stop();
       rows[kind] = row;
     }
@@ -3757,79 +3744,107 @@ async function main() {
     }
     return { ok: Object.values(rows).every(r => r.ok), detail: brief(rows) };
   }
-  /* A withdrawal the relay committed whose 200 reply never came (Argon 49, finding 4): the desk's next try settles it, on an expired
-     certificate and on a renewed one, and sends nothing again. */
+  /* A withdrawal the relay committed whose 200 reply never came: the desk's next cycle settles it and sends nothing again, on an expired
+     certificate, on a renewed one, on a renewed one while the team's door is full, and on a renewed one past the request's keep, where the
+     relay no longer binds the key and the withdrawal is refused for good. `j.withdrawing` stands for the shell's join, whose request file
+     is written only while it is not withdrawing (signinDoorKept). */
+  async function lostWithdrawal(w, d, seat, mod) {
+    const arm = { on: false };
+    const j = await joinedUp(w, d, seat, false, { lose: (m, rel, status) => { if (arm.on && m === "PUT" && status === 200) { arm.on = false; return true; } return false; } }, mod);
+    const up = invRow(w, j.id).uploaded === true;
+    w.R.clock.now = seat.cert.until + 10 * MIN;
+    fs.unlinkSync(askFile(j.c, d));
+    j.withdrawing = true;
+    const told0 = j.c.withdrawn.length;
+    arm.on = true;
+    await kickOf(j.c);
+    return { j, up, told0, lost: invRow(w, j.id), told: j.c.withdrawn.length };
+  }
   async function withdrawLostTwiceScene(mod) {
     const rows = {};
-    for (const how of ["expired", "renewed"]) {
+    for (const how of ["expired", "renewed", "door-full", "past-keep"]) {
       const w = await team({}), d = named(w, "j"), seat = { cert: certFor(d.pub, w.licence, w.R.clock.now, HOUR) };
       seat.renew = () => seat.cert;
-      const arm = { on: false };
-      const j = await joinedUp(w, d, seat, false, { lose: (m, rel, status) => { if (arm.on && m === "PUT" && status === 200) { arm.on = false; return true; } return false; } }, mod);
-      const up = invRow(w, j.id).uploaded === true;
-      w.R.clock.now = seat.cert.until + 10 * MIN;
-      fs.unlinkSync(askFile(j.c, d));
-      const told0 = j.c.withdrawn.length;
-      arm.on = true;
+      const person = seat.cert.person;
+      const { j, up, told0, lost, told } = await lostWithdrawal(w, d, seat, mod);
+      if (how === "past-keep") w.R.clock.now += KEEP_MS + HOUR;
+      if (how !== "expired") { w.R.clock.now += MIN; seat.cert = certFor(d.pub, w.licence, w.R.clock.now, 7 * DAY); }
+      /* Three live requests of the same person at the door, so the withdrawn request's slot, were it asked again, is full. */
+      if (how === "door-full") for (let i = 0; i < 3; i++) { const k = keyPair(true); await knockWith(w, k, certFor(k.pub, w.licence, w.R.clock.now, 7 * DAY, { person })); }
+      const mark = j.c.log.length, unkept0 = j.c.unkept.length;
       await kickOf(j.c);
-      const lost = invRow(w, j.id), told = j.c.withdrawn.length;
-      if (how === "renewed") { w.R.clock.now += MIN; seat.cert = certFor(d.pub, w.licence, w.R.clock.now, 7 * DAY); }
-      const mark = j.c.log.length;
-      await kickOf(j.c);
-      const settled = j.c.withdrawn.length > told, again = j.c.log.slice(mark).length;
+      const settled = how === "past-keep" ? j.c.unkept.length > unkept0 : j.c.withdrawn.length > told, again = j.c.log.slice(mark).length;
       await kickOf(j.c);
       const quiet = !j.c.log.slice(mark + again).some(l => /^PUT /.test(l));
-      const row = { up, committed: lost.withdrawn === true && lost.uploaded === false, told, settled, owed: j.c.ch.program.state().invited === true, quiet };
+      const owed = how === "past-keep" ? !j.c.ch.program.unkept(j.id) : j.c.ch.program.state().invited === true;
+      const row = { up, committed: lost.withdrawn === true && lost.uploaded === false, told, settled, owed, quiet, log: j.c.log.slice(-8) };
       row.ok = up && row.committed && told === told0 && settled && !row.owed && quiet;
       await j.c.ch.stop();
       rows[how] = row;
     }
     return { ok: Object.values(rows).every(r => r.ok), detail: brief(rows) };
   }
-  /* A withdrawal the shell waits on where no request of this invitation went up (Argon 50, finding 4): the channel settles it in its
-     next cycle with no seated session to open, on a token invitation and at a door, the certificate run out. */
+  /* Asking again on the same team after a withdrawal whose reply was lost and which the next cycle settled: the join ended, the person
+     asks at the same door, the request goes up again on the same key, the lead's answer to it is taken and the desk reads it. */
+  async function askAfterLostScene(mod) {
+    const w = await team({}), d = named(w, "j"), seat = { cert: certFor(d.pub, w.licence, w.R.clock.now, HOUR) };
+    seat.renew = () => seat.cert;
+    const { j, up } = await lostWithdrawal(w, d, seat, mod);
+    w.R.clock.now += MIN;
+    seat.cert = certFor(d.pub, w.licence, w.R.clock.now, 7 * DAY);
+    await kickOf(j.c);
+    const settled = j.c.withdrawn.length > 0;
+    /* The shell's join ends with the settled withdrawal; asking again starts a join that knows no request id until the relay names one. */
+    await j.c.ch.stop();
+    w.R.clock.now += MIN;
+    const k = { id: null };
+    const c = deskChannel(w, d.name, seat, mod, { state: j.c.mirror,
+      invite: () => Object.assign({ door: seat.cert, box: w.leadBox.pub }, k.id ? { inv: k.id } : {}),
+      onDoor: (id, mirror) => { k.id = id; fs.mkdirSync(path.join(mirror, "desks", d.place), { recursive: true }); fs.writeFileSync(path.join(mirror, "desks", d.place, "join.json"), JSON.stringify({ door: id, again: true })); } });
+    await cycleOf(c);
+    const askedUp = !!k.id && invRow(w, k.id).uploaded === true && invRow(w, k.id).withdrawn !== true;
+    const answered = k.id ? (await leadAnswers(w, d, k.id, "joined")).status : 0;
+    w.R.clock.now += MIN;
+    await kickOf(c);
+    const row = { up, settled, same: k.id === j.id, askedUp, answered, got: c.got.slice(), log: c.log.slice(-6) };
+    row.ok = up && settled && askedUp && answered === 200 && row.got.length === 1;
+    await c.ch.stop();
+    return { ok: row.ok, detail: brief({ door: row }) };
+  }
+  /* A withdrawal the shell waits on where no request of this door join went up: the channel settles it in its
+     next cycle with no seated session to open, at a door, the certificate run out. */
   async function unsentWithdrawScene(mod) {
-    const rows = {};
-    for (const kind of ["token", "door"]) {
-      const w = await team({}), d = named(w, "j"), seat = { cert: certFor(d.pub, w.licence, w.R.clock.now, HOUR) };
-      seat.renew = () => seat.cert;
-      const st = { withdrawing: false, id: null };
-      let c = null;
-      if (kind === "token") {
-        const invite = Object.assign(await inviteOn(w), { box: w.leadBox.pub });
-        st.id = invite.inv;
-        c = deskChannel(w, d.name, seat, mod, { invite: () => invite });
-      } else {
-        await doorOf(w, [w.licence]);
-        c = deskChannel(w, d.name, seat, mod, { invite: () => (st.withdrawing ? { door: null, box: w.leadBox.pub, inv: st.id } : Object.assign({ door: seat.cert, box: w.leadBox.pub }, st.id ? { inv: st.id } : {})),
-          onDoor: id => { st.id = id; } });
-      }
-      await cycleOf(c);
-      const bound = kind === "token" ? c.ch.program.tokenSpent(st.id) === true : !!st.id;
-      const told = c.withdrawn.length;
-      st.withdrawing = true;
-      w.R.clock.now = seat.cert.until + 40 * MIN;
-      await kickOf(c);
-      const row = { bound, up: invRow(w, st.id).uploaded === true, told, settled: c.withdrawn.length > told, log: c.log.slice(-3) };
-      row.ok = bound && !row.up && row.settled;
-      await c.ch.stop();
-      rows[kind] = row;
-    }
-    return { ok: Object.values(rows).every(r => r.ok), detail: brief(rows) };
+    const w = await team({}), d = named(w, "j"), seat = { cert: certFor(d.pub, w.licence, w.R.clock.now, HOUR) };
+    seat.renew = () => seat.cert;
+    const st = { withdrawing: false, id: null };
+    await doorOf(w, [w.licence]);
+    const c = deskChannel(w, d.name, seat, mod, { invite: () => (st.withdrawing ? { door: null, box: w.leadBox.pub, inv: st.id } : Object.assign({ door: seat.cert, box: w.leadBox.pub }, st.id ? { inv: st.id } : {})),
+      onDoor: id => { st.id = id; } });
+    await cycleOf(c);
+    const bound = !!st.id;
+    const told = c.withdrawn.length;
+    st.withdrawing = true;
+    w.R.clock.now = seat.cert.until + 40 * MIN;
+    await kickOf(c);
+    const row = { bound, up: invRow(w, st.id).uploaded === true, told, settled: c.withdrawn.length > told, log: c.log.slice(-3) };
+    row.ok = bound && !row.up && row.settled;
+    await c.ch.stop();
+    return { ok: row.ok, detail: brief({ door: row }) };
   }
   await leg("d11a", () => waitingSeatScene(), "finding 2: a desk waiting for the lead's answer whose certificate the relay stops taking renews on the channel on the challenge the refusal left and reads the answer, by invitation and at the door, on an ordinary and an Entra team, never said to wait; one whose certificate ended and cannot renew is told refused and never said to wait; one whose ended certificate renews reads the answer");
   await leg("d12a", () => deskWithdrawScene(), "findings 3 and 6: a desk whose certificate ended or was revoked while its request waited takes it back on the session it asks for that alone, holds no session after, and given a current certificate a minute later sends its request again in that cycle on a fresh hello; the door's request is taken back the same way");
   await leg("d13a", () => reopenScene(), "finding 6: a session the relay stops taking for its seat is opened again in the same cycle: an ordinary team gated mid-session with the new certificate in hand reads on, with none new the desk is told refused at once, and an Entra desk's run-out session past the margin reads on with its renewed certificate");
-  await leg("d14a", () => noneSeatScene(), "finding 5: a desk holding no certificate, refused for it, asks the renewal once and goes again on the same challenge and opens, on an ordinary team, at an invitation's hello and on an Entra team; where the renewal brings none it is told refused after one renewal");
+  await leg("d14a", () => noneSeatScene(), "finding 5: a desk holding no certificate, refused for it, asks the renewal once and goes again on the same challenge and opens, on an ordinary team and on an Entra team; where the renewal brings none it is told refused after one renewal");
   await leg("d15a", () => doorSeatScene(), "finding 4 and the door's refusal: a certificate ending while the session opens is renewed and the one knock carries the renewed one; a knock refused while its service key is revoked renews once and knocks again, and the request opens; a stranger to the door is turned away once a renewed certificate is refused too, and one whose renewal brings the same certificate is neither turned away nor knocks again with it the next cycle");
   await leg("d15b", () => doorMoveScene(), "a move's join knocks with the move door its invitation carries and opens a request at a door that names no licence; with none it is a stranger there");
   await leg("d15c", () => teamEndedScene(), "a desk working on a team the service ends reads its next refused hello as the team ended; a desk whose key a standing team does not know never does");
   await leg("d16a", () => answerGoneScene(), "a waiting desk whose session the relay stops taking at the answer's fetch (401, 403 seat-lapsed) lets it go and is not said to wait, and waits again the next cycle; an answer not yet written is the wait, said");
-  await leg("d32a", () => withdrawLostTwiceScene(), "Argon 49 finding 4: a withdrawal the relay committed whose reply was lost settles at the desk's next try, on an expired certificate and on a renewed one, the join no longer withdrawing and nothing sent again");
-  await leg("d33a", () => unsentWithdrawScene(), "Argon 50 finding 4: a withdrawal owed where no request went up (a token bound or a door knocked, no join.json uploaded) settles in the next cycle with the certificate run out, the join no longer withdrawing");
+  await leg("d32a", () => withdrawLostTwiceScene(), "a withdrawal the relay committed whose reply was lost settles at the desk's next cycle, on an expired certificate, on a renewed one, on a renewed one while the team's door is full, and on a renewed one past the request's keep, refused for good there; the join no longer withdrawing and nothing sent again");
+  await leg("d32b", () => askAfterLostScene(), "asking again on the same team after a withdrawal whose reply was lost: the request goes up again, the lead's answer to it is taken, and the desk reads it");
+  await leg("d33a", () => unsentWithdrawScene(), "a withdrawal owed where no request went up (a token bound or a door knocked, no join.json uploaded) settles in the next cycle with the certificate run out, the join no longer withdrawing");
 
-  /* ---- THE SECOND ROUND (Argon 49 on ba2c3087): each of his twelve probes as a check, and the first review's two left (W5, L4). A probe
-     of a finding Claude alpha boarded runs and SKIPs, naming the fault, while the fault stands, and is ok once it does not. The shell's
+  /* ---- THE SECOND ROUND (a review of ba2c3087): each of its twelve probes as a check, and the first review's two left (W5, L4). A probe
+     of a fault left open runs and SKIPs, naming the fault, while the fault stands, and is ok once it does not. The shell's
      own seat glue (signinRelaySeatTold, signinRelaySeatClear, signinSeatRenew, signinRenewNow, signinSeatCert, signinDoorInvite) is
      sliced from shell/main.js and run beside the channel over this relay, its neighbours stood in. ---- */
   const MAIN_FILE = path.join(ROOT, "shell", "main.js");
@@ -3978,9 +3993,11 @@ async function main() {
       const w = await team({}), d = named(w, "j"), r = revokedVia(w), at = w.R.clock.now, tm = "t-" + w.rt.slice(0, 8), holder = {};
       const glue = shellGlue(w, d, { held: { provider: "microsoft", cert: svcCert(w, d, at, r), revoked: null },
         service: async n => ({ said: "renewed", cert: svcCert(w, d, at + n * 1000, r) }), team: tm, onRelaySoon: relayRunOn(holder) }, src);
-      const invite = Object.assign(await inviteOn(w), { box: w.leadBox.pub });
-      const c = holder.c = deskChannel(w, "j", { renewMs: 200 }, mod, { shell: glue, invite });
-      askOn(c, d);
+      await doorOf(w, [w.licence]);
+      const st = { id: null };
+      const c = holder.c = deskChannel(w, "j", { renewMs: 200 }, mod, { shell: glue,
+        invite: () => Object.assign({ door: glue.signinSeatCert(), box: w.leadBox.pub }, st.id ? { inv: st.id } : {}),
+        onDoor: (id, mirror) => { st.id = id; fs.mkdirSync(path.join(mirror, "desks", d.place), { recursive: true }); fs.writeFileSync(path.join(mirror, "desks", d.place, "join.json"), JSON.stringify({ door: id })); } });
       await cycleOf(c);
       w.R.env.REVOKED = revokedText([r.svc.pub]);
       w.R.clock.now += 5 * MIN;
@@ -4022,9 +4039,8 @@ async function main() {
     }
     return { ok: Object.values(rows).every(r => r.ok), detail: brief(rows) };
   }
-  /* Findings 3 and 11: the invitation read again right after the key hello. A door request whose first reply was lost, the certificate run
-     out before the desk starts again, resumes by the key's hello and is kept (doorKept) and sent up in that cycle; a removed desk whose new
-     invitation arrives while its key hello is out spends the new invitation, not the removal. */
+  /* Findings 3 and 11: the join read again right after the key hello. A door request whose first reply was lost, the certificate run
+     out before the desk starts again, resumes by the key's hello and is kept (doorKept) and sent up in that cycle. */
   async function rereadScene(mod) {
     const rows = {};
     {
@@ -4038,18 +4054,6 @@ async function main() {
       await cycleOf(c);
       rows.lostKnockReply = { knocked: knock.status, kept: c.doors.slice().join() === String(id), up: invRow(w, id).uploaded === true };
       rows.lostKnockReply.ok = knock.status === 200 && rows.lostKnockReply.kept && rows.lostKnockReply.up;
-      await c.ch.stop();
-    }
-    {
-      const w = await team({}), b = w.desks.b;
-      await devicesOf(w, ["a", "c"]);
-      const fresh = await inviteOn(w);
-      let cur = null;
-      const seat = { cert: certFor(b.pub, w.licence, w.R.clock.now, 7 * DAY) };
-      const c = deskChannel(w, "b", seat, mod, { invite: () => cur, intercept: (m, rel) => { if (m === "POST" && rel === "session" && !cur) cur = fresh; return null; } });
-      await cycleOf(c);
-      rows.freshDuringHello = { online: c.ch.online(), spent: c.ch.program.tokenSpent(fresh.inv), log: c.log.slice() };
-      rows.freshDuringHello.ok = rows.freshDuringHello.online && rows.freshDuringHello.spent === true;
       await c.ch.stop();
     }
     return { ok: Object.values(rows).every(r => r.ok), detail: brief(rows) };
@@ -4111,7 +4115,7 @@ async function main() {
     await j.c.ch.stop();
     return { ok: offline && row.atStart.length > 0 && row.up, detail: brief(row) };
   }
-  /* BOARDED 4: a withdrawal whose 200 is lost after the relay took it. */
+  /* Finding 4: a withdrawal whose 200 is lost after the relay took it. */
   async function withdrawLostScene(mod) {
     const w = await team({}), d = named(w, "j"), seat = { cert: certFor(d.pub, w.licence, w.R.clock.now, HOUR) };
     seat.renew = () => seat.cert;
@@ -4128,9 +4132,9 @@ async function main() {
     const retry = j.c.log.slice(mark);
     await j.c.ch.stop();
     const fault = retry.some(l => /^PUT b 403:bad-signature/.test(l));
-    return fault ? { skip: true, detail: "BOARDED (finding 4): the valid retry " + brief(retry) } : { ok: true, detail: brief(retry) };
+    return fault ? { skip: true, detail: "open (finding 4): the valid retry " + brief(retry) } : { ok: true, detail: brief(retry) };
   }
-  /* BOARDED 9: one withdrawal on a run-out certificate. */
+  /* Finding 9: one withdrawal on a run-out certificate. */
   async function withdrawCountScene(mod) {
     const w = await team({}), d = named(w, "j"), seat = { cert: certFor(d.pub, w.licence, w.R.clock.now, HOUR) };
     seat.renew = () => seat.cert;
@@ -4141,12 +4145,12 @@ async function main() {
     await kickOf(j.c);
     const row = { renewals: (seat.renewals || 0) - before, asks: j.c.log.slice(mark).filter(l => / withdraw$/.test(l)).length };
     await j.c.ch.stop();
-    return row.renewals > 2 || row.asks > 1 ? { skip: true, detail: "BOARDED (finding 9): " + brief(row) } : { ok: true, detail: brief(row) };
+    return row.renewals > 2 || row.asks > 1 ? { skip: true, detail: "open (finding 9): " + brief(row) } : { ok: true, detail: brief(row) };
   }
-  /* BOARDED 8: one seatless desk's withdrawal hellos against the team's challenge table. */
+  /* Finding 8: one seatless desk's withdrawal hellos against the team's challenge table. */
   async function challengeShareScene() {
-    const w = await team({}), k = keyPair(true), cert = certFor(k.pub, w.licence, w.R.clock.now, HOUR), invite = await inviteOn(w);
-    const t = await helloWith(w, k, { invite: invite.token, inv: invite.inv, seat: cert });
+    const w = await team({}), k = keyPair(true), cert = certFor(k.pub, w.licence, w.R.clock.now, HOUR);
+    const t = await knockAs(w, k, cert);
     const place = "k-" + hex(8), sealKey = crypto.randomBytes(32);
     const up = await putBlob(w, t.json && t.json.session, B.seal({ relayTeamId: w.rt, epoch: 1, teamKey: sealKey, writer: { keyId: k.keyId, privateKey: k.privateKey },
       path: "desks/" + place + "/join.json", body: JSON.stringify({ ask: 1 }), counter: 1, place: "desk:" + place, kind: "file" }), { pub: k.pub });
@@ -4155,9 +4159,9 @@ async function main() {
     for (let i = 0; i < 257; i++) if (opened(await helloWith(w, k, { seat: cert, withdraw: true }))) ok++;
     const lead = await session(w, w.lead), desk = await sessionAs(w, "a");
     const row = { up: up.status, withdrawSessions: ok, lead: said(lead), desk: said(desk) };
-    return said(lead) === "rate" ? { skip: true, detail: "BOARDED (finding 8): " + brief(row) } : { ok: up.status === 200 && opened(lead), detail: brief(row) };
+    return said(lead) === "rate" ? { skip: true, detail: "open (finding 8): " + brief(row) } : { ok: up.status === 200 && opened(lead), detail: brief(row) };
   }
-  /* BOARDED 10: a released build's reading of staging, and an unpackaged start's two rules. */
+  /* Finding 10: a released build's reading of staging, and an unpackaged start's two rules. */
   async function releasedReadsScene() {
     const lib = new Function("const BUILTIN_RELAY_URL = \"https://etiuda.dev/relay/v1\", STAGING_RELAY_URL = \"https://etiuda.dev/relay-staging/v1\";\n"
       + "const DOOR_RELAYS = Object.freeze({ installed: [BUILTIN_RELAY_URL], unpackaged: [STAGING_RELAY_URL] });\n"
@@ -4165,7 +4169,7 @@ async function main() {
       + ["teamChannelOf", "knownRelayAddress", "signinDoorAddressOk"].map(n => mainSlice(MAIN_NOW, n)).join("\n") + "\nreturn { knownRelayAddress, signinDoorAddressOk };")();
     const staging = { rt: hex(16), url: "https://etiuda.dev/relay-staging/v1" };
     const row = { unpackagedDoor: lib.signinDoorAddressOk(staging, false), known: lib.knownRelayAddress(staging.url) };
-    return row.unpackagedDoor !== row.known ? { skip: true, detail: "BOARDED (finding 10): an unpackaged start takes staging's door and refuses its address " + brief(row) } : { ok: true, detail: brief(row) };
+    return row.unpackagedDoor !== row.known ? { skip: true, detail: "open (finding 10): an unpackaged start takes staging's door and refuses its address " + brief(row) } : { ok: true, detail: brief(row) };
   }
   await leg("d17a", () => firstLeftScene(), "the first review's two left: W5, a session ending at its certificate's end renews on the 401 in the same cycle; L4, a lapsed team's joining desk whose certificate ended takes its request back through the channel");
   await leg("d18a", () => doorGlueScene(), "finding 2 with 12: a signed-in desk whose door join holds no certificate it may knock with (none yet, another desk key's, one its list revokes) asks the renewal through the channel, awaited, and knocks in that cycle when one comes; the shell's invite() asks none, so a still-revoked renewal is asked once in two polls; signed out, none; a wrong relay team id refused before anything is asked");
@@ -4174,10 +4178,10 @@ async function main() {
   await leg("d21a", () => rereadScene(), "findings 3 and 11: a door request whose first reply was lost resumes by the key's hello after the certificate ran out, is kept and sent up in that cycle; a removed desk whose new invitation arrives while its key hello is out spends it");
   await leg("d22a", () => socketScene(), "finding 5: a session the relay stops taking lets its socket go: a failed reopen closes it, a reopen that opens closes it and opens one under the new session, one hello each");
   await leg("d23a", () => startScene(), "finding 6: a running channel holding no session is cycled when started again, as relayRun starts it after Sign in, Check now or Ask again, and the request asked again goes");
-  await leg("d24a", () => withdrawLostScene(), "boarded 4: a withdrawal whose 200 is lost after the relay took it settles on the retry with a current certificate");
-  await leg("d25a", () => withdrawCountScene(), "boarded 9: one withdrawal on a run-out certificate asks at most two renewals and one withdrawal session");
-  await leg("s27a", () => challengeShareScene(), "boarded 8: one seatless desk's withdrawal hellos cannot fill the team's challenge table, so the lead still opens");
-  await leg("d26a", () => releasedReadsScene(), "boarded 10: an unpackaged start takes staging's door exactly where it takes staging's address");
+  await leg("d24a", () => withdrawLostScene(), "finding 4: a withdrawal whose 200 is lost after the relay took it settles on the retry with a current certificate");
+  await leg("d25a", () => withdrawCountScene(), "finding 9: one withdrawal on a run-out certificate asks at most two renewals and one withdrawal session");
+  await leg("s27a", () => challengeShareScene(), "finding 8: one seatless desk's withdrawal hellos cannot fill the team's challenge table, so the lead still opens");
+  await leg("d26a", () => releasedReadsScene(), "finding 10: an unpackaged start takes staging's door exactly where it takes staging's address");
 
   /* ---- THE THIRD ROUND (review 50 on 1e5269b9), the press rule: a person's own press (Ask again, Check now, Sign in) makes one real
      attempt, one renewal outside the hour's throttle and then one knock or hello with the certificate that then stands, whatever the
@@ -4391,12 +4395,9 @@ async function main() {
     ["seat-first", "d1a", deskFirstScene, "the first hello goes without the certificate in hand, and the desk learns by refusal"],
     ["seat-first", "d7a", deskResumeScene, "the resume of a bound invitation goes without the certificate"],
     ["seat-retry", "d4a", deskRefusedRenewsScene, "a refused certificate is never renewed and sent again"],
-    ["seat-retry", "d6a", deskInviteRefusedScene, "an invitation's hello refused for its seat is never sent again"],
     ["seat-renew-first", "d2a", deskRenewsScene, "a run-out certificate is sent unrenewed"],
     ["seat-told", "d3a", deskToldScene, "the shell is never told"],
     ["seat-renew-refused", "d4a", deskRefusedRenewsScene, "a refused current certificate is never renewed"],
-    ["invite-seat", "d5a", deskInviteScene, "the invitation's hello goes without the certificate"],
-    ["token-kept", "d6a", deskInviteRefusedScene, "an invitation's hello refused for its seat marks the token used"],
     ["seat-bound", "d10a", deskRenewHangsScene, "the hello waits without end for a renewal that never answers"],
     ["seat-bound", "d10b", deskRenewLateScene, "the hello waits for a late renewal and goes with its certificate, not the one in hand"],
     [{ name: "a failed renewal let out of seatNow", edits: [["} catch { /* the certificate in hand goes */ }", "} finally { /* planted: a failure is not caught */ }"]] },
@@ -4404,8 +4405,11 @@ async function main() {
     ["withdraw-ask", "d12a", deskWithdrawScene, "a desk whose seat is refused never asks for the withdrawal's session, so its request stays up"],
     ["withdrawn-session", "d12a", deskWithdrawScene, "the withdrawal's session is kept, and the request asked again goes first to it"],
     ["withdraw-lost-throw", "d32a", withdrawLostTwiceScene, "a withdrawal whose request threw is never marked sent without a reply, so the retry is never settled"],
-    ["withdraw-lost-settle", "d32a", withdrawLostTwiceScene, "a retry refused as a new request after a lost withdrawal is refused for good, the join withdrawing for ever"],
     ["withdraw-lost-hello", "d32a", withdrawLostTwiceScene, "a withdrawal ask refused seat-lapsed after a lost withdrawal is refused for good, the join withdrawing for ever"],
+    ["withdraw-lost-settle", "d32a", withdrawLostTwiceScene, "a lost withdrawal sent again on a renewed certificate is refused as a new request and never settled, the join withdrawing for ever"],
+    ["withdraw-lost-full", "d32a", withdrawLostTwiceScene, "a lost withdrawal sent again while the team's door is full waits for a free slot, the join withdrawing meanwhile"],
+    ["withdraw-past-keep", "d32a", withdrawLostTwiceScene, "a withdrawal owed past the request's keep, where no session opens, is never settled"],
+    ["withdraw-lost-chain", "d32b", askAfterLostScene, "a request asked again after a lost withdrawal names the request the deletion buried and is refused superseded for ever"],
     ["unsent-settle", "d33a", unsentWithdrawScene, "a withdrawal owed where no request went up waits for a seated session the relay refuses"],
     ["seat-lapsed-reopen", "d13a", reopenScene, "a session refused for its seat is kept to its keep, and the desk reads nothing and is told nothing meanwhile"],
     ["seat-none-renew", "d14a", noneSeatScene, "a hello refused for carrying no certificate asks no renewal"],
@@ -4418,7 +4422,6 @@ async function main() {
     ["door-move-sent", "d15b", doorMoveScene, "the knock leaves the move door behind, so a moved desk is a stranger at the new team's door"],
     ["door-seat-awaited", "d18a", doorGlueScene, "a door join with no certificate is never waited for, so it knocks a poll late or never"],
     ["invite-reread", "d21a", rereadScene, "a resumed door request is read from the invitation before the hello, so it is never kept or sent"],
-    ["fresh-reread", "d21a", rereadScene, "an invitation arriving during the key hello is judged by the invitation before it, so a removed desk is told removed"],
     ["reopen-socket", "d22a", socketScene, "the socket outlives its session"],
     ["start-kicks", "d23a", startScene, "a running channel started again does nothing"],
     ["press-hello", "d29a", pressOnceScene, "a press on a desk holding a session says no hello"],

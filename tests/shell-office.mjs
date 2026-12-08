@@ -26,7 +26,7 @@ const nodeRequire = createRequire(import.meta.url);
 const TIMED = process.env.ETIUDA_PROFILE === "release";
 const under50 = (ms) => !TIMED || ms < 50;
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 145; /* 149 less 17d, retired with the folder invitation (P2), and less 20a to 20c, retired with the move to a folder (P1) */
+const EXPECTED = 139; /* 149 less 17d, retired with the folder invitation (P2), and less 20a to 20c, retired with the move to a folder (P1), and less 17a to 17c and 18a to 18c, retired with the invitation link */
 
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 let asserted = 0, failed = 0, skipped = 0;
@@ -1919,132 +1919,6 @@ try {
       let lifted = null;
       if (at >= 0) { lines.splice(at, 1); lifted = handed({ env: set }, lines.join("\n")); }
       check(!!lifted && lifted.length === 0, "16 lifting plant:handed-said leaves the handover unsaid: " + JSON.stringify(lifted));
-    }
-  }
-  /* ---- 17. a folder invitation. A UNC, a device path or // is never stated. A local folder the invitation names,
-     which the confirm has shown, is still asked and joined with no dialog. ---- */
-  {
-    const crypto = nodeRequire("node:crypto");
-    const remotePath = p => { const s = String(p || ""); return s.length >= 2 && ((s.charAt(0) === "\\" && s.charAt(1) === "\\") || (s.charAt(0) === "/" && s.charAt(1) === "/")); };
-    const leadPub = "ab".repeat(32);
-    const codeFor = secret => {
-      const mac = crypto.createHmac("sha256", Buffer.from(secret, "hex")).update(Buffer.from(leadPub, "hex")).digest();
-      return String(mac.readUIntBE(0, 6) % 100000).padStart(5, "0");
-    };
-    const blobFor = folder => {
-      const secret = crypto.randomBytes(16).toString("hex");
-      const doc = { team: "t-" + crypto.randomBytes(8).toString("hex"), folder: folder,
-        lead: { keyId: "lead-one", public: leadPub, name: "Ada Lane" }, secret: secret };
-      return { secret: secret, text: "etiuda-join:" + Buffer.from(JSON.stringify(doc)).toString("base64url") };
-    };
-    const dialogOpts = args => { const last = args[args.length - 1]; return last && typeof last === "object" ? last : {}; };
-    const arm = S => {
-      const calls = [];
-      S.ctl.pstat = async p => {
-        calls.push("pstat " + String(p));
-        if (remotePath(p)) { const e = new Error("stand-in"); e.code = "ENOENT"; throw e; }
-        return realFs.promises.stat(p);
-      };
-      S.ctl.statSync = (real, p, ...a) => {
-        calls.push("statSync " + String(p));
-        if (remotePath(p)) { const e = new Error("stand-in"); e.code = "ENOENT"; throw e; }
-        return real(p, ...a);
-      };
-      S.ctl.readFileSync = (real, p, ...a) => {
-        calls.push("readFileSync " + String(p));
-        if (remotePath(p)) { const e = new Error("stand-in"); e.code = "ENOENT"; throw e; }
-        return real(p, ...a);
-      };
-      return calls;
-    };
-    const touched = (calls, needle) => calls.some(c => c.indexOf(needle) >= 0 || remotePath(c.slice(c.indexOf(" ") + 1)));
-    const yesFolder = async (folder, src) => {
-      const dialogs = [];
-      const S = loadShell({ src: src, openDialog: async (...a) => { dialogs.push(dialogOpts(a)); return { canceled: true, filePaths: [] }; } });
-      const calls = arm(S);
-      await S.ask("etiuda:branch-identity", true);
-      const inv = blobFor(folder);
-      const res = await S.ask("etiuda:team-join", "invite", inv.text, "Ada", codeFor(inv.secret));
-      return { res: res, calls: calls, dialogs: dialogs, keys: keysOn(S.deskFile) };
-    };
-    const unc = "\\\\evil.example\\share\\etiuda";
-    const hostile = await yesFolder(unc);
-    const uncCalls = hostile.calls.filter(c => remotePath(c.slice(c.indexOf(" ") + 1)));
-    const adopted = hostile.keys && remotePath(hostile.keys.eCatalogFolder);
-    const dialogRemote = hostile.dialogs.some(d => remotePath(d.defaultPath));
-    check(uncCalls.length === 0 && !adopted && !dialogRemote && !(hostile.res && hostile.res.join && hostile.res.join.invite),
-      "17a a UNC folder on an invitation is not stated, not adopted and not handed to the dialog: calls " + uncCalls.length
-      + ", adopted " + adopted + ", dialog " + dialogRemote + ", answered " + (hostile.res && (hostile.res.refused || hostile.res.canceled || "taken")));
-    const device = await yesFolder("\\\\?\\C:\\etiuda");
-    const slashed = await yesFolder("//evil.example/share/etiuda");
-    const devCalls = device.calls.concat(slashed.calls).filter(c => remotePath(c.slice(c.indexOf(" ") + 1)));
-    check(devCalls.length === 0 && !(device.res && device.res.join) && !(slashed.res && slashed.res.join),
-      "17b a device path and a // path are not stated either: calls " + devCalls.length);
-    const yard = path.join(LAB, "yard-17");
-    realFs.mkdirSync(yard, { recursive: true });
-    const honest = await yesFolder(yard);
-    const stated = honest.calls.some(c => c.indexOf(yard) >= 0);
-    const joined = honest.keys && honest.keys.eCatalogFolder === yard && honest.res && !honest.res.refused && !honest.res.canceled;
-    /* P2: 17c was "a local folder the invitation names is asked and joined, with no dialog". A folder invitation is no invitation now, so a local folder is not joined either: it is refused as unread, and nothing is stated there. */
-    check(!stated && !joined && honest.dialogs.length === 0 && !touched(honest.calls, unc) && !!honest.res && honest.res.refused === "unread",
-      "17c a local folder an invitation names is not asked or joined either, and no dialog opens (P2: it was asked and joined): stated " + stated
-      + ", joined " + joined + ", dialogs " + honest.dialogs.length + ", answered " + (honest.res && (honest.res.refused || honest.res.canceled || "taken")));
-    /* RETIRED, P2: 17d, "lifting plant:invite-remote-folder states the UNC share"; the folder arm and its plant left the shell with the folder invitation, and 17a and 17b hold that a hostile folder is stated by nothing. */
-  }
-  /* ---- 18. a relay invitation. A customer's start opens a channel only to the built-in relay or staging.
-     A harness start may aim at the stand-in the legs already use. ---- */
-  {
-    const crypto = nodeRequire("node:crypto");
-    const realRelay = nodeRequire(path.join(ROOT, "shell", "relay", "channel.cjs"));
-    const leadPub = "ab".repeat(32);
-    const relayBlob = url => {
-      const doc = { team: "t-" + crypto.randomBytes(8).toString("hex"),
-        relay: { rt: crypto.randomBytes(16).toString("hex"), url: url,
-          token: crypto.randomBytes(32).toString("hex"), inv: crypto.randomBytes(16).toString("hex") },
-        lead: { keyId: "studio-" + crypto.createHash("sha256").update(Buffer.from(leadPub, "hex")).digest("hex").slice(0, 16), public: leadPub, name: "Ada Lane" },
-        secret: crypto.randomBytes(16).toString("hex") };
-      return "etiuda-join:" + Buffer.from(JSON.stringify(doc)).toString("base64url");
-    };
-    const withoutHarness = async fn => {
-      const keys = ["ETIUDA_TEST_OFFSCREEN", "ETIUDA_TEST_DOCUMENTS", "ETIUDA_TEST_DEVTOOLS"];
-      const saved = {};
-      keys.forEach(k => { saved[k] = process.env[k]; delete process.env[k]; });
-      const argv = process.argv.slice();
-      process.argv = process.argv.filter(a => !/^--user-data-dir(=|$)/.test(String(a)));
-      try { return await fn(); }
-      finally {
-        process.argv = argv;
-        keys.forEach(k => { if (saved[k] === undefined) delete process.env[k]; else process.env[k] = saved[k]; });
-      }
-    };
-    const yesRelay = async (url, src) => {
-      const channels = [];
-      const relay = { inviteSealKey: realRelay.inviteSealKey, inviteWrapKey: realRelay.inviteWrapKey,
-        createChannel: opts => { channels.push(String(opts && opts.url || ""));
-          return { start() {}, stop: async () => {}, kick() {}, online: () => false, program: { pinned: () => null } }; } };
-      const S = loadShell({ src: src, relay: relay });
-      await S.ask("etiuda:branch-identity", true);
-      let res = null;
-      await withoutHarness(async () => { res = await S.ask("etiuda:team-join", "invite", relayBlob(url), "Ada", ""); });
-      return { res: res, channels: channels };
-    };
-    const evil = "https://evil.example/relay/v1";
-    const builtin = "https://etiuda.dev/relay/v1";
-    const foreign = await yesRelay(evil);
-    check(!!(foreign.res && foreign.res.refused) && foreign.channels.length === 0,
-      "18a a relay invitation to any other host is refused before a channel opens: answered "
-      + (foreign.res && (foreign.res.refused || "taken")) + ", channels " + foreign.channels.length);
-    const home = await yesRelay(builtin);
-    check(!(home.res && home.res.refused) && home.channels.length === 1 && home.channels[0] === builtin,
-      "18b the same yes to the built-in relay opens that channel and no other: answered "
-      + (home.res && (home.res.refused || "taken")) + ", channels " + JSON.stringify(home.channels));
-    if (PLANTS_OFF) notRun("18c lifting plant:relay-known opens a channel to the other host");
-    else {
-      const lines = SRC.split("\n"), at = lines.findIndex(l => l.indexOf("plant:relay-known") >= 0);
-      let again = null;
-      if (at >= 0) { lines.splice(at, 1); again = await yesRelay(evil, lines.join("\n")); }
-      check(!!again && again.channels.length === 1 && again.channels[0] === evil,
-        "18c lifting plant:relay-known opens a channel to the other host: " + (again ? JSON.stringify(again.channels) : "plant line absent"));
     }
   }
   /* ---- 19. the catalog folder. The page may store only a path this shell's picker returned, the one already

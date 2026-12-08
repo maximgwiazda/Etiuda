@@ -29,7 +29,7 @@ const MAIN = shellText(ROOT);
 const SIGNIN = fs.readFileSync(path.join(ROOT, "src", "modules", "signin.js"), "utf8");
 const SETTINGS = fs.readFileSync(path.join(ROOT, "src", "modules", "settings.js"), "utf8");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const CHECKS = 38, PLANTS = 53;
+const CHECKS = 38, PLANTS = 52;
 const EXPECTED = CHECKS + (PLANTS_OFF ? 0 : PLANTS);
 
 let asserted = 0, failed = 0;
@@ -581,7 +581,7 @@ CASES.signinOtherWords = async (s, set, pg) => {
   }
   return true;
 };
-/* mm-p16 (section B6 rows 2..4 and key note): joinWhy "waiting", orgTestLine "waiting", teamRowHtml otherLead (with and without
+/* mm-p16 (section B6 rows 3..4 and key note): orgTestLine "waiting", teamRowHtml otherLead (with and without
    SupportContact), English and Polish, and no placeholder mark on the connection test's "key" sentence. */
 CASES.managedFloorWords = async (s, set, pg, opts) => {
   const Sset = set || SET, langMod = await import(MOD("ui-lang.js")), tjMod = await import(MOD("team-join.js")), hooksMod = await import(MOD("hooks.js"));
@@ -589,26 +589,17 @@ CASES.managedFloorWords = async (s, set, pg, opts) => {
   const stText = (opts && opts.settings) || SETTINGS;
   const sliceFn = (text, start) => { const a = text.indexOf("\n" + start); return a < 0 ? "" : text.slice(a + 1, text.indexOf("\n}", a) + 2); };
   const testLineFn = new Function("t", "uiLang", sliceFn(stText, "function orgTestLine(") + "\nreturn orgTestLine;")(langMod.t, langMod.uiLang);
-  const joinLine = (why, lang) => {
-    const a = tjText.indexOf("joinWhy===\"waiting\"");
-    if (a < 0) return "";
-    const m = /joinWhy==="waiting"\?t\(([^)]+)\)/.exec(tjText.slice(a, a + 220));
-    if (!m) return "";
-    storage.lsSet("eUiLang", lang);
-    try { return langMod.t(JSON.parse(m[1])); } finally { storage.lsSet("eUiLang", "en"); }
-  };
   const B6 = {
-    en: { join: "Invitation pending until organisation settings are loaded.",
+    en: {
       test: "Not sent: Etiuda could not yet read what the organisation's IT set for this computer.",
       otherC: "Your organisation has assigned this computer to a different team leader. Contact: Service desk <4400>.",
       otherN: "Your organisation has assigned this computer to a different team leader. Contact your IT department." },
-    pl: { join: "Zaproszenie oczekuje na wczytanie ustawień organizacji.",
+    pl: {
       test: "Nie wysłano: Etiuda nie mogła jeszcze odczytać tego, co dział IT organizacji ustawił dla tego komputera.",
       otherC: "Organizacja przypisała ten komputer do innego lidera zespołu. Kontakt: Service desk <4400>.",
       otherN: "Organizacja przypisała ten komputer do innego lidera zespołu. Należy skontaktować się z działem IT." },
   };
   for (const lang of ["en", "pl"]) {
-    if (joinLine("waiting", lang) !== B6[lang].join) return false;
     storage.lsSet("eUiLang", lang);
     let tl = "", rowC = "", rowN = "";
     try {
@@ -672,7 +663,7 @@ const LIST = [
   ["mm-p13", "unmanagedContact", "finding 8: unmanaged signin-notassigned and signin-notallowed use SupportContact when set, English and Polish"],
   ["mm-p14", "managedClosedAccount", "finding 8: under Managed with no sign-in offered, Account says it is managed and why, with SupportContact when set"],
   ["mm-p15", "signinOtherWords", "section B1: signin-other uses the copywriter's heading and line (with or without SupportContact), English and Polish"],
-  ["mm-p16", "managedFloorWords", "section B6 rows 2..4: join waiting, connection test waiting, and otherLead with/without SupportContact, English and Polish, and key placeholder mark removed"],
+  ["mm-p16", "managedFloorWords", "section B6 rows 3..4: connection test waiting, and otherLead with/without SupportContact, English and Polish, and key placeholder mark removed"],
   ["mm-p17", "askLeadManagedWords", "section B8 row 5: managed askLead uses the copywriter's line, English and Polish"],
 ];
 const run = async (name, s, set, pg) => { try { return !!(await CASES[name](s, set, pg)); } catch (e) { return false; } };
@@ -782,14 +773,6 @@ if (!PLANTS_OFF && S) {
     "    case \"signin-other\":\n      { const c=\"\";"], "signinOtherWords", "signin");
   await plantPage("mmp52", ["function signinWaitingWords(){ /* plant:waiting-words */",
     "function signinWaitingWords(){ return [\"Waiting\", \"Wait\"]; }\nfunction signinWaitingWordsUnused(){"], "waiting", "signin");
-  {
-    const tj = fs.readFileSync(path.join(ROOT, "src", "modules", "team-join.js"), "utf8");
-    const swap = [":joinWhy===\"waiting\"?t(\"Invitation pending until organisation settings are loaded.\")",
-      ":joinWhy===\"waiting\"?t(\"Waiting\")"];
-    let red = false;
-    try { red = tj.split(swap[0]).length === 2 && !(await CASES.managedFloorWords(S, undefined, undefined, { teamJoin: tj.replace(swap[0], swap[1]) })); } catch { red = false; }
-    check(red, "mmp53 plant joinWhy waiting words dropped turns managedFloorWords red");
-  }
   await plantPage("mmp54", ["    l.otherLead?teamOtherLeadNote() /* plant:other-lead-words */",
     "    l.otherLead?\"other\""], "managedFloorWords", "settings");
   await plantPage("mmp55", ["        signinManaged(v) ? t(\"Signed in. No team has accepted this account yet. The catalog opens automatically once a team leader accepts it.\") /* plant:asklead-line-managed */",

@@ -79,7 +79,7 @@ const ALLOW = [
   [["shell/sync/sync.cjs"], /this computer's outbox|plant:outbox-kept/, "personal sync's own outbox, a person's store and not a team's folder", "outbox"],
   [["shell/main.js"], /placeKindOk|driveTops|placeSlash|placeLeaf|placeJoin|placeUnder|placeRest|syncRootsFrom|placeCandidates|placeResolve|placeKept|readSyncRecords|driveSeen|liveSyncIo|gdriveSeen/,
     "the Drive place rules: no desk calls them now, but Studio's pin slices them (its PLACE_DECLS) and tests/drive-join.mjs and tests/member-core.mjs run them, so they go once Studio stops slicing them", "drive-place"],
-  [["tests/README.md"], /^(    node tests\/|\| `)(shared-file-gone|team-join|folder-removed-sweep|link-handler|drive-join|member-core)\.mjs/,
+  [["tests/README.md"], /^(    node tests\/|\| `)(shared-file-gone|team-join|folder-removed-sweep|drive-join|member-core)\.mjs/,
     "the harness's account of the legs that hold what was retired: the old sentence beside the new", null],
 ];
 
