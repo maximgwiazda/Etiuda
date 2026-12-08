@@ -806,7 +806,7 @@ async function parent() {
       "2a a valid signature is said nowhere in the offer and is what the desk holds once it has started again: "
       + JSON.stringify(o2.trust || null) + ", held " + JSON.stringify(c2b.heldAtStart));
     const o2b = c2b.offers[0] || {};
-    check(o2b.shown && o2b.trust.length === 1 && /is signed, and this edition is not/.test(o2b.trust[0]),
+    check(o2b.shown && o2b.trust.length === 1 && /is signed, and this revision is not/.test(o2b.trust[0]),
       "2b an unsigned edition the watch hands over a signed catalog is offered as undoing the signature: " + JSON.stringify(o2b.trust || null));
     const c2c = run(lab2, ["library"], true);
     const r2 = row(c2c, "lamp-1.ec");
@@ -1955,7 +1955,7 @@ async function parent() {
 
     /* AN EQUAL REV IS NOT AN UPDATE UNLESS IT VERIFIED UNDER THE HELD KEY. Unsigned, with a later date, keeps
        the trust line and is offered as a replacement. The same key id, once its signature has failed, likewise. */
-    const UNSIGNED_EDITION = /is signed, and this edition is not/;
+    const UNSIGNED_EDITION = /is signed, and this revision is not/;
     const lab76w = higherLab(atRev(2, "2026-10-01"), ring);
     const boot76w = run(lab76w, ["boot", "settle", "offer", "yes", "settle"]);
     const open76w = run(lab76w, ["wire", "click:elsewhere/lamp-3.ec", "settle", "offer", "readwait"], true, { band: true });
@@ -2350,8 +2350,8 @@ async function parent() {
     /* ---- updates 3: an edition for a newer Etiuda is kept and not used. The lab's engine is the tree's built file, so the
        shell reads minEngine against the version the build wrote. The edition in use stays, nothing offers the waiting one,
        and the agent is told in the copywriter's words which release it waits for, on every route a person reaches it by. */
-    const NEWER_LINE = "This edition needs Etiuda 99.0.0 or newer, so it is kept but not used yet, and the edition in use stays as it is."
-      + " Once a newer Etiuda is installed, the new edition is offered here.";
+    const NEWER_LINE = "This revision needs Etiuda 99.0.0 or newer, so it is kept but not used yet, and the revision in use stays as it is."
+      + " Once a newer Etiuda is installed, the new revision is offered here.";
     nodeRequire("./engine.js").ensureOutputs(); /* the outputs are this source's first (tests/engine.js ensureOutputs) */
     const withEngine = lab => { fs.mkdirSync(path.join(lab, "engine"), { recursive: true });
       fs.copyFileSync(path.join(ROOT, "engine", "etiuda.html"), path.join(lab, "engine", "etiuda.html")); return lab; };
