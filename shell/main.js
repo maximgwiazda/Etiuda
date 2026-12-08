@@ -11620,7 +11620,7 @@ function signinMoveDue(held, now) {
   if (shut === "waiting") return "wait";
   if (shut) return teamMove && teamMove.held && teamMove.move.move === m.move ? "" : "policy"; /* plant:move-policy */
   /* An order from above supersedes any join not yet done, an unsettled move's own among them: signinMoveNow keeps its team to let go. */
-  return "take";
+  return "take"; /* plant:move-join-gives-way */
 }
 /* The renewal's step for a move door: held by policy, said and kept; taken, the join begun with the team left kept; else nothing. */
 function signinMoveNow() {

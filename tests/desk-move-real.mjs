@@ -11,7 +11,8 @@
  * waits) each let go every team they superseded once the last new team's catalog has come, and the desk shows the team it showed
  * before. (mr3) A join not yet done elsewhere does not hold a move: the move is taken and the join's team goes with the team left;
  * the move's own join turned away by the new team's door is said to the page (moveHeld "turned"). (mr4) A working copy the settle
- * owes the new team and cannot write yet is still owed after a restart: the owing in the envelope, the text in the history. (mr5)
+ * owes the new team and cannot write yet is still owed after a restart: the owing in the envelope, the text in the history; a write
+ * the folder holds back stays owed, and one that lands is owed no more. (mr5)
  * An answer the desk sealed to the old lead's box keeps its text in the history, and the settle owes it to the new team as it is.
  * (mr6) The team ended on its relay renews the sign-in once, at an instant drawn inside the minute, at most hourly; a renewal that
  * fails leaves the daily path's state as it was, shows the member nothing new, and the next renewal still takes the move door.
@@ -19,7 +20,8 @@
  * WHAT IS STOOD IN. Electron, the registry (tests/reg-stand.cjs, machine policy as a .reg export), and shell functions put in
  * another form inside the loaded shell: signinState (the held seat, so the certificate and move door are this run's), relayRun and
  * relaySoon (no relay is reached), and, in mr1's first case alone, policyHoldsTeam, standing for a policy read that changes between
- * the settle's look and its leave; in mr6, signinRenewNow (no provider is asked), sendJoin (counted) and the global setTimeout (the
+ * the settle's look and its leave; in mr4 after the restart, relayHere, catalogFolder, folderAnswers and writeBranch (the new team's folder
+ * answering, the write held back, then taken); in mr6, signinRenewNow (no provider is asked), sendJoin (counted) and the global setTimeout (the
  * timer's delay read, its call made by the leg). The certificate root is this run's own (relay/test/grant-kit.cjs) in NOTE_ROOT's place.
  *
  * EVERY GUARD IS SHOWN RED (mr-plants): the line carrying its plant tag is put in another form in the loaded text and the same case
@@ -43,7 +45,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const C = nodeRequire(path.join(ROOT, "relay", "core.cjs"));
 const K = nodeRequire(path.join(ROOT, "relay", "test", "grant-kit.cjs"));
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const LEGS = 6, PLANTS = 11;
+const LEGS = 6, PLANTS = 14;
 const EXPECTED = LEGS + (PLANTS_OFF ? 0 : PLANTS);
 
 const SHIPPED = shellText(ROOT);
@@ -264,8 +266,15 @@ function restartRun(src) {
   const E = loadDesk(name, src, true);
   const owed = E.peek("JSON.parse(JSON.stringify(moveOwed))");
   const back = owed.length === 1 ? E.peek("historyText(" + JSON.stringify(owed[0].sha) + ")") : "";
-  const row = { took, settled, kept, owed: owed.length, stem: owed[0] && owed[0].stem, textBack: back === text, sameDesk: E.me.id === D.me.id };
-  row.ok = took === true && settled === true && kept === 1 && owed.length === 1 && row.stem === "notes-0000000a" && row.textBack && row.sameDesk;
+  /* On the new team, a write the folder holds back stays owed; the next that lands is no longer owed, on disk too. */
+  E.peek("relayHere = () => ({ team: " + JSON.stringify(B.id) + " }); catalogFolder = () => " + JSON.stringify(E.mirror(B.rt)) + "; folderAnswers = () => true; writeBranch = () => ({ held: true }); tryMoveOwed(); 0");
+  const heldStays = E.peek("moveOwed.length");
+  E.peek("globalThis.__wrote = null; writeBranch = (stem, t) => { globalThis.__wrote = [stem, t]; return { ok: true }; }; tryMoveOwed(); 0");
+  const wrote = E.peek("globalThis.__wrote"), after = (JSON.parse(fs.readFileSync(path.join(E.ud, "desk.json"), "utf8")).moveOwed || []).length;
+  const row = { took, settled, kept, owed: owed.length, stem: owed[0] && owed[0].stem, textBack: back === text, sameDesk: E.me.id === D.me.id,
+    heldStays, written: !!wrote && wrote[0] === "notes-0000000a" && wrote[1] === text, owedAfter: E.peek("moveOwed.length"), keptAfter: after };
+  row.ok = took === true && settled === true && kept === 1 && owed.length === 1 && row.stem === "notes-0000000a" && row.textBack && row.sameDesk
+    && heldStays === 1 && row.written && row.owedAfter === 0 && after === 0;
   return { ok: row.ok, detail: brief(row) };
 }
 /* mr5: an answer sealed to the old lead's box, written by the shell's own writeAnswer, is owed to the new team as it is. */
@@ -370,14 +379,23 @@ const PLANTED = [
   ["mr6", "  if (signinEndedAt && now >= signinEndedAt && now - signinEndedAt < SIGNIN_ENDED_GAP_MS) return false; /* plant:ended-gap */", "",
     "the team ended renews at every telling, however often"],
   ["mr6", "  wait = Math.floor(Math.random() * SIGNIN_ENDED_SPREAD_MS); /* plant:ended-spread */", "", "every desk of an ended team renews at the same instant"],
+  ["mr3", "  return \"take\"; /* plant:move-join-gives-way */", "  if (teamJoin) return \"wait\";\n  return \"take\";", "a join not yet done holds the move again"],
+  ["mr4", "  if (e && HISTORY_SHA_RE.test(String(e.sha))) moveOwed.push({ to: to, kind: kind, stem: stem, sha: e.sha }); /* plant:move-owed-kept */",
+    "  if (false) moveOwed.push(null);", "an owed copy is held in memory alone, so a restart forgets it"],
+  ["mr4", "    if (r && r.held) { heldBranch.delete(o.stem); left.push(o); } /* plant:move-owed-held */", "", "a write the folder holds back is no longer owed"],
   ["mr2", "  const shown = t && (t.shows || t.from); /* plant:move-shows */", "  const shown = t && t.from;", "a chained order shows the empty mirror of the team it leaves"],
 ];
 for (const [id, from, to, what] of PLANTED) {
   const line = "p " + id + " " + what + " turns " + id + " red";
   if (PLANTS_OFF) { console.log("  skip " + line); continue; }
   if (SRC.split(from).length !== 2) { check(false, line + ": plant anchor not in the shell once"); continue; }
+  /* A plant whose text no longer parses proves nothing: it is a failure, never a red. */
+  const planted = SRC.replace(from, () => to);
+  let parses = true;
+  try { new Function("require", "__dirname", "__filename", "module", "exports", "console", shellMain(planted + "\nreturn 0;")); } catch (e) { parses = !(e instanceof SyntaxError); }
+  if (!parses) { check(false, line + ": the planted shell does not parse"); continue; }
   let r;
-  try { r = await CASES[id][0](SRC.replace(from, () => to)); } catch (e) { r = { ok: false }; }
+  try { r = await CASES[id][0](planted); } catch (e) { r = { ok: false }; }
   check(results[id] === true && r.ok !== true, line);
 }
 check(regStand.held(), "no reg call reached the machine: " + regStand.said());
