@@ -742,7 +742,7 @@ const failSites = nsh => {
   }
   return rows;
 };
-/* The macro body, run: Push and Pop, the struct read of GetLocalTime (2026-12-08 14:05:09), IntFmt, and the file calls over a map. */
+/* The macro body, run: Push and Pop, the struct read of GetLocalTime (1999-03-04 05:06:07), IntFmt, and the file calls over a map. */
 function runFailLog(nsh, args, files, temp) {
   const lines = code(macro(nsh, "etiudaFailLog")).map(l => l.replace(/\s+[#;] ?plant:\S+$/, ""));
   const V = { $TEMP: temp }, stack = [], handles = [];
@@ -762,7 +762,7 @@ function runFailLog(nsh, args, files, temp) {
     else if (op === "System::Alloc") stack.push("mem");
     else if (op === "System::Call") {
       const body = tk.slice(1).join(" ");
-      if (/^'\*\$R0\(/.test(body)) Object.assign(V, { $R1: "2026", $R2: "12", $R3: "8", $R4: "14", $R5: "5", $R6: "9" });
+      if (/^'\*\$R0\(/.test(body)) Object.assign(V, { $R1: "1999", $R2: "3", $R3: "4", $R4: "5", $R5: "6", $R6: "7" });
       else if (!/^'kernel32::GetLocalTime\(p R0\)'$/.test(body)) throw new Error("the log's reader does not know " + raw);
     }
     else if (op === "System::Free") { /* nothing held */ }
@@ -790,7 +790,7 @@ const failLog = nsh => {
   const r1 = tryOr(() => runFailLog(nsh, ["24", "stage\\Etiuda.exe stays open elsewhere", "32"], files, "T"), null);
   const r2 = tryOr(() => runFailLog(nsh, ["21", "cannot make S", "5"], files, "T"), null);
   const text = files.map.get("T\\etiuda-setup-failure.log") || "";
-  const body = "Etiuda Test Service setup stopped\r\ntime: 2026-12-08 14:05:09\r\ncode: 24\r\nstep: stage\\Etiuda.exe stays open elsewhere\r\nwindows: 32\r\n\r\n";
+  const body = "Etiuda Test Service setup stopped\r\ntime: 1999-03-04 05:06:07\r\ncode: 24\r\nstep: stage\\Etiuda.exe stays open elsewhere\r\nwindows: 32\r\n\r\n";
   const wrote = !!r1 && !!r2 && text.startsWith(body) && text.includes("code: 21\r\nstep: cannot make S\r\nwindows: 5\r\n") && files.map.size === 1
     && r1.stack.length === 0;
   const held = { map: new Map(), locked: true };
