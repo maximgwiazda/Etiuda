@@ -78,7 +78,7 @@ if (process.argv[2] === "--grid") {
 }
 
 const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
-const EXPECTED = 93;
+const EXPECTED = 94;
 let asserted = 0, failed = 0;
 function check(ok, line) {
   asserted++;
@@ -515,6 +515,27 @@ try {
   check(C2.v2Problems(v2Nom).length === 0
     && (() => { V.setCatalogVariables(v2Nom.variables); world({ name: "Anna Kowalska" }); const r = I.fill("{NAME_NOMINATIVE}", card("x"), false, "pl"); V.setCatalogVariables(null); return r; })() === "pani Anna",
     "15c format 2 accepts a NAME_NOMINATIVE variable, and its rules write the name");
+
+  /* ---- 16. the sample a new desk opens teaches {NAME_VOCATIVE}, and writes what {PAX} wrote ------- */
+  const sample = JSON.parse(fs.readFileSync(path.join(ROOT, "shell", "sample-catalog.ec"), "utf8"));
+  const taught = sample.cards.filter(c => /\{PAX[:}]/.test(JSON.stringify(c))).map(c => c.id);
+  const named = sample.cards.filter(c => /\{(NAME_VOCATIVE|PAX)\}/.test(JSON.stringify(c.body)));
+  let fills = 0, differ = null;
+  for (const name of ["Anna Kowalska", "Tomasz Nowak", "Kim Lee"]) {
+    world({ name, agent: "Ola" });
+    for (const c of named) for (const L of ["en", "pl"]) {
+      const asStored = c.body[L], asPax = asStored.replace(/\{NAME_VOCATIVE\}/g, "{PAX}");
+      const m = { en: c.body.en, pl: c.body.pl };
+      const a = I.fill(asStored, m, false, L), b = I.fill(asPax, m, false, L);
+      fills++;
+      if (a !== b && !differ) differ = [c.id, L, name, a, b];
+    }
+  }
+  world({ name: "" });
+  check(taught.length === 0 && named.length > 100 && fills === named.length * 6 && !differ,
+    "16 the sample catalog offers no {PAX} (" + taught.length + " cards still do" + (taught.length ? ", first " + taught[0] : "")
+    + "), and its " + named.length + " cards that name the customer write the same " + fills + " fills with {NAME_VOCATIVE} as with {PAX}"
+    + (differ ? ": the first to differ, " + JSON.stringify(differ) : ""));
 } catch (e) {
   failed++;
   console.log("  FAIL the run threw: " + String(e && e.stack || e).split("\n").slice(0, 4).join(" | "));

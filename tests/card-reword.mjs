@@ -8,7 +8,7 @@
  *   cr2 the menu is the family's blue bubble from that button, above it, its pointer on the button, saying where the card's
  *       words go before anything is sent; nothing is sent by opening it
  *   cr3 a press sends one request: the act and the card's own text in the language shown, its names as the catalog writes
- *       them ({PAX}) and never the customer's name the card shows filled in
+ *       them ({NAME_VOCATIVE}) and never the customer's name the card shows filled in
  *   cr4 the reworded card: the chip with the act and "Not saved.", its slabs' line dashed, the words shown filled, Approve and
  *       Revert at its lower right; a click on it copies what is on screen
  *   cr5 before Approve the reworded words are in no store the page writes (local and session storage, every host call but
@@ -305,9 +305,9 @@ try {
     const nBefore = (await sent(p)).length;
     await press(p, "shorter", { ok: true, text: rewordOf(body) });
     const req = (await sent(p)).slice(nBefore);
-    check(req.length === 1 && JSON.stringify(req[0]) === JSON.stringify({ act: "shorter", words: body, how: "", to: "" }) && /\{PAX\}/.test(body)
+    check(req.length === 1 && JSON.stringify(req[0]) === JSON.stringify({ act: "shorter", words: body, how: "", to: "" }) && /\{NAME_VOCATIVE\}/.test(body)
       && req[0].words.indexOf(NAME.split(" ")[0]) < 0,
-      "cr3 one press sends one request: the act and the card's own text in the language shown, {PAX} as the catalog writes it, never the name shown filled in", { req, body });
+      "cr3 one press sends one request: the act and the card's own text in the language shown, {NAME_VOCATIVE} as the catalog writes it, never the name shown filled in", { req, body });
 
     /* cr4 */
     const f = await cardFace(p, PLAIN);
@@ -320,7 +320,7 @@ try {
        so the Approve below is not shot with that wash still fading over the card's old place. */
     const washLeft = await p.evaluate(async () => { const t0 = performance.now(); while (document.querySelector(".e-copy-wash") && performance.now() - t0 < 3000) await new Promise(r => setTimeout(r, 20)); return Math.round(performance.now() - t0); });
     check(f.on && f.chip === "Reworded: Shorter" && f.unsaved === "Not saved." && f.tip === "Shown until Etiuda is next opened, unless you approve it." && f.dashed
-      && f.text.indexOf(MARK) > -1 && f.text.indexOf(NAME.split(" ")[0]) > -1 && f.text.indexOf("{PAX}") < 0 && f.buttons.join() === "Approve,Revert"
+      && f.text.indexOf(MARK) > -1 && f.text.indexOf(NAME.split(" ")[0]) > -1 && f.text.indexOf("{NAME_VOCATIVE}") < 0 && f.buttons.join() === "Approve,Revert"
       && f.right !== null && f.right <= 4 && f.below && f.leftHalf && menuGone && clip.length === 1 && clip[0].indexOf(MARK) > -1 && clip[0].indexOf(NAME.split(" ")[0]) > -1,
       "cr4 the reworded card: the chip and \"Not saved.\", its slabs dashed, the words filled, Approve and Revert at its lower right; a click copies what is on screen", { f, clip, menuGone });
 
@@ -382,12 +382,12 @@ try {
     await sleep(150);
     const body3 = await raw(p, PLAIN2);
     await openMenu(p, PLAIN2);
-    await press(p, "formal", { ok: true, text: body3.replace("{PAX}", NAME) });
+    await press(p, "formal", { ok: true, text: body3.replace("{NAME_VOCATIVE}", NAME) });
     const lost = await p.evaluate(() => (document.querySelector("#eReword .rw-bline") || {}).textContent || "");
     const lostFace = await cardFace(p, PLAIN2);
     const REFUSED = WORDS.en.refused;
     check(merged === REFUSED && !mergedFace.on && lost === REFUSED && !lostFace.on,
-      "cr7 a result that merged a card's steps, and one that wrote the customer's name in place of {PAX}, are refused and said, the card as it was", { merged, lost });
+      "cr7 a result that merged a card's steps, and one that wrote the customer's name in place of {NAME_VOCATIVE}, are refused and said, the card as it was", { merged, lost });
 
     /* cr7b the two refusals her table gave a sentence of their own, in English */
     const enShape = { empty: await shapeSays(p, PLAIN2, "   "), nowords: await shapeSays(p, ALTS, await noWordsOf(p)) };
@@ -425,7 +425,7 @@ try {
     const plp = await desk({ lang: "pl" });
     await openMenu(plp, PLAIN2);
     const plL = await lines(plp, PLAIN2, WORDS.pl);
-    await press(plp, "formal", { ok: true, text: (await raw(plp, PLAIN2)).replace("{PAX}", NAME) });
+    await press(plp, "formal", { ok: true, text: (await raw(plp, PLAIN2)).replace("{NAME_VOCATIVE}", NAME) });
     const plRefused = await plp.evaluate(() => (document.querySelector("#eReword .rw-bline") || {}).textContent || "");
     const plShape = { empty: await shapeSays(plp, PLAIN2, "   "), nowords: await shapeSays(plp, ALTS, await noWordsOf(plp)) };
     check(plL.ok && plRefused === WORDS.pl.refused && plShape.empty === WORDS.pl.empty && plShape.nowords === WORDS.pl.nowords,
@@ -488,7 +488,7 @@ try {
     let red = false, said = null;
     if (name === "names") {
       const b = await raw(p, PLAIN2);
-      await openMenu(p, PLAIN2); await press(p, "formal", { ok: true, text: b.replace("{PAX}", NAME) });
+      await openMenu(p, PLAIN2); await press(p, "formal", { ok: true, text: b.replace("{NAME_VOCATIVE}", NAME) });
       said = await cardFace(p, PLAIN2); red = said.on;
     } else if (name === "parts") {
       const b = await raw(p, STEPS);
