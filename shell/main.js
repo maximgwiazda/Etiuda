@@ -11666,12 +11666,18 @@ function signinMoveNow() {
   let also = (prior ? (prior.also || []).concat([prior.from, prior.move.team]) : []).concat(joined)
     .filter((x, i, a) => SEALED_TEAM_RE.test(x) && x !== m.team && x !== from && a.lastIndexOf(x) === i); /* plant:move-also */
   also = also.slice(-MOVE_ALSO_MAX); /* plant:move-also-cap */
+  /* A desk the new team already admitted, under the door's lead, joins nothing, for no admission would come to
+     end a join; a join not yet done elsewhere still gives way. */
+  const roster = teamRoster[m.team], pin = pinTrusted(m.team);
+  const member = !!pin && pin.public === m.lead && newestEpoch(m.team) > 0 && !!roster && Array.isArray(roster.desks)
+    && roster.desks.indexOf(me.id) >= 0; /* plant:move-member */
   const nonce = crypto.randomBytes(32).toString("hex");
-  teamJoin = { team: m.team, file: "", nonce: nonce, commit: joinCommit(m.team, me.key, me.box, nonce), asked: Date.now(), held: newestEpoch(m.team),
+  if (!member) teamJoin = { team: m.team, file: "", nonce: nonce, commit: joinCommit(m.team, me.key, me.box, nonce), asked: Date.now(), held: newestEpoch(m.team),
     name: "", invite: { lead: { keyId: m.keyId, public: m.lead, name: "" }, pinned: !teamPins[m.team], before: inviteBeforeFor(m.team, null),
       relay: { rt: m.rt, url: m.url, door: true, box: m.box } } }; /* plant:move-join */
+  else teamJoin = null;
   if (!teamPins[m.team]) teamPins[m.team] = { keyId: m.keyId, public: m.lead };
-  teamPinFrom[m.team] = "invite";
+  if (!member) teamPinFrom[m.team] = "invite";
   delete teamLeft[m.team]; teamBarred.delete(m.team);
   let host = "";
   try { host = new URL(m.url).host; } catch { host = ""; }
