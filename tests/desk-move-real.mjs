@@ -10,7 +10,8 @@
  * a chained order (the new team moved on before its first catalog) and a corrected one (another new team while the first join
  * waits) each let go every team they superseded once the last new team's catalog has come, and the desk shows the team it showed
  * before. (mr3) A join not yet done elsewhere does not hold a move: the move is taken and the join's team goes with the team left;
- * the move's own join turned away by the new team's door is said to the page (moveHeld "turned").
+ * the move's own join turned away by the new team's door is said to the page (moveHeld "turned"). (mr4) A working copy the settle
+ * owes the new team and cannot write yet is still owed after a restart: the owing in the envelope, the text in the history.
  *
  * WHAT IS STOOD IN. Electron, the registry (tests/reg-stand.cjs, machine policy as a .reg export), and four shell functions put in
  * another form inside the loaded shell: signinState (the held seat, so the certificate and move door are this run's), relayRun and
@@ -38,7 +39,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const C = nodeRequire(path.join(ROOT, "relay", "core.cjs"));
 const K = nodeRequire(path.join(ROOT, "relay", "test", "grant-kit.cjs"));
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const LEGS = 3, PLANTS = 6;
+const LEGS = 4, PLANTS = 6;
 const EXPECTED = LEGS + (PLANTS_OFF ? 0 : PLANTS);
 
 const SHIPPED = shellText(ROOT);
@@ -74,10 +75,10 @@ const LAB = fs.mkdtempSync(path.join(os.tmpdir(), "desk-move-real-"));
 const NOW = Date.now(), DAY = 86400000, URL_RELAY = "https://etiuda.dev/relay/v1";
 
 /* One desk: the real shell over its own user-data folder, every call made as Windows so machine policy is read. */
-function loadDesk(name, src) {
+function loadDesk(name, src, again) {
   const ud = path.join(LAB, name);
   fs.mkdirSync(ud, { recursive: true });
-  fs.writeFileSync(path.join(ud, "desk.json"), JSON.stringify({ kind: "etiuda-desk", schema: 1, keys: { eUiLang: "en" } }), "utf8");
+  if (!again) fs.writeFileSync(path.join(ud, "desk.json"), JSON.stringify({ kind: "etiuda-desk", schema: 1, keys: { eUiLang: "en" } }), "utf8");
   const said = [];
   const quiet = { log: s => said.push(String(s)), error: s => said.push("ERR " + String(s)), warn: noop, info: noop, debug: noop };
   const safeStorage = {
@@ -237,11 +238,34 @@ function staleRun(src) {
   turned.ok = took2 === true && before === "" && turned.after === "turned" && turned.shownT;
   return { ok: row.ok && turned.ok, detail: brief({ stale: row, turned }) };
 }
+/* mr4: a copy owed to the new team and not yet written survives a restart. */
+function restartRun(src) {
+  REG.policy = null;
+  const name = "mr4-" + hex(3), D = loadDesk(name, src), T = teamOn(D), B = teamAhead();
+  seatWith(D, T.rt, B);
+  const took = D.peek("signinMoveNow()");
+  const text = JSON.stringify({ kind: "etiuda-catalog", format: 2, id: D.me.id + "-0000000a", rev: 2, desk: { id: D.me.id, key: D.me.key, box: D.me.box } });
+  const dir = path.join(D.mirror(T.rt), "desks", D.me.id);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, "notes-0000000a.ec"), text);
+  D.peek("teamJoin = null; 0");
+  leadCatalog(D, B);
+  const settled = D.peek("moveSettle(" + JSON.stringify(B.id) + ")");
+  const kept = (JSON.parse(fs.readFileSync(path.join(D.ud, "desk.json"), "utf8")).moveOwed || []).length;
+  /* The restart: the same profile, the shell loaded afresh. */
+  const E = loadDesk(name, src, true);
+  const owed = E.peek("JSON.parse(JSON.stringify(moveOwed))");
+  const back = owed.length === 1 ? E.peek("historyText(" + JSON.stringify(owed[0].sha) + ")") : "";
+  const row = { took, settled, kept, owed: owed.length, stem: owed[0] && owed[0].stem, textBack: back === text, sameDesk: E.me.id === D.me.id };
+  row.ok = took === true && settled === true && kept === 1 && owed.length === 1 && row.stem === "notes-0000000a" && row.textBack && row.sameDesk;
+  return { ok: row.ok, detail: brief(row) };
+}
 
 const CASES = {
   mr1: [leaveRun, "a settle lets go only teams really gone: forgetLead keeping the team left keeps the move; policy naming the old lead after the take holds the move and lets the new team go; policy unread waits with both kept"],
   mr2: [secondRun, "a second order before the first settles, chained or corrected, shows the team shown before and lets go every team it superseded once the last new team's catalog has come"],
   mr3: [staleRun, "a join not yet done elsewhere does not hold a move: it is taken, and the join's team goes with the team left at the settle; the move's own join turned away is said to the page"],
+  mr4: [restartRun, "a working copy the settle owes the new team and cannot write yet is still owed after a restart, its text read back from the history"],
 };
 const results = {};
 for (const [id, [fn, line]] of Object.entries(CASES)) {

@@ -1776,6 +1776,7 @@ function deskEnvelopeBody(keysText) {
     + (Object.keys(teamForks).length ? ',"teamForks":' + JSON.stringify(teamForks) : "")
     + (teamJoin ? ',"teamJoin":' + JSON.stringify(teamJoin) : "")
     + (teamMove ? ',"teamMove":' + JSON.stringify(teamMove) : "")
+    + (moveOwed.length ? ',"moveOwed":' + JSON.stringify(moveOwed) : "")
     + (inUseKept ? ',"inUse":' + JSON.stringify(inUseKept) : "")
     + (ejectOwed ? ',"ejectOwed":' + JSON.stringify(ejectOwed) : "")
     + (catalogAskIds.length ? ',"catalogAsks":' + JSON.stringify(catalogAskIds) : "")
@@ -3254,6 +3255,7 @@ function declineSharedCard(opened) {
    folder changing and the page finishing a load both call this. */
 function tryHeldBranches() {
   tryHeldUse();
+  if (typeof tryMoveOwed === "function") tryMoveOwed();
   if (!heldBranch.size || !folderAnswers(catalogFolder())) return;
   for (const [stem, text] of Array.from(heldBranch)) {
     const r = writeBranch(stem, text);
@@ -5272,6 +5274,7 @@ function teamOpen(data) {
    request waits or stands refused, no first admission is taken for its team. */
 let teamJoin = null;                            // {team, file, nonce, commit, asked, held, name, opened?, refused?, invite?}
 let teamMove = null;                            // a move door taken or held: {move, from, at, held?: "policy", handed?: true}
+let moveOwed = [];                              // writes a settled move owes the team moved to (moveOwe)
 let joinSent = "";
 let joinDone = null;                            // {team, file}: a request admitted, for the next joinView to say once
 let joinTold = false;                           // the lead's answer already queued joined, so a later admission does not say it again
@@ -7818,6 +7821,7 @@ function readDesk() {
     if (doc && Array.isArray(doc.teamBarred)) doc.teamBarred.forEach(t => { if (SEALED_TEAM_RE.test(String(t))) teamBarred.add(String(t)); });
     teamJoin = joinKept(doc && doc.teamJoin);
     teamMove = moveKept(doc && doc.teamMove); /* plant:move-envelope */
+    moveOwed = moveOwedKept(doc && doc.moveOwed);
     if (doc && doc.ejectOwed && typeof doc.ejectOwed === "object" && !Array.isArray(doc.ejectOwed)) {
       const o = doc.ejectOwed;
       const next = {};
@@ -11690,9 +11694,9 @@ function moveSettle(team) {
   /* forgetLead keeps a team machine policy holds or waits on, and says nothing: the move ends only once every team it lets go is gone. */
   if (leaves.some(x => !!teamPins[x])) return false; /* plant:move-left-gone */
   teamMove = null;
+  for (const [kind, stem, text, file] of owed) moveOwe(team, kind, stem, text, file);
   persistDeskEnvelope();
-  /* Written where the folder now is, the new team's mirror, under its rules; one that cannot be written yet is held as any write is. */
-  for (const [stem, text] of owed) { try { writeBranch(stem, text); } catch (e) { heldBranch.set(stem, text); } }
+  tryMoveOwed();
   catalogFolderChanged();
   sendJoin(theWindow);
   return true;
@@ -11713,8 +11717,8 @@ function moveHeldBack(t) {
   sendJoin(theWindow);
   return false;
 }
-/* This desk's own working copies in the team left's mirror, as [stem, text], read before that team is let go: a team envelope opened
-   with the keys still held, a copy sealed to the old lead's box from the history this desk kept of it. Answers and notes stay. */
+/* This desk's own working copies in the mirror the move showed, as [kind, stem, text, file], read before that team is let go: a team
+   envelope opened with the keys still held, a copy sealed to the old lead's box from the history this desk kept of it. */
 function moveCarried(t) {
   const ch = teamChannel[t.shows || t.from], me = deskBranch ? branchIdOf(deskBranch.sign.pub) : "", out = [];
   if (!ch || ch.kind !== "relay" || !me) return out;
@@ -11736,9 +11740,39 @@ function moveCarried(t) {
       d = text ? JSON.parse(text) : null;
     } catch { d = null; }
     if (!d || d.kind !== "etiuda-catalog" || !d.desk || d.desk.id !== me || d.id !== me + "-" + stem.slice(-8)) continue; /* plant:move-carry-mine */
-    out.push([stem, text]);
+    out.push(["copy", stem, text, path.resolve(path.join(dir, name))]);
   }
   return out;
+}
+/* What a move owes the team moved to is owed until written, across a restart: the text kept in the history (under the file it was
+   read from), the owing in the desk's envelope. Where the history cannot keep it, it is held for this run as any write is. */
+function moveOwe(to, kind, stem, text, file) {
+  const e = historyKeep(file, text, false);
+  if (e && HISTORY_SHA_RE.test(String(e.sha))) moveOwed.push({ to: to, kind: kind, stem: stem, sha: e.sha }); /* plant:move-owed-kept */
+  else if (kind === "copy") heldBranch.set(stem, text);
+}
+function moveOwedKept(v) {
+  return (Array.isArray(v) ? v : []).filter(o => !!o && typeof o === "object" && SEALED_TEAM_RE.test(String(o.to)) && o.kind === "copy"
+    && typeof o.stem === "string" && /-[0-9a-f]{8}$/.test(o.stem) && branchStemOk(o.stem) && HISTORY_SHA_RE.test(String(o.sha))).slice(0, 1000);
+}
+/* Each owed write goes once the desk works for the team it is owed to, under that team's rules: one written or refused for good is
+   no longer owed, one held stays owed. Owed to a team this desk is no longer on, it goes. */
+function tryMoveOwed() {
+  if (!moveOwed.length || (teamMove && !teamMove.held)) return;
+  const here = relayHere(), left = [];
+  const working = !!here && !here.joining && folderAnswers(catalogFolder());
+  for (const o of moveOwed) {
+    if (!working || o.to !== here.team) { if (teamPins[o.to]) left.push(o); continue; }
+    let text = "";
+    try { text = historyText(o.sha); } catch { text = ""; }
+    if (!text) continue;
+    let r = null;
+    try { r = writeBranch(o.stem, text); } catch { r = { held: true }; }
+    if (r && r.held) { heldBranch.delete(o.stem); left.push(o); } /* plant:move-owed-held */
+  }
+  if (left.length === moveOwed.length) return;
+  moveOwed = left;
+  persistDeskEnvelope();
 }
 /* THE HAND-UP: the team left's newest catalog its lead signed, as this desk holds it, in a box copy for the new team whose statement
    names the order it answers (`handup`), sealed to the new lead's box and written as desks/<id>/catalog-handup.ec in the new
