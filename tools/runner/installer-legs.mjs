@@ -76,10 +76,35 @@ const NAMED_ONLY = ["short-stage", "old-copy-kept", "pre-own-survives", "foreign
 /* The uninstaller's own processes by name, read case-insensitively: its temporary copy (Un.exe, Un_A.exe and the like, Au_.exe) and an
    older build's old-uninstaller. The watcher, the stop after a phase and the temporary copy's helper all read this one pattern. */
 const UN_COPY = "^(old-uninstaller|Au_|Un_[A-Z]|Un\\.exe$)"; /* plant:un-copy-names */
-/* A process of that name is the uninstaller's only among the descendants of the stub the phase started, so an unrelated one is never
-   waited for or stopped. PowerShell: the pids descended from $Root, itself included, in one snapshot, by ParentProcessId, which a child
-   keeps after its parent has ended. */
-const UN_FAMILY_PS = String.raw`function Get-Family($Procs, [int]$Root) { $fam = @{}; if ($Root -le 0) { return $fam }; $fam[$Root] = 1; do { $grew = $false; foreach ($p in $Procs) { $id = [int]$p.ProcessId; if (-not $fam.ContainsKey($id) -and $fam.ContainsKey([int]$p.ParentProcessId)) { $fam[$id] = 1; $grew = $true } } } while ($grew); return $fam }`;
+/* The uninstaller's processes are UN_COPY's names within the stub's tree, so an unrelated one is never waited for or stopped (PowerShell,
+   shared by the watcher and the helper). $State keeps each admitted pid with its creation time across snapshots: a pid is a member only
+   while its holder has that time, a child outlives its parent, and a child made before its parent, or after a stranger took the parent's
+   pid, stays out. The stub counts only where made within 15 s of $Since, the spawn; $Since 0 takes it as it stands. */
+const UN_FAMILY_PS = String.raw`function Get-BornMs($p) { $c = $p.CreationDate; if ($c -is [datetime]) { return ([DateTimeOffset]$c).ToUnixTimeMilliseconds() }; if ($c) { return [long]$c }; return [long]0 }
+function Update-Family($Procs, [int]$Root, [long]$Since, $State) {
+  $known = $State.known; $by = @{}
+  foreach ($p in $Procs) { $by[[int]$p.ProcessId] = $p }
+  if ($Root -gt 0 -and -not $State.rootSet) { $State.rootSet = $true; $State.virtual = $true; $known[$Root] = [long][Math]::Max(0, $Since - 2000) }
+  if ($State.virtual -and $by.ContainsKey($Root)) {
+    $b = Get-BornMs $by[$Root]; $State.virtual = $false
+    if ($Since -le 0 -or ($b -ge $Since - 2000 -and $b -le $Since + 15000)) { $known[$Root] = $b } # plant:family-root-window
+  }
+  do {
+    $grew = $false
+    foreach ($p in $Procs) {
+      $id = [int]$p.ProcessId; $q = [int]$p.ParentProcessId
+      if ($id -eq $q -or $known.ContainsKey($id) -or -not $known.ContainsKey($q)) { continue }
+      $b = Get-BornMs $p
+      if ($b -lt $known[$q]) { continue }
+      if ($q -eq $Root -and $State.virtual -and $Since -gt 0 -and $b -gt $Since + 15000) { continue }
+      $h = $by[$q]; if ($h) { $hb = Get-BornMs $h; if ($hb -ne $known[$q] -and $hb -le $b) { continue } } # plant:family-stranger
+      $known[$id] = $b; $grew = $true
+    }
+  } while ($grew)
+  $members = @{}
+  foreach ($id in @($known.Keys)) { $p = $by[[int]$id]; if ($p -and (Get-BornMs $p) -eq $known[$id]) { $members[[int]$id] = 1 } } # plant:family-born
+  return $members
+}`;
 let OUT = "";
 const say = (l) => { process.stdout.write(l + "\n"); if (OUT) fs.appendFileSync(path.join(OUT, "legs.txt"), l + "\n"); };
 const refuse = (why) => { say("#legs refused: " + why); process.exit(NO_VERDICT); };
@@ -145,7 +170,8 @@ const PS = {
   /* The uninstaller's temporary copy (NSIS copies the uninstaller into the temp folder and runs it from there, so the stub the leg
      started has ended and taskkill /T no longer reaches it): only a copy by that name descended from the stub, or whose pid owns
      the window the driver drove, never every process of that name. */
-  tempun: ["param([int]$Parent, [int]$Win)", UN_FAMILY_PS, "$rows = @()", "$all = @(Get-CimInstance Win32_Process)", "$fam = Get-Family $all $Parent",
+  tempun: ["param([int]$Parent, [int]$Win, [long]$Since)", UN_FAMILY_PS, "$rows = @()", "$all = @(Get-CimInstance Win32_Process)",
+    "$fam = Update-Family $all $Parent $Since @{ known = @{}; rootSet = $false; virtual = $false }",
     "$all | Where-Object { $_.Name -match '" + UN_COPY + "' -and ($fam.ContainsKey([int]$_.ProcessId) -or ($Win -gt 0 -and $_.ProcessId -eq $Win)) } | ForEach-Object {",
     "  $rows += [pscustomobject]@{ pid = [int]$_.ProcessId; parent = [int]$_.ParentProcessId; path = [string]$_.ExecutablePath } }",
     "ConvertTo-Json -InputObject @($rows) -Compress"],
@@ -1749,9 +1775,9 @@ async function perUserAtSignIn(rec) {
 }
 
 /* The uninstaller's temporary copy, stopped by pid (the tempun query says which), so a window left standing cannot hold the next arm or the clean-up. */
-function stopTempUninstaller(stub, win) {
+function stopTempUninstaller(stub, win, since) {
   let left = [];
-  try { const v = JSON.parse(ps("tempun", ["-Parent", String(stub || 0), "-Win", String(win || 0)]) || "[]"); left = Array.isArray(v) ? v : [v]; } catch (e) { return "unread"; }
+  try { const v = JSON.parse(ps("tempun", ["-Parent", String(stub || 0), "-Win", String(win || 0), "-Since", String(since || 0)]) || "[]"); left = Array.isArray(v) ? v : [v]; } catch (e) { return "unread"; }
   return left.length ? left.map((p) => p.pid + " " + (E.killTree(p.pid).killed ? "stopped" : "had ended")).join(",") : "none";
 }
 /* The driver's pages as one line: each step, the page's title and the id-1 button's text. */
@@ -1793,6 +1819,7 @@ async function uninstallData(rec) {
     fs.mkdirSync(path.dirname(catalog), { recursive: true }); fs.writeFileSync(catalog, "a person's catalog");
     const before = manifest(data), beforeShipped = manifest(shipped), catSha = E.sha256(catalog);
     const jsonOut = path.join(LAB, "drive-" + tag + ".json");
+    const spawnedAt = Date.now();
     const child = spawn(un, ["/currentuser"], { windowsHide: false, stdio: "ignore" });
     const drove = spawnSync("powershell.exe", PS_HEAD.concat([path.join(ROOT, "tools", "runner", "uninstaller-drive.ps1"),
       "-Product", PRODUCT, "-Final", final, "-Out", jsonOut, "-AfterNext"]), { encoding: "utf8", windowsHide: true, timeout: 330000 });
@@ -1801,7 +1828,7 @@ async function uninstallData(rec) {
     try { d = JSON.parse(fs.readFileSync(jsonOut, "utf8").replace(/^﻿/, "")); } catch (e) { d = null; }
     for (const p of procsOf(un)) E.killTree(p.pid);
     E.killTree(child.pid);
-    rec.f(tag + "-temp-uninstaller", stopTempUninstaller(child.pid, d && d.pid));
+    rec.f(tag + "-temp-uninstaller", stopTempUninstaller(child.pid, d && d.pid, spawnedAt));
     if (!d) throw new NoVerdict(tag + ": the driver wrote no readable record (" + oneLine(drove.stderr || drove.stdout) + ")");
     fs.copyFileSync(jsonOut, path.join(OUT, "uninstall-page-" + tag + ".json"));
     if (d.error) rec.f(tag + "-driver", d.error);
@@ -1929,11 +1956,12 @@ function PageOf($h) {
   [pscustomobject]@{ sig = ($hdr -join " / "); controls = ($ctl -join "; "); buttons = $radios }
 }
 $leaf = ""; if ($Exe) { $leaf = [IO.Path]::GetFileName($Exe) }
-$pageSeen = @{}; $pagePress = @{}; $answeredSame = 0; $retries = 0; $lastPress = @{}; $seen = @{}; $lastPids = "-"; $t0 = Get-Date; $stub = 0
+$pageSeen = @{}; $pagePress = @{}; $answeredSame = 0; $retries = 0; $lastPress = @{}; $seen = @{}; $lastPids = "-"; $t0 = Get-Date; $stub = 0; $since = [long]0; $fstate = @{ known = @{}; rootSet = $false; virtual = $false }
 while (-not (Test-Path -LiteralPath $Stop) -and ((Get-Date) - $t0).TotalSeconds -lt $Seconds) {
-  if (-not $stub -and $PidFile -and (Test-Path -LiteralPath $PidFile)) { try { $stub = [int]((Get-Content -LiteralPath $PidFile -Raw).Trim()) } catch { $stub = 0 } }
+  if (-not $stub -and $PidFile -and (Test-Path -LiteralPath $PidFile)) {
+    try { $pf = (Get-Content -LiteralPath $PidFile -Raw).Trim().Split(" "); $stub = [int]$pf[0]; $since = [long]$pf[1] } catch { $stub = 0; $since = [long]0 } }
   $all = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue)
-  $fam = Get-Family $all $stub
+  $fam = Update-Family $all $stub $since $fstate
   $rows = @($all | Where-Object {
     ($_.ExecutablePath -and $Exe -and $_.ExecutablePath -ieq $Exe) -or ($leaf -and $_.Name -ieq $leaf) -or ($_.Name -match '${UN_COPY}' -and $fam.ContainsKey([int]$_.ProcessId)) })
   $setup = @($rows | Where-Object { ($_.ExecutablePath -and $Exe -and $_.ExecutablePath -ieq $Exe) -or ($leaf -and $_.Name -ieq $leaf) })
@@ -2122,7 +2150,7 @@ async function rnrRun(rec, leg, tag, exe, args, o) {
   for (let i = 0; i < 20 && !fs.existsSync(out); i++) await sleep(500);
   const t0 = Date.now(), since = new Date(t0 - 2000).toISOString();
   const child = spawn(exe, args, { windowsHide: false, stdio: "ignore" });
-  fs.writeFileSync(pidFile, String(child.pid || 0));
+  fs.writeFileSync(pidFile, child.pid + " " + t0);
   let code = null, exited = false;
   child.on("exit", (c) => { code = c; exited = true; });
   child.on("error", () => { exited = true; });
