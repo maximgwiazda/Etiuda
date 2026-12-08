@@ -1001,6 +1001,21 @@ const FAMILY_TICKS = {
   /* the same copy with no spawn time to measure it from does not count */
   H: { root: 900, since: 0, temp: "C:\\T\\", want: "", ticks: [[[902, 901, 1000900, "Un_A.exe", "C:\\T\\~nsuA.tmp\\Un_A.exe"]]] },
 };
+/* Two cases on a real folder with a long name, read through its 8.3 short name, as a hosted runner's TEMP is (RUNNER~1): the temp folder
+   short and the copy's path long, then the other way round; the copy itself is gone, so only its folders can be read, and its parent, an
+   Au_.exe, ended unseen. */
+if (process.platform === "win32") {
+  const base = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-im13e-")));
+  process.on("exit", () => { try { fs.rmSync(base, { recursive: true, force: true }); } catch (e) { /* left to the temp folder */ } });
+  const long = path.join(base, "Long Temp Folder Name");
+  fs.mkdirSync(path.join(long, "~nsu2.tmp"), { recursive: true });
+  const r = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", "(New-Object -ComObject Scripting.FileSystemObject).GetFolder('"
+    + long.replace(/'/g, "''") + "').ShortPath"], { encoding: "utf8", windowsHide: true, timeout: 60000 });
+  const short = String(r.stdout || "").trim() || long;
+  if (short.toLowerCase() === long.toLowerCase()) { notRun += 1; console.log("  --   im13e's 8.3 cases not run: this volume makes no short names"); }
+  FAMILY_TICKS.L = { root: 1100, since: 1796743969100, temp: short + "\\", want: "1101", ticks: [[[1101, 1150, 1796743969900, "Un_A.exe", path.join(long, "~nsu2.tmp", "Un_A.exe")]]] };
+  FAMILY_TICKS.M = { root: 1200, since: 1796743969100, temp: long + "\\", want: "1201", ticks: [[[1201, 1250, 1796743969900, "Un.exe", short + "\\~nsu2.tmp\\Un.exe"]]] };
+}
 const familyRun = fam => {
   if (process.platform !== "win32") return "not run";
   const data = JSON.stringify(Object.fromEntries(Object.entries(FAMILY_TICKS).map(([k, v]) => [k, { root: v.root, since: v.since,
@@ -1045,7 +1060,7 @@ check(famWired.ok, "im13e the uninstaller's processes are UN_COPY's names within
   + " creation times, so a stranger on a reused pid and its children stay out, a child outlives its dead parent, a stub never seen alive"
   + " keeps only the copy it made at once, a stranger once seen on a pid admits no later child of that pid even after it ends, and a pid"
   + " held from before the spawn is no stub; a copy run from under the temp folder after the spawn counts though its parent ended unseen;"
-  + " on the real millisecond clock a stub never seen keeps the copy it made at once: " + famWired.ran, famWired.why);
+  + " on the real millisecond clock a stub never seen keeps the copy it made at once; an 8.3 short name on either side is the long one: " + famWired.ran, famWired.why);
 {
   const loose = LEGS.replace("($_.Name -match '${UN_COPY}' -and $fam.ContainsKey([int]$_.ProcessId))", "($_.Name -match '${UN_COPY}')");
   check(loose !== LEGS && !famRule(loose).ok, "im13e control: the watcher taking any process of the name reads red");
@@ -1060,13 +1075,15 @@ check(famWired.ok, "im13e the uninstaller's processes are UN_COPY's names within
     check(!!late && !famRule(late).ok, "im13e control: the window on the stub's children dropped once its pid is seen held by a stranger reads red");
     const orphan = liftLine(LEGS, "family-temp-copy", "");
     check(!!orphan && !famRule(orphan).ok, "im13e control: a copy under the temp folder whose parent ended unseen left out reads red");
-    const prefix = LEGS.replace("(Get-FullPath $Temp).TrimEnd('\\') + '\\'", "(Get-FullPath $Temp).TrimEnd('\\')");
+    const prefix = LEGS.replace("(Get-LongPath $Temp).TrimEnd('\\') + '\\'", "(Get-LongPath $Temp).TrimEnd('\\')");
     check(prefix !== LEGS && !famRule(prefix).ok, "im13e control: a folder that only begins with the temp folder's name taken for it reads red");
     const int32 = liftLine(LEGS, "family-seed-long", "  if ($Root -gt 0 -and -not $State.rootSet) { $State.rootSet = $true; $State.virtual = $true; $known[$Root] = [long][Math]::Max(0, $Since - 2000) }");
     const int32Run = int32 ? famRule(int32) : { ok: true, why: "" };
     check(!!int32 && !int32Run.ok && /an error: [\s\S]*Int32/.test(int32Run.why), "im13e control: the stub's seed taken by Max(0, ...), which throws on a real"
       + " clock, reads red and names the error");
-  } else { notRun += 7; console.log("  --   im13e's controls not run: PowerShell is Windows's"); }
+    const asWritten = liftLine(LEGS, "family-long-path", "");
+    check(!!asWritten && !famRule(asWritten).ok, "im13e control: an 8.3 segment compared as written reads red");
+  } else { notRun += 8; console.log("  --   im13e's controls not run: PowerShell is Windows's"); }
 }
 
 /* im13f: in the uninstall phase a window titled Uninstall counts, and is pressed, only where its process is the stub or a descendant of

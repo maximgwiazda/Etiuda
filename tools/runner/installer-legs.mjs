@@ -83,7 +83,19 @@ const UN_COPY = "^(old-uninstaller|Au_|Un_[A-Z]|Un\\.exe$)"; /* plant:un-copy-na
    spawn, and until it is seen so, only children made within that window count; $Since 0 takes it as it stands. A copy of UN_COPY's name
    run from under $Temp, the account's temp folder, and made at or after the spawn counts with its tree though its parent ended unseen. */
 const UN_FAMILY_PS = String.raw`function Get-BornMs($p) { $c = $p.CreationDate; if ($c -is [datetime]) { return ([DateTimeOffset]$c).ToUnixTimeMilliseconds() }; if ($c) { return [long]$c }; return [long]0 }
-function Get-FullPath($x) { try { return (Get-Item -LiteralPath $x -ErrorAction Stop).FullName } catch { return [string]$x } }
+# A path in its long form, segment by segment: a segment with ~ is looked up in the folder above it, which answers with the long name
+# for an 8.3 one; a segment that cannot be read (the copy ended, a folder gone) stays as written. Hidden folders are read alike.
+function Get-LongPath($x) {
+  $p = [string]$x; if (-not $p) { return $p }
+  try { $root = [IO.Path]::GetPathRoot($p) } catch { return $p }; $out = $root
+  foreach ($seg in $p.Substring($root.Length).Split([char]92)) {
+    if (-not $seg) { continue }
+    $long = $seg
+    if ($seg.Contains('~')) { try { $hit = @([IO.Directory]::GetFileSystemEntries($out, $seg)); if ($hit.Count -eq 1) { $long = [IO.Path]::GetFileName($hit[0]) } } catch { } } # plant:family-long-path
+    $out = [IO.Path]::Combine($out, $long)
+  }
+  return $out
+}
 function Update-Family($Procs, [int]$Root, [long]$Since, $State, [string]$Temp = "") {
   $known = $State.known; $taken = $State.taken; $by = @{}
   foreach ($p in $Procs) { $by[[int]$p.ProcessId] = $p }
@@ -100,8 +112,8 @@ function Update-Family($Procs, [int]$Root, [long]$Since, $State, [string]$Temp =
       $id = [int]$p.ProcessId
       if ($known.ContainsKey($id) -or [string]$p.Name -notmatch '${UN_COPY}' -or -not $p.ExecutablePath) { continue }
       $b = Get-BornMs $p; if ($b -lt $Since - 2000) { continue }
-      if ($null -eq $under) { $under = (Get-FullPath $Temp).TrimEnd('\') + '\' }
-      if ((Get-FullPath $p.ExecutablePath).StartsWith($under, [StringComparison]::OrdinalIgnoreCase)) { $known[$id] = $b } # plant:family-temp-copy
+      if ($null -eq $under) { $under = (Get-LongPath $Temp).TrimEnd('\') + '\' }
+      if ((Get-LongPath $p.ExecutablePath).StartsWith($under, [StringComparison]::OrdinalIgnoreCase)) { $known[$id] = $b } # plant:family-temp-copy
     }
   }
   do {
