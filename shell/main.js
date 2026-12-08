@@ -5856,7 +5856,6 @@ function askJoin(file, name) {
 function inviteAccepted(j) {
   const inv = j && j.invite && j.invite.relay;
   if (!inv || inv.end) return false;
-  if (inv.tokenSpent === true) return true;
   const channelProgram = relayChannel && relayChannel.program;
   if (channelProgram && typeof channelProgram.tokenSpent === "function" && channelProgram.tokenSpent(inv.inv) === true) return true;
   if (inv.rt && inv.inv) { /* plant:invite-spent-kept */
@@ -11077,7 +11076,7 @@ function signinDoorJoin(n) {
   joinTold = false;
   persistDeskEnvelope();
   relayRun();
-  catalogFolderChanged();
+  catalogFolderChanged(); /* plant:door-join-folder-changed */
   return joinView();
 }
 ipcMain.handle("etiuda:signin-door", (e, n) => {
