@@ -58,7 +58,7 @@ function decl(start) {
 }
 const SLICES = ["const SPKI_ED25519 =", "const SIGNIN_KEY_ID =", "const SEALED_TEAM_RE =", "function canonJson(", "function signinVerified(",
   "const SIGNIN_MOVE_FIELDS =", "function signinMoveOk(", "function moveKept(", "function moveFromTeam(", "function signinMoveDue(",
-  "function signinMoveNow(", "function moveShownRt(", "function moveArrived(", "function moveSettle(", "const HAND_UP_STEM =",
+  "function signinMoveNow(", "function moveShownRt(", "function moveArrived(", "function moveSettle(", "function moveHeldBack(", "const HAND_UP_STEM =",
   "function moveHandUp(", "function moveCarried(", "const SEALED_KIND =", "const BRANCH_LEAD_KIND =", "const BRANCH_LEAD_INNER =", "const BRANCH_LEAD_PREFIX =", "function signedBytesOf(", "function branchLeadSignedBytes(",
   "function branchSign(", "function branchIdOf(", "function branchLeadGenuine(", "function signinDoorInvite(", "function signinDoorKept(", "function relayHere(", "function catalogFolder("];
 const TEXT = SLICES.map(decl).join("\n");
@@ -114,6 +114,7 @@ function load(st, swap) {
     "const writeJoin = (doc, file) => { st.wroteJoin.push(file); };",
     "const signinDoorLeaves = team => Object.keys(teamPins).filter(t => t !== team);",
     "const pinTrusted = t => teamPins[t] || null;",
+    "const leadPolicyNow = () => ({ waits: false, lead: \"\" });",
     "const relayFollowed = t => !!teamPins[t];",
     "const rawCatalogFolder = () => st.raw;",
   ].join("\n");

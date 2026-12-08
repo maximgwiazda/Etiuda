@@ -11665,12 +11665,18 @@ function moveArrived(t) {
   return false;
 }
 /* A cycle of the new team's channel answered: once its lead's catalog is in its mirror, the team left is let go, and the desk shows the
-   new one. True where it was let go. */
+   new one. True where it was let go. Machine policy unread waits; policy naming a lead other than the new one holds the move. */
 function moveSettle(team) {
   const t = teamMove;
-  if (!t || t.held || t.move.team !== team || !pinTrusted(t.from) || !moveArrived(t)) return false;
+  if (!t || t.held) return false;
+  const p = leadPolicyNow();
+  if (p.waits) return false;
+  if (p.lead && p.lead !== t.move.lead) return moveHeldBack(t); /* plant:move-policy-after */
+  if (t.move.team !== team || !pinTrusted(t.from) || !moveArrived(t)) return false;
   const owed = moveCarried(t); /* plant:move-carry */
   try { forgetLead(t.from); } catch (e) { console.error("etiuda: the team this desk was moved from could not be left - " + e.message); return false; } /* plant:move-forget */
+  /* forgetLead keeps a team machine policy holds or waits on, and says nothing: the move ends only once the team left is gone. */
+  if (teamPins[t.from]) return false; /* plant:move-left-gone */
   teamMove = null;
   persistDeskEnvelope();
   /* Written where the folder now is, the new team's mirror, under its rules; one that cannot be written yet is held as any write is. */
@@ -11678,6 +11684,16 @@ function moveSettle(team) {
   catalogFolderChanged();
   sendJoin(theWindow);
   return true;
+}
+/* Machine policy names a lead other than the move's new one, read after the take: the desk stays where policy holds it, the new team
+   is let go and the move is held, as one held at its take. False, as no settle. */
+function moveHeldBack(t) {
+  try { forgetLead(t.move.team); } catch (e) { console.error("etiuda: the team this desk was moved to could not be left - " + e.message); }
+  teamMove = Object.assign({}, t, { held: "policy" });
+  persistDeskEnvelope();
+  catalogFolderChanged();
+  sendJoin(theWindow);
+  return false;
 }
 /* This desk's own working copies in the team left's mirror, as [stem, text], read before that team is let go: a team envelope opened
    with the keys still held, a copy sealed to the old lead's box from the history this desk kept of it. Answers and notes stay. */

@@ -1664,7 +1664,7 @@ const PIN_KEEPERS = {
   deskEnvelopeBody: "writes the pins into desk.json", readDesk: "reads them out of it",
   heedTeam: "judges a team file and writes the pin, policy applied by memberHeedUnderPolicy",
   policyLetsInviteGo: "lets a join go at the policy's read", inviteBefore: "keeps what an invitation replaces", undoInvite: "puts it back",
-  takeRelayInvite: "pins at a relay invitation's yes", signinDoorJoin: "pins at a door's press", signinMoveNow: "pins at a move door, as at a door's press",
+  takeRelayInvite: "pins at a relay invitation's yes", signinDoorJoin: "pins at a door's press", signinMoveNow: "pins at a move door, as at a door's press", moveSettle: "checks the pin a move let go is gone",
   forgetLead: "forgets a pin", leadsView: "lists the kept pins as Settings' team rows",
   policyHoldsTeam: "the policy's own hold on a kept pin", inviteSettled: "refuses an invitation against any kept pin",
   signinDoorsShown: "offers no door against any kept pin", teamPinStands: "any kept pin hides the doors",
