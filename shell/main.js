@@ -11669,12 +11669,42 @@ function moveArrived(t) {
 function moveSettle(team) {
   const t = teamMove;
   if (!t || t.held || t.move.team !== team || !pinTrusted(t.from) || !moveArrived(t)) return false;
+  const owed = moveCarried(t); /* plant:move-carry */
   try { forgetLead(t.from); } catch (e) { console.error("etiuda: the team this desk was moved from could not be left - " + e.message); return false; } /* plant:move-forget */
   teamMove = null;
   persistDeskEnvelope();
+  /* Written where the folder now is, the new team's mirror, under its rules; one that cannot be written yet is held as any write is. */
+  for (const [stem, text] of owed) { try { writeBranch(stem, text); } catch (e) { heldBranch.set(stem, text); } }
   catalogFolderChanged();
   sendJoin(theWindow);
   return true;
+}
+/* This desk's own working copies in the team left's mirror, as [stem, text], read before that team is let go: a team envelope opened
+   with the keys still held, a copy sealed to the old lead's box from the history this desk kept of it. Answers and notes stay. */
+function moveCarried(t) {
+  const ch = teamChannel[t.from], me = deskBranch ? branchIdOf(deskBranch.sign.pub) : "", out = [];
+  if (!ch || ch.kind !== "relay" || !me) return out;
+  const dir = path.join(relayMirrorOf(ch.rt), "desks", me);
+  let names = [];
+  try { names = fs.readdirSync(dir).sort(); } catch { return out; }
+  for (const name of names) {
+    const stem = name.slice(0, -3);
+    if (!/\.ec$/.test(name) || !/-[0-9a-f]{8}$/.test(stem) || !branchStemOk(stem)) continue;
+    let d = null, text = "";
+    try {
+      d = JSON.parse(fs.readFileSync(path.join(dir, name), "utf8"));
+      if (d && d.kind === BRANCH_LEAD_KIND) {
+        const at = path.resolve(path.join(dir, name));
+        const v = historyRead().versions.filter(x => x.path === at).sort((x, y) => y.last - x.last)[0]; /* plant:move-carry-box */
+        text = v ? historyText(v.sha) : "";
+      } else if (d && d.kind === SEALED_KIND) text = teamOpen(d) || "";
+      else text = JSON.stringify(d);
+      d = text ? JSON.parse(text) : null;
+    } catch { d = null; }
+    if (!d || d.kind !== "etiuda-catalog" || !d.desk || d.desk.id !== me || d.id !== me + "-" + stem.slice(-8)) continue; /* plant:move-carry-mine */
+    out.push([stem, text]);
+  }
+  return out;
 }
 /* THE HAND-UP: the team left's newest catalog its lead signed, as this desk holds it, in a box copy for the new team whose statement
    names the order it answers (`handup`), sealed to the new lead's box and written as desks/<id>/catalog-handup.ec in the new

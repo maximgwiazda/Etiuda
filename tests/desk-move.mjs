@@ -15,7 +15,9 @@
  * and is signed by this desk's key as a Studio checks one, sealed to the new lead's box, needing nothing of the old lead but the pin.
  * THE HONEST CASES. (dm9) A desk off for days, its certificate lapsed: its held door asks nothing, the old team's catalog stays shown,
  * and the renewal's door bound to the new certificate is taken. (dm10) A desk pinned to two teams: the move takes the one it names, and
- * the other's pin, keys and channel are untouched through the move and its settling.
+ * the other's pin, keys and channel are untouched through the move and its settling. (dm11) Untaken desk files sent to the old
+ * team are resent to the new one: at the settling, this desk's own working copies in the old mirror, plain, in a team envelope or
+ * sealed to the old lead's box, are written again where the folder now is; its notes, answers and other desks' files stay.
  *
  * THE SHELL'S HALF IS SLICED from shell/main.js, as tests/desk-join-invited.mjs slices it, and run over stand-ins; relay/core.cjs is
  * required for dm1. No window, no relay, no service reached.
@@ -37,7 +39,7 @@ const MAIN = shellText(ROOT);
 const C = require(path.join(ROOT, "relay", "core.cjs"));
 const K = require(path.join(ROOT, "relay", "test", "grant-kit.cjs"));
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const LEGS = 10, PLANTS = 18;
+const LEGS = 11, PLANTS = 21;
 const EXPECTED = LEGS + (PLANTS_OFF ? 0 : PLANTS);
 
 let asserted = 0, failed = 0;
@@ -57,7 +59,7 @@ function decl(start) {
 const SLICES = ["const SPKI_ED25519 =", "const SIGNIN_KEY_ID =", "const SEALED_TEAM_RE =", "function canonJson(", "function signinVerified(",
   "const SIGNIN_MOVE_FIELDS =", "function signinMoveOk(", "function moveKept(", "function moveFromTeam(", "function signinMoveDue(",
   "function signinMoveNow(", "function moveShownRt(", "function moveArrived(", "function moveSettle(", "const HAND_UP_STEM =",
-  "function moveHandUp(", "const BRANCH_LEAD_INNER =", "const BRANCH_LEAD_PREFIX =", "function signedBytesOf(", "function branchLeadSignedBytes(",
+  "function moveHandUp(", "function moveCarried(", "const SEALED_KIND =", "const BRANCH_LEAD_KIND =", "const BRANCH_LEAD_INNER =", "const BRANCH_LEAD_PREFIX =", "function signedBytesOf(", "function branchLeadSignedBytes(",
   "function branchSign(", "function branchIdOf(", "function branchLeadGenuine(", "function signinDoorInvite(", "function signinDoorKept(", "function relayHere(", "function catalogFolder("];
 const TEXT = SLICES.map(decl).join("\n");
 /* The stand-ins the slices reach, by name: each run hands its own. */
@@ -96,7 +98,14 @@ function load(st, swap) {
     "const editionRev = d => +d.rev || 0;",
     "const lineageOf = d => [String(d.id)];",
     "const contentStamp = () => st.stamp;",
-    "const deskBranch = { sign: { priv: \"sealed\" } }, openPrivate = () => st.signKey;",
+    "const deskBranch = { sign: { priv: \"sealed\", pub: st.me.key } }, openPrivate = () => st.signKey;",
+    "const branchStemOk = stem => /^[a-z0-9-]+$/.test(stem);",
+    "const heldBranch = st.held2;",
+    "const writeBranch = (stem, text) => { st.wrote.push([stem, text]); return { ok: true }; };",
+    "const historyRead = () => ({ versions: st.history });",
+    "const historyText = sha => st.blobs[sha];",
+    "const teamOpen = d => d.team === T_TEAM && st.teamKeys[d.team] ? d.inner : null;",
+    "const T_TEAM = " + JSON.stringify(T) + ";",
     "const sealBranchLead = (box, team, keyId, deskId, text) => ({ sealedTo: box, team, keyId, deskId, inner: JSON.parse(text) });",
     "const writeReplacing = (file, text) => fs.writeFileSync(file, text);",
     "const forgetLead = t => { st.forgot.push(t); delete teamPins[t]; delete teamKeys[t]; delete teamChannel[t]; };",
@@ -143,7 +152,7 @@ function desk(o) {
   const own = keyPair(), me = { id: "k-" + sha(Buffer.from(own.pub, "hex")).slice(0, 16), key: own.pub, box: hex(32) }, opts = o || {};
   const cert = K.certFor(me.key, hex(16), opts.issued || NOW - 60000, opts.span || DAY);
   const leadA = keyPair(), dir = fs.mkdtempSync(path.join(WORK, "d-"));
-  const st = { me, signKey: own.privateKey, stamp: new Date(NOW).toISOString(), root: ROOT_PUB, dir, raw: path.join(dir, "own"), persisted: 0, ran: 0, folderChanged: 0, forgot: [], wroteJoin: [], named: new Set(),
+  const st = { me, signKey: own.privateKey, held2: new Map(), wrote: [], history: [], blobs: {}, stamp: new Date(NOW).toISOString(), root: ROOT_PUB, dir, raw: path.join(dir, "own"), persisted: 0, ran: 0, folderChanged: 0, forgot: [], wroteJoin: [], named: new Set(),
     teamPins: { [T]: { keyId: "studio-" + sha(Buffer.from(leadA.pub, "hex")).slice(0, 16), public: leadA.pub } }, teamChannel: { [T]: { kind: "relay", rt: T_RT, url: "https://etiuda.dev/relay/v1" } },
     teamKeys: { [T]: { 1: "sealed" } }, teamPinFrom: { [T]: "invite" }, teamLeft: {}, teamBarred: new Set(), teamShown: {}, teamRelayGone: {}, teamRoster: {}, policy: "" };
   if (opts.two) {
@@ -287,6 +296,32 @@ function twoTeamsRun(swap) {
   const ok = took && mv.from === T && settled && st.forgot.length === 1 && st.forgot[0] === T && st.teamPins[U] === pinU && st.teamKeys[U] === keysU && st.teamChannel[U] === chU;
   return { ok, detail: brief({ took, from: mv && mv.from, settled, forgot: st.forgot, uKept: st.teamPins[U] === pinU && st.teamKeys[U] === keysU }) };
 }
+/* dm11: this desk's own working copies sent to the old team, written again at the new one when the move settles. */
+function carryRun(swap) {
+  const st = desk(), s = load(st, swap);
+  st.held.move = moveOf(st.held.cert);
+  const took = s.signinMoveNow(), mv = s.state().teamMove;
+  st.teamChannel[B] = { kind: "relay", rt: st.held.move.rt, url: st.held.move.url };
+  const s2 = load(Object.assign(st, { join: null, move: mv }), swap);
+  const mine = (tail, rev) => JSON.stringify({ kind: "etiuda-catalog", format: 2, id: st.me.id + "-" + tail, rev, desk: { id: st.me.id, key: st.me.key, box: st.me.box } });
+  const dir = path.join(st.dir, T_RT, "desks", st.me.id);
+  fs.mkdirSync(dir, { recursive: true });
+  const put = (name, v) => fs.writeFileSync(path.join(dir, name), typeof v === "string" ? v : JSON.stringify(v));
+  const plain = mine("0000000a", 2), sealed = mine("0000000b", 4), boxed = mine("0000000c", 1);
+  put("songs-0000000a.ec", plain);
+  put("hymns-0000000b.ec", { format: 1, kind: "etiuda-sealed", team: T, epoch: 1, inner: sealed });
+  put("chants-0000000c.ec", { format: 1, kind: "etiuda-branch-sealed", team: T, keyId: "studio-x", enc: "0".repeat(64), ct: "00" });
+  st.blobs.s1 = boxed; st.blobs.s0 = mine("0000000c", 0);
+  st.history.push({ sha: "s0", path: path.resolve(path.join(dir, "chants-0000000c.ec")), last: 1 }, { sha: "s1", path: path.resolve(path.join(dir, "chants-0000000c.ec")), last: 2 });
+  put("other-0000000d.ec", { kind: "etiuda-catalog", format: 2, id: "k-" + "9".repeat(16) + "-0000000d", desk: { id: "k-" + "9".repeat(16) } });
+  put("in-use.ec", plain); put("catalog-answer.ec", plain); put("join.json", "{}");
+  catalogIn(st, st.held.move.rt, st.teamPins[B], 1, "cat-b");
+  const settled = s2.moveSettle(B), wrote = st.wrote.map(([stem]) => stem).sort();
+  const texts = Object.fromEntries(st.wrote);
+  const ok = took && settled && wrote.join() === "chants-0000000c,hymns-0000000b,songs-0000000a" && texts["songs-0000000a"] === plain
+    && texts["hymns-0000000b"] === sealed && texts["chants-0000000c"] === boxed && st.forgot.indexOf(T) >= 0;
+  return { ok, detail: brief({ took, settled, wrote, boxedFromHistory: texts["chants-0000000c"] === boxed, sealedOpened: texts["hymns-0000000b"] === sealed }) };
+}
 
 const CASES = {
   dm1: [judgedAlike, "the desk judges a move door as the relay's moveWhy does: a good one beside its certificate holds; one beside a later certificate, forged, of another signer, leaving the team it joins, with a key id not its lead's, of another kind or another shape is refused by both"],
@@ -299,6 +334,7 @@ const CASES = {
   dm8: [handUpRun, "the hand-up is the old team's newest edition its lead signed, in a box copy naming the order, signed by this desk's key, sealed to the new lead's box and written in the new team's mirror, from the pin this desk holds and nothing of the old lead's computer"],
   dm9: [offlineRun, "a desk off for days with a lapsed certificate asks nothing of the door it held and shows the old team's catalog; the renewal's door bound to its new certificate is taken, and the old team is still shown"],
   dm10: [twoTeamsRun, "a desk on two teams: the move takes and lets go the one it names, and the other's pin, keys and channel are untouched"],
+  dm11: [carryRun, "untaken desk files are resent: at the settling, this desk's own working copies in the old mirror, plain, in the team's envelope and sealed to the old lead's box from the kept history, are written again at the new team; its notes, answers and other desks' files are not"],
 };
 const results = {};
 for (const [id, [fn, line]] of Object.entries(CASES)) {
@@ -329,6 +365,11 @@ const PLANTED = [
   ["dm8", "  if (m.handUp === true && moveHandUp(m, from, me)) teamMove.handed = true; /* plant:move-hand-up */", "", "the hand-up asked of this desk is never written"],
   ["dm8", "      handup: { move: String(m.move) }, sig: { alg: \"Ed25519\", keyId: me.id } }; /* plant:hand-up-names */",
     "      sig: { alg: \"Ed25519\", keyId: me.id } };", "the hand-up names no order, so a Studio cannot tell which move it answers"],
+  ["dm11", "  const owed = moveCarried(t); /* plant:move-carry */", "  const owed = [];", "the settling resends nothing"],
+  ["dm11", "        const v = historyRead().versions.filter(x => x.path === at).sort((x, y) => y.last - x.last)[0]; /* plant:move-carry-box */",
+    "        const v = historyRead().versions.filter(x => x.path === at)[0];", "a copy sealed to the old lead's box is resent from an older kept version"],
+  ["dm11", "    if (!d || d.kind !== \"etiuda-catalog\" || !d.desk || d.desk.id !== me || d.id !== me + \"-\" + stem.slice(-8)) continue; /* plant:move-carry-mine */",
+    "    if (!d) continue;", "another desk's file is resent as this desk's"],
 ];
 if (PLANTED.length !== PLANTS) check(false, "the plants counted " + PLANTED.length + ", declared " + PLANTS);
 if (!PLANTS_OFF) {
