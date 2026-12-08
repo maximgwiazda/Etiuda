@@ -15,7 +15,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "relay-seats-plants-"));
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 345; /* 352 less the plant rows whose line went with the invitation by token, plus invite-freed at s30g;  a team ended read by the desk's channel: + 1 leg (d15c) + 1 plant; a move's knock from the desk's channel: + 1 leg (d15b) + 1 plant; the team-end notice and a move's knocks: + 4 legs (s37c to s37f) + 7 plants; the move door and the team-end notice's fields: + 2 legs (s37a, s37b) + 7 plants; the service's freed notice: + 5 legs (s36a to s36e) + 10 plants; a release toward the lead's trial: + 1 (s32u) + 1 plant; an unsent request's brief hold: + 1 (its plant); the team's unsent requests capped: + 2 (s31d and its plant); the door's own licence past the hourly rate: + 2 (s31c and its plant)+ the heirFreedAny plant; + s35e and its plant (a lead not freed moves to its own new key); + s35d and its plant (a release stands in for no heir's proof); + 3 legs (the lead seat's mark at a handover, a desk seat's certificate is no lead's, the heir is another person) + 9 plants; a trial's grant over a running paid end: + 1 (s32t) + 6 plants */
+const EXPECTED = 350; /* a lost withdrawal settled on every certificate and asked again: + 1 leg (d32b) + 4 plants; 352 less the plant rows whose line went with the invitation by token, plus invite-freed at s30g;  a team ended read by the desk's channel: + 1 leg (d15c) + 1 plant; a move's knock from the desk's channel: + 1 leg (d15b) + 1 plant; the team-end notice and a move's knocks: + 4 legs (s37c to s37f) + 7 plants; the move door and the team-end notice's fields: + 2 legs (s37a, s37b) + 7 plants; the service's freed notice: + 5 legs (s36a to s36e) + 10 plants; a release toward the lead's trial: + 1 (s32u) + 1 plant; an unsent request's brief hold: + 1 (its plant); the team's unsent requests capped: + 2 (s31d and its plant); the door's own licence past the hourly rate: + 2 (s31c and its plant)+ the heirFreedAny plant; + s35e and its plant (a lead not freed moves to its own new key); + s35d and its plant (a release stands in for no heir's proof); + 3 legs (the lead seat's mark at a handover, a desk seat's certificate is no lead's, the heir is another person) + 9 plants; a trial's grant over a running paid end: + 1 (s32t) + 6 plants */
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 /* ETIUDA_PLANT_ONLY, a comma list of plant tags or planted names: only those plants run, every other is skipped, so one plant is proved
    alone without the whole sweep. */
@@ -31,6 +31,8 @@ function check(ok, line) {
 function skip(line) { skipped++; console.log("  SKIP  " + line); }
 
 const MIN = 60 * 1000, HOUR = 60 * MIN, DAY = 24 * HOUR;
+/* The keep of a request at the relay (relay/core.cjs KEEP_MS). */
+const KEEP_MS = 30 * DAY;
 /* The certificate span on an Entra licence: seven days until it is ruled, and one day beside it, so the ruling is one line. */
 const WINDOWS = [["W=7d", 7 * DAY], ["W=1d", DAY]];
 const T0 = Date.UTC(2026, 10, 16, 9);
@@ -340,7 +342,7 @@ async function main() {
   /* O7, the order: a grant carrying seats is refused "fields" by the relay before the seats change, so the service may send one only
      once the relay that reads it is deployed; this relay takes it. "The relay before the change" is a fixture: relay/core.cjs of
      engine abc58e9f, captured once, its sha256 held here. It was read from main's ref until main itself carried the change (engine
-     fold 103, 2026-11-16), and a "before" read from a moving ref stopped being one (the test architect). */
+     fold 103), and a "before" read from a moving ref stopped being one. */
   const BEFORE = { file: path.join(ROOT, "tests", "fixtures", "relay-core-before-seats.cjs.txt"), from: "abc58e9f",
     sha256: "a028e4502dae23cd3967d653274351318a5fb55656df588cc8688962c4c7734e" };
   function coreBefore(fixture) {
@@ -652,7 +654,7 @@ async function main() {
     return { ok, detail: brief({ otherLicence: said(otherAsks), issuedBefore: said(olderAsks), released: said(free) + "/" + said(freeLead), ordinaryTeam: said(oRelease), shapes }) };
   }
   await leg("s15c", releaseScene, "only the service's signed release lifts the gate, for the gated licence and issued after it, the team then ordinary (any licence opens a desk, the lead asks none); a release of another licence or issued before the gate changes nothing, nor one on a team never gated, and a release of any other shape is refused");
-  /* Argon's review of the relay, finding 3: the release is kept as a mark, so the seats grant it released, posted again, gates nothing;
+  /* The release is kept as a mark, so the seats grant it released, posted again, gates nothing;
      a seats grant issued after the release gates the team again. */
   async function releaseReplayScene() {
     const w = await team({ seats: true }), t1 = T0 + HOUR, t3 = T0 + 3 * HOUR;
@@ -670,7 +672,7 @@ async function main() {
   }
   await leg("s15d", releaseReplayScene, "a seats grant issued before the team's release, posted again after it, gates nothing, and one issued after the release gates the team again");
   await leg("s16a", doorKnockScene, "an enrolled desk knocking at the door with a current certificate of another of the door's licences than the seats' is refused seat-lapsed, and of the seats' licence opens as a desk");
-  /* A STUDIO IS JUDGED AS A DESK IS, BY ITS PERSON (Claude alpha's ruling of 20:47 on C1): on an Entra team the lead's own Studio and a
+  /* A STUDIO IS JUDGED AS A DESK IS, BY ITS PERSON: on an Entra team the lead's own Studio and a
      Studio following it as a teammate each present the certificate of their person's lead seat, named for that Studio's own key. */
   async function studioLeadScene(span) {
     const w = await team({ seats: true });
@@ -740,7 +742,7 @@ async function main() {
     await leg("s19a " + name, () => studioLeadScene(span), "a lead's own Studio on an Entra team opens with its person's lead-seat certificate for its own key, none or another key's is refused, a former author is refused past its end and M, and on its run-out certificate a desk taken off, an invitation dropped, the door closed and the team handed over are each refused seat-lapsed on a working team, and each goes once its person proves again");
     await leg("s19b " + name, () => studioFollowScene(span), "a lead's second computer following as a teammate keeps its session while its person proves, a former author's is refused past its end and M, and on an ordinary team the lead's Studio is asked for nothing and a member Studio opens on its member certificate and not without one");
   }
-  /* A POOLED DESK'S GRACE (Claude alpha's ruling of 2026-11-14 01:07): its certificate runs a day, signed "pooled". A colleague proved past
+  /* A POOLED DESK'S GRACE: its certificate runs a day, signed "pooled". A colleague proved past
      its end and the margin, and then the service went quiet for everyone: the pooled desk is refused while that evidence is fresh, opens
      once it is SEAT_QUIET_MS old, and keeps opening to POOLED_GRACE_MS past its end, then is refused; an ordinary desk in the same state
      has no grace. */
@@ -783,7 +785,7 @@ async function main() {
     return { ok, detail: brief({ sessionsAfterEnd: rows.length, refused: rows.filter(r => refused(r, "seat-lapsed")).length }) };
   }
   const SEAT_M = () => C.SEAT_MARGIN_MS;
-  /* The test architect's case: a removed pooled desk refused by day, then a quiet night of seven hours, nobody on the team proving. A
+  /* A removed pooled desk refused by day, then a quiet night of seven hours, nobody on the team proving. A
      refusal sticks: that certificate is never honoured by the grace again; the desk's next certificate, from a later logon, opens. */
   async function pooledNightScene() {
     const w = await team({ seats: true });
@@ -834,9 +836,9 @@ async function main() {
   }
   await leg("s21a", pooledOutageScene, "a pooled desk first tried after its service went quiet, a colleague having proved past its end, opens once that evidence is SEAT_QUIET_MS old and to POOLED_GRACE_MS (72 hours) past its end, then is refused; an ordinary desk in the same state has no grace, fresh or quiet");
   await leg("s21b", pooledTakenScene, "a pooled desk taken over while the service works, colleagues proving every two hours, is refused from its end and the margin all through the grace");
-  /* (d), A FREED POOLED DESK NAMED IN THE GRANT (Claude alpha's ruling): the lead's renewal carries the keys of the pooled desks the
+  /* (d), A FREED POOLED DESK NAMED IN THE GRANT: the lead's renewal carries the keys of the pooled desks the
      service freed, and the relay refuses each outright whatever its certificate or the grace, until a later grant no longer names it.
-     And (a)'s measured limit, the test architect's: a removed pooled desk first tried only at night, never refused while the evidence was
+     And (a)'s measured limit: a removed pooled desk first tried only at night, never refused while the evidence was
      fresh, is honoured to its end and the grace under (a) alone, as expected; where the grant names it, it is refused outright. */
   async function freedScene() {
     const w = await team({ seats: true });
@@ -886,7 +888,7 @@ async function main() {
     const full = C.grantWhy(grantAt(lead.pub, at, { licence: hex(16), live: at, freed: Array.from({ length: C.FREED_MAX }, () => e(hex(32))) }), lead.pub, at, K.ROOTS);
     return { ok: Object.values(got).every(x => x === "shape") && good === null && full === null && C.FREED_MAX === 1000, detail: brief(Object.assign({}, got, { good, full, max: C.FREED_MAX })) };
   }
-  /* The test architect's read of (d): the name holds against a certificate issued before the freeing, never after it, so a desk its
+  /* Of (d): the name holds against a certificate issued before the freeing, never after it, so a desk its
      person comes back to opens under a grant still naming it. */
   async function freedSinceScene() {
     const w = await team({ seats: true });
@@ -902,7 +904,7 @@ async function main() {
     return { ok, detail: brief({ issuedHourBefore: said(before), issuedHourAfter: said(after) }) };
   }
   await leg("s22d", freedSinceScene, "a desk named as freed at T: a certificate on its key issued at T - 1 h is refused, and one issued at T + 1 h opens under the grant still naming it");
-  /* The relay owner's decision on Argon's question (finding 5): a pooled desk the grant newly names as freed loses the sessions it holds
+  /* A pooled desk the grant newly names as freed loses the sessions it holds
      and their sockets at once, as a removed desk does, and a colleague's stay; a renewal naming it again at the same instant leaves the
      session its person came back to with a certificate issued since. */
   async function freedSessionScene() {
@@ -930,7 +932,7 @@ async function main() {
     return { ok, detail: brief({ named: said(named), freedList: said(listA), socket: ws ? ws.closed : "none", colleague: said(listC), cameBack: said(sb), renamed: said(again), cameBackList: said(listB) }) };
   }
   await leg("s22e", freedSessionScene, "a pooled desk newly named as freed loses its session and its socket at once, a colleague's stays, and a renewal naming it again at the same instant leaves the session its person came back to");
-  /* The second house on review 1 (Grok, finding 1): a live bearer is judged again at each use by what its hello's certificate said, so a
+  /* A live bearer is judged again at each use by what its hello's certificate said, so a
      run-out the team's evidence now passes by the margin, or a pooled grace the service ends by proving again, stops that bearer as it
      stops a new hello. */
   const listWith = (w, r) => call(w.R, "GET", "/relay/v1/t/" + w.rt + "/since/0", { token: opened(r) ? r.json.session : "" });
@@ -1358,7 +1360,7 @@ async function main() {
       stillOrdinary, certSince: said(since), lifted: said(lifted), earlierCertAfterListlessGrant: said(back), lapsedDropped, keptKeys }) };
   }
   await leg("s30g", freedOrdinaryScene, "an ordinary licence's grant naming keys as freed (a top-level freed list on a grant without seats, newest first): the team stays ordinary, the named desk's device and invitation sessions end no-hello, its next device hello, invitation resume and invitation hello are refused seat-lapsed, a desk not named opens on any licence, a certificate issued since clears nothing while no grant names the team's licence (s30j and s30h clear one that does), a later grant naming nobody lifts nothing; a full list of FREED_MAX is taken, and an empty list, one not a list, oldest first, a key twice, an entry after the grant's issue, an entry with another field, a bare key, an upper-case key, one past FREED_MAX, the list inside seats, or the list beside seats is refused shape");
-  /* The ordinary licence's kept freed names, merged from every grant that lists them (the test architect's read of G1). A name held
+  /* The ordinary licence's kept freed names, merged from every grant that lists them. A name held
      at T and named again by a grant at an earlier instant keeps T: a certificate issued between the two instants is still refused, and
      what the relay stores for the key is T. A later instant replaces it, so the control reads the same key at the later one. */
   async function freedOlderAtScene() {
@@ -3065,7 +3067,7 @@ async function main() {
      `x.invite` an invitation it holds; `x.state` the mirror of an earlier channel, whose record it takes on; `x.strict` refuses any
      session request carrying a seat, as no relay does. */
   function deskChannel(w, name, seat, mod, x) {
-    const d = w.desks[name], opt = x || {}, bodies = [], told = [], ends = [], answers = [], says = [], log = [], got = [], doors = [], withdrawn = [];
+    const d = w.desks[name], opt = x || {}, bodies = [], told = [], ends = [], answers = [], says = [], log = [], got = [], doors = [], withdrawn = [], unkept = [];
     const mirror = opt.state || path.join(WORK, "m" + (++copies));
     const ch = (mod || CH).createChannel({
       rt: w.rt, url: "https://relay.test/relay/v1", mirror, stateFile: mirror + ".json", watch: false, pollMs: 1e9,
@@ -3075,6 +3077,7 @@ async function main() {
       invite: typeof opt.invite === "function" ? opt.invite : opt.invite ? () => opt.invite : undefined,
       onInviteEnd: kind => ends.push(kind),
       onWithdrawn: () => withdrawn.push(1),
+      onWithdrawUnkept: () => unkept.push(1),
       onAnswer: a => got.push(a),
       onDoor: id => { doors.push(id); if (opt.onDoor) opt.onDoor(id, mirror); },
       request: async (method, url, headers, body) => {
@@ -3103,7 +3106,7 @@ async function main() {
       seatRenewMs: seat.renewMs,
       onSeat: s => { told.push(s); if (opt.shell) opt.shell.signinRelaySeatTold("t-" + w.rt.slice(0, 8), s); },
     });
-    return { ch, bodies, told, ends, answers, mirror, says, log, got, doors, withdrawn };
+    return { ch, bodies, told, ends, answers, mirror, says, log, got, doors, withdrawn, unkept };
   }
   /* The relay's own random values (a challenge, a session, a secret) set aside, as O1 sets them aside. */
   const redact = v => JSON.parse(JSON.stringify(v, (k, x) => (typeof x === "string" ? x.replace(/[0-9a-f]{16,}/g, "#") : x)));
@@ -3381,7 +3384,7 @@ async function main() {
       && rows.beforeSeats.coreBuilt > 0 && opensAll(rows.thisRelay) && rows.control.seesTheDifference;
     return { ok, detail: brief(rows) };
   }
-  /* The test architect's case on C-4: a desk holding a run-out certificate asks its renewal before the hello, and where the renewal fails
+  /* A desk holding a run-out certificate asks its renewal before the hello, and where the renewal fails
      (it throws) the hello still goes, the run-out certificate in hand, and the cycle ends: over the core before seats it opens exactly
      as a desk holding none; over this relay it is refused seat-lapsed, the shell told refused once, and the next cycle tries again. A
      renewal that never answers is d10a's, answering late d10b's and the bound's option d10c's. */
@@ -3503,7 +3506,7 @@ async function main() {
   await leg("d10b", () => deskRenewLateScene(), "a renewal answering after the bound decides nothing already done: the first hello went with the certificate in hand, the late certificate is what the next hello carries and opens with; a renewal answering in time is used, its one hello carrying the new certificate");
   await leg("d10c", () => deskRenewOptionScene(), "the renewal's bound is the option where it is a positive whole number of milliseconds and thirty seconds otherwise, and its timer is cleared where the renewal answered first");
 
-  /* ---- THE SEAT'S LIFE ON THE CHANNEL (Argon 45's 2 to 6): each reviewer's probe and a step to its side, the desk over this relay ---- */
+  /* ---- THE SEAT'S LIFE ON THE CHANNEL: each probe of a review and a step to its side, the desk over this relay ---- */
   /* The lead's answer to request `id` from desk `d`, written on the lead's own session (carrying its seat on an Entra team). */
   async function leadAnswers(w, d, id, answer) {
     const ls = await session(w, w.lead, w.seated ? certFor(w.lead.pub, w.licence, w.R.clock.now, 7 * DAY, { lead: true }) : undefined);
@@ -3527,7 +3530,7 @@ async function main() {
     const j = { id: null, withdrawing: false };
     j.c = deskChannel(w, d.name, seat, mod, Object.assign({
       invite: () => (j.withdrawing ? { door: null, box: w.leadBox.pub, inv: j.id } : Object.assign({ door: seat.cert, box: w.leadBox.pub }, j.id ? { inv: j.id } : {})),
-      onDoor: (id, mirror) => { j.id = id; fs.mkdirSync(path.join(mirror, "desks", d.place), { recursive: true }); fs.writeFileSync(path.join(mirror, "desks", d.place, "join.json"), JSON.stringify({ door: id })); },
+      onDoor: (id, mirror) => { if (j.withdrawing) return; j.id = id; fs.mkdirSync(path.join(mirror, "desks", d.place), { recursive: true }); fs.writeFileSync(path.join(mirror, "desks", d.place, "join.json"), JSON.stringify({ door: id })); },
     }, more || {}));
     await cycleOf(j.c);
     return j;
@@ -3741,39 +3744,74 @@ async function main() {
     }
     return { ok: Object.values(rows).every(r => r.ok), detail: brief(rows) };
   }
-  /* A withdrawal the relay committed whose 200 reply never came (Argon 49, finding 4): the desk's next try settles it, on an expired
-     certificate and on a renewed one, and sends nothing again. */
+  /* A withdrawal the relay committed whose 200 reply never came: the desk's next cycle settles it and sends nothing again, on an expired
+     certificate, on a renewed one, on a renewed one while the team's door is full, and on a renewed one past the request's keep, where the
+     relay no longer binds the key and the withdrawal is refused for good. `j.withdrawing` stands for the shell's join, whose request file
+     is written only while it is not withdrawing (signinDoorKept). */
+  async function lostWithdrawal(w, d, seat, mod) {
+    const arm = { on: false };
+    const j = await joinedUp(w, d, seat, false, { lose: (m, rel, status) => { if (arm.on && m === "PUT" && status === 200) { arm.on = false; return true; } return false; } }, mod);
+    const up = invRow(w, j.id).uploaded === true;
+    w.R.clock.now = seat.cert.until + 10 * MIN;
+    fs.unlinkSync(askFile(j.c, d));
+    j.withdrawing = true;
+    const told0 = j.c.withdrawn.length;
+    arm.on = true;
+    await kickOf(j.c);
+    return { j, up, told0, lost: invRow(w, j.id), told: j.c.withdrawn.length };
+  }
   async function withdrawLostTwiceScene(mod) {
     const rows = {};
-    for (const how of ["expired", "renewed"]) {
+    for (const how of ["expired", "renewed", "door-full", "past-keep"]) {
       const w = await team({}), d = named(w, "j"), seat = { cert: certFor(d.pub, w.licence, w.R.clock.now, HOUR) };
       seat.renew = () => seat.cert;
-      const arm = { on: false };
-      const j = await joinedUp(w, d, seat, false, { lose: (m, rel, status) => { if (arm.on && m === "PUT" && status === 200) { arm.on = false; return true; } return false; } }, mod);
-      const up = invRow(w, j.id).uploaded === true;
-      w.R.clock.now = seat.cert.until + 10 * MIN;
-      fs.unlinkSync(askFile(j.c, d));
-      j.withdrawing = true;
-      const told0 = j.c.withdrawn.length;
-      arm.on = true;
+      const person = seat.cert.person;
+      const { j, up, told0, lost, told } = await lostWithdrawal(w, d, seat, mod);
+      if (how === "past-keep") w.R.clock.now += KEEP_MS + HOUR;
+      if (how !== "expired") { w.R.clock.now += MIN; seat.cert = certFor(d.pub, w.licence, w.R.clock.now, 7 * DAY); }
+      /* Three live requests of the same person at the door, so the withdrawn request's slot, were it asked again, is full. */
+      if (how === "door-full") for (let i = 0; i < 3; i++) { const k = keyPair(true); await knockWith(w, k, certFor(k.pub, w.licence, w.R.clock.now, 7 * DAY, { person })); }
+      const mark = j.c.log.length, unkept0 = j.c.unkept.length;
       await kickOf(j.c);
-      const lost = invRow(w, j.id), told = j.c.withdrawn.length;
-      if (how === "renewed") { w.R.clock.now += MIN; seat.cert = certFor(d.pub, w.licence, w.R.clock.now, 7 * DAY); }
-      const mark = j.c.log.length;
-      await kickOf(j.c);
-      const settled = j.c.withdrawn.length > told, again = j.c.log.slice(mark).length;
+      const settled = how === "past-keep" ? j.c.unkept.length > unkept0 : j.c.withdrawn.length > told, again = j.c.log.slice(mark).length;
       await kickOf(j.c);
       const quiet = !j.c.log.slice(mark + again).some(l => /^PUT /.test(l));
-      const row = { up, committed: lost.withdrawn === true && lost.uploaded === false, told, settled, owed: j.c.ch.program.state().invited === true, quiet, log: j.c.log.slice(-8) };
+      const owed = how === "past-keep" ? !j.c.ch.program.unkept(j.id) : j.c.ch.program.state().invited === true;
+      const row = { up, committed: lost.withdrawn === true && lost.uploaded === false, told, settled, owed, quiet, log: j.c.log.slice(-8) };
       row.ok = up && row.committed && told === told0 && settled && !row.owed && quiet;
       await j.c.ch.stop();
       rows[how] = row;
     }
-    /* BOARDED (door): on a renewed certificate the next cycle resumes the withdrawn request's session and waits on its answer, and the
-       withdrawal the lost reply left is not settled; the expired certificate's does settle. The leg holds the expired row and says the other. */
-    return { ok: rows.expired.ok, detail: brief(rows) + (rows.renewed.ok ? "" : "; BOARDED (door, renewed certificate): the withdrawal the lost reply left stays owed") };
+    return { ok: Object.values(rows).every(r => r.ok), detail: brief(rows) };
   }
-  /* A withdrawal the shell waits on where no request of this door join went up (Argon 50, finding 4): the channel settles it in its
+  /* Asking again on the same team after a withdrawal whose reply was lost and which the next cycle settled: the join ended, the person
+     asks at the same door, the request goes up again on the same key, the lead's answer to it is taken and the desk reads it. */
+  async function askAfterLostScene(mod) {
+    const w = await team({}), d = named(w, "j"), seat = { cert: certFor(d.pub, w.licence, w.R.clock.now, HOUR) };
+    seat.renew = () => seat.cert;
+    const { j, up } = await lostWithdrawal(w, d, seat, mod);
+    w.R.clock.now += MIN;
+    seat.cert = certFor(d.pub, w.licence, w.R.clock.now, 7 * DAY);
+    await kickOf(j.c);
+    const settled = j.c.withdrawn.length > 0;
+    /* The shell's join ends with the settled withdrawal; asking again starts a join that knows no request id until the relay names one. */
+    await j.c.ch.stop();
+    w.R.clock.now += MIN;
+    const k = { id: null };
+    const c = deskChannel(w, d.name, seat, mod, { state: j.c.mirror,
+      invite: () => Object.assign({ door: seat.cert, box: w.leadBox.pub }, k.id ? { inv: k.id } : {}),
+      onDoor: (id, mirror) => { k.id = id; fs.mkdirSync(path.join(mirror, "desks", d.place), { recursive: true }); fs.writeFileSync(path.join(mirror, "desks", d.place, "join.json"), JSON.stringify({ door: id, again: true })); } });
+    await cycleOf(c);
+    const askedUp = !!k.id && invRow(w, k.id).uploaded === true && invRow(w, k.id).withdrawn !== true;
+    const answered = k.id ? (await leadAnswers(w, d, k.id, "joined")).status : 0;
+    w.R.clock.now += MIN;
+    await kickOf(c);
+    const row = { up, settled, same: k.id === j.id, askedUp, answered, got: c.got.slice(), log: c.log.slice(-6) };
+    row.ok = up && settled && askedUp && answered === 200 && row.got.length === 1;
+    await c.ch.stop();
+    return { ok: row.ok, detail: brief({ door: row }) };
+  }
+  /* A withdrawal the shell waits on where no request of this door join went up: the channel settles it in its
      next cycle with no seated session to open, at a door, the certificate run out. */
   async function unsentWithdrawScene(mod) {
     const w = await team({}), d = named(w, "j"), seat = { cert: certFor(d.pub, w.licence, w.R.clock.now, HOUR) };
@@ -3801,11 +3839,12 @@ async function main() {
   await leg("d15b", () => doorMoveScene(), "a move's join knocks with the move door its invitation carries and opens a request at a door that names no licence; with none it is a stranger there");
   await leg("d15c", () => teamEndedScene(), "a desk working on a team the service ends reads its next refused hello as the team ended; a desk whose key a standing team does not know never does");
   await leg("d16a", () => answerGoneScene(), "a waiting desk whose session the relay stops taking at the answer's fetch (401, 403 seat-lapsed) lets it go and is not said to wait, and waits again the next cycle; an answer not yet written is the wait, said");
-  await leg("d32a", () => withdrawLostTwiceScene(), "Argon 49 finding 4: a withdrawal the relay committed whose reply was lost settles at the desk's next try, on an expired certificate and on a renewed one, the join no longer withdrawing and nothing sent again");
-  await leg("d33a", () => unsentWithdrawScene(), "Argon 50 finding 4: a withdrawal owed where no request went up (a token bound or a door knocked, no join.json uploaded) settles in the next cycle with the certificate run out, the join no longer withdrawing");
+  await leg("d32a", () => withdrawLostTwiceScene(), "a withdrawal the relay committed whose reply was lost settles at the desk's next cycle, on an expired certificate, on a renewed one, on a renewed one while the team's door is full, and on a renewed one past the request's keep, refused for good there; the join no longer withdrawing and nothing sent again");
+  await leg("d32b", () => askAfterLostScene(), "asking again on the same team after a withdrawal whose reply was lost: the request goes up again, the lead's answer to it is taken, and the desk reads it");
+  await leg("d33a", () => unsentWithdrawScene(), "a withdrawal owed where no request went up (a token bound or a door knocked, no join.json uploaded) settles in the next cycle with the certificate run out, the join no longer withdrawing");
 
-  /* ---- THE SECOND ROUND (Argon 49 on ba2c3087): each of his twelve probes as a check, and the first review's two left (W5, L4). A probe
-     of a finding Claude alpha boarded runs and SKIPs, naming the fault, while the fault stands, and is ok once it does not. The shell's
+  /* ---- THE SECOND ROUND (a review of ba2c3087): each of its twelve probes as a check, and the first review's two left (W5, L4). A probe
+     of a fault left open runs and SKIPs, naming the fault, while the fault stands, and is ok once it does not. The shell's
      own seat glue (signinRelaySeatTold, signinRelaySeatClear, signinSeatRenew, signinRenewNow, signinSeatCert, signinDoorInvite) is
      sliced from shell/main.js and run beside the channel over this relay, its neighbours stood in. ---- */
   const MAIN_FILE = path.join(ROOT, "shell", "main.js");
@@ -4076,7 +4115,7 @@ async function main() {
     await j.c.ch.stop();
     return { ok: offline && row.atStart.length > 0 && row.up, detail: brief(row) };
   }
-  /* BOARDED 4: a withdrawal whose 200 is lost after the relay took it. */
+  /* Finding 4: a withdrawal whose 200 is lost after the relay took it. */
   async function withdrawLostScene(mod) {
     const w = await team({}), d = named(w, "j"), seat = { cert: certFor(d.pub, w.licence, w.R.clock.now, HOUR) };
     seat.renew = () => seat.cert;
@@ -4093,9 +4132,9 @@ async function main() {
     const retry = j.c.log.slice(mark);
     await j.c.ch.stop();
     const fault = retry.some(l => /^PUT b 403:bad-signature/.test(l));
-    return fault ? { skip: true, detail: "BOARDED (finding 4): the valid retry " + brief(retry) } : { ok: true, detail: brief(retry) };
+    return fault ? { skip: true, detail: "open (finding 4): the valid retry " + brief(retry) } : { ok: true, detail: brief(retry) };
   }
-  /* BOARDED 9: one withdrawal on a run-out certificate. */
+  /* Finding 9: one withdrawal on a run-out certificate. */
   async function withdrawCountScene(mod) {
     const w = await team({}), d = named(w, "j"), seat = { cert: certFor(d.pub, w.licence, w.R.clock.now, HOUR) };
     seat.renew = () => seat.cert;
@@ -4106,9 +4145,9 @@ async function main() {
     await kickOf(j.c);
     const row = { renewals: (seat.renewals || 0) - before, asks: j.c.log.slice(mark).filter(l => / withdraw$/.test(l)).length };
     await j.c.ch.stop();
-    return row.renewals > 2 || row.asks > 1 ? { skip: true, detail: "BOARDED (finding 9): " + brief(row) } : { ok: true, detail: brief(row) };
+    return row.renewals > 2 || row.asks > 1 ? { skip: true, detail: "open (finding 9): " + brief(row) } : { ok: true, detail: brief(row) };
   }
-  /* BOARDED 8: one seatless desk's withdrawal hellos against the team's challenge table. */
+  /* Finding 8: one seatless desk's withdrawal hellos against the team's challenge table. */
   async function challengeShareScene() {
     const w = await team({}), k = keyPair(true), cert = certFor(k.pub, w.licence, w.R.clock.now, HOUR);
     const t = await knockAs(w, k, cert);
@@ -4120,9 +4159,9 @@ async function main() {
     for (let i = 0; i < 257; i++) if (opened(await helloWith(w, k, { seat: cert, withdraw: true }))) ok++;
     const lead = await session(w, w.lead), desk = await sessionAs(w, "a");
     const row = { up: up.status, withdrawSessions: ok, lead: said(lead), desk: said(desk) };
-    return said(lead) === "rate" ? { skip: true, detail: "BOARDED (finding 8): " + brief(row) } : { ok: up.status === 200 && opened(lead), detail: brief(row) };
+    return said(lead) === "rate" ? { skip: true, detail: "open (finding 8): " + brief(row) } : { ok: up.status === 200 && opened(lead), detail: brief(row) };
   }
-  /* BOARDED 10: a released build's reading of staging, and an unpackaged start's two rules. */
+  /* Finding 10: a released build's reading of staging, and an unpackaged start's two rules. */
   async function releasedReadsScene() {
     const lib = new Function("const BUILTIN_RELAY_URL = \"https://etiuda.dev/relay/v1\", STAGING_RELAY_URL = \"https://etiuda.dev/relay-staging/v1\";\n"
       + "const DOOR_RELAYS = Object.freeze({ installed: [BUILTIN_RELAY_URL], unpackaged: [STAGING_RELAY_URL] });\n"
@@ -4130,7 +4169,7 @@ async function main() {
       + ["teamChannelOf", "knownRelayAddress", "signinDoorAddressOk"].map(n => mainSlice(MAIN_NOW, n)).join("\n") + "\nreturn { knownRelayAddress, signinDoorAddressOk };")();
     const staging = { rt: hex(16), url: "https://etiuda.dev/relay-staging/v1" };
     const row = { unpackagedDoor: lib.signinDoorAddressOk(staging, false), known: lib.knownRelayAddress(staging.url) };
-    return row.unpackagedDoor !== row.known ? { skip: true, detail: "BOARDED (finding 10): an unpackaged start takes staging's door and refuses its address " + brief(row) } : { ok: true, detail: brief(row) };
+    return row.unpackagedDoor !== row.known ? { skip: true, detail: "open (finding 10): an unpackaged start takes staging's door and refuses its address " + brief(row) } : { ok: true, detail: brief(row) };
   }
   await leg("d17a", () => firstLeftScene(), "the first review's two left: W5, a session ending at its certificate's end renews on the 401 in the same cycle; L4, a lapsed team's joining desk whose certificate ended takes its request back through the channel");
   await leg("d18a", () => doorGlueScene(), "finding 2 with 12: a signed-in desk whose door join holds no certificate it may knock with (none yet, another desk key's, one its list revokes) asks the renewal through the channel, awaited, and knocks in that cycle when one comes; the shell's invite() asks none, so a still-revoked renewal is asked once in two polls; signed out, none; a wrong relay team id refused before anything is asked");
@@ -4139,10 +4178,10 @@ async function main() {
   await leg("d21a", () => rereadScene(), "findings 3 and 11: a door request whose first reply was lost resumes by the key's hello after the certificate ran out, is kept and sent up in that cycle; a removed desk whose new invitation arrives while its key hello is out spends it");
   await leg("d22a", () => socketScene(), "finding 5: a session the relay stops taking lets its socket go: a failed reopen closes it, a reopen that opens closes it and opens one under the new session, one hello each");
   await leg("d23a", () => startScene(), "finding 6: a running channel holding no session is cycled when started again, as relayRun starts it after Sign in, Check now or Ask again, and the request asked again goes");
-  await leg("d24a", () => withdrawLostScene(), "boarded 4: a withdrawal whose 200 is lost after the relay took it settles on the retry with a current certificate");
-  await leg("d25a", () => withdrawCountScene(), "boarded 9: one withdrawal on a run-out certificate asks at most two renewals and one withdrawal session");
-  await leg("s27a", () => challengeShareScene(), "boarded 8: one seatless desk's withdrawal hellos cannot fill the team's challenge table, so the lead still opens");
-  await leg("d26a", () => releasedReadsScene(), "boarded 10: an unpackaged start takes staging's door exactly where it takes staging's address");
+  await leg("d24a", () => withdrawLostScene(), "finding 4: a withdrawal whose 200 is lost after the relay took it settles on the retry with a current certificate");
+  await leg("d25a", () => withdrawCountScene(), "finding 9: one withdrawal on a run-out certificate asks at most two renewals and one withdrawal session");
+  await leg("s27a", () => challengeShareScene(), "finding 8: one seatless desk's withdrawal hellos cannot fill the team's challenge table, so the lead still opens");
+  await leg("d26a", () => releasedReadsScene(), "finding 10: an unpackaged start takes staging's door exactly where it takes staging's address");
 
   /* ---- THE THIRD ROUND (review 50 on 1e5269b9), the press rule: a person's own press (Ask again, Check now, Sign in) makes one real
      attempt, one renewal outside the hour's throttle and then one knock or hello with the certificate that then stands, whatever the
@@ -4367,6 +4406,10 @@ async function main() {
     ["withdrawn-session", "d12a", deskWithdrawScene, "the withdrawal's session is kept, and the request asked again goes first to it"],
     ["withdraw-lost-throw", "d32a", withdrawLostTwiceScene, "a withdrawal whose request threw is never marked sent without a reply, so the retry is never settled"],
     ["withdraw-lost-hello", "d32a", withdrawLostTwiceScene, "a withdrawal ask refused seat-lapsed after a lost withdrawal is refused for good, the join withdrawing for ever"],
+    ["withdraw-lost-settle", "d32a", withdrawLostTwiceScene, "a lost withdrawal sent again on a renewed certificate is refused as a new request and never settled, the join withdrawing for ever"],
+    ["withdraw-lost-full", "d32a", withdrawLostTwiceScene, "a lost withdrawal sent again while the team's door is full waits for a free slot, the join withdrawing meanwhile"],
+    ["withdraw-past-keep", "d32a", withdrawLostTwiceScene, "a withdrawal owed past the request's keep, where no session opens, is never settled"],
+    ["withdraw-lost-chain", "d32b", askAfterLostScene, "a request asked again after a lost withdrawal names the request the deletion buried and is refused superseded for ever"],
     ["unsent-settle", "d33a", unsentWithdrawScene, "a withdrawal owed where no request went up waits for a seated session the relay refuses"],
     ["seat-lapsed-reopen", "d13a", reopenScene, "a session refused for its seat is kept to its keep, and the desk reads nothing and is told nothing meanwhile"],
     ["seat-none-renew", "d14a", noneSeatScene, "a hello refused for carrying no certificate asks no renewal"],

@@ -3380,15 +3380,12 @@ function createChannel(opts) {
       const why = u.lim || u.why;
       let spent = false;
       spent = !!(why && why.reason === "token-spent"); /* plant:c5-unkept */
-      if (spent) {
-        prog.forgetSent(op.rel);
-        if (c.inviteId) prog.markUnkept(c.inviteId);
-        if (typeof o.onWithdrawUnkept === "function") o.onWithdrawUnkept();
-        return { ok: true };
-      }
+      if (spent) return withdrawUnkept(op);
       /* A withdrawal sent with no reply is the relay's already; the retry then reads as a new request and is refused as that. */
       let taken = false;
       taken = !!(why && (why.reason === "bad-signature" || why.reason === "outside-place") && prog.withdrawLost(c.inviteId)); /* plant:withdraw-lost-settle */
+      /* door-full meets a deletion only where the request is no longer up (relay/core.cjs admitInvite), so a full door does not hold it. */
+      if (why && why.reason === "door-full" && prog.withdrawLost(c.inviteId)) taken = true; /* plant:withdraw-lost-full */
       if (taken) return withdrawSettled();
       let held = false;
       held = !!(why && why.reason === "team-lapsed"); /* plant:c5-held */
@@ -3400,9 +3397,22 @@ function createChannel(opts) {
     }
     return withdrawSettled();
   }
+  /* The relay refuses this invitation's withdrawal for good: the deletion is owed no more and the shell is told. */
+  function withdrawUnkept(op) {
+    const id = ctx().inviteId;
+    prog.forgetSent(op.rel);
+    if (id) prog.markUnkept(id);
+    if (typeof o.onWithdrawUnkept === "function") o.onWithdrawUnkept();
+    return { ok: true };
+  }
   /* The withdrawal is over: the invitation counts as not asked and the shell is told. */
   function withdrawSettled() {
-    prog.unmarkInvited(ctx().inviteId);
+    const id = ctx().inviteId;
+    /* A withdrawal whose reply was lost left at the relay a deletion this program holds no id of, so the request's record goes and a
+       request written again starts a chain of its own rather than naming the one the deletion buried. */
+    const lost = prog.withdrawLost(id) ? owedWithdrawal() : null;
+    if (lost) prog.forgetSent(lost.rel); /* plant:withdraw-lost-chain */
+    prog.unmarkInvited(id);
     answerHeld = null;
     /* Its session served the withdrawal alone, so the next ask (Ask again) says hello afresh with the seat in hand. */
     session = null; /* plant:withdrawn-session */
@@ -3428,7 +3438,13 @@ function createChannel(opts) {
     unsent = (!!own.inviteId || own.door) && !invitedNow(); /* plant:unsent-settle */
     if (unsent && typeof o.onWithdrawn === "function") o.onWithdrawn();
     const s = await ensureSession();
-    if (!s.ok) { refusedLapse(s); return s; }
+    if (!s.ok) refusedLapse(s);
+    /* A key on no list whose hello the standing team refuses not-enrolled is bound to no request (relay/core.cjs boundInvite): past the
+       request's keep no session can take it back, so a withdrawal still owed is refused for good, as the relay refuses it there. */
+    let pastKeep = false;
+    pastKeep = !s.ok && s.reason === "not-enrolled" && !helloNoTeam && !!owedWithdrawal(); /* plant:withdraw-past-keep */
+    if (pastKeep) return withdrawUnkept(owedWithdrawal());
+    if (!s.ok) return s;
     if (session && session.by === "invite" && invitedNow()) {
       const w = await withdrawOwed(); /* plant:e4-withdraw-send */
       return w || pullAnswer();
