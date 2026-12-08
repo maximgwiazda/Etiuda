@@ -63,7 +63,7 @@
    THE LEAD'S ANSWER. After its one upload, an invitation's session fetches a single blob and nothing else of the team:
    answer:<invitation id>, which the lead writes on its own session, sealed to the desk's box. The desk opens that blob
    with its own box and says joined or refused. It does not list the team and it does not keep a socket on that session.
-   Once the key is enrolled, the next hello is a device session and the invitation's token is dropped.
+   Once the key is enrolled, the next hello is a device session.
 
    THE LEAD'S EPOCH (F8 of the slice 1 review). A desk joining by invitation seals its one request at the newest epoch a
    verified lead blob has named. The relay's header names a writer and an epoch before any signature is checked, and that
@@ -90,15 +90,6 @@ const ECHO_MS = 60 * 60 * 1000;
 const BRANCH_PREFIX = "etiuda-desk-branch\n";
 const HEAD_PREFIX = "etiuda-relay-head\n";
 const HELLO_LABEL = "etiuda-relay-hello";
-/* The key a desk joining by invitation seals its one request under, and reads the lead's team file with, before it holds
-   the team key: HKDF-SHA256 of the invitation's 128-bit secret, which only the lead and the invited hold. */
-const INVITE_SEAL_INFO = "etiuda-relay-invite-seal";
-/* What a desk says when its token hello is answered token-spent. An upload refused token-spent keeps the contract
-   sentence: that refusal can lift (F4), and blob.REASONS stays the older wording. */
-const INVITE_USED_SAID = "This invitation has already been used. Ask your team leader for a new one.";
-/* What a desk says when its token hello is answered invite-ended. The token is not spent: the end bounds an unused
-   invitation only. This tree's relay does not say it yet; the desk says it when the answer names that error. */
-const INVITE_ENDED_SAID = "This invitation has expired. Ask your team leader for a new one.";
 /* The label of a desk's own copy of the team file: its key and its place from one agreement of two boxes (deskCopyOf). */
 const DESK_COPY_INFO = "etiuda-relay-desk-copy";
 /* The label of the lead's own copy of the team file: its key and its place from the agreement of the lead's box with itself (leadCopyOf). */
@@ -256,14 +247,6 @@ function signedBytes(doc) {
 function helloBytes(rt, nonce, keyId) {
   return Buffer.from([HELLO_LABEL, rt, nonce, keyId].join("\n") + "\n", "utf8");
 }
-
-function inviteSealKey(secretHex) {
-  if (typeof secretHex !== "string" || !HEX32.test(secretHex)) return null;
-  return Buffer.from(crypto.hkdfSync("sha256", Buffer.from(secretHex, "hex"), Buffer.alloc(0), Buffer.from(INVITE_SEAL_INFO, "utf8"), 32));
-}
-
-/* The wrap key of the same secret, under etiuda-invite-wrap. The desk derives it at yes and does not keep the secret. */
-function inviteWrapKey(secretHex) { return B.inviteWrapKey(secretHex); }
 
 /* A desk's own copy of the team file: {id, key}, the 32-hex id of its place (`invite:<id>`, the shape the relay takes
    from a lead) and the 32-byte key it is sealed under, or null. `dh` is the X25519 agreement of the lead's box and the
@@ -2381,8 +2364,7 @@ function createProgram(opts) {
 
 /* `o`: rt, url (https, ending /relay/v1), mirror, stateFile; me() as {keyId, public, privateKey, place, box}, box a desk's
    X25519 public key as 64 hex; pin() as {teamId, rt, lead}; keyFor(epoch) a team key or null; sealEpoch() the epoch to seal
-   under; invite() on a desk joining by invitation as {inv, token, seal, box}, box the lead's box as 64 hex where the
-   invitation names it; inviteKeys() on the lead's side, the live
+   under; invite() on a desk joining at the door as {door, box, inv}, box the lead's box as 64 hex; inviteKeys() on the lead's side, the live
    invitations as {id, key}; agree(box) the 32-byte X25519 agreement of this program's own box with another's, given as 64
    hex, or null: the lead's with a desk's, a desk's with the lead's, for a desk's own copy of the team file and for the
    lead's answer; onAnswer(answer) on a desk, "joined" or "refused", once the lead's answer opens; request(method,
@@ -2414,18 +2396,13 @@ function createChannel(opts) {
      whole poll unopened, until one opens; while down it is tried with each poll's ask, not on a loop of its own, timed by
      this computer's clock, not `clock`. Studio's own watch says "not live" on the same two failures. */
   let sockLive = false, sockDown = false, sockWaitFrom = 0, sockStale = false, sockTold = false, sockFails = 0;
-  /* How long a join keeps asking after the relay says the team is not there yet, from the first such answer. */
-  const ENROL_WAIT_MS = 5 * 60 * 1000;
-  let enrolWaitFrom = 0, removedTold = false;
+  let removedTold = false;
   /* What the relay last answered this desk's seat: "refused", "open", or "" before any answer. */
   let seatState = "";
   /* The certificate the relay last refused at the door (doorSession), until a knock is taken. */
   let doorRefused = null;
   /* A person's press (press(), the shell's signinPressNow): owed until a cycle takes it, and that cycle's (pressNow). */
   let pressed = false, pressNow = false;
-  /* need: not fetched. held: fetched, waiting for the team file. opened: the team key was handed on. none: this relay
-     keeps no wrap (a 404), said as nothing. bad: the wrap did not open, said once. */
-  let wrapPhase = "need", wrapHeld = null;
   let watchers = [], settle = null, retryTimer = null, counterTimer = null, pollTimer = null, pingTimer = null, watchMode = "";
   let counterOwed = false;
   /* A floor is taken only if it leaves room: at most 100 years of ms past this program's clock. */
@@ -2454,7 +2431,7 @@ function createChannel(opts) {
       self: who && typeof who.place === "string" ? { place: who.place, box: typeof who.box === "string" ? who.box : "" } : null,
       mine: mineId(),
       keyFor: e => (typeof o.keyFor === "function" ? o.keyFor(e) : null),
-      inviteSeal: inv && inv.door !== undefined ? doorSealOf(inv) : inv && toBytes(inv.seal) && inv.seal.length === 32 ? toBytes(inv.seal) : null,
+      inviteSeal: inv && inv.door !== undefined ? doorSealOf(inv) : null,
       door: !!(inv && inv.door !== undefined),
       inviteId: inv && HEX32.test(String(inv.inv)) ? inv.inv : null,
       inviteBox: inv && HEX64.test(String(inv.box)) ? inv.box : null,
@@ -2630,34 +2607,24 @@ function createChannel(opts) {
     return table(c) ? c : null;
   }
 
-  /* A session by this program's own key, or, where the relay does not know that key yet, by the invitation's token, which
-     the relay spends at its first use. */
+  /* A session by this program's own key, or, where the relay does not know that key yet, by a knock at the team's door. */
   async function openSession() {
     session = null;
     /* The socket is the session's: a new session listens on a socket of its own, and none holds the poll off meanwhile. */
     dropSocket(); /* plant:reopen-socket */
-    let ch = await hello();
+    const ch = await hello();
     if (ch.status !== 200 || !ch.json || !HEX32.test(String(ch.json.challenge))) return refusalOf(ch);
     const who = me();
     let why = R("not-enrolled");
     let inv = typeof o.invite === "function" ? o.invite() : null;
-    let freshInvite = !!(inv && HEX32.test(String(inv.inv)) && prog.tokenSpent(inv.inv) === false);
     if (who && who.privateKey) {
       const r = await seatHello(ch.json.challenge, who);
-      /* Read again at once: the hello's renewal may have replaced the certificate a door request knocks with, and an invitation may have
-         come while it was out. Everything below, the resumed session's door included, reads this one. */
+      /* Read again at once: the hello's renewal may have replaced the certificate a door request knocks with. Everything below,
+         the resumed session's door included, reads this one. */
       inv = typeof o.invite === "function" ? o.invite() : null; /* plant:invite-reread */
-      freshInvite = !!(inv && HEX32.test(String(inv.inv)) && prog.tokenSpent(inv.inv) === false); /* plant:fresh-reread */
-      /* An invitation's session for this key is an earlier invitation's where a fresh one waits unspent and this program
-         has used one before: since slice 3 the relay answers a bound key with its invitation's session after the upload too
-         (for the lead's answer alone), so taking it would hold the desk there and never spend the fresh token, and the fresh
-         token's hello comes first. With no earlier use recorded, it is this invitation's own, resumed (N4). */
-      const usedBefore = prog.state().tokenUsed === true || prog.state().invited === true;
-      let olderInvite = false;
-      olderInvite = !!(r.json && r.json.invite === true && freshInvite && usedBefore); /* plant:fresh-first */
-      if (r.status === 200 && r.json && HEX64.test(String(r.json.session)) && !olderInvite) {
-        /* The invitation's session again, where this key was bound by the token's one session and the request is not yet in
-           (N4): a request lost on the way, or a quit before it went, is sent again without the token. */
+      if (r.status === 200 && r.json && HEX64.test(String(r.json.session))) {
+        /* The request's session again, where this key was bound by the knock's one session and the request is not yet in
+           (N4): a request lost on the way, or a quit before it went, is sent again. */
         session = { token: r.json.session, at: clock(), by: r.json.invite === true ? "invite" : "key" }; /* plant:n4-resume */
         sessionOpened(r.json);
         told(r.json.lapse); /* plant:lapse-cleared */
@@ -2665,14 +2632,8 @@ function createChannel(opts) {
         if (session.by === "invite" && inv && inv.door !== undefined && HEX32.test(String(r.json.door))) { session.inv = String(r.json.door); doorKept(r.json.door); doorFullTell(false); }
         return { ok: true };
       }
-      if (!olderInvite) why = refusalOf(r);
-      /* The relay spent that challenge on the session it opened, so the fresh token's hello asks for another. */
-      if (olderInvite) {
-        ch = await hello();
-        if (ch.status !== 200 || !ch.json || !HEX32.test(String(ch.json.challenge))) return refusalOf(ch);
-      }
+      why = refusalOf(r);
     }
-    if (why.reason === "removed" && freshInvite) why = R("not-enrolled"); /* plant:removed-token */
     if (why.reason !== "not-enrolled") return why;
     /* A door join with no certificate it may knock with (the shell's seatless request) waits here for the renewal it asks, then is read
        again: no hello is refused for its seat before a knock, so nothing else asks. */
@@ -2680,38 +2641,7 @@ function createChannel(opts) {
     awaits = !!(inv && inv.seatless === true); /* plant:door-seat-awaited */
     if (awaits) { await seatNow(true); inv = typeof o.invite === "function" ? o.invite() : null; }
     if (inv && inv.door !== undefined) return doorSession(ch, who, inv, why); /* plant:door-session */
-    let spent = prog.state().tokenUsed === true;
-    if (inv && prog.tokenSpent(inv.inv) === false && HEX32.test(String(inv.inv))) spent = false; /* plant:token-by-id */
-    if (!inv || spent || !HEX32.test(String(inv.inv)) || typeof inv.token !== "string") return why;
-    /* A token hello that binds no key is not sent. Sending it would spend the invitation with nobody bound to it. */
-    let bind = {};
-    const canBind = who && who.privateKey && HEX64.test(String(who.public));
-    if (canBind) bind = { key: who.keyId, pub: who.public, sig: crypto.sign(null, helloBytes(o.rt, ch.json.challenge, who.keyId), who.privateKey).toString("hex") };
-    else return why; /* plant:invite-bind */
-    let carry = () => ({});
-    carry = seat => (seat ? { seat } : {}); /* plant:invite-seat */
-    /* The lead key the desk pinned from the invitation, which the relay holds against the team's lead before it spends the token. */
-    let named = {};
-    if (HEX64.test(String(inv.lead))) named = { lead: String(inv.lead) }; /* plant:token-lead-sent */
-    const r = await seated(seat => call("POST", "session", { json: Object.assign({ challenge: ch.json.challenge, invite: inv.token, inv: inv.inv }, bind, named, carry(seat)) }));
-    if (r.status === 200 && r.json && HEX64.test(String(r.json.session))) {
-      prog.markTokenUsed(inv.inv);
-      session = { token: r.json.session, at: clock(), by: "invite", inv: String(inv.inv) };
-      sessionOpened(r.json);
-      told(r.json.lapse);
-      return { ok: true };
-    }
-    const t = refusalOf(r);
-    const ended = !!(r.json && r.json.error === "invite-ended");
-    if (ended) inviteEnd("ended"); /* plant:S3-page-ended */
-    if (ended) return { ok: false, reason: "invite-ended", said: INVITE_ENDED_SAID, served: false }; /* plant:invite-ended */
-    if (t.reason === "removed") { inviteEnd("removed"); return t; } /* plant:h35-removed-end */
-    if (t.reason === "lead-other") { inviteEnd("other"); return t; } /* plant:lead-other-end */
-    if (t.reason !== "token-spent") return t; /* plant:token-kept */
-    prog.markTokenUsed(inv.inv);
-    t.said = INVITE_USED_SAID; /* plant:invite-used */
-    inviteEnd("used"); /* plant:S3-page-used */
-    return t;
+    return why;
   }
 
   /* A session at the team's standing door, on the challenge the key's own hello did not spend: the certificate, this key and its
@@ -2784,9 +2714,8 @@ function createChannel(opts) {
     doorFullNow = full;
     if (typeof o.onDoorFull === "function") o.onDoorFull(full);
   }
-  /* The relay has refused this invitation's token, as spent ("used"), past its end ("ended"), or made before this desk
-     was removed ("removed"), or as naming a lead key not the team's ("other"), or turned a door request away ("turned"). The shell keeps that with the request, which is where the
-     page reads it. */
+  /* The relay has refused this door request as made before this desk was removed ("removed"), or turned it away ("turned"). The
+     shell keeps that with the request, which is where the page reads it. */
   function inviteEnd(kind) {
     if (typeof o.onInviteEnd === "function") o.onInviteEnd(kind);
   }
@@ -2822,8 +2751,6 @@ function createChannel(opts) {
 
   async function ensureSession() {
     const id = ctx().inviteId;
-    /* A session of another invitation's, where this one is fresh: its own session is opened (board 918). */
-    if (session && session.by === "invite" && id && session.inv !== id && prog.tokenSpent(id) === false && prog.inviteSent(id) === false) return openSession(); /* plant:new-invite-session */
     if (session && session.by === "invite" && (id ? prog.inviteSent(id) === true : prog.state().invited === true)) {
       const k = await keySession();
       if (k.ok) return k;
@@ -3175,21 +3102,20 @@ function createChannel(opts) {
       if (sealing.byInvite) op.inviteId = ctx().inviteId;
       let u = await upload(op, who, sealing);
       if (u.why && u.why.reason === "superseded" && await lapsed(op)) u = await upload(op, who, sealing); /* plant:unchain */
-      if (u.ok && op.byInvite) forgetWrap(); /* plant:S3-wrap-gone */
       if (u.ok) { floorlessFile = null; floorlessTries = 0; room(""); continue; }
       if (u.lim) { if (u.lim.reason === "rate") { if (sawReplay) scheduleCounterRetry(); return u.lim; } room(u.lim.reason); prog.refusedOut(op, u.lim); continue; }
       /* door-full here is a door request sent late while the door is full, asked again at the next cycle as a rate is. */
       if (u.r.status === 0 || u.r.status >= 500 || ["rate", "door-full", "no-hello", "nonce-stale", "hello-replay"].indexOf(u.why.reason) >= 0) {
-        /* The invitation's one upload, and no reply: the relay may already hold it, and a later token-spent is that upload. */
+        /* The request's one upload, and no reply: the relay may already hold it, and a later token-spent is that upload. */
         if (op.byInvite && u.r.status === 0) prog.markReplyLost(op.inviteId, u.blob && u.blob.id);
         if (sawReplay) scheduleCounterRetry();
         return u.why;
       }
-      /* The invitation's one upload whose reply was lost: the relay already has it, and token-spent on the retry is that
-         upload. It counts as sent, the wrap is forgotten, and the next cycle reads the answer. */
+      /* The request's one upload whose reply was lost: the relay already has it, and token-spent on the retry is that
+         upload. It counts as sent, and the next cycle reads the answer. */
       let spentSent = false;
       spentSent = !!(op.byInvite && u.why && u.why.reason === "token-spent" && u.blob && prog.replyLost(op.inviteId)); /* plant:spent-sent */
-      if (spentSent) { prog.sentOut(op, u.blob); forgetWrap(); continue; }
+      if (spentSent) { prog.sentOut(op, u.blob); continue; }
       /* true: the relay answered. That refusal waits; it is not kept by content hash. */
       room(u.why.reason);
       const waits = prog.refusedOut(op, u.why, true);
@@ -3280,48 +3206,6 @@ function createChannel(opts) {
     if (sockDown) sockWaitFrom = 0;
   }
   const socketLive = () => !!sock && (sock.opens !== true || sockLive);
-
-  /* The invitation's wrap, fetched once the session is open, and only until the invitation's one upload: after it the wrap
-     is not asked for and its key is forgotten, since the relay deletes the wrap and an enrolled desk reads the team through
-     the roster's wrap. This tree's relay has no wrap route, so a 404 is said as nothing. No answer, or a 500, stays "need"
-     and is asked again. No refusal of this ask stops the cycle: a spent or ended token is the hello's refusal, said where
-     the hello is made, and here it only means there is no wrap to read. */
-  async function pullWrap() {
-    const inv = typeof o.invite === "function" ? o.invite() : null;
-    const key = inv && toBytes(inv.wrapKey);
-    if (!key || key.length !== 32 || wrapPhase !== "need") return { ok: true };
-    if (invitedNow()) { forgetWrap(); return { ok: true }; } /* plant:S3-wrap-once */
-    const r = await authed("GET", "wrap");
-    if (r.status === 200 && table(r.json) && table(r.json.wrap)) { wrapHeld = r.json.wrap; wrapPhase = "held"; return { ok: true }; }
-    if (!r.status || r.status >= 500) return { ok: true };
-    wrapPhase = "none"; /* plant:S3-wrap-refused */
-    return { ok: true };
-  }
-
-  /* The invitation's one upload is the end of the wrap: it is not asked for again and the shell is told to let its key go.
-     Said again after a restart, where the program remembers the upload and the shell may still hold the key. */
-  function forgetWrap() {
-    wrapPhase = "none";
-    wrapHeld = null;
-    if (typeof o.onWrapGone === "function") o.onWrapGone();
-  }
-
-  /* Opened against the team file this program holds. openInviteWrap refuses an epoch that file does not carry before it
-     decrypts. The team key is handed to the shell, which keeps it and forgets the wrap key. A refusal is said once and
-     the key is not installed; the invitation's one upload still goes. */
-  async function openHeldWrap() {
-    if (wrapPhase !== "held") return { ok: true };
-    const inv = typeof o.invite === "function" ? o.invite() : null;
-    const key = inv && toBytes(inv.wrapKey);
-    const team = prog.heldTeam();
-    if (!key || key.length !== 32 || !team || !team.doc) return { ok: true };
-    const opened = B.openInviteWrap(key, { wrap: wrapHeld, teamDoc: team.doc, teamId: team.doc.id, relayTeamId: o.rt, invitationId: inv.inv });
-    if (!opened.ok) { wrapPhase = "bad"; wrapHeld = null; sayOnce(opened.said); return { ok: true }; }
-    if (typeof o.onTeamKey === "function") o.onTeamKey(opened.epoch, opened.key); /* plant:wrap-open */
-    wrapPhase = "opened";
-    wrapHeld = null;
-    return { ok: true };
-  }
 
   /* The lead's answer opened, or null. The counters it returns are not kept: the blob is not a team file. A bad blob is
      not a halt. */
@@ -3549,8 +3433,6 @@ function createChannel(opts) {
       const w = await withdrawOwed(); /* plant:e4-withdraw-send */
       return w || pullAnswer();
     }
-    const w = await pullWrap();
-    if (!w.ok) return w;
     if (prog.suspect()) {
       const fresh = await copyIsNew();
       if (fresh === true) prog.forgetRelay();
@@ -3558,7 +3440,6 @@ function createChannel(opts) {
     }
     const c = await catchUp(); /* plant:catch-up-first */
     if (!c.ok) { refusedLapse(c); return c; }
-    await openHeldWrap();
     await retryPending();
     const f = await flush();
     if (answerDue) await writeAnswer(answerDue);
@@ -3566,19 +3447,8 @@ function createChannel(opts) {
     return f;
   }
 
-  /* A not-enrolled answer for an invitation the relay has not taken yet: the team or the token is still on its way.
-     A swept team that the relay no longer knows is not this wait, and neither is an invitation already spent. */
-  function awaitingEnrol(r) {
-    if (!r || r.ok || r.reason !== "not-enrolled") return false;
-    const inv = typeof o.invite === "function" ? o.invite() : null;
-    if (!inv || !HEX32.test(String(inv.inv)) || prog.tokenSpent(inv.inv) !== false) return false;
-    const last = prog.lapse();
-    if (last && last.swept !== null && relayNow() >= last.swept) return false;
-    if (!enrolWaitFrom) enrolWaitFrom = clock();
-    return clock() - enrolWaitFrom <= ENROL_WAIT_MS;
-  }
   /* The relay has taken this desk off the team. Stop asking. The shell says so; a channel with no listener keeps the
-     poll it had, so a new invitation registered after the removal can still be tried (961c). */
+     poll it had. */
   function hushRemoved() {
     running = false;
     clearTimeout(retryTimer);
@@ -3599,7 +3469,6 @@ function createChannel(opts) {
         try {
           const r = await cycle();
           if (r && r.ok) {
-            enrolWaitFrom = 0;
             backoff = RETRY_MIN_MS;
             if (typeof o.onHere === "function") o.onHere();
           }
@@ -3610,7 +3479,6 @@ function createChannel(opts) {
             if (resumed && resumed.ok) {
               const followed = await cycle();
               if (followed && followed.ok) {
-                enrolWaitFrom = 0;
                 backoff = RETRY_MIN_MS;
                 if (typeof o.onHere === "function") o.onHere();
                 return;
@@ -3618,11 +3486,7 @@ function createChannel(opts) {
             }
             hushRemoved(); return; /* plant:h35-removed-hush */
           }
-          else if (awaitingEnrol(r)) {
-            clearTimeout(retryTimer);
-            if (running) { retryTimer = setTimeout(kick, backoff); if (retryTimer.unref) retryTimer.unref(); } /* plant:h35-enrol-retry */
-            backoff = Math.min(backoff * 2, RETRY_MAX_MS);
-          } else if (r && r.doorFull === true) {
+          else if (r && r.doorFull === true) {
             /* The team's door is full for the moment: the knock goes again by itself, RETRY_MIN_MS doubling to RETRY_MAX_MS and then
                every RETRY_MAX_MS, until a slot frees and the request is taken. */
             clearTimeout(retryTimer);
@@ -3745,12 +3609,11 @@ function createChannel(opts) {
 
 module.exports = {
   HEAD_AHEAD_MS, headEditions,
-  TEAM_NAME, ECHO_MS, BRANCH_PREFIX, HEAD_PREFIX, INVITE_SEAL_INFO, DESK_COPY_INFO, ANSWER_INFO, ANSWER_NAME, INVITE_UPLOAD_MAX,
+  TEAM_NAME, ECHO_MS, BRANCH_PREFIX, HEAD_PREFIX, DESK_COPY_INFO, ANSWER_INFO, ANSWER_NAME, INVITE_UPLOAD_MAX,
   SESSION_KEEP_MS, REMOVED_KEEP_MS, REMOVED_CLOCK_AHEAD_MS, WAITING_SAID, FORK_SAID, STRANDED_SAID, LAPSE_STATES, RELAY_CHALLENGE_MS,
   lapseKept, lapseStep,
   DOOR_SEAL_INFO, DOOR_HELLO_LABEL, doorSealKey, doorHelloBytes,
-  pathKey, canon, signedBytes, helloBytes, inviteSealKey, inviteWrapKey, deskCopyOf, leadCopyOf, answerKey, relayOf, rosterOf, branchIdOf, inPlace, diskIO, writeWhole, stateOf,
-  inviteWrapAad: B.inviteWrapAad, sealInviteWrap: B.sealInviteWrap, openInviteWrap: B.openInviteWrap, openWrap: B.openWrap,
+  pathKey, canon, signedBytes, helloBytes, deskCopyOf, leadCopyOf, answerKey, relayOf, rosterOf, branchIdOf, inPlace, diskIO, writeWhole, stateOf,
   inviteRefusedSignedBytes: B.inviteRefusedSignedBytes, inviteRefusedGenuine: B.inviteRefusedGenuine,
   createProgram, createChannel, newestEdition,
   /* The two signature kinds, each under its own prefix, so neither verifies as the other (E5). */
