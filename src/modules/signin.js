@@ -931,7 +931,7 @@ function signinJoinRefusedHtml(kind){
   /* An offered row's Join that took no seat (the shell's signinOfferSaid). */
   if(k==="offer-ended") return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("The time to join has ended. Ask the team leader for an invitation."))+'</p>'; /* plant:offer-ended-said */
   if(k==="offer-waiting") return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("This request is no longer accepted and waits for an answer again."))+'</p>'; /* plant:offer-waiting-said */
-  if(k==="offer-refused") return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("This request could not be completed. Ask the team leader for an invitation."))+'</p>'; /* plant:offer-refused-said */
+  if(k==="offer-refused") return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("The team leader refused the join. Ask the team leader for an invitation."))+'</p>'; /* plant:offer-refused-said */
   if(k==="unreached") return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("The sign-in service could not be reached."))+'</p>'; /* plant:offer-unreached-said */
   return '<p class="sgn-cap sgn-join-no" role="status">'+esc(t("This invitation could not be accepted. Ask the team leader for a new one."))+'</p>';
 }

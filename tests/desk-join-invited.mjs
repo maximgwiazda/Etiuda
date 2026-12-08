@@ -645,7 +645,7 @@ CASES.pageOfferSaid = async (pg) => {
   const P = pg || PG, v = Object.assign({}, VIEWS.noteam, { invited: PAGE_OFFERED }), out = [];
   const lines = { "offer-ended": "The time to join has ended. Ask the team leader for an invitation.",
     "offer-waiting": "This request is no longer accepted and waits for an answer again.",
-    "offer-refused": "This request could not be completed. Ask the team leader for an invitation." };
+    "offer-refused": "The team leader refused the join. Ask the team leader for an invitation." };
   let answer = null;
   hostOn(v, { signinJoin: () => Promise.resolve(answer) });
   storage.lsSet("eUiLang", "en");

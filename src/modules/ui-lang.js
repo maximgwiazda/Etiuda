@@ -1527,7 +1527,7 @@ UI_STRINGS.pl={
   "The time to join {TEAM} ended on {DATE}.":"Czas na dołączenie minął dnia {DATE}. Zespół: {TEAM}.",
   "The time to join has ended. Ask the team leader for an invitation.":"Czas na dołączenie minął. Należy poprosić lidera zespołu o zaproszenie.",
   "This request is no longer accepted and waits for an answer again.":"Ta prośba nie jest już przyjęta i ponownie czeka na odpowiedź.",
-  "This request could not be completed. Ask the team leader for an invitation.":"Tej prośby nie udało się dokończyć. Należy poprosić lidera zespołu o zaproszenie.",
+  "The team leader refused the join. Ask the team leader for an invitation.":"Dołączenie zostało odrzucone przez lidera zespołu. Należy poprosić lidera zespołu o zaproszenie.",
   "This invitation could not be accepted. Ask the team leader for a new one.":"Nie udało się przyjąć zaproszenia. Należy poprosić lidera zespołu o nowe.",
   "Sign in again, then select Join.":"Należy zalogować się ponownie, a potem wybrać Dołącz.",
   "No seat is free on this licence. Select Join again when one is free.":"W tej licencji nie ma wolnego miejsca. Należy ponownie wybrać Dołącz, gdy miejsce się zwolni.",
