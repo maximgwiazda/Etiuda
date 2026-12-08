@@ -2382,7 +2382,7 @@ function createCore(deps) {
     const goneRec = store.get("gone:" + m.writer);
     if (goneRec && !registeredAfter(inv, goneRec)) return no("removed"); /* plant:invite-removed */
     if (!keyFirst && !deskKeyMatches(m.writer, pub)) return no("bad-signature");
-    if (pub === team.lead.pub) return no("no-hello"); /* plant:invite-lead-pub */
+    if (pub === team.lead.pub) return no("no-hello");
     const ownDesk = !!(goneRec && registeredAfter(inv, goneRec) && m.place === "desk:" + goneRec.desk);
     let atDesk = true;
     atDesk = typeof m.place === "string" && m.place.indexOf("desk:") === 0; /* plant:S3-invite-place */
