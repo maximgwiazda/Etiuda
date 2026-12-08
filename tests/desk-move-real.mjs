@@ -13,11 +13,14 @@
  * the move's own join turned away by the new team's door is said to the page (moveHeld "turned"). (mr4) A working copy the settle
  * owes the new team and cannot write yet is still owed after a restart: the owing in the envelope, the text in the history. (mr5)
  * An answer the desk sealed to the old lead's box keeps its text in the history, and the settle owes it to the new team as it is.
+ * (mr6) The team ended on its relay renews the sign-in once, at an instant drawn inside the minute, at most hourly; a renewal that
+ * fails leaves the daily path's state as it was, shows the member nothing new, and the next renewal still takes the move door.
  *
- * WHAT IS STOOD IN. Electron, the registry (tests/reg-stand.cjs, machine policy as a .reg export), and four shell functions put in
+ * WHAT IS STOOD IN. Electron, the registry (tests/reg-stand.cjs, machine policy as a .reg export), and shell functions put in
  * another form inside the loaded shell: signinState (the held seat, so the certificate and move door are this run's), relayRun and
- * relaySoon (no relay is reached), and, in mr1's second case alone, policyHoldsTeam, standing for a policy read that changes between
- * the settle's look and its leave. The certificate root is this run's own (relay/test/grant-kit.cjs) in NOTE_ROOT's place.
+ * relaySoon (no relay is reached), and, in mr1's first case alone, policyHoldsTeam, standing for a policy read that changes between
+ * the settle's look and its leave; in mr6, signinRenewNow (no provider is asked), sendJoin (counted) and the global setTimeout (the
+ * timer's delay read, its call made by the leg). The certificate root is this run's own (relay/test/grant-kit.cjs) in NOTE_ROOT's place.
  *
  * EVERY GUARD IS SHOWN RED (mr-plants): the line carrying its plant tag is put in another form in the loaded text and the same case
  * is run again; nothing on disk is touched. Skipped under ETIUDA_PLANTS=off.
@@ -40,7 +43,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const C = nodeRequire(path.join(ROOT, "relay", "core.cjs"));
 const K = nodeRequire(path.join(ROOT, "relay", "test", "grant-kit.cjs"));
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const LEGS = 5, PLANTS = 8;
+const LEGS = 6, PLANTS = 11;
 const EXPECTED = LEGS + (PLANTS_OFF ? 0 : PLANTS);
 
 const SHIPPED = shellText(ROOT);
@@ -286,18 +289,68 @@ function answerRun(src) {
   row.ok = wrote === true && took === true && settled === true && owed.length === 1 && row.ask && row.team && row.desk;
   return { ok: row.ok, detail: brief(row) };
 }
+/* mr6: the team ended on its relay renews the sign-in once, at an instant spread inside the minute and at most hourly; a renewal that
+   fails leaves the daily path as it was, shows the member nothing new, and the next renewal still takes the move. */
+async function endedRun(src) {
+  REG.policy = null;
+  const D = loadDesk("mr6-" + hex(3), src), T = teamOn(D), B = teamAhead();
+  D.peek("globalThis.__renews = 0; globalThis.__joins = 0; sendJoin = () => { globalThis.__joins++; };"
+    + " signinRenewNow = () => { globalThis.__renews++; return Promise.reject(new Error('unreached')); }; 0");
+  const ended = "relayLapseTold({ step: 'ended', until: 1, readOnly: null, swept: null })";
+  const daily = () => D.peek("JSON.stringify([signinTimer, signinResumeAt, signinSeatRenewAt, signinEndAsked, signinPressAt, signinSaid])");
+  const viewBefore = D.peek("JSON.stringify(signinView())"), dailyBefore = daily();
+  const timers = [], realSet = globalThis.setTimeout;
+  globalThis.setTimeout = (fn, ms) => { timers.push({ fn, ms }); return { unref() {} }; };
+  const row = {};
+  try {
+    D.peek("relayLapseTold({ step: 'lapsed', until: 1, readOnly: null, swept: null }); 0");
+    row.lapsedArms = timers.length;
+    D.peek(ended);
+    const first = timers.slice(row.lapsedArms);
+    row.endedArms = first.length;
+    row.inMinute = first.every(t => Number.isFinite(t.ms) && t.ms >= 0 && t.ms < 60000);
+    D.peek(ended);
+    row.whileArmed = timers.length - row.lapsedArms - first.length;
+    first.forEach(t => t.fn());
+    await new Promise(r => realSet(r, 20));
+    row.renews = D.peek("globalThis.__renews");
+    let n = timers.length;
+    D.peek(ended);
+    row.insideHour = timers.length - n;
+    n = timers.length;
+    D.peek("signinEndedAt -= 60 * 60 * 1000 + 1; " + ended);
+    row.afterHour = timers.length - n;
+    /* Each desk of a team draws its own instant: sixty draws, every one inside the minute, spread over it. */
+    const delays = [];
+    for (let i = 0; i < 60; i++) { n = timers.length; D.peek("signinEndedAt = 0; signinEndedTimer = null; " + ended); if (timers.length > n) delays.push(timers[timers.length - 1].ms); }
+    row.spread = delays.length === 60 && delays.every(ms => ms >= 0 && ms < 60000) && Math.min(...delays) < 15000 && Math.max(...delays) >= 45000;
+    row.joins = D.peek("globalThis.__joins");
+  } finally {
+    globalThis.setTimeout = realSet;
+  }
+  D.peek("signinEndedTimer = null; 0");
+  row.daily = daily() === dailyBefore;
+  row.shown = D.peek("JSON.stringify(signinView())") === viewBefore;
+  /* The daily renewal that reaches the service runs signinMoveNow (plant:move-renew): the door it brings is still taken. */
+  seatWith(D, T.rt, B);
+  row.takenLater = D.peek("signinMoveNow()");
+  row.ok = row.lapsedArms === 0 && row.endedArms === 1 && row.inMinute && row.whileArmed === 0 && row.renews === 1 && row.insideHour === 0
+    && row.afterHour === 1 && row.spread && row.joins === 65 && row.daily && row.shown && row.takenLater === true;
+  return { ok: row.ok, detail: brief(row) };
+}
 
 const CASES = {
   mr1: [leaveRun, "a settle lets go only teams really gone: forgetLead keeping the team left keeps the move; policy naming the old lead after the take holds the move and lets the new team go; policy unread waits with both kept"],
   mr2: [secondRun, "a second order before the first settles, chained or corrected, shows the team shown before and lets go every team it superseded once the last new team's catalog has come"],
   mr3: [staleRun, "a join not yet done elsewhere does not hold a move: it is taken, and the join's team goes with the team left at the settle; the move's own join turned away is said to the page"],
   mr5: [answerRun, "an answer sealed to the old lead's box by the shell's own writeAnswer keeps its text, and the settle owes it to the new team as it is, ask and team the old ones"],
+  mr6: [endedRun, "the team ended on its relay renews the sign-in once, at an instant drawn inside the minute and at most hourly; a renewal that fails leaves the daily path as it was, shows nothing new, and the next renewal still takes the move"],
   mr4: [restartRun, "a working copy the settle owes the new team and cannot write yet is still owed after a restart, its text read back from the history"],
 };
 const results = {};
 for (const [id, [fn, line]] of Object.entries(CASES)) {
   let r;
-  try { r = fn(null); } catch (e) { r = { ok: false, detail: "threw " + (e && e.stack ? e.stack.split("\n").slice(0, 3).join(" ") : e) }; }
+  try { r = await fn(null); } catch (e) { r = { ok: false, detail: "threw " + (e && e.stack ? e.stack.split("\n").slice(0, 3).join(" ") : e) }; }
   results[id] = r.ok === true;
   check(r.ok === true, id + " " + line + ": " + r.detail);
 }
@@ -313,6 +366,10 @@ const PLANTED = [
     "    .filter(() => false);", "a superseded move's teams are never let go"],
   ["mr5", "  if (toLead) historyKeep(at.dest, inner, true); /* plant:answer-kept */", "", "an answer sealed to the old lead's box keeps no text, so a move cannot resend it"],
   ["mr1", "    if (held) row.moveHeld = held; /* plant:move-held-row */", "", "the team's row never says policy holds the move"],
+  ["mr6", "  if (v && v.step === \"ended\") signinTeamEnded(); /* plant:ended-renews */", "", "the team ended on its relay renews nothing until the daily renewal"],
+  ["mr6", "  if (signinEndedAt && now >= signinEndedAt && now - signinEndedAt < SIGNIN_ENDED_GAP_MS) return false; /* plant:ended-gap */", "",
+    "the team ended renews at every telling, however often"],
+  ["mr6", "  wait = Math.floor(Math.random() * SIGNIN_ENDED_SPREAD_MS); /* plant:ended-spread */", "", "every desk of an ended team renews at the same instant"],
   ["mr2", "  const shown = t && (t.shows || t.from); /* plant:move-shows */", "  const shown = t && t.from;", "a chained order shows the empty mirror of the team it leaves"],
 ];
 for (const [id, from, to, what] of PLANTED) {
@@ -320,7 +377,7 @@ for (const [id, from, to, what] of PLANTED) {
   if (PLANTS_OFF) { console.log("  skip " + line); continue; }
   if (SRC.split(from).length !== 2) { check(false, line + ": plant anchor not in the shell once"); continue; }
   let r;
-  try { r = CASES[id][0](SRC.replace(from, () => to)); } catch (e) { r = { ok: false }; }
+  try { r = await CASES[id][0](SRC.replace(from, () => to)); } catch (e) { r = { ok: false }; }
   check(results[id] === true && r.ok !== true, line);
 }
 check(regStand.held(), "no reg call reached the machine: " + regStand.said());

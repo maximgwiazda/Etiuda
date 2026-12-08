@@ -7207,7 +7207,7 @@ function relayRun() {
       heedTeam();
     },
     /* The team's lapse moved a step, so the page is told now. */
-    onLapse: () => sendJoin(theWindow),
+    onLapse: v => relayLapseTold(v),
     /* The push socket went down while the asking works, or came back: the team's row says so. */
     onSocket: () => sendJoin(theWindow),
     /* The team's lead key was seen in two hands, so the page is told now. */
@@ -12344,6 +12344,28 @@ function signinResumeRenew() {
   if (signinResumeAt && now >= signinResumeAt && now - signinResumeAt < SIGNIN_RESUME_GAP_MS) return; /* plant:resume-gap */
   signinResumeAt = now;
   signinRenewNow().catch(() => {}); /* plant:resume-renew */
+}
+/* THE TEAM ENDED ON ITS RELAY (the lapse step "ended", met at the push socket's close or the next hello): most often its members were
+   moved, and the service issues their move doors before it ends the team, so a renewal now brings this desk's. One renewal at an
+   instant drawn inside SIGNIN_ENDED_SPREAD_MS, so a team's desks do not ask at once, and at most one in SIGNIN_ENDED_GAP_MS; a renewal
+   missed or failed leaves the daily one as it was, and nothing is shown. */
+const SIGNIN_ENDED_SPREAD_MS = 60 * 1000, SIGNIN_ENDED_GAP_MS = 60 * 60 * 1000;
+let signinEndedAt = 0, signinEndedTimer = null;
+function signinTeamEnded() {
+  if (PLACED_ASIDE || signinEndedTimer) return false;
+  const now = Date.now();
+  if (signinEndedAt && now >= signinEndedAt && now - signinEndedAt < SIGNIN_ENDED_GAP_MS) return false; /* plant:ended-gap */
+  signinEndedAt = now;
+  let wait = 0;
+  wait = Math.floor(Math.random() * SIGNIN_ENDED_SPREAD_MS); /* plant:ended-spread */
+  signinEndedTimer = setTimeout(() => { signinEndedTimer = null; signinRenewNow().catch(() => {}); }, wait);
+  if (signinEndedTimer && signinEndedTimer.unref) signinEndedTimer.unref();
+  return true;
+}
+/* The relay channel's lapse view moved: the page told, and a team ended renews the sign-in. */
+function relayLapseTold(v) {
+  if (v && v.step === "ended") signinTeamEnded(); /* plant:ended-renews */
+  sendJoin(theWindow);
 }
 function armSigninRenew() {
   if (PLACED_ASIDE || harnessLaunch() || signinTimer || !net || typeof net.fetch !== "function") return; /* plant:renew-harness */
