@@ -5082,7 +5082,10 @@ function heedTeam() {
   if (deskKeys === undefined) deskKeys = readDesk();
   /* Nothing is pinned, barred or unbarred while machine policy has not answered; the file is heeded once it does. */
   if (policyWaits()) return; /* plant:heed-waits */
-  const root = catalogFolder();
+  /* The team file heeded is the one in the mirror of the relay the channel follows, the new team's while a move still shows the team
+     left (catalogFolder), so its admission is read; elsewhere the two are the same folder. */
+  const here = relayHere();
+  const root = here ? relayMirrorOf(here.rt) : catalogFolder(); /* plant:heed-relay-mirror */
   if (!folderAnswers(root)) return;
   const file = path.join(root, TEAM_NAME);
   const stamp = [file, fileStamp(file), fileStamp(path.join(root, RING_NAME)), deskBranch ? deskBranch.box.pub : "",
