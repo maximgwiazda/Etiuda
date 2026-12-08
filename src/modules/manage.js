@@ -125,7 +125,7 @@ function mgCardOpensWithHtml(m){
   if(!raw) return "";
   const stripped = stripLeadingGreetingAndPax(raw);
   const escStr = esc(stripped.replace(/\s+/g, " ").trim());
-  return escStr.replace(/\{([A-Z][A-Z0-9]*)(?::([^{}]*))?\}/g, (match, name) => '<span class="lw-tok">' + name + '</span>');
+  return escStr.replace(/\{([A-Z][A-Z0-9_]*)(?::([^{}]*))?\}/g, (match, name) => '<span class="lw-tok">' + name + '</span>');
 }
 
 function mgCardLangsText(m){

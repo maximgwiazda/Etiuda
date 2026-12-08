@@ -13053,7 +13053,7 @@ What is typed here stays in this browser.`;
     E_VERSION: () => E_VERSION
   });
   var E_VERSION = "2.0.0-dev";
-  var E_BUILT = "2026-12-08";
+  var E_BUILT = "2026-12-09";
 
   // src/modules/affinity.js
   var affinity_exports = {};
@@ -40375,7 +40375,7 @@ What is typed here stays in this browser.`;
     if (!raw) return "";
     const stripped = stripLeadingGreetingAndPax(raw);
     const escStr = esc(stripped.replace(/\s+/g, " ").trim());
-    return escStr.replace(/\{([A-Z][A-Z0-9]*)(?::([^{}]*))?\}/g, (match, name) => '<span class="lw-tok">' + name + "</span>");
+    return escStr.replace(/\{([A-Z][A-Z0-9_]*)(?::([^{}]*))?\}/g, (match, name) => '<span class="lw-tok">' + name + "</span>");
   }
   function mgCardLangsText(m) {
     return CONTENT_LANGS.filter((code) => !!cardText(m, "body", code)).join(", ");
