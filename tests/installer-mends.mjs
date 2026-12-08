@@ -46,7 +46,7 @@
  *       h  the runner's call sites use the helpers above
  *       i  the small readings: the programs an event names, the watcher's clock, the log's bytes, the temp folder
  *       j  the watcher reads the stub's pid file only once it is whole
- *       k  after Finish is pressed, any box of the phase's own processes fails the phase, one box enough, its text quoted
+ *       k  from the Finish page on, any box of the phase's own processes fails the phase, one box enough, its text quoted
  * Each check is followed by its controls: one deciding line changed in memory, which must read red alone.
  */
 import { spawnSync } from "node:child_process";
@@ -1327,53 +1327,62 @@ check(lg.ok, "im13d short-stage reads the failure log the installer writes: the 
   check(fileLogged !== NSH && !tryOr(() => logRule(LEGS, fileLogged), { ok: false }).ok, "im13d control: etiudaStageEnd logging another step reads red");
 }
 
-/* im13k: a box after Finish. Samples in the watcher's jsonl shape; the hosted catch ended with Finish pressed again on the Finish page
-   beside the boxes the Setup process itself put up. After the first sample that pressed Finish, a box of the phase's own processes
-   fails the phase, one box enough, its text quoted; a box new in that same sample was on screen before the press. A box beside the
-   wizard is already two Setup windows; a box alone once the wizard has gone was seen by nothing before this rule. */
+/* im13k: a box on or after the Finish page. Samples in the watcher's jsonl shape. From the first sample that shows the Finish page
+   (its header on the page line) or presses its Finish, a box of the phase's own processes first seen in that sample or later fails
+   the phase, one box enough, its text quoted. The hosted catch is its own case: its last line, as the runner wrote it, shows the
+   Finish page, the first Finish press and eleven invalid-opcode boxes in one sample. A box beside the wizard is already two Setup
+   windows; a box alone once the wizard has gone, and any box in the uninstall phase, were seen by nothing before this rule. */
+const REAL_FINISH_LINE = String.raw`{"t":29.7,"w":1796749267705,"setup":1,"others":0,"wins":12,"wpp":12,"hung":0,"new":[{"hwnd":1442276,"pid":9888,"title":"Etiuda QA Test Service Setup","kind":"box","text":"Installer corrupted: invalid opcode","hung":false},{"hwnd":1638914,"pid":9888,"title":"Etiuda QA Test Service Setup","kind":"box","text":"Installer corrupted: invalid opcode","hung":false},{"hwnd":1966456,"pid":9888,"title":"Etiuda QA Test Service Setup","kind":"box","text":"Installer corrupted: invalid opcode","hung":false},{"hwnd":2425178,"pid":9888,"title":"Etiuda QA Test Service Setup","kind":"box","text":"Installer corrupted: invalid opcode","hung":false},{"hwnd":1638968,"pid":9888,"title":"Etiuda QA Test Service Setup","kind":"box","text":"Installer corrupted: invalid opcode","hung":false},{"hwnd":2163036,"pid":9888,"title":"Etiuda QA Test Service Setup","kind":"box","text":"Installer corrupted: invalid opcode","hung":false},{"hwnd":1901070,"pid":9888,"title":"Etiuda QA Test Service Setup","kind":"box","text":"Installer corrupted: invalid opcode","hung":false},{"hwnd":787030,"pid":9888,"title":"Etiuda QA Test Service Setup","kind":"box","text":"Installer corrupted: invalid opcode","hung":false},{"hwnd":2556440,"pid":9888,"title":"Etiuda QA Test Service Setup","kind":"box","text":"Installer corrupted: invalid opcode","hung":false},{"hwnd":1376830,"pid":9888,"title":"Etiuda QA Test Service Setup","kind":"box","text":"Installer corrupted: invalid opcode","hung":false},{"hwnd":1048946,"pid":9888,"title":"Etiuda QA Test Service Setup","kind":"box","text":"Installer corrupted: invalid opcode","hung":false}],"pressed":["wizard \u0026Finish (id1) on Installation Complete / Setup was completed successfully."],"page":["Installation Complete / Setup was completed successfully. [\u0026Run Etiuda QA Test Service=1]"]}`;
 const afterFinishRule = src => {
   let judge = null;
   try { judge = new Function(constLine(src, "RNR_FINISH") + fnText(src, "rnrJudge") + "\nreturn rnrJudge;")(); } catch (e) { return { ok: false, why: "unread: " + e.message }; }
-  const SP = 4242, UNP = 5151, STRANGER = 777;
+  const SP = 9888, UNP = 5151, STRANGER = 777;
   const FIN = "wizard &Finish (id1) on Installation Complete / Setup was completed successfully.";
+  const FPAGE = "Installation Complete / Setup was completed successfully. [&Run Etiuda QA Test Service=1]";
   const UFIN = "wizard &Finish (id1) on Uninstallation Complete / Uninstall was completed successfully.";
+  const UPAGE = "Uninstallation Complete / Uninstall was completed successfully. []";
   const BOX = "Installer corrupted: invalid opcode";
-  const procs = [{ pid: SP, ppid: 900, name: "etiuda-test-service-setup.exe", cmd: "\"C:\\lab\\etiuda-test-service-setup.exe\"" }];
-  const wiz = { hwnd: 1001, pid: SP, title: "Etiuda Test Service Setup", kind: "wizard", text: "", hung: false };
-  const box = (pid, text, n) => ({ hwnd: 2000 + (n || 0), pid, title: "Etiuda Test Service Setup", kind: "box", text, hung: false });
+  const procs = [{ pid: SP, ppid: 904, name: "Etiuda-Test-Service-2.0.0-dev-Setup.exe", cmd: "Etiuda-Test-Service-2.0.0-dev-Setup.exe" }];
+  const wiz = { hwnd: 852548, pid: SP, title: "Etiuda QA Test Service Setup", kind: "wizard", text: "", hung: false };
+  const box = (pid, text, n) => ({ hwnd: 2000 + (n || 0), pid, title: "Etiuda QA Test Service Setup", kind: "box", text, hung: false });
   const at = (t, wins, extra) => Object.assign({ t, w: 1700000000000 + Math.round(t * 1000), setup: 1, others: 0, wins, wpp: wins, hung: 0 }, extra || {});
-  const parse = rows => rows.map(r => JSON.stringify(r)).join("\n").split("\n").map(l => JSON.parse(l));
-  const head = [at(1.2, 1, { procs, new: [wiz], pressed: ["wizard &Next > (id1) on Choose Installation Options / Who should this application be installed for?"] }),
-    at(24.8, 1, { page: ["Installation Complete / Setup was completed successfully. [Run Etiuda Test Service=1; &Finish=0]"] })];
+  const parse = rows => rows.map(r => (typeof r === "string" ? r : JSON.stringify(r))).join("\n").split("\n").map(l => JSON.parse(l));
+  /* As the hosted pages went: options, the folder, then Installing until the Finish page. */
+  const head = [at(1.2, 0, { procs }), at(2.0, 1, { new: [wiz], pressed: ["wizard &Next > (id1) on  / "], page: [" /  []"] }),
+    at(8.2, 1, { pressed: ["wizard &Next > (id1) on Choose Installation Options / Who should this application be installed for?"],
+      page: ["Choose Installation Options / Who should this application be installed for? [Anyone who uses this computer (&all user=0; Only for &me (runneradmin)=1]"] }),
+    at(23.5, 1, { page: ["Installing / Please wait while Etiuda QA Test Service is being installed. []"] })];
   const exit = [at(31.0, 0, { setup: 0 }), at(32.2, 0, { setup: 0 })];
-  /* One box alone: Finish at 27.2, the wizard gone at 28.4, the box new at 29.7. */
-  const caught = parse(head.concat([at(27.2, 1, { pressed: [FIN] }), at(28.4, 0),
-    at(29.7, 1, { new: [box(SP, BOX)] })], exit));
-  const named = j => j.faults.filter(f => /after Finish/.test(f));
+  const named = j => j.faults.filter(f => /Finish page/.test(f));
   const cases = {};
+  /* One box alone: the Finish page and its press at 27.2, the wizard gone at 28.4, the box new at 29.7. */
+  const caught = parse(head.concat([at(27.2, 1, { pressed: [FIN], page: [FPAGE] }), at(28.4, 0), at(29.7, 1, { new: [box(SP, BOX)] })], exit));
   const one = judge(caught, { setupRules: true });
   cases.oneBox = one.faults.length === 1 && named(one).length === 1 && named(one)[0].indexOf("\"" + BOX + "\"") >= 0 && /^a box /.test(named(one)[0]);
   cases.oneBoxAnyPhaseRules = named(judge(caught, {})).length === 1;
-  const clean = judge(parse(head.concat([at(27.2, 1, { pressed: [FIN] }), at(28.4, 1)], exit)), { setupRules: true });
+  const clean = judge(parse(head.concat([at(27.2, 1, { pressed: [FIN], page: [FPAGE] }), at(28.4, 1)], exit)), { setupRules: true });
   cases.noBox = clean.faults.length === 0;
-  const beforeRows = parse(head.slice(0, 1).concat([at(10.1, 2, { new: [box(SP, "A notice before the install")], pressed: ["box OK: A notice before the install"] }), at(11.3, 1)],
-    head.slice(1), [at(27.2, 1, { pressed: [FIN] }), at(28.4, 1)], exit));
+  const beforeRows = parse(head.slice(0, 2).concat([at(5.1, 2, { new: [box(SP, "A notice before the install")], pressed: ["box OK: A notice before the install"] }), at(6.3, 1)],
+    head.slice(2), [at(27.2, 1, { pressed: [FIN], page: [FPAGE] }), at(28.4, 1)], exit));
   const before = judge(beforeRows, { setupRules: true });
   cases.boxBefore = before.faults.join("|") === "2 Setup windows at once|2 Setup windows in one process" && before.boxes.indexOf("A notice before the install") >= 0;
-  const same = judge(parse(head.concat([at(27.2, 2, { new: [box(SP, BOX)], pressed: [FIN] })], exit)), { setupRules: true });
-  cases.sameSample = named(same).length === 0;
-  const stranger = judge(parse(head.concat([at(27.2, 1, { pressed: [FIN] }), at(28.4, 1, { new: [box(STRANGER, "Another program's box")] })], exit)), { setupRules: true });
+  /* The hosted catch: its last line verbatim, the first sample with the Finish page and its press, beside eleven boxes. */
+  const real = judge(parse(head.concat([REAL_FINISH_LINE])), { setupRules: true });
+  cases.realLine = named(real).length === 1 && /^11 boxes on or after the Finish page: "Installer corrupted: invalid opcode"$/.test(named(real)[0]);
+  /* A box on the Finish page before any press of it (the press waits 2.5 s after the last). */
+  const onPage = judge(parse(head.concat([at(27.2, 1, { page: [FPAGE] }), at(28.4, 2, { new: [box(SP, BOX)] }), at(29.7, 1, { pressed: [FIN] })], exit)), { setupRules: true });
+  cases.onFinishPage = named(onPage).length === 1;
+  const installing = judge(parse(head.concat([at(25.0, 2, { new: [box(SP, BOX)] }), at(27.2, 1, { pressed: [FIN], page: [FPAGE] })], exit)), { setupRules: true });
+  cases.boxWhileInstalling = named(installing).length === 0;
+  const stranger = judge(parse(head.concat([at(27.2, 1, { pressed: [FIN], page: [FPAGE] }), at(28.4, 1, { new: [box(STRANGER, "Another program's box")] })], exit)), { setupRules: true });
   cases.stranger = stranger.faults.length === 0;
-  const storm = judge(parse(head.concat([at(27.2, 1, { pressed: [FIN] }), at(29.7, 12, { new: Array.from({ length: 11 }, (_, i) => box(SP, BOX, i)), pressed: [FIN] })], exit)), { setupRules: true });
-  /* The hosted catch as it was written: eleven boxes beside the wizard, Finish pressed again. */
-  cases.elevenOneLine = named(storm).length === 1 && /^11 boxes /.test(named(storm)[0]) && named(storm)[0].split(BOX).length === 2;
-  const pl = judge(parse(head.concat([at(27.2, 1, { pressed: ["wizard &Zako\u0144cz (id1) on Instalacja zako\u0144czona / Instalacja zosta\u0142a uko\u0144czona."] }),
-    at(28.4, 1, { new: [box(SP, BOX)] })], exit)), { setupRules: true });
-  cases.polish = named(pl).length === 1;
-  /* The uninstall phase owns its windows (the watcher keeps only the uninstaller's family), so every box after its Finish counts. */
-  const unProcs = [{ pid: 6000, ppid: 900, name: "Uninstall Etiuda Test Service.exe", cmd: "" }, { pid: UNP, ppid: 6000, name: "Un_A.exe", cmd: "" }];
-  const unRows = parse([at(0.8, 1, { setup: 1, others: 1, procs: unProcs, new: [Object.assign({}, wiz, { pid: UNP, title: "Etiuda Test Service Uninstall" })] }),
-    at(9.0, 1, { pressed: [UFIN] }), at(10.2, 1, { new: [box(UNP, BOX)] }), at(11.4, 0, { setup: 0, others: 0 })]);
+  const pl = judge(parse(head.concat([at(27.2, 1, { page: ["Zako\u0144czono instalacj\u0119 / Instalacja zosta\u0142a zako\u0144czona pomy\u015blnie. []"] }), at(28.4, 1, { new: [box(SP, BOX)] })], exit)), { setupRules: true });
+  const plPress = judge(parse(head.concat([at(27.2, 1, { pressed: ["wizard &Zako\u0144cz (id1) on  / "] }), at(28.4, 1, { new: [box(SP, BOX)] })], exit)), { setupRules: true });
+  cases.polish = named(pl).length === 1 && named(plPress).length === 1;
+  /* The uninstall phase owns its windows (the watcher keeps only the uninstaller's family), so every box from its Finish page on counts. */
+  const unProcs = [{ pid: 6000, ppid: 904, name: "Uninstall Etiuda QA Test Service.exe", cmd: "" }, { pid: UNP, ppid: 6000, name: "Un_A.exe", cmd: "" }];
+  const unRows = parse([at(2.1, 1, { setup: 1, others: 1, procs: unProcs, new: [Object.assign({}, wiz, { pid: UNP, title: "Etiuda QA Test Service Uninstall" })] }),
+    at(8.3, 1, { pressed: [UFIN], page: [UPAGE] }), at(9.5, 1, { new: [box(UNP, BOX)] }), at(10.7, 0, { setup: 0, others: 0 })]);
   cases.uninstall = named(judge(unRows, { setupRules: false, hungRule: true, ownWindows: true })).length === 1;
   cases.uninstallClean = judge(unRows.slice(0, 2).concat(unRows.slice(3)), { setupRules: false, hungRule: true, ownWindows: true }).faults.length === 0;
   /* Wired: the phase passes whether it owns its windows and records the count; the watcher chooses only an option button (radio, style 4
@@ -1381,18 +1390,21 @@ const afterFinishRule = src => {
   cases.wired = /rnrJudge\(samples, \{ setupRules: o\.setupRules, hungRule: o\.hungRule, ownWindows: o\.ownWindows \}\)/.test(src)
     && /rec\.f\(tag \+ "-after-finish", /.test(src) && /if \(\$bs -eq 4 -or \$bs -eq 9\)/.test(src);
   const off = Object.keys(cases).filter(k => !cases[k]);
-  return { ok: !off.length, why: off.join(",") + (off.length ? " (one: " + JSON.stringify(one && one.faults) + ")" : "") };
+  return { ok: !off.length, why: off.join(",") + (off.length ? " (the hosted line: " + JSON.stringify(real && real.faults) + ")" : "") };
 };
 const af = afterFinishRule(LEGS);
-check(af.ok, "im13k after Finish is pressed, in an install or an uninstall phase, a box of the phase's own processes fails it, one box"
-  + " enough, in one line quoting its text: one invalid-opcode box alone once the wizard has gone reads red, the hosted catch's eleven"
-  + " beside Finish pressed again read as one line, the Polish Finish counts; no box after Finish, a box before it, a box new in the sample that"
-  + " pressed Finish and another program's box leave the verdict as it was; the Run box is never touched", af.why);
+check(af.ok, "im13k from the first sample showing the Finish page or pressing its Finish, in an install or an uninstall phase, a box of the"
+  + " phase's own processes first seen then or later fails it, one box enough, in one line quoting its text: the hosted catch's last line"
+  + " (the Finish page, its first press and eleven invalid-opcode boxes in one sample) reads red as one line, so do one box alone once the"
+  + " wizard has gone, a box on the Finish page before its press and the Polish page or Finish; no box, a box before the Finish page and"
+  + " another program's box leave the verdict as it was; the Run box is never touched", af.why);
 {
   const lifted = liftLine(LEGS, "after-finish-box", "");
   check(!!lifted && !afterFinishRule(lifted).ok, "im13k control: the rule taken out, so a box after Finish passes, reads red");
   const anyone = liftLine(LEGS, "after-finish-ours", "  const ours = () => true;");
   check(!!anyone && !afterFinishRule(anyone).ok, "im13k control: a box of any process counted reads red");
+  const pressOnly = liftLine(LEGS, "finish-from-page", "    if ((s.pressed || []).some((p) => RNR_FINISH.press.test(String(p).replace(/&/g, \"\")))) finish = true;");
+  check(!!pressOnly && !afterFinishRule(pressOnly).ok, "im13k control: the Finish page not read, only its press, reads red");
 }
 
 console.log("\n#counts checks=" + asserted + " failed=" + failed + " notRun=" + notRun);
