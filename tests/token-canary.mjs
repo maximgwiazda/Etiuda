@@ -156,7 +156,7 @@ check("0a", "the content languages carry en and pl, so the eight states are eigh
 /* 0e: the typed world reaches fill(). Were it not to, "typed" would repeat "empty" and the eight
    states would be four, with every branch that needs a value untried. */
 {
-  const probe = "{PAX}|{ROLE}|{AGENT}|{INTENT}";
+  const probe = "{NAME}|{ROLE}|{AGENT}|{INTENT}";
   setWorld(true); const typed = I.fill(probe, card, false, "en");
   setWorld(false); const empty = I.fill(probe, card, false, "en");
   const want = [TYPED.pax, TYPED.role, TYPED.agent, TYPED.intent];

@@ -248,7 +248,7 @@ try {
   const lampAfterWho = pickAnswer("copy", { id: "c-lamp", vi: 0 });
   const deskPax = document.getElementById("pax");
   check(whoRes && whoRes.who === "" && deskPax && deskPax.value === "Jan Kowalski"
-    && lampAfterWho && /Jan Kowalski/.test(lampAfterWho.text) && !/Anna/.test(lampAfterWho.text),
+    && lampAfterWho && /Jan,/.test(lampAfterWho.text) && !/Anna/.test(lampAfterWho.text),
     "1t setting the customer name through the picker fills the desk's name and the replies, and with no conversation open the answer names none: "
     + JSON.stringify([whoRes && whoRes.who, deskPax && deskPax.value, lampAfterWho && lampAfterWho.text]));
   pickAnswer("who", { name: "Anna Nowak" });
@@ -706,7 +706,7 @@ try {
   const whoInputInDoc = /<input\s+id="who"[^>]*hidden/.test(doc2);
   const whoKeydown = /key\s*===\s*"Tab"[\s\S]*?who\.focus\(\)/.test(doc2) && /who\.addEventListener\("blur"/.test(doc2);
   check(typeof pickerPage.E_PICK.who === "function" && whoRes2 && whoRes2.who === "" && deskPax2 && deskPax2.value === "Jan Kowalski"
-    && lampAfterWho2 && /Jan Kowalski/.test(lampAfterWho2) && !/Anna/.test(lampAfterWho2) && whoInputInDoc && whoKeydown,
+    && lampAfterWho2 && /Jan,/.test(lampAfterWho2) && !/Anna/.test(lampAfterWho2) && whoInputInDoc && whoKeydown,
     "2I setting the customer name through the picker's bridge fills the desk's name and replies, and #who in the picker is an input: "
     + JSON.stringify([whoRes2 && whoRes2.who, deskPax2 && deskPax2.value, lampAfterWho2 && lampAfterWho2.slice(0, 30)]));
   await pickerPage.E_PICK.who("Anna Nowak", "");

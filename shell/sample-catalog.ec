@@ -1717,8 +1717,8 @@
     "pl": "W trakcie, notatka dla pracowni"
    },
    "body": {
-    "en": "For {ROLE}. A question from the chat, {PAX}: [question]. I've promised an answer by [time]; could you let me know before then? Thank you. {INIT}",
-    "pl": "Dla: {ROLE}. Pytanie z czatu, {PAX}: [pytanie]. Odpowiedź obiecano do [godzina]; czy uda się zdążyć? Dziękuję. {INIT}"
+    "en": "For {ROLE}. A question from the chat, {NAME_NOMINATIVE}: [question]. I've promised an answer by [time]; could you let me know before then? Thank you. {INIT}",
+    "pl": "Dla: {ROLE}. Pytanie z czatu, {NAME_NOMINATIVE}: [pytanie]. Odpowiedź obiecano do [godzina]; czy uda się zdążyć? Dziękuję. {INIT}"
    },
    "note": {
     "en": "For the studio's own chat, never the customer's: fill in the question and the time promised.",
@@ -1737,8 +1737,8 @@
     "pl": "W trakcie, przekazanie rozmowy"
    },
    "body": {
-    "en": "For {ROLE}. A chat to take over, {PAX}. Order [order number]; the matter: [matter]; promised so far: [promise]. Thank you. {INIT}",
-    "pl": "Dla: {ROLE}. Rozmowa do przejęcia, {PAX}. Zamówienie [numer zamówienia]; sprawa: [sprawa]; dotąd obiecano: [obietnica]. Dziękuję. {INIT}"
+    "en": "For {ROLE}. A chat to take over, {NAME_NOMINATIVE}. Order [order number]; the matter: [matter]; promised so far: [promise]. Thank you. {INIT}",
+    "pl": "Dla: {ROLE}. Rozmowa do przejęcia, {NAME_NOMINATIVE}. Zamówienie [numer zamówienia]; sprawa: [sprawa]; dotąd obiecano: [obietnica]. Dziękuję. {INIT}"
    },
    "note": {
     "en": "Pasted to the colleague taking over, never to the customer.",
