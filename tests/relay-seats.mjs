@@ -1272,7 +1272,7 @@ async function main() {
     w.R.clock.now += 40 * MIN;
     const resume = await helloWith(w, j, { seat: late });
     const ok = named.status === 200 && opened(hello) && refused(list, "not-enrolled") && own.status === 404 && opened(resume);
-    return { ok, detail: brief({ named: said(named), tokenHello: said(hello), listed: said(list), own: said(own), resume: said(resume) }) };
+    return { ok, detail: brief({ named: said(named), knock: said(hello), listed: said(list), own: said(own), resume: said(resume) }) };
   }
   async function freedDoorScene() {
     const w = await team({ seats: true }), j = joiner(w, "j"), early = certFor(j.pub, w.licence, T0, DAY);
