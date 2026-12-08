@@ -903,7 +903,7 @@ function signinInviteJoinHtml(x){
 function signinOfferedLine(x){
   const day=x.until ? doorDay(x.until, Date.now()) : "";
   if(x.ended) return named(x.team ? named(t("The time to join {TEAM} ended on {DATE}."),"{TEAM}",x.team) : t("The time to join ended on {DATE}."),"{DATE}",day); /* plant:offered-ended-line */
-  if(x.passed) return x.lead ? named(t("Select Join to send the request to the licence owner: {OWNER}."),"{OWNER}",x.lead) : t("Select Join to send the request to the licence owner."); /* plant:offered-passed-line */
+  if(x.passed) return x.lead ? named(t("The request to join now goes to the licence owner: {OWNER}. Select Join to send it."),"{OWNER}",x.lead) : t("The request to join now goes to the licence owner. Select Join to send it."); /* plant:offered-passed-line */
   const line=x.team ? named(x.lead ? named(t("{LEAD} has accepted the request to join {TEAM}."),"{LEAD}",x.lead) : t("The team leader has accepted the request to join {TEAM}."),"{TEAM}",x.team)
     : x.lead ? named(t("{LEAD} has accepted this account's request."),"{LEAD}",x.lead) : t("The team leader has accepted this account's request."); /* plant:offered-teamless */
   return day ? line+" "+named(t("Join by {DATE}."),"{DATE}",day) : line;

@@ -553,7 +553,7 @@ function leaveFirstWords(o,team){
 /* A lead's Accept that waits for this account's press, the row's own sentence: who accepted and which team; one passed to the licence's
    owner says Join sends the request to the owner; one on no team names none, nothing standing in for it. */
 function offeredWho(lead, team, passed){
-  if(passed) return lead ? t("Select Join to send the request to the licence owner: {OWNER}.").split("{OWNER}").join(lead) : t("Select Join to send the request to the licence owner."); /* plant:confirm-passed */
+  if(passed) return lead ? t("The request to join now goes to the licence owner: {OWNER}. Select Join to send it.").split("{OWNER}").join(lead) : t("The request to join now goes to the licence owner. Select Join to send it."); /* plant:confirm-passed */
   if(!team) return lead ? t("{LEAD} has accepted this account's request.").split("{LEAD}").join(lead) : t("The team leader has accepted this account's request.");
   return (lead ? t("{LEAD} has accepted the request to join {TEAM}.").split("{LEAD}").join(lead) : t("The team leader has accepted the request to join {TEAM}.")).split("{TEAM}").join(team);
 }

@@ -696,7 +696,7 @@ CASES.pageOfferedKinds = async (pg, tj) => {
   const v = rows => Object.assign({}, VIEWS.noteam, { invited: rows });
   const pe = drawn(v(PAGE_PASSED), "en", pg), pp = drawn(v(PAGE_PASSED), "pl", pg), te = drawn(v(PAGE_TEAMLESS), "en", pg), tp = drawn(v(PAGE_TEAMLESS), "pl", pg);
   const ended = [Object.assign({}, PAGE_TEAMLESS[0], { ended: true })], ee = drawn(v(ended), "en", pg), ep = drawn(v(ended), "pl", pg);
-  const passedEn = "Select Join to send the request to the licence owner: Olga.", passedPl = fill(tablePl("Select Join to send the request to the licence owner: {OWNER}."), { "{OWNER}": "Olga" });
+  const passedEn = "The request to join now goes to the licence owner: Olga. Select Join to send it.", passedPl = fill(tablePl("The request to join now goes to the licence owner: {OWNER}. Select Join to send it."), { "{OWNER}": "Olga" });
   const teamlessEn = "Cleo has accepted this account's request.", teamlessPl = fill(tablePl("{LEAD} has accepted this account's request."), { "{LEAD}": "Cleo" });
   const endedPl = tablePl("The time to join ended on {DATE}.").split("{DATE}")[0];
   const noStandIn = h => !/ join Team\b|Zespół: Zespół|Team ended/.test(words(h));
