@@ -1410,7 +1410,7 @@ async function startDesk(rec, prog, tag, seconds, done) {
 }
 
 /* short-stage (B5): "an update is swapped in only when every packaged file is present at its exact size". A second build of this
-   tree whose package lacks one listed file (its list still naming it) is run over a whole install: exit 2, the installed copy's
+   tree whose package lacks one listed file (its list still naming it) is run over a whole install: exit 23, the installed copy's
    files and DisplayVersion as they were, and no staging folder left beside it. */
 const SHORT_DIST = () => path.join(LAB, "dist-short");
 function shortSetup(rec) {
@@ -1458,9 +1458,9 @@ async function shortStage(rec) {
     dv: valueOf(regKey(KM.uninstall), "DisplayVersion") === dv && !!dv, staged: fs.existsSync(dir + STAGED) };
   rec.f("exit", facts.exit); rec.f("files-as-they-were", yes(facts.same)); rec.f("changed", few(d.changed.concat(d.gone, d.added)) || 0);
   rec.f("displayversion-kept", yes(facts.dv)); rec.f("staging-left", yes(facts.staged));
-  const ok = facts.exit === 2 && facts.same && facts.dv && !facts.staged;
-  rec.end(ok, ok ? "a package one listed file short was refused with 2: the installed copy, its files and its DisplayVersion as they were, no staging folder left"
-    : "the short package: exit " + facts.exit + " (2 wanted), files as they were " + yes(facts.same) + ", DisplayVersion kept " + yes(facts.dv) + ", staging left " + yes(facts.staged));
+  const ok = facts.exit === 23 && facts.same && facts.dv && !facts.staged;
+  rec.end(ok, ok ? "a package one listed file short was refused with 23: the installed copy, its files and its DisplayVersion as they were, no staging folder left"
+    : "the short package: exit " + facts.exit + " (23 wanted), files as they were " + yes(facts.same) + ", DisplayVersion kept " + yes(facts.dv) + ", staging left " + yes(facts.staged));
 }
 
 /* pre-own-survives (B1): "an install or an update never removes what it did not put there". N for all users into an empty folder;
