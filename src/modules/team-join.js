@@ -249,17 +249,26 @@ function headNamed(list, edition, published){
   return pick;
 }
 /* The lapse the shell judged for a relay team past its grant, or nothing: a team inside its grant sends none. */
-const LAPSE_STEPS=["grace","read-only","lapsed","gone","unknown"];
+const LAPSE_STEPS=["grace","read-only","lapsed","gone","unknown","ended"];
 const instantOk=v=>v===null || Number.isSafeInteger(v);
 function lapseKept(v){
   if(!v || typeof v!=="object" || LAPSE_STEPS.indexOf(v.step)<0 || !instantOk(v.until) || !instantOk(v.readOnly) || !instantOk(v.swept)) return null;
   if(v.step==="grace" && (v.until===null || v.readOnly===null)) return null;
   return {step:v.step, until:v.until, readOnly:v.readOnly, swept:v.swept, seen:v.seen===true};
 }
-/* The one line a team member is told of a lapse, whatever its step (the team leader's own notices are Studio's). */
+/* The one line a team member is told of a lapse, at every step but "ended" (lapseNote); the team leader's own notices are Studio's. */
 const LAPSE_LINE="The team is paused. The team leader has been notified.";
-/* The team's row in Settings says it, for as long as the lapse lasts. */
-function lapseNote(){ return t(LAPSE_LINE); }
+/* The team's row in Settings says it, for as long as the lapse lasts. A team ended on its relay has no team leader to be notified,
+   so it says the first sentence alone. */
+function lapseNote(lapse){
+  if(lapse && lapse.step==="ended") return t("The team is paused."); /* plant:lapse-ended-words */
+  return t(LAPSE_LINE);
+}
+/* Why a move of this team's members left this desk on it: machine policy holds it here, or the new team leader did not let it in. */
+function moveHeldNote(why){
+  if(why==="policy") return t("This team now has another team leader, but the organisation's IT policy keeps this computer with the previous one. The organisation's IT department can change that.");
+  return t("This team now has another team leader, who has not admitted this computer yet. Ask the new team leader to admit it.");
+}
 /* A conflict copy the relay channel kept on this computer beside the team's edition, never sent: one sentence a copy, by its file name,
    for the three the shell names, then one sentence counting the rest. */
 function keptApartNotes(l){
@@ -280,7 +289,7 @@ function syncLapseNotice(){
   lapseUp=want;
   if(!l) return;
   const team=l.team, step=l.lapse.step;
-  eNotice("eTeamLapse", lapseNote(), "", ()=>{
+  eNotice("eTeamLapse", lapseNote(l.lapse), "", ()=>{
     lapseDismissed.add(want);
     if(lapseUp===want) lapseUp="";
     joinAsk("lapse-seen", team, step);
@@ -408,6 +417,7 @@ function joinTook(v,changed){
              if(head) row.head=head;
              const lapse=lapseKept(l.lapse);
              if(lapse) row.lapse=lapse;
+             if(l.moveHeld==="policy"||l.moveHeld==="turned") row.moveHeld=l.moveHeld; /* plant:move-held-kept */
              if(l.asking===true) row.asking=true;
              const fork=forkKept(l.fork);
              if(fork) row.fork=fork;
@@ -958,4 +968,4 @@ function shareDropItem(blobId){
   catch(e){ return Promise.resolve({ok:false}); }
 }
 
-export { openInviteConfirm, lapseNote, keptApartNotes, relayElsewhereNote, wireTeamJoin, teamJoinShown, joinStands, onJoinPainted, teamJoinEmptyHtml, wireTeamJoinEmpty, closeJoinBubble, teamLeads, teamNameOf, teamTitle, teamPolicySaid, relayDesk, leadsNow, leadKeyText, forgetTeamLead, paintJoin, teamCanJoin, inviteHeld, noteCatalogCopy, joinTook, teamContent, teamContentNow, markCatalogPrivate, tellLibrary, onContentChanged, openTeamBubble, closeTeamBubble, teamShareState, shareToTeammate, shareInboxList, shareKeepCard, shareKeptNote, shareDropItem };
+export { openInviteConfirm, lapseNote, moveHeldNote, keptApartNotes, relayElsewhereNote, wireTeamJoin, teamJoinShown, joinStands, onJoinPainted, teamJoinEmptyHtml, wireTeamJoinEmpty, closeJoinBubble, teamLeads, teamNameOf, teamTitle, teamPolicySaid, relayDesk, leadsNow, leadKeyText, forgetTeamLead, paintJoin, teamCanJoin, inviteHeld, noteCatalogCopy, joinTook, teamContent, teamContentNow, markCatalogPrivate, tellLibrary, onContentChanged, openTeamBubble, closeTeamBubble, teamShareState, shareToTeammate, shareInboxList, shareKeepCard, shareKeptNote, shareDropItem };

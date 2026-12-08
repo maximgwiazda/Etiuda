@@ -201,8 +201,9 @@ function envelopeOf(it) {
 
 /* THE LAPSE. A session's reply and since's etiuda-lapse header tell where the team stands by its grants: {state, until,
    readOnly, swept}, state one of LAPSE_STATES (relay/core.cjs lapseOf). A hello's until less RELAY_CHALLENGE_MS is the
-   relay's own time when it answered, so the step is judged by the relay's clock and not this computer's. */
-const LAPSE_STATES = ["working", "read-only", "lapsed", "gone", "unknown"];
+   relay's own time when it answered, so the step is judged by the relay's clock and not this computer's. "ended" is this program's
+   own reading, never the relay's word: the relay knows no team at a hello before the sweep it last told (the service ended it). */
+const LAPSE_STATES = ["working", "read-only", "lapsed", "gone", "unknown", "ended"];
 const RELAY_CHALLENGE_MS = 5 * 60 * 1000;
 const instantOrNull = v => v === null || Number.isSafeInteger(v);
 /* The lapse as told, or null where it is not that shape. */
@@ -2513,9 +2514,12 @@ function createChannel(opts) {
     prog.tellLapse(l);
     noteStep();
   }
-  /* Every session starts here, a refused one included, so the relay's time is read even once the team has stopped. */
+  /* Every session starts here, a refused one included, so the relay's time is read even once the team has stopped. A hello refused
+     not-enrolled is the relay knowing no team at all, before any key is asked (relay/core.cjs challenge). */
+  let helloNoTeam = false;
   async function hello() {
     const ch = await call("POST", "hello", { json: {} });
+    helloNoTeam = ch.status !== 200 && refusalOf(ch).reason === "not-enrolled";
     if (ch.status === 200 && ch.json && Number.isSafeInteger(ch.json.until)) prog.setSkew(ch.json.until - RELAY_CHALLENGE_MS - clock()); /* plant:lapse-clock */
     return ch;
   }
@@ -2528,6 +2532,7 @@ function createChannel(opts) {
     stopped = why.reason === "team-lapsed"; /* plant:lapse-refused */
     if (stopped) told(Object.assign({ until: null, readOnly: null, swept: null }, last, { state: past ? "gone" : "lapsed" }));
     else if (why.reason === "not-enrolled" && past) told(Object.assign({}, last, { state: "gone" })); /* plant:lapse-swept */
+    else if (why.reason === "not-enrolled" && helloNoTeam && !!last && last.state !== "unknown") told(Object.assign({}, last, { state: "ended" })); /* plant:lapse-ended */
     else if (why.reason === "not-enrolled" && (!last || last.state === "unknown")) told({ state: "unknown", until: null, readOnly: null, swept: null }); /* plant:lapse-unknown */
   }
   /* A session opened for a team the relay last said was swept, or whose sweep day has passed by the relay's clock, may meet
@@ -2714,8 +2719,13 @@ function createChannel(opts) {
      join as it ends an invitation's. */
   async function doorSession(ch, who, inv, why) {
     if (!who || !who.privateKey || !HEX64.test(String(who.public)) || !HEX64.test(String(who.box)) || !table(inv.door)) return why;
-    const knock = (c, door) => call("POST", "session", { json: { challenge: c, door, key: who.keyId, pub: who.public, box: who.box,
-      sig: crypto.sign(null, doorHelloBytes(o.rt, c, who.keyId, who.box), who.privateKey).toString("hex") } });
+    /* A join a move began knocks with the move door beside the certificate (relay/core.cjs moveWhy). */
+    const knock = (c, door, move) => {
+      const body = { challenge: c, door, key: who.keyId, pub: who.public, box: who.box,
+        sig: crypto.sign(null, doorHelloBytes(o.rt, c, who.keyId, who.box), who.privateKey).toString("hex") };
+      if (table(move)) body.move = move; /* plant:door-move-sent */
+      return call("POST", "session", { json: body });
+    };
     const taken = x => x.status === 200 && !!x.json && HEX64.test(String(x.json.session)) && HEX32.test(String(x.json.door));
     /* The relay answers a door shut to this licence, a certificate it does not take and a request the lead dropped alike, and the desk
        cannot tell which. So the join is turned away only once a second certificate of this desk's is refused here, the first renewed:
@@ -2745,7 +2755,7 @@ function createChannel(opts) {
     fresh = !sameSeat(door, doorRefused); /* plant:door-refused-kept */
     if (pressNow) fresh = true; /* plant:door-press */
     if (fresh) {
-      r = await knock(ch.json.challenge, door);
+      r = await knock(ch.json.challenge, door, inv.move);
       if (!taken(r)) { const t = judged(r); if (t) return t; }
     }
     if (!r || !taken(r)) {
@@ -2755,7 +2765,7 @@ function createChannel(opts) {
       const next = await hello();
       if (next.status !== 200 || !next.json || !HEX32.test(String(next.json.challenge))) return refusalOf(next);
       door = again.door;
-      r = await knock(next.json.challenge, door);
+      r = await knock(next.json.challenge, door, again.move);
       if (!taken(r)) return judged(r) || refusalOf(r);
     }
     doorRefused = null;
