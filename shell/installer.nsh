@@ -873,6 +873,9 @@ Var etiudaOldUserDir
 Var etiudaDropRoot
 Var etiudaDropList
 Var etiudaRenameTries
+Var etiudaMakeTries
+Var etiudaWholeCode
+Var etiudaWholeWhy
 # Every folder below is removed by the walk that never enters a link (customHeader's ${ETIUDA_REMOVE_TREE}, through
 # etiudaRemoveTree): beside a folder a non-administrator may write, or read from HKCU, each may hold one. This compiles the
 # walk into the installer as well.
@@ -943,8 +946,10 @@ Var etiudaRenameTries
   Pop $R9
 !macroend
 
-# What a failed run says before it ends, where a person is watching: the did-not-finish line, with the exit code.
+# What a failed run says before it ends, where a person is watching: the did-not-finish line, with the exit code. Each step
+# that ends a run has its own code, listed in README.md (Installing silently); the detail log names it, and what failed.
 !macro etiudaFailBox CODE
+  DetailPrint `Setup stopped with code ${CODE}.`
   ${IfNot} ${Silent}
     Push $2
     StrCpy $2 ${CODE}
@@ -1001,8 +1006,8 @@ Var etiudaRenameTries
   StrLen $0 $etiudaBase
   ${If} $0 < 4
     DetailPrint `Not installing into "$INSTDIR", a drive root.`
-    !insertmacro etiudaFailBox 2
-    SetErrorLevel 2
+    !insertmacro etiudaFailBox 20
+    SetErrorLevel 20 # plant:code-drive-root
     Quit
   ${EndIf}
   StrCpy $etiudaStage "$etiudaBase${ETIUDA_STAGE_SUFFIX}"
@@ -1065,16 +1070,26 @@ Var etiudaRenameTries
     SetErrorLevel 1618
     Quit
   ${EndIf}
-  ClearErrors
-  CreateDirectory "$etiudaStage"
-  ${If} ${Errors}
-  ${OrIfNot} ${FileExists} "$etiudaStage\*.*"
-    DetailPrint `Cannot write "$etiudaStage" beside the install.`
-    !insertmacro etiudaStageAbort
-    !insertmacro etiudaFailBox 2
-    SetErrorLevel 2
-    Quit
-  ${EndIf}
+  # A scanner or indexer can hold the parent for a moment: the folder is tried 30 times 2 s apart before the run ends.
+  StrCpy $etiudaMakeTries 0
+  ${Do}
+    ClearErrors
+    CreateDirectory "$etiudaStage"
+    ${IfNot} ${Errors}
+    ${AndIf} ${FileExists} "$etiudaStage\*.*"
+      ${ExitDo}
+    ${EndIf}
+    IntOp $etiudaMakeTries $etiudaMakeTries + 1 # plant:stage-make-own-count
+    ${If} $etiudaMakeTries >= 30
+      DetailPrint `Cannot write "$etiudaStage" beside the install.`
+      !insertmacro etiudaStageAbort
+      !insertmacro etiudaFailBox 21
+      SetErrorLevel 21 # plant:code-stage-folder
+      Quit
+    ${EndIf}
+    DetailPrint `Cannot write "$etiudaStage" yet; trying again.`
+    Sleep 2000 # plant:stage-make-waits
+  ${Loop}
   Pop $0
   SetOutPath "$etiudaStage"
 !macroend
@@ -1088,11 +1103,15 @@ Var etiudaRenameTries
   SetOutPath $PLUGINSDIR
   RMDir /r "$PLUGINSDIR\7z-out"
   StrCpy $1 "1"
+  StrCpy $etiudaWholeCode "22"
+  StrCpy $etiudaWholeWhy ""
   ${IfNot} ${FileExists} "$etiudaStage\${APP_EXECUTABLE_FILENAME}"
     StrCpy $1 "0"
+    StrCpy $etiudaWholeWhy "${APP_EXECUTABLE_FILENAME} is not there"
   ${EndIf}
   ${IfNot} ${FileExists} "$etiudaStage\${UNINSTALL_FILENAME}"
     StrCpy $1 "0"
+    StrCpy $etiudaWholeWhy "${UNINSTALL_FILENAME} is not there"
   ${EndIf}
   Call etiudaStageWhole
   Pop $0
@@ -1100,10 +1119,10 @@ Var etiudaRenameTries
     StrCpy $1 "0"
   ${EndIf}
   ${If} $1 != "1"
-    DetailPrint `The files staged in "$etiudaStage" are not complete.`
+    DetailPrint `The files staged in "$etiudaStage" are not complete: $etiudaWholeWhy.`
     !insertmacro etiudaStageAbort
-    !insertmacro etiudaFailBox 2
-    SetErrorLevel 2
+    !insertmacro etiudaFailBox $etiudaWholeCode
+    SetErrorLevel $etiudaWholeCode # plant:code-stage-whole
     Quit
   ${EndIf}
   WriteINIStr "$etiudaStage\${ETIUDA_FILES}" files "${ETIUDA_FILES}" "installer"
@@ -1204,8 +1223,8 @@ Var etiudaRenameTries
         ${If} $0 != "moved"
           DetailPrint `The installed copy is in "$etiudaAside" and could not be moved back; the next run moves it back first.`
           !insertmacro etiudaStageAbort
-          !insertmacro etiudaFailBox 2
-          SetErrorLevel 2
+          !insertmacro etiudaFailBox 26
+          SetErrorLevel 26 # plant:code-moved-back
           Quit
         ${EndIf}
         StrCpy $etiudaAsideMade "0"
@@ -1431,7 +1450,8 @@ Function etiudaListWalk
 FunctionEnd
 
 # THE STAGE IS WHOLE ("1" on the stack, else "0") when its list's count is there, each numbered entry names a listed file, and
-# each such file opens at the size listed. Its model is shell/install-files.cjs stageProblems.
+# each such file opens at the size listed, a file that will not open tried 30 times 2 s apart. Its model is
+# shell/install-files.cjs stageProblems; a "0" leaves its code and cause in $etiudaWholeCode and $etiudaWholeWhy.
 Function etiudaStageWhole
   Push $R0
   Push $R1
@@ -1440,31 +1460,64 @@ Function etiudaStageWhole
   Push $R4
   Push $R5
   Push $R6
+  Push $R7
   StrCpy $R0 "$etiudaStage\${ETIUDA_FILES}"
   StrCpy $R6 "0"
   ReadINIStr $R1 $R0 "end" "count"
-  StrCmp $R1 "" etiudaWholeOut
-  IntCmp $R1 0 etiudaWholeOut etiudaWholeOut
+  StrCmp $R1 "" etiudaWholeNoCount
+  IntCmp $R1 0 etiudaWholeNoCount etiudaWholeNoCount
   StrCpy $R2 0
   etiudaWholeNext:
     IntCmp $R2 $R1 etiudaWholeYes 0 etiudaWholeYes
     ReadINIStr $R3 $R0 "list" $R2
-    StrCmp $R3 "" etiudaWholeOut
+    StrCmp $R3 "" etiudaWholeNoEntry
     ReadINIStr $R4 $R0 "files" $R3
-    StrCmp $R4 "" etiudaWholeOut
-    ClearErrors
-    FileOpen $R5 "$etiudaStage\$R3" r
-    IfErrors etiudaWholeOut
-    FileSeek $R5 0 END $R3
+    StrCmp $R4 "" etiudaWholeNoEntry
+    IfFileExists "$etiudaStage\$R3" 0 etiudaWholeGone
+    StrCpy $R7 0
+    etiudaWholeOpen:
+      ClearErrors
+      FileOpen $R5 "$etiudaStage\$R3" r
+      IfErrors 0 etiudaWholeOpened
+      IntOp $R7 $R7 + 1 # plant:whole-own-count
+      IntCmp $R7 30 etiudaWholeHeld 0 etiudaWholeHeld
+      IntCmp $R7 1 0 etiudaWholeWait etiudaWholeWait
+      DetailPrint `"$etiudaStage\$R3" is open elsewhere; trying again.`
+      etiudaWholeWait:
+      Sleep 2000 # plant:whole-waits
+      Goto etiudaWholeOpen
+    etiudaWholeOpened:
+    FileSeek $R5 0 END $R7
     FileClose $R5
-    StrCmp $R3 $R4 0 etiudaWholeOut
+    StrCmp $R7 $R4 0 etiudaWholeSize
     IntOp $R2 $R2 + 1
     Goto etiudaWholeNext
   etiudaWholeYes:
   StrCpy $R6 "1"
+  Goto etiudaWholeOut
+  etiudaWholeNoCount:
+    StrCpy $etiudaWholeCode "23"
+    StrCpy $etiudaWholeWhy "$R0 has no count of its files"
+    Goto etiudaWholeOut
+  etiudaWholeNoEntry:
+    StrCpy $etiudaWholeCode "23"
+    StrCpy $etiudaWholeWhy "$R0 names no file at entry $R2"
+    Goto etiudaWholeOut
+  etiudaWholeGone:
+    StrCpy $etiudaWholeCode "23"
+    StrCpy $etiudaWholeWhy "$R3 is not there"
+    Goto etiudaWholeOut
+  etiudaWholeHeld:
+    StrCpy $etiudaWholeCode "24" # plant:code-held
+    StrCpy $etiudaWholeWhy "$R3 stays open elsewhere"
+    Goto etiudaWholeOut
+  etiudaWholeSize:
+    StrCpy $etiudaWholeCode "25"
+    StrCpy $etiudaWholeWhy "$R3 is $R7 bytes, the list says $R4"
   etiudaWholeOut:
   ClearErrors
   StrCpy $R0 $R6
+  Pop $R7
   Pop $R6
   Pop $R5
   Pop $R4

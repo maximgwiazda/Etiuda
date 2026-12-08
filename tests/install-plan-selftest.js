@@ -536,7 +536,8 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
   const osx = require("node:os");
   const ROOT = path.join(__dirname, ".."), DOC = "README.md";
   const APP_OPEN = { file: "shell/installer.nsh", text: () => fs.readFileSync(path.join(ROOT, "shell", "installer.nsh"), "utf8") };
-  const INNER = { "0x666666": "the elevated copy telling its outer copy it was not an administrator, which the outer copy answers with 740" };
+  const INNER = { "0x666666": "the elevated copy telling its outer copy it was not an administrator, which the outer copy answers with 740",
+    "$etiudaWholeCode": "the stage check's own code, 22 to 25, each listed and each set where its cause is found (12g)" };
   const listed = {};
   const docText = fs.existsSync(path.join(ROOT, DOC)) ? fs.readFileSync(path.join(ROOT, DOC), "utf8") : "";
   for (const m of docText.matchAll(/^\|\s*(\d+)\s*\|\s*([^|]+)\|/gm)) listed[m[1]] = m[2].trim();
@@ -595,6 +596,17 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
     "12f every code a silent run can end with is on the list or named here, and each listed failure code has its path: "
     + Object.keys(C.sets).map(v => v + " at " + C.sets[v].join(" ")).join("; ") + (C.stray.length ? "; not listed: " + C.stray.join(", ") : ""));
   ok(codes(files.concat([["planted", "  SetErrorLevel 3"]])).stray.join() === "3", "12f control: a code set nowhere on the list reads red");
+  /* 12g. Each step of the install that can end a run after an uninstall has a code of its own, on the list: 20 the drive root, 21 the
+     stage folder, 22 to 25 the stage check's causes, 26 the older copy not moved back. */
+  const stepCodes = nsh => {
+    const sets = codes([["shell/installer.nsh", nsh]]).sets;
+    const direct = ["20", "21", "26"].every(v => v in sets);
+    const viaCheck = ["22", "23", "24", "25"].every(v => new RegExp('StrCpy \\$etiudaWholeCode "' + v + '"').test(nsh));
+    return direct && viaCheck && ["20", "21", "22", "23", "24", "25", "26"].every(v => v in listed);
+  };
+  ok(stepCodes(open), "12g drive root 20, stage folder 21, stage check 22 to 25 and the older copy not moved back 26 each end a run with a code of their own, each on README's list");
+  ok(!stepCodes(open.replace('StrCpy $etiudaWholeCode "24" # plant:code-held', 'StrCpy $etiudaWholeCode "23"')),
+    "12g control: a held file reported as a missing one reads red");
 }
 
 /* ---- 13. the machine-wide install a deployment tool runs, stage by stage ------------------------------------- */
@@ -1159,10 +1171,10 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
       && /\$\{IfNot\} \$\{FileExists\} "\$etiudaStage\\\$\{UNINSTALL_FILENAME\}"/.test(e)
       /* Was: at least 99 per cent of the size electron-builder measured. Now every listed file at its size (installer-mends im5b, im5c). */
       && /Call etiudaStageWhole\n\s*Pop \$0\n\s*\$\{If\} \$0 != "1"\n\s*StrCpy \$1 "0"/.test(e)
-      && /\$\{If\} \$1 != "1"\n[\s\S]*?!insertmacro etiudaStageAbort\n[\s\S]*?SetErrorLevel 2\n\s*Quit\b/.test(e);
+      && /\$\{If\} \$1 != "1"\n[\s\S]*?!insertmacro etiudaStageAbort\n[\s\S]*?SetErrorLevel \$etiudaWholeCode[^\n]*\n\s*Quit\b/.test(e);
   };
   ok(wholeOnly(NSH), "16c a stage without the program, its uninstaller, or every file its list names at its size is taken"
-    + " back and the run ends 2 before the app is closed");
+    + " back and the run ends with the step's own code, 22 to 25, before the app is closed");
   ok(!wholeOnly(NSH.replace("  Call etiudaStageWhole\n", "")), "16c control: the stage judged without its list reads red");
 
   /* 16d. The swap: out of both folders, the older copy aside, the stage into its place, and the older copy put back where the
@@ -1172,7 +1184,7 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
     const cwd = at(m, "SetOutPath $PLUGINSDIR"), aside = at(m, "!insertmacro etiudaRenameRetry \"$etiudaBase\" \"$etiudaAside\"");
     const into = at(m, "!insertmacro etiudaRenameRetry \"$etiudaStage\" \"$etiudaBase\""), back = at(m, "!insertmacro etiudaRenameRetry \"$etiudaAside\" \"$etiudaBase\"");
     const guarded = /\$\{If\} \$\{FileExists\} "\$etiudaBase\\\$\{APP_EXECUTABLE_FILENAME\}"\n\s*!insertmacro etiudaRenameRetry "\$etiudaBase" "\$etiudaAside"\n\s*\$\{If\} \$0 != "moved"\n[\s\S]*?!insertmacro etiudaStageAbort\n\s*SetErrorLevel 1618\n\s*Quit\n\s*\$\{EndIf\}\n\s*StrCpy \$etiudaAsideMade "1"/.test(m);
-    const restore = /!insertmacro etiudaRenameRetry "\$etiudaStage" "\$etiudaBase"\n\s*\$\{If\} \$0 != "moved"\n\s*\$\{If\} \$etiudaAsideMade == "1"\n\s*!insertmacro etiudaRenameRetry "\$etiudaAside" "\$etiudaBase"\n\s*\$\{If\} \$0 != "moved"\n[\s\S]*?SetErrorLevel 2\n\s*Quit\n\s*\$\{EndIf\}\n\s*StrCpy \$etiudaAsideMade "0"\n\s*\$\{EndIf\}\n[\s\S]*?!insertmacro etiudaStageAbort\n\s*SetErrorLevel 1618\n\s*Quit\b/.test(m);
+    const restore = /!insertmacro etiudaRenameRetry "\$etiudaStage" "\$etiudaBase"\n\s*\$\{If\} \$0 != "moved"\n\s*\$\{If\} \$etiudaAsideMade == "1"\n\s*!insertmacro etiudaRenameRetry "\$etiudaAside" "\$etiudaBase"\n\s*\$\{If\} \$0 != "moved"\n[\s\S]*?SetErrorLevel 26[^\n]*\n\s*Quit\n\s*\$\{EndIf\}\n\s*StrCpy \$etiudaAsideMade "0"\n\s*\$\{EndIf\}\n[\s\S]*?!insertmacro etiudaStageAbort\n\s*SetErrorLevel 1618\n\s*Quit\b/.test(m);
     const r = code(macro(nsh, "etiudaRenameRetry"));
     /* WAS: the count kept in $0. NOW: in $etiudaRenameTries, which nothing else writes, so no other code can reset the wait. */
     const tries = /Rename "\$\{FROM\}" "\$\{TO\}"/.test(r) && /\$\{If\} \$etiudaRenameTries < 30\n\s*Sleep 2000/.test(r)
@@ -1180,7 +1192,7 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
     return cwd > -1 && cwd < aside && aside < into && into < back && guarded && restore && tries;
   };
   ok(swapRestores(NSH), "16d the swap leaves both folders first, sets the older copy aside, renames the stage into its place, and"
-    + " where that will not go puts the older copy back and ends 1618 (2 only if even that fails); each rename tried 30 times 2 s apart");
+    + " where that will not go puts the older copy back and ends 1618 (26 only if even that fails); each rename tried 30 times 2 s apart");
   ok(!swapRestores(NSH.replace("        !insertmacro etiudaRenameRetry \"$etiudaAside\" \"$etiudaBase\"\n", "")),
     "16d control: the older copy left aside when the stage cannot take its place reads red");
   ok(!swapRestores(NSH.replace("!macro etiudaSwap\n  Push $0\n  SetOutPath $PLUGINSDIR\n", "!macro etiudaSwap\n  Push $0\n")),
@@ -1456,7 +1468,7 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
      it was; the survivor is not the run's to remove again. */
   const refusesSurvivor = nsh => {
     const b = code(macro(nsh, "etiudaStageBegin"));
-    const m = /\n\s*!insertmacro etiudaRemoveTree "\$etiudaStage"\n\s*\$\{If\} \$\{FileExists\} "\$etiudaStage\\\*\.\*"\n\s*\$\{OrIf\} \$\{FileExists\} "\$etiudaStage"\n([\s\S]*?)\n\s*\$\{EndIf\}\n\s*ClearErrors\n\s*CreateDirectory "\$etiudaStage"\n/.exec(b);
+    const m = /\n\s*!insertmacro etiudaRemoveTree "\$etiudaStage"\n\s*\$\{If\} \$\{FileExists\} "\$etiudaStage\\\*\.\*"\n\s*\$\{OrIf\} \$\{FileExists\} "\$etiudaStage"\n([\s\S]*?)\n\s*\$\{EndIf\}\n\s*StrCpy \$etiudaMakeTries 0\n\s*\$\{Do\}\n\s*ClearErrors\n\s*CreateDirectory "\$etiudaStage"\n/.exec(b);
     if (!m) return false;
     const block = m[1];
     return /!insertmacro etiudaFailBox 1618\n\s*SetErrorLevel 1618\n\s*Quit$/.test(block.trim())

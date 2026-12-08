@@ -86,12 +86,12 @@ function replay(nsh, entry, fsys, vars, args) {
   const bodies = {};
   for (const name of ["etiudaListWalk", "etiudaStageWhole"]) {
     const b = fnOf(nsh, name);
-    if (b) bodies[name] = code(b);
+    if (b) bodies[name] = code(b).map(l => l.replace(/\s+[#;] ?plant:\S+$/, ""));
   }
   if (!bodies[entry]) return null;
   const V = Object.assign({ $R0: "", $R1: "", $R2: "", $R3: "", $R4: "", $R5: "", $R6: "", $0: "", $1: "" }, vars);
   const stack = (args || []).slice(), finds = [], handles = [];
-  let errors = false, steps = 0;
+  let errors = false, steps = 0, sleeps = 0;
   const DEF = { ETIUDA_FILES: "etiuda-files.ini", APP_EXECUTABLE_FILENAME: "Etiuda.exe" };
   const val = tok => String(tok).replace(/^"(.*)"$/, "$1").replace(/^'(.*)'$/, "$1")
     .replace(/\$\{(\w+)\}|\$(R\d|\d|etiuda\w+)/g, (m, d, v) => d ? (DEF[d] !== undefined ? DEF[d] : m) : (V["$" + v] !== undefined ? V["$" + v] : m));
@@ -155,18 +155,20 @@ function replay(nsh, entry, fsys, vars, args) {
       else if (op === "Rename") rename(val(t[1]), val(t[2]));
       else if (op === "Delete") { const q = parentOf(val(t[1])); if (fsys.files.has(q) && !(fsys.locked && fsys.locked.has(q))) fsys.files.delete(q); else errors = true; }
       else if (op === "RMDir") { const p = val(t[t.length - 1]), q = parentOf(p); if (t[1] === "/r") throw new Error("RMDir /r in a walk"); if (fsys.links.has(q)) fsys.links.delete(q); else if (fsys.dirs.has(q) && !kids(q).length) fsys.dirs.delete(q); }
-      else if (op === "FileOpen") { const q = parentOf(val(t[2])); if (fsys.files.has(q)) { handles.push(q); V[t[1]] = "h" + (handles.length - 1); } else { errors = true; V[t[1]] = ""; } }
+      else if (op === "FileOpen") { const q = parentOf(val(t[2])), held = fsys.held && fsys.held.get(q); if (held) { if (held !== Infinity) fsys.held.set(q, held - 1); errors = true; V[t[1]] = ""; } else if (fsys.files.has(q)) { handles.push(q); V[t[1]] = "h" + (handles.length - 1); } else { errors = true; V[t[1]] = ""; } }
       else if (op === "FileSeek") { const q = handles[+String(V[t[1]]).slice(1)]; V[t[4]] = String(fsys.files.get(q).size); }
       else if (op === "FileClose") { /* nothing held */ }
       else if (op === "IfErrors") { const was = errors; errors = false; go(was ? t[1] : t[2]); }
       else if (op === "ClearErrors") errors = false;
       else if (op === "Goto") go(t[1]);
+      else if (op === "Sleep") sleeps++;
+      else if (op === "DetailPrint") { /* nothing shown here */ }
       else if (op === "Call") run(t[1]);
       else throw new Error("the replay does not know " + l);
     }
   };
   run(entry);
-  return { fsys, stack, V };
+  return { fsys, stack, V, sleeps };
 }
 
 /* ---- im1: the walks ---- */
@@ -394,17 +396,16 @@ const wholeAgrees = nsh => {
 const w1 = wholeAgrees(NSH);
 check(w1.ok, "im5b etiudaStageWhole, replayed, answers whole for a whole stage and not whole for a file a byte short, a file missing,"
   + " no list, a list cut before its count and a numbered entry lost, as the model does, and leaves the registers as it found them", JSON.stringify(w1.out));
-check(!wholeAgrees(NSH.replace("StrCmp $R3 $R4 0 etiudaWholeOut", "Goto etiudaWholeOut\n    StrCmp $R3 $R4 0 etiudaWholeOut").replace(/Goto etiudaWholeOut\n(\s*StrCmp \$R3 \$R4 0 etiudaWholeOut)/, "$1".replace("$1", "Nop"))).ok
-  || !wholeAgrees(NSH.replace("    StrCmp $R3 $R4 0 etiudaWholeOut\n", "")).ok,
+check(!wholeAgrees(NSH.replace("    StrCmp $R7 $R4 0 etiudaWholeSize\n", "")).ok,
   "im5b control: the size compare taken out, so a short file passes, reads red");
-check(!wholeAgrees(NSH.replace("  StrCmp $R1 \"\" etiudaWholeOut\n", "  StrCpy $R1 3\n")).ok,
+check(!wholeAgrees(NSH.replace("  StrCmp $R1 \"\" etiudaWholeNoCount\n", "  StrCpy $R1 3\n")).ok,
   "im5b control: a list without its count taken as whole reads red");
 
 const endTakesBack = (nsh, cfg) => {
   const e = code(macro(nsh, "etiudaStageEnd"));
   const call = e.indexOf("Call etiudaStageWhole");
   const flag = e[call + 1] === "Pop $0" && e[call + 2] === "${If} $0 != \"1\"" && e[call + 3] === "StrCpy $1 \"0\"";
-  const abort = e.indexOf("${If} $1 != \"1\"") > call && /\$\{If\} \$1 != "1"\n[\s\S]*?!insertmacro etiudaStageAbort\n[\s\S]*?SetErrorLevel 2\nQuit/.test(e.join("\n"));
+  const abort = e.indexOf("${If} $1 != \"1\"") > call && /\$\{If\} \$1 != "1"\n[\s\S]*?!insertmacro etiudaStageAbort\n[\s\S]*?SetErrorLevel \$etiudaWholeCode[^\n]*\nQuit/.test(e.join("\n"));
   const extras = e.findIndex(l => l === "WriteINIStr \"$etiudaStage\\${ETIUDA_FILES}\" files \"${UNINSTALL_FILENAME}\" \"installer\"") > e.indexOf("${If} $1 != \"1\"")
     && e.includes("WriteINIStr \"$etiudaStage\\${ETIUDA_FILES}\" files \"${ETIUDA_FILES}\" \"installer\"");
   const sizeGone = !/APP_64_UNPACKED_SIZE/.test(e.join("\n"));
@@ -413,7 +414,7 @@ const endTakesBack = (nsh, cfg) => {
   return { ok: call > -1 && flag && abort && extras && sizeGone && hooks, call, flag, abort, extras, sizeGone, hooks };
 };
 const e1 = endTakesBack(NSH, CFG);
-check(e1.ok, "im5c etiudaStageEnd takes the stage back and ends 2 unless every listed file is there at its size, in place of the 99"
+check(e1.ok, "im5c etiudaStageEnd takes the stage back and ends with its own code unless every listed file is there at its size, in place of the 99"
   + " per cent size compare, then adds what the installer wrote to the list; electron-builder.js writes the list after packing and after"
   + " signing", JSON.stringify(e1));
 check(!endTakesBack(NSH.replace("  Call etiudaStageWhole\n", ""), CFG).ok, "im5c control: the stage judged without its list reads red");
@@ -584,6 +585,55 @@ else {
   check(!leftRefused(NSH.replace(/\n(\s*)Abort # plant:uninstall-left-stops/, "\n$1Nop"), TPL_UN).ok, "im9 control: the run going on to a success reads red");
   check(!leftRefused(NSH.replace("SetErrorLevel 2 # plant:uninstall-left-code", "SetErrorLevel 0"), TPL_UN).ok, "im9 control: the run ending 0 reads red");
 }
+
+/* ---- im11: EACH STEP THAT CAN END AN INSTALL AFTER AN UNINSTALL HAS A CODE OF ITS OWN, AND A HOLD THAT PASSES IS WAITED OUT ----
+   The stage check (etiudaStageWhole, replayed) tries a file that is there and will not open 30 times and then names it, with code 24; a
+   missing file is 23 and a file at another size 25, each naming the file; the drive root, the stage folder and the older copy not
+   moved back are 20, 21 and 26, the stage folder tried 30 times before it ends the run. */
+const heldStage = (held, mutate) => stage(t => { t.held = new Map(held); if (mutate) mutate(t); });
+const judged = (nsh, held, mutate) => {
+  const t = heldStage(held, mutate);
+  const r = tryOr(() => replay(nsh, "etiudaStageWhole", t, { $etiudaStage: "S", $R0: "keep-r0" }, []), null);
+  return r ? { said: r.stack[r.stack.length - 1], code: r.V.$etiudaWholeCode, why: r.V.$etiudaWholeWhy, sleeps: r.sleeps } : null;
+};
+const waits = nsh => {
+  const brief = judged(nsh, [["S\\resources\\app.asar", 5]]);
+  const stuck = judged(nsh, [["S\\resources\\app.asar", Infinity]]);
+  const gone = judged(nsh, [], t => t.files.delete("S\\locales\\pl.pak"));
+  const short = judged(nsh, [], t => t.files.set("S\\resources\\app.asar", F(5)));
+  const ok = !!brief && brief.said === "1" && brief.sleeps === 5
+    && !!stuck && stuck.said === "0" && stuck.code === "24" && /resources\\app\.asar/.test(stuck.why) && stuck.sleeps === 29
+    && !!gone && gone.said === "0" && gone.code === "23" && /locales\\pl\.pak/.test(gone.why) && gone.sleeps === 0
+    && !!short && short.said === "0" && short.code === "25" && /resources\\app\.asar/.test(short.why) && /\b5\b/.test(short.why) && /\b6\b/.test(short.why);
+  return { ok, brief, stuck, gone, short };
+};
+const wt1 = waits(NSH);
+check(wt1.ok, "im11a a staged file held open for a moment is waited out (tried 30 times 2 s apart); one held to the end is code 24 and"
+  + " named, a missing one 23, one at another size 25, each naming the file", JSON.stringify(wt1));
+check(!waits(NSH.replace("      IntCmp $R7 30 etiudaWholeHeld 0 etiudaWholeHeld\n", "      Goto etiudaWholeHeld\n")).ok,
+  "im11a control: the stage check giving up at the first refusal reads red");
+check(!waits(NSH.replace("      IntOp $R7 $R7 + 1 # plant:whole-own-count\n", "")).ok,
+  "im11a control: the wait never counted, so a held file holds the install for ever, reads red");
+check(!waits(NSH.replace("StrCpy $etiudaWholeCode \"24\" # plant:code-held", "StrCpy $etiudaWholeCode \"23\"")).ok,
+  "im11a control: a held file reported as a missing one reads red");
+
+const stepsHaveCodes = nsh => {
+  const plain = lines => lines.map(l => l.replace(/\s+# plant:\S+$/, "")).join("\n");
+  const b = plain(code(macro(nsh, "etiudaStageBegin"))), sw = plain(code(macro(nsh, "etiudaSwap"))), fail = code(macro(nsh, "etiudaFailBox"));
+  const drive = ("\n" + b + "\n").includes("\n!insertmacro etiudaFailBox 20\nSetErrorLevel 20\nQuit\n");
+  const makes = /StrCpy \$etiudaMakeTries 0\n\$\{Do\}\nClearErrors\nCreateDirectory "\$etiudaStage"\n\$\{IfNot\} \$\{Errors\}\n\$\{AndIf\} \$\{FileExists\} "\$etiudaStage\\\*\.\*"\n\$\{ExitDo\}\n\$\{EndIf\}\nIntOp \$etiudaMakeTries \$etiudaMakeTries \+ 1\n\$\{If\} \$etiudaMakeTries >= 30\nDetailPrint [^\n]*\n!insertmacro etiudaStageAbort\n!insertmacro etiudaFailBox 21\nSetErrorLevel 21\nQuit\n\$\{EndIf\}\nDetailPrint [^\n]*\nSleep 2000\n\$\{Loop\}/.test(b);
+  const back = /DetailPrint [^\n]*could not be moved back[^\n]*\n!insertmacro etiudaStageAbort\n!insertmacro etiudaFailBox 26\nSetErrorLevel 26\nQuit/.test(sw);
+  const says = fail[0] === "DetailPrint `Setup stopped with code ${CODE}.`";
+  const own = !/etiudaFailBox 2\n/.test(b + "\n") && !/etiudaFailBox 2\n/.test(sw + "\n");
+  return { ok: drive && makes && back && says && own, drive, makes, back, says, own };
+};
+const sc1 = stepsHaveCodes(NSH);
+check(sc1.ok, "im11b the drive root ends 20, the stage folder (tried 30 times 2 s apart, naming it) 21, the older copy that could not be moved"
+  + " back 26, and the box's own line says the code in the detail log; none of them is the generic 2", JSON.stringify(sc1));
+check(!stepsHaveCodes(NSH.replace("    ${If} $etiudaMakeTries >= 30\n", "    ${If} $etiudaMakeTries >= 1\n")).ok, "im11b control: the stage folder given up after one try reads red");
+check(!stepsHaveCodes(NSH.replace("    Sleep 2000 # plant:stage-make-waits\n", "")).ok, "im11b control: the stage folder tried again with no wait between reads red");
+check(!stepsHaveCodes(NSH.replace("SetErrorLevel 21 # plant:code-stage-folder", "SetErrorLevel 2")).ok, "im11b control: the stage folder's code back at 2 reads red");
+check(!stepsHaveCodes(NSH.replace("SetErrorLevel 26 # plant:code-moved-back", "SetErrorLevel 2")).ok, "im11b control: the move back's code back at 2 reads red");
 
 console.log("\n#counts checks=" + asserted + " failed=" + failed + " notRun=" + notRun);
 console.log("installer-mends " + (failed ? failed + " failure(s)" : "passed " + asserted + " check(s)"));
