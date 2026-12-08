@@ -64,7 +64,7 @@ const nodeRequire = createRequire(import.meta.url);
 /* Machine policy is none. */
 const regOpts = { policy: null };
 const regStand = nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), regOpts);
-const EXPECTED = 472; /* 584 less the legs that proved the invitation link, retired or rebuilt on the door; 409 checks and 63 skipped with plants off */
+const EXPECTED = 475; /* 584 less the legs that proved the invitation link, retired or rebuilt on the door; 412 checks and 63 skipped with plants off, three of them the link-gone legs (gone1 to gone3) */
 
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 let asserted = 0, failed = 0, skipped = 0;
@@ -11452,6 +11452,33 @@ async function liftCore(tag, fn) {
 }
 
 /* ---- the harness through the product, relay step 3's relay and this channel layer, on the routine chain ---- */
+  /* ---- the invitation link's relay half is gone: a token hello, the wrap and states routes, and an invitations call that adds ---- */
+  if (partOn("pGone")) {
+    try {
+      markPart("pGone");
+      const tm = await freshTeam([]);
+      const base = "https://relay.test/relay/v1/t/" + tm.rt;
+      const t = R.clock.now, add = [{ id: hex(16), hash: sha(Buffer.from(hex(32), "utf8")) }];
+      const named = await admin("POST", "/relay/v1/t/" + tm.rt + "/invites", { add, drop: [], t, sig: signHex(LEAD, core.invitesBytes(tm.rt, t, add, [])) });
+      check(named.status === 403 && named.json && named.json.error === "bad-signature",
+        "gone1 an invitations call naming an invitation to add is refused where it was taken: " + named.status + " " + (named.json && named.json.error));
+      const who = keyPair(true);
+      const nonce = (await admin("POST", "/relay/v1/t/" + tm.rt + "/hello", {})).json.challenge;
+      const tok = await admin("POST", "/relay/v1/t/" + tm.rt + "/session", { challenge: nonce, invite: hex(32), inv: hex(16), key: who.keyId, pub: who.pub,
+        sig: signHex(who, C.helloBytes(tm.rt, nonce, who.keyId)) });
+      check(tok.status === 403 && tok.json && tok.json.error === "not-enrolled" && !tok.json.session,
+        "gone2 a hello carrying a token and an invitation id opens nothing: it is the hello of a key the team does not hold: " + tok.status + " " + (tok.json && tok.json.error));
+      const routes = [];
+      for (const route of ["/wrap", "/states"]) {
+        const res = await relayFetch(base + route, { method: "GET" });
+        routes.push(route + " " + res.status);
+      }
+      check(routes.every(r => /404$/.test(r)), "gone3 the wrap and the states are routes no longer: " + routes.join(", "));
+    } catch (e) {
+      check(false, "harness (pGone): " + (e && e.stack ? e.stack : e));
+    }
+  }
+
   if (partOn("p943")) {
   markPart("p943");
 
