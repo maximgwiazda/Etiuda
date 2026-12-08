@@ -838,7 +838,7 @@ function eOfferCatalogDialog(c,src){
   // Only an act of somebody's takes the keyboard; a file found at boot leaves it in the search.
   if(src.asked || src.reopened){ const yes=wrap.querySelector("#ecYes"); if(yes) yes.focus(); }
   // The offer takes no focus, so the ear is told where it is.
-  if(arriving) editionSay(editionSaid(ed,t("Rev {R} is waiting to be loaded; the offer is under the catalog's name."),
+  if(arriving) editionSay(editionSaid(ed,t("Rev {R} is waiting to be loaded. The offer is under the catalog's name."),
     t("Revision {E} is waiting to be loaded. The offer is under the catalog's name.")));
   return true;
 }

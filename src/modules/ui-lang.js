@@ -621,7 +621,7 @@ UI_STRINGS.pl={
   "Take the team's new text":"Weź nową treść zespołu",
   "Keep mine":"Zostaw moją",
   "Revision {E} is waiting to be loaded. The offer is under the catalog's name.":"Wydanie {E} czeka na wczytanie. Propozycja jest pod nazwą katalogu.",
-  "Rev {R} is waiting to be loaded; the offer is under the catalog's name.":"Wersja {R} czeka na wczytanie; propozycja jest pod nazwą katalogu.",
+  "Rev {R} is waiting to be loaded. The offer is under the catalog's name.":"Wersja {R} czeka na wczytanie. Propozycja jest pod nazwą katalogu.",
   "Show revision {E}, waiting to be loaded":"Pokaż wydanie {E}, które czeka na wczytanie",
   "Show rev {R}, waiting to be loaded":"Pokaż wersję {R}, która czeka na wczytanie",
   "This desk carries on as it is until the update is loaded.":"Do wczytania aktualizacji stanowisko działa bez zmian.",
