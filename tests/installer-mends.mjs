@@ -35,6 +35,17 @@
  *       hands whoami's output to findstr (Windows alone, else not run)
  *   im9 AN UNINSTALL THAT LEAVES ITS FOLDER NEVER ENDS AS A SUCCESS: a plain uninstall whose folder outlives the removal says so,
  *       naming the folder, and stops with exit 2 before electron-builder's section removes the registration
+ *   im13 THE HOSTED RUNNER'S OWN RULES, sliced out of tools/runner/installer-legs.mjs
+ *       a  the uninstall's end counts only samples after the spawn and wants a window of the uninstaller first
+ *       b  one pattern names the uninstaller's processes, its temporary copy Un.exe among them
+ *       c  a leg named on the command line that gives no verdict turns the run red
+ *       d  short-stage reads the block its refused install appended to the failure log: code 23, its product, the file left out
+ *       e  a process of the uninstaller's name counts only within the stub's tree, kept by creation time across samples
+ *       f  the uninstall phase counts and presses only its own windows
+ *       g  a silent uninstall ends without wanting a window, once it was seen running or its stub ended 0
+ *       h  the runner's call sites use the helpers above
+ *       i  the small readings: the programs an event names, the watcher's clock, the log's bytes, the temp folder
+ *       j  the watcher reads the stub's pid file only once it is whole
  * Each check is followed by its controls: one deciding line changed in memory, which must read red alone.
  */
 import { spawnSync } from "node:child_process";
@@ -818,6 +829,501 @@ check(fl1.ok, "im12a every failure path of the install writes the failure log (t
   check(trunc !== NSH && !failLog(trunc).ok, "im12 control: the log opened for writing over, losing an earlier failure's lines, reads red");
   const noWin = NSH.replace("    FileWrite $R0 \"windows: ${WIN}$\\r$\\n$\\r$\\n\"\n", "");
   check(noWin !== NSH && !failLog(noWin).ok, "im12 control: the log without Windows' code reads red");
+}
+
+/* ---- im13: the hosted runner's own rules, sliced out of tools/runner/installer-legs.mjs (which refuses to run off a runner) ---- */
+const LEGS = read("tools/runner/installer-legs.mjs");
+const fnText = (src, name) => (new RegExp("\\nfunction " + name + "\\([\\s\\S]*?\\n\\}\\n").exec(src) || [])[0] || "";
+const constLine = (src, name) => (new RegExp("\\nconst " + name + " = [^\\n]*\\n").exec(src) || [])[0] || "";
+/* `src` with the one line holding plant:<mark> replaced by `line`, or null where the mark is not on exactly one line. */
+const liftLine = (src, mark, line) => {
+  const re = new RegExp("plant:" + mark + "(?![\\w-])");
+  const ls = src.split("\n"), at = ls.map((l, i) => (re.test(l) ? i : -1)).filter(i => i >= 0);
+  if (at.length !== 1) return null;
+  ls[at[0]] = line;
+  return ls.join("\n");
+};
+
+/* im13a: the uninstall's end. The watcher starts 3 s before the spawn, as rnrRun starts it, one sample a second; t is the watcher's
+   own clock, w the wall clock. Ten empty samples with no window are not an end, nor is a window seen only before the spawn, nor three
+   empty samples that begin before the minimum; a window and then three empty samples past it are; no window within the bound is a fault. */
+const SPAWN = 1700000000000;
+const smp = (atS, wins, others, setup) => ({ t: Math.round((atS + 3) * 10) / 10, w: SPAWN + Math.round(atS * 1000), setup: setup || 0, others: others || 0, wins: wins || 0, wpp: wins ? 1 : 0, hung: 0 });
+const run = (from, to, f) => { const out = []; for (let s = from; s <= to + 1e-9; s += 1) out.push(f(s)); return out; };
+const unEnd = src => {
+  let fn = null;
+  try { fn = new Function(constLine(src, "UN_END") + fnText(src, "uninstallEnd") + "\nreturn uninstallEnd;")(); } catch (e) { return { ok: false, why: "unread: " + e.message }; }
+  const pre = run(-2.5, -0.5, () => smp(0));
+  const cases = {
+    noWindowTen: fn(pre.concat(run(0.5, 9.5, s => smp(s))), SPAWN) === false,
+    slowFirstWindowEarly: fn(pre.concat(run(0.5, 5.5, s => smp(s))), SPAWN) === false,
+    slowFirstWindowDone: fn(pre.concat(run(0.5, 5.5, s => smp(s)), run(6.5, 8.5, s => smp(s, 1, 1, 0)), run(9.5, 11.5, s => smp(s))), SPAWN) === true,
+    quietBeforeMinimum: fn(pre.concat([smp(0.5, 1, 1, 1)], run(1.5, 3.5, s => smp(s))), SPAWN) === false,
+    quietPastMinimum: fn(pre.concat([smp(0.5, 1, 1, 1)], run(1.5, 7.5, s => smp(s))), SPAWN) === true,
+    windowOnlyBeforeSpawn: fn([smp(-2.5, 1), smp(-1.5, 1)].concat(run(0.5, 9.5, s => smp(s))), SPAWN) === false,
+    processLeft: fn(pre.concat([smp(0.5, 1, 1, 1)], run(1.5, 9.5, s => smp(s, 0, 1, 0))), SPAWN) === false,
+    noWindowBound: /no window/.test(String(fn(pre.concat(run(0.5, 61.5, s => smp(s, 0, 1, 0))), SPAWN))),
+  };
+  const off = Object.keys(cases).filter(k => !cases[k]);
+  return { ok: !off.length, why: off.join(",") };
+};
+const ue = unEnd(LEGS);
+check(ue.ok, "im13a the uninstall's end counts only samples after the spawn: ten empty samples with no window are not an end, nor a window seen"
+  + " only before the spawn, nor three empty samples beginning before the minimum; a window seen, then three empty samples past it, are; a"
+  + " first window slower than 4 s is waited for; no window within the bound ends it as a fault", ue.why);
+{
+  const lifted = liftLine(LEGS, "un-end-window-seen", "  const seen = 0;");
+  check(!!lifted && !unEnd(lifted).ok, "im13a control: an end with no window ever seen reads red");
+  const early = liftLine(LEGS, "un-end-after-spawn", "  const after = samples;");
+  check(!!early && !unEnd(early).ok, "im13a control: samples from before the spawn counted reads red");
+}
+
+/* im13g: a silent uninstall (/S) shows no window, so it ends on the quiet rule alone, still counted from the spawn, and never meets the
+   no-window fault; but only once it was seen running, in a sample after the spawn, or its stub ended 0. A stub that ended with another
+   code before anything of it was seen is a fault naming the code, and so is a stub that ended with a code other than 0 once it was
+   seen; an exception code is left to the phase, which names it. The reinstall legs' uninstall passes /S to it only where its arguments
+   carry it (the entry's UninstallString does not), and the exit as rnrRun saw it. */
+const unSilent = src => {
+  let fn = null;
+  try { fn = new Function(constLine(src, "UN_END") + constLine(src, "rnrCrashCode") + fnText(src, "uninstallEnd") + "\nreturn uninstallEnd;")(); } catch (e) { return { ok: false, why: "unread: " + e.message }; }
+  const pre = run(-2.5, -0.5, () => smp(0));
+  const running = { exited: false, code: null }, clean = { exited: true, code: 0 }, refused = { exited: true, code: 2 }, crashed = { exited: true, code: 0xC0000005 };
+  const seen = pre.concat([smp(0.5, 0, 0, 1)], run(1.5, 9.5, s => smp(s)));
+  const ten = pre.concat(run(0.5, 9.5, s => smp(s)));
+  const cases = {
+    nothingSeen: fn(ten, SPAWN, true, running) === false,
+    cleanExit: fn(ten, SPAWN, true, clean) === true,
+    seenRunning: fn(pre.concat([smp(0.5, 0, 0, 1)], run(1.5, 9.5, s => smp(s))), SPAWN, true, running) === true,
+    seenOnlyBeforeSpawn: fn([smp(-2.5, 0, 1, 1)].concat(run(0.5, 9.5, s => smp(s))), SPAWN, true, running) === false,
+    refusedUnseen: /code 2/.test(String(fn(ten, SPAWN, true, refused))),
+    refusedSeen: /^the uninstaller ended with code 2$/.test(String(fn(seen, SPAWN, true, refused))),
+    refusedSeenEarly: /code 2/.test(String(fn(pre.concat([smp(0.5, 0, 0, 1), smp(1.5, 0, 0, 1)]), SPAWN, true, refused))),
+    crashedSeen: fn(seen, SPAWN, true, crashed) === true,
+    quietBeforeMinimum: fn(pre.concat(run(0.5, 3.5, s => smp(s))), SPAWN, true, clean) === false,
+    beforeSpawnOnly: fn(run(-5.5, -0.5, () => smp(0)), SPAWN, true, running) === false,
+    processLeft: fn(pre.concat(run(0.5, 9.5, s => smp(s, 0, 1, 0))), SPAWN, true, running) === false,
+    noWindowFault: fn(pre.concat(run(0.5, 61.5, s => smp(s, 0, 1, 0))), SPAWN, true, running) === false,
+    drivenUnchanged: fn(ten, SPAWN, false, clean) === false,
+    wired: /const silent = unArgs\.indexOf\("\/S"\) >= 0;/.test(src) && /=> uninstallEnd\(smp, spawnMs, silent, \{ exited, code \}\)/.test(src)
+      && /o\.finished\(s, exited, t0, code\)/.test(src),
+  };
+  const off = Object.keys(cases).filter(k => !cases[k]);
+  return { ok: !off.length, why: off.join(",") };
+};
+const us = unSilent(LEGS);
+check(us.ok, "im13g a silent uninstall ends on three empty samples from 5 s after the spawn with no window wanted and no no-window fault,"
+  + " once it was seen running after the spawn or its stub ended 0; a stub ending with another code is a fault naming it, seen or not, an"
+  + " exception left to the phase; a driven one"
+  + " still wants its window; the reinstall legs pass silent only where the uninstaller's arguments carry /S", us.why);
+{
+  const lifted = liftLine(LEGS, "un-end-silent", "  const driven = true;");
+  check(!!lifted && !unSilent(lifted).ok, "im13g control: a silent uninstall held to the window rule reads red");
+  const unseen = liftLine(LEGS, "un-end-silent-ran", "  const ran = true;");
+  check(!!unseen && !unSilent(unseen).ok, "im13g control: a silent uninstall ended though nothing of it ran reads red");
+  const code = liftLine(LEGS, "un-end-silent-code", "    const failed = false;");
+  check(!!code && !unSilent(code).ok, "im13g control: a silent stub ending with code 2 after it was seen taken as done reads red");
+}
+
+/* im13b: the uninstaller's processes, one pattern read by the watcher, the stop after a phase and the temporary copy's helper. */
+const unNames = src => {
+  let re = null;
+  try { re = new RegExp(new Function(constLine(src, "UN_COPY") + "\nreturn UN_COPY;")(), "i"); } catch (e) { return { ok: false, why: "unread: " + e.message }; }
+  const takes = ["Un.exe", "Un_A.exe", "Au_.exe", "old-uninstaller.exe"].filter(n => !re.test(n));
+  const leaves = ["Uninstall Etiuda Test Service.exe", "Etiuda.exe", "powershell.exe", "Unrelated.exe"].filter(n => re.test(n));
+  const sites = [/\$_\.Name -match '" \+ UN_COPY \+ "'/, /\$_\.Name -match '\$\{UN_COPY\}'/, /new RegExp\(UN_COPY, "i"\)/].filter(r => !r.test(src));
+  const stray = /Un_\[A-Z\]\)/.test(src.replace(constLine(src, "UN_COPY"), "")) || /\(Un\|Un_/.test(src);
+  return { ok: !takes.length && !leaves.length && !sites.length && !stray, why: "missed " + takes.join(",") + "; taken " + leaves.join(",") + "; sites " + sites.length + "; stray " + stray };
+};
+const un = unNames(LEGS);
+check(un.ok, "im13b the uninstaller's temporary copy is found by one pattern, Un.exe with Un_A.exe, Au_.exe and old-uninstaller.exe, and never the"
+  + " uninstaller the entry names: the watcher, the stop after a phase and the copy's helper all read it", un.why);
+{
+  const old = liftLine(LEGS, "un-copy-names", "const UN_COPY = \"^(old-uninstaller|Au_|Un_[A-Z])\";");
+  check(!!old && !unNames(old).ok, "im13b control: the pattern without Un.exe reads red");
+}
+
+/* im13e: a process of the uninstaller's name counts only within the tree of the stub this phase started, so an unrelated Un.exe is
+   neither waited for nor stopped. Update-Family keeps the pids it admitted with their creation times across snapshots; it is run here,
+   tick by tick, over the cases a reused pid makes: the stub ending and a stranger taking its pid, first seen with or without a child,
+   whose child outlives it; a dead parent whose child lives on; a stub never seen alive; a pid held from before the spawn, with or without
+   a child; a copy run from the temp folder, an 8.3 name on either side, whose parent ended unseen; and the helper's single snapshot with
+   no spawn time; once with creation times as numbers and once as the DateTime values CIM gives. The watcher and the helper both read it beside UN_COPY. */
+/* Built as the runner builds it, UN_COPY's pattern written in. */
+const familyText = src => {
+  const raw = (/\nconst UN_FAMILY_PS = String\.raw`([\s\S]*?)`;\n/.exec(src) || [])[1] || "";
+  return raw ? tryOr(() => new Function(constLine(src, "UN_COPY") + "\nreturn String.raw`" + raw + "`;")(), "") : "";
+};
+const FAMILY_TICKS = {
+  /* stub 100 spawned at 1000000: its copy 101, an older 102 naming it, an unrelated 200; then 100 ends and 101 has a child; then a stranger
+     takes pid 100 and has a child, 101 ends and its child has one; then a stranger takes pid 101 and has a child, while a child 101 made
+     before it ended is seen for the first time */
+  A: { root: 100, since: 1000000, want: "100,101|101,103|103,105|103,105,107", ticks: [
+    [[100, 1, 1000500], [101, 100, 1000800], [200, 1, 900000], [102, 100, 999000]],
+    [[101, 100, 1000800], [103, 101, 1001000], [200, 1, 900000]],
+    [[100, 1, 1005000], [104, 100, 1005500], [103, 101, 1001000], [105, 103, 1006000]],
+    [[101, 1, 1007000], [106, 101, 1007500], [107, 101, 1002000], [103, 101, 1001000], [105, 103, 1006000]]] },
+  /* stub 300 never seen alive: its copy, made at once, counts; a child of that pid made long after does not, nor a stranger's */
+  B: { root: 300, since: 1000000, want: "301|301", ticks: [
+    [[301, 300, 1000700], [302, 300, 1030000]],
+    [[300, 1, 1040000], [303, 300, 1040500], [301, 300, 1000700]]] },
+  /* pid 400 first seen held by a process made before the spawn: it and its children are not the stub's */
+  C: { root: 400, since: 1000000, want: "|", ticks: [[[400, 1, 500], [401, 400, 600]], [[400, 1, 500], [402, 400, 1000900]]] },
+  /* the helper's single snapshot, no spawn time */
+  D: { root: 500, since: 0, want: "500,501", ticks: [[[500, 1, 123], [501, 500, 200], [502, 1, 300]]] },
+  /* stub 600 never seen alive, its pid first seen held by a stranger made 30 s after the spawn: the copy made at once counts; the
+     stranger's child does not, nor once the stranger has ended, nor a child of that pid made after the window and first seen late */
+  E: { root: 600, since: 1000000, want: "602|602", ticks: [
+    [[600, 1, 1030000], [601, 600, 1031000], [602, 600, 1000500]],
+    [[601, 600, 1031000], [602, 600, 1000500], [603, 600, 1032000], [604, 600, 1020000]]] },
+  /* stub 700 seen alive with its copy; then a stranger takes pid 700 and has a child; then the stranger ends and its child lives on */
+  F: { root: 700, since: 1000000, want: "700,701|701|701", ticks: [
+    [[700, 1, 1000500], [701, 700, 1000800]],
+    [[700, 1, 1005000], [701, 700, 1000800], [702, 700, 1005500]],
+    [[701, 700, 1000800], [702, 700, 1005500]]] },
+  /* stub 800 and its copy Au_.exe both ended before the first sample: the copy's copy under the temp folder, made after the spawn, counts
+     with its child, whatever the case of its path; one elsewhere, one made 3 s before the spawn, and one in a folder that only begins with
+     the temp folder's name do not */
+  G: { root: 800, since: 1000000, temp: "C:\\T\\", want: "802,803", ticks: [
+    [[802, 801, 1000900, "Un_A.exe", "c:\\t\\~nsuA.tmp\\Un_A.exe"], [803, 802, 1001000, "helper.exe", "C:\\T\\x\\helper.exe"],
+      [804, 1, 1000950, "Un_A.exe", "C:\\Other\\Un_A.exe"], [805, 1, 997000, "Au_.exe", "C:\\T\\~nsuB.tmp\\Au_.exe"],
+      [806, 1, 1000500, "Un_A.exe", "C:\\Temp2\\Un_A.exe"]]] },
+  /* stub 710 seen alive with its copy; then a stranger takes pid 710 and is seen with no child; then it has a child and ends */
+  I: { root: 710, since: 1000000, want: "710,711|711|711", ticks: [
+    [[710, 1, 1000500], [711, 710, 1000800]],
+    [[710, 1, 1005000], [711, 710, 1000800]],
+    [[711, 710, 1000800], [712, 710, 1005500]]] },
+  /* pid 410 first seen held, with no child, by a process made before the spawn; then it has a child within the window and ends */
+  J: { root: 410, since: 1000000, want: "|", ticks: [[[410, 1, 500]], [[412, 410, 1000900]]] },
+  /* a hosted uninstall on the real clock (milliseconds past an Int32): stub 4388 ended before the first sample, its copy Un.exe 5168 runs */
+  K: { root: 4388, since: 1796743969100, want: "5168|5168", ticks: [
+    [[5168, 4388, 1796743969600, "Un.exe", "C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\~nsu1.tmp\\Un.exe"]],
+    [[5168, 4388, 1796743969600, "Un.exe", "C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\~nsu1.tmp\\Un.exe"]]] },
+  /* the same copy with no spawn time to measure it from does not count */
+  H: { root: 900, since: 0, temp: "C:\\T\\", want: "", ticks: [[[902, 901, 1000900, "Un_A.exe", "C:\\T\\~nsuA.tmp\\Un_A.exe"]]] },
+};
+/* Two cases on a real folder with a long name, read through its 8.3 short name, as a hosted runner's TEMP is (RUNNER~1): the temp folder
+   short and the copy's path long, then the other way round; the copy itself is gone, so only its folders can be read, and its parent, an
+   Au_.exe, ended unseen. */
+if (process.platform === "win32") {
+  const base = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-im13e-")));
+  process.on("exit", () => { try { fs.rmSync(base, { recursive: true, force: true }); } catch (e) { /* left to the temp folder */ } });
+  const long = path.join(base, "Long Temp Folder Name");
+  fs.mkdirSync(path.join(long, "~nsu2.tmp"), { recursive: true });
+  const r = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", "(New-Object -ComObject Scripting.FileSystemObject).GetFolder('"
+    + long.replace(/'/g, "''") + "').ShortPath"], { encoding: "utf8", windowsHide: true, timeout: 60000 });
+  const short = String(r.stdout || "").trim() || long;
+  if (short.toLowerCase() === long.toLowerCase()) { notRun += 1; console.log("  --   im13e's 8.3 cases not run: this volume makes no short names"); }
+  FAMILY_TICKS.L = { root: 1100, since: 1796743969100, temp: short + "\\", want: "1101", ticks: [[[1101, 1150, 1796743969900, "Un_A.exe", path.join(long, "~nsu2.tmp", "Un_A.exe")]]] };
+  FAMILY_TICKS.M = { root: 1200, since: 1796743969100, temp: long + "\\", want: "1201", ticks: [[[1201, 1250, 1796743969900, "Un.exe", short + "\\~nsu2.tmp\\Un.exe"]]] };
+}
+const familyRun = fam => {
+  if (process.platform !== "win32") return "not run";
+  const data = JSON.stringify(Object.fromEntries(Object.entries(FAMILY_TICKS).map(([k, v]) => [k, { root: v.root, since: v.since,
+    temp: v.temp || "", ticks: v.ticks.map(t => t.map(([id, parent, born, name, exe]) => ({ ProcessId: id, ParentProcessId: parent, CreationDate: born,
+      Name: name || "", ExecutablePath: exe || "" }))) }])));
+  const script = fam + "\n$d = '" + data + "' | ConvertFrom-Json\n"
+    + "function Run-Case($c, [bool]$AsDate) { $st = @{ known = @{}; taken = @{}; rootSet = $false; virtual = $false; rootConfirmed = $false }; $out = @()\n"
+    + "  foreach ($t in $c.ticks) { $procs = @($t | ForEach-Object { $b = $_.CreationDate; if ($AsDate) { $b = [DateTimeOffset]::FromUnixTimeMilliseconds([long]$b).LocalDateTime }\n"
+    + "    [pscustomobject]@{ ProcessId = $_.ProcessId; ParentProcessId = $_.ParentProcessId; CreationDate = $b; Name = $_.Name; ExecutablePath = $_.ExecutablePath } })\n"
+    + "    $m = Update-Family $procs ([int]$c.root) ([long]$c.since) $st ([string]$c.temp); $out += (@($m.Keys | Sort-Object) -join ',') }\n"
+    + "  $out -join '|' }\n"
+    + "$r = @(); foreach ($asDate in @($false, $true)) { foreach ($k in @(" + Object.keys(FAMILY_TICKS).map(k => "'" + k + "'").join(", ") + ")) { $r += ($k + '=' + (Run-Case $d.$k $asDate)) } }; $r -join ';'";
+  const r = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(script, "utf16le").toString("base64")], { encoding: "utf8", windowsHide: true, timeout: 60000 });
+  /* Any error PowerShell wrote reads red; its progress records, in the same stream, do not. */
+  const err = String(r.stderr || "").trim();
+  const said = /^#< CLIXML/.test(err) ? (err.match(/<S S="Error">[^<]*/g) || []).join(" ") : err;
+  return said ? "an error: " + said.slice(0, 300) : String(r.stdout || "").trim() || "no answer";
+};
+const FAMILY_WANT = [0, 1].map(() => Object.entries(FAMILY_TICKS).map(([k, v]) => k + "=" + v.want).join(";")).join(";");
+const famRule = src => {
+  const fam = familyText(src);
+  if (!fam) return { ok: false, why: "no UN_FAMILY_PS" };
+  const wired = {
+    watcher: src.indexOf("${UN_FAMILY_PS}") > 0 && src.indexOf("($_.Name -match '${UN_COPY}' -and $fam.ContainsKey([int]$_.ProcessId))") > 0
+      && /\$fstate = @\{ known = @\{\}; taken = @\{\}; rootSet = \$false; virtual = \$false; rootConfirmed = \$false \}/.test(src)
+      && /\$fam = Update-Family \$all \$stub \$since \$fstate \(\[IO\.Path\]::GetTempPath\(\)\)/.test(src),
+    helper: /tempun: \["param\(\[int\]\$Parent, \[int\]\$Win, \[long\]\$Since\)", UN_FAMILY_PS,/.test(src)
+      && /\$fam = Update-Family \$all \$Parent \$Since @\{ known = @\{\}; taken = @\{\}; rootSet = \$false; virtual = \$false; rootConfirmed = \$false \} \(\[IO\.Path\]::GetTempPath\(\)\)/.test(src)
+      && src.indexOf("$_.Name -match '\" + UN_COPY + \"' -and ($fam.ContainsKey([int]$_.ProcessId) -or") > 0
+      && /"-Since", String\(since \|\| 0\)/.test(src) && /stopTempUninstaller\(child\.pid, d && d\.pid, spawnedAt\)/.test(src),
+    pidFile: /const child = spawn\(exe, args[^\n]*\n(\s*\/\*[^\n]*\*\/\n)?\s*fs\.writeFileSync\(pidFile, child\.pid \+ " " \+ t0 \+ "\\n"\)/.test(src) && /"-PidFile", pidFile/.test(src),
+  };
+  const off = Object.keys(wired).filter(k => !wired[k]);
+  const ran = off.length ? "" : familyRun(fam);
+  const ok = !off.length && (process.platform !== "win32" || ran === FAMILY_WANT);
+  return { ok, why: off.join(",") || ran, ran };
+};
+if (process.platform !== "win32") { notRun += 1; console.log("  --   im13e's Update-Family run not run: PowerShell is Windows's"); }
+const famWired = famRule(LEGS);
+check(famWired.ok, "im13e the uninstaller's processes are UN_COPY's names within the tree of the stub this phase started (the watcher reads"
+  + " the stub's pid and spawn time from the file rnrRun writes at the spawn; the helper from its caller): admitted pids are kept with their"
+  + " creation times, so a stranger on a reused pid and its children stay out, a child outlives its dead parent, a stub never seen alive"
+  + " keeps only the copy it made at once, a stranger once seen on a pid admits no later child of that pid even after it ends, and a pid"
+  + " held from before the spawn is no stub; a copy run from under the temp folder after the spawn counts though its parent ended unseen;"
+  + " on the real millisecond clock a stub never seen keeps the copy it made at once; an 8.3 short name on either side is the long one: " + famWired.ran, famWired.why);
+{
+  const loose = LEGS.replace("($_.Name -match '${UN_COPY}' -and $fam.ContainsKey([int]$_.ProcessId))", "($_.Name -match '${UN_COPY}')");
+  check(loose !== LEGS && !famRule(loose).ok, "im13e control: the watcher taking any process of the name reads red");
+  if (process.platform === "win32") {
+    const stranger = liftLine(LEGS, "family-stranger", "");
+    check(!!stranger && !famRule(stranger).ok, "im13e control: a child of a stranger on a reused pid admitted reads red");
+    const born = liftLine(LEGS, "family-born", "  foreach ($id in @($known.Keys)) { if ($by[[int]$id]) { $members[[int]$id] = 1 } }");
+    check(!!born && !famRule(born).ok, "im13e control: a pid counted whoever holds it now reads red");
+    const window = liftLine(LEGS, "family-root-window", "    $known[$Root] = $b; $State.rootConfirmed = $true");
+    check(!!window && !famRule(window).ok, "im13e control: a stub's pid taken whenever its holder was made reads red");
+    const late = liftLine(LEGS, "family-root-late", "      if ($q -eq $Root -and $State.virtual -and $Since -gt 0 -and $b -gt $Since + 15000) { continue }");
+    check(!!late && !famRule(late).ok, "im13e control: the window on the stub's children dropped once its pid is seen held by a stranger reads red");
+    const orphan = liftLine(LEGS, "family-temp-copy", "");
+    check(!!orphan && !famRule(orphan).ok, "im13e control: a copy under the temp folder whose parent ended unseen left out reads red");
+    const prefix = LEGS.replace("(Get-LongPath $Temp).TrimEnd('\\') + '\\'", "(Get-LongPath $Temp).TrimEnd('\\')");
+    check(prefix !== LEGS && !famRule(prefix).ok, "im13e control: a folder that only begins with the temp folder's name taken for it reads red");
+    const int32 = liftLine(LEGS, "family-seed-long", "  if ($Root -gt 0 -and -not $State.rootSet) { $State.rootSet = $true; $State.virtual = $true; $known[$Root] = [long][Math]::Max(0, $Since - 2000) }");
+    const int32Run = int32 ? famRule(int32) : { ok: true, why: "" };
+    check(!!int32 && !int32Run.ok && /an error: [\s\S]*Int32/.test(int32Run.why), "im13e control: the stub's seed taken by Max(0, ...), which throws on a real"
+      + " clock, reads red and names the error");
+    const asWritten = liftLine(LEGS, "family-long-path", "");
+    check(!!asWritten && !famRule(asWritten).ok, "im13e control: an 8.3 segment compared as written reads red");
+  } else { notRun += 8; console.log("  --   im13e's controls not run: PowerShell is Windows's"); }
+}
+
+/* im13f: in the uninstall phase a window titled Uninstall counts, and is pressed, only where its process is the stub or a descendant of
+   it (Get-Family above); the Setup phases keep every Setup window by title, which is how a second Setup is seen. */
+const ownWins = src => {
+  const watch = (/\nconst RNR_PS = String\.raw`([\s\S]*?)\n`;\n/.exec(src) || [])[1] || "";
+  const at = watch.indexOf("[void][RW]::GetWindowThreadProcessId($h, [ref]$wp)");
+  const skip = watch.indexOf("if ($Own -eq \"family\" -and -not $fam.ContainsKey([int]$wp)) { continue }", at);
+  const counted = watch.indexOf("$wins += $w", at);
+  const wired = {
+    param: /\[string\]\$Own = ""/.test(watch),
+    skipBeforeCount: at > 0 && skip > at && counted > skip,
+    passed: /"-Own", o\.ownWindows \? "family" : ""/.test(src),
+    uninstall: /p \+ "uninstall", un, unArgs, \{[^\n]*ownWindows: true/.test(src),
+    setupByTitle: !/setupOpts = \(b\) => \(\{[^\n]*ownWindows/.test(src),
+  };
+  const off = Object.keys(wired).filter(k => !wired[k]);
+  return { ok: !off.length, why: off.join(",") };
+};
+const ow = ownWins(LEGS);
+check(ow.ok, "im13f the uninstall phase counts and presses only windows of the stub's own process tree; the Setup phases count every Setup"
+  + " window by title", ow.why);
+{
+  const lifted = liftLine(LEGS, "un-own-windows", "");
+  check(!!lifted && !ownWins(lifted).ok, "im13f control: a window of any process titled Uninstall counted reads red");
+}
+
+/* im13h: the runner's wiring reaches the helpers above. rnrRun takes its clock on the line before the spawn and hands it to the end rule;
+   short-stage's verdict holds failLogSays's; Windows Error Reporting is asked by the shared pattern, not a list of names of its own. */
+const wiring = src => {
+  const body = (/\nasync function rnrRun\([\s\S]*?\n\}\n/.exec(src) || [])[0] || "";
+  const leg = (/\nasync function shortStage\([\s\S]*?\n\}\n/.exec(src) || [])[0] || "";
+  const wer = (/\nconst RNR_WER_PS = String\.raw`([\s\S]*?)\n`;\n/.exec(src) || [])[1] || "";
+  const cases = {
+    clockAtSpawn: /\n  const t0 = Date\.now\(\)[^\n]*\n  const child = spawn\(exe, args/.test(body) && /o\.finished\(s, exited, t0, code\)/.test(body),
+    legUsesSaid: /failLogSays\(logText, logFrom, \{ code: 23, product: PRODUCT, file: leftOut \}\)/.test(leg) && /\n  const ok = [^\n;]*&& said\.ok;/.test(leg),
+    werByPattern: /rnrWer\(since, [^\n]*, UN_COPY\)/.test(body) && !/"Un_A\.exe"|"Au_\.exe"|"Un\.exe"/.test(body)
+      && /\[string\]\$Pattern/.test(wer) && /-match \$Pattern/.test(wer) && /function rnrWer\(since, names, pattern\)/.test(src) && /"-Pattern", pattern/.test(src),
+  };
+  const off = Object.keys(cases).filter(k => !cases[k]);
+  return { ok: !off.length, why: off.join(",") };
+};
+const wr = wiring(LEGS);
+check(wr.ok, "im13h the runner's wiring: rnrRun's clock is taken at the spawn and handed to the end rule, short-stage's verdict holds"
+  + " failLogSays's for this build's product and the file it left out, and Windows Error Reporting is asked by UN_COPY", wr.why);
+{
+  const late = LEGS.replace("o.finished(s, exited, t0, code)", "o.finished(s, exited, 0, code)");
+  check(late !== LEGS && !wiring(late).ok, "im13h control: the end rule handed another clock reads red");
+  const unsaid = LEGS.replace("!facts.staged && said.ok;", "!facts.staged;");
+  check(unsaid !== LEGS && !wiring(unsaid).ok, "im13h control: short-stage's verdict without the log's reads red");
+  const listed = LEGS.replace(", UN_COPY)", ")");
+  check(listed !== LEGS && !wiring(listed).ok, "im13h control: Windows Error Reporting asked without the pattern reads red");
+}
+
+/* im13i: the small readings the legs stand on. The programs an event names are whole names in any case, never a bracket with them, read
+   by WER_EXE in JavaScript and, on Windows, by .NET as the event script reads it; the watcher's wall clock is this process's; the failure
+   log is read a byte a character, so the size taken before the run cuts it at a block's edge whatever an earlier block holds; the temp
+   folder is the one Windows gives a child (TMP, then TEMP). */
+const WER_MESSAGES = [
+  ["Faulting application name: Au_.exe, version: 3.0.0.0, time stamp: 0x5f000000", "Au_.exe"],
+  ["The program (Au_.exe) version 3.0.0.0 stopped interacting with Windows and was closed.", "Au_.exe"],
+  ["Faulting module path: C:\\Users\\a\\AppData\\Local\\Temp\\~nsu.tmp\\UN_A.EXE", "UN_A.EXE"],
+  ["a.exe1 and b.exes are no programs", ""],
+  ["\"C:\\Program Files\\Etiuda\\Uninstall Etiuda Test Service.exe\" /currentuser", "Service.exe"],
+];
+const readings = src => {
+  const exe = tryOr(() => new Function(constLine(src, "WER_EXE") + "\nreturn WER_EXE;")(), "");
+  const unCopy = tryOr(() => new RegExp(new Function(constLine(src, "UN_COPY") + "\nreturn UN_COPY;")(), "i"), null);
+  const wer = (/\nconst RNR_WER_PS = String\.raw`([\s\S]*?)\n`;\n/.exec(src) || [])[1] || "";
+  const watch = (/\nconst RNR_PS = String\.raw`([\s\S]*?)\n`;\n/.exec(src) || [])[1] || "";
+  const names = m => (exe ? String(m).match(new RegExp(exe, "gi")) || [] : []).join(",");
+  const cases = {};
+  cases.werNames = !!exe && WER_MESSAGES.every(([m, want]) => names(m) === want);
+  cases.copyFound = !!unCopy && unCopy.test(names(WER_MESSAGES[1][0])) && unCopy.test(names(WER_MESSAGES[2][0]));
+  cases.werScript = wer.indexOf("[regex]::Matches($m, '${WER_EXE}', 'IgnoreCase')") > 0;
+  if (process.platform === "win32" && exe) {
+    const ps = "$p = '" + exe.replace(/'/g, "''") + "'\n" + WER_MESSAGES.map(([m]) => "(@([regex]::Matches('" + m.replace(/'/g, "''") + "', $p, 'IgnoreCase') | ForEach-Object { $_.Value }) -join ',')").join("\n")
+      + "\n[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()";
+    const before = Date.now();
+    const r = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(ps, "utf16le").toString("base64")], { encoding: "utf8", windowsHide: true, timeout: 60000 });
+    const lines = String(r.stdout || "").split(/\r?\n/);
+    cases.dotNetNames = WER_MESSAGES.every(([, want], i) => (lines[i] || "").trim() === want);
+    const psNow = Number(lines[WER_MESSAGES.length]);
+    cases.watchClock = /w = \[DateTimeOffset\]::UtcNow\.ToUnixTimeMilliseconds\(\)/.test(watch) && psNow >= before - 1000 && psNow <= Date.now() + 1000;
+  } else cases.watchClock = /w = \[DateTimeOffset\]::UtcNow\.ToUnixTimeMilliseconds\(\)/.test(watch);
+  const readText = tryOr(() => new Function("fs", fnText(src, "failLogText") + "\nreturn failLogText;")(fs), null);
+  const says = tryOr(() => new Function(fnText(src, "failLogBlocks") + fnText(src, "failLogSays") + "\nreturn failLogSays;")(), null);
+  if (readText && says) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-im13i-"));
+    try {
+      const older = Buffer.concat([Buffer.from("Etiuda Test Service setup stopped\r\ntime: 1999-03-04 05:06:07\r\ncode: 24\r\nstep: C:\\U"),
+        Buffer.from("\u017c\u00f3\u0142w", "utf8"), Buffer.from(" stays open elsewhere\r\nwindows: 32\r\n\r\n")]);
+      const mine = Buffer.from("Etiuda Test Service setup stopped\r\ntime: 1999-03-04 05:06:08\r\ncode: 23\r\nstep: Etiuda.exe is not there\r\nwindows: none\r\n\r\n");
+      const file = path.join(dir, "etiuda-setup-failure.log");
+      fs.writeFileSync(file, Buffer.concat([older, mine]));
+      cases.byteEdge = says(readText(file), older.length, { code: 23, product: "Etiuda Test Service", file: "Etiuda.exe" }).ok;
+      cases.noFile = readText(path.join(dir, "absent.log")) === "";
+      cases.legReads = /\n  const logText = failLogText\(log\);/.test(src);
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  } else cases.byteEdge = false;
+  const temp = tryOr(() => new Function("process", "os", constLine(src, "tempOfAccount") + "\nreturn tempOfAccount;"), null);
+  const tempOf = env => tryOr(() => temp({ env }, { tmpdir: () => "D" })(), "threw");
+  cases.tempFolder = !!temp && tempOf({ TMP: "A", TEMP: "B" }) === "A" && tempOf({ TEMP: "B" }) === "B" && tempOf({}) === "D";
+  const off = Object.keys(cases).filter(k => !cases[k]);
+  return { ok: !off.length, why: off.join(",") };
+};
+const rd = readings(LEGS);
+check(rd.ok, "im13i the legs' small readings: an event's programs are whole names in any case and never a bracket with them, in JavaScript"
+  + " and in .NET, so (Au_.exe) is the copy; the watcher's wall clock is this process's; the failure log is read a byte a character, so"
+  + " this run's block is found past an earlier one holding letters outside ASCII; the temp folder is TMP, then TEMP", rd.why);
+{
+  const bracket = LEGS.replace(constLine(LEGS, "WER_EXE"), "\nconst WER_EXE = String.raw`[^\\s\\\\/,:\"]+\\.exe`;\n");
+  check(bracket !== LEGS && !readings(bracket).ok, "im13i control: the name read with its bracket reads red");
+  const utf8 = LEGS.replace("return fs.readFileSync(file, \"latin1\");", "return fs.readFileSync(file, \"utf8\");");
+  check(utf8 !== LEGS && !readings(utf8).ok, "im13i control: the log read as UTF-8 reads red");
+  const tempFirst = LEGS.replace("process.env.TMP || process.env.TEMP", "process.env.TEMP || process.env.TMP");
+  check(tempFirst !== LEGS && !readings(tempFirst).ok, "im13i control: TEMP read before TMP reads red");
+}
+
+/* im13j: the watcher reads the stub's pid and spawn time from the file rnrRun writes at the spawn, only once the file is whole: both
+   fields and the line's end. A file caught half written is read as not yet there, never as a stub with no spawn time. */
+const pidRead = src => {
+  const watch = (/\nconst RNR_PS = String\.raw`([\s\S]*?)\n`;\n/.exec(src) || [])[1] || "";
+  const at = watch.indexOf("\n  if (-not $stub -and $PidFile");
+  if (at < 0) return { ok: false, why: "no pid file read", ran: "" };
+  let end = at + 1, depth = 0;
+  do {
+    const nl = watch.indexOf("\n", end), stop = nl < 0 ? watch.length : nl, ln = watch.slice(end, stop);
+    depth += (ln.match(/\{/g) || []).length - (ln.match(/\}/g) || []).length; end = stop + 1;
+  } while (depth > 0 && end < watch.length);
+  const reader = watch.slice(at + 1, end);
+  const writes = src.indexOf("fs.writeFileSync(pidFile, child.pid + \" \" + t0 + \"\\n\");") > 0;
+  if (process.platform !== "win32") return { ok: writes, why: writes ? "" : "writer", ran: "not run" };
+  const cases = { whole: "1234 1765000000000\n", noEnd: "1234 1765000000000", pidOnly: "1234", pidSpace: "1234 ", cutTime: "1234 17", empty: "", words: "abc def\n" };
+  const want = "whole=1234,1765000000000;noEnd=0,0;pidOnly=0,0;pidSpace=0,0;cutTime=0,0;empty=0,0;words=0,0";
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-im13j-"));
+  try {
+    let script = "$r = @()\n";
+    for (const [k, v] of Object.entries(cases)) {
+      const file = path.join(dir, k + ".pid"); fs.writeFileSync(file, v);
+      script += "$stub = 0; $since = [long]0; $PidFile = '" + file.replace(/'/g, "''") + "'\n" + reader + "\n$r += '" + k + "=' + $stub + ',' + $since\n";
+    }
+    script += "$r -join ';'";
+    const r = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(script, "utf16le").toString("base64")], { encoding: "utf8", windowsHide: true, timeout: 60000 });
+    const ran = String(r.stdout || "").trim() || "no answer: " + String(r.stderr || "").trim().slice(0, 300);
+    return { ok: writes && ran === want, why: (writes ? "" : "writer ") + ran, ran };
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+};
+if (process.platform !== "win32") { notRun += 1; console.log("  --   im13j's pid file read not run: PowerShell is Windows's"); }
+const pr = pidRead(LEGS);
+check(pr.ok, "im13j the watcher takes the stub's pid and spawn time only from a whole pid file, both fields and the line's end; a file caught"
+  + " half written is not yet there, never a stub with spawn time 0: " + pr.ran, pr.why);
+if (process.platform === "win32") {
+  const half = liftLine(LEGS, "pid-file-whole", "    $stub = [int]$pf[0]; $since = [long]$pf[1] }");
+  check(!!half && !pidRead(half).ok, "im13j control: a pid file read whatever it holds reads red");
+} else { notRun += 1; console.log("  --   im13j's control not run: PowerShell is Windows's"); }
+
+/* im13c: the exit code. A leg named on the command line that gives no verdict makes the run red; 78 only where no leg gave one. */
+const exitRule = src => {
+  let fn = null;
+  try { fn = new Function("NO_VERDICT", fnText(src, "legsExit") + "\nreturn legsExit;")(78); } catch (e) { return { ok: false, why: "unread: " + e.message }; }
+  const exitOf = n => (n > 0 ? Math.min(n, 63) : 0);
+  const cases = [[["ok", "no-verdict"], true, 1], [["no-verdict", "no-verdict"], true, 78], [["fail", "no-verdict"], true, 2], [["ok"], true, 0],
+    [["ok", "no-verdict"], false, 0], [["fail", "no-verdict"], false, 1], [["no-verdict"], false, 78], [[], false, 78]];
+  const off = cases.filter(([v, byName, want]) => fn(v, byName, exitOf) !== want).map(([v, byName, want]) => v.join("+") + (byName ? " named" : "") + " gave " + fn(v, byName, exitOf) + ", " + want + " wanted");
+  return { ok: !off.length, why: off.join("; ") };
+};
+const ex = exitRule(LEGS);
+check(ex.ok, "im13c the legs' exit: a leg named on the command line that ends with no verdict counts as failed, a run that names none passes"
+  + " over a no-verdict leg, and 78 is kept for a run where no leg gave a verdict", ex.why);
+{
+  const lifted = liftLine(LEGS, "named-no-verdict", "  const unheld = 0;");
+  check(!!lifted && !exitRule(lifted).ok, "im13c control: a named leg with no verdict passing over reads red");
+}
+
+/* im13d: short-stage's reading of the failure log, over the log the installer's own macro writes (runFailLog above): this run's
+   block is the last one past the size recorded before the run, and the leg wants its code 23, this product, and a step naming the file
+   left out as missing. The step is the one etiudaStageWhole itself gives for a stage short of that file (judged above, replayed), and the
+   line a hosted run logged; a path before the name is taken too. etiudaStageEnd logs the walk's own code and step, before the abort. */
+const logRule = (src, nsh) => {
+  let says = null;
+  try { says = new Function(fnText(src, "failLogBlocks") + fnText(src, "failLogSays") + "\nreturn failLogSays;")(); } catch (e) { return { ok: false, why: "unread: " + e.message }; }
+  const write = (files, codeArgs) => runFailLog(nsh, codeArgs, files, "T");
+  const text = files => files.map.get("T\\etiuda-setup-failure.log") || "";
+  const product = "Etiuda Test Service";
+  /* The installer's own step for a stage missing `rel`, with its code. */
+  const realStep = rel => { const j = judged(nsh, [], t => t.files.delete("S\\" + rel)); return j && j.code === "23" ? j.why : ""; };
+  const rootStep = realStep("Etiuda.exe"), deepStep = realStep("locales\\pl.pak");
+  const said = (step, file, code) => { const x = { map: new Map() }; write(x, [code || "23", step, "none"]); return says(text(x), 0, { code: 23, product, file }); };
+  const cases = {};
+  cases.replayed = !!rootStep && !!deepStep;
+  const a = { map: new Map() };
+  write(a, ["24", "Etiuda.exe stays open elsewhere", "32"]);
+  const fromA = text(a).length;
+  write(a, ["23", rootStep, "none"]);
+  const got = says(text(a), fromA, { code: 23, product, file: "Etiuda.exe" });
+  cases.thisRuns = got.ok && got.block.code === "23" && got.block.step === rootStep && got.block.windows === "none"
+    && got.block.time === "1999-03-04 05:06:07" && got.block.product === product;
+  cases.deeper = said(deepStep, "locales\\pl.pak").ok;
+  cases.hostedLine = said("LICENSE.electron.txt is not there", "LICENSE.electron.txt").ok;
+  cases.caseOfName = said("license.electron.txt is not there", "LICENSE.electron.txt").ok;
+  cases.underAPath = said("C:\\Lab\\app.etiuda-staged\\LICENSE.electron.txt is not there", "LICENSE.electron.txt").ok;
+  const b = { map: new Map() };
+  write(b, ["23", "LICENSE.electron.txt is not there", "none"]);
+  const quiet = says(text(b), text(b).length, { code: 23, product, file: "LICENSE.electron.txt" });
+  cases.olderOnly = !quiet.ok && quiet.block === null;
+  const otherCode = said("LICENSE.electron.txt is not there", "LICENSE.electron.txt", "24");
+  cases.otherCode = !otherCode.ok && otherCode.block.code === "24";
+  const d = { map: new Map() };
+  write(d, ["23", "LICENSE.electron.txt is not there", "none"]);
+  const otherProduct = text(d).replace(product + " setup stopped", "Etiuda Studio setup stopped");
+  cases.otherProduct = !says(otherProduct, 0, { code: 23, product, file: "LICENSE.electron.txt" }).ok;
+  cases.otherFile = !said("ffmpeg.dll is not there", "LICENSE.electron.txt").ok;
+  cases.longerName = !said("xLICENSE.electron.txt is not there", "LICENSE.electron.txt").ok
+    && !said("C:\\Lab\\xLICENSE.electron.txt is not there", "LICENSE.electron.txt").ok;
+  const listStep = (() => { const j = judged(nsh, [], t => t.files.set("S\\etiuda-files.ini", F(1, STAGE_LIST.replace("2=locales\\pl.pak\r\n", "")))); return j ? j.why : ""; })();
+  cases.otherStep = !!listStep && !said(listStep, "locales\\pl.pak").ok;
+  cases.nothing = !says("", 0, { code: 23, product, file: "LICENSE.electron.txt" }).ok;
+  cases.stageEndLogs = /\n\s*!insertmacro etiudaFailLog \$etiudaWholeCode "\$etiudaWholeWhy" "\$etiudaFailWin"\n[\s\S]*\n\s*!insertmacro etiudaStageAbort\n/
+    .test(macro(nsh, "etiudaStageEnd"));
+  const off = Object.keys(cases).filter(k => !cases[k]);
+  return { ok: !off.length, why: off.join(",") + (off.length ? " (the installer's step: " + JSON.stringify(rootStep) + ")" : "") };
+};
+const lg = tryOr(() => logRule(LEGS, NSH), { ok: false, why: "threw" });
+check(lg.ok, "im13d short-stage reads the failure log the installer writes: the last block past the size before the run, its code, step,"
+  + " windows and time; it wants code 23, this product and the step etiudaStageWhole gives for the file left out (\"<file> is not there\","
+  + " as a hosted run logged it, or under a path); an earlier run's block alone is no block, and another code, another product, another"
+  + " file or another step is refused; etiudaStageEnd logs the walk's code and step before the abort", lg.why);
+{
+  const since = liftLine(LEGS, "fail-log-since", "  const blocks = failLogBlocks(String(text));");
+  check(!!since && !tryOr(() => logRule(since, NSH), { ok: false }).ok, "im13d control: the whole log read, so an earlier run's block stands in, reads red");
+  const anyCode = liftLine(LEGS, "fail-log-code", "  const code = true;");
+  check(!!anyCode && !tryOr(() => logRule(anyCode, NSH), { ok: false }).ok, "im13d control: a block of any code taken reads red");
+  const anyProduct = liftLine(LEGS, "fail-log-product", "  const product = true;");
+  check(!!anyProduct && !tryOr(() => logRule(anyProduct, NSH), { ok: false }).ok, "im13d control: a block of any product taken reads red");
+  const anyStep = liftLine(LEGS, "fail-log-step", "  const step = true;");
+  check(!!anyStep && !tryOr(() => logRule(anyStep, NSH), { ok: false }).ok, "im13d control: a block of any step taken reads red");
+  const fileLogged = NSH.replace('!insertmacro etiudaFailLog $etiudaWholeCode "$etiudaWholeWhy" "$etiudaFailWin"',
+    '!insertmacro etiudaFailLog $etiudaWholeCode "$etiudaWholeFile" "$etiudaFailWin"');
+  check(fileLogged !== NSH && !tryOr(() => logRule(LEGS, fileLogged), { ok: false }).ok, "im13d control: etiudaStageEnd logging another step reads red");
 }
 
 console.log("\n#counts checks=" + asserted + " failed=" + failed + " notRun=" + notRun);
