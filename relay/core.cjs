@@ -77,6 +77,10 @@ const DOOR_RATE_MS = 60 * 60 * 1000;
    DOOR_RATE_MAX fresh knocks every five minutes, more than a person's three and an address's eight an hour give. */
 const DOOR_UNSENT_MS = 5 * 60 * 1000;
 const DOOR_TRY_SHARE = 32;
+/* A MOVE'S KNOCKS: a knock carrying a move door the service signed for this team (moveWhy) is held apart from every other request, up to
+   as many as a team holds desks, and meets neither the hourly rate nor the address's or the team's unsent caps; only the service can make
+   one, bound to a current certificate, so a team's members move in minutes and ordinary knocks keep their own caps. */
+const DOOR_MOVE_LIVE_MAX = KEYS_MAX;
 const CERT_SPAN_MS = 30 * 24 * 60 * 60 * 1000;
 /* THE SEATS OF A TEAM WHOSE LICENCE FOLLOWS ENTRA (decision 49, option (b); the window is the certificate's span, which the licence
    service sets): a desk's run-out certificate is refused only once the team holds evidence, newer than its end by at least this
@@ -1304,12 +1308,18 @@ function createCore(deps) {
      is marked ended here and swept by its object at once, and its id is then never made again. A freed notice names keys of a relay
      team: each is kept from the later instant any notice gave it, until that instant plus the longest certificate span, at most
      FREED_MAX, and a key newly named loses its sessions now. A repeat or a replay inside the skew changes nothing; a person signed in
-     again holds a certificate issued since, which freedBefore accepts. */
+     again holds a certificate issued since, which freedBefore accepts. A team-end ends a relay team as a store-end ends a store, for
+     every key on it, and the ended id is never made again; a person's store ends only by its store-end. */
   function notice(rt, body) {
     const team = teamOf(rt);
     if (!team) return no("not-enrolled");
     const n = bodyOf(body).notice;
     if (noticeWhy(n, rt, clock(), roots, revokedNow()) !== null) return no("bad-grant"); /* plant:notice-judged */
+    if (n.what === "team-end") {
+      if (team.store) return no("bad-grant"); /* plant:team-end-store */
+      store.atomic(() => store.put("team", Object.assign({}, team, { ended: clock() }))); /* plant:team-end-marks */
+      return { ok: true, what: n.what };
+    }
     if (n.what === "freed") {
       if (team.store) return no("bad-grant"); /* plant:notice-freed-store */
       const now = clock(), live = list => (Array.isArray(list) ? list : []).filter(x => plain(x) && is(HEX64, x.key) && Number.isSafeInteger(x.at) && x.at + CERT_SPAN_MS > now);
@@ -2021,7 +2031,14 @@ function createCore(deps) {
     const binds = isId(b.key) && named && is(HEX64, b.box) && is(HEX128, b.sig)
       && verified(b.pub, doorHelloBytes(rt, b.challenge, b.key, b.box), b.sig);
     if (!binds) return no("bad-signature"); /* plant:door-bind */
-    const held = store.get("door"), refs = plain(held) && Array.isArray(held.refs) ? held.refs : [];
+    /* A move door names this team itself in place of the licences the lead's door names; one that does not hold is a stranger's knock. */
+    let moved = false;
+    moved = b.move !== undefined && moveWhy(b.move, b.door, rt) === null; /* plant:door-move-judged */
+    if (b.move !== undefined && !moved) {
+      if (!spendDoorTry(b.challenge)) return no("rate");
+      return no("not-enrolled");
+    }
+    const held = store.get("door"), refs = moved && plain(b.door) ? [b.door.licence] : plain(held) && Array.isArray(held.refs) ? held.refs : [];
     const why = certWhy(b.door, b.pub, refs, clock(), roots, revokedNow());
     if (why !== null) {
       /* Every reason alike, the challenge spent, and refused hellos hold at most their share of the team's challenges. */
@@ -2073,22 +2090,25 @@ function createCore(deps) {
     if (lapsedDoor) return lapsedDoor; /* plant:door-lapse */
     const now = clock(), mark = personMark(team, b.door.person), addr = addressMark(team, from);
     /* A door full for the moment has its own reason, door-full, apart from the refusals above that a desk cannot tell from a stranger's. */
-    if (doorFull(now, mark, addr, null)) return no("door-full");
+    if (doorFull(now, mark, addr, null, moved)) return no("door-full");
     /* A knock on a certificate of the licence the team's current grant names, the service's signature holding and the certificate
        current, as certWhy judges it here, is not counted against the hourly rate and stamps nothing; any other is counted as a stranger's.
        The door's live and per-person caps hold for both. */
     let ownLicence = false;
     ownLicence = knockLicence !== null && certWhy(b.door, b.pub, [knockLicence], now, roots, revokedNow()) === null; /* plant:door-own-licence */
     const stamps = doorStamps(now);
-    if (!ownLicence && stamps.length >= DOOR_RATE_MAX) return no("door-full"); /* plant:door-rate */
+    let rated = !ownLicence;
+    rated = !ownLicence && !moved; /* plant:door-move-rate */
+    if (rated && stamps.length >= DOOR_RATE_MAX) return no("door-full"); /* plant:door-rate */
     const id = random(16);
     return issue(b.challenge, seated({ key: null, inv: id, bound: b.key, person: mark }, knocked), () => {
       const ord = (store.get("ord") || 0) + 1;
       store.put("ord", ord);
       const row = { door: true, spent: true, spentAt: now, uploaded: false, fails: 0, key: b.key, pub: b.pub, box: b.box, person: mark, at: now, ord };
-      if (addr) row.addr = addr;
+      if (addr && !moved) row.addr = addr;
+      if (moved) row.move = true; /* plant:door-move-row */
       store.put("inv:" + id, row);
-      if (!ownLicence) store.put("doorAt", stamps.concat([now]));
+      if (rated) store.put("doorAt", stamps.concat([now]));
       indexBinding(b.key, id);
     });
   }
@@ -2124,18 +2144,27 @@ function createCore(deps) {
   /* Whether a new door request would pass the door's caps of held requests: the team's, the person's (its dropped requests inside
      their window included, so a drop makes no room for that person), the address's unsent ones, and, for a new knock (`besides` null),
      the team's unsent ones at DOOR_RATE_MAX, which knocks on the team's own licence also meet, so requests the lead is not served hold
-     at most that many of DOOR_LIVE_MAX. `besides` is a held request's id not counted; `addr` null counts no address. */
-  function doorFull(now, mark, addr, besides) {
+     at most that many of DOOR_LIVE_MAX. `besides` is a held request's id not counted; `addr` null counts no address. `moved`, a move's
+     request: counted against DOOR_MOVE_LIVE_MAX among the moves' alone, and the person's cap alone of the rest. */
+  function doorFull(now, mark, addr, besides, moved) {
     let live = 0, own = 0, near = 0, unsent = 0;
     for (const [k, v] of store.list("inv:")) {
       if (k === "inv:" + besides || !doorLive(v, now)) continue;
       if (v.person === mark) own++; /* plant:door-own */
       if (addr && v.addr === addr && v.uploaded !== true) near++; /* plant:door-address-unsent */
       if (!doorHeld(v, now)) continue;
+      let apart = false;
+      apart = (v.move === true) !== (moved === true); /* plant:door-move-apart */
+      if (apart) continue;
       live++;
       if (v.uploaded !== true) unsent++;
     }
     for (const [, v] of store.list("dd:")) if (doorDropLive(v, now) && v.person === mark) own++; /* plant:door-drop-person */
+    if (moved === true) {
+      if (live >= DOOR_MOVE_LIVE_MAX) return no("team-size"); /* plant:door-move-live */
+      if (own >= DOOR_PER_PERSON) return no("team-size"); /* plant:door-move-person */
+      return null;
+    }
     if (live >= DOOR_LIVE_MAX) return no("team-size"); /* plant:door-live */
     if (own >= DOOR_PER_PERSON) return no("team-size"); /* plant:door-person */
     if (near >= DOOR_PER_ADDRESS) return no("team-size"); /* plant:door-address */
@@ -2556,9 +2585,9 @@ function createCore(deps) {
        not counted by address. */
     const lateRow = inv.door === true && !doorHeld(inv, clock());
     let late = null;
-    late = lateRow ? doorFull(clock(), inv.person, null, s.inv) : null; /* plant:door-late-upload */
+    late = lateRow ? doorFull(clock(), inv.person, null, s.inv, inv.move === true) : null; /* plant:door-late-upload */
     if (late) return no("door-full");
-    const lateKnock = lateRow;
+    const lateKnock = lateRow && inv.move !== true;
     let lateRated = false;
     lateRated = lateKnock && doorStamps(clock()).length >= DOOR_RATE_MAX; /* plant:door-late-rate */
     if (lateRated) return no("door-full");
@@ -2923,7 +2952,7 @@ function createCore(deps) {
      the sweep it dates from (sweptAt), which its end counts from. A sweep that finds no team keeps a mark already written and its
      instant, so a missed delete's retry neither drops it nor moves its end. Nothing else of the team is kept.
      With nothing left to delete, the drop and the mark are one atomic step, so a throw between them leaves the team.
-     A store the service ended is marked "ended", a swept mark like the others, whose end counts from sweptAt as theirs does. */
+     A store or team the service ended is marked "ended", a swept mark like the others, whose end counts from sweptAt as theirs does. */
   function wipe(left) {
     const team = store.get("team");
     const prior = store.get("swept"), priorAt = store.get("sweptAt");
@@ -3010,7 +3039,7 @@ module.exports = {
   ADDRESSED_MAX, ADDRESSED_BYTES, CHALLENGE_MS, CHALLENGE_SHARE, SESSION_MS, CALL_SKEW_MS, DELEGATION_MAX_MS, KEEP_MS, REMOVED_KEEP_MS, GONE_KEEP_MS, SWEPT_KEEP_MS, TOKEN_TRIES, INVITES_MAX, INVITE_UPLOAD_MAX, BLOB_MIN, BLOBS_MAX,
   SESSIONS_MAX, SESSION_SHARE, KEYS_MAX, SINCE_MAX, SINCE_ROWS_MAX, ROOT_PUB, GRANT_MAX_MS, WORK_AFTER_MS, READ_AFTER_MS, TRIAL_KEEP_MS, STORE_KEEP_PAID_MS, STORE_KEEP_TRIAL_MS, lapseOf, keptGrant, canon, createBytes, create2Bytes, devicesBytes, invitesBytes, helloBytes,
   LEAD_PREFIX, leadBytes, judgeLead,
-  DOOR_REFS_MAX, DOOR_CERT_MAX, DOOR_LIVE_MAX, DOOR_PER_PERSON, DOOR_PER_ADDRESS, DOOR_RATE_MAX, DOOR_RATE_MS, DOOR_UNSENT_MS, DOOR_TRY_SHARE, CERT_SPAN_MS, SEAT_MARGIN_MS, POOLED_GRACE_MS, SEAT_QUIET_MS, FREED_MAX,
+  DOOR_REFS_MAX, DOOR_CERT_MAX, DOOR_LIVE_MAX, DOOR_MOVE_LIVE_MAX, DOOR_PER_PERSON, DOOR_PER_ADDRESS, DOOR_RATE_MAX, DOOR_RATE_MS, DOOR_UNSENT_MS, DOOR_TRY_SHARE, CERT_SPAN_MS, SEAT_MARGIN_MS, POOLED_GRACE_MS, SEAT_QUIET_MS, FREED_MAX,
   doorBytes, doorHelloBytes, certBytes, certWhy, storeDevicesBytes, enrolBytes, leaveBytes, STORE_DEVICES_MAX,
   STORE_GRANT_KIND, STORE_CERT_KIND, STORE_CERT_SPAN_MS, NOTICE_KIND, storeCertBytes, storeCertWhy, noticeBytes, noticeWhy,
   MOVE_KIND, MOVE_FIELDS, moveBytes, moveWhy,
