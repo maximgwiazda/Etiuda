@@ -1642,15 +1642,17 @@ function leadReads(shell) {
     + " policy has not answered, no lead; and a folder team held reads its own folder under any of them: " + (problems.join("; ") || "the policy's lead alone"));
   if (PLANTS_OFF) skip("19t lifting each of the one place's guards turns 19t red (ETIUDA_PLANTS=off)");
   else {
+    /* Not plant:folder-publics-trusted: whatever folderLeadPublics returns is filtered again through pinnedLeadKeys by both its callers,
+       so no reading here sees the lift. 19u holds it structurally and catalog-trust-desk r17e behaviourally. */
     const lifts = [["pin-policy-lead", "  return pin;"], ["pin-waits", "  void 0;"], ["leads-wait", "  void 0;"], ["leads-policy", "    void 0;"],
-      ["folder-publics-trusted", "  const pin = teamPins[doc.id];"], ["follow-trusted", "  const pin = teamPins[team];"]].map(([name, line]) => {
+      ["follow-trusted", "  const pin = teamPins[team];"]].map(([name, line]) => {
       const src = liftPlant(SHELL, name, line);
       if (!src) return name + " not on exactly one line";
       let p = [];
       try { p = leadReads(src); } catch (e) { p = ["harness: " + e.message]; }
       return p.length ? "" : name + " lifted and 19t still green";
     }).filter(Boolean);
-    check(lifts.length === 0, "19t lifting each of pin-policy-lead, pin-waits, leads-wait, leads-policy, folder-publics-trusted"
+    check(lifts.length === 0, "19t lifting each of pin-policy-lead, pin-waits, leads-wait, leads-policy"
       + " and follow-trusted turns 19t red: " + (lifts.join("; ") || "each red"));
   }
 }
