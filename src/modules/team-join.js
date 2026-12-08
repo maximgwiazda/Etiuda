@@ -266,8 +266,8 @@ function lapseNote(lapse){
 }
 /* Why a move of this team's members left this desk on it: machine policy holds it here, or the new team leader did not let it in. */
 function moveHeldNote(why){
-  if(why==="policy") return t("This team has moved to another team leader. The organisation's IT keeps this computer on this team.");
-  return t("This team has moved to another team leader, who has not admitted this computer.");
+  if(why==="policy") return t("This team now has another team leader, but the organisation's IT policy keeps this computer with the previous one. The organisation's IT department can change that.");
+  return t("This team now has another team leader, who has not admitted this computer yet. Ask the new team leader to admit it.");
 }
 /* A conflict copy the relay channel kept on this computer beside the team's edition, never sent: one sentence a copy, by its file name,
    for the three the shell names, then one sentence counting the rest. */
