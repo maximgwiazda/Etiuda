@@ -76,6 +76,10 @@ const NAMED_ONLY = ["short-stage", "old-copy-kept", "pre-own-survives", "foreign
 /* The uninstaller's own processes by name, read case-insensitively: its temporary copy (Un.exe, Un_A.exe and the like, Au_.exe) and an
    older build's old-uninstaller. The watcher, the stop after a phase and the temporary copy's helper all read this one pattern. */
 const UN_COPY = "^(old-uninstaller|Au_|Un_[A-Z]|Un\\.exe$)"; /* plant:un-copy-names */
+/* A process of that name is the uninstaller's only among the descendants of the stub the phase started, so an unrelated one is never
+   waited for or stopped. PowerShell: the pids descended from $Root, itself included, in one snapshot, by ParentProcessId, which a child
+   keeps after its parent has ended. */
+const UN_FAMILY_PS = String.raw`function Get-Family($Procs, [int]$Root) { $fam = @{}; if ($Root -le 0) { return $fam }; $fam[$Root] = 1; do { $grew = $false; foreach ($p in $Procs) { $id = [int]$p.ProcessId; if (-not $fam.ContainsKey($id) -and $fam.ContainsKey([int]$p.ParentProcessId)) { $fam[$id] = 1; $grew = $true } } } while ($grew); return $fam }`;
 let OUT = "";
 const say = (l) => { process.stdout.write(l + "\n"); if (OUT) fs.appendFileSync(path.join(OUT, "legs.txt"), l + "\n"); };
 const refuse = (why) => { say("#legs refused: " + why); process.exit(NO_VERDICT); };
@@ -139,10 +143,10 @@ const PS = {
     "  $rows += [pscustomobject]@{ pid = [int]$_.ProcessId; parent = [int]$_.ParentProcessId; user = [string]$o.User } }",
     "ConvertTo-Json -InputObject @($rows) -Compress"],
   /* The uninstaller's temporary copy (NSIS copies the uninstaller into the temp folder and runs it from there, so the stub the leg
-     started has ended and taskkill /T no longer reaches it): only a copy by that name whose parent is the stub or whose pid owns the
-     window the driver drove, never every process of that name. */
-  tempun: ["param([int]$Parent, [int]$Win)", "$rows = @()",
-    "Get-CimInstance Win32_Process | Where-Object { $_.Name -match '" + UN_COPY + "' -and (($Parent -gt 0 -and $_.ParentProcessId -eq $Parent) -or ($Win -gt 0 -and $_.ProcessId -eq $Win)) } | ForEach-Object {",
+     started has ended and taskkill /T no longer reaches it): only a copy by that name descended from the stub, or whose pid owns
+     the window the driver drove, never every process of that name. */
+  tempun: ["param([int]$Parent, [int]$Win)", UN_FAMILY_PS, "$rows = @()", "$all = @(Get-CimInstance Win32_Process)", "$fam = Get-Family $all $Parent",
+    "$all | Where-Object { $_.Name -match '" + UN_COPY + "' -and ($fam.ContainsKey([int]$_.ProcessId) -or ($Win -gt 0 -and $_.ProcessId -eq $Win)) } | ForEach-Object {",
     "  $rows += [pscustomobject]@{ pid = [int]$_.ProcessId; parent = [int]$_.ParentProcessId; path = [string]$_.ExecutablePath } }",
     "ConvertTo-Json -InputObject @($rows) -Compress"],
   mkuser: ["param([string]$Name)",
@@ -1872,8 +1876,9 @@ async function pfDotdot() {
                             other, as an upgrade of the test service over an ordinary build and back is met by a person. */
 const RNR_BOUND_S = 300, RNR_STORM_CAP = 6;
 const RNR_CYCLES = Math.max(1, Math.min(20, parseInt(process.env.ETIUDA_RNR_CYCLES || "5", 10) || 5));
-const RNR_PS = String.raw`param([string]$Exe, [string]$Title, [string]$Product, [string]$Out, [string]$Stop, [string]$Drive, [string]$App, [int]$Seconds = 400)
+const RNR_PS = String.raw`param([string]$Exe, [string]$Title, [string]$Product, [string]$Out, [string]$Stop, [string]$Drive, [string]$App, [int]$Seconds = 400, [string]$PidFile = "")
 $ErrorActionPreference = "Continue"
+${UN_FAMILY_PS}
 Add-Type -TypeDefinition @"
 using System; using System.Text; using System.Collections.Generic; using System.Runtime.InteropServices;
 public static class RW {
@@ -1916,10 +1921,13 @@ function PageOf($h) {
   [pscustomobject]@{ sig = ($hdr -join " / "); controls = ($ctl -join "; "); buttons = $radios }
 }
 $leaf = ""; if ($Exe) { $leaf = [IO.Path]::GetFileName($Exe) }
-$pageSeen = @{}; $pagePress = @{}; $answeredSame = 0; $retries = 0; $lastPress = @{}; $seen = @{}; $lastPids = "-"; $t0 = Get-Date
+$pageSeen = @{}; $pagePress = @{}; $answeredSame = 0; $retries = 0; $lastPress = @{}; $seen = @{}; $lastPids = "-"; $t0 = Get-Date; $stub = 0
 while (-not (Test-Path -LiteralPath $Stop) -and ((Get-Date) - $t0).TotalSeconds -lt $Seconds) {
-  $rows = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
-    ($_.ExecutablePath -and $Exe -and $_.ExecutablePath -ieq $Exe) -or ($leaf -and $_.Name -ieq $leaf) -or ($_.Name -match '${UN_COPY}') })
+  if (-not $stub -and $PidFile -and (Test-Path -LiteralPath $PidFile)) { try { $stub = [int]((Get-Content -LiteralPath $PidFile -Raw).Trim()) } catch { $stub = 0 } }
+  $all = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue)
+  $fam = Get-Family $all $stub
+  $rows = @($all | Where-Object {
+    ($_.ExecutablePath -and $Exe -and $_.ExecutablePath -ieq $Exe) -or ($leaf -and $_.Name -ieq $leaf) -or ($_.Name -match '${UN_COPY}' -and $fam.ContainsKey([int]$_.ProcessId)) })
   $setup = @($rows | Where-Object { ($_.ExecutablePath -and $Exe -and $_.ExecutablePath -ieq $Exe) -or ($leaf -and $_.Name -ieq $leaf) })
   $wins = @(); $press = @(); $new = @(); $hungNow = @(); $o2page = @()
   foreach ($h in [RW]::Tops()) {
@@ -2084,14 +2092,15 @@ function uninstallEnd(samples, spawnMs) {
 /** One phase: `exe` started with `args` beside the watcher; ends where `finished(samples, exited, spawnMs)` is true, where it gives a
     reason (a fault), at the bound, or at a storm. */
 async function rnrRun(rec, leg, tag, exe, args, o) {
-  const out = path.join(LAB, "rnr-" + leg + "-" + tag + ".jsonl"), stop = out + ".stop";
+  const out = path.join(LAB, "rnr-" + leg + "-" + tag + ".jsonl"), stop = out + ".stop", pidFile = out + ".pid";
   const watcher = spawn("powershell.exe", PS_HEAD.concat([RNR_FILE(), "-Exe", o.procExe || "", "-Title", o.title, "-Product", o.product, "-Out", out,
-    "-Stop", stop, "-Drive", o.drive, "-App", o.app || "", "-Seconds", String(RNR_BOUND_S + 90)]), { windowsHide: true, stdio: "ignore" });
+    "-Stop", stop, "-Drive", o.drive, "-App", o.app || "", "-Seconds", String(RNR_BOUND_S + 90), "-PidFile", pidFile]), { windowsHide: true, stdio: "ignore" });
   let watcherGone = false;
   watcher.on("exit", () => { watcherGone = true; });
   for (let i = 0; i < 20 && !fs.existsSync(out); i++) await sleep(500);
   const t0 = Date.now(), since = new Date(t0 - 2000).toISOString();
   const child = spawn(exe, args, { windowsHide: false, stdio: "ignore" });
+  fs.writeFileSync(pidFile, String(child.pid || 0));
   let code = null, exited = false;
   child.on("exit", (c) => { code = c; exited = true; });
   child.on("error", () => { exited = true; });

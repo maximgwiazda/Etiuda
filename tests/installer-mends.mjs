@@ -831,7 +831,8 @@ const fnText = (src, name) => (new RegExp("\\nfunction " + name + "\\([\\s\\S]*?
 const constLine = (src, name) => (new RegExp("\\nconst " + name + " = [^\\n]*\\n").exec(src) || [])[0] || "";
 /* `src` with the one line holding plant:<mark> replaced by `line`, or null where the mark is not on exactly one line. */
 const liftLine = (src, mark, line) => {
-  const ls = src.split("\n"), at = ls.map((l, i) => (l.indexOf("plant:" + mark + " ") >= 0 ? i : -1)).filter(i => i >= 0);
+  const re = new RegExp("plant:" + mark + "(?![\\w-])");
+  const ls = src.split("\n"), at = ls.map((l, i) => (re.test(l) ? i : -1)).filter(i => i >= 0);
   if (at.length !== 1) return null;
   ls[at[0]] = line;
   return ls.join("\n");
@@ -887,6 +888,40 @@ check(un.ok, "im13b the uninstaller's temporary copy is found by one pattern, Un
 {
   const old = liftLine(LEGS, "un-copy-names", "const UN_COPY = \"^(old-uninstaller|Au_|Un_[A-Z])\";");
   check(!!old && !unNames(old).ok, "im13b control: the pattern without Un.exe reads red");
+}
+
+/* im13e: a process of the uninstaller's name counts only among the descendants of the stub this phase started, so an unrelated Un.exe is
+   neither waited for nor stopped. Get-Family is run over a snapshot where the stub's copy has a child of its own, an unrelated Un.exe
+   hangs off another parent and two pids name each other; the watcher and the helper both read it beside UN_COPY. */
+const famRule = src => {
+  const fam = tryOr(() => new Function(constLine(src, "UN_FAMILY_PS") + "\nreturn UN_FAMILY_PS;")(), "");
+  if (!fam) return { ok: false, why: "no UN_FAMILY_PS" };
+  const wired = {
+    watcher: src.indexOf("${UN_FAMILY_PS}") > 0 && src.indexOf("($_.Name -match '${UN_COPY}' -and $fam.ContainsKey([int]$_.ProcessId))") > 0
+      && /\$fam = Get-Family \$all \$stub/.test(src),
+    helper: /tempun: \["param\(\[int\]\$Parent, \[int\]\$Win\)", UN_FAMILY_PS,/.test(src)
+      && src.indexOf("$_.Name -match '\" + UN_COPY + \"' -and ($fam.ContainsKey([int]$_.ProcessId) -or") > 0,
+    pidFile: /const child = spawn\(exe, args[^\n]*\n\s*fs\.writeFileSync\(pidFile, String\(child\.pid/.test(src) && /"-PidFile", pidFile/.test(src),
+  };
+  const off = Object.keys(wired).filter(k => !wired[k]);
+  return { ok: !off.length, why: off.join(","), fam };
+};
+const famWired = famRule(LEGS);
+let famRun = "not run";
+if (process.platform === "win32" && famWired.fam) {
+  const procs = JSON.stringify([[100, 1], [101, 100], [102, 101], [200, 1], [201, 200], [300, 301], [301, 300]].map(([id, parent]) => ({ ProcessId: id, ParentProcessId: parent })));
+  const script = famWired.fam + "\n$p = '" + procs + "' | ConvertFrom-Json\n"
+    + "(@((Get-Family $p 100).Keys | Sort-Object) -join ',') + '|' + (@((Get-Family $p 0).Keys) -join ',') + '|' + (@((Get-Family $p 300).Keys | Sort-Object) -join ',')";
+  const r = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(script, "utf16le").toString("base64")], { encoding: "utf8", windowsHide: true, timeout: 60000 });
+  famRun = String(r.stdout || "").trim() || "no answer: " + String(r.stderr || "").trim().slice(0, 200);
+} else if (process.platform !== "win32") { notRun += 1; console.log("  --   im13e's Get-Family run not run: PowerShell is Windows's"); }
+check(famWired.ok && (process.platform !== "win32" || famRun === "100,101,102||300,301"), "im13e the uninstaller's processes are UN_COPY's names among"
+  + " the descendants of the stub this phase started (the watcher reads the stub's pid from the file rnrRun writes at the spawn; the helper"
+  + " from its caller): Get-Family over a snapshot gives the stub, its copy and the copy's child, never an unrelated Un.exe, nothing for no"
+  + " stub, and ends on two pids naming each other: " + famRun, famWired.why);
+{
+  const loose = LEGS.replace("($_.Name -match '${UN_COPY}' -and $fam.ContainsKey([int]$_.ProcessId))", "($_.Name -match '${UN_COPY}')");
+  check(loose !== LEGS && !famRule(loose).ok, "im13e control: the watcher taking any process of the name reads red");
 }
 
 /* im13c: the exit code. A leg named on the command line that gives no verdict makes the run red; 78 only where no leg gave one. */
