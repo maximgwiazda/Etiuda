@@ -2473,13 +2473,13 @@ async function parent() {
        loads. */
     const HOLDS82 = ["door", "tour", "lanes", "ask", "undo"];
     const HOLD82 = ["desk", "boot", "settle"].concat(...HOLDS82.map((h, i) => (i ? [] : ["hold:" + h, "free"]).concat(i ? ["hold:" + h] : [], ["wait:2600"])), ["hold:none", "wait:2600"]);
-    const k82 = teamEdition(ed2Signed());
-    const K82 = run(k82.lab, HOLD82, false, Object.assign({ busy: true }, BAND));
-    const kh82 = (K82.read || {}).holds || [];
-    check(kh82.length === HOLDS82.length + 1 && kh82.every(h => h.held === BODY1) && same(kh82.slice(1).map(h => h.was), HOLDS82)
-      && K82.reloaded === true && TOLD82.test(K82.toast || "") && !errs82(...k82.setup, K82).length,
+    const q82 = teamEdition(ed2Signed());
+    const Q82 = run(q82.lab, HOLD82, false, Object.assign({ busy: true }, BAND));
+    const qh82 = (Q82.read || {}).holds || [];
+    check(qh82.length === HOLDS82.length + 1 && qh82.every(h => h.held === BODY1) && same(qh82.slice(1).map(h => h.was), HOLDS82)
+      && Q82.reloaded === true && TOLD82.test(Q82.toast || "") && !errs82(...q82.setup, Q82).length,
       "82h with no conversation in progress, the sign-in door, a tour, the timeline, a question standing and an Undo standing each hold the revision, and with none it loads: "
-      + JSON.stringify({ held: kh82.map(h => (h.was || "start") + ":" + (h.held === BODY1 ? "edition 1" : "loaded")), started: K82.reloaded, told: K82.toast, errors: errs82(...k82.setup, K82) }));
+      + JSON.stringify({ held: qh82.map(h => (h.was || "start") + ":" + (h.held === BODY1 ? "edition 1" : "loaded")), started: Q82.reloaded, told: Q82.toast, errors: errs82(...q82.setup, Q82) }));
     /* A desk whose team leader was replaced since its catalog was held: the revision the old leader signed is asked about, once,
        and nothing loads. */
     const r82 = teamEdition(ed2Signed());
