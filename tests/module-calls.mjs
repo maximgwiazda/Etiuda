@@ -1315,8 +1315,8 @@ const CARD_B = {
   const tplSvg = anchor => { const l = TPL.split("\n").find(x => x.includes(anchor)) || "", n = l.indexOf("<svg", l.indexOf(anchor)), a = n < 0 ? l.indexOf("<svg") : n;
     return a < 0 ? "" : l.slice(a, l.indexOf("</svg>", a) + 6); };
   const TPL_AT = { "inline:pax-clear": 'id="paxClear"', "inline:intent-clear": 'id="intentClear"', "inline:org-mark": 'id="orgMark"',
-    "inline:facts-btn": 'id="factsBtn"', "inline:facts-head": "Quick facts</h3>", "inline:facts-edit": 'id="factsEditBtn"',
-    "inline:theme-btn": 'id="theme" type', "inline:more-facts": 'id="moreFacts"', "inline:more-theme": 'id="moreTheme"',
+    "inline:facts-edit": 'id="factsEditBtn"',
+    "inline:theme-btn": 'id="theme" type', "inline:more-theme": 'id="moreTheme"',
     "inline:rail-pin": 'title="Keep the panel docked even on a narrow window"', "inline:intent-rail-clear": 'id="intentRailClear"',
     "inline:ed-fab": 'id="edFab"', "inline:clear-intents-fab": 'id="clearIntentsFab"' };
   const drawn = k => {
@@ -1360,6 +1360,15 @@ const CARD_B = {
     () => !/<(path|circle|rect)\b/.test(inner(I.ICON_TEAM)) ? "ICON_TEAM draws nothing"
       : inner(I.ICON_TEAM) !== want("icon:team") ? "ICON_TEAM is not the parts file's people"
       : I.ICON_TEAM.includes('viewBox="0 0 24 24"') ? true : "ICON_TEAM is not on the 24 grid");
+  /* The quick facts bolt stays monochrome: the parts file's two-tone drawing of it is left out of the mirror. */
+  check("icons.js", "the quick facts bolt is one ink path, with no coloured part, on the toolbar, the panel heading and the More menu",
+    () => {
+      const BOLT = '<path d="M11.4 2.6 4.9 11.1h4.3l-.9 6.3 6.8-8.8h-4.3z"/>';
+      const bad = ['id="factsBtn"', "Quick facts</h3>", 'id="moreFacts"'].filter(a => inner(tplSvg(a)) !== BOLT);
+      const mirrored = Object.keys(PARTS).filter(k => /^inline:(facts-btn|facts-head|more-facts)$/.test(k));
+      return bad.length ? "not the monochrome bolt at " + bad.join(", ")
+        : mirrored.length ? "still in the two-tone mirror: " + mirrored.join(", ") : true;
+    });
 }
 
 /* ------------------------------------------------------------------ catalog-v2.js
