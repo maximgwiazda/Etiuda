@@ -3276,8 +3276,7 @@ const CARD_B = {
     : { id, c: "orders", en: "Body of " + id, t: "Title " + id });
   const liveOf = list => new Map(list.map(m => [m.id, m]));
   const said = rows => rows.map(r => r.id + (r.learnt ? "~" + r.n : "")).join(",");
-  const said2 = rows => rows.map(r => r.id + (r.learnt ? "~" + r.n : r.used ? "+" + r.n : "")).join(",");
-  const L1 = [card("c-nd-a", ["c-nd-b", "c-nd-gone", "c-nd-a", "c-nd-c"]), card("c-nd-b"), card("c-nd-c"), card("c-nd-d"),
+    const L1 = [card("c-nd-a", ["c-nd-b", "c-nd-gone", "c-nd-a", "c-nd-c"]), card("c-nd-b"), card("c-nd-c"), card("c-nd-d"),
     card("c-nd-e"), card("c-nd-f"), card("c-nd-g")];
   check("next-dock.js", "814S the card's own list comes first in its order, live cards only and never itself; learnt replies fill the places left, most often first, each marked, four in all",
     () => eq(said(ND.dockList("c-nd-a", liveOf(L1),
@@ -3292,17 +3291,28 @@ const CARD_B = {
       return eq([said(ND.dockList("c-nd-b", liveOf(L1), [], new Set())), said(ND.dockList("c-nd-none", liveOf(L1), [{ id: "c-nd-b", n: 9 }], new Set())),
         said(ND.dockList("c-nd-6", liveOf(L1.concat([six])), [{ id: "c-nd-a", n: 9 }], new Set()))].join("|"), "||c-nd-b,c-nd-c,c-nd-d,c-nd-e");
     });
-  /* 8f: what the list and the learnt replies
-     leave is topped up by the desk's copies, most first, each such row marked as offered by use. */
-  check("next-dock.js", "814S1 places the list and the learnt replies leave are topped up by use, most first: never the card itself, one already offered or sent, a hidden card, one gone or one not copied; four in all",
-    () => {
-      const L = [card("c-nd-m", ["c-nd-m1"]), card("c-nd-m1"), card("c-nd-m2"), card("c-nd-m3"), card("c-nd-m4"), card("c-nd-m5"), card("c-nd-m6"), card("c-nd-m7")];
-      L[5]._hidden = 1;
-      return eq(said2(ND.dockList("c-nd-m", liveOf(L), [{ id: "c-nd-m2", n: 3 }], new Set(["c-nd-m6"]),
-        [{ id: "c-nd-m", n: 9 }, { id: "c-nd-m1", n: 8 }, { id: "c-nd-m5", n: 7 }, { id: "c-nd-m6", n: 6 }, { id: "c-nd-gone", n: 5 },
-          { id: "c-nd-m3", n: 4 }, { id: "c-nd-m2", n: 3 }, { id: "c-nd-m7", n: 0 }, { id: "c-nd-m4", n: 1 }])),
-        "c-nd-m1,c-nd-m2~3,c-nd-m3+4,c-nd-m4+1");
-    });
+  /* The list holds what the catalog planned and what the desk learnt, and nothing else: a fifth argument of the
+     desk's most-used cards adds no place, so a card with neither offers no list. */
+  const padLive = liveOf([card("c-nd-m", ["c-nd-m1"]), card("c-nd-m1"), card("c-nd-m2"), card("c-nd-m3"), card("c-nd-m4"), card("c-nd-m5")]);
+  const padUsed = [{ id: "c-nd-m3", n: 4 }, { id: "c-nd-m4", n: 3 }, { id: "c-nd-m5", n: 2 }];
+  const padRows = list => said(list("c-nd-m", padLive, [{ id: "c-nd-m2", n: 3 }], new Set(), padUsed)) + "|" + said(list("c-nd-m5", padLive, [], new Set(), padUsed));
+  check("next-dock.js", "814S1 the list holds only the card's own replies and the learnt ones: the desk's most-used cards fill no place, and a card with neither offers none",
+    () => eq(padRows(ND.dockList) + "|" + typeof ND.dockUsed, "c-nd-m1,c-nd-m2~3||undefined"));
+  if (process.env.ETIUDA_PLANTS === "off") {
+    skipped++;
+    console.log("  SKIP next-dock.js: padding dockList with the most-used cards turns 814S1 red (ETIUDA_PLANTS=off)");
+  } else {
+    check("next-dock.js", "814S1p a scratch dockList padded with live cards up to four turns 814S1's rows red",
+      () => {
+        const src = fs.readFileSync(join(MODDIR, "next-dock.js"), "utf8");
+        const from = src.indexOf("function dockList("), to = src.indexOf("\n}\n", from);
+        if (from < 0 || to < 0) return "dockList is absent from next-dock.js";
+        const pad = "\n  [...live.keys()].forEach(id=>{ if(out.length<DOCK_MAX && !taken.has(id)){ taken.add(id); out.push({id:id, learnt:false, n:0}); } });\n  return out;";
+        const body = src.slice(from, to).replace(/\n  return out;$/, pad);
+        const f = new Function("nextLive", "DOCK_MAX", "DOCK_LEARNT_MIN", body + "\n}\nreturn dockList;")(CH.nextLive, ND.DOCK_MAX, ND.DOCK_LEARNT_MIN);
+        return eq(padRows(f) === "c-nd-m1,c-nd-m2~3|", false);
+      });
+  }
   check("next-dock.js", "814V the unfolded dock keeps its place when clear, moves left past a question it would meet, keeps the gap, and stands down where the window has no room",
     () => {
       const want = { left: 628, top: 500, width: 640, height: 300 }, ask = { left: 928, top: 52, width: 340, height: 460 };
@@ -3338,12 +3348,12 @@ const CARD_B = {
     T.tabs.push({ id: "mc-nd4", pax: "" }); T.stepTab(1); ND.syncNextDock();
     const before = shown();
     LP.bumpUseCount("c-nd-r", "en");
-    const learntNow = said(ND.dockNow().rows.filter(r => !r.used));
+    const learntNow = said(ND.dockNow().rows);
     check("next-dock.js", "814X what the desk learnt reaches the button: a reply sent twice after another is offered after it in a fresh conversation, and it pulses",
       () => eq(before + " | " + (ring.has("nudge") ? "pulse" : "still") + " " + learntNow, "hidden - still | pulse c-nd-s~2"));
-    /* 8f at the button: a reply with nothing on its list and nothing learnt is offered the desk's most-used cards and
-       shows their count, and only a step bringing the list or a learnt reply pulses (the queue's "the pulse kept
-       meaningful"). A pack of its own with invented days, the one before put back. */
+    /* A reply with nothing on its list and nothing learnt offers no list and no digit however much the desk has
+       copied; a reply with its own list shows its count and pulses, and the digit and the beads agree. A pack of its
+       own with invented days, the one before put back. */
     {
       const PK = await import(MOD("pack.js"));
       const DS = await import(MOD("desk-stats.js"));
@@ -3356,12 +3366,12 @@ const CARD_B = {
         AS.setCards([card("c-nd-bare"), card("c-nd-lead", ["c-nd-u4"])].concat(ids.map(id => card(id))));
         T.tabs.push({ id: "mc-nd5", pax: "" }); T.stepTab(1);
         LP.bumpUseCount("c-nd-bare", "en");
-        const bare = shown() + " " + said2(ND.dockNow().rows);
+        const bare = shown() + " " + said(ND.dockNow().rows) + " " + JSON.stringify(ND.pathBeads(["c-nd-bare"]));
         T.tabs.push({ id: "mc-nd6", pax: "" }); T.stepTab(1);
         LP.bumpUseCount("c-nd-lead", "en");
-        const lead = shown() + " " + said2(ND.dockNow().rows);
-        check("next-dock.js", "814X1 a reply with no list and nothing learnt is offered the desk's most-used cards, most first, and the button shows their count without a pulse; a reply with its own list pulses, its list first and the most-used after",
-          () => eq(bare + " | " + lead, "shown 4 still c-nd-u1+6,c-nd-u2+4,c-nd-u3+2,c-nd-u4+1 | shown 4 pulse c-nd-u4,c-nd-u1+6,c-nd-u2+4,c-nd-u3+2"));
+        const lead = shown() + " " + said(ND.dockNow().rows) + " " + JSON.stringify(ND.pathBeads(["c-nd-lead"]));
+        check("next-dock.js", "814X1 a reply with no list and nothing learnt offers no list and no digit, the desk's most-used cards notwithstanding; a reply with its own list shows only that list, and the digit and the beads agree",
+          () => eq(bare + " | " + lead, 'shown - still  null | shown 1 pulse c-nd-u4 {"sent":1,"more":false,"open":true}'));
       } finally { PK.resetPack(); Object.assign(PK.pack, JSON.parse(held)); }
     }
     // A switch of tab finishes on the next frame, which reads hooks put back below.
@@ -3588,8 +3598,8 @@ const CARD_B = {
       const at = P.BASE_M.indexOf(base); if (at > -1) P.BASE_M.splice(at, 1);
       P.pack.overrides = hadOv; delete window.E_CATALOG;
     }
-    /* Board 863, the lanes walk: what the action button offers by use alone is offered in the lanes too, marked
-       often and never written into the list; each step says what it leaves to choose from; and what was sent is
+    /* Board 863, the lanes walk: a reply used often but neither planned nor learnt is offered in neither the lanes nor
+       the action button; each step says what it leaves to choose from; and what was sent is
        also a trail, which the sheet shows where three lanes would not fit. The day is moved on so the desk's
        counts of the day, held once read, are read afresh. */
     const RealDate = Date, hadById = document.getElementById, hadCustom2 = P.pack.custom, hadContains2 = lanesBox.contains, hadMake2 = document.createElement;
@@ -3604,7 +3614,7 @@ const CARD_B = {
       body.appendChild = () => {};
       const own = { id: "u:ln-walk", c: "orders", en: "Body of walk", t: "Title walk", next: [{ to: "c-ln-b" }, { to: "c-ln-c" }] };
       P.pack.custom = [JSON.parse(JSON.stringify(own))];
-      AS.setCards(AS.cards.concat([own]));
+      AS.setCards(AS.cards.concat([own, card("c-ln-e", ["c-ln-d"])]));
       const freshTab = () => { T.tabs.splice(0, T.tabs.length); ST.ssSet(T.TAB_KEY, "null"); T.initTabs(); };
       freshTab(); LP.bumpUseCount("c-ln-d", "en");
       freshTab(); document.activeElement = body; LN.toggleLanes(true);
@@ -3612,14 +3622,14 @@ const CARD_B = {
       const html = lanesBox.innerHTML, saidFirst = sayEl.textContent;
       const rowOf = id => html.split('<div class="card ln-row').find(p => p.indexOf('data-to="' + id + '"') > -1) || "";
       const d = rowOf("c-ln-d"), b = rowOf("c-ln-b");
-      const offered = [/data-used=""/.test(d), /nd-learnt|>often<|>learnt</.test(html), EDIT_MARKS.test(d), EDIT_MARKS.test(b), /ln-trail/.test(html)].join(",");
+      const offered = [d !== "", /nd-learnt|>often<|>learnt</.test(html), EDIT_MARKS.test(d), EDIT_MARKS.test(b), /ln-trail/.test(html)].join(",");
       const dragTags = [...html.matchAll(/<div class="card ln-row[^"]*"([^>]*)>/g)].map(m => m[1]);
-      const lanesFirst = dragTags.slice(0, 4).map(tag => /data-to="([^"]*)"/.exec(tag)[1] + (tag.indexOf(" data-learnt=") > -1 ? "~" : tag.indexOf(" data-used=") > -1 ? "+" : ""));
-      const dockFirst = ND.dockNow().rows.map(r => r.id + (r.learnt ? "~" : r.used ? "+" : ""));
-      const keys = [lanesFirst.join(",") === dockFirst.join(","), dockFirst.length, dockFirst.some(k => k.endsWith("+"))].join(",");
-      check("lanes.js", "863w1 a reply offered by use alone is offered in the lanes with no word marking it (its data mark and dashed wire stay), no control on it or on a list's own row, and the first four rows are the action button's rows, in its order, so its keys copy the same replies (863w1 before: marked often, with the way to add it and no grip, and taking a reply off the list or dragging one never wrote it in)",
-        () => eq(offered + "|" + keys, "true,false,false,false,false|true,4,true"));
-      LP.bumpUseCount("c-ln-c", "en");
+      const lanesFirst = dragTags.slice(0, 4).map(tag => /data-to="([^"]*)"/.exec(tag)[1] + (tag.indexOf(" data-learnt=") > -1 ? "~" : ""));
+      const dockFirst = ND.dockNow().rows.map(r => r.id + (r.learnt ? "~" : ""));
+      const keys = [lanesFirst.join(",") === dockFirst.join(","), dockFirst.length, /data-used/.test(html)].join(",");
+      check("lanes.js", "863w1 a reply used often and neither on a list nor learnt is offered in neither the lanes nor the action button, no row carries a control or a use mark, and the first rows are the action button's rows, in its order, so its keys copy the same replies",
+        () => eq(offered + "|" + keys, "false,false,false,false,false|true,2,false"));
+      LP.bumpUseCount("c-ln-e", "en");
       await new Promise(r => setTimeout(r, 80));
       const after = lanesBox.innerHTML, saidNext = sayEl.textContent;
       const rowsIn = h => (h.match(/<div class="card ln-row/g) || []).length;
@@ -3628,13 +3638,13 @@ const CARD_B = {
         () => eq([saidFirst === "To choose from next: " + rowsIn(html) + ".", saidNext === "To choose from next: " + rowsIn(after) + ".", rowsIn(html) > 0 && rowsIn(after) > 0,
           /<div class="ln-trail" role="list" aria-label="Sent">/.test(after), crumbs].join("|") + " " + saidFirst + " / " + saidNext,
           "true|true|true|true|1 To choose from next: " + rowsIn(html) + ". / To choose from next: " + rowsIn(after) + "."));
-      /* A step to a card with no list, nothing learnt and nothing used to offer leaves nothing to choose from, and
+      /* A step to a card with no list, nothing learnt leaves nothing to choose from, and
          says nothing. It is the desk's only card here, so no row can be offered. */
       AS.setCards([card("c-ln-solo")]);
       freshTab(); sayEl.textContent = "";
       LP.bumpUseCount("c-ln-solo", "en");
       await new Promise(r => setTimeout(r, 80));
-      check("lanes.js", "863w3 a step to a card with no list, nothing learnt and nothing used offers no row and says nothing (863w3 before: it said what comes next is chosen with Add a reply)",
+      check("lanes.js", "863w3 a step to a card with no list and nothing learnt offers no row and says nothing",
         () => eq([rowsIn(lanesBox.innerHTML), sayEl.textContent].join("|"), "0|"));
     } finally {
       LN.toggleLanes(false);
