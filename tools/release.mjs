@@ -371,4 +371,4 @@ if (flag('--package')) {
 /* The home goes on a green run only; a red one leaves it standing, named at the top, as evidence. */
 try { rmSync(HOME, { recursive: true, force: true }); } catch (e) { console.log('  the scratch home stays: ' + HOME + ' (' + e.message + ')'); }
 console.log('\nGates green' + (flag('--package') ? ', and the installer is in ' + DIST + ', its bill of materials beside it, sha256 ' + SBOM.sha256 : '')
-  + '. Nothing was tagged and nothing was pushed: both are Maxim\'s, and this script has no flag for either.');
+  + '. Nothing was tagged and nothing was pushed: both are the owner\'s, and this script has no flag for either.');

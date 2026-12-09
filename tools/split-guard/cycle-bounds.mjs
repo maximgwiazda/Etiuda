@@ -496,8 +496,8 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(fileURLToPath(import
           + (d.joined.length ? ', joining: ' + d.joined.join(' ') : '')
           + (d.left.length ? ', leaving: ' + d.left.join(' ') : ''));
         if (d.delta >= 10) {
-          console.log('  note  A JUMP OF TEN OR MORE. Maxim 2026-09-14 07:23: refused or rerouted unless the delta');
-          console.log('        is the files that must house the name. This leg does not fail on it, by Clement 2026-09-14:');
+          console.log('  note  A JUMP OF TEN OR MORE: refused or rerouted unless the delta');
+          console.log('        is the files that must house the name. This leg does not fail on it:');
           console.log('        a per-commit delta is evaded by two commits, and a legitimate reroute may pass through a');
           console.log('        wide intermediate commit. The number is here so a person applies the rule to it.');
         }

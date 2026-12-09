@@ -347,7 +347,7 @@ export function customerReleaseProfileVerdict({ root, tree, runsDir, summaries: 
   if (!releaseSummaries.length) {
     return 'no release profile summary found in ' + (dir || 'etiuda-runs') + ' for tree ' + tree
       + '. Run \'node tools/gate-run.mjs release\' on this commit to produce a green release profile summary'
-      + ' (test-regimen.md rule 4, decisions 2026-11-05 11:43).';
+      + ' (rule 4: a customer build needs a green release profile on its own tree).';
   }
 
   const forTree = releaseSummaries.filter(s => s.gitTree === tree);
@@ -356,7 +356,7 @@ export function customerReleaseProfileVerdict({ root, tree, runsDir, summaries: 
     return 'no release profile summary for tree ' + tree + ' in ' + (dir || 'etiuda-runs')
       + (others.length ? ' (found summary for tree ' + others.slice(0, 3).join(', ') + ', but a different tree is not the same tree)' : '')
       + '. Run \'node tools/gate-run.mjs release\' on this commit to produce a green release profile summary'
-      + ' (test-regimen.md rule 4, decisions 2026-11-05 11:43).';
+      + ' (rule 4: a customer build needs a green release profile on its own tree).';
   }
 
   const latest = forTree[0];
@@ -372,7 +372,7 @@ export function customerReleaseProfileVerdict({ root, tree, runsDir, summaries: 
     return 'release profile summary for tree ' + tree + ' does not cover the whole profile: ran '
       + ranCount + ' of ' + profileCount + ' gates without inheritance.'
       + ' Run \'node tools/gate-run.mjs release\' to run the full profile'
-      + ' (test-regimen.md rule 4, decisions 2026-11-05 11:43).';
+      + ' (rule 4: a customer build needs a green release profile on its own tree).';
   }
 
   const holdReds = (latest.reds && Array.isArray(latest.reds.holds) ? latest.reds.holds : [])
@@ -384,7 +384,7 @@ export function customerReleaseProfileVerdict({ root, tree, runsDir, summaries: 
     return 'release profile for tree ' + tree + ' has ' + holdReds.length
       + ' red(s) of class hold: ' + names
       + '. Fix the failures and run \'node tools/gate-run.mjs release\' to achieve a green release profile'
-      + ' (test-regimen.md rule 4, decisions 2026-11-05 11:43).';
+      + ' (rule 4: a customer build needs a green release profile on its own tree).';
   }
 
   return true;

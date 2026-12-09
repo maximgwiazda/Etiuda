@@ -216,7 +216,7 @@ export function checkFiles(files) {
     if (count > 5) {
       failed++;
       lines.push(
-        `  FAIL child-cap ${file} starts ${count} child processes, over the cap of 5 (regimen rule 11; static count: ${names.join(", ")})`
+        `  FAIL child-cap ${file} starts ${count} child processes, over the cap of 5 (rule 11; static count: ${names.join(", ")})`
       );
     } else {
       lines.push(`  ok   child-cap ${file} starts ${count} child process(es)`);
