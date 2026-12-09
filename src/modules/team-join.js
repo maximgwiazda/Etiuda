@@ -17,6 +17,7 @@ import { nsGet } from "./storage.js";
 import { eNotice, dropNotice } from "./pack.js";
 import { setStatsWithheld } from "./desk-stats.js";
 import { v2TeamNameWhy } from "./catalog-v2.js";
+import { plGenitive, plFirstName } from "./polish.js";
 
 let joinNow=null;                 // the shell's last answer: {sealed:{file,team}|null, join:{...}|null, leads:[{team,print,admitted,lead,name?,folder,removed,policy}]}
 let joinShut="";                  // the answer the agent last hid the bubble on
@@ -147,10 +148,35 @@ function teamNameOf(l){
   ok=!!l && v2TeamNameWhy(l.name)===""; /* plant:page-team-name */
   return ok ? l.name : "";
 }
-/* How the desk names a team: its own name, else "{LEAD}'s team" from the lead's name a door or an invitation gave, else Team. */
+/* A lead's first name from the name a door or an invitation gave: the first word, or after "Family, Given" the first word after the
+   comma; "" where there is none. */
+function leadFirstName(lead){
+  const s=String(lead||"").replace(/\s+/g," ").trim(), comma=s.indexOf(",");
+  return (comma>0 ? s.slice(comma+1).trim() : s).split(" ")[0]||""; /* plant:lead-first-comma */
+}
+/* The first name as the interface's language puts it in a team's name: Polish takes the genitive, its Polish letters restored. No
+   gender is known, so the engine's table and name-led rules decide. */
+function leadFirstSaid(first){ return uiLang()==="pl" ? plGenitive(plFirstName(first)) : first; } /* plant:team-default-pl */
+/* A TEAM NEVER RENAMED STORES NO NAME, and each reader draws "{FIRST}'s team" in its own language from its lead's first name; ""
+   with no first name. It is only shown, never sent or kept. */
+function teamDefaultName(lead){
+  const first=leadFirstName(lead);
+  return first ? t("{FIRST}'s team").split("{FIRST}").join(leadFirstSaid(first)) : ""; /* plant:team-default */
+}
+/* {TEAM} in sentence `s`, already in the interface's language, for a team whose own name (teamNameOf's) is `name` and whose lead is
+   `lead`: the name, else the default, where a Polish sentence puts {TEAM} straight after a lower-case form of "zespół" the genitive
+   first name alone ("do zespołu Stanisława"); "" where neither is known. */
+const AFTER_ZESPOL_RE=/(zesp\p{L}*) \{TEAM\}/gu;
+function teamFill(s,name,lead){
+  const first=leadFirstName(lead);
+  if(!name && !first) return "";
+  let out=String(s);
+  if(!name && uiLang()==="pl") out=out.replace(AFTER_ZESPOL_RE,(m,z)=>z+" "+leadFirstSaid(first)); /* plant:team-after-zespol */
+  return out.split("{TEAM}").join(name || teamDefaultName(lead)); /* plant:team-fill-own */
+}
+/* How the desk names a team: its own name, else the default from the lead's name a door or an invitation gave, else Team. */
 function teamTitle(l){
-  const name=teamNameOf(l);
-  return name || (l&&l.lead?t("{LEAD}'s team").split("{LEAD}").join(l.lead):t("Team"));
+  return teamNameOf(l) || teamDefaultName(l&&l.lead) || t("Team"); /* plant:team-title-fallback */
 }
 function relayDesk(){ return !!(joinNow&&joinNow.onRelay===true); }
 function teamPolicySaid(){ return ((joinNow&&joinNow.policySaid)||[]).slice(); }
@@ -552,7 +578,7 @@ function joinParts(){
   /* An invitation waits under its lead's name until the lead lets the desk in. */
   if(j && j.invite && j.state==="waiting"){
     const lead=String(j.invite.lead||"").trim()||t("the team leader");
-    const joiningTitle=String(j.invite.lead||"").trim() ? t("Joining {LEAD}'s team").split("{LEAD}").join(lead) : t("Joining the team");
+    const joiningTitle=teamFill(t("Joining {TEAM}"),"",j.invite.lead) || t("Joining the team");
     /* Cause, status and way forward, joined: the copywriter's words. */
     if(j.left===true){
       const cause=t("This desk has left the team and keeps nothing the invitation gave it.");
@@ -614,8 +640,7 @@ function joinParts(){
   const gone=s?((joinNow&&joinNow.leads)||[]).filter(x=>x.team===s.team && x.removed)[0]:null;
   if(gone){
     const goneName=teamNameOf(gone); /* plant:gone-team-name */
-    const title=goneName?t("{TEAM} no longer includes this desk").split("{TEAM}").join(goneName)
-      :gone.lead?t("{LEAD}'s team no longer includes this desk").split("{LEAD}").join(gone.lead):t("The team no longer includes this desk");
+    const title=teamFill(t("{TEAM} no longer includes this desk"),goneName,gone.lead) || t("The team no longer includes this desk");
     let hushLine=false;
     hushLine=gone.relayRemoved===true; /* plant:h35-hush-card */
     /* The copywriter's words. */
@@ -839,4 +864,4 @@ function shareDropItem(blobId){
   catch(e){ return Promise.resolve({ok:false}); }
 }
 
-export { openInviteConfirm, lapseNote, moveHeldNote, keptApartNotes, relayElsewhereNote, wireTeamJoin, teamJoinShown, joinStands, onJoinPainted, teamJoinEmptyHtml, wireTeamJoinEmpty, closeJoinBubble, teamLeads, teamNameOf, teamTitle, teamPolicySaid, relayDesk, leadsNow, leadKeyText, forgetTeamLead, paintJoin, teamCanJoin, inviteHeld, noteCatalogCopy, joinTook, teamContent, teamContentNow, markCatalogPrivate, tellLibrary, onContentChanged, openTeamBubble, closeTeamBubble, teamShareState, shareToTeammate, shareInboxList, shareKeepCard, shareKeptNote, shareDropItem };
+export { openInviteConfirm, lapseNote, moveHeldNote, keptApartNotes, relayElsewhereNote, wireTeamJoin, teamJoinShown, joinStands, onJoinPainted, teamJoinEmptyHtml, wireTeamJoinEmpty, closeJoinBubble, teamLeads, teamNameOf, teamTitle, teamDefaultName, teamFill, teamPolicySaid, relayDesk, leadsNow, leadKeyText, forgetTeamLead, paintJoin, teamCanJoin, inviteHeld, noteCatalogCopy, joinTook, teamContent, teamContentNow, markCatalogPrivate, tellLibrary, onContentChanged, openTeamBubble, closeTeamBubble, teamShareState, shareToTeammate, shareInboxList, shareKeepCard, shareKeptNote, shareDropItem };

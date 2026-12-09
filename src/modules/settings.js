@@ -187,7 +187,7 @@ function teamRowHtml(l,status,bar){
   if(l.asking) notes.push({text:t("On this network the team's updates arrive about once a minute, not live."),
     tip:t("This network blocks the live connection. Etiuda checks for updates about once a minute instead.")});
   if(l.relayElsewhere) notes.push(relayElsewhereNote(l)); /* plant:elsewhere-row */
-  /* A team with its own name carries its lead beside it, where "{LEAD}'s team" said the lead before. */
+  /* A team with its own name carries its lead beside it; one never renamed is named "{FIRST}'s team" from its lead. */
   const named=teamNameOf(l);
   if(named && l.lead) notes.unshift(t("Led by {LEAD}").split("{LEAD}").join(l.lead)); /* plant:team-name-lead */
   return '<div class="set-row"><div class="set-label">'+(named?'<span data-i18n-skip>'+esc(named)+'</span>':esc(teamTitle(l)))
@@ -388,7 +388,7 @@ function accountTeamTile(v, p){
   /* A press at a door the shell refused is said on the team's tile, where it was pressed. */
   const doorSaid=signinDoorRefusedNow() ? signinSay("door", v)[0] : "";
   /* A team's own name is the lead's text, never a key of the words table, so a language switch leaves it as typed. */
-  /* A team with no name of its own is already named by its lead ("{LEAD}'s team"), so the lead is not said twice. */
+  /* A team with no name of its own is already named by its lead ("{FIRST}'s team"), so the lead is not said again. */
   if(p.team) return row("team","people",t("Team"),doorSaid,
     p.team.name ? '<span class="sgn-val">'+(p.team.lead ? t("{TEAM}, led by {LEAD}") : "{TEAM}").split("{TEAM}").map(x=>esc(acctFill(x,"{LEAD}",p.team.lead))).join('<span data-i18n-skip>'+esc(p.teamName)+'</span>')+'</span>' /* plant:account-name-skip */
       : val(p.teamName));

@@ -1394,7 +1394,7 @@ UI_STRINGS.pl={
   "Otherwise the team leader sees its name and whether it is in use, and can take a copy without asking.":"Bez niego lider zespołu widzi nazwę katalogu i to, czy jest używany, a także może bez pytania pobrać jego kopię.",
   "This desk left {TEAM} on {DATE}. Join it again?":"To stanowisko opuściło zespół {TEAM} dnia {DATE}. Dołączyć ponownie?",
   "Load another catalog file":"Wczytaj inny plik katalogu",
-  "Joining {LEAD}'s team":"Dołączanie do zespołu osoby {LEAD}",
+  "Joining {TEAM}":"Dołączanie do zespołu {TEAM}",
   "Joining the team":"Dołączanie do zespołu",
   "The team leader's licence is paused, so no one can be accepted for now. This desk is accepted automatically once it is active again.":"Licencja lidera zespołu jest wstrzymana, więc na razie nikt nie może zostać przyjęty. Stanowisko zostanie przyjęte automatycznie, gdy licencja znów będzie aktywna.",
   "Waiting for the team leader to accept this desk. The team's catalogs are open meanwhile.":"Oczekiwanie na przyjęcie stanowiska przez lidera zespołu. Katalogi zespołu są już otwarte.",
@@ -1409,7 +1409,8 @@ UI_STRINGS.pl={
   "Hide":"Ukryj",
   "{FILE} was not saved: the team's catalog leaves this desk only sealed, and this desk cannot seal for the team now.":"Nie zapisano pliku {FILE}: katalog zespołu opuszcza to stanowisko tylko zapieczętowany, a to stanowisko nie może teraz pieczętować dla zespołu.",
   "Exported {FILE}, sealed for its team, with {MACROS} in {CARDS}":"Wyeksportowano {FILE}, zapieczętowany dla zespołu: {MACROS}, {CARDS}",
-  "{LEAD}'s team":"Zespół osoby {LEAD}",
+  /* A team's default name until it is renamed; {FIRST} is its leader's first name, in Polish in the genitive. */
+  "{FIRST}'s team":"Zespół {FIRST}",
   "Leave this team":"Opuść ten zespół",
   // One team at a time: an invitation opened on a desk already on a team asks to leave it first. Placeholders for the copywriter.
   "Confirm":"Potwierdź",
@@ -1686,7 +1687,6 @@ UI_STRINGS.pl={
   "This desk left this team on {DATE}. Join it again?":"To stanowisko opuściło ten zespół {DATE}. Dołączyć do niego ponownie?",
   "This team no longer includes this desk.":"To stanowisko nie należy już do tego zespołu.",
   "The organisation's IT sets this desk's team.":"Zespół tego stanowiska ustawia dział IT organizacji.",
-  "{LEAD}'s team no longer includes this desk":"To stanowisko nie należy już do zespołu osoby {LEAD}",
   "The team no longer includes this desk":"To stanowisko nie należy już do zespołu",
   "{TEAM} no longer includes this desk":"To stanowisko nie należy już do zespołu {TEAM}",
   "The catalog opens automatically once the team leader accepts this desk again.":"Katalog otworzy się automatycznie, gdy lider zespołu ponownie przyjmie to stanowisko.",
