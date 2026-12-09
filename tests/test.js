@@ -155,6 +155,9 @@ function pureFns() {
     "const PL_NAME_FORMS",
     "function plNameTable(",
     "const PL_NAMES=",
+    "const PL_WOMEN_FORMS",
+    "const PL_WOMEN=",
+    "function plNameHit(",
     "const PL_PLAIN_OF=",
     "function plFold(",
     "const PL_LETTERED=",
@@ -206,7 +209,7 @@ function pureFns() {
     const browserFrom=ua=>{ navigator={userAgent:ua}; return mtBrowser(); };
     return {browserFrom,
             foldDiacritics,wordMatchesTerm,splitWords,sharedPrefixLen,zForm,plVocative,plGenitive,
-            PL_NAME_FORMS,PL_NAMES,PL_LETTERED,PL_PLAIN_NAMES,plFold,plVocativeRule,plGenitiveRule,
+            PL_NAME_FORMS,PL_WOMEN_FORMS,PL_NAMES,PL_LETTERED,PL_PLAIN_NAMES,plFold,plVocativeRule,plGenitiveRule,
             VAR_NAMES:[VAR_NAMES_M,VAR_NAMES_F,VAR_NAMES_N].join(" "),
             agentParts,formatPaxName,catalogFileStem,catalogNameOfFile,catalogCardId,normWhoList,esc,
             splitPartsRaw,catalogMacroCount,reverseBlockIndex,colPlan,joinTopics};
@@ -479,6 +482,12 @@ function runUnitTests() {
      nameEntries(F.PL_NAME_FORMS).map(f => f[0].toLowerCase()).filter((k, i, a) => a.indexOf(k) !== i), []);
   eq("every name in the table is one the rules get wrong in at least one case",
      nameEntries(F.PL_NAME_FORMS).filter(f => F.plVocativeRule(f[0]) === f[1] && F.plGenitiveRule(f[0]) === f[2]).map(f => f[0]), []);
+  /* The women's entries read unless the desk says a man: whole, none twice and none in the main table, exceptions only. */
+  eq("every women's entry carries its vocative and its genitive", tableFaults(F.PL_WOMEN_FORMS), []);
+  eq("no women's name is twice, in its own table or in the main one",
+     nameEntries(F.PL_NAME_FORMS + " " + F.PL_WOMEN_FORMS).map(f => f[0].toLowerCase()).filter((k, i, a) => a.indexOf(k) !== i), []);
+  eq("every women's entry is a name the rules get wrong in at least one case",
+     nameEntries(F.PL_WOMEN_FORMS).filter(f => F.plVocativeRule(f[0]) === f[1] && F.plGenitiveRule(f[0]) === f[2]).map(f => f[0]), []);
   /* POLISH LETTERS. Every table name carrying one is recognised typed plain, and every plain spelling of a lettered
      name that is a name the engine knows otherwise is in the clash list, where the typing stands. */
   const lettered = F.PL_LETTERED.split(/\s+/).filter(Boolean).map(n => n.toLowerCase());
