@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
-# This repository is public, so a push is a publication and it is Maxim's act. The push is
+# This repository is public, so a push is a publication and it is the owner's act. The push is
 # refused unless it is meant, today: set ETIUDA_PUSH to today's date for that one command.
 #   bash:        ETIUDA_PUSH=$(date +%F) git push
 #   PowerShell:  $env:ETIUDA_PUSH = Get-Date -Format yyyy-MM-dd; git push

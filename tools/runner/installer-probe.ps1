@@ -1,4 +1,4 @@
-# WHAT A HOSTED WINDOWS RUNNER IS, before any installer leg is trusted there (the test architect, 2026-11-12).
+# WHAT A HOSTED WINDOWS RUNNER IS, before any installer leg is trusted there.
 #
 # Installs nothing, launches no Etiuda, and writes the registry only where noted: one standard account made and removed again.
 # Prints facts, one per line, "fact <name>: <value>", and writes the same lines to -Out. Nothing here is a verdict; the legs that

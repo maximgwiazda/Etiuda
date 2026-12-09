@@ -50,7 +50,7 @@ today="$(date +%F 2>/dev/null)"
 # A DATE THE SHELL CANNOT GIVE IS NO DATE (2026-10-13). ETIUDA_SCAN_OFF stands a half of the scan
 # down only when it equals today. Where `date` printed nothing, an unset ETIUDA_SCAN_OFF equalled
 # the empty "today", so a missing list or a missing catalog stood down with exit 0 and no one had
-# asked (Clément ρ's read). Anything not shaped like a date is now no date, and no stand-down is
+# asked. Anything not shaped like a date is now no date, and no stand-down is
 # possible without one.
 case "$today" in [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]) ;; *) today="" ;; esac
 fail=0
@@ -95,7 +95,7 @@ fi
 # tree by its own first gate - so a staged diff at that moment is empty and the gate passed on
 # nothing, every time. The empty tree as the left-hand side turns the whole of HEAD into added
 # lines, so one awk serves all three.
-# --tree first: an untracked file named --tree was taken for a commit message (the Grok verdict on 251).
+# --tree first: an untracked file named --tree was taken for a commit message.
 if [ "${1:-}" != "--tree" ] && [ -n "${1:-}" ] && [ -f "${1:-}" ]; then
   what="the commit message"
   awk '!/^#/ { print "(message)\t" FNR "\t" $0 }' "$1" > "$tmp"
@@ -128,7 +128,7 @@ else
   # by chance: Studio's icon spelled a listed one inside its image data. What stays unread is a name
   # compressed, encrypted or carried in a true binary.
   # Text in disguise is also any blob that is valid UTF-8 once its NULs are dropped: Polish text with a NUL beside
-  # a listed name is near 70 per cent ASCII and slipped under the line (the Grok verdict on 251). numstat is read
+  # a listed name is near 70 per cent ASCII and slipped under the line. numstat is read
   # NUL-delimited, so a path with letters outside ASCII is not quoted into a name git show cannot find.
   command -v iconv >/dev/null 2>&1 || say "iconv is not on PATH, so a binary file is read only where three quarters of it is printable."
   $bins_of -z | tr '\000' '\n' | awk -F'\t' '$1 == "-" && $2 == "-" { sub(/^-\t-\t/, ""); print }' | while IFS= read -r bf; do
@@ -183,7 +183,7 @@ rm -f "$tmp.mark"
 if [ "$have_names" = 1 ]; then
   # THE PATH GOES BY THE ENVIRONMENT, NOT BY -v (2026-10-12). awk -v reads escapes, so a path
   # given with Windows backslashes (GIT_DIR=C:\x\.git) lost them, the list read as nothing, and a
-  # listed name passed with exit 0 and only an awk warning (Clément ο's read). A list that reads
+  # listed name passed with exit 0 and only an awk warning. A list that reads
   # as no entries at all now refuses, as a missing one does: a scan that cannot look never says clean.
   LIST="$names" awk -F'\t' '
     function word(w) {
@@ -322,7 +322,7 @@ consider() {
     held="$held, $1"
   fi
   # One path a line, never a space: a catalog under a folder whose name holds a space was split in two by the
-  # matcher, which then opened neither, matched nothing, and passed a quote (the Grok verdict on 878).
+  # matcher, which then opened neither, matched nothing, and passed a quote.
   cats="${cats:+$cats
 }$1"
   ncats=$((ncats + 1))
@@ -337,7 +337,7 @@ main_root="$(cd "$(git rev-parse --git-common-dir)/.." 2>/dev/null && pwd)"
 if [ -n "$main_root" ] && [ "$main_root" != "$(pwd)" ]; then
   for f in "$main_root"/*-catalog.js "$main_root"/*-catalog.json "$main_root"/catalogs/*; do consider "$f" "$main_root"; done
 fi
-# THE HELD-BACK HOME (Claude alpha, 2026-11-22, before board 1016's purge): the catalog the quote scan holds back lives
+# THE HELD-BACK HOME (before board 1016's purge): the catalog the quote scan holds back lives
 # outside every tree, and each repository learns where from one line in a file inside its own git directory,
 # etiuda-held-back, beside etiuda-names: never from a committed file and never from a default. It fails closed. A path
 # file that names no folder, a folder that is not there, or one holding nothing this scan can read is refused, and so is

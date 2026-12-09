@@ -1,4 +1,4 @@
-/* FINDING 1 OF THE TEST ARCHITECT'S READ OF 2026-11-12 (office record 49d36ce92), AS A BEHAVIOUR: an all-users install never runs,
+/* FINDING 1, AS A BEHAVIOUR: an all-users install never runs,
  * with administrator rights, a file named by the installing account's HKCU uninstall entry. That entry and the file it names are
  * the user's to write unelevated, so running it elevated hands anything running as that user the machine.
  *

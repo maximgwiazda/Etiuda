@@ -138,7 +138,7 @@ const EXIT_CODES = [
 
 /* 4b. The retry window before a locked extract's 1618: the template tries five times a second apart, then the box; a
  *    deployment tool's run waits about a minute instead, 30 tries 2 s apart, so an antivirus scan of a freshly written file
- *    can let go (Claude alpha's ruling (2), 2026-11-11). Each row is [template, the line as the template has it, the line it
+ *    can let go. Each row is [template, the line as the template has it, the line it
  *    becomes], each line once in that file, its indentation kept. */
 const RETRY_WINDOW = [
   ["include/extractAppPackage.nsh", "${if} $R1 < 5", "${if} $R1 < 30"],
@@ -164,7 +164,7 @@ function retryWindowMissing(nsisDir) {
   }).map(([file, from]) => file + ": " + from);
 }
 
-/* 7. AN UPGRADE IS ALL OR NOTHING (Claude alpha's remedy (b), 2026-11-11 22:45, on the machine-wide review's finding 3).
+/* 7. AN UPGRADE IS ALL OR NOTHING (remedy (b), on the machine-wide review's finding 3).
  *    The template runs the older copy's uninstaller, which takes its registration away, before it writes the new files
  *    over that folder, so a failed write left a half-written app with nothing registered. installSection.nsh is reordered:
  *    stage beside the folder before the app is closed, swap, run the older uninstaller only where its folder was not the

@@ -1,4 +1,4 @@
-/* THE CHILD-CAP GUARD: a new test file starts at most five child processes (regimen rule 11).
+/* THE CHILD-CAP GUARD: a new test file starts at most five child processes (rule 11).
  *
  * Statically counts child process call sites in JavaScript sources. A call inside a loop
  * counts once: this is a static count, and that is its known blind spot.

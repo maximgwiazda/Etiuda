@@ -1,4 +1,4 @@
-/* THE MACHINE LOCK: two heavy runs at a time on the laptop (Core's test regimen, rule 13), four while Max is away
+/* THE MACHINE LOCK: two heavy runs at a time on the laptop (rule 13), four while the owner is away
  * (2026-11-08), the same file in the engine's tree and in Studio's, and the one writer of the lock files.
  *
  *   node tools/machine-lock.mjs run [--exclusive] -- <command> [args]   take a slot as this process, run the command, free it
@@ -6,7 +6,7 @@
  *   node tools/machine-lock.mjs status                                  say who holds each slot, and whether that holder is alive
  *
  * SIX SLOTS: machine.lock and machine-2.lock to machine-6.lock. machine-3.lock and machine-4.lock are taken
- * only while Max is not using the laptop (idle input >= 20 min) or when the lane file sets 3 or more; machine-5.lock and machine-6.lock only when the lane file sets 5 or 6 (LANES_MAX). A taker takes the
+ * only while the owner is not using the laptop (idle input >= 20 min) or when the lane file sets 3 or more; machine-5.lock and machine-6.lock only when the lane file sets 5 or 6 (LANES_MAX). A taker takes the
  * first free slot up to the active count, or waits; release frees its own slot; status lists them all. --exclusive (exclusive: true to acquire) waits until all
  * active slots are free and holds them, for a run that must not share the machine; nothing uses it by default. An exclusive
  * taker takes the slots in order and holds each as it gets it, and a plain taker leaves a free slot alone while any slot
@@ -17,7 +17,7 @@
  * (wmic may be missing on Windows 11), here and nowhere else, so the time has one source and one format and is compared
  * exactly. The lock is stale if and only if no process has that pair. A dead holder is free at once; a PID reused by
  * another process has another creation time, so it reads stale too; a live holder is never taken, however long its run.
- * Age is a warning only. Agreed by the test architect and Claude beta, whose rule it was, 2026-10-28 00:46.
+ * Age is a warning only.
  *
  * A TAKEOVER renames the stale file aside under a name of its own and checks that what it moved is what it judged, so
  * of two takers exactly one wins; the other finds the winner's lock and waits.
@@ -54,8 +54,8 @@ function runsFolder(root) {
 const DEFAULT_LOCK_PATH = path.join(runsFolder(ROOT), "machine.lock");
 export const LOCK_PATH = path.resolve(process.env.ETIUDA_LOCK_PATH || DEFAULT_LOCK_PATH);
 /* The slots, in the order they are taken: with ETIUDA_LOCK_PATH set the one file it names, otherwise the six (machine.lock,
-   machine-2.lock to machine-6.lock). Five and six are taken only when the lane file says so (Claude alpha, 2026-11-12, on Max's word of
-   23:23: four while Max is at the laptop, and when he is away as many as the laptop is measured to take, set from the heartbeat). */
+   machine-2.lock to machine-6.lock). Five and six are taken only when the lane file says so (four
+   while the owner is at the laptop, and when he is away as many as the laptop is measured to take, set from the lane file). */
 export const LANES_MAX = 6;
 export const LOCK_PATHS = process.env.ETIUDA_LOCK_PATH ? [LOCK_PATH]
   : [LOCK_PATH].concat([2, 3, 4, 5, 6].map((n) => path.join(path.dirname(LOCK_PATH), "machine-" + n + ".lock")));
@@ -402,7 +402,7 @@ function cli(argv) {
     console.log("machine-lock: " + s.count + " lanes in force (" + s.reason + ")");
     return 0;
   }
-  /* A WAIT CEILING FOR A RUN THAT CANNOT WATCH (the lead engineer, 2026-11-18: a build run's shell call returns only when its
+  /* A WAIT CEILING FOR A RUN THAT CANNOT WATCH (a build run's shell call returns only when its
      command ends, so a leg waiting for a lane looks hung). ETIUDA_LOCK_TIMEOUT_MS, the variable gate-run already reads, bounds
      run's and wait's wait; past it the taker refuses with 78 and says who holds the lanes. Unset, the wait has no ceiling. */
   const rawCeiling = process.env.ETIUDA_LOCK_TIMEOUT_MS;

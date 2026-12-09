@@ -320,7 +320,7 @@ export function beforeBuild({ version, customer, licenceDir, win }) {
 /* WHETHER A CUSTOMER BUILD HAS A GREEN RELEASE PROFILE FOR THIS SAME TREE.
    Whatever reaches a customer (a customer's or a pilot's installer, a tag, a live deploy)
    ships only from a tree whose release profile is green on that same tree, with no red of
-   class hold. A test build for Maxim alone needs no release profile, and no tool refuses it. */
+   class hold. A test build for the owner alone needs no release profile, and no tool refuses it. */
 
 export function readReleaseSummaries(runsDir) {
   if (!runsDir || !existsSync(runsDir)) return [];

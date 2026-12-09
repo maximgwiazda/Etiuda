@@ -109,12 +109,12 @@ export const SHARED = [
   "tools/engine-pin",
 ];
 
-/* THE GATE TOOLS (rule 1 as Claude alpha amended it, office 199feb2f, 2026-10-28): a diff confined to these runs their own legs
+/* THE GATE TOOLS (rule 1 as amended): a diff confined to these runs their own legs
    and the floor at merge, and the next nightly is its whole run. A diff that mixes one of them with any other file fails closed
    as before. */
-/* tests/gate-run.mjs is one of them since 2026-11-12 (the test architect): it spawns tools/gate-run.mjs in labs rather than importing it,
+/* tests/gate-run.mjs is one of them since 2026-11-12: it spawns tools/gate-run.mjs in labs rather than importing it,
    so no import edge reaches it, and fold 45's change to the tool, confined to the gate tools, never ran it (an escaped red). So is
-   tests/area-shard.mjs since 2026-11-18 (the test architect), which spawns the tool's area listing for its shards. */
+   tests/area-shard.mjs since 2026-11-18, which spawns the tool's area listing for its shards. */
 export const GATE_TOOLS = ["tools/gate-run.mjs", "tools/gates-for.mjs", "tools/child-cap.mjs", "tests/result-line.mjs",
   "tests/gates-for.mjs", "tests/gate-run.mjs", "tests/area-shard.mjs"];
 
@@ -179,7 +179,7 @@ export const SCANS = {
   "tests/chain-split.mjs": ["tests/**/*.{js,mjs,cjs}", "package.json"],
   "tests/fold-check.mjs": ["tools/fold-check.mjs"],
   /* shell/policy too: the scan refuses a string beginning PLACEHOLDER in the Group Policy template, which tests/join-policy.mjs 19f
-     cannot know of in a policy it does not yet hold by bytes (the test architect, 2026-11-17). */
+     cannot know of in a policy it does not yet hold by bytes. */
   "tests/i18n-scan.js": ["src/template.html", "src/modules/*.js", "src/main.js", "shell/policy/**"],
   "tests/pl-diacritics.js": ["src/**/*.{js,mjs,css,html}", "shell/**/*.{js,mjs,css,html}"],
   "tests/css-layers.js": ["src/template.html"],
@@ -252,7 +252,7 @@ export const SCANS = {
 };
 
 /* A diff that adds, removes or renames a file under tests/ changes what the chains must list, so it selects chain-split,
-   whatever else the diff selects (the test architect's edge, 2026-10-28). A file counts as added or removed where its
+   whatever else the diff selects. A file counts as added or removed where its
    presence at the base and on disk differ; a base that cannot be read selects it for any test file. */
 export function testsListChanged(root, files, base = "main") {
   const list = (files || []).map(f => String(f).replace(/\\/g, "/")).filter(f => f.startsWith("tests/"));
@@ -1759,7 +1759,7 @@ export function windowKind(abs) {
   return "node";
 }
 
-/* PRODUCERS ARE NOT GATES (the test architect, 2026-11-19): a script that starts the app, builds it, packages an installer or makes a
+/* PRODUCERS ARE NOT GATES: a script that starts the app, builds it, packages an installer or makes a
  * release produces something and judges nothing, and a brief that runs "every node gate gates-for names" ran tools/package.mjs and built
  * a 118 MB installer (B-3b's legs). Its node steps are not gates; the scripts that judge, the window kinds included, still are. */
 export const PRODUCER_SCRIPT = /^(pre|post)?(start|build|release|package)(:.*)?$/;

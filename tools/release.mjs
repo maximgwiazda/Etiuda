@@ -16,7 +16,7 @@
  * that lives only in ignored files, and a release script is the last place to repeat it.
  *
  * THERE IS NO --tag AND NO --push, deliberately, so that their absence reads as a decision rather
- * than as an omission. A tag is a release and a push of main is Maxim's act, gated behind
+ * than as an omission. A tag is a release and a push of main is the owner's act, gated behind
  * ETIUDA_PUSH by a hook this script must not reach around. What the gates are for is to make the
  * moment he does it uneventful.
  *
@@ -61,7 +61,7 @@ const DIST = process.env.ETIUDA_DIST || join(ROOT, 'dist');
    USERPROFILE does not split them: the app and the uninstaller ask Windows the same question and
    get the same answer, which tests/reinstall.js refuses to proceed without (E.placesMismatch). What
    the scratch home gives up is this desk's own profile as a subject, which the gate never claimed:
-   its survival checks are about the installer's reach, not about Maxim's folders. The bare
+   its survival checks are about the installer's reach, not about the owner's folders. The bare
    `npm run reinstall` keeps its park-and-return for anyone who wants the real one.
    ETIUDA_RELEASE_HOME_ROOT says where the home is made, the temp folder when unset. */
 function seedCache(from, to) {
@@ -157,9 +157,9 @@ gate('the version, read where the rulebook keeps it, and whether the build is a 
   if (judged.problems.length)
     return 'a CUSTOMER build that cannot be sold, ' + judged.problems.length + ' reason(s): ' + judged.problems.join('; ');
   console.log('  a CUSTOMER build, and nothing in the tree stops it being sold');
-  /* The release profile: required of a customer build (test-regimen.md rule 4, decisions 2026-11-05 11:43).
+  /* The release profile: required of a customer build (rule 4).
      Whatever reaches a customer ships only from a tree whose release profile is green on that same tree,
-     with no red of class hold. A test build for Maxim alone needs no release profile, and no tool refuses it. */
+     with no red of class hold. A test build for the owner alone needs no release profile, and no tool refuses it. */
   const tree = git('rev-parse', 'HEAD^{tree}');
   const profileVerdict = customerReleaseProfileVerdict({ root: ROOT, tree, runsDir: process.env.ETIUDA_RUNS }); /* plant:customer-release-profile */
   if (profileVerdict !== true) return profileVerdict;

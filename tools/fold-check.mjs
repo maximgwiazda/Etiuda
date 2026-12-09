@@ -42,7 +42,7 @@
  *     (after ". ", "! ", "? " or ": ", since subjects are written "Desk: ..."), after opening brackets or quotes at most;
  *   - in the body: "held" followed by "for" or "until", only where "held" begins a line (after indentation, one
  *     bullet or quote marker and opening brackets or quotes) or begins a sentence (after ". ", "! " or "? ").
- *     So "Held for deploy day", "Relay: held until the service deploys" and "Done. Held until Max rules." match, while
+ *     So "Held for deploy day", "Relay: held until the service deploys" and "Done. Held until a ruling." match, while
  *     "the files were held for review", "the first account is held as the second was" and "held in the shell" do not.
  *
  * Exit 0 when every tip passes, 1 when any is refused, 2 on a usage or git error. The last line is
