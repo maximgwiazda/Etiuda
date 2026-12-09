@@ -9830,8 +9830,6 @@ What is typed here stays in this browser.`;
     "{NAME}, asked at {TIME}": "{NAME}, prośba z {TIME}",
     "Cancel the request": "Wycofaj prośbę",
     "Request declined by the team leader": "Prośba odrzucona przez lidera zespołu",
-    "Asking again sends a new request.": "Ponowna prośba trafi do lidera zespołu jako nowa.",
-    "Ask again": "Poproś ponownie",
     "Hide": "Ukryj",
     "{FILE} was not saved: the team's catalog leaves this desk only sealed, and this desk cannot seal for the team now.": "Nie zapisano pliku {FILE}: katalog zespołu opuszcza to stanowisko tylko zapieczętowany, a to stanowisko nie może teraz pieczętować dla zespołu.",
     "Exported {FILE}, sealed for its team, with {MACROS} in {CARDS}": "Wyeksportowano {FILE}, zapieczętowany dla zespołu: {MACROS}, {CARDS}",
@@ -19376,15 +19374,7 @@ What is typed here stays in this browser.`;
       body: "",
       acts: [["cancel", t("Cancel the request")], ["load", t("Load another catalog file")]]
     };
-    if (j && j.state === "refused") {
-      if (j.invite) return { title: t("Request declined by the team leader"), line: t("To join, a new invitation from the team leader is needed."), body: meta, acts: [["cancel", t("Cancel the request")], ["load", t("Load another catalog file")]] };
-      return {
-        title: t("Request declined by the team leader"),
-        line: t("Asking again sends a new request."),
-        body: meta,
-        acts: [["ask", t("Ask again")], ["load", t("Load another catalog file")]]
-      };
-    }
+    if (j && j.state === "refused") return { title: t("Request declined by the team leader"), line: t("To join, a new invitation from the team leader is needed."), body: meta, acts: [["cancel", t("Cancel the request")], ["load", t("Load another catalog file")]] };
     if (j) return {
       title: t("Join a team"),
       line: j.paused ? t("The team leader's licence is paused, so no one can be accepted for now. This desk is accepted automatically once it is active again.") : t("Waiting for the team leader to accept this desk."),
@@ -19415,9 +19405,7 @@ What is typed here stays in this browser.`;
     };
   }
   function joinAct(act) {
-    const j = joinNow && joinNow.join, s = joinNow && joinNow.sealed;
     const email = joinMode === "confirm" && !!(joinOffer && joinOffer.email);
-    if (joinDoorHolds() && !email && (act === "invite" || act === "invite-leave" || act === "ask")) return Promise.resolve(null);
     if (email && (act === "back" || act === "invite")) {
       const o = joinOffer;
       dropInvite();
@@ -19430,12 +19418,6 @@ What is typed here stays in this browser.`;
     }
     if (act === "back") return Promise.resolve(clearJoinAsk());
     if (act === "invite" || act === "invite-leave") return Promise.resolve(null);
-    if (act === "ask") {
-      return joinAsk("ask", j && j.file || s && s.file || "", agentName()).then((v) => {
-        if (v && typeof v === "object" && !v.refused) teamContent();
-        return v;
-      });
-    }
     if (act === "cancel") return joinAsk("cancel");
     if (act === "load") return Promise.resolve(hooks.importCatalogHere());
     return Promise.resolve(null);

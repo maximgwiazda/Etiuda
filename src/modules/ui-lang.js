@@ -1404,8 +1404,6 @@ UI_STRINGS.pl={
   "{NAME}, asked at {TIME}":"{NAME}, prośba z {TIME}",
   "Cancel the request":"Wycofaj prośbę",
   "Request declined by the team leader":"Prośba odrzucona przez lidera zespołu",
-  "Asking again sends a new request.":"Ponowna prośba trafi do lidera zespołu jako nowa.",
-  "Ask again":"Poproś ponownie",
   "Hide":"Ukryj",
   "{FILE} was not saved: the team's catalog leaves this desk only sealed, and this desk cannot seal for the team now.":"Nie zapisano pliku {FILE}: katalog zespołu opuszcza to stanowisko tylko zapieczętowany, a to stanowisko nie może teraz pieczętować dla zespołu.",
   "Exported {FILE}, sealed for its team, with {MACROS} in {CARDS}":"Wyeksportowano {FILE}, zapieczętowany dla zespołu: {MACROS}, {CARDS}",

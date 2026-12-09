@@ -626,11 +626,7 @@ function joinParts(){
     line:t("The team did not admit this computer. Its team leader can send an invitation instead."),
     body:"",
     acts:[["cancel",t("Cancel the request")],["load",t("Load another catalog file")]]};
-  if(j && j.state==="refused"){
-    if(j.invite) return {title:t("Request declined by the team leader"), line:t("To join, a new invitation from the team leader is needed."), body:meta, acts:[["cancel",t("Cancel the request")],["load",t("Load another catalog file")]]}; /* plant:relay-refused-card */
-    return {title:t("Request declined by the team leader"),
-      line:t("Asking again sends a new request."), body:meta, acts:[["ask",t("Ask again")],["load",t("Load another catalog file")]]};
-  }
+  if(j && j.state==="refused") return {title:t("Request declined by the team leader"), line:t("To join, a new invitation from the team leader is needed."), body:meta, acts:[["cancel",t("Cancel the request")],["load",t("Load another catalog file")]]}; /* plant:refused-card */
   if(j) return {title:t("Join a team"),
     line:j.paused?t("The team leader's licence is paused, so no one can be accepted for now. This desk is accepted automatically once it is active again.")
       :t("Waiting for the team leader to accept this desk."), body:meta,
@@ -655,9 +651,7 @@ function joinParts(){
     line:line, body:"", acts:acts};
 }
 function joinAct(act){
-  const j=joinNow&&joinNow.join, s=joinNow&&joinNow.sealed;
   const email=joinMode==="confirm" && !!(joinOffer&&joinOffer.email);
-  if(joinDoorHolds() && !email && (act==="invite" || act==="invite-leave" || act==="ask")) return Promise.resolve(null); /* plant:join-act-door */
   /* An invitation to the account's address: Join makes the sign-in's own Join. */
   if(email && (act==="back" || act==="invite")){
     const o=joinOffer;
@@ -667,12 +661,6 @@ function joinAct(act){
   }
   if(act==="back") return Promise.resolve(clearJoinAsk());
   if(act==="invite" || act==="invite-leave") return Promise.resolve(null);
-  if(act==="ask"){
-    return joinAsk("ask",(j&&j.file)||(s&&s.file)||"",agentName()).then(v=>{
-      if(v && typeof v==="object" && !v.refused) teamContent();
-      return v;
-    });
-  }
   if(act==="cancel") return joinAsk("cancel");
   if(act==="load") return Promise.resolve(hooks.importCatalogHere());
   return Promise.resolve(null);
