@@ -41202,11 +41202,7 @@ What is typed here stays in this browser.`;
   }
   function rememberedLib() {
     if (!libHasCatalog()) return "data";
-    const order = ["all", "data", "catmac", "intents", "who"];
-    const open = order.filter((k) => mgOpen.has(k));
-    if (open.length === 1) return open[0];
-    if (open.indexOf(libOn) >= 0) return libOn;
-    return open[0] || "all";
+    return libOn;
   }
   function libNavHtml() {
     const finding = !!libFold(libQuery);

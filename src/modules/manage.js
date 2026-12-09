@@ -1059,11 +1059,9 @@ function libFold(s){
 }
 function rememberedLib(){
   if(!libHasCatalog()) return "data";
-  const order=["all","data","catmac","intents","who"];
-  const open=order.filter(k=>mgOpen.has(k));
-  if(open.length===1) return open[0];
-  if(open.indexOf(libOn)>=0) return libOn;
-  return open[0]||"all";
+  /* The page left on is the page again, whatever folds were shut on it: a shut fold, or All sections kept among the open
+     marks, never sends a person to another page. */
+  return libOn; /* plant:library-page-kept */
 }
 function libNavHtml(){
   const finding=!!libFold(libQuery);
