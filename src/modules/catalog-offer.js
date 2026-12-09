@@ -863,7 +863,8 @@ function leadNextMaybe(c,src,active){
     && +c.rev>(+active.rev||0) && underHeldKey(c) && !catalogEditionOlder(c.version,active.version);
 }
 /* THE TEAM LEADER'S NEXT REVISION WAITS FOR A GAP between conversations, then loads by the accept a Yes would run, and says once
-   what it brought. A higher rev takes the place of one waiting; one no longer newer than the catalog in use is dropped. */
+   what it brought. While it waits the name wears the waiting dot, and a press on it loads it at once (loadLeadNow). A higher rev
+   takes the place of one waiting; one no longer newer than the catalog in use is dropped. */
 const GAP_EVERY_MS=2000;
 let gapNext=null, gapTimer=0;
 function loadAtGap(c,src){
@@ -875,9 +876,15 @@ function tryGap(){
   clearTimeout(gapTimer); gapTimer=0;
   const w=gapNext, held=storedCatalog();
   if(!w) return;
-  if(!held || !heldLed() || eCatalogSignature(held)===eCatalogSignature(w.c) || !isCatalogUpdate(w.c,held) || !(+w.c.rev>(+held.rev||0))){ gapNext=null; return; }
-  if(!atGap()){ gapTimer=setTimeout(tryGap,GAP_EVERY_MS); if(gapTimer && gapTimer.unref) gapTimer.unref(); return; } /* plant:gap-waits */
-  gapNext=null;
+  if(!held || !heldLed() || eCatalogSignature(held)===eCatalogSignature(w.c) || !isCatalogUpdate(w.c,held) || !(+w.c.rev>(+held.rev||0))){ gapNext=null; paintCatWaiting(); return; }
+  if(!atGap()){ gapTimer=setTimeout(tryGap,GAP_EVERY_MS); if(gapTimer && gapTimer.unref) gapTimer.unref(); paintCatWaiting(); return; } /* plant:gap-waits */
+  loadLeadNow();
+}
+/* The waiting revision loaded now, by the gap or by a press on the dot: taken off the wait first, so it loads and is said once. */
+function loadLeadNow(){
+  const w=gapNext, held=storedCatalog();
+  clearTimeout(gapTimer); gapTimer=0; gapNext=null;
+  if(!w || !held) return;
   acceptOffer(w.c,eCatalogSignature(w.c),w.src,{held:held, changes:editionChanges(held,w.c,pack), name:editionNameOf(w.c), told:true});
 }
 /* The gap: the door down, no tour, no timeline open, no question or Undo standing (a notice is no question), and the tabs between
@@ -905,8 +912,8 @@ function acceptOffer(c,sig,src,ed){
     // A load nobody pressed for is always said, and says whose it is.
     const told=!!ed.told; /* plant:lead-next-told */
     if(told) toast(counts.length
-      ? editionSaid(ed.name,t("Rev {R} from the team leader loaded: {COUNTS}"),t("Revision {E} from the team leader loaded: {COUNTS}")).split("{COUNTS}").join(counts.join(", "))
-      : editionSaid(ed.name,t("Rev {R} from the team leader loaded."),t("Revision {E} from the team leader loaded.")));
+      ? editionSaid(ed.name,t("Rev {R} loaded from the team leader: {COUNTS}"),t("Revision {E} loaded from the team leader: {COUNTS}")).split("{COUNTS}").join(counts.join(", "))
+      : editionSaid(ed.name,t("Rev {R} loaded from the team leader."),t("Revision {E} loaded from the team leader.")));
     else if(counts.length) toast(editionSaid(ed.name,t("Rev {R} loaded: {COUNTS}"),t("Revision {E} loaded: {COUNTS}")).split("{COUNTS}").join(counts.join(", ")));
     if(marks) washEdition(marks);
   });
@@ -955,7 +962,8 @@ function arriveAtName(wrap){
 }
 /* AN UPDATE LEFT WAITING, by Not now, by Escape, or by a refusal remembered from before: the name on the band wears a
    dot and opens that offer again, forced past the refusal because opening it is asking. Only while it is still an
-   edition of the catalog in use that is not the one loaded; otherwise the name is inert again. */
+   edition of the catalog in use that is not the one loaded; otherwise the name is inert again. The team leader's next
+   revision waiting for a gap wears the same dot first, and its press loads it with nothing asked. */
 let edWaiting=null;
 function leaveWaiting(c,src,active){
   if(!isCatalogUpdate(c,active) || catalogEditionOlder(c.version,active.version)) return;
@@ -969,23 +977,26 @@ function paintCatWaiting(){
   const held=storedCatalog();
   if(edWaiting && !(isCatalogUpdate(edWaiting.c,held) && eCatalogSignature(edWaiting.c)!==eCatalogSignature(held)
     && !catalogEditionOlder(edWaiting.c.version,held.version))) edWaiting=null;
+  const lead=gapNext ? gapNext.c : null;
   let dot=el.querySelector(".cn-dot");
-  el.classList.toggle("is-waiting",!!edWaiting);
-  if(!edWaiting){
+  el.classList.toggle("is-waiting",!!(lead || edWaiting));
+  if(!lead && !edWaiting){
     if(dot) dot.remove();
     ["role","tabindex","title","aria-label"].forEach(a=>el.removeAttribute(a));
     el.onclick=el.onkeydown=null;
     return;
   }
   if(!dot){ dot=document.createElement("span"); dot.className="cn-dot"; dot.setAttribute("aria-hidden","true"); el.insertBefore(dot,el.firstChild); }
-  const words=editionSaid(editionNameOf(edWaiting.c),t("Show rev {R}, waiting to be loaded"),t("Show revision {E}, waiting to be loaded"));
+  const words=lead ? editionSaid(editionNameOf(lead),t("Load rev {R} from the team leader now"),t("Load revision {E} from the team leader now"))
+    : editionSaid(editionNameOf(edWaiting.c),t("Show rev {R}, waiting to be loaded"),t("Show revision {E}, waiting to be loaded"));
   el.setAttribute("role","button");
   el.setAttribute("tabindex","0");
   el.setAttribute("title",words);
   el.setAttribute("aria-label",words);
-  el.onclick=reopenWaiting;
-  el.onkeydown=e=>{ if(e.key!=="Enter" && (e.key!==" " || !focusRingOn(el))) return; e.preventDefault(); e.stopPropagation(); if(!e.repeat) reopenWaiting(); };
+  el.onclick=pressWaiting;
+  el.onkeydown=e=>{ if(e.key!=="Enter" && (e.key!==" " || !focusRingOn(el))) return; e.preventDefault(); e.stopPropagation(); if(!e.repeat) pressWaiting(); };
 }
+function pressWaiting(){ if(gapNext) loadLeadNow(); else reopenWaiting(); } /* plant:lead-press */
 function reopenWaiting(){
   const w=edWaiting, up=document.getElementById("eCatalogOffer");
   if(!w) return;
@@ -1099,7 +1110,7 @@ function dropOffersLeft(all){
     edWaiting=null;
     paintCatWaiting();
   }
-  if(gapNext && gapNext.src && gapNext.src.fromList && !listingHolds(gapNext.c, gapNext.src.file, files)){ gapNext=null; clearTimeout(gapTimer); }
+  if(gapNext && gapNext.src && gapNext.src.fromList && !listingHolds(gapNext.c, gapNext.src.file, files)){ gapNext=null; clearTimeout(gapTimer); paintCatWaiting(); }
 }
 /* ---- A TEAM CATALOG MADE FROM THIS DESK'S OWN (board 1015). The shell hands the trusted team file's entries naming this desk; the
    page matches each `original`, the SHA-256 of a desk file's own id, against the desk files this desk would write for its own

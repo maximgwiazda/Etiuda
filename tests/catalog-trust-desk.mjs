@@ -341,6 +341,12 @@ async function launch(plan) {
   /* The page's world. window IS the global object, as in a browser, so a bare addEventListener and
      window.addEventListener are one list. */
   const doc = makeDocument();
+  /* Every message the toast host is given, so a load said twice is seen though the host shows only the last. */
+  obs.toasts = [];
+  { const host = doc.getElementById("toast");
+    ["textContent", "innerHTML"].forEach(k => { const d = Object.getOwnPropertyDescriptor(El.prototype, k);
+      Object.defineProperty(host, k, { configurable: true, get() { return d.get.call(this); },
+        set(v) { if (String(v)) obs.toasts.push(String(v)); d.set.call(this, v); } }); }); }
   /* The band's catalog name, where an edition left waiting wears its dot: only where a plan asks, since the scenarios
      before 74l were written against a page without it, and 72b, 72l and 72o go red with it there. */
   if (plan.band) { const band = doc.body.appendChild(new El("div", doc)); band.id = "catNow"; band.appendChild(new El("span", doc)).className = "cn-name"; }
@@ -703,7 +709,7 @@ async function launch(plan) {
     const [name, arg] = String(a).split(":");
     try { await act[name](arg); } catch (e) { obs.errors.push(name + ": " + String(e && e.message || e).slice(0, 160)); }
   }
-  if (obs.reloaded) await settle(50);
+  if (obs.reloaded) await settle(+plan.linger || 50);
   obs.askedAtEnd = standing();
   obs.heldAtEnd = TR.heldCatalogTrust();
   obs.fileAtEnd = ST.nsGet("CatalogFile") || ""; obs.fromAtEnd = ST.nsGet("CatalogFrom") || "";
@@ -730,7 +736,7 @@ if (process.argv[2] === "--launch") {
    ================================================================================================ */
 async function parent() {
   const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-  const EXPECTED = 145 + 6 + 6 + (PLANTS_OFF ? 0 : 7 + 5); /* 78e; r17a to r17d, r17f and r17g, and r17e (a plant) with plants on; 82a to 82f, and 82p1 to 82p5 with plants on */
+  const EXPECTED = 145 + 6 + 7 + (PLANTS_OFF ? 0 : 7 + 6); /* 78e; r17a to r17d, r17f and r17g, and r17e (a plant) with plants on; 82a to 82g, and 82p1 to 82p6 with plants on */
   let asserted = 0, failed = 0;
   const check = (ok, line) => { asserted++; if (ok) console.log("  ok   " + line); else { failed++; console.log("  FAIL " + line); } };
 
@@ -2359,7 +2365,9 @@ async function parent() {
        asked: it waits while a conversation is in progress, loads at the gap by the accept a Yes runs, and says once what it
        brought. The agent's edit is kept as a Yes keeps it. A file from outside the team, an older one and an unsigned one are
        asked about, or held back, as before; 74l to 74n are the same edition on a desk outside any team, still asked. */
-    const TOLD82 = /^Rev 2 \(2026-09-20\) from the team leader loaded: 1 changed, 1 new, 1 retired$/;
+    const TOLD82 = /^Rev 2 \(2026-09-20\) loaded from the team leader: 1 changed, 1 new, 1 retired$/;
+    const LEAD_DOT82 = "Load rev 2 (2026-09-20) from the team leader now";
+    const toldCount82 = o => (o.toasts || []).filter(x => /from the team leader/.test(x)).length;
     const teamEdition = (next, first) => {
       const lab = scenario([["catalogs/lamp.ec", sign(first || ed1())]]);
       pinAs(lab, pubHex(pair.publicKey), KEY_ID);
@@ -2386,13 +2394,24 @@ async function parent() {
       "82d the agent's own edit is kept as a Yes keeps it, over the lead's new text, and the cards the revision brought are marked: "
       + JSON.stringify({ over: dk82.over, base: dk82.base, marks: B82.editionMarks }));
     const w82 = teamEdition(ed2Signed());
-    const W82 = run(w82.lab, ["desk", "boot", "settle", "wait:2600", "readdesk", "readwait", "free", "wait:2600"], false, Object.assign({ busy: true }, BAND));
+    const W82 = run(w82.lab, ["desk", "boot", "settle", "wait:2600", "readdesk", "readwait", "free", "wait:2600"], false, Object.assign({ busy: true, linger: 2600 }, BAND));
     const wd82 = rd(W82, "desk"), ww82 = wr(W82, 0);
-    check(wd82.held === BODY1 && wd82.standing === 0 && wd82.refused === "" && ww82.waiting === false && ww82.dot === false
-      && W82.reloaded === true && TOLD82.test(W82.toast || "") && !errs82(...w82.setup, W82).length,
-      "82b while a conversation is in progress it does not load, asks nothing and leaves no dot, and once the conversation ends it loads and is told: "
-      + JSON.stringify({ during: { held: wd82.held === BODY1 ? "edition 1" : wd82.held, standing: wd82.standing, refused: wd82.refused, dot: ww82.dot },
-        started: W82.reloaded, told: W82.toast, errors: errs82(...w82.setup, W82) }));
+    check(wd82.held === BODY1 && wd82.standing === 0 && wd82.refused === "" && ww82.waiting === true && ww82.dot === true && ww82.label === LEAD_DOT82
+      && W82.reloaded === true && TOLD82.test(W82.toast || "") && toldCount82(W82) === 1 && !errs82(...w82.setup, W82).length,
+      "82b while a conversation is in progress it does not load and asks nothing, the name wears the dot that loads it now, and once the conversation ends it loads and is told once: "
+      + JSON.stringify({ during: { held: wd82.held === BODY1 ? "edition 1" : wd82.held, standing: wd82.standing, refused: wd82.refused, dot: ww82.dot, label: ww82.label },
+        started: W82.reloaded, told: W82.toast, toasts: toldCount82(W82), errors: errs82(...w82.setup, W82) }));
+    /* An urgent revision need not wait for the gap: a press on the dot loads it under the conversation, with nothing asked and
+       nothing refused, and it is said once, the gap that follows adding nothing. */
+    const g82 = teamEdition(ed2Signed());
+    const G82 = run(g82.lab, ["desk", "boot", "settle", "wait:2600", "readwait", "reopen", "settle"], false, Object.assign({ busy: true, linger: 2600 }, BAND));
+    const H82 = run(g82.lab, ["desk", "readdesk"]);
+    const gw82 = wr(G82, 0), hd82 = rd(H82, "desk");
+    check(gw82.dot === true && gw82.offer === 0 && G82.reloaded === true && G82.askedAtRestart === 0 && TOLD82.test(G82.toast || "") && toldCount82(G82) === 1
+      && H82.heldRev === 2 && hd82.refused === "" && same(hd82.over, AGENT) && !errs82(...g82.setup, G82, H82).length,
+      "82g a press on the dot loads the waiting revision under the conversation in progress, nothing asked or refused, told once, the agent's edit kept: "
+      + JSON.stringify({ dot: gw82.dot, standing: gw82.offer, started: G82.reloaded, asked: G82.askedAtRestart, told: G82.toast, toasts: toldCount82(G82),
+        rev: H82.heldRev, refused: hd82.refused, over: hd82.over, errors: errs82(...g82.setup, G82, H82) }));
     /* The question for the rest, as it stands: from outside the team, unsigned, and an older one found (held back) or opened. */
     const asked82 = o => o.shown === true;
     const o82 = teamEdition(ed2Signed());
@@ -2434,7 +2453,7 @@ async function parent() {
       fs.writeFileSync(file, lines.join("\n"), "utf8");
       return true;
     };
-    if (PLANTS_OFF) console.log("  SKIP  82p1 to 82p5 lifting plant:lead-next-auto, plant:gap-waits, plant:lead-next-told, plant:lead-next-team and plant:lead-next-verified (ETIUDA_PLANTS=off)");
+    if (PLANTS_OFF) console.log("  SKIP  82p1 to 82p6 lifting plant:lead-next-auto, plant:gap-waits, plant:lead-next-told, plant:lead-next-team, plant:lead-next-verified and plant:lead-press (ETIUDA_PLANTS=off)");
     else {
       const p1 = teamEdition(ed2Signed());
       const p1ok = lift82(p1.lab, "lead-next-auto", "  const leadNext=false;");
@@ -2462,6 +2481,11 @@ async function parent() {
       const P5 = p5ok ? run(p5.lab, ["desk", "wire", "watch:catalogs/lamp-b.ec", "settle", "offer", "wait:2600"], false, { modRoot: p5.lab }) : null;
       check(!!P5 && P5.reloaded === true,
         "82p5 lifting plant:lead-next-verified loads a file whose signature fails unasked (FAIL 82f): " + (P5 ? JSON.stringify({ started: P5.reloaded }) : "plant line absent"));
+      const p6 = teamEdition(ed2Signed());
+      const p6ok = lift82(p6.lab, "lead-press", "function pressWaiting(){ reopenWaiting(); }");
+      const P6 = p6ok ? run(p6.lab, ["desk", "boot", "settle", "wait:2600", "readwait", "reopen", "settle"], false, Object.assign({ modRoot: p6.lab, busy: true }, BAND)) : null;
+      check(!!P6 && P6.reloaded !== true,
+        "82p6 lifting plant:lead-press leaves the press on the dot loading nothing (FAIL 82g): " + (P6 ? JSON.stringify({ started: P6.reloaded }) : "plant line absent"));
     }
 
     {

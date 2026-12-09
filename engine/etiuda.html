@@ -9032,10 +9032,12 @@ What is typed here stays in this browser.`;
     "This desk carries on as it is until the update is loaded.": "Do wczytania aktualizacji stanowisko działa bez zmian.",
     "Revision {E} loaded: {COUNTS}": "Wczytano wydanie {E}: {COUNTS}",
     "Rev {R} loaded: {COUNTS}": "Wczytano wersję {R}: {COUNTS}",
-    "Revision {E} from the team leader loaded: {COUNTS}": "Wczytano wydanie {E} od lidera zespołu: {COUNTS}",
-    "Rev {R} from the team leader loaded: {COUNTS}": "Wczytano wersję {R} od lidera zespołu: {COUNTS}",
-    "Revision {E} from the team leader loaded.": "Wczytano wydanie {E} od lidera zespołu.",
-    "Rev {R} from the team leader loaded.": "Wczytano wersję {R} od lidera zespołu.",
+    "Revision {E} loaded from the team leader: {COUNTS}": "Wczytano wydanie {E} od lidera zespołu: {COUNTS}",
+    "Rev {R} loaded from the team leader: {COUNTS}": "Wczytano wersję {R} od lidera zespołu: {COUNTS}",
+    "Revision {E} loaded from the team leader.": "Wczytano wydanie {E} od lidera zespołu.",
+    "Rev {R} loaded from the team leader.": "Wczytano wersję {R} od lidera zespołu.",
+    "Load revision {E} from the team leader now": "Wczytaj teraz wydanie {E} od lidera zespołu",
+    "Load rev {R} from the team leader now": "Wczytaj teraz wersję {R} od lidera zespołu",
     "Changed in revision {E}": "Zmieniona w wydaniu {E}",
     "Changed in rev {R}": "Zmieniona w wersji {R}",
     "New in revision {E}": "Nowa w wydaniu {E}",
@@ -39866,14 +39868,23 @@ What is typed here stays in this browser.`;
     if (!w) return;
     if (!held || !heldLed() || eCatalogSignature(held) === eCatalogSignature(w.c) || !isCatalogUpdate(w.c, held) || !(+w.c.rev > (+held.rev || 0))) {
       gapNext = null;
+      paintCatWaiting();
       return;
     }
     if (!atGap()) {
       gapTimer = setTimeout(tryGap, GAP_EVERY_MS);
       if (gapTimer && gapTimer.unref) gapTimer.unref();
+      paintCatWaiting();
       return;
     }
+    loadLeadNow();
+  }
+  function loadLeadNow() {
+    const w = gapNext, held = storedCatalog();
+    clearTimeout(gapTimer);
+    gapTimer = 0;
     gapNext = null;
+    if (!w || !held) return;
     acceptOffer(w.c, eCatalogSignature(w.c), w.src, { held, changes: editionChanges(held, w.c, pack), name: editionNameOf(w.c), told: true });
   }
   function atGap() {
@@ -39894,7 +39905,7 @@ What is typed here stays in this browser.`;
       if (!ed || !landed) return;
       const counts2 = editionCountWords(ed.changes.counts);
       const told = !!ed.told;
-      if (told) toast(counts2.length ? editionSaid(ed.name, t("Rev {R} from the team leader loaded: {COUNTS}"), t("Revision {E} from the team leader loaded: {COUNTS}")).split("{COUNTS}").join(counts2.join(", ")) : editionSaid(ed.name, t("Rev {R} from the team leader loaded."), t("Revision {E} from the team leader loaded.")));
+      if (told) toast(counts2.length ? editionSaid(ed.name, t("Rev {R} loaded from the team leader: {COUNTS}"), t("Revision {E} loaded from the team leader: {COUNTS}")).split("{COUNTS}").join(counts2.join(", ")) : editionSaid(ed.name, t("Rev {R} loaded from the team leader."), t("Revision {E} loaded from the team leader.")));
       else if (counts2.length) toast(editionSaid(ed.name, t("Rev {R} loaded: {COUNTS}"), t("Revision {E} loaded: {COUNTS}")).split("{COUNTS}").join(counts2.join(", ")));
       if (marks) washEdition(marks);
     });
@@ -39961,9 +39972,10 @@ What is typed here stays in this browser.`;
     if (!el) return;
     const held = storedCatalog();
     if (edWaiting && !(isCatalogUpdate(edWaiting.c, held) && eCatalogSignature(edWaiting.c) !== eCatalogSignature(held) && !catalogEditionOlder(edWaiting.c.version, held.version))) edWaiting = null;
+    const lead = gapNext ? gapNext.c : null;
     let dot = el.querySelector(".cn-dot");
-    el.classList.toggle("is-waiting", !!edWaiting);
-    if (!edWaiting) {
+    el.classList.toggle("is-waiting", !!(lead || edWaiting));
+    if (!lead && !edWaiting) {
       if (dot) dot.remove();
       ["role", "tabindex", "title", "aria-label"].forEach((a) => el.removeAttribute(a));
       el.onclick = el.onkeydown = null;
@@ -39975,18 +39987,22 @@ What is typed here stays in this browser.`;
       dot.setAttribute("aria-hidden", "true");
       el.insertBefore(dot, el.firstChild);
     }
-    const words = editionSaid(editionNameOf(edWaiting.c), t("Show rev {R}, waiting to be loaded"), t("Show revision {E}, waiting to be loaded"));
+    const words = lead ? editionSaid(editionNameOf(lead), t("Load rev {R} from the team leader now"), t("Load revision {E} from the team leader now")) : editionSaid(editionNameOf(edWaiting.c), t("Show rev {R}, waiting to be loaded"), t("Show revision {E}, waiting to be loaded"));
     el.setAttribute("role", "button");
     el.setAttribute("tabindex", "0");
     el.setAttribute("title", words);
     el.setAttribute("aria-label", words);
-    el.onclick = reopenWaiting;
+    el.onclick = pressWaiting;
     el.onkeydown = (e) => {
       if (e.key !== "Enter" && (e.key !== " " || !focusRingOn(el))) return;
       e.preventDefault();
       e.stopPropagation();
-      if (!e.repeat) reopenWaiting();
+      if (!e.repeat) pressWaiting();
     };
+  }
+  function pressWaiting() {
+    if (gapNext) loadLeadNow();
+    else reopenWaiting();
   }
   function reopenWaiting() {
     const w = edWaiting, up = document.getElementById("eCatalogOffer");
@@ -40109,6 +40125,7 @@ What is typed here stays in this browser.`;
     if (gapNext && gapNext.src && gapNext.src.fromList && !listingHolds(gapNext.c, gapNext.src.file, files)) {
       gapNext = null;
       clearTimeout(gapTimer);
+      paintCatWaiting();
     }
   }
   function adoptedMatches(list2, me, catalogs) {
