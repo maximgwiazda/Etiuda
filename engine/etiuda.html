@@ -3225,9 +3225,12 @@ details.mf-fold.mf-missing[open]>summary .mf-lab{color:#c44}
 .mf textarea.is-missing,.mf textarea.is-missing:focus{
   border-color:#c44;box-shadow:0 0 0 2px rgba(196,68,68,.16)}
 /* THE MACRO BOX'S FIELDS AS CHIPS (card-margin.js): a mirror over the box draws its words, and the box keeps the
-   caret, the selection and the typing. contain:size lets the box alone size the row, so a long text scrolls it. */
+   caret, the selection and the typing. contain:size lets the box alone size the row, so a long text scrolls it.
+   Both keep a scrollbar's lane whether or not the box scrolls, so their lines are one width by construction: a lane
+   measured from rounded widths misses by a fraction of a pixel at a zoom, and that is enough to wrap a word apart. */
 .me-macro{display:grid;grid-template-columns:minmax(0,1fr)}
 .me-macro>textarea,.me-macro>.me-mirror{grid-area:1/1}
+.me-macro>textarea,.me-macro>.me-mirror{scrollbar-gutter:stable} /* plant:me-lane */
 .me-mirror{contain:size;overflow:hidden;pointer-events:none;visibility:hidden;white-space:pre-wrap;overflow-wrap:break-word;
   border:1px solid transparent;padding:8px 10px;font:13px/1.45 var(--sans);color:var(--ink)}
 .me-macro>textarea.me-chipped{color:transparent;caret-color:var(--ink)}
@@ -13160,7 +13163,7 @@ What is typed here stays in this browser.`;
     E_VERSION: () => E_VERSION
   });
   var E_VERSION = "2.0.0-dev";
-  var E_BUILT = "2026-12-08";
+  var E_BUILT = "2026-12-09";
 
   // src/modules/affinity.js
   var affinity_exports = {};
@@ -37335,7 +37338,7 @@ What is typed here stays in this browser.`;
     const boxes = CONTENT_LANGS.map((l) => {
       const ta = document.getElementById(langFieldId("me", "body", l)), mir = ta && ta.nextElementSibling;
       if (!ta || !mir || !mir.classList || !mir.classList.contains("me-mirror")) return null;
-      return { l, ta, mir, over: null, base: base ? String(base[cardFieldKey("body", l)] == null ? "" : base[cardFieldKey("body", l)]) : null };
+      return { l, ta, mir, base: base ? String(base[cardFieldKey("body", l)] == null ? "" : base[cardFieldKey("body", l)]) : null };
     }).filter(Boolean);
     if (!boxes.length) return;
     const known = marginKnown(catalogVariables());
@@ -37364,6 +37367,7 @@ What is typed here stays in this browser.`;
         "textIndent",
         "textTransform",
         "paddingTop",
+        "paddingRight",
         "paddingLeft",
         "paddingBottom",
         "borderTopWidth",
@@ -37373,15 +37377,11 @@ What is typed here stays in this browser.`;
       ].forEach((k) => {
         b.mir.style[k] = cs[k];
       });
-      const bar = b.ta.offsetWidth - b.ta.clientWidth - parseFloat(cs.borderLeftWidth) - parseFloat(cs.borderRightWidth);
-      b.mir.style.paddingRight = parseFloat(cs.paddingRight) + Math.max(0, bar) + "px";
-      b.over = b.ta.scrollHeight > b.ta.clientHeight;
     };
     const paint = (b, fl) => {
       const bad = new Set((fl || findings(b)).filter((f) => f.kind === "field" && spoken.has(f.raw)).map((f) => f.at));
       b.mir.innerHTML = marginHtml(b.ta.value, known, bad);
       b.ta.classList.toggle("me-chipped", !!b.ta.value);
-      if (b.ta.scrollHeight > b.ta.clientHeight !== b.over) metrics(b);
       b.mir.scrollTop = b.ta.scrollTop;
     };
     const describe = (b, fl) => {

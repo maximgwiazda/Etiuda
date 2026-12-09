@@ -178,7 +178,7 @@ function wireCardMargin(base){
   const boxes=CONTENT_LANGS.map(l=>{
     const ta=document.getElementById(langFieldId("me","body",l)), mir=ta&&ta.nextElementSibling;
     if(!ta || !mir || !mir.classList || !mir.classList.contains("me-mirror")) return null;
-    return {l:l, ta:ta, mir:mir, over:null, base:base?String(base[cardFieldKey("body",l)]==null?"":base[cardFieldKey("body",l)]):null};
+    return {l:l, ta:ta, mir:mir, base:base?String(base[cardFieldKey("body",l)]==null?"":base[cardFieldKey("body",l)]):null};
   }).filter(Boolean);
   if(!boxes.length) return;
   const known=marginKnown(catalogVariables());
@@ -191,18 +191,14 @@ function wireCardMargin(base){
   const metrics=b=>{
     const cs=getComputedStyle(b.ta);
     ["fontFamily","fontSize","fontWeight","fontStyle","lineHeight","letterSpacing","wordSpacing","tabSize",
-     "textIndent","textTransform","paddingTop","paddingLeft","paddingBottom",
+     "textIndent","textTransform","paddingTop","paddingRight","paddingLeft","paddingBottom",
      "borderTopWidth","borderRightWidth","borderBottomWidth","borderLeftWidth"].forEach(k=>{ b.mir.style[k]=cs[k]; });
-    // The box's scrollbar narrows its lines, so the mirror's right padding takes the same width.
-    const bar=b.ta.offsetWidth-b.ta.clientWidth-parseFloat(cs.borderLeftWidth)-parseFloat(cs.borderRightWidth);
-    b.mir.style.paddingRight=(parseFloat(cs.paddingRight)+Math.max(0,bar))+"px";
-    b.over=b.ta.scrollHeight>b.ta.clientHeight;
+    // The scrollbar's lane is the template's (.me-mirror), never measured here.
   };
   const paint=(b,fl)=>{
     const bad=new Set((fl||findings(b)).filter(f=>f.kind==="field" && spoken.has(f.raw)).map(f=>f.at));
     b.mir.innerHTML=marginHtml(b.ta.value,known,bad);
     b.ta.classList.toggle("me-chipped",!!b.ta.value);
-    if((b.ta.scrollHeight>b.ta.clientHeight)!==b.over) metrics(b);
     b.mir.scrollTop=b.ta.scrollTop;
   };
   const describe=(b,fl)=>{
