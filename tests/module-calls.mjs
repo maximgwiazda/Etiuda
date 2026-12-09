@@ -291,9 +291,21 @@ const eq = (got, want) => got === want ? true
     + " ; Jan-Paweł|Małgorzata-Anna";
   check("polish.js", "1209n11 a hyphened name declines and takes its letters part by part, every part with the one gender",
     () => eq(HYPHENED(), HYPHENED_WANT));
+  /* The names are from a list of plausible staff names, women's spellings. Liv is not in the table: the rules leave -v as typed. */
+  const WOMEN = ("Astrid Sigrid Solveig Ragnhild Gunhild Gudrun Margit Liv Ingeborg Hildegard Adelheid Gertrud Waltraud Irmgard Liesel Gretel Annelies "
+    + "Ann Lynn Gwen Gwendolyn Evelyn Jocelyn Madison Allison Lauren Shannon Sharon Kathryn Caitlin Eileen Maureen Kathleen Colleen Doreen Noreen "
+    + "Janet Margaret Harriet Bridget Scarlett Violet Isabel Annabel Mabel Muriel Ethel Hazel Pearl Fern Dawn Faith Beth Eleanor Carol Siobhan Niamh Aisling Róisín "
+    + "Esther Ester Tamar Yael Ayelet Orit Shulamit Shir Yasmin Jasmin Nour Nur Mariam Meryem Hannah Sarah Leah Deborah "
+    + "Elif Zeynep Aylin Gül Ayşegül Dilek Pilar Belén Raquel Maribel Roisin Belen Aysegul").split(" ");
+  const WOMEN_WANT = WOMEN.map(n => n + "/" + n).join("|");
+  const womenRead = M => both(M, WOMEN) + " ; " + WOMEN.map(n => M.plFirstName(n)).join("|");
+  check("polish.js", "1209n12 each of " + WOMEN.length + " more women's names ending in a consonant stays as typed in both cases and is not turned into another name by the letters step; Stanisław, Maxim, Jan and Ingrid are as before",
+    () => eq(womenRead(P) + " ; " + both(P, ["Stanisław", "Maxim", "Jan", "Ingrid"]),
+      WOMEN_WANT + " ; " + WOMEN.join("|") + " ; Stanisławie/Stanisława|Maximie/Maxima|Janie/Jana|Ingrid/Ingrid"));
   const hyphened = M => [both(M, ["Anna-Maria", "Jan-Paweł", "Jan-Pawel", "Mary-Jane"]), both(M, ["Anna-Ingrid", "Ewa-Ruth"], "f"),
     ["Jan-Pawel", "Malgorzata-Anna"].map(n => M.plFirstName(n)).join("|")].join(" ; ");
   const PLANTS_PL = [["pl-soft-s", "", "1209n8", M => both(M, SOFT_S), null],
+    ["pl-women", "\"\",", "1209n12", womenRead, WOMEN_WANT + " ; " + WOMEN.join("|")],
     ["pl-hyphen-voc", "", "1209n11", hyphened, HYPHENED_WANT], ["pl-hyphen-gen", "", "1209n11", hyphened, HYPHENED_WANT],
     ["pl-hyphen-first", "", "1209n11", hyphened, HYPHENED_WANT],
     ["pl-exempt", "  if(PL_VOC_EXEMPT.has(typed.toLowerCase())) return null;", "1209n9", M => both(M, NOT_NAMES), NOT_NAMES_WANT],

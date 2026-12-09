@@ -55,7 +55,28 @@ const PL_NAME_FORMS = [
 "Rachel:Rachel:Rachel Agnes:Agnes:Agnes Karin:Karin:Karin Kirsten:Kirsten:Kirsten Elizabeth:Elizabeth:Elizabeth",
 "Judith:Judith:Judith Edith:Edith:Edith Megan:Megan:Megan Karen:Karen:Karen Ellen:Ellen:Ellen Helen:Helen:Helen",
 "Dolores:Dolores:Dolores Mercedes:Mercedes:Mercedes Doris:Doris:Doris Iris:Iris:Iris Gladys:Gladys:Gladys",
-"Inés:Inés:Inés Ines:Ines:Ines Nel:Nel:Nel Coco:Coco:Coco"
+"Inés:Inés:Inés Ines:Ines:Ines Nel:Nel:Nel Coco:Coco:Coco",
+// More women's names ending in a consonant, from several languages: the rules would decline most as men's.
+// Róisín, Belén and Ayşegül are also listed as typed without their accents, as Ines is.
+"Astrid:Astrid:Astrid Sigrid:Sigrid:Sigrid Solveig:Solveig:Solveig Ragnhild:Ragnhild:Ragnhild", /* plant:pl-women */
+"Gunhild:Gunhild:Gunhild Gudrun:Gudrun:Gudrun Margit:Margit:Margit Ingeborg:Ingeborg:Ingeborg",
+"Hildegard:Hildegard:Hildegard Adelheid:Adelheid:Adelheid Gertrud:Gertrud:Gertrud Waltraud:Waltraud:Waltraud",
+"Irmgard:Irmgard:Irmgard Liesel:Liesel:Liesel Gretel:Gretel:Gretel Annelies:Annelies:Annelies Ann:Ann:Ann",
+"Lynn:Lynn:Lynn Gwen:Gwen:Gwen Gwendolyn:Gwendolyn:Gwendolyn Evelyn:Evelyn:Evelyn Jocelyn:Jocelyn:Jocelyn",
+"Madison:Madison:Madison Allison:Allison:Allison Lauren:Lauren:Lauren Shannon:Shannon:Shannon",
+"Sharon:Sharon:Sharon Kathryn:Kathryn:Kathryn Caitlin:Caitlin:Caitlin Eileen:Eileen:Eileen",
+"Maureen:Maureen:Maureen Kathleen:Kathleen:Kathleen Colleen:Colleen:Colleen Doreen:Doreen:Doreen",
+"Noreen:Noreen:Noreen Janet:Janet:Janet Margaret:Margaret:Margaret Harriet:Harriet:Harriet",
+"Bridget:Bridget:Bridget Scarlett:Scarlett:Scarlett Violet:Violet:Violet Isabel:Isabel:Isabel",
+"Annabel:Annabel:Annabel Mabel:Mabel:Mabel Muriel:Muriel:Muriel Ethel:Ethel:Ethel Hazel:Hazel:Hazel",
+"Pearl:Pearl:Pearl Fern:Fern:Fern Dawn:Dawn:Dawn Faith:Faith:Faith Beth:Beth:Beth Eleanor:Eleanor:Eleanor",
+"Carol:Carol:Carol Siobhan:Siobhan:Siobhan Niamh:Niamh:Niamh Aisling:Aisling:Aisling Róisín:Róisín:Róisín",
+"Roisin:Roisin:Roisin Esther:Esther:Esther Ester:Ester:Ester Tamar:Tamar:Tamar Yael:Yael:Yael",
+"Ayelet:Ayelet:Ayelet Orit:Orit:Orit Shulamit:Shulamit:Shulamit Shir:Shir:Shir Yasmin:Yasmin:Yasmin",
+"Jasmin:Jasmin:Jasmin Nour:Nour:Nour Nur:Nur:Nur Mariam:Mariam:Mariam Meryem:Meryem:Meryem Hannah:Hannah:Hannah",
+"Sarah:Sarah:Sarah Leah:Leah:Leah Deborah:Deborah:Deborah Elif:Elif:Elif Zeynep:Zeynep:Zeynep Aylin:Aylin:Aylin",
+"Gül:Gül:Gül Ayşegül:Ayşegül:Ayşegül Aysegul:Aysegul:Aysegul Dilek:Dilek:Dilek Pilar:Pilar:Pilar",
+"Belén:Belén:Belén Belen:Belen:Belen Raquel:Raquel:Raquel Maribel:Maribel:Maribel"
 ].join(" ");
 /* An entry without both forms is skipped here and refused by the harness. */
 function plNameTable(forms){
