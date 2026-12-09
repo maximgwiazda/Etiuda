@@ -50,11 +50,11 @@ const SETTINGS = fs.readFileSync(path.join(ROOT, "src", "modules", "settings.js"
 const PRELOAD = fs.readFileSync(path.join(ROOT, "shell", "preload.js"), "utf8");
 const PAGE = (() => { try { return fs.readFileSync(path.join(ROOT, "src", "modules", "signin.js"), "utf8"); } catch { return ""; } })();
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const PLANTS = 380; /* 377 + dsp17p1, dsp17p2, dsp17q (a door's leaving owed through a stop); less dsp97b, its line gone with the token join's Cancel; 372 + dsp3m1..dsp3m3 (machine mark HMAC and signed mark line) + dscfp1 to dscfp4; 368 + dsrp7 to dsrp10 (replaced door/panel/button); before that 362 + dsrp1 to dsrp6 */
+const PLANTS = 385; /* 383 + dsp117p, dsp117q (a certificate past the door's size, one that throws); 380 + dsp117m, dsp117n, dsp117o (a further field signed and ignored, a must honoured); 377 + dsp17p1, dsp17p2, dsp17q (a door's leaving owed through a stop); less dsp97b, its line gone with the token join's Cancel; 372 + dsp3m1..dsp3m3 (machine mark HMAC and signed mark line) + dscfp1 to dscfp4; 368 + dsrp7 to dsrp10 (replaced door/panel/button); before that 362 + dsrp1 to dsrp6 */
 /* The floor: every check below runs, or the file says it did not complete. */
 /* The trace and the declined consent (dt): their legs and plants, counted apart. */
 const TRACE_CHECKS = 6, TRACE_PLANTS = 6;
-const EXPECTED = 238 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control; +2: ds3h, ds3m; +1: ds3n (explicit machineId on every io); +1: dscf1, the confirmed join */
+const EXPECTED = 241 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control; +2: ds3h, ds3m; +1: ds3n (explicit machineId on every io); +1: dscf1, the confirmed join */
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -257,9 +257,13 @@ function delegation(over, signer) {
   return d;
 }
 const VIA = delegation();
-/* A desk-only licence's certificate carries deskOnly: true, signed as the line "desk-only" after the key id; any other has neither. */
+/* A desk-only licence's certificate carries deskOnly: true, signed as the line "desk-only" after the key id; any other has neither.
+   Each further field, outside the ten and the four marks, is signed after them as its name, "=" and its value's JSON with keys sorted,
+   one a line in name order (Studio's src/desk-seat.mjs certBytes), written here from that interface. */
+const CERT_KNOWN = ["kind", "format", "licence", "desk", "person", "code", "issued", "until", "via", "sig", "pooled", "deskOnly", "member", "lead"];
 const certBytesOf = c => Buffer.from("etiuda-seat-certificate\n" + [c.format, c.licence, c.desk, c.person, c.code, c.issued, c.until, c.sig.keyId]
-  .concat(c.pooled === true ? ["pooled"] : []).concat(c.deskOnly === true ? ["desk-only"] : []).join("\n"), "utf8");
+  .concat(c.pooled === true ? ["pooled"] : []).concat(c.deskOnly === true ? ["desk-only"] : [])
+  .concat(Object.keys(c).filter(k => CERT_KNOWN.indexOf(k) < 0).sort().map(k => k + "=" + canonOf(c[k]))).join("\n"), "utf8");
 /* The doors beside a certificate as the service signs them, written here from the interface (Studio's seatDoorsBytes): the line
    "etiuda-seat-doors", the certificate's signature value, the number of doors, then each door's team, rt, url, keyId, lead and box,
    one a line, in the order handed, by the key that signed the certificate. */
@@ -3172,16 +3176,68 @@ CASES.certSigned = s => {
   const forged = certForgeries();
   return ok(cert()) && ok(cert({ issued: NOW - DAY_MS, until: NOW - 1 })) && Object.keys(forged).every(k => !ok(forged[k]));
 };
-/* The desk and the relay's door judge every sample alike, the genuine one taken by both, with ONE NAMED EXCEPTION: a genuine
-   desk-only certificate, which the desk takes and the door refuses as "shape" (certWhy holds exactly ten fields). A desk-only
-   licence hands no doors, so none reaches a door. */
+/* The desk and the relay's door judge every sample alike, the genuine one taken by both, a further field's and a must's included, with
+   ONE NAMED EXCEPTION: a genuine desk-only certificate, which the desk takes and the door refuses as "shape" (the door takes no
+   desk-only mark). A desk-only licence hands no doors, so none reaches a door. */
+function certMoreSamples() {
+  const extra = cert({ region: "eu-west", limits: { teams: 3, at: [1, 2] } }), mustOther = cert({ region: "eu-west", must: ["region"] });
+  const stripped = Object.assign({}, mustOther); delete stripped.must;
+  return { "a further field": extra, "a further field changed after the signing": Object.assign({}, extra, { region: "us-east" }),
+    "a must naming a field not understood": mustOther, "a must stripped after the signing": stripped,
+    "a must naming fields understood": cert({ must: ["pooled", "until"] }), "a must not a list": cert({ must: "region" }),
+    "a further field's name outside its form": cert({ "re-gion": 1 }) };
+}
 CASES.certAsDoor = s => {
   const R = createRequire(import.meta.url)(path.join(ROOT, "relay", "core.cjs"));
-  const samples = Object.assign({ genuine: cert() }, certForgeries());
+  const samples = Object.assign({ genuine: cert() }, certForgeries(), certMoreSamples());
   const why = c => R.certWhy(c, DESK_KEY, [String(c.licence)], NOW, [TEST_ROOT]), door = c => why(c) === null;
   const deskOnly = cert({ deskOnly: true });
   return door(samples.genuine) && Object.keys(samples).every(k => door(samples[k]) === (s.signinCertOk(samples[k], DESK_KEY) === true))
-    && why(deskOnly) === "shape" && s.signinCertOk(deskOnly, DESK_KEY) === true;
+    && why(deskOnly) === "shape" && s.signinCertOk(deskOnly, DESK_KEY) === true
+    && door(samples["a further field"]) && door(samples["a must naming fields understood"]);
+};
+/* A FURTHER FIELD (ds22l): ignored and signed; a `must` naming a field this desk does not understand refuses the certificate. */
+CASES.certMore = s => {
+  const ok = c => s.signinCertOk(c, DESK_KEY) === true;
+  const more = { region: "eu-west", limits: { teams: 3, at: [1, 2] } };
+  const extra = cert(more), mustOther = cert({ region: "eu-west", must: ["region"] });
+  const stripped = Object.assign({}, mustOther); delete stripped.must;
+  const parts = [ok(extra), ok(Object.assign({}, extra, { region: "us-east" })), ok(Object.assign(cert(), { region: "eu-west" })), ok(mustOther),
+    ok(stripped), ok(cert({ must: ["deskOnly", "until"], deskOnly: true })), ok(cert({ must: "region" })), ok(cert({ must: [3] })),
+    ok(cert({ "re-gion": 1 })), ok(cert({ member: true })), ok(cert({ lead: true })), ok(cert({ pooled: true, until: NOW + 3600000, region: "eu-west" }))];
+  return JSON.stringify(parts) === JSON.stringify([true, false, false, false, false, true, false, false, false, false, false, true])
+    || (console.log("    certMore " + JSON.stringify(parts)), false);
+};
+/* THE SHARED VECTORS (ds22m): certificates the service's seatCertBytes signed in Studio (tools/seat-cert-vectors.mjs), under a test root
+   the file names, each with its text and the verdict each checker owes; the desk is loaded with that root in NOTE_ROOT's place. */
+CASES.certVectors = (s0, swap) => {
+  const V = JSON.parse(fs.readFileSync(path.join(ROOT, "tests", "fixtures", "seat-cert-vectors.json"), "utf8"));
+  const s = load(swap, undefined, undefined, NEEDS.split(TEST_ROOT).join(V.root));
+  const R = createRequire(import.meta.url)(path.join(ROOT, "relay", "core.cjs"));
+  /* The one past the size has no bytes (null), and every checker refuses it before any field is walked. */
+  const said = f => { try { return f(); } catch (e) { return "throws " + e.name; } };
+  const wrong = V.vectors.filter(v => said(() => s.signinCertOk(v.cert, V.desk) === true) !== v.verdict.desk
+    || (v.bytes !== null && R.certBytes(v.cert).toString("utf8") !== v.bytes)
+    || said(() => R.certWhy(v.cert, V.desk, [V.licence], V.now, [V.root])) !== v.verdict.relay).map(v => v.name);
+  return V.vectors.length >= 16 && V.vectors.filter(v => v.bytes === null).length === 1 && wrong.length === 0
+    || (console.log("    certVectors " + JSON.stringify(wrong)), false);
+};
+/* A CERTIFICATE PAST THE DOOR'S SIZE (ds22n): a genuine certificate given an unsigned further field nested far past the stack is no
+   seat, not a throw, read alone or from signin.json; one whose signed further field takes it past the door's cap is refused by the desk
+   and the door alike; and a certificate that throws however it is read is no seat. */
+CASES.certDeep = s => {
+  let deep = []; for (let i = 0; i < 20000; i++) deep = [deep];
+  const R = createRequire(import.meta.url)(path.join(ROOT, "relay", "core.cjs"));
+  const judged = c => { try { return s.signinCertOk(c, DESK_KEY); } catch (e) { return "throws " + String(e && e.name); } };
+  const long = cert({ region: "x".repeat(4096) }), short = cert({ region: "x".repeat(200) });
+  const throwing = Object.defineProperty(cert(), "until", { enumerable: true, get() { throw new Error("read"); } });
+  const d = JSON.parse(s.signinFileText({ held: heldOf({ doors: [] }) }));
+  d.held.cert = Object.assign({}, d.held.cert, { region: "DEEP" });
+  const text = JSON.stringify(d).replace("\"DEEP\"", "[".repeat(20000) + "]".repeat(20000));
+  let read; try { read = s.signinFileRead(text).held; } catch (e) { read = "throws " + String(e && e.name); }
+  const parts = [judged(Object.assign(cert(), { region: deep })), judged(long), R.certWhy(long, DESK_KEY, [String(long.licence)], NOW, [TEST_ROOT]),
+    judged(short), judged(throwing), read && typeof read === "object" ? read.cert : read];
+  return JSON.stringify(parts) === JSON.stringify([false, false, "size", true, false, null]) || (console.log("    certDeep " + JSON.stringify(parts)), false);
 };
 /* The review's own sequence: a forged answer with a made-up signature and a stranger's door on the trusted relay is no seat and
    offers no door; signin.json edited to hold a forged certificate holds no seat, and a genuine one, lapsed too, stays. */
@@ -6234,9 +6290,12 @@ const LEGS = [
   ["ds24i", "landAddress", "over real HTTP, following the provider's 302 and the loopback's 303 as a browser does, the page's address is the loopback's own path with no code, no state and no query, and the page is the seat's"],
   ["ds20b", "noKeyring", "pressing a provider with no keyring open makes no identity and tells the person plainly in the copywriter's English and Polish words; Account's unkept line is retired"],
   ["ds22a", "certSigned", "a seat certificate is taken only where a delegation from the shipped root, one that may sign licences on the day it was issued, names the key that signed it, for this desk, thirty days at most; each forgery of signature, signer, root, licence right, window, field or key id is not"],
-  ["ds22b", "certAsDoor", "the desk takes a certificate exactly where the relay's door takes it (relay/core.cjs certWhy), sample by sample, the genuine one by both, with one named exception: a genuine desk-only certificate, which the door refuses as \"shape\" and the desk takes (no desk-only licence hands a door)"],
+  ["ds22b", "certAsDoor", "the desk takes a certificate exactly where the relay's door takes it (relay/core.cjs certWhy), sample by sample, the genuine one by both, a further field's and a must's included, with one named exception: a genuine desk-only certificate, which the door refuses as \"shape\" and the desk takes (no desk-only licence hands a door)"],
   ["ds22c", "certForgedAnswer", "a forged answer, a made-up signature or a stranger's root with a door on the trusted relay, is no seat and offers no door; signin.json edited to a forged certificate holds no seat, while a genuine one, lapsed too, stays"],
   ["ds22d", "certRoot", "the root the desk checks a certificate against is the vendor's, the relay's ROOT_PUB, and the check names it"],
+  ["ds22l", "certMore", "a further field the desk does not know is ignored, the signature still covering it as name=canonical JSON after the marks: taken; changed, added or a must stripped after the signing it is not; a must naming a field this desk does not understand is no seat, one naming only fields it understands is; a must not a list of names, a further field's name outside its form, and the Studio marks member and lead are not"],
+  ["ds22m", "certVectors", "the shared vectors (tests/fixtures/seat-cert-vectors.json, Studio's copy byte for byte, signed there by the service's own seatCertBytes): the desk takes or refuses each as the file names, and the relay's certBytes gives each certificate's text and its door the file's verdict, today's forms and further fields alike; the one past the size, a further field nested past the stack, is refused by the desk and the door alike, never a throw"],
+  ["ds22n", "certDeep", "a genuine certificate given an unsigned further field of twenty thousand nested lists is no seat and no throw, read alone or from signin.json; a signed further field taking a certificate past the door's size cap is refused by the desk as the door refuses it as size, one within it taken; a certificate that throws when read is no seat"],
   ["ds22i", "deskOnlyCert", "a desk-only licence's certificate carries deskOnly: true under the signature, as the line \"desk-only\" after the key id; the field taken off, put on, false or of another value is no certificate; signin.json keeps it; an older certificate without it reads as not desk-only, in the view as well"],
   ["ds22j", "deskOnlyPage", "a desk-only seat with no team is told \"Working without a team\" and that nothing else is needed, in the panel and Account, Polish too, no code shown (board 1017); any other seat with no team keeps the waiting-for-a-lead line"],
   ["ds22k", "testServiceAsar", "THE TEST SERVICE BUILD READS ITS FIELDS FROM INSIDE THE ASAR: a test-service.json, root included, planted beside the asar of an ordinary package changes nothing (no test service, the shipped service and root alone, a certificate under the planted root refused, staging's relay refused); in a test service package the asar's fields win over it; no file beside the asar is read"],
@@ -6880,15 +6939,21 @@ if (!PLANTS_OFF) {
   await plant("dsp99h", ["    outOwed: !signedIn && o.outOwed === true, /* plant:out-owed-view */", "    outOwed: false,"], "outOwedView");
   /* The seat's signature (ds22): each check of the chain, and the file's reading of it. */
   await plant("dsp100", ["if (!signinVerified(NOTE_ROOT, viaBytes, d.sig.value) /* plant:cert-root */", "if (false /* plant:cert-root */"], "certSigned");
-  await plant("dsp101", ["return signinVerified(d.key.pub, bytes, c.sig.value); /* plant:cert-sig */", "return true;"], "certSigned");
+  await plant("dsp101", ["  if (!signinVerified(d.key.pub, bytes, c.sig.value)) return false; /* plant:cert-sig */", ""], "certSigned");
   await plant("dsp102", ["if (c.sig.keyId !== d.key.id) return false; /* plant:cert-via-key */", ""], "certSigned");
   await plant("dsp103", ["if (d.may.indexOf(\"licence\") < 0) return false; /* plant:cert-may */", ""], "certSigned");
   await plant("dsp104", ["if (!at || !first || !last || !(first <= at && at <= last)) return false; /* plant:cert-window */", ""], "certSigned");
   await plant("dsp105", ["cert: h.cert && typeof h.cert === \"object\" && signinCertOk(h.cert, h.cert.desk) ? h.cert : null, /* plant:file-cert */", "cert: h.cert && typeof h.cert === \"object\" && Number.isSafeInteger(h.cert.until) ? h.cert : null,"], "certForgedAnswer");
   await plant("dsp106", ["&& c.until - c.issued <= SIGNIN_CERT_SPAN_MS /* plant:cert-span */", ""], "certSigned");
   /* The desk-only field (ds22i, ds22j): signed, of one shape, and told on the page. */
-  await plant("dsp117", ["    .concat(c.deskOnly === true ? [\"desk-only\"] : []).map(String).join(\"\\n\"), \"utf8\"); /* plant:cert-desk-only-bytes */", "    .map(String).join(\"\\n\"), \"utf8\");"], "deskOnlyCert");
-  await plant("dsp118", ["      .concat(c.deskOnly === true ? [\"deskOnly\"] : [])) /* plant:cert-desk-only-field */", "      .concat(c.deskOnly !== undefined ? [\"deskOnly\"] : []))"], "deskOnlyCert");
+  await plant("dsp117", ["    .concat(c.deskOnly === true ? [\"desk-only\"] : []) /* plant:cert-desk-only-bytes */", "    .concat([])"], "deskOnlyCert");
+  await plant("dsp118", ["      && (!has(\"deskOnly\") || c.deskOnly === true) /* plant:cert-desk-only-field */", "      && true"], "deskOnlyCert");
+  /* A further field (ds22l): signed in the tail, ignored by the check, and a must naming a field this desk does not understand refused. */
+  await plant("dsp117m", ["    .concat(more.map(k => k + \"=\" + canonJson(c[k]))).map(String).join(\"\\n\"), \"utf8\"); /* plant:cert-more-bytes */", "    .map(String).join(\"\\n\"), \"utf8\");"], "certMore");
+  await plant("dsp117n", ["      && more.every(k => SIGNIN_MORE_NAME.test(k)) /* plant:cert-more-ignored */", "      && more.length === 0"], "certMore");
+  await plant("dsp117o", ["  return must.every(k => SIGNIN_CERT_UNDERSTOOD.indexOf(k) >= 0); /* plant:cert-must */", "  return true;"], "certMore");
+  await plant("dsp117p", ["plainObj(c) && signinCertWithin(c) /* plant:cert-size */", "plainObj(c)"], "certDeep");
+  await plant("dsp117q", ["  try { return signinCertJudged(c, deskKey) === true; } catch { return false; } /* plant:cert-throw-false */", "  return signinCertJudged(c, deskKey) === true;"], "certDeep");
   /* The lab's root (ds22h): honoured where the lab is taken, and the lab never taken installed or packaged. */
   await plantWire("dsp130", ["  try { fields = JSON.parse(fs.readFileSync(path.join(__dirname, \"..\", \"package.json\"), \"utf8\")).etiudaTestService; } catch { fields = undefined; } /* plant:ts-asar */", "  try { fields = JSON.parse(fs.readFileSync(path.join(String(process.resourcesPath || \"\"), \"test-service.json\"), \"utf8\")); } catch { fields = undefined; }"], "testServiceAsar");
   await plantWire("dsp112", ["    && !(signinLabRoot !== \"\" && signinVerified(signinLabRoot, viaBytes, d.sig.value))) return false; /* plant:cert-lab-root */", "    ) return false;"], "labRoot");
@@ -6999,7 +7064,7 @@ if (!PLANTS_OFF) {
     "const said = { 403: [\"token\", \"signin\", \"no-role\", \"stale\", \"replaced\"], 409: [\"full\"] }[res.status];"], "answers");
   await plant("dsp151", ["return !!list && Array.isArray(list.keys) && !!cert && !!cert.via && !!cert.via.key && list.keys.indexOf(String(cert.via.key.pub)) >= 0; /* plant:revoked-has */", "return false;"], "revokedLapse");
   await plant("dsp159", ["    .concat(c.pooled === true ? [\"pooled\"] : []) /* plant:cert-pooled-line */\n", ""], "pooledCert");
-  await plant("dsp160", ["      .concat(c.pooled === true ? [\"pooled\"] : []) /* plant:cert-pooled-field */\n", ""], "pooledCert");
+  await plant("dsp160", ["      && (!has(\"pooled\") || c.pooled === true) /* plant:cert-pooled-field */", "      && !has(\"pooled\")"], "pooledCert");
   await plant("dsp166", ["    && (c.pooled !== true || c.until - c.issued <= SIGNIN_POOLED_SPAN_MS) /* plant:cert-pooled-span */\n", ""], "pooledCert");
   await plant("dsp161", ["const said = { 403: [\"token\", \"signin\", \"no-role\", \"stale\", \"replaced\"], 409: [\"full\", \"access-token\"] }[res.status]; /* plant:no-role-read */",
     "const said = { 403: [\"token\", \"signin\", \"stale\", \"replaced\"], 409: [\"full\", \"access-token\"] }[res.status];"], "relaySeatAnswer");

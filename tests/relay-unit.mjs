@@ -20,7 +20,7 @@ const require = createRequire(import.meta.url);
 /* Where the plants make their copies of relay files (see "the plants" in main): outside the repository, so no product file is ever written. */
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "relay-unit-plants-"));
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 562; /* 674 less the legs that proved the invitation by token, retired or rebuilt on the door; 490 checks and 72 skipped with plants off */
+const EXPECTED = 568; /* the shared vectors at the door, one past the size: 566 + a4b3 and its plant; a further field ignored and signed, a must honoured: 562 + a4b2 and its 3 plants; 674 less the legs that proved the invitation by token, retired or rebuilt on the door; 490 checks and 72 skipped with plants off */
 
 /* The sha256 of every file under relay/ and shell/relay/, by path: the plants edit copies, so the run ends with these as it began. */
 function productShas() {
@@ -1112,8 +1112,9 @@ async function main() {
   };
   const swapped = (from, to) => t => (t.split(from).length === 2 ? t.split(from).join(to) : null);
   /* What a copy of relay/core.cjs hands the live exports object, which the team's module and the Worker keep: the object's
-     factory and the three functions the Worker and the grant legs call, so a line lifted from any of them is lifted for all. */
-  const ADOPTED = ["createCore", "judgeCreate", "grantWhy", "grantOk", "grantBytes", "delegationBytes", "revocationBytes", "revokedKeysOf", "acceptRevocations", "create2Bytes", "ROOT_PUB", "lapseOf", "migrateDeskIds"];
+     factory and the functions the Worker, the grant legs and the vectors leg (a4b3) call, so a line lifted from any of them is lifted
+     for all. */
+  const ADOPTED = ["createCore", "judgeCreate", "grantWhy", "grantOk", "grantBytes", "delegationBytes", "revocationBytes", "revokedKeysOf", "acceptRevocations", "create2Bytes", "ROOT_PUB", "lapseOf", "migrateDeskIds", "certWhy", "certBytes"];
   const adopt = (live, fresh) => { for (const k of ADOPTED) live[k] = fresh[k]; };
   /* The text of relay/core.cjs the live exports stand for: the product's, or while a plant is on, that plant's edit, so a plant run
      inside another lifts a line of the edited text and both stay lifted. `edit` maps that text to the edited text, or to null where
@@ -5630,6 +5631,41 @@ async function main() {
       + " sign licences or is not the root's, one running past 30 days, one issued ahead of the clock and one past the size cap are each"
       + " refused not-enrolled, alike, the challenge spent and nothing kept; an ordinary hello's signature opens no door: " + refusesAll.detail);
 
+    /* A FURTHER FIELD the relay does not know is ignored and still signed, after the marks as name=canonical JSON; a `must` naming a
+       field this relay does not understand is refused. Each knock is its own person, so the door's per-person cap never decides. */
+    async function moreScene() {
+      const w = await doorWorld();
+      const now = w.R.clock.now, more = { region: "eu-west", limits: { teams: 3, at: [1, 2] } };
+      const knock = async (fields, after) => { const k = keyPair(true); const c = certFor(k.pub, w.ref, now, { fields }); return doorHello(w, k, after ? Object.assign({}, c, after) : c); };
+      const got = {
+        extra: await knock(more), changed: await knock(more, { region: "us-east" }), mustOther: await knock({ region: "eu-west", must: ["region"] }),
+        mustKnown: await knock({ must: ["pooled", "until"] }), mustText: await knock({ must: "region" }), badName: await knock({ "re-gion": 1 }),
+      };
+      const base = certFor(keyPair(true).pub, w.ref, now), withMore = Object.assign({}, base, more);
+      const bytes = C.certBytes(withMore).toString("utf8") === C.certBytes(base).toString("utf8") + "\nlimits={" + JSON.stringify("at") + ":[1,2]," + JSON.stringify("teams") + ":3}\nregion=" + JSON.stringify("eu-west");
+      const ok = got.extra.status === 200 && got.mustKnown.status === 200 && ["changed", "mustOther", "mustText", "badName"].every(n => refused(got[n], "not-enrolled")) && bytes;
+      return { ok, detail: JSON.stringify(Object.assign({}, ...Object.entries(got).map(([n, r]) => ({ [n]: said(r) })), { bytes })) };
+    }
+    const moreAll = await safe(moreScene);
+    check(moreAll.ok, "a4b2 a certificate with a further field the relay does not know opens the door, the field signed after the marks as"
+      + " name=canonical JSON; changed after the signing, with a must naming a field this relay does not understand, with a must not a list"
+      + " of names or a further field's name outside its form it is refused not-enrolled; a must naming only fields it understands opens: " + moreAll.detail);
+
+    /* THE SHARED VECTORS (tests/fixtures/seat-cert-vectors.json, Studio's copy byte for byte): the door gives each certificate the
+       verdict the file names and certBytes its text, and the one past the size, a further field nested past the stack, is refused as
+       size before any field is walked, never a throw. */
+    async function vectorsScene() {
+      const V = JSON.parse(fs.readFileSync(path.join(ROOT, "tests", "fixtures", "seat-cert-vectors.json"), "utf8"));
+      const judged = v => { try { return C.certWhy(v.cert, V.desk, [V.licence], V.now, [V.root]); } catch (e) { return "throws " + e.name; } };
+      const wrong = V.vectors.filter(v => judged(v) !== v.verdict.relay || (v.bytes !== null && C.certBytes(v.cert).toString("utf8") !== v.bytes))
+        .map(v => v.name + ": " + judged(v));
+      const ok = V.vectors.length >= 16 && V.vectors.filter(v => v.bytes === null && v.verdict.relay === "size").length === 1 && wrong.length === 0;
+      return { ok, detail: JSON.stringify(wrong) };
+    }
+    const vectors = await safe(vectorsScene);
+    check(vectors.ok, "a4b3 the shared vectors: the door gives each certificate the verdict the file names and certBytes its text, and the one"
+      + " past the size, a further field nested past the stack, is refused as size, never a throw: " + vectors.detail);
+
     /* A team whose lead registered no licence, or closed its door, takes no certificate at all. */
     async function closedScene() {
       const w = await doorWorld({ closed: true });
@@ -6279,6 +6315,9 @@ async function main() {
       ["cert-span", async () => !(await refusesScene()).ok, "a4b (a certificate running past 30 days serves)"],
       ["cert-future", async () => !(await refusesScene()).ok, "a4b (a certificate issued ahead of the clock serves)"],
       ["cert-size", async () => !(await refusesScene()).ok, "a4b (a certificate past the size cap is walked and serves)"],
+      ["cert-size", async () => !(await vectorsScene()).ok, "a4b3 (a certificate nested past the stack is walked and throws)"],
+      ["cert-more-bytes", async () => !(await moreScene()).ok, "a4b2 (a further field signed outside the bytes)"],
+      ["cert-must", async () => !(await moreScene()).ok, "a4b2 (a must naming a field this relay does not understand serves)"],
       ["door-lead-sig", async () => !(await registerScene()).ok, "a4d (a desk sets the door's licences)"],
       ["door-replay", async () => !(await registerScene()).ok, "a4d (an older registration replaces a later one)"],
       ["door-refs-cap", async () => !(await registerScene()).ok, "a4d (a list past the cap is taken)"],
@@ -6312,8 +6351,17 @@ async function main() {
       ["challenge-person-share", async () => !(await personChallengeCapScene()).ok, "a4x (one door person with four bound keys fills the team's challenges)"],
       ["challenge-key-person", async () => !(await personKeysCapScene()).ok, "a4xk (one person's enrolled desks and door key fill the team's challenges)"],
     ];
-    const base = taken.ok && refusesAll.ok && closed.ok && register.ok && person.ok && rated.ok && live.ok && tries.ok && request.ok && removed.ok
+    const base = taken.ok && refusesAll.ok && moreAll.ok && vectors.ok && closed.ok && register.ok && person.ok && rated.ok && live.ok && tries.ok && request.ok && removed.ok
       && unsentSlots.ok && personKeys.ok && oneAddress.ok && office.ok && lateBurst.ok && lapsed.ok && handed.ok && rawId.ok && drops.ok && idBack.ok && seenBack.ok && costBack.ok && unsent.ok && capBack.ok && personCap.ok && personKeysCap.ok;
+    /* The further field ignored: refused as before in a copy, a4b2 turns red. */
+    {
+      const line = "a4p swapping the further field's acceptance for a refusal turns a4b2 red, and the product file is never written";
+      if (PLANTS_OFF) skip(line);
+      else {
+        const p = await swapCore("!certMore(cert).every(k => is(CERT_MORE_NAME, k))", "certMore(cert).length > 0", async () => !(await moreScene()).ok);
+        check(base && p.turned && p.back, line + ": " + p.detail.split("\n")[0] + ", sha " + (p.back ? "unchanged" : "CHANGED"));
+      }
+    }
     for (const [tag, turns, what] of DOOR_PLANTS) {
       const line = "a4p lifting plant:" + tag + " turns " + what + " red, and the product file is never written";
       if (PLANTS_OFF) { skip(line); continue; }
@@ -6633,8 +6681,10 @@ async function main() {
        The service's freed notice moved it: noticeWhy, which the digest reads after noticeBytes, takes the freed kind's keys.
        The notice kinds' fields and the freed list's shape, which the byte forms' pattern stops short of, joined the digest and moved it.
        The move of the members moved it: the team-end notice's fields, and the move door's fields, bytes and judgement (moveWhy, read after
-       moveBytes). The removal of the invitation by token moved it: its routes, its reasons, and the wrap and states byte forms. */
-    const WIRE_SHA = "fedfd1c1f5c8b22590599ec6d9f8894d0ec7e9028af67abc60f186adf941d634";
+       moveBytes). The removal of the invitation by token moved it: its routes, its reasons, and the wrap and states byte forms.
+       A seat certificate's further fields, signed after the marks as name=canonical JSON (certBytes), moved it: a certificate with none
+       keeps the bytes it had, so the service, the desks and this relay meet in any deploy order. */
+    const WIRE_SHA = "7e46c33e20413ad0e9f650527c1cb4d8ff9581c26f1d18e89f9c68ce5ff94dbe";
     check(sha(wire) === WIRE_SHA && forms.length > 200,
       "1013w the relay's wire is as it was: its routes, methods, refusals and their words, socket closes and signed byte forms digest to "
       + WIRE_SHA.slice(0, 12) + ": " + sha(wire).slice(0, 12));
