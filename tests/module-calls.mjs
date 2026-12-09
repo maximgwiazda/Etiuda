@@ -302,9 +302,15 @@ const eq = (got, want) => got === want ? true
   check("polish.js", "1209n12 each of " + WOMEN.length + " more women's names ending in a consonant stays as typed in both cases and is not turned into another name by the letters step; Stanisław, Maxim, Jan and Ingrid are as before",
     () => eq(womenRead(P) + " ; " + both(P, ["Stanisław", "Maxim", "Jan", "Ingrid"]),
       WOMEN_WANT + " ; " + WOMEN.join("|") + " ; Stanisławie/Stanisława|Maximie/Maxima|Janie/Jana|Ingrid/Ingrid"));
+  /* The new women's entries are read unless the desk says the person is a man: Carol is also a man's name. */
+  const carol = M => [both(M, ["Carol"], "m"), both(M, ["Carol"]), both(M, ["Carol"], "f"), both(M, ["Carol"], "n")].join(" ; ");
+  const CAROL_WANT = "Carolu/Carola ; Carol/Carol ; Carol/Carol ; Carol/Carol";
+  check("polish.js", "1209n13 Carol set male declines (Carolu, Carola), and stays as typed with no gender known, set female and open",
+    () => eq(carol(P), CAROL_WANT));
   const hyphened = M => [both(M, ["Anna-Maria", "Jan-Paweł", "Jan-Pawel", "Mary-Jane"]), both(M, ["Anna-Ingrid", "Ewa-Ruth"], "f"),
     ["Jan-Pawel", "Malgorzata-Anna"].map(n => M.plFirstName(n)).join("|")].join(" ; ");
   const PLANTS_PL = [["pl-soft-s", "", "1209n8", M => both(M, SOFT_S), null],
+    ["pl-women-m", "  return PL_NAMES[n.toLowerCase()] || PL_WOMEN[n.toLowerCase()];", "1209n13", carol, CAROL_WANT],
     ["pl-women", "\"\",", "1209n12", womenRead, WOMEN_WANT + " ; " + WOMEN.join("|")],
     ["pl-hyphen-voc", "", "1209n11", hyphened, HYPHENED_WANT], ["pl-hyphen-gen", "", "1209n11", hyphened, HYPHENED_WANT],
     ["pl-hyphen-first", "", "1209n11", hyphened, HYPHENED_WANT],

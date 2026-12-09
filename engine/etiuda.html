@@ -6148,9 +6148,9 @@ What is typed here stays in this browser.`;
     "Rachel:Rachel:Rachel Agnes:Agnes:Agnes Karin:Karin:Karin Kirsten:Kirsten:Kirsten Elizabeth:Elizabeth:Elizabeth",
     "Judith:Judith:Judith Edith:Edith:Edith Megan:Megan:Megan Karen:Karen:Karen Ellen:Ellen:Ellen Helen:Helen:Helen",
     "Dolores:Dolores:Dolores Mercedes:Mercedes:Mercedes Doris:Doris:Doris Iris:Iris:Iris Gladys:Gladys:Gladys",
-    "Inés:Inés:Inés Ines:Ines:Ines Nel:Nel:Nel Coco:Coco:Coco",
-    // More women's names ending in a consonant, from several languages: the rules would decline most as men's.
-    // Róisín, Belén and Ayşegül are also listed as typed without their accents, as Ines is.
+    "Inés:Inés:Inés Ines:Ines:Ines Nel:Nel:Nel Coco:Coco:Coco"
+  ].join(" ");
+  var PL_WOMEN_FORMS = [
     "Astrid:Astrid:Astrid Sigrid:Sigrid:Sigrid Solveig:Solveig:Solveig Ragnhild:Ragnhild:Ragnhild",
     /* plant:pl-women */
     "Gunhild:Gunhild:Gunhild Gudrun:Gudrun:Gudrun Margit:Margit:Margit Ingeborg:Ingeborg:Ingeborg",
@@ -6181,6 +6181,10 @@ What is typed here stays in this browser.`;
     return out;
   }
   var PL_NAMES = plNameTable(PL_NAME_FORMS);
+  var PL_WOMEN = plNameTable(PL_WOMEN_FORMS);
+  function plNameHit(n, gender) {
+    return PL_NAMES[n.toLowerCase()] || (gender !== "m" ? PL_WOMEN[n.toLowerCase()] : void 0);
+  }
   var PL_PLAIN_OF = { "ą": "a", "ć": "c", "ę": "e", "ł": "l", "ń": "n", "ó": "o", "ś": "s", "ź": "z", "ż": "z" };
   function plFold(s) {
     return String(s).replace(/[ąćęłńóśźż]/g, (c) => PL_PLAIN_OF[c]);
@@ -6229,7 +6233,7 @@ What is typed here stays in this browser.`;
     if (typed2.indexOf("-") > -1) return plEachPart(typed2, (p) => plVocative(p, gender));
     const n = typed2 ? plDeclinable(typed2, gender) : null;
     if (n == null) return typed2;
-    const hit = PL_NAMES[n.toLowerCase()];
+    const hit = plNameHit(n, gender);
     return hit ? hit[0] : plVocativeRule(n);
   }
   function plVocativeRule(n) {
@@ -6264,7 +6268,7 @@ What is typed here stays in this browser.`;
     if (typed2.indexOf("-") > -1) return plEachPart(typed2, (p) => plGenitive(p, gender));
     const n = typed2 ? plDeclinable(typed2, gender) : null;
     if (n == null) return typed2;
-    const hit = PL_NAMES[n.toLowerCase()];
+    const hit = plNameHit(n, gender);
     return hit ? hit[1] : plGenitiveRule(n);
   }
   function plGenitiveRule(n) {

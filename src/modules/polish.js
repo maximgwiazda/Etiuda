@@ -55,9 +55,12 @@ const PL_NAME_FORMS = [
 "Rachel:Rachel:Rachel Agnes:Agnes:Agnes Karin:Karin:Karin Kirsten:Kirsten:Kirsten Elizabeth:Elizabeth:Elizabeth",
 "Judith:Judith:Judith Edith:Edith:Edith Megan:Megan:Megan Karen:Karen:Karen Ellen:Ellen:Ellen Helen:Helen:Helen",
 "Dolores:Dolores:Dolores Mercedes:Mercedes:Mercedes Doris:Doris:Doris Iris:Iris:Iris Gladys:Gladys:Gladys",
-"Inés:Inés:Inés Ines:Ines:Ines Nel:Nel:Nel Coco:Coco:Coco",
-// More women's names ending in a consonant, from several languages: the rules would decline most as men's.
-// Róisín, Belén and Ayşegül are also listed as typed without their accents, as Ines is.
+"Inés:Inés:Inés Ines:Ines:Ines Nel:Nel:Nel Coco:Coco:Coco"
+].join(" ");
+/* More women's names ending in a consonant, from several languages: the rules would decline most as men's. They are
+   read unless the desk says the person is a man: a man typed Carol is declined. Róisín, Belén and Ayşegül are also
+   listed as typed without their accents, as Ines is. */
+const PL_WOMEN_FORMS = [
 "Astrid:Astrid:Astrid Sigrid:Sigrid:Sigrid Solveig:Solveig:Solveig Ragnhild:Ragnhild:Ragnhild", /* plant:pl-women */
 "Gunhild:Gunhild:Gunhild Gudrun:Gudrun:Gudrun Margit:Margit:Margit Ingeborg:Ingeborg:Ingeborg",
 "Hildegard:Hildegard:Hildegard Adelheid:Adelheid:Adelheid Gertrud:Gertrud:Gertrud Waltraud:Waltraud:Waltraud",
@@ -85,6 +88,10 @@ function plNameTable(forms){
   return out;
 }
 const PL_NAMES=plNameTable(PL_NAME_FORMS);
+const PL_WOMEN=plNameTable(PL_WOMEN_FORMS);
+function plNameHit(n,gender){
+  return PL_NAMES[n.toLowerCase()] || (gender!=="m" ? PL_WOMEN[n.toLowerCase()] : undefined); /* plant:pl-women-m */
+}
 /* ---- A POLISH NAME TYPED WITH PLAIN LETTERS (l for ł, o for ó) IS THAT NAME. The names: every first name
    carrying a Polish letter that the PESEL register's first-name lists (dane.gov.pl, CC0 1.0) give to at
    least 2,000 living people, and the table's own. */
@@ -149,7 +156,7 @@ function plVocative(name,gender){
   if(typed.indexOf("-")>-1) return plEachPart(typed,p=>plVocative(p,gender)); /* plant:pl-hyphen-voc */
   const n=typed ? plDeclinable(typed,gender) : null;
   if(n==null) return typed;
-  const hit=PL_NAMES[n.toLowerCase()];
+  const hit=plNameHit(n,gender);
   return hit ? hit[0] : plVocativeRule(n);
 }
 function plVocativeRule(n){
@@ -208,7 +215,7 @@ function plGenitive(name,gender){
   if(typed.indexOf("-")>-1) return plEachPart(typed,p=>plGenitive(p,gender)); /* plant:pl-hyphen-gen */
   const n=typed ? plDeclinable(typed,gender) : null;
   if(n==null) return typed;
-  const hit=PL_NAMES[n.toLowerCase()];
+  const hit=plNameHit(n,gender);
   return hit ? hit[1] : plGenitiveRule(n);
 }
 function plGenitiveRule(n){
