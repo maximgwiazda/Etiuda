@@ -82,11 +82,12 @@ function plLetteredTable(list){
   return out;
 }
 const PL_LETTERED_BY_PLAIN=plLetteredTable(PL_LETTERED);
-/* A plain spelling that the same lists give, at that count, as a name of its own: the typing stands. */
-const PL_PLAIN_NAMES=new Set("lucja".split(" "));
-/* Titles and placeholders typed in place of a name. Whole word, case aside. A surname is not
-   here, and neither are Pan and Pani. */
-const PL_VOC_EXEMPT=new Set("mr mrs ms miss mx dr sir madam madame guest customer client visitor anonymous user gość klient klientka anonim użytkownik".split(" "));
+/* A plain spelling that is a name of its own, in those lists at that count or in use beside the lettered
+   one: the typing stands. */
+const PL_PLAIN_NAMES=new Set("lucja jasmina".split(" "));
+/* Titles, forms of address and placeholders typed in place of a name: neither declined nor restored. Whole
+   word, case aside, and held without Polish letters so that Gosc is Gość. A surname is not here. */
+const PL_VOC_EXEMPT=new Set("mr mrs ms miss mx dr sir madam madame guest customer client visitor anonymous user gosc klient klientka anonim uzytkownik pan pani".split(" "));
 function softEkStem(n){
   return n.slice(0,-2)
     .replace(/si$/i,"ś").replace(/ci$/i,"ć")
@@ -114,7 +115,7 @@ function plFirstName(name,gender){
 }
 /* What both cases decline: null where the name stays as typed, else the name with its Polish letters. */
 function plDeclinable(typed,gender){
-  if(PL_VOC_EXEMPT.has(typed.toLowerCase())) return null;
+  if(PL_VOC_EXEMPT.has(plFold(typed.toLowerCase()))) return null; /* plant:pl-exempt */
   if(plKeepsTyped(typed,gender)) return null; /* plant:pl-gender */
   return plFirstName(typed); /* plant:pl-letters */
 }
@@ -146,6 +147,7 @@ function plVocativeRule(n){
      the table and the -a branch decide first. A woman whose name ends in a consonant is kept
      from it by the gender the desk holds, or by the table. */
   if(n.length>2 && /[^aąeęioóuy]$/i.test(n)){
+    if(/ś$/i.test(n)) return n.slice(0,-1)+"siu"; /* plant:pl-soft-s */
     if(/(cz|sz|rz|dz|ch|[cjlżźśńćkgh])$/i.test(n)) return n+"u";
     if(/st$/i.test(n)) return n.slice(0,-2)+"ście";
     if(/t$/i.test(n))  return n.slice(0,-1)+"cie";

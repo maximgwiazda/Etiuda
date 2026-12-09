@@ -6157,8 +6157,8 @@ What is typed here stays in this browser.`;
     return out;
   }
   var PL_LETTERED_BY_PLAIN = plLetteredTable(PL_LETTERED);
-  var PL_PLAIN_NAMES = new Set("lucja".split(" "));
-  var PL_VOC_EXEMPT = new Set("mr mrs ms miss mx dr sir madam madame guest customer client visitor anonymous user gość klient klientka anonim użytkownik".split(" "));
+  var PL_PLAIN_NAMES = new Set("lucja jasmina".split(" "));
+  var PL_VOC_EXEMPT = new Set("mr mrs ms miss mx dr sir madam madame guest customer client visitor anonymous user gosc klient klientka anonim uzytkownik pan pani".split(" "));
   function softEkStem(n) {
     return n.slice(0, -2).replace(/si$/i, "ś").replace(/ci$/i, "ć").replace(/ni$/i, "ń").replace(/zi$/i, "ź");
   }
@@ -6179,7 +6179,7 @@ What is typed here stays in this browser.`;
     return out;
   }
   function plDeclinable(typed2, gender) {
-    if (PL_VOC_EXEMPT.has(typed2.toLowerCase())) return null;
+    if (PL_VOC_EXEMPT.has(plFold(typed2.toLowerCase()))) return null;
     if (plKeepsTyped(typed2, gender)) return null;
     return plFirstName(typed2);
   }
@@ -6195,6 +6195,7 @@ What is typed here stays in this browser.`;
     if (/(sia|zia|cia)$/i.test(n)) return n.slice(0, -1) + "u";
     if (n.length > 2 && /a$/i.test(n)) return n.slice(0, -1) + "o";
     if (n.length > 2 && /[^aąeęioóuy]$/i.test(n)) {
+      if (/ś$/i.test(n)) return n.slice(0, -1) + "siu";
       if (/(cz|sz|rz|dz|ch|[cjlżźśńćkgh])$/i.test(n)) return n + "u";
       if (/st$/i.test(n)) return n.slice(0, -2) + "ście";
       if (/t$/i.test(n)) return n.slice(0, -1) + "cie";

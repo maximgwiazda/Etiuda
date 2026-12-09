@@ -271,7 +271,21 @@ const eq = (got, want) => got === want ? true
   const CLASH = () => ["Lucja"].map(n => P.plFirstName(n) + "/" + P.plVocative(n) + "/" + P.plGenitive(n)).join("|");
   check("polish.js", "1209n5 a plain spelling that is another name is left as the agent typed it: Lucja stays Lucja, Lucjo, Lucji",
     () => eq(CLASH(), "Lucja/Lucjo/Lucji"));
-  const PLANTS_PL = [["pl-gender", "", "1209n2", M => [both(M, ["Jennifer", "Michal", "Anna"], "f"), both(M, ["Jennifer", "Michal"], "m"),
+  /* Jasmina is a spelling in use beside the lettered one, so it stands; Ludmila and Roza are restored. */
+  const KEPT = () => ["Jasmina", "Ludmila", "Roza"].map(n => P.plFirstName(n) + "/" + P.plVocative(n) + "/" + P.plGenitive(n)).join("|");
+  check("polish.js", "1209n7 Jasmina stands as typed and declines so, while Ludmila and Roza take their letters",
+    () => eq(KEPT(), "Jasmina/Jasmino/Jasminy|Ludmiła/Ludmiło/Ludmiły|Róża/Różo/Róży"));
+  const SOFT_S = ["Jaś", "Staś", "Krzyś", "Kubuś", "Wojtuś", "Maciuś"];
+  check("polish.js", "1209n8 a name ending in -ś takes -siu in the vocative and -sia in the genitive",
+    () => eq(both(P, SOFT_S), "Jasiu/Jasia|Stasiu/Stasia|Krzysiu/Krzysia|Kubusiu/Kubusia|Wojtusiu/Wojtusia|Maciusiu/Maciusia"));
+  const NOT_NAMES = ["Gość", "Gosc", "Klient", "Klientka", "Pan", "Pani", "Guest", "Customer", "GOSC", "Uzytkownik"];
+  const NOT_NAMES_WANT = NOT_NAMES.map(w => w + "/" + w).join("|");
+  check("polish.js", "1209n9 a word that is no name stays as typed in both cases, typed with its Polish letters or without, and is not restored",
+    () => eq([both(P, NOT_NAMES), both(P, NOT_NAMES, "f"), NOT_NAMES.map(w => P.plFirstName(w)).join("|")].join(" ; "),
+      [NOT_NAMES_WANT, NOT_NAMES_WANT, NOT_NAMES.join("|")].join(" ; ")));
+  const PLANTS_PL = [["pl-soft-s", "", "1209n8", M => both(M, SOFT_S), null],
+    ["pl-exempt", "  if(PL_VOC_EXEMPT.has(typed.toLowerCase())) return null;", "1209n9", M => both(M, NOT_NAMES), NOT_NAMES_WANT],
+    ["pl-gender", "", "1209n2", M => [both(M, ["Jennifer", "Michal", "Anna"], "f"), both(M, ["Jennifer", "Michal"], "m"),
     both(M, ["Jennifer"], "n"), both(M, ["Jennifer"])].join(" ; "), GENDER_WANT],
     ["pl-letters", "  return typed;", "1209n3", M => both(M, PLAIN), null],
     ["pl-plain", "", "1209n5", M => ["Lucja"].map(n => M.plFirstName(n) + "/" + M.plVocative(n) + "/" + M.plGenitive(n)).join("|"), "Lucja/Lucjo/Lucji"]];
