@@ -9998,7 +9998,16 @@ async function signoutAsk(io, deskKey, now) {
    a window of at most SIGNIN_CERT_SPAN_MS, signed by the key of a delegation from NOTE_ROOT, or a lab's signinLabRoot, that may sign
    "licence" on the UTC day the certificate was issued. A certificate failing any of it is no seat, wherever it came from. `pooled`
    (a pooled desk, for the relay's grace) and `deskOnly` (a desk-only licence), each present only as true, are signed as the lines
-   "pooled" then "desk-only" after the key id, as Studio's seatCertBytes makes them; without them the bytes are as before. */
+   "pooled" then "desk-only" after the key id, as Studio's seatCertBytes makes them; without them the bytes are as before.
+   A FURTHER FIELD, one this desk does not know, is ignored, and the signature still covers it: each is signed after the marks as its
+   name, "=" and its value's canonJson, one a line in name order. The trap: a field that RESTRICTS what the holder may do must never be
+   ignored by an older build, so the service names any such field in `must`, signed like any other, and a certificate whose `must`
+   names a field this desk does not understand is no seat. No `must` requires nothing. `member` and `lead` mark a Studio's
+   certificates, never a desk's, and stay refused here. */
+const SIGNIN_CERT_MARKS = ["pooled", "deskOnly", "member", "lead"];
+const SIGNIN_CERT_FIELDS = ["kind", "format", "licence", "desk", "person", "code", "issued", "until", "via", "sig"];
+const SIGNIN_CERT_UNDERSTOOD = SIGNIN_CERT_FIELDS.concat(["pooled", "deskOnly", "must"]);
+const SIGNIN_MORE_NAME = /^[A-Za-z][A-Za-z0-9]{0,31}$/;
 const SIGNIN_CODE = /^[0-9A-HJKMNP-TV-Z]{16}$/;
 const SIGNIN_CERT_SPAN_MS = 30 * 24 * 60 * 60 * 1000, SIGNIN_VIA_SPAN_MS = 366 * 24 * 60 * 60 * 1000;
 /* A pooled desk's certificate runs at most a day, as relay/core.cjs POOLED_CERT_SPAN_MS takes it. */
@@ -10014,9 +10023,15 @@ function signinCertOk(c, deskKey) {
   const plainObj = v => !!v && typeof v === "object" && !Array.isArray(v);
   const exactly = (o, names) => Object.keys(o).length === names.length && names.every(k => Object.prototype.hasOwnProperty.call(o, k));
   const day = ms => Math.abs(ms) <= 8.64e15 ? new Date(ms).toISOString().slice(0, 10) : "";
-  if (!(plainObj(c) && exactly(c, ["kind", "format", "licence", "desk", "person", "code", "issued", "until", "via", "sig"]
-      .concat(c.pooled === true ? ["pooled"] : []) /* plant:cert-pooled-field */
-      .concat(c.deskOnly === true ? ["deskOnly"] : [])) /* plant:cert-desk-only-field */
+  const has = k => Object.prototype.hasOwnProperty.call(c, k);
+  const more = plainObj(c) ? Object.keys(c).filter(k => SIGNIN_CERT_FIELDS.indexOf(k) < 0 && SIGNIN_CERT_MARKS.indexOf(k) < 0).sort() : [];
+  const must = plainObj(c) && has("must") ? c.must : [];
+  if (!(plainObj(c) && SIGNIN_CERT_FIELDS.every(has)
+      && (!has("pooled") || c.pooled === true) /* plant:cert-pooled-field */
+      && (!has("deskOnly") || c.deskOnly === true) /* plant:cert-desk-only-field */
+      && !has("member") && !has("lead")
+      && more.every(k => SIGNIN_MORE_NAME.test(k)) /* plant:cert-more-ignored */
+      && Array.isArray(must) && must.length <= 16 && must.every(k => typeof k === "string") && new Set(must).size === must.length
     && c.kind === "etiuda-seat-certificate" && c.format === 1 && /^[0-9a-f]{32}$/.test(String(c.licence))
     && String(c.desk) === String(deskKey) && /^[0-9a-f]{64}$/.test(String(c.person)) && SIGNIN_CODE.test(String(c.code)) /* plant:cert-desk */
     && Number.isSafeInteger(c.issued) && Number.isSafeInteger(c.until) && c.issued > 0 && c.until > c.issued
@@ -10040,8 +10055,10 @@ function signinCertOk(c, deskKey) {
   if (c.sig.keyId !== d.key.id) return false; /* plant:cert-via-key */
   const bytes = Buffer.from("etiuda-seat-certificate\n" + [c.format, c.licence, c.desk, c.person, c.code, c.issued, c.until, c.sig.keyId]
     .concat(c.pooled === true ? ["pooled"] : []) /* plant:cert-pooled-line */
-    .concat(c.deskOnly === true ? ["desk-only"] : []).map(String).join("\n"), "utf8"); /* plant:cert-desk-only-bytes */
-  return signinVerified(d.key.pub, bytes, c.sig.value); /* plant:cert-sig */
+    .concat(c.deskOnly === true ? ["desk-only"] : []) /* plant:cert-desk-only-bytes */
+    .concat(more.map(k => k + "=" + canonJson(c[k]))).map(String).join("\n"), "utf8"); /* plant:cert-more-bytes */
+  if (!signinVerified(d.key.pub, bytes, c.sig.value)) return false; /* plant:cert-sig */
+  return must.every(k => SIGNIN_CERT_UNDERSTOOD.indexOf(k) >= 0); /* plant:cert-must */
 }
 /* A certificate issued later than now, past the same five minutes the ID token and the relay's door allow (certWhy "future"), stands
    nowhere on this desk yet: no door asked, offered or knocked, no seat.json, and Account reads it as lapsed. A relay session still
