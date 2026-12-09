@@ -22,7 +22,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
 const nodeRequire = createRequire(import.meta.url);
 /* The floor: every check below runs, or the file says it did not complete. */
-const EXPECTED = 31;
+const EXPECTED = 32;
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -386,6 +386,12 @@ try {
         "3d a copy shows the action button and pulses it and never unfolds the dock; holding Ctrl unfolds it and letting go folds it: " + JSON.stringify({ before, after, held }));
       check(/Sworn/.test(row) && /nd-stamp/.test(row) && !/nd-learnt|learnt/.test(row),
         "3e a reply learnt after the last one that commits the firm is offered, with its seal and no learnt mark (3e before: with its learnt mark): " + JSON.stringify(row.replace(/<svg[\s\S]*?<\/svg>/g, "").slice(0, 200)));
+      const cls = (dock ? dock.className : "").split(/\s+/);
+      const css = fs.readFileSync(path.join(ROOT, "src", "template.html"), "utf8");
+      const ndBlock = css.slice(css.indexOf("#nextDock{"), css.indexOf("/* THE LANES, over the list"));
+      check(cls.includes("bub") && !cls.includes("paper") && ndBlock.length > 200
+          && !/var\(--(ink|dim|line|warn|ecat)\b/.test(ndBlock) && /var\(--bub-ink\)/.test(ndBlock) && /var\(--bub-dim\)/.test(ndBlock),
+        "3e1 the dock is the family's blue bubble: class bub without paper, and its rules read the bubble's own ink and dim, never the page's: " + JSON.stringify(cls));
     } finally {
       ND.foldNextDock(); TB.watchTabPath(null);
       navigator.clipboard = null;

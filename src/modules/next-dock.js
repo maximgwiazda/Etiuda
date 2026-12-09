@@ -186,7 +186,7 @@ function unfoldDock(by){
   if(!dockEl){
     dockEl=document.createElement("div");
     dockEl.id="nextDock";
-    dockEl.className="bub paper nd";
+    dockEl.className="bub nd";
     dockEl.setAttribute("role","group");
     dockEl.setAttribute("data-i18n-skip","");
     dockEl.hidden=true;
