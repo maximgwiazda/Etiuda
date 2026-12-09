@@ -10019,14 +10019,36 @@ function signinVerified(pub, bytes, value) {
       crypto.createPublicKey({ key: Buffer.concat([SPKI_ED25519, Buffer.from(pub, "hex")]), format: "der", type: "spki" }), Buffer.from(String(value), "hex")) === true;
   } catch { return false; }
 }
+/* A CERTIFICATE IS MEASURED BEFORE IT IS WALKED: its canonical form is at most SIGNIN_CERT_MAX bytes, the relay's door's own cap
+   (DOOR_CERT_MAX) measured the same way (canonBytesWithin), so the desk and the door refuse the same oversized certificate, and an
+   unsigned further field nested past the stack is no seat rather than a throw. */
+const SIGNIN_CERT_MAX = 4096;
+function signinCertWithin(v) {
+  let left = SIGNIN_CERT_MAX;
+  const spend = n => (left -= n) >= 0;
+  const text = s => s.length + 2 <= left && spend(Buffer.byteLength(JSON.stringify(s), "utf8"));
+  const walk = x => {
+    if (typeof x === "string") return text(x);
+    if (x === null || typeof x !== "object") return spend(String(JSON.stringify(x)).length);
+    const list = Array.isArray(x), parts = list ? x : Object.keys(x).filter(k => x[k] !== undefined);
+    if (!spend(parts.length ? parts.length * (list ? 1 : 2) + 1 : 2)) return false;
+    return list ? parts.every(walk) : parts.every(k => text(k) && walk(x[k]));
+  };
+  return walk(v);
+}
+/* Whether `c` is a seat for `deskKey` (signinCertJudged); anything that throws judging it is no seat, never a throw to the caller. */
 function signinCertOk(c, deskKey) {
+  try { return signinCertJudged(c, deskKey) === true; } catch { return false; } /* plant:cert-throw-false */
+}
+function signinCertJudged(c, deskKey) {
   const plainObj = v => !!v && typeof v === "object" && !Array.isArray(v);
   const exactly = (o, names) => Object.keys(o).length === names.length && names.every(k => Object.prototype.hasOwnProperty.call(o, k));
   const day = ms => Math.abs(ms) <= 8.64e15 ? new Date(ms).toISOString().slice(0, 10) : "";
   const has = k => Object.prototype.hasOwnProperty.call(c, k);
   const more = plainObj(c) ? Object.keys(c).filter(k => SIGNIN_CERT_FIELDS.indexOf(k) < 0 && SIGNIN_CERT_MARKS.indexOf(k) < 0).sort() : [];
   const must = plainObj(c) && has("must") ? c.must : [];
-  if (!(plainObj(c) && SIGNIN_CERT_FIELDS.every(has)
+  if (!(plainObj(c) && signinCertWithin(c) /* plant:cert-size */
+      && SIGNIN_CERT_FIELDS.every(has)
       && (!has("pooled") || c.pooled === true) /* plant:cert-pooled-field */
       && (!has("deskOnly") || c.deskOnly === true) /* plant:cert-desk-only-field */
       && !has("member") && !has("lead")
