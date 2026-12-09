@@ -46,7 +46,7 @@ const ASIDE = {
   "15ep": offWindows("15ep", "15em stands aside off Windows, so lifting plant:w2-folder-not-writable has no green leg there to turn"),
 };
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 104; /* 109 less 15cv, 15cw, 15cy, 15da and 15db, gone with the withdrawn and unkept cards; then 136 less the legs retired with the invitation link (see the commit that removed it); before that: 225 - 76 - 2 - 14 + 2 + 5 - 5 + 1:  the door full for the moment: + 1 (15fd);  the key step went: - 5 (15aj, 15de, 15dl, 987j and its plant 987k);  the Join confirm as designed: + 5 (jxc1 to jxc4 and their plants jxc5); one team at a time: + 2 (otp1 and its plants otp2); fold 129: 223 at the merge base + 2 (fold 128: the join link's hide scene, jlk5 and jlk6) - 76 retired with the folder join (FOLDER_JOIN_RETIRED, P4) - 2 (P2: 15a, 15b, the six-digit code) - 14 (P2: the paste box and the check code: 15ac, 15ah, 15ap, 15aq, 15at, 15al, 15an, 15av, 15aw, 15ax, 15bb, 15bc, b3a2-2 and its plant b3a2-p2) */
+const EXPECTED = 103; /* the door gate on a press of Ask again went with it: - b3a2-p3; 109 less 15cv, 15cw, 15cy, 15da and 15db, gone with the withdrawn and unkept cards; then 136 less the legs retired with the invitation link (see the commit that removed it); before that: 225 - 76 - 2 - 14 + 2 + 5 - 5 + 1:  the door full for the moment: + 1 (15fd);  the key step went: - 5 (15aj, 15de, 15dl, 987j and its plant 987k);  the Join confirm as designed: + 5 (jxc1 to jxc4 and their plants jxc5); one team at a time: + 2 (otp1 and its plants otp2); fold 129: 223 at the merge base + 2 (fold 128: the join link's hide scene, jlk5 and jlk6) - 76 retired with the folder join (FOLDER_JOIN_RETIRED, P4) - 2 (P2: 15a, 15b, the six-digit code) - 14 (P2: the paste box and the check code: 15ac, 15ah, 15ap, 15aq, 15at, 15al, 15an, 15av, 15aw, 15ax, 15bb, 15bc, b3a2-2 and its plant b3a2-p2) */
 
 let asserted = 0, failed = 0, skipped = 0;
 function check(ok, line) {
@@ -1780,11 +1780,9 @@ try {
       + detail + ", sha " + (same ? "restored" : "differs"));
   }
 
-  // 15ds: the refused desk's card offers Cancel the request and says no Ask again on a relay join
+  // 15ds: the refused desk's card offers Cancel the request and Load another catalog file, with an invitation or without one
   const REFUSED_RELAY_EN = "To join, a new invitation from the team leader is needed.";
   const REFUSED_RELAY_PL = "Aby dołączyć, potrzebne jest nowe zaproszenie od lidera zespołu.";
-  const REFUSED_FOLDER_EN = "Asking again sends a new request.";
-  const REFUSED_FOLDER_PL = "Ponowna prośba trafi do lidera zespołu jako nowa.";
   const REFUSED_TITLE_EN = "Request declined by the team leader";
   const REFUSED_TITLE_PL = "Prośba odrzucona przez lidera zespołu";
   const refusedRelayDesk = await relayDesk("h35-refused-card", {}, {
@@ -1801,31 +1799,34 @@ try {
   const relayRefusedSaid = cardSaid(refusedRelayHtml, REFUSED_RELAY_EN, REFUSED_RELAY_PL)
     && refusedRelayHtml.en.indexOf(REFUSED_TITLE_EN) >= 0 && refusedRelayHtml.pl.indexOf(REFUSED_TITLE_PL) >= 0
     && refusedRelayHtml.en.indexOf('data-join="cancel"') >= 0 && refusedRelayHtml.en.indexOf('data-join="load"') >= 0
-    && refusedRelayHtml.en.indexOf('data-join="ask"') < 0 && refusedRelayHtml.en.indexOf(escPage(REFUSED_FOLDER_EN)) < 0;
+    && refusedRelayHtml.en.indexOf('data-join="ask"') < 0;
 
   const folderRefusedDesk = await deskWith("h35-folder-refused", folder("folder-refused-own"), {
     teamJoin: { team: TEAM, file: "lamps.ec", nonce: relayHex.h64, commit: relayHex.h64, asked: 1, held: 0, name: "Nia", refused: true }
   });
   const folderRefusedHtml = await bothLang(folderRefusedDesk);
-  const folderRefusedSaid = cardSaid(folderRefusedHtml, REFUSED_FOLDER_EN, REFUSED_FOLDER_PL)
+  const folderRefusedSaid = cardSaid(folderRefusedHtml, REFUSED_RELAY_EN, REFUSED_RELAY_PL)
     && folderRefusedHtml.en.indexOf(REFUSED_TITLE_EN) >= 0 && folderRefusedHtml.pl.indexOf(REFUSED_TITLE_PL) >= 0
-    && folderRefusedHtml.en.indexOf('data-join="ask"') >= 0 && folderRefusedHtml.en.indexOf('data-join="load"') >= 0
-    && folderRefusedHtml.en.indexOf('data-join="cancel"') < 0 && folderRefusedHtml.en.indexOf(escPage(REFUSED_RELAY_EN)) < 0;
+    && folderRefusedHtml.en.indexOf('data-join="cancel"') >= 0 && folderRefusedHtml.en.indexOf('data-join="load"') >= 0
+    && folderRefusedHtml.en.indexOf('data-join="ask"') < 0;
+  /* Cancel on a refused join with no invitation ends it, as on one with. */
+  await folderRefusedDesk.join("cancel");
+  const folderCancelled = !folderRefusedDesk.envelope().teamJoin;
 
   if (langWas == null) ST.lsDel("eUiLang"); else ST.lsSet("eUiLang", langWas);
-  check(relayRefusedSaid && folderRefusedSaid,
-    "15ds the refused desk's card offers Cancel the request and says no Ask again on a relay join, while a folder join stays unchanged: relay "
-    + (relayRefusedSaid ? "said" : "not said") + ", folder " + (folderRefusedSaid ? "held" : "changed"));
+  check(relayRefusedSaid && folderRefusedSaid && folderCancelled,
+    "15ds the refused desk's card offers Cancel the request and Load another catalog file and no Ask again, with an invitation or without one, and Cancel ends the join without one: with "
+    + (relayRefusedSaid ? "said" : "not said") + ", without " + (folderRefusedSaid ? "said" : "not said") + ", cancelled " + folderCancelled);
 
-  // 15dt: lifting plant:relay-refused-card offers Ask again and says no Cancel on a relay join
+  // 15dt: lifting plant:refused-card leaves the refused desk with the waiting card, no declined line and no Load another catalog file
   {
     if (PLANTS_OFF) {
-      skip("15dt lifting plant:relay-refused-card offers Ask again and says no Cancel on a relay join");
+      skip("15dt lifting plant:refused-card leaves the refused desk with the waiting card, no declined line and no Load another catalog file");
     } else {
       const joinPath = path.join(ROOT, "src", "modules", "team-join.js");
       const before = fs.readFileSync(joinPath);
       const lines = before.toString("utf8").split(/\n/);
-      const at = lines.findIndex(l => l.indexOf("plant:relay-refused-card") >= 0);
+      const at = lines.findIndex(l => l.indexOf("plant:refused-card") >= 0);
       let turned = false, detail = "plant line absent";
       if (at >= 0) {
         lines.splice(at, 1);
@@ -1838,12 +1839,12 @@ try {
         await new Promise(r => setTimeout(r, 30));
         ST.lsSet("eUiLang", "en");
         const html = planted.teamJoinEmptyHtml();
-        turned = html.indexOf(escPage(REFUSED_RELAY_EN)) < 0 && html.indexOf('data-join="cancel"') < 0 && html.indexOf('data-join="ask"') >= 0;
-        detail = turned ? "relay refused fell through to Ask again" : "relay refused card still active";
+        turned = html.indexOf(escPage(REFUSED_RELAY_EN)) < 0 && html.indexOf('data-join="load"') < 0 && html.indexOf('data-join="cancel"') >= 0;
+        detail = turned ? "refused fell through to the waiting card" : "refused card still active";
       }
       const same = fs.readFileSync(joinPath).equals(before);
       if (langWas == null) ST.lsDel("eUiLang"); else ST.lsSet("eUiLang", langWas);
-      check(turned && same, "15dt lifting plant:relay-refused-card offers Ask again and says no Cancel on a relay join (FAIL 15ds: relay refused card not said): "
+      check(turned && same, "15dt lifting plant:refused-card leaves the refused desk with the waiting card, no declined line and no Load another catalog file (FAIL 15ds: refused card not said): "
         + detail + ", sha " + (same ? "restored" : "differs"));
     }
   }
@@ -3975,44 +3976,21 @@ try {
       + JSON.stringify({ mainWired, admitHeld: base.admitHeld, admitPlayed: base.admitPlayed, opensHeld: base.opensHeld, opensPlayed: base.opensPlayed }));
 
     const plants = [
-      ["b3a2-p3", "plant:join-act-door", async () => {
-        const pm = await plantedModule("team-join.js", "plant:join-act-door");
-        if (!pm.mod) return { red: false, same: pm.same };
-        const hostWas = window.E_HOST, qsWas = document.querySelector, bodyWas = document.body;
-        let asked = 0;
-        try {
-          document.body = { classList: { add() {}, remove() {}, toggle() {}, contains: () => false } }; /* the door opens on this unseated view and marks the body */
-          window.E_HOST = { signinState: () => ({ offered: ["microsoft"], signedIn: "", works: false, online: true, registered: true }), onTeamJoin: () => {},
-            teamJoin: op => { if (op === "ask") asked++; return { leads: [] }; } };
-          SGN.signinNow(); SGN.bootFirstSignin();
-          pm.mod.wireTeamJoin({ holds: SGN.doorHolds, whenOpen: SGN.whenDoorLowers });
-          const btn = { hasAttribute: () => false, getAttribute: a => (a === "data-join" ? "ask" : null) };
-          pm.mod.wireTeamJoinEmpty({ querySelectorAll: () => [btn] });
-          await Promise.resolve(btn.onclick && btn.onclick());
-          return { red: asked > 0, same: pm.same };
-        } finally { pm.mod.wireTeamJoin(null); window.E_HOST = hostWas; document.querySelector = qsWas; document.body = bodyWas; }
-      }, "joinAct(ask) sends while door stands"],
       ["b3a2-p4", "plant:join-admit-door", r => !r.admitHeld, "s.joined auto-loads while door stands"],
       ["b3a2-p5", "plant:join-opens-door", r => !r.opensHeld, "s.opens auto-loads while door stands"],
     ];
     /* One literal skip per plant, so a static count of the literal skip calls reads them. */
     if (PLANTS_OFF) {
       skip("b3a2-p1 lifting plant:join-link-door turns red (etiuda:join# link opens confirm while door stands) (ETIUDA_PLANTS=off)");
-      skip("b3a2-p3 lifting plant:join-act-door turns red (joinAct(ask) sends while door stands) (ETIUDA_PLANTS=off)");
       skip("b3a2-p4 lifting plant:join-admit-door turns red (s.joined auto-loads while door stands) (ETIUDA_PLANTS=off)");
       skip("b3a2-p5 lifting plant:join-opens-door turns red (s.opens auto-loads while door stands) (ETIUDA_PLANTS=off)");
     }
     for (const [id, tag, judge, desc] of plants) {
       if (PLANTS_OFF) continue;
-      if (id === "b3a2-p3") {
-        const res = await judge();
-        check(res.red && res.same, id + " lifting " + tag + " turns red (" + desc + "): red " + res.red + ", tree " + (res.same ? "untouched" : "changed"));
-      } else {
-        const pm = await plantedModule("team-join.js", tag);
-        const r = pm.mod ? await runDoorJoin(pm.mod) : null;
-        const red = !!r && judge(r);
-        check(red && pm.same, id + " lifting " + tag + " turns red (" + desc + "): " + (r ? "red=" + red : "plant line absent") + ", tree " + (pm.same ? "untouched" : "changed"));
-      }
+      const pm = await plantedModule("team-join.js", tag);
+      const r = pm.mod ? await runDoorJoin(pm.mod) : null;
+      const red = !!r && judge(r);
+      check(red && pm.same, id + " lifting " + tag + " turns red (" + desc + "): " + (r ? "red=" + red : "plant line absent") + ", tree " + (pm.same ? "untouched" : "changed"));
     }
   });
 

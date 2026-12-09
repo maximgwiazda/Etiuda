@@ -229,8 +229,8 @@ if (!PICKER) contextBridge.exposeInMainWorld("E_HOST", {
   historyList: () => ipcRenderer.invoke("etiuda:history-list"),
   historyRead: (sha, file) => ipcRenderer.invoke("etiuda:history-read", String(sha || ""), String(file || "")),
   historyPut: (sha, file) => ipcRenderer.invoke("etiuda:history-put", String(sha || ""), String(file || "")),
-  /* Asking to join the team a sealed catalog in the folder belongs to: "state", "ask" with the file's name and the
-     agent's, or "cancel", each answered {sealed, join, joined}; and that answer again whenever it changes.
+  /* The join a sealed catalog in the folder belongs to: "state" or "cancel", each answered {sealed, join, joined}; and that answer
+     again whenever it changes.
      "share-to", "share-inbox", "share-keep" and "share-drop" carry desk-to-desk card sharing on a sealed relay team. */
   teamJoin: (op, file, name, note) => ipcRenderer.invoke("etiuda:team-join", String(op || ""), String(file || ""), String(name || ""),
     String(note || "")),

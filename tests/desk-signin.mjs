@@ -817,7 +817,7 @@ CASES.flushOwnKey = async (s, swap) => {
   const other = run(heldOf({ cert: cert({ desk: OTHER_DESK_KEY }) })), own = run(heldOf());
   return other.r === false && other.n === 0 && own.r === true && own.n === 1;
 };
-/* The flush's callers outside the wiring: any join taken or finished or folder changed, deferred. (P2: a request to join written was one, and askJoin writes none.) */
+/* The flush's callers outside the wiring: any join taken or finished or folder changed, deferred. (P2: a request to join written was one.) */
 CASES.flushCallers = () => {
   const changed = tryDeclText("function catalogFolderChanged(");
   return /if \(!theWindow \|\| theWindow\.isDestroyed\(\)\) return;\n[^\n]*\n\s*setImmediate\(\(\) => signinFlush\(\)\);\n\s*if \(catalogFolder\(\) === watchedFolder\) return;/.test(changed);
@@ -6455,7 +6455,7 @@ function outsideNames(main) {
   return rest.match(/\b(?:signin(?:[A-Z]\w*)?|armSignin\w*|seat(?:Doc|Open|Genuine|Info|SignedBytes|FileText)|SEAT_\w+|SIGNIN_\w+)\b/g) || [];
 }
 const outside = outsideNames(MAIN);
-/* And to write the seat after a folder change (ds10b; P2: it was also written after a request to join, and askJoin writes none), and to knock at a relay team's door with the
+/* And to write the seat after a folder change (ds10b; P2: it was also written after a request to join), and to knock at a relay team's door with the
    certificate and write the request there (ds11d), and for Buy to carry the sign-in code to the order page (tests/desk-buy.mjs), none
    of which gates anything; and to hand a team's relay its seat on a licence that follows Entra, which the relay judges and nothing
    on the desk waits on (tests/relay-seats.mjs d1a to d3a), and for Buy to go to the portal of an account that already pays (tests/desk-buy.mjs b11). */

@@ -5840,13 +5840,6 @@ function memberRequestDoc(j, reveal, me) {
   if (reveal) { doc.reveal = j.nonce; doc.opened = reveal; }
   return doc;
 }
-/* The page's Ask again on a refused join that holds no invitation. A desk makes no request of its own, so this writes nothing and
-   answers the join as it stands. */
-function askJoin() {
-  if (deskKeys === undefined) deskKeys = readDesk();
-  relayProbeMs = RELAY_PROBE_FIRST;
-  return joinView();
-}
 /* The relay has already accepted this request: it named it. Cancel then withdraws the request at the relay and keeps both. */
 function inviteAccepted(j) {
   const inv = j && j.invite && j.invite.relay;
@@ -6083,7 +6076,7 @@ function sendJoin(win) {
   joinSent = said;
   win.webContents.send("etiuda:team-join", v);
 }
-/* The request as the desk envelope kept it, or null where any field is not what askJoin and joinView write. */
+/* The request as the desk envelope kept it, or null where any field is not what joinView writes. */
 function joinKept(j) {
   const o = j && j.opened;
   const ok = !!j && typeof j === "object" && SEALED_TEAM_RE.test(String(j.team)) && typeof j.file === "string"
@@ -8755,7 +8748,7 @@ ipcMain.handle("etiuda:team-join", (e, op, file, name, note) => (!fromEngine(e) 
   : op === "share-kept" ? shareKeptReceipt(file, name)
   : op === "share-drop" ? shareDrop(file)
   : op === "content" ? contentView() : op === "private" ? markPrivate(file, name === "on") : op === "library" ? libraryTell(file)
-  : op === "ask" ? askJoin() : op === "cancel" ? cancelJoin()
+  : op === "cancel" ? cancelJoin()
   : op === "lapse-seen" ? lapseSeen(file, name) : op === "fork-seen" ? forkDismissed(file) : op === "stranded-seen" ? strandedDismissed(file)
   : op === "leave" ? forgetLead(file) : joinView()));
 
