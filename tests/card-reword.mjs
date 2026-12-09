@@ -254,16 +254,20 @@ try {
       && menu.cancel.join() === "Cancel" && menu.expanded === "true" && before.length === 0,
       "cr2 the menu is the blue bubble above the button, its pointer on it, in the copywriter's words, saying where the words go; opening it sends nothing", { menu, before });
 
-    /* cr2b the designer's icon, drawn as the card's other button icons are */
-    const ICON = '<path d="M3.5 8h7"></path><path d="M3.5 12h13"></path><path d="M3.5 16h9"></path><path d="M15 2.6c.3 1.9 1 2.6 2.9 2.9-1.9.3-2.6 1-2.9 2.9-.3-1.9-1-2.6-2.9-2.9 1.9-.3 2.6-1 2.9-2.9z"></path>';
+    /* cr2b the icon, drawn on the 24 grid as the Edit pencil beside it is: the lines stroked as the pencil's body is, the
+       sparkle filled in the accent tone as the pencil's tip is, with no stroke */
+    const ICON = '<path d="M4.2 9.6h8.4"></path><path d="M4.2 14.4h15.6"></path><path d="M4.2 19.2h10.8"></path><path class="tt-a" fill="currentColor" stroke="none" d="M18 3.12c.36 2.28 1.2 3.12 3.48 3.48-2.28.36-3.12 1.2-3.48 3.48-.36-2.28-1.2-3.12-3.48-3.48 2.28-.36 3.12-1.2 3.48-3.48z"></path>';
     const ic = await p.evaluate(sel => {
-      const one = b => { const s = b.querySelector("svg"), c = getComputedStyle(s), pc = getComputedStyle(s.querySelector("path"));
-        return { inner: s.innerHTML, box: s.getAttribute("viewBox"), cls: s.getAttribute("class"), w: c.width, h: c.height, sw: pc.strokeWidth, stroke: pc.stroke, fill: pc.fill, cap: pc.strokeLinecap }; };
+      const one = b => { const s = b.querySelector("svg"), c = getComputedStyle(s), pc = getComputedStyle(s.querySelector("path:not(.tt-a)")),
+          ac = getComputedStyle(s.querySelector(".tt-a"));
+        return { inner: s.innerHTML, box: s.getAttribute("viewBox"), cls: s.getAttribute("class"), w: c.width, h: c.height, sw: pc.strokeWidth,
+          stroke: pc.stroke, fill: pc.fill, cap: pc.strokeLinecap, accentFill: ac.fill, accentStroke: ac.stroke }; };
       return { rw: one(document.querySelector(sel + ' .cacts [data-act="reword"]')), edit: one(document.querySelector(sel + ' .cacts [data-act="edit"]')) };
     }, cardSel(PLAIN2));
-    check(ic.rw.inner === ICON && ic.rw.box === "0 0 20 20" && ic.rw.cls === ic.edit.cls && ic.rw.w === ic.edit.w && ic.rw.h === ic.edit.h
-      && ic.rw.sw === ic.edit.sw && ic.rw.stroke === ic.edit.stroke && ic.rw.fill === "none" && ic.rw.cap === ic.edit.cap,
-      "cr2b the Reword icon is the designer's four paths in a 20 by 20 box, with the same class, size, stroke width, colour and caps as the Edit button's, no fill", ic);
+    check(ic.rw.inner === ICON && ic.rw.box === "0 0 24 24" && ic.rw.box === ic.edit.box && ic.rw.cls === ic.edit.cls && ic.rw.w === ic.edit.w
+      && ic.rw.h === ic.edit.h && ic.rw.sw === ic.edit.sw && ic.rw.stroke === ic.edit.stroke && ic.rw.fill === "none" && ic.rw.cap === ic.edit.cap
+      && ic.rw.accentFill === ic.edit.accentFill && ic.rw.accentFill !== "none" && ic.rw.accentStroke === "none",
+      "cr2b the Reword icon is drawn on the Edit pencil's 24 grid, its lines with the pencil's class, size, stroke width, colour and caps, its sparkle filled in the pencil tip's tone with no stroke", ic);
 
     /* cr2c while any bubble from the button stands, the card keeps its buttons out, so the bubble points at a visible button: the pointer
        moved off the card, with the keyboard's focus in the bubble, in the menu, while waiting and after a refusal; released when it closes */
