@@ -55,7 +55,7 @@ const PL_NAME_FORMS = [
 "Rachel:Rachel:Rachel Agnes:Agnes:Agnes Karin:Karin:Karin Kirsten:Kirsten:Kirsten Elizabeth:Elizabeth:Elizabeth",
 "Judith:Judith:Judith Edith:Edith:Edith Megan:Megan:Megan Karen:Karen:Karen Ellen:Ellen:Ellen Helen:Helen:Helen",
 "Dolores:Dolores:Dolores Mercedes:Mercedes:Mercedes Doris:Doris:Doris Iris:Iris:Iris Gladys:Gladys:Gladys",
-"Inés:Inés:Inés Nel:Nel:Nel Coco:Coco:Coco"
+"Inés:Inés:Inés Ines:Ines:Ines Nel:Nel:Nel Coco:Coco:Coco"
 ].join(" ");
 /* An entry without both forms is skipped here and refused by the harness. */
 function plNameTable(forms){
@@ -86,8 +86,9 @@ const PL_LETTERED_BY_PLAIN=plLetteredTable(PL_LETTERED);
    one: the typing stands. */
 const PL_PLAIN_NAMES=new Set("lucja jasmina".split(" "));
 /* Titles, forms of address and placeholders typed in place of a name: neither declined nor restored. Whole
-   word, case aside, and held without Polish letters so that Gosc is Gość. A surname is not here. */
-const PL_VOC_EXEMPT=new Set("mr mrs ms miss mx dr sir madam madame guest customer client visitor anonymous user gosc klient klientka anonim uzytkownik pan pani".split(" "));
+   word, case aside, and held without Polish letters so that Gosc is Gość. A surname is not here, and
+   neither is Pan: typed before a surname it is the first word, and the address declines it. */
+const PL_VOC_EXEMPT=new Set("mr mrs ms miss mx dr sir madam madame guest customer client visitor anonymous user gosc klient klientka anonim uzytkownik pani".split(" "));
 function softEkStem(n){
   return n.slice(0,-2)
     .replace(/si$/i,"ś").replace(/ci$/i,"ć")
@@ -102,6 +103,7 @@ function plKeepsTyped(n,gender){
    any other spelling, and a letter that is neither the name's nor its plain one, as typed. */
 function plFirstName(name,gender){
   const n=String(name||"").trim(), low=n.toLowerCase();
+  if(n.indexOf("-")>-1) return plEachPart(n,p=>plFirstName(p,gender)); /* plant:pl-hyphen-first */
   if(!n || low.length!==n.length || plKeepsTyped(n,gender)) return n;
   if(PL_PLAIN_NAMES.has(low)) return n; /* plant:pl-plain */
   const want=PL_LETTERED_BY_PLAIN[plFold(low)];
@@ -113,6 +115,8 @@ function plFirstName(name,gender){
   }
   return out;
 }
+/* A hyphened name declines and takes its letters part by part, every part with the one gender. */
+function plEachPart(n,f){ return n.split("-").map(f).join("-"); }
 /* What both cases decline: null where the name stays as typed, else the name with its Polish letters. */
 function plDeclinable(typed,gender){
   if(PL_VOC_EXEMPT.has(plFold(typed.toLowerCase()))) return null; /* plant:pl-exempt */
@@ -121,6 +125,7 @@ function plDeclinable(typed,gender){
 }
 function plVocative(name,gender){
   const typed=String(name||"").trim();
+  if(typed.indexOf("-")>-1) return plEachPart(typed,p=>plVocative(p,gender)); /* plant:pl-hyphen-voc */
   const n=typed ? plDeclinable(typed,gender) : null;
   if(n==null) return typed;
   const hit=PL_NAMES[n.toLowerCase()];
@@ -179,6 +184,7 @@ function genitiveIa(n){
 }
 function plGenitive(name,gender){
   const typed=String(name||"").trim();
+  if(typed.indexOf("-")>-1) return plEachPart(typed,p=>plGenitive(p,gender)); /* plant:pl-hyphen-gen */
   const n=typed ? plDeclinable(typed,gender) : null;
   if(n==null) return typed;
   const hit=PL_NAMES[n.toLowerCase()];

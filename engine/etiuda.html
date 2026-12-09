@@ -6133,7 +6133,7 @@ What is typed here stays in this browser.`;
     "Rachel:Rachel:Rachel Agnes:Agnes:Agnes Karin:Karin:Karin Kirsten:Kirsten:Kirsten Elizabeth:Elizabeth:Elizabeth",
     "Judith:Judith:Judith Edith:Edith:Edith Megan:Megan:Megan Karen:Karen:Karen Ellen:Ellen:Ellen Helen:Helen:Helen",
     "Dolores:Dolores:Dolores Mercedes:Mercedes:Mercedes Doris:Doris:Doris Iris:Iris:Iris Gladys:Gladys:Gladys",
-    "Inés:Inés:Inés Nel:Nel:Nel Coco:Coco:Coco"
+    "Inés:Inés:Inés Ines:Ines:Ines Nel:Nel:Nel Coco:Coco:Coco"
   ].join(" ");
   function plNameTable(forms) {
     const out = {};
@@ -6158,7 +6158,7 @@ What is typed here stays in this browser.`;
   }
   var PL_LETTERED_BY_PLAIN = plLetteredTable(PL_LETTERED);
   var PL_PLAIN_NAMES = new Set("lucja jasmina".split(" "));
-  var PL_VOC_EXEMPT = new Set("mr mrs ms miss mx dr sir madam madame guest customer client visitor anonymous user gosc klient klientka anonim uzytkownik pan pani".split(" "));
+  var PL_VOC_EXEMPT = new Set("mr mrs ms miss mx dr sir madam madame guest customer client visitor anonymous user gosc klient klientka anonim uzytkownik pani".split(" "));
   function softEkStem(n) {
     return n.slice(0, -2).replace(/si$/i, "ś").replace(/ci$/i, "ć").replace(/ni$/i, "ń").replace(/zi$/i, "ź");
   }
@@ -6167,6 +6167,7 @@ What is typed here stays in this browser.`;
   }
   function plFirstName(name, gender) {
     const n = String(name || "").trim(), low = n.toLowerCase();
+    if (n.indexOf("-") > -1) return plEachPart(n, (p) => plFirstName(p, gender));
     if (!n || low.length !== n.length || plKeepsTyped(n, gender)) return n;
     if (PL_PLAIN_NAMES.has(low)) return n;
     const want = PL_LETTERED_BY_PLAIN[plFold(low)];
@@ -6178,6 +6179,9 @@ What is typed here stays in this browser.`;
     }
     return out;
   }
+  function plEachPart(n, f) {
+    return n.split("-").map(f).join("-");
+  }
   function plDeclinable(typed2, gender) {
     if (PL_VOC_EXEMPT.has(plFold(typed2.toLowerCase()))) return null;
     if (plKeepsTyped(typed2, gender)) return null;
@@ -6185,6 +6189,7 @@ What is typed here stays in this browser.`;
   }
   function plVocative(name, gender) {
     const typed2 = String(name || "").trim();
+    if (typed2.indexOf("-") > -1) return plEachPart(typed2, (p) => plVocative(p, gender));
     const n = typed2 ? plDeclinable(typed2, gender) : null;
     if (n == null) return typed2;
     const hit = PL_NAMES[n.toLowerCase()];
@@ -6219,6 +6224,7 @@ What is typed here stays in this browser.`;
   }
   function plGenitive(name, gender) {
     const typed2 = String(name || "").trim();
+    if (typed2.indexOf("-") > -1) return plEachPart(typed2, (p) => plGenitive(p, gender));
     const n = typed2 ? plDeclinable(typed2, gender) : null;
     if (n == null) return typed2;
     const hit = PL_NAMES[n.toLowerCase()];

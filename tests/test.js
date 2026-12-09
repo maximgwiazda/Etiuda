@@ -165,6 +165,7 @@ function pureFns() {
     "function softEkStem(",
     "function plKeepsTyped(",
     "function plFirstName(",
+    "function plEachPart(",
     "function plDeclinable(",
     "function plVocativeRule(",
     "function plVocative(",

@@ -278,12 +278,24 @@ const eq = (got, want) => got === want ? true
   const SOFT_S = ["Jaś", "Staś", "Krzyś", "Kubuś", "Wojtuś", "Maciuś"];
   check("polish.js", "1209n8 a name ending in -ś takes -siu in the vocative and -sia in the genitive",
     () => eq(both(P, SOFT_S), "Jasiu/Jasia|Stasiu/Stasia|Krzysiu/Krzysia|Kubusiu/Kubusia|Wojtusiu/Wojtusia|Maciusiu/Maciusia"));
-  const NOT_NAMES = ["Gość", "Gosc", "Klient", "Klientka", "Pan", "Pani", "Guest", "Customer", "GOSC", "Uzytkownik"];
+  const NOT_NAMES = ["Gość", "Gosc", "Klient", "Klientka", "Pani", "Guest", "Customer", "GOSC", "Uzytkownik"];
   const NOT_NAMES_WANT = NOT_NAMES.map(w => w + "/" + w).join("|");
-  check("polish.js", "1209n9 a word that is no name stays as typed in both cases, typed with its Polish letters or without, and is not restored",
-    () => eq([both(P, NOT_NAMES), both(P, NOT_NAMES, "f"), NOT_NAMES.map(w => P.plFirstName(w)).join("|")].join(" ; "),
-      [NOT_NAMES_WANT, NOT_NAMES_WANT, NOT_NAMES.join("|")].join(" ; ")));
+  check("polish.js", "1209n9 a word that is no name stays as typed in both cases, typed with its Polish letters or without, and is not restored; Pan, the first word of Pan Kowalski, still declines",
+    () => eq([both(P, NOT_NAMES), both(P, NOT_NAMES, "f"), NOT_NAMES.map(w => P.plFirstName(w)).join("|"), both(P, ["Pan"], "m"), both(P, ["Pan"])].join(" ; "),
+      [NOT_NAMES_WANT, NOT_NAMES_WANT, NOT_NAMES.join("|"), "Panie/Pana", "Panie/Pana"].join(" ; ")));
+  check("polish.js", "1209n10 Ines without its accent is a woman's name, as typed in both cases like Inés",
+    () => eq(both(P, ["Ines", "Inés"]), "Ines/Ines|Inés/Inés"));
+  const HYPHENED = () => [both(P, ["Anna-Maria", "Jan-Paweł", "Jan-Pawel", "Mary-Jane"]), both(P, ["Anna-Ingrid", "Ewa-Ruth"], "f"),
+    ["Jan-Pawel", "Malgorzata-Anna"].map(n => P.plFirstName(n)).join("|")].join(" ; ");
+  const HYPHENED_WANT = "Anno-Mario/Anny-Marii|Janie-Pawle/Jana-Pawła|Janie-Pawle/Jana-Pawła|Mary-Jane/Mary-Jane ; Anno-Ingrid/Anny-Ingrid|Ewo-Ruth/Ewy-Ruth"
+    + " ; Jan-Paweł|Małgorzata-Anna";
+  check("polish.js", "1209n11 a hyphened name declines and takes its letters part by part, every part with the one gender",
+    () => eq(HYPHENED(), HYPHENED_WANT));
+  const hyphened = M => [both(M, ["Anna-Maria", "Jan-Paweł", "Jan-Pawel", "Mary-Jane"]), both(M, ["Anna-Ingrid", "Ewa-Ruth"], "f"),
+    ["Jan-Pawel", "Malgorzata-Anna"].map(n => M.plFirstName(n)).join("|")].join(" ; ");
   const PLANTS_PL = [["pl-soft-s", "", "1209n8", M => both(M, SOFT_S), null],
+    ["pl-hyphen-voc", "", "1209n11", hyphened, HYPHENED_WANT], ["pl-hyphen-gen", "", "1209n11", hyphened, HYPHENED_WANT],
+    ["pl-hyphen-first", "", "1209n11", hyphened, HYPHENED_WANT],
     ["pl-exempt", "  if(PL_VOC_EXEMPT.has(typed.toLowerCase())) return null;", "1209n9", M => both(M, NOT_NAMES), NOT_NAMES_WANT],
     ["pl-gender", "", "1209n2", M => [both(M, ["Jennifer", "Michal", "Anna"], "f"), both(M, ["Jennifer", "Michal"], "m"),
     both(M, ["Jennifer"], "n"), both(M, ["Jennifer"])].join(" ; "), GENDER_WANT],
