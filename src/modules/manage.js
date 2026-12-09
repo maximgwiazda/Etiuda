@@ -1606,6 +1606,12 @@ function openManage(justHtml){
   if(screenOn===LIB_SCREEN) paintLibrary(null,mgBody);
   else openScreenTab(LIB_SCREEN);
 }
+/* An editor opened from the Library closes where the person is: onto the Library while its tab is in front, and in any
+   other tab the editor alone closes, since one minimised there may be brought back and closed in another tab. */
+function closeToLibrary(){
+  if(screenOn!==LIB_SCREEN){ closeModal(); return; } /* plant:editor-close-keeps-tab */
+  openManage();
+}
 /* The tab's heading carries the catalog's file name for the reason an editor carries its entry's:
    every section is about one catalog, and only "Catalog & data" otherwise says which. */
 function libraryHeadHtml(){
@@ -2111,6 +2117,7 @@ export {
   mgRefreshAround,
   libraryBodyHtml,
   openManage,
+  closeToLibrary,
   wireManageDrag,
   libraryActionsHtml,
   paintLibrary,

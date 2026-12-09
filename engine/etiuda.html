@@ -7234,6 +7234,7 @@ What is typed here stays in this browser.`;
     "loadCatalogFromFolder",
     "offerPickedCatalog",
     "openManage",
+    "closeToLibrary",
     "mgCardsIn",
     "openCategoryEditor",
     "openIntentEditor",
@@ -36753,7 +36754,7 @@ What is typed here stays in this browser.`;
     applyCatsToGlobal();
     const leave = () => {
       if (fromPill) closeModal();
-      else hooks.openManage();
+      else hooks.closeToLibrary();
     };
     const canDelete = !(cardCounts[k] || 0);
     const isCustomCat = !!(pack.customCats && pack.customCats[k]) && !BASE_CATS[k];
@@ -36765,7 +36766,7 @@ What is typed here stays in this browser.`;
     const iconGrid = () => iconGridKeys().map((key) => '<button type="button" class="ic-opt' + (key === iconKey ? " on" : "") + '" data-ic="' + esc(key) + '" title="' + esc(key) + '" aria-label="' + esc(key) + '" aria-pressed="' + (key === iconKey ? "true" : "false") + '"><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">' + catIconInner(key) + "</svg></button>").join("");
     const colGrid = () => E_HUE_CYCLE.map((i) => '<button type="button" class="col-opt' + (i === slot ? " on" : "") + '" data-col="' + i + '" style="--sw:var(--e-c' + i + ')" title="' + esc(E_HUE_NAMES[i] || "Colour " + (i + 1)) + '" aria-label="' + esc(E_HUE_NAMES[i] || "Colour " + (i + 1)) + '" aria-pressed="' + (i === slot ? "true" : "false") + '"><i></i></button>').join("");
     openDialog({
-      back: fromPill ? null : () => hooks.openManage(),
+      back: fromPill ? null : () => hooks.closeToLibrary(),
       title: "Edit category",
       place: "category",
       entry: k,
@@ -36953,7 +36954,7 @@ What is typed here stays in this browser.`;
     if (edAlreadyOpen("intent", id)) return;
     const backToManage = !!fromManage;
     function doneIntentEditor() {
-      if (backToManage) hooks.openManage();
+      if (backToManage) hooks.closeToLibrary();
       else closeModal();
     }
     const val = {};
@@ -37893,7 +37894,7 @@ What is typed here stays in this browser.`;
     const nx = nextReplies(existing, base, base ? pack.overrides[id] : null);
     const backToManage = !!fromManage;
     function doneCardEditor() {
-      if (backToManage) hooks.openManage();
+      if (backToManage) hooks.closeToLibrary();
       else closeModal();
     }
     openDialog({
@@ -38286,6 +38287,7 @@ What is typed here stays in this browser.`;
   // src/modules/manage.js
   var manage_exports = {};
   __export(manage_exports, {
+    closeToLibrary: () => closeToLibrary,
     libraryActionsHtml: () => libraryActionsHtml,
     libraryBodyHtml: () => libraryBodyHtml,
     libraryHeadHtml: () => libraryHeadHtml,
@@ -41676,6 +41678,13 @@ What is typed here stays in this browser.`;
     if (modalFront()) closeModal();
     if (screenOn === LIB_SCREEN) paintLibrary(null, mgBody);
     else openScreenTab(LIB_SCREEN);
+  }
+  function closeToLibrary() {
+    if (screenOn !== LIB_SCREEN) {
+      closeModal();
+      return;
+    }
+    openManage();
   }
   function libraryHeadHtml() {
     const name = catalogFileName();
@@ -47289,6 +47298,7 @@ What is typed here stays in this browser.`;
       openCategoryEditor,
       openIntentEditor,
       openManage,
+      closeToLibrary,
       mgCardsIn,
       syncSampleMark,
       scheduleDeskBranch,
