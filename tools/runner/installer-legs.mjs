@@ -449,10 +449,10 @@ async function allUpgrade(rec) {
   rec.f("same-folder", yes(facts.location)); rec.f("hkcu-entry", yes(facts.perUser)); rec.f("desktop-link", yes(facts.links[0]));
   rec.f("startmenu-link", yes(facts.links[1])); rec.f(T.scheme + "-link", yes(facts.link)); rec.f("marker-kept", yes(facts.markerKept));
   rec.f("asar", facts.asarNew === asarOld ? "unchanged" : asarTree && facts.asarNew === asarTree ? "this-tree" : "other");
-  const ok = facts.exit === 0 && facts.entry && facts.uninstaller && facts.location && !facts.perUser && facts.links.every(Boolean) && facts.link && facts.markerKept;
-  rec.end(ok, ok ? "N with /allusers, then N+1 with /S: the all-users entry, both shortcuts and the " + T.scheme + ": link intact, the planted file kept"
+  const ok = facts.exit === 0 && facts.entry && facts.uninstaller && facts.location && !facts.perUser && facts.links.every(Boolean) && !facts.link && facts.markerKept;
+  rec.end(ok, ok ? "N with /allusers, then N+1 with /S: the all-users entry and both shortcuts intact, an earlier " + T.scheme + ": link taken away, the planted file kept"
     : "after N+1 with /S something is not intact: exit " + facts.exit + ", entry " + yes(facts.entry) + ", uninstaller " + yes(facts.uninstaller)
-      + ", shortcuts " + facts.links.map(yes).join("/") + ", link " + yes(facts.link) + ", planted file kept " + yes(facts.markerKept) + ", a per-user entry " + yes(facts.perUser));
+      + ", shortcuts " + facts.links.map(yes).join("/") + ", a " + T.scheme + ": link left " + yes(facts.link) + ", planted file kept " + yes(facts.markerKept) + ", a per-user entry " + yes(facts.perUser));
 }
 
 /* ---- (e) all-move: an all-users install moved to another folder by the newer setup, with a link planted in the old one -----
@@ -714,10 +714,10 @@ async function systemPush(rec) {
   };
   rec.f("location", dir); rec.f("hklm-keys", yes(pushed.keys)); rec.f("shortcuts-to-program", yes(pushed.links));
   rec.f("machine-link", yes(pushed.link)); rec.f("system-hkcu-clean", yes(pushed.sysClean));
-  const pushOk = push.code === 0 && pushed.keys && pushed.folder && pushed.links && pushed.link && pushed.sysClean;
+  const pushOk = push.code === 0 && pushed.keys && pushed.folder && pushed.links && !pushed.link && pushed.sysClean;
   if (!pushOk) {
     rec.end(false, "the push as SYSTEM: exit " + (push.timedOut ? "none within 15 min" : push.code) + ", HKLM keys " + yes(pushed.keys)
-      + ", in the default folder " + yes(pushed.folder) + ", shortcuts to the program " + yes(pushed.links) + ", the link " + yes(pushed.link)
+      + ", in the default folder " + yes(pushed.folder) + ", shortcuts to the program " + yes(pushed.links) + ", a link written " + yes(pushed.link)
       + ", SYSTEM's HKCU clean " + yes(pushed.sysClean));
     return;
   }
