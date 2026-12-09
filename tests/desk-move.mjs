@@ -13,6 +13,8 @@
  * move's join leaves no team. (dm7) The knock carries the move door bound to the certificate it knocks with, and never one bound to
  * another. (dm8) The hand-up is the old team's newest edition its lead signed, in a box copy for the new team that names the order
  * and is signed by this desk's key as a Studio checks one, sealed to the new lead's box, needing nothing of the old lead but the pin.
+ * (dm14) A desk named to hand up after it took the order without a hand-up writes it once, from the edition it holds then, and the
+ * take is not begun again.
  * THE HONEST CASES. (dm9) A desk off for days, its certificate lapsed: its held door asks nothing, the old team's catalog stays shown,
  * and the renewal's door bound to the new certificate is taken. (dm10) A desk pinned to two teams: the move takes the one it names, and
  * the other's pin, keys and channel are untouched through the move and its settling. (dm11) Untaken desk files sent to the old
@@ -43,7 +45,7 @@ const MAIN = shellText(ROOT);
 const C = require(path.join(ROOT, "relay", "core.cjs"));
 const K = require(path.join(ROOT, "relay", "test", "grant-kit.cjs"));
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const LEGS = 13, PLANTS = 26;
+const LEGS = 14, PLANTS = 29;
 const EXPECTED = LEGS + (PLANTS_OFF ? 0 : PLANTS);
 
 let asserted = 0, failed = 0;
@@ -274,6 +276,34 @@ function handUpRun(swap) {
   return { ok, detail: brief({ sealedTo: env && env.sealedTo === m.box, team: env && env.team, move: !!said && !!said.handup && said.handup.move === m.move,
     rev: said && said.file.rev, genuine, forged, handed: st2.teamMove && st2.teamMove.handed }) };
 }
+/* dm14: a desk that took the order without a hand-up and is named to hand up later writes it from the edition it holds then, once,
+   and the take, its join and the team left stand as they were. */
+function handLaterRun(swap) {
+  const st = desk(), s = load(st, swap), leadB = keyPair(), id = hex(16);
+  const pinA = st.teamPins[T];
+  catalogIn(st, T_RT, pinA, 2);
+  st.held.move = moveOf(st.held.cert, { id, lead: leadB });
+  const took = s.signinMoveNow(), first = s.state(), join = first.teamJoin, at = first.teamMove.at;
+  const hup = () => path.join(st.dir, st.held.move.rt, "desks", st.me.id, "catalog-handup.ec");
+  const none = !fs.existsSync(hup());
+  /* The old lead signs a later edition; the renewal's door for the same order now asks this desk for the hand-up. */
+  catalogIn(st, T_RT, pinA, 6);
+  const s2 = load(Object.assign(st, { join, move: first.teamMove }), swap);
+  st.held = Object.assign({}, st.held, { move: moveOf(st.held.cert, { id, lead: leadB, handUp: true }) });
+  const due = s2.signinMoveDue(st.held, NOW), ran = st.ran, handed = s2.signinMoveNow(), second = s2.state();
+  let env = null;
+  try { env = JSON.parse(fs.readFileSync(hup(), "utf8")); } catch { env = null; }
+  const said = env && env.inner;
+  /* The next renewal hands the same door again: nothing more is asked. */
+  const s3 = load(Object.assign(st, { join: second.teamJoin, move: second.teamMove }), swap);
+  const again = s3.signinMoveDue(st.held, NOW);
+  const row = { took, none, due, handed, again, rev: said && said.file && said.file.rev, move: !!said && !!said.handup && said.handup.move === id,
+    sealed: !!env && env.sealedTo === st.held.move.box, sameJoin: second.teamJoin === join, sameAt: !!second.teamMove && second.teamMove.at === at,
+    mark: !!second.teamMove && second.teamMove.handed === true, kept: !!st.teamPins[T] && !!st.teamChannel[T], ran: st.ran > ran };
+  const ok = took && none && due === "hand" && handed === true && again === "" && row.rev === 6 && row.move && row.sealed && row.sameJoin && row.sameAt
+    && row.mark && row.kept && row.ran;
+  return { ok, detail: brief(row) };
+}
 /* dm3's held case: policy naming the old lead begins nothing and keeps the old team. */
 function heldRun(swap) {
   const st = desk(), s = load(st, swap);
@@ -413,7 +443,8 @@ const CASES = {
   dm10: [twoTeamsRun, "a desk on two teams: the move takes and lets go the one it names, and the other's pin, keys and channel are untouched"],
   dm11: [carryRun, "untaken desk files are resent: at the settling, this desk's own working copies in the old mirror, plain, in the team's envelope and sealed to the old lead's box from the kept history, are written again at the new team; its notes and other desks' files are not"],
   dm13: [answerRun, "the answer to the old lead's ask is resent as it is to the new lead's box, from the text kept for it or the team envelope; another desk's is not, and this desk's own answer at the new team stands"],
-  dm12: [owedRun, "a copy the new team cannot take yet stays owed across a restart, from the history and the envelope, and is written once it can; one owed to a team left goes"],
+  dm14: [handLaterRun, "a desk named to hand up after it took the order without a hand-up writes it from the edition it holds then, once, and its take, its join and the team left stand as they were"],
+  dm12: [owedRun,"a copy the new team cannot take yet stays owed across a restart, from the history and the envelope, and is written once it can; one owed to a team left goes"],
 };
 const results = {};
 for (const [id, [fn, line]] of Object.entries(CASES)) {
@@ -428,7 +459,13 @@ const PLANTED = [
   ["dm1", "  if (!cert || !cert.sig || !cert.via || !cert.via.key || m.cert !== cert.sig.value || m.sig.keyId !== cert.via.key.id) return false; /* plant:desk-move-cert */", "", "a move door beside another certificate is taken"],
   ["dm1", "  return signinVerified(cert.via.key.pub, bytes, m.sig.value); /* plant:desk-move-sig */", "  return true;", "a forged move door is taken"],
   ["dm1", "return false; /* plant:desk-move-key-id */", "{}", "a move door's key id is not read"],
-  ["dm2", "  if (teamMove && !teamMove.held && teamMove.move.move === m.move) return \"\"; /* plant:move-once */", "", "an order taken is taken again"],
+  ["dm2", "  if (took) return \"\"; /* plant:move-once */", "", "an order taken is taken again"],
+  ["dm14", "  if (took && m.handUp === true && !teamMove.handed && m.team === teamMove.move.team) return \"hand\"; /* plant:move-hand-later */", "",
+    "a hand-up asked after the take is never written"],
+  ["dm14", "  if (took && m.handUp === true && !teamMove.handed && m.team === teamMove.move.team) return \"hand\"; /* plant:move-hand-later */",
+    "  if (took && m.handUp === true) return \"hand\";", "a hand-up asked after the take is written at every renewal"],
+  ["dm14", "    if (!me || !moveHandUp(m, teamMove.shows || teamMove.from, me)) return false; /* plant:move-hand-later-write */", "    if (!me) return false;",
+    "a hand-up asked after the take is marked written and never written"],
   ["dm2", "  if (!moveFromTeam(m)) return \"\"; /* plant:move-on-team */", "", "a door for a team this desk is not on is taken"],
   ["dm2", "  if (shut) return teamMove && teamMove.held && teamMove.move.move === m.move ? \"\" : \"policy\"; /* plant:move-policy */", "", "policy naming the old lead does not hold the desk"],
   ["dm2", "  if (!m || !held.cert || !me || !signinCertOk(held.cert, me.key) || !(held.cert.until > now) || !signinMoveOk(m, held.cert)) return \"\"; /* plant:move-due-cert */",
