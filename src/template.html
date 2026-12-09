@@ -3225,9 +3225,12 @@ details.mf-fold.mf-missing[open]>summary .mf-lab{color:#c44}
 .mf textarea.is-missing,.mf textarea.is-missing:focus{
   border-color:#c44;box-shadow:0 0 0 2px rgba(196,68,68,.16)}
 /* THE MACRO BOX'S FIELDS AS CHIPS (card-margin.js): a mirror over the box draws its words, and the box keeps the
-   caret, the selection and the typing. contain:size lets the box alone size the row, so a long text scrolls it. */
+   caret, the selection and the typing. contain:size lets the box alone size the row, so a long text scrolls it.
+   Both keep a scrollbar's lane whether or not the box scrolls, so their lines are one width by construction: a lane
+   measured from rounded widths misses by a fraction of a pixel at a zoom, and that is enough to wrap a word apart. */
 .me-macro{display:grid;grid-template-columns:minmax(0,1fr)}
 .me-macro>textarea,.me-macro>.me-mirror{grid-area:1/1}
+.me-macro>textarea,.me-macro>.me-mirror{scrollbar-gutter:stable} /* plant:me-lane */
 .me-mirror{contain:size;overflow:hidden;pointer-events:none;visibility:hidden;white-space:pre-wrap;overflow-wrap:break-word;
   border:1px solid transparent;padding:8px 10px;font:13px/1.45 var(--sans);color:var(--ink)}
 .me-macro>textarea.me-chipped{color:transparent;caret-color:var(--ink)}
