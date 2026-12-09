@@ -233,6 +233,83 @@ const eq = (got, want) => got === want ? true
   check("polish.js", "genitive -ia: -tia and every other consonant take -ii",
     () => eq(["Tia", "Natia", "Letitia", "Maria", "Julia", "Olivia", "Nadia", "Lidia", "Mia", "Pia"].map(P.plGenitive).join("|"),
       "Tii|Natii|Letitii|Marii|Julii|Olivii|Nadii|Lidii|Mii|Pii"));
+
+  /* THE ONE TABLE, THE GENDER, THE POLISH LETTERS. Each mechanism has a plant: its line of polish.js lifted in a
+     scratch evaluation of the module, which must turn its check red. The module imports nothing, so its body
+     evaluates whole with the lifted line. */
+  const fsP = await import("node:fs");
+  const polishWith = (tag, line) => {
+    const lines = fsP.readFileSync(join(MODDIR, "polish.js"), "utf8").split("\n");
+    const at = lines.findIndex(l => l.indexOf("plant:" + tag) >= 0);
+    if (at < 0) return null;
+    lines[at] = line;
+    const body = lines.join("\n").replace(/export\s*\{[^}]*\};?\s*$/, "");
+    return new Function(body + "\nreturn { plVocative, plGenitive, plFirstName };")();
+  };
+  const both = (M, names, g) => names.map(n => M.plVocative(n, g) + "/" + M.plGenitive(n, g)).join("|");
+  const TABLED = ["Ingrid", "Karen", "Helen", "Carmen", "Doris", "Mania", "Bronia", "Frania", "Henio", "Józio", "Kazio", "Gaweł", "Lew", "Anastasia"];
+  check("polish.js", "1209n1 a name the table carries takes both its forms: foreign women's names ending in a consonant stay, -nia diminutives take -u, -io diminutives -iu, the fleeting e drops",
+    () => eq(both(P, TABLED),
+      "Ingrid/Ingrid|Karen/Karen|Helen/Helen|Carmen/Carmen|Doris/Doris|Maniu/Mani|Broniu/Broni|Franiu/Frani|Heniu/Henia|Józiu/Józia"
+      + "|Kaziu/Kazia|Gawle/Gawła|Lwie/Lwa|Anastasio/Anastasii"));
+  const GENDER = () => [both(P, ["Jennifer", "Michal", "Anna"], "f"), both(P, ["Jennifer", "Michal"], "m"), both(P, ["Jennifer"], "n"),
+    both(P, ["Jennifer"])].join(" ; ");
+  const GENDER_WANT = "Jennifer/Jennifer|Michal/Michal|Anno/Anny ; Jenniferze/Jennifera|Michale/Michała ; Jenniferze/Jennifera ; Jenniferze/Jennifera";
+  check("polish.js", "1209n2 a woman's name ending in a consonant stays as typed in both cases; male, open and no gender decline it as before",
+    () => eq(GENDER(), GENDER_WANT));
+  const PLAIN = ["Stanislaw", "Pawel", "Michal", "Rafal", "Lukasz", "Jozef", "Grazyna", "Malgorzata", "Elzbieta", "Bozena", "Zaneta", "Blażej"];
+  check("polish.js", "1209n3 a Polish name typed with plain letters is that name, and both its forms carry its Polish letters",
+    () => eq(both(P, PLAIN),
+      "Stanisławie/Stanisława|Pawle/Pawła|Michale/Michała|Rafale/Rafała|Łukaszu/Łukasza|Józefie/Józefa|Grażyno/Grażyny"
+      + "|Małgorzato/Małgorzaty|Elżbieto/Elżbiety|Bożeno/Bożeny|Żaneto/Żanety|Błażeju/Błażeja"));
+  check("polish.js", "1209n4 the first name itself takes its letters, in the case it was typed in; another name, a wrong letter and a woman's consonant ending stay as typed",
+    () => eq([P.plFirstName("Stanislaw"), P.plFirstName("STANISLAW"), P.plFirstName("malgorzata"), P.plFirstName("Robert"),
+      P.plFirstName("Pawęl"), P.plFirstName("Michal", "f"), P.plFirstName("Michal", "m"), P.plFirstName("")].join("|"),
+      "Stanisław|STANISŁAW|małgorzata|Robert|Pawęl|Michal|Michał|"));
+  /* Every plain spelling that is a name of its own among the register's first names above the list's floor, both sexes:
+     there the agent's typing stands. Lucja is that of Łucja. */
+  const CLASH = () => ["Lucja"].map(n => P.plFirstName(n) + "/" + P.plVocative(n) + "/" + P.plGenitive(n)).join("|");
+  check("polish.js", "1209n5 a plain spelling that is another name is left as the agent typed it: Lucja stays Lucja, Lucjo, Lucji",
+    () => eq(CLASH(), "Lucja/Lucjo/Lucji"));
+  /* Jasmina is a spelling in use beside the lettered one, so it stands; Ludmila and Roza are restored. */
+  const KEPT = () => ["Jasmina", "Ludmila", "Roza"].map(n => P.plFirstName(n) + "/" + P.plVocative(n) + "/" + P.plGenitive(n)).join("|");
+  check("polish.js", "1209n7 Jasmina stands as typed and declines so, while Ludmila and Roza take their letters",
+    () => eq(KEPT(), "Jasmina/Jasmino/Jasminy|Ludmiła/Ludmiło/Ludmiły|Róża/Różo/Róży"));
+  const SOFT_S = ["Jaś", "Staś", "Krzyś", "Kubuś", "Wojtuś", "Maciuś"];
+  check("polish.js", "1209n8 a name ending in -ś takes -siu in the vocative and -sia in the genitive",
+    () => eq(both(P, SOFT_S), "Jasiu/Jasia|Stasiu/Stasia|Krzysiu/Krzysia|Kubusiu/Kubusia|Wojtusiu/Wojtusia|Maciusiu/Maciusia"));
+  const NOT_NAMES = ["Gość", "Gosc", "Klient", "Klientka", "Pani", "Guest", "Customer", "GOSC", "Uzytkownik"];
+  const NOT_NAMES_WANT = NOT_NAMES.map(w => w + "/" + w).join("|");
+  check("polish.js", "1209n9 a word that is no name stays as typed in both cases, typed with its Polish letters or without, and is not restored; Pan, the first word of Pan Kowalski, still declines",
+    () => eq([both(P, NOT_NAMES), both(P, NOT_NAMES, "f"), NOT_NAMES.map(w => P.plFirstName(w)).join("|"), both(P, ["Pan"], "m"), both(P, ["Pan"])].join(" ; "),
+      [NOT_NAMES_WANT, NOT_NAMES_WANT, NOT_NAMES.join("|"), "Panie/Pana", "Panie/Pana"].join(" ; ")));
+  check("polish.js", "1209n10 Ines without its accent is a woman's name, as typed in both cases like Inés",
+    () => eq(both(P, ["Ines", "Inés"]), "Ines/Ines|Inés/Inés"));
+  const HYPHENED = () => [both(P, ["Anna-Maria", "Jan-Paweł", "Jan-Pawel", "Mary-Jane"]), both(P, ["Anna-Ingrid", "Ewa-Ruth"], "f"),
+    ["Jan-Pawel", "Malgorzata-Anna"].map(n => P.plFirstName(n)).join("|")].join(" ; ");
+  const HYPHENED_WANT = "Anno-Mario/Anny-Marii|Janie-Pawle/Jana-Pawła|Janie-Pawle/Jana-Pawła|Mary-Jane/Mary-Jane ; Anno-Ingrid/Anny-Ingrid|Ewo-Ruth/Ewy-Ruth"
+    + " ; Jan-Paweł|Małgorzata-Anna";
+  check("polish.js", "1209n11 a hyphened name declines and takes its letters part by part, every part with the one gender",
+    () => eq(HYPHENED(), HYPHENED_WANT));
+  const hyphened = M => [both(M, ["Anna-Maria", "Jan-Paweł", "Jan-Pawel", "Mary-Jane"]), both(M, ["Anna-Ingrid", "Ewa-Ruth"], "f"),
+    ["Jan-Pawel", "Malgorzata-Anna"].map(n => M.plFirstName(n)).join("|")].join(" ; ");
+  const PLANTS_PL = [["pl-soft-s", "", "1209n8", M => both(M, SOFT_S), null],
+    ["pl-hyphen-voc", "", "1209n11", hyphened, HYPHENED_WANT], ["pl-hyphen-gen", "", "1209n11", hyphened, HYPHENED_WANT],
+    ["pl-hyphen-first", "", "1209n11", hyphened, HYPHENED_WANT],
+    ["pl-exempt", "  if(PL_VOC_EXEMPT.has(typed.toLowerCase())) return null;", "1209n9", M => both(M, NOT_NAMES), NOT_NAMES_WANT],
+    ["pl-gender", "", "1209n2", M => [both(M, ["Jennifer", "Michal", "Anna"], "f"), both(M, ["Jennifer", "Michal"], "m"),
+    both(M, ["Jennifer"], "n"), both(M, ["Jennifer"])].join(" ; "), GENDER_WANT],
+    ["pl-letters", "  return typed;", "1209n3", M => both(M, PLAIN), null],
+    ["pl-plain", "", "1209n5", M => ["Lucja"].map(n => M.plFirstName(n) + "/" + M.plVocative(n) + "/" + M.plGenitive(n)).join("|"), "Lucja/Lucjo/Lucji"]];
+  for (const [tag, line, leg, read, want] of PLANTS_PL) {
+    if (process.env.ETIUDA_PLANTS === "off") { skipped++; console.log("  SKIP polish.js: lifting plant:" + tag + " turns " + leg + " red (ETIUDA_PLANTS=off)"); continue; }
+    check("polish.js", "1209n6 lifting plant:" + tag + " in a scratch evaluation of polish.js turns " + leg + " red", () => {
+      const M = polishWith(tag, line);
+      if (!M) return "plant:" + tag + " is absent from polish.js";
+      const got = read(M), now = read(P);
+      return (got !== now && (want === null || got !== want)) || "the lifted line changed nothing: " + got;
+    });
+  }
 }
 
 /* ------------------------------------------------------------------ greeting.js

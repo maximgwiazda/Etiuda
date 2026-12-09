@@ -12,6 +12,7 @@
  *                  {ROLE}, the picked intents joined, {TOPIC} and {ACTION}, a catalog's variables and its address, its greeting table,
  *                  the gender glyph, the catalog's own order of languages and the toggle's, a rule on the weekday, the three names
  *                  and the {PAX} an older edition carries
+ *   fc23 to fc24   the name declined by the context's gender, and a Polish name typed plain written with its letters
  *   fcg1 to fcg3   the DESK is unchanged: a grid of fills (the hours, flags, names, languages, picked intents, a catalog's variables and
  *                  greeting) is run against this tree's modules and against the modules of BASE read out of git, every text the same
  *                  as BASE wrote for a card at the catalog's address, whatever name flags the card carries;
@@ -113,7 +114,7 @@ if (process.argv[2] === "--grid") {
   process.exit(0);
 }
 
-const EXPECTED = 42;
+const EXPECTED = 49;
 let asserted = 0, failed = 0;
 const J = JSON.stringify;
 function check(ok, line) {
@@ -207,7 +208,7 @@ eq("fc17", [say("{GREET}, {NAME_VOCATIVE}.", "en", {}, ADDR), say("{GREET}, {NAM
   say("Pytanie od {NAME_GENITIVE}.", "pl", {}, {}), say("Question from {NAME_GENITIVE}.", "en", {}, {})],
   ["Good afternoon, Anna.", "Dzień dobry, Anno.", "Pytanie od Anny.", "Question from Anna."],
   "{NAME_VOCATIVE} matches {PAX} and {NAME_GENITIVE} fills the Polish genitive first name");
-eq("fc18", [say("{NAME_VOCATIVE}", "pl", { vars }, ADDR), say("{NAME_GENITIVE}", "pl", { pax: "Paweł Nowak" }, {}),
+eq("fc18", [say("{NAME_VOCATIVE}", "pl", { vars }, ADDR), say("{NAME_GENITIVE}", "pl", { pax: "Paweł Nowak", gender: "m" }, {}),
   say("{NAME_GENITIVE}", "pl", { vars: { list: [{ name: "NAME_GENITIVE", rules: [{ when: [], write: { en: "{@first}", pl: "od {@first-gen}" } }] }] }, pax: "Kim Lee" }, {})],
   ["droga Anno", "Pawła", "od Kim"],
   "{NAME_VOCATIVE} reads a catalog's PAX rules and {NAME_GENITIVE} resolves {@first-gen} with nonbinary left untouched");
@@ -232,6 +233,18 @@ const set = { paxOwn: 1, firstOnly: 0, paxVoc: 0, addressPl: "titleSurname", add
 eq("fc22", [say("{PAX}", "pl", { vars }, set), say("{PAX}", "en", { vars }, set), say("{NAME_VOCATIVE}", "pl", { vars }, set), say("{PAX}", "pl", {}, set)],
   ["droga Anno", "dear Anna", "droga Anno", "Anno"],
   "a card whose own form was switched on fills by the catalog's address, and by Etiuda's own where the catalog has none");
+
+const cheer = { list: [{ name: "HI", rules: [{ when: [], write: { en: "hi {@first}", pl: "cześć {@first}" } }] },
+  { name: "PAX", rules: [{ when: [], write: { en: "dear {@first}", pl: "drogi {@first-voc}" } }] }] };
+const jen = (g, v) => say("{NAME_VOCATIVE}|{NAME_GENITIVE}" + (v ? "|{PAX}" : ""), "pl", { pax: "Jennifer Nowak", gender: g, vars: v || null }, {});
+eq("fc23", [jen("f"), jen("m"), jen("n"), jen("f", cheer), jen("m", cheer)],
+  ["Jennifer|Jennifer", "Jenniferze|Jennifera", "Jenniferze|Jennifera", "drogi Jennifer|Jennifer|drogi Jennifer", "drogi Jenniferze|Jennifera|drogi Jenniferze"],
+  "the context's gender declines the name: a woman's ending in a consonant stays as typed, by Etiuda's own address and a catalog's alike");
+const pawel = "{NAME_VOCATIVE}|{NAME_GENITIVE}|{NAME_NOMINATIVE}|{NAME}|{HI}";
+eq("fc24", [say(pawel, "pl", { pax: "Pawel Nowak", gender: "m", vars: cheer }, {}), say(pawel, "en", { pax: "Pawel Nowak", gender: "m", vars: cheer }, {}),
+  say("{NAME_NOMINATIVE}", "pl", { pax: "Pawel Nowak", gender: "m" }, {})],
+  ["drogi Pawle|Pawła|Paweł|Pawel Nowak|cześć Paweł", "dear Pawel|Pawel|Pawel|Pawel Nowak|hi Pawel", "Paweł"],
+  "a Polish name typed plain carries its letters in Polish text, declined and as the first name, and {NAME} and English stay as typed");
 
 /* ---- the DESK is unchanged -------------------------------------------------------------------------------------------------------------- */
 {
@@ -282,7 +295,12 @@ const PLANTS = [
   ["fc-vars", "fc10", "src/modules/intent-text.js", "  const vars=null;"],
   ["fc-langs", "fc14", "src/modules/intent-text.js", "  const L=(X.langs.indexOf(inL)>-1)?inL:cardLang(m);"],
   ["fc-tab", "fc14", "src/modules/card-model.js", "  const want=(ls.indexOf(p)>-1) ? p : lang;"],
-  ["fc-weekday", "fc15", "src/modules/intent-text.js", "  return Object.assign(paxNameFacts(formatPaxName(X.pax),L), { minutes:c.minutes, weekday:\"1\","],
+  ["fc-weekday", "fc15", "src/modules/intent-text.js", "  return Object.assign(paxNameFacts(formatPaxName(X.pax),L,X.gender), { minutes:c.minutes, weekday:\"1\","],
+  ["fc-voc-gender", "fc23", "src/modules/intent-text.js", "    return L===\"pl\" ? plVocative(first) : first;"],
+  ["fc-gen-gender", "fc23", "src/modules/intent-text.js", "    else if(L===\"pl\") nGen=plGenitive(nGen);"],
+  ["fc-facts-gender", "fc23", "src/modules/intent-text.js", "  const firstVoc=(L===\"pl\"&&first)?plVocative(first):first;"],
+  ["fc-letters", "fc24", "src/modules/intent-text.js", "    else nNom=nNom;"],
+  ["fc-facts-letters", "fc24", "src/modules/intent-text.js", "  const first=typed;"],
   ["fc-topic", "fc09", "src/modules/intent-text.js", "  const list=X.intents.map(i=>i.topic.en).filter(Boolean);"],
 ];
 if (PLANTS_OFF) {
