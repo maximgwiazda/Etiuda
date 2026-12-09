@@ -6681,6 +6681,7 @@ function relayProbeNext() { return relayProbeMs; }
 /* Starts, keeps or stops the channel layer to match relayHere, and says once for each team whose relay it will not follow. */
 function relayRun() {
   if (deskKeys === undefined) deskKeys = readDesk();
+  doorLeavesOwed(); /* plant:door-leaves-start */
   for (const t of Object.keys(teamChannel)) {
     if (!pinTrusted(t) || relayFollowed(t) || relaySaidFor.has(t)) continue;
     relaySaidFor.add(t);
@@ -11032,6 +11033,20 @@ function signinDoorKept(team, mirror, id) {
   if (!doc) return false;
   try { writeJoin(doc, file); }
   catch (e) { console.error("etiuda: the request at the team's door could not be written - " + e.message); return false; }
+  doorLeavesOwed(file); /* plant:door-leaves-kept */
+  return true;
+}
+/* THE TEAMS A DOOR'S REQUEST LEAVES, owed while that request stands in the mirror: left after its write, and asked again at every
+   relay run, so a stop between the write and the leaving is mended at the next start. Nothing is owed before the request is
+   written, so Cancel until then still puts every pin back. `at` is the request's file where the caller has just written it. */
+function doorLeavesOwed(at) {
+  const j = teamJoin, inv = j && j.invite && j.invite.relay, me = branchIdentity(false);
+  if (!inv || inv.door !== true || inv.withdrawn === true || inv.withdrawing === true || !me || !/^[0-9a-f]{32}$/.test(String(inv.inv))) return;
+  if (!at && !/^[0-9a-f]{32}$/.test(String(inv.rt))) return;
+  const team = j.team, file = at || path.join(relayMirrorOf(inv.rt), "desks", me.id, "join.json");
+  let had = null;
+  try { had = JSON.parse(fs.readFileSync(file, "utf8")); } catch { had = null; }
+  if (!had || had.door !== inv.inv) return; /* plant:door-leaves-written */
   /* A join a move began leaves the team it was moved from only once the new team's catalog has come (moveSettle). */
   let leaves = signinDoorLeaves(team);
   if (typeof teamMove !== "undefined" && teamMove && !teamMove.held && teamMove.move.team === team) leaves = []; /* plant:move-join-first */
@@ -11039,7 +11054,6 @@ function signinDoorKept(team, mirror, id) {
   for (const t of leaves) {
     try { forgetLead(t); } catch (e) { console.error("etiuda: a team this desk was taken off could not be left - " + e.message); }
   }
-  return true;
 }
 /* The teams a join at the door of `team` leaves once its request is written:
    each other team pinned that this desk was taken off, by its roster or by the relay's refusal, by the rule the doors are offered on
