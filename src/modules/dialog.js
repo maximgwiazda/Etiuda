@@ -798,6 +798,16 @@ function edMarks(){
     fab.setAttribute("aria-label", say);
   }
   if(document.body) document.body.classList.toggle("ed-up", showing); /* plant:ed-up-class */
+  syncCornerClass();
+}
+/* How many of the corner's buttons stand, as a body class a screen's page keeps clear by: a :has() on the body would restyle
+   the whole document whenever one comes or goes. */
+function syncCornerClass(){
+  const body=typeof document!=="undefined" ? document.body : null;
+  if(!body || !body.classList) return;
+  const n=["edFab","addCardFab"].filter(id=>{ const el=document.getElementById(id); return !!el && !el.hidden; }).length;
+  body.classList.toggle("corner-1", n===1);
+  body.classList.toggle("corner-2", n===2);
 }
 /* ---- THE SHOWCASE: every minimised editor at ED_SHOW_S, side by side over the dim, the last used ringed, the ones showing hidden
    meanwhile. A press on one, its digit, or Enter on the ringed one brings that one back; a short Esc or a press on the dim leaves. */
@@ -1367,7 +1377,7 @@ function openCover(){
 export {
   modalOpen, modalTabTarget, tabTargetIn, openCover, mountModalBody, modalResize, dismissModal, closeModal,
   edOpenNow, wireModalX, wireModalBody, wireFocusModality, wireEditorPlace, wireEditorRest, modalFront, edResting, edToDesk, edToFront, edF6, edAlreadyOpen, closeAllDialogs, edSubjectSoon, edSubjectCheck, edCatalogTaken, edCanSave,
-  edMinimise, edFabPress, edShowing, edKeys, edReopen, edReopenHere,
+  edMinimise, edFabPress, edShowing, syncCornerClass, edKeys, edReopen, edReopenHere,
   accOpen, accHtml, mfSec, catToggle, wireFolds, wireAcc,
   openDialog, refreshDialogName, refreshDialogChrome,
   dressDialogInputs,

@@ -3,7 +3,7 @@ import { baseCard, cardCommits, cardText, cardTitle, findCard, overrideAgainstBa
 import { nextReplies, stampToggleHtml, wireStampToggle } from "./card-chain.js";
 import { catSortIdx } from "./card-order.js";
 import { CATS, CONTENT_LANGS } from "./content-model.js";
-import { closeModal, edAlreadyOpen, edCanSave, edMarkClean, edNavHtml, edReopenHere, edWireNav, mfSec, openDialog, refreshDialogChrome, wireFolds } from "./dialog.js";
+import { closeModal, syncCornerClass, edAlreadyOpen, edCanSave, edMarkClean, edNavHtml, edReopenHere, edWireNav, mfSec, openDialog, refreshDialogChrome, wireFolds } from "./dialog.js";
 import { afterPaint } from "./motion.js";
 import { ICON_PLUS } from "./icons.js";
 import { intentNavName } from "./intent-text.js";
@@ -311,6 +311,7 @@ function syncAddFab(){
   const inLib=screenOn==="library";
   const one=inLib ? libraryOpenCat() : (cats.length===1 && CATS[cats[0]]) ? cats[0] : null;
   b.hidden=!Object.keys(CATS).length || (!!screenOn && !inLib);
+  syncCornerClass();
   /* The one place a new card is asked for outright: the chosen category holds none. The ring
      asks three times and rests; only a category newly asking starts it again. */
   const ask=!inLib && !!one && !cardCounts[one];

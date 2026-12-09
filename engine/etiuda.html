@@ -3932,11 +3932,12 @@ body.screen-on .pills-slot,
 body.screen-on .pills-probe,
 body.screen-on #railHit,
 body.screen-on #lanes { display: none !important; }
-/* No action under the corner: while one of its buttons stands over a screen, the page and its action bar keep clear of it on
-   the right, by one button's width or two (the stack's 22px inset, 44px buttons, 10px gap, and 12px to spare). */
-body.screen-on:has(:is(#edFab,#addCardFab):not([hidden])){--corner-clear:78px}
-body.screen-on:has(#edFab:not([hidden])):has(#addCardFab:not([hidden])){--corner-clear:132px}
-body.screen-on:has(:is(#edFab,#addCardFab):not([hidden])) #screenHost :is(.sx-page,.screen-actions){padding-right:var(--corner-clear)} /* plant:corner-clear */
+/* No control under the corner: while one of its buttons stands over a screen (dialog.js syncCornerClass), the page's scrollport
+   ends above it, its clear border keeping the dotted ground, and an action bar keeps clear of it on the right, one button or two. */
+body.screen-on:is(.corner-1,.corner-2) #screenHost .sx-page{border-bottom:78px solid transparent} /* plant:corner-clear */
+body.screen-on:is(.corner-1,.corner-2) #screenHost .is-history .sx-page{border-bottom-width:16px}
+body.screen-on.corner-1 #screenHost .screen-actions{padding-right:78px}
+body.screen-on.corner-2 #screenHost .screen-actions{padding-right:132px}
 /* THE WORK STAYS LAID OUT UNDER A SCREEN, skipped rather than undisplayed: display:none drops every card's style,
    and the way back restyled them all inside the press. The screen covers the stage's own cell. */
 body.screen-on .stage>.scroller>.shell,body.screen-on .stage>.dotfield{content-visibility:hidden}
@@ -22086,6 +22087,7 @@ What is typed here stays in this browser.`;
     openDialog: () => openDialog,
     refreshDialogChrome: () => refreshDialogChrome,
     refreshDialogName: () => refreshDialogName,
+    syncCornerClass: () => syncCornerClass,
     tabTargetIn: () => tabTargetIn,
     wireAcc: () => wireAcc,
     wireEditorPlace: () => wireEditorPlace,
@@ -22958,6 +22960,17 @@ What is typed here stays in this browser.`;
       fab.setAttribute("aria-label", say);
     }
     if (document.body) document.body.classList.toggle("ed-up", showing);
+    syncCornerClass();
+  }
+  function syncCornerClass() {
+    const body = typeof document !== "undefined" ? document.body : null;
+    if (!body || !body.classList) return;
+    const n = ["edFab", "addCardFab"].filter((id) => {
+      const el = document.getElementById(id);
+      return !!el && !el.hidden;
+    }).length;
+    body.classList.toggle("corner-1", n === 1);
+    body.classList.toggle("corner-2", n === 2);
   }
   function edShowOpen() {
     const list2 = edMinList();
@@ -37883,6 +37896,7 @@ What is typed here stays in this browser.`;
     const inLib = screenOn === "library";
     const one = inLib ? libraryOpenCat() : cats.length === 1 && CATS[cats[0]] ? cats[0] : null;
     b.hidden = !Object.keys(CATS).length || !!screenOn && !inLib;
+    syncCornerClass();
     const ask2 = !inLib && !!one && !cardCounts[one];
     if (ask2 && b.dataset.nudged !== one) {
       b.classList.remove("nudge");

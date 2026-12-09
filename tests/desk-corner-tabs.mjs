@@ -12,7 +12,7 @@
  *   ct4  New card shows in the Library and not in Settings or Maintenance; with no category open it opens the editor with none chosen,
  *        with one open it files into it, with two open none is chosen; the lanes left open in the conversation do not hide it
  *   ct5  on each screen tab with the corner's buttons up, at the top and at the foot of every scroller, the corner's box covers no
- *        button, input or link of the page, at two window sizes
+ *        button, input or link of the page, at three window sizes down to the desk's narrowest
  *   ct6  the tour takes a corner button standing over a screen as a target, and still refuses what a screen covers
  * No content: the sample catalog only.
  */
@@ -36,7 +36,7 @@ E.ensureOutputs();
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ENGINE_URL = "file:///" + path.join(ROOT, "engine", "etiuda.html").replace(/\\/g, "/");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 17;
+const EXPECTED = 18;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -312,9 +312,10 @@ try {
         let r = { left: b.left, top: b.top, right: b.right, bottom: b.bottom };
         for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
           const cs = getComputedStyle(p);
-          if (cs.overflowX === "visible" && cs.overflowY === "visible") continue;
-          const q = p.getBoundingClientRect();
-          r = { left: Math.max(r.left, q.left), top: Math.max(r.top, q.top), right: Math.min(r.right, q.right), bottom: Math.min(r.bottom, q.bottom) };
+          if ((cs.overflowX === "visible" && cs.overflowY === "visible") || cs.display === "inline" || cs.display === "contents") continue;
+          /* The clip is the padding box inside the border and the scrollbar, not the border box. */
+          const q = p.getBoundingClientRect(), l = q.left + p.clientLeft, t = q.top + p.clientTop;
+          r = { left: Math.max(r.left, l), top: Math.max(r.top, t), right: Math.min(r.right, l + p.clientWidth), bottom: Math.min(r.bottom, t + p.clientHeight) };
         }
         return r;
       };
@@ -352,6 +353,8 @@ try {
     check(ct5ok(r), "ct5a at 1280 by 860 the corner's buttons cover no button, input or link of any screen tab, at the top or the foot", r);
     const q = await ct5run(undefined, 1024, 700);
     check(ct5ok(q), "ct5b at 1024 by 700 the corner's buttons cover no button, input or link of any screen tab, at the top or the foot", q);
+    const n = await ct5run(undefined, 546, 860);
+    check(ct5ok(n), "ct5d at 546 by 860 the corner's buttons cover no button, input or link of any screen tab, at the top or the foot", n);
   }
   domPlants.push(["ct5c lifting plant:corner-clear turns ct5a red",
     () => planted("src/template.html", "corner-clear", null, (url) => ct5run(url, 1280, 860), ct5ok)]);
