@@ -378,7 +378,7 @@ function branchCatalog(who,origin){
   if(flags.length) c.flags=flags;
   return c;
 }
-/* NO DATE LEAVES IN THE DESK'S OWN FILE (Claude α's decision 12, 2026-11-11): nothing in it tells the lead when the person
+/* NO DATE LEAVES IN THE DESK'S OWN FILE: nothing in it tells the lead when the person
    edited a card or a tag. The lead's Studio dates what it accepts by its own record, so the dates stay on this desk. */
 function undatedBranch(doc){
   (Array.isArray(doc&&doc.cards)?doc.cards:[]).forEach(c=>{ if(c&&typeof c==="object") delete c.changedAt; });

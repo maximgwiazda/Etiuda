@@ -178,7 +178,7 @@
      session but, in the desktop app, not the desk's saved settings, which only Reset's clearState(true) reaches; so in the
      app the first banner after the silent repair still offers that Reset, and the press marks it (eRescueTried). A crash
      that survives Reset too, or the silent repair in a browser where that repair reaches everything, is the code's,
-     "fault": no Reset, and nothing said against the settings (2026-11-10, the test architect's read). */
+     "fault": no Reset, and nothing said against the settings. */
   function rescueKind(tries, inHost, resetTried){
     if(tries<1) return "damaged";
     return inHost && !resetTried ? "damaged" : "fault";
@@ -423,7 +423,7 @@ button,a,label,select,summary,[role="button"]{cursor:default}
   --flag:#d98a1f; --flag-ink:#f2b45c;
   --ed:#409afc; --ed-soft:rgba(64,154,252,.16);
   --pl:#b795e8;; --go:#4ec98a; --go-soft:#132419;
-  --bub:#136adc; --bub-shadow:rgba(37,99,235,.30); /* a soft glow in its own colour, weaker than the light theme's (Max 2026-11-15, "ANd I agree with glow in dark mode."; the product designer's value) */
+  --bub:#136adc; --bub-shadow:rgba(37,99,235,.30); /* a soft glow in its own colour, weaker than the light theme's (the product designer's value) */
   --scroll-thumb:color-mix(in srgb,rgb(152,162,179) 40%,var(--bg));
   --scroll-thumb-hover:color-mix(in srgb,rgb(152,162,179) 75%,var(--bg));
   --bevel:inset 0 1px 0 rgba(255,255,255,.16),inset 0 -1px 0 rgba(0,0,0,.38),inset 1px 0 0 rgba(255,255,255,.05);
@@ -466,7 +466,7 @@ button,a,label,select,summary,[role="button"]{cursor:default}
   --flag:#d98a1f; --flag-ink:#f2b45c;
   --ed:#409afc; --ed-soft:rgba(64,154,252,.16);
   --pl:#b795e8;; --go:#4ec98a; --go-soft:#132419;
-  --bub:#136adc; --bub-shadow:rgba(37,99,235,.30); /* a soft glow in its own colour, weaker than the light theme's (Max 2026-11-15, "ANd I agree with glow in dark mode."; the product designer's value) */
+  --bub:#136adc; --bub-shadow:rgba(37,99,235,.30); /* a soft glow in its own colour, weaker than the light theme's (the product designer's value) */
   --scroll-thumb:color-mix(in srgb,rgb(152,162,179) 40%,var(--bg));
   --scroll-thumb-hover:color-mix(in srgb,rgb(152,162,179) 75%,var(--bg));
   --bevel:inset 0 1px 0 rgba(255,255,255,.16),inset 0 -1px 0 rgba(0,0,0,.38),inset 1px 0 0 rgba(255,255,255,.05);
@@ -585,7 +585,7 @@ input,textarea,[contenteditable="true"],[contenteditable=""],.mono,code,pre,.ec-
 *::-webkit-scrollbar-corner{background:transparent}
 
 /* THE TEST SERVICE BAND (host.js testServiceBand): a small dim mark fixed in the bottom right corner;
-   it takes no room and catches no pointer (the owner's word of 2026-11-20: the orange bar goes). */
+   it takes no room and catches no pointer (the orange bar goes). */
 #eTestBand{position:fixed;right:10px;bottom:6px;z-index:2147483645;height:auto;padding:0;background:none;color:var(--muted,#888);
   font-family:var(--sans);font-size:10px;line-height:1.2;opacity:.55;white-space:nowrap;pointer-events:none;user-select:none;-webkit-user-select:none}
 body.e-test-service{--e-tb-h:0px}
@@ -1717,7 +1717,7 @@ html.pilldrag, html.pilldrag .pill, html.pilldrag *{cursor:default!important}
    footer .nw), and the count stays outside the reservation. */
 /* A hint is a thin ring in its own colour, and the label stays quiet ink. The ring is the
    state. Selected pills still go white, and they keep the halo. The label keeps its bold
-   (Max, 2026-11-10: "Let's leave the bold font as it is"). */
+   weight. */
 .pill.hint{border-color:color-mix(in srgb,var(--accent) 55%,transparent);color:var(--dim);font-weight:650;
   box-shadow:none}
 /* the category the chosen intent actually belongs to (green ring when not selected) */
@@ -2151,8 +2151,8 @@ html.txtdrag, html.txtdrag .txt, html.txtdrag *{cursor:default!important;user-se
 .card.deck>.txt{z-index:var(--deck-z,1);
   transition:box-shadow var(--m-move) ease}
 /* The peek is a hit target: a click there opens the deck. A deck still dealing takes no pointer on its
-   slabs, so a click mid-deal reaches the front card beneath, as before the peek took clicks (D3, the
-   test architect's edit of 2026-11-10). */
+   slabs, so a click mid-deal reaches the front card beneath, as before the peek took clicks (D3).
+   */
 .card.deck.deck-moving>.txt.deck-back{pointer-events:none}
 .card.deck:not(.deck-open)>.txt.deck-back{
   transform:translateY(var(--deck-dy)) scaleX(var(--deck-sx));transform-origin:50% 100%;
@@ -4106,8 +4106,8 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 /* Inline words on a dotted ground clear only their own line width (with a 3px cushion) so
    multi-line blocks never carve out a rectangle beside a shorter line. Controls and icons
    carry an opaque canvas ground of their own size. */
-/* THE CLEARING IS THE DOTS' AND NOTHING ELSE'S (board 1019 (9), Max, 2026-11-21: "the dots' fading near text sometimes hides real
-   interface elements"). An inline box paints its background after every block's background and border in its stacking context, so the
+/* THE CLEARING IS THE DOTS' AND NOTHING ELSE'S (board 1019 (9): the dots' fading near text must not hide real
+   interface elements). An inline box paints its background after every block's background and border in its stacking context, so the
    3px spread painted over the top border of the box below a heading and the edge of a pane. The clearing therefore lies UNDER EVERYTHING
    (z-index -1, in the ground's own stacking context, which isolation gives it: the card area, the screen page, the first sign-in's left
    half). It also paints line by line, each line's after the one before's words, so a line's spread painted over the descenders of the
@@ -4292,7 +4292,7 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
    control and icon stand on the first line while single-line tiles keep their line centred. */
 .sx:not(.lm) .set-row{display:flex;flex-wrap:wrap;gap:8px 14px}
 .sx:not(.lm) .set-row{align-items:baseline;align-content:center} /* plant:settings-row-top */
-/* The control's words sit on the words' first line, so its middle is that line's middle (the designer, 2026-11-15), in a
+/* The control's words sit on the words' first line, so its middle is that line's middle, in a
    row of one line as of four. The icon has no line of its own: on the baseline its foot stands there, and 4.5px down (half
    its 20px less the 14px words' ascent above their line's middle, measured) its middle is that line's middle too, beside
    the control or above it. */

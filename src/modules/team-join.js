@@ -261,7 +261,7 @@ function syncLapseNotice(){
   });
 }
 /* The team's lead key seen in two hands, as the shell keeps it: "two" where the desk follows neither successor, "later"
-   where a key it followed on was handed on again. Claudette's words, 2026-11-01 01:04, the first sentence the notice's lead. */
+   where a key it followed on was handed on again. The copywriter's words, the first sentence the notice's lead. */
 function forkKept(v){
   if(!v||typeof v!=="object"||(v.kind!=="two"&&v.kind!=="later")) return null;
   const o={kind:v.kind,seen:v.seen===true};
@@ -331,7 +331,7 @@ function syncRelayRemoved(){
   relayGoneUp=want;
   if(!l) return;
   eNotice("eTeamRemoved", t("This team no longer includes this desk."),
-    /* Claudette's words, 2026-10-27 01:23. */
+    /* The copywriter's words. */
     t("A new invitation from the team leader is required to rejoin."), ()=>{
       relayGoneDismissed.add(want);
       if(relayGoneUp===want) relayGoneUp="";
@@ -553,7 +553,7 @@ function joinParts(){
   if(j && j.invite && j.state==="waiting"){
     const lead=String(j.invite.lead||"").trim()||t("the team leader");
     const joiningTitle=String(j.invite.lead||"").trim() ? t("Joining {LEAD}'s team").split("{LEAD}").join(lead) : t("Joining the team");
-    /* Cause, status and way forward, joined: Claudette's words, 2026-10-27 20:05, and the unkept status 21:11. */
+    /* Cause, status and way forward, joined: the copywriter's words. */
     if(j.left===true){
       const cause=t("This desk has left the team and keeps nothing the invitation gave it.");
       const status=(j.withdrawing===true && j.readonly===true)
@@ -571,11 +571,11 @@ function joinParts(){
     /* A request at a team's door, while it is taken back, is titled by that act: the copywriter's words. */
     let backTitle=joiningTitle;
     if(j.invite.door===true) backTitle=t("Withdrawing the request to join"); /* plant:door-withdraw-title */
-    /* Claudette's words, 2026-10-27. */
+    /* The copywriter's words. */
     if(j.withdrawing===true && j.readonly===true) return {title:backTitle,
       line:t("The request is withdrawn once the team's licence is renewed. Until then the team leader may still see it."),
       body:meta, acts:[]}; /* plant:c5-card-held */
-    /* Until the relay has taken the withdrawal the lead may still see the request, so the card says so, with nothing to press. Claudette's words, 2026-10-27. */
+    /* Until the relay has taken the withdrawal the lead may still see the request, so the card says so, with nothing to press. The copywriter's words. */
     if(j.withdrawing===true) return {title:backTitle,
       line:t("Withdrawing the request. The team leader may still see it for a short time."),
       body:meta, acts:[]}; /* plant:g2-card */
@@ -589,7 +589,7 @@ function joinParts(){
     let relayWait=t("Waiting for the team leader to accept this desk. The team's catalogs are open meanwhile.");
     if(j.invite.open!==true) relayWait=t("Waiting for the team leader to accept this desk. The team's catalog then opens automatically."); /* plant:wait-not-open */
     return {title:joiningTitle,
-      line:j.paused?t("The team leader's licence is paused, so no one can be accepted for now. This desk is accepted automatically once it is active again.") /* copywriter, 2026-10-30 00:20 */
+      line:j.paused?t("The team leader's licence is paused, so no one can be accepted for now. This desk is accepted automatically once it is active again.")
         :j.invite.relay?relayWait
         :t("Waiting for the team leader to accept this desk."),
       body:meta, acts:[["cancel",t("Cancel the request")]]};
@@ -606,7 +606,7 @@ function joinParts(){
       line:t("Asking again sends a new request."), body:meta, acts:[["ask",t("Ask again")],["load",t("Load another catalog file")]]};
   }
   if(j) return {title:t("Join a team"),
-    line:j.paused?t("The team leader's licence is paused, so no one can be accepted for now. This desk is accepted automatically once it is active again.") /* copywriter, 2026-10-30 00:20 */
+    line:j.paused?t("The team leader's licence is paused, so no one can be accepted for now. This desk is accepted automatically once it is active again.")
       :t("Waiting for the team leader to accept this desk."), body:meta,
     acts:[["cancel",t("Cancel the request")]]};
   const acts=[["load",t("Load another catalog file")]];
@@ -618,7 +618,7 @@ function joinParts(){
       :gone.lead?t("{LEAD}'s team no longer includes this desk").split("{LEAD}").join(gone.lead):t("The team no longer includes this desk");
     let hushLine=false;
     hushLine=gone.relayRemoved===true; /* plant:h35-hush-card */
-    /* Claudette's words, 2026-10-27. */
+    /* The copywriter's words. */
     if(hushLine) return {title:title,
       line:t("This desk is no longer a member of the team. Ask the team leader to admit it again."),
       body:"", acts:acts};

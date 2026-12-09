@@ -165,8 +165,8 @@ function tabCustomerName(tb){ return tb ? paxFirstName(tb.pax) : ""; } /* plant:
 function tabLabel(tb){
   if(tb){
     /* Only a rename made since names returned counts as manual. A session saved while renaming was retired
-       may still carry a title; it stays inert, so it never beats the customer's name or New chat (the test
-       architect's edit of 965, 2026-11-10). */
+       may still carry a title; it stays inert, so it never beats the customer's name or New chat.
+       */
     const manual = typeof tb.customName === "string" && tb.customName.trim() ? tb.customName.trim() : "";
     if(manual) return manual;
     const who=tabCustomerName(tb);

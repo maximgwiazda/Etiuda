@@ -19,7 +19,7 @@ const DEFAULT_PREFIX = "/relay/v1/";
 const REVOKED_PATH = "/etiuda/revoked";
 /* Set on the one fetch the Worker makes for that object. A client request does not carry it through. */
 const REVOKED_MARK = "etiuda-revoked";
-/* One lead key holds at most this many live teams. The number is Claudius's, 2026-10-28. The lead's object is named
+/* One lead key holds at most this many live teams. The lead's object is named
    lead:<key id>, outside the public table, and a team object answers whether it still holds its team on the held path. */
 const TEAMS_PER_LEAD = 25;
 /* A lead's list goes at the release that empties it; one a missed release left is asked again LEAD_KEEP_MS after its last change, and
@@ -274,9 +274,9 @@ function teamObject(deps) {
      count. At the bound, each listed team's object is asked once and a dead id is dropped before the new one is refused.
      A reserve answers whether it added the rt: a place it did not add is not the caller's to give back. */
   /* A listed id reserved again (a retried create) while a reserve or the alarm was asking: it may hold by the time the list is
-     written, so an ask's earlier "dead" for it no longer drops it (finding 4 of the fifth Grok review of Part A, board 1003). Any id
+     written, so an ask's earlier "dead" for it no longer drops it (finding 4 of the fifth review of Part A, board 1003). Any id
      reaffirmed in this wake is kept, whenever its repeat came, since its create may not have run when a later reserve or the alarm
-     asks (the test architect's read of db7889a9). A miss leaves an id listed, never one dropped; the next wake's reap asks again. */
+     asks. A miss leaves an id listed, never one dropped; the next wake's reap asks again. */
   const reaffirmed = new Set();
   function reaffirm(rt) {
     reaffirmed.add(rt);
@@ -320,7 +320,7 @@ function teamObject(deps) {
         if (!holds) dead.add(id);
       }
     }
-    /* Another reserve may have written the list while this one asked (finding 5 of the fourth Grok review of 3cc09cb5): the list is
+    /* Another reserve may have written the list while this one asked (finding 5 of the fourth review of 3cc09cb5): the list is
        read again after the asks, the ids found dead are dropped from what stands now, and the count, the push and the write are one
        atomic step, so a place another reserve took is counted. The alarm follows the step. */
     const step = deps.store.atomic(() => {

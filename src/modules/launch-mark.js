@@ -1,4 +1,4 @@
-/* THE OPENING (board 957, Claudia handover 2026-11-03, Max decisions 30 and 31):
+/* THE OPENING (board 957, decisions 30 and 31):
  * First-round variant A, the desk's turn phiIcon 90 degrees (c-open), ink #2881ea over window ground (theme token),
  * landing in the header's corner mark (.brand svg) with no jump, then the window arriving; nothing of UI before landing.
  * Under reduced motion: no opening; window shows as soon as ready, corner mark still. A key, click or wheel skips it. */
@@ -21,7 +21,7 @@ const TIMING = {
   ARRIVE: 3.25
 };
 
-/* THE PAGE IS NEVER LEFT HIDDEN (the test architect, 2026-11-03 03:04): whatever happens to the frames or to the page's
+/* THE PAGE IS NEVER LEFT HIDDEN: whatever happens to the frames or to the page's
    ready, the window is given way 1.5 s after the opening would have arrived. A page shown before ready beats one never shown. */
 const FAILSAFE_MS = Math.round(TIMING.ARRIVE * 1000) + 1500;
 /* A gap shorter than a 240 Hz frame is a repeated stamp, not a display frame: counted, it would cap every later
@@ -547,7 +547,7 @@ function launchMark(opts) {
       }
       /* Pressed at the release, as a native click is, and only when the up is on the same control, so a drag
          or a selection begun in the flight stays one; with the release's modifiers, which the pills' Ctrl+click
-         reads (the test architect's read, 2026-11-03). */
+         reads. */
       if (onVeil && (e.button == null || e.button === 0) && win && win.addEventListener) {
         const onUp = u => {
           win.removeEventListener("pointerup", onUp, true);
@@ -602,7 +602,7 @@ function launchMark(opts) {
   armFailsafe();
 
   if (isStillMotion) {
-    /* NO OPENING UNDER REDUCED MOTION (Max, 2026-11-03 02:33): nothing is drawn over the
+    /* NO OPENING UNDER REDUCED MOTION: nothing is drawn over the
        window, which shows as soon as the page is ready, the corner mark still. */
     const stillVeil = doc && doc.createElement ? doc.createElement("div") : null;
     waitReady.then(() => giveWay("still"));

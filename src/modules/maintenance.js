@@ -694,7 +694,7 @@ registerScreen("maintenance", {
 
 function openMaintenance(backFn){
   /* An editor holding typed, unsaved changes keeps them: the shortcut does nothing rather than close it with no way
-     back (the test architect, 2026-11-09). A clean modal closes before Maintenance comes forward. */
+     back. A clean modal closes before Maintenance comes forward. */
   if(typeof modalFront === "function" && modalFront() && typeof edDirty === "function" && edDirty()){ /* plant:mt-dirty-keep */
     try { toast(t("Maintenance can open once the edit in progress is saved or cancelled.")); } catch(_) {}
     return;

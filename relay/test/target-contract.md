@@ -197,7 +197,7 @@ A swap of id, team, epoch, counter or `supersedes` fails closed as `bad-signatur
 
 ## Choices the model made
 
-These are the places the note lists a field and does not fix the bytes, or names a keep and does not say where. The model does the following. Each one is a question for the lead engineer.
+These are the places the note lists a field and does not fix the bytes, or names a keep and does not say where. The model does the following. Each one is a question for the maintainers.
 
 1. Hello bytes are the line form above. The nonce is single-use and team-scoped. It stays valid while `now - issued` is at most 5 minutes (300000 ms) and is `nonce-stale` one millisecond later. A spent nonce is `hello-replay`, and that check comes first.
 2. The counter floor and the `rev` floor survive `restart`. Sessions do not. The floor is per writer and epoch, and `rev` is per team, lead key and epoch. A new epoch starts at counter 1 and `rev` 1. A deletion uses the same writer floor as a file, and a replayed deletion does not remove the later body.

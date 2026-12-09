@@ -4,7 +4,7 @@
    reg tool at its fixed system path, asked for three keys, each once a read: machine policy, then either the user's or the machine's Internet Settings and
    Connections. A second program, or a key beside those, is a change to that program's check first. The read before Chromium starts
    waits for its answer (execFileSync); a read again while the desk runs never does (execFile), so a slow reg tool freezes nothing
-   (the test architect's read of Grok's review 7, 2026-11-15).
+   (review 7).
    CommonJS, so a shell can require it. */
 const { execFile, execFileSync } = require("node:child_process");
 
