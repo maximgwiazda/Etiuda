@@ -12,6 +12,7 @@ const SLOTS = [
   "loadCatalogFromFolder",
   "offerPickedCatalog",
   "openManage",
+  "closeToLibrary",
   "mgCardsIn",
   "openCategoryEditor",
   "openIntentEditor",

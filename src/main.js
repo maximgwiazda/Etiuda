@@ -276,6 +276,7 @@ function boot(){
     openCategoryEditor: editors.openCategoryEditor,
     openIntentEditor: editors.openIntentEditor,
     openManage: manage.openManage,
+    closeToLibrary: manage.closeToLibrary,
     mgCardsIn: manage.mgCardsIn,
     syncSampleMark: catalogFile.syncSampleMark,
     scheduleDeskBranch: catalogFile.scheduleDeskBranch,

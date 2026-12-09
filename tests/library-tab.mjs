@@ -3,7 +3,8 @@
  *   node tests/library-tab.mjs     exit code is the number of failed checks, capped at 63
  *
  * The Library opens as a named tab through the screen tabs mechanism: the Menu's Library opens a tab
- * named Library, a second open fronts the one tab, an editor opened from it closes back onto it,
+ * named Library, a second open fronts the one tab, an editor opened from it closes back onto it while
+ * the Library is in front and stays in the tab in front otherwise,
  * Earlier versions is a page inside it whose Back returns to the list, and the desk started again in
  * place (a catalog loaded, put down or cleared) comes back on the Library's tab.
  *
@@ -199,9 +200,9 @@ function parseInto(root, html) {
   }
   if (at < html.length) stack[stack.length - 1].appendChild(new TextNode(html.slice(at)));
 }
-/* Compound selectors joined by descendant spaces or `>`, `:scope >` at the head, `:not(...)` over one simple
+/* Compound selectors joined by descendant spaces or `>`, `:scope >` at the head, `:checked`, `:not(...)` over one simple
    selector, and lists joined by commas. Anything else throws, so a gap here is a red leg, never a quiet miss. */
-const SIMPLE = String.raw`#[\w-]+|\.[\w-]+|\[[\w-]+(?:=(?:"[^"]*"|[\w-]+))?\]`;
+const SIMPLE = String.raw`#[\w-]+|\.[\w-]+|\[[\w-]+(?:=(?:"[^"]*"|[\w-]+))?\]|:checked`;
 const COMPOUND = new RegExp("^([a-zA-Z][\\w-]*|\\*)?((?:" + SIMPLE + "|:not\\((?:" + SIMPLE + ")\\))*)$");
 function parts(sel) { return String(sel).trim().replace(/\s*>\s*/g, " > ").split(/\s+/); }
 function compound(el, c) {
@@ -209,7 +210,8 @@ function compound(el, c) {
   if (!m) throw new Error("stub page: selector " + c);
   if (m[1] && m[1] !== "*" && el.localName !== m[1].toLowerCase()) return false;
   const bits = m[2].match(new RegExp(":not\\((?:" + SIMPLE + ")\\)|" + SIMPLE, "g")) || [];
-  const one = b => b[0] === "#" ? el.id === b.slice(1)
+  const one = b => b === ":checked" ? !!el.checked
+    : b[0] === "#" ? el.id === b.slice(1)
     : b[0] === "." ? el.classList.contains(b.slice(1))
     : (() => { const q = /^\[([\w-]+)(?:=(?:"([^"]*)"|([\w-]+)))?\]$/.exec(b); const v = q[2] ?? q[3];
         return v === undefined ? el.hasAttribute(q[1]) : el.getAttribute(q[1]) === v; })();
@@ -372,6 +374,8 @@ const AS = await import(MOD("app-state.js"));
 const CM = await import(MOD("content-model.js"));
 const RB = await import(MOD("rebuild.js"));
 const RD = await import(MOD("render.js"));
+const DLG = await import(MOD("dialog.js"));
+const CE = await import(MOD("card-editor.js"));
 /* A catalog is in use, as on every desk this leg stands for but the empty one: with none, the Library is Catalog & data alone (the first hour,
    finding 23; held in tests/desk-small-findings.mjs). Held as a stored document, the smallest the desk reads as one. */
 const ST0 = await import(MOD("storage.js"));
@@ -391,6 +395,7 @@ H.hooks.railRelKeys = () => [];
 H.hooks.tourActive = () => false;
 H.hooks.shedWordmarkW = () => 0;
 H.hooks.openManage = (...a) => MG.openManage(...a);
+H.hooks.closeToLibrary = (...a) => MG.closeToLibrary(...a);
 H.hooks.mgCardsIn = (...a) => MG.mgCardsIn(...a);
 H.hooks.openIntentEditor = (...a) => ED.openIntentEditor(...a);
 H.hooks.openCategoryEditor = (...a) => ED.openCategoryEditor(...a);
@@ -1505,11 +1510,41 @@ await checkAsync("L29 when a catalog arrives, the greyed sections come back, eac
     || JSON.stringify({ before, after });
 });
 
+/* Closing an editor leaves the person in the tab they are in: opened from the Library, minimised, the conversation clicked,
+   brought back and closed there, by each way out: Cancel, the X or a short Esc, and the card editor's Cancel. */
+check("L30 an editor opened from the Library and closed in a conversation leaves that conversation in front", () => {
+  if (wired) return wired;
+  const run = (open, close) => {
+    if (STAB.screenOn !== "library") MG.openManage();
+    const opened = open();
+    if (opened !== true) return { opened };
+    const rested = DLG.edMinimise() && DLG.edResting();
+    const sid = conversations()[0].getAttribute("data-sid");
+    const convOn = () => conversations().some(b => b.getAttribute("data-sid") === sid && b.classList.contains("on"));
+    conversations()[0].click();
+    const inConv = STAB.screenOn === "" && convOn();
+    const back = DLG.edFabPress() && DLG.modalFront();
+    close();
+    return { rested, inConv, back, closed: modal().hidden, screenOn: STAB.screenOn, convOn: convOn(),
+      libraryKept: STAB.screens.includes("library") && libraryStrip().length === 1 };
+  };
+  const intent = () => { const b = host().querySelector("#mgAddIntent"); if (!b) return "no New intent"; b.click(); return !!$("#ieCancel"); };
+  const card = () => { CE.openCardEditor(null, "", true); return !!$("#meCancel"); };
+  const legs = {
+    cancel: run(intent, () => $("#ieCancel").click()),
+    x: run(intent, () => DLG.dismissModal()),
+    card: run(card, () => $("#meCancel").click()),
+  };
+  const good = r => r.rested && r.inConv && r.back && r.closed && r.screenOn === "" && r.convOn && r.libraryKept;
+  return Object.values(legs).every(good) || JSON.stringify(legs);
+});
+
 /* ================================================================================================
    THE FAILURE PATHS: each plant lifted in a scratch copy of src/, the leg it guards run there by a child.
    ================================================================================================ */
 const PLANTS = [
   { tag: "library-editor-closes-back", file: "manage.js", leg: "L3" },
+  { tag: "editor-close-keeps-tab", file: "manage.js", leg: "L30" },
   { tag: "restart-keeps-screen", file: "restart.js", leg: "L5" },
   { tag: "library-page-open", file: "manage.js", leg: "L16" },
   { tag: "clear-keep-list", file: "local-memory.js", leg: "L18" },

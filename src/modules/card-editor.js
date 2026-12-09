@@ -381,7 +381,7 @@ function openCardEditor(id, presetCat, fromManage){
   const nx=nextReplies(existing, base, base ? pack.overrides[id] : null);
   const backToManage=!!fromManage;
   function doneCardEditor(){
-    if(backToManage) hooks.openManage();
+    if(backToManage) hooks.closeToLibrary();
     else closeModal();
   }
   openDialog({

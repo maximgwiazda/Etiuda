@@ -31,7 +31,7 @@ function openCategoryEditor(k,fromPill){
   applyCatsToGlobal();
   /* Opened from the category bar rather than from the Library, the way back is OUT, not into a
      screen the user never asked for. Cancel, Save and Delete all use it. */
-  const leave=()=>{ if(fromPill) closeModal(); else hooks.openManage(); };
+  const leave=()=>{ if(fromPill) closeModal(); else hooks.closeToLibrary(); };
   const canDelete=!(cardCounts[k]||0);
   /* A category the user made has no catalog version behind it, so there is nothing to reset TO. */
   const isCustomCat=!!(pack.customCats && pack.customCats[k]) && !BASE_CATS[k];
@@ -59,7 +59,7 @@ function openCategoryEditor(k,fromPill){
     'aria-label="'+esc(E_HUE_NAMES[i]||("Colour "+(i+1)))+'" '+
     'aria-pressed="'+(i===slot?"true":"false")+'"><i></i></button>').join("");
   openDialog({
-    back: fromPill?null:()=>hooks.openManage(),
+    back: fromPill?null:()=>hooks.closeToLibrary(),
     title: "Edit category",
     place: "category",
     entry: k,
@@ -273,7 +273,7 @@ function openIntentEditor(idx, fromManage){
   if(edAlreadyOpen("intent", id)) return;
   const backToManage=!!fromManage;
   function doneIntentEditor(){
-    if(backToManage) hooks.openManage();
+    if(backToManage) hooks.closeToLibrary();
     else closeModal();
   }
   /* `cat` is still read and written so a catalog round-trips unchanged, but nothing in the
