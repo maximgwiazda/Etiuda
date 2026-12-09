@@ -71,6 +71,7 @@ const SLOTS = [
   "currentCatalog",
   "storedCatalog",
   "saveOwnWork",
+  "betweenConversations",
 ];
 
 const hooks = Object.create(null);

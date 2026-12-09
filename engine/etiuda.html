@@ -7372,7 +7372,8 @@ What is typed here stays in this browser.`;
     "writeDeskBranch",
     "currentCatalog",
     "storedCatalog",
-    "saveOwnWork"
+    "saveOwnWork",
+    "betweenConversations"
   ];
   var hooks = /* @__PURE__ */ Object.create(null);
   function wireHooks(map) {
@@ -9034,6 +9035,12 @@ What is typed here stays in this browser.`;
     "This desk carries on as it is until the update is loaded.": "Do wczytania aktualizacji stanowisko działa bez zmian.",
     "Revision {E} loaded: {COUNTS}": "Wczytano wydanie {E}: {COUNTS}",
     "Rev {R} loaded: {COUNTS}": "Wczytano wersję {R}: {COUNTS}",
+    "Revision {E} loaded from the team leader: {COUNTS}": "Wczytano wydanie {E} od lidera zespołu: {COUNTS}",
+    "Rev {R} loaded from the team leader: {COUNTS}": "Wczytano wersję {R} od lidera zespołu: {COUNTS}",
+    "Revision {E} loaded from the team leader.": "Wczytano wydanie {E} od lidera zespołu.",
+    "Rev {R} loaded from the team leader.": "Wczytano wersję {R} od lidera zespołu.",
+    "Load revision {E} from the team leader now": "Wczytaj teraz wydanie {E} od lidera zespołu",
+    "Load rev {R} from the team leader now": "Wczytaj teraz wersję {R} od lidera zespołu",
     "Changed in revision {E}": "Zmieniona w wydaniu {E}",
     "Changed in rev {R}": "Zmieniona w wersji {R}",
     "New in revision {E}": "Nowa w wydaniu {E}",
@@ -13550,6 +13557,7 @@ What is typed here stays in this browser.`;
     applyTabWidths: () => applyTabWidths,
     askClose: () => askClose,
     beginTabRename: () => beginTabRename,
+    betweenConversations: () => betweenConversations,
     cancelTabRename: () => cancelTabRename,
     clearTabRename: () => clearTabRename,
     closeActiveTab: () => closeActiveTab,
@@ -15203,6 +15211,14 @@ What is typed here stays in this browser.`;
   function tabHasWork(tb) {
     if (!tb) return false;
     return !!(String(tb.pax || "").trim() || String(tb.intentBox || "").trim() || String(tb.intentText || "").trim() || tb.cats && tb.cats.length || tb.intentIdxs && tb.intentIdxs.length);
+  }
+  function betweenConversations() {
+    if (screenOn) return false;
+    if (modalEl && !modalEl.hidden) return false;
+    const list2 = $("#tabsListMenu");
+    if (editingTabId != null || list2 && !list2.hidden) return false;
+    snapshotActiveTab();
+    return !tabs.some(tabHasWork);
   }
   function closeAllTabs() {
     snapshotActiveTab();
@@ -21918,12 +21934,14 @@ What is typed here stays in this browser.`;
     catalogTrust: () => catalogTrust,
     heldCatalogSigner: () => heldCatalogSigner,
     heldCatalogTrust: () => heldCatalogTrust,
+    heldLed: () => heldLed,
     keyPrintOf: () => keyPrintOf,
     rearmTrustRecheck: () => rearmTrustRecheck,
     recheckHeldTrust: () => recheckHeldTrust,
     recordCatalogTrust: () => recordCatalogTrust,
     settleHeldTrust: () => settleHeldTrust,
     settleHeldTrustWithin: () => settleHeldTrustWithin,
+    signedAsHeld: () => signedAsHeld,
     trustLed: () => trustLed,
     trustMarkHtml: () => trustMarkHtml,
     trustOfferLine: () => trustOfferLine,
@@ -21934,6 +21952,7 @@ What is typed here stays in this browser.`;
   var TRUST_KEY = "CatalogTrust";
   var SIGNER_KEY = "CatalogSigner";
   var SIGNER_PUB_KEY = "CatalogSignerPub";
+  var LED_KEY = "CatalogLed";
   var TRUST_WAIT_MS = 2e3;
   var TRUST_OF = typeof WeakMap === "function" ? /* @__PURE__ */ new WeakMap() : null;
   function keyPrintOf(pubHex) {
@@ -22025,6 +22044,8 @@ What is typed here stays in this browser.`;
     const e = trustEntry(c), pub = state === V2_SIG_VALID && e ? e.pub : "";
     if (pub) nsSet(SIGNER_PUB_KEY, pub);
     else nsDel(SIGNER_PUB_KEY);
+    if (pub && e.led) nsSet(LED_KEY, "1");
+    else nsDel(LED_KEY);
   }
   function recordCatalogTrust(c) {
     holdTrust(c, trustSettled(c));
@@ -22034,6 +22055,13 @@ What is typed here stays in this browser.`;
   }
   function heldCatalogSigner() {
     return nsGet(SIGNER_KEY) || "";
+  }
+  function heldLed() {
+    return heldCatalogTrust() === V2_SIG_VALID && nsGet(LED_KEY) === "1";
+  }
+  function signedAsHeld(c) {
+    const e = trustEntry(c), pub = nsGet(SIGNER_PUB_KEY) || "";
+    return !!e && e.state === V2_SIG_VALID && !!e.pub && e.pub === pub;
   }
   var trustRechecked = false;
   function rearmTrustRecheck() {
@@ -22054,7 +22082,10 @@ What is typed here stays in this browser.`;
     let lowered = false;
     return eCatalogLeads().then((leads) => {
       const pub = nsGet(SIGNER_PUB_KEY) || "";
-      if (!leads.length || heldCatalogTrust() !== V2_SIG_VALID || leads.some((l) => l.public === pub)) return;
+      const led = heldCatalogTrust() === V2_SIG_VALID && !!pub && leads.some((l) => l.public === pub);
+      if (led) nsSet(LED_KEY, "1");
+      else nsDel(LED_KEY);
+      if (!leads.length || heldCatalogTrust() !== V2_SIG_VALID || led) return;
       const unconfirmed = () => {
         nsSet(TRUST_KEY, V2_SIG_UNKNOWN);
         nsDel(SIGNER_KEY);
@@ -38414,7 +38445,7 @@ What is typed here stays in this browser.`;
     localChangesHeld: () => localChangesHeld
   });
   function catalogKeep() {
-    return [E_CATALOG_STORE, E_CATALOG_KEY, nsKey("Sample"), nsKey("DeskMark"), nsKey("CatalogTrust"), nsKey("CatalogSigner"), nsKey("CatalogSignerPub"), nsKey("CatalogFrom")];
+    return [E_CATALOG_STORE, E_CATALOG_KEY, nsKey("Sample"), nsKey("DeskMark"), nsKey("CatalogTrust"), nsKey("CatalogSigner"), nsKey("CatalogSignerPub"), nsKey("CatalogLed"), nsKey("CatalogFrom")];
   }
   var CLEAR_KEEP_LAYER = ["Stats", "Days", "Exported", "LooseId", "Shared", "SharedOwn", "SharedFile", "EditionMarks"];
   var CLEAR_KEEP_PACK = ["v", "baseCards", "useCounts", "useAt", "intentCounts", "searchMisses", "langs", "days", "dayIds", "daysSince"];
@@ -39643,6 +39674,15 @@ What is typed here stays in this browser.`;
     if (active && eCatalogSignature(active) === sig) return false;
     const revOlder = !!active && String(c && c.id || "") !== "" && String(c.id) === String(active.id || "") && +c.rev < (+active.rev || 0);
     if (revOlder && !src.asked && heldKeyCovers(c) && (heldCatalogTrust() === "" || heldCatalogTrust() === V2_SIG_VALID)) return false;
+    const leadNext = !src.leadChecked && leadNextMaybe(c, src, active);
+    if (leadNext) {
+      whenTrusted(c).then((state) => {
+        const ours = state === V2_SIG_VALID && trustLed(c) && signedAsHeld(c);
+        if (ours) loadAtGap(c, src);
+        else eOfferCatalogDialog(c, Object.assign({}, src, { leadChecked: true }));
+      });
+      return true;
+    }
     if (!src.force && src.refusedKey && nsGet(src.refusedKey) === sig) {
       leaveWaiting(c, src, active);
       return false;
@@ -39813,6 +39853,59 @@ What is typed here stays in this browser.`;
     ));
     return true;
   }
+  function leadNextMaybe(c, src, active) {
+    if (!active || !heldLed() || src.asked || src.reopened || typeof src.accept !== "function") return false;
+    if (src.offTeam) return false;
+    return isCatalogUpdate(c, active) && String(c.id || "") !== "" && String(c.id) === String(active.id || "") && +c.rev > (+active.rev || 0) && underHeldKey(c) && !catalogEditionOlder(c.version, active.version);
+  }
+  var GAP_EVERY_MS = 2e3;
+  var gapNext = null;
+  var gapTimer = 0;
+  function loadAtGap(c, src) {
+    if (gapNext && +gapNext.c.rev > +c.rev) return;
+    gapNext = { c, src };
+    tryGap();
+  }
+  function tryGap() {
+    clearTimeout(gapTimer);
+    gapTimer = 0;
+    const w = gapNext, held = storedCatalog();
+    if (!w) return;
+    if (!leadStillDue(w, held)) {
+      gapNext = null;
+      paintCatWaiting();
+      return;
+    }
+    if (!atGap()) {
+      gapTimer = setTimeout(tryGap, GAP_EVERY_MS);
+      if (gapTimer && gapTimer.unref) gapTimer.unref();
+      paintCatWaiting();
+      return;
+    }
+    loadLeadNow();
+  }
+  function loadLeadNow() {
+    const w = gapNext, held = storedCatalog();
+    clearTimeout(gapTimer);
+    gapTimer = 0;
+    gapNext = null;
+    if (!leadStillDue(w, held)) {
+      paintCatWaiting();
+      return;
+    }
+    acceptOffer(w.c, eCatalogSignature(w.c), w.src, { held, changes: editionChanges(held, w.c, pack), name: editionNameOf(w.c), told: true });
+  }
+  function leadStillDue(w, held) {
+    return !!w && !!held && heldLed() && eCatalogSignature(held) !== eCatalogSignature(w.c) && isCatalogUpdate(w.c, held) && +w.c.rev > (+held.rev || 0);
+  }
+  function atGap() {
+    const up = (n) => !!n && !n.hidden && !n.classList.contains("e-gone");
+    const tour = typeof hooks.tourActive === "function" && !!hooks.tourActive();
+    const lanes = !!document.body && document.body.classList.contains("e-lanes");
+    const asking = Array.from(document.querySelectorAll(".bub-ask")).some((n) => up(n) && n.getAttribute("role") !== "status");
+    if (doorHolds() || tour || lanes || asking || up(document.getElementById("eUndo"))) return false;
+    return typeof hooks.betweenConversations === "function" && !!hooks.betweenConversations();
+  }
   function acceptOffer(c, sig, src, ed) {
     const marks = ed ? editionMarksFrom(ed.held, ed.changes, ed.name) : null;
     const was = ed ? keepEditionMarks(c, marks) : null;
@@ -39822,7 +39915,9 @@ What is typed here stays in this browser.`;
       paintCatWaiting();
       if (!ed || !landed) return;
       const counts2 = editionCountWords(ed.changes.counts);
-      if (counts2.length) toast(editionSaid(ed.name, t("Rev {R} loaded: {COUNTS}"), t("Revision {E} loaded: {COUNTS}")).split("{COUNTS}").join(counts2.join(", ")));
+      const told = !!ed.told;
+      if (told) toast(counts2.length ? editionSaid(ed.name, t("Rev {R} loaded from the team leader: {COUNTS}"), t("Revision {E} loaded from the team leader: {COUNTS}")).split("{COUNTS}").join(counts2.join(", ")) : editionSaid(ed.name, t("Rev {R} loaded from the team leader."), t("Revision {E} loaded from the team leader.")));
+      else if (counts2.length) toast(editionSaid(ed.name, t("Rev {R} loaded: {COUNTS}"), t("Revision {E} loaded: {COUNTS}")).split("{COUNTS}").join(counts2.join(", ")));
       if (marks) washEdition(marks);
     });
   }
@@ -39888,9 +39983,10 @@ What is typed here stays in this browser.`;
     if (!el) return;
     const held = storedCatalog();
     if (edWaiting && !(isCatalogUpdate(edWaiting.c, held) && eCatalogSignature(edWaiting.c) !== eCatalogSignature(held) && !catalogEditionOlder(edWaiting.c.version, held.version))) edWaiting = null;
+    const lead = gapNext ? gapNext.c : null;
     let dot = el.querySelector(".cn-dot");
-    el.classList.toggle("is-waiting", !!edWaiting);
-    if (!edWaiting) {
+    el.classList.toggle("is-waiting", !!(lead || edWaiting));
+    if (!lead && !edWaiting) {
       if (dot) dot.remove();
       ["role", "tabindex", "title", "aria-label"].forEach((a) => el.removeAttribute(a));
       el.onclick = el.onkeydown = null;
@@ -39902,18 +39998,22 @@ What is typed here stays in this browser.`;
       dot.setAttribute("aria-hidden", "true");
       el.insertBefore(dot, el.firstChild);
     }
-    const words = editionSaid(editionNameOf(edWaiting.c), t("Show rev {R}, waiting to be loaded"), t("Show revision {E}, waiting to be loaded"));
+    const words = lead ? editionSaid(editionNameOf(lead), t("Load rev {R} from the team leader now"), t("Load revision {E} from the team leader now")) : editionSaid(editionNameOf(edWaiting.c), t("Show rev {R}, waiting to be loaded"), t("Show revision {E}, waiting to be loaded"));
     el.setAttribute("role", "button");
     el.setAttribute("tabindex", "0");
     el.setAttribute("title", words);
     el.setAttribute("aria-label", words);
-    el.onclick = reopenWaiting;
+    el.onclick = pressWaiting;
     el.onkeydown = (e) => {
       if (e.key !== "Enter" && (e.key !== " " || !focusRingOn(el))) return;
       e.preventDefault();
       e.stopPropagation();
-      if (!e.repeat) reopenWaiting();
+      if (!e.repeat) pressWaiting();
     };
+  }
+  function pressWaiting() {
+    if (gapNext) loadLeadNow();
+    else reopenWaiting();
   }
   function reopenWaiting() {
     const w = edWaiting, up = document.getElementById("eCatalogOffer");
@@ -40031,6 +40131,11 @@ What is typed here stays in this browser.`;
     }
     if (edWaiting && edWaiting.src && edWaiting.src.fromList && !listingHolds(edWaiting.c, edWaiting.src.file, files)) {
       edWaiting = null;
+      paintCatWaiting();
+    }
+    if (gapNext && gapNext.src && gapNext.src.fromList && !listingHolds(gapNext.c, gapNext.src.file, files)) {
+      gapNext = null;
+      clearTimeout(gapTimer);
       paintCatWaiting();
     }
   }
@@ -40233,7 +40338,7 @@ What is typed here stays in this browser.`;
         return false;
       }
       const offer = () => {
-        eOfferCatalog(c, f.name, eCatalogFolder(), false, false, false);
+        eOfferCatalog(c, f.name, eCatalogFolder(), false, false, false, !!got.notOnTeam);
         return true;
       };
       return mustBeValid ? whenTrusted(c).then((s) => s === V2_SIG_VALID && offer()) : offer();
@@ -47411,7 +47516,8 @@ What is typed here stays in this browser.`;
       restartDesk,
       takeSyncedDesk,
       runShortcut,
-      saveOwnWork
+      saveOwnWork,
+      betweenConversations
     });
     putLang(lsGet("eLang") || uiLang());
     grabDom();

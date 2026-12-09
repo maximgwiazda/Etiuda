@@ -16,7 +16,7 @@ import { syncIntentClearBtns } from "./intent-clear.js";
 import { intentEscapeStep } from "./escape-ladder.js";
 import { syncRoleDrum, soleRole } from "./role-drum.js";
 import { getHandGender, putHandGender, syncGenderGlyph } from "./gender-drum.js";
-import { pax, intentEl, roleSel, $, focusRingOn } from "./dom.js";
+import { pax, intentEl, roleSel, modalEl, $, focusRingOn } from "./dom.js";
 import { hangBubble } from "./bubble.js";
 import { lang, intentIdxs, intentText, cats, entrySel, setIntentIdxs, setIntentText, setCats, putEntrySel, setPickRun } from "./app-state.js";
 import { hooks } from "./hooks.js";
@@ -805,6 +805,17 @@ function tabHasWork(tb){
   return !!(String(tb.pax||"").trim() || String(tb.intentBox||"").trim()
     || String(tb.intentText||"").trim() /* plant:role-not-work */
     || (tb.cats&&tb.cats.length) || (tb.intentIdxs&&tb.intentIdxs.length));
+}
+/* BETWEEN CONVERSATIONS, for a change the desk makes on its own: no conversation holds work (tabHasWork, the test closing the
+   window asks by), no screen is in front, and no dialog or editor is open, a minimised one included. */
+function betweenConversations(){
+  if(screenOn) return false;
+  if(modalEl && !modalEl.hidden) return false; /* plant:gap-no-editor */
+  // A tab's name being typed, or the list of open tabs standing, is lost to the strip drawn again.
+  const list=$("#tabsListMenu");
+  if(editingTabId!=null || (list && !list.hidden)) return false; /* plant:gap-no-rename */
+  snapshotActiveTab();
+  return !tabs.some(tabHasWork); /* plant:gap-no-work */
 }
 /* One blank tab is what "all closed" means - the same end state closing the last tab
    already produces, and it keeps that tab's id so the strip does not blink. */
@@ -1896,7 +1907,7 @@ export {
   tabSaveTimer,
   tabInsertAnimating,
   turnScreenTabToCards,
-  tabLabel, TAB_FLOOR_W, reopenClosedTab, closeAllTabs, closeAllScreenTabs, escapeHeld, escapeHoldBegins, escapeHoldYielded, askClose, closeTabById, closeOtherTabs, closedTabCount, activeTabName,
+  tabLabel, TAB_FLOOR_W, reopenClosedTab, closeAllTabs, closeAllScreenTabs, escapeHeld, escapeHoldBegins, escapeHoldYielded, askClose, betweenConversations, closeTabById, closeOtherTabs, closedTabCount, activeTabName,
   beginTabRename, finishTabRename, cancelTabRename, clearTabRename, moveTab, getTabOrder, tabOrder,
   drawTabList, syncTabList, openTabList, closeTabList, wireTabListBeforeOpen
 };

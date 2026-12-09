@@ -13,6 +13,10 @@
  * ntr5  a role alone is not work, inherited, chosen or the catalog's one: closing the window asks nothing and closing all tabs keeps nothing; a name typed is work
  * ntr6  a tab session written with no role is read back with the one role of a catalog that has one
  * ntr7  the + button's title is the name and its key, and no list of what a new tab clears
+ * ntr8  between conversations, the moment the desk may load a revision by itself: no conversation, in front or behind, holds a
+ *       name, a search typed or a pick (a role alone is none), and no screen is in front; a conversation closed makes the gap
+ * ntr9  and no dialog or editor is open, a minimised editor included
+ * ntr10 and no tab's name is being typed and the list of open tabs is not standing
  *
  * Every check has a plant (the deciding line put back as it was, in a scratch copy of the tree) that turns it red.
  * Exit code is the number of failed checks.
@@ -133,7 +137,7 @@ tabsWrap.appendChild(tabsBar);
 const screenHost = el({ id: "screenHost" });
 const fillsEl = el({ className: "fills", kids: [pax, box] });
 const byId = { "#toast": toastEl, "#pax": pax, "#roleSel": roleEl, "#roleDrum": drum, "#intent": box, "#tabsBar": tabsBar, "#tabsWrap": tabsWrap,
-  "#screenHost": screenHost, "#modal": el({ id: "modal", hidden: true }), "#modalCard": el({ id: "modalCard" }), ".fills": fillsEl };
+  "#screenHost": screenHost, "#modal": el({ id: "modal", hidden: true }), "#tabsListMenu": el({ id: "tabsListMenu", hidden: true }), "#modalCard": el({ id: "modalCard" }), ".fills": fillsEl };
 const bodyKids = [tabsWrap, fillsEl, screenHost];
 const body = el({ tagName: "BODY", kids: bodyKids, appendChild: (n) => { bodyKids.push(n); n.parentNode = body; n.parentElement = body; return n; }, removeChild: (n) => { n.gone = true; } });
 bodyKids.forEach((k) => { k.parentNode = body; k.parentElement = body; });
@@ -297,6 +301,66 @@ async function ntr7() {
 }
 if (want("ntr7")) { EXPECTED += 1; await ntr7(); }
 
+/* ---- ntr8 ----------------------------------------------------------------------------------------------------------------------- */
+async function ntr8() {
+  start(SEVERAL, [["t-a", "", "Anna"], ["t-b", "", ""]], "t-a");
+  const idle = T.betweenConversations();
+  start(SEVERAL, [["t-a", "", ""], ["t-b", "Ola", ""]], "t-a");
+  const behind = T.betweenConversations();
+  start(SEVERAL, [["t-a", "", ""]], "t-a");
+  box.value = "refund";
+  const typing = T.betweenConversations();
+  box.value = "";
+  start(SEVERAL, [["t-a", "Ola", ""]], "t-a");
+  const named = T.betweenConversations();
+  T.closeActiveTab();
+  const closed = T.betweenConversations();
+  STAB.openScreenTab("maintenance");
+  const screen = T.betweenConversations();
+  STAB.closeScreenTab("maintenance");
+  const a = { idle, behind, typing, named, closed, screen };
+  check(idle === true && behind === false && typing === false && named === false && closed === true && screen === false,
+    "ntr8 between conversations: none holds a name, a search typed or a pick, in front or behind, a role alone being none; closing the one in progress makes the gap, and a screen in front is no gap", a);
+}
+if (want("ntr8")) { EXPECTED += 1; await ntr8(); }
+
+/* ---- ntr9 ----------------------------------------------------------------------------------------------------------------------- */
+async function ntr9() {
+  start(SEVERAL, [["t-a", "", ""]], "t-a");
+  const modal = byId["#modal"];
+  const before = T.betweenConversations();
+  modal.hidden = false;
+  const open = T.betweenConversations();
+  modal.classList.add("ed-rest");
+  const rested = T.betweenConversations();
+  modal.classList.remove("ed-rest");
+  modal.hidden = true;
+  const after = T.betweenConversations();
+  const a = { before, open, rested, after };
+  check(before === true && open === false && rested === false && after === true,
+    "ntr9 an open dialog or editor is no gap, a minimised editor included, and closing it gives the gap back", a);
+}
+if (want("ntr9")) { EXPECTED += 1; await ntr9(); }
+
+/* ---- ntr10 ---------------------------------------------------------------------------------------------------------------------- */
+async function ntr10() {
+  start(SEVERAL, [["t-a", "", ""]], "t-a");
+  const before = T.betweenConversations();
+  T.beginTabRename("t-a");
+  const renaming = T.betweenConversations();
+  T.cancelTabRename("t-a");
+  const named = T.betweenConversations();
+  const menu = byId["#tabsListMenu"];
+  menu.hidden = false;
+  const listed = T.betweenConversations();
+  menu.hidden = true;
+  const after = T.betweenConversations();
+  const a = { before, renaming, named, listed, after };
+  check(before === true && renaming === false && named === true && listed === false && after === true,
+    "ntr10 a tab's name being typed is no gap, nor the list of open tabs standing, and either ended gives the gap back", a);
+}
+if (want("ntr10")) { EXPECTED += 1; await ntr10(); }
+
 /* ---- plants: the deciding line put back as it was, in a scratch copy, and the check named red ----------------------------------- */
 const PLANTS = [
   { name: "new-tab-front-role", leg: "ntr1", rel: "src/modules/tabs.js",
@@ -311,6 +375,12 @@ const PLANTS = [
     line: "    || String(tb.who||\"\").trim() || String(tb.intentText||\"\").trim()" },
   { name: "sole-role-restore", leg: "ntr6", rel: "src/modules/tabs.js",
     line: "      /* lifted */" },
+  { name: "gap-no-work", leg: "ntr8", rel: "src/modules/tabs.js",
+    line: "  return true;" },
+  { name: "gap-no-editor", leg: "ntr9", rel: "src/modules/tabs.js",
+    line: "  /* lifted */" },
+  { name: "gap-no-rename", leg: "ntr10", rel: "src/modules/tabs.js",
+    line: "  /* lifted */" },
   { name: "new-tab-title", leg: "ntr7", rel: "src/modules/shortcuts.js",
     line: "  return t(\"New tab (same shared settings; cleared PAX, intent, ROLE, categories)\")+\" (\"+formatActionChord(\"tabNew\")+\")\";" },
 ];
