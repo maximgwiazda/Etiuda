@@ -1,4 +1,5 @@
 import { nameGender, VAR_GENDERS } from "./variables.js";
+import { plFirstName } from "./polish.js";
 import { t } from "./ui-lang.js";
 import { pax, $ } from "./dom.js";
 import { lang } from "./app-state.js";
@@ -14,7 +15,7 @@ function custGender(lg){
   const first=firstKeyOf(pax?pax.value:"");
   if(handGender && handGender.first!==first) handGender=null;
   if(handGender) return {v:handGender.v, hand:true, empty:!first};
-  return {v:nameGender(first, lg||lang), hand:false, empty:!first};
+  return {v:nameGender(plFirstName(first), lg||lang), hand:false, empty:!first};
 }
 function setHandGender(v){
   if(VAR_GENDERS.indexOf(v)<0) return;

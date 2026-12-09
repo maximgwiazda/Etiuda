@@ -78,7 +78,7 @@ if (process.argv[2] === "--grid") {
 }
 
 const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
-const EXPECTED = 94;
+const EXPECTED = 98;
 let asserted = 0, failed = 0;
 function check(ok, line) {
   asserted++;
@@ -536,6 +536,38 @@ try {
     "16 the sample catalog offers no {PAX} (" + taught.length + " cards still do" + (taught.length ? ", first " + taught[0] : "")
     + "), and its " + named.length + " cards that name the customer write the same " + fills + " fills with {NAME_VOCATIVE} as with {PAX}"
     + (differ ? ": the first to differ, " + JSON.stringify(differ) : ""));
+
+  /* ---- 17. the declension takes the desk's gender, and a name typed plain takes its Polish letters --- */
+  const both17 = "Dzień dobry, {NAME_VOCATIVE}. Od {NAME_GENITIVE}: {NAME_NOMINATIVE}, {NAME}.";
+  const T17 = await import(MOD("gender-turn.js"));
+  HK.hooks.render = () => {};
+  world({ name: "Jennifer Nowak" }); G.putHandGender(null);
+  const jRead = [G.custGender().v, I.fill(both17, card("x"), false, "pl")];
+  T17.stepGender(1);
+  const jTurned = [G.custGender().v, I.fill(both17, card("x"), false, "pl")];
+  T17.stepGender(1);
+  const jOpen = [G.custGender().v, I.fill(both17, card("x"), false, "pl")];
+  G.putHandGender(null);
+  check(JSON.stringify([jRead, jTurned, jOpen]) === JSON.stringify([
+    ["m", "Dzień dobry, Jenniferze. Od Jennifera: Jennifer, Jennifer Nowak."],
+    ["f", "Dzień dobry, Jennifer. Od Jennifer: Jennifer, Jennifer Nowak."],
+    ["n", "Dzień dobry, Jenniferze. Od Jennifera: Jennifer, Jennifer Nowak."]]),
+    "17a a name ending in a consonant, read male, declines; the glyph turned to female mends both forms at once, and open declines as before: "
+    + JSON.stringify([jRead, jTurned, jOpen]));
+  world({ name: "Ingrid Berg" });
+  const ingrid = [G.custGender().v, I.fill(both17, card("x"), false, "pl")];
+  check(JSON.stringify(ingrid) === JSON.stringify(["f", "Dzień dobry, Ingrid. Od Ingrid: Ingrid, Ingrid Berg."]),
+    "17b a woman's name the desk's list reads female stays as typed in both cases: " + JSON.stringify(ingrid));
+  world({ name: "stanislaw kowalski" });
+  const stPl = I.fill(both17, card("x"), false, "pl"), stEn = I.fill("Hello, {NAME_VOCATIVE}: {NAME_NOMINATIVE}, {NAME}.", card("x"), false, "en");
+  world({ name: "Grazyna Nowak" });
+  const grPl = I.fill(both17, card("x"), false, "pl");
+  check(stPl === "Dzień dobry, Stanisławie. Od Stanisława: Stanisław, Stanislaw Kowalski." && stEn === "Hello, Stanislaw: Stanislaw, Stanislaw Kowalski."
+    && grPl === "Dzień dobry, Grażyno. Od Grażyny: Grażyna, Grazyna Nowak.",
+    "17c a Polish name typed plain carries its letters in Polish, declined and as the first name; {NAME} and English stay as typed: " + JSON.stringify([stPl, stEn, grPl]));
+  const reads = ["stanislaw", "grazyna", "malgorzata", "jozef", "bozena"].map(n => { world({ name: n }); return G.custGender().v; }).join("");
+  check(reads === "mffmf", "17d the gender is read from the name as recognised: " + reads);
+  world({ name: "" });
 } catch (e) {
   failed++;
   console.log("  FAIL the run threw: " + String(e && e.stack || e).split("\n").slice(0, 4).join(" | "));

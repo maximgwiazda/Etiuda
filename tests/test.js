@@ -152,13 +152,28 @@ function pureFns() {
     "const PL_VOWELS",
     "function isVowelPL(",
     "function zForm(",
-    "const PL_VOC_PAIRS",
+    "const PL_NAME_FORMS",
+    "function plNameTable(",
+    "const PL_NAMES=",
+    "const PL_PLAIN_OF=",
+    "function plFold(",
+    "const PL_LETTERED=",
+    "function plLetteredTable(",
+    "const PL_LETTERED_BY_PLAIN=",
+    "const PL_PLAIN_NAMES=",
     "const PL_VOC_EXEMPT",
     "function softEkStem(",
+    "function plKeepsTyped(",
+    "function plFirstName(",
+    "function plDeclinable(",
+    "function plVocativeRule(",
     "function plVocative(",
-    "const PL_GEN_PAIRS",
     "function genitiveIa(",
+    "function plGenitiveRule(",
     "function plGenitive(",
+    "const VAR_NAMES_M=",
+    "const VAR_NAMES_F=",
+    "const VAR_NAMES_N=",
     "function agentParts(",
     "function formatPaxName(",
     "function catalogFileStem(",
@@ -181,19 +196,17 @@ function pureFns() {
     "function joinTopics(",
     "function mtBrowser(",
   ].map(m => extractDecl(src, m)).join("\n");
-  /* FOLD_RE and the PL_VOC table are rebuilt here with the same two lines the engine uses -
-     their engine declarations are statements, not clean declarations, and duplicating two
-     lines of glue beats teaching the extractor about statement forms. */
+  /* FOLD_RE is rebuilt here with the same line the engine uses - its engine declaration is a
+     statement, not a clean declaration, and one line of glue beats teaching the extractor
+     about statement forms. */
   const glue = `
     const FOLD_RE=new RegExp("["+Object.keys(FOLD).join("")+"]","g");
-    const PL_VOC={};
-    PL_VOC_PAIRS.split(/\\s+/).forEach(p=>{ const i=p.indexOf(":"); if(i>0) PL_VOC[p.slice(0,i).toLowerCase()]=p.slice(i+1); });
-    const PL_GEN={};
-    PL_GEN_PAIRS.split(/\\s+/).forEach(p=>{ const i=p.indexOf(":"); if(i>0) PL_GEN[p.slice(0,i).toLowerCase()]=p.slice(i+1); });
     let navigator={userAgent:""};
     const browserFrom=ua=>{ navigator={userAgent:ua}; return mtBrowser(); };
     return {browserFrom,
-            foldDiacritics,wordMatchesTerm,splitWords,sharedPrefixLen,zForm,plVocative,plGenitive,PL_VOC,PL_GEN,
+            foldDiacritics,wordMatchesTerm,splitWords,sharedPrefixLen,zForm,plVocative,plGenitive,
+            PL_NAME_FORMS,PL_NAMES,PL_LETTERED,PL_PLAIN_NAMES,plFold,plVocativeRule,plGenitiveRule,
+            VAR_NAMES:[VAR_NAMES_M,VAR_NAMES_F,VAR_NAMES_N].join(" "),
             agentParts,formatPaxName,catalogFileStem,catalogNameOfFile,catalogCardId,normWhoList,esc,
             splitPartsRaw,catalogMacroCount,reverseBlockIndex,colPlan,joinTopics};
   `;
@@ -455,11 +468,34 @@ function runUnitTests() {
      EXEMPT.concat(["mrs", "GUEST", "GOŚĆ", "Anna", "Mrozek", "Sirena"]).map(w => F.plVocative(w)),
      EXEMPT.concat(["mrs", "GUEST", "GOŚĆ", "Anno", "Mrozku", "Sireno"]));
 
-  // Genitive - list coverage against vocative, regular rules, and leave-alone cases
-  eq("genitive list covers every name in the vocative list",
-     Object.keys(F.PL_VOC).every(k => Object.prototype.hasOwnProperty.call(F.PL_GEN, k))
-       && Object.keys(F.PL_GEN).length >= Object.keys(F.PL_VOC).length,
-     true);
+  /* THE ONE TABLE OF NAMES, name:vocative:genitive. Every entry whole, the check shown refusing one that is not;
+     no name twice; and exceptions only, so a name both rules already decline right is refused too. */
+  const nameEntries = forms => forms.split(/\s+/).filter(Boolean).map(e => e.split(":"));
+  const tableFaults = forms => nameEntries(forms).filter(f => f.length !== 3 || f.some(x => !x)).map(f => f.join(":"));
+  eq("every name in the table carries its vocative and its genitive", tableFaults(F.PL_NAME_FORMS), []);
+  eq("the table's check refuses a name written with one form", tableFaults("Ania:Aniu:Ani Abcd:Abcdzie"), ["Abcd:Abcdzie"]);
+  eq("no name is in the table twice",
+     nameEntries(F.PL_NAME_FORMS).map(f => f[0].toLowerCase()).filter((k, i, a) => a.indexOf(k) !== i), []);
+  eq("every name in the table is one the rules get wrong in at least one case",
+     nameEntries(F.PL_NAME_FORMS).filter(f => F.plVocativeRule(f[0]) === f[1] && F.plGenitiveRule(f[0]) === f[2]).map(f => f[0]), []);
+  /* POLISH LETTERS. Every table name carrying one is recognised typed plain, and every plain spelling of a lettered
+     name that is a name the engine knows otherwise is in the clash list, where the typing stands. */
+  const lettered = F.PL_LETTERED.split(/\s+/).filter(Boolean).map(n => n.toLowerCase());
+  eq("every table name with a Polish letter is in the lettered list",
+     Object.keys(F.PL_NAMES).filter(k => F.plFold(k) !== k && lettered.indexOf(k) < 0), []);
+  const plainsOf = n => {
+    const at = [...n].map((c, i) => (F.plFold(c) !== c ? i : -1)).filter(i => i >= 0), out = [];
+    for (let mask = 1; mask < (1 << at.length); mask++)
+      out.push([...n].map((c, i) => (at.indexOf(i) >= 0 && (mask >> at.indexOf(i)) & 1 ? F.plFold(c) : c)).join(""));
+    return out;
+  };
+  const knownNames = new Set(lettered.concat(Object.keys(F.PL_NAMES), F.VAR_NAMES.split(/\s+/).filter(Boolean)));
+  const allPlains = [].concat(...lettered.map(plainsOf));
+  eq("a plain spelling that is another name the engine knows is in the clash list, and the clash list holds nothing else",
+     [allPlains.filter(p => knownNames.has(p) && !F.PL_PLAIN_NAMES.has(p)), [...F.PL_PLAIN_NAMES].filter(p => allPlains.indexOf(p) < 0)], [[], []]);
+  eq("no two lettered names share a plain spelling", allPlains.filter((p, i, a) => a.indexOf(p) !== i), []);
+
+  // Genitive - regular rules, and leave-alone cases
   [
     ["Anna", "Anny"], ["Piotr", "Piotra"], ["Maria", "Marii"], ["Kuba", "Kuby"], ["Paweł", "Pawła"],
     ["Ania", "Ani"], ["Ola", "Oli"], ["Aleksander", "Aleksandra"], ["Kacper", "Kacpra"],

@@ -2,7 +2,7 @@ import { cardLang, parts } from "./card-model.js";
 import { intentArr, CONTENT_LANGS, commentLang } from "./content-model.js";
 import { esc } from "./esc.js";
 import { dayPart, noActionText, greeting, greetTable, GREET_WORDS } from "./greeting.js";
-import { zForm, plVocative, plGenitive } from "./polish.js";
+import { zForm, plVocative, plGenitive, plFirstName } from "./polish.js";
 import { formatPaxName, paxFirstName } from "./pax-name.js";
 import { uiLang, t } from "./ui-lang.js";
 import { isIntentFavourite, pack } from "./pack.js";
@@ -160,16 +160,17 @@ const FILL_A="\u0001", FILL_B="\u0002", FILL_M_A="\u0003", FILL_M_B="\u0004",
 const Z_TOKEN=/\{Z\}([ \t]*)/g;
 /* EVERYTHING A RULE CAN ASK AND EVERY WORD IT CAN WRITE, read once per fill and only when a token
    needs it. The time is the copy's, and the gender the glyph's. */
-function paxNameFacts(full,L){
+function paxNameFacts(full,L,gender){
   const words=full?full.split(" "):[];
-  const first=words[0]||"", surname=words.length>1?words[words.length-1]:"";
-  const firstVoc=(L==="pl"&&first)?plVocative(first):first;
-  const firstGen=(L==="pl"&&first)?plGenitive(first):first;
+  const typed=words[0]||"", surname=words.length>1?words[words.length-1]:"";
+  const first=(L==="pl"&&typed)?plFirstName(typed,gender):typed; /* plant:fc-facts-letters */
+  const firstVoc=(L==="pl"&&first)?plVocative(first,gender):first; /* plant:fc-facts-gender */
+  const firstGen=(L==="pl"&&first)?plGenitive(first,gender):first;
   return { name:full, first:first, surname:surname, surnameOr:surname||firstVoc, firstVoc:firstVoc, firstGen:firstGen };
 }
 function varFacts(m,L,X){
   const a=agentParts(X.agent), c=X.clock;
-  return Object.assign(paxNameFacts(formatPaxName(X.pax),L), { minutes:c.minutes, weekday:c.weekday, /* plant:fc-weekday */
+  return Object.assign(paxNameFacts(formatPaxName(X.pax),L,X.gender), { minutes:c.minutes, weekday:c.weekday, /* plant:fc-weekday */
     date:c.date, daypart:VAR_DAYPARTS[dayPart(X)], lang:L,
     gender:X.gender, /* plant:fc-gender */
     intentIds:X.intents.map(i=>i.id),
@@ -300,7 +301,7 @@ function fill(s,m,mark,inL,X){
     const def=catalogVariable(primaryVar,X.vars||null) || catalogVariable(fallbackVar,X.vars||null);
     if(def) return varWritten(def,m,L,facts(),X); /* plant:fc-address */
     const first=n.split(" ")[0];
-    return L==="pl" ? plVocative(first) : first;
+    return L==="pl" ? plVocative(first,X.gender) : first; /* plant:fc-voc-gender */
   };
   const nPax=address("PAX","NAME_VOCATIVE"); /* plant:fc-legacy */
   if(nPax) s=s.replace(/\{PAX\}/g, ()=>M(nPax,t("customer's name")));
@@ -315,7 +316,7 @@ function fill(s,m,mark,inL,X){
   if(nGen){
     const gdef=catalogVariable("NAME_GENITIVE",X.vars||null);
     if(gdef) nGen=varWritten(gdef,m,L,facts(),X);
-    else if(L==="pl") nGen=plGenitive(nGen);
+    else if(L==="pl") nGen=plGenitive(nGen,X.gender); /* plant:fc-gen-gender */
   }
   if(nGen) s=s.replace(/\{NAME_GENITIVE\}/g, ()=>M(nGen,t("customer's name (genitive)")));
   else s=s.replace(/,?[ \t]*\{NAME_GENITIVE\}/g, mark?" "+MISS(t("customer's name (genitive)")):"");
@@ -324,6 +325,7 @@ function fill(s,m,mark,inL,X){
   if(nNom){
     const ndef=catalogVariable("NAME_NOMINATIVE",X.vars||null);
     if(ndef) nNom=varWritten(ndef,m,L,facts(),X);
+    else if(L==="pl") nNom=plFirstName(nNom,X.gender); /* plant:fc-letters */
   }
   if(nNom) s=s.replace(/\{NAME_NOMINATIVE\}/g, ()=>M(nNom,t("customer's name (nominative)")));
   else s=s.replace(/,?[ \t]*\{NAME_NOMINATIVE\}/g, mark?" "+MISS(t("customer's name (nominative)")):"");
