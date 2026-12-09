@@ -383,7 +383,7 @@ if(!targets.length){
   process.exit(1);
 }
 let bad=0;
-/* A STRING BEGINNING "PLACEHOLDER" NEVER SHIPS (the test architect, 2026-11-17). A builder marks words the copywriter still owes
+/* A STRING BEGINNING "PLACEHOLDER" NEVER SHIPS. A builder marks words the copywriter still owes
    with "PLACEHOLDER FOR THE COPYWRITER: ..." so that a build can be read before the words exist; twice in one night such a marker
    was one fold from main, once behind t() and once in the Group Policy template an administrator reads. Refused here: any string
    a sink would show (the scan's own list, every rule above), and any text or attribute of shell/policy's template files, that

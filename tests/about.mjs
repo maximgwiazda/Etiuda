@@ -8,7 +8,7 @@
  * The date is formatted here from month tables of this file's own, never through Intl. The
  * agreement is read from shell/license_en.txt and shell/license_pl.txt, the installer's files. The
  * vm has no fetch, no XMLHttpRequest and no WebSocket, so a screen that reached for the network
- * would throw rather than show the text. How anything LOOKS is Maxim's to judge on the desk.
+ * would throw rather than show the text. How anything LOOKS is the owner's to judge on the desk.
  *
  * THE ARTEFACT, NOT src/: the date is stamped and the agreement written in by tools/build.mjs, so
  * only the built page can show them. A stale artefact is tests/build-fresh.mjs's to catch.

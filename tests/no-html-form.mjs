@@ -1,7 +1,7 @@
 /* No HTML form of Etiuda 2: the page the desk serves is the only form there is, so nothing in this tree loads a catalog as a
- * script beside the page, names that file, or documents a browser build that does (Max, 2026-11-20: "There definitely going
- * to be no html Etiuda ... If there is any mention of HTML file Etiuda, either in catalog files or anywhere else, it needs
- * to be purged."). The desk's own way to hand the page a catalog, window.E_CATALOG set by the preload, is the one place a
+ * script beside the page, names that file, or documents a browser build that does (there is to be no HTML Etiuda
+ * and any mention of one, in catalog files or anywhere else,
+ * is purged). The desk's own way to hand the page a catalog, window.E_CATALOG set by the preload, is the one place a
  * catalog meets the page and stays.
  *
  *   node tests/no-html-form.mjs

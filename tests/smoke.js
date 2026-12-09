@@ -659,7 +659,7 @@ const t0 = Date.now();
 
   /* THE TOUR, WALKED AS A PERSON WALKS IT, and watched through what a person sees.
 
-     Next stands on every step but the load step, where it is held back (Maxim, 2026-09-28 22:20);
+     Next stands on every step but the load step, where it is held back;
      a step that opens a window is left by the person's click or by Next, which opens the window for
      them (22:22); inside a window, Next closes it and Back closes it and returns to the step that
      opens it. The numbering is gone, and the tour stays restartable from the Menu. So this walk
@@ -732,7 +732,7 @@ const t0 = Date.now();
         && walk.every(r => !r.look.counter),
     "the tour opens from the Menu on its first step, and no step of it shows a counter: " + JSON.stringify({ start: walkStart,
       late: walkLate, counted: walk.filter(r => r.look.counter).map(r => r.id) }));
-  /* "Next" should be present on all tour steps, greyed out only for "load catalog" (Maxim, 22:20),
+  /* "Next" should be present on all tour steps, greyed out only for "load catalog",
      which a desk holding a catalog passes over. */
   const noNext = walk.filter(r => !r.look.next || r.look.held).map(r => r.id);
   check(walkedIds.join(",") === planned.join(",") && noNext.length === 0,
@@ -749,7 +749,7 @@ const t0 = Date.now();
   check(walkedIds.join(",") === planned.join(",") && wrong.length === 0,
     "each click, Next and Back moves the tour on by one step, in the table's order, to the end"
     + (wrong.length ? ": " + JSON.stringify(wrong) : " (" + walk.length + " steps, " + Math.round(walk.reduce((n, r) => n + r.ms, 0) / 1000) + " s)"));
-  /* A WINDOW OPENS BY THE PERSON'S CLICK OR BY NEXT (Maxim, 22:22), and the step inside it stands in
+  /* A WINDOW OPENS BY THE PERSON'S CLICK OR BY NEXT, and the step inside it stands in
      front of it with Next and Back. No step outside a window is ever met with a window or Quick facts
      standing, so Next and Back closed every window they left. */
   const inside = walk.filter(r => windowed.indexOf(r.id) > -1);
@@ -781,7 +781,7 @@ const t0 = Date.now();
   check(tourAgain.up && tourAgain.at === "name" && !tourEsc.up, "Escape in the bubble takes the tour down again, opened from the"
     + " menu's own route (" + tourAgain.at + " up, " + tourEsc.w + "px after)");
   await p.keyboard.press("Escape"); await settle(p, "s16 keyboard.press('Escape')");
-  /* THE PAGE STAYS USABLE UNDER THE TOUR (Maxim, 2026-09-26): nothing darkens it or holds its
+  /* THE PAGE STAYS USABLE UNDER THE TOUR: nothing darkens it or holds its
      clicks, a click on it never takes the bubble down, and Escape outside the bubble is the page's.
      The search box is what is clicked, because a click there changes nothing another leg reads.
      A window opened over the page takes the bubble behind it, and closing the window brings the
@@ -889,7 +889,7 @@ const t0 = Date.now();
   check(th2.attr === th0.attr && th2.bg === th0.bg, "and a second press returns both");
   clean(e, "the theme control");
 
-  /* THE DOT FIELD STANDS STILL WHILE THE CARDS SCROLL (Maxim, 2026-09-26). One patch of the page,
+  /* THE DOT FIELD STANDS STILL WHILE THE CARDS SCROLL. One patch of the page,
      photographed, the list scrolled by 7 px - not a multiple of the field's 16 px pitch, so a field
      riding the scroll cannot come back to the same picture - and the same patch photographed again.
      The cards are hidden for the three pictures and keep their boxes, so the patch is the field
@@ -923,9 +923,9 @@ const t0 = Date.now();
     + " base64 chars), against " + stillOff.length + " with the field switched off");
   clean(e, "the still dot field");
 
-  /* THE DOT FIELD STANDS BEHIND THE CARDS AND NOWHERE ELSE (Maxim, 2026-10-03 11:49: "It should only
-     span the background behind the cards segment, while in the latest Etiuda build it spans all the
-     background below the catpill header, including intent rail and the scrollbar."). The still field
+  /* THE DOT FIELD STANDS BEHIND THE CARDS AND NOWHERE ELSE (it should only
+     span the background behind the cards segment, while it had spanned all the
+     background below the catpill header, including intent rail and the scrollbar). The still field
      had moved onto the scroller, which is the whole width below the header, so it also stood in the
      app padding, in the strip above the list, beside a docked intent panel and in the scrollbar lane.
      THE MEASURE IS INK IN A STRIP, whichever element carries the field: the cards are hidden (their
@@ -936,8 +936,8 @@ const t0 = Date.now();
      main, which must differ: a leg that sees no dots anywhere passes every strip for free. Four
      states, each with the intent panel docked or not, and with the shell's backdrop class or not -
      under it the ground is the field's layer and the field has to stand above it, which a
-     browser does not do by itself. The strip below is the window's bottom edge (Maxim, 2026-10-03 12:37:
-     "There should be a margin there, similar to the margin on the right side."). The scrollbar lane is a strip only where this browser draws one;
+     browser does not do by itself. The strip below is the window's bottom edge (there should be a margin there,
+     similar to the margin on the right side). The scrollbar lane is a strip only where this browser draws one;
      the run is launched with scrollbars hidden, so the lane is covered by the strip right of main. */
   e = since();
   await p.evaluate(() => { const s = document.createElement("style"); s.id = "__extentHide";
@@ -1021,8 +1021,8 @@ const t0 = Date.now();
     + " them in all four states, so the strips above were read by a leg that can see a dot");
   clean(e, "the dot field's extent");
 
-  /* THE THEME LANDS AS STUDIO'S DOES, board 952 (Max, 2026-11-01 17:50: "Yes, lets bring desk to studio
-     method"), replacing board 452's single frame: the root wears the new theme in the press's first frame
+  /* THE THEME LANDS AS STUDIO'S DOES, board 952 (the desk follows Studio's method),
+     replacing board 452's single frame: the root wears the new theme in the press's first frame
      and each control eases its own colour on its tier. Sampled per frame through a real press with the
      pointer resting on the tile: the tile reaches its resting colour within 250 ms of that frame, and the
      icon turns. The sampler's 420 ms count from the first frame that wears the new theme, never from its own
@@ -1103,7 +1103,7 @@ const t0 = Date.now();
     await p.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "no-preference" }]);
     await pressTheme();
     const moving = await vtNow();
-    /* SETTLED IS TWO EQUAL SHOTS IN A ROW, inside a ceiling of 3 s, and not a fixed wait (the test architect, 2026-11-01 20:23):
+    /* SETTLED IS TWO EQUAL SHOTS IN A ROW, inside a ceiling of 3 s, and not a fixed wait:
        on 2026-11-01 one card's edges were still easing at 700 ms (26 pixels, a delta of 5) and gone by 2.2 s. Equal shots alone
        would pass a theme stuck halfway, so the settled window is still held to the instant reference below; and two equal
        shots that never come within the ceiling are the fault, named by clip. */
@@ -1227,7 +1227,7 @@ const t0 = Date.now();
   check(["unset", "dark", "light"].every(th => thumbOk(themeColours[th])),
     "the scrollbar's thumb is opaque in every theme, hover included, and reads as the see-through grey over the canvas; the track stays clear ("
     + JSON.stringify(["unset", "dark", "light"].map(th => [themeColours[th].thumb, themeColours[th].hover, themeColours[th].track[3]])) + ")");
-  /* TWO BLUES IN THE DARK THEMES, ONE IN LIGHT (Maxim, 2026-10-03 19:09 and 19:10): "we should revert to the former
+  /* TWO BLUES IN THE DARK THEMES, ONE IN LIGHT: "we should revert to the former
      blue in case of marks of all sort, and in case of Etiuda logo in empty state", and solid blue buttons and
      such keep the darker one; "I meant the dark mode specifically. In light mode colors are peachy". So in
      the dark themes the accent is the mark blue, 64,154,252 (M Kin, the middle pick of 2026-10-05), while every
@@ -1303,7 +1303,7 @@ const t0 = Date.now();
     setUiLang("en"); await __smokeSettle(10000, "i21 setUiLang('en')");
     return { en, pl };
   });
-  /* About names the person as he is known, Max Gwiazda, in the © line and the trademark sentence alike (Max, 2026-11-11);
+  /* About names the person as he is known, Max Gwiazda, in the © line and the trademark sentence alike;
      the installer's licences keep the registered owner, and tests/test.js holds those. */
   const TM_EN = /^© 2026 Max Gwiazda\. Etiuda is a (registered )?trademark of Max Gwiazda\.$/,
     TM_PL = /^© 2026 Max Gwiazda\. Etiuda jest (zarejestrowanym )?znakiem towarowym Maxa Gwiazdy\.$/;
@@ -1618,8 +1618,8 @@ const t0 = Date.now();
   const acc = await p.evaluate(async () => {
     const nav = [...document.querySelectorAll("#screenHost [data-sx]")];
     if (nav.length < 2) return { n: nav.length };
-    /* The name lives in Account since the desk's sign-in became the person's own (Max, 2026-11-12 02:07: the agent name "to
-       Account"). The tab reopens at the section last shown (the theme leg leaves it at Appearance), and each click redraws the list. */
+    /* The name lives in Account since the desk's sign-in became the person's own (the agent name moved to
+       Account). The tab reopens at the section last shown (the theme leg leaves it at Appearance), and each click redraws the list. */
     const account = document.querySelector('#screenHost [data-sx="account"]');
     if (account) account.click();
     await __smokeSettle(10000, "i29 if (account) account.click()");
@@ -1657,7 +1657,7 @@ const t0 = Date.now();
     + " General holding the language (the name moved to Account) and nothing about catalogs: " + JSON.stringify(setSecs));
   await p.evaluate(() => closeScreenTab("settings")); await settle(p, "s66 evaluate(() => closeScreenTab('settings'))");
   /* THE LIBRARY'S PAGES. Each section is a page, its fold's summary hidden, so a page whose fold is shut shows its
-     title and nothing under it (Max's finding of 2026-11-09). What is asserted is what is on screen after a redraw:
+     title and nothing under it. What is asserted is what is on screen after a redraw:
      the page left on is the page again, open, and a page whose fold a script shut is open when drawn. */
   await p.evaluate(() => document.querySelector('[data-act="manage"]').click()); await settle(p, "s67 evaluate(() => document.querySelector('[data-act='manage']').click())");
   const shownPage = () => p.evaluate(() => { const d = [...document.querySelectorAll("#screenHost details[data-mg]")].filter(x => !x.hidden);
@@ -2063,7 +2063,7 @@ const t0 = Date.now();
 
 /* ---- ANY SET OF DECLARED LANGUAGES, board 646 ----------------------------------------------
    *
-   * Maxim ruled on 2026-09-21 that the desk accepts a catalog declaring any set of languages, of
+   * The desk accepts a catalog declaring any set of languages, of
    * any size and any codes, including one that excludes English and Polish entirely. The runtime
    * read exactly `en` and `pl`, so English with German was refused as firmly as three languages
    * were; the columns are derived now, and this is the measurement in a window rather than in
@@ -2672,7 +2672,7 @@ const t0 = Date.now();
      as a person renaming the file in the dialog would, records the name it was offered and keeps
      the text the page hands it to write.
 
-     NO QUESTION BEFORE THE SAVE DIALOG (Maxim, 2026-09-26): the file's name names the catalog and
+     NO QUESTION BEFORE THE SAVE DIALOG: the file's name names the catalog and
      the edition is automatic, so the button goes straight to the dialog, which offers .ec.
 
      COUNTS AND VERDICTS ONLY. What comes back is the catalog, so what is printed is a byte
@@ -2733,7 +2733,7 @@ const t0 = Date.now();
     "and an unwritten one exports the built-in (" + unsetFile.factsLen + " chars, equal to FACTS: "
     + unsetFile.builtIn + ")");
 
-  /* EXPORT MAKES A NEW CATALOG (Maxim, 2026-09-28 23:00): a new random id every time, the first of
+  /* EXPORT MAKES A NEW CATALOG: a new random id every time, the first of
      its own editions dated today, never the loaded catalog's id or its next counter. */
   const was = await p.evaluate(() => { const c = storedCatalog() || {};
     return { date: c.version == null ? null : String(c.version), rev: c.rev == null ? null : +c.rev, id: c.id || null }; });
@@ -2881,7 +2881,7 @@ const t0 = Date.now();
     "and off the desk (" + r0.n + " cards to " + r1.n + ")");
   clean(e, "the star, the hide and the removal");
 
-  /* NO NATIVE BOX IS RAISED (Maxim, 2026-09-26) AND NO WINDOW ASKS (2026-09-28 20:06): an act
+  /* NO NATIVE BOX IS RAISED AND NO WINDOW ASKS (2026-09-28 20:06): an act
      happens at once and a bubble offers Undo. window.confirm is counted rather than answered, so a
      native box anywhere on the way reads as a number. The card is deleted from its editor, as a
      person deletes one, and Undo puts back the same card; a card left with its title changed but
@@ -3860,8 +3860,8 @@ const t0 = Date.now();
   };
   const upFor = (q, fn, ms) => q.waitForFunction(fn, { timeout: ms || 20000, polling: 100 }).then(() => true, () => false);
   try {
-    /* first-light: THE FIRST RUN'S TOUR WAITS FOR THE LOGO TO LAND. Maxim, 2026-09-27 23:28: the logo forms
-       as smoothly on the very first launch as later, "the first impression is the most important one";
+    /* first-light: THE FIRST RUN'S TOUR WAITS FOR THE LOGO TO LAND. The logo forms
+       as smoothly on the very first launch as later, since the first impression matters most;
        and the tour's first bubble comes once it has landed (tour.js, maybeStartTour: 200 ms after the
        landing and never before 1300 ms). The empty desk's mark is the launch's drawing since board 952,
        and a dialog no longer starts it again, so this reads the landing itself, through the page's own
@@ -3980,8 +3980,8 @@ const t0 = Date.now();
       return { edit: !!(k.overrides || {})[m.edited], star: (k.favourites || []).indexOf(m.starred) > -1,
                inView: !!document.querySelector('#list .card[data-id="' + CSS.escape(m.edited) + '"]') }; }, m, orbit);
     const before = await layer(q2, made);
-    /* Eject happens at once and in place with its Undo standing (Maxim, 2026-09-27 23:28 and
-       2026-09-28 23:41): no confirm, no reload, the empty desk under the Undo bubble. The bubble is
+    /* Eject happens at once and in place with its Undo standing:
+       no confirm, no reload, the empty desk under the Undo bubble. The bubble is
        then put away by its own Escape, not answered, so the Load below is the only way back. */
     const ejNav = q2.waitForNavigation({ waitUntil: "load", timeout: 4000 }).then(() => true, () => false);
     // What stands is read as the Clear local memory leg reads it.

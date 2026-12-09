@@ -227,7 +227,7 @@ async function main() {
 
   /* 3e AN OPTIONAL DEPENDENCY THAT IS INSTALLED IS LISTED, with its own dependency (board 819). Every
      arm above has gamma declared and absent, so a tool that never walked optionalDependencies at all
-     passed all 27 checks (the test architect's plant of 2026-09-29). The same tree with gamma on the
+     passed all 27 checks. The same tree with gamma on the
      disk, and the expected list written here before the tool ran. */
   const synOpt = lab('synthetic-optional');
   synTree(synOpt);
@@ -334,7 +334,7 @@ async function main() {
      allowlist (the desk reset included). Every gate then runs and the last two are the
      ones after the document is written. */
   /* The stub asar holds exactly what tools/release.mjs expects, read from its own `expected` list, so the two cannot drift: a
-     hand copy here went red on main when the tray PNG joined the release list (the test architect, 2026-11-09). */
+     hand copy here went red on main when the tray PNG joined the release list. */
   const RELEASE_ASAR = (() => {
     const text = fs.readFileSync(path.join(ROOT, 'tools', 'release.mjs'), 'utf8');
     const m = /const expected = \[([\s\S]*?)\];/.exec(text);

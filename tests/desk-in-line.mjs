@@ -2,10 +2,10 @@
  *
  *   node tests/desk-in-line.mjs [--engine <file>]
  *
- * The case is Max's testing note 8 (2026-11-15 11:25): "There are many ways in which Studio and Desk should be bring in
- * line visually. In particular: the way section titles behave when hovered over and when selected looks much better in
- * Studio than in Desk, and Desk should use Studio's visual langauge in this regard. Same with menu [...] only one position
- * in Menu should be markable at the time." STUDIO below holds Studio's own computed values for its section rows, read
+ * The case: Studio and Desk should be brought in line visually. In particular, the way
+ * section titles behave when hovered over and when selected looks better in
+ * Studio than in Desk, and Desk should use Studio's visual language in this regard. Likewise a menu: only one position
+ * in a menu should be markable at a time. STUDIO below holds Studio's own computed values for its section rows, read
  * from its built page in both themes; the desk's rows are held to them, not to a redrawing.
  *
  * A row is marked when its computed background is not transparent. The pointer is the browser's own (a real :hover) and
@@ -18,12 +18,12 @@
  *               pointer reaches one; leaving the rows, none; opened by the keys, the first; an arrow key moves the one mark)
  *   ilm5, ilm6  the marked menu row is Studio's quiet fill, its step above the ground Studio's, no ring, the icon dim, no fade
  *   ilm7        an object's menu keeps one mark under the pointer and the keys
- *   ils1, ils2  the selected tab wears no colour spine, dark and light (Max: "please get rid of it")
+ *   ils1, ils2  the selected tab wears no colour spine, dark and light
  *   ilb1, ilb2  the band is the cobalt at 62 per cent over the material and, without it, over the page's colour (78 per cent
  *               on a light page), white on it, and a Windows accent still takes its place (the product designer's values)
  *   ilb3        without the material, white on the light band clears 4.5:1, from the painted colour
  *   ild7        every section of the three screens: no word stands on the dots without a ground of its own
- *   ilh1..ilh5  the designer's like-for-like items Max approved: each rail's head is Studio's small capitals label, the row at
+ *   ilh1..ilh5  the designer's like-for-like items: each rail's head is Studio's small capitals label, the row at
  *               its foot a row with its icon and its keys plain, and a new key's tag Studio's small pill beside the keys
  *   ilk1, ilk2  the keyboard shortcuts, in that section and in All settings, light and dark: each task group one card of ruled
  *               rows, as Studio's card of rows (a row's top line, no gap, no radius of its own); the rows of a group may stand
@@ -32,8 +32,8 @@
  *   ilw1, ilw2  a plain button inside a white card wears Studio's thin edge and white face, on the light theme only;
  *               the toolbar's button keeps its grey fill, and a primary or danger button keeps its own colour
  *   ild1..ild6  Settings, the Library and Maintenance, light and dark: the page is dotted as Studio's is, measured as the
- *               pixels of an empty 48 px patch that stand off the ground, and its first words stand on the ground (Max's
- *               note 9: "Desk has no dotted background behind Settings/Library/Maintenance, unlike similar tabs in Studio.")
+ *               pixels of an empty 48 px patch that stand off the ground, and its first words stand on the ground
+ *               (the case: Desk had no dotted background behind Settings, the Library and Maintenance, as the same tabs in Studio have)
  * Exit code is the number of failed checks; 78 when the run could not complete.
  */
 import fs from "node:fs";

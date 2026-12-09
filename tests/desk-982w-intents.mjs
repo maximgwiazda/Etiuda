@@ -368,7 +368,7 @@ try {
     const buttonsBelow = ar.top >= nr.bottom - 4;
     const buttonsAtRight = Math.abs(ar.right - rr.right) <= 10;
     const nameTakesWidth = nr.width >= rr.width - 70; // accommodates mark, count, gaps and padding
-    // and every intent's name wraps whole there, never cut (the designer, 03:28)
+    // and every intent's name wraps whole there, never cut
     const cutNames = [...document.querySelectorAll(".mg-intents .manage-row.mg-int .mg-int-t")]
       .filter(el => el.offsetParent && el.scrollWidth > el.clientWidth + 1).map(el => el.textContent.trim()).slice(0, 3);
 

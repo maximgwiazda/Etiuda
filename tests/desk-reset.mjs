@@ -847,7 +847,7 @@ async function noticePage(mod) {
   if (globalThis.localStorage) globalThis.localStorage.setItem("eUiLang", "en");
 }
 
-/* ---- Grok's review 23 of the desk's Reset and history: each case on stand-in folders in a lab of its own ---------- */
+/* ---- review 23 of the desk's Reset and history: each case on stand-in folders in a lab of its own ---------- */
 /* A copy of shell/desk-reset.cjs with the line holding `tag` replaced by `line`, required from the lab; null where the
    tag is not on exactly one line. */
 function liftedReset(lab, tag, line) {
@@ -960,7 +960,7 @@ function review23Leg(mod) {
   }
 }
 
-/* 4r23d (Grok's review 23, finding 5): the shell's reset press, run in the real shell/main.js under a stand-in electron over a
+/* 4r23d (review 23, finding 5): the shell's reset press, run in the real shell/main.js under a stand-in electron over a
    lab folder. The single-instance lock is let go only at will-quit, after before-quit has ended, so a new start cannot take
    it and honour the marker while this process still flushes; the relaunch and the quit are asked at once. */
 async function lockHeldLeg(src, lab, name) {
@@ -1022,7 +1022,7 @@ async function lockLegs() {
   }
 }
 
-/* 4r23e (Grok's review 23, finding 7): a folder in the desk folder that cannot be listed is a failed entry, not a throw. The
+/* 4r23e (review 23, finding 7): a folder in the desk folder that cannot be listed is a failed entry, not a throw. The
    pass records what it owes, says so, and the next start reads that list rather than throwing at the same folder; once the
    folder can be listed and the person tries again, the reset finishes. */
 function unlistedLeg(M, lab, name) {

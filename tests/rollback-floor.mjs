@@ -1646,7 +1646,7 @@ try {
       const pick = facts(D.api.readCatalog() || "").name || "nothing";
       D.sent.length = 0;
       D.api.catalogChanged(D.win);
-      /* What the pick saw, for a platform where m3 and m4 read otherwise (Claude gamma's Linux sweep: red there, cause unknown): each
+      /* What the pick saw, for a platform where m3 and m4 read otherwise (red on Linux, cause unknown): each
          catalog file on the share with its file time, as the desk's own listing would order them. */
       const seen = fs.readdirSync(share).filter(n => /\.ec$/i.test(n)).map(n => n + "@" + Math.round(fs.statSync(path.join(share, n)).mtimeMs)).join(" ");
       return { booted: booted.rev, pick, newer: sent(D), seen };

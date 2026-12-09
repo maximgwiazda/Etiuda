@@ -1,4 +1,4 @@
-/* THE FADE REACHES THE DOTS AND NOTHING ELSE (board 1019 (9), Max, 2026-11-21: "the dots' fading near text sometimes hides real interface elements").
+/* THE FADE REACHES THE DOTS AND NOTHING ELSE (board 1019 (9): the dots' fading near text must not hide real interface elements).
  *
  *   node tests/desk-dots-ground-only.mjs [--engine <file>]
  *

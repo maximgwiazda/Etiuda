@@ -360,8 +360,8 @@ process.exit(r.ok ? 0 : 1);
   fs.writeFileSync(runnerScript, waiterCode);
   /* The waiter reads idle minutes from the lab's stand-in (machine-lock's isLabEnv needs a lab ETIUDA_LOCK_PATH): the real read
      compiles C# in PowerShell, and its first pass with both slots held, beside the live-holder checks, ran past a fixed 3 s
-     under four heavy lanes, so the leg freed a slot before the wait line was printed (release profile on 6d9bdcae, the test
-     architect, 2026-11-11). */
+     under four heavy lanes, so the leg freed a slot before the wait line was printed (release profile on 6d9bdcae).
+     */
   const childWaiter = spawn(process.execPath, [runnerScript], { stdio: ["ignore", "pipe", "pipe"],
     env: Object.assign({}, process.env, { ETIUDA_LOCK_PATH: slots[0], ETIUDA_TEST_IDLE_MINUTES: "0" }) });
   let waiterOut = "";

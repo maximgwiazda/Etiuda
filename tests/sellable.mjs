@@ -477,7 +477,7 @@ try {
   check(stopped1(f), '6f the same untracked file is still refused at gate 1 with status.showUntrackedFiles=no in the repository\'s own'
     + ' configuration, exit ' + f.status + (stopped1(f) ? '' : ' (the gate went on as far as gate ' + ([...f.out.matchAll(/\n\[(\d+)\] /g)].pop() || [0, '?'])[1] + ')'));
 
-  /* ---- 7. the release profile gate for customer builds (test-regimen.md rule 4, decisions 2026-11-05 11:43) -- */
+  /* ---- 7. the release profile gate for customer builds (rule 4) -- */
   const putSummary = (runsDir, tree, opts = {}) => {
     const summary = {
       kind: 'profile-summary',

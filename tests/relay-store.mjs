@@ -283,7 +283,7 @@ async function main() {
     out.good = good.status;
     return { ok, detail: brief(out) };
   }
-  /* Argon's review of the relay, finding 2: a computer another took off the store signs no list while its certificate's day runs, so it
+  /* the review of the relay, finding 2: a computer another took off the store signs no list while its certificate's day runs, so it
      neither enrols itself again nor takes the rest off; one that left by itself enrols itself again, as turning sync back on does. */
   /* An older desk's whole list takes only its poster's entry: a's list leaving b out takes b off nothing. b, taken off by another
      computer under an older relay (its gone row naming a), signs no list: neither putting itself back nor taking a off. One that left by
@@ -449,7 +449,7 @@ async function main() {
     const ok = refused(lifted, "seat-lapsed") && next.status === 200 && signed.status === 200;
     return { ok, detail: brief({ liftedOntoTop: said(lifted), nextList: said(next), signedFrom: said(signed) }) };
   }
-  /* The second house on review 1 (Grok, finding 1): a store certificate has no run-out grace, so a store session ends at its certificate's
+  /* The second house on review 1: a store certificate has no run-out grace, so a store session ends at its certificate's
      end, not 30 minutes after the hello. */
   async function storeEndScene() {
     const w = await storeTeam(), a = w.desks.a, made = w.R.clock.now;
@@ -523,7 +523,7 @@ async function main() {
     return { ok, detail: brief({ upload: up.r.status, objectsBefore: before, end: said(end), objectsAfter: after, rows, heldSession: held.status,
       hello: said(ch), createAgain: said(again), secondNotice: said(twice) }) };
   }
-  /* The second house on review 1 (Grok, finding 4): a store the service ended is never made again, a year on and past the alarm that
+  /* The second house on review 1: a store the service ended is never made again, a year on and past the alarm that
      forgets another swept mark included. */
   async function endKeptScene() {
     const w = await storeTeam();

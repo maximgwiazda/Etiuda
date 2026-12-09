@@ -71,7 +71,7 @@ console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " +
    checked for overlaps at every call, and the block is leased by its base where the run was
    given a lease command, at load, before anything is built. */
 /* THE NODE ARM, `node tests/desk.js --node` (gate-node-arm above): the node half alone, no port, no lease, no window, so a merge
-   runs it where the window half is walled (the test architect, 2026-11-13: until then the migration engine ran at no merge). */
+   runs it where the window half is walled (until then the migration engine ran at no merge). */
 const NODE_ARM = process.argv.slice(2).includes("--node");
 const PORT = NODE_ARM ? 0 : E.portBlock("desk");
 if (!NODE_ARM) E.windowWall("tests/desk.js");
@@ -429,8 +429,8 @@ async function startOn(appDir, ud) {
   check(seen.lsKeys === 0 && seen.lsEKeys === 0,
     "the renderer's own localStorage is empty, " + seen.lsKeys + " keys, so the file is the whole desk");
 
-  /* THE THEME LANDS AS STUDIO'S DOES (board 952; Max, 2026-11-01 17:50: "Yes, lets bring desk to studio
-     method"): the attribute at once and no view transition. The page's own startViewTransition is wrapped
+  /* THE THEME LANDS AS STUDIO'S DOES (board 952: the desk's theme follows the method of Studio):
+     the attribute at once and no view transition. The page's own startViewTransition is wrapped
      before the press and counts any that open; the file is read below for the stored choice. */
   await s.p.evaluate(() => {
     const o = window.__deskThemeOrder = { fades: 0, err: "" };
@@ -684,8 +684,8 @@ async function startOn(appDir, ud) {
   /* A quiet control is NOT RUN, never ok: where the shell without its switch does no discovery either,
      this machine cannot tell the switch's absence from its presence. */
   /* NOT RUN only where this machine cannot tell: the shipped log unwritten, a control that does not discover, or a
-     server named, which neither run measures. Otherwise the expectation decides and a mismatch is a FAIL (the test
-     architect, 2026-11-03 22:01): entered only on a match, round 1's fault read NOT RUN here. */
+     server named, which neither run measures. Otherwise the expectation decides and a mismatch is a FAIL:
+     entered only on a match, round 1's fault read NOT RUN here. */
   /* Which reader decided, in every line: a record says whose expectation it measured. */
   const told = said + " " + (process.env.ETIUDA_PROXY_ORACLE
     ? "the expectation is the reader at " + oracle

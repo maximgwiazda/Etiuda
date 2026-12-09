@@ -12,7 +12,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-/* The owner is judged by its process id alone: a reused id reads as alive, so its folder stays, the safe way (the test architect, 2026-11-09). */
+/* The owner is judged by its process id alone: a reused id reads as alive, so its folder stays, the safe way. */
 export function isOwnerAlive(owner) {
   if (!owner || typeof owner !== "object" || typeof owner.pid !== "number") return true;
   let alive = false;

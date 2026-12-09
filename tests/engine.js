@@ -191,7 +191,7 @@ function windowWallRefusal(who, env) {
 
 /** A copy of `env` WITHOUT the word, for a child that must meet the wall (a leg proving the wall still refuses). Taking the
  *  word away is the opposite of giving it, and this file stays the only one in tests/ and tools/ that names the variable
- *  (engine-selftest 22e; the test architect, 2026-11-10). */
+ *  (engine-selftest 22e). */
 function envWithoutWindowWord(env) {
   const out = Object.assign({}, env || process.env);
   delete out[WINDOWS_VAR];
@@ -844,10 +844,10 @@ function placesMismatch(expect, env) {
   return { shell, said };
 }
 
-/* ---- the real profile wall and safe operations (no-real-profile brief) ----------------------
+/* ---- the real profile wall and safe operations ----------------------
  *
- * No test, in either tree, moves, renames, parks, writes or deletes anything under Max's real
- * user-data folder for Etiuda or Etiuda Studio, or in his real Documents\Etiuda.
+ * No test, in either tree, moves, renames, parks, writes or deletes anything under the owner's real
+ * user-data folder for Etiuda or Etiuda Studio, or in their real Documents\Etiuda.
  * Real means the folders known to the OS for the running user (SHGetKnownFolderPath through one
  * bounded query), not the environment variables. */
 
@@ -922,7 +922,7 @@ function realProfileGuard(target, opts) {
       console.log("#refused real-profile");
       refuse("refused real-profile",
              "path resolves inside the real profile: " + t + " (matches " + matched + ")",
-             "no test or tool may move, rename, write or delete anything in Max's real profile.");
+             "no test or tool may move, rename, write or delete anything in the owner's real profile.");
     }
   }
 }
@@ -1755,7 +1755,7 @@ function offscreenCheck(pid, who, check, notRun) {
 
 /* THE SHELL A LEG'S APP CARRIES IS THE ONE THE RELEASE SHIPS: the shell/ entries of tools/release.mjs's `expected` list,
    copied with their folders. Five window legs named five files by hand, and main.js requires tray.cjs (and more) at load,
-   so the app they built stopped there (the test architect, 2026-11-09). */
+   so the app they built stopped there. */
 function shellAppFiles() {
   const text = fs.readFileSync(path.join(ROOT, "tools", "release.mjs"), "utf8");
   const m = /const expected = \[([\s\S]*?)\];/.exec(text);

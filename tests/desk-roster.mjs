@@ -6,9 +6,9 @@
  * colleague only when its signer is a member the colleague's team file admits, on the roster at the epoch the colleague
  * has accepted. A removed member's file, a file signed by a key the roster never held, and a file from a desk whose
  * membership predates a removal are not handed where nobody asked. Opened on purpose (the Library's Load, `asked`), such
- * a file is offered with an honest note that its writer is not on the team, and never handed unasked (Claude alpha's
- * ruling, channel entry 238, 2026-10-13 22:07, under Maxim's 15:51: "Etiuda is meant to empower and enhance, not limit
- * and cage."). A desk with no team keeps today's behaviour.
+ * a file is offered with an honest note that its writer is not on the team, and never handed unasked, as Etiuda is meant to empower and
+ * enhance, not limit
+ * and cage. A desk with no team keeps today's behaviour.
  *
  * THE NOTE'S CONTRACT, which these checks fix so the fix has one shape to meet: the shell's answer to an asked
  * etiuda:catalog-read of such a file is {name, text, notOnTeam}, notOnTeam a non-empty string saying why ("removed" for a

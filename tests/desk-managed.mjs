@@ -198,7 +198,7 @@ CASES.keeps = s => {
   return s.signinOtherHeld(st(M), "s-2") === true && s.signinOtherHeld(st(M), "s-1") === false && s.signinOtherHeld({ managed: M, held: { sub: "", seated: true } }, "s-2") === false && s.signinOtherHeld({ managed: M, held: { sub: "unopened", seated: true } }, "s-2") === false
     && s.signinOtherHeld(st(SH), "s-2") === false && s.signinOtherHeld({ held: { sub: "sealed:s-1", seated: true } }, "s-2") === false;
 };
-/* mm-s9 (review 2026-11-16, finding 2): the computer keeps an account only once it has held a seat here. One signed in first and given
+/* mm-s9 (finding 2): the computer keeps an account only once it has held a seat here. One signed in first and given
    none, before Managed was set or after, may be replaced and signed out of; one that held a seat and lost it (none now, or lapsed) is
    still kept; shared or unmanaged, none is. */
 CASES.keptSeated = s => {
@@ -208,10 +208,10 @@ CASES.keptSeated = s => {
     && s.signinOtherHeld(lost, "s-2") === true && s.signinAccountKept({ managed: SH, held: lost.held }) === false
     && s.signinAccountKept({ managed: null, held: lost.held }) === false && s.signinAccountKept({ managed: M, held: null }) === false;
 };
-/* mm-s10 (review 2026-11-16 09, finding 1; Claude alpha's decision): a kept account that machine policy as it stands refuses is kept
+/* mm-s10 (finding 1): a kept account that machine policy as it stands refuses is kept
    no more: a tenant pinned, or changed, after it signed in, and Managed set over a personal account; the same tenant pinned, personal
    accounts allowed, or an account whose organisation was not kept (signed in before it was), is kept as before. */
-/* mm-s11 (the account switch meeting the managed floor; the test architect's criterion): while machine policy has not answered,
+/* mm-s11 (the account switch meeting the managed floor): while machine policy has not answered,
    nothing judges the account held against it. A managed, unshared computer with a seated account (its organisation kept, and the
    table closed as the shell pins it while the read fails): the account waits, kept from Sign out and from another account, as an
    account never seated does; the read answering keeps it where the answer allows it and releases it where the answer refuses it. */
@@ -406,7 +406,7 @@ CASES.catalogBothWays = async (s, set, pg, text) => {
   return withEn === EN.it + " " + CATALOG_EN && noneEn === EN.it && withPl === PL.it + " " + CATALOG_PL && nonePl === PL.it
     && contact === "To ask for access: Service desk." && contactHeld === "To ask for access: Service desk. " + CATALOG_EN;
 };
-/* mm-p7: no role: the copywriter's line (2026-11-14), English and Polish, giving way to SupportContact where it is set. */
+/* mm-p7: no role: the copywriter's line, English and Polish, giving way to SupportContact where it is set. */
 const NO_ROLE_WORDS = { en: ["This account has no Etiuda role in its organisation, so it holds no seat.", "Its IT department can assign one."],
   pl: ["To konto nie ma w swojej organizacji żadnej roli w Etiudzie, więc nie zajmuje miejsca w licencji.", "Może ją przydzielić dział IT organizacji."] };
 CASES.noRoleWords = async (s, set, pg, text) => {
@@ -641,7 +641,7 @@ const LIST = [
   ["mm-s5", "unpinned", "unpinned, a personal account and a token with no hosted domain are taken as before"],
   ["mm-s6", "reasons", "AADSTS50105 is signin-notassigned whatever the error; the landing offers another account only off a managed computer"],
   ["mm-s7", "keeps", "a managed, unshared computer refuses another account's sign-in and lets the same through"],
-  ["mm-s9", "keptSeated", "review 2026-11-16 finding 2: a managed, unshared computer keeps an account only once it has held a seat here, a lost seat included; one given none may be replaced and signed out of"],
+  ["mm-s9", "keptSeated", "finding 2: a managed, unshared computer keeps an account only once it has held a seat here, a lost seat included; one given none may be replaced and signed out of"],
   ["mm-s10", "policyRefuses", "review 09 finding 1: a kept account machine policy now refuses (a tenant pinned or changed after it signed in, Managed over a personal account, another provider pinned) is kept no more; one the policy allows, or whose organisation was not kept, is"],
   ["mm-s11", "waits", "the switch meeting the managed floor: while machine policy has not answered, the account held is neither refused nor released, Sign out and another account wait; the read answering keeps it, or releases it where the answer refuses it"],
   ["mm-s8", "buy", "Buy names no address under Managed, and does with a pin alone"],

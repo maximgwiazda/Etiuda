@@ -62,8 +62,8 @@ function runTool(lab, args, customEnv = {}) {
     /* Every leg here asks the tool for a run of its own, and several legs run area on one lab's tree in turn; area resume (fold 45)
        would carry the second of them whole from the first and run nothing, so it is off unless a leg names it. */
     ETIUDA_AREA_RESUME: "off",
-    /* The real-profile sentinel snapshots a stand-in, never this machine's profile, unless a leg names another (the test architect's
-       real-profile measurement, 2026-11-15: 2795 reads of the real desk profile came from runs here that named none). */
+    /* The real-profile sentinel snapshots a stand-in, never this machine's profile, unless a leg names another (a measurement:
+       2795 reads of the real desk profile came from runs here that named none). */
     ETIUDA_REAL_PROFILE_OVERRIDE: path.join(lab.root, "real-profile-stand-in"),
     /* Which AppData the run sees is asked of a stand-in Packages folder, never this machine's own (leg 17). */
     ETIUDA_VIEW_PACKAGES: path.join(lab.root, "packages-stand-in"),
@@ -511,7 +511,7 @@ function main() {
 
     /* The mutator leaves the lab's scripts in a commit of its own, so the area legs below plan the chain they were written for:
        a fail-closed plan also runs the legs gates-for maps the diff's other files to, and the mutator, a gate that moves the tree,
-       would be one (the test architect, 2026-11-11). */
+       would be one. */
     {
       const pkgFile = path.join(lab.lab, "package.json");
       const p = JSON.parse(fs.readFileSync(pkgFile, "utf8"));
@@ -684,7 +684,7 @@ function main() {
       check(leg1TurnedRed, "14 (4) planted removal of running-app check turns leg 1 red: planted " + (plantedSrc !== toolSrc) + ", plant present " + hasPlant);
     }
 
-    /* ---- 16. the wall-clock limit on one gate, and an area run taking a lane (the test architect, 2026-11-12) ---------------- */
+    /* ---- 16. the wall-clock limit on one gate, and an area run taking a lane ---------------- */
     {
       const toolFile = path.join(lab.lab, "tools", "gate-run.mjs"), toolSrc = fs.readFileSync(toolFile, "utf8");
       const pidFile = path.join(lab.root, "grandchild.pid");
@@ -744,7 +744,7 @@ function main() {
       fs.writeFileSync(path.join(lab.lab, "tests", "hold.mjs"), "setTimeout(() => process.exit(0), 30000);" + String.fromCharCode(10));
       const holder = spawn(process.execPath, [path.join(lab.lab, "tools", "machine-lock.mjs"), "run", "--", process.execPath, path.join(lab.lab, "tests", "hold.mjs")],
         /* Off Windows the holder leads its own process group, so the stop below takes machine-lock's wrapper and the held child together;
-           a SIGKILL to the wrapper alone left the child holding the lane, and 16d's control found it still held (Claude gamma's sweep). */
+           a SIGKILL to the wrapper alone left the child holding the lane, and 16d's control found it still held. */
         { cwd: lab.lab, env: Object.assign({}, process.env, { ETIUDA_LOCK_PATH: path.join(lab.root, "machine.lock"), ETIUDA_REAL_PROFILE_OVERRIDE: path.join(lab.root, "real-profile-stand-in") }), stdio: "ignore", windowsHide: true,
           detached: process.platform !== "win32" });
       const lockFile = path.join(lab.root, "machine.lock");
@@ -768,8 +768,8 @@ function main() {
     }
 
     /* A walled gate's node arm (gates-for nodeArmOf): the area plan for the tree's own tools/desk-input.js runs pick-desk's
-       --guards, which opens no window, and leaves the rest of pick-desk walled; no window gate is run whole (the test architect,
-       2026-11-13, after Studio's cursor 1c stood red on main unseen because its node half sat inside a window leg). */
+       --guards, which opens no window, and leaves the rest of pick-desk walled; no window gate is run whole (after
+       Studio's cursor 1c stood red on main unseen because its node half sat inside a window leg). */
     {
       const { gfa, plan } = ARM_PLAN;
       const cmds = (plan.steps || []).map(s => s.cmd);
@@ -781,7 +781,7 @@ function main() {
         + "itself stays walled, and no window gate runs whole: " + JSON.stringify(cmds.filter(c => /desk/.test(c))) + " whole window "
         + JSON.stringify(wholeWindow));
     }
-    /* 17. WHICH AppData THE RUN SEES (the test architect, 2026-11-17): a run started from inside a packaged app reads AppData through
+    /* 17. WHICH AppData THE RUN SEES: a run started from inside a packaged app reads AppData through
        that package's private store, and its record must say so, since "the real profile is unchanged" then speaks of the view. The
        lab: a stand-in Roaming and a stand-in Packages folder; "merged" is made as Windows makes it seen, one object under two
        names (a junction from the Roaming entry to the store's). Off Windows a junction is a symbolic link to a folder, the same

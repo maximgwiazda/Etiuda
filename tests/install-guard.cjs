@@ -209,7 +209,7 @@ function setupRefusal(id, app) {
 
 /* ---- the legs' calls --------------------------------------------------------------------------------------------- */
 
-/* THE DESK SENTINEL (the lead engineer's find, 2026-11-12): a computer that must never run an installer carries this file in its
+/* THE DESK SENTINEL: a computer that must never run an installer carries this file in its
    home folder, created once there and in no tree. Its presence refuses every leg, whatever ACCOUNT_FLAG names and whether or not
    a shipped app is present, because "no shipped app present" is also true of a desk with neither installed. tools/runner/ reads
    the same name. `home` is for the selftest; a leg passes none. */

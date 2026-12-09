@@ -357,7 +357,7 @@ function gitRefuse(cmd, res) {
 
 export function checkPlantMarkers(root) {
   /* A folder that is not a git tree (a history-less export, where a review runs npm test) has no HEAD to compare against:
-     it passes, and says so. Inside a git tree, any git failure refuses with 78 (the test architect's C1 and C2). */
+     it passes, and says so. Inside a git tree, any git failure refuses with 78. */
   if (!fs.existsSync(path.join(root, ".git"))) {
     process.stdout.write("plant-guard: markers not checked: " + root + " is not a git tree\n"); /* plant:guard-no-git */
     return [];

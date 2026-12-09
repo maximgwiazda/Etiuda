@@ -426,7 +426,7 @@ function learn(w, c, before) {
 function write(w, c, item, value) {
   const set = c.knows.get(item) || new Set();
   const acct = c.s.last || c.seat || "";
-  /* Written while the account question waits unanswered: what the desk held when it is claimed (J1; the last Argon read's finding 3). */
+  /* Written while the account question waits unanswered: what the desk held when it is claimed (J1; finding 3). */
   const wr = { id: w.writes.length, item, value, comp: c.i, acct, over: new Set(set), step: w.stepNo, pre: !acct || held(c) };
   w.writes.push(wr);
   set.add(wr.id);
@@ -609,7 +609,7 @@ function invariants(w) {
   /* (j) the store keeps: after the desk is set aside for the account seated, every value the
      account's store held at the relay as it was is still held there, or stands on that computer, unless a person of that account
      wrote that item since. A computer's sync state begun again never empties the account's copy of what this computer once sent
-     (the last Argon read's finding 1: theirs() skipping this computer's own place). Copies set aside on the computer do not count: the
+     (finding 1: theirs() skipping this computer's own place). Copies set aside on the computer do not count: the
      store is the account's copy. */
   for (const p of w.promised) {
     const X = p.X, c = w.comps[p.c], now = storeHeldNow(w, X), desk = itemsOf(c.desk.keys, c.desk.files);
@@ -810,7 +810,7 @@ const INVARIANTS = { a: "agreement", b: "nothing lost", c: "accounts apart", d: 
 const replay = (seed, steps) => "node tests/desk-sync-sim.mjs --seed " + seed + " --steps " + steps.map(s => s.at).join(",");
 
 /* THE FIXED SEEDS: each reproduced a finding on the sync line at c77fc33c (1000000: at bc147559), red there, the invariant it broke first named; they run every
-   time, beside the random ones. "Third pass" is the third Argon review of the line; "further" is a fault this walk found. */
+   time, beside the random ones. "Third pass" is the third review of the line; "further" is a fault this walk found. */
 const FIXED = [
   { seed: 1109, inv: "e", what: "third pass 1: a catalog folder held for a team removes this computer's catalog bytes from its place, its sync file still listing them" },
   { seed: 2614, inv: "b", what: "third pass 2: the page's whole write of a layer key it owed lands over a field the merge had just taken, and that field's removal travels" },

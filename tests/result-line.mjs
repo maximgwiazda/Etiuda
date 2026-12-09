@@ -4,7 +4,7 @@
  *     node tests/result-line.mjs [--keep]
  *
  * WHY THIS FILE EXISTS. `tools/gate-run.mjs` writes the JSON line every gate's run leaves behind,
- * and since 2026-09-18 those lines are the only reader of the counts: the QA engineer's one-in-
+ * and now those lines are the only reader of the counts: the QA engineer's one-in-
  * four sampling of a report's numbers stopped, and what replaced it is `counts` in the record.
  * The tool had no test of any kind. A count nobody checks is a count that can quietly stop
  * moving, and the way it goes wrong is already measured next door: Studio's release suite
@@ -63,7 +63,7 @@ const labs = [];
  *  repository of its own - `git init` and nothing else, since `git ls-files -co` lists an
  *  untracked file as readily as a tracked one and an index would add a step that can fail. Both
  *  are for section 9, where the subject is the tree rather than the output. */
-/* ---- 24 (a to e). AN AREA RUN CARRIES ON AFTER A TEST-ONLY FIX (planAreaResume; Claude alpha's question, 2026-11-12) ------------
+/* ---- 24 (a to e). AN AREA RUN CARRIES ON AFTER A TEST-ONLY FIX (planAreaResume) ------------
    A lab repository, a hand-written area chain line for its first commit (a, b, w, d and the floor's pick green, c the red
    that ended it), and the lab's own copy of the tool asked, through a child that imports it, what a later commit carries.
    b imports tests/helper.mjs; w lists a folder; d runs with an argument. ar1 one changed test: only b is carried. ar2 a changed
@@ -126,14 +126,14 @@ function areaResumeLegs() {
 
   /* ar9: THE SAME TREE, stopped by a red with nothing changed since (a load flake): every green plain gate carries, a gate that lists
      a folder included, since nothing it could list has changed; the gate that ended the run, the floor and a gate with an argument
-     still run (Claude alpha's question of 2026-11-15: a stop cost a rerun of about 130 gates because little carried). */
+     still run (a stop cost a rerun of about 130 gates because little carried). */
   const now = { head: g("rev-parse", "--short", "HEAD").stdout.trim(), tree: g("rev-parse", "HEAD^{tree}").stdout.trim() };
   fs.writeFileSync(chains, line(now) + "\n");
   const f = ask();
   check(JSON.stringify(f.carried) === '["tests-a","tests-b","tests-w"]',
     "ar9 on the same tree a stopped run's greens carry, the folder-lister w included; c (ended the run), d (an argument) and the floor run: " + said(f));
 
-  /* ar10 to ar12: THE SAME TREE WITH THE SAME OUTSIDE (outsideMark; Claude alpha's count of 2026-11-15). Where the stopped run's mark
+  /* ar10 to ar12: THE SAME TREE WITH THE SAME OUTSIDE (outsideMark). Where the stopped run's mark
      of what it read from outside the tree is the mark now, the floor's pick and the argument gate d carry too; a changed mark carries
      them not; an argument gate whose file is run twice in the plan never carries, since both runs share one gate name. */
   fs.writeFileSync(chains, line(now, { outside: "mark-1" }) + "\n");
@@ -148,7 +148,7 @@ function areaResumeLegs() {
   check(JSON.stringify(k.carried) === '["tests-a","tests-b","tests-w","tests-pick"]',
     "ar12 an argument gate whose file runs twice in the plan does not carry, the two runs sharing one gate name: " + said(k));
 
-  /* ar13 to ar17: WHAT THE BASE SAW A GATE LIST (tools/listed-preload.mjs; Claude alpha's count of 2026-11-16: fold 98's area resumed
+  /* ar13 to ar17: WHAT THE BASE SAW A GATE LIST (tools/listed-preload.mjs; fold 98's area resumed
      twice after a tests-only mend and reran 121 of 146 gates). After a change under tests/ alone, the folder-lister w carries where
      its last run listed nothing under tests/ ("reads": "none"), runs where it listed tests/ or left no record, carries on a base
      that carried it as quiet, and runs whatever its record where its own file changed. */
@@ -210,7 +210,7 @@ function listedPreloadLegs() {
 }
 
 
-/* ---- 24 (f to h). WHAT A TEST READS OR STARTS BY NAME IS REACHED (the lead engineer's read of area-resume, 2026-11-12) ---------
+/* ---- 24 (f to h). WHAT A TEST READS OR STARTS BY NAME IS REACHED (area-resume) ---------
    A second lab: fx reads tests/fixtures/x.json by readFileSync, sp starts tests/child.mjs by path, ar lists a folder with the
    async readdir, and ok imports nothing. ar6 the fixture changed: fx runs, ok is carried. ar7 the started file changed: sp runs.
    ar8 nothing that ar names changed and ar still runs, since it lists a folder; ok is carried in all three. */
@@ -321,7 +321,7 @@ function run(l, names, cwd, extraEnv) {
     timeout: 60000,
   });
   const byGate = {};
-  /* A release or nightly run also writes its whole-run summary here (the customer release gate, regimen rule 4); it is no gate record. */
+  /* A release or nightly run also writes its whole-run summary here (the customer release gate, rule 4); it is no gate record. */
   const files = fs.existsSync(l.runs) ? fs.readdirSync(l.runs).filter(f => f.endsWith(".json") && !/^(release|nightly)-summary-/.test(f)) : [];
   for (const f of files.sort()) {
     try {
@@ -339,7 +339,7 @@ const derivedSays = (line, ok, bad, lines) => !!line && line.countsFrom === "ok/
   && line.counts.ok === ok && line.counts.fail === bad && line.counts.lines === lines;
 const declaredSays = (line, key, value) => !!line && line.counts[key] === value;
 
-/* ---- 18. THE HYGIENE LEGS WARN IN THE RELEASE PROFILE (the test architect's C2, 2026-10-30) ---------------------------
+/* ---- 18. THE HYGIENE LEGS WARN IN THE RELEASE PROFILE ---------------------------
    A HYGIENE leg (tools/gate-run.mjs, beside FLOOR) checks the suite's own bookkeeping or the wording of source text, so its
    red cannot change what a user's build does. In a release or nightly run it is class warn: the run goes on past it, holds
    is false when nothing else is red, and the exit is 0. Any other red is class hold. Area and whole runs do not read the list.
@@ -441,7 +441,7 @@ function hygieneLegs() {
     + " | control exit " + clashControl.exit);
 }
 
-/* ---- 18 (e to h). A TEST-ONLY DIFF RERUNS ONLY THE CHANGED TESTS (the test architect's C3, 2026-10-30) ------------------------------
+/* ---- 18 (e to h). A TEST-ONLY DIFF RERUNS ONLY THE CHANGED TESTS ------------------------------
    In the release profile, a diff against the newest release run that held nothing (same path, head under HEAD) that names only
    files under tests/ runs the changed test files that are profile steps, every step that imports them (transitively), and the
    floor, and its chain line says "inherits" the base's git tree and "ran" the files. Each lab is a git repository of its own with a
@@ -644,7 +644,7 @@ function realProfileTouchLegs() {
     ETIUDA_LOCK_PATH: path.join(cleanLab.root, "machine.lock"),
     ETIUDA_CHAINS_PATH: cleanChains,
     ETIUDA_REAL_PROFILE_OVERRIDE: standIn,
-    ETIUDA_INSTALLED_APP_RUNNING: "0", /* the desk's own installed app must not decide this leg (the test architect, 2026-11-09) */
+    ETIUDA_INSTALLED_APP_RUNNING: "0", /* the desk's own installed app must not decide this leg */
   });
   const cleanLine = chainLines(cleanChains).pop() || null;
   check(cleanRun.exit === 0 && !!cleanLine && cleanLine.holds === false
@@ -670,7 +670,7 @@ function realProfileTouchLegs() {
     ETIUDA_LOCK_PATH: path.join(touchedLab.root, "machine.lock"),
     ETIUDA_CHAINS_PATH: touchedChains,
     ETIUDA_REAL_PROFILE_OVERRIDE: standIn,
-    ETIUDA_INSTALLED_APP_RUNNING: "0", /* the desk's own installed app must not decide this leg (the test architect, 2026-11-09) */
+    ETIUDA_INSTALLED_APP_RUNNING: "0", /* the desk's own installed app must not decide this leg */
   });
   const touchedLine = chainLines(touchedChains).pop() || null;
   const touchedReds = touchedLine ? touchedLine.reds : [];
@@ -1301,7 +1301,7 @@ async function main() {
     + ", after a gate that edited a tracked file " + JSON.stringify(mgEditLine && mgEditLine.gitTree)
     + "; the opening, step and closing lines each carry the git tree");
 
-  /* 9n WHERE GIT ANSWERS ABOUT OTHER FILES (Clément δ's same-seat read, 2026-10-12). Three states
+  /* 9n WHERE GIT ANSWERS ABOUT OTHER FILES. Three states
      in which a plain `git status --porcelain` is empty while the files the gate read differ from
      HEAD, each of which once lent HEAD's tree id: a tracked file edited under assume-unchanged; an
      untracked file under `status.showUntrackedFiles=no`; and a lab with no git of its own sitting
@@ -1682,8 +1682,8 @@ async function main() {
   const failFile = allowedNightly.files.find(f => {
     try { return JSON.parse(fs.readFileSync(path.join(nightlyLab.runs, f), "utf8")).exit !== 0; } catch (e) { return false; }
   });
-  /* A second run red on the same gate, so a mark of the first has another run's row to leave alone (rule 10, the test
-     architect's criterion of 2026-10-28 09:38: a mark names one red of one run and changes nothing else). */
+  /* A second run red on the same gate, so a mark of the first has another run's row to leave alone (rule 10:
+     a mark names one red of one run and changes nothing else). */
   const secondNightly = run(nightlyLab, ["nightly"], null, {
     ETIUDA_NIGHTLY_ALLOW_TEMP: "1",
     ETIUDA_CHAINS_PATH: chainsNightlyPath,
@@ -1934,7 +1934,7 @@ async function main() {
     + " || walled " + JSON.stringify(winLine && winLine.walled));
 
   /* No FLOOR entry is one the window wall refuses: a file gates-for classes window is named by a node arm, and that arm,
-     run here with the window variable unset, exits 0 without the wall's marker (the test architect's leg, 2026-10-28). */
+     run here with the window variable unset, exits 0 without the wall's marker. */
   const gfFloor = await import("../tools/gates-for.mjs");
   const floorBad = [];
   for (const f of gr.FLOOR || []) {
@@ -1950,19 +1950,19 @@ async function main() {
   check(Array.isArray(gr.FLOOR) && gr.FLOOR.length > 0 && floorBad.length === 0,
     "16l no FLOOR entry is one the window wall refuses: " + (floorBad.length ? floorBad.join("; ") : (gr.FLOOR || []).length + " entries, each node or a node arm that ran"));
 
-  /* Every merge runs every FLOOR entry, a fail-closed one included (the test architect's E1, 2026-10-28): the whole chain is
+  /* Every merge runs every FLOOR entry, a fail-closed one included: the whole chain is
      package.json's test script, which need not hold a floor file. A plan for a change to package.json, which is SHARED, fails
      closed; each FLOOR entry must be among its steps, by its own command or by its file run whole. */
   const closedPkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
   /* package-lock.json, on SHARED in both trees, fails closed whatever the diff; package.json does not since the gate batch
      (an edit that only adds or removes script entries is selected), so a branch adding a test to the chain read 16m red. Its
-     own selection is 16r to 16u's (the test architect's ruling, 2026-10-30 00:59). */
+     own selection is 16r to 16u's. */
   const CLOSED_FILE = "package-lock.json";
   const closedOnShared = (gfFloor.SHARED || []).includes(CLOSED_FILE); /* plant:c16m-shared */
   const closedPlan = await gr.planAreaRun(ROOT, [CLOSED_FILE], closedPkg);
   const closedMissing = (gr.FLOOR || []).filter(f => !(closedPlan.steps || []).some(s => s.cmd === f.cmd
     || (s.file === f.file && !(s.args || []).length))).map(f => f.cmd);
-  /* The release profile, nightly included, runs every FLOOR entry too (the test architect's E2, 2026-10-28), and every FLOOR
+  /* The release profile, nightly included, runs every FLOOR entry too, and every FLOOR
      file exists, since withFloor passes over a missing one in silence (his C1). */
   const relSteps = typeof gr.profileSteps === "function" ? gr.profileSteps(ROOT, closedPkg) : [];
   const relMissing = (gr.FLOOR || []).filter(f => !relSteps.some(s => s.cmd === f.cmd
@@ -1983,7 +1983,7 @@ async function main() {
     + (bareMissing.length ? "; a bare chain misses " + bareMissing.join("; ") : "; a bare chain gets all " + (gr.FLOOR || []).length));
 
   /* A test file new against the merge's base that starts more than five child processes turns the area run red, its count
-     stated (regimen rule 11; tools/child-cap.mjs counts statically). Planted: a six-child file, in a lab of its own. */
+     stated (rule 11; tools/child-cap.mjs counts statically). Planted: a six-child file, in a lab of its own. */
   const capLab = makeLab("cap", { g1: prints(1, 0, "process.exit(0);") }, { git: true, gatesFor: true });
   const capSrc = path.join(ROOT, "tools", "child-cap.mjs");
   if (fs.existsSync(capSrc)) fs.copyFileSync(capSrc, path.join(capLab.lab, "tools", "child-cap.mjs"));
@@ -2015,7 +2015,7 @@ async function main() {
 
   /* For every file the npm test chain names, that file alone schedules steps in any script chain the run uses
      (test, split-guard, hook-coverage), GATE_TOOLS, NIGHTLY_LEGS, the bracket and the floor, and refuses tools/gate-run.mjs and any
-     window-classed file (the test architect's E1, 2026-10-29).
+     window-classed file.
      Static: planAreaRun starts nothing. Removing the runner's guard names tools/gate-run.mjs. */
   const chainFiles = String(selfPkg.scripts && selfPkg.scripts.test || "").split("&&").map(s => {
     const m = /^\s*node\s+(\S+)/.exec(s.trim());
@@ -2156,7 +2156,7 @@ async function main() {
 
   const areaChainsPath = path.join(areaLab.runs, "chains.jsonl");
   const currentTreeSha = (run(areaLab, ["test", "--dry-run"]).out.match(/tree ([0-9a-f]{16})/i) || [])[1] || "dummy-tree";
-  /* An area inherits only from a run that covered it (the test architect's criterion, 2026-11-08): the record lists every file this area would run. */
+  /* An area inherits only from a run that covered it: the record lists every file this area would run. */
   const areaPlan = run(areaLab, ["area", "HEAD", "--dry-run"]).out;
   const areaRan = [...new Set([...areaPlan.matchAll(/node (\S+?\.(?:mjs|cjs|js))\b/g)].map(m => m[1]))];
   fs.writeFileSync(areaChainsPath, JSON.stringify({
@@ -2255,7 +2255,7 @@ async function main() {
   /* ---- 20. GATE-RUN FILE MODE (see fileModeLegs) ------------------------------------------------- */
   fileModeLegs();
 
-  /* ---- NODE_MODULES IS GONE: REFUSED WITH 78, NOT RED (the test architect, 2026-11-09) ----------------- */
+  /* ---- NODE_MODULES IS GONE: REFUSED WITH 78, NOT RED ----------------- */
   {
     const withDeps = (l) => { const p = path.join(l.lab, "package.json"); const j = JSON.parse(fs.readFileSync(p, "utf8"));
       j.devDependencies = { "left-pad": "1.0.0" }; fs.writeFileSync(p, JSON.stringify(j, null, 2) + "\n"); };
@@ -2284,7 +2284,7 @@ async function main() {
       "nm3 node_modules gone mid-run stops the chain with 78 before the next gate runs: exit " + md.exit + ", second ran " + mRan + " | " + tail(md));
   }
 
-  /* ---- A RED NAMES ITSELF: its record keeps its FAIL lines and the state lines under them (the test architect, 2026-11-09) */
+  /* ---- A RED NAMES ITSELF: its record keeps its FAIL lines and the state lines under them */
   {
     const fl = makeLab("fail-lines", {
       red: 'console.log("  ok   leg one");\nconsole.log("  FAIL leg two");\nconsole.log("       state: {\\"interleaved\\":true}");\nconsole.log("  ok   leg three");\nprocess.exit(1);\n',

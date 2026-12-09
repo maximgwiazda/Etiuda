@@ -3,7 +3,7 @@
  *   node tests/pl-diacritics.js            the self-tests, then src/ and shell/
  *   node tests/pl-diacritics.js --census   and the list's drift against the tree, in full
  *
- * WHY IT EXISTS. On 2026-09-15 Maxim read "Zamknij Etiude" on the refusal page where "Zamknij
+ * WHY IT EXISTS. On 2026-09-15 "Zamknij Etiude" was read on the refusal page where "Zamknij
  * Etiude" with an ogonek was meant. Nothing went red: the string is well formed, the pair is
  * present, i18n-scan counts it as covered, and the engine renders it. A missing tail is not a
  * missing string, and every instrument we had was counting strings.
@@ -40,7 +40,7 @@
  * ALLOWED IN ONE STRING, NOT TAKEN OFF: "zwykle" (2026-10-15) is "usually", a word in its own right beside
  * "zwykłe", and the copywriter's waiting line on joining uses it. Taking it off the list would let a bare
  * "zwykle" written for "zwykłe" pass anywhere, so it stays on the list and ALLOWED_IN lets it stand inside that
- * one string alone (the test architect's note on 958776b). A new allowance is a new entry, dated.
+ * one string alone. A new allowance is a new entry, dated.
  *
  * So the list is data, and it goes stale in the safe direction: a new Polish word is not guarded
  * until somebody adds it. The census line every run prints says how far behind it is, and
@@ -148,36 +148,36 @@ const REFUSED = new Set([
 const ALLOWED_IN = [
   { fold: "zwykle", since: "2026-10-15",
     within: "Stanowisko czeka, aż lider zespołu je wpuści. Zwykle dzieje się to samo; jeśli pojawi się tu kod, proszę odczytać go liderowi." },
-  /* 2026-10-26. The copywriter's two desk marks both say "jak zwykle", the other word, not "zwykłe". */
+  /* The copywriter's two desk marks both say "jak zwykle", the other word, not "zwykłe". */
   { fold: "zwykle", since: "2026-10-26",
     within: "Wszystko działa jak zwykle; lider zespołu może ją zastąpić wydaniem opublikowanym na licencji." },
   { fold: "zwykle", since: "2026-10-26",
     within: "Wszystko działa jak zwykle; lider zespołu może je zastąpić wydaniem objętym licencją." },
-  /* 2026-11-22. The copywriter's empty desk (words-empty-desk-2026-11-22) says "każda kolejna aktualizacja", the nominative, not "kolejną". */
+  /* The copywriter's empty desk says "każda kolejna aktualizacja", the nominative, not "kolejną". */
   { fold: "kolejna", since: "2026-11-22", within: "a z nim każda kolejna aktualizacja" },
-  /* 2026-11-22. The copywriter's Quick replies lines say "zaznaczona wiadomość", the nominative ("the selected message is"), not "zaznaczoną". */
+  /* The copywriter's Quick replies lines say "zaznaczona wiadomość", the nominative ("the selected message is"), not "zaznaczoną". */
   { fold: "zaznaczona", since: "2026-11-22", within: "zaznaczona wiadomość" },
   /* The same words begin the organisation's model line in Settings: "Zaznaczona wiadomość i najwyżej 12". */
   { fold: "zaznaczona", since: "2026-12-06", within: "Zaznaczona wiadomość" },
-  /* 2026-11-14. Sync's reason for a provider's refusal says "kolejna próba", the nominative, not "kolejną". 2026-11-17: the
-     copywriter changed how that sentence ends on 2026-11-16 ("tries again each day" was untrue of a desk closed overnight) and the
+  /* Sync's reason for a provider's refusal says "kolejna próba", the nominative, not "kolejną". The
+     copywriter changed how that sentence ends ("tries again each day" was untrue of a desk closed overnight) and the
      allowance did not follow it; it names the sentence as it now stands, the one before being nowhere in the tree. */
   { fold: "kolejna", since: "2026-11-17",
     within: "dostawca konta odrzucił prośbę Etiudy; kolejna próba nastąpi przy każdym uruchomieniu Etiudy i mniej więcej raz na dobę, gdy pozostaje otwarta" },
   /* 2026-11-13. A managed computer's shared line (decision 49) says "inna osoba", the nominative, not "inną". */
   { fold: "inna", since: "2026-11-13",
     within: "Wspólny komputer: może się tu zalogować inna osoba, kontem organizacji." },
-  /* 2026-10-30. The copywriter's three no-identity lines on Ask to join (board 949 W2) say "zwykle pomaga", the other word. */
+  /* The copywriter's three no-identity lines on Ask to join (board 949 W2) say "zwykle pomaga", the other word. */
   { fold: "zwykle", since: "2026-10-30",
     within: "Prośba o dołączenie zadziała, gdy bezpieczny magazyn tego komputera będzie mógł przechować własny klucz stanowiska, czego teraz nie może; w systemie Windows zwykle pomaga zalogowanie się na własne konto, a nie na konto usługi ani profil tymczasowy. Potem wystarczy ponownie nacisnąć Poproś o dołączenie." },
   { fold: "zwykle", since: "2026-10-30",
     within: "Prośba o dołączenie zadziała, gdy bezpieczny magazyn tego komputera będzie mógł przechować własny klucz stanowiska, czego teraz nie może; w systemie macOS zwykle pomaga zezwolenie Etiudzie na dostęp do pęku kluczy, gdy system o to zapyta. Potem wystarczy ponownie nacisnąć Poproś o dołączenie." },
   { fold: "zwykle", since: "2026-10-30",
     within: "Prośba o dołączenie zadziała, gdy bezpieczny magazyn tego komputera będzie mógł przechować własny klucz stanowiska, czego teraz nie może; w systemie Linux zwykle pomaga odblokowanie systemowego magazynu haseł. Potem wystarczy ponownie nacisnąć Poproś o dołączenie." },
-  /* 2026-11-16. The copywriter's refusal of a reworded card says "kolejna próba", "another try", the feminine of "kolejny", not "Kolejną". */
+  /* The copywriter's refusal of a reworded card says "kolejna próba", "another try", the feminine of "kolejny", not "Kolejną". */
   { fold: "kolejna", since: "2026-11-16",
     within: "W wyniku zabrakło nazwy, którą karta wypełnia, albo jednego z jej kroków, więc nie został pokazany. Karta pozostała bez zmian; kolejna próba może je zachować." },
-  /* 2026-11-16. The copywriter's two further card refusals say "kolejna próba", "another try", as the first does. */
+  /* The copywriter's two further card refusals say "kolejna próba", "another try", as the first does. */
   { fold: "kolejna", since: "2026-11-16",
     within: "Wynik nadszedł pusty, więc nie został pokazany. Karta pozostała bez zmian; kolejna próba może się udać." },
   { fold: "kolejna", since: "2026-11-16",

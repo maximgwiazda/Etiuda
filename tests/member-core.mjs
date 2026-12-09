@@ -468,7 +468,7 @@ if (M && J) {
     "17a lifting plant:f4-place leaves the OneDrive folder on the writer's absolute path (why missing), and the checkout's bytes are unchanged: "
     + "line " + plantAt + ", turned " + turned + ", same " + sameBytes);
 
-  /* RETIRED, P2 (an invitation names no folder, so no place): 17b, "the confirm names the place this computer does not have, in Claudette's words, and does not promise a later open will find it", and 17c, "an invitation opened where the root is absent stays absent when the root appears and the invitation is opened again". The confirm's absent-root sentence and invitePlacePlan, which planned a folder invitation's place, left with the folder invitation. */
+  /* RETIRED, P2 (an invitation names no folder, so no place): 17b, "the confirm names the place this computer does not have, in the copywriter's words, and does not promise a later open will find it", and 17c, "an invitation opened where the root is absent stays absent when the root appears and the invitation is opened again". The confirm's absent-root sentence and invitePlacePlan, which planned a folder invitation's place, left with the folder invitation. */
 
   /* A READ THE DEADLINE CUT SHORT IS NOT KEPT. Where a query ends by its timeout, the records are read again at the next
      ask, so a slow start does not leave the mapped letters out for the life of the process; a whole read is kept (17c).

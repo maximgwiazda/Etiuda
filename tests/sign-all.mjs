@@ -161,7 +161,7 @@ try {
   /* ---- 1. the build signs every PE file ----------------------------------------------------------------------- */
   let real = null;
   /* The build lays the app out from Electron's own dist, which off Windows holds no Etiuda.exe and no DLL to sign; the gate's half
-     below then reads a smaller app of the same shape, so it runs everywhere (Claude gamma's Linux sweep, 2026-11-14). */
+     below then reads a smaller app of the same shape, so it runs everywhere (a Linux sweep). */
   const aside1 = require('./off-windows.cjs').offWindows('1a-1e', 'electron-builder lays out a Windows app only from Windows\'s Electron dist, which this platform does not have');
   if (aside1) skip(aside1, 5);
   else if (!EB) {

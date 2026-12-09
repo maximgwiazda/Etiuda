@@ -2,11 +2,11 @@
  *
  *   node tests/theme-fade.mjs
  *
- * The case is the one Maxim met on the desk: switch categories, then press the theme button, and
+ * The case is the one met on the desk: switch categories, then press the theme button, and
  * the window went grey, came back on the old theme, and the second time asked to Restart or Close.
  * That was the page's renderer dying inside the theme's whole-window fade: a category's glide left
  * its cards in a state in which a view transition killed the renderer. The theme now lands as
- * Studio's does (Max, 2026-11-01 17:50: "Yes, lets bring desk to studio method"): the attribute at
+ * Studio's does (the desk follows Studio's method): the attribute at
  * once, each control easing its own colours, no view transition. The file keeps its name, which the
  * release's acceptance run calls.
  *

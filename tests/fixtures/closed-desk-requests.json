@@ -1,7 +1,7 @@
 {
  "kind": "etiuda-closed-desk-requests",
  "format": 1,
- "how": "node tests/desk-store-shell.mjs --capture-closed tests/fixtures/closed-desk-requests.json, run 2026-11-16 15:45 (office time) by the lead engineer with the engine's tests/desk-store-shell.mjs at the gate's tip (its stand-in token address answering a Google refresh as Google's does) copied into a git archive export of abc58e9f (Fold 102: the built page with Space's ring rule on fold 101), its shell/main.js the one captured; amended by hand 2026-11-29 for the account's picture (Claude alpha's call of 02:35): Microsoft's first request asks User.Read, and the seat is followed by Graph's GET /me/photos/96x96/$value, which this stand-in answers 404, so GET /me/photo/$value follows it once (the photo's fallback)",
+ "how": "node tests/desk-store-shell.mjs --capture-closed tests/fixtures/closed-desk-requests.json, run with the engine's tests/desk-store-shell.mjs at the gate's tip (its stand-in token address answering a Google refresh as Google's does) copied into a git archive export of abc58e9f (Fold 102: the built page with Space's ring rule on fold 101), its shell/main.js the one captured; amended by hand for the account's picture: Microsoft's first request asks User.Read, and the seat is followed by Graph's GET /me/photos/96x96/$value, which this stand-in answers 404, so GET /me/photo/$value follows it once (the photo's fallback)",
  "normalised": [
   "state",
   "nonce",

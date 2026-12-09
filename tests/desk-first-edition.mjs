@@ -22,7 +22,7 @@ const nodeRequire = createRequire(import.meta.url);
    for machine policy (tests/reg-stand.cjs; review 09, finding 4). */
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"));
 const EXPECTED = 3;
-/* was: "This desk waits for the team's lead to publish a first edition." / "To stanowisko czeka na pierwsze wydanie od lidera zespołu." (placeholders); the copywriter's words, 2026-11-29 */
+/* was: "This desk waits for the team's lead to publish a first edition." / "To stanowisko czeka na pierwsze wydanie od lidera zespołu." (placeholders); the copywriter's words */
 const EN = "No revision is published for this team yet. The first opens here automatically.";
 const EN_HTML = EN;
 const PL = "Ten zespół nie ma jeszcze opublikowanej wersji. Pierwsza otworzy się tu automatycznie.";

@@ -416,7 +416,7 @@ try {
 
   /* ---- what the start-failure banner offers. The boot guard clears the app's state once by itself and reloads; a
      crash that comes back after that is the code's, not the settings', and a Reset that clears them again and reloads
-     into the same fault does nothing (Max's install of 2026-11-10, "ePackEpoch is not a function"). So the template
+     into the same fault does nothing ("ePackEpoch is not a function"). So the template
      decides: a first crash is "damaged" (Reset offered), a crash after the silent repair is "fault" (no Reset, nothing
      said about settings). MOVED: the boot guard no longer has a "broken" kind (unusable storage), which no desk reaches
      since its settings are its own file. Was: seven cases, the first two "broken". */
@@ -626,7 +626,7 @@ try {
   const d2 = readOwn();
   check(ok2 === true && d2.rev === 2 && titleOf(d2, 0) === "Edited A again" && verifies(d2) && listing(path.join(deskDir, myId)).join() === ownName,
     "77j a second edit raises rev to 2 in the same file, signed again (rev " + d2.rev + ", files " + listing(path.join(deskDir, myId)).join() + ")");
-  /* 77j2, Claude α's decision 12 (2026-11-11): nothing in the desk's own file tells the lead when the person edited a card. */
+  /* 77j2: nothing in the desk's own file tells the lead when the person edited a card. */
   const datesIn = d => [...(d.cards || []), ...(d.tags || [])].filter(o => o && Object.prototype.hasOwnProperty.call(o, "changedAt")).length;
   check(datesIn(d2) === 0 && (PK.pack.overrides["c-a"] || {}).changedAt === DATED,
     "77j2 the desk's own file carries no changedAt on any card or tag, while the edit this desk keeps holds its date (" + datesIn(d2) + " in the file)");
@@ -639,8 +639,8 @@ try {
   const ok3 = await writeBranch();
   check(ok3 === true && before.length > 0 && Buffer.compare(bytesOwn(), before) === 0 && timeOwn() === mtime0,
     "77k a star, a hide and the counts change nothing in the file: the same bytes and the same time, rev " + readOwn().rev);
-  /* CLEAR LOCAL CHANGES TAKES EVERY CHANGE TO THE CONTENT (Maxim, 2026-11-09 20:31: "to clear any local changes at the
-     computer, restoring content to the "fabric" state"): the edit, the star and the hide go and the counts stay, and with
+  /* CLEAR LOCAL CHANGES TAKES EVERY CHANGE TO THE CONTENT (clearing any local changes at the
+     computer, restoring content to the "fabric" state): the edit, the star and the hide go and the counts stay, and with
      nothing left to share the write after it takes the desk's own file out of the share. The start in place is modelled by
      its three steps that read the layer; the storage and the file are put back after. */
   const LM = await import(PLAIN("local-memory.js"));
@@ -876,7 +876,7 @@ try {
     + said.filter(l => /branch key could not be opened/.test(l)).length + ")");
   decryptFails = null;
 
-  /* 77z2: A PAIR KEPT ASIDE THAT OPENS AGAIN COMES BACK (Grok's review 8, finding 5). A desk file kept while the seal was
+  /* 77z2: A PAIR KEPT ASIDE THAT OPENS AGAIN COMES BACK (review 8, finding 5). A desk file kept while the seal was
      lost, then the old seal back: the pair in force no longer opens and the one kept aside does, so the desk's id is the
      old one again and the pair that will not open is kept aside in its place; nothing new is made. The shell is evaluated
      apart, over a desk file of its own, so the state the legs above leave stands. Lifting plant:branch-back makes a new
@@ -928,7 +928,7 @@ try {
       "77z2 lifting plant:branch-back makes a new pair while the kept one opens (" + JSON.stringify(rKeptLift) + ")");
   }
 
-  /* ---- Clement's named edits and the rulings that came with them: a star and a hide on an unedited layer,
+  /* ---- The named edits and the rulings that came with them: a star and a hide on an unedited layer,
      a file whose signature alone is spoiled, every form of every private half, the edition after a removal, and the
      category fields. The state is the one the legs above leave: the second catalog, the replaced pair. */
   const CM = await import(PLAIN("content-model.js"));
@@ -1383,7 +1383,7 @@ try {
       && timeMade() === madeTime && madeFiles().join() === m2.join(),
     "82e and the desk stops writing it: an edit over the catalog loaded writes that catalog's own file, and the one made from nothing keeps its bytes and its time");
 
-  /* ---- Clement's named edits for 82: the layer emptied again, a load landing while the identity is asked, and an id the
+  /* ---- The named edits for 82: the layer emptied again, a load landing while the identity is asked, and an id the
      desk cannot keep. Each starts on the empty desk, whose minted id the load in 82d took with the layer. */
   const toEmpty = () => { ST.lsDel(CT.E_CATALOG_STORE); CB.applyBootCatalog(); PK.resetPack(); PK.pack.baseCards = null; RB.rebuildCards(); };
   const idsOnDisk = () => Object.keys(onDisk()).filter(k => /LooseId$/.test(k));
@@ -1480,7 +1480,7 @@ try {
   check(a1 === "held!" && sentA === "etiuda:ask-close" && quietA === 0 && a2 === "held!" && a3 === "1/free",
     "1012d1 a close is held and the page asked; once it has asked, nothing closes the window but the person's answer: Cancel leaves the next close held again, Close Etiuda closes it, and that close is let go ("
     + [a1, sentA, quietA, a2, a3].join(" ") + ")");
-  /* 1012d4, before d2's quit, which leaves the shell quitting for the rest of this file (Clément's read, hole 2): a window
+  /* 1012d4, before d2's quit, which leaves the shell quitting for the rest of this file: a window
      already let go is let go again with nothing asked; the hold's own wiring, driven on a window that keeps its listeners
      (hole 3); a page loaded again after it was lost holds again (note a); and createWindow wires the hold, read from its
      text with the comments taken out. */
@@ -1755,7 +1755,7 @@ try {
     const notesSameRun = madeNotes.length === notesBefore + 1;
 
     /* THE NEXT START. main.js boots again over the same userData and window meta, as a new process would; its events and
-       channels stay with the first boot. Its first close is asked again (Max's finding 12 of board 982), so a told
+       channels stay with the first boot. Its first close is asked again (finding 12 of board 982), so a told
        kept on disk or anywhere a restart reads goes red here. */
     let nextWhy = "";
     const restartAsked = (() => {
@@ -1958,7 +1958,7 @@ try {
   } catch (e) { d6StartLoginWhy = String(e && e.message || e).split("\n")[0]; }
   check(d6StartLogin, "D6-start-login at start the login item is refreshed with current path when on, and never from a harness start (" + d6StartLoginWhy + ")");
   /* D6-login-name: an earlier build's value, under Electron's default id, is moved to the desk's own name at start, the old one
-     cleared first; and the switch read back by name (the test architect's hold of 23:29). */
+     cleared first; and the switch read back by name. */
   let d6Name = false, d6NameWhy = "";
   try {
     const origPlatform = process.platform, origArgv = process.argv.slice();
@@ -2537,7 +2537,7 @@ try {
       && bodyList.indexOf("is in the Library, ready to open.") >= 0;
     if (!d7Listing) d7ListingWhy = JSON.stringify({ nListOk, nListOnce, notes: madeNotes.length - notesBeforeListing, title: titleList, body: bodyList });
 
-    // 4a. A new file the shell did not find signed by the pinned lead is not announced as the lead's (Grok's review 16, finding 1)
+    // 4a. A new file the shell did not find signed by the pinned lead is not announced as the lead's (review 16, finding 1)
     const notesBeforeNotLead = madeNotes.length;
     if (typeof CO.onCatalogListing === "function") {
       CO.onCatalogListing([{ name: "catalog-forged.ec", id: "k-team-forged", sha: "sha-forged-1", rev: 1, mtime: Date.now() },
@@ -3348,7 +3348,7 @@ if (asserted + skipped < EXPECTED) {
   process.exit(78);
 }
 /* 1153: EVERY SYNC SEND IS ANSWERED. ipcRenderer.sendSync waits for e.returnValue for ever, so a handler without one stops the
-   page's thread for good (Max, 2026-11-04 11:44: Eject froze the desk until the process was killed). Read from the two
+   page's thread for good (Eject froze the desk until the process was killed). Read from the two
    files, so a channel added tomorrow is held too; tests/eject-desk.js is the window that shows it. */
 {
   const unanswered = (pre, main) => Array.from(new Set(Array.from(pre.matchAll(/sendSync\(\s*"([^"]+)"/g), m => m[1])))

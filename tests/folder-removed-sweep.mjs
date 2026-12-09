@@ -73,7 +73,7 @@ const ALLOW = [
   /* MOVED, the folder-held team's removal: two allowances stood for the one sentence a desk said of a team it still held at a shared folder (its row and
      notice) and for shell/main.js's folderHeld; no code says either now. */
   [["shell/license_en.txt", BUILT], /instead of a shared folder/,
-    "the licence's privacy paragraph contrasts the relay with a shared folder; the licence's words are Max's to change, not a sweep's", "folder-words"],
+    "the licence's privacy paragraph contrasts the relay with a shared folder; the licence's words are the owner's to change, not a sweep's", "folder-words"],
   [["README.md"], /a team's shared files/, "a relay team's files, which travel sealed: not the shared catalog file", "shared-file"],
   [["shell/relay/channel.cjs"], /is the outbox: the files of this program's own/, "the relay channel's own outbox of files waiting for the relay", "outbox"],
   [["shell/sync/sync.cjs"], /this computer's outbox|plant:outbox-kept/, "personal sync's own outbox, a person's store and not a team's folder", "outbox"],

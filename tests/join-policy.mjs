@@ -639,7 +639,7 @@ let templateDocs = null;
      - A managed installation (decision 49), read by both programs: Managed, SharedComputer, AllowPersonalAccounts, SigninProvider,
        SigninTenant and SupportContact (the desk's managedPolicyFrom, Studio's own reader of the same six); NonPersistent and
        NonPersistentNewDesk, the desk's alone (section 12).
-     - Etiuda Studio, from its board 992 and update-check work (Claude α's decisions 10 and 11, 2026-11-11):
+     - Etiuda Studio, from its board 992 and update-check work:
        StudioNoUpdateCheck (src/update-note.mjs noUpdateFrom) and AiProvider, AiEndpoint, AiModel, AiKey
        (src/customer-ai.mjs aiPolicyFrom). Studio's old pair (TeamAboveFolder, LeadKeyAbove) left on 2026-10-15, sense pass
        finding 17, because nothing read it; it is not offered again.
@@ -1080,8 +1080,8 @@ function scratchGone(reg, problems, name) {
     + (problems.join("; ") || "four folders unread"));
 }
 
-/* 19k: DeskNoUpdateCheck, the administrator's switch for the hourly look for a new version (Claude α's decision 10,
-   2026-11-11): set to anything but 0, as a DWORD or a string, it turns the look off; absent, empty or 0 leaves it on; a DWORD
+/* 19k: DeskNoUpdateCheck, the administrator's switch for the hourly look for a new version:
+   set to anything but 0, as a DWORD or a string, it turns the look off; absent, empty or 0 leaves it on; a DWORD
    is read for its number, and the team values beside it are read as before. */
 {
   const problems = [];
@@ -1113,7 +1113,7 @@ function scratchGone(reg, problems, name) {
     + (problems.join("; ") || "nine values and two beside the team pair as they should be"));
 }
 
-/* 19l: AN EXPANDABLE LEAD IS TAKEN AS WRITTEN (Grok's review 8, finding 1). A variable in the person's environment never
+/* 19l: AN EXPANDABLE LEAD IS TAKEN AS WRITTEN (review 8, finding 1). A variable in the person's environment never
    becomes the lead this desk trusts: one that would expand to a good key is the bad lead said, and 64 lower-case hex written
    into an expandable value is taken. Lifting plant:lead-as-written
    expands the lead again, and the leg goes red. */
@@ -1149,7 +1149,7 @@ function leadFromEnvironment(Pd) {
 }
 
 /* 19m: WHAT POLICY SET AND THE DESK CANNOT USE REACHES THE PAGE, AND A READ THAT FAILED IS TOLD FROM A KEY THAT IS NOT THERE
-   (Grok's review 8, finding 3). A bad value's sentences, in the desk's language, are the join view's policySaid, for Settings
+   (review 8, finding 3). A bad value's sentences, in the desk's language, are the join view's policySaid, for Settings
    to print as they stand; a good key gives none. A read reg did not finish (its timeout) is unread and said once in the log;
    reg's exit 1, the key absent, is not. Lifting plant:policy-said-view leaves the sentences in the log alone, and lifting
    plant:policy-unread reads a stopped reg as no key. */
@@ -1191,7 +1191,7 @@ function policyToPage(shell) {
   }
 }
 
-/* 19n: A READ THAT FAILED KEEPS THE VERSION LOOK OFF, AND IS TRIED AGAIN (Grok's review 17 of the update offer, finding 4).
+/* 19n: A READ THAT FAILED KEEPS THE VERSION LOOK OFF, AND IS TRIED AGAIN (review 17 of the update offer, finding 4).
    reg stopped at its timeout: the look is off, since a DeskNoUpdateCheck the read missed is not taken as unset, and a second
    ask at once starts no second reg. Two hours on, the key is read again, and its 0 leaves the look on; a read that worked is
    looked at again once its minute has passed (review 28, finding 4), without waiting: one asynchronous call, no second
@@ -1241,8 +1241,8 @@ function lookUnderFailedRead(src) {
   }
 }
 
-/* 19o: A READ THAT FAILED HOLDS THIS RUN'S LAST GOOD READ AND NOTHING FROM DISK (review 09, finding 4; Claude α's decision of
-   2026-11-16, reversing the kept copy of 2026-11-15). A policy-last-good.json in userData, which the person can write, is planted
+/* 19o: A READ THAT FAILED HOLDS THIS RUN'S LAST GOOD READ AND NOTHING FROM DISK (review 09, finding 4):
+   A policy-last-good.json in userData, which the person can write, is planted
    with pins and AllowPersonalAccounts: a run whose first read fails takes none of it, is unread with no good read, and writes
    nothing beside it. Within one run a good read stands across a look that fails, said as unread, and a later good read replaces
    it. Lifting plant:policy-hold-good drops this run's good read at the failed look. */
@@ -1817,7 +1817,7 @@ function policyTemplateCoversShell(src, docs) {
 /* 19w: SETTINGS' TEAM ROWS NEVER READ A PIN THE POLICY LET GO. leadsView lists the pins first and asks the policy after, and the first
    ask that says the policy (leadsView itself, through sayJoinPolicy) lets go a join kept from an invitation under a lead or a folder the policy now
    names, with the pin that invitation set: the map then read `.public` of nothing, and the page's "leads" ask threw. Found by the folder
-   P0 builder on 2026-11-22 (a first etiuda:team-join "leads" after a restart under a policy); a relay invitation reaches it alike. The
+   join's own leg (a first etiuda:team-join "leads" after a restart under a policy); a relay invitation reaches it alike. The
    first thing each desk below does is that ask, so no other read has said the policy before it. */
 function leadsAfterLetGo(shell) {
   const problems = [];

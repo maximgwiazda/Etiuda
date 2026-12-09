@@ -2,7 +2,7 @@
  *
  *   node tests/pills-screen-pin.mjs
  *
- * The case is Max's (N10, 29 November 2026): after Hide categories and back, the category pills were drawn over the
+ * The case (N10): after Hide categories and back, the category pills were drawn over the
  * intents. The cause: a screen tab (body.screen-on) hides the pill bar's slot with display:none, so a toggle taken on
  * a screen pins the slot at height 0, finds nothing to animate and returns without lifting the pin; leaving the screen
  * shows the bar with that inline height still on it, so the header reserves no room and the pills ride over the page.

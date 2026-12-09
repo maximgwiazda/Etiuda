@@ -73,7 +73,7 @@ function build(lab) {
   };
   mk("clean", "main", ["Add the thing"], ["Add the other thing", "A plain body.\nSecond line."]);
   mk("heldsub", "main", ["Held for deploy day: the new ids"]);
-  mk("heldbody", "main", ["Add the ids", "Why: needed.\n\nHeld for Max's ruling.\n"]);
+  mk("heldbody", "main", ["Add the ids", "Why: needed.\n\nHeld for a ruling.\n"]);
   mk("heldsentence", "main", ["Add the ids again", "Done in full. Held until the release is signed."]);
   mk("subjprose", "main", ["Sync: the first account is held as the second was"], ["Harness: the ended mark held in the shell"]);
   mk("subjcolon", "main", ["Relay: held until the service deploys"]);
@@ -93,8 +93,8 @@ function scenarios(tool, lab, repo) {
   r.heldBody = run(tool, repo, "brings: heldbody 1\n", [...base, "heldbody"]);
   r.heldSentence = run(tool, repo, "brings: heldsentence 1\n", [...base, "heldsentence"]);
   const hs = git(repo, "rev-parse", "heldsub");
-  r.lifted = run(tool, repo, "brings: heldsub 1\n- lifted: " + hs.slice(0, 8) + " by Max at 2026-11-16 12:00\n", [...base, "heldsub"]);
-  r.stale = run(tool, repo, "brings: clean 2\nlifted: " + hs.slice(0, 8) + " by Max at 2026-11-16 12:00\n", [...base, "clean"]);
+  r.lifted = run(tool, repo, "brings: heldsub 1\n- lifted: " + hs.slice(0, 8) + " by the owner at deploy\n", [...base, "heldsub"]);
+  r.stale = run(tool, repo, "brings: clean 2\nlifted: " + hs.slice(0, 8) + " by the owner at deploy\n", [...base, "clean"]);
   r.subjProse = run(tool, repo, "brings: subjprose 2\n", [...base, "subjprose"]);
   r.subjColon = run(tool, repo, "brings: subjcolon 1\n", [...base, "subjcolon"]);
   r.prose = run(tool, repo, "brings: prose 1\n", [...base, "prose"]);
@@ -130,7 +130,7 @@ function main() {
       "fc6 a body line 'Held for ...' is refused: " + (r.heldBody.refused[0] || "none"));
     check(r.heldSentence.code === 1 && r.heldSentence.refused.some(l => /says it is held/.test(l)),
       "fc6b a body sentence 'Held until ...' is refused: " + (r.heldSentence.refused[0] || "none"));
-    check(r.lifted.code === 0 && r.lifted.refused.length === 0 && /^lifted [0-9a-f]{8} by Max at 2026-11-16 12:00/m.test(r.lifted.text)
+    check(r.lifted.code === 0 && r.lifted.refused.length === 0 && /^lifted [0-9a-f]{8} by the owner at deploy/m.test(r.lifted.text)
       && r.lifted.last === "#fold-check tips=1 incoming=1 held=1 refused=0",
       "fc7 a lifted line lets the held commit pass and is printed: " + r.lifted.last);
     check(r.stale.code === 1 && r.stale.refused.some(l => /lifted: [0-9a-f]+` names no incoming commit/.test(l)),

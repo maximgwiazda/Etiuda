@@ -265,7 +265,7 @@ six, so read the script in `package.json` instead: it is one line and it cannot 
     node tools/split-guard/cycle-bounds.mjs --against 56b87df
     node tools/split-guard/cycle-bounds.mjs --no-jump
 
-Maxim's rule of 2026-09-14 07:23 lets the closure-only import cycle grow as the extraction
+The rule lets the closure-only import cycle grow as the extraction
 finishes, under three bounds: exactly one component, never a second even of two; the raw-load
 bite test clean at every commit, which is `cycles.mjs` and is not repeated here; and a cut whose
 membership delta is tens refused or rerouted. This gate holds the third, and the property
@@ -287,7 +287,7 @@ an indented call is at no column a line rule looks at, `letters=1;` begins with 
 closing `};` is not a statement at all. The self-test carries each of those three as a case.
 
 The third bound prints a **note** and does not fail. The delta, the baseline revision and the
-joining files are named, and a person applies Maxim's rule to them. A per-commit delta is
+joining files are named, and a person applies the rule to them. A per-commit delta is
 evaded by splitting one cut over two commits, and a legitimate reroute may pass through a wide
 intermediate commit, so failing on it would block work the ruling allows while not catching the
 shape it forbids. The absolute membership is printed beside the delta, because four commits of
@@ -531,8 +531,8 @@ ordinary rule that way, that an unlayered rule is seen as unlayered, and that a 
 value on both sides is not a finding. If any control does not fire the run exits 3, which is not
 a pass.
 
-**What it is worth, measured against a real answer key.** The `states` family the lead engineer
-built and withdrew on 2026-09-14 is the only large layer move this sheet has seen. Re-layering
+**What it is worth, measured against a real answer key.** The `states` family
+that was built and withdrawn is the only large layer move this sheet has seen. Re-layering
 every rule whose subject carries a state pseudo-class (248 declarations, by `:hover`,
 `:focus`, `:focus-visible`, `:focus-within`, `:active`, `:checked`, `:disabled`, `[open]` and
 `[disabled]` over the subject compound) gives 8838 flips and **109 offending pairs**, and among
@@ -543,7 +543,7 @@ So the gate would have stopped that commit at the door, and the sheet as committ
 
 **When it fires, widening this file is the wrong repair.** A flip between two rules that can meet
 changes what somebody sees, so it is either a mistake or a decision about appearance, and the
-second one is Maxim's. If a deliberate flip ever lands, the honest shape is a declared list
+second one is the owner's. If a deliberate flip ever lands, the honest shape is a declared list
 written then, with a check that refuses an entry matching nothing; an allowlist keyed by a name
 goes stale in silence, and an empty one written today would have nothing keeping it honest.
 

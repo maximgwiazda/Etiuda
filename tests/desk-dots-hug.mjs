@@ -863,9 +863,9 @@ try {
         await openAll(which, key);
         const [lCur, dCur, lBase, dBase] = await Promise.all([listCtrls(curL), listCtrls(curD), listCtrls(baseL), listCtrls(baseD)]);
         /* The two current pages must agree, one tree in two themes. The base may differ by a control the product added or
-           removed since the baseline (the 1017 desk took the pasted invitation's control off Settings All and Account, Max's
-           ruling of 2026-11-22 02:12), so a current control is paired with the base's by its key, never by its place; one the
-           base lacks is listed and skips only the checks that compare with the base (the test architect, 2026-11-22). */
+           removed since the baseline (the 1017 desk took the pasted invitation's control off Settings All and Account),
+           so a current control is paired with the base's by its key, never by its place; one the
+           base lacks is listed and skips only the checks that compare with the base. */
         if (lCur.length !== dCur.length) {
           inlineFails = note(inlineSample, inlineFails, { screen: which + "/" + key, lengths: [lCur.length, lBase.length, dCur.length, dBase.length] });
           continue;
@@ -1234,7 +1234,7 @@ try {
         await closePage(pp);
       }
     }
-    /* plant-first-signin-dots is RETIRED (the test architect, 2026-11-22). It lifted paintFirstSignin's own hugDottedGround
+    /* plant-first-signin-dots is RETIRED. It lifted paintFirstSignin's own hugDottedGround
        and asked for misses, but the language pass (ui-lang.js, the walk that ends in hugDottedGround(root)) clears the same
        ground again on every paint, so lifting the one call left 0 misses and the plant could never bite: red on main
        since it was written. The screen's ground is held by the audit itself, which reads the first sign-in screen's misses

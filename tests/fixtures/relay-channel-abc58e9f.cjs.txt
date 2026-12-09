@@ -918,7 +918,7 @@ function createProgram(opts) {
       let before = true, ahead = 0;
       ahead = REMOVED_CLOCK_AHEAD_MS; /* plant:lead-grace-ahead */
       before = r.ok && has(st.gone, writer) && r.counter <= st.gone[writer] + ahead; /* plant:lead-grace-before */
-      /* THE GRACE ADDS, IT NEVER REPLACES (the test architect's fault of 2026-11-04, ruled by Claude alpha): the counter is the
+      /* THE GRACE ADDS, IT NEVER REPLACES: the counter is the
          writer's own number, so a removed desk could otherwise seal a back-dated blob and overwrite what it held before the
          removal, its stored statistics among them, for as long as the grace runs. */
       let replaces = false;

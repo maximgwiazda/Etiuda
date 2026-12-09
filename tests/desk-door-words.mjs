@@ -97,7 +97,7 @@ function hostOff() {
 const W = {
   en: {
     h1: "Etiuda starts with a sign-in.",
-    /* Board 1017 moved l1, EN and PL (the copywriter, 09:13): it once said "where its lead has admitted this account". */
+    /* Board 1017 moved l1, EN and PL: it once said "where its lead has admitted this account". */
     l1: "Sign in with Microsoft or Google to use the team's seat, if this account is already accepted, or to start a 14-day trial. A team leader's invitation appears here.",
     l1o: "Signing in needs an internet connection. The buttons appear here by themselves once this computer is online.",
     h2: "The request to join is waiting.",
@@ -366,7 +366,7 @@ CASES.seamShape = (pg = P) => {
   }
 };
 
-/* 1c. Argon 51 B2: deskDoorState must not answer "none" while the gate is due (waiting, full, no licence, and signin.json
+/* 1c. review 51 B2: deskDoorState must not answer "none" while the gate is due (waiting, full, no licence, and signin.json
    marked by another key while a team seat is held). Side-step: paintFirstSignin never draws the retired "Sign in to Etiuda"
    fallback for any signed-in non-working view, and other held seat kinds marked by another key map to stopped too. */
 CASES.doorNotNoneWhenDue = (pg = P) => {
@@ -954,10 +954,10 @@ CASES.noAskPanel = (pg = P) => {
   return new RegExp(`class="btn primary"[^>]*>${W.en.check}<`).test(en) && textOf(en).includes(W.en.buy) && textOf(en).includes(W.en.acctSet);
 };
 
-/* Buy follows the order page (22 November 2026, Claude alpha 01:57). Where none is set (tonight every build) the door and the ended panel draw no
+/* Buy follows the order page. Where none is set (tonight every build) the door and the ended panel draw no
    Buy, in any state and either language, and the copywriter's one sentence stands in its place where the person has no seat (the door's
    states and the ended panel); where one is set Buy draws as before and the sentence is not there. */
-/* Board 1017 moved this (the copywriter, 09:13): it once said an invitation from the lead brings the seat and Check now looks again. */
+/* Board 1017 moved this: it once said an invitation from the lead brings the seat and Check now looks again. */
 const NOBUY = { en: "Buying is not available in this build of Etiuda. A team leader's invitation gives a seat and appears here.",
   pl: "W tej wersji Etiudy zakup jest niedostępny. Miejsce w licencji daje zaproszenie od lidera zespołu, które pojawi się tutaj." };
 const buyIn = (html) => /data-e-open="buy"/.test(html) || />(Buy|Kup)</.test(html);
@@ -1024,7 +1024,7 @@ const RUN_LIST = [
   ["dd62", "noBuyDoor", "door (EN & PL), every state: no Buy where no order page is set, the copywriter's sentence in its place where there is no seat, Buy as before where one is set"],
   ["dd63", "noBuyPanel", "panel (EN & PL), every state: no Buy where no order page is set, the copywriter's sentence on the ended panel, Buy as before where one is set"],
   ["dd41", "noFamilyElsewhere", "licence line: the ended, waiting, trial-over and organisation panels carry no short-form foot, and the organisation's Seat row keeps an empty value"],
-  ["dd34", "doorNotNoneWhenDue", "Argon 51 B2: deskDoorState never answers none while signed in and due (waiting, full, no licence, team seat marked by another key), and paintFirstSignin never draws the retired fallback (its old left column and Signing in; was: the Sign in to Etiuda heading, which every door now carries)"],
+  ["dd34", "doorNotNoneWhenDue", "review 51 B2: deskDoorState never answers none while signed in and due (waiting, full, no licence, team seat marked by another key), and paintFirstSignin never draws the retired fallback (its old left column and Signing in; was: the Sign in to Etiuda heading, which every door now carries)"],
 ];
 
 /* Verify CHECKS matches the 21 named entries (plus 5 extra state-1..6 parity checks? Keep CHECKS exact). */

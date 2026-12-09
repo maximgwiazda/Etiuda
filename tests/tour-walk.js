@@ -1,7 +1,7 @@
 /* THE TOUR, WALKED AS A PERSON WALKS IT, for tests/smoke.js.
  *
- * Every step has Next but the load step, where it is held back until a catalog is loaded (Maxim,
- * 2026-09-28 22:20): a step that describes is left by Next; a step that opens a window is left by
+ * Every step has Next but the load step, where it is held back until a catalog is loaded:
+ * a step that describes is left by Next; a step that opens a window is left by
  * the person's own click or by Next, which opens the window for them; a step inside a window is
  * left by closing it, by Next, which closes it, or by Back, which closes it and returns to the step
  * that opens it. This file holds one row per step, saying which of those ways the walk takes, and a

@@ -519,7 +519,7 @@ CASES.pageWait = (pg) => {
     && has(words(pl.door), "Prośba o dołączenie czeka.") && has(words(pl.door), plLine) && has(words(pl.acct), plLine)
     && (pg || PG).deskDoorState(Object.assign({}, VIEWS.none, { joinWait: "Bruno", asked: ["Bruno"], seat: "" })).waitingOnLead === true;
 };
-/* The door's and Account's words say how a seat comes now (the copywriter's, 22 November 2026). */
+/* The door's and Account's words say how a seat comes now. */
 CASES.pageWords = (pg) => {
   const none = drawn(VIEWS.none, "en", pg), noBuy = (() => { storage.lsSet("eUiLang", "en"); hostOn(VIEWS.none, { buyState: () => ({ offer: false }) });
     try { const P = pg || PG, d = P.signinDoor(P.signinRead(VIEWS.none)); return P.signinPanelHtml(d); } finally { hostOff(); } })();
@@ -543,7 +543,7 @@ CASES.noPaste = () => {
 };
 
 /* dji8: a lead with no name (the service may send none). Each line that names {LEAD} takes its own nameless form (the copywriter's
-   addendum of 08:14): the wait's second line takes the no-lead line, the invitation and the confirm their nameless lines; nothing is put
+   addendum): the wait's second line takes the no-lead line, the invitation and the confirm their nameless lines; nothing is put
    in the name's place, no sentence says "the team's lead" twice, and the shell keeps the nameless wait without writing it among the
    leads an answer named, until a seat comes. English and Polish. */
 CASES.nameless = async (pg) => {

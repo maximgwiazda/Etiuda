@@ -1,4 +1,4 @@
-/* CUT TEXT FADES, NOTHING ENDS IN AN ELLIPSIS (Maxim, 2026-10-06 22:20): "All text must shorten with fade off,
+/* CUT TEXT FADES, NOTHING ENDS IN AN ELLIPSIS: "All text must shorten with fade off,
  * as it does in Desk".
  *
  *   node tests/fade-off.mjs

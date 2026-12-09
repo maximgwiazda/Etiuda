@@ -43,7 +43,7 @@ function notRun(line) {
 async function buildLiftedHtml(relMod, tag, outPath) {
   const modPath = path.join(ROOT, relMod);
   const lines = fs.readFileSync(modPath, "utf8").split("\n");
-  /* The whole name: "plant:desk-works" must not take "plant:desk-works-host" (fs4d lifted the wrong line, the test architect, 2026-11-22). */
+  /* The whole name: "plant:desk-works" must not take "plant:desk-works-host" (fs4d lifted the wrong line). */
   const whole = new RegExp("plant:" + tag + "(?![A-Za-z0-9_-])"); /* a tag is letters, digits and hyphens */
   const plantAt = lines.findIndex(l => whole.test(l));
   if (plantAt < 0) return -1;
@@ -337,7 +337,7 @@ try {
       && ui.steps.length === 0 && ui.listHidden && ui.firstFocus === "microsoft";
     const hasAllEn = [
       "Etiuda starts with a sign-in.",
-      /* Board 1017 moved this line (the copywriter, 09:13): once "where its lead has admitted this account". */
+      /* Board 1017 moved this line: once "where its lead has admitted this account". */
       "Sign in with Microsoft or Google to use the team's seat, if this account is already accepted, or to start a 14-day trial. A team leader's invitation appears here.",
       "The browser opens the sign-in page",
       "You choose your account there",

@@ -1,5 +1,5 @@
 /* Desk editing and the private layer: a person's own edits survive a new edition, Delete says what it does, and what is
- * private stays on this computer (review omicron 6, 1 and 5, review rho 1, as the test architect verified them on 2026-11-22).
+ * private stays on this computer (findings 6, 1 and 5 of one review and finding 1 of another).
  *
  *     node tests/desk-editing-mends.mjs
  *

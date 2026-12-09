@@ -709,8 +709,8 @@ function lanePageKeyTests() {
     [true, 1540, true, 4400, true, 0, 300]);
 }
 
-/* EJECT AND CLEAR HAPPEN AT ONCE AND IN PLACE, AND EACH UNDO PUTS BACK WHAT IT TOOK (Maxim, 2026-09-27
-   and 2026-09-28): both acts, and both Undos, run in bare node over one storage model. Nothing
+/* EJECT AND CLEAR HAPPEN AT ONCE AND IN PLACE, AND EACH UNDO PUTS BACK WHAT IT TOOK:
+   both acts, and both Undos, run in bare node over one storage model. Nothing
    reloads and nothing asks; the desk starts again in place once per act, and the round trip must
    put back every key the act took, byte for byte. With no session storage at all the Undo still
    stands, because what it gives back is held in memory. */
@@ -772,7 +772,7 @@ function ejectUndoTests() {
     "eCatalogOk", "eCatalogTrust", "eLayers", "eSample", "eTheme", "eTourDone_v3", "eab12~LooseId", "eab12~Pack", "eab12~SharedFile", "eab12~Stats"].sort();
   eq("a clear takes every change to the content from each layer this desk wrote (the loose pack, the orders, the asides) and"
     + " keeps the rest: the catalog with what names it, the folder, the name, the settings, the tour, the counts, the keys naming"
-    + " the desk's own file, the layer list and a neighbour's keys; it starts the desk again once (Maxim, 2026-11-09 20:31)",
+    + " the desk's own file, the layer list and a neighbour's keys; it starts the desk again once",
     [Object.keys(w.ls).sort(), w.reloads, w.restarts, w.said], [KEPT, 0, 3, "Local changes cleared"]);
   eq("and of a layer's pack it takes the edits, the own cards, the stars, the hides and the order, and keeps the fields that"
     + " are not a change to the content", JSON.parse(w.ls["eab12~Pack"] || "null"), { searchMisses: 3 });
@@ -818,7 +818,7 @@ function ejectUndoTests() {
     [took, deaf.said, deaf.ls.eCatalog, deaf.reloads], [true, "Catalog ejected", "{\"cards\":[1]}", 0]);
 }
 
-/* THE TOUR'S WAYS ON (Maxim, 2026-09-28 22:20 and 22:22): Next on every step, held back only on the load
+/* THE TOUR'S WAYS ON: Next on every step, held back only on the load
    step; only the name step asks for writing, and the steps that describe wait for no act; a step that opens
    a window moves on when the person opens it or when Next opens it for them; inside a window, Next closes it
    and moves on, and Back closes it and returns to the step that opens it. The step table and the functions
@@ -1122,8 +1122,8 @@ function tourActTests() {
     loadSays.map(b => /<b>Load catalog file<\/b>|<b>Wczytaj plik katalogu<\/b>/.test(b) && !/sample|przyk/i.test(b)), [true, true]);
 }
 
-/* THE EMPTY DESK OFFERS LOAD AND NO SAMPLE BUTTON: the sample is a file, and Load reaches it (Maxim,
-   2026-09-28). The empty-desk markup is sliced out of render.js and drawn over a model of each host, in
+/* THE EMPTY DESK OFFERS LOAD AND NO SAMPLE BUTTON: the sample is a file, and Load reaches it.
+   The empty-desk markup is sliced out of render.js and drawn over a model of each host, in
    both languages. */
 function emptyDeskTests() {
   const src = fs.readFileSync(path.join(E.ROOT, "src", "modules", "render.js"), "utf8");
@@ -1154,8 +1154,8 @@ function emptyDeskTests() {
     wrong, []);
 }
 
-/* THE EMPTY DESK LEADS WITH JOINING A TEAM (board 1016 item 3; Max, 2026-11-20: "the empty desk redrawn to lead with
-   joining a team, Load catalog file the other way"; 2026-11-22 02:12 of the pasted invitation: "Yes, remove it please.").
+/* THE EMPTY DESK LEADS WITH JOINING A TEAM (board 1016 item 3: the empty desk is drawn to lead with
+   joining a team, Load catalog file the other way; the pasted invitation is removed).
    The block is drawn over a model of each host, in both languages, and its text read in order. */
 const EMPTY_DESK_WORDS = {
   en: { head: "Etiuda is ready for its first replies.", lede: "Most people answer from their team's catalog. Joining the team brings it to this desk, with every update after.",
@@ -1317,8 +1317,8 @@ function quickFactsDefaultTests() {
   }
 }
 
-/* THE TOP BAR NAMES THE LOADED CATALOG'S FILE, extension and all. Maxim, 2026-09-28 17:06: "It's additional
-   information for the user, so they recognize the file later on when they see it among their files." paintCatNow
+/* THE TOP BAR NAMES THE LOADED CATALOG'S FILE, extension and all. It is additional
+   information for the user, so they recognize the file later on when they see it among their files. paintCatNow
    runs over a model of the bar and of what each load route recorded. */
 function catNowTests() {
   const src = fs.readFileSync(path.join(E.ROOT, "src", "modules", "catalog-offer.js"), "utf8");
@@ -1694,7 +1694,7 @@ function libraryHeadTests() {
      this, `globalThis` resolved to Node's own and `window` to a bare function, so a guarded read such as
      `(window.storedCatalog && window.storedCatalog()).name` found nothing and fell back to the file, green (board 817).
      `top`, `parent`, `frames` and `document.defaultView` are the same object in a page, so they answer the same (a guarded
-     read through `top` or `document.defaultView` stayed green in the lead engineer's read, 2026-09-29). */
+     read through `top` or `document.defaultView` stayed green in the first read). */
   own.window = own.globalThis = own.self = own.top = own.parent = own.frames = new Proxy({}, { get: (o, k) => scope[k], has: () => true });
   own.document = new Proxy(anyHeld, { get: (o, k) => k === "defaultView" ? own.window : o[k] });
   const scope = new Proxy({}, {
@@ -3274,8 +3274,8 @@ function recoveryTests() {
   } catch (e) { got = "the boot guard threw: " + e.message; }
   /* The page no longer reloads itself to change catalogs, so a session mark alone, which only that
      reload wrote, holds nothing. A launch, the session's first load with motion on, is held for the opening
-     (Max, 2026-11-09 20:26: "the opening animation should play right away, with no empty state desk showing up
-     before it starts playing"); a load the session has launched before, and a quiet one, are not. */
+     (the opening animation should play right away, with no empty state desk showing up
+     before it starts playing); a load the session has launched before, and a quiet one, are not. */
   eq("the guard holds the first frame for the shell's recovery and for a launch, once each, and for nothing else: not a load the session launched before, a stray session mark or a quiet desk",
     got, [[true, 1], [true, 1], [false, 0], [false, 0], [false, 1], [false, 0]]);
 }
@@ -4244,7 +4244,7 @@ function launchMarkTests() {
   eq("with a launch arriving the chrome is repainted at boot and the menu's warm copy waits for the landing",
     got, [[1, 0], [["repaint", 0]], [1900]]);
 }
-/* THE LAUNCH REVIEW'S FOLLOWS (board 957, the test architect's triage of 2026-11-03, follows 5, 10 and 11), against the
+/* THE LAUNCH REVIEW'S FOLLOWS (board 957, follows 5, 10 and 11), against the
    page as its other legs drive it: on-open.js, tour.js, team-join.js and ui-lang.js sliced into a VM over stubs, and the
    template read as text. No window opens. */
 function launchFollowsTests() {
@@ -4585,7 +4585,7 @@ function fifthTests() {
 /* THE .ec FILE TYPE IS NAMED IN THE INSTALLER'S LANGUAGE: electron-builder writes the English from
    fileAssociations, and shell/installer.nsh's customInstall writes the Polish over it when the
    installer runs in Polish. Read here against electron-builder's own templates and language table;
-   what Explorer shows on a Polish Windows is Maxim's to see. */
+   what Explorer shows on a Polish Windows is the owner's to see. */
 /* makensis started by the kind of file it is, never by process.platform: the NSIS 3.12 bundle's makensis is a .cmd, which Node will not
    start bare (spawnSync answers EINVAL, board 996), and cross-spawn reads process.platform to decide, which tests/engine-selftest.js's
    Linux arm sets to "linux" on a Windows desk (30a, 2026-11-13). A .cmd or .bat goes through cmd.exe as cross-spawn would send it on
@@ -4652,7 +4652,7 @@ function nsisInstallWrites(root, cfg) {
    and an update leaves the installed files in place until the new ones are copied. Read as text from shell/installer.nsh,
    beside electron-builder's own templates, which call the two macros in place of their own steps; then each plant lifted
    from the text, and both macros inserted under makensis's preprocessor, which expands what LogicLib writes of them. */
-/* THE TURNING'S CARRIAGE (board 954, the test architect's read 2026-11-03 11:54 and 12:22): a silent run unpacks no frames,
+/* THE TURNING'S CARRIAGE (board 954): a silent run unpacks no frames,
    a failed or partial unpack never stops an install or an uninstall, and the pages keep the still when a frame is absent.
    Read as text from shell/installer.nsh. */
 function installerTurningTests() {
@@ -5154,7 +5154,7 @@ function pageWatchTests() {
 /* THE RECOVERY WINDOW IS ETIUDA'S OWN: a small window with a renderer of its own, carrying a page
    with no script, in the desk's language and theme, whose links answer at will-navigate. Run from
    shell/page-watch.cjs with what the desk hands it, on a window model over a scratch folder; how it
-   looks is Maxim's to see. */
+   looks is the owner's to see. */
 function recoveryWindowTests() {
   const shell = shellText(E.ROOT);
   const made = [], tmp = fs.mkdtempSync(path.join(require("os").tmpdir(), "etiuda-recovery-legs-"));
@@ -5383,7 +5383,7 @@ function shippedFlagTests() {
   eq("About puts the maker line under the trademark line, once, its Stardust a link to the company's address that opens outside the window: Made by Stardust. in English, Etiuda. Tworzy ją Stardust. in Polish, and English in a language with no key",
     [aboutTail("en"), aboutTail("pl"), aboutTail("de")],
     [[3, "Made by " + STARDUST + "."], [3, "Etiuda. Tworzy ją " + STARDUST + "."], [3, "Made by " + STARDUST + "."]]);
-  /* The copywriter's words of 2026-11-13, the business as licensor, a no-break space between NIP and its number so the
+  /* The copywriter's words, the business as licensor, a no-break space between NIP and its number so the
      line never wraps inside it; written here with the space spelt as its code, so the source's own character is asked. */
   const NBSP_NIP = "NIP" + String.fromCharCode(160) + "5242711262";
   eq("About's credit carries the licensor line second, between the trademark line and the maker line: the business, its NIP held to its number by a no-break space, in English, in Polish, and English in a language with no key",
@@ -6476,7 +6476,7 @@ function checkRawAttrs() {
   }
   return problems;
 }
-/* WHAT A KEYBOARD CANNOT TYPE (2026-08-21, Maxim's reasoning). The em-dash ban is not a style
+/* WHAT A KEYBOARD CANNOT TYPE. The em-dash ban is not a style
    preference: macro text is pasted into a live chat and has to read as though the agent typed it
    on the spot. There is no key for an em dash, so a passenger who sees one reads "this came out
    of a machine" - it is a well-known tell by now. The same argument covers every character you
@@ -6676,7 +6676,7 @@ function checkCatalogRoundTrip() {
 
    What this section is not: a claim that "e" is right. It is a claim that every place still
    agrees, so that a later move of the prefix moves them together or fails here. */
-/* WORDS OWED, the test architect's condition of 2026-11-09 on the Library and Maintenance layout.
+/* WORDS OWED, on the Library and Maintenance layout.
    A table read through a variable ({key, icon, name, lede}) never reaches the census above or
    i18n-scan, which read literal t() calls, so these English placeholders show on a Polish desk
    and no count moves. Until the copywriter's words land in both languages, each is listed here,
@@ -7120,7 +7120,7 @@ function lintCatalogTests() {
      DECLARES one language. The legs above all declare two, so the list of declared codes could
      be hardcoded back to ["en", "pl"] - which is what it was before 505 and what the fallback
      for a missing langs list still is - and every one of them stayed green. This is the leg that
-     goes red on that mutation, and it is the reader Maxim opens a one-language catalog in. */
+     goes red on that mutation, and it is the reader a person opens a one-language catalog in. */
   const solo = toy();
   solo.langs = [{ code: "en", label: "EN" }];
   const one = lintCatalog(solo);
@@ -7264,7 +7264,7 @@ function lintCatalogTests() {
 
 /* BOARD 646: ANY SET OF DECLARED LANGUAGES, OF ANY SIZE AND ANY CODES.
  *
- * Maxim's ruling of 2026-09-21: the desk accepts a catalog declaring any set, including one
+ * The desk accepts a catalog declaring any set, including one
  * excluding English and Polish entirely, and a language the build has no grammar for is
  * carried rather than refused. The storage is open and the grammar is closed, and these legs
  * are what say the two have not been confused again.
@@ -7468,7 +7468,7 @@ function langAgnosticTests() {
    third of three), and taking the declared languages as the built-in pair (the second leg
    declares one). */
 /* THE LIBRARY'S OWN ROWS AND PANELS, sliced out of their modules and run on stubs: what each row is
-   made of, in which order. How it looks is the smoke's and Maxim's. */
+   made of, in which order. How it looks is the smoke's and the owner's. */
 function libraryRowsTests() {
   const manageSrc = fs.readFileSync(path.join(E.ROOT, "src", "modules", "manage.js"), "utf8");
   const introw = (cat, n, hidden) => {
@@ -8240,7 +8240,7 @@ if (require.main === module) {
       const debug = fs.readFileSync(debugFile, "utf8");
       if (!/!macro licensePage/.test(debug) || !/LicenseLangString MUILicense/.test(debug)
           || !/MUI_PAGE_LICENSE "\$\(MUILicense\)"/.test(debug))
-        throw new Error("builder-debug.yml no longer carries Claudius's licence page macro");
+        throw new Error("builder-debug.yml no longer carries the licence page macro");
       if (!/installer\.nsh/.test(debug) || !/!insertmacro customHeader/.test(debug))
         throw new Error("builder-debug.yml nsis.script no longer includes the skip hook");
       debugPages = "builder-debug.yml nsis.script";

@@ -64,7 +64,7 @@ function electronExe() {
 
 /* The chat form is the shared helper. The same script is the lab stand-in under --guards. */
 let formN = 0;
-/* The process in front at the watcher's last second, for a stop's own line (the test architect, 2026-11-03 04:54). */
+/* The process in front at the watcher's last second, for a stop's own line. */
 function inFront() {
   try {
     const last = fs.readFileSync(FG_LOG, "utf8").replace(/^﻿/, "").split(/\r?\n/).filter(Boolean).pop() || "";

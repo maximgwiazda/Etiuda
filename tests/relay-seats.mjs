@@ -344,7 +344,7 @@ async function main() {
      engine abc58e9f, captured once, its sha256 held here. It was read from main's ref until main itself carried the change (engine
      fold 103), and a "before" read from a moving ref stopped being one. */
   const BEFORE = { file: path.join(ROOT, "tests", "fixtures", "relay-core-before-seats.cjs.txt"), from: "abc58e9f",
-    sha256: "a028e4502dae23cd3967d653274351318a5fb55656df588cc8688962c4c7734e" };
+    sha256: "9e943d577670cf710a108553c937449f14801ac1c86ac8070ca41a925ffd7078" };
   function coreBefore(fixture) {
     const fx = fixture || BEFORE;
     let text; try { text = fs.readFileSync(fx.file, "utf8").replace(/\r\n/g, "\n"); } catch (e) { return null; }
@@ -353,7 +353,7 @@ async function main() {
   /* THE RELAY BEFORE THE ORDINARY ARM (piece C-2): relay/core.cjs of engine main 158d1826, the blob 2e0bd6bd, captured once, so O1, the
      rollback and d8a ask the relay that is out there, never a moving ref. */
   const BEFORE_RULE = { file: path.join(ROOT, "tests", "fixtures", "relay-core-before-seat-rule.cjs.txt"), from: "158d1826",
-    sha256: "ce8aaa4fb070928679acd8e7876fffada69fad41d1cce3d8b0b0d776ea03f265" };
+    sha256: "924c56625a633afe0f8e58c48b6d0098559d4c66f159b933319bfadc574d7e36" };
   const forwardTo = file => "module.exports = require(" + JSON.stringify(file) + ");\n";
   let copies = 0;
   function copyOf(files) {

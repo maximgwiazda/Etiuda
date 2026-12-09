@@ -7,7 +7,7 @@
  *   957o2 the landing on the corner mark: the drawn mark's last frame of the flight sits on the .brand svg's box (centre within 1 px, size within 2 per cent), and the hand-over shows no jump in the corner mark's phase
  *   957o3 a key, a click and the wheel each end the opening at once, the window shown
  *   957o4 reduced motion: no opening, the window shown as soon as the page is ready, its corner mark still
- *   957o5 the empty desk's middle in both themes: the figure absent, the column's order, the button filled in the ink with readable text (contrast measured), no add-a-card line and no folder line (the old sentences: the add-a-card line present, the catalog-folder line present byte for byte; moved on Max's word of 2026-11-22)
+ *   957o5 the empty desk's middle in both themes: the figure absent, the column's order, the button filled in the ink with readable text (contrast measured), no add-a-card line and no folder line (the old sentences: the add-a-card line present, the catalog-folder line present byte for byte)
  *   957o6 a frame that throws still gives way
  *   957o7 no frames and a ready that never comes gives way by the failsafe
  *   957o8 reduced motion: a ready that never comes gives way by the failsafe
@@ -85,7 +85,7 @@ async function run() {
      * hides the rail with or without an opening): what the landing reveals is what a page with no opening shows.
      * ------------------------------------------------------------------------- */
     for (const W of [1280, 1024]) {
-      /* The control: the same width under reduced motion, which plays no opening (Max, 2026-11-03 02:33). */
+      /* The control: the same width under reduced motion, which plays no opening. */
       const ctl = await browser.newPage();
       await ctl.setViewport({ width: W, height: 768 });
       await ctl.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
@@ -568,7 +568,7 @@ async function run() {
       const ok9 = ready && emptyEn.listed && heldSent && quietSent && againSent
         && [emptyEn, heldEn, emptyPl, heldPl].every(d => d.folder === "" && !d.text.includes(offerEn) && !d.text.includes(offerPl)
           && !/catalog file in|pliku katalogu./.test(d.text));
-      check(ok9, "1110o9 the empty desk draws no folder line: a listing that holds nothing and one that holds a catalog leave it the same, in English and in Polish (was: a folder that holds nothing does not say a catalog is offered; a listing that holds one does; moved on Max's word of 2026-11-22)" + " (ready " + ready + ", listed " + emptyEn.listed
+      check(ok9, "1110o9 the empty desk draws no folder line: a listing that holds nothing and one that holds a catalog leave it the same, in English and in Polish (was: a folder that holds nothing does not say a catalog is offered; a listing that holds one does)" + " (ready " + ready + ", listed " + emptyEn.listed
         + ", empty-en " + JSON.stringify(emptyEn.text.slice(0, 140))
         + ", held-en " + JSON.stringify(heldEn.text.slice(0, 140))
         + ", empty-pl " + JSON.stringify(emptyPl.text.slice(0, 140))

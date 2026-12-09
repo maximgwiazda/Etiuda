@@ -2,9 +2,9 @@
  *
  *   node tests/tab-flicker.mjs [--engine <file>]
  *
- * The case is Max's (board 1019, his list of 2026-11-21): "from Chat tab 1 to Library or Settings and then to Chat tab 2,
- * tab 1 shows as selected for a fraction of a second first, and the mirror case", and "going from Library or Settings to a
- * Chat tab is slightly laggier than the other way".
+ * The case (board 1019): from Chat tab 1 to Library or Settings and then to Chat tab 2,
+ * tab 1 showed as selected for a fraction of a second first, and the mirror case; and going from Library or Settings to a
+ * Chat tab was slightly laggier than the other way.
  *
  * THE CAUSE. Leaving a screen cleared it before the chosen tab was named: clearScreenOn redraws the strip, and the strip
  * draws the selected mark from activeTabId, which still held the tab used before the screen. That redraw put the mark on

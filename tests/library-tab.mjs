@@ -810,10 +810,10 @@ await checkAsync("L16b the Library list says 'Categories & cards'", async () => 
   return text === "Categories & cards" || "read " + JSON.stringify(text);
 });
 
-/* THE FOOTER GOES (Maxim, 2026-11-09 20:31, finding 3): no Close and no bar under the list; Load catalog file, Join a team,
+/* THE FOOTER GOES: no Close and no bar under the list; Load catalog file, Join a team,
    Saved copies and Clear local changes are rows of Catalog and data, each doing what its button did. The host offers a
    picker and a join for this leg only. Board 1017 moved this: Join a team, the paste, was once a row here too; the paste stands on
-   the empty desk alone now (Max, 2026-11-22 02:12: "Yes, remove it please."), so the rows are Load, Saved copies and Clear. */
+   the empty desk alone now, so the rows are Load, Saved copies and Clear. */
 const ST = await import(MOD("storage.js"));
 await checkAsync("L17 the Library has no footer, and Catalog and data holds Load catalog file, Saved copies and Clear local changes as rows (no Join a team, board 1017), each acting as its button did", async () => {
   if (wired) return wired;
@@ -1261,7 +1261,7 @@ await checkAsync("L26 the Library's rows go to the shell by id, with the name ea
 
 /* L23, MOVED: it held "one-time told notice opens from #catNow once and sends content-said when dismissed". The notice is gone with the telling, so is the leg; the check that nothing opens is catalog-in-use's 1014c. */
 
-/* The test architect's HOLD 1 on board 1014 (2026-11-22): a row is the team's only where the shell says so, by its own teamListedDoc
+/* HOLD 1 on board 1014: a row is the team's only where the shell says so, by its own teamListedDoc
    answer sent in contentView as teamCatalogPins (the signed pins of the team's catalogs this desk holds). A stranger-signed file under a
    listed id, and a copy whose first hop the lead did not sign, are personal rows with the Private switch and lock; the lead's signed
    edition is unchanged; and when the shell's answer changes, the page follows it, never a rule of its own. */

@@ -41,8 +41,8 @@ function check(ok, what) {
   console.log((ok ? "  ok   " : "  FAIL ") + what);
   if (!ok) failed++;
 }
-/* A FIXTURE THE LEG NEEDS AND THE MACHINE LACKS IS NOT RUN, NEVER RED (the test architect's, 2026-11-15, on Claudius's
-   ask): npm installs only this platform's native pair, so on a Windows desk the linux-x64 pair of onnxruntime-node is
+/* A FIXTURE THE LEG NEEDS AND THE MACHINE LACKS IS NOT RUN, NEVER RED:
+   npm installs only this platform's native pair, so on a Windows desk the linux-x64 pair of onnxruntime-node is
    there only where someone put it. Absent, the checks that need it are named as not run with the reason; present, they
    run in full, and a pair present with the wrong bytes is a red as before. The release runner installs the pair. */
 function notRun(what, why) {
@@ -108,7 +108,7 @@ check(pinRun.status === 0 && pinOk,
   "m3 the pin file records quant q4, the task floor as its pass gate, the cosine 0.98 as a proxy only, and a parity that has not run: exit " + pinRun.status
   + " " + JSON.stringify(pin && { status: pin.status, quant: pin.quant, parity: pin.parity && pin.parity.status }));
 
-/* THE COMMITTED PIN PASSES BY THE TASK FLOOR (Claude alpha, 05:42): its top five within one message of the published q4,
+/* THE COMMITTED PIN PASSES BY THE TASK FLOOR: its top five within one message of the published q4,
    on en and on pl; the cosines beside it are a proxy and gate nothing. */
 let shipped0 = null;
 try { shipped0 = JSON.parse(fs.readFileSync(path.join(ROOT, "tools", "model-export", "pin.json"), "utf8")); } catch { shipped0 = null; }

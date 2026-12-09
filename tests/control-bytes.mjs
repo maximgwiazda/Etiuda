@@ -1,4 +1,4 @@
-/* NO CONTROL BYTE HIDES IN A SOURCE FILE (the test architect, 2026-11-14). A byte 0x00 to 0x08, 0x0B, 0x0C or 0x0E to 0x1F in a
+/* NO CONTROL BYTE HIDES IN A SOURCE FILE. A byte 0x00 to 0x08, 0x0B, 0x0C or 0x0E to 0x1F in a
  * .js, .mjs or .cjs file prints as nothing in a terminal, so a reader meets the line as written and it means something else: a
  * regex's `\b` that became a literal 0x08 made a leg skip every run and pass every read (Studio K3, found 2026-11-14). Such a byte
  * arrives through a string's escapes being turned into the bytes they name on the way into a file. Every tracked source file is read

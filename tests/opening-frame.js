@@ -2,10 +2,10 @@
  *
  *   node tests/opening-frame.js        with the window wall's variable set to today's date for that one command
  *
- * The case is Max's (2026-11-09 20:26): "At first, the regular empty state Desk shows up, with a dark theme for some
- * reson applied (even though light theme is set up in my Desk; possibly it's because my system theme is dark), and only
- * after 1/3 second (or something like that) the opening animation plays. This is really wrong - the opening animation
- * should play right away, with no empty state desk showing up before it starts playing." The window showed on the first
+ * The case: at first the regular empty state Desk showed up, with a dark theme for some
+ * reason applied (though the light theme was set), and only
+ * after a third of a second the opening animation played. That is wrong: the opening animation
+ * should play right away, with no empty state desk showing up before it starts. The window showed on the first
  * frame Chromium painted, and the parser painted the page's static markup, in the sheet's dark default, before the
  * app's script had run: no theme, no launch.
  *

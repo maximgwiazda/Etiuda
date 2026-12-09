@@ -175,7 +175,7 @@ try {
     && outV.some(v => v.sha === sha(Buffer.from(exported)) && v.wrote),
     "1h an export over an existing file keeps the bytes it replaces, then what it wrote (" + outV.length + " versions)");
 
-  /* 1i (Grok's review 23, finding 6): where the history cannot keep anything (its folder is a file here), an export over an
+  /* 1i (review 23, finding 6): where the history cannot keep anything (its folder is a file here), an export over an
      existing file and the desk's own write each stop, the file left byte for byte as it was; the same two with the history
      back write as before. */
   {
@@ -338,7 +338,7 @@ try {
   check(capped === "c,d,f",
     "4b past the cap the longest unseen go first, the newest of each file never, and one content kept for two files weighs once, so c outlives a and b (" + capped + ")");
 
-  /* 4d (Grok's review 23, finding 8): the cap binds the newest of each file too, once nothing else is left to drop, so the
+  /* 4d (review 23, finding 8): the cap binds the newest of each file too, once nothing else is left to drop, so the
      history cannot grow with every path the desk has opened; the longest unseen of them goes first. */
   const pinSet = [V("x", "/x", now - 9 * DAY, 40), V("y", "/y", now - 2 * DAY, 40), V("z", "/z", now - DAY, 40), V("w", "/w", now - 20 * DAY, 40)];
   const pinCapped = K ? K(pinSet, now, 30, 100).map(v => v.id).sort().join() : "no historyKept";
@@ -411,7 +411,7 @@ try {
       + JSON.stringify({ here: !!here, held: before === second, offered: !!(older && older.put), put: put && put.ok, restored: afterPut === second }));
   }
 
-  /* 2q23 (Grok's review 23, finding 2's second question; its first, the lock a put-back took, retired with the lock, and nsfe3 and nsfe4 of
+  /* 2q23 (review 23, finding 2's second question; its first, the lock a put-back took, retired with the lock, and nsfe3 and nsfe4 of
      tests/shared-file-gone.mjs hold that a put-back takes none): an index this run did not build, saying a signed copy is free, puts nothing
      back: the bytes are judged as they are about to be written. */
   {

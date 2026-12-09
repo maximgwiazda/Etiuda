@@ -203,7 +203,7 @@ async function page(b) { return (await b.pages())[0]; }
     check(!swapped.offer,
       "9 and the offer is gone rather than asking again about the file now loaded");
 
-    /* LEGS 10 TO 13b ARE RETIRED (the test architect, 2026-11-10). They wrote etiuda-request.ereq into the catalog folder and
+    /* LEGS 10 TO 13b ARE RETIRED. They wrote etiuda-request.ereq into the catalog folder and
        waited for stats/<desk>.estat, the request channel the shell dropped on 2026-10-15 (60d79d2b: "The request file and the
        plain stats path are no longer used"). The window legs did not start for weeks (the lab lacked tray.cjs), so nothing said
        so; at the fold-16 run 13b's control named the dead channel. The live channel, a signed stats-span.json and a sealed

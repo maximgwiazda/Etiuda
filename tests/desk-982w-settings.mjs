@@ -413,7 +413,7 @@ try {
     && s6esc.h2 === "Settings" && s6esc.chosen.length === 1 && s6esc.chosen[0] === "All settings";
   check(s6ok, "s6 a section heading opens that section, and the crumb, All settings and Escape each return to the one page",
     { open: s6open, crumb: s6crumb, all: s6all, esc: { h2: s6esc.h2, chosen: s6esc.chosen } });
-  /* s9 (Claudius kappa, the designer 05:19): "A row's words wrap before its control, never under it, at every column
+  /* s9: "A row's words wrap before its control, never under it, at every column
      width." Every line of a row's words ends left of its control wherever the two share a band, on the one page and
      on Appearance, Layout and General opened alone. s10: categories flow row by row, left to right, across however
      many columns the width allows (3 columns: Account, General, Appearance on row 1, Layout under Account). */
@@ -515,9 +515,9 @@ try {
     && s8res.chosen.length === 1 && s8res.chosen[0] === "All settings";
   check(s8ok, "s8 openSettings(\"general\") opens General alone, the agent's name is in Account and not General, and openSettings() opens the one page", s8res);
 
-  /* s11 (the designer, dark Polish, 2026-11-11): "where a row's words would get under 200 px beside its control, the
-     control goes under the words at the row's full width, its options equal shares on one line", at 260 px (the designer,
-     later the same day: "move the threshold from 200 px to 260 px"). In Polish, on the one
+  /* s11 (the designer, dark Polish): "where a row's words would get under 200 px beside its control, the
+     control goes under the words at the row's full width, its options equal shares on one line", at 260 px (the designer:
+     "move the threshold from 200 px to 260 px"). In Polish, on the one
      page and every section alone, from 546 to 2560 px: every row's words have 260 px beside their control or stand over
      it; a control under its words spans the row, a choice's options sit on one line in equal shares with their words
      whole; nothing scrolls sideways. */
@@ -577,7 +577,7 @@ try {
   await pl.close();
   check(!s11bad.length, "s11 in Polish, 546 to 2560 px, every row's words keep 260 px beside their control or stand over it at the row's width, options one line in equal shares, no sideways scroll", s11bad.slice(0, 5));
 
-  /* s12 (the designer, 2026-11-12, of the sweep at 560 px in Polish): "the block never wider than the card (min-width 0,
+  /* s12 (the designer, of the sweep at 560 px in Polish): "the block never wider than the card (min-width 0,
      max-width 100%); each provider button the card's full width when the two do not fit side by side, its label wrapping to a
      second line if it must; the captions wrap." The sign-in's view is a stand-in host's, as the shell would give it. */
   const SGN = { offered: ["microsoft", "google"] }, SGN_IN = { ...SGN, signedIn: "microsoft", code: "7K3MQ9TV2XRBHN4W", seat: "held", at: Date.now(), reached: true };
@@ -620,8 +620,8 @@ try {
   check(!s12bad.length, "s12 Account's sign-in card at 560 px in Polish (not signed in, the preview's press, the renewal that asks): nothing past the card, nothing cut, the buttons each on a line of their own at the card's width; at 1280 in English side by side at their own widths", s12bad);
 
   /* s13: at 1440 px in English, in Appearance and Notifications, each choice whose row is wide enough stands at its row's
-     right, its middle and the row's icon's middle within 1.5 px of the middle of the row's words' first line (the designer,
-     2026-11-15: centred on that line, not top to top), and its right edge at the row's right padding; at 546 px in Polish
+     right, its middle and the row's icon's middle within 1.5 px of the middle of the row's words' first line (the designer:
+     centred on that line, not top to top), and its right edge at the row's right padding; at 546 px in Polish
      those same choices stand under their words. */
   async function readChoicesAt1440(p) {
     const bad = [], wide = [];

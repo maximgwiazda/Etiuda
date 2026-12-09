@@ -29,7 +29,7 @@
  *
  * THE REMEDY WHEN IT FIRES is not to widen this file. A flip between two rules that can meet is
  * a change to what somebody sees, so it is either wrong, or it is a decision about appearance
- * that belongs to Maxim. If a flip is ever deliberate, the honest shape is a declared list
+ * that belongs to the owner. If a flip is ever deliberate, the honest shape is a declared list
  * beside this file, written then, with a check that refuses an entry matching nothing - an
  * allowlist keyed by a name goes stale in silence, and an empty one written today would have
  * nothing keeping it honest.
