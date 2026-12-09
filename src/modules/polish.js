@@ -57,6 +57,30 @@ const PL_NAME_FORMS = [
 "Dolores:Dolores:Dolores Mercedes:Mercedes:Mercedes Doris:Doris:Doris Iris:Iris:Iris Gladys:Gladys:Gladys",
 "Inés:Inés:Inés Ines:Ines:Ines Nel:Nel:Nel Coco:Coco:Coco"
 ].join(" ");
+/* More women's names ending in a consonant, from several languages: the rules would decline most as men's. They are
+   read unless the desk says the person is a man: a man typed Carol is declined. Róisín, Belén and Ayşegül are also
+   listed as typed without their accents, as Ines is. */
+const PL_WOMEN_FORMS = [
+"Astrid:Astrid:Astrid Sigrid:Sigrid:Sigrid Solveig:Solveig:Solveig Ragnhild:Ragnhild:Ragnhild", /* plant:pl-women */
+"Gunhild:Gunhild:Gunhild Gudrun:Gudrun:Gudrun Margit:Margit:Margit Ingeborg:Ingeborg:Ingeborg",
+"Hildegard:Hildegard:Hildegard Adelheid:Adelheid:Adelheid Gertrud:Gertrud:Gertrud Waltraud:Waltraud:Waltraud",
+"Irmgard:Irmgard:Irmgard Liesel:Liesel:Liesel Gretel:Gretel:Gretel Annelies:Annelies:Annelies Ann:Ann:Ann",
+"Lynn:Lynn:Lynn Gwen:Gwen:Gwen Gwendolyn:Gwendolyn:Gwendolyn Evelyn:Evelyn:Evelyn Jocelyn:Jocelyn:Jocelyn",
+"Madison:Madison:Madison Allison:Allison:Allison Lauren:Lauren:Lauren Shannon:Shannon:Shannon",
+"Sharon:Sharon:Sharon Kathryn:Kathryn:Kathryn Caitlin:Caitlin:Caitlin Eileen:Eileen:Eileen",
+"Maureen:Maureen:Maureen Kathleen:Kathleen:Kathleen Colleen:Colleen:Colleen Doreen:Doreen:Doreen",
+"Noreen:Noreen:Noreen Janet:Janet:Janet Margaret:Margaret:Margaret Harriet:Harriet:Harriet",
+"Bridget:Bridget:Bridget Scarlett:Scarlett:Scarlett Violet:Violet:Violet Isabel:Isabel:Isabel",
+"Annabel:Annabel:Annabel Mabel:Mabel:Mabel Muriel:Muriel:Muriel Ethel:Ethel:Ethel Hazel:Hazel:Hazel",
+"Pearl:Pearl:Pearl Fern:Fern:Fern Dawn:Dawn:Dawn Faith:Faith:Faith Beth:Beth:Beth Eleanor:Eleanor:Eleanor",
+"Carol:Carol:Carol Siobhan:Siobhan:Siobhan Niamh:Niamh:Niamh Aisling:Aisling:Aisling Róisín:Róisín:Róisín",
+"Roisin:Roisin:Roisin Esther:Esther:Esther Ester:Ester:Ester Tamar:Tamar:Tamar Yael:Yael:Yael",
+"Ayelet:Ayelet:Ayelet Orit:Orit:Orit Shulamit:Shulamit:Shulamit Shir:Shir:Shir Yasmin:Yasmin:Yasmin",
+"Jasmin:Jasmin:Jasmin Nour:Nour:Nour Nur:Nur:Nur Mariam:Mariam:Mariam Meryem:Meryem:Meryem Hannah:Hannah:Hannah",
+"Sarah:Sarah:Sarah Leah:Leah:Leah Deborah:Deborah:Deborah Elif:Elif:Elif Zeynep:Zeynep:Zeynep Aylin:Aylin:Aylin",
+"Gül:Gül:Gül Ayşegül:Ayşegül:Ayşegül Aysegul:Aysegul:Aysegul Dilek:Dilek:Dilek Pilar:Pilar:Pilar",
+"Belén:Belén:Belén Belen:Belen:Belen Raquel:Raquel:Raquel Maribel:Maribel:Maribel"
+].join(" ");
 /* An entry without both forms is skipped here and refused by the harness. */
 function plNameTable(forms){
   const out={};
@@ -64,6 +88,10 @@ function plNameTable(forms){
   return out;
 }
 const PL_NAMES=plNameTable(PL_NAME_FORMS);
+const PL_WOMEN=plNameTable(PL_WOMEN_FORMS);
+function plNameHit(n,gender){
+  return PL_NAMES[n.toLowerCase()] || (gender!=="m" ? PL_WOMEN[n.toLowerCase()] : undefined); /* plant:pl-women-m */
+}
 /* ---- A POLISH NAME TYPED WITH PLAIN LETTERS (l for ł, o for ó) IS THAT NAME. The names: every first name
    carrying a Polish letter that the PESEL register's first-name lists (dane.gov.pl, CC0 1.0) give to at
    least 2,000 living people, and the table's own. */
@@ -128,7 +156,7 @@ function plVocative(name,gender){
   if(typed.indexOf("-")>-1) return plEachPart(typed,p=>plVocative(p,gender)); /* plant:pl-hyphen-voc */
   const n=typed ? plDeclinable(typed,gender) : null;
   if(n==null) return typed;
-  const hit=PL_NAMES[n.toLowerCase()];
+  const hit=plNameHit(n,gender);
   return hit ? hit[0] : plVocativeRule(n);
 }
 function plVocativeRule(n){
@@ -187,7 +215,7 @@ function plGenitive(name,gender){
   if(typed.indexOf("-")>-1) return plEachPart(typed,p=>plGenitive(p,gender)); /* plant:pl-hyphen-gen */
   const n=typed ? plDeclinable(typed,gender) : null;
   if(n==null) return typed;
-  const hit=PL_NAMES[n.toLowerCase()];
+  const hit=plNameHit(n,gender);
   return hit ? hit[1] : plGenitiveRule(n);
 }
 function plGenitiveRule(n){
