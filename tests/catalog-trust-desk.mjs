@@ -2468,6 +2468,26 @@ async function parent() {
       fs.writeFileSync(file, lines.join("\n"), "utf8");
       return true;
     };
+    /* Each thing that is no gap holds the revision by itself once the conversations are over: the sign-in door, a tour, the
+       timeline, a question standing and an Undo standing, each in turn for longer than the gap is looked for; with none left it
+       loads. */
+    const HOLDS82 = ["door", "tour", "lanes", "ask", "undo"];
+    const HOLD82 = ["desk", "boot", "settle"].concat(...HOLDS82.map((h, i) => (i ? [] : ["hold:" + h, "free"]).concat(i ? ["hold:" + h] : [], ["wait:2600"])), ["hold:none", "wait:2600"]);
+    const k82 = teamEdition(ed2Signed());
+    const K82 = run(k82.lab, HOLD82, false, Object.assign({ busy: true }, BAND));
+    const kh82 = (K82.read || {}).holds || [];
+    check(kh82.length === HOLDS82.length + 1 && kh82.every(h => h.held === BODY1) && same(kh82.slice(1).map(h => h.was), HOLDS82)
+      && K82.reloaded === true && TOLD82.test(K82.toast || "") && !errs82(...k82.setup, K82).length,
+      "82h with no conversation in progress, the sign-in door, a tour, the timeline, a question standing and an Undo standing each hold the revision, and with none it loads: "
+      + JSON.stringify({ held: kh82.map(h => (h.was || "start") + ":" + (h.held === BODY1 ? "edition 1" : "loaded")), started: K82.reloaded, told: K82.toast, errors: errs82(...k82.setup, K82) }));
+    /* A desk whose team leader was replaced since its catalog was held: the revision the old leader signed is asked about, once,
+       and nothing loads. */
+    const r82 = teamEdition(ed2Signed());
+    pinAs(r82.lab, pubHex(forger.publicKey), "trust-desk-other");
+    const R82 = run(r82.lab, ["desk", "boot", "settle", "wait:2600", "offer"], false, BAND);
+    check(R82.reloaded !== true && (R82.offers[0] || {}).shown === true && !errs82(...r82.setup, R82).length,
+      "82i a desk whose team leader was replaced asks about the old leader's revision and loads nothing: "
+      + JSON.stringify({ started: R82.reloaded, offer: R82.offers[0], errors: errs82(...r82.setup, R82) }));
     if (PLANTS_OFF) console.log("  SKIP  82p1 to 82p7 lifting plant:lead-next-auto, plant:gap-waits, plant:lead-next-told, plant:lead-next-team, plant:lead-next-verified, plant:lead-press and plant:gap-held (ETIUDA_PLANTS=off)");
     else {
       const p1 = teamEdition(ed2Signed());
@@ -2496,27 +2516,7 @@ async function parent() {
       const P5 = p5ok ? run(p5.lab, ["desk", "wire", "watch:catalogs/lamp-b.ec", "settle", "offer", "wait:2600"], false, { modRoot: p5.lab }) : null;
       check(!!P5 && P5.reloaded === true,
         "82p5 lifting plant:lead-next-verified loads a file whose signature fails unasked (FAIL 82f): " + (P5 ? JSON.stringify({ started: P5.reloaded }) : "plant line absent"));
-      /* Each thing that is no gap holds the revision by itself once the conversations are over: the sign-in door, a tour, the
-       timeline, a question standing and an Undo standing, each in turn for longer than the gap is looked for; with none left it
-       loads. */
-    const HOLDS82 = ["door", "tour", "lanes", "ask", "undo"];
-    const HOLD82 = ["desk", "boot", "settle"].concat(...HOLDS82.map((h, i) => (i ? [] : ["hold:" + h, "free"]).concat(i ? ["hold:" + h] : [], ["wait:2600"])), ["hold:none", "wait:2600"]);
-    const k82 = teamEdition(ed2Signed());
-    const K82 = run(k82.lab, HOLD82, false, Object.assign({ busy: true }, BAND));
-    const kh82 = (K82.read || {}).holds || [];
-    check(kh82.length === HOLDS82.length + 1 && kh82.every(h => h.held === BODY1) && same(kh82.slice(1).map(h => h.was), HOLDS82)
-      && K82.reloaded === true && TOLD82.test(K82.toast || "") && !errs82(...k82.setup, K82).length,
-      "82h with no conversation in progress, the sign-in door, a tour, the timeline, a question standing and an Undo standing each hold the revision, and with none it loads: "
-      + JSON.stringify({ held: kh82.map(h => (h.was || "start") + ":" + (h.held === BODY1 ? "edition 1" : "loaded")), started: K82.reloaded, told: K82.toast, errors: errs82(...k82.setup, K82) }));
-    /* A desk whose team leader was replaced since its catalog was held: the revision the old leader signed is asked about, once,
-       and nothing loads. */
-    const r82 = teamEdition(ed2Signed());
-    pinAs(r82.lab, pubHex(forger.publicKey), "trust-desk-other");
-    const R82 = run(r82.lab, ["desk", "boot", "settle", "wait:2600", "offer"], false, BAND);
-    check(R82.reloaded !== true && (R82.offers[0] || {}).shown === true && !errs82(...r82.setup, R82).length,
-      "82i a desk whose team leader was replaced asks about the old leader's revision and loads nothing: "
-      + JSON.stringify({ started: R82.reloaded, offer: R82.offers[0], errors: errs82(...r82.setup, R82) }));
-    const p6 = teamEdition(ed2Signed());
+      const p6 = teamEdition(ed2Signed());
       const p6ok = lift82(p6.lab, "lead-press", "function pressWaiting(){ reopenWaiting(); }");
       const P6 = p6ok ? run(p6.lab, ["desk", "boot", "settle", "wait:2600", "readwait", "reopen", "settle"], false, Object.assign({ modRoot: p6.lab, busy: true }, BAND)) : null;
       check(!!P6 && P6.reloaded !== true,
