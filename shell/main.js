@@ -10006,7 +10006,7 @@ async function signoutAsk(io, deskKey, now) {
    certificates, never a desk's, and stay refused here. */
 const SIGNIN_CERT_MARKS = ["pooled", "deskOnly", "member", "lead"];
 const SIGNIN_CERT_FIELDS = ["kind", "format", "licence", "desk", "person", "code", "issued", "until", "via", "sig"];
-const SIGNIN_CERT_UNDERSTOOD = SIGNIN_CERT_FIELDS.concat(["pooled", "deskOnly", "must"]);
+const SIGNIN_CERT_UNDERSTOOD = SIGNIN_CERT_FIELDS.concat(SIGNIN_CERT_MARKS, ["must"]);
 const SIGNIN_MORE_NAME = /^[A-Za-z][A-Za-z0-9]{0,31}$/;
 const SIGNIN_CODE = /^[0-9A-HJKMNP-TV-Z]{16}$/;
 const SIGNIN_CERT_SPAN_MS = 30 * 24 * 60 * 60 * 1000, SIGNIN_VIA_SPAN_MS = 366 * 24 * 60 * 60 * 1000;

@@ -54,7 +54,7 @@ const PLANTS = 383; /* 380 + dsp117m, dsp117n, dsp117o (a further field signed a
 /* The floor: every check below runs, or the file says it did not complete. */
 /* The trace and the declined consent (dt): their legs and plants, counted apart. */
 const TRACE_CHECKS = 6, TRACE_PLANTS = 6;
-const EXPECTED = 239 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control; +2: ds3h, ds3m; +1: ds3n (explicit machineId on every io); +1: dscf1, the confirmed join */
+const EXPECTED = 240 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control; +2: ds3h, ds3m; +1: ds3n (explicit machineId on every io); +1: dscf1, the confirmed join */
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -3176,18 +3176,25 @@ CASES.certSigned = s => {
   const forged = certForgeries();
   return ok(cert()) && ok(cert({ issued: NOW - DAY_MS, until: NOW - 1 })) && Object.keys(forged).every(k => !ok(forged[k]));
 };
-/* The desk and the relay's door judge every sample alike, the genuine one taken by both, with TWO NAMED EXCEPTIONS: a genuine
-   desk-only certificate, which the desk takes and the door refuses as "shape" (certWhy holds exactly ten fields), and a desk-only
-   licence hands no doors, so none reaches a door; and a genuine certificate with a further field, which the desk takes and the door
-   refuses as "shape" until the relay is deployed with the same rule. */
+/* The desk and the relay's door judge every sample alike, the genuine one taken by both, a further field's and a must's included, with
+   ONE NAMED EXCEPTION: a genuine desk-only certificate, which the desk takes and the door refuses as "shape" (the door takes no
+   desk-only mark). A desk-only licence hands no doors, so none reaches a door. */
+function certMoreSamples() {
+  const extra = cert({ region: "eu-west", limits: { teams: 3, at: [1, 2] } }), mustOther = cert({ region: "eu-west", must: ["region"] });
+  const stripped = Object.assign({}, mustOther); delete stripped.must;
+  return { "a further field": extra, "a further field changed after the signing": Object.assign({}, extra, { region: "us-east" }),
+    "a must naming a field not understood": mustOther, "a must stripped after the signing": stripped,
+    "a must naming fields understood": cert({ must: ["pooled", "until"] }), "a must not a list": cert({ must: "region" }),
+    "a further field's name outside its form": cert({ "re-gion": 1 }) };
+}
 CASES.certAsDoor = s => {
   const R = createRequire(import.meta.url)(path.join(ROOT, "relay", "core.cjs"));
-  const samples = Object.assign({ genuine: cert() }, certForgeries());
+  const samples = Object.assign({ genuine: cert() }, certForgeries(), certMoreSamples());
   const why = c => R.certWhy(c, DESK_KEY, [String(c.licence)], NOW, [TEST_ROOT]), door = c => why(c) === null;
   const deskOnly = cert({ deskOnly: true });
   return door(samples.genuine) && Object.keys(samples).every(k => door(samples[k]) === (s.signinCertOk(samples[k], DESK_KEY) === true))
     && why(deskOnly) === "shape" && s.signinCertOk(deskOnly, DESK_KEY) === true
-    && why(cert({ region: "eu-west" })) === "shape" && s.signinCertOk(cert({ region: "eu-west" }), DESK_KEY) === true;
+    && door(samples["a further field"]) && door(samples["a must naming fields understood"]);
 };
 /* A FURTHER FIELD (ds22l): ignored and signed; a `must` naming a field this desk does not understand refuses the certificate. */
 CASES.certMore = s => {
@@ -3200,6 +3207,16 @@ CASES.certMore = s => {
     ok(cert({ "re-gion": 1 })), ok(cert({ member: true })), ok(cert({ lead: true })), ok(cert({ pooled: true, until: NOW + 3600000, region: "eu-west" }))];
   return JSON.stringify(parts) === JSON.stringify([true, false, false, false, false, true, false, false, false, false, false, true])
     || (console.log("    certMore " + JSON.stringify(parts)), false);
+};
+/* THE SHARED VECTORS (ds22m): certificates the service's seatCertBytes signed in Studio (tools/seat-cert-vectors.mjs), under a test root
+   the file names, each with its text and the verdict each checker owes; the desk is loaded with that root in NOTE_ROOT's place. */
+CASES.certVectors = (s0, swap) => {
+  const V = JSON.parse(fs.readFileSync(path.join(ROOT, "tests", "fixtures", "seat-cert-vectors.json"), "utf8"));
+  const s = load(swap, undefined, undefined, NEEDS.split(TEST_ROOT).join(V.root));
+  const R = createRequire(import.meta.url)(path.join(ROOT, "relay", "core.cjs"));
+  const wrong = V.vectors.filter(v => (s.signinCertOk(v.cert, V.desk) === true) !== v.verdict.desk || R.certBytes(v.cert).toString("utf8") !== v.bytes
+    || R.certWhy(v.cert, V.desk, [V.licence], V.now, [V.root]) !== v.verdict.relay).map(v => v.name);
+  return V.vectors.length >= 15 && wrong.length === 0 || (console.log("    certVectors " + JSON.stringify(wrong)), false);
 };
 /* The review's own sequence: a forged answer with a made-up signature and a stranger's door on the trusted relay is no seat and
    offers no door; signin.json edited to hold a forged certificate holds no seat, and a genuine one, lapsed too, stays. */
@@ -6252,10 +6269,11 @@ const LEGS = [
   ["ds24i", "landAddress", "over real HTTP, following the provider's 302 and the loopback's 303 as a browser does, the page's address is the loopback's own path with no code, no state and no query, and the page is the seat's"],
   ["ds20b", "noKeyring", "pressing a provider with no keyring open makes no identity and tells the person plainly in the copywriter's English and Polish words; Account's unkept line is retired"],
   ["ds22a", "certSigned", "a seat certificate is taken only where a delegation from the shipped root, one that may sign licences on the day it was issued, names the key that signed it, for this desk, thirty days at most; each forgery of signature, signer, root, licence right, window, field or key id is not"],
-  ["ds22b", "certAsDoor", "the desk takes a certificate exactly where the relay's door takes it (relay/core.cjs certWhy), sample by sample, the genuine one by both, with two named exceptions: a genuine desk-only certificate, which the door refuses as \"shape\" and the desk takes (no desk-only licence hands a door), and a genuine one with a further field, which the door refuses as \"shape\" until the relay takes the same rule"],
+  ["ds22b", "certAsDoor", "the desk takes a certificate exactly where the relay's door takes it (relay/core.cjs certWhy), sample by sample, the genuine one by both, a further field's and a must's included, with one named exception: a genuine desk-only certificate, which the door refuses as \"shape\" and the desk takes (no desk-only licence hands a door)"],
   ["ds22c", "certForgedAnswer", "a forged answer, a made-up signature or a stranger's root with a door on the trusted relay, is no seat and offers no door; signin.json edited to a forged certificate holds no seat, while a genuine one, lapsed too, stays"],
   ["ds22d", "certRoot", "the root the desk checks a certificate against is the vendor's, the relay's ROOT_PUB, and the check names it"],
   ["ds22l", "certMore", "a further field the desk does not know is ignored, the signature still covering it as name=canonical JSON after the marks: taken; changed, added or a must stripped after the signing it is not; a must naming a field this desk does not understand is no seat, one naming only fields it understands is; a must not a list of names, a further field's name outside its form, and the Studio marks member and lead are not"],
+  ["ds22m", "certVectors", "the shared vectors (tests/fixtures/seat-cert-vectors.json, Studio's copy byte for byte, signed there by the service's own seatCertBytes): the desk takes or refuses each as the file names, and the relay's certBytes gives each certificate's text and its door the file's verdict, today's forms and further fields alike"],
   ["ds22i", "deskOnlyCert", "a desk-only licence's certificate carries deskOnly: true under the signature, as the line \"desk-only\" after the key id; the field taken off, put on, false or of another value is no certificate; signin.json keeps it; an older certificate without it reads as not desk-only, in the view as well"],
   ["ds22j", "deskOnlyPage", "a desk-only seat with no team is told \"Working without a team\" and that nothing else is needed, in the panel and Account, Polish too, no code shown (board 1017); any other seat with no team keeps the waiting-for-a-lead line"],
   ["ds22k", "testServiceAsar", "THE TEST SERVICE BUILD READS ITS FIELDS FROM INSIDE THE ASAR: a test-service.json, root included, planted beside the asar of an ordinary package changes nothing (no test service, the shipped service and root alone, a certificate under the planted root refused, staging's relay refused); in a test service package the asar's fields win over it; no file beside the asar is read"],

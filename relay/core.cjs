@@ -456,12 +456,22 @@ const CERT_MARKS = [
   { field: "member", line: "member", strict: true },
   { field: "lead", line: "lead", strict: true },
 ];
+/* A FURTHER FIELD, one this relay does not know, is ignored, and the signature still covers it: certBytes signs each after the marks
+   as its name, "=" and its value's canonical JSON, one a line in name order, so a certificate with none has the bytes it always had.
+   The trap: a field that RESTRICTS what the holder may do must never be ignored by an older build, so the service names any such
+   field in `must`, signed like any other, and a certificate whose `must` names a field this relay does not understand is refused. No
+   `must` requires nothing. */
+const CERT_MORE_NAME = /^[A-Za-z][A-Za-z0-9]{0,31}$/;
+const CERT_MUST_MAX = 16;
+const certMore = c => Object.keys(c).filter(k => CERT_FIELDS.indexOf(k) < 0 && !CERT_MARKS.some(m => m.field === k)).sort();
+const certUnderstood = k => CERT_FIELDS.indexOf(k) > -1 || k === "must" || CERT_MARKS.some(m => m.field === k);
 /* Whether a certificate carries the signed lead seat's mark; certWhy still judges it. A certificate without it is a desk's or a member's,
    or a lead's from a service before the mark, and is no lead's here. */
 const leadMarked = c => plain(c) && c.lead === true;
 function certBytes(c) {
   const lines = [c.format, c.licence, c.desk, c.person, c.code, c.issued, c.until, c.sig.keyId];
   for (const m of CERT_MARKS) if (c[m.field] === true) lines.push(m.line);
+  for (const k of certMore(c)) lines.push(k + "=" + canon(c[k])); /* plant:cert-more-bytes */
   return Buffer.from(CERT_KIND + "\n" + lines.map(String).join("\n"), "utf8");
 }
 const utcDay = ms => (Number.isSafeInteger(ms) && Math.abs(ms) <= 8.64e15 ? new Date(ms).toISOString().slice(0, 10) : null);
@@ -510,8 +520,12 @@ function seatCertWhy(cert, deskPub, now, roots, revoked, licence) {
 function certJudged(cert, deskPub, takes, marks, now, rs, revoked, runOut) {
   if (!plain(cert) || canonBytesWithin(cert, DOOR_CERT_MAX) > DOOR_CERT_MAX) return "size"; /* plant:cert-size */
   if (cert.kind !== CERT_KIND) return "kind";
-  const fields = CERT_FIELDS.concat(CERT_MARKS.filter(m => marks(m) && cert[m.field] === true).map(m => m.field));
-  if (!exactly(cert, fields) || cert.format !== 1 || !is(HEX32, cert.licence) || !is(HEX64, cert.desk) || !is(HEX64, cert.person)
+  const has = k => Object.prototype.hasOwnProperty.call(cert, k);
+  const marksOk = CERT_MARKS.every(m => !has(m.field) || (marks(m) && cert[m.field] === true));
+  const must = has("must") ? cert.must : [];
+  const mustShaped = Array.isArray(must) && must.length <= CERT_MUST_MAX && must.every(k => typeof k === "string") && new Set(must).size === must.length;
+  if (!CERT_FIELDS.every(has) || !marksOk || !certMore(cert).every(k => is(CERT_MORE_NAME, k)) /* plant:cert-more-ignored */
+    || !mustShaped || cert.format !== 1 || !is(HEX32, cert.licence) || !is(HEX64, cert.desk) || !is(HEX64, cert.person)
     || !is(CODE_RE, cert.code) || !Number.isSafeInteger(cert.issued) || !Number.isSafeInteger(cert.until) || cert.issued <= 0
     || cert.until <= cert.issued || !plain(cert.sig) || !exactly(cert.sig, SIG_FIELDS) || cert.sig.alg !== "Ed25519" || !isId(cert.sig.keyId)
     || !is(HEX128, cert.sig.value)) return "shape";
@@ -526,6 +540,7 @@ function certJudged(cert, deskPub, takes, marks, now, rs, revoked, runOut) {
   if (cert.sig.keyId !== cert.via.key.id) return "via-key"; /* plant:cert-via-key */
   if (!verified(cert.via.key.pub, certBytes(cert), cert.sig.value)) return "signature"; /* plant:cert-sig */
   if (Array.isArray(revoked) && revoked.indexOf(cert.via.key.pub) > -1) return "revoked"; /* plant:cert-revoked */
+  if (!must.every(certUnderstood)) return "must"; /* plant:cert-must */
   return null;
 }
 

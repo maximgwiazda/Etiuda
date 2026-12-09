@@ -1,0 +1,710 @@
+{
+ "what": "seat certificate vectors: the text each signature covers and the verdict each checker owes; written by tools/seat-cert-vectors.mjs in Studio",
+ "root": "f51b16188ff36f8c92a67748acad497a42ad95220a6df45d43c853045072d31d",
+ "licence": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+ "desk": "1a67ef01f1442c17889cd2ce2f47f83a207a37372ff8dc3de4b82a3c8a3c3df4",
+ "now": 1796119200000,
+ "vectors": [
+  {
+   "name": "today, no mark",
+   "cert": {
+    "kind": "etiuda-seat-certificate",
+    "format": 1,
+    "licence": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+    "desk": "1a67ef01f1442c17889cd2ce2f47f83a207a37372ff8dc3de4b82a3c8a3c3df4",
+    "person": "7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c",
+    "code": "ABCDEFGHJKMNPQRS",
+    "issued": 1796115600000,
+    "until": 1797843600000,
+    "via": {
+     "kind": "etiuda-delegation",
+     "format": 1,
+     "key": {
+      "id": "studio-b7469011743f7d0c",
+      "pub": "566b9a80ea5c4b9d6527cfc2d0a6537371fc43619b9814fc4cddccb290f22947"
+     },
+     "may": [
+      "licence"
+     ],
+     "from": 1790931600000,
+     "until": 1822035600000,
+     "sig": {
+      "alg": "ed25519",
+      "keyId": "etiuda-root-test",
+      "value": "c8bebab304d60d292e32e3f793de227a28d2d044f6f2132273a6fab341caba5a3d1ef56db4dc9acd145875024213606139e39f3b3be13fcada78049b4a215100"
+     }
+    },
+    "sig": {
+     "alg": "Ed25519",
+     "keyId": "studio-b7469011743f7d0c",
+     "value": "eb42735b592e0316d504c5a23bba06609b6c8fc974211fea11790c7068d2cfebcea0f10121d47c102b94f39ae16f9d83cfdc291f9fdda533804f412fcfba3604"
+    }
+   },
+   "signed": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n1a67ef01f1442c17889cd2ce2f47f83a207a37372ff8dc3de4b82a3c8a3c3df4\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\nABCDEFGHJKMNPQRS\n1796115600000\n1797843600000\nstudio-b7469011743f7d0c",
+   "bytes": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n1a67ef01f1442c17889cd2ce2f47f83a207a37372ff8dc3de4b82a3c8a3c3df4\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\nABCDEFGHJKMNPQRS\n1796115600000\n1797843600000\nstudio-b7469011743f7d0c",
+   "verdict": {
+    "studioDesk": "ok",
+    "studioOwn": "ok",
+    "desk": true,
+    "relay": null
+   }
+  },
+  {
+   "name": "today, pooled",
+   "cert": {
+    "kind": "etiuda-seat-certificate",
+    "format": 1,
+    "licence": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+    "desk": "1a67ef01f1442c17889cd2ce2f47f83a207a37372ff8dc3de4b82a3c8a3c3df4",
+    "person": "7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c",
+    "code": "ABCDEFGHJKMNPQRS",
+    "issued": 1796115600000,
+    "until": 1796158800000,
+    "via": {
+     "kind": "etiuda-delegation",
+     "format": 1,
+     "key": {
+      "id": "studio-b7469011743f7d0c",
+      "pub": "566b9a80ea5c4b9d6527cfc2d0a6537371fc43619b9814fc4cddccb290f22947"
+     },
+     "may": [
+      "licence"
+     ],
+     "from": 1790931600000,
+     "until": 1822035600000,
+     "sig": {
+      "alg": "ed25519",
+      "keyId": "etiuda-root-test",
+      "value": "c8bebab304d60d292e32e3f793de227a28d2d044f6f2132273a6fab341caba5a3d1ef56db4dc9acd145875024213606139e39f3b3be13fcada78049b4a215100"
+     }
+    },
+    "sig": {
+     "alg": "Ed25519",
+     "keyId": "studio-b7469011743f7d0c",
+     "value": "96f81eda00053fde83e17dfa5d4744197cb1cd28ac2dac454f39b5a861f8fab9ef45b308caef5511456feee789bc5764f5a7222589faf88e0c548a103d0f890a"
+    },
+    "pooled": true
+   },
+   "signed": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n1a67ef01f1442c17889cd2ce2f47f83a207a37372ff8dc3de4b82a3c8a3c3df4\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\nABCDEFGHJKMNPQRS\n1796115600000\n1796158800000\nstudio-b7469011743f7d0c\npooled",
+   "bytes": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n1a67ef01f1442c17889cd2ce2f47f83a207a37372ff8dc3de4b82a3c8a3c3df4\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\nABCDEFGHJKMNPQRS\n1796115600000\n1796158800000\nstudio-b7469011743f7d0c\npooled",
+   "verdict": {
+    "studioDesk": "ok",
+    "studioOwn": "ok",
+    "desk": true,
+    "relay": null
+   }
+  },
+  {
+   "name": "today, desk-only",
+   "cert": {
+    "kind": "etiuda-seat-certificate",
+    "format": 1,
+    "licence": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+    "desk": "1a67ef01f1442c17889cd2ce2f47f83a207a37372ff8dc3de4b82a3c8a3c3df4",
+    "person": "7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c",
+    "code": "ABCDEFGHJKMNPQRS",
+    "issued": 1796115600000,
+    "until": 1797843600000,
+    "via": {
+     "kind": "etiuda-delegation",
+     "format": 1,
+     "key": {
+      "id": "studio-b7469011743f7d0c",
+      "pub": "566b9a80ea5c4b9d6527cfc2d0a6537371fc43619b9814fc4cddccb290f22947"
+     },
+     "may": [
+      "licence"
+     ],
+     "from": 1790931600000,
+     "until": 1822035600000,
+     "sig": {
+      "alg": "ed25519",
+      "keyId": "etiuda-root-test",
+      "value": "c8bebab304d60d292e32e3f793de227a28d2d044f6f2132273a6fab341caba5a3d1ef56db4dc9acd145875024213606139e39f3b3be13fcada78049b4a215100"
+     }
+    },
+    "sig": {
+     "alg": "Ed25519",
+     "keyId": "studio-b7469011743f7d0c",
+     "value": "69067f32fcb0c0543ad383fd93ed9d189425fbea0fb61a3bc1db4d206be5120932998d01b8ba0ad92fe35847afd0427d186e6533658783f900000bf67e66e30d"
+    },
+    "deskOnly": true
+   },
+   "signed": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n1a67ef01f1442c17889cd2ce2f47f83a207a37372ff8dc3de4b82a3c8a3c3df4\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\nABCDEFGHJKMNPQRS\n1796115600000\n1797843600000\nstudio-b7469011743f7d0c\ndesk-only",
+   "bytes": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n1a67ef01f1442c17889cd2ce2f47f83a207a37372ff8dc3de4b82a3c8a3c3df4\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\nABCDEFGHJKMNPQRS\n1796115600000\n1797843600000\nstudio-b7469011743f7d0c\ndesk-only",
+   "verdict": {
+    "studioDesk": "ok",
+    "studioOwn": "ok",
+    "desk": true,
+    "relay": "shape"
+   }
+  },
+  {
+   "name": "today, member",
+   "cert": {
+    "kind": "etiuda-seat-certificate",
+    "format": 1,
+    "licence": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+    "desk": "1a67ef01f1442c17889cd2ce2f47f83a207a37372ff8dc3de4b82a3c8a3c3df4",
+    "person": "7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c",
+    "code": "ABCDEFGHJKMNPQRS",
+    "issued": 1796115600000,
+    "until": 1797843600000,
+    "via": {
+     "kind": "etiuda-delegation",
+     "format": 1,
+     "key": {
+      "id": "studio-b7469011743f7d0c",
+      "pub": "566b9a80ea5c4b9d6527cfc2d0a6537371fc43619b9814fc4cddccb290f22947"
+     },
+     "may": [
+      "licence"
+     ],
+     "from": 1790931600000,
+     "until": 1822035600000,
+     "sig": {
+      "alg": "ed25519",
+      "keyId": "etiuda-root-test",
+      "value": "c8bebab304d60d292e32e3f793de227a28d2d044f6f2132273a6fab341caba5a3d1ef56db4dc9acd145875024213606139e39f3b3be13fcada78049b4a215100"
+     }
+    },
+    "sig": {
+     "alg": "Ed25519",
+     "keyId": "studio-b7469011743f7d0c",
+     "value": "8bf25eb4c58a35a8c7c65e502ab61fb6eb7042aecc1c387c3b14cb562b501904260253a3c2c77f4be0d465d9358f4a5c88f295cd668539e32b7de53758527c08"
+    },
+    "member": true
+   },
+   "signed": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n1a67ef01f1442c17889cd2ce2f47f83a207a37372ff8dc3de4b82a3c8a3c3df4\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\nABCDEFGHJKMNPQRS\n1796115600000\n1797843600000\nstudio-b7469011743f7d0c\nmember",
+   "bytes": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n1a67ef01f1442c17889cd2ce2f47f83a207a37372ff8dc3de4b82a3c8a3c3df4\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\nABCDEFGHJKMNPQRS\n1796115600000\n1797843600000\nstudio-b7469011743f7d0c\nmember",
+   "verdict": {
+    "studioDesk": "shape",
+    "studioOwn": "shape",
+    "desk": false,
+    "relay": null
+   }
+  },
+  {
+   "name": "today, lead",
+   "cert": {
+    "kind": "etiuda-seat-certificate",
+    "format": 1,
+    "licence": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+    "desk": "1a67ef01f1442c17889cd2ce2f47f83a207a37372ff8dc3de4b82a3c8a3c3df4",
+    "person": "7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c",
+    "code": "ABCDEFGHJKMNPQRS",
+    "issued": 1796115600000,
+    "until": 1797843600000,
+    "via": {
+     "kind": "etiuda-delegation",
+     "format": 1,
+     "key": {
+      "id": "studio-b7469011743f7d0c",
+      "pub": "566b9a80ea5c4b9d6527cfc2d0a6537371fc43619b9814fc4cddccb290f22947"
+     },
+     "may": [
+      "licence"
+     ],
+     "from": 1790931600000,
+     "until": 1822035600000,
+     "sig": {
+      "alg": "ed25519",
+      "keyId": "etiuda-root-test",
+      "value": "c8bebab304d60d292e32e3f793de227a28d2d044f6f2132273a6fab341caba5a3d1ef56db4dc9acd145875024213606139e39f3b3be13fcada78049b4a215100"
+     }
+    },
+    "sig": {
+     "alg": "Ed25519",
+     "keyId": "studio-b7469011743f7d0c",
+     "value": "374a36477271855d6c4799d1da5f9a5f93a6878729cdf115c27f7876ab015ca6d4143c24f5ada90989bae8b7ca285f0cb6c12777bc36def478427186faed8e00"
+    },
+    "lead": true
+   },
+   "signed": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n1a67ef01f1442c17889cd2ce2f47f83a207a37372ff8dc3de4b82a3c8a3c3df4\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\nABCDEFGHJKMNPQRS\n1796115600000\n1797843600000\nstudio-b7469011743f7d0c\nlead",
+   "bytes": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n1a67ef01f1442c17889cd2ce2f47f83a207a37372ff8dc3de4b82a3c8a3c3df4\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\nABCDEFGHJKMNPQRS\n1796115600000\n1797843600000\nstudio-b7469011743f7d0c\nlead",
+   "verdict": {
+    "studioDesk": "shape",
+    "studioOwn": "ok",
+    "desk": false,
+    "relay": null
+   }
+  },
+  {
+   "name": "a further field",
+   "cert": {
+    "kind": "etiuda-seat-certificate",
+    "format": 1,
+    "licence": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+    "desk": "1a67ef01f1442c17889cd2ce2f47f83a207a37372ff8dc3de4b82a3c8a3c3df4",
+    "person": "7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c",
+    "code": "ABCDEFGHJKMNPQRS",
+    "issued": 1796115600000,
+    "until": 1797843600000,
+    "via": {
+     "kind": "etiuda-delegation",
+     "format": 1,
+     "key": {
+      "id": "studio-b7469011743f7d0c",
+      "pub": "566b9a80ea5c4b9d6527cfc2d0a6537371fc43619b9814fc4cddccb290f22947"
+     },
+     "may": [
+      "licence"
+     ],
+     "from": 1790931600000,
+     "until": 1822035600000,
+     "sig": {
+      "alg": "ed25519",
+      "keyId": "etiuda-root-test",
+      "value": "c8bebab304d60d292e32e3f793de227a28d2d044f6f2132273a6fab341caba5a3d1ef56db4dc9acd145875024213606139e39f3b3be13fcada78049b4a215100"
+     }
+    },
+    "sig": {
+     "alg": "Ed25519",
+     "keyId": "studio-b7469011743f7d0c",
+     "value": "d1d6afd6ca9d38b7095a2fcf45759ec893b97b5619ced6f1e7c7d1d1eff9714a27b932faae22fa80a0157a62a09ebab9ada357616045ce5834f70f62e3a6d205"
+    },
+    "region": "eu-west",
+    "limits": {
+     "teams": 3,
+     "at": [
+      1,
+      2
+     ]
+    }
+   },
+   "signed": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n1a67ef01f1442c17889cd2ce2f47f83a207a37372ff8dc3de4b82a3c8a3c3df4\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\nABCDEFGHJKMNPQRS\n1796115600000\n1797843600000\nstudio-b7469011743f7d0c\nlimits={\"at\":[1,2],\"teams\":3}\nregion=\"eu-west\"",
+   "bytes": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n1a67ef01f1442c17889cd2ce2f47f83a207a37372ff8dc3de4b82a3c8a3c3df4\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\nABCDEFGHJKMNPQRS\n1796115600000\n1797843600000\nstudio-b7469011743f7d0c\nlimits={\"at\":[1,2],\"teams\":3}\nregion=\"eu-west\"",
+   "verdict": {
+    "studioDesk": "ok",
+    "studioOwn": "ok",
+    "desk": true,
+    "relay": null
+   }
+  },
+  {
+   "name": "a further field beside the lead mark",
+   "cert": {
+    "kind": "etiuda-seat-certificate",
+    "format": 1,
+    "licence": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+    "desk": "1a67ef01f1442c17889cd2ce2f47f83a207a37372ff8dc3de4b82a3c8a3c3df4",
+    "person": "7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c",
+    "code": "ABCDEFGHJKMNPQRS",
+    "issued": 1796115600000,
+    "until": 1797843600000,
+    "via": {
+     "kind": "etiuda-delegation",
+     "format": 1,
+     "key": {
+      "id": "studio-b7469011743f7d0c",
+      "pub": "566b9a80ea5c4b9d6527cfc2d0a6537371fc43619b9814fc4cddccb290f22947"
+     },
+     "may": [
+      "licence"
+     ],
+     "from": 1790931600000,
+     "until": 1822035600000,
+     "sig": {
+      "alg": "ed25519",
+      "keyId": "etiuda-root-test",
+      "value": "c8bebab304d60d292e32e3f793de227a28d2d044f6f2132273a6fab341caba5a3d1ef56db4dc9acd145875024213606139e39f3b3be13fcada78049b4a215100"
+     }
+    },
+    "sig": {
+     "alg": "Ed25519",
+     "keyId": "studio-b7469011743f7d0c",
+     "value": "316bba37c23e9c37cfd3dc0e86d81d1f6851845934f4011b469dcd404bfa10f7f48b15a3b6cbd6937714df25dbfb5b86c48d84618f73821d3c10721413ec7209"
+    },
+    "lead": true,
+    "region": "eu-west",
+    "limits": {
+     "teams": 3,
+     "at": [
+      1,
+      2
+     ]
+    }
+   },
+   "signed": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n1a67ef01f1442c17889cd2ce2f47f83a207a37372ff8dc3de4b82a3c8a3c3df4\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\nABCDEFGHJKMNPQRS\n1796115600000\n1797843600000\nstudio-b7469011743f7d0c\nlead\nlimits={\"at\":[1,2],\"teams\":3}\nregion=\"eu-west\"",
+   "bytes": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n1a67ef01f1442c17889cd2ce2f47f83a207a37372ff8dc3de4b82a3c8a3c3df4\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\nABCDEFGHJKMNPQRS\n1796115600000\n1797843600000\nstudio-b7469011743f7d0c\nlead\nlimits={\"at\":[1,2],\"teams\":3}\nregion=\"eu-west\"",
+   "verdict": {
+    "studioDesk": "shape",
+    "studioOwn": "ok",
+    "desk": false,
+    "relay": null
+   }
+  },
+  {
+   "name": "a further field changed after the signing",
+   "cert": {
+    "kind": "etiuda-seat-certificate",
+    "format": 1,
+    "licence": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+    "desk": "1a67ef01f1442c17889cd2ce2f47f83a207a37372ff8dc3de4b82a3c8a3c3df4",
+    "person": "7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c",
+    "code": "ABCDEFGHJKMNPQRS",
+    "issued": 1796115600000,
+    "until": 1797843600000,
+    "via": {
+     "kind": "etiuda-delegation",
+     "format": 1,
+     "key": {
+      "id": "studio-b7469011743f7d0c",
+      "pub": "566b9a80ea5c4b9d6527cfc2d0a6537371fc43619b9814fc4cddccb290f22947"
+     },
+     "may": [
+      "licence"
+     ],
+     "from": 1790931600000,
+     "until": 1822035600000,
+     "sig": {
+      "alg": "ed25519",
+      "keyId": "etiuda-root-test",
+      "value": "c8bebab304d60d292e32e3f793de227a28d2d044f6f2132273a6fab341caba5a3d1ef56db4dc9acd145875024213606139e39f3b3be13fcada78049b4a215100"
+     }
+    },
+    "sig": {
+     "alg": "Ed25519",
+     "keyId": "studio-b7469011743f7d0c",
+     "value": "d1d6afd6ca9d38b7095a2fcf45759ec893b97b5619ced6f1e7c7d1d1eff9714a27b932faae22fa80a0157a62a09ebab9ada357616045ce5834f70f62e3a6d205"
+    },
+    "region": "us-east",
+    "limits": {
+     "teams": 3,
+     "at": [
+      1,
+      2
+     ]
+    }
+   },
+   "signed": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n1a67ef01f1442c17889cd2ce2f47f83a207a37372ff8dc3de4b82a3c8a3c3df4\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\nABCDEFGHJKMNPQRS\n1796115600000\n1797843600000\nstudio-b7469011743f7d0c\nlimits={\"at\":[1,2],\"teams\":3}\nregion=\"eu-west\"",
+   "bytes": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n1a67ef01f1442c17889cd2ce2f47f83a207a37372ff8dc3de4b82a3c8a3c3df4\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\nABCDEFGHJKMNPQRS\n1796115600000\n1797843600000\nstudio-b7469011743f7d0c\nlimits={\"at\":[1,2],\"teams\":3}\nregion=\"us-east\"",
+   "verdict": {
+    "studioDesk": "sig",
+    "studioOwn": "sig",
+    "desk": false,
+    "relay": "signature"
+   }
+  },
+  {
+   "name": "a further field added after the signing",
+   "cert": {
+    "kind": "etiuda-seat-certificate",
+    "format": 1,
+    "licence": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+    "desk": "1a67ef01f1442c17889cd2ce2f47f83a207a37372ff8dc3de4b82a3c8a3c3df4",
+    "person": "7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c",
+    "code": "ABCDEFGHJKMNPQRS",
+    "issued": 1796115600000,
+    "until": 1797843600000,
+    "via": {
+     "kind": "etiuda-delegation",
+     "format": 1,
+     "key": {
+      "id": "studio-b7469011743f7d0c",
+      "pub": "566b9a80ea5c4b9d6527cfc2d0a6537371fc43619b9814fc4cddccb290f22947"
+     },
+     "may": [
+      "licence"
+     ],
+     "from": 1790931600000,
+     "until": 1822035600000,
+     "sig": {
+      "alg": "ed25519",
+      "keyId": "etiuda-root-test",
+      "value": "c8bebab304d60d292e32e3f793de227a28d2d044f6f2132273a6fab341caba5a3d1ef56db4dc9acd145875024213606139e39f3b3be13fcada78049b4a215100"
+     }
+    },
+    "sig": {
+     "alg": "Ed25519",
+     "keyId": "studio-b7469011743f7d0c",
+     "value": "eb42735b592e0316d504c5a23bba06609b6c8fc974211fea11790c7068d2cfebcea0f10121d47c102b94f39ae16f9d83cfdc291f9fdda533804f412fcfba3604"
+    },
+    "region": "eu-west"
+   },
+   "signed": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n1a67ef01f1442c17889cd2ce2f47f83a207a37372ff8dc3de4b82a3c8a3c3df4\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\nABCDEFGHJKMNPQRS\n1796115600000\n1797843600000\nstudio-b7469011743f7d0c",
+   "bytes": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n1a67ef01f1442c17889cd2ce2f47f83a207a37372ff8dc3de4b82a3c8a3c3df4\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\nABCDEFGHJKMNPQRS\n1796115600000\n1797843600000\nstudio-b7469011743f7d0c\nregion=\"eu-west\"",
+   "verdict": {
+    "studioDesk": "sig",
+    "studioOwn": "sig",
+    "desk": false,
+    "relay": "signature"
+   }
+  },
+  {
+   "name": "a must naming a field not understood",
+   "cert": {
+    "kind": "etiuda-seat-certificate",
+    "format": 1,
+    "licence": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+    "desk": "1a67ef01f1442c17889cd2ce2f47f83a207a37372ff8dc3de4b82a3c8a3c3df4",
+    "person": "7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c",
+    "code": "ABCDEFGHJKMNPQRS",
+    "issued": 1796115600000,
+    "until": 1797843600000,
+    "via": {
+     "kind": "etiuda-delegation",
+     "format": 1,
+     "key": {
+      "id": "studio-b7469011743f7d0c",
+      "pub": "566b9a80ea5c4b9d6527cfc2d0a6537371fc43619b9814fc4cddccb290f22947"
+     },
+     "may": [
+      "licence"
+     ],
+     "from": 1790931600000,
+     "until": 1822035600000,
+     "sig": {
+      "alg": "ed25519",
+      "keyId": "etiuda-root-test",
+      "value": "c8bebab304d60d292e32e3f793de227a28d2d044f6f2132273a6fab341caba5a3d1ef56db4dc9acd145875024213606139e39f3b3be13fcada78049b4a215100"
+     }
+    },
+    "sig": {
+     "alg": "Ed25519",
+     "keyId": "studio-b7469011743f7d0c",
+     "value": "0232bf56222d390d7ec30dadee4bb894c63242ed7f6faffd0bacc19f8f9378f5ef70c45352f3cc138fddfac35f0613bdc8355dd8e85cb88538bc33b142816605"
+    },
+    "region": "eu-west",
+    "must": [
+     "region"
+    ]
+   },
+   "signed": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n1a67ef01f1442c17889cd2ce2f47f83a207a37372ff8dc3de4b82a3c8a3c3df4\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\nABCDEFGHJKMNPQRS\n1796115600000\n1797843600000\nstudio-b7469011743f7d0c\nmust=[\"region\"]\nregion=\"eu-west\"",
+   "bytes": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n1a67ef01f1442c17889cd2ce2f47f83a207a37372ff8dc3de4b82a3c8a3c3df4\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\nABCDEFGHJKMNPQRS\n1796115600000\n1797843600000\nstudio-b7469011743f7d0c\nmust=[\"region\"]\nregion=\"eu-west\"",
+   "verdict": {
+    "studioDesk": "must",
+    "studioOwn": "must",
+    "desk": false,
+    "relay": "must"
+   }
+  },
+  {
+   "name": "a must stripped after the signing",
+   "cert": {
+    "kind": "etiuda-seat-certificate",
+    "format": 1,
+    "licence": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+    "desk": "1a67ef01f1442c17889cd2ce2f47f83a207a37372ff8dc3de4b82a3c8a3c3df4",
+    "person": "7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c",
+    "code": "ABCDEFGHJKMNPQRS",
+    "issued": 1796115600000,
+    "until": 1797843600000,
+    "via": {
+     "kind": "etiuda-delegation",
+     "format": 1,
+     "key": {
+      "id": "studio-b7469011743f7d0c",
+      "pub": "566b9a80ea5c4b9d6527cfc2d0a6537371fc43619b9814fc4cddccb290f22947"
+     },
+     "may": [
+      "licence"
+     ],
+     "from": 1790931600000,
+     "until": 1822035600000,
+     "sig": {
+      "alg": "ed25519",
+      "keyId": "etiuda-root-test",
+      "value": "c8bebab304d60d292e32e3f793de227a28d2d044f6f2132273a6fab341caba5a3d1ef56db4dc9acd145875024213606139e39f3b3be13fcada78049b4a215100"
+     }
+    },
+    "sig": {
+     "alg": "Ed25519",
+     "keyId": "studio-b7469011743f7d0c",
+     "value": "0232bf56222d390d7ec30dadee4bb894c63242ed7f6faffd0bacc19f8f9378f5ef70c45352f3cc138fddfac35f0613bdc8355dd8e85cb88538bc33b142816605"
+    },
+    "region": "eu-west"
+   },
+   "signed": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n1a67ef01f1442c17889cd2ce2f47f83a207a37372ff8dc3de4b82a3c8a3c3df4\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\nABCDEFGHJKMNPQRS\n1796115600000\n1797843600000\nstudio-b7469011743f7d0c\nmust=[\"region\"]\nregion=\"eu-west\"",
+   "bytes": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n1a67ef01f1442c17889cd2ce2f47f83a207a37372ff8dc3de4b82a3c8a3c3df4\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\nABCDEFGHJKMNPQRS\n1796115600000\n1797843600000\nstudio-b7469011743f7d0c\nregion=\"eu-west\"",
+   "verdict": {
+    "studioDesk": "sig",
+    "studioOwn": "sig",
+    "desk": false,
+    "relay": "signature"
+   }
+  },
+  {
+   "name": "a must naming fields understood",
+   "cert": {
+    "kind": "etiuda-seat-certificate",
+    "format": 1,
+    "licence": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+    "desk": "1a67ef01f1442c17889cd2ce2f47f83a207a37372ff8dc3de4b82a3c8a3c3df4",
+    "person": "7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c",
+    "code": "ABCDEFGHJKMNPQRS",
+    "issued": 1796115600000,
+    "until": 1797843600000,
+    "via": {
+     "kind": "etiuda-delegation",
+     "format": 1,
+     "key": {
+      "id": "studio-b7469011743f7d0c",
+      "pub": "566b9a80ea5c4b9d6527cfc2d0a6537371fc43619b9814fc4cddccb290f22947"
+     },
+     "may": [
+      "licence"
+     ],
+     "from": 1790931600000,
+     "until": 1822035600000,
+     "sig": {
+      "alg": "ed25519",
+      "keyId": "etiuda-root-test",
+      "value": "c8bebab304d60d292e32e3f793de227a28d2d044f6f2132273a6fab341caba5a3d1ef56db4dc9acd145875024213606139e39f3b3be13fcada78049b4a215100"
+     }
+    },
+    "sig": {
+     "alg": "Ed25519",
+     "keyId": "studio-b7469011743f7d0c",
+     "value": "7aa253c5ab5dac73072581c2c7b855c1ed492b3fa47ad87fe1d9661cb14196d2a812b6bd7a8c9c56158f4713ed967ef3071cd7b6f1785a3bb24134f65a8c5a0d"
+    },
+    "must": [
+     "pooled",
+     "until"
+    ]
+   },
+   "signed": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n1a67ef01f1442c17889cd2ce2f47f83a207a37372ff8dc3de4b82a3c8a3c3df4\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\nABCDEFGHJKMNPQRS\n1796115600000\n1797843600000\nstudio-b7469011743f7d0c\nmust=[\"pooled\",\"until\"]",
+   "bytes": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n1a67ef01f1442c17889cd2ce2f47f83a207a37372ff8dc3de4b82a3c8a3c3df4\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\nABCDEFGHJKMNPQRS\n1796115600000\n1797843600000\nstudio-b7469011743f7d0c\nmust=[\"pooled\",\"until\"]",
+   "verdict": {
+    "studioDesk": "ok",
+    "studioOwn": "ok",
+    "desk": true,
+    "relay": null
+   }
+  },
+  {
+   "name": "a must not a list of names",
+   "cert": {
+    "kind": "etiuda-seat-certificate",
+    "format": 1,
+    "licence": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+    "desk": "1a67ef01f1442c17889cd2ce2f47f83a207a37372ff8dc3de4b82a3c8a3c3df4",
+    "person": "7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c",
+    "code": "ABCDEFGHJKMNPQRS",
+    "issued": 1796115600000,
+    "until": 1797843600000,
+    "via": {
+     "kind": "etiuda-delegation",
+     "format": 1,
+     "key": {
+      "id": "studio-b7469011743f7d0c",
+      "pub": "566b9a80ea5c4b9d6527cfc2d0a6537371fc43619b9814fc4cddccb290f22947"
+     },
+     "may": [
+      "licence"
+     ],
+     "from": 1790931600000,
+     "until": 1822035600000,
+     "sig": {
+      "alg": "ed25519",
+      "keyId": "etiuda-root-test",
+      "value": "c8bebab304d60d292e32e3f793de227a28d2d044f6f2132273a6fab341caba5a3d1ef56db4dc9acd145875024213606139e39f3b3be13fcada78049b4a215100"
+     }
+    },
+    "sig": {
+     "alg": "Ed25519",
+     "keyId": "studio-b7469011743f7d0c",
+     "value": "1d1748b28a972f301f57216820c8c32285a976a4aa77a413f9eb3be3f88af71c7fa68b6e32f6c92c21ca13c953cad1252a0eef4f44e9a3ac1ac4ba1d841d990d"
+    },
+    "must": "region"
+   },
+   "signed": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n1a67ef01f1442c17889cd2ce2f47f83a207a37372ff8dc3de4b82a3c8a3c3df4\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\nABCDEFGHJKMNPQRS\n1796115600000\n1797843600000\nstudio-b7469011743f7d0c\nmust=\"region\"",
+   "bytes": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n1a67ef01f1442c17889cd2ce2f47f83a207a37372ff8dc3de4b82a3c8a3c3df4\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\nABCDEFGHJKMNPQRS\n1796115600000\n1797843600000\nstudio-b7469011743f7d0c\nmust=\"region\"",
+   "verdict": {
+    "studioDesk": "shape",
+    "studioOwn": "shape",
+    "desk": false,
+    "relay": "shape"
+   }
+  },
+  {
+   "name": "a further field's name outside its form",
+   "cert": {
+    "kind": "etiuda-seat-certificate",
+    "format": 1,
+    "licence": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+    "desk": "1a67ef01f1442c17889cd2ce2f47f83a207a37372ff8dc3de4b82a3c8a3c3df4",
+    "person": "7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c",
+    "code": "ABCDEFGHJKMNPQRS",
+    "issued": 1796115600000,
+    "until": 1797843600000,
+    "via": {
+     "kind": "etiuda-delegation",
+     "format": 1,
+     "key": {
+      "id": "studio-b7469011743f7d0c",
+      "pub": "566b9a80ea5c4b9d6527cfc2d0a6537371fc43619b9814fc4cddccb290f22947"
+     },
+     "may": [
+      "licence"
+     ],
+     "from": 1790931600000,
+     "until": 1822035600000,
+     "sig": {
+      "alg": "ed25519",
+      "keyId": "etiuda-root-test",
+      "value": "c8bebab304d60d292e32e3f793de227a28d2d044f6f2132273a6fab341caba5a3d1ef56db4dc9acd145875024213606139e39f3b3be13fcada78049b4a215100"
+     }
+    },
+    "sig": {
+     "alg": "Ed25519",
+     "keyId": "studio-b7469011743f7d0c",
+     "value": "1229fa7414469df36d851cd01956c2b6cbb014faa313db1d0592447c75f81f9c9ac35efc52055d9f58af8e53df5aade0ddb864adb1a32a45e4189f7b3be9090b"
+    },
+    "re-gion": 1
+   },
+   "signed": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n1a67ef01f1442c17889cd2ce2f47f83a207a37372ff8dc3de4b82a3c8a3c3df4\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\nABCDEFGHJKMNPQRS\n1796115600000\n1797843600000\nstudio-b7469011743f7d0c\nre-gion=1",
+   "bytes": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n1a67ef01f1442c17889cd2ce2f47f83a207a37372ff8dc3de4b82a3c8a3c3df4\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\nABCDEFGHJKMNPQRS\n1796115600000\n1797843600000\nstudio-b7469011743f7d0c\nre-gion=1",
+   "verdict": {
+    "studioDesk": "shape",
+    "studioOwn": "shape",
+    "desk": false,
+    "relay": "shape"
+   }
+  },
+  {
+   "name": "a core field changed after the signing",
+   "cert": {
+    "kind": "etiuda-seat-certificate",
+    "format": 1,
+    "licence": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+    "desk": "1a67ef01f1442c17889cd2ce2f47f83a207a37372ff8dc3de4b82a3c8a3c3df4",
+    "person": "8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d",
+    "code": "ABCDEFGHJKMNPQRS",
+    "issued": 1796115600000,
+    "until": 1797843600000,
+    "via": {
+     "kind": "etiuda-delegation",
+     "format": 1,
+     "key": {
+      "id": "studio-b7469011743f7d0c",
+      "pub": "566b9a80ea5c4b9d6527cfc2d0a6537371fc43619b9814fc4cddccb290f22947"
+     },
+     "may": [
+      "licence"
+     ],
+     "from": 1790931600000,
+     "until": 1822035600000,
+     "sig": {
+      "alg": "ed25519",
+      "keyId": "etiuda-root-test",
+      "value": "c8bebab304d60d292e32e3f793de227a28d2d044f6f2132273a6fab341caba5a3d1ef56db4dc9acd145875024213606139e39f3b3be13fcada78049b4a215100"
+     }
+    },
+    "sig": {
+     "alg": "Ed25519",
+     "keyId": "studio-b7469011743f7d0c",
+     "value": "eb42735b592e0316d504c5a23bba06609b6c8fc974211fea11790c7068d2cfebcea0f10121d47c102b94f39ae16f9d83cfdc291f9fdda533804f412fcfba3604"
+    }
+   },
+   "signed": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n1a67ef01f1442c17889cd2ce2f47f83a207a37372ff8dc3de4b82a3c8a3c3df4\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\nABCDEFGHJKMNPQRS\n1796115600000\n1797843600000\nstudio-b7469011743f7d0c",
+   "bytes": "etiuda-seat-certificate\n1\n5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a\n1a67ef01f1442c17889cd2ce2f47f83a207a37372ff8dc3de4b82a3c8a3c3df4\n8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d\nABCDEFGHJKMNPQRS\n1796115600000\n1797843600000\nstudio-b7469011743f7d0c",
+   "verdict": {
+    "studioDesk": "sig",
+    "studioOwn": "sig",
+    "desk": false,
+    "relay": "signature"
+   }
+  }
+ ]
+}
