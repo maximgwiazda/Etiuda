@@ -1,17 +1,18 @@
-/* The catalog's variables, the gender read from a name and the glyph that corrects it, the manual
- * override of {PAX}, and {NAME}, in bare node over the real src/modules.
+/* The catalog's variables, the gender read from a name and the glyph that corrects it, the address
+ * a card's own name flags no longer change, the three names and {NAME}, in bare node over the real src/modules.
  *
  *   node tests/variables.mjs     exit code is the number of failed checks, capped at 63; 78 where no
  *                                verdict was reached
  *
  * THE ORACLES. A rule is read through variables.js's own evaluator against facts set here; a card is
- * read as the text fill() gives the clipboard or the screen, and a card's own form of address the same way. The glyph is read as its accessible name
+ * read as the text fill() gives the clipboard or the screen. The glyph is read as its accessible name
  * and state, which is what a screen reader hears; how it LOOKS is Maxim's to judge on the desk.
  *
  * THE OLD TEXT. Section 9 fills one grid of cards, names, flags, languages, intents and hours twice: with
  * this tree's fill() and with the fill() of BASE, the engine before variables, read out of git. A
- * catalog without variables must copy exactly what it copied there. Without git the section is not run
- * and the file says so.
+ * catalog without variables must copy exactly what BASE copied for the same card at Etiuda's own
+ * address, the first name in the vocative, whatever name flags it carries. Without git the section is
+ * not run and the file says so.
  *
  * NO CONTENT. Every card, name and rule below is invented here.
  */
@@ -28,6 +29,11 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const BASE = "e3fe06b";
 const NO_VERDICT = 78;
+/* The grid's name flags, and how far apart two cells differing only in them stand: the loops inside the flags are the six names,
+   the two languages, mark and none, and the two worlds. GRID_OWN is the cell BASE filled at Etiuda's own address. */
+const GRID_FLAGS = [{}, { firstOnly: 1 }, { firstOnly: 1, paxVoc: 0 }, { paxVoc: 1 }, { firstOnly: 1, paxVoc: 1 }, { paxVoc: 0 }];
+const GRID_STRIDE = 6 * 2 * 2 * 2, GRID_OWN = 1;
+const gridOwn = (arr, i) => arr[i - (Math.floor(i / GRID_STRIDE) % GRID_FLAGS.length - GRID_OWN) * GRID_STRIDE];
 
 /* ---- the grid, run as a child against a modules folder: prints the fills as JSON -------------- */
 if (process.argv[2] === "--grid") {
@@ -54,7 +60,7 @@ if (process.argv[2] === "--grid") {
   }
   const TEXTS = ["{GREET}, {PAX}. {Z} {INTENT}: {TOPIC}; {ACTION}. {AGENT} ({INIT}), {ROLE} {DAYPART:dnia|wieczoru} {DAYPART:a|b|c}",
     "Thanks, {PAX}", "{PAX}, {ROLE} will answer, {AGENT}."];
-  const FLAGS = [{}, { firstOnly: 1 }, { firstOnly: 1, paxVoc: 0 }, { paxVoc: 1 }, { firstOnly: 1, paxVoc: 1 }, { paxVoc: 0 }];
+  const FLAGS = GRID_FLAGS;
   const NAMES = ["", "anna kowalska", "KUBA NOWAK", "Grzesiek", "Mary-Jane Smith", "Kim"];
   const out = [];
   for (const time of [[8, 0], [14, 30], [20, 15], [3, 59]]) for (const text of TEXTS) for (const f of FLAGS)
@@ -72,7 +78,7 @@ if (process.argv[2] === "--grid") {
 }
 
 const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
-const EXPECTED = 90;
+const EXPECTED = 94;
 let asserted = 0, failed = 0;
 function check(ok, line) {
   asserted++;
@@ -261,7 +267,7 @@ try {
   const keyRead = R.cardFillKey(card(gt)); G.setHandGender("m"); const keyHand = R.cardFillKey(card(gt)); G.putHandGender(null);
   check(keyRead !== keyHand && keyRead !== "", "7d the card's signature moves with the glyph, so the list redraws it");
 
-  /* ---- 8. the team's address, and the manual override ---------------------------------------- */
+  /* ---- 8. the team's address, which a card's own name flags no longer change ------------------- */
   V.setCatalogVariables({ list: [{ name: "PAX", rules: V.varAddressRules("titleFirst", "titleSurname") }] });
   const both = Object.assign(card("Dzień dobry, {PAX}."), { firstOnly: 1 });
   world({ name: "Anna Kowalska" });
@@ -276,10 +282,10 @@ try {
     "8a the team's address follows the gender: " + JSON.stringify([annaPl, annaEn, kimPl, kimEn, kubaPl]));
   world({ name: "Anna Kowalska" });
   const own = Object.assign({}, both, { paxOwn: 1 });
-  check(I.fill("Dzień dobry, {PAX}.", own, false, "pl") === "Dzień dobry, Anno.", "8b the override on: the card's two boxes decide, not the team");
+  check(I.fill("Dzień dobry, {PAX}.", own, false, "pl") === "Dzień dobry, Pani Anno.", "8b a card with its own form switched on takes the team's address all the same");
   const note = Object.assign(card("Pytanie od {PAX}."), { firstOnly: 1, paxVoc: 0 });
-  check(F.paxOwnOn(note) && I.fill("Pytanie od {PAX}.", note, false, "pl") === "Pytanie od Anna.",
-    "8c a card whose boxes say otherwise reads as overridden, so it keeps its sentence under the team's address");
+  check(I.fill("Pytanie od {PAX}.", note, false, "pl") === "Pytanie od Pani Anno." && I.fill("Pytanie od {NAME_GENITIVE}.", note, false, "pl") === "Pytanie od Anny.",
+    "8c a card whose boxes said otherwise takes the team's address too; the sentence that names the customer has {NAME_GENITIVE}");
   const off = Object.assign(card("Dzień dobry, {PAX}."), { paxOwn: 0 });
   check(I.fill("Dzień dobry, {PAX}.", off, false, "pl") === "Dzień dobry, Pani Anno.", "8d the override off with no boxes ticked: the team's address");
   V.setCatalogVariables({ list: [{ name: "PAX", rules: V.varAddressRules("none", "first") }] });
@@ -287,8 +293,9 @@ try {
     "8e a team writing no name takes the token and its comma away, as an empty box does");
   V.setCatalogVariables(null);
   check(I.fill("Dzień dobry, {PAX}.", off, false, "pl") === "Dzień dobry, Anno.", "8f the override off on a catalog with no address: Etiuda's own, the first name in the vocative");
-  check(F.paxOwnShown(card("Hello.")) === false && F.paxOwnShown(card("Hi {PAX}")) === true && F.paxOwnShown(both) === false,
-    "8g the editor's switch shows a derived override only on a card that uses {PAX}");
+  check(F.paxOwnShown === undefined && F.cardUsesPax === undefined && F.paxAddressOf === undefined && F.PAX_ADDRESS_FORMS === undefined
+    && typeof F.carryNameFields === "function",
+    "8g the card's own form has no reader left for an editor to show: the switch's tests and the forms are gone, and a save carries the fields");
   world({ name: "John" });
   const johnEn = I.fill("Hello, {PAX}.", both, false, "en");
   V.setCatalogVariables({ list: [{ name: "PAX", rules: V.varAddressRules("titleSurname", "titleSurname") }] });
@@ -387,7 +394,7 @@ try {
   const edited = V.varAddressRules("titleFirst", "first"); edited[0].write.pl = "Szanowny Panie {@surname}";
   check(choices.every(Boolean) && V.varAddressOf({ rules: edited }) === null, "12 every choice reads back as itself, and rules changed by hand as none");
 
-  /* ---- 13. a card's own form of address under the override, and the glyph reaching it ---------- */
+  /* ---- 13. a card's own form of address, kept by the format and read by no fill -------------- */
   const M = await import(MOD("macros-json.js"));
   const formed = (pl, en, more) => Object.assign(card("Dzień dobry, {PAX}."), { paxOwn: 1, firstOnly: 1 },
     pl ? { addressPl: pl } : {}, en ? { addressEn: en } : {}, more || {});
@@ -397,28 +404,30 @@ try {
   const byGlyph = [say(titled, "pl"), say(titled, "en")];
   ["m", "n"].forEach(g => { G.setHandGender(g); byGlyph.push(say(titled, "pl"), say(titled, "en")); });
   G.putHandGender(null);
-  check(JSON.stringify(byGlyph) === JSON.stringify(["Dzień dobry, Pani Anno.", "Hello, Ms Kowalska.",
-    "Dzień dobry, Panie Anno.", "Hello, Mr Kowalska.", "Dzień dobry, Anno.", "Hello, Mx Kowalska."]),
-    "13a a card set to Pani or Pan with the first name, and to title and surname in English, follows the glyph: " + JSON.stringify(byGlyph));
-  const boxed = formed("", "", { paxVoc: 0 });
-  const boxF = say(boxed, "pl"); G.setHandGender("m"); const boxM = say(boxed, "pl"); G.putHandGender(null);
-  check(boxF === boxM && boxF === "Dzień dobry, Anna.",
-    "13b CONTROL: a card addressing by name has no word the glyph changes, so 13a sees the form and not the name");
+  check(JSON.stringify(byGlyph) === JSON.stringify(["Dzień dobry, Anno.", "Hello, Anna.", "Dzień dobry, Anno.", "Hello, Anna.", "Dzień dobry, Anno.", "Hello, Anna."]),
+    "13a a card set to Pani or Pan with the first name, and to title and surname in English, writes Etiuda's own address for every glyph: " + JSON.stringify(byGlyph));
+  V.setCatalogVariables({ list: [{ name: "NAME_VOCATIVE", rules: V.varAddressRules("titleFirst", "titleSurname") }] });
+  const teamF = say(titled, "pl"); G.setHandGender("m"); const teamM = say(titled, "pl"); G.putHandGender(null);
+  V.setCatalogVariables(null);
+  check(teamF === "Dzień dobry, Pani Anno." && teamM === "Dzień dobry, Panie Anno.",
+    "13b CONTROL: the same card under a team's titled address follows the glyph, so 13a would see a form that was read: " + JSON.stringify([teamF, teamM]));
   world({ name: "Tomasz Nowak" });
-  check(say(formed("titleSurname", ""), "pl") === "Dzień dobry, Panie Nowak." && say(formed("titleSurname", ""), "en") === "Hello, Tomasz."
-    && say(formed("none", ""), "pl") === "Dzień dobry." && say(formed("none", "", { paxVoc: 1 }), "en") === "Hello, Tomasz.",
-    "13c Pani or Pan with the surname, and no name, in Polish; English addresses by the name the boxes shape");
+  check(say(formed("titleSurname", ""), "pl") === "Dzień dobry, Tomaszu." && say(formed("titleSurname", ""), "en") === "Hello, Tomasz."
+    && say(formed("none", ""), "pl") === "Dzień dobry, Tomaszu." && say(formed("titleSecond", "first", { paxVoc: 0 }), "pl") === "Dzień dobry, Tomaszu.",
+    "13c Pani or Pan with the surname, no name, and a form this build does not know write Etiuda's own address alike");
   world({ name: "Anna Kowalska" });
   const derived = Object.assign(card("Dzień dobry, {PAX}."), { firstOnly: 1, addressPl: "titleSurname" });
   V.setCatalogVariables({ list: [{ name: "PAX", rules: V.varAddressRules("first", "first") }] });
   const underTeam = say(derived, "pl");
   const off2 = say(Object.assign({}, derived, { paxOwn: 0 }), "pl");
   V.setCatalogVariables(null);
-  check(F.paxOwnOn(derived) && underTeam === "Dzień dobry, Pani Kowalska." && off2 === "Dzień dobry, Anno.",
-    "13d a form with no paxOwn reads as overridden and beats the team's address; switched off, the team's: " + JSON.stringify([underTeam, off2]));
-  check(say(formed("titleSecond", "first"), "pl") === "Dzień dobry, Anno." && F.paxAddressOf(formed("titleSecond", "first"), "en") === ""
-    && F.paxAddressOf({ addressEn: "titleFirst" }, "en") === "",
-    "13e a form this build does not know, or Studio's first, or a Polish form in English, addresses by name");
+  check(underTeam === "Dzień dobry, Anno." && off2 === "Dzień dobry, Anno.",
+    "13d a form with no paxOwn, and the same switched off, both take the team's address: " + JSON.stringify([underTeam, off2]));
+  const carry = typeof F.carryNameFields === "function" ? F.carryNameFields : () => null;
+  const keptFull = carry({ c: "open" }, Object.assign({}, titled, { paxVoc: 0 }));
+  check(JSON.stringify(keptFull) === JSON.stringify({ c: "open", firstOnly: 1, paxVoc: 0, paxOwn: 1, addressEn: "titleSurname", addressPl: "titleFirst" })
+    && JSON.stringify(carry({ c: "open" }, card("x"))) === JSON.stringify({ c: "open" }),
+    "13e a save carries a card's name fields as it holds them, a 0 included, and adds none to a card without them: " + JSON.stringify(keptFull));
   const file2 = { format: 2, kind: "etiuda-catalog", id: "toy-shop", rev: 1, langs: [{ code: "en" }, { code: "pl" }],
     tags: [{ id: "t-open", kind: "shelf", label: { en: "Open" } }],
     cards: [{ id: "c-a", shelf: "t-open", bodyShape: "plain", title: { en: "A" }, body: { en: "Hi {PAX}" }, paxOwn: 1,
@@ -437,16 +446,15 @@ try {
   check(plain.addressPl === "titleSurname" && plain.addressEn === "titleSurname" && again.addressPl === "titleSurname" && again.addressEn === "titleSurname",
     "13h the cards file writes a card's forms and reads them back");
 
-  /* ---- 14. {NAME_VOCATIVE} and {NAME_GENITIVE}, beside {PAX} unchanged ---------------------- */
+  /* ---- 14. {NAME_VOCATIVE} and {NAME_GENITIVE}, beside the {PAX} an older edition carries ----- */
   V.setCatalogVariables({ list: [{ name: "PAX", rules: V.varAddressRules("titleFirst", "titleSurname") }] });
   world({ name: "Anna Kowalska" });
   const vocCard = Object.assign(card("Dzień dobry, {NAME_VOCATIVE}."), { firstOnly: 1 });
   check(I.fill("Dzień dobry, {NAME_VOCATIVE}.", vocCard, false, "pl") === "Dzień dobry, Pani Anno."
     && I.fill("Hello, {NAME_VOCATIVE}.", vocCard, false, "en") === "Hello, Ms Kowalska."
-    && I.fill("Dzień dobry, {NAME_VOCATIVE}.", Object.assign({}, vocCard, { paxOwn: 1 }), false, "pl") === "Dzień dobry, Anno."
-    && F.paxOwnShown(card("Hi {NAME_VOCATIVE}")) === true
-    && F.paxOwnShown(card("Hi {NAME_GENITIVE}")) === false,
-    "14a {NAME_VOCATIVE} fills identically to {PAX} under team address and override, and triggers paxOwnShown");
+    && I.fill("Dzień dobry, {NAME_VOCATIVE}.", Object.assign({}, vocCard, { paxOwn: 1 }), false, "pl") === "Dzień dobry, Pani Anno."
+    && I.fill("Dzień dobry, {PAX}.", Object.assign({}, vocCard, { paxOwn: 1 }), false, "pl") === "Dzień dobry, Pani Anno.",
+    "14a {NAME_VOCATIVE} fills as {PAX} does under the team's address, a card's own form switched on or not");
   V.setCatalogVariables({ list: [{ name: "NAME_VOCATIVE", rules: V.varAddressRules("titleSurname", "titleSurname") }] });
   world({ name: "Jan Kowalski" });
   check(I.fill("Dzień dobry, {NAME_VOCATIVE}.", vocCard, false, "pl") === "Dzień dobry, Panie Kowalski."
@@ -483,6 +491,51 @@ try {
   check(C2.v2Problems(v2Names).length === 0
     && (() => { V.setCatalogVariables(v2Names.variables); world({ name: "Anna" }); const r = I.fill("{NAME_GENITIVE}", card("x"), false, "pl"); V.setCatalogVariables(null); return r; })() === "szanownej Anny",
     "14e format 2 accepts NAME_VOCATIVE and NAME_GENITIVE variables, and {@first-gen} resolves in rules");
+
+  /* ---- 15. {NAME_NOMINATIVE}, and the names a list offers -------------------------------------- */
+  V.setCatalogVariables({ list: [{ name: "NAME_VOCATIVE", rules: V.varAddressRules("titleFirst", "titleSurname") }] });
+  world({ name: "anna kowalska" });
+  const nomPl = I.fill("Klientka: {NAME_NOMINATIVE}.", card("x"), false, "pl"), nomEn = I.fill("Customer: {NAME_NOMINATIVE}.", card("x"), false, "en");
+  world({ name: "QWERTY NOWAK" }); G.setHandGender("m");
+  const nomOdd = I.fill("{NAME_NOMINATIVE}|{NAME_VOCATIVE}", card("x"), false, "pl"); G.putHandGender(null);
+  V.setCatalogVariables(null);
+  check(nomPl === "Klientka: Anna." && nomEn === "Customer: Anna." && nomOdd.split("|")[0] === "Qwerty",
+    "15a {NAME_NOMINATIVE} is the first name undeclined, under a team's titled address and for a name no list declines: " + JSON.stringify([nomPl, nomEn, nomOdd]));
+  const offered = [V.VAR_BUILTIN_NAMES, V.VAR_BUILTIN_EDITABLE];
+  const nomRules = V.varBuiltin("NAME_NOMINATIVE"), paxRules = V.varBuiltin("PAX");
+  check(offered.every(l => l.indexOf("PAX") < 0 && l.join(",").indexOf("NAME_VOCATIVE,NAME_GENITIVE,NAME_NOMINATIVE,NAME") > -1)
+    && JSON.stringify(nomRules.rules) === JSON.stringify([{ when: [], write: { en: "{@first}", pl: "{@first}" } }])
+    && !!paxRules && I.fill("{PAX:a|b}", card("x"), false, "en") === "a",
+    "15b Studio's two lists offer no {PAX} and carry the three names in order before {NAME}; {PAX} still has its rules, so an edition's inline {PAX} fills: "
+    + JSON.stringify(offered));
+  const v2Nom = { format: 2, kind: "etiuda-catalog", id: "toy-shop", rev: 1, langs: [{ code: "en" }, { code: "pl" }],
+    tags: [{ id: "t-open", kind: "shelf", label: { en: "Open" } }],
+    cards: [{ id: "c-a", shelf: "t-open", bodyShape: "plain", title: { en: "A" }, body: { en: "Hi {NAME_NOMINATIVE}" } }],
+    variables: { list: [{ name: "NAME_NOMINATIVE", rules: [{ when: [], write: { en: "{@first}", pl: "pani {@first}" } }] }] } };
+  check(C2.v2Problems(v2Nom).length === 0
+    && (() => { V.setCatalogVariables(v2Nom.variables); world({ name: "Anna Kowalska" }); const r = I.fill("{NAME_NOMINATIVE}", card("x"), false, "pl"); V.setCatalogVariables(null); return r; })() === "pani Anna",
+    "15c format 2 accepts a NAME_NOMINATIVE variable, and its rules write the name");
+
+  /* ---- 16. the sample a new desk opens teaches {NAME_VOCATIVE}, and writes what {PAX} wrote ------- */
+  const sample = JSON.parse(fs.readFileSync(path.join(ROOT, "shell", "sample-catalog.ec"), "utf8"));
+  const taught = sample.cards.filter(c => /\{PAX[:}]/.test(JSON.stringify(c))).map(c => c.id);
+  const named = sample.cards.filter(c => /\{(NAME_VOCATIVE|PAX)\}/.test(JSON.stringify(c.body)));
+  let fills = 0, differ = null;
+  for (const name of ["Anna Kowalska", "Tomasz Nowak", "Kim Lee"]) {
+    world({ name, agent: "Ola" });
+    for (const c of named) for (const L of ["en", "pl"]) {
+      const asStored = c.body[L], asPax = asStored.replace(/\{NAME_VOCATIVE\}/g, "{PAX}");
+      const m = { en: c.body.en, pl: c.body.pl };
+      const a = I.fill(asStored, m, false, L), b = I.fill(asPax, m, false, L);
+      fills++;
+      if (a !== b && !differ) differ = [c.id, L, name, a, b];
+    }
+  }
+  world({ name: "" });
+  check(taught.length === 0 && named.length > 100 && fills === named.length * 6 && !differ,
+    "16 the sample catalog offers no {PAX} (" + taught.length + " cards still do" + (taught.length ? ", first " + taught[0] : "")
+    + "), and its " + named.length + " cards that name the customer write the same " + fills + " fills with {NAME_VOCATIVE} as with {PAX}"
+    + (differ ? ": the first to differ, " + JSON.stringify(differ) : ""));
 } catch (e) {
   failed++;
   console.log("  FAIL the run threw: " + String(e && e.stack || e).split("\n").slice(0, 4).join(" | "));
@@ -507,10 +560,10 @@ try {
        "PAX" mark is read as the same tag, and nothing else is normalised. */
     const NP = s => typeof s === "string" ? s.replace(new RegExp(String.fromCharCode(3) + "(?:PAX|customer's name|imię klienta)" + String.fromCharCode(4), "g"), String.fromCharCode(3) + "PAX" + String.fromCharCode(4)) : s;
     try { a = JSON.parse(was.stdout).map(NP); b = JSON.parse(now.stdout).map(NP); c = JSON.parse(team.stdout).map(NP); } catch (e) { /* counted below */ }
-    const diff = a.findIndex((x, i) => x !== b[i]);
+    const diff = a.findIndex((x, i) => gridOwn(a, i) !== b[i]);
     check(a.length > 1000 && a.length === b.length && diff < 0,
-      "9a " + a.length + " fills of " + BASE + " and " + b.length + " of this tree, every one the same text"
-      + (diff < 0 ? "" : ": the first to differ, " + JSON.stringify([a[diff], b[diff]])) + (was.stderr ? " " + was.stderr.slice(0, 200) : ""));
+      "9a " + a.length + " fills of " + BASE + " and " + b.length + " of this tree, every one the text " + BASE + " wrote for that card at Etiuda's own address"
+      + (diff < 0 ? "" : ": the first to differ, " + JSON.stringify([gridOwn(a, diff), b[diff]])) + (was.stderr ? " " + was.stderr.slice(0, 200) : ""));
     const moved = a.filter((x, i) => x !== c[i]).length;
     check(moved > 0 && c.length === a.length, "9b CONTROL: the same grid under a team's address differs in " + moved + " fills, so 9a can see a change");
   }

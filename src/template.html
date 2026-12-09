@@ -3247,12 +3247,12 @@ details.mf-fold.mf-missing[open]>summary .mf-lab{color:#c44}
 /* The card editor's flags: one grid, filled column-first (grid-auto-flow:column with an explicit
    row count), so reading down a column keeps related toggles together. Collapses to a single
    column on a narrow dialog, which is the width the modal actually reaches on a small laptop. */
-/* COLUMN flow. Left column: what the text does, with the language pin as its last member.
-   Right column: how the card behaves among intents, then the override of {PAX}, the last of the six. */
-.mf-cols{display:grid;grid-auto-flow:column;grid-template-columns:1fr 1fr;gap:8px 18px;
-  margin:2px 0 12px}
+/* COLUMN flow over three rows. Left column: the reply's shape. Right column: how the card behaves
+   among intents. The language pin is the third row, across both, so no cell is empty. */
+.mf-cols{display:grid;grid-auto-flow:column;grid-template-columns:1fr 1fr;grid-template-rows:repeat(3,auto);
+  gap:8px 18px;margin:2px 0 12px}
 @media (max-width:560px){
-  .mf-cols{grid-auto-flow:row;grid-template-columns:1fr;grid-template-rows:none!important}
+  .mf-cols{grid-auto-flow:row;grid-template-columns:1fr;grid-template-rows:none}
 }
 .mf-cols label{display:flex;gap:7px;align-items:flex-start;font:13px var(--sans);color:var(--ink);
   cursor:default;line-height:1.35;min-width:0}
@@ -3793,32 +3793,13 @@ details.acc[open]>summary .acc-tw{transform:rotate(90deg)}
 /* The language pin, under the Advanced flags. Dimmed rather than hidden while off, for the
    same reason the narrowest-column slider is. */
 .mf-pin{display:flex;align-items:center;gap:10px;margin-top:8px}
-/* The override of {PAX}: off shows where the address comes from; on, its forms take the row below
-   both columns (.mf-own-body). */
-.mf-cols .mf-own{grid-row:span 2;display:flex;flex-direction:column;gap:8px;min-width:0}
-.mf-own .mf-own-off{font:12.5px var(--sans);color:var(--dim);line-height:1.4;padding-left:37px;margin-top:-4px}
-.mf-own.on .mf-own-off{display:none}
-/* The two boxes, then a group of forms per language, each form beside what it writes. Subgrids down to
-   the forms, so the examples and the second box stand in the right-hand column of the flags above. */
-.mf-cols .mf-own-body{display:none;grid-column:1/-1;grid-row:5;grid-template-columns:subgrid;row-gap:6px;padding-left:37px}
-.mf-own.on+.mf-own-body{display:grid}
-.mf-own-body .mf-addr{display:grid;grid-column:1/-1;grid-template-columns:subgrid;row-gap:6px;margin-top:4px}
-.mf-own-body .mf-addr-l{grid-column:1/-1;font:12.5px var(--sans);color:var(--dim)}
-.mf-own-body .mf-ex{padding-left:4px;font:13px var(--sans);line-height:1.35;color:var(--dim);white-space:nowrap}
-.mf-own-body label:has(input:checked:not(:disabled))+.mf-ex{color:var(--ink)}
-@media (max-width:560px){ .mf-cols .mf-own-body{grid-row:auto} }
-.mf-switch{appearance:none;-webkit-appearance:none;position:relative;flex:0 0 auto;width:28px;height:16px;
-  margin:1px 0 0 3px;border-radius:8px;background:var(--line-strong)}
-.mf-switch::after{content:"";position:absolute;left:2px;top:2px;width:12px;height:12px;border-radius:50%;
-  background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25)}
-.mf-switch:checked{background:var(--accent-fill)}
-.mf-switch:checked::after{left:14px}
-.mf-switch:focus-visible{box-shadow:0 0 0 2px var(--accent-soft)}
-/* A cell like the others, so it drops the standalone spacing - AND IT SPANS THE EMPTY CELL
-   BELOW IT. A row is as tall as its tallest cell across BOTH columns, so a switcher taller
-   than a checkbox pushed the next row down; spanning takes room this column already had.
-   align-self:start, not centre - it belongs to the row it begins in. */
-.mf-cols .mf-pin{margin-top:0;grid-row:span 2;align-self:start}
+/* A cell like the others, so it drops the standalone spacing: the third row, across both columns,
+   its segment straight after the label at the label's own gap. Too narrow for one line, the
+   segment wraps under the label, left-aligned. */
+.mf-cols .mf-pin{margin-top:0;grid-row:3;grid-column:1/-1;flex-wrap:wrap;justify-content:flex-start}
+@media (max-width:560px){
+  .mf-cols .mf-pin{grid-row:auto}
+}
 /* Narrower than the app's other segs because it sits in a denser place, at the same
    proportion - the shared rule fixes button WIDTH, so padding cannot do this. */
 .mf-cols .mf-pin .mf-pin-seg button{width:34px}

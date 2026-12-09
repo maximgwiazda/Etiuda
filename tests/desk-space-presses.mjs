@@ -895,7 +895,7 @@ async function runSuite(browser, enginePath, opts = {}) {
         { hitEdE, afterEdE, hitEdS, afterEdS }
       );
 
-      // --- F. Dialog (#modalCard): language tab, switch (#meOwn), text field, close button ---
+      // --- F. Dialog (#modalCard): language tab, an Advanced box (#meAllIntents), text field, close button ---
       if (!afterEdS) {
         await page.$eval("#screenHost .mg-cat.is-open [data-edit-card]", el => el.click());
         await page.waitForSelector("#modal:not([hidden]) #modalCard", { timeout: 3000 });
@@ -961,7 +961,7 @@ async function runSuite(browser, enginePath, opts = {}) {
         { hitField, prevVal, nextVal }
       );
 
-      // F4. Control: checkbox (#meIntents input[type="checkbox"]) & switch (#meOwn inside Advanced details) toggle on Space
+      // F4. Control: checkbox (#meIntents input[type="checkbox"]) & an Advanced box (#meAllIntents inside Advanced details) toggle on Space
       const hitIntSum = await tabTo(page, "details[data-fold='intents'] summary", { scope: "#modalCard" });
       if (hitIntSum) { await page.keyboard.press("Space"); await sleep(60); }
       const hitCb = await tabTo(page, "#meIntents input[type='checkbox']", { scope: "#modalCard" });
@@ -972,14 +972,14 @@ async function runSuite(browser, enginePath, opts = {}) {
 
       const hitAdvSum = await tabTo(page, "details[data-fold='adv'] summary", { scope: "#modalCard", maxSteps: 360 });
       if (hitAdvSum) { await page.keyboard.press("Space"); await sleep(60); }
-      const hitSw = await tabTo(page, "#meOwn", { scope: "#modalCard", maxSteps: 360 });
-      const swBefore = hitSw ? await page.$eval("#meOwn", el => el.checked) : null;
+      const hitSw = await tabTo(page, "#meAllIntents", { scope: "#modalCard", maxSteps: 360 });
+      const swBefore = hitSw ? await page.$eval("#meAllIntents", el => el.checked) : null;
       if (hitSw) { await page.keyboard.press("Space"); await sleep(40); }
-      const swAfter = hitSw ? await page.$eval("#meOwn", el => el.checked) : null;
+      const swAfter = hitSw ? await page.$eval("#meAllIntents", el => el.checked) : null;
       if (hitSw && swAfter !== swBefore) { await page.keyboard.press("Space"); await sleep(40); }
       rec(
         hitCb && cbAfter !== cbBefore && hitSw && swAfter !== swBefore,
-        "control (dialog): checkbox and #meOwn switch toggle on Space as before",
+        "control (dialog): checkbox and #meAllIntents box toggle on Space as before",
         { hitIntSum, hitCb, cbBefore, cbAfter, hitAdvSum, hitSw, swBefore, swAfter }
       );
 

@@ -1419,8 +1419,8 @@
     "pl": "Powitanie, przedstawienie się"
    },
    "body": {
-    "en": "{GREET}, {PAX}. Thank you for writing to Mirabelka. My name is {AGENT}, and I'll be glad to help.",
-    "pl": "{GREET}, {PAX}. Dziękuję za wiadomość do Mirabelki. Nazywam się {AGENT} i chętnie pomogę."
+    "en": "{GREET}, {NAME_VOCATIVE}. Thank you for writing to Mirabelka. My name is {AGENT}, and I'll be glad to help.",
+    "pl": "{GREET}, {NAME_VOCATIVE}. Dziękuję za wiadomość do Mirabelki. Nazywam się {AGENT} i chętnie pomogę."
    },
    "k": "powitanie greeting welcome hello przedstawienie introduction imię name",
    "bodyShape": "plain",
@@ -1435,8 +1435,8 @@
     "pl": "Powitanie, zamówienie otwarte"
    },
    "body": {
-    "en": "{GREET}, {PAX}. Thank you for bearing with me. I have your order open in front of me now.",
-    "pl": "{GREET}, {PAX}. Dziękuję za cierpliwość. Zamówienie mam już otwarte przed sobą."
+    "en": "{GREET}, {NAME_VOCATIVE}. Thank you for bearing with me. I have your order open in front of me now.",
+    "pl": "{GREET}, {NAME_VOCATIVE}. Dziękuję za cierpliwość. Zamówienie mam już otwarte przed sobą."
    },
    "k": "powitanie greeting czekanie waiting zamówienie order otwarte",
    "bodyShape": "plain",
@@ -1451,8 +1451,8 @@
     "pl": "Powitanie, ponowna rozmowa"
    },
    "body": {
-    "en": "{GREET}, {PAX}. Lovely to hear from you again. What can I do for you today?",
-    "pl": "{GREET}, {PAX}. Miło znów rozmawiać. W czym mogę dziś pomóc?"
+    "en": "{GREET}, {NAME_VOCATIVE}. Lovely to hear from you again. What can I do for you today?",
+    "pl": "{GREET}, {NAME_VOCATIVE}. Miło znów rozmawiać. W czym mogę dziś pomóc?"
    },
    "k": "powitanie greeting znowu again returning stały regular ponownie",
    "bodyShape": "plain",
@@ -1467,8 +1467,8 @@
     "pl": "Powitanie, pierwsza wiadomość dnia"
    },
    "body": {
-    "en": "{GREET}, {PAX}. Thank you for your message, and for waiting until the chat opened. Yours is the first I'm answering today, so it has my full attention.",
-    "pl": "{GREET}, {PAX}. Dziękuję za wiadomość i za cierpliwość do otwarcia czatu. Od niej zaczynam dziś pracę i mam dla niej tyle czasu, ile trzeba."
+    "en": "{GREET}, {NAME_VOCATIVE}. Thank you for your message, and for waiting until the chat opened. Yours is the first I'm answering today, so it has my full attention.",
+    "pl": "{GREET}, {NAME_VOCATIVE}. Dziękuję za wiadomość i za cierpliwość do otwarcia czatu. Od niej zaczynam dziś pracę i mam dla niej tyle czasu, ile trzeba."
    },
    "k": "powitanie greeting rano morning noc overnight otwarcie opening czat chat",
    "bodyShape": "plain",
@@ -1483,8 +1483,8 @@
     "pl": "Powitanie, przeprosiny za czekanie"
    },
    "body": {
-    "en": "{GREET}, {PAX}. I'm sorry to have kept you waiting so long. I'm here now, and yours is the only chat I'm looking at.",
-    "pl": "{GREET}, {PAX}. Przepraszam za tak długie czekanie. Już jestem i zajmuję się tylko tą sprawą."
+    "en": "{GREET}, {NAME_VOCATIVE}. I'm sorry to have kept you waiting so long. I'm here now, and yours is the only chat I'm looking at.",
+    "pl": "{GREET}, {NAME_VOCATIVE}. Przepraszam za tak długie czekanie. Już jestem i zajmuję się tylko tą sprawą."
    },
    "k": "powitanie greeting przepraszam sorry czekanie wait kolejka queue",
    "bodyShape": "plain",
@@ -1499,8 +1499,8 @@
     "pl": "Powitanie, prośba o numer zamówienia"
    },
    "body": {
-    "en": "{GREET}, {PAX}. Thank you for writing to Mirabelka. Could you give me your order number? It's at the top of the confirmation email, and with it I can see everything at once.",
-    "pl": "{GREET}, {PAX}. Dziękuję za wiadomość. Proszę o numer zamówienia: jest na samej górze maila z potwierdzeniem, a dzięki niemu od razu widzę wszystko, czego potrzeba."
+    "en": "{GREET}, {NAME_VOCATIVE}. Thank you for writing to Mirabelka. Could you give me your order number? It's at the top of the confirmation email, and with it I can see everything at once.",
+    "pl": "{GREET}, {NAME_VOCATIVE}. Dziękuję za wiadomość. Proszę o numer zamówienia: jest na samej górze maila z potwierdzeniem, a dzięki niemu od razu widzę wszystko, czego potrzeba."
    },
    "k": "powitanie greeting numer number zamówienie order potwierdzenie confirmation",
    "bodyShape": "plain",
@@ -1515,8 +1515,8 @@
     "pl": "Powitanie, po polsku albo po angielsku"
    },
    "body": {
-    "en": "{GREET}, {PAX}. We're happy to write in English or in Polish, whichever is more comfortable for you. How can I help?",
-    "pl": "{GREET}, {PAX}. Możemy pisać po polsku albo po angielsku, jak będzie wygodniej. W czym mogę pomóc?"
+    "en": "{GREET}, {NAME_VOCATIVE}. We're happy to write in English or in Polish, whichever is more comfortable for you. How can I help?",
+    "pl": "{GREET}, {NAME_VOCATIVE}. Możemy pisać po polsku albo po angielsku, jak będzie wygodniej. W czym mogę pomóc?"
    },
    "note": {
     "en": "For a customer who writes in one language and seems more at home in the other.",
@@ -1535,8 +1535,8 @@
     "pl": "Powitanie, gdy coś poszło nie tak"
    },
    "body": {
-    "en": "{GREET}, {PAX}. Thank you for telling us, and I'm sorry this has spoiled your day. Let me see what happened, and we'll put it right.",
-    "pl": "{GREET}, {PAX}. Dziękuję za tę wiadomość. Bardzo przykro mi, że tak wyszło. Zaraz sprawdzę, co się stało, i razem to naprawimy."
+    "en": "{GREET}, {NAME_VOCATIVE}. Thank you for telling us, and I'm sorry this has spoiled your day. Let me see what happened, and we'll put it right.",
+    "pl": "{GREET}, {NAME_VOCATIVE}. Dziękuję za tę wiadomość. Bardzo przykro mi, że tak wyszło. Zaraz sprawdzę, co się stało, i razem to naprawimy."
    },
    "k": "powitanie greeting problem kłopot przykro sorry naprawa fix",
    "bodyShape": "plain",
@@ -1551,8 +1551,8 @@
     "pl": "Powitanie, pierwszy kontakt"
    },
    "body": {
-    "en": "{GREET}, {PAX}. Thank you for finding us. Mirabelka is a small studio in Warsaw, and everything in the shop was thrown, glazed and fired here, so any question about a piece can go to the hands that made it. Where shall we start?",
-    "pl": "{GREET}, {PAX}. Bardzo miło, że udało się do nas trafić. Mirabelka to mała pracownia w Warszawie i wszystko, co jest w sklepie, powstało tutaj, od toczenia po wypał. Każde pytanie o konkretną rzecz trafi więc do osoby, która ją zrobiła. Od czego zaczniemy?"
+    "en": "{GREET}, {NAME_VOCATIVE}. Thank you for finding us. Mirabelka is a small studio in Warsaw, and everything in the shop was thrown, glazed and fired here, so any question about a piece can go to the hands that made it. Where shall we start?",
+    "pl": "{GREET}, {NAME_VOCATIVE}. Bardzo miło, że udało się do nas trafić. Mirabelka to mała pracownia w Warszawie i wszystko, co jest w sklepie, powstało tutaj, od toczenia po wypał. Każde pytanie o konkretną rzecz trafi więc do osoby, która ją zrobiła. Od czego zaczniemy?"
    },
    "k": "powitanie greeting pierwszy first nowy new pracownia studio warszawa warsaw",
    "bodyShape": "plain",
@@ -1567,8 +1567,8 @@
     "pl": "W trakcie, sprawdzam"
    },
    "body": {
-    "en": "Thank you, {PAX}. I'm checking that now and will be back with you in two or three minutes.",
-    "pl": "Dziękuję, {PAX}. Już to sprawdzam i za dwie, trzy minuty wracam z odpowiedzią."
+    "en": "Thank you, {NAME_VOCATIVE}. I'm checking that now and will be back with you in two or three minutes.",
+    "pl": "Dziękuję, {NAME_VOCATIVE}. Już to sprawdzam i za dwie, trzy minuty wracam z odpowiedzią."
    },
    "k": "chwila moment sprawdzam checking czekanie wait minuty minutes",
    "bodyShape": "plain",
@@ -1597,8 +1597,8 @@
     "pl": "W trakcie, odpowiedź mailem"
    },
    "body": {
-    "en": "This one will take a little longer, {PAX}. Rather than keep you waiting in the chat, I'll email you the answer before the end of today. Is the address on the order the best one to use?",
-    "pl": "To zajmie trochę więcej czasu, {PAX}. Żeby nie trzeba było czekać na czacie, odpowiedź wyślę mailem jeszcze dziś. Czy adres z zamówienia jest właściwy?"
+    "en": "This one will take a little longer, {NAME_VOCATIVE}. Rather than keep you waiting in the chat, I'll email you the answer before the end of today. Is the address on the order the best one to use?",
+    "pl": "To zajmie trochę więcej czasu, {NAME_VOCATIVE}. Żeby nie trzeba było czekać na czacie, odpowiedź wyślę mailem jeszcze dziś. Czy adres z zamówienia jest właściwy?"
    },
    "k": "mail email później later odpowiedź answer adres address",
    "bodyShape": "plain",
@@ -1613,8 +1613,8 @@
     "pl": "W trakcie, odpowie pracownia"
    },
    "body": {
-    "en": "Thank you, {PAX}. I'm taking your question to {ROLE} in the studio, who knows this piece better than anyone. I'll be back here with the answer in a few minutes.",
-    "pl": "Dziękuję, {PAX}. Pytanie zanoszę do pracowni. Odpowie {ROLE}, bo nikt nie zna tej rzeczy lepiej. Za kilka minut wracam tu z odpowiedzią."
+    "en": "Thank you, {NAME_VOCATIVE}. I'm taking your question to {ROLE} in the studio, who knows this piece better than anyone. I'll be back here with the answer in a few minutes.",
+    "pl": "Dziękuję, {NAME_VOCATIVE}. Pytanie zanoszę do pracowni. Odpowie {ROLE}, bo nikt nie zna tej rzeczy lepiej. Za kilka minut wracam tu z odpowiedzią."
    },
    "note": {
     "en": "Pick from the list the person who made the piece or mixed its glaze.",
@@ -1633,8 +1633,8 @@
     "pl": "W trakcie, odpowiedź o konkretnej porze"
    },
    "body": {
-    "en": "I'd rather give you a full answer than a quick one, {PAX}, so let me promise a time: you'll have it by email {DAYPART:before lunch|by the end of the afternoon|before the chat closes at 20:00}.",
-    "pl": "Wolę odpowiedzieć porządnie niż szybko, {PAX}, więc obiecuję konkretny termin: odpowiedź przyjdzie mailem {DAYPART:jeszcze przed obiadem|do końca popołudnia|przed zamknięciem czatu o 20:00}."
+    "en": "I'd rather give you a full answer than a quick one, {NAME_VOCATIVE}, so let me promise a time: you'll have it by email {DAYPART:before lunch|by the end of the afternoon|before the chat closes at 20:00}.",
+    "pl": "Wolę odpowiedzieć porządnie niż szybko, {NAME_VOCATIVE}, więc obiecuję konkretny termin: odpowiedź przyjdzie mailem {DAYPART:jeszcze przed obiadem|do końca popołudnia|przed zamknięciem czatu o 20:00}."
    },
    "k": "później later mail email termin time obietnica promise dokładnie properly",
    "bodyShape": "plain",
@@ -1649,8 +1649,8 @@
     "pl": "W trakcie, pracownia odpowie później"
    },
    "body": {
-    "en": "Thank you, {PAX}. {DAYPART:The potters are at the wheel at the moment, so I'll catch them between one bowl and the next and email you their answer later today|It's evening, and the person who can answer this is back at the studio tomorrow morning, so I'll ask first thing and email you before noon}.",
-    "pl": "Dziękuję, {PAX}. {DAYPART:W pracowni trwa właśnie toczenie, więc zapytam w przerwie między jedną miską a drugą i odpiszę mailem jeszcze przed obiadem|W pracowni trwa właśnie toczenie, więc zapytam w przerwie między jedną miską a drugą i odpiszę mailem jeszcze dziś|Osoba, która może na to odpowiedzieć, będzie w pracowni jutro rano, więc zapytam od razu i odpiszę mailem przed południem}."
+    "en": "Thank you, {NAME_VOCATIVE}. {DAYPART:The potters are at the wheel at the moment, so I'll catch them between one bowl and the next and email you their answer later today|It's evening, and the person who can answer this is back at the studio tomorrow morning, so I'll ask first thing and email you before noon}.",
+    "pl": "Dziękuję, {NAME_VOCATIVE}. {DAYPART:W pracowni trwa właśnie toczenie, więc zapytam w przerwie między jedną miską a drugą i odpiszę mailem jeszcze przed obiadem|W pracowni trwa właśnie toczenie, więc zapytam w przerwie między jedną miską a drugą i odpiszę mailem jeszcze dziś|Osoba, która może na to odpowiedzieć, będzie w pracowni jutro rano, więc zapytam od razu i odpiszę mailem przed południem}."
    },
    "note": {
     "en": "On a Saturday evening, tomorrow is Sunday: write Monday in its place before sending.",
@@ -1669,8 +1669,8 @@
     "pl": "W trakcie, wciąż sprawdzam"
    },
    "body": {
-    "en": "Still with you, {PAX}. It's taking a little longer than it should, but I haven't forgotten you.",
-    "pl": "Jeszcze chwila, {PAX}. Sprawdzanie trwa trochę dłużej, niż powinno, ale nigdzie nie znikam."
+    "en": "Still with you, {NAME_VOCATIVE}. It's taking a little longer than it should, but I haven't forgotten you.",
+    "pl": "Jeszcze chwila, {NAME_VOCATIVE}. Sprawdzanie trwa trochę dłużej, niż powinno, ale nigdzie nie znikam."
    },
    "k": "chwila moment dłużej longer czekanie wait wciąż still",
    "bodyShape": "plain",
@@ -1685,8 +1685,8 @@
     "pl": "W trakcie, prośba o zdjęcie"
    },
    "body": {
-    "en": "Could you send me a photo, {PAX}? Seeing the piece will tell me more than any description, and daylight from a window shows the glaze best.",
-    "pl": "Czy można prosić o zdjęcie, {PAX}? Zdjęcie powie więcej niż najlepszy opis, a szkliwo najlepiej widać w świetle dziennym, przy oknie."
+    "en": "Could you send me a photo, {NAME_VOCATIVE}? Seeing the piece will tell me more than any description, and daylight from a window shows the glaze best.",
+    "pl": "Czy można prosić o zdjęcie, {NAME_VOCATIVE}? Zdjęcie powie więcej niż najlepszy opis, a szkliwo najlepiej widać w świetle dziennym, przy oknie."
    },
    "k": "zdjęcie photo fotografia picture światło light szkliwo glaze",
    "bodyShape": "plain",
@@ -1701,8 +1701,8 @@
     "pl": "W trakcie, sprawdzam półkę na miejscu"
    },
    "body": {
-    "en": "Give me a moment, {PAX}. The stock room is a few steps from my desk, and I'd rather look at the shelf myself than trust the screen.",
-    "pl": "Proszę o chwilę, {PAX}. Magazyn jest kilka kroków od mojego biurka, a półkę wolę sprawdzić na miejscu, niż wierzyć ekranowi."
+    "en": "Give me a moment, {NAME_VOCATIVE}. The stock room is a few steps from my desk, and I'd rather look at the shelf myself than trust the screen.",
+    "pl": "Proszę o chwilę, {NAME_VOCATIVE}. Magazyn jest kilka kroków od mojego biurka, a półkę wolę sprawdzić na miejscu, niż wierzyć ekranowi."
    },
    "k": "magazyn stock półka shelf dostępność sprawdzam checking",
    "bodyShape": "plain",
@@ -1717,8 +1717,8 @@
     "pl": "W trakcie, notatka dla pracowni"
    },
    "body": {
-    "en": "For {ROLE}. A question from the chat, {PAX}: [question]. I've promised an answer by [time]; could you let me know before then? Thank you. {INIT}",
-    "pl": "Dla: {ROLE}. Pytanie z czatu, {PAX}: [pytanie]. Odpowiedź obiecano do [godzina]; czy uda się zdążyć? Dziękuję. {INIT}"
+    "en": "For {ROLE}. A question from the chat, {NAME_NOMINATIVE}: [question]. I've promised an answer by [time]; could you let me know before then? Thank you. {INIT}",
+    "pl": "Dla: {ROLE}. Pytanie z czatu, {NAME_NOMINATIVE}: [pytanie]. Odpowiedź obiecano do [godzina]; czy uda się zdążyć? Dziękuję. {INIT}"
    },
    "note": {
     "en": "For the studio's own chat, never the customer's: fill in the question and the time promised.",
@@ -1737,8 +1737,8 @@
     "pl": "W trakcie, przekazanie rozmowy"
    },
    "body": {
-    "en": "For {ROLE}. A chat to take over, {PAX}. Order [order number]; the matter: [matter]; promised so far: [promise]. Thank you. {INIT}",
-    "pl": "Dla: {ROLE}. Rozmowa do przejęcia, {PAX}. Zamówienie [numer zamówienia]; sprawa: [sprawa]; dotąd obiecano: [obietnica]. Dziękuję. {INIT}"
+    "en": "For {ROLE}. A chat to take over, {NAME_NOMINATIVE}. Order [order number]; the matter: [matter]; promised so far: [promise]. Thank you. {INIT}",
+    "pl": "Dla: {ROLE}. Rozmowa do przejęcia, {NAME_NOMINATIVE}. Zamówienie [numer zamówienia]; sprawa: [sprawa]; dotąd obiecano: [obietnica]. Dziękuję. {INIT}"
    },
    "note": {
     "en": "Pasted to the colleague taking over, never to the customer.",
@@ -1757,8 +1757,8 @@
     "pl": "Pożegnanie, coś jeszcze"
    },
    "body": {
-    "en": "Is there anything else I can help with, {PAX}?",
-    "pl": "Czy mogę jeszcze w czymś pomóc, {PAX}?"
+    "en": "Is there anything else I can help with, {NAME_VOCATIVE}?",
+    "pl": "Czy mogę jeszcze w czymś pomóc, {NAME_VOCATIVE}?"
    },
    "k": "coś jeszcze anything else pytanie question pomoc help",
    "bodyShape": "plain",
@@ -1773,8 +1773,8 @@
     "pl": "Pożegnanie, podziękowanie za sprawę"
    },
    "body": {
-    "en": "Thank you for writing to us about {INTENT}, {PAX}. I hope it's all settled now, and that the next cup of tea tastes all the better for it.",
-    "pl": "Dziękuję za wiadomość w związku {Z} {INTENT}, {PAX}. Mam nadzieję, że wszystko jest już na swoim miejscu, a następna herbata będzie przez to smakować jeszcze lepiej."
+    "en": "Thank you for writing to us about {INTENT}, {NAME_VOCATIVE}. I hope it's all settled now, and that the next cup of tea tastes all the better for it.",
+    "pl": "Dziękuję za wiadomość w związku {Z} {INTENT}, {NAME_VOCATIVE}. Mam nadzieję, że wszystko jest już na swoim miejscu, a następna herbata będzie przez to smakować jeszcze lepiej."
    },
    "k": "dziękuję thanks sprawa matter herbata tea",
    "bodyShape": "plain",
@@ -1789,8 +1789,8 @@
     "pl": "Pożegnanie, co zostało zrobione"
    },
    "body": {
-    "en": "Before you go, {PAX}, here is what's been done today: {ACTION}. If anything doesn't turn out as described, write to us here and we'll pick it up straight away.",
-    "pl": "Na koniec krótkie podsumowanie, {PAX}: {ACTION}. Gdyby coś potoczyło się inaczej, niż tu opisano, wystarczy napisać, a od razu się tym zajmiemy."
+    "en": "Before you go, {NAME_VOCATIVE}, here is what's been done today: {ACTION}. If anything doesn't turn out as described, write to us here and we'll pick it up straight away.",
+    "pl": "Na koniec krótkie podsumowanie, {NAME_VOCATIVE}: {ACTION}. Gdyby coś potoczyło się inaczej, niż tu opisano, wystarczy napisać, a od razu się tym zajmiemy."
    },
    "note": {
     "en": "Choose the intents first; with none chosen, the summary says no action was taken.",
@@ -1809,8 +1809,8 @@
     "pl": "Pożegnanie, podsumowanie mailem"
    },
    "body": {
-    "en": "Subject: {TOPIC}\n\n{GREET}, {PAX}. As promised in our chat, here is everything in writing. What's been done: {ACTION}.\n\nIf anything more comes up about {INTENT}, a reply to this email reaches me directly.\n\nKind regards,\n{AGENT}\nMirabelka",
-    "pl": "Temat: {TOPIC}\n\n{GREET}, {PAX}. Zgodnie z obietnicą z czatu, wszystko na piśmie. Co zostało zrobione: {ACTION}.\n\nGdyby w związku {Z} {INTENT} pojawiło się jeszcze jakieś pytanie, wystarczy odpowiedzieć na tę wiadomość, a odpowiedź trafi prosto do mnie.\n\nPozdrawiam serdecznie,\n{AGENT}\nMirabelka"
+    "en": "Subject: {TOPIC}\n\n{GREET}, {NAME_VOCATIVE}. As promised in our chat, here is everything in writing. What's been done: {ACTION}.\n\nIf anything more comes up about {INTENT}, a reply to this email reaches me directly.\n\nKind regards,\n{AGENT}\nMirabelka",
+    "pl": "Temat: {TOPIC}\n\n{GREET}, {NAME_VOCATIVE}. Zgodnie z obietnicą z czatu, wszystko na piśmie. Co zostało zrobione: {ACTION}.\n\nGdyby w związku {Z} {INTENT} pojawiło się jeszcze jakieś pytanie, wystarczy odpowiedzieć na tę wiadomość, a odpowiedź trafi prosto do mnie.\n\nPozdrawiam serdecznie,\n{AGENT}\nMirabelka"
    },
    "k": "mail email podsumowanie summary temat subject piśmie writing",
    "bodyShape": "plain",
@@ -1825,8 +1825,8 @@
     "pl": "Pożegnanie, po naprawionym kłopocie"
    },
    "body": {
-    "en": "Thank you for your patience, {PAX}, and I'm sorry for the trouble. It's put right now, and I hope the piece gives you many good years from here on.",
-    "pl": "Dziękuję za cierpliwość, {PAX}, i przepraszam za kłopot. Wszystko jest już naprawione, a ta rzecz niech teraz służy przez długie lata."
+    "en": "Thank you for your patience, {NAME_VOCATIVE}, and I'm sorry for the trouble. It's put right now, and I hope the piece gives you many good years from here on.",
+    "pl": "Dziękuję za cierpliwość, {NAME_VOCATIVE}, i przepraszam za kłopot. Wszystko jest już naprawione, a ta rzecz niech teraz służy przez długie lata."
    },
    "k": "cierpliwość patience przepraszam sorry kłopot trouble",
    "bodyShape": "plain",
@@ -1841,8 +1841,8 @@
     "pl": "Pożegnanie, miłe słowa dla pracowni"
    },
    "body": {
-    "en": "Thank you so much, {PAX}. I'll pass your words on to the studio: it always warms the room to hear how a piece is getting on once it has left the kiln.",
-    "pl": "Bardzo dziękuję, {PAX}. Te słowa przekażę do pracowni: zawsze robi się tam cieplej, gdy przychodzi wiadomość, jak radzi sobie rzecz, która opuściła już piec."
+    "en": "Thank you so much, {NAME_VOCATIVE}. I'll pass your words on to the studio: it always warms the room to hear how a piece is getting on once it has left the kiln.",
+    "pl": "Bardzo dziękuję, {NAME_VOCATIVE}. Te słowa przekażę do pracowni: zawsze robi się tam cieplej, gdy przychodzi wiadomość, jak radzi sobie rzecz, która opuściła już piec."
    },
    "k": "pochwała praise miłe kind słowa words pracownia studio",
    "bodyShape": "plain",
@@ -1857,8 +1857,8 @@
     "pl": "Pożegnanie, podziękowanie i podpis"
    },
    "body": {
-    "en": "Thank you for shopping with us, {PAX}, and enjoy every cup.\n\nKind regards,\n{AGENT}\nMirabelka",
-    "pl": "Dziękuję za zakupy w Mirabelce, {PAX}, i życzę wielu dobrych chwil przy stole.\n\nPozdrawiam serdecznie,\n{AGENT}\nMirabelka"
+    "en": "Thank you for shopping with us, {NAME_VOCATIVE}, and enjoy every cup.\n\nKind regards,\n{AGENT}\nMirabelka",
+    "pl": "Dziękuję za zakupy w Mirabelce, {NAME_VOCATIVE}, i życzę wielu dobrych chwil przy stole.\n\nPozdrawiam serdecznie,\n{AGENT}\nMirabelka"
    },
    "k": "podpis signature zakupy shopping pozdrawiam regards",
    "bodyShape": "plain",
@@ -1873,8 +1873,8 @@
     "pl": "Pożegnanie, miłego dnia"
    },
    "body": {
-    "en": "Thank you for writing, {PAX}. Have a lovely {DAYPART:morning|afternoon|evening}.",
-    "pl": "Dziękuję za rozmowę, {PAX}. {DAYPART:Miłego dnia|Miłego wieczoru}."
+    "en": "Thank you for writing, {NAME_VOCATIVE}. Have a lovely {DAYPART:morning|afternoon|evening}.",
+    "pl": "Dziękuję za rozmowę, {NAME_VOCATIVE}. {DAYPART:Miłego dnia|Miłego wieczoru}."
    },
    "k": "miłego dnia wieczoru lovely day evening",
    "bodyShape": "plain",
@@ -1889,8 +1889,8 @@
     "pl": "Pożegnanie, czat zamyka się na noc"
    },
    "body": {
-    "en": "Your message is safe with us, {PAX}. The chat closes at 20:00, and yours will be the first thing we read when it opens again at 9:00.",
-    "pl": "Wiadomość na pewno nie przepadnie, {PAX}. Czat zamykamy o 20:00, a gdy znów się otworzy, o 9:00, przeczytamy ją jako pierwszą."
+    "en": "Your message is safe with us, {NAME_VOCATIVE}. The chat closes at 20:00, and yours will be the first thing we read when it opens again at 9:00.",
+    "pl": "Wiadomość na pewno nie przepadnie, {NAME_VOCATIVE}. Czat zamykamy o 20:00, a gdy znów się otworzy, o 9:00, przeczytamy ją jako pierwszą."
    },
    "k": "godziny hours czat chat noc night zamknięte closed",
    "bodyShape": "plain",
@@ -1927,8 +1927,8 @@
     "pl": "Zamówienie, gdzie teraz jest"
    },
    "body": {
-    "en": "{GREET}, {PAX}. Your order left the studio yesterday and is with the courier now. It should be with you tomorrow, and this link shows each step of the way: [tracking link]",
-    "pl": "{GREET}, {PAX}. Zamówienie wyjechało wczoraj z pracowni i jest już u kuriera. Powinno dotrzeć jutro, a pod tym linkiem widać każdy etap drogi: [link do śledzenia]"
+    "en": "{GREET}, {NAME_VOCATIVE}. Your order left the studio yesterday and is with the courier now. It should be with you tomorrow, and this link shows each step of the way: [tracking link]",
+    "pl": "{GREET}, {NAME_VOCATIVE}. Zamówienie wyjechało wczoraj z pracowni i jest już u kuriera. Powinno dotrzeć jutro, a pod tym linkiem widać każdy etap drogi: [link do śledzenia]"
    },
    "k": "śledzenie tracking kurier courier gdzie where paczka parcel link",
    "bodyShape": "plain",
@@ -1946,8 +1946,8 @@
     "pl": "Zamówienie, na stole do pakowania"
    },
    "body": {
-    "en": "{GREET}, {PAX}. Your order is at the packing table today, being wrapped piece by piece, and it will leave the studio with the courier no later than [date]. The tracking link follows by email the moment it's on its way.",
-    "pl": "{GREET}, {PAX}. Zamówienie jest dziś na stole do pakowania: każdą rzecz owijamy osobno w papier. Z pracowni wyjedzie najpóźniej [data], a link do śledzenia przyjdzie mailem, gdy tylko paczka ruszy."
+    "en": "{GREET}, {NAME_VOCATIVE}. Your order is at the packing table today, being wrapped piece by piece, and it will leave the studio with the courier no later than [date]. The tracking link follows by email the moment it's on its way.",
+    "pl": "{GREET}, {NAME_VOCATIVE}. Zamówienie jest dziś na stole do pakowania: każdą rzecz owijamy osobno w papier. Z pracowni wyjedzie najpóźniej [data], a link do śledzenia przyjdzie mailem, gdy tylko paczka ruszy."
    },
    "k": "pakowanie packing wysyłka dispatch kiedy when gdzie where",
    "bodyShape": "plain",
@@ -1965,8 +1965,8 @@
     "pl": "Zamówienie, zmiana adresu"
    },
    "body": {
-    "en": "Done, {PAX}. The new address is on the order now, and the parcel will go straight there. The confirmation email shows it too.",
-    "pl": "Gotowe, {PAX}. Nowy adres jest już w zamówieniu i paczka pojedzie prosto pod niego. Będzie też widoczny w mailu z potwierdzeniem."
+    "en": "Done, {NAME_VOCATIVE}. The new address is on the order now, and the parcel will go straight there. The confirmation email shows it too.",
+    "pl": "Gotowe, {NAME_VOCATIVE}. Nowy adres jest już w zamówieniu i paczka pojedzie prosto pod niego. Będzie też widoczny w mailu z potwierdzeniem."
    },
    "k": "adres address zmiana change dostawa delivery przeprowadzka moved",
    "bodyShape": "plain",
@@ -1984,8 +1984,8 @@
     "pl": "Zamówienie, dopisanie rzeczy"
    },
    "body": {
-    "en": "Of course, {PAX}. Your order hasn't left the studio yet, so there's time. The simplest way is a second order for the extra piece: send me its number once it's placed, and we'll pack everything into one box so it all travels together.",
-    "pl": "Oczywiście, {PAX}. Zamówienie jeszcze nie wyjechało z pracowni, więc jest czas. Najprościej złożyć drugie zamówienie na dodatkową rzecz i przesłać mi jego numer, a spakujemy wszystko do jednego kartonu, żeby pojechało razem."
+    "en": "Of course, {NAME_VOCATIVE}. Your order hasn't left the studio yet, so there's time. The simplest way is a second order for the extra piece: send me its number once it's placed, and we'll pack everything into one box so it all travels together.",
+    "pl": "Oczywiście, {NAME_VOCATIVE}. Zamówienie jeszcze nie wyjechało z pracowni, więc jest czas. Najprościej złożyć drugie zamówienie na dodatkową rzecz i przesłać mi jego numer, a spakujemy wszystko do jednego kartonu, żeby pojechało razem."
    },
    "note": {
     "en": "Only while the first order is still at the studio.",
@@ -2008,8 +2008,8 @@
     "pl": "Zamówienie, dwa zamówienia w jednej paczce"
    },
    "body": {
-    "en": "Both orders are still at the studio, {PAX}, so we'll pack them together and send them as one parcel. A single tracking link will reach you by email when it leaves.",
-    "pl": "Oba zamówienia są jeszcze w pracowni, {PAX}, więc spakujemy je razem i wyślemy jedną paczką. Gdy wyjedzie, przyjdzie mailem jeden link do śledzenia."
+    "en": "Both orders are still at the studio, {NAME_VOCATIVE}, so we'll pack them together and send them as one parcel. A single tracking link will reach you by email when it leaves.",
+    "pl": "Oba zamówienia są jeszcze w pracowni, {NAME_VOCATIVE}, więc spakujemy je razem i wyślemy jedną paczką. Gdy wyjedzie, przyjdzie mailem jeden link do śledzenia."
    },
    "k": "połączyć combine razem together jedna one paczka parcel dwa two",
    "bodyShape": "plain",
@@ -2027,8 +2027,8 @@
     "pl": "Zamówienie, anulowanie przed wysyłką"
    },
    "body": {
-    "en": "Of course, {PAX}. Your order hadn't left the studio, so it's cancelled now, and the full amount is on its way back to the card or account you paid from. Banks usually show it within three working days.",
-    "pl": "Oczywiście, {PAX}. Zamówienie nie zdążyło wyjechać z pracowni, więc jest już anulowane, a cała kwota wraca na kartę albo konto, z którego przyszła płatność. Bank zwykle pokazuje ją w ciągu trzech dni roboczych."
+    "en": "Of course, {NAME_VOCATIVE}. Your order hadn't left the studio, so it's cancelled now, and the full amount is on its way back to the card or account you paid from. Banks usually show it within three working days.",
+    "pl": "Oczywiście, {NAME_VOCATIVE}. Zamówienie nie zdążyło wyjechać z pracowni, więc jest już anulowane, a cała kwota wraca na kartę albo konto, z którego przyszła płatność. Bank zwykle pokazuje ją w ciągu trzech dni roboczych."
    },
    "k": "anulować cancel rezygnacja cancellation pieniądze money",
    "bodyShape": "plain",
@@ -2046,8 +2046,8 @@
     "pl": "Zamówienie, anulowanie po wysyłce"
    },
    "body": {
-    "en": "Your order is already on its way to you, {PAX}, so the courier will bring it as planned. Once it arrives, it can come back to us like any purchase: you have 14 days, no reason is needed, and I'll email you a label. The money goes back to your card within three days of the parcel reaching us.",
-    "pl": "Zamówienie jest już w drodze, {PAX}, więc kurier dostarczy je zgodnie z planem. Po odbiorze można je odesłać jak każdy zakup: jest na to 14 dni, bez podawania przyczyny, a etykietę prześlę mailem. Pieniądze wrócą na kartę w ciągu trzech dni od dotarcia paczki do pracowni."
+    "en": "Your order is already on its way to you, {NAME_VOCATIVE}, so the courier will bring it as planned. Once it arrives, it can come back to us like any purchase: you have 14 days, no reason is needed, and I'll email you a label. The money goes back to your card within three days of the parcel reaching us.",
+    "pl": "Zamówienie jest już w drodze, {NAME_VOCATIVE}, więc kurier dostarczy je zgodnie z planem. Po odbiorze można je odesłać jak każdy zakup: jest na to 14 dni, bez podawania przyczyny, a etykietę prześlę mailem. Pieniądze wrócą na kartę w ciągu trzech dni od dotarcia paczki do pracowni."
    },
    "note": {
     "en": "Not for a personalised piece, which cannot come back on a change of mind.",
@@ -2069,8 +2069,8 @@
     "pl": "Zamówienie, ponowne potwierdzenie"
    },
    "body": {
-    "en": "{GREET}, {PAX}. Your order is safely with us. I've sent the confirmation again to [email address]; if it hasn't arrived in a few minutes, it may be waiting in the spam folder.",
-    "pl": "{GREET}, {PAX}. Zamówienie jest u nas bezpieczne. Potwierdzenie jest już ponownie w drodze na adres [adres e-mail]; gdyby nie dotarło w ciągu kilku minut, warto zajrzeć do folderu ze spamem."
+    "en": "{GREET}, {NAME_VOCATIVE}. Your order is safely with us. I've sent the confirmation again to [email address]; if it hasn't arrived in a few minutes, it may be waiting in the spam folder.",
+    "pl": "{GREET}, {NAME_VOCATIVE}. Zamówienie jest u nas bezpieczne. Potwierdzenie jest już ponownie w drodze na adres [adres e-mail]; gdyby nie dotarło w ciągu kilku minut, warto zajrzeć do folderu ze spamem."
    },
    "k": "potwierdzenie confirmation mail email spam nie przyszło",
    "bodyShape": "plain",
@@ -2088,8 +2088,8 @@
     "pl": "Zamówienie, płatność nie przeszła"
    },
    "body": {
-    "en": "Your order is saved, {PAX}, and waiting for payment. This link lets you pay again, by card, BLIK or bank transfer: [payment link]. With a transfer, we hold the order for three days while the money finds its way.",
-    "pl": "Zamówienie jest zapisane i czeka na płatność, {PAX}. Pod tym linkiem można zapłacić ponownie, kartą, przez BLIK albo przelewem: [link do płatności]. Na przelew zamówienie czeka trzy dni."
+    "en": "Your order is saved, {NAME_VOCATIVE}, and waiting for payment. This link lets you pay again, by card, BLIK or bank transfer: [payment link]. With a transfer, we hold the order for three days while the money finds its way.",
+    "pl": "Zamówienie jest zapisane i czeka na płatność, {NAME_VOCATIVE}. Pod tym linkiem można zapłacić ponownie, kartą, przez BLIK albo przelewem: [link do płatności]. Na przelew zamówienie czeka trzy dni."
    },
    "k": "płatność payment karta card blik przelew transfer odrzucona declined",
    "bodyShape": "plain",
@@ -2107,8 +2107,8 @@
     "pl": "Zamówienie, podwójna płatność"
    },
    "body": {
-    "en": "Thank you for telling me, {PAX}. I can see both payments, and the second one is on its way back to you today. Banks usually show it within three working days, and the order itself goes ahead as normal.",
-    "pl": "Dziękuję za informację, {PAX}. Obie płatności są widoczne, a druga wraca jeszcze dziś. Bank zwykle pokazuje ją w ciągu trzech dni roboczych, a samo zamówienie idzie dalej swoim trybem."
+    "en": "Thank you for telling me, {NAME_VOCATIVE}. I can see both payments, and the second one is on its way back to you today. Banks usually show it within three working days, and the order itself goes ahead as normal.",
+    "pl": "Dziękuję za informację, {NAME_VOCATIVE}. Obie płatności są widoczne, a druga wraca jeszcze dziś. Bank zwykle pokazuje ją w ciągu trzech dni roboczych, a samo zamówienie idzie dalej swoim trybem."
    },
    "k": "dwa two podwójnie twice płatność payment obciążenie charge",
    "bodyShape": "plain",
@@ -2126,8 +2126,8 @@
     "pl": "Zamówienie, płatność przelewem"
    },
    "body": {
-    "en": "Of course, {PAX}. Choose bank transfer at checkout, and the account details and the reference come in your confirmation email. We hold the order for three days while the money finds its way, and it leaves the studio once it has arrived.",
-    "pl": "Oczywiście, {PAX}. Przy zamówieniu wystarczy wybrać przelew, a numer konta i tytuł przelewu przyjdą w mailu z potwierdzeniem. Zamówienie czeka na wpłatę trzy dni, a z pracowni wyjeżdża, gdy tylko pieniądze dotrą."
+    "en": "Of course, {NAME_VOCATIVE}. Choose bank transfer at checkout, and the account details and the reference come in your confirmation email. We hold the order for three days while the money finds its way, and it leaves the studio once it has arrived.",
+    "pl": "Oczywiście, {NAME_VOCATIVE}. Przy zamówieniu wystarczy wybrać przelew, a numer konta i tytuł przelewu przyjdą w mailu z potwierdzeniem. Zamówienie czeka na wpłatę trzy dni, a z pracowni wyjeżdża, gdy tylko pieniądze dotrą."
    },
    "k": "przelew transfer konto account bank tytuł reference",
    "bodyShape": "plain",
@@ -2145,8 +2145,8 @@
     "pl": "Zamówienie, kod rabatowy"
    },
    "body": {
-    "en": "Let me look at it with you, {PAX}. The code goes in the box beneath the basket, before payment, and the total changes at once. Could you send me the code? I'll check that it's still valid and what it covers.",
-    "pl": "Chętnie pomogę, {PAX}. Kod wpisuje się w polu pod koszykiem, przed płatnością, a suma od razu się zmienia. Czy można przesłać ten kod? Sprawdzę, czy jest jeszcze ważny i czego dotyczy."
+    "en": "Let me look at it with you, {NAME_VOCATIVE}. The code goes in the box beneath the basket, before payment, and the total changes at once. Could you send me the code? I'll check that it's still valid and what it covers.",
+    "pl": "Chętnie pomogę, {NAME_VOCATIVE}. Kod wpisuje się w polu pod koszykiem, przed płatnością, a suma od razu się zmienia. Czy można przesłać ten kod? Sprawdzę, czy jest jeszcze ważny i czego dotyczy."
    },
    "k": "kod code rabat discount zniżka promocja promotion koszyk basket",
    "bodyShape": "plain",
@@ -2164,8 +2164,8 @@
     "pl": "Zamówienie, zakup na firmę"
    },
    "body": {
-    "en": "Of course, {PAX}. Send me the company's full name, its address and its VAT number, and the invoice will be made out to the company and emailed to you with the order.",
-    "pl": "Oczywiście, {PAX}. Wystarczy podać pełną nazwę firmy, adres i NIP, a faktura zostanie wystawiona na firmę i przyjdzie mailem razem z zamówieniem."
+    "en": "Of course, {NAME_VOCATIVE}. Send me the company's full name, its address and its VAT number, and the invoice will be made out to the company and emailed to you with the order.",
+    "pl": "Oczywiście, {NAME_VOCATIVE}. Wystarczy podać pełną nazwę firmy, adres i NIP, a faktura zostanie wystawiona na firmę i przyjdzie mailem razem z zamówieniem."
    },
    "k": "firma company nip vat biuro office dane details",
    "bodyShape": "plain",
@@ -2183,8 +2183,8 @@
     "pl": "Zamówienie, brak w paczce"
    },
    "body": {
-    "en": "I'm sorry, {PAX}. Could you look through the paper in the box once more? We wrap every piece generously, and a small cup can hide in a sheet of it. If it isn't there, tell me, and the missing piece leaves the studio tomorrow with nothing to pay.",
-    "pl": "Przepraszam za kłopot, {PAX}. Czy można jeszcze raz przejrzeć papier w kartonie? Każdą rzecz owijamy hojnie i mała filiżanka potrafi się w nim schować. Gdyby brakującej rzeczy tam nie było, wystarczy dać znać, a wyjedzie z pracowni jutro, bez żadnych opłat."
+    "en": "I'm sorry, {NAME_VOCATIVE}. Could you look through the paper in the box once more? We wrap every piece generously, and a small cup can hide in a sheet of it. If it isn't there, tell me, and the missing piece leaves the studio tomorrow with nothing to pay.",
+    "pl": "Przepraszam za kłopot, {NAME_VOCATIVE}. Czy można jeszcze raz przejrzeć papier w kartonie? Każdą rzecz owijamy hojnie i mała filiżanka potrafi się w nim schować. Gdyby brakującej rzeczy tam nie było, wystarczy dać znać, a wyjedzie z pracowni jutro, bez żadnych opłat."
    },
    "k": "brak missing brakuje papier paper karton box niekompletne incomplete",
    "bodyShape": "plain",
@@ -2202,8 +2202,8 @@
     "pl": "Zamówienie, pomyłka w paczce"
    },
    "body": {
-    "en": "{GREET}, {PAX}. I'm sorry: that was our mistake at the packing table. The right piece leaves the studio tomorrow, and the courier will collect the stray one from your door on a working day you choose, bringing the label along. There's nothing to pay either way. Which day suits you best?\n\nKind regards,\n{AGENT}",
-    "pl": "{GREET}, {PAX}. Przepraszam, to nasza pomyłka przy pakowaniu. Właściwa rzecz wyjedzie z pracowni jutro, a zabłąkaną kurier odbierze spod drzwi w wybrany dzień roboczy i przywiezie etykietę ze sobą. Za nic nie trzeba płacić. Który dzień będzie najwygodniejszy?\n\nPozdrawiam serdecznie,\n{AGENT}"
+    "en": "{GREET}, {NAME_VOCATIVE}. I'm sorry: that was our mistake at the packing table. The right piece leaves the studio tomorrow, and the courier will collect the stray one from your door on a working day you choose, bringing the label along. There's nothing to pay either way. Which day suits you best?\n\nKind regards,\n{AGENT}",
+    "pl": "{GREET}, {NAME_VOCATIVE}. Przepraszam, to nasza pomyłka przy pakowaniu. Właściwa rzecz wyjedzie z pracowni jutro, a zabłąkaną kurier odbierze spod drzwi w wybrany dzień roboczy i przywiezie etykietę ze sobą. Za nic nie trzeba płacić. Który dzień będzie najwygodniejszy?\n\nPozdrawiam serdecznie,\n{AGENT}"
    },
    "k": "pomyłka mistake zły wrong inny different wymiana swap kurier courier",
    "bodyShape": "plain",
@@ -2221,8 +2221,8 @@
     "pl": "Zamówienie, opóźniona wysyłka"
    },
    "body": {
-    "en": "I'm sorry, {PAX}. Your order should have left us by now, and the delay is ours, not the courier's. It leaves the studio tomorrow, and I'll send you the tracking link myself as soon as it's on its way.",
-    "pl": "Przepraszam, {PAX}. Zamówienie powinno już być w drodze i to opóźnienie jest po naszej stronie, nie po stronie kuriera. Wyjedzie z pracowni jutro, a link do śledzenia prześlę osobiście, gdy tylko paczka ruszy."
+    "en": "I'm sorry, {NAME_VOCATIVE}. Your order should have left us by now, and the delay is ours, not the courier's. It leaves the studio tomorrow, and I'll send you the tracking link myself as soon as it's on its way.",
+    "pl": "Przepraszam, {NAME_VOCATIVE}. Zamówienie powinno już być w drodze i to opóźnienie jest po naszej stronie, nie po stronie kuriera. Wyjedzie z pracowni jutro, a link do śledzenia prześlę osobiście, gdy tylko paczka ruszy."
    },
    "k": "opóźnienie delay późno late wysyłka dispatch przepraszam sorry",
    "bodyShape": "plain",
@@ -2240,8 +2240,8 @@
     "pl": "Zamówienie, wysyłka prezentu"
    },
    "body": {
-    "en": "What a lovely idea, {PAX}. Put the recipient's name and address in as the delivery address, and your own details as the buyer's. The invoice comes to you by email, so there won't be a price anywhere in the parcel.",
-    "pl": "Piękny pomysł, {PAX}. Wystarczy wpisać imię i adres obdarowanej osoby jako adres dostawy, a własne dane jako dane zamawiającego. Faktura przychodzi mailem, więc w paczce nie będzie żadnej ceny."
+    "en": "What a lovely idea, {NAME_VOCATIVE}. Put the recipient's name and address in as the delivery address, and your own details as the buyer's. The invoice comes to you by email, so there won't be a price anywhere in the parcel.",
+    "pl": "Piękny pomysł, {NAME_VOCATIVE}. Wystarczy wpisać imię i adres obdarowanej osoby jako adres dostawy, a własne dane jako dane zamawiającego. Faktura przychodzi mailem, więc w paczce nie będzie żadnej ceny."
    },
    "k": "prezent gift present adres address cena price niespodzianka surprise",
    "bodyShape": "plain",
@@ -2259,8 +2259,8 @@
     "pl": "Zamówienie, pakowanie na prezent"
    },
    "body": {
-    "en": "Of course, {PAX}. Every piece travels in our paper anyway, and for a present we tie the box with a ribbon in our mirabelle yellow. Tell me a few words for the card inside, and I'll write them in by hand.",
-    "pl": "Oczywiście, {PAX}. Każda rzecz i tak podróżuje w naszym papierze, a karton z prezentem przewiązujemy wstążką w kolorze mirabelki. Wystarczy podać kilka słów do bileciku, a wpiszę je ręcznie."
+    "en": "Of course, {NAME_VOCATIVE}. Every piece travels in our paper anyway, and for a present we tie the box with a ribbon in our mirabelle yellow. Tell me a few words for the card inside, and I'll write them in by hand.",
+    "pl": "Oczywiście, {NAME_VOCATIVE}. Każda rzecz i tak podróżuje w naszym papierze, a karton z prezentem przewiązujemy wstążką w kolorze mirabelki. Wystarczy podać kilka słów do bileciku, a wpiszę je ręcznie."
    },
    "k": "pakowanie wrapping prezent gift wstążka ribbon bilecik card",
    "bodyShape": "plain",
@@ -2278,8 +2278,8 @@
     "pl": "Zamówienie, komplet z jednej partii"
    },
    "body": {
-    "en": "Gladly, {PAX}. Every firing turns out a little differently, so for a set that should sit well together, we choose the pieces from one batch by hand, side by side on the shelf. Mention it in the note to your order, or tell me here and I'll add it. If one batch hasn't enough, I'll tell you before anything is sent.",
-    "pl": "Chętnie, {PAX}. Każdy wypał wychodzi trochę inaczej, dlatego do kompletu, który ma do siebie pasować, dobieramy rzeczy z jednej partii, ręcznie, stawiając je obok siebie na półce. Wystarczy wspomnieć o tym w uwagach do zamówienia albo napisać tutaj, a dopiszę to. Gdyby w jednej partii zabrakło sztuk, dam znać przed wysyłką."
+    "en": "Gladly, {NAME_VOCATIVE}. Every firing turns out a little differently, so for a set that should sit well together, we choose the pieces from one batch by hand, side by side on the shelf. Mention it in the note to your order, or tell me here and I'll add it. If one batch hasn't enough, I'll tell you before anything is sent.",
+    "pl": "Chętnie, {NAME_VOCATIVE}. Każdy wypał wychodzi trochę inaczej, dlatego do kompletu, który ma do siebie pasować, dobieramy rzeczy z jednej partii, ręcznie, stawiając je obok siebie na półce. Wystarczy wspomnieć o tym w uwagach do zamówienia albo napisać tutaj, a dopiszę to. Gdyby w jednej partii zabrakło sztuk, dam znać przed wysyłką."
    },
    "k": "komplet set partia batch wypał firing pasujące matching zestaw",
    "bodyShape": "plain",
@@ -2297,8 +2297,8 @@
     "pl": "Zamówienie, odbiór w pracowni"
    },
    "body": {
-    "en": "Of course, {PAX}. Choose collection from the studio at checkout, and there's no delivery to pay. We'll email you when your order is wrapped and waiting by the door, and you're welcome from Tuesday to Saturday, 11:00 to 19:00.",
-    "pl": "Oczywiście, {PAX}. Przy zamówieniu wystarczy wybrać odbiór w pracowni i dostawy nie trzeba opłacać. Gdy paczka będzie zapakowana i gotowa, przyjdzie mail, a pracownia zaprasza od wtorku do soboty, od 11:00 do 19:00."
+    "en": "Of course, {NAME_VOCATIVE}. Choose collection from the studio at checkout, and there's no delivery to pay. We'll email you when your order is wrapped and waiting by the door, and you're welcome from Tuesday to Saturday, 11:00 to 19:00.",
+    "pl": "Oczywiście, {NAME_VOCATIVE}. Przy zamówieniu wystarczy wybrać odbiór w pracowni i dostawy nie trzeba opłacać. Gdy paczka będzie zapakowana i gotowa, przyjdzie mail, a pracownia zaprasza od wtorku do soboty, od 11:00 do 19:00."
    },
    "k": "odbiór collect osobiście person pracownia studio warszawa warsaw godziny hours",
    "bodyShape": "plain",
@@ -2316,8 +2316,8 @@
     "pl": "Zamówienie, potrzebne na konkretny dzień"
    },
    "body": {
-    "en": "Of course, {PAX}. Pieces in stock leave the studio within two working days and reach an address in Poland the working day after, so an order placed today will be with you by [date].",
-    "pl": "Oczywiście, {PAX}. Rzeczy dostępne od ręki wyjeżdżają z pracowni w ciągu dwóch dni roboczych, a pod adres w Polsce docierają następnego dnia roboczego, więc zamówienie złożone dziś dotrze najpóźniej [data]."
+    "en": "Of course, {NAME_VOCATIVE}. Pieces in stock leave the studio within two working days and reach an address in Poland the working day after, so an order placed today will be with you by [date].",
+    "pl": "Oczywiście, {NAME_VOCATIVE}. Rzeczy dostępne od ręki wyjeżdżają z pracowni w ciągu dwóch dni roboczych, a pod adres w Polsce docierają następnego dnia roboczego, więc zamówienie złożone dziś dotrze najpóźniej [data]."
    },
    "note": {
     "en": "Count working days only; a weekend or a public holiday adds to the wait.",
@@ -2340,8 +2340,8 @@
     "pl": "Zamówienie, rzecz z imieniem na termin"
    },
    "body": {
-    "en": "{GREET}, {PAX}. A name is painted by hand before the firing, so a personalised piece leaves the studio about ten working days after the order and arrives the working day after that. Ordered today, it would reach you around [date].",
-    "pl": "{GREET}, {PAX}. Imię malujemy ręcznie przed wypaleniem, więc rzecz z personalizacją wyjeżdża z pracowni około dziesięciu dni roboczych po zamówieniu i dociera następnego dnia roboczego. Zamówiona dziś, dotrze około [data]."
+    "en": "{GREET}, {NAME_VOCATIVE}. A name is painted by hand before the firing, so a personalised piece leaves the studio about ten working days after the order and arrives the working day after that. Ordered today, it would reach you around [date].",
+    "pl": "{GREET}, {NAME_VOCATIVE}. Imię malujemy ręcznie przed wypaleniem, więc rzecz z personalizacją wyjeżdża z pracowni około dziesięciu dni roboczych po zamówieniu i dociera następnego dnia roboczego. Zamówiona dziś, dotrze około [data]."
    },
    "k": "imię name personalizacja personalisation termin date zdążyć",
    "bodyShape": "plain",
@@ -2359,8 +2359,8 @@
     "pl": "Zamówienie, imię na kubku"
    },
    "body": {
-    "en": "A name makes a mug truly someone's own, {PAX}. We paint it by hand before the firing, up to 12 letters, so it becomes part of the glaze and never wears away. Write it in the personalisation box on the product page, exactly as it should appear, and the mug leaves the studio about ten working days after the order.",
-    "pl": "Z imieniem kubek staje się naprawdę czyjś, {PAX}. Malujemy je ręcznie przed wypaleniem, do 12 liter, więc wtapia się w szkliwo i nie ściera się z czasem. Wystarczy wpisać je na stronie produktu w polu personalizacji, dokładnie tak, jak ma wyglądać, a kubek wyjedzie z pracowni około dziesięciu dni roboczych po zamówieniu."
+    "en": "A name makes a mug truly someone's own, {NAME_VOCATIVE}. We paint it by hand before the firing, up to 12 letters, so it becomes part of the glaze and never wears away. Write it in the personalisation box on the product page, exactly as it should appear, and the mug leaves the studio about ten working days after the order.",
+    "pl": "Z imieniem kubek staje się naprawdę czyjś, {NAME_VOCATIVE}. Malujemy je ręcznie przed wypaleniem, do 12 liter, więc wtapia się w szkliwo i nie ściera się z czasem. Wystarczy wpisać je na stronie produktu w polu personalizacji, dokładnie tak, jak ma wyglądać, a kubek wyjedzie z pracowni około dziesięciu dni roboczych po zamówieniu."
    },
    "k": "imię name kubek mug napis inscription personalizacja personalisation",
    "bodyShape": "plain",
@@ -2378,8 +2378,8 @@
     "pl": "Zamówienie, zmiana napisu"
    },
    "body": {
-    "en": "Of course, {PAX}. The wording can change until it's painted, which is within two working days of the order, and yours is still waiting for the brush. Tell me the new wording, letter by letter, and I'll pass it to the studio today.",
-    "pl": "Oczywiście, {PAX}. Napis można zmienić, dopóki nie jest namalowany, czyli w ciągu dwóch dni roboczych od zamówienia, a ten jeszcze czeka na pędzel. Wystarczy podać nową treść, litera po literze, a jeszcze dziś przekażę ją do pracowni."
+    "en": "Of course, {NAME_VOCATIVE}. The wording can change until it's painted, which is within two working days of the order, and yours is still waiting for the brush. Tell me the new wording, letter by letter, and I'll pass it to the studio today.",
+    "pl": "Oczywiście, {NAME_VOCATIVE}. Napis można zmienić, dopóki nie jest namalowany, czyli w ciągu dwóch dni roboczych od zamówienia, a ten jeszcze czeka na pędzel. Wystarczy podać nową treść, litera po literze, a jeszcze dziś przekażę ją do pracowni."
    },
    "note": {
     "en": "Only within two working days of the order; after that the name is already painted.",
@@ -2401,8 +2401,8 @@
     "pl": "Zamówienie, paczka wróciła do pracowni"
    },
    "body": {
-    "en": "Your parcel has come back to the studio, {PAX}, safe and sound and still sealed. Could you check the address for me? As soon as I have it, the parcel goes out again.",
-    "pl": "Paczka wróciła do pracowni, {PAX}, cała i nietknięta. Czy można sprawdzić adres? Gdy tylko będzie potwierdzony, paczka znów wyjedzie."
+    "en": "Your parcel has come back to the studio, {NAME_VOCATIVE}, safe and sound and still sealed. Could you check the address for me? As soon as I have it, the parcel goes out again.",
+    "pl": "Paczka wróciła do pracowni, {NAME_VOCATIVE}, cała i nietknięta. Czy można sprawdzić adres? Gdy tylko będzie potwierdzony, paczka znów wyjedzie."
    },
    "k": "wróciła back nadawca sender adres address ponownie again",
    "bodyShape": "plain",
@@ -2417,8 +2417,8 @@
     "pl": "Zamówienie, podziękowanie za pierwsze zakupy"
    },
    "body": {
-    "en": "Thank you for your first order with us, {PAX}. Everything in it was thrown and glazed here in the studio, so each piece has its own small character, and we hope it settles in happily with you.",
-    "pl": "Dziękuję za pierwsze zakupy w Mirabelce, {PAX}. Wszystko w tym zamówieniu powstało u nas w pracowni, więc każda rzecz ma swój mały charakter. Mamy nadzieję, że szybko się zadomowi."
+    "en": "Thank you for your first order with us, {NAME_VOCATIVE}. Everything in it was thrown and glazed here in the studio, so each piece has its own small character, and we hope it settles in happily with you.",
+    "pl": "Dziękuję za pierwsze zakupy w Mirabelce, {NAME_VOCATIVE}. Wszystko w tym zamówieniu powstało u nas w pracowni, więc każda rzecz ma swój mały charakter. Mamy nadzieję, że szybko się zadomowi."
    },
    "k": "dziękuję thanks pierwsze first zamówienie order nowy new",
    "bodyShape": "plain",
@@ -2436,8 +2436,8 @@
     "pl": "Dostawa, ile to trwa"
    },
    "body": {
-    "en": "{GREET}, {PAX}. Pieces in stock leave the studio within two working days, and in Poland they arrive the working day after dispatch, by courier or to a parcel locker. To the rest of the EU and to the UK, allow four to seven working days by courier.",
-    "pl": "{GREET}, {PAX}. Rzeczy dostępne od ręki wyjeżdżają z pracowni w ciągu dwóch dni roboczych, a w Polsce docierają następnego dnia roboczego po nadaniu, kurierem albo do automatu paczkowego. Do innych krajów Unii i do Wielkiej Brytanii kurier jedzie od czterech do siedmiu dni roboczych."
+    "en": "{GREET}, {NAME_VOCATIVE}. Pieces in stock leave the studio within two working days, and in Poland they arrive the working day after dispatch, by courier or to a parcel locker. To the rest of the EU and to the UK, allow four to seven working days by courier.",
+    "pl": "{GREET}, {NAME_VOCATIVE}. Rzeczy dostępne od ręki wyjeżdżają z pracowni w ciągu dwóch dni roboczych, a w Polsce docierają następnego dnia roboczego po nadaniu, kurierem albo do automatu paczkowego. Do innych krajów Unii i do Wielkiej Brytanii kurier jedzie od czterech do siedmiu dni roboczych."
    },
    "k": "czas time ile how long dni days kiedy when wysyłka dispatch",
    "bodyShape": "plain",
@@ -2474,8 +2474,8 @@
     "pl": "Dostawa, opóźnienie"
    },
    "body": {
-    "en": "I'm sorry for the wait, {PAX}. The courier's network is running a day behind this week, and your parcel is in the queue at the depot. I'm keeping an eye on it and will write the moment it moves.",
-    "pl": "Przepraszam za to czekanie, {PAX}. Przewoźnik ma w tym tygodniu jednodniowe opóźnienie, a paczka czeka w kolejce w sortowni. Pilnuję jej i napiszę, gdy tylko ruszy dalej."
+    "en": "I'm sorry for the wait, {NAME_VOCATIVE}. The courier's network is running a day behind this week, and your parcel is in the queue at the depot. I'm keeping an eye on it and will write the moment it moves.",
+    "pl": "Przepraszam za to czekanie, {NAME_VOCATIVE}. Przewoźnik ma w tym tygodniu jednodniowe opóźnienie, a paczka czeka w kolejce w sortowni. Pilnuję jej i napiszę, gdy tylko ruszy dalej."
    },
    "k": "opóźnienie delay późno late sortownia depot kurier courier",
    "bodyShape": "plain",
@@ -2494,8 +2494,8 @@
     "pl": "Dostawa, śledzenie stoi w miejscu"
    },
    "body": {
-    "en": "I'm sorry, {PAX}. When tracking stands still for two days, it's time to ask, so I've opened an enquiry with the courier and will write to you the moment they answer. If the parcel has gone astray, a new one will be on its way to you.",
-    "pl": "Przepraszam, {PAX}. Gdy śledzenie stoi w miejscu dwa dni, czas zapytać, więc zgłaszam sprawę przewoźnikowi i napiszę, gdy tylko odpowie. Gdyby paczka zaginęła, wyślemy nową."
+    "en": "I'm sorry, {NAME_VOCATIVE}. When tracking stands still for two days, it's time to ask, so I've opened an enquiry with the courier and will write to you the moment they answer. If the parcel has gone astray, a new one will be on its way to you.",
+    "pl": "Przepraszam, {NAME_VOCATIVE}. Gdy śledzenie stoi w miejscu dwa dni, czas zapytać, więc zgłaszam sprawę przewoźnikowi i napiszę, gdy tylko odpowie. Gdyby paczka zaginęła, wyślemy nową."
    },
    "k": "śledzenie tracking stoi stuck zaginęła lost reklamacja enquiry kurier courier",
    "bodyShape": "plain",
@@ -2513,8 +2513,8 @@
     "pl": "Dostawa, doręczona, a jej nie ma"
    },
    "body": {
-    "en": "I'm sorry, {PAX}, that's worrying. Couriers sometimes leave a parcel with a neighbour or in a sheltered corner by the door, so it's worth a look round and a knock next door. If it hasn't turned up by tomorrow, tell me, and I'll take it up with the courier; one way or another, your order or your money will reach you.",
-    "pl": "Przepraszam za ten kłopot, {PAX}. Zdarza się, że kurier zostawia paczkę u sąsiadów albo w osłoniętym miejscu przy drzwiach, więc warto się rozejrzeć i zapukać obok. Jeśli do jutra się nie znajdzie, wystarczy dać znać: wyjaśnię sprawę z przewoźnikiem, a tak czy inaczej dotrze albo zamówienie, albo pieniądze."
+    "en": "I'm sorry, {NAME_VOCATIVE}, that's worrying. Couriers sometimes leave a parcel with a neighbour or in a sheltered corner by the door, so it's worth a look round and a knock next door. If it hasn't turned up by tomorrow, tell me, and I'll take it up with the courier; one way or another, your order or your money will reach you.",
+    "pl": "Przepraszam za ten kłopot, {NAME_VOCATIVE}. Zdarza się, że kurier zostawia paczkę u sąsiadów albo w osłoniętym miejscu przy drzwiach, więc warto się rozejrzeć i zapukać obok. Jeśli do jutra się nie znajdzie, wystarczy dać znać: wyjaśnię sprawę z przewoźnikiem, a tak czy inaczej dotrze albo zamówienie, albo pieniądze."
    },
    "k": "doręczona delivered nie ma missing sąsiad neighbour drzwi door",
    "bodyShape": "plain",
@@ -2532,8 +2532,8 @@
     "pl": "Dostawa, kurier nikogo nie zastał"
    },
    "body": {
-    "en": "What a shame the courier found nobody in, {PAX}. They usually leave a note and try again the next working day, and the tracking link shows where the parcel is in the meantime. It often lets you choose another day as well.",
-    "pl": "Szkoda, że kurier trafił na pusty dom, {PAX}. Zwykle zostawia awizo i próbuje ponownie następnego dnia roboczego, a link do śledzenia pokazuje, gdzie paczka jest w tym czasie. Często można tam też wybrać inny dzień doręczenia."
+    "en": "What a shame the courier found nobody in, {NAME_VOCATIVE}. They usually leave a note and try again the next working day, and the tracking link shows where the parcel is in the meantime. It often lets you choose another day as well.",
+    "pl": "Szkoda, że kurier trafił na pusty dom, {NAME_VOCATIVE}. Zwykle zostawia awizo i próbuje ponownie następnego dnia roboczego, a link do śledzenia pokazuje, gdzie paczka jest w tym czasie. Często można tam też wybrać inny dzień doręczenia."
    },
    "k": "awizo notice nieobecność missed kurier courier ponownie again",
    "bodyShape": "plain",
@@ -2551,8 +2551,8 @@
     "pl": "Dostawa, zmiana adresu po nadaniu"
    },
    "body": {
-    "en": "Your parcel is already with the courier, {PAX}, so I'm asking them to take it to the new address instead, and I'll write as soon as they confirm. If they can't, the parcel will come back to us and go straight out again to the right door.",
-    "pl": "Paczka jest już u kuriera, {PAX}, więc proszę przewoźnika o doręczenie pod nowy adres i napiszę, gdy tylko to potwierdzi. Gdyby się nie udało, paczka wróci do pracowni i od razu pojedzie pod właściwe drzwi."
+    "en": "Your parcel is already with the courier, {NAME_VOCATIVE}, so I'm asking them to take it to the new address instead, and I'll write as soon as they confirm. If they can't, the parcel will come back to us and go straight out again to the right door.",
+    "pl": "Paczka jest już u kuriera, {NAME_VOCATIVE}, więc proszę przewoźnika o doręczenie pod nowy adres i napiszę, gdy tylko to potwierdzi. Gdyby się nie udało, paczka wróci do pracowni i od razu pojedzie pod właściwe drzwi."
    },
    "note": {
     "en": "For a parcel already with the courier; before dispatch, the address is changed on the order itself.",
@@ -2575,8 +2575,8 @@
     "pl": "Dostawa, zamówienie w dwóch paczkach"
    },
    "body": {
-    "en": "Before anything else, {PAX}, could you look at the dispatch email? A larger order sometimes travels in two boxes, and the second can arrive a day after the first. If there was only one, I'll check what went into it and put things right.",
-    "pl": "Na początek, {PAX}, warto zajrzeć do maila o nadaniu: większe zamówienie czasem jedzie w dwóch paczkach, a druga potrafi dotrzeć dzień później. Jeśli paczka była jedna, sprawdzę, co do niej trafiło, i wszystko wyprostujemy."
+    "en": "Before anything else, {NAME_VOCATIVE}, could you look at the dispatch email? A larger order sometimes travels in two boxes, and the second can arrive a day after the first. If there was only one, I'll check what went into it and put things right.",
+    "pl": "Na początek, {NAME_VOCATIVE}, warto zajrzeć do maila o nadaniu: większe zamówienie czasem jedzie w dwóch paczkach, a druga potrafi dotrzeć dzień później. Jeśli paczka była jedna, sprawdzę, co do niej trafiło, i wszystko wyprostujemy."
    },
    "k": "brak missing dwie two paczki parcels druga second osobno separately",
    "bodyShape": "plain",
@@ -2628,8 +2628,8 @@
     "pl": "Dostawa, za granicę"
    },
    "body": {
-    "en": "Of course, {PAX}. We send by courier anywhere in the EU and to the UK, and it takes four to seven working days from dispatch. The delivery price for your country appears at checkout, before you pay.",
-    "pl": "Oczywiście, {PAX}. Kurierem wysyłamy do wszystkich krajów Unii i do Wielkiej Brytanii, a droga trwa od czterech do siedmiu dni roboczych od nadania. Cena dostawy do danego kraju pojawia się przy zamówieniu, jeszcze przed płatnością."
+    "en": "Of course, {NAME_VOCATIVE}. We send by courier anywhere in the EU and to the UK, and it takes four to seven working days from dispatch. The delivery price for your country appears at checkout, before you pay.",
+    "pl": "Oczywiście, {NAME_VOCATIVE}. Kurierem wysyłamy do wszystkich krajów Unii i do Wielkiej Brytanii, a droga trwa od czterech do siedmiu dni roboczych od nadania. Cena dostawy do danego kraju pojawia się przy zamówieniu, jeszcze przed płatnością."
    },
    "k": "zagranica abroad unia eu wielka brytania uk kraj country",
    "bodyShape": "plain",
@@ -2647,8 +2647,8 @@
     "pl": "Dostawa, poza Unię i Wielką Brytanię"
    },
    "body": {
-    "en": "Thank you for wanting our pieces so far from Warsaw, {PAX}. For now our parcels travel within the EU and to the UK. If there's an address there where it can wait for you, we'll gladly send it.",
-    "pl": "Bardzo miło, że nasze rzeczy mają pojechać tak daleko od Warszawy, {PAX}. Na razie paczki wysyłamy w obrębie Unii i do Wielkiej Brytanii. Jeśli jest tam adres, pod którym paczka może zaczekać, chętnie ją tam wyślemy."
+    "en": "Thank you for wanting our pieces so far from Warsaw, {NAME_VOCATIVE}. For now our parcels travel within the EU and to the UK. If there's an address there where it can wait for you, we'll gladly send it.",
+    "pl": "Bardzo miło, że nasze rzeczy mają pojechać tak daleko od Warszawy, {NAME_VOCATIVE}. Na razie paczki wysyłamy w obrębie Unii i do Wielkiej Brytanii. Jeśli jest tam adres, pod którym paczka może zaczekać, chętnie ją tam wyślemy."
    },
    "k": "zagranica abroad daleko far świat world kraj country",
    "bodyShape": "plain",
@@ -2683,8 +2683,8 @@
     "pl": "Dostawa, odbiór osobisty"
    },
    "body": {
-    "en": "You'd be very welcome, {PAX}. Collection from the studio in Warsaw is free, Tuesday to Saturday from 11:00 to 19:00, and we'll email you when your order is wrapped and waiting by the door. You may even catch someone at the wheel.",
-    "pl": "Serdecznie zapraszamy, {PAX}. Odbiór w pracowni w Warszawie jest bezpłatny, od wtorku do soboty, od 11:00 do 19:00, a gdy zamówienie będzie zapakowane i gotowe, przyjdzie mail. Przy odrobinie szczęścia ktoś akurat będzie przy kole."
+    "en": "You'd be very welcome, {NAME_VOCATIVE}. Collection from the studio in Warsaw is free, Tuesday to Saturday from 11:00 to 19:00, and we'll email you when your order is wrapped and waiting by the door. You may even catch someone at the wheel.",
+    "pl": "Serdecznie zapraszamy, {NAME_VOCATIVE}. Odbiór w pracowni w Warszawie jest bezpłatny, od wtorku do soboty, od 11:00 do 19:00, a gdy zamówienie będzie zapakowane i gotowe, przyjdzie mail. Przy odrobinie szczęścia ktoś akurat będzie przy kole."
    },
    "k": "odbiór collect osobiście person pracownia studio warszawa warsaw",
    "bodyShape": "plain",
@@ -2702,8 +2702,8 @@
     "pl": "Dostawa, na konkretny dzień"
    },
    "body": {
-    "en": "Let me work it out with you, {PAX}. A piece in stock leaves the studio within two working days and reaches an address in Poland the working day after. For [date], the order needs to reach us by [date]. The courier can't be booked for one particular day, but that leaves a comfortable margin.",
-    "pl": "Policzmy to razem, {PAX}. Rzecz dostępna od ręki wyjeżdża z pracowni w ciągu dwóch dni roboczych i dociera pod adres w Polsce następnego dnia roboczego. Żeby zdążyć na [data], zamówienie powinno trafić do nas najpóźniej [data]. Konkretnego dnia doręczenia kurier nie gwarantuje, ale taki zapas czasu jest bezpieczny."
+    "en": "Let me work it out with you, {NAME_VOCATIVE}. A piece in stock leaves the studio within two working days and reaches an address in Poland the working day after. For [date], the order needs to reach us by [date]. The courier can't be booked for one particular day, but that leaves a comfortable margin.",
+    "pl": "Policzmy to razem, {NAME_VOCATIVE}. Rzecz dostępna od ręki wyjeżdża z pracowni w ciągu dwóch dni roboczych i dociera pod adres w Polsce następnego dnia roboczego. Żeby zdążyć na [data], zamówienie powinno trafić do nas najpóźniej [data]. Konkretnego dnia doręczenia kurier nie gwarantuje, ale taki zapas czasu jest bezpieczny."
    },
    "k": "termin date zdążyć time dzień day urodziny birthday",
    "bodyShape": "plain",
@@ -2721,8 +2721,8 @@
     "pl": "Dostawa, nieodebrana z automatu"
    },
    "body": {
-    "en": "Your parcel waited its time in the locker and has made its way back to the studio, {PAX}, safe and sound. Tell me where you'd like it, and it will be on its way again.",
-    "pl": "Paczka odczekała swoje w automacie i wróciła do pracowni, {PAX}, cała i zdrowa. Wystarczy wskazać, dokąd ma pojechać, a znów ruszy w drogę."
+    "en": "Your parcel waited its time in the locker and has made its way back to the studio, {NAME_VOCATIVE}, safe and sound. Tell me where you'd like it, and it will be on its way again.",
+    "pl": "Paczka odczekała swoje w automacie i wróciła do pracowni, {NAME_VOCATIVE}, cała i zdrowa. Wystarczy wskazać, dokąd ma pojechać, a znów ruszy w drogę."
    },
    "k": "nieodebrana uncollected automat locker wróciła back ponownie again",
    "bodyShape": "plain",
@@ -2741,8 +2741,8 @@
     "pl": "Dostawa, poobijany karton"
    },
    "body": {
-    "en": "I'm sorry the box had such a rough journey, {PAX}. Could you open it and check the pieces? If they're whole, all is well, and thank you for telling us. If anything has broken, two photos, of the piece and of the box, are all we need, and we'll replace it or refund it with nothing to send back.",
-    "pl": "Przykro mi, że karton miał tak ciężką drogę, {PAX}. Czy można go otworzyć i sprawdzić zawartość? Jeśli wszystko jest całe, to najważniejsze, i dziękuję za informację. Jeśli coś się stłukło, wystarczą dwa zdjęcia, rzeczy i kartonu, a przyślemy nową sztukę albo oddamy pieniądze, bez odsyłania czegokolwiek."
+    "en": "I'm sorry the box had such a rough journey, {NAME_VOCATIVE}. Could you open it and check the pieces? If they're whole, all is well, and thank you for telling us. If anything has broken, two photos, of the piece and of the box, are all we need, and we'll replace it or refund it with nothing to send back.",
+    "pl": "Przykro mi, że karton miał tak ciężką drogę, {NAME_VOCATIVE}. Czy można go otworzyć i sprawdzić zawartość? Jeśli wszystko jest całe, to najważniejsze, i dziękuję za informację. Jeśli coś się stłukło, wystarczą dwa zdjęcia, rzeczy i kartonu, a przyślemy nową sztukę albo oddamy pieniądze, bez odsyłania czegokolwiek."
    },
    "k": "karton box zgnieciony crushed stłuczone smashed zdjęcia photos",
    "bodyShape": "plain",
@@ -2761,8 +2761,8 @@
     "pl": "Dostawa, etykieta do odesłania"
    },
    "body": {
-    "en": "Of course, {PAX}. The label comes to you by email: print it, fix it to the box, and hand the parcel to the courier. If printing is awkward, the courier can collect from your door instead and bring the label along.",
-    "pl": "Oczywiście, {PAX}. Etykieta przyjdzie mailem: wystarczy ją wydrukować, nakleić na karton i nadać paczkę u przewoźnika. Jeśli drukowanie jest kłopotem, kurier może odebrać paczkę spod drzwi i przywieźć etykietę ze sobą."
+    "en": "Of course, {NAME_VOCATIVE}. The label comes to you by email: print it, fix it to the box, and hand the parcel to the courier. If printing is awkward, the courier can collect from your door instead and bring the label along.",
+    "pl": "Oczywiście, {NAME_VOCATIVE}. Etykieta przyjdzie mailem: wystarczy ją wydrukować, nakleić na karton i nadać paczkę u przewoźnika. Jeśli drukowanie jest kłopotem, kurier może odebrać paczkę spod drzwi i przywieźć etykietę ze sobą."
    },
    "k": "etykieta label odesłać send back drukować print kurier courier",
    "bodyShape": "plain",
@@ -2814,8 +2814,8 @@
     "pl": "Dostawa, rzecz z personalizacją"
    },
    "body": {
-    "en": "A piece with a name on it takes a little longer, {PAX}, because the name is painted by hand and then fired. It leaves the studio about ten working days after the order, and in Poland it arrives the working day after that.",
-    "pl": "Rzecz z imieniem potrzebuje trochę więcej czasu, {PAX}, bo imię malujemy ręcznie, a potem rzecz idzie do pieca. Wyjeżdża z pracowni około dziesięciu dni roboczych po zamówieniu, a w Polsce dociera następnego dnia roboczego."
+    "en": "A piece with a name on it takes a little longer, {NAME_VOCATIVE}, because the name is painted by hand and then fired. It leaves the studio about ten working days after the order, and in Poland it arrives the working day after that.",
+    "pl": "Rzecz z imieniem potrzebuje trochę więcej czasu, {NAME_VOCATIVE}, bo imię malujemy ręcznie, a potem rzecz idzie do pieca. Wyjeżdża z pracowni około dziesięciu dni roboczych po zamówieniu, a w Polsce dociera następnego dnia roboczego."
    },
    "k": "personalizacja personalisation imię name czas time dni days",
    "bodyShape": "plain",
@@ -2833,8 +2833,8 @@
     "pl": "Dostawa, prace z warsztatów kurierem"
    },
    "body": {
-    "en": "Of course, {PAX}. Once fired and glazed, your pieces wait for you at the studio for two months. If Warsaw is out of your way, we'll wrap them as carefully as anything in the shop and send them by courier for 18 zł, the usual delivery price.",
-    "pl": "Oczywiście, {PAX}. Po wypaleniu i szkliwieniu prace czekają w pracowni dwa miesiące. Jeśli do Warszawy jest nie po drodze, zapakujemy je równie starannie jak wszystko ze sklepu i wyślemy kurierem za 18 zł, w zwykłej cenie dostawy."
+    "en": "Of course, {NAME_VOCATIVE}. Once fired and glazed, your pieces wait for you at the studio for two months. If Warsaw is out of your way, we'll wrap them as carefully as anything in the shop and send them by courier for 18 zł, the usual delivery price.",
+    "pl": "Oczywiście, {NAME_VOCATIVE}. Po wypaleniu i szkliwieniu prace czekają w pracowni dwa miesiące. Jeśli do Warszawy jest nie po drodze, zapakujemy je równie starannie jak wszystko ze sklepu i wyślemy kurierem za 18 zł, w zwykłej cenie dostawy."
    },
    "k": "warsztaty workshop prace pieces wypalone fired kurier courier",
    "bodyShape": "plain",
@@ -2852,8 +2852,8 @@
     "pl": "Dostawa, komplet próbny"
    },
    "body": {
-    "en": "{GREET}, {PAX}. The sample set travels like any order: three pieces, wrapped at our packing table and sent by courier, so you can try them in real service. Its cost comes off your first order.",
-    "pl": "{GREET}, {PAX}. Komplet próbny jedzie jak każde zamówienie: trzy sztuki, zapakowane u nas w pracowni i wysłane kurierem, żeby można je było sprawdzić w codziennej pracy. Jego koszt odejmiemy od pierwszego zamówienia."
+    "en": "{GREET}, {NAME_VOCATIVE}. The sample set travels like any order: three pieces, wrapped at our packing table and sent by courier, so you can try them in real service. Its cost comes off your first order.",
+    "pl": "{GREET}, {NAME_VOCATIVE}. Komplet próbny jedzie jak każde zamówienie: trzy sztuki, zapakowane u nas w pracowni i wysłane kurierem, żeby można je było sprawdzić w codziennej pracy. Jego koszt odejmiemy od pierwszego zamówienia."
    },
    "k": "próbny sample komplet set kawiarnia cafe firma business",
    "bodyShape": "plain",
@@ -2871,8 +2871,8 @@
     "pl": "Dostawa, rzecz na zamówienie"
    },
    "body": {
-    "en": "A piece made to order goes into the next firing, {PAX}, which comes out of the kiln on [date]. It leaves the studio as soon as it has cooled and been checked, and I'll email you the tracking link the day it goes.",
-    "pl": "Rzecz na zamówienie trafi do najbliższego wypału, {PAX}, a ten wyjdzie z pieca [data]. Z pracowni wyjedzie, gdy tylko ostygnie i przejdzie przegląd, a link do śledzenia prześlę mailem w dniu wysyłki."
+    "en": "A piece made to order goes into the next firing, {NAME_VOCATIVE}, which comes out of the kiln on [date]. It leaves the studio as soon as it has cooled and been checked, and I'll email you the tracking link the day it goes.",
+    "pl": "Rzecz na zamówienie trafi do najbliższego wypału, {NAME_VOCATIVE}, a ten wyjdzie z pieca [data]. Z pracowni wyjedzie, gdy tylko ostygnie i przejdzie przegląd, a link do śledzenia prześlę mailem w dniu wysyłki."
    },
    "note": {
     "en": "Take the firing date from the studio calendar, never an estimate.",
@@ -2894,8 +2894,8 @@
     "pl": "Uszkodzona przesyłka, prośba o zdjęcia"
    },
    "body": {
-    "en": "{GREET}, {PAX}. I'm so sorry it arrived like that, and we'll put it right. Could you send me two photos, one of the piece and one of the box it came in? That's all we need for the courier, and there's no need to keep the pieces afterwards.",
-    "pl": "{GREET}, {PAX}. Bardzo przykro mi, że paczka dotarła w takim stanie; zaraz to naprawimy. Proszę o dwa zdjęcia: uszkodzonej rzeczy i kartonu, w którym przyszła. Tylko tyle potrzebujemy do zgłoszenia u przewoźnika, a potłuczonych kawałków nie trzeba potem przechowywać."
+    "en": "{GREET}, {NAME_VOCATIVE}. I'm so sorry it arrived like that, and we'll put it right. Could you send me two photos, one of the piece and one of the box it came in? That's all we need for the courier, and there's no need to keep the pieces afterwards.",
+    "pl": "{GREET}, {NAME_VOCATIVE}. Bardzo przykro mi, że paczka dotarła w takim stanie; zaraz to naprawimy. Proszę o dwa zdjęcia: uszkodzonej rzeczy i kartonu, w którym przyszła. Tylko tyle potrzebujemy do zgłoszenia u przewoźnika, a potłuczonych kawałków nie trzeba potem przechowywać."
    },
    "k": "stłuczone smashed pęknięte cracked zdjęcia photos kurier courier",
    "bodyShape": "plain",
@@ -2913,8 +2913,8 @@
     "pl": "Szkoda w drodze, choć karton był cały"
    },
    "body": {
-    "en": "{GREET}, {PAX}. I'm sorry, and it does happen: a knock on the road can pass through a box without leaving a mark on the outside. Could you send me two photos, one of the piece and one of the box? That's all we need, and there's nothing to send back.",
-    "pl": "{GREET}, {PAX}. Przykro mi. To się zdarza: uderzenie w drodze potrafi przejść przez karton, nie zostawiając na nim śladu. Proszę o dwa zdjęcia, rzeczy i kartonu. Tylko tyle potrzebujemy i niczego nie trzeba odsyłać."
+    "en": "{GREET}, {NAME_VOCATIVE}. I'm sorry, and it does happen: a knock on the road can pass through a box without leaving a mark on the outside. Could you send me two photos, one of the piece and one of the box? That's all we need, and there's nothing to send back.",
+    "pl": "{GREET}, {NAME_VOCATIVE}. Przykro mi. To się zdarza: uderzenie w drodze potrafi przejść przez karton, nie zostawiając na nim śladu. Proszę o dwa zdjęcia, rzeczy i kartonu. Tylko tyle potrzebujemy i niczego nie trzeba odsyłać."
    },
    "k": "karton box cały intact stłuczone smashed zdjęcia photos",
    "bodyShape": "plain",
@@ -2950,8 +2950,8 @@
     "pl": "Uszkodzona przesyłka, nowa sztuka w drodze"
    },
    "body": {
-    "en": "Thank you for the photos, {PAX}. A replacement leaves the studio tomorrow, packed twice as carefully, and there's nothing to pay and nothing to send back. The tracking link will reach you by email as soon as it's on its way.\n\nKind regards,\n{AGENT}",
-    "pl": "Dziękuję za zdjęcia, {PAX}. Nowy egzemplarz wyjedzie z pracowni jutro, zapakowany jeszcze staranniej. Nie trzeba za nic dopłacać ani niczego odsyłać. Link do śledzenia przesyłki przyjdzie mailem, gdy tylko paczka ruszy.\n\nPozdrawiam serdecznie,\n{AGENT}"
+    "en": "Thank you for the photos, {NAME_VOCATIVE}. A replacement leaves the studio tomorrow, packed twice as carefully, and there's nothing to pay and nothing to send back. The tracking link will reach you by email as soon as it's on its way.\n\nKind regards,\n{AGENT}",
+    "pl": "Dziękuję za zdjęcia, {NAME_VOCATIVE}. Nowy egzemplarz wyjedzie z pracowni jutro, zapakowany jeszcze staranniej. Nie trzeba za nic dopłacać ani niczego odsyłać. Link do śledzenia przesyłki przyjdzie mailem, gdy tylko paczka ruszy.\n\nPozdrawiam serdecznie,\n{AGENT}"
    },
    "k": "nowa new wymiana replacement wysyłka dispatch śledzenie tracking",
    "bodyShape": "plain",
@@ -2970,8 +2970,8 @@
     "pl": "Uszkodzona przesyłka, pieniądze zamiast nowej"
    },
    "body": {
-    "en": "Of course, {PAX}. If you'd rather not wait for a new one, the full price and the delivery go back to your card today, and banks usually show it within three working days. Nothing needs to come back to us.",
-    "pl": "Oczywiście, {PAX}. Jeśli wygodniej będzie nie czekać na nowy egzemplarz, cała kwota razem z kosztem dostawy wróci jeszcze dziś na kartę; bank zwykle księguje ją w ciągu trzech dni roboczych. Niczego nie trzeba odsyłać."
+    "en": "Of course, {NAME_VOCATIVE}. If you'd rather not wait for a new one, the full price and the delivery go back to your card today, and banks usually show it within three working days. Nothing needs to come back to us.",
+    "pl": "Oczywiście, {NAME_VOCATIVE}. Jeśli wygodniej będzie nie czekać na nowy egzemplarz, cała kwota razem z kosztem dostawy wróci jeszcze dziś na kartę; bank zwykle księguje ją w ciągu trzech dni roboczych. Niczego nie trzeba odsyłać."
    },
    "k": "pieniądze money refund karta card oddać",
    "bodyShape": "plain",
@@ -2991,8 +2991,8 @@
     "pl": "Szkoda w drodze, nowa sztuka albo pieniądze"
    },
    "body": {
-    "en": "Thank you for the photos, {PAX}. Which would you prefer: a new piece from the studio, or the full price and the delivery back on your card? Either way, there's nothing to send back.",
-    "pl": "Dziękuję za zdjęcia, {PAX}. Co będzie lepsze: nowa sztuka z pracowni czy cała kwota razem z dostawą z powrotem na kartę? W obu przypadkach niczego nie trzeba odsyłać."
+    "en": "Thank you for the photos, {NAME_VOCATIVE}. Which would you prefer: a new piece from the studio, or the full price and the delivery back on your card? Either way, there's nothing to send back.",
+    "pl": "Dziękuję za zdjęcia, {NAME_VOCATIVE}. Co będzie lepsze: nowa sztuka z pracowni czy cała kwota razem z dostawą z powrotem na kartę? W obu przypadkach niczego nie trzeba odsyłać."
    },
    "k": "wybór choice nowa new pieniądze money wymiana replacement",
    "bodyShape": "plain",
@@ -3010,8 +3010,8 @@
     "pl": "Szkoda w drodze, jedna sztuka z kompletu"
    },
    "body": {
-    "en": "I'm sorry one of the set didn't survive the journey, {PAX}. Every firing runs a little differently, so we'll choose the replacement by hand, holding it up beside your photo of the others, to find the one that sits most happily with them. It leaves the studio tomorrow.",
-    "pl": "Przykro mi, że jedna sztuka z kompletu nie przetrwała drogi, {PAX}. Każdy wypał wychodzi trochę inaczej, więc nową wybierzemy ręcznie, porównując ją ze zdjęciem pozostałych, tak żeby jak najlepiej do nich pasowała. Wyjedzie z pracowni jutro."
+    "en": "I'm sorry one of the set didn't survive the journey, {NAME_VOCATIVE}. Every firing runs a little differently, so we'll choose the replacement by hand, holding it up beside your photo of the others, to find the one that sits most happily with them. It leaves the studio tomorrow.",
+    "pl": "Przykro mi, że jedna sztuka z kompletu nie przetrwała drogi, {NAME_VOCATIVE}. Każdy wypał wychodzi trochę inaczej, więc nową wybierzemy ręcznie, porównując ją ze zdjęciem pozostałych, tak żeby jak najlepiej do nich pasowała. Wyjedzie z pracowni jutro."
    },
    "k": "komplet set jedna one pasująca matching wypał firing szkliwo glaze",
    "bodyShape": "plain",
@@ -3030,8 +3030,8 @@
     "pl": "Szkoda w drodze, czekanie na wypał"
    },
    "body": {
-    "en": "That glaze is between firings at the moment, {PAX}, and the next batch comes out of the kiln on [date]. We can set the first good one aside for you and send it as soon as it has cooled, or refund the full price to your card today. Which would suit you better?",
-    "pl": "To szkliwo czeka teraz na kolejny wypał, {PAX}, a następna partia wyjdzie z pieca [data]. Możemy odłożyć pierwszą udaną sztukę i wysłać ją, gdy tylko ostygnie, albo jeszcze dziś oddać całą kwotę na kartę. Co będzie wygodniejsze?"
+    "en": "That glaze is between firings at the moment, {NAME_VOCATIVE}, and the next batch comes out of the kiln on [date]. We can set the first good one aside for you and send it as soon as it has cooled, or refund the full price to your card today. Which would suit you better?",
+    "pl": "To szkliwo czeka teraz na kolejny wypał, {NAME_VOCATIVE}, a następna partia wyjdzie z pieca [data]. Możemy odłożyć pierwszą udaną sztukę i wysłać ją, gdy tylko ostygnie, albo jeszcze dziś oddać całą kwotę na kartę. Co będzie wygodniejsze?"
    },
    "note": {
     "en": "Take the date from the studio calendar; a guessed date risks a second disappointment.",
@@ -3053,8 +3053,8 @@
     "pl": "Szkoda w drodze, pieniądze już wysłane"
    },
    "body": {
-    "en": "{GREET}, {PAX}. The full price and the delivery have gone back to your card today, and banks usually show it within three working days. I'm sorry this piece never reached your table whole, and we hope the next one arrives exactly as it left us.\n\nKind regards,\n{AGENT}",
-    "pl": "{GREET}, {PAX}. Cała kwota razem z kosztem dostawy wróciła dziś na kartę; bank zwykle pokazuje ją w ciągu trzech dni roboczych. Bardzo żałuję, że ta rzecz nie dotarła na stół w całości. Mamy nadzieję, że następna przyjedzie dokładnie taka, jaka wyszła z pracowni.\n\nPozdrawiam serdecznie,\n{AGENT}"
+    "en": "{GREET}, {NAME_VOCATIVE}. The full price and the delivery have gone back to your card today, and banks usually show it within three working days. I'm sorry this piece never reached your table whole, and we hope the next one arrives exactly as it left us.\n\nKind regards,\n{AGENT}",
+    "pl": "{GREET}, {NAME_VOCATIVE}. Cała kwota razem z kosztem dostawy wróciła dziś na kartę; bank zwykle pokazuje ją w ciągu trzech dni roboczych. Bardzo żałuję, że ta rzecz nie dotarła na stół w całości. Mamy nadzieję, że następna przyjedzie dokładnie taka, jaka wyszła z pracowni.\n\nPozdrawiam serdecznie,\n{AGENT}"
    },
    "k": "pieniądze money refund karta card bank wysłane sent",
    "bodyShape": "plain",
@@ -3073,8 +3073,8 @@
     "pl": "Szkoda w drodze, pęknięcie zauważone później"
    },
    "body": {
-    "en": "Thank you for telling us, {PAX}. A fine crack from the journey sometimes shows only after the first wash, when water finds it. We'll treat it exactly as if the piece had arrived broken: a photo of the crack, and one of the box if it's still there, and a new one will be on its way.",
-    "pl": "Dziękuję za informację, {PAX}. Cienkie pęknięcie z podróży czasem widać dopiero po pierwszym myciu, gdy znajdzie je woda. Potraktujemy to tak samo, jakby rzecz przyszła stłuczona: wystarczy zdjęcie pęknięcia, a także kartonu, jeśli jeszcze jest, i nowa sztuka ruszy w drogę."
+    "en": "Thank you for telling us, {NAME_VOCATIVE}. A fine crack from the journey sometimes shows only after the first wash, when water finds it. We'll treat it exactly as if the piece had arrived broken: a photo of the crack, and one of the box if it's still there, and a new one will be on its way.",
+    "pl": "Dziękuję za informację, {NAME_VOCATIVE}. Cienkie pęknięcie z podróży czasem widać dopiero po pierwszym myciu, gdy znajdzie je woda. Potraktujemy to tak samo, jakby rzecz przyszła stłuczona: wystarczy zdjęcie pęknięcia, a także kartonu, jeśli jeszcze jest, i nowa sztuka ruszy w drogę."
    },
    "k": "pęknięcie crack rysa hairline mycie washing później later",
    "bodyShape": "plain",
@@ -3093,8 +3093,8 @@
     "pl": "Szkoda w drodze, odpadło ucho"
    },
    "body": {
-    "en": "I'm sorry, {PAX}: a mug without its handle is a sad sight. If it arrived like that, two photos, of the mug and of the box, are all we need, and a new one leaves the studio tomorrow with nothing to send back. If it came off later, in use, tell me what happened and we'll look at it as a fault.",
-    "pl": "Przykro mi, {PAX}: kubek bez ucha to smutny widok. Jeśli przyszedł w takim stanie, wystarczą dwa zdjęcia, kubka i kartonu, a nowy wyjedzie z pracowni jutro, bez odsyłania czegokolwiek. Jeśli ucho odpadło później, w trakcie używania, wystarczy opisać, co się stało, a zajmiemy się tym jak reklamacją."
+    "en": "I'm sorry, {NAME_VOCATIVE}: a mug without its handle is a sad sight. If it arrived like that, two photos, of the mug and of the box, are all we need, and a new one leaves the studio tomorrow with nothing to send back. If it came off later, in use, tell me what happened and we'll look at it as a fault.",
+    "pl": "Przykro mi, {NAME_VOCATIVE}: kubek bez ucha to smutny widok. Jeśli przyszedł w takim stanie, wystarczą dwa zdjęcia, kubka i kartonu, a nowy wyjedzie z pracowni jutro, bez odsyłania czegokolwiek. Jeśli ucho odpadło później, w trakcie używania, wystarczy opisać, co się stało, a zajmiemy się tym jak reklamacją."
    },
    "note": {
     "en": "If it came off in use rather than on the way, the complaint cards on the faults shelf take over.",
@@ -3116,8 +3116,8 @@
     "pl": "Szkoda w drodze, co zrobić z kawałkami"
    },
    "body": {
-    "en": "The pieces are yours to keep or let go, {PAX}; nothing needs to come back to us. Wrap them in newspaper before they go in the bin, so nobody's fingers find the sharp edges. A few of our customers keep them for a mosaic, which we think is rather lovely.",
-    "pl": "Kawałki można zatrzymać albo wyrzucić, {PAX}; niczego nie trzeba odsyłać. Najlepiej owinąć je gazetą, zanim trafią do kosza, żeby nikt nie skaleczył się o ostre krawędzie. Niektórzy zachowują je na mozaikę i bardzo nam się to podoba."
+    "en": "The pieces are yours to keep or let go, {NAME_VOCATIVE}; nothing needs to come back to us. Wrap them in newspaper before they go in the bin, so nobody's fingers find the sharp edges. A few of our customers keep them for a mosaic, which we think is rather lovely.",
+    "pl": "Kawałki można zatrzymać albo wyrzucić, {NAME_VOCATIVE}; niczego nie trzeba odsyłać. Najlepiej owinąć je gazetą, zanim trafią do kosza, żeby nikt nie skaleczył się o ostre krawędzie. Niektórzy zachowują je na mozaikę i bardzo nam się to podoba."
    },
    "k": "kawałki pieces skorupy shards wyrzucić throw away mozaika mosaic",
    "bodyShape": "plain",
@@ -3135,8 +3135,8 @@
     "pl": "Zwrot, etykieta mailem"
    },
    "body": {
-    "en": "{GREET}, {PAX}. Of course. You have 14 days to send it back, and no reason is needed. I'll email you a returns label {DAYPART:today|tonight}, and the money will be back on your card within three days of the parcel reaching us.\n\nKind regards,\n{AGENT}",
-    "pl": "{GREET}, {PAX}. Oczywiście. Na zwrot jest 14 dni i nie trzeba podawać przyczyny. Etykietę zwrotną prześlę jeszcze dziś mailem, a pieniądze wrócą na kartę w ciągu trzech dni od chwili, gdy paczka do nas dotrze.\n\nPozdrawiam serdecznie,\n{AGENT}"
+    "en": "{GREET}, {NAME_VOCATIVE}. Of course. You have 14 days to send it back, and no reason is needed. I'll email you a returns label {DAYPART:today|tonight}, and the money will be back on your card within three days of the parcel reaching us.\n\nKind regards,\n{AGENT}",
+    "pl": "{GREET}, {NAME_VOCATIVE}. Oczywiście. Na zwrot jest 14 dni i nie trzeba podawać przyczyny. Etykietę zwrotną prześlę jeszcze dziś mailem, a pieniądze wrócą na kartę w ciągu trzech dni od chwili, gdy paczka do nas dotrze.\n\nPozdrawiam serdecznie,\n{AGENT}"
    },
    "k": "refund oddać odesłać zwrócić",
    "bodyShape": "plain",
@@ -3207,8 +3207,8 @@
     "pl": "Etykieta zwrotna, jeszcze raz"
    },
    "body": {
-    "en": "Of course, {PAX}. I'm sending the returns label again now, to the address on the order. It usually arrives within a few minutes; if it hasn't come in a quarter of an hour, the spam folder is the first place to look, and I'll stay here in the chat until it's safely with you.",
-    "pl": "Oczywiście, {PAX}. Etykietę zwrotną zaraz wyślę jeszcze raz, na adres z zamówienia. Zwykle dociera w ciągu kilku minut. Gdyby nie przyszła w ciągu kwadransa, najpierw warto zajrzeć do spamu, a ja zostaję na czacie, dopóki nie dotrze."
+    "en": "Of course, {NAME_VOCATIVE}. I'm sending the returns label again now, to the address on the order. It usually arrives within a few minutes; if it hasn't come in a quarter of an hour, the spam folder is the first place to look, and I'll stay here in the chat until it's safely with you.",
+    "pl": "Oczywiście, {NAME_VOCATIVE}. Etykietę zwrotną zaraz wyślę jeszcze raz, na adres z zamówienia. Zwykle dociera w ciągu kilku minut. Gdyby nie przyszła w ciągu kwadransa, najpierw warto zajrzeć do spamu, a ja zostaję na czacie, dopóki nie dotrze."
    },
    "k": "etykieta label spam mail ponownie resend",
    "bodyShape": "plain",
@@ -3226,8 +3226,8 @@
     "pl": "Odbiór zwrotu, kurier się nie pojawił"
    },
    "body": {
-    "en": "I'm sorry you waited in for nothing, {PAX}. Tell me which working day suits you, and I'll book a new collection and keep an eye on it myself. The courier brings the label along as before, so the parcel only needs to be packed and ready by the door.",
-    "pl": "Przykro mi, że czekanie poszło na marne, {PAX}. Wystarczy wskazać dzień roboczy, a zamówię nowy odbiór i osobiście go dopilnuję. Kurier znów przywiezie etykietę, więc paczkę wystarczy zapakować i mieć pod ręką."
+    "en": "I'm sorry you waited in for nothing, {NAME_VOCATIVE}. Tell me which working day suits you, and I'll book a new collection and keep an eye on it myself. The courier brings the label along as before, so the parcel only needs to be packed and ready by the door.",
+    "pl": "Przykro mi, że czekanie poszło na marne, {NAME_VOCATIVE}. Wystarczy wskazać dzień roboczy, a zamówię nowy odbiór i osobiście go dopilnuję. Kurier znów przywiezie etykietę, więc paczkę wystarczy zapakować i mieć pod ręką."
    },
    "k": "kurier courier odbiór collection nie przyjechał missed",
    "bodyShape": "plain",
@@ -3245,8 +3245,8 @@
     "pl": "Status zwrotu, pieniądze w drodze"
    },
    "body": {
-    "en": "{GREET}, {PAX}. Your parcel has reached us, and everything in it is as it should be. The refund is on its way to the card you paid with, and banks usually show it within three working days.",
-    "pl": "{GREET}, {PAX}. Paczka do nas dotarła i wszystko w niej jest w porządku. Pieniądze wracają już na kartę, którą opłacono zamówienie; bank zwykle pokazuje je w ciągu trzech dni roboczych."
+    "en": "{GREET}, {NAME_VOCATIVE}. Your parcel has reached us, and everything in it is as it should be. The refund is on its way to the card you paid with, and banks usually show it within three working days.",
+    "pl": "{GREET}, {NAME_VOCATIVE}. Paczka do nas dotarła i wszystko w niej jest w porządku. Pieniądze wracają już na kartę, którą opłacono zamówienie; bank zwykle pokazuje je w ciągu trzech dni roboczych."
    },
    "k": "status refund pieniądze money karta card bank",
    "bodyShape": "plain",
@@ -3264,8 +3264,8 @@
     "pl": "Status zwrotu, paczka jeszcze w drodze"
    },
    "body": {
-    "en": "{GREET}, {PAX}. Thank you for sending it back. The parcel is still with the courier and should reach the studio in the next day or two. The refund goes out as soon as it is unpacked, and you'll have an email to say so.",
-    "pl": "{GREET}, {PAX}. Dziękuję za odesłanie. Paczka jest jeszcze u kuriera i powinna dotrzeć do pracowni w ciągu dnia lub dwóch. Zaraz po rozpakowaniu pieniądze zostaną zwrócone, a potwierdzenie przyjdzie mailem."
+    "en": "{GREET}, {NAME_VOCATIVE}. Thank you for sending it back. The parcel is still with the courier and should reach the studio in the next day or two. The refund goes out as soon as it is unpacked, and you'll have an email to say so.",
+    "pl": "{GREET}, {NAME_VOCATIVE}. Dziękuję za odesłanie. Paczka jest jeszcze u kuriera i powinna dotrzeć do pracowni w ciągu dnia lub dwóch. Zaraz po rozpakowaniu pieniądze zostaną zwrócone, a potwierdzenie przyjdzie mailem."
    },
    "k": "status paczka parcel kurier courier droga way",
    "bodyShape": "plain",
@@ -3336,8 +3336,8 @@
     "pl": "Wymiana, kolor czeka na wypał"
    },
    "body": {
-    "en": "The colour you'd like is between firings at the moment, {PAX}, and the next batch comes out of the kiln on [date]. I can set one aside for you from it, to leave the studio as soon as it's cool enough to pack. The piece you have can come back with the returns label any time within your 14 days.",
-    "pl": "Wybrany kolor czeka właśnie na kolejny wypał, {PAX}; następna partia wyjdzie z pieca [data]. Mogę odłożyć z niej jedną sztukę, która wyjedzie z pracowni, gdy tylko ostygnie na tyle, żeby ją zapakować. Obecną rzecz można odesłać z etykietą zwrotną w dowolnym momencie w ciągu 14 dni."
+    "en": "The colour you'd like is between firings at the moment, {NAME_VOCATIVE}, and the next batch comes out of the kiln on [date]. I can set one aside for you from it, to leave the studio as soon as it's cool enough to pack. The piece you have can come back with the returns label any time within your 14 days.",
+    "pl": "Wybrany kolor czeka właśnie na kolejny wypał, {NAME_VOCATIVE}; następna partia wyjdzie z pieca [data]. Mogę odłożyć z niej jedną sztukę, która wyjedzie z pracowni, gdy tylko ostygnie na tyle, żeby ją zapakować. Obecną rzecz można odesłać z etykietą zwrotną w dowolnym momencie w ciągu 14 dni."
    },
    "note": {
     "en": "Give the firing date from the studio calendar, never a guess.",
@@ -3360,8 +3360,8 @@
     "pl": "Zwrot, kolor nie przypadł do gustu"
    },
    "body": {
-    "en": "Of course it can come back, {PAX}: 14 days, no reason needed. Or, if you'd like to give the kiln another chance, I can ask the studio to pick out a piece in the same glaze and send you a photo of that very one before it goes. Either way, nothing is settled until the colour is one you love.",
-    "pl": "Oczywiście, {PAX}, można tę rzecz odesłać: jest na to 14 dni i nie trzeba podawać przyczyny. A jeśli piec ma dostać drugą szansę, pracownia może wybrać inny egzemplarz w tym samym szkliwie i przesłać zdjęcie właśnie tego, zanim wyjedzie. Tak czy inaczej, decyzja zapada dopiero wtedy, gdy kolor naprawdę się spodoba."
+    "en": "Of course it can come back, {NAME_VOCATIVE}: 14 days, no reason needed. Or, if you'd like to give the kiln another chance, I can ask the studio to pick out a piece in the same glaze and send you a photo of that very one before it goes. Either way, nothing is settled until the colour is one you love.",
+    "pl": "Oczywiście, {NAME_VOCATIVE}, można tę rzecz odesłać: jest na to 14 dni i nie trzeba podawać przyczyny. A jeśli piec ma dostać drugą szansę, pracownia może wybrać inny egzemplarz w tym samym szkliwie i przesłać zdjęcie właśnie tego, zanim wyjedzie. Tak czy inaczej, decyzja zapada dopiero wtedy, gdy kolor naprawdę się spodoba."
    },
    "k": "kolor colour zdjęcie photo szkliwo glaze odcień shade",
    "bodyShape": "plain",
@@ -3379,8 +3379,8 @@
     "pl": "Zwrot, prezent"
    },
    "body": {
-    "en": "{GREET}, {PAX}. Of course. A gift can come back within 14 days like anything from the studio, and no reason is needed. The refund goes to the card that paid for it, though, so if you'd rather the giver never knew, an exchange for another colour or pattern is the quieter way. Which would you prefer?",
-    "pl": "{GREET}, {PAX}. Oczywiście. Prezent można odesłać w ciągu 14 dni, jak każdą rzecz z pracowni, i bez podawania przyczyny. Pieniądze wrócą jednak na kartę osoby, która za niego zapłaciła, więc jeśli sprawa ma zostać między nami, dyskretniej będzie wymienić go na inny kolor albo wzór. Które rozwiązanie będzie lepsze?"
+    "en": "{GREET}, {NAME_VOCATIVE}. Of course. A gift can come back within 14 days like anything from the studio, and no reason is needed. The refund goes to the card that paid for it, though, so if you'd rather the giver never knew, an exchange for another colour or pattern is the quieter way. Which would you prefer?",
+    "pl": "{GREET}, {NAME_VOCATIVE}. Oczywiście. Prezent można odesłać w ciągu 14 dni, jak każdą rzecz z pracowni, i bez podawania przyczyny. Pieniądze wrócą jednak na kartę osoby, która za niego zapłaciła, więc jeśli sprawa ma zostać między nami, dyskretniej będzie wymienić go na inny kolor albo wzór. Które rozwiązanie będzie lepsze?"
    },
    "k": "prezent gift obdarowany recipient wymiana exchange dyskretnie",
    "bodyShape": "plain",
@@ -3398,8 +3398,8 @@
     "pl": "Zwrot, rzecz z personalizacją"
    },
    "body": {
-    "en": "{GREET}, {PAX}. A piece with a name on it is made for one person alone, and anything wrong with it is ours to put right, whether the glaze, the lettering or the shape. Could you send me a photo? If it's a change of mind rather than a fault, this is the one kind of piece we can't take back, because it was made to your words.",
-    "pl": "{GREET}, {PAX}. Rzecz z imieniem albo napisem powstaje dla jednej osoby, więc każda usterka to nasza sprawa: szkliwo, litery czy kształt. Wystarczy przesłać zdjęcie, a przygotujemy nowy egzemplarz. Jeśli chodzi o zmianę zdania, a nie o wadę, taka rzecz jest wyjątkiem od zwrotów, bo została wykonana na indywidualne zamówienie."
+    "en": "{GREET}, {NAME_VOCATIVE}. A piece with a name on it is made for one person alone, and anything wrong with it is ours to put right, whether the glaze, the lettering or the shape. Could you send me a photo? If it's a change of mind rather than a fault, this is the one kind of piece we can't take back, because it was made to your words.",
+    "pl": "{GREET}, {NAME_VOCATIVE}. Rzecz z imieniem albo napisem powstaje dla jednej osoby, więc każda usterka to nasza sprawa: szkliwo, litery czy kształt. Wystarczy przesłać zdjęcie, a przygotujemy nowy egzemplarz. Jeśli chodzi o zmianę zdania, a nie o wadę, taka rzecz jest wyjątkiem od zwrotów, bo została wykonana na indywidualne zamówienie."
    },
    "k": "personalizacja personalised imię name napis inscription",
    "bodyShape": "plain",
@@ -3417,8 +3417,8 @@
     "pl": "Zwrot po terminie, bon zamiast pieniędzy"
    },
    "body": {
-    "en": "{GREET}, {PAX}. Let me see what I can do. The usual 14 days have passed, but for an unused piece the studio can offer a credit for its full price, to spend in the shop or on a workshop within a year. Shall I set that up for you?",
-    "pl": "{GREET}, {PAX}. Zobaczę, co da się zrobić. Zwykłe 14 dni już minęło, ale za nieużywaną rzecz pracownia może wystawić bon na pełną kwotę, do wykorzystania w sklepie albo na warsztatach przez rok. Przygotować go?"
+    "en": "{GREET}, {NAME_VOCATIVE}. Let me see what I can do. The usual 14 days have passed, but for an unused piece the studio can offer a credit for its full price, to spend in the shop or on a workshop within a year. Shall I set that up for you?",
+    "pl": "{GREET}, {NAME_VOCATIVE}. Zobaczę, co da się zrobić. Zwykłe 14 dni już minęło, ale za nieużywaną rzecz pracownia może wystawić bon na pełną kwotę, do wykorzystania w sklepie albo na warsztatach przez rok. Przygotować go?"
    },
    "k": "po terminie late bon credit voucher nieużywany unused",
    "bodyShape": "plain",
@@ -3436,8 +3436,8 @@
     "pl": "Zwrot po terminie, rzecz już w użyciu"
    },
    "body": {
-    "en": "Thank you for asking, {PAX}, and I'm sorry this isn't the answer you hoped for. Once the 14 days have passed and a piece has been in use, the studio can't take it back. If anything is wrong with the piece itself, though, that's different: a fault is ours to put right, and one photo is all I need to begin.",
-    "pl": "Dziękuję za pytanie, {PAX}, i przykro mi, że odpowiedź nie jest inna. Po 14 dniach rzeczy, która była już w użyciu, pracownia nie może przyjąć z powrotem. Co innego, jeśli coś jest z nią nie tak: za wady zawsze odpowiadamy, a na początek wystarczy jedno zdjęcie."
+    "en": "Thank you for asking, {NAME_VOCATIVE}, and I'm sorry this isn't the answer you hoped for. Once the 14 days have passed and a piece has been in use, the studio can't take it back. If anything is wrong with the piece itself, though, that's different: a fault is ours to put right, and one photo is all I need to begin.",
+    "pl": "Dziękuję za pytanie, {NAME_VOCATIVE}, i przykro mi, że odpowiedź nie jest inna. Po 14 dniach rzeczy, która była już w użyciu, pracownia nie może przyjąć z powrotem. Co innego, jeśli coś jest z nią nie tak: za wady zawsze odpowiadamy, a na początek wystarczy jedno zdjęcie."
    },
    "k": "po terminie late używany used wada fault",
    "bodyShape": "plain",
@@ -3472,8 +3472,8 @@
     "pl": "Pomyłka w paczce, odesłanie na nasz koszt"
    },
    "body": {
-    "en": "{GREET}, {PAX}. I'm sorry, that's our mistake at the packing table. The right piece leaves the studio within two working days, and a courier will collect the other one from your door at our cost, on whichever working day suits you, bringing the label along. Which day would be best?",
-    "pl": "{GREET}, {PAX}. Przepraszam, to pomyłka przy pakowaniu. Właściwa rzecz wyjedzie z pracowni w ciągu dwóch dni roboczych, a tę drugą kurier odbierze spod drzwi na nasz koszt, w wybrany dzień roboczy, z gotową etykietą. Kiedy kurier może przyjechać?"
+    "en": "{GREET}, {NAME_VOCATIVE}. I'm sorry, that's our mistake at the packing table. The right piece leaves the studio within two working days, and a courier will collect the other one from your door at our cost, on whichever working day suits you, bringing the label along. Which day would be best?",
+    "pl": "{GREET}, {NAME_VOCATIVE}. Przepraszam, to pomyłka przy pakowaniu. Właściwa rzecz wyjedzie z pracowni w ciągu dwóch dni roboczych, a tę drugą kurier odbierze spod drzwi na nasz koszt, w wybrany dzień roboczy, z gotową etykietą. Kiedy kurier może przyjechać?"
    },
    "k": "pomyłka mistake wrong inny zamiana swap koszt cost",
    "bodyShape": "plain",
@@ -3492,8 +3492,8 @@
     "pl": "Stłuczone w drodze, bez odsyłania"
    },
    "body": {
-    "en": "Two photos are all we need, {PAX}: one of the piece and one of the box it came in. Then it's a new one or your money back, whichever you'd prefer, and the broken piece needn't travel again. If you've a plant pot at home, the shards make a very good drainage layer at the bottom of it.",
-    "pl": "Wystarczą dwa zdjęcia, {PAX}: uszkodzonej rzeczy i kartonu, w którym przyszła. Potem do wyboru jest nowy egzemplarz albo zwrot pieniędzy, a stłuczonej rzeczy nie trzeba nigdzie odsyłać. Skorupy świetnie sprawdzą się za to jako drenaż na dnie doniczki."
+    "en": "Two photos are all we need, {NAME_VOCATIVE}: one of the piece and one of the box it came in. Then it's a new one or your money back, whichever you'd prefer, and the broken piece needn't travel again. If you've a plant pot at home, the shards make a very good drainage layer at the bottom of it.",
+    "pl": "Wystarczą dwa zdjęcia, {NAME_VOCATIVE}: uszkodzonej rzeczy i kartonu, w którym przyszła. Potem do wyboru jest nowy egzemplarz albo zwrot pieniędzy, a stłuczonej rzeczy nie trzeba nigdzie odsyłać. Skorupy świetnie sprawdzą się za to jako drenaż na dnie doniczki."
    },
    "k": "stłuczone broken zdjęcia photos skorupy shards drenaż",
    "bodyShape": "plain",
@@ -3528,8 +3528,8 @@
     "pl": "Reklamacja, prośba o zdjęcie"
    },
    "body": {
-    "en": "{GREET}, {PAX}. I'm sorry the piece isn't as it should be, and thank you for telling us. Could you send me a photo or two, in daylight if you can, and a line about what you've noticed? You'll have our answer within 14 days, and usually within three.",
-    "pl": "{GREET}, {PAX}. Przykro mi, że coś jest nie tak, i dziękuję za sygnał. Proszę o jedno lub dwa zdjęcia, najlepiej przy dziennym świetle, i kilka słów o tym, co widać. Odpowiedź przyjdzie w ciągu 14 dni, a zwykle już w ciągu trzech."
+    "en": "{GREET}, {NAME_VOCATIVE}. I'm sorry the piece isn't as it should be, and thank you for telling us. Could you send me a photo or two, in daylight if you can, and a line about what you've noticed? You'll have our answer within 14 days, and usually within three.",
+    "pl": "{GREET}, {NAME_VOCATIVE}. Przykro mi, że coś jest nie tak, i dziękuję za sygnał. Proszę o jedno lub dwa zdjęcia, najlepiej przy dziennym świetle, i kilka słów o tym, co widać. Odpowiedź przyjdzie w ciągu 14 dni, a zwykle już w ciągu trzech."
    },
    "k": "reklamacja complaint zdjęcie photo wada fault",
    "bodyShape": "plain",
@@ -3548,8 +3548,8 @@
     "pl": "Reklamacja, przyjęta"
    },
    "body": {
-    "en": "Thank you, {PAX}. Your complaint is with the studio now, and the photos will be looked at by the person who made the piece. You'll have our answer within 14 days, and usually within three.\n\nKind regards,\n{AGENT}",
-    "pl": "Dziękuję, {PAX}. Reklamacja jest już w pracowni, a zdjęcia obejrzy osoba, która tę rzecz wykonała. Odpowiedź przyjdzie w ciągu 14 dni, zwykle w ciągu trzech.\n\nPozdrawiam serdecznie,\n{AGENT}"
+    "en": "Thank you, {NAME_VOCATIVE}. Your complaint is with the studio now, and the photos will be looked at by the person who made the piece. You'll have our answer within 14 days, and usually within three.\n\nKind regards,\n{AGENT}",
+    "pl": "Dziękuję, {NAME_VOCATIVE}. Reklamacja jest już w pracowni, a zdjęcia obejrzy osoba, która tę rzecz wykonała. Odpowiedź przyjdzie w ciągu 14 dni, zwykle w ciągu trzech.\n\nPozdrawiam serdecznie,\n{AGENT}"
    },
    "k": "przyjęto received zgłoszenie report termin odpowiedź reply",
    "bodyShape": "plain",
@@ -3567,8 +3567,8 @@
     "pl": "Stan reklamacji, jeszcze w pracowni"
    },
    "body": {
-    "en": "Thank you for checking, {PAX}. Your complaint reached us on [date] and is with the studio now, so you'll have our answer by [date] at the latest, and very likely sooner. I'll write the moment it's decided.",
-    "pl": "Dziękuję za pytanie, {PAX}. Reklamacja dotarła do nas [data] i jest teraz w pracowni, więc odpowiedź przyjdzie najpóźniej [data], a najpewniej wcześniej. Napiszę, gdy tylko zapadnie decyzja."
+    "en": "Thank you for checking, {NAME_VOCATIVE}. Your complaint reached us on [date] and is with the studio now, so you'll have our answer by [date] at the latest, and very likely sooner. I'll write the moment it's decided.",
+    "pl": "Dziękuję za pytanie, {NAME_VOCATIVE}. Reklamacja dotarła do nas [data] i jest teraz w pracowni, więc odpowiedź przyjdzie najpóźniej [data], a najpewniej wcześniej. Napiszę, gdy tylko zapadnie decyzja."
    },
    "note": {
     "en": "The second date is the first plus 14 days.",
@@ -3591,8 +3591,8 @@
     "pl": "Reklamacja, uznana"
    },
    "body": {
-    "en": "{GREET}, {PAX}. Good news: the studio has looked at the photos and agrees that the piece isn't as it should be. Would you like a new one, which leaves the studio within two working days, or your money back on the card?",
-    "pl": "{GREET}, {PAX}. Dobra wiadomość: pracownia obejrzała zdjęcia i przyznaje, że ta rzecz nie jest taka, jaka powinna być. Co będzie lepsze: nowy egzemplarz, który wyjedzie z pracowni w ciągu dwóch dni roboczych, czy zwrot pieniędzy na kartę?"
+    "en": "{GREET}, {NAME_VOCATIVE}. Good news: the studio has looked at the photos and agrees that the piece isn't as it should be. Would you like a new one, which leaves the studio within two working days, or your money back on the card?",
+    "pl": "{GREET}, {NAME_VOCATIVE}. Dobra wiadomość: pracownia obejrzała zdjęcia i przyznaje, że ta rzecz nie jest taka, jaka powinna być. Co będzie lepsze: nowy egzemplarz, który wyjedzie z pracowni w ciągu dwóch dni roboczych, czy zwrot pieniędzy na kartę?"
    },
    "k": "uznana accepted decyzja decision nowa replacement pieniądze refund",
    "bodyShape": "plain",
@@ -3646,8 +3646,8 @@
     "pl": "Kolor, różnica czy wada"
    },
    "body": {
-    "en": "{GREET}, {PAX}. Every piece is glazed by hand and then handed over to the kiln, which has opinions of its own, and every screen shows colour a little differently too. A shade lighter or deeper than the photo is the kiln at work; a bare patch, or a colour quite unlike the page, is a fault and ours to put right. Could you send me a photo, so I can tell which this is? And if the shade isn't to your taste, it can come back within the usual 14 days.",
-    "pl": "{GREET}, {PAX}. Każda rzecz jest szkliwiona ręcznie, a potem trafia do pieca, który ma własne zdanie; do tego każdy ekran pokazuje kolory trochę po swojemu. Odcień jaśniejszy lub ciemniejszy niż na zdjęciu to praca pieca. Miejsce bez szkliwa albo kolor zupełnie inny niż na stronie to już wada i za nią odpowiadamy. Proszę o zdjęcie, żeby było wiadomo, o który przypadek chodzi. A jeśli ten odcień nie przypadł do gustu, można skorzystać ze zwykłych 14 dni na zwrot."
+    "en": "{GREET}, {NAME_VOCATIVE}. Every piece is glazed by hand and then handed over to the kiln, which has opinions of its own, and every screen shows colour a little differently too. A shade lighter or deeper than the photo is the kiln at work; a bare patch, or a colour quite unlike the page, is a fault and ours to put right. Could you send me a photo, so I can tell which this is? And if the shade isn't to your taste, it can come back within the usual 14 days.",
+    "pl": "{GREET}, {NAME_VOCATIVE}. Każda rzecz jest szkliwiona ręcznie, a potem trafia do pieca, który ma własne zdanie; do tego każdy ekran pokazuje kolory trochę po swojemu. Odcień jaśniejszy lub ciemniejszy niż na zdjęciu to praca pieca. Miejsce bez szkliwa albo kolor zupełnie inny niż na stronie to już wada i za nią odpowiadamy. Proszę o zdjęcie, żeby było wiadomo, o który przypadek chodzi. A jeśli ten odcień nie przypadł do gustu, można skorzystać ze zwykłych 14 dni na zwrot."
    },
    "k": "kolor colour odcień shade ekran screen zdjęcie photo piec kiln",
    "bodyShape": "plain",
@@ -3665,8 +3665,8 @@
     "pl": "Każda sztuka, ślady ręki"
    },
    "body": {
-    "en": "Thank you for looking so closely, {PAX}. What you've found is part of how the piece was made: a bare ring at the foot where it was held for dipping, a drop where the glaze ran a little in the kiln, a faint line from the potter's fingers on the wheel. Each of them is as safe in use and in the dishwasher as the rest of the piece. If it isn't what you hoped for, though, it can come back within 14 days, no reason needed.",
-    "pl": "Dziękuję za tak uważne spojrzenie, {PAX}. To, co widać, jest częścią tego, jak ta rzecz powstała: goły pierścień na stopce, za który trzymano ją przy zanurzaniu w szkliwie, kropla tam, gdzie szkliwo w piecu lekko spłynęło, delikatna linia od palców na kole. Nic z tego nie przeszkadza w używaniu ani w myciu, także w zmywarce. Jeśli jednak to nie to, na co się czekało, można ją odesłać w ciągu 14 dni, bez podawania przyczyny."
+    "en": "Thank you for looking so closely, {NAME_VOCATIVE}. What you've found is part of how the piece was made: a bare ring at the foot where it was held for dipping, a drop where the glaze ran a little in the kiln, a faint line from the potter's fingers on the wheel. Each of them is as safe in use and in the dishwasher as the rest of the piece. If it isn't what you hoped for, though, it can come back within 14 days, no reason needed.",
+    "pl": "Dziękuję za tak uważne spojrzenie, {NAME_VOCATIVE}. To, co widać, jest częścią tego, jak ta rzecz powstała: goły pierścień na stopce, za który trzymano ją przy zanurzaniu w szkliwie, kropla tam, gdzie szkliwo w piecu lekko spłynęło, delikatna linia od palców na kole. Nic z tego nie przeszkadza w używaniu ani w myciu, także w zmywarce. Jeśli jednak to nie to, na co się czekało, można ją odesłać w ciągu 14 dni, bez podawania przyczyny."
    },
    "k": "ślady marks ręcznie handmade kropla drop stopka foot koło wheel",
    "bodyShape": "plain",
@@ -3684,8 +3684,8 @@
     "pl": "Przeciekający kubek, pierwsze sprawdzenie"
    },
    "body": {
-    "en": "I'm sorry, {PAX}. A mug should hold tea and nothing else, so let's find out what's happening. One thing first: a cold drink on a warm day can bead the outside with condensation that looks very like a leak.\n\nIf the base is wet with hot tea inside, that's a fault. Could you send me a photo of the base held against the light? A hairline crack is easiest to see that way.",
-    "pl": "Przykro mi, {PAX}. Kubek ma trzymać herbatę i nic poza tym, więc zaraz to wyjaśnimy. Najpierw jedna rzecz: zimny napój w ciepły dzień potrafi pokryć ścianki skroploną parą, która wygląda zupełnie jak przeciek.\n\nJeśli jednak dno robi się mokre przy gorącej herbacie, to wada. Proszę o zdjęcie spodu pod światło; włoskowate pęknięcie widać wtedy najlepiej."
+    "en": "I'm sorry, {NAME_VOCATIVE}. A mug should hold tea and nothing else, so let's find out what's happening. One thing first: a cold drink on a warm day can bead the outside with condensation that looks very like a leak.\n\nIf the base is wet with hot tea inside, that's a fault. Could you send me a photo of the base held against the light? A hairline crack is easiest to see that way.",
+    "pl": "Przykro mi, {NAME_VOCATIVE}. Kubek ma trzymać herbatę i nic poza tym, więc zaraz to wyjaśnimy. Najpierw jedna rzecz: zimny napój w ciepły dzień potrafi pokryć ścianki skroploną parą, która wygląda zupełnie jak przeciek.\n\nJeśli jednak dno robi się mokre przy gorącej herbacie, to wada. Proszę o zdjęcie spodu pod światło; włoskowate pęknięcie widać wtedy najlepiej."
    },
    "k": "przecieka leaks mokry wet pęknięcie crack spód base para condensation",
    "bodyShape": "plain",
@@ -3704,8 +3704,8 @@
     "pl": "Przeciekający kubek, nowy w drodze"
    },
    "body": {
-    "en": "Thank you for the photo, {PAX}. That's a hairline crack in the base, and a fault on our side. A new mug leaves the studio within two working days. The old one needn't come back, and it will make a perfectly good home for pens, or for a few flowers that don't mind a damp saucer.",
-    "pl": "Dziękuję za zdjęcie, {PAX}. To włoskowate pęknięcie w dnie, czyli wada po naszej stronie. Nowy kubek wyjedzie z pracowni w ciągu dwóch dni roboczych. Starego nie trzeba odsyłać: świetnie posłuży jako przybornik na długopisy albo, na podstawce, jako wazonik dla kilku kwiatków."
+    "en": "Thank you for the photo, {NAME_VOCATIVE}. That's a hairline crack in the base, and a fault on our side. A new mug leaves the studio within two working days. The old one needn't come back, and it will make a perfectly good home for pens, or for a few flowers that don't mind a damp saucer.",
+    "pl": "Dziękuję za zdjęcie, {NAME_VOCATIVE}. To włoskowate pęknięcie w dnie, czyli wada po naszej stronie. Nowy kubek wyjedzie z pracowni w ciągu dwóch dni roboczych. Starego nie trzeba odsyłać: świetnie posłuży jako przybornik na długopisy albo, na podstawce, jako wazonik dla kilku kwiatków."
    },
    "k": "nowy replacement pęknięcie crack wymiana kubek mug",
    "bodyShape": "plain",
@@ -3724,8 +3724,8 @@
     "pl": "Odpadło ucho, nowa rzecz"
    },
    "body": {
-    "en": "I'm so sorry, {PAX}. A handle should never let go, so this is a fault, and ours to put right. Could you send me a photo of the mug and the handle? And please don't be tempted to glue it back for hot drinks: a handle that has let go once can let go again, and with hot tea inside that's a risk we'd rather you didn't take.",
-    "pl": "Bardzo przykro mi, {PAX}. Ucho nie powinno nigdy odpaść, więc to wada i za nią odpowiadamy. Proszę o zdjęcie kubka i ucha. I lepiej nie sklejać go z myślą o gorących napojach: ucho, które raz puściło, może puścić znowu, a z gorącą herbatą w środku szkoda ryzykować."
+    "en": "I'm so sorry, {NAME_VOCATIVE}. A handle should never let go, so this is a fault, and ours to put right. Could you send me a photo of the mug and the handle? And please don't be tempted to glue it back for hot drinks: a handle that has let go once can let go again, and with hot tea inside that's a risk we'd rather you didn't take.",
+    "pl": "Bardzo przykro mi, {NAME_VOCATIVE}. Ucho nie powinno nigdy odpaść, więc to wada i za nią odpowiadamy. Proszę o zdjęcie kubka i ucha. I lepiej nie sklejać go z myślą o gorących napojach: ucho, które raz puściło, może puścić znowu, a z gorącą herbatą w środku szkoda ryzykować."
    },
    "k": "ucho handle odpadło klej glue kubek mug",
    "bodyShape": "plain",
@@ -3743,8 +3743,8 @@
     "pl": "Ucho, odpadło już w drodze"
    },
    "body": {
-    "en": "If the handle was already off when you opened the box, {PAX}, it counts as broken in transit, which is simpler still. Two photos, one of the mug and one of the box, and then it's a new one or your money back, with nothing to send back.",
-    "pl": "Jeśli ucho było odłamane już po otwarciu paczki, {PAX}, traktujemy to jak uszkodzenie w transporcie, a wtedy wszystko idzie jeszcze prościej. Wystarczą dwa zdjęcia, kubka i kartonu, a potem do wyboru jest nowy egzemplarz albo zwrot pieniędzy, bez odsyłania czegokolwiek."
+    "en": "If the handle was already off when you opened the box, {NAME_VOCATIVE}, it counts as broken in transit, which is simpler still. Two photos, one of the mug and one of the box, and then it's a new one or your money back, with nothing to send back.",
+    "pl": "Jeśli ucho było odłamane już po otwarciu paczki, {NAME_VOCATIVE}, traktujemy to jak uszkodzenie w transporcie, a wtedy wszystko idzie jeszcze prościej. Wystarczą dwa zdjęcia, kubka i kartonu, a potem do wyboru jest nowy egzemplarz albo zwrot pieniędzy, bez odsyłania czegokolwiek."
    },
    "k": "transport transit dostawa delivery karton box odłamane",
    "bodyShape": "plain",
@@ -3762,8 +3762,8 @@
     "pl": "Brak w paczce, jeszcze jedno spojrzenie"
    },
    "body": {
-    "en": "I'm sorry, {PAX}, let me put that right. Could I ask you to look once more through the paper at the bottom of the box? We wrap everything generously, and a small cup has been found hiding in a nest of paper before. If it isn't there, tell me which piece is missing, and it leaves the studio within two working days.",
-    "pl": "Przepraszam, {PAX}, zaraz to wyjaśnimy. Czy mogę prosić o jeszcze jedno przejrzenie papieru na dnie kartonu? Pakujemy bardzo hojnie i niejedna filiżanka ukryła się już w papierowym gnieździe. Jeśli i tam niczego nie ma, wystarczy napisać, której rzeczy brakuje, a brakująca rzecz wyjedzie z pracowni w ciągu dwóch dni roboczych."
+    "en": "I'm sorry, {NAME_VOCATIVE}, let me put that right. Could I ask you to look once more through the paper at the bottom of the box? We wrap everything generously, and a small cup has been found hiding in a nest of paper before. If it isn't there, tell me which piece is missing, and it leaves the studio within two working days.",
+    "pl": "Przepraszam, {NAME_VOCATIVE}, zaraz to wyjaśnimy. Czy mogę prosić o jeszcze jedno przejrzenie papieru na dnie kartonu? Pakujemy bardzo hojnie i niejedna filiżanka ukryła się już w papierowym gnieździe. Jeśli i tam niczego nie ma, wystarczy napisać, której rzeczy brakuje, a brakująca rzecz wyjedzie z pracowni w ciągu dwóch dni roboczych."
    },
    "k": "brak missing paczka parcel papier paper filiżanka cup",
    "bodyShape": "plain",
@@ -3781,8 +3781,8 @@
     "pl": "Pomyłka w paczce, zdjęcie do sprawdzenia"
    },
    "body": {
-    "en": "I'm sorry for the mix-up, {PAX}. Could you send me a photo of what arrived, with the label on the box? Two glazes can look like twins on the packing table, and the photo will help us see where it went wrong. Either way, the right piece leaves the studio within two working days.",
-    "pl": "Przepraszam za pomyłkę, {PAX}. Proszę o zdjęcie tego, co przyszło, razem z etykietą na kartonie. Na stole do pakowania dwa szkliwa potrafią wyglądać jak bliźniaki, a zdjęcie pomoże ustalić, gdzie nastąpił błąd. Tak czy inaczej, właściwa rzecz wyjedzie z pracowni w ciągu dwóch dni roboczych."
+    "en": "I'm sorry for the mix-up, {NAME_VOCATIVE}. Could you send me a photo of what arrived, with the label on the box? Two glazes can look like twins on the packing table, and the photo will help us see where it went wrong. Either way, the right piece leaves the studio within two working days.",
+    "pl": "Przepraszam za pomyłkę, {NAME_VOCATIVE}. Proszę o zdjęcie tego, co przyszło, razem z etykietą na kartonie. Na stole do pakowania dwa szkliwa potrafią wyglądać jak bliźniaki, a zdjęcie pomoże ustalić, gdzie nastąpił błąd. Tak czy inaczej, właściwa rzecz wyjedzie z pracowni w ciągu dwóch dni roboczych."
    },
    "k": "pomyłka mistake wrong inna other etykieta label",
    "bodyShape": "plain",
@@ -3800,8 +3800,8 @@
     "pl": "Karta po terminie, prośba do pracowni"
    },
    "body": {
-    "en": "{GREET}, {PAX}. Thank you for writing. Gift cards are valid for a year, and this one reached its date on [date]. I'd like to see what can be done, so I'm asking the studio today, and you'll hear from me by [date].",
-    "pl": "{GREET}, {PAX}. Dziękuję za wiadomość. Karty podarunkowe są ważne przez rok, a termin tej karty minął [data]. Chcę sprawdzić, co da się zrobić, więc jeszcze dziś pytam pracownię, a odpowiedź przyjdzie najpóźniej [data]."
+    "en": "{GREET}, {NAME_VOCATIVE}. Thank you for writing. Gift cards are valid for a year, and this one reached its date on [date]. I'd like to see what can be done, so I'm asking the studio today, and you'll hear from me by [date].",
+    "pl": "{GREET}, {NAME_VOCATIVE}. Dziękuję za wiadomość. Karty podarunkowe są ważne przez rok, a termin tej karty minął [data]. Chcę sprawdzić, co da się zrobić, więc jeszcze dziś pytam pracownię, a odpowiedź przyjdzie najpóźniej [data]."
    },
    "note": {
     "en": "Promise nothing beyond the answer: extending a card is the studio's decision.",
@@ -3823,8 +3823,8 @@
     "pl": "Nieudana płatność, druga próba"
    },
    "body": {
-    "en": "{GREET}, {PAX}. I'm sorry the payment didn't go through. Nothing was taken from your account, and the order is safe and waiting. I'll send you a new payment link now, and card, BLIK and bank transfer all work from it.",
-    "pl": "{GREET}, {PAX}. Przykro mi, że płatność się nie udała. Nic nie zostało pobrane, a zamówienie spokojnie czeka. Za chwilę prześlę nowy link do płatności; można nim zapłacić kartą, BLIKIEM albo przelewem."
+    "en": "{GREET}, {NAME_VOCATIVE}. I'm sorry the payment didn't go through. Nothing was taken from your account, and the order is safe and waiting. I'll send you a new payment link now, and card, BLIK and bank transfer all work from it.",
+    "pl": "{GREET}, {NAME_VOCATIVE}. Przykro mi, że płatność się nie udała. Nic nie zostało pobrane, a zamówienie spokojnie czeka. Za chwilę prześlę nowy link do płatności; można nim zapłacić kartą, BLIKIEM albo przelewem."
    },
    "note": {
     "en": "Check the payment panel first: say nothing was taken only when it shows so.",
@@ -3847,8 +3847,8 @@
     "pl": "Płatność nieudana, a bank ją pokazuje"
    },
    "body": {
-    "en": "Thank you for checking, {PAX}. What the bank is showing is a hold rather than a payment: the money was set aside for a moment and never reached us, and the bank releases it on its own. If it's still there after three working days, write to me and I'll take it up with the payment provider straight away.",
-    "pl": "Dziękuję za sprawdzenie, {PAX}. To, co widać w banku, to blokada, a nie płatność: pieniądze zostały na chwilę zarezerwowane, ale do nas nie dotarły, i bank sam je zwolni. Gdyby blokada była widoczna jeszcze po trzech dniach roboczych, wystarczy napisać, a od razu wyjaśnię to z operatorem płatności."
+    "en": "Thank you for checking, {NAME_VOCATIVE}. What the bank is showing is a hold rather than a payment: the money was set aside for a moment and never reached us, and the bank releases it on its own. If it's still there after three working days, write to me and I'll take it up with the payment provider straight away.",
+    "pl": "Dziękuję za sprawdzenie, {NAME_VOCATIVE}. To, co widać w banku, to blokada, a nie płatność: pieniądze zostały na chwilę zarezerwowane, ale do nas nie dotarły, i bank sam je zwolni. Gdyby blokada była widoczna jeszcze po trzech dniach roboczych, wystarczy napisać, a od razu wyjaśnię to z operatorem płatności."
    },
    "k": "blokada hold bank pobrano charged operator provider",
    "bodyShape": "plain",
@@ -3866,8 +3866,8 @@
     "pl": "Podwójna płatność, druga wraca dziś"
    },
    "body": {
-    "en": "{GREET}, {PAX}. I can see both payments, and I'm sorry for the fright. The second one goes back to your card today, and banks usually show it within three working days. The order itself is paid once and carries on as planned.",
-    "pl": "{GREET}, {PAX}. Widzę obie płatności i przepraszam za niepotrzebny niepokój. Druga wróci na kartę jeszcze dziś, a bank zwykle pokazuje ją w ciągu trzech dni roboczych. Samo zamówienie jest opłacone raz i idzie dalej zgodnie z planem."
+    "en": "{GREET}, {NAME_VOCATIVE}. I can see both payments, and I'm sorry for the fright. The second one goes back to your card today, and banks usually show it within three working days. The order itself is paid once and carries on as planned.",
+    "pl": "{GREET}, {NAME_VOCATIVE}. Widzę obie płatności i przepraszam za niepotrzebny niepokój. Druga wróci na kartę jeszcze dziś, a bank zwykle pokazuje ją w ciągu trzech dni roboczych. Samo zamówienie jest opłacone raz i idzie dalej zgodnie z planem."
    },
    "k": "podwójna twice dwa razy double obciążenie charge",
    "bodyShape": "plain",
@@ -3906,8 +3906,8 @@
     "pl": "Przelew, jeszcze nie dotarł"
    },
    "body": {
-    "en": "Thank you, {PAX}. A transfer between two banks can take a working day to arrive, and a little longer over a weekend, so there's no cause for worry yet. The order waits three days for it, and I'll keep an eye on it; the moment the money arrives, the order goes to the packing table.",
-    "pl": "Dziękuję, {PAX}. Przelew między dwoma bankami potrafi iść dzień roboczy, a przez weekend trochę dłużej, więc na razie nie ma powodu do niepokoju. Zamówienie czeka na płatność trzy dni i będę tego pilnować; gdy tylko pieniądze dotrą, zamówienie trafi na stół do pakowania."
+    "en": "Thank you, {NAME_VOCATIVE}. A transfer between two banks can take a working day to arrive, and a little longer over a weekend, so there's no cause for worry yet. The order waits three days for it, and I'll keep an eye on it; the moment the money arrives, the order goes to the packing table.",
+    "pl": "Dziękuję, {NAME_VOCATIVE}. Przelew między dwoma bankami potrafi iść dzień roboczy, a przez weekend trochę dłużej, więc na razie nie ma powodu do niepokoju. Zamówienie czeka na płatność trzy dni i będę tego pilnować; gdy tylko pieniądze dotrą, zamówienie trafi na stół do pakowania."
    },
    "k": "przelew transfer nie dotarł not arrived weekend księgowanie",
    "bodyShape": "plain",
@@ -3926,8 +3926,8 @@
     "pl": "Zwrot pieniędzy, jeszcze nie na koncie"
    },
    "body": {
-    "en": "Thank you for checking, {PAX}. The refund left us on [date], back to the card you paid with. Banks usually show it within three working days, so it should appear by [date]. If it hasn't by then, send me a line and I'll trace it with the payment provider myself.",
-    "pl": "Dziękuję za pytanie, {PAX}. Pieniądze wyszły od nas [data], na kartę, którą opłacono zamówienie. Bank zwykle pokazuje je w ciągu trzech dni roboczych, więc powinny być widoczne najpóźniej [data]. Gdyby do tego czasu ich nie było, wystarczy napisać, a osobiście wyjaśnię sprawę z operatorem płatności."
+    "en": "Thank you for checking, {NAME_VOCATIVE}. The refund left us on [date], back to the card you paid with. Banks usually show it within three working days, so it should appear by [date]. If it hasn't by then, send me a line and I'll trace it with the payment provider myself.",
+    "pl": "Dziękuję za pytanie, {NAME_VOCATIVE}. Pieniądze wyszły od nas [data], na kartę, którą opłacono zamówienie. Bank zwykle pokazuje je w ciągu trzech dni roboczych, więc powinny być widoczne najpóźniej [data]. Gdyby do tego czasu ich nie było, wystarczy napisać, a osobiście wyjaśnię sprawę z operatorem płatności."
    },
    "k": "zwrot refund konto statement bank karta card",
    "bodyShape": "plain",
@@ -3964,8 +3964,8 @@
     "pl": "Kod rabatowy, nie działa"
    },
    "body": {
-    "en": "Let me look into it, {PAX}. Could you send me the code exactly as you have it, and the message the basket shows when you enter it? More often than you'd think, it's a letter O standing in for a zero.",
-    "pl": "Zaraz to sprawdzę, {PAX}. Proszę o kod, przepisany znak po znaku, i komunikat, który pokazuje koszyk po jego wpisaniu. Częściej, niż mogłoby się wydawać, winna jest litera O udająca zero."
+    "en": "Let me look into it, {NAME_VOCATIVE}. Could you send me the code exactly as you have it, and the message the basket shows when you enter it? More often than you'd think, it's a letter O standing in for a zero.",
+    "pl": "Zaraz to sprawdzę, {NAME_VOCATIVE}. Proszę o kod, przepisany znak po znaku, i komunikat, który pokazuje koszyk po jego wpisaniu. Częściej, niż mogłoby się wydawać, winna jest litera O udająca zero."
    },
    "k": "kod code rabat discount koszyk basket błąd error",
    "bodyShape": "plain",
@@ -4017,8 +4017,8 @@
     "pl": "Dopisanie do zamówienia, dopłata"
    },
    "body": {
-    "en": "Of course, {PAX}. The piece is added to your order, and a link to pay for it is on its way by email: card, BLIK or bank transfer, whichever suits you. Everything will travel together in one parcel.",
-    "pl": "Oczywiście, {PAX}. Rzecz jest już dopisana do zamówienia, a link do dopłaty za nią przyjdzie mailem; można zapłacić kartą, BLIKIEM albo przelewem. Wszystko pojedzie razem, w jednej paczce."
+    "en": "Of course, {NAME_VOCATIVE}. The piece is added to your order, and a link to pay for it is on its way by email: card, BLIK or bank transfer, whichever suits you. Everything will travel together in one parcel.",
+    "pl": "Oczywiście, {NAME_VOCATIVE}. Rzecz jest już dopisana do zamówienia, a link do dopłaty za nią przyjdzie mailem; można zapłacić kartą, BLIKIEM albo przelewem. Wszystko pojedzie razem, w jednej paczce."
    },
    "k": "dopisać add dopłata extra link jedna paczka parcel",
    "bodyShape": "plain",
@@ -4036,8 +4036,8 @@
     "pl": "Anulowane zamówienie, zwrot pieniędzy"
    },
    "body": {
-    "en": "It's done, {PAX}: the order is cancelled, and the full amount goes back today the way you paid. Banks usually show it within three working days. I hope we'll see you again when the time is right.",
-    "pl": "Gotowe, {PAX}: zamówienie jest anulowane, a cała kwota wraca dziś tą samą drogą, którą przyszła. Bank zwykle pokazuje ją w ciągu trzech dni roboczych. Do zobaczenia przy innej okazji."
+    "en": "It's done, {NAME_VOCATIVE}: the order is cancelled, and the full amount goes back today the way you paid. Banks usually show it within three working days. I hope we'll see you again when the time is right.",
+    "pl": "Gotowe, {NAME_VOCATIVE}: zamówienie jest anulowane, a cała kwota wraca dziś tą samą drogą, którą przyszła. Bank zwykle pokazuje ją w ciągu trzech dni roboczych. Do zobaczenia przy innej okazji."
    },
    "k": "anulowanie cancel zwrot refund kwota amount",
    "bodyShape": "plain",
@@ -4055,8 +4055,8 @@
     "pl": "Płatność przyjęta, potwierdzenie"
    },
    "body": {
-    "en": "Your payment has arrived, {PAX}, and the order is confirmed. The confirmation and the invoice are on their way to the address on the order; if they aren't in your inbox within a quarter of an hour, the spam folder is worth a look, or I can send them again.",
-    "pl": "Płatność dotarła, {PAX}, a zamówienie jest potwierdzone. Potwierdzenie i faktura są już w drodze na adres z zamówienia. Gdyby nie było ich w skrzynce w ciągu kwadransa, warto zajrzeć do spamu, a w razie potrzeby wyślę je jeszcze raz."
+    "en": "Your payment has arrived, {NAME_VOCATIVE}, and the order is confirmed. The confirmation and the invoice are on their way to the address on the order; if they aren't in your inbox within a quarter of an hour, the spam folder is worth a look, or I can send them again.",
+    "pl": "Płatność dotarła, {NAME_VOCATIVE}, a zamówienie jest potwierdzone. Potwierdzenie i faktura są już w drodze na adres z zamówienia. Gdyby nie było ich w skrzynce w ciągu kwadransa, warto zajrzeć do spamu, a w razie potrzeby wyślę je jeszcze raz."
    },
    "k": "potwierdzenie confirmation opłacone paid mail email",
    "bodyShape": "plain",
@@ -4074,8 +4074,8 @@
     "pl": "Stłuczona rzecz, zwrot pieniędzy"
    },
    "body": {
-    "en": "Of course, {PAX}. The full price and the delivery go back to your card today, and banks usually show it within three working days. There's nothing to send back, and I'm sorry the piece never made it to your table.",
-    "pl": "Oczywiście, {PAX}. Cała kwota razem z kosztem dostawy wróci na kartę jeszcze dziś; bank zwykle pokazuje ją w ciągu trzech dni roboczych. Niczego nie trzeba odsyłać. Przykro mi, że ta rzecz nie zdążyła trafić na stół."
+    "en": "Of course, {NAME_VOCATIVE}. The full price and the delivery go back to your card today, and banks usually show it within three working days. There's nothing to send back, and I'm sorry the piece never made it to your table.",
+    "pl": "Oczywiście, {NAME_VOCATIVE}. Cała kwota razem z kosztem dostawy wróci na kartę jeszcze dziś; bank zwykle pokazuje ją w ciągu trzech dni roboczych. Niczego nie trzeba odsyłać. Przykro mi, że ta rzecz nie zdążyła trafić na stół."
    },
    "k": "stłuczona broken zwrot refund dostawa delivery",
    "bodyShape": "plain",
@@ -4127,8 +4127,8 @@
     "pl": "Kawiarnie i firmy, ceny i komplet próbny"
    },
    "body": {
-    "en": "{GREET}, {PAX}. Trade prices are 20 per cent off from 24 pieces and 30 per cent off from 100, in any of our glazes. Most cafes start with a three-piece sample set to try in real service, and its cost comes off the first order, so it pays for itself the moment the tables are laid.",
-    "pl": "{GREET}, {PAX}. Przy zamówieniu od 24 sztuk cena jest niższa o 20 procent, a od 100 sztuk o 30 procent, w każdym z naszych szkliw. Większość kawiarni zaczyna od trzyczęściowego kompletu próbnego, żeby sprawdzić go w codziennej pracy; jego koszt odejmujemy od pierwszego zamówienia, więc zwraca się, gdy tylko stoliki zostaną nakryte."
+    "en": "{GREET}, {NAME_VOCATIVE}. Trade prices are 20 per cent off from 24 pieces and 30 per cent off from 100, in any of our glazes. Most cafes start with a three-piece sample set to try in real service, and its cost comes off the first order, so it pays for itself the moment the tables are laid.",
+    "pl": "{GREET}, {NAME_VOCATIVE}. Przy zamówieniu od 24 sztuk cena jest niższa o 20 procent, a od 100 sztuk o 30 procent, w każdym z naszych szkliw. Większość kawiarni zaczyna od trzyczęściowego kompletu próbnego, żeby sprawdzić go w codziennej pracy; jego koszt odejmujemy od pierwszego zamówienia, więc zwraca się, gdy tylko stoliki zostaną nakryte."
    },
    "k": "hurt wholesale rabat discount kawiarnia cafe procent",
    "bodyShape": "plain",
@@ -4146,8 +4146,8 @@
     "pl": "Faktura, kopia mailem"
    },
    "body": {
-    "en": "{GREET}, {PAX}. Of course. A copy of the invoice is on its way to the address on the order and should arrive within a few minutes. If it hasn't come in a quarter of an hour, it's worth a look in the spam folder.",
-    "pl": "{GREET}, {PAX}. Oczywiście. Kopia faktury jest już w drodze na adres podany w zamówieniu i powinna dotrzeć w ciągu kilku minut. Gdyby nie przyszła w ciągu kwadransa, warto zajrzeć do folderu ze spamem."
+    "en": "{GREET}, {NAME_VOCATIVE}. Of course. A copy of the invoice is on its way to the address on the order and should arrive within a few minutes. If it hasn't come in a quarter of an hour, it's worth a look in the spam folder.",
+    "pl": "{GREET}, {NAME_VOCATIVE}. Oczywiście. Kopia faktury jest już w drodze na adres podany w zamówieniu i powinna dotrzeć w ciągu kilku minut. Gdyby nie przyszła w ciągu kwadransa, warto zajrzeć do folderu ze spamem."
    },
    "k": "kopia copy mail email spam duplikat",
    "bodyShape": "plain",
@@ -4182,8 +4182,8 @@
     "pl": "Faktury, kopie do kilku zamówień"
    },
    "body": {
-    "en": "Of course, {PAX}. Send me the order numbers, or the months they fall in, and every invoice will come to you in a single email, ready for your accountant.",
-    "pl": "Oczywiście, {PAX}. Wystarczy podać numery zamówień albo miesiące, których dotyczą, a wszystkie faktury przyjdą w jednej wiadomości, gotowe dla księgowości."
+    "en": "Of course, {NAME_VOCATIVE}. Send me the order numbers, or the months they fall in, and every invoice will come to you in a single email, ready for your accountant.",
+    "pl": "Oczywiście, {NAME_VOCATIVE}. Wystarczy podać numery zamówień albo miesiące, których dotyczą, a wszystkie faktury przyjdą w jednej wiadomości, gotowe dla księgowości."
    },
    "k": "kopie copies kilka several miesiąc month księgowa accountant",
    "bodyShape": "plain",
@@ -4201,8 +4201,8 @@
     "pl": "Faktura na firmę, dane do wystawienia"
    },
    "body": {
-    "en": "{GREET}, {PAX}. Certainly. Could you send me the company's full name, its address and its VAT number? I'll issue the invoice today and email it to you.\n\nKind regards,\n{AGENT}",
-    "pl": "{GREET}, {PAX}. Oczywiście. Proszę o pełną nazwę firmy, adres i NIP. Fakturę wystawię jeszcze dziś i prześlę mailem.\n\nPozdrawiam serdecznie,\n{AGENT}"
+    "en": "{GREET}, {NAME_VOCATIVE}. Certainly. Could you send me the company's full name, its address and its VAT number? I'll issue the invoice today and email it to you.\n\nKind regards,\n{AGENT}",
+    "pl": "{GREET}, {NAME_VOCATIVE}. Oczywiście. Proszę o pełną nazwę firmy, adres i NIP. Fakturę wystawię jeszcze dziś i prześlę mailem.\n\nPozdrawiam serdecznie,\n{AGENT}"
    },
    "k": "firma company nip vat biuro office",
    "bodyShape": "plain",
@@ -4238,8 +4238,8 @@
     "pl": "Faktura, poprawienie danych"
    },
    "body": {
-    "en": "Thank you, {PAX}. A correcting invoice is on its way by email. It puts right the details on the first one, and there's nothing more to do on your side.",
-    "pl": "Dziękuję, {PAX}. Faktura korygująca jest już w drodze mailem. Poprawia dane z pierwszej faktury i nic więcej nie trzeba robić."
+    "en": "Thank you, {NAME_VOCATIVE}. A correcting invoice is on its way by email. It puts right the details on the first one, and there's nothing more to do on your side.",
+    "pl": "Dziękuję, {NAME_VOCATIVE}. Faktura korygująca jest już w drodze mailem. Poprawia dane z pierwszej faktury i nic więcej nie trzeba robić."
    },
    "k": "korekta correction błąd mistake dane details",
    "bodyShape": "plain",
@@ -4257,8 +4257,8 @@
     "pl": "Dane do faktury, co przesłać"
    },
    "body": {
-    "en": "Of course, {PAX}. Could you send me the details exactly as they should appear: the name, the address and, for a company, the VAT number? A correcting invoice goes out by email today, and there's nothing to send back.",
-    "pl": "Oczywiście, {PAX}. Proszę o dane dokładnie w takiej postaci, w jakiej mają się znaleźć na fakturze: nazwę, adres, a w przypadku firmy także NIP. Faktura korygująca wyjdzie mailem jeszcze dziś i niczego nie trzeba odsyłać."
+    "en": "Of course, {NAME_VOCATIVE}. Could you send me the details exactly as they should appear: the name, the address and, for a company, the VAT number? A correcting invoice goes out by email today, and there's nothing to send back.",
+    "pl": "Oczywiście, {NAME_VOCATIVE}. Proszę o dane dokładnie w takiej postaci, w jakiej mają się znaleźć na fakturze: nazwę, adres, a w przypadku firmy także NIP. Faktura korygująca wyjdzie mailem jeszcze dziś i niczego nie trzeba odsyłać."
    },
    "k": "dane details nazwa name adres address nip vat",
    "bodyShape": "plain",
@@ -4440,8 +4440,8 @@
     "pl": "Pielęgnacja, szkliwo a żywność"
    },
    "body": {
-    "en": "{GREET}, {PAX}. Yes. Every glaze we use is lead-free and made for food and drink, so hot soup, lemon tea and the morning's orange juice are all quite at home in it.",
-    "pl": "{GREET}, {PAX}. Tak. Wszystkie nasze szkliwa są bezołowiowe i przeznaczone do kontaktu z żywnością, więc gorąca zupa, herbata z cytryną i poranny sok pomarańczowy czują się w nich jak u siebie."
+    "en": "{GREET}, {NAME_VOCATIVE}. Yes. Every glaze we use is lead-free and made for food and drink, so hot soup, lemon tea and the morning's orange juice are all quite at home in it.",
+    "pl": "{GREET}, {NAME_VOCATIVE}. Tak. Wszystkie nasze szkliwa są bezołowiowe i przeznaczone do kontaktu z żywnością, więc gorąca zupa, herbata z cytryną i poranny sok pomarańczowy czują się w nich jak u siebie."
    },
    "k": "szkliwo glaze ołów lead bezpieczne safe żywność food jedzenie",
    "bodyShape": "plain",
@@ -4580,8 +4580,8 @@
     "pl": "Pielęgnacja, gdy odpadnie ucho"
    },
    "body": {
-    "en": "I'm so sorry, {PAX}, and we'll put it right. A photo of the mug and one of the handle is all we need. Until then, it's best not to glue it for drinking: household glue isn't made for hot tea or the dishwasher. As a pencil pot on a desk, though, a glued mug will serve for years.",
-    "pl": "Bardzo mi przykro, {PAX}. Oczywiście to naprawimy, a wystarczy do tego zdjęcie kubka i ucha, które odpadło. Do picia lepiej go nie kleić, bo zwykły klej nie znosi gorącej herbaty ani zmywarki. Za to jako przybornik na ołówki sklejony kubek posłuży na biurku całe lata."
+    "en": "I'm so sorry, {NAME_VOCATIVE}, and we'll put it right. A photo of the mug and one of the handle is all we need. Until then, it's best not to glue it for drinking: household glue isn't made for hot tea or the dishwasher. As a pencil pot on a desk, though, a glued mug will serve for years.",
+    "pl": "Bardzo mi przykro, {NAME_VOCATIVE}. Oczywiście to naprawimy, a wystarczy do tego zdjęcie kubka i ucha, które odpadło. Do picia lepiej go nie kleić, bo zwykły klej nie znosi gorącej herbaty ani zmywarki. Za to jako przybornik na ołówki sklejony kubek posłuży na biurku całe lata."
    },
    "k": "ucho handle odpadło came off klej glue naprawa repair",
    "bodyShape": "plain",
@@ -4600,8 +4600,8 @@
     "pl": "Każda sztuka jest inna"
    },
    "body": {
-    "en": "{GREET}, {PAX}. That's the kiln at work rather than a fault. Every piece is glazed by hand, and in the firing the glaze pools and runs a little differently each time, so no two of our mugs are quite alike and the photo shows one of them. If the difference is more than you'd like, a return is of course open to you.",
-    "pl": "{GREET}, {PAX}. To sprawka pieca, nie wada. Każdą rzecz szkliwimy ręcznie, a w piecu szkliwo za każdym razem układa się trochę inaczej, dlatego nie ma dwóch identycznych kubków, a zdjęcie pokazuje jeden z nich. Jeśli różnica okaże się zbyt duża, oczywiście można skorzystać ze zwrotu."
+    "en": "{GREET}, {NAME_VOCATIVE}. That's the kiln at work rather than a fault. Every piece is glazed by hand, and in the firing the glaze pools and runs a little differently each time, so no two of our mugs are quite alike and the photo shows one of them. If the difference is more than you'd like, a return is of course open to you.",
+    "pl": "{GREET}, {NAME_VOCATIVE}. To sprawka pieca, nie wada. Każdą rzecz szkliwimy ręcznie, a w piecu szkliwo za każdym razem układa się trochę inaczej, dlatego nie ma dwóch identycznych kubków, a zdjęcie pokazuje jeden z nich. Jeśli różnica okaże się zbyt duża, oczywiście można skorzystać ze zwrotu."
    },
    "k": "różnica difference kolor colour zdjęcie photo inny unique ręcznie handmade",
    "bodyShape": "plain",
@@ -4827,8 +4827,8 @@
     "pl": "Personalizacja, prosto z pieca"
    },
    "body": {
-    "en": "{GREET}, {PAX}. Your mug came out of the kiln this morning, and the name has fired beautifully into the glaze. It leaves the studio today, and this link will follow it all the way to you: [tracking link]\n\nKind regards,\n{AGENT}",
-    "pl": "{GREET}, {PAX}. Kubek wyszedł dziś rano z pieca, a imię pięknie wtopiło się w szkliwo. Jeszcze dziś wyjeżdża z pracowni, a pod tym linkiem widać całą jego drogę: [link do śledzenia]\n\nPozdrawiam serdecznie,\n{AGENT}"
+    "en": "{GREET}, {NAME_VOCATIVE}. Your mug came out of the kiln this morning, and the name has fired beautifully into the glaze. It leaves the studio today, and this link will follow it all the way to you: [tracking link]\n\nKind regards,\n{AGENT}",
+    "pl": "{GREET}, {NAME_VOCATIVE}. Kubek wyszedł dziś rano z pieca, a imię pięknie wtopiło się w szkliwo. Jeszcze dziś wyjeżdża z pracowni, a pod tym linkiem widać całą jego drogę: [link do śledzenia]\n\nPozdrawiam serdecznie,\n{AGENT}"
    },
    "k": "gotowy ready wysłany sent piec kiln link śledzenie tracking",
    "bodyShape": "plain",
@@ -4916,8 +4916,8 @@
     "pl": "Warsztaty, zapis potwierdzony"
    },
    "body": {
-    "en": "{GREET}, {PAX}. You're booked for the wheel class on [date] at 18:00. Aprons and clay are waiting at the studio, so comfortable clothes and short nails are all you need to bring. Your pieces will be fired, glazed and ready to collect about three weeks later.",
-    "pl": "{GREET}, {PAX}. Miejsce na warsztatach z toczenia na kole [data] o 18:00 jest zarezerwowane. Fartuchy i glina czekają w pracowni; wystarczy wygodne ubranie i krótkie paznokcie. Prace po wypaleniu i szkliwieniu będą gotowe do odbioru po około trzech tygodniach."
+    "en": "{GREET}, {NAME_VOCATIVE}. You're booked for the wheel class on [date] at 18:00. Aprons and clay are waiting at the studio, so comfortable clothes and short nails are all you need to bring. Your pieces will be fired, glazed and ready to collect about three weeks later.",
+    "pl": "{GREET}, {NAME_VOCATIVE}. Miejsce na warsztatach z toczenia na kole [data] o 18:00 jest zarezerwowane. Fartuchy i glina czekają w pracowni; wystarczy wygodne ubranie i krótkie paznokcie. Prace po wypaleniu i szkliwieniu będą gotowe do odbioru po około trzech tygodniach."
    },
    "k": "zapis booking potwierdzenie confirmed koło wheel rezerwacja reserved",
    "bodyShape": "plain",
@@ -5088,8 +5088,8 @@
     "pl": "Warsztaty, prace do odbioru"
    },
    "body": {
-    "en": "{GREET}, {PAX}. Your pieces are out of the kiln and ready to collect at the studio, Tuesday to Saturday, 11:00 to 19:00. We'll keep them safe for two months, and if the studio is hard to reach, they can come to you by courier instead, at the usual delivery price.",
-    "pl": "{GREET}, {PAX}. Prace są już po wypale i czekają na odbiór w pracowni, od wtorku do soboty, od 11:00 do 19:00. Przechowamy je przez dwa miesiące, a gdyby trudno było do nas dotrzeć, mogą przyjechać kurierem w zwykłej cenie dostawy."
+    "en": "{GREET}, {NAME_VOCATIVE}. Your pieces are out of the kiln and ready to collect at the studio, Tuesday to Saturday, 11:00 to 19:00. We'll keep them safe for two months, and if the studio is hard to reach, they can come to you by courier instead, at the usual delivery price.",
+    "pl": "{GREET}, {NAME_VOCATIVE}. Prace są już po wypale i czekają na odbiór w pracowni, od wtorku do soboty, od 11:00 do 19:00. Przechowamy je przez dwa miesiące, a gdyby trudno było do nas dotrzeć, mogą przyjechać kurierem w zwykłej cenie dostawy."
    },
    "k": "odbiór collect gotowe ready prace pieces godziny hours",
    "bodyShape": "plain",
@@ -5141,8 +5141,8 @@
     "pl": "Warsztaty, praca pękła w piecu"
    },
    "body": {
-    "en": "I'm so sorry, {PAX}. One of your pieces cracked in the firing. Clay sometimes hides a tiny pocket of air or a drop of water, and the kiln is where it finds its way out; it is rarely anything the hands did at the wheel. Your other pieces came through and are waiting for you at the studio.",
-    "pl": "Bardzo mi przykro, {PAX}. Jedna z prac pękła w piecu. Glina potrafi skrywać maleńki pęcherzyk powietrza albo kroplę wody, które dopiero w piecu znajdują drogę na zewnątrz; rzadko ma to związek z tym, co działo się przy kole. Pozostałe prace wyszły z wypału cało i czekają w pracowni."
+    "en": "I'm so sorry, {NAME_VOCATIVE}. One of your pieces cracked in the firing. Clay sometimes hides a tiny pocket of air or a drop of water, and the kiln is where it finds its way out; it is rarely anything the hands did at the wheel. Your other pieces came through and are waiting for you at the studio.",
+    "pl": "Bardzo mi przykro, {NAME_VOCATIVE}. Jedna z prac pękła w piecu. Glina potrafi skrywać maleńki pęcherzyk powietrza albo kroplę wody, które dopiero w piecu znajdują drogę na zewnątrz; rzadko ma to związek z tym, co działo się przy kole. Pozostałe prace wyszły z wypału cało i czekają w pracowni."
    },
    "k": "pękła cracked piec kiln wypał firing praca piece",
    "bodyShape": "plain",
@@ -5400,8 +5400,8 @@
     "pl": "Karta podarunkowa, po terminie"
    },
    "body": {
-    "en": "[alt:Asking the studio]\nThank you for asking, {PAX}. The card's year ended on [date], so I'm asking the studio what can be done, and I'll write back today.\n\n[alt:Extended]\nThank you for waiting, {PAX}. The studio would like the card to be used as it was meant, so it's good again until [date], for the shop or a place at the wheel.",
-    "pl": "[alt:Pytanie do pracowni]\nDziękuję za wiadomość, {PAX}. Rok ważności karty minął [data], więc pytam pracownię, co da się zrobić, i jeszcze dziś wrócę z odpowiedzią.\n\n[alt:Przedłużona]\nDziękuję za cierpliwość, {PAX}. Pracownia chce, żeby karta posłużyła zgodnie z przeznaczeniem, więc jest znów ważna do [data], na zakupy albo na miejsce przy kole."
+    "en": "[alt:Asking the studio]\nThank you for asking, {NAME_VOCATIVE}. The card's year ended on [date], so I'm asking the studio what can be done, and I'll write back today.\n\n[alt:Extended]\nThank you for waiting, {NAME_VOCATIVE}. The studio would like the card to be used as it was meant, so it's good again until [date], for the shop or a place at the wheel.",
+    "pl": "[alt:Pytanie do pracowni]\nDziękuję za wiadomość, {NAME_VOCATIVE}. Rok ważności karty minął [data], więc pytam pracownię, co da się zrobić, i jeszcze dziś wrócę z odpowiedzią.\n\n[alt:Przedłużona]\nDziękuję za cierpliwość, {NAME_VOCATIVE}. Pracownia chce, żeby karta posłużyła zgodnie z przeznaczeniem, więc jest znów ważna do [data], na zakupy albo na miejsce przy kole."
    },
    "note": {
     "en": "The studio decides each expired card: send Asking the studio first, and Extended once it agrees.",
@@ -5425,8 +5425,8 @@
     "pl": "Kawiarnie i firmy, pierwsze zapytanie"
    },
    "body": {
-    "en": "{GREET}, {PAX}. Thank you for thinking of us for your tables. We make trade sets from 24 pieces, in any of our glazes, and we can stamp your logo into the base. The best first step is a sample set: three pieces to try in real service, their cost taken off your first order.",
-    "pl": "{GREET}, {PAX}. Bardzo dziękuję za zapytanie. Zastawę dla lokali i biur robimy od 24 sztuk, w każdym z naszych szkliw, a logo możemy odcisnąć na spodzie. Najlepiej zacząć od kompletu próbnego: trzy sztuki do sprawdzenia w codziennej pracy, a ich koszt odejmiemy od pierwszego zamówienia."
+    "en": "{GREET}, {NAME_VOCATIVE}. Thank you for thinking of us for your tables. We make trade sets from 24 pieces, in any of our glazes, and we can stamp your logo into the base. The best first step is a sample set: three pieces to try in real service, their cost taken off your first order.",
+    "pl": "{GREET}, {NAME_VOCATIVE}. Bardzo dziękuję za zapytanie. Zastawę dla lokali i biur robimy od 24 sztuk, w każdym z naszych szkliw, a logo możemy odcisnąć na spodzie. Najlepiej zacząć od kompletu próbnego: trzy sztuki do sprawdzenia w codziennej pracy, a ich koszt odejmiemy od pierwszego zamówienia."
    },
    "k": "kawiarnia cafe restauracja restaurant biuro office hurt wholesale zapytanie enquiry",
    "bodyShape": "plain",
@@ -5514,8 +5514,8 @@
     "pl": "Kawiarnie i firmy, po komplecie próbnym"
    },
    "body": {
-    "en": "{GREET}, {PAX}. I hope the sample set has had a good week on your tables. Whenever you're ready, tell me the pieces and how many of each, and I'll send the price with the cost of the samples already taken off.\n\nKind regards,\n{AGENT}",
-    "pl": "{GREET}, {PAX}. Mam nadzieję, że komplet próbny dobrze sprawdził się w pierwszych dniach pracy. Gdy przyjdzie pora, wystarczy podać, jakie sztuki i w jakiej liczbie są potrzebne, a prześlę wycenę z odjętym już kosztem próbek.\n\nPozdrawiam serdecznie,\n{AGENT}"
+    "en": "{GREET}, {NAME_VOCATIVE}. I hope the sample set has had a good week on your tables. Whenever you're ready, tell me the pieces and how many of each, and I'll send the price with the cost of the samples already taken off.\n\nKind regards,\n{AGENT}",
+    "pl": "{GREET}, {NAME_VOCATIVE}. Mam nadzieję, że komplet próbny dobrze sprawdził się w pierwszych dniach pracy. Gdy przyjdzie pora, wystarczy podać, jakie sztuki i w jakiej liczbie są potrzebne, a prześlę wycenę z odjętym już kosztem próbek.\n\nPozdrawiam serdecznie,\n{AGENT}"
    },
    "k": "próbny sample decyzja decision zamówienie order dalej next",
    "bodyShape": "plain",
@@ -5676,8 +5676,8 @@
     "pl": "Dostępność, mirabelkowa żółć wróciła"
    },
    "body": {
-    "en": "{GREET}, {PAX}. The mirabelle yellow is back. A new batch came out of the kiln this morning and is on the shop's shelves now, and as promised, you're hearing it first.",
-    "pl": "{GREET}, {PAX}. Mirabelkowa żółć wróciła. Nowa partia wyszła dziś rano z pieca i już stoi na sklepowych półkach, a zgodnie z obietnicą ta wiadomość przychodzi jako pierwsza."
+    "en": "{GREET}, {NAME_VOCATIVE}. The mirabelle yellow is back. A new batch came out of the kiln this morning and is on the shop's shelves now, and as promised, you're hearing it first.",
+    "pl": "{GREET}, {NAME_VOCATIVE}. Mirabelkowa żółć wróciła. Nowa partia wyszła dziś rano z pieca i już stoi na sklepowych półkach, a zgodnie z obietnicą ta wiadomość przychodzi jako pierwsza."
    },
    "k": "żółty yellow mirabelka mirabelle wróciło back dostępne available",
    "bodyShape": "plain",
@@ -5832,8 +5832,8 @@
     "pl": "Numer zamówienia, gdzie go znaleźć"
    },
    "body": {
-    "en": "Could you send me the order number, {PAX}? It's at the top of the confirmation email. If that email is hard to find, the address you ordered with works as well, and I'll find the order from that.",
-    "pl": "Czy mogę prosić o numer zamówienia, {PAX}? Jest na górze maila z potwierdzeniem. Jeśli trudno go znaleźć, wystarczy adres e-mail użyty przy zamówieniu, a zamówienie odszukam po nim."
+    "en": "Could you send me the order number, {NAME_VOCATIVE}? It's at the top of the confirmation email. If that email is hard to find, the address you ordered with works as well, and I'll find the order from that.",
+    "pl": "Czy mogę prosić o numer zamówienia, {NAME_VOCATIVE}? Jest na górze maila z potwierdzeniem. Jeśli trudno go znaleźć, wystarczy adres e-mail użyty przy zamówieniu, a zamówienie odszukam po nim."
    },
    "k": "numer number zamówienie order potwierdzenie confirmation",
    "bodyShape": "plain",
@@ -5849,8 +5849,8 @@
     "pl": "Prywatność, potwierdzenie adresu"
    },
    "body": {
-    "en": "Before I go into the order, {PAX}, could you confirm the email address it was placed with? It's only to make sure I'm talking to the right person, and it keeps your details where they belong.",
-    "pl": "Zanim zajrzę do zamówienia, {PAX}, proszę jeszcze o potwierdzenie adresu e-mail, z którego zostało złożone. Chodzi tylko o to, żeby rozmawiać z właściwą osobą i żeby dane zostały tam, gdzie ich miejsce."
+    "en": "Before I go into the order, {NAME_VOCATIVE}, could you confirm the email address it was placed with? It's only to make sure I'm talking to the right person, and it keeps your details where they belong.",
+    "pl": "Zanim zajrzę do zamówienia, {NAME_VOCATIVE}, proszę jeszcze o potwierdzenie adresu e-mail, z którego zostało złożone. Chodzi tylko o to, żeby rozmawiać z właściwą osobą i żeby dane zostały tam, gdzie ich miejsce."
    },
    "note": {
     "en": "Before sharing an address, a payment or an invoice in the chat.",
@@ -5941,8 +5941,8 @@
     "pl": "Newsletter, wypisanie"
    },
    "body": {
-    "en": "Of course, {PAX}. Your address is off the list now, and the newsletter won't come again. For another time, the unsubscribe link sits at the foot of every issue. Thank you for reading along all these months.",
-    "pl": "Oczywiście, {PAX}. Adres jest już usunięty z listy i newsletter nie będzie więcej przychodzić. Na przyszłość: link do wypisania się jest na dole każdego wydania. Dziękuję za wspólnie spędzone miesiące."
+    "en": "Of course, {NAME_VOCATIVE}. Your address is off the list now, and the newsletter won't come again. For another time, the unsubscribe link sits at the foot of every issue. Thank you for reading along all these months.",
+    "pl": "Oczywiście, {NAME_VOCATIVE}. Adres jest już usunięty z listy i newsletter nie będzie więcej przychodzić. Na przyszłość: link do wypisania się jest na dole każdego wydania. Dziękuję za wspólnie spędzone miesiące."
    },
    "k": "newsletter wypisać unsubscribe lista list mail",
    "bodyShape": "plain",
@@ -5960,8 +5960,8 @@
     "pl": "Konto, usunięcie danych"
    },
    "body": {
-    "en": "{GREET}, {PAX}. Of course. Your request is passed on, and your personal data will be deleted within 30 days. Anything the law asks us to keep, such as invoices, is kept only as long as it must be and used for nothing else.",
-    "pl": "{GREET}, {PAX}. Oczywiście. Prośba jest już przekazana, a dane osobowe zostaną usunięte w ciągu 30 dni. To, co musimy przechowywać z mocy prawa, na przykład faktury, zostaje tylko tak długo, jak wymagają tego przepisy, i do niczego innego nie służy."
+    "en": "{GREET}, {NAME_VOCATIVE}. Of course. Your request is passed on, and your personal data will be deleted within 30 days. Anything the law asks us to keep, such as invoices, is kept only as long as it must be and used for nothing else.",
+    "pl": "{GREET}, {NAME_VOCATIVE}. Oczywiście. Prośba jest już przekazana, a dane osobowe zostaną usunięte w ciągu 30 dni. To, co musimy przechowywać z mocy prawa, na przykład faktury, zostaje tylko tak długo, jak wymagają tego przepisy, i do niczego innego nie służy."
    },
    "k": "dane data usunięcie delete rodo gdpr prywatność privacy",
    "bodyShape": "plain",

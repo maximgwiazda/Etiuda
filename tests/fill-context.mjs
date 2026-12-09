@@ -7,12 +7,14 @@
  * caller with no desk behind it, a program that shows what a card will say for a test customer, gives the record whole and gets the text a
  * desk gives. This leg drives fill() so, in bare node, with no document, no storage written and no clock replaced, and holds:
  *
- *   fc01 to fc16   the words, written out here by hand for one customer at fixed times: the greeting by the hour, a two-part and a
- *                  three-part {DAYPART}, {Z} in Polish and in English, the card's own address settings, an empty and a given {ROLE},
- *                  the picked intents joined, {TOPIC} and {ACTION}, a catalog's variables and its address for {PAX}, its greeting table,
- *                  the gender glyph, the catalog's own order of languages and the toggle's, a rule on the weekday
+ *   fc01 to fc22   the words, written out here by hand for one customer at fixed times: the greeting by the hour, a two-part and a
+ *                  three-part {DAYPART}, {Z} in Polish and in English, a card's own name flags read by nothing, an empty and a given
+ *                  {ROLE}, the picked intents joined, {TOPIC} and {ACTION}, a catalog's variables and its address, its greeting table,
+ *                  the gender glyph, the catalog's own order of languages and the toggle's, a rule on the weekday, the three names
+ *                  and the {PAX} an older edition carries
  *   fcg1 to fcg3   the DESK is unchanged: a grid of fills (the hours, flags, names, languages, picked intents, a catalog's variables and
- *                  greeting) is run against this tree's modules and against the modules of BASE read out of git, every text the same;
+ *                  greeting) is run against this tree's modules and against the modules of BASE read out of git, every text the same
+ *                  as BASE wrote for a card at the catalog's address, whatever name flags the card carries;
  *                  a control grid shows the comparison can see a change; and the desk's own context, read into a plain record and given
  *                  back, writes every one of the grid's texts again
  *
@@ -41,6 +43,12 @@ const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const ONLY = process.env.FILL_CONTEXT_ONLY || "";
 const MODDIR = process.env.FILL_CONTEXT_MODULES ? path.resolve(process.env.FILL_CONTEXT_MODULES) : path.join(ROOT, "src", "modules");
 const MODG = (dir, n) => pathToFileURL(path.join(dir, n)).href;
+/* The grid's name flags, and how far apart two cells differing only in them stand: the loops inside the flags are the names, the two
+   languages, mark and none, and the four worlds. GRID_OWN is the cell BASE filled at the catalog's address. */
+const GRID_FLAGS = [{}, { firstOnly: 1 }, { firstOnly: 1, paxVoc: 0, paxOwn: 1 }, { paxVoc: 1 }];
+const GRID_NAMES = ["", "anna kowalska", "KUBA NOWAK"];
+const GRID_STRIDE = GRID_NAMES.length * 2 * 2 * 4, GRID_OWN = 1;
+const gridOwn = (arr, i) => arr[i - (Math.floor(i / GRID_STRIDE) % GRID_FLAGS.length - GRID_OWN) * GRID_STRIDE];
 
 /* ---- the grid, run as a child against a modules folder: prints the fills as JSON ---------------------------------------------------- */
 if (process.argv[2] === "--grid") {
@@ -75,8 +83,7 @@ if (process.argv[2] === "--grid") {
   const GREET = { en: ["Hello", "Hi", "Evening"], pl: ["Hej", "Cześć", "Wieczór"] };
   const TEXTS = ["{GREET}, {PAX}. {Z} {INTENT}: {TOPIC}; {ACTION}. {AGENT} ({INIT}), {ROLE} {DAYPART:dnia|wieczoru} {DAYPART:a|b|c}",
     "Thanks, {PAX}, {NAME}. {GENDER:him|her|them} {REPLYBY}", "{PAX}, {ROLE} will answer, {AGENT}. {Z}{INTENT}", "odpowie {ROLE}, bo {DAYPART:x|y}"];
-  const FLAGS = [{}, { firstOnly: 1 }, { firstOnly: 1, paxVoc: 0, paxOwn: 1 }, { paxVoc: 1 }];
-  const NAMES = ["", "anna kowalska", "KUBA NOWAK"];
+  const FLAGS = GRID_FLAGS, NAMES = GRID_NAMES;
   const WORLDS = [
     { picked: [], typed: "", vars: null, greet: null },
     { picked: [0], typed: "", vars: null, greet: null },
@@ -106,7 +113,7 @@ if (process.argv[2] === "--grid") {
   process.exit(0);
 }
 
-const EXPECTED = 36;
+const EXPECTED = 42;
 let asserted = 0, failed = 0;
 const J = JSON.stringify;
 function check(ok, line) {
@@ -160,9 +167,10 @@ eq("fc05", [say("Re: {Z} {INTENT}.", "en", { intents: [mail] }), say("Dot. {Z} {
   say("{Z} x", "pl"), say("{Z} x", "en")], ["Re: emailing us.", "Dot. ze zmianą rezerwacji.", "Dot. z mailem.", "z x", "x"],
   "{Z} is Polish agreement with the first clause (z or ze), a plain z with none, and nothing, with its space, in English");
 eq("fc06", [say("{PAX}", "pl", {}, {}), say("{PAX}", "pl", {}, { firstOnly: 1, paxVoc: 1 }), say("{PAX}", "en", {}, { firstOnly: 1 }),
-  say("{PAX}", "pl", {}, { firstOnly: 1, paxVoc: 0, paxOwn: 1 }), say("{PAX}", "pl", {}, { paxVoc: 1 }), say("{PAX}", "pl", {}, { paxOwn: 1 })],
-  ["Anna Kowalska", "Anno", "Anna", "Anna", "Anno Kowalska", "Anna Kowalska"],
-  "a card's own address settings shape {PAX}: its two boxes (first name only, vocative, the manual override), each as the desk reads them");
+  say("{PAX}", "pl", {}, { firstOnly: 1, paxVoc: 0, paxOwn: 1 }), say("{PAX}", "pl", {}, { paxVoc: 1 }), say("{PAX}", "pl", {}, { paxOwn: 1 }),
+  say("{NAME_VOCATIVE}", "pl", {}, { paxOwn: 1, addressPl: "titleSurname" })],
+  ["Anno", "Anno", "Anna", "Anno", "Anno", "Anno", "Anno"],
+  "a card's own name flags shape nothing: every one writes Etiuda's own address, the first name in the vocative");
 eq("fc07", [say("odpowie {ROLE}, bo", "pl"), say("{ROLE} chatted", "en"), say("{ROLE} chatted", "en", { role: "Ops" }), say("a {ROLE} b", "en")],
   ["odpowie, bo", "chatted", "Ops chatted", "a b"], "an empty {ROLE} takes its space with it, before punctuation the one in front, and a given one is written");
 eq("fc08", [say("{INTENT}", "en", { intents: [mail, change] }), say("{INTENT}", "pl", { intents: [mail, change] }), say("{INTENT}", "en", { intentText: " a refund " }),
@@ -177,9 +185,9 @@ const vars = { list: [
   { name: "PAX", rules: [{ when: [], write: { en: "dear {@first}", pl: "droga {@first-voc}" } }] }] };
 eq("fc10", [say("{REPLYBY}", "en", { vars }), say("{REPLYBY}", "en", { vars, clock: at(21, 40) }), say("{REPLYBY}", "pl", { vars }), say("{REPLYBY}", "en")],
   ["within the hour, Anna", "tomorrow", "w ciągu godziny", "{REPLYBY}"], "a catalog's variable is written by its rules for the customer and the hour, and left as typed where there is none");
-eq("fc11", [say("{PAX}", "en", { vars }, { firstOnly: 1, paxVoc: 1 }), say("{PAX}", "pl", { vars }, { firstOnly: 1, paxVoc: 1 }), say("{PAX}", "en", { vars }, { paxOwn: 1 }),
+eq("fc11", [say("{PAX}", "en", { vars }, { firstOnly: 1, paxVoc: 1 }), say("{PAX}", "pl", { vars }, { firstOnly: 1, paxVoc: 1 }),
   say("{PAX}", "en", { vars }, { firstOnly: 1, paxVoc: 1 }) === say("{PAX}", "en", { vars: null }, { firstOnly: 1, paxVoc: 1 })],
-  ["dear Anna", "droga Anno", "Anna Kowalska", false], "the catalog's address writes {PAX} unless the card overrides it");
+  ["dear Anna", "droga Anno", false], "the catalog's address writes {PAX}");
 eq("fc12", [say("{GREET}", "en", { greet: tableOf({ en: ["Hello", "Hi", "Evening"] }) }), say("{GREET}", "pl", { greet: tableOf({ en: ["Hello", "Hi", "Evening"] }) })],
   ["Hi", "Dzień dobry"], "a catalog's greeting table writes its own language's phrase and leaves the other as built in");
 eq("fc13", [say("{GENDER:him|her|them}", "en", { gender: "f" }), say("{GENDER:him|her|them}", "en", { gender: "m" }), say("{GENDER:him|her|them}", "en", { gender: "n" })],
@@ -207,6 +215,23 @@ eq("fc19", [tryFill("{GREET}, {NAME_VOCATIVE}.", card("{GREET}, {NAME_VOCATIVE}.
   tryFill("Od, {NAME_GENITIVE}.", card("Od, {NAME_GENITIVE}."), false, "pl", ctx({ pax: "" }))],
   ["Good afternoon.", "Od."],
   "no name drops {NAME_VOCATIVE} and {NAME_GENITIVE} with their comma");
+const MISSING = w => String.fromCharCode(3) + w + String.fromCharCode(4);
+eq("fc20", [say("{NAME_NOMINATIVE}", "pl"), say("{NAME_NOMINATIVE}", "en"), say("{NAME_NOMINATIVE}", "pl", { pax: "QWERTY NOWAK" }),
+  say("{NAME_NOMINATIVE} {NAME}", "pl", { vars }), say("{NAME_NOMINATIVE:a|b}", "pl"),
+  tryFill("Witaj, {NAME_NOMINATIVE}.", card("Witaj, {NAME_NOMINATIVE}."), false, "pl", ctx({ pax: "" })),
+  [MISSING("customer's name (nominative)"), MISSING("imię klienta (mianownik)")]
+    .indexOf(tryFill("{NAME_NOMINATIVE}", card("{NAME_NOMINATIVE}"), true, "en", ctx({ pax: "" })).trim()) > -1],
+  ["Anna", "Anna", "Qwerty", "Anna Anna Kowalska", "a", "Witaj.", true],
+  "{NAME_NOMINATIVE} is the first name undeclined, a name no list knows included, apart from the catalog's address, beside {NAME} the full name; none drops it with its comma, and the screen names it");
+const vocOnly = { list: [{ name: "NAME_VOCATIVE", rules: [{ when: [], write: { en: "dear {@first}", pl: "droga {@first-voc}" } }] }] };
+eq("fc21", [say("{GREET}, {PAX}.", "pl", {}, {}), say("{GREET}, {PAX}.", "en", {}, {}), say("{PAX}", "pl", { vars: vocOnly }, {}),
+  say("{PAX} {NAME_VOCATIVE}", "en", { vars }, {})],
+  ["Dzień dobry, Anno.", "Good afternoon, Anna.", "droga Anno", "dear Anna dear Anna"],
+  "an edition that carries {PAX} goes on filling: Etiuda's own address, or the catalog's under either name, the same words as {NAME_VOCATIVE}");
+const set = { paxOwn: 1, firstOnly: 0, paxVoc: 0, addressPl: "titleSurname", addressEn: "titleSurname" };
+eq("fc22", [say("{PAX}", "pl", { vars }, set), say("{PAX}", "en", { vars }, set), say("{NAME_VOCATIVE}", "pl", { vars }, set), say("{PAX}", "pl", {}, set)],
+  ["droga Anno", "dear Anna", "droga Anno", "Anno"],
+  "a card whose own form was switched on fills by the catalog's address, and by Etiuda's own where the catalog has none");
 
 /* ---- the DESK is unchanged -------------------------------------------------------------------------------------------------------------- */
 {
@@ -226,10 +251,10 @@ eq("fc19", [tryFill("{GREET}, {NAME_VOCATIVE}.", card("{GREET}, {NAME_VOCATIVE}.
     const NP = s => typeof s === "string" ? s.replace(new RegExp(String.fromCharCode(3) + "(?:PAX|customer's name|imię klienta)" + String.fromCharCode(4), "g"), String.fromCharCode(3) + "PAX" + String.fromCharCode(4)) : s;
     const norm = o => (o.out = (o.out || []).map(NP), o.twin = (o.twin || []).map(NP), o);
     try { a = norm(JSON.parse(was.stdout)); b = norm(JSON.parse(now.stdout)); c = norm(JSON.parse(ctl.stdout)); } catch (e) { /* counted below */ }
-    const diff = (a.out || []).findIndex((x, i) => x !== (b.out || [])[i]);
+    const diff = (a.out || []).findIndex((x, i) => gridOwn(a.out, i) !== (b.out || [])[i]);
     check((a.out || []).length > 3000 && (a.out || []).length === (b.out || []).length && diff < 0,
-      "fcg1 " + (a.out || []).length + " desk fills of " + BASE + " and " + (b.out || []).length + " of this tree, every one the same text"
-      + (diff < 0 ? "" : ": the first to differ, " + J([a.out[diff], b.out[diff]])) + ((was.stderr || now.stderr) ? " " + String(was.stderr || now.stderr).slice(0, 200) : ""));
+      "fcg1 " + (a.out || []).length + " desk fills of " + BASE + " and " + (b.out || []).length + " of this tree, every one the text " + BASE + " wrote for that card at the catalog's address"
+      + (diff < 0 ? "" : ": the first to differ, " + J([gridOwn(a.out, diff), b.out[diff]])) + ((was.stderr || now.stderr) ? " " + String(was.stderr || now.stderr).slice(0, 200) : ""));
     const moved = (a.out || []).filter((x, i) => x !== (c.out || [])[i]).length;
     check(moved > 0 && (c.out || []).length === (a.out || []).length,
       "fcg2 CONTROL: the same grid with no catalog variables and no greeting table differs in " + moved + " fills, so fcg1 can see a change");
@@ -246,6 +271,9 @@ const PLANTS = [
   ["fc-clock", "fc02", "src/modules/greeting.js", "  if(X) return varDayPart(0,X.vars);"],
   ["fc-greet", "fc12", "src/modules/greeting.js", "  const tab=greetTable(), langs=X?X.langs:CONTENT_LANGS;"],
   ["fc-pax", "fc01", "src/modules/intent-text.js", "  let n=formatPaxName(\"\");"],
+  ["fc-nominative", "fc20", "src/modules/intent-text.js", "  let nNom=\"\";"],
+  ["fc-legacy", "fc21", "src/modules/intent-text.js", "  const nPax=\"\";"],
+  ["fc-address", "fc22", "src/modules/intent-text.js", "    if(def && !m.paxOwn) return varWritten(def,m,L,facts(),X);"],
   ["fc-role", "fc07", "src/modules/intent-text.js", "  const w=\"\";"],
   ["fc-agent", "fc16", "src/modules/intent-text.js", "  const a=agentParts(\"\");"],
   ["fc-gender", "fc13", "src/modules/intent-text.js", "    gender:\"m\","],

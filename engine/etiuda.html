@@ -3247,12 +3247,12 @@ details.mf-fold.mf-missing[open]>summary .mf-lab{color:#c44}
 /* The card editor's flags: one grid, filled column-first (grid-auto-flow:column with an explicit
    row count), so reading down a column keeps related toggles together. Collapses to a single
    column on a narrow dialog, which is the width the modal actually reaches on a small laptop. */
-/* COLUMN flow. Left column: what the text does, with the language pin as its last member.
-   Right column: how the card behaves among intents, then the override of {PAX}, the last of the six. */
-.mf-cols{display:grid;grid-auto-flow:column;grid-template-columns:1fr 1fr;gap:8px 18px;
-  margin:2px 0 12px}
+/* COLUMN flow over three rows. Left column: the reply's shape. Right column: how the card behaves
+   among intents. The language pin is the third row, across both, so no cell is empty. */
+.mf-cols{display:grid;grid-auto-flow:column;grid-template-columns:1fr 1fr;grid-template-rows:repeat(3,auto);
+  gap:8px 18px;margin:2px 0 12px}
 @media (max-width:560px){
-  .mf-cols{grid-auto-flow:row;grid-template-columns:1fr;grid-template-rows:none!important}
+  .mf-cols{grid-auto-flow:row;grid-template-columns:1fr;grid-template-rows:none}
 }
 .mf-cols label{display:flex;gap:7px;align-items:flex-start;font:13px var(--sans);color:var(--ink);
   cursor:default;line-height:1.35;min-width:0}
@@ -3793,32 +3793,13 @@ details.acc[open]>summary .acc-tw{transform:rotate(90deg)}
 /* The language pin, under the Advanced flags. Dimmed rather than hidden while off, for the
    same reason the narrowest-column slider is. */
 .mf-pin{display:flex;align-items:center;gap:10px;margin-top:8px}
-/* The override of {PAX}: off shows where the address comes from; on, its forms take the row below
-   both columns (.mf-own-body). */
-.mf-cols .mf-own{grid-row:span 2;display:flex;flex-direction:column;gap:8px;min-width:0}
-.mf-own .mf-own-off{font:12.5px var(--sans);color:var(--dim);line-height:1.4;padding-left:37px;margin-top:-4px}
-.mf-own.on .mf-own-off{display:none}
-/* The two boxes, then a group of forms per language, each form beside what it writes. Subgrids down to
-   the forms, so the examples and the second box stand in the right-hand column of the flags above. */
-.mf-cols .mf-own-body{display:none;grid-column:1/-1;grid-row:5;grid-template-columns:subgrid;row-gap:6px;padding-left:37px}
-.mf-own.on+.mf-own-body{display:grid}
-.mf-own-body .mf-addr{display:grid;grid-column:1/-1;grid-template-columns:subgrid;row-gap:6px;margin-top:4px}
-.mf-own-body .mf-addr-l{grid-column:1/-1;font:12.5px var(--sans);color:var(--dim)}
-.mf-own-body .mf-ex{padding-left:4px;font:13px var(--sans);line-height:1.35;color:var(--dim);white-space:nowrap}
-.mf-own-body label:has(input:checked:not(:disabled))+.mf-ex{color:var(--ink)}
-@media (max-width:560px){ .mf-cols .mf-own-body{grid-row:auto} }
-.mf-switch{appearance:none;-webkit-appearance:none;position:relative;flex:0 0 auto;width:28px;height:16px;
-  margin:1px 0 0 3px;border-radius:8px;background:var(--line-strong)}
-.mf-switch::after{content:"";position:absolute;left:2px;top:2px;width:12px;height:12px;border-radius:50%;
-  background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25)}
-.mf-switch:checked{background:var(--accent-fill)}
-.mf-switch:checked::after{left:14px}
-.mf-switch:focus-visible{box-shadow:0 0 0 2px var(--accent-soft)}
-/* A cell like the others, so it drops the standalone spacing - AND IT SPANS THE EMPTY CELL
-   BELOW IT. A row is as tall as its tallest cell across BOTH columns, so a switcher taller
-   than a checkbox pushed the next row down; spanning takes room this column already had.
-   align-self:start, not centre - it belongs to the row it begins in. */
-.mf-cols .mf-pin{margin-top:0;grid-row:span 2;align-self:start}
+/* A cell like the others, so it drops the standalone spacing: the third row, across both columns,
+   its segment straight after the label at the label's own gap. Too narrow for one line, the
+   segment wraps under the label, left-aligned. */
+.mf-cols .mf-pin{margin-top:0;grid-row:3;grid-column:1/-1;flex-wrap:wrap;justify-content:flex-start}
+@media (max-width:560px){
+  .mf-cols .mf-pin{grid-row:auto}
+}
 /* Narrower than the app's other segs because it sits in a denser place, at the same
    proportion - the shared rule fixes button WIDTH, so padding cannot do this. */
 .mf-cols .mf-pin .mf-pin-seg button{width:34px}
@@ -6945,8 +6926,8 @@ What is typed here stays in this browser.`;
     if (name === "GENDER" && i === 2) return "";
     return parts2[0] == null ? "" : parts2[0];
   }
-  var VAR_BUILTIN_NAMES = ["GREET", "PAX", "NAME_VOCATIVE", "NAME_GENITIVE", "NAME", "GENDER", "DAYPART", "INTENT", "TOPIC", "AGENT", "INIT", "ROLE", "ACTION"];
-  var VAR_BUILTIN_EDITABLE = ["GREET", "PAX", "NAME_VOCATIVE", "NAME_GENITIVE", "NAME", "INTENT", "TOPIC", "AGENT", "ROLE"];
+  var VAR_BUILTIN_NAMES = ["GREET", "NAME_VOCATIVE", "NAME_GENITIVE", "NAME_NOMINATIVE", "NAME", "GENDER", "DAYPART", "INTENT", "TOPIC", "AGENT", "INIT", "ROLE", "ACTION"];
+  var VAR_BUILTIN_EDITABLE = ["GREET", "NAME_VOCATIVE", "NAME_GENITIVE", "NAME_NOMINATIVE", "NAME", "INTENT", "TOPIC", "AGENT", "ROLE"];
   var VAR_INLINE_ONLY = ["GENDER", "DAYPART"];
   function varIs(fact, op, value) {
     return value === void 0 ? { fact, op } : { fact, op, value };
@@ -6976,6 +6957,8 @@ What is typed here stays in this browser.`;
         return { name, rules: one({ en: "{@first}", pl: "{@first-voc}" }) };
       case "NAME_GENITIVE":
         return { name, rules: one({ en: "{@first}", pl: "{@first-gen}" }) };
+      case "NAME_NOMINATIVE":
+        return { name, rules: one({ en: "{@first}", pl: "{@first}" }) };
       case "NAME":
         return { name, rules: one({ en: "{@name}", pl: "{@name}" }) };
       case "GENDER":
@@ -7105,21 +7088,18 @@ What is typed here stays in this browser.`;
     CARD_FLAGS: () => CARD_FLAGS,
     CARD_FLAG_BOX: () => CARD_FLAG_BOX,
     CARD_KEY_ALIAS: () => CARD_KEY_ALIAS,
+    CARD_NAME_FIELDS: () => CARD_NAME_FIELDS,
     CARD_PLAIN_FIELDS: () => CARD_PLAIN_FIELDS,
     CARD_SHARED_FIELDS: () => CARD_SHARED_FIELDS,
     CARD_TEXT_FIELDS: () => CARD_TEXT_FIELDS,
     CARD_UNBOXED_FLAGS: () => CARD_UNBOXED_FLAGS,
-    PAX_ADDRESS_FORMS: () => PAX_ADDRESS_FORMS,
-    PAX_ADDRESS_KEY: () => PAX_ADDRESS_KEY,
     cardFieldKey: () => cardFieldKey,
     cardFieldKeys: () => cardFieldKeys,
     cardRequiredKeys: () => cardRequiredKeys,
     cardStorageKeys: () => cardStorageKeys,
-    cardUsesPax: () => cardUsesPax,
+    carryNameFields: () => carryNameFields,
     carryUnwritten: () => carryUnwritten,
-    paxAddressOf: () => paxAddressOf,
     paxOwnOn: () => paxOwnOn,
-    paxOwnShown: () => paxOwnShown,
     paxVocOn: () => paxVocOn
   });
   var CARD_FIELD_KEY = {
@@ -7129,16 +7109,9 @@ What is typed here stays in this browser.`;
   };
   var CARD_TEXT_FIELDS = Object.keys(CARD_FIELD_KEY);
   var CARD_PLAIN_FIELDS = ["lockLang", "addressEn", "addressPl"];
-  var CARD_FLAG_BOX = {
-    alt: "meAlt",
-    seq: "meSeq",
-    firstOnly: "meFirst",
-    paxVoc: "meVoc",
-    allIntents: "meAllIntents",
-    intentTop: "meIntentTop"
-  };
+  var CARD_FLAG_BOX = { alt: "meAlt", seq: "meSeq", allIntents: "meAllIntents", intentTop: "meIntentTop" };
   var CARD_FLAGS = Object.keys(CARD_FLAG_BOX);
-  var CARD_UNBOXED_FLAGS = ["commits"];
+  var CARD_UNBOXED_FLAGS = ["commits", "firstOnly"];
   var CARD_UNWRITTEN_FIELDS = ["retired", "from", "fromName", "fromAt", "ext"];
   function carryUnwritten(entry, was) {
     if (was) CARD_UNWRITTEN_FIELDS.forEach((f) => {
@@ -7146,7 +7119,14 @@ What is typed here stays in this browser.`;
     });
     return entry;
   }
-  var CARD_BOOL_FLAGS = CARD_FLAGS.concat(CARD_UNBOXED_FLAGS).filter((f) => f !== "paxVoc");
+  var CARD_NAME_FIELDS = ["firstOnly", "paxVoc", "paxOwn", "addressEn", "addressPl"];
+  function carryNameFields(entry, m) {
+    if (m) CARD_NAME_FIELDS.forEach((f) => {
+      if (m[f] != null && m[f] !== "") entry[f] = m[f];
+    });
+    return entry;
+  }
+  var CARD_BOOL_FLAGS = CARD_FLAGS.concat(CARD_UNBOXED_FLAGS);
   function paxVocOn(m) {
     if (m && m.paxVoc != null) return !!+m.paxVoc;
     return !!(m && m.firstOnly);
@@ -7154,23 +7134,6 @@ What is typed here stays in this browser.`;
   function paxOwnOn(m) {
     if (m && m.paxOwn != null) return !!+m.paxOwn;
     return !!m && (!!(m.addressEn || m.addressPl) || !(m.firstOnly && paxVocOn(m)));
-  }
-  var PAX_ADDRESS_KEY = { en: "addressEn", pl: "addressPl" };
-  var PAX_ADDRESS_FORMS = { en: VAR_ADDRESS_EN.filter((k) => k !== "first"), pl: VAR_ADDRESS_PL.filter((k) => k !== "first") };
-  function paxAddressOf(m, L) {
-    const k = Object.prototype.hasOwnProperty.call(PAX_ADDRESS_KEY, L) ? PAX_ADDRESS_KEY[L] : "";
-    const v = k && m && m[k] != null ? String(m[k]) : "";
-    return k && PAX_ADDRESS_FORMS[L].indexOf(v) > -1 ? v : "";
-  }
-  function cardUsesPax(m) {
-    return !!m && cardFieldKeys("body").concat(cardFieldKeys("note")).some((k) => {
-      const s = String(m[k] == null ? "" : m[k]);
-      return s.indexOf("{PAX}") > -1 || s.indexOf("{NAME_VOCATIVE}") > -1;
-    });
-  }
-  function paxOwnShown(m) {
-    if (m && m.paxOwn != null) return !!+m.paxOwn;
-    return paxOwnOn(m) && cardUsesPax(m);
   }
   var CARD_SHARED_FIELDS = ["k"];
   var CARD_KEY_ALIAS = { k: "keywords" };
@@ -8610,16 +8573,11 @@ What is typed here stays in this browser.`;
     "none": "brak",
     "Alternatives, split by blank lines": "Warianty oddzielone pustymi liniami",
     "Steps, in order (STEP badges)": "Kolejne kroki (znaczniki KROK)",
-    "First name only": "Tylko imię",
     "Wears {INT} under every intent": "Oznaczenie {INT} przy każdej intencji",
     "First among the cards marked {INT}": "Pierwsza wśród kart oznaczonych {INT}",
     "steps": "kroki",
     "alt": "alt",
-    /* Two senses, one English phrase: the agent typing their own name is asked for a first
-       name, and a card flag says the customer's token is cut down to one. The second takes a
-       context key, because Polish cannot say both with one word. */
     "first name": "imię",
-    "pax␟first name": "tylko imię",
     "every intent": "wszystkie intencje",
     "top": "góra",
     "{L} only": "tylko {L}",
@@ -8877,7 +8835,6 @@ What is typed here stays in this browser.`;
     "Rename": "Zmień nazwę",
     "Rename the focused card, intent or category": "Zmienia nazwę zaznaczonej karty, intencji lub kategorii",
     "Select search text": "Zaznacz tekst wyszukiwania",
-    "Decline the first name": "Odmieniaj imię",
     "Customer's gender": "Płeć klienta",
     "male, read from the name": "męska, odczytana z imienia",
     "female, read from the name": "żeńska, odczytana z imienia",
@@ -8891,17 +8848,6 @@ What is typed here stays in this browser.`;
     "Gender, set by hand. A new name is read afresh.": "Płeć ustawiona ręcznie. Nowe imię zostanie odczytane od nowa.",
     "GENDER": "PŁEĆ",
     "NAME": "IMIĘ I NAZWISKO",
-    "Own form of the customer's name": "Własna forma imienia klienta",
-    "The customer's name follows the catalog's form of address.": "Imię klienta ma formę zwrotu ustaloną w katalogu.",
-    "For a card that uses the customer's name its own way, such as a note that mentions the customer rather than addressing them.": "Dla karty, która używa imienia klienta inaczej, na przykład notatki, która wspomina o kliencie, zamiast zwracać się do niego.",
-    "override": "ręcznie",
-    "Polish only: the first name is declined into the vocative, the form used to address someone. A surname is left as written.": "Tylko po polsku: imię jest odmieniane w wołaczu, formie zwracania się do kogoś. Nazwisko pozostaje bez zmian.",
-    "vocative": "wołacz",
-    "Pani or Pan, with the first name": "Pani lub Pan z imieniem",
-    "Pani or Pan, with the surname": "Pani lub Pan z nazwiskiem",
-    "By name": "Po imieniu",
-    "No name": "Bez imienia",
-    "Title and surname": "Tytuł i nazwisko",
     "Previous card": "Poprzednia karta",
     "Next card": "Następna karta",
     "Previous category": "Poprzednia kategoria",
@@ -9193,6 +9139,7 @@ What is typed here stays in this browser.`;
     "Reply": "Odpowiedź",
     "the greeting for the time of day": "powitanie dobrane do pory dnia",
     "the customer's name": "imię klienta",
+    "the customer's first name, as written": "imię klienta bez odmiany",
     "the customer's full name": "imię i nazwisko klienta",
     "the name customers see": "nazwa, którą widzą klienci",
     "the initials of the name customers see": "inicjały nazwy, którą widzą klienci",
@@ -9355,6 +9302,7 @@ What is typed here stays in this browser.`;
     "Hide the intent panel; its chips then appear on the first card that uses {INTENT}": "Ukryj panel intencji; przyciski intencji pojawią się wtedy na pierwszej karcie, która używa INTENCJA",
     "AGENT": "AGENT",
     "customer's name (genitive)": "imię klienta (dopełniacz)",
+    "customer's name (nominative)": "imię klienta (mianownik)",
     "INTENT": "INTENCJA",
     "Intents arrive with a catalog.": "Intencje przynosi katalog.",
     "Search intents and cards": "Wyszukiwanie intencji i kart",
@@ -9393,7 +9341,6 @@ What is typed here stays in this browser.`;
     "Click to switch, or drag to reorder": "Kliknij, aby przełączyć, lub przeciągnij, aby zmienić kolejność",
     "The name customers see, and the language Etiuda's own buttons and menus are written in": "Nazwa, którą widzą klienci, i język przycisków oraz menu samej Etiudy",
     "The customer's name as the chat gives it. Replies use the first name.": "Imię i nazwisko klienta w postaci z czatu. W odpowiedziach używane jest samo imię.",
-    "The customer's first name is used even when the chat gives the full name.": "Używane jest samo imię klienta, nawet gdy czat podaje imię i nazwisko.",
     "class": "klasa",
     "Who is on the chat, filling {ROLE} in internal comments": "Kto jest po drugiej stronie czatu. Wypełnia {ROLE} w komentarzach wewnętrznych.",
     "Intent list": "Lista intencji",
@@ -13201,7 +13148,6 @@ What is typed here stays in this browser.`;
     intentNavName: () => intentNavName,
     intentPickedLine: () => intentPickedLine,
     intentRows: () => intentRows,
-    paxOwnExample: () => paxOwnExample,
     topicAt: () => topicAt
   });
 
@@ -16447,21 +16393,6 @@ What is typed here stays in this browser.`;
     Object.keys(live).forEach((k) => Object.defineProperty(ctx, k, { get: live[k], enumerable: true }));
     return ctx;
   }
-  function paxOwnWords(n, m, L, F) {
-    const form = paxAddressOf(m, L);
-    if (form) return varResolve({ rules: varAddressRules(L === "pl" ? form : "first", L === "en" ? form : "first") }, F(), L, L).text;
-    if (m.firstOnly) n = n.split(" ")[0];
-    if (L === "pl" && paxVocOn(m)) {
-      const sp = n.indexOf(" ");
-      n = sp < 0 ? plVocative(n) : plVocative(n.slice(0, sp)) + n.slice(sp);
-    }
-    return n;
-  }
-  var PAX_ETIUDA = { firstOnly: 1, paxVoc: 1 };
-  function paxOwnExample(m, L, name) {
-    const n = formatPaxName(name);
-    return n ? paxOwnWords(n, m, L, () => Object.assign(paxNameFacts(n, L), { gender: nameGender(n, L) })) : "";
-  }
   function varMark(name) {
     switch (name) {
       case "NAME":
@@ -16476,6 +16407,8 @@ What is typed here stays in this browser.`;
         return t("customer's name");
       case "NAME_GENITIVE":
         return t("customer's name (genitive)");
+      case "NAME_NOMINATIVE":
+        return t("customer's name (nominative)");
       case "INTENT":
         return t("INTENT");
       case "TOPIC":
@@ -16488,7 +16421,7 @@ What is typed here stays in this browser.`;
     return name;
   }
   var VAR_DEPTH = 0;
-  var VAR_INLINE_BUILTIN = /^(GENDER|GREET|PAX|NAME_VOCATIVE|NAME_GENITIVE|NAME|INTENT|TOPIC|AGENT|ROLE)$/;
+  var VAR_INLINE_BUILTIN = /^(GENDER|GREET|PAX|NAME_VOCATIVE|NAME_GENITIVE|NAME_NOMINATIVE|NAME|INTENT|TOPIC|AGENT|ROLE)$/;
   function varWritten(def, m, L, F, X) {
     const r = varResolve(def, F, L, X.langs[0]);
     if (!r.text) return "";
@@ -16509,7 +16442,7 @@ What is typed here stays in this browser.`;
         if (!def2) return raw;
         return M2(varInlinePick(name, def2, arg.split("|"), facts()), varMark(name));
       }
-      if (!vars || name === "PAX" || name === "NAME_VOCATIVE" || name === "NAME_GENITIVE") return raw;
+      if (!vars || name === "PAX" || name === "NAME_VOCATIVE" || name === "NAME_GENITIVE" || name === "NAME_NOMINATIVE") return raw;
       const def = catalogVariable(name, vars);
       return def ? M2(varWritten(def, m, L, facts(), X), varMark(name)) : raw;
     });
@@ -16539,16 +16472,17 @@ What is typed here stays in this browser.`;
       return M2(pick == null ? "" : pick, t("DAYPART"));
     });
     let n = formatPaxName(X.pax);
-    const resolveAddress = (rawName, primaryVar, fallbackVar) => {
-      if (!rawName || !m) return rawName;
-      const own = paxOwnOn(m);
-      const def = !own && (catalogVariable(primaryVar, X.vars || null) || catalogVariable(fallbackVar, X.vars || null));
-      return def ? varWritten(def, m, L, facts(), X) : paxOwnWords(rawName, own ? m : PAX_ETIUDA, L, facts);
+    const address = (primaryVar, fallbackVar) => {
+      if (!n || !m) return n;
+      const def = catalogVariable(primaryVar, X.vars || null) || catalogVariable(fallbackVar, X.vars || null);
+      if (def) return varWritten(def, m, L, facts(), X);
+      const first = n.split(" ")[0];
+      return L === "pl" ? plVocative(first) : first;
     };
-    const nPax = resolveAddress(n, "PAX", "NAME_VOCATIVE");
+    const nPax = address("PAX", "NAME_VOCATIVE");
     if (nPax) s = s.replace(/\{PAX\}/g, () => M2(nPax, t("customer's name")));
     else s = s.replace(/,?[ \t]*\{PAX\}/g, mark ? " " + MISS(t("customer's name")) : "");
-    const nVoc = resolveAddress(n, "NAME_VOCATIVE", "PAX");
+    const nVoc = address("NAME_VOCATIVE", "PAX");
     if (nVoc) s = s.replace(/\{NAME_VOCATIVE\}/g, () => M2(nVoc, t("customer's name")));
     else s = s.replace(/,?[ \t]*\{NAME_VOCATIVE\}/g, mark ? " " + MISS(t("customer's name")) : "");
     let nGen = paxFirstName(X.pax);
@@ -16559,6 +16493,13 @@ What is typed here stays in this browser.`;
     }
     if (nGen) s = s.replace(/\{NAME_GENITIVE\}/g, () => M2(nGen, t("customer's name (genitive)")));
     else s = s.replace(/,?[ \t]*\{NAME_GENITIVE\}/g, mark ? " " + MISS(t("customer's name (genitive)")) : "");
+    let nNom = paxFirstName(X.pax);
+    if (nNom) {
+      const ndef = catalogVariable("NAME_NOMINATIVE", X.vars || null);
+      if (ndef) nNom = varWritten(ndef, m, L, facts(), X);
+    }
+    if (nNom) s = s.replace(/\{NAME_NOMINATIVE\}/g, () => M2(nNom, t("customer's name (nominative)")));
+    else s = s.replace(/,?[ \t]*\{NAME_NOMINATIVE\}/g, mark ? " " + MISS(t("customer's name (nominative)")) : "");
     const a = agentParts(X.agent);
     if (a.display) {
       s = s.replace(/\{AGENT\}\./g, () => M2(a.display.replace(/\.+$/, ""), t("AGENT")) + ".");
@@ -16596,7 +16537,7 @@ What is typed here stays in this browser.`;
         GREET_WORDS
       );
     }
-    t2 = t2.replace(/\{PAX\}/gi, " ").replace(/\{NAME_VOCATIVE\}/gi, " ").replace(/\{NAME_GENITIVE\}/gi, " ").replace(/\{INTENT\}/gi, " ").replace(/\{Z\}/gi, " ").replace(/\{AGENT\}/gi, " ").replace(/\{ROLE\}/gi, " ").replace(/\{INIT\}/gi, " ").replace(/\{ACTION\}/gi, " ").replace(/\{TOPIC\}/gi, " ");
+    t2 = t2.replace(/\{PAX\}/gi, " ").replace(/\{NAME_VOCATIVE\}/gi, " ").replace(/\{NAME_GENITIVE\}/gi, " ").replace(/\{NAME_NOMINATIVE\}/gi, " ").replace(/\{INTENT\}/gi, " ").replace(/\{Z\}/gi, " ").replace(/\{AGENT\}/gi, " ").replace(/\{ROLE\}/gi, " ").replace(/\{INIT\}/gi, " ").replace(/\{ACTION\}/gi, " ").replace(/\{TOPIC\}/gi, " ");
     return t2;
   }
   function intentRows(includeHidden) {
@@ -26562,7 +26503,7 @@ What is typed here stays in this browser.`;
     });
   }
   var CARD_TOKEN_RE = /\{[A-Z]/;
-  var TOKEN_CANARY = "{GREET}{AGENT}{PAX}{NAME_VOCATIVE}{NAME_GENITIVE}{ROLE}{INIT}{INTENT}{ACTION}{TOPIC}{Z}x{DAYPART:a|b|c}{NAME}{GENDER:a|b|c}{GREET:a|b|c}{PAX:a|b|c}{NAME_VOCATIVE:a|b|c}{NAME_GENITIVE:a|b|c}{NAME:a|b|c}{INTENT:a|b|c}{TOPIC:a|b|c}{AGENT:a|b|c}{ROLE:a|b|c}";
+  var TOKEN_CANARY = "{GREET}{AGENT}{PAX}{NAME_VOCATIVE}{NAME_GENITIVE}{NAME_NOMINATIVE}{ROLE}{INIT}{INTENT}{ACTION}{TOPIC}{Z}x{DAYPART:a|b|c}{NAME}{GENDER:a|b|c}{GREET:a|b|c}{PAX:a|b|c}{NAME_VOCATIVE:a|b|c}{NAME_GENITIVE:a|b|c}{NAME_NOMINATIVE:a|b|c}{NAME:a|b|c}{INTENT:a|b|c}{TOPIC:a|b|c}{AGENT:a|b|c}{ROLE:a|b|c}";
   function catalogCanary() {
     const v = catalogVariables(), list2 = v && Array.isArray(v.list) ? v.list : [];
     return list2.map((d) => {
@@ -37153,6 +37094,7 @@ What is typed here stays in this browser.`;
   __export(card_margin_exports, {
     MARGIN_ARGS: () => MARGIN_ARGS,
     MARGIN_BARE: () => MARGIN_BARE,
+    MARGIN_KEPT: () => MARGIN_KEPT,
     marginBubbleHtml: () => marginBubbleHtml,
     marginFindings: () => marginFindings,
     marginHeading: () => marginHeading,
@@ -37165,14 +37107,15 @@ What is typed here stays in this browser.`;
     marginTokens: () => marginTokens,
     wireCardMargin: () => wireCardMargin
   });
-  var MARGIN_BARE = ["GREET", "PAX", "NAME_VOCATIVE", "NAME_GENITIVE", "NAME", "AGENT", "INIT", "ROLE", "INTENT", "ACTION", "TOPIC", "Z"];
-  var MARGIN_ARGS = ["GENDER", "GREET", "PAX", "NAME_VOCATIVE", "NAME_GENITIVE", "NAME", "INTENT", "TOPIC", "AGENT", "ROLE", "DAYPART"];
+  var MARGIN_BARE = ["GREET", "NAME_VOCATIVE", "NAME_GENITIVE", "NAME_NOMINATIVE", "NAME", "AGENT", "INIT", "ROLE", "INTENT", "ACTION", "TOPIC", "Z"];
+  var MARGIN_ARGS = ["GENDER", "GREET", "NAME_VOCATIVE", "NAME_GENITIVE", "NAME_NOMINATIVE", "NAME", "INTENT", "TOPIC", "AGENT", "ROLE", "DAYPART"];
+  var MARGIN_KEPT = ["PAX"];
   var MARGIN_NAME = /^([A-Z][A-Z0-9_]*)(?::([^{}]*))?$/;
   var MARGIN_TOKEN = /\{([^{}\r\n]{1,40})\}/g;
   var MARGIN_PAUSE_MS = 1e3;
   function marginKnown(vars) {
     const own = (vars && Array.isArray(vars.list) ? vars.list : []).map((v) => v && v.name).filter(Boolean);
-    return { bare: new Set(MARGIN_BARE.concat(own)), args: new Set(MARGIN_ARGS.concat(own)), own: new Set(own) };
+    return { bare: new Set(MARGIN_BARE.concat(MARGIN_KEPT, own)), args: new Set(MARGIN_ARGS.concat(MARGIN_KEPT, own)), own: new Set(own) };
   }
   function marginTokens(text, known) {
     const out = [], s = String(text == null ? "" : text);
@@ -37200,7 +37143,7 @@ What is typed here stays in this browser.`;
     const name = m[1].toUpperCase(), rest = m[2] || "";
     if (!name) return "";
     const hits = Array.from(rest ? known.args : known.bare).filter((k) => {
-      if (k === "GENDER") return false;
+      if (k === "GENDER" || MARGIN_KEPT.indexOf(k) > -1) return false;
       const limit = k.length <= 2 || name.length <= 2 ? 0 : Math.max(k.length, name.length) >= 6 ? 2 : 1;
       return marginDist(name, k) <= limit;
     });
@@ -37257,6 +37200,8 @@ What is typed here stays in this browser.`;
       case "NAME_VOCATIVE":
       case "NAME_GENITIVE":
         return t("the customer's name");
+      case "NAME_NOMINATIVE":
+        return t("the customer's first name, as written");
       case "NAME":
         return t("the customer's full name");
       case "AGENT":
@@ -37903,38 +37848,6 @@ What is typed here stays in this browser.`;
     if (!box || !box.checked) return "";
     return (($("#meLockSeg .on") || {}).dataset || {}).v || CONTENT_LANGS[0];
   }
-  function meAddressLangs() {
-    return ["pl", "en"].filter((L) => CONTENT_LANGS.indexOf(L) > -1);
-  }
-  function meAddressName(L, k) {
-    if (!k) return t("By name");
-    if (k === "none") return t("No name");
-    if (L === "en") return t("Title and surname");
-    return k === "titleFirst" ? t("Pani or Pan, with the first name") : t("Pani or Pan, with the surname");
-  }
-  var ME_EXAMPLE_NAMES = ["Jan Nowak", "Kasia Nowak"];
-  function meExample(m, L, k) {
-    const c = Object.assign({}, m);
-    c[PAX_ADDRESS_KEY[L]] = k;
-    return ME_EXAMPLE_NAMES.map((n) => paxOwnExample(c, L, n)).filter(Boolean).join(" · ");
-  }
-  function meAddressHtml(m, L) {
-    const now = paxAddressOf(m, L), forms = PAX_ADDRESS_FORMS[L];
-    const order = forms.filter((k) => k !== "none").concat([""], forms.filter((k) => k === "none"));
-    return '<div class="mf-addr" role="radiogroup" aria-label="' + esc(langEndonym(L)) + '"><span class="mf-addr-l" data-i18n-skip>' + esc(langEndonym(L)) + "</span>" + order.map((k) => '<label><input type="radio" name="meAddr_' + L + '" value="' + k + '"' + (k === now ? " checked" : "") + "> " + esc(meAddressName(L, k)) + '</label><span class="mf-ex" data-i18n-skip data-l="' + L + '" data-k="' + k + '">' + esc(meExample(m, L, k)) + "</span>").join("") + "</div>";
-  }
-  function readMeAddress(m) {
-    const out = {};
-    Object.keys(PAX_ADDRESS_KEY).forEach((L) => {
-      const key = PAX_ADDRESS_KEY[L], group = document.querySelector('input[name="meAddr_' + L + '"]');
-      const el = group && document.querySelector('input[name="meAddr_' + L + '"]:checked');
-      out[key] = group ? el ? el.value : "" : String(m && m[key] || "");
-    });
-    return out;
-  }
-  function meNameBoxesLive(m) {
-    return { first: CONTENT_LANGS.some((L) => !paxAddressOf(m, L)), voc: !paxAddressOf(m, "pl") };
-  }
   function meLangSummary(m) {
     const have = CONTENT_LANGS.filter((l) => String(m && m[cardFieldKey("body", l)] || "").trim());
     if (!have.length) return t("no text yet");
@@ -37944,16 +37857,6 @@ What is typed here stays in this browser.`;
   function meAdvSummary(m) {
     const on = [];
     if (m && m.alt) on.push(t(m.seq ? "steps" : "alt"));
-    if (paxOwnShown(m)) {
-      on.push(t("override"));
-      meAddressLangs().forEach((L) => {
-        const k = paxAddressOf(m, L);
-        if (k) on.push(L.toUpperCase() + " " + meAddressName(L, k));
-      });
-      const live = meNameBoxesLive(m);
-      if (live.first && m.firstOnly) on.push(tc("pax", "first name"));
-      if (live.voc && paxVocOn(m)) on.push(t("vocative"));
-    }
     if (m && m.allIntents) on.push(t("every intent"));
     if (m && m.intentTop) on.push(t("top"));
     if (m && CONTENT_LANGS.indexOf(m.lockLang) > -1)
@@ -37985,7 +37888,7 @@ What is typed here stays in this browser.`;
     const base = id ? baseCard(id) : null;
     const isCustom = !base && (!!(existing && existing._custom) || id && String(id).indexOf("u:") === 0);
     const startCat = presetCat && CATS[presetCat] ? presetCat : "";
-    const m = existing || { t: "", c: startCat, en: "", pl: "", note: "", k: "", alt: 0, firstOnly: 0, intents: [] };
+    const m = existing || { t: "", c: startCat, en: "", pl: "", note: "", k: "", alt: 0, intents: [] };
     const linked = normalizeCardIntents(m);
     const nx = nextReplies(existing, base, base ? pack.overrides[id] : null);
     const backToManage = !!fromManage;
@@ -38101,24 +38004,6 @@ What is typed here stays in this browser.`;
               "Numbers the alternatives as ordered steps.",
               "Steps, in order (STEP badges)"
             );
-            const own = paxOwnShown(m), sub = meAddressLangs().map((L) => meAddressHtml(m, L));
-            const at = rows.length;
-            box(
-              "meFirst",
-              m.firstOnly,
-              false,
-              "The customer's first name is used even when the chat gives the full name.",
-              "First name only"
-            );
-            box(
-              "meVoc",
-              paxVocOn(m),
-              false,
-              "Polish only: the first name is declined into the vocative, the form used to address someone. A surname is left as written.",
-              "Decline the first name"
-            );
-            const body = '<div class="mf-own-body" id="meOwnBody">' + rows.splice(at, 2).concat(sub).join("") + "</div>";
-            rows.push('<div class="mf-own' + (own ? " on" : "") + '" id="meOwnRow"><label title="' + esc(t("For a card that uses the customer's name its own way, such as a note that mentions the customer rather than addressing them.")) + '"><input type="checkbox" class="mf-switch" role="switch" id="meOwn"' + (own ? " checked" : "") + "> " + esc(t("Own form of the customer's name")) + '</label><div class="mf-own-off">' + esc(t("The customer's name follows the catalog's form of address.")) + "</div></div>");
             box(
               "meAllIntents",
               m.allIntents,
@@ -38135,9 +38020,7 @@ What is typed here stays in this browser.`;
             );
             const pinned2 = CONTENT_LANGS.indexOf(m.lockLang) > -1 ? m.lockLang : "";
             const pin = '<div class="mf-pin' + (pinned2 ? "" : " off") + '" id="meLockRow"><label title="' + esc(t("The card keeps this language whatever the EN|PL toggle says, tokens included")) + '"><input type="checkbox" id="meLockLang"' + (pinned2 ? " checked" : "") + "> " + esc(t("Always one language")) + '</label><div class="seg mf-pin-seg" id="meLockSeg" data-n="' + CONTENT_LANGS.length + '">' + CONTENT_LANGS.map((l) => '<button type="button" data-v="' + esc(l) + '"' + ((pinned2 || CONTENT_LANGS[0]) === l ? ' class="on"' : "") + ">" + esc(l.toUpperCase()) + "</button>").join("") + "</div></div>";
-            const left = [rows[0], rows[1], pin], right = [rows[3], rows[4], rows[2]];
-            const cells = left.concat(right, [body]);
-            return '<div class="mf-cols" style="grid-template-rows:repeat(4,auto)">' + cells.join("") + "</div>";
+            return '<div class="mf-cols">' + rows.concat(pin).join("") + "</div>";
           })()
         })
       ),
@@ -38173,8 +38056,7 @@ What is typed here stays in this browser.`;
           const el = $("#" + CARD_FLAG_BOX[f]);
           cur[f] = el && el.checked ? 1 : 0;
         });
-        cur.paxOwn = $("#meOwn") && $("#meOwn").checked ? 1 : 0;
-        return Object.assign(cur, readMeAddress(m));
+        return cur;
       };
       const upd = () => {
         const cur = read();
@@ -38191,9 +38073,6 @@ What is typed here stays in this browser.`;
         if (a) a.textContent = meAdvSummary(cur);
         const k = $("#meKeysSum");
         if (k) k.textContent = meKeysSummary(cur);
-        document.querySelectorAll("#meOwnBody .mf-ex").forEach((e) => {
-          e.textContent = meExample(cur, e.dataset.l, e.dataset.k);
-        });
       };
       document.querySelectorAll(".lang-pane input, .lang-pane textarea").forEach((el) => el.addEventListener("input", upd));
       (function() {
@@ -38204,21 +38083,6 @@ What is typed here stays in this browser.`;
         const el = $("#" + CARD_FLAG_BOX[f]);
         if (el) el.addEventListener("change", upd);
       });
-      const ownBox = $("#meOwn"), ownRow = $("#meOwnRow");
-      if (ownBox && ownRow) ownBox.addEventListener("change", () => {
-        ownRow.classList.toggle("on", ownBox.checked);
-        upd();
-      });
-      const syncNameBoxes = () => {
-        const live = meNameBoxesLive(readMeAddress(m)), fb = $("#meFirst"), vb = $("#meVoc");
-        if (fb) fb.disabled = !live.first;
-        if (vb) vb.disabled = !live.voc;
-      };
-      document.querySelectorAll("#meOwnBody input[type=radio]").forEach((el) => el.addEventListener("change", () => {
-        syncNameBoxes();
-        upd();
-      }));
-      syncNameBoxes();
       const pinBox = $("#meLockLang"), pinRow = $("#meLockRow"), pinSeg = $("#meLockSeg");
       if (pinBox && pinRow) {
         pinBox.addEventListener("change", () => {
@@ -38288,11 +38152,6 @@ What is typed here stays in this browser.`;
       const intentIds = readMeIntentIds();
       const alt = $("#meAlt").checked ? 1 : 0;
       const seq = alt && $("#meSeq") && $("#meSeq").checked ? 1 : 0;
-      const firstOnly = $("#meFirst").checked ? 1 : 0;
-      const paxVoc = $("#meVoc").checked ? 1 : 0;
-      const ownNow = $("#meOwn") && $("#meOwn").checked ? 1 : 0;
-      const addr = readMeAddress(m);
-      const paxOwn = m.paxOwn == null && (!cardUsesPax(text) || ownNow === (paxOwnOn(Object.assign({ firstOnly, paxVoc }, addr)) ? 1 : 0)) ? void 0 : ownNow;
       const allIntents = $("#meAllIntents").checked ? 1 : 0;
       const intentTop = $("#meIntentTop").checked ? 1 : 0;
       const lockLang = readMeLockLang();
@@ -38316,10 +38175,10 @@ What is typed here stays in this browser.`;
         const entry = Object.assign(
           { id: isNew ? savedId = uid("u:") : id, c },
           text,
-          addr,
-          { alt, seq, firstOnly, paxVoc, paxOwn, allIntents, intentTop, lockLang, commits, intents: intentsStored }
+          { alt, seq, allIntents, intentTop, lockLang, commits, intents: intentsStored }
         );
         carryUnwritten(entry, isNew ? null : pack.custom.find((x) => x && x.id === id));
+        carryNameFields(entry, isNew ? null : m);
         const own = nx.fields().next;
         if (own && own.length) entry.next = own;
         else delete entry.next;
@@ -38329,11 +38188,7 @@ What is typed here stays in this browser.`;
         CARD_BOOL_FLAGS.forEach((f) => {
           if (!entry[f]) delete entry[f];
         });
-        if (entry.paxOwn == null) delete entry.paxOwn;
         if (!entry.lockLang) delete entry.lockLang;
-        Object.keys(addr).forEach((k) => {
-          if (!entry[k]) delete entry[k];
-        });
         if (!entry.intents || !entry.intents.length) delete entry.intents;
         stampChanged(entry, isNew ? null : pack.custom.find((x) => x && x.id === id));
         if (isNew) pack.custom.push(entry);
@@ -38343,18 +38198,15 @@ What is typed here stays in this browser.`;
           else pack.custom.push(entry);
         }
       } else {
-        const full = Object.assign({ c }, text, addr, {
+        const full = carryNameFields(Object.assign({ c }, text, {
           intents: intentsStored,
           alt: alt ? 1 : 0,
           seq: seq ? 1 : 0,
-          firstOnly: firstOnly ? 1 : 0,
-          paxVoc,
-          paxOwn,
           allIntents,
           intentTop,
           lockLang,
           commits
-        }, nx.fields());
+        }, nx.fields()), m);
         putOverride(id, overrideAgainstBase(baseCard(id), full));
       }
       if (!isNew) edMarkClean();
@@ -40601,7 +40453,7 @@ What is typed here stays in this browser.`;
   }
   function stripLeadingGreetingAndPax(s) {
     let str = String(s || "").trim();
-    return str.replace(/^(?:\{(?:GREET|PAX|NAME_VOCATIVE|NAME_GENITIVE)(?::[^{}]*)?\}[,\s.!?\-\u2013\u2014]*\s*)+/i, "");
+    return str.replace(/^(?:\{(?:GREET|PAX|NAME_VOCATIVE|NAME_GENITIVE|NAME_NOMINATIVE)(?::[^{}]*)?\}[,\s.!?\-\u2013\u2014]*\s*)+/i, "");
   }
   function mgCardOpensWithText(m) {
     const l = cardLang(m);
@@ -40618,7 +40470,7 @@ What is typed here stays in this browser.`;
     if (!raw) return "";
     const stripped = stripLeadingGreetingAndPax(raw);
     const escStr = esc(stripped.replace(/\s+/g, " ").trim());
-    return escStr.replace(/\{([A-Z][A-Z0-9]*)(?::([^{}]*))?\}/g, (match, name) => '<span class="lw-tok">' + name + "</span>");
+    return escStr.replace(/\{([A-Z][A-Z0-9_]*)(?::([^{}]*))?\}/g, (match, name) => '<span class="lw-tok">' + name + "</span>");
   }
   function mgCardLangsText(m) {
     return CONTENT_LANGS.filter((code) => !!cardText(m, "body", code)).join(", ");

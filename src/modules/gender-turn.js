@@ -25,7 +25,7 @@ function wireGenderDrum(){
     if(e.ctrlKey||e.metaKey||e.altKey||e.shiftKey) return;
     e.preventDefault();
     e.stopPropagation();   // the trap at the role drum's own keydown
-    stepGender(e.key==="ArrowDown"?1:-1);
+    stepGender(e.key==="ArrowDown"?1:-1); /* plant:gender-keys */
   });
   syncGenderGlyph();
 }

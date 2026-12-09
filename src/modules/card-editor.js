@@ -1,4 +1,4 @@
-import { cardFieldKey, cardStorageKeys, cardRequiredKeys, CARD_TEXT_FIELDS, CARD_FLAG_BOX, CARD_FLAGS, CARD_BOOL_FLAGS, carryUnwritten, paxVocOn, paxOwnOn, paxOwnShown, cardUsesPax, CARD_SHARED_FIELDS, PAX_ADDRESS_KEY, PAX_ADDRESS_FORMS, paxAddressOf } from "./card-fields.js";
+import { cardFieldKey, cardStorageKeys, cardRequiredKeys, CARD_TEXT_FIELDS, CARD_FLAG_BOX, CARD_FLAGS, CARD_BOOL_FLAGS, carryUnwritten, carryNameFields, CARD_SHARED_FIELDS } from "./card-fields.js";
 import { baseCard, cardCommits, cardText, cardTitle, findCard, overrideAgainstBase, putOverride, stampChanged } from "./card-model.js";
 import { nextReplies, stampToggleHtml, wireStampToggle } from "./card-chain.js";
 import { catSortIdx } from "./card-order.js";
@@ -6,11 +6,11 @@ import { CATS, CONTENT_LANGS } from "./content-model.js";
 import { closeModal, edAlreadyOpen, edCanSave, edMarkClean, edNavHtml, edReopenHere, edWireNav, mfSec, openDialog, refreshDialogChrome, wireFolds } from "./dialog.js";
 import { afterPaint } from "./motion.js";
 import { ICON_PLUS } from "./icons.js";
-import { intentNavName, paxOwnExample } from "./intent-text.js";
-import { langTabs, langPane, langFieldId, markMissing, edReportMissing, langFocus, langEndonym } from "./lang-tabs.js";
+import { intentNavName } from "./intent-text.js";
+import { langTabs, langPane, langFieldId, markMissing, edReportMissing, langFocus } from "./lang-tabs.js";
 import { lySet } from "./storage.js";
 import { drawPills } from "./tabs.js";
-import { t, counted, toast, tc } from "./ui-lang.js";
+import { t, counted, toast } from "./ui-lang.js";
 import { BASE_CATS, pack, savePack, ePackEpoch } from "./pack.js";
 import { removeCard, syncFavouritesMeta } from "./favourites.js";
 import { catIconSvg } from "./cat-identity.js";
@@ -275,45 +275,6 @@ function readMeLockLang(){
   if(!box||!box.checked) return "";
   return ((($("#meLockSeg .on")||{}).dataset||{}).v)||CONTENT_LANGS[0];
 }
-/* THE OVERRIDE'S FORMS OF ADDRESS, Polish first, where the titles matter most, and only in a language
-   the catalog declares. A form names a title or no name; the name itself is "", which the boxes shape. */
-function meAddressLangs(){ return ["pl","en"].filter(L=>CONTENT_LANGS.indexOf(L)>-1); }
-function meAddressName(L,k){
-  if(!k) return t("By name");
-  if(k==="none") return t("No name");
-  if(L==="en") return t("Title and surname");
-  return k==="titleFirst" ? t("Pani or Pan, with the first name") : t("Pani or Pan, with the surname");
-}
-/* Two placeholder customers, one of each gender. */
-const ME_EXAMPLE_NAMES=["Jan Nowak","Kasia Nowak"];
-/* What form k writes for them in L, with the boxes as m holds them: fill()'s own words, never written here. */
-function meExample(m,L,k){
-  const c=Object.assign({},m); c[PAX_ADDRESS_KEY[L]]=k;
-  return ME_EXAMPLE_NAMES.map(n=>paxOwnExample(c,L,n)).filter(Boolean).join(" \u00b7 ");
-}
-function meAddressHtml(m,L){
-  const now=paxAddressOf(m,L), forms=PAX_ADDRESS_FORMS[L];
-  const order=forms.filter(k=>k!=="none").concat([""], forms.filter(k=>k==="none"));
-  return '<div class="mf-addr" role="radiogroup" aria-label="'+esc(langEndonym(L))+'">'
-    +'<span class="mf-addr-l" data-i18n-skip>'+esc(langEndonym(L))+'</span>'
-    +order.map(k=>'<label><input type="radio" name="meAddr_'+L+'" value="'+k+'"'+(k===now?" checked":"")+'> '
-      +esc(meAddressName(L,k))+'</label>'
-      +'<span class="mf-ex" data-i18n-skip data-l="'+L+'" data-k="'+k+'">'+esc(meExample(m,L,k))+'</span>').join("")+'</div>';
-}
-/* The forms as the dialog holds them; a language with no group on screen keeps what the card had. */
-function readMeAddress(m){
-  const out={};
-  Object.keys(PAX_ADDRESS_KEY).forEach(L=>{
-    const key=PAX_ADDRESS_KEY[L], group=document.querySelector('input[name="meAddr_'+L+'"]');
-    const el=group && document.querySelector('input[name="meAddr_'+L+'"]:checked');
-    out[key]=group ? (el?el.value:"") : String((m&&m[key])||"");
-  });
-  return out;
-}
-/* The boxes shape the name, so each acts only where a language still addresses by it. */
-function meNameBoxesLive(m){
-  return {first:CONTENT_LANGS.some(L=>!paxAddressOf(m,L)), voc:!paxAddressOf(m,"pl")};
-}
 /* The card's NAME is in the heading, so repeating it here said nothing twice. What a shut
    fold genuinely hides is whether a language is missing, which is invisible everywhere else
    and is the one thing worth catching while walking a catalog. */
@@ -326,14 +287,6 @@ function meLangSummary(m){
 function meAdvSummary(m){
   const on=[];
   if(m&&m.alt) on.push(t(m.seq?"steps":"alt"));
-  /* The two boxes speak only under the override; off, the catalog's address decides. */
-  if(paxOwnShown(m)){
-    on.push(t("override"));
-    meAddressLangs().forEach(L=>{ const k=paxAddressOf(m,L); if(k) on.push(L.toUpperCase()+" "+meAddressName(L,k)); });
-    const live=meNameBoxesLive(m);
-    if(live.first && m.firstOnly) on.push(tc("pax","first name"));
-    if(live.voc && paxVocOn(m)) on.push(t("vocative"));
-  }
   if(m&&m.allIntents) on.push(t("every intent"));
   if(m&&m.intentTop) on.push(t("top"));
   /* The pin is a toggle like the rest and was the only one leaving no trace. It carries a
@@ -376,7 +329,7 @@ function openCardEditor(id, presetCat, fromManage){
   /* EMPTY when nothing sent one, rather than the first category: a card silently filed under
      whatever happens to sort first is worse than a Save that asks. The picker below shows it. */
   const startCat=(presetCat && CATS[presetCat]) ? presetCat : "";
-  const m=existing||{t:"",c:startCat,en:"",pl:"",note:"",k:"",alt:0,firstOnly:0,intents:[]};
+  const m=existing||{t:"",c:startCat,en:"",pl:"",note:"",k:"",alt:0,intents:[]};
   const linked=normalizeCardIntents(m);
   const nx=nextReplies(existing, base, base ? pack.overrides[id] : null);
   const backToManage=!!fromManage;
@@ -464,22 +417,6 @@ function openCardEditor(id, presetCat, fromManage){
             "Alternatives, split by blank lines");
         box("meSeq",m.seq,!m.alt,"Numbers the alternatives as ordered steps.",
             "Steps, in order (STEP badges)");
-        /* THE MANUAL OVERRIDE: a switch, since it reveals the forms and two boxes rather than setting one.
-           Off, the line under it says where the address comes from; on, Studio's forms of address, then the
-           boxes as they always worked. */
-        const own=paxOwnShown(m), sub=meAddressLangs().map(L=>meAddressHtml(m,L));
-        const at=rows.length;
-        box("meFirst",m.firstOnly,false,"The customer's first name is used even when the chat gives the full name.",
-            "First name only");
-        box("meVoc",paxVocOn(m),false,
-            "Polish only: the first name is declined into the vocative, the form used to address someone. A surname is left as written.",
-            "Decline the first name");
-        const body='<div class="mf-own-body" id="meOwnBody">'+rows.splice(at,2).concat(sub).join("")+'</div>';
-        rows.push('<div class="mf-own'+(own?" on":"")+'" id="meOwnRow">'
-          +'<label title="'+esc(t("For a card that uses the customer's name its own way, such as a note that mentions the customer rather than addressing them."))+'">'
-          +'<input type="checkbox" class="mf-switch" role="switch" id="meOwn"'+(own?" checked":"")+'> '
-          +esc(t("Own form of the customer's name"))+'</label>'
-          +'<div class="mf-own-off">'+esc(t("The customer's name follows the catalog's form of address."))+'</div></div>');
         box("meAllIntents",m.allIntents,false,
             "Rings green under every intent - for text that always applies, like an opener.",
             "Wears {INT} under every intent");
@@ -500,12 +437,8 @@ function openCardEditor(id, presetCat, fromManage){
           +CONTENT_LANGS.map(l=>'<button type="button" data-v="'+esc(l)+'"'
             +((pinned||CONTENT_LANGS[0])===l?' class="on"':'')+'>'+esc(l.toUpperCase())+'</button>').join("")
           +'</div></div>';
-        /* Alternatives, steps and the pin down the left; the two intent boxes and the override (two rows
-           tall) down the right, so the override is the last of the six; its forms across both, below,
-           straight after it in the markup for .mf-own.on+.mf-own-body. */
-        const left=[rows[0],rows[1],pin], right=[rows[3],rows[4],rows[2]];
-        const cells=left.concat(right,[body]);
-        return '<div class="mf-cols" style="grid-template-rows:repeat(4,auto)">'+cells.join("")+'</div>';
+        /* Alternatives over steps on the left, the two intent boxes on the right, the pin across beneath both. */
+        return '<div class="mf-cols">'+rows.concat(pin).join("")+'</div>';
       })()})
     ,actions:
       // Pushed to the far left by .mf-del, away from Save - a destructive action should not sit
@@ -538,8 +471,7 @@ function openCardEditor(id, presetCat, fromManage){
       const cur={note:($("#"+meFieldId("note",mePrimary))||{}).value||"",
         k:($("#me_k")||{}).value||"", lockLang:readMeLockLang()};
       CARD_FLAGS.forEach(f=>{ const el=$("#"+CARD_FLAG_BOX[f]); cur[f]=el&&el.checked?1:0; });
-      cur.paxOwn=$("#meOwn")&&$("#meOwn").checked?1:0;
-      return Object.assign(cur, readMeAddress(m));
+      return cur;
     };
     const upd=()=>{
       const cur=read();
@@ -552,7 +484,6 @@ function openCardEditor(id, presetCat, fromManage){
       }
       const a=$("#meAdvSum"); if(a) a.textContent=meAdvSummary(cur);
       const k=$("#meKeysSum"); if(k) k.textContent=meKeysSummary(cur);
-      document.querySelectorAll("#meOwnBody .mf-ex").forEach(e=>{ e.textContent=meExample(cur,e.dataset.l,e.dataset.k); });
     };
     // every language's boxes, so the summary follows whichever tab is being typed in
     document.querySelectorAll(".lang-pane input, .lang-pane textarea")
@@ -564,15 +495,6 @@ function openCardEditor(id, presetCat, fromManage){
     });
     /* The pin greys its own switcher, and the switcher moves its own class - the same
        "the class moves, the element stays" rule the Settings segs follow. */
-    const ownBox=$("#meOwn"), ownRow=$("#meOwnRow");
-    if(ownBox && ownRow) ownBox.addEventListener("change",()=>{ ownRow.classList.toggle("on",ownBox.checked); upd(); });
-    const syncNameBoxes=()=>{
-      const live=meNameBoxesLive(readMeAddress(m)), fb=$("#meFirst"), vb=$("#meVoc");
-      if(fb) fb.disabled=!live.first;
-      if(vb) vb.disabled=!live.voc;
-    };
-    document.querySelectorAll('#meOwnBody input[type=radio]').forEach(el=>el.addEventListener("change",()=>{ syncNameBoxes(); upd(); }));
-    syncNameBoxes();
     const pinBox=$("#meLockLang"), pinRow=$("#meLockRow"), pinSeg=$("#meLockSeg");
     if(pinBox && pinRow){
       pinBox.addEventListener("change",()=>{ pinRow.classList.toggle("off",!pinBox.checked); upd(); });
@@ -644,13 +566,6 @@ function openCardEditor(id, presetCat, fromManage){
     const intentIds=readMeIntentIds();
     const alt=$("#meAlt").checked?1:0;
     const seq=(alt && $("#meSeq")&&$("#meSeq").checked)?1:0;
-    const firstOnly=$("#meFirst").checked?1:0;
-    const paxVoc=$("#meVoc").checked?1:0;
-    /* Written only where it says something the boxes do not: on a card using {PAX}, or once set. */
-    const ownNow=$("#meOwn")&&$("#meOwn").checked?1:0;
-    const addr=readMeAddress(m);
-    const paxOwn=(m.paxOwn==null && (!cardUsesPax(text) || ownNow===(paxOwnOn(Object.assign({firstOnly,paxVoc},addr))?1:0)))
-      ? undefined : ownNow;
     const allIntents=$("#meAllIntents").checked?1:0;
     const intentTop=$("#meIntentTop").checked?1:0;
     const lockLang=readMeLockLang();
@@ -674,9 +589,10 @@ function openCardEditor(id, presetCat, fromManage){
          and intentTop were missing, which silently stripped them from any custom card that had
          them the first time it was edited. Built-ins never had the bug: their override is
          partial and Object.assign keeps whatever the base declares. */
-      const entry=Object.assign({id:isNew?(savedId=uid("u:")):(id),c},text,addr,
-        {alt,seq,firstOnly,paxVoc,paxOwn,allIntents,intentTop,lockLang,commits,intents:intentsStored});
+      const entry=Object.assign({id:isNew?(savedId=uid("u:")):(id),c},text,
+        {alt,seq,allIntents,intentTop,lockLang,commits,intents:intentsStored});
       carryUnwritten(entry, isNew ? null : pack.custom.find(x=>x&&x.id===id));
+      carryNameFields(entry, isNew ? null : m);
       const own=nx.fields().next;
       if(own&&own.length) entry.next=own; else delete entry.next;
       cardStorageKeys().forEach(f=>{
@@ -684,9 +600,7 @@ function openCardEditor(id, presetCat, fromManage){
       });
       /* paxVoc is deliberately absent from this sweep - see CARD_BOOL_FLAGS. */
       CARD_BOOL_FLAGS.forEach(f=>{ if(!entry[f]) delete entry[f]; });
-      if(entry.paxOwn==null) delete entry.paxOwn;
       if(!entry.lockLang) delete entry.lockLang;
-      Object.keys(addr).forEach(k=>{ if(!entry[k]) delete entry[k]; });
       if(!entry.intents||!entry.intents.length) delete entry.intents;
       stampChanged(entry, isNew ? null : pack.custom.find(x=>x&&x.id===id));
       if(isNew) pack.custom.push(entry);
@@ -695,8 +609,8 @@ function openCardEditor(id, presetCat, fromManage){
         if(ix>-1) pack.custom[ix]=entry; else pack.custom.push(entry);
       }
     } else {
-      const full=Object.assign({c},text,addr,{intents:intentsStored,
-        alt:alt?1:0, seq:seq?1:0, firstOnly:firstOnly?1:0, paxVoc, paxOwn, allIntents, intentTop, lockLang, commits}, nx.fields());
+      const full=carryNameFields(Object.assign({c},text,{intents:intentsStored,
+        alt:alt?1:0, seq:seq?1:0, allIntents, intentTop, lockLang, commits}, nx.fields()), m);
       // Nothing differs from the catalog any more - drop the override so the badge clears too
       putOverride(id, overrideAgainstBase(baseCard(id), full));
     }

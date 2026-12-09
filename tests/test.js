@@ -7138,8 +7138,8 @@ function lintCatalogTests() {
      [silent.errors, silent.warnings.filter(w => TOK_WARN.test(w))], [[], []]);
 
   /* THE CATALOG'S VARIABLES. A team's own token is filled, so it is no unknown; an inline form short of
-     its variable's rules says so, GENDER's nonbinary in its own words; a card overriding {PAX} under a
-     team's address is listed. The control is the same catalog without the variables. */
+     its variable's rules says so, GENDER's nonbinary in its own words. The control is the same catalog
+     without the variables. */
   const withVars = (en, pl, more) => { const c = tokens(en, pl); Object.assign(c.cards[0], more || {});
     c.variables = { list: [{ name: "REPLYBY", rules: [{ when: [{ fact: "gender", op: "is", value: "m" }], write: { en: "a" } },
       { when: [{ fact: "gender", op: "is", value: "f" }], write: { en: "b" } }, { when: [], write: { en: "c" } }] },
@@ -7154,12 +7154,12 @@ function lintCatalogTests() {
       "card 1: This card gives {GREET} fewer words than it has rules; the rest write the first.",
       "card 1: This card gives {GENDER} no words for nonbinary, so for a nonbinary customer the desk leaves that place to the agent.",
       "card 1: This card gives {GENDER} fewer words than it has rules; the rest write the first."]);
-  eq("a card overriding {PAX} under the team's address is listed; one following it is not",
+  eq("a card's own form of the customer's name is no finding, and {NAME_NOMINATIVE} is a token the desk fills, bare and inline",
      [lintCatalog(withVars("Hi {PAX}", "Hej {PAX}", { paxOwn: 1 })).warnings.filter(w => VW.test(w)),
-      lintCatalog(withVars("Hi {PAX}", "Hej {PAX}", { paxOwn: 0 })).warnings.filter(w => VW.test(w))],
-     [["card 1: This card sets {PAX} by hand, apart from the catalog's address."], []]);
+      lintCatalog(withVars("Hi {NAME_NOMINATIVE}", "Hej {NAME_NOMINATIVE:Jan}", { paxOwn: 1, addressPl: "titleFirst" })).warnings.filter(w => VW.test(w))],
+     [[], []]);
   const noVars = tokens("{REPLYBY} Hi {PAX}", "Hej {PAX}"); noVars.cards[0].paxOwn = 1;
-  eq("CONTROL: without the variables a team's token is unknown and an override says nothing",
+  eq("CONTROL: without the variables a team's token is unknown, and nothing else is said",
      lintCatalog(noVars).warnings.filter(w => VW.test(w)),
      ["card 1: {REPLYBY} in the EN body is not a token the desk fills, so it is copied as written"]);
 
@@ -7579,15 +7579,15 @@ function filledTokens() {
   if (!bare.size) throw new Error("TOKEN_CANARY in rail-list.js carries no token: " + canary);
   return (FILLED_TOKENS = { bare, arg, raw: String(canary) });
 }
-/* ETIUDA'S OWN VARIABLES AS RULES, and the override's reading, sliced out of src/ so the lint counts a
-   variable's rules and reads a card's override exactly as the desk does. */
+/* ETIUDA'S OWN VARIABLES AS RULES, sliced out of src/ so the lint counts a variable's rules exactly as
+   the desk does. */
 let VAR_RULES = null;
 function varRules() {
   if (VAR_RULES) return VAR_RULES;
   const src = sourceText();
-  const decls = ["const VAR_GREETINGS=", "function varText(", "function varIs(", "function varBuiltin(",
-    "function paxVocOn(", "function paxOwnOn("].map(m => extractDecl(src, m)).join("\n");
-  return (VAR_RULES = new Function(decls + "\nreturn { varBuiltin, paxOwnOn };")());
+  const decls = ["const VAR_GREETINGS=", "function varText(", "function varIs(", "function varBuiltin("]
+    .map(m => extractDecl(src, m)).join("\n");
+  return (VAR_RULES = new Function(decls + "\nreturn { varBuiltin };")());
 }
 /* A payload the runtime can hold. A format 2 file is validated and mapped; anything else is
    already that shape, which is what Studio's importer lints and what the runtime-shape legs
@@ -7836,7 +7836,7 @@ function lintCatalog(c, at) {
   const VR = varRules();
   const varList = (c.variables && Array.isArray(c.variables.list)) ? c.variables.list : [];
   const catVar = name => varList.find(d => d && d.name === name) || null;
-  const INLINE = /^(GENDER|GREET|PAX|NAME_VOCATIVE|NAME_GENITIVE|NAME|INTENT|TOPIC|AGENT|ROLE)$/;
+  const INLINE = /^(GENDER|GREET|PAX|NAME_VOCATIVE|NAME_GENITIVE|NAME_NOMINATIVE|NAME|INTENT|TOPIC|AGENT|ROLE)$/;
   const rulesOf = name => { const d = catVar(name) || (INLINE.test(name) ? VR.varBuiltin(name) : null);
     return d && Array.isArray(d.rules) ? d.rules.length : 0; };
   const lacking = Object.create(null);
@@ -7910,8 +7910,6 @@ function lintCatalog(c, at) {
       });
     });
     if (m.seq && !m.alt) warn(where + ": seq without alt does nothing (blocks only split when alt is set)");
-    if (catVar("PAX") && VR.paxOwnOn(m) && declared.some(code => String(m[BODY_OF[code]] || "").indexOf("{PAX}") > -1))
-      warn("card " + place(ix) + ": This card sets {PAX} by hand, apart from the catalog's address.");
     /* THE BLOCK COUNTS, AND ONLY WHERE THERE ARE TWO COPIES TO DIVERGE, spec 2.7 and board item
        511. This compared en against pl unconditionally, so a card carrying no Polish at all - the
        whole of what 505 made legal - warned "2 EN blocks vs 0 PL blocks", which is the format 1

@@ -205,9 +205,10 @@ function varInlinePick(name,def,parts,F){
 
 /* ---- ETIUDA'S OWN, as rules. The desk fills a built-in by its own code until a catalog sets rules
    for it; these are what Studio shows as Etiuda's own and starts a change from, and the index an
-   inline form reads. VAR_BUILTIN_EDITABLE are the ones a catalog may set rules for. */
-const VAR_BUILTIN_NAMES=["GREET","PAX","NAME_VOCATIVE","NAME_GENITIVE","NAME","GENDER","DAYPART","INTENT","TOPIC","AGENT","INIT","ROLE","ACTION"];
-const VAR_BUILTIN_EDITABLE=["GREET","PAX","NAME_VOCATIVE","NAME_GENITIVE","NAME","INTENT","TOPIC","AGENT","ROLE"];
+   inline form reads. VAR_BUILTIN_EDITABLE are the ones a catalog may set rules for. {PAX}, which an older
+   edition may carry, is filled as {NAME_VOCATIVE} is and offered in neither list. */
+const VAR_BUILTIN_NAMES=["GREET","NAME_VOCATIVE","NAME_GENITIVE","NAME_NOMINATIVE","NAME","GENDER","DAYPART","INTENT","TOPIC","AGENT","INIT","ROLE","ACTION"];
+const VAR_BUILTIN_EDITABLE=["GREET","NAME_VOCATIVE","NAME_GENITIVE","NAME_NOMINATIVE","NAME","INTENT","TOPIC","AGENT","ROLE"];
 const VAR_INLINE_ONLY=["GENDER","DAYPART"];
 function varIs(fact,op,value){ return value===undefined ? {fact,op} : {fact,op,value}; }
 function varBuiltin(name,greet){
@@ -224,6 +225,7 @@ function varBuiltin(name,greet){
     case "PAX":
     case "NAME_VOCATIVE": return {name, rules:one({en:"{@first}", pl:"{@first-voc}"})};
     case "NAME_GENITIVE": return {name, rules:one({en:"{@first}", pl:"{@first-gen}"})};
+    case "NAME_NOMINATIVE": return {name, rules:one({en:"{@first}", pl:"{@first}"})};
     case "NAME": return {name, rules:one({en:"{@name}", pl:"{@name}"})};
     case "GENDER": return {name, rules:[
       {key:"male", when:[varIs("gender","is","m")], write:{}},
@@ -243,7 +245,7 @@ function varBuiltin(name,greet){
   }
   return null;
 }
-/* The team's address for {PAX}, the four Polish choices and the two English, as the rules they write.
+/* The team's address for {NAME_VOCATIVE}, the four Polish choices and the two English, as the rules they write.
    Ungendered on both sides is one rule; otherwise male, female, and Otherwise for nonbinary. */
 const VAR_ADDRESS_PL=["first","titleFirst","titleSurname","none"];
 const VAR_ADDRESS_EN=["first","titleSurname"];
@@ -279,7 +281,7 @@ function varAddressRules(pl,en){
     {key:"nonbinary", when:[], write:write("n",false)}
   ];
 }
-/* Which of the choices a {PAX} definition is, or null where its rules were written by hand. */
+/* Which of the choices an address definition is, or null where its rules were written by hand. */
 function varAddressOf(def){
   const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
   const rs=(def&&Array.isArray(def.rules)) ? def.rules.map(r=>({key:r.key, when:r.when||[], write:r.write||{}})) : null;

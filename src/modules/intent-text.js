@@ -1,5 +1,4 @@
 import { cardLang, parts } from "./card-model.js";
-import { paxVocOn, paxOwnOn, paxAddressOf } from "./card-fields.js";
 import { intentArr, CONTENT_LANGS, commentLang } from "./content-model.js";
 import { esc } from "./esc.js";
 import { dayPart, noActionText, greeting, greetTable, GREET_WORDS } from "./greeting.js";
@@ -14,7 +13,7 @@ import { pax, roleSel } from "./dom.js";
 import { agentName, agentParts } from "./agent.js";
 import { lang, intentIdxs, intentText, cards } from "./app-state.js";
 import { catalogVariables, catalogVariable, varBuiltin, varResolve, varInlinePick, VAR_TOKEN_RE,
-  VAR_DAYPARTS, varAddressRules, nameGender } from "./variables.js";
+  VAR_DAYPARTS } from "./variables.js";
 import { custGender } from "./gender-drum.js";
 
 // Resolve {INTENT} for a card: a chip selection is an index (the clause follows the
@@ -197,26 +196,6 @@ function deskContext(){
   Object.keys(live).forEach(k=>Object.defineProperty(ctx,k,{ get:live[k], enumerable:true }));
   return ctx;
 }
-/* WHAT A CARD'S OWN ADDRESS WRITES FOR {PAX}: its form, as the rules Studio writes for that choice, else
-   the name shaped by its two boxes. F gives the facts and is asked only by a form. */
-function paxOwnWords(n,m,L,F){
-  const form=paxAddressOf(m,L);
-  if(form) return varResolve({rules:varAddressRules(L==="pl"?form:"first", L==="en"?form:"first")},F(),L,L).text;
-  if(m.firstOnly) n=n.split(" ")[0];
-  if(L==="pl" && paxVocOn(m)){
-    const sp=n.indexOf(" ");
-    n = sp<0 ? plVocative(n) : plVocative(n.slice(0,sp))+n.slice(sp);
-  }
-  return n;
-}
-/* Etiuda's own address, as a card's would be written: the first name, in the vocative. */
-const PAX_ETIUDA={firstOnly:1, paxVoc:1};
-/* The editor's example: what a card's override writes for this name, the gender read from it as the
-   desk reads it before the glyph is turned. */
-function paxOwnExample(m,L,name){
-  const n=formatPaxName(name);
-  return n ? paxOwnWords(n,m,L,()=>Object.assign(paxNameFacts(n,L),{gender:nameGender(n,L)})) : "";
-}
 function varMark(name){
   switch(name){
     case "NAME": return t("NAME");
@@ -225,6 +204,7 @@ function varMark(name){
     case "PAX": return t("customer's name");
     case "NAME_VOCATIVE": return t("customer's name");
     case "NAME_GENITIVE": return t("customer's name (genitive)");
+    case "NAME_NOMINATIVE": return t("customer's name (nominative)");
     case "INTENT": return t("INTENT");
     case "TOPIC": return t("TOPIC");
     case "AGENT": return t("AGENT");
@@ -236,7 +216,7 @@ function varMark(name){
    variable that names itself stops at the depth below rather than looping. */
 let VAR_DEPTH=0;
 /* The built-ins a card may give its own words to, {GENDER:a|b|c}; {DAYPART} keeps its own branch. */
-const VAR_INLINE_BUILTIN=/^(GENDER|GREET|PAX|NAME_VOCATIVE|NAME_GENITIVE|NAME|INTENT|TOPIC|AGENT|ROLE)$/;
+const VAR_INLINE_BUILTIN=/^(GENDER|GREET|PAX|NAME_VOCATIVE|NAME_GENITIVE|NAME_NOMINATIVE|NAME|INTENT|TOPIC|AGENT|ROLE)$/;
 function varWritten(def,m,L,F,X){
   const r=varResolve(def,F,L,X.langs[0]);
   if(!r.text) return "";
@@ -245,7 +225,7 @@ function varWritten(def,m,L,F,X){
   try{ return fill(r.text,m,false,L,X); } finally{ VAR_DEPTH--; }
 }
 /* THE CATALOG'S VARIABLES AND EVERY INLINE FORM BUT {DAYPART}'s, before Etiuda's own code below,
-   which finds no token this has filled. {PAX} is left to its own branch, which knows the override. */
+   which finds no token this has filled. The customer's name is left to its own branches. */
 function fillVariables(s,m,L,M,facts,X){
   const vars=X.vars||null; /* plant:fc-vars */
   return s.replace(VAR_TOKEN_RE,(raw,name,arg)=>{
@@ -255,7 +235,7 @@ function fillVariables(s,m,L,M,facts,X){
       if(!def) return raw;
       return M(varInlinePick(name,def,arg.split("|"),facts()),varMark(name));
     }
-    if(!vars || name==="PAX" || name==="NAME_VOCATIVE" || name==="NAME_GENITIVE") return raw;
+    if(!vars || name==="PAX" || name==="NAME_VOCATIVE" || name==="NAME_GENITIVE" || name==="NAME_NOMINATIVE") return raw;
     const def=catalogVariable(name,vars);
     return def ? M(varWritten(def,m,L,facts(),X),varMark(name)) : raw;
   });
@@ -311,24 +291,24 @@ function fill(s,m,mark,inL,X){
      THE CARD'S LANGUAGE DECIDES, NOT THE DESK'S: a pinned card renders in its own language,
      and reading the toggle here declined a name inside English text and left it undeclined
      in Polish - each wrong in whichever direction the desk happened to sit. */
-  /* THE ADDRESS: the card's form or its two boxes where it overrides, the catalog's rules where it has
-     them, and Etiuda's own otherwise, which is the first name in the vocative. A form is the rules
-     Studio writes for that choice, so the glyph's gender reaches it. A rule writing nothing is the
-     no-name branch below. */
+  /* THE ADDRESS, {NAME_VOCATIVE} and the {PAX} an older edition carries alike: the catalog's rules under
+     either name where it has them, and Etiuda's own otherwise, the first name in the vocative. A card's own
+     flags are not read. A rule writing nothing is the no-name branch below. */
   let n=formatPaxName(X.pax); /* plant:fc-pax */
-  const resolveAddress=(rawName,primaryVar,fallbackVar)=>{
-    if(!rawName || !m) return rawName;
-    const own=paxOwnOn(m);
-    const def=!own && (catalogVariable(primaryVar,X.vars||null) || catalogVariable(fallbackVar,X.vars||null));
-    return def ? varWritten(def,m,L,facts(),X) : paxOwnWords(rawName, own?m:PAX_ETIUDA, L, facts);
+  const address=(primaryVar,fallbackVar)=>{
+    if(!n || !m) return n;
+    const def=catalogVariable(primaryVar,X.vars||null) || catalogVariable(fallbackVar,X.vars||null);
+    if(def) return varWritten(def,m,L,facts(),X); /* plant:fc-address */
+    const first=n.split(" ")[0];
+    return L==="pl" ? plVocative(first) : first;
   };
-  const nPax=resolveAddress(n,"PAX","NAME_VOCATIVE");
+  const nPax=address("PAX","NAME_VOCATIVE"); /* plant:fc-legacy */
   if(nPax) s=s.replace(/\{PAX\}/g, ()=>M(nPax,t("customer's name")));
   /* No name: drop the token AND the separator that introduced it - "Good morning," not
      "Good morning ,", and no stranded comma at a sentence end. The macro stays
      paste-ready instead of needing a manual cleanup of orphaned punctuation. */
   else s=s.replace(/,?[ \t]*\{PAX\}/g, mark?" "+MISS(t("customer's name")):"");
-  const nVoc=resolveAddress(n,"NAME_VOCATIVE","PAX");
+  const nVoc=address("NAME_VOCATIVE","PAX");
   if(nVoc) s=s.replace(/\{NAME_VOCATIVE\}/g, ()=>M(nVoc,t("customer's name")));
   else s=s.replace(/,?[ \t]*\{NAME_VOCATIVE\}/g, mark?" "+MISS(t("customer's name")):"");
   let nGen=paxFirstName(X.pax);
@@ -339,6 +319,14 @@ function fill(s,m,mark,inL,X){
   }
   if(nGen) s=s.replace(/\{NAME_GENITIVE\}/g, ()=>M(nGen,t("customer's name (genitive)")));
   else s=s.replace(/,?[ \t]*\{NAME_GENITIVE\}/g, mark?" "+MISS(t("customer's name (genitive)")):"");
+  /* The first name alone and undeclined, beside {NAME}, which is the full name. */
+  let nNom=paxFirstName(X.pax); /* plant:fc-nominative */
+  if(nNom){
+    const ndef=catalogVariable("NAME_NOMINATIVE",X.vars||null);
+    if(ndef) nNom=varWritten(ndef,m,L,facts(),X);
+  }
+  if(nNom) s=s.replace(/\{NAME_NOMINATIVE\}/g, ()=>M(nNom,t("customer's name (nominative)")));
+  else s=s.replace(/,?[ \t]*\{NAME_NOMINATIVE\}/g, mark?" "+MISS(t("customer's name (nominative)")):"");
   const a=agentParts(X.agent); /* plant:fc-agent */
   if(a.display){
     // display already ends in a full stop ("John S.") - don't make "John S.." at "{AGENT}."
@@ -405,6 +393,7 @@ function expandSearchPlaceholders(s){
   t=t.replace(/\{PAX\}/gi," ")
      .replace(/\{NAME_VOCATIVE\}/gi," ")
      .replace(/\{NAME_GENITIVE\}/gi," ")
+     .replace(/\{NAME_NOMINATIVE\}/gi," ")
      .replace(/\{INTENT\}/gi," ")
      .replace(/\{Z\}/gi," ")
      .replace(/\{AGENT\}/gi," ")
@@ -505,7 +494,6 @@ export {
   commentTokensInUse,
   fill,
   deskContext,
-  paxOwnExample,
   escFilled,
   expandSearchPlaceholders,
   intentRows,

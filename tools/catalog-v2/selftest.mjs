@@ -9,7 +9,7 @@
 //   node tools/catalog-v2/selftest.mjs
 import { mkdtempSync, writeFileSync, readFileSync, rmSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { runInNewContext } from 'node:vm';
@@ -415,9 +415,26 @@ const SHOP = () => ({
   walk(want.catalog, page.window.PB_SAMPLE || {}, '', d);
   const named = d.filter(x => x.path === 'name').length;
   d.splice(0, d.length, ...d.filter(x => x.path !== 'name'));
+  // A format 1 desk fills {PAX} and none of the explicit names, so toV1 writes those back as {PAX}.
+  const newNames = JSON.stringify(page.window.PB_SAMPLE || {}).match(/\{NAME_[A-Z]+\}/g) || [];
   check('48 the 1.x sample is the shipped sample in format 1, and it carries the watermark flag',
-    shipped.sample === true && want.problems.length === 0 && d.length === 0 && named === 1,
-    d.length + ' difference(s)' + (d.length ? ': ' + d.slice(0, 4).map(x => x.path + ' ' + x.kind).join(', ') : ''));
+    shipped.sample === true && want.problems.length === 0 && d.length === 0 && named === 1 && newNames.length === 0,
+    d.length + ' difference(s)' + (d.length ? ': ' + d.slice(0, 4).map(x => x.path + ' ' + x.kind).join(', ') : '')
+    + (newNames.length ? ', ' + newNames.length + ' name(s) a 1.x desk does not fill' : ''));
+
+  // plant:v1-names lifted: toV1 leaves the explicit names in place, and 48's comparison must see it.
+  if (process.env.ETIUDA_PLANTS === 'off') console.log('  NOT RUN 48p plant:v1-names (ETIUDA_PLANTS=off)');
+  else {
+    const src = readFileSync(join(HERE, 'v2-to-v1.mjs'), 'utf8');
+    const lifted = src.replace(/return text\.replace\([^\n]*\/\* plant:v1-names \*\//, 'return text; }')
+      .replace(/from "\.\/([a-z0-9-]+\.mjs)"/g, (_, f) => 'from "' + pathToFileURL(join(HERE, f)).href + '"');
+    const P = await import('data:text/javascript,' + encodeURIComponent(lifted));
+    const dp = [];
+    walk(P.toV1(shipped).catalog, page.window.PB_SAMPLE || {}, '', dp);
+    const left = dp.filter(x => x.path !== 'name').length;
+    check('48p with the names left as written, 48 names the cards that differ', lifted !== src && left > 0,
+      left + ' difference(s)');
+  }
 }
 
 console.log('  ' + pass + '/' + (pass + fail) + ' checks passed' + (fail ? '  - ' + fail + ' FAILED' : ''));

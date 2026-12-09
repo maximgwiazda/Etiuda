@@ -106,7 +106,7 @@ function mgDay(ms){
 
 function stripLeadingGreetingAndPax(s){
   let str = String(s || "").trim();
-  return str.replace(/^(?:\{(?:GREET|PAX|NAME_VOCATIVE|NAME_GENITIVE)(?::[^{}]*)?\}[,\s.!?\-\u2013\u2014]*\s*)+/i, "");
+  return str.replace(/^(?:\{(?:GREET|PAX|NAME_VOCATIVE|NAME_GENITIVE|NAME_NOMINATIVE)(?::[^{}]*)?\}[,\s.!?\-\u2013\u2014]*\s*)+/i, "");
 }
 
 function mgCardOpensWithText(m){
@@ -125,7 +125,7 @@ function mgCardOpensWithHtml(m){
   if(!raw) return "";
   const stripped = stripLeadingGreetingAndPax(raw);
   const escStr = esc(stripped.replace(/\s+/g, " ").trim());
-  return escStr.replace(/\{([A-Z][A-Z0-9]*)(?::([^{}]*))?\}/g, (match, name) => '<span class="lw-tok">' + name + '</span>');
+  return escStr.replace(/\{([A-Z][A-Z0-9_]*)(?::([^{}]*))?\}/g, (match, name) => '<span class="lw-tok">' + name + '</span>');
 }
 
 function mgCardLangsText(m){

@@ -60,7 +60,7 @@ Everything here runs against `engine/etiuda.html` and `src/`. Nothing here runs 
     node tests/catalog-trust-desk.mjs, legs 79c to 79g no fixtures, the catalog in use answering to the pinned lead at every load, a signature the shell would not verify never valid, and no mark printing a key
     node tests/catalog-trust-desk.mjs, legs 80a and 81a no fixtures, the boot's offer made again where the held signature is lowered on the first launch after a pin, and the Library drawn when the host never answers
     node tests/token-canary.mjs                       no fixtures, TOKEN_CANARY held to fill()
-    node tests/variables.mjs                          no fixtures, a catalog's variables, the gender glyph, the override of {PAX}, {NAME}; git for leg 9
+    node tests/variables.mjs                          no fixtures, a catalog's variables, the gender glyph, the three names and {NAME}, a card's own name fields kept and read by nothing; git for leg 9
     node tests/fill-context.mjs                       no fixtures, fill() given its context in bare node with no document, and the desk's text held against 9a5fba55 out of git
     node tests/first-hour-small.mjs                   no fixtures, two small things a first hour showed, each driven on the module it was seen on: the empty desk's starter category, a conversation tab's name
     node tests/desk-role-edition.mjs                  no fixtures, a new desk tab takes the front tab's role and a catalog with one role fills it, in every route that makes a tab, over the real tabs, role drum and agent modules; a role alone is not work where it is the one role; the + button's title lists nothing a new tab clears; seven plants
