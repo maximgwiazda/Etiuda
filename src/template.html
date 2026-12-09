@@ -5080,26 +5080,29 @@ body.e-take-drag .modal-card.ed-modal{translate:0 28px;scale:.985}
 .fab-eds.unsaved .fab-badge{background:var(--flag);color:#fff}
 /* While editors show, the stack rises above their dim, every button in it within reach. */
 body.ed-up .fab-stack{z-index:201}
+/* The dock is the family's blue bubble: its ink and hairlines are the bubble's own tokens, so both themes follow
+   --bub, and the category's hue and the stamp's warning colour, which are read on the page, stay out of it. */
 #nextDock{z-index:60;padding:8px 6px 6px;animation:eModalCardIn var(--m-reveal) var(--m-ease) both}
 .nd-top{display:flex;align-items:baseline;gap:8px;min-width:0;padding:2px 8px 6px}
-.nd-after{flex:none;font:600 11.5px var(--sans);letter-spacing:.6px;text-transform:uppercase;color:var(--dim)}
-.nd-from{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;font:600 13px var(--sans);color:var(--ink)}
+.nd-after{flex:none;font:600 11.5px var(--sans);letter-spacing:.6px;text-transform:uppercase;color:var(--bub-dim)}
+.nd-from{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;font:600 13px var(--sans);color:var(--bub-ink)}
 .nd-rows{display:grid}
 .nd-row{display:flex;align-items:flex-start;gap:10px;width:100%;margin:0;padding:8px;border:0;
-  border-top:1px solid var(--line);border-radius:0;background:transparent;color:inherit;font:inherit;
+  border-top:1px solid color-mix(in srgb,var(--bub-ink) 24%,transparent);border-radius:0;background:transparent;color:inherit;font:inherit;
   text-align:left;cursor:default}
 .nd-row:first-child{border-top-color:transparent}
-.nd-row:hover,.nd-row:focus-visible{background:var(--accent-soft);border-radius:var(--radius-sm)}
+.nd-row:hover,.nd-row:focus-visible{background:color-mix(in srgb,var(--bub-ink) 16%,transparent);border-radius:var(--radius-sm)}
+.nd-row:focus-visible{outline:2px solid var(--bub-ink);outline-offset:-2px}
 .nd-key{flex:none;min-width:58px;padding-top:2px}
-.nd-key kbd{font:12px var(--mono);border:1px solid var(--line-strong);border-radius:4px;padding:1px 5px;
-  color:var(--dim);background:var(--panel)}
+.nd-key kbd{font:12px var(--mono);border:1px solid color-mix(in srgb,var(--bub-ink) 34%,transparent);border-radius:4px;padding:1px 5px;
+  color:var(--bub-ink);background:color-mix(in srgb,var(--bub-ink) 14%,transparent)}
 .nd-main{flex:1 1 auto;min-width:0;display:grid;gap:2px}
 .nd-head{display:flex;align-items:center;gap:7px;min-width:0}
-.nd-head .cat-ic{flex:none;width:14px;height:14px;margin:0;vertical-align:0}
-.nd-t{flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;font:600 15px var(--sans);color:var(--ink)}
-.nd-stamp{flex:none;display:inline-flex;color:var(--warn)}
+.nd-head .cat-ic{flex:none;width:14px;height:14px;margin:0;vertical-align:0;color:var(--bub-ink)}
+.nd-t{flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;font:600 15px var(--sans);color:var(--bub-ink)}
+.nd-stamp{flex:none;display:inline-flex;color:var(--bub-ink)}
 .nd-stamp .ic{width:16px;height:16px}
-.nd-b{min-width:0;white-space:nowrap;overflow:hidden;font-size:13.5px;color:var(--dim)}
+.nd-b{min-width:0;white-space:nowrap;overflow:hidden;font-size:13.5px;color:var(--bub-dim)}
 /* THE LANES, over the list while they show: under the header and the round buttons, on the list's own dot
    field, which stays. The list keeps its place and its scroll unseen; the category bar leaves. */
 #lanes{position:fixed;left:0;right:0;bottom:0;top:calc(var(--rail-top,120px) - 8px);z-index:47;
