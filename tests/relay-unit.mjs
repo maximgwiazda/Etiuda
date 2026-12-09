@@ -20,7 +20,7 @@ const require = createRequire(import.meta.url);
 /* Where the plants make their copies of relay files (see "the plants" in main): outside the repository, so no product file is ever written. */
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "relay-unit-plants-"));
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 566; /* a further field ignored and signed, a must honoured: 562 + a4b2 and its 3 plants; 674 less the legs that proved the invitation by token, retired or rebuilt on the door; 490 checks and 72 skipped with plants off */
+const EXPECTED = 568; /* the shared vectors at the door, one past the size: 566 + a4b3 and its plant; a further field ignored and signed, a must honoured: 562 + a4b2 and its 3 plants; 674 less the legs that proved the invitation by token, retired or rebuilt on the door; 490 checks and 72 skipped with plants off */
 
 /* The sha256 of every file under relay/ and shell/relay/, by path: the plants edit copies, so the run ends with these as it began. */
 function productShas() {
@@ -5650,6 +5650,21 @@ async function main() {
       + " name=canonical JSON; changed after the signing, with a must naming a field this relay does not understand, with a must not a list"
       + " of names or a further field's name outside its form it is refused not-enrolled; a must naming only fields it understands opens: " + moreAll.detail);
 
+    /* THE SHARED VECTORS (tests/fixtures/seat-cert-vectors.json, Studio's copy byte for byte): the door gives each certificate the
+       verdict the file names and certBytes its text, and the one past the size, a further field nested past the stack, is refused as
+       size before any field is walked, never a throw. */
+    async function vectorsScene() {
+      const V = JSON.parse(fs.readFileSync(path.join(ROOT, "tests", "fixtures", "seat-cert-vectors.json"), "utf8"));
+      const judged = v => { try { return C.certWhy(v.cert, V.desk, [V.licence], V.now, [V.root]); } catch (e) { return "throws " + e.name; } };
+      const wrong = V.vectors.filter(v => judged(v) !== v.verdict.relay || (v.bytes !== null && C.certBytes(v.cert).toString("utf8") !== v.bytes))
+        .map(v => v.name + ": " + judged(v));
+      const ok = V.vectors.length >= 16 && V.vectors.filter(v => v.bytes === null && v.verdict.relay === "size").length === 1 && wrong.length === 0;
+      return { ok, detail: JSON.stringify(wrong) };
+    }
+    const vectors = await safe(vectorsScene);
+    check(vectors.ok, "a4b3 the shared vectors: the door gives each certificate the verdict the file names and certBytes its text, and the one"
+      + " past the size, a further field nested past the stack, is refused as size, never a throw: " + vectors.detail);
+
     /* A team whose lead registered no licence, or closed its door, takes no certificate at all. */
     async function closedScene() {
       const w = await doorWorld({ closed: true });
@@ -6299,6 +6314,7 @@ async function main() {
       ["cert-span", async () => !(await refusesScene()).ok, "a4b (a certificate running past 30 days serves)"],
       ["cert-future", async () => !(await refusesScene()).ok, "a4b (a certificate issued ahead of the clock serves)"],
       ["cert-size", async () => !(await refusesScene()).ok, "a4b (a certificate past the size cap is walked and serves)"],
+      ["cert-size", async () => !(await vectorsScene()).ok, "a4b3 (a certificate nested past the stack is walked and throws)"],
       ["cert-more-bytes", async () => !(await moreScene()).ok, "a4b2 (a further field signed outside the bytes)"],
       ["cert-must", async () => !(await moreScene()).ok, "a4b2 (a must naming a field this relay does not understand serves)"],
       ["door-lead-sig", async () => !(await registerScene()).ok, "a4d (a desk sets the door's licences)"],
@@ -6334,7 +6350,7 @@ async function main() {
       ["challenge-person-share", async () => !(await personChallengeCapScene()).ok, "a4x (one door person with four bound keys fills the team's challenges)"],
       ["challenge-key-person", async () => !(await personKeysCapScene()).ok, "a4xk (one person's enrolled desks and door key fill the team's challenges)"],
     ];
-    const base = taken.ok && refusesAll.ok && moreAll.ok && closed.ok && register.ok && person.ok && rated.ok && live.ok && tries.ok && request.ok && removed.ok
+    const base = taken.ok && refusesAll.ok && moreAll.ok && vectors.ok && closed.ok && register.ok && person.ok && rated.ok && live.ok && tries.ok && request.ok && removed.ok
       && unsentSlots.ok && personKeys.ok && oneAddress.ok && office.ok && lateBurst.ok && lapsed.ok && handed.ok && rawId.ok && drops.ok && idBack.ok && seenBack.ok && costBack.ok && unsent.ok && capBack.ok && personCap.ok && personKeysCap.ok;
     /* The further field ignored: refused as before in a copy, a4b2 turns red. */
     {

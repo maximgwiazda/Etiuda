@@ -3214,9 +3214,13 @@ CASES.certVectors = (s0, swap) => {
   const V = JSON.parse(fs.readFileSync(path.join(ROOT, "tests", "fixtures", "seat-cert-vectors.json"), "utf8"));
   const s = load(swap, undefined, undefined, NEEDS.split(TEST_ROOT).join(V.root));
   const R = createRequire(import.meta.url)(path.join(ROOT, "relay", "core.cjs"));
-  const wrong = V.vectors.filter(v => (s.signinCertOk(v.cert, V.desk) === true) !== v.verdict.desk || R.certBytes(v.cert).toString("utf8") !== v.bytes
-    || R.certWhy(v.cert, V.desk, [V.licence], V.now, [V.root]) !== v.verdict.relay).map(v => v.name);
-  return V.vectors.length >= 15 && wrong.length === 0 || (console.log("    certVectors " + JSON.stringify(wrong)), false);
+  /* The one past the size has no bytes (null), and every checker refuses it before any field is walked. */
+  const said = f => { try { return f(); } catch (e) { return "throws " + e.name; } };
+  const wrong = V.vectors.filter(v => said(() => s.signinCertOk(v.cert, V.desk) === true) !== v.verdict.desk
+    || (v.bytes !== null && R.certBytes(v.cert).toString("utf8") !== v.bytes)
+    || said(() => R.certWhy(v.cert, V.desk, [V.licence], V.now, [V.root])) !== v.verdict.relay).map(v => v.name);
+  return V.vectors.length >= 16 && V.vectors.filter(v => v.bytes === null).length === 1 && wrong.length === 0
+    || (console.log("    certVectors " + JSON.stringify(wrong)), false);
 };
 /* A CERTIFICATE PAST THE DOOR'S SIZE (ds22n): a genuine certificate given an unsigned further field nested far past the stack is no
    seat, not a throw, read alone or from signin.json; one whose signed further field takes it past the door's cap is refused by the desk
@@ -6290,7 +6294,7 @@ const LEGS = [
   ["ds22c", "certForgedAnswer", "a forged answer, a made-up signature or a stranger's root with a door on the trusted relay, is no seat and offers no door; signin.json edited to a forged certificate holds no seat, while a genuine one, lapsed too, stays"],
   ["ds22d", "certRoot", "the root the desk checks a certificate against is the vendor's, the relay's ROOT_PUB, and the check names it"],
   ["ds22l", "certMore", "a further field the desk does not know is ignored, the signature still covering it as name=canonical JSON after the marks: taken; changed, added or a must stripped after the signing it is not; a must naming a field this desk does not understand is no seat, one naming only fields it understands is; a must not a list of names, a further field's name outside its form, and the Studio marks member and lead are not"],
-  ["ds22m", "certVectors", "the shared vectors (tests/fixtures/seat-cert-vectors.json, Studio's copy byte for byte, signed there by the service's own seatCertBytes): the desk takes or refuses each as the file names, and the relay's certBytes gives each certificate's text and its door the file's verdict, today's forms and further fields alike"],
+  ["ds22m", "certVectors", "the shared vectors (tests/fixtures/seat-cert-vectors.json, Studio's copy byte for byte, signed there by the service's own seatCertBytes): the desk takes or refuses each as the file names, and the relay's certBytes gives each certificate's text and its door the file's verdict, today's forms and further fields alike; the one past the size, a further field nested past the stack, is refused by the desk and the door alike, never a throw"],
   ["ds22n", "certDeep", "a genuine certificate given an unsigned further field of twenty thousand nested lists is no seat and no throw, read alone or from signin.json; a signed further field taking a certificate past the door's size cap is refused by the desk as the door refuses it as size, one within it taken; a certificate that throws when read is no seat"],
   ["ds22i", "deskOnlyCert", "a desk-only licence's certificate carries deskOnly: true under the signature, as the line \"desk-only\" after the key id; the field taken off, put on, false or of another value is no certificate; signin.json keeps it; an older certificate without it reads as not desk-only, in the view as well"],
   ["ds22j", "deskOnlyPage", "a desk-only seat with no team is told \"Working without a team\" and that nothing else is needed, in the panel and Account, Polish too, no code shown (board 1017); any other seat with no team keeps the waiting-for-a-lead line"],
