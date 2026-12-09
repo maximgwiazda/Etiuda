@@ -3927,11 +3927,20 @@ body.glass-off{--glass:var(--panel-raised);--glass-filter:none;
   --glass-thin:var(--panel-raised);--glass-thin-filter:none;
   --scrim-filter:none;--mark-filter:none}
 /* ---------- Screen tabs & host (boards 965, 967, 969) ---------- */
-body.screen-on .fab-stack,
+/* Of the corner's buttons, only the two that read the open conversation leave with it: the minimised editors' button stands
+   on every tab, and New card in the Library too (syncAddFab). */
+body.screen-on #clearIntentsFab,
+body.screen-on #nextFab,
 body.screen-on .pills-slot,
 body.screen-on .pills-probe,
 body.screen-on #railHit,
 body.screen-on #lanes { display: none !important; }
+/* No control under the corner: while one of its buttons stands over a screen (dialog.js syncCornerClass), the page's scrollport
+   ends above it, its clear border keeping the dotted ground, and an action bar keeps clear of it on the right, one button or two. */
+body.screen-on:is(.corner-1,.corner-2) #screenHost .sx-page{border-bottom:78px solid transparent} /* plant:corner-clear */
+body.screen-on:is(.corner-1,.corner-2) #screenHost .is-history .sx-page{border-bottom-width:16px}
+body.screen-on.corner-1 #screenHost .screen-actions{padding-right:78px}
+body.screen-on.corner-2 #screenHost .screen-actions{padding-right:132px}
 /* THE WORK STAYS LAID OUT UNDER A SCREEN, skipped rather than undisplayed: display:none drops every card's style,
    and the way back restyled them all inside the press. The screen covers the stage's own cell. */
 body.screen-on .stage>.scroller>.shell,body.screen-on .stage>.dotfield{content-visibility:hidden}
@@ -5098,7 +5107,7 @@ body.e-lanes #pageScroll>.shell{opacity:0}
 body.e-lanes #pageScroll{scrollbar-color:transparent transparent}
 body.e-lanes #pageScroll::-webkit-scrollbar-thumb{background-color:transparent}
 body.e-lanes #railHit{display:none}
-body.e-lanes #addCardFab,body.e-lanes #clearIntentsFab{visibility:hidden;pointer-events:none;position:absolute}
+body.e-lanes:not(.screen-on) #addCardFab,body.e-lanes #clearIntentsFab{visibility:hidden;pointer-events:none;position:absolute}
 body.e-lanes #pillsSlot{display:none}
 .fab-next[aria-pressed=true]{border-style:solid;border-color:var(--accent);color:var(--accent)}
 .ln-wrap{max-width:var(--app-max);margin:0 auto;padding:14px var(--app-pad) 96px}
@@ -14406,6 +14415,7 @@ What is typed here stays in this browser.`;
     }
     drawTabs();
     if (typeof hooks.syncRailGeometry === "function") hooks.syncRailGeometry();
+    if (typeof hooks.syncAddFab === "function") hooks.syncAddFab();
   });
   wireScreenTabsReturn((id) => {
     if (id && tabs.some((x) => x.id === id)) switchTab(id, true);
@@ -22081,6 +22091,7 @@ What is typed here stays in this browser.`;
     openDialog: () => openDialog,
     refreshDialogChrome: () => refreshDialogChrome,
     refreshDialogName: () => refreshDialogName,
+    syncCornerClass: () => syncCornerClass,
     tabTargetIn: () => tabTargetIn,
     wireAcc: () => wireAcc,
     wireEditorPlace: () => wireEditorPlace,
@@ -22953,6 +22964,17 @@ What is typed here stays in this browser.`;
       fab.setAttribute("aria-label", say);
     }
     if (document.body) document.body.classList.toggle("ed-up", showing);
+    syncCornerClass();
+  }
+  function syncCornerClass() {
+    const body = typeof document !== "undefined" ? document.body : null;
+    if (!body || !body.classList) return;
+    const n = ["edFab", "addCardFab"].filter((id) => {
+      const el = document.getElementById(id);
+      return !!el && !el.hidden;
+    }).length;
+    body.classList.toggle("corner-1", n === 1);
+    body.classList.toggle("corner-2", n === 2);
   }
   function edShowOpen() {
     const list2 = edMinList();
@@ -33594,7 +33616,7 @@ What is typed here stays in this browser.`;
     }
     if (!el) return null;
     if (el.getClientRects && el.getClientRects().length === 0) return null;
-    if (screenOn && el.closest && el.closest(".stage > .scroller > .shell, .dotfield, .pills-slot, .pills-probe, .fab-stack, #railHit, #lanes")) return null;
+    if (screenOn && el.closest && el.closest(".stage > .scroller > .shell, .dotfield, .pills-slot, .pills-probe, #railHit, #lanes")) return null;
     if (typeof el.checkVisibility === "function" && !el.checkVisibility({ contentVisibilityAuto: true, visibilityProperty: true })) return null;
     return el;
   }
@@ -37864,12 +37886,19 @@ What is typed here stays in this browser.`;
       on.push(t("{L} only").replace("{L}", m.lockLang.toUpperCase()));
     return on.length ? on.join(" · ") : t("nothing set");
   }
+  function libraryOpenCat() {
+    const open = document.querySelectorAll('#screenHost .lib-list details.manage-sec[data-mg="catmac"]:not([hidden]) .mg-cat.is-open:not([hidden])[data-cat]');
+    const k = open.length === 1 ? open[0].getAttribute("data-cat") : "";
+    return k && CATS[k] ? k : null;
+  }
   function syncAddFab() {
     const b = document.getElementById("addCardFab");
     if (!b) return;
-    const one = cats.length === 1 && CATS[cats[0]] ? cats[0] : null;
-    b.hidden = !Object.keys(CATS).length;
-    const ask2 = !!one && !cardCounts[one];
+    const inLib = screenOn === "library";
+    const one = inLib ? libraryOpenCat() : cats.length === 1 && CATS[cats[0]] ? cats[0] : null;
+    b.hidden = !Object.keys(CATS).length || !!screenOn && !inLib;
+    syncCornerClass();
+    const ask2 = !inLib && !!one && !cardCounts[one];
     if (ask2 && b.dataset.nudged !== one) {
       b.classList.remove("nudge");
       void b.offsetWidth;
@@ -37879,7 +37908,7 @@ What is typed here stays in this browser.`;
     else delete b.dataset.nudged;
     b.title = one ? t("Create a card in {CAT}").replace("{CAT}", CATS[one]) : t("Create a card");
     b.setAttribute("aria-label", b.title);
-    b.onclick = () => openCardEditor(null, one);
+    b.onclick = () => openCardEditor(null, one, inLib);
   }
   function openCardEditor(id, presetCat, fromManage) {
     if (edAlreadyOpen("card", id || null)) return;
@@ -41367,6 +41396,7 @@ What is typed here stays in this browser.`;
     if (intSec && !intSec.hasAttribute("hidden")) markChipOverflow({ force: true });
     const catSec = page.querySelector('details.manage-sec[data-mg="catmac"]');
     if (catSec && !catSec.hasAttribute("hidden")) updateTreeHoverTitles(page);
+    libAddSync();
     return true;
   }
   function showLibSection(page) {
@@ -41377,6 +41407,7 @@ What is typed here stays in this browser.`;
     markLibCut(page);
     if (libOn === "intents" || libOn === "all") markChipOverflow();
     if (libOn === "catmac" || libOn === "all") updateTreeHoverTitles(page);
+    libAddSync();
     return true;
   }
   function wireLibShell(page) {
@@ -41705,6 +41736,9 @@ What is typed here stays in this browser.`;
     const host = libHost();
     return host ? host.querySelector(".lib-list") : null;
   }
+  function libAddSync() {
+    if (typeof hooks.syncAddFab === "function") hooks.syncAddFab();
+  }
   function paintLibrary(host, body) {
     host = host || libHost();
     if (!host) return;
@@ -41752,6 +41786,7 @@ What is typed here stays in this browser.`;
       updateTreeHoverTitles(page);
     }
     if (fk) focusSame(host, fk);
+    libAddSync();
     const at = document.activeElement;
     if (!page.contains(at) && !modalFront() && !openCover() && !(at && at.closest && at.closest("#tourCard")))
       try {
@@ -41988,6 +42023,7 @@ What is typed here stays in this browser.`;
         mgPinCard();
         const cat = btn.closest(".mg-cat");
         catToggle(cat, btn.getAttribute("data-toggle"));
+        libAddSync();
         markCutText(cat);
         if (cat && cat.classList.contains("is-open")) updateTreeHoverTitles(page, cat);
       };

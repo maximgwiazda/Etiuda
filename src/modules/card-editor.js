@@ -3,13 +3,14 @@ import { baseCard, cardCommits, cardText, cardTitle, findCard, overrideAgainstBa
 import { nextReplies, stampToggleHtml, wireStampToggle } from "./card-chain.js";
 import { catSortIdx } from "./card-order.js";
 import { CATS, CONTENT_LANGS } from "./content-model.js";
-import { closeModal, edAlreadyOpen, edCanSave, edMarkClean, edNavHtml, edReopenHere, edWireNav, mfSec, openDialog, refreshDialogChrome, wireFolds } from "./dialog.js";
+import { closeModal, syncCornerClass, edAlreadyOpen, edCanSave, edMarkClean, edNavHtml, edReopenHere, edWireNav, mfSec, openDialog, refreshDialogChrome, wireFolds } from "./dialog.js";
 import { afterPaint } from "./motion.js";
 import { ICON_PLUS } from "./icons.js";
 import { intentNavName } from "./intent-text.js";
 import { langTabs, langPane, langFieldId, markMissing, edReportMissing, langFocus } from "./lang-tabs.js";
 import { lySet } from "./storage.js";
 import { drawPills } from "./tabs.js";
+import { screenOn } from "./screen-tabs.js";
 import { t, counted, toast } from "./ui-lang.js";
 import { BASE_CATS, pack, savePack, ePackEpoch } from "./pack.js";
 import { removeCard, syncFavouritesMeta } from "./favourites.js";
@@ -295,23 +296,31 @@ function meAdvSummary(m){
     on.push(t("{L} only").replace("{L}",m.lockLang.toUpperCase()));
   return on.length?on.join(" \u00b7 "):t("nothing set");
 }
+/* In the Library, the one category open in Categories & cards as it shows; none or several open, null, and the editor asks. */
+function libraryOpenCat(){
+  const open=document.querySelectorAll('#screenHost .lib-list details.manage-sec[data-mg="catmac"]:not([hidden]) .mg-cat.is-open:not([hidden])[data-cat]');
+  const k=open.length===1 ? open[0].getAttribute("data-cat") : "";
+  return k && CATS[k] ? k : null;
+}
 /* The floating door's two states: it names the category it would file into when exactly one is
    filtered, and asks for one when not. Hidden only when there is no category to file into at
-   all, which is an empty Etiuda. */
+   all, which is an empty Etiuda, and on a screen other than the Library. */
 function syncAddFab(){
   const b=document.getElementById("addCardFab");
   if(!b) return;
-  const one=(cats.length===1 && CATS[cats[0]]) ? cats[0] : null;
-  b.hidden=!Object.keys(CATS).length;
+  const inLib=screenOn==="library";
+  const one=inLib ? libraryOpenCat() : (cats.length===1 && CATS[cats[0]]) ? cats[0] : null;
+  b.hidden=!Object.keys(CATS).length || (!!screenOn && !inLib);
+  syncCornerClass();
   /* The one place a new card is asked for outright: the chosen category holds none. The ring
      asks three times and rests; only a category newly asking starts it again. */
-  const ask=!!one && !cardCounts[one];
+  const ask=!inLib && !!one && !cardCounts[one];
   if(ask && b.dataset.nudged!==one){ b.classList.remove("nudge"); void b.offsetWidth; }
   b.classList.toggle("nudge", ask);
   if(ask) b.dataset.nudged=one; else delete b.dataset.nudged;
   b.title=one ? t("Create a card in {CAT}").replace("{CAT}",CATS[one]) : t("Create a card");
   b.setAttribute("aria-label", b.title);
-  b.onclick=()=>openCardEditor(null, one);
+  b.onclick=()=>openCardEditor(null, one, inLib);
 }
 /** presetCat is the category a NEW card lands in - from the "+" on a category row in Manage,
  *  or from the add-card at the end of a filtered list. A new card always arrives with a

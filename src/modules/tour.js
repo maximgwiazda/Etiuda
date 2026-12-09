@@ -624,7 +624,8 @@ function resolveTourTarget(step){
   }
   if(!el) return null;
   if(el.getClientRects && el.getClientRects().length===0) return null;
-  if(screenOn && el.closest && el.closest(".stage > .scroller > .shell, .dotfield, .pills-slot, .pills-probe, .fab-stack, #railHit, #lanes")) return null;
+  /* What a screen covers is no target; the corner's buttons stand over every screen, and one put away has no box above. */
+  if(screenOn && el.closest && el.closest(".stage > .scroller > .shell, .dotfield, .pills-slot, .pills-probe, #railHit, #lanes")) return null;
   if(typeof el.checkVisibility==="function" && !el.checkVisibility({contentVisibilityAuto:true, visibilityProperty:true})) return null;
   return el;
 }

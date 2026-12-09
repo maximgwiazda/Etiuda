@@ -1217,6 +1217,7 @@ function filterLibPage(page){
   if(intSec && !intSec.hasAttribute("hidden")) markChipOverflow({ force: true });
   const catSec=page.querySelector('details.manage-sec[data-mg="catmac"]');
   if(catSec && !catSec.hasAttribute("hidden")) updateTreeHoverTitles(page);
+  libAddSync();
   return true;
 }
 /* A section press shows a section the last paint already drew, as Settings' press does, and measures only what it
@@ -1229,6 +1230,7 @@ function showLibSection(page){
   markLibCut(page);
   if(libOn==="intents" || libOn==="all") markChipOverflow();
   if(libOn==="catmac" || libOn==="all") updateTreeHoverTitles(page);
+  libAddSync();
   return true;
 }
 function wireLibShell(page){
@@ -1634,6 +1636,8 @@ function libHost(){
   return host && !host.hidden ? host : null;
 }
 function libPage(){ const host=libHost(); return host ? host.querySelector(".lib-list") : null; }
+/* New card files into the one category this page shows open (syncAddFab), so it is read again on every paint, section, search and fold. */
+function libAddSync(){ if(typeof hooks.syncAddFab==="function") hooks.syncAddFab(); }
 function paintLibrary(host,body){
   host=host||libHost();
   if(!host) return;
@@ -1695,6 +1699,7 @@ function paintLibrary(host,body){
     updateTreeHoverTitles(page);
   }
   if(fk) focusSame(host,fk);
+  libAddSync();
   // The tab takes the keyboard where its wiring left focus nowhere inside it, as a dialog does.
   const at=document.activeElement;
   if(!page.contains(at) && !modalFront() && !openCover() && !(at && at.closest && at.closest("#tourCard")))
@@ -1906,6 +1911,7 @@ function wireLibrary(page){
       mgPinCard();
       const cat=btn.closest(".mg-cat");
       catToggle(cat, btn.getAttribute("data-toggle"));
+      libAddSync();
       markCutText(cat);
       if(cat && cat.classList.contains("is-open")) updateTreeHoverTitles(page, cat);
     };

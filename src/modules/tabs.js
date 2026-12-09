@@ -50,6 +50,7 @@ wireScreenTabsChange(() => {
   }
   drawTabs();
   if (typeof hooks.syncRailGeometry === "function") hooks.syncRailGeometry();
+  if (typeof hooks.syncAddFab === "function") hooks.syncAddFab();
 });
 /* A closed screen hands the keyboard to the search box, so typing lands there at once. */
 wireScreenTabsReturn(id => {

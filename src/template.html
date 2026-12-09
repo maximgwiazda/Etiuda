@@ -3927,11 +3927,20 @@ body.glass-off{--glass:var(--panel-raised);--glass-filter:none;
   --glass-thin:var(--panel-raised);--glass-thin-filter:none;
   --scrim-filter:none;--mark-filter:none}
 /* ---------- Screen tabs & host (boards 965, 967, 969) ---------- */
-body.screen-on .fab-stack,
+/* Of the corner's buttons, only the two that read the open conversation leave with it: the minimised editors' button stands
+   on every tab, and New card in the Library too (syncAddFab). */
+body.screen-on #clearIntentsFab,
+body.screen-on #nextFab,
 body.screen-on .pills-slot,
 body.screen-on .pills-probe,
 body.screen-on #railHit,
 body.screen-on #lanes { display: none !important; }
+/* No control under the corner: while one of its buttons stands over a screen (dialog.js syncCornerClass), the page's scrollport
+   ends above it, its clear border keeping the dotted ground, and an action bar keeps clear of it on the right, one button or two. */
+body.screen-on:is(.corner-1,.corner-2) #screenHost .sx-page{border-bottom:78px solid transparent} /* plant:corner-clear */
+body.screen-on:is(.corner-1,.corner-2) #screenHost .is-history .sx-page{border-bottom-width:16px}
+body.screen-on.corner-1 #screenHost .screen-actions{padding-right:78px}
+body.screen-on.corner-2 #screenHost .screen-actions{padding-right:132px}
 /* THE WORK STAYS LAID OUT UNDER A SCREEN, skipped rather than undisplayed: display:none drops every card's style,
    and the way back restyled them all inside the press. The screen covers the stage's own cell. */
 body.screen-on .stage>.scroller>.shell,body.screen-on .stage>.dotfield{content-visibility:hidden}
@@ -5098,7 +5107,7 @@ body.e-lanes #pageScroll>.shell{opacity:0}
 body.e-lanes #pageScroll{scrollbar-color:transparent transparent}
 body.e-lanes #pageScroll::-webkit-scrollbar-thumb{background-color:transparent}
 body.e-lanes #railHit{display:none}
-body.e-lanes #addCardFab,body.e-lanes #clearIntentsFab{visibility:hidden;pointer-events:none;position:absolute}
+body.e-lanes:not(.screen-on) #addCardFab,body.e-lanes #clearIntentsFab{visibility:hidden;pointer-events:none;position:absolute}
 body.e-lanes #pillsSlot{display:none}
 .fab-next[aria-pressed=true]{border-style:solid;border-color:var(--accent);color:var(--accent)}
 .ln-wrap{max-width:var(--app-max);margin:0 auto;padding:14px var(--app-pad) 96px}
