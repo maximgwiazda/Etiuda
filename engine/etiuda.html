@@ -9794,7 +9794,7 @@ What is typed here stays in this browser.`;
     "Otherwise the team leader sees its name and whether it is in use, and can take a copy without asking.": "Bez niego lider zespołu widzi nazwę katalogu i to, czy jest używany, a także może bez pytania pobrać jego kopię.",
     "This desk left {TEAM} on {DATE}. Join it again?": "To stanowisko opuściło zespół {TEAM} dnia {DATE}. Dołączyć ponownie?",
     "Load another catalog file": "Wczytaj inny plik katalogu",
-    "Joining {LEAD}'s team": "Dołączanie do zespołu osoby {LEAD}",
+    "Joining {TEAM}": "Dołączanie do zespołu {TEAM}",
     "Joining the team": "Dołączanie do zespołu",
     "The team leader's licence is paused, so no one can be accepted for now. This desk is accepted automatically once it is active again.": "Licencja lidera zespołu jest wstrzymana, więc na razie nikt nie może zostać przyjęty. Stanowisko zostanie przyjęte automatycznie, gdy licencja znów będzie aktywna.",
     "Waiting for the team leader to accept this desk. The team's catalogs are open meanwhile.": "Oczekiwanie na przyjęcie stanowiska przez lidera zespołu. Katalogi zespołu są już otwarte.",
@@ -9809,7 +9809,8 @@ What is typed here stays in this browser.`;
     "Hide": "Ukryj",
     "{FILE} was not saved: the team's catalog leaves this desk only sealed, and this desk cannot seal for the team now.": "Nie zapisano pliku {FILE}: katalog zespołu opuszcza to stanowisko tylko zapieczętowany, a to stanowisko nie może teraz pieczętować dla zespołu.",
     "Exported {FILE}, sealed for its team, with {MACROS} in {CARDS}": "Wyeksportowano {FILE}, zapieczętowany dla zespołu: {MACROS}, {CARDS}",
-    "{LEAD}'s team": "Zespół osoby {LEAD}",
+    /* A team's default name until it is renamed; {FIRST} is its leader's first name, in Polish in the genitive. */
+    "{FIRST}'s team": "Zespół {FIRST}",
     "Leave this team": "Opuść ten zespół",
     // One team at a time: an invitation opened on a desk already on a team asks to leave it first. Placeholders for the copywriter.
     "Confirm": "Potwierdź",
@@ -10087,7 +10088,6 @@ What is typed here stays in this browser.`;
     "This desk left this team on {DATE}. Join it again?": "To stanowisko opuściło ten zespół {DATE}. Dołączyć do niego ponownie?",
     "This team no longer includes this desk.": "To stanowisko nie należy już do tego zespołu.",
     "The organisation's IT sets this desk's team.": "Zespół tego stanowiska ustawia dział IT organizacji.",
-    "{LEAD}'s team no longer includes this desk": "To stanowisko nie należy już do zespołu osoby {LEAD}",
     "The team no longer includes this desk": "To stanowisko nie należy już do zespołu",
     "{TEAM} no longer includes this desk": "To stanowisko nie należy już do zespołu {TEAM}",
     "The catalog opens automatically once the team leader accepts this desk again.": "Katalog otworzy się automatycznie, gdy lider zespołu ponownie przyjmie to stanowisko.",
@@ -18673,6 +18673,8 @@ What is typed here stays in this browser.`;
     teamCanJoin: () => teamCanJoin,
     teamContent: () => teamContent,
     teamContentNow: () => teamContentNow,
+    teamDefaultName: () => teamDefaultName,
+    teamFill: () => teamFill,
     teamJoinEmptyHtml: () => teamJoinEmptyHtml,
     teamJoinShown: () => teamJoinShown,
     teamLeads: () => teamLeads,
@@ -18847,9 +18849,27 @@ What is typed here stays in this browser.`;
     ok = !!l && v2TeamNameWhy(l.name) === "";
     return ok ? l.name : "";
   }
+  function leadFirstName(lead) {
+    const s = String(lead || "").replace(/\s+/g, " ").trim(), comma = s.indexOf(",");
+    return (comma > 0 ? s.slice(comma + 1).trim() : s).split(" ")[0] || "";
+  }
+  function leadFirstSaid(first) {
+    return uiLang() === "pl" ? plGenitive(plFirstName(first)) : first;
+  }
+  function teamDefaultName(lead) {
+    const first = leadFirstName(lead);
+    return first ? t("{FIRST}'s team").split("{FIRST}").join(leadFirstSaid(first)) : "";
+  }
+  var AFTER_ZESPOL_RE = /(zesp\p{L}*) \{TEAM\}/gu;
+  function teamFill(s, name, lead) {
+    const first = leadFirstName(lead);
+    if (!name && !first) return "";
+    let out = String(s);
+    if (!name && uiLang() === "pl") out = out.replace(AFTER_ZESPOL_RE, (m, z) => z + " " + leadFirstSaid(first));
+    return out.split("{TEAM}").join(name || teamDefaultName(lead));
+  }
   function teamTitle(l) {
-    const name = teamNameOf(l);
-    return name || (l && l.lead ? t("{LEAD}'s team").split("{LEAD}").join(l.lead) : t("Team"));
+    return teamNameOf(l) || teamDefaultName(l && l.lead) || t("Team");
   }
   function relayDesk() {
     return !!(joinNow && joinNow.onRelay === true);
@@ -19282,7 +19302,7 @@ What is typed here stays in this browser.`;
     const meta = j ? '<div class="e-join-meta">' + esc(t("{NAME}, asked at {TIME}").split("{NAME}").join(j.name || who).split("{TIME}").join(joinTime(j.asked))) + "</div>" : "";
     if (j && j.invite && j.state === "waiting") {
       const lead = String(j.invite.lead || "").trim() || t("the team leader");
-      const joiningTitle = String(j.invite.lead || "").trim() ? t("Joining {LEAD}'s team").split("{LEAD}").join(lead) : t("Joining the team");
+      const joiningTitle = teamFill(t("Joining {TEAM}"), "", j.invite.lead) || t("Joining the team");
       if (j.left === true) {
         const cause = t("This desk has left the team and keeps nothing the invitation gave it.");
         const status = j.withdrawing === true && j.readonly === true ? t("Its request is withdrawn once the team's licence is renewed. Until then the team leader may still see it.") : j.withdrawing === true ? t("Its request is being withdrawn. The team leader may still see it for a short time.") : j.unkept === true ? t("Its request could not be withdrawn. The team leader may still see it until it expires.") : t("Its request is withdrawn, and the team leader no longer sees it.");
@@ -19349,7 +19369,7 @@ What is typed here stays in this browser.`;
     const gone = s ? (joinNow && joinNow.leads || []).filter((x) => x.team === s.team && x.removed)[0] : null;
     if (gone) {
       const goneName = teamNameOf(gone);
-      const title = goneName ? t("{TEAM} no longer includes this desk").split("{TEAM}").join(goneName) : gone.lead ? t("{LEAD}'s team no longer includes this desk").split("{LEAD}").join(gone.lead) : t("The team no longer includes this desk");
+      const title = teamFill(t("{TEAM} no longer includes this desk"), goneName, gone.lead) || t("The team no longer includes this desk");
       let hushLine = false;
       hushLine = gone.relayRemoved === true;
       if (hushLine) return {
@@ -31171,8 +31191,9 @@ What is typed here stays in this browser.`;
       sub: prov ? named(t("Signed in with {PROVIDER}"), "{PROVIDER}", prov) + (v.reached ? "" : " · " + t("service not reached just now")) : "",
       off: !v.reached,
       team,
-      teamName: team ? team.name || (team.lead ? named(t("{LEAD}'s team"), "{LEAD}", team.lead) : t("Team")) : ""
+      teamName: team ? team.name || teamDefaultName(team.lead) || t("Team") : ""
       /* plant:signin-team-name */
+      /* plant:signin-team-default */
     };
   }
   function signinSay(reason, v, p) {

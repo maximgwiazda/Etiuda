@@ -715,7 +715,7 @@ async function main() {
   const uiTable = fs.readFileSync(path.join(ROOT, "src", "modules", "ui-lang.js"), "utf8").split("\n");
   const tablePl = en => { const k = "  " + JSON.stringify(en) + ":"; const l = uiTable.find(x => x.startsWith(k)); return l ? JSON.parse(l.slice(k.length).replace(/,\s*$/, "")) : "(not in the table)"; };
   const PAGE_EN = "{TEAM} uses a service this Etiuda does not support, so this desk no longer receives its updates.".split("{TEAM}").join("Ada's team") + " " + "Ask the team leader for a new invitation.";
-  const PAGE_PL = tablePl("{TEAM} uses a service this Etiuda does not support, so this desk no longer receives its updates.").split("{TEAM}").join(tablePl("{LEAD}'s team").split("{LEAD}").join("Ada")) + " " + tablePl("Ask the team leader for a new invitation.");
+  const PAGE_PL = tablePl("{TEAM} uses a service this Etiuda does not support, so this desk no longer receives its updates.").split("{TEAM}").join(tablePl("{FIRST}'s team").split("{FIRST}").join("Ady")) + " " + tablePl("Ask the team leader for a new invitation.");
   const MODS = path.join(ROOT, "src", "modules"), MOD_DIR = pathToFileURL(MODS).href + "/";
   const pageWords = h => String(h).replace(/<[^>]*>/g, " ").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").replace(/\s+/g, " ");
   /* A module's text with one line swapped, imported fresh; its own imports reach the real modules. */

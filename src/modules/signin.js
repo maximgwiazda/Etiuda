@@ -9,7 +9,7 @@ import { eHost } from "./host.js";
 import { esc } from "./esc.js";
 import { t, uiLang, hugDottedGround } from "./ui-lang.js";
 import { agentName, accountName, accountAddress } from "./agent.js";
-import { teamLeads, teamNameOf, openTeamBubble, openInviteConfirm } from "./team-join.js";
+import { teamLeads, teamNameOf, teamDefaultName, openTeamBubble, openInviteConfirm } from "./team-join.js";
 import { hooks } from "./hooks.js";
 import { catalogLoaded } from "./catalog-boot.js";
 import { hangBubble } from "./bubble.js";
@@ -335,7 +335,7 @@ function signinParts(v){
     sub: prov ? named(t("Signed in with {PROVIDER}"),"{PROVIDER}",prov)+(v.reached ? "" : " · "+t("service not reached just now")) : "",
     off: !v.reached,
     team: team,
-    teamName: team ? (team.name || (team.lead ? named(t("{LEAD}'s team"),"{LEAD}",team.lead) : t("Team"))) : "" /* plant:signin-team-name */
+    teamName: team ? (team.name || teamDefaultName(team.lead) || t("Team")) : "" /* plant:signin-team-name */ /* plant:signin-team-default */
   };
 }
 /* The two sentences a refusal or a quiet state is told in, [heading, line], by the shell's reason. */
