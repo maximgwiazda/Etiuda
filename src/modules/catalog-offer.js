@@ -876,16 +876,20 @@ function tryGap(){
   clearTimeout(gapTimer); gapTimer=0;
   const w=gapNext, held=storedCatalog();
   if(!w) return;
-  if(!held || !heldLed() || eCatalogSignature(held)===eCatalogSignature(w.c) || !isCatalogUpdate(w.c,held) || !(+w.c.rev>(+held.rev||0))){ gapNext=null; paintCatWaiting(); return; }
+  if(!leadStillDue(w,held)){ gapNext=null; paintCatWaiting(); return; }
   if(!atGap()){ gapTimer=setTimeout(tryGap,GAP_EVERY_MS); if(gapTimer && gapTimer.unref) gapTimer.unref(); paintCatWaiting(); return; } /* plant:gap-waits */
   loadLeadNow();
 }
-/* The waiting revision loaded now, by the gap or by a press on the dot: taken off the wait first, so it loads and is said once. */
+/* The waiting revision loaded now, by the gap or by a press on the dot: taken off the wait first, so it loads and is said once, and
+   judged again, so one no longer due (the held catalog not the team leader's, or a newer one loaded) loads nothing and the dot goes. */
 function loadLeadNow(){
   const w=gapNext, held=storedCatalog();
   clearTimeout(gapTimer); gapTimer=0; gapNext=null;
-  if(!w || !held) return;
+  if(!leadStillDue(w,held)){ paintCatWaiting(); return; } /* plant:lead-still-due */
   acceptOffer(w.c,eCatalogSignature(w.c),w.src,{held:held, changes:editionChanges(held,w.c,pack), name:editionNameOf(w.c), told:true});
+}
+function leadStillDue(w,held){
+  return !!w && !!held && heldLed() && eCatalogSignature(held)!==eCatalogSignature(w.c) && isCatalogUpdate(w.c,held) && +w.c.rev>(+held.rev||0);
 }
 /* The gap: the door down, no tour, no timeline open, no question or Undo standing (a notice is no question), and the tabs between
    conversations. No tabs to ask is no gap. */

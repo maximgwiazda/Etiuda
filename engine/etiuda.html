@@ -39868,7 +39868,7 @@ What is typed here stays in this browser.`;
     gapTimer = 0;
     const w = gapNext, held = storedCatalog();
     if (!w) return;
-    if (!held || !heldLed() || eCatalogSignature(held) === eCatalogSignature(w.c) || !isCatalogUpdate(w.c, held) || !(+w.c.rev > (+held.rev || 0))) {
+    if (!leadStillDue(w, held)) {
       gapNext = null;
       paintCatWaiting();
       return;
@@ -39886,8 +39886,14 @@ What is typed here stays in this browser.`;
     clearTimeout(gapTimer);
     gapTimer = 0;
     gapNext = null;
-    if (!w || !held) return;
+    if (!leadStillDue(w, held)) {
+      paintCatWaiting();
+      return;
+    }
     acceptOffer(w.c, eCatalogSignature(w.c), w.src, { held, changes: editionChanges(held, w.c, pack), name: editionNameOf(w.c), told: true });
+  }
+  function leadStillDue(w, held) {
+    return !!w && !!held && heldLed() && eCatalogSignature(held) !== eCatalogSignature(w.c) && isCatalogUpdate(w.c, held) && +w.c.rev > (+held.rev || 0);
   }
   function atGap() {
     const up = (n) => !!n && !n.hidden && !n.classList.contains("e-gone");

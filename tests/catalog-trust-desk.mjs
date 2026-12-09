@@ -503,6 +503,8 @@ async function launch(plan) {
       (rendererOn["etiuda:catalog-file"] || []).forEach(fn => fn({}, text, path.basename(file), path.join(LAB, "catalogs"), false, "", false, "off-roster")); },
     // The conversation in progress ends: the desk is between conversations from here on.
     free: () => { busy = false; },
+    // The held catalog no longer the team leader's, as a settled answer leaves it, with the revision still waiting.
+    unled: () => { ST.nsDel("CatalogLed"); },
     /* One thing that is no gap held in place of the last, in one turn, and the held catalog read just before the swap:
        the sign-in door, a tour, the timeline, a question standing, an Undo standing, or none. */
     hold: what => {
@@ -755,7 +757,7 @@ if (process.argv[2] === "--launch") {
    ================================================================================================ */
 async function parent() {
   const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-  const EXPECTED = 145 + 6 + 9 + (PLANTS_OFF ? 0 : 7 + 7); /* 78e; r17a to r17d, r17f and r17g, and r17e (a plant) with plants on; 82a to 82i, and 82p1 to 82p7 with plants on */
+  const EXPECTED = 145 + 6 + 10 + (PLANTS_OFF ? 0 : 7 + 8); /* 78e; r17a to r17d, r17f and r17g, and r17e (a plant) with plants on; 82a to 82j, and 82p1 to 82p8 with plants on */
   let asserted = 0, failed = 0;
   const check = (ok, line) => { asserted++; if (ok) console.log("  ok   " + line); else { failed++; console.log("  FAIL " + line); } };
 
@@ -2431,6 +2433,17 @@ async function parent() {
       "82g a press on the dot loads the waiting revision under the conversation in progress, nothing asked or refused, told once, the agent's edit kept: "
       + JSON.stringify({ dot: gw82.dot, standing: gw82.offer, started: G82.reloaded, asked: G82.askedAtRestart, told: G82.toast, toasts: toldCount82(G82),
         rev: H82.heldRev, refused: hd82.refused, over: hd82.over, errors: errs82(...g82.setup, G82, H82) }));
+    /* A press is judged as the gap is: a revision left waiting after the held catalog stopped being the team leader's loads
+       nothing on a press, and the dot goes. */
+    const s82 = teamEdition(ed2Signed());
+    const STALE82 = ["desk", "boot", "settle", "wait:2600", "readwait", "unled", "reopen", "settle", "readwait", "readdesk"];
+    const S82 = run(s82.lab, STALE82, false, Object.assign({ busy: true }, BAND));
+    const sw82 = [wr(S82, 0), wr(S82, 1)], sd82 = rd(S82, "desk");
+    check(sw82[0].dot === true && sw82[1].dot === false && sw82[1].waiting === false && S82.reloaded !== true && sd82.held === BODY1
+      && sw82[1].offer === 0 && sd82.refused === "" && !errs82(...s82.setup, S82).length,
+      "82j a revision left waiting once the held catalog is no longer the team leader's loads nothing on a press, asks nothing, and the dot goes: "
+      + JSON.stringify({ before: sw82[0].dot, after: sw82[1].dot, started: S82.reloaded, held: sd82.held === BODY1 ? "edition 1" : sd82.held,
+        standing: sw82[1].offer, refused: sd82.refused, errors: errs82(...s82.setup, S82) }));
     /* The question for the rest, as it stands: from outside the team, unsigned, and an older one found (held back) or opened. */
     const asked82 = o => o.shown === true;
     const o82 = teamEdition(ed2Signed());
@@ -2492,7 +2505,7 @@ async function parent() {
     check(R82.reloaded !== true && R82.offersMade <= 1 && !errs82(...r82.setup, R82).length,
       "82i a desk whose team leader was replaced loads nothing of the old leader's revision and asks about it once at most: "
       + JSON.stringify({ started: R82.reloaded, made: R82.offersMade, shown: (R82.offers[0] || {}).shown, title: (R82.offers[0] || {}).title, errors: errs82(...r82.setup, R82) }));
-    if (PLANTS_OFF) console.log("  SKIP  82p1 to 82p7 lifting plant:lead-next-auto, plant:gap-waits, plant:lead-next-told, plant:lead-next-team, plant:lead-next-verified, plant:lead-press and plant:gap-held (ETIUDA_PLANTS=off)");
+    if (PLANTS_OFF) console.log("  SKIP  82p1 to 82p8 lifting plant:lead-next-auto, plant:gap-waits, plant:lead-next-told, plant:lead-next-team, plant:lead-next-verified, plant:lead-press, plant:gap-held and plant:lead-still-due (ETIUDA_PLANTS=off)");
     else {
       const p1 = teamEdition(ed2Signed());
       const p1ok = lift82(p1.lab, "lead-next-auto", "  const leadNext=false;");
@@ -2530,6 +2543,11 @@ async function parent() {
       const P7 = p7ok ? run(p7.lab, ["desk", "boot", "settle", "hold:door", "free", "wait:2600"], false, Object.assign({ modRoot: p7.lab, busy: true }, BAND)) : null;
       check(!!P7 && P7.reloaded === true,
         "82p7 lifting plant:gap-held loads the revision behind the sign-in door (FAIL 82h): " + (P7 ? JSON.stringify({ started: P7.reloaded }) : "plant line absent"));
+      const p8 = teamEdition(ed2Signed());
+      const p8ok = lift82(p8.lab, "lead-still-due", "  if(!w || !held){ paintCatWaiting(); return; }");
+      const P8 = p8ok ? run(p8.lab, STALE82, false, Object.assign({ modRoot: p8.lab, busy: true }, BAND)) : null;
+      check(!!P8 && P8.reloaded === true,
+        "82p8 lifting plant:lead-still-due loads the stale revision on a press (FAIL 82j): " + (P8 ? JSON.stringify({ started: P8.reloaded }) : "plant line absent"));
     }
 
     {
