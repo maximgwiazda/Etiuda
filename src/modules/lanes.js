@@ -100,9 +100,9 @@ function laneState(){
   const log=now.log.length && String(now.log[now.log.length-1].id)===String(now.from) ? now.log : path.map(id=>({id:id}));
   const sent=log.slice(0,-1).filter(e=>live.has(String(e.id))), last=log.length ? log[log.length-1] : null;
   const fold=nowCard ? nextFoldState(nowCard, baseCard(nowCard.id), pack.overrides && pack.overrides[nowCard.id], live) : null;
-  const rows=(fold ? fold.rows.map(e=>({id:e.to, learnt:false, n:0})) : []).concat(now.rows.filter(r=>r.learnt||r.used));
+  const rows=(fold ? fold.rows.map(e=>({id:e.to, learnt:false, n:0})) : []).concat(now.rows.filter(r=>r.learnt));
   const after=rows.map(r=>dockList(r.id, live, statsLearntAfter(pack, r.id), new Set(path.concat(r.id))));
-  const key=[now.tab, now.name, log.map(e=>e.id+"@"+(e.at||"")+(e.l||"")+(e.b|0)).join(","), rows.map(r=>r.id+(r.learnt?"~":r.used?"+":"")).join(","),
+  const key=[now.tab, now.name, log.map(e=>e.id+"@"+(e.at||"")+(e.l||"")+(e.b|0)).join(","), rows.map(r=>r.id+(r.learnt?"~":"")).join(","),
     after.map(a=>a.map(x=>x.id).join("+")).join("/"), lang, uiLang()].join("|");
   return {now:now, live:live, nowCard:nowCard, log:log, last:last, sent:sent, rows:rows, after:after, key:key};
 }
@@ -150,7 +150,7 @@ function laneRowHtml(st, r, i){
       +chip+'<span class="ln-clamp">'+escFilled(laneBody(m,b).replace(/\s+/g," ").trim())+'</span></div>';
   }
   return '<div class="card ln-row'+(i===laneMark?" on":"")+'" data-k="'+i+'" data-to="'+esc(r.id)+'"'+(slot>=0 ? ' data-ec="'+slot+'"' : "")
-    +(r.learnt ? ' data-learnt=""' : r.used ? ' data-used=""' : "")+'><div class="chead">'
+    +(r.learnt ? ' data-learnt=""' : "")+'><div class="chead">'
     +(key&&key!=="-" ? '<kbd class="ln-key">'+esc(key)+'</kbd>' : "")+laneTitleHtml(m)
     +'</div>'+txts
     +(then.length ? '<div class="ln-then" role="list"><span class="ln-then-l">'+esc(t("then"))+'</span>'
@@ -220,7 +220,7 @@ function drawWires(){
     const b=at(rh.getBoundingClientRect()), x1=b.l-2, y1=b.y;
     const y0=n.t+20+i*Math.min(20, Math.max(0,(n.b-n.t-40))/Math.max(1,rows.length-1)), x0=n.r;
     const dx=Math.max(40,(x1-x0)*.55);
-    d+='<path class="ln-w'+(row.hasAttribute("data-learnt")||row.hasAttribute("data-used")?" ln-w-learnt":"")+'" d="M'+x0+" "+y0+"C"+(x0+dx)+" "+y0+" "+(x1-dx)+" "+y1+" "+(x1-7)+" "+y1+'"/>';
+    d+='<path class="ln-w'+(row.hasAttribute("data-learnt")?" ln-w-learnt":"")+'" d="M'+x0+" "+y0+"C"+(x0+dx)+" "+y0+" "+(x1-dx)+" "+y1+" "+(x1-7)+" "+y1+'"/>';
     arrow(x1, y1);
     port(x0, y0);
   });
