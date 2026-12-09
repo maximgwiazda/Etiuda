@@ -102,8 +102,17 @@ function eOfferCatalogAtBoot(){
      behind a standing question needs it to be; where the answer lowers a held "valid", the offer is made once more, so
      what the old state held back or said is put again under the true one. */
   const settled=settleHeldTrust(eCatalog(),storedCatalog());
-  if(offerAtBoot()) settled.then(lowered=>{ if(lowered) offerAtBoot(); });
+  /* The team leader's next revision found now is judged once this answer is in, capped as whenTrusted is. */
+  const capped=new Promise(done=>{ const late=setTimeout(()=>done(false),SETTLE_WAIT_MS); settled.then(l=>{ clearTimeout(late); done(l); }); });
+  heldSettling=capped;
+  capped.then(()=>{ if(heldSettling===capped) heldSettling=null; });
+  bootOffering=true;
+  let made=false;
+  try{ made=offerAtBoot(); }finally{ bootOffering=false; }
+  if(made) settled.then(lowered=>{ if(lowered) offerAtBoot(); });
 }
+const SETTLE_WAIT_MS=2000;
+let heldSettling=null, bootOffering=false;
 /* The boot's offer itself; false where it waits for the door or the tour instead. */
 function offerAtBoot(){
   if(doorHolds()){ whenDoorLowers(eOfferCatalogAtBoot); return false; } /* plant:offer-boot-door */
@@ -646,8 +655,11 @@ function eOfferCatalogDialog(c,src){
      brings the question as before. */
   const leadNext=!src.leadChecked && leadNextMaybe(c,src,active); /* plant:lead-next-auto */
   if(leadNext){
-    whenTrusted(c).then(state=>{
-      const ours=state===V2_SIG_VALID && trustLed(c) && signedAsHeld(c); /* plant:lead-next-verified */
+    const fromBoot=bootOffering, settling=heldSettling||Promise.resolve(false);
+    Promise.all([whenTrusted(c),settling]).then(([state,lowered])=>{
+      // The boot asks again itself under the trust its answer lowered, so this one asks nothing.
+      if(lowered && fromBoot) return;
+      const ours=state===V2_SIG_VALID && heldLed() && trustLed(c) && signedAsHeld(c); /* plant:lead-next-verified */
       if(ours) loadAtGap(c,src); else eOfferCatalogDialog(c,Object.assign({},src,{leadChecked:true}));
     });
     return true;
@@ -888,14 +900,14 @@ function loadLeadNow(){
   acceptOffer(w.c,eCatalogSignature(w.c),w.src,{held:held, changes:editionChanges(held,w.c,pack), name:editionNameOf(w.c), told:true});
 }
 /* The gap: the door down, no tour, no timeline open, no question or Undo standing (a notice is no question), and the tabs between
-   conversations. */
+   conversations. No tabs to ask is no gap. */
 function atGap(){
-  if(doorHolds() || (typeof hooks.tourActive==="function" && hooks.tourActive())) return false;
-  if(document.body && document.body.classList.contains("e-lanes")) return false;
   const up=n=>!!n && !n.hidden && !n.classList.contains("e-gone");
-  if(Array.from(document.querySelectorAll(".bub-ask")).some(n=>up(n) && n.getAttribute("role")!=="status")) return false;
-  if(up(document.getElementById("eUndo"))) return false;
-  return typeof hooks.betweenConversations!=="function" || !!hooks.betweenConversations();
+  const tour=typeof hooks.tourActive==="function" && !!hooks.tourActive();
+  const lanes=!!document.body && document.body.classList.contains("e-lanes");
+  const asking=Array.from(document.querySelectorAll(".bub-ask")).some(n=>up(n) && n.getAttribute("role")!=="status");
+  if(doorHolds() || tour || lanes || asking || up(document.getElementById("eUndo"))) return false; /* plant:gap-held */
+  return typeof hooks.betweenConversations==="function" && !!hooks.betweenConversations();
 }
 /* AN EDITION LOADED: its marks are written into the catalog's layer before the desk starts again, so the first
    paint wears them, and taken back if the load did not land. What it brought is then said once and shown once.
@@ -1303,7 +1315,7 @@ function offerListed(f,mustBeValid){
     if(!got || !got.text) return false;
     let c=null;
     try{ c=parseCatalogFile(got.text); }catch(e){ return false; }
-    const offer=()=>{ eOfferCatalog(c,f.name,eCatalogFolder(),false,false,false); return true; };
+    const offer=()=>{ eOfferCatalog(c,f.name,eCatalogFolder(),false,false,false,!!got.notOnTeam); return true; };
     return mustBeValid ? whenTrusted(c).then(s=>s===V2_SIG_VALID && offer()) : offer();
   }).catch(()=>false);
 }

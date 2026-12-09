@@ -811,6 +811,9 @@ function tabHasWork(tb){
 function betweenConversations(){
   if(screenOn) return false;
   if(modalEl && !modalEl.hidden) return false; /* plant:gap-no-editor */
+  // A tab's name being typed, or the list of open tabs standing, is lost to the strip drawn again.
+  const list=$("#tabsListMenu");
+  if(editingTabId!=null || (list && !list.hidden)) return false; /* plant:gap-no-rename */
   snapshotActiveTab();
   return !tabs.some(tabHasWork); /* plant:gap-no-work */
 }

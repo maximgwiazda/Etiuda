@@ -15212,6 +15212,8 @@ What is typed here stays in this browser.`;
   function betweenConversations() {
     if (screenOn) return false;
     if (modalEl && !modalEl.hidden) return false;
+    const list2 = $("#tabsListMenu");
+    if (editingTabId != null || list2 && !list2.hidden) return false;
     snapshotActiveTab();
     return !tabs.some(tabHasWork);
   }
@@ -39215,10 +39217,31 @@ What is typed here stays in this browser.`;
     pinStoredFrom(eCatalog());
     nameHeldCatalog();
     const settled = settleHeldTrust(eCatalog(), storedCatalog());
-    if (offerAtBoot()) settled.then((lowered) => {
+    const capped = new Promise((done) => {
+      const late = setTimeout(() => done(false), SETTLE_WAIT_MS);
+      settled.then((l) => {
+        clearTimeout(late);
+        done(l);
+      });
+    });
+    heldSettling = capped;
+    capped.then(() => {
+      if (heldSettling === capped) heldSettling = null;
+    });
+    bootOffering = true;
+    let made = false;
+    try {
+      made = offerAtBoot();
+    } finally {
+      bootOffering = false;
+    }
+    if (made) settled.then((lowered) => {
       if (lowered) offerAtBoot();
     });
   }
+  var SETTLE_WAIT_MS = 2e3;
+  var heldSettling = null;
+  var bootOffering = false;
   function offerAtBoot() {
     if (doorHolds()) {
       whenDoorLowers(eOfferCatalogAtBoot);
@@ -39671,8 +39694,10 @@ What is typed here stays in this browser.`;
     if (revOlder && !src.asked && heldKeyCovers(c) && (heldCatalogTrust() === "" || heldCatalogTrust() === V2_SIG_VALID)) return false;
     const leadNext = !src.leadChecked && leadNextMaybe(c, src, active);
     if (leadNext) {
-      whenTrusted(c).then((state) => {
-        const ours = state === V2_SIG_VALID && trustLed(c) && signedAsHeld(c);
+      const fromBoot = bootOffering, settling = heldSettling || Promise.resolve(false);
+      Promise.all([whenTrusted(c), settling]).then(([state, lowered]) => {
+        if (lowered && fromBoot) return;
+        const ours = state === V2_SIG_VALID && heldLed() && trustLed(c) && signedAsHeld(c);
         if (ours) loadAtGap(c, src);
         else eOfferCatalogDialog(c, Object.assign({}, src, { leadChecked: true }));
       });
@@ -39888,12 +39913,12 @@ What is typed here stays in this browser.`;
     acceptOffer(w.c, eCatalogSignature(w.c), w.src, { held, changes: editionChanges(held, w.c, pack), name: editionNameOf(w.c), told: true });
   }
   function atGap() {
-    if (doorHolds() || typeof hooks.tourActive === "function" && hooks.tourActive()) return false;
-    if (document.body && document.body.classList.contains("e-lanes")) return false;
     const up = (n) => !!n && !n.hidden && !n.classList.contains("e-gone");
-    if (Array.from(document.querySelectorAll(".bub-ask")).some((n) => up(n) && n.getAttribute("role") !== "status")) return false;
-    if (up(document.getElementById("eUndo"))) return false;
-    return typeof hooks.betweenConversations !== "function" || !!hooks.betweenConversations();
+    const tour = typeof hooks.tourActive === "function" && !!hooks.tourActive();
+    const lanes = !!document.body && document.body.classList.contains("e-lanes");
+    const asking = Array.from(document.querySelectorAll(".bub-ask")).some((n) => up(n) && n.getAttribute("role") !== "status");
+    if (doorHolds() || tour || lanes || asking || up(document.getElementById("eUndo"))) return false;
+    return typeof hooks.betweenConversations === "function" && !!hooks.betweenConversations();
   }
   function acceptOffer(c, sig, src, ed) {
     const marks = ed ? editionMarksFrom(ed.held, ed.changes, ed.name) : null;
@@ -40327,7 +40352,7 @@ What is typed here stays in this browser.`;
         return false;
       }
       const offer = () => {
-        eOfferCatalog(c, f.name, eCatalogFolder(), false, false, false);
+        eOfferCatalog(c, f.name, eCatalogFolder(), false, false, false, !!got.notOnTeam);
         return true;
       };
       return mustBeValid ? whenTrusted(c).then((s) => s === V2_SIG_VALID && offer()) : offer();
