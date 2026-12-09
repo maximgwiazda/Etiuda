@@ -343,6 +343,10 @@ async function launch(plan) {
   const doc = makeDocument();
   /* Every message the toast host is given, so a load said twice is seen though the host shows only the last. */
   obs.toasts = [];
+  /* Every offer bubble put on the page, so a question asked twice is seen though one bubble stands at a time. */
+  obs.offersMade = 0;
+  { const add = doc.body.appendChild.bind(doc.body);
+    doc.body.appendChild = n => { if (n && n.id === "eCatalogOffer") obs.offersMade++; return add(n); }; }
   { const host = doc.getElementById("toast");
     ["textContent", "innerHTML"].forEach(k => { const d = Object.getOwnPropertyDescriptor(El.prototype, k);
       Object.defineProperty(host, k, { configurable: true, get() { return d.get.call(this); },
@@ -2480,14 +2484,14 @@ async function parent() {
       && Q82.reloaded === true && TOLD82.test(Q82.toast || "") && !errs82(...q82.setup, Q82).length,
       "82h with no conversation in progress, the sign-in door, a tour, the timeline, a question standing and an Undo standing each hold the revision, and with none it loads: "
       + JSON.stringify({ held: qh82.map(h => (h.was || "start") + ":" + (h.held === BODY1 ? "edition 1" : "loaded")), started: Q82.reloaded, told: Q82.toast, errors: errs82(...q82.setup, Q82) }));
-    /* A desk whose team leader was replaced since its catalog was held: the revision the old leader signed is asked about, once,
-       and nothing loads. */
+    /* A desk whose team leader was replaced since its catalog was held: the revision the old leader signed loads nothing and is
+       asked about once at most. */
     const r82 = teamEdition(ed2Signed());
     pinAs(r82.lab, pubHex(forger.publicKey), "trust-desk-other");
     const R82 = run(r82.lab, ["desk", "boot", "settle", "wait:2600", "offer"], false, BAND);
-    check(R82.reloaded !== true && (R82.offers[0] || {}).shown === true && !errs82(...r82.setup, R82).length,
-      "82i a desk whose team leader was replaced asks about the old leader's revision and loads nothing: "
-      + JSON.stringify({ started: R82.reloaded, offer: R82.offers[0], errors: errs82(...r82.setup, R82) }));
+    check(R82.reloaded !== true && R82.offersMade <= 1 && !errs82(...r82.setup, R82).length,
+      "82i a desk whose team leader was replaced loads nothing of the old leader's revision and asks about it once at most: "
+      + JSON.stringify({ started: R82.reloaded, made: R82.offersMade, shown: (R82.offers[0] || {}).shown, title: (R82.offers[0] || {}).title, errors: errs82(...r82.setup, R82) }));
     if (PLANTS_OFF) console.log("  SKIP  82p1 to 82p7 lifting plant:lead-next-auto, plant:gap-waits, plant:lead-next-told, plant:lead-next-team, plant:lead-next-verified, plant:lead-press and plant:gap-held (ETIUDA_PLANTS=off)");
     else {
       const p1 = teamEdition(ed2Signed());

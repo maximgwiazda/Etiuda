@@ -102,17 +102,8 @@ function eOfferCatalogAtBoot(){
      behind a standing question needs it to be; where the answer lowers a held "valid", the offer is made once more, so
      what the old state held back or said is put again under the true one. */
   const settled=settleHeldTrust(eCatalog(),storedCatalog());
-  /* The team leader's next revision found now is judged once this answer is in, capped as whenTrusted is. */
-  const capped=new Promise(done=>{ const late=setTimeout(()=>done(false),SETTLE_WAIT_MS); settled.then(l=>{ clearTimeout(late); done(l); }); });
-  heldSettling=capped;
-  capped.then(()=>{ if(heldSettling===capped) heldSettling=null; });
-  bootOffering=true;
-  let made=false;
-  try{ made=offerAtBoot(); }finally{ bootOffering=false; }
-  if(made) settled.then(lowered=>{ if(lowered) offerAtBoot(); });
+  if(offerAtBoot()) settled.then(lowered=>{ if(lowered) offerAtBoot(); });
 }
-const SETTLE_WAIT_MS=2000;
-let heldSettling=null, bootOffering=false;
 /* The boot's offer itself; false where it waits for the door or the tour instead. */
 function offerAtBoot(){
   if(doorHolds()){ whenDoorLowers(eOfferCatalogAtBoot); return false; } /* plant:offer-boot-door */
@@ -655,11 +646,8 @@ function eOfferCatalogDialog(c,src){
      brings the question as before. */
   const leadNext=!src.leadChecked && leadNextMaybe(c,src,active); /* plant:lead-next-auto */
   if(leadNext){
-    const fromBoot=bootOffering, settling=heldSettling||Promise.resolve(false);
-    Promise.all([whenTrusted(c),settling]).then(([state,lowered])=>{
-      // The boot asks again itself under the trust its answer lowered, so this one asks nothing.
-      if(lowered && fromBoot) return;
-      const ours=state===V2_SIG_VALID && heldLed() && trustLed(c) && signedAsHeld(c); /* plant:lead-next-verified */
+    whenTrusted(c).then(state=>{
+      const ours=state===V2_SIG_VALID && trustLed(c) && signedAsHeld(c); /* plant:lead-next-verified */
       if(ours) loadAtGap(c,src); else eOfferCatalogDialog(c,Object.assign({},src,{leadChecked:true}));
     });
     return true;

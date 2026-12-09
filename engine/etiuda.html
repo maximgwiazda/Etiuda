@@ -39217,31 +39217,10 @@ What is typed here stays in this browser.`;
     pinStoredFrom(eCatalog());
     nameHeldCatalog();
     const settled = settleHeldTrust(eCatalog(), storedCatalog());
-    const capped = new Promise((done) => {
-      const late = setTimeout(() => done(false), SETTLE_WAIT_MS);
-      settled.then((l) => {
-        clearTimeout(late);
-        done(l);
-      });
-    });
-    heldSettling = capped;
-    capped.then(() => {
-      if (heldSettling === capped) heldSettling = null;
-    });
-    bootOffering = true;
-    let made = false;
-    try {
-      made = offerAtBoot();
-    } finally {
-      bootOffering = false;
-    }
-    if (made) settled.then((lowered) => {
+    if (offerAtBoot()) settled.then((lowered) => {
       if (lowered) offerAtBoot();
     });
   }
-  var SETTLE_WAIT_MS = 2e3;
-  var heldSettling = null;
-  var bootOffering = false;
   function offerAtBoot() {
     if (doorHolds()) {
       whenDoorLowers(eOfferCatalogAtBoot);
@@ -39694,10 +39673,8 @@ What is typed here stays in this browser.`;
     if (revOlder && !src.asked && heldKeyCovers(c) && (heldCatalogTrust() === "" || heldCatalogTrust() === V2_SIG_VALID)) return false;
     const leadNext = !src.leadChecked && leadNextMaybe(c, src, active);
     if (leadNext) {
-      const fromBoot = bootOffering, settling = heldSettling || Promise.resolve(false);
-      Promise.all([whenTrusted(c), settling]).then(([state, lowered]) => {
-        if (lowered && fromBoot) return;
-        const ours = state === V2_SIG_VALID && heldLed() && trustLed(c) && signedAsHeld(c);
+      whenTrusted(c).then((state) => {
+        const ours = state === V2_SIG_VALID && trustLed(c) && signedAsHeld(c);
         if (ours) loadAtGap(c, src);
         else eOfferCatalogDialog(c, Object.assign({}, src, { leadChecked: true }));
       });
