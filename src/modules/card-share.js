@@ -58,7 +58,7 @@ function shareSig(m){
 }
 function shareButtonHtml(m){
   if(!shareOfferedNow() || !cardIsShareable(m)) return "";
-  const w=esc(t("Share with a teammate…"));
+  const w=esc(t("Share with a team member…"));
   const id=String(m.id||"");
   return '<button type="button" data-act="share" title="'+w+'" aria-label="'+w
     +'" aria-expanded="'+(shareOpenId===id?"true":"false")+'">'+ICON_SHARE+'</button>';
@@ -149,8 +149,8 @@ function sharePressed(id, fallbackOrigin){
     }).join("");
     el.innerHTML='<h3 id="eShareT">'+esc(t("Share this card"))+'</h3>'
       +'<p class="e-share-sub">'+esc(t("Each person chosen gets a copy to keep or decline; this card stays as it is."))+'</p>'
-      +'<input type="text" class="e-share-find" value="'+esc(query)+'" placeholder="'+esc(t("Find a teammate"))+'" aria-label="'+esc(t("Find a teammate"))+'" spellcheck="false" autocomplete="off">'
-      +'<div class="e-share-list" role="group" aria-label="'+esc(t("Find a teammate"))+'">'+rowsHtml+'</div>'
+      +'<input type="text" class="e-share-find" value="'+esc(query)+'" placeholder="'+esc(t("Find a team member"))+'" aria-label="'+esc(t("Find a team member"))+'" spellcheck="false" autocomplete="off">'
+      +'<div class="e-share-list" role="group" aria-label="'+esc(t("Find a team member"))+'">'+rowsHtml+'</div>'
       +'<input type="text" class="e-share-note" value="'+esc(noteText)+'" placeholder="'+esc(t("Add a line for them (optional)"))+'" aria-label="'+esc(t("Add a line for them (optional)"))+'" spellcheck="false" autocomplete="off">'
       +'<p class="e-share-why" role="alert" hidden></p>'
       +'<div class="tour-actions">'

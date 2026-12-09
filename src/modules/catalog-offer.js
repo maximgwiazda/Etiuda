@@ -608,7 +608,7 @@ function underHeldKey(c){
    (`lower`) keeps saying it is older, by its own edition number and no more (review 16's finding 6). */
 function offerPlainly(wrap,lower){
   const warn=wrap.querySelector(".ec-warn"), title=wrap.querySelector("#ecTitle"), no=wrap.querySelector("#ecNo"), yes=wrap.querySelector("#ecYes");
-  if(warn && lower) warn.textContent=t("By its own edition number, this file is older than the catalog in use on this desk.");
+  if(warn && lower) warn.textContent=t("By its own revision number, this file is older than the catalog in use on this desk.");
   else if(warn) warn.remove();
   if(title) title.textContent=t("Replace catalog?");
   if(no) no.textContent=t("Keep current");
@@ -708,13 +708,13 @@ function eOfferCatalogDialog(c,src){
     '<h3 id="ecTitle">'+esc(t(olderSure||older?"Older catalog file found":updating && !plain?"Updated catalog file found"
         :replacing?"Replace catalog?":"Load catalog file?"))+'</h3>'
     +(olderSure
-        ? '<p class="ec-warn">'+esc(t("This edition is older than the one in use on this desk, so some of its replies may be out of date."))+'</p>'
+        ? '<p class="ec-warn">'+esc(t("This revision is older than the one in use on this desk, so some of its replies may be out of date."))+'</p>'
         : olderSaid
-        ? '<p class="ec-warn">'+esc(t("By its own edition number, this file is older than the catalog in use on this desk."))+'</p>'
+        ? '<p class="ec-warn">'+esc(t("By its own revision number, this file is older than the catalog in use on this desk."))+'</p>'
         : '')
     +(updating && !olderSure && !plain
         ? '<p class="ec-sub">'+esc(t(older
-            ? "This file is an earlier edition than the one loaded now."
+            ? "This file is an earlier revision than the one loaded now."
             : "This catalog has changed since it was loaded."))+'</p>'
         : '')
     // Name and edition on one line, counts on the next: WHICH catalog, then how big it is.
@@ -740,7 +740,7 @@ function eOfferCatalogDialog(c,src){
     +(fresh && !src.asked ? '<p class="ec-holds">'+esc(t("This desk carries on as it is until the update is loaded."))+'</p>' : '')
     +'<div class="tour-actions">'
     +'<button type="button" class="btn" id="ecNo">'+esc(t(olderSure?"Keep the newer one":replacing && !fresh?"Keep current":"Not now"))+'</button>'
-    +'<button type="button" class="btn primary" id="ecYes">'+esc(t(olderSure?"Open the older edition":older?"Load it anyway":updating && !plain?"Load the new edition":replacing?"Load it":"Load catalog file"))+'</button>'
+    +'<button type="button" class="btn primary" id="ecYes">'+esc(t(olderSure?"Open the older revision":older?"Load it anyway":updating && !plain?"Load the new revision":replacing?"Load it":"Load catalog file"))+'</button>'
     +'</div>';
   cutLeaves();
   if(fresh){ edWaiting={c:c, src:src}; paintCatWaiting(); }
@@ -838,8 +838,8 @@ function eOfferCatalogDialog(c,src){
   // Only an act of somebody's takes the keyboard; a file found at boot leaves it in the search.
   if(src.asked || src.reopened){ const yes=wrap.querySelector("#ecYes"); if(yes) yes.focus(); }
   // The offer takes no focus, so the ear is told where it is.
-  if(arriving) editionSay(editionSaid(ed,t("Rev {R} is waiting to be loaded; the offer is under the catalog's name."),
-    t("Edition {E} is waiting to be loaded; the offer is under the catalog's name.")));
+  if(arriving) editionSay(editionSaid(ed,t("Rev {R} is waiting to be loaded. The offer is under the catalog's name."),
+    t("Revision {E} is waiting to be loaded. The offer is under the catalog's name.")));
   return true;
 }
 /* AN EDITION LOADED: its marks are written into the catalog's layer before the desk starts again, so the first
@@ -854,7 +854,7 @@ function acceptOffer(c,sig,src,ed){
     paintCatWaiting();
     if(!ed || !landed) return;
     const counts=editionCountWords(ed.changes.counts);
-    if(counts.length) toast(editionSaid(ed.name,t("Rev {R} loaded: {COUNTS}"),t("Edition {E} loaded: {COUNTS}")).split("{COUNTS}").join(counts.join(", ")));
+    if(counts.length) toast(editionSaid(ed.name,t("Rev {R} loaded: {COUNTS}"),t("Revision {E} loaded: {COUNTS}")).split("{COUNTS}").join(counts.join(", ")));
     if(marks) washEdition(marks);
   });
 }
@@ -925,7 +925,7 @@ function paintCatWaiting(){
     return;
   }
   if(!dot){ dot=document.createElement("span"); dot.className="cn-dot"; dot.setAttribute("aria-hidden","true"); el.insertBefore(dot,el.firstChild); }
-  const words=editionSaid(editionNameOf(edWaiting.c),t("Show rev {R}, waiting to be loaded"),t("Show edition {E}, waiting to be loaded"));
+  const words=editionSaid(editionNameOf(edWaiting.c),t("Show rev {R}, waiting to be loaded"),t("Show revision {E}, waiting to be loaded"));
   el.setAttribute("role","button");
   el.setAttribute("tabindex","0");
   el.setAttribute("title",words);
@@ -1157,7 +1157,7 @@ function ecTeamSentence(){
   name=on.length===1?teamNameOf(on[0]):""; /* plant:library-team-name */
   if(!name) return t(EC_GROUP_SENTENCE.get("Team catalogs"));
   const lead=String(on[0].lead||"");
-  return (lead?t("{TEAM}, led by {LEAD}: everyone on the team works from the same edition."):t("{TEAM}: everyone on the team works from the same edition."))
+  return (lead?t("{TEAM}, led by {LEAD}: everyone on the team works from the same revision."):t("{TEAM}: everyone on the team works from the same revision."))
     .replace(/\{TEAM\}|\{LEAD\}/g,m=>m==="{TEAM}"?name:lead);
 }
 /* A PANEL OF CATALOGS is a Settings group: its title and sentence, the column headings once, and the rows, each a subgrid of the
@@ -1166,7 +1166,7 @@ function ecTeamSentence(){
 function ecPanelHtml(word,rows,share){
   const col=w=>'<span>'+esc(t(w))+'</span>';
   return '<section class="sx-card ec-pn" data-ec-panel="'+esc(word)+'">'+ecGroupHtml(word,share)+'<div class="ec-body">'
-    +'<div class="ec-cols">'+col("Catalog")+col("Edition")+col("Contents")+(share?col("Sharing"):'')+'</div>'+rows.join("")+'</div></section>';
+    +'<div class="ec-cols">'+col("Catalog")+col("Revision")+col("Contents")+(share?col("Sharing"):'')+'</div>'+rows.join("")+'</div></section>';
 }
 /* The panels: Team catalogs and Personal catalogs where the desk is on a team or one of its own was taken up by the team, and one
    Catalogs panel otherwise. A row is the team's where the lead signed its file; the catalog in use stands first in its panel, the rest

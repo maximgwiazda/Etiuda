@@ -40,7 +40,7 @@ const ROWS = {
     cap: "the version on this computer", built: "Built on {DATE}",
     head: "New in this version",
     items: [
-      ["The team's catalog in editions.", "When the catalog changes, the desk offers the new edition and shows, card by card, what changed, before anything is loaded."],
+      ["The team's catalog in revisions.", "When the catalog changes, the desk offers the new revision and shows, card by card, what changed, before anything is loaded."],
       ["Signed by the team leader.", "Etiuda checks the team leader's signature on every revision and marks a file changed after signing."],
       ["The timeline.", "Space turns from the cards to the timeline of the conversation in front: what has been sent, the last reply whole, and what can follow it. Space again brings the cards back."],
       ["Next replies on {KEY1} to {KEY4}.", "After each reply sent, up to four that can follow wait one key each: the catalog's own first, then those this desk has learnt."],

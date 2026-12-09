@@ -37,7 +37,7 @@ function editionCountsHtml(n){
   return '<div class="ec-counts">'+editionCountWords(n).map(p=>'<span class="ec-n">'+esc(p)+'</span>').join(" · ")+'</div>';
 }
 function editionNoteHtml(note,cls){
-  return '<div class="'+cls+'"><small>'+esc(t("Note for this edition"))+'</small><p>'+esc(note)+'</p></div>';
+  return '<div class="'+cls+'"><small>'+esc(t("Note for this revision"))+'</small><p>'+esc(note)+'</p></div>';
 }
 // The card an item is about: the edition's, except for one the edition no longer holds.
 function editionCard(it,held,offered){
@@ -152,7 +152,7 @@ function openEditionPanel(o){
     +editionRowInner(it,o.held,c,sub)+'</button>';
   openDialog({
     cls:"ed-modal",
-    title:desk?desk.title:editionSaid(o.ed,t("What is new in rev {R}"),t("What is new in edition {E}")),
+    title:desk?desk.title:editionSaid(o.ed,t("What is new in rev {R}"),t("What is new in revision {E}")),
     name:o.name,
     back:o.back,
     body:'<div class="ed-panel" data-i18n-skip><div class="ed-left">'
@@ -160,7 +160,7 @@ function openEditionPanel(o){
       +'<div class="ed-list">'+items.map(row).join("")+'</div></div>'
       +'<div class="ed-pane" id="edPane" aria-live="polite"></div></div>',
     actions:'<button type="button" class="btn" id="edKeep">'+esc(desk?desk.keep:t("Keep current"))+'</button>'
-      +(desk?'':'<button type="button" class="btn primary" id="edLoad">'+esc(t("Load the new edition"))+'</button>'),
+      +(desk?'':'<button type="button" class="btn primary" id="edLoad">'+esc(t("Load the new revision"))+'</button>'),
     wire:()=>{
       const pane=document.getElementById("edPane"), list=document.querySelector(".ed-list");
       const draw=()=>{

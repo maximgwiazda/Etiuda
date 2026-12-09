@@ -117,7 +117,7 @@ function parseCatalogFile(text){
 /* AN EDITION FOR A NEWER ETIUDA IS NOT CALLED UNREADABLE: the agent is told which release it waits for, and that the
    edition in use stays. Every refusal of a file somebody chose says it through here. */
 function eNeedsNewerLine(v){
-  return t("This edition needs Etiuda {VERSION} or newer, so it is kept but not used yet, and the edition in use stays as it is. Once a newer Etiuda is installed, the new edition is offered here.")
+  return t("This revision needs Etiuda {VERSION} or newer, so it is kept but not used yet, and the one in use stays as it is. Once a newer Etiuda is installed, it is offered here.")
     .split("{VERSION}").join(String(v||""));
 }
 function eUnreadableLine(e,name){

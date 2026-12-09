@@ -2232,9 +2232,9 @@ if (deskOn()) try {
          where the row names none. KEPT_EN and KEPT_PL, and the count line in kam1, are the copywriter's words. */
       {
         const cfuFile = "guide (conflicted copy 2026-11-22).ec";
-        const KEPT_EN = cfuFile + " was not sent to the team: the team's edition had changed in the meantime, from another computer or from an earlier send of this one. It is kept beside the catalog in the team's folder on this computer, and can be opened and published again if it is the edition wanted.";
+        const KEPT_EN = cfuFile + " was not sent to the team: the team's revision had changed in the meantime, from another computer or from an earlier send of this one. It is kept beside the catalog in the team's folder on this computer, and can be opened and published again if it is the revision wanted.";
         const KEPT_PL = "Pliku " + cfuFile + " nie wysłano zespołowi: wydanie zespołu zmieniło się w międzyczasie, z innego komputera albo po wcześniejszym wysłaniu z tego. Plik zostaje obok katalogu w folderze zespołu na tym komputerze; można go otworzyć i opublikować ponownie, jeśli to właściwe wydanie.";
-        const KEPT_ANY_EN = "was not sent to the team: the team's edition had changed", KEPT_ANY_PL = "nie wysłano zespołowi: wydanie zespołu";
+        const KEPT_ANY_EN = "was not sent to the team: the team's revision had changed", KEPT_ANY_PL = "nie wysłano zespołowi: wydanie zespołu";
         const withKept = leads => (leads || []).map(l => l && l.team === TEAM2 ? Object.assign({}, l, { keptApart: [cfuFile] }) : l);
         const withPage = await pageHtml(withKept(freshLeads));
         const noPage = await pageHtml(freshLeads);

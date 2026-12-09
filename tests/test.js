@@ -1600,7 +1600,7 @@ function adoptedTests() {
     const HINTS = "<small class=\"ec-privhint\">Private hides this catalog from the team leader.</small><small class=\"ec-privhint\">Otherwise the team leader sees its name and whether it is in use, and can take a copy without asking.</small>";
     const pn = (word, said, share, rows) => "<section class=\"sx-card ec-pn\" data-ec-panel=\"" + word + "\"><div class=\"ec-group\"><span>" + word + "</span>"
       + (share && word === "Personal catalogs" ? "" : "<small>" + said + "</small>") + (share && word !== "Team catalogs" ? HINTS : "")
-      + "</div><div class=\"ec-body\"><div class=\"ec-cols\"><span>Catalog</span><span>Edition</span><span>Contents</span>" + (share ? "<span>Sharing</span>" : "") + "</div>"
+      + "</div><div class=\"ec-body\"><div class=\"ec-cols\"><span>Catalog</span><span>Revision</span><span>Contents</span>" + (share ? "<span>Sharing</span>" : "") + "</div>"
       + rows.join("") + "</div></section>";
     const TEAM_SAID = "Published by the team leader. The whole team uses the same revision.", OWN_SAID = "Your own; one marked Private is never sent to the team.";
     chk("the Library's panels: Team catalogs and Personal catalogs, desks alone at the foot, the catalog in use first in its panel", api.ecGroupedRows(
@@ -5649,12 +5649,12 @@ function activeStateTests() {
   eq("the edition's pill is labelled by its rev, its title and its read-aloud label carrying the dated edition after it; with no date the rev alone, with no rev the date",
     got, [["Changes in rev 7 2", "Only the cards rev 7 (2026-09-20) changed or added", "Only the cards rev 7 (2026-09-20) changed or added"],
           ["Changes in rev 7 2", "Only the cards rev 7 changed or added", "Only the cards rev 7 changed or added"],
-          ["Changes in 2026-09-20 2", "Only the cards edition 2026-09-20 changed or added", "Only the cards edition 2026-09-20 changed or added"]]);
+          ["Changes in 2026-09-20 2", "Only the cards changed or added in revision 2026-09-20", "Only the cards changed or added in revision 2026-09-20"]]);
   try {
     const [nameOf, label, stamp, said] = new Function("t", "fileStamp", ["function catalogVersionLabel(", "function editionNameOf(",
       "function editionRevText(", "function editionLabel(", "function editionSaid(", "function catalogStamp("].map(m => slice("catalog.js", m)).join("\n")
       + "\nreturn [editionNameOf, editionLabel, catalogStamp, editionSaid];")(s => s, () => "the file's date");
-    const R = "Rev {R} loaded", D = "Edition {E} loaded";
+    const R = "Rev {R} loaded", D = "Revision {E} loaded";
     got = [{ version: "2026-09-20a", rev: 4 }, { rev: 15 }, { version: "3", rev: 15 }, { version: "v1.2", rev: 15 }, { version: "Spring", rev: 15 },
       { rev: 0 }, { version: "15" }, { version: 15 }, { version: "1.2" }, { version: "2026-09-20a" }, {}].map(c => JSON.stringify(nameOf(c)))
       .concat([label({ r: 15, e: "2026-09-20a" }), label({ r: 15, e: "" }), label({ r: null, e: "2026-09-20a" }),
@@ -5665,7 +5665,7 @@ function activeStateTests() {
     got, ['{"r":4,"e":"2026-09-20a"}', '{"r":15,"e":""}', '{"r":15,"e":""}', '{"r":15,"e":""}', '{"r":15,"e":"Spring"}', '{"r":0,"e":""}',
       '{"r":15,"e":""}', '{"r":15,"e":""}', '{"r":"1.2","e":""}', '{"r":null,"e":"2026-09-20a"}', '{"r":null,"e":""}',
       "rev 15 (2026-09-20a)", "rev 15", "2026-09-20a", "rev 3", "rev 3 (2026-09-20a)", "rev 3", "rev 2", "the file's date",
-      "Rev 4 (2026-09-20a) loaded", "Rev 4 loaded", "Edition 2026-09-20a loaded"]);
+      "Rev 4 (2026-09-20a) loaded", "Rev 4 loaded", "Revision 2026-09-20a loaded"]);
 
   /* THE TWO ROWS THAT NAME A CATALOG FROM ITS OWN FIELDS (the test architect's eighth edit on b807bc7): a version in the
      catalog's history and the Library's row for the catalog in use, each with a rev and a date and with a rev alone. */
@@ -7506,11 +7506,11 @@ function libraryRowsTests() {
     const at = (ver, rev) => new Function("mtCatalogPlace", "eSaveTrouble", "pack", "eDeskRefused", "E_CATALOG_VERSION", "E_CATALOG_REV", "editionNameOf",
       extractDecl(mt, "function mtSafe(") + "\n" + extractDecl(mt, "function mtReadings(") + "\nreturn mtReadings;")(
       () => ({ file: "team.ec", copy: "Documents", folder: "-" }), () => null, {}, () => [], ver, rev, named)()
-      .filter(x => x.k === "rev" || x.k === "edition").map(x => x.k + ": " + x.v).join(" | ");
+      .filter(x => x.k === "rev" || x.k === "date").map(x => x.k + ": " + x.v).join(" | ");
     mtEdition = [at("15", 3), at("2026-09-20a", 3), at(null, 3), at("2026-09-20a", null), at(null, null)];
   } catch (e) { mtEdition = "mtReadings did not run: " + e.message; }
   eq("Maintenance gives a catalog's rev a row of its own and its dated edition the row after it, and the word edition stands only over a dated edition",
-    mtEdition, ["rev: 3", "rev: 3 | edition: 2026-09-20a", "rev: 3", "edition: 2026-09-20a", "edition: -"]);
+    mtEdition, ["rev: 3", "rev: 3 | date: 2026-09-20a", "rev: 3", "date: 2026-09-20a", "date: -"]);
   const lists = extractDecl(manageSrc, "function openManage(");
   eq("the copied report carries where the catalog lies and never its file's own name, which the panel alone shows",
     [/\nfile: /.test(report), /\ncopy: Documents\n/.test(report), /team\.ec/.test(wired), /\ncopy: Documents\n/.test(wired),

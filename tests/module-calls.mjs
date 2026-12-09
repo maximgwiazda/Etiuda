@@ -8848,7 +8848,7 @@ const CARD_B = {
         reset(); stored = null; subj = "E"; openS("category", ["c"]); modalCard.fields()[0].value = "typed"; stored = ["renamed"]; subj = "F"; desk();
         stored = null;
         return eq([clean, untouched, typedChanged, edition, said()].join(" || "),
-          "1| || 2||typed || This intent changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there.|typed || A newer edition changed this intent while it was open. Save keeps what is written here; Reset takes the new edition's. || This category changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there.");
+          "1| || 2||typed || This intent changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there.|typed || A newer revision changed this intent while it was open. Save keeps what is written here, and Reset takes the new revision's. || This category changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there.");
       });
 
     check("dialog.js", "983s8 a field the person has not typed in takes the entry's new value, the one typed in keeps the typing, and nothing is said",
@@ -8890,7 +8890,7 @@ const CARD_B = {
         const intent = one("intent"), card = one("card");
         fresh(); reset(); subj = "A"; openS("intent", ["x"]); modalCard.fields()[0].value = "typed";
         DL.edCatalogTaken(true); subj = "A2"; desk();
-        const edition = [/A newer edition changed this intent/.test(said()), saveB.disabled, DL.edCanSave()].join("|");
+        const edition = [/A newer revision changed this intent/.test(said()), saveB.disabled, DL.edCanSave()].join("|");
         return eq([intent, card, edition].join(" || "),
           "false|true|true|false|typed here|true|true|false|0 || false|true|true|false|typed here|true|true|false|0 || true|false|true");
       });
@@ -8903,7 +8903,7 @@ const CARD_B = {
         modalCard.fields()[0].value = "typed";
         scrim();
         DL.edCatalogTaken(true); subj = "B"; desk();
-        const shown = [/A newer edition changed this card/.test(said()), resetB.disabled].join("|");
+        const shown = [/A newer revision changed this card/.test(said()), resetB.disabled].join("|");
         const ev = { target: resetB, prevented: false, stopped: false, preventDefault() { this.prevented = true; }, stopPropagation() { this.stopped = true; } };
         (heard["capture:click"] || []).forEach(fn => fn(ev));
         const pressed = [ev.prevented && ev.stopped, reopened, modalCard.fields()[0].value, modalEl.hidden, DL.edDirty(), resetB.disabled].join("|");

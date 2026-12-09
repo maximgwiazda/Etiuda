@@ -25,7 +25,7 @@ import { markCutText } from "./cut-text.js";
 /* The desk's name as the agent gave it in Settings, else a colleague's. */
 function deskName(f){
   const n=String(f && f.desk && f.desk.name || "").trim();
-  return n ? t("{NAME}, a teammate").split("{NAME}").join(n) : t("A teammate");
+  return n ? t("{NAME}, a team member").split("{NAME}").join(n) : t("A team member");
 }
 // The 16 hex of the desk's id in four groups, as a lead's key is shown for comparing.
 function deskKey(f){ return leadKeyText(String(f.desk.id).slice(2)); }
@@ -312,11 +312,11 @@ function openDeskLook(f,base,name,back){
       return false;
     }
     const inUse=!!(base && base.held), changes=editionChanges(s.team,s.hers,inUse?pack:null,true);
-    if(!changes.items.length){ toast(t("That teammate's cards match the team's edition.")); return false; }
+    if(!changes.items.length){ toast(t("That team member's cards match the team's revision.")); return false; }
     const who=deskName(f);
     lkPick=null;
     openEditionPanel({c:s.hers, held:s.team, changes:changes, name:name, keep:back, back:back, taken:()=>{},
-      desk:{title:who, was:t("In the team's edition"), now:t("At {DESK}").split("{DESK}").join(who),
+      desk:{title:who, was:t("In the team's revision"), now:t("At {DESK}").split("{DESK}").join(who),
         keep:t("Back to the Library"),
         take:inUse ? t("Take this text").split("{DESK}").join(who) : "",
         taken:it=>deskTaken(it,s.hers), toggle:it=>deskToggle(it,s.hers),

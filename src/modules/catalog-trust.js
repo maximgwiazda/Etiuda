@@ -169,7 +169,7 @@ function trustOfferLine(state,updating,led){
   if(state===V2_SIG_INVALID) return t("This file has changed since it was signed.");
   if(state===V2_SIG_UNKNOWN) return t("This file is signed with a key this computer does not know.");
   if(state===V2_SIG_NONE && updating && heldCatalogTrust()===V2_SIG_VALID)
-    return t("The catalog loaded now is signed, and this edition is not.");
+    return t("The catalog loaded now is signed, and this revision is not.");
   if(state===V2_SIG_NONE && led) return t("Not signed by the team leader. Ask the team leader for a signed revision.");
   return "";
 }

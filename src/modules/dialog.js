@@ -1037,13 +1037,13 @@ function wireEditorRest(){
    under the title, and one whose entry is gone stays readable with Save, Reset and Delete off.
    Asked after the desk draws; Save's own write is the editor's (refreshDialogChrome). */
 const ED_LINES={
-  card:{edition:"A newer edition changed this card while it was open. Save keeps what is written here; Reset takes the new edition's.",
+  card:{edition:"A newer revision changed this card while it was open. Save keeps what is written here, and Reset takes the new revision's.",
     gone:"This card is no longer in the catalog, so nothing here can be saved. The text can still be copied.",
     elsewhere:"This card changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there."},
-  intent:{edition:"A newer edition changed this intent while it was open. Save keeps what is written here; Reset takes the new edition's.",
+  intent:{edition:"A newer revision changed this intent while it was open. Save keeps what is written here, and Reset takes the new revision's.",
     gone:"This intent is no longer in the catalog, so nothing here can be saved. The text can still be copied.",
     elsewhere:"This intent changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there."},
-  category:{edition:"A newer edition changed this category while it was open. Save keeps what is written here; Reset takes the new edition's.",
+  category:{edition:"A newer revision changed this category while it was open. Save keeps what is written here, and Reset takes the new revision's.",
     gone:"This category is no longer in the catalog, so nothing here can be saved. The text can still be copied.",
     elsewhere:"This category changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there."}
 };

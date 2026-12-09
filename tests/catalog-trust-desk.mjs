@@ -806,7 +806,7 @@ async function parent() {
       "2a a valid signature is said nowhere in the offer and is what the desk holds once it has started again: "
       + JSON.stringify(o2.trust || null) + ", held " + JSON.stringify(c2b.heldAtStart));
     const o2b = c2b.offers[0] || {};
-    check(o2b.shown && o2b.trust.length === 1 && /is signed, and this edition is not/.test(o2b.trust[0]),
+    check(o2b.shown && o2b.trust.length === 1 && /is signed, and this revision is not/.test(o2b.trust[0]),
       "2b an unsigned edition the watch hands over a signed catalog is offered as undoing the signature: " + JSON.stringify(o2b.trust || null));
     const c2c = run(lab2, ["library"], true);
     const r2 = row(c2c, "lamp-1.ec");
@@ -1279,12 +1279,12 @@ async function parent() {
     const r75 = run(lab75, ["desk", "rows"], true);
     const rows75 = r75.rows[0] || [], deskRows = rows75.filter(r => r.desk);
     const rowOf = (rows, four) => rows.find(r => r.desk && r.fp === four) || {};
-    const olaRow = rowOf(rows75, ola1.four), ola2Row = rowOf(rows75, ola2.four), p75 = rows75.find(r => r.name === "Piotr, a teammate") || {};
-    check(same(rows75.map(r => r.name), ["lamp.ec", "Ola, a teammate", "Ola, a teammate", "Piotr, a teammate"]) && rows75[0].loaded
+    const olaRow = rowOf(rows75, ola1.four), ola2Row = rowOf(rows75, ola2.four), p75 = rows75.find(r => r.name === "Piotr, a team member") || {};
+    check(same(rows75.map(r => r.name), ["lamp.ec", "Ola, a team member", "Ola, a team member", "Piotr, a team member"]) && rows75[0].loaded
       && !olaRow.alone && !ola2Row.alone && p75.alone && deskRows.every(r => r.file === null) && same(olaRow.acts, ["See what changed"]) && rows75.every(r => !r.works),
       "75a the colleagues' files hang under the catalog in use, the one grown from nothing stands alone at the foot, each with Look and nothing more, no Work from this file (the sentence read 'each with Look and Work from it'); this desk's own file and one claiming the id in use have no row: "
       + JSON.stringify(rows75.map(r => [r.name, r.fp, r.alone, r.acts.join("/")])));
-    check(olaRow.fp === ola1.four && ola2Row.fp === ola2.four && p75.fp === "" && olaRow.tip === "Signed by Ola, a teammate. Only that team member can change this file.",
+    check(olaRow.fp === ola1.four && ola2Row.fp === ola2.four && p75.fp === "" && olaRow.tip === "Signed by Ola, a team member. Only that team member can change this file.",
       "75b two desks of one name each carry the first four of their id, and the desk's glyph says whose file it is with no key (MOVED: it named the key in four groups): " + JSON.stringify([olaRow.fp, ola2Row.fp, p75.fp, olaRow.tip]));
     check(same(rows75[0].mine, ["Your edits are with the team"]) && /^rev 1 \(2026-09-01\) · 1 changed · 1 new$/.test(olaRow.meta) && /^rev 1 \(2026-09-01\) · A catalog of its own · /.test(p75.meta),
       "75c the loaded row says this desk's edits are in the folder under its desk's name; a hanging row says what that desk changed, and one grown from nothing says so: "
@@ -1433,7 +1433,7 @@ async function parent() {
     const dated = o => !!o && typeof o.changedAt === "string" && !isNaN(Date.parse(o.changedAt));
     const L2 = run(lab75, ["desk", "rows", "look:" + olaRow.at, "mine", "mine", "edback2"], true, { card: "c-warm" });
     const lk = rd(L2, "look"), m1 = ((L2.read || {}).mine || [])[0] || {}, m2 = ((L2.read || {}).mine || [])[1] || {};
-    check(!!lk.title && lk.title === "Ola, a teammate" && lk.name === "lamp.ec" /* was "lamp": the panel names the catalog by its file, extension and all, as the Library does */ && same(lk.heads, ["In the team's edition", "At Ola, a teammate"]) && lk.rows === 2
+    check(!!lk.title && lk.title === "Ola, a team member" && lk.name === "lamp.ec" /* was "lamp": the panel names the catalog by its file, extension and all, as the Library does */ && same(lk.heads, ["In the team's revision", "At Ola, a team member"]) && lk.rows === 2
       && same(lk.mine, ["false"]) && same(lk.take, []) && lk.keep === "Back to the Library" && lk.load === "" && same(lk.ways, ["edKeep"]),
       "75d Look stands the edition panel told it is a desk: its name, the catalog compared with, the two heads, the card changed and the one added, one take, no offer's pair and no Work from this file (the panel once drew it as its primary button): " + JSON.stringify(lk));
     /* 1016w: LIFTING EACH PLANT puts a Work from this file back, in a copy of src/: on the colleague's row (1016a), on the Look panel (1016b). */
@@ -1496,17 +1496,17 @@ async function parent() {
       "75f and the take is on disk: the next launch holds it as this desk's own edit (" + JSON.stringify((rd(L4, "over") || {})["c-warm"]) + ")");
     const L5 = run(lab75, ["desk", "rows", "look:" + p75.at], true);
     const lk5 = rd(L5, "look");
-    check(!!lk5.title && same(lk5.mine, []) && lk5.heads[0] === "At Piotr, a teammate" && lk5.rows === 3,
+    check(!!lk5.title && same(lk5.mine, []) && lk5.heads[0] === "At Piotr, a team member" && lk5.rows === 3,
       "75g THE CONTROL: a file compared with no catalog in use is looked at and nothing of it can be taken: " + JSON.stringify(lk5));
     /* A file grown from another catalog in the folder, not the one in use: it hangs under that one, and its changed card cannot be taken. */
     const lab75g = accepted(), otherCat = Object.assign(JSON.parse(JSON.stringify(wanted)), { id: "lamp-other" });
     fs.writeFileSync(path.join(lab75g, "catalogs", "other.ec"), JSON.stringify(otherCat), "utf8");
     const fromOther = JSON.parse(JSON.stringify(otherCat)); fromOther.grew = { id: "lamp-other", rev: 1, sha: "sha256:" + sha(V2.v2SignedBytes(otherCat)) }; fromOther.cards[0].body.en = HERS;
     deskOf(fromOther, "Bo", null, lab75g);
-    const G1 = run(lab75g, ["desk", "rows"], true), gRows = G1.rows[0] || [], gBo = gRows.find(r => r.name === "Bo, a teammate") || {};
+    const G1 = run(lab75g, ["desk", "rows"], true), gRows = G1.rows[0] || [], gBo = gRows.find(r => r.name === "Bo, a team member") || {};
     const G2 = run(lab75g, ["desk", "rows", "look:" + gBo.at], true), lkG = rd(G2, "look");
-    check(gRows.map(r => r.name).join("|").indexOf("other.ec|Bo, a teammate") > -1 && !gBo.alone && !!lkG.title && lkG.name === "other.ec" /* was "other": the file named whole */
-      && same(lkG.heads, ["In the team's edition", "At Bo, a teammate"]) && same(lkG.mine, []) && same(lkG.take, []),
+    check(gRows.map(r => r.name).join("|").indexOf("other.ec|Bo, a team member") > -1 && !gBo.alone && !!lkG.title && lkG.name === "other.ec" /* was "other": the file named whole */
+      && same(lkG.heads, ["In the team's revision", "At Bo, a team member"]) && same(lkG.mine, []) && same(lkG.take, []),
       "75G THE CONTROL: a file grown from a catalog in the folder that is not in use hangs under that catalog, is compared with it, and its changed card cannot be taken: "
       + JSON.stringify([gRows.map(r => r.name), lkG]));
 
@@ -1551,7 +1551,7 @@ async function parent() {
     fs.rmSync(path.join(cyLab, "catalogs", "desks", cy.id), { recursive: true, force: true });
     const G3 = run(cyLab, ["desk", "boot", "settle", "rows", "drop", "listing", "reread"], true, { drop: { rel: cyRel, text: cyText } });
     const cyBefore = (G3.rows[0] || []).map(r => r.name), cyAfter = (G3.rows[1] || []).map(r => r.name);
-    check(cyBefore.indexOf("Cy, a teammate") < 0 && cyAfter.indexOf("Cy, a teammate") > -1,
+    check(cyBefore.indexOf("Cy, a team member") < 0 && cyAfter.indexOf("Cy, a team member") > -1,
       "75k a colleague's file written while the Library is open appears in it once the shell's listing arrives, with no other paint (" + JSON.stringify([cyBefore, cyAfter]) + ")");
     const errs75 = [r75, L2, L3, L4, L5, L6, L7, L8, L9, G1, G2, G3].flatMap(o => o.errors || []);
     check(!errs75.length, "75j those launches ran their acts without an error" + (errs75.length ? ": " + errs75.length + ", first " + errs75[0] : ""));
@@ -1563,11 +1563,11 @@ async function parent() {
        signed catalog. What the agent opens is offered whoever signed it, and a key other than the
        lead's is named. */
     const EARLIER = "This file is an earlier edition than the catalog loaded now.";
-    const OLDER_WARN = "This edition is older than the one in use on this desk, so some of its replies may be out of date.";
+    const OLDER_WARN = "This revision is older than the one in use on this desk, so some of its replies may be out of date.";
     /* Review 16's finding 6 (Claude alpha's ruling; Claudette's words, 2026-11-15): a lower rev of the same catalog that is not known
        for sure, its own signature failing or the catalog in use not verified, says what its own number says and no more. */
-    const OLDER_SAID = "By its own edition number, this file is older than the catalog in use on this desk.";
-    const OPEN_OLDER = "Open the older edition";
+    const OLDER_SAID = "By its own revision number, this file is older than the catalog in use on this desk.";
+    const OPEN_OLDER = "Open the older revision";
     const KEEP_NEWER = "Keep the newer one";
     const atRev = (rev, date) => Object.assign(payload(date), { rev: rev });
     const lab76 = scenario([["catalogs/lamp-2.ec", sign(atRev(2, "2026-09-01"))], ["catalogs/etiuda-ring.json", ring],
@@ -1804,7 +1804,7 @@ async function parent() {
        shell does not scan, so the boot holds rev 2 and only a double-click offers rev 3. Unsigned, another key, an
        unverified catalog in use, and a file whose signature then fails are each offered plainly. The offer is still
        made, and the unsigned one still loads. */
-    const UPDATE_FOUND = "Updated catalog file found", LOAD_UPDATE = "Load the new edition", KEEP_CURRENT = "Keep current";
+    const UPDATE_FOUND = "Updated catalog file found", LOAD_UPDATE = "Load the new revision", KEEP_CURRENT = "Keep current";
     const asUpdate = o => o.shown === true && !(o.warn || []).length && o.title === UPDATE_FOUND && o.yes === LOAD_UPDATE && o.no === "Not now";
     const plainKept = o => plainly(o) && o.no === KEEP_CURRENT;
     const higherLab = (file, ringText) => {
@@ -1955,7 +1955,7 @@ async function parent() {
 
     /* AN EQUAL REV IS NOT AN UPDATE UNLESS IT VERIFIED UNDER THE HELD KEY. Unsigned, with a later date, keeps
        the trust line and is offered as a replacement. The same key id, once its signature has failed, likewise. */
-    const UNSIGNED_EDITION = /is signed, and this edition is not/;
+    const UNSIGNED_EDITION = /is signed, and this revision is not/;
     const lab76w = higherLab(atRev(2, "2026-10-01"), ring);
     const boot76w = run(lab76w, ["boot", "settle", "offer", "yes", "settle"]);
     const open76w = run(lab76w, ["wire", "click:elsewhere/lamp-3.ec", "settle", "offer", "readwait"], true, { band: true });
@@ -2043,7 +2043,7 @@ async function parent() {
     const ola77 = deskOf(grown77("Good day to you."), "Ola", null, lab77b), cy77 = deskOf(grown77("Good day, from Cy."), "Cy", null, lab77b);
     onRoster(lab77b, [ola77.id], own77);
     const r77 = run(lab77b, ["desk", "rows"], true), rows77 = r77.rows[0] || [];
-    check(same(rows77.map(r => r.name), ["lamp.ec", "Ola, a teammate"]) && same((rows77[0] || {}).mine, ["Your edits are with the team"])
+    check(same(rows77.map(r => r.name), ["lamp.ec", "Ola, a team member"]) && same((rows77[0] || {}).mine, ["Your edits are with the team"])
       && rows77.every(r => r.fp !== cy77.four) && !(r77.errors || []).length,
       "77b the Library draws the roster's desk and not the one off it, and this desk's own file, though the roster does not list it, still says its edits are with the team: "
       + JSON.stringify({ rows: rows77.map(r => [r.name, r.fp, r.mine]), errors: (r77.errors || []).slice(0, 2) }));
@@ -2060,7 +2060,7 @@ async function parent() {
     relayMirrorProgram({ store: path.join(lab77b, "catalogs"), mirror: relayMirrorOf(path.join(lab77b, "userdata"), TEAM77) }).syncOnce();
     const r77c = run(lab77b, ["desk", "drop", "rows"], true, { drop: { rel: "etiuda-team.json", text: JSON.stringify(team77) } });
     const rows77c = r77c.rows[0] || [];
-    check(same(rows77c.map(r => r.name).sort(), ["Cy, a teammate", "Ola, a teammate", "lamp.ec"]) && !(r77c.errors || []).length,
+    check(same(rows77c.map(r => r.name).sort(), ["Cy, a team member", "Ola, a team member", "lamp.ec"]) && !(r77c.errors || []).length,
       "77c a desk the lead adds to the roster at the epoch already accepted is drawn at the next listing once the team file says so: "
       + JSON.stringify({ rows: rows77c.map(r => r.name), errors: (r77c.errors || []).slice(0, 2) }));
     fs.unlinkSync(path.join(lab77b, "catalogs", "etiuda-team.json"));
@@ -2068,7 +2068,7 @@ async function parent() {
     const ola77d = deskOf(grown77("Good day to you."), "Ola", null, lab77d), cy77d = deskOf(grown77("Good day, from Cy."), "Cy", null, lab77d);
     onRoster(lab77d, [ola77d.id], null, true);
     const r77d = run(lab77d, ["desk", "rows"], true), rows77d = r77d.rows[0] || [];
-    check(same(rows77d.map(r => r.name).sort(), ["Cy, a teammate", "Ola, a teammate", "lamp.ec"]) && cy77d.id !== ola77d.id && !(r77d.errors || []).length,
+    check(same(rows77d.map(r => r.name).sort(), ["Cy, a team member", "Ola, a team member", "lamp.ec"]) && cy77d.id !== ola77d.id && !(r77d.errors || []).length,
       "77d a roster kept for a team whose lead this desk no longer pins, as after the lead is forgotten, draws every desk as a desk with no team does: "
       + JSON.stringify({ rows: rows77d.map(r => r.name), errors: (r77d.errors || []).slice(0, 2) }));
 
@@ -2350,8 +2350,8 @@ async function parent() {
     /* ---- updates 3: an edition for a newer Etiuda is kept and not used. The lab's engine is the tree's built file, so the
        shell reads minEngine against the version the build wrote. The edition in use stays, nothing offers the waiting one,
        and the agent is told in the copywriter's words which release it waits for, on every route a person reaches it by. */
-    const NEWER_LINE = "This edition needs Etiuda 99.0.0 or newer, so it is kept but not used yet, and the edition in use stays as it is."
-      + " Once a newer Etiuda is installed, the new edition is offered here.";
+    const NEWER_LINE = "This revision needs Etiuda 99.0.0 or newer, so it is kept but not used yet, and the one in use stays as it is."
+      + " Once a newer Etiuda is installed, it is offered here.";
     nodeRequire("./engine.js").ensureOutputs(); /* the outputs are this source's first (tests/engine.js ensureOutputs) */
     const withEngine = lab => { fs.mkdirSync(path.join(lab, "engine"), { recursive: true });
       fs.copyFileSync(path.join(ROOT, "engine", "etiuda.html"), path.join(lab, "engine", "etiuda.html")); return lab; };
