@@ -4122,6 +4122,9 @@ body.e-first-signin #catNow{visibility:hidden} /* plant:door-no-catalog */
 .e-dot-flex{min-width:0}
 .sx-page :is(h2,.sx-group>h3,.sx-block>h3,.sx-lookside>h3){width:fit-content}
 .sx-page .mt-readings{background:var(--bg)}
+/* A section's count on the dots (All sections, a search) dims by its colour as the lede does, never by opacity, which would
+   thin its patch to the dots; its clip leaves room for the patch's 3px cushion. */
+.sx-page .mg-count{opacity:1;color:color-mix(in srgb,var(--dim) 80%,var(--bg));overflow:clip;overflow-clip-margin:3px}
 .sx-page .lw-name.add{background:var(--bg);box-shadow:0 0 0 3px var(--bg);border-radius:10px}
 .sx-crumb+h2{margin-top:2px}
 /* The page ground, and only while the control rests. Hover, focus and press do not match
