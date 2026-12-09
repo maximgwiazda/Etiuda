@@ -15,7 +15,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "relay-seats-plants-"));
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 350; /* a lost withdrawal settled on every certificate and asked again: + 1 leg (d32b) + 4 plants; 352 less the plant rows whose line went with the invitation by token, plus invite-freed at s30g;  a team ended read by the desk's channel: + 1 leg (d15c) + 1 plant; a move's knock from the desk's channel: + 1 leg (d15b) + 1 plant; the team-end notice and a move's knocks: + 4 legs (s37c to s37f) + 7 plants; the move door and the team-end notice's fields: + 2 legs (s37a, s37b) + 7 plants; the service's freed notice: + 5 legs (s36a to s36e) + 10 plants; a release toward the lead's trial: + 1 (s32u) + 1 plant; an unsent request's brief hold: + 1 (its plant); the team's unsent requests capped: + 2 (s31d and its plant); the door's own licence past the hourly rate: + 2 (s31c and its plant)+ the heirFreedAny plant; + s35e and its plant (a lead not freed moves to its own new key); + s35d and its plant (a release stands in for no heir's proof); + 3 legs (the lead seat's mark at a handover, a desk seat's certificate is no lead's, the heir is another person) + 9 plants; a trial's grant over a running paid end: + 1 (s32t) + 6 plants */
+const EXPECTED = 349; /* the press of Ask again went with its path: - 1 plant; a lost withdrawal settled on every certificate and asked again: + 1 leg (d32b) + 4 plants; 352 less the plant rows whose line went with the invitation by token, plus invite-freed at s30g;  a team ended read by the desk's channel: + 1 leg (d15c) + 1 plant; a move's knock from the desk's channel: + 1 leg (d15b) + 1 plant; the team-end notice and a move's knocks: + 4 legs (s37c to s37f) + 7 plants; the move door and the team-end notice's fields: + 2 legs (s37a, s37b) + 7 plants; the service's freed notice: + 5 legs (s36a to s36e) + 10 plants; a release toward the lead's trial: + 1 (s32u) + 1 plant; an unsent request's brief hold: + 1 (its plant); the team's unsent requests capped: + 2 (s31d and its plant); the door's own licence past the hourly rate: + 2 (s31c and its plant)+ the heirFreedAny plant; + s35e and its plant (a lead not freed moves to its own new key); + s35d and its plant (a release stands in for no heir's proof); + 3 legs (the lead seat's mark at a handover, a desk seat's certificate is no lead's, the heir is another person) + 9 plants; a trial's grant over a running paid end: + 1 (s32t) + 6 plants */
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 /* ETIUDA_PLANT_ONLY, a comma list of plant tags or planted names: only those plants run, every other is skipped, so one plant is proved
    alone without the whole sweep. */
@@ -4360,14 +4360,13 @@ async function main() {
   await leg("d27a", () => pressSignoutScene(), "finding 1: after a refusal a sign out ends the notice and wakes the relay, and the next Sign in, a press, brings the notice back at once where its certificate is still refused and opens at once where it is current");
   await leg("d28a", () => pressBlipScene(), "finding 2: a door join's renewal that does not reach the service holds no hour, so the knock follows within minutes; the person's Check now at the door wakes the relay and knocks in that press");
   await leg("d29a", () => pressOnceScene(), "finding 5: one press, one renewal: Check now on a still-refused certificate renews once, Sign in renews none, one hello each; a press at a door knocks once with the certificate already refused there; a second press inside thirty seconds is an ordinary wake");
-  /* The press's wiring in shell/main.js, read as text: relayRun hands a press it owes to the channel it keeps, and Ask again presses. */
+  /* The press's wiring in shell/main.js, read as text: relayRun hands a press it owes to the channel it keeps. */
   const pressWiring = src => {
-    const run = mainSlice(src, "relayRun"), ask = mainSlice(src, "askAgain");
-    return { reaches: /pressing = relayPressOwed && typeof relayChannel\.press === "function";/.test(run) && /if \(pressing\) relayChannel\.press\(\);/.test(run),
-      askPresses: /signinPressNow\(true\)/.test(ask) && !/\n  relaySoon\(\);\n/.test(ask) };
+    const run = mainSlice(src, "relayRun");
+    return { reaches: /pressing = relayPressOwed && typeof relayChannel\.press === "function";/.test(run) && /if \(pressing\) relayChannel\.press\(\);/.test(run) };
   };
-  await leg("d31a", async () => { const p = pressWiring(MAIN_NOW); return { ok: p.reaches && p.askPresses, detail: brief(p) }; },
-    "the press's wiring: relayRun hands a press it owes to the channel it keeps, and Ask again is a press (its renewal, then the channel's press)");
+  await leg("d31a", async () => { const p = pressWiring(MAIN_NOW); return { ok: p.reaches, detail: brief(p) }; },
+    "the press's wiring: relayRun hands a press it owes to the channel it keeps");
   await leg("d30a", () => seatlessDoorScene(), "finding 7: the door's seatless request carries the request's id and marks a door, so a waiting door join whose certificate this desk's clock holds run out reads the lead's answer, and a door request whose first reply was lost is kept and sent up");
   const PRODUCT_CH = path.join(ROOT, "shell", "relay", "channel.cjs");
   /* `tag` a plant line to lift, or {name, edits: [[from, to]]}, a planted fault whose `from` is found once in the channel. */
@@ -4453,12 +4452,12 @@ async function main() {
     const back = shellText(MAIN_FILE) === MAIN_NOW;
     check(results[id] && results[id].ok === true && turned && back, line + ": " + detail + ", sha " + (back ? "unchanged" : "CHANGED"));
   }
-  for (const [tag, what] of [["press-reaches", "relayRun kicks or starts the channel and never presses it"], ["ask-again-press", "Ask again wakes the relay without a press"]]) {
+  for (const [tag, what] of [["press-reaches", "relayRun kicks or starts the channel and never presses it"]]) {
     const line = "p d31a lifting plant:" + tag + " in a copy of shell/main.js turns d31a red (" + what + "), and the product file is never written";
     if (plantSkipped(tag)) { skip(line); continue; }
     const lines = MAIN_NOW.split(/\n/), at = lines.findIndex(l => l.indexOf("/* plant:" + tag + " */") >= 0);
     let turned = false;
-    if (at >= 0) { lines.splice(at, 1); try { const p = pressWiring(lines.join("\n")); turned = !(p.reaches && p.askPresses); } catch { turned = true; } }
+    if (at >= 0) { lines.splice(at, 1); try { const p = pressWiring(lines.join("\n")); turned = !p.reaches; } catch { turned = true; } }
     check(results.d31a && results.d31a.ok === true && turned && shellText(MAIN_FILE) === MAIN_NOW, line + ": turned=" + turned);
   }
   /* The relay's half of finding 2, judged at the desk: a resume asking no withdrawal opens the withdrawal's session again. */

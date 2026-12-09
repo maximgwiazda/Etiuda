@@ -5840,17 +5840,11 @@ function memberRequestDoc(j, reveal, me) {
   if (reveal) { doc.reveal = j.nonce; doc.opened = reveal; }
   return doc;
 }
-/* A reveal rewrites the whole request. */
-function joinRequestDoc(j, reveal) {
-  return memberRequestDoc(j, reveal, branchIdentity(false));
-}
-/* Ask again, the one request a desk still makes of its own accord: a join the relay's withdrawal ended. A desk no longer asks to join
-   a team by a request of its own, so a sealed catalog this desk holds no key for makes none. */
-function askJoin(file, name) {
+/* The page's Ask again on a refused join that holds no invitation. A desk makes no request of its own, so this writes nothing and
+   answers the join as it stands. */
+function askJoin() {
   if (deskKeys === undefined) deskKeys = readDesk();
-  const w = teamJoin;
   relayProbeMs = RELAY_PROBE_FIRST;
-  if (w && w.invite && w.invite.relay && (w.invite.relay.withdrawn === true || w.invite.relay.withdrawing === true)) return askAgain(w); /* plant:e4-ask-again-desk */
   return joinView();
 }
 /* The relay has already accepted this request: it named it. Cancel then withdraws the request at the relay and keeps both. */
@@ -5896,23 +5890,6 @@ function withdrawJoin(j) {
   joinDone = null;
   persistDeskEnvelope();
   relaySoon();
-  return joinView();
-}
-/* Ask again after a withdrawal: the same request, signed anew, which the channel sends on the request's session as before.
-   The mark of the key held moves to now, so only a team file heeded after this, naming this desk, admits it. */
-function askAgain(j) {
-  const was = j.asked, held = j.held;
-  /* A withdrawal the relay has not taken yet is let go: the request written back is the one already sent, byte for byte (the
-     signature is deterministic), so nothing is owed and the request still standing at the relay is that one. */
-  const taken = j.invite.relay.withdrawing !== true; /* plant:n1-same-request */
-  if (taken) { j.asked = Date.now(); j.held = newestEpoch(j.team); }
-  try { writeJoin(joinRequestDoc(j, null)); }
-  catch (e) { j.asked = was; j.held = held; console.error("etiuda: the request to join could not be written - " + e.message); return joinView(); }
-  delete j.invite.relay.withdrawn;
-  delete j.invite.relay.withdrawing;
-  joinTold = false;
-  persistDeskEnvelope();
-  signinPressNow(true).catch(() => false); /* plant:ask-again-press */
   return joinView();
 }
 function cancelJoin() {
@@ -8778,7 +8755,7 @@ ipcMain.handle("etiuda:team-join", (e, op, file, name, note) => (!fromEngine(e) 
   : op === "share-kept" ? shareKeptReceipt(file, name)
   : op === "share-drop" ? shareDrop(file)
   : op === "content" ? contentView() : op === "private" ? markPrivate(file, name === "on") : op === "library" ? libraryTell(file)
-  : op === "ask" ? askJoin(file, name) : op === "cancel" ? cancelJoin()
+  : op === "ask" ? askJoin() : op === "cancel" ? cancelJoin()
   : op === "lapse-seen" ? lapseSeen(file, name) : op === "fork-seen" ? forkDismissed(file) : op === "stranded-seen" ? strandedDismissed(file)
   : op === "leave" ? forgetLead(file) : joinView()));
 
