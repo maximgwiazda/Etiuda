@@ -11162,14 +11162,17 @@ function moveKept(v) {
 function moveFromTeam(m) {
   return Object.keys(teamChannel).find(t => SEALED_TEAM_RE.test(t) && !!pinTrusted(t) && teamChannel[t].kind === "relay" && teamChannel[t].rt === m.from) || "";
 }
-/* What the held move door asks now: "" where there is none, it names no team this desk is on, or this order is already taken; "wait"
-   while another join is under way or machine policy has not answered; "policy" where machine policy names a lead other than the door's;
-   else "take". */
+/* What the held move door asks now: "" where there is none, it names no team this desk is on, or this order is already taken; "hand"
+   where the order is taken and not yet settled, and the door asks this desk now for a hand-up it has not written; "wait" while another
+   join is under way or machine policy has not answered; "policy" where machine policy names a lead other than the door's; else "take". */
 function signinMoveDue(held, now) {
   const m = held && held.move, me = branchIdentity(false);
   if (!m || !held.cert || !me || !signinCertOk(held.cert, me.key) || !(held.cert.until > now) || !signinMoveOk(m, held.cert)) return ""; /* plant:move-due-cert */
   if (signinRevokedHas(held.revoked, held.cert) || held.ended > 0) return ""; /* plant:move-due-revoked */
-  if (teamMove && !teamMove.held && teamMove.move.move === m.move) return ""; /* plant:move-once */
+  const took = !!teamMove && !teamMove.held && teamMove.move.move === m.move;
+  /* The service may name a desk to hand up after it took the order without one, when the first desk named stays silent. */
+  if (took && m.handUp === true && !teamMove.handed && m.team === teamMove.move.team) return "hand"; /* plant:move-hand-later */
+  if (took) return ""; /* plant:move-once */
   if (!moveFromTeam(m)) return ""; /* plant:move-on-team */
   const shut = inviteDoor({ lead: { public: m.lead } });
   if (shut === "waiting") return "wait";
@@ -11177,12 +11180,21 @@ function signinMoveDue(held, now) {
   /* An order from above supersedes any join not yet done, an unsettled move's own among them: signinMoveNow keeps its team to let go. */
   return "take"; /* plant:move-join-gives-way */
 }
-/* The renewal's step for a move door: held by policy, said and kept; taken, the join begun with the team left kept; else nothing. */
+/* The renewal's step for a move door: held by policy, said and kept; taken, the join begun with the team left kept; a hand-up asked of
+   an order already taken, written from the edition the desk holds now, the take and its join left as they are; else nothing. */
 function signinMoveNow() {
   if (deskKeys === undefined) deskKeys = readDesk();
   const held = signinState().held, due = signinMoveDue(held, Date.now());
-  if (due !== "take" && due !== "policy") return false;
+  if (due !== "take" && due !== "policy" && due !== "hand") return false;
   const m = held.move, from = moveFromTeam(m);
+  if (due === "hand") {
+    const me = branchIdentity(true);
+    if (!me || !moveHandUp(m, teamMove.shows || teamMove.from, me)) return false; /* plant:move-hand-later-write */
+    teamMove = Object.assign({}, teamMove, { handed: true });
+    persistDeskEnvelope();
+    relayRun();
+    return true;
+  }
   if (due === "policy") {
     teamMove = { move: m, from: from, at: Date.now(), held: "policy" };
     persistDeskEnvelope();
