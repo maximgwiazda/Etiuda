@@ -60,7 +60,7 @@ function releaseEnv(homeRoot) {
 }
 function runRelease(dir, homeRoot) {
   note('release --up-to page in ' + path.basename(dir));
-  /* THE SCAN IS NOT WHAT THIS LEG READS (the test architect, 2026-11-20): release's step [3] runs the pre-commit name and quote scan over
+  /* THE SCAN IS NOT WHAT THIS LEG READS: release's step [3] runs the pre-commit name and quote scan over
      the whole tracked tree, which took 705 s on fold 121 and 709 s on main 638fdcdd under load, and its time grows with the tree's lines.
      The scan has its own gates (text-scan-selftest and the hook itself on every commit). Here release runs with a pre-commit hook that
      passes, set for this child alone through git's environment config (core.hooksPath), as the d1 scratch repo's hook already is; every

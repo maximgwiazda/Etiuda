@@ -389,7 +389,7 @@ function testIdentityAppId() { testIdentityBuild(); return testIdentityId; }
    id is not shown. The shipped desk's is APP_IDS.desktop; a test build's is its own. */
 function deskAppId() { return testIdentityAppId() || APP_IDS.desktop; }
 function testIdentityBuild() {
-  if (testIdentityBuilt == null) { /* == null: a caller before line 500 reads undefined, and must still read the marker (the test architect, 2026-11-11) */
+  if (testIdentityBuilt == null) { /* == null: a caller before line 500 reads undefined, and must still read the marker */
     try {
       const mark = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "package.json"), "utf8")).etiudaTestBuild;
       testIdentityBuilt = !!mark;
@@ -1463,7 +1463,7 @@ ipcMain.on("etiuda:catalog-declined", (e, pin) => {
 });
 /* The page put the catalog down. The lead, the team pin and the desk's key stay. */
 /* A SYNC SEND WAITS FOR ITS ANSWER FOR EVER, so this answers on every path: without one the page's thread stops inside the
-   click and the window never comes back (Max, 2026-11-04 11:44). Answered last, so the shell has dropped its copy first. */
+   click and the window never comes back. Answered last, so the shell has dropped its copy first. */
 ipcMain.on("etiuda:catalog-eject", (e) => {
   try { if (fromEngine(e)) ejectLoadedCatalog(); }
   finally { e.returnValue = null; }
@@ -2004,7 +2004,7 @@ function writeStatsAnswer(text, askId, forced) {
   }
   if ((data.suggestTaken | 0) > 0) out.suggestTaken = data.suggestTaken | 0;
   if ((data.suggestOpen | 0) > 0) out.suggestOpen = data.suggestOpen | 0;
-  /* Nothing of a Private catalog is reported (Claude alpha, 2026-11-22, board 1014): not its name, id or edition, its cards' ids,
+  /* Nothing of a Private catalog is reported (board 1014): not its name, id or edition, its cards' ids,
      per-card or intent counts, nor that this desk used a private catalog for so many replies. While one is in use, the answer
      keeps its frame (desk, period, sync, since) and every count goes; Studio reads it as a desk with nothing counted. */
   if (statsHidden(data)) statsStripped(out); /* plant:pcm-stats-whole */
@@ -2835,7 +2835,7 @@ function ownFilesWithId(dir, id) {
     try {
       let d = JSON.parse(fs.readFileSync(file, "utf8")), sealed = "";
       /* A copy sealed to the lead's box this desk cannot open again: it holds the id its name ends in, as withdrawClosed reads it,
-         so a renamed or deleted copy leaves no stale one behind (Argon's F2, board 962 stage 3). Its doc is not kept. */
+         so a renamed or deleted copy leaves no stale one behind (F2, board 962 stage 3). Its doc is not kept. */
       if (d && typeof d === "object" && d.kind === BRANCH_LEAD_KIND) {
         const tail = /-([0-9a-f]{8})\.ec$/.exec(n);
         if (tail && path.basename(dir) + "-" + tail[1] === id) out.push({ file: file, doc: null, sealed: "box" }); /* plant:s3-branch-tidy */
@@ -3623,7 +3623,7 @@ function catalogMarkedPrivate(doc) {
   if (!doc || typeof doc !== "object") return false;
   return privateChain(lineageOf(doc)).some(id => catalogPrivate.has(id));
 }
-/* Whether the team lists a catalog, judged by the first catalog of its grew chain (Claude alpha's ruling of 12:04): the one test
+/* Whether the team lists a catalog, judged by the first catalog of its grew chain: the one test
    the answer and the working copy both take, so a copy is never shared in one and private in the other. */
 function chainListed(doc, catalogs) {
   const ids = lineageOf(doc); /* plant:s0b-root-listed */
@@ -3691,10 +3691,10 @@ function leadSignedPin(pin, leadPublic, leadKeyId) {
   }
   return false;
 }
-/* Whether the private mark holds for `doc` on the team `use` (teamUse) names (Claude alpha's ruling of 2026-11-08 13:05, from
-   Max's "catalogs the team lists stay as they are"): only for a catalog that is not the team's. The team's is what its lead
+/* Whether the private mark holds for `doc` on the team `use` (teamUse) names (from
+   the rule that catalogs the team lists stay as they are): only for a catalog that is not the team's. The team's is what its lead
    signed (teamListedDoc), never the bare id: a personal catalog under a listed id, or a copy whose first hop the lead did not
-   sign, keeps its mark (Claude alpha, 2026-11-22, on the test architect's probe of board 1014). Off a team, `use` is none. */
+   sign, keeps its mark (board 1014). Off a team, `use` is none. */
 function privateHere(doc, use) {
   if (use && use.seal && teamListedDoc(doc, use)) return false; /* plant:s0b-private-listed plant:pcm-private-signed */
   return catalogMarkedPrivate(doc);
@@ -4311,7 +4311,7 @@ function policyRegSz(values, name) {
   return { set: true, type: v.type, value: v.value };
 }
 function policyLeadOk(s) { return typeof s === "string" && POLICY_LEAD_RE.test(s); }
-/* AN ADMINISTRATOR TURNS THE HOURLY LOOK FOR A NEW VERSION OFF (Claude α's decision 10, 2026-11-11): DeskNoUpdateCheck in
+/* AN ADMINISTRATOR TURNS THE HOURLY LOOK FOR A NEW VERSION OFF: DeskNoUpdateCheck in
    this key, machine policy alone, read and never written. Set to anything but 0, as a DWORD or a string, the desk asks for
    no version note and offers none; absent, empty or 0 leaves the look on. A key the parser cannot read is no policy. */
 function policyNoUpdate(values) {
@@ -4732,7 +4732,7 @@ function deskAiSave(fields) {
   const typed = f.key !== undefined ? f.key.trim() : "";
   const moves = f.provider !== undefined || f.endpoint !== undefined;
   const kept = before.policy.key || !moves ? null : deskAiKeyInner();
-  /* A KEY NEVER FOLLOWS A CHANGED ADDRESS (Argon's finding 1 of the 992 review, as Studio's a9a3c5bc): a key kept for a real
+  /* A KEY NEVER FOLLOWS A CHANGED ADDRESS (finding 1 of the 992 review, as Studio's a9a3c5bc): a key kept for a real
      address is forgotten by a save that moves to another and no key typed, and Settings says to give it again. Only a key
      typed before any address was named, sealed for "", goes to the first address named. */
   const carried = kept && kept.for === "" && after.endpoint ? kept.key : "";
@@ -5160,7 +5160,7 @@ function teamSealedHere(team) {
   const ids = new Set();
   if (!Object.keys(kept).length) return { best: "", ids: ids };
   /* The newest of the team's sealed files this desk can open whose inner catalog the team's pinned lead signed: the highest
-     key number, then the highest rev inside it (the test architect's C1 to the desk pilot; a sealed envelope carries no rev
+     key number, then the highest rev inside it (a sealed envelope carries no rev
      outside its ciphertext). The team key is every member's, so a seal alone makes no file the lead's. */
   const pin = pinTrusted(team);
   let best = "", bestEpoch = -1, bestRev = -1;
@@ -7954,13 +7954,13 @@ function closeHeld(win, e) {
   win.webContents.send("etiuda:ask-close");
   return true;
 }
-/* THE HOLD'S WIRING ON A WINDOW, apart from createWindow so that a node leg can drive it (Clément's read, hole 3): the
+/* THE HOLD'S WIRING ON A WINDOW, apart from createWindow so that a node leg can drive it: the
    window's close goes through closeHeld before `onClose`, the window's own place-keeping, and the end of the Windows
    session lets it go. The refusal page's Close (CLOSE_MARK) lets it go before it closes. */
 function wireHold(win, onClose) {
   win.on("close", (e) => { if (closeHeld(win, e)) return; onClose(e); });
   /* Windows is ending the session: nothing may hold the window then, a close already held and asking included, which
-     is let go at once (Clément's read of desk-polish-1). */
+     is let go at once. */
   win.on("session-end", () => {
     win.etiudaSessionEnd = true;
     win.etiudaCloseOk = true;
@@ -10077,11 +10077,11 @@ function signinCertOk(c, deskKey) {
 function signinCertEarly(cert, now) {
   return !!cert && Number.isSafeInteger(cert.issued) && cert.issued > now + SIGNIN_SKEW_MS; /* plant:cert-early */
 }
-/* THE DOORS THE SERVICE HANDS (board 980, the door-finding; Max, 2026-11-12 18:46 and 18:57): beside a certificate, the doors of
+/* THE DOORS THE SERVICE HANDS (board 980, the door-finding): beside a certificate, the doors of
    the relay teams on its licence, each {team, rt, url, keyId, lead, box}. A door is kept only whole: the team id and relay id in
    their shapes, the address by signinDoorAddressOk on this desk's flag, the lead's key and
    box as hex, and its keyId the lead key's own canonical id ("studio-" and the first 16 hex of the SHA-256 of its public half, as
-   leadPrint makes it), checked again here as the service checks it (the test architect's read), so the id this desk pins is never
+   leadPrint makes it), checked again here as the service checks it, so the id this desk pins is never
    a claim. At most SIGNIN_DOORS_MAX; a list of any other shape is no list. The lead's keys come from here, never
    from the relay, so a relay cannot hand this desk a box or a lead of its own. */
 const SIGNIN_DOORS_MAX = 16;
@@ -11048,7 +11048,7 @@ function signinDoorLeaves(team) {
 }
 /* THE DOORS OFFERED (the door-finding): while this desk is signed in with a certificate that stands, keeps no team (no lead pinned)
    and asks to join none, each door it was handed, by the relay's host and the lead's print, the 16 hex Studio's Settings show, so
-   two doors of one team id from two leads are told apart (the test architect's T6) and the person presses one. */
+   two doors of one team id from two leads are told apart and the person presses one. */
 function signinDoorsShown(held, now) {
   const me = branchIdentity(false);
   if (!held || !held.cert || !me || !signinCertOk(held.cert, me.key) || !(held.cert.until > now) || pinnedLead() || teamJoin) return []; /* plant:door-shown */
@@ -13170,8 +13170,8 @@ ipcMain.on("etiuda:link-click", (e, url) => {
 });
 /* THE ONE WAY OUT OF THE SHELL: every web address the desk hands to the system's browser passes through this one call, a clicked
    link (openExternally, below) and the provider's page a sign-in opens, first and again, alike, each behind its own
-   guard. A lab replaces this single call, so a test's press never reaches the real browser (tests/links.js, the test
-   architect's floor of 2026-10-28). That floor counts every occurrence of the browser call's name in this file, comments
+   guard. A lab replaces this single call, so a test's press never reaches the real browser (tests/links.js).
+   That floor counts every occurrence of the browser call's name in this file, comments
    included, and expects exactly the one on the next line, so a comment names it in words. */
 function handOut(url) { return shell.openExternal(url); }
 function openExternally(url) {
@@ -14315,7 +14315,7 @@ function createWindow() {
   if (needsBuild) win.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(missingBuildDoc()));
   else win.loadFile(ENGINE);
   watchCatalog(win);
-  /* A page loaded again after it was lost asks before closing again (Clément's read, note a): the loss is kept for the
+  /* A page loaded again after it was lost asks before closing again: the loss is kept for the
      host answer that reports it, and marked as over, so closeHeld holds again from here. */
   /* The remembered size, put on before the first paint where it can be and again once loaded. */
   win.webContents.on("dom-ready", () => { sizeApply(win); }); /* plant:size-desk */

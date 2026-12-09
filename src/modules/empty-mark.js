@@ -39,7 +39,7 @@ function markCovered(){
   return dialogStanding();
 }
 /* The empty desk's figure is the desk's own fuller one, the header's R 10, where the launch over cards and Studio's
-   draw R 7 (Max, 2026-11-01 18:19). */
+   draw R 7. */
 const EMPTY_DESK_R=10;
 // What every drawing of the mark on the empty desk is given: its figure, the quiet switch, the opening's wait, the header's clock.
 function deskMarkOpts(){ return {R:EMPTY_DESK_R, still:mgReduceMotion, covered:markCovered, phase:fifthPhase}; }

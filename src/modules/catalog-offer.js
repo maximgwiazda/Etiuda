@@ -677,9 +677,9 @@ function eOfferCatalogDialog(c,src){
   const datedEarlier=!!active && catalogEditionOlder(c.version, active.version);
   const revHigher=!!active && String(c&&c.id||"")!=="" && String(c.id)===String(active.id||"") && (+c.rev>(+active.rev||0));
   const olderSure=revOlder && sameKey && verifiedHere;
-  /* A LOWER REV NOT KNOWN FOR SURE (review 16's finding 6; Claude alpha's ruling: an unverified lower revision gets the older-edition
+  /* A LOWER REV NOT KNOWN FOR SURE (review 16's finding 6; an unverified lower revision gets the older-edition
      sentence): unsigned, its own signature failing, another key's, or the catalog in use not verified. It is still offered plainly, the
-     title and the answers as above, and says what its own number says, older, and no more (Claudette's words, 2026-11-15). */
+     title and the answers as above, and says what its own number says, older, and no more. */
   const olderSaid=updating && revOlder && !olderSure; /* plant:older-said */
   const updateSure=revHigher && sameKey && verifiedHere && !datedEarlier;
   const plain=updating && !olderSure && !updateSure && (

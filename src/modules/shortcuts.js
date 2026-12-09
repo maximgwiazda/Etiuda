@@ -8,7 +8,7 @@ import { CONTENT_LANGS, nextContentLang } from "./content-model.js";
 // ---- keyboard shortcuts (defaults + user overrides via the Menu) -------------
 const SC_DEFS=[
   /* One toggle, not an Alt+1/Alt+2 pair. No inField: in a typing field, empty or not, the slash
-     types a slash, and anywhere else it switches the language (Maxim, 2026-10-21 12:24). Stored
+     types a slash, and anywhere else it switches the language. Stored
      overrides for the retired pair drop via loadShortcuts' unknown-id check. */
   {id:"langToggle",label:"Toggle language",hint:"Switch the cards between English and Polish",
     def:{code:"Slash",key:"/",ctrl:0,alt:0,shift:0,meta:0},
@@ -204,8 +204,8 @@ function isRefusedChord(c){
        key==="Delete" || code==="Delete") return true;
   }
   if(ctrl===0 && alt===0 && meta===0 && isPrintableKey(c)) return true;
-  /* AltGr is Ctrl+Alt: on a Polish layout Ctrl+Alt with A, C, E, L, N, O, S, X or Z types a letter (the test architect,
-     2026-11-09), so Ctrl+Alt with a printable key, with or without Shift, is typing too. */
+  /* AltGr is Ctrl+Alt: on a Polish layout Ctrl+Alt with A, C, E, L, N, O, S, X or Z types a letter,
+     so Ctrl+Alt with a printable key, with or without Shift, is typing too. */
   if(ctrl===1 && alt===1 && meta===0 && isPrintableKey(c)) return true;
   return false;
 }

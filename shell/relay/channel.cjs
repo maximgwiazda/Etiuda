@@ -262,7 +262,7 @@ function deskCopyOf(dh, f) {
   return { id: okm.subarray(32).toString("hex"), key: okm.subarray(0, 32) };
 }
 
-/* THE LEAD'S OWN COPY of the team file (Claude alpha's decision of 2026-11-23 00:36, a new place on the wire): {id, key} as a desk's
+/* THE LEAD'S OWN COPY of the team file (a new place on the wire): {id, key} as a desk's
    copy is, from the agreement of the lead's box with itself, which only a holder of the lead box's private half can make: the lead's
    other computers. So the lead's other computer reaches a newer epoch's team file with no desk left on the roster. `dh` is that
    agreement; an all-zero one makes nothing. The rest binds it: the relay team, the team, the lead's key id and the lead's box. */
@@ -969,7 +969,7 @@ function createProgram(opts) {
       let before = true, ahead = 0;
       ahead = REMOVED_CLOCK_AHEAD_MS; /* plant:lead-grace-ahead */
       before = r.ok && has(st.gone, writer) && r.counter <= st.gone[writer] + ahead; /* plant:lead-grace-before */
-      /* THE GRACE ADDS, IT NEVER REPLACES (the test architect's fault of 2026-11-04, ruled by Claude alpha): the counter is the
+      /* THE GRACE ADDS, IT NEVER REPLACES: the counter is the
          writer's own number, so a removed desk could otherwise seal a back-dated blob and overwrite what it held before the
          removal, its stored statistics among them, for as long as the grace runs. */
       let replaces = false;
@@ -1096,7 +1096,7 @@ function createProgram(opts) {
     }
     if (!mine) return { here: false, orders: null };
     let here = rootAhead(mine, theirs);
-    /* A FORK, never superseded in silence (Claude alpha's ruling of 2026-11-23 00:37): the edit here moved the epoch above the last
+    /* A FORK, never superseded in silence: the edit here moved the epoch above the last
        this computer sent, and the relay's own file moved above it too, its key made apart. The relay's stands; the edit here is set
        aside, said and kept, and its Studio applies its removals again on top of the relay's file. */
     const fork = !head && !!base && mine.epoch > base.epoch && r.epoch > base.epoch;
@@ -1351,8 +1351,8 @@ function createProgram(opts) {
   }
 
   /* On the lead's side: the place and key of each desk's copy the team file it holds names, by the lead's own box, so that the
-     lead's other computer, which cannot open a newer epoch's file at the root, opens the newest one a remaining desk was sent
-     (Claude alpha's ruling of 2026-11-23 00:37). The file inside is judged as the lead's (openInvited) and lands as the relay's
+     lead's other computer, which cannot open a newer epoch's file at the root, opens the newest one a remaining desk was sent.
+     The file inside is judged as the lead's (openInvited) and lands as the relay's
      (landTeam), never as this computer's upload. */
   function leadCopies(held, ctx) {
     const out = [];
@@ -1402,7 +1402,7 @@ function createProgram(opts) {
 
   /* Whether this program holds the relay's current team file: the mirror's is the one it last sent or took as the relay's at the
      root, nothing of it is owed, and no lead blob at a newer epoch waits for a key. Its Studio moves the epoch, and posts a device
-     list, only then (Claude alpha's ruling of 2026-11-23 00:37). */
+     list, only then. */
   function teamInStep() {
     const bytes = io.read(TEAM_NAME);
     const sent = has(st.sent, pathKey(TEAM_NAME)) ? st.sent[pathKey(TEAM_NAME)] : null;
@@ -1410,7 +1410,7 @@ function createProgram(opts) {
     const held = heldTeam(), top = held ? held.epoch : 0;
     return !st.pending.some(p => isLeadKey(p.writer) && p.epoch > top);
   }
-  /* WHAT WENT UNDER A KEY SET ASIDE GOES AGAIN (Claude alpha's ruling of 2026-11-23 06:44): every file this computer last sent at
+  /* WHAT WENT UNDER A KEY SET ASIDE GOES AGAIN: every file this computer last sent at
      `epoch`, the team file aside, is owed once more, so the next cycle seals it under the key that stands for that epoch now and it
      replaces the blob no desk can open. The count of files owed. */
   function resendEpoch(epoch) {

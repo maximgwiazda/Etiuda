@@ -1708,8 +1708,8 @@ function paintLibrary(host,body){
 registerScreen(LIB_SCREEN,{ title:()=>t("Library"), render:host=>paintLibrary(host) });
 /* The chevron is drawn only where a closed row's chips overflow their one line, and that same
    check wears the fade. Under about 320px of chip column an open row's chips leave the column, and
-   the date steps aside wherever drawing it would leave the chips under 520px (the product designer,
-   2026-11-11: at 1280 it cost the first row most of a chip). One observer for the list: a new one on
+   the date steps aside wherever drawing it would leave the chips under 520px (at 1280
+   it cost the first row most of a chip). One observer for the list: a new one on
    every paint kept each previous list. */
 const CHIP_COL_NARROW=320, CHIP_COL_DATE=520;
 let chipOverflowRO=null, treeHoverRO=null;

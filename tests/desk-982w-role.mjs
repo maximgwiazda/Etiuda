@@ -318,7 +318,7 @@ try {
 
     const replies = [...document.querySelectorAll(".lw-reads .lw-ct .r, .lw-reads .r")];
     const repliesHoldName = replies.length > 0 && replies.every(r => r.textContent.includes(targetName));
-    // only the ROLE takes the filled colour; any other token is a hole as an unfilled PAX is (the designer, 03:28)
+    // only the ROLE takes the filled colour; any other token is a hole as an unfilled PAX is
     const tint = el => getComputedStyle(el).color;
     const roleTint = (() => { const x = replies.flatMap(r => [...r.querySelectorAll("span")]).find(el => el.textContent.trim() === targetName); return x ? tint(x) : null; })();
     const otherTinted = replies.flatMap(r => [...r.querySelectorAll("span")])
@@ -399,7 +399,7 @@ try {
   });
   check(w8Res && w8Res.ok, "w8 move and removal persist across reload, restored list stores pack.who null", w8Res);
 
-  /* w9 (Claudius kappa): cut text fades and never ends in dots, the desk's rule at "CUT TEXT FADES" in
+  /* w9: cut text fades and never ends in dots, the desk's rule at "CUT TEXT FADES" in
      src/template.html; at the narrowest window every reply under "How it reads" shows whole. */
   const p9 = await boot();
   await openRoleSuggestions(p9);

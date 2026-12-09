@@ -134,7 +134,7 @@ function signinRefusedWords(v){
       + (catalogLoaded() ? " "+t("Etiuda keeps working with the catalog it has.") : "")]; /* plant:refused-catalog */
 }
 /* An account its organisation gives no Etiuda role (a managed installation, or the service's "no-role"): what to do, and whom to ask
-   where SupportContact names someone, as the refusal above does (the copywriter, 2026-11-14). */
+   where SupportContact names someone, as the refusal above does. */
 function signinNoRoleWords(v){
   const c=v && v.managed ? v.managed.contact : "";
   return [t("This account has no Etiuda role in its organisation, so it holds no seat."),
@@ -713,7 +713,7 @@ function doorLaterHtml(v, ds){
     if(buyOffered()) acts+=doorPress(t("Buy a licence"), !checkFilled, "buy"); /* plant:door-buy-order */
     if(!checkFilled && !freed) acts+=doorPress(t("Check now"), !buyOffered(), "check"); /* plant:door-freed-nocheck */
   }
-  /* Where no order page is set the person with no seat is told what brings one (the copywriter's words, 22 November 2026). */
+  /* Where no order page is set the person with no seat is told what brings one. */
   const note=buyOffered() || managedFull || freed || replaced ? "" : '<p class="sgn-cap door-nobuy">'+esc(t("Buying is not available in this build of Etiuda. A team leader's invitation gives a seat and appears here."))+'</p>'; /* plant:door-nobuy-line */
   const quiet=managedFull ? [] : replaced ? [doorTextPress(t("Sign out"), "out")] : [doorTextPress(freed ? t("Sign in again") : t("Use another account"), "another"), doorTextPress(t("Sign out"), "out")]; /* plant:door-freed-again */
   const out=ds.state!=="waiting" && !managedFull;

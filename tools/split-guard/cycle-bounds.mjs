@@ -1,4 +1,4 @@
-// The three bounds on the closure-only import cycle. Board 318, Maxim's rule of 2026-09-14 07:23.
+// The three bounds on the closure-only import cycle. Board 318.
 //
 // THE RULING. The cycle may grow as the extraction finishes, under three bounds: exactly one
 // component, never a second even of two; the raw-load bite test stays clean at every commit,
@@ -22,7 +22,7 @@
 // over two commits, so failing on it buys little; and a legitimate reroute may legitimately
 // pass through a wide intermediate commit - move `toast`, then reroute `markCut` - which a
 // failure would block while the ruling allows it. So the delta, the baseline and the joining
-// files are printed by name and the report quotes them, and a human applies Maxim's rule to a
+// files are printed by name and the report quotes them, and a human applies the rule to a
 // number that is in front of him. The absolute membership is printed too, because that is what
 // a growth over four commits of +5 each would show and a per-commit delta would not.
 //
@@ -463,7 +463,7 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(fileURLToPath(import
   }
   failed += a1 + a2;
 
-  // --- bound 3a: the ceiling. Board 328, Maxim 2026-09-14 11:15. The jump below stays a note
+  // --- bound 3a: the ceiling. Board 328. The jump below stays a note
   // for the reasons at the head of this file; a CEILING is the other half and does fail, so the
   // ring cannot grow back one commit at a time while every delta stays small. Lower it whenever
   // a cut lands - the leg says so when the tree is already under it.
@@ -496,8 +496,8 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(fileURLToPath(import
           + (d.joined.length ? ', joining: ' + d.joined.join(' ') : '')
           + (d.left.length ? ', leaving: ' + d.left.join(' ') : ''));
         if (d.delta >= 10) {
-          console.log('  note  A JUMP OF TEN OR MORE. Maxim 2026-09-14 07:23: refused or rerouted unless the delta');
-          console.log('        is the files that must house the name. This leg does not fail on it, by Clement 2026-09-14:');
+          console.log('  note  A JUMP OF TEN OR MORE: refused or rerouted unless the delta');
+          console.log('        is the files that must house the name. This leg does not fail on it:');
           console.log('        a per-commit delta is evaded by two commits, and a legitimate reroute may pass through a');
           console.log('        wide intermediate commit. The number is here so a person applies the rule to it.');
         }

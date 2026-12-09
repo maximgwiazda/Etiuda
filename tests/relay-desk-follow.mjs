@@ -213,7 +213,7 @@ async function launch(plan) {
   const mainSrc = plan.scratchMainSource || shellText(ROOT);
 
   /* reg.exe stood in whole: every reg call answered as a key that is not there, so
-     no read reaches this machine's registry (it passed them through until the test architect's measurement of 2026-11-15).
+     no read reaches this machine's registry (it passed them through earlier).
      Marked as a stand-in, so the shell's guard lets these calls through (tests/reg-stand.cjs). Any other program runs. */
   const realCp = nodeRequire("node:child_process");
   const isReg = (file) => /^reg(\.exe)?$/i.test(path.win32.basename(String(file || "")));
@@ -897,7 +897,7 @@ async function main() {
     check(wiringOk(wiring) && turned && shaSame, "945s31 the bare options put back at the team's relay channel's createChannel( turn 945s30 red: turned=" + turned + ", shaSame=" + shaSame);
   }
 
-  /* FINDING 10 (Argon 45), on Claude alpha's rule of 2026-11-18 02:02: staging's relay is known only to a test service build; an ordinary
+  /* FINDING 10: staging's relay is known only to a test service build; an ordinary
      build knows the live relay alone, and a harness start keeps its stand-in. 945s32 follows the team file on a customer's start of the
      ordinary build: a lead's signed file naming staging's relay is not heeded, as another host's is not (ks1). 945s34 judges the two
      readers that ask it as text: knownRelayAddress, and relayKept, the envelope's reader of a kept door join, which kept any

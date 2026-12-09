@@ -2,9 +2,9 @@
  *
  *   node tests/screen-switch.mjs [--engine <file>]
  *
- * The case is Max's (2026-11-09 20:26): "there is strange delay when I switch from the Settings/Library/Maintenance
- * to the regular content tab. There's no such delay when I switch between content tabs, or when I switch from the
- * content tab to the Settings/Library/Maintenance tab." The delay was the page restyling every card inside the press:
+ * The case: there was a strange delay switching from the Settings, Library or Maintenance
+ * tab to the regular content tab, and none between content tabs or from a
+ * content tab to Settings, the Library or Maintenance. The delay was the page restyling every card inside the press:
  * a screen hid the stage with display:none, which drops every card's style, and the rail's vars, rewritten on the root
  * as the pill bar left and came back, restyled the whole document twice more.
  *

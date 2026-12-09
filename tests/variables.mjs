@@ -6,7 +6,7 @@
  *
  * THE ORACLES. A rule is read through variables.js's own evaluator against facts set here; a card is
  * read as the text fill() gives the clipboard or the screen. The glyph is read as its accessible name
- * and state, which is what a screen reader hears; how it LOOKS is Maxim's to judge on the desk.
+ * and state, which is what a screen reader hears; how it LOOKS is the owner's to judge on the desk.
  *
  * THE OLD TEXT. Section 9 fills one grid of cards, names, flags, languages, intents and hours twice: with
  * this tree's fill() and with the fill() of BASE, the engine before variables, read out of git. A

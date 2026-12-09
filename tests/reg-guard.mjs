@@ -5,7 +5,7 @@
  *
  *   node tests/reg-guard.mjs
  *
- * The case that made it (2026-11-15, the test architect's measurement): nine legs loading the shell in bare node read this
+ * The case that made it: nine legs loading the shell in bare node read this
  * machine's registry on every run, HKLM\SOFTWARE\Policies\Etiuda by export, the proxy keys of HKCU and HKLM, and HKCU's DWM
  * key, because nothing stood in for reg.exe there. Nothing here starts reg.exe: every process this leg runs has an
  * unmarked counting stand-in in place of child_process's reg calls, which answers "missing" and counts. */

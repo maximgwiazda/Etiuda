@@ -1291,7 +1291,7 @@ async function parent() {
       + JSON.stringify([rows75[0].mine, olaRow.meta, p75.meta]));
 
     /* 75w1: folder write refused for access/held leaves edits kept on computer */
-    /* One line for both since slice 2: a folder team's outbox retries every few seconds, as the relay does (the copywriter, 2026-11-01 02:08). */
+    /* One line for both since slice 2: a folder team's outbox retries every few seconds, as the relay does. */
     const FOLDER_KEPT_LINE = "Your edits are saved on this computer and sent to the team when it can receive them. To send them now, Export saves them as a catalog file for the team leader.";
     const RELAY_KEPT_LINE = "Your edits are saved on this computer and sent to the team when it can receive them. To send them now, Export saves them as a catalog file for the team leader.";
     const stem75 = "lamp-" + sha8(wanted.id);
@@ -1564,7 +1564,7 @@ async function parent() {
        lead's is named. */
     const EARLIER = "This file is an earlier edition than the catalog loaded now.";
     const OLDER_WARN = "This revision is older than the one in use on this desk, so some of its replies may be out of date.";
-    /* Review 16's finding 6 (Claude alpha's ruling; Claudette's words, 2026-11-15): a lower rev of the same catalog that is not known
+    /* Review 16's finding 6: a lower rev of the same catalog that is not known
        for sure, its own signature failing or the catalog in use not verified, says what its own number says and no more. */
     const OLDER_SAID = "By its own revision number, this file is older than the catalog in use on this desk.";
     const OPEN_OLDER = "Open the older revision";
@@ -1767,14 +1767,14 @@ async function parent() {
       "76o a lower rev naming the held catalog's key id, whose signature then fails, is offered plainly once that is known, saying it is older"
       + " by its own edition number: " + said76(o76o) + " " + JSON.stringify(o76o.warn || null));
 
-    /* 76y, review 16's finding 6 as Grok gave it: the catalog in use held at rev 2 with its signature failing (its trust invalid), and
+    /* 76y, review 16's finding 6 : the catalog in use held at rev 2 with its signature failing (its trust invalid), and
        a rev 1 the lead really signed opened on purpose from the Library: offered plainly, saying it is older by its own number. */
     const lab76y = scenario([["catalogs/lamp-1.ec", sign(atRev(1, "2026-08-01"))], ["catalogs/etiuda-ring.json", ring],
       ["bent-2.ec", bend(sign(atRev(2, "2026-09-01")))]]);
     run(lab76y, ["boot", "settle", "offer", "yes", "settle"]);
     /* The bent rev 2 double-clicked and taken, so the catalog in use is rev 2 with its trust invalid. */
     const boot76y = run(lab76y, ["wire", "click:bent-2.ec", "settle", "offer", "yes", "settle"], true);
-    /* Opened on purpose by a double-click, which Grok's sequence names beside the Library's Load; what the Library said is printed. */
+    /* Opened on purpose by a double-click, which the review's sequence names beside the Library's Load; what the Library said is printed. */
     const lib76y = run(lab76y, ["dom", "library", "load:lamp-1.ec", "settle", "said", "settle", "offer"], true);
     const load76y = run(lab76y, ["wire", "click:catalogs/lamp-1.ec", "settle", "offer"], true);
     const o76y = load76y.offers[load76y.offers.length - 1] || {};
@@ -1893,7 +1893,7 @@ async function parent() {
       "76v a higher rev whose signature has already failed when the offer opens is offered plainly: " + said76(o76v)
       + ", errors " + JSON.stringify([boot76v, again76v].flatMap(o => o.errors || []).slice(0, 2)));
 
-    /* r16e (Grok's review 16, finding 3): Yes pressed while the offer still calls a higher rev the update under the held key and its
+    /* r16e (review 16, finding 3): Yes pressed while the offer still calls a higher rev the update under the held key and its
        check has not answered (the leads never answer here, so the 2 s wait runs out): nothing loads, the words turn plain, and a
        second Yes loads it as a plain replacement. r16f: the guard lifted in a copy of src/ in the lab loads it at the first Yes. */
     const plan16e = ["wire", "hangleads", "click:elsewhere/lamp-3.ec", "offer", "yesAtOnce", "wait:2600", "offer", "yes", "wait:2600"];
@@ -1919,7 +1919,7 @@ async function parent() {
         + JSON.stringify(p16f ? { offers: (p16f.offers || []).length, reloaded: p16f.reloaded, rev: p16f.heldRev } : "plant line absent"));
     }
 
-    /* r16g (Grok's review 16, finding 2): a row's key belongs to the bytes it was read from. A signed file not in use shows its
+    /* r16g (review 16, finding 2): a row's key belongs to the bytes it was read from. A signed file not in use shows its
        gold key; its bytes are then replaced by another catalog whose signature fails, its file time put back, and the Library drawn
        again in the same page: the row does not keep the gold key. other.ec is written first, so the boot holds lamp-2.ec. r16h: the cache's key without the bytes, in a copy of src/. */
     const other16 = Object.assign(payload("2026-09-05", "Other Shop"), { id: "other-shop" });
@@ -2320,7 +2320,7 @@ async function parent() {
       "79g no mark prints a key: the file whose ring vouches for it on a desk with no team wears none, and the pinned lead's catalog in use names its team leader, whose signature verified under the lead's public: "
       + JSON.stringify([swap78B && swap78B.key && swap78B.key.tip, r78a && r78a.key && r78a.key.tip]));
 
-    /* 80a, the test architect's leg from his verdict on d39a5f8 (Clement psi, 2026-10-15): the boot's offer on the first
+    /* 80a, the test architect's leg from his verdict on d39a5f8: the boot's offer on the first
        launch after the pin. The held catalog is another key's rev 3 under the lead's borrowed key id, held valid under a
        ring before the pin, and the lead's own rev 2 is beside it, which the shell hands this launch. The old valid made the
        floor hold the lead's edition back at that boot; once the held state answers to the pin, the offer is made again. */

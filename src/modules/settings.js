@@ -333,7 +333,7 @@ function payDay(at){ return new Date(at).toLocaleDateString(uiLang()==="pl" ? "p
 function buyPaysRow(v){
   const p=v.buy.pays, who=payName(p.provider);
   return p.portal
-    ? row("buy","forward",t("Licence for one person"),t("This account already has a paid licence, so this opens its subscription at {PROVIDER}. Seats are added there.").split("{PROVIDER}").join(who), /* words: Claudette, 2026-11-22 */
+    ? row("buy","forward",t("Licence for one person"),t("This account already has a paid licence, so this opens its subscription at {PROVIDER}. Seats are added there.").split("{PROVIDER}").join(who), /* words: the copywriter's */
       '<button type="button" class="btn" data-e-open="buy">'+esc(t("Add seats…"))+'</button>')
     : row("buy","forward",t("Licence for one person"),t("This account already pays for its licence, and a licence holds one subscription, so no second order is taken."),"");
 }

@@ -24,7 +24,7 @@
  *   d12 the card's text put back as the catalog has it leaves no edit behind, the date with it, and the cell reads the
  *      catalog's own date again
  *   d13 Intents' date stands only where the chips keep at least 520 px beside it, on the narrowest row with every
- *      chevron drawn (the product designer's edit, 2026-11-11): never at a 1280 window
+ *      chevron drawn: never at a 1280 window
  */
 import fs from "node:fs";
 import os from "node:os";

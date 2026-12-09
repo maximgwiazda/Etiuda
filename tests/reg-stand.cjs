@@ -1,7 +1,7 @@
 /* A STAND-IN FOR reg.exe, for the legs that load the real shell/main.js in bare node (tests/team-join.mjs,
  * tests/team-desk.mjs). Until 2026-10-13 those legs ran the real reg.exe: the shell's policy reader exported this
  * machine's HKLM\SOFTWARE\Policies\Etiuda into every case, and shell/win-proxy.cjs queried the proxy keys. They
- * passed only because neither was set here (Clement beta's read of join-policy f7131c5; a Grok read of this file).
+ * passed only because neither was set here (join-policy f7131c5).
  *
  *     const regStand = nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
  *

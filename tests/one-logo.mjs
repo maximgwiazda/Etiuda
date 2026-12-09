@@ -22,7 +22,7 @@ const FILES = {
   "shell/etiuda-tray.png": "dba922ab8a73c3fc2192d6cad039eea4486fe68a76429b164acb1d30d1ebf93a",
   "shell/installer/installerSidebar.bmp": "4f70a26227543fa741cacfaebc7df583fdbc6ddca32e41c88b59406269449eaf",
   "shell/installer/installerHeader.bmp": "6193de1ccb1dbd0a06a76deced44645411bde68b7cfab0efcb31a89113b26114",
-  "shell/installer/turning/turning.json": "e06cc2c9f955377ee9793384ff390a2f83c85b6e5d31ef1668db5856c990c638",
+  "shell/installer/turning/turning.json": "2b34d050b39a7b89d512db27b648438aca829bf0b55355f2e7acad7322e6ba01",
 };
 const FRAMES_COUNT = 960;
 const FRAMES_DIGEST = "70ff03e8dfc1716ad54e2fd76e9cc10c8deb41e65d5df32fc2335cc89bba0670";

@@ -21,8 +21,8 @@
  * THE SIGN-IN PREVIEW (ds12): ETIUDA_SIGNIN_PREVIEW=1 draws the door and Account with both providers while none has a client id.
  * Its press is driven through the shell's own click and sign-in handlers, sliced, with every door out stood in and counted.
  *
- * THE DOOR-FINDING (ds17, board 980; Max, 2026-11-12 18:46 and 18:57): the doors the service hands beside a certificate are kept
- * only whole, their lead key's id its canonical one (the test architect's read), kept with the certificate and in the file; a desk
+ * THE DOOR-FINDING (ds17, board 980): the doors the service hands beside a certificate are kept
+ * only whole, their lead key's id its canonical one, kept with the certificate and in the file; a desk
  * signed in with no team offers them by host and lead print, and a press makes the join A4's knock serves, the lead and the box
  * from the door; the envelope keeps that join; the page draws the doors, Polish too. A door names a relay this build trusts
  * (DOOR_RELAYS, its samples in tests/door-relays.json) and is a channel by teamChannelOf, at the keep, the offer and the knock (ds17h).
@@ -135,7 +135,7 @@ function load(swap, where, invSwap, needs) {
     "inviteFolder", "placeKept", "answerSeen", body)(crypto, Buffer, URLSearchParams, AbortController, setTimeout, clearTimeout,
     f => String(f || ""), () => null, answerSeen);
 }
-/* THE SERVICE'S OWN ANSWERS (ds23; Hydrogen's review of the sign-in, findings 1 and 11: these legs once mocked "full" as a 409 the
+/* THE SERVICE'S OWN ANSWERS (ds23; the review of the sign-in, findings 1 and 11: these legs once mocked "full" as a 409 the
    service never gives). tests/signin-answers.json is every answer the licence service's signin/desk and signout/desk give, driven
    from its core in Studio and written there (tests/licence-service.mjs --write-answers, s110), held here byte for byte; Studio's
    s110c compares it with the pinned engine's copy, so neither tree moves alone. A certificate here is built from the recorded one,
@@ -1138,7 +1138,7 @@ CASES.doorPage = async () => {
     && /\n  "A team on this licence":"Zespół w tej licencji",/.test(L) && /\n  "Ask to join":"Poproś o dołączenie",/.test(L) /* board 1017 moved this: "Join" was no string; it is the invitation's press now, the door's stays Ask to join */
     && /\n  "This licence has a team\. If the team leader has accepted this account before, a request to join adds this computer as soon as the team leader's Studio receives it\. Otherwise the team leader can send an invitation\.":"[^"]+",/.test(L)
     /* No placeholder left on the door's own lines; another feature's (the sign-in lab's "Lab") is not this case's. */
-    && !PAGE.split("\n").some(l => /placeholder: Claudette/.test(l) && !/^const SIGNIN_NAMES=/.test(l.trim())) && /signinDoorsHtml\(v\.doors\)/.test(SETTINGS) && /signinDoor: \(n\) => ipcRenderer\.invoke\("etiuda:signin-door", n\)/.test(PRELOAD)
+    && !PAGE.split("\n").some(l => /placeholder: the copywriter's/.test(l) && !/^const SIGNIN_NAMES=/.test(l.trim())) && /signinDoorsHtml\(v\.doors\)/.test(SETTINGS) && /signinDoor: \(n\) => ipcRenderer\.invoke\("etiuda:signin-door", n\)/.test(PRELOAD)
     && /if\(act==="door"\)\{[\s\S]{0,200}signinCall\("signinDoor", n\)/.test(PAGE);
 };
 /* A press the shell refused at the door ({refused: "door"}: the door no longer offered, or this desk already in a team) is said
@@ -1385,7 +1385,7 @@ CASES.pageMoments = () => {
     && m({ signedIn: "microsoft", code: CODE, seat: "none" }) === "nolicence" && m({ signedIn: "microsoft", code: CODE, seat: "held" }) === "noteam"
     && m({ signedIn: "microsoft", code: CODE, seat: "held", refused: "full" }) === "noseat" && m({ signedIn: "microsoft", code: CODE, seat: "held", ask: true }) === "ask";
 };
-/* ASK YOUR LEAD (a team is its lead's own; decision 47, held for Max's ruling): the ask, the code, Check now and Account; under the
+/* ASK YOUR LEAD (a team is its lead's own; decision 47, held for a ruling): the ask, the code, Check now and Account; under the
    hairline the person's own trial and its end where its certificate is held, and nothing there once it is had; Polish too. */
 CASES.pageAskLead = async () => {
   if (!P) return false;
@@ -2022,7 +2022,7 @@ CASES.copiedLabel = async () => {
     && rule(".sgn-copy>span+span,.sgn-copy.sgn-done>span:first-child") === "visibility:hidden" && rule(".sgn-copy.sgn-done>span+span") === "visibility:visible"
     && !/toast|offerUndo/.test(PAGE.slice(PAGE.indexOf("function signinCopied("), PAGE.indexOf("function signinAct(")));
 };
-/* The identity with no name written (the product designer): the bold line is "Signed in with <provider>" and there is no second
+/* The identity with no name written: the bold line is "Signed in with <provider>" and there is no second
    line, in the panel in every signed-in moment and in Account's card; with a name written, the name over that line. Every provider
    alike, and Polish. */
 CASES.identNoName = async () => {
@@ -2051,7 +2051,7 @@ CASES.identNoName = async () => {
   return seen.length === 12 && seen.every(Boolean) && pl === "<b>Zalogowano kontem Microsoft</b>" /* was: "Zalogowano przez Microsoft"; the copywriter's second pass */
     && named.every(h => h === "<b>Ada</b><small>Signed in with Google</small>");
 };
-/* One order in the panel (the product designer): the fact, its line; no licence's refusal stands as no team's heading and line do,
+/* One order in the panel: the fact, its line; no licence's refusal stands as no team's heading and line do,
    under the identity and above the acts. Board 1017 moved this: the code's box once stood between the line and the acts; none now. */
 CASES.panelOrder = () => {
   if (!P) return false;
@@ -2552,7 +2552,7 @@ CASES.noKeyring = async (s, swapOrPage) => {
     && !!doorPl && doorPl.moment === "refused" && doorPl.heading === KEYRING_PL[0] && doorPl.line === KEYRING_PL[1]
     && L.indexOf("Na tym komputerze nie jest otwarty żaden magazyn kluczy, więc") < 0 && SETTINGS.indexOf(UNKEPT_LINE) < 0;
 };
-/* ---- the door and the sign out agree with the relay (ds21, decision 33; Hydrogen's review of the desk's sign-in, 3, 4 and 6) ----- */
+/* ---- the door and the sign out agree with the relay (ds21, decision 33; the review of the desk's sign-in, 3, 4 and 6) ----- */
 const OTHER_LEAD = rawPub(crypto.generateKeyPairSync("ed25519").publicKey);
 const OTHER_KEY_ID = "studio-" + crypto.createHash("sha256").update(Buffer.from(OTHER_LEAD, "hex")).digest("hex").slice(0, 16);
 const shownOf = (s, over, swap) => { const q = doorJoinStand(over); return loadDoorJoin(s, q, swap).signinDoorsShown(q.held, NOW).map(d => d.n).join(); };
@@ -2707,7 +2707,7 @@ CASES.signoutDoorJoin = async (s, swap) => {
   return door.cancels === 1 && door.sends === 1 && door.store.held === null && invited.cancels === 0 && none.cancels === 0;
 };
 
-/* Cancel and Sign out take a request back through the relay only where one went up (Argon 50, finding 4): at a door and by a
+/* Cancel and Sign out take a request back through the relay only where one went up: at a door and by a
    token the join goes at once, what it changed put back, where nothing was uploaded; where the request went up, or its reply was
    lost, the join stays withdrawing until the relay takes the deletion. */
 CASES.cancelUnsent = (s, swap) => {
@@ -2924,7 +2924,7 @@ CASES.orgKept = async (s, swap) => {
   const odd = s.signinFileRead(s.signinFileText({ held: Object.assign(heldOf(), { org: { tid: "not-a-tenant", hd: "Example.COM" } }) })).held;
   return !!h && !!h.org && h.org.tid === other && h.org.hd === "" && !!back && JSON.stringify(back.org) === JSON.stringify(h.org) && !!odd && odd.org.tid === "" && odd.org.hd === "example.com" && !!w;
 };
-/* (11, Claude alpha's decision of the evening) The held account is left only once the service has answered a call of the switch. The
+/* The held account is left only once the service has answered a call of the switch. The
    service not taking the held account's signout/desk: no switch, the desk still the account it had, with its seat.json, its door's join
    and its store, no signout owed, no signin/desk sent for the new account, and the page saying the new sign-in did not finish and the
    computer stays signed in. The signout taken and the service then unreached for the new account: signed out, said as its own moment.
@@ -3091,7 +3091,7 @@ CASES.outOwedPage = async (s, page) => {
   try { pl = words(await acctOf({ offered: ["microsoft"], outOwed: true })); } finally { storage.lsSet("eUiLang", "en"); }
   return read && words(owed).indexOf(OUT_OWED_EN) >= 0 && /data-signin-out-owed/.test(owed) && !/data-signin-out-owed/.test(quiet) && pl.indexOf(OUT_OWED_PL) >= 0;
 };
-/* ---- the seat's signature (ds22, Hydrogen's finding 8; Claude alpha's decision 35): a certificate is taken only where a
+/* ---- the seat's signature (ds22, finding 8; decision 35): a certificate is taken only where a
    delegation from the root signed its key and that key signed it, as the relay's door takes one ---------------------------- */
 const DAY_MS = 86400000, OTHER_ROOT = crypto.generateKeyPairSync("ed25519"), OTHER_SERVICE = crypto.generateKeyPairSync("ed25519");
 /* Each forgery a hostile answer or an edited signin.json could carry, beside the genuine one. */
@@ -3140,7 +3140,7 @@ CASES.certForgedAnswer = s => {
     && file(forged).cert === null && file(certForgeries()["a field changed after the signing"]).cert === null
     && JSON.stringify(file(cert()).cert) === JSON.stringify(cert()) && JSON.stringify(file(lapsed).cert) === JSON.stringify(lapsed);
 };
-/* THE LAB'S ROOT (the test architect's overrule of 2026-11-13): unpackaged, a lab file's root is honoured beside the shipped one,
+/* THE LAB'S ROOT: unpackaged, a lab file's root is honoured beside the shipped one,
    so a development desk takes a certificate from the local licence lab; installed, packaged or both the file is never read and a
    certificate under its root is no seat; no lab, or a lab naming no root, honours the shipped root alone. */
 const LAB_ROOT_KEY = crypto.generateKeyPairSync("ed25519");
@@ -3161,7 +3161,7 @@ CASES.labRoot = async (s0, swap) => {
       && [{ installed: true, packaged: false }, { installed: false, packaged: true }, { installed: true, packaged: true }].every(x => takes(x, rooted) === "false,true,false");
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 };
-/* THE TEST SERVICE BUILD'S FIELDS TRAVEL INSIDE THE ASAR (the test architect's hold and Claude alpha's ruling, 2026-11-13): the
+/* THE TEST SERVICE BUILD'S FIELDS TRAVEL INSIDE THE ASAR: the
    wiring takes them from the package.json packed beside this shell file and never reads a file beside the asar. A test-service.json,
    root included, planted beside the asar changes nothing in an ordinary package, and in a test service package the asar's fields win. */
 const TS_ROOT_KEY = crypto.generateKeyPairSync("ed25519");
@@ -3203,7 +3203,7 @@ CASES.testServiceAsar = async (s0, swap) => {
     return ordinary && asarWins;
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 };
-/* A DESK-ONLY LICENCE (Max's test of 2026-11-13; Claude alpha, 03:31): its certificate says so in a signed field, and a desk holding
+/* A DESK-ONLY LICENCE: its certificate says so in a signed field, and a desk holding
    one with no team is told it works without a team, in the copywriter's pair, instead of being told to wait for a lead. An older
    certificate, without the field, reads as not desk-only. */
 const DESK_ONLY_EN = ["Working without a team", "This computer holds a seat. Etiuda works with its own catalog."];
@@ -3302,7 +3302,7 @@ CASES.doorsShownSigned = (s, swap) => {
     && !!pressed && pressed.refused === "door" && w.join() === null && Object.keys(bare.pins).length === 0;
 };
 
-/* ---- the revoked keys' list (ds25; board 980, Claude alpha's rulings of 09:07 and 09:09): the desk takes it, signed, at each
+/* ---- the revoked keys' list (ds25; board 980): the desk takes it, signed, at each
    answer that carries it, keeps the last it took, and reads a seat under a listed key as the calm lapse until a sign-in mends it -- */
 /* A list as the vendor signs one, written here from the interface (relay/core.cjs revocationBytes): the line "etiuda-revocations",
    the serial and the keys joined by commas, sorted, by the root. */
@@ -3511,7 +3511,7 @@ const fetchLoop = (port, p) => new Promise(res => {
   req.on("error", e => res({ status: e.code || "error", headers: {}, body: "" }));
   req.setTimeout(3000, () => req.destroy(Object.assign(new Error("no answer"), { code: "TIMEOUT" })));
 });
-/* The copywriter's words, written here from her brief (words-signin-landing-page-2026-11-13, the outcome set and the fitted table),
+/* The copywriter's words, written here from her brief,
    not taken from the shell's table, so the two are checked against each other: [headline, line, tab]. */
 const LAND_WORDS = {
   en: {
@@ -3900,7 +3900,7 @@ CASES.relaySeatCleared = async (s, swap) => {
   const clearedByOut = w.team() === "" && w.renewAt() === 0 && st.relaySoons === 3;
   return before === "renew" && !!pageBefore && pageBefore.say[0] === SEAT_RENEW_EN[0] && keptBySignin && keptByQuiet && keptByRelay && keptByCheck && clearedByOpen && clearedByOut;
 };
-/* A POOLED DESK'S CERTIFICATE (Claude alpha's ruling of 2026-11-14 01:07; the relay's grace reads the mark): the desk takes it exactly where
+/* A POOLED DESK'S CERTIFICATE (the relay's grace reads the mark): the desk takes it exactly where
    the relay does, signed or not. */
 CASES.pooledCert = s => {
   const req = createRequire(import.meta.url), core = req(path.join(ROOT, "relay", "core.cjs"));
@@ -4538,7 +4538,7 @@ CASES.clockB2a = (s, swap) => {
   return s.signinClockRead(b2a, DESK_KEY) === null && run(b2a, NOW + 2 * DAY_MS) === NOW + 2 * DAY_MS && run(b2a, NOW - YEAR_MS) === NOW && seat(b2a) === seat(marked)
     && !!s.signinClockRead(mine, DESK_KEY) && run(mine, NOW + 2 * DAY_MS) === NOW + 5 * DAY_MS && s.signinClockRead(e, DESK_KEY) === null;
 };
-/* The test architect's candidate (his read of B-2a, 2026-11-17 23:53): a start whose first ask comes before the desk's key exists still
+/* The test architect's candidate: a start whose first ask comes before the desk's key exists still
    reads the kept clock once the key answers, and loses no time counted. */
 CASES.clockKeyLate = (s, swap) => {
   const st = clockStand({ held: heldOf({ seated: true }), wall: NOW }), w = clockWire(s, st, swap);
@@ -4550,7 +4550,7 @@ CASES.clockKeyLate = (s, swap) => {
   next.key = undefined;
   return before === 0 && w2.signinClockNow().desk === NOW + 3 * DAY_MS;
 };
-/* A CLOCK SET BACK, THEN PUT RIGHT (Grok psi's B1, the backward half, which its verification found): the correction is no time passed.
+/* A CLOCK SET BACK, THEN PUT RIGHT (B1, the backward half): the correction is no time passed.
    A desk kept at the true time starts on a system clock read at a firmware date, and is put right a minute later in the run, or after
    an hour's running and the next start: the desk's time lands at the true time, the closed days counted once, never the years between. */
 CASES.clockKeptBack = (s, swap) => {
@@ -4800,7 +4800,7 @@ CASES.stateKeyLate = (s, swap) => {
     && after.now === NOW + 3 * DAY_MS && after.stoppedAt === 0 && st.writes === 1 && !!onDisk && !!onDisk.cert;
 };
 
-/* Argon 51 M1: the settle and the kept-file path also compare against the clock's own issued mark, so a null held certificate
+/* review 51 M1: the settle and the kept-file path also compare against the clock's own issued mark, so a null held certificate
    in memory or an older one from signin.json cannot revive the desk; side-step: sign-in after Sign out and kept-file via tick. */
 CASES.settleClockIssued = async (s, swap) => {
   const c1 = cert({ issued: NOW, until: NOW + 30 * DAY_MS });
@@ -4891,7 +4891,7 @@ CASES.settleClockIssued = async (s, swap) => {
   return directOk && renewOk && takeOk && fileOk;
 };
 
-/* Argon 51 M2 (both halves): unopenable key -> other key -> old key restored keeps works:true and does not let the first tick
+/* review 51 M2 (both halves): unopenable key -> other key -> old key restored keeps works:true and does not let the first tick
    wipe held.cert on disk (C2.2); and when the key arrives after a pre-key ask, the page is told (C2.1).
    Side-steps: tick immediately after restore without calling signinView first; and signinClockNow directly on key arrival. */
 CASES.stateKeyRestoreAndTell = (s, swap) => {
@@ -5849,7 +5849,7 @@ CASES.browserDoor = async (s, swap) => {
     if (!hadDoc) delete globalThis.document; else globalThis.document = prevDoc;
   }
 };
-/* A LEAD'S ACT ENDS THE SEAT (class A, the desk's half; Claude alpha's ruling of 22 November 2026): a certificate's remaining life is a
+/* A LEAD'S ACT ENDS THE SEAT (class A, the desk's half): a certificate's remaining life is a
    grace for a seat that still stands, never against a lead who freed it or withdrew its person. The service's answer to that renewal is
    its own "signin" (tests/signin-answers.json: "a renewal of a seat its lead freed"); every other answer keeps the certificate as before. */
 const FREED_EN = ["This account's seat on the team has been taken back.",
@@ -6187,7 +6187,7 @@ const LEGS = [
   ["ds22e", "doorsSigned", "a door is taken only under the service's signature by the certificate's key, over those doors in that order under that certificate; an older service's answer without one holds the seat, offers no door and says nothing; a stranger's door added, a door changed, another key's or another certificate's signature is no door"],
   ["dsjk1", "knockFile", "signin.json keeps the team and the lead's key a waiting Join owes its knock at, so the knock outlasts a restart; a value that is not both is not kept"],
   ["ds22f", "doorsFile", "signin.json keeps doors only with their signature under the certificate it holds: doors edited, the signature gone (an older build's file) or no certificate is no door, and the certificate stays"],
-  ["ds26a", "pageAskLead", "a desk its organisation's licence does not seat, the switch seating only people added, is told a lead invites it by its email address (board 1017; once: give its lead the code), with Check now and Account, and under a hairline its own trial and its end, nothing there once the trial is had; Polish too (decision 47, held for Max's ruling)"],
+  ["ds26a", "pageAskLead", "a desk its organisation's licence does not seat, the switch seating only people added, is told a lead invites it by its email address (board 1017; once: give its lead the code), with Check now and Account, and under a hairline its own trial and its end, nothing there once the trial is had; Polish too (decision 47, held for a ruling)"],
   ["ds26b", "askLeadFile", "review 6: signin.json keeps askLead across a restart, with a trial certificate or none, and reads false otherwise"],
   ["ds49a", "relaySeatAnswer", "the service's no-role is read as itself at a renewal: the certificate kept to its own end, no sign-in asked"],
   ["ds49b", "relaySeatWire", "the team whose relay refused this desk's seat is kept and told once, said removed where the service found no role and renew otherwise, cleared by its own open or the channel let go"],
@@ -6204,7 +6204,7 @@ const LEGS = [
   ["ds51e", "accessNotHeld", "review 1: on an unmanaged desk held by an account on the service's access path, a new sign-in asks the provider today's scopes and hands the new account no access flag; a managed computer asks the service's scope"],
   ["ds51f", "seatedKept", "review 2: that an account has held a seat here is kept from its first certificate, through an answer of none, signin.json and a restart; an account never given one is not, and on a managed, unshared computer it is replaced by another account's sign-in and signed out of, where one that held a seat is kept from both"],
   ["ds51g", "orgKept", "review 09 finding 1: the account's organisation as its provider named it is kept with the sign-in and in signin.json, so a policy set later is held to it"],
-  ["ds51h", "switchUnanswered", "review 11, Claude alpha's decision: the held account is left only once the service answers a call of the switch: its signout not taken, the desk stays the account it had, seat.json, door and store whole, nothing owed, no signin/desk sent, and the page says it stays signed in; taken and then unreached, signed out and said so; where no signout is sent, the new account's unreached signin/desk leaves the desk as it was"],
+  ["ds51h", "switchUnanswered", "review 11, decision: the held account is left only once the service answers a call of the switch: its signout not taken, the desk stays the account it had, seat.json, door and store whole, nothing owed, no signin/desk sent, and the page says it stays signed in; taken and then unreached, signed out and said so; where no signout is sent, the new account's unreached signin/desk leaves the desk as it was"],
   ["ds51i", "switchOutWindow", "nothing written to signin.json while a switch's signout is still out says a signout is owed for an account the desk still holds, and a start from such a file signs nobody out, while Sign out still owes one"],
   ["ds51b", "switchShared", "review 11: Sign out and the switch share one leaving, signinLeave: Sign out is its guards, that call and its words, and the press calls it for another account only, at most once on a path, its signout decided on the same condition, before the new account is taken"],
   ["dsw1", "worksTable", "the desk works only holding a certificate signinCertOk takes for this desk's key, its signer not revoked, the desk's own clock inside it from its issue to its end; no certificate, another desk's, a revoked signer, ended or not yet reached on the desk's clock all read not working, whatever the system clock"],
@@ -6250,8 +6250,8 @@ const LEGS = [
   ["dsg8", "stopInstant", "B-3a2b: at the stop's instant pending writes flush once before the door rises (failed/throwing flush still raises door with retry intact), fields stay untouched, way-out is reachable by keyboard, return lowers door and plays waits once, a Sign out from a working seat (works false, signed out, door state first) raises it the same way and the next seated view lowers it, working push and second stop do not flush again"],
   ["dsg9", "stopHidePickerShell", "B-3a2b: shell tellSignin hides a visible picker with hidePicker(false) (focus not forced) when signinWorksNow() is false, leaving hidden picker and working desk unchanged"],
   ["dsg10", "browserDoor", "B-3a2b: plain browser build with no host has deskWorks false, firstSigninDue and doorHolds true, raises browser door in EN and PL with inert data-door-save and no provider/Not now/Escape, and seated host stand-in works as before"],
-  ["dsg11", "settleClockIssued", "Argon 51 M1: settle and kept-file path compare against clock.issued so null held cert or older cert in signin.json cannot revive the desk"],
-  ["dsg12", "stateKeyRestoreAndTell", "Argon 51 M2: unopenable key then old key restored keeps works:true and preserves disk cert on tick; key arrival tells the page"],
+  ["dsg11", "settleClockIssued", "review 51 M1: settle and kept-file path compare against clock.issued so null held cert or older cert in signin.json cannot revive the desk"],
+  ["dsg12", "stateKeyRestoreAndTell", "review 51 M2: unopenable key then old key restored keeps works:true and preserves disk cert on tick; key arrival tells the page"],
   ["dsfe1", "freedEnds", "class A, the desk's half: the service's freed answer at a renewal sets the certificate and its doors aside, freed stamped with the desk's time, so the desk stops at once; the view, the file and the next certificate agree"],
   ["dsfe2", "freedKeeps", "a freed renewal keeps the account, its code, its words and the store's offer, writes and removes no file, and neither leaves nor forgets the store"],
   ["dsfe3", "freedDoor", "a freed desk's door says this account's seat on the team has been taken back and how a lead brings it back, EN and PL, screen and panel, with Sign in again; another stop is told as before"],
@@ -6625,7 +6625,7 @@ check(!!S && S.machineIdFallbacks() === 0,
 /* ---- the plants --------------------------------------------------------------------------------------------------------- */
 if (!PLANTS_OFF) {
   /* A PLANT WHOSE ANCHOR IS GONE IS NO PLANT: the swap never happened, so a red would be the throw's and not the line's. Such a plant
-     reads NOT red and names the lost anchor (the lead engineer's ν″, 2026-11-13: dsp60 passed silently after its line moved). Every
+     reads NOT red and names the lost anchor (dsp60 passed silently after its line moved). Every
      other throw is still the planted line breaking its case, and reads red. dspA is the control: a made-up anchor is not red. */
   const ANCHOR_LOST = /plant anchor not in|not in shell\/main\.js once/;
   const plantRed = async (run) => {
@@ -7111,7 +7111,7 @@ if (!PLANTS_OFF) {
   await plantWire("dsgp24", ["    if(!signinHost()) return true; /* plant:door-due-browser */\n", ""], "browserDoor");
   await plantWire("dsgp25", ["  if(!signinHost()) return true; /* plant:door-holds-browser */\n", ""], "browserDoor");
   await plantWire("dsgp26", ["  if(!signinHost()){ el.innerHTML=doorBrowserHtml(); hugDottedGround(el); return; } /* plant:door-paint-browser */\n", ""], "browserDoor");
-  /* Argon 51 M1 and M2 plants: each turns its check red alone. */
+  /* review 51 M1 and M2 plants: each turns its check red alone. */
   await plant("dsgp27", ["    const clockFloor = Number.isSafeInteger(clockIssued) && clockIssued > 0 ? clockIssued : 0; /* plant:settle-clock-issued */", "    const clockFloor = 0;"], "settleClockIssued");
   await plantWire("dsgp28", ["    deskIssued: () => signinClockNow().issued, /* plant:io-desk-issued */\n", ""], "settleClockIssued");
   await plantWire("dsgp29", ["  const clkIssued = clk && Number.isSafeInteger(clk.issued) ? clk.issued : 0; /* plant:take-clock-issued */", "  const clkIssued = 0;"], "settleClockIssued");

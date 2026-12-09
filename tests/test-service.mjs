@@ -217,11 +217,11 @@ try {
   check(!!drawn && again === null && doc.body.children[0] === drawn && drawn.id === "eTestBand" && drawn.textContent === lang.t(host.TEST_BAND_EN)
     && drawn.attrs["data-i18n-text"] === host.TEST_BAND_EN && doc.body.classes.has("e-test-service")
     && host.TEST_BAND_EN === "Test service",
-    "ts5b the mark (once the band, the owner's word of 2026-11-20) is the body's first child, once, in the copywriter's words in this process's language, its English kept as its source; the body is marked");
+    "ts5b the mark (once the band) is the body's first child, once, in the copywriter's words in this process's language, its English kept as its source; the body is marked");
   const pl = /"Test service":"([^"]+)"/.exec(UILANG);
   check(!!pl && pl[1] === "Usługa testowa" && /"#eTestBand"\]\.forEach/.test(UILANG),
     "ts5c the Polish is held, and the chrome sweep turns the mark with the language");
-  /* The mark's place (the owner's word of 2026-11-20: the orange bar goes, a small corner mark at most): fixed in the bottom right
+  /* The mark's place (the orange bar goes, a small corner mark at most): fixed in the bottom right
      corner, dim, catching no pointer, and the band's old room is nothing, so no layer moves for it. */
   const mark = cssIn => {
     const css = cssIn.replace(/\/\*[\s\S]*?\*\//g, "");

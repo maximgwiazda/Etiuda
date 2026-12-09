@@ -3,8 +3,8 @@
  *   node tests/theme-switch.mjs
  *
  * No browser and no fixture. The sheet: the icon's turn on its tier, at most 300ms, and no rule left for a
- * whole-window crossfade or for cutting the controls' own transitions during a flip (Max, 2026-11-01 17:50:
- * "Yes, lets bring desk to studio method"). The press is the module itself, taken from copies of it and its
+ * whole-window crossfade or for cutting the controls' own transitions during a flip (the desk follows Studio's method).
+ * The press is the module itself, taken from copies of it and its
  * four neighbours in a scratch folder, once in a browser (no host) and once under a desk host: the press
  * puts data-theme on the root in its own task, opens no view transition, waits on no write to the disk and
  * sends the choice without waiting, and a second press straight after flips back and stores that.

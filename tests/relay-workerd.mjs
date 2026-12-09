@@ -242,7 +242,7 @@ function stagingOf(doc) {
 }
 
 /* Every file the entry reaches is copied into the scratch folder, which is also workerd's modulesRoot, so no import
-   climbs out of it wherever the checkout and the temp folder sit (the test architect's E1, 2026-10-27). Each import
+   climbs out of it wherever the checkout and the temp folder sit. Each import
    made is kept, and 984f fails on one that climbs. */
 const imports = [];
 function relImport(fromDir, absTarget) {

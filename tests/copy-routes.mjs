@@ -5,7 +5,7 @@
  *   node tests/copy-routes.mjs     exit code is the number of failed checks, capped at 63
  *
  * THE ORACLES. A copy is read as the text the clipboard would receive. A bubble that asks is found by
- * its markup on a stand-in that parses only what a bubble writes; how anything LOOKS is Maxim's to judge
+ * its markup on a stand-in that parses only what a bubble writes; how anything LOOKS is the owner's to judge
  * on the desk, and nothing here measures a pixel.
  *
  * NO CONTENT. The cards below are invented here and hold nobody's words.
@@ -348,7 +348,7 @@ try {
       globalThis.getComputedStyle = window.getComputedStyle = hadGCS;
     }
   }
-  /* The action button after a copy (decisions 2026-10-01 10:29 and 10:34, 09:27): a step brings the digit and
+  /* The action button after a copy: a step brings the digit and
      the pulse and never unfolds the dock; holding Ctrl does, and letting go folds it; a reply learnt after
      the last one that commits the firm is offered like any other, with its seal. */
   { const ND = await import(MOD("next-dock.js"));

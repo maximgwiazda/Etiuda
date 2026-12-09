@@ -331,7 +331,7 @@ try {
     "gf17 a diff is confined to the gate tools only when every file is gate-run, gates-for or their own tests: "
     + (toolMisses.length ? "wrong on " + JSON.stringify(toolMisses.map(([f]) => f)) : toolCases.length + " cases right"));
 
-  /* A diff that adds, removes or renames a file under tests/ selects chain-split (the test architect's edge, 2026-10-28:
+  /* A diff that adds, removes or renames a file under tests/ selects chain-split (the case:
      child-cap's test file reached no chain on a tools-only merge). Staged in a lab repository against its main. */
   const listLab = fs.mkdtempSync(path.join(os.tmpdir(), "gates-for-list-"));
   let listCases = [];
@@ -377,7 +377,7 @@ try {
 
 
   /* storage-carry is a browser leg, so it lives in the release profile and the nightly, not in `test`; a merge touching the
-     carries it reads runs it through gates-for (the test architect, 2026-11-01 07:17: it rotted unseen while only
+     carries it reads runs it through gates-for (it rotted unseen while only
      tools/release.mjs's acceptance run called it). */
   let namedForPack = "";
   try { namedForPack = execFileSync(process.execPath, [path.join(ROOT, "tools", "gates-for.mjs"), "src/modules/pack.js"], { cwd: ROOT, encoding: "utf8" }); }
@@ -393,7 +393,7 @@ try {
     "gf21 the release profile runs tests/storage-carry.js and `test` does not: profile " + relFiles.includes("tests/storage-carry.js") + ", in test " + inTest);
 
   /* swap.mjs is a browser leg, so it lives in the release profile and the nightly, not in `test`; a merge touching the
-     files it reads runs it through gates-for (the test architect, 2026-11-08: kept from rotting as a nightly-only leg). */
+     files it reads runs it through gates-for (kept from rotting as a nightly-only leg). */
   let namedForSwap = "";
   try { namedForSwap = execFileSync(process.execPath, [path.join(ROOT, "tools", "gates-for.mjs"), "engine/etiuda.html"], { cwd: ROOT, encoding: "utf8" }); }
   catch (e) { namedForSwap = String(e && e.stdout || ""); }
@@ -486,7 +486,7 @@ try {
   check(shellOnly.includes("p919") && shellOnly.includes("p940") && shellOnly.includes("p946") && !shellOnly.includes("p939"),
     "gf30 a shell change keeps the sealing and refusal parts and drops the live path: " + shellOnly.join(","));
 
-  /* A fail-closed plan is never narrower than the mapped one (the test architect, 2026-11-11): about.js maps to smoke.js, a node
+  /* A fail-closed plan is never narrower than the mapped one: about.js maps to smoke.js, a node
      leg on its own script and not on the test chain; with gates-for.mjs in the same diff the plan fails closed, and smoke still
      runs. Fold 32's area left it out, and its red stood on main. */
   {
@@ -500,7 +500,7 @@ try {
       + " (about.js alone " + aloneHas + "), shell-office " + files.includes("tests/shell-office.mjs"));
   }
 
-  /* A fail-closed plan runs no packaging tool (the test architect, 2026-11-11): shell/main.js maps to package.mjs,
+  /* A fail-closed plan runs no packaging tool: shell/main.js maps to package.mjs,
      package-linux.mjs and release.mjs, which the mapped plan drops as no merge gates; with tools/package.mjs (shared) in
      the same diff the plan fails closed, and fold 37's kept package-linux beside the chain, which cannot build on Windows. */
   {
@@ -512,7 +512,7 @@ try {
       + ", packaging tools " + (packaging.join(", ") || "none") + ", linux-package " + files.includes("tests/linux-package.mjs"));
   }
 
-  /* A CHANGE TO WHAT THE PAGE IS BUILT FROM NAMES EVERY READER OF THE PAGE (the test architect, 2026-11-16; the plan for the
+  /* A CHANGE TO WHAT THE PAGE IS BUILT FROM NAMES EVERY READER OF THE PAGE (the plan for the
      built page leaving git, step a). A lab whose one gate reads engine/etiuda.html and whose stand-in tools/build.mjs builds it
      from src/: a change to src/ alone names the gate through the page, and an area plan runs the scan keyed on the page. Each
      half has a plant, and the real tree's lists are read from build.mjs rather than the fallback. */
@@ -591,7 +591,7 @@ try {
     }
   }
 
-  /* PRODUCERS ARE NOT GATES (the test architect, 2026-11-19): a brief that ran every node gate gates-for named built a 118 MB installer
+  /* PRODUCERS ARE NOT GATES: a brief that ran every node gate gates-for named built a 118 MB installer
      through tools/package.mjs. A script that starts, builds, packages or releases names no gate; a judging script's step still does. */
   {
     const lab4 = fs.mkdtempSync(path.join(os.tmpdir(), "gates-for-producers-"));

@@ -912,7 +912,7 @@ if (partOn("p944")) {
        the lead's box taken from the team file it holds (F1's copy alone)"): an unenrolled invitation session reads only its answer
        and never reads the invitation's copy of the team file before admission. */
 
-    /* ---- the test architect's scenarios on F1 (his read of 2026-10-18), each a team of its own: a desk added after a move,
+    /* ---- the scenarios on F1, each a team of its own: a desk added after a move,
        a desk whose box changed, a desk taken off and put back inside the relay's 30-day keep and past it, each reaching the
        next epoch by its own copy with no step by anyone; a file deleted and written again past that keep (N3 of the outside
        review of 2026-10-18); and the binding of a copy's key and place to every field it names. ---- */
@@ -3144,7 +3144,7 @@ if (deskOn()) try {
   if (partOn("p978")) {
   markPart("p978");
 
-  /* ---- 978: the lapse at the desk (the test architect's C1 on G2). A relay of its own whose clock the legs move, a paid
+  /* ---- 978: the lapse at the desk. A relay of its own whose clock the legs move, a paid
      team and a trial's team on it, each followed by a desk loaded from its record (pinned by an invitation, its key
      enrolled), and the page's team-join and Settings over that desk's shell. Each step is shown once with its dates, a
      second sync at the same step shows nothing new, a dismissal is kept by the shell and the team's row still says it, a
@@ -3737,8 +3737,8 @@ if (deskOn()) try {
   if (partOn("p939")) {
   markPart("p939");
 }
-  /* ---- 939, a relay desk's live path (Argon's relay review of 2026-11-01, findings 2 and 3 (1), as the test architect
-     conditioned them at 01:43), and board 931 (7) item 7's fork rule on the same path. Each scene is a shell desk joined by
+  /* ---- 939, a relay desk's live path (the relay review, findings 2 and 3 (1),
+     as conditioned), and board 931 (7) item 7's fork rule on the same path. Each scene is a shell desk joined by
      invitation and synced, driven through relayRun, createChannel and catchUp against the in-memory relay, with the lead's
      Studio a channel of its own; "away" is the desk's transport down. A plant is lifted from a copy of shell/ the desk loads,
      and the product file is only read. A compound plant carries one tag on every site it lifts, and each line carrying it is
@@ -3981,7 +3981,7 @@ if (deskOn()) try {
       await s.stop();
     }
   }
-  /* 939j, finding 2 (3) for a key that may be in other hands (Max's ruling of 2026-11-01 06:13): the lead hands the team to a new
+  /* 939j, finding 2 (3) for a key that may be in other hands: the lead hands the team to a new
      key that makes a fresh box, then moves it to a new team key, while the desk is away. The desk, holding only the old box's
      public half, does not open the new lead's copies, and stays on the old lead and the first key. And the old key's holder,
      with the old box, the first team key and the old signing key, opens nothing uploaded from the epoch move on: no blob under
@@ -4046,7 +4046,7 @@ if (deskOn()) try {
       await s.stop();
     }
   }
-  /* 939l, the test architect's condition on the lead box (2026-11-01 07:07): the scene of 939j, the desk away across a handover
+  /* 939l, the condition on the lead box: the scene of 939j, the desk away across a handover
      to a key with a fresh box and the next key change, now with work of its own: a new file in its own place written while
      away and another once back, as its writers put a branch file or its statistics there. Left behind, it puts nothing up
      (every PUT it makes from its return on is counted), says the copywriter's line once over several cycles, and gives the
@@ -4115,7 +4115,7 @@ if (deskOn()) try {
       await s.stop();
     }
   }
-  /* 939q and 939r, the test architect's E1 on the lead box (2026-11-01 07:47): the ways out of being left behind, each from
+  /* 939q and 939r, E1 on the lead box: the ways out of being left behind, each from
      939l's scene once the desk is left. "recopy" (939r): the lead puts up one copy for the desk at the place the box the desk holds names, as
      a program holding that box and the new key could; the desk's two files reach the lead's mirror, opened. */
   async function strandedWayOut(tag, way, app, ceiling) {
@@ -4155,7 +4155,7 @@ if (deskOn()) try {
       await s.stop();
     }
   }
-  /* 939zb and 939zc, the test architect's catch on the merge (2026-11-01 12:06): a desk is judged left behind only after a catch-up
+  /* 939zb and 939zc, the catch on the merge: a desk is judged left behind only after a catch-up
      that read the whole list, never one that ran out at the round cap. The scene of 939L (the old box kept, so a whole read follows
      the new key), with one more copy by the new key at the second epoch for a desk not in this scene. The desk's list is served
      through a stand-in (the hooks' fetch) that puts the new key's root files of the second epoch and that copy first, then a
@@ -4327,7 +4327,7 @@ if (deskOn()) try {
       await s.stop();
     }
   }
-  /* 994, the test architect's ruling on desk trust 2 and 3 (2026-11-01 16:02). A stand-in for the desk's since/ asks (the hooks'
+  /* 994, the ruling on desk trust 2 and 3. A stand-in for the desk's since/ asks (the hooks'
      fetch), armed once the scene is set: the entries `v.first` picks are served first, then `v.pad` entries left out as of no
      size, then the rest in the relay's own order, and past them the relay itself. A blob `v.once` names is served at its first
      fetch and answered 404 after, as a superseded blob is. `v.padTo`: the pad that ends the left-out entries there. `v.pages`
@@ -4505,7 +4505,7 @@ if (deskOn()) try {
       await s.stop();
     }
   }
-  /* 994l, the epoch hold (the test architect, 2026-11-01 16:48): someone else holding K1 puts up a team file at the first epoch
+  /* 994l, the epoch hold: someone else holding K1 puts up a team file at the first epoch
      handing K1 to K3, and the lead then moves the team to a second key. The desk, away meanwhile, is served the second epoch's
      files first, then a page of entries left out, then the stale handover, so its mirror holds the second epoch when the handover
      is judged: it is refused and the pin stays. */
@@ -4544,7 +4544,7 @@ if (deskOn()) try {
       await s.stop();
     }
   }
-  /* 994n, a restart (the test architect, 2026-11-01 16:48): the new key's handover and what it wrote are on the desk's first page,
+  /* 994n, a restart: the new key's handover and what it wrote are on the desk's first page,
      then entries left out to the round cap, so the first catch-up holds the handover and stops there. The next catch-up's first ask
      is answered 503 until the desk is stopped and loaded again from its user data; its fresh channel, built from the saved state,
      then reads the short page and follows. */
@@ -5353,7 +5353,7 @@ if (partOn("p952")) {
   }
 }
 
-/* ---- 994p, the epoch order (the test architect, 2026-11-01 17:26): a desk holding both epochs' keys, its mirror on the first
+/* ---- 994p, the epoch order: a desk holding both epochs' keys, its mirror on the first
    epoch, is away while K1's holder puts up a first-epoch team file handing K1 to K3 and the lead then moves the team to the
    second epoch. Both team files come back in one since page: the desk lands the second epoch under the pin and does not follow
    K3. `mod` is the channel layer the desk loads; the lead keeps the product's. ---- */
@@ -6248,7 +6248,7 @@ async function crossEpochSent(mod) {
   await a.ch.stop();
   return out;
 }
-/* ---- removals made on a lead's two computers (rmo): Claude alpha's ruling of 2026-11-23 00:37. The lead's other computer opens
+/* ---- removals made on a lead's two computers (rmo). The lead's other computer opens
    the newest team file through a remaining desk's copy, by the lead's box; a team file of its own key at an epoch it cannot open
    there reaches it so, and its Studio then takes the key from that file's recovery copy (here, the key handed to it as that
    recovery would). A team file for an epoch this computer moved while the relay moved too is a fork: the relay's stands, the
@@ -6345,7 +6345,7 @@ async function rmoOnline(mod) {
   await a.ch.stop(); await b.ch.stop(); await dK.ch.stop(); await dX.ch.stop();
   return out;
 }
-/* The empty roster (Claude alpha's decision of 00:36, passed on by Claudius at 04:14): A takes off the last desk, so the new team file
+/* The empty roster: A takes off the last desk, so the new team file
    names none and no desk is sent a copy; the lead seals it to its own box as one more copy, so B, holding only key 1, still reaches it. */
 async function rmoEmpty(mod) {
   const w = await rmoTeam(mod, "e"), { K, k1 } = w;
@@ -7141,8 +7141,8 @@ if (partOn("p923a")) {
   }
 }
 
-/* ---- pg2: a catch-up lands the same mirror whatever the page size (the test architect's criterion for finding 1 of the relay
-   review, 2026-11-16), and the end of the list is an empty page, so a relay that cuts its pages loses nothing ("fewer than a
+/* ---- pg2: a catch-up lands the same mirror whatever the page size (finding 1 of the relay
+   review), and the end of the list is an empty page, so a relay that cuts its pages loses nothing ("fewer than a
    full page means there is no more", his criterion for his own finding). Each scene runs on a relay of its own whose page is a
    few items (limits.sinceMax) or the ordinary 1,000; a "cut" relay is that relay with plant:since-fill lifted, since as it
    served before it read past a row it leaves out. The client "as built before" is this file with plant:page-ends and
@@ -7504,7 +7504,7 @@ if (partOn("p_pg2")) {
   }
 }
 
-/* ---- pg3: THE CLIENT IN THE FIELD AGAINST THIS RELAY'S since (the test architect, 2026-11-17; Claude alpha's question of that night,
+/* ---- pg3: THE CLIENT IN THE FIELD AGAINST THIS RELAY'S since (the question
    whether the old client had ever been run against the new since, which decides whether the relay's half may deploy ahead of a
    client installer). The client is shell/relay/channel.cjs of engine abc58e9f, the desk build in use when the paging mend was
    made, kept as a fixture with its sha256 held here (a "before" read from a moving ref stops being one). It ends a catch-up and a
@@ -7512,7 +7512,7 @@ if (partOn("p_pg2")) {
    SINCE_MAX is set to the relay's page of four in a scratch copy, as pg2's client "as built before" is, so the rule is met with
    ten files and not a thousand. The scene: the lead's answer, which since leaves out, then nine files. ---- */
 const PG3_FIXTURE = { file: path.join(ROOT, "tests", "fixtures", "relay-channel-abc58e9f.cjs.txt"), from: "abc58e9f",
-  sha256: "012f1fd1ccaada1d0e530e80dfaa791dbde9f5e2d7fbaaed9218325ad01c47a6" };
+  sha256: "a3d31d0c60bbe97ba776231c8e51ffd24fd3180c61aa8c7f064a634f55807e34" };
 function pg3Client(page) {
   let text;
   try { text = fs.readFileSync(PG3_FIXTURE.file, "utf8").replace(/\r\n/g, "\n"); } catch { return { why: "the fixture is absent" }; }
@@ -7588,8 +7588,8 @@ if (partOn("p_pg3")) {
   }
 }
 
-/* ---- pg4: a file a catch-up held is let go only once it lands, is refused with a word said, or the relay says it is gone (the
-   test architect's criterion for the paging mend's return, 2026-11-17). A blob answered 200 without its description header, as a
+/* ---- pg4: a file a catch-up held is let go only once it lands, is refused with a word said, or the relay says it is gone (for
+   the paging mend's return). A blob answered 200 without its description header, as a
    proxy or gateway between desk and relay may leave it, lands under the description the catch-up listed where that is in hand,
    under the relay's list read again where it is not, and otherwise stays held for the next catch-up; one described as another id
    is a fault, not a file. The scenes are pg2's (pgAway), D1 back through a stand-in that strips the header on purpose. ---- */
@@ -8689,7 +8689,7 @@ if (partOn("p957")) {
         prog.applyBatch([item(seal("guide.ec", "v2", 2, 10, K2), 1)], ctx);
         prog.applyBatch([item(seal("Guide.ec", "v1", 1, 1, K1), 2)], ctx);
         /* Any case variant on disk holding v1, or more than one variant, is the harm: one file on a case-folding disk,
-           two on a case-sensitive one (the test architect's condition 1 of 2026-10-19). */
+           two on a case-sensitive one. */
         const variants = fs.readdirSync(root).filter(n => n.toLowerCase() === "guide.ec");
         const bodies = variants.map(n => fs.readFileSync(path.join(root, n), "utf8"));
         turned = bodies.indexOf("v1") >= 0 || variants.length > 1;
@@ -9410,7 +9410,7 @@ if (partOn("p961h")) {
   }
   
 
-/* ---- 990 and 991: the team after the sweep (Claude alpha's ruling of 2026-10-25, option (b)). Each scene runs on a relay of
+/* ---- 990 and 991: the team after the sweep (option (b)). Each scene runs on a relay of
    its own whose clock the legs move, with the channel module it is handed, so a plant below runs the same scene over a planted
    copy. 990: a paid team with two desks; past the sweep the relay holds nothing of it, and the lead takes one desk off while it
    is gone, with a new key; nothing is made again until the renewal. Renewed, the lead makes the space again under the same id and
@@ -10655,7 +10655,7 @@ if (partOn("p938")) {
       + pChainSame.detail + ", sha " + (pChainSame.back ? "restored" : "differs"));
 
     markPart("p938");
-    /* ---- a lead key in two hands (board 931 (7), the test architect's condition 2 of 2026-11-01): a desk never follows a stolen
+    /* ---- a lead key in two hands (board 931 (7), condition 2): a desk never follows a stolen
        key into a fork, and says when it sees one. K1 handed to K2 and to K3 are two successors of one key. ---- */
     async function liftBlobChannel(tag, fn) {
       const src = path.join(ROOT, "shell", "relay", "blob.cjs");
@@ -10812,7 +10812,7 @@ if (partOn("p938")) {
   }
 }
 
-/* ---- 1162: a computer back after the relay's deletion keep (Argon's relay review of 2026-11-01, finding 5, the test architect's
+/* ---- 1162: a computer back after the relay's deletion keep (the relay review, finding 5,
    condition). The relay keeps a deletion 30 days, then lists neither the file nor its deletion. On day 1 the lead retracts two
    catalogs and a joining desk withdraws its ask; the second computer of the lead has edited one of those catalogs while off. A
    desk back on day 11 learns by the deletion records, as it always has, with no whole list. A desk and the lead's second computer
@@ -10936,7 +10936,7 @@ if (partOn("p1162")) {
   }
 }
 
-/* ---- relay triage 5, the relay half (the test architect, 2026-11-01 13:26): the relay holds a removed desk's blobs for the
+/* ---- relay triage 5, the relay half: the relay holds a removed desk's blobs for the
    lead for REMOVED_KEEP_MS, and the lead's own channel takes, through createChannel and catchUp, what that desk sealed before
    the lead held the roster that leaves it off, inside that grace (1165a). A file the desk seals after it is refused removed
    (1165b, fifteen minutes after, past the ten a desk clock may run ahead), and so is the earlier file once the lead's clock is

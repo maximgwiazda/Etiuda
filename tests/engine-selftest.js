@@ -1221,7 +1221,7 @@ try {
 
   /* 28m. WHAT killTree ASKS taskkill FOR. 28g holds the selection and 28j the outcome, and neither
      sees the call: a killTree that read the table, reported the careful set and then killed with /T
-     passed every leg (the test architect's plant, 2026-09-30). Here every door of child_process is
+     passed every leg. Here every door of child_process is
      replaced before engine.js takes its functions: powershell answers 28g's table with the orphan in
      it, and any taskkill, by whichever door, is recorded and never run. So the orphan and its child
      are named in no call and no call carries /T. Patched to win32 where the host is not, since
@@ -1930,7 +1930,7 @@ Module.prototype._compile = function (content, filename) {
   let bash = "bash";
   if (process.platform === "win32") {
     const ex = cp.execFileSync("git", ["--exec-path"], { encoding: "utf8" }).trim();
-    /* Git for Windows keeps bash.exe in bin/; a git that ships only usr/bin/sh.exe (one Grok runs with) has git's
+    /* Git for Windows keeps bash.exe in bin/; a git that ships only usr/bin/sh.exe (one some agent shells run with) has git's
        own shell there, which runs the hook as git itself does. */
     bash = [["bin", "bash.exe"], ["usr", "bin", "bash.exe"], ["usr", "bin", "sh.exe"]]
       .map(p => path.join(ex, "..", "..", "..", ...p)).find(p => fs.existsSync(p)) || path.join(ex, "..", "..", "..", "bin", "bash.exe");
@@ -1956,7 +1956,7 @@ Module.prototype._compile = function (content, filename) {
     const script = fs.readFileSync(path.join(E.ROOT, "tools", "pre-commit"), "utf8");
     const REF = 'pub_ref="refs/remotes/origin/main"';
     /* The section's runs never inherit ETIUDA_SCAN_OFF from whoever runs the selftest, which would
-       stand a half down and turn the refusals below green or red for the wrong reason (Clément τ). */
+       stand a half down and turn the refusals below green or red for the wrong reason. */
     const quiet = { ...process.env };
     delete quiet.ETIUDA_SCAN_OFF;
     const scan = (text, msg, body) => {
@@ -2005,7 +2005,7 @@ Module.prototype._compile = function (content, filename) {
     const wide = stagedScan(script, "wide.txt", Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(NAME_LINE, "utf16le")]));
     const blob = stagedScan(script, "plain.bin", Buffer.from([0, 1, 2, 3, 0, 65, 66, 10]));
     const image = stagedScan(script, "image.bin", Buffer.concat([noise(2000), Buffer.from([0, 32]), Buffer.from("zqxwvname"), Buffer.from([32, 0]), noise(2000)]));
-    /* The line pinned from both sides and UTF-8 read (the Grok verdict on 251): Polish text with a NUL is read
+    /* The line pinned from both sides and UTF-8 read: Polish text with a NUL is read
        however little of it is ASCII; a blob that is not UTF-8 is read at 85 per cent printable and not at 60. */
     const POLISH = Buffer.from("Za\u017c\u00f3\u0142\u0107 g\u0119\u015bl\u0105 ja\u017a\u0144. ".repeat(3));
     const polish = stagedScan(script, "polish.txt", Buffer.concat([Buffer.from(NAME_LINE), POLISH, Buffer.from([0])]));
@@ -2063,7 +2063,7 @@ Module.prototype._compile = function (content, filename) {
        "34f control: reading the worktree's own list, the stale copy lets the name through (exit "
        + oldRead.code + "), which 34e's reader refuses");
 
-    /* 34g: THE REPOSITORY'S LIST OR NONE (Clément ο's read). With the repository's list taken
+    /* 34g: THE REPOSITORY'S LIST OR NONE. With the repository's list taken
        away, a worktree holding a correct copy of its own is refused for want of the list rather
        than judged by the copy, so no fallback to a private copy can creep back; and with no list
        anywhere the scan refuses, never passes. */
@@ -2080,7 +2080,7 @@ Module.prototype._compile = function (content, filename) {
        "34g with the repository's list gone, a worktree's own copy is not used (exit " + noCommon.code
        + ", refused for want of the list) and with no list anywhere the scan refuses (exit " + noList.code + ")");
 
-    /* 34h: A LIST THE SCAN CANNOT READ IS NO LIST (Clément ο's read). The list's path reaches awk
+    /* 34h: A LIST THE SCAN CANNOT READ IS NO LIST. The list's path reaches awk
        by the environment, so a GIT_DIR given in the platform's own spelling (backslashes on
        Windows) still finds it and the planted name is refused; and a list that reads as no entries
        refuses as a missing one does, instead of judging every line clean. Run from the lab's own
@@ -2095,7 +2095,7 @@ Module.prototype._compile = function (content, filename) {
     const native = scanEnv(script, NAMED, { GIT_DIR: path.join(lab, ".git") });
     /* The empty list is judged from the worktree, which declares no catalog, so its refusal can
        only be the name half's own: from the lab's checkout the quote half refuses every run, and a
-       scan that printed the warning but passed would still exit 1 there (Clément ο's delta read). */
+       scan that printed the warning but passed would still exit 1 there. */
     fs.writeFileSync(commonList, "# a list with no entries\n");
     const empty = scanIn(script, NAMED);
     fs.writeFileSync(commonList, "zqxwvname\n");
@@ -2104,7 +2104,7 @@ Module.prototype._compile = function (content, filename) {
        "34h with GIT_DIR in the platform's spelling the listed name is still refused (exit " + native.code
        + "), and a list of no entries refuses rather than passing (exit " + empty.code + ")");
 
-    /* 34i: NO DATE, NO STAND-DOWN (2026-10-13, Clément ρ's read). The scan runs with a `date` that
+    /* 34i: NO DATE, NO STAND-DOWN. The scan runs with a `date` that
        prints nothing. Then a missing list (from the worktree, which declares no catalog) and a
        missing catalog (from the lab's checkout) must each refuse, with ETIUDA_SCAN_OFF unset: an
        empty "today" equalled the unset variable, and both halves stood down with exit 0. The control
@@ -2156,7 +2156,7 @@ Module.prototype._compile = function (content, filename) {
        + " and " + catGoneOld.code + "), and without the date's shape the odd answer stands the name half down (exit "
        + oddGoneOld.code + "), which 34i's reader refuses");
 
-    /* 34k: A REAL DATE STILL STANDS A HALF DOWN (Clément τ's read). With the shell's own date and
+    /* 34k: A REAL DATE STILL STANDS A HALF DOWN. With the shell's own date and
        ETIUDA_SCAN_OFF set to it, a missing list stands the name half down (the worktree, which
        declares no catalog, then passes), and a missing catalog stands the quote half down (the lab's
        checkout, its list present, then passes). Without this, a hook that read the date in another
@@ -2195,7 +2195,7 @@ Module.prototype._compile = function (content, filename) {
        "34m control: reading the worktree's own root alone, the quote is refused only for want of a catalog (exit "
        + oldQuote.code + "), which 34l's reader refuses");
 
-    /* 34p and 34q: A SPACE IN THE CATALOG'S PATH IS NO SPLIT (the Grok verdict on 878). A second lab under a folder
+    /* 34p and 34q: A SPACE IN THE CATALOG'S PATH IS NO SPLIT. A second lab under a folder
        whose name holds a space, its catalog in the main tree, and a quote of it from a worktree. 34p: refused.
        34q is the old join as a control: the path splits at the space, nothing is matched, and the quote passes. */
     const spaced = path.join(tmp, "scan 878 space"), spacedWt = path.join(tmp, "scan 878 space wt");
@@ -2231,7 +2231,7 @@ Module.prototype._compile = function (content, filename) {
   }
 }
 
-/* 34z. THE HELD-BACK HOME (Claude alpha, 2026-11-22, before board 1016's purge). The catalog the quote scan holds back
+/* 34z. THE HELD-BACK HOME (before board 1016's purge). The catalog the quote scan holds back
    moves out of every tree, and tools/pre-commit learns where from .git/etiuda-held-back, one line naming a folder. It
    fails closed. In a throwaway repository with invented words and no catalog beside it: 34z1, no path file and nothing
    beside the engine is refused for want of a catalog; 34z2, a path file naming no folder, a folder not there, and an empty
@@ -2474,7 +2474,7 @@ Module.prototype._compile = function (content, filename) {
   }
 }
 
-/* ---- 36: THE REAL PROFILE WALL AND SAFETY LISTINGS (no-real-profile brief) ----------------- */
+/* ---- 36: THE REAL PROFILE WALL AND SAFETY LISTINGS ----------------- */
 {
   const snapshotFolder = dir => {
     if (!fs.existsSync(dir)) return null;
@@ -2519,7 +2519,7 @@ Module.prototype._compile = function (content, filename) {
       fs.chmodSync(unreadableDir, 0);
     }
     /* The folder must really be unreadable to this account before its refusal means anything: a hosted runner's account reads
-       it through the deny (hosted-area run 44998023724, shard 5, the test architect, 2026-11-22), and there 36c is not run. */
+       it through the deny (hosted-area run 44998023724, shard 5), and there 36c is not run. */
     let denied = false;
     try { fs.readdirSync(unreadableDir); } catch (e) { denied = true; }
     if (!denied) unreadableTested = null;

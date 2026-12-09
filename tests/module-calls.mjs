@@ -3147,7 +3147,7 @@ const CARD_B = {
 }
 
 /* ------------------------------------------------------------------ desk-look.js, a colleague's new card taken
-   A3H1, A3 (decisions 2026-10-07 22:11): a colleague's new card is taken by putting it on a category of this desk's,
+   A3H1, A3: a colleague's new card is taken by putting it on a category of this desk's,
    or on + to add hers where this desk lacks it, and given back. Driven through the module's own take and give-back,
    which the drag and its keyboard list both call; her file is invented here, and the pack is put back. */
 {
@@ -3227,7 +3227,7 @@ const CARD_B = {
    Board 814, S5: after a reply is sent, the card's own list (the catalog's, or the agent's in its place)
    is offered first in its order, then what this desk learnt follows that card, most often first, up to
    four places, each learnt one marked (ledger, the night of 4 October). The button shows the count for
-   the tab in front and pulses only when a step brings new replies (decisions 2026-10-01 10:29, 10:34).
+   the tab in front and pulses only when a step brings new replies.
    Every card here is invented; every global and hook set here is put back. */
 {
   /* The stand-ins go up before the dock is first imported: loading a module lets the frames the path's
@@ -3274,7 +3274,7 @@ const CARD_B = {
       return eq([said(ND.dockList("c-nd-b", liveOf(L1), [], new Set())), said(ND.dockList("c-nd-none", liveOf(L1), [{ id: "c-nd-b", n: 9 }], new Set())),
         said(ND.dockList("c-nd-6", liveOf(L1.concat([six])), [{ id: "c-nd-a", n: 9 }], new Set()))].join("|"), "||c-nd-b,c-nd-c,c-nd-d,c-nd-e");
     });
-  /* 8f (Maxim, 2026-10-05 18:26, "Fill with the desk's most-used cards"): what the list and the learnt replies
+  /* 8f: what the list and the learnt replies
      leave is topped up by the desk's copies, most first, each such row marked as offered by use. */
   check("next-dock.js", "814S1 places the list and the learnt replies leave are topped up by use, most first: never the card itself, one already offered or sent, a hidden card, one gone or one not copied; four in all",
     () => {
@@ -3625,7 +3625,7 @@ const CARD_B = {
       if (hadContains2 === undefined) delete lanesBox.contains; else lanesBox.contains = hadContains2;
     }
     await new Promise(r => setTimeout(r, 20));
-    /* A3H1, H1 (decisions 2026-10-07 22:11): the lanes become this conversation's history, each reply sent with its time,
+    /* A3H1, H1: the lanes become this conversation's history, each reply sent with its time,
        its language and its first words, the whole conversation rather than the last six, and how many since when and how
        long ago the last at the head. The clock is held here; the hours are read as the desk reads them, in local time. */
     const realNow = Date.now, at = (h, m) => new Date(2026, 9, 8, h, m, 0).getTime(), dot = " " + String.fromCharCode(0xb7) + " ";
@@ -3789,7 +3789,7 @@ const CARD_B = {
 }
 
 /* ------------------------------------------------------------------ the path's beads on each conversation tab
-   Board 814, S5 (decisions 2026-10-01 10:34): a filled bead for each reply sent along the conversation's chain
+   Board 814, S5: a filled bead for each reply sent along the conversation's chain
    and an open one while replies wait; a tab with no chain shows none. The chain is the run at the path's end in
    which each reply follows the one before on its card's list or by what the desk learnt. Invented cards only;
    every global set here is put back. */
@@ -4084,7 +4084,7 @@ const CARD_B = {
 }
 
 /* ------------------------------------------------------------------ card-margin.js, the card editor's margin
-   The fields read as chips and the two things a desk can check alone (Claudette's words of 2026-10-07, section C).
+   The fields read as chips and the two things a desk can check alone.
    The oracles: fill() in intent-text.js for which fields are filled, read as text; an unescape written here for the
    mirror; the promises of the words for the findings. Invented text only. */
 {
@@ -4163,7 +4163,7 @@ const CARD_B = {
       const text = "a {AGENTT} b {AGENTT}", f = one(text, "")[1];
       return eq(MG.marginReplace(text, f, f.sug), "a {AGENTT} b {AGENT}");
     });
-  check("card-margin.js", "1007mg8 the bubble speaks Claudette's words in both languages, a tab named by its label in straight quotes",
+  check("card-margin.js", "1007mg8 the bubble speaks the copywriter's words in both languages, a tab named by its label in straight quotes",
     () => {
       const f = { kind: "lang", l: "pl" }, g = { kind: "field", raw: "{NAME_VOCATIV}", sug: "{NAME_VOCATIVE}" };
       const en = [MG.marginHeading(f), MG.marginHeading(g)].join(" | ");
@@ -4331,7 +4331,7 @@ const CARD_B = {
 
 /* ------------------------------------------------------------------ deck.js, the Deck
    A card of two or more replies rests as its first with the rest tucked behind, and what an open deck reaches over
-   fades back (decisions 2026-10-07 21:30 and 22:28: the fade must be consistent, the same card always faded or
+   fades back (the fade must be consistent, the same card always faded or
    always not under the same deck). The oracles: the module's written contract (an edge 6px per depth under the
    front, three at most; a card counts as covered when its top lies under the reach, in the deck's column) computed
    here independently; and for the fade, the same layout reached by two histories, which must give one answer. The
@@ -5090,7 +5090,7 @@ const CARD_B = {
         } finally { w.restore(); }
       });
     /* The peek's click is the resting deck's alone: a deck still dealing gives its slabs no pointer, so a press aimed at the
-       front card's controls mid-deal is not caught by a reply in flight (D3, the test architect's edit of 2026-11-10). */
+       front card's controls mid-deal is not caught by a reply in flight. */
     check("deck.js", "1110dk7 a dealing deck's slabs take no pointer and a resting closed deck's peek does",
       () => {
         const css = fs.readFileSync(join(MODDIR, "..", "template.html"), "utf8");
@@ -5100,7 +5100,7 @@ const CARD_B = {
         return eq(got, "true,true");
       });
     /* A wheel focused from the keyboard draws its ring whole: the fade leaves the box for its words, so the ring is under no mask
-       (board 976, the test architect's edit of 2026-11-10). Read from the sheet, both drums. */
+       (board 976). Read from the sheet, both drums. */
     check("gender-turn.js", "1110wh1 a focused wheel's ring is under no mask and its words keep the fade, for the role and the gender drums",
       () => {
         const css = fs.readFileSync(join(MODDIR, "..", "template.html"), "utf8");
@@ -5671,7 +5671,7 @@ const CARD_B = {
     check("search-box.js", "1012k3 Ctrl+C in the search box copies the marked reply where nothing in the box is selected, as Enter does; a selection, or no reply marked, keeps the key's own meaning",
       () => eq([sel, caret, blurred, unmarked].join("|"), "0|!s1|true|1"));
 
-    /* 1012k4: the search box's own door to the ladder tells a held Escape apart too (Clément's read, hole 4); it closes every conversation, as the shortcut does */
+    /* 1012k4: the search box's own door to the ladder tells a held Escape apart too; it closes every conversation, as the shortcut does */
     box.value = "";
     start([["dp-a", "Anna"], ["dp-b", "Bartek"]], "dp-b");
     toastEl.textContent = ""; toastEl.innerHTML = ""; toastEl.classList.remove("show");
@@ -6103,7 +6103,7 @@ const CARD_B = {
     const behind = node({}, { dataset: { tid: "dp-b" } }); behind.up["#tabsBar .tab[data-tid]"] = behind;
     run(CX.ctxRowsFor(behind), "Close this tab");
     const closedBehind = [strip(), pax.value].join("/");
-    /* a tab BEFORE the one in front, whose typing is not yet kept (Clément's verdict on c0ecc74, his XIp1 and XIp2) */
+    /* a tab BEFORE the one in front, whose typing is not yet kept (XIp1 and XIp2) */
     start([["dp-a", "Anna"], ["dp-b", "Bartek"], ["dp-c", "Celina"]], "dp-c");
     pax.value = "Celina Nowak";
     const before = node({}, { dataset: { tid: "dp-a" } }); before.up["#tabsBar .tab[data-tid]"] = before;
@@ -7732,7 +7732,7 @@ const CARD_B = {
       return STAB.screenOn === "" && T.getActiveTabId() === "t-c2";
     });
 
-    // 31. a session saved while renaming was retired keeps its title inert (the test architect's edit of 965)
+    // 31. a session saved while renaming was retired keeps its title inert
     check("tabs.js", "965e1 a saved title with no customName restores as New chat, and the customer's name still names it", () => {
       T.tabs.splice(0, T.tabs.length);
       ST.ssSet(T.TAB_KEY, JSON.stringify({ v: 1, activeTabId: "t-old", tabs: [Object.assign(tab("t-old", ""), { title: "Old" })] }));
@@ -8205,7 +8205,7 @@ const CARD_B = {
     return true;
   });
 
-  /* THE STRIP'S ROWS (the designer's rule, 22:47): rows as even as possible, the longer row first, every row filling the
+  /* THE STRIP'S ROWS: rows as even as possible, the longer row first, every row filling the
      width, so no tile stands out and no cell is left empty. Six tracks serve one, two or three tiles to a row: a row of three
      spans 2 each, a row of two 3 each, a row of one 6. Five tiles are 2,2,2 then 3,3. */
   check("maintenance.js", "D5-6 the strip's rows are as even as possible, the longer first, each filling six tracks: five tiles span 2,2,2,3,3", () => {
@@ -8330,7 +8330,7 @@ const CARD_B = {
     return true;
   });
 
-  /* A TILE WITH NOTHING TO REPORT IS NOT DRAWN (Max, 2026-12-02: no sentences about nothing): a desk that has had no crash and no team
+  /* A TILE WITH NOTHING TO REPORT IS NOT DRAWN (no sentences about nothing): a desk that has had no crash and no team
      reads two tiles, a source that has something brings its own back, and the words that said nothing happened are gone. */
   check("maintenance.js", "D5-7 a tile whose source has nothing to report is not drawn, one with something is, and no tile says none recorded or ordinary", () => {
     const quiet = MN.mtHealthHtml();
@@ -8533,7 +8533,7 @@ const CARD_B = {
    window's size with 16 px of padding, the card centred in it, or top-aligned under .ed-placed, offset by its
    relative top and left, its width min(560, W - 32) and its height its content's, capped by min(92vh, 820px) and,
    placed, by --ed-room. Checks that once held dragging and a kept place now hold the rule that replaced them.
-   Pixels on a real screen and motion are the window's and Max's eye. */
+   Pixels on a real screen and motion are the window's and the owner's eye. */
 {
   const fs = await import("node:fs");
   const DL = await import(MOD("dialog.js"));
@@ -9441,7 +9441,7 @@ const CARD_B = {
           "card-editor.js:card,editors.js:category,editors.js:intent of 4 || false||| || true || ");
       });
 
-    /* ---- Board 1018: the desk's editors place themselves. The oracle is Max's rule of 21 November as the designer's sheet
+    /* ---- Board 1018: the desk's editors place themselves. The oracle is the rule as the designer's sheet
        draws it: 560 wide, 24 px apart, centred as a group with tops level while the window holds them all, else a stack whose
        heads step up 34 px from 8 px under the band, the one in hand in front; one button with a count; the showcase at half size. */
     const tplNow = () => fs.readFileSync(join(HERE, "..", "src", "template.html"), "utf8");

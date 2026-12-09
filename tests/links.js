@@ -62,7 +62,7 @@ function shellOutCalls() {
 }
 
 /* THE NODE ARM, `node tests/links.js open-external`: the floor's one check, that the shell holds exactly one call of
-   openExternal, read off the files with no window, so it runs at every merge (the test architect's FLOOR, 2026-10-28). */
+   openExternal, read off the files with no window, so it runs at every merge. */
 if (process.argv.slice(2).includes("open-external")) {
   const n = shellOutCalls().count;
   console.log((n === 1 ? "  ok   " : "  FAIL ") + "the shell holds exactly one call of openExternal, so the stub in the lab is the only way out: " + n);

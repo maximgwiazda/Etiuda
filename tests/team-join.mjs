@@ -1625,7 +1625,7 @@ try {
   /* RETIRED, the key step's removal: 15dl, "after It does not match, the card says what is true across withdrawing, read-only and landed states, with Load another catalog file and no Join a team (board 1017)". The doubted state existed only for a team barred with no leave kept, which only It does not match made. */
 
   // 15do: after Leave or It does not match, a withdrawal the relay refused because it no longer holds the request (a sweep, or
-  // past its keep) is said as that, never as withdrawn (the test architect's E5 on leave-while-waiting; Claudette's words, 21:11)
+  // past its keep) is said as that, never as withdrawn (the test architect's E5 on leave-while-waiting; the copywriter's words)
   const statusUnkeptEn = "Its request could not be withdrawn. The team leader may still see it until it expires.";
   const statusUnkeptPl = "Nie udało się wycofać prośby. Lider zespołu może ją widzieć do czasu jej wygaśnięcia.";
   const deskU1 = await relayDesk("e5-leave-unkept", { unkept: true }, { teamLeft: { [relayTeam]: "2026-09-01T08:30:00.000Z" }, teamBarred: [relayTeam], teamPins: {}, teamShown: {} });
@@ -1985,7 +1985,7 @@ try {
     "15cm a team catalog arriving opens automatically on a desk showing the sample catalog, and never over a real catalog the agent chose: sample "
     + loadedSample + ", real kept " + keptReal);
 
-  /* ---- a pilot team's first day: the test architect's conditions of 2026-11-01 on Argon's first-day review ---------- */
+  /* ---- a pilot team's first day: the conditions on the first-day review ---------- */
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   /* A copy of a page module with one plant line taken out, its imports pointed back at the tree, so it shares their state. */
   const plantedModule = async (file, tag) => {
@@ -2103,8 +2103,8 @@ try {
     && JSON.stringify(wrapped.loads) === JSON.stringify(["board.ec"]) && wrapped.compared && wrapped.after.indexOf(escPage(OPEN_EN)) >= 0,
     "987e a relay desk waiting at the door says what it waits for, in English and in Polish, and once it holds the key the team's"
     + " catalog opens on the empty desk with nothing pressed, the catalogs said open only then, and no key step shown: " + wrapSaid(wrapped));
-  /* 987r: with an older edition of the team's catalog in the mirror under a name listed first, the shell names the newest (the
-     test architect's C1 to the desk pilot: relayOpenFile took the first it found). */
+  /* 987r: with an older edition of the team's catalog in the mirror under a name listed first, the shell names the newest (relayOpenFile
+     took the first it found). */
   const olderA1 = JSON.stringify(sign(Object.assign(JSON.parse(A1), { rev: 0 }), lead.privateKey, LEAD.keyId));
   const newest = await wrapScene("f3-newest", null, TJ, [["a-older.ec", olderA1]]);
   check(JSON.stringify(newest.loads) === JSON.stringify(["board.ec"]), "987r with an older edition listed first, the shell opens the team's newest: " + JSON.stringify(newest.loads));
@@ -2124,7 +2124,7 @@ try {
     check(!!w && w.loads.length === 1, "962s5i4 lifting plant:open-many-none opens one of the two catalogs by itself (FAIL 962s5i3): " + (w ? JSON.stringify(w.loads) : "plant line absent"));
   }
   /* 987t: a higher rev any member sealed with the team's key, signed by a key that is not the pinned lead's or not signed at all,
-     is not the one opened; the lead's own lower rev is (Grok's review 16, finding 4). */
+     is not the one opened; the lead's own lower rev is (review 16, finding 4). */
   const memberHigh = JSON.stringify(sign(Object.assign(JSON.parse(A1), { rev: 5, name: "Lamp Shop, a member's" }), forger.privateKey, LEAD.keyId));
   const memberBare = JSON.stringify(Object.assign(JSON.parse(A1), { rev: 6, sig: undefined }));
   const memberRows = [["z-member.ec", memberHigh], ["z-member-bare.ec", memberBare]];
@@ -2199,7 +2199,7 @@ try {
     const settingsOn = SET.settingsBodyHtml();
     const libraryOn = MG.libraryActionsHtml();
     /* Board 1017 moved this: Join a team, the paste, once stood in Settings after the lead's key, in the Library after Load and in the
-       Menu; the paste stands on the empty desk alone now (Max, 2026-11-22 02:12: "Yes, remove it please."). */
+       Menu; the paste stands on the empty desk alone now. */
     const shown = settingsOn.indexOf('id="setJoinTeam"') < 0 && settingsOn.indexOf("Join a team") < 0 && settingsOn.indexOf("data-leave-team") >= 0
       && libraryOn.indexOf('id="mgImportCatalog"') >= 0 && libraryOn.indexOf('id="mgJoinTeam"') < 0 && menuJoin.hidden === true;
     const settingsBtn = { classList: { add: noop, remove: noop, contains: () => false }, setAttribute: noop, hidden: false };
@@ -3103,7 +3103,7 @@ try {
   }
 
   /* ---- Board 945 item 5: folder invitation wrap and signed refusal ----------------------------- */
-  /* RETIRED, P4 (the folder join, P2's folder invitations): the whole of board 945 item 5, a folder invitation's wrap and signed refusal (15dy and the checks after it up to Grok's review 8): the wrap and the refusal were files in the shared folder's invites/ folder, which no desk reads now. A relay invitation's wrap and refusal are tests/relay-channel.mjs and tests/relay-studio.mjs. */
+  /* RETIRED, P4 (the folder join, P2's folder invitations): the whole of board 945 item 5, a folder invitation's wrap and signed refusal (15dy and the checks after it up to review 8): the wrap and the refusal were files in the shared folder's invites/ folder, which no desk reads now. A relay invitation's wrap and refusal are tests/relay-channel.mjs and tests/relay-studio.mjs. */
   if (!FOLDER_JOIN_RETIRED) {
   const B_blob = nodeRequire(path.join(ROOT, "shell", "relay", "blob.cjs"));
   const safeSealWrap = opts => {
@@ -3708,8 +3708,8 @@ try {
     const afterTrust = trustOf(Dnw);
     const catRead = Dnw.api.readCatalog("lamps.ec");
     const nwState = await Dnw.join("state");
-    /* The rollback put the desk's own folder back and kept no key for the invitation's epoch on disk (the test
-       architect's read, 22:46): desk.json as written, not the shell's memory. */
+    /* The rollback put the desk's own folder back and kept no key for the invitation's epoch on disk:
+       desk.json as written, not the shell's memory. */
     const envAfter = Dnw.envelope();
     const ownKept = (envAfter.keys || {}).eCatalogFolder === (envBefore.keys || {}).eCatalogFolder;
     const noEpochKey = !(((envAfter.teamKeys || {})[TEAM] || {})["1"]);
@@ -3768,7 +3768,7 @@ try {
   }
 
   }
-  /* ---- Grok's review 8 of the desk's policy (findings 3, 2 and 6), Windows only: off it the shell reads no policy ---------- */
+  /* ---- review 8 of the desk's policy (findings 3, 2 and 6), Windows only: off it the shell reads no policy ---------- */
   /* 15r8a: what machine policy set and this desk cannot use is printed in Settings, first in the team section, in the shell's
      own sentences: a lead that is not 64 lower-case hex and the folder dropped beside it. A good key prints no such row. */
   await legTry("15r8a", async () => {
@@ -4522,7 +4522,7 @@ try {
           "1013rp3 lifting plant:receipt-drop leaves a recorded receipt on the relay: " + JSON.stringify(p3));
       }
 
-      /* ---- 1013n: an envelope this desk cannot open is dropped at the relay, so a teammate cannot fill the desk's room with it (N1 of the test architect) ---- */
+      /* ---- 1013n: an envelope this desk cannot open is dropped at the relay, so a teammate cannot fill the desk's room with it ---- */
       {
         const goodCard = Object.assign({}, sharedCard, { id: "u:n1-good" });
         const junkText = JSON.stringify({ kind: "etiuda-card-kept", card: "u:n1-junk", at: new Date().toISOString() });

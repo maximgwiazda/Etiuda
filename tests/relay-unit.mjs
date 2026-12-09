@@ -301,7 +301,7 @@ async function main() {
       && !/REVOKED/.test(top) && has(staging, /^# REVOKED, the root-signed list of revoked service keys: the chief of staff sets it at deploy\.$/m)
       && !/^REVOKED\s*=/m.test(toml),
       "979l the top of relay/wrangler.toml is the live Worker etiuda-relay-staging, its route etiuda.dev/relay/v1/*, its eu bucket and Durable Object, with no API_PREFIX, and [env.staging] names etiuda-relay-next, the route etiuda.dev/relay-staging/v1/*, the prefix, the eu bucket etiuda-relay-next and its Durable Object, and says it is deployed only by wrangler deploy --env staging, by a chief of staff, and REVOKED is named only as a comment the chief of staff sets at deploy, with no value");
-    /* Workers Logs on staging alone (Claude alpha, 2026-11-15): staging keeps the relay's own console lines, the migration's count among
+    /* Workers Logs on staging alone: staging keeps the relay's own console lines, the migration's count among
        them, with no per-request invocation record; the live block keeps its logs off, a production and privacy question. Each table
        is read with comments stripped, and an inline observability, logs or traces key anywhere counts against it. */
     const sameT = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -2382,7 +2382,7 @@ async function main() {
     check(eqA && eqB && eqC && eqKeep.turned && eqKeep.back, "974e lifting plant:create-trial-paid lets a repeat create take an unpaid grant over a running paid team, and the product file is never written: "
       + eqKeep.detail + ", sha " + (eqKeep.back ? "unchanged" : "CHANGED"));
 
-    /* ---- 975: a delegation runs one year, 366 days, and no longer (the test architect's F2, board 935; Maxim's word of 2026-10-20 11:51) ---- */
+    /* ---- 975: a delegation runs one year, 366 days, and no longer (F2, board 935) ---- */
     /* The number is written out here again, so the leg does not lean on the constant it checks. */
     const YEAR_MS = 366 * 86400000, FROM = T0 - HOUR;
     const spanRow = (tag, say, until, good) => ({ tag, say, [good ? "good" : "bad"]: [good
@@ -2410,7 +2410,7 @@ async function main() {
       + spanPlant.detail + ", sha " + (spanPlant.back ? "unchanged" : "CHANGED"));
   }
 
-  /* ---- 976: an upload is read only to the cap its session is granted (the test architect's K2) ---- */
+  /* ---- 976: an upload is read only to the cap its session is granted ---- */
 
   /* ---- 977: a team's grant lapses (board 935, slice G2, with the test architect's read of the plan): a paid team works to 30 days
      past its grant's until, reads to 90 and is then swept by its alarm; a trial's team stops at its until and is swept 30 days on; a
@@ -2696,7 +2696,7 @@ async function main() {
 
     /* A paid team presented a trial's grant ending 5 days after its own: refused trial-over-paid while the paid end is still to come, the
        row unchanged; a day past it, the trial's later until is kept and told, and the paid schedule still stands, working to the paid end
-       and 30 days, read-only to 90, swept then (E2 of the test architect's verdict). */
+       and 30 days, read-only to 90, swept then. */
     async function paidThenTrialScene(T) {
       const w = await lapseWorld(true, { T });
       at(w, -29 * DAY);
@@ -2728,7 +2728,7 @@ async function main() {
     }
 
     /* A read-only team's lead takes a departed desk off: a set that only removes is taken and the key loses its session; one that
-       adds a key, moves a kept key to another desk, or replaces a key is refused team-lapsed (E1 of the test architect's verdict). */
+       adds a key, moves a kept key to another desk, or replaces a key is refused team-lapsed. */
     async function withdrawScene(T) {
       const w = await lapseWorld(true, { T });
       at(w, 31 * DAY);
@@ -4048,7 +4048,7 @@ async function main() {
       + floorLift.detail + ", sha " + (floorLift.back ? "restored" : "differs"));
   }
 
-  /* ---- 935: one lead key holds at most 25 live teams (board 935 (7)). The count is this run's, recorded as Claudius's. ---- */
+  /* ---- 935: one lead key holds at most 25 live teams (board 935 (7)). The count is this run's. ---- */
   {
     const CAP = 25;
     const SAID = "This signing key already holds as many teams as the relay allows.";
@@ -4328,7 +4328,7 @@ async function main() {
         + how(deskLeadLift));
     }
 
-    /* THE OLD RELAY'S ROWS (findings 1 to 3 of the fourth Grok review of Part A, 3cc09cb5). 77a902d9 stored a desk's rows under
+    /* THE OLD RELAY'S ROWS (findings 1 to 3 of the fourth review of Part A, 3cc09cb5). 77a902d9 stored a desk's rows under
        whichever spelling its call sent, the raw public half among them. The store here holds what that relay wrote under raw halves,
        in the shapes of its own lines: an enrolled desk's dev: row (devices 672), a removed desk's gone: row over an invitation the lead
        registered before the removal (669), a bound desk's binding and the invitation its token hello spent (byToken 988, indexBinding
@@ -4439,7 +4439,7 @@ async function main() {
         + " file is never written: " + how(raceLift));
     }
 
-    /* THE FIFTH GROK REVIEW OF PART A (9d49440f), findings 1 to 4, as Claude alpha decided them.
+    /* THE FIFTH REVIEW OF PART A (9d49440f), findings 1 to 4, as decided.
        1: the older relay's devices() left gone: on the spelling a list dropped and dev: on the one it added, one desk under both. The
        removal wins at the rename, and the desk's live session ends in the same step: a session the older relay issued under the
        branch id is marked removed and its socket closed. */
@@ -4575,7 +4575,7 @@ async function main() {
         + " file is never written: " + how(reaffirmLift));
     }
 
-    /* The ledger's earlier window (the test architect's Grok read of db7889a9, finding 2): a retried create's repeat reserve returns
+    /* The ledger's earlier window (the read of db7889a9, finding 2): a retried create's repeat reserve returns
        BEFORE a later reserve's asks begin, and its create has not run yet, so that reserve finds the id dead. An id reaffirmed in this
        wake is kept whatever its ask answered: the create then writes a team that is on the list. */
     async function earlyRepeatScene(teamMod) {
@@ -4858,7 +4858,7 @@ async function main() {
     check(heldLift.turned && heldLift.back, "933n lifting plant:held-lead prevents dead team reaping on lead bound: " + how(heldLift));
 
     // 933p: after a genuine K1 to K2 move, a genuine K1-signed move to K3 is refused and the team's lead stays K2
-    // (board 931 (7), the test architect's condition 1 of 2026-11-01). The refusal is the move's signature judged under the
+    // (board 931 (7), condition 1). The refusal is the move's signature judged under the
     // lead the team has now, so it holds with no line of its own: plant:lead-move-sig is the guard, proved here as 933j proves it.
     const forkMove = async () => {
       const wFk = await world();
@@ -4880,7 +4880,7 @@ async function main() {
     check(forkLift.turned && forkLift.back, "933q lifting plant:lead-move-sig takes a K1-signed move to K3 after K1 handed to K2: " + how(forkLift));
   }
 
-  /* ---- 1101: the relay core's part of Argon's relay review of 2026-11-01: a devices list read from an older team file (1), an
+  /* ---- 1101: the relay core's part of the relay review: a devices list read from an older team file (1), an
      older grant and a repeat create (7), and a refused move (3 (2)) ---- */
   {
     const T0R = 1800000000000;
@@ -5022,7 +5022,7 @@ async function main() {
     }
   }
 
-  /* ---- 1160 and 1161: the relay core's second part of Argon's relay review of 2026-11-01: an ended invitation's id and one noisy
+  /* ---- 1160 and 1161: the relay core's second part of the relay review: an ended invitation's id and one noisy
      key fill nothing the team shares (6), and a desk taken off gives back its blobs (4) ---- */
   {
     const T0R = 1800000000000, SMALL = 4112;
@@ -5231,8 +5231,8 @@ async function main() {
     }
   }
 
-  /* ---- rv3 and rv7: the relay core's part of Argon's relay review of 2026-11-16, its findings 3 and 7 as the test architect
-     reproduced them. rv3: nothing a removed desk sends through an invitation lets go of what the hold keeps for the lead. rv7: an
+  /* ---- rv3 and rv7: the relay core's part of the relay review, its findings 3 and 7 as
+     reproduced. rv3: nothing a removed desk sends through an invitation lets go of what the hold keeps for the lead. rv7: an
      invitation holds at most one live row of its own at a time, a new request burying that invitation's earlier withdrawal. ---- */
 
   /* ---- 1153: the previous release's requests, kept frozen in relay/test/previous/, cut off at the seat rule (the version policy's
@@ -6321,7 +6321,7 @@ async function main() {
       check(base && p.turned && p.back, line + ": " + p.detail.split("\n")[0] + ", sha " + (p.back ? "unchanged" : "CHANGED"));
     }
 
-    /* WHILE THE MIGRATION HAS NOT COMMITTED, NO NEW DESK IS LET IN (Claude alpha, on the hole named in addendum 7). The step is planted
+    /* WHILE THE MIGRATION HAS NOT COMMITTED, NO NEW DESK IS LET IN (the hole named in addendum 7). The step is planted
        to throw while a switch is on, so every request's retry throws again. Meanwhile a door knock by a desk removed under its raw half,
        and a token hello on an invitation the lead registered before that removal, answer the relay's temporary 503 and spend nothing;
        an enrolled desk's read and the lead's upload still answer. Once the switch is off the next request's retry commits: the removed
@@ -6509,7 +6509,7 @@ async function main() {
     check(alarmRaceOk(race), "1013p a reserve taken while the lead's alarm asks its teams stays on the list the alarm keeps, and the dead id the"
       + " alarm found still goes: " + JSON.stringify(race));
 
-    /* Finding 4 of the fifth Grok review, in the alarm: a listed team the alarm asked dead, reserved again while it asked and holding
+    /* Finding 4 of the fifth review, in the alarm: a listed team the alarm asked dead, reserved again while it asked and holding
        by the write, stays on the list. */
     async function alarmReaffirmScene(T) {
       const M = T || TEAM13;
@@ -6640,8 +6640,8 @@ async function main() {
       + WIRE_SHA.slice(0, 12) + ": " + sha(wire).slice(0, 12));
   }
 
-  /* ---- pg1: "fewer than a full page means there is no more", true of every page since serves (the test architect's criterion,
-     2026-11-16). A row since leaves out, the lead's answer to a join request above all, is read past, so a page holds a full
+  /* ---- pg1: "fewer than a full page means there is no more", true of every page since serves.
+     A row since leaves out, the lead's answer to a join request above all, is read past, so a page holds a full
      page of items or every item left; the lead's held rows keep their order; and one request reads a stated number of rows at
      most. The page is a few items here (limits.sinceMax), 1,000 in pg1b. ---- */
   {

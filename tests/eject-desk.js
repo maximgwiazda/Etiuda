@@ -1,11 +1,11 @@
-/* EJECT LEAVES THE WINDOW ANSWERING: Max's report of 2026-11-04 11:44, Settings, Catalog & Data, Eject on the active row froze
+/* EJECT LEAVES THE WINDOW ANSWERING: Settings, Catalog & Data, Eject on the active row froze
  * the desk until the process was killed.
  *
  *   node tests/eject-desk.js
  *
  * WHAT IT PROVES. A real window, a sandbox profile, two catalogs in the folder and one loaded: the row's Eject answers, the
  * page still runs a script within the bound, the Library stays with no row marked, and Ctrl+Shift+M still opens the maintenance
- * screen, which is what Max found dead.
+ * screen, which is what was found dead.
  *
  * WALLED BEHIND THE WINDOW WALL. Never opens a window when the variable is not set.
  *

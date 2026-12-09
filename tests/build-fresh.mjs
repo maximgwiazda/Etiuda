@@ -124,7 +124,7 @@ if (tracked) {
    dash in the artefact; for four days two stood in it (a character class in src/modules/manage.js, 2026-11-11 to fold 97)
    and no area leg said so, so no release could have been cut. The same characters, built from char codes for the reason
    release.mjs gives: a dash written into this tracked file would be the thing refused. Each hit is named by the module
-   banner above it, which is where the source is (the test architect, 2026-11-15). */
+   banner above it, which is where the source is. */
 {
   const DASHES = new RegExp('[' + String.fromCharCode(0x2013, 0x2014) + ']', 'g');
   const page = first[OUTPUTS.indexOf(OUT_FILE)].toString('utf8');

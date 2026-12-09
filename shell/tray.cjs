@@ -100,7 +100,7 @@ function notifyFirstClose(opts) {
 
 /** Build start-with-Windows login item settings, including --hidden argument. */
 /* Under this desk's own name (Electron's `name` on Windows), never Electron's default id, which follows an AppUserModelId the
-   desk sets only when a notification shows (the test architect's hold of 23:29). `opts.name` names another, for clearing an
+   desk sets only when a notification shows. `opts.name` names another, for clearing an
    earlier build's value. */
 function buildLoginItemSettings(enabled, opts) {
   const openAtLogin = !!enabled;

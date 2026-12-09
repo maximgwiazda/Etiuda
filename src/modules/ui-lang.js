@@ -1101,7 +1101,7 @@ UI_STRINGS.pl={
   "Preparing the catalog for search by meaning; word search works meanwhile.":"Trwa przygotowanie katalogu do wyszukiwania według znaczenia; w tym czasie działa wyszukiwanie po słowach.",
   "The model ranks the search beside word matches, on this computer":"Model porządkuje wyniki obok dopasowań słów, na tym komputerze",
   "Off, it matches words only.":"Wyłączone dopasowuje tylko słowa.",
-  /* The organisation's model (board 992): the copywriter's words, 2026-11-11, but for the lines marked as placeholders. */
+  /* The organisation's model (board 992): the copywriter's words, but for the lines marked as placeholders. */
   "Sends the selected message, with up to 12 short pieces of the cards being ranked, to the organisation's model at {HOST} and suggests the intents it is closest to. Off, suggestions come from matching words.":"Wysyła zaznaczoną wiadomość, razem z najwyżej 12 krótkimi fragmentami porządkowanych kart, do modelu organizacji pod adresem {HOST} i proponuje najbliższe jej intencje. Wyłączone: propozycje wynikają z dopasowania słów.",
   "The organisation's model ranks the suggestions. The selected message and up to 12 short pieces of the cards are sent to {HOST}.":"Model organizacji ustala kolejność propozycji. Zaznaczona wiadomość i najwyżej 12 krótkich fragmentów kart trafiają do {HOST}.",
   "Suggestions from the organisation's model":"Propozycje z modelu organizacji",
@@ -1160,7 +1160,7 @@ UI_STRINGS.pl={
   "That model name could not be kept, so the one before stands.":"Tej nazwy modelu nie udało się zachować, więc obowiązuje poprzednia.",
   "The new key could not be saved. The previous key is still in use.":"Nie udało się zapisać nowego klucza. Nadal obowiązuje poprzedni.",
   "The setting could not be saved.":"Nie udało się zapisać ustawienia.",
-  // placeholder: Claudette, this line, which her words do not cover
+  // placeholder: the copywriter's, this line, which her words do not cover
   "Not sent. No key is saved for this address.":"Nie wysłano. Dla tego adresu nie zapisano klucza.",
   "The saved key belonged to the previous service or address and was removed. Enter a key for this one in the Key field.":"Zapisany klucz należał do poprzedniej usługi lub adresu i został usunięty. Klucz dla nowego adresu należy wpisać w polu Klucz.",
   "{HOST} could not be reached, so the connection is not confirmed.":"Nie udało się połączyć z {HOST}, więc połączenie nie zostało potwierdzone.",
@@ -1565,13 +1565,13 @@ UI_STRINGS.pl={
   "Everything else on this desk works as before; only signing in waits.":"Wszystko inne na tym stanowisku działa jak dotąd; czeka tylko logowanie.",
   "Everything else on this desk works as before.":"Wszystko inne na tym stanowisku działa jak dotąd.",
   "Etiuda keeps working with the catalog it has.":"Etiuda działa dalej na katalogu, który już ma.",
-  /* The desk waits for machine policy to be read, or machine policy names another lead (the copywriter, B6). */
+  /* The desk waits for machine policy to be read, or machine policy names another lead. */
   "Waiting for the organisation's settings":"Oczekiwanie na ustawienia organizacji",
   "Etiuda could not yet read what the organisation's IT set for this computer, so signing in waits. It tries again by itself, every few seconds at first and then once a minute, and everything already on this computer works as before.":"Etiuda nie mogła jeszcze odczytać tego, co dział IT organizacji ustawił dla tego komputera, więc logowanie czeka. Sama ponawia próbę, najpierw co kilka sekund, potem raz na minutę, a wszystko, co już jest na tym komputerze, działa jak dotąd.",
   "Not sent: Etiuda could not yet read what the organisation's IT set for this computer.":"Nie wysłano: Etiuda nie mogła jeszcze odczytać tego, co dział IT organizacji ustawił dla tego komputera.",
   "Your organisation has assigned this computer to a different team leader. Contact: {CONTACT}.":"Organizacja przypisała ten komputer do innego lidera zespołu. Kontakt: {CONTACT}.",
   "Your organisation has assigned this computer to a different team leader. Contact your IT department.":"Organizacja przypisała ten komputer do innego lidera zespołu. Należy skontaktować się z działem IT.",
-  /* Another account refused on a managed computer (the copywriter, B1). */
+  /* Another account refused on a managed computer. */
   "This computer stays with the account it has.":"Ten komputer zostaje przy koncie, które już ma.",
   "Your organisation manages the accounts on this computer, so another account cannot sign in here; nothing changed. To ask about it: {CONTACT}.":"Organizacja zarządza kontami na tym komputerze, więc nie można się tu zalogować innym kontem; nic się nie zmieniło. W tej sprawie: {CONTACT}.",
   "Your organisation manages the accounts on this computer, so another account cannot sign in here; nothing changed. The organisation's IT department decides which account is used here.":"Organizacja zarządza kontami na tym komputerze, więc nie można się tu zalogować innym kontem; nic się nie zmieniło. O tym, jakie konto jest tu używane, decyduje dział IT organizacji.",
@@ -1666,7 +1666,7 @@ UI_STRINGS.pl={
   "Signing out frees this computer's place on the account.":"Wylogowanie zwalnia miejsce tego komputera na koncie.",
   "today, {TIME}":"dziś, {TIME}",
   "No seat is free on the organisation's licence just now.":"W licencji organizacji nie ma teraz wolnego miejsca.",
-  // the copywriter's, the four lines below
+  // The copywriter's, the four lines below
   "The organisation's Etiuda licence gives a seat to each person its team leaders add.":"Licencja Etiudy tej organizacji daje miejsce każdej osobie dodanej przez jej liderów zespołów.",
   "The team leader invites this account by its email address. The invitation appears here.":"Lider zespołu zaprasza to konto na jego adres e-mail. Zaproszenie pojawi się tutaj.",
   "Address not verified by {PROVIDER}. The team leader confirms it next: {LEAD}. This computer then takes its seat automatically.":"Adres nie został potwierdzony przez {PROVIDER}. Teraz potwierdza go lider zespołu: {LEAD}. Potem ten komputer automatycznie zajmie miejsce.",
@@ -1690,47 +1690,47 @@ UI_STRINGS.pl={
   "The team no longer includes this desk":"To stanowisko nie należy już do zespołu",
   "{TEAM} no longer includes this desk":"To stanowisko nie należy już do zespołu {TEAM}",
   "The catalog opens automatically once the team leader accepts this desk again.":"Katalog otworzy się automatycznie, gdy lider zespołu ponownie przyjmie to stanowisko.",
-  /* Claudette's words, 2026-10-27. */
+  /* The copywriter's words. */
   "This desk is no longer a member of the team. Ask the team leader to admit it again.":"To stanowisko nie należy już do zespołu. Należy poprosić lidera zespołu o ponowne przyjęcie.",
-  /* Claudette's words, 2026-10-27. */
-  /* Claudette's words, 2026-10-27. */
+  /* The copywriter's words. */
+  /* The copywriter's words. */
   "Withdrawing the request. The team leader may still see it for a short time.":"Trwa wycofywanie prośby. Lider zespołu może ją jeszcze przez chwilę widzieć.",
-  /* Claudette's words, 2026-10-27. */
-  /* Claudette's words, 2026-10-27. */
+  /* The copywriter's words. */
+  /* The copywriter's words. */
   "The request is withdrawn once the team's licence is renewed. Until then the team leader may still see it.":"Prośba zostanie wycofana po odnowieniu licencji zespołu. Do tego czasu lider zespołu może ją jeszcze widzieć.",
-  /* Claudette's words, 2026-10-27. */
+  /* The copywriter's words. */
   "This desk has left the team and keeps nothing the invitation gave it.":"To stanowisko opuściło zespół i nie ma już niczego, co dało mu zaproszenie.",
   "Its request is being withdrawn. The team leader may still see it for a short time.":"Prośba jest wycofywana. Lider zespołu może ją jeszcze przez chwilę widzieć.",
   "Its request is withdrawn once the team's licence is renewed. Until then the team leader may still see it.":"Prośba zostanie wycofana po odnowieniu licencji zespołu. Do tego czasu lider zespołu może ją jeszcze widzieć.",
   "Its request is withdrawn, and the team leader no longer sees it.":"Prośba została wycofana i lider zespołu już jej nie widzi.",
-  /* Claudette's words, 2026-10-27 21:11. */
+  /* The copywriter's words. */
   "Its request could not be withdrawn. The team leader may still see it until it expires.":"Nie udało się wycofać prośby. Lider zespołu może ją widzieć do czasu jej wygaśnięcia.",
   "To join, a new invitation from the team leader is needed.":"Aby dołączyć, potrzebne jest nowe zaproszenie od lidera zespołu.",
-  /* Claudette's words, 2026-10-27 01:23. */
+  /* The copywriter's words. */
   "A new invitation from the team leader is required to rejoin.":"Ponowne dołączenie wymaga nowego zaproszenia od lidera zespołu.",
-  /* Claudette's words, 2026-11-19 (board 1014): joining, already on a team, Team catalog, and Private mark. */
+  /* The copywriter's words (board 1014): joining, already on a team, Team catalog, and Private mark. */
   "Team catalog":"Katalog zespołowy",
   "Private":"Prywatny",
   "The team leader sees nothing of this catalog: its name, revision, content, the changes made here, or that it is used. Marking it Private withdraws what this desk shared of it. What the team leader's Studio already received stays there.":"Lider zespołu nie widzi niczego z tego katalogu: nazwy, wersji, treści, zmian wprowadzonych na tym stanowisku ani tego, że jest tu używany. Oznaczenie jako Prywatny wycofuje to, co stanowisko z niego udostępniło. To, co Studio lidera zespołu już otrzymało, pozostaje w Studiu.",
   "This catalog is no longer private: the team leader can now see it, its content and this desk's changes to it.":"Ten katalog nie jest już prywatny: lider zespołu może teraz widzieć ten katalog, jego treść i zmiany wprowadzone w nim na tym stanowisku.",
   "Newest revision {E}, published {WHEN}. Team message: {AGE}.":"Najnowsza wersja {E}, opublikowana {WHEN}. Wiadomość zespołu: {AGE}.",
   "No revision is published for this team yet. The first opens here automatically.":"Ten zespół nie ma jeszcze opublikowanej wersji. Pierwsza otworzy się tu automatycznie.",
-  /* Claudette's words, 2026-11-11, board 989: a network that refuses the relay's push socket, on the team's row and its hover. */
+  /* The copywriter's words, board 989: a network that refuses the relay's push socket, on the team's row and its hover. */
   "On this network the team's updates arrive about once a minute, not live.":"W tej sieci aktualizacje zespołu docierają mniej więcej co minutę, a nie na bieżąco.",
   "This network blocks the live connection. Etiuda checks for updates about once a minute instead.":"Ta sieć blokuje połączenie na żywo. Etiuda sprawdza aktualizacje mniej więcej co minutę.",
-  /* Claudette's words, 2026-11-17, a team file naming a relay this build does not use: one sentence and the next, on the row whole. */
+  /* The copywriter's words, a team file naming a relay this build does not use: one sentence and the next, on the row whole. */
   "{TEAM} uses a service this Etiuda does not support, so this desk no longer receives its updates.":"{TEAM} korzysta z usługi, której ta Etiuda nie obsługuje, więc stanowisko nie otrzymuje już aktualizacji zespołu.",
   "Ask the team leader for a new invitation.":"Należy poprosić lidera zespołu o nowe zaproszenie.",
   "Another catalog of the team has a newer revision.":"Inny katalog zespołu ma nowszą wersję.",
   "Other catalogs of the team with a newer revision: {N}.":"Inne katalogi zespołu z nowszą wersją: {N}.",
   "At the request of the team leader's Studio, a copy of the catalog in use here was sent to the team.":"Na prośbę Studia lidera zespołu przesłano zespołowi kopię katalogu używanego na tym stanowisku.",
   "At the request of the team leader's Studio, a copy of the catalog in use here was sent to the team leader alone.":"Na prośbę Studia lidera zespołu przesłano kopię katalogu używanego na tym stanowisku wyłącznie liderowi zespołu.",
-  /* Claudette's words, 2026-11-08: said where a catalog is marked private or the lead's switch goes off. */
+  /* The copywriter's words: said where a catalog is marked private or the lead's switch goes off. */
   "The copy of this catalog shared with the team has been withdrawn. What the team leader has already opened cannot be withdrawn.":"Kopia tego katalogu udostępniona zespołowi została wycofana. Tego, co zostało już otwarte przez lidera zespołu, nie można wycofać.",
   /* The copywriter's words: the copy the relay channel kept beside the team's edition. */
   "{FILE} was not sent to the team: the team's revision had changed in the meantime, from another computer or from an earlier send of this one. It is kept beside the catalog in the team's folder on this computer, and can be opened and published again if it is the revision wanted.":"Pliku {FILE} nie wysłano zespołowi: wydanie zespołu zmieniło się w międzyczasie, z innego komputera albo po wcześniejszym wysłaniu z tego. Plik zostaje obok katalogu w folderze zespołu na tym komputerze; można go otworzyć i opublikować ponownie, jeśli to właściwe wydanie.",
   "More files kept the same way: {N}.":"Więcej plików zachowanych w ten sam sposób: {N}.",
-  /* Claudette's words, 2026-10-27 */
+  /* The copywriter's words */
   "Updates for this team are paused. Notify the team leader.":"Aktualizacje tego zespołu są wstrzymane. Należy powiadomić lidera zespołu.",
   "Notify the team leader.":"Należy powiadomić lidera zespołu.",
   "Updates for this team are paused because its signature cannot be trusted. Notify the team leader.":"Aktualizacje tego zespołu są wstrzymane, ponieważ jego podpis budzi wątpliwości. Należy powiadomić lidera zespołu.",
@@ -1824,7 +1824,7 @@ UI_STRINGS.pl={
   "Etiuda works on this computer until {DATE}, then stops. A purchase, or a team leader adding this account, restores the seat.":"Etiuda działa na tym komputerze do {DATE}, a potem się zatrzyma. Miejsce przywróci zakup albo dodanie tego konta przez lidera zespołu.",
   "Seat ended {ENDED} · Etiuda stops {DATE}":"Miejsce wygasło {ENDED} · Etiuda zatrzyma się {DATE}",
   "This account's seat has ended; Etiuda stops on {DATE}.":"Miejsce tego konta wygasło; Etiuda zatrzyma się {DATE}.",
-  /* A seat taken back: the copywriter's words, 22 November 2026. */
+  /* A seat taken back: the copywriter's words. */
   "This account's seat on the team has been taken back.":"Miejsce tego konta w zespole zostało odebrane.",
   "Signed out by a newer sign-in":"Wylogowano po nowszym logowaniu",
   "This account signed in on another computer. Sign in again to use Etiuda here.":"To konto zalogowało się na innym komputerze. Aby korzystać tu z Etiudy, należy zalogować się ponownie.",

@@ -2,10 +2,10 @@
  *
  *   node tests/library-switch.mjs [--engine <file>]
  *
- * The case is Max's (2026-11-14 18:52): "When I'm on a different tab (chat tab, or Settings tab), and then click on a
- * Library tab that's open beside, it takes significant fraction of a second for it to switch. The same with clicking on
- * different section within the Library. That's not the case with Settings tab - everything reacts pretty much instantly
- * there." The delay was the Library drawn afresh on every such press: every section of it, about ten thousand elements
+ * The case: from a different tab (the chat tab or Settings), a click on a
+ * Library tab that is open beside it took a significant fraction of a second to switch, and so did a click on a
+ * different section within the Library, while Settings reacted almost instantly.
+ * The delay was the Library drawn afresh on every such press: every section of it, about ten thousand elements
  * over a catalog of real size, parsed, translated, wired and measured, for one section shown.
  *
  * WHAT IS MEASURED. Each press is a real click, five of each. Two numbers per press:

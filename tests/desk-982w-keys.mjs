@@ -1,5 +1,5 @@
-/* Board 982: the keyboard on the new screens, ROLE suggestions, Categories & cards and Settings (the test architect's
- * keyboard pass of 2026-11-11). The criterion: "everything a pointer can do on these screens a keyboard can do, focus is
+/* Board 982: the keyboard on the new screens, ROLE suggestions, Categories & cards and Settings.
+ * The criterion: "everything a pointer can do on these screens a keyboard can do, focus is
  * always visible and never lost after an action".
  *
  *   node tests/desk-982w-keys.mjs

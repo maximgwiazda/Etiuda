@@ -1,4 +1,4 @@
-/* WHAT A GATE LISTED (the test architect, 2026-11-16). Loaded into every node process of an area gate through NODE_OPTIONS
+/* WHAT A GATE LISTED. Loaded into every node process of an area gate through NODE_OPTIONS
    (--import), by tools/gate-run.mjs, when ETIUDA_LISTED_OUT names a file. It writes "loaded" once, and "tests <why>" the first
    time the process lists something a change under tests/ could alter:
      - a folder listing (readdir, opendir, glob, cp) of the repository's root, of tests/ or of a folder under it;

@@ -109,7 +109,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
   if (!existsSync(exe)) bad.push(exe + ' is not there, so no fuse was read from it');
   else for (const line of await fuseProblems(exe, wantedFuses())) bad.push('fuse: ' + line);
   /* The tray's picture on Linux is read from the asar at run time (shell/main.js trayIcon); a build without it makes a
-     desk with no tray, which quits on close (Max's Windows finding of 2026-11-09, the same gap). A listing that throws
+     desk with no tray, which quits on close (the same gap). A listing that throws
      leaves nothing listed, so the check fails closed. */
   let packed = [];
   try { packed = (await import('@electron/asar')).listPackage(join(DIST, 'linux-unpacked', 'resources', 'app.asar')).map(p => p.replace(/\\/g, '/')); } catch {}

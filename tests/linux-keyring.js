@@ -9,8 +9,8 @@
  * is launched twice on one lab profile and asked for its branch key through the page's own door (E_HOST.branchIdentity),
  * and what it kept is read from the lab's desk.json: "djEx" (v11) is sealed with the keyring's key, "djEw" (v10) with
  * the password built into Chromium, which is plain text in all but name.
- * What each leg holds (the scenarios are Claude gamma's of 8 and 10 October 2026, lead-engineer-2026-10-08-linux-keyring.md
- * and lead-engineer-2026-10-11-keyring-measure.md on claude/gamma):
+ * What each leg holds (the scenarios measured on Linux):
+ *
  *   lk1a GNOME with an unlocked keyring: no switch is added, both private keys are sealed djEx, the same key comes back
  *        at the second launch
  *   lk1b no desktop named, with a keyring: the shell adds the switch, says so, and seals djEx
@@ -123,7 +123,7 @@ async function launchOnce(lab, prog, env, seen) {
   stop = true;
   await watch;
   killAll(child.pid);
-  /* The stale port file goes, or the second launch would read the first's (Claude gamma, 8 October). */
+  /* The stale port file goes, or the second launch would read the first's. */
   try { fs.unlinkSync(path.join(ud, "DevToolsActivePort")); } catch { /* none */ }
   return { id: id && id.id || null, why, said: out.join("") };
 }

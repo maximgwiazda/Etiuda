@@ -12,7 +12,7 @@ const CHALLENGE_MS = 5 * 60 * 1000;
 const SESSION_MS = 30 * 60 * 1000;
 const CALL_SKEW_MS = 5 * 60 * 1000;
 /* The longest a delegation may run, from to until: one year, counted as 366 days so that a calendar year with a leap day passes
-   (Maxim, 2026-10-20: a delegation from the root key to the licence service's key runs one year). */
+   (a delegation from the root key to the licence service's key runs one year). */
 const DELEGATION_MAX_MS = 366 * 86400000;
 const KEEP_MS = 30 * 24 * 60 * 60 * 1000;
 /* How long a desk taken off leaves its blobs readable by the lead alone, counted toward nothing, before they are deleted. Only time the
@@ -81,7 +81,7 @@ const CERT_SPAN_MS = 30 * 24 * 60 * 60 * 1000;
    service sets): a desk's run-out certificate is refused only once the team holds evidence, newer than its end by at least this
    margin, that the licence service and Microsoft were proving people after it ran out. */
 const SEAT_MARGIN_MS = 60 * 60 * 1000;
-/* A POOLED DESK's certificate runs a day (a shared or non-persistent machine; Claude alpha's ruling of 2026-11-14 01:07), so past the
+/* A POOLED DESK's certificate runs a day (a shared or non-persistent machine), so past the
    margin it is still honoured for POOLED_GRACE_MS after its end, but only while the team's newest evidence is SEAT_QUIET_MS old: a
    service that proved anyone recently would have renewed it, so a pooled desk taken over while the service works is cut as any desk. */
 const POOLED_GRACE_MS = 72 * 60 * 60 * 1000;
@@ -204,8 +204,8 @@ const GRANT_FIELDS = ["kind", "format", "lead", "issued", "until", "paid", "sig"
 const SEATS_FIELDS = ["licence", "live"], RELEASE_FIELDS = ["licence", "release"];
 /* `freed`, beside licence and live where present: the pooled desks the service freed within the grace's span, each {key, at}, its key
    and the instant it was freed (at most the grant's issue). A certificate on a named key issued before that instant is refused outright,
-   whatever the grace, while a grant names it; one issued at or after it beats the name, so a desk its person comes back to opens (the
-   test architect's read). At most FREED_MAX, keys distinct, as many as a team holds desks (KEYS_MAX), so a large company's pooled desks,
+   whatever the grace, while a grant names it; one issued at or after it beats the name, so a desk its person comes back to opens.
+   At most FREED_MAX, keys distinct, as many as a team holds desks (KEYS_MAX), so a large company's pooled desks,
    each freed every morning, all fit: a thousand entries are about 95 KB, inside JSON_MAX and a stored value's 128 KiB. */
 const FREED_MAX = KEYS_MAX;
 /* An ordinary licence's freed desks: `freed`, a top-level field only on a grant without seats (seats always mean a seat-counted
@@ -245,13 +245,13 @@ const MAY_MAX = 16;
 
 const plain = v => !!v && typeof v === "object" && !Array.isArray(v);
 
-/* THE OLD RELAY'S ROWS (findings 1 to 3 of the fourth Grok review of 3cc09cb5). 77a902d9 took a desk under its raw public half as
+/* THE OLD RELAY'S ROWS (findings 1 to 3 of the fourth review of 3cc09cb5). 77a902d9 took a desk under its raw public half as
    readily as under its branch id, and stored its rows under whichever its call sent. They are renamed once, on the first wake of a
    team object that holds a team, so every lookup keeps the one spelling and nothing reads both; the mark row says it is done, and
    a sweep's wipe takes the mark with the rest. A raw half is 64 lowercase hex, and where the row's own record carries the public half
    (a dev: or gone: row's pub, a binding's invitation's pub) the two agree; anything else stays where it is, as no row the old relay
    wrote. Where two rows meet under one branch id: a removal beats an enrolment of the same key (the older relay's devices() left
-   gone: on the spelling a list dropped and dev: on the one it added; Claude alpha's ruling on the fifth Grok review: the removal
+   gone: on the spelling a list dropped and dev: on the one it added; the rule from the fifth review: the removal
    wins, and the lead's next list names the desk again), the later of two removals stands, a row already under the branch id keeps
    its place against a raw one, the newer binding wins as indexBinding keeps it. A session held by a raw half
    is dropped: its desk says hello again under its branch id, and no removal can miss it. The lead's own session keeps its id, raw or
@@ -796,7 +796,7 @@ function createCore(deps) {
   const roots = deps.roots === undefined ? [ROOT_PUB] : deps.roots;
   const revokedNow = typeof deps.revoked === "function" ? deps.revoked : () => [];
   const random = n => crypto.randomBytes(n).toString("hex");
-  /* WHILE THE ONE-SPELLING MIGRATION HAS NOT COMMITTED (team.cjs's flag; Claude alpha's ruling on the hole it leaves), no desk that is
+  /* WHILE THE ONE-SPELLING MIGRATION HAS NOT COMMITTED (team.cjs's flag; the rule for the hole it leaves), no desk that is
      not yet in becomes in: a removal kept only under a raw half is invisible until then. The entries are the door knock, the key
      hello's resume of a bound request, and a request's upload (its admission, a withdrawal included). Each answers the relay's
      temporary refusal before anything is spent or counted, so the request is still good once the step commits. The lead's calls and an enrolled desk's hellos, reads and writes go on. */
@@ -829,7 +829,7 @@ function createCore(deps) {
     const held = store.get("seats"), was = plain(held) && Number.isSafeInteger(held.at) ? held : null, at = grant.issued;
     /* An ordinary licence's freed list, {freed, at}, kept apart from the seats so the team stays ordinary. Each name is kept until its
        at plus the longest certificate span (CERT_SPAN_MS), merged from every grant that lists it (the later at wins), and never lifted
-       because a grant omits the list: trial grants, seat grants and a service sweep may all leave it out (the test architect's G1).
+       because a grant omits the list: trial grants, seat grants and a service sweep may all leave it out.
        A person taken back holds a certificate issued after the freeing, which freedBefore accepts, so nothing needs lifting.
        Past FREED_MAX the rows a grant at least as new as the kept list names go first: the service picks its list by each row's end, so a
        row it no longer names has ended or ends sooner. A grant older than the kept list puts the kept rows first. Each part, newest at first. */
@@ -1240,7 +1240,7 @@ function createCore(deps) {
     if (!leadKeyMatches(to.keyId, to.pub)) return no("bad-signature");
     if (!fresh(b.t)) return no("nonce-stale"); /* plant:lead-fresh */
     /* The signature before anything that reads the team's rows, so a caller with the rt learns nothing of the handover
-       time or the desks (the test architect's C1 on e700ebb4). */
+       time or the desks. */
     if (!verified(team.lead.pub, leadBytes(rt, to.keyId, to.pub, b.t), b.sig)) return no("bad-signature"); /* plant:lead-move-sig */
     const freedMove = leadSeat(team, b.seat, false, to.pub);
     if (freedMove) return freedMove; /* plant:lead-move-freed */
@@ -1941,8 +1941,8 @@ function createCore(deps) {
     });
   }
   /* A door request the lead dropped, still held against its key and its person: inside DOOR_RATE_MS from the drop, not the 30-day
-     keep, which would shut out for a month a person the lead admits by code after dropping their stranger's request (the test
-     architect's re-tune of F2). A repeat knocker then takes at most DOOR_PER_PERSON of the window's DOOR_RATE_MAX. */
+     keep, which would shut out for a month a person the lead admits by code after dropping their stranger's request.
+     A repeat knocker then takes at most DOOR_PER_PERSON of the window's DOOR_RATE_MAX. */
   function doorDropLive(v, now) {
     return !!v && Number.isSafeInteger(v.at) && now - v.at <= DOOR_RATE_MS; /* plant:door-drop-window */
   }
@@ -2279,7 +2279,7 @@ function createCore(deps) {
     const now = clock();
     /* An uploaded invitation is told one refusal for every id but its own, before a blob or a tomb is read. A quiet session
        (a key removed earlier, through an invitation) is told removed for every id but its own, before the read as well, so it
-       never learns whether a blob it knew has expired (the test architect's hold of 934, 2026-11-10). */
+       never learns whether a blob it knew has expired. */
     if (!s.quiet && answerOnly(s) && id !== s.inv) return no("not-enrolled"); /* plant:answer-same */
     if (s.quiet && id !== s.inv) return no("removed");
     const m = is(HEX32, id) ? store.get("blob:" + id) : undefined;
@@ -2373,7 +2373,7 @@ function createCore(deps) {
     lateRated = lateKnock && doorStamps(clock()).length >= DOOR_RATE_MAX; /* plant:door-late-rate */
     if (lateRated) return no("door-full");
     if (s.bound && m.writer !== s.bound) return no("no-hello"); /* plant:invite-bound */
-    /* The writer's one spelling before any row is read under it (finding 4 of the fourth Grok review of 3cc09cb5). */
+    /* The writer's one spelling before any row is read under it (finding 4 of the fourth review of 3cc09cb5). */
     const pub = m.pub !== null ? m.pub : m.writer;
     let keyFirst = false;
     keyFirst = true; /* plant:rows-after-key */

@@ -20,7 +20,7 @@ import { shellText, shellFiles, shellJoin, shellMain } from "./shell-code.cjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const nodeRequire = createRequire(import.meta.url);
-/* A 50 MS LIMIT IS JUDGED IN THE RELEASE PROFILE ALONE (Claude alpha's decision under the regimen, 2026-11-15): under an area run's
+/* A 50 MS LIMIT IS JUDGED IN THE RELEASE PROFILE ALONE: under an area run's
    load these readings reached 95 to 128 ms against 14 to 24 ms alone, failing by their own fault and stopping four area runs in a day.
    Outside the release profile the reading is printed in the line and not judged; every other condition of the check still is. */
 const TIMED = process.env.ETIUDA_PROFILE === "release";
@@ -657,7 +657,7 @@ try {
       "2f saved again, it is read again: a fixed file is not held against its next edition");
   }
 
-  /* ---- 2g, 2h (Grok's review 16, finding 8): a catalog file larger than any catalog this desk keeps is refused unread ----------
+  /* ---- 2g, 2h (review 16, finding 8): a catalog file larger than any catalog this desk keeps is refused unread ----------
      A file of 33 MB beside a sound catalog: the walk, the listing and an asked read open the sound one and never read the large
      one's bytes. 2h: the size line lifted from a copy of the source reads it. */
   {
@@ -1171,7 +1171,7 @@ try {
         [USER_KEY]: regDump([["ProxyEnable", "REG_DWORD", "0x0"]], USER_KEY),
         [USER_CONN_KEY]: new Error("reg.exe failed"),
       }) });
-      /* A blob that is there but shorter than 9 bytes has no flags byte: a failed read too (the test architect, 21:06). */
+      /* A blob that is there but shorter than 9 bytes has no flags byte: a failed read too. */
       const shortConn = loadShell({ reg: regKeys({
         [USER_KEY]: regDump([["ProxyEnable", "REG_DWORD", "0x0"]], USER_KEY),
         [USER_CONN_KEY]: regDump([["DefaultConnectionSettings", "REG_BINARY", "4600000001000000"]], USER_CONN_KEY),

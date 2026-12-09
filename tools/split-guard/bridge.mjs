@@ -10,7 +10,7 @@
 //
 // A MISSING ACCESSOR IS SILENT, and measured twice. With both `columns` accessors deleted the
 // whole suite still reported 119 of 119 while a browser read `colLastN` 0 and `colAvailW` 0
-// against 3 and 1476 (lead engineer, 2026-09-13 h). With the three `shortcuts` accessors
+// against 3 and 1476. With the three `shortcuts` accessors
 // deleted, 119 of 119 again while `scReady` read false and both chord maps held 0 keys against
 // 29 (the same seat, report i). Nothing throws, nothing logs, the build is clean, and the cost
 // is a wrong answer rather than a stopped program - which is exactly why no check fails.

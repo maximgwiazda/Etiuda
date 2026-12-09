@@ -351,7 +351,7 @@ ok(recogInfo && recogInfo.cancelQuits === true,
 ok(recogInfo && recogInfo.hasCopywriterWordsEn === true && recogInfo.hasCopywriterWordsPl === true,
   "8f copywriter words present for English and Polish exactly");
 ok(recogInfo && recogInfo.placeholdersMarked === true,
-  "8g placeholders in LangString lines are marked with '; placeholder: Claudette'");
+  "8g placeholders in LangString lines are marked with '; placeholder: the copywriter's'");
 
 /* ---- 9. package-time patch verification ---------------------------------------------------- */
 
@@ -662,8 +662,8 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
   ok(lockedExtract(X), "13b a file still locked after about a minute of tries ends a silent run with 1618 before the in-place overwrite that ignores errors");
   ok(!lockedExtract(X.replace("/SD IDCANCEL IDCANCEL", "/SD IDRETRY IDCANCEL")), "13b control: the silent Retry put back, which overwrites in place and ends 0, reads red");
   ok(!lockedExtract(X.replace(/(AbortExtract7za:\r?\n)\s*SetErrorLevel 1618\r?\n/, "$1")), "13b control: Cancel quitting with no code reads red");
-  /* The retry window before that 1618 (Claude alpha's ruling (2), 2026-11-11 18:49; the number the test architect's and the lead
-     engineer's): 30 tries 2 s apart, about a minute, so an antivirus scan of a freshly written file can let go first. */
+  /* The retry window before that 1618:
+     30 tries 2 s apart, about a minute, so an antivirus scan of a freshly written file can let go first. */
   const retryWindow = text => /\n\s*\$\{if\} \$R1 < 30\r?\n/.test(String(text)) && /\n\s*RetryExtract7za:\r?\n\s*Sleep 2000\r?\n/.test(String(text));
   ok(retryWindow(X), "13b a locked file is tried 30 times 2 s apart, about a minute, before the 1618");
   ok(!retryWindow(X.replace("${if} $R1 < 30", "${if} $R1 < 5")), "13b control: the template's five tries put back reads red");
@@ -778,7 +778,7 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
     if (at < 0 || end < 0) return false;
     const block = un.slice(at, end);
     /* Both names (the desk's own and Electron's default id earlier builds wrote under), each deleted only while its command
-       starts this install's program (the test architect's hold of 23:29). */
+       starts this install's program. */
     const guarded = (name) => new RegExp('ReadRegStr \\$0 HKCU "Software\\\\Microsoft\\\\Windows\\\\CurrentVersion\\\\Run" "' + name
       + '"\\s+StrCpy \\$0 \\$0 \\$R9\\s+\\$\\{If\\} \\$0 == \\$R8\\s+DeleteRegValue HKCU "Software\\\\Microsoft\\\\Windows\\\\CurrentVersion\\\\Run" "' + name + '"');
     const tail = un.slice(at);
@@ -901,7 +901,7 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
     const asUser = asUserHolds(nsh);
     const ranThere = code(macro(nsh, run)).filter(l => l === call).length === 1;
     /* Started elevated, with no unelevated instance: the file is not run here at all. Was (decision 28's option b): the copy stays
-       registered and the finish page says so. Now (Claude alpha's change of decision 28, on his ordinary-rights condition): wherever
+       registered and the finish page says so. Now (decision 28, on the ordinary-rights condition): wherever
        HKCU names an uninstaller it is left to HKCU's own RunOnce, per-user, for that account's next sign-in, and the page says so. */
     const rest = m.slice(outer);
     const left = !rest.includes(call) && !rest.some(l => /uninstallOldVersion|ExecWait|Exec\b/.test(l))
@@ -1000,7 +1000,7 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
     const init = code(macro(nsh, "customInit"));
     const lang = macro(nsh, "TurnLang ID") || (/!macro TurnLang ID\r?\n([\s\S]*?)!macroend/.exec(nsh) || [])[1] || "";
     const defs = lang.split(/\r?\n/).map((l, i, all) => ({ l: l.trim(), guarded: all.slice(0, i).reverse().find(x => /^\s*!(ifndef|endif)\b/.test(x)) }))
-      .filter(x => /^LangString etiudaOldCopyGoes \$\{ID\} "[^"]+"(?: ; (?:placeholder: Claudette|the copywriter's words))?$/.test(x.l));
+      .filter(x => /^LangString etiudaOldCopyGoes \$\{ID\} "[^"]+"(?: ; (?:placeholder: the copywriter's|the copywriter's words))?$/.test(x.l));
     return at > -1 && open !== null && /^Var etiudaFinishText$/m.test(nsh)
       && init[0] === "StrCpy $etiudaFinishText \"$(MUI_TEXT_FINISH_INFO_TEXT)\""
       && defs.length === 2 && defs.every(d => d.guarded && /!ifndef BUILD_UNINSTALLER/.test(d.guarded))
@@ -1070,7 +1070,7 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
 
 /* ---- 16. an upgrade is all or nothing: staged beside the install, then swapped --------------------------------------- */
 /* Read only, on a copy of the templates as the patch tool leaves them and on shell/installer.nsh: nothing here compiles or
-   runs NSIS, and no upgrade has run anywhere with it (Claude alpha's remedy (b), 2026-11-11 22:45, on the machine-wide review's
+   runs NSIS, and no upgrade has run anywhere with it (remedy (b), on the machine-wide review's
    finding 3). Each row has a control beside it that puts the old order or the old step back and must read red. */
 {
   const osx = require("node:os");
@@ -1247,7 +1247,7 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
   ok(told(doc), "16g README's Installing silently says an upgrade is staged in <folder>" + P.BESIDE[0] + " and a failed one leaves the old version as it was");
   ok(!told(doc + "\na failed upgrade can leave the app absent until the deployment tool retries."), "16g control: the old sentence back reads red");
 
-  /* 16h. The person's shortcuts on an upgrade (Claude alpha's ruling, 2026-11-12 00:41): kept where the folder is unchanged,
+  /* 16h. The person's shortcuts on an upgrade: kept where the folder is unchanged,
      since their target still stands; made again where it changed. electron-builder's keep branch makes none and only renames
      a link whose name changed; its other branch makes both again. */
   const cfgText = fs.readFileSync(path.join(ROOT, "electron-builder.js"), "utf8");
@@ -1270,7 +1270,7 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
   ok(!keepsShortcuts(S, NSH.replace("    StrCpy $keepShortcuts \"true\"\n  ${Else}\n", "  ${Else}\n    StrCpy $keepShortcuts \"true\"\n"), I),
     "16h control: the old shortcuts kept when the folder changed, their target gone, reads red");
 
-  /* 16i. The older folder after an upgrade that changed the folder (the same ruling, and the test architect's conditions as
+  /* 16i. The older folder after an upgrade that changed the folder (the same ruling, and the conditions as
      relayed that night): only what the installer itself wrote goes, by its own list, the new folder it has just written; a folder only once
      empty; nothing retried, nothing failing the run. Read as text, and the walk replayed: the function's own lines are run by
      the small interpreter below over a folder pair in memory, a person's file planted beside the program's and one file
@@ -1280,8 +1280,8 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
      ${EndIf} are followed as written. */
   /* BLOCK, where given, is read in place of etiudaDropOld's own lines (16p replays etiudaSwap's take-back with it); "S" is the stage.
      fsys.links, where given, maps a junction's path to its target (repair 10): GetFileAttributesW reads the link itself, Delete,
-     FindFirst and IfFileExists go through one as Windows does, RMDir removes the link, RMDir /r follows it as NSIS's does
-     (the test architect's probe), and etiudaRemoveTree is ${ETIUDA_REMOVE_TREE}'s walk, whose own lines 14c holds. */
+     FindFirst and IfFileExists go through one as Windows does, RMDir removes the link, RMDir /r follows it as NSIS's does,
+     and etiudaRemoveTree is ${ETIUDA_REMOVE_TREE}'s walk, whose own lines 14c holds. */
   const replayDrop = (nsh, fsys, locked, block, opt = {}) => {
     const body = (/\nFunction etiudaDropOldFiles\n([\s\S]*?)\nFunctionEnd/.exec(nsh) || [])[1];
     const mbody = block === undefined ? macro(nsh, "etiudaDropOld") : block;
@@ -1436,7 +1436,7 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
     + " holding it; it is emptied after the new copy is registered");
   ok(!oldChosen(NSH.replace("    ${If} $4 != $1\n", "    ${If} 1 == 1\n")), "16i control: a folder holding the new one taken as the older folder reads red");
 
-  /* 16j. $INSTDIR trimmed once in init (Argon's review of 5bff2b4d, 5): GetDParameter (multiUser.nsh) copies "/D=C:\Apps\Etiuda\"
+  /* 16j. $INSTDIR trimmed once in init (the review of 5bff2b4d, 5): GetDParameter (multiUser.nsh) copies "/D=C:\Apps\Etiuda\"
      into $INSTDIR whole, so installSection's $appExe, the etiuda: command and InstallLocation carried "\\", and the uninstaller,
      whose $INSTDIR has none, missed its compare and left the link and the Run value. customInit runs in .onInit after
      initMultiUser has read /D, before any page and the install section; the trim is its first line, silent or not. */
@@ -1483,7 +1483,7 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
   ok(!refusesSurvivor(NSH.replace(/(is still there after its removal[^\n]*\n    !insertmacro etiudaFailBox 1618\n)    SetErrorLevel 1618\n    Quit\n/, "$1")),
     "16k control: the refusal noted and the run going on into that folder reads red");
 
-  /* 16l. The older folder's resources and locales trees go whole where it held the program (Argon's review 5, 9): a file the older
+  /* 16l. The older folder's resources and locales trees go whole where it held the program (the review 5, 9): a file the older
      version shipped and the new one does not (U4's resources\old-only.txt) kept both, and the folder, for ever. Held on the
      program's presence before the walk deletes it; the folder itself still goes only once empty. The two trees go by the walk
      that never enters a link (repair 10, 16q). */
@@ -1553,7 +1553,7 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
     "16q control: the walk descending wherever the list has a folder, as at abb9c4c2, a junction there entered, reads red");
   ok(!noLinkEntered(NSH.replace("    ${If} $0 = 0x10\n", "    ${If} 0x10 = 0x10\n")),
     "16q control: an older folder that is itself a junction taken as a folder, the trees removed through it, reads red");
-  /* A small LogicLib reader for 16m to 16o (Argon's review of 5bff2b4d, repairs 3, 4 and 6): the block's own lines followed as
+  /* A small LogicLib reader for 16m to 16o (the review of 5bff2b4d, repairs 3, 4 and 6): the block's own lines followed as
      written, ${If}, ${IfNot}, ${AndIf}, ${AndIfNot}, ${OrIf}, ${Else}, ${EndIf} and !ifmacrodef / !else over the macros named defined,
      over a folder tree and a registry in memory. A variable the world does not declare stops it, as makensis would (Studio declares
      no stage), and so does an instruction it does not know, or a macro inserted where it is not defined, so a block that grows one
@@ -1641,7 +1641,7 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
   const holds = (r, d) => r.fsys.files.has(d + "\\Etiuda.exe") && r.fsys.files.has(d + "\\resources\\app.asar");
 
   /* 16m. An older copy left aside goes back by the program's presence, with the swap's retry, and is never removed while it is
-     the only copy (Argon's review of 5bff2b4d, 4; Claude alpha's repair 4): at 9cb2a8ff the move back ran only where the folder
+     the only copy (the review of 5bff2b4d, 4; repair 4): at 9cb2a8ff the move back ran only where the folder
      was wholly absent, once, and the copy aside was then removed whatever had happened. Removed only once the folder holds the
      program: a run cut short after its swap, before the copy aside went, leaves both, and that copy aside is the older one. */
   const asideSeg = nsh => {
@@ -1691,7 +1691,7 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
     "16m control: the refusal taken out, the only copy then removed with the copy aside, reads red");
 
   /* 16n. The running desk is asked to close through a copy of the program the run can reach, and no program a non-administrator
-     may write runs elevated (Argon's review 3, repair 3; the test architect's hold on it, repair 3b). At 9cb2a8ff only
+     may write runs elevated (the review 3, repair 3; the test architect's hold on it, repair 3b). At 9cb2a8ff only
      "$INSTDIR\<app>.exe" was asked, which an install into another folder, or all-users over a per-user copy, does not have yet,
      so taskkill without /F only hid the desk to the tray and the run ended 1618. f4cc93fb read HKCU's InstallLocation and ran that
      program in the elevated instance, board 995's class. Now the inner instance of an all-users install asks as the person, from
@@ -1748,7 +1748,7 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
     "16n control: an empty InstallLocation taken as a folder, the program at the drive's root asked, reads red");
   ok(!closesThrough(NSH.replace(/(!macro etiudaAskClose\n  \$\{If\} \$\{UAC_IsInnerInstance\}\n)    Push \$R9\n([\s\S]*?)    Pop \$R9\n/, "$1$2")),
     "16n control: the close check's Retry text in $R9 left overwritten by the person's side, reads red");
-  /* 16o. An interactive Update goes back into the registered folder that instFilesPre nested (Argon's review 6; repair 6):
+  /* 16o. An interactive Update goes back into the registered folder that instFilesPre nested (the review 6; repair 6):
      electron-builder's instFilesPre appends "\<name>" to a folder whose path lacks it, so an Update over "/D=C:\DeskApp" staged and
      swapped into C:\DeskApp\Etiuda, inside the older copy, which stayed whole. Where $INSTDIR is the registered folder plus the
      name, holds no program, and the registered folder does, the install goes back there with $appExe, before the stage is named;
@@ -1790,16 +1790,16 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
     "16o control: a silent /D, the deployment tool's own choice, moved too reads red");
   ok(!unnests(NSH.replace("    ${AndIfNot} ${FileExists} \"$INSTDIR\\${APP_EXECUTABLE_FILENAME}\"\n", ""), S, A),
     "16o control: a real copy in the nested folder taken over reads red");
-  /* The silent nested /D is left as it is (Claude alpha's ruling, 2026-11-12): the silent run has no log (README, There is no
+  /* The silent nested /D is left as it is: the silent run has no log (README, There is no
      installer log), so IT is told in Installing silently that the old copy stays, and nothing is built to say it at run time. */
   const toldNested = d => /names a folder inside or above the registered one keeps the old copy there,\s+no longer registered, to be removed by hand\./.test(d);
   ok(toldNested(doc), "16o README's Installing silently says a deployment tool naming a folder inside or above the registered one keeps the old copy there, unregistered");
   ok(!toldNested(doc.replace("keeps the old copy there", "moves the old copy")), "16o control: the sentence gone or changed reads red");
 
-  /* 16p. A copy cut short is taken back by the staged names (Argon's review 8; repair 8): into a folder holding other files and no
+  /* 16p. A copy cut short is taken back by the staged names (the review 8; repair 8): into a folder holding other files and no
      program, etiudaSwap copies rather than renames, and at 9cb2a8ff a failed copy left the half-written app there. The walk
      etiudaDropOld uses, its list the stage, deletes each staged name in the folder and each folder of the stage's once empty, before
-     the stage is taken back; the folder is never set aside (Argon's own remedy), since removing the aside would take a person's
+     the stage is taken back; the folder is never set aside (the review's own remedy), since removing the aside would take a person's
      files with it. Replayed with the walk's own interpreter (16i), the person's files planted beside a half copy. */
   const takesBack = nsh => {
     const m = code(macro(nsh, "etiudaSwap"));
@@ -1828,8 +1828,8 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
     "16p control: the folder's own listing taken as the list, the person's files deleted, reads red");
   ok(!takesBack(NSH.replace("  ${If} ${FileExists} \"$etiudaBase\\${APP_EXECUTABLE_FILENAME}\"\n    !insertmacro etiudaRenameRetry \"$etiudaBase\" \"$etiudaAside\"",
     "  ${If} ${FileExists} \"$etiudaBase\\*.*\"\n    !insertmacro etiudaRenameRetry \"$etiudaBase\" \"$etiudaAside\"")),
-    "16p control: any folder with files set aside (Argon's remedy), a person's files then removed with the aside, reads red");
-  /* 16r. Nothing may Quit between the swap and the registration (Claude alpha's repair 1, on Argon's review 1): the old folder is
+    "16p control: any folder with files set aside, a person's files then removed with the aside, reads red");
+  /* 16r. Nothing may Quit between the swap and the registration (repair 1, on the review 1): the old folder is
      gone by then, so a Quit there leaves new files nobody registered. Read from the patched install section: every line from
      the swap to registryAddInstallInfo, every macro and function they reach expanded in turn (from this file and the templates,
      a !ifmacrodef followed by what this file defines, a macro's parameters put in), must hold no Quit or Abort. Two places in
@@ -1936,13 +1936,13 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
   ok(nq.ok, "16r nothing between the swap and the registration can Quit, every macro and function in reach followed, and the uninstaller"
     + " the registration names is staged and checked before the swap: " + JSON.stringify({ quits: nq.quits, unknown: nq.unknown, unStaged: nq.unStaged, reached: nq.reached }));
   ok(!noQuitAfterSwap(NSH.replace("!macro customUnInstallCheckCurrentUser\n", "!macro customUnInstallCheckCurrentUserGone\n"), TPL).ok,
-    "16r control: this account's copy's failed uninstall left to the template's Quit, as Argon read it, reads red");
+    "16r control: this account's copy's failed uninstall left to the template's Quit, as the review read it, reads red");
   ok(!noQuitAfterSwap(NSH.replace("  StrCpy $R9 \"ran\"\n  ${If} ${Errors}\n", "  StrCpy $R9 \"ran\"\n  Quit\n  ${If} ${Errors}\n"), TPL).ok,
     "16r control: a Quit in what runs as the person after the swap (etiudaOldUserCopyRun) reads red");
   ok(!noQuitAfterSwap(NSH, Object.assign({}, TPL, { "include/installer.nsh": (TPL["include/installer.nsh"] || "").replace(/\n\s*File "\/oname=\$\{UNINSTALL_FILENAME\}" "\$\{UNINSTALLER_OUT_FILE\}"/, "") })).ok,
     "16r control: the uninstaller no longer written by installApplicationFiles, so never staged, reads red");
 
-  /* 16s. The older folder read from HKCU is emptied only as the person (the test architect's agreement of 12:2x on the open item
+  /* 16s. The older folder read from HKCU is emptied only as the person (on the open item
      of d30e0cbb): the walk's root check reads the folder itself, not a junction among the folders above it, and etiudaOldFolder
      compares strings, so with "U\j\Etiuda" registered in HKCU and j pointing at the new install's parent, an elevated drop
      deletes the fresh copy by its own names. Replayed in two steps: the reader follows etiudaDropAside and records each

@@ -1,4 +1,4 @@
-/* The Private mark's core (board 1014, the test architect's fault-injection probe of 2026-11-22, four findings). What counts
+/* The Private mark's core (board 1014, four findings). What counts
  * as the team's is what the team's lead signed, never the bare id: a personal catalog under an id the team lists, or a copy
  * whose first hop the lead did not sign, takes the mark and keeps it. An answer about a catalog now Private is taken back
  * whatever seal it went under. Nothing names a personal catalog to the team before this desk is told, and a catalog marked
@@ -428,7 +428,7 @@ try {
     "pcm9 the statistics name the catalog in use, but never one marked Private (" + JSON.stringify({ priv: r9, open: r9o }) + ")");
   await planted("pcm9p", "plant:pcm-stats-whole", "    /* plant lifted */", src => pcm9(src, true),
     r => !!r.catalog, "the statistics name the Private catalog");
-  /* pcm9w (Claude alpha, 2026-11-22, by Claudius): nothing of a Private catalog is reported, not its name, id or edition, not its
+  /* pcm9w: nothing of a Private catalog is reported, not its name, id or edition, not its
      cards' ids, not per-card or intent counts, not that the desk used a private catalog for so many replies. Statistics sent while
      one is in use carry nothing of it, whether the page names the catalog or not. */
   const pcm9w = async src => {
@@ -473,7 +473,7 @@ try {
     "pcm9m statistics that named the catalog are written again with nothing of it, name or counts, the moment it is marked Private (" + JSON.stringify(r9m) + ")");
   await planted("pcm9mp", "plant:pcm-stats-mark", "    /* plant lifted */", pcm9m, r => !!r.after, "the statistics on the share still name it");
 
-  /* pcm10 (the test architect's HOLD 1, 2026-11-22): the page judges a row by the shell's own teamListedDoc answer, which contentView
+  /* pcm10 (HOLD 1): the page judges a row by the shell's own teamListedDoc answer, which contentView
      sends as teamCatalogPins, the signed pins of the catalogs this desk holds that are the team's. The lead's signed edition under a listed
      id is among them; a stranger-signed catalog under that id, and a copy whose first hop the lead did not sign, are not. The mark is
      taken on the listed id while a personal catalog under it is held. */

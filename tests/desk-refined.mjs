@@ -3,7 +3,7 @@
  *   node tests/desk-refined.mjs
  *
  * Proposal A's desk, and nothing of the Lanes or of Studio: the dot field, an empty fill as a
- * chip, and a light card's hairline and lift. The category pills stay fully round (Max, 2026-11-10 18:07). Dark cards, the ink
+ * chip, and a light card's hairline and lift. The category pills stay fully round. Dark cards, the ink
  * of the field, the intent panel's lift and the add pill's disc are held where they were.
  *
  * THE CONTROLS run on a synthetic sheet before the real one is read. Each plants one previous

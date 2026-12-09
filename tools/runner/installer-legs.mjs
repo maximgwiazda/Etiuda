@@ -9,9 +9,9 @@
  * so in its own no-verdict line rather than passing:
  *   all-upgrade   "an all-users upgrade: version N with /allusers, then N+1 with /S. The uninstall entry, the shortcuts and the
  *                 etiuda: link must be intact afterwards, and a marker file planted in the install folder gone". The last clause is
- *                 flipped to kept by the B1 ruling, "an install or an update never removes what it did not put there" (Claude α, 2026-11-22).
+ *                 flipped to kept by the B1 ruling, "an install or an update never removes what it did not put there".
  *   running-1618  "1618 at a running copy: the installing account's own copy is left as it is when another session's copy
- *                 ends the run with 1618, and nothing else changes" (the installer owner's ruling, 2026-11-13: closing the
+ *                 ends the run with 1618, and nothing else changes" (closing the
  *                 person's own copy only to refuse would cost their open work for no install). The other session is a standard account made for the leg,
  *                 its password generated here and never printed, starting the installed copy through a one-shot scheduled
  *                 task; the account and the task are removed at the end.
@@ -19,12 +19,12 @@
  *                 without a person. It must choose all users".
  *   locked-1618   "1618 at a locked file during extract (a file held open). The leg records what is left": green where the
  *                 exit is 1618 and the installed copy is whole or fully the new version, red where it is a mix.
- *   system-push   "an all-users silent push from a system context (what a Software Center does)", measured end to end (the
- *                 lead engineer's to-sellable list, item 14, 2026-11-13): /S /allusers as SYSTEM into the default folder; a
+ *   system-push   "an all-users silent push from a system context (what a Software Center does)", measured end to end:
+ *                 /S /allusers as SYSTEM into the default folder; a
  *                 standard account that never installed anything starts the copy from the all-users Start-menu shortcut and
  *                 its first run writes into that account's own Documents and AppData; then the uninstall, as SYSTEM, takes
  *                 the program, its keys, its shortcuts and its link whole. Green only where all three hold.
- *   ext-claimed   the other half of the extension key's rule (Claude α's yes, 2026-11-13 09:33): the all-users uninstall deletes
+ *   ext-claimed   the other half of the extension key's rule: the all-users uninstall deletes
  *                 .<ext> where its default still names our class, and leaves it where another program's claim stands.
  *   ts-uninstall  the ordinary build, the Test Service build over it, then the uninstall from the entry: no shortcut of either
  *                 name is left for this account, with the registration's ShortcutName as installed and with it deleted
@@ -662,8 +662,8 @@ async function systemBare(rec) {
    3. the removal: the uninstaller the HKLM entry names, with P.uninstallArgs("machine"), in a one-shot task as SYSTEM, after
       the person's copy is stopped by pid. Holds where it exits 0, the folder goes within 120 s, and the keys, the shortcuts
       and the link's class are gone, the extension's own key (.<ext> under Software\Classes) with them: nothing else claimed
-      it here, and the uninstaller deletes it when its default still names our class (Claude α's yes of 2026-11-13 09:33 to the
-      test architect's note on the first run, 43392802791, red on that key alone while electron-builder's APP_UNASSOCIATE left
+      it here, and the uninstaller deletes it when its default still names our class (the note on
+      the first run, 43392802791, red on that key alone while electron-builder's APP_UNASSOCIATE left
       it). A key another program claims is ext-claimed's question. The person's own Documents and AppData are left, which is
       recorded, not judged.
    The account goes at the end; its profile folder stays on the throwaway runner. */
@@ -814,11 +814,11 @@ async function extClaimed(rec) {
 
 /* ---- ts-cycle: the Test Service build over the ordinary one, and back ---------------------------------------------- */
 
-/* Claude α's criterion of 2026-11-13, through the lead engineer: after the ordinary build, then the Test Service build, then the
+/* The criterion: after the ordinary build, then the Test Service build, then the
    ordinary build again, each for one account, red where anything in the user-data folder is lost, moved or unread, or a second
    Apps entry or shortcut is left behind. Both builds are the test identity's (the config tsSetup writes puts the Test
    Service config on the ordinary test build), and the lab file is invented: the same staging service address and placeholder
-   client ids tests/test-service.mjs holds, so nothing of Max's reaches the runner. "Read" is measured by the first run's own
+   client ids tests/test-service.mjs holds, so nothing of the owner's reaches the runner. "Read" is measured by the first run's own
    mark: the sample a first run writes into Documents\Etiuda is taken away before each later start, and a copy that read its
    desk.json (which carries "e~sampled") does not write it again. */
 const TS_SUFFIX = " Test Service";
@@ -1001,9 +1001,9 @@ async function tsCycle(rec) {
 
 /* ---- ts-uninstall: the Test Service build over the ordinary one, then its uninstall, leaves no shortcut ------------- */
 
-/* The test architect, 2026-11-17, with the lead engineer's mend 99af1574 (shell/installer.nsh, customUnInstall removes the
+/* With the mend 99af1574 (shell/installer.nsh, customUnInstall removes the
    shortcuts of its own build's name). The two builds share one registration key, and the stock uninstaller reads the shortcut's
-   name back from that key's ShortcutName, falling back to the ordinary product's where the value is absent; on Max's desk that
+   name back from that key's ShortcutName, falling back to the ordinary product's where the value is absent; on the owner's desk that
    morning an uninstall of the Test Service build left "... Test Service.lnk" on the desktop and in the Start menu. Two passes,
    each for this account, each the order of his use (the ordinary build, the Test Service build over it, then the uninstall
    from the entry's own uninstaller):
@@ -1073,7 +1073,7 @@ async function tsUninstall(rec) {
 
 /* ---- shipped-detect: the README's detection rule, on the shipped identity ---------------------------------------- */
 
-/* Claude α's corporate-readiness list, row 2b (2026-11-13): "the detection rule proven on the shipped identity". Every other leg
+/* The detection rule is proven on the shipped identity. Every other leg
    installs the test identity, which the install guard alone admits, since on a desk the shipped identity's install would write
    and its uninstall remove what the real install owns. On a hosted runner nothing real is installed: the wall above has already
    held (the sentinel absent, GITHUB_ACTIONS and the hosted runner's variables, the guard finding neither shipped app), so this
@@ -1292,7 +1292,7 @@ async function netHosts(rec) {
   try {
     const pages = await b.pages();
     const page = pages.find((x) => /etiuda\.html/i.test(x.url())) || pages[0];
-    /* THE TEXT GOES IN AS TEXT, NOT AS KEYS (the test architect, 2026-11-21): on the hosted runner at 8700a8e0 the typing ended
+    /* THE TEXT GOES IN AS TEXT, NOT AS KEYS: on the hosted runner at 8700a8e0 the typing ended
        "short", the desk's own key handlers and the seat door's focus taking keys meant for the field. sendCharacter inserts each
        character into the focused field with no keydown, which is what spell-check reads, and the field is focused again before
        each line, so a door that takes focus cannot swallow a line. */

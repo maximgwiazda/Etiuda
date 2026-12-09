@@ -3,8 +3,8 @@
  *   node tests/dot-field-desk.js
  *
  * WHY THE SHELL AND NOT A BROWSER. A background-attachment: fixed field held still in headless Chrome and
- * rode the cards in the desk (Maxim, 2026-10-03: "I see that the dotted background is no longer static. It
- * scrolls along with cards."), and the browser legs of tests/smoke.js cannot see what a window does. This
+ * rode the cards in the desk (the dotted background was no longer static: it
+ * scrolled along with the cards), and the browser legs of tests/smoke.js cannot see what a window does. This
  * starts the real shell unpackaged on a throwaway app, with the tree's own sample catalog loaded through
  * the offer, so the list is the one a person scrolls. Its user-data and catalog folders are its own.
  *

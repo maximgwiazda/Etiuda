@@ -350,7 +350,7 @@ try {
     check(turned && same, "15wa lifting plant:open-folder-why turns 15w7 red (the folder link says nothing): "
       + detail + ", sha " + (same ? "restored" : "differs"));
   }
-  /* r16i (Grok's review 16, finding 7): a pinned lead's signature written in upper-case hex is the same bytes, and reads valid on a
+  /* r16i (review 16, finding 7): a pinned lead's signature written in upper-case hex is the same bytes, and reads valid on a
      desk that trusts that lead, as in lower case. r16j: the page's form test back to lower case only, in a scratch copy of src/. */
   {
     const leadsWas = window.E_HOST.catalogLeads;

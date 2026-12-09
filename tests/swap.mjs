@@ -3,7 +3,7 @@
  *   node tests/swap.mjs
  *
  * Load, eject, clearing local memory and their Undos change the desk without reloading the page
- * (main.js, restartDesk). The oracle is the one Maxim's ruling states: a desk swapped from catalog
+ * (main.js, restartDesk). The oracle is this: a desk swapped from catalog
  * A to catalog B equals, in stored data and in the DOM, a desk freshly started with B, and A to the
  * empty desk and back to A equals a fresh A with the same personal layer. So every leg does the act
  * in place, takes a fingerprint, then starts the same page afresh from the same storage (the

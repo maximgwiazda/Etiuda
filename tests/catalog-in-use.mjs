@@ -29,7 +29,7 @@ const regStand = nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child
 const EXPECTED = 148 + 4 + 2 + 7 - 1 - 9 + 1 + 1; /* 962s5u3k: + 1; 962s5k: + 1; fold 129: 148 at the merge base + 4 (P4's harness: 890v counted again, r16n, 890aq to 890as) + 2 (the in-use mend: 890v2, 890v3) */
 
 /* Moved: the joining words were one paragraph (JOIN_EN_WAS, JOIN_PL_WAS). The confirm now says them as three lines and the whole
-   statement one press away (the copywriter's words), {LEAD} filled with the lead's name, and the old paragraph has left the table. */
+   statement one press away, {LEAD} filled with the lead's name, and the old paragraph has left the table. */
 const JOIN_TABLE = [
   ["Every catalog this desk uses, with its content and changes, for the team leader to copy", "Każdy katalog używany na tym stanowisku wraz z treścią i zmianami, do skopiowania przez lidera zespołu"],
   ["This desk by name, with its counts, in the team's totals", "To stanowisko z imieniem agenta i liczbami, w sumach zespołu"],
@@ -250,7 +250,7 @@ try {
   /* ---- r16a: a folder team with no ring in its team file, and a ring file in the share written by someone else ----------
      The share's ring maps the catalog and the lead's key id to another public, and a catalog signed by that key under the
      lead's key id is opened: in-use.ec does not name the lead's key as its signer, and the rev floor does not move under that
-     public (Grok's review 16, finding 5). */
+     public (review 16, finding 5). */
   const forgedRing = async (name, src) => {
     const box = await arm(name, src);
     put(box.share, "etiuda-ring.json", { format: 1, kind: "etiuda-ring", keys: [{ catalog: "north-lamps", keyId: LEAD.keyId, alg: "Ed25519", public: OTHER.public }] });
@@ -305,7 +305,7 @@ try {
   }
 
 
-  /* ---- r16c: the listing tells the page which files the pinned lead signed, and only those (Grok's review 16, finding 1) ---- */
+  /* ---- r16c: the listing tells the page which files the pinned lead signed, and only those (review 16, finding 1) ---- */
   const leadRows = async (name, src) => {
     const box = await arm(name, src);
     join(box, 1, [entry(box.D, box.me, box.key, box.team, 1)]);
@@ -625,7 +625,7 @@ try {
     take(box.D, pinOf(box.D, bootedL || ""));
     const had = fs.existsSync(inUsePath(box.share, box.me.id));
     await box.D.ask("etiuda:team-join", "leave", box.team);
-    /* 890v, OWED (P4 retired it; the test architect's read of 2026-11-23 holds that it still describes what a relay team's desk should do, and the product fails it). It said
+    /* 890v, OWED (P4 retired it; it still describes what a relay team's desk should do, and the product fails it). It said
        "forgetting the lead removes in-use.ec", and held it for a folder team by the desk's own write into the team's folder. For a relay team the note is in the desk's own relay
        mirror, and forgetLead (shell/main.js) deletes the team's channel before releaseInUse() runs, so catalogFolder() no longer names the mirror and the note stays there: a
        finding, not mended here (another builder is on it). The check stays with its own assertion, unchanged, and is OWED_890V until that is mended: it counts as skipped and prints
@@ -1680,7 +1680,7 @@ try {
       }
     }
 
-    /* A working copy grown from another team's catalog carries that team's cards under an id of its own (Argon's finding 1). */
+    /* A working copy grown from another team's catalog carries that team's cards under an id of its own. */
     const grownFrom = async (name, sealed, src) => {
       const { box, other } = await twoTeams(name, src);
       join(box, 1, [entry(box.D, box.me, box.key, box.team, 1)], ["quay-held"]);
@@ -1702,7 +1702,7 @@ try {
       const plain = await grownFrom("s0-grown-plain", false);
       check(!!sealed.pin && sealed.named && !sealed.written
           && plain.named && plain.written && !!plain.team && JSON.stringify(plain.team).indexOf(S0_MARK) >= 0,
-        "s0j a working copy grown from another team's sealed catalog is not answered; one grown from the same catalog in the clear is, under the team key, since the team lists the catalog it grew from (Claude alpha's ruling of 12:04)");
+        "s0j a working copy grown from another team's sealed catalog is not answered; one grown from the same catalog in the clear is, under the team key, since the team lists the catalog it grew from");
       if (PLANTS_OFF) skip("s0k lifting plant:s0-grew turns s0j red: the grown copy of another team's catalog is answered");
       else {
         const planted = SRC.split("\n").map(l => l.indexOf("plant:s0-grew") >= 0 ? "  /* plant:s0-grew */" : l).join("\n");
@@ -2147,7 +2147,7 @@ try {
         "r2g a copy of a copy of a private catalog is private: not answered, and a copy of it is written nowhere (" + [answered, JSON.stringify(third)].join(",") + ")");
     }
     {
-      /* Claude alpha's ruling of 12:04: one test for "listed", by the grew chain, in the answer and the working copy alike. A
+      /* One test for "listed", by the grew chain, in the answer and the working copy alike. A
          catalog that kept a listed id but grew from an unlisted one is unlisted in both; a desk's copy of a listed one, listed. */
       const oneTest = async (name, src) => {
         const grown = (id, grewId) => { const c = catalog(4, { id, name: "Quay held", card: B0_MARK, unsigned: true });
@@ -2235,7 +2235,7 @@ try {
       }
     }
     {
-      /* Argon's F2: a working copy sealed to the lead's box and then renamed at the desk leaves no copy under its old name, and one
+      /* F2: a working copy sealed to the lead's box and then renamed at the desk leaves no copy under its old name, and one
          then deleted under yet another name leaves none at all. */
       const tidied = async (name, src) => {
         const box = await arm(name, src);
@@ -2296,8 +2296,8 @@ try {
           + (p ? JSON.stringify(p) : "plant not found") + ")");
       }
     }
-    /* ---- 962 stage 5, round two (Claude alpha: "A copy whose recorded grew chain starts at the team's signed edition keeps 12:04's
-       answer"): a copy under an id of its own, grown at its first hop from a catalog that keeps a listed id but is not the lead's
+    /* ---- 962 stage 5, round two (a copy whose recorded grew chain starts at the team's signed edition keeps
+       the listed answer): a copy under an id of its own, grown at its first hop from a catalog that keeps a listed id but is not the lead's
        signed edition, is unlisted in the answer and the working copy alike; with the switch off, no answer and the copy held. */
     {
       const pinV2 = doc => "sha256:" + crypto.createHash("sha256").update(Buffer.from(V2.v2SignedBytes(doc))).digest("hex");
@@ -2363,7 +2363,7 @@ try {
         check(!!p && p.before.c2 && !p.c2, "962s5u6 lifting plant:s5-hop-disk withdraws the copy of a copy after a restart (FAIL 962s5u5): " + (p ? JSON.stringify(p) : "plant not found"));
       }
     }
-    /* ---- E6d (board 962 stage 6, after Argon): on a sealed team, a copy of a copy of a listed catalog whose root this desk opened
+    /* ---- E6d (board 962 stage 6): on a sealed team, a copy of a copy of a listed catalog whose root this desk opened
        from the team's envelope is sealed for the team or held, and never reaches the share in the clear. */
     {
       const pinE = doc => "sha256:" + crypto.createHash("sha256").update(Buffer.from(V2.v2SignedBytes(doc))).digest("hex");
@@ -2450,7 +2450,7 @@ try {
           + (o ? JSON.stringify(o) : "plant not found"));
       }
     }
-    /* ---- stage 0b, round five: the test architect's edits on Grok's review ---- */
+    /* ---- stage 0b, round five: the edits on the review ---- */
     {
       /* Edit 1: a copy of a copy whose middle hop this desk never saw is judged by the root it carries (grew.root). */
       const unseen = async (name, src) => {
@@ -2538,7 +2538,7 @@ try {
         "r5h an answer written for a copy whose stated root is marked private afterwards is taken back (" + JSON.stringify({ pin: !!pin, before, after }) + ")");
     }
     {
-      /* Round six, Claude alpha's ruling: the private mark belongs to catalogs the team does not list. A mark on a listed catalog
+      /* Round six: the private mark belongs to catalogs the team does not list. A mark on a listed catalog
          (one kept from before, put in the desk envelope) changes nothing: its team-key answer and its copy go as any listed one's. */
       const listedMark = async (name, src) => {
         const box = await arm(name, src);

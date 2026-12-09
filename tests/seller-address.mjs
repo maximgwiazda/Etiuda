@@ -195,7 +195,7 @@ CASES.wired = () => {
 };
 
 /* sa8: the test identity build (tools/test-identity.cjs, package.mjs --test-identity) reads its installer script from buildResources
-   when that is the copy's absolute folder: its beforePack finds the script and writes the renamed one (the test architect's read). */
+   when that is the copy's absolute folder: its beforePack finds the script and writes the renamed one. */
 CASES.identity = async () => {
   const I = tool(IDENTITY), app = PLAIN.config.appId === I.SHIPPED.desk.appId ? "desk" : "studio", s = I.SHIPPED[app];
   const root = path.join(LAB, "identity-root"), res = path.join(LAB, "identity-res"), out = path.join(LAB, "identity-out");

@@ -1114,7 +1114,7 @@ async function heldScene(src, out) {
     && got.relayCalls > 0 && got.aGone && !got.leaked;
   return { ok, detail: brief(got) };
 }
-/* (x1u) "USE ANOTHER ACCOUNT" TO ONE THE SERVICE GIVES NO SEAT (review 2026-11-16, finding 11, the test architect's reproduction): A
+/* (x1u) "USE ANOTHER ACCOUNT" TO ONE THE SERVICE GIVES NO SEAT (finding 11): A
    synced on two computers of one store; on the first, B signs in through the shell's own handler and the service answers ok with no
    certificate. Nothing reads the sync row; only the channels' own cycles run, as their poll does. The first computer's sync is stopped
    and A's keys gone from store.json, as a sign out leaves them, and nothing crosses either way. */
@@ -1153,7 +1153,7 @@ async function switchUnseatedScene(src) {
     return { ok, detail: brief(got) };
   } finally { globalThis.WebSocket = ws; }
 }
-/* (x1n) THE SWITCH THE SERVICE NEVER ANSWERS (Claude alpha's decision of 2026-11-16; the test architect's criterion): A synced on two
+/* (x1n) THE SWITCH THE SERVICE NEVER ANSWERS: A synced on two
    computers; on the first, B signs in through the shell's own handler while the licence service cannot be reached. The switch is not
    made: A still held with its certificate, no signout owed in memory or in signin.json, no signin/desk posted for B, A's keys still in
    store.json and its sync running; with only the channels' own cycles and nothing reading the row, A's sync still crosses both ways. */
@@ -2294,7 +2294,7 @@ async function pressOn(r, clicked) {
   return { answer, opened: r.shell.opened.slice(before), page: answer === "asked" ? r.b.pages[r.b.pages.length - 1] || { status: 0, body: "" } : null };
 }
 /* (fa) A FOLDER TOKEN IS ONLY EVER ITS OWN ACCOUNT'S: a second Google sign-in as another account leaves the one held as Sign out does,
-   whatever the service then answers (review 08's finding 11, 2026-11-16), so where the new account's seat is refused this computer ends
+   whatever the service then answers (review 08's finding 11), so where the new account's seat is refused this computer ends
    signed out and holds no folder token at all, neither the left account's nor the refused one's (fa1; until that mend it asserted the
    first account stayed); and an account signed in straight over another, with no folder token of its own yet, is never handed the
    other's (fa2). */
@@ -3377,7 +3377,7 @@ const LEGS = [
   ["x1", s => heldScene(s, true), "A synced and signed out; B seated on the same profile: B's first look sets A's content aside by itself (desk.json, store.json and the store's state byte for byte in a dated folder) and B starts from its own account: its own store made, the page told once, nothing of A's content or keys in any relay call or in B's folder, A's keys gone from the desk"],
   ["x1d", s => heldScene(s, false), "the same where B signs in straight over A"],
   ["x1u", switchUnseatedScene, "review 11: A synced on two computers; on one, B signs in through the shell's own handler and the service gives B no seat: with nothing reading the sync row and only the channels' own cycles running, that computer's sync is stopped and A's keys gone from store.json, and nothing crosses either way"],
-  ["x1n", switchUnreachedScene, "Claude alpha's decision: A synced on two computers; B signs in on one while the licence service cannot be reached: no switch, A held with its certificate, no signout owed, no signin/desk for B, A's keys and sync whole, and A's sync still crosses both ways by the channels' own cycles"],
+  ["x1n", switchUnreachedScene, "A synced on two computers; B signs in on one while the licence service cannot be reached: no switch, A held with its certificate, no signout owed, no signin/desk for B, A's keys and sync whole, and A's sync still crosses both ways by the channels' own cycles"],
   ["x4", recordScene, "with B seated over A's content store.json names B's account as the state's and as last seated, owing no answer; B's sign-out deletes nothing of the store's state, mirror or desk.json but the signed-in account's own name and address; A back starts in turn, and is the state's"],
   ["x5", returnScene, "A synced; B seated edits the desk and signs out; A back is not the account last seated, so it starts from its own account as B did: B's edit is set aside with the rest, A's store is looked at and merged as A's own"],
   ["x2", sameBackScene, "the ordinary case: the same account signed out and back finds its store on, the same store, its sync running, nothing asked"],

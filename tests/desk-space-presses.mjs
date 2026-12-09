@@ -1392,8 +1392,8 @@ async function runSuite(browser, enginePath, opts = {}) {
     await page.close().catch(() => {});
   }
 
-  // --- H. Empty desk: the role="button" add-a-card link (#emptyAddCard) is gone (Max, 2026-11-22: "It was introduced back in
-  //     the archaic times when there was no create a card action button in the bottom right corner."); what stands is Load catalog file, a native button ---
+  // --- H. Empty desk: the role="button" add-a-card link (#emptyAddCard) is gone (it came from before a create-a-card button stood in the bottom right
+  //     corner); what stands is Load catalog file, a native button ---
   const emptyDir = path.join(path.dirname(enginePath), "empty-sub");
   fs.mkdirSync(emptyDir, { recursive: true });
   fs.copyFileSync(enginePath, path.join(emptyDir, "etiuda.html"));

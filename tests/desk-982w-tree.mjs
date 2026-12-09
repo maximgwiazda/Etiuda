@@ -232,7 +232,7 @@ try {
       // 1241-1400: drop Replies
       // 861-1240: drop Languages
       // 701-860: drop Sent
-      // 561-700: drop Intents (the product designer's swap, 2026-11-11 17:41: the card's opening words stay beside the name)
+      // 561-700: drop Intents (the product designer's swap: the card's opening words stay beside the name)
       // <=560: drop Opens with (only Name)
       const hasName = visibleHeadings.some(h => /Name|Nazwa/i.test(h));
       const hasOpen = visibleHeadings.some(h => /Opens with|Początek/i.test(h));
@@ -317,7 +317,7 @@ try {
     const atRight = (rr.right - ar.right) < 20;
     // Name takes row width: nr.width >= rr.width - 40
     const nameFullWidth = nr.width >= (rr.width - 50);
-    // and the card's name starts under its category's name, within 6 px (the designer, 03:28: about 36 px in, not 67)
+    // and the card's name starts under its category's name, within 6 px (the designer: about 36 px in, not 67)
     const lab = cardRow.querySelector(".mg-card-lab");
     const catRow = cardRow.closest(".mg-cat") && cardRow.closest(".mg-cat").querySelector(".mg-cat-row");
     const catName = catRow && (catRow.querySelector(".mg-cat-lab2") || catRow.querySelector(".mg-cat-fixed"));
@@ -711,8 +711,8 @@ try {
   });
   check(t10Res && t10Res.ok, "t10 after list scrolls by 600 px, heading top is at top of scrolling box within 2 px", t10Res);
 
-  /* t11 to t13 (the designer, dark Polish, 2026-11-11), in Polish, where the words are longest. Max: "It's important to
-     me that there's no horizontal scrolling involved."
+  /* t11 to t13 (the designer, dark Polish), in Polish, where the words are longest. The requirement is that there be
+     no horizontal scrolling.
      t11 on every Library section at every width, neither the page nor any panel scrolls sideways, and a foot's buttons
          end inside their panel ("The foot's buttons wrap, one under another, when they do not fit.")
      t12 under 420 px of box every category's name shows its words whole ("Under 420 px of box a category's name wraps

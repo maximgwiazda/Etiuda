@@ -11,7 +11,7 @@
  * survives an uninstall. Those are different labs and different risks, so they are different
  * files.
  *
- * WHAT IT ESTABLISHES. The lead engineer's report of 2026-09-14 (ac) left this `[open]`: the
+ * WHAT IT ESTABLISHES. This was left `[open]` (ac): the
  * desk is written into the user-data folder, the D6 run measured that an uninstall removes the
  * install folder and the HKCU key, and from those two it FOLLOWS that a desk survives a
  * reinstall. Nobody had driven it. This drives it.
@@ -104,7 +104,7 @@
  * that the flag removes the user-data folder whole, parked files and all: copy it aside before
  * running that control again.
  *
- * WHAT THIS RUN NEVER DELETES, 2026-09-24, and it is Maxim's rule that mistakes are expected and
+ * WHAT THIS RUN NEVER DELETES: mistakes are expected and
  * irreversible loss is not. Outside its own lab the run removes nothing; it moves. Three places
  * used to delete, and two of them were driven to lose a file in a scratch home before this was
  * written:
@@ -738,7 +738,7 @@ let newKey = "", lnkSm = "", lnkDt = "";
     + (listing(USERDATA).filter(MINE).length
        ? ". Something wrote into the profile between park() and here; a copy of the app on the real"
          + " profile now: " + JSON.stringify(foreignEtiuda()) : ""));
-  /* AND THE RUN STOPS THERE. Measured 2026-09-15: another seat's `electron .` wrote a desk into
+  /* AND THE RUN STOPS THERE. Measured: another session's `electron .` wrote a desk into
      the profile while this file's installer was building, and the run went on to report eight red
      checks of which six were that one desk - the offer never came up because the stray desk
      carried a refusal, so no catalog was stored, so nothing survived the reinstall. A verdict
@@ -870,8 +870,8 @@ let newKey = "", lnkSm = "", lnkDt = "";
     + (updaterParked ? ", which this run's own parked file keeps alive" : ""));
 
   /* THE SAMPLE SHIPS WHERE ETIUDA IS INSTALLED, and Documents\Etiuda is read beside it (two
-     folders, Maxim 2026-09-26): a first run gives that folder a copy, once per desk (Maxim
-     2026-09-28), and a file in Documents\Etiuda with exactly the sample's name is always the one
+     folders): a first run gives that folder a copy, once per desk
+     and a file in Documents\Etiuda with exactly the sample's name is always the one
      read, the Library listing the name once. These legs are where that can be driven against a
      real install.
      TWO THINGS THIS RUN HAS TO DO TO ITSELF FIRST, each undone before phase 2:
@@ -1006,7 +1006,7 @@ let newKey = "", lnkSm = "", lnkDt = "";
     + " stops being special: one byte added and it is the newest file in the folder (" + editedNewer
     + "), so the shell reads " + JSON.stringify(editedRead) + " rather than the deployment's own, and"
     + " the Library lists it once, at the HEAD, as a plain row of this folder's: no line says it comes with Etiuda or"
-    + " takes the shipped copy's place (2a6917dc, Max 2026-09-28: \"this information is not needed\") - " + JSON.stringify(editedRows));
+    + " takes the shipped copy's place (2a6917dc) - " + JSON.stringify(editedRows));
 
   /* The folder and the pin go back exactly as 1g left them, so phase 2 runs as it always has. */
   E.realProfileGuard(deskEc);

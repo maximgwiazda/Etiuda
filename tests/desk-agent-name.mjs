@@ -117,7 +117,7 @@ function loadShell(swap, opt) {
 async function buildLiftedHtml(relMod, tag, outPath) {
   const modPath = path.join(ROOT, relMod);
   const lines = fs.readFileSync(modPath, "utf8").split("\n");
-  /* The whole name: "plant:desk-works" must not take "plant:desk-works-host" (fs4d lifted the wrong line, the test architect, 2026-11-22). */
+  /* The whole name: "plant:desk-works" must not take "plant:desk-works-host" (fs4d lifted the wrong line). */
   const whole = new RegExp("plant:" + tag + "(?![A-Za-z0-9_-])"); /* a tag is letters, digits and hyphens */
   const plantAt = lines.findIndex(l => whole.test(l));
   if (plantAt < 0) return -1;

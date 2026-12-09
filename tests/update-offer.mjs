@@ -205,8 +205,8 @@ try {
     && S0.versionAbove("2.0.0-alpha.1", "2.0.0-alpha") && S0.versionAbove("2.0.0-alpha", "2.0.0-1") && S0.versionAbove("2.0.0-dev", "1.9.9"),
     "u2l a pre-release sits below its release and compares identifiers under semver");
   const wrongKeyId = note({}, root, n => { n.sig.keyId = "other-key"; return JSON.stringify(n); });
-  /* sig.keyId lies outside the signed bytes and the format never uses it (the test architect, 23:43, refuting Argon's
-     finding 7): a correctly signed note is read whatever it names there, so a key file named otherwise never locks the desk out. */
+  /* sig.keyId lies outside the signed bytes and the format never uses it (finding 7):
+     a correctly signed note is read whatever it names there, so a key file named otherwise never locks the desk out. */
   check(!!S0.readNote(wrongKeyId).note,
     "u2i a correctly signed note is read whatever its sig.keyId names, which is outside the signature: " + why(wrongKeyId));
 
@@ -298,7 +298,7 @@ try {
   check(lBelow === "failed" && S4fresh.updateState().offer === "" && !fs.existsSync(path.join(S4fresh.ud, S4fresh.NOTE_FILE)),
     "u4l with nothing kept, a note below the running version gives look \"failed\" and writes nothing: " + lBelow);
   /* u4l2: the same note looked at again, now kept, still proves nothing about newer releases: a look reads only when its
-     note stands at or above the running version (Argon's update-offer finding 1, its second half). */
+     note stands at or above the running version (update-offer finding 1, its second half). */
   const lAgain = await S4fresh.lookForNote(serve(note({ serial: 1, version: "2.0.1" })));
   check(lAgain === "failed" && S4fresh.updateState().offer === "",
     "u4l2 the same note below the running version, looked at again once kept, is still a failed look: " + lAgain);
@@ -425,12 +425,12 @@ try {
   check(timers.length === 1 && timers[0] === 60 * 1000 && S5b.NOTE_FIRST_MS === 60000,
     "u5d the first look is armed a minute after the window opens, once, and never from the harness's own window: " + JSON.stringify(timers));
   /* u5d2: any harness start (--user-data-dir, ETIUDA_TEST_DOCUMENTS and the rest, harnessLaunch) arms no look, so a leg past a
-     minute never asks production etiuda.dev (the test architect's edit on 04147d77). */
+     minute never asks production etiuda.dev (04147d77). */
   const harnessTimers = [];
   const S5e = shellOf({ harness: true, setTimeout: (fn, ms) => { harnessTimers.push(ms); return { unref() {} }; }, net: { fetch: () => { throw new Error("reached"); } } });
   S5e.armNoteLook();
   check(harnessTimers.length === 0, "u5d2 a harness start arms no look at all: " + JSON.stringify(harnessTimers));
-  /* u5d3: machine policy turns the look off (DeskNoUpdateCheck, Claude α's decision 10 of 2026-11-11): no look is armed,
+  /* u5d3: machine policy turns the look off (DeskNoUpdateCheck, decision 10): no look is armed,
      and a note kept before the policy was set offers nothing. */
   const offTimers = [];
   const S5f = shellOf({ policyOff: true, setTimeout: (fn, ms) => { offTimers.push(ms); return { unref() {} }; }, net: { fetch: () => { throw new Error("reached"); } } });
@@ -440,7 +440,7 @@ try {
   check(S5g.updateState().offer === "" && shellOf({ ud: S4.ud }).updateState().offer === "2.0.1",
     "u5d4 under that policy a note kept before offers nothing, and the same folder without it still offers 2.0.1");
   /* u5d5: a policy key there and unread keeps the look off, and the look is asked again once the shell would read the key
-     again (Grok's review 17 of the update offer, finding 4): the read then working and naming no switch arms the first look. */
+     again (review 17 of the update offer, finding 4): the read then working and naming no switch arms the first look. */
   const unsureTimers = [], unsureOpt = { policyOff: true, policyUnread: true, net: { fetch: () => { throw new Error("reached"); } },
     setTimeout: (fn, ms) => { unsureTimers.push({ fn: fn, ms: ms }); return { unref() {} }; } };
   const S5h = shellOf(unsureOpt);

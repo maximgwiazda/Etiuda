@@ -157,8 +157,8 @@ const step = async (label, body, opts) => {
  *   - 131: 8a and 8A are the two sites added, the packaged desk on a folder team and the bent
  *     worker that does not prime. The same anchored grep returns 131 here.
  *   - 132 AGAIN SINCE THE FOLDER SYNCER WENT: 8a and 8A are the two sites retired, and the same anchored grep returns 132 here.
- *   - 132 SINCE 2026-11-02: 2s9w is the site added, the Library's bar at 600px wide (the test
- *     architect's edit). The same anchored grep returns 132 here.
+ *   - 132 SINCE 2026-11-02: 2s9w is the site added, the Library's bar at 600px wide.
+ *     The same anchored grep returns 132 here.
  *   - 128 SINCE THE 1.x KEY CARRY WENT: phase 4's four sites (4a, 4b, 4c, 4C) are retired with
  *     eCarryOldKeys(), and the same anchored grep returns 128 here.
  *
@@ -816,9 +816,9 @@ const placeEc = (dir, from, as, minutesOld) => {
     "1x asking the window to 300 by its height leaves it at least 546 wide: "
     + JSON.stringify(resizedHit ? resizedHit[0] : s.said.slice(0, 6)));
   /* 1y AND 1y2: HOW THE LICENCE NAME ENDS, AND WHERE ITS INK SITS.
-     Maxim ruled at 2026-09-22 00:04 that nothing in Etiuda ends in an ellipsis: a cut line fades.
-     This leg asserted the ellipsis, which was the truth until that hour and the opposite of the
-     rule after it, so it is re-aimed rather than deleted - what it guarded is the END OF A CUT
+     Nothing in Etiuda ends in an ellipsis now: a cut line fades.
+     This leg asserted the ellipsis, which was the truth before and the opposite of the
+     rule now, so it is re-aimed rather than deleted - what it guarded is the END OF A CUT
      LINE, and that still wants guarding. 8cd7684 took text-overflow off footer .nw and put the
      name into the cut pass's own list instead.
      WHAT IS MEASURED HERE, AND WHAT IS NOT. A mask is not a substring, and neither is a class:
@@ -844,7 +844,7 @@ const placeEc = (dir, from, as, minutesOld) => {
      vertical-align:baseline put back: 4.75px against 0 as it now stands, at 12.5px type.
      WHAT IS STILL NOT PROVED HERE: that the fade PAINTS. The mask is a rule until a shot is read;
      tests/smoke.js holds the rule at eleven widths, nothing holds the paint, and what it would
-     take to hold it is in the test architect's report of 2026-09-22. */
+     take to hold it is open. */
   const foot = await s.p.evaluate(() => {
     const ELL = String.fromCharCode(0x2026);
     const foo = document.querySelector("footer");
@@ -1136,8 +1136,8 @@ const placeEc = (dir, from, as, minutesOld) => {
        Since 8f62feae (2026-11-09) the folder's path and its Change button (the ids) stand on the
        section's data bar, the list's header inside the fold, and the Library tab hides the title
        line except while searching, when the bar hides and the title line shows the same folder
-       without ids. So the bar is a home, not a stray, and the title line's copy is read as present
-       (the test architect, 2026-11-10). With the Library's Catalog & data, design A, the bar went: the path and its buttons stand in
+       without ids. So the bar is a home, not a stray, and the title line's copy is read as present.
+       With the Library's Catalog & data, design A, the bar went: the path and its buttons stand in
        the Catalog folder row of On this computer, a panel after the list's, and the body holds the list and that panel alone. */
     const q = sel => document.querySelector(sel);
     const pathEl = q("#mgCatFolderPath"), change = q("#mgCatFolder");
@@ -1224,7 +1224,7 @@ const placeEc = (dir, from, as, minutesOld) => {
 
   const DOCS = path.join(os.homedir(), "Documents", "Etiuda");
   const docsExisted = fs.existsSync(DOCS);
-  /* A FIRST RUN GIVES THIS FOLDER THE SAMPLE (Maxim, 2026-09-28), where no file of its name is there
+  /* A FIRST RUN GIVES THIS FOLDER THE SAMPLE, where no file of its name is there
      already; the sample is on disk after the run, and one this run wrote is taken away again below. */
   const docsSample = path.join(DOCS, "sample-catalog.ec");
   const sampleExisted = fs.existsSync(docsSample);
@@ -1356,7 +1356,7 @@ const placeEc = (dir, from, as, minutesOld) => {
      nothing; one run found it at 1 ms with no tour up at 2.2 s), the screen with the tour standing is read as 2k2
      reads it, Skip is clicked only where it stands, and after the click the offer is polled for (up to 30 s); both
      times are printed, and so is what stood when Skip was clicked.
-     THE OFFER IS DUE AT ONCE, and a late one fails (the lead engineer's read, 2026-09-29): Skip ends the tour and the
+     THE OFFER IS DUE AT ONCE, and a late one fails: Skip ends the tour and the
      tour's queue raises the offer in that same task, so it must stand within OFFER_DUE ms of the click, the moment the
      old leg read it at. Clean runs read it 1 to 3 ms after Skip; the 30 s poll only says how late a late one came. No
      other leg holds that the offer rises in Skip's own task. */
@@ -1386,7 +1386,7 @@ const placeEc = (dir, from, as, minutesOld) => {
     + ", the offer " + (offerAfter > -1 ? "up " + offerAfter + " ms after" + (offerAfter > OFFER_DUE ? ", LATE: due within " + OFFER_DUE + " ms" : "")
       : "not up within 30000 ms") + " (" + takenSeen.offer + " at the last read)");
 
-  /* 2k4: TWO FOLDERS AND WHICH COPY IS IN USE (Maxim, 2026-09-26 and 2026-09-28). The copy 2k2's first
+  /* 2k4: TWO FOLDERS AND WHICH COPY IS IN USE. The copy 2k2's first
      run gave Documents/Etiuda is the one listed, once, as a plain row, being byte for byte the shipped
      copy; another file of exactly that name put in its place (the sample less its edition, so the two
      differ in bytes) is the same one row, now saying it takes the shipped copy's place; taken away,
@@ -1526,7 +1526,7 @@ const placeEc = (dir, from, as, minutesOld) => {
   await s.stop();
   pristine();
   /* THE INK IS WHAT THE EYE SEES, board 498 (f): how much of the ground is covered and by how
-     much, not the darkest pixel. Maxim ruled the field's look at 150% the one to hold at every
+     much, not the darkest pixel. The field's look at 150% is the one to hold at every
      display scale, so the target is that render's ink as it stood (1.30 light, 0.54 dark): each
      scale within 15 per cent of it, where a dot that paints whole pixels read 2.25 times it at
      100% and 0.36 at 125%, and 150% itself within 3 per cent, the spread between two renderers. */
@@ -1551,7 +1551,7 @@ const placeEc = (dir, from, as, minutesOld) => {
     + " look: " + said);
   const at150 = every.filter(r => r.dsf === 1.5);
   check(at150.length === 2 && at150.every(r => Math.abs(r.dpr - 1.5) < 0.001 && Math.abs(r.q - 1) <= 0.03),
-    "2K6 the 150% render is the look Maxim chose, within 3 per cent: " + at150.map(r => r.t + " "
+    "2K6 the 150% render is the chosen look, within 3 per cent: " + at150.map(r => r.t + " "
     + r.ink + " against " + INK_150[r.t]).join(", "));
 
   /* ---- 2l to 2n: IMPORT CATALOG, board item 378 -------------------------------------------
@@ -1674,7 +1674,7 @@ const placeEc = (dir, from, as, minutesOld) => {
 
   /* THE PAGE UNDER IT, board 424: the screen a person who declined is left looking at carries
      nothing of the offer at all - no box, no row, no Load and not the question itself, which is
-     the dialog\'s to ask. Read as words and as markup, since the words are what Maxim reads. */
+     the dialog\'s to ask. Read as words and as markup, since the words are what the person reads. */
   const bareEmpty = await s.p.evaluate(() => {
     const box = document.getElementById("list");
     if (!box) return { step: "no list" };
@@ -1809,7 +1809,7 @@ const placeEc = (dir, from, as, minutesOld) => {
     "2r and a file REWRITTEN since that refusal is still the one named, the folder\'s newest rule"
     + " deciding which: offer " + again2.offer + ", " + JSON.stringify(againLine));
 
-  /* LOADING ONE FROM THAT LIST ON AN EMPTY DESK LOADS IT AT ONCE (Maxim, 2026-09-26): somebody chose
+  /* LOADING ONE FROM THAT LIST ON AN EMPTY DESK LOADS IT AT ONCE: somebody chose
      it, past the refusal, and nothing is put down, so nothing is asked. Last on this desk, because
      it is the act that stops it being empty. Clicked and left: the load reloads the page, and an
      evaluate still waiting inside it would lose its context. */
@@ -2030,7 +2030,7 @@ const placeEc = (dir, from, as, minutesOld) => {
   /* And putting it down empties the desk WITHOUT asking, board 424\'s one exception: the Library
      stands open over the desk started again in place, already listing every file, so the dialog
      would be arguing with somebody who has just answered. */
-  /* Eject happens at once and in place with Undo (Maxim, 2026-09-27 23:28 and 2026-09-28 23:41),
+  /* Eject happens at once and in place with Undo,
      so no confirm may stand after the call. */
   /* A question standing is read by what can put one up (a window not hidden, a bubble that asks, an
      alert), the Undo bubble and a leaving copy aside; a page that reloaded instead counts as asked. */
@@ -2183,7 +2183,7 @@ const placeEc = (dir, from, as, minutesOld) => {
 
   /* 2q12s: A NAME THE STORED COPY STILL CARRIES IS SHOWN NOWHERE (board 817). An import stores a whitelisted copy with
      no name at all, so 2q12's planted name never reaches the store and no leg could see a reader of it; a desk whose
-     store was written before the name left the format does carry one, Maxim's among them. So the name is put into
+     store was written before the name left the format does carry one, the owner's among them. So the name is put into
      the stored copy here, the way that older store holds it, and the Library is opened again: its head row and its
      heading are the file's, and the name is nowhere in its text. Then another catalog is offered over this one, and
      neither the offer nor the band says it either. Read as booleans and file names; the fixture prints nothing. */
@@ -2303,7 +2303,7 @@ const placeEc = (dir, from, as, minutesOld) => {
     window.pack.who = "Ada"; window.savePack(); window.paintCatalogList();
     await wait(600);
   });
-  /* EXPORT GOES STRAIGHT TO THE SAVE DIALOG (Maxim, 2026-09-26): no question of its own, and the
+  /* EXPORT GOES STRAIGHT TO THE SAVE DIALOG: no question of its own, and the
      Library stays open at its fold behind the dialog. What lands is the .ec document named after the
      loaded catalog's file, with no name inside it, which the engine's own reader takes. */
   const stacked = await (await s.b.pages())[0].evaluate(async () => {
@@ -2351,7 +2351,7 @@ const placeEc = (dir, from, as, minutesOld) => {
   check(edTrip.step === "read" && edTrip.before && edTrip.during && edTrip.editor
         && edTrip.after && edTrip.foldOpen,
     "2s4 an editor opened from the Library stands over its tab and closes back onto it, at the same"
-    + " fold - the promise Maxim says was already built: " + JSON.stringify(edTrip));
+    + " fold - the promise already built: " + JSON.stringify(edTrip));
 
   /* Board 412: the section's red Eject is gone; the loaded row's is the one that stays. */
   const noSectionEject = await (await s.b.pages())[0].evaluate(() => ({
@@ -2368,7 +2368,7 @@ const placeEc = (dir, from, as, minutesOld) => {
   check(!noBuild.html && noBuild.catalog,
     "2s8 the Library open has no #mgExportHtml, and Export catalog is still there: "
     + JSON.stringify(noBuild));
-  /* THE FOOTER WENT (Maxim, 2026-11-09 20:31): no Close and no bar under the list; Clear local changes is a row of
+  /* THE FOOTER WENT: no Close and no bar under the list; Clear local changes is a row of
      Catalog and data, still danger. */
   const wipeRow = await (await s.b.pages())[0].evaluate(() => {
     const page = document.querySelector('#screenHost .sx-sec[data-lm="data"]');
@@ -2399,7 +2399,7 @@ const placeEc = (dir, from, as, minutesOld) => {
     const btns = Array.from(acts.querySelectorAll("button")).filter(b => b.offsetParent);
     /* Since the Library's footer went (ebcb34f0) the last rows sit in the scrolling list, below its visible bottom at
        this width; a person scrolls to them. Each is brought into view first, as a scroll would, then read where it
-       stands (the test architect, 2026-11-10). */
+       stands. */
     const out = btns.map(b => {
       b.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
       const c = card.getBoundingClientRect();
@@ -2676,8 +2676,8 @@ const placeEc = (dir, from, as, minutesOld) => {
     + JSON.stringify(tabKey));
 
   /* THE OTHER HALF, and the one that makes the leg above a rule rather than a blanket
-     suppression: what a dialog opened FROM THE KEYBOARD hands back. Maxim ruled on 2026-09-17
-     that the rings go and that keyboard focus wears the button's OWN HOVER LOOK (452, Claudius's
+     suppression: what a dialog opened FROM THE KEYBOARD hands back. It was ruled
+     that the rings go and that keyboard focus wears the button's OWN HOVER LOOK (452,
      9223193), so the fact to assert is an equality with hover rather than a difference from it,
      and the leg used to assert the difference.
 
@@ -2830,7 +2830,7 @@ const placeEc = (dir, from, as, minutesOld) => {
     + " catalog (" + bare2.catalogThere + "), raises no offer (" + bare2.offer + ") and shows "
     + bare2.cards + " cards. So 2t is the argument and not the folder");
 
-  /* Board 1016 item 3, Max 2026-11-22. The folder line that board item 383 measured (one line at this window's width, the
+  /* Board 1016 item 3. The folder line that board item 383 measured (one line at this window's width, the
      folder short with the full path on hover, clickable) is gone from the empty desk, with the add-a-card line; the empty
      Etiuda in front of us draws neither. */
   line = await s.p.evaluate(() => ({
@@ -3355,7 +3355,7 @@ const placeEc = (dir, from, as, minutesOld) => {
   s = await launch(newUserData("plant1"));
   /* The refusals are counted from this reload on. Whether the first load's refusal reached the listener depends on how
      soon the leg connected, which changed when the window legs moved to E.connectShell (engine fold 19): the count read 2,
-     one per load (the test architect, 2026-11-10). */
+     one per load. */
   const inlineBefore = s.inline().length;
   await s.p.reload({ waitUntil: "load" });
   await sleep(3000);

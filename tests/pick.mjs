@@ -1129,7 +1129,7 @@ try {
     "2z with no helper beside the program nothing is run, and the reply waits on the clipboard as before: " + (caret.runs.length - from) + " run(s)");
   caret.there = true;
 
-  /* 2s1 to 2s4: THE SELECTION (Quick replies on the selection, Max's ruling 2026-11-15). The helper answers the words
+  /* 2s1 to 2s4: THE SELECTION (Quick replies on the selection). The helper answers the words
      selected: the picker shows them in its box and suggests from them, the clipboard is not read, and nothing is written to
      it at the press. Nothing selected, a refusal (a password field) or no answer within about 300 ms: the picker opens with
      nothing to suggest from, the clipboard still unread. The selected words reach the picker's page and nowhere else: not the
@@ -1884,7 +1884,7 @@ try {
     const sheetOf = (d, sel) => { const i = d.indexOf("\n" + sel + "{"); return i < 0 ? "" : d.slice(i + sel.length + 2, d.indexOf("}", i)); };
     const prop = (r, name) => { const m = new RegExp("(?:^|;)" + name + ":([^;]*)").exec(r); return m ? m[1].trim() : ""; };
     const px = v => parseFloat(v) || 0;
-    /* THE COLUMN (Max's choice of variant B): the replies sit in a split with the suggestions beside them, 168 px wide, a hairline between,
+    /* THE COLUMN (variant B): the replies sit in a split with the suggestions beside them, 168 px wide, a hairline between,
        each suggestion a full-width row of its own; nothing is capped to a band any more. */
     const colOk = d => { const spR = sheetOf(d, "#sp"), sgR = sheetOf(d, "#sg"), btnR = sheetOf(d, "#sg button");
       return /<div id="sp"><ul id="rows"/.test(d) && prop(spR, "display") === "flex" && prop(spR, "flex-direction") === ""
@@ -1963,7 +1963,7 @@ try {
     const legendOn = await legendRun(script);
     check(legendOn === wantLegend,
       "4hold4 the foot's one line of keys gains a Ctrl key cap and the hint for the numbers (the desk's words) on the same line, and has no Esc hint although its word is given (was: Esc closes last): " + J4c(legendOn));
-    /* fcolon1: a hint written "{KEY}: words" keeps its colon against the key cap (the copywriter's foot bar, 2026-11-29; was: the cap's 4 px right margin stood
+    /* fcolon1: a hint written "{KEY}: words" keeps its colon against the key cap (the copywriter's foot bar; was: the cap's 4 px right margin stood
        between the key and the colon, "Ctrl : numbers"); a hint with no colon keeps the margin. The plant: the colon's own cap lifted back to the plain one. */
     const colonWords = { keyCopy: "{KEY} takes it", keyOther: "{KEY}: PL", keyNumbers: "{KEY}: numbers" };
     const wantColon = '<span><kbd>Enter</kbd> takes it</span><span><kbd class="c">Shift+Enter</kbd>: PL</span><span><kbd class="c">Ctrl</kbd>: numbers</span>';
@@ -2115,11 +2115,11 @@ try {
     /* Its sync: node:crypto, node:fs and node:path over the store's own mirror; no window, screen, clipboard or key. */
     "./sync/sync.cjs",
     "./win-proxy.cjs", "./proxy-net.cjs", "./page-watch.cjs", "./clip-suggest.cjs", "./desk-ai.cjs", "./desk-reset.cjs", "./picker-host.cjs", "./tray.cjs", "./embed/suggest.cjs", "./core.cjs", "./relay/channel.cjs", "./blob.cjs"];
-  /* 5c AS A JUDGEMENT OF A TEXT, so a planted copy can be judged the same way. WIDENED 2026-11-15 by the lead engineer
-     (Claudius) on the test architect's word: win-proxy.cjs reads Windows' proxy again without waiting (execFile), so two
+  /* 5c AS A JUDGEMENT OF A TEXT, so a planted copy can be judged the same way. WIDENED:
+ win-proxy.cjs reads Windows' proxy again without waiting (execFile), so two
      files now take execFile beside execFileSync and there are three asynchronous calls (the caret's two and win-proxy's one).
      The program set is unchanged: win-proxy's one execFile call is pinned to REG_TOOL by its own text. WIDENED again the same
-     day by the lead engineer (Claudius delta5) on the test architect's edit to review 28: the desk AI's minute look at machine
+     day by the lead engineer on the test architect's edit to review 28: the desk AI's minute look at machine
      policy runs without waiting, so four asynchronous calls, main.js's one beside the caret's pinned to REG_TOOL exporting
      POLICY_KEY by its own text. */
   const judge5c = (shellCode, shellBare, winSrc) => {
@@ -2147,7 +2147,7 @@ try {
   const runMentions = (shellBare.match(/\bexecFileSync\b/g) || []).length - guardSync, runCalls = (shellBare.match(/\bexecFileSync\s*\(/g) || []).length;
     /* THE CARET HELPER'S CALLS, execFile in main.js alone: its program is `tool`, bound only to caretTool(), whose two
        places are caret.exe beside the asar and in build/, and its name is mentioned once in the require and once per call.
-       WIDENED 2026-11-15 by the lead engineer (Claudius delta5) by exactly one call, the selection's (Quick replies on the
+       WIDENED by exactly one call, the selection's (Quick replies on the
        selection): with the two widenings above that is five asynchronous calls, three bindings of tool, caretTool named four times. */
     const asyncMentions = (shellBare.match(/\bexecFile\b/g) || []).length - guardAsync, asyncCalls = (shellBare.match(/\bexecFile\s*\(/g) || []).length;
     const toolBinds = shellCode.match(/\bconst tool=caretTool\(\);/g) || [], toolNames = (shellBare.match(/\btool\b/g) || []).length;
@@ -2224,8 +2224,8 @@ try {
   const builder = fs.readFileSync(path.join(ROOT, "electron-builder.js"), "utf8");
   const builds = /path\.resolve\(__dirname, "shell", "caret\.cs"\)/.test(builder) && /"-noconfig"/.test(builder) && /"-r:System\.dll"/.test(builder)
     && /"-r:UIAutomationClient\.dll", "-r:UIAutomationTypes\.dll"/.test(builder) && (builder.match(/"-r:[^"]+"/g) || []).length === 3;
-  /* WIDENED 2026-11-15 by the lead engineer (Claudius delta5) for Quick replies on the selection (Max's ruling, decisions
-     2026-11-15 16:28): the helper reads the focused control's selected text through UI Automation. Exactly that is added:
+  /* WIDENED for Quick replies on the selection:
+     the helper reads the focused control's selected text through UI Automation. Exactly that is added:
      three usings (System.Text, System.Windows.Automation and its .Text), the two UI Automation client libraries at the
      compile, and a read that names only the focused element, its password flag, the text pattern, the selection and its
      text, and nothing that sets, selects, scrolls, moves or invokes; a password field is refused before any text is read.
@@ -2362,7 +2362,7 @@ try {
     "5g the caret helper's paste is started from two places: the copy, right after its clipboard write and before the picker hides, and Enter after a reword once the selection read again is the opening's: "
     + pasteNames + " mention(s) of caretPaste, " + (pasteAfterWrite ? "after the write" : "NOT after the write"));
 
-  /* THE PACKAGE HOLDS EVERY FILE THE SHELL LOADS (Argon's updates review of 2026-11-01, finding 1: a file the shell required was
+  /* THE PACKAGE HOLDS EVERY FILE THE SHELL LOADS (the updates review, finding 1: a file the shell required was
      missing from the builder's `files`, so a packaged desk lacked it). From
      shell/main.js, every file reached by a relative require or named as a worker script, followed through the files it reaches,
      is in electron-builder.js's `files`; and the three hand-written allowlists (tools/release.mjs, tests/shell-smoke.js,

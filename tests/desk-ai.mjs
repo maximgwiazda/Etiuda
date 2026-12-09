@@ -12,7 +12,7 @@
  * connection test carry their time (da8). After the join of the two halves: the outcome goes to the page on an event channel
  * of its own, which the preload hears with on() and passes `slow` through (da9); Settings' connection test reaches the
  * door and says how long it took (da10); the person's two switches gate the organisation's model too (da11); and the real
- * reader is null on a harness launch, so no test start sends a query to a configured service (da12). After Argon's review:
+ * reader is null on a harness launch, so no test start sends a query to a configured service (da12). After the review:
  * a valid late answer is no failure, so a slow service is said as slow and not paused (da14); the order is the full list,
  * not a number the prose cites first (da15); the query and the items are quoted data in every adapter's prompt (da16); with
  * no built-in candidate the page still builds a shortlist and the organisation's order stands (da17, da18); and that order
@@ -303,7 +303,7 @@ async function lateLeg(aiSrc, broken) {
   return { order, ms, failures: r.state().failures, fetches: fetch.calls.length };
 }
 await block(async () => {
-  /* Argon's finding 4: a valid answer after the window is dropped and timed, and is no failure; one that never comes is. */
+  /* finding 4: a valid answer after the window is dropped and timed, and is no failure; one that never comes is. */
   const late = await lateLeg(), lost = await lateLeg(null, true);
   check(late.order === null && late.failures === 0 && late.fetches === 1 && late.ms < 110 && lost.order === null && lost.failures === 1,
     "da3 an answer after the window is dropped and the ask gives up at the window; a valid late answer is no failure, an answer that "
@@ -832,7 +832,7 @@ await block(async () => {
   check(lifted.two.setting > 1, "da13p with the kept configuration lifted, the leg above fails: " + JSON.stringify(lifted.two));
 });
 
-/* ---- da14 to da19 Argon's review of the option as landed (engine ef66fbe8) ------------------------------------------ */
+/* ---- da14 to da19 the review of the option as landed (engine ef66fbe8) ------------------------------------------ */
 /* da14 (finding 4): a healthy service slower than the first window is not paused as not answering, and one slower than the
    ceiling is said as slow, never as silent. */
 await block(async () => {
@@ -1006,7 +1006,7 @@ await block(async () => {
     + JSON.stringify(lifted));
 });
 
-/* da20 (Claude alpha's ruling of 01:24): while the service is slow, one ask a minute at most, and a fast answer that brings the
+/* da20: while the service is slow, one ask a minute at most, and a fast answer that brings the
    median under the ceiling ends it. "Text that leaves for no use should not leave." */
 async function throttleLeg(A) {
   let clock = 9000000;
