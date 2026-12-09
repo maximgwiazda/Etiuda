@@ -17,7 +17,7 @@ import { edCatalogTaken } from "./dialog.js";
    price of the rare one. */
 /* Asked for, not held: read at the top level this would take the two catalog keys while
    catalog.js is still being evaluated, which bundled reads undefined in silence. */
-function catalogKeep(){ return [E_CATALOG_STORE,E_CATALOG_KEY,nsKey("Sample"),nsKey("DeskMark"),nsKey("CatalogTrust"),nsKey("CatalogSigner"),nsKey("CatalogSignerPub"),nsKey("CatalogFrom")]; }
+function catalogKeep(){ return [E_CATALOG_STORE,E_CATALOG_KEY,nsKey("Sample"),nsKey("DeskMark"),nsKey("CatalogTrust"),nsKey("CatalogSigner"),nsKey("CatalogSignerPub"),nsKey("CatalogLed"),nsKey("CatalogFrom")]; }
 /* CLEAR TAKES EVERY LOCAL CHANGE TO WHAT THE CATALOG SHOWS, in every personal layer this desk has written,
    and the catalog reads as delivered. A layer is all it touches: the catalog, its file and folder, the name,
    the settings, the team and the licence live outside one. Of a layer it keeps what is not a change to the

@@ -38,7 +38,7 @@ import { focusRingOn, originOf } from "./dom.js";
 import { deskName, deskKey, deskBase, deskChangeWords, openDeskLook } from "./desk-look.js";
 import { ICON_PERSON } from "./icons.js";
 import { hooks } from "./hooks.js";
-import { catalogTrust, whenTrusted, heldCatalogTrust, heldCatalogSigner, recheckHeldTrust, trustMarkHtml, trustOfferLine,
+import { catalogTrust, whenTrusted, heldCatalogTrust, heldCatalogSigner, heldLed, signedAsHeld, recheckHeldTrust, trustMarkHtml, trustOfferLine,
   trustSettled, trustPrint, trustLed, keyPrintOf, settleHeldTrust, settleHeldTrustWithin } from "./catalog-trust.js";
 
 /* A catalog found in the catalog folder is offered, never forced. Asked once per signature:
@@ -641,6 +641,17 @@ function eOfferCatalogDialog(c,src){
      next. An equal rev with other content is still offered, and the file's date does not decide. */
   const revOlder=!!active && String(c&&c.id||"")!=="" && String(c.id)===String(active.id||"") && (+c.rev<(+active.rev||0));
   if(revOlder && !src.asked && heldKeyCovers(c) && (heldCatalogTrust()==="" || heldCatalogTrust()===V2_SIG_VALID)) return false;
+  /* THE TEAM LEADER'S NEXT REVISION IS NOT ASKED ABOUT: once its signature verifies under the public that verified the catalog in
+     use, a pinned lead's, it loads by itself between conversations (loadAtGap), past any refusal remembered. Any other answer
+     brings the question as before. */
+  const leadNext=!src.leadChecked && leadNextMaybe(c,src,active); /* plant:lead-next-auto */
+  if(leadNext){
+    whenTrusted(c).then(state=>{
+      const ours=state===V2_SIG_VALID && trustLed(c) && signedAsHeld(c); /* plant:lead-next-verified */
+      if(ours) loadAtGap(c,src); else eOfferCatalogDialog(c,Object.assign({},src,{leadChecked:true}));
+    });
+    return true;
+  }
   /* A refusal is remembered so boot does not nag, but ASKING outranks it: an explicit check
      that answered "already have it" about a file you declined would simply be untrue. */
   if(!src.force && src.refusedKey && nsGet(src.refusedKey)===sig){ leaveWaiting(c,src,active); return false; }
@@ -842,6 +853,43 @@ function eOfferCatalogDialog(c,src){
     t("Revision {E} is waiting to be loaded. The offer is under the catalog's name.")));
   return true;
 }
+/* A FILE THAT MAY BE THE TEAM LEADER'S NEXT REVISION, before its signature is read: found rather than pointed at, from inside
+   the team, a higher rev of a catalog in use that a pinned lead verified, of no earlier date, and signed under that key id.
+   Anything else is asked about at once, as before. */
+function leadNextMaybe(c,src,active){
+  if(!active || !heldLed() || src.asked || src.reopened || typeof src.accept!=="function") return false;
+  if(src.offTeam) return false; /* plant:lead-next-team */
+  return isCatalogUpdate(c,active) && String(c.id||"")!=="" && String(c.id)===String(active.id||"")
+    && +c.rev>(+active.rev||0) && underHeldKey(c) && !catalogEditionOlder(c.version,active.version);
+}
+/* THE TEAM LEADER'S NEXT REVISION WAITS FOR A GAP between conversations, then loads by the accept a Yes would run, and says once
+   what it brought. A higher rev takes the place of one waiting; one no longer newer than the catalog in use is dropped. */
+const GAP_EVERY_MS=2000;
+let gapNext=null, gapTimer=0;
+function loadAtGap(c,src){
+  if(gapNext && +gapNext.c.rev>+c.rev) return;
+  gapNext={c:c, src:src};
+  tryGap();
+}
+function tryGap(){
+  clearTimeout(gapTimer); gapTimer=0;
+  const w=gapNext, held=storedCatalog();
+  if(!w) return;
+  if(!held || !heldLed() || eCatalogSignature(held)===eCatalogSignature(w.c) || !isCatalogUpdate(w.c,held) || !(+w.c.rev>(+held.rev||0))){ gapNext=null; return; }
+  if(!atGap()){ gapTimer=setTimeout(tryGap,GAP_EVERY_MS); if(gapTimer && gapTimer.unref) gapTimer.unref(); return; } /* plant:gap-waits */
+  gapNext=null;
+  acceptOffer(w.c,eCatalogSignature(w.c),w.src,{held:held, changes:editionChanges(held,w.c,pack), name:editionNameOf(w.c), told:true});
+}
+/* The gap: the door down, no tour, no timeline open, no question or Undo standing (a notice is no question), and the tabs between
+   conversations. */
+function atGap(){
+  if(doorHolds() || (typeof hooks.tourActive==="function" && hooks.tourActive())) return false;
+  if(document.body && document.body.classList.contains("e-lanes")) return false;
+  const up=n=>!!n && !n.hidden && !n.classList.contains("e-gone");
+  if(Array.from(document.querySelectorAll(".bub-ask")).some(n=>up(n) && n.getAttribute("role")!=="status")) return false;
+  if(up(document.getElementById("eUndo"))) return false;
+  return typeof hooks.betweenConversations!=="function" || !!hooks.betweenConversations();
+}
 /* AN EDITION LOADED: its marks are written into the catalog's layer before the desk starts again, so the first
    paint wears them, and taken back if the load did not land. What it brought is then said once and shown once.
    Whether it landed is read once accept has settled: Import's two routes load after a promise and return it. */
@@ -854,7 +902,12 @@ function acceptOffer(c,sig,src,ed){
     paintCatWaiting();
     if(!ed || !landed) return;
     const counts=editionCountWords(ed.changes.counts);
-    if(counts.length) toast(editionSaid(ed.name,t("Rev {R} loaded: {COUNTS}"),t("Revision {E} loaded: {COUNTS}")).split("{COUNTS}").join(counts.join(", ")));
+    // A load nobody pressed for is always said, and says whose it is.
+    const told=!!ed.told; /* plant:lead-next-told */
+    if(told) toast(counts.length
+      ? editionSaid(ed.name,t("Rev {R} from the team leader loaded: {COUNTS}"),t("Revision {E} from the team leader loaded: {COUNTS}")).split("{COUNTS}").join(counts.join(", "))
+      : editionSaid(ed.name,t("Rev {R} from the team leader loaded."),t("Revision {E} from the team leader loaded.")));
+    else if(counts.length) toast(editionSaid(ed.name,t("Rev {R} loaded: {COUNTS}"),t("Revision {E} loaded: {COUNTS}")).split("{COUNTS}").join(counts.join(", ")));
     if(marks) washEdition(marks);
   });
 }
@@ -1046,6 +1099,7 @@ function dropOffersLeft(all){
     edWaiting=null;
     paintCatWaiting();
   }
+  if(gapNext && gapNext.src && gapNext.src.fromList && !listingHolds(gapNext.c, gapNext.src.file, files)){ gapNext=null; clearTimeout(gapTimer); }
 }
 /* ---- A TEAM CATALOG MADE FROM THIS DESK'S OWN (board 1015). The shell hands the trusted team file's entries naming this desk; the
    page matches each `original`, the SHA-256 of a desk file's own id, against the desk files this desk would write for its own

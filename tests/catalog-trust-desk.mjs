@@ -394,6 +394,9 @@ async function launch(plan) {
   ["syncSampleMark", "syncSaveNotice", "flushPillState"].forEach(k => { HOOKS[k] = noop; });
   HOOKS.restartDesk = restarted;
   HOOKS.offerPickedCatalog = OFFER.eOfferPickedCatalog;
+  /* Whether the desk is between conversations, as tabs.js answers it on the page: a plan that says busy starts in a conversation, and `free` ends it. */
+  let busy = !!plan.busy;
+  HOOKS.betweenConversations = () => !busy;
   obs.heldAtStart = TR.heldCatalogTrust();
   obs.fileAtStart = ST.nsGet("CatalogFile") || "";
   obs.tourDue = TOUR.tourDueAtBoot();
@@ -484,6 +487,11 @@ async function launch(plan) {
     },
     watch: file => { const text = fs.readFileSync(path.join(LAB, file), "utf8");
       (rendererOn["etiuda:catalog-file"] || []).forEach(fn => fn({}, text, path.basename(file), path.join(LAB, "catalogs"), false, "", false)); },
+    // The same, with the shell's note that the desk that wrote the file is off the team's roster.
+    watchoff: file => { const text = fs.readFileSync(path.join(LAB, file), "utf8");
+      (rendererOn["etiuda:catalog-file"] || []).forEach(fn => fn({}, text, path.basename(file), path.join(LAB, "catalogs"), false, "", false, "off-roster")); },
+    // The conversation in progress ends: the desk is between conversations from here on.
+    free: () => { busy = false; },
     /* A double-click, as offerFile sends it: the page is asked, and it answers. */
     click: file => {
       const text = fs.readFileSync(path.join(LAB, file), "utf8");
@@ -722,7 +730,7 @@ if (process.argv[2] === "--launch") {
    ================================================================================================ */
 async function parent() {
   const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-  const EXPECTED = 145 + 6 + (PLANTS_OFF ? 0 : 7); /* 78e; r17a to r17d, r17f and r17g, and r17e (a plant) with plants on */
+  const EXPECTED = 145 + 6 + 6 + (PLANTS_OFF ? 0 : 7 + 5); /* 78e; r17a to r17d, r17f and r17g, and r17e (a plant) with plants on; 82a to 82f, and 82p1 to 82p5 with plants on */
   let asserted = 0, failed = 0;
   const check = (ok, line) => { asserted++; if (ok) console.log("  ok   " + line); else { failed++; console.log("  FAIL " + line); } };
 
@@ -1706,7 +1714,7 @@ async function parent() {
         still: other76h.heldRev, errors: [boot76h, same76h, other76h].flatMap(o => o.errors || []).slice(0, 2) }));
 
     /* The listing's own offer of a higher edition, on a desk whose lead signs the catalog: another key's higher rev
-       is not offered, and the lead's next one is. */
+       is not offered, and the lead's next one loads by itself (82). */
     const lab76j = scenario([["catalogs/lamp-2.ec", sign(atRev(2, "2026-09-01"))], ["catalogs/etiuda-ring.json", ring2]]);
     pinLead(lab76j, pubHex(pair.publicKey), KEY_ID);
     const boot76j = run(lab76j, ["boot", "settle", "offer", "yes", "settle"]);
@@ -1714,12 +1722,12 @@ async function parent() {
     const foreign76j = run(lab76j, ["wire", "listing", "settle", "offer"], true);
     fs.renameSync(path.join(lab76j, "catalogs", "lamp-9.ec"), path.join(lab76j, "lamp-9.ec"));
     fs.writeFileSync(path.join(lab76j, "catalogs", "lamp-3.ec"), JSON.stringify(sign(atRev(3, "2026-09-10"))), "utf8");
-    const lead76j = run(lab76j, ["wire", "listing", "settle", "offer"], true);
-    const foreignOffer = foreign76j.offers[0] || {}, leadOffer = lead76j.offers[0] || {};
-    check(boot76j.heldRev === 2 && foreignOffer.shown === false && leadOffer.shown === true && (leadOffer.files || []).includes("lamp-3.ec")
+    const lead76j = run(lab76j, ["dom", "wire", "listing", "settle", "offer"], true);
+    const foreignOffer = foreign76j.offers[0] || {};
+    check(boot76j.heldRev === 2 && foreignOffer.shown === false && lead76j.reloaded === true && lead76j.askedAtRestart === 0 && lead76j.heldRev === 3
       && ![boot76j, foreign76j, lead76j].some(o => (o.errors || []).length),
-      "76j on a desk whose lead signs the catalog, the listing offers the lead's higher edition and not another key's: "
-      + JSON.stringify({ boot: boot76j.heldRev, otherKey: foreignOffer.shown, lead: leadOffer.shown, files: leadOffer.files || null,
+      "76j on a desk whose lead signs the catalog, the listing offers nothing of another key's higher edition, and the lead's loads by itself: "
+      + JSON.stringify({ boot: boot76j.heldRev, otherKey: foreignOffer.shown, lead: { started: lead76j.reloaded, asked: lead76j.askedAtRestart, rev: lead76j.heldRev },
         errors: [boot76j, foreign76j, lead76j].flatMap(o => o.errors || []).slice(0, 2) }));
 
     /* OLDER IS A LOWER REV UNDER THE KEY THE HELD CATALOG VERIFIED UNDER. A Load of a lower rev of the held catalog's id, with
@@ -2345,6 +2353,116 @@ async function parent() {
     check(!!r81a && r81a.loaded && !errs78(hung81a).length,
       "81a with the host never answering about the pinned leads, the Library is still drawn once a row's wait is over, its catalog in use loaded: "
       + JSON.stringify({ rows: (hung81a.library[0] || []).map(r => [r.name, r.loaded]), errors: errs78(hung81a) }));
+
+    /* 82: THE TEAM LEADER'S NEXT REVISION LOADS BY ITSELF, BETWEEN CONVERSATIONS. A joined desk holds the lead's edition 1 with
+       the agent's own edit on one card; the lead's edition 2, signed under the same pinned key, lands in the folder. Nothing is
+       asked: it waits while a conversation is in progress, loads at the gap by the accept a Yes runs, and says once what it
+       brought. The agent's edit is kept as a Yes keeps it. A file from outside the team, an older one and an unsigned one are
+       asked about, or held back, as before; 74l to 74n are the same edition on a desk outside any team, still asked. */
+    const TOLD82 = /^Rev 2 \(2026-09-20\) from the team leader loaded: 1 changed, 1 new, 1 retired$/;
+    const teamEdition = (next, first) => {
+      const lab = scenario([["catalogs/lamp.ec", sign(first || ed1())]]);
+      pinAs(lab, pubHex(pair.publicKey), KEY_ID);
+      const took = run(lab, ["boot", "settle", "offer", "yes", "settle"]);
+      const setup = run(lab, ["desk", "override", "settle"], false, { override: AGENT });
+      if (next) fs.writeFileSync(path.join(lab, next[0]), typeof next[1] === "string" ? next[1] : JSON.stringify(next[1]), "utf8");
+      return { lab: lab, setup: [took, setup] };
+    };
+    const ed2Signed = () => ["catalogs/lamp.ec", sign(ed2())];
+    const errs82 = (...os) => os.flatMap(o => o.errors || []).slice(0, 2);
+    const t82 = teamEdition(ed2Signed());
+    const A82 = run(t82.lab, ["desk", "boot", "settle", "wait:2600"], false, BAND);
+    const B82 = run(t82.lab, ["desk", "readdesk"]);
+    const C82 = run(t82.lab, ["desk", "boot", "settle", "offer", "wait:2600"]);
+    const dk82 = rd(B82, "desk");
+    check(A82.reloaded === true && A82.askedAtRestart === 0 && B82.heldRev === 2 && B82.heldAtEnd === V2.V2_SIG_VALID && dk82.refused === ""
+      && !errs82(...t82.setup, A82, B82).length,
+      "82a on a joined desk, the lead's next revision found in the folder loads with nothing asked and nothing pressed, and the desk holds it as the lead's: "
+      + JSON.stringify({ started: A82.reloaded, asked: A82.askedAtRestart, rev: B82.heldRev, held: B82.heldAtEnd, refused: dk82.refused, errors: errs82(...t82.setup, A82, B82) }));
+    check(TOLD82.test(A82.toast || "") && !(C82.offers[0] || {}).shown && !C82.reloaded && (C82.toast || "") === "" && !errs82(C82).length,
+      "82c it is told once, with whose it is and what it brought, and the next launch, holding it, says and offers nothing: "
+      + JSON.stringify({ told: A82.toast, next: { shown: (C82.offers[0] || {}).shown || false, started: C82.reloaded, toast: C82.toast }, errors: errs82(C82) }));
+    check(same(dk82.over, AGENT) && dk82.base === BODY2 && B82.editionMarks === 1 && dk82.standing === 0,
+      "82d the agent's own edit is kept as a Yes keeps it, over the lead's new text, and the cards the revision brought are marked: "
+      + JSON.stringify({ over: dk82.over, base: dk82.base, marks: B82.editionMarks }));
+    const w82 = teamEdition(ed2Signed());
+    const W82 = run(w82.lab, ["desk", "boot", "settle", "wait:2600", "readdesk", "readwait", "free", "wait:2600"], false, Object.assign({ busy: true }, BAND));
+    const wd82 = rd(W82, "desk"), ww82 = wr(W82, 0);
+    check(wd82.held === BODY1 && wd82.standing === 0 && wd82.refused === "" && ww82.waiting === false && ww82.dot === false
+      && W82.reloaded === true && TOLD82.test(W82.toast || "") && !errs82(...w82.setup, W82).length,
+      "82b while a conversation is in progress it does not load, asks nothing and leaves no dot, and once the conversation ends it loads and is told: "
+      + JSON.stringify({ during: { held: wd82.held === BODY1 ? "edition 1" : wd82.held, standing: wd82.standing, refused: wd82.refused, dot: ww82.dot },
+        started: W82.reloaded, told: W82.toast, errors: errs82(...w82.setup, W82) }));
+    /* The question for the rest, as it stands: from outside the team, unsigned, and an older one found (held back) or opened. */
+    const asked82 = o => o.shown === true;
+    const o82 = teamEdition(ed2Signed());
+    const O82 = run(o82.lab, ["desk", "wire", "watchoff:catalogs/lamp.ec", "settle", "offer", "wait:2600"]);
+    const oo82 = O82.offers[0] || {};
+    const u82 = teamEdition(["catalogs/lamp-u.ec", ed2()]);
+    const U82 = run(u82.lab, ["desk", "wire", "watch:catalogs/lamp-u.ec", "settle", "offer", "wait:2600"]);
+    const uo82 = U82.offers[0] || {};
+    const l82 = teamEdition(["catalogs/lamp-1.ec", sign(ed1())], Object.assign(ed1(), { rev: 2, date: "2026-09-10" }));
+    const L82 = run(l82.lab, ["desk", "wire", "watch:catalogs/lamp-1.ec", "settle", "offer", "wait:2600"]);
+    const K82 = run(l82.lab, ["desk", "wire", "click:catalogs/lamp-1.ec", "settle", "offer", "wait:2600"]);
+    const lo82 = L82.offers[0] || {}, ko82 = K82.offers[0] || {};
+    check(asked82(oo82) && same(oo82.roster, ["This file comes from outside the team."]) && oo82.title === "Updated catalog file found"
+      && oo82.yes === "Load the new revision" && oo82.no === "Not now" && !O82.reloaded
+      && asked82(uo82) && uo82.title === "Replace catalog?" && uo82.yes === "Load it" && uo82.no === "Keep current"
+      && same(uo82.trust, ["The catalog loaded now is signed, and this revision is not."]) && !U82.reloaded
+      && !lo82.shown && !L82.reloaded && asked82(ko82) && ko82.title === "Older catalog file found" && ko82.yes === "Open the older revision" && !K82.reloaded
+      && !errs82(...o82.setup, O82, ...u82.setup, U82, ...l82.setup, L82, K82).length,
+      "82e the question is unchanged for the rest: a higher rev from outside the team and an unsigned one are asked about and load nothing unasked, and an older"
+      + " one found is held back while one opened is asked about as older: "
+      + JSON.stringify({ outside: [oo82.title, oo82.yes, oo82.no, oo82.roster, O82.reloaded], unsigned: [uo82.title, uo82.yes, uo82.no, uo82.trust, U82.reloaded],
+        olderFound: [lo82.shown || false, L82.reloaded], olderOpened: [ko82.title, ko82.yes, K82.reloaded],
+        errors: errs82(...o82.setup, O82, ...u82.setup, U82, ...l82.setup, L82, K82) }));
+    /* A higher rev under the lead's key id whose signature then fails is no revision of the lead's: asked about plainly, as before. */
+    const f82 = teamEdition(["catalogs/lamp-b.ec", bend(sign(ed2()))]);
+    const F82 = run(f82.lab, ["desk", "wire", "watch:catalogs/lamp-b.ec", "settle", "offer", "wait:2600"]);
+    const fo82 = F82.offers[0] || {};
+    check(asked82(fo82) && fo82.title === "Replace catalog?" && fo82.yes === "Load it" && fo82.no === "Keep current"
+      && (fo82.trust || []).some(l => CHANGED.test(l)) && !F82.reloaded && !errs82(...f82.setup, F82).length,
+      "82f a higher rev naming the lead's key whose signature fails is asked about plainly and loads nothing: "
+      + JSON.stringify({ title: fo82.title || "", yes: fo82.yes || "", no: fo82.no || "", trust: fo82.trust || null, started: F82.reloaded, errors: errs82(...f82.setup, F82) }));
+    /* 82p: each deciding line lifted in a copy of src/ turns its own check red. */
+    const lift82 = (lab, mark, line, rel) => {
+      fs.cpSync(path.join(ROOT, "src"), path.join(lab, "src"), { recursive: true });
+      const file = path.join(lab, "src", "modules", rel || "catalog-offer.js");
+      const lines = fs.readFileSync(file, "utf8").split("\n"), at = lines.findIndex(l => l.indexOf("plant:" + mark) >= 0);
+      if (at < 0) return false;
+      lines[at] = line;
+      fs.writeFileSync(file, lines.join("\n"), "utf8");
+      return true;
+    };
+    if (PLANTS_OFF) console.log("  SKIP  82p1 to 82p5 lifting plant:lead-next-auto, plant:gap-waits, plant:lead-next-told, plant:lead-next-team and plant:lead-next-verified (ETIUDA_PLANTS=off)");
+    else {
+      const p1 = teamEdition(ed2Signed());
+      const p1ok = lift82(p1.lab, "lead-next-auto", "  const leadNext=false;");
+      const P1 = p1ok ? run(p1.lab, ["desk", "boot", "settle", "offer", "wait:2600"], false, { modRoot: p1.lab }) : null;
+      check(!!P1 && (P1.offers[0] || {}).shown === true && (P1.offers[0] || {}).title === "Updated catalog file found" && !P1.reloaded,
+        "82p1 lifting plant:lead-next-auto asks Load the new revision or Not now again and loads nothing (FAIL 82a): "
+        + (P1 ? JSON.stringify({ shown: (P1.offers[0] || {}).shown || false, title: (P1.offers[0] || {}).title || "", started: P1.reloaded }) : "plant line absent"));
+      const p2 = teamEdition(ed2Signed());
+      const p2ok = lift82(p2.lab, "gap-waits", "  /* lifted */");
+      const P2 = p2ok ? run(p2.lab, ["desk", "boot", "settle", "wait:2600", "readdesk"], false, { modRoot: p2.lab, busy: true }) : null;
+      check(!!P2 && P2.reloaded === true && !(P2.read && P2.read.desk),
+        "82p2 lifting plant:gap-waits loads under the conversation in progress (FAIL 82b): " + (P2 ? JSON.stringify({ started: P2.reloaded }) : "plant line absent"));
+      const p3 = teamEdition(ed2Signed());
+      const p3ok = lift82(p3.lab, "lead-next-told", "    const told=false;");
+      const P3 = p3ok ? run(p3.lab, ["desk", "boot", "settle", "wait:2600"], false, { modRoot: p3.lab }) : null;
+      check(!!P3 && P3.reloaded === true && !TOLD82.test(P3.toast || ""),
+        "82p3 lifting plant:lead-next-told loads without saying whose it is (FAIL 82c): " + (P3 ? JSON.stringify({ started: P3.reloaded, toast: P3.toast }) : "plant line absent"));
+      const p4 = teamEdition(ed2Signed());
+      const p4ok = lift82(p4.lab, "lead-next-team", "  /* lifted */");
+      const P4 = p4ok ? run(p4.lab, ["desk", "wire", "watchoff:catalogs/lamp.ec", "settle", "offer", "wait:2600"], false, { modRoot: p4.lab }) : null;
+      check(!!P4 && P4.reloaded === true,
+        "82p4 lifting plant:lead-next-team loads a file from outside the team unasked (FAIL 82e): " + (P4 ? JSON.stringify({ started: P4.reloaded }) : "plant line absent"));
+      const p5 = teamEdition(["catalogs/lamp-b.ec", bend(sign(ed2()))]);
+      const p5ok = lift82(p5.lab, "lead-next-verified", "      const ours=true;");
+      const P5 = p5ok ? run(p5.lab, ["desk", "wire", "watch:catalogs/lamp-b.ec", "settle", "offer", "wait:2600"], false, { modRoot: p5.lab }) : null;
+      check(!!P5 && P5.reloaded === true,
+        "82p5 lifting plant:lead-next-verified loads a file whose signature fails unasked (FAIL 82f): " + (P5 ? JSON.stringify({ started: P5.reloaded }) : "plant line absent"));
+    }
 
     {
     /* ---- updates 3: an edition for a newer Etiuda is kept and not used. The lab's engine is the tree's built file, so the

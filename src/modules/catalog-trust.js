@@ -13,6 +13,7 @@ import { ICON_SHIELD_SIGNED, ICON_SHIELD_NONE, ICON_SHIELD_CHANGED } from "./ico
 const TRUST_KEY="CatalogTrust";
 const SIGNER_KEY="CatalogSigner";
 const SIGNER_PUB_KEY="CatalogSignerPub";
+const LED_KEY="CatalogLed";
 const TRUST_WAIT_MS=2000;
 const TRUST_OF=(typeof WeakMap==="function")?new WeakMap():null;
 /* The first 16 hex of the SHA-256 of a raw public, the print the shell gives a lead (leadPrint) and the desks compare.
@@ -96,19 +97,25 @@ function rememberSigner(c,state){
   const kid=state===V2_SIG_VALID && sig && sig.keyId ? String(sig.keyId) : "";
   if(kid) nsSet(SIGNER_KEY,kid); else nsDel(SIGNER_KEY);
 }
-/* WHAT THE DESK HOLDS FOR THE CATALOG IN USE: the state, and while it is valid the signing key's id (the floor's) and the
-   public that verified it (a pinned lead's question, settleHeldTrust), all written or cleared together from one check. */
+/* WHAT THE DESK HOLDS FOR THE CATALOG IN USE: the state, and while it is valid the signing key's id (the floor's), the
+   public that verified it (a pinned lead's question, settleHeldTrust) and whether that public was a pinned lead's, all
+   written or cleared together from one check. */
 function holdTrust(c,state){
   if(state) nsSet(TRUST_KEY,state); else nsDel(TRUST_KEY);
   rememberSigner(c,state);
   const e=trustEntry(c), pub=state===V2_SIG_VALID && e ? e.pub : "";
   if(pub) nsSet(SIGNER_PUB_KEY,pub); else nsDel(SIGNER_PUB_KEY);
+  if(pub && e.led) nsSet(LED_KEY,"1"); else nsDel(LED_KEY);
 }
 /* Every activation writes the state of what it stores, or clears it, so the key never speaks for
    a catalog it was not read from. */
 function recordCatalogTrust(c){ holdTrust(c,trustSettled(c)); }
 function heldCatalogTrust(){ return nsGet(TRUST_KEY)||""; }
 function heldCatalogSigner(){ return nsGet(SIGNER_KEY)||""; }
+/* Whether this catalog verified under the very public that verified the catalog in use, a pinned lead's where one is pinned. */
+/* Whether the catalog in use is held as verified by a pinned lead, read without waiting on the host. */
+function heldLed(){ return heldCatalogTrust()===V2_SIG_VALID && nsGet(LED_KEY)==="1"; }
+function signedAsHeld(c){ const e=trustEntry(c), pub=nsGet(SIGNER_PUB_KEY)||""; return !!e && e.state===V2_SIG_VALID && !!e.pub && e.pub===pub; }
 /* THE RING MAY ARRIVE AFTER THE CATALOG. Where the file this load was handed is the catalog in
    use, it is read again once a load, and a changed answer replaces the held one. */
 let trustRechecked=false;
@@ -134,7 +141,9 @@ function settleHeldTrust(found,held){
   let lowered=false;
   return eCatalogLeads().then(leads=>{
     const pub=nsGet(SIGNER_PUB_KEY)||"";
-    if(!leads.length || heldCatalogTrust()!==V2_SIG_VALID || leads.some(l=>l.public===pub)) return;
+    const led=heldCatalogTrust()===V2_SIG_VALID && !!pub && leads.some(l=>l.public===pub);
+    if(led) nsSet(LED_KEY,"1"); else nsDel(LED_KEY);
+    if(!leads.length || heldCatalogTrust()!==V2_SIG_VALID || led) return;
     const unconfirmed=()=>{ nsSet(TRUST_KEY,V2_SIG_UNKNOWN); nsDel(SIGNER_KEY); nsDel(SIGNER_PUB_KEY); lowered=true; };
     if(!found || !held || eCatalogSignature(found)!==eCatalogSignature(held)){ unconfirmed(); return; }
     return catalogTrust(found).then(s=>{ if(!s){ unconfirmed(); return; } holdTrust(found,s); lowered=s!==V2_SIG_VALID; });
@@ -184,6 +193,8 @@ export {
   recordCatalogTrust,
   heldCatalogTrust,
   heldCatalogSigner,
+  heldLed,
+  signedAsHeld,
   recheckHeldTrust,
   settleHeldTrust,
   settleHeldTrustWithin,
