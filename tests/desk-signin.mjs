@@ -50,11 +50,11 @@ const SETTINGS = fs.readFileSync(path.join(ROOT, "src", "modules", "settings.js"
 const PRELOAD = fs.readFileSync(path.join(ROOT, "shell", "preload.js"), "utf8");
 const PAGE = (() => { try { return fs.readFileSync(path.join(ROOT, "src", "modules", "signin.js"), "utf8"); } catch { return ""; } })();
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const PLANTS = 377; /* less dsp97b, its line gone with the token join's Cancel; 372 + dsp3m1..dsp3m3 (machine mark HMAC and signed mark line) + dscfp1 to dscfp4; 368 + dsrp7 to dsrp10 (replaced door/panel/button); before that 362 + dsrp1 to dsrp6 */
+const PLANTS = 380; /* 377 + dsp17p1, dsp17p2, dsp17q (a door's leaving owed through a stop); less dsp97b, its line gone with the token join's Cancel; 372 + dsp3m1..dsp3m3 (machine mark HMAC and signed mark line) + dscfp1 to dscfp4; 368 + dsrp7 to dsrp10 (replaced door/panel/button); before that 362 + dsrp1 to dsrp6 */
 /* The floor: every check below runs, or the file says it did not complete. */
 /* The trace and the declined consent (dt): their legs and plants, counted apart. */
 const TRACE_CHECKS = 6, TRACE_PLANTS = 6;
-const EXPECTED = 236 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control; +2: ds3h, ds3m; +1: ds3n (explicit machineId on every io); +1: dscf1, the confirmed join */
+const EXPECTED = 238 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control; +2: ds3h, ds3m; +1: ds3n (explicit machineId on every io); +1: dscf1, the confirmed join */
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -866,13 +866,14 @@ CASES.doorRequest = s => {
     && s.signinDoorRequest(base, DESK_ID, DESK_KEY, c, DOOR_ID, c.until) === null
     && s.signinDoorRequest(base, DESK_ID, DESK_KEY, null, DOOR_ID, NOW) === null;
 };
-const DOOR_DECLS = ["function signinDoorInvite(", "function signinDoorKept(", "function signinDoorLeaves(", "function otherTeamsHeld(", "function teamPinStands("];
+const DOOR_DECLS = ["function signinDoorInvite(", "function signinDoorKept(", "function doorLeavesOwed(", "function signinDoorLeaves(", "function otherTeamsHeld(", "function teamPinStands("];
 const DOOR_STANDS = ["teamJoin", "signinState", "branchIdentity", "signinCertOk", "signinDoorRequest", "persistDeskEnvelope", "memberRequestDoc",
   "writeJoin", "fs", "path", "Date", "console", "signinDoorAddressOk", "SIGNIN_DESK_PACKED", "signinRevokedHas", "signinCertEarly", "signinSeatRenew",
-  "teamPins", "teamRoster", "newestEpoch", "deskBranch", "branchIdOf", "SEALED_TEAM_RE", "forgetLead", "teamRelayGone"];
+  "teamPins", "teamRoster", "newestEpoch", "deskBranch", "branchIdOf", "SEALED_TEAM_RE", "forgetLead", "teamRelayGone", "relayMirrorOf"];
 /* `st`: {join, held, files (a Map of path to text), writes, persists, pins, roster, epochs, gone, forgot}; the door's two wiring functions with
    stand-ins, the request signed by this desk's key as writeJoin signs it; `forgot` the teams forgetLead left. `writeThrows` makes the
-   write fail, and `forgetThrows` (a Set) the teams whose leaving throws. */
+   write fail, and `forgetThrows` (a Set) the teams whose leaving throws. `steps`, where given, records each durable act in order:
+   the envelope kept, the request written, a team left (forgetLead keeps the envelope itself). */
 function loadDoor(s, st, swap) {
   let text = DOOR_DECLS.map(d => tryDeclText(d)).filter(Boolean).join("\n");
   if (swap) {
@@ -880,7 +881,7 @@ function loadDoor(s, st, swap) {
     text = text.replace(swap[0], swap[1]);
   }
   const vals = { teamJoin: st.join, signinState: () => ({ held: st.held }), branchIdentity: () => ({ id: DESK_ID, key: DESK_KEY, box: DESK_BOX }),
-    signinCertOk: s.signinCertOk, signinDoorRequest: s.signinDoorRequest, persistDeskEnvelope: () => { st.persists++; },
+    signinCertOk: s.signinCertOk, signinDoorRequest: s.signinDoorRequest, persistDeskEnvelope: () => { st.persists++; if (st.steps) st.steps.push({ kept: JSON.parse(JSON.stringify(st.join)) }); },
     memberRequestDoc: JOIN_LIB.memberRequestDoc,
     writeJoin: (doc, at) => {
       if (st.writeThrows) throw new Error("EACCES");
@@ -889,14 +890,16 @@ function loadDoor(s, st, swap) {
       const t = JSON.stringify(doc, null, 1) + "\n";
       st.files.set(at, t);
       st.writes.push({ at, doc });
+      if (st.steps) st.steps.push({ wrote: at, text: t });
       return t;
     },
     fs: { readFileSync: p => { if (!st.files.has(p)) throw new Error("ENOENT"); return st.files.get(p); } }, path,
     Date: { now: () => NOW }, console: { error() {} }, signinDoorAddressOk: st.addressOk || s.signinDoorAddressOk, signinRevokedHas: s.signinRevokedHas,
     signinCertEarly: s.signinCertEarly, SIGNIN_DESK_PACKED: st.packed === undefined ? true : st.packed, signinSeatRenew: st.renew,
     teamPins: st.pins || {}, teamRoster: st.roster || {}, newestEpoch: t => (st.epochs && st.epochs[t]) || 0, deskBranch: { sign: { pub: DESK_KEY } },
-    branchIdOf: () => DESK_ID, SEALED_TEAM_RE: /^t-[0-9a-f]{16}$/, teamRelayGone: st.gone || {}, forgetLead: t => { if (st.forgetThrows && st.forgetThrows.has(t)) throw new Error("EBUSY"); (st.forgot = st.forgot || []).push(t); if (st.pins) delete st.pins[t]; } };
-  return new Function(...DOOR_STANDS, text + "\nreturn { signinDoorInvite, signinDoorKept };")(...DOOR_STANDS.map(n => vals[n]));
+    branchIdOf: () => DESK_ID, SEALED_TEAM_RE: /^t-[0-9a-f]{16}$/, teamRelayGone: st.gone || {}, forgetLead: t => { if (st.forgetThrows && st.forgetThrows.has(t)) throw new Error("EBUSY"); (st.forgot = st.forgot || []).push(t); if (st.pins) delete st.pins[t]; if (st.steps) st.steps.push({ left: t }); },
+    relayMirrorOf: rt => path.join("/relay", rt) };
+  return new Function(...DOOR_STANDS, text + "\nreturn { signinDoorInvite, signinDoorKept, doorLeavesOwed: typeof doorLeavesOwed === \"function\" ? doorLeavesOwed : null };")(...DOOR_STANDS.map(n => vals[n]));
 }
 const doorJoin = over => ({ team: TEAM, nonce: "4".repeat(64), commit: "1".repeat(64), asked: NOW, held: 0, name: "Desk",
   invite: { relay: Object.assign({ rt: RT, url: "https://etiuda.dev/relay/v1", door: true, box: LEAD_BOX }, over) } });
@@ -1099,6 +1102,58 @@ CASES.doorLeavesEach = (s, swap) => {
     epochs: { [GONE_TEAM]: 2, [GONE_TEAM_2]: 3 }, roster: { [GONE_TEAM]: { desks: [] }, [GONE_TEAM_2]: { desks: [] } }, forgot: [], forgetThrows: new Set([GONE_TEAM]) });
   const wrote = loadDoor(s, st, swap).signinDoorKept(TEAM, path.join("/relay", RT), DOOR_ID);
   return wrote === true && st.writes.length === 1 && st.forgot.join() === GONE_TEAM_2 && !st.pins[GONE_TEAM_2] && !!st.pins[TEAM];
+};
+/* A STOP BETWEEN THE REQUEST AND THE LEAVING (board 1024 (c)). The desk stopped after each durable act of a door's request in turn (the
+   relay's id kept, the request written, each team left) starts again from what those acts kept, and its relay run (doorLeavesOwed)
+   leaves every team it was taken off once the request stands, a team it is still on and the door's own kept. Before the request is
+   written nothing is left, and the relay naming the id again writes it and leaves them. A request being withdrawn, and a request
+   naming another id, leave nothing. */
+CASES.doorLeavesCrash = (s, swap) => {
+  const pins = () => ({ [TEAM]: { keyId: DOOR_KEY_ID, public: DOOR_LEAD }, [GONE_TEAM]: GONE_LEAD, [RELAY_GONE_TEAM]: GONE_LEAD, [STILL_TEAM]: GONE_LEAD });
+  const facts = () => ({ epochs: { [GONE_TEAM]: 2, [RELAY_GONE_TEAM]: 1, [STILL_TEAM]: 1 }, gone: { [RELAY_GONE_TEAM]: true },
+    roster: { [GONE_TEAM]: { desks: [] }, [RELAY_GONE_TEAM]: { desks: [DESK_ID] }, [STILL_TEAM]: { desks: [DESK_ID] } }, pins: pins(), forgot: [] });
+  const mirror = path.join("/relay", RT), copy = x => JSON.parse(JSON.stringify(x));
+  const left = st => !st.pins[GONE_TEAM] && !st.pins[RELAY_GONE_TEAM] && !!st.pins[STILL_TEAM] && !!st.pins[TEAM];
+  const first = Object.assign(doorStand(doorJoin(), heldOf()), facts(), { steps: [] });
+  const w = loadDoor(s, first, swap);
+  if (!w.doorLeavesOwed || w.signinDoorKept(TEAM, mirror, DOOR_ID) !== true) return false;
+  const steps = first.steps;
+  if (steps.map(x => (x.kept ? "kept" : x.wrote ? "wrote" : "left")).join() !== "kept,wrote,left,left") return false;
+  /* What a start finds after a stop following the first k acts, and the desk it loads. */
+  const after = k => {
+    const done = steps.slice(0, k), kept = done.filter(x => x.kept).pop(), wrote = done.filter(x => x.wrote).pop();
+    const st = Object.assign(doorStand(kept ? copy(kept.kept) : doorJoin(), heldOf()), facts());
+    done.filter(x => x.left).forEach(x => { delete st.pins[x.left]; });
+    if (wrote) st.files.set(wrote.wrote, wrote.text);
+    return { st, wrote: !!wrote, desk: loadDoor(s, st, swap) };
+  };
+  const off = [];
+  for (let k = 0; k <= steps.length; k++) {
+    const { st, wrote, desk } = after(k);
+    desk.doorLeavesOwed();
+    if (wrote) { if (!left(st)) off.push(k); continue; }
+    const untouched = JSON.stringify(st.pins) === JSON.stringify(pins()) && st.forgot.length === 0;
+    if (!untouched || desk.signinDoorKept(TEAM, mirror, DOOR_ID) !== true || !left(st)) off.push(k);
+  }
+  /* The request written, then withdrawn, or naming another id than the one the join keeps: nothing is left. */
+  const quiet = over => {
+    const { st, desk } = after(2);
+    Object.assign(st.join.invite.relay, over);
+    desk.doorLeavesOwed();
+    return JSON.stringify(st.pins) === JSON.stringify(pins()) && st.forgot.length === 0;
+  };
+  return off.length === 0 && quiet({ withdrawing: true }) && quiet({ withdrawn: true }) && quiet({ inv: "7".repeat(32) });
+};
+/* The relay run, which every start makes, asks first for the teams a door's request still owes leaving. */
+CASES.doorLeavesStart = (s, swap) => {
+  let main = MAIN;
+  if (swap) {
+    if (main.split(swap[0]).length !== 2) throw new Error("plant anchor not in the shell once: " + swap[0]);
+    main = main.replace(swap[0], swap[1]);
+  }
+  let run = "";
+  try { run = decl(main, "function relayRun("); } catch { run = ""; }
+  return /^function relayRun\(\) \{\n  if \(deskKeys === undefined\) deskKeys = readDesk\(\);\n  doorLeavesOwed\(\);/.test(run);
 };
 /* The envelope keeps a join at the door, which names no invitation: its relay part with door true, the lead's box and the relay's
    id once named, and no token, seal or wrap; without the box, or carrying a token, it is no join kept. */
@@ -6114,6 +6169,8 @@ const LEGS = [
   ["ds17m", "doorForgets", "a press at a door pins the door's lead and changes no other team's pin, a team the relay alone refused or one its roster took the desk off, so Cancel puts every pin back as it was; where machine policy holds another team the press is refused and nothing changes"],
   ["ds17n", "doorKeptLeaves", "once the request at the door is written the desk leaves each other team it was taken off, as an invitation's yes leaves the teams held: one whose roster took it off and one the relay refused as removed, so neither lead is trusted; a team it is still on keeps its pin; nothing is left where no request is written, the write failing included"],
   ["ds17o", "doorLeavesEach", "a team whose leaving throws after the request at the door is written stops none of the others: each is still left and the request stands"],
+  ["ds17p", "doorLeavesCrash", "a desk stopped after any durable act of a door's request (the id kept, the request written, each team left) starts again and leaves every team it was taken off once the request stands, a team it is still on kept; before the request is written nothing is left until the relay names the id again; a request withdrawn or naming another id leaves nothing"],
+  ["ds17q", "doorLeavesStart", "every relay run, a start's included, asks first for the teams a door's request still owes leaving"],
   ["ds17d", "doorEnvelope", "the envelope keeps a join at the door, its box and the relay's id, and not one without the box or carrying a token; a token invitation's join is not kept"],
   ["ds17e", "doorPage", "the door's panel and Account draw each door by host and print with one Ask to join under the copywriter's heading and line, Polish too, no placeholder left, and a press asks the shell by the door's place"],
   ["ds17f", "doorRefusedSaid", "a press the shell refused at the door is said where it was pressed, the panel and Account's team row, in the copywriter's sentence, Polish too; a press taken says nothing, and the next act clears it"],
@@ -6720,6 +6777,9 @@ if (!PLANTS_OFF) {
   await plantWire("dsp39", ["if (had && had.door === id) return false; /* plant:door-once */", ""], "doorKept");
   await plantWire("dsp40", ["      const door = signinDoorInvite(team, want.rt); /* plant:door-invite */\n      if (door !== undefined) return door;\n", ""], "doorChannel");
   await plantWire("dsp41", ["    onDoor: id => { signinDoorKept(team, mirror, id); }, /* plant:door-on */\n", ""], "doorChannel");
+  await plantWire("dsp17p1", ["  if (!had || had.door !== inv.inv) return; /* plant:door-leaves-written */\n", ""], "doorLeavesCrash");
+  await plantWire("dsp17p2", ["  doorLeavesOwed(file); /* plant:door-leaves-kept */\n", ""], "doorKeptLeaves");
+  await plantWire("dsp17q", ["  doorLeavesOwed(); /* plant:door-leaves-start */\n", ""], "doorLeavesStart");
   await plantWire("dsp42", ["return (asked === undefined ? SIGNIN_PREVIEW_ASKED : asked) === true && signinOffered(table).length === 0; /* plant:preview-inert */",
     "return (asked === undefined ? SIGNIN_PREVIEW_ASKED : asked) === true;"], "previewInert");
   await plantWire("dsp43", ["if (!p && signinPreviewing() && signinKnown(id)) { signinSaid = \"signin-preview\"; tellSignin(); return signinView(); } /* plant:preview-press */", ""], "previewPress");

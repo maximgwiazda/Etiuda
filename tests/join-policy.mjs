@@ -34,7 +34,7 @@ import { shellText, shellMain, shellRequire, fileOf } from "./shell-code.cjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const nodeRequire = createRequire(import.meta.url);
-const EXPECTED = 37; /* 35 and 19x with its plants (one team at a time) */
+const EXPECTED = 39; /* 35, 19x with its plants (one team at a time), and 19y with its plant */
 
 let asserted = 0, failed = 0, skipped = 0;
 function check(ok, line) {
@@ -1654,6 +1654,71 @@ function leadReads(shell) {
     }).filter(Boolean);
     check(lifts.length === 0, "19t lifting each of pin-policy-lead, pin-waits, leads-wait, leads-policy"
       + " and follow-trusted turns 19t red: " + (lifts.join("; ") || "each red"));
+  }
+}
+
+/* 19y: ONE KEY LEADING TWO TEAMS UNDER MACHINE POLICY (board 1024 (d)). One public pinned for team A under one key id and for team B
+   under another, machine policy naming that public: every read is the one the same desk makes with no policy, where each pin is a
+   key of its own, so each team's catalogs verify under that team's key id. Read on B's relay mirror with B's team file, where only
+   B's key id signs, and on the desk's own folder with no team file, where either does; A's pin is kept first, which the policy's
+   lead used to be read from alone. */
+let twoTeamDesks = 0;
+function oneKeyTwoTeams(shell) {
+  const problems = [];
+  const signedBytes = load(SRC, ["function canonJson(", "function signedBytesOf("], ["signedBytesOf"], ["crypto", "Buffer"], [crypto, Buffer]).signedBytesOf;
+  const K = crypto.generateKeyPairSync("ed25519"), P = pubHex(K.publicKey);
+  const pinA = { keyId: "quay-a", public: P }, pinB = { keyId: "quay-b", public: P };
+  const TA = "t-" + hex(8), TB = "t-" + hex(8), rtB = hex(16);
+  const catUnder = who => signedBy(signedBytes, { kind: "etiuda-catalog", format: 2, id: "lamp-shop", rev: 3 }, who, K.privateKey);
+  const catA = catUnder(pinA), catB = catUnder(pinB);
+  const teamB = signedBy(signedBytes, { format: 1, kind: "etiuda-team", id: TB, catalogs: ["lamp-shop"], lead: pinB, sealed: true, exportsSealed: false, epoch: 1, roster: [] }, pinB, K.privateKey);
+  /* On B's relay mirror, B's team file in it; or on the desk's own folder, no channel and no team file. */
+  const onB = name => {
+    const F = path.join(LAB, name, "relay", rtB);
+    fs.mkdirSync(F, { recursive: true });
+    fs.writeFileSync(path.join(F, "etiuda-team.json"), JSON.stringify(teamB, null, 1) + "\n", "utf8");
+    return { keys: { eCatalogFolder: path.join(LAB, name + "-own"), eUiLang: "en" }, teamPins: { [TA]: pinA, [TB]: pinB },
+      teamPinFrom: { [TA]: "invite", [TB]: "invite" }, teamChannel: { [TB]: { kind: "relay", rt: rtB, url: "https://etiuda.dev/relay/v1" } } };
+  };
+  const own = name => {
+    const F = path.join(LAB, name + "-own");
+    fs.mkdirSync(F, { recursive: true });
+    return { keys: { eCatalogFolder: F, eUiLang: "en" }, teamPins: { [TA]: pinA, [TB]: pinB } };
+  };
+  const read = (make, registry) => {
+    const name = "two-team-" + (twoTeamDesks++);
+    const L = asWindows(() => loadDesk(name, make(name), standInReg(registry, 65001), shell)), D = Object.assign({}, L, L.api);
+    D.peek("if (deskKeys === undefined) deskKeys = readDesk(); 0");
+    try {
+      return asWindows(() => ({ folder: D.peek("catalogFolder()") === path.join(L.ud, "relay", rtB) ? "B" : "own",
+        catA: D.peek("catalogLeadOk(" + JSON.stringify(catA) + ")") === P, catB: D.peek("catalogLeadOk(" + JSON.stringify(catB) + ")") === P,
+        page: D.peek("leadsForPage()").map(k => k.keyId).sort().join(), trusted: D.peek("pinnedLeadKeys()").map(k => k.keyId).sort().join() }));
+    } finally { D.peek("typeof joinPolicyAgain !== 'undefined' && joinPolicyAgain && clearTimeout(joinPolicyAgain)"); }
+  };
+  const policy = { rows: [["LeadKey", "REG_SZ", P]] };
+  for (const [what, make, want] of [["B's mirror", onB, { folder: "B", catA: false, catB: true, page: "quay-b", trusted: "quay-a,quay-b" }],
+    ["the desk's own folder", own, { folder: "own", catA: true, catB: true, page: "quay-a,quay-b", trusted: "quay-a,quay-b" }]]) {
+    const none = read(make, null), under = read(make, policy);
+    const off = Object.keys(want).filter(k => none[k] !== want[k]);
+    if (off.length) problems.push(what + ", no policy (the control): " + off.map(k => k + " " + JSON.stringify(none[k])).join(", "));
+    const apart = Object.keys(none).filter(k => under[k] !== none[k]);
+    if (apart.length) problems.push(what + ", policy naming the key: " + apart.map(k => k + " " + JSON.stringify(under[k]) + " where no policy reads " + JSON.stringify(none[k])).join(", "));
+  }
+  return problems;
+}
+{
+  let problems = [];
+  try { problems = oneKeyTwoTeams(null); } catch (e) { problems.push("harness: " + ((e && e.stack) || e)); }
+  check(problems.length === 0, "19y one key leading two teams under two key ids, machine policy naming it: catalogLeadOk, leadsForPage and"
+    + " pinnedLeadKeys read as with no policy, each team's catalogs under its own key id, on that team's mirror and on the desk's own folder: "
+    + (problems.join("; ") || "as two keys"));
+  if (PLANTS_OFF) skip("19y the policy's lead read under one key id alone turns 19y red (ETIUDA_PLANTS=off)");
+  else {
+    const src = liftPlant(SHELL, "leads-policy-each", "    const kept = out.filter(k => k.public === p.lead).slice(0, 1);");
+    let p = [];
+    if (src) { try { p = oneKeyTwoTeams(src); } catch (e) { p = ["harness: " + e.message]; } }
+    check(!!src && p.length > 0, "19y the policy's lead read under one key id alone (plant:leads-policy-each) turns 19y red: "
+      + (!src ? "plant line not on exactly one line" : p.length ? "red" : "still green"));
   }
 }
 
