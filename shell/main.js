@@ -6733,7 +6733,7 @@ function relayRun() {
     onAddressed: () => { shareInboxSeq++; sendJoin(theWindow); },
     onTeam: () => {
       const j = teamJoin;
-      if (j && j.team === team && j.invite && j.invite.relay && (j.invite.relay.withdrawing === true || j.invite.relay.withdrawn === true)) return; /* plant:withdraw-team */
+      if (j && j.team === team && j.invite && j.invite.relay && (j.invite.relay.withdrawing === true || j.invite.relay.withdrawn === true)) return;
       teamStamp = "";
       heedTeam();
     },

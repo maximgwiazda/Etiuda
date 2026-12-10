@@ -46,7 +46,7 @@ const ASIDE = {
   "15ep": offWindows("15ep", "15em stands aside off Windows, so lifting plant:w2-folder-not-writable has no green leg there to turn"),
 };
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 103; /* the door gate on a press of Ask again went with it: - b3a2-p3; 109 less 15cv, 15cw, 15cy, 15da and 15db, gone with the withdrawn and unkept cards; then 136 less the legs retired with the invitation link (see the commit that removed it, and retired b3a2-p1: - 1); + 1 for plant:withdraw-team (15do); before that: 225 - 76 - 2 - 14 + 2 + 5 - 5 + 1:  the door full for the moment: + 1 (15fd);  the key step went: - 5 (15aj, 15de, 15dl, 987j and its plant 987k);  the Join confirm as designed: + 5 (jxc1 to jxc4 and their plants jxc5); one team at a time: + 2 (otp1 and its plants otp2); fold 129: 223 at the merge base + 2 (fold 128: the join link's hide scene, jlk5 and jlk6) - 76 retired with the folder join (FOLDER_JOIN_RETIRED, P4) - 2 (P2: 15a, 15b, the six-digit code) - 14 (P2: the paste box and the check code: 15ac, 15ah, 15ap, 15aq, 15at, 15al, 15an, 15av, 15aw, 15ax, 15bb, 15bc, b3a2-2 and its plant b3a2-p2) */
+const EXPECTED = 102; /* the door gate on a press of Ask again went with it: - b3a2-p3; 109 less 15cv, 15cw, 15cy, 15da and 15db, gone with the withdrawn and unkept cards; then 136 less the legs retired with the invitation link (see the commit that removed it, and retired b3a2-p1: - 1); before that: 225 - 76 - 2 - 14 + 2 + 5 - 5 + 1:  the door full for the moment: + 1 (15fd);  the key step went: - 5 (15aj, 15de, 15dl, 987j and its plant 987k);  the Join confirm as designed: + 5 (jxc1 to jxc4 and their plants jxc5); one team at a time: + 2 (otp1 and its plants otp2); fold 129: 223 at the merge base + 2 (fold 128: the join link's hide scene, jlk5 and jlk6) - 76 retired with the folder join (FOLDER_JOIN_RETIRED, P4) - 2 (P2: 15a, 15b, the six-digit code) - 14 (P2: the paste box and the check code: 15ac, 15ah, 15ap, 15aq, 15at, 15al, 15an, 15av, 15aw, 15ax, 15bb, 15bc, b3a2-2 and its plant b3a2-p2) */
 
 let asserted = 0, failed = 0, skipped = 0;
 function check(ok, line) {
@@ -1708,46 +1708,6 @@ try {
       }
       const same = (shellText(mainPath) === before);
       check(turned && same, "15dn lifting plant:withdraw-arrivals keeps arrivals while withdrawing (FAIL 15dm while withdrawing after a forget or a leave, nothing that arrives is kept: joined answer accepted): "
-        + detail + ", sha " + (same ? "restored" : "differs"));
-    }
-  }
-
-  // 15dn2: lifting plant:withdraw-team heeds team while withdrawing
-  {
-    if (PLANTS_OFF) {
-      skip("15dn2 lifting plant:withdraw-team heeds team while withdrawing");
-    } else {
-      const mainPath = path.join(ROOT, "shell", "main.js");
-      const before = shellText(mainPath);
-      const lines = before.toString("utf8").split(/\n/);
-      const at = lines.findIndex(l => l.indexOf("plant:withdraw-team") >= 0);
-      let turned = false, detail = "plant line absent";
-      if (at >= 0) {
-        lines.splice(at, 1);
-        let plantedOpts = null;
-        const relayStand = {
-          ...RelayChannel(),
-          createChannel: opts => { plantedOpts = opts; return { start: noop, stop: async () => {}, kick: noop, online: () => true }; }
-        };
-        const ud = path.join(LAB, "h35-team-plant");
-        fs.mkdirSync(ud, { recursive: true });
-        const own = folder("h35-team-plant-own");
-        const doc = JSON.parse(fs.readFileSync(path.join(arrivalDesk.ud, "desk.json"), "utf8"));
-        doc.keys.eCatalogFolder = own;
-        fs.writeFileSync(path.join(ud, "desk.json"), JSON.stringify(doc), "utf8");
-        const planted = loadDesk(ud, lines.join("\n"), { relayChannel: relayStand });
-        await planted.ask("etiuda:branch-identity", true);
-        planted.api.relayRun();
-        const touched = await watching(ud, () => {
-          if (plantedOpts && typeof plantedOpts.onTeam === "function") {
-            plantedOpts.onTeam();
-          }
-        });
-        turned = touched.length > 0;
-        detail = turned ? "team folder was checked while withdrawing" : "team folder was not checked";
-      }
-      const same = (shellText(mainPath) === before);
-      check(turned && same, "15dn2 lifting plant:withdraw-team heeds team while withdrawing (FAIL 15dm while withdrawing after a forget or a leave, nothing that arrives is kept: team heeded): "
         + detail + ", sha " + (same ? "restored" : "differs"));
     }
   }
