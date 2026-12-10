@@ -46,7 +46,7 @@ const ASIDE = {
   "15ep": offWindows("15ep", "15em stands aside off Windows, so lifting plant:w2-folder-not-writable has no green leg there to turn"),
 };
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 103; /* the door gate on a press of Ask again went with it: - b3a2-p3; 109 less 15cv, 15cw, 15cy, 15da and 15db, gone with the withdrawn and unkept cards; then 136 less the legs retired with the invitation link (see the commit that removed it); before that: 225 - 76 - 2 - 14 + 2 + 5 - 5 + 1:  the door full for the moment: + 1 (15fd);  the key step went: - 5 (15aj, 15de, 15dl, 987j and its plant 987k);  the Join confirm as designed: + 5 (jxc1 to jxc4 and their plants jxc5); one team at a time: + 2 (otp1 and its plants otp2); fold 129: 223 at the merge base + 2 (fold 128: the join link's hide scene, jlk5 and jlk6) - 76 retired with the folder join (FOLDER_JOIN_RETIRED, P4) - 2 (P2: 15a, 15b, the six-digit code) - 14 (P2: the paste box and the check code: 15ac, 15ah, 15ap, 15aq, 15at, 15al, 15an, 15av, 15aw, 15ax, 15bb, 15bc, b3a2-2 and its plant b3a2-p2) */
+const EXPECTED = 102; /* the door gate on a press of Ask again went with it: - b3a2-p3; 109 less 15cv, 15cw, 15cy, 15da and 15db, gone with the withdrawn and unkept cards; then 136 less the legs retired with the invitation link (see the commit that removed it, and retired b3a2-p1: - 1); before that: 225 - 76 - 2 - 14 + 2 + 5 - 5 + 1:  the door full for the moment: + 1 (15fd);  the key step went: - 5 (15aj, 15de, 15dl, 987j and its plant 987k);  the Join confirm as designed: + 5 (jxc1 to jxc4 and their plants jxc5); one team at a time: + 2 (otp1 and its plants otp2); fold 129: 223 at the merge base + 2 (fold 128: the join link's hide scene, jlk5 and jlk6) - 76 retired with the folder join (FOLDER_JOIN_RETIRED, P4) - 2 (P2: 15a, 15b, the six-digit code) - 14 (P2: the paste box and the check code: 15ac, 15ah, 15ap, 15aq, 15at, 15al, 15an, 15av, 15aw, 15ax, 15bb, 15bc, b3a2-2 and its plant b3a2-p2) */
 
 let asserted = 0, failed = 0, skipped = 0;
 function check(ok, line) {
@@ -1664,15 +1664,14 @@ try {
   const arrivalEnvBefore = arrivalDesk.envelope();
   const wrapDeleted = !(arrivalEnvBefore.teamJoin && arrivalEnvBefore.teamJoin.invite && arrivalEnvBefore.teamJoin.invite.relay && arrivalEnvBefore.teamJoin.invite.relay.wrap);
   if (arrivalChannelOpts) {
-    if (typeof arrivalChannelOpts.onTeamKey === "function") arrivalChannelOpts.onTeamKey(2, crypto.randomBytes(32));
     if (typeof arrivalChannelOpts.onAnswer === "function") arrivalChannelOpts.onAnswer("joined");
     if (typeof arrivalChannelOpts.onTeam === "function") arrivalChannelOpts.onTeam();
   }
-  const arrivalEnvAfter = arrivalDesk.envelope();
-  const noKeyKept = !(arrivalEnvAfter.teamKeys && arrivalEnvAfter.teamKeys[relayTeam] && arrivalEnvAfter.teamKeys[relayTeam][2]);
-  check(wrapDeleted && noKeyKept,
+  const arrivalJoin = await arrivalDesk.join();
+  const notJoined = !(arrivalJoin && arrivalJoin.joined);
+  check(wrapDeleted && notJoined,
     "15dm while withdrawing after a forget or a leave, nothing that arrives is kept: wrap deleted "
-    + wrapDeleted + ", arrival key kept " + !noKeyKept);
+    + wrapDeleted + ", joined answer accepted " + !notJoined);
 
   // 15dn: lifting plant:withdraw-arrivals keeps arrivals while withdrawing
   {
@@ -1700,15 +1699,15 @@ try {
         const planted = loadDesk(ud, lines.join("\n"), { relayChannel: relayStand });
         await planted.ask("etiuda:branch-identity", true);
         planted.api.relayRun();
-        if (plantedOpts && typeof plantedOpts.onTeamKey === "function") {
-          plantedOpts.onTeamKey(2, crypto.randomBytes(32));
+        if (plantedOpts && typeof plantedOpts.onAnswer === "function") {
+          plantedOpts.onAnswer("joined");
         }
-        const env = planted.envelope();
-        turned = !!(env.teamKeys && env.teamKeys[relayTeam] && env.teamKeys[relayTeam][2]);
-        detail = turned ? "team key was kept while withdrawing" : "team key was not kept";
+        const join = await planted.join();
+        turned = !!(join && join.joined);
+        detail = turned ? "joined answer was accepted while withdrawing" : "arrival was not kept";
       }
       const same = (shellText(mainPath) === before);
-      check(turned && same, "15dn lifting plant:withdraw-arrivals keeps arrivals while withdrawing (FAIL 15dm while withdrawing after a forget or a leave, nothing that arrives is kept: arrivals ignored): "
+      check(turned && same, "15dn lifting plant:withdraw-arrivals keeps arrivals while withdrawing (FAIL 15dm while withdrawing after a forget or a leave, nothing that arrives is kept: joined answer accepted): "
         + detail + ", sha " + (same ? "restored" : "differs"));
     }
   }
@@ -3981,7 +3980,6 @@ try {
     ];
     /* One literal skip per plant, so a static count of the literal skip calls reads them. */
     if (PLANTS_OFF) {
-      skip("b3a2-p1 lifting plant:join-link-door turns red (etiuda:join# link opens confirm while door stands) (ETIUDA_PLANTS=off)");
       skip("b3a2-p4 lifting plant:join-admit-door turns red (s.joined auto-loads while door stands) (ETIUDA_PLANTS=off)");
       skip("b3a2-p5 lifting plant:join-opens-door turns red (s.opens auto-loads while door stands) (ETIUDA_PLANTS=off)");
     }

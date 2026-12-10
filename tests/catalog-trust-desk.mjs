@@ -757,7 +757,7 @@ if (process.argv[2] === "--launch") {
    ================================================================================================ */
 async function parent() {
   const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-  const EXPECTED = 145 + 6 + 10 + (PLANTS_OFF ? 0 : 7 + 8); /* 78e; r17a to r17d, r17f and r17g, and r17e (a plant) with plants on; 82a to 82j, and 82p1 to 82p8 with plants on */
+  const EXPECTED = 142 + 6 + 10 + (PLANTS_OFF ? 0 : 3 + 7 + 8); /* 75w3, 75w4 and 75w7 with plants on; 78e; r17a to r17d, r17f and r17g, and r17e (a plant) with plants on; 82a to 82j, and 82p1 to 82p8 with plants on */
   let asserted = 0, failed = 0;
   const check = (ok, line) => { asserted++; if (ok) console.log("  ok   " + line); else { failed++; console.log("  FAIL " + line); } };
 
@@ -1371,7 +1371,9 @@ async function parent() {
       + JSON.stringify(mineReached));
 
     /* 75w3: lifting plant:w1-folder-reached turns 75w1 red */
-    {
+    if (PLANTS_OFF) {
+      console.log("  SKIP  75w3 lifting plant:w1-folder-reached turns 75w1 red (ETIUDA_PLANTS=off)");
+    } else {
       const mainPath = path.join(ROOT, "shell", "main.js");
       const before = shellText(mainPath);
       const lines = before.toString("utf8").split(/\n/);
@@ -1398,7 +1400,9 @@ async function parent() {
     }
 
     /* 75w4: lifting plant:w1-relay-reached turns 75w2 red */
-    {
+    if (PLANTS_OFF) {
+      console.log("  SKIP  75w4 lifting plant:w1-relay-reached turns 75w2 red (ETIUDA_PLANTS=off)");
+    } else {
       const mainPath = path.join(ROOT, "shell", "main.js");
       const before = shellText(mainPath);
       const lines = before.toString("utf8").split(/\n/);
@@ -1432,7 +1436,9 @@ async function parent() {
       + JSON.stringify((rows_w6[0] || {}).mine));
 
     /* 75w7: lifting plant:w1-early-hold turns 75w6 red */
-    {
+    if (PLANTS_OFF) {
+      console.log("  SKIP  75w7 lifting plant:w1-early-hold turns 75w6 red (ETIUDA_PLANTS=off)");
+    } else {
       const mainPath = path.join(ROOT, "shell", "main.js");
       const before = shellText(mainPath);
       const lines = before.toString("utf8").split(/\n/);

@@ -6818,7 +6818,7 @@ function relayRun() {
        until the roster names this desk, which is still what lets it go. */
     onAnswer: answer => {
       const j = teamJoin;
-      if (!j || j.team !== team || !j.invite || !j.invite.relay || j.invite.relay.withdrawn === true || j.invite.relay.withdrawing === true) return;
+      if (!j || j.team !== team || !j.invite || !j.invite.relay || j.invite.relay.withdrawn === true || j.invite.relay.withdrawing === true) return; /* plant:withdraw-arrivals */
       if (answer === "refused") {
         if (!j.refused) { j.refused = true; persistDeskEnvelope(); }
         return;
