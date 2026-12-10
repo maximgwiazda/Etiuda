@@ -45,8 +45,8 @@ const CARD_FLAGS=["allIntents","intentTop"];
    runtime's `ext`, so a field a newer build adds survives a round trip here. hash, sig and
    modified are named so they are never carried: an export re-makes them. So is name, which the
    format no longer has and no file of this build may give back. */
-const V2_CARD_NAMED=["id","shelf","title","body","note","bodyShape","k","allIntents","intentTop",
-  "lockLang","requests","retired","next","commits","changedAt","from"];
+const V2_CARD_NAMED=["id","shelf","title","body","note","bodyShape","k","firstOnly","allIntents","intentTop",
+  "paxVoc","paxOwn","address","lockLang","requests","retired","next","commits","changedAt","from"];
 const V2_HEAD_NAMED=["format","kind","id","rev","date","langs","commentLang","tags","cards","role","facts",
   "greet","stop","sample","evaluation","modified","hash","sig","notes","grew","desk","name","variables",
   "flags","answered"]; /* plant:flag-named */

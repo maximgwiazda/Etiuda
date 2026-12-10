@@ -11648,8 +11648,12 @@ What is typed here stays in this browser.`;
     "note",
     "bodyShape",
     "k",
+    "firstOnly",
     "allIntents",
     "intentTop",
+    "paxVoc",
+    "paxOwn",
+    "address",
     "lockLang",
     "requests",
     "retired",
@@ -26576,7 +26580,7 @@ What is typed here stays in this browser.`;
     });
   }
   var CARD_TOKEN_RE = /\{[A-Z]/;
-  var TOKEN_CANARY = "{GREET}{AGENT}{NAME_VOCATIVE}{NAME_GENITIVE}{NAME_NOMINATIVE}{ROLE}{INIT}{INTENT}{ACTION}{TOPIC}{Z}x{DAYPART:a|b|c}{NAME}{GENDER:a|b|c}{GREET:a|b|c}{NAME_VOCATIVE:a|b|c}{NAME_GENITIVE:a|b|c}{NAME_NOMINATIVE:a|b|c}{NAME:a|b|c}{INTENT:a|b|c}{TOPIC:a|b|c}{AGENT:a|b|c}{ROLE:a|b|c}";
+  var TOKEN_CANARY = "{GREET}{AGENT}{PAX}{NAME_VOCATIVE}{NAME_GENITIVE}{NAME_NOMINATIVE}{ROLE}{INIT}{INTENT}{ACTION}{TOPIC}{Z}x{DAYPART:a|b|c}{NAME}{GENDER:a|b|c}{GREET:a|b|c}{PAX:a|b|c}{NAME_VOCATIVE:a|b|c}{NAME_GENITIVE:a|b|c}{NAME_NOMINATIVE:a|b|c}{NAME:a|b|c}{INTENT:a|b|c}{TOPIC:a|b|c}{AGENT:a|b|c}{ROLE:a|b|c}";
   function catalogCanary() {
     const v = catalogVariables(), list2 = v && Array.isArray(v.list) ? v.list : [];
     return list2.map((d) => {
@@ -38275,7 +38279,7 @@ What is typed here stays in this browser.`;
           else pack.custom.push(entry);
         }
       } else {
-        const full = carryNameFields(Object.assign({ c }, text, {
+        const full = Object.assign({ c }, text, {
           intents: intentsStored,
           alt: alt ? 1 : 0,
           seq: seq ? 1 : 0,
@@ -38283,7 +38287,7 @@ What is typed here stays in this browser.`;
           intentTop,
           lockLang,
           commits
-        }, nx.fields()), m);
+        }, nx.fields());
         putOverride(id, overrideAgainstBase(baseCard(id), full));
       }
       if (!isNew) edMarkClean();

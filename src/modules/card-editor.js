@@ -616,8 +616,8 @@ function openCardEditor(id, presetCat, fromManage){
         if(ix>-1) pack.custom[ix]=entry; else pack.custom.push(entry);
       }
     } else {
-      const full=carryNameFields(Object.assign({c},text,{intents:intentsStored,
-        alt:alt?1:0, seq:seq?1:0, allIntents, intentTop, lockLang, commits}, nx.fields()), m);
+      const full=Object.assign({c},text,{intents:intentsStored,
+        alt:alt?1:0, seq:seq?1:0, allIntents, intentTop, lockLang, commits}, nx.fields());
       // Nothing differs from the catalog any more - drop the override so the badge clears too
       putOverride(id, overrideAgainstBase(baseCard(id), full));
     }

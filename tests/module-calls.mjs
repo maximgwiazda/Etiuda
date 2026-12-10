@@ -3148,10 +3148,10 @@ const CARD_B = {
       return eq([carry > -1 && put > carry, ed.indexOf("intentTop,lockLang,commits,intents:intentsStored}") > -1,
         ed.indexOf("lockLang, commits}, nx.fields())") > -1].join(","), "true,true,true");
     });
-  check("card-editor.js", "1007pa1 a save reads no form of address: the name fields are carried as the card holds them, into a custom entry and through the override",
+  check("card-editor.js", "1007pa1 a save reads no form of address and carries no dead name fields",
     () => {
       const ed = src("card-editor.js");
-      return eq([ed.indexOf("readMeAddress"), ed.indexOf("#meOwn"), ed.split("carryNameFields(").length - 1].join(","), "-1,-1,2");
+      return eq([ed.indexOf("readMeAddress"), ed.indexOf("#meOwn"), ed.indexOf("carryNameFields(")].join(","), "-1,-1,-1");
     });
   /* The desk starting again in place is where what Look kept of the agent's earlier edits is let go: a catalog loaded,
      or local memory cleared, must not leave an edit behind for a take to give back. restartDesk is not callable in node. */
