@@ -1105,7 +1105,8 @@ async function main() {
   }
   const lineLifted = tag => text => {
     const lines = text.split(/\n/);
-    const at = lines.findIndex(l => l.indexOf(tag) >= 0);
+    const re = new RegExp(tag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![A-Za-z0-9_-])");
+    const at = lines.findIndex(l => re.test(l));
     if (at < 0) return null;
     lines.splice(at, 1);
     return lines.join("\n");
@@ -5715,12 +5716,14 @@ async function main() {
     async function rateScene() {
       const w = await doorWorld();
       const got = [];
-      for (let i = 0; i < C.DOOR_RATE_MAX + 1; i++) {
-        const k = keyPair(true);
-        got.push(await doorHello(w, k, certFor(k.pub, w.ref, w.R.clock.now)));
+      for (let i = 0; i < C.DOOR_RATE_MAX; i++) {
+        const u = await upAtDoor(w);
+        got.push(u.hello);
       }
+      const k = keyPair(true);
+      got.push(await doorHello(w, k, certFor(k.pub, w.ref, w.R.clock.now)));
       w.R.clock.now += C.DOOR_RATE_MS;
-      const k = keyPair(true), later = await doorHello(w, k, certFor(k.pub, w.ref, w.R.clock.now));
+      const kLater = keyPair(true), later = await doorHello(w, kLater, certFor(kLater.pub, w.ref, w.R.clock.now));
       const ok = got.slice(0, C.DOOR_RATE_MAX).every(r => r.status === 200) && refused(got[C.DOOR_RATE_MAX], "door-full") && later.status === 200;
       return { ok, detail: "the " + (C.DOOR_RATE_MAX + 1) + "th " + said(got[C.DOOR_RATE_MAX]) + ", an hour on " + said(later) };
     }
@@ -6116,8 +6119,13 @@ async function main() {
       w.R.clock.now += C.DOOR_RATE_MS;
       const got = [];
       for (let i = 0; i < C.DOOR_RATE_MAX + 1; i++) { const k = keyPair(true); got.push(await doorHello(w, k, certFor(k.pub, w.ref, w.R.clock.now))); }
-      const ok = up === C.DOOR_LIVE_MAX && back === C.DOOR_LIVE_MAX && got.slice(0, C.DOOR_RATE_MAX).every(r => r.status === 200) && refused(got[C.DOOR_RATE_MAX], "door-full");
-      return { ok, detail: JSON.stringify({ up, back, first: said(got[0]), takenInTheHour: got.filter(r => r.status === 200).length, then: said(got[C.DOOR_RATE_MAX]) }) };
+      const w2 = await doorWorld(), person = hex(32);
+      for (let i = 0; i < C.DOOR_PER_PERSON; i++) await withdrawAtDoor(w2, await upAtDoor(w2, person));
+      const kNext = keyPair(true);
+      const nextPerson = await doorHello(w2, kNext, certFor(kNext.pub, w2.ref, w2.R.clock.now, { person }));
+      const ok = up === C.DOOR_LIVE_MAX && back === C.DOOR_LIVE_MAX && got.slice(0, C.DOOR_RATE_MAX).every(r => r.status === 200) && refused(got[C.DOOR_RATE_MAX], "door-full")
+        && nextPerson.status === 200;
+      return { ok, detail: JSON.stringify({ up, back, first: said(got[0]), takenInTheHour: got.filter(r => r.status === 200).length, then: said(got[C.DOOR_RATE_MAX]), nextPerson: said(nextPerson) }) };
     }
     /* Withdrawn requests cannot be kept and sent again in a burst: forty-eight requests sent up and taken back over three hours, then
        all sent again in one hour, have DOOR_RATE_MAX taken and the rest refused door-full, each counted as a knock. */

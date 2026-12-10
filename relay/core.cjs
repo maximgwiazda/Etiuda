@@ -1994,7 +1994,9 @@ function createCore(deps) {
     for (const [k, v] of store.list("inv:")) {
       if (k === "inv:" + besides || !doorLive(v, now)) continue;
       if (v.person === mark) own++; /* plant:door-own */
-      if (addr && v.addr === addr && v.uploaded !== true) near++; /* plant:door-address-unsent */
+      let nearUnsent = true;
+      nearUnsent = v.uploaded !== true; /* plant:door-address-unsent */
+      if (addr && v.addr === addr && nearUnsent) near++;
       if (!doorHeld(v, now)) continue;
       let apart = false;
       apart = (v.move === true) !== (moved === true); /* plant:door-move-apart */
