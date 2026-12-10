@@ -3345,17 +3345,35 @@ CASES.deskOnlyPage = async (s, page) => {
   const pg = page || P;
   if (!pg) return false;
   const storage = await import(pathToFileURL(path.join(ROOT, "src", "modules", "storage.js")).href);
+  const TJ = await import(pathToFileURL(path.join(ROOT, "src", "modules", "team-join.js")).href);
+  const HK = await import(pathToFileURL(path.join(ROOT, "src", "modules", "hooks.js")).href);
   const words = h => String(h).replace(/<[^>]*>/g, "").replace(/&#39;/g, "'").replace(/&amp;/g, "&");
   const base = { offered: ["microsoft"], signedIn: "microsoft", code: CODE, seat: "held", reached: true, doors: [] };
   const v = o => pg.signinRead(Object.assign({}, base, o));
   const only = pg.signinDoor(v({ deskOnly: true })), plain = pg.signinDoor(v({})), forged = pg.signinRead(Object.assign({}, base, { signedIn: "", deskOnly: true }));
-  let pl = null;
+  let onTeam = null;
+  const hadRenderHook = "render" in HK.hooks, prevRenderHook = HK.hooks.render;
+  HK.hooks.render = () => {};
+  try {
+    TJ.joinTook({ leads: [{ team: "t-1", lead: "Anna", print: "1234", admitted: true }] });
+    try { onTeam = pg.signinDoor(v({})); } finally { TJ.joinTook({ leads: [] }); }
+  } finally {
+    if (!hadRenderHook) delete HK.hooks.render; else HK.hooks.render = prevRenderHook;
+  }
+  let pl = null, plPlain = null;
   storage.lsSet("eUiLang", "pl");
-  try { pl = pg.signinDoor(v({ deskOnly: true })); } finally { storage.lsSet("eUiLang", "en"); }
+  try {
+    pl = pg.signinDoor(v({ deskOnly: true }));
+    plPlain = pg.signinDoor(v({}));
+  } finally {
+    storage.lsSet("eUiLang", "en");
+  }
   const acct = page ? "" : words(await acctOf(Object.assign({}, base, { deskOnly: true }))), acctPlain = page ? "" : words(await acctOf(base));
   return only.moment === "noteam" && only.heading === DESK_ONLY_EN[0] && only.line === DESK_ONLY_EN[1] && !("code" in only) /* board 1017 moved this: the code once still showed */
-    && plain.moment === "noteam" && plain.heading === "Signed in. No team yet" && plain.line === NO_TEAM_LINE && forged.deskOnly === false
+    && plain.moment === "noteam" && plain.heading === DESK_ONLY_EN[0] && plain.line === DESK_ONLY_EN[1] && forged.deskOnly === false
+    && !!onTeam && onTeam.moment === "signed" && !("heading" in onTeam) && !("line" in onTeam)
     && !!pl && pl.heading === DESK_ONLY_PL[0] && pl.line === DESK_ONLY_PL[1]
+    && !!plPlain && plPlain.heading === DESK_ONLY_PL[0] && plPlain.line === DESK_ONLY_PL[1]
     /* Account's Team tile says it (was: the title "Working without a team" over its line, and NO_TEAM_LINE where there is no team) */
     && (page ? true : acct.indexOf(DESK_ONLY_EN[1]) >= 0 && acct.indexOf(NO_TEAM_LINE) < 0 && acctPlain.indexOf(NO_TEAM_LINE) < 0
       && acctPlain.indexOf("A team leader can invite this account by its email address. The invitation appears here.") >= 0 && acct.indexOf("A team leader can invite this account") < 0);
@@ -6297,7 +6315,7 @@ const LEGS = [
   ["ds22m", "certVectors", "the shared vectors (tests/fixtures/seat-cert-vectors.json, Studio's copy byte for byte, signed there by the service's own seatCertBytes): the desk takes or refuses each as the file names, and the relay's certBytes gives each certificate's text and its door the file's verdict, today's forms and further fields alike; the one past the size, a further field nested past the stack, is refused by the desk and the door alike, never a throw"],
   ["ds22n", "certDeep", "a genuine certificate given an unsigned further field of twenty thousand nested lists is no seat and no throw, read alone or from signin.json; a signed further field taking a certificate past the door's size cap is refused by the desk as the door refuses it as size, one within it taken; a certificate that throws when read is no seat"],
   ["ds22i", "deskOnlyCert", "a desk-only licence's certificate carries deskOnly: true under the signature, as the line \"desk-only\" after the key id; the field taken off, put on, false or of another value is no certificate; signin.json keeps it; an older certificate without it reads as not desk-only, in the view as well"],
-  ["ds22j", "deskOnlyPage", "a desk-only seat with no team is told \"Working without a team\" and that nothing else is needed, in the panel and Account, Polish too, no code shown (board 1017); any other seat with no team keeps the waiting-for-a-lead line"],
+  ["ds22j", "deskOnlyPage", "a seated person on no team is told \"Working without a team\" and that Etiuda works with its own catalog, with or without desk-only, Polish too, no code shown; a person on a team shows no line"],
   ["ds22k", "testServiceAsar", "THE TEST SERVICE BUILD READS ITS FIELDS FROM INSIDE THE ASAR: a test-service.json, root included, planted beside the asar of an ordinary package changes nothing (no test service, the shipped service and root alone, a certificate under the planted root refused, staging's relay refused); in a test service package the asar's fields win over it; no file beside the asar is read"],
   ["ds22h", "labRoot", "unpackaged, a lab file's root is honoured beside the shipped one; installed, packaged or both a certificate under it is refused, the file never read; no lab, or one naming no root, honours the shipped root alone; a stranger's root never"],
   ["ds22e", "doorsSigned", "a door is taken only under the service's signature by the certificate's key, over those doors in that order under that certificate; an older service's answer without one holds the seat, offers no door and says nothing; a stranger's door added, a door changed, another key's or another certificate's signature is no door"],
@@ -7005,8 +7023,8 @@ if (!PLANTS_OFF) {
     "const got = token ? await signinRenew(io, p, deskKey, token, held.seed, sub, now) : { ok: false, reason: \"signin-ask\" };"], "renewAsk");
   await plantWire("dsp90", ["  if (!sealsForReal(safeStorage, process.platform)) { signinSaid = \"signin-keyring\"; tellSignin(); return signinView(); } /* plant:signin-keyring */\n",
     ""], "noKeyring");
-  await plantPage("dsp119", ["    line:v.deskOnly ? t(\"This computer holds a seat. Etiuda works with its own catalog.\") /* plant:panel-desk-only */",
-    "    line:false ? \"\""], "deskOnlyPage");
+  await plantPage("dsp119", ["    line:t(\"This computer holds a seat. Etiuda works with its own catalog.\"), /* plant:panel-desk-only */",
+    "    line:\"\""], "deskOnlyPage");
   /* The page the browser lands on (ds24). */
   await plant("dsp129", ["mark(\"m\") + \"<div class=\\\"hd\\\">\"", "mark(\"m\").replace(\"<use href=\\\"#m\\\"/>\", SIGNIN_LANDING_MARK) + \"<div class=\\\"hd\\\">\""], "landMark");
   await plant("dsp120", ["res.writeHead(303, Object.assign({ location: clean, \"content-length\": 0 }, SIGNIN_LOOP_HEADERS)); /* plant:land-redirect */",

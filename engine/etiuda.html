@@ -30825,6 +30825,7 @@ What is typed here stays in this browser.`;
       offered: Array.isArray(o.offered) ? o.offered.filter(known) : [],
       signedIn,
       seat: o.seat === "held" || o.seat === "lapsed" || o.seat === "none" ? o.seat : "",
+      /* Retained for certificates from earlier services, but no longer read for behaviour. */
       deskOnly: !!signedIn && o.deskOnly === true,
       askLead: !!signedIn && o.askLead === true,
       trialUntil: !!signedIn && Number.isFinite(o.trialUntil) && o.trialUntil > 0 ? o.trialUntil : 0,
@@ -31766,8 +31767,9 @@ What is typed here stays in this browser.`;
     if (!p.team && v.reached && v.seat === "held") return {
       moment: "noteam",
       ident,
-      heading: v.deskOnly ? t("Working without a team") : t("Signed in. No team yet"),
-      line: v.deskOnly ? t("This computer holds a seat. Etiuda works with its own catalog.") : t("No team has accepted this account yet. A team leader can invite it by email address. The invitation appears here."),
+      heading: t("Working without a team"),
+      line: t("This computer holds a seat. Etiuda works with its own catalog."),
+      /* plant:panel-desk-only */
       acts: [{ act: "check", label: t("Check now") }, acct]
     };
     const out = { moment: "signed", ident, team: p.team ? p.teamName + (p.team.lead ? " · " + named(t("Led by {LEAD}"), "{LEAD}", p.team.lead) : "") : t("No team yet"), acts: [acct] };

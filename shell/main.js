@@ -10005,6 +10005,7 @@ async function signoutAsk(io, deskKey, now) {
    ignored by an older build, so the service names any such field in `must`, signed like any other, and a certificate whose `must`
    names a field this desk does not understand is no seat. No `must` requires nothing. `member` and `lead` mark a Studio's
    certificates, never a desk's, and stay refused here. */
+/* deskOnly remains accepted in signed certificates from earlier services, but is no longer read for behaviour. */
 const SIGNIN_CERT_MARKS = ["pooled", "deskOnly", "member", "lead"];
 const SIGNIN_CERT_FIELDS = ["kind", "format", "licence", "desk", "person", "code", "issued", "until", "via", "sig"];
 const SIGNIN_CERT_UNDERSTOOD = SIGNIN_CERT_FIELDS.concat(SIGNIN_CERT_MARKS, ["must"]);

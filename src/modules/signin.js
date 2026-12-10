@@ -37,6 +37,7 @@ function signinRead(v){
     offered: Array.isArray(o.offered) ? o.offered.filter(known) : [],
     signedIn: signedIn,
     seat: o.seat==="held" || o.seat==="lapsed" || o.seat==="none" ? o.seat : "",
+    /* Retained for certificates from earlier services, but no longer read for behaviour. */
     deskOnly: !!signedIn && o.deskOnly===true,
     askLead: !!signedIn && o.askLead===true,
     trialUntil: !!signedIn && Number.isFinite(o.trialUntil) && o.trialUntil>0 ? o.trialUntil : 0,
@@ -847,10 +848,9 @@ function signinDoorOf(v){
   if(!p.team && v.seat==="held" && v.doors.length) return {moment:"doors", ident, heading:t("A team on this licence"),
     line:t("This licence has a team. If the team leader has accepted this account before, a request to join adds this computer as soon as the team leader's Studio receives it. Otherwise the team leader can send an invitation."),
     doors:v.doors, acts:[acct]};
-  /* A desk-only licence has no lead to wait for, so it is not told to wait for one. */
-  if(!p.team && v.reached && v.seat==="held") return {moment:"noteam", ident, heading:v.deskOnly ? t("Working without a team") : t("Signed in. No team yet"),
-    line:v.deskOnly ? t("This computer holds a seat. Etiuda works with its own catalog.") /* plant:panel-desk-only */
-      : t("No team has accepted this account yet. A team leader can invite it by email address. The invitation appears here."),
+  /* Any seated person without a team works without a team. deskOnly is no longer read for behaviour. */
+  if(!p.team && v.reached && v.seat==="held") return {moment:"noteam", ident, heading:t("Working without a team"),
+    line:t("This computer holds a seat. Etiuda works with its own catalog."), /* plant:panel-desk-only */
     acts:[{act:"check", label:t("Check now")}, acct]};
   const out={moment:"signed", ident, team:p.team ? p.teamName+(p.team.lead ? " · "+named(t("Led by {LEAD}"),"{LEAD}",p.team.lead) : "") : t("No team yet"), acts:[acct]};
   if(!v.reached){ out.moment="offline"; out.say=signinSay("offline", v); out.calm=true; out.acts=[{act:"check", label:t("Check now")}, acct]; }
