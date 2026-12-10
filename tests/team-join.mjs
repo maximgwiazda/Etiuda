@@ -1700,12 +1700,12 @@ try {
         const planted = loadDesk(ud, lines.join("\n"), { relayChannel: relayStand });
         await planted.ask("etiuda:branch-identity", true);
         planted.api.relayRun();
-        if (plantedOpts && typeof plantedOpts.onTeamKey === "function") {
-          plantedOpts.onTeamKey(2, crypto.randomBytes(32));
+        if (plantedOpts && typeof plantedOpts.onAnswer === "function") {
+          plantedOpts.onAnswer("joined");
         }
-        const env = planted.envelope();
-        turned = !!(env.teamKeys && env.teamKeys[relayTeam] && env.teamKeys[relayTeam][2]);
-        detail = turned ? "team key was kept while withdrawing" : "team key was not kept";
+        const join = await planted.join();
+        turned = !!(join && join.joined);
+        detail = turned ? "joined answer was accepted while withdrawing" : "arrival was not kept";
       }
       const same = (shellText(mainPath) === before);
       check(turned && same, "15dn lifting plant:withdraw-arrivals keeps arrivals while withdrawing (FAIL 15dm while withdrawing after a forget or a leave, nothing that arrives is kept: arrivals ignored): "
