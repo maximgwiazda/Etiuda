@@ -1423,9 +1423,7 @@
     "pl": "{GREET}, {NAME_VOCATIVE}. Dziękuję za wiadomość do Mirabelki. Nazywam się {AGENT} i chętnie pomogę."
    },
    "k": "powitanie greeting welcome hello przedstawienie introduction imię name",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-opening-the-order-in-hand",
@@ -1439,9 +1437,7 @@
     "pl": "{GREET}, {NAME_VOCATIVE}. Dziękuję za cierpliwość. Zamówienie mam już otwarte przed sobą."
    },
    "k": "powitanie greeting czekanie waiting zamówienie order otwarte",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-opening-a-familiar-name",
@@ -1455,9 +1451,7 @@
     "pl": "{GREET}, {NAME_VOCATIVE}. Miło znów rozmawiać. W czym mogę dziś pomóc?"
    },
    "k": "powitanie greeting znowu again returning stały regular ponownie",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-opening-first-message-of-the-day",
@@ -1471,9 +1465,7 @@
     "pl": "{GREET}, {NAME_VOCATIVE}. Dziękuję za wiadomość i za cierpliwość do otwarcia czatu. Od niej zaczynam dziś pracę i mam dla niej tyle czasu, ile trzeba."
    },
    "k": "powitanie greeting rano morning noc overnight otwarcie opening czat chat",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-opening-sorry-for-the-wait",
@@ -1487,9 +1479,7 @@
     "pl": "{GREET}, {NAME_VOCATIVE}. Przepraszam za tak długie czekanie. Już jestem i zajmuję się tylko tą sprawą."
    },
    "k": "powitanie greeting przepraszam sorry czekanie wait kolejka queue",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-opening-asking-for-the-order-number",
@@ -1503,9 +1493,7 @@
     "pl": "{GREET}, {NAME_VOCATIVE}. Dziękuję za wiadomość. Proszę o numer zamówienia: jest na samej górze maila z potwierdzeniem, a dzięki niemu od razu widzę wszystko, czego potrzeba."
    },
    "k": "powitanie greeting numer number zamówienie order potwierdzenie confirmation",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-opening-english-or-polish",
@@ -1523,9 +1511,7 @@
     "pl": "Gdy ktoś pisze w jednym języku, a swobodniej czuje się w drugim."
    },
    "k": "powitanie greeting język language polski polish angielski english",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-opening-when-something-went-wrong",
@@ -1539,9 +1525,7 @@
     "pl": "{GREET}, {NAME_VOCATIVE}. Dziękuję za tę wiadomość. Bardzo przykro mi, że tak wyszło. Zaraz sprawdzę, co się stało, i razem to naprawimy."
    },
    "k": "powitanie greeting problem kłopot przykro sorry naprawa fix",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-opening-new-to-mirabelka",
@@ -1555,9 +1539,7 @@
     "pl": "{GREET}, {NAME_VOCATIVE}. Bardzo miło, że udało się do nas trafić. Mirabelka to mała pracownia w Warszawie i wszystko, co jest w sklepie, powstało tutaj, od toczenia po wypał. Każde pytanie o konkretną rzecz trafi więc do osoby, która ją zrobiła. Od czego zaczniemy?"
    },
    "k": "powitanie greeting pierwszy first nowy new pracownia studio warszawa warsaw",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-holding-checking-now",
@@ -1571,9 +1553,7 @@
     "pl": "Dziękuję, {NAME_VOCATIVE}. Już to sprawdzam i za dwie, trzy minuty wracam z odpowiedzią."
    },
    "k": "chwila moment sprawdzam checking czekanie wait minuty minutes",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-holding-asking-the-studio",
@@ -1601,9 +1581,7 @@
     "pl": "To zajmie trochę więcej czasu, {NAME_VOCATIVE}. Żeby nie trzeba było czekać na czacie, odpowiedź wyślę mailem jeszcze dziś. Czy adres z zamówienia jest właściwy?"
    },
    "k": "mail email później later odpowiedź answer adres address",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-holding-the-maker-will-answer",
@@ -1621,9 +1599,7 @@
     "pl": "Z listy wybieramy osobę, która zrobiła tę rzecz albo przygotowała jej szkliwo."
    },
    "k": "pracownia studio twórca maker szkliwo glaze pytanie question",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-holding-an-answer-by-a-set-time",
@@ -1637,9 +1613,7 @@
     "pl": "Wolę odpowiedzieć porządnie niż szybko, {NAME_VOCATIVE}, więc obiecuję konkretny termin: odpowiedź przyjdzie mailem {DAYPART:jeszcze przed obiadem|do końca popołudnia|przed zamknięciem czatu o 20:00}."
    },
    "k": "później later mail email termin time obietnica promise dokładnie properly",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-holding-the-potters-answer-later",
@@ -1657,9 +1631,7 @@
     "pl": "W sobotę wieczorem jutro to niedziela: przed wysłaniem trzeba wpisać poniedziałek."
    },
    "k": "pracownia studio koło wheel toczenie throwing jutro tomorrow mail email",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-holding-still-on-it",
@@ -1673,9 +1645,7 @@
     "pl": "Jeszcze chwila, {NAME_VOCATIVE}. Sprawdzanie trwa trochę dłużej, niż powinno, ale nigdzie nie znikam."
    },
    "k": "chwila moment dłużej longer czekanie wait wciąż still",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-holding-a-photo-would-help",
@@ -1689,9 +1659,7 @@
     "pl": "Czy można prosić o zdjęcie, {NAME_VOCATIVE}? Zdjęcie powie więcej niż najlepszy opis, a szkliwo najlepiej widać w świetle dziennym, przy oknie."
    },
    "k": "zdjęcie photo fotografia picture światło light szkliwo glaze",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-holding-looking-at-the-shelf-myself",
@@ -1705,9 +1673,7 @@
     "pl": "Proszę o chwilę, {NAME_VOCATIVE}. Magazyn jest kilka kroków od mojego biurka, a półkę wolę sprawdzić na miejscu, niż wierzyć ekranowi."
    },
    "k": "magazyn stock półka shelf dostępność sprawdzam checking",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-holding-note-to-the-studio",
@@ -1725,9 +1691,7 @@
     "pl": "Do czatu pracowni, nigdy do rozmowy z klientem: wystarczy wpisać pytanie i obiecaną godzinę."
    },
    "k": "notatka note pracownia studio przekazanie handover pytanie question",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 0
+   "bodyShape": "plain"
   },
   {
    "id": "c-holding-handing-the-chat-over",
@@ -1745,9 +1709,7 @@
     "pl": "Wklejana osobie, która przejmuje rozmowę, nigdy do klienta."
    },
    "k": "przekazanie handover zmiana shift kolega colleague rozmowa chat",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 0
+   "bodyShape": "plain"
   },
   {
    "id": "c-closing-anything-else",
@@ -1761,9 +1723,7 @@
     "pl": "Czy mogę jeszcze w czymś pomóc, {NAME_VOCATIVE}?"
    },
    "k": "coś jeszcze anything else pytanie question pomoc help",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-closing-thanks-naming-the-matter",
@@ -1777,9 +1737,7 @@
     "pl": "Dziękuję za wiadomość w związku {Z} {INTENT}, {NAME_VOCATIVE}. Mam nadzieję, że wszystko jest już na swoim miejscu, a następna herbata będzie przez to smakować jeszcze lepiej."
    },
    "k": "dziękuję thanks sprawa matter herbata tea",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-closing-what-was-done",
@@ -1797,9 +1755,7 @@
     "pl": "Najpierw wybieramy intencje; bez nich podsumowanie mówi, że nic nie zrobiono."
    },
    "k": "podsumowanie summary zrobione done działania actions",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-closing-summary-by-email",
@@ -1813,9 +1769,7 @@
     "pl": "Temat: {TOPIC}\n\n{GREET}, {NAME_VOCATIVE}. Zgodnie z obietnicą z czatu, wszystko na piśmie. Co zostało zrobione: {ACTION}.\n\nGdyby w związku {Z} {INTENT} pojawiło się jeszcze jakieś pytanie, wystarczy odpowiedzieć na tę wiadomość, a odpowiedź trafi prosto do mnie.\n\nPozdrawiam serdecznie,\n{AGENT}\nMirabelka"
    },
    "k": "mail email podsumowanie summary temat subject piśmie writing",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-closing-after-a-problem-put-right",
@@ -1829,9 +1783,7 @@
     "pl": "Dziękuję za cierpliwość, {NAME_VOCATIVE}, i przepraszam za kłopot. Wszystko jest już naprawione, a ta rzecz niech teraz służy przez długie lata."
    },
    "k": "cierpliwość patience przepraszam sorry kłopot trouble",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-closing-kind-words-for-the-studio",
@@ -1845,9 +1797,7 @@
     "pl": "Bardzo dziękuję, {NAME_VOCATIVE}. Te słowa przekażę do pracowni: zawsze robi się tam cieplej, gdy przychodzi wiadomość, jak radzi sobie rzecz, która opuściła już piec."
    },
    "k": "pochwała praise miłe kind słowa words pracownia studio",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-closing-thanks-and-signature",
@@ -1861,9 +1811,7 @@
     "pl": "Dziękuję za zakupy w Mirabelce, {NAME_VOCATIVE}, i życzę wielu dobrych chwil przy stole.\n\nPozdrawiam serdecznie,\n{AGENT}\nMirabelka"
    },
    "k": "podpis signature zakupy shopping pozdrawiam regards",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-closing-by-the-hour",
@@ -1877,9 +1825,7 @@
     "pl": "Dziękuję za rozmowę, {NAME_VOCATIVE}. {DAYPART:Miłego dnia|Miłego wieczoru}."
    },
    "k": "miłego dnia wieczoru lovely day evening",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-closing-the-chat-closing-for-the-night",
@@ -1893,9 +1839,7 @@
     "pl": "Wiadomość na pewno nie przepadnie, {NAME_VOCATIVE}. Czat zamykamy o 20:00, a gdy znów się otworzy, o 9:00, przeczytamy ją jako pierwszą."
    },
    "k": "godziny hours czat chat noc night zamknięte closed",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-closing-note-for-the-order-record",
@@ -1931,9 +1875,7 @@
     "pl": "{GREET}, {NAME_VOCATIVE}. Zamówienie wyjechało wczoraj z pracowni i jest już u kuriera. Powinno dotrzeć jutro, a pod tym linkiem widać każdy etap drogi: [link do śledzenia]"
    },
    "k": "śledzenie tracking kurier courier gdzie where paczka parcel link",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-orders-at-the-packing-table",
@@ -1950,9 +1892,7 @@
     "pl": "{GREET}, {NAME_VOCATIVE}. Zamówienie jest dziś na stole do pakowania: każdą rzecz owijamy osobno w papier. Z pracowni wyjedzie najpóźniej [data], a link do śledzenia przyjdzie mailem, gdy tylko paczka ruszy."
    },
    "k": "pakowanie packing wysyłka dispatch kiedy when gdzie where",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-orders-new-delivery-address",
@@ -1969,9 +1909,7 @@
     "pl": "Gotowe, {NAME_VOCATIVE}. Nowy adres jest już w zamówieniu i paczka pojedzie prosto pod niego. Będzie też widoczny w mailu z potwierdzeniem."
    },
    "k": "adres address zmiana change dostawa delivery przeprowadzka moved",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-orders-adding-a-piece",
@@ -1992,9 +1930,7 @@
     "pl": "Tylko dopóki pierwsze zamówienie jest jeszcze w pracowni."
    },
    "k": "dopisać add dodatkowy extra jeszcze another drugie second",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-orders-two-orders-in-one-box",
@@ -2012,9 +1948,7 @@
     "pl": "Oba zamówienia są jeszcze w pracowni, {NAME_VOCATIVE}, więc spakujemy je razem i wyślemy jedną paczką. Gdy wyjedzie, przyjdzie mailem jeden link do śledzenia."
    },
    "k": "połączyć combine razem together jedna one paczka parcel dwa two",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-orders-cancelling-before-it-leaves",
@@ -2031,9 +1965,7 @@
     "pl": "Oczywiście, {NAME_VOCATIVE}. Zamówienie nie zdążyło wyjechać z pracowni, więc jest już anulowane, a cała kwota wraca na kartę albo konto, z którego przyszła płatność. Bank zwykle pokazuje ją w ciągu trzech dni roboczych."
    },
    "k": "anulować cancel rezygnacja cancellation pieniądze money",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-orders-cancelling-once-it-has-left",
@@ -2054,9 +1986,7 @@
     "pl": "Nie dla rzeczy z personalizacją, której nie przyjmujemy z powodu zmiany zdania."
    },
    "k": "anulować cancel rezygnacja cancellation wysłane sent odesłać",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-orders-confirmation-sent-again",
@@ -2073,9 +2003,7 @@
     "pl": "{GREET}, {NAME_VOCATIVE}. Zamówienie jest u nas bezpieczne. Potwierdzenie jest już ponownie w drodze na adres [adres e-mail]; gdyby nie dotarło w ciągu kilku minut, warto zajrzeć do folderu ze spamem."
    },
    "k": "potwierdzenie confirmation mail email spam nie przyszło",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-orders-payment-not-through",
@@ -2092,9 +2020,7 @@
     "pl": "Zamówienie jest zapisane i czeka na płatność, {NAME_VOCATIVE}. Pod tym linkiem można zapłacić ponownie, kartą, przez BLIK albo przelewem: [link do płatności]. Na przelew zamówienie czeka trzy dni."
    },
    "k": "płatność payment karta card blik przelew transfer odrzucona declined",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-orders-charged-twice",
@@ -2111,9 +2037,7 @@
     "pl": "Dziękuję za informację, {NAME_VOCATIVE}. Obie płatności są widoczne, a druga wraca jeszcze dziś. Bank zwykle pokazuje ją w ciągu trzech dni roboczych, a samo zamówienie idzie dalej swoim trybem."
    },
    "k": "dwa two podwójnie twice płatność payment obciążenie charge",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-orders-paying-by-transfer",
@@ -2130,9 +2054,7 @@
     "pl": "Oczywiście, {NAME_VOCATIVE}. Przy zamówieniu wystarczy wybrać przelew, a numer konta i tytuł przelewu przyjdą w mailu z potwierdzeniem. Zamówienie czeka na wpłatę trzy dni, a z pracowni wyjeżdża, gdy tylko pieniądze dotrą."
    },
    "k": "przelew transfer konto account bank tytuł reference",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-orders-a-discount-code",
@@ -2149,9 +2071,7 @@
     "pl": "Chętnie pomogę, {NAME_VOCATIVE}. Kod wpisuje się w polu pod koszykiem, przed płatnością, a suma od razu się zmienia. Czy można przesłać ten kod? Sprawdzę, czy jest jeszcze ważny i czego dotyczy."
    },
    "k": "kod code rabat discount zniżka promocja promotion koszyk basket",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-orders-bought-for-a-company",
@@ -2168,9 +2088,7 @@
     "pl": "Oczywiście, {NAME_VOCATIVE}. Wystarczy podać pełną nazwę firmy, adres i NIP, a faktura zostanie wystawiona na firmę i przyjdzie mailem razem z zamówieniem."
    },
    "k": "firma company nip vat biuro office dane details",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-orders-a-piece-missing",
@@ -2187,9 +2105,7 @@
     "pl": "Przepraszam za kłopot, {NAME_VOCATIVE}. Czy można jeszcze raz przejrzeć papier w kartonie? Każdą rzecz owijamy hojnie i mała filiżanka potrafi się w nim schować. Gdyby brakującej rzeczy tam nie było, wystarczy dać znać, a wyjedzie z pracowni jutro, bez żadnych opłat."
    },
    "k": "brak missing brakuje papier paper karton box niekompletne incomplete",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-orders-the-wrong-piece-sent",
@@ -2206,9 +2122,7 @@
     "pl": "{GREET}, {NAME_VOCATIVE}. Przepraszam, to nasza pomyłka przy pakowaniu. Właściwa rzecz wyjedzie z pracowni jutro, a zabłąkaną kurier odbierze spod drzwi w wybrany dzień roboczy i przywiezie etykietę ze sobą. Za nic nie trzeba płacić. Który dzień będzie najwygodniejszy?\n\nPozdrawiam serdecznie,\n{AGENT}"
    },
    "k": "pomyłka mistake zły wrong inny different wymiana swap kurier courier",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-orders-late-leaving-the-studio",
@@ -2225,9 +2139,7 @@
     "pl": "Przepraszam, {NAME_VOCATIVE}. Zamówienie powinno już być w drodze i to opóźnienie jest po naszej stronie, nie po stronie kuriera. Wyjedzie z pracowni jutro, a link do śledzenia prześlę osobiście, gdy tylko paczka ruszy."
    },
    "k": "opóźnienie delay późno late wysyłka dispatch przepraszam sorry",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-orders-sent-as-a-gift",
@@ -2244,9 +2156,7 @@
     "pl": "Piękny pomysł, {NAME_VOCATIVE}. Wystarczy wpisać imię i adres obdarowanej osoby jako adres dostawy, a własne dane jako dane zamawiającego. Faktura przychodzi mailem, więc w paczce nie będzie żadnej ceny."
    },
    "k": "prezent gift present adres address cena price niespodzianka surprise",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-orders-wrapped-as-a-gift",
@@ -2263,9 +2173,7 @@
     "pl": "Oczywiście, {NAME_VOCATIVE}. Każda rzecz i tak podróżuje w naszym papierze, a karton z prezentem przewiązujemy wstążką w kolorze mirabelki. Wystarczy podać kilka słów do bileciku, a wpiszę je ręcznie."
    },
    "k": "pakowanie wrapping prezent gift wstążka ribbon bilecik card",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-orders-pieces-from-one-firing",
@@ -2282,9 +2190,7 @@
     "pl": "Chętnie, {NAME_VOCATIVE}. Każdy wypał wychodzi trochę inaczej, dlatego do kompletu, który ma do siebie pasować, dobieramy rzeczy z jednej partii, ręcznie, stawiając je obok siebie na półce. Wystarczy wspomnieć o tym w uwagach do zamówienia albo napisać tutaj, a dopiszę to. Gdyby w jednej partii zabrakło sztuk, dam znać przed wysyłką."
    },
    "k": "komplet set partia batch wypał firing pasujące matching zestaw",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-orders-collecting-at-the-studio",
@@ -2301,9 +2207,7 @@
     "pl": "Oczywiście, {NAME_VOCATIVE}. Przy zamówieniu wystarczy wybrać odbiór w pracowni i dostawy nie trzeba opłacać. Gdy paczka będzie zapakowana i gotowa, przyjdzie mail, a pracownia zaprasza od wtorku do soboty, od 11:00 do 19:00."
    },
    "k": "odbiór collect osobiście person pracownia studio warszawa warsaw godziny hours",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-orders-needed-by-a-date",
@@ -2324,9 +2228,7 @@
     "pl": "Liczymy tylko dni robocze; weekend albo święto wydłuża czekanie."
    },
    "k": "termin date zdążyć time urodziny birthday święta holiday kiedy when",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-orders-a-named-piece-by-a-date",
@@ -2344,9 +2246,7 @@
     "pl": "{GREET}, {NAME_VOCATIVE}. Imię malujemy ręcznie przed wypaleniem, więc rzecz z personalizacją wyjeżdża z pracowni około dziesięciu dni roboczych po zamówieniu i dociera następnego dnia roboczego. Zamówiona dziś, dotrze około [data]."
    },
    "k": "imię name personalizacja personalisation termin date zdążyć",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-orders-a-name-on-a-mug",
@@ -2363,9 +2263,7 @@
     "pl": "Z imieniem kubek staje się naprawdę czyjś, {NAME_VOCATIVE}. Malujemy je ręcznie przed wypaleniem, do 12 liter, więc wtapia się w szkliwo i nie ściera się z czasem. Wystarczy wpisać je na stronie produktu w polu personalizacji, dokładnie tak, jak ma wyglądać, a kubek wyjedzie z pracowni około dziesięciu dni roboczych po zamówieniu."
    },
    "k": "imię name kubek mug napis inscription personalizacja personalisation",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-orders-changing-the-wording",
@@ -2386,9 +2284,7 @@
     "pl": "Tylko w ciągu dwóch dni roboczych od zamówienia; później imię jest już namalowane."
    },
    "k": "napis inscription zmiana change literówka typo imię name",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-orders-parcel-came-back-to-us",
@@ -2405,9 +2301,7 @@
     "pl": "Paczka wróciła do pracowni, {NAME_VOCATIVE}, cała i nietknięta. Czy można sprawdzić adres? Gdy tylko będzie potwierdzony, paczka znów wyjedzie."
    },
    "k": "wróciła back nadawca sender adres address ponownie again",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-orders-thank-you-for-a-first-order",
@@ -2421,9 +2315,7 @@
     "pl": "Dziękuję za pierwsze zakupy w Mirabelce, {NAME_VOCATIVE}. Wszystko w tym zamówieniu powstało u nas w pracowni, więc każda rzecz ma swój mały charakter. Mamy nadzieję, że szybko się zadomowi."
    },
    "k": "dziękuję thanks pierwsze first zamówienie order nowy new",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-delivery-how-long-it-takes",
@@ -2440,9 +2332,7 @@
     "pl": "{GREET}, {NAME_VOCATIVE}. Rzeczy dostępne od ręki wyjeżdżają z pracowni w ciągu dwóch dni roboczych, a w Polsce docierają następnego dnia roboczego po nadaniu, kurierem albo do automatu paczkowego. Do innych krajów Unii i do Wielkiej Brytanii kurier jedzie od czterech do siedmiu dni roboczych."
    },
    "k": "czas time ile how long dni days kiedy when wysyłka dispatch",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-delivery-what-it-costs",
@@ -2478,9 +2368,7 @@
     "pl": "Przepraszam za to czekanie, {NAME_VOCATIVE}. Przewoźnik ma w tym tygodniu jednodniowe opóźnienie, a paczka czeka w kolejce w sortowni. Pilnuję jej i napiszę, gdy tylko ruszy dalej."
    },
    "k": "opóźnienie delay późno late sortownia depot kurier courier",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-delivery-tracking-standing-still",
@@ -2498,9 +2386,7 @@
     "pl": "Przepraszam, {NAME_VOCATIVE}. Gdy śledzenie stoi w miejscu dwa dni, czas zapytać, więc zgłaszam sprawę przewoźnikowi i napiszę, gdy tylko odpowie. Gdyby paczka zaginęła, wyślemy nową."
    },
    "k": "śledzenie tracking stoi stuck zaginęła lost reklamacja enquiry kurier courier",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-delivery-marked-delivered-not-arrived",
@@ -2517,9 +2403,7 @@
     "pl": "Przepraszam za ten kłopot, {NAME_VOCATIVE}. Zdarza się, że kurier zostawia paczkę u sąsiadów albo w osłoniętym miejscu przy drzwiach, więc warto się rozejrzeć i zapukać obok. Jeśli do jutra się nie znajdzie, wystarczy dać znać: wyjaśnię sprawę z przewoźnikiem, a tak czy inaczej dotrze albo zamówienie, albo pieniądze."
    },
    "k": "doręczona delivered nie ma missing sąsiad neighbour drzwi door",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-delivery-the-courier-found-nobody-in",
@@ -2536,9 +2420,7 @@
     "pl": "Szkoda, że kurier trafił na pusty dom, {NAME_VOCATIVE}. Zwykle zostawia awizo i próbuje ponownie następnego dnia roboczego, a link do śledzenia pokazuje, gdzie paczka jest w tym czasie. Często można tam też wybrać inny dzień doręczenia."
    },
    "k": "awizo notice nieobecność missed kurier courier ponownie again",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-delivery-new-address-after-dispatch",
@@ -2559,9 +2441,7 @@
     "pl": "Dla paczki, która jest już u kuriera; przed wysyłką adres zmienia się w samym zamówieniu."
    },
    "k": "adres address zmiana change przekierowanie redirect kurier courier",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-delivery-an-order-in-two-boxes",
@@ -2579,9 +2459,7 @@
     "pl": "Na początek, {NAME_VOCATIVE}, warto zajrzeć do maila o nadaniu: większe zamówienie czasem jedzie w dwóch paczkach, a druga potrafi dotrzeć dzień później. Jeśli paczka była jedna, sprawdzę, co do niej trafiło, i wszystko wyprostujemy."
    },
    "k": "brak missing dwie two paczki parcels druga second osobno separately",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-delivery-two-orders-together",
@@ -2632,9 +2510,7 @@
     "pl": "Oczywiście, {NAME_VOCATIVE}. Kurierem wysyłamy do wszystkich krajów Unii i do Wielkiej Brytanii, a droga trwa od czterech do siedmiu dni roboczych od nadania. Cena dostawy do danego kraju pojawia się przy zamówieniu, jeszcze przed płatnością."
    },
    "k": "zagranica abroad unia eu wielka brytania uk kraj country",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-delivery-beyond-the-eu-and-the-uk",
@@ -2651,9 +2527,7 @@
     "pl": "Bardzo miło, że nasze rzeczy mają pojechać tak daleko od Warszawy, {NAME_VOCATIVE}. Na razie paczki wysyłamy w obrębie Unii i do Wielkiej Brytanii. Jeśli jest tam adres, pod którym paczka może zaczekać, chętnie ją tam wyślemy."
    },
    "k": "zagranica abroad daleko far świat world kraj country",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-delivery-to-a-parcel-locker",
@@ -2687,9 +2561,7 @@
     "pl": "Serdecznie zapraszamy, {NAME_VOCATIVE}. Odbiór w pracowni w Warszawie jest bezpłatny, od wtorku do soboty, od 11:00 do 19:00, a gdy zamówienie będzie zapakowane i gotowe, przyjdzie mail. Przy odrobinie szczęścia ktoś akurat będzie przy kole."
    },
    "k": "odbiór collect osobiście person pracownia studio warszawa warsaw",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-delivery-in-time-for-a-date",
@@ -2706,9 +2578,7 @@
     "pl": "Policzmy to razem, {NAME_VOCATIVE}. Rzecz dostępna od ręki wyjeżdża z pracowni w ciągu dwóch dni roboczych i dociera pod adres w Polsce następnego dnia roboczego. Żeby zdążyć na [data], zamówienie powinno trafić do nas najpóźniej [data]. Konkretnego dnia doręczenia kurier nie gwarantuje, ale taki zapas czasu jest bezpieczny."
    },
    "k": "termin date zdążyć time dzień day urodziny birthday",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-delivery-not-collected-from-a-locker",
@@ -2725,9 +2595,7 @@
     "pl": "Paczka odczekała swoje w automacie i wróciła do pracowni, {NAME_VOCATIVE}, cała i zdrowa. Wystarczy wskazać, dokąd ma pojechać, a znów ruszy w drogę."
    },
    "k": "nieodebrana uncollected automat locker wróciła back ponownie again",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-delivery-a-battered-box",
@@ -2745,9 +2613,7 @@
     "pl": "Przykro mi, że karton miał tak ciężką drogę, {NAME_VOCATIVE}. Czy można go otworzyć i sprawdzić zawartość? Jeśli wszystko jest całe, to najważniejsze, i dziękuję za informację. Jeśli coś się stłukło, wystarczą dwa zdjęcia, rzeczy i kartonu, a przyślemy nową sztukę albo oddamy pieniądze, bez odsyłania czegokolwiek."
    },
    "k": "karton box zgnieciony crushed stłuczone smashed zdjęcia photos",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-delivery-a-label-for-sending-back",
@@ -2765,9 +2631,7 @@
     "pl": "Oczywiście, {NAME_VOCATIVE}. Etykieta przyjdzie mailem: wystarczy ją wydrukować, nakleić na karton i nadać paczkę u przewoźnika. Jeśli drukowanie jest kłopotem, kurier może odebrać paczkę spod drzwi i przywieźć etykietę ze sobą."
    },
    "k": "etykieta label odesłać send back drukować print kurier courier",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-delivery-courier-at-the-door",
@@ -2818,9 +2682,7 @@
     "pl": "Rzecz z imieniem potrzebuje trochę więcej czasu, {NAME_VOCATIVE}, bo imię malujemy ręcznie, a potem rzecz idzie do pieca. Wyjeżdża z pracowni około dziesięciu dni roboczych po zamówieniu, a w Polsce dociera następnego dnia roboczego."
    },
    "k": "personalizacja personalisation imię name czas time dni days",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-delivery-workshop-pieces-by-courier",
@@ -2837,9 +2699,7 @@
     "pl": "Oczywiście, {NAME_VOCATIVE}. Po wypaleniu i szkliwieniu prace czekają w pracowni dwa miesiące. Jeśli do Warszawy jest nie po drodze, zapakujemy je równie starannie jak wszystko ze sklepu i wyślemy kurierem za 18 zł, w zwykłej cenie dostawy."
    },
    "k": "warsztaty workshop prace pieces wypalone fired kurier courier",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-delivery-the-sample-set",
@@ -2856,9 +2716,7 @@
     "pl": "{GREET}, {NAME_VOCATIVE}. Komplet próbny jedzie jak każde zamówienie: trzy sztuki, zapakowane u nas w pracowni i wysłane kurierem, żeby można je było sprawdzić w codziennej pracy. Jego koszt odejmiemy od pierwszego zamówienia."
    },
    "k": "próbny sample komplet set kawiarnia cafe firma business",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-delivery-a-piece-made-to-order",
@@ -2879,9 +2737,7 @@
     "pl": "Datę wypału bierzemy z kalendarza pracowni, nigdy szacunkowo."
    },
    "k": "zamówienie order wypał firing piec kiln termin date",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-damaged-photos-please",
@@ -2898,9 +2754,7 @@
     "pl": "{GREET}, {NAME_VOCATIVE}. Bardzo przykro mi, że paczka dotarła w takim stanie; zaraz to naprawimy. Proszę o dwa zdjęcia: uszkodzonej rzeczy i kartonu, w którym przyszła. Tylko tyle potrzebujemy do zgłoszenia u przewoźnika, a potłuczonych kawałków nie trzeba potem przechowywać."
    },
    "k": "stłuczone smashed pęknięte cracked zdjęcia photos kurier courier",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-damaged-though-the-box-looked-fine",
@@ -2917,9 +2771,7 @@
     "pl": "{GREET}, {NAME_VOCATIVE}. Przykro mi. To się zdarza: uderzenie w drodze potrafi przejść przez karton, nie zostawiając na nim śladu. Proszę o dwa zdjęcia, rzeczy i kartonu. Tylko tyle potrzebujemy i niczego nie trzeba odsyłać."
    },
    "k": "karton box cały intact stłuczone smashed zdjęcia photos",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-damaged-box-damaged-contents-whole",
@@ -2954,9 +2806,7 @@
     "pl": "Dziękuję za zdjęcia, {NAME_VOCATIVE}. Nowy egzemplarz wyjedzie z pracowni jutro, zapakowany jeszcze staranniej. Nie trzeba za nic dopłacać ani niczego odsyłać. Link do śledzenia przesyłki przyjdzie mailem, gdy tylko paczka ruszy.\n\nPozdrawiam serdecznie,\n{AGENT}"
    },
    "k": "nowa new wymiana replacement wysyłka dispatch śledzenie tracking",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-damaged-refund-instead",
@@ -2974,9 +2824,7 @@
     "pl": "Oczywiście, {NAME_VOCATIVE}. Jeśli wygodniej będzie nie czekać na nowy egzemplarz, cała kwota razem z kosztem dostawy wróci jeszcze dziś na kartę; bank zwykle księguje ją w ciągu trzech dni roboczych. Niczego nie trzeba odsyłać."
    },
    "k": "pieniądze money refund karta card oddać",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-damaged-a-new-one-or-the-money",
@@ -2995,9 +2843,7 @@
     "pl": "Dziękuję za zdjęcia, {NAME_VOCATIVE}. Co będzie lepsze: nowa sztuka z pracowni czy cała kwota razem z dostawą z powrotem na kartę? W obu przypadkach niczego nie trzeba odsyłać."
    },
    "k": "wybór choice nowa new pieniądze money wymiana replacement",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-damaged-one-piece-of-a-set",
@@ -3014,9 +2860,7 @@
     "pl": "Przykro mi, że jedna sztuka z kompletu nie przetrwała drogi, {NAME_VOCATIVE}. Każdy wypał wychodzi trochę inaczej, więc nową wybierzemy ręcznie, porównując ją ze zdjęciem pozostałych, tak żeby jak najlepiej do nich pasowała. Wyjedzie z pracowni jutro."
    },
    "k": "komplet set jedna one pasująca matching wypał firing szkliwo glaze",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-damaged-the-next-firing",
@@ -3038,9 +2882,7 @@
     "pl": "Datę bierzemy z kalendarza pracowni; zgadywana data to ryzyko drugiego rozczarowania."
    },
    "k": "wypał firing piec kiln brak stock termin date szkliwo glaze",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-damaged-the-refund-has-gone-out",
@@ -3057,9 +2899,7 @@
     "pl": "{GREET}, {NAME_VOCATIVE}. Cała kwota razem z kosztem dostawy wróciła dziś na kartę; bank zwykle pokazuje ją w ciągu trzech dni roboczych. Bardzo żałuję, że ta rzecz nie dotarła na stół w całości. Mamy nadzieję, że następna przyjedzie dokładnie taka, jaka wyszła z pracowni.\n\nPozdrawiam serdecznie,\n{AGENT}"
    },
    "k": "pieniądze money refund karta card bank wysłane sent",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-damaged-a-crack-found-later",
@@ -3077,9 +2917,7 @@
     "pl": "Dziękuję za informację, {NAME_VOCATIVE}. Cienkie pęknięcie z podróży czasem widać dopiero po pierwszym myciu, gdy znajdzie je woda. Potraktujemy to tak samo, jakby rzecz przyszła stłuczona: wystarczy zdjęcie pęknięcia, a także kartonu, jeśli jeszcze jest, i nowa sztuka ruszy w drogę."
    },
    "k": "pęknięcie crack rysa hairline mycie washing później later",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-damaged-the-handle-came-off",
@@ -3101,9 +2939,7 @@
     "pl": "Jeśli ucho odpadło w trakcie używania, a nie w drodze, dalej prowadzą karty z półki Reklamacje."
    },
    "k": "ucho handle kubek mug odpadło came off zdjęcia photos",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-damaged-what-to-do-with-the-pieces",
@@ -3120,9 +2956,7 @@
     "pl": "Kawałki można zatrzymać albo wyrzucić, {NAME_VOCATIVE}; niczego nie trzeba odsyłać. Najlepiej owinąć je gazetą, zanim trafią do kosza, żeby nikt nie skaleczył się o ostre krawędzie. Niektórzy zachowują je na mozaikę i bardzo nam się to podoba."
    },
    "k": "kawałki pieces skorupy shards wyrzucić throw away mozaika mosaic",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-returns-label-by-email",
@@ -3139,9 +2973,7 @@
     "pl": "{GREET}, {NAME_VOCATIVE}. Oczywiście. Na zwrot jest 14 dni i nie trzeba podawać przyczyny. Etykietę zwrotną prześlę jeszcze dziś mailem, a pieniądze wrócą na kartę w ciągu trzech dni od chwili, gdy paczka do nas dotrze.\n\nPozdrawiam serdecznie,\n{AGENT}"
    },
    "k": "refund oddać odesłać zwrócić",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-returns-courier-collection",
@@ -3211,9 +3043,7 @@
     "pl": "Oczywiście, {NAME_VOCATIVE}. Etykietę zwrotną zaraz wyślę jeszcze raz, na adres z zamówienia. Zwykle dociera w ciągu kilku minut. Gdyby nie przyszła w ciągu kwadransa, najpierw warto zajrzeć do spamu, a ja zostaję na czacie, dopóki nie dotrze."
    },
    "k": "etykieta label spam mail ponownie resend",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-returns-courier-missed-visit",
@@ -3230,9 +3060,7 @@
     "pl": "Przykro mi, że czekanie poszło na marne, {NAME_VOCATIVE}. Wystarczy wskazać dzień roboczy, a zamówię nowy odbiór i osobiście go dopilnuję. Kurier znów przywiezie etykietę, więc paczkę wystarczy zapakować i mieć pod ręką."
    },
    "k": "kurier courier odbiór collection nie przyjechał missed",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-returns-status-refund-on-its-way",
@@ -3249,9 +3077,7 @@
     "pl": "{GREET}, {NAME_VOCATIVE}. Paczka do nas dotarła i wszystko w niej jest w porządku. Pieniądze wracają już na kartę, którą opłacono zamówienie; bank zwykle pokazuje je w ciągu trzech dni roboczych."
    },
    "k": "status refund pieniądze money karta card bank",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-returns-status-parcel-still-on-its-way",
@@ -3268,9 +3094,7 @@
     "pl": "{GREET}, {NAME_VOCATIVE}. Dziękuję za odesłanie. Paczka jest jeszcze u kuriera i powinna dotrzeć do pracowni w ciągu dnia lub dwóch. Zaraz po rozpakowaniu pieniądze zostaną zwrócone, a potwierdzenie przyjdzie mailem."
    },
    "k": "status paczka parcel kurier courier droga way",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-returns-when-the-money-reaches-your-card",
@@ -3344,9 +3168,7 @@
     "pl": "Datę wypału podajemy z kalendarza pracowni, nigdy na oko."
    },
    "k": "wymiana exchange wypał firing partia batch odłożyć reserve",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-returns-colour-not-as-hoped",
@@ -3364,9 +3186,7 @@
     "pl": "Oczywiście, {NAME_VOCATIVE}, można tę rzecz odesłać: jest na to 14 dni i nie trzeba podawać przyczyny. A jeśli piec ma dostać drugą szansę, pracownia może wybrać inny egzemplarz w tym samym szkliwie i przesłać zdjęcie właśnie tego, zanim wyjedzie. Tak czy inaczej, decyzja zapada dopiero wtedy, gdy kolor naprawdę się spodoba."
    },
    "k": "kolor colour zdjęcie photo szkliwo glaze odcień shade",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-returns-a-gift",
@@ -3383,9 +3203,7 @@
     "pl": "{GREET}, {NAME_VOCATIVE}. Oczywiście. Prezent można odesłać w ciągu 14 dni, jak każdą rzecz z pracowni, i bez podawania przyczyny. Pieniądze wrócą jednak na kartę osoby, która za niego zapłaciła, więc jeśli sprawa ma zostać między nami, dyskretniej będzie wymienić go na inny kolor albo wzór. Które rozwiązanie będzie lepsze?"
    },
    "k": "prezent gift obdarowany recipient wymiana exchange dyskretnie",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-returns-a-personalised-piece",
@@ -3402,9 +3220,7 @@
     "pl": "{GREET}, {NAME_VOCATIVE}. Rzecz z imieniem albo napisem powstaje dla jednej osoby, więc każda usterka to nasza sprawa: szkliwo, litery czy kształt. Wystarczy przesłać zdjęcie, a przygotujemy nowy egzemplarz. Jeśli chodzi o zmianę zdania, a nie o wadę, taka rzecz jest wyjątkiem od zwrotów, bo została wykonana na indywidualne zamówienie."
    },
    "k": "personalizacja personalised imię name napis inscription",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-returns-after-14-days-a-credit-instead",
@@ -3421,9 +3237,7 @@
     "pl": "{GREET}, {NAME_VOCATIVE}. Zobaczę, co da się zrobić. Zwykłe 14 dni już minęło, ale za nieużywaną rzecz pracownia może wystawić bon na pełną kwotę, do wykorzystania w sklepie albo na warsztatach przez rok. Przygotować go?"
    },
    "k": "po terminie late bon credit voucher nieużywany unused",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-returns-after-14-days-a-piece-in-use",
@@ -3440,9 +3254,7 @@
     "pl": "Dziękuję za pytanie, {NAME_VOCATIVE}, i przykro mi, że odpowiedź nie jest inna. Po 14 dniach rzeczy, która była już w użyciu, pracownia nie może przyjąć z powrotem. Co innego, jeśli coś jest z nią nie tak: za wady zawsze odpowiadamy, a na początek wystarczy jedno zdjęcie."
    },
    "k": "po terminie late używany used wada fault",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-returns-a-piece-from-the-seconds",
@@ -3476,9 +3288,7 @@
     "pl": "{GREET}, {NAME_VOCATIVE}. Przepraszam, to pomyłka przy pakowaniu. Właściwa rzecz wyjedzie z pracowni w ciągu dwóch dni roboczych, a tę drugą kurier odbierze spod drzwi na nasz koszt, w wybrany dzień roboczy, z gotową etykietą. Kiedy kurier może przyjechać?"
    },
    "k": "pomyłka mistake wrong inny zamiana swap koszt cost",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-returns-broken-nothing-to-send-back",
@@ -3496,9 +3306,7 @@
     "pl": "Wystarczą dwa zdjęcia, {NAME_VOCATIVE}: uszkodzonej rzeczy i kartonu, w którym przyszła. Potem do wyboru jest nowy egzemplarz albo zwrot pieniędzy, a stłuczonej rzeczy nie trzeba nigdzie odsyłać. Skorupy świetnie sprawdzą się za to jako drenaż na dnie doniczki."
    },
    "k": "stłuczone broken zdjęcia photos skorupy shards drenaż",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-returns-a-fault-not-a-return",
@@ -3532,9 +3340,7 @@
     "pl": "{GREET}, {NAME_VOCATIVE}. Przykro mi, że coś jest nie tak, i dziękuję za sygnał. Proszę o jedno lub dwa zdjęcia, najlepiej przy dziennym świetle, i kilka słów o tym, co widać. Odpowiedź przyjdzie w ciągu 14 dni, a zwykle już w ciągu trzech."
    },
    "k": "reklamacja complaint zdjęcie photo wada fault",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-faults-complaint-received",
@@ -3552,9 +3358,7 @@
     "pl": "Dziękuję, {NAME_VOCATIVE}. Reklamacja jest już w pracowni, a zdjęcia obejrzy osoba, która tę rzecz wykonała. Odpowiedź przyjdzie w ciągu 14 dni, zwykle w ciągu trzech.\n\nPozdrawiam serdecznie,\n{AGENT}"
    },
    "k": "przyjęto received zgłoszenie report termin odpowiedź reply",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-faults-status-still-with-the-studio",
@@ -3575,9 +3379,7 @@
     "pl": "Druga data to pierwsza plus 14 dni."
    },
    "k": "status stan decyzja decision termin deadline",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-faults-decided-in-your-favour",
@@ -3595,9 +3397,7 @@
     "pl": "{GREET}, {NAME_VOCATIVE}. Dobra wiadomość: pracownia obejrzała zdjęcia i przyznaje, że ta rzecz nie jest taka, jaka powinna być. Co będzie lepsze: nowy egzemplarz, który wyjedzie z pracowni w ciągu dwóch dni roboczych, czy zwrot pieniędzy na kartę?"
    },
    "k": "uznana accepted decyzja decision nowa replacement pieniądze refund",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-faults-crazing-what-it-is",
@@ -3650,9 +3450,7 @@
     "pl": "{GREET}, {NAME_VOCATIVE}. Każda rzecz jest szkliwiona ręcznie, a potem trafia do pieca, który ma własne zdanie; do tego każdy ekran pokazuje kolory trochę po swojemu. Odcień jaśniejszy lub ciemniejszy niż na zdjęciu to praca pieca. Miejsce bez szkliwa albo kolor zupełnie inny niż na stronie to już wada i za nią odpowiadamy. Proszę o zdjęcie, żeby było wiadomo, o który przypadek chodzi. A jeśli ten odcień nie przypadł do gustu, można skorzystać ze zwykłych 14 dni na zwrot."
    },
    "k": "kolor colour odcień shade ekran screen zdjęcie photo piec kiln",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-faults-each-piece-the-makers-marks",
@@ -3669,9 +3467,7 @@
     "pl": "Dziękuję za tak uważne spojrzenie, {NAME_VOCATIVE}. To, co widać, jest częścią tego, jak ta rzecz powstała: goły pierścień na stopce, za który trzymano ją przy zanurzaniu w szkliwie, kropla tam, gdzie szkliwo w piecu lekko spłynęło, delikatna linia od palców na kole. Nic z tego nie przeszkadza w używaniu ani w myciu, także w zmywarce. Jeśli jednak to nie to, na co się czekało, można ją odesłać w ciągu 14 dni, bez podawania przyczyny."
    },
    "k": "ślady marks ręcznie handmade kropla drop stopka foot koło wheel",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-faults-mug-leaks-a-first-check",
@@ -3688,9 +3484,7 @@
     "pl": "Przykro mi, {NAME_VOCATIVE}. Kubek ma trzymać herbatę i nic poza tym, więc zaraz to wyjaśnimy. Najpierw jedna rzecz: zimny napój w ciepły dzień potrafi pokryć ścianki skroploną parą, która wygląda zupełnie jak przeciek.\n\nJeśli jednak dno robi się mokre przy gorącej herbacie, to wada. Proszę o zdjęcie spodu pod światło; włoskowate pęknięcie widać wtedy najlepiej."
    },
    "k": "przecieka leaks mokry wet pęknięcie crack spód base para condensation",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-faults-mug-leaks-a-new-one",
@@ -3708,9 +3502,7 @@
     "pl": "Dziękuję za zdjęcie, {NAME_VOCATIVE}. To włoskowate pęknięcie w dnie, czyli wada po naszej stronie. Nowy kubek wyjedzie z pracowni w ciągu dwóch dni roboczych. Starego nie trzeba odsyłać: świetnie posłuży jako przybornik na długopisy albo, na podstawce, jako wazonik dla kilku kwiatków."
    },
    "k": "nowy replacement pęknięcie crack wymiana kubek mug",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-faults-handle-came-off",
@@ -3728,9 +3520,7 @@
     "pl": "Bardzo przykro mi, {NAME_VOCATIVE}. Ucho nie powinno nigdy odpaść, więc to wada i za nią odpowiadamy. Proszę o zdjęcie kubka i ucha. I lepiej nie sklejać go z myślą o gorących napojach: ucho, które raz puściło, może puścić znowu, a z gorącą herbatą w środku szkoda ryzykować."
    },
    "k": "ucho handle odpadło klej glue kubek mug",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-faults-handle-off-on-arrival",
@@ -3747,9 +3537,7 @@
     "pl": "Jeśli ucho było odłamane już po otwarciu paczki, {NAME_VOCATIVE}, traktujemy to jak uszkodzenie w transporcie, a wtedy wszystko idzie jeszcze prościej. Wystarczą dwa zdjęcia, kubka i kartonu, a potem do wyboru jest nowy egzemplarz albo zwrot pieniędzy, bez odsyłania czegokolwiek."
    },
    "k": "transport transit dostawa delivery karton box odłamane",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-faults-missing-from-the-parcel",
@@ -3766,9 +3554,7 @@
     "pl": "Przepraszam, {NAME_VOCATIVE}, zaraz to wyjaśnimy. Czy mogę prosić o jeszcze jedno przejrzenie papieru na dnie kartonu? Pakujemy bardzo hojnie i niejedna filiżanka ukryła się już w papierowym gnieździe. Jeśli i tam niczego nie ma, wystarczy napisać, której rzeczy brakuje, a brakująca rzecz wyjedzie z pracowni w ciągu dwóch dni roboczych."
    },
    "k": "brak missing paczka parcel papier paper filiżanka cup",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-faults-wrong-piece-a-photo-to-check",
@@ -3785,9 +3571,7 @@
     "pl": "Przepraszam za pomyłkę, {NAME_VOCATIVE}. Proszę o zdjęcie tego, co przyszło, razem z etykietą na kartonie. Na stole do pakowania dwa szkliwa potrafią wyglądać jak bliźniaki, a zdjęcie pomoże ustalić, gdzie nastąpił błąd. Tak czy inaczej, właściwa rzecz wyjedzie z pracowni w ciągu dwóch dni roboczych."
    },
    "k": "pomyłka mistake wrong inna other etykieta label",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-faults-gift-card-past-its-date",
@@ -3808,9 +3592,7 @@
     "pl": "Poza odpowiedzią niczego nie obiecujemy: o przedłużeniu karty decyduje pracownia."
    },
    "k": "karta card podarunkowa gift ważność expiry termin date",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-payments-failed-new-attempt",
@@ -3831,9 +3613,7 @@
     "pl": "Najpierw panel płatności: o tym, że nic nie pobrano, piszemy tylko wtedy, gdy panel to potwierdza."
    },
    "k": "płatność payment nieudana failed link blik karta card",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-payments-failed-but-the-bank-shows-it",
@@ -3851,9 +3631,7 @@
     "pl": "Dziękuję za sprawdzenie, {NAME_VOCATIVE}. To, co widać w banku, to blokada, a nie płatność: pieniądze zostały na chwilę zarezerwowane, ale do nas nie dotarły, i bank sam je zwolni. Gdyby blokada była widoczna jeszcze po trzech dniach roboczych, wystarczy napisać, a od razu wyjaśnię to z operatorem płatności."
    },
    "k": "blokada hold bank pobrano charged operator provider",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-payments-paid-twice",
@@ -3870,9 +3648,7 @@
     "pl": "{GREET}, {NAME_VOCATIVE}. Widzę obie płatności i przepraszam za niepotrzebny niepokój. Druga wróci na kartę jeszcze dziś, a bank zwykle pokazuje ją w ciągu trzech dni roboczych. Samo zamówienie jest opłacone raz i idzie dalej zgodnie z planem."
    },
    "k": "podwójna twice dwa razy double obciążenie charge",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-payments-bank-transfer-the-details",
@@ -3910,9 +3686,7 @@
     "pl": "Dziękuję, {NAME_VOCATIVE}. Przelew między dwoma bankami potrafi iść dzień roboczy, a przez weekend trochę dłużej, więc na razie nie ma powodu do niepokoju. Zamówienie czeka na płatność trzy dni i będę tego pilnować; gdy tylko pieniądze dotrą, zamówienie trafi na stół do pakowania."
    },
    "k": "przelew transfer nie dotarł not arrived weekend księgowanie",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-payments-refund-not-yet-on-the-statement",
@@ -3930,9 +3704,7 @@
     "pl": "Dziękuję za pytanie, {NAME_VOCATIVE}. Pieniądze wyszły od nas [data], na kartę, którą opłacono zamówienie. Bank zwykle pokazuje je w ciągu trzech dni roboczych, więc powinny być widoczne najpóźniej [data]. Gdyby do tego czasu ich nie było, wystarczy napisać, a osobiście wyjaśnię sprawę z operatorem płatności."
    },
    "k": "zwrot refund konto statement bank karta card",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-payments-refund-back-the-way-you-paid",
@@ -3968,9 +3740,7 @@
     "pl": "Zaraz to sprawdzę, {NAME_VOCATIVE}. Proszę o kod, przepisany znak po znaku, i komunikat, który pokazuje koszyk po jego wpisaniu. Częściej, niż mogłoby się wydawać, winna jest litera O udająca zero."
    },
    "k": "kod code rabat discount koszyk basket błąd error",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-payments-cash-on-delivery",
@@ -4021,9 +3791,7 @@
     "pl": "Oczywiście, {NAME_VOCATIVE}. Rzecz jest już dopisana do zamówienia, a link do dopłaty za nią przyjdzie mailem; można zapłacić kartą, BLIKIEM albo przelewem. Wszystko pojedzie razem, w jednej paczce."
    },
    "k": "dopisać add dopłata extra link jedna paczka parcel",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-payments-cancelled-order-the-money-back",
@@ -4040,9 +3808,7 @@
     "pl": "Gotowe, {NAME_VOCATIVE}: zamówienie jest anulowane, a cała kwota wraca dziś tą samą drogą, którą przyszła. Bank zwykle pokazuje ją w ciągu trzech dni roboczych. Do zobaczenia przy innej okazji."
    },
    "k": "anulowanie cancel zwrot refund kwota amount",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-payments-payment-received-the-confirmation",
@@ -4059,9 +3825,7 @@
     "pl": "Płatność dotarła, {NAME_VOCATIVE}, a zamówienie jest potwierdzone. Potwierdzenie i faktura są już w drodze na adres z zamówienia. Gdyby nie było ich w skrzynce w ciągu kwadransa, warto zajrzeć do spamu, a w razie potrzeby wyślę je jeszcze raz."
    },
    "k": "potwierdzenie confirmation opłacone paid mail email",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-payments-broken-piece-the-money-back",
@@ -4078,9 +3842,7 @@
     "pl": "Oczywiście, {NAME_VOCATIVE}. Cała kwota razem z kosztem dostawy wróci na kartę jeszcze dziś; bank zwykle pokazuje ją w ciągu trzech dni roboczych. Niczego nie trzeba odsyłać. Przykro mi, że ta rzecz nie zdążyła trafić na stół."
    },
    "k": "stłuczona broken zwrot refund dostawa delivery",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-payments-workshop-paying-for-a-place",
@@ -4131,9 +3893,7 @@
     "pl": "{GREET}, {NAME_VOCATIVE}. Przy zamówieniu od 24 sztuk cena jest niższa o 20 procent, a od 100 sztuk o 30 procent, w każdym z naszych szkliw. Większość kawiarni zaczyna od trzyczęściowego kompletu próbnego, żeby sprawdzić go w codziennej pracy; jego koszt odejmujemy od pierwszego zamówienia, więc zwraca się, gdy tylko stoliki zostaną nakryte."
    },
    "k": "hurt wholesale rabat discount kawiarnia cafe procent",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-invoices-a-copy-by-email",
@@ -4150,9 +3910,7 @@
     "pl": "{GREET}, {NAME_VOCATIVE}. Oczywiście. Kopia faktury jest już w drodze na adres podany w zamówieniu i powinna dotrzeć w ciągu kilku minut. Gdyby nie przyszła w ciągu kwadransa, warto zajrzeć do folderu ze spamem."
    },
    "k": "kopia copy mail email spam duplikat",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-invoices-where-to-find-it",
@@ -4186,9 +3944,7 @@
     "pl": "Oczywiście, {NAME_VOCATIVE}. Wystarczy podać numery zamówień albo miesiące, których dotyczą, a wszystkie faktury przyjdą w jednej wiadomości, gotowe dla księgowości."
    },
    "k": "kopie copies kilka several miesiąc month księgowa accountant",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-invoices-for-a-company-details-needed",
@@ -4205,9 +3961,7 @@
     "pl": "{GREET}, {NAME_VOCATIVE}. Oczywiście. Proszę o pełną nazwę firmy, adres i NIP. Fakturę wystawię jeszcze dziś i prześlę mailem.\n\nPozdrawiam serdecznie,\n{AGENT}"
    },
    "k": "firma company nip vat biuro office",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-invoices-a-trade-order",
@@ -4242,9 +3996,7 @@
     "pl": "Dziękuję, {NAME_VOCATIVE}. Faktura korygująca jest już w drodze mailem. Poprawia dane z pierwszej faktury i nic więcej nie trzeba robić."
    },
    "k": "korekta correction błąd mistake dane details",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-invoices-details-what-to-send",
@@ -4261,9 +4013,7 @@
     "pl": "Oczywiście, {NAME_VOCATIVE}. Proszę o dane dokładnie w takiej postaci, w jakiej mają się znaleźć na fakturze: nazwę, adres, a w przypadku firmy także NIP. Faktura korygująca wyjdzie mailem jeszcze dziś i niczego nie trzeba odsyłać."
    },
    "k": "dane details nazwa name adres address nip vat",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-invoices-credit-note-for-a-refund",
@@ -4444,9 +4194,7 @@
     "pl": "{GREET}, {NAME_VOCATIVE}. Tak. Wszystkie nasze szkliwa są bezołowiowe i przeznaczone do kontaktu z żywnością, więc gorąca zupa, herbata z cytryną i poranny sok pomarańczowy czują się w nich jak u siebie."
    },
    "k": "szkliwo glaze ołów lead bezpieczne safe żywność food jedzenie",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-care-before-the-first-use",
@@ -4584,9 +4332,7 @@
     "pl": "Bardzo mi przykro, {NAME_VOCATIVE}. Oczywiście to naprawimy, a wystarczy do tego zdjęcie kubka i ucha, które odpadło. Do picia lepiej go nie kleić, bo zwykły klej nie znosi gorącej herbaty ani zmywarki. Za to jako przybornik na ołówki sklejony kubek posłuży na biurku całe lata."
    },
    "k": "ucho handle odpadło came off klej glue naprawa repair",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-care-every-piece-is-different",
@@ -4604,9 +4350,7 @@
     "pl": "{GREET}, {NAME_VOCATIVE}. To sprawka pieca, nie wada. Każdą rzecz szkliwimy ręcznie, a w piecu szkliwo za każdym razem układa się trochę inaczej, dlatego nie ma dwóch identycznych kubków, a zdjęcie pokazuje jeden z nich. Jeśli różnica okaże się zbyt duża, oczywiście można skorzystać ze zwrotu."
    },
    "k": "różnica difference kolor colour zdjęcie photo inny unique ręcznie handmade",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-care-a-set-that-matches",
@@ -4831,9 +4575,7 @@
     "pl": "{GREET}, {NAME_VOCATIVE}. Kubek wyszedł dziś rano z pieca, a imię pięknie wtopiło się w szkliwo. Jeszcze dziś wyjeżdża z pracowni, a pod tym linkiem widać całą jego drogę: [link do śledzenia]\n\nPozdrawiam serdecznie,\n{AGENT}"
    },
    "k": "gotowy ready wysłany sent piec kiln link śledzenie tracking",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-personalisation-made-to-order-with-a-name",
@@ -4920,9 +4662,7 @@
     "pl": "{GREET}, {NAME_VOCATIVE}. Miejsce na warsztatach z toczenia na kole [data] o 18:00 jest zarezerwowane. Fartuchy i glina czekają w pracowni; wystarczy wygodne ubranie i krótkie paznokcie. Prace po wypaleniu i szkliwieniu będą gotowe do odbioru po około trzech tygodniach."
    },
    "k": "zapis booking potwierdzenie confirmed koło wheel rezerwacja reserved",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-workshops-how-to-book",
@@ -5092,9 +4832,7 @@
     "pl": "{GREET}, {NAME_VOCATIVE}. Prace są już po wypale i czekają na odbiór w pracowni, od wtorku do soboty, od 11:00 do 19:00. Przechowamy je przez dwa miesiące, a gdyby trudno było do nas dotrzeć, mogą przyjechać kurierem w zwykłej cenie dostawy."
    },
    "k": "odbiór collect gotowe ready prace pieces godziny hours",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-workshops-the-kiln-is-open",
@@ -5145,9 +4883,7 @@
     "pl": "Bardzo mi przykro, {NAME_VOCATIVE}. Jedna z prac pękła w piecu. Glina potrafi skrywać maleńki pęcherzyk powietrza albo kroplę wody, które dopiero w piecu znajdują drogę na zewnątrz; rzadko ma to związek z tym, co działo się przy kole. Pozostałe prace wyszły z wypału cało i czekają w pracowni."
    },
    "k": "pękła cracked piec kiln wypał firing praca piece",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-workshops-a-private-group",
@@ -5408,9 +5144,7 @@
     "pl": "O każdej karcie po terminie decyduje pracownia: najpierw wariant Pytanie do pracowni, a po zgodzie Przedłużona."
    },
    "k": "termin expired przeterminowana ważność validity przedłużenie extend",
-   "bodyShape": "alts",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "alts"
   },
   {
    "id": "c-trade-first-enquiry",
@@ -5429,9 +5163,7 @@
     "pl": "{GREET}, {NAME_VOCATIVE}. Bardzo dziękuję za zapytanie. Zastawę dla lokali i biur robimy od 24 sztuk, w każdym z naszych szkliw, a logo możemy odcisnąć na spodzie. Najlepiej zacząć od kompletu próbnego: trzy sztuki do sprawdzenia w codziennej pracy, a ich koszt odejmiemy od pierwszego zamówienia."
    },
    "k": "kawiarnia cafe restauracja restaurant biuro office hurt wholesale zapytanie enquiry",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-trade-the-prices",
@@ -5518,9 +5250,7 @@
     "pl": "{GREET}, {NAME_VOCATIVE}. Mam nadzieję, że komplet próbny dobrze sprawdził się w pierwszych dniach pracy. Gdy przyjdzie pora, wystarczy podać, jakie sztuki i w jakiej liczbie są potrzebne, a prześlę wycenę z odjętym już kosztem próbek.\n\nPozdrawiam serdecznie,\n{AGENT}"
    },
    "k": "próbny sample decyzja decision zamówienie order dalej next",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-trade-a-logo-in-the-base",
@@ -5680,9 +5410,7 @@
     "pl": "{GREET}, {NAME_VOCATIVE}. Mirabelkowa żółć wróciła. Nowa partia wyszła dziś rano z pieca i już stoi na sklepowych półkach, a zgodnie z obietnicą ta wiadomość przychodzi jako pierwsza."
    },
    "k": "żółty yellow mirabelka mirabelle wróciło back dostępne available",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-availability-when-it-will-arrive",
@@ -5837,9 +5565,7 @@
    },
    "k": "numer number zamówienie order potwierdzenie confirmation",
    "bodyShape": "plain",
-   "allIntents": true,
-   "firstOnly": true,
-   "paxVoc": 1
+   "allIntents": true
   },
   {
    "id": "c-account-privacy-confirming-the-email",
@@ -5858,9 +5584,7 @@
    },
    "k": "prywatność privacy potwierdzenie verify tożsamość identity adres address",
    "bodyShape": "plain",
-   "allIntents": true,
-   "firstOnly": true,
-   "paxVoc": 1
+   "allIntents": true
   },
   {
    "id": "c-account-ordering-without-one",
@@ -5945,9 +5669,7 @@
     "pl": "Oczywiście, {NAME_VOCATIVE}. Adres jest już usunięty z listy i newsletter nie będzie więcej przychodzić. Na przyszłość: link do wypisania się jest na dole każdego wydania. Dziękuję za wspólnie spędzone miesiące."
    },
    "k": "newsletter wypisać unsubscribe lista list mail",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   },
   {
    "id": "c-account-deleting-your-data",
@@ -5964,9 +5686,7 @@
     "pl": "{GREET}, {NAME_VOCATIVE}. Oczywiście. Prośba jest już przekazana, a dane osobowe zostaną usunięte w ciągu 30 dni. To, co musimy przechowywać z mocy prawa, na przykład faktury, zostaje tylko tak długo, jak wymagają tego przepisy, i do niczego innego nie służy."
    },
    "k": "dane data usunięcie delete rodo gdpr prywatność privacy",
-   "bodyShape": "plain",
-   "firstOnly": true,
-   "paxVoc": 1
+   "bodyShape": "plain"
   }
  ],
  "minEngine": "2.0.0"

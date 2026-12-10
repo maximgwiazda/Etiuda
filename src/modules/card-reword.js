@@ -62,7 +62,7 @@ function rewordAnswersHtml(){
     +esc(t("Approve"))+'</button><button type="button" class="btn" data-rw="revert" title="'+esc(t("Show the card as it was"))+'">'
     +esc(t("Revert"))+'</button></div>';
 }
-/* A RESULT IS SHOWN ONLY AS A CARD OF THE SAME SHAPE: the same names filled in ({PAX}, {DATE:short}), each as often; and on a
+/* A RESULT IS SHOWN ONLY AS A CARD OF THE SAME SHAPE: the same names filled in ({NAME_VOCATIVE}, {DATE:short}), each as often; and on a
    card of alternatives or steps, as many parts, each opening with the same mark line where it had one. */
 const RW_MARK_RE=/^\[(step|alt)(:[^\x5d]*)?\]$/;
 function rewordTokens(s){ return (String(s==null?"":s).match(VAR_TOKEN_RE)||[]).slice().sort().join("\n"); }

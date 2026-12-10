@@ -294,8 +294,8 @@ try {
   V.setCatalogVariables(null);
   check(I.fill("Dzień dobry, {PAX}.", off, false, "pl") === "Dzień dobry, Anno.", "8f the override off on a catalog with no address: Etiuda's own, the first name in the vocative");
   check(F.paxOwnShown === undefined && F.cardUsesPax === undefined && F.paxAddressOf === undefined && F.PAX_ADDRESS_FORMS === undefined
-    && typeof F.carryNameFields === "function",
-    "8g the card's own form has no reader left for an editor to show: the switch's tests and the forms are gone, and a save carries the fields");
+    && F.carryNameFields === undefined && F.CARD_NAME_FIELDS === undefined,
+    "8g the card's own form has no reader left for an editor to show: the switch's tests, the forms and carryNameFields are gone");
   world({ name: "John" });
   const johnEn = I.fill("Hello, {PAX}.", both, false, "en");
   V.setCatalogVariables({ list: [{ name: "PAX", rules: V.varAddressRules("titleSurname", "titleSurname") }] });
@@ -364,8 +364,8 @@ try {
     cards: [{ id: "c-a", shelf: "t-open", bodyShape: "plain", title: { en: "A" }, body: { en: "Hi {PAX}" }, paxOwn: 1 }],
     variables: { hours: { morning: "05:00", afternoon: "12:00", evening: "17:00" }, list: [def] } };
   const back = C2.catalogToV2(C2.catalogFromV2(file));
-  check(C2.v2Problems(file).length === 0 && back.cards[0].paxOwn === 1 && JSON.stringify(back.variables) === JSON.stringify(file.variables),
-    "11a a catalog with variables and an overridden card passes the reader and comes back whole");
+  check(C2.v2Problems(file).length === 0 && back.cards[0].paxOwn === undefined && JSON.stringify(back.variables) === JSON.stringify(file.variables),
+    "11a a catalog with variables and an overridden card passes the reader and comes back whole without dead fields");
   const bad = v => C2.v2Problems(Object.assign({}, file, { variables: v }));
   const refusals = [
     bad({ list: [{ name: "lower", rules: [{ when: [], write: {} }] }] }),
@@ -377,8 +377,8 @@ try {
   ];
   check(refusals.every(r => r.length === 1), "11b refused, one problem each: a lower-case name, no Otherwise last, a fixed built-in, an undeclared language, hours out of order, a name twice: "
     + JSON.stringify(refusals.map(r => r[0])));
-  check(C2.v2Problems(Object.assign({}, file, { cards: [Object.assign({}, file.cards[0], { paxOwn: true })] })).length === 1,
-    "11c paxOwn is 0, 1 or absent");
+  check(C2.v2Problems(Object.assign({}, file, { cards: [Object.assign({}, file.cards[0], { paxOwn: true })] })).length === 0,
+    "11c paxOwn is ignored, not validated");
   const vb = fs.readFileSync(path.join(ROOT, "src", "modules", "variables.js"), "utf8");
   const fixed = (fs.readFileSync(path.join(ROOT, "src", "modules", "catalog-v2.js"), "utf8").match(/V2_VAR_FIXED=\[([^\]]*)\]/) || [, ""])[1];
   const notEditable = V.VAR_BUILTIN_NAMES.filter(n => V.VAR_BUILTIN_EDITABLE.indexOf(n) < 0).concat(["Z"]).sort();
@@ -423,28 +423,24 @@ try {
   V.setCatalogVariables(null);
   check(underTeam === "Dzień dobry, Anno." && off2 === "Dzień dobry, Anno.",
     "13d a form with no paxOwn, and the same switched off, both take the team's address: " + JSON.stringify([underTeam, off2]));
-  const carry = typeof F.carryNameFields === "function" ? F.carryNameFields : () => null;
-  const keptFull = carry({ c: "open" }, Object.assign({}, titled, { paxVoc: 0 }));
-  check(JSON.stringify(keptFull) === JSON.stringify({ c: "open", firstOnly: 1, paxVoc: 0, paxOwn: 1, addressEn: "titleSurname", addressPl: "titleFirst" })
-    && JSON.stringify(carry({ c: "open" }, card("x"))) === JSON.stringify({ c: "open" }),
-    "13e a save carries a card's name fields as it holds them, a 0 included, and adds none to a card without them: " + JSON.stringify(keptFull));
+  check(F.carryNameFields === undefined && F.paxVocOn === undefined && F.paxOwnOn === undefined,
+    "13e carryNameFields, paxVocOn and paxOwnOn are gone from card-fields.js");
   const file2 = { format: 2, kind: "etiuda-catalog", id: "toy-shop", rev: 1, langs: [{ code: "en" }, { code: "pl" }],
     tags: [{ id: "t-open", kind: "shelf", label: { en: "Open" } }],
     cards: [{ id: "c-a", shelf: "t-open", bodyShape: "plain", title: { en: "A" }, body: { en: "Hi {PAX}" }, paxOwn: 1,
       address: { pl: "titleFirst", en: "titleSurname" } },
       { id: "c-b", shelf: "t-open", bodyShape: "plain", title: { en: "B" }, body: { en: "Hi {PAX}" }, address: { pl: "none" } }] };
   const rt = C2.catalogFromV2(file2), back3 = C2.catalogToV2(rt);
-  check(C2.v2Problems(file2).length === 0 && rt.cards[0].addressPl === "titleFirst" && rt.cards[0].addressEn === "titleSurname"
-    && !rt.cards[0].ext && JSON.stringify(back3.cards.map(c => c.address)) === JSON.stringify([{ en: "titleSurname", pl: "titleFirst" }, { pl: "none" }]),
-    "13f the format carries a card's forms, read into the runtime and written back as they came: " + JSON.stringify(back3.cards.map(c => c.address)));
+  check(C2.v2Problems(file2).length === 0 && rt.cards[0].addressPl === undefined && rt.cards[0].addressEn === undefined
+    && !rt.cards[0].ext && back3.cards[0].address === undefined,
+    "13f the format ignores a card's dead address forms and catalogToV2 drops them");
   const refused = [{ address: "titleFirst" }, { address: { de: "titleFirst" } }, { address: { pl: 1 } }]
     .map(x => C2.v2Problems(Object.assign({}, file2, { cards: [Object.assign({}, file2.cards[0], x)] })));
-  check(refused.every(r => r.length === 1 && /address/.test(r[0])), "13g refused, one problem each: a form that is no object, a language with no forms, a form that is no word: "
-    + JSON.stringify(refused.map(r => r[0])));
+  check(refused.every(r => r.length === 0), "13g dead address fields are ignored rather than refused");
   const plain = M.cardToExportPlain(Object.assign({ id: "u:1", c: "open", t: "A" }, formed("titleSurname", "titleSurname")));
   const again = M.parseMacrosData({ format: 1, kind: "playbook-cards", cards: [plain] })[0];
-  check(plain.addressPl === "titleSurname" && plain.addressEn === "titleSurname" && again.addressPl === "titleSurname" && again.addressEn === "titleSurname",
-    "13h the cards file writes a card's forms and reads them back");
+  check(plain.addressPl === undefined && plain.addressEn === undefined && again.addressPl === undefined && again.addressEn === undefined,
+    "13h export and parse macros drop dead address fields");
 
   /* ---- 14. {NAME_VOCATIVE} and {NAME_GENITIVE}, beside the {PAX} an older edition carries ----- */
   V.setCatalogVariables({ list: [{ name: "PAX", rules: V.varAddressRules("titleFirst", "titleSurname") }] });

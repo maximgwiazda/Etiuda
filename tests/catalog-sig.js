@@ -57,7 +57,7 @@ function v2Fns() {
     "function v2Extra(", "function v2Restore(", "function v2ChangedAt(",
     "const CARD_KEY=", "const REQ_KEY=", "const V2_RUNTIME_FIELD=", "function v2ColKey(",
     "const CAT_LABEL_KEY=", "function v2CatKey(",
-    'const CARD_FLAGS=["firstOnly"',
+    'const CARD_FLAGS=["allIntents"',
     "function v2Mark(", "function v2Unmark(", "function v2AltLabel(", "function v2PartText(",
     "function catalogToV2(",
     "function catalogFromV2(",

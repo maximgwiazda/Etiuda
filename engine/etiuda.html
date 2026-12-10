@@ -7168,7 +7168,6 @@ What is typed here stays in this browser.`;
     CARD_FLAGS: () => CARD_FLAGS,
     CARD_FLAG_BOX: () => CARD_FLAG_BOX,
     CARD_KEY_ALIAS: () => CARD_KEY_ALIAS,
-    CARD_NAME_FIELDS: () => CARD_NAME_FIELDS,
     CARD_PLAIN_FIELDS: () => CARD_PLAIN_FIELDS,
     CARD_SHARED_FIELDS: () => CARD_SHARED_FIELDS,
     CARD_TEXT_FIELDS: () => CARD_TEXT_FIELDS,
@@ -7177,10 +7176,7 @@ What is typed here stays in this browser.`;
     cardFieldKeys: () => cardFieldKeys,
     cardRequiredKeys: () => cardRequiredKeys,
     cardStorageKeys: () => cardStorageKeys,
-    carryNameFields: () => carryNameFields,
-    carryUnwritten: () => carryUnwritten,
-    paxOwnOn: () => paxOwnOn,
-    paxVocOn: () => paxVocOn
+    carryUnwritten: () => carryUnwritten
   });
   var CARD_FIELD_KEY = {
     t: { en: "t", pl: "tPl" },
@@ -7188,10 +7184,10 @@ What is typed here stays in this browser.`;
     note: { en: "note", pl: "notePl" }
   };
   var CARD_TEXT_FIELDS = Object.keys(CARD_FIELD_KEY);
-  var CARD_PLAIN_FIELDS = ["lockLang", "addressEn", "addressPl"];
+  var CARD_PLAIN_FIELDS = ["lockLang"];
   var CARD_FLAG_BOX = { alt: "meAlt", seq: "meSeq", allIntents: "meAllIntents", intentTop: "meIntentTop" };
   var CARD_FLAGS = Object.keys(CARD_FLAG_BOX);
-  var CARD_UNBOXED_FLAGS = ["commits", "firstOnly"];
+  var CARD_UNBOXED_FLAGS = ["commits"];
   var CARD_UNWRITTEN_FIELDS = ["retired", "from", "fromName", "fromAt", "ext"];
   function carryUnwritten(entry, was) {
     if (was) CARD_UNWRITTEN_FIELDS.forEach((f) => {
@@ -7199,22 +7195,7 @@ What is typed here stays in this browser.`;
     });
     return entry;
   }
-  var CARD_NAME_FIELDS = ["firstOnly", "paxVoc", "paxOwn", "addressEn", "addressPl"];
-  function carryNameFields(entry, m) {
-    if (m) CARD_NAME_FIELDS.forEach((f) => {
-      if (m[f] != null && m[f] !== "") entry[f] = m[f];
-    });
-    return entry;
-  }
   var CARD_BOOL_FLAGS = CARD_FLAGS.concat(CARD_UNBOXED_FLAGS);
-  function paxVocOn(m) {
-    if (m && m.paxVoc != null) return !!+m.paxVoc;
-    return !!(m && m.firstOnly);
-  }
-  function paxOwnOn(m) {
-    if (m && m.paxOwn != null) return !!+m.paxOwn;
-    return !!m && (!!(m.addressEn || m.addressPl) || !(m.firstOnly && paxVocOn(m)));
-  }
   var CARD_SHARED_FIELDS = ["k"];
   var CARD_KEY_ALIAS = { k: "keywords" };
   function cardFieldKey(field, l) {
@@ -11658,7 +11639,7 @@ What is typed here stays in this browser.`;
     if (c === v2Str(primary)) return "categories";
     return Object.prototype.hasOwnProperty.call(CAT_LABEL_KEY, c) ? CAT_LABEL_KEY[c] : "categories:" + c;
   }
-  var CARD_FLAGS2 = ["firstOnly", "allIntents", "intentTop"];
+  var CARD_FLAGS2 = ["allIntents", "intentTop"];
   var V2_CARD_NAMED = [
     "id",
     "shelf",
@@ -12267,14 +12248,6 @@ What is typed here stays in this browser.`;
       v2BodyProblems(c, id, primary, out);
       v2FlagProblem(c, "retired", id, out);
       v2FlagProblem(c, "commits", id, out);
-      if (c && c.paxOwn !== void 0 && c.paxOwn !== 0 && c.paxOwn !== 1) out.push("card " + id + ": paxOwn is " + JSON.stringify(c.paxOwn) + ", wanted 0, 1 or absent");
-      const ad = c && c.address;
-      if (ad !== void 0 && (!ad || typeof ad !== "object" || Array.isArray(ad)))
-        out.push("card " + id + ": address is " + JSON.stringify(ad) + ", wanted an object or absent");
-      else if (ad !== void 0) Object.keys(ad).forEach((k) => {
-        if (k !== "en" && k !== "pl") out.push("card " + id + ": address names " + k + ", and only en and pl have forms of address");
-        else if (typeof ad[k] !== "string") out.push("card " + id + ": address." + k + " is " + JSON.stringify(ad[k]) + ", wanted a word");
-      });
     });
     data.cards.forEach((c, i) => v2NextProblems(c, v2Str(c && c.id) || "[" + i + "]", cardSeen, out));
     v2HeaderProblems(data, codes, out);
@@ -12355,10 +12328,6 @@ What is typed here stays in this browser.`;
       CARD_FLAGS2.forEach((f) => {
         if (c[f]) m[f] = 1;
       });
-      if (c.paxVoc != null) m.paxVoc = +c.paxVoc ? 1 : 0;
-      if (c.paxOwn != null) m.paxOwn = +c.paxOwn ? 1 : 0;
-      if (c.address && v2Str(c.address.en)) m.addressEn = v2Str(c.address.en);
-      if (c.address && v2Str(c.address.pl)) m.addressPl = v2Str(c.address.pl);
       if (c.lockLang) m.lockLang = v2Str(c.lockLang);
       const links = (Array.isArray(c.requests) ? c.requests : []).map((id) => idxOf[v2Str(id)]).filter((i) => i != null);
       if (links.length) m.intents = links;
@@ -12479,13 +12448,6 @@ What is typed here stays in this browser.`;
       CARD_FLAGS2.forEach((f) => {
         if (m[f]) card[f] = true;
       });
-      if (m.paxVoc != null) card.paxVoc = +m.paxVoc ? 1 : 0;
-      if (m.paxOwn != null) card.paxOwn = +m.paxOwn ? 1 : 0;
-      if (v2Str(m.addressEn) || v2Str(m.addressPl)) {
-        card.address = {};
-        if (v2Str(m.addressEn)) card.address.en = v2Str(m.addressEn);
-        if (v2Str(m.addressPl)) card.address.pl = v2Str(m.addressPl);
-      }
       if (m.lockLang) card.lockLang = v2Str(m.lockLang);
       if (m.retired) card.retired = true;
       if (m.commits) card.commits = true;
@@ -12666,12 +12628,6 @@ What is typed here stays in this browser.`;
       if (CARD_UNBOXED_FLAGS.indexOf(f) > -1 && !(f in full)) return;
       if (!!full[f] !== !!base[f]) o[f] = full[f] ? 1 : 0;
     });
-    const asSaved = Object.assign({}, base, o);
-    delete asSaved.paxVoc;
-    if (paxVocOn(full) !== paxVocOn(asSaved)) o.paxVoc = paxVocOn(full) ? 1 : 0;
-    const asOwn = Object.assign({}, base, o);
-    delete asOwn.paxOwn;
-    if (paxOwnOn(full) !== paxOwnOn(asOwn)) o.paxOwn = paxOwnOn(full) ? 1 : 0;
     if (!intentsEqualStored(full.intents, base.intents)) o.intents = full.intents;
     if ("next" in full && !nextEqualStored(full.next, base.next)) o.next = Array.isArray(full.next) ? full.next : [];
     if (o.next && Array.isArray(full.nextWas)) o.nextWas = full.nextWas.map(String);
@@ -12906,9 +12862,6 @@ What is typed here stays in this browser.`;
     });
     if (m.alt) o.alt = 1;
     if (m.seq) o.seq = 1;
-    if (m.firstOnly) o.firstOnly = 1;
-    if (m.paxVoc != null) o.paxVoc = +m.paxVoc ? 1 : 0;
-    if (m.paxOwn != null) o.paxOwn = +m.paxOwn ? 1 : 0;
     if (m.allIntents) o.allIntents = 1;
     if (m.intentTop) o.intentTop = 1;
     if (Array.isArray(m.intents) && m.intents.length) o.intents = m.intents.slice();
@@ -12969,11 +12922,6 @@ What is typed here stays in this browser.`;
       });
       if (truthyFlag(rawM.alt)) entry.alt = 1;
       if (truthyFlag(rawM.seq)) entry.seq = 1;
-      if (truthyFlag(rawM.firstOnly)) entry.firstOnly = 1;
-      if (rawM.paxVoc != null) entry.paxVoc = truthyFlag(rawM.paxVoc) ? 1 : 0;
-      if (rawM.paxOwn != null) entry.paxOwn = truthyFlag(rawM.paxOwn) ? 1 : 0;
-      if (String(rawM.addressEn != null ? rawM.addressEn : "").trim()) entry.addressEn = String(rawM.addressEn).trim();
-      if (String(rawM.addressPl != null ? rawM.addressPl : "").trim()) entry.addressPl = String(rawM.addressPl).trim();
       if (truthyFlag(rawM.allIntents)) entry.allIntents = 1;
       if (truthyFlag(rawM.intentTop)) entry.intentTop = 1;
       if (Array.isArray(rawM.intents) && rawM.intents.length) {
@@ -13193,7 +13141,7 @@ What is typed here stays in this browser.`;
     E_VERSION: () => E_VERSION
   });
   var E_VERSION = "2.0.0-dev";
-  var E_BUILT = "2026-12-09";
+  var E_BUILT = "2026-12-10";
 
   // src/modules/affinity.js
   var affinity_exports = {};
@@ -34668,7 +34616,7 @@ What is typed here stays in this browser.`;
     const s = takenFor.get(c);
     return !!s && s.has(String(id));
   }
-  var UNSETTLED = ["intents", "next", "nextWas", "paxVoc", "paxOwn", "ext", "changedAt"];
+  var UNSETTLED = ["intents", "next", "nextWas", "ext", "changedAt"];
   function settleEdits(c, list2, was) {
     const ov = pack.overrides || {}, bases = pack.editBases || {}, takes = takenFor.get(c);
     const now = new Map(list2.map((m) => [catalogCardId(m), m])), old = new Map(was.map((m) => [m.id, m]));
@@ -35723,8 +35671,8 @@ What is typed here stays in this browser.`;
         if (l && l.code) add(l.code);
       });
     }
-    const hasEn = p && (p.catLabels && Object.keys(p.catLabels).length || Array.isArray(p.intentCustom) && p.intentCustom.some((x) => x && (x.en || x.cmt || x.topic))) || cardsList.some((c) => c && (c.en || c.t || c.note || c.addressEn));
-    const hasPl = p && (p.catLabelsPl && Object.keys(p.catLabelsPl).length || Array.isArray(p.intentCustom) && p.intentCustom.some((x) => x && (x.pl || x.cmtPl || x.topicPl))) || cardsList.some((c) => c && (c.pl || c.tPl || c.notePl || c.addressPl));
+    const hasEn = p && (p.catLabels && Object.keys(p.catLabels).length || Array.isArray(p.intentCustom) && p.intentCustom.some((x) => x && (x.en || x.cmt || x.topic))) || cardsList.some((c) => c && (c.en || c.t || c.note));
+    const hasPl = p && (p.catLabelsPl && Object.keys(p.catLabelsPl).length || Array.isArray(p.intentCustom) && p.intentCustom.some((x) => x && (x.pl || x.cmtPl || x.topicPl))) || cardsList.some((c) => c && (c.pl || c.tPl || c.notePl));
     if (!codes.length) {
       if (hasEn) add("en");
       if (hasPl) add("pl");
@@ -35732,7 +35680,7 @@ What is typed here stays in this browser.`;
     cardsList.forEach((c) => {
       if (!c || typeof c !== "object") return;
       Object.keys(c).forEach((k) => {
-        if (k === "pl" || k === "tPl" || k === "notePl" || k === "addressPl") add("pl");
+        if (k === "pl" || k === "tPl" || k === "notePl") add("pl");
         const m = /^(?:t|body|note):([a-z0-9-]+)$/.exec(k);
         if (m) add(m[1]);
       });
@@ -38312,7 +38260,6 @@ What is typed here stays in this browser.`;
           { alt, seq, allIntents, intentTop, lockLang, commits, intents: intentsStored }
         );
         carryUnwritten(entry, isNew ? null : pack.custom.find((x) => x && x.id === id));
-        carryNameFields(entry, isNew ? null : m);
         const own = nx.fields().next;
         if (own && own.length) entry.next = own;
         else delete entry.next;
@@ -38332,7 +38279,7 @@ What is typed here stays in this browser.`;
           else pack.custom.push(entry);
         }
       } else {
-        const full = carryNameFields(Object.assign({ c }, text, {
+        const full = Object.assign({ c }, text, {
           intents: intentsStored,
           alt: alt ? 1 : 0,
           seq: seq ? 1 : 0,
@@ -38340,7 +38287,7 @@ What is typed here stays in this browser.`;
           intentTop,
           lockLang,
           commits
-        }, nx.fields()), m);
+        }, nx.fields());
         putOverride(id, overrideAgainstBase(baseCard(id), full));
       }
       if (!isNew) edMarkClean();

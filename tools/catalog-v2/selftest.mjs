@@ -53,7 +53,7 @@ const SHOP = () => ({
     { c: 'rt', t: 'Refund steps', tPl: 'Kroki zwrotu', alt: 1, seq: 1, intents: [0],
       en: 'Ask for the order number.' + NL + NL + 'Raise the refund.',
       pl: 'Poproc o numer zamowienia.' + NL + NL + 'Zloz wniosek.', note: 'Check the 30 day window.' },
-    { c: 'delivery', t: 'Where is it', alt: 1, intents: [1], firstOnly: 1,
+    { c: 'delivery', t: 'Where is it', alt: 1, intents: [1], allIntents: 1,
       en: 'It is on the way.' + NL + NL + 'It is with the courier.', lockLang: 'en' }
   ]
 });
@@ -99,7 +99,7 @@ const SHOP = () => ({
     && (v2.cards[2].body.en.match(/^\[alt\]$/gm) || []).length === 2,
     JSON.stringify(v2.cards[1].body.en.split(NL)[0]));
   check('15 the card flags format 2 does not rename travel unchanged',
-    v2.cards[2].firstOnly === true && v2.cards[2].lockLang === 'en' && v2.cards[0].firstOnly === undefined);
+    v2.cards[2].allIntents === true && v2.cards[2].lockLang === 'en' && v2.cards[0].allIntents === undefined);
   check('16 who becomes role, and facts is carried',
     JSON.stringify(v2.role) === '["customer"]' && v2.facts.length > 0);
   check('16b the sample marks itself in both directions, because the engine reads that mark',

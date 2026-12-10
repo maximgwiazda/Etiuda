@@ -19,10 +19,20 @@ const REQUEST_MAP = {
 /* Card flags format 2 does not rename. They are engine behaviour rather than shape, they are
    spelled the same on both sides of the boundary, and renaming them would buy a second table
    to keep true. */
-const CARD_FLAGS = ["firstOnly", "allIntents", "intentTop"];
+const CARD_FLAGS = ["allIntents", "intentTop"];
 
 function str(v) { return String(v == null ? "" : v); }
 function nonEmpty(map) { return Object.keys(map).length ? map : undefined; }
+
+/* A format 1 desk fills {PAX} according to firstOnly and paxVoc: paxVoc (vocative first name)
+   maps to {NAME_VOCATIVE}, firstOnly without paxVoc (nominative first name) maps to
+   {NAME_NOMINATIVE}, and bare {PAX} remains {PAX}. */
+function v2Names(text, m) {
+  const s = str(text);
+  if (!s.includes("{PAX}")) return s;
+  const token = (+m.paxVoc) ? "{NAME_VOCATIVE}" : (m.firstOnly ? "{NAME_NOMINATIVE}" : "{PAX}");
+  return s.replace(/\{PAX\}/g, token);
+}
 
 /* A language is declared when the file actually speaks it. Declaring Polish over a catalog
    with no Polish in it would be a promise the Languages screen then has to explain away. */
@@ -153,8 +163,12 @@ function toV2(v1, opts) {
     }
     if (links.length) card.requests = links;
     for (const f of Object.keys(CARD_MAP)) {
-      const map = nonEmpty(mapByLang(m, CARD_MAP[f]));
-      if (map) card[f] = map;
+      const map = mapByLang(m, CARD_MAP[f]);
+      for (const code of Object.keys(map)) {
+        map[code] = v2Names(map[code], m);
+      }
+      const ne = nonEmpty(map);
+      if (ne) card[f] = ne;
     }
     if (!card.title || !card.title[codes[0]]) problems.push("card " + cid + " has no title in the primary language");
     if (!card.body || !card.body[codes[0]]) problems.push("card " + cid + " has no body in the primary language");
@@ -176,7 +190,6 @@ function toV2(v1, opts) {
       card.body = body;
     }
     for (const f of CARD_FLAGS) { if (m[f]) card[f] = true; }
-    if (m.paxVoc != null) card.paxVoc = (+m.paxVoc) ? 1 : 0;
     const lock = str(m.lockLang).trim();
     if (lock) {
       if (codes.indexOf(lock) > -1) card.lockLang = lock;

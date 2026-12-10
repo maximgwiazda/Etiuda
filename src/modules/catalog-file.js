@@ -923,10 +923,10 @@ function inferOwnLangs(cardsList, p, activeCat){
   }
   const hasEn=(p && ((p.catLabels && Object.keys(p.catLabels).length)
     || (Array.isArray(p.intentCustom) && p.intentCustom.some(x=>x&&(x.en||x.cmt||x.topic)))))
-    || cardsList.some(c=>c&&(c.en||c.t||c.note||c.addressEn));
+    || cardsList.some(c=>c&&(c.en||c.t||c.note));
   const hasPl=(p && ((p.catLabelsPl && Object.keys(p.catLabelsPl).length)
     || (Array.isArray(p.intentCustom) && p.intentCustom.some(x=>x&&(x.pl||x.cmtPl||x.topicPl)))))
-    || cardsList.some(c=>c&&(c.pl||c.tPl||c.notePl||c.addressPl));
+    || cardsList.some(c=>c&&(c.pl||c.tPl||c.notePl));
   if(!codes.length){
     if(hasEn) add("en");
     if(hasPl) add("pl");
@@ -934,7 +934,7 @@ function inferOwnLangs(cardsList, p, activeCat){
   cardsList.forEach(c=>{
     if(!c || typeof c!=="object") return;
     Object.keys(c).forEach(k=>{
-      if(k==="pl" || k==="tPl" || k==="notePl" || k==="addressPl") add("pl");
+      if(k==="pl" || k==="tPl" || k==="notePl") add("pl");
       const m=/^(?:t|body|note):([a-z0-9-]+)$/.exec(k);
       if(m) add(m[1]);
     });

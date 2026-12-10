@@ -5,7 +5,7 @@ import { foldDiacritics, splitWords, wordMatchesTerm } from "./words.js";
 import { hooks } from "./hooks.js";
 
 /* Search fields: title, keys, meta (the category label), body (raw + expanded EN/PL +
-   the currently filled display text, so live {GREET}/{PAX} match; the note rides last in
+   the currently filled display text, so live {GREET}/{NAME_VOCATIVE} match; the note rides last in
    body - see below). Ranking needs WHERE a term matched; the old single blob survives as
    idx.hay and matching still runs against it, so the split changes the order of results,
    never which results appear. Built-ins, overrides and customs reach here as one flat

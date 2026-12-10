@@ -1,4 +1,4 @@
-import { cardFieldKey, cardStorageKeys, cardRequiredKeys, CARD_TEXT_FIELDS, CARD_FLAG_BOX, CARD_FLAGS, CARD_BOOL_FLAGS, carryUnwritten, carryNameFields, CARD_SHARED_FIELDS } from "./card-fields.js";
+import { cardFieldKey, cardStorageKeys, cardRequiredKeys, CARD_TEXT_FIELDS, CARD_FLAG_BOX, CARD_FLAGS, CARD_BOOL_FLAGS, carryUnwritten, CARD_SHARED_FIELDS } from "./card-fields.js";
 import { baseCard, cardCommits, cardText, cardTitle, findCard, overrideAgainstBase, putOverride, stampChanged } from "./card-model.js";
 import { nextReplies, stampToggleHtml, wireStampToggle } from "./card-chain.js";
 import { catSortIdx } from "./card-order.js";
@@ -601,13 +601,11 @@ function openCardEditor(id, presetCat, fromManage){
       const entry=Object.assign({id:isNew?(savedId=uid("u:")):(id),c},text,
         {alt,seq,allIntents,intentTop,lockLang,commits,intents:intentsStored});
       carryUnwritten(entry, isNew ? null : pack.custom.find(x=>x&&x.id===id));
-      carryNameFields(entry, isNew ? null : m);
       const own=nx.fields().next;
       if(own&&own.length) entry.next=own; else delete entry.next;
       cardStorageKeys().forEach(f=>{
         if(!entry[f] && cardRequiredKeys().indexOf(f)<0) delete entry[f];
       });
-      /* paxVoc is deliberately absent from this sweep - see CARD_BOOL_FLAGS. */
       CARD_BOOL_FLAGS.forEach(f=>{ if(!entry[f]) delete entry[f]; });
       if(!entry.lockLang) delete entry.lockLang;
       if(!entry.intents||!entry.intents.length) delete entry.intents;
@@ -618,8 +616,8 @@ function openCardEditor(id, presetCat, fromManage){
         if(ix>-1) pack.custom[ix]=entry; else pack.custom.push(entry);
       }
     } else {
-      const full=carryNameFields(Object.assign({c},text,{intents:intentsStored,
-        alt:alt?1:0, seq:seq?1:0, allIntents, intentTop, lockLang, commits}, nx.fields()), m);
+      const full=Object.assign({c},text,{intents:intentsStored,
+        alt:alt?1:0, seq:seq?1:0, allIntents, intentTop, lockLang, commits}, nx.fields());
       // Nothing differs from the catalog any more - drop the override so the badge clears too
       putOverride(id, overrideAgainstBase(baseCard(id), full));
     }

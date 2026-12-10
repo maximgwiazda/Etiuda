@@ -80,7 +80,24 @@ function toV1(v2) {
     if (c.bodyShape === "steps") { m.alt = 1; m.seq = 1; }
     else if (c.bodyShape === "alts") { m.alt = 1; }
     for (const f of CARD_FLAGS) { if (c[f]) m[f] = 1; }
-    if (c.paxVoc != null) m.paxVoc = (+c.paxVoc) ? 1 : 0;
+    /* A format-1 desk needs firstOnly and paxVoc to fill {PAX} the way a 2.x desk fills {NAME_VOCATIVE} and {NAME_NOMINATIVE}. */
+    let hasVoc = c.paxVoc != null && (+c.paxVoc) === 1;
+    let hasNom = false;
+    for (const f of Object.keys(CARD_MAP)) {
+      for (const code of codes) {
+        const raw = str((c[f] || {})[code]);
+        if (raw.indexOf("{NAME_VOCATIVE}") > -1) hasVoc = true;
+        if (raw.indexOf("{NAME_NOMINATIVE}") > -1) hasNom = true;
+      }
+    }
+    if (hasVoc) {
+      m.firstOnly = 1;
+      m.paxVoc = 1;
+    } else if (hasNom || c.firstOnly) {
+      m.firstOnly = 1;
+      if (c.paxVoc != null) m.paxVoc = (+c.paxVoc) ? 1 : 0;
+      else if (hasNom) m.paxVoc = 0;
+    }
     if (c.lockLang) m.lockLang = str(c.lockLang);
     const links = (c.requests || []).map(id => idxOf[id]).filter(i => i != null);
     if (links.length !== (c.requests || []).length) problems.push("card " + c.id + " links a request this file does not declare");
