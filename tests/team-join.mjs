@@ -1712,10 +1712,10 @@ try {
     }
   }
 
-  // 15do: lifting plant:withdraw-team heeds team while withdrawing
+  // 15dn2: lifting plant:withdraw-team heeds team while withdrawing
   {
     if (PLANTS_OFF) {
-      skip("15do lifting plant:withdraw-team heeds team while withdrawing");
+      skip("15dn2 lifting plant:withdraw-team heeds team while withdrawing");
     } else {
       const mainPath = path.join(ROOT, "shell", "main.js");
       const before = shellText(mainPath);
@@ -1747,7 +1747,7 @@ try {
         detail = turned ? "team folder was checked while withdrawing" : "team folder was not checked";
       }
       const same = (shellText(mainPath) === before);
-      check(turned && same, "15do lifting plant:withdraw-team heeds team while withdrawing (FAIL 15dm while withdrawing after a forget or a leave, nothing that arrives is kept: team heeded): "
+      check(turned && same, "15dn2 lifting plant:withdraw-team heeds team while withdrawing (FAIL 15dm while withdrawing after a forget or a leave, nothing that arrives is kept: team heeded): "
         + detail + ", sha " + (same ? "restored" : "differs"));
     }
   }
