@@ -351,7 +351,7 @@ function railBracketPass(relRows){
    257 in the working catalog) short-circuit to a constant and survive every pick. */
 /* Any capital after a brace, because a catalog's own variables are tokens too and none is named here. */
 const CARD_TOKEN_RE=/\{[A-Z]/;
-const TOKEN_CANARY="{GREET}{AGENT}{PAX}{NAME_VOCATIVE}{NAME_GENITIVE}{NAME_NOMINATIVE}{ROLE}{INIT}{INTENT}{ACTION}{TOPIC}{Z}x{DAYPART:a|b|c}{NAME}{GENDER:a|b|c}{GREET:a|b|c}{PAX:a|b|c}{NAME_VOCATIVE:a|b|c}{NAME_GENITIVE:a|b|c}{NAME_NOMINATIVE:a|b|c}{NAME:a|b|c}{INTENT:a|b|c}{TOPIC:a|b|c}{AGENT:a|b|c}{ROLE:a|b|c}";
+const TOKEN_CANARY="{GREET}{AGENT}{NAME_VOCATIVE}{NAME_GENITIVE}{NAME_NOMINATIVE}{ROLE}{INIT}{INTENT}{ACTION}{TOPIC}{Z}x{DAYPART:a|b|c}{NAME}{GENDER:a|b|c}{GREET:a|b|c}{NAME_VOCATIVE:a|b|c}{NAME_GENITIVE:a|b|c}{NAME_NOMINATIVE:a|b|c}{NAME:a|b|c}{INTENT:a|b|c}{TOPIC:a|b|c}{AGENT:a|b|c}{ROLE:a|b|c}";
 /* The catalog's own variables, bare and inline with a word per rule, so the key moves when one does. */
 function catalogCanary(){
   const v=catalogVariables(), list=(v&&Array.isArray(v.list))?v.list:[];

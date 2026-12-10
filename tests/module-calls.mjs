@@ -401,19 +401,17 @@ const eq = (got, want) => got === want ? true
       const k = F.cardStorageKeys();
       return k.length === new Set(k).size ? true : k.join("|");
     });
-  check("card-fields.js", "paxVoc absent follows firstOnly, the documented fallback",
-    () => eq(F.paxVocOn({ firstOnly: 1 }), true));
-  check("card-fields.js", "paxVoc set to 0 overrides firstOnly, the case with no other spelling",
-    () => eq(F.paxVocOn({ firstOnly: 1, paxVoc: 0 }), false));
-  check("card-fields.js", "the boolean flag list is the boxed flags and the unboxed ones, and holds no paxVoc",
-    () => eq(F.CARD_BOOL_FLAGS.indexOf("paxVoc") === -1
+  check("card-fields.js", "paxVocOn, paxOwnOn and carryNameFields are gone",
+    () => eq([typeof F.paxVocOn, typeof F.paxOwnOn, typeof F.carryNameFields].join(","), "undefined,undefined,undefined"));
+  check("card-fields.js", "the boolean flag list is the boxed flags and the unboxed ones, and holds no firstOnly or paxVoc",
+    () => eq(F.CARD_BOOL_FLAGS.indexOf("paxVoc") === -1 && F.CARD_BOOL_FLAGS.indexOf("firstOnly") === -1
       && F.CARD_BOOL_FLAGS.length === F.CARD_FLAGS.length + F.CARD_UNBOXED_FLAGS.length
       && F.CARD_UNBOXED_FLAGS.every(f => F.CARD_BOOL_FLAGS.indexOf(f) > -1 && !(f in F.CARD_FLAG_BOX)), true));
-  check("card-fields.js", "commits and firstOnly are flags with no box in Advanced, so a caller that does not hold one has not unticked it",
-    () => eq(F.CARD_UNBOXED_FLAGS.join(","), "commits,firstOnly"));
+  check("card-fields.js", "commits is the flag with no box in Advanced, so a caller that does not hold one has not unticked it",
+    () => eq(F.CARD_UNBOXED_FLAGS.join(","), "commits"));
   check("card-fields.js", "no name field has a box in Advanced, and the editor's switch has no helper left",
-    () => eq([F.CARD_NAME_FIELDS.some(f => f in F.CARD_FLAG_BOX), typeof F.paxOwnShown, typeof F.cardUsesPax, typeof F.paxAddressOf].join(","),
-      "false,undefined,undefined,undefined"));
+    () => eq([typeof F.CARD_NAME_FIELDS, typeof F.paxOwnShown, typeof F.cardUsesPax, typeof F.paxAddressOf].join(","),
+      "undefined,undefined,undefined,undefined"));
 }
 
 /* ------------------------------------------------------------------ storage.js
@@ -4095,13 +4093,13 @@ const CARD_B = {
         const grid = (css.match(/\.mf-cols\{display:grid[^}]*\}/) || [""])[0], pin = (css.match(/\.mf-cols \.mf-pin\{[^}]*\}/) || [""])[0];
         return eq([ids.every((v, i) => v > -1 && (!i || v > ids[i - 1])), /class="mf-cols"[^>]*style=/.test(h),
           /grid-template-rows:repeat\(3,auto\)/.test(grid), /grid-row:3/.test(pin) && /grid-column:1\/-1/.test(pin)].join(","), "true,false,true,true"); });
-    check("card-editor.js", "1007pl3 an own card with the switch set saves without error and keeps its name fields as it held them",
+    check("card-editor.js", "1007pl3 an own card saves without error and dead name fields are not stored",
       () => { const r = run(), e = (PK.pack.custom || []).find(x => x && x.id === "u:name-a") || {};
-        return eq([r.err || "saved", JSON.stringify(Object.keys(NAMED).map(k => e[k]))].join(" | "), "saved | " + JSON.stringify(Object.keys(NAMED).map(k => NAMED[k]))); });
-    check("card-editor.js", "1007pl4 an edit of a catalog's card that carries them leaves each as the catalog has it",
+        return eq([r.err || "saved", JSON.stringify(Object.keys(NAMED).map(k => e[k]))].join(" | "), "saved | " + JSON.stringify(Object.keys(NAMED).map(() => undefined))); });
+    check("card-editor.js", "1007pl4 an edit of a catalog's card produces an override with only changed text and no dead fields",
       () => { const base = Object.assign({ id: "c-name-b", c: "k-name", t: "Base", en: "Hello, {PAX}." }, NAMED);
-        const o = MD.overrideAgainstBase(base, Object.assign({}, base, { en: "Hi, {PAX}." })), merged = Object.assign({}, base, o);
-        return eq([o.en, JSON.stringify(Object.keys(NAMED).map(k => merged[k]))].join(" | "), "Hi, {PAX}. | " + JSON.stringify(Object.keys(NAMED).map(k => NAMED[k]))); });
+        const o = MD.overrideAgainstBase(base, Object.assign({}, base, { en: "Hi, {PAX}." }));
+        return eq([o.en, JSON.stringify(Object.keys(NAMED).map(k => o[k]))].join(" | "), "Hi, {PAX}. | " + JSON.stringify(Object.keys(NAMED).map(() => undefined))); });
   } finally {
     PK.pack.custom = hadCustom; PK.pack.overrides = hadOver;
     if (hadCat === undefined) delete CM.CATS["k-name"]; else CM.CATS["k-name"] = hadCat;

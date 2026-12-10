@@ -1301,7 +1301,7 @@ function roleUsesCards(){
 }
 
 /* Only {ROLE} is filled, with the marked name; every other token is shown by its name as a hole, the way the
-   desk draws a {PAX} it has no name for, so the page shows the ROLE and nothing the agent set elsewhere. */
+   desk draws a {NAME_VOCATIVE} it has no name for, so the page shows the ROLE and nothing the agent set elsewhere. */
 function fillCardReply(m, markedName){
   const raw = cardText(m, "body", cardLang(m));
   return esc(raw).replace(/\{([A-Z_]+)(?::[^{}]*)?\}/g, (all, k) => k === "ROLE"

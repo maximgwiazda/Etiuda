@@ -65,7 +65,7 @@ function agentNameNote(){
 function markAgentNameNoteSeen(){
   lsSet(E_AGENT_NOTE_SEEN,"1",true);
 }
-/* A FILL IS A BURST, NOT AN EVENT. {AGENT}, {PAX} and {ROLE} are substituted while the cards
+/* A FILL IS A BURST, NOT AN EVENT. {AGENT}, {NAME_VOCATIVE} and {ROLE} are substituted while the cards
    are built, so a keystroke in one of those boxes used to rebuild all of them - 40ms of
    Firefox per letter, and a pasted name arrived visibly behind the hand. The value is stored
    on the keystroke; only the card text waits for the pause. Nothing racy hides in the wait:

@@ -40,13 +40,13 @@ function v2CatKey(code,primary){
   if(c===v2Str(primary)) return "categories";
   return Object.prototype.hasOwnProperty.call(CAT_LABEL_KEY,c) ? CAT_LABEL_KEY[c] : ("categories:"+c);
 }
-const CARD_FLAGS=["firstOnly","allIntents","intentTop"];
+const CARD_FLAGS=["allIntents","intentTop"];
 /* Every key this build names, on a card and in the header. ANY OTHER KEY IS CARRIED WHOLE, in the
    runtime's `ext`, so a field a newer build adds survives a round trip here. hash, sig and
    modified are named so they are never carried: an export re-makes them. So is name, which the
    format no longer has and no file of this build may give back. */
-const V2_CARD_NAMED=["id","shelf","title","body","note","bodyShape","k","firstOnly","allIntents","intentTop",
-  "paxVoc","paxOwn","address","lockLang","requests","retired","next","commits","changedAt","from"];
+const V2_CARD_NAMED=["id","shelf","title","body","note","bodyShape","k","allIntents","intentTop",
+  "lockLang","requests","retired","next","commits","changedAt","from"];
 const V2_HEAD_NAMED=["format","kind","id","rev","date","langs","commentLang","tags","cards","role","facts",
   "greet","stop","sample","evaluation","modified","hash","sig","notes","grew","desk","name","variables",
   "flags","answered"]; /* plant:flag-named */
@@ -605,16 +605,6 @@ function v2Problems(data){
     v2BodyProblems(c,id,primary,out);
     v2FlagProblem(c,"retired",id,out);
     v2FlagProblem(c,"commits",id,out);
-    if(c&&c.paxOwn!==undefined&&c.paxOwn!==0&&c.paxOwn!==1) out.push("card "+id+": paxOwn is "+JSON.stringify(c.paxOwn)+", wanted 0, 1 or absent");
-    /* A card's own form of address, as Studio names a team's: words keyed by en and pl, the two languages
-       with a grammar for it. A form this build does not know is carried, and the desk writes the name. */
-    const ad=c&&c.address;
-    if(ad!==undefined&&(!ad||typeof ad!=="object"||Array.isArray(ad)))
-      out.push("card "+id+": address is "+JSON.stringify(ad)+", wanted an object or absent");
-    else if(ad!==undefined) Object.keys(ad).forEach(k=>{
-      if(k!=="en"&&k!=="pl") out.push("card "+id+": address names "+k+", and only en and pl have forms of address");
-      else if(typeof ad[k]!=="string") out.push("card "+id+": address."+k+" is "+JSON.stringify(ad[k])+", wanted a word");
-    });
   });
   data.cards.forEach((c,i)=>v2NextProblems(c,v2Str(c&&c.id)||("["+i+"]"),cardSeen,out));
   v2HeaderProblems(data,codes,out);
@@ -693,10 +683,6 @@ function catalogFromV2(data){
     if(c.bodyShape==="steps"){ m.alt=1; m.seq=1; }
     else if(c.bodyShape==="alts"){ m.alt=1; }
     CARD_FLAGS.forEach(f=>{ if(c[f]) m[f]=1; });
-    if(c.paxVoc!=null) m.paxVoc=(+c.paxVoc)?1:0;
-    if(c.paxOwn!=null) m.paxOwn=(+c.paxOwn)?1:0;
-    if(c.address&&v2Str(c.address.en)) m.addressEn=v2Str(c.address.en);
-    if(c.address&&v2Str(c.address.pl)) m.addressPl=v2Str(c.address.pl);
     if(c.lockLang) m.lockLang=v2Str(c.lockLang);
     const links=(Array.isArray(c.requests)?c.requests:[]).map(id=>idxOf[v2Str(id)]).filter(i=>i!=null);
     if(links.length) m.intents=links;
@@ -817,13 +803,6 @@ function catalogToV2(c,opts){
     card.bodyShape=shaped;
     const k=v2Str(m.k).trim(); if(k) card.k=k;
     CARD_FLAGS.forEach(f=>{ if(m[f]) card[f]=true; });
-    if(m.paxVoc!=null) card.paxVoc=(+m.paxVoc)?1:0;
-    if(m.paxOwn!=null) card.paxOwn=(+m.paxOwn)?1:0;
-    if(v2Str(m.addressEn)||v2Str(m.addressPl)){
-      card.address={};
-      if(v2Str(m.addressEn)) card.address.en=v2Str(m.addressEn);
-      if(v2Str(m.addressPl)) card.address.pl=v2Str(m.addressPl);
-    }
     if(m.lockLang) card.lockLang=v2Str(m.lockLang);
     if(m.retired) card.retired=true;
     if(m.commits) card.commits=true;

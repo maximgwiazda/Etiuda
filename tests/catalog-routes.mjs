@@ -530,7 +530,7 @@ check("982d4 control: a catalog with no date gives the runtime none, on a card o
   const r40 = ED.editionChanges(read(doc()), read(next(d => d.cards.reverse())), NONE);
   check("40 a change in the order of the cards alone counts nothing", kinds(r40) === "0,0,0,0,0", kinds(r40));
   const r40a = ED.editionChanges(read(doc()),
-    read(next(d => { d.cards[0].firstOnly = true; d.cards[1].k = "lamp, bulb"; })), NONE);
+    read(next(d => { d.cards[0].allIntents = true; d.cards[1].k = "lamp, bulb"; })), NONE);
   check("40a a card whose only change is a flag other than the stamp, or its keywords, counts nothing (the stamp is 43c)",
     kinds(r40a) === "0,0,0,0,0" && !r40a.items.length,
     kinds(r40a) + " | " + said(r40a));

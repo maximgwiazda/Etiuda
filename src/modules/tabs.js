@@ -159,7 +159,7 @@ function tabPathNow(){
   return {tab:tb ? tb.id : "", path:tb&&Array.isArray(tb.path) ? tb.path.slice() : [], log:tb&&Array.isArray(tb.log) ? tb.log.slice() : [],
     name:tabCustomerName(tb)};
 }
-/* The customer's first name as a reply's {PAX} writes it (Jan, not the JAN or anna the chat gave), the name the tab and
+/* The customer's first name as a reply's {NAME_VOCATIVE} writes it (Jan, not the JAN or anna the chat gave), the name the tab and
    the timeline's title go by; "" for none. */
 function tabCustomerName(tb){ return tb ? paxFirstName(tb.pax) : ""; } /* plant:tab-pax-form */
 function tabLabel(tb){
