@@ -6807,7 +6807,7 @@ if (!PLANTS_OFF) {
     "const ans = await signinSeat(io, p.id, deskKey, got.idToken, held.seed, now, undefined, sub);"], "renewWrite");
   await plant("dsp6g", ["if (!got.ok && got.reason === \"signin-refused\" && res.status >= 400 && res.status < 500 && res.status !== 429) got = { ok: false, reason: \"signin-expired\" }; /* plant:refresh-4xx-lost */", ""], "renewProviderLost");
   await plant("dsp5k1", ["  const said = { 403: [\"token\", \"signin\", \"no-role\", \"stale\", \"replaced\"], 409:", "  const said = { 403: [\"token\", \"signin\", \"no-role\", \"replaced\"], 409:"], "clockStale");
-  await plant("dsp5k2", ["  if (!inv || said === \"unreached\" || said === \"stale\" || said === \"full\") return held; /* plant:join-stale-kept */", "  if (!inv || said === \"unreached\" || said === \"full\") return held;"], "clockStale");
+  await plant("dsp5k2", ["  if (!inv || said === \"unreached\" || said === \"stale\" || said === \"full\" || said === \"signin\") return held; /* plant:join-stale-kept */", "  if (!inv || said === \"unreached\" || said === \"full\" || said === \"signin\") return held;"], "clockStale");
   await plant("dsp5k3", ["!signinIssuerOk(p, c) || !(Number(c.exp) > (Number.isFinite(Number(c.iat)) ? Number(c.iat) : 0)) /* plant:token-window */", "!signinIssuerOk(p, c) || !(Number(c.exp) * 1000 > now - SIGNIN_SKEW_MS)"], "clockStale");
   await plant("dsp5k4", ["if (j && j.reason === \"stale\") return \"stale\"; } /* plant:signout-stale */", "}"], "clockStale");
   await plant("dsp23", ["reached: lost ? held.reached : false }), said: got.reason }; /* plant:renew-ask */", "reached: held.reached }), said: got.reason };"], "renewFail");
@@ -6834,7 +6834,7 @@ if (!PLANTS_OFF) {
   await plantWire("dsp37", ["  if (!signinCertOk(cert, me.key) || !(cert.until > Date.now())) return none; /* plant:door-invite-cert */\n", ""], "doorInvite");
   await plantWire("dsp38", ["if (inv.inv !== id) { inv.inv = id; persistDeskEnvelope(); } /* plant:door-kept */", ""], "doorKept");
   await plantWire("dsp39", ["if (had && had.door === id) return false; /* plant:door-once */", ""], "doorKept");
-  await plantWire("dsp40", ["      const door = signinDoorInvite(team, want.rt); /* plant:door-invite */\n      if (door !== undefined) return door;\n", ""], "doorChannel");
+  await plantWire("dsp40", ["      const door = signinDoorInvite(team, want.rt); /* plant:door-invite */\n      return door !== undefined ? door : null;\n", ""], "doorChannel");
   await plantWire("dsp41", ["    onDoor: id => { signinDoorKept(team, mirror, id); }, /* plant:door-on */\n", ""], "doorChannel");
   await plantWire("dsp17p1", ["  if (!had || had.door !== inv.inv) return; /* plant:door-leaves-written */\n", ""], "doorLeavesCrash");
   await plantWire("dsp17p2", ["  doorLeavesOwed(file); /* plant:door-leaves-kept */\n", ""], "doorKeptLeaves");
@@ -6864,14 +6864,14 @@ if (!PLANTS_OFF) {
   await plant("dsp54", ["|| !(d.root === undefined || /^[0-9a-f]{64}$/.test(String(d.root)))) return null; /* plant:lab-shape */", ") return null;"], "labRead");
   await plant("dsp59", ["if (d.keyId !== \"studio-\" + crypto.createHash(\"sha256\").update(Buffer.from(d.lead, \"hex\")).digest(\"hex\").slice(0, 16)) return []; /* plant:door-key-id */", ""], "doorsRead");
   /* was: the line ended at words); the computers count rides after them */
-  await plant("dsp60", ["return Object.assign({ ok: true, code: String(j.code), cert: j.certificate, doors: signed ? doors : [], doorsSig: signed ? String(j.doorsSig) : \"\", askLead, storeOffer }, signinManagedOf(j), words, computers ? { computers } : {}); /* plant:door-read */",
-    "return Object.assign({ ok: true, code: String(j.code), cert: j.certificate, doors: [], doorsSig: \"\", askLead, storeOffer }, signinManagedOf(j), words, computers ? { computers } : {});"], "doorsRead");
+  await plant("dsp60", ["return Object.assign({ ok: true, code: String(j.code), cert: j.certificate, doors: signed ? doors : [], doorsSig: signed ? String(j.doorsSig) : \"\", askLead, storeOffer }, signinManagedOf(j), words, computers ? { computers } : {}, move); /* plant:door-read */",
+    "return Object.assign({ ok: true, code: String(j.code), cert: j.certificate, doors: [], doorsSig: \"\", askLead, storeOffer }, signinManagedOf(j), words, computers ? { computers } : {}, move);"], "doorsRead");
   await plant("dsp61", ["doors: ans.cert ? (ans.doors || []) : [],", "doors: ans.doors || [],"], "doorsKept");
   await plantWire("dsp62", ["|| !(held.cert.until > now) || pinnedLead() || teamJoin) return []; /* plant:door-shown */", ") return [];"], "doorJoin");
   await plantWire("dsp63", ["if (!d || !me) return Object.assign({}, joinView(), { refused: \"door\" }); /* plant:door-join-offered */", "if (!me) return joinView();"], "doorJoin");
   await plantWire("dsp64", ["relay: { rt: d.rt, url: d.url, door: true, box: d.box } } }; /* plant:door-join-box */", "relay: { rt: d.rt, url: d.url, door: true, box: d.lead } } };"], "doorJoin");
   await plantWire("dsp214", ["  none = held ? { seatless: true, box: inv.box } : null; /* plant:door-seatless */\n", ""], "doorAsksSeat");
-  await plantWire("dsp65", ["return !!c && c.kind === \"relay\" && r.door === true && /^[0-9a-f]{64}$/.test(String(r.box)) /* plant:door-kept-box */", "return !!c && c.kind === \"relay\" && r.door === true"], "doorEnvelope");
+  await plantWire("dsp65", ["return !!r && !!c && c.kind === \"relay\" && r.door === true && /^[0-9a-f]{64}$/.test(String(r.box)) /* plant:door-kept-box */", "return !!r && !!c && c.kind === \"relay\" && r.door === true"], "doorEnvelope");
   await plantWire("dsp66", ["&& inv.id === undefined && inv.proof === undefined; /* plant:door-envelope */", "&& false;"], "doorEnvelope");
   await plantWire("dsp67", ["if (inv.end !== undefined) return null; /* plant:door-ended-quiet */", ""], "doorEnded");
   await plantWire("dsp69", ["|| !signinDoorAddressOk(d, packed) /* plant:door-address-keep */", ""], "doorAddress");
