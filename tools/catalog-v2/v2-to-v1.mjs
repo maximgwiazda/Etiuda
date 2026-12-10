@@ -80,6 +80,8 @@ function toV1(v2) {
     if (c.bodyShape === "steps") { m.alt = 1; m.seq = 1; }
     else if (c.bodyShape === "alts") { m.alt = 1; }
     for (const f of CARD_FLAGS) { if (c[f]) m[f] = 1; }
+    /* A format-1 desk needs firstOnly and paxVoc, and reading them is the tolerant direction. */
+    if (c.firstOnly) m.firstOnly = 1;
     if (c.paxVoc != null) m.paxVoc = (+c.paxVoc) ? 1 : 0;
     if (c.lockLang) m.lockLang = str(c.lockLang);
     const links = (c.requests || []).map(id => idxOf[id]).filter(i => i != null);

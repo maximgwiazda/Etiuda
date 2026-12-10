@@ -19,7 +19,7 @@ const REQUEST_MAP = {
 /* Card flags format 2 does not rename. They are engine behaviour rather than shape, they are
    spelled the same on both sides of the boundary, and renaming them would buy a second table
    to keep true. */
-const CARD_FLAGS = ["firstOnly", "allIntents", "intentTop"];
+const CARD_FLAGS = ["allIntents", "intentTop"];
 
 function str(v) { return String(v == null ? "" : v); }
 function nonEmpty(map) { return Object.keys(map).length ? map : undefined; }
@@ -176,7 +176,6 @@ function toV2(v1, opts) {
       card.body = body;
     }
     for (const f of CARD_FLAGS) { if (m[f]) card[f] = true; }
-    if (m.paxVoc != null) card.paxVoc = (+m.paxVoc) ? 1 : 0;
     const lock = str(m.lockLang).trim();
     if (lock) {
       if (codes.indexOf(lock) > -1) card.lockLang = lock;
