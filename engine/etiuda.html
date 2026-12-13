@@ -10265,6 +10265,9 @@ What is typed here stays in this browser.`;
     "This account's seat has ended; Etiuda stops on {DATE}.": "Miejsce tego konta wygasło; Etiuda zatrzyma się {DATE}.",
     /* A seat taken back: the copywriter's words. */
     "This account's seat on the team has been taken back.": "Miejsce tego konta w zespole zostało odebrane.",
+    /* Signed out everywhere by an administrator: the designer's words. */
+    "An administrator has signed this account out everywhere.": "To konto zostało wylogowane wszędzie przez administratora.",
+    "Sign in again to continue.": "Aby kontynuować, należy zalogować się ponownie.",
     "Signed out by a newer sign-in": "Wylogowano po nowszym logowaniu",
     "This account signed in on another computer. Sign in again to use Etiuda here.": "To konto zalogowało się na innym komputerze. Aby korzystać tu z Etiudy, należy zalogować się ponownie.",
     "Ask the team leader for a new invitation to this email address, then sign in again.": "Należy poprosić lidera zespołu o nowe zaproszenie na ten adres e-mail, a następnie zalogować się ponownie.",
@@ -30928,6 +30931,9 @@ What is typed here stays in this browser.`;
       /* When this account's seat was taken back, the shell having set its certificate aside. */
       freed: signedIn ? signinTimeRead(o.freed) : 0,
       /* plant:read-freed */
+      /* "signed-out" where the seat ended with the account's signing out everywhere, not a lead's taking back; deskDoorLines reads it. */
+      freedWhy: signedIn && o.freedWhy === "signed-out" ? "signed-out" : "",
+      /* plant:read-freed-why */
       /* The teams this account's seat left for its own licence, not yet dismissed: the team's id or "", and when. */
       left: signedIn && Array.isArray(o.left) ? o.left.filter((x) => x && signinTimeRead(x.at)).slice(0, 5).map((x) => ({ team: /^t-[0-9a-f]{16}$/.test(String(x.team)) ? String(x.team) : "", at: x.at })) : [],
       /* plant:read-left */
@@ -31383,7 +31389,8 @@ What is typed here stays in this browser.`;
       askedMany,
       orgLicence,
       online: v.online !== false,
-      now: v.now || 0
+      now: v.now || 0,
+      out: state === "freed" && v.freedWhy === "signed-out"
     };
   }
   function deskWhySentence(on, lead) {
@@ -31433,6 +31440,7 @@ What is typed here stays in this browser.`;
       fill2(t("This account's seat ended on {ENDED}."), { "{ENDED}": ended }),
       fill2(t("Etiuda works on this computer until {DATE}, then stops. A purchase, or a team leader adding this account, restores the seat."), { "{DATE}": until })
     ];
+    if (ds.state === "freed" && ds.out) return [t("An administrator has signed this account out everywhere."), t("Sign in again to continue.")];
     if (ds.state === "freed") return [
       t("This account's seat on the team has been taken back."),
       /* plant:door-lines-freed */

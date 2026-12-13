@@ -85,6 +85,8 @@ function signinRead(v){
     ended: signedIn ? signinTimeRead(o.ended) : 0, /* plant:read-ended */
     /* When this account's seat was taken back, the shell having set its certificate aside. */
     freed: signedIn ? signinTimeRead(o.freed) : 0, /* plant:read-freed */
+    /* "signed-out" where the seat ended with the account's signing out everywhere, not a lead's taking back; deskDoorLines reads it. */
+    freedWhy: signedIn && o.freedWhy==="signed-out" ? "signed-out" : "", /* plant:read-freed-why */
     /* The teams this account's seat left for its own licence, not yet dismissed: the team's id or "", and when. */
     left: signedIn && Array.isArray(o.left) ? o.left.filter(x=>x && signinTimeRead(x.at)).slice(0,5)
       .map(x=>({team:/^t-[0-9a-f]{16}$/.test(String(x.team)) ? String(x.team) : "", at:x.at})) : [], /* plant:read-left */
@@ -467,7 +469,7 @@ function deskDoorState(v){
   else if(!works && !v.signedIn && !v.busy && FAIL_FIRST.indexOf(v.said)<0 && v.offered.length && v.registered && v.online && !signinWaiting(v) && !signinStranded(v)) state="first";
   return {state:state, lead:lead, deskEnd:deskEnd, studioEnd:studioEnd, trialEnd:trialEnd, ended:v.ended||0, until:v.until||0,
     stoppedAt:v.stoppedAt||0, why:seatOn, seatOn:seatOn, ends:ends, day:day, waitingOnLead:waitingOnLead, askedMany:askedMany,
-    orgLicence:orgLicence, online:v.online!==false, now:v.now||0};
+    orgLicence:orgLicence, online:v.online!==false, now:v.now||0, out:state==="freed" && v.freedWhy==="signed-out"}; /* plant:door-state-out */
 }
 function deskWhySentence(on, lead){
   if(on==="trial" || on==="studio-trial") return t("its trial ended");
@@ -507,6 +509,8 @@ function deskDoorLines(ds){
     fill(t("It ended on {DESK_END}. Buying a licence opens the catalogs again."), {"{DESK_END}":trial})];
   if(ds.state==="ended") return [fill(t("This account's seat ended on {ENDED}."), {"{ENDED}":ended}),
     fill(t("Etiuda works on this computer until {DATE}, then stops. A purchase, or a team leader adding this account, restores the seat."), {"{DATE}":until})];
+  /* Signed out everywhere: the designer's line, in place of the lead's. */
+  if(ds.state==="freed" && ds.out) return [t("An administrator has signed this account out everywhere."), t("Sign in again to continue.")]; /* plant:door-lines-out */
   if(ds.state==="freed") return [t("This account's seat on the team has been taken back."), /* plant:door-lines-freed */
     t("Ask the team leader for a new invitation to this email address, then sign in again.")];
   if(ds.state==="replaced") return [t("Signed out by a newer sign-in"),

@@ -10598,7 +10598,9 @@ function signinAnswerBody(res, deskKey, packed) {
   /* "replaced": another computer's sign-in took this computer's place among its person's three. */
   const said = { 403: ["token", "signin", "no-role", "stale", "replaced"], 409: ["full", "access-token"] }[res.status]; /* plant:no-role-read */
   const reason = said && said.indexOf(j.reason) >= 0 ? j.reason : "unreached";
-  return Object.assign({ ok: false, reason }, reason === "no-role" || reason === "access-token" ? signinManagedOf(j) : {});
+  /* "signin" with why "signed-out": the person was signed out everywhere, not freed by a lead; the door says which (signinSettleSeat). */
+  const why = reason === "signin" && j.why === "signed-out" ? { why: "signed-out" } : {}; /* plant:why-read */
+  return Object.assign({ ok: false, reason }, reason === "no-role" || reason === "access-token" ? signinManagedOf(j) : {}, why);
 }
 /* THE TENANT MANAGED (a large company's licence that follows the roles its IT assigns): the service says so beside any answer to such an
    account, and why where the person also holds a licence of their own, so the desk offers nothing to buy (settings.js) on any computer. */
@@ -10761,6 +10763,8 @@ function signinViewOf(kept, o) {
   if (signedIn && held && held.buy) view.buy = Object.assign({}, held.buy.pays ? { pays: { provider: held.buy.pays.provider, portal: !!held.buy.pays.portal } } : {}, held.buy.held ? { held: Object.assign({}, held.buy.held) } : {}); /* plant:view-buy */
   /* When a lead took back this computer's seat: only where one did, as `asked`. */
   if (signedIn && held && held.freed > 0) view.freed = held.freed; /* plant:view-freed */
+  /* Freed by the person's signing out everywhere, not by a lead: only where it was, as `freed`. */
+  if (signedIn && held && held.freed > 0 && held.freedWhy === "signed-out") view.freedWhy = "signed-out"; /* plant:view-freed-why */
   /* The teams the person's seat left for their own licence and not yet dismissed: the team and when, never the licence; only where any. */
   const left = signedIn && held && held.left ? held.left.filter(x => (held.leftSeen || []).indexOf(x.at) < 0) : []; /* plant:view-left */
   if (left.length) view.left = left.map(x => ({ team: x.team || "", at: x.at }));
@@ -10778,7 +10782,7 @@ function signinViewOf(kept, o) {
 /* `held` after the service's answer `ans` at `now`: a certificate replaces the last; an answer of none (a wait is said as "waiting")
    keeps a held certificate to its own end, `ended` the desk's time `deskNow` at the first such answer, and drops its doors; a refusal
    keeps it and is said; "signin" and "no-role", a seat freed, forget the refresh token, since only a sign-in takes it again, and set aside the
-   certificate it held, `freed` stamped. The seat's words go
+   certificate it held, `freed` stamped (`freedWhy` "signed-out" where the answer said so). The seat's words go
    with the certificate they came with, the trials are kept until an answer names others. Whatever the answer, the list it carried
    replaces the kept one only where it is later (signinRevokedNext). */
 function signinSettle(held, ans, now, deskNow, clockIssued) {
@@ -10805,6 +10809,7 @@ function signinSettleSeat(held, ans, now, deskNow, clockIssued) {
     const computers = ans.cert ? ans.computers : keep ? held.computers : null; /* plant:computers-settle */
     if (computers) out.computers = computers;
     delete out.freed; /* plant:freed-clear */
+    delete out.freedWhy; /* plant:freed-why-clear */
     const joinWait = signinJoinWaitKept(held, ans);
     if (ans.buy) out.buy = ans.buy; /* plant:buy-settle */
     /* Said afresh by each seating answer, as `buy`; what the person dismissed stays dismissed while the entry is said. */
@@ -10820,6 +10825,7 @@ function signinSettleSeat(held, ans, now, deskNow, clockIssued) {
   /* A lead's own act or an organisation's removal of the role, never a lapse: the certificate and its doors are set aside at once, `freed` the desk's time, so the desk stops. */
   const ends = freed && !!held.cert; /* plant:freed-ends */
   const aside = ends ? { cert: null, doors: [], doorsSig: "", freed: Number.isSafeInteger(deskNow) && deskNow > 0 ? deskNow : now } : {}; /* plant:freed-aside */
+  if (ends) aside.freedWhy = ans.why === "signed-out" ? "signed-out" : ""; /* plant:freed-why-settle */
   /* A newer sign-in took this computer's place: clear cert, doors and refresh token at once so the desk stops and does not retry. */
   if (ans.reason === "replaced") return Object.assign({}, held, { checked: now, reached: true, said: ans.reason, cert: null, doors: [], doorsSig: "", ask: true, refresh: "" }, ans.managed === true ? { managed: true, cause: ans.cause || "" } : {}); /* plant:replaced-settle */
   return Object.assign({}, held, { checked: now, reached: true, said: ans.reason, ask: freed || held.ask === true,
@@ -10908,6 +10914,7 @@ function signinFileRead(text, packed) {
   if (out.held && out.held.cert && Number.isSafeInteger(h.ended) && h.ended > 0) out.held.ended = h.ended; /* plant:ended-file */
   /* A seat a lead took back, kept where no certificate is (signinSettleSeat). */
   if (out.held && !out.held.cert && Number.isSafeInteger(h.freed) && h.freed > 0) out.held.freed = h.freed; /* plant:freed-file */
+  if (out.held && out.held.freed > 0 && h.freedWhy === "signed-out") out.held.freedWhy = "signed-out"; /* plant:freed-why-file */
   if (out.held) Object.assign(out.held, signinWordsOf(out.held.cert ? signinHoldingOf(h.holding) : null, signinTrialsOf(h.trials))); /* plant:words-file */
   if (out.held && out.held.cert && signinComputersOf(h.computers)) out.held.computers = signinComputersOf(h.computers); /* plant:computers-file */
   if (out.held && h.buy && typeof h.buy === "object") { const b = signinBuyKept(h.buy.pays, h.buy.held); if (b) out.held.buy = b; } /* plant:buy-file */
@@ -10975,9 +10982,19 @@ function signinFileText(s) {
 
 /* The sign-in's wiring: the person's click, the browser, the service, seat.json, the quiet renewal and what the page is told.
    With no provider configured nothing is offered, opened or sent. */
-/* The quiet renewal runs SIGNIN_FIRST_MS after the window opens at each start, then daily while the desk runs, and on Check now;
+/* The quiet renewal runs SIGNIN_FIRST_MS after the window opens at each start, then hourly or daily while the desk runs (signinRenewDue), and on Check now;
    each asks the provider once and posts at once, inside the service's ten minutes. */
 const SIGNIN_RENEW_MS = 24 * 60 * 60 * 1000; /* plant:renew-daily */
+/* A DESK WITH NO RELAY CHANNEL (relayHere null) hears of Sign out everywhere only from a renewal, so its quiet renewal runs hourly; a
+   desk on a relay team hears it at once through the channel (signinSeatTaken) and keeps the daily one. The timer wakes hourly either way. */
+const SIGNIN_HOURLY_MS = 60 * 60 * 1000; /* plant:renew-hourly */
+let signinDailyAt = 0;
+function signinRenewDue(now) {
+  let live = null;
+  try { live = relayHere(); } catch { live = null; }
+  if (!live) return true; /* plant:renew-unteamed */
+  return !signinDailyAt || !(now >= signinDailyAt) || now - signinDailyAt >= SIGNIN_RENEW_MS - SIGNIN_HOURLY_MS / 2; /* plant:renew-teamed-daily */
+}
 const SIGNIN_FIRST_MS = 5 * 1000; /* plant:renew-first */
 const SIGNIN_RESUME_GAP_MS = 5 * 60 * 1000;
 let signinResumeAt = 0;
@@ -11007,6 +11024,19 @@ function signinRelaySeatTold(team, state) {
   if (state === "refused") signinRelaySeatTeam = String(team);
   else if (signinRelaySeatTeam === String(team)) signinRelaySeatTeam = "";
   if (was !== signinRelaySeatTeam) tellSignin(); /* plant:relay-seat-told */
+  if (state === "refused" && was !== String(team) && typeof signinSeatTaken === "function") signinSeatTaken(); /* plant:seat-taken */
+}
+/* A SEAT TAKEN BACK WHILE ONLINE (Sign out everywhere; the relay answers it as any lapse): a relay that newly refuses the certificate this
+   desk still holds as standing is answered by one renewal at once, past the hour, unless one was asked within SIGNIN_PRESS_GAP_MS. At most
+   one in SIGNIN_SEAT_RENEW_MS, so a flapping relay cannot hammer the service; one that ends with the seat freed counts for nothing. */
+let signinSeatTakenAt = 0;
+function signinSeatTaken() {
+  const now = Date.now(), cert = signinSeatCert();
+  if (!cert || !(now < cert.until) || signinRenewing) return null;
+  if (signinSeatRenewAt && now >= signinSeatRenewAt && now - signinSeatRenewAt < SIGNIN_PRESS_GAP_MS) return null; /* plant:seat-taken-fresh */
+  if (signinSeatTakenAt && now >= signinSeatTakenAt && now - signinSeatTakenAt < SIGNIN_SEAT_RENEW_MS) return null; /* plant:seat-taken-once */
+  signinSeatTakenAt = now;
+  return signinSeatRenew(true).then(() => { const h = signinState().held; if (!h || !h.cert) signinSeatTakenAt = 0; }); /* plant:seat-taken-rearm */
 }
 /* A certificate came, or the person signed out: `how` "out" (sign out, an account switch's leaving included), "person" (a press's own
    renewal, whose press wakes the relay), "relay" (the channel's own, used in the same cycle), or anything else (a quiet renewal). The
@@ -11033,12 +11063,13 @@ function signinSeatCert() {
   if (!cert || !me || !signinCertOk(cert, me.key) || signinRevokedHas(held.revoked, cert)) return null;
   return cert;
 }
-function signinSeatRenew() {
+/* `taken`: signinSeatTaken's, past the hour and outside the channel's cycle, so a certificate it brings wakes the relay. */
+function signinSeatRenew(taken) {
   if (signinRenewing) return signinRenewing.then(() => {}, () => {});
   const now = Date.now();
-  if (signinSeatRenewAt && now >= signinSeatRenewAt && now - signinSeatRenewAt < SIGNIN_SEAT_RENEW_MS) return Promise.resolve(); /* plant:seat-renew-gap */
+  if (taken !== true && signinSeatRenewAt && now >= signinSeatRenewAt && now - signinSeatRenewAt < SIGNIN_SEAT_RENEW_MS) return Promise.resolve(); /* plant:seat-renew-gap */
   signinSeatRenewAt = now;
-  return signinRenewNow({ relay: true }).then(said => {
+  return signinRenewNow(taken === true ? {} : { relay: true }).then(said => {
     const h = signinState().held;
     let short = false;
     short = said === "" || said === "unreached" || (!!h && h.reached === false); /* plant:seat-renew-unreached */
@@ -11716,7 +11747,11 @@ function signinTick() {
   const c = signinClockNow();
   if (c.desk > 0 && (!signinClockKept || c.desk - signinClockKept >= SIGNIN_CLOCK_KEEP_MS)) signinSave(); /* plant:clock-keep */
   const online = signinOnlineNow();
+  /* The network back after the system reported none: a quiet renewal then (its five-minute gap and the wake's skip hold), so a desk with
+     no relay channel hears of Sign out everywhere at its reconnection, not at the next hourly timer. */
+  const back = online && signinOnline === false;
   if (online !== signinOnline) { signinOnline = online; tellSignin(); } /* plant:online-told */
+  if (back) signinResumeRenew(); /* plant:online-renews */
   signinStopArm(); /* plant:stop-tick */
 }
 /* THE STOP: a timer at the held certificate's end on the desk's clock, at most SIGNIN_STOP_MAX_MS ahead, armed again at each tick, each
@@ -12155,6 +12190,8 @@ function signinResumeRenew() {
   if (!held || !held.refresh || signinBusy || signinRenewing) return;
   const now = Date.now();
   if (signinResumeAt && now >= signinResumeAt && now - signinResumeAt < SIGNIN_RESUME_GAP_MS) return; /* plant:resume-gap */
+  /* A wake whose late hourly timer has just renewed asks nothing more: one renewal a wake (armSigninRenew). */
+  if (signinDailyAt && now >= signinDailyAt && now - signinDailyAt < SIGNIN_RESUME_GAP_MS) return; /* plant:wake-after-tick */
   signinResumeAt = now;
   signinRenewNow().catch(() => {}); /* plant:resume-renew */
 }
@@ -12183,8 +12220,10 @@ function relayLapseTold(v) {
 function armSigninRenew() {
   if (PLACED_ASIDE || harnessLaunch() || signinTimer || !net || typeof net.fetch !== "function") return; /* plant:renew-harness */
   const next = () => {
-    signinRenewNow().catch(() => {});
-    signinTimer = setTimeout(next, SIGNIN_RENEW_MS);
+    /* The timer fires once however long the computer slept; a resume that has just renewed, or a renewal still out, counts for it. */
+    const now = Date.now(), woke = signinResumeAt && now >= signinResumeAt && now - signinResumeAt < SIGNIN_RESUME_GAP_MS; /* plant:tick-after-wake */
+    if (!woke && !signinRenewing && signinRenewDue(now)) { signinDailyAt = now; signinRenewNow().catch(() => {}); } /* plant:tick-renews */
+    signinTimer = setTimeout(next, SIGNIN_HOURLY_MS); /* plant:renew-tick */
     if (signinTimer.unref) signinTimer.unref();
   };
   signinTimer = setTimeout(next, SIGNIN_FIRST_MS); /* plant:renew-start */
