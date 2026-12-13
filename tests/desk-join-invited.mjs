@@ -529,8 +529,10 @@ CASES.pageWords = (pg) => {
     && has(words(noBuy), "A seat needs a team leader's invitation by email. Another account")
     && has(words(ask.door), "The team leader invites this account by its email address. The invitation appears here.")
     && has(words(full.door), "This computer takes a seat automatically when one is free.")
-    /* Account's opening as designed, the Team tile alone: was "No team has accepted this account yet. A team leader can invite it by email address or with a link. The invitation appears here." */
-    && has(words(team.acct), "A team leader can invite this account by its email address. The invitation appears here.")
+    /* Account's Team tile: an account waiting for a seat is told how a lead invites it; a seated person on no team is told it works without one. */
+    && has(words(none.acct), "A team leader can invite this account by its email address. The invitation appears here.")
+    && has(words(team.acct), "This computer holds a seat. Etiuda works with its own catalog.")
+    && !has(words(team.acct), "A team leader can invite this account by its email address.")
     && has(words(team.acct), "The order page opens in the browser, and the licence bought there is this account's.")
     && has(words(out.acct), "A licence is bought for the signed-in account. Sign in first.");
 };

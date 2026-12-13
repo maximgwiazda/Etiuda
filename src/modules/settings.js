@@ -394,9 +394,10 @@ function accountTeamTile(v, p){
       : val(p.teamName));
   if(v.doors.length && v.seat==="held") return row("team","people",t("Team"),doorSaid||t("This licence has a team. If the team leader has accepted this account before, a request to join adds this computer as soon as the team leader's Studio receives it. Otherwise the team leader can send an invitation."),signinDoorsHtml(v.doors));
   if(v.joinWait) return row("team","people",t("Team"),signinJoinWaitWords(v).join(" "),"");
-  if(v.deskOnly && v.seat==="held") return row("team","people",t("Team"),doorSaid||t("This computer holds a seat. Etiuda works with its own catalog."),""); /* plant:account-desk-only */
-  return row("team","people",t("Team"),doorSaid||(signinManaged(v) ? t("No team has accepted this account yet. The catalog opens automatically once a team leader accepts it.") /* plant:no-team-managed */
-    : t("A team leader can invite this account by its email address. The invitation appears here.")),"");
+  /* A managed computer is told how its organisation admits it, whether or not it holds a seat. */
+  if(signinManaged(v)) return row("team","people",t("Team"),doorSaid||t("No team has accepted this account yet. The catalog opens automatically once a team leader accepts it.") /* plant:no-team-managed */,"");
+  if(v.seat==="held") return row("team","people",t("Team"),doorSaid||t("This computer holds a seat. Etiuda works with its own catalog."),""); /* plant:account-desk-only */
+  return row("team","people",t("Team"),doorSaid||t("A team leader can invite this account by its email address. The invitation appears here."),"");
 }
 function accountGroups(){
   /* NO LINE UNDER THE NAME: the placeholder names the field and the cards show what the name does. */
