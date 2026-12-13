@@ -114,7 +114,7 @@ if (process.argv[2] === "--grid") {
   process.exit(0);
 }
 
-const EXPECTED = 49;
+const EXPECTED = 53;
 let asserted = 0, failed = 0;
 const J = JSON.stringify;
 function check(ok, line) {
@@ -167,6 +167,18 @@ const change = intent("t:change", "changing a booking", "zmianą rezerwacji", { 
 eq("fc05", [say("Re: {Z} {INTENT}.", "en", { intents: [mail] }), say("Dot. {Z} {INTENT}.", "pl", { intents: [change] }), say("Dot. {Z} {INTENT}.", "pl", { intents: [mail] }),
   say("{Z} x", "pl"), say("{Z} x", "en")], ["Re: emailing us.", "Dot. ze zmianą rezerwacji.", "Dot. z mailem.", "z x", "x"],
   "{Z} is Polish agreement with the first clause (z or ze), a plain z with none, and nothing, with its space, in English");
+const instrumental = "{SCENARIO_INSTRUMENTAL}", nominative = "{SCENARIO_NOMINATIVE}";
+const bothForms = instrumental + "|" + nominative;
+const nominativeOnly = intent("t:nom", "", "", { en: "Change", pl: "Zmiana" });
+const instrumentalOnly = intent("t:ins", "emailing us", "mailem");
+const englishOnly = intent("t:en", "emailing us", "", { en: "Mail", pl: "" });
+eq("fc25", [nominativeOnly, instrumentalOnly, change].map(i => say(bothForms, "en", { intents: [i] })),
+  ["Change|Change", "emailing us|emailing us", "changing a booking|Change"], "each form borrows its sibling in the reply language");
+eq("fc26", [say(bothForms, "pl", { intents: [englishOnly] }), say(bothForms, "pl", { intents: [instrumentalOnly, nominativeOnly] }),
+  say(bothForms, "en", { intentText: " typed " }), say(bothForms, "pl", { intents: [intent("t:empty", "", "")] }),
+  (tryFill(bothForms, card(bothForms), true, "pl", ctx({ intents: [intent("t:empty", "", "")] })).match(/\u0003[^\u0004]+\u0004/g) || []).length],
+  ["|Mail", "mailem oraz ze Zmiana|mailem oraz Zmiana", "typed|typed", "|", 2],
+  "language fallback, mixed picks, typed text and the two marked empty forms");
 eq("fc06", [say("{PAX}", "pl", {}, {}), say("{PAX}", "pl", {}, { firstOnly: 1, paxVoc: 1 }), say("{PAX}", "en", {}, { firstOnly: 1 }),
   say("{PAX}", "pl", {}, { firstOnly: 1, paxVoc: 0, paxOwn: 1 }), say("{PAX}", "pl", {}, { paxVoc: 1 }), say("{PAX}", "pl", {}, { paxOwn: 1 }),
   say("{NAME_VOCATIVE}", "pl", {}, { paxOwn: 1, addressPl: "titleSurname" })],
