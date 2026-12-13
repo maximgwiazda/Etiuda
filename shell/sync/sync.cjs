@@ -447,14 +447,19 @@ function ledgerHashes(ledger) {
 /* A DESK READ FROM ITS BACKUP holds what it held then. Each desk item still as the backup had it, or missing where the backup lacked it,
    is put back as the ledger names it: a value from a place in the store holding it (`places`, syncRead docs, this computer's own first),
    a removal as a removal. So the merge reads the backup as neither this computer's edit nor its removal. An item changed since the read
-   is the person's own and stays. */
+   is the person's own and stays. `backup` names each item the backup held by its hash (restoredOf), so no copy of the desk is kept for it. */
+function restoredOf(keys) {
+  const items = localItems(keys), out = {};
+  for (const item of Object.keys(items)) out[item] = sha(items[item]);
+  return out;
+}
 function restoredBack(ledger, local, backup, held, places) {
-  const back = {}, from = localItems(backup);
+  const back = {}, from = plain(backup) ? backup : {};
   for (const item of Object.keys(ledger)) {
     const e = ledger[item];
     if (!item.startsWith("k:") || heldBy(held, item)) continue;
     const now = has(local, item) ? local[item] : undefined;
-    if (now === undefined ? has(from, item) : now !== from[item]) continue;
+    if (now === undefined ? has(from, item) : sha(now) !== from[item]) continue;
     if (e.h === null) { if (now !== undefined) back[item] = null; continue; } /* plant:restored-removal */
     if (now !== undefined && sha(now) === e.h) continue;
     const there = places.map(p => p && p.items[item]).find(x => x && x.h === e.h && typeof x.v === "string");
@@ -760,5 +765,5 @@ function createStoreSync(o) {
   return { turn, merge, stop, state: () => state, channel: () => ch, running: () => !!ch, ledgered: () => !!state.rt && Object.keys(state.ledger).length > 0, resolve: choose, opened, untake, seated };
 }
 
-module.exports = { SYNC_NAME, SYNC_KIND, SETTINGS, LAYER_RE, CATALOG_RE, CATALOG_MAX, follows, isSetting, fileRel, syncRel, localItems, keyItems, createDeskBridge, syncRead, syncText,
+module.exports = { SYNC_NAME, SYNC_KIND, SETTINGS, LAYER_RE, CATALOG_RE, CATALOG_MAX, follows, isSetting, fileRel, syncRel, localItems, keyItems, restoredOf, createDeskBridge, syncRead, syncText,
   fieldsOf, layerText, mergeOnce, unapplied, restoredBack, resolve, createStoreSync, STORE_TEAM, storeTeamDoc, storeChannelOptions, sha };

@@ -7233,12 +7233,26 @@ const deskRefusedSeen = new Set();
 let deskUnkept = "";                           // a live desk.json that could not even be read
 let deskRestored = "";                         // when the backup this run opened was saved
 let deskIsNew = false;                         // no desk file at all, nor a backup: a first run
-/* The keys a backup gave, until the store's sync has taken back what the store holds past them (sync.cjs restoredBack); kept in
-   store/restored.json meanwhile, so a run that merges nothing hands them to the next start. */
+/* The items a backup gave, by hash (sync.cjs restoredOf), until the store's sync has taken back what the store holds past them (restoredBack);
+   kept in store/restored.json meanwhile, so a run that merges nothing hands them to the next start. A file that does not read as one is
+   kept aside beside it, named by its bytes, and the start goes on with no restore. */
+const DESK_RESTORED_KIND = "etiuda-desk-restored";
 let deskFromBackup = null;
 function deskRestoredKept() {
-  try { const v = JSON.parse(fs.readFileSync(storeSyncDir("restored.json"), "utf8")); return v && typeof v === "object" && !Array.isArray(v) ? v : null; }
-  catch { return null; }
+  const file = storeSyncDir("restored.json");
+  let buf;
+  try { buf = fs.readFileSync(file); } catch { return null; }
+  let v = null;
+  try { v = JSON.parse(buf.toString("utf8")); } catch { v = null; }
+  const items = v && v.kind === DESK_RESTORED_KIND && v.format === 1 && v.items && typeof v.items === "object" && !Array.isArray(v.items) ? v.items : null;
+  if (items && Object.keys(items).every(i => typeof items[i] === "string" && /^[0-9a-f]{64}$/.test(items[i]))) return items;
+  try { /* plant:restored-unread */
+    const to = storeSyncDir("restored.unread-" + crypto.createHash("sha256").update(buf).digest("hex").slice(0, 12) + ".json");
+    if (!fs.existsSync(to)) fs.writeFileSync(to, buf);
+    fs.unlinkSync(file);
+    console.error("etiuda: store/restored.json is not a restore this version can read, kept aside as " + path.basename(to));
+  } catch (e) { console.error("etiuda: store/restored.json could not be read or kept aside - " + e.message); }
+  return null;
 }
 function deskRestoredTaken() {
   deskFromBackup = null;
@@ -7308,8 +7322,8 @@ function readDesk() {
     deskRestored = (file === tried[0]) ? "" : String((doc && doc.saved) || "");
     if (!deskFromBackup) deskFromBackup = deskRestoredKept(); /* plant:restored-kept */
     if (file !== tried[0] && !deskFromBackup) {
-      deskFromBackup = Object.assign({}, keys);
-      try { fs.mkdirSync(storeSyncDir(), { recursive: true }); writeReplacing(storeSyncDir("restored.json"), JSON.stringify(deskFromBackup)); }
+      deskFromBackup = SyncLib().restoredOf(keys); /* plant:restored-hashed */
+      try { fs.mkdirSync(storeSyncDir(), { recursive: true }); writeReplacing(storeSyncDir("restored.json"), JSON.stringify({ kind: DESK_RESTORED_KIND, format: 1, items: deskFromBackup })); }
       catch (e) { console.error("etiuda: the restored desk's mark could not be kept - " + e.message); }
     }
     settleRefused(refused, unread, tried[0], doc);
