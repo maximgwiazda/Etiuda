@@ -10423,6 +10423,8 @@ function signinJoinOf(res) {
   if (res.status === 200 && j && j.ok === true && (j.state === "accepted" || j.state === "waiting")) return j.state; /* plant:join-answer */
   if (res.status === 403 && j && j.reason === "stale") return "stale"; /* plant:join-stale */
   if (res.status === 403 && j && j.reason === "signin") return "signin"; /* plant:join-signin */
+  /* "removed": the person was removed from the invitation's licence; the invitation goes, and only its owner or an administrator adds them again. */
+  if (res.status === 403 && j && j.reason === "removed") return "removed"; /* plant:join-removed */
   if (res.status === 409 && j && j.reason === "full") return "full"; /* plant:join-full */
   return "refused";
 }
@@ -11056,7 +11058,7 @@ function signinRelaySeatClear(how) {
 }
 function signinRelaySeat(held) {
   if (!signinRelaySeatTeam || !held) return "";
-  return held.said === "no-role" ? "removed" : "renew"; /* plant:relay-seat-removed */
+  return held.said === "no-role" || held.said === "removed" ? "removed" : "renew"; /* plant:relay-seat-removed */
 }
 /* The certificate a relay session carries: this desk's own, standing by the desk's rules, or none. */
 function signinSeatCert() {
@@ -11379,7 +11381,7 @@ async function signinJoinNow(n) {
     signinJoinKnockNow();
   }
   tellSignin();
-  return signinOfferSaid(inv, said) || (said === "accepted" || said === "waiting" ? { joined: said } : { refused: said === "stale" || said === "full" || said === "signin" ? said : "join" });
+  return signinOfferSaid(inv, said) || (said === "accepted" || said === "waiting" ? { joined: said } : { refused: said === "stale" || said === "full" || said === "signin" || said === "removed" ? said : "join" }); /* plant:join-removed-told */
 }
 /* After a renewal: the knock a waiting Join owes, at the door of its team the renewal handed, as an accepted Join knocks; the debt is
    written gone before the knock, so no later renewal knocks again. True where it knocked. */
