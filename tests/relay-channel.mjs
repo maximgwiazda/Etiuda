@@ -10382,12 +10382,20 @@ if (partOn("pGap")) {
       ["plant:admit-take-back", false, o => o.enrolled || !o.recWithdrawn, "gap1e lifting plant:admit-take-back leaves the key listed, and gap1 goes red"],
       ["plant:admit-off-list", false, o => o.enrolled || !o.recWithdrawn, "gap1f lifting plant:admit-off-list leaves the key listed, and gap1 goes red"],
       ["plant:admit-told", true, o => !o.enrolled || o.recWithdrawn, "gap3b lifting plant:admit-told lets a told desk's sign out take it off the team, and gap3 goes red"],
+      ["plant:admit-other-person", "switch", o => o.enrolled || !o.recWithdrawn, "gap4b lifting plant:admit-other-person enrols the next account on the earlier person's request, and gap4 goes red"],
     ];
     for (const [tag, told, red, line] of GAP_PLANTS) {
       if (PLANTS_OFF) { skip(line); continue; }
       let lifted = null;
       const p = await liftCore(tag, async () => red(lifted = await sceneGap(C, told)));
       check(p.turned && p.back, line + ": " + p.detail.split("\n")[0] + ", sha " + (p.back ? "unchanged" : "differs") + (lifted ? " " + JSON.stringify(lifted) : ""));
+    }
+    const askLine = "gap4c lifting plant:withdraw-with-seat, the switched desk's hello carries the next certificate without asking the withdrawal, and gap4 goes red";
+    if (PLANTS_OFF) skip(askLine);
+    else {
+      let lifted = null;
+      const p = await liftChannel("plant:withdraw-with-seat", async mod => { lifted = await sceneGap(mod, "switch"); return lifted.enrolled || !lifted.recWithdrawn; });
+      check(p.turned && p.back, askLine + ": " + p.detail.split("\n")[0] + ", sha " + (p.back ? "restored" : "differs") + (lifted ? " " + JSON.stringify(lifted) : ""));
     }
   } catch (e) {
     check(false, "gap harness: " + (e && e.stack ? e.stack : e));

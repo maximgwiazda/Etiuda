@@ -2632,7 +2632,11 @@ function createChannel(opts) {
      or ends. Still refused, a desk owing its request's withdrawal asks on that challenge for the session that takes it back alone. */
   async function seatHello(challenge, who) {
     const sig = crypto.sign(null, helloBytes(o.rt, challenge, who.keyId), who.privateKey).toString("hex");
-    const body = seat => Object.assign({ challenge, key: who.keyId, pub: who.public, sig }, seat ? { seat } : {});
+    /* A certificate-carrying hello from a desk owing its request's withdrawal asks for it too: where the certificate names another person
+       than the request's (a switch of account), the relay takes the request back rather than enrolling that person on it (relay/core.cjs byKey). */
+    let owes = false;
+    owes = !!owedWithdrawal(); /* plant:withdraw-with-seat */
+    const body = seat => Object.assign({ challenge, key: who.keyId, pub: who.public, sig }, seat ? { seat } : {}, seat && owes ? { withdraw: true } : {});
     const r = await seated(seat => call("POST", "session", { json: body(seat) }));
     if (refusalOf(r).reason !== "seat-lapsed" || !owedWithdrawal()) return r;
     const ask = await call("POST", "session", { json: Object.assign(body(null), { withdraw: true }) }); /* plant:withdraw-ask */
