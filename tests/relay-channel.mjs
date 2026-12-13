@@ -64,7 +64,7 @@ const nodeRequire = createRequire(import.meta.url);
 /* Machine policy is none. */
 const regOpts = { policy: null };
 const regStand = nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), regOpts);
-const EXPECTED = 514; /* 511 and gap4b, gap4c and het2b, the plants of the switch take-back and the seat file deletion; 509 and gap4 and het2, a switch inside the admit gap and the seat file after a sign out; 500 and the nine gap legs of a door request admitted before its withdrawal; 494 and the six het legs of a session kept past its account; 492 and rmd8e with its plant on the identity's listing check; 487 and rmd8c, rmd8d and the three plants on the mark and the root's identity; 486 and the one-file rmd8b; 482 and the four rmd legs of a mirror root made again; 475 and the seven rmd legs of the unlisted mirror; 584 less the legs that proved the invitation link, retired or rebuilt on the door; 412 checks and 63 skipped with plants off, three of them the link-gone legs (gone1 to gone3) */
+const EXPECTED = 513; /* 511 and gap4b and het2b, the plants of the switch take-back and the seat file deletion; 509 and gap4 and het2, a switch inside the admit gap and the seat file after a sign out; 500 and the nine gap legs of a door request admitted before its withdrawal; 494 and the six het legs of a session kept past its account; 492 and rmd8e with its plant on the identity's listing check; 487 and rmd8c, rmd8d and the three plants on the mark and the root's identity; 486 and the one-file rmd8b; 482 and the four rmd legs of a mirror root made again; 475 and the seven rmd legs of the unlisted mirror; 584 less the legs that proved the invitation link, retired or rebuilt on the door; 412 checks and 63 skipped with plants off, three of them the link-gone legs (gone1 to gone3) */
 
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 let asserted = 0, failed = 0, skipped = 0;
@@ -10389,13 +10389,6 @@ if (partOn("pGap")) {
       let lifted = null;
       const p = await liftCore(tag, async () => red(lifted = await sceneGap(C, told)));
       check(p.turned && p.back, line + ": " + p.detail.split("\n")[0] + ", sha " + (p.back ? "unchanged" : "differs") + (lifted ? " " + JSON.stringify(lifted) : ""));
-    }
-    const askLine = "gap4c lifting plant:withdraw-with-seat, the switched desk's hello carries the next certificate without asking the withdrawal, and gap4 goes red";
-    if (PLANTS_OFF) skip(askLine);
-    else {
-      let lifted = null;
-      const p = await liftChannel("plant:withdraw-with-seat", async mod => { lifted = await sceneGap(mod, "switch"); return lifted.enrolled || !lifted.recWithdrawn; });
-      check(p.turned && p.back, askLine + ": " + p.detail.split("\n")[0] + ", sha " + (p.back ? "restored" : "differs") + (lifted ? " " + JSON.stringify(lifted) : ""));
     }
   } catch (e) {
     check(false, "gap harness: " + (e && e.stack ? e.stack : e));

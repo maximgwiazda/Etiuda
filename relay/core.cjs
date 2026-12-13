@@ -1804,16 +1804,16 @@ function createCore(deps) {
       return no("not-enrolled"); /* plant:key-enrolled */
     }
     if (dev.pub !== b.pub) return no("bad-signature"); /* plant:key-sig */
-    /* A DESK TAKES BACK A DOOR REQUEST ADMITTED BEFORE IT WAS TOLD: the key's own hello asking for the withdrawal with no certificate,
-       or with one naming another person than the request's (a switch of account), its request bound and up, and the key never yet in a
-       session as enrolled (`told`), takes the key off the list and the request back (takenBack), and opens the session its withdrawal goes on. */
-    const bound = b.withdraw === true && !team.store ? boundInvite(b.key) : null;
-    let notItsPerson = b.seat === undefined;
-    notItsPerson = notItsPerson || (!!bound && !(plain(b.seat) && is(HEX64, b.seat.person) && personMark(team, b.seat.person) === bound.inv.person)); /* plant:admit-other-person */
+    /* A DESK TAKES BACK A DOOR REQUEST ADMITTED BEFORE IT WAS TOLD: the key's own hello asking for the withdrawal with no certificate, or
+       any hello carrying one that names another person than the request's (a switch of account), its request bound and up, and the key
+       never yet in a session as enrolled (`told`), takes the key off the list and the request back (takenBack), and opens the session its
+       withdrawal goes on, which reads nothing: the next person is never enrolled on the earlier one's request. */
+    const bound = (b.withdraw === true || b.seat !== undefined) && !team.store ? boundInvite(b.key) : null;
+    let notItsPerson = b.withdraw === true && b.seat === undefined;
+    notItsPerson = notItsPerson || (!!bound && b.seat !== undefined && !(plain(b.seat) && is(HEX64, b.seat.person) && personMark(team, b.seat.person) === bound.inv.person)); /* plant:admit-other-person */
     let takeBack = false;
     takeBack = !!bound && notItsPerson && bound.inv.door === true && bound.inv.uploaded === true && bound.inv.told !== true && bound.inv.pub === b.pub; /* plant:admit-take-back */
-    /* The certificate is set aside: the session is the withdrawal's alone, and the next person reads nothing on the earlier one's request. */
-    if (takeBack) return takenBack(Object.assign({}, b, { seat: undefined }), bound);
+    if (takeBack) return takenBack(Object.assign({}, b, { seat: undefined, withdraw: true }), bound);
     /* A store's desk is judged by its store certificate alone; any other desk by the team's seats, lapse first where they are the
        ordinary arm. */
     let storeOnly = false;
