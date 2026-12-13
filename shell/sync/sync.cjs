@@ -262,8 +262,8 @@ function mergeOnce(o) {
     }
     const lateHeld = !was && !joining && heldBy(joinHeld, item);
     /* Held when its account was seated and removed since, at its first merge: the person's removal, made over no other computer's entry,
-       so one standing elsewhere meets it as a conflict and is kept. */
-    if (!was && first && before && h === null && has(before, item) && untouched.indexOf(item) < 0) { /* an untouched sample is judged below */
+       so one standing elsewhere meets it as a conflict and is kept. After an ended store (state.ended) a removal stays on this computer. */
+    if (!was && first && before && st.ended !== true && h === null && has(before, item) && untouched.indexOf(item) < 0) { /* an untouched sample is judged below */
       const there = (o.theirs || []).filter(x => x.by !== me && x.items[item]).map(x => x.items[item]);
       ledger[item] = { h: null, by: me, t: Math.max(now, ...there.map(e => e.t + 1)), seen: {} }; /* plant:join-removed */
       continue;
@@ -432,9 +432,16 @@ function unapplied(prev, r, failed, local, me) {
      the desk refused is judged at the next merge as this one judged it, and not as a write made now. */
   if (prev && (!Object.keys(prev.ledger || {}).length || prev.unfinished === true)) {
     rest.unfinished = true;
-    for (const k of ["join", "before", "beforeHeld", "at"]) if (prev[k] !== undefined) rest[k] = prev[k];
+    for (const k of ["join", "before", "beforeHeld", "at", "ended"]) if (prev[k] !== undefined) rest[k] = prev[k];
   }
   return { state: Object.assign({ ledger, kept, untouched: still }, rest), patch: r.patch, copies: r.copies, own: placeOf(me, ledger, after), after, untouched: r.untouched, moved: r.moved };
+}
+
+/* Each item's hash as `ledger` names it, removals left out: what this computer held at its last merge. */
+function ledgerHashes(ledger) {
+  const out = {};
+  for (const item of Object.keys(ledger || {})) if (ledger[item] && typeof ledger[item].h === "string") out[item] = ledger[item].h;
+  return out;
 }
 
 /* A DESK READ FROM ITS BACKUP holds what it held then. Each desk item still as the backup had it, or missing where the backup lacked it,
@@ -627,7 +634,7 @@ function createStoreSync(o) {
       if (Object.keys(r.patch).length || r.copies.length) r = unapplied(state, r, o.apply(r.patch, r.copies), local, o.me.id); /* plant:unapplied */
       const was = state;
       state = Object.assign({ rt: state.rt }, r.state);
-      if (!Object.keys(state.ledger).length && was.join !== undefined) Object.assign(state, { join: was.join, before: was.before, beforeHeld: was.beforeHeld, at: was.at });
+      if (!Object.keys(state.ledger).length && was.join !== undefined) Object.assign(state, { join: was.join, before: was.before, beforeHeld: was.beforeHeld, at: was.at }, was.ended === true ? { ended: true } : {});
       /* What the own place holds that this state has not yet taken in (bytes not come, held, not put in place) stays in the place, written
          again as it stood, until it is taken or overtaken; then the place is this state's alone. */
       const pending = ownDoc ? Object.keys(ownDoc.items).filter(i => { const e = ownDoc.items[i], l = state.ledger[i]; return !(l && (same(l, e) || over(l, e))); }) : [];
@@ -684,8 +691,10 @@ function createStoreSync(o) {
     keysNow = look.keys; certNow = look.store;
     const fresh = state.rt !== look.keys.rt;
     /* A store adopted after the person ended the last one: its ledger is set aside, dated and kept, and the new store starts as a joining one,
-       so a Clear made while it stood ended is no removal published into the new store. Kept as it was where it cannot be set aside. */
-    if (fresh && look.ended === true && Object.keys(state.ledger).length && typeof o.aside === "function" && o.aside(state) !== false) state = { rt: "", ledger: {}, kept: state.kept }; /* plant:ended-fresh */
+       so a Clear made while it stood ended is no removal published into the new store. Kept as it was where it cannot be set aside. What it
+       held before is what the old ledger names, so a change made since its last merge, while ended, is its own and travels; a removal made
+       then stays on this computer (state.ended, mergeOnce). */
+    if (fresh && look.ended === true && Object.keys(state.ledger).length && typeof o.aside === "function" && o.aside(state) !== false) state = Object.assign({ rt: "", ledger: {}, kept: state.kept }, heldNow(), { before: ledgerHashes(state.ledger), ended: true }); /* plant:ended-fresh */
     /* A computer that has synced nothing adopting a store keeps whether it joins one it did not make, and what it held when its account was
        seated (seated, below), or now where none was kept (mergeOnce). */
     if (fresh) {

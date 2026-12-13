@@ -13,7 +13,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-sync-"));
-const EXPECTED = 96;
+const EXPECTED = 100;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -608,6 +608,27 @@ async function main() {
     const ok = bHad === "u1,u2" && ledgerKept && la.state === "on" && lb.state === "on" && !!newRt && newRt !== oldRt && ids(b) === "u1,u2" && heldAside;
     return { ok, detail: brief({ bHad, ledgerKept, newStore: !!newRt && newRt !== oldRt, a: ids(a), b: ids(b), asides: a.asides.length, heldAside }) };
   }
+  /* E3: after Off everywhere, a edits a card while the store stands ended; b turns On first and makes the new store, and a adopts it after.
+     The edit is a's own change since its last merge, so it stands on both. The control hands no ended flag, the ledger carried. */
+  async function editWhileEndedScene(ended) {
+    const { w, a, b } = await twoOn(ended ? "e3" : "e3c");
+    const L = "e3f9a1~Pack", EDIT = "Card u1 edited while ended";
+    const text = c => { try { const x = (JSON.parse(c.desk.keys[L] || "{}").custom || []).find(x => x.id === "u1"); return x ? x.t : "-"; } catch { return "?"; } };
+    a.desk.keys[L] = JSON.stringify({ custom: [{ id: "u1", t: "Card u1" }] });
+    await settle(a, b);
+    const bHad = text(b);
+    a.stopAll(); b.stopAll();
+    a.sealed.keys = null; b.sealed.keys = null; w.f.text = null;
+    w.R.clock.now += 3600e3;
+    a.desk.keys[L] = JSON.stringify({ custom: [{ id: "u1", t: EDIT }] });
+    w.R.clock.now += 3600e3;
+    const lb = await b.look(ended), la = await a.look(ended);
+    await b.look(ended);
+    await settle(a, b); await settle(b, a);
+    const keptOnA = a.kept.filter(k => k.item.indexOf("u1") >= 0).length;
+    const ok = bHad === "Card u1" && lb.state === "on" && la.state === "on" && text(a) === EDIT && text(b) === EDIT && a.asides.length === (ended ? 1 : 0);
+    return { ok, detail: brief({ bHad, bMade: lb.made, aMade: la.made, a: text(a), b: text(b), keptOnA, asides: a.asides.length }) };
+  }
 
   /* G5a: a catalog file and an edit another computer made that this one could not put in place (a write that failed, a patch refused)
      are not taken as taken: nothing is recorded as removed, the other computer keeps both, and they arrive once the desk takes them. */
@@ -1151,6 +1172,8 @@ async function main() {
     ["C13r", () => lateJoinScene(true), "the same with Etiuda quit and opened again on the open computer before its next look: the joiner's files are taken at that look"],
     ["E2", endedAdoptScene, "a Clear made while the store stood ended (Off everywhere), then a new store adopted: the old ledger is set aside, dated and kept, and the other computer keeps its cards"],
     ["E2c", () => endedAdoptScene(false), "the same with no Clear: the other computer keeps its cards"],
+    ["E3", () => editWhileEndedScene(true), "a card edited while the store stood ended, the other computer making the new store first: the edit stands on both"],
+    ["E3c", () => editWhileEndedScene(false), "the same handed no ended flag, the ledger carried: the edit stands on both"],
     ["C1a", raceScene, "two computers that each read back their own store both replace and the earlier store ends; the earlier computer adopts the folder's store at its next look and every edit it made reaches the new store"],
   ];
   for (const [id, scene, line] of LEGS) {
@@ -1190,7 +1213,7 @@ async function main() {
     ["removal never held taken as seen", "R1", lift("unseen-taken"), "a removal taken where the desk held nothing is read as seen, so the new file is made over it and no computer keeps it"],
     ["new file made over the removal", "R1", swap("was.by === me || unseen.has(item) ? Object.assign", "was.by === me ? Object.assign"), "the new file made over a removal its desk never held, so no computer keeps it"],
     ["refused first merge taken as finished", "U1", lift("first-unfinished"), "a first merge whose desk refused an item is taken as finished, so the next merge stamps the joiner's held setting now and it overrides the other computer's later one"],
-    ["joining knowledge dropped", "U1", swap('for (const k of ["join", "before", "beforeHeld", "at"]) if (prev[k] !== undefined) rest[k] = prev[k];', "/* dropped */"), "what the refused first merge knew of joining dropped, so the next merge stamps the joiner's held setting now"],
+    ["joining knowledge dropped", "U1", swap('for (const k of ["join", "before", "beforeHeld", "at", "ended"]) if (prev[k] !== undefined) rest[k] = prev[k];', "/* dropped */"), "what the refused first merge knew of joining dropped, so the next merge stamps the joiner's held setting now"],
     ["untouched removal judged as a join removal", "J4", swap(" && untouched.indexOf(item) < 0) {", ") {"), "after a first merge not finished, the person's removal of a sample the refused merge found untouched is made over no entry, so it meets the first computer's as a conflict instead of travelling"],
     ["kept let go in a conflict", "K15", swap("settled(item, null, top.filter(e => (mine && same(e, mine) ? ownOf(e, item) : valueOf(e, item)) !== undefined)); /* plant:kept-overtaken */", "settled(item, null, top); /* plant:kept-overtaken */"), "a kept version let go in a conflict for one whose bytes have not come"],
     ["kept let go early", "K15", swap("      if (mine && same(win, mine)) {\n        settled(item, win);", "      settled(item, win);\n      if (mine && same(win, mine)) {"), "a kept version let go for one whose bytes have not come, so it is kept nowhere"],
@@ -1226,6 +1249,8 @@ async function main() {
     ["store relist off", "C13o", lift("store-relist"), "the store's channel never lists again, so the joiner's files dropped before the roster named it never arrive"],
     ["adopt", "C1a", lift("adopt"), "the store adopted is not where this computer's place is written, so its edits stay in the ended store"],
     ["ended ledger carried", "E2", lift("ended-fresh"), "the ended store's ledger carried into the new store, so a Clear made meanwhile is published there and empties the other computer"],
+    ["held before read now", "E3", swap(", heldNow(), { before: ledgerHashes(state.ledger), ended: true }); /* plant:ended-fresh */", ", heldNow(), { ended: true }); /* plant:ended-fresh */"), "what the desk holds at the adoption taken as held before, so an edit made while ended gives way to the other computer's older card"],
+    ["removal while ended published", "E2", swap("!was && first && before && st.ended !== true && h === null", "!was && first && before && h === null"), "a Clear made while the store stood ended recorded as a removal at the first merge, so it empties the other computer"],
     ["unapplied", "G5a", swap("r = unapplied(state, r, o.apply(r.patch, r.copies), local, o.me.id); /* plant:unapplied */", "o.apply(r.patch, r.copies); /* plant:unapplied */"), "what the desk could not put in place is taken as taken, and the next merge removes it on the other computer"],
     ["held-kept", "G5b", lift("held-kept"), "an item left out for its size is recorded as removed"],
     ["held-value", "G5b", lift("held-value"), "a layer value past its cap is synced whole"],
