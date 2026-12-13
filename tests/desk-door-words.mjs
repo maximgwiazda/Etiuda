@@ -755,15 +755,15 @@ CASES.noName = (pg = P) => {
   const pl4 = panelHtml(pg, ended, "pl", opt);
   const ask = "Ask a team's lead\u2026";
   const askPl = "Popro\u015b lidera zespo\u0142u\u2026";
-  return en2.includes("once the team leader accepts the request") && en2.indexOf("once ,") < 0
-    && pl2.includes("po przyj\u0119ciu pro\u015bby przez lidera zespo\u0142u") && pl2.indexOf("przez ,") < 0
+  return en2.includes("once the team leader accepts the request.") && en2.indexOf("accepts the request:") < 0
+    && pl2.includes("po przyj\u0119ciu pro\u015bby przez lidera zespo\u0142u") && pl2.indexOf("lidera zespo\u0142u:") < 0
     && !textOf(en3).includes(ask) && en3.indexOf(">Ask <") < 0
     && !textOf(pl3).includes(askPl) && pl3.indexOf(">Popro\u015b: <") < 0
     && !textOf(en4).includes(ask) && !textOf(pl4).includes(askPl)
     && en5.includes("the seat on the team ended") && en5.indexOf("leads ended") < 0
     && pl5.includes("wygas\u0142o miejsce w zespole") && pl5.indexOf("kt\u00f3ry prowadzi") < 0
-    && en6.includes("waits for the team leader") && en6.indexOf("waits for ,") < 0
-    && pl6.includes("czeka na odpowied\u017a lidera zespo\u0142u") && pl6.indexOf("udzieli ,") < 0
+    && en6.includes("waits for the team leader.") && en6.indexOf("team leader:") < 0
+    && pl6.includes("czeka na odpowied\u017a lidera zespo\u0142u") && pl6.indexOf("lidera zespo\u0142u:") < 0
     && enTeam.includes("A seat on a team; it renews by itself") && enTeam.indexOf("on the team") < 0
     && plTeam.includes("Miejsce w zespole; odnawia si\u0119 samo") && plTeam.indexOf("zespole:") < 0;
 };
@@ -1148,17 +1148,18 @@ if (!PLANTS_OFF) {
   await plant("ddp24", SIGNIN_PATH,
     ["const opt={day:\"numeric\", month:\"long\"};", "const opt={day:\"numeric\", month:\"short\"};"],
     "doorDates");
-  /* The no-name forms: each ternary on the lead's name, put back to the named sentence alone. */
+  /* The no-name forms: each ternary on the lead's name, put back to the named sentence alone. The named sentences end in
+     ": {LEAD}.", so a named sentence drawn with no name shows as "...: ." and the checks look for the colon. */
   await plant("ddp20", SIGNIN_PATH,
     ["if(on===\"team\") return lead ? named(", "if(on===\"team\") return true ? named("],
     "noName");
-  await plant("ddp21", SIGNIN_PATH,
-    ["    lead ? fill(t(\"Catalogs open here again once {LEAD}", "    true ? fill(t(\"Catalogs open here again once {LEAD}"],
+  await plant("ddp21n", SIGNIN_PATH,
+    ["    lead ? fill(t(\"Trial ended on {DESK_END}. Catalogs open again once the team leader accepts the request: {LEAD}", "    true ? fill(t(\"Trial ended on {DESK_END}. Catalogs open again once the team leader accepts the request: {LEAD}"],
     "noName");
   await plant("ddp22", SIGNIN_PATH,
     ["return [\"\", teamName ? fill(t(\"A seat on the team {TEAM}; it renews by itself.\")", "return [\"\", true ? fill(t(\"A seat on the team {TEAM}; it renews by itself.\")"],
     "noName");
-  await plant("ddp23", SIGNIN_PATH,
+  await plant("ddp23n", SIGNIN_PATH,
     ["    lead ? fill(t(\"Trial, day {N} of 14. The request to join waits for the team leader: {LEAD}", "    true ? fill(t(\"Trial, day {N} of 14. The request to join waits for the team leader: {LEAD}"],
     "noName");
   await plant("ddp26", SIGNIN_PATH,
