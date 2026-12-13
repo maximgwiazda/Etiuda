@@ -24,7 +24,7 @@ const nodeRequire = createRequire(import.meta.url);
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 const MAIN = shellText(ROOT);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 273; /* x6o, x6r, x6l, x6a and their 6 plants retired after etiuda:open-set-aside was removed (278 before) */
+const EXPECTED = 274; /* x6o, x6r, x6l, x6a and their 6 plants retired after etiuda:open-set-aside was removed (278 before) */
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-store-shell-"));
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -794,6 +794,7 @@ async function ledgeredScene(src) {
   if (sync) sync.merge();
   await idle();
   const merged = T.storeView();
+  const mergedLedger = Object.keys(sync.state().ledger).length;
   const fileEnded = () => { try { return JSON.parse(fs.readFileSync(path.join(UD, "store.json"), "utf8")).ended === true; } catch { return null; } };
   const kept = T.storeState().ended !== true && fileEnded() !== true;
   await T.storeSetNow("here");
@@ -805,13 +806,17 @@ async function ledgeredScene(src) {
   await T.storeSetNow("on");
   const flight = T.get().storeFlight; if (flight) await flight;
   const again = T.storeView(), againFlag = T.storeState().ended === true, againFile = fileEnded();
+  /* The ended store's ledger is set aside, dated and kept, and the new store starts with none until its first merge. */
+  const asideDir = path.join(UD, "store", "ended"), asides = fs.existsSync(asideDir) ? fs.readdirSync(asideDir).filter(n => /^\d{4}-\d{2}-\d{2} \d{2}\.\d{2}\.\d{2}.*\.json$/.test(n)) : [];
+  const asideLedger = asides.length === 1 ? Object.keys((JSON.parse(fs.readFileSync(path.join(asideDir, asides[0]), "utf8")).ledger) || {}).length : -1;
+  const freshLedger = Object.keys(sync.state().ledger).length;
   const ok = !!sync && before.shown === true && before.on === true && before.ledgered === false && merged.on === true && merged.ledgered === true
-    && Object.keys(sync.state().ledger).length > 0 && kept
+    && mergedLedger > 0 && kept
     && here.on === false && here.ledgered === true && !hereEnded
     && ended.on === false && ended.ledgered === false && endedFlag && endedFile === true && ledgerKept
-    && again.on === true && again.ledgered === true && !againFlag && againFile !== true;
+    && again.on === true && again.ledgered === false && !againFlag && againFile !== true && asides.length === 1 && asideLedger > 0 && freshLedger === 0;
   return { ok, detail: brief({ before: before.line + "/" + before.ledgered, merged: merged.line + "/" + merged.ledgered, here: here.line + "/" + here.ledgered + "/" + hereEnded,
-    ended: ended.line + "/" + ended.ledgered + "/" + endedFlag + "/" + endedFile + "/ledger" + ledgerKept, again: again.line + "/" + again.ledgered + "/" + againFlag + "/" + againFile }) };
+    ended: ended.line + "/" + ended.ledgered + "/" + endedFlag + "/" + endedFile + "/ledger" + ledgerKept, again: again.line + "/" + again.ledgered + "/" + againFlag + "/" + againFile, asides: asides.length, asideLedger, freshLedger }) };
 }
 
 /* (t12) A START OFFLINE: a desk that synced, its sync state holding a kept version, starts again with its certificate standing and the
@@ -3478,7 +3483,7 @@ const PLANTS = [
   ["c", swap("  if (folder) signinFolderTake(io, folderRes || (signinTransient(folderFirst) ? folderFirst : { status: 0 }), p.id, now()); /* plant:folder-take-renew */\n",
     "  if (folder) signinFolderTake(io, folderRes || (signinTransient(folderFirst) ? folderFirst : { status: 0 }), p.id, now()); /* plant:folder-take-renew */\n  signinTrace(io, p.id, \"refresh\", \"ok\", { detail: String(JSON.parse(Buffer.from(folderRes.bytes).toString()).access_token) });\n"), "the token traced past the trace's own hiding"],
   ["e", swap("  if (!(d.relay === undefined || DOOR_RELAYS.installed.concat(DOOR_RELAYS.unpackaged).indexOf(d.relay) >= 0)) return null; /* plant:lab-relay */\n", ""), "a lab may name any relay"],
-  ["g", swap("  if (sync) sync.turn(look); /* plant:store-sync-turn */\n", ""), "the look's answer does not turn the sync"],
+  ["g", swap("  if (sync) sync.turn(look.state === \"on\" && wasEnded ? Object.assign({}, look, { ended: true }) : look); /* plant:store-sync-turn */\n", ""), "the look's answer does not turn the sync"],
   ["d4j", swap("seatless: !!held && ((!held.cert && !(held.freed > 0)) || held.said === \"full\"), full: s.full === true }); /* plant:store-view-room */", "seatless: false, full: false }); /* plant:store-view-room */"), "the row is told neither the room nor the seat"],
   ["d4k", swap("  if (!res || res.status !== 400) return \"owed\"; /* plant:store-end-never */", "  if (true) return \"owed\"; /* plant:store-end-never */"), "a 400 kept owed for ever"],
   ["d4k", swap("  signinTrace({ trace: SIGNIN_TRACE_ASKED ? line => console.error(line) : null }, held ? held.provider : \"\", \"store/end\", \"refused\", signinTraceSaid(res, []));\n", ""), "a 400 ends the retry with no line in the trace"],
@@ -3647,6 +3652,7 @@ const PLANTS = [
   ["z2", swap("    if (storeSyncing && Object.keys(rewind).length) storeSyncing.untake(rewind); /* plant:desk-untake */\n", ""), "what the sync took is not taken again once the page's write from a copy without it lands, so the next merge reads it as this computer's removal"],
   ["lg", swap(" row.ledgered = !!sy && sy.ledgered(); } /* plant:store-view-ledgered */", " row.ledgered = false; } /* plant:store-view-ledgered */"), "the row never says a ledger exists"],
   ["lg", swap("  if (row.shown && storeState().ended === true) row.ledgered = false; /* plant:store-view-ended */\n", ""), "an ended store still reads as a ledger that will merge"],
+  ["lg", swap("    aside: s => storeSyncAside(s),\n", ""), "an adopted store takes the ended store's ledger along, so the Clear made meanwhile is published into it"],
   ["lg", swap("  if (keys) s.ended = true; /* plant:store-ended-set */\n", ""), "Off everywhere does not mark the store ended"],
   ["lg", swap(" if (storeState().ended) { storeState().ended = false; storeSave(); } } /* plant:store-ended-clear */", " } /* plant:store-ended-clear */"), "a store adopted again leaves the ended mark standing"],
   ["z2", swap("    for (const k of w.dropped) delete patch[k];\n", ""), "a key the shell cleared whole is written back by the page's write from a copy that still held it"],

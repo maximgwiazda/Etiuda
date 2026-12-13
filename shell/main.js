@@ -12688,6 +12688,7 @@ async function storeRelayLeave(keys, me, sign) {
 }
 /* A look's answer kept: the state, the store certificate where it is on, the reason; the reason sayOnce would say kept in store.json. */
 function storeSettle(look) {
+  const wasEnded = storeState().ended === true;
   if (look.state === "ended") {
     const e = storeState();
     e.off = true; e.keys = ""; e.until = 0; e.ended = true;
@@ -12704,7 +12705,7 @@ function storeSettle(look) {
   if (until && until !== s.until) { s.until = until; save = true; }
   if (save) storeSave();
   const sync = storeSyncOf();
-  if (sync) sync.turn(look); /* plant:store-sync-turn */
+  if (sync) sync.turn(look.state === "on" && wasEnded ? Object.assign({}, look, { ended: true }) : look); /* plant:store-sync-turn */
   /* What waits to be said once from the account control, until the page says it showed it (etiuda:store-said). */
   if (first.say || r.say) storeSay = first.say || r.say;
   storeAgainAfter(look); /* plant:store-again */
@@ -13309,6 +13310,7 @@ function storeSyncOf() {
       const kept = Array.isArray(s.kept) ? s.kept.filter(k => !k.opened).length : 0;
       if (kept !== storeKeptTold) { storeKeptTold = kept; tellStore(); } /* plant:kept-told */
     },
+    aside: s => storeSyncAside(s),
     restored: () => deskFromBackup, restoredTaken: () => { deskFromBackup = null; },
     local: storeSyncLocal, held: () => storeSyncHeld, pristine: () => storeSyncPristine, moved: () => storeSyncMoved, merged: storeSyncMovedTaken, apply: storeSyncApply,
     saved: item => (Object.prototype.hasOwnProperty.call(deskSavedAt, item) ? deskSavedAt[item] : undefined), /* plant:saved-at-given */
@@ -13316,6 +13318,20 @@ function storeSyncOf() {
     pubOf: StoreLib().pubOf, canonBytes: C.signedBytes, now: Date.now,
   });
   return storeSyncing;
+}
+/* The ledger of an ended store, kept under a dated name beside the sync state (never deleted); false where it could not be written. */
+function storeSyncAside(state) {
+  try {
+    const d = new Date(), p = n => String(n).padStart(2, "0");
+    const base = d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + "." + p(d.getMinutes()) + "." + p(d.getSeconds());
+    fs.mkdirSync(storeSyncDir("ended"), { recursive: true });
+    for (let i = 1; ; i++) {
+      const file = storeSyncDir("ended", (i === 1 ? base : base + " (" + i + ")") + ".json");
+      if (fs.existsSync(file)) continue;
+      writeReplacing(file, JSON.stringify(state));
+      return true;
+    }
+  } catch (e) { console.error("etiuda: the ended store's ledger could not be kept - " + e.message); return false; }
 }
 /* The person's own catalog folder, or "" while the catalog folder is a team's (a relay team's mirror): a team's catalogs never
    enter the person's store and the person's never reach the team, the catalog files waiting meanwhile. */

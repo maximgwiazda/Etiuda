@@ -683,6 +683,9 @@ function createStoreSync(o) {
     if (!look || look.state !== "on" || !look.keys || !look.store) { stop(); return; }
     keysNow = look.keys; certNow = look.store;
     const fresh = state.rt !== look.keys.rt;
+    /* A store adopted after the person ended the last one: its ledger is set aside, dated and kept, and the new store starts as a joining one,
+       so a Clear made while it stood ended is no removal published into the new store. Kept as it was where it cannot be set aside. */
+    if (fresh && look.ended === true && Object.keys(state.ledger).length && typeof o.aside === "function" && o.aside(state) !== false) state = { rt: "", ledger: {}, kept: state.kept }; /* plant:ended-fresh */
     /* A computer that has synced nothing adopting a store keeps whether it joins one it did not make, and what it held when its account was
        seated (seated, below), or now where none was kept (mergeOnce). */
     if (fresh) {
