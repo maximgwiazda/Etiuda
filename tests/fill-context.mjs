@@ -197,11 +197,12 @@ eq("fc26", [say(bothForms, "pl", { intents: [englishOnly] }), say(bothForms, "pl
   (tryFill(bothForms, card(bothForms), true, "pl", ctx({ intents: [intent("t:empty", "", "")] })).match(/\u0003[^\u0004]+\u0004/g) || []).length],
   ["|Mail", "mailem oraz ze Zmiana|mailem oraz Zmiana", "typed|typed", "|", "|Mail", 2],
   "language fallback, mixed picks, typed text and the two marked empty forms");
-const inline = "z {SCENARIO_INSTRUMENTAL:a|b|c}";
-eq("fc27", [say(inline, "pl", { intents: [change] }), say(inline, "pl", { intents: [mail] }), say(inline, "pl", { intents: [change, mail] }),
-  say("Ze {SCENARIO_INSTRUMENTAL:a|b|c}", "pl", { intents: [mail, change] }), say(inline, "pl", { intentText: change.clause.pl }), say(inline, "pl"), say(inline, "en", { intents: [change] })],
-  ["ze a", "z a", "ze b", "Z b", "ze a", "z c", "z a"],
-  "z or ze before the inline instrumental agrees with the first picked scenario, in Polish alone");
+const inline = "z {SCENARIO_INSTRUMENTAL:szkołą|szkołami|mailem}";
+eq("fc27", [say(inline, "pl", { intents: [mail] }), say(inline, "pl", { intents: [mail, change] }), say(inline, "pl"),
+  say("Ze {SCENARIO_INSTRUMENTAL:mailem|mailami|mailem}", "pl", { intents: [change] }), say(inline, "pl", { intentText: change.clause.pl }),
+  say(inline, "en", { intents: [mail] })],
+  ["ze szkołą", "ze szkołami", "z mailem", "Z mailem", "ze szkołą", "z szkołą"],
+  "z or ze before the inline instrumental agrees with the words written in its place, in Polish alone");
 const retired = { list: ["INTENT", "TOPIC", "Z"].map(name => ({ name, rules: [{ when: [], write: { en: "old", pl: "stare" } }] })) };
 eq("fc28", [say("{INTENT}|{TOPIC}|{Z}|{INTENT:a|b}", "pl", { intents: [change], vars: retired }), say("{TOPIC} {Z}", "en", { vars: retired })],
   ["{INTENT}|{TOPIC}|{Z}|{INTENT:a|b}", "{TOPIC} {Z}"],
@@ -335,7 +336,7 @@ const PLANTS = [
   ["fc-instrumental-sibling", "fc25", "src/modules/intent-text.js", "  if(field===\"clause\") return \"\";"],
   ["fc-nominative-sibling", "fc26", "src/modules/intent-text.js", "  return read(\"clause\",l);"],
   ["fc-z", "fc05", "src/modules/intent-text.js", "    if(it && L===\"pl\") s=s.replace(SCENARIO_PREPOSITION, (_,prep,sp)=>prep+sp);"],
-  ["fc-z-inline", "fc27", "src/modules/intent-text.js", "  if(first) s=s;"],
+  ["fc-z-inline", "fc27", "src/modules/intent-text.js", "    return all;"],
   ["fc-retired", "fc28", "src/modules/variables.js", ""],
   ["fc-vars", "fc10", "src/modules/intent-text.js", "  const vars=null;"],
   ["fc-langs", "fc14", "src/modules/intent-text.js", "  const L=(X.langs.indexOf(inL)>-1)?inL:cardLang(m);"],

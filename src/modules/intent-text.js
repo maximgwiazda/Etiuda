@@ -160,7 +160,8 @@ const FILL_A="\u0001", FILL_B="\u0002", FILL_M_A="\u0003", FILL_M_B="\u0004",
    which is agreement in one language, so anywhere else the written word stays as written. Only a
    preposition written directly before the token agrees, and the engine never writes one: it
    supplies the decision and the catalog every word, the rule written beside {DAYPART}. */
-const SCENARIO_PREPOSITION=/(?<![\p{L}\p{M}\p{N}_])([zZ][eE]?)([^\S\r\n]+)(?=\{SCENARIO_INSTRUMENTAL([:}]))/gu;
+const SCENARIO_PREPOSITION=/(?<![\p{L}\p{M}\p{N}_])([zZ][eE]?)([^\S\r\n]+)(?=\{SCENARIO_INSTRUMENTAL\})/gu;
+const SCENARIO_INLINE=/(?<![\p{L}\p{M}\p{N}_])([zZ][eE]?)([^\S\r\n]+)\{SCENARIO_INSTRUMENTAL:([^{}]*)\}/gu;
 function scenarioPreposition(prep,words){
   const form=zForm(words);
   if(form.length===prep.length) return prep;
@@ -275,9 +276,13 @@ function fill(s,m,mark,inL,X){
     : (v=>String(v==null?"":v));
   let VF=null;
   const facts=()=>VF||(VF=varFacts(m,L,X));
-  /* The inline form writes the card's own words, so its z or ze agrees with the first picked scenario. */
-  const first=L==="pl" && s.includes("{SCENARIO_INSTRUMENTAL:") ? intentFirst(L,X) : "";
-  if(first) s=s.replace(SCENARIO_PREPOSITION, (all,prep,sp,form)=>form===":" ? scenarioPreposition(prep,first)+sp : all); /* plant:fc-z-inline */
+  /* The inline form writes the card's own words, so its z or ze agrees with the words it writes, picked
+     here as fillVariables below picks them. */
+  if(L==="pl" && s.includes("{SCENARIO_INSTRUMENTAL:")) s=s.replace(SCENARIO_INLINE, (all,prep,sp,arg)=>{
+    const def=catalogVariable("SCENARIO_INSTRUMENTAL",X.vars||null) || varBuiltin("SCENARIO_INSTRUMENTAL");
+    const written=varInlinePick("SCENARIO_INSTRUMENTAL",def,arg.split("|"),facts());
+    return written ? scenarioPreposition(prep,written)+sp+"{SCENARIO_INSTRUMENTAL:"+arg+"}" : all; /* plant:fc-z-inline */
+  });
   s=fillVariables(s,m,L,M,facts,X);
   /* {NAME} names the customer in full, for a card that mentions them rather than addressing them. */
   s=s.replace(/\{NAME\}/g, ()=>M(formatPaxName(X.pax),t("NAME")));
