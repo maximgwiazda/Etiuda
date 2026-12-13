@@ -199,7 +199,7 @@ const GRANT_KIND = "etiuda-relay-grant", DELEGATION_KIND = "etiuda-delegation";
 const GRANT_MAX_MS = 45 * 24 * 60 * 60 * 1000;
 /* The licence's privacy clause names every field a grant or store grant may carry, and each beyond the form is read here where a hello
    is decided (Studio's privacy-sends P1r holds the readers): a field added to either list changes that clause. */
-const GRANT_FIELDS =["kind", "format", "lead", "issued", "until", "paid", "sig", "via", "seats", "freed", "licence"];
+const GRANT_FIELDS = ["kind", "format", "lead", "issued", "until", "paid", "sig", "via", "seats", "freed", "licence"];
 /* A grant's seats: the licence its desks' certificates must name, and the latest instant the service saw a proof succeed for any person
    of it, no later than the grant's issue; or, as {licence, release: true}, the service's word that a team gated for that licence is
    released. */
