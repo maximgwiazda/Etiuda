@@ -486,7 +486,7 @@ function askLoose(go){
   el.setAttribute("data-side","none");
   el.innerHTML='<p>'+esc(t("Loading a catalog file erases the cards you made with no catalog loaded. Export them as a catalog file of their own first?"))+'</p>'
     +'<div class="tour-actions">'
-    +'<button type="button" class="btn" id="eLooseLoad">'+esc(t("Load anyway"))+'</button>'
+    +'<button type="button" class="btn" id="eLooseLoad">'+esc(t("Confirm"))+'</button>'
     +'<button type="button" class="btn primary" id="eLooseExport">'+esc(t("Export…"))+'</button></div>';
   cutLeaves();
   document.body.appendChild(el);

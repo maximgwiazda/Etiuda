@@ -35239,7 +35239,7 @@ What is typed here stays in this browser.`;
     el.id = "eLoose";
     el.setAttribute("role", "alertdialog");
     el.setAttribute("data-side", "none");
-    el.innerHTML = "<p>" + esc(t("Loading a catalog file erases the cards you made with no catalog loaded. Export them as a catalog file of their own first?")) + '</p><div class="tour-actions"><button type="button" class="btn" id="eLooseLoad">' + esc(t("Load anyway")) + '</button><button type="button" class="btn primary" id="eLooseExport">' + esc(t("Export…")) + "</button></div>";
+    el.innerHTML = "<p>" + esc(t("Loading a catalog file erases the cards you made with no catalog loaded. Export them as a catalog file of their own first?")) + '</p><div class="tour-actions"><button type="button" class="btn" id="eLooseLoad">' + esc(t("Confirm")) + '</button><button type="button" class="btn primary" id="eLooseExport">' + esc(t("Export…")) + "</button></div>";
     cutLeaves();
     document.body.appendChild(el);
     hangBubble(el, from, { leave: () => close() });
@@ -39606,7 +39606,7 @@ What is typed here stays in this browser.`;
     else if (warn) warn.remove();
     if (title) title.textContent = t("Replace catalog?");
     if (no) no.textContent = t("Keep current");
-    if (yes) yes.textContent = t("Load it");
+    if (yes) yes.textContent = t("Confirm");
   }
   function offerEditionHtml(name) {
     if (name.r == null) return name.e ? " · " + esc(name.e) : "";
@@ -39679,7 +39679,7 @@ What is typed here stays in this browser.`;
       catalogMacroCount(c),
       i,
       k
-    ) + "</div>") + "</div>" + changeHtml + '<p class="ec-sub">' + src.foundHtml + (updating ? " " + esc(t("Your own cards and edits are kept.")) : "") + "</p>" + (src.offTeam ? '<p class="ec-roster">' + esc(t("This file comes from outside the team.")) + "</p>" : "") + trustHtml(trustOfferLine(trustSettled(c), updating, trustLed(c))) + (fresh && !src.asked ? '<p class="ec-holds">' + esc(t("This desk carries on as it is until the update is loaded.")) + "</p>" : "") + '<div class="tour-actions"><button type="button" class="btn" id="ecNo">' + esc(t(olderSure ? "Keep the newer one" : replacing && !fresh ? "Keep current" : "Not now")) + '</button><button type="button" class="btn primary" id="ecYes">' + esc(t(olderSure ? "Open the older revision" : older ? "Load it anyway" : updating && !plain ? "Load the new revision" : replacing ? "Load it" : "Load catalog file")) + "</button></div>";
+    ) + "</div>") + "</div>" + changeHtml + '<p class="ec-sub">' + src.foundHtml + (updating ? " " + esc(t("Your own cards and edits are kept.")) : "") + "</p>" + (src.offTeam ? '<p class="ec-roster">' + esc(t("This file comes from outside the team.")) + "</p>" : "") + trustHtml(trustOfferLine(trustSettled(c), updating, trustLed(c))) + (fresh && !src.asked ? '<p class="ec-holds">' + esc(t("This desk carries on as it is until the update is loaded.")) + "</p>" : "") + '<div class="tour-actions"><button type="button" class="btn" id="ecNo">' + esc(t(olderSure ? "Keep the newer one" : replacing && !fresh ? "Keep current" : "Not now")) + '</button><button type="button" class="btn primary" id="ecYes">' + esc(t(olderSure ? "Open the older revision" : older ? "Load it anyway" : updating && !plain ? "Load the new revision" : "Confirm")) + "</button></div>";
     cutLeaves();
     if (fresh) {
       edWaiting = { c, src };

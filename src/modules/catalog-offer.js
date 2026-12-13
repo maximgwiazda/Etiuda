@@ -612,7 +612,7 @@ function offerPlainly(wrap,lower){
   else if(warn) warn.remove();
   if(title) title.textContent=t("Replace catalog?");
   if(no) no.textContent=t("Keep current");
-  if(yes) yes.textContent=t("Load it");
+  if(yes) yes.textContent=t("Confirm");
 }
 /* The edition beside the offered catalog's name: its rev, and the dated edition after it in the bubble's own dim, smaller
    type (.ec-ed); a catalog with no rev shows its dated edition plainly; one with neither, nothing. */
@@ -751,7 +751,7 @@ function eOfferCatalogDialog(c,src){
     +(fresh && !src.asked ? '<p class="ec-holds">'+esc(t("This desk carries on as it is until the update is loaded."))+'</p>' : '')
     +'<div class="tour-actions">'
     +'<button type="button" class="btn" id="ecNo">'+esc(t(olderSure?"Keep the newer one":replacing && !fresh?"Keep current":"Not now"))+'</button>'
-    +'<button type="button" class="btn primary" id="ecYes">'+esc(t(olderSure?"Open the older revision":older?"Load it anyway":updating && !plain?"Load the new revision":replacing?"Load it":"Load catalog file"))+'</button>'
+    +'<button type="button" class="btn primary" id="ecYes">'+esc(t(olderSure?"Open the older revision":older?"Load it anyway":updating && !plain?"Load the new revision":"Confirm"))+'</button>'
     +'</div>';
   cutLeaves();
   if(fresh){ edWaiting={c:c, src:src}; paintCatWaiting(); }

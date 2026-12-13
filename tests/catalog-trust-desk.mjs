@@ -1739,7 +1739,7 @@ async function parent() {
     const sameOffer = same76h.offers[0] || {}, otherOffer76 = other76h.offers[0] || {};
     check(boot76h.heldRev === 2 && boot76h.heldAtEnd === V2.V2_SIG_VALID && sameOffer.shown === false
       && otherOffer76.shown === true && JSON.stringify(otherOffer76.warn || []) === JSON.stringify([OLDER_SAID]) && otherOffer76.title === "Replace catalog?"
-      && otherOffer76.yes === "Load it" && other76h.heldRev === 2
+      && otherOffer76.yes === "Confirm" && other76h.heldRev === 2
       && ![boot76h, same76h, other76h].some(o => (o.errors || []).length),
       "76h the page's floor holds a lower rev under the held key and not one under another key the ring lists, which is offered plainly, not as older, saying it is older by its own edition number: "
       + JSON.stringify({ boot: boot76h.heldRev, sameKey: sameOffer.shown, otherKey: otherOffer76.shown, warn: (otherOffer76.warn || []).length,
@@ -1766,9 +1766,9 @@ async function parent() {
     /* OLDER IS A LOWER REV UNDER THE KEY THE HELD CATALOG VERIFIED UNDER. A Load of a lower rev of the held catalog's id, with
        what is held unverified, held under another key, held under the same key, and the same key id on a file that does not
        verify: only the third is called older. */
-    const plainly = o => o.shown === true && !(o.warn || []).length && o.title === "Replace catalog?" && o.yes === "Load it";
+    const plainly = o => o.shown === true && !(o.warn || []).length && o.title === "Replace catalog?" && o.yes === "Confirm";
     /* A lower rev not known for sure: offered as plainly, with the one sentence its own number allows (review 16's finding 6). */
-    const plainSaid = o => o.shown === true && JSON.stringify(o.warn || []) === JSON.stringify([OLDER_SAID]) && o.title === "Replace catalog?" && o.yes === "Load it";
+    const plainSaid = o => o.shown === true && JSON.stringify(o.warn || []) === JSON.stringify([OLDER_SAID]) && o.title === "Replace catalog?" && o.yes === "Confirm";
     const said76 = o => JSON.stringify({ shown: o.shown, title: o.title || "", warn: (o.warn || []).length, yes: o.yes || "", trust: o.trust || null });
     const lab76l = scenario([["catalogs/lamp-2.ec", sign(atRev(2, "2026-09-01"))], ["catalogs/etiuda-ring.json", ring],
       ["huge.ec", atRev(1e15, "2026-08-01")]]);
@@ -2464,7 +2464,7 @@ async function parent() {
     const lo82 = L82.offers[0] || {}, ko82 = K82.offers[0] || {};
     check(asked82(oo82) && same(oo82.roster, ["This file comes from outside the team."]) && oo82.title === "Updated catalog file found"
       && oo82.yes === "Load the new revision" && oo82.no === "Not now" && !O82.reloaded
-      && asked82(uo82) && uo82.title === "Replace catalog?" && uo82.yes === "Load it" && uo82.no === "Keep current"
+      && asked82(uo82) && uo82.title === "Replace catalog?" && uo82.yes === "Confirm" && uo82.no === "Keep current"
       && same(uo82.trust, ["The catalog loaded now is signed, and this revision is not."]) && !U82.reloaded
       && !lo82.shown && !L82.reloaded && asked82(ko82) && ko82.title === "Older catalog file found" && ko82.yes === "Open the older revision" && !K82.reloaded
       && !errs82(...o82.setup, O82, ...u82.setup, U82, ...l82.setup, L82, K82).length,
@@ -2477,7 +2477,7 @@ async function parent() {
     const f82 = teamEdition(["catalogs/lamp-b.ec", bend(sign(ed2()))]);
     const F82 = run(f82.lab, ["desk", "wire", "watch:catalogs/lamp-b.ec", "settle", "offer", "wait:2600"]);
     const fo82 = F82.offers[0] || {};
-    check(asked82(fo82) && fo82.title === "Replace catalog?" && fo82.yes === "Load it" && fo82.no === "Keep current"
+    check(asked82(fo82) && fo82.title === "Replace catalog?" && fo82.yes === "Confirm" && fo82.no === "Keep current"
       && (fo82.trust || []).some(l => CHANGED.test(l)) && !F82.reloaded && !errs82(...f82.setup, F82).length,
       "82f a higher rev naming the lead's key whose signature fails is asked about plainly and loads nothing: "
       + JSON.stringify({ title: fo82.title || "", yes: fo82.yes || "", no: fo82.no || "", trust: fo82.trust || null, started: F82.reloaded, errors: errs82(...f82.setup, F82) }));
