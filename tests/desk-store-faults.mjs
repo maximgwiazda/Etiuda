@@ -285,7 +285,7 @@ function f4() {
   const src = textOf("src/modules/local-memory.js");
   const LAYER = extractDecl(fs.readFileSync(path.join(ROOT, "src", "modules", "storage.js"), "utf8"), "const LAYER_KEYS=").replace(/^const LAYER_KEYS=/, "").replace(/;\s*$/, "");
   const markers = ["function catalogKeep(", "const CLEAR_KEEP_LAYER=", "const CLEAR_KEEP_PACK=", "function packKept(", "function keepKeys(", "function putBack(",
-    "let clearedHold=", "function clearedHeld(", "function clearLocalMemory(", "function bringBackCleared("];
+    "let clearedHold=", "function clearedHeld(", "function clearLocalMemory(", "function mergeById(", "function heldInto(", "function bringBackCleared("];
   const w = { ls: { "eab12~Pack": JSON.stringify({ custom: [{ id: "u1" }], searchMisses: 3 }), eLayers: "[\"eab12~\"]" }, ss: { eSessionTabs: "tabs-a" } };
   const F = new Function("E_CATALOG_STORE", "E_CATALOG_KEY", "E_NS", "nsKey", "hooks", "flushStats", "clearTimeout", "tabSaveTimer",
     "saveTabSession", "ssGet", "ssSet", "ssDel", "TAB_KEY", "lsGet", "lsSet", "lsDel", "eLayers", "offerUndo", "LAYER_KEYS", "edCatalogTaken",
@@ -334,6 +334,7 @@ const only = process.argv.slice(2);
 const swap = (from, to) => text => (text.split(from).length === 2 ? text.split(from).join(to) : null);
 const PLANTS = [
   ["f1", "shell/sync/sync.cjs", swap("      if (backup) { /* plant:restored-back */", "      if (false) { /* plant:restored-back */"), "a desk read from its backup merged as it stands, its missing card published as this computer's removal"],
+  ["f4", "src/modules/local-memory.js", swap("heldInto(k,was.keys[k],lsGet(k)); }); /* plant:bring-back-into */", "was.keys[k]; }); /* plant:bring-back-into */"), "Bring back puts the held layer back whole, over the card made since the clear"],
   ["f2", "shell/main.js", swap("deskBridge().write(page.from, keys, took, true); /* plant:desk-take-later */", "deskBridge().write(page.from, keys, took); /* plant:desk-take-later */"), "the page's write uses up what the sync took before the desk has it, so the refused write's retry gives nothing back"],
 ];
 try {

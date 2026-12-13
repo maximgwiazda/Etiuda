@@ -85,11 +85,38 @@ function clearLocalMemory(){
   hooks.restartDesk();
   offerUndo("Local changes cleared", ()=>{ if(clearedHold===was) clearedHold=null; putBack(was); }, null, from);
 }
+/* BRING BACK PUTS THE HELD LAYER INTO WHAT STANDS NOW, BY ID: a card, entry or member made since the clear stays beside what comes
+   back, and where both hold the same id the one made since stands. A list keeps the held order, then what is new. */
+function mergeById(held,now){
+  const plain=v=>!!v && typeof v==="object" && !Array.isArray(v);
+  if(Array.isArray(held) && Array.isArray(now)){
+    const idOf=x=>plain(x) && typeof x.id==="string" ? "o:"+x.id : typeof x==="string" ? "s:"+x : "j:"+JSON.stringify(x);
+    const byId=new Map(now.map(x=>[idOf(x),x]));
+    const out=held.map(x=>byId.has(idOf(x)) ? byId.get(idOf(x)) : x), ids=new Set(held.map(idOf));
+    now.forEach(x=>{ if(!ids.has(idOf(x))) out.push(x); });
+    return out;
+  }
+  if(plain(held) && plain(now)) return Object.assign({},held,now);
+  return now;
+}
+function heldInto(key,held,now){
+  if(held==null || now==null) return held==null ? now : held;
+  let h, n;
+  try{ h=JSON.parse(held); n=JSON.parse(now); }catch(e){ return held; }
+  if(!/Pack$/.test(key) || !h || typeof h!=="object" || Array.isArray(h) || !n || typeof n!=="object" || Array.isArray(n)) return JSON.stringify(mergeById(h,n));
+  const out=Object.assign({},h);
+  Object.keys(n).forEach(f=>{ out[f]=f in h ? mergeById(h[f],n[f]) : n[f]; });
+  return JSON.stringify(out);
+}
 function bringBackCleared(){
   const was=clearedHold;
   if(!was) return false;
   clearedHold=null;
-  putBack(was);
+  try{ hooks.flushPillState(); }catch(e){}
+  flushStats();
+  const into={keys:{}, tabs:was.tabs};
+  Object.keys(was.keys).forEach(k=>{ into.keys[k]=heldInto(k,was.keys[k],lsGet(k)); }); /* plant:bring-back-into */
+  putBack(into);
   return true;
 }
 /* THE QUESTION BEFORE THE CLEAR: Cancel holds the focus, so Enter and Escape both keep the changes. */
