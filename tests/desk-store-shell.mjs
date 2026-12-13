@@ -478,10 +478,11 @@ async function syncScene(src) {
 /* (jp) THE SAMPLE UNTOUCHED: the store's sync names the shipped sample in the person's folder as untouched, judged by its bytes as
    isTheSample judges it, so a computer joining a store takes the store's word on it (shell/sync/sync.cjs); a copy with one byte changed,
    whatever its name, is the person's own. The edition before this one stays the sample too, so a person's untouched copy of it is not
-   taken as their catalog: its bytes are read from the last commit that changed the shipped sample before its present bytes. */
+   taken as their catalog: its bytes are read from the last commit that changed the shipped sample before its present bytes, along the
+   first parents, so a fold's earlier edition is main's and not one a folded branch held on its way. */
 function earlierEdition(shipped) {
   const git = (args) => nodeRequire("node:child_process").execFileSync("git", args, { cwd: ROOT, maxBuffer: 1 << 26 });
-  for (const c of git(["log", "--format=%H", "--", "shell/sample-catalog.ec"]).toString("utf8").split("\n").filter(Boolean)) {
+  for (const c of git(["log", "--first-parent", "--format=%H", "--", "shell/sample-catalog.ec"]).toString("utf8").split("\n").filter(Boolean)) {
     const bytes = git(["show", c + "^:shell/sample-catalog.ec"]);
     if (!bytes.equals(shipped)) return bytes;
   }
