@@ -314,6 +314,19 @@ function carryAtBoot(){
   }
   tellCarried();
 }
+/* An edit another computer made to a card this edition lacks, taken with the page open (restart.js takeSyncedDesk): kept as an own
+   card and said as the next start would keep and say it. Returns whether anything moved. */
+function rescueSynced(){
+  if(!BASE_M.length) return false;
+  const alive=new Set(BASE_M.map(m=>m.id));
+  (pack.custom||[]).forEach(m=>{ if(m&&m.id) alive.add(m.id); });
+  const kept=rescueEdits(alive,(id,l)=>l,{}); /* plant:synced-rescue */
+  if(!kept) return false;
+  keepOwnShelves(BASE_CATS);
+  savePack();
+  sayCarried(kept,0);
+  return true;
+}
 function tellCarried(){
   let kept=bootKept, stars=bootStars;
   try{
@@ -321,6 +334,9 @@ function tellCarried(){
     ssDel(CARRIED);
     if(v){ kept+=v.kept|0; stars+=v.stars|0; }
   }catch(e){}
+  sayCarried(kept,stars);
+}
+function sayCarried(kept,stars){
   if(!kept && !stars) return;
   const say=[];
   if(kept) say.push(catalogCountsLine("Edited cards this catalog does not have are kept as your own: {CARDS}.",kept,0,0,0));
@@ -337,6 +353,7 @@ function tellCarried(){
 export {
   carryCardLayer,
   carryAtBoot,
+  rescueSynced,
   takeTeamText,
   teamTextTaken
 };

@@ -4,14 +4,12 @@
  *
  *   node tests/store-sync-faults-page.mjs
  *
- *   sfp2 an edit made on another computer to a card this desk's edition no longer has, with the card it was made against: shown at
- *        once as an own card, as the next start would show it
  *   sfp3 a layer taken from another computer for a catalog never opened here: Clear local changes takes it, and the export of own
  *        work carries it
  *   sfp3c its control, green today: the layer once listed
  *
  * Red while the faults stand, so a helper in tests/chain-split.mjs and on no chain; a leg joins the chain with its fix (sfp1 and its
- * control are tests/desk-synced.mjs ds14 and ds14c). */
+ * control are tests/desk-synced.mjs ds14 and ds14c, sfp2 is ds15). */
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -21,7 +19,7 @@ const E = require("./engine.js");
 const { seatPage } = require("./seat-page.js");
 const puppeteer = require("puppeteer-core");
 
-const EXPECTED = 3;
+const EXPECTED = 2;
 let fails = 0, checks = 0;
 const check = (ok, what, detail) => {
   checks++;
@@ -87,28 +85,6 @@ const packWith = (page, fn) => page.evaluate(src => {
   return { key, text: JSON.stringify(p) };
 }, fn.toString());
 
-/* sfp2: a pack arrives with an edit to a card this edition lacks, and the card it was made against (editBases, as pack.js keeps it). */
-async function departedScene() {
-  const page = await boot();
-  try {
-    const p = await packWith(page, p => {
-      const base = {};
-      const m = window.BASE_M[0];
-      Object.keys(m).forEach(k => { if (k.charAt(0) !== "_") base[k] = m[k]; });
-      base.id = "gone-card-1";
-      p.overrides = Object.assign({}, p.overrides, { "gone-card-1": { t: "Edited on the other computer" } });
-      p.editBases = Object.assign({}, p.editBases, { "gone-card-1": base });
-    });
-    await arrive(page, { [p.key]: p.text });
-    const shown = () => page.evaluate(() => [...document.querySelectorAll("#list .card")].some(c => c.textContent.indexOf("Edited on the other computer") >= 0));
-    const live = await shown();
-    await page.evaluate(() => window.restartDesk());
-    await page.evaluate(() => new Promise(r => requestAnimationFrame(() => setTimeout(r, 30))));
-    const afterStart = await shown();
-    return { ok: live && afterStart, detail: { shownAtOnce: live, shownAfterAStart: afterStart } };
-  } finally { await page.close(); }
-}
-
 /* sfp3: the other computer's layer for a catalog this desk never opened arrives; then Clear local changes, and the export of own work. */
 /* The control (listed): the same layer once listed, as opening its catalog here lists it, is exported and cleared today. */
 async function unopenedScene(listed) {
@@ -135,7 +111,6 @@ async function unopenedScene(listed) {
 try {
   browser = await puppeteer.launch({ executablePath: E.browserPath("chrome"), headless: true, args: ["--hide-scrollbars"], protocolTimeout: 120000 });
   const legs = [
-    ["sfp2", departedScene, "an edit from another computer to a card this edition lacks, with its base: shown at once as an own card, as the next start shows it"],
     ["sfp3", () => unopenedScene(false), "a layer taken for a catalog never opened here: the export of own work carries it and Clear local changes takes it"],
     ["sfp3c", () => unopenedScene(true), "the control, green today: that layer listed as opening its catalog lists it is exported and cleared"],
   ];

@@ -20,8 +20,11 @@
  *   ds11 the page sends the writes it owes, and waits for them, before a sign-in press that may seat another account over this desk
  *   ds14 an own intent selected, and an own intent before it deleted on another computer: the same intent stays selected (ds14c, the
  *        same deletion made here, its control)
+ *   ds15 an edit made on another computer to a card this desk's edition lacks, with the card it was made against: shown at once as an
+ *        own card, as the next start shows it
  * Plants: the page's take not shown (ds1 and ds2 red); a key the page owes taken over (ds5 red); the tells heard not recorded (ds10 red); the sign-in press before the writes owed (ds11 red); the screen in front not drawn
- * again (ds6 red); the selection not found again by id (ds14 red); in a copy of shell/main.js, the tell taken out (ds7 red), the product's
+ * again (ds6 red); the selection not found again by id (ds14 red); the edit to
+ * a card this edition lacks not kept as an own card (ds15 red); in a copy of shell/main.js, the tell taken out (ds7 red), the product's
  * sha unchanged.
  */
 import fs from "node:fs";
@@ -47,7 +50,7 @@ const check = (ok, what, detail) => {
 };
 const skip = what => { skipped++; console.log("  SKIP " + what); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const EXPECTED = 25;
+const EXPECTED = 27;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const MAIN = path.join(E.ROOT, "shell", "main.js");
 /* MAIN is hashed as the shell's code, main.js and the parts it requires (tests/shell-code.cjs). */
@@ -154,6 +157,29 @@ async function intentKept(here, name = "etiuda.html") {
     }
     const after = await page.evaluate(() => window.intentIdxs.map(i => window.intentIdAt(i)));
     return chosen.join() === "ui:second" && after.join() === "ui:second" ? "" : JSON.stringify({ chosen, after });
+  } finally { await page.close(); }
+}
+
+/* ds15: a pack arrives with an edit to a card this edition lacks, and the card it was made against (editBases, as pack.js keeps it).
+   "" where it shows at once and after a start in place. */
+async function departedShown(name = "etiuda.html") {
+  const page = await boot(name);
+  try {
+    const p = await packWith(page, p => {
+      const base = {};
+      const m = window.BASE_M[0];
+      Object.keys(m).forEach(k => { if (k.charAt(0) !== "_") base[k] = m[k]; });
+      base.id = "gone-card-1";
+      p.overrides = Object.assign({}, p.overrides, { "gone-card-1": { t: "Edited on the other computer" } });
+      p.editBases = Object.assign({}, p.editBases, { "gone-card-1": base });
+    });
+    await arrive(page, { [p.key]: p.text });
+    const shown = () => page.evaluate(() => [...document.querySelectorAll("#list .card")].some(c => c.textContent.indexOf("Edited on the other computer") >= 0));
+    const live = await shown();
+    await page.evaluate(() => window.restartDesk());
+    await page.evaluate(() => new Promise(r => requestAnimationFrame(() => setTimeout(r, 30))));
+    const afterStart = await shown();
+    return live && afterStart ? "" : JSON.stringify({ shownAtOnce: live, shownAfterAStart: afterStart });
   } finally { await page.close(); }
 }
 
@@ -384,6 +410,9 @@ async function main() {
   const ds14c = await intentKept(true);
   check(!ds14c, "ds14c the control: the same deletion made on this desk keeps the same intent selected", ds14c || undefined);
 
+  const ds15 = await departedShown();
+  check(!ds15, "ds15 an edit from another computer to a card this edition lacks, with its base: shown at once as an own card, as the next start shows it", ds15 || undefined);
+
   const ds6 = await screenDrawn("etiuda.html");
   check(!ds6, "ds6 Settings in front is drawn again with what arrived, not while its name field holds typing, and once the field lets go", ds6 || undefined);
 
@@ -479,6 +508,8 @@ async function main() {
     "p ds13 a desk not read taken as no host turns ds13 red");
   await pagePlant("intents", "setIntentIdxs(back(sel));", "void sel;", name => intentKept(false, name), r => !!r,
     "p ds14 the selection not found again by id when another computer's pack arrives turns ds14 red");
+  await pagePlant("rescue", "const kept = rescueEdits(alive, (id, l) => l, {});", "const kept = 0;", departedShown, r => !!r,
+    "p ds15 the edit to a card this edition lacks not kept when another computer's pack arrives turns ds15 red");
   await pagePlant("screen", 'if (screenOn === "settings") repaintScreen();', 'if (screenOn === "settings") void 0;', screenDrawn, r => !!r,
     "p ds6 the screen in front not drawn again turns ds6 red");
   {

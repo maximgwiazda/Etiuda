@@ -34382,6 +34382,7 @@ What is typed here stays in this browser.`;
   __export(card_carry_exports, {
     carryAtBoot: () => carryAtBoot,
     carryCardLayer: () => carryCardLayer,
+    rescueSynced: () => rescueSynced,
     takeTeamText: () => takeTeamText,
     teamTextTaken: () => teamTextTaken
   });
@@ -34728,6 +34729,19 @@ What is typed here stays in this browser.`;
     }
     tellCarried();
   }
+  function rescueSynced() {
+    if (!BASE_M.length) return false;
+    const alive = new Set(BASE_M.map((m) => m.id));
+    (pack.custom || []).forEach((m) => {
+      if (m && m.id) alive.add(m.id);
+    });
+    const kept = rescueEdits(alive, (id, l) => l, {});
+    if (!kept) return false;
+    keepOwnShelves(BASE_CATS);
+    savePack();
+    sayCarried(kept, 0);
+    return true;
+  }
   function tellCarried() {
     let kept = bootKept, stars = bootStars;
     try {
@@ -34739,6 +34753,9 @@ What is typed here stays in this browser.`;
       }
     } catch (e) {
     }
+    sayCarried(kept, stars);
+  }
+  function sayCarried(kept, stars) {
     if (!kept && !stars) return;
     const say = [];
     if (kept) say.push(catalogCountsLine("Edited cards this catalog does not have are kept as your own: {CARDS}.", kept, 0, 0, 0));
@@ -46499,6 +46516,7 @@ What is typed here stays in this browser.`;
     const heldAgain = packed ? intentsHeldById() : null;
     if (packed) takePack();
     if (heldAgain) heldAgain();
+    if (packed) rescueSynced();
     if (intents) setIntentOrderLoaded(false);
     if (packed || ordered) loadCatOrder();
     if (packed || ordered || intents) {

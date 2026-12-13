@@ -16,7 +16,7 @@ import { lsGet, eLayer, LAYER_KEYS } from "./storage.js";
 import { uiLang, translateChrome } from "./ui-lang.js";
 import { applyBootCatalog } from "./catalog-boot.js";
 import { syncLangSeg, applyLangUI } from "./lang-seg.js";
-import { carryAtBoot } from "./card-carry.js";
+import { carryAtBoot, rescueSynced } from "./card-carry.js";
 import { roleSel } from "./dom.js";
 import { loadCatOrder } from "./cat-set.js";
 import { renderFacts } from "./facts.js";
@@ -103,6 +103,7 @@ function takeSyncedDesk(keys){
   const heldAgain=packed ? intentsHeldById() : null;
   if(packed) takePack();
   if(heldAgain) heldAgain();
+  if(packed) rescueSynced();
   if(intents) setIntentOrderLoaded(false);
   if(packed || ordered) loadCatOrder();
   if(packed || ordered || intents){ rebuildCards(); drawPills(); drawIntentRail(); }
