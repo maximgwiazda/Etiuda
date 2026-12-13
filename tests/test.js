@@ -2828,6 +2828,25 @@ function catalogLangTests() {
   eq("eApplyCatalog hands the catalog's commentLang to that table",
      /setCommentLang\(c\.commentLang\)/.test(extractDecl(sourceText(), "function eApplyCatalog(")),
      true);
+
+  /* A saved override of "" clears a comment or a nominative, and never an instrumental: a blank
+     one reads the catalog's. rebuildIntents is lifted whole, its neighbours stubbed. */
+  const src = sourceText();
+  const R = new Function([
+    "const CONTENT_LANGS=", "const INTENT_TEXT_FIELDS=", "const INTENT_FIELD_KEY=", "const SW_EN=", "const SW_PL=",
+    "const SW_CMT=", "const SW_CMT_PL=", "const SW_TOPIC=", "const SW_TOPIC_PL=", "const SW_STORE=",
+    "function langColumn(", "function intentFieldKey(", "function intentStoreKeys(",
+    "const INTENT_BLANK_CLEARS=", "function rebuildIntents(",
+  ].map(m => extractDecl(src, m)).join("\n") + `
+    const BASE_N=1, BASE_STORE={en:["catalog clause"],pl:["klauzula"],cmt:["done"],cmtPl:["zrobione"],topic:["Lamp"],topicPl:["Lampa"]};
+    const pack={intentOverrides:{"i:0":{en:"",pl:"",cmt:"",topic:""}}}, intentOrder=[], intentIdxs=[];
+    const dropLabelStats=()=>{}, intentIdAt=i=>"i:"+i, intentCount=()=>BASE_N, intentOrderLoaded=true, loadIntentOrder=()=>[],
+      setIntentOrder=()=>{}, setIntentOrderLoaded=()=>{}, setIntentIdxs=()=>{}, isIntentHiddenIdx=()=>false,
+      syncIntentInput=()=>{}, hooks={syncIntentOrder(){},drawIntentRail(){}};
+    rebuildIntents();
+    return SW_STORE;`)();
+  eq("a blank instrumental override reads the catalog's, a blank comment or nominative clears",
+     [R.en[0], R.pl[0], R.cmt[0], R.topic[0], R.topicPl[0]], ["catalog clause", "klauzula", "", "", "Lampa"]);
 }
 
 /* Same catalog or a different one, and which storage namespace a build writes. The file's own

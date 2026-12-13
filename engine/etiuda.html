@@ -6383,7 +6383,7 @@ What is typed here stays in this browser.`;
     if (!map) return "";
     return Object.prototype.hasOwnProperty.call(map, l) ? map[l] : langColumn(field, l);
   }
-  var INTENT_BLANK_CLEARS = { clause: true, cmt: true, topic: true };
+  var INTENT_BLANK_CLEARS = { clause: false, cmt: true, topic: true };
   var SW_STORE = { en: SW_EN, pl: SW_PL, cmt: SW_CMT, cmtPl: SW_CMT_PL, topic: SW_TOPIC, topicPl: SW_TOPIC_PL };
   var BUILT_IN_KEYS = Object.keys(SW_STORE);
   function intentArr(field, l) {
