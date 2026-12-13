@@ -9056,7 +9056,7 @@ const CARD_B = {
           DL.edCatalogTaken(false);
           const queued = DL.edCanSave();
           desk();
-          const gone = [queued, said() === ({ intent: "This intent", card: "This card" })[place] + " is no longer in the catalog, so nothing here can be saved. The text can still be copied.",
+          const gone = [queued, said() === ({ intent: "This scenario", card: "This reply" })[place] + " is no longer in the catalog, so nothing here can be saved. The text can still be copied.",
             saveB.disabled, DL.edCanSave(), modalCard.fields()[0].value, DL.edResting()].join("|");
           subj = "B differs"; desk();
           return gone + "|" + [saveB.disabled, DL.edCanSave(), reopened].join("|");
@@ -9064,7 +9064,7 @@ const CARD_B = {
         const intent = one("intent"), card = one("card");
         fresh(); reset(); subj = "A"; openS("intent", ["x"]); modalCard.fields()[0].value = "typed";
         DL.edCatalogTaken(true); subj = "A2"; desk();
-        const edition = [/A newer revision changed this intent/.test(said()), saveB.disabled, DL.edCanSave()].join("|");
+        const edition = [/A newer revision changed this scenario/.test(said()), saveB.disabled, DL.edCanSave()].join("|");
         return eq([intent, card, edition].join(" || "),
           "false|true|true|false|typed here|true|true|false|0 || false|true|true|false|typed here|true|true|false|0 || true|false|true");
       });
@@ -9077,7 +9077,7 @@ const CARD_B = {
         modalCard.fields()[0].value = "typed";
         scrim();
         DL.edCatalogTaken(true); subj = "B"; desk();
-        const shown = [/A newer revision changed this card/.test(said()), resetB.disabled].join("|");
+        const shown = [/A newer revision changed this reply/.test(said()), resetB.disabled].join("|");
         const ev = { target: resetB, prevented: false, stopped: false, preventDefault() { this.prevented = true; }, stopPropagation() { this.stopped = true; } };
         (heard["capture:click"] || []).forEach(fn => fn(ev));
         const pressed = [ev.prevented && ev.stopped, reopened, modalCard.fields()[0].value, modalEl.hidden, DL.edDirty(), resetB.disabled].join("|");
@@ -9367,8 +9367,8 @@ const CARD_B = {
         const cm = rd("context-menu.js"), kd = rd("keydown.js"), tu = rd("tour.js"), tpl = fs.readFileSync(join(HERE, "..", "src", "template.html"), "utf8");
         const got = [
           /if\(target\.closest\("#modalCard"\)\) return editorRows\(target\);/.test(cm),
-          ['besideRows(pillRows(k, {desk:desk}), "Edit this category"', 'besideRows(intentRows(at, {desk:desk}), "Edit this intent"',
-            'besideRows(replyRows(id, null, {anchor:nx, note:false}), "Edit this card"'].filter(x => cm.indexOf(x) >= 0).length,
+          ['besideRows(pillRows(k, {desk:desk}), "Edit this category"', 'besideRows(intentRows(at, {desk:desk}), "Edit this scenario"',
+            'besideRows(replyRows(id, null, {anchor:nx, note:false}), "Edit this reply"'].filter(x => cm.indexOf(x) >= 0).length,
           cm.indexOf('const out=(rows||[]).map(r=>(r && r.key==="F2") ? Object.assign({}, r, {act:act}) : r);') >= 0
             && cm.indexOf("const act=()=>open();") >= 0,
           cm.indexOf('!(target.matches && target.matches("#meIntents input[type=checkbox]"))') >= 0,
