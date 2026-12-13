@@ -38529,6 +38529,22 @@ What is typed here stays in this browser.`;
     });
     return JSON.stringify(out);
   }
+  function tabsInto(held, now) {
+    if (held == null || now == null) return held == null ? now : held;
+    let h, n;
+    try {
+      h = JSON.parse(held);
+      n = JSON.parse(now);
+    } catch (e) {
+      return now;
+    }
+    if (!h || !Array.isArray(h.tabs) || !n || !Array.isArray(n.tabs)) return now;
+    const open = new Set(n.tabs.map((x) => x && x.id)), back = h.tabs.filter((x) => x && !open.has(x.id)), order = Array.isArray(n.order) ? n.order.slice() : n.tabs.map((x) => x.id);
+    back.forEach((x) => {
+      if (order.indexOf(x.id) < 0) order.push(x.id);
+    });
+    return JSON.stringify(Object.assign({}, n, { tabs: n.tabs.concat(back), order }));
+  }
   function bringBackCleared() {
     const was = clearedHold;
     if (!was) return false;
@@ -38538,7 +38554,12 @@ What is typed here stays in this browser.`;
     } catch (e) {
     }
     flushStats();
-    const into = { keys: {}, tabs: was.tabs };
+    clearTimeout(tabSaveTimer);
+    try {
+      saveTabSession();
+    } catch (e) {
+    }
+    const into = { keys: {}, tabs: tabsInto(was.tabs, ssGet(TAB_KEY)) };
     Object.keys(was.keys).forEach((k) => {
       into.keys[k] = heldInto(k, was.keys[k], lsGet(k));
     });

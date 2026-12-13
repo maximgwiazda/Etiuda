@@ -108,13 +108,25 @@ function heldInto(key,held,now){
   Object.keys(n).forEach(f=>{ out[f]=f in h ? mergeById(h[f],n[f]) : n[f]; });
   return JSON.stringify(out);
 }
+/* The tabs open now stay as they are, the one in front included; a tab saved at the clear and not open now is added after them. */
+function tabsInto(held,now){
+  if(held==null || now==null) return held==null ? now : held;
+  let h, n;
+  try{ h=JSON.parse(held); n=JSON.parse(now); }catch(e){ return now; }
+  if(!h || !Array.isArray(h.tabs) || !n || !Array.isArray(n.tabs)) return now;
+  const open=new Set(n.tabs.map(x=>x && x.id)), back=h.tabs.filter(x=>x && !open.has(x.id)), order=Array.isArray(n.order) ? n.order.slice() : n.tabs.map(x=>x.id);
+  back.forEach(x=>{ if(order.indexOf(x.id)<0) order.push(x.id); });
+  return JSON.stringify(Object.assign({},n,{tabs:n.tabs.concat(back), order:order}));
+}
 function bringBackCleared(){
   const was=clearedHold;
   if(!was) return false;
   clearedHold=null;
   try{ hooks.flushPillState(); }catch(e){}
   flushStats();
-  const into={keys:{}, tabs:was.tabs};
+  clearTimeout(tabSaveTimer);
+  try{ saveTabSession(); }catch(e){}
+  const into={keys:{}, tabs:tabsInto(was.tabs,ssGet(TAB_KEY))}; /* plant:bring-back-tabs */
   Object.keys(was.keys).forEach(k=>{ into.keys[k]=heldInto(k,was.keys[k],lsGet(k)); }); /* plant:bring-back-into */
   putBack(into);
   return true;

@@ -264,8 +264,8 @@ function f9() {
     + brief({ a: packOf(A), b: packOf(B), keptA: kept(A), keptB: kept(B) }));
 }
 
-/* (f4) BRING BACK AFTER NEW WORK: Clear, then a new own card, then Bring back local changes. Today the held layer is put back whole
-   over the pack, and the card made since is gone. local-memory.js's declarations run over a storage model, as tests/test.js runs them. */
+/* (f4) BRING BACK AFTER NEW WORK: Clear, then a new own card and a tab opened while the one open at the clear is closed, then Bring
+   back local changes. Today the held layer and the tabs saved at the clear are put back whole, and the card and the tab made since are gone. local-memory.js's declarations run over a storage model, as tests/test.js runs them. */
 function extractDecl(src, marker) {
   const at = src.indexOf(marker);
   if (at < 0) throw new Error("extractDecl: marker not found: " + marker);
@@ -285,8 +285,10 @@ function f4() {
   const src = textOf("src/modules/local-memory.js");
   const LAYER = extractDecl(fs.readFileSync(path.join(ROOT, "src", "modules", "storage.js"), "utf8"), "const LAYER_KEYS=").replace(/^const LAYER_KEYS=/, "").replace(/;\s*$/, "");
   const markers = ["function catalogKeep(", "const CLEAR_KEEP_LAYER=", "const CLEAR_KEEP_PACK=", "function packKept(", "function keepKeys(", "function putBack(",
-    "let clearedHold=", "function clearedHeld(", "function clearLocalMemory(", "function mergeById(", "function heldInto(", "function bringBackCleared("];
-  const w = { ls: { "eab12~Pack": JSON.stringify({ custom: [{ id: "u1" }], searchMisses: 3 }), eLayers: "[\"eab12~\"]" }, ss: { eSessionTabs: "tabs-a" } };
+    "let clearedHold=", "function clearedHeld(", "function clearLocalMemory(", "function mergeById(", "function heldInto(", "function tabsInto(", "function bringBackCleared("];
+  const w = { ls: { "eab12~Pack": JSON.stringify({ custom: [{ id: "u1" }], searchMisses: 3 }), eLayers: "[\"eab12~\"]" }, ss: {} };
+  const session = ids => JSON.stringify({ v: 1, tabs: ids.map(id => ({ id, pax: "" })), activeTabId: ids[ids.length - 1], order: ids, screens: [] });
+  w.ss.eSessionTabs = session(["t-a"]);
   const F = new Function("E_CATALOG_STORE", "E_CATALOG_KEY", "E_NS", "nsKey", "hooks", "flushStats", "clearTimeout", "tabSaveTimer",
     "saveTabSession", "ssGet", "ssSet", "ssDel", "TAB_KEY", "lsGet", "lsSet", "lsDel", "eLayers", "offerUndo", "LAYER_KEYS", "edCatalogTaken",
     "originOf", "document",
@@ -298,10 +300,15 @@ function f4() {
   F.clearLocalMemory();
   const cleared = JSON.parse(w.ls["eab12~Pack"] || "{}");
   w.ls["eab12~Pack"] = JSON.stringify(Object.assign({}, cleared, { custom: [{ id: "u2" }] }));
+  w.ss.eSessionTabs = session(["t-b"]);
   const brought = F.bringBackCleared();
   const ids = (JSON.parse(w.ls["eab12~Pack"] || "{}").custom || []).map(x => x.id).sort();
-  check(brought === true && ids.join() === "u1,u2",
-    "f4 Bring back local changes after a card made since the clear keeps that card beside the ones brought back: " + brief({ brought, ids }));
+  let tabs = null;
+  try { tabs = JSON.parse(w.ss.eSessionTabs); } catch { tabs = null; }
+  const tabIds = tabs && Array.isArray(tabs.tabs) ? tabs.tabs.map(x => x.id).join() : "", front = tabs ? tabs.activeTabId : "";
+  check(brought === true && ids.join() === "u1,u2" && tabIds === "t-b,t-a" && front === "t-b",
+    "f4 Bring back local changes after a card made and a tab opened since the clear keeps both beside the ones brought back, the tab in front staying in front: "
+    + brief({ brought, ids, tabIds, front }));
 }
 
 /* (f5) A RESET THAT CANNOT DISARM: the pass completes but the pending marker will not unlink that once. Today the pass answers done,
@@ -335,6 +342,7 @@ const swap = (from, to) => text => (text.split(from).length === 2 ? text.split(f
 const PLANTS = [
   ["f1", "shell/sync/sync.cjs", swap("      if (backup) { /* plant:restored-back */", "      if (false) { /* plant:restored-back */"), "a desk read from its backup merged as it stands, its missing card published as this computer's removal"],
   ["f4", "src/modules/local-memory.js", swap("heldInto(k,was.keys[k],lsGet(k)); }); /* plant:bring-back-into */", "was.keys[k]; }); /* plant:bring-back-into */"), "Bring back puts the held layer back whole, over the card made since the clear"],
+  ["f4", "src/modules/local-memory.js", swap("tabs:tabsInto(was.tabs,ssGet(TAB_KEY))}; /* plant:bring-back-tabs */", "tabs:was.tabs}; /* plant:bring-back-tabs */"), "Bring back puts the tabs saved at the clear back whole, over the tab opened since"],
   ["f5", "shell/desk-reset.cjs", swap("  if (doc.done === true) {", "  if (false) {"), "a marker the finished pass could not remove is read as a reset still to run, so the next start deletes the desk made since"],
   ["f2", "shell/main.js", swap("deskBridge().write(page.from, keys, took, true); /* plant:desk-take-later */", "deskBridge().write(page.from, keys, took); /* plant:desk-take-later */"), "the page's write uses up what the sync took before the desk has it, so the refused write's retry gives nothing back"],
 ];
