@@ -4918,6 +4918,7 @@ body.e-take-drag .modal-card.ed-modal{translate:0 28px;scale:.985}
 /* REWORD ON A CARD (card-reword.js): the menu's acts on the fill, its line under the field; and the card while a rewording
    stands, its slabs' own line dashed, the chip over its words and Approve and Revert at its lower right. */
 .rw-bub .rw-bacts{display:grid;grid-template-columns:repeat(2,minmax(max-content,1fr));justify-content:stretch;margin:0 0 8px;padding:0;border:0}
+.rw-bub .rw-bacts>button:last-child:nth-child(odd){grid-column:1/-1}
 .rw-bub .rw-bline{margin:8px 0 0;font-size:12.5px}
 .card.rw-on>.txt{border-style:dashed;border-color:var(--accent)}
 :root:not([data-theme=light]) .card.rw-on>.txt::after{content:none}

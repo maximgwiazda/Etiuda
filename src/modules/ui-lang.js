@@ -122,21 +122,20 @@ UI_STRINGS.pl={
   "Friendlier":"Przyjaźniej",
   "More compassionate":"Bardziej empatycznie",
   "More formal":"Bardziej oficjalnie",
-  "Into Polish":"Na polski",
-  "Into English":"Na angielski",
-  "A press sends only the words above to {ADDRESS}, your organisation's AI service.":"Kliknięcie wysyła tylko powyższe słowa do {ADDRESS}, usługi AI organizacji.",
+  "More natural":"Bardziej naturalnie",
+  "Translate":"Przetłumacz",
   "You selected":"Zaznaczony tekst",
   "Sent to {ADDRESS}: only the words you selected. Read the result before you send it.":"Do {ADDRESS} trafiły tylko zaznaczone słowa. Wynik należy przeczytać przed wysłaniem.",
   "Enter puts it in place of your selection":"Enter wstawia go w miejsce zaznaczenia",
   "Back to the replies":"Wróć do odpowiedzi",
   "Waiting for the service at {ADDRESS}…":"Oczekiwanie na usługę pod adresem {ADDRESS}…",
-  "Reword":"Przeredaguj",
-  "Reword this card":"Przeredaguj tę kartę",
-  "Or say how, then press Enter":"Albo opis zmiany, potem Enter",
+  "Paraphrase":"Sparafrazuj",
   "Or say how, then Enter":"Albo opis zmiany, potem Enter",
-  "Sends this card's words to {ADDRESS}. The card itself changes only if you approve the result.":"Wysyła treść tej karty do {ADDRESS}. Sama karta zmieni się tylko po zatwierdzeniu wyniku.",
-  "Reworded: {ACT}":"Przeredagowano: {ACT}",
-  "Reworded as described":"Przeredagowano według opisu",
+  "The reply itself changes only if you approve the result.":"Odpowiedź zmieni się tylko po zatwierdzeniu wyniku.",
+  "Paraphrased: {ACT}":"Sparafrazowano: {ACT}",
+  "Paraphrased as described":"Sparafrazowano według opisu",
+  "Spelling fixed":"Poprawiono pisownię",
+  "Translated: {LANGUAGE}":"Przetłumaczono: {LANGUAGE}",
   "Not saved.":"Niezapisane.",
   "Shown until Etiuda is next opened, unless you approve it.":"Widoczne do ponownego uruchomienia Etiudy, chyba że zostanie zatwierdzone.",
   "Approve":"Zatwierdź",
@@ -154,16 +153,16 @@ UI_STRINGS.pl={
   "The service at {ADDRESS} failed three times in a row, so Etiuda waits before asking it again; nothing was sent. The card is as it was.":"Usługa pod adresem {ADDRESS} zawiodła trzy razy z rzędu, więc Etiuda odczeka, zanim znów się do niej zwróci; nic nie zostało wysłane. Karta pozostała bez zmian.",
   "These words are over 4000 characters, more than can be sent, so nothing was sent. Your words are as you wrote them.":"Tekst ma ponad 4000 znaków, więcej, niż można wysłać, więc nic nie zostało wysłane. Zaznaczony tekst pozostał bez zmian.",
   "These words are over 4000 characters, more than can be sent, so nothing was sent. The card is as it was.":"Tekst ma ponad 4000 znaków, więcej, niż można wysłać, więc nic nie zostało wysłane. Karta pozostała bez zmian.",
-  "Rewording is turned off on this computer, so nothing was sent. Your words are as you wrote them.":"Przeredagowanie jest wyłączone na tym komputerze, więc nic nie zostało wysłane. Zaznaczony tekst pozostał bez zmian.",
-  "Rewording is turned off on this computer, so nothing was sent. The card is as it was.":"Przeredagowanie jest wyłączone na tym komputerze, więc nic nie zostało wysłane. Karta pozostała bez zmian.",
+  "Paraphrasing and translation are turned off on this computer, so nothing was sent. Your words are as you wrote them.":"Parafrazowanie i tłumaczenie są wyłączone na tym komputerze, więc nic nie zostało wysłane. Zaznaczony tekst pozostał bez zmian.",
+  "Paraphrasing and translation are turned off on this computer, so nothing was sent. The reply is as it was.":"Parafrazowanie i tłumaczenie są wyłączone na tym komputerze, więc nic nie zostało wysłane. Odpowiedź pozostała bez zmian.",
   "The organisation's model is no longer set, so nothing was sent. Your words are as you wrote them.":"Model organizacji nie jest już ustawiony, więc nic nie zostało wysłane. Zaznaczony tekst pozostał bez zmian.",
   "The organisation's model is no longer set, so nothing was sent. The card is as it was.":"Model organizacji nie jest już ustawiony, więc nic nie zostało wysłane. Karta pozostała bez zmian.",
-  "Rewording is not available just now, so nothing was sent. Your words are as you wrote them.":"Przeredagowanie jest teraz niedostępne, więc nic nie zostało wysłane. Zaznaczony tekst pozostał bez zmian.",
-  "Rewording is not available just now, so nothing was sent. The card is as it was.":"Przeredagowanie jest teraz niedostępne, więc nic nie zostało wysłane. Karta pozostała bez zmian.",
+  "Paraphrasing and translation are not available just now, so nothing was sent. Your words are as you wrote them.":"Parafrazowanie i tłumaczenie są teraz niedostępne, więc nic nie zostało wysłane. Zaznaczony tekst pozostał bez zmian.",
+  "Paraphrasing and translation are not available just now, so nothing was sent. The reply is as it was.":"Parafrazowanie i tłumaczenie są teraz niedostępne, więc nic nie zostało wysłane. Odpowiedź pozostała bez zmian.",
   "The result came back empty, so it is not shown. The card is as it was; another try may do better.":"Wynik nadszedł pusty, więc nie został pokazany. Karta pozostała bez zmian; kolejna próba może się udać.",
-  "One of this card's alternatives came back with no words, so the result is not shown. The card is as it was; another try may do better.":"Jeden z wariantów karty wrócił bez treści, więc wynik nie został pokazany. Karta pozostała bez zmian; kolejna próba może się udać.",
-  "Rewording":"Przeredagowanie",
-  "Reword on cards and Your own words? in Quick replies send the card's words or the selected words to the organisation's model at {ADDRESS}, only when pressed. Turned off, both buttons are hidden and nothing is sent.":"Przyciski Przeredaguj na kartach i Własne słowa? w Szybkich odpowiedziach wysyłają treść karty albo zaznaczony tekst do modelu organizacji pod adresem {ADDRESS}, tylko po kliknięciu. Po wyłączeniu oba przyciski są ukryte i nic nie jest wysyłane.",
+  "One of this reply's alternatives came back with no words, so the result is not shown. The reply is as it was; another try may do better.":"Jeden z wariantów odpowiedzi wrócił bez treści, więc wynik nie został pokazany. Odpowiedź pozostała bez zmian; kolejna próba może się udać.",
+  "Paraphrasing and translation":"Parafrazowanie i tłumaczenie",
+  "Paraphrase on a reply and Your own words? in Quick replies send the reply's text or the selected words to the organisation's model at {ADDRESS}, only when pressed. Turned off, they are hidden and nothing is sent.":"Przycisk Sparafrazuj przy odpowiedzi i Własne słowa? w Szybkich odpowiedziach wysyłają treść odpowiedzi albo zaznaczony tekst do modelu organizacji pod adresem {ADDRESS}, tylko po kliknięciu. Po wyłączeniu są ukryte i nic nie jest wysyłane.",
   "Press":"Naciśnij",
   "{KEY} clears the search and the intents and shows every card.":"{KEY} czyści wyszukiwanie i intencje i pokazuje wszystkie karty.",
   "Etiuda is ready for its first replies.":"Etiuda czeka na pierwsze odpowiedzi.",
@@ -1134,7 +1133,7 @@ UI_STRINGS.pl={
   "The organisation's":"Model organizacji",
   "The built-in model works on this computer only.":"Wbudowany model działa wyłącznie na tym komputerze.",
   "The search text, the selected message the suggestions are made from and up to 12 short pieces of the cards being ranked are sent to {HOST}, and nowhere else.":"Tekst wyszukiwania, zaznaczona wiadomość, z której powstają propozycje, i najwyżej 12 krótkich fragmentów porządkowanych kart trafiają do {HOST} i nigdzie indziej.",
-  "The search text, the selected message the suggestions come from, and up to 12 short pieces of the cards being ranked are sent to {HOST} and nowhere else. So are the words or card to reword, when pressed.":"Tekst wyszukiwania, zaznaczona wiadomość, z której powstają propozycje, i najwyżej 12 krótkich fragmentów porządkowanych kart trafiają do {HOST} i nigdzie indziej. Po kliknięciu trafia tam też tekst albo karta do przeredagowania.",
+  "The search text, the selected message the suggestions come from, and up to 12 short pieces of the cards being ranked are sent to {HOST} and nowhere else. So are the words or reply to paraphrase, correct or translate, when pressed.":"Tekst wyszukiwania, zaznaczona wiadomość, z której powstają propozycje, i najwyżej 12 krótkich fragmentów porządkowanych kart trafiają do {HOST} i nigdzie indziej. Po kliknięciu trafia tam też tekst albo odpowiedź do sparafrazowania, poprawienia albo przetłumaczenia.",
   "Set by the organisation":"Ustawione przez organizację",
   "Whoever manages Etiuda for the organisation can change this.":"Zmienić to może osoba, która zarządza Etiudą w organizacji.",
   "Group Policy names an AI service setting Etiuda cannot use, so it is ignored: {NAME}":"Zasady grupy ustawiają dla usługi AI wartość, której Etiuda nie może użyć, więc zostaje pominięta: {NAME}",
@@ -1171,9 +1170,9 @@ UI_STRINGS.pl={
   "The organisation's model at {HOST} ranks the search and the suggestions. The search text, the selected message the suggestions are made from, and up to 12 short pieces of the cards being ranked are sent there.":"Model organizacji pod adresem {HOST} ustala kolejność wyszukiwania i propozycji. Trafia tam tekst wyszukiwania, zaznaczona wiadomość, z której powstają propozycje, i najwyżej 12 krótkich fragmentów porządkowanych kart.",
   "The organisation's model at {HOST} ranks the search. The search text is sent there, with up to 12 short pieces of the cards being ranked.":"Model organizacji pod adresem {HOST} ustala kolejność wyszukiwania. Trafia tam tekst wyszukiwania, razem z najwyżej 12 krótkimi fragmentami porządkowanych kart.",
   "The organisation's model at {HOST} ranks the suggestions. The selected message they are made from is sent there, with up to 12 short pieces of the cards being ranked.":"Model organizacji pod adresem {HOST} ustala kolejność propozycji. Trafia tam zaznaczona wiadomość, z której powstają, razem z najwyżej 12 krótkimi fragmentami porządkowanych kart.",
-  "At your press, the words or the card you ask it to reword go there too.":"Po kliknięciu trafia tam też tekst albo karta do przeredagowania.",
-  "The organisation's model at {HOST} is set, and with both switches and Rewording off, nothing is sent to it.":"Model organizacji pod adresem {HOST} jest ustawiony, a przy wyłączonych obu przełącznikach i Przeredagowaniu nic do niego nie trafia.",
-  "The organisation's model at {HOST} is set. With both switches off, only the words or the card you ask it to reword are sent to it, at your press.":"Model organizacji pod adresem {HOST} jest ustawiony. Przy wyłączonych obu przełącznikach trafia do niego tylko, po kliknięciu, tekst albo karta do przeredagowania.",
+  "At your press, the words or the reply you ask it to paraphrase, correct or translate go there too.":"Po kliknięciu trafia tam też tekst albo odpowiedź do sparafrazowania, poprawienia albo przetłumaczenia.",
+  "The organisation's model at {HOST} is set, and with both switches and Paraphrasing and translation off, nothing is sent to it.":"Model organizacji pod adresem {HOST} jest ustawiony, a przy wyłączonych obu przełącznikach oraz Parafrazowaniu i tłumaczeniu nic do niego nie trafia.",
+  "The organisation's model at {HOST} is set. With both switches off, only the words or the reply you ask it to paraphrase, correct or translate are sent to it, at your press.":"Model organizacji pod adresem {HOST} jest ustawiony. Przy wyłączonych obu przełącznikach trafia do niego tylko, po kliknięciu, tekst albo odpowiedź do sparafrazowania, poprawienia albo przetłumaczenia.",
   "organisation's model not answering, built-in model ranking":"model organizacji nie odpowiada, kolejność ustala model wbudowany",
   "{HOST} has not answered three times in a row, so the built-in model ranks on this computer, sending nothing, and the desk asks {HOST} again in a minute.":"{HOST} nie odpowiedział trzy razy z rzędu, więc kolejność ustala model wbudowany na tym komputerze, niczego nie wysyłając, a stanowisko zapyta {HOST} ponownie za minutę.",
   "organisation's model not answering, word matches only":"model organizacji nie odpowiada, tylko dopasowanie słów",
@@ -1945,6 +1944,14 @@ function t(en){
   const tab=UI_STRINGS[uiLang()];
   return (tab && tab[en]!=null) ? tab[en] : en;
 }
+/* A language's name in the interface language with its first letter capitalised, the code in capitals where the browser has no name
+   for it. The Quick replies window draws the same rule from its own page (shell/picker-host.cjs rwName). */
+function langName(code, ui){
+  const c=String(code==null?"":code), u=ui||uiLang();
+  let n="";
+  try{ n=new Intl.DisplayNames([u],{type:"language",fallback:"none"}).of(c)||""; }catch(e){ n=""; }
+  return n ? n.charAt(0).toLocaleUpperCase(u)+n.slice(1) : c.toUpperCase();
+}
 /* AN ACT THAT CAN BE UNDONE HAPPENS AT ONCE, and this toast offers the way back: the toast's green pill at the foot of
    the window, over any dialog, until another act replaces it or UNDO_MS passes. A caller that has not done the act yet
    passes `lapse`. It runs when this offer ends without Undo: the wait, Escape, or a later act taking the toast. `undo`
@@ -2406,6 +2413,7 @@ export {
   uiLang,
   systemUiLang,
   t,
+  langName,
   offerUndo,
   takeStandingUndo,
   dismissStandingUndo,
