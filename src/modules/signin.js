@@ -427,6 +427,8 @@ const SIGNIN_REASON_SAID=["stale","no-role","signin-notallowed","unreached","sig
    signed in that failed, which leaves the desk signed in as it was; else a refusal the shell kept from a renewal or Check now. */
 function signinTold(v){
   if(!v || !v.signedIn) return null;
+  /* A sign-in refused as removed from the licence says the removal's words, the sign-in still offered for when the account is added again. */
+  if(v.said==="removed") return {kind:"pressed", say:signinRemovedWords(), providers:true, acts:[]}; /* plant:told-removed */
   if(v.said==="signin-other") return {kind:"pressed", say:signinSay("signin-other", v), acts:[{act:"choose", label:t("Try again"), solid:true}]}; /* plant:told-other */
   if(FAIL_FIRST.indexOf(v.said)>=0) return {kind:"pressed", say:[t("The new sign-in did not finish."), named(t("This computer stays signed in with the account it had. {REASON}"),"{REASON}",
     SIGNIN_REASON_SAID.indexOf(v.said)>=0 ? signinSay(v.said, v)[0] : "").trim()],
@@ -529,7 +531,7 @@ function deskDoorLines(ds){
     fill(t("Etiuda works on this computer until {DATE}, then stops. A purchase, or a team leader adding this account, restores the seat."), {"{DATE}":until})];
   /* Signed out everywhere: the designer's line, in place of the lead's. */
   if(ds.state==="freed" && ds.out) return [t("An administrator has signed this account out everywhere."), t("Sign in again to continue.")]; /* plant:door-lines-out */
-  /* Removed from the licence: a sign-in with the same account is refused until the owner or an administrator adds it again. */
+  /* Removed from the licence: the renewal has stopped; a sign-in stays offered, refused with these words until the account is added again. */
   if(ds.state==="freed" && ds.removed) return signinRemovedWords(); /* plant:door-lines-removed */
   if(ds.state==="freed") return [t("This account's seat on the team has been taken back."), /* plant:door-lines-freed */
     t("Ask the team leader for a new invitation to this email address, then sign in again.")];
@@ -726,7 +728,6 @@ function doorLaterHtml(v, ds){
   /* A freed or replaced seat holds no refresh token, so Check now would ask nothing, and the note's promise of it would not hold: only a sign-in. */
   const freed=ds.state==="freed";
   const replaced=ds.state==="replaced";
-  /* Removed from the licence, the same account's sign-in is refused, so the quiet press offers another account (door-freed-again). */
   let acts="";
   if(managedFull) acts=doorPress(t("Check now"), true, "check");
   else if(replaced) acts=doorPress(t("Sign in again"), true, "another"); /* plant:door-replaced-again */
@@ -737,7 +738,7 @@ function doorLaterHtml(v, ds){
   }
   /* Where no order page is set the person with no seat is told what brings one. */
   const note=buyOffered() || managedFull || freed || replaced ? "" : '<p class="sgn-cap door-nobuy">'+esc(t("Buying is not available in this build of Etiuda. A team leader's invitation gives a seat and appears here."))+'</p>'; /* plant:door-nobuy-line */
-  const quiet=managedFull ? [] : replaced ? [doorTextPress(t("Sign out"), "out")] : [doorTextPress(freed && !ds.removed ? t("Sign in again") : t("Use another account"), "another"), doorTextPress(t("Sign out"), "out")]; /* plant:door-freed-again */
+  const quiet=managedFull ? [] : replaced ? [doorTextPress(t("Sign out"), "out")] : [doorTextPress(freed ? t("Sign in again") : t("Use another account"), "another"), doorTextPress(t("Sign out"), "out")]; /* plant:door-freed-again */
   const out=ds.state!=="waiting" && !managedFull;
   const wayOut=out ? '<div class="door-out"><button type="button" class="btn" data-door-save>'+esc(t("Save your own work as files…"))+'</button><p class="sgn-cap">'+esc(t("What this account made here can still be saved as files, in a folder of your choice: its own cards, its edits to a catalog's cards, and the flags it raised. Catalogs themselves are not saved."))+'</p></div>' : "";
   const p=signinParts(v), address=accountAddress();
@@ -827,8 +828,7 @@ function signinDoorOf(v){
   const told=signinTold(v), toldDoor=()=>({moment:told.kind, ident, say:told.say, providers:told.providers ? v.offered : undefined, acts:told.acts.concat([acct])});
   if(told && told.kind==="pressed") return toldDoor();
   /* This account's seat taken back: said as the door says it, with the providers to sign in again. */
-  /* Removed from the licence, the same account's sign-in is refused, so none is offered. */
-  if(v.freed>0 && deskDoorState(v).state==="freed"){ const fds=deskDoorState(v), fp=deskDoorLines(fds); return {moment:"freed", ident, heading:fp[0], line:fp[1], providers:fds.removed ? undefined : v.offered, acts:[acct]}; } /* plant:freed-moment */
+  if(v.freed>0 && deskDoorState(v).state==="freed"){ const fp=deskDoorLines(deskDoorState(v)); return {moment:"freed", ident, heading:fp[0], line:fp[1], providers:v.offered, acts:[acct]}; } /* plant:freed-moment */
   /* Another computer took this computer's place: said as the door says it, with the providers to sign in again. */
   if(v.refused==="replaced" && deskDoorState(v).state==="replaced"){ const rp=deskDoorLines(deskDoorState(v)); return {moment:"replaced", ident, heading:rp[0], line:rp[1], providers:v.offered, acts:[acct]}; } /* plant:replaced-moment */
   /* The relay refused this desk's seat: what that means to the person, never a fault of the team or its lead. */

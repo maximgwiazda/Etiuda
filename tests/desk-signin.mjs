@@ -6283,7 +6283,7 @@ CASES.signedOutDoor = async (s, page) => {
 };
 /* REMOVED FROM THE LICENCE: the service's "removed" (the record's case "removed") ends the seat as a freeing does and drops the refresh
    token, so the next renewal asks neither the provider nor the service; the door says the designer's words for it, EN and PL, screen and
-   panel, and offers no sign-in with the same account; a first sign-in refused so says the same words, its way on another account. */
+   panel, and still offers a sign-in, so a person added again returns at once; a sign-in refused so says the same words. */
 const REMOVED_EN = ["This account was removed from this licence, so Etiuda cannot be used with it.",
   "The licence's owner or an administrator can add it again. Your work stays on this computer."];
 const REMOVED_PL = ["To konto zostało usunięte z tej licencji, więc nie można z nim korzystać z Etiudy.",
@@ -6304,6 +6304,7 @@ CASES.removedDoor = async (s, page) => {
   const view = s.signinViewOf(back, viewFacts({ last: NOW + 30 * DAY_MS }));
   const v = pg.signinRead(view), ds = pg.deskDoorState(v), pair = pg.deskDoorLines(ds), screen = words(pg.firstSigninHtml(v)), panel = pg.signinDoor(v);
   const first = pg.signinDoor(pg.signinRead({ offered: ["microsoft", "google"], said: "removed" }));
+  const againPanel = pg.signinDoor(pg.signinRead(Object.assign({}, view, { said: "removed" })));
   storage.lsSet("eUiLang", "pl");
   let plPair = null, plScreen = "";
   try { plPair = pg.deskDoorLines(pg.deskDoorState(v)); plScreen = words(pg.firstSigninHtml(v)); } finally { storage.lsSet("eUiLang", "en"); }
@@ -6314,7 +6315,10 @@ CASES.removedDoor = async (s, page) => {
     noRenewal: io2.asked.length === 0 && io2.posted.length === 0 && !!next.held && next.held.cert === null,
     said: ds.state === "freed" && pair[0] === REMOVED_EN[0] && pair[1] === REMOVED_EN[1] && screen.indexOf(REMOVED_EN[0]) >= 0 && screen.indexOf(REMOVED_EN[1]) >= 0
       && screen.indexOf(FREED_EN[0]) < 0 && !!panel && panel.moment === "freed" && panel.heading === REMOVED_EN[0] && panel.line === REMOVED_EN[1],
-    noSameSignIn: !!panel && panel.providers === undefined && screen.indexOf("Sign in again") < 0 && screen.indexOf("Use another account") >= 0,
+    signInOffered: !!panel && JSON.stringify(panel.providers) === JSON.stringify(v.offered) && v.offered.length > 0 && screen.indexOf("Sign in again") >= 0
+      && screen.indexOf("Sign out") >= 0,
+    /* The press refused again while the removed seat is held: the same words, the sign-in still offered. */
+    again: !!againPanel && JSON.stringify(againPanel.say) === JSON.stringify(REMOVED_EN) && JSON.stringify(againPanel.providers) === JSON.stringify(v.offered),
     first: !!first && first.moment === "refused" && first.heading === REMOVED_EN[0] && first.line === REMOVED_EN[1]
       && JSON.stringify(first.acts.map(a => a.label)) === JSON.stringify(["Use another account"]),
     pl: !!plPair && plPair[0] === REMOVED_PL[0] && plPair[1] === REMOVED_PL[1] && plScreen.indexOf(REMOVED_PL[0]) >= 0 && plScreen.indexOf(REMOVED_PL[1]) >= 0,
@@ -6678,7 +6682,7 @@ const LEGS = [
   ["dsfe3", "freedDoor", "a freed desk's door says this account's seat on the team has been taken back and how a lead brings it back, EN and PL, screen and panel, with Sign in again; another stop is told as before"],
   ["dsfe7", "signedOutDoor", "signed out everywhere: the service's signin with why signed-out ends the seat as a freeing does, kept in the file and the view, and the door says the designer's line for it, EN and PL, screen and panel; a lead's freeing after a sign-in says the lead's lines"],
   ["dsfe8", "removedDoor", "removed from the licence: the service's removed ends the seat as a freeing does and drops the refresh token, so the next renewal asks"
-    + " nothing; the door says the designer's words, EN and PL, screen and panel, with no sign-in of the same account offered; a first sign-in refused so says them too"],
+    + " nothing; the door says the designer's words, EN and PL, screen and panel, with a sign-in still offered; a sign-in refused so says them too"],
   ["dsfe4", "freedOthers", "every other refusal, the wait, the service's none (ended as before) and a provider's refusal keep the certificate working and stamp nothing"],
   ["dsfe5", "noRoleFreed", "a no-role answer frees the seat as a lead's act does: certificate and doors set aside, freed stamped with the desk's time, refresh token dropped, a sign-in asked, said no-role; with no certificate held nothing is stamped"],
   ["dsfe6", "noRoleDoor", "a seat freed by no-role has the stop's door state and the renewal moment saying the no-role refusal, never the freed state; a lead's freed seat keeps the freed state"],
@@ -7625,7 +7629,7 @@ if (!PLANTS_OFF) {
   await plantPage("dsfep10", ["|| ds.state===\"freed\") return doorLaterHtml(v, ds); /* plant:door-later-freed */", ") return doorLaterHtml(v, ds);"], "freedDoor");
   /* was: Check now among the quiet presses, and the quiet list pushed a press at a time; the designed door puts Check now beside Buy a licence. */
   await plantPage("dsfep13", ["    if(!checkFilled && !freed) acts+=doorPress(t(\"Check now\"), !buyOffered(), \"check\"); /* plant:door-freed-nocheck */", "    if(!checkFilled) acts+=doorPress(t(\"Check now\"), !buyOffered(), \"check\");"], "freedDoor");
-  await plantPage("dsfep11", ["[doorTextPress(freed && !ds.removed ? t(\"Sign in again\") : t(\"Use another account\"), \"another\"),", "[doorTextPress(t(\"Use another account\"), \"another\"),"], "freedDoor");
+  await plantPage("dsfep11", ["[doorTextPress(freed ? t(\"Sign in again\") : t(\"Use another account\"), \"another\"),", "[doorTextPress(t(\"Use another account\"), \"another\"),"], "freedDoor");
   await plantPage("dsfep12", ["  if(v.freed>0 && deskDoorState(v).state===\"freed\"){", "  if(false){"], "freedDoor");
   /* Signed out everywhere (dsfe7): each line that carries the why from the answer to the door, planted alone. */
   await plant("dsfep14", ["  const why = reason === \"signin\" && j.why === \"signed-out\" ? { why: \"signed-out\" } : {}; /* plant:why-read */", "  const why = {};"], "signedOutDoor");
@@ -7645,8 +7649,8 @@ if (!PLANTS_OFF) {
   await plantPage("dsfep27", ["  if(ds.state===\"freed\" && ds.removed) return signinRemovedWords();", "  if(false) return signinRemovedWords();"], "removedDoor");
   await plantPage("dsfep28", ["    case \"removed\": /* plant:removed-say */", "    case \"removed-not\":"], "removedDoor");
   await plantPage("dsfep29", ["\"signin-notassigned\",\"removed\"]; /* plant:removed-another */", "\"signin-notassigned\"];"], "removedDoor");
-  await plantPage("dsfep30", ["providers:fds.removed ? undefined : v.offered", "providers:v.offered"], "removedDoor");
-  await plantPage("dsfep31", ["doorTextPress(freed && !ds.removed ? t(", "doorTextPress(freed ? t("], "removedDoor");
+  await plantPage("dsfep30", ["providers:v.offered, acts:[acct]}; } /* plant:freed-moment */", "providers:undefined, acts:[acct]}; } /* plant:freed-moment */"], "removedDoor");
+  await plantPage("dsfep31", ["  if(v.said===\"removed\") return {kind:\"pressed\",", "  if(false) return {kind:\"pressed\","], "removedDoor");
   /* A trial's person the licence bought after it had no seat for (dstf1 to dstf4): each line that carries the refusal or the left entry, planted alone. */
   await plant("dstfp1", ["waiting: j.reason === \"waiting\" || j.reason === \"trial-full\", trialFull: j.reason === \"trial-full\", askLead,", "waiting: j.reason === \"waiting\", trialFull: j.reason === \"trial-full\", askLead,"], "trialFullRead");
   await plant("dstfp2", ["trialFull: j.reason === \"trial-full\", askLead,", "trialFull: false, askLead,"], "trialFullRead");
