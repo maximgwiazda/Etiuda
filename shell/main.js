@@ -12744,7 +12744,7 @@ function storeRoom(reason) {
 /* NO SEAT: the renewal refused for want of a free seat ("full"), or answered with no certificate on a computer that has synced (it
    holds the store's keys). A freed seat ("signin") is the sign-in's own moment, as the paused line's rule says. */
 function storeView() {
-  storeMine();
+  const mine = storeMine();
   const held = signinSaidOf(signinState().held), s = storeState(), synced = !!s.keys, who = storeWho(held);
   /* No store offered: the row is not shown, so nothing is said of sync (storeOffered). */
   const provider = held && storeOffered() && signinOffered().some(p => p.id === held.provider) && (held.cert || synced) ? held.provider : ""; /* plant:row-offer */
@@ -12759,6 +12759,8 @@ function storeView() {
     seatless: !!held && ((!held.cert && !(held.freed > 0)) || held.said === "full"), full: s.full === true }); /* plant:store-view-room */
   /* What the page says once about the set-aside, until it says it showed it (etiuda:store-said). */
   if (row.shown && storeAsideSay) row.aside = storeAsideSay; /* plant:store-view-aside */
+  /* Whether this account's sync state holds a ledger that will merge: a clear made now is published at the next merge, once sync is on. */
+  if (row.shown) { const sy = mine ? storeSyncOf() : null; row.ledgered = !!sy && sy.ledgered(); } /* plant:store-view-ledgered */
   return row;
 }
 function tellStore() {

@@ -921,7 +921,7 @@ await checkAsync("L19 the clear's Undo puts back the override, the own card, the
 
 /* WITH SYNC ON, THE CLEAR SAYS WHAT IT DOES TO THE ACCOUNT'S COMPUTERS: the designer's words stand in the row, the question, the toast and the
    bring-back row, in both languages; with sync off (or a store not yet carrying the changes) the old words stand. */
-const SYNC_VIEW = line => ({ shown: true, line, on: true, held: false, why: "", since: 0, say: "", aside: "", at: 0 });
+const SYNC_VIEW = (line, ledgered = true, extra = {}) => Object.assign({ shown: true, line, on: true, held: false, why: "", since: 0, say: "", aside: "", at: 0, ledgered }, extra);
 const CLEAR_WORDS = {
   en: {
     on: { label: "Clear content changes", hint: "Removes your changes to the content from all your computers that sync, so the catalog reads as delivered.",
@@ -952,9 +952,9 @@ const CLEAR_WORDS = {
       bringHint: "Zmiany zostają na tym stanowisku do zamknięcia Etiudy; po ponownym uruchomieniu katalog jest taki, jak został dostarczony." },
   },
 };
-async function readClearWords(line) {
+async function readClearWords(view) {
   const real = window.E_HOST.storeState;
-  if (line) window.E_HOST.storeState = () => SYNC_VIEW(line); else delete window.E_HOST.storeState;
+  if (view) window.E_HOST.storeState = () => view; else delete window.E_HOST.storeState;
   PK.pack.favourites.push("c-warm"); PK.savePack();
   const got = {};
   try {
@@ -986,7 +986,7 @@ async function readClearWords(line) {
   }
   return got;
 }
-await checkAsync("L31 with sync carrying the changes, the clear's row, question, toast and bring-back row use the sync words, EN and PL; with sync off, or the store not yet carrying them, the old words stand", async () => {
+await checkAsync("L31 with sync on and a ledger that will merge, the clear's row, question, toast and bring-back row use the sync words, EN and PL; with sync off, no store or no ledger, the old words stand", async () => {
   if (wired) return wired;
   const RP = await import(MOD("repaint.js"));
   const had = ST.lsGet("eUiLang");
@@ -994,11 +994,37 @@ await checkAsync("L31 with sync carrying the changes, the clear's row, question,
   try {
     for (const lang of ["en", "pl"]) {
       RP.setUiLang(lang); await settle();
-      for (const [line, set] of [["on", "on"], ["conflict", "on"], ["anew", "on"], ["", "off"], ["first", "off"], ["checking", "off"], ["resuming", "off"]]) {
-        const want = CLEAR_WORDS[lang][set], got = await readClearWords(line);
+      for (const [line, set, view] of [["on", "on", SYNC_VIEW("on")], ["conflict", "on", SYNC_VIEW("conflict")], ["anew", "on", SYNC_VIEW("anew")], ["no-store", "off", null],
+        ["first, no ledger", "off", SYNC_VIEW("first", false)], ["on, no ledger", "off", SYNC_VIEW("on", false)],
+        ["switch off, ledger kept", "off", SYNC_VIEW("off", true, { on: false })], ["no seat view", "off", { shown: false }]]) {
+        const want = CLEAR_WORDS[lang][set], got = await readClearWords(view);
         const exp = { label: want.label, hint: want.hint, button: want.label, title: want.title, first: want.first, last: want.last,
           toast: want.toast, bring: want.bring, bringHint: want.bringHint, bringButton: want.bring };
-        for (const k of Object.keys(exp)) if (got[k] !== exp[k]) bad.push(lang + "/" + (line || "no-store") + "/" + k + ": " + JSON.stringify(got[k]));
+        for (const k of Object.keys(exp)) if (got[k] !== exp[k]) bad.push(lang + "/" + line + "/" + k + ": " + JSON.stringify(got[k]));
+      }
+    }
+  } finally {
+    try { if (had == null) ST.lsDel("eUiLang"); else ST.lsSet("eUiLang", had); } catch (e) {}
+    try { RP.setUiLang(had === "pl" ? "pl" : "en"); } catch (e) {}
+  }
+  return bad.length === 0 || bad.join(" | ").slice(0, 900);
+});
+
+/* A CLEAR MADE WHILE THE LOOK IS NOT ON STILL TRAVELS: the ledger merges whatever the look says, so with a ledger the sync words stand through
+   checking, resuming, a passing failure (offline, the service unreached), paused, lapsed, refused and a refused sign-in; with no ledger the old words stand. */
+await checkAsync("L33 with a ledger, the sync words stand while the look is checking, resuming, offline, paused, lapsed or refused; with no ledger, or no store, the old words", async () => {
+  if (wired) return wired;
+  const RP = await import(MOD("repaint.js"));
+  const had = ST.lsGet("eUiLang");
+  const bad = [];
+  const lines = [["checking", {}], ["resuming", {}], ["again", { why: "offline", at: 1 }], ["spent", { why: "unreached" }], ["paused", { since: 1 }],
+    ["lapsed", {}], ["refused", { why: "relay" }], ["signin-refused", {}], ["unavailable", { why: "no-drive" }]];
+  try {
+    for (const lang of ["en", "pl"]) {
+      RP.setUiLang(lang); await settle();
+      for (const [line, extra] of lines) for (const ledgered of [true, false]) {
+        const want = CLEAR_WORDS[lang][ledgered ? "on" : "off"], got = await readClearWords(SYNC_VIEW(line, ledgered, extra));
+        for (const k of ["label", "hint", "title", "first", "last", "toast"]) if (got[k] !== want[k]) bad.push(lang + "/" + line + (ledgered ? "" : "/no-ledger") + "/" + k + ": " + JSON.stringify(got[k]));
       }
     }
   } finally {
@@ -1025,9 +1051,9 @@ await checkAsync("L32 the Reset question's warning line uses the sync words with
     for (const lang of ["en", "pl"]) {
       RP.setUiLang(lang); await settle();
       for (const signedIn of ["microsoft", ""]) {
-        for (const [line, set] of [["on", "on"], ["", "off"], ["first", "off"]]) {
+        for (const [line, set] of [["on", "on"], ["checking", "on"], ["", "off"], ["first", "off"]]) {
           window.E_HOST.signinState = () => Object.assign({}, SEATED, { signedIn });
-          if (line) window.E_HOST.storeState = () => SYNC_VIEW(line); else delete window.E_HOST.storeState;
+          if (line) window.E_HOST.storeState = () => SYNC_VIEW(line, line !== "first"); else delete window.E_HOST.storeState;
           MT.openMaintenance();
           let btn = host().querySelector("#mtReset");
           for (const sec of host().querySelectorAll(".sx-sec[data-mt]")) { if (btn) break; sec.click(); btn = host().querySelector("#mtReset"); }
@@ -1683,6 +1709,7 @@ const PLANTS = [
   { tag: "clear-keep-list", file: "local-memory.js", leg: "L18" },
   { tag: "sync-carries", file: "signin.js", leg: "L31" },
   { tag: "sync-carries", file: "signin.js", leg: "L32" },
+  { tag: "sync-carries", file: "signin.js", leg: "L33" },
   { tag: "card-title-unmarked", file: "manage.js", leg: "L20",
     lift: src => src.includes('<span class="mg-card-lab" data-i18n-skip>')
       ? src.replace('<span class="mg-card-lab" data-i18n-skip>', '<span class="mg-card-lab">') : null },

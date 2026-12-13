@@ -1222,10 +1222,10 @@ function signinClicks(root){
 const SYNC_LINES=["on","off","ending","marking","ungiven","ungiven-held","org-off","unavailable","anew","first","checking","unconnected","resuming","signin-refused","again","spent","refused","lapsed","paused","conflict","full","noseat","ask","removed"];
 function syncRead(v){
   const o=v && typeof v==="object" ? v : {};
-  if(o.shown!==true || SYNC_LINES.indexOf(o.line)<0) return {shown:false, line:"", on:false, held:false, why:"", since:0, say:"", aside:"", at:0};
+  if(o.shown!==true || SYNC_LINES.indexOf(o.line)<0) return {shown:false, line:"", on:false, held:false, why:"", since:0, say:"", aside:"", at:0, ledgered:false};
   return {shown:true, line:o.line, on:o.on===true, held:o.held===true, why:typeof o.why==="string" ? o.why.slice(0,40) : "",
     since:Number.isFinite(o.since) && o.since>0 ? o.since : 0, say:typeof o.say==="string" ? o.say.slice(0,40) : "",
-    aside:o.aside==="start" || o.aside==="kept" ? o.aside : "", at:Number.isFinite(o.at) && o.at>0 ? o.at : 0};
+    aside:o.aside==="start" || o.aside==="kept" ? o.aside : "", at:Number.isFinite(o.at) && o.at>0 ? o.at : 0, ledgered:o.ledgered===true};
 }
 function syncNow(){
   const h=eHost();
@@ -1288,12 +1288,11 @@ function syncState(s){
   if(s.line==="org-off" || (s.on!==true && (s.line==="off" || s.line==="ending" || s.line==="marking" || s.line==="ungiven"))) return "off";
   return s.on===true && SYNC_RUNNING.indexOf(s.line)>=0 ? "syncing" : "stopped";
 }
-/* TRUE EXACTLY WHEN THE PERSON'S CONTENT CHANGES ARE IN THE ACCOUNT'S STORE and travel: sync on and the line one that carries them.
-   Narrower than "syncing", which also counts first, checking and resuming. */
-const SYNC_CARRIES=["on","conflict","anew"];
+/* TRUE EXACTLY WHEN A CLEAR MADE NOW TRAVELS: sync is on and this account's sync state holds a ledger that will merge, so the
+   items' absence is published at the next merge whatever the look says (checking, paused, offline, refused). */
 function syncCarriesChanges(){
   const s=syncNow();
-  return s.on===true && SYNC_CARRIES.indexOf(s.line)>=0; /* plant:sync-carries */
+  return s.on===true && s.ledgered===true; /* plant:sync-carries */
 }
 function syncStateWords(state){
   return state==="syncing" ? t("Syncing") : state==="stopped" ? t("Not syncing") : t("This computer only");
