@@ -1579,7 +1579,7 @@ function openManage(justHtml){
       mgSec("intents","Scenarios",
         '<div class="mg-intents">'+headingRow+intentListRows+'</div>'+
         '<div class="cat-new" style="margin-top:8px">'+
-          '<button type="button" class="btn" id="mgAddIntent" title="Write a new clause for {INTENT}">New scenario…</button>'+
+          '<button type="button" class="btn" id="mgAddIntent" title="'+esc(t("Write a new scenario, in the nominative and the instrumental"))+'">New scenario…</button>'+
           mgShowHiddenBtn("intents",hiddenIntentCount)+'</div>',
         mgIntentIdxs.length)+
       /* Its own section, between the two lists it belongs with and the library-wide operations

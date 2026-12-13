@@ -11,7 +11,7 @@
  *       the table and not at a call site, or the reverse, is caught by name
  *
  * A placeholder's code name ({CARDS}, {N}) is not read: it is replaced before anything is shown. {INTENT} is
- * read, because those strings show it as the token a person types.
+ * read, so a string that shows the token's name where an agent reads it is caught.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -26,15 +26,6 @@ const OLD = /\b(?:cards?|kart[a-ząćęłńóśźż]*|intents?|intencj[a-ząćę
 const ALLOW = [
   ["TYLKO W PAMIĘCI: zmiany zostają do zamknięcia tej karty przeglądarki", "karta is a browser tab here, not a reply"],
   ["Przeglądarka nie przyjmuje ich do pamięci, być może z braku miejsca, więc przetrwają tylko do zamknięcia tej karty.", "karta is a browser tab here, not a reply"],
-  /* The token's own name, as typed into a reply; it is renamed with the token, and these entries go then. */
-  ["{INTENT} cleared", "the token's name"],
-  ["Wyczyszczono {INTENT}", "the token's name"],
-  ["Set {INTENT}", "the token's name"],
-  ["Ustaw {INTENT}", "the token's name"],
-  ["Write a new clause for {INTENT}", "the token's name"],
-  ["Napisz nową frazę dla {INTENT}", "the token's name"],
-  ["Hide the scenario panel; its chips then appear on the first reply that uses {INTENT}", "the token's name"],
-  ["Ukryj panel sytuacji; przyciski sytuacji pojawią się wtedy na pierwszej odpowiedzi, która używa {INTENT}", "the token's name"],
 ];
 
 let failed = 0, asserted = 0;

@@ -135,7 +135,7 @@ function editionDiffParts(m,L,ps){
 function swapStripHtml(sws){
   // How-to on the tooltip: this strip sits inside a card the agent is reading at speed
   return '<div class="swap" title="'+esc(t("Click to pick, again to clear, and hold Ctrl for several"))+'"><b>'
-    +esc(t("Set {INTENT}"))+'</b> '+
+    +esc(t("Scenario:"))+'</b> '+
     intentOrder.filter(si=>!isIntentHiddenIdx(si)).map(si=>{
       const s=sws[si]; if(s==null) return "";
       return '<code'+(intentIdxs.indexOf(si)>-1?' class="on"':'')+' data-si="'+si+'">'+

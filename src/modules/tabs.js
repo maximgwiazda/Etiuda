@@ -293,7 +293,7 @@ function activeLangWords(l){
 }
 function activeWords(was,now){
   const newTab=now.tab!==was.tab, out=[];
-  const intentsSaid=()=>intentIdxs.length ? hooks.intentPickedLine() : t("{INTENT} cleared");
+  const intentsSaid=()=>intentIdxs.length ? hooks.intentPickedLine() : t("No scenario chosen");
   const catsSaid=()=>cats.length ? cats.map(k=>CATS[k]||k).join(", ") : t("All categories");
   if(newTab){
     const tb=tabs.find(x=>x.id===now.tab);

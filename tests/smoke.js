@@ -2398,7 +2398,7 @@ const t0 = Date.now();
   const heard = line && sayReturned.indexOf(toastPicked) >= 0;
   await p.evaluate(() => { const b = document.getElementById("intentRailClear"); if (b) b.click(); });
   await settle(p, "s97 evaluate(() => { const b = document.getElementById('intentRailClear')...");
-  const saidCleared = await p.evaluate(() => /cleared|Wyczyszczono/i.test((document.getElementById("toast") || {}).textContent || ""));
+  const saidCleared = await p.evaluate(() => /No scenario chosen|Nie wybrano sytuacji/.test((document.getElementById("toast") || {}).textContent || ""));
   const restored = await p.evaluate((q, catsWas) => {
     if (catsWas.length && cats.slice().join("\n") !== catsWas.join("\n")) {
       cats = catsWas.slice();

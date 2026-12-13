@@ -462,7 +462,7 @@ function wireListPointer(){
       // Ctrl/Cmd+click on an inactive chip adds it; plain click on inactive replaces the set.
       if(e.ctrlKey||e.metaKey || intentIdxs.indexOf(si)>-1) pickIntent(si,true);
       else pickIntent(si,false);
-      toast(intentIdxs.length ? intentPickedLine() : t("{INTENT} cleared"));
+      toast(intentIdxs.length ? intentPickedLine() : t("No scenario chosen"));
       activeHeard("intents");
       return;
     }

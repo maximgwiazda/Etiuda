@@ -2236,12 +2236,12 @@ const CARD_B = {
   check("card-body.js", "THE CONTROL: the in-card intent strip reads English on an English interface",
     () => inLang("en", () => {
       const h = CB.swapStripHtml([]);
-      return h.indexOf('title="Click to pick') > -1 && h.indexOf("<b>Set {INTENT}</b>") > -1 ? true : h;
+      return h.indexOf('title="Click to pick') > -1 && h.indexOf("<b>Scenario:</b>") > -1 ? true : h;
     }));
   check("card-body.js", "on a Polish interface neither the strip's tooltip nor its label is the English",
     () => inLang("pl", () => {
       const h = CB.swapStripHtml([]);
-      return h.indexOf("Click to pick") < 0 && h.indexOf("Set {INTENT}") < 0 && h.indexOf("{INTENT}") > -1 ? true : h;
+      return h.indexOf("Click to pick") < 0 && h.indexOf("Scenario:") < 0 && h.indexOf("<b>Sytuacja:</b>") > -1 ? true : h;
     }));
 
   /* THE REFUSAL'S CAUSE. A desk stores in one file, so a catalog it could not keep is refused by
@@ -2847,7 +2847,7 @@ const CARD_B = {
     check("tabs.js", "a tab switched to is said whole: the first name, then the language",
       () => eq(T.activeWords(was, now), "Anna. Polish replies"));
     check("tabs.js", "intents gone on the same tab are said as cleared",
-      () => eq(T.activeWords({ tab: "x", lang: "pl", intents: "t:1", cats: "" }, { tab: "x", lang: "pl", intents: "", cats: "" }), "{INTENT} cleared"));
+      () => eq(T.activeWords({ tab: "x", lang: "pl", intents: "t:1", cats: "" }, { tab: "x", lang: "pl", intents: "", cats: "" }), "No scenario chosen"));
   } finally {
     T.tabs.splice(0, T.tabs.length);
     CM.setContentLangs(wasLangs); A.putLang(wasLang); A.setCats(wasCats); A.setIntentIdxs(wasIdxs);

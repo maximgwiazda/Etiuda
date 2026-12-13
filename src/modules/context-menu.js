@@ -143,7 +143,7 @@ function headingRows(sep){
 function intentRows(si, o){
   o=o||{};
   const row=o.row||deskRail(si), id=intentIdAt(si), picked=intentIdxs.indexOf(si)>-1;
-  const pick=multi=>()=>{ hooks.pickIntent(si, multi); toast(intentIdxs.length ? intentPickedLine() : t("{INTENT} cleared")); };
+  const pick=multi=>()=>{ hooks.pickIntent(si, multi); toast(intentIdxs.length ? intentPickedLine() : t("No scenario chosen")); };
   const rows=[];
   if(o.desk!==false){
     rows.push({ label:t(picked ? "Drop this scenario" : "Pick this scenario"), act:pressOr(row, null, pick(picked)) });

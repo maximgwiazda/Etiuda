@@ -949,14 +949,14 @@ try {
       "6.7a (pl) rail step dashed label reads SYTUACJA",
       railPl
     );
-    const tipKey = "Hide the scenario panel; its chips then appear on the first reply that uses {INTENT}";
-    /* The Polish takes the key's placeholder as the English does; the old Polish token name is gone. */
-    const tipPlMatch = rawHtml.includes('"Ukryj panel sytuacji; przyciski sytuacji pojawi\\u0105 si\\u0119 wtedy na pierwszej odpowiedzi, kt\\u00f3ra u\\u017cywa {INTENT}"') ||
-      rawHtml.includes('"Ukryj panel sytuacji; przyciski sytuacji pojawi\u0105 si\u0119 wtedy na pierwszej odpowiedzi, kt\u00f3ra u\u017cywa {INTENT}"');
-    const tipOldMatch = rawHtml.includes("u\\u017cywa INTENCJA") || rawHtml.includes("u\u017cywa INTENCJA");
+    const tipKey = "Hide the scenario panel; its chips then appear on the first reply that fills in the scenario";
+    /* An agent's tooltip names the scenario as a word in both languages: no token name, English or Polish. */
+    const tipPlMatch = rawHtml.includes('"Ukryj panel sytuacji; przyciski sytuacji pojawi\\u0105 si\\u0119 wtedy na pierwszej odpowiedzi, do kt\\u00f3rej trafia sytuacja"') ||
+      rawHtml.includes('"Ukryj panel sytuacji; przyciski sytuacji pojawi\u0105 si\u0119 wtedy na pierwszej odpowiedzi, do kt\u00f3rej trafia sytuacja"');
+    const tipOldMatch = rawHtml.includes("u\\u017cywa INTENCJA") || rawHtml.includes("u\u017cywa INTENCJA") || rawHtml.includes("u\\u017cywa {INTENT}") || rawHtml.includes("u\u017cywa {INTENT}");
     check(
       rawHtml.includes(tipKey) && tipPlMatch && !tipOldMatch,
-      "6.7b (pl) menuRail static tooltip carries the Polish words and the key's placeholder, no longer INTENCJA",
+      "6.7b (pl) menuRail static tooltip names the scenario as a word, with no token name in either language",
       { tipPlMatch, tipOldMatch }
     );
 

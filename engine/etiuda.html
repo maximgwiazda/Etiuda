@@ -5457,7 +5457,7 @@ body.e-host .row .win-btn:focus-visible{outline-offset:-2px}
           <!-- Locks live in Settings - standing decisions about how the app may behave; hide and
                show stay here - things you do for one chat and undo for the next. -->
           <div class="menu-sep"></div>
-          <button type="button" role="menuitem" data-act="rail" id="menuRail" title="Hide the scenario panel; its chips then appear on the first reply that uses {INTENT}">Hide scenario panel</button>
+          <button type="button" role="menuitem" data-act="rail" id="menuRail" title="Hide the scenario panel; its chips then appear on the first reply that fills in the scenario">Hide scenario panel</button>
           <button type="button" role="menuitem" data-act="pills" id="menuPills" title="Hide the category bar until Ctrl is held">Hide categories</button>
           <div class="menu-sep"></div>
           <button type="button" role="menuitem" data-act="tour" title="The tour of Etiuda's controls, one at a time">Show tour…</button>
@@ -9143,7 +9143,7 @@ What is typed here stays in this browser.`;
     "New scenario": "Nowa sytuacja",
     "New scenario…": "Nowa sytuacja…",
     "Create a custom scenario": "Utwórz własną sytuację",
-    "Write a new clause for {INTENT}": "Napisz nową frazę dla {INTENT}",
+    "Write a new scenario, in the nominative and the instrumental": "Napisz nową sytuację w mianowniku i narzędniku",
     "Delete this scenario": "Usuń tę sytuację",
     "Export…": "Eksportuj…",
     "Clear local changes": "Wyczyść zmiany lokalne",
@@ -9360,7 +9360,7 @@ What is typed here stays in this browser.`;
     "Copy the report: counts and environment only, never your content": "Skopiuj raport: tylko liczby i dane o środowisku, nigdy treść odpowiedzi",
     "All tabs closed": "Zamknięto wszystkie rozmowy",
     "Press Esc again to close all tabs": "Naciśnij Esc ponownie, aby zamknąć wszystkie rozmowy",
-    "{INTENT} cleared": "Wyczyszczono {INTENT}",
+    "No scenario chosen": "Nie wybrano sytuacji",
     "Press the new shortcut (Esc to cancel, Ctrl+Backspace for the default)": "Oczekiwanie na nowy skrót (Esc anuluje, Ctrl+Backspace przywraca domyślny)",
     "Built-in quick facts restored": "Przywrócono wbudowane szybkie fakty",
     "Selecting the text on the reply and pressing Ctrl+C copies this one; the browser kept the clipboard closed.": "Ten tekst można skopiować, zaznaczając go w odpowiedzi i naciskając Ctrl+C; przeglądarka nie dała dostępu do schowka.",
@@ -9396,7 +9396,7 @@ What is typed here stays in this browser.`;
     "This version of Etiuda, what is new in it, and its licence": "Ta wersja Etiudy, jej nowości i licencja",
     "Interface language, appearance and keyboard shortcuts": "Język interfejsu, wygląd i skróty klawiszowe",
     "Hide the category bar until Ctrl is held": "Ukryj pasek kategorii do czasu przytrzymania Ctrl",
-    "Hide the scenario panel; its chips then appear on the first reply that uses {INTENT}": "Ukryj panel sytuacji; przyciski sytuacji pojawią się wtedy na pierwszej odpowiedzi, która używa {INTENT}",
+    "Hide the scenario panel; its chips then appear on the first reply that fills in the scenario": "Ukryj panel sytuacji; przyciski sytuacji pojawią się wtedy na pierwszej odpowiedzi, do której trafia sytuacja",
     "AGENT": "AGENT",
     "customer's name (genitive)": "imię klienta (dopełniacz)",
     "customer's name (nominative)": "imię klienta (mianownik)",
@@ -9442,7 +9442,7 @@ What is typed here stays in this browser.`;
     "Who is on the chat, filling {ROLE} in internal comments": "Kto jest po drugiej stronie czatu. Wypełnia {ROLE} w komentarzach wewnętrznych.",
     "Scenario list": "Lista sytuacji",
     "Click to pick, again to clear, and hold Ctrl for several": "Kliknij, aby wybrać, i ponownie, aby odznaczyć; z Ctrl można wybrać kilka",
-    "Set {INTENT}": "Ustaw {INTENT}",
+    "Scenario:": "Sytuacja:",
     "Clear": "Wyczyść",
     "Clear customer's name": "Wyczyść imię klienta",
     "Clear scenarios": "Wyczyść sytuacje",
@@ -14737,7 +14737,7 @@ What is typed here stays in this browser.`;
   }
   function activeWords(was, now) {
     const newTab = now.tab !== was.tab, out = [];
-    const intentsSaid = () => intentIdxs.length ? hooks.intentPickedLine() : t("{INTENT} cleared");
+    const intentsSaid = () => intentIdxs.length ? hooks.intentPickedLine() : t("No scenario chosen");
     const catsSaid = () => cats.length ? cats.map((k) => CATS[k] || k).join(", ") : t("All categories");
     if (newTab) {
       const tb = tabs.find((x) => x.id === now.tab);
@@ -26978,7 +26978,7 @@ What is typed here stays in this browser.`;
         const si = +btn.dataset.si;
         if (e.ctrlKey || e.metaKey || intentIdxs.indexOf(si) > -1) hooks.pickIntent(si, true);
         else hooks.pickIntent(si, false);
-        toast(intentIdxs.length ? intentPickedLine() : t("{INTENT} cleared"));
+        toast(intentIdxs.length ? intentPickedLine() : t("No scenario chosen"));
         activeHeard("intents");
       });
       const railTitle = intentRailEl.querySelector(".rail-head b");
@@ -27528,7 +27528,7 @@ What is typed here stays in this browser.`;
     flipCards(cardsBefore);
     scrollPageTop();
     scheduleTabSave();
-    toast("{INTENT} cleared");
+    toast("No scenario chosen");
     activeHeard("intents");
     return true;
   }
@@ -28386,7 +28386,7 @@ What is typed here stays in this browser.`;
         const si = +code.dataset.si;
         if (e.ctrlKey || e.metaKey || intentIdxs.indexOf(si) > -1) pickIntent(si, true);
         else pickIntent(si, false);
-        toast(intentIdxs.length ? intentPickedLine() : t("{INTENT} cleared"));
+        toast(intentIdxs.length ? intentPickedLine() : t("No scenario chosen"));
         activeHeard("intents");
         return;
       }
@@ -28497,7 +28497,7 @@ What is typed here stays in this browser.`;
     return ps.map((p, i) => editionDiffHtml(fill(old[i], m, true), fill(p, m, true), marks, words));
   }
   function swapStripHtml(sws) {
-    return '<div class="swap" title="' + esc(t("Click to pick, again to clear, and hold Ctrl for several")) + '"><b>' + esc(t("Set {INTENT}")) + "</b> " + intentOrder.filter((si) => !isIntentHiddenIdx(si)).map((si) => {
+    return '<div class="swap" title="' + esc(t("Click to pick, again to clear, and hold Ctrl for several")) + '"><b>' + esc(t("Scenario:")) + "</b> " + intentOrder.filter((si) => !isIntentHiddenIdx(si)).map((si) => {
       const s = sws[si];
       if (s == null) return "";
       return "<code" + (intentIdxs.indexOf(si) > -1 ? ' class="on"' : "") + ' data-si="' + si + '">' + esc(s) + "</code>";
@@ -42013,7 +42013,7 @@ What is typed here stays in this browser.`;
     ) + mgSec(
       "intents",
       "Scenarios",
-      '<div class="mg-intents">' + headingRow + intentListRows + '</div><div class="cat-new" style="margin-top:8px"><button type="button" class="btn" id="mgAddIntent" title="Write a new clause for {INTENT}">New scenario…</button>' + mgShowHiddenBtn("intents", hiddenIntentCount) + "</div>",
+      '<div class="mg-intents">' + headingRow + intentListRows + '</div><div class="cat-new" style="margin-top:8px"><button type="button" class="btn" id="mgAddIntent" title="' + esc(t("Write a new scenario, in the nominative and the instrumental")) + '">New scenario…</button>' + mgShowHiddenBtn("intents", hiddenIntentCount) + "</div>",
       mgIntentIdxs.length
     ) + /* Its own section, between the two lists it belongs with and the library-wide operations
        below. It is content in exactly the way categories, cards and intents are - the words a
@@ -44792,7 +44792,7 @@ What is typed here stays in this browser.`;
     const row2 = o.row || deskRail(si), id = intentIdAt(si), picked = intentIdxs.indexOf(si) > -1;
     const pick = (multi) => () => {
       hooks.pickIntent(si, multi);
-      toast(intentIdxs.length ? intentPickedLine() : t("{INTENT} cleared"));
+      toast(intentIdxs.length ? intentPickedLine() : t("No scenario chosen"));
     };
     const rows = [];
     if (o.desk !== false) {
