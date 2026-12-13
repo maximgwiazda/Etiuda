@@ -8332,7 +8332,7 @@ function ecCounts(data) {
     .filter(a => a.n > 0);
   return {
     macros: cards.reduce((n, c) => n + ecBlocks(((c && c.body) || {})[lang], c && c.bodyShape), 0),
-    intents: requests.some(t => String((t.clause || {})[lang] || "")) ? requests.length : 0,
+    intents: requests.some(t => String((t.clause || {})[lang] || "").trim() || String((t.topic || {})[lang] || "").trim()) ? requests.length : 0, /* plant:count-nominative */
     cats: Object.keys(shelves).length,
     awaiting: awaiting,
   };

@@ -60,6 +60,10 @@ if (process.argv[2] === "--grid") {
   }
   const TEXTS = ["{GREET}, {PAX}. {Z} {INTENT}: {TOPIC}; {ACTION}. {AGENT} ({INIT}), {ROLE} {DAYPART:dnia|wieczoru} {DAYPART:a|b|c}",
     "Thanks, {PAX}", "{PAX}, {ROLE} will answer, {AGENT}."];
+  /* The texts are in the old spelling BASE reads; a tree with the scenario tokens reads them as the converter writes them. */
+  const renamed = fs.readFileSync(path.join(dir, "intent-text.js"), "utf8").includes("{SCENARIO_INSTRUMENTAL}");
+  const spelled = (text, L) => !renamed ? text : text.replace(/\{Z\}([ \t]*)/g, (_, sp) => L === "pl" ? "z" + sp : "")
+    .replace(/\{INTENT\}/g, "{SCENARIO_INSTRUMENTAL}").replace(/\{TOPIC\}/g, "{SCENARIO_NOMINATIVE}");
   const FLAGS = GRID_FLAGS;
   const NAMES = ["", "anna kowalska", "KUBA NOWAK", "Grzesiek", "Mary-Jane Smith", "Kim"];
   const out = [];
@@ -69,8 +73,8 @@ if (process.argv[2] === "--grid") {
       D.pax.value = name; D.roleSel.value = full ? "Ops" : "";
       S.lsSet("eAgent", full ? "Jan Kowalski" : "");
       A.setIntentIdxs([]); A.setIntentText(full ? "zmianą rezerwacji" : "");
-      const m = Object.assign({ en: text, pl: text }, f);
-      out.push(I.fill(text, m, mark, L));
+      const m = Object.assign({ en: spelled(text, "en"), pl: spelled(text, "pl") }, f);
+      out.push(I.fill(m[L], m, mark, L));
     }
   /* A pipe is written asynchronously off Windows, so an exit straight after the write cuts the JSON short: exit on its callback. */
   await new Promise(done => process.stdout.write(JSON.stringify(out), done));
@@ -78,7 +82,7 @@ if (process.argv[2] === "--grid") {
 }
 
 const MOD = n => pathToFileURL(path.join(ROOT, "src", "modules", n)).href;
-const EXPECTED = 98;
+const EXPECTED = 99;
 let asserted = 0, failed = 0;
 function check(ok, line) {
   asserted++;
@@ -371,17 +375,26 @@ try {
     bad({ list: [{ name: "lower", rules: [{ when: [], write: {} }] }] }),
     bad({ list: [{ name: "X", rules: [{ when: [{ fact: "gender", op: "is", value: "m" }], write: {} }] }] }),
     bad({ list: [{ name: "Z", rules: [{ when: [], write: {} }] }] }),
+    bad({ list: [{ name: "INTENT", rules: [{ when: [], write: {} }] }] }),
+    bad({ list: [{ name: "TOPIC", rules: [{ when: [], write: {} }] }] }),
+    bad({ list: [{ name: "GENDER", rules: [{ when: [], write: {} }] }] }),
     bad({ list: [{ name: "X", rules: [{ when: [], write: { de: "x" } }] }] }),
     bad({ hours: { morning: "12:00", afternoon: "11:00", evening: "17:00" } }),
     bad({ list: [{ name: "X", rules: [{ when: [], write: {} }] }, { name: "X", rules: [{ when: [], write: {} }] }] }),
   ];
-  check(refusals.every(r => r.length === 1), "11b refused, one problem each: a lower-case name, no Otherwise last, a fixed built-in, an undeclared language, hours out of order, a name twice: "
+  check(refusals.every(r => r.length === 1), "11b refused, one problem each: a lower-case name, no Otherwise last, the three retired tokens, a fixed built-in, an undeclared language, hours out of order, a name twice: "
     + JSON.stringify(refusals.map(r => r[0])));
   check(C2.v2Problems(Object.assign({}, file, { cards: [Object.assign({}, file.cards[0], { paxOwn: true })] })).length === 0,
     "11c paxOwn is ignored, not validated");
+  const retiredSaid = ["INTENT", "TOPIC", "Z"].map(name => bad({ list: [{ name, rules: [{ when: [], write: {} }] }] })[0]);
+  check(JSON.stringify(retiredSaid) === JSON.stringify([
+    "variables INTENT: {INTENT} is no longer a token. Write {SCENARIO_INSTRUMENTAL} in its place.",
+    "variables TOPIC: {TOPIC} is no longer a token. Write {SCENARIO_NOMINATIVE} in its place.",
+    "variables Z: {Z} is no longer a token. Write z in its place."]),
+    "11e a retired token's name is refused with the name to write instead: " + JSON.stringify(retiredSaid));
   const vb = fs.readFileSync(path.join(ROOT, "src", "modules", "variables.js"), "utf8");
   const fixed = (fs.readFileSync(path.join(ROOT, "src", "modules", "catalog-v2.js"), "utf8").match(/V2_VAR_FIXED=\[([^\]]*)\]/) || [, ""])[1];
-  const notEditable = V.VAR_BUILTIN_NAMES.filter(n => V.VAR_BUILTIN_EDITABLE.indexOf(n) < 0).concat(["Z"]).sort();
+  const notEditable = V.VAR_BUILTIN_NAMES.filter(n => V.VAR_BUILTIN_EDITABLE.indexOf(n) < 0).sort();
   check(JSON.stringify((fixed.match(/"[A-Z]+"/g) || []).map(x => x.slice(1, -1)).sort()) === JSON.stringify(notEditable) && vb.length > 0,
     "11d the reader's list of built-ins not set by rules is variables.js's: " + JSON.stringify(notEditable));
 
@@ -585,9 +598,11 @@ try {
     const was = run(tmp), now = run(path.join(ROOT, "src", "modules")), team = run(path.join(ROOT, "src", "modules"), "vars");
     let a = [], b = [], c = [];
     /* The missing-name tag reads in words now ("customer's name"), in either language: the old tree's
-       "PAX" mark is read as the same tag, and nothing else is normalised. */
+       "PAX" mark is read as the same tag. */
     const NP = s => typeof s === "string" ? s.replace(new RegExp(String.fromCharCode(3) + "(?:PAX|customer's name|imię klienta)" + String.fromCharCode(4), "g"), String.fromCharCode(3) + "PAX" + String.fromCharCode(4)) : s;
-    try { a = JSON.parse(was.stdout).map(NP); b = JSON.parse(now.stdout).map(NP); c = JSON.parse(team.stdout).map(NP); } catch (e) { /* counted below */ }
+    /* The empty scenario's tag is SCENARIO, and the old tree's INTENT and TOPIC marks are read as it. */
+    const NS = s => typeof s === "string" ? s.replace(new RegExp(String.fromCharCode(3) + "(?:INTENT|INTENCJA|TOPIC|TEMAT|SCENARIO|SYTUACJA)" + String.fromCharCode(4), "g"), String.fromCharCode(3) + "SCENARIO" + String.fromCharCode(4)) : s;
+    try { a = JSON.parse(was.stdout).map(NP).map(NS); b = JSON.parse(now.stdout).map(NP).map(NS); c = JSON.parse(team.stdout).map(NP).map(NS); } catch (e) { /* counted below */ }
     const diff = a.findIndex((x, i) => gridOwn(a, i) !== b[i]);
     check(a.length > 1000 && a.length === b.length && diff < 0,
       "9a " + a.length + " fills of " + BASE + " and " + b.length + " of this tree, every one the text " + BASE + " wrote for that card at Etiuda's own address"

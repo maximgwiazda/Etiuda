@@ -1361,7 +1361,7 @@ const CARD_B = {
       return /evening/i.test(out) && /wiecz/i.test(out) ? true : "got " + out.slice(0, 90);
     });
   check("intent-text.js", "the other tokens are stripped so they cannot block a match",
-    () => eq(/\{PAX\}|\{INTENT\}/.test(T.expandSearchPlaceholders("{PAX} {INTENT} x")), false));
+    () => eq(/\{PAX\}|\{SCENARIO_(?:INSTRUMENTAL|NOMINATIVE)\}/.test(T.expandSearchPlaceholders("{PAX} {SCENARIO_INSTRUMENTAL} {SCENARIO_NOMINATIVE} x")), false));
   check("intent-text.js", "the new name tokens are stripped for search alongside {PAX}",
     () => eq(/\{NAME_VOCATIVE\}|\{NAME_GENITIVE\}/.test(T.expandSearchPlaceholders("{NAME_VOCATIVE} {NAME_GENITIVE} x")), false));
   check("intent-text.js", "escFilled escapes before it fences, so markup cannot ride in",
@@ -3726,7 +3726,7 @@ const CARD_B = {
       LN.toggleLanes(false);
       /* Unresolved placeholders in Now and Next replys render as fillmiss warning chips. */
       AS.setCards([
-        { id: "c-warn-now", c: "orders", t: "Card Now", en: "Dear {PAX}, intent {INTENT}", next: [{ to: "c-warn-next" }] },
+        { id: "c-warn-now", c: "orders", t: "Card Now", en: "Dear {PAX}, intent {SCENARIO_INSTRUMENTAL}", next: [{ to: "c-warn-next" }] },
         { id: "c-warn-next", c: "orders", t: "Card Next", en: "Followup {PAX}" },
       ]);
       T.tabs.splice(0, T.tabs.length);

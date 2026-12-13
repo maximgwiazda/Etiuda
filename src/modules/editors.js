@@ -287,8 +287,8 @@ function openIntentEditor(idx, fromManage){
   }
   /* Show the comment fields only when something can consume them - or when this intent already
      carries a value, so nobody's data is ever hidden from them. */
-  /* Only ACTION is gated now. TOPIC is no longer a comment field - it is the subject of the
-     chat as a noun phrase, useful anywhere {INTENT} is - so it shows unconditionally. */
+  /* Only the comment action is gated. The nominative is the subject of the chat as a noun phrase,
+     useful anywhere the instrumental is, so it shows unconditionally. */
   /* An EMPTY catalog demonstrates nothing, so it cannot be read as evidence that comments are
      unused - offer the field. Hiding it there made the feature unreachable: a comment action
      needs a card that uses the token, and the token is what the field is for. */
@@ -315,10 +315,9 @@ function openIntentEditor(idx, fromManage){
        the cards linked to this intent happen to be filed under, computed wherever they are
        needed. The picker set a second, parallel value that could disagree with the cards, and
        the disagreement was invisible until a pill rang green over a column of grey cards. */
-    /* TOPIC is the SUBJECT of the chat as a noun phrase. {INTENT} names an ACT and this
-       names a THING, so any sentence that wants a thing reads better with it; comments are
-       one use of it, not its definition. The examples below are invented, never lifted from
-       a loaded catalog - engine text describes, it does not quote. */
+    /* The nominative is the SUBJECT of the chat as a noun phrase. The instrumental names an ACT and
+       this names a THING, so any sentence that wants a thing reads better with it; comments are one
+       use of it, not its definition. */
     ""
     ,actions:
       /* Same shape as the card editor: the two "undo my work" buttons together at the left, away
@@ -358,15 +357,14 @@ function openIntentEditor(idx, fromManage){
       const k=intentFieldKey(f,l), typed=ieVal(f,l);
       next[k] = (typed!=null) ? typed : (f==="clause" ? "" : val[k]);
     }));
-    const primary=CONTENT_LANGS[0], clauseKey=intentFieldKey("clause",primary);
-    const nen=next[clauseKey];
-    /* The tab that is missing its clause opens itself, which says which language is wanted
-       better than a message naming it. */
-    /* Only the PRIMARY clause is asked for. A language left empty falls back to it when the
-       intent is read (see intentClause), which is what makes a second language additive. */
-    if(edReportMissing(!nen ? [{msg:"Write the nominative or the instrumental",
-      mark:()=>markMissing($("#"+langFieldId("ie","clause",primary))),
-      land:()=>langFocus(langFieldId("ie","clause",primary),primary)}] : [])) return;
+    const primary=CONTENT_LANGS[0], clause=langFieldId("ie","clause",primary), topic=langFieldId("ie","topic",primary);
+    const hasForm=next[intentFieldKey("clause",primary)] || next[intentFieldKey("topic",primary)];
+    /* The tab that is missing both forms opens itself, which says which language is wanted better
+       than a message naming it. Only the PRIMARY language is asked for, which is what makes a
+       second language additive. */
+    if(edReportMissing(!hasForm ? [{msg:"Write the nominative or the instrumental",
+      mark:()=>{ markMissing($("#"+clause)); markMissing($("#"+topic)); },
+      land:()=>langFocus(clause,primary)}] : [])) return;
     if(isNew){
       newId=uid("ui:");
       pack.intentCustom.push(Object.assign({id:newId},next));

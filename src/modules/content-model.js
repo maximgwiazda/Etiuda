@@ -75,9 +75,8 @@ function intentFieldKey(field,l){
   if(!map) return "";
   return Object.prototype.hasOwnProperty.call(map,l) ? map[l] : langColumn(field,l);
 }
-/* AN OVERRIDE OF "" CLEARS a comment or a topic - that is the only way to remove one - but
-   never a clause, which an intent cannot be without: an empty one falls back to the catalog's.
-   Spelled out per field in rebuildIntents before; the rule belongs beside the table. */
+/* AN OVERRIDE OF "" CLEARS a comment or a nominative - that is the only way to remove one - but
+   never an instrumental: an empty one falls back to the catalog's. The rule belongs beside the table. */
 const INTENT_BLANK_CLEARS={clause:false, cmt:true, topic:true};
 const SW_STORE={en:SW_EN, pl:SW_PL, cmt:SW_CMT, cmtPl:SW_CMT_PL, topic:SW_TOPIC, topicPl:SW_TOPIC_PL};
 const BUILT_IN_KEYS=Object.keys(SW_STORE);

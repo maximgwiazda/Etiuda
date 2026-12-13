@@ -6115,10 +6115,11 @@ What is typed here stays in this browser.`;
     return !!ch && PL_VOWELS.indexOf(ch) > -1;
   }
   function zForm(phrase) {
-    const w = String(phrase || "").trim().toLowerCase().replace(/^[^\p{L}]+/u, "");
+    const w = String(phrase || "").replace(/<[^<>]*>/g, " ").trim().toLowerCase().replace(/^[^\p{L}]+/u, "");
     if (!w) return "z";
     if (/^mn(ą|ie)(?!\p{L})/u.test(w)) return "ze";
-    if (/^ws[ztp]/.test(w)) return "ze";
+    if (/^sobą(?!\p{L})/u.test(w)) return "ze";
+    if (/^ws/.test(w) && w[2] && !isVowelPL(w[2])) return "ze";
     if (/^wz/.test(w)) return "ze";
     if (/^sz/.test(w)) return isVowelPL(w[2]) ? "z" : "ze";
     if (/^[szżźś]/.test(w)) return isVowelPL(w[1]) ? "z" : "ze";
@@ -6887,7 +6888,9 @@ What is typed here stays in this browser.`;
   function varListOf(vars) {
     return vars && Array.isArray(vars.list) ? vars.list : [];
   }
+  var VAR_RETIRED = ["INTENT", "TOPIC", "Z"];
   function catalogVariable(name, vars) {
+    if (VAR_RETIRED.indexOf(name) > -1) return null;
     const list2 = varListOf(vars === void 0 ? VAR_CATALOG : vars);
     for (let i = 0; i < list2.length; i++) if (list2[i] && list2[i].name === name) return list2[i];
     return null;
@@ -7009,8 +7012,8 @@ What is typed here stays in this browser.`;
     if (name === "GENDER" && i === 2) return "";
     return parts2[0] == null ? "" : parts2[0];
   }
-  var VAR_BUILTIN_NAMES = ["GREET", "NAME_VOCATIVE", "NAME_GENITIVE", "NAME_NOMINATIVE", "NAME", "GENDER", "DAYPART", "INTENT", "TOPIC", "AGENT", "INIT", "ROLE", "ACTION"];
-  var VAR_BUILTIN_EDITABLE = ["GREET", "NAME_VOCATIVE", "NAME_GENITIVE", "NAME_NOMINATIVE", "NAME", "INTENT", "TOPIC", "AGENT", "ROLE"];
+  var VAR_BUILTIN_NAMES = ["GREET", "NAME_VOCATIVE", "NAME_GENITIVE", "NAME_NOMINATIVE", "NAME", "GENDER", "DAYPART", "SCENARIO_INSTRUMENTAL", "SCENARIO_NOMINATIVE", "AGENT", "INIT", "ROLE", "ACTION"];
+  var VAR_BUILTIN_EDITABLE = ["GREET", "NAME_VOCATIVE", "NAME_GENITIVE", "NAME_NOMINATIVE", "NAME", "SCENARIO_INSTRUMENTAL", "SCENARIO_NOMINATIVE", "AGENT", "ROLE"];
   var VAR_INLINE_ONLY = ["GENDER", "DAYPART"];
   function varIs(fact, op, value) {
     return value === void 0 ? { fact, op } : { fact, op, value };
@@ -7050,13 +7053,13 @@ What is typed here stays in this browser.`;
           { key: "female", when: [varIs("gender", "is", "f")], write: {} },
           { key: "nonbinary", when: [], write: {} }
         ] };
-      case "INTENT":
+      case "SCENARIO_INSTRUMENTAL":
         return { name, rules: [
           { key: "one", when: [varIs("intents", "less", 2), varIs("intent", "set")], write: { en: "{@intent}", pl: "{@intent}" } },
           { key: "several", when: [varIs("intents", "more", 1)], write: { en: "{@intents}", pl: "{@intents}" } },
           { when: [], write: { en: "", pl: "" } }
         ] };
-      case "TOPIC":
+      case "SCENARIO_NOMINATIVE":
         return { name, rules: [
           { when: [varIs("topic", "set")], write: { en: "{@topic}", pl: "{@topic}" } },
           { when: [], write: { en: "", pl: "" } }
@@ -8518,7 +8521,6 @@ What is typed here stays in this browser.`;
     "INIT": "INICJAŁY",
     "GREET": "POWITANIE",
     "ACTION": "CZYNNOŚĆ",
-    "TOPIC": "TEMAT",
     "DAYPART": "PORA DNIA",
     "Scenario panel locked - open, and fixed width": "Panel sytuacji zablokowany: zawsze otwarty, o stałej szerokości",
     "Scenario panel locked off - hold Ctrl to show it": "Panel sytuacji ukryty na stałe; pokazuje się po przytrzymaniu Ctrl",
@@ -9243,7 +9245,6 @@ What is typed here stays in this browser.`;
     "the chosen scenario in the instrumental": "wybrana sytuacja w narzędniku",
     "what was done, for internal comments": "co zostało zrobione, do komentarzy wewnętrznych",
     "the chosen scenario in the nominative": "wybrana sytuacja w mianowniku",
-    "z or ze, to suit the word after it": "z albo ze, zależnie od następnego słowa",
     "words chosen by the time of day": "słowa dobrane do pory dnia",
     "filled by this catalog": "wypełnia je katalog",
     "Perhaps {SUGGESTED}, {WHAT}?": "Może chodzi o {SUGGESTED}, czyli {WHAT}?",
@@ -12189,7 +12190,8 @@ What is typed here stays in this browser.`;
     }
   }
   function v2VarProblems(v, codes, out) {
-    const V2_VAR_NAME_RE = /^[A-Z][A-Z0-9_]*$/, V2_VAR_FIXED = ["Z", "GENDER", "DAYPART", "INIT", "ACTION"];
+    const V2_VAR_NAME_RE = /^[A-Z][A-Z0-9_]*$/, V2_VAR_FIXED = ["GENDER", "DAYPART", "INIT", "ACTION"];
+    const V2_VAR_RETIRED = { INTENT: "{SCENARIO_INSTRUMENTAL}", TOPIC: "{SCENARIO_NOMINATIVE}", Z: "z" };
     const V2_VAR_PARTS = ["morning", "afternoon", "evening"];
     if (v === void 0) return;
     if (!v || typeof v !== "object" || Array.isArray(v)) {
@@ -12226,6 +12228,10 @@ What is typed here stays in this browser.`;
         return;
       }
       seen[name] = 1;
+      if (Object.prototype.hasOwnProperty.call(V2_VAR_RETIRED, name)) {
+        out.push(where + "{" + name + "} is no longer a token. Write " + V2_VAR_RETIRED[name] + " in its place.");
+        return;
+      }
       if (V2_VAR_FIXED.indexOf(name) > -1) {
         out.push(where + "Etiuda's own, and not set by rules");
         return;
@@ -12260,6 +12266,9 @@ What is typed here stays in this browser.`;
       if (last && Array.isArray(last.when) && last.when.length) out.push(where + "the last rule has conditions, and the last is Otherwise");
     });
   }
+  function v2ScenarioForm(tag, field, lang2) {
+    return v2Str((tag[field] || {})[lang2]).trim();
+  }
   function v2Problems(data) {
     if (!isV2(data)) return ["not an Etiuda catalog (format 2)"];
     if (!Array.isArray(data.cards)) return ["cards: absent, or not a list"];
@@ -12281,8 +12290,9 @@ What is typed here stays in this browser.`;
       if (tagSeen[id]) out.push("tag " + id + ": the id is claimed twice");
       tagSeen[id] = 1;
       kind[id] = v2Str(t2 && t2.kind);
-      if (kind[id] === "request" && !v2Str((t2.clause || {})[primary]))
-        out.push("tag " + id + ": no clause in " + primary + ", the primary language");
+      if (kind[id] === "request" && !v2ScenarioForm(t2, "clause", primary) && !v2ScenarioForm(t2, "topic", primary)) {
+        out.push("tag " + id + " (" + primary + "): Write the nominative or the instrumental");
+      }
     });
     const cardSeen = {};
     data.cards.forEach((c, i) => {
@@ -12362,7 +12372,7 @@ What is typed here stays in this browser.`;
         const key = v2ColKey(REQ_KEY, f, code);
         if (!key) return;
         const col = requests.map((t2) => v2Str((t2[f] || {})[code]));
-        if (col.some((v) => v)) intents[key] = col;
+        if (f === "clause" && code === codes[0] && col.length || col.some((v) => v)) intents[key] = col;
       });
     });
     const cards2 = data.cards.map((c) => {
@@ -12455,7 +12465,8 @@ What is typed here stays in this browser.`;
       return tag;
     });
     const iv = c.intents || {};
-    const n = (iv[v2ColKey(REQ_KEY, "clause", codes[0] || "en")] || []).length;
+    const primary = codes[0] || "en";
+    const n = Math.max(...["clause", "topic"].map((f) => (iv[v2ColKey(REQ_KEY, f, primary)] || []).length));
     const reqIds = [];
     const declared = Array.isArray(c.intentIds) ? c.intentIds : [];
     const taken = {};
@@ -16355,21 +16366,29 @@ What is typed here stays in this browser.`;
     const tail = list2[list2.length - 1], head = list2.slice(0, -1);
     return L === "pl" ? head.join(", ") + " oraz " + zForm(tail) + " " + tail : head.join(", ") + " and " + tail;
   }
+  function scenarioForm(field, read, l, comment) {
+    if (field === "cmt") return read(field, l) || read(field, comment);
+    const words = (f, lg) => {
+      const value = read(f, lg);
+      return String(value).trim() ? value : "";
+    };
+    const own = words(field, l);
+    if (own) return own;
+    if (field === "clause") return words("topic", l);
+    return words("clause", l) || words("topic", comment);
+  }
+  function intentValueAt(i, field, l) {
+    const values = intentArr(field, l);
+    return values && values[i] || "";
+  }
   function intentFieldAt(i, field, l) {
-    const own = intentArr(field, l), v = own ? own[i] : null;
-    if (v != null && v !== "") return v;
-    if (field === "clause") return "";
-    const base = intentArr(field, commentLang());
-    return base && base[i] || "";
+    return scenarioForm(field, (f, lg) => intentValueAt(i, f, lg), l, commentLang());
   }
   function intentFieldAny(i, field, l) {
-    const own = intentFieldAt(i, field, l);
-    if (own) return own;
-    for (let k = 0; k < CONTENT_LANGS.length; k++) {
-      const v = intentFieldAt(i, field, CONTENT_LANGS[k]);
-      if (v) return v;
-    }
-    return "";
+    return intentValueAt(i, field, l) || intentValueAt(i, field, commentLang()) || CONTENT_LANGS.map((lg) => intentValueAt(i, field, lg)).find(Boolean) || "";
+  }
+  function pickedScenarioForm(i, field, l, X) {
+    return scenarioForm(field, (f, lg) => i[f] && i[f][lg] || "", l, X.commentLang || X.langs[0]);
   }
   function intentClause(i, l) {
     return intentFieldAt(i, "clause", l);
@@ -16391,18 +16410,18 @@ What is typed here stays in this browser.`;
     X = X || deskContext();
     const L = lg || X.lang;
     if (X.intents.length) {
-      return joinIntents(X.intents.map((i) => i.clause[L] || "").filter(Boolean), L);
+      return joinIntents(X.intents.map((i) => pickedScenarioForm(i, "clause", L, X)).filter(Boolean), L);
     }
     return String(X.intentText || "").trim();
   }
   function commentPartTopic(l, X) {
     X = X || deskContext();
     if (!X.intents.length) return String(X.intentText || "").trim();
-    const list2 = X.intents.map((i) => i.topic[l]).filter(Boolean);
+    const list2 = X.intents.map((i) => pickedScenarioForm(i, "topic", l, X)).filter(Boolean);
     return list2.length ? joinTopics(list2, l) : "";
   }
   function commentTokensInUse() {
-    return (cards || []).some((m) => m && /\{ACTION\}|\{TOPIC\}/.test(String(m.en || "") + String(m.pl || "")));
+    return (cards || []).some((m) => m && /\{ACTION\}|\{SCENARIO_NOMINATIVE\}/.test(String(m.en || "") + String(m.pl || "")));
   }
   function joinTopics(list2, l) {
     if (list2.length < 2) return list2[0] || "";
@@ -16419,7 +16438,7 @@ What is typed here stays in this browser.`;
     X = X || deskContext();
     const L = lg || X.lang;
     if (X.intents.length) {
-      return X.intents[0].clause[L] || "";
+      return pickedScenarioForm(X.intents[0], "clause", L, X);
     }
     return String(X.intentText || "").trim();
   }
@@ -16428,7 +16447,13 @@ What is typed here stays in this browser.`;
   var FILL_M_A = "";
   var FILL_M_B = "";
   var FILL_STRIP = /[\u0001\u0002\u0003\u0004]/g;
-  var Z_TOKEN = /\{Z\}([ \t]*)/g;
+  var SCENARIO_PREPOSITION = /(?<![\p{L}\p{M}\p{N}_\p{Pd}])([zZ][eE]?)([^\S\r\n]+)(?=\{SCENARIO_INSTRUMENTAL\})/gu;
+  var SCENARIO_INLINE = /(?<![\p{L}\p{M}\p{N}_\p{Pd}])([zZ][eE]?)([^\S\r\n]+)\{SCENARIO_INSTRUMENTAL:([^{}]*)\}/gu;
+  function scenarioPreposition(prep, words) {
+    const form = zForm(words);
+    if (form.length === prep.length) return prep;
+    return prep[0] + form.slice(1);
+  }
   function paxNameFacts(full, L, gender) {
     const words = full ? full.split(" ") : [];
     const typed2 = words[0] || "", surname = words.length > 1 ? words[words.length - 1] : "";
@@ -16466,13 +16491,14 @@ What is typed here stays in this browser.`;
     const byLang = (i, f) => {
       const o = {};
       CONTENT_LANGS.forEach((l) => {
-        o[l] = intentFieldAt(i, f, l);
+        o[l] = f === "cmt" ? intentFieldAt(i, f, l) : intentValueAt(i, f, l);
       });
       return o;
     };
     const live = {
       langs: () => CONTENT_LANGS,
       lang: () => lang,
+      commentLang,
       vars: () => catalogVariables(),
       greet: () => greetTable(),
       pax: () => pax.value,
@@ -16511,10 +16537,9 @@ What is typed here stays in this browser.`;
         return t("customer's name (genitive)");
       case "NAME_NOMINATIVE":
         return t("customer's name (nominative)");
-      case "INTENT":
+      case "SCENARIO_INSTRUMENTAL":
+      case "SCENARIO_NOMINATIVE":
         return t("SCENARIO");
-      case "TOPIC":
-        return t("TOPIC");
       case "AGENT":
         return t("AGENT");
       case "ROLE":
@@ -16523,7 +16548,7 @@ What is typed here stays in this browser.`;
     return name;
   }
   var VAR_DEPTH = 0;
-  var VAR_INLINE_BUILTIN = /^(GENDER|GREET|PAX|NAME_VOCATIVE|NAME_GENITIVE|NAME_NOMINATIVE|NAME|INTENT|TOPIC|AGENT|ROLE)$/;
+  var VAR_INLINE_BUILTIN = /^(GENDER|GREET|PAX|NAME_VOCATIVE|NAME_GENITIVE|NAME_NOMINATIVE|NAME|SCENARIO_INSTRUMENTAL|SCENARIO_NOMINATIVE|AGENT|ROLE)$/;
   function varWritten(def, m, L, F, X) {
     const r = varResolve(def, F, L, X.langs[0]);
     if (!r.text) return "";
@@ -16544,7 +16569,7 @@ What is typed here stays in this browser.`;
         if (!def2) return raw;
         return M2(varInlinePick(name, def2, arg.split("|"), facts()), varMark(name));
       }
-      if (!vars || name === "PAX" || name === "NAME_VOCATIVE" || name === "NAME_GENITIVE" || name === "NAME_NOMINATIVE") return raw;
+      if (!vars || name === "SCENARIO_INSTRUMENTAL" || name === "PAX" || name === "NAME_VOCATIVE" || name === "NAME_GENITIVE" || name === "NAME_NOMINATIVE") return raw;
       const def = catalogVariable(name, vars);
       return def ? M2(varWritten(def, m, L, facts(), X), varMark(name)) : raw;
     });
@@ -16561,6 +16586,11 @@ What is typed here stays in this browser.`;
     }) : ((v) => String(v == null ? "" : v));
     let VF = null;
     const facts = () => VF || (VF = varFacts(m, L, X));
+    if (L === "pl" && s.includes("{SCENARIO_INSTRUMENTAL:")) s = s.replace(SCENARIO_INLINE, (all, prep, sp, arg) => {
+      const def = catalogVariable("SCENARIO_INSTRUMENTAL", X.vars || null) || varBuiltin("SCENARIO_INSTRUMENTAL");
+      const written = varInlinePick("SCENARIO_INSTRUMENTAL", def, arg.split("|"), facts());
+      return written ? scenarioPreposition(prep, written) + sp + "{SCENARIO_INSTRUMENTAL:" + arg + "}" : all;
+    });
     s = fillVariables(s, m, L, M2, facts, X);
     s = s.replace(/\{NAME\}/g, () => M2(formatPaxName(X.pax), t("NAME")));
     s = s.replace(/\{GREET\}/g, () => M2(greeting(L, X), t("GREET")));
@@ -16618,14 +16648,12 @@ What is typed here stays in this browser.`;
       s = s.replace(/\{ROLE\}\s*/g, mark ? MISS(t("ROLE")) + " " : "");
     }
     s = s.replace(/\{ACTION\}/g, () => M2(commentPartCmt(L, noActionText(L), X), t("ACTION")));
-    s = s.replace(/\{TOPIC\}/g, () => M2(commentPartTopic(L, X), t("TOPIC")));
-    const it = intentFor(L, X);
-    if (it) {
-      s = s.replace(Z_TOKEN, (_, sp) => L === "pl" ? zForm(intentFirst(L, X)) + sp : "");
-      s = s.replace(/\{INTENT\}/g, () => M2(it, t("SCENARIO")));
-    } else {
-      s = s.replace(Z_TOKEN, (_, sp) => L === "pl" ? "z" + sp : "");
-      s = s.replace(/\{INTENT\}/g, mark ? MISS(t("SCENARIO")) : "");
+    s = s.replace(/\{SCENARIO_NOMINATIVE\}/g, () => M2(commentPartTopic(L, X), varMark("SCENARIO_NOMINATIVE")));
+    if (s.includes("{SCENARIO_INSTRUMENTAL}")) {
+      const def = catalogVariable("SCENARIO_INSTRUMENTAL", X.vars || null);
+      const it = def ? varWritten(def, m, L, facts(), X) : intentFor(L, X);
+      if (it && L === "pl") s = s.replace(SCENARIO_PREPOSITION, (_, prep, sp) => scenarioPreposition(prep, it) + sp);
+      s = s.replace(/\{SCENARIO_INSTRUMENTAL\}/g, () => M2(it, varMark("SCENARIO_INSTRUMENTAL")));
     }
     return s;
   }
@@ -16640,7 +16668,7 @@ What is typed here stays in this browser.`;
         GREET_WORDS
       );
     }
-    t2 = t2.replace(/\{PAX\}/gi, " ").replace(/\{NAME_VOCATIVE\}/gi, " ").replace(/\{NAME_GENITIVE\}/gi, " ").replace(/\{NAME_NOMINATIVE\}/gi, " ").replace(/\{INTENT\}/gi, " ").replace(/\{Z\}/gi, " ").replace(/\{AGENT\}/gi, " ").replace(/\{ROLE\}/gi, " ").replace(/\{INIT\}/gi, " ").replace(/\{ACTION\}/gi, " ").replace(/\{TOPIC\}/gi, " ");
+    t2 = t2.replace(/\{PAX\}/gi, " ").replace(/\{NAME_VOCATIVE\}/gi, " ").replace(/\{NAME_GENITIVE\}/gi, " ").replace(/\{NAME_NOMINATIVE\}/gi, " ").replace(/\{SCENARIO_INSTRUMENTAL\}/gi, " ").replace(/\{AGENT\}/gi, " ").replace(/\{ROLE\}/gi, " ").replace(/\{INIT\}/gi, " ").replace(/\{ACTION\}/gi, " ").replace(/\{SCENARIO_NOMINATIVE\}/gi, " ");
     return t2;
   }
   function intentRows(includeHidden) {
@@ -26662,7 +26690,7 @@ What is typed here stays in this browser.`;
     });
   }
   var CARD_TOKEN_RE = /\{[A-Z]/;
-  var TOKEN_CANARY = "{GREET}{AGENT}{PAX}{NAME_VOCATIVE}{NAME_GENITIVE}{NAME_NOMINATIVE}{ROLE}{INIT}{INTENT}{ACTION}{TOPIC}{Z}x{DAYPART:a|b|c}{NAME}{GENDER:a|b|c}{GREET:a|b|c}{PAX:a|b|c}{NAME_VOCATIVE:a|b|c}{NAME_GENITIVE:a|b|c}{NAME_NOMINATIVE:a|b|c}{NAME:a|b|c}{INTENT:a|b|c}{TOPIC:a|b|c}{AGENT:a|b|c}{ROLE:a|b|c}";
+  var TOKEN_CANARY = "{GREET}{AGENT}{PAX}{NAME_VOCATIVE}{NAME_GENITIVE}{NAME_NOMINATIVE}{ROLE}{INIT} z {SCENARIO_INSTRUMENTAL}{ACTION}{SCENARIO_NOMINATIVE}x{DAYPART:a|b|c}{NAME}{GENDER:a|b|c}{GREET:a|b|c}{PAX:a|b|c}{NAME_VOCATIVE:a|b|c}{NAME_GENITIVE:a|b|c}{NAME_NOMINATIVE:a|b|c}{NAME:a|b|c}{SCENARIO_INSTRUMENTAL:a|b|c}{SCENARIO_NOMINATIVE:a|b|c}{AGENT:a|b|c}{ROLE:a|b|c}";
   function catalogCanary() {
     const v = catalogVariables(), list2 = v && Array.isArray(v.list) ? v.list : [];
     return list2.map((d) => {
@@ -37214,10 +37242,9 @@ What is typed here stays in this browser.`;
          the cards linked to this intent happen to be filed under, computed wherever they are
          needed. The picker set a second, parallel value that could disagree with the cards, and
          the disagreement was invisible until a pill rang green over a column of grey cards. */
-      /* TOPIC is the SUBJECT of the chat as a noun phrase. {INTENT} names an ACT and this
-         names a THING, so any sentence that wants a thing reads better with it; comments are
-         one use of it, not its definition. The examples below are invented, never lifted from
-         a loaded catalog - engine text describes, it does not quote. */
+      /* The nominative is the SUBJECT of the chat as a noun phrase. The instrumental names an ACT and
+         this names a THING, so any sentence that wants a thing reads better with it; comments are one
+         use of it, not its definition. */
       "",
       actions: (
         /* Same shape as the card editor: the two "undo my work" buttons together at the left, away
@@ -37249,12 +37276,15 @@ What is typed here stays in this browser.`;
         const k = intentFieldKey(f, l), typed2 = ieVal(f, l);
         next[k] = typed2 != null ? typed2 : f === "clause" ? "" : val[k];
       }));
-      const primary = CONTENT_LANGS[0], clauseKey = intentFieldKey("clause", primary);
-      const nen = next[clauseKey];
-      if (edReportMissing(!nen ? [{
+      const primary = CONTENT_LANGS[0], clause = langFieldId("ie", "clause", primary), topic = langFieldId("ie", "topic", primary);
+      const hasForm = next[intentFieldKey("clause", primary)] || next[intentFieldKey("topic", primary)];
+      if (edReportMissing(!hasForm ? [{
         msg: "Write the nominative or the instrumental",
-        mark: () => markMissing($("#" + langFieldId("ie", "clause", primary))),
-        land: () => langFocus(langFieldId("ie", "clause", primary), primary)
+        mark: () => {
+          markMissing($("#" + clause));
+          markMissing($("#" + topic));
+        },
+        land: () => langFocus(clause, primary)
       }] : [])) return;
       if (isNew) {
         newId = uid("ui:");
@@ -37328,8 +37358,8 @@ What is typed here stays in this browser.`;
     marginTokens: () => marginTokens,
     wireCardMargin: () => wireCardMargin
   });
-  var MARGIN_BARE = ["GREET", "NAME_VOCATIVE", "NAME_GENITIVE", "NAME_NOMINATIVE", "NAME", "AGENT", "INIT", "ROLE", "INTENT", "ACTION", "TOPIC", "Z"];
-  var MARGIN_ARGS = ["GENDER", "GREET", "NAME_VOCATIVE", "NAME_GENITIVE", "NAME_NOMINATIVE", "NAME", "INTENT", "TOPIC", "AGENT", "ROLE", "DAYPART"];
+  var MARGIN_BARE = ["GREET", "NAME_VOCATIVE", "NAME_GENITIVE", "NAME_NOMINATIVE", "NAME", "AGENT", "INIT", "ROLE", "SCENARIO_INSTRUMENTAL", "ACTION", "SCENARIO_NOMINATIVE"];
+  var MARGIN_ARGS = ["GENDER", "GREET", "NAME_VOCATIVE", "NAME_GENITIVE", "NAME_NOMINATIVE", "NAME", "SCENARIO_INSTRUMENTAL", "SCENARIO_NOMINATIVE", "AGENT", "ROLE", "DAYPART"];
   var MARGIN_KEPT = ["PAX"];
   var MARGIN_NAME = /^([A-Z][A-Z0-9_]*)(?::([^{}]*))?$/;
   var MARGIN_TOKEN = /\{([^{}\r\n]{1,40})\}/g;
@@ -37431,14 +37461,12 @@ What is typed here stays in this browser.`;
         return t("the initials of the name customers see");
       case "ROLE":
         return t("who is on the chat");
-      case "INTENT":
+      case "SCENARIO_INSTRUMENTAL":
         return t("the chosen scenario in the instrumental");
       case "ACTION":
         return t("what was done, for internal comments");
-      case "TOPIC":
+      case "SCENARIO_NOMINATIVE":
         return t("the chosen scenario in the nominative");
-      case "Z":
-        return t("z or ze, to suit the word after it");
       case "DAYPART":
         return t("words chosen by the time of day");
     }

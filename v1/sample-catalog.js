@@ -793,8 +793,8 @@ window.PB_SAMPLE={
    "tPl": "Pożegnanie, co zostało zrobione",
    "en": "Before you go, {PAX}, here is what's been done today: {ACTION}. If anything doesn't turn out as described, write to us here and we'll pick it up straight away.",
    "pl": "Na koniec krótkie podsumowanie, {PAX}: {ACTION}. Gdyby coś potoczyło się inaczej, niż tu opisano, wystarczy napisać, a od razu się tym zajmiemy.",
-   "note": "Choose the intents first; with none chosen, the summary says no action was taken.",
-   "notePl": "Najpierw wybieramy intencje; bez nich podsumowanie mówi, że nic nie zrobiono.",
+   "note": "Choose the scenarios first; with none chosen, the summary says no action was taken.",
+   "notePl": "Najpierw wybieramy sytuacje; bez nich podsumowanie mówi, że nic nie zrobiono.",
    "k": "podsumowanie summary zrobione done działania actions",
    "firstOnly": 1,
    "paxVoc": 1
@@ -1735,8 +1735,8 @@ window.PB_SAMPLE={
    "tPl": "Szkoda w drodze, odpadło ucho",
    "en": "I'm sorry, {PAX}: a mug without its handle is a sad sight. If it arrived like that, two photos, of the mug and of the box, are all we need, and a new one leaves the studio tomorrow with nothing to send back. If it came off later, in use, tell me what happened and we'll look at it as a fault.",
    "pl": "Przykro mi, {PAX}: kubek bez ucha to smutny widok. Jeśli przyszedł w takim stanie, wystarczą dwa zdjęcia, kubka i kartonu, a nowy wyjedzie z pracowni jutro, bez odsyłania czegokolwiek. Jeśli ucho odpadło później, w trakcie używania, wystarczy opisać, co się stało, a zajmiemy się tym jak reklamacją.",
-   "note": "If it came off in use rather than on the way, the complaint cards on the faults shelf take over.",
-   "notePl": "Jeśli ucho odpadło w trakcie używania, a nie w drodze, dalej prowadzą karty z półki Reklamacje.",
+   "note": "If it came off in use rather than on the way, the complaint replies on the faults shelf take over.",
+   "notePl": "Jeśli ucho odpadło w trakcie używania, a nie w drodze, dalej prowadzą odpowiedzi z półki Reklamacje.",
    "k": "ucho handle kubek mug odpadło came off zdjęcia photos",
    "firstOnly": 1,
    "paxVoc": 1,
@@ -2803,7 +2803,7 @@ window.PB_SAMPLE={
    "en": "A fine web of lines in the glaze, known as crazing, can be brought on by a sudden change of heat: boiling water poured into a mug straight from a cold windowsill, or a hot plate set down on a cold stone worktop. Warming the mug first with a splash of hot tap water spares it the shock. If lines have already appeared, send me a photo and the studio will look at it as a complaint; we answer within 14 days, and usually within three.",
    "pl": "Siateczka drobnych pęknięć w szkliwie, czyli spękania, może się pojawić po gwałtownej zmianie temperatury: wrzątek wlany do kubka prosto z zimnego parapetu albo gorący talerz postawiony na zimnym kamiennym blacie. Wystarczy najpierw ogrzać kubek odrobiną ciepłej wody z kranu. Jeśli spękania już są, proszę przesłać zdjęcie, a pracownia rozpatrzy je jak reklamację: odpowiadamy w ciągu 14 dni, zwykle w ciągu trzech.",
    "note": "For keeping crazing away. Where the customer already sees lines, the photo request here is the first step of a complaint.",
-   "notePl": "Na zapobieganie spękaniom. Gdy spękania już są, prośba o zdjęcie z tej karty to pierwszy krok reklamacji.",
+   "notePl": "Na zapobieganie spękaniom. Gdy spękania już są, prośba o zdjęcie z tej odpowiedzi to pierwszy krok reklamacji.",
    "k": "spękania crazing siateczka lines wrzątek boiling temperatura heat pęknięcia",
    "intents": [
     32

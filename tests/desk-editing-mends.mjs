@@ -103,7 +103,7 @@ const REQ_ID = "t:" + REQ.id;
    that renames the intent and adds a card using {ACTION}: the row appears between the clause and the next language. */
 const HIDDEN = clone(SAMPLE);
 HIDDEN.rev = 1;
-HIDDEN.cards.forEach(c => { Object.keys(c.body || {}).forEach(l => { if (typeof c.body[l] === "string") c.body[l] = c.body[l].replace(/\{ACTION\}|\{TOPIC\}/g, "x"); }); });
+HIDDEN.cards.forEach(c => { Object.keys(c.body || {}).forEach(l => { if (typeof c.body[l] === "string") c.body[l] = c.body[l].replace(/\{ACTION\}|\{SCENARIO_NOMINATIVE\}/g, "x"); }); });
 HIDDEN.tags.forEach(t => { if (t.kind === "request") delete t.action; });
 const SHOWN = clone(HIDDEN);
 SHOWN.rev = 2;

@@ -375,23 +375,27 @@ function runUnitTests() {
       wz, as "ze wzorem"; and a quote or a bracket opening the clause is not what it meets */
    ["mnie", "ze"], ["mniejszym kosztem", "z"], ["mnóstwem", "z"],
    ["wzorem", "ze"], ["względu na to", "ze"], ["wyborem", "z"],
-   ['"zmianą"', "ze"], ["(sprawą)", "ze"], ['"połączeniem"', "z"]
+   ['"zmianą"', "ze"], ["(sprawą)", "ze"], ['"połączeniem"', "z"],
+   /* ze before the reflexive "sobą", not before "sobotą"; a value opening on markup meets its first visible word */
+   ["sobą", "ze"], ["sobą samym", "ze"], ["sobotą", "z"],
+   /* ws before a consonant takes ze, whichever consonant: ze wschodem, ze wsparciem; ws before a vowel does not */
+   ["wschodem", "ze"], ["wsparciem", "ze"], ["wstępem", "ze"], ["wsadem", "z"],
+   ["<b>szkołą</b>", "ze"], ['<span class="x">mailem</span>', "z"], ["<i> zmianą</i>", "ze"]
   ].forEach(([w, want]) => eq("zForm(" + w + ")", F.zForm(w), want));
 
-  /* And the catalog-side rule that {Z} exists for, board item 106. The live defect it was
-     written from is one Polish body writing the letter by hand, which is right for the clauses
-     that take z and wrong for every one that takes ze. */
-  const bareBefore = t => plPrepositionsBeforeIntent(t).join(",");
-  eq("bare z before the token",    bareBefore("W zwiazku z {INTENT} prosze o cierpliwosc."), "z");
-  eq("bare ze before the token",   bareBefore("W zwiazku ze {INTENT} prosze o cierpliwosc."), "ze");
-  eq("the wrong case, accusative", bareBefore("Pytasz o {INTENT}."), "o");
-  eq("the token is not a bare word", bareBefore("W zwiazku {Z} {INTENT} prosze o cierpliwosc."), "");
-  eq("punctuation is not a word",  bareBefore("Sprawa: {INTENT}."), "");
-  eq("both bodies of one card",    bareBefore("z {INTENT} i o {INTENT}"), "z,o");
-  eq("nothing in front of it",     bareBefore("{INTENT} - juz sie tym zajmuje."), "");
-  eq("an English body is unaffected", bareBefore("I can help with {INTENT}."), "");
+  const bareBefore = t => plPrepositionsBeforeScenario(t).join(",");
+  eq("z is allowed before the instrumental", bareBefore("z {SCENARIO_INSTRUMENTAL}"), "");
+  eq("ze is allowed before the instrumental", bareBefore("ze {SCENARIO_INSTRUMENTAL}"), "");
+  eq("o governs another case", bareBefore("o {SCENARIO_INSTRUMENTAL}"), "o");
+  eq("punctuation is not a word", bareBefore(": {SCENARIO_INSTRUMENTAL}"), "");
+  eq("check each instrumental", bareBefore("z {SCENARIO_INSTRUMENTAL} i o {SCENARIO_INSTRUMENTAL}"), "o");
+  eq("the nominative is unaffected", bareBefore("o {SCENARIO_NOMINATIVE}"), "");
+  eq("a token is not a bare word", bareBefore("W zwiazku {NAME} {SCENARIO_INSTRUMENTAL} prosze o cierpliwosc."), "");
+  eq("both bodies of one card", bareBefore("o {SCENARIO_INSTRUMENTAL} i na {SCENARIO_INSTRUMENTAL}"), "o,na");
+  eq("nothing in front of it", bareBefore("{SCENARIO_INSTRUMENTAL} - juz sie tym zajmuje."), "");
+  eq("an English body is unaffected", bareBefore("I can help with {SCENARIO_INSTRUMENTAL}."), "");
 
-  /* joinTopics - the conjunction {TOPIC} uses. It went in reading as a log ("A, B") because the
+  /* joinTopics - the conjunction {SCENARIO_NOMINATIVE} uses. It went in reading as a log ("A, B") because the
      token only ever fed internal comments; the moment it reached a customer-facing card, two
      selected intents produced an unfinished sentence. It was then English-only for as long as
      the topics were, and put "and" into a Polish sentence once topicPl existed. The card's
@@ -1734,8 +1738,7 @@ function libraryHeadTests() {
 /* Section 2.5 of the specification and the body rules of 2.6, driven over the reader that
    enforces them. Extracted rather than run through the whole engine, because what is being
    asserted is a refusal and its wording. */
-function v2Fns() {
-  const src = sourceText();
+function v2Fns(src = sourceText()) {
   const decls = [
     "const V2_FORMAT=", "const DEFAULT_LANGS=",
     "function v2Str(", "function v2Codes(", "function isV2(",
@@ -1744,19 +1747,21 @@ function v2Fns() {
     "const V2_ID_RE=", "const V2_SHAPES=", "const V2_MARKER_RE=", "function v2IsBracketLine(",
     "const V2_GREET_PARTS=", "function v2BodyProblems(", "const V2_LANG_RE=", "function v2LangProblems(",
     "const V2_SHA_RE=", "function v2Missing(", "function v2FlagProblem(", "function v2NextProblems(",
-    "function v2HeaderProblems(", "function v2VarProblems(", "function v2Problems(",
+    "function v2HeaderProblems(", "function v2VarProblems(", "function v2Problems(", "function v2ScenarioForm(",
     /* CARD_FLAGS is spelled out to its first member: card-fields.js declares the same name
        and comes first in the source document, so the bare marker slices the wrong one. */
     "const V2_CARD_NAMED=", "const V2_HEAD_NAMED=", "function v2Copy(", "function v2Put(",
     "function v2Extra(", "function v2Restore(", "function v2ChangedAt(",
     "const CARD_KEY=", "const REQ_KEY=", "const V2_RUNTIME_FIELD=", "function v2ColKey(",
     "const CAT_LABEL_KEY=", "function v2CatKey(",
+    "const CONTENT_LANGS=", "const BUILT_IN_LANGS=", "function catalogLangs(", "const INTENT_FIELD_KEY=", "function langColumn(",
+    "function intentFieldKey(", "function catalogIntentCount(",
     'const CARD_FLAGS=["allIntents"',
     "function v2Mark(", "function v2Unmark(", "function v2AltLabel(", "function v2PartText(",
     "function catalogToV2(",
     "function catalogFromV2(",
   ].map(m => extractDecl(src, m)).join("\n");
-  return new Function(decls + "\nreturn {isV2,v2Problems,v2ContentHash,v2SignedBytes,v2Canonical,catalogToV2,catalogFromV2,v2Unmark,v2Mark,v2AltLabel,v2PartText,v2ColKey,v2CatKey,CARD_KEY,REQ_KEY};")();
+  return new Function(decls + "\nreturn {isV2,v2Problems,v2ContentHash,v2SignedBytes,v2Canonical,catalogToV2,catalogFromV2,catalogIntentCount,v2Unmark,v2Mark,v2AltLabel,v2PartText,v2ColKey,v2CatKey,CARD_KEY,REQ_KEY};")();
 }
 function v2ValidationTests() {
   const V = v2Fns();
@@ -1791,8 +1796,32 @@ function v2ValidationTests() {
   eq("v2 a request link naming a shelf is named",
      first(c => { c.cards[0].requests = ["t-open"]; }),
      "card c-hello: requests names t-open, a shelf");
-  eq("v2 a request with no clause in the primary is named",
-     first(c => { delete c.tags[1].clause.en; }), "tag t-a-lamp: no clause in en, the primary language");
+  eq("v2 a scenario with neither form in the primary is named",
+     first(c => { delete c.tags[1].clause.en; }), "tag t-a-lamp (en): Write the nominative or the instrumental");
+  const nomOnly = c => { delete c.tags[1].clause.en; c.tags[1].topic = { en: "Lamp" }; };
+  eq("v2 a nominative-only scenario is read whatever minEngine the file names",
+     ["", "2.0.0", "2.3.0"].map(minEngine => first(c => { nomOnly(c); c.minEngine = minEngine; })),
+     ["none", "none", "none"]);
+  const nominal = base(); nomOnly(nominal); nominal.minEngine = "2.0.0";
+  const loaded = V.catalogFromV2(nominal);
+  const exported = V.catalogToV2(loaded);
+  eq("v2 a nominative-only scenario imports, is counted by the desk, and exports with its identity and the file's own minEngine",
+     [V.catalogIntentCount(loaded), exported.tags[1].id, exported.tags[1].topic, exported.minEngine],
+     [1, "t-a-lamp", { en: "Lamp" }, "2.0.0"]);
+  const lift = (tag, replacement = "") => v2Fns(sourceText().split("\n")
+    .map(line => line.includes("/* plant:" + tag + " */") ? replacement : line).join("\n"));
+  if (process.env.ETIUDA_PLANTS === "off") {
+    console.log("  SKIP  lifting plant:v2-keep-scenario-row breaks round-trip compatibility");
+  } else {
+    const withoutRow = lift("v2-keep-scenario-row", "      if(col.some(v=>v)) intents[key]=col;");
+    eq("lifting v2-keep-scenario-row loses the nominative-only scenario from the desk's count",
+       withoutRow.catalogIntentCount(withoutRow.catalogFromV2(nominal)), 0);
+  }
+  if (process.env.ETIUDA_PLANTS === "off") console.log("  SKIP  lifting plant:v2-scenario-form accepts a malformed scenario");
+  else {
+    const c = base(); delete c.tags[1].clause.en;
+    eq("lifting v2-scenario-form accepts the malformed scenario", lift("v2-scenario-form").v2Problems(c), []);
+  }
   /* The primary is langs[0], so the same file read with pl first refuses a different card. */
   eq("v2 the primary is the first declared language, not English",
      first(c => { c.langs = [{ code: "pl" }, { code: "en" }]; }),
@@ -2689,7 +2718,7 @@ function catalogLangFns() {
     "const SW_STORE=", "function langColumn(", "function intentFieldKey(",
     "function intentArr(", "function setContentLangs(",
     "let COMMENT_LANG=", "function setCommentLang(", "function commentLang(",
-    "function intentStoreKeys(", "function intentFieldAt(", "function intentClause(",
+    "function intentStoreKeys(", "function scenarioForm(", "function intentValueAt(", "function intentFieldAt(", "function intentClause(",
     /* The table and the clock's hours are variables.js's, which greeting.js reads. */
     "const VAR_GREETINGS=", "const VAR_DAYPARTS=", "const VAR_HOURS=", "function varMinutes(",
     "let VAR_CATALOG=", "function varHours(", "function varDayPart(",
@@ -2795,14 +2824,12 @@ function catalogLangTests() {
   V.setCommentLang("en");
   eq("even when the comment language is not the primary",
      V.intentFieldAt(0, "topic", "pl"), "alpha");
-  /* The clause is the sentence, so a missing one stays missing. Action and topic above still
-     fall back to the comment language; the clause does not, in either direction. */
   V.SW_STORE.en.length = 0; V.SW_STORE.pl.length = 0;
   V.SW_STORE.en.push(""); V.SW_STORE.pl.push("beta-clause");
   V.setCommentLang("pl");
-  eq("a missing clause does not fall back to the comment language",
-     V.intentFieldAt(0, "clause", "en"), "");
-  eq("and the sentence's own reader carries no clause either", V.intentClause(0, "en"), "");
+  eq("a missing instrumental borrows its own nominative", V.intentClause(0, "en"), "alpha");
+  V.SW_TOPIC[0] = "";
+  eq("an instrumental never borrows a form from the comment language", V.intentFieldAt(0, "clause", "en"), "");
   V.SW_STORE.en[0] = "alpha-clause"; V.SW_STORE.pl[0] = "";
   V.setCommentLang("en");
   eq("and a missing clause stays missing the other way",
@@ -2813,6 +2840,25 @@ function catalogLangTests() {
   eq("eApplyCatalog hands the catalog's commentLang to that table",
      /setCommentLang\(c\.commentLang\)/.test(extractDecl(sourceText(), "function eApplyCatalog(")),
      true);
+
+  /* A saved override of "" clears a comment or a nominative, and never an instrumental: a blank
+     one reads the catalog's. rebuildIntents is lifted whole, its neighbours stubbed. */
+  const src = sourceText();
+  const R = new Function([
+    "const CONTENT_LANGS=", "const INTENT_TEXT_FIELDS=", "const INTENT_FIELD_KEY=", "const SW_EN=", "const SW_PL=",
+    "const SW_CMT=", "const SW_CMT_PL=", "const SW_TOPIC=", "const SW_TOPIC_PL=", "const SW_STORE=",
+    "function langColumn(", "function intentFieldKey(", "function intentStoreKeys(",
+    "const INTENT_BLANK_CLEARS=", "function rebuildIntents(",
+  ].map(m => extractDecl(src, m)).join("\n") + `
+    const BASE_N=1, BASE_STORE={en:["catalog clause"],pl:["klauzula"],cmt:["done"],cmtPl:["zrobione"],topic:["Lamp"],topicPl:["Lampa"]};
+    const pack={intentOverrides:{"i:0":{en:"",pl:"",cmt:"",topic:""}}}, intentOrder=[], intentIdxs=[];
+    const dropLabelStats=()=>{}, intentIdAt=i=>"i:"+i, intentCount=()=>BASE_N, intentOrderLoaded=true, loadIntentOrder=()=>[],
+      setIntentOrder=()=>{}, setIntentOrderLoaded=()=>{}, setIntentIdxs=()=>{}, isIntentHiddenIdx=()=>false,
+      syncIntentInput=()=>{}, hooks={syncIntentOrder(){},drawIntentRail(){}};
+    rebuildIntents();
+    return SW_STORE;`)();
+  eq("a blank instrumental override reads the catalog's, a blank comment or nominative clears",
+     [R.en[0], R.pl[0], R.cmt[0], R.topic[0], R.topicPl[0]], ["catalog clause", "klauzula", "", "", "Lampa"]);
 }
 
 /* Same catalog or a different one, and which storage namespace a build writes. The file's own
@@ -6492,7 +6538,7 @@ function checkRawAttrs() {
    of a machine" - it is a well-known tell by now. The same argument covers every character you
    cannot reach from a keyboard: the ellipsis glyph, curly quotes, a no-break space.
    Scope is deliberately the text a PASSENGER receives - card bodies, the intent clauses that
-   fill {INTENT}, the comment tokens, the ROLE list, quick facts. Engine comments are exempt:
+   fill {SCENARIO_INSTRUMENTAL}, the comment tokens, the ROLE list, quick facts. Engine comments are exempt:
    nobody outside this repository ever reads one. */
 /* TWO HALVES, AND THE SECOND USED TO DEPEND ON THE FIRST. The catalog half needs content this
    repository does not hold; the engine half never did. A single early return above meant that
@@ -7178,7 +7224,7 @@ function lintCatalogTests() {
       "card 1: {INIT:x} in the EN body is not a token the desk fills, so it is copied as written",
       "card 1: {date} in the EN body is not a token the desk fills, so it is copied as written",
       "card 1: {FOO} in the PL body is not a token the desk fills, so it is copied as written"]);
-  const known = "{GREET} {PAX}, {AGENT} {INIT} {ROLE} {Z} {INTENT} {ACTION} {TOPIC}"
+  const known = "{GREET} {PAX}, {AGENT} {INIT} {ROLE} z {SCENARIO_INSTRUMENTAL} {ACTION} {SCENARIO_NOMINATIVE}"
     + " {DAYPART:a|b} {DAYPART:a|b|c} [date] [order number].";
   const silent = lintCatalog(tokens(known, known));
   eq("CONTROL: every token the desk fills, and the square-bracket blanks, raise no warning",
@@ -7603,6 +7649,16 @@ function libraryAwaitingTests() {
   eq("the shell counts the same class off a file as the page counts off the desk",
      [ecCounts(file).awaiting, lintCatalog(file).awaiting],
      [[{ code: "pl", n: 2 }], ["pl: 2 card(s) lacking text"]]);
+  file.tags.push({ id: "t-lamp", kind: "request", topic: { en: "Lamp" } });
+  eq("the library counts a scenario with a nominative only", ecCounts(file).intents, 1);
+  if (process.env.ETIUDA_PLANTS === "off") console.log("  SKIP  lifting plant:count-nominative hides a nominative-only scenario");
+  else {
+    const lifted = extractDecl(shellSrc, "function ecCounts(").split("\n")
+      .map(line => line.includes("/* plant:count-nominative */")
+        ? '    intents: requests.some(t => String((t.clause || {})[lang] || "")) ? requests.length : 0,' : line).join("\n");
+    const counts = new Function("ecBlocks", lifted + "\nreturn ecCounts;")(() => 0);
+    eq("lifting count-nominative counts no scenario where one has a nominative only", counts(file).intents, 0);
+  }
 }
 
 /* ---- catalog linter ----------------------------------------------------------------------- */
@@ -7701,16 +7757,12 @@ function catalogLintLine(c, r) {
     + ", " + awaitingN + " awaiting (one finding per absent language)";
 }
 
-/* THE ONLY PREPOSITION {INTENT} MAY FOLLOW IS {Z}. A Polish intent clause is written in the
-   instrumental, which is the case z/ze governs, and {Z} is the token that alternates the two by
-   what follows it. Any other preposition in front of the token governs a case the clause is not
-   in; a hand-written z or ze is ungrammatical wherever the longer form is the right one. A
-   {TOKEN} is never a bare word, so writing it the way the rule asks is what clears this. */
-const PL_BARE_PREPOSITIONS = ["z", "ze", "o", "do", "na", "w", "we", "po", "przy", "przez",
+/* z and ze govern the instrumental and the Polish fill adjusts them. Flag the others. */
+const PL_BARE_PREPOSITIONS = ["o", "do", "na", "w", "we", "po", "przy", "przez",
   "od", "ode", "dla", "za", "u", "bez", "pod", "nad", "przed", "ku", "wobec", "obok"];
-function plPrepositionsBeforeIntent(text) {
+function plPrepositionsBeforeScenario(text) {
   const s = String(text == null ? "" : text), out = [];
-  const re = /\{INTENT\}/g;
+  const re = /\{SCENARIO_INSTRUMENTAL\}/g;
   let m;
   while ((m = re.exec(s))) {
     const w = (s.slice(0, m.index).match(/(\S+)\s+$/) || [])[1];
@@ -7854,7 +7906,7 @@ function lintCatalog(c, at) {
       ? c.langs.map(l => String((l && l.code) || "")).filter(Boolean).slice(1) : ["pl"])
       .forEach(code => {
         (i[KEY("clause", code)] || []).forEach((p, ix) => {
-          if (!String(p == null ? "" : p).trim())
+          if (!String(p == null ? "" : p).trim() && !String((i[KEY("topic", code)] || [])[ix] || "").trim())
             warn("intent " + ix + ' ("' + ((i[primaryClause] || [])[ix] || "") + '") has no '
               + code.toUpperCase() + " clause - invisible in " + code.toUpperCase() + " mode");
         });
@@ -7883,7 +7935,7 @@ function lintCatalog(c, at) {
   const VR = varRules();
   const varList = (c.variables && Array.isArray(c.variables.list)) ? c.variables.list : [];
   const catVar = name => varList.find(d => d && d.name === name) || null;
-  const INLINE = /^(GENDER|GREET|PAX|NAME_VOCATIVE|NAME_GENITIVE|NAME_NOMINATIVE|NAME|INTENT|TOPIC|AGENT|ROLE)$/;
+  const INLINE = /^(GENDER|GREET|PAX|NAME_VOCATIVE|NAME_GENITIVE|NAME_NOMINATIVE|NAME|SCENARIO_INSTRUMENTAL|SCENARIO_NOMINATIVE|AGENT|ROLE)$/;
   const rulesOf = name => { const d = catVar(name) || (INLINE.test(name) ? VR.varBuiltin(name) : null);
     return d && Array.isArray(d.rules) ? d.rules.length : 0; };
   const lacking = Object.create(null);
@@ -7925,11 +7977,10 @@ function lintCatalog(c, at) {
     /* By INDEX and never by title, unlike every other line here: this one fires on a catalog in
        daily use, whose content is its owner's to change, so the title would otherwise sit in
        every suite log from now until they change it. */
-    const barePrep = plPrepositionsBeforeIntent(m.pl);
+    const barePrep = plPrepositionsBeforeScenario(m.pl);
     if (barePrep.length)
       warn("card " + place(ix) + ': Polish body puts a bare "' + barePrep.join('", "')
-        + '" in front of {INTENT}. The clause is in the instrumental, so the preposition is the'
-        + " {Z} token, which alternates z and ze by what follows it");
+        + '" in front of {SCENARIO_INSTRUMENTAL}, which takes z or ze');
     /* By index for the reason above: the deployment catalog carries one such token today. {WHO}
        in en or pl is the error further down, and is not said twice. */
     declared.forEach(code => {

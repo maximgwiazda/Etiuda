@@ -13,6 +13,14 @@ function unprefix(id) { return str(id).replace(/^[tc]-/, ""); }
    the card's two flags agree with the name chosen; {NAME_GENITIVE} has no format 1 form and stays. */
 function v1Names(text) { return text.replace(/\{NAME_(VOCATIVE|NOMINATIVE)\}/g, "{PAX}"); } /* plant:v1-names */
 
+/* {Z} is Polish agreement, so only a Polish body's z or ze before the instrumental, plain or inline,
+   becomes it, its spacing kept. A z joined to a word by a hyphen or any dash is part of that word. */
+function v1ScenarioTokens(text, code) {
+  return text.replace(/(?<![\p{L}\p{M}\p{N}_\p{Pd}])[zZ][eE]?(?=[^\S\r\n]*\{SCENARIO_INSTRUMENTAL[:}])/gu, prep => code === "pl" ? "{Z}" : prep) /* plant:v1-scenario-preposition */
+    .replace(/\{SCENARIO_INSTRUMENTAL(?=[:}])/g, "{INTENT") /* plant:v1-scenario-instrumental */
+    .replace(/\{SCENARIO_NOMINATIVE(?=[:}])/g, "{TOPIC"); /* plant:v1-scenario-nominative */
+}
+
 /* The inverse of bodyToMarkers: a marker line opens a block and the next one closes it, so
    dropping the markers and rejoining on blank lines is the whole of it. */
 function markersToBody(text) {
@@ -56,7 +64,7 @@ function toV1(v2) {
     for (const code of codes) {
       const key = REQUEST_MAP[f][code];
       if (!key) continue;
-      const col = requests.map(t => str((t[f] || {})[code]));
+      const col = requests.map(t => str((t[f] || {})[code]) || (f === "clause" ? str((t.topic || {})[code]) : "")); /* plant:v1-scenario-clause */
       if (col.some(v => v)) intents[key] = col;
     }
   }
@@ -70,7 +78,7 @@ function toV1(v2) {
     for (const f of Object.keys(CARD_MAP)) {
       for (const code of codes) {
         const key = CARD_MAP[f][code];
-        const v = v1Names(str((c[f] || {})[code]));
+        const v = v1ScenarioTokens(v1Names(str((c[f] || {})[code])), code);
         if (!v) continue;
         m[key] = (f === "body" && c.bodyShape !== "plain") ? markersToBody(v) : v;
       }

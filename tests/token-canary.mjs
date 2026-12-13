@@ -156,7 +156,7 @@ check("0a", "the content languages carry en and pl, so the eight states are eigh
 /* 0e: the typed world reaches fill(). Were it not to, "typed" would repeat "empty" and the eight
    states would be four, with every branch that needs a value untried. */
 {
-  const probe = "{NAME}|{ROLE}|{AGENT}|{INTENT}";
+  const probe = "{NAME}|{ROLE}|{AGENT}|{SCENARIO_INSTRUMENTAL}";
   setWorld(true); const typed = I.fill(probe, card, false, "en");
   setWorld(false); const empty = I.fill(probe, card, false, "en");
   const want = [TYPED.pax, TYPED.role, TYPED.agent, TYPED.intent];
@@ -248,24 +248,20 @@ for (const [span, r] of filledIn) {
 check("2b", "cardFillKey sees a token in every card carrying a form fill() fills", missed.length === 0,
   "short-circuited to no token: " + missed.join(", "));
 
-/* ---------------------------------------------------------------- {Z} keeps its word apart.
-   {Z} takes the space after it only where it resolves to nothing (English); in Polish the
-   preposition is a word and the space stays, or "z" runs into the next one. Both readers: the
-   clipboard's plain fill(), exactly what a copy writes, and the card's marked fill() through
-   escFilled with the tags taken out, which is the text the card shows. */
+/* ---------------------------------------------------------------- Written preposition in plain and marked fill. */
 {
   const tagless = s => I.escFilled(s).replace(/<[^>]*>/g, "");
   const shows = (s, lang) => tagless(I.fill(s, card, true, lang));
   const copies = (s, lang) => I.fill(s, card, false, lang);
   const intent = v => { setWorld(false); A.setIntentText(v); };
-  const PL = "Dziękujemy {Z} {INTENT} i czekamy.";
-  const EN = "Thank you for {Z} {INTENT} and we wait.";
+  const PL = "Dziękujemy z {SCENARIO_INSTRUMENTAL} i czekamy.";
+  const EN = "ze {SCENARIO_INSTRUMENTAL}";
   for (const [clause, prep] of [["zmianą godziny", "ze"], ["przesunięciem terminu", "z"]]) {
     intent(clause);
     const want = "Dziękujemy " + prep + " " + clause + " i czekamy.";
-    check("3a", "{Z} copies as \"" + prep + "\" and a space before its intent in Polish",
+    check("3a", "the preposition copies as \"" + prep + "\" and a space before its intent in Polish",
       copies(PL, "pl") === want, "copied " + JSON.stringify(copies(PL, "pl")));
-    check("3b", "{Z} shows as \"" + prep + "\" and a space before its intent on a Polish card",
+    check("3b", "the preposition shows as \"" + prep + "\" and a space before its intent on a Polish card",
       shows(PL, "pl") === want, "shown " + JSON.stringify(shows(PL, "pl")));
   }
   intent("");
@@ -274,15 +270,11 @@ check("2b", "cardFillKey sees a token in every card carrying a form fill() fills
     /Dziękujemy z [^ ]/.test(hole), "shown " + JSON.stringify(hole));
   check("3d", "with no intent the Polish copy keeps \"z\" apart from the next word",
     /Dziękujemy z\s+i czekamy\.$/.test(plain), "copied " + JSON.stringify(plain));
-  /* In English {Z} and its space leave exactly what the text would read without them; the
-     clipboard's empty {INTENT} keeps its own gap, which is not {Z}'s. */
-  const EN_BARE = EN.replace("{Z} ", "");
   for (const v of ["a new time", ""]) {
     intent(v);
-    const outs = [copies(EN, "en"), shows(EN, "en")], bare = [copies(EN_BARE, "en"), shows(EN_BARE, "en")];
-    check("3e", "{Z} leaves nothing and no space in English, " + (v ? "with" : "without") + " an intent",
-      outs[0] === bare[0] && outs[1] === bare[1] && (!v || outs.every(o => o.indexOf("  ") < 0)),
-      "gave " + JSON.stringify(outs) + " against " + JSON.stringify(bare));
+    const outs = [copies(EN, "en"), shows(EN, "en")];
+    check("3e", "English keeps the written preposition, " + (v ? "with" : "without") + " a scenario",
+      outs[0] === "ze " + v && outs[1].startsWith("ze "), "gave " + JSON.stringify(outs));
   }
   setWorld(false);
 }
