@@ -100,6 +100,8 @@ look comes first, before anything is asked or closed, so the installing account'
 per-user install looks in its own account alone, since another account's copy runs from that account's own folder.
 An all-users install started already elevated, with no person's own instance to act through, leaves that account's
 per-user copy to its own uninstaller, run silently as that account the next time it signs in, keeping its data.
+Every other account's per-user copy is left the same way, by Windows' Active Setup, which runs once for each account
+at its next sign-in after an all-users install; uninstalling the all-users copy removes that step.
 An installer started already elevated, and an uninstaller running with administrator rights, start no copy of Etiuda
 to ask it to close: they close the installing account's own copy as its window's X would, and where it stays open in the
 notification area the run ends with 1618.

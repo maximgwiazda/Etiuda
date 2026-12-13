@@ -643,6 +643,11 @@
   ${EndIf}
   !endif
 
+  # Another account's per-user copy is handed off at its next sign-in (etiudaHandoffSet). Studio's cut stops before the macro.
+  !ifmacrodef etiudaHandoffSet
+    !insertmacro etiudaHandoffSet
+  !endif
+
   # THE UPDATER'S CACHE, which nothing here will ever spend: installApplicationFiles copies the
   # whole setup.exe into LOCALAPPDATA for electron-updater, this product has no auto-update, and
   # electron-builder offers no switch to stop the copy. So it is taken back at install rather than
@@ -669,6 +674,10 @@
   Push $R8
   Push $R9
   Push $R4
+  # Run by another account's sign-in, the uninstaller hands off that account's per-user copy and quits here (etiudaHandoffRun).
+  !ifdef BUILD_UNINSTALLER & ETIUDA_HANDOFF_SWITCH
+  !insertmacro etiudaHandoffRun
+  !endif
   ${If} $LANGUAGE == 1045
     StrCpy $R6 "Program ${PRODUCT_NAME} jest uruchomiony; instalator zamknie go przed kontynuacją."
     StrCpy $R9 "Program ${PRODUCT_NAME} jest uruchomiony. Należy go zamknąć i wybrać Ponów."
@@ -819,6 +828,11 @@
     Delete "$SMPROGRAMS\${SHORTCUT_NAME}.lnk" # plant:own-links-menu
     Delete "$DESKTOP\${SHORTCUT_NAME}.lnk" # plant:own-links-desktop
   ${EndIf}
+
+  # The all-users copy's hand-off to other accounts goes with it (etiudaHandoffClear). Studio's cut stops before the macro.
+  !ifmacrodef etiudaHandoffClear
+    !insertmacro etiudaHandoffClear
+  !endif
 
   !ifndef INSTALL_CHECKS_OWN_COPY
   ${IfNot} ${isKeepShortcuts}
@@ -1013,6 +1027,11 @@
 !define ETIUDA_STAGE_SUFFIX ".setup-staging"
 # The install's own list (shell/install-files.cjs), written into the package by electron-builder.js once it is signed.
 !define ETIUDA_FILES "etiuda-files.ini"
+# The all-users install's hand-off to every other account (etiudaHandoffSet): its Active Setup component, the switch its command
+# carries, and its version, one per build, each number under 65536 and with no leading zero, as Active Setup compares them.
+!define ETIUDA_HANDOFF_KEY "Software\Microsoft\Active Setup\Installed Components\${APP_ID}.per-user-copy"
+!define ETIUDA_HANDOFF_SWITCH "/PER_USER_COPY"
+!define /date ETIUDA_HANDOFF_VERSION "%Y,1%m%d,1%H%M,1%S"
 !ifndef BUILD_UNINSTALLER
 Var etiudaWalkRoot
 Var etiudaWalkIni
@@ -1956,6 +1975,50 @@ FunctionEnd
     ${EndIf}
     Pop $R9
   ${EndIf}
+!macroend
+
+# EVERY OTHER ACCOUNT'S PER-USER COPY is the all-users install's to hand off too, and no elevated run may reach it. Active Setup
+# runs this component once per account and build, as that account, before its desktop starts; its HKLM key is the administrator's.
+!macro etiudaHandoffSet
+  ${If} $installMode == "all"
+    WriteRegStr HKLM "${ETIUDA_HANDOFF_KEY}" "" "${PRODUCT_NAME}"
+    WriteRegStr HKLM "${ETIUDA_HANDOFF_KEY}" "StubPath" `"$INSTDIR\${UNINSTALL_FILENAME}" /S ${ETIUDA_HANDOFF_SWITCH}`
+    WriteRegStr HKLM "${ETIUDA_HANDOFF_KEY}" "Version" "${ETIUDA_HANDOFF_VERSION}"
+    WriteRegDWORD HKLM "${ETIUDA_HANDOFF_KEY}" "IsInstalled" "1"
+  ${EndIf}
+!macroend
+# The all-users uninstall takes the component; an update's install writes its own again after this.
+!macro etiudaHandoffClear
+  ${If} $installMode == "all"
+    DeleteRegKey HKLM "${ETIUDA_HANDOFF_KEY}"
+  ${EndIf}
+!macroend
+# The component's command: the uninstaller reaches this first, silent, before initMultiUser could ask to elevate. It runs the
+# account's own per-user uninstaller as etiudaOldUserCopy schedules it, never with administrator rights (HKCU is writable
+# without them), clears that schedule, and quits 0; without the switch it passes.
+!macro etiudaHandoffRun
+  Push $R0
+  Push $R1
+  ${GetParameters} $R0
+  ClearErrors
+  ${GetOptions} $R0 "${ETIUDA_HANDOFF_SWITCH}" $R1
+  ${IfNot} ${Errors}
+    ReadRegStr $R0 HKCU "${UNINSTALL_REGISTRY_KEY}" UninstallString
+    !ifdef UNINSTALL_REGISTRY_KEY_2
+      ${If} $R0 == ""
+        ReadRegStr $R0 HKCU "${UNINSTALL_REGISTRY_KEY_2}" UninstallString
+      ${EndIf}
+    !endif
+    ${If} $R0 != ""
+    ${AndIfNot} ${UAC_IsAdmin}
+      DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\RunOnce" "${APP_ID}.per-user-copy"
+      Exec `$R0 /currentuser /S /KEEP_APP_DATA`
+    ${EndIf}
+    SetErrorLevel 0
+    Quit
+  ${EndIf}
+  Pop $R1
+  Pop $R0
 !macroend
 
 # THE TURNING SIDEBAR AND HEADER. Looping frames, one every ${TURN_INTERVAL} ms. Frame 0 is the still
