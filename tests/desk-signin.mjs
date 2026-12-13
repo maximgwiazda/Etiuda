@@ -521,8 +521,10 @@ CASES.leftWords = (s, swap) => {
 /* A trial's person the paid licence had no seat for, beside a certified answer: its entry's why "no-seat" is read with the others', the page is told it
    as a why and the own-licence entries stay as they were, and a why this desk does not know is no entry. */
 CASES.leftNoSeat = s => {
-  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b), ref = "a".repeat(32), team = "t-" + "b".repeat(16);
-  const E = (at, o) => Object.assign({ licence: ref, team: null, why: "no-seat", at }, o);
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b), team = "t-" + "b".repeat(16);
+  const rec = ANSWER_CASES.find(x => x.case === "left-no-seat");
+  if (!rec) return false;
+  const E = (at, o) => Object.assign({}, rec.body.left[0], { at }, o);
   const read = left => s.signinAnswer(strayAnswer({ ok: true, certificate: cert(), code: CODE, doors: [], left }), DESK_KEY, true);
   const got = read([E(5), E(4, { why: "own-licence", team }), E(3, { why: "no-seats" }), E(2, { team })]);
   const h = s.signinSettle(heldOf({}), got, NOW), v = s.signinViewOf(h, viewFacts({})).left;
@@ -2573,26 +2575,29 @@ CASES.waitRenew = async s => {
     && seated.said === "renewed" && seated.held.said === "" && !!seated.held.cert && seated.held.cert.issued === NOW + 5
     && full.said === "full" && full.held.said === "full" && full.held.refresh === "sealed:rt-2" && full.held.ask === false;
 };
-/* A trial's person the licence bought after it had no seat for: the 200 answer with no certificate and the reason "trial-full" is the wait
-   said as its own, kept as the said reason with the token and nobody asked, and ended by the certificate that follows; the reason it replaces
-   and a reason this desk does not know read as before. These answers are the service's of Studio's branch, not yet in tests/signin-answers.json. */
+/* A trial's person the licence bought after it had no seat for: the service's 200 answer with no certificate and the reason "trial-full" (the record's own,
+   which never carries `left`) is read as the wait it replaces and kept as its own said reason, the refresh token kept and nobody asked; waiting, a reason
+   this desk does not know and none read as before; the certificate that follows ends the wait. */
 CASES.trialFullRead = s => {
-  const a = (o, st) => s.signinAnswer(strayAnswer(o, st), DESK_KEY);
-  const tf = a({ ok: true, certificate: null, code: CODE, reason: "trial-full" }), wait = a({ ok: true, certificate: null, code: CODE, reason: "waiting"});
-  const future = a({ ok: true, certificate: null, code: CODE, reason: "trial-elsewhere" }), none = a({ ok: true, certificate: null, code: CODE });
+  const rec = name => ANSWER_CASES.find(x => x.case === name);
+  if (!rec("trial-full") || !rec("waiting")) return false;
+  const tf = s.signinAnswer(b2bRecorded(rec("trial-full")), DESK_KEY), wait = s.signinAnswer(b2bRecorded(rec("waiting")), DESK_KEY);
+  const future = s.signinAnswer(strayAnswer({ ok: true, certificate: null, code: CODE, reason: "trial-elsewhere" }), DESK_KEY);
   const base = { provider: "microsoft", refresh: "sealed:rt", sub: "sealed:s", seed: SEED, code: "", cert: null, at: 0, checked: NOW, reached: true, said: "", ask: false, doors: [] };
   const held = s.signinSettle(base, tf, NOW), waited = s.signinSettle(base, wait, NOW), seated = s.signinSettle(held, { ok: true, code: CODE, cert: cert({ issued: NOW + 1 }), doors: [] }, NOW + 1);
   const view = s.signinViewOf(heldOf({ cert: null, said: "trial-full" }), viewFacts({}));
-  return tf.ok === true && tf.cert === null && tf.code === CODE && tf.waiting === true && tf.trialFull === true
-    && wait.waiting === true && wait.trialFull !== true && future.waiting !== true && future.trialFull !== true && none.waiting !== true
-    && held.said === "trial-full" && held.cert === null && held.refresh === "sealed:rt" && held.ask === false && held.reached === true
+  return tf.ok === true && tf.cert === null && tf.code === rec("trial-full").body.code && tf.waiting === true && tf.trialFull === true && !("left" in tf)
+    && wait.waiting === true && wait.trialFull !== true && future.waiting !== true && future.trialFull !== true
+    && held.said === "trial-full" && held.cert === null && held.refresh === "sealed:rt" && held.ask === false && held.reached === true && !("left" in held)
     && waited.said === "waiting" && s.signinSettle(base, future, NOW).said === "" && seated.said === "" && seated.cert.issued === NOW + 1
     && view.refused === "trial-full";
 };
 /* The quiet renewal while the licence has no seat for the trial's person: told again with its token renewed and nobody asked, and it seats the desk once a seat frees. */
 CASES.trialFullRenew = async s => {
   const tok = () => answer({ id_token: jwt(msClaims(undefined)), refresh_token: "rt-2" });
-  const again = await s.signinRenewHeld(renewIo(tok(), strayAnswer({ ok: true, certificate: null, code: CODE, reason: "trial-full" })), MS, DESK_KEY, heldOf({ cert: null, said: "waiting" }), () => NOW);
+  const rec = ANSWER_CASES.find(x => x.case === "trial-full");
+  if (!rec) return false;
+  const again = await s.signinRenewHeld(renewIo(tok(), b2bRecorded(rec)), MS, DESK_KEY, heldOf({ cert: null, said: "waiting" }), () => NOW);
   const next = cert({ issued: NOW + 5, until: NOW + 5 + 30 * 86400000 });
   const seated = await s.signinRenewHeld(renewIo(tok(), answer({ ok: true, certificate: next, code: CODE, doors: [] })), MS, DESK_KEY, again.held, () => NOW + 5);
   return again.held.said === "trial-full" && again.held.cert === null && again.held.refresh === "sealed:rt-2" && again.held.ask === false && again.held.reached === true
@@ -6939,6 +6944,15 @@ const LEFT_READ = (r, c, s) => {
 };
 const DESK_READS = {
   "left": (r, c, s) => LEFT_READ(r, c, s),
+  /* A trial's person the licence bought after it had no seat for: the wait said as its own, and, beside a fresh sign-in on their own desk trial, the entry the page tells. */
+  "trial-full": (r, c, s) => { const h = s.signinSettle(HELD_BEFORE(), r, NOW); return r.ok === true && r.cert === null && r.waiting === true && r.trialFull === true && r.code === c.body.code
+    && !("left" in r) && h.said === "trial-full" && h.ask === false && h.refresh === "sealed:rt" && !("left" in h); },
+  "left-no-seat": (r, c, s) => {
+    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b), h = s.signinSettle(HELD_BEFORE(), r, NOW), v = s.signinViewOf(h, viewFacts({})), page = P ? P.signinRead(v) : null;
+    return r.ok === true && !!r.cert && r.cert.deskOnly === true && same(r.left, c.body.left) && same(h.left, c.body.left) && h.said === ""
+      && same(v.left, c.body.left.map(x => ({ team: x.team || "", at: x.at, why: "no-seat" }))) && !("licence" in v.left[0]) && !!page && page.left.length === c.body.left.length
+      && same(P.signinLeftLines(page), c.body.left.map(() => TF_EN.join(" ")));
+  },
   "pays": (r, c, s) => !!r.cert && !!c.body.pays.team.portal && BUY_READ(r, c, s),
   "held": (r, c, s) => r.cert === null && BUY_READ(r, c, s),
   "held-waiting": (r, c, s) => r.cert === null && BUY_READ(r, c, s, true),
