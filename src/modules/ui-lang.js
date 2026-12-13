@@ -1599,7 +1599,7 @@ UI_STRINGS.pl={
   "Set by your organisation":"Ustawione przez organizację",
   "Sync across computers":"Synchronizacja między komputerami",
   "This computer only":"Tylko na tym komputerze",
-  "The copy in your account is deleted. Each computer keeps what it has. A computer signed in later starts without it, unless another computer still syncs.":"Kopia na koncie zostanie usunięta. Każdy komputer zachowa to, co ma. Komputer zalogowany później zacznie bez niej, chyba że inny komputer nadal ją synchronizuje.",
+  "The copy in your account is deleted. Each computer keeps what it has. A computer signed in later starts without it, unless another computer still syncs. A reply deleted while sync is off may come back once sync is on again. If it does, delete it once more.":"Kopia na koncie zostanie usunięta. Każdy komputer zachowa to, co ma. Komputer zalogowany później zacznie bez niej, chyba że inny komputer nadal ją synchronizuje. Odpowiedź usunięta przy wyłączonej synchronizacji może wrócić po jej ponownym włączeniu. Wtedy wystarczy usunąć ją jeszcze raz.",
   "Account sync did not complete. Etiuda retries on next start and daily.":"Synchronizacja konta nie została ukończona. Ponowna próba nastąpi przy następnym uruchomieniu i codziennie.",
   "A team leader can invite this account by its email address. The invitation appears here.":"Lider zespołu może zaprosić to konto na jego adres e-mail. Zaproszenie pojawi się tutaj.",
   "Syncing":"Synchronizacja działa",

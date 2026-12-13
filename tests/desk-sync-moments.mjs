@@ -416,7 +416,7 @@ async function main() {
         on: (document.querySelector('#setBody .set-seg[data-seg="sync"] button.on') || {}).textContent, sets: window.__st.sets.slice() };
     });
     const a = await ask();
-    if (!a.b || !a.at || !a.at.ok || a.title !== "Delete the synced copy?" || a.text !== "The copy in your account is deleted. Each computer keeps what it has. A computer signed in later starts without it, unless another computer still syncs."
+    if (!a.b || !a.at || !a.at.ok || a.title !== "Delete the synced copy?" || a.text !== "The copy in your account is deleted. Each computer keeps what it has. A computer signed in later starts without it, unless another computer still syncs. A reply deleted while sync is off may come back once sync is on again. If it does, delete it once more."
       || JSON.stringify(a.buttons) !== JSON.stringify(["Confirm", "Cancel*"]) || a.focus !== "eSyncStay" || a.on !== "On" || a.sets.length || a.weight === "700") m2bad.push({ asked: a });
     await page.keyboard.press("Escape");
     await sleep(200);
@@ -471,7 +471,7 @@ async function main() {
     await page.evaluate(() => { const b = document.getElementById("eSyncSaid"); if (b) b.remove(); });
     const alone = await tell(page, { shown: true, line: "unavailable", on: true, held: false, why: "no-drive", since: 0, say: "no-drive" });
     await page.close();
-    const want = ["Usunąć zsynchronizowaną kopię?", "Kopia na koncie zostanie usunięta. Każdy komputer zachowa to, co ma. Komputer zalogowany później zacznie bez niej, chyba że inny komputer nadal ją synchronizuje.", "Potwierdź", "Anuluj"];
+    const want = ["Usunąć zsynchronizowaną kopię?", "Kopia na koncie zostanie usunięta. Każdy komputer zachowa to, co ma. Komputer zalogowany później zacznie bez niej, chyba że inny komputer nadal ją synchronizuje. Odpowiedź usunięta przy wyłączonej synchronizacji może wrócić po jej ponownym włączeniu. Wtedy wystarczy usunąć ją jeszcze raz.", "Potwierdź", "Anuluj"];
     const ok = r1 && r1.title === "Synchronizacja między komputerami" && r1.state === "Synchronizacja nie działa" && r1.whyLabel === "Szczegóły"
       && w1 && w1.text === "Niedostępna na tym koncie: konto nie ma usługi OneDrive. Na tym komputerze wszystko działa jak dotąd."
       && r2 && r2.state === "Synchronizacja działa" && !r2.why && r2.delLabel === "Usuń zsynchronizowaną kopię"
@@ -742,7 +742,7 @@ async function main() {
   /* RETIRED (the owner dropped the set-aside notice): p c9g, p c9i, p c9j, p c9k. */
   if (PLANTS_OFF) skip("p m2 the confirmation's second sentence taken out of the page turns m2 red");
   else {
-    const Q_PLANT = [" A computer signed in later starts without it, unless another computer still syncs.\"))", "\"))"];
+    const Q_PLANT = [" A computer signed in later starts without it, unless another computer still syncs. A reply deleted while sync is off may come back once sync is on again. If it does, delete it once more.\"))", " A reply deleted while sync is off may come back once sync is on again. If it does, delete it once more.\"))"];
     const n = PAGE.split(Q_PLANT[0]).length - 1;
     let detail = "the plant's anchor is there " + n + " times";
     if (n === 1) {
@@ -756,7 +756,7 @@ async function main() {
         await sleep(400);
         text = await p.evaluate(() => { const b = document.getElementById("eSyncDelete"); return b ? b.querySelector("p").textContent : ""; });
       } finally { await p.close(); }
-      const red = text !== "The copy in your account is deleted. Each computer keeps what it has. A computer signed in later starts without it, unless another computer still syncs.";
+      const red = text !== "The copy in your account is deleted. Each computer keeps what it has. A computer signed in later starts without it, unless another computer still syncs. A reply deleted while sync is off may come back once sync is on again. If it does, delete it once more.";
       detail = red ? "red: " + text : "still held";
       check(red, "p m2 the confirmation's second sentence taken out of the page turns m2 red", detail);
     } else check(false, "p m2 the confirmation's second sentence taken out of the page turns m2 red", detail);
