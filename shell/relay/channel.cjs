@@ -494,7 +494,7 @@ function stateOf(x, now) {
   if (Number.isSafeInteger(x.skew)) s.skew = x.skew;
   if (typeof x.made === "string" && MADE_RE.test(x.made)) s.made = x.made;
   s.suspect = x.suspect === true; /* plant:remade-ask-kept */
-  if (Number.isFinite(x.afresh)) s.afresh = x.afresh; /* plant:afresh-kept */
+  if (Array.isArray(x.afresh) && x.afresh.length) s.afresh = x.afresh.filter(k => typeof k === "string").slice(0, 100000); /* plant:afresh-kept */
   if (typeof x.rootId === "string" && x.rootId.length <= 64) s.rootId = x.rootId;
   s.tokenUsed = x.tokenUsed === true;
   s.invited = x.invited === true;
@@ -1930,23 +1930,25 @@ function createProgram(opts) {
       catch { say(p.path + " is not text, so it stays on this computer"); st.refused[relKey] = { sha, why: "not-text" }; continue; }
       ops.push({ rel: p.path, kind: "file", body: text, sha });
     }
-    /* A root that reads whole yet holds none of the sent files is a root moved or made again, not a person's wish: no deletion is
-       owed, and the files return. Deleting every file in the mirror brings them back rather than losing them everywhere. */
     /* A root the listing could not read, or one that is not the folder this program last saw (rootStands), is a root moved or made again:
-       the mark stands, kept in the record across a restart, and owes no deletion at all until a listing sees a file sent before the mark,
-       or the relay puts a file back. A file sent since the mark does not end it. */
+       the files sent till then are marked (kept in the record across a restart) and owe no deletion, until a listing sees one of them
+       or the relay puts a file back. A file sent after the mark is owed as any is. */
     if (unread.indexOf("") >= 0) markAfresh();
-    else if (st.afresh !== null && Object.keys(st.sent).some(rel => { const w = st.sent[rel]; return !w.del && w.at <= st.afresh && here.has(pathKey(rel)) && inPlace(me.place, rel); })) {
+    else if (st.afresh !== null && st.afresh.some(k => here.has(k))) {
       st.afresh = null;
       persist();
     }
+    const marked = new Set(st.afresh || []);
+    /* A root that reads whole yet holds none of two or more sent files is read the same way: no deletion is owed, and the files return.
+       Deleting every file in the mirror brings them back rather than losing them everywhere. */
     const sentHere = Object.keys(st.sent).filter(rel => !st.sent[rel].del && inPlace(me.place, rel));
     const wiped = sentHere.length >= 2 && sentHere.every(rel => !here.has(pathKey(rel)));
     for (const rel of Object.keys(st.sent)) {
       const was = st.sent[rel];
       if (was.del || here.has(pathKey(rel)) || !inPlace(me.place, rel)) continue;
       if (unseen(rel)) continue; /* plant:owed-unseen */
-      if (wiped || st.afresh !== null) continue; /* plant:owed-wiped */
+      if (wiped) continue; /* plant:owed-wiped */
+      if (marked.has(rel)) continue;
       ops.push({ rel, kind: "delete", body: "", sha: null }); /* plant:out-delete */
     }
     const agrees = !!ctx && typeof ctx.agree === "function";
@@ -1983,10 +1985,12 @@ function createProgram(opts) {
     return ops;
   }
 
-  /* The mark that the mirror root was made afresh; true when it was not set before. */
+  /* Marks the files sent so far, which a root made afresh no longer holds; true when the mark grew. */
   function markAfresh() {
-    if (st.afresh !== null) return false;
-    st.afresh = clock();
+    const have = new Set(st.afresh || []);
+    const add = Object.keys(st.sent).filter(k => !st.sent[k].del && !have.has(k));
+    if (!add.length) return false;
+    st.afresh = (st.afresh || []).concat(add);
     persist();
     return true;
   }
