@@ -39,6 +39,7 @@
     "opening-frame": "node tests/opening-frame.js",
     "glass-rim": "node tests/glass-rim.js",
     "catalog-watch": "node tests/catalog-watch.js",
+    "store-faults": "node tests/desk-store-faults.mjs",
     "silent-update-desk": "node tests/silent-update-desk.js",
     "gates": "node tools/gate-run.mjs test desk links swap",
     "release": "node tools/release.mjs",
