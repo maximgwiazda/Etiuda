@@ -1095,19 +1095,25 @@ function createCore(deps) {
     const kept = store.get("leadPerson");
     let outFreed = !!team;
     outFreed = !!team && freedBefore(seat, team.lead.pub); /* plant:heir-person-freed-only */
-    if (outFreed && plain(kept) && kept.pub === team.lead.pub && kept.licence === seat.licence && kept.person === seat.person) return false; /* plant:heir-other-person */
+    if (outFreed && plain(kept) && kept.pub === team.lead.pub && kept.licence === seat.licence && keptPersonIs(team, kept, seat.person)) return false; /* plant:heir-other-person */
     let free = true;
     free = !freedBefore(seat, toPub); /* plant:heir-not-freed */
     return free;
   }
-  /* The person pseudonym of the lead seat certificate the lead's last hello opened on (or the heir's that carried its handover), with its
-     key and licence, so a handover's heir can be told apart from the lead's own person. A pseudonym is per licence, so it is compared only
+  /* The person of the lead seat certificate the lead's last hello opened on (or the heir's that carried its handover), kept only as
+     personMark's keyed hash, with its key and licence, so a handover's heir can be told apart from the lead's own person. A pseudonym is per licence, so it is compared only
      on the licence it was kept for; a signed call that changes the team writes nothing here, so a refused one moves nothing. */
   function keepLeadPerson(cert, pub) {
     if (!leadMarked(cert) || !is(HEX64, cert.person) || !is(HEX32, cert.licence)) return;
-    const held = store.get("leadPerson");
-    if (plain(held) && held.pub === pub && held.licence === cert.licence && held.person === cert.person) return;
-    store.put("leadPerson", { pub, licence: cert.licence, person: cert.person }); /* plant:lead-person-kept */
+    const held = store.get("leadPerson"), mark = personMark(store.get("team"), cert.person);
+    if (plain(held) && held.pub === pub && held.licence === cert.licence && held.person === mark) return;
+    store.put("leadPerson", { pub, licence: cert.licence, person: mark }); /* plant:lead-person-kept */
+  }
+  /* Whether the kept lead person is the person `person`: the row holds personMark's keyed hash. A row kept raw before the hash compares
+     raw until the lead's next hello writes it hashed (keepLeadPerson). */
+  function keptPersonIs(team, kept, person) {
+    if (!is(HEX64, person)) return false;
+    return kept.person === personMark(team, person) || (is(HEX64, kept.person) && kept.person === person);
   }
   /* Whether a handover's grant is of the team's own licence: a seat-gated team's seats licence in the grant's seats, an ordinary team's
      named licence as the grant's licence; any grant where the team holds no licence. */
@@ -1298,7 +1304,7 @@ function createCore(deps) {
       /* The old key named the door's licences; the new lead names them anew. */
       store.del("door"); /* plant:door-handover */
       /* The person kept is the new lead's where its own certificate carried the handover; else the old key's stays, matching no heir. */
-      if (heirSeat) store.put("leadPerson", { pub: to.pub, licence: b.seat.licence, person: b.seat.person }); /* plant:heir-person-kept */
+      if (heirSeat) store.put("leadPerson", { pub: to.pub, licence: b.seat.licence, person: personMark(store.get("team"), b.seat.person) }); /* plant:heir-person-kept */
       remember(b.grant);
       takeSeats(b.grant); /* plant:seats-lead */
     });
