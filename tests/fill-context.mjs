@@ -166,7 +166,7 @@ const mail = intent("t:mail", "emailing us", "mailem", { en: "Mail", pl: "Poczta
 const change = intent("t:change", "changing a booking", "zmianą rezerwacji", { en: "Change", pl: "Zmiana" });
 const instrumental = "{SCENARIO_INSTRUMENTAL}", nominative = "{SCENARIO_NOMINATIVE}";
 const bothForms = instrumental + "|" + nominative;
-const nominativeOnly = intent("t:nom", "", "", { en: "Change", pl: "Zmiana" });
+const nominativeOnly = intent("t:nom", "  ", "", { en: "Change", pl: "Zmiana" });
 const instrumentalOnly = intent("t:ins", "emailing us", "mailem");
 const englishOnly = intent("t:en", "emailing us", "", { en: "Mail", pl: "" });
 eq("fc05", [say("z {SCENARIO_INSTRUMENTAL}", "pl", { intents: [mail] }),
