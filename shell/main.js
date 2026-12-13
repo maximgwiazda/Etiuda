@@ -7522,8 +7522,9 @@ function saveDeskFile(keysText, next) {
   storeSyncSoon();
 }
 /* WHEN EACH ITEM THAT FOLLOWS WAS LAST SAVED HERE, {item: ms}, kept in desk.json's envelope, so the store's sync stamps a change with
-   its save time and not the time it is merged (sync.cjs mergeOnce); the latest SAVED_AT_MAX are kept, an item past them stamped when merged. */
+   its save time and not the time it is merged (sync.cjs mergeOnce). */
 let deskSavedAt = {};
+/* Only the latest 1024 save times are kept: a change past them falls back to being stamped with the merge's time, as before. */
 const SAVED_AT_MAX = 1024;
 function savedAtNow(prev, next) {
   const L = SyncLib(), out = Object.assign({}, deskSavedAt), now = Date.now();
