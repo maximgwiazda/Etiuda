@@ -101,8 +101,8 @@ function closeRewordMenu(){
   const b=rwButtonOf(was.id);
   if(b) b.setAttribute("aria-expanded","false");
 }
-/* The menu: the family's blue bubble from the card's button, above it so the card stays readable. It says what goes out and
-   where before anything is sent; a press of an act, or Enter in the field, is the one thing that sends. */
+/* The menu: the family's blue bubble from the card's button, above it so the card stays readable. It says that the reply
+   changes only on approval; a press of an act, or Enter in the field, is the one thing that sends. */
 function openRewordMenu(btn,id){
   if(rwMenu && rwMenu.id===id){ closeRewordMenu(); return; }
   closeRewordMenu();

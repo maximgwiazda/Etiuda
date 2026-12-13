@@ -5,8 +5,8 @@
  * Headless Chrome on the built engine page and the shipped sample catalog, its host stood in for: aiState names the service
  * (or none) and reword records every request and answers as a test says. No leg starts the desk app or reaches a network.
  *   cr1 without the service named no card has the button; with it, the button is the first of every card's own
- *   cr2 the menu is the family's blue bubble from that button, above it, its pointer on the button, saying where the card's
- *       words go before anything is sent; nothing is sent by opening it
+ *   cr2 the menu is the family's blue bubble from that button, above it, its pointer on the button, saying that the reply
+ *       changes only if the result is approved; nothing is sent by opening it
  *   cr3 a press sends one request: the act and the card's own text in the language shown, its names as the catalog writes
  *       them ({NAME_VOCATIVE}) and never the customer's name the card shows filled in
  *   cr4 the reworded card: the chip with the act and "Not saved.", its slabs' line dashed, the words shown filled, Approve and
@@ -254,7 +254,7 @@ try {
     check(menu.side === "above" && menu.above && menu.pointed && menu.blue && menu.title === "Paraphrase" && menu.acts.join() === "Shorter,Friendlier,More natural,More compassionate,More formal"
       && menu.field === "Or say how, then Enter" && menu.line === "The reply itself changes only if you approve the result."
       && menu.cancel.join() === "Cancel" && menu.expanded === "true" && before.length === 0,
-      "cr2 the menu is the blue bubble above the button, its pointer on it, in the copywriter's words, saying where the words go; opening it sends nothing", { menu, before });
+      "cr2 the menu is the blue bubble above the button, its pointer on it, in the copywriter's words, saying the reply changes only on approval; opening it sends nothing", { menu, before });
 
     /* cr2b the icon, drawn on the 24 grid as the Edit pencil beside it is: the lines stroked as the pencil's body is, the
        sparkle filled in the accent tone as the pencil's tip is, with no stroke */
