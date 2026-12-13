@@ -1973,10 +1973,18 @@ function makeAccount(rec, tag) {
   if (g.status !== 0) throw new NoVerdict("the account's folder could not be granted to it: " + oneLine(g.stdout || g.stderr));
   return acct;
 }
+/** The task's own .cmd and end file, under names no command of the leg writes: cmd.exe reads a running .cmd from its offset, so a
+    command that rewrites it ends the task early, exit 0 and no end file. A line naming either is refused. */
+function accountTaskFiles(share, tag, lines) {
+  const cmd = path.join(share, tag + ".task.cmd"), exitFile = path.join(share, tag + ".task.exit"); /* plant:account-task-names */
+  const named = lines.find((l) => [cmd, exitFile].some((f) => String(l).toLowerCase().includes(f.toLowerCase())));
+  if (named !== undefined) throw new Error("a line of the task " + tag + " names the task's own file: " + named);
+  return { cmd, exitFile };
+}
 /** `lines` as a .cmd run once by the account through a password task (its profile loaded, an ordinary token). The task is removed at
     the leg's end, never at the .cmd's: stopping it would end what the .cmd started (an uninstaller's copy in the temp folder) with it. */
 async function asAccount(rec, acct, tag, lines, timeoutMs) {
-  const task = "etst-" + tag + "-" + acct.name, cmd = path.join(acct.share, tag + ".cmd"), exitFile = path.join(acct.share, tag + ".exit");
+  const task = "etst-" + tag + "-" + acct.name, { cmd, exitFile } = accountTaskFiles(acct.share, tag, lines);
   fs.writeFileSync(cmd, ["@echo off"].concat(lines, ['>"' + exitFile + '" echo %ERRORLEVEL%']).join("\r\n") + "\r\n");
   rec.after("task-" + tag, () => ps("unreg", ["-Task", task]));
   const started = ps("runplain", ["-Task", task, "-Name", acct.name, "-Exe", cmd], { LEG_PW: acct.secret });

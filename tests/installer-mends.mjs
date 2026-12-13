@@ -47,6 +47,7 @@
  *       i  the small readings: the programs an event names, the watcher's clock, the log's bytes, the temp folder
  *       j  the watcher reads the stub's pid file only once it is whole
  *       k  from the Finish page on, any box of the phase's own processes fails the phase, one box enough, its text quoted
+ *       l  a task run as the other account keeps its own .cmd and end file apart from every file its commands write
  * Each check is followed by its controls: one deciding line changed in memory, which must read red alone.
  */
 import { spawnSync } from "node:child_process";
@@ -1433,6 +1434,39 @@ check(af.ok, "im13k from the first sample showing the Finish page or pressing it
   check(!!anyone && !afterFinishRule(anyone).ok, "im13k control: a box of any process counted reads red");
   const pressOnly = liftLine(LEGS, "finish-from-page", "    if ((s.pressed || []).some((p) => RNR_FINISH.press.test(String(p).replace(/&/g, \"\")))) finish = true;");
   check(!!pressOnly && !afterFinishRule(pressOnly).ok, "im13k control: the Finish page not read, only its press, reads red");
+}
+
+/* im13l: a task run as the other account (asAccount) keeps its own .cmd and end file apart from the files its commands write. The
+   sign-in's stand-in once wrote <share>\signin.cmd over the task's own <share>\signin.cmd while cmd.exe ran it: the task ended 0 at the
+   shorter file's end with no end file written, and the leg waited out its bound. The names are refused where a line names them. */
+const taskFiles = src => {
+  let fn = null;
+  try { fn = new Function("path", fnText(src, "accountTaskFiles") + "\nreturn accountTaskFiles;")(path.win32); } catch (e) { return { ok: false, why: "unread: " + e.message }; }
+  const share = "C:\\lab\\oa-etst12345";
+  const cases = {};
+  const leg = (/\nasync function otherAccountPerUser\([\s\S]*?\n\}\n/.exec(src) || [])[0] || "";
+  const stem = (/const out = path\.join\(acct\.share, "([^"]+)"\);/.exec(leg) || [])[1];
+  const tag = (/await asAccount\(rec, acct, "([^"]+)", \['powershell\.exe [^\n]*out \+ '\.ps1"'/.exec(leg) || [])[1];
+  cases.signinRead = !!stem && !!tag;
+  const lines = stem ? ['powershell.exe -NoProfile -File "' + path.win32.join(share, stem) + '.ps1"',
+    'if exist "' + path.win32.join(share, stem) + '.cmd" call "' + path.win32.join(share, stem) + '.cmd" > "' + path.win32.join(share, stem) + '.log" 2>&1'] : [];
+  let own = null;
+  try { own = fn(share, tag || "signin", lines); } catch (e) { own = { refused: e.message }; }
+  const written = [".ps1", ".cmd", ".txt", ".log"].map(x => path.win32.join(share, (stem || "") + x).toLowerCase());
+  cases.signinApart = !!own && !own.refused && !written.includes(String(own.cmd).toLowerCase()) && !written.includes(String(own.exitFile).toLowerCase());
+  let refused = "";
+  try { const o = fn(share, "probe", []); fn(share, "probe", ['call "' + o.cmd + '"']); } catch (e) { refused = e.message; }
+  cases.refusesOwn = !!refused;
+  const off = Object.keys(cases).filter(k => !cases[k]);
+  return { ok: !off.length, why: off.join(",") + (own && own.refused ? " (refused: " + own.refused + ")" : "") };
+};
+const tf = taskFiles(LEGS);
+check(tf.ok, "im13l a task run as the other account keeps its own .cmd and end file apart from what its commands write: the sign-in's"
+  + " stand-in writes its .ps1, .cmd, .txt and .log under names the task's own files never take, and a line naming the task's own"
+  + " .cmd or end file is refused before the task is made", tf.why);
+{
+  const same = liftLine(LEGS, "account-task-names", '  const cmd = path.join(share, tag + ".cmd"), exitFile = path.join(share, tag + ".exit");');
+  check(!!same && !taskFiles(same).ok, "im13l control: the task's .cmd named <tag>.cmd, as the stand-in's own, reads red");
 }
 
 console.log("\n#counts checks=" + asserted + " failed=" + failed + " notRun=" + notRun);
