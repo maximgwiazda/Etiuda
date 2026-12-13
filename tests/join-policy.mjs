@@ -34,7 +34,7 @@ import { shellText, shellMain, shellRequire, fileOf } from "./shell-code.cjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const nodeRequire = createRequire(import.meta.url);
-const EXPECTED = 39; /* 35, 19x with its plants (one team at a time), and 19y with its plant */
+const EXPECTED = 41; /* 37, 19x with its plants (one team at a time), and 19y with its plant */
 
 let asserted = 0, failed = 0, skipped = 0;
 function check(ok, line) {
@@ -1037,6 +1037,59 @@ function scratchGone(reg, problems, name) {
     "19h a policy lead outranks a pin kept for another key: the relay team under that key is not followed and its file covers"
     + " nothing, the kept pin stays for when the policy goes, and a barred team's file in a plain folder pins nothing: "
     + (problems.join("; ") || "the policy's lead alone"));
+}
+
+/* 19za, 19zb: THE POLICY MOVED TO THE LEAD A HANDOVER NAMED. Pin A on a relay team, A hands the team to B, the administrator sets
+   policy to B. A team file whose handovers run from the pin to the policy's lead is heeded, so the desk follows B (19za); and while
+   the mirror still holds A's file, the channel keeps running so that B's file can arrive (19zb). */
+function policyFollowsHandover() {
+  const out = { a: [], b: [] };
+  const signedBytes = load(SRC, ["function canonJson(", "function signedBytesOf("], ["signedBytesOf"], ["crypto", "Buffer"], [crypto, Buffer]).signedBytesOf;
+  const A = crypto.generateKeyPairSync("ed25519"), B = crypto.generateKeyPairSync("ed25519");
+  const leadA = { keyId: "quay-old", public: pubHex(A.publicKey) }, leadB = { keyId: "quay-new", public: pubHex(B.publicKey) };
+  const RT = hex(16), RELAY = "https://etiuda.dev/relay/v1", T = "t-" + hex(8);
+  const handover = { format: 1, kind: "etiuda-team-handover", team: T, from: leadA, to: leadB, sig: { alg: "Ed25519", keyId: leadA.keyId } };
+  handover.sig.value = crypto.sign(null, Buffer.concat([Buffer.from("etiuda-team-handover\n", "utf8"), signedBytes(handover)]), A.privateKey).toString("hex");
+  const teamText = (who, priv, epoch, extra) => {
+    const body = Object.assign({ format: 1, kind: "etiuda-team", id: T, catalogs: ["lamp-shop"], lead: who, sealed: true, exportsSealed: false,
+      epoch: epoch, roster: [], channel: { kind: "relay", rt: RT, url: RELAY } }, extra || {});
+    body.sig = { alg: "Ed25519", keyId: who.keyId };
+    body.sig.value = crypto.sign(null, signedBytes(body), priv).toString("hex");
+    return JSON.stringify(body, null, 1) + "\n";
+  };
+  const policyB = { rows: [["LeadKey", "REG_SZ", leadB.public]] };
+  const deskOf = (name, text) => {
+    const F = path.join(LAB, name, "relay", RT);
+    fs.mkdirSync(F, { recursive: true });
+    fs.writeFileSync(path.join(F, "etiuda-team.json"), text, "utf8");
+    const desk = { keys: { eCatalogFolder: path.join(LAB, name + "-own"), eUiLang: "en" }, teamPins: { [T]: leadA },
+      teamPinFrom: { [T]: "invite" }, teamChannel: { [T]: { kind: "relay", rt: RT, url: RELAY } } };
+    return { F: F, D: asWindows(() => loadDesk(name, desk, standInReg(policyB, 65001))) };
+  };
+  try {
+    const { F, D } = deskOf("handed-on", teamText(leadB, B.privateKey, 2, { handover: [handover] }));
+    const got = asWindows(() => {
+      D.api.heedTeam();
+      return { folder: D.api.catalogFolder(), covers: D.api.teamCovering(F, "lamp-shop") };
+    });
+    const pin = (D.envelope().teamPins || {})[T];
+    if (!pin || pin.public !== leadB.public) out.a.push("the pin is " + (!pin ? "gone" : pin.public === leadA.public ? "still A" : "another key"));
+    if (got.folder !== F) out.a.push("the catalog folder is not the team's mirror");
+    if (!got.covers) out.a.push("B's file covers nothing");
+  } catch (e) { out.a.push("harness: " + ((e && e.stack) || e)); }
+  try {
+    const { D } = deskOf("handed-on-waiting", teamText(leadA, A.privateKey, 1));
+    const here = asWindows(() => { D.api.heedTeam(); return D.api.peek("relayHere()"); });
+    if (!here || here.rt !== RT) out.b.push("relayHere is " + JSON.stringify(here));
+  } catch (e) { out.b.push("harness: " + ((e && e.stack) || e)); }
+  return out;
+}
+{
+  const got = policyFollowsHandover();
+  check(got.a.length === 0, "19za a relay team handed from the pinned lead to the lead machine policy names is heeded: the pin moves to the policy's lead,"
+    + " the catalog folder is the team's mirror, and the new lead's file covers its catalog: " + (got.a.join("; ") || "followed"));
+  check(got.b.length === 0, "19zb a relay team pinned to a lead other than the policy's keeps its channel while the mirror still holds the old lead's file,"
+    + " so the handed-on file can arrive: " + (got.b.join("; ") || "the channel runs"));
 }
 
 {
