@@ -13,9 +13,10 @@ function unprefix(id) { return str(id).replace(/^[tc]-/, ""); }
    the card's two flags agree with the name chosen; {NAME_GENITIVE} has no format 1 form and stays. */
 function v1Names(text) { return text.replace(/\{NAME_(VOCATIVE|NOMINATIVE)\}/g, "{PAX}"); } /* plant:v1-names */
 
-/* {Z} is Polish agreement, so only a Polish body's z or ze before the instrumental becomes it. */
+/* {Z} is Polish agreement, so only a Polish body's z or ze before the instrumental, plain or inline,
+   becomes it, its spacing kept. A z joined to a word by a hyphen is part of that word. */
 function v1ScenarioTokens(text, code) {
-  return text.replace(/(?<![\p{L}\p{M}\p{N}_])[zZ][eE]?[^\S\r\n]+(?=\{SCENARIO_INSTRUMENTAL\})/gu, prep => code === "pl" ? "{Z} " : prep) /* plant:v1-scenario-preposition */
+  return text.replace(/(?<![\p{L}\p{M}\p{N}_-])[zZ][eE]?(?=[^\S\r\n]*\{SCENARIO_INSTRUMENTAL[:}])/gu, prep => code === "pl" ? "{Z}" : prep) /* plant:v1-scenario-preposition */
     .replace(/\{SCENARIO_INSTRUMENTAL(?=[:}])/g, "{INTENT") /* plant:v1-scenario-instrumental */
     .replace(/\{SCENARIO_NOMINATIVE(?=[:}])/g, "{TOPIC"); /* plant:v1-scenario-nominative */
 }

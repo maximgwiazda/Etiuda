@@ -21,7 +21,7 @@ import { inside as isInside } from './inside.mjs';
 import { win32, posix } from 'node:path';
 
 /* Every check, those a plant run makes counted as not run when ETIUDA_PLANTS=off, so a run that lost one is not the suite. */
-const EXPECTED = 79;
+const EXPECTED = 84;
 let pass = 0, fail = 0, notRun = 0;
 const check = (name, ok, detail) => {
   (ok ? pass++ : fail++);
@@ -442,7 +442,7 @@ const SHOP = () => ({
 for (const [label, ok] of scenarioRoundTripChecks()) check(label, ok);
 
 const scenarioPlants = [
-  ["v2-scenario-preposition", "v1-to-v2.mjs", 0, "  const paired = text;"],
+  ["v2-scenario-preposition", "v1-to-v2.mjs", 0, "  return text"],
   ["v2-scenario-instrumental", "v1-to-v2.mjs", 0, ""],
   ["v2-scenario-nominative", "v1-to-v2.mjs", 0, "    ;"],
   ["v1-scenario-preposition", "v2-to-v1.mjs", 1, "  return text"],
@@ -450,7 +450,7 @@ const scenarioPlants = [
   ["v1-scenario-nominative", "v2-to-v1.mjs", 1, "    ;"],
   ["v1-scenario-clause", "v2-to-v1.mjs", 2, "      const col = requests.map(t => str((t[f] || {})[code]));"],
   ["roundtrip-scenario-clause", "roundtrip.mjs", 3, ""],
-  ["roundtrip-scenario-preposition", "roundtrip.mjs", 3, ""],
+  ["roundtrip-scenario-preposition", "roundtrip.mjs", 7, ""],
 ];
 for (const [tag, file, leg, line] of scenarioPlants) {
   if (process.env.ETIUDA_PLANTS === "off") { notRun++; console.log("  NOT RUN plant:" + tag + " (ETIUDA_PLANTS=off)"); continue; }
@@ -458,7 +458,7 @@ for (const [tag, file, leg, line] of scenarioPlants) {
   const lifted = src.split(/\r?\n/).map(s => s.includes("/* plant:" + tag + " */") ? line : s).join("\n")
     .replace(/from "\.\/([a-z0-9-]+\.mjs)"/g, (_, f) => "from " + JSON.stringify(pathToFileURL(join(HERE, f)).href));
   const P = await import("data:text/javascript," + encodeURIComponent(lifted));
-  const verdicts = scenarioRoundTripChecks(P.toV2, P.toV1, P.roundTrip);
+  const verdicts = scenarioRoundTripChecks(P.toV2, P.toV1, P.roundTrip, P.classify);
   check("lifting plant:" + tag + " turns \"" + verdicts[leg][0] + "\" red", !verdicts[leg][1]);
 }
 
