@@ -34,7 +34,7 @@ import { shellText, shellMain, shellRequire, fileOf } from "./shell-code.cjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const nodeRequire = createRequire(import.meta.url);
-const EXPECTED = 44; /* 40, 19x with its plants (one team at a time), and 19y with its plant */
+const EXPECTED = 45; /* 41, 19x with its plants (one team at a time), and 19y with its plant */
 
 let asserted = 0, failed = 0, skipped = 0;
 function check(ok, line) {
@@ -1122,7 +1122,7 @@ function policyFollowsHandover(shell, tag) {
 /* 19zc: THE LISTING FORGETS "LEAD SIGNED" WHEN THE PIN MOVES. No policy; pin A on a relay team whose mirror holds A's team file and an
    edition A signed. B's file, handed on by A at the same key number, then moves the pin to B. The unchanged edition is A's alone,
    so its row is no longer the lead's and the team awaits its first edition under B. */
-{
+function listingForgets(shell, tag) {
   const problems = [];
   try {
     const signedBytes = load(SRC, ["function canonJson(", "function signedBytesOf("], ["signedBytesOf"], ["crypto", "Buffer"], [crypto, Buffer]).signedBytesOf;
@@ -1138,13 +1138,13 @@ function policyFollowsHandover(shell, tag) {
     const teamText = (who, priv, extra) => JSON.stringify(signAs(Object.assign({ format: 1, kind: "etiuda-team", id: T, catalogs: ["lamp-shop"],
       lead: who, sealed: true, exportsSealed: false, epoch: 1, roster: [], channel: { kind: "relay", rt: RT, url: RELAY } }, extra || {}), who, priv), null, 1) + "\n";
     const handover = signAs({ format: 1, kind: "etiuda-team-handover", team: T, from: leadA, to: leadB }, leadA, A.privateKey, "etiuda-team-handover\n");
-    const F = path.join(LAB, "listing-moved", "relay", RT);
+    const F = path.join(LAB, "listing-moved" + tag, "relay", RT);
     fs.mkdirSync(F, { recursive: true });
     fs.writeFileSync(path.join(F, "etiuda-team.json"), teamText(leadA, A.privateKey), "utf8");
     fs.writeFileSync(path.join(F, "lamp-shop.ec"), JSON.stringify(signAs({ format: 2, kind: "etiuda-catalog", id: "lamp-shop", rev: 1,
       date: "2026-01-01", cards: [] }, leadA, A.privateKey)), "utf8");
-    const D = asWindows(() => loadDesk("listing-moved", { keys: { eCatalogFolder: path.join(LAB, "listing-moved-own"), eUiLang: "en" },
-      teamPins: { [T]: leadA }, teamPinFrom: { [T]: "invite" }, teamChannel: { [T]: { kind: "relay", rt: RT, url: RELAY } } }, standInReg(null, 65001)));
+    const D = asWindows(() => loadDesk("listing-moved" + tag, { keys: { eCatalogFolder: path.join(LAB, "listing-moved-own" + tag), eUiLang: "en" },
+      teamPins: { [T]: leadA }, teamPinFrom: { [T]: "invite" }, teamChannel: { [T]: { kind: "relay", rt: RT, url: RELAY } } }, standInReg(null, 65001), shell));
     const rowSigned = () => {
       const row = D.api.peek("listingRows().map(stripGenuine)").filter(r => r.name === "lamp-shop.ec")[0];
       return row ? row.leadSigned === true : "no row";
@@ -1169,8 +1169,18 @@ function policyFollowsHandover(shell, tag) {
       problems.push("under B the unchanged edition is still " + (after.signed === true ? "lead signed" : JSON.stringify(after.signed))
         + " and awaits a first edition " + after.awaits + " (read afresh it is " + (after.signedFresh === true ? "lead signed" : "not lead signed") + ")");
   } catch (e) { problems.push("harness: " + ((e && e.stack) || e)); }
+  return problems;
+}
+{
+  const problems = listingForgets(null, "");
   check(problems.length === 0, "19zc a pin moved by a handover from A to B leaves an unchanged edition A signed no longer lead signed in the listing,"
     + " and the team awaits its first edition under B: " + (problems.join("; ") || "forgotten"));
+  if (PLANTS_OFF) skip("19zc lifting plant:facts-leads keeps 'lead signed' across the pin's move (ETIUDA_PLANTS=off)");
+  else {
+    const src = liftPlant(SHELL, "facts-leads", "  void leads;");
+    const p = src ? listingForgets(src, "-planted") : ["the plant is not on exactly one line"];
+    check(!!src && p.length > 0, "19zc lifting plant:facts-leads keeps 'lead signed' across the pin's move: " + (p.join("; ") || "still green"));
+  }
 }
 
 {

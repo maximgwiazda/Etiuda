@@ -8298,6 +8298,18 @@ function ecCounts(data) {
    that desk's id is the one its key makes, and its signature verifies under the desk prefix. Anything else in
    desks/ is somebody's file in the wrong place and is not listed. Read again only when its date or size moves. */
 const ecFactsRead = new Map();                  // path -> [mtime|size, the facts, or null]
+/* What `genuine` is read under: the trusted leads, the folder, and with no lead the ring believed there. Any change, a pin moved,
+   a policy answered or a ring rewritten, reads every file again. */
+let ecFactsLeads = "";
+function ecFactsLeadsMark() {
+  const keys = pinnedLeadKeys(), root = catalogFolder();
+  let ring = "";
+  if (!keys.length) {
+    const relay = relayRingAt(root);
+    ring = relay === undefined ? fileStamp(path.join(root, RING_NAME)) : JSON.stringify(relay);
+  }
+  return JSON.stringify([keys, root, ring]);
+}
 /* SHA-256 of a document's signed bytes, the engine's pin: the same function on both sides of a comparison. */
 function signedSha(data) { return "sha256:" + crypto.createHash("sha256").update(signedBytesOf(data)).digest("hex"); }
 /* Whether a catalog read from desks/<folder>/ is that desk's own, by the rule above. Studio reads desk files through
@@ -8338,6 +8350,8 @@ function rosterNoteText(text) {
 /* What a listing says about a catalog file, or null where it is not one. `deskFolder` is the folder a desk's file
    sits in, and then `deskOk` says whether the file is genuine. */
 function ecFacts(file, deskFolder) {
+  const leads = ecFactsLeadsMark();
+  if (leads !== ecFactsLeads) { ecFactsRead.clear(); ecFactsLeads = leads; } /* plant:facts-leads */
   let st;
   try { st = fs.statSync(file); } catch { return null; }
   const stamp = Math.round(st.mtimeMs) + "|" + st.size;
