@@ -429,19 +429,26 @@ function pickPage() {
   const rwActs = () => {
     const langs = Array.isArray(words.rwLangs) ? words.rwLangs : [];
     const to = rwLang === "en" && langs.indexOf("pl") > -1 ? "pl" : rwLang === "pl" && langs.indexOf("en") > -1 ? "en" : "";
-    const acts = [["spelling", words.rwSpelling], ["shorter", words.rwShorter], ["friendlier", words.rwFriendlier], ["formal", words.rwFormal]];
+    const acts = [["spelling", words.rwSpelling], ["shorter", words.rwShorter], ["friendlier", words.rwFriendlier], ["compassionate", words.rwCompassionate], ["formal", words.rwFormal]];
     if (to) acts.push(["translate", to === "pl" ? words.rwIntoPl : words.rwIntoEn, to]);
     return acts.filter(a => a[1]);
   };
   /* The words an act sends: the selection where the reworder stands alone, else what the box holds at the press. */
   const rwText = () => (rwMode === "only" ? chosen : String(q.value || ""));
   function rwPress(i) {
-    const a = rwActs()[i], text = rwText();
-    if (!a || !reword || typeof P.reword !== "function" || !text.trim()) return;
+    const a = rwActs()[i];
+    if (!a || !reword || typeof P.reword !== "function" || !rwText().trim()) return;
+    rwAt = i;
+    rwSend(a[0], "", a[2] || "");
+  }
+  /* One request: an act's, or for "own" the person's words of how; the shell refuses any other act. */
+  function rwSend(act, how, to) {
+    const text = rwText();
+    if (!reword || typeof P.reword !== "function" || !text.trim()) return;
     const mine = ++rwN;
-    rwAt = i; rwOn = a[0]; rwWords = text; rwOut = ""; rwSaid = rwSay(words.rwWait);
+    rwOn = act; rwWords = text; rwOut = ""; rwSaid = rwSay(words.rwWait);
     paintRw();
-    Promise.resolve(P.reword({ act: a[0], words: text, to: a[2] || "" })).then(r => {
+    Promise.resolve(P.reword(act === "own" ? { act: act, words: text, how: how, to: "" } : { act: act, words: text, to: to })).then(r => {
       if (mine !== rwN) return;
       if (r && r.ok === true && typeof r.text === "string" && r.text) {
         rwOut = r.text; rwSaid = rwSay(words.rwAfter);
@@ -475,6 +482,8 @@ function pickPage() {
     row.innerHTML = acts.map((a, i) => '<button type="button" data-act="' + i + '"' + ((keyed ? i === rwAt : a[0] === rwOn) ? ' class="on"' : '')
       + ' aria-pressed="' + (a[0] === rwOn ? "true" : "false") + '">' + (keyed ? '<kbd>Ctrl+' + (i + 1) + '</kbd>' : '') + esc(a[1]) + '</button>').join("");
   }
+  const rwHows = () => [rwFoot, rwOnly].map(h => (h && h.querySelector ? h.querySelector(".rw-how") : null)).filter(Boolean);
+  let rwHowSent = "";
   function paintRw() {
     const on = !!reword && !!rwMode, showing = on && rwShowing();
     const top = document.getElementById("top"), sg = document.getElementById("sg");
@@ -486,6 +495,7 @@ function pickPage() {
     if (sg) sg.hidden = showing;
     if (count) count.hidden = showing;
     if (selNote && rwMode === "only") selNote.hidden = true;
+    rwHows().forEach(f => { f.hidden = !words.rwHow; f.placeholder = words.rwHow || ""; f.setAttribute("aria-label", words.rwHow || ""); });
     const line = (host, text) => { const el = host && host.querySelector ? host.querySelector(".rw-line") : null; if (el) { el.textContent = text; el.hidden = !text; } };
     const set = (host, sel, text) => { const el = host && host.querySelector ? host.querySelector(sel) : null; if (el) { el.textContent = text; el.hidden = !text; } };
     if (on && rwMode === "foot") {
@@ -711,7 +721,8 @@ function pickPage() {
     paint(false);
     paintSel();
     lookRows(); /* plant:pick-rows-look */
-    rwN++; rwOn = null; rwOut = ""; rwSaid = ""; rwWords = ""; rwAt = 0;
+    rwN++; rwOn = null; rwOut = ""; rwSaid = ""; rwWords = ""; rwAt = 0; rwHowSent = "";
+    rwHows().forEach(f => { f.value = ""; });
     paintRw();
     if (rwMode === "only" && rwOnly) rwOnly.focus();
     else if (fresh && who && !who.hidden) who.focus();
@@ -962,12 +973,25 @@ function pickPage() {
     const d = /^(Digit|Numpad)([1-9])$/.exec(e.code || "");
     if (d && e.ctrlKey && !e.altKey && !e.metaKey) { e.preventDefault(); if (+d[2] <= acts.length) rwPress(+d[2] - 1); }
   });
+  /* The person's own words of how: Enter sends them as the "own" act, or puts the result they made while they stand unchanged; Esc as
+     on the acts. Its keys stay in it, so the reworder alone's Left, Right and Enter do not act on the row. */
+  rwHows().forEach(f => f.addEventListener("keydown", e => {
+    e.stopPropagation();
+    if (e.key === "Escape") { e.preventDefault(); if (rwMode === "only") { rwN++; P.close(); } else if (rwShowing()) { rwBack(); q.focus(); } else P.close(); return; }
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    const how = f.value.trim().slice(0, 200);
+    if (!how) return;
+    if (rwOut && rwOn === "own" && how === rwHowSent) rwPut();
+    else { rwHowSent = how; rwSend("own", how, ""); }
+  }));
 }
 const PICK_SCRIPT = "(" + pickPage.toString() + ")();";
 const PICK_HASH = "'sha256-" + crypto.createHash("sha256").update(PICK_SCRIPT, "utf8").digest("base64") + "'";
 /* The picker's document. Its colours are the desk's own, sent at every opening as the values the
    desk's sheet computed, so the fallbacks here are only what a first frame could show. */
 function pickerDoc() {
+  const HOW_FIELD = '<input class="rw-how" type="text" maxlength="200" autocomplete="off" spellcheck="false" hidden>'; /* plant:pick-how-cap */
   return '<!DOCTYPE html>\n<html lang="en">\n<meta charset="utf-8">\n'
     + '<meta http-equiv="Content-Security-Policy" content="' + policyFor([PICK_HASH]) + '">\n'
     + '<title>Etiuda</title>\n<style>\n'
@@ -1022,7 +1046,7 @@ function pickerDoc() {
     + 'color:var(--ink);font-weight:600;white-space:pre-wrap;overflow-wrap:anywhere}\n'
     + '#rw{flex:0 0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:6px 10px 0;border-top:1px solid var(--line);'
     + 'color:var(--dim);font-size:12px}\n#rw .rw-line{flex:1 0 100%}\n'
-    + '.rw-acts{display:flex;flex-wrap:wrap;gap:6px}\n'
+    + '.rw-acts{display:grid;grid-template-columns:repeat(3,auto);justify-content:start;gap:6px}\n'
     + '.rw-acts button{box-sizing:border-box;display:inline-flex;align-items:center;gap:6px;height:28px;margin:0;padding:0 10px;'
     + 'border:1px solid var(--line-strong);border-radius:var(--radius-sm);background:var(--field);color:var(--ink);font:600 12.5px var(--sans);'
     + 'cursor:default;outline:none}\n'
@@ -1030,6 +1054,11 @@ function pickerDoc() {
     + '.rw-acts button.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent)}\n'
     + '.rw-acts button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}\n'
     + '.rw-acts kbd{color:var(--dim)}\n'
+    + '#rw .rw-acts,#rw .rw-how{flex:1 0 100%}\n#rwo .rw-how{flex:0 0 auto}\n'
+    + '.rw-how{box-sizing:border-box;min-width:0;height:30px;margin:0;padding:0 10px;border:1px solid var(--line);'
+    + 'border-radius:var(--radius-sm);background:var(--field);color:var(--ink);font:13px var(--sans);outline:none}\n'
+    + '.rw-how:focus{border-bottom-color:var(--accent);box-shadow:inset 0 -1px 0 var(--accent)}\n'
+    + '.rw-how[hidden]{display:none}\n'
     + '#rows{flex:1 1 auto;min-width:0;min-height:0;margin:0;padding:0;list-style:none;overflow-x:hidden;overflow-y:auto;'
     + 'overscroll-behavior:contain;scrollbar-width:thin}\n'
     + '#rows li{position:relative;display:flex;align-items:center;gap:10px;height:36px;padding:0 10px 0 18px;border-radius:var(--radius-sm);'
@@ -1083,11 +1112,11 @@ function pickerDoc() {
     + ' autocomplete="off" spellcheck="false"><input id="who" type="text" autocomplete="off" spellcheck="false" hidden>'
     + '<button id="lang" type="button" hidden></button></div>\n<div id="sel" hidden></div>\n'
     + '<div id="rwo" tabindex="-1" hidden><div class="rw-lab"></div><div class="rw-words rw-text"></div><div class="rw-acts" role="group"></div>'
-    + '<div class="rw-line"></div></div>\n'
+    + HOW_FIELD + '<div class="rw-line"></div></div>\n'
     + '<div id="rwr" role="status" hidden><div class="rw-lab"></div><div class="rw-words rw-text"></div><div class="rw-act"></div>'
     + '<div class="rw-out rw-text"></div><div class="rw-line"></div></div>\n'
     + '<div id="sp"><ul id="rows" role="listbox"></ul></div>\n'
-    + '<div id="rw" hidden><span class="rw-h"></span><span class="rw-acts" role="group"></span><div class="rw-line"></div></div>\n'
+    + '<div id="rw" hidden><span class="rw-h"></span><span class="rw-acts" role="group"></span>' + HOW_FIELD + '<div class="rw-line"></div></div>\n'
     + '<footer><span id="count" aria-live="polite"></span><span id="keys"></span></footer>\n'
     + '<script>' + PICK_SCRIPT + '</script>\n';
 }

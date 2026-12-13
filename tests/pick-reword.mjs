@@ -8,7 +8,7 @@
  *   pr1 without the organisation's model (no o.reword) no act, foot or line exists in any of the three states: absent,
  *       not greyed
  *   pr2 by what the shell says of the selection: words that cannot be edited open the replies alone, words that can the
- *       reworder alone (no box, no list, the words above five acts each with its key, the line naming the host), and where
+ *       reworder alone (no box, no list, the words above six acts each with its key, the line naming the host), and where
  *       the helper cannot tell, or nothing was selected, the replies with the foot under them and its line
  *   pr3 nothing is asked of the shell at an opening, on typing, on hovering an act or on the keys that move the light
  *   pr4 the foot: a press sends what the box holds and the act, once; the result stands where the replies stood, the
@@ -22,6 +22,12 @@
  *   pr8 the words and the result are content and can be selected, the acts and the lines are interface and cannot; an act
  *       under the keyboard draws the 2 px ring, after a click none
  *   pr9 the plant: plant:pick-reword-mode rewritten to the foot alone turns pr2's reworder-alone leg red
+ *   pr10 the fifth act (More compassionate) stands after Friendlier in the foot and the reworder alone, and sends its own act
+ *   pr11 the own-instruction field, in both, its placeholder its label, empty, 200 characters
+ *   pr12 Enter in the field sends the own act once with the person's words; an empty field sends nothing; 200 at most
+ *   pr13 a refusal at the press, from the field, says nothing was sent, shows no result and puts nothing
+ *   pr14 Enter puts the result only while the field is as it was sent; changed words ask again; Esc puts nothing
+ *   pr15 the plant: plant:pick-how-cap lifted turns pr12 red
  * ETIUDA_PLANTS=off skips pr9 with a NOT RUN line.
  */
 import fs from "node:fs";
@@ -38,7 +44,7 @@ const PRIO = E.belowNormal();
 console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " + PRIO.priority) + " priority");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const SHOTS = process.env.PICK_SHOTS || "";
-const EXPECTED = 19;
+const EXPECTED = 25;
 let fails = 0, checks = 0, notRun = 0;
 const check = (ok, what, detail) => {
   checks++;
@@ -133,6 +139,11 @@ async function win(open, opts) {
   return page;
 }
 const calls = p => p.evaluate(() => window.__calls.slice());
+/* The person's own-instruction field in the foot and the reworder alone: shown, its placeholder, its label and what it holds. */
+const howOf = p => p.evaluate(() => { const one = sel => { const el = document.querySelector(sel); return el ? { shown: el.getClientRects().length > 0, ph: el.placeholder, aria: el.getAttribute("aria-label"), value: el.value, max: el.maxLength,
+  clipped: (() => { const cs = getComputedStyle(el), c = document.createElement("canvas").getContext("2d"); c.font = cs.font; return c.measureText(el.placeholder).width > el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight); })() } : null; };
+  return { foot: one("#rw .rw-how"), only: one("#rwo .rw-how") }; });
+const sentOf = async p => (await calls(p)).filter(c => c.indexOf("reword ") === 0).map(c => JSON.parse(c.slice(7)));
 const rewords = p => p.evaluate(() => window.__calls.filter(c => c.indexOf("reword ") === 0 || c === "put" || c === "grow"));
 /* What the eye can see: an element is shown where it has a box. */
 const face = p => p.evaluate(() => {
@@ -175,12 +186,13 @@ try {
     for (const ed of [true, false, null]) {
       const p = await win(Object.assign({}, EN, { selected: SEL, editable: ed }));
       const f = await face(p);
-      seen.push({ ed, foot: f.foot, only: f.only, res: f.res, rows: f.rows, box: f.box, acts: f.footActs.length + f.onlyActs.length });
+      const hw = await howOf(p);
+      seen.push({ ed, foot: f.foot, only: f.only, res: f.res, rows: f.rows, box: f.box, acts: f.footActs.length + f.onlyActs.length, how: !!((hw.foot && hw.foot.shown) || (hw.only && hw.only.shown)) });
       if (ed === true) await shot(p, "q0-without-the-model-light");
       await p.close();
     }
-    check(seen.every(s => !s.foot && !s.only && !s.res && s.rows && s.box && s.acts === 0),
-      "pr1 without the organisation's model no act, foot or line exists in any of the three states, and the window is today's", seen);
+    check(seen.every(s => !s.foot && !s.only && !s.res && s.rows && s.box && s.acts === 0 && !s.how),
+      "pr1 without the organisation's model no act, field, foot or line exists in any of the three states, and the window is today's", seen);
   }
 
   /* pr2 the three states */
@@ -196,10 +208,10 @@ try {
     none = await face(pno); await shot(pno, "q5-nothing-selected-light"); await pno.close();
     check(ro.rows && ro.box && !ro.foot && !ro.only && ro.anyAct === 0,
       "pr2a words that cannot be edited open the replies alone, no foot", ro);
-    check(!only.box && !only.rows && only.only && !only.foot && only.onlyWords === SEL && only.onlyActs.length === 5
+    check(!only.box && !only.rows && only.only && !only.foot && only.onlyWords === SEL && only.onlyActs.length === 6
       && only.onlyActs.every((t, i) => t.indexOf("Ctrl+" + (i + 1)) === 0) && only.onlyLine === before && only.lit.length === 1,
-      "pr2b words that can be edited open the reworder alone: no box and no list, the words above five acts each with its key, the first lit, the line naming the host", only);
-    check(foot.rows && foot.box && foot.foot && !foot.only && foot.footActs.length === 5 && foot.footLine === before
+      "pr2b words that can be edited open the reworder alone: no box and no list, the words above six acts each with its key, the first lit, the line naming the host", only);
+    check(foot.rows && foot.box && foot.foot && !foot.only && foot.footActs.length === 6 && foot.footLine === before
       && none.rows && none.foot && none.footLine === before,
       "pr2c where the helper cannot tell, and where nothing was selected, the replies with the foot under them and its line", { foot, none });
   }
@@ -301,7 +313,7 @@ try {
     const lost = await face(p);
     check(waiting.res && waiting.resLine === WORDS.en.wait && waiting.pressed.length === 1 && !waiting.out,
       "pr6 while the service is asked the act stays pressed and the line says so, as the copywriter wrote it, the result's place empty", waiting);
-    check(dropped.rows && !dropped.res && !dropped.out && late.resLine === WORDS.en.late && busy.resLine === WORDS.en.busy && late.footActs.length === 5 && late.pressed.length === 0
+    check(dropped.rows && !dropped.res && !dropped.out && late.resLine === WORDS.en.late && busy.resLine === WORDS.en.busy && late.footActs.length === 6 && late.pressed.length === 0
       && lost.resLine === WORDS.en.none,
       "pr6b Esc drops the answer on its way, which then shows nowhere; late, busy and every other failure each say their own sentence, the acts there to press again", { dropped, late: late.resLine, busy: busy.resLine, lost: lost.resLine });
     await p.close();
@@ -354,23 +366,23 @@ try {
   /* pr7 the translation */
   {
     const p = await win(withRw(EN, { selected: SEL, editable: null }));
-    await p.click("#rw .rw-acts button:nth-child(5)");
+    await p.click("#rw .rw-acts button:nth-child(6)");
     await sleep(40);
     const en = (await calls(p)).filter(c => c.indexOf("reword ") === 0).map(c => JSON.parse(c.slice(7)))[0] || {};
-    const enAct = (await face(p)).footActs[4];
+    const enAct = (await face(p)).footActs[5];
     await p.close();
     const p2 = await win(withRw(Object.assign({}, PL, { lang: "pl" }), { selected: SEL, editable: null }));
     await shot(p2, "q9-cannot-tell-before-pl-light");
-    await p2.click("#rw .rw-acts button:nth-child(5)");
+    await p2.click("#rw .rw-acts button:nth-child(6)");
     await sleep(40);
     const pl = (await calls(p2)).filter(c => c.indexOf("reword ") === 0).map(c => JSON.parse(c.slice(7)))[0] || {};
-    const plAct = (await face(p2)).footActs[4];
+    const plAct = (await face(p2)).footActs[5];
     await p2.close();
     const one = Object.assign({}, EN, { words: Object.assign({}, EN.words, { rwLangs: ["en"] }), langs: 1 });
     const p3 = await win(withRw(one, { selected: SEL, editable: null }));
     const single = (await face(p3)).footActs;
     await p3.close();
-    check(en.act === "translate" && en.to === "pl" && enAct === w.rwIntoPl && pl.to === "en" && plAct === (PL.words || {}).rwIntoEn && single.length === 4,
+    check(en.act === "translate" && en.to === "pl" && enAct === w.rwIntoPl && pl.to === "en" && plAct === (PL.words || {}).rwIntoEn && single.length === 5,
       "pr7 the translation names the conversation's other language and sends it, both ways (the replies in English, then in Polish under the Polish interface), and a catalog of one language has none", { en, enAct, pl, plAct, single });
   }
 
@@ -398,6 +410,115 @@ try {
     check(kb.act && kb.style === "solid" && kb.width === "2px" && ck.style === "none",
       "pr8b Tab from the box reaches the first act, which draws the 2 px ring; after a click no act draws one", { kb, ck });
     await p2.close();
+  }
+
+  /* pr10 the fifth act, in the foot and the reworder alone, sent as its own act and in the place the designer set */
+  const COMP = { en: "More compassionate", pl: "Bardziej empatycznie" };
+  {
+    const order = ["Fix spelling", "Shorter", "Friendlier", COMP.en, "More formal", "Into Polish"];
+    const pf = await win(withRw(EN, { selected: SEL, editable: null }));
+    const ff = await face(pf);
+    await pf.click("#rw .rw-acts button:nth-child(4)");
+    await sleep(60);
+    const sentFoot = await sentOf(pf);
+    await pf.close();
+    const po = await win(withRw(EN, { selected: SEL, editable: true }), { height: 264 });
+    const fo = await face(po);
+    await key(po, "Digit4", ["Control"]);
+    const sentOnly = await sentOf(po);
+    await po.close();
+    const pp = await win(withRw(Object.assign({}, PL, { lang: "pl" }), { selected: SEL, editable: null }));
+    const plActs = (await face(pp)).footActs;
+    await pp.close();
+    check(ff.footActs.join() === order.join() && fo.onlyActs.map(t => t.replace(/^Ctrl\+\d/, "")).join() === order.join()
+      && sentFoot.length === 1 && JSON.stringify(sentFoot[0]) === JSON.stringify({ act: "compassionate", words: SEL, to: "" })
+      && sentOnly.length === 1 && sentOnly[0].act === "compassionate" && sentOnly[0].words === SEL && plActs[3] === COMP.pl,
+      "pr10 the fifth act stands after Friendlier in the foot and in the reworder alone (Ctrl+4 there), and sends the act compassionate with the selection; in Polish it reads as the designer set it",
+      { foot: ff.footActs, only: fo.onlyActs, sentFoot, sentOnly, pl: plActs });
+  }
+
+  /* pr11 the field for the person's own instruction: in the foot and the reworder alone, its placeholder its label, 200 characters */
+  const HOWWORDS = { en: "Or say how, then Enter", pl: "Albo opis zmiany, potem Enter" };
+  {
+    const seen = {};
+    for (const [lang, desk, ed] of [["en", EN, null], ["en-only", EN, true], ["pl", Object.assign({}, PL, { lang: "pl" }), null], ["pl-only", Object.assign({}, PL, { lang: "pl" }), true]]) {
+      const p = await win(withRw(desk, { selected: SEL, editable: ed }), { height: ed ? 264 : 424 });
+      const h = await howOf(p);
+      const f = ed ? h.only : h.foot;
+      seen[lang] = f;
+      await shot(p, "q12-own-field-" + lang + "-light");
+      await p.close();
+    }
+    const okOne = (f, t) => !!f && f.shown && f.ph === t && f.aria === t && f.max === 200 && f.value === "" && !f.clipped;
+    check(okOne(seen.en, HOWWORDS.en) && okOne(seen["en-only"], HOWWORDS.en) && okOne(seen.pl, HOWWORDS.pl) && okOne(seen["pl-only"], HOWWORDS.pl),
+      "pr11 the foot and the reworder alone each draw the own-instruction field, its placeholder also its label, as the designer set it in English and in Polish, empty, whole in its box and taking 200 characters", seen);
+  }
+
+  /* pr12 Enter in the field sends the own act with the person's words, once; nothing from an empty field; never more than 200 characters */
+  {
+    const p = await win(withRw(EN, { selected: SEL, editable: null }));
+    await p.focus("#rw .rw-how");
+    await key(p, "Enter");
+    const empty = await sentOf(p);
+    await p.keyboard.type("  as a poem ");
+    await key(p, "Enter");
+    const one = await sentOf(p);
+    const f1 = await face(p);
+    await p.close();
+    const p2 = await win(withRw(EN, { selected: SEL, editable: true }), { height: 300 });
+    await p2.focus("#rwo .rw-how");
+    await p2.keyboard.type("x".repeat(230));
+    const held = (await howOf(p2)).only.value;
+    await key(p2, "ArrowLeft");
+    await key(p2, "Enter");
+    const long = await sentOf(p2);
+    await p2.close();
+    check(empty.length === 0 && one.length === 1 && JSON.stringify(one[0]) === JSON.stringify({ act: "own", words: SEL, how: "as a poem", to: "" }) && f1.res && f1.out === OUT
+      && held.length === 200 && long.length === 1 && long[0].act === "own" && long[0].how.length === 200 && long[0].words === SEL,
+      "pr12 Enter in the field sends the act own with the person's words and the selection once, nothing where it is empty; at most 200 characters are held and sent, and in the reworder alone Left in the field moves no light",
+      { empty, one, held: held.length, long: long.map(s => s.how && s.how.length) });
+  }
+
+  /* pr13 where nothing can be sent, from the field: no field without the model (pr1); a refusal at the press says so and puts nothing */
+  {
+    const seen = {};
+    for (const why of ["switch", "model", "unavailable"]) {
+      const p = await win(withRw(EN, { selected: SEL, editable: null }));
+      await p.evaluate(a => { window.__answer = a; }, why);
+      await p.focus("#rw .rw-how");
+      await p.keyboard.type("warmer");
+      await key(p, "Enter");
+      await sleep(40);
+      const f = await face(p);
+      await key(p, "Enter");
+      const cs = await calls(p);
+      seen[why] = { line: f.resLine, out: f.out, puts: cs.filter(c => c === "put").length, sends: cs.filter(c => c.indexOf("reword ") === 0).length };
+      await p.close();
+    }
+    check(seen.switch.line === WORDS.en.switch && seen.model.line === WORDS.en.model && seen.unavailable.line === WORDS.en.unavail
+      && Object.values(seen).every(s => !s.out && s.puts === 0 && s.sends === 2),
+      "pr13 a refusal of the press from the field (the person's switch off, the model gone, the door not available) says its own sentence 'nothing was sent', shows no result, and Enter puts nothing", seen);
+  }
+
+  /* pr14 the result is put only by the shell's own door and only while the field is as it was sent: changed words ask again, Esc puts nothing */
+  {
+    const p = await win(withRw(EN, { selected: SEL, editable: true }), { height: 300 });
+    await p.focus("#rwo .rw-how");
+    await p.keyboard.type("warmer");
+    await key(p, "Enter");
+    const r1 = await rewords(p);
+    await key(p, "Enter");
+    const r2 = await rewords(p);
+    await p.keyboard.type(" please");
+    await key(p, "Enter");
+    const r3 = await rewords(p);
+    await key(p, "Escape");
+    const r4 = await calls(p);
+    const hows = r3.filter(c => c.indexOf("reword ") === 0).map(c => JSON.parse(c.slice(7)).how);
+    check(r1.length === 2 && r1[1] === "grow" && r2.slice(-1)[0] === "put" && r2.filter(c => c === "put").length === 1
+      && hows.join("|") === "warmer|warmer please" && r3.filter(c => c === "put").length === 1 && r4.filter(c => c === "put").length === 1 && r4[r4.length - 1] === "close",
+      "pr14 Enter in the field puts the result its words made, through the shell's one put, only while they are unchanged; changed words ask again and put nothing; Esc puts nothing and closes", { r1, r2, r3, hows, r4 });
+    await p.close();
   }
 
   /* Stills in the dark theme, for the designer's eye. */
@@ -447,6 +568,20 @@ try {
     await p.close();
     check(line.length === 1 && planted !== MAIN_SRC && !(f.only && !f.rows && !f.box),
       "pr9 with plant:pick-reword-mode rewritten to the foot alone, editable words open the replies and pr2b's leg would be red", { marks: line.length, only: f.only, rows: f.rows });
+  }
+
+  /* pr15 the plant: the field's cap lifted */
+  if (PLANTS_OFF) skip("pr15 plant:pick-how-cap lifted (ETIUDA_PLANTS=off)");
+  else {
+    const line = MAIN_SRC.split("\n").filter(l => l.indexOf("plant:pick-how-cap") >= 0);
+    const planted = MAIN_SRC.split("\n").map(l => l.indexOf("plant:pick-how-cap") >= 0 ? l.replace(' maxlength="200"', "") : l).join("\n");
+    const p = await win(withRw(EN, { selected: SEL, editable: true }), { height: 300, url: pickerDocFile(planted, "quick-replies-planted2.html") });
+    await p.focus("#rwo .rw-how");
+    await p.keyboard.type("x".repeat(230));
+    const held = (await howOf(p)).only.value.length;
+    await p.close();
+    check(line.length === 1 && planted !== MAIN_SRC && held > 200,
+      "pr15 with plant:pick-how-cap lifted, the field takes more than 200 characters and pr12 would be red", { marks: line.length, held });
   }
 } catch (e) {
   fails++;
