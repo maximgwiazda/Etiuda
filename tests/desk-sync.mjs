@@ -26,7 +26,7 @@ function skip(line) { skipped++; console.log("  SKIP  " + line); }
 
 const MIN = 60 * 1000, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const T0 = Date.UTC(2026, 10, 16, 9);
-const CODE = "ABCDEFGHJKMNPQRS";
+const MARK = "6d".repeat(32);
 const SPKI = Buffer.from("302a300506032b6570032100", "hex"), PKCS8 = Buffer.from("302e020100300506032b657004220420", "hex");
 const sha = s => crypto.createHash("sha256").update(s).digest("hex");
 const brief = o => JSON.stringify(o);
@@ -73,7 +73,7 @@ function serviceStandIn(R, sent) {
     if (sent.down) return { why: "unreached" };
     const now = R.clock.now;
     if (extra && extra.replace === true) for (const old of [...kept].filter(x => x !== rt)) {
-      const n = { kind: "etiuda-service-notice", format: 1, what: "store-end", rt: old, code: CODE, issued: now, via: via(now), sig: { alg: "ed25519", keyId: K.DELEGATE.id, value: "" } };
+      const n = { kind: "etiuda-service-notice", format: 1, what: "store-end", rt: old, mark: MARK, issued: now, via: via(now), sig: { alg: "ed25519", keyId: K.DELEGATE.id, value: "" } };
       n.sig.value = signWith(K.DELEGATE.privateKey, C.noticeBytes(n));
       const r = await relayCall(R, [], "POST", "/t/" + old + "/notice", { notice: n });
       sent.notices.push(old + " " + r.status);
@@ -84,12 +84,12 @@ function serviceStandIn(R, sent) {
     const seat = sent.seat, trial = !!seat && seat.trialEnds != null;
     if (seat && (now >= seat.lost || now >= (trial ? seat.trialEnds : seat.paidUntil))) return { why: "signin" };
     kept.add(rt);
-    const g = { kind: "etiuda-store-grant", format: 1, lead: sPub, code: CODE, issued: now,
+    const g = { kind: "etiuda-store-grant", format: 1, lead: sPub, mark: MARK, issued: now,
       until: seat ? Math.min(trial ? seat.trialEnds : seat.paidUntil, now + C.GRANT_MAX_MS) : now + 30 * DAY, paid: seat ? !trial : true, via: via(now),
       sig: { alg: "ed25519", keyId: K.DELEGATE.id, value: "" } };
     g.sig.value = signWith(K.DELEGATE.privateKey, C.grantBytes(g));
     return { grant: g, cert: deskPub => {
-      const c = { kind: "etiuda-store-certificate", format: 1, desk: deskPub, code: CODE, issued: now, until: now + DAY, via: K.delegationFor(now, { fields: { may: ["licence"] } }),
+      const c = { kind: "etiuda-store-certificate", format: 1, desk: deskPub, mark: MARK, issued: now, until: now + DAY, via: K.delegationFor(now, { fields: { may: ["licence"] } }),
         sig: { alg: "Ed25519", keyId: K.DELEGATE.id, value: "" } };
       c.sig.value = signWith(K.DELEGATE.privateKey, C.storeCertBytes(c));
       return c;

@@ -44,7 +44,7 @@ const WORKER = await import(pathToFileURL(path.join(ROOT, "relay", "worker.mjs")
 const W = WORKER.routeWith(K.ROOTS, env => env.NOW());
 
 const DAY = 24 * 60 * 60 * 1000;
-const CODE = "ABCDEFGHJKMNPQRS", SEED = "5".repeat(64), TID = "aaaabbbb-0000-1111-2222-ccccddddeeee", SUB = "sub-of-the-person";
+const CODE = "ABCDEFGHJKMNPQRS", MARK = "6d".repeat(32), SEED = "5".repeat(64), TID = "aaaabbbb-0000-1111-2222-ccccddddeeee", SUB = "sub-of-the-person";
 const MS_CLIENT = "00001111-aaaa-2222-bbbb-333344445555", G_CLIENT = "000011112222-stand.apps.googleusercontent.com";
 const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.appdata";
 /* Google's ID token names the account by its address (email), never preferred_username. */
@@ -77,13 +77,13 @@ function seatCert(desk, now) {
 }
 /* Store grants and certificates as the licence service signs them: the test delegate of relay/test/grant-kit.cjs, which the relay in memory trusts. */
 function storeGrantOf(lead, now) {
-  const g = { kind: "etiuda-store-grant", format: 1, lead, code: CODE, issued: now, until: now + 30 * DAY, paid: true,
+  const g = { kind: "etiuda-store-grant", format: 1, lead, mark: MARK, issued: now, until: now + 30 * DAY, paid: true,
     via: K.delegationFor(now, { fields: { may: ["licence", "relay-grant"] } }), sig: { alg: "ed25519", keyId: K.DELEGATE.id, value: "" } };
   g.sig.value = signWith(K.DELEGATE.privateKey, C.grantBytes(g));
   return g;
 }
 function storeCertOf(desk, now) {
-  const c = { kind: "etiuda-store-certificate", format: 1, desk, code: CODE, issued: now, until: now + DAY, via: K.delegationFor(now, { fields: { may: ["licence"] } }),
+  const c = { kind: "etiuda-store-certificate", format: 1, desk, mark: MARK, issued: now, until: now + DAY, via: K.delegationFor(now, { fields: { may: ["licence"] } }),
     sig: { alg: "Ed25519", keyId: K.DELEGATE.id, value: "" } };
   c.sig.value = signWith(K.DELEGATE.privateKey, C.storeCertBytes(c));
   return c;

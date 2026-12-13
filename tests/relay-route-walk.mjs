@@ -31,7 +31,7 @@ function skip(line) { skipped++; console.log("  SKIP  " + line); }
 
 const MIN = 60e3, DAY = 24 * 60 * MIN;
 const T0 = Date.UTC(2026, 10, 16, 9);
-const CODE = "ABCDEFGHJKMNPQRS";
+const MARK = "6d".repeat(32);
 const STORE_URL = "https://etiuda.dev/relay/v1";
 const SPKI = Buffer.from("302a300506032b6570032100", "hex");
 const sha = s => crypto.createHash("sha256").update(s).digest("hex");
@@ -112,12 +112,12 @@ const via = (at, may) => K.delegationFor(at, { fields: { may } });
 /* The licence service: the store's grant and one-day store certificates, as tests/desk-sync.mjs stands it in; a store ended by its notice. */
 async function service(w, rt, sPub) {
   const now = w.R.clock.now;
-  const g = { kind: "etiuda-store-grant", format: 1, lead: sPub, code: CODE, issued: now, until: now + 30 * DAY, paid: true, via: via(now, ["licence", "relay-grant"]),
+  const g = { kind: "etiuda-store-grant", format: 1, lead: sPub, mark: MARK, issued: now, until: now + 30 * DAY, paid: true, via: via(now, ["licence", "relay-grant"]),
     sig: { alg: "ed25519", keyId: K.DELEGATE.id, value: "" } };
   g.sig.value = signWith(K.DELEGATE.privateKey, C.grantBytes(g));
   w.grants.add(C.canon(g));
   return { grant: g, cert: deskPub => {
-    const c = { kind: "etiuda-store-certificate", format: 1, desk: deskPub, code: CODE, issued: now, until: now + DAY, via: via(now, ["licence"]), sig: { alg: "Ed25519", keyId: K.DELEGATE.id, value: "" } };
+    const c = { kind: "etiuda-store-certificate", format: 1, desk: deskPub, mark: MARK, issued: now, until: now + DAY, via: via(now, ["licence"]), sig: { alg: "Ed25519", keyId: K.DELEGATE.id, value: "" } };
     c.sig.value = signWith(K.DELEGATE.privateKey, C.storeCertBytes(c));
     w.certs.add(C.canon(c));
     return c;
@@ -130,7 +130,7 @@ async function harnessCall(w, method, p, json) {
 }
 async function serviceEnds(w, rt) {
   const now = w.R.clock.now;
-  const n = { kind: "etiuda-service-notice", format: 1, what: "store-end", rt, code: CODE, issued: now, via: via(now, ["licence", "relay-grant"]), sig: { alg: "ed25519", keyId: K.DELEGATE.id, value: "" } };
+  const n = { kind: "etiuda-service-notice", format: 1, what: "store-end", rt, mark: MARK, issued: now, via: via(now, ["licence", "relay-grant"]), sig: { alg: "ed25519", keyId: K.DELEGATE.id, value: "" } };
   n.sig.value = signWith(K.DELEGATE.privateKey, C.noticeBytes(n));
   return harnessCall(w, "POST", "/t/" + rt + "/notice", { notice: n });
 }
@@ -491,7 +491,7 @@ const OUT_HEADERS = { "content-type": /^application\/(json|octet-stream)$/, auth
 const IN_HEADERS = ["content-type", "cache-control", "etiuda-lapse", "etiuda-blob", "x-stand-in-socket"];
 const PATH_RE = /^\/relay\/v1\/(?:teams|t\/[0-9a-f]{32}\/(?:enrol|leave|grant|hello|session|socket|since\/\d{1,16}|b\/[0-9a-f]{32}))$/;
 /* THE STORED ROWS, by kind: what the relay keeps of a person's store, field by field (an object's fields; a scalar's type), read from
-   relay/core.cjs's writes; a kind not named here fails. `secret` is the relay's own, under which it keeps the person's code as a keyed hash. */
+   relay/core.cjs's writes; a kind not named here fails. `secret` is the relay's own, under which it keeps the person's mark as a keyed hash. */
 const ROWS = {
   "team": ["rt", "lead", "epoch", "until", "paid", "paidUntil", "made", "secret", "store", "storeAt", "storeIssued", "storePaid", "ended"],
   "dev:": ["pub", "desk", "t", "sig", "on", "at"], "gone:": ["pub", "desk", "t", "sig", "on", "at", "ord", "cap", "by"],

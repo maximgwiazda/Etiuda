@@ -1189,13 +1189,13 @@ async function main() {
   async function storeScene() {
     const R = S.relayEnv(Object.assign({ roots: K.ROOTS }, TEAM_COPY ? { team: TEAM_COPY } : {}));
     R.clock.now = T0;
-    const code = "ABCDEFGHJKMNPQRS", lead = keyPair(false), rt = hex(16), a = Object.assign(keyPair(true), { place: "k-" + hex(8) });
-    const g = { kind: "etiuda-store-grant", format: 1, lead: lead.pub, code, issued: T0, until: T0 + 30 * DAY, paid: true,
+    const mark = "6d".repeat(32), lead = keyPair(false), rt = hex(16), a = Object.assign(keyPair(true), { place: "k-" + hex(8) });
+    const g = { kind: "etiuda-store-grant", format: 1, lead: lead.pub, mark, issued: T0, until: T0 + 30 * DAY, paid: true,
       via: K.delegationFor(T0, { fields: { may: ["licence", "relay-grant"] } }) };
     g.sig = { alg: "ed25519", keyId: K.DELEGATE.id, value: "" };
     g.sig.value = signHex(K.DELEGATE, C.grantBytes(g));
     const storeCert = (pub, issued, span) => {
-      const c = { kind: "etiuda-store-certificate", format: 1, desk: pub, code, issued, until: issued + span, via: K.delegationFor(issued, { fields: { may: ["licence"] } }) };
+      const c = { kind: "etiuda-store-certificate", format: 1, desk: pub, mark, issued, until: issued + span, via: K.delegationFor(issued, { fields: { may: ["licence"] } }) };
       c.sig = { alg: "Ed25519", keyId: K.DELEGATE.id, value: "" };
       c.sig.value = signHex(K.DELEGATE, C.storeCertBytes(c));
       return c;
