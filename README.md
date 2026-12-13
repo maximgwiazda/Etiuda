@@ -60,7 +60,8 @@ all three in that account's HKCU.
 
 Install for all users into Program Files, or into a folder that neither Users, Authenticated Users, Everyone, INTERACTIVE
 nor Domain Users (S-1-5-32-545, S-1-5-11, S-1-1-0, S-1-5-4, and the domain's own SID ending -513) can write to, and whose
-parent folder they cannot write to either. A silent install gives no warning when this is not so.
+parent folder they cannot write to either. Where this is not so, or the folder's permissions cannot be read, a silent
+install stops with code 27 before writing anything.
 
 The uninstaller takes `/S` the same way, as the `QuietUninstallString` the installer registers, and keeps each
 person's data. For an all-users install that is `"C:\Program Files\Etiuda\Uninstall Etiuda.exe" /allusers /S`,
@@ -79,6 +80,7 @@ written out in full for a tool that does not expand variables. The exit code say
 | 24 | A file the package lists stayed open in another program for about a minute | Look at that machine |
 | 25 | A file the package lists was written at another size than the list gives | Look at that machine |
 | 26 | The old version could not be moved back after a failed swap | Look at that machine |
+| 27 | An all-users install named a folder that accounts other than administrators can change, or whose parent they can, or whose permissions could not be read | Install into Program Files, or a folder only administrators can change |
 
 An upgrade writes the new version into a folder beside the installed one, `<folder>.setup-staging`, while the old
 version stays installed, registered and startable. Only once every file the package lists is there, at its size, does it
@@ -98,9 +100,12 @@ look comes first, before anything is asked or closed, so the installing account'
 per-user install looks in its own account alone, since another account's copy runs from that account's own folder.
 An all-users install started already elevated, with no person's own instance to act through, leaves that account's
 per-user copy to its own uninstaller, run silently as that account the next time it signs in, keeping its data.
+An installer started already elevated, and an uninstaller running with administrator rights, start no copy of Etiuda
+to ask it to close: they close the installing account's own copy as its window's X would, and where it stays open in the
+notification area the run ends with 1618.
 
 1618 and 740 are the codes Windows itself uses for these cases; the deployment tool still needs them mapped, 1618 to a
-retry and 740, 2 and 20 to 26 to a failure. A run that ends on one of these codes also appends a few lines to `etiuda-setup-failure.log` in the temp folder of the account that ran it (the code, the file or folder it could not open or make, Windows' own code where the step has one, and the time); a run that finishes writes nothing.
+retry and 740, 2 and 20 to 27 to a failure. A run that ends on one of these codes also appends a few lines to `etiuda-setup-failure.log` in the temp folder of the account that ran it (the code, the file or folder it could not open or make, Windows' own code where the step has one, and the time); a run that finishes writes nothing.
 
 ### Detecting it, and packaging it
 

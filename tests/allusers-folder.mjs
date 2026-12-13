@@ -19,13 +19,16 @@
  *       (authority 5, five subauthorities, the first 21, the last 513) since its SID is the domain's own
  * THE INSTALLER'S TEXT, read and never compiled (tests/nsis-compile.mjs compiles it):
  *   af4 the patched template compiles the check and makes etiudaFolderLeave the folder page's leave function, in the
- *       installer pass alone, and nothing else calls it, so a silent run, which shows no page, proceeds
- *   af5 the check runs only for an all-users install and outside Program Files; it never refuses and writes nothing: one box,
- *       Yes and No, silent default Yes, No staying on the page, asked where they can change it or where it cannot be told;
- *       its two sentences are the copywriter's in both languages
+ *       installer pass alone, and nothing else calls it or the reading
+ *   af5 the page's check runs only for an all-users install and outside Program Files (the reading, etiudaFolderJudge); it never
+ *       refuses and writes nothing: one box, Yes and No, silent default Yes, No staying on the page, asked where they can change
+ *       it or where it cannot be told; its two sentences are the copywriter's in both languages
  *   af6 README.md's Installing silently and shell/policy/readme.txt carry the administrator's line
  *   af7 lifting the all-users condition, the silent default, the No, the Program Files skip, the patch row, the mask, the
  *       Domain Users RID or the unreadable folder's box, or adding a Quit, turns its leg red
+ *   af8 a silent all-users run, which shows no page, reads the folder it was given with the same judge in etiudaStageBegin and,
+ *       where the page would ask, ends 27 before anything beside the folder is moved or made; the build refuses to compile
+ *       without the judge, and README.md lists the code
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -56,7 +59,7 @@ const functionOf = (text, name) => {
 function readFrom(text) {
   const def = name => { const m = new RegExp("^!define " + name + " (0x[0-9A-Fa-f]+|\\d+)\\s*$", "m").exec(text); return m ? Number(m[1]) : NaN; };
   const macro = macroOf(text, "etiudaFolderCheck");
-  const open = functionOf(macro, "etiudaFolderOpen"), leaveFn = functionOf(macro, "etiudaFolderLeave");
+  const open = functionOf(macro, "etiudaFolderOpen");
   const types = /\$\{If\} \$6 = (\d+)\r?\n\s*\$\{OrIf\} \$6 = (\d+)\r?\n/.exec(open);
   /* Domain Users by shape: five subauthorities, authority 0,0,0,0,0,5, the first subauthority 21, the last the RID. */
   const shape = [/GetSidSubAuthorityCount\(p r5\) p \.r6'\r?\n\s*System::Call '\*\$6\(&i1 \.r6\)'\r?\n\s*\$\{If\} \$6 = 5\r?\n/,
@@ -67,7 +70,8 @@ function readFrom(text) {
   return { mask: def("ETIUDA_CHANGE_MASK"), inheritOnly: def("ETIUDA_INHERIT_ONLY"), open, shape,
     domainRid: shape ? def("ETIUDA_DOMAIN_USERS_RID") : NaN,
     unread: /StrCpy \$R6 "\?"\r?\n\s*System::Call 'advapi32::GetNamedSecurityInfoW/.test(open) ? "?" : "1",
-    noneAbove: /\$\{If\} \$1 == ""\r?\n\s*StrCpy \$2 "\?"/.test(leaveFn) ? "?" : "1",
+    /* WAS: read from etiudaFolderLeave. NOW: the reading is etiudaFolderJudge, which the page and a silent run share. */
+    noneAbove: /\$\{If\} \$1 == ""\r?\n\s*StrCpy \$2 "\?"/.test(functionOf(macro, "etiudaFolderJudge")) ? "?" : "1",
     types: types ? [Number(types[1]), Number(types[2])] : [], sids: [...open.matchAll(/ConvertStringSidToSidW\(w "([^"]+)"/g)].map(m => m[1]) };
 }
 const FROM = readFrom(NSH);
@@ -322,6 +326,8 @@ function calledOnlyAsLeave(texts) {
   for (const [name, text] of texts) {
     if (/\bCall\s+etiudaFolderLeave\b|GetFunctionAddress\s+\S+\s+etiudaFolderLeave\b/.test(text)) problems.push(name + " calls it");
     if (/\bCall\s+etiudaFolderOpen\b/.test(text) && name !== "allusers-folder.nsh") problems.push(name + " calls the reading");
+    /* The judge has two callers: the page's leave and a silent run's stage (af8). */
+    if (/\bCall\s+etiudaFolderJudge\b/.test(text) && name !== "allusers-folder.nsh" && name !== "shell/installer.nsh") problems.push(name + " calls the judge");
   }
   return problems;
 }
@@ -347,8 +353,9 @@ function calledOnlyAsLeave(texts) {
     if (inc < 0 || inc < nsh.indexOf("!macro customUnInstall")) problems.push("shell/installer.nsh does not include it after its five hooks");
   } catch (e) { problems.push("the templates could not be patched in a copy: " + e.message); }
   finally { try { fs.rmSync(work, { recursive: true, force: true }); } catch (e) { /* the leg's own folder */ } }
+  /* WAS: "nothing calls it, so a silent run, which shows no page, proceeds". NOW: a silent all-users run is judged in etiudaStageBegin (af8). */
   check(problems.length === 0, "af4 the patched template compiles the check and makes etiudaFolderLeave the folder page's leave"
-    + " function in the installer pass alone, and nothing calls it, so a silent run, which shows no page, proceeds", problems.join("; "));
+    + " function in the installer pass alone, and nothing else calls it or the reading", problems.join("; "));
 }
 
 const EN_BOX = "This folder, or the one above it, can be changed by people who are not administrators, and with it what"
@@ -361,8 +368,9 @@ const PL_UNREAD = "Nie udało się ustalić, kto może zmieniać ten folder ani 
   + " który mogą zmieniać tylko administratorzy. Zainstalować mimo to?";
 function asksOnly(text) {
   const problems = [];
-  const macro = macroOf(text, "etiudaFolderCheck"), fn = functionOf(macro, "etiudaFolderLeave");
+  const macro = macroOf(text, "etiudaFolderCheck"), fn = functionOf(macro, "etiudaFolderLeave"), judge = functionOf(macro, "etiudaFolderJudge");
   if (!fn) return ["no etiudaFolderLeave"];
+  if (!judge || !/\bPush \$0\r?\n\s*Call etiudaFolderJudge\r?\n\s*StrCpy \$2 \$etiudaFolderSaid\b/.test(fn)) problems.push("the page does not read the folder through etiudaFolderJudge");
   const lines = fn.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
   const gate = lines.indexOf("${If} $installMode == \"all\"");
   if (gate !== 1 || lines[0] !== "StrCpy $etiudaFolderBack \"0\"") problems.push("the check is not the all-users install's alone");
@@ -374,9 +382,10 @@ function asksOnly(text) {
   for (const pf of ["$PROGRAMFILES64", "$PROGRAMFILES"]) {
     const skip = new RegExp("StrLen \\$3 \\" + pf + "\\r?\\n\\s*StrCpy \\$4 \\$0 \\$3\\r?\\n\\s*StrCpy \\$1 \\$0 1 \\$3\\r?\\n\\s*"
       + "\\$\\{If\\} \\$4 == \\" + pf + "\\r?\\n\\s*\\$\\{AndIf\\} \\$1 == \"\\\\\"\\r?\\n\\s*StrCpy \\$2 \"skip\"");
-    if (!skip.test(fn)) problems.push("no skip under " + pf + " up to a backslash");
+    if (!skip.test(judge)) problems.push("no skip under " + pf + " up to a backslash");
   }
-  if (!/\$\{If\} \$2 != "skip"/.test(fn)) problems.push("the reading is not passed over under Program Files");
+  if (!/\$\{If\} \$2 != "skip"/.test(judge) || !/\$\{Else\}\r?\n\s*StrCpy \$2 "0"\r?\n\s*\$\{EndIf\}\r?\n\s*StrCpy \$etiudaFolderSaid \$2/.test(judge))
+    problems.push("the reading is not passed over under Program Files, there answering 0");
   const boxes = macro.match(/MessageBox[^\r\n]*/g) || [];
   if (boxes.length !== 1 || !/^[ \t]*\$\{If\} \$2 != "0"\r?\n\s*\$\{If\} \$\{Cmd\} `MessageBox MB_YESNO "\$1" \/SD IDYES IDNO`\r?\n\s*StrCpy \$etiudaFolderBack "1"$/m
     .test(fn)) problems.push("the box is not one Yes and No box, silent Yes, whose No alone goes back: " + boxes.join(" | "));
@@ -396,12 +405,15 @@ check(asksOnly(NSH).length === 0, "af5 the check runs only for an all-users inst
   + " be told, the copywriter's two sentences in both languages",
   asksOnly(NSH).join("; "));
 
+/* WAS: "A silent install gives no warning when this is not so." NOW: a silent install there stops with 27 (af8). */
 const ADMIN_EN = "Install for all users into Program Files, or into a folder that neither Users, Authenticated Users, Everyone,"
   + " INTERACTIVE nor Domain Users (S-1-5-32-545, S-1-5-11, S-1-1-0, S-1-5-4, and the domain's own SID ending -513) can write to,"
-  + " and whose parent folder they cannot write to either. A silent install gives no warning when this is not so.";
+  + " and whose parent folder they cannot write to either. Where this is not so, or the folder's permissions cannot be read, a silent"
+  + " install stops with code 27 before writing anything.";
 const ADMIN_PL = "Instalację dla wszystkich użytkowników umieszcza się w Program Files albo w folderze, do którego, ani do jego folderu"
   + " nadrzędnego, nie mogą zapisywać grupy Users, Authenticated Users, Everyone, INTERACTIVE ani Domain Users (S-1-5-32-545,"
-  + " S-1-5-11, S-1-1-0, S-1-5-4 oraz SID domeny zakończony na -513). Instalacja w trybie cichym nie ostrzega, gdy tak nie jest.";
+  + " S-1-5-11, S-1-1-0, S-1-5-4 oraz SID domeny zakończony na -513). Jeśli tak nie jest albo nie da się odczytać uprawnień folderu,"
+  + " instalacja w trybie cichym zatrzymuje się z kodem 27, zanim cokolwiek zapisze.";
 {
   const problems = [];
   const readme = read("README.md").replace(/\r\n/g, "\n");
@@ -436,7 +448,43 @@ const ADMIN_PL = "Instalację dla wszystkich użytkowników umieszcza się w Pro
     + " the mask, the Domain Users RID or the unreadable folder's box, or adding a Quit, turns its leg red", problems.join("; "));
 }
 
-const EXPECTED = 7;
+/* af8: the silent run's refusal, in shell/installer.nsh etiudaStageBegin, read in order. */
+const INSTALLER = read("shell/installer.nsh");
+function silentRefuses(nsh, folder, readme) {
+  const problems = [];
+  const m = macroOf(nsh, "etiudaStageBegin"), lines = m.split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith("#"));
+  const at = l => lines.indexOf(l);
+  const root = at("SetErrorLevel 20 # plant:code-drive-root"), gate = at("${If} ${Silent}");
+  const seq = ["${If} ${Silent}", "${AndIf} $installMode == \"all\"", "Push $etiudaBase", "Call etiudaFolderJudge", "${If} $etiudaFolderSaid != \"0\""];
+  if (gate < 0 || seq.some((l, k) => lines[gate + k] !== l)) problems.push("no silent all-users gate reading $etiudaBase through the judge, refusing all but \"0\"");
+  else {
+    const stop = lines.slice(gate + seq.length, gate + seq.length + 5);
+    if (!stop.some(l => /^!insertmacro etiudaFailLog 27 /.test(l)) || stop.indexOf("SetErrorLevel 27") < 0 || stop[stop.indexOf("SetErrorLevel 27") + 1] !== "Quit")
+      problems.push("the refusal does not log and end with 27");
+  }
+  const first = lines.findIndex(l => /^(Rename|RMDir|CreateDirectory|!insertmacro etiudaRenameRetry|!insertmacro etiudaRemoveTree|SetOutPath "\$etiudaStage")/.test(l));
+  if (!(root > -1 && gate > root && first > gate)) problems.push("the refusal is not after the drive root and before anything is moved or made");
+  if (!/!ifndef ETIUDA_FOLDER_JUDGE\r?\n\s*!error /.test(m)) problems.push("the build does not refuse to compile without the judge");
+  if (!/\n\s*!define ETIUDA_FOLDER_JUDGE\r?\n!macroend/.test("\n" + macroOf(folder, "etiudaFolderCheck") + "!macroend")) problems.push("the check does not define ETIUDA_FOLDER_JUDGE");
+  if (!/^\| 27 \| An all-users install named a folder/m.test(readme)) problems.push("README.md does not list 27");
+  return problems;
+}
+{
+  const README = read("README.md");
+  const found = silentRefuses(INSTALLER, NSH, README);
+  check(found.length === 0, "af8 a silent all-users run reads the folder it was given with the page's judge, after the drive root and before"
+    + " anything beside it is moved or made, and where the page would ask it logs and ends 27; the build will not compile without the judge,"
+    + " and README.md lists the code", found.join("; "));
+  const lifts = [
+    ["the unreadable folder let through", INSTALLER.replace("${If} $etiudaFolderSaid != \"0\"", "${If} $etiudaFolderSaid == \"1\"")],
+    ["the silent gate", INSTALLER.replace("  ${If} ${Silent}\n  ${AndIf} $installMode == \"all\"\n    Push $etiudaBase", "  ${If} 1 = 0\n  ${AndIf} $installMode == \"all\"\n    Push $etiudaBase")],
+    ["the code", INSTALLER.replace("      SetErrorLevel 27\n", "      SetErrorLevel 2\n")],
+  ];
+  const stay = lifts.filter(([, t]) => t === INSTALLER || !silentRefuses(t, NSH, README).length).map(([w]) => w);
+  check(!stay.length, "af8 control: the unreadable folder let through, the silent gate or the code lifted reads red", stay.join(", ") ? "stays green: " + stay.join(", ") : "");
+}
+
+const EXPECTED = 9;
 if (asserted !== EXPECTED) { failed++; asserted++; console.log("  FAIL ran " + asserted + " checks, expected " + EXPECTED); }
 console.log("#counts checks=" + asserted + " failures=" + failed);
 console.log(failed ? "allusers-folder: " + failed + " of " + asserted + " failed" : "allusers-folder: all " + asserted + " passed");

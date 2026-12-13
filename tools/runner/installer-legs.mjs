@@ -276,6 +276,16 @@ if (ps("elevated") !== "yes")
 const present = (k) => G.regQuery(k).present;
 const valueOf = (k, name) => { const r = G.regQuery(k, null, name); return r.present ? (G.regValues(r.text)[name] || "") : ""; };
 const machineDir = () => valueOf(regKey(KM.install), "InstallLocation");
+/** A folder of the lab only administrators and the system may change, made for an all-users install's /D: a silent all-users run
+    refuses a folder, or a parent, that ordinary accounts can change (shell/installer/allusers-folder.nsh, code 27), and the
+    runner's temp drive may let them. elevated-writable opens its own folder on purpose and does not use this. */
+function adminOnly(dir) {
+  fs.mkdirSync(dir, { recursive: true });
+  const g = spawnSync("icacls", [dir, "/inheritance:r", "/grant:r", "*S-1-5-32-544:(OI)(CI)F", "*S-1-5-18:(OI)(CI)F"],
+    { encoding: "utf8", windowsHide: true, timeout: 30000 });
+  if (g.status !== 0) throw new NoVerdict(dir + " could not be kept to administrators: " + oneLine(g.stdout || g.stderr));
+  return dir;
+}
 function hku(k) {
   const r = spawnSync("reg", ["query", k], { encoding: "utf8", windowsHide: true, timeout: 30000 });
   if (r.status === 0) return true;
@@ -472,7 +482,7 @@ async function allMove(rec) {
   const old = olderSetup(rec);
   /* Folders with no space: /D must be last and unquoted, so P.installArgs refuses a path holding one, and the product's name has one
      (installer-runner run 43242113686, 2026-11-12, where this leg threw before installing anything). */
-  const A = path.join(LAB, "move-a", "app"), B = path.join(LAB, "move-b", "app");
+  const A = path.join(adminOnly(path.join(LAB, "move-a")), "app"), B = path.join(adminOnly(path.join(LAB, "move-b")), "app");
   rec.after("uninstall", uninstallMachine);
   const argsA = P.installArgs({ mode: "machine", dir: A });
   const badA = P.argsFault(argsA, "machine");
@@ -523,7 +533,7 @@ async function allMove(rec) {
    run exits 0, the all-users entry names that folder exactly and it holds the program; the uninstall then takes it whole. */
 
 async function allSpaceD(rec) {
-  const dir = path.join(LAB, "with space", PRODUCT);
+  const dir = path.join(adminOnly(path.join(LAB, "with space")), PRODUCT);
   rec.after("uninstall", uninstallMachine);
   const line = "/S /allusers /D=" + dir;
   rec.f("command", "setup " + line);
@@ -1581,7 +1591,7 @@ async function shortStage(rec) {
    inside resources is, after each, is recorded: a copy installed before the list counts resources whole, as etiudaDropOld does. */
 async function preOwnSurvives(rec) {
   const old = olderSetup(rec);
-  const A = path.join(LAB, "pre", "app");
+  const A = path.join(adminOnly(path.join(LAB, "pre")), "app");
   rec.after("uninstall", uninstallMachine);
   const args = P.installArgs({ mode: "machine", dir: A });
   const bad = P.argsFault(args, "machine");
@@ -1636,7 +1646,7 @@ async function preOwnSurvives(rec) {
 /* foreign-folder-refused (B1): a folder that holds other files and no earlier Etiuda is refused with 2 before anything is written:
    the file there untouched and alone, nothing staged beside it, nothing registered. An empty folder, the control, installs. */
 async function foreignFolderRefused(rec) {
-  const F = path.join(LAB, "pre", "theirs"), notes = path.join(F, "notes.txt"), TEXT = "a person's notes\n";
+  const F = path.join(adminOnly(path.join(LAB, "pre")), "theirs"), notes = path.join(F, "notes.txt"), TEXT = "a person's notes\n";
   fs.mkdirSync(F, { recursive: true });
   fs.writeFileSync(notes, TEXT);
   rec.after("uninstall", uninstallMachine);

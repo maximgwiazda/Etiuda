@@ -717,11 +717,18 @@
         ${EndIf}
         # The desk's installer asks through etiudaAskClose (below): an install into another folder, or all-users over a
         # per-user copy, has no program in $INSTDIR yet, and no program a non-administrator can write runs elevated.
-        # Studio's cut of this hook and the uninstaller ask through $INSTDIR's program alone, as before, and so does a script
-        # that has not read UAC.nsh (tests/test.js 1152e preprocesses this hook alone).
+        # Studio's cut of this hook and the uninstaller ask through $INSTDIR's program alone, the desk's uninstaller only without
+        # administrator rights, and so does a script that has not read UAC.nsh (tests/test.js 1152e preprocesses this hook alone).
         !ifmacrodef etiudaAskClose & _UAC_IsInnerInstance
           !insertmacro etiudaAskClose
         !else
+          # With administrator rights the desk's uninstaller starts no program a non-administrator may have written: the close
+          # below reaches the copy by its process. Studio's cut stops before the define.
+          !ifdef ETIUDA_ASIDE_SUFFIX & UAC_IsAdmin
+            ${If} ${UAC_IsAdmin}
+              StrCpy $R4 ""
+            ${EndIf}
+          !endif
           ${If} $R4 == "instdir"
             nsExec::Exec /TIMEOUT=3000 `"$INSTDIR\${APP_EXECUTABLE_FILENAME}" --update-close`
             Pop $R8
@@ -1036,8 +1043,8 @@ Var etiudaWholeWhy
 # unelevated instance that started it, as the person whose copy is open (etiudaAsUser): $INSTDIR's program, else the
 # copy that person's HKCU names, read there, else the staged one; the copy that runs speaks its own single-instance
 # handshake, and the staged one, this build, leaves at once as a first instance (tests/silent-update-desk.js 1152n).
-# Unreachable, nothing is asked, and the USERNAME-filtered taskkill and 1618 follow. Any other run is the person's own or
-# an installer started elevated: $INSTDIR's program as before, else the staged one, never HKCU's.
+# Unreachable, nothing is asked, and the USERNAME-filtered taskkill and 1618 follow. A run started elevated starts no program
+# and leaves the close to that taskkill; the person's own run asks $INSTDIR's program, else the staged one, never HKCU's.
 !macro etiudaAskCloseRun
   ${If} $R4 == ""
     ReadRegStr $R9 HKCU "${INSTALL_REGISTRY_KEY}" InstallLocation
@@ -1069,14 +1076,16 @@ Var etiudaWholeWhy
     !insertmacro etiudaAsUser etiudaAskCloseRun
     Pop $R9
   ${Else}
-    ${If} $R4 == "instdir"
-      nsExec::Exec /TIMEOUT=3000 `"$INSTDIR\${APP_EXECUTABLE_FILENAME}" --update-close`
-      Pop $R8
-    ${Else}
-      ${If} $etiudaStage != ""
-      ${AndIf} ${FileExists} "$etiudaStage\${APP_EXECUTABLE_FILENAME}"
-        nsExec::Exec /TIMEOUT=3000 `"$etiudaStage\${APP_EXECUTABLE_FILENAME}" --update-close`
+    ${IfNot} ${UAC_IsAdmin}
+      ${If} $R4 == "instdir"
+        nsExec::Exec /TIMEOUT=3000 `"$INSTDIR\${APP_EXECUTABLE_FILENAME}" --update-close`
         Pop $R8
+      ${Else}
+        ${If} $etiudaStage != ""
+        ${AndIf} ${FileExists} "$etiudaStage\${APP_EXECUTABLE_FILENAME}"
+          nsExec::Exec /TIMEOUT=3000 `"$etiudaStage\${APP_EXECUTABLE_FILENAME}" --update-close`
+          Pop $R8
+        ${EndIf}
       ${EndIf}
     ${EndIf}
   ${EndIf}
@@ -1219,6 +1228,22 @@ Var etiudaWholeWhy
     !insertmacro etiudaFailBox 20
     SetErrorLevel 20 # plant:code-drive-root
     Quit
+  ${EndIf}
+  # A SILENT ALL-USERS RUN NEVER INSTALLS WHERE ORDINARY USERS CAN CHANGE THE FOLDER OR ITS PARENT, or where that cannot be told: the
+  # folder page asks a person (shell/installer/allusers-folder.nsh), and a silent run, with nobody to ask, ends 27 before anything moves.
+  !ifndef ETIUDA_FOLDER_JUDGE
+    !error "etiudaStageBegin needs etiudaFolderJudge: tools/patch-nsis.cjs fix 5b did not insert etiudaFolderCheck before the folder page"
+  !endif
+  ${If} ${Silent}
+  ${AndIf} $installMode == "all"
+    Push $etiudaBase
+    Call etiudaFolderJudge
+    ${If} $etiudaFolderSaid != "0"
+      !insertmacro etiudaFailLog 27 "$etiudaBase can be changed by accounts that are not administrators, or its permissions could not be read ($etiudaFolderSaid)" "none"
+      DetailPrint `Not installing for all users into "$etiudaBase", which accounts that are not administrators can change.`
+      SetErrorLevel 27
+      Quit
+    ${EndIf}
   ${EndIf}
   StrCpy $etiudaStage "$etiudaBase${ETIUDA_STAGE_SUFFIX}"
   # Out of the install folder before anything beside it moves: .onInit made it this process's working folder.

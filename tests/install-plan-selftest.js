@@ -1607,6 +1607,7 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
       if (op === "${Else}" || op === "!else") { const f = frames[frames.length - 1]; f.v = f.on && !f.v; continue; }
       if (op === "${EndIf}" || op === "!endif") { frames.pop(); continue; }
       if (op === "!ifmacrodef") { frames.push({ v: t.slice(1).filter(x => x !== "&").every(x => (w.macros || []).includes(x)), on }); continue; }
+      if (op === "!ifdef") { frames.push({ v: t.slice(1).filter(x => x !== "&").every(x => (w.defines || []).includes(x)), on }); continue; }
       if (!on) continue;
       if (op === "!insertmacro" && (w.expand || []).includes(t[1])) {
         if (!(w.macros || []).includes(t[1])) throw new Error("no macro " + t[1]);
@@ -1703,7 +1704,10 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
      program in the elevated instance, board 995's class. Now the inner instance of an all-users install asks as the person, from
      the unelevated instance (etiudaAsUser): $INSTDIR's program, else the one that person's HKCU names, read there, else the
      staged one; unreached, nothing is asked. Any other run asks $INSTDIR's program, else the staged one, never HKCU's. Studio's
-     cut and the uninstaller ask $INSTDIR's alone. */
+     cut and the uninstaller ask $INSTDIR's alone.
+     WAS: an installer started elevated, and the uninstaller with administrator rights, asked through $INSTDIR's program, which a
+     standard account could have replaced in a folder it may change (the hosted leg elevated-writable). NOW: either starts no
+     program, and the taskkill after it closes the copy by its process; Studio's cut, which lacks the desk's define, is unchanged. */
   const closeSeg = nsh => {
     const m = code(macro(nsh, "customCheckAppRunning"));
     const own = at(m, "/FI \"USERNAME eq %USERNAME%\" /FI \"IMAGENAME eq");
@@ -1716,6 +1720,7 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
     const seg = closeSeg(nsh);
     if (!seg) return false;
     const desk = ["etiudaAskClose", "_UAC_IsInnerInstance", "etiudaStageBegin", "etiudaAsUser"], expand = ["etiudaAskClose"];
+    const deskDefs = ["ETIUDA_ASIDE_SUFFIX", "UAC_IsAdmin"];
     const V = { $INSTDIR: "N", $R4: "", $R8: "", $R9: "msg", $etiudaStage: "N.setup-staging", $0: "" };
     const studioV = { $INSTDIR: "N", $R4: "", $R8: "", $R9: "msg", $0: "" };
     const stage = withApp("N.setup-staging");
@@ -1736,16 +1741,29 @@ ok(recogInfo && recogInfo.bringsInnerToFront === true,
         emptyKey: asked(run({ V, macros: desk, inner: true, outer: true, reg: {} }, { files: ["\\Etiuda.exe"] })),
         studio: asked(run({ V: studioV, macros: [] }, withApp("N"))),
         studioMoved: asked(run({ V: studioV, macros: [], reg: { HKCU: "U" } }, withApp("U"))),
+        elevated: asked(run({ V, macros: desk, defines: deskDefs, admin: true }, join(withApp("N"), stage))),
+        elevatedMoved: asked(run({ V, macros: desk, defines: deskDefs, admin: true, reg: { HKCU: "U" } }, join(withApp("U"), stage))),
+        innerAdmin: asked(run({ V, macros: desk, defines: deskDefs, admin: true, inner: true, outer: true, reg: { HKCU: "U" } }, join(withApp("N"), withApp("U"), stage))),
+        uninstaller: asked(run({ V: studioV, macros: ["_UAC_IsAdmin"], defines: deskDefs }, withApp("N"))),
+        uninstallerAdmin: asked(run({ V: studioV, macros: ["_UAC_IsAdmin"], defines: deskDefs, admin: true }, withApp("N"))),
+        studioAdmin: asked(run({ V: studioV, macros: ["_UAC_IsAdmin"], defines: ["UAC_IsAdmin"], admin: true }, withApp("N"))),
       };
     } catch (e) { return false; }
     return kept && r.inPlace === "N\\Etiuda.exe" && r.moved === "N.setup-staging\\Etiuda.exe"
       && r.toAllUsers === "U\\Etiuda.exe (as the person)" && r.innerInPlace === "N\\Etiuda.exe (as the person)"
       && r.innerStale === "N.setup-staging\\Etiuda.exe (as the person)" && r.unreached === "" && r.emptyKey === ""
-      && r.studio === "N\\Etiuda.exe" && r.studioMoved === "";
+      && r.studio === "N\\Etiuda.exe" && r.studioMoved === ""
+      && r.elevated === "" && r.elevatedMoved === "" && r.innerAdmin === "N\\Etiuda.exe (as the person)"
+      && r.uninstaller === "N\\Etiuda.exe" && r.uninstallerAdmin === "" && r.studioAdmin === "N\\Etiuda.exe";
   };
   ok(closesThrough(NSH), "16n --update-close goes, in the inner instance of an all-users install, from the unelevated one as the person"
     + " ($INSTDIR's program, else the one that person's HKCU names, else the staged one; nothing where it cannot be reached); in any other"
-    + " run through $INSTDIR's program, else the staged one, never HKCU's; Studio's cut and the uninstaller through $INSTDIR's alone");
+    + " run through $INSTDIR's program, else the staged one, never HKCU's; Studio's cut and the uninstaller through $INSTDIR's alone;"
+    + " an installer started elevated, and the desk's uninstaller with administrator rights, through none");
+  ok(!closesThrough(NSH.replace("  ${Else}\n    ${IfNot} ${UAC_IsAdmin}\n      ${If} $R4 == \"instdir\"", "  ${Else}\n    ${IfNot} 1 = 0\n      ${If} $R4 == \"instdir\"")),
+    "16n control: an installer started elevated asking through $INSTDIR's program again, as the hosted leg elevated-writable found, reads red");
+  ok(!closesThrough(NSH.replace("            ${If} ${UAC_IsAdmin}\n              StrCpy $R4 \"\"\n", "            ${If} 1 = 0\n              StrCpy $R4 \"\"\n")),
+    "16n control: the uninstaller with administrator rights asking through $INSTDIR's program again reads red");
   ok(!closesThrough(NSH.replace("    !insertmacro etiudaAsUser etiudaAskCloseRun\n", "    !insertmacro etiudaAskCloseRun\n")),
     "16n control: the HKCU program run in the elevated instance, as f4cc93fb did (board 995's class), reads red");
   ok(!closesThrough(NSH.replace("        !ifmacrodef etiudaAskClose & _UAC_IsInnerInstance\n          !insertmacro etiudaAskClose\n        !else\n", "        !insertmacro etiudaAskClose\n        !ifmacrodef etiudaAskClose_none\n")),
