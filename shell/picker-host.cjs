@@ -539,12 +539,12 @@ function pickPage() {
   };
   /* THE BUBBLE of Paraphrase or Translate, the family's blue bubble from its button, its pointer on the button's centre. The shell grows
      the window for it (P.bubble) and says on which side: under the row, or above it where the screen has no room below. Without that
-     answer it stands above the button inside the window, below where there is no room above. Opening focuses its first choice; it
+     answer it stands under the button where the window has room, above it where it has not. Opening focuses its first choice; it
      closes on a choice, on Esc (focus back on the button) and on anything that takes the focus elsewhere. */
   function rwPlace(el, opener, plan) {
     const GAP = 9, EDGE = 8, r = opener.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight, cx = r.left + r.width / 2;
     const left = Math.max(EDGE, Math.min(cx - w / 2, document.documentElement.clientWidth - w - EDGE));
-    const above = plan ? plan.side === "above" : r.top - GAP - h >= EDGE;
+    const above = plan ? plan.side === "above" : r.bottom + GAP + h + EDGE > window.innerHeight && r.top - GAP - h >= EDGE;
     el.setAttribute("data-side", above ? "above" : "below");
     el.style.left = left + "px";
     el.style.top = (above ? r.top - GAP - h : r.bottom + GAP) + "px";

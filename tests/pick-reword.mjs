@@ -56,7 +56,7 @@ const PRIO = E.belowNormal();
 console.log("       this run at " + (PRIO.below ? "below-normal" : "priority " + PRIO.priority) + " priority");
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const SHOTS = process.env.PICK_SHOTS || "";
-const EXPECTED = 43;
+const EXPECTED = 44;
 let fails = 0, checks = 0, notRun = 0;
 const check = (ok, what, detail) => {
   checks++;
@@ -888,6 +888,25 @@ try {
     check(b.side === "above" && grown.y < 416 && grown.y + grown.height === 680 && grown.y >= 0 && b.inside && g.bub.bottom <= g.row.top && same(back, { x: 2000, y: 416, width: 600, height: 264 }),
       "pr23b the page on that second display, low on it: the bubble above the row, the window grown upward inside that display's work area and back exactly", { b: b.side, grown, back });
     await p.close();
+  }
+  {
+    const seen = {};
+    {
+      const p = await win(withRw(EN, { selected: SEL, editable: null }), { height: 424 });
+      await openB(p, "paraphrase");
+      const b = await bubOf(p);
+      seen.foot = { side: b.side, inside: b.inside };
+      await p.close();
+    }
+    {
+      const p = await win(withRw(EN, { selected: SEL, editable: true }), { height: 400 });
+      await key(p, "Digit2", ["Control"]);
+      const b = await bubOf(p);
+      seen.only = { side: b.side, inside: b.inside };
+      await p.close();
+    }
+    check(seen.only.side === "below" && seen.only.inside && seen.foot.side === "above" && seen.foot.inside,
+      "pr25 with no plan from the shell the page too stands the bubble under its button where the window has room (the reworder alone in a tall window), and above it only where it has none (the foot, its row at the window's bottom)", seen);
   }
   if (PLANTS_OFF) { skip("pr24a plant:pick-bubble-close (ETIUDA_PLANTS=off)"); skip("pr24b plant:bubble-plan-below (ETIUDA_PLANTS=off)"); skip("pr24c plant:pick-hints-hidden (ETIUDA_PLANTS=off)"); skip("pr24d plant:bubble-plan-above (ETIUDA_PLANTS=off)"); }
   else {
