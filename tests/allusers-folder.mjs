@@ -475,15 +475,19 @@ check(asksOnly(NSH).length === 0, "af5 the check runs only for an all-users inst
   + " be told, the copywriter's two sentences in both languages",
   asksOnly(NSH).join("; "));
 
-/* WAS: "A silent install gives no warning when this is not so." NOW: a silent install there stops with 27 (af8). */
-const ADMIN_EN = "Install for all users into Program Files, or into a folder that neither Users, Authenticated Users, Everyone,"
-  + " INTERACTIVE nor Domain Users (S-1-5-32-545, S-1-5-11, S-1-1-0, S-1-5-4, and the domain's own SID ending -513) can write to,"
-  + " and whose parent folder they cannot write to either. Where this is not so, or the folder's permissions cannot be read, a silent"
-  + " install stops with code 27 before writing anything.";
-const ADMIN_PL = "Instalację dla wszystkich użytkowników umieszcza się w Program Files albo w folderze, do którego, ani do jego folderu"
-  + " nadrzędnego, nie mogą zapisywać grupy Users, Authenticated Users, Everyone, INTERACTIVE ani Domain Users (S-1-5-32-545,"
-  + " S-1-5-11, S-1-1-0, S-1-5-4 oraz SID domeny zakończony na -513). Jeśli tak nie jest albo nie da się odczytać uprawnień folderu,"
-  + " instalacja w trybie cichym zatrzymuje się z kodem 27, zanim cokolwiek zapisze.";
+/* WAS: only five broad groups were refused. NOW: anyone not trusted who can change the folder or its parent, or owns either, is refused (af1). */
+const ADMIN_EN = "Install for all users into Program Files, or into a folder that only Administrators, SYSTEM, TrustedInstaller, Domain "
+  + "Admins and Enterprise Admins can change (S-1-5-32-544, S-1-5-18, TrustedInstaller's service SID, and any domain's SIDs "
+  + "ending -512 and -519), whose parent folder only they can change too, and both of which one of them owns. The installer "
+  + "refuses any other folder, whether a group or a single account could change it, and a folder whose permissions it cannot "
+  + "read. A silent install then ends with exit code 27 before anything is copied, and its failure log names the account and "
+  + "the right it holds.";
+const ADMIN_PL = "Instalację dla wszystkich użytkowników umieszcza się w Program Files albo w folderze, który, tak jak jego folder "
+  + "nadrzędny, mogą zmieniać tylko Administrators, SYSTEM, TrustedInstaller, Domain Admins i Enterprise Admins "
+  + "(S-1-5-32-544, S-1-5-18, SID usługi TrustedInstaller oraz SID-y dowolnej domeny zakończone na -512 i -519) i których "
+  + "właścicielem jest jeden z nich. Instalator odrzuca każdy inny folder, niezależnie od tego, czy zmieniać go może grupa, "
+  + "czy pojedyncze konto, a także folder, którego uprawnień nie może odczytać. Instalacja w trybie cichym kończy się wtedy "
+  + "kodem wyjścia 27, zanim cokolwiek zostanie skopiowane, a jej dziennik błędów wskazuje konto i uprawnienie, które ono ma.";
 {
   const problems = [];
   const readme = read("README.md").replace(/\r\n/g, "\n");
