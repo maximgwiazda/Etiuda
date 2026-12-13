@@ -6874,11 +6874,17 @@ function historyMarkWrite(base, loose) {
   writeReplacing(path.join(base, "scoped.json"), JSON.stringify(m) + "\n");
   historyMark = m;
 }
-/* Signed out, kept versions are the recorded last account's: noted in scoped.json once they are being kept. */
+/* Signed out, kept versions are the recorded last account's: noted in scoped.json while none are loose, and fixed once some are, until
+   they merge (a later account becoming last does not take them). */
+function historyLooseHeld(base) {
+  const file = path.join(base, HISTORY_INDEX);
+  if (!fs.existsSync(file)) return false;
+  try { const doc = JSON.parse(fs.readFileSync(file, "utf8")); return !(doc && Array.isArray(doc.versions) && doc.versions.length === 0); } catch { return true; }
+}
 function historyLooseOwner(base) {
   try {
     const m = historyMarkRead(base);
-    if (!m) return;
+    if (!m || historyLooseHeld(base)) return;
     const s = storeState(), owner = s.last || s.who || "";
     if (owner && m.loose !== owner) historyMarkWrite(base, owner);
   } catch (e) { console.error("etiuda: the catalog history's loose owner could not be kept - " + e.message); }

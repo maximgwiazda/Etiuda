@@ -12,6 +12,7 @@
  *   tf2o  what a signed-out desk keeps after that is loose: the signed-out desk lists it
  *   tf2s  A, signed out, saves a version; A signs in: A's history lists it
  *   tf2t  A, signed out, saves a version; B signs in: B's history lists none of it
+ *   tf2u  the same, B signs out, a signed-out read follows, B signs in again: still none of A's versions
  *   tf4   A back after B: A's own edit made while the relay was unreached stays A's, or the set-aside is said on screen
  *   tf4c  THE CONTROL: A signed out and back with nobody between keeps the same edit on the desk
  *   tf4s  THE CONTROL for the page: a sync line the shell hands is put on screen by the same function
@@ -37,7 +38,7 @@ nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { pol
 globalThis.WebSocket = undefined;
 globalThis.fetch = () => Promise.reject(new TypeError("fetch failed"));
 const MAIN = shellText(ROOT);
-const EXPECTED = 11;
+const EXPECTED = 12;
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "travel-faults-"));
 
 let asserted = 0, failed = 0;
@@ -314,10 +315,19 @@ async function signedOutScene(src, next) {
   const base = path.join(a.shell.UD, "catalog-history");
   const looseIndex = fs.existsSync(path.join(base, "index.json"));
   const listedSignedOut = ((await ask("etiuda:history-list")) || []).some(r => r.sha === loose);
-  if (next === "B") seatB(T, world, a.heldA);
+  if (next === "B" || next === "BB") seatB(T, world, a.heldA);
   else { T.signinState().held = a.heldA; world.file = a.aFile; }
   await lookNow(T);
-  const listedAfter = ((await ask("etiuda:history-list")) || []).some(r => r.sha === loose);
+  let listedAfter = ((await ask("etiuda:history-list")) || []).some(r => r.sha === loose);
+  if (next === "BB") {
+    /* B signs out, the signed-out desk reads, and B signs in again: B becoming last must not make A's loose versions B's. */
+    const heldB = T.signinState().held;
+    T.signinOutNow();
+    await ask("etiuda:history-list");
+    T.signinState().held = heldB;
+    await lookNow(T);
+    listedAfter = listedAfter || ((await ask("etiuda:history-list")) || []).some(r => r.sha === loose);
+  }
   stopAll(T);
   return { ownBefore, looseIndex, listedSignedOut, listedAfter, looseLeft: fs.existsSync(path.join(base, "index.json")) };
 }
@@ -401,6 +411,9 @@ try {
     "tf2o history kept signed out after the move is loose, and the signed-out desk lists it (" + brief(lo).slice(0, 400) + ")");
   check(lo.listedAfter === true && lo.looseLeft === false,
     "tf2s A, signed out, saved a version and signs in: A's history lists it (" + brief(lo).slice(0, 400) + ")");
+  const lbb = await safe(() => signedOutScene(MAIN, "BB"));
+  check(lbb.listedSignedOut === true && lbb.listedAfter === false && lbb.looseLeft === true,
+    "tf2u A, signed out, saved a version; B signs in, out and in again: B's history lists none of it (" + brief(lbb).slice(0, 400) + ")");
   const lb = await safe(() => signedOutScene(MAIN, "B"));
   check(lb.listedSignedOut === true && lb.listedAfter === false && lb.looseLeft === true,
     "tf2t A, signed out, saved a version and B signs in: B's history lists none of it, and it stays loose (" + brief(lb).slice(0, 400) + ")");
