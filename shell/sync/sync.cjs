@@ -412,7 +412,8 @@ function resolve(state, me, item, value, now) {
    Each tell is numbered, and each page write names per key the tell whose value its copy took (src/modules/storage.js eDeskTook), so
    a write from a copy that never held a tell's value is known for one. tell's `pre` {key: {item: the ledger entry before the take}},
    a key it lacks cleared whole, and `every` a test of keys cleared whole by it, held or not; write answers {rewind: those entries again
-   (createStoreSync untake), dropped: the keys cleared whole}. */
+   (createStoreSync untake), dropped: the keys cleared whole, take()}. With `later` the tells it judged stand until take(), called once
+   the desk has the write, so a write the desk refused is judged the same when it comes again. */
 function createDeskBridge() {
   let no = 0, whole = null;
   const told = new Map(), loads = new Map();
@@ -431,18 +432,23 @@ function createDeskBridge() {
   /* A load is handed the desk as it stands, every tell so far in it. */
   const load = from => { loads.set(from, no); };
   const forget = from => { loads.delete(from); };
-  function write(from, keys, took) {
-    const rewind = {}, dropped = [], t = plain(took) ? took : {};
+  function write(from, keys, took, later) {
+    const rewind = {}, dropped = [], t = plain(took) ? took : {}, judged = [];
     for (const k of keys) {
       const l = told.get(k) || [], at = Math.max(Number.isSafeInteger(t[k]) ? t[k] : 0, loads.get(from) || 0);
-      if (whole && whole.n > at && whole.every(k)) { told.delete(k); dropped.push(k); continue; } /* plant:desk-every */
+      if (whole && whole.n > at && whole.every(k)) { judged.push([k, l.slice()]); dropped.push(k); continue; } /* plant:desk-every */
       if (!l.length) continue;
-      told.delete(k);
+      judged.push([k, l.slice()]);
       const late = l.filter(x => x.n > at); /* plant:desk-stale */
       if (late.some(x => x.pre === null)) { dropped.push(k); continue; } /* plant:desk-whole */
       for (const x of late) for (const item of Object.keys(x.pre || {})) if (!has(rewind, item)) rewind[item] = x.pre[item];
     }
-    return { rewind, dropped };
+    /* A tell made since this write was judged stays for the next write. */
+    const take = () => {
+      for (const [k, l] of judged.splice(0)) { const rest = (told.get(k) || []).filter(x => l.indexOf(x) < 0); if (rest.length) told.set(k, rest); else told.delete(k); }
+    };
+    if (!later) take();
+    return { rewind, dropped, take };
   }
   return { tell, load, forget, write };
 }

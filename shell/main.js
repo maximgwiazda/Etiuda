@@ -7631,12 +7631,13 @@ function patchDesk(text, page) {
   let keys = Object.keys(patch);
   /* A key the page writes from a copy that never took a tell since: what the sync took is taken again by the next merge (sync.cjs
      untake), never read as this computer's removal; a key the sync cleared whole stays cleared, and the page is told again. */
-  let rewind = {};
+  let rewind = {}, taken = () => {};
   if (page) {
     let took = {};
     try { took = JSON.parse(page.took || "{}"); } catch { /* none taken */ }
-    const w = deskBridge().write(page.from, keys, took);
-    rewind = w.rewind;
+    /* What the page's copy is judged against is used up only once the desk has the write, so a refused one is judged the same again. */
+    const w = deskBridge().write(page.from, keys, took, true); /* plant:desk-take-later */
+    rewind = w.rewind; taken = w.take;
     for (const k of w.dropped) delete patch[k];
     keys = Object.keys(patch);
     if (w.dropped.length) setImmediate(() => deskSyncedTell(Object.fromEntries(w.dropped.map(k => [k, Object.prototype.hasOwnProperty.call(deskKeys, k) ? deskKeys[k] : null]))));
@@ -7648,13 +7649,14 @@ function patchDesk(text, page) {
   const has = (k) => Object.prototype.hasOwnProperty.call(deskKeys, k);
   const unchanged = keys.every(k => (patch[k] === null ? !has(k) : deskKeys[k] === patch[k]));
   if (folderRefused && (unchanged || keys.length === 0)) return false;
-  if (deskWritten && unchanged) return true;
+  if (deskWritten && unchanged) { taken(); return true; }
   const merged = Object.assign({}, deskKeys);
   keys.forEach(k => { if (patch[k] === null) delete merged[k]; else merged[k] = patch[k]; });
   try {
     saveDeskFile(deskText(merged));
     deskKeys = merged;
     deskWritten = true;
+    taken();
     if (storeSyncing && Object.keys(rewind).length) storeSyncing.untake(rewind); /* plant:desk-untake */
     catalogFolderChanged();
     applyThemeSource();
