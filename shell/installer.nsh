@@ -1335,11 +1335,10 @@ Var etiudaWholeWhy
     ${EndIf}
   ${EndIf}
   StrCpy $etiudaStage "$etiudaBase${ETIUDA_STAGE_SUFFIX}"
-  # A parent this run will have to make, given to Administrators with the stage once made (etiudaOwnAdmins below).
+  # A parent this run made, or will make, given to Administrators with the stage once made (etiudaOwnAdmins below). .onInit's
+  # SetOutPath $INSTDIR makes it before any hook, so it is told by its creation time, never by whether it exists now.
   ${GetParent} $etiudaBase $etiudaParentMade
-  ${If} ${FileExists} "$etiudaParentMade\*.*"
-    StrCpy $etiudaParentMade ""
-  ${EndIf}
+  !insertmacro etiudaMadeThisRun $etiudaParentMade
   # Out of the install folder before anything beside it moves: .onInit made it this process's working folder.
   SetOutPath $PLUGINSDIR
   # A swap cut short between its two renames left the older copy aside and no program in its place: it goes back first,
@@ -1446,6 +1445,36 @@ Var etiudaWholeWhy
   ${EndIf}
   Pop $0
   SetOutPath "$etiudaStage"
+!macroend
+# VAR, a folder, emptied where it was there before this process started, or its age cannot be read; kept where it is younger or absent.
+!macro etiudaMadeThisRun VAR
+  Push $R0
+  Push $R1
+  Push $R2
+  Push $R3
+  ${If} ${FileExists} "${VAR}\*.*"
+    System::Call 'kernel32::GetProcessTimes(p -1, *l .R0, *l .R1, *l .R1, *l .R1) i .R2'
+    System::Alloc 36
+    Pop $R1
+    System::Call 'kernel32::GetFileAttributesExW(w "${VAR}", i 0, p R1) i .R3'
+    ${If} $R2 <> 0
+    ${AndIf} $R3 <> 0
+      # WIN32_FILE_ATTRIBUTE_DATA: the attributes, then the creation time.
+      System::Call '*$R1(i, l .R3)'
+      System::Int64Op $R3 < $R0
+      Pop $R3
+    ${Else}
+      StrCpy $R3 1
+    ${EndIf}
+    System::Free $R1
+    ${If} $R3 <> 0
+      StrCpy ${VAR} ""
+    ${EndIf}
+  ${EndIf}
+  Pop $R3
+  Pop $R2
+  Pop $R1
+  Pop $R0
 !macroend
 !macro etiudaOwnAdmins PATH
   Push $R0

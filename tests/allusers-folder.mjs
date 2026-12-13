@@ -38,7 +38,8 @@
  *       found; the build refuses to compile without the judge, and README.md lists the code
  *   af9 an all-users install gives the folder it makes (the stage the swap renames to the install folder), and a parent it had
  *       to make, to Administrators, so an account whose token is not split, which owns what it makes, does not leave the next
- *       silent update a folder the judge refuses; a folder that was there keeps its owner
+ *       silent update a folder the judge refuses; a folder that was there keeps its owner. .onInit's SetOutPath $INSTDIR makes
+ *       both before any hook, so the parent is this run's by its creation time against the process's start
  *   af10 the computer's own administrators are trusted as owner or entry: the direct members of Administrators, a domain group
  *       among them, and the installer's own account where its token holds Administrators enabled; where the members cannot be
  *       read, that account and the local Administrator (RID 500) alone, noted for the log. A standard account stays refused,
@@ -601,6 +602,8 @@ function silentRefuses(nsh, folder, readme) {
   check(!stay.length, "af8 control: the unreadable folder let through, the silent gate or the code lifted reads red", stay.join(", ") ? "stays green: " + stay.join(", ") : "");
 }
 
+const ON_INIT_MAKES = /^Function \.onInit\r?\n(?:(?!^FunctionEnd)[\s\S])*?^\s*SetOutPath \$INSTDIR\s*$/m.test(
+  (() => { try { return fs.readFileSync(path.join(ROOT, "node_modules", "app-builder-lib", "templates", "nsis", "installer.nsi"), "utf8"); } catch (e) { return ""; } })());
 /* af9: the folders an all-users install makes, read in shell/installer.nsh etiudaStageBegin and etiudaOwnAdmins. The stage, which the
    swap renames to the install folder, and a parent the run had to make are given to Administrators; an un-split token's account
    otherwise owns them, and the update's judge refuses that owner. */
@@ -611,8 +614,17 @@ function givesToAdmins(nsh) {
   const own = (/^!macro etiudaOwnAdmins PATH\r?\n([\s\S]*?)^!macroend/m.exec(nsh) || [])[1] || "";
   const sets = /System::Call 'advapi32::ConvertStringSidToSidW\(w "S-1-5-32-544", \*p \.R0\) i \.R1'\r?\n\s*\$\{If\} \$R1 <> 0\r?\n\s*System::Call 'advapi32::SetNamedSecurityInfoW\(w "\$\{PATH\}", i 1, i 1, p R0, p 0, p 0, p 0\) i \.R1'/.test(own);
   const noted = at("${GetParent} $etiudaBase $etiudaParentMade");
-  const parentNoted = noted > -1 && noted < make && lines[noted + 1] === "${If} ${FileExists} \"$etiudaParentMade\\*.*\""
+  /* .onInit's own SetOutPath $INSTDIR (electron-builder's installer.nsi, before any hook) makes the install folder and its parent first,
+     so a parent noted by whether it exists is never this run's; it is told by its creation time against this process's start. */
+  const byExistence = noted > -1 && noted < make && lines[noted + 1] === "${If} ${FileExists} \"$etiudaParentMade\\*.*\""
     && lines[noted + 2] === "StrCpy $etiudaParentMade \"\"";
+  const timed = (/^!macro etiudaMadeThisRun VAR\r?\n([\s\S]*?)^!macroend/m.exec(nsh) || [])[1] || "";
+  const byTime = noted > -1 && noted < make && lines[noted + 1] === "!insertmacro etiudaMadeThisRun $etiudaParentMade"
+    && /GetProcessTimes\(p -1, \*l \.R0, \*l \.R1, \*l \.R1, \*l \.R1\) i \.R2'/.test(timed)
+    && /GetFileAttributesExW\(w "\$\{VAR\}", i 0, p R1\) i \.R3'/.test(timed)
+    && /System::Call '\*\$R1\(i, l \.R3\)'\r?\n\s*System::Int64Op \$R3 < \$R0\r?\n\s*Pop \$R3\r?\n/.test(timed)
+    && /\$\{If\} \$R3 <> 0\r?\n\s*StrCpy \$\{VAR\} ""\r?\n/.test(timed);
+  const parentNoted = byTime || (byExistence && !ON_INIT_MAKES);
   const gate = lines.indexOf("${If} $installMode == \"all\"", make);
   const stage = sets && make > -1 && gate > make && lines[gate + 1] === "!insertmacro etiudaOwnAdmins \"$etiudaStage\"" && gate + 1 < out;
   const parent = stage && parentNoted && lines[gate + 2] === "${If} $etiudaParentMade != \"\""
@@ -634,9 +646,11 @@ function updateAfterInstall(nsh) {
       instdir: "\\\\files\\admin\\New\\Etiuda", tree: { "\\\\files\\admin": R.domainAdmins, "\\\\files\\admin\\New": made(g.parent, fromShare),
         "\\\\files\\admin\\New\\Etiuda": made(g.stage, fromShare) } }],
   ];
-  /* The install itself was admitted: the judge read the folder above, which the account did not make. */
-  const first = [leave({ mode: "all", instdir: "D:\\Apps\\Etiuda", tree: APPS }, bySid),
-    leave({ mode: "all", instdir: "\\\\files\\admin\\New\\Etiuda", tree: { "\\\\files\\admin": R.domainAdmins } }, bySid)];
+  /* The install itself was admitted: .onInit had made its folders, the installing administrator's own, trusted as this process's account. */
+  const own = dacl => ({ sddl: "O:" + ADMIN_ME + dacl }), installing = { machine: LOCAL, self: ADMIN_ME, selfAdmin: true, members: null };
+  const first = [leave({ mode: "all", instdir: "D:\\Apps\\Etiuda", tree: { ...APPS, "D:\\Apps\\Etiuda": own(fromApps) } }, bySidIn(installing)),
+    leave({ mode: "all", instdir: "\\\\files\\admin\\New\\Etiuda", tree: { "\\\\files\\admin": R.domainAdmins, "\\\\files\\admin\\New": own(fromShare),
+      "\\\\files\\admin\\New\\Etiuda": own(fromShare) } }, bySidIn(installing))];
   return cases.map(([name, c], i) => [name, first[i], leave(c, bySidIn(CTX9))]);
 }
 {
@@ -649,10 +663,12 @@ function updateAfterInstall(nsh) {
   const lifts = [
     ["the stage left to the account", INSTALLER.replace("    !insertmacro etiudaOwnAdmins \"$etiudaStage\"\n", "")],
     ["the parent left to the account", INSTALLER.replace("      !insertmacro etiudaOwnAdmins \"$etiudaParentMade\"\n", "")],
+    ["the parent told by whether it exists", INSTALLER.replace("  !insertmacro etiudaMadeThisRun $etiudaParentMade\n",
+      "  ${If} ${FileExists} \"$etiudaParentMade\\*.*\"\n    StrCpy $etiudaParentMade \"\"\n  ${EndIf}\n")],
     ["another SID given", INSTALLER.replace("ConvertStringSidToSidW(w \"S-1-5-32-544\", *p .R0)", "ConvertStringSidToSidW(w \"S-1-5-32-545\", *p .R0)")],
   ];
   const stay = lifts.filter(([, t]) => t === INSTALLER || updateAfterInstall(t).every(([, , u]) => u === "go")).map(([w]) => w);
-  check(!stay.length, "af9 control: the stage or the parent left to the account, or another SID given, reads red", stay.length ? "stays green: " + stay.join(", ") : "");
+  check(!stay.length, "af9 control: the stage or the parent left to the account, the parent told by whether it exists, or another SID given, reads red", stay.length ? "stays green: " + stay.join(", ") : "");
 }
 
 /* af10: the computer's own administrators, as owner or entry: the direct members of Administrators (a domain group among them by its
