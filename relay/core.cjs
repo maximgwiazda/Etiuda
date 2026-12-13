@@ -1804,6 +1804,13 @@ function createCore(deps) {
       return no("not-enrolled"); /* plant:key-enrolled */
     }
     if (dev.pub !== b.pub) return no("bad-signature"); /* plant:key-sig */
+    /* A DESK TAKES BACK A DOOR REQUEST ADMITTED BEFORE IT WAS TOLD: the key's own hello asking for the withdrawal with no certificate,
+       its request bound and up, and the key never yet in a session as enrolled (`told`), takes the key off the list and the request
+       back (takenBack), and opens the session its withdrawal goes on. */
+    const bound = b.withdraw === true && b.seat === undefined && !team.store ? boundInvite(b.key) : null;
+    let takeBack = false;
+    takeBack = !!bound && bound.inv.door === true && bound.inv.uploaded === true && bound.inv.told !== true && bound.inv.pub === b.pub; /* plant:admit-take-back */
+    if (takeBack) return takenBack(b, bound);
     /* A store's desk is judged by its store certificate alone; any other desk by the team's seats, lapse first where they are the
        ordinary arm. */
     let storeOnly = false;
@@ -1816,8 +1823,20 @@ function createCore(deps) {
     /* A store's computer is marked seen at its hello, once a day (seenToday). */
     let seen = null;
     seen = storeOnly ? seenToday(b.key) : null; /* plant:store-seen */
-    const note = seen && seat.note ? () => { seat.note(); seen(); } : seen || seat.note;
+    /* Its first session as enrolled tells a desk admitted at the door, which then takes nothing back by itself. */
+    const asked = storeOnly ? null : boundInvite(b.key);
+    let tell = null;
+    tell = asked && asked.inv.told !== true ? () => store.put("inv:" + asked.id, Object.assign({}, store.get("inv:" + asked.id), { told: true })) : null; /* plant:admit-told */
+    const notes = [seat.note, seen, tell].filter(Boolean);
+    const note = notes.length ? () => { for (const n of notes) n(); } : null;
     return issue(b.challenge, seated(Object.assign({ key: b.key, inv: null }, keyPerson(team, b.seat, seat)), seat), note);
+  }
+  /* The key leaves the list, never told and so holding no session or file as enrolled, and the request is withdrawn at once, so a list
+     naming the key again is refused withdrawn (devices) before the desk's deletion lands; the session is the request's withdrawal one. */
+  function takenBack(b, held) {
+    const back = Object.assign({}, held.inv, { withdrawn: true });
+    store.atomic(() => { store.del("dev:" + b.key); store.put("inv:" + held.id, back); }); /* plant:admit-off-list */
+    return resumeBound(b, { id: held.id, inv: back });
   }
   /* AN ENROLLED KEY'S HELLOS COUNT AGAINST ITS PERSON, as a door person's do: the person a certificate the gate judged names, as the door
      keeps it (personMark), so one person's desks and door keys share one CHALLENGE_SHARE of the team's challenges. */

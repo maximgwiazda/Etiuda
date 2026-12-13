@@ -64,7 +64,7 @@ const nodeRequire = createRequire(import.meta.url);
 /* Machine policy is none. */
 const regOpts = { policy: null };
 const regStand = nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), regOpts);
-const EXPECTED = 500; /* 494 and the six het legs of a session kept past its account; 492 and rmd8e with its plant on the identity's listing check; 487 and rmd8c, rmd8d and the three plants on the mark and the root's identity; 486 and the one-file rmd8b; 482 and the four rmd legs of a mirror root made again; 475 and the seven rmd legs of the unlisted mirror; 584 less the legs that proved the invitation link, retired or rebuilt on the door; 412 checks and 63 skipped with plants off, three of them the link-gone legs (gone1 to gone3) */
+const EXPECTED = 509; /* 500 and the nine gap legs of a door request admitted before its withdrawal; 494 and the six het legs of a session kept past its account; 492 and rmd8e with its plant on the identity's listing check; 487 and rmd8c, rmd8d and the three plants on the mark and the root's identity; 486 and the one-file rmd8b; 482 and the four rmd legs of a mirror root made again; 475 and the seven rmd legs of the unlisted mirror; 584 less the legs that proved the invitation link, retired or rebuilt on the door; 412 checks and 63 skipped with plants off, three of them the link-gone legs (gone1 to gone3) */
 
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 let asserted = 0, failed = 0, skipped = 0;
@@ -10247,6 +10247,140 @@ if (partOn("pA4")) {
     }
   } catch (e) {
     check(false, "a4c the standing door threw: " + (e && e.stack ? e.stack : e));
+  }
+}
+
+/* ---- a door request cancelled by a sign out and admitted by the lead before the withdrawal lands: the desk's certificate-less hello
+   asking for the withdrawal takes its key off the list and the request back, while the desk was never told; once told (its key has
+   been in a session as enrolled) it takes nothing back, and the desk stays on the team whoever signs in next. `told`: the desk opens
+   a session as enrolled, with its person's certificate, before the sign out. ---- */
+async function sceneGap(mod, told) {
+  const rt = hex(16), pinTeam = "t-" + hex(8), ref = hex(16), who = keyPair(true), other = keyPair(true), leadBox = xPair(), deskBox = xPair();
+  R.clock.now += 1;
+  const made = await admin("POST", "/relay/v1/teams", createBody(rt, R.clock.now));
+  R.clock.now += 1;
+  const t0 = R.clock.now;
+  const opened = await admin("POST", "/relay/v1/t/" + rt + "/door", { refs: [ref], t: t0, sig: signHex(LEAD, core.doorBytes(rt, t0, [ref])) });
+  const pinOf = () => ({ teamId: pinTeam, rt, lead: { keyId: LEAD.keyId, public: LEAD.pub } });
+  /* The account the desk holds (signinSeatCert) and its door request (signinDoorInvite). */
+  let seat = certA4(who.pub, ref, R.clock.now);
+  let door = { door: seat, box: leadBox.pub, inv: "" };
+  let withdrawn = 0;
+  const tD = transport("gap-desk-" + rt.slice(0, 8)), tL = transport("gap-lead-" + rt.slice(0, 8));
+  const deskMirror = path.join(LAB, "gap-desk-" + rt), leadMirror = path.join(LAB, "gap-lead-" + rt), rel = "desks/" + who.keyId + "/join.json";
+  const JOIN = "{\"kind\":\"etiuda-join\",\"note\":\"DoorGap" + hex(6) + "\"}\n";
+  const desk = mod.createChannel({ rt, url: URLV1, mirror: deskMirror, stateFile: deskMirror + ".json", pin: pinOf,
+    me: () => ({ keyId: who.keyId, public: who.pub, privateKey: who.privateKey, place: "desk:" + who.keyId, box: deskBox.pub }),
+    agree: peer => xAgree(deskBox, peer), keyFor: () => null, sealEpoch: () => null, invite: () => door,
+    seat: () => seat, seatRenew: async () => {},
+    onDoor: id => { if (!door.inv) { door.inv = id; put(deskMirror, rel, JSON.stringify(Object.assign({ door: id }, JSON.parse(JOIN))) + "\n"); } },
+    onWithdrawn: () => { withdrawn++; },
+    request: tD.request, connect: () => null, pollMs: 1e9, watch: false, say: () => {} });
+  const lead = mod.createChannel({ rt, url: URLV1, mirror: leadMirror, stateFile: leadMirror + ".json", pin: pinOf,
+    me: () => ({ keyId: LEAD.keyId, public: LEAD.pub, privateKey: LEAD.privateKey, place: "root", box: leadBox.pub }),
+    agree: peer => xAgree(leadBox, peer), keyFor: e => (e === 1 ? K1 : null), sealEpoch: () => 1, inviteKeys: () => [],
+    request: tL.request, connect: () => null, pollMs: 1e9, watch: false });
+  const round = async ch => { for (let i = 0; i < 3; i++) { ch.kick(); await ch.idle(); } };
+  const out = { made: made.status, opened: opened.status };
+  const list = async (rev) => {
+    R.clock.now += 1;
+    const t = R.clock.now, keys = [{ id: who.keyId, pub: who.pub, desk: who.keyId }];
+    return admin("POST", "/relay/v1/t/" + rt + "/devices", { keys, rev, t, sig: signHex(LEAD, core.devicesBytes(rt, rev, t, keys)) });
+  };
+  /* A hello by the desk's key, read directly: `signer` signs it, `cert` rides it, `withdraw` asks for the withdrawal; then the list. */
+  const helloBy = async (signer, cert, withdraw) => {
+    const nonce = (await admin("POST", "/relay/v1/t/" + rt + "/hello", {})).json.challenge;
+    const body = Object.assign({ challenge: nonce, key: who.keyId, pub: who.pub, sig: signHex(signer, C.helloBytes(rt, nonce, who.keyId)) },
+      cert ? { seat: cert } : {}, withdraw ? { withdraw: true } : {});
+    const ses = await admin("POST", "/relay/v1/t/" + rt + "/session", body);
+    const token = ses.json && ses.json.session;
+    let since = 0;
+    if (token) {
+      const r = await relayFetch(URLV1 + "/t/" + rt + "/since/0", { method: "GET", headers: { authorization: "Bearer " + token } });
+      since = r.status;
+    }
+    return { status: ses.status, error: ses.json && ses.json.error, since };
+  };
+  try {
+    desk.start();
+    await round(desk);
+    lead.start();
+    await round(lead);
+    out.asked = /^[0-9a-f]{32}$/.test(door.inv);
+    out.reached = read(leadMirror, rel) !== null;
+    const asked = door.inv;
+    if (told) {
+      out.yes = !!(await lead.writeAnswer({ answer: "joined", inv: asked, deskId: who.keyId, deskBox: deskBox.pub, leadBox: leadBox.pub }) || {}).ok;
+      out.listed = (await list(1)).status;
+      await round(desk);
+    }
+    /* Sign out: the account goes, and the join is withdrawing (withdrawJoin: its file dropped, its request named). */
+    seat = null;
+    door = { door: null, box: leadBox.pub, inv: asked };
+    try { fs.unlinkSync(path.join(deskMirror, ...rel.split("/"))); } catch { /* never written */ }
+    const before = withdrawn;
+    if (!told) {
+      /* In the gap, before the desk's channel runs again: the lead's yes and its list naming the key. */
+      out.yes = !!(await lead.writeAnswer({ answer: "joined", inv: asked, deskId: who.keyId, deskBox: deskBox.pub, leadBox: leadBox.pub }) || {}).ok;
+      out.listed = (await list(1)).status;
+      /* Another key's signature on a hello asking that key's withdrawal. */
+      const forged = await helloBy(other, null, true);
+      out.forged = forged.status + ":" + forged.error;
+      out.forgedLeft = !!relayStore(rt).get("dev:" + who.keyId) && !(relayStore(rt).get("inv:" + asked) || {}).withdrawn;
+    }
+    await round(desk);
+    await round(lead);
+    const rec = relayStore(rt).get("inv:" + asked) || {};
+    out.enrolled = !!relayStore(rt).get("dev:" + who.keyId);
+    out.recWithdrawn = rec.withdrawn === true;
+    out.toldWithdrawn = withdrawn - before;
+    out.leadKept = read(leadMirror, rel) !== null;
+    if (!told) {
+      const again = await list(2);
+      out.relisted = again.status + ":" + (again.json && again.json.error) + ":" + JSON.stringify(again.json && again.json.desks);
+      out.relistNamed = again.status !== 200 && !!again.json && again.json.error === "withdrawn" && Array.isArray(again.json.desks) && again.json.desks.indexOf(who.keyId) >= 0;
+    }
+    /* Another account signs in on the desk: a certificate of the same licence for another person. */
+    const next = await helloBy(who, certA4(who.pub, ref, R.clock.now), false);
+    out.otherHello = next.status + (next.error ? ":" + next.error : "");
+    out.otherReads = next.since === 200;
+  } finally {
+    for (const ch of [desk, lead]) { try { await ch.stop(); } catch { /* already stopped */ } }
+  }
+  return out;
+}
+if (partOn("pGap")) {
+  try {
+    markPart("pGap");
+    const g = await sceneGap(C, false);
+    check(g.made === 200 && g.opened === 200 && g.asked && g.reached && g.yes && g.listed === 200,
+      "gap-control the desk's door request reaches the lead's mirror, and the lead's yes and its list naming the key are taken: " + JSON.stringify(g));
+    check(!g.enrolled && g.recWithdrawn && g.toldWithdrawn >= 1, "gap1 a door request its desk cancelled by signing out, admitted by the lead before the"
+      + " withdrawal lands, is taken back by the desk's certificate-less hello: key " + (g.enrolled ? "ENROLLED" : "off the list") + ", request "
+      + (g.recWithdrawn ? "withdrawn" : "NOT withdrawn") + ", the desk told withdrawn " + g.toldWithdrawn + " time(s)");
+    check(/^403:bad-signature$/.test(g.forged) && g.forgedLeft, "gap1c a hello asking that key's withdrawal under another key's signature is refused"
+      + " and changes nothing: " + g.forged + ", key still listed and request still up " + g.forgedLeft);
+    check(!g.leadKept && g.relistNamed, "gap1d the lead sees the request withdrawn by its desk, not a member gone: its mirror lets the request go ("
+      + (g.leadKept ? "KEPT" : "gone") + ") and its list naming the key again is refused withdrawn, naming the desk: " + g.relisted);
+    check(!g.otherReads, "gap2 after the withdrawal, another account signed in on that desk reads nothing of the team: hello " + g.otherHello
+      + ", list " + (g.otherReads ? "READ" : "not read"));
+    const t = await sceneGap(C, true);
+    check(t.yes && t.listed === 200 && t.enrolled && !t.recWithdrawn && t.otherReads, "gap3 a desk told of its admission (its key in a session as"
+      + " enrolled) takes nothing back when its person signs out, and stays on the team for whoever signs in next, as any member's desk does: "
+      + JSON.stringify(t));
+    const GAP_PLANTS = [
+      ["plant:admit-take-back", false, o => o.enrolled || !o.recWithdrawn, "gap1e lifting plant:admit-take-back leaves the key listed, and gap1 goes red"],
+      ["plant:admit-off-list", false, o => o.enrolled || !o.recWithdrawn, "gap1f lifting plant:admit-off-list leaves the key listed, and gap1 goes red"],
+      ["plant:admit-told", true, o => !o.enrolled || o.recWithdrawn, "gap3b lifting plant:admit-told lets a told desk's sign out take it off the team, and gap3 goes red"],
+    ];
+    for (const [tag, told, red, line] of GAP_PLANTS) {
+      if (PLANTS_OFF) { skip(line); continue; }
+      let lifted = null;
+      const p = await liftCore(tag, async () => red(lifted = await sceneGap(C, told)));
+      check(p.turned && p.back, line + ": " + p.detail.split("\n")[0] + ", sha " + (p.back ? "unchanged" : "differs") + (lifted ? " " + JSON.stringify(lifted) : ""));
+    }
+  } catch (e) {
+    check(false, "gap harness: " + (e && e.stack ? e.stack : e));
   }
 }
 
