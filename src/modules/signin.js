@@ -85,8 +85,9 @@ function signinRead(v){
     ended: signedIn ? signinTimeRead(o.ended) : 0, /* plant:read-ended */
     /* When this account's seat was taken back, the shell having set its certificate aside. */
     freed: signedIn ? signinTimeRead(o.freed) : 0, /* plant:read-freed */
-    /* "signed-out" where the seat ended with the account's signing out everywhere, not a lead's taking back; deskDoorLines reads it. */
-    freedWhy: signedIn && o.freedWhy==="signed-out" ? "signed-out" : "", /* plant:read-freed-why */
+    /* "signed-out" where the seat ended with the account's signing out everywhere, "removed" with its removal from the licence, not a
+       lead's taking back; deskDoorLines reads it. */
+    freedWhy: signedIn && (o.freedWhy==="signed-out" || o.freedWhy==="removed") ? o.freedWhy : "", /* plant:read-freed-why */
     /* The teams this account's seat left for its own licence, not yet dismissed: the team's id or "", and when. */
     left: signedIn && Array.isArray(o.left) ? o.left.filter(x=>x && signinTimeRead(x.at)).slice(0,5)
       .map(x=>Object.assign({team:/^t-[0-9a-f]{16}$/.test(String(x.team)) ? String(x.team) : "", at:x.at}, x.why==="no-seat" ? {why:"no-seat"} : {})) : [], /* plant:read-left */
@@ -338,6 +339,11 @@ function signinParts(v){
   };
 }
 /* The two sentences a refusal or a quiet state is told in, [heading, line], by the shell's reason. */
+/* The designer's words for an account removed from the licence, said at a sign-in and at a renewal alike. */
+function signinRemovedWords(){
+  return [t("This account was removed from this licence, so Etiuda cannot be used with it."),
+    t("The licence's owner or an administrator can add it again. Your work stays on this computer.")];
+}
 function signinSay(reason, v, p){
   const prov=SIGNIN_NAMES[v.busy||v.signedIn]||"";
   if(signinRefusedHere(reason, v)) return signinRefusedWords(v);
@@ -367,6 +373,8 @@ function signinSay(reason, v, p){
       return [t("This account's sign-in needs renewing."), t("This desk keeps its catalog and works with it as before. Signing in again, under Account, brings the team's new revisions back.")];
     case "replaced":
       return [t("Signed out by a newer sign-in"), t("This account signed in on another computer. Sign in again to use Etiuda here.")];
+    case "removed": /* plant:removed-say */
+      return signinRemovedWords();
     case "trial-full": /* plant:trial-full-say */
       return signinTrialFullWords();
     case "waiting": case "full": /* plant:wait-say */
@@ -419,6 +427,8 @@ const SIGNIN_REASON_SAID=["stale","no-role","signin-notallowed","unreached","sig
    signed in that failed, which leaves the desk signed in as it was; else a refusal the shell kept from a renewal or Check now. */
 function signinTold(v){
   if(!v || !v.signedIn) return null;
+  /* A sign-in refused as removed from the licence says the removal's words, the sign-in still offered for when the account is added again. */
+  if(v.said==="removed") return {kind:"pressed", say:signinRemovedWords(), providers:true, acts:[]}; /* plant:told-removed */
   if(v.said==="signin-other") return {kind:"pressed", say:signinSay("signin-other", v), acts:[{act:"choose", label:t("Try again"), solid:true}]}; /* plant:told-other */
   if(FAIL_FIRST.indexOf(v.said)>=0) return {kind:"pressed", say:[t("The new sign-in did not finish."), named(t("This computer stays signed in with the account it had. {REASON}"),"{REASON}",
     SIGNIN_REASON_SAID.indexOf(v.said)>=0 ? signinSay(v.said, v)[0] : "").trim()],
@@ -432,13 +442,13 @@ function signinTold(v){
   return {kind:"renewal", say:[t("The sign-in service did not accept this account's sign-in."),
     t("Sign in again to resolve this.")], acts:[], providers:true};
 }
-const FAIL_FIRST=["stale","unreached","signin-unreached","signin-timeout","signin-browser","signin-notallowed","no-role","token","signin","signin-refused","signin-token","signin-unbound","signin-state","signin-none","signin-preview","signin-keyring"];
+const FAIL_FIRST=["removed","stale","unreached","signin-unreached","signin-timeout","signin-browser","signin-notallowed","no-role","token","signin","signin-refused","signin-token","signin-unbound","signin-state","signin-none","signin-preview","signin-keyring"];
 /* Decision 49's own: an account not assigned, a sign-in outside the pinned tenant, and another account on a managed computer. */
 FAIL_FIRST.push("signin-notassigned","signin-tenant","signin-other");
 /* A switch whose held account was signed out at the service, the service then unreached for the new one, or whose switch signout was not confirmed (shell/main.js, the press). */
 FAIL_FIRST.push("signin-switch-out","signin-switch-unmade"); /* plant:switch-unmade-first */
 /* The refusals whose way on is another account, where the computer offers one. */
-const ANOTHER_FOR=["signin-notallowed","signin-notassigned"];
+const ANOTHER_FOR=["signin-notallowed","signin-notassigned","removed"]; /* plant:removed-another */
 /* THE DESK'S DOOR, judged through deskWorks() and the view fields B-2b keeps; every painter reads this one value.
    Two facts stay on their nearest fields until the service carries `asked`, marked below. */
 function deskDoorState(v){
@@ -477,7 +487,8 @@ function deskDoorState(v){
   else if(!works && !v.signedIn && !v.busy && FAIL_FIRST.indexOf(v.said)<0 && v.offered.length && v.registered && v.online && !signinWaiting(v) && !signinStranded(v)) state="first";
   return {state:state, lead:lead, deskEnd:deskEnd, studioEnd:studioEnd, trialEnd:trialEnd, ended:v.ended||0, until:v.until||0,
     stoppedAt:v.stoppedAt||0, why:seatOn, seatOn:seatOn, ends:ends, day:day, waitingOnLead:waitingOnLead, askedMany:askedMany, trialFull:v.refused==="trial-full", /* plant:door-state-trial-full */
-    orgLicence:orgLicence, online:v.online!==false, now:v.now||0, out:state==="freed" && v.freedWhy==="signed-out"}; /* plant:door-state-out */
+    orgLicence:orgLicence, online:v.online!==false, now:v.now||0, out:state==="freed" && v.freedWhy==="signed-out", /* plant:door-state-out */
+    removed:state==="freed" && v.freedWhy==="removed"}; /* plant:door-state-removed */
 }
 function deskWhySentence(on, lead){
   if(on==="trial" || on==="studio-trial") return t("its trial ended");
@@ -520,6 +531,8 @@ function deskDoorLines(ds){
     fill(t("Etiuda works on this computer until {DATE}, then stops. A purchase, or a team leader adding this account, restores the seat."), {"{DATE}":until})];
   /* Signed out everywhere: the designer's line, in place of the lead's. */
   if(ds.state==="freed" && ds.out) return [t("An administrator has signed this account out everywhere."), t("Sign in again to continue.")]; /* plant:door-lines-out */
+  /* Removed from the licence: the renewal has stopped; a sign-in stays offered, refused with these words until the account is added again. */
+  if(ds.state==="freed" && ds.removed) return signinRemovedWords(); /* plant:door-lines-removed */
   if(ds.state==="freed") return [t("This account's seat on the team has been taken back."), /* plant:door-lines-freed */
     t("Ask the team leader for a new invitation to this email address, then sign in again.")];
   if(ds.state==="replaced") return [t("Signed out by a newer sign-in"),

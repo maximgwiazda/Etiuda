@@ -50,11 +50,11 @@ const SETTINGS = fs.readFileSync(path.join(ROOT, "src", "modules", "settings.js"
 const PRELOAD = fs.readFileSync(path.join(ROOT, "shell", "preload.js"), "utf8");
 const PAGE = (() => { try { return fs.readFileSync(path.join(ROOT, "src", "modules", "signin.js"), "utf8"); } catch { return ""; } })();
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const PLANTS = 418; /* 409 + dstfp1 to dstfp9 (a trial's person the licence bought after it had no seat for); 408 + dsp25h (the renewal when the network returns); 405 + dsp25e to dsp25g (one renewal a wake); 401 + dsp25a to dsp25d (the hourly renewal of a desk with no relay channel); 393 + dsfep14 to dsfep21 (signed out everywhere, its door); 392 + dspl6 (a dismissal kept across a sign-in again); 387 + dspl1 to dspl5 (the teams left: read, judged, settled, kept, dismissed); 386 + dspot1 (the one trial's seat read for the ask); 385 + dsp119a (Account reads deskOnly again); 383 + dsp117p, dsp117q (a certificate past the door's size, one that throws); 380 + dsp117m, dsp117n, dsp117o (a further field signed and ignored, a must honoured); 377 + dsp17p1, dsp17p2, dsp17q (a door's leaving owed through a stop); less dsp97b, its line gone with the token join's Cancel; 372 + dsp3m1..dsp3m3 (machine mark HMAC and signed mark line) + dscfp1 to dscfp4; 368 + dsrp7 to dsrp10 (replaced door/panel/button); before that 362 + dsrp1 to dsrp6 */
+const PLANTS = 428; /* 418 + dsfep22 to dsfep31 (removed from the licence);  409 + dstfp1 to dstfp9 (a trial's person the licence bought after it had no seat for); 408 + dsp25h (the renewal when the network returns); 405 + dsp25e to dsp25g (one renewal a wake); 401 + dsp25a to dsp25d (the hourly renewal of a desk with no relay channel); 393 + dsfep14 to dsfep21 (signed out everywhere, its door); 392 + dspl6 (a dismissal kept across a sign-in again); 387 + dspl1 to dspl5 (the teams left: read, judged, settled, kept, dismissed); 386 + dspot1 (the one trial's seat read for the ask); 385 + dsp119a (Account reads deskOnly again); 383 + dsp117p, dsp117q (a certificate past the door's size, one that throws); 380 + dsp117m, dsp117n, dsp117o (a further field signed and ignored, a must honoured); 377 + dsp17p1, dsp17p2, dsp17q (a door's leaving owed through a stop); less dsp97b, its line gone with the token join's Cancel; 372 + dsp3m1..dsp3m3 (machine mark HMAC and signed mark line) + dscfp1 to dscfp4; 368 + dsrp7 to dsrp10 (replaced door/panel/button); before that 362 + dsrp1 to dsrp6 */
 /* The floor: every check below runs, or the file says it did not complete. */
 /* The trace and the declined consent (dt): their legs and plants, counted apart. */
 const TRACE_CHECKS = 6, TRACE_PLANTS = 6;
-const EXPECTED = 252 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control; +2: ds3h, ds3m; +1: ds3n (explicit machineId on every io); +1: dscf1, the confirmed join */
+const EXPECTED = 253 + TRACE_CHECKS + (PLANTS_OFF ? 0 : PLANTS + 1 + TRACE_PLANTS); /* +1: dspA, the lost-anchor control; +2: ds3h, ds3m; +1: ds3n (explicit machineId on every io); +1: dscf1, the confirmed join */
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -6281,6 +6281,51 @@ CASES.signedOutDoor = async (s, page) => {
     && !!plPair && plPair[0] === OUT_PL[0] && plPair[1] === OUT_PL[1] && plScreen.indexOf(OUT_PL[0]) >= 0 && plScreen.indexOf(OUT_PL[1]) >= 0
     && !("freedWhy" in again) && lead.freed === NOW + 11 && lead.freedWhy !== "signed-out" && leadPair[0] === FREED_EN[0] && leadPair[1] === FREED_EN[1];
 };
+/* REMOVED FROM THE LICENCE: the service's "removed" (the record's case "removed") ends the seat as a freeing does and drops the refresh
+   token, so the next renewal asks neither the provider nor the service; the door says the designer's words for it, EN and PL, screen and
+   panel, and still offers a sign-in, so a person added again returns at once; a sign-in refused so says the same words. */
+const REMOVED_EN = ["This account was removed from this licence, so Etiuda cannot be used with it.",
+  "The licence's owner or an administrator can add it again. Your work stays on this computer."];
+const REMOVED_PL = ["To konto zostało usunięte z tej licencji, więc nie można z nim korzystać z Etiudy.",
+  "Ponownie dodać je może właściciel licencji lub administrator. Praca zostaje na tym komputerze."];
+CASES.removedDoor = async (s, page) => {
+  const pg = page || P;
+  const c = ANSWER_CASES.find(x => x.case === "removed");
+  if (!pg || !c) return false;
+  const storage = await import(pathToFileURL(path.join(ROOT, "src", "modules", "storage.js")).href);
+  const words = h => String(h).replace(/<[^>]*>/g, " ").replace(/&#39;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ");
+  const ans = s.signinAnswer({ status: c.status, bytes: Buffer.from(JSON.stringify(c.body)) }, DESK_KEY);
+  const io = Object.assign(renewIo(answer({ id_token: jwt(msClaims(undefined)) }), answer(c.body, c.status)), { deskNow: () => NOW + 9 });
+  const renewed = await s.signinRenewHeld(io, MS, DESK_KEY, heldOf({ seated: true, holding: FREED_TEAM }), () => NOW);
+  const h = renewed.held, back = s.signinFileRead(s.signinFileText({ held: h })).held;
+  /* The next renewal: no refresh token is held, so nothing is asked. */
+  const io2 = renewIo(answer({ id_token: jwt(msClaims(undefined)) }), answer(c.body, c.status));
+  const next = await s.signinRenewHeld(io2, MS, DESK_KEY, h, () => NOW + 60000);
+  const view = s.signinViewOf(back, viewFacts({ last: NOW + 30 * DAY_MS }));
+  const v = pg.signinRead(view), ds = pg.deskDoorState(v), pair = pg.deskDoorLines(ds), screen = words(pg.firstSigninHtml(v)), panel = pg.signinDoor(v);
+  const first = pg.signinDoor(pg.signinRead({ offered: ["microsoft", "google"], said: "removed" }));
+  const againPanel = pg.signinDoor(pg.signinRead(Object.assign({}, view, { said: "removed" })));
+  storage.lsSet("eUiLang", "pl");
+  let plPair = null, plScreen = "";
+  try { plPair = pg.deskDoorLines(pg.deskDoorState(v)); plScreen = words(pg.firstSigninHtml(v)); } finally { storage.lsSet("eUiLang", "en"); }
+  const parts = {
+    read: c.status === 403 && c.body.reason === "removed" && ans.ok === false && ans.reason === "removed",
+    stops: h.cert === null && h.doors.length === 0 && h.freed === NOW + 9 && h.freedWhy === "removed" && h.refresh === "" && h.ask === true
+      && back.freedWhy === "removed" && view.freedWhy === "removed" && s.signinWorks(h, DESK_KEY, NOW + 10) === false,
+    noRenewal: io2.asked.length === 0 && io2.posted.length === 0 && !!next.held && next.held.cert === null,
+    said: ds.state === "freed" && pair[0] === REMOVED_EN[0] && pair[1] === REMOVED_EN[1] && screen.indexOf(REMOVED_EN[0]) >= 0 && screen.indexOf(REMOVED_EN[1]) >= 0
+      && screen.indexOf(FREED_EN[0]) < 0 && !!panel && panel.moment === "freed" && panel.heading === REMOVED_EN[0] && panel.line === REMOVED_EN[1],
+    signInOffered: !!panel && JSON.stringify(panel.providers) === JSON.stringify(v.offered) && v.offered.length > 0 && screen.indexOf("Sign in again") >= 0
+      && screen.indexOf("Sign out") >= 0,
+    /* The press refused again while the removed seat is held: the same words, the sign-in still offered. */
+    again: !!againPanel && JSON.stringify(againPanel.say) === JSON.stringify(REMOVED_EN) && JSON.stringify(againPanel.providers) === JSON.stringify(v.offered),
+    first: !!first && first.moment === "refused" && first.heading === REMOVED_EN[0] && first.line === REMOVED_EN[1]
+      && JSON.stringify(first.acts.map(a => a.label)) === JSON.stringify(["Use another account"]),
+    pl: !!plPair && plPair[0] === REMOVED_PL[0] && plPair[1] === REMOVED_PL[1] && plScreen.indexOf(REMOVED_PL[0]) >= 0 && plScreen.indexOf(REMOVED_PL[1]) >= 0,
+  };
+  CASES.removedDoor.parts = parts;
+  return Object.values(parts).every(Boolean);
+};
 /* Every other refusal, the wait, the service's none (a lapsed payment, `ended` as before) and a provider's refusal keep the certificate,
    the desk working on it, and stamp nothing. */
 CASES.freedOthers = async s => {
@@ -6636,6 +6681,8 @@ const LEGS = [
   ["dsfe2", "freedKeeps", "a freed renewal keeps the account, its code, its words and the store's offer, writes and removes no file, and neither leaves nor forgets the store"],
   ["dsfe3", "freedDoor", "a freed desk's door says this account's seat on the team has been taken back and how a lead brings it back, EN and PL, screen and panel, with Sign in again; another stop is told as before"],
   ["dsfe7", "signedOutDoor", "signed out everywhere: the service's signin with why signed-out ends the seat as a freeing does, kept in the file and the view, and the door says the designer's line for it, EN and PL, screen and panel; a lead's freeing after a sign-in says the lead's lines"],
+  ["dsfe8", "removedDoor", "removed from the licence: the service's removed ends the seat as a freeing does and drops the refresh token, so the next renewal asks"
+    + " nothing; the door says the designer's words, EN and PL, screen and panel, with a sign-in still offered; a sign-in refused so says them too"],
   ["dsfe4", "freedOthers", "every other refusal, the wait, the service's none (ended as before) and a provider's refusal keep the certificate working and stamp nothing"],
   ["dsfe5", "noRoleFreed", "a no-role answer frees the seat as a lead's act does: certificate and doors set aside, freed stamped with the desk's time, refresh token dropped, a sign-in asked, said no-role; with no certificate held nothing is stamped"],
   ["dsfe6", "noRoleDoor", "a seat freed by no-role has the stop's door state and the renewal moment saying the no-role refusal, never the freed state; a lead's freed seat keeps the freed state"],
@@ -6964,6 +7011,7 @@ const DESK_READS = {
   "waiting": (r, c, s) => { const h = s.signinSettle(HELD_BEFORE(), r, NOW); return r.ok === true && r.cert === null && r.code === c.body.code && h.said === "waiting" && h.ask === false && h.refresh === "sealed:rt"; },
   "signin": (r, c, s) => { const h = s.signinSettle(HELD_BEFORE(), r, NOW); return r.ok === false && r.reason === "signin" && h.refresh === "" && h.ask === true && h.cert === null && h.freed === NOW && !h.freedWhy; },
   "signin-everywhere": (r, c, s) => { const h = s.signinSettle(HELD_BEFORE(), r, NOW); return r.ok === false && r.reason === "signin" && r.why === "signed-out" && h.refresh === "" && h.ask === true && h.cert === null && h.freed === NOW && h.freedWhy === "signed-out"; },
+  "removed": (r, c, s) => { const h = s.signinSettle(HELD_BEFORE(), r, NOW, NOW); return r.ok === false && r.reason === "removed" && h.refresh === "" && h.ask === true && h.cert === null && h.freed === NOW && h.freedWhy === "removed"; },
   "replaced": (r, c, s) => { const h = s.signinSettle(HELD_BEFORE(), r, NOW); return r.ok === false && r.reason === "replaced" && h.refresh === "" && h.ask === true && h.cert === null && h.doors.length === 0 && !("freed" in h) && h.said === "replaced"; },
   "token": r => r.ok === false && r.reason === "token",
   "access-token": r => r.ok === false && r.reason === "access-token" && r.managed === true,
@@ -7113,7 +7161,7 @@ if (!PLANTS_OFF) {
   await plant("dsp22", ["const ans = await signinSeat(io, p.id, deskKey, got.idToken, \"\", now, undefined, sub); /* plant:renew-seedless */",
     "const ans = await signinSeat(io, p.id, deskKey, got.idToken, held.seed, now, undefined, sub);"], "renewWrite");
   await plant("dsp6g", ["if (!got.ok && got.reason === \"signin-refused\" && res.status >= 400 && res.status < 500 && res.status !== 429) got = { ok: false, reason: \"signin-expired\" }; /* plant:refresh-4xx-lost */", ""], "renewProviderLost");
-  await plant("dsp5k1", ["  const said = { 403: [\"token\", \"signin\", \"no-role\", \"stale\", \"replaced\"], 409:", "  const said = { 403: [\"token\", \"signin\", \"no-role\", \"replaced\"], 409:"], "clockStale");
+  await plant("dsp5k1", ["  const said = { 403: [\"token\", \"signin\", \"no-role\", \"stale\", \"replaced\", \"removed\"], 409:", "  const said = { 403: [\"token\", \"signin\", \"no-role\", \"replaced\", \"removed\"], 409:"], "clockStale");
   await plant("dsp5k2", ["  if (!inv || said === \"unreached\" || said === \"stale\" || said === \"full\" || said === \"signin\") return held; /* plant:join-stale-kept */", "  if (!inv || said === \"unreached\" || said === \"full\" || said === \"signin\") return held;"], "clockStale");
   await plant("dsp5k3", ["!signinIssuerOk(p, c) || !(Number(c.exp) > (Number.isFinite(Number(c.iat)) ? Number(c.iat) : 0)) /* plant:token-window */", "!signinIssuerOk(p, c) || !(Number(c.exp) * 1000 > now - SIGNIN_SKEW_MS)"], "clockStale");
   await plant("dsp5k4", ["if (j && j.reason === \"stale\") return \"stale\"; } /* plant:signout-stale */", "}"], "clockStale");
@@ -7383,18 +7431,18 @@ if (!PLANTS_OFF) {
   await plantWire("dspl6", ["  if (was && Array.isArray(was.leftSeen) && sameAccount()) base.leftSeen = was.leftSeen.slice(); /* plant:take-left-seen */\n", ""], "leftWords");
   await plantWire("dsp152", ["  base.revoked = s.revoked || null; /* plant:revoked-survives */\n", ""], "revokedSurvives");
   await plant("dsp155", ["  return { managed: true, cause: j.cause === \"own-licence\" || j.cause === \"assigned\" ? j.cause : \"\" }; /* plant:managed-read */", "  return {};"], "managedRead");
-  await plant("dsp153", ["const said = { 403: [\"token\", \"signin\", \"no-role\", \"stale\", \"replaced\"], 409: [\"full\", \"access-token\"] }[res.status];",
-    "const said = { 403: [\"token\", \"signin\", \"stale\", \"replaced\"], 409: [\"full\", \"access-token\"] }[res.status];"], "answers");
-  await plant("dsp154", ["const said = { 403: [\"token\", \"signin\", \"no-role\", \"stale\", \"replaced\"], 409: [\"full\", \"access-token\"] }[res.status];",
-    "const said = { 403: [\"token\", \"signin\", \"no-role\", \"stale\", \"replaced\"], 409: [\"full\"] }[res.status];"], "answers");
+  await plant("dsp153", ["const said = { 403: [\"token\", \"signin\", \"no-role\", \"stale\", \"replaced\", \"removed\"], 409: [\"full\", \"access-token\"] }[res.status];",
+    "const said = { 403: [\"token\", \"signin\", \"stale\", \"replaced\", \"removed\"], 409: [\"full\", \"access-token\"] }[res.status];"], "answers");
+  await plant("dsp154", ["const said = { 403: [\"token\", \"signin\", \"no-role\", \"stale\", \"replaced\", \"removed\"], 409: [\"full\", \"access-token\"] }[res.status];",
+    "const said = { 403: [\"token\", \"signin\", \"no-role\", \"stale\", \"replaced\", \"removed\"], 409: [\"full\"] }[res.status];"], "answers");
   await plant("dsp151", ["return !!list && Array.isArray(list.keys) && !!cert && !!cert.via && !!cert.via.key && list.keys.indexOf(String(cert.via.key.pub)) >= 0; /* plant:revoked-has */", "return false;"], "revokedLapse");
   await plant("dsp159", ["    .concat(c.pooled === true ? [\"pooled\"] : []) /* plant:cert-pooled-line */\n", ""], "pooledCert");
   await plant("dsp160", ["      && (!has(\"pooled\") || c.pooled === true) /* plant:cert-pooled-field */", "      && !has(\"pooled\")"], "pooledCert");
   await plant("dsp166", ["    && (c.pooled !== true || c.until - c.issued <= SIGNIN_POOLED_SPAN_MS) /* plant:cert-pooled-span */\n", ""], "pooledCert");
-  await plant("dsp161", ["const said = { 403: [\"token\", \"signin\", \"no-role\", \"stale\", \"replaced\"], 409: [\"full\", \"access-token\"] }[res.status]; /* plant:no-role-read */",
-    "const said = { 403: [\"token\", \"signin\", \"stale\", \"replaced\"], 409: [\"full\", \"access-token\"] }[res.status];"], "relaySeatAnswer");
-  await plant("dsrp1", ["const said = { 403: [\"token\", \"signin\", \"no-role\", \"stale\", \"replaced\"], 409: [\"full\", \"access-token\"] }[res.status]; /* plant:no-role-read */",
-    "const said = { 403: [\"token\", \"signin\", \"no-role\", \"stale\"], 409: [\"full\", \"access-token\"] }[res.status];"], "replacedSettle");
+  await plant("dsp161", ["const said = { 403: [\"token\", \"signin\", \"no-role\", \"stale\", \"replaced\", \"removed\"], 409: [\"full\", \"access-token\"] }[res.status]; /* plant:no-role-read */",
+    "const said = { 403: [\"token\", \"signin\", \"stale\", \"replaced\", \"removed\"], 409: [\"full\", \"access-token\"] }[res.status];"], "relaySeatAnswer");
+  await plant("dsrp1", ["const said = { 403: [\"token\", \"signin\", \"no-role\", \"stale\", \"replaced\", \"removed\"], 409: [\"full\", \"access-token\"] }[res.status]; /* plant:no-role-read */",
+    "const said = { 403: [\"token\", \"signin\", \"no-role\", \"stale\", \"removed\"], 409: [\"full\", \"access-token\"] }[res.status];"], "replacedSettle");
   await plant("dsrp2", ["  if (ans.reason === \"replaced\") return Object.assign({}, held, { checked: now, reached: true, said: ans.reason, cert: null, doors: [], doorsSig: \"\", ask: true, refresh: \"\" }, ans.managed === true ? { managed: true, cause: ans.cause || \"\" } : {}); /* plant:replaced-settle */\n", ""], "replacedSettle");
   await plantWire("dsrp3", ["const SIGNIN_FIRST_MS = 5 * 1000; /* plant:renew-first */", "const SIGNIN_FIRST_MS = 2 * 60 * 1000;"], "renewResume");
   await plantWire("dsrp4", ["    if (app.isReady()) require(\"electron\").powerMonitor.on(\"resume\", signinResumeRenew); /* plant:renew-resume */\n", ""], "renewResume");
@@ -7585,13 +7633,24 @@ if (!PLANTS_OFF) {
   await plantPage("dsfep12", ["  if(v.freed>0 && deskDoorState(v).state===\"freed\"){", "  if(false){"], "freedDoor");
   /* Signed out everywhere (dsfe7): each line that carries the why from the answer to the door, planted alone. */
   await plant("dsfep14", ["  const why = reason === \"signin\" && j.why === \"signed-out\" ? { why: \"signed-out\" } : {}; /* plant:why-read */", "  const why = {};"], "signedOutDoor");
-  await plant("dsfep15", ["  if (ends) aside.freedWhy = ans.why === \"signed-out\" ? \"signed-out\" : \"\"; /* plant:freed-why-settle */", ""], "signedOutDoor");
+  await plant("dsfep15", ["  if (ends) aside.freedWhy = ans.why === \"signed-out\" ? \"signed-out\" : ans.reason === \"removed\" ? \"removed\" : \"\"; /* plant:freed-why-settle */", ""], "signedOutDoor");
   await plant("dsfep16", ["    delete out.freedWhy; /* plant:freed-why-clear */", ""], "signedOutDoor");
-  await plant("dsfep17", ["  if (out.held && out.held.freed > 0 && h.freedWhy === \"signed-out\") out.held.freedWhy = \"signed-out\"; /* plant:freed-why-file */", ""], "signedOutDoor");
-  await plant("dsfep18", ["  if (signedIn && held && held.freed > 0 && held.freedWhy === \"signed-out\") view.freedWhy = \"signed-out\"; /* plant:view-freed-why */", ""], "signedOutDoor");
-  await plantPage("dsfep19", ["    freedWhy: signedIn && o.freedWhy===\"signed-out\" ? \"signed-out\" : \"\", /* plant:read-freed-why */", "    freedWhy: \"\","], "signedOutDoor");
-  await plantPage("dsfep20", [" out:state===\"freed\" && v.freedWhy===\"signed-out\"}; /* plant:door-state-out */", "};"], "signedOutDoor");
+  await plant("dsfep17", ["  if (out.held && out.held.freed > 0 && (h.freedWhy === \"signed-out\" || h.freedWhy === \"removed\")) out.held.freedWhy = h.freedWhy; /* plant:freed-why-file */", ""], "signedOutDoor");
+  await plant("dsfep18", ["  if (signedIn && held && held.freed > 0 && (held.freedWhy === \"signed-out\" || held.freedWhy === \"removed\")) view.freedWhy = held.freedWhy; /* plant:view-freed-why */", ""], "signedOutDoor");
+  await plantPage("dsfep19", ["    freedWhy: signedIn && (o.freedWhy===\"signed-out\" || o.freedWhy===\"removed\") ? o.freedWhy : \"\", /* plant:read-freed-why */", "    freedWhy: \"\","], "signedOutDoor");
+  await plantPage("dsfep20", [" out:state===\"freed\" && v.freedWhy===\"signed-out\", /* plant:door-state-out */", " out:false,"], "signedOutDoor");
   await plantPage("dsfep21", ["  if(ds.state===\"freed\" && ds.out) return [", "  if(false) return ["], "signedOutDoor");
+  /* Removed from the licence (dsfe8): each line that reads, settles, keeps, words or offers it, planted alone. */
+  await plant("dsfep22", ["\"stale\", \"replaced\", \"removed\"], 409:", "\"stale\", \"replaced\"], 409:"], "removedDoor");
+  await plant("dsfep23", [" || ans.reason === \"removed\"; /* plant:removed-freed */", ";"], "removedDoor");
+  await plant("dsfep24", [": ans.reason === \"removed\" ? \"removed\" : \"\"; /* plant:freed-why-settle */", ": \"\";"], "removedDoor");
+  await plant("dsfep25", ["(held.freedWhy === \"signed-out\" || held.freedWhy === \"removed\")) view.freedWhy", "held.freedWhy === \"signed-out\") view.freedWhy"], "removedDoor");
+  await plantPage("dsfep26", ["    removed:state===\"freed\" && v.freedWhy===\"removed\"}; /* plant:door-state-removed */", "    removed:false};"], "removedDoor");
+  await plantPage("dsfep27", ["  if(ds.state===\"freed\" && ds.removed) return signinRemovedWords();", "  if(false) return signinRemovedWords();"], "removedDoor");
+  await plantPage("dsfep28", ["    case \"removed\": /* plant:removed-say */", "    case \"removed-not\":"], "removedDoor");
+  await plantPage("dsfep29", ["\"signin-notassigned\",\"removed\"]; /* plant:removed-another */", "\"signin-notassigned\"];"], "removedDoor");
+  await plantPage("dsfep30", ["providers:v.offered, acts:[acct]}; } /* plant:freed-moment */", "providers:undefined, acts:[acct]}; } /* plant:freed-moment */"], "removedDoor");
+  await plantPage("dsfep31", ["  if(v.said===\"removed\") return {kind:\"pressed\",", "  if(false) return {kind:\"pressed\","], "removedDoor");
   /* A trial's person the licence bought after it had no seat for (dstf1 to dstf4): each line that carries the refusal or the left entry, planted alone. */
   await plant("dstfp1", ["waiting: j.reason === \"waiting\" || j.reason === \"trial-full\", trialFull: j.reason === \"trial-full\", askLead,", "waiting: j.reason === \"waiting\", trialFull: j.reason === \"trial-full\", askLead,"], "trialFullRead");
   await plant("dstfp2", ["trialFull: j.reason === \"trial-full\", askLead,", "trialFull: false, askLead,"], "trialFullRead");
