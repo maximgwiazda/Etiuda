@@ -51,7 +51,7 @@ export const HELPERS = {
   "tests/no-crash-dialog-desk.js": "a machine-window gate, not in either chain",
   "tests/lab-owner.mjs": "the lab owner file, exit cleanup and stale sweep tests require, not a gate",
   "tests/relay-mirror-desk.mjs": "the helper that puts a desk on a relay team's mirror and stands for the relay between desks, which the team legs import, not a gate",
-  "tests/privacy-sends.mjs": "legs held red against the privacy clause (the relay's stored person, the key file in the person's folder, the connection test while AI use is off), not a gate until mended or ruled",
+  "tests/privacy-sends.mjs": "legs against the privacy clause; the relay's stored person and the connection test while AI use is off are mended, the key file in the person's folder is held red until mended or ruled, so not a gate yet",
 };
 
 /* Nightly-only legs (rule 7): load-sensitive legs and self-tests that run only in nightly */
