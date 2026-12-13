@@ -65,13 +65,13 @@ const WORDS = {
     hint: "What looks wrong (optional), then Enter", back: "Take it back", done: "Done", sent: "With the team leader", answered: "Answered",
     answerTitle: "The team leader has answered", kept: "Left as it is.", changed: "The card has been corrected.",
     tooLong: "The note can be up to 500 characters long.", control: "The note holds a character it cannot keep, such as a line break or a tab.",
-    full: "This desk has already sent as many flags on this catalog as it can, so this one was not sent. The limit frees as the team leader answers." },
+    full: "This desk has already sent as many flags on this catalog as it can, so this one was not sent. The limit eases as the team leader answers." },
   pl: { button: "Coś się nie zgadza", title: "Przekazano liderowi zespołu",
     line: "Lider zespołu zobaczy to zgłoszenie w Studiu. Odpowiedź będzie w następnej wersji zespołu. Tu można opisać, co wymaga poprawy.",
     hint: "Co się nie zgadza (nieobowiązkowo), potem Enter", back: "Wycofaj", done: "Gotowe", sent: "U lidera zespołu", answered: "Jest odpowiedź",
     answerTitle: "Jest odpowiedź lidera zespołu", kept: "Bez zmian.", changed: "Kartę poprawiono.",
     tooLong: "Notatka może mieć najwyżej 500 znaków.", control: "Notatka zawiera znak, którego nie może zachować, na przykład podział wiersza lub tabulator.",
-    full: "To stanowisko wysłało już tyle zgłoszeń do tego katalogu, ile może, więc tego nie wysłano. Limit zwalnia się w miarę odpowiedzi lidera zespołu." },
+    full: "To stanowisko wysłało już tyle zgłoszeń do tego katalogu, ile może, więc tego nie wysłano. Limit odnawia się w miarę odpowiedzi lidera zespołu." },
 };
 const CARD = "c-opening-the-order-in-hand";
 const LONG = "c-opening-a-familiar-name";
@@ -712,7 +712,7 @@ try {
     }
     check(!!u6 && !!red6 && !red6.bubble, "plant:flag-full-silent the 101st press with no bubble turns f9 red", { located: !!u6, red6 });
     const u7 = plant("plant-full-done",
-      /(The limit frees as the team leader answers\."\)\)\s*\+\s*)["']<\/p><div class="tour-actions"><button type="button" class="btn primary" data-flag="done">["']\s*\+\s*esc\(t\("Done"\)\)\s*\+\s*["']<\/button><\/div>["']/,
+      /(The limit eases as the team leader answers\."\)\)\s*\+\s*)["']<\/p><div class="tour-actions"><button type="button" class="btn primary" data-flag="done">["']\s*\+\s*esc\(t\("Done"\)\)\s*\+\s*["']<\/button><\/div>["']/,
       '$1"</p>"');
     let red7 = null;
     if (u7) {

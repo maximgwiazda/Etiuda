@@ -2663,7 +2663,7 @@ CASES.trialFullPage = async (s, page) => {
 
 /* ---- a refusal is said where the person looks (ds19): what the service refuses at a renewal or Check now, and a sign-in pressed
    while signed in that fails, in the door and in Account, in words that say what to do; Check now not held by a clock set back ---- */
-const SAY_DESKS = ["This account is signed in on three computers already.", "A seat holds three computers. Signing out on one of the others frees its place, and this computer checks again by itself."];
+const SAY_DESKS = ["This account is signed in on three computers already.", "A seat holds three computers. Signing out on one of the others makes its place available, and this computer checks again by itself."];
 const SAY_TOKEN = ["The sign-in service did not accept this account's sign-in.", "Sign in again to resolve this."];
 const SAY_NOTASSIGNED_EN = ["This account's organisation has not allowed Etiuda at its sign-in provider.", "Its IT department can allow it; another account can be used meanwhile."];
 const SAY_NOTASSIGNED_PL = ["Organizacja tego konta nie dopuściła Etiudy u swojego dostawcy logowania.", "Może to zmienić jej dział IT; do tego czasu można użyć innego konta."];

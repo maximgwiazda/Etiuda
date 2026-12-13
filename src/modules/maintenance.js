@@ -570,7 +570,7 @@ function resetAsk(cls, html, first, stay){
 function openResetConfirm(){
   const el=resetAsk("mt-reset-confirm",
     '<h3 id="eResetAskT">'+esc(t("Reset Etiuda?"))+'</h3>'
-    +'<p>'+esc(signinNow().signedIn ? t("Reset removes every catalog file in Etiuda's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in other folders are kept. This computer is signed out first and its place on the licence freed.")
+    +'<p>'+esc(signinNow().signedIn ? t("Reset removes every catalog file in Etiuda's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in other folders are kept. This computer is signed out first, and its place on the licence becomes available.")
       : t("Reset removes every catalog file in Etiuda's own folder, the team, the agent's name, settings, open conversations and every local change. Catalog files in other folders are kept."))+'</p>'
     +'<p class="mt-reset-warn">'+esc(t(syncClearKind()==="on" ? "This cannot be undone on this computer, but your changes and catalogs synced across computers stay in your account and come back when you sign in again with sync on. Joining the team again needs a new invitation from its team leader."
       : syncClearKind()==="off" ? "This cannot be undone on this computer, but the synced copy in your account is kept, and turning sync on again after signing in brings it back. Joining the team again needs a new invitation from its team leader."

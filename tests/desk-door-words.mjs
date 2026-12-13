@@ -206,14 +206,14 @@ const DZ = {
     line: "Sign in with a work or personal account to use its licence or start a 14-day trial.",
     rule: "One person, on up to three computers.",
     more: "What signing in does",
-    /* Moved: fifth point ("The licence works on up to three computers signed in to this account. Signing out on one frees its place.") cut so the limit is said once in the rule line above. */
+    /* Moved: fifth point ("The licence works on up to three computers signed in to this account. Signing out on one makes its place available.") cut so the limit is said once in the rule line above. */
     points: ["The sign-in is checked at etiuda.dev.",
       "The team leaders and administrator of the licence see the account's name and email address.",
       "If the account has no licence, signing in starts a 14-day trial.",
       "A team leader's invitation appears here. If the account is already on a team, its catalog opens automatically."],
     mLine: "Sign in with a work Microsoft account. The organisation's IT department decides who uses Etiuda.",
     mRule: "One person, up to three computers. Shared computers count as one.",
-    /* Moved: fourth point ("The licence works on up to three computers signed in to this account. Shared computers count as one. Signing out on one frees its place.") cut so the limit is said once in the rule line above. */
+    /* Moved: fourth point ("The licence works on up to three computers signed in to this account. Shared computers count as one. Signing out on one makes its place available.") cut so the limit is said once in the rule line above. */
     mPoints: ["The sign-in is checked at etiuda.dev.",
       "Team leaders and the organisation's Etiuda administrator see your name and work address. Without a role or team, both are deleted 30 days after the last sign-in.",
       "The organisation holds the licence. Its IT department gives access by assigning an Etiuda role."],

@@ -157,7 +157,7 @@ function showFlagFull(id){
   fullOpen=id;
   const b=flagBubble(id,
     '<p id="eFlagT">'+esc(t("This desk has already sent as many flags on this catalog as it can, so this one was not sent."))
-    +' '+esc(t("The limit frees as the team leader answers."))+'</p>'
+    +' '+esc(t("The limit eases as the team leader answers."))+'</p>'
     +'<div class="tour-actions"><button type="button" class="btn primary" data-flag="done">'+esc(t("Done"))+'</button></div>',
     ()=>buttonOf(id), 300, ()=>{ if(fullOpen===id) fullOpen=""; });
   try{ b.el.querySelector('[data-flag="done"]').focus({preventScroll:true}); }catch(e){}
