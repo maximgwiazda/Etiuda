@@ -370,20 +370,23 @@ try {
   const refusals = [
     bad({ list: [{ name: "lower", rules: [{ when: [], write: {} }] }] }),
     bad({ list: [{ name: "X", rules: [{ when: [{ fact: "gender", op: "is", value: "m" }], write: {} }] }] }),
+    bad({ list: [{ name: "Z", rules: [{ when: [], write: {} }] }] }),
+    bad({ list: [{ name: "INTENT", rules: [{ when: [], write: {} }] }] }),
+    bad({ list: [{ name: "TOPIC", rules: [{ when: [], write: {} }] }] }),
     bad({ list: [{ name: "GENDER", rules: [{ when: [], write: {} }] }] }),
     bad({ list: [{ name: "X", rules: [{ when: [], write: { de: "x" } }] }] }),
     bad({ hours: { morning: "12:00", afternoon: "11:00", evening: "17:00" } }),
     bad({ list: [{ name: "X", rules: [{ when: [], write: {} }] }, { name: "X", rules: [{ when: [], write: {} }] }] }),
   ];
-  check(refusals.every(r => r.length === 1), "11b refused, one problem each: a lower-case name, no Otherwise last, a fixed built-in, an undeclared language, hours out of order, a name twice: "
+  check(refusals.every(r => r.length === 1), "11b refused, one problem each: a lower-case name, no Otherwise last, the three retired tokens, a fixed built-in, an undeclared language, hours out of order, a name twice: "
     + JSON.stringify(refusals.map(r => r[0])));
   check(C2.v2Problems(Object.assign({}, file, { cards: [Object.assign({}, file.cards[0], { paxOwn: true })] })).length === 0,
     "11c paxOwn is ignored, not validated");
   const vb = fs.readFileSync(path.join(ROOT, "src", "modules", "variables.js"), "utf8");
   const fixed = (fs.readFileSync(path.join(ROOT, "src", "modules", "catalog-v2.js"), "utf8").match(/V2_VAR_FIXED=\[([^\]]*)\]/) || [, ""])[1];
-  const notEditable = V.VAR_BUILTIN_NAMES.filter(n => V.VAR_BUILTIN_EDITABLE.indexOf(n) < 0).sort();
+  const notEditable = V.VAR_BUILTIN_NAMES.filter(n => V.VAR_BUILTIN_EDITABLE.indexOf(n) < 0).concat(["INTENT", "TOPIC", "Z"]).sort();
   check(JSON.stringify((fixed.match(/"[A-Z]+"/g) || []).map(x => x.slice(1, -1)).sort()) === JSON.stringify(notEditable) && vb.length > 0,
-    "11d the reader's list of built-ins not set by rules is variables.js's: " + JSON.stringify(notEditable));
+    "11d the reader's list of built-ins not set by rules is variables.js's, with the three retired tokens: " + JSON.stringify(notEditable));
 
   /* ---- 12. the address choices are the rules they write, and read back ----------------------- */
   const choices = [];

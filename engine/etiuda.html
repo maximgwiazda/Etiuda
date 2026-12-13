@@ -12191,7 +12191,7 @@ What is typed here stays in this browser.`;
     }
   }
   function v2VarProblems(v, codes, out) {
-    const V2_VAR_NAME_RE = /^[A-Z][A-Z0-9_]*$/, V2_VAR_FIXED = ["GENDER", "DAYPART", "INIT", "ACTION"];
+    const V2_VAR_NAME_RE = /^[A-Z][A-Z0-9_]*$/, V2_VAR_FIXED = ["GENDER", "DAYPART", "INIT", "ACTION", "INTENT", "TOPIC", "Z"];
     const V2_VAR_PARTS = ["morning", "afternoon", "evening"];
     if (v === void 0) return;
     if (!v || typeof v !== "object" || Array.isArray(v)) {

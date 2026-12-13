@@ -516,8 +516,9 @@ function v2HeaderProblems(data,codes,out){
 /* THE TEAM'S VARIABLES, by shape: the vocabulary of facts and comparisons is variables.js's, and a
    condition this build does not know never holds there, so a newer Studio's rule is not a refusal.
    Written out here because this module imports nothing; a leg holds the two name lists together. */
+/* INTENT, TOPIC and Z are the scenario tokens' former spellings, reserved so that no catalog fills one again. */
 function v2VarProblems(v,codes,out){
-  const V2_VAR_NAME_RE=/^[A-Z][A-Z0-9_]*$/, V2_VAR_FIXED=["GENDER","DAYPART","INIT","ACTION"];
+  const V2_VAR_NAME_RE=/^[A-Z][A-Z0-9_]*$/, V2_VAR_FIXED=["GENDER","DAYPART","INIT","ACTION","INTENT","TOPIC","Z"];
   const V2_VAR_PARTS=["morning","afternoon","evening"];
   if(v===undefined) return;
   if(!v||typeof v!=="object"||Array.isArray(v)){ out.push("variables: not an entry"); return; }
