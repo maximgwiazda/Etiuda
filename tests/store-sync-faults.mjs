@@ -35,7 +35,7 @@ let SY = nodeRequire(SYNC_FILE);
 const ST = nodeRequire(path.join(ROOT, "shell", "sync", "store.cjs"));
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "store-sync-faults-"));
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 8;
+const EXPECTED = 9;
 
 let asserted = 0, failed = 0, skipped = 0;
 function check(ok, line) {
@@ -186,6 +186,7 @@ const PLANTS = [
   ["sf1", "main", lift("sync-folder-held"), "the catalogs left in an earlier folder are not held"],
   ["sf2", "sync", swap("older = there.filter(e => e.t < at); /* plant:gone-older */", "older = there; /* plant:gone-older */"), "a waiting removal made over every entry that comes, a later one included"],
   ["sf2", "sync", lift("gone-at-kept"), "a waiting removal keeps no time of its own, so it takes the time of the merge that meets the later file"],
+  ["sf3", "main", swap("const itemTag = crypto.createHash(\"sha256\").update(Buffer.from(String(c.item), \"utf8\")).digest(\"hex\").slice(0, 16); /* plant:kept-item-name */", "const itemTag = \"item\"; /* plant:kept-item-name */"), "a kept version named without its item, so two removals at one time share one name"],
 ];
 let copies = 0;
 async function planted(file, change, scene) {
