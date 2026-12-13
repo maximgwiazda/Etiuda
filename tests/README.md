@@ -72,6 +72,7 @@ Everything here runs against `engine/etiuda.html` and `src/`. Nothing here runs 
     node tests/desk-corner-tabs.mjs                   no fixtures, headless Chrome on the built page and the sample catalog, real presses: the minimised editors' button shows and is reached on every tab, and brings back an editor minimised in the Library; Clear intents and Next replies have no box on a screen; New card shows in the Library only among the screens and files into the one category open there; the corner covers no button, input or link of a screen at three sizes down to 546 px; the tour takes a corner button over a screen as a target; seven plants
     node tests/linux-package.mjs                      no fixtures, the Ubuntu desk's .deb as tools/package-linux.mjs judges it, on planted trees
     node tests/test.js                               sections 1 to 3 without fixtures
+    The window legs tests/catalog-watch.js, tests/shell-smoke.js and tests/reinstall.js read tests/fixtures/invented when ETIUDA_FIXTURES is unset: an invented catalog and the tree's earlier sample, made by tools/ci-catalog.mjs. A folder the variable names wins.
     ETIUDA_FIXTURES=<folder> node tests/test.js      all five sections
     ETIUDA_FIXTURES=<folder> node tests/smoke.js     the acceptance run, Chrome
     ETIUDA_FIXTURES=<folder> node tests/smoke.js firefox
