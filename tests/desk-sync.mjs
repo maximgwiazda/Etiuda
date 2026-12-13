@@ -13,7 +13,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "desk-sync-"));
-const EXPECTED = 100;
+const EXPECTED = 106;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -182,6 +182,8 @@ function computer(world, label, view) {
         return failed;
       },
       pubOf: ST.pubOf, canonBytes: CH.signedBytes, now: () => world.R.clock.now,
+      /* When each item was last saved here (desk.savedAt), as the shell hands its save times; none where the leg sets none. */
+      saved: item => (desk.savedAt ? desk.savedAt[item] : undefined),
       aside: s => { asides.push(JSON.parse(JSON.stringify(s))); return true; },
     });
   }
@@ -609,9 +611,10 @@ async function main() {
     return { ok, detail: brief({ bHad, ledgerKept, newStore: !!newRt && newRt !== oldRt, a: ids(a), b: ids(b), asides: a.asides.length, heldAside }) };
   }
   /* E3: after Off everywhere, a edits a card while the store stands ended; b turns On first and makes the new store, and a adopts it after.
-     The edit is a's own change since its last merge, so it stands on both. The control hands no ended flag, the ledger carried. */
-  async function editWhileEndedScene(ended) {
-    const { w, a, b } = await twoOn(ended ? "e3" : "e3c");
+     The edit is a's own change since its last merge, so it stands on both. The control hands no ended flag, the ledger carried. `stamp`: the
+     edit carries its save time, earlier than b's adoption, so b's card, unchanged since its last merge, must not stand over it by time. */
+  async function editWhileEndedScene(ended, stamp) {
+    const { w, a, b } = await twoOn((ended ? "e3" : "e3c") + (stamp ? "s" : ""));
     const L = "e3f9a1~Pack", EDIT = "Card u1 edited while ended";
     const text = c => { try { const x = (JSON.parse(c.desk.keys[L] || "{}").custom || []).find(x => x.id === "u1"); return x ? x.t : "-"; } catch { return "?"; } };
     a.desk.keys[L] = JSON.stringify({ custom: [{ id: "u1", t: "Card u1" }] });
@@ -621,13 +624,41 @@ async function main() {
     a.sealed.keys = null; b.sealed.keys = null; w.f.text = null;
     w.R.clock.now += 3600e3;
     a.desk.keys[L] = JSON.stringify({ custom: [{ id: "u1", t: EDIT }] });
+    if (stamp) { const at = w.R.clock.now; a.desk.savedAt = {}; for (const i of Object.keys(SY.localItems(a.desk.keys, {}, []))) a.desk.savedAt[i] = at; }
     w.R.clock.now += 3600e3;
     const lb = await b.look(ended), la = await a.look(ended);
     await b.look(ended);
     await settle(a, b); await settle(b, a);
     const keptOnA = a.kept.filter(k => k.item.indexOf("u1") >= 0).length;
-    const ok = bHad === "Card u1" && lb.state === "on" && la.state === "on" && text(a) === EDIT && text(b) === EDIT && a.asides.length === (ended ? 1 : 0);
-    return { ok, detail: brief({ bHad, bMade: lb.made, aMade: la.made, a: text(a), b: text(b), keptOnA, asides: a.asides.length }) };
+    /* The edit stands as a's own write, stamped when made: one taken as held before is stamped 0 and meets b's card in a tie by desk id. */
+    const entries = Object.keys(a.sync().state().ledger).filter(i => i.indexOf("u1") >= 0).map(i => a.sync().state().ledger[i]);
+    const ownWrite = entries.length > 0 && entries.every(e => e.by === a.me.id && e.t > 0);
+    const ok = bHad === "Card u1" && lb.state === "on" && la.state === "on" && text(a) === EDIT && text(b) === EDIT && a.asides.length === (ended ? 1 : 0) && ownWrite;
+    return { ok, detail: brief({ bHad, bMade: lb.made, aMade: la.made, a: text(a), b: text(b), keptOnA, asides: a.asides.length, ownWrite }) };
+  }
+  /* E4: after Off everywhere, b deletes card u2 and makes the new store, a adopting it after. `after`: b deletes it once it has turned On,
+     before its first merge reached the relay: the person's removal under the new store, so u2 is gone from both. `ended`: b deletes it
+     while the store stands ended: that removal stays on b alone, and u2 comes back from a once sync is on again. */
+  async function deleteWhileEndedScene(when) {
+    const { w, a, b } = await twoOn("e4" + when);
+    const L = "e3f9a1~Pack", ids = c => { try { return (JSON.parse(c.desk.keys[L] || "{}").custom || []).map(x => x.id).sort().join(); } catch { return "?"; } };
+    a.desk.keys[L] = JSON.stringify({ custom: [{ id: "u1", t: "Card u1" }, { id: "u2", t: "Card u2" }] });
+    await settle(a, b);
+    const bHad = ids(b);
+    a.stopAll(); b.stopAll();
+    a.sealed.keys = null; b.sealed.keys = null; w.f.text = null;
+    w.R.clock.now += 3600e3;
+    const del = () => { b.desk.keys[L] = JSON.stringify({ custom: [{ id: "u1", t: "Card u1" }] }); };
+    if (when === "ended") del();
+    const lb = await b.look(true);
+    if (when === "after") { w.R.clock.now += 60e3; del(); }
+    w.R.clock.now += 3600e3;
+    const la = await a.look(true);
+    await b.look(false);
+    await settle(a, b); await settle(b, a);
+    const want = when === "after" ? "u1" : "u1,u2";
+    const ok = bHad === "u1,u2" && lb.state === "on" && la.state === "on" && lb.made === true && ids(b) === want && ids(a) === want;
+    return { ok, detail: brief({ when, bHad, bMade: lb.made, a: ids(a), b: ids(b), keptA: a.kept.length, keptB: b.kept.length }) };
   }
 
   /* G5a: a catalog file and an edit another computer made that this one could not put in place (a write that failed, a patch refused)
@@ -1174,6 +1205,9 @@ async function main() {
     ["E2c", () => endedAdoptScene(false), "the same with no Clear: the other computer keeps its cards"],
     ["E3", () => editWhileEndedScene(true), "a card edited while the store stood ended, the other computer making the new store first: the edit stands on both"],
     ["E3c", () => editWhileEndedScene(false), "the same handed no ended flag, the ledger carried: the edit stands on both"],
+    ["E3s", () => editWhileEndedScene(true, true), "the same with the edit's save time, earlier than the other computer's adoption: the edit stands on both"],
+    ["E4a", () => deleteWhileEndedScene("after"), "after Off everywhere, a card deleted on the computer that makes the new store, after it turned On and before its first merge reached the relay: gone from both"],
+    ["E4e", () => deleteWhileEndedScene("ended"), "a card deleted while the store stood ended, on the computer that makes the new store: the deletion stays on that computer, and the card comes back to it from the other once sync is on"],
     ["C1a", raceScene, "two computers that each read back their own store both replace and the earlier store ends; the earlier computer adopts the folder's store at its next look and every edit it made reaches the new store"],
   ];
   for (const [id, scene, line] of LEGS) {
@@ -1249,8 +1283,11 @@ async function main() {
     ["store relist off", "C13o", lift("store-relist"), "the store's channel never lists again, so the joiner's files dropped before the roster named it never arrive"],
     ["adopt", "C1a", lift("adopt"), "the store adopted is not where this computer's place is written, so its edits stay in the ended store"],
     ["ended ledger carried", "E2", lift("ended-fresh"), "the ended store's ledger carried into the new store, so a Clear made meanwhile is published there and empties the other computer"],
-    ["held before read now", "E3", swap(", heldNow(), { before: ledgerHashes(state.ledger), ended: true }); /* plant:ended-fresh */", ", heldNow(), { ended: true }); /* plant:ended-fresh */"), "what the desk holds at the adoption taken as held before, so an edit made while ended gives way to the other computer's older card"],
-    ["removal while ended published", "E2", swap("!was && first && before && st.ended !== true && h === null", "!was && first && before && h === null"), "a Clear made while the store stood ended recorded as a removal at the first merge, so it empties the other computer"],
+    ["held before read now", "E3", swap("{ before: ledgerHashes(state.ledger, now.before), ended: true }", "{ ended: true }"), "what the desk holds at the adoption taken as held before, so an edit made while ended gives way to the other computer's older card"],
+    ["removed while ended held before", "E2", swap("ledgerHashes(state.ledger, now.before)", "ledgerHashes(state.ledger, state.ledger)"), "an item removed while the store stood ended taken as held before, so the Clear is recorded as a removal at the first merge and empties the other computer"],
+    ["removed while ended held before", "E4e", swap("ledgerHashes(state.ledger, now.before)", "ledgerHashes(state.ledger, state.ledger)"), "a card deleted while ended taken as held before, so the deletion travels into the new store"],
+    ["removal after On skipped", "E4a", swap("if (!was && first && before && h === null", "if (!was && first && before && st.ended !== true && h === null"), "a removal made after On, before the first merge, not recorded after an ended store, so the card comes back with no copy"],
+    ["held before stamped by time", "E3s", swap(" : joining || st.ended === true ? 0 : ", " : joining ? 0 : "), "an item unchanged since the last merge, on the computer that made the new store, stamped at its adoption, so it stands over an edit saved earlier"],
     ["unapplied", "G5a", swap("r = unapplied(state, r, o.apply(r.patch, r.copies), local, o.me.id); /* plant:unapplied */", "o.apply(r.patch, r.copies); /* plant:unapplied */"), "what the desk could not put in place is taken as taken, and the next merge removes it on the other computer"],
     ["held-kept", "G5b", lift("held-kept"), "an item left out for its size is recorded as removed"],
     ["held-value", "G5b", lift("held-value"), "a layer value past its cap is synced whole"],
