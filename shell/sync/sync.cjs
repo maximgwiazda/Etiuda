@@ -281,11 +281,11 @@ function mergeOnce(o) {
   };
   /* This computer's own entry's value, from what it holds now (its ledger keeps no value). */
   const ownOf = (e, item) => (e.h === null ? null : has(local, item) && sha(local[item]) === e.h ? local[item] : undefined);
-  /* On a volume that folds case (o.fold), a catalog this computer does not hold whose name differs only in case from one it holds, or from
-     one this merge puts in place, is the same file there: it is kept aside as a version and nothing is put in place under its name, so
-     neither file is written over; a removal of it removes nothing here. */
+  /* On a volume that folds case (o.fold), a catalog this computer does not hold whose name differs only in case from one it holds, held
+     back included, or from one this merge puts in place, is the same file there: it is kept aside as a version and nothing is put in place
+     under its name, so neither file is written over; a removal of it removes nothing here. */
   const foldOf = item => String(item).toLowerCase();
-  const placed = new Set(Object.keys(local).filter(i => i.startsWith("f:")).map(foldOf));
+  const placed = new Set(Object.keys(local).concat(held.filter(h => h.length > 2)).filter(i => i.startsWith("f:")).map(foldOf)); /* plant:fold-held */
   const clash = item => o.fold === true && item.startsWith("f:") && !has(local, item) && placed.has(foldOf(item)); /* plant:fold-clash */
   const keepAside = (item, e, v) => {
     if (kept.some(k => k.item === item && k.by === e.by && k.t === e.t) || copies.some(c => c.item === item && c.by === e.by && c.t === e.t)) return;

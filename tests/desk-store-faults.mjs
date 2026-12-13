@@ -44,7 +44,7 @@ Date.now = () => REAL_NOW() + skew;
 
 /* ---- the shell, evaluated whole; `fsWrap` stands in front of its file system ---- */
 const TAIL = "\n__test.T = { patchDesk, sealCatalog, storeSyncLocal, storeSyncApply, storeSyncFolder, branchIdentity,"
-  + " storeSyncOf: relay => { relayLayer = relay; return storeSyncOf(); }, sync: () => storeSyncing,"
+  + " held: () => storeSyncHeld, storeSyncOf: relay => { relayLayer = relay; return storeSyncOf(); }, sync: () => storeSyncing,"
   + " keys: () => { if (deskKeys === undefined) deskKeys = readDesk(); return deskKeys; } };";
 /* The texts a leg runs: shell/main.js's and shell/sync/sync.cjs's, or a planted copy of one while a plant runs (below). */
 let SRC = MAIN, SYNC_SRC = null;
@@ -300,6 +300,34 @@ function f9() {
     + brief({ a: packOf(A), b: packOf(B), keptA: kept(A), keptB: kept(B) }));
 }
 
+/* (r3, f6 meeting f3) Computer W, whose folder folds case, holds Harbour.ec held back from the sync: past the size cap, or half saved.
+   Another computer, whose folder does not fold, holds a different catalog harbour.ec. W merges it through its own storeSyncLocal, mergeOnce
+   with fold, and storeSyncApply on this disk: W's file is not written over, and the other's is kept as a version. The control: a whole
+   Harbour.ec, read. */
+function r3(kind) {
+  if (process.platform !== "win32") { skip("r3 " + kind + " a held catalog meeting another computer's whose name differs only in case (a volume that folds case: Windows)"); return; }
+  const SY = SYNC_SRC !== null ? syncPlanted() : nodeRequire(SYNC_FILE);
+  const W = computer("W" + kind);
+  const MINE = JSON.stringify({ kind: "etiuda-catalog", format: 2, id: "harbour-big", cards: [{ id: "c1", t: "the person's work in progress" }], pad: kind === "big" ? "x".repeat(21 * 1024 * 1024) : "" });
+  const THEIRS = JSON.stringify({ kind: "etiuda-catalog", format: 2, id: "harbour-small", cards: [] });
+  const ON_DISK = kind === "half" ? MINE.slice(0, Math.floor(MINE.length / 2)) : MINE;
+  const L = "k-" + "c".repeat(16), F = "f:harbour.ec";
+  fs.writeFileSync(path.join(W.folder, "Harbour.ec"), ON_DISK);
+  const local = W.T.storeSyncLocal(), held = W.T.held().slice();
+  const lr = SY.mergeOnce({ me: L, now: 100, state: { ledger: {}, kept: [] }, local: { [F]: THEIRS }, theirs: [] });
+  const theirs = [SY.syncRead(lr.own[SY.syncRel(L)], L)];
+  const fileOf = (by, item) => (by === L && item === F ? THEIRS : null);
+  const r = SY.mergeOnce({ me: W.id, now: 200, state: { ledger: {}, kept: [] }, local, held, theirs, fileOf, fold: true });
+  const failed = W.T.storeSyncApply(r.patch, r.copies);
+  const names = fs.readdirSync(W.folder).filter(n => /\.ec$/i.test(n));
+  const now = fs.readFileSync(path.join(W.folder, names[0]), "utf8");
+  const copied = r.copies.some(c => c.item === F && c.value === THEIRS);
+  const what = { big: "a held Harbour.ec past the 20 MB cap", half: "a half-saved Harbour.ec, held back (f3)", whole: "control: a whole Harbour.ec, read" }[kind];
+  check(now === ON_DISK && copied, "r3 " + what + ", on a case-folding folder, is not written over by another computer's harbour.ec, which is kept as a version: "
+    + brief({ inLocal: !!local["f:Harbour.ec"], held, patched: Object.keys(r.patch), copies: r.copies.map(c => c.item), failed, names,
+      harbourNow: now === ON_DISK ? "as it stood" : now === THEIRS ? "the other computer's harbour.ec" : now.slice(0, 40) }));
+}
+
 /* (f9 control) A card one computer holds both removed and edited, written there together, stays removed on the computer that takes it:
    only a removal and an edit written by two computers bring the card back. */
 function f9control() {
@@ -392,12 +420,14 @@ function f5(how) {
 }
 
 const legs = [["f1", f1], ["f3 kinds", f3kinds], ["f2", () => f2(true)], ["f2 control", () => f2(false)], ["f3", f3], ["f4", f4], ["f5", () => f5("done")], ["f5 stop", () => f5("stop")],
-  ["f6", f6], ["f8", () => f8(true)], ["f8 control", () => f8(false)], ["f9", f9], ["f9 control", f9control], ["f9 intent", () => f9intent(false)], ["f9 intent-control", () => f9intent(true)]];
+  ["f6", f6], ["f8", () => f8(true)], ["f8 control", () => f8(false)], ["r3 big", () => r3("big")], ["r3 half", () => r3("half")], ["r3 whole", () => r3("whole")], ["f9", f9], ["f9 control", f9control], ["f9 intent", () => f9intent(false)], ["f9 intent-control", () => f9intent(true)]];
 /* ---- the plants: each mend's deciding line put back in a copy of its file's text, which turns its leg red; none under ETIUDA_PLANTS=off ---- */
 const swap = (from, to) => text => (text.split(from).length === 2 ? text.split(from).join(to) : null);
 const PLANTS = [
   ["f3", "sync", swap("<= CATALOG_MAX && readsWhole(v)) out[", "<= CATALOG_MAX) out["), "a catalog that does not parse travels as it stands"],
   ["f3 kinds", "sync", swap("<= CATALOG_MAX && readsWhole(v)) out[", "<= CATALOG_MAX) out["), "a half of each kind travels as it stands"],
+  ["r3 big", "sync", swap("Object.keys(local).concat(held.filter(h => h.length > 2)).filter(", "Object.keys(local).filter("), "a held catalog left out of the names compared without case"],
+  ["r3 half", "sync", swap("Object.keys(local).concat(held.filter(h => h.length > 2)).filter(", "Object.keys(local).filter("), "a held catalog left out of the names compared without case"],
   ["f6", "sync", swap("placed.has(foldOf(item)); /* plant:fold-clash */", "false; /* plant:fold-clash */"), "names compared with their case"],
   ["f6", "sync", swap("      if (v !== null && clash(item)) { keepAside(item, win, v); continue; } /* plant:fold-kept */\n", ""), "the other computer's catalog put in place over the one that folds onto it"],
   ["f6", "main", swap("    fold: process.platform === \"win32\" || process.platform === \"darwin\", /* plant:fold-given */\n", ""), "the shell not telling the sync that the folder folds case"],
