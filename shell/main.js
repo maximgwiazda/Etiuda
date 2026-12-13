@@ -6845,37 +6845,81 @@ const HISTORY_DAY_MS = 24 * 60 * 60 * 1000, HISTORY_DAYS = 30, HISTORY_CAP = 100
 // A version seen again within this long is not written down again.
 const HISTORY_SEEN_MS = 60 * 60 * 1000;
 const HISTORY_SHA_RE = /^[0-9a-f]{64}$/;
-let historyIndex = null, historyIndexDir = "", historySwept = "", historyScoped = false, historyWhoBusy = false;
+let historyIndex = null, historyIndexDir = "", historySwept = "", historyWhoBusy = false;
 function historyBase() { return path.join(app.getPath("userData"), "catalog-history"); }
 /* The history is each account's own: with an account seated it lives in catalog-history/<the store's account key>/, signed out in
-   catalog-history itself. What sat there before the folders were made goes once to the account recorded as last (the store's own
-   state), else to the first account seated, as it was made before any account; what a signed-out desk writes after that stays loose. */
+   catalog-history itself (loose). Loose history goes to an account at its sign-in, once it is that account's: the first account seated
+   takes what was made before any account (or what the account recorded as last had), and after that scoped.json names the account
+   whose a signed-out desk's versions are (the one recorded as last when they were kept); another account never takes them. */
+let historyClaimed = "", historyMark;
 function historyDir() {
   const base = historyBase();
   if (historyWhoBusy) return base;
   historyWhoBusy = true;
   let who = "";
   try { who = storeWho(signinState().held); } catch { who = ""; } finally { historyWhoBusy = false; }
-  if (!who) return base;
-  historyScope(base, who);
+  if (!who) { historyClaimed = ""; historyLooseOwner(base); return base; }
+  if (historyClaimed !== who) historyClaim(base, who);
   return path.join(base, who);
 }
-function historyScope(base, who) {
-  if (historyScoped) return;
-  const mark = path.join(base, "scoped.json");
+function historyMarkRead(base) {
+  if (historyMark !== undefined) return historyMark;
+  try { historyMark = JSON.parse(fs.readFileSync(path.join(base, "scoped.json"), "utf8")); } catch { historyMark = null; }
+  if (!historyMark || typeof historyMark !== "object") historyMark = null;
+  return historyMark;
+}
+function historyMarkWrite(base, loose) {
+  fs.mkdirSync(base, { recursive: true });
+  const m = loose ? { format: 1, loose: loose } : { format: 1 };
+  writeReplacing(path.join(base, "scoped.json"), JSON.stringify(m) + "\n");
+  historyMark = m;
+}
+/* Signed out, kept versions are the recorded last account's: noted in scoped.json once they are being kept. */
+function historyLooseOwner(base) {
   try {
-    if (!fs.existsSync(mark)) {
+    const m = historyMarkRead(base);
+    if (!m) return;
+    const s = storeState(), owner = s.last || s.who || "";
+    if (owner && m.loose !== owner) historyMarkWrite(base, owner);
+  } catch (e) { console.error("etiuda: the catalog history's loose owner could not be kept - " + e.message); }
+}
+/* The loose index's versions and blobs go into `who`'s folder: blobs first, then the merged index, then the loose index is gone. */
+function historyMerge(base, who) {
+  const looseIdx = path.join(base, HISTORY_INDEX);
+  if (!fs.existsSync(looseIdx)) return;
+  const to = path.join(base, who), ownIdx = path.join(to, HISTORY_INDEX);
+  const readIdx = file => {
+    const doc = JSON.parse(fs.readFileSync(file, "utf8"));
+    if (!doc || doc.kind !== HISTORY_KIND || !Array.isArray(doc.versions)) throw new Error("not a history index");
+    return doc.versions.filter(historyEntryOk);
+  };
+  const loose = readIdx(looseIdx);
+  let own = [];
+  if (fs.existsSync(ownIdx)) own = readIdx(ownIdx);
+  fs.mkdirSync(to, { recursive: true });
+  for (const n of fs.readdirSync(base)) {
+    if (!/^[0-9a-f]{64}\.gz$/.test(n)) continue;
+    if (fs.existsSync(path.join(to, n))) fs.unlinkSync(path.join(base, n)); else storeMoveFile(path.join(base, n), path.join(to, n));
+  }
+  for (const v of loose) {
+    const e = own.find(x => x.sha === v.sha && x.path === v.path);
+    if (!e) own.push(v);
+    else { e.wrote = e.wrote || v.wrote; e.first = Math.min(e.first, v.first); e.last = Math.max(e.last, v.last); }
+  }
+  writeReplacing(ownIdx, JSON.stringify({ format: 1, kind: HISTORY_KIND, versions: own }));
+  fs.unlinkSync(looseIdx);
+  historyIndex = null;
+}
+function historyClaim(base, who) {
+  try {
+    const m = historyMarkRead(base);
+    if (!m) {
       const s = storeState(), owner = s.last || s.who || who;
-      const loose = fs.existsSync(base) ? fs.readdirSync(base).filter(n => n === HISTORY_INDEX || /^[0-9a-f]{64}\.gz$/.test(n)) : [];
-      if (owner && loose.length) {
-        const to = path.join(base, owner);
-        fs.mkdirSync(to, { recursive: true });
-        for (const n of loose) storeMoveFile(path.join(base, n), path.join(to, n));
-      }
-      fs.mkdirSync(base, { recursive: true });
-      writeReplacing(mark, "{\"format\":1}\n");
-    }
-    historyScoped = true;
+      const old = fs.existsSync(base) ? fs.readdirSync(base).filter(n => n === HISTORY_INDEX || /^[0-9a-f]{64}\.gz$/.test(n)) : [];
+      if (old.length) { fs.mkdirSync(path.join(base, owner), { recursive: true }); for (const n of old) storeMoveFile(path.join(base, n), path.join(base, owner, n)); }
+      historyMarkWrite(base, "");
+    } else if (m.loose === who) { historyMerge(base, who); historyMarkWrite(base, ""); }
+    historyClaimed = who;
   } catch (e) { console.error("etiuda: the catalog history could not be given to its account - " + e.message); }
 }
 function historyBlob(sha) { return path.join(historyDir(), sha + ".gz"); }

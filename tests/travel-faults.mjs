@@ -9,7 +9,9 @@
  *   tf2r  A signed back in after B lists and opens A's own earlier versions
  *   tf2m  history kept before the per-account folders goes once to the account recorded as last, which lists it
  *   tf2n  with no account recorded as last, the first account seated is given it
- *   tf2o  what a signed-out desk keeps after that stays loose: the signed-out desk lists it, an account does not
+ *   tf2o  what a signed-out desk keeps after that is loose: the signed-out desk lists it
+ *   tf2s  A, signed out, saves a version; A signs in: A's history lists it
+ *   tf2t  A, signed out, saves a version; B signs in: B's history lists none of it
  *   tf4   A back after B: A's own edit made while the relay was unreached stays A's, or the set-aside is said on screen
  *   tf4c  THE CONTROL: A signed out and back with nobody between keeps the same edit on the desk
  *   tf4s  THE CONTROL for the page: a sync line the shell hands is put on screen by the same function
@@ -35,7 +37,7 @@ nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { pol
 globalThis.WebSocket = undefined;
 globalThis.fetch = () => Promise.reject(new TypeError("fetch failed"));
 const MAIN = shellText(ROOT);
-const EXPECTED = 9;
+const EXPECTED = 11;
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "travel-faults-"));
 
 let asserted = 0, failed = 0;
@@ -294,9 +296,10 @@ async function looseScene(src, known) {
   return got;
 }
 
-/* After the scoped move, a signed-out desk keeps a version of its own: it stays in catalog-history and an account does not take it. */
-async function signedOutScene(src) {
-  const a = await seatedA(src), { T, dir } = a, ask = a.shell.ask;
+/* After the scoped move, a signed-out desk keeps a version: it is loose while nobody is seated, and goes into the folder of the account
+   recorded as last when that account signs in, and into no other's. `next` is the account that signs in after. */
+async function signedOutScene(src, next) {
+  const a = await seatedA(src), { T, dir, world } = a, ask = a.shell.ask;
   const save = async (name, word) => {
     const text = catalogText(name, word);
     process.env.ETIUDA_TEST_SAVE_AS = dir;
@@ -311,12 +314,12 @@ async function signedOutScene(src) {
   const base = path.join(a.shell.UD, "catalog-history");
   const looseIndex = fs.existsSync(path.join(base, "index.json"));
   const listedSignedOut = ((await ask("etiuda:history-list")) || []).some(r => r.sha === loose);
-  T.signinState().held = a.heldA;
-  a.world.file = a.aFile;
+  if (next === "B") seatB(T, world, a.heldA);
+  else { T.signinState().held = a.heldA; world.file = a.aFile; }
   await lookNow(T);
-  const listedByAccount = ((await ask("etiuda:history-list")) || []).some(r => r.sha === loose);
+  const listedAfter = ((await ask("etiuda:history-list")) || []).some(r => r.sha === loose);
   stopAll(T);
-  return { ownBefore, looseIndex, listedSignedOut, listedByAccount };
+  return { ownBefore, looseIndex, listedSignedOut, listedAfter, looseLeft: fs.existsSync(path.join(base, "index.json")) };
 }
 
 /* ---- E4: A's own unsent edit, A back after B ---- */
@@ -393,9 +396,14 @@ try {
   const nl = await safe(() => looseScene(MAIN, false));
   check(nl.files > 0 && !nl.indexLoose && nl.blobsLoose === 0 && nl.indexOwn && nl.blobsOwn === nl.files - 1 && nl.listed === true,
     "tf2n with no account recorded as last, the first account seated is given it, and lists it (" + brief(nl).slice(0, 400) + ")");
-  const lo = await safe(() => signedOutScene(MAIN));
-  check(lo.ownBefore === true && lo.looseIndex && lo.listedSignedOut === true && lo.listedByAccount === false,
-    "tf2o history kept signed out after the move stays loose: the signed-out desk lists it, the account does not (" + brief(lo).slice(0, 400) + ")");
+  const lo = await safe(() => signedOutScene(MAIN, "A"));
+  check(lo.ownBefore === true && lo.looseIndex === true && lo.listedSignedOut === true,
+    "tf2o history kept signed out after the move is loose, and the signed-out desk lists it (" + brief(lo).slice(0, 400) + ")");
+  check(lo.listedAfter === true && lo.looseLeft === false,
+    "tf2s A, signed out, saved a version and signs in: A's history lists it (" + brief(lo).slice(0, 400) + ")");
+  const lb = await safe(() => signedOutScene(MAIN, "B"));
+  check(lb.listedSignedOut === true && lb.listedAfter === false && lb.looseLeft === true,
+    "tf2t A, signed out, saved a version and B signs in: B's history lists none of it, and it stays loose (" + brief(lb).slice(0, 400) + ")");
 
   const same = await safe(() => returnScene(MAIN, false));
   const sg = same.got || {};
