@@ -518,7 +518,7 @@ try {
     const SUBJECT = /model|message|search|selected words|words selected/i, SUBJECT_PL = /model|wiadomoś|wyszuk|zaznaczony tekst na tym|tekście zaznaczonym/i;
     /* The AI page's lede was "The model built into Etiuda, which works on this computer alone."; it is now the first of the two new claims below, the card's Runs line the second. */
     const CLAIMS = ["Reads the selected message on this computer", "The model ranks the suggestions on this computer",
-      "The model that suggests scenarios and searches by meaning, and what it does on this computer.", "The model runs on this computer's processor.", "From the third letter typed, the main search adds the cards and intents closest in meaning after those that match the words, ranked by the model on this computer.",
+      "The model that suggests scenarios and searches by meaning, and what it does on this computer.", "The model runs on this computer's processor.", "From the third letter typed, the main search adds the replies and scenarios closest in meaning after those that match the words, ranked by the model on this computer.",
       "The model ranks the search beside word matches, on this computer"];
     /* True whenever they are drawn, and not drawn while the organisation's model ranks with both switches on: the built-in
        choice's hint, the pause's line, the too-slow line ("the built-in model's order stands"), the incomplete setting's line,

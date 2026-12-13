@@ -725,7 +725,7 @@ try {
     return n;
   }, everyIds);
   const ledeOff = await ledeText();
-  const wantOn = "Cards linked to every scenario: " + everyIds.length + ".";
+  const wantOn = "Replies linked to every scenario: " + everyIds.length + ".";
   check(everyIds.length > 0 && !!ledeOn && ledeOn.includes(wantOn) && hid === everyIds.length && !!ledeOff && !/every scenario/.test(ledeOff),
     "i9 the lede reads 'Replies linked to every scenario: {N}.' with the catalog's own count, and drops it when those cards are put away",
     { everyIds: everyIds.length, ledeOn, hid, ledeOff });

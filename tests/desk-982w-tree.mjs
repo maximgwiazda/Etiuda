@@ -818,7 +818,7 @@ try {
       cats++;
       const drawn = cat.querySelectorAll(".mg-cat-body .manage-row.mg-card").length;
       if (cat.querySelector(".mg-cat-body .manage-row.mg-card.is-hidden")) withPutAway++;
-      const want = "Cards in this category: " + drawn;
+      const want = "Replies in this category: " + drawn;
       if (nEl.textContent.trim() !== String(drawn) || nEl.getAttribute("title") !== want || nEl.getAttribute("aria-label") !== want)
         bad.push({ cat: cat.getAttribute("data-cat"), shown: nEl.textContent.trim(), drawn, title: nEl.getAttribute("title"), aria: nEl.getAttribute("aria-label") });
     }

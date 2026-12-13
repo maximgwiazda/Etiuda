@@ -314,7 +314,7 @@ try {
 
     const countEl = document.querySelector(".lw-role-count") || document.querySelector(".lw-h2");
     const countText = countEl ? countEl.textContent : "";
-    const countMatches = /Cards that say the ROLE: \d+/.test(countText);
+    const countMatches = /Replies that say the ROLE: \d+/.test(countText);
 
     const replies = [...document.querySelectorAll(".lw-reads .lw-ct .r, .lw-reads .r")];
     const repliesHoldName = replies.length > 0 && replies.every(r => r.textContent.includes(targetName));
