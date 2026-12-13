@@ -84,7 +84,7 @@ async function relayLeg() {
     }
     const deskCert = K.certFor(desk.pub, licence, T0, 7 * DAY, { person: persons.desk });
     const hd = await hello(desk, deskCert), hl = leadHello ? await hello(lead, leadCert) : { status: 0 };
-    return { R, rt, persons, licence, made: made.status, dev: dev.status, hd: hd.status, hl: hl.status, deskCert, leadCert, again: () => hello(lead, leadCert), leadPub: lead.pub };
+    return { R, rt, persons, licence, made: made.status, dev: dev.status, hd: hd.status, hl: hl.status, deskCert, leadCert, again: () => hello(lead, leadCert), member: () => hello(desk, deskCert), leadPub: lead.pub };
   }
   /* Every stored value reduced to its leaf (field path, value). */
   const leaves = (v, p, out) => {
@@ -123,6 +123,11 @@ async function relayLeg() {
   const again = await w.again(), after = beyond(w, [w.deskCert, w.leadCert]), kept = w.R.stores.get(w.rt).get("leadPerson");
   check(rawBefore === "leadPerson:person=lead-person" && again.status === 200 && after.length === 0 && kept && /^[0-9a-f]{32}$/.test(kept.person),
     "p2r a lead person row kept raw is written hashed at the lead's next hello (" + again.status + ", found after: " + (after.join("; ") || "none") + ")");
+  /* The same raw row with the lead away: a member's hello is the first call to load the team, and leaves it hashed. */
+  w.R.stores.get(w.rt).put("leadPerson", { pub: w.leadPub, licence: w.licence, person: w.persons.lead });
+  const member = await w.member(), afterMember = beyond(w, [w.deskCert, w.leadCert]), keptM = w.R.stores.get(w.rt).get("leadPerson");
+  check(member.status === 200 && afterMember.length === 0 && keptM && keptM.person === kept.person,
+    "p2m a member's hello on a team holding a raw lead person row leaves it hashed, the lead's own hash (" + member.status + ", found after: " + (afterMember.join("; ") || "none") + ")");
 }
 
 /* ---- P3: the text the personal store writes to the person's own cloud folder ---- */

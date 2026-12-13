@@ -831,7 +831,16 @@ function createCore(deps) {
 
   function teamOf(rt) {
     const team = store.get("team");
-    return team && team.rt === rt ? team : null;
+    if (!team || team.rt !== rt) return null;
+    leadPersonHashed(team);
+    return team;
+  }
+  /* A lead person row kept raw by an earlier relay is written as personMark's hash the first time the team is loaded for any member's
+     call (teamOf, sessionByHash), so an absent lead leaves none. Only under a secret the team already holds, so no loader writes one. */
+  function leadPersonHashed(team) {
+    if (!team || typeof team.secret !== "string" || !/^[0-9a-f]{64}$/.test(team.secret)) return;
+    const kept = store.get("leadPerson");
+    if (plain(kept) && is(HEX64, kept.person)) store.put("leadPerson", Object.assign({}, kept, { person: personMark(team, kept.person) }));
   }
 
   /* The service key of the grant in force, kept off the team row. A root-signed grant clears it. Absent is a team the root signed. */
@@ -1110,7 +1119,7 @@ function createCore(deps) {
     store.put("leadPerson", { pub, licence: cert.licence, person: mark }); /* plant:lead-person-kept */
   }
   /* Whether the kept lead person is the person `person`: the row holds personMark's keyed hash. A row kept raw before the hash compares
-     raw until the lead's next hello writes it hashed (keepLeadPerson). */
+     raw until the team is next loaded for any member (leadPersonHashed), or where the team held no secret to hash it under. */
   function keptPersonIs(team, kept, person) {
     if (!is(HEX64, person)) return false;
     return kept.person === personMark(team, person) || (is(HEX64, kept.person) && kept.person === person);
@@ -2164,6 +2173,7 @@ function createCore(deps) {
   function sessionByHash(h) {
     const s = is(HEX64, h) ? store.get("ses:" + h) : undefined;
     if (!s) return no("no-hello"); /* plant:session-known */
+    leadPersonHashed(store.get("team"));
     if (clock() > s.until) return no("no-hello"); /* plant:session-life */
     if (s.removed) return no("removed"); /* plant:session-removed */
     const blocked = grantRefused();
