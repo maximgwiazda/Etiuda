@@ -20,7 +20,7 @@ import { TAB_KEY, tabSaveTimer, saveTabSession, tabs } from "./tabs.js";
 import { t, catalogCountsLine, toast, toastRefusal } from "./ui-lang.js";
 import { placeBubble, hangBubble } from "./bubble.js";
 import { originOf } from "./dom.js";
-import { BASE_CATS, BASE_M, pack, whoOptions, savePack, flushStats, retiredCards } from "./pack.js";
+import { BASE_CATS, BASE_M, pack, whoOptions, savePack, flushStats, retiredCards, packWithKept } from "./pack.js";
 import { catIconKey, catSlot } from "./cat-identity.js";
 import { catPackKey, catCatalogLabel } from "./cat-set.js";
 import { normalizeCardIntents } from "./card-intent.js";
@@ -1123,7 +1123,7 @@ function ownWorkFiles(){
   layers.forEach(ns=>{
     const isLoose=ns===E_NS;
     const isActive=!isLoose && !!activeNs && ns===activeNs;
-    const p=readLayerJson(ns, "Pack");
+    const p=packWithKept(readLayerJson(ns, "Pack"), readLayerJson(ns, "Kept"));
     const baseById=new Map();
     if(isActive && active && Array.isArray(active.cards)){
       active.cards.forEach(c=>{ if(c && c.id) baseById.set(c.id, c); });

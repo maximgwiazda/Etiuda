@@ -2452,7 +2452,7 @@ const CARD_B = {
     CM.setIntentIds([]); II.snapshotBaseIntents();
     P.BASE_M.length = 0; P.pack.custom = []; P.pack.overrides = {}; P.pack.favourites = [];
     Object.assign(P.pack, { intentOverrides: {}, intentFavourites: [], intentHidden: [], intentRemoved: [],
-      intentCounts: {}, intentCustom: [], dayIds: [], days: {} });
+      intentCounts: {}, intentCustom: [], dayIds: [], days: {}, kept: { ids: [], gone: [] } });
     ST.nsDel("LinksAside"); ST.nsDel("RequestsAside"); ST.nsDel("IntentOrder"); ST.ssDel("eCarriedNow");
   };
   /* The arriving catalog applied, as the reload after a switch would apply it. */
@@ -2498,7 +2498,7 @@ const CARD_B = {
         P.pack.overrides = { "c-gone": { en: "an edit" } };
         CC.carryCardLayer(arriving());
         const own = P.pack.custom[0] || {};
-        return eq([P.pack.custom.length, /^u:/.test(own.id || ""), own.en, "retired" in own, own.commits].join("|"),
+        return eq([P.pack.custom.length, own.id === "c-gone", own.en, "retired" in own, own.commits].join("|"),
           "1|true|an edit|false|1");
       });
     check("card-carry.js", "CONTROL: an edition that keeps the card as retired makes no own card, and the edit, star and count stay where they were",
@@ -2536,7 +2536,7 @@ const CARD_B = {
         const own = P.pack.custom[1] || {};
         return eq(nextOf(own), '[{"to":"u:mine"},{"to":"c-stays","cue":"extra"}]');
       });
-    check("card-carry.js", "and it never links to itself, under its new id or the one it had",
+    check("card-carry.js", "and it never links to itself: kept under the card's own id, it drops the link to that id",
       () => {
         clear(); applyOld();
         P.BASE_M.push({ id: "c-gone", c: "gen", t: "Invented gone", en: "x" });
@@ -2544,7 +2544,7 @@ const CARD_B = {
         CC.carryCardLayer(arriving([stays]));
         const own = P.pack.custom[0] || {};
         const to = (own.next || []).map(e => e.to);
-        return eq([/^u:/.test(own.id || ""), to.indexOf(own.id) > -1, to.indexOf("c-gone") > -1, to.join(",")].join("|"),
+        return eq([own.id === "c-gone", to.indexOf(own.id) > -1, to.indexOf("c-gone") > -1, to.join(",")].join("|"),
           "true|false|false|c-stays");
       });
     check("card-carry.js", "an own card whose every link is gone has no next at all, not an empty list",
@@ -2701,14 +2701,14 @@ const CARD_B = {
     P.savePack();
   };
   try {
-    check("card-carry.js", "the next edition of a build that retires an edited card keeps the edit as an own card, with the star, and says so",
+    check("card-carry.js", "the next edition of a build that retires an edited card keeps it here as an own card, with the star, leaves the edit in the layer, and says so",
       () => {
         deskEdits();
         const told = boot([EDITION_1[0]]);
         const own = (P.pack.custom || [])[0] || {};
-        return eq([Object.keys(P.pack.overrides).join(","), own.en, own.pl, own.c,
+        return eq([Object.keys(P.pack.overrides).sort().join(","), own.en, own.pl, own.c,
           JSON.stringify(P.pack.favourites) === JSON.stringify([own.id]), told].join("|"),
-          "c-kept|the desk's rewrite|po polsku|gen|true|1");
+          "c-kept,c-retired|the desk's rewrite|po polsku|gen|true|1");
       });
     check("card-carry.js", "CONTROL: an edition that keeps the card keeps the edit as an edit",
       () => {
