@@ -2471,7 +2471,7 @@ function createChannel(opts) {
   let removedTold = false;
   /* What the relay last answered this desk's seat: "refused", "open", or "" before any answer. */
   let seatState = "";
-  /* The certificate the last hello for this desk's own key offered, or null; a session keeps the one it was opened with (seatMoved). */
+  /* The certificate this desk held when a hello or a knock last read it (seatNow), or null; a session keeps the one it was opened with (seatMoved). */
   let helloSeat = null;
   /* The certificate the relay last refused at the door (doorSession), until a knock is taken. */
   let doorRefused = null;
@@ -2659,7 +2659,6 @@ function createChannel(opts) {
       sent = next;
       r = await send(next);
     }
-    helloSeat = sent;
     const state = r.status === 200 ? "open" : refusalOf(r).reason === "seat-lapsed" ? "refused" : seatState;
     if (state !== seatState && (state === "refused" || seatState === "refused" || seatState === "press") && typeof o.onSeat === "function") o.onSeat(state); /* plant:seat-told */
     seatState = state;
@@ -2679,7 +2678,8 @@ function createChannel(opts) {
       if (timer) clearTimeout(timer);
       c = typeof o.seat === "function" ? o.seat() : null;
     }
-    return table(c) ? c : null;
+    helloSeat = table(c) ? c : null;
+    return helloSeat;
   }
 
   /* A session by this program's own key, or, where the relay does not know that key yet, by a knock at the team's door. */
@@ -2775,7 +2775,7 @@ function createChannel(opts) {
     }
     doorRefused = null;
     doorFullTell(false);
-    session = { token: r.json.session, at: clock(), by: "invite", inv: String(r.json.door), seat: door };
+    session = { token: r.json.session, at: clock(), by: "invite", inv: String(r.json.door), seat: helloSeat };
     doorKept(r.json.door);
     sessionOpened(r.json);
     told(r.json.lapse);
