@@ -185,11 +185,13 @@ async function departedShown(name = "etiuda.html") {
 }
 
 /* ds16: the other computer's layer for a catalog this desk never opened arrives; then the export of own work, and Clear local changes.
-   The control (listed): the same layer once listed, as opening its catalog lists it. "" where both reach it. */
+   The control (listed): the same layer once listed, as opening its catalog lists it. "" where both reach it. Each scene names a
+   catalog of its own: the stand-in desk outlives the page, so a layer an earlier scene listed would hold a later one green. */
+let unopenedSeen = 0;
 async function unopenedReached(listed, name = "etiuda.html") {
   const page = await boot(name);
   try {
-    const ns = await page.evaluate(() => window.eNsFor("a-catalog-never-opened-here"));
+    const ns = await page.evaluate(n => window.eNsFor("a-catalog-never-opened-here-" + n), ++unopenedSeen);
     const text = JSON.stringify({ overrides: { c9: { t: "An edit made elsewhere" } }, custom: [{ id: "u:elsewhere", t: "An own card made elsewhere", cat: "info" }] });
     await arrive(page, { [ns + "Pack"]: text });
     if (listed) await page.evaluate(ns => { window.lsSet("eLayers", JSON.stringify(window.eLayers().concat([ns]))); }, ns);
