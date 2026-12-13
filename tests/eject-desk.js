@@ -5,7 +5,8 @@
  *
  * WHAT IT PROVES. A real window, a sandbox profile, two catalogs in the folder and one loaded: the row's Eject answers, the
  * page still runs a script within the bound, the Library stays with no row marked, and Ctrl+Shift+M still opens the maintenance
- * screen, which is what was found dead.
+ * screen, which is what was found dead. The desk is seated first (tests/seat-shell.mjs), since an unseated desk holds the offer
+ * behind the first sign-in door, so the launch is of a copy of the shell with its browser call stubbed.
  *
  * WALLED BEHIND THE WINDOW WALL. Never opens a window when the variable is not set.
  *
@@ -18,6 +19,7 @@ const os = require("node:os");
 const puppeteer = require("puppeteer-core");
 const E = require("./engine.js");
 const { waitLaunchGone } = require("./launch-wait.js");
+const { openShellSeat, stubShellBrowser } = require("./seat-shell.mjs");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 const WHO = "tests/eject-desk.js";
@@ -57,16 +59,29 @@ async function main() {
   fs.copyFileSync(FIX.sampleEc || FIX.catalogEc, path.join(docs, "sample-catalog.ec"));
   fs.copyFileSync(FIX.catalogEc || FIX.sampleEc, path.join(docs, "etiuda-catalog.ec"));
 
-  let child = null, browser = null;
+  /* The release's shell, as tools/release.mjs lists it, and the built page with its pin. */
+  const app = path.join(lab, "app");
+  for (const d of ["shell", "engine"]) fs.mkdirSync(path.join(app, d), { recursive: true });
+  E.copyShellApp(app);
+  if (stubShellBrowser(app) !== 1) throw new Error("the shell's browser call could not be stubbed once, so the seat's press could reach this machine's browser");
+  fs.writeFileSync(path.join(app, "package.json"), JSON.stringify({ name: "etiuda-eject-probe", version: "0.0.0", main: "shell/main.js" }), "utf8");
+  E.ensureOutputs();
+  for (const f of ["etiuda.html", "etiuda.csp.json"]) fs.copyFileSync(path.join(E.ROOT, "engine", f), path.join(app, "engine", f));
+
+  let child = null, browser = null, seat = null;
   try {
-    child = E.shellLaunch(WHO, electronExe(), [E.ROOT, "--user-data-dir=" + ud, "--remote-debugging-port=" + PORT], {
+    seat = await openShellSeat({ dir: path.join(lab, "signin-lab") });
+    child = E.shellLaunch(WHO, electronExe(), [app, "--user-data-dir=" + ud, "--remote-debugging-port=" + PORT], {
       stdio: ["ignore", "pipe", "pipe"],
-      env: E.offscreenEnv({ ETIUDA_TEST_DOCUMENTS: docs })
+      env: E.offscreenEnv(Object.assign({ ETIUDA_TEST_DOCUMENTS: docs }, seat.env))
     });
+    child.stdout.on("data", d => seat.hear(String(d)));
+    child.stderr.on("data", d => seat.hear(String(d)));
     browser = await connected(PORT, child);
     E.lowerTree(child.pid);
     const page = (await browser.pages())[0];
     await waitLaunchGone(page, { who: WHO, ready: "typeof window.E_VERSION === \"string\"" });
+    await seat.seat(page);
 
     const yes = await page.waitForSelector("#ecYes", { timeout: 15000 }).catch(() => null);
     if (yes) {
@@ -106,6 +121,7 @@ async function main() {
   } finally {
     if (browser) { try { browser.disconnect(); } catch {} }
     if (child && E.pidAlive(child.pid)) E.killTree(child.pid);
+    if (seat) seat.close();
     await sleep(800);
     try { fs.rmSync(lab, { recursive: true, force: true }); } catch {}
   }
