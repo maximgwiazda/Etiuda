@@ -116,6 +116,15 @@ function fetchThrough(electronNet, input, init, login) {
       cache: req.cache, referrerPolicy: req.referrerPolicy, redirect: req.redirect });
     for (const [k, v] of req.headers) r.setHeader(k, v);
     r.on("login", (authInfo, callback) => { if (typeof login === "function") login(authInfo, callback); else callback(); }); /* plant:proxy-login-listener */
+    /* A manual redirect answers the 3xx itself, its Location the address Electron resolved, as fetch's own manual mode does; Electron
+       cancels the request once this listener returns without following it, and the error that brings comes after the answer. */
+    if (req.redirect === "manual") r.on("redirect", (status, method, to, headers) => { /* plant:proxy-manual-redirect */
+      if (aborted) return;
+      const h = new Headers();
+      for (const [k, v] of Object.entries(headers || {})) for (const item of [].concat(v)) h.append(k, String(item));
+      h.set("location", String(to));
+      resolve(new Response(null, { headers: h, status }));
+    });
     r.on("response", resp => {
       if (aborted) return;
       try {

@@ -12413,11 +12413,29 @@ function storeAddressOk(url) {
   if (/[\s#]/.test(u) || u.indexOf("/..") >= 0) return false;
   return [L.GRAPH, L.DRIVE, L.DRIVE_UPLOAD].some(at => u === at || [":/", "/", "?"].some(next => u.indexOf(at + next) === 0)); /* plant:store-host */
 }
+/* OneDrive answers a file's content with a redirect to a download address made for that file, the documented 302 of Graph's "Download a
+   file": an https address at its download hosts alone, with no port or credentials in it. */
+const STORE_DOWNLOAD_HOST = /^(?:[a-z0-9-]+\.)+(?:files\.1drv\.com|sharepoint\.com)$/;
+function storeDownloadOk(url) {
+  let u = null;
+  try { u = new URL(String(url)); } catch { return false; }
+  return u.protocol === "https:" && u.port === "" && !u.username && !u.password && STORE_DOWNLOAD_HOST.test(u.hostname); /* plant:store-download-host */
+}
 async function storeAsk(method, url, headers, body) {
   if (!storeAddressOk(url)) throw new Error("the store's folder is asked at its provider's own address alone");
-  const init = { method: String(method), headers: headers, body: body || undefined, redirect: "error", cache: "no-store", credentials: "omit" };
-  if (typeof AbortSignal === "function" && typeof AbortSignal.timeout === "function") init.signal = AbortSignal.timeout(SIGNIN_TIMEOUT_MS);
-  const res = await deskFetch(String(url), init);
+  const ask = (at, init) => {
+    init = Object.assign(init, { cache: "no-store", credentials: "omit" });
+    if (typeof AbortSignal === "function" && typeof AbortSignal.timeout === "function") init.signal = AbortSignal.timeout(SIGNIN_TIMEOUT_MS);
+    return deskFetch(at, init);
+  };
+  let res = await ask(String(url), { method: String(method), headers: headers, body: body || undefined, redirect: "manual" }); /* plant:store-redirect-manual */
+  if (res.status >= 300 && res.status < 400) {
+    if (res.body) res.body.cancel().catch(() => {});
+    /* Graph's GET alone is followed, once, carrying none of the request's headers, the token above all; any other redirect is refused. */
+    const to = res.headers.get("location") || "";
+    if (String(method) !== "GET" || String(url).indexOf(StoreLib().GRAPH + ":/") !== 0 || !storeDownloadOk(to)) throw new Error("the store's folder answered with a redirect to another address");
+    res = await ask(to, { method: "GET", headers: {}, redirect: "error" }); /* plant:store-download-bare */
+  }
   const bytes = Buffer.from(await res.arrayBuffer());
   if (bytes.length > STORE_ANSWER_MAX) throw new Error("the answer is longer than it may be");
   return { status: res.status, bytes: bytes };
