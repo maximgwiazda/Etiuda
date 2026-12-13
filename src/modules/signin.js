@@ -470,8 +470,7 @@ function deskDoorState(v){
     orgLicence:orgLicence, online:v.online!==false, now:v.now||0};
 }
 function deskWhySentence(on, lead){
-  if(on==="trial") return t("its trial ended");
-  if(on==="studio-trial") return t("the Etiuda Studio trial that covered it ended");
+  if(on==="trial" || on==="studio-trial") return t("its trial ended");
   if(on==="own") return t("the licence ended");
   if(on==="team") return lead ? named(t("the seat on the team {LEAD} leads ended"),"{LEAD}",lead) : t("the seat on the team ended");
   if(on==="org") return t("the organisation's licence no longer gives this account a seat");
@@ -483,7 +482,7 @@ function deskSeatShort(ds){
   if(ds.state!=="working") return "";
   const day=at=>at?doorDay(at, ds.now):"";
   if(ds.seatOn==="trial") return named(t("Trial · until {DATE}"),"{DATE}",day(ds.deskEnd)); /* plant:seat-short-trial */
-  if(ds.seatOn==="studio-trial") return named(t("Etiuda Studio's trial · until {STUDIO_END}"),"{STUDIO_END}",day(ds.studioEnd||ds.ends)); /* plant:seat-short-studio */
+  if(ds.seatOn==="studio-trial") return named(t("Trial · until {DATE}"),"{DATE}",day(ds.studioEnd||ds.ends)); /* plant:seat-short-studio */
   if(ds.seatOn==="own") return named(t("Own licence · paid until {ENDS}"),"{ENDS}",day(ds.ends)); /* plant:seat-short-own */
   if(ds.seatOn==="team") return named(t("Team's licence · until {ENDS}"),"{ENDS}",day(ds.ends)); /* plant:seat-short-team */
   return "";
@@ -502,9 +501,9 @@ function deskDoorLines(ds){
   if(ds.state==="waiting") return [t("The request to join is waiting."),
     lead ? fill(t("Trial ended on {DESK_END}. Catalogs open again once the team leader accepts the request: {LEAD}."), {"{LEAD}":lead, "{DESK_END}":trial})
       : fill(t("Trial ended on {DESK_END}. Catalogs open again once the team leader accepts the request."), {"{DESK_END}":trial})];
-  if(ds.state==="trial-over-org") return [t("Etiuda's trial has ended."),
+  if(ds.state==="trial-over-org") return [t("This account's trial has ended."),
     fill(t("The trial ended on {DESK_END}. This account's organisation has an Etiuda licence, so a team leader can add this account. Buying a licence also opens the catalogs."), {"{DESK_END}":trial})];
-  if(ds.state==="trial-over") return [t("Etiuda's trial has ended."),
+  if(ds.state==="trial-over") return [t("This account's trial has ended."),
     fill(t("It ended on {DESK_END}. Buying a licence opens the catalogs again."), {"{DESK_END}":trial})];
   if(ds.state==="ended") return [fill(t("This account's seat ended on {ENDED}."), {"{ENDED}":ended}),
     fill(t("Etiuda works on this computer until {DATE}, then stops. A purchase, or a team leader adding this account, restores the seat."), {"{DATE}":until})];
@@ -517,7 +516,7 @@ function deskDoorLines(ds){
       {"{DATE}":stopped, "{WHY}":deskWhySentence(ds.why, lead)})];
   /* The family seats carry no heading: the Seat row's label and the panel's foot say it in the short form (deskSeatShort). */
   if(ds.state==="working" && ds.seatOn==="studio-trial"){
-    return ["", t("The Etiuda Studio trial on this account covers Etiuda too.")];
+    return ["", t("This account's one trial covers both Etiuda and Etiuda Studio.")];
   }
   if(ds.state==="working" && ds.seatOn==="own") return ["", t("Own licence")];
   if(ds.state==="working" && ds.seatOn==="team"){

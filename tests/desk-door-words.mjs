@@ -102,7 +102,7 @@ const W = {
     l1o: "Signing in needs an internet connection. The buttons appear here by themselves once this computer is online.",
     h2: "The request to join is waiting.",
     l2: (d) => `Trial ended on ${d}. Catalogs open again once the team leader accepts the request: ${LEAD}.`,
-    h3: "Etiuda's trial has ended.",
+    h3: "This account's trial has ended.",
     l3: (d) => `The trial ended on ${d}. This account's organisation has an Etiuda licence, so a team leader can add this account. Buying a licence also opens the catalogs.`,
     l3b: (d) => `It ended on ${d}. Buying a licence opens the catalogs again.`,
     h4: (e) => `This account's seat ended on ${e}.`,
@@ -113,7 +113,7 @@ const W = {
     l5: (d, why) => `Etiuda stopped on ${d}: ${why}. Sign in with an account that has a seat, buy a licence, or ask a team leader to add this account.`,
     why5: {
       "trial": "its trial ended",
-      "studio-trial": "the Etiuda Studio trial that covered it ended",
+      "studio-trial": "its trial ended",
       "own": "the licence ended",
       "team": `the seat on the team ${LEAD} leads ended`,
       "org": "the organisation's licence no longer gives this account a seat"
@@ -121,7 +121,7 @@ const W = {
     w6: {
       "trial": (n, d) => [`Trial · until ${d}`, `Trial, day ${n} of 14`, true], /* was: `Etiuda's own trial, day ${n} of 14.` */
       "trial-wait": (n, d) => [`Trial · until ${d}`, tIn("en", "Trial, day {N} of 14. The request to join waits for the team leader: {LEAD}.").split("{N}").join(n).split("{LEAD}").join(LEAD), true],
-      "studio-trial": (d, s) => [`Etiuda Studio's trial · until ${s}`, `The Etiuda Studio trial on this account covers Etiuda too.`, true],
+      "studio-trial": (d, s) => [`Trial · until ${s}`, `This account's one trial covers both Etiuda and Etiuda Studio.`, true],
       "own": (e) => [`Own licence · paid until ${e}`, `Own licence`, true], /* was: `This account's own licence.` */
       "team": (e) => [`Team's licence · until ${e}`, `A seat on the team ${TEAM_NAME}; it renews by itself.`, true], /* was: ...it renews by itself, and the team's licence runs until ${e}. */
       "org": (e) => ["This account has a seat on its organisation's licence.", `It renews by itself; the licence runs until ${e}.`, false]
@@ -152,7 +152,7 @@ const W = {
     l1o: "Logowanie wymaga połączenia z internetem. Przyciski pojawią się tu same, gdy komputer będzie online.",
     h2: "Prośba o dołączenie czeka.",
     l2: (d) => `Okres próbny zakończył się ${d}. Katalogi otworzą się ponownie po przyjęciu prośby przez lidera zespołu: ${LEAD}.`,
-    h3: "Okres próbny Etiudy się skończył.",
+    h3: "Okres próbny tego konta się skończył.",
     l3: (d) => `Okres próbny zakończył się ${d}. Organizacja tego konta ma licencję Etiudy, więc lider zespołu może dodać to konto. Katalogi otworzy też zakup licencji.`,
     l3b: (d) => `Skończył się ${d}. Katalogi otworzy ponownie zakup licencji.`,
     h4: (e) => `Miejsce tego konta w licencji wygasło ${e}.`,
@@ -163,7 +163,7 @@ const W = {
     l5: (d, why) => `Etiuda zatrzymała się ${d}: ${why}. Należy zalogować się kontem z miejscem w licencji, kupić licencję albo poprosić lidera zespołu o dodanie tego konta.`,
     why5: {
       "trial": "skończył się jej okres próbny",
-      "studio-trial": "skończył się okres próbny Etiudy Studio, który ją obejmował",
+      "studio-trial": "skończył się jej okres próbny",
       "own": "wygasła licencja",
       "team": `wygasło miejsce w zespole, który prowadzi ${LEAD}`,
       "org": "licencja organizacji nie daje już temu kontu miejsca"
@@ -171,7 +171,7 @@ const W = {
     w6: {
       "trial": (n, d) => [`Okres próbny · do ${d}`, `Okres próbny, dzień ${n} z 14`, true], /* was: `Własny okres próbny Etiudy, dzień ${n} z 14.` */
       "trial-wait": (n, d) => [`Okres próbny · do ${d}`, tIn("pl", "Trial, day {N} of 14. The request to join waits for the team leader: {LEAD}.").split("{N}").join(n).split("{LEAD}").join(LEAD), true],
-      "studio-trial": (d, s) => [`Okres próbny Etiudy Studio · do ${s}`, `Okres próbny Etiudy Studio na tym koncie obejmuje także Etiudę.`, true],
+      "studio-trial": (d, s) => [`Okres próbny · do ${s}`, `Jeden okres próbny tego konta obejmuje zarówno Etiudę, jak i Etiudę Studio.`, true],
       "own": (e) => [`Własna licencja · opłacona do ${e}`, `Własna licencja`, true], /* was: `Własna licencja tego konta.` */
       "team": (e) => [`Licencja zespołu · do ${e}`, `Miejsce w zespole: ${TEAM_NAME}; odnawia się samo.`, true], /* was: ...odnawia się samo, a licencja zespołu obowiązuje do ${e}. */
       "org": (e) => ["To konto ma miejsce w licencji swojej organizacji.", `Odnawia się samo; licencja obowiązuje do ${e}.`, false]
@@ -806,8 +806,8 @@ CASES.wayOn = (src) => {
    cases the desk can tell: own trial (A), Studio's trial (B), own licence (C), a team's seat (D). The fifth, a team's seat
    with the person's own licence kept aside (E), is not in what the service sends, so the team's seat shows D. */
 const SHORT = {
-  en: { trial: d => `Trial · until ${d}`, studio: s => `Etiuda Studio's trial · until ${s}`, own: e => `Own licence · paid until ${e}`, team: e => `Team's licence · until ${e}` },
-  pl: { trial: d => `Okres próbny · do ${d}`, studio: s => `Okres próbny Etiudy Studio · do ${s}`, own: e => `Własna licencja · opłacona do ${e}`, team: e => `Licencja zespołu · do ${e}` }
+  en: { trial: d => `Trial · until ${d}`, studio: s => `Trial · until ${s}`, own: e => `Own licence · paid until ${e}`, team: e => `Team's licence · until ${e}` },
+  pl: { trial: d => `Okres próbny · do ${d}`, studio: s => `Okres próbny · do ${s}`, own: e => `Własna licencja · opłacona do ${e}`, team: e => `Licencja zespołu · do ${e}` }
 };
 for (const lang of ["en", "pl"]) {
   CASES["seatFamily_" + lang] = (pg = P) => {
@@ -839,7 +839,7 @@ for (const lang of ["en", "pl"]) {
     const noTrials = Object.assign({}, v, { trials: null });
     const html = panelHtml(pg, v, lang), txt = textOf(html);
     const plainHtml = panelHtml(pg, noTrials, lang), plain = textOf(plainHtml);
-    const line = lang === "pl" ? `Okres próbny Etiudy Studio na tym koncie obejmuje także Etiudę.` : `The Etiuda Studio trial on this account covers Etiuda too.`;
+    const line = lang === "pl" ? `Jeden okres próbny tego konta obejmuje zarówno Etiudę, jak i Etiudę Studio.` : `This account's one trial covers both Etiuda and Etiuda Studio.`;
     return footOf(html) === SHORT[lang].studio(sStr) && txt.includes(line)
       && txt.indexOf("ended on") < 0 && txt.indexOf("skończyły") < 0
       && plain.includes(line) && footOf(plainHtml) === SHORT[lang].studio(sStr);
@@ -1165,7 +1165,7 @@ if (!PLANTS_OFF) {
     ["if(ds.seatOn===\"trial\") return named(t(\"Trial \u00b7 until {DATE}\"),\"{DATE}\",day(ds.deskEnd)); /* plant:seat-short-trial */", "if(false) return \"\";"],
     "seatFamily_en");
   await plant("ddp27", SIGNIN_PATH,
-    ["if(ds.seatOn===\"studio-trial\") return named(t(\"Etiuda Studio's trial \u00b7 until {STUDIO_END}\"),\"{STUDIO_END}\",day(ds.studioEnd||ds.ends)); /* plant:seat-short-studio */", "if(false) return \"\";"],
+    ["if(ds.seatOn===\"studio-trial\") return named(t(\"Trial \u00b7 until {DATE}\"),\"{DATE}\",day(ds.studioEnd||ds.ends)); /* plant:seat-short-studio */", "if(false) return \"\";"],
     "seatFamily_en");
   await plant("ddp28", SIGNIN_PATH,
     ["if(ds.seatOn===\"own\") return named(t(\"Own licence \u00b7 paid until {ENDS}\"),\"{ENDS}\",day(ds.ends)); /* plant:seat-short-own */", "if(false) return \"\";"],
