@@ -14,7 +14,7 @@ import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
 import { createRequire } from "node:module";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { shellText, shellMain, shellRequire } from "./shell-code.cjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -43,7 +43,7 @@ let skew = 0;
 Date.now = () => REAL_NOW() + skew;
 
 /* ---- the shell, evaluated whole; `fsWrap` stands in front of its file system ---- */
-const TAIL = "\n__test.T = { patchDesk, storeSyncLocal, storeSyncApply, storeSyncFolder, branchIdentity,"
+const TAIL = "\n__test.T = { patchDesk, sealCatalog, storeSyncLocal, storeSyncApply, storeSyncFolder, branchIdentity,"
   + " storeSyncOf: relay => { relayLayer = relay; return storeSyncOf(); }, sync: () => storeSyncing,"
   + " keys: () => { if (deskKeys === undefined) deskKeys = readDesk(); return deskKeys; } };";
 /* The texts a leg runs: shell/main.js's and shell/sync/sync.cjs's, or a planted copy of one while a plant runs (below). */
@@ -212,6 +212,37 @@ function f3() {
   check(bThen === again, "f3 the same catalog saved whole again travels to the other computer: " + brief({ bLength: bThen.length, again: again.length }));
 }
 
+/* (f3 kinds) Every kind of .ec the person's catalog folder can hold, each made by this tree's own writer, reads whole to the store's sync,
+   and the first half of each is held: the export's v2 text (catalog-file.js, catalogToV2 written as it writes it), a signed edition (its sig
+   over v2SignedBytes), a team's sealed envelope (shell/main.js sealCatalog), a format 1 file (tools/catalog-v2 toV1), and the shipped
+   sample as it ships, its byte order mark before it as a second form. */
+const V2 = await import(pathToFileURL(path.join(ROOT, "src", "modules", "catalog-v2.js")).href);
+const V1 = await import(pathToFileURL(path.join(ROOT, "tools", "catalog-v2", "v2-to-v1.mjs")).href);
+function f3kinds() {
+  const sample = fs.readFileSync(path.join(ROOT, "shell", "sample-catalog.ec"), "utf8");
+  const doc = V2.catalogToV2(V2.catalogFromV2(JSON.parse(sample)));
+  const plainText = JSON.stringify(doc, null, 1) + "\n";
+  const pair = crypto.generateKeyPairSync("ed25519"), pub = pair.publicKey.export({ format: "der", type: "spki" }).subarray(-32).toString("hex");
+  const signed = Object.assign({}, doc, { sig: { alg: V2.V2_SIG_ALG, keyId: pub } });
+  signed.sig.value = crypto.sign(null, Buffer.from(V2.v2SignedBytes(signed)), pair.privateKey).toString("hex");
+  const signedText = JSON.stringify(signed, null, 1) + "\n";
+  const { T } = boot(fs.mkdtempSync(path.join(WORK, "kinds-")));
+  const kinds = {
+    "plain.ec": plainText, "signed.ec": signedText,
+    "sealed.ec": JSON.stringify(T.sealCatalog(crypto.randomBytes(32), "t-0123456789abcdef", 1, signedText)),
+    "format1.ec": JSON.stringify(V1.toV1(doc).catalog), "sample.ec": sample, "sample-bom.ec": "\uFEFF" + sample,
+  };
+  const SY = SYNC_SRC !== null ? syncPlanted() : nodeRequire(SYNC_FILE);
+  const held = [], whole = SY.localItems({}, kinds, held);
+  const halves = {};
+  for (const n of Object.keys(kinds)) halves[n] = kinds[n].slice(0, kinds[n].length >> 1);
+  const heldHalf = [], half = SY.localItems({}, halves, heldHalf);
+  const read = Object.keys(kinds).filter(n => whole["f:" + n] === kinds[n]);
+  const heldNames = Object.keys(kinds).filter(n => heldHalf.indexOf("f:" + n) >= 0 && !("f:" + n in half));
+  check(read.length === Object.keys(kinds).length && !held.length && heldNames.length === Object.keys(kinds).length,
+    "f3 every kind of catalog the folder holds reads whole, and the first half of each is held: " + brief({ read, held, heldHalf: heldNames }));
+}
+
 /* (f6) TWO NAMES ONE FILE: on a volume that folds case, A makes Notes.ec and B makes notes.ec, each its own catalog. The ledger holds
    two items; B's folder holds one file. Today A's arrives over B's, and B's bytes are kept nowhere. */
 function f6() {
@@ -360,12 +391,13 @@ function f5(how) {
     + brief({ first, survived }));
 }
 
-const legs = [["f1", f1], ["f2", () => f2(true)], ["f2 control", () => f2(false)], ["f3", f3], ["f4", f4], ["f5", () => f5("done")], ["f5 stop", () => f5("stop")],
+const legs = [["f1", f1], ["f3 kinds", f3kinds], ["f2", () => f2(true)], ["f2 control", () => f2(false)], ["f3", f3], ["f4", f4], ["f5", () => f5("done")], ["f5 stop", () => f5("stop")],
   ["f6", f6], ["f8", () => f8(true)], ["f8 control", () => f8(false)], ["f9", f9], ["f9 control", f9control], ["f9 intent", () => f9intent(false)], ["f9 intent-control", () => f9intent(true)]];
 /* ---- the plants: each mend's deciding line put back in a copy of its file's text, which turns its leg red; none under ETIUDA_PLANTS=off ---- */
 const swap = (from, to) => text => (text.split(from).length === 2 ? text.split(from).join(to) : null);
 const PLANTS = [
   ["f3", "sync", swap("<= CATALOG_MAX && readsWhole(v)) out[", "<= CATALOG_MAX) out["), "a catalog that does not parse travels as it stands"],
+  ["f3 kinds", "sync", swap("<= CATALOG_MAX && readsWhole(v)) out[", "<= CATALOG_MAX) out["), "a half of each kind travels as it stands"],
   ["f6", "sync", swap("placed.has(foldOf(item)); /* plant:fold-clash */", "false; /* plant:fold-clash */"), "names compared with their case"],
   ["f6", "sync", swap("      if (v !== null && clash(item)) { keepAside(item, win, v); continue; } /* plant:fold-kept */\n", ""), "the other computer's catalog put in place over the one that folds onto it"],
   ["f6", "main", swap("    fold: process.platform === \"win32\" || process.platform === \"darwin\", /* plant:fold-given */\n", ""), "the shell not telling the sync that the folder folds case"],
