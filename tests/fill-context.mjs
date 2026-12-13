@@ -15,6 +15,7 @@
  *   fc23 to fc24   the name declined by the context's gender, and a Polish name typed plain written with its letters
  *   fc25 to fc27   each scenario form borrowing its sibling, the fallback by language, and z or ze before the inline form
  *   fc28           variables named INTENT, TOPIC or Z, handed straight to fill(), fill nothing
+ *   fc29           a z joined to a word by a hyphen, left as written
  *   fcg1 to fcg3   the DESK is unchanged: a grid of fills (the hours, flags, names, languages, picked intents, a catalog's variables and
  *                  greeting) is run against this tree's modules and against the modules of BASE read out of git, every text the same
  *                  as BASE wrote for a card at the catalog's address, whatever name flags the card carries;
@@ -120,7 +121,7 @@ if (process.argv[2] === "--grid") {
   process.exit(0);
 }
 
-const EXPECTED = 57;
+const EXPECTED = 59;
 let asserted = 0, failed = 0;
 const J = JSON.stringify;
 function check(ok, line) {
@@ -203,6 +204,10 @@ eq("fc27", [say(inline, "pl", { intents: [mail] }), say(inline, "pl", { intents:
   say(inline, "en", { intents: [mail] })],
   ["ze szkołą", "ze szkołami", "z mailem", "Z mailem", "ze szkołą", "z szkołą"],
   "z or ze before the inline instrumental agrees with the words written in its place, in Polish alone");
+eq("fc29", [say("Plan-Z {SCENARIO_INSTRUMENTAL}", "pl", { intents: [change] }), say("Plan-z {SCENARIO_INSTRUMENTAL:szkołą|szkołami|x}", "pl", { intents: [mail] }),
+  say("Plan - z {SCENARIO_INSTRUMENTAL}", "pl", { intents: [change] })],
+  ["Plan-Z zmianą rezerwacji", "Plan-z szkołą", "Plan - ze zmianą rezerwacji"],
+  "a z joined to a word by a hyphen is part of that word and stays as written");
 const retired = { list: ["INTENT", "TOPIC", "Z"].map(name => ({ name, rules: [{ when: [], write: { en: "old", pl: "stare" } }] })) };
 eq("fc28", [say("{INTENT}|{TOPIC}|{Z}|{INTENT:a|b}", "pl", { intents: [change], vars: retired }), say("{TOPIC} {Z}", "en", { vars: retired })],
   ["{INTENT}|{TOPIC}|{Z}|{INTENT:a|b}", "{TOPIC} {Z}"],
@@ -338,6 +343,7 @@ const PLANTS = [
   ["fc-z", "fc05", "src/modules/intent-text.js", "    if(it && L===\"pl\") s=s.replace(SCENARIO_PREPOSITION, (_,prep,sp)=>prep+sp);"],
   ["fc-z-inline", "fc27", "src/modules/intent-text.js", "    return all;"],
   ["fc-retired", "fc28", "src/modules/variables.js", ""],
+  ["fc-z-hyphen", "fc29", "src/modules/intent-text.js", "const SCENARIO_PREPOSITION=/(?<![\\p{L}\\p{M}\\p{N}_])([zZ][eE]?)([^\\S\\r\\n]+)(?=\\{SCENARIO_INSTRUMENTAL\\})/gu;"],
   ["fc-vars", "fc10", "src/modules/intent-text.js", "  const vars=null;"],
   ["fc-langs", "fc14", "src/modules/intent-text.js", "  const L=(X.langs.indexOf(inL)>-1)?inL:cardLang(m);"],
   ["fc-tab", "fc14", "src/modules/card-model.js", "  const want=(ls.indexOf(p)>-1) ? p : lang;"],

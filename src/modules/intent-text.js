@@ -160,8 +160,9 @@ const FILL_A="\u0001", FILL_B="\u0002", FILL_M_A="\u0003", FILL_M_B="\u0004",
    which is agreement in one language, so anywhere else the written word stays as written. Only a
    preposition written directly before the token agrees, and the engine never writes one: it
    supplies the decision and the catalog every word, the rule written beside {DAYPART}. */
-const SCENARIO_PREPOSITION=/(?<![\p{L}\p{M}\p{N}_])([zZ][eE]?)([^\S\r\n]+)(?=\{SCENARIO_INSTRUMENTAL\})/gu;
-const SCENARIO_INLINE=/(?<![\p{L}\p{M}\p{N}_])([zZ][eE]?)([^\S\r\n]+)\{SCENARIO_INSTRUMENTAL:([^{}]*)\}/gu;
+/* A z joined to a word by a hyphen ("Plan-Z") is part of that word, not a preposition. */
+const SCENARIO_PREPOSITION=/(?<![\p{L}\p{M}\p{N}_-])([zZ][eE]?)([^\S\r\n]+)(?=\{SCENARIO_INSTRUMENTAL\})/gu; /* plant:fc-z-hyphen */
+const SCENARIO_INLINE=/(?<![\p{L}\p{M}\p{N}_-])([zZ][eE]?)([^\S\r\n]+)\{SCENARIO_INSTRUMENTAL:([^{}]*)\}/gu;
 function scenarioPreposition(prep,words){
   const form=zForm(words);
   if(form.length===prep.length) return prep;

@@ -16445,8 +16445,8 @@ What is typed here stays in this browser.`;
   var FILL_M_A = "";
   var FILL_M_B = "";
   var FILL_STRIP = /[\u0001\u0002\u0003\u0004]/g;
-  var SCENARIO_PREPOSITION = /(?<![\p{L}\p{M}\p{N}_])([zZ][eE]?)([^\S\r\n]+)(?=\{SCENARIO_INSTRUMENTAL\})/gu;
-  var SCENARIO_INLINE = /(?<![\p{L}\p{M}\p{N}_])([zZ][eE]?)([^\S\r\n]+)\{SCENARIO_INSTRUMENTAL:([^{}]*)\}/gu;
+  var SCENARIO_PREPOSITION = /(?<![\p{L}\p{M}\p{N}_-])([zZ][eE]?)([^\S\r\n]+)(?=\{SCENARIO_INSTRUMENTAL\})/gu;
+  var SCENARIO_INLINE = /(?<![\p{L}\p{M}\p{N}_-])([zZ][eE]?)([^\S\r\n]+)\{SCENARIO_INSTRUMENTAL:([^{}]*)\}/gu;
   function scenarioPreposition(prep, words) {
     const form = zForm(words);
     if (form.length === prep.length) return prep;
