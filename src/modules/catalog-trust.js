@@ -18,6 +18,8 @@ const TRUST_WAIT_MS=2000;
 const TRUST_OF=(typeof WeakMap==="function")?new WeakMap():null;
 /* The leads the host last answered, as one string: a check made under other leads is made again (catalogTrust). */
 let trustLeadsSeen="";
+/* The public the catalog in use was held under and its print (heldCatalogPrint). */
+let heldPrintOf={pub:"", print:""};
 function leadsMarkOf(leads){ return (leads||[]).map(l=>String(l&&l.keyId||"")+":"+String(l&&l.public||"")).join(","); }
 function leadsAsked(){ return eCatalogLeads().then(leads=>{ trustLeadsSeen=leadsMarkOf(leads); return leads; }); }
 /* The first 16 hex of the SHA-256 of a raw public, the print the shell gives a lead (leadPrint) and the desks compare.
@@ -110,6 +112,7 @@ function holdTrust(c,state){
   const e=trustEntry(c), pub=state===V2_SIG_VALID && e ? e.pub : "";
   if(pub) nsSet(SIGNER_PUB_KEY,pub); else nsDel(SIGNER_PUB_KEY);
   if(pub && e.led) nsSet(LED_KEY,"1"); else nsDel(LED_KEY);
+  if(pub && e.print) heldPrintOf={pub:pub, print:e.print};
 }
 /* Every activation writes the state of what it stores, or clears it, so the key never speaks for
    a catalog it was not read from. */
@@ -119,6 +122,15 @@ function heldCatalogSigner(){ return nsGet(SIGNER_KEY)||""; }
 /* Whether this catalog verified under the very public that verified the catalog in use, a pinned lead's where one is pinned. */
 /* Whether the catalog in use is held as verified by a pinned lead, read without waiting on the host. */
 function heldLed(){ return heldCatalogTrust()===V2_SIG_VALID && nsGet(LED_KEY)==="1"; }
+/* The print of the public the catalog in use is held valid under, or "" until it is known: kept beside the stored public
+   when a check holds it, and worked out from that public, for the next paint, where this load has not held one. */
+function heldCatalogPrint(){
+  const pub=heldCatalogTrust()===V2_SIG_VALID ? (nsGet(SIGNER_PUB_KEY)||"") : "";
+  if(!pub) return "";
+  if(heldPrintOf.pub===pub) return heldPrintOf.print;
+  keyPrintOf(pub).then(print=>{ if(print && (nsGet(SIGNER_PUB_KEY)||"")===pub) heldPrintOf={pub:pub, print:print}; });
+  return "";
+}
 function signedAsHeld(c){ const e=trustEntry(c), pub=nsGet(SIGNER_PUB_KEY)||""; return !!e && e.state===V2_SIG_VALID && !!e.pub && e.pub===pub; }
 /* THE RING MAY ARRIVE AFTER THE CATALOG. Where the file this load was handed is the catalog in
    use, it is read again once a load, and a changed answer replaces the held one. */
@@ -147,6 +159,7 @@ function settleHeldTrust(found,held){
     const pub=nsGet(SIGNER_PUB_KEY)||"";
     const led=heldCatalogTrust()===V2_SIG_VALID && !!pub && leads.some(l=>l.public===pub);
     if(led) nsSet(LED_KEY,"1"); else nsDel(LED_KEY);
+    if(led) heldCatalogPrint();
     if(!leads.length || heldCatalogTrust()!==V2_SIG_VALID || led) return;
     const unconfirmed=()=>{ nsSet(TRUST_KEY,V2_SIG_UNKNOWN); nsDel(SIGNER_KEY); nsDel(SIGNER_PUB_KEY); lowered=true; };
     if(!found || !held || eCatalogSignature(found)!==eCatalogSignature(held)){ unconfirmed(); return; }
@@ -197,6 +210,7 @@ export {
   recordCatalogTrust,
   heldCatalogTrust,
   heldCatalogSigner,
+  heldCatalogPrint,
   heldLed,
   signedAsHeld,
   recheckHeldTrust,

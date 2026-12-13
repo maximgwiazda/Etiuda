@@ -38,7 +38,7 @@ import { focusRingOn, originOf } from "./dom.js";
 import { deskName, deskKey, deskBase, deskChangeWords, openDeskLook } from "./desk-look.js";
 import { ICON_PERSON } from "./icons.js";
 import { hooks } from "./hooks.js";
-import { catalogTrust, whenTrusted, heldCatalogTrust, heldCatalogSigner, heldLed, signedAsHeld, recheckHeldTrust, trustMarkHtml, trustOfferLine,
+import { catalogTrust, whenTrusted, heldCatalogTrust, heldCatalogSigner, heldCatalogPrint, heldLed, signedAsHeld, recheckHeldTrust, trustMarkHtml, trustOfferLine,
   trustSettled, trustPrint, trustLed, keyPrintOf, settleHeldTrust, settleHeldTrustWithin } from "./catalog-trust.js";
 
 /* A catalog found in the catalog folder is offered, never forced. Asked once per signature:
@@ -172,15 +172,17 @@ function ecMetaHtml(o){
 function ecInUseHtml(){
   return '<span class="ec-inuse">'+ICON_SUCCESS.replace('class="ic"','class="ic ec-tick"')+esc(t("In use"))+'</span>';
 }
-/* The name an invitation gave the team leader of the team this desk is on, or "". */
-function ecLeadName(){
-  const l=teamLeads().filter(x=>x.admitted&&!x.removed)[0];
+/* The name an invitation gave the team leader whose key's print is `print`, or "". With no print known, the leader of the one
+   team this desk is on; on a desk admitted to two, no one. */
+function ecLeadName(print){
+  const ls=teamLeads().filter(x=>x.admitted&&!x.removed);
+  const l=print ? ls.find(x=>x.print===print) : ls.length===1 ? ls[0] : null; /* plant:lead-name-print */
   return l ? String(l.lead||"").trim() : "";
 }
 /* A row's signature, the shield at the end of its name's line (catalog-trust.js trustMarkHtml); the span stays as the slot the
    state arrives in. */
-function ecSigHtml(state,team){
-  const mark=trustMarkHtml(state||"",!!team,ecLeadName());
+function ecSigHtml(state,team,print){
+  const mark=trustMarkHtml(state||"",!!team,ecLeadName(print));
   return '<span class="ec-sig'+(mark?'':' none')+'" data-trust="'+esc(state||"")+'">'+mark+'</span>';
 }
 /* A file's name with its .ec in the dim ink: the name is what is read, the suffix only says it is a file. */
@@ -192,7 +194,7 @@ function ecRowHtml(o){
   return '<div class="ec-row'+(o.loaded?" is-loaded":"")+'"'+(o.file?' data-ec-file="'+esc(o.file)+'"':'')+(o.kept?' data-ec-kept="'+esc(o.kept)+'"':'')+'>'
     +'<span class="ec-name"><span class="ec-title"><b>'+ecFileNameHtml(o.name,!!(o.file||o.kept))+'</b>'+(o.lockHtml||'')+(o.loaded?ecInUseHtml():'')
     +(o.newer&&!o.sample?'<span class="ec-tag" title="'+esc(t("Written after the catalog you have"))+'">'
-        +esc(t("Newer"))+'</span>':'')+ecSigHtml(o.trust,!!o.team)+'</span>'
+        +esc(t("Newer"))+'</span>':'')+ecSigHtml(o.trust,!!o.team,o.print!=null ? o.print : o.loaded ? heldCatalogPrint() : "")+'</span>'
     +(o.copy||'')+(o.extra||'')+'</span>'
     +ecMetaHtml(o)
     +'<span class="ec-whose">'+(o.teamHtml||'')+'</span>'
@@ -243,9 +245,10 @@ const ecTrustOf=new Map();
 function ecFileTrust(f){
   const at=f.name+"|"+f.mtime+"|"+String(f.bytesSha||""); /* plant:ec-trust-bytes */
   if(!ecTrustOf.has(at)) ecTrustOf.set(at, eReadCatalogFile(f.name).then(got=>{
-    if(!got) return {state:""};
-    return whenTrusted(parseCatalogFile(got.text)).then(s=>({state:s}));
-  }).catch(()=>({state:""})));
+    if(!got) return {state:"", print:""};
+    const c=parseCatalogFile(got.text);
+    return whenTrusted(c).then(s=>({state:s, print:trustPrint(c)}));
+  }).catch(()=>({state:"", print:""})));
   return ecTrustOf.get(at);
 }
 /* THE SIGNATURE'S BUBBLE, the family's shape pointing at the shield (or at a colleague's desk glyph): opened by hover or focus on
@@ -542,7 +545,7 @@ function paintCatalogList(){
       const row=Array.from(box.querySelectorAll(".ec-row")).find(x=>x.getAttribute("data-ec-file")===f.name);
       const sig=row && row.querySelector(".ec-sig");
       if(!sig) return;
-      sig.insertAdjacentHTML("beforebegin",ecSigHtml(i===onAt?heldCatalogTrust():r.state,f.leadSigned===true));
+      sig.insertAdjacentHTML("beforebegin",ecSigHtml(i===onAt?heldCatalogTrust():r.state,f.leadSigned===true,i===onAt?heldCatalogPrint():r.print));
       sig.remove();
       wireEcKeys(row);
     }));

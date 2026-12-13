@@ -24,7 +24,7 @@ const nodeRequire = createRequire(import.meta.url);
    none, the proxy keys are missing. Without it the shell's guard refuses the read and the policy reader says it could not read. */
 nodeRequire("./reg-stand.cjs").regStand(nodeRequire("node:child_process"), { policy: null });
 /* The floor: every leg below runs, or the file says it did not complete. */
-const EXPECTED = 29;
+const EXPECTED = 30;
 
 let asserted = 0, failed = 0;
 function check(ok, line) {
@@ -433,34 +433,56 @@ try {
   {
     const hostWas = window.E_HOST, docWas = globalThis.document;
     const pubA = pubHex(pair.publicKey), pubB = pubHex(stranger.publicKey), leadB = { keyId: "trust-harness-next", public: pubB };
-    let TJ = null, detail = "";
-    try {
-      const HK = await import(MOD("hooks.js")), CO = await import(MOD("catalog-offer.js"));
-      TJ = await import(MOD("team-join.js"));
+    /* The scene over the modules in `dir`, the tree's or a planted copy's: what is held and the in-use row's shield tip. */
+    const twoTeams = async dir => {
+      const at = n => pathToFileURL(path.join(dir, n)).href;
+      const HK = await import(at("hooks.js")), CO = await import(at("catalog-offer.js")), TJ = await import(at("team-join.js"));
+      const T = await import(at("catalog-trust.js")), C = await import(at("catalog.js"));
       const renderWas = HK.hooks.render;
       HK.hooks.render = () => {};
       globalThis.document = Object.assign({}, docWas, { getElementById: () => null, querySelector: () => null, querySelectorAll: () => [] });
       window.E_HOST = { catalogLeads: async () => [leadB] };
       try {
         TJ.joinTook({ sealed: null, join: null, leads: [
-          { team: "t-" + "1".repeat(16), print: await TR.keyPrintOf(pubA), admitted: true, lead: "Ada North", folder: "", removed: false, policy: false },
-          { team: "t-" + "2".repeat(16), print: await TR.keyPrintOf(pubB), admitted: true, lead: "Bea South", folder: "", removed: false, policy: false }] });
-        const c = CAT.parseCatalogFile(JSON.stringify(sign(fixture, stranger.privateKey, leadB.keyId)));
-        await TR.catalogTrust(c);
-        TR.recordCatalogTrust(c);
-        const html = CO.ecRowHtml({ name: "board.ec", file: "board.ec", loaded: true, team: true, trust: TR.heldCatalogTrust() });
+          { team: "t-" + "1".repeat(16), print: await T.keyPrintOf(pubA), admitted: true, lead: "Ada North", folder: "", removed: false, policy: false },
+          { team: "t-" + "2".repeat(16), print: await T.keyPrintOf(pubB), admitted: true, lead: "Bea South", folder: "", removed: false, policy: false }] });
+        const c = C.parseCatalogFile(JSON.stringify(sign(fixture, stranger.privateKey, leadB.keyId)));
+        await T.catalogTrust(c);
+        T.recordCatalogTrust(c);
+        const html = CO.ecRowHtml({ name: "board.ec", file: "board.ec", loaded: true, team: true, trust: T.heldCatalogTrust() });
         const tip = (/data-tip="([^"]*)"/.exec(html) || [])[1] || "";
-        detail = "held " + TR.heldCatalogTrust() + ", tip " + JSON.stringify(tip);
-        check(TR.heldCatalogTrust() === V2.V2_SIG_VALID && tip.indexOf("Ada North") < 0,
-          "tl1 on a desk admitted to two teams, the shield of a catalog verified under the second team's lead does not name the first team's lead: " + detail);
-      } finally { HK.hooks.render = renderWas; }
+        return { held: T.heldCatalogTrust(), tip: tip };
+      } finally {
+        HK.hooks.render = renderWas;
+        try { TJ.joinTook({ sealed: null, join: null, leads: [] }); } catch { /* the next leg starts from no leads either way */ }
+        window.E_HOST = hostWas;
+        globalThis.document = docWas;
+        T.recordCatalogTrust({});
+      }
+    };
+    try {
+      const got = await twoTeams(path.join(ROOT, "src", "modules"));
+      check(got.held === V2.V2_SIG_VALID && got.tip.indexOf("Ada North") < 0,
+        "tl1 on a desk admitted to two teams, the shield of a catalog verified under the second team's lead does not name the first team's lead: held " + got.held + ", tip " + JSON.stringify(got.tip));
     } catch (e) {
       check(false, "tl1 on a desk admitted to two teams, the shield names the lead whose key verified the catalog: threw " + String(e && e.message || e));
-    } finally {
-      try { if (TJ) TJ.joinTook({ sealed: null, join: null, leads: [] }); } catch { /* the next leg starts from no leads either way */ }
-      window.E_HOST = hostWas;
-      globalThis.document = docWas;
-      TR.recordCatalogTrust({});
+    }
+    if (process.env.ETIUDA_PLANTS === "off") { asserted++; console.log("  SKIP  tl2 lifting plant:lead-name-print (ETIUDA_PLANTS=off)"); }
+    else {
+      let got = "plant line absent";
+      const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-catalog-trust-plant-"));
+      try {
+        fs.cpSync(path.join(ROOT, "src", "modules"), scratch, { recursive: true });
+        const at = path.join(scratch, "catalog-offer.js");
+        const lines = fs.readFileSync(at, "utf8").split("\n"), i = lines.findIndex(l => l.indexOf("plant:lead-name-print") >= 0);
+        if (i >= 0) {
+          lines[i] = "  const l=ls[0];";
+          fs.writeFileSync(at, lines.join("\n"));
+          got = (await twoTeams(scratch)).tip;
+        }
+      } catch (e) { got = "threw " + String(e && e.message || e).slice(0, 120); }
+      finally { fs.rmSync(scratch, { recursive: true, force: true }); }
+      check(got.indexOf("Ada North") >= 0, "tl2 lifting plant:lead-name-print names the first team's lead whichever key verified (FAIL tl1): " + JSON.stringify(got));
     }
   }
 
